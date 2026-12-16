@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 
-import { businessDate, changesText, computeCash, revisionChanges, revisionDataOf } from "@/lib/cash-report";
+import { businessDate, changesText, computeCash, mobileMoneyOf, revisionChanges, revisionDataOf } from "@/lib/cash-report";
 import { cashDaySubject } from "@/lib/cash-requests";
 import { cashOutNoteOf, cashOutsTotal, type CashOutKind } from "@/lib/cash-outs";
 import { bankPosHash, renderPavoMail } from "@/lib/asilpos/bank-pos";
@@ -58,7 +58,9 @@ import { supersede } from "@/server/staff-requests/core";
 import { loadCardExpenseLines } from "./card-expenses";
 import { applyPhotoZNo, dayPhotoIds, linkPendingPhotos, pendingPhotoCheck, photoCheckOf, photoMailParts, refreshDayPhotoCheck } from "./foto";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI, kutukParasi, subeParasi } from "@/lib/para";
+import { mobilParaAcik } from "@/lib/branch-features";
+import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
+import { kutukParasi, subeParasi } from "@/lib/para";
 
 /*
  * AsilPOS gün sonunun otomasyonu (docs/ASILPOS.md › Gün sonu otomasyonu): her AsilPOS kasasının (şubenin; çok şube)
@@ -139,6 +141,13 @@ interface StoredDay {
   receivedAt: Date;
   /** Günün şubesinin para biçimi (subeParasi; P8): e-postaların tutarları bununla. Şube kütükte yoksa her tutar "—" */
   para: ParaBicimi;
+  /**
+   * Şubede Türkiye'nin cihazları (Pavo, ÖKC) beklenir mi: şubenin ülkesi TR (P12; AutoDevice.turkiyeCihazi). Şube
+   * okunamazsa true (bugünkü davranış)
+   */
+  turkiyeCihazi: boolean;
+  /** Şubede mobil para açık mı (mobilParaAcik; P12): otomatik raporun mobil parası ödemelerden dolar */
+  mobilPara: boolean;
 }
 
 async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): Promise<StoredDay | null> {
@@ -162,6 +171,14 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
       iadeler: s.posDayReports.iadeler,
       receivedAt: s.posDayReports.receivedAt,
       currency: s.branches.currency,
+      // Cihaz ve mobil para ayrımı (P12): şubenin ülkesi ve özellikleri
+      branchId: s.branches.id,
+      kind: s.branches.kind,
+      active: s.branches.active,
+      features: s.branches.features,
+      businessType: s.branches.businessType,
+      sector: s.branches.sector,
+      country: s.branches.country,
     })
     .from(s.posDayReports)
     .leftJoin(s.branches, eq(s.branches.id, s.posDayReports.branchId))
@@ -207,6 +224,11 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     hash: dayHash({ z: row.z, payments: row.payments, ikram: row.ikram, iadeler: row.iadeler }),
     para,
     receivedAt: row.receivedAt,
+    turkiyeCihazi: turkiyeCihaziOf(row.country),
+    mobilPara:
+      row.branchId !== null && row.kind !== null && row.active !== null
+        ? mobilParaAcik({ id: row.branchId, kind: row.kind, active: row.active, features: row.features, businessType: row.businessType, sector: row.sector, country: row.country, currency: row.currency })
+        : false,
   };
 }
 
@@ -283,7 +305,7 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
     if (!day) return "skipped";
     const state = await ensureState(tx, date, branchId);
     const prev = await lockCashReport(tx, date, branchId);
-    const device = { bankPos: day.bankPos, okc: day.okc, offDevice: day.offDevice };
+    const device = { bankPos: day.bankPos, okc: day.okc, offDevice: day.offDevice, turkiyeCihazi: day.turkiyeCihazi };
     const outs = await tx
       .select({ kind: s.cashOuts.kind, amount: s.cashOuts.amount, store: s.cashOuts.store, description: s.cashOuts.description })
       .from(s.cashOuts)
@@ -299,7 +321,9 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
     // Önceki gün nakit iadesi (KP-17a): gün içinde çıkanın satırı, "Neye çıktı" notunun sonunda (kasanın metni gibi)
     const iade = iadeNakdi(day.iadeler);
     const noteLines = iade > 0 ? [...lines, { kind: "harcama" as const, amount: iade, store: null, description: IADE_NAKIT_ETIKETI }] : lines;
-    const next = autoValuesOf(date, day.z, { count: lines.length, total: cashOutsTotal(lines), note: cashOutNoteOf(noteLines) }, carry, ANA_PARA_BICIMI, device, iade, day.iadelerOkunamadi);
+    // Notun tutarları (açılış farkı, kasa zinciri) günün şubesinin para biriminde (P12; Türkiye'de bugünkü Türk lirası
+    // işlevleri); mobil para yalnız şubede açıkken ödemelerden (autoMobileOf)
+    const next = autoValuesOf(date, day.z, { count: lines.length, total: cashOutsTotal(lines), note: cashOutNoteOf(noteLines) }, carry, day.para, device, iade, day.iadelerOkunamadi, day.mobilPara ? day.payments : null);
     // Eksikler: cihaz boşlukları ve (otomatik rapor varken) gün sonu fotoğrafı; rapor yokken fotoğraf beklemede sayılır
     const missingFor = (attached: number | null, check: typeof state.photoCheck = null) =>
       attached === null ? autoMissing(day.z, device) : autoMissing(day.z, device, { attached, check });
@@ -366,11 +390,13 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
       if (state.pendingPhotos.length && (await adoptPendingDayPhotos(tx, prev, now)) > 0) await serverColumns(tx, prev);
       // Elle girilmiş rapor (yönetici gün sonundan önce ya da sayımsız günde girdi): Z'ye ve kasaya dokunulmaz, yalnız boş
       // cihaz alanları AsilPOS'tan dolar (bulgu 6); elle girilen alan ezilmez
-      await fillHumanDevice(tx, (await lockCashReport(tx, date, branchId)) ?? prev, next, now);
+      await fillHumanDevice(tx, (await lockCashReport(tx, date, branchId)) ?? prev, next, now, day.para);
       await setState({ autoValues: null, missing: [] });
       return "human";
     }
-    const merged = mergeAuto(autoValuesOfReport(prev), state.autoValues as AutoValues, next);
+    // Mobil para (P12) raporun kayıtlı değeriyle karşılaştırılır; Türkiye'de anahtar yok (birleştirme bugünkü gibi)
+    const current: AutoValues = "mobileMoney" in next ? { ...autoValuesOfReport(prev), mobileMoney: mobileMoneyOf(prev) } : autoValuesOfReport(prev);
+    const merged = mergeAuto(current, state.autoValues as AutoValues, next);
     const attached = (await dayPhotoIds(tx, prev.id)).length;
     if (!merged.changed.length) {
       // Pavo sonucu geldi ama rakam aynı (ya da elle düzeltildi): karşılaştırma yine yenilenir (Pavo'nun batch'leri)
@@ -398,7 +424,7 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
     // Yazarkasa Z no'su ya da günlük toplamı değiştiyse sunucu sütunları (kümülatif, yazarkasa dışı) formun kaydındaki gibi
     // yeniden hesaplanır
     if ((prev.okcZNo ?? null) !== (row.okcZNo ?? null) || (prev.okcTotal ?? null) !== (row.okcTotal ?? null)) row = await serverColumns(tx, row);
-    const changes = revisionChanges(revisionDataOf(prev), revisionDataOf(row), ANA_PARA_BICIMI);
+    const changes = revisionChanges(revisionDataOf(prev), revisionDataOf(row), day.para);
     await tx.insert(s.activityLog).values({
       userName: ASILPOS_AUTO_BY,
       userId: null,
@@ -420,7 +446,7 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
  * zaten söyler). Yazarkasa alanları dolduysa sunucu sütunları formun kaydındaki gibi hesaplanır. Yazılacak yoksa hiçbir
  * şey yazılmaz
  */
-async function fillHumanDevice(tx: CashTx, prev: typeof s.cashReports.$inferSelect, next: AutoValues, now: Date): Promise<void> {
+async function fillHumanDevice(tx: CashTx, prev: typeof s.cashReports.$inferSelect, next: AutoValues, now: Date, para: ParaBicimi): Promise<void> {
   const fill = humanDeviceFill(prev, next);
   if (!Object.keys(fill).length) return;
   await tx.insert(s.cashReportRevisions).values({
@@ -444,7 +470,7 @@ async function fillHumanDevice(tx: CashTx, prev: typeof s.cashReports.$inferSele
     .where(eq(s.cashReports.id, prev.id))
     .returning();
   if (row.okcZNo && row.okcTotal !== null && ((prev.okcZNo ?? null) !== row.okcZNo || (prev.okcTotal ?? null) !== row.okcTotal)) row = await serverColumns(tx, row);
-  const changes = revisionChanges(revisionDataOf(prev), revisionDataOf(row), ANA_PARA_BICIMI);
+  const changes = revisionChanges(revisionDataOf(prev), revisionDataOf(row), para);
   await tx.insert(s.activityLog).values({
     userName: ASILPOS_AUTO_BY,
     userId: null,
@@ -497,6 +523,8 @@ function toColumns(v: AutoValues) {
     countedCash: num("countedCash"),
     handedOver: num("handedOver"),
     note: text("note"),
+    // Mobil para (P12) yalnız şubede açıkken (anahtar varsa); 0 boş yazılır (kasa formunun kuralı, withMobileOf)
+    ...("mobileMoney" in v ? { mobileMoney: typeof v.mobileMoney === "number" && v.mobileMoney > 0 ? v.mobileMoney : null } : {}),
   };
 }
 
@@ -715,6 +743,8 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`,
       bankPos: day.bankPos,
       okc: day.okc,
+      // Türkiye'nin cihazı olmayan şubede (P12) gelmeyen Pavo ve yazarkasa e-postada boşluk diye yazılmaz
+      ...(day.turkiyeCihazi ? {} : { turkiyeCihazi: false }),
       photo,
       detail: day.detail,
       ...(day.iadeler ? { iadeler: day.iadeler } : {}),

@@ -1022,8 +1022,12 @@ e-posta bayt bayt bugünkü gibidir.
 - **Düzeltmeler:** değişiklik ve işlem geçmişinde "Mobil para" satırı (ör. "Mobil para 25.000 KES → 20.000 KES"). Kasa
   alanı değildir, Z alanları gibi düzeltilir ([Sonradan düzeltme](#sonradan-düzeltme-ve-silme-isteği)). Önceki sürümün
   kopyası alanı yalnız varken taşır.
-- **AsilPOS gün sonu:** kendiliğinden yazılan raporda alan boş kalır; `payments[].kind = "mobil"` ödemelerinden
-  doldurulması P12'de (Kenya kasasının günü o zamana kadar kabul edilmez; [ASILPOS.md](ASILPOS.md)).
+- **AsilPOS gün sonu (P12, 16 Aralık 2026):** şubede özellik açıkken kendiliğinden yazılan rapor alanı
+  `payments[].kind = "mobil"` ödemelerinin toplamından doldurur (`autoMobileOf`; hiç yoksa boş). Toplam Diğer'i aşarsa
+  alan yazılmaz (kayıtlı değer kalır) ve raporun notu "Mobil para yazılmadı: …" der. Düzeltmede öteki otomatik alanlar
+  gibi: elle değiştirilmemişse yeni değer yazılır, yönetici düzelttiyse korunur (`mergeAuto`). Özelliği kapalı şubede ve
+  Türkiye şubelerinde alan otomatik değerlere hiç girmez (`auto_values` ve birleştirme bugünkü gibi;
+  [ASILPOS.md › Para birimi](ASILPOS.md#para-birimi-kp-8-9-aralık-2026)).
 - Haftalık özet, gelir-gider, Satışlar, muhasebe paketi, asistan ve Onaylar mobil parayı ayrıca göstermez: Diğer'in
   içinde kalır.
 

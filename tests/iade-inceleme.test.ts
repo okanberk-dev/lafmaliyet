@@ -278,7 +278,8 @@ test("okunamayan blok: gün okunur, nedeni sonuçta; otomatik raporun notu ve g�
   assert.match(ingest, /action: "Önceki gün iadeleri okunamadı \(AsilPOS\)"/);
   assert.match(ingest, /storePosDay\(db, parsed\.data, now, expected, parsed\.iadelerOkunamadi !== undefined/);
   const gun = read("src/server/asilpos/gun-sonu.ts");
-  assert.match(gun, /carry, ANA_PARA_BICIMI, device, iade, day\.iadelerOkunamadi\);/);
+  // P12: notun para biçimi günün şubesininki (day.para), mobil para yalnız şubede açıkken
+  assert.match(gun, /carry, day\.para, device, iade, day\.iadelerOkunamadi, day\.mobilPara \? day\.payments : null\);/);
   assert.match(gun, /\.\.\.\(day\.iadelerOkunamadi \? \{ iadelerOkunamadi: true \} : \{\}\),/);
 });
 

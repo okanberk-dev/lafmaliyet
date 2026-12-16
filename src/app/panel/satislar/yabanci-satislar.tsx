@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { tryAction } from "@/components/ui/action-error";
+import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -17,13 +18,18 @@ import { deleteLine } from "@/server/actions/sales";
 
 import { LineDialog, type BranchOption } from "./sales-client";
 
-/** Yabancı para birimli şubenin satış satırı: elle girilen ad, adet ve ciro (KDV dahil, şubenin para biriminde) */
+/**
+ * Yabancı para birimli şubenin satış satırı: elle girilen ad, adet ve ciro (KDV dahil, şubenin para biriminde) ya da
+ * AsilPOS'un ay toplamı (P12; `asilposGun`: satırın kaç günün gün sonundan toplandığı). AsilPOS satırı salt okunurdur:
+ * kimliği eksi (ay toplamı, veritabanında satırı yok), düzenlenmez ve silinmez; günün satırları kasanın gün sonundan gelir
+ */
 export interface YabanciSatisSatiri {
   id: number;
   posName: string;
   qty: number;
   revenue: number;
   note: string | null;
+  asilposGun?: number;
 }
 
 /**
@@ -65,16 +71,22 @@ export function YabanciSatisTablosu({
   }
 
   const add = () => setEditing({ posName: "", qty: 1, revenue: 0 });
-  const actions = (r: YabanciSatisSatiri, coarse?: boolean) => (
-    <>
-      <IconButton label="Düzenle" onClick={() => setEditing(r)} className={coarse ? "pointer-coarse:size-11" : undefined}>
-        <Pencil size={15} />
-      </IconButton>
-      <IconButton label="Sil" tone="danger" onClick={() => setDeleting(r)} className={coarse ? "pointer-coarse:size-11" : undefined}>
-        <Trash2 size={15} />
-      </IconButton>
-    </>
-  );
+  const actions = (r: YabanciSatisSatiri, coarse?: boolean) =>
+    r.asilposGun !== undefined ? (
+      // AsilPOS'un ay toplamı (P12): salt okunur, düğme yok
+      <Badge tone="gray" title="Kasanın gün sonlarından; düzenlenmez">
+        AsilPOS · {num(r.asilposGun)} gün
+      </Badge>
+    ) : (
+      <>
+        <IconButton label="Düzenle" onClick={() => setEditing(r)} className={coarse ? "pointer-coarse:size-11" : undefined}>
+          <Pencil size={15} />
+        </IconButton>
+        <IconButton label="Sil" tone="danger" onClick={() => setDeleting(r)} className={coarse ? "pointer-coarse:size-11" : undefined}>
+          <Trash2 size={15} />
+        </IconButton>
+      </>
+    );
 
   return (
     <Card id="satirlar" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">

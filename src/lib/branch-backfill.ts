@@ -13,6 +13,7 @@
 
 import { monthLabel } from "./format";
 import type { BranchRow } from "./branches";
+import { paraBirimiAdi } from "./yabanci-rapor";
 
 /** Aracın dokunduğu kayıt türleri (fatura yok: faturanın şubesi kendi aracıyla, Faturalar › Şube ata) */
 export type BackfillKind = "sabit" | "yatirim" | "harcama" | "hatirlatici";
@@ -60,6 +61,14 @@ export function backfillReference(branches: readonly BackfillBranch[]): Backfill
     return { ok: false, reason: "Sonradan açılan şubenin açılış günü yazılı değil. Şube ayarları'ndan açılış gününü yazın; araç o günden önceki kayıtları listeler." };
   }
   return { ok: true, first, later, cutoff: later.openedOn, targets: physical };
+}
+
+/**
+ * Hedef şube ana para biriminde değil (P10c): aday kayıtlar işletme geneli, yani Türk lirası tutarlardır; yabancı para
+ * birimli şubeye atanırsa o şube seçiliyken kendi para birimiyle sayılırdı (para dönüşümü yok). Uygula reddeder
+ */
+export function backfillForeignTargetText(name: string, birim: string | null | undefined): string {
+  return `${name} şubesi ${paraBirimiAdi(birim)} ile çalışıyor; işletme geneli kayıtlar Türk lirasıyla tutulur, o şubeye atanmaz. Türk lirasıyla çalışan bir şube seçin.`;
 }
 
 /** "YYYY-MM-DD" kesim gününden önce mi */

@@ -86,7 +86,8 @@ test("kaynak: Onaylar ve zil tek şubede şubenin istekleri; karaoke yalnız ken
 
 test("kaynak: kasa ve sayım 'Tümü'de birden çok kasa açıkken formdan önce şubeyi sorar", () => {
   const kasa = read("src/app/panel/kasa/page.tsx");
-  const at = kasa.indexOf("if (many && !tills.some((b) => b.id === scope)) {");
+  // Seçili şube kasalardan biriyse (yabancı para birimli şube de: "Tümü"nün listesinde yok ama kendi kasası, P12) soru yok
+  const at = kasa.indexOf("if (many && !kapsamKasalari(scope, g.subeler).some((b) => b.id === scope)) {");
   // CashContent içinde: soru, formun kasasını (currentTillBranch) okumadan önce
   const fn = kasa.indexOf("async function CashContent(");
   assert.ok(fn > 0 && at > fn && at < kasa.indexOf("const till = await currentTillBranch();", fn), "kasa: soru formdan önce");

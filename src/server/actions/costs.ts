@@ -872,6 +872,9 @@ export async function endFixedExpense(id: number, lastMonth: string | null) {
     const db = getDb();
     const [row] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fid));
     if (!row) throw new UserError("Gider bulunamadı");
+    // Bitiş ayı kalemin hangi aylarda tutar yazdığını değiştirir: kalemin şubesi seçimin para biriminde olmalı
+    // (saveFixedExpense ve deleteFixedExpenseVersion gibi; P10c). Türkiye kalemleri Türkiye seçimlerinde bugünkü gibi
+    await ayniParaKaydi(row.branchId);
     if (last && row.startMonth && last < row.startMonth) {
       throw new UserError(`Bitiş ayı başlangıç ayından (${monthLabel(row.startMonth)}) önce olamaz`);
     }
@@ -927,6 +930,11 @@ export async function deleteFixedExpense(id: number) {
     const fid = z.number().int().positive().parse(id);
     const cur = currentMonthTR();
     const db = getDb();
+    // Silme kalemin bütün aylarındaki tutarını kaldırır: kalemin şubesi seçimin para biriminde olmalı (P10c). Kapı
+    // işlemden önce (kütük okuması işlemin bağlantısını beklemesin). Arada kalemin para birimi değişmez: kalem yalnız aynı
+    // para birimli şubeye taşınır (saveFixedExpense iki şubeyi de denetler), kalemi olan şubenin para birimi kilitli
+    const [once] = await db.select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fid));
+    if (once) await ayniParaKaydi(once.branchId);
     const deleted = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fid));
       if (!row) return null;
@@ -1004,7 +1012,12 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
 export async function deleteInvestment(id: number) {
   return attempt(async () => {
     const me = await requireAdmin();
-    const [d] = await getDb().delete(s.investments).where(eq(s.investments.id, id)).returning();
+    const db = getDb();
+    // Silme yatırımın tutarını kaldırır: yatırımın şubesi seçimin para biriminde olmalı (saveInvestment gibi; P10c).
+    // Bulunamayan kimlik bugünkü gibi boş yanıt
+    const [once] = await db.select({ branchId: s.investments.branchId }).from(s.investments).where(eq(s.investments.id, id));
+    if (once) await ayniParaKaydi(once.branchId);
+    const [d] = await db.delete(s.investments).where(eq(s.investments.id, id)).returning();
     if (d) await logActivity(me, "Yatırım silindi", d.name, { branchId: d.branchId });
     refresh();
     return null;

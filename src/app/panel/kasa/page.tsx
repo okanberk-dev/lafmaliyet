@@ -15,6 +15,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
 import { ekranParadaAcik } from "@/lib/ekran-para";
+import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
 import { bolumTipteAcik } from "@/lib/sube-tipi";
 import { mobilParaAcik } from "@/lib/branch-features";
 import { pavoView } from "@/lib/asilpos/bank-pos";
@@ -64,7 +65,7 @@ import { formAsilposDay } from "@/lib/asilpos/prefill";
 import { LEGACY_POS_BRANCH_ID, posTillIds } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, isCalendarDate, longDateTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { ALL_BRANCHES, branchScopeLabel, toplamaSubeleri } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, kapsamKasalari, toplamaSubeleri } from "@/lib/branches";
 import { closedEvidenceText } from "@/lib/closed-days";
 import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
@@ -150,8 +151,13 @@ async function cashMailTo(settings: Awaited<ReturnType<typeof loadCashSettings>>
   return (await cashEmailRecipients(getDb(), settings.recipients)).length;
 }
 
-/** Yöneticinin "Nasıl çalışır?"u (AsilPOS; eski kasanın yönergesi kalktı); e-posta kapalıysa e-posta cümlesi yok */
-function more(email: boolean) {
+/**
+ * Yöneticinin "Nasıl çalışır?"u (AsilPOS; eski kasanın yönergesi kalktı); e-posta kapalıysa e-posta cümlesi yok. Türkiye'nin
+ * cihazları olmayan şubede (P12; `turkiyeCihaziOf`) fotoğraf istenmez, Pavo cümlesi yok
+ */
+function more(email: boolean, cihazsiz = false) {
+  if (cihazsiz)
+    return `Kapanışta AsilPOS'ta Günü kapat'a basılır; rapor AsilPOS'un gün sonundan kendiliğinden yazılır, bu şubede gün sonu fotoğrafı istenmez.${email ? " Gün sonu e-postası kendiliğinden gider." : ""} AsilPOS göndermezse raporu siz girersiniz.`;
   return `Kapanışta AsilPOS'ta Günü kapat'a basılır; rapor AsilPOS'un gün sonundan kendiliğinden yazılır, personel yalnız Pavo fişinin fotoğrafını ekler.${email ? " Gün sonu e-postası kendiliğinden gider." : ""} AsilPOS göndermezse raporu siz girersiniz.`;
 }
 
@@ -169,9 +175,12 @@ async function CashDescription({ searchParams }: { searchParams: PageProps<"/pan
   const tills = toplamaSubeleri(branches);
   const read = scope === ALL_BRANCHES && tills.length > 1 ? tills.map((b) => b.id) : [await currentTillBranch()];
   const mailTo = Math.max(0, ...(await Promise.all(read.map(async (id) => cashMailTo(await loadCashSettings(id))))));
+  // Tek şubede o şubenin cihazları ("Tümü"nün kasaları Türkiye'nin: bugünkü metin)
+  const tek = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === read[0]);
+  const cihazsiz = tek !== undefined && !turkiyeCihaziOf(tek.country);
   return (
     <>
-      {ADMIN_DESCRIPTION} <InfoTip text={more(mailTo > 0)} label="Nasıl çalışır?" />
+      {ADMIN_DESCRIPTION} <InfoTip text={more(mailTo > 0, cihazsiz)} label="Nasıl çalışır?" />
     </>
   );
 }
@@ -218,6 +227,11 @@ async function staffAsilposDescription(searchParams: PageProps<"/panel/kasa">["s
   // Raporu elle girilmiş kör gün (yönetici gün sonundan önce girdi): "kasadaki nakdi sayın ve buraya girin" denmez
   return report && staffBlindDay({ admin: false, asilposDay: kasa.asilpos }) ? BLIND_TEXT.description : null;
 }
+/**
+ * Gün sonu fotoğrafı istenmiyor ve eklenmemiş (P12; ülkesi TR olmayan şube, Pavo ve yazarkasa yok): Kasa sayfası fotoğraf
+ * kartını çizmez. Türkiye şubesinde hep false
+ */
+const fotografIstenmez = (p: Pick<AsilposPhotoState, "need" | "attached">): boolean => p.need.istenmez === true && p.attached === 0;
 /** AsilPOS günü değil (geçiş günü boş ya da gün ondan önce): form ModPOS'a göre */
 const NO_ASILPOS = { asilpos: false, day: null } as const;
 /** Takvimde olan gün (KP-09: ?gun=2026-02-30 formu açmaz, ?gun=2026-00-10 sayfayı çökertmez; bugüne düşer) */
@@ -298,8 +312,9 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   }
   // "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa (personel ya da yöneticinin günü) form çizilmeden önce
   // şube sorulur: önceden form sessizce Tuzla'nın kasasını açıyordu (şube kapsamı C P1-5). Şubesine kilitli personelin
-  // seçimi zaten kendi şubesidir
-  if (many && !tills.some((b) => b.id === scope)) {
+  // seçimi zaten kendi şubesidir. Seçili yabancı para birimli şube de kendi kasasıdır (P12; kapsamKasalari): "Tümü"nün
+  // listesinde yok (P4) ama seçildiğinde soru sorulmaz, sayfa o kasayla açılır (gün sonu e-postasının bağlantısı ona gider)
+  if (many && !kapsamKasalari(scope, g.subeler).some((b) => b.id === scope)) {
     return (
       <BranchChooser
         title="Hangi şubenin kasası?"
@@ -414,7 +429,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const [countState, kimeAdmins] = showForm && !blind ? await Promise.all([blindCountState(date, view.till), handoverAdmins()]) : [null, []];
   // AsilPOS gününün gün sonu fotoğrafı (gün sonu tam): gün sonu geldiyse ve rapor elle girilmediyse; personelin tek işi
   const asilposPhoto = showForm && asilposState.asilpos ? await asilposPhotoState(getDb(), date, view.till, audience).catch(() => null) : null;
-  const photoCard = asilposPhoto ? (
+  // Fotoğraf istenmeyen şubede (P12; Türkiye'nin cihazları yok, AsilposPhotoNeed.istenmez) kart yok
+  const photoCard = asilposPhoto && !fotografIstenmez(asilposPhoto) ? (
     <AsilposPhotoCard
       date={date}
       branchId={view.till}
@@ -1137,7 +1153,7 @@ async function StaffAsilposDay({ date, view, photo }: { date: string; view: Kasa
         </ButtonLink>
         <TillBadge view={view} />
       </div>
-      <AsilposPhotoCard date={date} branchId={view.till} state={photo} storage={storage.available} reading={ai.state} />
+      {fotografIstenmez(photo) ? null : <AsilposPhotoCard date={date} branchId={view.till} state={photo} storage={storage.available} reading={ai.state} />}
       {report ? (
         <Card>
           <CardHeader icon={<ReceiptText />} title={`Kasa raporu · ${longDateTR(date)}`} description="AsilPOS'un gün sonundan" />

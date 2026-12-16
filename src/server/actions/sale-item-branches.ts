@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
 import { money } from "@/lib/format";
+import { yabanciMenuSubesiHatasi } from "@/lib/menu/branches";
 import { effectiveFromText, effectiveText, type SlotPrices } from "@/lib/prices/branch";
 import { pinFailedOnAddText, pinOnAddLogText } from "@/lib/prices/pin";
 import { fromMinor } from "@/lib/site-menu/slot";
@@ -132,8 +133,12 @@ export async function setPanelBranchPrice(input: z.input<typeof priceInput>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const d = priceInput.parse(input);
-    // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts); ekran kapısından bağımsız
+    // olarak menünün fiyatı ana para biriminde: yabancı para birimli şubeye şube fiyatı yazılmaz (P10c)
     await paraAcikOlmali("/panel/urunler", d.branchId);
+    const sube = (await listBranches()).find((b) => b.id === d.branchId);
+    const yabanci = sube ? yabanciMenuSubesiHatasi(sube) : null;
+    if (yabanci) throw new UserError(yabanci);
     const set = d.base ? ({ base: true } as const) : { ...(d.M !== undefined ? { M: d.M } : {}), ...(d.L !== undefined ? { L: d.L } : {}) };
     const w = await getDb().transaction(async (tx) => {
       await lockMenu(tx);

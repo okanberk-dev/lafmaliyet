@@ -226,8 +226,12 @@ async function kenyaVerisi(db: DB, seed: SubeTohum): Promise<void> {
   await db.insert(s.staffAdvances).values({ staffId: st.id, date: seed.d1, kind: "avans", amount: T, note: "Nairobi avans", createdByName: "Ali Yönetici" });
 }
 
-/** Veritabanının saatiyle (DEFAULT now()) yazılan damgalar sabit ana; kimliği olan tabloda kimlik saniyesi eklenir */
-async function damgalariSabitle(db: DB): Promise<void> {
+/**
+ * Veritabanının saatiyle (DEFAULT now()) yazılan damgalar sabit ana; kimliği olan tabloda kimlik saniyesi eklenir. Aynı
+ * satırı her çağrıda aynı ana çeker: kurulumdan sonra veri ekleyen test (tests/helpers/para-altin-kenya.ts `hazirla`) yeniden
+ * çağırır
+ */
+export async function damgalariSabitle(db: DB): Promise<void> {
   const cols = await db.execute<{ table_name: string; column_name: string; has_id: boolean }>(sql`
     select c.table_name, c.column_name,
       exists (select 1 from information_schema.columns i where i.table_schema = 'public' and i.table_name = c.table_name and i.column_name = 'id' and i.data_type in ('integer', 'bigint')) as has_id
@@ -296,13 +300,26 @@ export interface Cikti {
   run: (o: Ortam) => Promise<unknown>;
   /** Seçiciden bağımsız, işletme geneli okur (haftalık özet, sayım ilerlemesi): "tuzla" anahtarı da firmanın çıktısıdır */
   firmaGeneli?: true;
+  /**
+   * Seçiciyle değil, Tuzla'nın ve Marina'nın sabit kullanıcısı ya da şubesiyle okur (gönderenler, şube personelinin zili):
+   * kapsamdaCalistir okumaz
+   */
+  subeSabit?: true;
 }
 
+/**
+ * Kataloğun okuduğu seçici kapsamları: varsayılan KAPSAMLAR (Türkiye altını ve Kenya denetimi bunu okur); kapsamdaCalistir
+ * yalnız verilen kapsamı okutur (ör. Kenya seçili; tests/para-sizinti-gun-db.test.ts)
+ */
+let secili: readonly string[] = KAPSAMLAR;
+/** Tek kapsam okunuyor (kapsamdaCalistir): seçicisiz okuma (MCP'nin `sube`siz çağrısı) yapılmaz */
+const tekKapsam = () => secili !== KAPSAMLAR;
+
 /** Üç kapsamda (Tuzla, Marina, Tümü) yönetici olarak */
-const ucKapsam = (o: Ortam, fn: (k: Kapsam) => Promise<unknown>) =>
+const ucKapsam = (o: Ortam, fn: (k: string) => Promise<unknown>) =>
   (async () => {
     const out: Record<string, unknown> = {};
-    for (const k of KAPSAMLAR) out[k] = await yoneticiOlarak(o, k, () => hataDaCikti(() => fn(k)));
+    for (const k of secili) out[k] = await yoneticiOlarak(o, k, () => hataDaCikti(() => fn(k)));
     return out;
   })();
 
@@ -425,7 +442,7 @@ export const KATALOG: Cikti[] = [
       ] as const) {
         mock.timers.setTime(t.getTime());
         try {
-          for (const k of KAPSAMLAR) {
+          for (const k of secili) {
             await girisYap(o, o.users.admin, k);
             out[`${an}:${k}`] = await loadPanelNotifications();
           }
@@ -438,6 +455,7 @@ export const KATALOG: Cikti[] = [
   },
   {
     ad: "zil-personel",
+    subeSabit: true,
     ne: "7. loadPanelNotifications: akşam, şubesiz personel (Tümü'de her kasanın satırı) ve şube personeli",
     run: async (o) => {
       const { loadPanelNotifications } = await import("../../src/server/actions/notifications");
@@ -480,7 +498,7 @@ export const KATALOG: Cikti[] = [
       await o.db.execute(sql`update cash_reports set date = '2020-01-01' where id = ${marina}`);
       const out: Record<string, unknown> = {};
       const oku = async (on: string) => {
-        for (const k of KAPSAMLAR) {
+        for (const k of secili) {
           await girisYap(o, o.users.admin, k);
           out[`${on}${k}`] = await loadPanelNotifications();
         }
@@ -514,7 +532,7 @@ export const KATALOG: Cikti[] = [
       const out: Record<string, unknown> = {};
       for (const [name, args] of MCP_ARACLARI(o.ay)) {
         // "ara" firma geneli (şube parametresi yok)
-        for (const sube of name === "ara" ? [undefined] : [undefined, ...KAPSAMLAR]) {
+        for (const sube of name === "ara" ? (tekKapsam() ? [] : [undefined]) : [...(tekKapsam() ? [] : [undefined]), ...secili]) {
           const t = TOOLS.find((x) => x.name === name);
           assert.ok(t, `MCP aracı yok: ${name}`);
           const a = { ...args, ...(sube ? { sube } : {}) };
@@ -663,7 +681,7 @@ export const KATALOG: Cikti[] = [
       const { GET } = await import("../../src/app/api/export/route");
       const out: Record<string, unknown> = {};
       await girisYap(o, o.users.admin, ALL_BRANCHES);
-      for (const k of KAPSAMLAR) {
+      for (const k of secili) {
         const q = k === ALL_BRANCHES ? "" : `&sube=${k}`;
         const res = await GET({ nextUrl: new URL(`http://panel.test/api/export?ay=${o.ay}${q}`) } as never);
         assert.equal(res.status, 200, await res.clone().text().catch(() => ""));
@@ -699,7 +717,7 @@ export const KATALOG: Cikti[] = [
     run: async (o) => {
       const { previewDigest } = await import("../../src/server/actions/reminders");
       const out: Record<string, unknown> = {};
-      for (const k of KAPSAMLAR) {
+      for (const k of secili) {
         await girisYap(o, o.users.admin, k);
         out[`onizleme:${k}`] = await previewDigest();
       }
@@ -709,6 +727,7 @@ export const KATALOG: Cikti[] = [
   // ---- Gönderenler (günlüğe yazar): en sonda
   {
     ad: "sabah-ozeti-gonderim",
+    subeSabit: true,
     ne: "2. runReminderDigest (src/server/notify/digest.ts: digestGroups ve çağıranı, digest-template.ts): hangi alıcı hangi şube kümesiyle hangi e-postayı alıyor",
     run: async (o) => {
       const { runReminderDigest } = await import("../../src/server/notify/digest");
@@ -731,6 +750,7 @@ export const KATALOG: Cikti[] = [
   },
   {
     ad: "gun-sonu-eposta-elle",
+    subeSabit: true,
     ne: "1. emailReport (src/server/cash/report-email.ts; cash-report-template.ts, cash-report.ts): elle girilmiş gün",
     run: async (o) => {
       const { emailReport } = await import("../../src/server/cash/report-email");
@@ -746,6 +766,7 @@ export const KATALOG: Cikti[] = [
   },
   {
     ad: "gun-sonu-eposta-asilpos",
+    subeSabit: true,
     ne: "1. sendDayEndEmail (src/server/asilpos/gun-sonu.ts; src/lib/asilpos/gun-sonu.ts renderDayEnd, gun-ayrinti.ts): AsilPOS günü",
     run: async (o) => {
       const { sendDayEndEmail } = await import("../../src/server/asilpos/gun-sonu");
@@ -759,6 +780,24 @@ export const KATALOG: Cikti[] = [
     },
   },
 ];
+
+/**
+ * Seçiciye bağlı çıktılar yalnız `kapsam` seçiliyken (yönetici): işletme geneli ve sabit şubeli çıktılar okunmaz. Kenya
+ * seçiliyken para sızıntısı taraması bununla (tests/para-sizinti-gun-db.test.ts); çıktının anahtarları kataloğunki gibi,
+ * yalnız o kapsamla
+ */
+export async function kapsamdaCalistir(o: Ortam, kapsam: string): Promise<Map<string, unknown>> {
+  const out = new Map<string, unknown>();
+  const once = secili;
+  secili = [kapsam];
+  try {
+    // Okunamayan çıktı da sonuçtur (ör. o kapsamda kapalı dışa aktarım): metni saklanır
+    for (const c of KATALOG) if (!c.firmaGeneli && !c.subeSabit) out.set(c.ad, await hataDaCikti(() => c.run(o)));
+  } finally {
+    secili = once;
+  }
+  return out;
+}
 
 /** Bütün çıktılar sırayla (katalog sırası; gönderenler en sonda) */
 export async function hepsiniOku(o: Ortam): Promise<Map<string, unknown>> {

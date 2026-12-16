@@ -307,11 +307,20 @@ export const TILL_DEVICE_GROUP: BranchSettingGroup<TillDeviceSetting> = {
 export const TURKIYE_TILL_DEVICES: readonly TillDevice[] = ["pavo", "tokenx", "tokenkablo"];
 
 /**
+ * Şubede Türkiye'nin cihazları (Pavo banka gün sonu, ÖKC yazarkasa) beklenir mi: ülkesi TR (profili okunmamış şube dahil).
+ * Kartın cihaz listesi (tillDevicesFor) ve AsilPOS gün sonunun cihaz boşlukları, fotoğraf isteği ve e-postanın cihaz
+ * bölümü (P12; src/lib/asilpos/gun-sonu.ts AutoDevice.turkiyeCihazi) aynı ayrımı kullanır
+ */
+export function turkiyeCihaziOf(country: string | null | undefined): boolean {
+  return ulkeOf(country).kod === VARSAYILAN_ULKE;
+}
+
+/**
  * Şubenin "Banka POS ve yazarkasa" kartında seçilebilen cihazlar (KP-10): Türkiye şubesinde (ve profili okunmamış
  * şubede) bugünkü liste, aynı dizi; ülkesi TR olmayan şubede yalnız "Başka bir cihaz" (Türkiye'nin yazarkasaları yok)
  */
 export function tillDevicesFor(country: string | null | undefined): readonly (typeof TILL_DEVICES)[number][] {
-  if (ulkeOf(country).kod === VARSAYILAN_ULKE) return TILL_DEVICES;
+  if (turkiyeCihaziOf(country)) return TILL_DEVICES;
   return TILL_DEVICES.filter((d) => !TURKIYE_TILL_DEVICES.includes(d.id));
 }
 

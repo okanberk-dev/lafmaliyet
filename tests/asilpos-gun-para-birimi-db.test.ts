@@ -3,18 +3,18 @@
 // - alansız yük TRY şubesinde 200 alır; yanıt, saklanan gün ve gün özeti bu işten öncekiyle bayt bayt aynı (yanıt metni ve
 //   özet sabit: aynı test para-altin-testleri dalının kodunda da geçer); `currency: "TRY"` aynı kaydı üretir (sürüm
 //   geçmişindeki gövde yalnız alanı fazladan taşır);
-// - kabul kapısı önce: KES şubesine KES yükü ve alansız yük 503 currency_not_ready (Retry-After 3600); tanınmayan kod
-//   (USD) her şubede 503; kapalı kapıda uyuşmazlık da 503;
-// - TRY şubesine KES yükü 409 currency_mismatch; kapı açıkken (yalnız bu testin sürecinde) KES şubesine TRY ya da alansız
-//   yük de 409, KES yükü yazılır;
+// - kabul kapısı (P12'den beri şube açılabilen birimler): KES şubesine kesirsiz KES yükü 200 ve yazılır; alansız ya da
+//   TRY yük 409 currency_mismatch (P12'den önce 503); tanınmayan kod (USD) her şubede 503 currency_not_ready
+//   (Retry-After 3600); kesirsiz birimde küsuratlı tutar 400 `{ error: "invalid", field }` (alanın yolu);
+// - TRY şubesine KES yükü 409 currency_mismatch;
 // - biçimi bozuk kod ("try", "TRYX") 400 `{ error: "invalid", field: "currency" }`;
 // - retlerde hiçbir tabloya satır yazılmaz (gün, sürüm geçmişi, satış satırı, stok, Kasadan çıkanlar, denetim kaydı,
 //   bildirim): alım çekirdeği hiçbir şey yazmaz; uçtan 503 de hiçbir şey yazmaz, 409 yalnız durum satırını (Ayarlar › AsilPOS
 //   kartı; öteki 409'lar gibi) günceller;
 // - mobil ödemeli yük kabul edilir, `kind: "mobil"` saklanır, özet değişmez.
 //
-// KES şubesi şube açılış kapısı yüzünden eylemle açılamaz: satır doğrudan yazılır (fikstür). Test kendi geçici veritabanını
-// açar, sonunda siler.
+// KES şubesi satırı doğrudan yazılır (fikstür; şube açılışı başka testin işi). Test kendi geçici veritabanını açar, sonunda
+// siler.
 // PARA_BIRIMI_GUN_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar).
 // Çalıştırma: TEST_DATABASE_URL=postgres://ci:ci@localhost:5432/test npm run test:db -- tests/asilpos-gun-para-birimi-db.test.ts
 
@@ -189,28 +189,38 @@ describe("gün yükünde para birimi, veritabanında", { skip: !SERVER_URL && "P
     assert.deepEqual(trsiz, revsOnce.at(-1)!.body);
   });
 
-  test("kabul kapısı önce: KES şubesine KES ve alansız yük 503 currency_not_ready; USD her şubede 503; hiçbir şey yazılmaz", async () => {
+  test("P12 kapı açık: KES şubesine alansız ya da TRY yük 409, USD 503, küsuratlı KES tutarı 400 (hiçbir şey yazılmaz); kesirsiz KES yükü 200", async () => {
     const once = await counts();
+    const marina = await reportOf("marina");
+    const mismatch = { status: 409, body: { error: "currency_mismatch", currency: "TRY", expected: "KES" } };
     const notReady = (currency: string) => ({ status: 503, body: { error: "currency_not_ready", currency }, headers: { "Retry-After": "3600" } });
-    assert.deepEqual(await receive("nairobi", kb({ currency: "KES" })), notReady("KES"));
-    assert.deepEqual(await receive("nairobi", kb()), notReady("KES"), "alansız yük TRY sayılır ama kapı önce: 409 değil 503");
-    assert.deepEqual(await receive("nairobi", kb({ currency: "TRY" })), notReady("KES"), "kapalı kapıda uyuşmazlık da 503");
-    assert.deepEqual(await receive("nairobi", kb({ currency: "USD" })), notReady("USD"));
+    assert.deepEqual(await receive("nairobi", kb()), mismatch, "alansız yük TRY sayılır: 409 (P12'den önce kapı önce gelirdi, 503)");
+    assert.deepEqual(await receive("nairobi", kb({ currency: "TRY" })), mismatch);
+    assert.deepEqual(await receive("nairobi", kb({ currency: "USD" })), notReady("USD"), "tanınmayan kod her şubede 503");
     assert.deepEqual(await receive("marina", body({ currency: "USD" })), notReady("USD"));
+    // Kesirsiz birimde küsurat: altın gövdenin 175,5'lik satır cirosu sessizce yuvarlanmaz
+    assert.deepEqual(await receive("nairobi", kb({ currency: "KES" })), { status: 400, body: { error: "invalid", field: "lines.6.revenue" } });
     assert.deepEqual(await counts(), once, "alım çekirdeği hiçbir tabloya yazmadı");
-    // Uç: Retry-After başlığı ve no-store; durum satırı dahil hiçbir şey yazılmaz
+    // Uç: 503'te Retry-After başlığı ve no-store; durum satırı dahil hiçbir şey yazılmaz
     const durum = await stateRows();
-    for (const [sube, raw, currency] of [
-      ["nairobi", kb({ currency: "KES" }), "KES"],
-      ["nairobi", kb(), "KES"],
-      ["marina", body({ currency: "USD" }), "USD"],
+    for (const [sube, raw] of [
+      ["nairobi", kb({ currency: "USD" })],
+      ["marina", body({ currency: "USD" })],
     ] as const) {
       const r = await post(sube, raw);
-      assert.deepEqual([r.status, r.text, r.retryAfter, r.cache], [503, JSON.stringify({ error: "currency_not_ready", currency }), "3600", "no-store"], `${sube} ${currency}`);
+      assert.deepEqual([r.status, r.text, r.retryAfter, r.cache], [503, JSON.stringify({ error: "currency_not_ready", currency: "USD" }), "3600", "no-store"], sube);
     }
     assert.deepEqual(await counts(), once, "uçtan 503 hiçbir tabloya yazmadı");
     assert.deepEqual(await stateRows(), durum, "durum satırı da değişmedi");
     assert.equal(await reportOf("nairobi"), undefined);
+    // Kesirsiz tutarlı Kenya günü yazılır
+    const g = JSON.parse(GOLDEN) as { lines: { revenue: number }[] };
+    const ok = await receive("nairobi", kb({ currency: "KES", lines: g.lines.map((l) => ({ ...l, revenue: Math.round(l.revenue) })) }));
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const rep = await reportOf("nairobi");
+    assert.ok(rep, "Kenya'nın günü yazıldı");
+    assert.equal((rep.z as { zTotal: number }).zTotal, 3544);
+    assert.deepEqual(await reportOf("marina"), marina, "Marina'nın günü değişmedi");
   });
 
   test("TRY şubesine KES yükü 409 currency_mismatch; hiçbir şey yazılmaz (uçta yalnız durum satırı)", async () => {
@@ -238,26 +248,6 @@ describe("gün yükünde para birimi, veritabanında", { skip: !SERVER_URL && "P
       assert.deepEqual(await receive("nairobi", kb({ currency })), { status: 400, body: { error: "invalid", field: "currency" } }, `nairobi ${currency}`);
     }
     assert.deepEqual(await counts(), once);
-  });
-
-  test("kapı açıkken (yalnız bu süreçte): KES şubesine KES yükü yazılır, TRY ya da alansız yük 409; TRY şubesine KES yine 409", async () => {
-    const { GUN_KABUL_PARA_BIRIMLERI } = await import("../src/lib/asilpos/day");
-    const liste = GUN_KABUL_PARA_BIRIMLERI as string[];
-    liste.push("KES");
-    try {
-      const once = await counts();
-      assert.deepEqual(await receive("nairobi", kb()), { status: 409, body: { error: "currency_mismatch", currency: "TRY", expected: "KES" } });
-      assert.deepEqual(await receive("nairobi", kb({ currency: "TRY" })), { status: 409, body: { error: "currency_mismatch", currency: "TRY", expected: "KES" } });
-      assert.deepEqual(await receive("marina", body({ currency: "KES" })), { status: 409, body: { error: "currency_mismatch", currency: "KES", expected: "TRY" } });
-      assert.deepEqual(await receive("nairobi", kb({ currency: "USD" })), { status: 503, body: { error: "currency_not_ready", currency: "USD" }, headers: { "Retry-After": "3600" } });
-      assert.deepEqual(await counts(), once);
-      const ok = await receive("nairobi", kb({ currency: "KES" }));
-      assert.equal(ok.status, 200, JSON.stringify(ok.body));
-      assert.ok(await reportOf("nairobi"), "Kenya'nın günü yazıldı");
-    } finally {
-      liste.splice(liste.indexOf("KES"), 1);
-    }
-    assert.deepEqual([...GUN_KABUL_PARA_BIRIMLERI], ["TRY"], "kapı yeniden kapalı");
   });
 
   test("mobil ödemeli yük kabul edilir: kind mobil saklanır, gün özeti değişmez", async () => {

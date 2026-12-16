@@ -8,7 +8,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { ALL_BRANCHES, BRANCH_PARAM, branchScopeLabel, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, tillBranches } from "@/lib/branches";
 import { priceProduct } from "@/lib/calc/engine";
 import { evaluateExpression } from "@/lib/calc/expr";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
@@ -207,8 +207,9 @@ async function ApprovalsContent() {
   // Reçete önerileri önerenin şubesine göre (şube ayrımı; "Tümü"de hepsi)
   const scope = await currentBranchScope();
   const [model, queue, branchRows] = await Promise.all([loadModelOnce(), loadReviewQueue(30, scope), listBranches()]);
-  // Yeni ürün önerisinin onayında "Hangi şubede satılacak" (P3-kalan-b; Yeni ürün ile aynı seçenekler ve varsayılan)
-  const selling = tillBranches(branchRows);
+  // Yeni ürün önerisinin onayında "Hangi şubede satılacak" (P3-kalan-b; Yeni ürün ile aynı seçenekler ve varsayılan:
+  // ana para birimindeki kasalar, P10c)
+  const selling = tillBranches(branchRows).filter(anaParaSubesi);
   // Yeni ürün önerisinin daha önce eklenmiş öteki boyu: bu boy onun adını alır (denetim E-55)
   const pairs = await approvedNewPairs(
     getDb(),

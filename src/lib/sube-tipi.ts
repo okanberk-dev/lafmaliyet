@@ -132,7 +132,8 @@ export const PARA_BIRIMI_GRUP_ADI: Readonly<Record<ParaBirimi, string>> = { TRY:
  * e-postaları, asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi para birimlerini karıştırmaz, sabah e-postasının
  * alıcı grupları ana para birimli kasalarla kurulur (P6); Kasa raporu, Bugün, zil, asistanın tutarları ve gün sonu
  * e-postaları şubenin para biriminde (P8). Dönüşmemiş ekranlar o şubede kapalı kalır (src/lib/ekran-para.ts "para"
- * sınıfı; P10); günün kabulü ayrı kapıdır (src/lib/asilpos/day.ts GUN_KABUL_PARA_BIRIMLERI; P12).
+ * sınıfı; P10). Günün kabulü (src/lib/asilpos/day.ts GUN_KABUL_PARA_BIRIMLERI) P12'den beri bu dizinin kendisidir: şube
+ * açılabilen para biriminin kasa günü de kabul edilir.
  *
  * Mekanizma ileride eklenecek para birimi için durur: ülke tablosuna yeni para birimiyle giren ülke bu listeye girene
  * dek sihirbazda "Yakında" (ULKE_YAKINDA_NEDENI) ve seçilmez; createBranch o ülkede şube açmaz, updateBranch var olan

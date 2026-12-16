@@ -13,7 +13,7 @@ import {
   type SaleRow,
 } from "@/lib/menu/sale-items";
 import { anaParaSubesi } from "@/lib/branches";
-import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
+import { BOUND_BRANCHES_TEXT, planPanelBranchPrice, yabanciMenuSubesiHatasi } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
 import { branchPriceAt, type BranchPriceSet, type SlotPrices } from "@/lib/prices/branch";
@@ -1281,10 +1281,12 @@ async function itemForBranchWrite(tx: Pick<Tx, "select">, saleItemId: number): P
   return { id: item.id, name: item.name, bound: false };
 }
 
-/** Kalemin üye olabileceği şubeler: açık, fiziksel (online kanalın kasası yok) */
-async function sellingBranchIds(tx: Pick<Tx, "select">): Promise<string[]> {
-  const rows = await tx.select({ id: s.branches.id }).from(s.branches).where(and(eq(s.branches.kind, "fiziksel"), eq(s.branches.active, true)));
-  return rows.map((r) => r.id);
+/** Kalemin üye olabileceği şubeler: açık, fiziksel (online kanalın kasası yok); adı ve para birimiyle (P10c) */
+async function sellingBranches(tx: Pick<Tx, "select">): Promise<{ id: string; name: string; currency: string }[]> {
+  return tx
+    .select({ id: s.branches.id, name: s.branches.name, currency: s.branches.currency })
+    .from(s.branches)
+    .where(and(eq(s.branches.kind, "fiziksel"), eq(s.branches.active, true)));
 }
 
 /**
@@ -1304,7 +1306,8 @@ export async function setSaleItemBranches(
 ): Promise<{ item: { id: number; name: string }; changed: string[]; added: string[]; pinned: { branchId: string; priceMinor: number; priceMinorL: number }[] }> {
   const at = input.at ?? new Date();
   const item = await itemForBranchWrite(tx, input.saleItemId);
-  const allowed = await sellingBranchIds(tx);
+  const selling = await sellingBranches(tx);
+  const allowed = selling.map((b) => b.id);
   const wanted = new Map<string, boolean>();
   for (const c of input.changes) wanted.set(c.branchId, c.onMenu);
   const unknown = [...wanted.keys()].find((id) => !allowed.includes(id));
@@ -1317,6 +1320,12 @@ export async function setSaleItemBranches(
   const onBefore = allowed.filter((id) => current.some((r) => r.branchId === id && r.onMenu));
   const onAfter = allowed.filter((id) => (wanted.has(id) ? wanted.get(id)! : onBefore.includes(id)));
   if (onBefore.length && !onAfter.length) throw new UserError(LAST_BRANCH_TEXT);
+  // P10c: ana para birimi olmayan şube menüye alınmaz (yabanciMenuSubesiHatasi); zaten menüdeyse değişiklik yok, çıkarmak serbest
+  for (const [branchId, onMenu] of wanted) {
+    if (!onMenu || onBefore.includes(branchId)) continue;
+    const yabanci = yabanciMenuSubesiHatasi(selling.find((b) => b.id === branchId)!);
+    if (yabanci) throw new UserError(yabanci);
+  }
   const added: string[] = [];
   const flipped: string[] = [];
   for (const branchId of [...wanted.keys()].sort()) {

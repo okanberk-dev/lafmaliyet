@@ -750,8 +750,8 @@ export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMone
 /**
  * Raporun satırları (WhatsApp metni, e-posta ve ekran aynı sırayı kullanır). Mobil para varsa (Kenya) "Mobil para"
  * satırı Diğer'den önce, Diğer onu düşülmüş hâliyle (other − mobil; 0 kalırsa satır yok); yoksa satırlar bugünkü gibi.
- * Kayıtlı mobil para Diğer'i aşıyorsa (yazım kuralı engeller; Diğer'i sonradan düşüren bir yol kalırsa, ör. P12'de AsilPOS'un
- * otomatik güncellemesi) satır Diğer kadar gösterilir: Diğer eksiye düşmez
+ * Kayıtlı mobil para Diğer'i aşıyorsa (yazım kuralı engeller; Diğer'i sonradan düşüren bir yol kalırsa, ör. AsilPOS'un
+ * otomatik güncellemesi Diğer'i düşürüp elle düzeltilen mobil parayı korursa, P12) satır Diğer kadar gösterilir: Diğer eksiye düşmez
  */
 export function paymentLines(f: CashReportFields): { label: string; amount: number }[] {
   const mobile = Math.min(mobileMoneyOf(f), Math.max(f.other, 0));
