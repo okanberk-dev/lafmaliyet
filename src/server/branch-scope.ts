@@ -243,6 +243,8 @@ export interface KapsamDurumu {
    * (src/server/para.ts seciliParaDurumu) bu durumda Türk lirası varsaymaz, tutar "—" olur
    */
   okunamadi: boolean;
+  /** Okunamadıysa okumanın asıl hatası (günlüğe `cause` olarak yazılır: hangi sorgu, hangi bağlantı hatası) */
+  hata?: unknown;
 }
 
 /** `withBranchScope` ile verilen kapsam (yoksa isteğin seçimi) */
@@ -268,9 +270,10 @@ export async function currentBranchScopeDurumu(): Promise<KapsamDurumu> {
   if (scopeOverride.getStore() !== undefined) return { scope: await currentBranchScope(), okunamadi: false };
   try {
     return { scope: await istekSecimiOkumasi(), okunamadi: false };
-  } catch {
+  } catch (hata) {
     // İstek dışında (betik, test) seçim gerçekten "Tümü"dür; istekte reddedildiyse kütük okunamamıştır
-    return { scope: await requestBranchScope(), okunamadi: (await istekKabi()) !== null };
+    const okunamadi = (await istekKabi()) !== null;
+    return { scope: await requestBranchScope(), okunamadi, ...(okunamadi ? { hata } : {}) };
   }
 }
 

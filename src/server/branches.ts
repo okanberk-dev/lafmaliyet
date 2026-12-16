@@ -7,6 +7,7 @@ import { type BranchFeature, featureAudience, featureInScope, karaokeBranchOf } 
 import { type BranchRow, type BranchScope, sortBranches } from "@/lib/branches";
 
 import { getDb, schema as s, type DB } from "./db";
+import { okumayiYinele } from "./db/retry";
 import { reachableUsers } from "./notify/reachable";
 
 /** Şube profilinin sütunları (KP-2; src/lib/sube-tipi.ts): ülke, para birimi, iş türü, sektör, dil, sahiplik */
@@ -25,8 +26,18 @@ export const PROFIL_SUTUNLARI = {
  */
 export const KASA_PROFILI_SUTUNLARI = { ...PROFIL_SUTUNLARI, profileChangedAt: s.branches.profileChangedAt } as const;
 
-/** Kütüğün tek okuması (listBranches'in sunucu çizimindeki belleği; anahtar bağlantı) */
-const branchesOnce = cache(async (db: DB): Promise<BranchRow[]> => {
+/**
+ * Kütüğün tek okuması (listBranches'in sunucu çizimindeki belleği; anahtar bağlantı). Her sayfanın ilk okumasıdır; bağlantı
+ * hatasında beklemeden sonra bir kez daha okunur (`okumayiYinele`): düşen okuma çizimin belleğinde kalır, seçimi "Tümü"ye
+ * indirir ve tutarları "—" yapardı
+ */
+const branchesOnce = cache((db: DB): Promise<BranchRow[]> =>
+  okumayiYinele(() => kutukSatirlari(db), {
+    onRetry: (code) => console.warn(`[db] şube kütüğü okunamadı (${code}); kısa bir beklemeden sonra yeniden okunuyor`),
+  }),
+);
+
+async function kutukSatirlari(db: DB): Promise<BranchRow[]> {
   const rows = await db
     .select({
       id: s.branches.id,
@@ -43,7 +54,7 @@ const branchesOnce = cache(async (db: DB): Promise<BranchRow[]> => {
     .from(s.branches)
     .orderBy(asc(s.branches.sortOrder), asc(s.branches.name));
   return sortBranches(rows);
-});
+}
 
 /**
  * Şube ve kanal kütüğünün okunması (docs/SUBE.md). Kurallar saf dosyada (src/lib/branches.ts); burada yalnız

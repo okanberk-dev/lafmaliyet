@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.93.1 (16 Aralık 2026)
+
+- Panelin bir sayfası açılırken veritabanı bağlantısı geç kurulunca şube seçimi kendiliğinden "Tümü"ye düşüyor, para tutarları "—" görünüyordu; şube listesi artık kısa bir beklemeden sonra bir kez daha okunuyor, seçtiğiniz şube ve parası yerinde kalıyor.
+
 ## 0.93.0 (16 Aralık 2026)
 
 - Kenya mağazasının gün sonu artık panele kabul ediliyor; kasa raporu, gün sonu e-postası ve satışlar şubenin kendi parasıyla yazılıyor, M-Pesa payı kasa raporuna kendiliğinden geçiyor. Bu şubede banka gün sonu fişi ve yazarkasa olmadığı için onlar eksik sayılmıyor, gün sonu fotoğrafı istenmiyor; Satışlar'da kasadan gelen ay satırları değiştirilemiyor. Kenya mağazası seçiliyken Kasa raporu artık şube sormadan o mağazanın kasasıyla açılıyor. Türkiye şubelerinde hiçbir şey değişmedi.

@@ -46,8 +46,8 @@ export async function seciliPara(kapsam?: BranchScope): Promise<ParaBicimi> {
  */
 export async function seciliParaDurumu(kapsam?: BranchScope): Promise<ParaDurumu> {
   try {
-    const { scope, okunamadi } = await okumaKapsami(kapsam);
-    if (okunamadi) throw new Error("şube kütüğü okunamadı; seçim Tümü'ye düştü");
+    const { scope, okunamadi, hata } = await okumaKapsami(kapsam);
+    if (okunamadi) throw new Error("şube kütüğü okunamadı; seçim Tümü'ye düştü", { cause: hata });
     if (scope === ALL_BRANCHES) return { birim: kapsamParaBirimiKodu(scope, []) };
     return { birim: kapsamParaBirimiKodu(scope, await currentBranches()) };
   } catch (e) {

@@ -16,7 +16,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 
 import { KNOWN_ORPHANS, migrationReport, type JournalEntry } from "../scripts/migration-check";
 import { sslOption } from "../src/server/db";
-import { AUTH_TIMEOUT, connectionErrorCode, isReadOnlyStatement, shouldRetry, withConnectionRetry, type RetryClient } from "../src/server/db/retry";
+import { AUTH_TIMEOUT, connectionErrorCode, isReadOnlyStatement, okumayiYinele, shouldRetry, withConnectionRetry, type RetryClient } from "../src/server/db/retry";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
@@ -200,6 +200,30 @@ test("sarılı istemci: Neon kimlik doğrulamada zaman aşımına düşünce oku
   const proto = fakeClient(() => authTimeout("invalid frontend message type 0"));
   await assert.rejects(async () => await withConnectionRetry(proto.client, { delayMs: 0 }).unsafe("select 1"), /invalid frontend message/);
   assert.equal(proto.sent.length, 1);
+});
+
+test("okumanın tamamı (okumayiYinele): bağlantı hatasında beklemeden sonra bir kez daha; öteki hata ve ikinci düşüş olduğu gibi", async () => {
+  // Canlıda 15–16 Aralık 2026: şube kütüğünün sorgusu kendi yeniden denemesiyle birlikte CONNECT_TIMEOUT'a düşüyordu
+  let n = 0;
+  const kodlar: string[] = [];
+  const iki = await okumayiYinele(async () => (++n === 1 ? Promise.reject(connErr("CONNECT_TIMEOUT")) : ["tuzla"]), { delayMs: 0, onRetry: (c) => kodlar.push(c) });
+  assert.deepEqual([iki, n, kodlar], [["tuzla"], 2, ["CONNECT_TIMEOUT"]]);
+  // drizzle'ın sardığı hata (cause) da bağlantı hatası sayılır
+  n = 0;
+  const sarili = Object.assign(new Error("Failed query: select 1"), { cause: connErr("ECONNRESET") });
+  assert.deepEqual(await okumayiYinele(async () => (++n === 1 ? Promise.reject(sarili) : 7), { delayMs: 0 }), 7);
+  // Bağlantı hatası olmayan hata yeniden denenmez
+  n = 0;
+  await assert.rejects(okumayiYinele(async () => (++n, Promise.reject(new Error("duplicate key"))), { delayMs: 0 }), /duplicate key/);
+  assert.equal(n, 1);
+  // İkinci deneme de düşerse onun hatası gider; üçüncü yok
+  n = 0;
+  await assert.rejects(okumayiYinele(async () => (++n, Promise.reject(connErr("CONNECT_TIMEOUT"))), { delayMs: 0 }), /CONNECT_TIMEOUT/);
+  assert.equal(n, 2);
+  // Beklemesiz başarı tek okumadır
+  n = 0;
+  assert.equal(await okumayiYinele(async () => (++n, "ok")), "ok");
+  assert.equal(n, 1);
 });
 
 test("sarılı istemci: öteki her şey (seçenekler, kapatma) istemcinin kendisi; işlem istemcinin begin'ine gider", async () => {
