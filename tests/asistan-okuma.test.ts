@@ -38,7 +38,7 @@ import {
   type StockRead,
 } from "../src/server/ai/assistant/read-tools";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
-import { runToolUse, toolParams, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
+import { runToolUse, TOOL_STRICT_LIMITS, toolParams, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 import { allAssistantTools } from "../src/server/ai/assistant/tool-defs";
 import { replayAssistantMessage } from "../src/server/ai/replay";
 import { assistantParams } from "../src/server/ai/assistant/loop";
@@ -518,16 +518,21 @@ test("araç listesi: okuma araçları işlem rehberinden ve işlem araçlarında
   const strict = params.filter((p) => p.strict);
   assert.equal(fitsStructuredOutputs(strict.map((p) => p.input_schema)), true);
   for (const p of params) assert.equal((p.input_schema as { additionalProperties?: boolean }).additionalProperties, false, p.name);
-  // Strict önceliği işlem araçlarında (onay kartının girdisi): sınıra sığdıkça az karmaşık olandan; 13 aracın en az
-  // 10'u strict. Sınırı tüketmeyen (parametresiz ya da yalnız zorunlu parametreli) her araç strict
+  // Strict kümesi bütçeyle (TOOL_STRICT_LIMITS; 16 Aralık'ta 18 strict araç "compiled grammar is too large" aldı): önce
+  // işlem araçları (onay kartının girdisi), bütçeye sığdıkça az karmaşık olandan; okuma aracı ancak sığan bütün işlem
+  // araçları alındıktan sonra strict olur
+  const sum = schemaComplexity(strict.map((p) => p.input_schema));
+  assert.ok(strict.length <= TOOL_STRICT_LIMITS.tools && sum.optionalParams <= TOOL_STRICT_LIMITS.optionalParams && sum.unionParams <= TOOL_STRICT_LIMITS.unionParams, JSON.stringify({ n: strict.length, ...sum }));
   const ops = new Set(opTools({ plan: async () => Promise.reject(new Error("x")) }).map((t) => t.name));
-  assert.ok(params.filter((p) => ops.has(p.name) && p.strict).length >= 10, params.map((p) => `${p.name}:${p.strict ? "S" : "-"}`).join(" "));
-  for (const p of params) {
+  const strictOps = params.filter((p) => ops.has(p.name) && p.strict);
+  assert.ok(strictOps.length >= Math.min(TOOL_STRICT_LIMITS.tools, 5), params.map((p) => `${p.name}:${p.strict ? "S" : "-"}`).join(" "));
+  // Strict'siz kalan her işlem aracı, eklenseydi bütçeyi aşardı
+  for (const p of params.filter((x) => ops.has(x.name) && !x.strict)) {
     const c = schemaComplexity(p.input_schema);
-    if (c.optionalParams + c.unionParams === 0) assert.equal(p.strict, true, p.name);
+    assert.ok(strict.length >= TOOL_STRICT_LIMITS.tools || sum.optionalParams + c.optionalParams > TOOL_STRICT_LIMITS.optionalParams || sum.unionParams + c.unionParams > TOOL_STRICT_LIMITS.unionParams, p.name);
   }
-  // Strict'siz kalan her işlem aracı, eklenseydi sınırı aşardı
-  for (const p of params.filter((x) => ops.has(x.name) && !x.strict)) assert.equal(fitsStructuredOutputs([...strict.map((x) => x.input_schema), p.input_schema]), false, p.name);
+  // Strict okuma aracı varsa strict'siz işlem aracı bütçeye sığmadığı için kalmıştır (öncelik işlem araçlarında)
+  if (params.some((p) => !ops.has(p.name) && p.strict)) assert.ok(params.filter((p) => ops.has(p.name) && !p.strict).every((p) => schemaComplexity(p.input_schema).optionalParams > 0));
 });
 
 test("döngü: iki okuma aracı paralel → sonuçlar tek kullanıcı mesajında, asistanın içeriği değişmeden geri", async () => {

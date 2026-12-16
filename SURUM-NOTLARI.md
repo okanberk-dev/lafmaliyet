@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.92.1 (16 Aralık 2026)
+
+- Panel asistanı yeniden yanıt veriyor. Araç listesi büyüdükçe soru gönderilince "istek reddedildi" hatası çıkıyordu;
+  asistanın isteği küçültüldü, aynı hata yine gelirse soru kendiliğinden bir kez daha gönderilir.
+
 ## 0.92.0 (15 Aralık 2026)
 
 - Kenya şubesinde Genel bakış ve Gelir-gider artık KDV hariç ciroyu ve kayıtlı giderlerle kârı gösteriyor: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde Kenya'nın standart oranıyla (%16) ayrılır; kâr, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro bu kâra dahil değil (maaşlar Aylık harcamalar'a yazıldıysa girer); ay sonu tahmini, kâr hedefi, başabaş ve brüt kâr o şubede hâlâ görünmez. Türkiye şubelerinde hiçbir şey değişmedi.

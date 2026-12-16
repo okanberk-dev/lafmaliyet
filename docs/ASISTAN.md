@@ -395,8 +395,10 @@ girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına 
   `read-tools.ts` (saf: `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`, `bugun_ozeti`,
   `bekleyen_isler`, `stok_tahmini`; okuyucular dışarıdan verilir), `stok-tools.ts` (saf: `stok_durumu`, `stok_donemi`,
   `stok_hareketleri`; görünüm kuralı sayfalarla tek işlevde, `src/lib/stok-defteri/gorunum.ts`), `op-tools.ts` (işlem araçları ve `islem_rehberi`;
-  rehberin girdileri `src/lib/assistant/guides.ts`), `tool-adapter.ts` (zod → `strict: true` araç tanımı; karmaşıklık
-  sınırına önce işlem araçları, sonra okuma araçları sığdıkça strict, az karmaşık olan önce; girdi doğrulama, süre
+  rehberin girdileri `src/lib/assistant/guides.ts`), `tool-adapter.ts` (zod → `strict: true` araç tanımı; küçük bir
+  strict bütçesine (8 araç, 8 isteğe bağlı, 4 birleşim türlü parametre; derlenen dilbilgisinin iç sınırı) önce işlem
+  araçları, sonra okuma araçları sığdıkça strict, az karmaşık olan önce; API dilbilgisini reddederse tur strict'siz
+  yeniden gönderilir; girdi doğrulama, süre
   sınırı ve aracın iptal sinyali, hata sonucu), `tools.ts` (gerçek okuyucular). Araç sonuçları yalnız veri taşır
   (durum, satırlar); ne söyleneceği sistem isteminde ve aracın açıklamasındadır.
 - AsilPOS ve operasyon okuyucuları: `src/server/assistant-reads/index.ts`. Yalnız panelin mevcut okuma işlevleri
