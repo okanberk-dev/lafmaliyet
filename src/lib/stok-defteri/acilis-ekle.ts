@@ -189,7 +189,10 @@ function skippedSentence(xs: readonly OpeningAdditionSkipped[]): string {
   return `${listOf(xs.map(skippedText), 8)} açılışta izlenmeyenler arasında aynı adla duruyor; değeri açılışta olduğu için eklenmez (iki kez sayılırdı), bir sonraki sayımla deftere girer.`;
 }
 
-/** Onay penceresi: hangi kalemler, miktarları, kaç TL, eski satırlar değişmez, sayılmayanlar ve atlananlar alınmaz, geri alınamaz */
+/**
+ * Onay penceresi: hangi kalemler, miktarları, kaç TL, eski satırlar değişmez, sayılmayanlar ve atlananlar alınmaz, geri alınamaz.
+ * Eklenecek kalemlerin hepsi yazılır (kısaltılmaz): yönetici basmadan önce her birini açılışın Listede olmayanlar'ıyla karşılaştırır
+ */
 export function openingAdditionConfirmText(a: { branch: string; state: LedgerOpeningAdditionState }): { title: string; lines: string[] } {
   const { branch, state } = a;
   const month = monthLabel(state.month);
@@ -197,7 +200,7 @@ export function openingAdditionConfirmText(a: { branch: string; state: LedgerOpe
   return {
     title: `${branch}: ${month} açılışına ${num(n)} kalem eklensin mi?`,
     lines: [
-      `${month} sayımında sayılmış ama açılışta olmayan ${num(n)} kalem açılışa eklenir: ${listOf(state.lines.map(itemText), 12)}.`,
+      `${month} sayımında sayılmış ama açılışta olmayan ${num(n)} kalem açılışa eklenir: ${state.lines.map(itemText).join(", ")}.`,
       state.value > 0
         ? `Açılış değeri ${tl(state.value, 2)} artar: ${tl(state.openingValue, 2)} → ${tl(state.openingValue + state.value, 2)}.`
         : `${state.lines.every((l) => l.qty === 0) ? "Kalemler 0 sayıldığı" : "Eklenen kalemlerin değeri 0 olduğu"} için açılış değeri değişmez (${tl(state.openingValue, 2)}); kalemler bundan sonra izlenir.`,
@@ -230,10 +233,14 @@ export function untrackedNoticeTitle(a: { untracked: readonly unknown[] }): stri
 /**
  * Eldeki stok bildirimi: hareketi olup izlenmeyen kalemler ve (yöneticiye) açılışa eklenebilecekler. Eklenecek ya da sayılmamış
  * kalem yoksa eski cümle ("bir sonraki sayımla deftere girer"); varsa hangileri eklenebilir, hangileri sayılınca eklenebilir;
- * açılış ayının listesinde hiç olmayan izlenmeyenler ayrıca söylenir
+ * açılış ayının listesinde hiç olmayan izlenmeyenler ayrıca söylenir. Sayılmamışlardan yalnız bu şubede hareketi olanlar
+ * (izlenmeyenler) söylenir: sayım listesi şubelerin ortak listesi, bir şube için eklenip öbüründe hiç geçmeyen kalem (Tuzla'nın
+ * kalemleri Marina'nın sayımında boş) o şubenin defterini ilgilendirmez
  */
 export function untrackedNoticeText(a: { untracked: readonly { ingredientId: number; name: string }[]; addition: LedgerOpeningAdditionState | null }): string {
-  const add = a.addition && (a.addition.lines.length || a.addition.uncounted.length || a.addition.skipped.length) ? a.addition : null;
+  const moved = new Set(a.untracked.map((u) => u.ingredientId));
+  const uncounted = a.addition ? a.addition.uncounted.filter((u) => moved.has(u.ingredientId)) : [];
+  const add = a.addition && (a.addition.lines.length || uncounted.length || a.addition.skipped.length) ? a.addition : null;
   const names = (xs: readonly { name: string }[]) =>
     `${xs
       .slice(0, 5)
@@ -244,9 +251,9 @@ export function untrackedNoticeText(a: { untracked: readonly { ingredientId: num
   const out: string[] = [];
   if (a.untracked.length) out.push(`${names(a.untracked)}: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok.`);
   if (add.lines.length) out.push(`${month} sayımında sayılmış ${num(add.lines.length)} kalem açılışa eklenebilir (${listOf(add.lines.map((l) => l.name), 8)}).`);
-  if (add.uncounted.length) {
-    const list = listOf(add.uncounted.map((u) => u.name), 8);
-    out.push(add.lines.length ? `Sayılmamış ${num(add.uncounted.length)} kalem (${list}) sayılınca eklenebilir.` : `${month} sayımında ${list} sayılmadı; sayılınca açılışa eklenebilir.`);
+  if (uncounted.length) {
+    const list = listOf(uncounted.map((u) => u.name), 8);
+    out.push(add.lines.length ? `Sayılmamış ${num(uncounted.length)} kalem (${list}) sayılınca eklenebilir.` : `${month} sayımında ${list} sayılmadı; sayılınca açılışa eklenebilir.`);
   }
   if (add.skipped.length) out.push(skippedSentence(add.skipped));
   const known = new Set([...add.lines, ...add.uncounted, ...add.skipped].map((l) => l.ingredientId));

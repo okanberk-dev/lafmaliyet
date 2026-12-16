@@ -371,9 +371,11 @@ test("onay penceresi: hangi kalemler, miktarları, kaç TL, eski satırlar deği
     openingAdditionConfirmText({ branch: "Tuzla", state: { ...STATE, skipped: [{ ingredientId: 40, name: "Peçete kolisi", reason: "listede-yok" }, { ingredientId: 41, name: "Buz", reason: "su" }] } }).lines.join("\n"),
   );
   assert.match(twin, /Peçete kolisi \(Listede olmayanlar'da\), Buz \(su ve buz olarak\) açılışta izlenmeyenler arasında aynı adla duruyor; değeri açılışta olduğu için eklenmez \(iki kez sayılırdı\), bir sonraki sayımla deftere girer\./);
-  // Uzun listede ilk 12 kalem, kalanı sayıyla
+  // Uzun listede de bütün kalemler yazılır (Tuzla'da 13 kalem): hiçbiri "N kalem daha"ya saklanmaz
   const many = Array.from({ length: 14 }, (_, i) => ({ ingredientId: 100 + i, name: `Kalem ${i + 1}`, countUnit: "ADET", factor: 1, qty: 1, value: 1 }));
-  assert.match(plain(openingAdditionConfirmText({ branch: "Tuzla", state: { ...STATE, lines: many, value: 14 } }).lines.join("\n")), /Kalem 12 1 ADET \(1,00 ₺\) ve 2 kalem daha/);
+  const manyText = plain(openingAdditionConfirmText({ branch: "Tuzla", state: { ...STATE, lines: many, value: 14 } }).lines.join("\n"));
+  for (let i = 1; i <= 14; i++) assert.ok(manyText.includes(`Kalem ${i} 1 ADET (1,00 ₺)`), `Kalem ${i}`);
+  assert.doesNotMatch(manyText, /kalem daha/);
   assert.equal(OPENING_ADD_LABEL, "Açılışa ekle");
 });
 
@@ -390,8 +392,19 @@ test("işlem geçmişi, bildirim ve Listeye ekle uyarısı; ret nedenleri", () =
   );
   // Eldeki stok bildirimi: hareketi olan izlenmeyenler ve eklenebilecekler
   assert.equal(
+    untrackedNoticeText({ untracked: [{ ingredientId: WINTER_TEA.id, name: "Kış çayı" }, { ingredientId: JASMINE.id, name: "Yasemin çayı" }], addition: STATE }),
+    "Kış çayı, Yasemin çayı: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok. Kasım 2026 sayımında sayılmış 2 kalem açılışa eklenebilir (Kış çayı, Lotus bisküvi). Sayılmamış 1 kalem (Yasemin çayı) sayılınca eklenebilir.",
+  );
+  // Sayılmamış ama bu şubede hareketi olmayan kalem söylenmez (ortak liste: başka şube için eklenmiş)
+  assert.equal(
     untrackedNoticeText({ untracked: [{ ingredientId: WINTER_TEA.id, name: "Kış çayı" }], addition: STATE }),
-    "Kış çayı: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok. Kasım 2026 sayımında sayılmış 2 kalem açılışa eklenebilir (Kış çayı, Lotus bisküvi). Sayılmamış 1 kalem (Yasemin çayı) sayılınca eklenebilir.",
+    "Kış çayı: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok. Kasım 2026 sayımında sayılmış 2 kalem açılışa eklenebilir (Kış çayı, Lotus bisküvi).",
+  );
+  // Marina: eklenecek yok, listede yalnız Tuzla'nın kalemleri boş → eski cümle aynen
+  assert.equal(
+    untrackedNoticeText({ untracked: [{ ingredientId: 99, name: "Ihlamur" }], addition: { ...STATE, lines: [], value: 0 } }),
+    "Ihlamur: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok; bir sonraki sayımla deftere girer.",
+    "hareketsiz sayılmamış kalem bildirimi değiştirmez",
   );
   assert.equal(
     untrackedNoticeText({ untracked: [], addition: { ...STATE, uncounted: [] } }),
@@ -406,8 +419,8 @@ test("işlem geçmişi, bildirim ve Listeye ekle uyarısı; ret nedenleri", () =
     "Kış çayı, Ihlamur: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok. Kasım 2026 sayımında sayılmış 2 kalem açılışa eklenebilir (Kış çayı, Lotus bisküvi). Ihlamur Kasım 2026 sayım listesinde yok; bir sonraki sayımla deftere girer.",
   );
   assert.equal(
-    untrackedNoticeText({ untracked: [], addition: { ...STATE, lines: [], value: 0 } }),
-    "Kasım 2026 sayımında Yasemin çayı sayılmadı; sayılınca açılışa eklenebilir.",
+    untrackedNoticeText({ untracked: [{ ingredientId: JASMINE.id, name: "Yasemin çayı" }], addition: { ...STATE, lines: [], value: 0 } }),
+    "Yasemin çayı: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok. Kasım 2026 sayımında Yasemin çayı sayılmadı; sayılınca açılışa eklenebilir.",
     "yalnız sayılmayan varsa söyler",
   );
   assert.equal(

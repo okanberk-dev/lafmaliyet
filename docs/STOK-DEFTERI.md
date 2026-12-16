@@ -490,8 +490,10 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   olmayan malzemeler izlenmiyor"). Bir sonraki mühürle deftere girerdi; "Açılışa ekle" bunu dönem bitmeden yapar.
 - **Nerede:** Eldeki stok'taki bildirim, yalnız yöneticinin sayfasında. Bildirim hareketi olup izlenmeyen kalemleri ve açılış
   ayının sayımında sayılmış olup açılışta olmayan kalemleri ("Kasım 2026 sayımında sayılmış 13 kalem açılışa eklenebilir")
-  söyler; eklenecek kalem varsa **Açılışa ekle** düğmesi çıkar. Sayılmamış (boş) kalem alınmaz, bildirim ve onay penceresi
-  bunu söyler; sayılınca ayrıca eklenebilir. Personel Eldeki stok'ta yalnız kendi uyarılarını görür; bu bildirimi görmez.
+  söyler; eklenecek kalem varsa **Açılışa ekle** düğmesi çıkar. Sayılmamış (boş) kalem alınmaz, onay penceresi bunu söyler;
+  sayılınca ayrıca eklenebilir. Bildirim sayılmamışlardan yalnız bu şubede hareketi olanları söyler: sayım listesi şubelerin
+  ortak listesi, bir şube için eklenip öbüründe hiç geçmeyen kalem (Tuzla'nın kalemleri Marina'nın sayımında boş) o şubenin
+  bildirimini değiştirmez. Personel Eldeki stok'ta yalnız kendi uyarılarını görür; bu bildirimi görmez.
   Açılış dondurulurken sayımda boş kalem vardıysa çıkan "sayımı artık tam değil" uyarısı, o kalemler sonradan sayılınca
   (eklenebilir ya da eklendi) kalkar; açılış ayının sayımında açılışta olmayan sayılmamış kalem kaldıkça durur.
 - **Ne eklenir:** açılış ayının BUGÜNKÜ sayımında sayılmış (0 dahil) olup donmuş açılışın satırlarında olmayan kalemler,
@@ -511,7 +513,7 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 - **Hareketler kendiliğinden:** defter hareketleri her okunuşta kaynaktan (gün sonu, fatura, mal girişi, zayi, transfer)
   hesapladığı için eklenen kalemin dönemin ilk gününden beri satışı, faturası, mal girişi ve zayisi hemen düşer; kalem
   izlenmeyenlerden çıkar. Dönem mühürlenince kalem izlenen kalem olarak mühre girer.
-- **Onay penceresi:** hangi kalemler ve miktarları ("Kış çayı 0,2 KG (120,00 ₺)"), açılış kaç TL artar (eski → yeni), eski
+- **Onay penceresi:** hangi kalemler ve miktarları, hepsi kısaltmadan ("Kış çayı 0,2 KG (120,00 ₺)"), açılış kaç TL artar (eski → yeni), eski
   satırların değişmediği, eklenen kalemin ilk günden beri hareketlerinin işleyeceği, sayılmamış kalemlerin alınmadığı ve
   eklemenin geri alınamadığı. Düğme ekranda gördüğünüzü gönderir: bu arada eklenecek kalemler ya da tutarları (sayım, fiyat,
   fatura) değiştiyse yazılmaz ("Eklenecek kalemler ya da tutarları ekrandakinden farklı (bu arada değişti); sayfayı yenileyip
