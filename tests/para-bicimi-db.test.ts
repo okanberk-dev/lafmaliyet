@@ -222,7 +222,10 @@ describe("para biçimi: seçili şubenin para birimi", { skip }, () => {
         );
         // Seçim eski davranışla "Tümü"ye düşer; para biçimi bunu bilir ve Türk lirası varsaymaz
         assert.equal(out.secim, ALL_BRANCHES, k);
-        assert.deepEqual(out.durum, { scope: ALL_BRANCHES, okunamadi: true }, k);
+        assert.deepEqual({ scope: out.durum.scope, okunamadi: out.durum.okunamadi }, { scope: ALL_BRANCHES, okunamadi: true }, k);
+        // Günlüğe giden asıl hata: hangi sorgu düştü (src/server/para.ts `cause`)
+        const asil = out.durum.hata as (Error & { cause?: Error }) | undefined;
+        assert.match(`${asil?.message} ${asil?.cause?.message}`, /from "branches"[\s\S]*bilerek bozuldu/, `${k}: okumanın asıl hatası`);
         assert.deepEqual(out.para, { birim: null }, k);
         assert.equal(out.bicim, "—", k);
         assert.equal(out.sayfa, "<span>—</span>", k);
@@ -231,6 +234,42 @@ describe("para biçimi: seçili şubenin para birimi", { skip }, () => {
       yeniIstek();
       assert.deepEqual(await seciliParaDurumu(), { birim: k === "nairobi" ? "KES" : "TRY" }, `${k}: okuma düzelince`);
       assert.deepEqual(await currentBranchScopeDurumu(), { scope: k, okunamadi: false });
+    }
+  });
+
+  test("kütük bağlantı hatasıyla düşünce (sorgunun kendi yeniden denemesi de düşse) bir kez daha okunur: seçim ve para birimi bilinir", async () => {
+    // Canlıda 15–16 Aralık 2026: uyanan işlevin ilk sorgusu (şube kütüğü) CONNECT_TIMEOUT ile düşüyor, sorgunun yeniden
+    // denemesi de düşebiliyordu; seçim "Tümü"ye iniyor, tutarlar "—" oluyordu. Burada kütüğün ilk iki gönderimi düşer
+    const { seciliParaDurumu } = await import("../src/server/para");
+    const { currentBranchScopeDurumu } = await import("../src/server/branch-scope");
+    const baglantiHatasi = () => Object.assign(new Error("write CONNECT_TIMEOUT ep-ornek-pooler.neon.tech:5432"), { code: "CONNECT_TIMEOUT", errno: "CONNECT_TIMEOUT" });
+    for (const k of ["nairobi", "tuzla"]) {
+      await girisYap(o, o.users.admin, k);
+      let dusen = 0;
+      const client = o.db.$client as unknown as { unsafe: (q: string, ...rest: unknown[]) => unknown };
+      const asil = client.unsafe;
+      client.unsafe = (q: string, ...rest: unknown[]) => {
+        if (/\bfrom "branches"/.test(q) && dusen < 2) {
+          dusen++;
+          const e = baglantiHatasi();
+          return { then: (_a: unknown, b: (x: unknown) => unknown) => Promise.reject(e).then(undefined, b), values: () => ({ then: (_a: unknown, b: (x: unknown) => unknown) => Promise.reject(e).then(undefined, b) }) };
+        }
+        return asil.call(client, q, ...rest);
+      };
+      const uyari = console.warn;
+      const uyarilar: string[] = [];
+      console.warn = (m: unknown) => void uyarilar.push(String(m));
+      try {
+        const durum = await currentBranchScopeDurumu();
+        assert.deepEqual(durum, { scope: k, okunamadi: false }, `${k}: seçim düşmedi`);
+        assert.deepEqual(await seciliParaDurumu(), { birim: k === "nairobi" ? "KES" : "TRY" }, k);
+      } finally {
+        client.unsafe = asil;
+        console.warn = uyari;
+      }
+      assert.equal(dusen, 2, `${k}: kütüğün iki gönderimi düştü`);
+      assert.ok(uyarilar.some((m) => /şube kütüğü okunamadı \(CONNECT_TIMEOUT\)/.test(m)), `${k}: günlükte yeniden okuma satırı`);
+      yeniIstek();
     }
   });
 

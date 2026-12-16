@@ -289,3 +289,23 @@ export function withConnectionRetry<C extends RetryClient>(client: C, opts: Retr
     },
   });
 }
+
+/**
+ * Bir okumayı bağlantı hatasında bir kez daha, beklemeden sonra baştan yapar (`withConnectionRetry`'nin sorgu başına
+ * denemesinin üstünde, okumanın tamamı için). Canlıda 15–16 Aralık 2026: uyanan işlevin ilk sorguları isteğin ilk
+ * 60–80 ms'inde CONNECT_TIMEOUT ile düşüyor (bağlantının 10 sn'lik süresi dolmadan), sorgunun yeniden denemesi de aynı
+ * anda düşebiliyor; sayfanın sonraki sorguları geçiyor. Şube kütüğü her sayfanın ilk okumasıdır: düşünce seçim "Tümü"ye
+ * iniyor, tutarlar "—" oluyordu (src/server/para.ts). Yalnız okuyan, yan etkisiz işlevler için: bağlantı hatası değilse
+ * ya da ikinci deneme de düşerse hata olduğu gibi gider
+ */
+export async function okumayiYinele<T>(oku: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {
+  try {
+    return await oku();
+  } catch (e) {
+    const code = connectionErrorCode(e);
+    if (code === null) throw e;
+    opts.onRetry?.(code, "okuma");
+    await new Promise((resolve) => setTimeout(resolve, opts.delayMs ?? 250));
+    return await oku();
+  }
+}
