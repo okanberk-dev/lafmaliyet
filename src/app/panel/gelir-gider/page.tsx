@@ -24,7 +24,7 @@ import { periodKasa } from "@/lib/asilpos/kasa";
 import { can, openableHref, removedNotice } from "@/lib/roles";
 import { periodSalesSource } from "@/lib/sales-source";
 import { cn } from "@/lib/utils";
-import { kdvHaricNotu, subeYeri, yabanciParada, yabanciPnlSatiriMi } from "@/lib/yabanci-rapor";
+import { kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada, yabanciPnlSatiriMi } from "@/lib/yabanci-rapor";
 import { salesMonthsToPull, siteGross } from "@/lib/site-sales/calc";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -304,7 +304,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
         model.settings.asilposGecisGunu,
       ).short,
     ),
-    // para-ağacı: ciro dökümü KDV hariç ciroyla (Türkiye'nin KDV oranları); yabancı şubede çizilmez (P11)
+    // para-ağacı: ciro dökümü Türkiye'nin KDV oranlarıyla ve online satışla; yabancı şubede çizilmez (KDV hariç ciro tablonun satırında)
     revenue: revenueBreakdown(
       throughIdx.map((i) => calcs[i]),
       activeMonths,
@@ -315,7 +315,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
   // "Sayım gir" Stok sayımı'na götürür: yalnız orayı açabilene (uyarının kendisi kalır)
   const countHref = yt.uncounted.length ? openableHref(viewer.role, `/panel/sayim?ay=${yt.uncounted[yt.uncounted.length - 1]}`) : null;
   const yearNotes = [
-    // para-ağacı: yılın notları Türkiye görünümünün yıl toplamından (KDV hariç ciro, sayım); yabancı şubede çizilmez (P11)
+    // para-ağacı: yılın notları Türkiye görünümünün yıl toplamından (mal maliyeti, sayım); yabancı şubede çizilmez
     ...yt.missingRevenue.map(missingRevenueText),
     ...(yt.uncounted.length ? [`Ay sonu sayımı yok: ${uncountedCogsSummary((m) => model.pnlMonth(m).cogsMethod, yt.uncounted)}`] : []),
   ];
@@ -423,7 +423,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       </div>
       {/* Süren ayın ay sonu tahmini: "Bugüne kadar net" bu tablonun aynı ayki KÂR / ZARAR hücresidir (aynı model) */}
       {aySonu ? (
-        // para-ağacı: ay sonu tahmini KDV hariç ciro ve bordroyla kurulur (P11); yabancı şubede çizilmez
+        // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); yabancı şubede çizilmez
         <AySonuCard data={aySonu} role={viewer.role} place="gelir-gider" actions={viewer.role === "admin" ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : null} className="mb-6" />
       ) : null}
       {/* "Tümü": şube kırılımı, işletme geneli ayrı sütunda bir kez (Faz 5) */}
@@ -455,7 +455,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       {yt.missingRevenue.length ? (
         <p className="-mt-2 mb-6 text-xs text-pretty text-ink-mute" role="note">
           Yıl kartları POS cirosu girilmiş {yt.counted.length} ayın toplamı. {
-            // para-ağacı: cirosu girilmemiş ayların notu Türkiye görünümünün yıl toplamından; yabancı şubede çizilmez (P11)
+            // para-ağacı: cirosu girilmemiş ayların notu Türkiye görünümünün yıl toplamından; yabancı şubede çizilmez (tablo boş hücreyi gösterir)
             yt.missingRevenue.map(missingRevenueText).join(" · ")
           }
           .
@@ -472,7 +472,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       )}
       {/* Yıl değişince tablo yeniden kurulur: "Aktif aylar / 12 ay" seçimi o yılın verisine göre baştan belirlenir */}
       {
-        // para-ağacı: Türkiye'nin gelir-gider tablosu: KDV hariç ciro, bordro, stopaj, komisyon ve elle yazılan işletme geneli hücreler Türk lirasıyla; yabancı şube YabanciGelirGider'in tablosunu çizer (P11)
+        // para-ağacı: Türkiye'nin gelir-gider tablosu: Türk KDV'siyle ciro, mal maliyeti, bordro, stopaj, komisyon ve elle yazılan işletme geneli hücreler Türk lirasıyla; yabancı şube YabanciGelirGider'in tablosunu çizer
         <PnlGrid
           key={year}
           year={year}
@@ -582,21 +582,25 @@ function BranchSplitCard({ year, months, split, para }: { year: number; months: 
 }
 
 /**
- * Yabancı para birimli şubenin Gelir-gider'i (P10a; docs/PARA-BICIMI.md › P10a): yılın ayları sütunda, şubenin para
- * biriminde (Kenya şubesinde "5.260 KES", kuruşsuz) salt okunur. Satırlar: açık gün, aylık ciro (KDV dahil, POS; Satışlar'ın
- * ay bilgisi ya da kasa raporları), şubenin kendi sabit giderleri ve aylık harcamaları (şubeye bağlı kayıtlar, şubenin para
- * biriminde girilir). Yıl sütunu bu aya kadarki ayların toplamı.
+ * Yabancı para birimli şubenin Gelir-gider'i (P10a, P11; docs/PARA-BICIMI.md › P10a ve P11): yılın ayları sütunda, şubenin
+ * para biriminde (Kenya şubesinde "5.260 KES", kuruşsuz) salt okunur. Satırlar: açık gün, aylık ciro (KDV dahil, POS;
+ * Satışlar'ın ay bilgisi ya da kasa raporları), aylık ciro (KDV hariç; günün kasa KDV dökümü, dökümsüz günde ülkenin
+ * standart oranı, motorun `revenueNet`'i; P11), şubenin kendi sabit giderleri ve aylık harcamaları (şubeye bağlı kayıtlar,
+ * şubenin para biriminde girilir) ve en altta kayıtlı giderlerle kâr / zarar (KDV hariç ciro − bu gider satırları,
+ * `yabanciKar`; Genel bakış'ın kartıyla aynı sayı; P11). Yıl sütunu bu aya kadarki ayların toplamı. Ülkenin KDV oranı
+ * bilinmiyorsa KDV hariç ciro ve kâr satırı çizilmez, not P10a'daki gibi.
  *
- * Çizilmeyenler ve nedeni: KDV hariç ciro, mal maliyeti ve devir, kâr / zarar, oranlar, yıl kartları ve dökümleri, ay
- * sonu tahmini ve kâr hedefi (KDV hariç ciro P11; mal maliyeti Türk lirası faturalar ve reçetelerden), personel satırları
- * (Türkiye bordrosu: SGK, gelir vergisi), kira stopajı (Türkiye vergisi), banka POS komisyonu ve komisyon faturaları,
- * işletme geneli giderler ve elle yazılan hücreler (Türk lirası; pnl_entries şubesizdir), faturası beklenen cari alımlar,
- * laffogato.net online satışları ve şube kırılımı. Hücreye yazılmaz: ciro ve açık gün Satışlar'ın ay bilgisinden, giderler
- * kendi ekranlarından (setPnlCell yabancı şubede reddeder)
+ * Çizilmeyenler ve nedeni: mal alışları, devir ve mal maliyeti (Türk lirası faturalar, reçeteler ve sayım), motorun kâr /
+ * zararı ve oranları (mal maliyeti ve bordroyla), yıl kartları ve dökümleri, ay sonu tahmini ve kâr hedefi (tahmin
+ * Türkiye bordrosu ve mal maliyetiyle kurulur), personel satırları (Türkiye bordrosu: SGK, gelir vergisi), kira stopajı
+ * (Türkiye vergisi), banka POS komisyonu ve komisyon faturaları, işletme geneli giderler ve elle yazılan hücreler (Türk
+ * lirası; pnl_entries şubesizdir), faturası beklenen cari alımlar, laffogato.net online satışları ve şube kırılımı.
+ * Hücreye yazılmaz: ciro ve açık gün Satışlar'ın ay bilgisinden, giderler kendi ekranlarından (setPnlCell yabancı şubede
+ * reddeder)
  */
 async function YabanciGelirGider({ searchParams, para, role }: { searchParams: PageProps<"/panel/gelir-gider">["searchParams"]; para: ParaBicimi; role: Role }) {
   const sp = await searchParams;
-  // para-ağacı: modelden yalnız ayın kasa cirosu, açık günü ve şubenin kendi sabit gider ve harcama hücreleri okunur; motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
+  // para-ağacı: modelden yalnız ayın kasa cirosu, açık günü, KDV hariç cirosu (ülkenin oranıyla) ve şubenin kendi sabit gider ve harcama hücreleri okunur; motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
   const model = await loadModel();
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const current = model.currentMonth;
@@ -617,20 +621,32 @@ async function YabanciGelirGider({ searchParams, para, role }: { searchParams: P
     return vals.length ? vals.reduce((a, v) => a + v, 0) : null;
   };
   const fixedNames = new Map(model.ds.fixedExpenses.map((f) => [`fixed:${f.id}`, f.name]));
-  const rows = model
+  // Ülkenin standart KDV oranı (P11): biliniyorsa KDV hariç ciro ve kayıtlı giderlerle kâr satırı çizilir
+  const oran = model.ds.yabanciKdv?.oran ?? null;
+  const rows: { key: string; label: string; sub?: string; cells: (number | null)[]; total: number | null; strong?: boolean; kar?: boolean }[] = model
     .pnlRowDefs(months)
     .filter((def) => yabanciPnlSatiriMi(def.key))
     .map((def) => {
       const cells = calcs.map((c) => model.pnlValue(c, def.key).value);
-      return { key: def.key, label: def.key === "revenue" ? "Aylık ciro (KDV dahil – POS)" : pnlRowLabel(def, fixedNames), cells, total: sum(cells), revenue: def.key === "revenue" };
+      return { key: def.key, label: def.key === "revenue" ? "Aylık ciro (KDV dahil – POS)" : pnlRowLabel(def, fixedNames), cells, total: sum(cells), strong: def.key === "revenue" };
     })
     // Gider satırı yalnız yılda tutarı varsa (boş kategori satırı Türkiye'nin kategorileridir)
-    .filter((r) => r.revenue || r.cells.some((v) => v !== null && v !== 0));
+    .filter((r) => r.strong || r.cells.some((v) => v !== null && v !== 0));
   // Ciro satırı tabloda başta
-  rows.sort((a, b) => Number(b.revenue) - Number(a.revenue));
+  rows.sort((a, b) => Number(b.strong) - Number(a.strong));
+  if (oran !== null) {
+    // KDV hariç ciro ciro satırının altında; kâr en altta: KDV hariç ciro − bu tablonun gider satırları (yabanciKar; Genel
+    // bakış'ın kartıyla aynı hesap)
+    const net = calcs.map((c) => c.revenueNet);
+    rows.splice(1, 0, { key: "revenueNet", label: "Aylık ciro (KDV hariç)", sub: `Günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla (${oranYazisi(oran)})`, cells: net, total: sum(net), strong: true });
+    const kar = calcs.map((c) => yabanciKar(c).kar);
+    rows.push({ key: "kar", label: YABANCI_KAR_ETIKETI, sub: YABANCI_KAR_NOTU, cells: kar, total: sum(kar), strong: true, kar: true });
+  }
   const openDays = calcs.map((c) => c.info?.openDays ?? null);
-  const note = kdvHaricNotu("gelir-gider", subeYeri(scope, branches), para.birim);
+  const note = kdvHaricNotu("gelir-gider", subeYeri(scope, branches), para.birim, oran);
   const satislar = openableHref(role, "/panel/satislar");
+  /** Kâr hücresinin rengi Türkiye tablosundaki gibi: zarar kırmızı, kâr yeşil */
+  const karTonu = (v: number | null) => (v !== null && v < 0 ? "text-bad" : v !== null && v > 0 ? "text-good" : undefined);
 
   return (
     <>
@@ -638,8 +654,16 @@ async function YabanciGelirGider({ searchParams, para, role }: { searchParams: P
         path="/panel/gelir-gider"
         role={role}
         title="Gelir-gider"
-        description="Ay ay ciro ve şubenin kendi giderleri, bu şubenin para biriminde; kâr / zarar henüz hesaplanmıyor."
-        more="Ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, sabit giderler ayın açık gün oranıyla, harcamalar kendi kayıtlarından gelir. Tablo salt okunurdur."
+        description={
+          oran !== null
+            ? "Ay ay ciro, şubenin kendi giderleri ve kayıtlı giderlerle kâr / zarar, bu şubenin para biriminde."
+            : "Ay ay ciro ve şubenin kendi giderleri, bu şubenin para biriminde; kâr / zarar henüz hesaplanmıyor."
+        }
+        more={
+          oran !== null
+            ? `Ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından; KDV hariç tutarı günün kasa KDV dökümünden, dökümü olmayan gün ülkenin standart oranıyla (${oranYazisi(oran)}). Sabit giderler ayın açık gün oranıyla, harcamalar kendi kayıtlarından gelir; kâr / zarar KDV hariç ciro ile bu giderlerin farkıdır. ${YABANCI_KAR_NOTU} Tablo salt okunurdur.`
+            : "Ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, sabit giderler ayın açık gün oranıyla, harcamalar kendi kayıtlarından gelir. Tablo salt okunurdur."
+        }
         actions={
           years.length < 2 ? null : years.length <= MAX_YEAR_TABS ? (
             <SegmentedLinks
@@ -652,9 +676,10 @@ async function YabanciGelirGider({ searchParams, para, role }: { searchParams: P
           )
         }
       />
-      {/* ⌘K "Kâr / zarar" (#kar-zarar) bu şubede notun üstüne iner: kâr / zarar henüz hesaplanmıyor, not nedenini söyler */}
+      {/* ⌘K "Kâr / zarar" (#kar-zarar): ülkenin oranı biliniyorsa kâr satırı olan tabloya (satırın altındaki not neyin
+          dahil olmadığını söyler), bilinmiyorsa notun üstüne (kâr hesaplanmıyor, not nedenini söyler) */}
       <HashScroll key={`capa-${year}`} />
-      <div id="kar-zarar" className="mb-4 scroll-mt-20">
+      <div id={oran === null ? "kar-zarar" : undefined} className="mb-4 scroll-mt-20">
         <Notice
           tone="neutral"
           size="sm"
@@ -663,8 +688,11 @@ async function YabanciGelirGider({ searchParams, para, role }: { searchParams: P
           action={satislar ? <NoticeLink href={satislar}>Ayın cirosu Satışlar&apos;da</NoticeLink> : undefined}
         />
       </div>
-      <Card>
-        <CardHeader title={`Gelir ve şubenin giderleri · ${year}`} description="Tutarlar bu şubenin para biriminde; boş hücre: o ay kayıt yok." />
+      <Card id={oran !== null ? "kar-zarar" : undefined} className={oran !== null ? "scroll-mt-20" : undefined}>
+        <CardHeader
+          title={oran !== null ? `Gelir, şubenin giderleri ve kâr / zarar · ${year}` : `Gelir ve şubenin giderleri · ${year}`}
+          description="Tutarlar bu şubenin para biriminde; boş hücre: o ay kayıt yok."
+        />
         {!months.length ? (
           <EmptyState icon={<CalendarRange />} title="Veri yok" description={`${year} için bu şubede ciro, gider ya da açık gün girilmemiş.`} />
         ) : (
@@ -695,15 +723,16 @@ async function YabanciGelirGider({ searchParams, para, role }: { searchParams: P
                 </TR>
                 {rows.map((r) => (
                   <TR key={r.key}>
-                    <TD sticky className={r.revenue ? "font-semibold" : undefined}>
+                    <TD sticky className={r.strong ? "font-semibold" : undefined}>
                       {r.label}
+                      {r.sub ? <span className="block text-xs leading-4 font-normal text-pretty text-ink-mute">{r.sub}</span> : null}
                     </TD>
                     {r.cells.map((v, i) => (
-                      <TD key={months[i]} numeric className={r.revenue ? "font-semibold" : undefined}>
+                      <TD key={months[i]} numeric className={cn(r.strong && "font-semibold", r.kar && karTonu(v))}>
                         {v === null ? <span className="text-ink-mute">–</span> : para.tl(v)}
                       </TD>
                     ))}
-                    <TD numeric className="font-semibold">
+                    <TD numeric className={cn("font-semibold", r.kar && karTonu(r.total))}>
                       {r.total === null ? <span className="text-ink-mute">–</span> : para.tl(r.total)}
                     </TD>
                   </TR>

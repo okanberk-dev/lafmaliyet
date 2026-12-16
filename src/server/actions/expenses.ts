@@ -9,7 +9,8 @@ import { panelGroupOf } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY, FIXED_ESTIMATE_DESCRIPTION, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
 import { ASILPOS_CARD_TEXT } from "@/lib/asilpos/card-expenses";
 import { EXPENSE_SHARED, zFormBranch } from "@/lib/branches";
-import { dateTR, monthLabel, tl } from "@/lib/format";
+import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentExpenseBranch, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -18,7 +19,7 @@ import { linkedUntil } from "@/lib/photo-rules";
 import { addDays, todayTR } from "@/lib/reminders";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { ayniParaKaydi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 import { assertNotHeld } from "@/server/staff-requests/core";
 
@@ -76,14 +77,20 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
     // Pasif kategoriye yeni harcama yazılmaz (açılır liste yalnız etkinleri gösterir; eski açık form gönderebilir)
     if (!id && !cat.active) throw new UserError(`${cat.name} pasif; yeni harcama yazılmaz. Başka kategori seçin ya da kategoriyi etkinleştirin`);
     const values = { ...data, description: data.description || null, note: data.note || null };
+    // Aylık harcamalar P10b'den beri yabancı para birimli şubede de açık ("hazir"; P3'ün para kapısı reddetmez): kaydın
+    // şubesi (düzeltmede bugünkü ve yeni şubesi, yeni kayıtta formun şubesi) seçimin para biriminde olmalı (ayniParaKaydi:
+    // Tuzla seçiliyken Kenya'nın kaydına lira, Kenya seçiliyken Türkiye'nin ya da işletme genelinin kaydına şilin yazılmaz);
+    // kuruşsuz para biriminde (KES) küsurat reddedilir
+    let para: ParaBicimi;
     let saved: { id: number };
     /** Yazılan şube (yeni kayıt ya da şubesi değişen düzeltme); null işletme geneli */
     let moved: { branch: string | null } | null = null;
     if (id) {
       // Kasadan çıkan bir fişten yazılan kaydın tutarı ve tarihi kasada düzeltilir (iki yer ayrışmasın)
       const [prev] = await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.id, id)).limit(1);
-      // Tutar şubenin para biriminde gösterilemiyorsa düzeltilmez (P3; src/lib/ekran-para.ts)
-      if (prev) await paraAcikOlmali("/panel/harcamalar", prev.branchId);
+      // Kaydın bugünkü şubesi seçimin para biriminde olmalı (yukarıdaki kural); kayıt yoksa aşağıda "bulunamadı"
+      para = await ayniParaKaydi(prev?.branchId);
+      if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
       if (prev?.cashOutId && (Math.abs(prev.amount - data.amount) >= 0.005 || prev.date !== data.date)) {
         throw new UserError("Bu harcama kasadan çıkan bir fişten; tutarı ve tarihi Kasa raporu'nda düzeltin");
       }
@@ -115,7 +122,8 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
         }
         if (prev.supplierEntryId) throw new UserError(`Bu harcama ${await ownerName(prev.supplierEntryId)} faturasız alımından; şubesini Tedarikçiler'de düzeltin`);
         moved = { branch: await formBranch(rawBranch, "expense") };
-        await paraAcikOlmali("/panel/harcamalar", moved.branch);
+        // Taşınan şube de seçimin para biriminde (şubeler arası taşıma para birimi değiştirmez)
+        await ayniParaKaydi(moved.branch);
       }
       // Çevirmenin tahmini kaydı: tutarı ya da günü düzeltilince ödenen tutar olur (nakit planı ödenmiş sayar; E-13)
       if (
@@ -137,8 +145,9 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       // göndermeyen eski sekmede ve asistanda seçili şube, "Tümü"nde işletme geneli
       moved = { branch: await formBranch(rawBranch, "expense") };
       const branch = moved.branch;
-      // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
-      await paraAcikOlmali("/panel/harcamalar", branch);
+      // Formun şubesi seçimin para biriminde olmalı (yukarıdaki kural)
+      para = await ayniParaKaydi(branch);
+      if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
       if (photoId) {
         // Fişli yeni kayıt (asistanın fiş kartı): fotoğraf aynı işlemde denetlenir ve bağlanır (kasadan çıkanın fişi gibi)
         saved = await db.transaction(async (tx) => {
@@ -159,7 +168,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       }
     }
     const where = moved ? ` · ${moved.branch ? ((await listBranches()).find((b) => b.id === moved.branch)?.name ?? moved.branch) : "İşletme geneli"}` : "";
-    await logActivity(me, id ? "Harcama düzeltildi" : "Harcama eklendi", `${cat.name} · ${dateTR(data.date)} · ${tl(data.amount, 2)}${where}${data.description ? ` · ${data.description}` : ""}`);
+    await logActivity(me, id ? "Harcama düzeltildi" : "Harcama eklendi", `${cat.name} · ${dateTR(data.date)} · ${para.tl(data.amount, 2)}${where}${data.description ? ` · ${data.description}` : ""}`);
     refresh();
     return { id: saved.id };
   });
@@ -190,10 +199,20 @@ export async function deleteExpenseEntry(id: number) {
     const entryId = z.number().int().positive().parse(id);
     // Cari borcun gideri burada silinmez: borç silinince ya da "Faturası gelecek" yapılınca kalkar
     const [owned] = await getDb()
-      .select({ owner: s.expenseEntries.supplierEntryId, asilposId: s.expenseEntries.asilposId, date: s.expenseEntries.date, createdAt: s.expenseEntries.createdAt, periodDate: s.expenseEntries.periodDate })
+      .select({
+        owner: s.expenseEntries.supplierEntryId,
+        asilposId: s.expenseEntries.asilposId,
+        date: s.expenseEntries.date,
+        createdAt: s.expenseEntries.createdAt,
+        periodDate: s.expenseEntries.periodDate,
+        branchId: s.expenseEntries.branchId,
+      })
       .from(s.expenseEntries)
       .where(eq(s.expenseEntries.id, entryId))
       .limit(1);
+    // Kaydın şubesi seçimin para biriminde (saveExpenseEntry'nin kapısı; P10b): Tuzla seçiliyken Kenya'nın kaydı, Kenya
+    // seçiliyken Türkiye'nin ya da işletme genelinin kaydı buradan silinmez. Geri alma da aynı kapıdan geçer
+    const para = await ayniParaKaydi(owned?.branchId);
     if (owned?.owner) throw new UserError(`Bu harcama ${await ownerName(owned.owner)} faturasız alımının gideri; orada silin ya da 'Faturası gelecek' yapın`);
     // AsilPOS'ta şirket kartıyla girilen harcama silinmez: gün yeniden gönderilince geri gelirdi (card-expenses.ts)
     if (owned?.asilposId) throw new UserError(ASILPOS_CARD_TEXT.delete);
@@ -208,7 +227,7 @@ export async function deleteExpenseEntry(id: number) {
       }
       return row;
     });
-    await logActivity(me, "Harcama silindi", `${dateTR(row.date)} · ${tl(row.amount, 2)}${row.description ? ` · ${row.description}` : ""}${row.cashOutId ? " · kasa satırı kalır" : ""}`);
+    await logActivity(me, "Harcama silindi", `${dateTR(row.date)} · ${para.tl(row.amount, 2)}${row.description ? ` · ${row.description}` : ""}${row.cashOutId ? " · kasa satırı kalır" : ""}`);
     refresh();
     const snap: ExpenseEntrySnapshot = {
       date: row.date,
@@ -247,9 +266,10 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
     // Şube yerine döner (kütükte yoksa işletme geneli); eski anlık görüntüde şube yoksa seçili şube
     const branchId =
       snap.branchId === undefined ? await currentExpenseBranch().catch(() => null) : snap.branchId && (await listBranches()).some((b) => b.id === snap.branchId) ? snap.branchId : null;
-    // Geri alma da saveExpenseEntry'nin kapısından geçer (P3; src/lib/ekran-para.ts): şubenin (işletme genelinde seçili
-    // şubenin) para biriminde gösterilemeyen tutar yazılmaz
-    await paraAcikOlmali("/panel/harcamalar", branchId);
+    // Geri alma da saveExpenseEntry'nin kapısından geçer (P10b): kaydın şubesi (işletme geneli dahil) seçimin para biriminde,
+    // kuruşsuz para biriminde küsurat yok
+    const para = await ayniParaKaydi(branchId);
+    if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
     const saved = await db.transaction(async (tx) => {
       let cashOutId: number | null = null;
       let photoId: number | null = null;
@@ -275,7 +295,7 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
         .returning({ id: s.expenseEntries.id });
       return row;
     });
-    await logActivity(me, "Harcama eklendi", `${cat.name} · ${dateTR(data.date)} · ${tl(data.amount, 2)}${data.description ? ` · ${data.description}` : ""}`);
+    await logActivity(me, "Harcama eklendi", `${cat.name} · ${dateTR(data.date)} · ${para.tl(data.amount, 2)}${data.description ? ` · ${data.description}` : ""}`);
     refresh();
     return { id: saved.id };
   });
@@ -362,11 +382,18 @@ export async function convertFixedToMonthly(fixedId: number, fromMonth: string) 
     const me = await requireAdmin();
     const fid = z.number().int().positive().parse(fixedId);
     const month = zMonth.parse(fromMonth);
+    // Kalem seçili görünümün modelinden: "Tümü"de ve Türkiye şubesinde Türk lirası kalemler, yabancı para birimli şubede
+    // yalnız o şubenin kendi kalemleri (dataset.ts fixedInScope); harcama kalemin şubesine, onun para biriminde yazılır
+    // para-ağacı: modelden yalnız kalemin tutarı ve ayarları okunur; bordro, yemek kartı ve komisyon metinleri yazılmaz
     const model = await loadModel();
     const fe = model.ds.fixedExpenses.find((f) => f.id === fid);
     if (!fe) throw new UserError("Sabit gider bulunamadı");
     if (fe.endMonth && fe.endMonth < month) throw new UserError(`${fe.name} ${monthLabel(fe.endMonth)} ayında zaten bitmiş`);
-    const planned = fixedMonthly(model.fixedAtMonth(fe, month), model.settings);
+    // Kalemin şubesi seçimin para biriminde (modelin kapsamı bunu zaten sağlar; açık kapı). Kuruşsuz para biriminde (KES)
+    // tahmini tutar tama yuvarlanır (günlük ya da yıllık kalemin aylığı küsuratlı çıkar)
+    const para = await ayniParaKaydi(fe.branchId ?? null);
+    const aylik = fixedMonthly(model.fixedAtMonth(fe, month), model.settings);
+    const planned = kesirAsar(aylik, para) ? Math.round(aylik) : aylik;
     const db = getDb();
     const key = `fixed:${fe.id}`;
     const result = await db.transaction(async (tx) => {

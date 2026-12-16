@@ -215,8 +215,9 @@ test("Genel bakış: her özet kartı dökümüyle (ParaStatBreakdown içinde; P
   const src = readFileSync(join(root, "src/app/panel/page.tsx"), "utf8");
   const stats = src.match(/<Stat\s/g)?.length ?? 0;
   const wrapped = src.match(/<ParaStatBreakdown\s/g)?.length ?? 0;
-  // Türkiye görünümünün 8 kartı ve yabancı şubenin 2 kartı (POS cirosu, günlük ortalama); Türk lirasına sabit döküm yok
-  assert.equal(stats, 10);
+  // Türkiye görünümünün 8 kartı ve yabancı şubenin 4 kartı (POS cirosu, günlük ortalama; P11: net satış ve kayıtlı
+  // giderlerle kâr); Türk lirasına sabit döküm yok
+  assert.equal(stats, 12);
   assert.equal(src.match(/<StatBreakdown\s/g)?.length ?? 0, 0);
   assert.equal(wrapped, stats);
 });

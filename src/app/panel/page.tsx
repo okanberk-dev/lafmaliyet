@@ -69,7 +69,7 @@ import { businessDate } from "@/lib/cash-report";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
-import { kdvHaricNotu, subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
+import { kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { seciliPara } from "@/server/para";
 import { areaScope, currentBranchScope, paraKutugu } from "@/server/branch-scope";
@@ -117,7 +117,7 @@ import { monthDays } from "./dashboard-daily";
 import { CountUp } from "./dashboard-number";
 import { DashboardPayments } from "./dashboard-payments";
 import { DashboardTabs, type DashboardTab } from "./dashboard-tabs";
-import { yabanciGunlukDokumu, yabanciPosDokumu } from "./genel-bakis-yabanci";
+import { yabanciGunlukDokumu, yabanciKarDokumu, yabanciNetSatisDokumu, yabanciPosDokumu } from "./genel-bakis-yabanci";
 import { StockAlertCard } from "./stock-alert-card";
 import { debtFacts, defaultTaskMonth, monthCashOuts, monthTaskFacts, monthTasks, overdueNotice, paymentFacts, taskSummary, type MonthTask, type ParasutFacts } from "./dashboard-tasks";
 import { SystemBanner } from "./system-banner";
@@ -604,7 +604,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             <>
               <ParaStatBreakdown
                 birim={para.birim}
-                // para-ağacı: net satış Türk KDV'siyle (KDV hariç); kart yabancı şubede çizilmez (P11)
+                // para-ağacı: net satış Türk KDV'siyle ve satış listesinin Türk lirası ürünleriyle; yabancı şubede kendi net satış kartı (yabanciNetSatisDokumu, ülkenin oranı)
                 {...withComparison(netSalesBreakdown(model, d), { month: prevMonth, value: pt?.netSales, growth: g.netSales }, para)}>
                 {/* Ekranın tek mor vurgusu: ayın cirosu (kit, DESIGN.md §2.1; sayfada ana eylem düğmesi yok) */}
                 <Stat
@@ -646,7 +646,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
               </ParaStatBreakdown>
               <ParaStatBreakdown
                 birim={para.birim}
-                // para-ağacı: net kâr KDV hariç ve bordroyla; kart yabancı şubede çizilmez (P11)
+                // para-ağacı: net kâr Türk lirası mal maliyeti ve bordroyla; yabancı şubede kayıtlı giderlerle kâr kartı (yabanciKarDokumu)
                 {...withComparison(netProfitBreakdown(model, d), { month: prevMonth, value: pt?.netProfit, growth: g.net }, para)}>
                 <Stat
                   compact
@@ -715,7 +715,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                 para={para}
                 d={d}
                 aySonu={aySonu}
-                // para-ağacı: Gelir-gider'in KDV hariç kârı ya da ay sonu tahmini (P11); kart yabancı şubede çizilmez
+                // para-ağacı: Gelir-gider'in kârı (mal maliyeti ve bordroyla) ya da ay sonu tahmini; yabancı şubede kayıtlı giderlerle kâr kartı
                 breakdown={d.monthState === "closed" ? actualProfitBreakdown(model, d) : aySonuStatBreakdown(d, aySonu)}
               />
             </>
@@ -750,7 +750,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
         {/* 1b. Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili ay ne olursa olsun bu ayın, tam genişlik; online
             kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
         {aySonu ? (
-          // para-ağacı: ay sonu tahmini KDV hariç ciro ve bordroyla kurulur (P11); kart ve kâr hedefi yabancı şubede çizilmez
+          // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); kart ve kâr hedefi yabancı şubede çizilmez
           <AySonuCard data={aySonu} role="admin" place="genel-bakis" actions={<ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} />} />
         ) : null}
 
@@ -958,12 +958,16 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
 }
 
 /**
- * Yabancı para birimli şubenin Genel bakış'ı (P10a; src/lib/yabanci-rapor.ts, docs/PARA-BICIMI.md › P10a). Tutarlar şubenin
- * para biriminde (`para`; KES tam şilin). Çizilenler şubenin kendi kaydıdır: ayın POS cirosu ve günlük ortalaması (kasa
- * raporlarından, KDV dahil; önceki aya göre rozet), kasa içgörüleri ve ayın günlük cirosu. Düşenler ve nedenleri:
- * - Net satış, brüt ve net kâr, başabaş, ay sonu tahmini ve kâr hedefi, "Para nereye gitti?", reçete/fatura kartı, yıl
- *   grafiği, maliyet hedefi: Türkiye'nin KDV oranlarıyla, bordrosuyla ve Türk lirası fiyatlı ürün reçeteleriyle kurulur
- *   (KDV hariç ciro ve kâr P11).
+ * Yabancı para birimli şubenin Genel bakış'ı (P10a; src/lib/yabanci-rapor.ts, docs/PARA-BICIMI.md › P10a ve P11). Tutarlar
+ * şubenin para biriminde (`para`; KES tam şilin). Çizilenler şubenin kendi kaydıdır: ayın POS cirosu ve günlük ortalaması
+ * (kasa raporlarından, KDV dahil; önceki aya göre rozet), net satış (KDV hariç: kasanın gün dökümü, dökümsüz günde
+ * ülkenin standart oranı; P11), kayıtlı giderlerle kâr / zarar (KDV hariç ciro − şubenin sabit giderleri ve aylık
+ * harcamaları; Gelir-gider'in kâr satırıyla aynı sayı, `yabanciKar`; P11), kasa içgörüleri ve ayın günlük cirosu. Ülkenin
+ * KDV oranı bilinmiyorsa (`model.ds.yabanciKdv.oran` null) net satış ve kâr çizilmez, not P10a'daki gibi. Düşenler ve
+ * nedenleri:
+ * - Brüt kâr, motorun net kârı, başabaş, ay sonu tahmini ve kâr hedefi, "Para nereye gitti?", reçete/fatura kartı, yıl
+ *   grafiği, maliyet hedefi: Türkiye'nin bordrosuyla, Türk lirası mal maliyeti ve stok devriyle, Türk lirası fiyatlı ürün
+ *   reçeteleriyle kurulur (ay sonu tahmini ülkeye göre bordro ister; başabaş ve brüt marj mal maliyeti).
  * - Yaklaşan ödemeler, geciken ödeme satırı, nakit planı, cari uyarıları: işletme geneli Türk lirası kayıtlar.
  * - Uyarılar, Ayın işleri ve ürün sekmeleri: Türkiye'nin ürün, reçete, hammadde, fatura, sayım ve bordro kayıtlarına bakar;
  *   bağlantıları bu şubede kapalı ekranlara gider. Kritik stok kartı yalnız Marina'nın.
@@ -977,7 +981,7 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
   const removed = removedNotice(sp.kaldirildi);
   const scope = await currentBranchScope();
   const [model, till, branchRows] = await Promise.all([
-    // para-ağacı: modelden yalnız ayın kasa cirosu, açık günü ve satış adedi okunur; motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
+    // para-ağacı: modelden yalnız ayın kasa cirosu, açık günü, KDV hariç cirosu (ülkenin oranıyla) ve şubenin kendi sabit gider ve harcama hücreleri okunur; motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
     loadModel(),
     // Günlük ciro grafiği ve içgörüler: ay bilgisinin okuduğu kasa satırları (okunamazsa ikisi de çizilmez)
     tillRows().catch(() => null),
@@ -995,7 +999,15 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
   const gPos = d.monthState === "closed" ? growthOf(d.info?.posRevenue, prev.info?.posRevenue) : null;
   const gDaily = growthOf(d.dailyPosAvg, prev.dailyPosAvg);
   const dailyBasis = "POS cirosu ÷ açık gün";
-  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows), para.birim);
+  // KDV hariç ciro ve kayıtlı giderlerle kâr (P11): ülkenin oranı biliniyorsa. Net satışın rozeti POS cirosununki gibi
+  // yalnız bitmiş ayda; kâr Gelir-gider'in kâr satırıyla aynı hesap (yabanciKar)
+  const oran = model.ds.yabanciKdv?.oran ?? null;
+  const pm = model.pnlMonth(month);
+  const pos = model.posNet(month);
+  const kar = yabanciKar(pm);
+  const prevNet = model.pnlMonth(prevMonth).revenueNet;
+  const gNet = d.monthState === "closed" ? growthOf(pm.revenueNet, prevNet) : null;
+  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows), para.birim, oran);
   return (
     <>
       <PageHeader
@@ -1032,8 +1044,8 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
         </Suspense>
         <Notice tone="neutral" size="sm" title={not.title} text={not.text} />
 
-        <div className="grid grid-cols-2 gap-3 lg:gap-6">
-          <ParaStatBreakdown birim={para.birim} {...withComparison(yabanciPosDokumu(d, para), { month: prevMonth, value: prev.info?.posRevenue, growth: gPos }, para)}>
+        <div className={cn("grid grid-cols-2 gap-3 lg:gap-6", oran !== null && "xl:grid-cols-4", oran !== null && KPI_LABELS)}>
+          <ParaStatBreakdown birim={para.birim} {...withComparison(yabanciPosDokumu(d, para, oran !== null), { month: prevMonth, value: prev.info?.posRevenue, growth: gPos }, para)}>
             <Stat
               compact
               accent
@@ -1045,6 +1057,19 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
               sub={d.info?.openDays ? `${d.info.openDays} günde${d.info.sources?.posRevenue === "kasa" ? " · kasa raporlarından" : ""}` : null}
             />
           </ParaStatBreakdown>
+          {oran !== null ? (
+            <ParaStatBreakdown birim={para.birim} {...withComparison(yabanciNetSatisDokumu(d, pos, pm.revenue, para), { month: prevMonth, value: prevNet, growth: gNet }, para)}>
+              <Stat
+                compact
+                icon={<Receipt />}
+                label="Net satış (KDV hariç)"
+                info={`POS cirosu − KDV: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (${oranYazisi(oran)}); ay günlerin toplamı.${gNet !== null ? ` Rozet: ${monthLabel(prevMonth)} ayına göre değişim.` : ""}`}
+                value={<CountUp value={pm.revenueNet} birim={para.birim} />}
+                badge={<Change para={para} g={gNet} prevMonth={prevMonth} prevValue={prevNet} />}
+                sub={pm.revenue !== null ? `${para.tl(pm.revenue)} KDV dahil` : null}
+              />
+            </ParaStatBreakdown>
+          ) : null}
           <ParaStatBreakdown birim={para.birim} {...withComparison(yabanciGunlukDokumu(d, para), { month: prevMonth, value: prev.dailyPosAvg, growth: gDaily, basis: dailyBasis }, para)}>
             <Stat
               compact
@@ -1056,6 +1081,19 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
               sub="KDV dahil"
             />
           </ParaStatBreakdown>
+          {oran !== null ? (
+            <ParaStatBreakdown birim={para.birim} {...yabanciKarDokumu(model, d, kar)}>
+              <Stat
+                compact
+                icon={kar.kar !== null && kar.kar < 0 ? <TrendingDown /> : <TrendingUp />}
+                label={YABANCI_KAR_ETIKETI}
+                info={`KDV hariç ciro − şubenin sabit giderleri − aylık harcamaları (Gelir-gider tablosundaki sonuç). ${YABANCI_KAR_NOTU}`}
+                value={<CountUp value={kar.kar} birim={para.birim} />}
+                tone={kar.kar === null ? "default" : kar.kar < 0 ? "bad" : "good"}
+                sub={YABANCI_KAR_NOTU}
+              />
+            </ParaStatBreakdown>
+          ) : null}
         </div>
 
         {/* Kasa içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) şubenin para biriminde; modele bağlı olanlar (zayi,
@@ -1112,7 +1150,7 @@ function DailyRevenueCard({ month, days, birim }: { month: string; days: { date:
  * docs/planlar/ay-sonu-tahmini.md §12.1, §12.5), bitmiş ayda Gelir-gider'deki gerçek (faturaya göre) sonuç. Dökümü sayfa
  * kurar (bitmiş ayda Gelir-gider satırları, süren ayda tahminin dökümü).
  */
-// para-ağacı: Gelir-gider'in KDV hariç kârı ya da ay sonu tahmini (P11); Türkiye görünümünün kartı
+// para-ağacı: Gelir-gider'in kârı (mal maliyeti ve bordroyla) ya da ay sonu tahmini; Türkiye görünümünün kartı
 function ThirdStat({ d, aySonu, breakdown, para }: { d: DashboardData; aySonu: AySonu | null; breakdown: CardBreakdown; para: ParaBicimi }) {
   if (d.monthState === "closed") {
     const has = d.actual.hasRevenue || d.actual.expenses > 0;

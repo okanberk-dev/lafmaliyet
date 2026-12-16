@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { tryAction } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { AnimatedNumber } from "@/components/akmanos/charts/animated-number";
@@ -34,7 +35,9 @@ import { FIXED_PERIODS, FIXED_SECTION_VAT, FIXED_SECTIONS, FIXED_VAT_RATES, fixe
 
 /** Kira stopajı oranı (formun önizlemesi; hesap yılın kuralından: engine.ts rentWithholdingRate, src/lib/bordro/rules.ts) */
 const KIRA_STOPAJ = 0.2;
-import { monthLabel, num, pct, tl } from "@/lib/format";
+import { monthLabel, num, paraBicimi, pct, type ParaBicimi } from "@/lib/format";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 import { cn } from "@/lib/utils";
 import {
   deleteFixedExpense,
@@ -95,8 +98,11 @@ function monthlyOf(amount: number, period: FixedPeriod, acikGun: number) {
   return period === "gunluk" ? amount * acikGun : period === "haftalik" ? (amount * 52) / 12 : period === "yillik" ? amount / 12 : amount;
 }
 
-/** Küçük tutarlarda kuruş da görünsün (50,00 ₺ yıllık → 4,17 ₺ aylık) */
-const money = (v: number) => tl(v, Math.abs(v) < 100 ? 2 : 0);
+/**
+ * Küçük tutarlarda kuruş da görünsün (50,00 ₺ yıllık → 4,17 ₺ aylık). `para` sayfanın para birimi (P10b; useParaBicimi):
+ * kuruşsuz para biriminde (KES) kuruş yazılmaz
+ */
+const kuruslu = (para: ParaBicimi, v: number) => para.tl(v, Math.abs(v) < 100 ? 2 : 0);
 
 /**
  * Sıralama adreste "ad", "-ad" (azalan) gibi tutulur. Başlığa tıklamak sırayla artan → azalan → kayıt sırası
@@ -149,8 +155,12 @@ function useFlash(): [number | null, (id: number) => void] {
 
 // ============================================================================ Ortak parçalar (Personel de kullanır)
 
-/** Açılışta sıfırdan sayan tutar (AkmanOS AnimatedNumber); ekran okuyucu son değeri okur */
-export function CountUp({ value, digits = 0 }: { value: number; digits?: number }) {
+/**
+ * Açılışta sıfırdan sayan tutar (AkmanOS AnimatedNumber); ekran okuyucu son değeri okur. `birim` tutarın para birimi
+ * (P10b): Sabit giderler sayfanın para birimini (useParaBicimi), Maaşlar Türk lirasını verir
+ */
+export function CountUp({ value, digits = 0, birim }: { value: number; digits?: number; birim: string }) {
+  const { tl } = paraBicimi(birim);
   return (
     <>
       <span aria-hidden="true">
@@ -182,10 +192,13 @@ export type ShareSegment = { key: string; label: string; value: number; color: s
 export function ShareBreakdown({
   segments,
   total,
+  birim,
   className,
   legendClassName,
 }: {
   segments: ShareSegment[];
+  /** Tutarların para birimi (CountUp gibi) */
+  birim: string;
   /** Yüzdelerin paydası; verilmezse parçaların toplamı */
   total?: number;
   className?: string;
@@ -193,6 +206,7 @@ export function ShareBreakdown({
 }) {
   const reduce = useCalmMotion();
   const [focus, setFocus] = useState<string | null>(null);
+  const { tl } = paraBicimi(birim);
   const sum = total ?? segments.reduce((a, s) => a + s.value, 0);
   // Geçersiz oranlarda (ör. işçi kesintisi %100) tutarlar sonsuz/negatif olabilir; çubuk o zaman boş kalır
   const valid = Number.isFinite(sum) && sum > 0;
@@ -270,7 +284,8 @@ export function FixedSummary({
   month: string;
   acikGun: number;
   sections: SectionTotal[];
-  personnelCount: number;
+  /** Maaşlar'daki kişi sayısı; yabancı para birimli şubede null (maaşlar Türkiye bordrosuyla, bu sayfada yok) */
+  personnelCount: number | null;
   breakEvenDaily: number | null;
   /** Başabaş hesabında kullanılan satış ayı, ör. "Eylül 2026" */
   breakEvenRef: string | null;
@@ -284,6 +299,11 @@ export function FixedSummary({
   /** Şube seçiliyken işletme geneli kalemler (bilgi); `hidden`: İşletme geneli giderler "Yalnız not" kipinde, tutar yok (parça 6) */
   shared?: { branch: string; amount: number; hidden?: boolean } | null;
 }) {
+  // Tutarlar sayfanın para biriminde (P10b; SayfaParasi). Yabancı para birimli şubede tutarlar girildiği gibi (Türk
+  // KDV'si yok); maaş, stopaj ve başabaş sayfadan gelmez (personnelCount null, breakEvenDaily null)
+  const para = useParaBicimi();
+  const { tl } = para;
+  const yabanci = yabanciParada(para.birim);
   return (
     <Card className="mb-6 p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
@@ -295,9 +315,9 @@ export function FixedSummary({
             <h2 className="text-base font-semibold tracking-tight text-ink">Aylık sabit gider · {month}</h2>
           </div>
           <p className="mt-4 text-3xl font-semibold tracking-tight text-ink tabular sm:text-4xl">
-            <CountUp value={total} />
+            <CountUp value={total} birim={para.birim} />
           </p>
-          <p className="mt-1 text-[13px] text-ink-mute">{acikGun} açık gün varsayımıyla · KDV hariç</p>
+          <p className="mt-1 text-[13px] text-ink-mute">{yabanci ? <>{acikGun} açık gün varsayımıyla</> : <>{acikGun} açık gün varsayımıyla · KDV hariç</>}</p>
           {shared?.hidden ? (
             <p className="mt-1.5 max-w-xl text-[13px] text-pretty text-ink-soft">
               {shared.branch} seçili: işletme geneli kalemler bu listede, toplamda ve başabaşta yok. {SHARED_COSTS_NOTE}.
@@ -364,12 +384,13 @@ export function FixedSummary({
       <ShareBreakdown
         className="mt-6"
         total={total}
+        birim={para.birim}
         segments={sections.map((s) => ({
           key: s.key,
           label: s.label,
           value: s.total,
           color: SECTION_COLOR[s.key],
-          note: s.key === "personel" ? `${personnelCount} kişi, maaş + SGK` : undefined,
+          note: s.key === "personel" && personnelCount !== null ? `${personnelCount} kişi, maaş + SGK` : undefined,
         }))}
       />
     </Card>
@@ -384,6 +405,8 @@ export function FixedSummary({
  * kalem bu ay geçerli değilse hiçbir şey çizmez
  */
 function StopajLine({ row }: { row: Pick<FixedRow, "stopaj" | "inRangeNow"> }) {
+  const para = useParaBicimi();
+  const money = (v: number) => kuruslu(para, v);
   if (!row.inRangeNow || !(row.stopaj > 0.005)) return null;
   return (
     <span className="block text-xs font-normal text-ink-mute tabular" title="Resmi kiradan hesaplanır; Gelir-gider'de ayrı satırdır">
@@ -435,27 +458,35 @@ export type FixedRow = {
  * `costBranchFormDefault`): seçili şube; "Tümü"nde tek etkin fiziksel şube varsa o, birden çoksa "" (sorulur: şube seçilene
  * dek kaydedilmez); işletme geneli (`EXPENSE_SHARED`) yalnız açıkça seçilince
  */
-export type FixedBranches = { options: { id: string; name: string }[]; fallback: string };
+export type FixedBranches = {
+  options: { id: string; name: string }[];
+  fallback: string;
+  /**
+   * İşletme geneli seçeneği yok (P10b): yabancı para birimli şube seçiliyken işletme geneli kayıt (Türk lirası) yazılmaz,
+   * seçenekler yalnız aynı para birimli şubeler
+   */
+  noShared?: true;
+};
 type Bolum = "tumu" | FixedSection;
 
 /** "Temizle" ile sıfırlanan süzgeçler (sıralama korunur) */
 const FIXED_FILTERS = ["ara", "bolum"];
 
-const versionsOf = (r: FixedRow) =>
-  r.history.filter((h) => h.versionId !== null).map((h) => ({ fromMonth: h.fromMonth!, label: periodAmount(h.period, h.amount) }));
+const versionsOf = (r: FixedRow, para: ParaBicimi) =>
+  r.history.filter((h) => h.versionId !== null).map((h) => ({ fromMonth: h.fromMonth!, label: periodAmount(h.period, h.amount, para) }));
 
 /** Satırın altındaki açıklamalar: "Ekim 2026 itibarıyla · önce 160.000 ₺/ay", "Kasım 2026 itibarıyla 175.000 ₺/ay" */
-function changeNotes(r: FixedRow): { since: string | null; next: string | null } {
+function changeNotes(r: FixedRow, para: ParaBicimi): { since: string | null; next: string | null } {
   const { entry, prev } = entryAt(r.history, r.valueMonth);
-  const since = entry?.versionId && prev ? `${monthLabel(entry.fromMonth!)} itibarıyla · önce ${periodAmount(prev.period, prev.amount)}` : null;
+  const since = entry?.versionId && prev ? `${monthLabel(entry.fromMonth!)} itibarıyla · önce ${periodAmount(prev.period, prev.amount, para)}` : null;
   // Bitiş ayından sonraki değişiklik hiç uygulanmaz: gösterilmez
   const up = r.history.find((h) => h.versionId !== null && h.fromMonth! > r.valueMonth && (!r.endMonth || h.fromMonth! <= r.endMonth));
-  const next = up ? `${monthLabel(up.fromMonth!)} itibarıyla ${periodAmount(up.period, up.amount)}` : null;
+  const next = up ? `${monthLabel(up.fromMonth!)} itibarıyla ${periodAmount(up.period, up.amount, para)}` : null;
   return { since, next };
 }
 
 function ChangeLines({ row, className }: { row: FixedRow; className?: string }) {
-  const { since, next } = changeNotes(row);
+  const { since, next } = changeNotes(row, useParaBicimi());
   if (!since && !next) return null;
   return (
     <span className={cn("block space-y-0.5 text-xs leading-5 font-normal text-ink-mute", className)}>
@@ -482,7 +513,8 @@ export function FixedExpensesClient({
   branches,
 }: {
   rows: FixedRow[];
-  personnel: { total: number; count: number };
+  /** Maaşlar'dan gelen satır; yabancı para birimli şubede null (Türkiye bordrosu, P10b) */
+  personnel: { total: number; count: number } | null;
   acikGun: number;
   /** "Bu ay" (YYYY-MM, Türkiye saati) */
   currentMonth: string;
@@ -499,6 +531,13 @@ export function FixedExpensesClient({
   const [undoing, setUndoing] = useState<Undo | null>(null);
   const [pending, setPending] = useState(false);
   const [flash, setFlash] = useFlash();
+  // Tutarlar sayfanın para biriminde (P10b; SayfaParasi)
+  const para = useParaBicimi();
+  const { tl } = para;
+  const money = (v: number) => kuruslu(para, v);
+  const yabanci = yabanciParada(para.birim);
+  /** Maaşlar satırı (yabancı şubede yok): sayaçlar onu da sayar */
+  const staffRow = personnel ? 1 : 0;
   // Cache Components sayfayı başka rotaya gidilince silmez, <Activity> ile gizler (DOM ve durum kalır). Açık kalmış
   // pencere gizli kopyada kalıp dönüşte eski kalemiyle çıkmasın: sayfa gizlenirken pencereler kapanır
   useLayoutEffect(
@@ -531,8 +570,8 @@ export function FixedExpensesClient({
     .sort((a, b) => b.h.fromMonth!.localeCompare(a.h.fromMonth!) || a.r.name.localeCompare(b.r.name, "tr-TR"));
 
   // Personel satırı Maaşlar sayfasından gelir: düzenlenemez, yine de aranır ve süzülür
-  const personnelLabel = `Personel (${personnel.count} kişi, maaş + SGK)`;
-  const showPersonnel = (bolum === "tumu" || bolum === "personel") && matches(`${personnelLabel} SGK otomatik`, q);
+  const personnelLabel = personnel ? `Personel (${personnel.count} kişi, maaş + SGK)` : "";
+  const showPersonnel = personnel !== null && (bolum === "tumu" || bolum === "personel") && matches(`${personnelLabel} SGK otomatik`, q);
   const visible = sortRows(
     live.filter((r) => (bolum === "tumu" || r.section === bolum) && matches(`${r.name} ${r.note ?? ""} ${PERIOD_LABEL[r.period]}`, q)),
     sira,
@@ -544,7 +583,7 @@ export function FixedExpensesClient({
       const withPersonnel = sec.key === "personel" && showPersonnel;
       // Bölüm toplamı bu ay geçerli kalemlerden (başlamamış kalem dahil değil)
       // Kira stopajı da sayılır: sayfanın başındaki aylık toplam ve bölüm kartları onu sayıyor (aynı toplam üç yerde)
-      const subtotal = list.filter((r) => r.inRangeNow).reduce((a, r) => a + r.monthly + r.stopaj, 0) + (withPersonnel ? personnel.total : 0);
+      const subtotal = list.filter((r) => r.inRangeNow).reduce((a, r) => a + r.monthly + r.stopaj, 0) + (withPersonnel && personnel ? personnel.total : 0);
       return { ...sec, rows: list, withPersonnel, subtotal };
     })
     .filter((g) => g.rows.length > 0 || g.withPersonnel);
@@ -552,7 +591,7 @@ export function FixedExpensesClient({
   const shownTotal = groups.reduce((a, g) => a + g.subtotal, 0);
   const shownCount = visible.length + (showPersonnel ? 1 : 0);
   const shownUpcoming = visible.some((r) => !r.inRangeNow);
-  const sectionCount = (key: FixedSection) => live.filter((r) => r.section === key).length + (key === "personel" ? 1 : 0);
+  const sectionCount = (key: FixedSection) => live.filter((r) => r.section === key).length + (key === "personel" ? staffRow : 0);
   const totalLabel = filtered ? "Gösterilen kalemlerin toplamı" : `Toplam · ${monthLabel(currentMonth)}`;
 
   /** Kayıttan sonra satır vurgulanır; yeni kalem süzgece takılacaksa süzgeç kaldırılır (eklenen hemen görünsün) */
@@ -606,7 +645,8 @@ export function FixedExpensesClient({
     }
     // Arada kapanmış aylar var: o ayları değiştirmemek için aynı kalem seçilen aydan itibaren yeni kayıt olarak açılır
     const done = await run(
-      saveFixedExpense({ id: null, name: r.name, section: r.section, period: r.period, amount: r.amount, note: r.note, vatRate: r.vatRate, effectiveFrom: fromMonth, branchId: r.branchId ?? EXPENSE_SHARED }),
+      // Yabancı para birimli şubenin kalemine faturadaki KDV yazılmaz (Türkiye'nin vergisi; eylem reddeder): verilmez, değişmez
+      saveFixedExpense({ id: null, name: r.name, section: r.section, period: r.period, amount: r.amount, note: r.note, vatRate: yabanci ? undefined : r.vatRate, effectiveFrom: fromMonth, branchId: r.branchId ?? EXPENSE_SHARED }),
       `${r.name} ${monthLabel(fromMonth)} itibarıyla devam ediyor`,
       true,
     );
@@ -632,7 +672,7 @@ export function FixedExpensesClient({
     const h = r.history[i];
     const prev = r.history[i - 1];
     if (!h || !prev) return;
-    setUndoing({ row: r, versionId, fromMonth: h.fromMonth!, label: periodAmount(h.period, h.amount), back: periodAmount(prev.period, prev.amount) });
+    setUndoing({ row: r, versionId, fromMonth: h.fromMonth!, label: periodAmount(h.period, h.amount, para), back: periodAmount(prev.period, prev.amount, para) });
   }
 
   const sortHead = (key: string, label: ReactNode, numeric?: boolean) => (
@@ -680,7 +720,7 @@ export function FixedExpensesClient({
         description={`Satıra tıklayınca düzenlenir. Tutarlar ${monthLabel(currentMonth)} değerleri; değişiklikler seçtiğiniz aydan itibaren geçerli olur.`}
         meta={
           <>
-            <span>Bu ay · {live.filter((r) => r.inRangeNow).length + 1} kalem</span>
+            <span>Bu ay · {live.filter((r) => r.inRangeNow).length + staffRow} kalem</span>
             {ended.length ? <span className="text-ink-quiet">· Biten · {ended.length}</span> : null}
           </>
         }
@@ -688,7 +728,7 @@ export function FixedExpensesClient({
       />
 
       <div className="px-5 pb-3">
-        <FilterBar active={filtered} onClear={clearFilters} shown={shownCount} total={live.length + 1} unit="kalem">
+        <FilterBar active={filtered} onClear={clearFilters} shown={shownCount} total={live.length + staffRow} unit="kalem">
           <SearchField value={q} onChange={setQ} placeholder="Gider ara" label="Gider ara (ad ya da not)" className="w-full sm:w-56" />
           {/* Beş seçenek telefona sığmaz: orada aynı süzgeç açılır liste olarak */}
           <Segmented<Bolum>
@@ -764,7 +804,7 @@ export function FixedExpensesClient({
                       <td colSpan={3} className={pad} />
                     </tr>
 
-                    {g.withPersonnel ? (
+                    {g.withPersonnel && personnel ? (
                       <TR>
                         <TD className="font-medium">
                           <Link href="/panel/personel" className="rounded-md hover:underline">
@@ -861,7 +901,7 @@ export function FixedExpensesClient({
                   </span>
                 </div>
                 <ul className="divide-y divide-line">
-                  {g.withPersonnel ? (
+                  {g.withPersonnel && personnel ? (
                     <li>
                       <Link href="/panel/personel" className="flex min-h-14 items-center justify-between gap-3 px-5 py-3">
                         <span className="min-w-0">
@@ -925,7 +965,7 @@ export function FixedExpensesClient({
                       <button type="button" onClick={() => setEditing(r)} className="min-w-0 cursor-pointer text-left">
                         <span className="block text-sm font-medium text-ink">{r.name}</span>
                         <span className="block text-xs text-ink-mute">
-                          {rangeText(r)} · son tutar {periodAmount(r.period, r.amount)} (aylık {money(r.monthly)})
+                          {rangeText(r)} · son tutar {periodAmount(r.period, r.amount, para)} (aylık {money(r.monthly)})
                         </span>
                       </button>
                       <span className="flex items-center gap-1.5">
@@ -954,7 +994,7 @@ export function FixedExpensesClient({
                         <span className="text-ink-mute">
                           {" "}
                           · {monthLabel(h.fromMonth!)} itibarıyla{" "}
-                          <span className="font-semibold text-ink tabular">{periodAmount(h.period, h.amount)}</span> (önce {periodAmount(prev.period, prev.amount)})
+                          <span className="font-semibold text-ink tabular">{periodAmount(h.period, h.amount, para)}</span> (önce {periodAmount(prev.period, prev.amount, para)})
                         </span>
                       </span>
                       <Button size="xs" variant="ghost" onClick={() => askUndo(r, h.versionId!)}>
@@ -1110,6 +1150,8 @@ function FixedCard({
   actions: ReactNode;
 }) {
   const rule = periodRule(r.period, acikGun);
+  const para = useParaBicimi();
+  const money = (v: number) => kuruslu(para, v);
   return (
     <li ref={flash ? revealRow : undefined} className={cn("px-5 py-3 transition-colors", flash && FLASH)}>
       <button type="button" onClick={onEdit} className={cn("flex w-full cursor-pointer items-start justify-between gap-3 text-left", !r.inRangeNow && "opacity-60")}>
@@ -1182,6 +1224,12 @@ export function FixedDialog({
   const amountRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
+  // Tutar sayfanın para biriminde (P10b; SayfaParasi). Yabancı para birimli şubede kirada ev sahibi türü, resmi kira,
+  // faturadaki KDV ve ödemeden kesilen stopaj sorulmaz (Türkiye'nin vergisi; eylem de reddeder), tutar girildiği gibi
+  const para = useParaBicimi();
+  const { tl } = para;
+  const money = (v: number) => kuruslu(para, v);
+  const yabanci = yabanciParada(para.birim);
   /** "Kaydet, yenisini ekle" ile bu pencerede eklenen kalem sayısı */
   const [added, setAdded] = useState(0);
   const [f, setF] = useState({
@@ -1212,6 +1260,7 @@ export function FixedDialog({
   const withholdingAsked = !(f.section === "kira" && (landlordType !== null || officialGross !== null)) && (f.section !== "faturalar" || f.withholding !== "");
   const withholding = withholdingAsked && f.withholding ? f.withholding : null;
   const foreign = isForeignWithholding(withholding);
+  // para-ağacı: stopaj oranı bordro kurallarından okunur; kuralların Türk lirası açıklama metinleri çizilmez
   const withheldRate = paidWithholdingRate(withholding, Number(currentMonth.slice(0, 4)));
   const vatRate = foreign ? 0 : fixedVatRate({ section: f.section, vatRate: f.vatRate, landlordType });
   // Biten kalemde tutar değişikliği kalemin kendi ayları için anlamlı: varsayılan olarak son ayı
@@ -1236,9 +1285,9 @@ export function FixedDialog({
             currentMonth,
             closed,
             range: row,
-            before: before ? periodAmount(before.period, before.amount) : periodAmount(row.period, row.amount),
-            after: periodAmount(f.period, amount),
-            versions: versionsOf(row),
+            before: before ? periodAmount(before.period, before.amount, para) : periodAmount(row.period, row.amount, para),
+            after: periodAmount(f.period, amount, para),
+            versions: versionsOf(row, para),
           });
         })()
       : null;
@@ -1247,6 +1296,8 @@ export function FixedDialog({
     setTried(true);
     if (!f.name.trim()) return nameRef.current?.focus();
     if (amountError || amount === null) return amountRef.current?.focus();
+    // Kuruşsuz para biriminde (KES) küsurat yazılmaz (eylem de reddeder); Türk lirasında hep false
+    if (kesirAsar(amount, para)) return void (toast.error(KESIRSIZ_TUTAR), amountRef.current?.focus());
     if (officialError) return;
     // Şube sorulan formda şube seçilmeden kaydedilmez (sessizce işletme geneline yazılmaz)
     if (branches.options.length > 1 && !f.branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById(`${formId}-b`)?.focus());
@@ -1260,10 +1311,11 @@ export function FixedDialog({
         amount,
         note: f.note,
         // Kira alanları (rentSaveFields): resmi kira yalnız kira bölümünde (başka bölüme taşınınca silinir); ev sahibi türü
-        // kalemin KDV seçimini ve kayıtlı resmi kirayı ezmez (şirkette motor resmi kirayı saymaz)
-        ...rentSaveFields({ section: f.section, landlord: f.landlord, vatRate: f.vatRate, official, basis: f.basis }),
+        // kalemin KDV seçimini ve kayıtlı resmi kirayı ezmez (şirkette motor resmi kirayı saymaz). Yabancı para birimli
+        // şubede gönderilmez (alanlar sorulmaz; eylem reddeder)
+        ...(yabanci ? {} : rentSaveFields({ section: f.section, landlord: f.landlord, vatRate: f.vatRate, official, basis: f.basis })),
         // Stopaj yalnız değiştiyse gider (eski kaydın "yok"u yerinde kalır)
-        ...(f.withholding !== initialWithholding(row) ? { taxWithholding: f.withholding || null } : {}),
+        ...(!yabanci && f.withholding !== initialWithholding(row) ? { taxWithholding: f.withholding || null } : {}),
         prorate,
         // Seçim yoksa (tek şube) şube değişmez
         ...(branches.options.length > 1 ? { branchId: f.branch } : {}),
@@ -1378,7 +1430,7 @@ export function FixedDialog({
           >
             <Select id={`${formId}-b`} value={f.branch} onChange={(e) => setF({ ...f, branch: e.target.value })}>
               {f.branch === "" ? <option value="">Şubeyi seçin</option> : null}
-              <option value={EXPENSE_SHARED}>İşletme geneli</option>
+              {branches.noShared ? null : <option value={EXPENSE_SHARED}>İşletme geneli</option>}
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -1413,7 +1465,7 @@ export function FixedDialog({
           </Field>
         </div>
         <Field
-          label={`${PERIOD_LABEL[f.period]} tutar (₺, KDV hariç)`}
+          label={yabanci ? `${PERIOD_LABEL[f.period]} tutar (${para.simge})` : `${PERIOD_LABEL[f.period]} tutar (${para.simge}, KDV hariç)`}
           htmlFor={`${formId}-a`}
           error={amountError}
           hint={
@@ -1430,13 +1482,13 @@ export function FixedDialog({
             value={f.amount}
             onChange={(e) => setF({ ...f, amount: e.target.value })}
             onFocus={(e) => e.currentTarget.select()}
-            placeholder="0,00"
+            placeholder={para.kesir === 0 ? "0" : "0,00"}
             aria-invalid={amountError ? true : undefined}
             className="cell-input pointer-coarse:h-12 pointer-coarse:text-lg"
           />
         </Field>
 
-        {f.section === "kira" ? (
+        {f.section === "kira" && !yabanci ? (
           <Field
             label="Ev sahibi"
             htmlFor={`${formId}-landlord`}
@@ -1456,31 +1508,34 @@ export function FixedDialog({
           </Field>
         ) : null}
 
-        <Field
-          label="Faturadaki KDV"
-          htmlFor={`${formId}-v`}
-          tip="Gelir-gider KDV hariç tutarla hesaplanır. Nakit planı gideri faturadaki KDV'siyle öder: kira 10.000 ₺ + %20 KDV ise bankadan 12.000 ₺ çıkar."
-          hint={
-            landlordType
-              ? `Ev sahibi ${landlordType === "sahis" ? "şahıs: KDV yok" : "şirket: %20 KDV"}. Nakit planı aylık ${money(monthly * (1 + vatRate))} öder.`
-              : foreign
-                ? "Yurt dışına ödenen: yabancı firma Türk KDV'si kesmez, nakit planı KDV eklemeden öder."
-                : vatRate
-                  ? `Nakit planı aylık ${money(monthly * (1 + vatRate - withheldRate))} öder (KDV dahil${withheldRate ? ", stopaj düşülmüş" : ""}).`
-                  : "Nakit planı KDV eklemeden öder."
-          }
-        >
-          <Select id={`${formId}-v`} value={String(vatRate)} disabled={landlordType !== null || foreign} onChange={(e) => setF({ ...f, vatRate: Number(e.target.value) })}>
-            {FIXED_VAT_RATES.map((r) => (
-              <option key={r.value} value={String(r.value)}>
-                {r.label}
-                {f.vatRate === null && r.value === FIXED_SECTION_VAT[f.section] ? " (bölümün varsayılanı)" : ""}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {yabanci ? null : (
+          <Field
+            label="Faturadaki KDV"
+            htmlFor={`${formId}-v`}
+            // para-ağacı: alan yalnız Türkiye'de çizilir (yabancı para birimli şubede KDV sorulmaz); örnek tutar Türk lirası
+            tip="Gelir-gider KDV hariç tutarla hesaplanır. Nakit planı gideri faturadaki KDV'siyle öder: kira 10.000 ₺ + %20 KDV ise bankadan 12.000 ₺ çıkar."
+            hint={
+              landlordType
+                ? `Ev sahibi ${landlordType === "sahis" ? "şahıs: KDV yok" : "şirket: %20 KDV"}. Nakit planı aylık ${money(monthly * (1 + vatRate))} öder.`
+                : foreign
+                  ? "Yurt dışına ödenen: yabancı firma Türk KDV'si kesmez, nakit planı KDV eklemeden öder."
+                  : vatRate
+                    ? `Nakit planı aylık ${money(monthly * (1 + vatRate - withheldRate))} öder (KDV dahil${withheldRate ? ", stopaj düşülmüş" : ""}).`
+                    : "Nakit planı KDV eklemeden öder."
+            }
+          >
+            <Select id={`${formId}-v`} value={String(vatRate)} disabled={landlordType !== null || foreign} onChange={(e) => setF({ ...f, vatRate: Number(e.target.value) })}>
+              {FIXED_VAT_RATES.map((r) => (
+                <option key={r.value} value={String(r.value)}>
+                  {r.label}
+                  {f.vatRate === null && r.value === FIXED_SECTION_VAT[f.section] ? " (bölümün varsayılanı)" : ""}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
 
-        {withholdingAsked ? (
+        {withholdingAsked && !yabanci ? (
           <Field
             label="Ödemeden kesilen stopaj"
             htmlFor={`${formId}-w`}
@@ -1519,7 +1574,7 @@ export function FixedDialog({
           />
         ) : null}
 
-        {f.section === "kira" && landlordType !== "sirket" ? (
+        {f.section === "kira" && landlordType !== "sirket" && !yabanci ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field
               label="Resmi (sözleşme) kira, aylık"
@@ -1569,7 +1624,7 @@ export function FixedDialog({
           >
             <div className="space-y-2.5 pt-0.5">
               <HistoryList
-                rows={row.history.map((h) => ({ fromMonth: h.fromMonth, versionId: h.versionId, label: periodAmount(h.period, h.amount) }))}
+                rows={row.history.map((h) => ({ fromMonth: h.fromMonth, versionId: h.versionId, label: periodAmount(h.period, h.amount, para) }))}
                 startMonth={row.startMonth}
                 activeIndex={activeIdx}
                 onUndo={(h) => h.versionId && onUndo(row, h.versionId)}
@@ -1630,6 +1685,10 @@ export function InvestmentsClient({
   const [editing, setEditing] = useState<Investment | "new" | null>(null);
   const [deleting, setDeleting] = useState<Investment | null>(null);
   const [deletePending, setDeletePending] = useState(false);
+  // Tutarlar sayfanın para biriminde (P10b; SayfaParasi); yabancı para birimli şubede "KDV hariç" yazılmaz (girildiği gibi)
+  const para = useParaBicimi();
+  const { tl } = para;
+  const yabanci = yabanciParada(para.birim);
   const [sira, setSira] = useQueryState<string>("ysirala", "");
   const sorted = sortRows(rows, sira, { ad: (r) => r.name, donem: (r) => r.date ?? "", tutar: (r) => r.amount });
   const [flash, setFlash] = useFlash();
@@ -1681,7 +1740,7 @@ export function InvestmentsClient({
         meta={
           <>
             <span className="font-medium text-ink tabular">Toplam {tl(total)}</span>
-            <span>(KDV hariç)</span>
+            {yabanci ? null : <span>(KDV hariç)</span>}
             <span className="text-ink-quiet">· {rows.length} kayıt</span>
           </>
         }
@@ -1746,7 +1805,7 @@ export function InvestmentsClient({
                   <TD colSpan={2}>Toplam</TD>
                   <TD numeric>{tl(total)}</TD>
                   <TD colSpan={2} className="text-[13px] font-normal text-ink-mute">
-                    KDV hariç
+                    {yabanci ? null : "KDV hariç"}
                   </TD>
                 </TFootRow>
               </tfoot>
@@ -1845,6 +1904,10 @@ export function InvestmentDialog({
   const [date, setDate] = useState(row?.date ?? "");
   const [note, setNote] = useState(row?.note ?? "");
   const [branch, setBranch] = useState(row ? (row.branchId ?? EXPENSE_SHARED) : branches.fallback);
+  // Tutar sayfanın para biriminde (P10b; SayfaParasi): kuruşsuz para biriminde küsurat yok, yabancı şubede "KDV hariç" yok
+  const para = useParaBicimi();
+  const { tl } = para;
+  const yabanci = yabanciParada(para.birim);
   // Ay seçici yalnızca dönem boşsa ya da YYYY-AA ise; elle yazılmış eski değerler metin olarak kalır
   const [monthPicker] = useState(() => !row?.date || MONTH_RE.test(row.date));
   const parsed = amount.trim() === "" ? 0 : parseNumberTR(amount);
@@ -1861,6 +1924,7 @@ export function InvestmentDialog({
     setTried(true);
     if (!name.trim()) return nameRef.current?.focus();
     if (amountError || parsed === null) return amountRef.current?.focus();
+    if (kesirAsar(parsed, para)) return void (toast.error(KESIRSIZ_TUTAR), amountRef.current?.focus());
     if (branches.options.length > 1 && !branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById(`${formId}-b`)?.focus());
     setBusy(true);
     // Tek şube açıkken şube sorulmaz: düzenlemede yatırımın şubesi kalır, yenisi seçili (tek etkin fiziksel) şube
@@ -1870,7 +1934,7 @@ export function InvestmentDialog({
     if (!res) return;
     if (!res.ok) return toast.error(res.error);
     onSaved(res.data.id);
-    toast.success(row ? `${name.trim()} güncellendi` : `${name.trim()} eklendi`, { description: `${tl(parsed)} · KDV hariç` });
+    toast.success(row ? `${name.trim()} güncellendi` : `${name.trim()} eklendi`, { description: yabanci ? tl(parsed) : `${tl(parsed)} · KDV hariç` });
     onClose();
   }
 
@@ -1917,7 +1981,7 @@ export function InvestmentDialog({
           <Field label="Şube" htmlFor={`${formId}-b`} tip="İşletme geneli yatırım her şubenin listesinde bilgi olarak görünür, şubenin toplamına girmez; şubeye bağlı yatırım yalnız o şubede.">
             <Select id={`${formId}-b`} value={branch} onChange={(e) => setBranch(e.target.value)}>
               {branch === "" ? <option value="">Şubeyi seçin</option> : null}
-              <option value={EXPENSE_SHARED}>İşletme geneli</option>
+              {branches.noShared ? null : <option value={EXPENSE_SHARED}>İşletme geneli</option>}
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -1927,14 +1991,14 @@ export function InvestmentDialog({
           </Field>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Tutar (₺, KDV hariç)" htmlFor={`${formId}-a`} error={amountError}>
+          <Field label={yabanci ? `Tutar (${para.simge})` : `Tutar (${para.simge}, KDV hariç)`} htmlFor={`${formId}-a`} error={amountError}>
             <NumberInput
               ref={amountRef}
               id={`${formId}-a`}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               onFocus={(e) => e.currentTarget.select()}
-              placeholder="0,00"
+              placeholder={para.kesir === 0 ? "0" : "0,00"}
               aria-invalid={amountError ? true : undefined}
               className="cell-input"
             />

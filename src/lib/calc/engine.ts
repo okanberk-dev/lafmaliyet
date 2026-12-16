@@ -1034,6 +1034,21 @@ export interface MonthlyExpensePlan {
   from: string;
 }
 
+/**
+ * Yabancı para birimli şubenin ayının KDV hariç cirosu nasıl bulundu (P11; posNet'in `ulke` alanı, yalnız
+ * `Dataset.yabanciKdv` varken): Genel bakış'ın "Net satış (KDV hariç)" kartının dökümü bunu yazar
+ */
+export interface UlkeKdvDokumu {
+  /** Ülkenin standart oranı (0,16 = %16) */
+  oran: number;
+  /** Ayın cirosu tek seferde oranla bölündü: ciro ay bilgisinden (elle) ya da kasanın gün gün satırı yok */
+  ayToplami: boolean;
+  /** Kasanın KDV dökümü günün cirosunu tutan günler: gün sayısı, KDV dahil ciro, matrah ve KDV (dökümden) */
+  dokum: { gun: number; ciro: number; matrah: number; kdv: number };
+  /** Ülkenin oranıyla bölünen kısım: gün sayısı (dökümsüz ya da tutmayan gün; ay toplamında 0), KDV dahil ciro, matrah */
+  oranla: { gun: number; ciro: number; matrah: number };
+}
+
 export interface PnlMonthCalc {
   month: string;
   info: Month | undefined;
@@ -3014,12 +3029,16 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    * %10) ayrı ayrı kuruşa yuvarlanır, ay günlerin toplamıdır (Marina Kasım: 30.576,15; ay toplamından 30.576,14 olurdu).
    * Öteki şubelerin günleri ve elle yazılan ciro bugünkü gibi ay toplamından: HİZMET satırları (karaoke) hizmet KDV'siyle,
    * gerisi satış KDV'siyle. AsilPOS'un dökümü hizmeti zaten kendi oranıyla taşır: o günlerin HİZMET satırları bir daha
-   * ayrılmaz. Ciro yoksa null
+   * ayrılmaz. Ciro yoksa null.
+   *
+   * Yabancı para birimli şubede (P11, `ds.yabanciKdv`) oran Ayarlar'dan değil şubenin ülkesinden: yabanciPosNet. Türkiye'nin
+   * yolu (aşağıdaki) ona hiç girmez
    */
-  function posNet(month: string): { net: number; vat: number; byDay: boolean } | null {
+  function posNet(month: string): { net: number; vat: number; byDay: boolean; ulke?: UlkeKdvDokumu } | null {
     const info = monthInfo.get(month);
     const revenue = info?.posRevenue ?? null;
     if (revenue === null) return null;
+    if (ds.yabanciKdv) return yabanciPosNet(revenue, info, ds.yabanciKdv.oran);
     const service = Math.min(Math.max(revenue, 0), monthSales(month).serviceRevenue);
     const dv = info?.kasa?.till.dayVat;
     const sm = stOf(month);
@@ -3039,6 +3058,42 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const other = Math.max(0, rest - sum(dv.days));
     const net = r2(dv.known.base + daysNet + other / (1 + sm.kdv) - restService * (1 / (1 + sm.kdv) - 1 / (1 + sm.kdvHizmet)));
     return { net, vat: r2(revenue - net), byDay: true };
+  }
+
+  /**
+   * Yabancı para birimli şubenin KDV hariç cirosu (P11; kasa deposunun hesap sözleşmesi §6). Günün KDV'si kasanın
+   * dökümüdür (z.vat; yeniden hesaplanmaz): dökümün Σ(matrah + KDV)'si günün cirosunu ±0,01 tutuyorsa matrah oradan
+   * (src/lib/cash-month.ts dayVatOf, Türkiye'deki kural). Dökümsüz ya da tutmayan gün ülkenin standart oranıyla
+   * (`oran`; Kenya %16): kuruşa yuvarlanmış gün cirosu ÷ (1 + oran), ay günlerin toplamıdır. Ciro ay bilgisinden (elle)
+   * geliyorsa ya da gün gün döküm yoksa ayın tamamı aynı oranla bir kez. Hizmet (karaoke) ayrımı yok: Türkiye'nin hizmet
+   * KDV'si (%20) bu şubeye uygulanmaz, ülkenin standart oranı hizmete de uygulanır (kasanın dökümü hizmetin kendi kodunu
+   * zaten taşır; panelin bu ülke için ayrı hizmet oranı yok). Hesap her ayda iki ondalıkla (hesap kuralı sürümüne
+   * bakmadan: yeni yol, eski ay yok). `oran` null: ülkenin oranı bilinmiyor, KDV hariç ciro hesaplanmaz (null); Ayarlar'ın
+   * Türk oranı asla uygulanmaz
+   */
+  function yabanciPosNet(revenue: number, info: Month | undefined, oran: number | null): { net: number; vat: number; byDay: boolean; ulke: UlkeKdvDokumu } | null {
+    if (oran === null) return null;
+    const dv = info?.kasa?.till.dayVat;
+    if (!dv || info?.sources?.posRevenue !== "kasa") {
+      const net = kurus(revenue / (1 + oran));
+      return { net, vat: kurus(revenue - net), byDay: false, ulke: { oran, ayToplami: true, dokum: { gun: 0, ciro: 0, matrah: 0, kdv: 0 }, oranla: { gun: 0, ciro: revenue, matrah: net } } };
+    }
+    const daysNet = sumKurus(dv.days.map((d) => kurus(d / (1 + oran))));
+    // Günlere düşmeyen kuruş artığı (ay cirosu günlerin kuruşa yuvarlanmış toplamıdır; tek şubede ~0): oranla
+    const other = Math.max(0, revenue - dv.known.revenue - sum(dv.days));
+    const oranlaNet = kurus(daysNet + other / (1 + oran));
+    const net = kurus(dv.known.base + oranlaNet);
+    return {
+      net,
+      vat: kurus(revenue - net),
+      byDay: true,
+      ulke: {
+        oran,
+        ayToplami: false,
+        dokum: { gun: dv.known.days, ciro: dv.known.revenue, matrah: dv.known.base, kdv: dv.known.vat },
+        oranla: { gun: dv.days.length, ciro: kurus(Math.max(0, revenue - dv.known.revenue)), matrah: oranlaNet },
+      },
+    };
   }
 
   /** Ayın "aynı gider iki kez" bulguları (pnlMonth hesaplar; duplicateExpenses okur) */

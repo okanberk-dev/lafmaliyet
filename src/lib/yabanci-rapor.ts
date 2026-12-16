@@ -1,12 +1,17 @@
 /**
  * Yabancı para birimli şubenin raporları (P10a, 15 Aralık 2026; docs/PARA-BICIMI.md › P10a): Genel bakış, Satışlar ve
  * Gelir-gider o şubede şubenin para biriminde açıktır (src/lib/ekran-para.ts "hazir"), ama Türkiye'nin vergi ve bordro
- * kuralıyla ya da işletme geneli Türk lirası kayıtlarıyla kurulan içerik çizilmez. Para dönüşümü YOK: lira şilin diye
- * gösterilmez, toplanmaz.
+ * kuralıyla ya da işletme geneli Türk lirası kayıtlarıyla kurulan içerik çizilmez. P10b (aynı gün; docs/PARA-BICIMI.md ›
+ * P10b) Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme'yi aynı kuralla açar: notları `yabanciKayitNotu`,
+ * eylemlerin ret metinleri aşağıda. Para dönüşümü YOK: lira şilin diye gösterilmez, toplanmaz.
  *
- * - Türk KDV'siyle hesaplanan rakamlar (KDV hariç ciro, net satış, brüt ve net kâr, başabaş, ay sonu tahmini, maliyet
- *   oranları): düşer, yerine `kdvHaricNotu`. KDV hariç ciro ve ona bağlı kâr P11'in işi (kasanın gün dökümündeki matrah;
- *   dökümsüz günde ülkenin oranı).
+ * - KDV hariç ciro (P11, aynı gün; docs/PARA-BICIMI.md › P11): Türk KDV'siyle değil kasanın gün dökümündeki matrahla,
+ *   dökümsüz günde şubenin ülkesinin standart oranıyla (Kenya %16; src/lib/calc/engine.ts posNet, `Dataset.yabanciKdv`).
+ *   Genel bakış'ta net satış, Gelir-gider'de "Aylık ciro (KDV hariç)" satırı. Kâr bu şubede "kayıtlı giderlerle" kârdır
+ *   (`yabanciKar`): KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları; motorun kârı (Türk lirası mal maliyeti,
+ *   stok devri ve Türkiye bordrosuyla) kullanılmaz. Ülkenin oranı bilinmiyorsa ikisi de hesaplanmaz, not P10a'daki gibi.
+ * - Türkiye'nin bordrosu, ürün reçeteleri ve mal maliyetiyle kurulan rakamlar (brüt kâr, başabaş, ay sonu tahmini ve kâr
+ *   hedefi, maliyet oranları): düşer, yerine `kdvHaricNotu`.
  * - Bordroya bağlı rakamlar (maaş, SGK, yemek kartı, part-time) ve kira stopajı: düşer.
  * - İşletme geneli Türk lirası kayıtlar (ödemeler, cari, faturalar, nakit planı, elle yazılan Gelir-gider hücreleri):
  *   düşer. Ürün kataloğu ve reçeteler Türk lirası fiyatlıdır: ürün eşleştirme, maliyet ve kâr düşer (P7).
@@ -18,6 +23,8 @@
 
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
 import { anaParaBiriminde } from "./ekran-para";
+import { pct } from "./format";
+import { sumKurus } from "./money";
 import { PARA_BIRIMI_GRUP_ADI, PARA_BIRIMLERI, ulkeOf, type ParaBirimi } from "./sube-tipi";
 
 /** Seçimin para birimi ana para biriminden başka mı (yabancı şube): "Tümü", online kanal ve Türk lirası şubesinde false */
@@ -39,12 +46,39 @@ export function subeYeri(scope: BranchScope, branches: readonly Pick<BranchRow, 
 
 export type YabanciRaporEkrani = "genel-bakis" | "satislar" | "gelir-gider";
 
+/** Oranın yazısı: 0,16 → "%16" (kesirli oran bir ondalıkla: 0,165 → "%16,5") */
+export function oranYazisi(oran: number): string {
+  return pct(oran, Math.round(oran * 1000) % 10 === 0 ? 0 : 1);
+}
+
 /**
- * Yabancı şubede ekranın başındaki not: KDV hariç rakamların neden olmadığı ve neyin düştüğü (sade Türkçe; ekran ekran).
- * `yer` `subeYeri`'nin metni, `birim` şubenin para birimi
+ * Yabancı şubede ekranın başındaki not (sade Türkçe; ekran ekran). `yer` `subeYeri`'nin metni, `birim` şubenin para
+ * birimi, `oran` şubenin ülkesinin standart KDV oranı (`Dataset.yabanciKdv`). Oran biliniyorsa (P11) not KDV hariç
+ * cironun nasıl bulunduğunu, kârın kayıtlı giderlerle olduğunu ve neyin dahil olmadığını söyler; bilinmiyorsa (vergi
+ * tablosu olmayan ülke) KDV hariç rakamların neden olmadığını (P10a'nın notu, değişmedi)
  */
-export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined): { title: string; text: string } {
+export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null): { title: string; text: string } {
   const ad = paraBirimiAdi(birim);
+  if (oran !== null && oran !== undefined) {
+    const kdv = `günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (${oranYazisi(oran)})`;
+    switch (ekran) {
+      case "genel-bakis":
+        return {
+          title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
+          text: `Tutarlar ${ad} ile. Net satış KDV hariçtir: ${kdv}. Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. ${YABANCI_KAR_NOTU} Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.`,
+        };
+      case "satislar":
+        return {
+          title: `${yer} satırlar KDV dahil`,
+          text: `Satırlar ${ad} ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr, net ciro ve POS komisyonu bu şubede gösterilmez.`,
+        };
+      case "gelir-gider":
+        return {
+          title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
+          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}. Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU} Mal alışı ve stok devri, personel (bordro), kira stopajı ve komisyon Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+        };
+    }
+  }
   const title = `${yer} KDV hariç rakamlar henüz hesaplanmıyor`;
   switch (ekran) {
     case "genel-bakis":
@@ -68,12 +102,72 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
 /**
  * Gelir-gider'in yabancı şubede çizilen satırları (src/lib/calc/engine.ts pnlRowDefs anahtarları): kasanın cirosu
  * ("AYLIK CİRO (KDV dahil – POS)"), şubenin kendi sabit giderleri (`fixed:<id>`; şube görünümünde işletme geneli kalem
- * satır olmaz) ve aylık harcama kategorileri (`expense:<id>`). Düşenler: KDV hariç ciro ve online satış (`revenueNet`,
- * `site:*`, `revenue:total`), mal alışları ve devir (`purchase:*`, `stock:*`, mal maliyeti), personel (bordro), kira
- * stopajı (`stopaj:*`), komisyon, işletme geneli payı, toplamlar, kâr ve oranlar, elle yazılan hücreler (`manual:*`)
+ * satır olmaz) ve aylık harcama kategorileri (`expense:<id>`). KDV hariç ciro (`revenueNet`) ve kâr bu tablonun altında
+ * ayrı satırlardır (P11; ciro motorun ülkenin oranıyla bulduğu, kâr `yabanciKar`). Düşenler: online satış (`site:*`,
+ * `revenue:total`), mal alışları ve devir (`purchase:*`, `stock:*`, mal maliyeti), personel (bordro), kira stopajı
+ * (`stopaj:*`), komisyon, işletme geneli payı, motorun toplamları, kârı ve oranları, elle yazılan hücreler (`manual:*`)
  */
 export function yabanciPnlSatiriMi(key: string): boolean {
-  return key === "revenue" || /^fixed:\d+$/.test(key) || /^expense:\d+$/.test(key);
+  return key === "revenue" || yabanciGiderSatiriMi(key);
+}
+
+/** Yabancı şubenin kârına giren gider satırı: şubenin kendi sabit gideri (`fixed:<id>`) ya da aylık harcaması (`expense:<id>`) */
+export function yabanciGiderSatiriMi(key: string): boolean {
+  return /^fixed:\d+$/.test(key) || /^expense:\d+$/.test(key);
+}
+
+/** Yabancı şubenin kârının adı (P11): Genel bakış'ta, Gelir-gider'de ve dökümde aynı */
+export const YABANCI_KAR_ETIKETI = "Kâr / zarar (kayıtlı giderlerle)";
+
+/** Kârın yanındaki tek cümle: neyin dahil olmadığı */
+export const YABANCI_KAR_NOTU = "Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer.";
+
+/** Yabancı şubenin ayının kârı ve girdileri (`yabanciKar`) */
+export interface YabanciKar {
+  /** KDV hariç ciro (motorun `revenueNet`'i; ciro yoksa ya da ülkenin oranı bilinmiyorsa null) */
+  ciro: number | null;
+  /** Şubenin sabit giderleri (`fixed:<id>` hücreleri) */
+  sabit: number;
+  /** Şubenin aylık harcamaları (`expense:<id>` hücreleri) */
+  harcama: number;
+  /** sabit + harcama */
+  gider: number;
+  /**
+   * KDV hariç ciro − gider. Ciro yoksa 0 sayılır (Türkiye tablosundaki gibi; gider de yoksa null). Ciro var ama KDV hariç
+   * tutarı hesaplanamadıysa (ülkenin oranı yok) null: Türk oranıyla tahmin edilmez
+   */
+  kar: number | null;
+}
+
+/**
+ * Yabancı para birimli şubenin "kayıtlı giderlerle" kârı (P11; docs/PARA-BICIMI.md › P11): ayın KDV hariç cirosundan
+ * Gelir-gider tablosunda o şube için gösterilen gider satırlarının (şubenin kendi sabit giderleri ve aylık harcamaları;
+ * `yabanciGiderSatiriMi`) toplamı düşülür. Mal stoğunun değişimi (Türk lirası faturalar, reçeteler ve sayım) ve bordro
+ * (Türkiye'nin SGK kuralı) dahil değil; maaşlar Aylık harcamalar'a yazıldıysa harcama olarak girer. Genel bakış'ın kartı ve
+ * Gelir-gider'in kâr satırı bunu çağırır: iki ekran aynı ayda aynı sayıyı verir. Tutarlar tamsayı kuruşta toplanır.
+ *
+ * `pm`: motorun ayı (pnlMonth). Tablonun satırları motorun hücreleridir; satırı çizilmeyen hücre (ör. aralık dışındaki
+ * kalemin boş hücresi) 0'dır. İşletme geneli kalemin hücresi (`pm.shared.keys`; şube seçiliyken satırı çizilmez, yabancı
+ * şubenin veri kümesine zaten gelmez) sayılmaz
+ */
+export function yabanciKar(pm: {
+  revenue: number | null;
+  revenueNet: number | null;
+  cells: ReadonlyMap<string, { value: number | null }>;
+  shared?: { keys: ReadonlySet<string> };
+}): YabanciKar {
+  const sabitler: number[] = [];
+  const harcamalar: number[] = [];
+  for (const [key, c] of pm.cells) {
+    if (c.value === null || !yabanciGiderSatiriMi(key) || pm.shared?.keys.has(key)) continue;
+    (key.startsWith("fixed:") ? sabitler : harcamalar).push(c.value);
+  }
+  const sabit = sumKurus(sabitler);
+  const harcama = sumKurus(harcamalar);
+  const gider = sumKurus([sabit, harcama]);
+  const ciro = pm.revenueNet;
+  const kar = ciro === null && (pm.revenue !== null || gider === 0) ? null : sumKurus([ciro ?? 0, -gider]);
+  return { ciro, sabit, harcama, gider, kar };
 }
 
 /**
@@ -86,6 +180,82 @@ export const YABANCI_PNL_HUCRESI =
 
 /**
  * Kâr hedefi (saveProfitTarget) yabancı para birimli şubeye: hedef ay sonu tahminiyle karşılaştırılır, tahmin Türkiye'nin
- * KDV'si ve bordrosuyla kurulur (P11). Genel bakış "hazir" olduğu için para kapısı reddetmez; eylem bu metinle reddeder
+ * bordrosuyla ve mal maliyetiyle (Türk lirası reçete ve faturalar) kurulur. P11'den beri şubenin KDV hariç cirosu ve
+ * kayıtlı giderlerle kârı var, ama ay sonu tahmini yok: hedef yazılmaz. Genel bakış "hazir" olduğu için para kapısı
+ * reddetmez; eylem bu metinle reddeder
  */
 export const YABANCI_KAR_HEDEFI = "Ay sonu tahmini bu şubede henüz hesaplanmıyor; kâr hedefi yazılmaz.";
+
+// ---------------------------------------------------------------- P10b: giderler, harcamalar, zayi, kayıp önleme
+
+/**
+ * P10b'nin ekranları (15 Aralık 2026; docs/PARA-BICIMI.md › P10b): Sabit giderler, Aylık harcamalar, Zayi & ikram ve
+ * Kayıp önleme yabancı para birimli şubede o şubenin kendi kayıtlarıyla, şubenin para biriminde açıktır
+ */
+export type YabanciKayitEkrani = "giderler" | "harcamalar" | "zayi" | "kayip";
+
+/**
+ * Yabancı şubede ekranın başındaki not: tutarların neyle yazıldığı ve neyin düştüğü (sade Türkçe; ekran ekran). `yer`
+ * `subeYeri`'nin metni, `birim` şubenin para birimi
+ */
+export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: string | null | undefined): { title: string; text: string } {
+  const ad = paraBirimiAdi(birim);
+  switch (ekran) {
+    case "giderler":
+      return {
+        title: `${yer} yalnız şubenin kendi sabit giderleri`,
+        text: `Tutarlar ${ad} ile, girildiği gibi. Maaşlar (Türkiye bordrosu), kira stopajı, başabaş ve işletme geneli giderler Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirasıyla tutulduğu için bu şubede gösterilmez. Kirada ev sahibi türü, faturadaki KDV ve ödemeden kesilen stopaj sorulmaz.`,
+      };
+    case "harcamalar":
+      return {
+        title: `${yer} yalnız şubenin kendi harcamaları`,
+        text: `Tutarlar ${ad} ile, ödendiği gibi. Faturalar, tedarikçi borçları ve işletme geneli harcamalar Türk lirasıyla tutulduğu için bu şubede gösterilmez.`,
+      };
+    case "zayi":
+      return {
+        title: `${yer} zayi ve ikramın maliyeti henüz hesaplanmıyor`,
+        text: `Kayıtlar adetiyle. Malzeme maliyeti ve panelde girilen ikramın menü değeri Türk lirası reçete ve ürün fiyatlarıyla hesaplandığı için bu şubede gösterilmez; AsilPOS satırlarının menü değeri ve kasanın ödenmez tutarı ${ad} ile.`,
+      };
+    case "kayip":
+      return {
+        title: `${yer} zayi ve ikramın maliyeti henüz hesaplanmıyor`,
+        text: `Kasa farkı, kör sayım, ikram ve indirim ${ad} ile, şubenin kasa raporlarından. Zayi ve ikram kayıtlarının malzeme maliyeti Türk lirası reçetelerle hesaplandığı için bu şubede gösterilmez; kayıt sayısı kalır.`,
+      };
+  }
+}
+
+/**
+ * Tutar yazan eylemin kaydı başka para biriminde (P10b; src/server/para.ts ayniParaKaydi): ekran tutarı seçili kapsamın
+ * para biriminde gösterir ve yazdırır. Tuzla ya da "Tümü" seçiliyken (Türk lirası) yabancı para birimli şubenin kaydına,
+ * yabancı şube seçiliyken Türkiye şubesinin kaydına yazılmaz
+ */
+export const BASKA_PARA_KAYDI =
+  "Bu kayıt başka bir para biriminde tutuluyor; tutar burada yazılmaz. Yazmak için şube seçiciden kaydın şubesini seçin.";
+
+/**
+ * İşletme geneli (şubesiz) kayıt yabancı para birimli şube seçiliyken: işletme geneli kayıtlar Türk lirasıyla tutulur,
+ * yabancı şubenin ekranı şilinle yazar
+ */
+export const YABANCI_ISLETME_GENELI =
+  "İşletme geneli kayıtlar Türk lirasıyla tutulur; bu şubede yazılmaz. Yazmak için şube seçiciden Tümü'yü seçin.";
+
+/**
+ * Sabit giderin Türkiye'ye özgü alanı (ev sahibi türü, resmi kira ve stopajı, faturadaki KDV, ödemeden kesilen stopaj)
+ * yabancı para birimli şubenin kaydına: bu alanlar Türkiye'nin vergisi ve nakit planı içindir
+ */
+export const YABANCI_GIDER_ALANI =
+  "Ev sahibi türü, resmi kira, faturadaki KDV ve ödemeden kesilen stopaj Türkiye'nin vergi kuralıdır; bu şubenin giderine yazılmaz.";
+
+/**
+ * Zayi isteği (geç kayıt ya da silme) yabancı para birimli şubede: istek Onaylar'da karara bağlanır, Onaylar o şubenin
+ * para biriminde henüz açık değil (istek bekleyip kalırdı; Kasa raporunun CASH_REQUEST_TEXT.foreignCurrency kuralı)
+ */
+export const YABANCI_ZAYI_ISTEGI = "Bu şubede zayi isteği henüz gönderilemiyor; kaydı yöneticiniz girer ya da siler.";
+
+/**
+ * Gelir-gider'in elle hücresi yabancı para birimli şubenin sabit giderine (`fixed:<id>`, `stopaj:<id>`; P10b): elle
+ * hücreler şubesiz ve Türk lirasıdır (pnl_entries), yabancı şubenin sabit gideri şilinle. Tuzla ya da "Tümü" seçiliyken
+ * de yazılmaz (yazılan lira, o şube seçiliyken şilin diye sayılırdı); yabancı şube seçiliyken Gelir-gider zaten salt okunur
+ */
+export const YABANCI_SABIT_HUCRESI =
+  "Bu sabit gider Türk lirası dışında bir para biriminde tutuluyor; Gelir-gider'de elle tutar yazılmaz. Tutarı Sabit giderler'de, şube seçiciden giderin şubesini seçerek düzeltin.";

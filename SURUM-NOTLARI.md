@@ -4,9 +4,17 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.90.1 (15 Aralık 2026)
+## 0.92.1 (16 Aralık 2026)
 
 - Yeni şube sihirbazının "Ülke ve dil" adımındaki açıklama düzeltildi: kasadan çıkan fiş şubenin dilinde basılır, kasa ekranının dili cihazda ayrıca seçilir.
+
+## 0.92.0 (15 Aralık 2026)
+
+- Kenya şubesinde Genel bakış ve Gelir-gider artık KDV hariç ciroyu ve kayıtlı giderlerle kârı gösteriyor: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde Kenya'nın standart oranıyla (%16) ayrılır; kâr, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro bu kâra dahil değil (maaşlar Aylık harcamalar'a yazıldıysa girer); ay sonu tahmini, kâr hedefi, başabaş ve brüt kâr o şubede hâlâ görünmez. Türkiye şubelerinde hiçbir şey değişmedi.
+
+## 0.91.0 (15 Aralık 2026)
+
+- Kenya şubesinde Sabit giderler, Aylık harcamalar ve Kayıp önleme, Kenya kafesinde Zayi & ikram da açıldı: tutarlar o şubenin kendi kaydına Kenya şiliniyle, kuruşsuz yazılır ve öyle görünür. Maaşlar, kira stopajı, faturadaki KDV, başabaş, işletme geneli giderler, faturalar ve zayi ile ikramın malzeme maliyeti o şubede görünmez; yerlerinde neyin neden gösterilmediğini söyleyen bir not var. Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu Kenya şubesinde henüz kapalı. Türkiye şubelerinde hiçbir şey değişmedi.
 
 ## 0.90.0 (15 Aralık 2026)
 

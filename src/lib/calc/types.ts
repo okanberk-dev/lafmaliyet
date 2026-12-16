@@ -700,6 +700,14 @@ export interface Dataset {
    */
   sharedCostsHidden?: boolean;
   /**
+   * Yabancı para birimli şube seçili (P11, 15 Aralık 2026; docs/PARA-BICIMI.md › P11): KDV hariç ciro Ayarlar'ın Türk
+   * oranlarıyla değil şubenin ülkesinin standart oranıyla (`oran`, src/lib/sube-tipi.ts ulkeStandartKdv; Kenya 0,16)
+   * hesaplanır: kasanın gün dökümü (z.vat) günün cirosunu tutuyorsa matrah oradan, dökümsüz ya da tutmayan gün ve ay
+   * bilgisiyle girilen ciro ülkenin oranıyla; hizmet (karaoke) ayrımı yok (engine.ts posNet). `oran` null: ülkenin oranı
+   * bilinmiyor, KDV hariç ciro hesaplanmaz. Türkiye şubesinde, online kanalda, "Tümü"de ve testlerde yok (bugünkü yol)
+   */
+  yabanciKdv?: { oran: number | null };
+  /**
    * Şube görünümünde "Tümü"nün ay bilgisi (Faz 5; src/server/data/dataset.ts): işletme geneli giderlerin günü
    * işletmeninkidir, "İşletme geneli payı (bilgi)" satırı Tümü'nün saydığı tutarı gösterir. "Tümü"de ve testlerde yok
    */

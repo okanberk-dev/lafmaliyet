@@ -14,17 +14,19 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { Terim } from "@/components/ui/terim";
 import { CHANNEL_NO_TILL, selectedChannel } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
-import { dateTR, num, pct, tl } from "@/lib/format";
+import { dateTR, num, pct, type ParaBicimi } from "@/lib/format";
 import { LOSS_METRIC_LABEL, MIN_DAYS, type LossMetric, type MetricCompare } from "@/lib/kayip-onleme";
 import { shiftMonth } from "@/lib/reminders";
 import { COMPARE_SPANS, spanParam } from "@/lib/sube-karsilastirma";
 import { cn } from "@/lib/utils";
+import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { monthParam } from "@/server/data/dataset";
 import { loadLossSummary, type LossData } from "@/server/data/kayip-onleme";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliPara } from "@/server/para";
 
 import { ReportHeader } from "../header";
 
@@ -74,6 +76,10 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
   const last = asked && asked <= current ? asked : current;
   const span = spanParam(sp.sure);
   const data = await loadLossSummary(last, span);
+  // Seçili şubenin para birimi (P10b): kasa farkı, kör sayım, ikram ve indirim şubenin kasasından, onun para biriminde.
+  // Yabancı para birimli şubede zayi ve ikramın malzeme maliyeti (Türk lirası reçete) çizilmez, kayıt sayısı kalır
+  const para = await seciliPara();
+  const yabanci = yabanciParada(para.birim);
   const months = Array.from({ length: PICKER_MONTHS }, (_, i) => shiftMonth(current, i - PICKER_MONTHS + 1));
   const actions = (
     <>
@@ -85,7 +91,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
       <MonthPicker months={months} value={last} />
     </>
   );
-  const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} />;
+  const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} para={para.birim} />;
   if (!data) {
     // Online kanal seçiliyken kanalın kasası yok (şube ayrımı): rapor şubelerin
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
@@ -102,6 +108,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
     );
   }
   const nameOf = (id: string) => data.branches.find((b) => b.id === id)?.name ?? id;
+  const note = yabanci ? yabanciKayitNotu("kayip", subeYeri(await currentBranchScope(), await listBranches()), para.birim) : null;
   return (
     <>
       {header}
@@ -112,20 +119,27 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
         AsilPOS şunları göndermiyor: {NOT_FROM_ASILPOS.join("; ")}.{data.modpos ? " Eski kasa günleri de iptal göndermez." : ""} Bunlar aşağıda kişinin
         çalıştığı günlerle karşılaştırılır.
       </Notice>
+      {note ? <Notice tone="neutral" size="sm" className="mb-6" title={note.title} text={note.text} /> : null}
       <div className="space-y-6">
-        <CashCard data={data} nameOf={nameOf} />
-        {data.summary.recount.branches.length ? <RecountCard data={data} nameOf={nameOf} /> : null}
-        <WasteCard data={data} nameOf={nameOf} />
-        <DaysCard data={data} nameOf={nameOf} />
+        <CashCard data={data} nameOf={nameOf} para={para} />
+        {data.summary.recount.branches.length ? <RecountCard data={data} nameOf={nameOf} para={para} /> : null}
+        <WasteCard data={data} nameOf={nameOf} para={para} yabanci={yabanci} />
+        <DaysCard data={data} nameOf={nameOf} para={para} />
       </div>
     </>
   );
 }
 
-const signed = (v: number) => `${v > 0 ? "+" : ""}${tl(v)}`;
+/** İşaretli tutar (artı başta), seçili şubenin para biriminde */
+const signedOf =
+  ({ tl }: ParaBicimi) =>
+  (v: number) =>
+    `${v > 0 ? "+" : ""}${tl(v)}`;
 
-function CashCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => string }) {
+function CashCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi }) {
   const { rows, branches } = data.summary.cash;
+  const { tl } = para;
+  const signed = signedOf(para);
   return (
     <Card>
       <CardHeader
@@ -192,8 +206,9 @@ function CashCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => st
   );
 }
 
-function RecountCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => string }) {
+function RecountCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi }) {
   const { rows, branches } = data.summary.recount;
+  const signed = signedOf(para);
   return (
     <Card>
       <CardHeader
@@ -246,13 +261,18 @@ function RecountCard({ data, nameOf }: { data: LossData; nameOf: (id: string) =>
   );
 }
 
-function WasteCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => string }) {
+function WasteCard({ data, nameOf, para, yabanci }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi; yabanci: boolean }) {
   const { rows, unknown } = data.summary.waste;
+  const { tl } = para;
   return (
     <Card>
       <CardHeader
         title="Zayi & ikram · kaydı girene göre"
-        description="Panelde girilen zayi ve ikram kayıtları, malzeme maliyetiyle (KDV hariç). Kaydı giren, ikramı yapan olmayabilir; AsilPOS'tan gelen satırlarda kişi yok."
+        description={
+          yabanci
+            ? "Panelde girilen zayi ve ikram kayıtlarının sayısı (malzeme maliyeti bu şubede hesaplanmıyor). Kaydı giren, ikramı yapan olmayabilir; AsilPOS'tan gelen satırlarda kişi yok."
+            : "Panelde girilen zayi ve ikram kayıtları, malzeme maliyetiyle (KDV hariç). Kaydı giren, ikramı yapan olmayabilir; AsilPOS'tan gelen satırlarda kişi yok."
+        }
       />
       {rows.length ? (
         <TableWrap>
@@ -262,9 +282,13 @@ function WasteCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => s
                 <TH sticky>Kişi</TH>
                 <TH>Şube</TH>
                 <TH numeric>Kayıt</TH>
-                <TH numeric>Zayi</TH>
-                <TH numeric>İkram</TH>
-                <TH numeric>Şubedeki payı</TH>
+                {yabanci ? null : (
+                  <>
+                    <TH numeric>Zayi</TH>
+                    <TH numeric>İkram</TH>
+                    <TH numeric>Şubedeki payı</TH>
+                  </>
+                )}
               </tr>
             </THead>
             <tbody>
@@ -275,9 +299,13 @@ function WasteCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => s
                   </TD>
                   <TD className="text-ink-mute">{nameOf(r.branchId)}</TD>
                   <TD numeric>{num(r.entries)}</TD>
-                  <TD numeric>{tl(r.zayiCost)}</TD>
-                  <TD numeric>{tl(r.ikramCost)}</TD>
-                  <TD numeric>{r.share === null ? "—" : pct(r.share, 0)}</TD>
+                  {yabanci ? null : (
+                    <>
+                      <TD numeric>{tl(r.zayiCost)}</TD>
+                      <TD numeric>{tl(r.ikramCost)}</TD>
+                      <TD numeric>{r.share === null ? "—" : pct(r.share, 0)}</TD>
+                    </>
+                  )}
                 </TR>
               ))}
             </tbody>
@@ -286,7 +314,8 @@ function WasteCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => s
       ) : (
         <p className="px-5 pb-4 text-sm text-ink-mute">Bu dönemde panelde zayi ya da ikram kaydı yok.</p>
       )}
-      {unknown.entries ? (
+      {unknown.entries && yabanci ? <p className="px-5 pb-4 text-xs text-ink-mute">Kaydedeni bilinmeyen {num(unknown.entries)} kayıt.</p> : null}
+      {unknown.entries && !yabanci ? (
         <p className="px-5 pb-4 text-xs text-ink-mute">
           Kaydedeni bilinmeyen {num(unknown.entries)} kayıt ({tl(unknown.cost)}).
         </p>
@@ -295,7 +324,9 @@ function WasteCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => s
   );
 }
 
-function MetricCell({ m, metric, missing }: { m: MetricCompare; metric: LossMetric; missing: boolean }) {
+function MetricCell({ m, metric, missing, para }: { m: MetricCompare; metric: LossMetric; missing: boolean; para: ParaBicimi }) {
+  const { tl } = para;
+  const signed = signedOf(para);
   if (missing) return <span className="text-ink-mute">gelmiyor</span>;
   if (m.worked === null) return <span className="text-ink-mute">—</span>;
   return (
@@ -308,7 +339,7 @@ function MetricCell({ m, metric, missing }: { m: MetricCompare; metric: LossMetr
   );
 }
 
-function DaysCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => string }) {
+function DaysCard({ data, nameOf, para }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi }) {
   const { rows, branches } = data.summary.days;
   const missingOf = new Map(branches.map((b) => [b.branchId, new Set(b.missingMetrics)]));
   return (
@@ -342,7 +373,7 @@ function DaysCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => st
                   <TD numeric>{num(r.workedDays)}</TD>
                   {METRICS.map((m) => (
                     <TD key={m} numeric>
-                      <MetricCell m={r.metrics[m]} metric={m} missing={missingOf.get(r.branchId)?.has(m) ?? false} />
+                      <MetricCell m={r.metrics[m]} metric={m} missing={missingOf.get(r.branchId)?.has(m) ?? false} para={para} />
                     </TD>
                   ))}
                 </TR>

@@ -469,10 +469,11 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
  * şubesinde "5.260 KES", kuruşsuz): ayın cirosu (KDV dahil) ve satılan ürün sayacı, ay bilgisi formu (POS cirosu, açık gün,
  * indirim, ödenmez; kasa raporlarından dolar) ve elle girilen satış satırları (YabanciSatisTablosu).
  *
- * Çizilmeyenler ve nedeni: net ciro, POS komisyonu, brüt kâr, marj, maliyet ve eşleşmeyen ürün kartı (KDV hariç ciro ve
- * komisyon P11'de; maliyet Türk lirası fiyatlı reçetelerden), kartların dökümü (ürün kataloğuyla), ürün eşleştirme, ürün
- * seçici ve "Yeni ürün aç" (Türkiye ürünlerine bağlanmaz, ürünün fiyatı Türk lirası; P7, sunucu da reddeder), AsilPOS ve
- * eski kasa bandı (yabancı para biriminde AsilPOS gün kabulü P12), kartlı satış oranı alanı (komisyonun payı) ve ikram
+ * Çizilmeyenler ve nedeni: net ciro, POS komisyonu, brüt kâr, marj, maliyet ve eşleşmeyen ürün kartı (net ciro satış
+ * listesinin Türk lirası ürünleriyle; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de, P11; kart komisyonu KDV'ye
+ * bağlı değil, ayrı iş; maliyet Türk lirası fiyatlı reçetelerden), kartların dökümü (ürün kataloğuyla), ürün eşleştirme,
+ * ürün seçici ve "Yeni ürün aç" (Türkiye ürünlerine bağlanmaz, ürünün fiyatı Türk lirası; P7, sunucu da reddeder), AsilPOS
+ * ve eski kasa bandı (yabancı para biriminde AsilPOS gün kabulü P12), kartlı satış oranı alanı (komisyonun payı) ve ikram
  * önerisi (menü fiyatı Türk lirası; Zayi P10b)
  */
 async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps<"/panel/satislar">["searchParams"]; para: ParaBicimi }) {
@@ -499,7 +500,9 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
     cardShare: manualOf(formInfo, "cardShare"),
     note: formInfo?.note ?? null,
   };
-  const note = kdvHaricNotu("satislar", subeYeri(scope, branches), para.birim);
+  // Ülkenin standart KDV oranı biliniyorsa (P11) not ayın KDV hariç cirosunun Genel bakış'ta ve Gelir-gider'de olduğunu söyler
+  const oran = model.ds.yabanciKdv?.oran ?? null;
+  const note = kdvHaricNotu("satislar", subeYeri(scope, branches), para.birim, oran);
 
   return (
     <>
@@ -507,7 +510,11 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
         title="Satışlar"
         path="/panel/satislar"
         description="Ayın cirosu ve satış satırları bu şubenin para biriminde; satırlar elle girilir."
-        more="Satırlar Türkiye'nin ürünlerine bağlanmaz: ürün kataloğu ve reçeteler Türk lirası fiyatlı. Maliyet, kâr ve KDV hariç ciro bu şubede henüz hesaplanmıyor."
+        more={
+          oran !== null
+            ? "Satırlar Türkiye'nin ürünlerine bağlanmaz: ürün kataloğu ve reçeteler Türk lirası fiyatlı. Satırların maliyeti ve kârı bu şubede hesaplanmıyor; ayın KDV hariç cirosu ve kayıtlı giderlerle kârı Genel bakış'ta ve Gelir-gider'de."
+            : "Satırlar Türkiye'nin ürünlerine bağlanmaz: ürün kataloğu ve reçeteler Türk lirası fiyatlı. Maliyet, kâr ve KDV hariç ciro bu şubede henüz hesaplanmıyor."
+        }
         actions={<MonthPicker months={availableMonths(model)} value={month} />}
       />
 

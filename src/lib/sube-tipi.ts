@@ -102,6 +102,20 @@ export function paraBirimiOf(ulke: string | null | undefined): ParaBirimi {
   return ulkeOf(ulke).paraBirimi;
 }
 
+/**
+ * Ülkenin standart KDV oranı (0,16 = %16): kodlu vergi tablosunun varsayılan kodunun oranı (Kenya: B, %16). Yabancı para
+ * birimli şubenin KDV hariç cirosu bununla bölünür, kasanın gün dökümü olmayan günde (P11; kasa deposunun hesap
+ * sözleşmesi §6: "Türkiye dışındaki şubede KDV dökümü olmayan gün ülkenin standart oranıyla"). Türkiye'de ve vergi
+ * tablosu olmayan ya da tanınmayan ülkede null: Türkiye'nin oranları Ayarlar'dadır (ay sürümüyle), bu tablo onları
+ * vermez; oranı bilinmeyen yabancı ülkede KDV hariç ciro hesaplanmaz
+ */
+export function ulkeStandartKdv(ulke: string | null | undefined): number | null {
+  if (!isUlke(ulke)) return null;
+  const vergi = ULKELER[ulke].vergi;
+  const kod = vergi?.kodlar.find((k) => k.kod === vergi.varsayilan);
+  return kod ? kod.oran / 100 : null;
+}
+
 // ---------------------------------------------------------------- Şube açılış kapısı (para birimi)
 
 /** Panelin ana para birimi: ekranlar, "Tümü" toplamları ve e-postalar bugün yalnız bunu gösterir */

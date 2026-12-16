@@ -200,8 +200,9 @@ test("E-59: kapanmış site ayında Genel bakış, Sabit giderler, Analiz ve Aya
   assert.match(read("src/app/panel/page.tsx"), /d\.breakEven\.expensesTotal \|\| d\.onlineCover \? "\(" : ""\}standart aylık sabit gider/);
   // Sabit giderler sayfası aynı yardımcıyı çağırır, kartın alt satırı online örtüyü söyler
   const page = read("src/app/panel/giderler/page.tsx");
-  assert.match(page, /const be = breakEvenOf\(model, cur\);/);
-  assert.match(page, /breakEvenDaily=\{be\.daily\}/);
+  // Yabancı para birimli şubede (P10b) başabaş çizilmez: KDV hariç ciro ve brüt marjla (P11)
+  assert.match(page, /const be = yabanci \? null : breakEvenOf\(model, cur\);/);
+  assert.match(page, /breakEvenDaily=\{be \? be\.daily : null\}/);
   assert.match(read("src/app/panel/giderler/expenses-client.tsx"), /online brüt kârı \(\$\{tl\(breakEvenOnline\.amount\)\}\) düşüldü/);
   // Başabaş kalemleri (Analiz dökümü) başabaşın sabit giderini tutar
   close(

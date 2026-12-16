@@ -10,11 +10,12 @@
  *            yok, adresle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, yazan eylemleri
  *            reddedilir (src/server/ekran-tipi.ts paraAcikOlmali, ekranAcikOlmali).
  *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Kasa raporu (P8a), kafede Bugün (P8), Genel bakış, Satışlar ve
- *            Gelir-gider (P10a) ile mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın
- *            değeri) ekranları (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P10b: Giderler, Harcamalar, Zayi,
- *            Raporlar) onu buraya taşır ve sekme çubuğuna seçili şubenin para birimini verir. "hazir" ekranın eylemi
- *            para birimi kapısından geçer (paraAcikOlmali reddetmez): Türk lirası değeri yazan eylem yabancı şubeyi
- *            kendisi reddeder (P10a: ürün açma, Gelir-gider hücresi, kâr hedefi).
+ *            Gelir-gider (P10a), Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b) ile mağazanın
+ *            Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın değeri) ekranları (PARA_HAZIR).
+ *            Ekranı biçimleyiciye geçiren iş onu buraya taşır ve sekme çubuğuna seçili şubenin para birimini verir.
+ *            "hazir" ekranın eylemi para birimi kapısından geçer (paraAcikOlmali reddetmez): Türk lirası değeri yazan
+ *            eylem yabancı şubeyi kendisi reddeder (P10a: ürün açma, Gelir-gider hücresi, kâr hedefi), kayıt yazan
+ *            eylem kaydın şubesinin para birimine bakar (P10b: src/server/para.ts ayniParaKaydi).
  *
  * Bu, şube tipine göre ekranların (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR) ÜSTÜNE gelen ikinci boyuttur: ikisi aynı
  * yerlerde uygulanır (menü ağacı, alt menü, komut paleti ve kayıt araması, bölüm sekmeleri, sayfanın sunucu kapısı
@@ -125,7 +126,10 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Stok özeti (KP-24a): miktarlar ve (yalnız yöneticide) stoğun değeri şubenin para biriminde (fiyatMetni › paraBicimi; KES
   // tam şilin), tl ailesi yok. Yabancı para birimli mağazada da açık: değer kartı biçimleyiciyle çizilir (Ürünler'in kuralı)
   "/panel/magaza/stok": { ad: "Stok özeti", sinif: "hazir" },
-  "/panel/zayi": { ad: "Zayi & ikram", sinif: "para" },
+  // Zayi & ikram (P10b): kayıtlar adetle (tutar yok), günlük pano her şubede aynı. Yabancı para birimli kafede aylık
+  // özetin malzeme maliyeti ve ikramın menü değeri (Türk lirası reçete ve ürün fiyatı) çizilmez, kasanın ödenmez tutarı
+  // şubenin para biriminde; geç kayıt ve silme isteği orada gönderilmez (Onaylar Türk lirasıyla). Mağazada tipçe kapalı
+  "/panel/zayi": { ad: "Zayi & ikram", sinif: "hazir" },
   "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },
   // Satış
   // Satışlar (P10a): yabancı şubede ay bilgisi ve elle satış satırları şubenin para biriminde; ürün eşleştirme, maliyet,
@@ -137,24 +141,40 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/faturalar": { ad: "Faturalar", sinif: "para", isletmeGeneli: true },
   "/panel/tedarikciler": { ad: "Tedarikçiler", sinif: "para", isletmeGeneli: true },
   "/panel/tedarikciler/[cari]": { ad: "Cari hesap", sinif: "para", isletmeGeneli: true },
-  "/panel/giderler": { ad: "Sabit giderler", sinif: "para" },
-  "/panel/harcamalar": { ad: "Aylık harcamalar", sinif: "para" },
+  // Sabit giderler (P10b): yabancı para birimli şubede yalnız şubenin kendi sabit giderleri ve yatırımları, şubenin para
+  // biriminde (girildiği gibi; KES tam şilin). Maaşlar (Türkiye bordrosu), kira stopajı, başabaş (brüt marj Türk lirası
+  // mal maliyetinden) ve işletme geneli giderler orada çizilmez; kirada ev sahibi, resmi kira, KDV ve stopaj alanları sorulmaz.
+  // Eylemler kaydın şubesinin para birimine bakar (src/server/para.ts ayniParaKaydi)
+  "/panel/giderler": { ad: "Sabit giderler", sinif: "hazir" },
+  // Aylık harcamalar (P10b): yabancı para birimli şubede yalnız şubenin kendi harcamaları, şubenin para biriminde. Faturalar,
+  // cari borçlar ve işletme geneli harcamalar (Türk lirası) orada çizilmez; eylemler kaydın şubesinin para birimine bakar
+  "/panel/harcamalar": { ad: "Aylık harcamalar", sinif: "hazir" },
   "/panel/personel": { ad: "Maaşlar", sinif: "para" },
   "/panel/personel/avans": { ad: "Personel avansları", sinif: "para" },
   "/panel/personel/belgeler": { ad: "Personel belgeleri", sinif: "parasiz" },
   // Kâr & ödemeler
-  // Gelir-gider (P10a): yabancı şubede salt okunur tablo (ciro, açık gün, şubenin kendi sabit gider ve harcamaları);
-  // KDV hariç ciro, bordro, stopaj, komisyon ve kâr P11'e dek çizilmez. Elle hücre (setPnlCell) yabancı şubede reddedilir
+  // Gelir-gider (P10a, P11): yabancı şubede salt okunur tablo (ciro KDV dahil ve hariç, açık gün, şubenin kendi sabit gider
+  // ve harcamaları, kayıtlı giderlerle kâr); mal maliyeti, bordro, stopaj ve komisyon çizilmez. Elle hücre (setPnlCell)
+  // yabancı şubede reddedilir
   "/panel/gelir-gider": { ad: "Gelir-gider", sinif: "hazir" },
   "/panel/hatirlaticilar": { ad: "Ödemeler", sinif: "para", isletmeGeneli: true },
   "/panel/hatirlaticilar/nakit": { ad: "Nakit planı", sinif: "para" },
   // Sade Vergi (14 Aralık 2026): firma geneli Türk lirası vergisi; yurt dışı şubenin vergisi değil (docs/VERGI.md)
   "/panel/vergi": { ad: "Vergi", sinif: "para", isletmeGeneli: true },
   // Raporlar
+  // Şube karşılaştırma (P10b'de "para" kaldı): Türkiye şubelerini yan yana koyar (KDV hariç ciro, Türk lirası reçete
+  // maliyeti, bordro payı); yabancı para birimli şube bu karşılaştırmaya girmez (P4), tek sütunlu tablo anlamsız; lira ile
+  // şilin aynı tabloda toplanmaz (P11'de de "para"da kaldı)
   "/panel/raporlar": { ad: "Şube karşılaştırma", sinif: "para" },
+  // İşçilik / ciro (P10b'de "para" kaldı): personel maliyeti Türkiye bordrosuyla (SGK, gelir vergisi; Maaşlar "para"),
+  // ciro KDV hariç. Yabancı şubenin işçilik maliyeti hesaplanmıyor (ülkeye göre bordro yok; P11'de de "para"da kaldı)
   "/panel/raporlar/iscilik": { ad: "İşçilik / ciro", sinif: "para" },
+  // Kaçak raporu (P10b'de "para" kaldı): Türk lirası reçete ve hammadde maliyetiyle stok sayımı (Stok sayımı "para") ve
+  // kasa satış kalemleri (P12); mağazada tipçe kapalı
   "/panel/raporlar/kacak": { ad: "Kaçak raporu", sinif: "para" },
-  "/panel/raporlar/kayip": { ad: "Kayıp önleme", sinif: "para" },
+  // Kayıp önleme (P10b): kasa farkı, kör sayım, ikram ve indirim şubenin kasa raporlarından, şubenin para biriminde.
+  // Yabancı para birimli şubede zayi ve ikram kayıtlarının malzeme maliyeti (Türk lirası reçete) çizilmez; kayıt sayısı kalır
+  "/panel/raporlar/kayip": { ad: "Kayıp önleme", sinif: "hazir" },
   // Ayarlar ve hesap
   "/panel/ayarlar": { ad: "Ayarlar", sinif: "para" },
   // Asistanın kayıtlı yanıtları: tutarlar asistanın yazdığı gibi "₺" ile (asistan yabancı şubede tutar yazmaz: P6 kapısı,
@@ -173,7 +193,8 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
 
 /**
  * Biçimleyiciye geçmiş ekranların kalıpları: mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b)
- * ekranları, Bugün (P8), Kasa raporu (P8a), Genel bakış, Satışlar ve Gelir-gider (P10a)
+ * ekranları, Bugün (P8), Kasa raporu (P8a), Genel bakış, Satışlar ve Gelir-gider (P10a), Sabit giderler, Aylık harcamalar,
+ * Zayi & ikram ve Kayıp önleme (P10b)
  */
 export const PARA_HAZIR: readonly string[] = Object.entries(EKRAN_PARA_SINIFI)
   .filter(([, k]) => k.sinif === "hazir")

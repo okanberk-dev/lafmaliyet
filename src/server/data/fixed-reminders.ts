@@ -56,7 +56,9 @@ export async function loadFixedForReminders(db: DB, currentMonth: string, scope:
   ]);
   const yabanci = new Set(yabanciParaSubeIdleri(kutuk));
   return {
-    all: rows,
+    // Hatırlatıcılarla ada göre eşlenen kalemler (fixedReminderDrifts): hatırlatıcı Türk lirası, yabancı para birimli şubenin
+    // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya karşılaştırılmaz)
+    all: rows.filter((r) => r.branchId === null || !yabanci.has(r.branchId)),
     /** "Sabit giderlerden ekle" adayları: bitmemiş (bitiş ayı yok ya da bu ay ve sonrası) kalemler, Giderler'deki kuralla */
     candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (scope === ALL_BRANCHES ? r.branchId === null || !yabanci.has(r.branchId) : (withShared && r.branchId === null) || r.branchId === scope)),
     versions,
