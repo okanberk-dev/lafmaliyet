@@ -29,13 +29,13 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | PR #512 (0.95.0, göç 0138; taban #511 kasa iade kartı 0.94.8), CI yeşil |
 | 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | PR #513 (0.95.1, taban #512), CI yeşil |
 | 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | PR #514 (0.95.2, taban #513), incelendi |
-| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | PR #515 (0.95.3, taban #514), incelendi; zincirin ucu |
-| 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | bu dalda (0.96.0) |
-| 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | bu dalda (0.97.0) |
-| 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | bu dalda (0.98.0) |
-| 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | bu dalda (0.96.3) |
-| 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | bu dalda (0.96.1) |
-| 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22). Adreslerin hepsi öbür şubeye bağlıyken sabah işinin "kısmen" sayılmaması düştü: PN09 ile çelişiyor (MANTIKSIZLAR.md) | bu dalda (0.96.2) |
+| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | PR #515 (0.95.3, taban #514), incelendi |
+| 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | PR #516 (0.96.0, taban #515) |
+| 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | PR #520 (0.97.0, taban #519), incelendi |
+| 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | PR #521 (0.98.0, taban #520), incelendi; zincirin ucu |
+| 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | PR #519 (0.96.3, taban #518) |
+| 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | PR #517 (0.96.1, taban #516) |
+| 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22). Adreslerin hepsi öbür şubeye bağlıyken sabah işinin "kısmen" sayılmaması düştü: PN09 ile çelişiyor (MANTIKSIZLAR.md) | PR #518 (0.96.2, taban #517) |
 | 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | sırada |
 | 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | sırada |
 | 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | sırada |
@@ -58,6 +58,12 @@ bağımsız incelemeleri bitti, bulgular düzeltildi. Uçta tsc, eslint, 14 DB d
 92 çizim) temiz. Bu koşuda PN10'un testinde bir tip hatası çıktı (örnek özetlerde `kdvOrani` eksikti), düzeltildi. Uç
 yalnız #511–#515'in beşi de yeşilken birleşir. Ayrıntılı devir: depo dışındaki
 `~/Downloads/asilpos-worktrees/devir-16-aralik/devir-panel-kenya-3.md`.
+
+**Devir (17 Aralık 2026 gecesi, PN11–PN16):** ikinci zincir #511–#515'in üstünde: #516 (PN11) → PN15 → PN16 → PN14 → PN12
+→ #521 (PN13), hepsi ardışık numaralı. Ana dala tek birleştirmeyle, yalnız uç #521 girer; göç yok (zincirin tek göçü PN07'nin
+0138'i). Önce #511–#515 girerse uçta `git merge origin/main` yeter, çakışma beklenmez. PN12, PN13 ve çakışma çözümleri bir
+kez bağımsız incelendi, bulgular düzeltildi. Uçta tsc, eslint, bütün birim testleri, veritabanı testleri ve ekran aynılığı
+(Tuzla, Marina, online, "Tümü") temiz.
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
@@ -155,6 +161,27 @@ her biri sonradan değiştirilebilir):
     incelemeden sonra iki kapı eklendi: etkin kasası olmayan yabancı şube seçiliyken kart işletme geneline düşmez;
     tanınmayan para birimli şubede tutarlı kart açılmaz. Kapsam dışı bulunan (PN10'dan önce de var): vardiya kartı yabancı
     şubede part-time ücret farkını Para etkisi satırında "₺" ile yazabilir (`partTimeMoney`, birimsiz satır); ayrı dilim.
+
+  - **PN11:** muhasebeci kitabının sütun adları, dili, tarih ve para biçimi şubenin profilinden; rakam yalnız kasanın gün
+    sonu Z'lerinden (kasa raporu ve elle yazılan ay bilgisi girmez). Önceki gün iadesi iadenin ayında ayrı satır. Stok çıkışı adetle, tutarsız.
+    Türk lirası şubesi bu uçtan 409 alır, kendi muhasebe paketini kullanır.
+  - **PN15:** yurt dışı çalışana SGK belgesi sunucuda da reddedilir; önceden kayıtlı olanı silinmez, türüyle düzeltilebilir.
+  - **PN16:** karaoke eylemleri karaokenin şubesine, Ödendi ve Geri al kaydın şubesine ve seçili şubeye para kapısı
+    uygular. "Adreslerin hepsi öbür şubeye bağlıyken sabah işi kısmen sayılmasın" maddesi uygulanmadı: PN09'dan beri yabancı
+    şubenin özeti kendi e-postasıyla gider, uyarı yalnız Türk lirası şubesinin gitmeyen haberi için doğar; susturmak gerçek
+    bir kaybı gizlerdi (MANTIKSIZLAR.md).
+  - **PN14:** kilit `for key share` (yalnız ülke ve para birimi değişiminin kilidiyle çakışır; günlük yazımlar birbirini
+    beklemez). Gün alımında ayrı sorgu açılmadı, var olan para birimi okuması kilitlendi; yarışı kaybeden gün 500 değil
+    409 `currency_mismatch` alır, kasa yeniden dener. Son ödenenler'in Geri al'ı da aynı kapı ve kilitten geçer.
+  - **PN12:** alış fiyatı ürünün bugünkü fiyatıdır (katalog fiyat geçmişi tutmaz) ve KDV hariç sayılır; brüt kâr "kayıtlı
+    giderlerle kâr"a girmez; maliyeti bilinmeyen satış ayrı yazılır. Asistanın ay özeti ve dışa aktarım dosyası brüt marjı
+    vermez, yerini söyler (yalnız yönetici görür).
+  - **PN13:** mağazanın kaçak raporu kafenin reçete ve tahmini stok hesabından değil, onaylı sayımların kasanın beklenen
+    stoğuyla farkından kurulur. Onayda **Sıfırla** seçildiyse hiç okutulmayan ürünün beklenen stoğu da kaçaktır (stok 0'a
+    çekildiği için sonraki sayımda görünmezdi); Değiştirme'de yalnız sayısı yazılır. Tipe bağlı: Türkiye'deki mağaza (İzmir)
+    da bu raporu kendi parasıyla görür. Sesli asistanın kaçak aracı mağazada rakam vermez, raporun panelde olduğunu söyler. Bilerek kalan: ekran yüklenirken görünen açıklama
+    satırı (iskelet şubeyi bilmez) mağazada da bir an kafenin metnini ("TL olarak") gösterir; değiştirmek kafenin ekranını da
+    değiştirir. Sıradaki: asistan mağazanın kaçak miktarlarını okusun.
 
 **Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.

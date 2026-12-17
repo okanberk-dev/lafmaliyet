@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.98.0 (17 Aralık 2026)
 
-- Kenya mağazasında Kaçak raporu açıldı: onaylanan sayımların kasanın beklenen stoğuyla farkını ürün ürün, adet ve alış maliyetiyle, şubenin kendi parasıyla gösterir. Açılış sayımı ve deneme sayımı rapora girmez. Kafelerin raporu değişmedi.
+- Kenya mağazasında Kaçak raporu açıldı: onaylanan sayımların kasanın beklenen stoğuyla farkını ürün ürün, adet ve alış maliyetiyle, şubenin kendi parasıyla gösterir. Onayda sıfırlanan, hiç sayılmamış ürünler de kayıp yazılır. Açılış sayımı ve deneme sayımı rapora girmez. Kafelerin raporu değişmedi.
 
 ## 0.97.0 (17 Aralık 2026)
 
