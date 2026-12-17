@@ -90,7 +90,7 @@ export function closedMonths(p: ClosedPeriods): string[] {
   return Object.keys(p.months).sort().reverse();
 }
 
-const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+export const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 /** "2026-10" → "Ekim 2026" */
 export function monthTitle(month: string): string {
   const [y, m] = month.split("-").map(Number);

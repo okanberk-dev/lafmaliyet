@@ -39,7 +39,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | PR'da: Pro'nun sınırları 17 Ara'da Vercel belgesinden okundu (günlük 1 gün, cron dakikasında, günde 6000 dağıtım, herhangi bir eski canlıya geri alma, log drain Pro'da); sürüm yok |
 | 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | PR'da: boolean yerine ay kümesi (bu ay ve sonrası kayıtlı fatura ve yürürlükteki yurt dışı sabit giderden); öbür satırlar ve kartlar aynı |
 | 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | PR'da: yeni kalem eski kalemin şube satırlarını, "menüden kaldırıldı" durumunu, KDV oranını, hizmet bayrağını ve görselini devralır; fiyat satırları ve öbür boy aynı; DB testi `tests/boy-sube-uyeligi-db.test.ts` |
-| 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | sırada |
+| 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | PR'da: yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
 | 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | sırada |
 | 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan | sırada |
 | 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |

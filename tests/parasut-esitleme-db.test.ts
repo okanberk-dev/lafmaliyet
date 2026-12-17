@@ -1520,7 +1520,7 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.equal((await keptLogs()).length, 4, "her değişiklik işlem geçmişinde");
   });
 
-  test("kapalı ay: sahip bekleyen sözün başını silerse eski sonuçlanmış sözden başlanmaz, sahibin yazdığı kalır", async () => {
+  test("kapalı ay: sahip bekleyen sözün başını silerse eski sonuçlanmış sözden başlanmaz, sahibin yazdığı kalır, kesik parça kalmaz", async () => {
     const day = daysAgo(3);
     fake.bills.set("324", bill("324", { date: day }));
     await run();
@@ -1544,12 +1544,15 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.ok(pending.startsWith("Paraşüt'te değişti ("), pending);
     const edited = `${settled} · ${OWNER} · ${pending.slice("Paraşüt'te değişti ".length)}`;
     await db.update(s.invoices).set({ note: edited, needsReview: false }).where(eq(s.invoices.id, r.id));
-    // Paraşüt'te başka bir değere geçti: yeni bekleyen yazılır, sahibin yazdığı ve eski sonuçlanmış söz kalır
+    // Paraşüt'te başka bir değere geçti: yeni bekleyen yazılır, sahibin yazdığı ve eski sonuçlanmış söz kalır; başı
+    // silinmiş eski bekleyenden kalan parça (panelin yazdığının harfi harfine sonu) notta kesik kalmaz
     Object.assign(fake.bills.get("324")!, { amount: 1500, vat: 150 });
     await run();
     [r] = await rows();
-    assert.ok((r.note ?? "").startsWith(`${settled} · ${OWNER} · (tutar 1.320,00`), r.note ?? "");
+    assert.ok((r.note ?? "").startsWith(`${settled} · ${OWNER} · Paraşüt'te değişti (tutar 1.320,00`), r.note ?? "");
     assert.match(r.note ?? "", /Paraşüt'te değişti \(tutar 1\.320,00\s₺ → 1\.650,00\s₺/);
+    assert.doesNotMatch(r.note ?? "", /1\.540,00/, "eski bekleyenin değerleri nottan çıktı");
+    assert.equal(count(r.note, "değişiklik bekliyor"), count(settled, "değişiklik bekliyor") + 1, "eski bekleyenin kesik parçası çıktı");
     assert.equal(count(r.note, "Dönem kapanışı'ndan açın"), 1, "eski bekleyenin ne yapılacağı kısmı çıktı");
     assert.equal(r.needsReview, true);
     assert.equal(r.payable, 1320, "kapalı ayın tutarı yerinde");

@@ -65,7 +65,12 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   zaten varsa eskisi çıkar, ay her açılıp kapandığında not büyümez. Bekleyen söz nottan elle silinirse ve değişiklik
   hâlâ bekliyorsa sonraki eşitleme onu bir kez yeniden yazar. Yönetici bekleyen sözün başını ("Paraşüt'te değişti …")
   silmişse eşitleme önceki bir sözün başından başlamaz: yöneticinin yazdığına dokunmaz, yalnız "yazılması için …" kısmını
-  çıkarır. Paraşüt fatura listesini ürün bilgisi olmadan verdiği çalışmada (geri çekilen include) kapalı aydaki kalemler
+  çıkarır. Yeni bir bekleyen değişiklik yazılırken notta kalan kesik parça da çıkar, ama yalnız panelin yazdığının harfi
+  harfine bir sonuysa: nottaki " · " ile ayrılmış kendi parçasında, nereden geldiği sözünün herhangi bir harfinden kesilmiş
+  sonu ve parantezli değişenler ("değişti (tutar …); Ekim 2026 dönemi kapalı …") ya da değişenlerden sonrası ("Ekim 2026
+  dönemi kapalı …", "kapalı olduğu için …"). Parçada yöneticinin bir sözü, satır sonu ya da başka bir ay adı varsa ya da
+  kesik değişenlerin (parantezin) içinden başlıyorsa (değerler serbest metin, yöneticinin yazdığından ayrılamaz) parça
+  kalır, yalnız "yazılması için …" çıkar (`src/server/parasut/pending-note.ts`). Paraşüt fatura listesini ürün bilgisi olmadan verdiği çalışmada (geri çekilen include) kapalı aydaki kalemler
   karşılaştırılmaz ve yazılmaz: ürün anahtarı ada dayanacağı için her fatura hayalî bir kalem değişikliğiyle
   bekletilirdi. Eşitleme sürerken silinmiş kayda hiçbir şey yazılmaz. Elle girilmiş kayıt kapalı ayda Paraşüt faturasına ilk kez bağlanırken farklı çıkarsa
   (çoğu zaman yalnız kalemler: muhasebeci faturayı Paraşüt'e ay kapandıktan sonra girer) not "Paraşüt'teki faturasına

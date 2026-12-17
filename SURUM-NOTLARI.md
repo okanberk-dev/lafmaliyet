@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.101.3 (17 Aralık 2026)
+
+- Kapalı ayda bekleyen Paraşüt değişikliği yenilenirken, başı silinmiş eski notun kesik parçası artık kalmıyor; kendi yazdıklarınız korunuyor.
+
 ## 0.101.2 (17 Aralık 2026)
 
 - İki boylu bir üründe tek boyun adı değişince o boy artık Tuzla ve Marina kasalarının menüsünden düşmüyor; şubesi, KDV oranı ve görseli korunuyor.
