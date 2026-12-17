@@ -109,6 +109,7 @@ test("3. yabancı şubenin kitabı: hazır ekranların sekmeleri, şubenin para 
     ayAdi: "Kasım 2026",
     durum: "bitti",
     paraBirimi: "KES",
+    kdvOrani: 0.16,
     acikGun: 28,
     ayinGunSayisi: 30,
     gerceklesen: { ciroKdvDahil: 1_160_000, ciroKdvHaric: 1_000_000, kdv: 160_000, sabitGiderler: 300_000, aylikHarcamalar: 120_000, toplamGider: 420_000, kar: 580_000, karMarjiYuzde: 58 },
@@ -123,6 +124,7 @@ test("3. yabancı şubenin kitabı: hazır ekranların sekmeleri, şubenin para 
   const yil = {
     yil: 2026,
     paraBirimi: "KES",
+    kdvOrani: 0.16,
     aylar: [{ ay: "2026-11", ayAdi: "Kasım 2026", ciroKdvDahil: 1_160_000, ciroKdvHaric: 1_000_000, gider: 420_000, kar: 580_000 }],
     toplam: { ciroKdvDahil: 1_160_000, ciroKdvHaric: 1_000_000, gider: 420_000, kar: 580_000 },
     not: { baslik: "Gelir-gider", metin: "Şubenin para biriminde." },
