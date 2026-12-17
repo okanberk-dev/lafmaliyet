@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 
 import { errorTag } from "@/lib/assistant/error-tag";
-import { isVerifyState, OP_STATUS_LABEL, OP_UNDO_MS, verifiedMessage, type OpOutcome, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
+import { isVerifyState, OP_STATUS_LABEL, OP_UNDO_MS, repeatMessage, verifiedMessage, type OpOutcome, type OpStatus, type OpUndoState, type OpVerify } from "@/lib/assistant/ops";
 import { isOpName, OP_INPUTS, type OpName } from "@/lib/assistant/op-specs";
 import { runViaAssistant } from "@/server/activity-via";
 import { withBranchScope } from "@/server/branch-scope";
@@ -26,7 +26,8 @@ import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
  *    eylemin kendi yetki ve iş kuralları da çalışır. `ok: false` → failed; beklenmeyen hata → unknown (yazım olmuş
  *    olabilir, aynı plan yeniden onaylanamaz).
  * 6. Doğrulama (AS1-3): plan "done" yazıldıktan sonra yazılan kodla yeniden okunur (verify.ts), sonuç `result.verify`'a
- *    eklenir. Tutmazsa ya da okunamazsa kart bunu söyler; iş yine yapılmıştır, plan "failed" olmaz.
+ *    eklenir. Tutmazsa ya da okunamazsa kart bunu söyler; iş yine yapılmıştır, plan "failed" olmaz. "done" yazılırken
+ *    doğrulama "okunamadı, sürüyor" ile başlar: yarıda kesilen ya da yazılamayan doğrulama "yapıldı" gibi görünmez.
  */
 
 export interface OpUser {
@@ -56,19 +57,27 @@ function partsOf(row: OpRow): Parts | null {
   return { name, args: args.data, before: before.data, preview, applier: contract.run, verify: contract.verify };
 }
 
+/** Doğrulamanın en uzun süresi: yazım bitmiştir, kullanıcı okumayı beklemesin */
+const VERIFY_MAX_MS = 8000;
+/** Sürüyor denen doğrulama bundan sonra yarıda kalmıştır: "doğrulanamadı" */
+const VERIFY_STALE_MS = VERIFY_MAX_MS + 4000;
+
 /** Planın şimdiki durumu ve (yapılmışsa) geri al süresi: kart bunu gösterir */
-function currentOf(row: OpRow): NonNullable<OpOutcome["current"]> {
+function currentOf(row: OpRow, now: Date): NonNullable<OpOutcome["current"]> {
   const status = row.status as OpStatus;
   const undoable = status === "done" && row.undo !== null && row.undo !== undefined && row.doneAt;
-  const verify = status === "done" ? verifyOf(row)?.state : undefined;
+  const verify = status === "done" ? verifyOf(row, now)?.state : undefined;
   return { status, undoUntil: undoable ? new Date(row.doneAt!.getTime() + OP_UNDO_MS).toISOString() : null, ...(isVerifyState(verify) ? { verify } : {}) };
 }
 
-/** Planın saklanan doğrulaması (eski planlarda yok) */
-const verifyOf = (row: OpRow) => ((row.result ?? {}) as { verify?: OpVerify }).verify;
+/** Planın saklanan doğrulaması (eski planlarda yok); süren doğrulama süresi içinde `checking`, sonra `unread` */
+function verifyOf(row: OpRow, now: Date): OpVerify | undefined {
+  const verify = ((row.result ?? {}) as { verify?: OpVerify }).verify;
+  if (verify?.state !== "unread" || !verify.running) return verify;
+  return row.doneAt && now.getTime() - row.doneAt.getTime() < VERIFY_STALE_MS ? { state: "checking" } : { state: "unread" };
+}
 
-/** Doğrulamanın en uzun süresi: yazım bitmiştir, kullanıcı okumayı beklemesin */
-const VERIFY_MAX_MS = 8000;
+const undoState = (undoUntil: string | null, now: Date): OpUndoState => (undoUntil === null ? false : Date.parse(undoUntil) > now.getTime() || "late");
 
 /**
  * Yazılanı planın şubesiyle yeniden okur ve sonucu plana ekler. Hiçbir koşulda hata fırlatmaz: okuma düşerse ya da uzarsa
@@ -98,10 +107,12 @@ async function verifyDone(row: OpRow, parts: Parts, r: { undo: unknown; made?: {
   return verify;
 }
 
-/** Plan zaten işlenmiş: hiçbir şey yapılmaz, kart gerçek durumu gösterir */
-function already(row: OpRow, tail: string): OpOutcome {
+/** Plan zaten işlenmiş: hiçbir şey yapılmaz, kart gerçek durumu ve tutmayan doğrulamanın farkını gösterir */
+function already(row: OpRow, tail: string, now: Date): OpOutcome {
   const label = OP_STATUS_LABEL[row.status as OpStatus] ?? row.status;
-  return { status: "refused", message: `Bu kart zaten ${label}${tail}`, undoUntil: null, current: currentOf(row) };
+  const current = currentOf(row, now);
+  const verify = current.status === "done" ? verifyOf(row, now) : undefined;
+  return { status: "refused", message: repeatMessage(`Bu kart zaten ${label}${tail}`, verify, undoState(current.undoUntil, now)), undoUntil: null, current };
 }
 
 /** Planın şubesiyle (şubesiz işte isteğin seçimi) */
@@ -119,7 +130,7 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
       await expirePlan(id, now);
       return { status: "expired", message: "Kartın süresi doldu (10 dakika); hiçbir şey değişmedi. Asistandan yeniden isteyin.", undoUntil: null };
     }
-    return already(existing, "; ikinci kez uygulanmaz.");
+    return already(existing, "; ikinci kez uygulanmaz.", now);
   }
   const parts = partsOf(row);
   if (parts && !canUse(parts.name, me.role)) {
@@ -144,7 +155,7 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
       return { status: "failed", message: r.error, undoUntil: null };
     }
     const undo = parts.applier.undo && r.undo !== null && r.undo !== undefined ? r.undo : null;
-    await finishPlan(id, "done", { message: r.message }, undo);
+    await finishPlan(id, "done", { message: r.message, verify: { state: "unread", running: true } }, undo);
     const verify = await verifyDone(row, parts, r, undo !== null);
     return {
       status: "done",
@@ -161,13 +172,13 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
 }
 
 /** Vazgeç: bekleyen plan "cancelled" olur; başka durumda hiçbir şey yapılmaz */
-export async function cancelOp(me: OpUser | null, rawId: unknown): Promise<OpOutcome> {
+export async function cancelOp(me: OpUser | null, rawId: unknown, now: Date = new Date()): Promise<OpOutcome> {
   if (!me || me.role !== "admin") return refused(ADMIN_ONLY);
   const id = parseOpId(rawId);
   if (!id) return refused(NOT_FOUND);
   if (await cancelPlan(id, me.id)) return { status: "cancelled", message: "Vazgeçildi; hiçbir şey değişmedi.", undoUntil: null };
   const existing = await getPlan(id, me.id);
-  return existing ? already(existing, ".") : refused(NOT_FOUND);
+  return existing ? already(existing, ".", now) : refused(NOT_FOUND);
 }
 
 /**
@@ -182,9 +193,9 @@ export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new 
   const row = await getPlan(id, me.id);
   if (!row) return refused(NOT_FOUND);
   const result = (row.result ?? {}) as { message?: unknown; undoMessage?: unknown };
-  const current = currentOf(row);
-  const verify = verifyOf(row);
-  const done = typeof result.message === "string" ? (verify ? verifiedMessage(result.message, verify, current.undoUntil !== null) : result.message) : "";
+  const current = currentOf(row, now);
+  const verify = verifyOf(row, now);
+  const done = typeof result.message === "string" ? (verify ? verifiedMessage(result.message, verify, undoState(current.undoUntil, now)) : result.message) : "";
   const message = typeof result.undoMessage === "string" ? result.undoMessage : done;
   return { status: "refused", message: message || `Kart ${OP_STATUS_LABEL[current.status] ?? current.status}.`, undoUntil: null, current };
 }

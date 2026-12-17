@@ -282,6 +282,13 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     const inv = await ask("fatura_odendi", { tedarikci: "Kahve Dünyası", durum: "odendi" });
     assert.equal(inv.field, "fatura");
     assert.ok(labels(inv).every((l) => /^05\.12\.2026 · KD[12] · [\d.]+,00 ₺$/.test(l.replace(/\s/g, " "))), labels(inv).join());
+    // Sekizden çok fatura: en eski sekizi eskiden yeniye düğme, yanıt serbest; kalanı numarasıyla bulunur
+    for (const i of [1, 6, 11, 4, 9, 2, 7, 12, 3, 10, 5, 8]) {
+      await db.insert(s.invoices).values({ date: `2026-12-${String(i).padStart(2, "0")}`, supplier: "Süt Çiftliği", invoiceNo: `SC${i}`, category: GOODS_CATEGORIES[0], amount: 100 + i, payable: 100 + i, unpaid: true });
+    }
+    const many = await ask("fatura_odendi", { tedarikci: "Süt Çiftliği", durum: "odendi" });
+    assert.deepEqual([many.free, labels(many).map((l) => l.slice(0, 2))], [true, ["01", "02", "03", "04", "05", "06", "07", "08"]]);
+    assert.equal((await open("fatura_odendi", { tedarikci: "Süt Çiftliği", faturaNo: "SC12", durum: "odendi" })).tool, "fatura_odendi");
     // Ayırt edilemeyen iki fatura soru döngüsüne girmez: ekran gösterilir
     await invoice("İkiz Gıda", "IKZ", 300);
     await invoice("İkiz Gıda", "IKZ", 300);
@@ -339,6 +346,16 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       const card = await open("vardiya_hucre_yaz", write(turns?.[0].text.includes("cumartesi") ? "2026-12-19" : NEXT_FRIDAY), { turns });
       await confirm.cancelOp(me, card.id);
     }
+    // Olağan konuşmalar (kuralların tablosu: asistan-netlestirme.test.ts): gün ya da hafta söylenmişse kart
+    for (const [gun, ...texts] of [
+      [FRIDAY, "Cuma kaçta kapanıyoruz?", "22.00'de.", "Deniz'i bugün 12-20 yaz"],
+      ["2026-12-21", "Önümüzdeki pazartesi, salı ve çarşamba Deniz 12-20"],
+      ["2026-12-21", "Gelecek haftanın vardiyasını yazacağız", "Kim, hangi gün?", "Deniz pazartesi ve salı 12-20"],
+      [FRIDAY, "Deniz cuma 12-20", `Hangi cuma?\n\n${questionLine(past)}`, "ilk cuma"],
+      [FRIDAY, "Deniz cuma 12-20", "Hangi cuma, bugün mü gelecek hafta mı?", "cuma"],
+    ]) {
+      await confirm.cancelOp(me, (await open("vardiya_hucre_yaz", write(gun), { turns: said(...texts) })).id);
+    }
     // Hatırlatıcıda geçmiş gün yazılmaz: yalnız bugünün adı belirsiz
     const rem = (ilkTarih: string) => ({ baslik: "Tabela bakımı", tur: "odeme", ilkTarih, tekrar: "none" });
     const r = await ask("hatirlatici_ekle", rem(FRIDAY), { turns: said("cuma için tabela bakımı hatırlatıcısı ekle") });
@@ -371,6 +388,17 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       const card = await open("hatirlatici_ekle", rent(tekrar), { turns: said(...texts) });
       await confirm.cancelOp(me, card.id);
     }
+    // Adından aylık olan ödeme de sorulur; aynı sözcükle başlayan başka iş ve tek seferlik görüşme sorulmaz
+    for (const [tur, baslik] of [["odeme", "SGK primi"], ["odeme", "Site aidatı"], ["fatura", "Yazılım aboneliği"]]) {
+      const q = await ask("hatirlatici_ekle", { ...rent("none"), tur, baslik }, { turns: said(`5 Ocak'ta ${baslik} 12.000 hatırlat`) });
+      assert.equal(q.field, "tekrar", baslik);
+    }
+    for (const [tur, baslik] of [["diger", "Kiracıyla görüşme"], ["diger", "Kiralık makine teslimi"]]) {
+      await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rent("none"), tur, baslik }, { turns: said(`5 Ocak'ta ${baslik} hatırlat`) })).id);
+    }
+    // Başka konudaki "bu ay" tekrarı söylemiş sayılmaz; söylenen tekrar düzeltmelerde de geçerli
+    assert.equal((await ask("hatirlatici_ekle", rent("none"), { turns: said("Bu ay ciro ne kadar?", "310.000 ₺.", "5 Ocak'ta depo kirası 12.000 hatırlat") })).field, "tekrar");
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", rent("monthly"), { turns: said("Her ayın 5'inde depo kirası 12.000 hatırlat", "Hangi şube?", "Tuzla", "Kart hazır.", "tutarı 13.000 yap", "Kart hazır.", "3 gün önce hatırlatsın") })).id);
     // Aylık olmayan iş sorulmaz (bugünkü davranış)
     await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rent("none"), baslik: "Tabela taksiti", tur: "odeme" }, { turns: said("5 Ocak'ta tabela taksiti hatırlat") })).id);
   });
@@ -588,7 +616,20 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       // Sekmeden dönen ya da ikinci kez dokunulan kart da aynı sonucu gösterir
       const readBad = await confirm.readOp(me, bad.card.id);
       assert.deepEqual([readBad.message, readBad.current?.verify], [bad.out.message, "mismatch"]);
-      assert.equal((await confirm.confirmOp(me, bad.card.id)).current?.verify, "mismatch");
+      const twice = await confirm.confirmOp(me, bad.card.id);
+      assert.equal(twice.current?.verify, "mismatch");
+      // İlk yanıt ulaşmadıysa fark ikinci dokunuşta da okunur; süresi geçince olmayan Geri al'a yönlendirmez
+      for (const again of [twice, await confirm.cancelOp(me, bad.card.id)]) {
+        assert.match(again.message, /^Bu kart zaten yapıldı/);
+        assert.ok(again.message.includes(badRow.verify.diffs[0]), again.message);
+        assert.equal(/Geri al'a basın/.test(again.message), c.undo);
+      }
+      const late = new Date(Date.now() + 2 * 3_600_000);
+      for (const later of [await confirm.readOp(me, bad.card.id, late), await confirm.confirmOp(me, bad.card.id, late)]) {
+        assert.ok(later.message.includes(badRow.verify.diffs[0]), later.message);
+        assert.doesNotMatch(later.message, /Geri al'a basın/);
+        assert.equal(/Geri alma süresi geçti/.test(later.message), c.undo);
+      }
       // Kart "Geri al'a basın" dediğinde Geri al çalışır (okunan değerden eski hâle)
       if (c.undo) {
         const undone = await confirm.undoOp(me, bad.card.id);
@@ -643,6 +684,76 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     assert.equal(refused.status, "done");
     assert.match(refused.message, /Geri alınamadı: Fiyat bu arada yeniden değişmiş/);
     assert.equal(await now(), 55);
+  });
+
+  test("doğrulama: dünkü fişle kasadan çıkan; gider fişin gününe yazılır ve tutar", async () => {
+    const photos = await import("../src/server/storage/photos");
+    const drivers = await import("../src/server/storage/drivers");
+    const { slipPng } = await import("./helpers/fis-gorsel");
+    photos.__setPhotoDriverForTests(drivers.memoryDriver());
+    try {
+      const market = await expenseCategory("Market");
+      // Fişin günü → giderin günü (kasanın gününden en çok 3 gün önce; daha eskisi ve tarihsiz fiş kasanın gününe)
+      for (const [i, [date, expected]] of ([[FRIDAY, FRIDAY], ["2026-12-17", "2026-12-17"], ["2026-12-15", "2026-12-15"], ["2026-12-14", FRIDAY], [null, FRIDAY]] as const).entries()) {
+        const tutar = 301 + i;
+        const { id } = await photos.savePhoto({ kind: "fis", bytes: slipPng(["MIGROS", "SUT", "BUZ", `TOPLAM ${tutar}`]), contentType: "image/png", userId: me.id });
+        const amount = (value: number | null) => ({ text: value === null ? null : String(value), value, confidence: "high" as const });
+        const raw = { documentType: "purchase_receipt", readable: true, store: "MİGROS", storeTaxNo: null, date, time: null, receiptNo: null, total: amount(tutar), vatTotal: amount(null), vatLines: [], paymentMethod: "cash", items: [], itemSummary: "buz", categoryId: market.id, issues: [] };
+        await db.insert(s.aiCalls).values({ feature: "fis", model: "haiku", status: "ok", userId: me.id, photoId: id, result: raw });
+        const card = await open("kasadan_cikan_ekle", { tur: "harcama", tutar, yer: "Migros", belge: "fis", kategori: "Market", harcamalaraYaz: true, fisFotografi: id });
+        const out = await confirm.confirmOp(me, card.id);
+        assert.deepEqual([out.status, out.verify], ["done", undefined], `${date}: ${out.message}`);
+        const [row] = await db.select().from(s.cashOuts).where(eq(s.cashOuts.photoId, id));
+        const [gider] = await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.cashOutId, row.id));
+        assert.deepEqual([row.date, gider.date], [FRIDAY, expected], String(date));
+      }
+    } finally {
+      photos.__setPhotoDriverForTests(undefined);
+    }
+  });
+
+  test("doğrulama: sürerken okunan kart 'kontrol ediliyor' der, yarıda kesilirse 'doğrulanamadı' kalır; sonuç üstüne yazılır", async () => {
+    await ingredient("Kaju", { packagePrice: 40 });
+    const card = await open("hammadde_fiyati_degistir", { hammadde: "Kaju", paketFiyati: 48 });
+    const other = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    const state = async () => (await other`select status, result from assistant_ops where id = ${card.id}`)[0] as { status: string; result: { verify?: OpVerify } | null };
+    afterApply = () => void (readsOff = "hang");
+    try {
+      const running = confirm.confirmOp(me, card.id);
+      for (let i = 0; i < 200 && (await state()).status !== "done"; i++) await new Promise((r) => setTimeout(r, 25));
+      afterApply = null;
+      readsOff = false;
+      assert.deepEqual((await state()).result?.verify, { state: "unread", running: true });
+      // Sekme yenilendi ya da yeniden dokunuldu: düz "Yapıldı" denmez
+      const read = await confirm.readOp(me, card.id);
+      assert.deepEqual([read.current?.status, read.current?.verify], ["done", "checking"]);
+      assert.match(read.message, /Yazılan yeniden okunuyor/);
+      assert.notEqual(read.current?.undoUntil, null, "Geri al yerinde");
+      const twice = await confirm.confirmOp(me, card.id);
+      assert.deepEqual([twice.status, twice.current?.verify], ["refused", "checking"]);
+      // Doğrulama yarıda kesilseydi (süreç durdu, sonuç yazılamadı): süresi geçince "doğrulanamadı"
+      const dead = await confirm.readOp(me, card.id, new Date(Date.now() + 13_000));
+      assert.equal(dead.current?.verify, "unread");
+      assert.match(dead.message, /doğrulanamadı/);
+      // Gerçek sonuç üstüne yazılır: kart bir daha okununca "kontrol ediliyor"da kalmaz
+      assert.equal((await running).verify, "unread");
+      assert.deepEqual((await state()).result?.verify, { state: "unread" });
+      assert.equal((await confirm.readOp(me, card.id)).current?.verify, "unread");
+    } finally {
+      afterApply = null;
+      readsOff = false;
+      await other.end();
+    }
+    // Sonuç yazılamazsa (bağlantı koptu) kart yine "yapıldı" gibi görünmez
+    const lost = await open("hammadde_fiyati_degistir", { hammadde: "Kaju", paketFiyati: 50 });
+    await db.execute(sql`create function test_yazma() returns trigger language plpgsql as $$ begin if old.status = 'done' then raise exception 'kopuk'; end if; return new; end $$`);
+    await db.execute(sql`create trigger test_yazma before update on assistant_ops for each row execute function test_yazma()`);
+    try {
+      assert.equal((await confirm.confirmOp(me, lost.id)).status, "done");
+    } finally {
+      await db.execute(sql`drop trigger test_yazma on assistant_ops`);
+    }
+    assert.equal((await confirm.readOp(me, lost.id, new Date(Date.now() + 13_000))).current?.verify, "unread");
   });
 
   test("doğrulama: yanıtı gelmeyen okuma sonsuza dek beklenmez (en çok 8 sn); yazım yapıldı kalır", async () => {

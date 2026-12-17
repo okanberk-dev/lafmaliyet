@@ -49,7 +49,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 11 | DP10 | ŞUBE-SABİTLE'nin siteye toplu yazımı; canlı site fiyatına yazdığı için birleştirmeden önce sahibe sorulur | sırada |
 | 12 | DP11 | AS1-1 asistan işlem sözleşmesinin çekirdeği (`docs/planlar/asistan-2.md` §9) | zaten yapılmış: 0.39.0, 4 Aralık |
 | 12 | DP12 | AS1-2 vardiya haftası (toplu kart, fark, part-time maliyeti, tek Geri al) | zaten yapılmış: 0.43.0, 4 Aralık |
-| 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | yazıldı (0.103.0, göçsüz; DP5'in üstüne dizilir), inceleme bekliyor: 17 işlemde belirsizlik seçenek düğmeli tek tip soru, yazımdan sonra kodla yeniden okuma; kararlar aşağıda "DP13" |
+| 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | PR #531 (0.103.0, taban #530), bir kez bağımsız incelendi: 19 bulgunun 18'i doğrulandı ve düzeltildi (biri kısmen: DP13 (7)), biri çürütüldü; düzeltme commit'i ayrıca incelenmedi. Göç yok: 17 işlemde belirsizlik seçenek düğmeli tek tip soru, yazımdan sonra kodla yeniden okuma; kararlar aşağıda "DP13" |
 | 12 | DP-A3 | Bağlantı yanıtı Uzaktan anahtarlarını yeni adla gönderir (kasanın A3'ü); Tuzla ve Marina kasaları bir kez yeniden başlar | sahibe sorulur |
 | 13 | DP14, DP15 | L9-d: `src/lib/calc/engine.ts` ve `src/server/db/schema.ts`'i bölmek; en sona, açık PR yokken | sırada |
 | ek | HS1a | Kayıtlı şubeyi silme: önce kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır (hiçbir seçicide, listede ve kasada görünmez; para tutarları "Tümü"den düşer; istenince geri alınır). Faturası ya da kapanmış ayda kaydı olan şube taşınmaz | yayında (#522 #528 ile girdi, 0.99.0, göç 0139) |
@@ -163,15 +163,21 @@ her biri sonradan değiştirilebilir):
   geçmişi aynı dosyaya dokunan PN09'a (K-10b) bırakıldı. Kasa farkı toleransı (1 ana birim) iki depoda SHA'yla sabit hesap
   sözleşmesinde "1 TL" diye yazılı: iki depo aynı gün birlikte değiştirilmeden yapılmaz, sahipte kalır.
 - **Ürün kararları (17 Aralık 2026, sahibin 16 Aralık yetkisiyle; bağımsız incelemelerden sonra):**
-  - **DP13 (AS1-3):** (1) Hafta sınırı ve aylık tekrar sorusu asistanın çözdüğü tarihe değil kullanıcının son üç mesajına
-    bakar (model "cuma"yı tarihe çevirip gönderiyor, belirsizlik orada görünmez); yalnız iki hafta da olabilirken sorulur,
-    sorulmuş soru yinelenmez, sesli kanalda yoktur (konuşmayı vermiyor). (2) "Şu aydan itibaren mi, yalnız bu ay mı": bugün ay
-    bazlı ayar değiştiren işlem yok; soru her ay ödenen işin (kira, maaş, SGK, aidat, abonelik) hatırlatıcısına uygulandı,
+  - **DP13 (AS1-3):** (1) Hafta sınırı ve aylık tekrar sorusu asistanın çözdüğü tarihe değil kullanıcının sözüne bakar (model
+    "cuma"yı tarihe çevirip gönderiyor, belirsizlik orada görünmez). İncelemeden sonra kural sadeleşti: kart tarihi gösterip onay
+    istediği için şüphede sorulmaz, kart açılır; yalnız söz gerçekten iki güne uyuyorsa ve konu başına bir kez sorulur (konu:
+    isteği söyleyen mesaj, asistanın sorusuna yanıtlar ve düzeltmeler). Sesli kanalda yoktur (konuşmayı vermiyor).
+    (2) "Şu aydan itibaren mi, yalnız bu ay mı": bugün ay bazlı ayar değiştiren işlem yok; soru her ay ödenen işin (kira, maaş, SGK, aidat, abonelik) hatırlatıcısına uygulandı,
     AS1-5 ve AS1-6 aynı işlevi kullanır. (3) Doğrulama plan "yapıldı" yazıldıktan sonra çalışır ve 8 saniyede kesilir: okunamayan
     yazım "düştü" sayılmaz. (4) Tutmayan kartta Geri al, kartın "okunan" dediği değerden döner (yoksa "bu arada değişmiş"
     deyip reddederdi; tarayıcı denemesinde bulundu); kart çıktıktan sonra değişen değere dokunmaz. (5) Farkın ayrıntısı yalnız
     kartta, asistana "uyuşmuyor" gider (kişi başına veri kuralı). (6) `resolve` ayrı işlev yapılmadı: 17 önizleme bölünürdü,
-    davranış aynı kalırdı.
+    davranış aynı kalırdı. (7) Kısa gün adlarından "Sal", "Per" ve "Paz" tanınmaz: başka sözle karışır, yanlış soru doğururdu;
+    bu günlerde kart sorulmadan açılır. Mesajda kesin bir gün sözü varsa ("Dün gelmedi, cuma 10-18 yaz") yalın gün de sorulmaz
+    (şüphede kart). (8) Plan "yapıldı" yazılırken doğrulama "okunamadı, sürüyor" ile başlar; 12 saniye içinde okunan kart
+    "kontrol ediliyor" der ve sonucu kendisi okur, sonra "doğrulanamadı" kalır. (9) Aylık soru türü "diğer" olan hatırlatıcıda
+    sorulmaz (sözleşme imzası, görüşme); ödeme konuşmada hiç geçmiyorsa da sorulmaz. (10) Seçenek metnindeki köşeli ayraç
+    atılmadı (bulgu çürütüldü: kart başlığında eskiden beri aynı; istenirse ikisi birlikte ayrı bir sertleştirme işi).
   - **PN04:** vergi kodlu KDV satırının etiketi "KDV C %0" (kod orandan önce): önceki gün iadeleri bölümü kasanın metniyle
     bayt bayt aynı olmak zorunda ve muhasebe paketi de bu sırayı kullanıyor; aynı e-postada tek biçim.
   - **PN05:** iade kuralı ülkeden bağımsız: ileride açılacak bir Türkiye mağazasının iadeli ayında da KDV hariç ciro, kâr ve
@@ -1517,7 +1523,7 @@ Sahibin bu konudaki yetkisi §2'de ("Marina yerel ikizlerinde tam yetki"): sorma
 | 6f | TERİM-1 kasa düğmelerinin yeni adları | — | — | ✓ `src/lib/asilpos/kasa-yollari.ts` `KASA_MENU_DUGMELERI` (yeni ad, parantezde eski kasanın adı); test `tests/gorunen-adlar.test.ts` "kasa yolu sabitleri …". İsteğe bağlı küçük artık (para yok): iki kasa 0.33.x'te olduğundan "eski kasada …" ekleri (Şube › Menünün kaynağı kartı, `src/lib/menu/pos-menu.ts`) ileride sadeleşebilir; sahip istemedikçe sıraya girmez |
 | 7 | Nakit planının üç eski Vergi ayarı Ayarlar › Personel'e | — | — | **#408 birleşti, 0.56.0, 6 Ara** ✓ (Ayarlar › Personel bordrosu kartı; kapanmış sürüm 3 aylarının kilidi; Tuzla ve Marina kişileri birlikte) |
 | 8 | P6: sabit listeler ekrandan düzenlenebilsin (DEVAM › P6) | orta | medium | Göçlü; DP5, DP6, DP7 |
-| 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) | büyük | high | PEL-3b (**#409, 0.57.0** ✓) ve L9-b ölü yollar (**#406, 0.55.6** ✓) 6 Ara birleşti; AS1-1 (0.39.0) ve AS1-2 (0.43.0) 4 Aralık'ta yapılmıştı; AS1-3: DP13 (0.103.0, inceleme bekliyor) |
+| 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) | büyük | high | PEL-3b (**#409, 0.57.0** ✓) ve L9-b ölü yollar (**#406, 0.55.6** ✓) 6 Ara birleşti; AS1-1 (0.39.0) ve AS1-2 (0.43.0) 4 Aralık'ta yapılmıştı; AS1-3: DP13 (PR #531, 0.103.0) |
 | 10 | ŞUBE-SABİTLE'nin siteye toplu yazımı | orta | high | DP10; canlı site fiyatına yazar, birleştirmeden önce sahibe sorulur |
 | 11 | Siteye bağlamada fiyat işleri (a) Tuzla'nın elle fiyatı, (b) kalem bölünmesinde kalan boyun fiyatı, (c) ileri tarihli satırların sessizce silinmesi | — | — | **#410 birleşti, 0.57.1, 6 Ara** ✓ (üç bağımsız inceleme; sahibin 10. ve 11. soru yanıtıyla) |
 | 11b | #410'dan kalan küçükler (üçüncü incelemenin notları; canlıda seyrek): N1 bağı kalkan M sonra iki boyuyla başka bir site kalemine bağlanırsa sitenin ileri tarihli M satırı (`source='site'`) kalır, ertesi gün kasada eski planlı fiyat satılabilir (bir sonraki tam çekme siler; birleşme satırları `source='panel'` yazılsın ya da bağ alırken ileri tarihli bütün satırlar silinip önizlemede sayılsın); N3 M'nin adı ya da boyu değişip yeni kaleme çıkıp geri dönünce şube M fiyatı tabana düşer (yeni kalem açılınca M'nin satırları taşınsın); N4 aynı anda silme ve ad değişikliğinde L iki kez çevrilebilir (`deleteProduct` işlem içindeki `delete … returning` değerini kullansın); N2 yalnız metin (sitenin kendi "tabana dön" planı için yersiz "uygulanmayacak" uyarısı). Ayrıca kapsam dışı, ana dalda da var: bağsız iki boylu üründe yalnız bir boyun adı değişince o boy şube üyeliği olmayan yeni kaleme geçip kasa menüsünden düşüyor | küçük–orta | high | **#415 birleşti, 0.58.2, 6 Ara** ✓ (inceleme bulgusu da düzeldi: iki boyun adı önce M değişince L'nin şube fiyatı yeni kaleme yazılır): N1 birleşme satırı `panel` yazılır, bağ alırken ileri tarihli bütün satırlar silinir ve önizlemede sayılır; N2 sitenin aynı anda aynı fiyatlı kendi planı söylenmez; N3 yeni kaleme çıkan boyun şube fiyatları taşınır; N4 silme kalemi ve boyu `delete … returning`'den okur. Testler `tests/marina-bagla-fiyat-db.test.ts` "11b". Kapsam dışı madde (yeni kalemin şube üyeliği) duruyor: DP3. **#415 incelemesinin kalan bulgusu #417 ile kapandı (0.58.3, 7 Ara)** ✓. **#417'den kapsam dışı kalan (M'nin fiyatı L yuvasında M sütunundan okunuyordu) #423 ile kapandı (0.60.2, 7 Ara)** ✓. Para; bağımsız inceleme. `src/server/menu/sale-items.ts`, `src/server/actions/products.ts`. Eski bölünmüş tek L'li kalemler için tek seferlik göç sahibin kararında (§5 soru 13) |

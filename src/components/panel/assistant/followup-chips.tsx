@@ -1,6 +1,6 @@
 import { CornerDownRight } from "lucide-react";
 
-import type { Question } from "@/lib/assistant/question";
+import { freeAnswerText, type Question } from "@/lib/assistant/question";
 
 /** Dokununca soru ya da yanıt olarak giden düğmeler. Yazı React metnidir (HTML yok); dokunma alanı telefonda 44 px */
 function Chips({ items, onPick, disabled, label, component }: { items: readonly { label: string; value: string }[]; onPick: (q: string) => void; disabled?: boolean; label: string; component: string }) {
@@ -39,10 +39,11 @@ export function FollowupChips({ items, onPick, disabled }: { items: readonly str
  */
 export function QuestionChips({ question, onPick, disabled }: { question: Question; onPick: (q: string) => void; disabled?: boolean }) {
   if (!question.options.length) return null;
+  const free = freeAnswerText(question);
   return (
     <>
       <Chips items={question.options} onPick={onPick} disabled={disabled} label={question.text} component="question" />
-      {question.free ? <p className="text-[12.5px] leading-5 text-ink-mute max-lg:text-[14px] max-lg:leading-6">Aradığınız burada yoksa adını yazın.</p> : null}
+      {free ? <p className="text-[12.5px] leading-5 text-ink-mute max-lg:text-[14px] max-lg:leading-6">{free}</p> : null}
     </>
   );
 }

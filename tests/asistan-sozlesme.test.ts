@@ -135,7 +135,8 @@ test("sözleşme: her işlemin doğrulaması var (AS1-3); doğrulama yalnız oku
   for (const bad of [/@\/server\/actions/, /from "\.\/(apply|confirm|contract|store)"/, /\.(insert|update|delete|transaction|execute)\(/]) assert.doesNotMatch(code, bad);
   // Önce "yapıldı" yazılır, sonra okunur: okunamayan doğrulama yazımı düşmüş göstermez
   const confirm = read("src/server/assistant-ops/confirm.ts");
-  const done = confirm.indexOf('await finishPlan(id, "done", { message: r.message }, undo);');
+  // Doğrulama "okunamadı, sürüyor" ile başlar: yarıda kesilirse düz "yapıldı" görünmez
+  const done = confirm.indexOf('await finishPlan(id, "done", { message: r.message, verify: { state: "unread", running: true } }, undo);');
   assert.ok(done > 0 && confirm.indexOf("await verifyDone(row, parts, r, undo !== null)", done) > done);
   const body = confirm.slice(confirm.indexOf("async function verifyDone"), confirm.indexOf("/** Plan zaten işlenmiş"));
   assert.doesNotMatch(body, /finishPlan|throw /);

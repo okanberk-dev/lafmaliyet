@@ -85,27 +85,50 @@ export type OpStatus = "pending" | "running" | "done" | "failed" | "unknown" | "
 
 /**
  * Yazımdan sonra kodla yeniden okumanın sonucu (assistant_ops.result.verify; docs/ASISTAN-ISLEMLER.md › Doğrulama): beklenen
- * kayıt yerinde (`match`), farklı (`mismatch`; `diffs` okunan ve beklenen) ya da okunamadı (`unread`). Üçünde de iş
- * yapılmıştır: okuma başarısız oldu diye yazım "yapılamadı" sayılmaz
+ * kayıt yerinde (`match`), farklı (`mismatch`; `diffs` okunan ve beklenen) ya da okunamadı (`unread`). Hepsinde iş
+ * yapılmıştır: okuma başarısız oldu diye yazım "yapılamadı" sayılmaz. Plan "yapıldı" olurken doğrulama `unread` ve
+ * `running` ile başlar: yarıda kesilirse "doğrulanamadı" kalır, süresi içinde okunursa `checking` gösterilir (saklanmaz)
  */
-export type OpVerify = { state: "match" } | { state: "mismatch"; diffs: string[] } | { state: "unread" };
-/** Kartın taşıdığı hâli: yalnız tutmayan ve okunamayan (tutunca kart bugünküyle aynı) */
+export type OpVerify = { state: "match" } | { state: "mismatch"; diffs: string[] } | { state: "unread"; running?: true } | { state: "checking" };
+/** Kartın taşıdığı hâli: yalnız tutmayan, okunamayan ve süren (tutunca kart bugünküyle aynı) */
 export type OpVerifyState = Exclude<OpVerify["state"], "match">;
 
-export const isVerifyState = (v: unknown): v is OpVerifyState => v === "mismatch" || v === "unread";
+export const isVerifyState = (v: unknown): v is OpVerifyState => v === "mismatch" || v === "unread" || v === "checking";
 
 /** Geçmiş satırında durum adının yerine (asistan bilsin) */
-export const OP_VERIFY_LABEL: Record<OpVerifyState, string> = { mismatch: "yapıldı ama beklenenle uyuşmuyor", unread: "yapıldı, doğrulanamadı" };
+export const OP_VERIFY_LABEL: Record<OpVerifyState, string> = { mismatch: "yapıldı ama beklenenle uyuşmuyor", unread: "yapıldı, doğrulanamadı", checking: "yapıldı, kontrol ediliyor" };
 /** Sonuç kartının başlığı ("Yapıldı"nın yerine); farkı altındaki ileti söyler */
-export const OP_VERIFY_TITLE: Record<OpVerifyState, string> = { mismatch: "Yapıldı, kontrol edin", unread: "Yapıldı, doğrulanamadı" };
+export const OP_VERIFY_TITLE: Record<OpVerifyState, string> = { mismatch: "Yapıldı, kontrol edin", unread: "Yapıldı, doğrulanamadı", checking: "Yapıldı, kontrol ediliyor" };
+
+/** Kartın Geri al'ı: düğme duruyor (true), bu işlemde yok (false) ya da süresi geçti ("late") */
+export type OpUndoState = boolean | "late";
+const UNDO_OPEN = "Geri al'a basın ya da ilgili ekranda bakın.";
+const UNDO_LATE = "Geri alma süresi geçti; ilgili ekranda bakın.";
+const UNDO_NONE = "İlgili ekranda bakın; düzeltmenin yolu yukarıda, “Geri alma” satırında.";
+
+/** Doğrulamanın söylediği; tuttuysa boş */
+function verifyNote(verify: OpVerify, undo: OpUndoState): string {
+  if (verify.state === "match") return "";
+  if (verify.state === "checking") return "Yazılan yeniden okunuyor, sonucu birazdan burada yazar.";
+  if (verify.state === "unread") return "Yazılan yeniden okunamadı, doğrulanamadı: ilgili ekranda bakın.";
+  return `beklenenle uyuşmuyor: ${verify.diffs.join("; ")}. ${undo === "late" ? UNDO_LATE : undo ? UNDO_OPEN : UNDO_NONE}`;
+}
 
 /** Sonuç iletisi: tuttuysa işlemin kendi iletisi (değişmez); tutmadıysa fark ve ne yapılacağı; okunamadıysa ileti ve uyarı */
-export function verifiedMessage(message: string, verify: OpVerify, canUndo: boolean): string {
-  if (verify.state === "match") return message;
-  if (verify.state === "unread") return `${message} Yazılan yeniden okunamadı, doğrulanamadı: ilgili ekranda bakın.`;
-  const next = canUndo ? "Geri al'a basın ya da ilgili ekranda bakın." : "İlgili ekranda bakın; düzeltmenin yolu yukarıda, “Geri alma” satırında.";
-  return `Yapıldı ama beklenenle uyuşmuyor: ${verify.diffs.join("; ")}. ${next}`;
+export function verifiedMessage(message: string, verify: OpVerify, canUndo: OpUndoState): string {
+  const note = verifyNote(verify, canUndo);
+  return verify.state === "mismatch" ? `Yapıldı ama ${note}` : note ? `${message} ${note}` : message;
 }
+
+/** Yapılmış karta yeniden dokunulunca: ilk yanıt ulaşmamış olabilir, fark burada da söylenir (Geri al görülmeden basılmasın) */
+export function repeatMessage(message: string, verify: OpVerify | undefined, canUndo: OpUndoState): string {
+  const note = verify ? verifyNote(verify, canUndo) : "";
+  return note ? `${message} ${verify!.state === "mismatch" ? "Yazılan " : ""}${note}` : message;
+}
+
+/** Ekrandaki ileti: kart açıkken Geri al'ın süresi geçtiyse artık olmayan düğmeye yönlendirmez */
+export const shownMessage = (s: Pick<OpCardState, "status" | "message" | "verify">, canUndo: boolean): string | undefined =>
+  s.status === "done" && s.verify === "mismatch" && !canUndo ? s.message?.replace(UNDO_OPEN, UNDO_LATE) : s.message;
 
 /**
  * Onay, vazgeç ve geri al eylemlerinin yanıtı. `refused`: hiçbir şey yapılmadı ve plan değişmedi (başkasının kartı,
@@ -117,7 +140,7 @@ export interface OpOutcome {
   message: string;
   /** Geri al bu ana kadar (ISO); geri alınamıyorsa null */
   undoUntil: string | null;
-  /** Yalnız `done`'da, doğrulama tutmadıysa ya da okunamadıysa (tuttuysa alan yok) */
+  /** Yalnız `done`'da, doğrulama tutmadıysa ya da okunamadıysa (tuttuysa alan yok; `checking` yalnız `current`'ta) */
   verify?: OpVerifyState;
   /** Yalnız `refused`'ta, plan bulunduysa: planın şimdiki durumu ve (yapılmışsa) geri al süresi */
   current?: { status: OpStatus; undoUntil: string | null; verify?: OpVerifyState };
@@ -129,7 +152,7 @@ export interface OpCardState {
   status: OpStatus;
   message?: string;
   undoUntil?: string | null;
-  /** Yapıldı ama doğrulama tutmadı ya da okunamadı: kart uyarı tonunda, tutmadıysa Geri al öne çıkar */
+  /** Yapıldı ama doğrulama tutmadı ya da okunamadı: kart uyarı tonunda, tutmadıysa Geri al öne çıkar. Sürüyorsa yeniden okunur */
   verify?: OpVerifyState;
   /** Sekmeden geri yüklenen ve işlem sürerken kalan kart: durumu sunucudan yeniden okunacak */
   recheck?: boolean;

@@ -42,6 +42,7 @@ Doğrulanan dayanaklar:
 | Sohbetin araçları (kart açar, yazmaz) | `src/server/ai/assistant/op-tools.ts`, bağlanışı `tools.ts` |
 | Önizleme: salt okur, kartı yazar, bayatlığı denetler | `src/server/assistant-ops/preview.ts` (+ `resolve.ts`) |
 | Netleştirme (§ 1.15, saf): sorunun biçimi; soruyu atan hata; hafta sınırı ve aylık tekrar denetimi | `src/lib/assistant/question.ts`; `ask.ts`; `ambiguity.ts` |
+| Son yanıtın durumu (saf): akan olaylar, Durdur, sekmeden geri yükleme, bitiş duyurusu | `src/lib/assistant/reply.ts` |
 | Seçenek düğmeleri | `src/components/panel/assistant/followup-chips.tsx` (`QuestionChips`) |
 | Doğrulama (§ 1.16): yazılanı kodla yeniden okur (salt okur) | `src/server/assistant-ops/verify.ts` |
 | Plan satırı (kart açma) | `src/server/assistant-ops/plan.ts`, `store.ts` |
@@ -261,14 +262,28 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
 | Panelde "Tümü" seçili, yazım şubeye özgü | hatırlatıcı, kasadan çıkan, harcama, zayi / ikram, mal girişi, vardiyanın dördü | etkin şubeler (hatırlatıcı ve harcamada "İşletme geneli" de) |
 | Ad birden çok kayda uyuyor | ürün, hammadde, Paraşüt kalemi, tedarikçi, fatura, hatırlatıcı, gider kategorisi, kişi, boy, birim | uyan kayıtlar; aynı adlılar ayırt edilecek bilgiyle (tarih, numara, boy, şube) |
 | Yalın gün adı iki haftaya da uyuyor ("cuma", bugün cuma; geçmiş "salı") | `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_gun_bosalt`; `hatirlatici_ekle`'de yalnız söylenen gün bugünse | "Bu hafta Salı (15 Aralık 2026)", "Gelecek hafta Salı (22 Aralık 2026)" |
-| Her ay ödenen iş (kira, maaş, SGK, aidat, abonelik) ve tekrarı söylenmemiş | `hatirlatici_ekle` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" |
+| Her ay ödenen iş (türü kira ya da maaş; ödeme türlerinde adında kira, maaş, SGK, aidat, abonelik) ve tekrarı söylenmemiş | `hatirlatici_ekle` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" |
 
-- Son iki soru **kullanıcının kendi sözünden** denetlenir (`ambiguity.ts`; konuşmanın son üç mesajı), asistanın çözdüğü tarihten
-  değil. "Bu cuma", "gelecek salı", "18 Aralık", "her ay", "yalnız bu ay" söylendiyse sorulmaz. Aynı soru sohbette sorulduysa
-  yanıt ne olursa olsun yinelenmez. Geçmiş güne yazmayan işlemde geçmiş gün aday değildir: tek aday kalırsa sorulmaz.
-  Konuşmayı vermeyen kanalda (sesli) bu iki soru yoktur.
+- Son iki soru **kullanıcının kendi sözünden** denetlenir (`ambiguity.ts`), asistanın çözdüğü tarihten değil. Kart tarihi ve
+  tekrarı zaten gösterir ve onay ister; bu yüzden **şüphede sorulmaz, kart açılır**. Kurallar (örneklerin tablosu
+  `tests/asistan-netlestirme.test.ts`):
+  - Günü söyleyen en yeni mesaj belirler (son üç kullanıcı mesajı). Kesin söz sorulmaz: "bugün", "dün", "yarın", "öbür gün",
+    "18 Aralık", "ayın 25'i", "gelecek hafta", "bu cuma".
+  - "Bu / gelecek / önümüzdeki" ardından gelen bütün gün adlarına uygulanır ("gelecek pazartesi 10-18, salı 12-20").
+  - Gün yalınsa ve hafta önceki mesajda söylendiyse ("gelecek haftanın vardiyasını yazacağız"), asistanın günleri o haftadaysa
+    sorulmaz.
+  - Bir konuda bir kez sorulur: sorudan sonraki mesaj ne yazarsa yazsın yanıttır. Konu isteği söyleyen mesajla başlar; asistanın
+    sorusuna yanıt ve düzeltme ("12-20 olsun", "kirayı 13.000 yap") aynı konudur, yeni istek ("Veli'yi de cuma yaz") yeni konudur.
+    Sorunun satırını göndermeyen eski sekmede asistanın kendi soru cümlesi sayılır.
+  - Aylık tekrarda arama ödemeyi söyleyen mesajla başlar: başka konudaki "bu ay" sayılmaz, "her ay" sonraki düzeltmelerde de
+    geçerlidir. Kiracı ve kiralık kira değildir.
+  - Geçmiş güne yazmayan işlemde geçmiş gün aday değildir: tek aday kalırsa sorulmaz. Konuşmayı vermeyen kanalda (sesli) bu iki
+    soru yoktur. Kısa gün adlarından yalnız Pzt, Çar, Cum ve Cmt tanınır; Sal, Per ve Paz başka sözle karışır, onlarda kart açılır.
 - Seçenekler yalnız yöneticinin panelde gördüğü kayıtlardan gelir. Kişi başına ücret, hatırlatıcının tutarı, e-posta ve vergi
-  numarası seçeneğe yazılmaz. En çok 8 seçenek; kalanı varsa "Aradığınız burada yoksa adını yazın" (`free`).
+  numarası seçeneğe yazılmaz. En çok 8 seçenek; kalanı varsa "Aradığınız burada yoksa adını yazın" (`free`);
+  faturada numara, tarih ya da tutar istenir ve seçenekler eskiden yeniyedir.
+- Ekran okuyucu yanıt bitince soruyu ve "Seçenekler yanıtın altında"yı okur. Olayların yanıta işlenmesi saf işlevdedir
+  (`src/lib/assistant/reply.ts`): hata düğmeleri kaldırır, kart açılınca soru kalkar, sekmeden dönen soru düğmeleriyle gelir.
 - Ayırt edilemeyen iki fatura (aynı gün, numara, tutar) soruya döndürülmez: asistan Faturalar ekranını gösterir.
 - Sorunun kendisi sonraki isteğin geçmişine "[Seçenekli soru: …]" satırıyla gider; cihazdaki sohbet geçmişine yazılmaz.
 - Bugün ay bazlı bir ayarı değiştiren işlem yok; AS1-5 ve AS1-6'nınkiler aynı soruyu (`monthAmbiguity`) kullanır.
@@ -283,14 +298,20 @@ kaydı kodla yeniden okur (model çağrısı ve yazım yok) ve kartın gösterdi
 | `match` | Bugünküyle aynı (yanıtta ek alan da yok) |
 | `mismatch` (`diffs`) | "Yapıldı, kontrol edin", uyarı renginde: "Yapıldı ama beklenenle uyuşmuyor: Paket fiyatı: okunan 4,80 ₺, beklenen 48,00 ₺." Geri al varsa ana düğme olur; yoksa ekrandaki yol gösterilir |
 | `unread` | "Yapıldı, doğrulanamadı": okuma düştü ya da 8 saniyede bitmedi. Yazım yapılmıştır; plan `failed` ya da `unknown` olmaz |
+| `checking` (saklanmaz) | "Yapıldı, kontrol ediliyor": doğrulama sürerken okunan kart; kart sonucu kendisi yeniden okur |
 
+- Plan `done` yazılırken doğrulama `unread` ve `running` ile başlar, gerçek sonuç üstüne yazılır: yarıda kesilen ya da yazılamayan
+  doğrulama düz "Yapıldı" görünmez. Süresi içinde (12 saniye) okunursa `checking`, sonra `unread` gösterilir.
+- İlk yanıt ulaşmadıysa ikinci dokunuş da farkı söyler ("Bu kart zaten yapıldı; … Yazılan beklenenle uyuşmuyor: …"). Geri al'ın
+  süresi geçtiyse metin ona yönlendirmez ("Geri alma süresi geçti; ilgili ekranda bakın").
 - **Geri al tutmayan kartta da çalışır:** geri alma "değer hâlâ bizim yazdığımız mı" diye bakar; tutmayan yazımda bu denetim
   hep düşerdi. Bu yüzden fark varken geri alma görüntüsü okunan değerle yenilenir (`OpVerifier`'ın `undo`'su). Kart o değeri
   gösterdiği için kullanıcı bilerek geri alır; kart çıktıktan sonra değişen değere yine dokunulmaz.
 - Farkın kendisi (tutar, kişi, saat) yalnız kartta görünür; asistana "yapıldı ama beklenenle uyuşmuyor" ya da "yapıldı,
   doğrulanamadı" gider.
 - Bilerek karşılaştırılmayanlar: tedarikçinin hesabındaki parayla kapanan faturanın ödeme günü ve şekli (ödemeninkidir),
-  hatırlatıcının yeni döneminin tutarı (eylem hesaplar). Site ürünü yazdı ama yanıtı okunamadıysa "doğrulanamadı" denir.
+  hatırlatıcının yeni döneminin tutarı (eylem hesaplar). Fişli kasadan çıkanda giderin günü fişin günüyle karşılaştırılır (yazımın
+  kuralı: fiş en çok 3 gün önceyse). Site ürünü yazdı ama yanıtı okunamadıysa "doğrulanamadı" denir.
 
 ---
 

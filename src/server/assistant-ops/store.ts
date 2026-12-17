@@ -49,7 +49,7 @@ export async function getPlan(id: string, userId: number): Promise<OpRow | null>
 }
 
 /** Çalışan planı kapatır (yalnız "running" iken) */
-export async function finishPlan(id: string, status: Extract<OpStatus, "done" | "failed" | "unknown">, result: { message: string }, undo: unknown = null): Promise<void> {
+export async function finishPlan(id: string, status: Extract<OpStatus, "done" | "failed" | "unknown">, result: { message: string; verify?: OpVerify }, undo: unknown = null): Promise<void> {
   await getDb()
     .update(s.assistantOps)
     .set({ status, result, undo: undo ?? null, doneAt: new Date() })

@@ -6,6 +6,7 @@ import type { OpName } from "@/lib/assistant/op-specs";
 import { dateTR, num, tl } from "@/lib/format";
 import { cleanName } from "@/lib/mcp/answers/common";
 import { ANA_PARA_BICIMI, subeninParasi } from "@/lib/para";
+import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { dayLong, formatShiftCell, weekDays } from "@/lib/vardiya";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -153,7 +154,7 @@ const productPriceChange: OpVerifier<{ productId: number; price: number }, unkno
 
 // ---------------------------------------------------------------- Kasadan çıkan, harcama
 
-type CashOutArgs = { branchId: string; date: string; kind: "harcama" | "teslim"; amount: number; store: string | null; description: string | null; docType: string; categoryId: number | null; toExpenses: boolean; receipt?: { photoId: number } | null };
+type CashOutArgs = { branchId: string; date: string; kind: "harcama" | "teslim"; amount: number; store: string | null; description: string | null; docType: string; categoryId: number | null; toExpenses: boolean; receipt?: { photoId: number; receiptDate: string | null } | null };
 
 const cashOutAdd: OpVerifier<CashOutArgs, unknown> = async (args, _before, ctx) => {
   const [r] = ctx.made ? await db().select().from(s.cashOuts).where(eq(s.cashOuts.id, ctx.made)).limit(1) : [];
@@ -172,7 +173,12 @@ const cashOutAdd: OpVerifier<CashOutArgs, unknown> = async (args, _before, ctx) 
     ...same("Fiş fotoğrafı", r.photoId === (args.receipt?.photoId ?? null)),
     ...(args.toExpenses
       ? gider
-        ? [...same("Gider kategorisi", gider.categoryId === args.categoryId), ...diff("Giderin tutarı", tutar(gider.amount), tutar(args.amount), near(gider.amount, args.amount)), ...day("Giderin günü", gider.date, args.date)]
+        ? [
+            ...same("Gider kategorisi", gider.categoryId === args.categoryId),
+            ...diff("Giderin tutarı", tutar(gider.amount), tutar(args.amount), near(gider.amount, args.amount)),
+            // Kasa satırı kasanın gününe, gider fişin gününe yazılır (fiş en çok 3 gün önceyse; cash-outs/write.ts)
+            ...day("Giderin günü", gider.date, expenseDateFor(args.date, args.receipt?.receiptDate ?? null)),
+          ]
         : missing("Aylık harcamalar'daki gider kaydı")
       : gider
         ? ["Aylık harcamalar'a da yazılmış"]

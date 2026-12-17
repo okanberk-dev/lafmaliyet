@@ -9,13 +9,14 @@ import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { gezinmeHedefi, type SesliSekme } from "@/lib/asistan-ses/istemci";
 import { useMediaQuery } from "@/components/ui/use-media";
 import type { OpCardState } from "@/lib/assistant/ops";
-import { restoreFollowups, splitFollowups } from "@/lib/assistant/followups";
+import { splitFollowups } from "@/lib/assistant/followups";
 import { fromStored, loadHistory, newConversationId, removeConversation, saveHistory, upsertConversation, type Conversation, type KeyValueStore } from "@/lib/assistant/history";
 import { markdownToPlain } from "@/lib/assistant/markdown";
 import { pageFromLocation, suggestionsFor } from "@/lib/assistant/page-context";
-import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, restoreCards, type AssistantDone, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
-import { restoreQuestion } from "@/lib/assistant/question";
+import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
+import type { Question } from "@/lib/assistant/question";
 import { RECEIPT_DEFAULT_MESSAGE, receiptChipText } from "@/lib/assistant/receipt";
+import { answerAnnouncement, failReply, onReplyEvent, restoreMessages, stopReply } from "@/lib/assistant/reply";
 import { businessDate } from "@/lib/cash-report";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
@@ -83,13 +84,6 @@ const SesliAsistan = dynamic(() => import("./sesli-asistan").then((m) => m.Sesli
 /** Sekmede en çok bu kadar mesaj saklanır (sunucuya yalnız son 20'si gider) */
 const KEEP = 40;
 
-const DONE_NOTE: Partial<Record<AssistantDone, string>> = {
-  limit: "Araç ya da süre sınırına ulaşıldı; yanıt eldeki bilgiyle.",
-  deadline: "Süre doldu; yanıt yarıda kesildi. Soruyu daraltıp yeniden sorun.",
-  max_tokens: "Yanıt uzun olduğu için kesildi.",
-  aborted: "Durduruldu.",
-};
-
 interface Gate {
   state: "on" | "nokey" | "off" | "cap";
   left: number;
@@ -103,28 +97,7 @@ function loadMessages(userId: number): ChatMessage[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.sessionStorage.getItem(storageKey(userId));
-    const v = raw ? (JSON.parse(raw) as unknown) : null;
-    if (!Array.isArray(v)) return [];
-    return v
-      .filter((m): m is ChatMessage => !!m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string")
-      .map((m) => {
-        const cards = m.role === "assistant" ? restoreCards(m.cards) : undefined;
-        const followups = m.role === "assistant" ? restoreFollowups(m.followups) : undefined;
-        const question = m.role === "assistant" ? restoreQuestion(m.question) : undefined;
-        // Takip bloğu yarım kalmış bir metin (sayfa akış sürerken yenilendi) bloksuz geri gelir
-        const text = m.role === "assistant" ? splitFollowups(m.text).body : m.text;
-        return {
-          role: m.role,
-          text,
-          ...(m.role === "user" && m.deep === true ? { deep: true } : {}),
-          ...(m.role === "user" && typeof m.photoId === "number" && Number.isInteger(m.photoId) && m.photoId > 0 ? { photoId: m.photoId } : {}),
-          ...(m.failed ? { failed: true } : {}),
-          ...(typeof m.note === "string" ? { note: m.note } : {}),
-          ...(cards ? { cards } : {}),
-          ...(followups ? { followups } : {}),
-          ...(question ? { question } : {}),
-        };
-      });
+    return restoreMessages(raw ? JSON.parse(raw) : null);
   } catch {
     return [];
   }
@@ -161,18 +134,6 @@ function localStore(): KeyValueStore | null {
 
 /** Günün sınırı dolunca kapının metni (sunucudaki aiErrorText("cap", …, "asistan") ile aynı) */
 const capText = (cap: number) => `Bugünkü soru sınırı doldu (${cap || ASSISTANT_DAILY_CAP}); yarın yeniden açılır.`;
-
-/** Ekran okuyucu için bitiş duyurusu: yanıtın ilk cümlesi (markdown işaretleri atılarak, en çok 160 harf) */
-function answerAnnouncement(text: string): string {
-  const plain = text
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*_`#>|]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!plain) return "Yanıt hazır";
-  const first = (plain.match(/^.+?[.!?…](?=\s|$)/)?.[0] ?? plain).slice(0, 160);
-  return `Yanıt hazır: ${first}`;
-}
 
 export function PanelAssistant({ userId, branch, sesli = null }: { userId: number; branch?: string; sesli?: SesliSekme | null }) {
   const open = useAssistantOpen();
@@ -441,46 +402,32 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
     let ended = false;
     const fail = (message: string, keepText = true) => {
       ended = true;
-      patchLast((m) => {
-        const body = keepText ? splitFollowups(m.text).body : "";
-        // Hatayla biten tur sonraki isteğe gitmez: seçeneği dokununca asistan neyin sorulduğunu bilmezdi, düğmeler kalkar
-        return { ...m, text: body, failed: !keepText || !body.trim(), note: message, question: undefined };
-      });
+      patchLast((m) => failReply(m, message, keepText));
       setAnnounce(message);
     };
     lastText.current = "";
+    /** Yanıttaki seçenekli soru (duyuru için; kart açılınca kalkar) */
+    let asked: Question | undefined;
     const handle = (e: AssistantEvent) => {
-      if (e.type === "text") {
-        lastText.current += e.text;
-        patchLast((m) => ({ ...m, text: m.text + e.text }));
-      }
+      // Yanıtın kendisi: src/lib/assistant/reply.ts (araç adı yalnız durum satırı)
+      if (e.type !== "tool") patchLast((m) => onReplyEvent(m, e));
+      if (e.type === "text") lastText.current += e.text;
       else if (e.type === "tool") setTool(e.label);
       else if (e.type === "card") {
-        // Kart açıldıysa aynı yanıttaki soru yanıtlanmış demektir
-        patchLast((m) => ({ ...m, cards: [...(m.cards ?? []), { card: e.card, status: "pending" }], question: undefined }));
+        asked = undefined;
         setAnnounce("Onay kartı hazır: kontrol edip Onayla'ya basın");
       }
-      else if (e.type === "question") patchLast((m) => ({ ...m, question: e.question }));
+      else if (e.type === "question") asked = e.question;
       else if (e.type === "done") {
         ended = true;
         setTool(null);
-        const note = DONE_NOTE[e.reason];
-        // Takip önerileri yanıttan ayrılır: metin bloksuz kalır (geçmişe de böyle gider), sorular çip olur
         const split = splitFollowups(lastText.current);
-        patchLast((m) => ({
-          ...m,
-          // Seçenekli soruda metin gelmediyse sorunun kendisi yazılır; seçenek düğmeleri varken takip önerisi gösterilmez
-          text: split.body.trim() ? split.body : (m.question?.text ?? split.body),
-          ...(split.followups.length && !m.question?.options.length ? { followups: split.followups } : {}),
-          ...(note ? { note } : {}),
-          ...(split.body.trim() || m.cards?.length || m.question ? {} : { failed: true, note: note ?? "Yanıt boş geldi." }),
-        }));
         if (e.left !== null) setGate((g) => (g ? { ...g, left: e.left!, ...(e.left! <= 0 ? { state: "cap", message: capText(g.cap) } : {}) } : g));
-        setAnnounce(answerAnnouncement(split.body));
+        setAnnounce(answerAnnouncement(split.body, asked));
       } else if (e.type === "error") {
+        ended = true;
         setTool(null);
-        // Ret: yarım gelen metin atılır (yanıtın yerine yalnız açıklama)
-        fail(e.message, e.code !== "refusal");
+        setAnnounce(e.message);
         if (typeof e.left === "number") setGate((g) => (g ? { ...g, left: e.left! } : g));
       }
     };
@@ -522,11 +469,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
       if (!ended) fail("Bağlantı yarıda kesildi. Yeniden deneyin.");
     } catch (e) {
       if (controller.signal.aborted) {
-        if (!ended)
-          patchLast((m) => {
-            const body = splitFollowups(m.text).body;
-            return { ...m, text: body, note: DONE_NOTE.aborted, ...(body.trim() ? {} : { failed: true, question: undefined }) };
-          });
+        if (!ended) patchLast(stopReply);
         setAnnounce("Durduruldu");
       } else fail(e instanceof Error && e.name === "TypeError" ? "Asistana ulaşılamadı. İnterneti kontrol edip yeniden deneyin." : "Yanıt alınamadı. Yeniden deneyin.");
     } finally {

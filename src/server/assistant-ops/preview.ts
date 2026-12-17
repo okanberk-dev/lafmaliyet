@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
@@ -15,7 +15,7 @@ import { branchPriceTargets, branchSlotFacts, effectiveFromText, OPTION_MENU_ITE
 import { genitive } from "@/lib/recipe-change";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
-import { monthAmbiguity, weekAmbiguity } from "@/lib/assistant/ambiguity";
+import { monthAmbiguity, paidMonthly, weekAmbiguity } from "@/lib/assistant/ambiguity";
 import { ask, option, question, QuestionError } from "@/lib/assistant/ask";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
@@ -299,16 +299,13 @@ const reminderArgs = z.object({
 });
 const reminderBefore = z.object({ maxId: z.number().int() });
 
-/** Doğası gereği her ay ödenen iş: kira ve maaş türü, adında SGK, aidat ya da abonelik geçen */
-const monthlyByNature = (r: { tur: string; baslik: string }) => r.tur === "kira" || r.tur === "maas" || /\b(kira|maas|sgk|aidat|abonelik)/.test(foldName(r.baslik));
-
 const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, z.output<typeof reminderBefore>> = {
   args: reminderArgs,
   before: reminderBefore,
   async preview(input, ctx) {
     askWeek(ctx, [input.ilkTarih], false);
     // Aylık ödemenin hatırlatıcısı: kullanıcı tekrarı söylemediyse "her ay mı, yalnız bu ay mı" sorulur (asistan seçmez)
-    if ((input.tekrar === "none" || input.tekrar === "monthly") && monthlyByNature(input)) {
+    if ((input.tekrar === "none" || input.tekrar === "monthly") && paidMonthly(input.tur, input.baslik)) {
       ask(monthAmbiguity({ turns: ctx.turns, month: monthOf(input.ilkTarih) }), (options) => `Kullanıcı ödemenin tekrarını söylemedi. Kullanıcıya sor: ${options}; kendin seçme.`);
     }
     const b = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:hatirlatici_ekle");
@@ -500,7 +497,9 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       })
       // para-kapsamı: faturanın şubesi yabancı para birimli şube olamaz (P3, src/lib/invoice-branch.ts); ödenmemiş faturalar Türk lirasıdır
       .from(s.invoices)
-      .where(eq(s.invoices.unpaid, true));
+      .where(eq(s.invoices.unpaid, true))
+      // Seçenekler eskiden yeniye: sekizden çoksa en eski ödenmemişler düğme olur
+      .orderBy(asc(s.invoices.date), asc(s.invoices.id));
     const q = foldName(input.tedarikci);
     const bySupplier = rows.filter((r) => foldName(r.supplier) === q);
     let hits = bySupplier.length ? bySupplier : rows.filter((r) => foldName(r.supplier).includes(q));

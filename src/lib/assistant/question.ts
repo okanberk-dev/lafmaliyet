@@ -50,6 +50,10 @@ export function isQuestion(v: unknown): v is Question {
 export const restoreQuestion = (v: unknown): Question | undefined =>
   isQuestion(v) ? { field: v.field, text: v.text, options: v.options.map((o) => ({ label: o.label, value: o.value })), ...(v.free ? { free: true } : {}) } : undefined;
 
+/** Düğmelerin altındaki söz: yanıt seçeneklerle sınırlı değilse ne yazılacağı. Faturayı tedarikçinin adı ayırmaz */
+export const freeAnswerText = (q: Pick<Question, "field" | "free">): string | null =>
+  q.free ? `Aradığınız burada yoksa ${q.field === "fatura" ? "numarasını, tarihini ya da tutarını" : "adını"} yazın.` : null;
+
 /** Geçmişte sorunun satırı bununla başlar (sunucu "bu daha önce soruldu mu"yu buradan anlar) */
 export const QUESTION_MARK = "[Seçenekli soru:";
 
