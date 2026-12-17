@@ -24,8 +24,8 @@ export function urunBaglanir(sube: { currency?: string | null } | null | undefin
  * Yabancı para birimli şubenin satırını elle bağlayan eylemin ret metni (ekranı P3'te kapalı; bu sunucu kapısı; yalnız
  * yabancı şubenin satırında görünür, yabanciSatirReddi). Mağaza satırı kasanın perakende kimliğiyle şubenin kataloğuna
  * bağlanır (KP-20b), panelin Türkiye ürününe elle bağlanmaz:
- * "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere elle bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır."
+ * "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır."
  */
 export function yabanciSatirMetni(sube: Pick<BranchRow, "name"> & { currency?: string | null }): string {
-  return `${sube.name} başka para birimiyle (${sube.currency ?? "bilinmeyen"}) çalışıyor; satışları paneldeki ürünlere elle bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır.`;
+  return `${sube.name} başka para birimiyle (${sube.currency ?? "bilinmeyen"}) çalışıyor; satışları paneldeki ürünlere bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır.`;
 }
