@@ -25,6 +25,9 @@
 //   (hatayla ya da başarıyla) sonucu postgres.js'e hiç dönmez, ROLLBACK da COMMIT de yazılmaz (sunucu kopan bağlantının
 //   işlemini zaten geri aldı). İşlem yeniden denenmez: hata çağırana gider, gövde dışarıya yazmış olabilir (Paraşüt
 //   belirtecinin yenilenmesi işlemin içindedir, refresh_token tek kullanımlık).
+// - Her gönderilen sorgunun (yeniden denemesi dahil) ve her işlemin sözü gönderildiği anda `izle`'ye verilir: createDb
+//   onu isteğin ömrüne ekler (canli-tut.ts), işlev boştaki bağlantılar kapanmadan askıya alınmaz. Yeniden deneme artık
+//   yedektir; denemenin süresi (DenemeSuresi) onRetry'ye gider, günlük askıdan mı Neon'un uyanışından mı düştüğünü ayırır.
 // "server-only" yok: komut satırı betikleri (migrate, yedek) ve testler de kullanır. Testler: tests/veritabani-baglanti.test.ts,
 // gerçek postgres.js ve sahte Neon'la tests/veritabani-baglanti-db.test.ts.
 
@@ -48,6 +51,37 @@ export function connectionErrorCode(e: unknown): string | null {
     if (isAuthTimeout(err)) return AUTH_TIMEOUT;
   }
   return null;
+}
+
+/**
+ * Hatanın günlüğe sığan özeti (src/server/para.ts): bağlantı hatasının kodu, sebep zincirindeki digest (Next'in
+ * HANGING_PROMISE_REJECTION'ı gibi) ve en içteki sebebin adı, kodu ve mesajının ilk satırı; "; " ile birleşir. Hiç
+ * fırlatmaz (Error olmayan girdide de)
+ */
+export function hataOzeti(e: unknown): string {
+  try {
+    const parcalar: string[] = [];
+    const kod = connectionErrorCode(e);
+    if (kod) parcalar.push(kod);
+    let icteki: unknown = e;
+    for (let cur: unknown = e, depth = 0; cur && typeof cur === "object" && depth < 5; cur = (cur as { cause?: unknown }).cause, depth++) {
+      icteki = cur;
+      const digest = (cur as { digest?: unknown }).digest;
+      if (typeof digest === "string" && digest) parcalar.push(`digest ${digest.slice(0, 60)}`);
+    }
+    if (icteki && typeof icteki === "object") {
+      const err = icteki as { name?: unknown; code?: unknown; message?: unknown };
+      const ad = typeof err.name === "string" && err.name ? err.name : "Error";
+      const ekKod = err.code !== undefined && err.code !== null && String(err.code) !== kod ? ` [${String(err.code)}]` : "";
+      const ileti = (typeof err.message === "string" ? err.message : "").split("\n")[0].slice(0, 160);
+      parcalar.push(`${ad}${ekKod}: ${ileti}`);
+    } else {
+      parcalar.push(String(icteki).split("\n")[0].slice(0, 160));
+    }
+    return parcalar.join("; ");
+  } catch {
+    return "özet çıkarılamadı";
+  }
 }
 
 /**
@@ -81,11 +115,24 @@ export interface RetryClient {
   begin?(...args: never[]): unknown;
 }
 
+/** Düşen denemenin süresi (onRetry'nin üçüncü bağımsız değişkeni) */
+export interface DenemeSuresi {
+  /** Düşen denemenin başından beri geçen süre, performance.now() ile (ms); askıda geçen süre de içindedir */
+  denemeMs: number;
+  /** Sorgu isteğin ömrüne eklenmiş miydi (izle true döndü) */
+  omur: boolean;
+}
+
 export interface RetryOptions {
   /** İkinci denemeden önce bekleme (ms) */
   delayMs?: number;
-  /** Yeniden denenen her sorgu ve işlem için (günlüğe bir satır; işlemde sorgu "begin") */
-  onRetry?: (code: string, query: string) => void;
+  /** Yeniden denenen her sorgu ve işlem için (günlüğe bir satır; işlemde sorgu "begin"); süre okumayiYinele'de yok */
+  onRetry?: (code: string, query: string, sure?: DenemeSuresi) => void;
+  /**
+   * Gönderilen her sorgunun (yeniden denemesi dahil) ve her işlemin sözü, gönderildiği anda; true dönerse isteğin
+   * ömrüne eklendi. Fırlattığı hata yok sayılır
+   */
+  izle?: (p: Promise<unknown>) => boolean | void;
 }
 
 /**
@@ -211,6 +258,20 @@ function guardBody(fn: (...a: unknown[]) => unknown, st: TxState) {
  */
 export function withConnectionRetry<C extends RetryClient>(client: C, opts: RetryOptions = {}): C {
   const delayMs = opts.delayMs ?? 150;
+  const kaydet = (p: Promise<unknown>): boolean => {
+    try {
+      return opts.izle?.(p) === true;
+    } catch {
+      return false;
+    }
+  };
+  // Süre yalnız performance.now() ile ölçülür, Date hiç okunmaz: sorgu sayfa çiziminin içinde gönderilir ve
+  // cacheComponents'ta Next, Date.now() / new Date()'i eşzamanlı G/Ç sayar (next/dist/server/node-environment-extensions/
+  // date.js › io-utils.js io()): runtime-prefetch çizimini ('prerender-runtime') yarıda keser ve günlüğe hata yazar, asıl
+  // çizimin statik / runtime aşamasını erken bitirir. Next de ölçüm için performance'ı önerir; onu yamamaz.
+  // Test: tests/veritabani-saat-okumaz.test.ts
+  const saat = () => performance.now();
+  const sure = (baslangic: number, omur: boolean): DenemeSuresi => ({ denemeMs: Math.round(performance.now() - baslangic), omur });
   function unsafe(query: string, params?: unknown[], options?: unknown) {
     let asValues = false;
     let started: Promise<unknown> | null = null;
@@ -218,17 +279,24 @@ export function withConnectionRetry<C extends RetryClient>(client: C, opts: Retr
       const q = client.unsafe(query, params, options);
       return asValues ? q.values() : q;
     };
-    const run = () =>
-      (started ??= (async () => {
+    const run = () => {
+      if (started) return started;
+      const t = saat();
+      let omur = false;
+      started = (async () => {
         try {
           return await once();
         } catch (e) {
           if (!shouldRetry(query, e)) throw e;
-          opts.onRetry?.(connectionErrorCode(e)!, query);
+          opts.onRetry?.(connectionErrorCode(e)!, query, sure(t, omur));
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           return await once();
         }
-      })());
+      })();
+      // Gönderildiği anda isteğin ömrüne: söz yeniden denemenin sonucuyla sonuçlanır
+      omur = kaydet(started);
+      return started;
+    };
     const pending = {
       values() {
         asValues = true;
@@ -250,9 +318,17 @@ export function withConnectionRetry<C extends RetryClient>(client: C, opts: Retr
    * İşlem: BEGIN bağlantı hatasıyla düşer ve gövde hiç çağrılmadıysa (bağlantı kurulamadı ya da BEGIN ölü sokete
    * yazıldı) bir kez daha açılır. Gövde çağrıldıysa hata olduğu gibi gider: gövdenin yazımı sunucuya ulaşmış ya da
    * COMMIT gönderilmiş olabilir. Her açılışta gövde korumalı istemciyle çalışır (guardBody): bağlantı gövde
-   * çalışırken kapanırsa ölü bağlantıya ne sorgu ne ROLLBACK / COMMIT gider.
+   * çalışırken kapanırsa ölü bağlantıya ne sorgu ne ROLLBACK / COMMIT gider. İşlemin sözü açıldığı anda isteğin ömrüne
+   * eklenir (izle); gövdenin sorguları işlemin içinde olduğu için ayrıca eklenmez.
    */
-  async function begin(...args: unknown[]) {
+  function begin(...args: unknown[]) {
+    const t = saat();
+    let omur = false;
+    const p = beginDene(() => sure(t, omur), args);
+    omur = kaydet(p);
+    return p;
+  }
+  async function beginDene(sureOku: () => DenemeSuresi, args: unknown[]) {
     const call = (client.begin as (...a: unknown[]) => Promise<unknown>).bind(client);
     const fn = args[args.length - 1];
     if (typeof fn !== "function") return call(...args);
@@ -276,7 +352,7 @@ export function withConnectionRetry<C extends RetryClient>(client: C, opts: Retr
     } catch (e) {
       const code = connectionErrorCode(e);
       if (entered || code === null) throw e;
-      opts.onRetry?.(code, "begin");
+      opts.onRetry?.(code, "begin", sureOku());
       await new Promise((resolve) => setTimeout(resolve, delayMs));
       return await attempt();
     }

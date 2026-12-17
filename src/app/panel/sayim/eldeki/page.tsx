@@ -30,6 +30,8 @@ import {
   moveHistory,
   moveSourceText,
   onHandValue,
+  openingAdditionConfirmText,
+  openingIncomplete,
   openingViewNote,
   PENDING_ENTRY_ACTION,
   PENDING_ENTRY_LABEL,
@@ -42,6 +44,8 @@ import {
   sealStateText,
   STOCK_LEDGER_PATH,
   STOCK_PERIOD_PATH,
+  untrackedNoticeText,
+  untrackedNoticeTitle,
   type InvoiceInfo,
   type LedgerResealState,
   type LedgerSealState,
@@ -57,7 +61,17 @@ import { loadLedgerView, type LedgerView } from "@/server/data/stok-defteri";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { lineAiPage, type LineAiPage } from "@/server/invoice-line-ai";
 
-import { AcceptInvoiceButton, PullInvoicesButton, ResealLedgerButton, SealLedgerButton, StartLedgerButton, StopLedgerButton, UndoZeroFillButton, ZeroRemainingButton } from "./ledger-actions";
+import {
+  AcceptInvoiceButton,
+  AddOpeningButton,
+  PullInvoicesButton,
+  ResealLedgerButton,
+  SealLedgerButton,
+  StartLedgerButton,
+  StopLedgerButton,
+  UndoZeroFillButton,
+  ZeroRemainingButton,
+} from "./ledger-actions";
 
 export const metadata: Metadata = { title: "Eldeki stok" };
 // Bekleyen girişler'deki "Öner" ve "Hepsini tara" bu sayfanın sunucu eylemiyle yapay zekâ çağırır (Haiku 20 sn + Opus 30 sn)
@@ -283,8 +297,8 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
         {current && opening ? (
           <>
             <InflowNotice view={view} branchId={branch.id} />
-            <OutflowNotices view={view} />
-            {!opening.complete ? (
+            <OutflowNotices view={view} branchId={branch.id} branchName={name} />
+            {openingIncomplete(opening, view.addition) ? (
               <Notice
                 tone="warn"
                 size="sm"
@@ -449,11 +463,17 @@ function LinesCard({
   thresholds: Record<number, number>;
 }) {
   const total = onHandValue(lines, { extras });
+  // Gruplar ilk görüldükleri sırayla, aynı adlı grup tek: açılışa sonradan eklenen (Açılışa ekle, yeniden mühür) satırlar sondadır
   const groups: { name: string; lines: OnHandLine[] }[] = [];
+  const byName = new Map<string, OnHandLine[]>();
   for (const l of lines) {
-    const g = groups.at(-1);
-    if (g && g.name === l.group) g.lines.push(l);
-    else groups.push({ name: l.group, lines: [l] });
+    const g = byName.get(l.group);
+    if (g) g.push(l);
+    else {
+      const fresh = [l];
+      byName.set(l.group, fresh);
+      groups.push({ name: l.group, lines: fresh });
+    }
   }
   return (
     <Card>
@@ -651,12 +671,16 @@ function RecipelessCard({ lines }: { lines: RecipelessLine[] }) {
 
 /**
  * Çıkışların uyarıları: gün sonu gelmeyen günler (o günlerin satışı düşmedi), başlangıç sayımında olmayan malzemeler,
- * birimi değiştiği için düşüşü bekleyen malzemeler. Online sipariş yalnız siteye bağlı şubede anılır
+ * birimi değiştiği için düşüşü bekleyen malzemeler. Online sipariş yalnız siteye bağlı şubede anılır. Açılış ayının sayımına
+ * sonradan eklenip sayılan kalem varsa (yalnız yöneticinin sayfası, açık ve donmuş açılışlı dönem) bildirim bunu söyler ve
+ * "Açılışa ekle" düğmesini taşır (docs/STOK-DEFTERI.md §10d)
  */
-function OutflowNotices({ view }: { view: LedgerView }) {
+function OutflowNotices({ view, branchId, branchName }: { view: LedgerView; branchId: string; branchName: string }) {
   const o = view.outflows;
   if (!o) return null;
   const held = view.lines.filter((l) => l.held > 0);
+  const addition = view.addition;
+  const confirm = addition?.lines.length ? openingAdditionConfirmText({ branch: branchName, state: addition }) : null;
   return (
     <>
       {o.missingDays.length ? (
@@ -670,15 +694,17 @@ function OutflowNotices({ view }: { view: LedgerView }) {
             .join(", ")}${o.missingDays.length > 6 ? "…" : ""}: o günlerin satışı düşmedi, stok olduğundan fazla görünür. Gün sonu gelince kendiliğinden düşer.`}
         />
       ) : null}
-      {view.untracked.length ? (
+      {view.untracked.length || addition?.lines.length ? (
         <Notice
           tone="neutral"
           size="sm"
-          title="Başlangıç sayımında olmayan malzemeler izlenmiyor"
-          text={`${view.untracked
-            .slice(0, 5)
-            .map((u) => u.name)
-            .join(", ")}${view.untracked.length > 5 ? ` ve ${num(view.untracked.length - 5)} malzeme daha` : ""}: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok; bir sonraki sayımla deftere girer.`}
+          title={untrackedNoticeTitle(view)}
+          text={untrackedNoticeText({ untracked: view.untracked, addition })}
+          action={
+            addition && confirm ? (
+              <AddOpeningButton branchId={branchId} branchName={branchName} periodId={addition.periodId} addKey={addition.key} title={confirm.title} lines={confirm.lines} />
+            ) : undefined
+          }
         />
       ) : null}
       {held.length ? (

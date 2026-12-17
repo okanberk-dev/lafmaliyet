@@ -290,7 +290,7 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     ["src/server/actions/stock.ts", "/panel/sayim", 2],
     ["src/server/actions/stok-girisi.ts", "/panel/sayim/mal-girisi", 3],
     ["src/server/actions/stock-estimate.ts", "/panel/sayim/tahmini", 2],
-    ["src/server/actions/stok-defteri.ts", "/panel/sayim/eldeki", 8],
+    ["src/server/actions/stok-defteri.ts", "/panel/sayim/eldeki", 9],
     ["src/server/actions/consistency.ts", "/panel/tutarlilik", 5],
     ["src/server/actions/parasut.ts", "/panel/parasut", 18],
     ["src/server/actions/invoice-readings.ts", "/panel/parasut", 2],

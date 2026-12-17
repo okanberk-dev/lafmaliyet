@@ -170,6 +170,7 @@ export async function branchUsageCount(db: DB, id: string): Promise<number> {
     s.stockLedgerPeriods,
     s.stockLedgerMoves,
     s.stockLedgerReseals,
+    s.stockLedgerOpeningAdditions,
     // ST1-5a: faturanın "Stoğa ekle" kabulü ve "Kalan kalemleri 0 say" izi (yabancı anahtar: şube silinmez)
     s.stockInvoiceAccepts,
     s.stockCountZeroFills,

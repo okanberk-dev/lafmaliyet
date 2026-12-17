@@ -50,6 +50,29 @@ hatasında; yazımı ve işlemi (transaction) yalnız hiçbir şey gönderilmede
 aşımı, gövdesi çalışmamış işlemin BEGIN'i). Günlükte `[db] bağlantı yenilendi (AUTH_TIMEOUT), sorgu yeniden gönderildi: …`
 satırı olağandır; aynı istekte ikinci deneme de düşerse hata sayfaya ya da işe gider.
 
+**İşlev askıya alınmadan önce havuzun kapanması (17 Ara 2026).** Canlıda 15–17 Aralık 2026'da tıklamalar arasında ~10
+sn'den uzun bir ara olunca sayfanın ilk sorguları isteğin ilk 50–120 ms'inde `CONNECT_TIMEOUT`, Neon'un "Authentication
+timed out"u ya da `ETIMEDOUT` ile düştü (bağlantı süresi 10 sn iken); yeniden deneme çoğunu örttü, ama iki günde 17 istekte
+şube seçimi "Tümü"ye düştü. En olası sebep (kanıtlanmadı, canlıda doğrulanmayı bekliyor; `KALANLAR.md`) yanıttan uzun
+yaşayan veritabanı işi (Next'in aynı istekte yarıda bıraktığı prefetch çizimi, iptal edilen gezinme, `after` içindeki iş):
+Vercel işlevi yanıt bitince ve bekleyen `waitUntil` kalmayınca askıya alır, askıda zamanlayıcı ve soket durur; açılmakta
+olan bağlantı uyanışta hemen düşüyor olmalı. Artık her drizzle sorgusu ve işlemi gönderildiği anda isteğin `waitUntil`'ine
+eklenir (`src/server/db/canli-tut.ts`): kayıt sorgu sonuçlanınca idle_timeout + 0,5 sn (5,5 sn) daha sürer, o arada
+postgres.js boştaki bağlantıyı kapatır; bu sorguların bağlantısı askıya alınan işlevde açık ya da yarım el sıkışmasında
+kalmaz. İstemcinin doğrudan kullanıldığı iş (`$client`; yedeğin `reserve()`'ü, `/api/yedek` ve otomatik yedek) tutulmaz:
+yarıda kesilen ya da hatayla düşen uzun bir yedek indirmesinden sonra bağlantı boşta kalabilir, onu yeniden deneme örter.
+Bekleme işlevin son anına (maxDuration) 1 sn kala biter; son an bilinmiyorsa bitmeyen sorgu en çok 30 sn tutar. Vercel'in
+`attachDatabasePool`'unun yaptığı budur, ama o postgres.js v4 ister; bağımlılık eklenmedi, aynı istek bağlamı doğrudan
+okunur. Next'in `after` işlevi bilerek kullanılmaz: sayfa çiziminden çağrılınca yanıt kapanırken o çizimin evresini
+değiştirir ve yarıda bırakılan prefetch devamlarında `connection()` / `cookies()` başka davranır. Sorgu gönderilirken saat
+yalnız `performance` ile okunur, `Date` okunmaz: Next `cacheComponents`'ta `Date.now()`'ı eşzamanlı G/Ç sayar ve
+prefetch çizimini yarıda keser. Bedeli: günlükteki istek süresi yaklaşık 5,5 sn uzar (bellek süresi, işlemci değil;
+fazladan çağrı yok). Yayından sonra günlükte örnek başına bir kez
+`[db] sorgular işlevin ömrüne ekleniyor (vercel, son an biliniyor)` satırı görünmelidir; görünmüyorsa koruma
+çalışmıyordur (yeniden deneme yine korur). Her yeniden denemeden sonra `[db] düşen deneme … ms sürdü; işlevin ömrü …`
+bilgi satırı gelir: `CONNECT_TIMEOUT`'la ~10 sn Neon'un gerçek uyanışıdır; ≥5 sn öteki hatalarda askıdan önce başlamış
+bir sorgudur; 9 sn'den kısa `CONNECT_TIMEOUT` saat sıçramasıdır. Uyarı satırı (`[db] bağlantı yenilendi …`) değişmedi.
+
 **İşlemin ortasında kopan bağlantı (28 Eki 2026).** Havuz bir işlemin bağlantısını gövde çalışırken de kapatabilir
 (BEGIN geçti; canlıda 20 ve 28 Ekim 2026, `/panel`'den gönderilen bir eylemde). postgres.js 3.4.9 işlemi
 `write CONNECTION_CLOSED …-pooler…:5432` ile hemen reddeder (drizzle'ın "Failed query"si olmadan), ama kendisi ölü

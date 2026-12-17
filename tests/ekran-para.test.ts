@@ -466,7 +466,7 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
     // Kaydın şubesi (inceleme, 2. tur): seçili kapsamdan bağımsız, kişinin / satırın / defterin şubesi
     ["src/server/actions/costs.ts", "/panel/personel", 5],
     ["src/server/actions/stok-girisi.ts", "/panel/sayim/mal-girisi", 4],
-    ["src/server/actions/stok-defteri.ts", "/panel/sayim/eldeki", 8],
+    ["src/server/actions/stok-defteri.ts", "/panel/sayim/eldeki", 9],
     ["src/server/actions/stock.ts", "/panel/sayim", 1],
     ["src/server/actions/staff-docs.ts", "/panel/personel/avans", 1],
     ["src/server/actions/sale-item-branches.ts", "/panel/urunler", 1],

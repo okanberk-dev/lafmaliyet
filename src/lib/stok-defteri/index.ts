@@ -5,7 +5,8 @@
  * tests/stok-defteri-satis.test.ts, tests/stok-defteri-fatura.test.ts, tests/stok-defteri-db.test.ts ve
  * tests/stok-defteri-fatura-db.test.ts; ST1-5a: tests/stok-defteri-paket.test.ts ve tests/stok-defteri-paket-db.test.ts; ST1-4 (mal girişi, düzeltme):
  * tests/stok-defteri-mal-girisi.test.ts ve tests/stok-defteri-mal-girisi-db.test.ts; ST1-6 (kesinleşme ve mühür): tests/stok-defteri-muhur.test.ts
- * ve tests/stok-defteri-muhur-db.test.ts.
+ * ve tests/stok-defteri-muhur-db.test.ts; açılışa eksik kalem ekleme: tests/stok-defteri-acilis-ekle.test.ts ve
+ * tests/stok-defteri-acilis-ekle-db.test.ts.
  */
 export * from "./turler";
 export * from "./fifo";
@@ -19,3 +20,4 @@ export * from "./donem";
 export * from "./uyari";
 export * from "./mal-girisi";
 export * from "./muhur";
+export * from "./acilis-ekle";

@@ -1561,6 +1561,42 @@ export const stockLedgerReseals = pgTable(
 );
 
 /**
+ * Açılışa ekleme kaydı (docs/STOK-DEFTERI.md §10d "Açılışa eksik kalemleri ekle"): açık dönemin dondurulmuş açılışına, açılış
+ * ayının sayımına sonradan eklenip sayılan kalemler eklendiğinde eklemeden önceki açılış, eklenen malzemeler, değer ve kişi.
+ * Yalnız ekleme (migration 0137'deki tetik güncellemeyi ve silmeyi reddeder). Dönemin açılışı yalnız AYNI işlemde yazılmış bir
+ * kayıtla, yalnız satır ekleyerek değişir (aynı tetik)
+ */
+export const stockLedgerOpeningAdditions = pgTable(
+  "stock_ledger_opening_additions",
+  {
+    id: serial("id").primaryKey(),
+    /** Açılışına ekleme yapılan açık dönem */
+    periodId: integer("period_id")
+      .notNull()
+      .references(() => stockLedgerPeriods.id),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** Eklenen malzemeler */
+    ingredientIds: integer("ingredient_ids").array().notNull(),
+    /** Eklemeden önceki açılış (dönemin o anki açılışı) ve değeri */
+    previousOpening: jsonb("previous_opening").$type<LedgerOpening>().notNull(),
+    previousValue: doublePrecision("previous_value").notNull(),
+    /** Eklemeden sonraki açılış değeri */
+    newValue: doublePrecision("new_value").notNull(),
+    /** Satırı yazan işlemin kimliği (tetik her eklemede `txid_current()` yazar; 0122/0123 düzeni) */
+    createdTxid: bigint("created_txid", { mode: "number" }).notNull().default(sql`txid_current()`),
+    createdAt: createdAt(),
+    createdBy: text("created_by"),
+  },
+  (t) => [
+    index("stock_ledger_opening_additions_period_idx").on(t.periodId),
+    index("stock_ledger_opening_additions_branch_idx").on(t.branchId),
+    check("stock_ledger_opening_additions_items_ck", sql`cardinality(${t.ingredientIds}) > 0`),
+  ],
+);
+
+/**
  * Elle stok hareketi (ST1-4; tasarım docs/planlar/surekli-stok.md §4.2, §9): faturasız şubenin **mal girişi** ve yöneticinin
  * **düzeltmesi**. Miktar malzemenin kendi biriminde (`qty`), girildiği birim ve çarpan korunur (`entered_qty`, `entered_unit`,
  * `factor`; zayi kaydıyla aynı). Tutar isteğe bağlı, KDV hariç; yoksa son alış fiyatıyla "tahmini maliyet". Silinmez, iptal

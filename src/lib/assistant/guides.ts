@@ -795,6 +795,22 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["sealStockLedger", "resealStockLedger"],
   },
   {
+    id: "stok-acilisa-ekle",
+    kind: "haric",
+    topic: "Sürekli stokun açılışına eksik kalemleri eklemek",
+    keywords: ["açılışa ekle", "açılışa eksik kalem", "açılışa kalem ekle", "başlangıç sayımında olmayan", "izlenmeyen malzeme"],
+    why: "Ekleme dondurulmuş açılışın değerini artırır ve ekrandan geri alınamaz. Asistan eklemez, yalnız yolu anlatır.",
+    path: "/panel/sayim/eldeki",
+    steps: [
+      "Önce kalemi açılış ayının sayımında sayın: Stok sayımı › o ay › Listeye ekle › miktarı girip kaydedin (boş bırakılan kalem eklenmez).",
+      "Stok sayımı › Eldeki stok › şubeyi seçin › \"Başlangıç sayımında olmayan malzemeler izlenmiyor\" bildirimi › Açılışa ekle (yalnız yönetici).",
+      "Onay penceresi hangi kalemlerin, hangi miktarla ve kaç TL ile ekleneceğini söyler; açılıştaki eski satırlar değişmez.",
+      "Eklenen kalemin dönem başından beri satış, fatura, mal girişi ve zayi hareketleri kendiliğinden işler; ekleme ekrandan geri alınamaz.",
+      "Önceki dönemi mühürlü dönemde düğme çıkmaz: açılış önceki dönemin mührüyle gelir; o ayın sayımını düzeltip önceki dönemi Yeniden mühürleyin.",
+    ],
+    actions: ["addToStockLedgerOpening"],
+  },
+  {
     id: "yeni-urun-onerisi",
     kind: "haric",
     topic: "Yeni ürün önerisi (personel akışı)",

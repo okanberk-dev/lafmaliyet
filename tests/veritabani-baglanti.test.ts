@@ -16,7 +16,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 
 import { KNOWN_ORPHANS, migrationReport, type JournalEntry } from "../scripts/migration-check";
 import { sslOption } from "../src/server/db";
-import { AUTH_TIMEOUT, connectionErrorCode, isReadOnlyStatement, okumayiYinele, shouldRetry, withConnectionRetry, type RetryClient } from "../src/server/db/retry";
+import { AUTH_TIMEOUT, connectionErrorCode, hataOzeti, isReadOnlyStatement, okumayiYinele, shouldRetry, withConnectionRetry, type DenemeSuresi, type RetryClient } from "../src/server/db/retry";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
@@ -701,4 +701,150 @@ test("DEPLOY.md § 8: Vercel Pro planı, Hobby döneminden kalan sınırlar (bir
   assert.ok(s8.includes("Ayarlar › Hata kaydı") && existsSync(join(process.cwd(), "docs/HATA-KAYDI.md")), "Hata kaydı belgesi");
   // Sahibe soru 10 yanıtlandı: plan Pro
   assert.match(read("docs/planlar/KALAN-ISLER.md"), /10\. \*\*Vercel planı\*\* \(E-67, B05\): yanıtlandı; ekip Pro planında/);
+});
+
+test("işlevin ömrü (izle): gönderildiği anda bir kez; yeniden denemenin sonucuyla sonuçlanır; işlemde tek kayıt; fırlatan izle bozmaz", async () => {
+  // Beklenmeden kayıt yok; ilk then'de eşzamanlı bir kez; aynı yanıt yeniden beklenince yeni kayıt yok
+  const kayitlar: Promise<unknown>[] = [];
+  const izle = (p: Promise<unknown>) => {
+    kayitlar.push(p);
+    return true;
+  };
+  const lazy = fakeClient(() => [1]);
+  const db = withConnectionRetry(lazy.client, { delayMs: 0, izle });
+  const pending = db.unsafe("select 1");
+  assert.equal(kayitlar.length, 0, "beklenmeden kayıt yok");
+  const ilk = pending.then((x) => x);
+  assert.equal(kayitlar.length, 1, "ilk then'de, eşzamanlı");
+  assert.deepEqual(await ilk, [1]);
+  await pending;
+  await pending;
+  assert.equal(kayitlar.length, 1, "aynı yanıt tek kayıt");
+  assert.equal(lazy.sent.length, 1);
+  // values() yolu da bir kez
+  assert.deepEqual(await db.unsafe("select 2").values(), [1]);
+  assert.equal(kayitlar.length, 2);
+
+  // Kayıtlı söz yeniden denemenin ikinci gönderiminden sonra sonuçlanır
+  const r = fakeClient((_q, n) => (n === 1 ? connErr("CONNECTION_CLOSED") : [{ ok: 1 }]));
+  const rk: Promise<unknown>[] = [];
+  const rdb = withConnectionRetry(r.client, { delayMs: 0, izle: (p) => void rk.push(p) });
+  const sonuc = rdb.unsafe("select 1").then((x) => x);
+  assert.equal(rk.length, 1);
+  const gorulen = rk[0].then(() => r.sent.length);
+  assert.deepEqual(await sonuc, [{ ok: 1 }]);
+  assert.equal(await gorulen, 2, "kayıtlı söz ikinci gönderimden sonra sonuçlandı");
+
+  // İşlem: ilk BEGIN CONNECT_TIMEOUT'la düşer, ikincisi açılır; tek kayıt, begin'in sonucuyla sonuçlanır
+  const f = fakeBegin((n) => (n === 1 ? connErr("CONNECT_TIMEOUT") : null));
+  const bk: Promise<unknown>[] = [];
+  const bdb = withConnectionRetry(f.client, {
+    delayMs: 0,
+    izle: (p) => {
+      bk.push(p);
+      return true;
+    },
+  });
+  const bsonuc = await bdb.begin((sql: unknown) => `gövde ${String(sql)}`);
+  assert.equal(bsonuc, "gövde işlem-sql");
+  assert.equal(bk.length, 1, "işlemin tek kaydı");
+  assert.equal(await bk[0], bsonuc);
+  assert.equal(f.calls.length, 2);
+
+  // Düşen sorgu: kayıt yine bir kez, kayıtlı söz de reddedilir
+  const w = fakeClient(() => connErr("CONNECTION_CLOSED"));
+  const wk: Promise<unknown>[] = [];
+  const wdb = withConnectionRetry(w.client, { delayMs: 0, izle: (p) => void wk.push(p) });
+  await assert.rejects(async () => await wdb.unsafe('insert into "t" values ($1)', [1]), /CONNECTION_CLOSED/);
+  assert.equal(wk.length, 1);
+  wk[0].catch(() => {});
+  await assert.rejects(wk[0], /CONNECTION_CLOSED/);
+
+  // Fırlatan izle ne sorguyu ne işlemi bozar
+  const firlatan = () => {
+    throw new Error("izle düştü");
+  };
+  const t = fakeClient((_q, n) => (n === 1 ? connErr("CONNECTION_CLOSED") : [{ ok: 2 }]));
+  assert.deepEqual(await withConnectionRetry(t.client, { delayMs: 0, izle: firlatan }).unsafe("select 1"), [{ ok: 2 }]);
+  assert.equal(t.sent.length, 2);
+  const tb = fakeBegin((n) => (n === 1 ? authTimeout() : null));
+  assert.equal(await withConnectionRetry(tb.client, { delayMs: 0, izle: firlatan }).begin(() => 7), 7);
+  const tw = fakeClient(() => connErr("CONNECTION_CLOSED"));
+  await assert.rejects(async () => await withConnectionRetry(tw.client, { delayMs: 0, izle: firlatan }).unsafe("select 1"), /CONNECTION_CLOSED/);
+});
+
+test("onRetry'nin süre bilgisi: düşen denemenin süresi (performance.now), ömür tutuluyor muydu; tek bağımsız değişkenli onRetry de çalışır", async () => {
+  // İlk gönderim 40 ms sonra CONNECT_TIMEOUT'la düşer
+  const yavas = () =>
+    fakeClient((_q, n) => (n === 1 ? new Promise((_r, reject) => setTimeout(() => reject(connErr("CONNECT_TIMEOUT")), 40)) : [{ ok: 1 }]));
+  const s1: (DenemeSuresi | undefined)[] = [];
+  const a = yavas();
+  assert.deepEqual(await withConnectionRetry(a.client, { delayMs: 0, onRetry: (_c, _q, sure) => void s1.push(sure) }).unsafe("select 1"), [{ ok: 1 }]);
+  assert.equal(s1.length, 1);
+  assert.ok(s1[0] !== undefined && s1[0].denemeMs >= 30, JSON.stringify(s1));
+  assert.equal(s1[0].omur, false, "izle yok");
+
+  const s2: (DenemeSuresi | undefined)[] = [];
+  const b = yavas();
+  await withConnectionRetry(b.client, { delayMs: 0, izle: () => true, onRetry: (_c, _q, sure) => void s2.push(sure) }).unsafe("select 1");
+  assert.equal(s2[0]?.omur, true, "izle true döndü");
+  assert.ok(s2[0].denemeMs >= 30, JSON.stringify(s2));
+
+  // İşlemin onRetry'si de süreyi alır
+  const s3: (DenemeSuresi | undefined)[] = [];
+  const f = fakeBegin((n) => (n === 1 ? connErr("CONNECT_TIMEOUT") : null));
+  assert.equal(await withConnectionRetry(f.client, { delayMs: 0, onRetry: (_c, q, sure) => void s3.push(q === "begin" ? sure : undefined) }).begin(() => 1), 1);
+  assert.equal(s3.length, 1);
+  assert.equal(typeof s3[0]?.denemeMs, "number");
+  assert.equal(s3[0]?.omur, false);
+  const s4: (DenemeSuresi | undefined)[] = [];
+  const fi = fakeBegin((n) => (n === 1 ? connErr("CONNECT_TIMEOUT") : null));
+  await withConnectionRetry(fi.client, { delayMs: 0, izle: () => true, onRetry: (_c, _q, sure) => void s4.push(sure) }).begin(() => 1);
+  assert.equal(s4[0]?.omur, true);
+
+  // Tek bağımsız değişkenli onRetry (branches.ts ve eski testler gibi)
+  const kodlar: string[] = [];
+  const c = yavas();
+  assert.deepEqual(await withConnectionRetry(c.client, { delayMs: 0, onRetry: (code) => kodlar.push(code) }).unsafe("select 1"), [{ ok: 1 }]);
+  assert.deepEqual(kodlar, ["CONNECT_TIMEOUT"]);
+});
+
+test("hataOzeti: bağlantı kodu, sebep zincirindeki digest, en içteki sebebin adı / kodu / ilk satırı; hiç fırlatmaz", () => {
+  const drizzleHatasi = new Error('Failed query: select "id" from "branches"\nparams: ', { cause: connErr("CONNECT_TIMEOUT") });
+  const o = hataOzeti(drizzleHatasi);
+  assert.ok(o.includes("CONNECT_TIMEOUT"), o);
+  assert.ok(o.includes("write CONNECT_TIMEOUT"), o);
+  assert.ok(!o.includes("[CONNECT_TIMEOUT]"), `kod aynıysa yinelenmez: ${o}`);
+
+  const ag = hataOzeti(Object.assign(new Error("x"), { code: "ENETUNREACH" }));
+  assert.ok(ag.includes("[ENETUNREACH]"), ag);
+
+  const asili = hataOzeti(Object.assign(new Error("şube kütüğü okunamadı; seçim Tümü'ye düştü"), { digest: "HANGING_PROMISE_REJECTION" }));
+  assert.ok(asili.includes("digest HANGING_PROMISE_REJECTION"), asili);
+
+  const uzun = hataOzeti(new Error(`${"a".repeat(300)}\nikinci satır`));
+  assert.ok(!uzun.includes("ikinci"), "yalnız ilk satır");
+  assert.ok(uzun.includes("a".repeat(160)) && !uzun.includes("a".repeat(161)), `en çok 160 karakter: ${uzun.length}`);
+  const iki = hataOzeti(new Error("ilk satır\nikinci satır"));
+  assert.ok(iki.includes("ilk satır") && !iki.includes("ikinci"), iki);
+
+  for (const girdi of ["düz metin", null, undefined, 42, { message: 7 }]) {
+    assert.doesNotThrow(() => hataOzeti(girdi));
+    assert.equal(typeof hataOzeti(girdi), "string");
+  }
+});
+
+test("havuz: sorgular isteğin ömrüne eklenir (izle: canliTut); denemenin süresi ayrı bilgi satırında", () => {
+  const src = read("src/server/db/index.ts");
+  assert.match(src, /izle: canliTut/);
+  assert.match(src, /console\.info\(`\[db\] düşen deneme/);
+  // Uyarı satırı birebir aynı kalır (DEPLOY.md testi de bakar); ardından ikinci bir uyarı yazılmaz
+  assert.equal(src.match(/console\.warn\(/g)?.length, 1, "createDb'de tek uyarı satırı");
+});
+
+test("para: şubenin para birimi okunamayınca günlük satırı sebebi de yazar (hataOzeti)", () => {
+  // 15–16 Ara 2026'da satır sebebi düşürüyordu (CONNECT_TIMEOUT / digest görünmedi); önek günlük aramaları için aynı kalır
+  const src = read("src/server/para.ts");
+  assert.match(src, /import \{[^}]*\bhataOzeti\b[^}]*\} from "\.\/db\/retry"/);
+  assert.match(src, /console\.error\(`\[para\] seçili şubenin para birimi okunamadı; tutarlar gösterilmiyor \(\$\{hataOzeti\(e\)\}\)`, e\)/);
 });

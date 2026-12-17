@@ -9,9 +9,17 @@ import { prevMonth } from "@/lib/closed-period";
 import { jobErrorEntry } from "@/lib/error-log";
 import { dateTR } from "@/lib/format";
 import {
+  additionLineIssue,
   countFinalDay,
   countFinality,
   LEDGER_AUTO_SEALER,
+  OPENING_ADD_CHANGED_TEXT,
+  OPENING_ADD_NOT_OPEN_TEXT,
+  OPENING_ADD_NOTHING_TEXT,
+  OPENING_ADD_SCREEN_CHANGED_TEXT,
+  OPENING_ADD_WRITE_FAILED_TEXT,
+  openingAddition,
+  openingAdditionIssue,
   openingFromSheet,
   overdueCountMonth,
   RESEAL_NO_INPUTS_TEXT,
@@ -27,6 +35,7 @@ import {
   sealLedger,
   startsOnFor,
   unpinnedTransferPeers,
+  withAddition,
   type CountFinalReason,
   type LedgerIncomplete,
   type LedgerOpening,
@@ -679,6 +688,117 @@ async function openingCommitted(db: DB, periodId: number, opening: LedgerOpening
   } catch (e) {
     console.error("[stok-defteri] açılış: yazıldı mı diye yeniden okunamadı", { periodId, error: (e as Error).message });
     return false;
+  }
+}
+
+/**
+ * Dönemin önceli mühürlü mü: şubede kapanış sayımı dönemin açılış ayı olan mühürlü dönem var (dönem o mührün sonraki açılışıyla
+ * açıldı; migration 0137 `stok_onceki_muhurlu_var` ile aynı tanım). Öyleyse açılışı yalnız yeniden mühür değiştirir
+ */
+export async function sealedBeforePeriod(db: Pick<DB, "select">, period: { branchId: string; openingCountMonth: string }): Promise<boolean> {
+  const p = s.stockLedgerPeriods;
+  const rows = await db
+    .select({ id: p.id })
+    .from(p)
+    .where(and(eq(p.branchId, period.branchId), eq(p.status, "muhurlu"), eq(p.closingCountMonth, period.openingCountMonth)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+export type OpeningAddResult =
+  | { status: "eklendi"; periodId: number; month: string; added: { ingredientId: number; name: string }[]; previousValue: number; value: number }
+  /** Eklenemez ya da eklenecek yok (sebebiyle); hiçbir şey yazılmadı */
+  | { status: "yok"; reason: string }
+  /** Şimdi yazılmadı (yarış ya da kilit süresi; geçici); hiçbir şey yazılmadı */
+  | { status: "bekliyor"; reason: string };
+
+/**
+ * Açık dönemin dondurulmuş açılışına eksik kalemleri ekler (docs/STOK-DEFTERI.md §10d "Açılışa eksik kalemleri ekle"; saf
+ * kurallar src/lib/stok-defteri/acilis-ekle.ts): açılış ayının bugünkü sayımında sayılmış olup açılışta olmayan kalemler
+ * `openingFromSheet` satırlarıyla (şube kipi) açılışın sonuna eklenir, değer eklenenler kadar artar; eski satırlar ve
+ * izlenmeyenler değişmez. Yalnız önceli mühürlü olmayan dönemde (öbüründe kalemi Yeniden mühürle geçirir). Yetki çağıranın işidir
+ * (yöneticinin eylemi src/server/actions/stok-defteri.ts addToStockLedgerOpening).
+ *
+ * Yazdıkları, tek işlemde: `stock_ledger_opening_additions`'a önceki açılışla bir kayıt, sonra dönemin açılışı (migration 0137'nin
+ * tetiği değişikliği aynı işlemdeki kayda bağlar ve yalnız ekleme olduğunu denetler). Sayım, fatura, satış ve Gelir-gider
+ * tablolarına hiçbir şey yazılmaz.
+ *
+ * Yarış (açılış dondurma ve mühürle aynı düzen): sayımın damgası hesaptan önce alınır; şubenin defter kilidi (`lockWaitMs`,
+ * varsayılan LEDGER_LOCK_WAIT_MS) ve dönem satırının FOR UPDATE'i içinde dönemin hâlâ açık olduğu, açılışın hesaptakiyle aynı
+ * olduğu (başka bir ekleme) ve sayımın damgası yeniden denetlenir; değiştiyse yazılmaz (`bekliyor`). `expectKey` (ekran): onay
+ * penceresinin gösterdiği ekleme; sunucunun hesabı farklıysa yazmaz. İşlem hata verirse (COMMIT'in yanıtı koptu) açılışın bu
+ * yazımın değeriyle yazılıp yazılmadığı yeniden okunur: yazılmışsa başarı.
+ */
+export async function addToLedgerOpening(
+  branchId: string,
+  opts: { by: string; periodId: number; expectKey?: string; db?: DB; lockWaitMs?: number },
+): Promise<OpeningAddResult> {
+  const db = opts.db ?? getDb();
+  const [open] = await db
+    .select()
+    .from(s.stockLedgerPeriods)
+    .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.status, "acik")))
+    .limit(1);
+  if (!open || open.id !== opts.periodId) return { status: "yok", reason: OPENING_ADD_NOT_OPEN_TEXT };
+  const issue = openingAdditionIssue({ open: true, frozen: open.openingLayers !== null, sealedBefore: await sealedBeforePeriod(db, open) });
+  if (issue) return { status: "yok", reason: issue };
+  const frozen = open.openingLayers!;
+  const month = open.openingCountMonth;
+  // Sayımın damgası hesaptan ÖNCE (açılış ayına kadar), kilidin içinde yeniden bakılır: arada kaydedilen sayım hesaba girmezdi
+  const countsAtRead = await countStamp(db, branchId, month);
+  const model = await branchStockModel(branchId);
+  const add = openingAddition(frozen, model.stockSheet(month));
+  if (opts.expectKey !== undefined && add.key !== opts.expectKey) {
+    return { status: "yok", reason: add.lines.length ? OPENING_ADD_SCREEN_CHANGED_TEXT : OPENING_ADD_NOTHING_TEXT };
+  }
+  if (!add.lines.length) return { status: "yok", reason: OPENING_ADD_NOTHING_TEXT };
+  // Veritabanının satır denetimiyle aynı kural (migration 0137): tutmayan satır sade iletiyle döner, yazım denenmez
+  const bad = add.lines.map(additionLineIssue).filter((x): x is string => x !== null);
+  if (bad.length) return { status: "yok", reason: `Açılışa eklenemedi: ${bad.join("; ")}.` };
+  const next = withAddition(frozen, add);
+  const added = add.lines.map((l) => ({ ingredientId: l.ingredientId, name: l.name }));
+  /** İşlem açılışı yazdı mı (hata verirse yazımın tamamlanıp tamamlanmadığı yeniden okunur) */
+  let wrote = false as boolean;
+  try {
+    return await db.transaction(async (tx): Promise<OpeningAddResult> => {
+      await txLimits(tx, opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS);
+      await tx.execute(ledgerBranchLock(branchId));
+      const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, open.id)).for("update");
+      if (!row || row.status !== "acik" || row.branchId !== branchId || !row.openingLayers) return { status: "yok", reason: OPENING_ADD_NOT_OPEN_TEXT };
+      // Kilidin içinde yeniden: başka bir ekleme (öbür sekme) ya da sayım kaydı
+      if (!sameJson(row.openingLayers, frozen)) return { status: "bekliyor", reason: OPENING_ADD_CHANGED_TEXT };
+      if ((await countStamp(tx, branchId, month)) !== countsAtRead) return { status: "bekliyor", reason: COUNT_CHANGED_TEXT };
+      // Önce kayıt (önceki açılış), sonra aynı işlemde açılış: tetik değişikliği bu kayda bağlar (oturum ayarı geçmez)
+      await tx.insert(s.stockLedgerOpeningAdditions).values({
+        periodId: row.id,
+        branchId,
+        ingredientIds: added.map((a) => a.ingredientId),
+        previousOpening: row.openingLayers,
+        previousValue: row.openingLayers.value,
+        newValue: next.value,
+        createdBy: opts.by,
+      });
+      const done = await tx
+        .update(s.stockLedgerPeriods)
+        .set({ openingLayers: next })
+        .where(and(eq(s.stockLedgerPeriods.id, row.id), eq(s.stockLedgerPeriods.status, "acik")))
+        .returning({ id: s.stockLedgerPeriods.id });
+      if (!done.length) throw new Error("açılışa ekleme: kilitli dönem satırı güncellenmedi");
+      wrote = true;
+      return { status: "eklendi", periodId: row.id, month, added, previousValue: frozen.value, value: next.value };
+    });
+  } catch (e) {
+    if (isLockTimeout(e)) return { status: "bekliyor", reason: LEDGER_BUSY_TEXT };
+    // Yazım tamamlandı ama yanıt koptu: dönemin açılışı bu yazımın değeriyse başarı
+    if (wrote && (await openingCommitted(db, open.id, next))) {
+      console.warn("[stok-defteri] açılışa ekleme yazıldı, yanıt koptu; başarı sayıldı", { branchId, periodId: open.id, error: (e as Error).message });
+      return { status: "eklendi", periodId: open.id, month, added, previousValue: frozen.value, value: next.value };
+    }
+    // Veritabanı eklemeyi geri çevirdi (tetik, kısıt) ya da yazım düştü: işlem geri alındı. Sorgu iletisi açılışın JSON'unu
+    // taşır: kullanıcıya kısa sade satır, tam hata sunucu günlüğüne ve (parametresiz) hata kaydına
+    console.error("[stok-defteri] açılışa ekleme yazılamadı", { branchId, periodId: open.id, error: e });
+    reportActionError(e);
+    throw new UserError(OPENING_ADD_WRITE_FAILED_TEXT);
   }
 }
 
