@@ -26,16 +26,16 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 3 | PN05 | Önceki gün iadeleri Gelir-gider ve Genel bakış'ta ciroyu ve KDV'yi düşürür; yabancı şubede KDV hariç ciro ve kâr da (K-08) | yayında (#508 #510 ile girdi, 0.94.5; kasa iade kartının açıklaması bu dalda, 0.94.8) |
 | 3 | PN06 | Yabancı şubede Satışlar'ın kart komisyonu: şubenin POS oranı × kart tutarı, şubenin parasıyla (K-09) | yayında (#509 #510 ile girdi, 0.94.6) |
 | 3 | PN-K | P12'nin kapsamadığı para artıkları: fotoğraf okuma isteminin para birimi, sesli okunuşta para adları, iki fark sözcüğü yardımcısının birleşmesi, elle "AsilPOS'tan doldur"un mobil parası | yayında (#510, 0.94.7, 17 Ara 08:48) |
-| 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | PR #512 (0.95.0, göç 0138; taban #511 kasa iade kartı 0.94.8), CI yeşil |
-| 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | PR #513 (0.95.1, taban #512), CI yeşil |
-| 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | PR #514 (0.95.2, taban #513), incelendi |
-| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | PR #515 (0.95.3, taban #514), incelendi |
-| 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | PR #516 (0.96.0, taban #515) |
-| 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | PR #520 (0.97.0, taban #519), incelendi |
-| 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | PR #521 (0.98.0, taban #520), incelendi; zincirin ucu |
-| 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | PR #519 (0.96.3, taban #518) |
-| 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | PR #517 (0.96.1, taban #516) |
-| 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22). Adreslerin hepsi öbür şubeye bağlıyken sabah işinin "kısmen" sayılmaması düştü: PN09 ile çelişiyor (MANTIKSIZLAR.md) | PR #518 (0.96.2, taban #517) |
+| 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | yayında (#512 #521 ile girdi, 0.95.0, göç 0138; kasa iade kartı #511 0.94.8) |
+| 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | yayında (#513 #521 ile girdi, 0.95.1) |
+| 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | yayında (#514 #521 ile girdi, 0.95.2) |
+| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | yayında (#515 #521 ile girdi, 0.95.3) |
+| 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | yayında (#516 #521 ile girdi, 0.96.0) |
+| 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | yayında (#520 #521 ile girdi, 0.97.0) |
+| 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | yayında (#521, 0.98.0, 17 Ara 20:08) |
+| 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | yayında (#519 #521 ile girdi, 0.96.3) |
+| 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | yayında (#517 #521 ile girdi, 0.96.1) |
+| 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22). Adreslerin hepsi öbür şubeye bağlıyken sabah işinin "kısmen" sayılmaması düştü: PN09 ile çelişiyor (MANTIKSIZLAR.md) | yayında (#518 #521 ile girdi, 0.96.2) |
 | 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | sırada |
 | 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | sırada |
 | 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | sırada |
@@ -51,29 +51,22 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | sırada |
 | 12 | DP-A3 | Bağlantı yanıtı Uzaktan anahtarlarını yeni adla gönderir (kasanın A3'ü); Tuzla ve Marina kasaları bir kez yeniden başlar | sahibe sorulur |
 | 13 | DP14, DP15 | L9-d: `src/lib/calc/engine.ts` ve `src/server/db/schema.ts`'i bölmek; en sona, açık PR yokken | sırada |
-| ek | HS1a | Kayıtlı şubeyi silme: önce kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır (hiçbir seçicide, listede ve kasada görünmez; para tutarları "Tümü"den düşer; istenince geri alınır). Faturası ya da kapanmış ayda kaydı olan şube taşınmaz | PR #522 (0.99.0, göç 0139; taban #521), incelendi |
+| ek | HS1a | Kayıtlı şubeyi silme: önce kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır (hiçbir seçicide, listede ve kasada görünmez; para tutarları "Tümü"den düşer; istenince geri alınır). Faturası ya da kapanmış ayda kaydı olan şube taşınmaz | PR #522 (0.99.0, göç 0139; taban ana dal), incelendi |
 | ek | HS1b | Silinenler'den kalıcı silme: önizleme, engeller (fatura, kasadan ödenen cari, şubeler arası transfer, başka şubenin ayar ya da şablon bağı, müdür hesabı, sürekli stok defteri), tek işlemde; kapsam testle kilitli | PR #523 (0.100.0, taban #522), incelendi |
 | ek | HS2 | Asıl yöneticinin parola kurtarma kodları, konsolda parola değiştirme, e-posta gönderiminin durumu ve açma adımları, e-posta kilidinin nedeni; sıfırlamanın uçtan uca testi | PR #524 (0.101.0, göç 0140; taban #523), incelendi; zincirin ucu |
 
-**Devir (17 Aralık 2026 akşamı, PN07–PN10):** zincir #511 → #512 → #513 → #514 → #515 tek birleştirmeyle girer (yalnız
-uç #515 birleştirilir; birleştirmeyi koordinatör yapar, 22:00–03:00 arası birleştirme yok: PN07 göçlü). PN09 ve PN10'un
-bağımsız incelemeleri bitti, bulgular düzeltildi. Uçta tsc, eslint, 14 DB dosyası (304 test) ve ekran aynılığı (4 durum ×
-92 çizim) temiz. Bu koşuda PN10'un testinde bir tip hatası çıktı (örnek özetlerde `kdvOrani` eksikti), düzeltildi. Uç
-yalnız #511–#515'in beşi de yeşilken birleşir. Ayrıntılı devir: depo dışındaki
+**Birleşti (17 Aralık 2026 20:08, PN07–PN16):** #511–#521 tek birleştirmeyle (uç #521) ana dala girdi ve yayında: ana dal
+0.94.7'den **0.98.0**'a, son göç **0138** (PN07). Birleşen ağaç zincirin denenmiş ucuyla aynı. Yeni PR sürümü aşağıdaki açık
+zincirin ucuna göre artırır (özellik 0.102.0, düzeltme 0.101.1). Ayrıntılı devir: depo dışındaki
 `~/Downloads/asilpos-worktrees/devir-16-aralik/devir-panel-kenya-3.md`.
 
-**Devir (17 Aralık 2026 gecesi, PN11–PN16):** ikinci zincir #511–#515'in üstünde: #516 (PN11) → PN15 → PN16 → PN14 → PN12
-→ #521 (PN13), hepsi ardışık numaralı. Ana dala tek birleştirmeyle, yalnız uç #521 girer; göç yok (zincirin tek göçü PN07'nin
-0138'i). Önce #511–#515 girerse uçta `git merge origin/main` yeter, çakışma beklenmez. PN12, PN13 ve çakışma çözümleri bir
-kez bağımsız incelendi, bulgular düzeltildi. Uçta tsc, eslint, bütün birim testleri, veritabanı testleri ve ekran aynılığı
-(Tuzla, Marina, online, "Tümü") temiz.
-
-**Devir (17 Aralık 2026 gecesi, hesap ve şube):** #521'in üstünde üçüncü zincir: #522 (HS1a) → #523 (HS1b) → #524 (HS2). Ana
-dala tek birleştirmeyle, yalnız uç #524 girer; iki göç var (0139, 0140; ikisi de yalnız boş sütun ve denetim ekler). Şube
-silmenin kilit sırası para kaydınınkiyle aynıdır (PN14: önce şube satırı, sonra dönem). Yeni şube tablosu, şube sütunu ya da
-şube adlı durum kaydı ekleyen her iş kalıcı silmenin kurallarına ve dışa aktarmaya bir satır ekler: ekleyene dek
-`tests/sube-kalici-silme-db.test.ts` ve `tests/sube-silinenler-db.test.ts` düşer. Bilinen küçük artıklar: kalıcı silinen
-şubenin `photos` satırları sahipsiz kalır; Silinenler'deki şubenin bekleyen personel istekleri onaylanabilir durur.
+**Devir (17 Aralık 2026 gecesi, hesap ve şube):** ana dalın üstünde açık zincir: #522 (HS1a) → #523 (HS1b) → #524 (HS2);
+birleştirme izni henüz yok, sahibin kararı. Ana dala tek birleştirmeyle, yalnız uç #524 girer; iki göç var (0139, 0140;
+ikisi de yalnız boş sütun ve denetim ekler). Şube silmenin kilit sırası para kaydınınkiyle aynıdır (PN14: önce şube satırı,
+sonra dönem). Yeni şube tablosu, şube sütunu ya da şube adlı durum kaydı ekleyen her iş kalıcı silmenin kurallarına ve dışa
+aktarmaya bir satır ekler: ekleyene dek `tests/sube-kalici-silme-db.test.ts` ve `tests/sube-silinenler-db.test.ts` düşer.
+Bilinen küçük artıklar: kalıcı silinen şubenin `photos` satırları sahipsiz kalır; Silinenler'deki şubenin bekleyen personel
+istekleri onaylanabilir durur.
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
