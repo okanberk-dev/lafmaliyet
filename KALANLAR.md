@@ -49,7 +49,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 11 | DP10 | ŞUBE-SABİTLE'nin siteye toplu yazımı; canlı site fiyatına yazdığı için birleştirmeden önce sahibe sorulur | sırada |
 | 12 | DP11 | AS1-1 asistan işlem sözleşmesinin çekirdeği (`docs/planlar/asistan-2.md` §9) | zaten yapılmış: 0.39.0, 4 Aralık |
 | 12 | DP12 | AS1-2 vardiya haftası (toplu kart, fark, part-time maliyeti, tek Geri al) | zaten yapılmış: 0.43.0, 4 Aralık |
-| 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | PR #531 (0.103.0, taban #530), bir kez bağımsız incelendi: 19 bulgunun 18'i doğrulandı ve düzeltildi (biri kısmen: DP13 (7)), biri çürütüldü; düzeltme commit'i ayrıca incelenmedi. Göç yok: 17 işlemde belirsizlik seçenek düğmeli tek tip soru, yazımdan sonra kodla yeniden okuma; kararlar aşağıda "DP13" |
+| 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | PR #531 (0.103.0, taban #530), bir kez bağımsız incelendi: 19 bulgunun 18'i doğrulandı ve düzeltildi (biri kısmen: DP13 (7)), biri çürütüldü; düzeltme ayrıca incelendi: 10 bulgunun 9'u doğrulandı ve düzeltildi (soru kuralı konu tahmininden kurtarıldı), biri çürütüldü. Bu ikinci düzeltme commit'i ayrıca incelenmedi. Göç yok: 17 işlemde belirsizlik seçenek düğmeli tek tip soru, yazımdan sonra kodla yeniden okuma; kararlar aşağıda "DP13" |
 | 12 | DP-A3 | Bağlantı yanıtı Uzaktan anahtarlarını yeni adla gönderir (kasanın A3'ü); Tuzla ve Marina kasaları bir kez yeniden başlar | sahibe sorulur |
 | 13 | DP14, DP15 | L9-d: `src/lib/calc/engine.ts` ve `src/server/db/schema.ts`'i bölmek; en sona, açık PR yokken | sırada |
 | ek | HS1a | Kayıtlı şubeyi silme: önce kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır (hiçbir seçicide, listede ve kasada görünmez; para tutarları "Tümü"den düşer; istenince geri alınır). Faturası ya da kapanmış ayda kaydı olan şube taşınmaz | yayında (#522 #528 ile girdi, 0.99.0, göç 0139) |
@@ -164,20 +164,27 @@ her biri sonradan değiştirilebilir):
   sözleşmesinde "1 TL" diye yazılı: iki depo aynı gün birlikte değiştirilmeden yapılmaz, sahipte kalır.
 - **Ürün kararları (17 Aralık 2026, sahibin 16 Aralık yetkisiyle; bağımsız incelemelerden sonra):**
   - **DP13 (AS1-3):** (1) Hafta sınırı ve aylık tekrar sorusu asistanın çözdüğü tarihe değil kullanıcının sözüne bakar (model
-    "cuma"yı tarihe çevirip gönderiyor, belirsizlik orada görünmez). İncelemeden sonra kural sadeleşti: kart tarihi gösterip onay
-    istediği için şüphede sorulmaz, kart açılır; yalnız söz gerçekten iki güne uyuyorsa ve konu başına bir kez sorulur (konu:
-    isteği söyleyen mesaj, asistanın sorusuna yanıtlar ve düzeltmeler). Sesli kanalda yoktur (konuşmayı vermiyor).
+    "cuma"yı tarihe çevirip gönderiyor, belirsizlik orada görünmez). İkinci incelemeden sonra konu ve fiil tahmini kaldırıldı;
+    kural beş adımdır (docs/ASISTAN-ISLEMLER.md § 1.15) ve şüphede sorulmaz, kart açılır: kart tarihi gösterip onay istiyor.
+    Sesli kanalda yoktur (konuşmayı vermiyor). **Bilerek sorulmayanlar (kart açılır):** kesin gün ya da hafta sözü önceki iki
+    mesajda başka konudan gelmişse ("Bu hafta ciro ne kadar?", ardından "Deniz'i cuma yaz"); düğmeyle verilen yanıt da kesin
+    gündür, ardından gelen iki mesajda başka yalın gün de sorulmaz; aynı gün ya da aynı ödeme sorulduysa ikinci kişi, ikinci
+    şube ya da ikinci kira için; aynı mesajda bir gün kesin, biri yalınsa ("Cuma Ayşe, gelecek salı Deniz"); asistan başka bir
+    şey sorarken açık tarihi söylediyse; günü söyleyen mesajın üstüne kart açıldıysa ya da üç mesajdan eskiyse.
     (2) "Şu aydan itibaren mi, yalnız bu ay mı": bugün ay bazlı ayar değiştiren işlem yok; soru her ay ödenen işin (kira, maaş, SGK, aidat, abonelik) hatırlatıcısına uygulandı,
     AS1-5 ve AS1-6 aynı işlevi kullanır. (3) Doğrulama plan "yapıldı" yazıldıktan sonra çalışır ve 8 saniyede kesilir: okunamayan
     yazım "düştü" sayılmaz. (4) Tutmayan kartta Geri al, kartın "okunan" dediği değerden döner (yoksa "bu arada değişmiş"
     deyip reddederdi; tarayıcı denemesinde bulundu); kart çıktıktan sonra değişen değere dokunmaz. (5) Farkın ayrıntısı yalnız
     kartta, asistana "uyuşmuyor" gider (kişi başına veri kuralı). (6) `resolve` ayrı işlev yapılmadı: 17 önizleme bölünürdü,
     davranış aynı kalırdı. (7) Kısa gün adlarından "Sal", "Per" ve "Paz" tanınmaz: başka sözle karışır, yanlış soru doğururdu;
-    bu günlerde kart sorulmadan açılır. Mesajda kesin bir gün sözü varsa ("Dün gelmedi, cuma 10-18 yaz") yalın gün de sorulmaz
-    (şüphede kart). (8) Plan "yapıldı" yazılırken doğrulama "okunamadı, sürüyor" ile başlar; 12 saniye içinde okunan kart
+    bu günlerde kart sorulmadan açılır. (8) Plan "yapıldı" yazılırken doğrulama "okunamadı, sürüyor" ile başlar; 12 saniye içinde okunan kart
     "kontrol ediliyor" der ve sonucu kendisi okur, sonra "doğrulanamadı" kalır. (9) Aylık soru türü "diğer" olan hatırlatıcıda
     sorulmaz (sözleşme imzası, görüşme); ödeme konuşmada hiç geçmiyorsa da sorulmaz. (10) Seçenek metnindeki köşeli ayraç
     atılmadı (bulgu çürütüldü: kart başlığında eskiden beri aynı; istenirse ikisi birlikte ayrı bir sertleştirme işi).
+    (11) Reddedilen Geri al'dan sonra kart "Geri alınamadı: …" der ve okunan değeri yazar; süren geri alma "Geri alınıyor" görünür,
+    kart en çok 20 kez yeniden okur. **Ayrı küçük iş (DP13'ten önce de böyleydi, düzeltilmedi):** geçen ayın fişiyle kasadan
+    çıkan giderlere de yazılırken kart "bu ayın gideri" diyor (2 Ocak'ta "Ocak 2027 gideri"), gider ise fişin günüyle geçen aya
+    yazılıyor; kartın ayı ve "kayıt … gününe yazılır" uyarısı giderin gününü söylemeli.
   - **PN04:** vergi kodlu KDV satırının etiketi "KDV C %0" (kod orandan önce): önceki gün iadeleri bölümü kasanın metniyle
     bayt bayt aynı olmak zorunda ve muhasebe paketi de bu sırayı kullanıyor; aynı e-postada tek biçim.
   - **PN05:** iade kuralı ülkeden bağımsız: ileride açılacak bir Türkiye mağazasının iadeli ayında da KDV hariç ciro, kâr ve

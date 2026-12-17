@@ -265,20 +265,19 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
 | Her ay ödenen iş (türü kira ya da maaş; ödeme türlerinde adında kira, maaş, SGK, aidat, abonelik) ve tekrarı söylenmemiş | `hatirlatici_ekle` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" |
 
 - Son iki soru **kullanıcının kendi sözünden** denetlenir (`ambiguity.ts`), asistanın çözdüğü tarihten değil. Kart tarihi ve
-  tekrarı zaten gösterir ve onay ister; bu yüzden **şüphede sorulmaz, kart açılır**. Kurallar (örneklerin tablosu
-  `tests/asistan-netlestirme.test.ts`):
-  - Günü söyleyen en yeni mesaj belirler (son üç kullanıcı mesajı). Kesin söz sorulmaz: "bugün", "dün", "yarın", "öbür gün",
-    "18 Aralık", "ayın 25'i", "gelecek hafta", "bu cuma".
-  - "Bu / gelecek / önümüzdeki" ardından gelen bütün gün adlarına uygulanır ("gelecek pazartesi 10-18, salı 12-20").
-  - Gün yalınsa ve hafta önceki mesajda söylendiyse ("gelecek haftanın vardiyasını yazacağız"), asistanın günleri o haftadaysa
-    sorulmaz.
-  - Bir konuda bir kez sorulur: sorudan sonraki mesaj ne yazarsa yazsın yanıttır. Konu isteği söyleyen mesajla başlar; asistanın
-    sorusuna yanıt ve düzeltme ("12-20 olsun", "kirayı 13.000 yap") aynı konudur, yeni istek ("Veli'yi de cuma yaz") yeni konudur.
-    Sorunun satırını göndermeyen eski sekmede asistanın kendi soru cümlesi sayılır.
-  - Aylık tekrarda arama ödemeyi söyleyen mesajla başlar: başka konudaki "bu ay" sayılmaz, "her ay" sonraki düzeltmelerde de
-    geçerlidir. Kiracı ve kiralık kira değildir.
-  - Geçmiş güne yazmayan işlemde geçmiş gün aday değildir: tek aday kalırsa sorulmaz. Konuşmayı vermeyen kanalda (sesli) bu iki
-    soru yoktur. Kısa gün adlarından yalnız Pzt, Çar, Cum ve Cmt tanınır; Sal, Per ve Paz başka sözle karışır, onlarda kart açılır.
+  tekrarı zaten gösterir ve onay ister; bu yüzden **şüphede sorulmaz, kart açılır**. Kural hafta ve ay için aynıdır, konuyu ya da
+  fiili tahmin etmez (örnekler `tests/asistan-netlestirme.test.ts`):
+  1. Kaynak: son üç kullanıcı mesajından günü (ayda ödemeyi) söyleyen en yenisi. Arada kart açıldıysa ötesine bakılmaz; kaynak
+     yoksa sorulmaz.
+  2. Kaynakta ya da sonrasında kesin söz varsa sorulmaz: gün ("bugün", "18 Aralık", "bu cuma"), hafta ("gelecek hafta"), yinelenen
+     gün ("cumaları"); ayda tekrar ("her ay", "tek ödeme", "Ocak kirası"). Kesin gün sözü kaynaktan önceki iki mesajda da
+     sayılır, başka konudan gelse bile. Daha eskisi yalnız aynı günü ya da haftayı, ayda aynı ödemeyi söylüyorsa sayılır.
+  3. Aynı seçenekler (aynı iki tarih, ayda aynı ödeme) konuşmada bir kez sorulur; başka gün ya da başka ödeme yeni sorudur.
+  4. Sorunun satırını göndermeyen eski sekmede asistanın cümlesi ancak iki seçeneği ayırıyorsa soru sayılır ("hangi cuma", "bugün mü
+     gelecek hafta mı", açık tarih, "her ay mı"); saat, şube ya da kişi sorarken günü anması sayılmaz.
+  5. Bunlardan sonra yalın gün hâlâ iki güne uyuyorsa sorulur. Geçmiş güne yazmayan işlemde geçmiş gün aday değildir.
+- Konuşmayı vermeyen kanalda (sesli) bu iki soru yoktur. Kısa gün adlarından yalnız Pzt, Çar, Cum ve Cmt tanınır; Sal, Per ve Paz
+  başka sözle karışır, onlarda kart açılır. Kiracı ve kiralık kira değildir. Bilerek sorulmayan durumlar KALANLAR'da, "DP13".
 - Seçenekler yalnız yöneticinin panelde gördüğü kayıtlardan gelir. Kişi başına ücret, hatırlatıcının tutarı, e-posta ve vergi
   numarası seçeneğe yazılmaz. En çok 8 seçenek; kalanı varsa "Aradığınız burada yoksa adını yazın" (`free`);
   faturada numara, tarih ya da tutar istenir ve seçenekler eskiden yeniyedir.
@@ -304,6 +303,9 @@ kaydı kodla yeniden okur (model çağrısı ve yazım yok) ve kartın gösterdi
   doğrulama düz "Yapıldı" görünmez. Süresi içinde (12 saniye) okunursa `checking`, sonra `unread` gösterilir.
 - İlk yanıt ulaşmadıysa ikinci dokunuş da farkı söyler ("Bu kart zaten yapıldı; … Yazılan beklenenle uyuşmuyor: …"). Geri al'ın
   süresi geçtiyse metin ona yönlendirmez ("Geri alma süresi geçti; ilgili ekranda bakın").
+- Reddedilen Geri al'dan sonra okunan kart "Geri alınamadı: …" der, tutmayan ya da okunamayan doğrulamayı da ekler. Geri alma
+  sürerken okunan kart "Geri alınıyor" der ve sonucu kendisi okur (3 saniyede bir, en çok 20 kez; sonra "Sonucu belirsiz").
+  Doğrulama notu yalnız plan `done` iken yazılır.
 - **Geri al tutmayan kartta da çalışır:** geri alma "değer hâlâ bizim yazdığımız mı" diye bakar; tutmayan yazımda bu denetim
   hep düşerdi. Bu yüzden fark varken geri alma görüntüsü okunan değerle yenilenir (`OpVerifier`'ın `undo`'su). Kart o değeri
   gösterdiği için kullanıcı bilerek geri alır; kart çıktıktan sonra değişen değere yine dokunulmaz.

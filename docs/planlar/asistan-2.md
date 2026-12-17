@@ -214,7 +214,7 @@ eylemler hiçbir sözleşmede yok.
    farkı motorla; toplu iş kuralı önerilen biçimde açıldı ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.7).
 3. **AS1-3 netleştirme ve doğrulama** genel: `Question`, `verify` bütün sözleşmelerde.
    **Yapıldı (17 Aralık, 0.103.0):** soru `src/lib/assistant/question.ts` ve `ask.ts` (belirsizlik kart yerine seçenek düğmesi),
-   hafta sınırı ve aylık tekrar `ambiguity.ts` (şüphede sorulmaz, kart açılır; konu başına bir soru); doğrulama `src/server/assistant-ops/verify.ts`, 17 işlemin hepsinde, sonuç
+   hafta sınırı ve aylık tekrar `ambiguity.ts` (şüphede sorulmaz, kart açılır; aynı soru bir kez); doğrulama `src/server/assistant-ops/verify.ts`, 17 işlemin hepsinde, sonuç
    `assistant_ops.result.verify` (göç yok) ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.15, § 1.16). `resolve` ayrı işlev
    yapılmadı: önizleme adı çözerken soruyu kendisi döndürür, 17 işlemin önizlemesi bölünmedi.
 4. **AS1-4 çok adımlı plan** ve telafi.

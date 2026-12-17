@@ -756,6 +756,85 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     assert.equal((await confirm.readOp(me, lost.id, new Date(Date.now() + 13_000))).current?.verify, "unread");
   });
 
+  test("doğrulama: sürerken reddedilen ya da süren Geri al'da kart neden olmadığını, okunan değeri ve sonucu söyler", async () => {
+    const { CONTRACTS } = await import("../src/server/assistant-ops/contract");
+    const contract = CONTRACTS.hammadde_fiyati_degistir as unknown as { verify: (...a: unknown[]) => Promise<unknown>; run: { undo: (...a: unknown[]) => Promise<unknown> } };
+    const { verify, run } = contract;
+    const undo = run.undo;
+    const gate = () => {
+      let release = () => {};
+      const wait = new Promise<void>((r) => (release = r));
+      return { wait, release };
+    };
+    const until = async (id: string, status: string) => {
+      for (let i = 0; i < 200 && (await opRow(id)).status !== status; i++) await new Promise((r) => setTimeout(r, 25));
+      assert.equal((await opRow(id)).status, status);
+    };
+    const price = async (id: number) => (await db.select().from(s.ingredients).where(eq(s.ingredients.id, id)))[0].packagePrice;
+    /** Onayı doğrulama sürerken yakalar; `finish` doğrulamayı bitirir */
+    const confirmSlowly = async (name: string, read: "ok" | "fail" = "ok") => {
+      const ing = await ingredient(name, { packagePrice: 40 });
+      const card = await open("hammadde_fiyati_degistir", { hammadde: name, paketFiyati: 48 });
+      const g = gate();
+      contract.verify = async (...a) => {
+        await g.wait;
+        if (read === "fail") throw new Error("okuma düştü");
+        return verify(...a);
+      };
+      const running = confirm.confirmOp(me, card.id);
+      await until(card.id, "done");
+      return { ing, id: card.id, finish: async () => void (g.release(), await running) };
+    };
+    const refusedText = "Geri alınamadı: Fiyat bu arada yeniden değişmiş; Hammaddeler ekranında bakın.";
+    try {
+      // Başkası araya 52 yazdı: Geri al reddedilir; doğrulama bitince kart okunan 52'yi de yazar, ikinci Geri al görülerek basılır
+      const a = await confirmSlowly("Badem");
+      await db.update(s.ingredients).set({ packagePrice: 52 }).where(eq(s.ingredients.id, a.ing.id));
+      assert.equal((await confirm.undoOp(me, a.id)).message, refusedText);
+      const waiting = await confirm.readOp(me, a.id);
+      assert.equal(waiting.current?.verify, "checking");
+      assert.equal(waiting.message, `${refusedText} Yazılan yeniden okunuyor, sonucu birazdan burada yazar.`);
+      await a.finish();
+      const seen = await confirm.readOp(me, a.id);
+      assert.equal(seen.current?.verify, "mismatch");
+      assert.equal(seen.message.replace(/\u00a0/g, " "), `${refusedText} Yazılan beklenenle uyuşmuyor: Paket fiyatı: okunan 52,00 ₺, beklenen 48,00 ₺. Geri al'a basın ya da ilgili ekranda bakın.`);
+      assert.equal((await confirm.undoOp(me, a.id)).status, "undone");
+      assert.equal(await price(a.ing.id), 40);
+
+      // Doğrulama tuttu, değişiklik sonra geldi: neden geri alınamadığı düz "Yapıldı" altında öneksiz kalmaz; okunamadıysa o da yazar
+      for (const [name, read, tail] of [["Ceviz", "ok", ""], ["Fındık", "fail", " Yazılan yeniden okunamadı, doğrulanamadı: ilgili ekranda bakın."]] as const) {
+        const b = await confirmSlowly(name, read);
+        await b.finish();
+        await db.update(s.ingredients).set({ packagePrice: 55 }).where(eq(s.ingredients.id, b.ing.id));
+        assert.equal((await confirm.undoOp(me, b.id)).message, refusedText);
+        assert.equal((await confirm.readOp(me, b.id)).message, `${refusedText}${tail}`);
+        assert.equal(await price(b.ing.id), 55);
+      }
+
+      // Geri alma sürerken okunan kart "birazdan" deyip kalmaz: durumu "geri alınıyor"dur, bitince sonucu okunur
+      const c = await confirmSlowly("Susam");
+      const u = gate();
+      run.undo = async (...x) => {
+        await u.wait;
+        return undo.apply(run, x);
+      };
+      const undoing = confirm.undoOp(me, c.id);
+      await until(c.id, "undoing");
+      for (const r of [await confirm.readOp(me, c.id), (await c.finish(), await confirm.readOp(me, c.id))]) {
+        assert.deepEqual([r.message, r.current], ["Geri alınıyor; sonucu birazdan burada yazar.", { status: "undoing", undoUntil: null }]);
+      }
+      u.release();
+      const result = await undoing;
+      assert.equal(result.status, "undone");
+      const end = await confirm.readOp(me, c.id);
+      assert.deepEqual([end.message, end.current?.status], [result.message, "undone"]);
+      assert.equal(await price(c.ing.id), 40);
+    } finally {
+      contract.verify = verify;
+      run.undo = undo;
+    }
+  });
+
   test("doğrulama: yanıtı gelmeyen okuma sonsuza dek beklenmez (en çok 8 sn); yazım yapıldı kalır", async () => {
     await ingredient("Antep Fıstığı", { packagePrice: 40 });
     const card = await open("hammadde_fiyati_degistir", { hammadde: "Antep Fıstığı", paketFiyati: 48 });

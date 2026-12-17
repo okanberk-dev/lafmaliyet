@@ -39,6 +39,7 @@ export interface OpUser {
 const refused = (message: string): OpOutcome => ({ status: "refused", message, undoUntil: null });
 const NOT_FOUND = "Kart bulunamadı (başka bir kullanıcının ya da silinmiş olabilir); hiçbir şey değişmedi.";
 const ADMIN_ONLY = "Asistanın kartlarını yalnız yönetici onaylayabilir; hiçbir şey değişmedi.";
+const UNDOING = "Geri alınıyor; sonucu birazdan burada yazar.";
 const UNKNOWN = "Beklenmeyen bir hata oldu; işlem yapılmış olabilir. Sonucu ilgili ekranda denetleyin, kart yeniden onaylanamaz.";
 
 type Parts = { name: OpName; args: unknown; before: unknown; preview: OpPreview<OpName, unknown, unknown>; applier: OpApplier<unknown, unknown>; verify: OpVerifier<unknown, unknown> };
@@ -183,7 +184,7 @@ export async function cancelOp(me: OpUser | null, rawId: unknown, now: Date = ne
 
 /**
  * Kartın durumu (salt okur; sekmeden geri yüklenen, işlem sürerken kalmış kart için). Yarıda kalan plan önce "unknown"
- * olur (settleStuck). Dönen `current` planın gerçek durumudur; iletisi sonuç iletisidir.
+ * olur (settleStuck). Dönen `current` planın gerçek durumudur; iletisi sonuç iletisidir (doğrulama notu yalnız "done"da).
  */
 export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new Date()): Promise<OpOutcome> {
   if (!me || me.role !== "admin") return refused(ADMIN_ONLY);
@@ -194,9 +195,16 @@ export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new 
   if (!row) return refused(NOT_FOUND);
   const result = (row.result ?? {}) as { message?: unknown; undoMessage?: unknown };
   const current = currentOf(row, now);
-  const verify = verifyOf(row, now);
-  const done = typeof result.message === "string" ? (verify ? verifiedMessage(result.message, verify, undoState(current.undoUntil, now)) : result.message) : "";
-  const message = typeof result.undoMessage === "string" ? result.undoMessage : done;
+  const done = typeof result.message === "string" ? result.message : "";
+  const undone = typeof result.undoMessage === "string" ? result.undoMessage : null;
+  let message = undone ?? done;
+  if (current.status === "undoing") message = UNDOING;
+  else if (current.status === "done") {
+    const verify = verifyOf(row, now);
+    const undo = undoState(current.undoUntil, now);
+    // Geri al reddedildiyse neden olmadığı, ardından doğrulamanın farkı: ikinci Geri al görülmeyen değere basılmasın
+    message = undone !== null ? repeatMessage(`Geri alınamadı: ${undone}`, verify, undo) : verify && done ? verifiedMessage(done, verify, undo) : done;
+  }
   return { status: "refused", message: message || `Kart ${OP_STATUS_LABEL[current.status] ?? current.status}.`, undoUntil: null, current };
 }
 

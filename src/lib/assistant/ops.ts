@@ -158,6 +158,23 @@ export interface OpCardState {
   recheck?: boolean;
 }
 
+/**
+ * Sunucunun bildirdiği plan durumu → kartın durumu. Başka bir yerde hâlâ işleniyorsa kart beklemede kalmaz, sonucu belirsiz
+ * gösterir (yeniden okununca sunucu doğrusunu söyler)
+ */
+export function serverCard(state: OpCardState, current: NonNullable<OpOutcome["current"]>, message: string): OpCardState {
+  const status: OpStatus = current.status === "running" ? "unknown" : current.status;
+  return { card: state.card, status, message, undoUntil: current.undoUntil, ...(status === "done" && current.verify ? { verify: current.verify } : {}) };
+}
+
+/** Sonucu az sonra belli olacak kart (doğrulama ya da geri alma sürüyor): kendisi yeniden okur, en çok OP_REREAD_MAX kez */
+export const awaitsResult = (s: Pick<OpCardState, "status" | "verify">): boolean => s.status === "undoing" || (s.status === "done" && s.verify === "checking");
+export const OP_REREAD_MAX = 20;
+
+/** Beklenen sonuç okunamadı: kart beklemede kalmaz; yazım yapılmıştır ("doğrulanamadı"), geri almanın sonucu belirsizdir */
+export const resultLost = (s: OpCardState, message = "Sonuç sunucudan okunamadı; ilgili ekranda bakın."): OpCardState =>
+  s.status === "undoing" ? { ...s, status: "unknown", verify: undefined, message } : { ...s, verify: "unread", message };
+
 export const OP_STATUS_LABEL: Record<OpStatus, string> = {
   pending: "onay bekliyor",
   running: "işleniyor",

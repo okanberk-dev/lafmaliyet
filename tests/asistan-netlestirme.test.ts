@@ -18,7 +18,7 @@ import { daysSaid, monthAmbiguity, paidMonthly, weekAmbiguity } from "../src/lib
 import { ask, option, question, QuestionError } from "../src/lib/assistant/ask";
 import { splitFollowups } from "../src/lib/assistant/followups";
 import { toStored } from "../src/lib/assistant/history";
-import { cardHistoryLine, repeatMessage, shownMessage, verifiedMessage, type OpCard, type OpCardState } from "../src/lib/assistant/ops";
+import { awaitsResult, cardHistoryLine, repeatMessage, resultLost, serverCard, shownMessage, verifiedMessage, type OpCard, type OpCardState } from "../src/lib/assistant/ops";
 import { eventReader, historyForRequest, replyText, restoreCards, type AssistantEvent, type AssistantTurn, type ChatMessage } from "../src/lib/assistant/protocol";
 import { freeAnswerText, isQuestion, QUESTION_OPTIONS_MAX, questionLine, restoreQuestion, type Question } from "../src/lib/assistant/question";
 import { answerAnnouncement, failReply, onReplyEvent, restoreMessages, stopReply } from "../src/lib/assistant/reply";
@@ -58,16 +58,15 @@ test("soru: tek tip; aynı seçenek bir kez, uzun liste kısalır ve serbest olu
 test("hafta sınırı: kullanıcının sözünden yalın gün, haftası belli gün ve açık tarih ayrılır; saat ve çoğul gün tarih sayılmaz", () => {
   const bare = (t: string) => {
     const r = daysSaid(t);
-    return r === "set" ? r : [...r].sort();
+    return r.settled ? "set" : r.days.sort();
   };
   assert.deepEqual(bare("Ayşe cuma 10-18 çalışsın"), [4]);
   assert.deepEqual(bare("Salıyı ve Perşembe günü 12.00-20.00"), [1, 3]);
   assert.deepEqual(bare("CUMARTESİ izinli, pazara 10-18"), [5, 6]);
   assert.deepEqual(bare("Tuzla"), []);
-  // "Pazartesi" pazar değil, "cumaları" yinelenen gün
+  // "Pazartesi" pazar değil
   assert.deepEqual(bare("pazartesi"), [0]);
-  assert.deepEqual(bare("cumaları izinli"), []);
-  for (const t of ["bu cuma", "gelecek salı", "önümüzdeki pazartesi", "haftaya cuma", "bu hafta salı", "18 Aralık cuma", "25.12 cuma", "25/12/2026 cuma", "2026-12-25", "her cuma", "ayın 25'i cuma"]) assert.equal(bare(t), "set", t);
+  for (const t of ["bu cuma", "gelecek salı", "önümüzdeki pazartesi", "haftaya cuma", "bu hafta salı", "18 Aralık cuma", "25.12 cuma", "25/12/2026 cuma", "2026-12-25", "her cuma", "ayın 25'i cuma", "cumaları izinli", "cuma günleri", "her hafta cuma", "haftada bir cuma", "18-12-2026 cuma"]) assert.equal(bare(t), "set", t);
 });
 
 test("hafta sınırı: yalnız iki hafta da olabilirken sorulur; yanıt ve sorulmuş soru yeniden sorulmaz", () => {
@@ -88,8 +87,9 @@ test("hafta sınırı: yalnız iki hafta da olabilirken sorulur; yanıt ve sorul
   const line = questionLine({ field: "gun", text: "“Cuma” hangi gün?", options: both.map((b) => option(b)) });
   assert.equal(week(said("cuma 10-18 yaz", `Hangi cuma?\n\n${line}`, "ilki"), ["2026-12-18"]), null);
   assert.equal(week(said("cuma 10-18 yaz", `Hangi cuma?\n\n${line}`, both[1]), ["2026-12-25"]), null);
-  // Aynı sohbette yeni istek yeniden sorulur
-  assert.deepEqual(week(said("cuma 10-18 yaz", `Hangi cuma?\n\n${line}`, "ilki", "Kart hazır.", "Veli'yi de cuma yaz"), ["2026-12-18"]), both);
+  // Aynı gün bir kez sorulur, başka gün yeni sorudur
+  assert.equal(week(said("cuma 10-18 yaz", `Hangi cuma?\n\n${line}`, "ilki", "Kart hazır.", "Veli'yi de cuma yaz"), ["2026-12-18"]), null);
+  assert.deepEqual(week(said("cuma 10-18 yaz", `Hangi cuma?\n\n${line}`, "ilki", "Kart hazır.", "Veli'yi salı yaz"), ["2026-12-22"]), ["Bu hafta Salı (15 Aralık 2026)", "Gelecek hafta Salı (22 Aralık 2026)"]);
   // Pazar günü: hafta Pazartesi başlar
   assert.deepEqual(weekAmbiguity({ turns: said("pazartesi"), dates: ["2026-12-21"], today: "2026-12-20", past: true })?.options.map((o) => o.value), ["Bu hafta Pazartesi (14 Aralık 2026)", "Gelecek hafta Pazartesi (21 Aralık 2026)"]);
 });
@@ -105,6 +105,7 @@ test("ay sınırı: 'şu aydan itibaren mi, yalnız bu ay mı' yalnız kullanıc
 const DAY_Q = questionLine({ field: "gun", text: "“Cuma” hangi gün?", options: [option("Bugün Cuma (18 Aralık 2026)"), option("Gelecek hafta Cuma (25 Aralık 2026)")] });
 const WEEK_Q = questionLine({ field: "gun", text: "Hangi hafta?", options: [option("Bu hafta (14–20 Aralık 2026)"), option("Gelecek hafta (21–27 Aralık 2026)")] });
 const MONTH_Q = questionLine({ field: "tekrar", text: "Her ay mı, yalnız bir kez mi?", options: [option("Ocak 2027 ve sonraki her ay"), option("Yalnız Ocak 2027")] });
+const TUESDAY_Q = questionLine({ field: "gun", text: "“Salı” hangi gün?", options: [option("Bu hafta Salı (15 Aralık 2026)"), option("Gelecek hafta Salı (22 Aralık 2026)")] });
 const CARD_LINE = "Kart hazır.\n\n[Onay kartı: Deniz, 18 Aralık Cuma 10:00–18:00 — onay bekliyor]";
 type Beklenen = "kart" | "soru";
 
@@ -130,13 +131,13 @@ test("hafta sınırı, tablo: kesin gün sözü, sıralama, önceki mesajdaki ha
     ["kart", ["2026-12-14", "2026-12-15"], ["bu pazartesi ve salı Deniz 10-18"]],
     ["kart", ["2026-12-21", "2026-12-25"], ["gelecek pazartesi ile cuma Deniz 10-18"]],
     ["kart", ["2026-12-22", "2026-12-23"], ["Gelecek salı Deniz'i 10-18, çarşamba 12-20 yaz"]],
-    // Niteleyiciden önceki yalın gün kapsanmaz
-    ["soru", ["2026-12-18", "2026-12-22"], ["Cuma Ayşe 10-18, gelecek salı Deniz 12-20"]],
-    // Hafta önceki mesajda söylendi ve asistanın günleri o haftada
+    // Mesajda kesin bir gün varsa yalın olanı da sorulmaz (şüphede kart)
+    ["kart", ["2026-12-18", "2026-12-22"], ["Cuma Ayşe 10-18, gelecek salı Deniz 12-20"]],
+    // Hafta önceki mesajda söylendi; asistanın günü başka haftadaysa da kart tarihi gösterir
     ["kart", ["2026-12-21", "2026-12-22"], ["Gelecek haftanın vardiyasını yazacağız", "Kim, hangi gün?", "Deniz pazartesi ve salı 10-18"]],
     ["kart", ["2026-12-15"], ["Bu haftanın vardiyasını düzeltelim", "Kim, hangi gün?", "Ayşe salı 10-18"]],
     ["kart", ["2026-12-21"], ["Haftaya vardiyasını yazalım", "Kimin?", "Deniz", "Hangi gün?", "pazartesi", "Saat?", "10-18"]],
-    ["soru", ["2026-12-18"], ["Gelecek haftanın vardiyasını yazacağız", "Kim, hangi gün?", "Deniz cuma 10-18"]],
+    ["kart", ["2026-12-18"], ["Gelecek haftanın vardiyasını yazacağız", "Kim, hangi gün?", "Deniz cuma 10-18"]],
     ["soru", ["2026-12-18"], ["Vardiyayı yazalım", "Kim, hangi gün?", "Deniz cuma 10-18"]],
     // Sorudan sonraki ilk mesaj yanıttır, ne yazılırsa yazılsın
     ...["ilk cuma", "ikinci cuma", "cuma, bugün", "bugünkü cuma", "diğer cuma", "25'i cuma", "cuma", "ilki", "bugün", "bu cuma", "evet"].map((y): [Beklenen, string[], string[]] => ["kart", ["2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, y]]),
@@ -144,10 +145,10 @@ test("hafta sınırı, tablo: kesin gün sözü, sıralama, önceki mesajdaki ha
     ["kart", ["2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "cuma", "Anlayamadım.", "cuma dedim"]],
     ["kart", ["2026-12-15"], ["Deniz pazartesi, salı 10-18", `Hangi hafta?\n\n${WEEK_Q}`, "salı"]],
     ["kart", ["2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "cuma", `Hangi şube?\n\n${questionLine(BRANCH)}`, "Tuzla, cuma"]],
-    // Düzeltme aynı konudur; yeni istek yeni konudur
+    // Aynı gün ikinci kez sorulmaz: düzeltmede de, aynı güne ikinci kişide de
     ["kart", ["2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "ilki", CARD_LINE, "cuma 12-20 olsun"]],
     ["kart", ["2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "ilki", CARD_LINE, "saati 12-20 yap", CARD_LINE, "cumayı 14-22 yap"]],
-    ["soru", ["2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "ilki", CARD_LINE, "Veli'yi de cuma yaz"]],
+    ["kart", ["2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "ilki", CARD_LINE, "Veli'yi de cuma yaz"]],
     ["soru", ["2026-12-18"], ["Deniz'in cumasını sonra konuşuruz", "Peki.", "Deniz'i cuma 10-18 yap"]],
     // İşaret satırını göndermeyen eski sekme: asistanın kendi cümlesi sayılır, soru dönmez
     ...["bugün", "ilki", "cuma", "cuma işte"].map((y): [Beklenen, string[], string[]] => ["kart", ["2026-12-18"], ["Deniz cuma 10-18", "Hangi cuma: bugün mü (18 Aralık), gelecek hafta mı (25 Aralık)?", y]]),
@@ -162,7 +163,62 @@ test("hafta sınırı, tablo: kesin gün sözü, sıralama, önceki mesajdaki ha
     // "Sal", "Per" ve "Paz" başka sözle karışır: gün sayılmaz
     ["kart", ["2026-12-17"], ["Per Ayşe 10-18"]],
     // Olağan yalın gün
-    ["soru", ["2026-12-18"], ["cuma Ayşe 10-18"]],
+    ...["cuma Ayşe 10-18", "CUMA Ayşe 10-18", "cumaya Ayşe 10-18", "Cuma'ya Ayşe 10.00 - 18.00", "Cuma günü Ayşe 9.30-17.30", "cum Ayşe 10-18", "Deniz'i cuma yap"].map((y): [Beklenen, string[], string[]] => ["soru", ["2026-12-18"], [y]]),
+    ["soru", ["2026-12-15"], ["SALI Ayşe 10-18"]],
+    ["soru", ["2026-12-16"], ["çar Ayşe 10-18"]],
+    ["kart", ["2026-12-19"], ["cumartesi Ayşe 10-18"]],
+    ...["18.12 cuma", "18 Aralık cuma", "18/12 cuma", "ayın 18'i cuma", "bu cuma", "gelecek cuma", "haftaya cuma"].map((y): [Beklenen, string[], string[]] => ["kart", ["2026-12-18"], [`${y} Ayşe 10-18`]]),
+
+    // Kural 1, kaynak: son üç mesajda, arada açılan kartın ötesine bakılmaz
+    ["soru", ["2026-12-18"], ["Deniz'i cuma yaz", "Saat kaçtan kaça?", "12-20", "Hangi şube?", "Tuzla"]],
+    ["kart", ["2026-12-18"], ["Deniz'i cuma yaz", "Saat kaçtan kaça?", "12-20", "Hangi şube?", "Tuzla", "Not ekleyeyim mi?", "hayır"]],
+    ["soru", ["2026-12-18"], ["Deniz cuma 10-18", "Not ekleyeyim mi?", "saati 12-20 yap"]],
+    ["kart", ["2026-12-18"], ["Deniz cuma 10-18", CARD_LINE, "saati 12-20 yap"]],
+    // Kural 2, kaynaktan önceki iki mesajda kesin gün: başka konudan gelse de kart
+    ["kart", ["2026-12-25"], ["Gelecek cuma için vardiya yazacağız", "Kimi, hangi saatlerde?", "Deniz cuma 12-20"]],
+    ["kart", ["2026-12-18"], ["Bu cumanın vardiyasını düzeltelim", "Kimi?", "Deniz cuma 12-20"]],
+    ["kart", ["2026-12-25"], ["25 Aralık cuma vardiyasını yazalım", "Kimi?", "Deniz cuma 12-20"]],
+    ["kart", ["2026-12-18"], ["Bugünün vardiyasını düzeltelim", "Kimi?", "Deniz cuma 12-20"]],
+    ["kart", ["2026-12-18"], ["Bu hafta ciro ne kadar?", "84.000 ₺.", "Deniz'i cuma 12-20 yaz"]],
+    ["kart", ["2026-12-18"], ["Bu hafta ciro ne kadar?", "84.000 ₺.", "Süt ne kadar kaldı?", "12 litre.", "Deniz'i cuma 10-18 yaz"]],
+    ["kart", ["2026-12-18"], ["Yarın kim açıyor?", "Can.", "Süt ne kadar kaldı?", "12 litre.", "Deniz'i cuma 10-18 yaz"]],
+    ["soru", ["2026-12-18"], ["Yarın kim açıyor?", "Can.", "Süt ne kadar kaldı?", "12 litre.", "Kasa tuttu mu?", "Evet.", "Deniz'i cuma 10-18 yaz"]],
+    ["soru", ["2026-12-18"], ["Ciro ne kadar?", "84.000 ₺.", "Deniz'i cuma 12-20 yaz"]],
+    // … daha eskisi yalnız aynı günü ya da haftayı söylüyorsa
+    ["kart", ["2026-12-23"], ["Gelecek haftanın vardiyasını yazacağız", "Kim?", "Deniz pazartesi 10-18", CARD_LINE, "Can salı 12-20", CARD_LINE, "Veli çarşamba 10-18"]],
+    ["kart", ["2026-12-25"], ["Gelecek cuma Deniz 10-18", "Hangi şube?", "Tuzla", CARD_LINE, "Not ekle", CARD_LINE, "Hayır, cuma 12-20"]],
+    ["soru", ["2026-12-22"], ["Gelecek cuma Deniz 10-18", "Hangi şube?", "Tuzla", CARD_LINE, "Not ekle", CARD_LINE, "Veli salı 12-20"]],
+    // Kural 3, aynı seçenekler bir kez: fiil ne olursa olsun düzeltme sorulmaz
+    ...["Hayır, cuma 14-22 yaz", "yok, Deniz cuma 12-20", "cuma 12-20", "cuma 12'de başlasın", "cuma 12-20 olacaktı", "Veli'yi de cuma 12-20 yap"].map((y): [Beklenen, string[], string[]] => ["kart", ["2026-12-18"], ["Deniz cuma 12-20", `Hangi cuma?\n\n${DAY_Q}`, "Bugün Cuma (18 Aralık 2026)", CARD_LINE, y]]),
+    ["kart", ["2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "ilki", CARD_LINE, "Ayşe cumartesi 10-18", CARD_LINE, "Can cumartesi 12-20", CARD_LINE, "cuma 14-22 yaz"]],
+    ["kart", ["2026-12-15"], ["Deniz pazartesi, salı 10-18", `Hangi hafta?\n\n${WEEK_Q}`, "ilki", CARD_LINE, "salı 12-20 olsun"]],
+    ["kart", ["2026-12-22"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "ilki", CARD_LINE, "Veli salı 10-18", `Hangi salı?\n\n${TUESDAY_Q}`, "ilki", CARD_LINE, "salı 12-20 olsun"]],
+    ["kart", ["2026-12-18"], ["Deniz cuma 10-18", `Aşağıdan birini seçin.\n\n${DAY_Q}`, "fark etmez"]],
+    // … başka gün yeni sorudur, "yap" diye yazılsa da
+    ["soru", ["2026-12-22"], ["Kaya'yı cuma 10-18 yap", `Hangi cuma?\n\n${DAY_Q}`, "ilki", CARD_LINE, "Deniz'i salı 12-20 yap"]],
+    ["soru", ["2026-12-16"], ["Deniz pazartesi, salı 10-18", `Hangi hafta?\n\n${WEEK_Q}`, "ilki", CARD_LINE, "Can'ı çarşamba 12-20 yap"]],
+    ["soru", ["2026-12-15", "2026-12-18"], ["Deniz cuma 10-18", `Hangi cuma?\n\n${DAY_Q}`, "ilki", CARD_LINE, "Veli salı ve cuma 10-18"]],
+    // … ama düğmenin yanıtı da kesin gündür: sonraki iki mesajda kural 2 susturur, üçüncüde sorulur
+    ["kart", ["2026-12-22"], ["Kaya'yı cuma 10-18 yap", `Hangi cuma?\n\n${DAY_Q}`, "Bugün Cuma (18 Aralık 2026)", CARD_LINE, "Deniz'i salı 12-20 yap"]],
+    ["soru", ["2026-12-21"], ["Kaya'yı cuma 10-18 yap", `Hangi cuma?\n\n${DAY_Q}`, "Bugün Cuma (18 Aralık 2026)", CARD_LINE, "Deniz'i salı 12-20 yap", CARD_LINE, "Veli'yi çarşamba 10-18 yap", CARD_LINE, "Can'ı pazartesi 10-18 yap"]],
+    // Kural 4, işaret satırı yokken asistanın sorusu: saat, şube, kişi ya da başka iş sorarken günü anması sayılmaz
+    ...["Cuma günü saat kaçtan kaça çalışsın?", "Saat kaçtan kaça çalışsın?", "Cuma günü 10-18 mi, 12-20 mi?", "Bu haftanın toplamına da bakayım mı?", "Deniz'i cuma için hangi şubeye yazayım: Tuzla mı, Marina mı?"].flatMap((q): [Beklenen, string[], string[]][] => [
+      ["soru", ["2026-12-18"], ["Deniz'i cuma yaz", q, "12-20"]],
+      ["soru", ["2026-12-25"], ["Deniz'i cuma yaz", q, "12-20"]],
+    ]),
+    ["soru", ["2026-12-18"], ["Ciro ne kadar?", "84.000 ₺. Bu haftanın toplamına da bakayım mı?", "Deniz'i cuma 10-18 yaz"]],
+    ...["Hangi hafta?", "Hangi cuma?", "“Cuma” hangi gün?", "Bugün mü, gelecek hafta mı?", "Bugünkü cuma mı, haftaya mı?", "Bu hafta mı gelecek hafta mı?", "18 Aralık mı, 25 Aralık mı?"].map((q): [Beklenen, string[], string[]] => ["kart", ["2026-12-18"], ["Deniz'i cuma yaz", q, "ilki"]]),
+    // İşaret satırı başka sorununsa gün sorulmuş sayılmaz
+    ["soru", ["2026-12-18"], ["Deniz'i cuma yaz", `Cuma için hangi şubeye yazayım?\n\n${questionLine(BRANCH)}`, "Tuzla"]],
+    ["kart", ["2026-12-18"], ["Deniz'i cuma yaz", `18 Aralık Cuma için hangi şubeye yazayım?\n\n${questionLine(BRANCH)}`, "Tuzla"]],
+    // Soru olmayan cümledeki tarih sayılmaz; asistan sorarken açık tarihi söylediyse kullanıcı görmüştür
+    ["soru", ["2026-12-18"], ["Cuma ciro ne oldu?", "11 Aralık Cuma 9.000 ₺.", "Deniz'i cuma 10-18 yaz"]],
+    ["kart", ["2026-12-18"], ["Deniz'i cuma yaz", "18 Aralık Cuma günü saat kaçtan kaça?", "12-20"]],
+    // Yinelenen gün ve tireli tarih
+    ...["Her hafta cuma kasa sayımı hatırlat", "Cuma günleri kasa sayımı hatırlat", "Cumaları kasa sayımı hatırlat", "Her cuma kasa sayımı hatırlat", "haftada bir cuma günü kasa sayımı hatırlat", "18-12-2026 cuma Deniz 12-20"].map((y): [Beklenen, string[], string[]] => ["kart", ["2026-12-18"], [y]]),
+    ["kart", ["2026-12-18"], ["Cuma kim var?", "Can.", "Cumaları kasa sayımı hatırlat"]],
+    // Bugünü söyleyen öteki sözler, önceki mesajdaki günü belirsiz saydırmaz
+    ...["bu akşam", "bu sabah", "bu gece", "akşama", "şimdi", "bugün"].map((y): [Beklenen, string[], string[]] => ["kart", ["2026-12-18"], ["Cuma kim var?", "Can.", `Deniz'i ${y} 10-18 yaz`]]),
   ];
   const run = (today: string, past: boolean, rows: [Beklenen, string[], string[]][]) => {
     for (const [beklenen, dates, texts] of rows) assert.equal(weekAmbiguity({ turns: said(...texts), dates, today, past }) ? "soru" : "kart", beklenen, texts.join(" | "));
@@ -171,6 +227,8 @@ test("hafta sınırı, tablo: kesin gün sözü, sıralama, önceki mesajdaki ha
   run(TODAY, false, [
     ["kart", ["2026-12-18"], ["Cuma kim var?", "Can.", "bugün için internet faturası hatırlat"]],
     ["soru", ["2026-12-25"], ["cuma için internet faturası hatırlat"]],
+    ["kart", ["2026-12-18"], ["Bu hafta hangi faturaları ödeyeceğim?", "İnternet.", "Cumaya elektrik faturasını hatırlat"]],
+    ["kart", ["2026-12-25"], ["Gelecek hafta hangi ödemeler var?", "İnternet.", "Cumaya elektrik faturasını hatırlat"]],
   ]);
   // Çarşamba: salı dündür. Pazar: pazartesi yarındır
   run("2026-12-16", true, [["kart", ["2026-12-15"], ["Salı kasa tuttu mu?", "Evet.", "Ayşe'ye dün 10-18 yaz"]]]);
@@ -186,8 +244,11 @@ test("ay sınırı, tablo: arama ödemeyi söyleyen mesajla başlar; söylenmiş
     // Başka konudaki "bu ay" sayılmaz
     ["soru", ["Bu ay ciro ne kadar?", "310.000 ₺.", rent]],
     ["soru", ["Aylık ciro tablosu lazım", "Ay sonu ekranında.", rent]],
-    // İkinci ödeme yeni konudur
-    ["soru", [rent, `Her ay mı?\n\n${MONTH_Q}`, "Ocak 2027 ve sonraki her ay", rentCard, "Marina'nın kirasını da 5 Ocak'a ekle, 30.000"]],
+    // Başka ödeme yeni sorudur, "olsun" diye yazılsa da; aynı ödeme sözü (ikinci kira) bir kez sorulur
+    ["soru", [rent, `Her ay mı?\n\n${MONTH_Q}`, "Ocak 2027 ve sonraki her ay", rentCard, "SGK primi için 5 Ocak'ta hatırlatıcı olsun"]],
+    ["soru", ["Her ay 5'inde kira 12.000 hatırlat", rentCard, "5 Ocak'ta SGK primi 18.000 hatırlat"]],
+    ["soru", [rent, `Her ay mı?\n\n${MONTH_Q}`, "ilki", rentCard, "5 Ocak'ta kira ve aidat hatırlat"]],
+    ["kart", [rent, `Her ay mı?\n\n${MONTH_Q}`, "Ocak 2027 ve sonraki her ay", rentCard, "Marina'nın kirasını da 5 Ocak'a ekle, 30.000"]],
     // Kullanıcı tekrarı söyledi: kaç düzeltme gelirse gelsin sorulmaz
     ["kart", ["Her ay 5'inde kira 12.000 hatırlat", "Hangi şube?", "Tuzla", rentCard, "tutarı 13.000 yap", rentCard, "gününü 6 Ocak yap"]],
     ["kart", ["Her ayın 5'inde depo kirası 12.000 hatırlat", "Hangi şube?", "Tuzla", rentCard, "tutarı 13.000 yap", rentCard, "3 gün önce hatırlatsın"]],
@@ -200,7 +261,28 @@ test("ay sınırı, tablo: arama ödemeyi söyleyen mesajla başlar; söylenmiş
     // Eski sekme: işaret satırı yok
     ...["evet", "ilki", "ikincisi", "tamam ilk seçenek"].map((y): [Beklenen, string[]] => ["kart", [rent, "Her ay mı hatırlatayım, yalnız bir kez mi?", y]]),
     ["kart", [rent, "Her ay mı hatırlatayım, yalnız bir kez mi?", "evet", "Her ay mı, tek sefer mi?", "ilki"]],
+    // Düzeltme, hangi fiille yazılırsa yazılsın
+    ...["Hayır, kirayı 13.000 yaz", "yok, kira 13.000", "kira 13 bin, yanlış yazmışım", "kiranın tutarı 13.000 olacaktı"].map((y): [Beklenen, string[]] => ["kart", [rent, `Her ay mı?\n\n${MONTH_Q}`, "Ocak 2027 ve sonraki her ay", rentCard, y]]),
+    // Kural 1: kaynak son üç mesajda, arada açılan kartın ötesine bakılmaz
+    ["soru", [rent, "Hangi şube?", "Tuzla", "Kaç gün önce hatırlatayım?", "3"]],
+    ["kart", [rent, "Hangi şube?", "Tuzla", "Kaç gün önce hatırlatayım?", "3", "Not ekleyeyim mi?", "hayır"]],
+    ["soru", [rent, "Not ekleyeyim mi?", "tutarı 13.000 yap"]],
+    ["kart", [rent, rentCard, "tutarı 13.000 yap"]],
+    // Kural 2: kaynaktan sonra söylenen tekrar; başka sorunun işaret satırı tekrarı sorulmuş saydırmaz
+    ["kart", [rent, "Hangi şube?", "Tuzla, her ay"]],
+    ["soru", [rent, `Hangi şube?\n\n${questionLine(BRANCH)}`, "Tuzla"]],
+    ["kart", [rent, `Aşağıdan birini seçin.\n\n${MONTH_Q}`, "fark etmez"]],
+    ["soru", ["Her ay yapılacaklar için hatırlatıcı kur", "Hangi iş?", "Kasa sayımı", "Kaçında?", "Vazgeçtim", "Peki.", rent]],
+    // Kural 2: kaynaktan önceki tekrar sözü yalnız aynı ödemenin ya da hatırlatıcının
+    ["kart", ["Her ay için hatırlatıcı kur", "Ne için?", "kira 12.000, 5 Ocak"]],
+    ["kart", ["Her ay 5'inde kira 12.000 hatırlat", "Hangi şube?", "Tuzla", rentCard, "3 gün önce hatırlat", rentCard, "kirayı 13.000 yap"]],
+    // Kural 4: asistan günü, tutarı ya da aylık tutarı sorarken "her ay / aylık" demesi soru sayılmaz
+    ["soru", ["Depo kirasını hatırlat", "Her ayın kaçında ödeniyor ve tutarı ne?", "5'i, 12.000"]],
+    ["soru", ["Depo kirasını hatırlat", "Aylık tutarı ne kadar, ilk ödeme hangi gün?", "12.000, 5 Ocak"]],
+    ...["Her ay mı?", "Bir kez mi, her ay mı?", "Her ay tekrar etsin mi?", "Tek seferlik mi?"].map((q): [Beklenen, string[]] => ["kart", [rent, q, "evet"]]),
     // Eksik sözler
+    ...["Ocak ayının kirasını 5 Ocak'ta hatırlat", "Ocak kirasını ayın 5'inde hatırlat", "2027 Ocak kirasını hatırlat", "Kira 5 Ocak, sonraki aylarda da", "Kira her 5'inde 12.000", "Kira aydan aya 12.000, 5 Ocak", "Kira 5 Ocak, tek ödeme", "Ocak için kirayı 5 Ocak'ta hatırlat", "Kirayı Ocak, Şubat ve Mart hatırlat", "Kira 5 Ocak, devamlı", "Kirayı yıl boyunca hatırlat", "Bundan sonra kirayı 5 Ocak'ta hatırlat", "Kira 5 Ocak, periyodik"].map((x): [Beklenen, string[]] => ["kart", [x]]),
+    ["soru", ["5 Ocak kira 12.000 hatırlat"]],
     ...["bir seferliğine", "bu seferlik", "1 kez", "tek kez", "önümüzdeki ay", "gelecek ay", "tek seferlik", "bir kez", "bir kereliğine", "bir defalık"].map((x): [Beklenen, string[]] => ["kart", [`${x} depo kirası 12.000 hatırlat, 5 Ocak`]]),
     // "Bu Ayşe" ay değildir
     ["soru", ["Bu Ayşe'nin maaşı, 5 Ocak'ta hatırlat"]],
@@ -461,8 +543,20 @@ test("sonuç kartı: tutmayan uyarı tonunda ve Geri al ana düğme; okunamayand
   const checking = render({ verify: "checking" });
   assert.match(checking, />Yapıldı, kontrol ediliyor</);
   assert.equal(undoButton(checking), undoButton(good));
-  assert.match(read("src/components/panel/assistant/op-card.tsx"), /if \(status !== "done" \|\| state\.verify !== "checking"\) return;[\s\S]{0,120}setTimeout\(\(\) => \{\s*readAssistantOp\(card\.id\)/);
+  assert.match(read("src/components/panel/assistant/op-card.tsx"), /if \(busy \|\| !awaitsResult\(state\)\) \{[\s\S]{0,160}setTimeout\(\(\) => \{\s*if \(\+\+rereads\.current > OP_REREAD_MAX\) return onChange\(resultLost\(state\)\);\s*readAssistantOp\(card\.id\)/);
   assert.deepEqual(restoreCards([{ card: CARD, status: "done", message: "x", verify: "checking" }]), [{ card: CARD, status: "done", message: "x", verify: "checking" }]);
+  // Süren geri alma da yeniden okunur; düz "Yapıldı"da kalmaz, okuma bitmezse beklemede kalmaz
+  const before = { card: CARD, status: "done", message: "x", verify: "checking" } as OpCardState;
+  const undoing = serverCard(before, { status: "undoing", undoUntil: null }, "Geri alınıyor; sonucu birazdan burada yazar.");
+  assert.deepEqual([undoing.status, undoing.verify, awaitsResult(undoing)], ["undoing", undefined, true]);
+  const undoingHtml = render(undoing);
+  assert.match(undoingHtml, />Geri alınıyor<[\s\S]*sonucu birazdan burada yazar/);
+  assert.match(undoingHtml, /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Geri alınıyor…/);
+  assert.equal(awaitsResult(serverCard(undoing, { status: "undone", undoUntil: null }, "Geri alındı.")), false);
+  assert.equal(awaitsResult(before), true);
+  for (const s of [{ ...before, verify: undefined }, { ...before, verify: "mismatch" as const }, { ...before, status: "pending" as const }, { ...before, status: "undone" as const }]) assert.equal(awaitsResult(s), false, s.status);
+  assert.deepEqual([resultLost(undoing).status, resultLost(before).status, resultLost(before).verify], ["unknown", "done", "unread"]);
+  for (const s of [undoing, before]) assert.equal(awaitsResult(resultLost(s)), false);
   // Süresi geçen Geri al: düğme de yönlendirmesi de yok
   const late = render({ verify: "mismatch", undoUntil: new Date(Date.now() - 1000).toISOString(), message: verifiedMessage("Paket fiyatı değişti.", { state: "mismatch", diffs: ["Paket fiyatı: okunan 4,80 ₺, beklenen 48,00 ₺"] }, true) });
   assert.doesNotMatch(late, /Geri al'a basın|Geri al&#x27;a basın|Geri al \(son/);
