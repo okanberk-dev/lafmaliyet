@@ -264,20 +264,16 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
 | Yalın gün adı iki haftaya da uyuyor ("cuma", bugün cuma; geçmiş "salı") | `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_gun_bosalt`; `hatirlatici_ekle`'de yalnız söylenen gün bugünse | "Bu hafta Salı (15 Aralık 2026)", "Gelecek hafta Salı (22 Aralık 2026)" |
 | Her ay ödenen iş (türü kira ya da maaş; ödeme türlerinde adında kira, maaş, SGK, aidat, abonelik) ve tekrarı söylenmemiş | `hatirlatici_ekle` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" |
 
-- Son iki soru **kullanıcının kendi sözünden** denetlenir (`ambiguity.ts`), asistanın çözdüğü tarihten değil. Kart tarihi ve
-  tekrarı zaten gösterir ve onay ister; bu yüzden **şüphede sorulmaz, kart açılır**. Kural hafta ve ay için aynıdır, konuyu ya da
-  fiili tahmin etmez (örnekler `tests/asistan-netlestirme.test.ts`):
-  1. Kaynak: son üç kullanıcı mesajından günü (ayda ödemeyi) söyleyen en yenisi. Arada kart açıldıysa ötesine bakılmaz; kaynak
-     yoksa sorulmaz.
-  2. Kaynakta ya da sonrasında kesin söz varsa sorulmaz: gün ("bugün", "18 Aralık", "bu cuma"), hafta ("gelecek hafta"), yinelenen
-     gün ("cumaları"); ayda tekrar ("her ay", "tek ödeme", "Ocak kirası"). Kesin gün sözü kaynaktan önceki iki mesajda da
-     sayılır, başka konudan gelse bile. Daha eskisi yalnız aynı günü ya da haftayı, ayda aynı ödemeyi söylüyorsa sayılır.
-  3. Aynı seçenekler (aynı iki tarih, ayda aynı ödeme) konuşmada bir kez sorulur; başka gün ya da başka ödeme yeni sorudur.
-  4. Sorunun satırını göndermeyen eski sekmede asistanın cümlesi ancak iki seçeneği ayırıyorsa soru sayılır ("hangi cuma", "bugün mü
-     gelecek hafta mı", açık tarih, "her ay mı"); saat, şube ya da kişi sorarken günü anması sayılmaz.
-  5. Bunlardan sonra yalın gün hâlâ iki güne uyuyorsa sorulur. Geçmiş güne yazmayan işlemde geçmiş gün aday değildir.
-- Konuşmayı vermeyen kanalda (sesli) bu iki soru yoktur. Kısa gün adlarından yalnız Pzt, Çar, Cum ve Cmt tanınır; Sal, Per ve Paz
-  başka sözle karışır, onlarda kart açılır. Kiracı ve kiralık kira değildir. Bilerek sorulmayan durumlar KALANLAR'da, "DP13".
+- Son iki soru **yalnız tanınan sade istekte** çıkar, gerisinde kart açılır (`ambiguity.ts`): kart tarihi ve tekrarı zaten
+  gösterir, onay ister. Hafta ve ay için aynı üç koşul, hepsi gerekli (cümleler: `tests/helpers/netlestirme-derlemi.ts`):
+  1. İstek sadedir: mesajın her sözcüğü kısa bir listededir (yalın gün adı, saat, tutar, "5 Ocak", "yaz", "için"…) ya da araca
+     verilen addır (kişi, şube, başlık). Listede olmayan tek sözcük kart açtırır. Önceki mesaj ancak kendisi de sadeyse ve
+     araya kart ya da soru girmediyse eklenir ("Deniz'i cuma yaz", ardından "12-20").
+  2. Konuşmanın daha öncesinde zaman konuşulmamıştır (asistanın yanıtı, sorusu ve kartı dahil): hafta için gün, hafta ya da
+     tarih, ay için tekrar ya da dönem.
+  3. Günler tek bir haftanındır ve o gün iki haftaya da uyar; ödeme her ay ödenen iştir. Yinelenen hatırlatıcıda gün sorulmaz.
+- Liste bilerek kısadır: yeni söz eklemek yeni soru demektir, eksik söz yalnız kart açtırır. Konuşmayı vermeyen kanalda (sesli) bu
+  iki soru yoktur. Ayda başlık adlardan sayılmaz: başlığı asistan kullanıcının sözünden yazar ("Gecikmiş kira").
 - Seçenekler yalnız yöneticinin panelde gördüğü kayıtlardan gelir. Kişi başına ücret, hatırlatıcının tutarı, e-posta ve vergi
   numarası seçeneğe yazılmaz. En çok 8 seçenek; kalanı varsa "Aradığınız burada yoksa adını yazın" (`free`);
   faturada numara, tarih ya da tutar istenir ve seçenekler eskiden yeniyedir.
@@ -297,18 +293,20 @@ kaydı kodla yeniden okur (model çağrısı ve yazım yok) ve kartın gösterdi
 | `match` | Bugünküyle aynı (yanıtta ek alan da yok) |
 | `mismatch` (`diffs`) | "Yapıldı, kontrol edin", uyarı renginde: "Yapıldı ama beklenenle uyuşmuyor: Paket fiyatı: okunan 4,80 ₺, beklenen 48,00 ₺." Geri al varsa ana düğme olur; yoksa ekrandaki yol gösterilir |
 | `unread` | "Yapıldı, doğrulanamadı": okuma düştü ya da 8 saniyede bitmedi. Yazım yapılmıştır; plan `failed` ya da `unknown` olmaz |
-| `checking` (saklanmaz) | "Yapıldı, kontrol ediliyor": doğrulama sürerken okunan kart; kart sonucu kendisi yeniden okur |
+| `checking` (saklanmaz) | "Yapıldı, kontrol ediliyor": doğrulama sürerken okunan kart; kart sonucu kendisi yeniden okur, o ana dek Geri al kapalıdır |
 
 - Plan `done` yazılırken doğrulama `unread` ve `running` ile başlar, gerçek sonuç üstüne yazılır: yarıda kesilen ya da yazılamayan
   doğrulama düz "Yapıldı" görünmez. Süresi içinde (12 saniye) okunursa `checking`, sonra `unread` gösterilir.
 - İlk yanıt ulaşmadıysa ikinci dokunuş da farkı söyler ("Bu kart zaten yapıldı; … Yazılan beklenenle uyuşmuyor: …"). Geri al'ın
   süresi geçtiyse metin ona yönlendirmez ("Geri alma süresi geçti; ilgili ekranda bakın").
 - Reddedilen Geri al'dan sonra okunan kart "Geri alınamadı: …" der, tutmayan ya da okunamayan doğrulamayı da ekler. Geri alma
-  sürerken okunan kart "Geri alınıyor" der ve sonucu kendisi okur (3 saniyede bir, en çok 20 kez; sonra "Sonucu belirsiz").
-  Doğrulama notu yalnız plan `done` iken yazılır.
+  sürerken okunan kart "Geri alınıyor" der. Bekleyen kart sonucu 3 saniyede bir, en çok 20 kez okur; düşen okuma da yeniden
+  denenir, sonra "doğrulanamadı" ya da "Sonucu belirsiz" kalır. Doğrulama notu yalnız plan `done` iken yazılır.
+- Yanıtı kaybolan Geri al'a yeniden dokununca sunucu planın gerçek durumunu verir ("Geri alındı" ya da "Geri alınıyor").
 - **Geri al tutmayan kartta da çalışır:** geri alma "değer hâlâ bizim yazdığımız mı" diye bakar; tutmayan yazımda bu denetim
   hep düşerdi. Bu yüzden fark varken geri alma görüntüsü okunan değerle yenilenir (`OpVerifier`'ın `undo`'su). Kart o değeri
-  gösterdiği için kullanıcı bilerek geri alır; kart çıktıktan sonra değişen değere yine dokunulmaz.
+  gösterdiği için kullanıcı bilerek geri alır; kart farkı göstermiyorsa (`diffSeen`) geri alınmaz, fark döner. Kart çıktıktan
+  sonra değişen değere yine dokunulmaz.
 - Farkın kendisi (tutar, kişi, saat) yalnız kartta görünür; asistana "yapıldı ama beklenenle uyuşmuyor" ya da "yapıldı,
   doğrulanamadı" gider.
 - Bilerek karşılaştırılmayanlar: tedarikçinin hesabındaki parayla kapanan faturanın ödeme günü ve şekli (ödemeninkidir),

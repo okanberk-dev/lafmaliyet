@@ -171,6 +171,16 @@ export function serverCard(state: OpCardState, current: NonNullable<OpOutcome["c
 export const awaitsResult = (s: Pick<OpCardState, "status" | "verify">): boolean => s.status === "undoing" || (s.status === "done" && s.verify === "checking");
 export const OP_REREAD_MAX = 20;
 
+/**
+ * Yeniden okumanın `reads`'incisinden sonra kart: okuma düştüyse (`out` null) ya da sonuç hâlâ çıkmadıysa yeni bir nesneyle bekler
+ * (kart 3 sn sonra yine okur), sayaç dolunca ya da plan yoksa biter
+ */
+export function afterReread(s: OpCardState, reads: number, out: OpOutcome | null): OpCardState {
+  if (out && !out.current) return resultLost(s, out.message);
+  const next = out?.current ? serverCard(s, out.current, out.message) : { ...s };
+  return reads >= OP_REREAD_MAX && awaitsResult(next) ? resultLost(next) : next;
+}
+
 /** Beklenen sonuç okunamadı: kart beklemede kalmaz; yazım yapılmıştır ("doğrulanamadı"), geri almanın sonucu belirsizdir */
 export const resultLost = (s: OpCardState, message = "Sonuç sunucudan okunamadı; ilgili ekranda bakın."): OpCardState =>
   s.status === "undoing" ? { ...s, status: "unknown", verify: undefined, message } : { ...s, verify: "unread", message };

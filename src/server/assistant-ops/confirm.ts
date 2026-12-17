@@ -208,13 +208,24 @@ export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new 
   return { status: "refused", message: message || `Kart ${OP_STATUS_LABEL[current.status] ?? current.status}.`, undoUntil: null, current };
 }
 
-/** Sonuç kartının Geri al'ı: yalnız katalogda geri alması tanımlı ve süresi (1 saat) geçmemiş işlemde, bir kez */
-export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new Date()): Promise<OpOutcome> {
+/**
+ * Sonuç kartının Geri al'ı: yalnız katalogda geri alması tanımlı ve süresi (1 saat) geçmemiş işlemde, bir kez. `diffSeen`: kart
+ * tutmayan doğrulamanın farkını gösteriyor; göstermiyorsa geri alınmaz, fark döner (başkasının yazdığı değer görülmeden ezilmesin)
+ */
+export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), diffSeen = true): Promise<OpOutcome> {
   if (!me || me.role !== "admin") return refused(ADMIN_ONLY);
   const id = parseOpId(rawId);
   if (!id) return refused(NOT_FOUND);
-  const row = await claimUndo(id, me.id, new Date(now.getTime() - OP_UNDO_MS));
-  if (!row) return refused("Bu işlem kartla geri alınamaz (süresi geçti, zaten geri alındı ya da geri alması yok).");
+  const row = await claimUndo(id, me.id, new Date(now.getTime() - OP_UNDO_MS), diffSeen);
+  if (!row) {
+    // Geri alınmadı. Plan ilerlediyse (yanıtı kaybolan ya da süren ilk Geri al) kart gerçek durumu gösterir
+    const existing = await getPlan(id, me.id);
+    if (existing?.status !== "done") return readOp(me, id, now);
+    const current = currentOf(existing, now);
+    const undo = undoState(current.undoUntil, now);
+    const why = undo === true ? "Henüz geri alınmadı." : "Bu işlem kartla geri alınamaz (süresi geçti, zaten geri alındı ya da geri alması yok).";
+    return { ...refused(repeatMessage(why, verifyOf(existing, now), undo)), current };
+  }
   const parts = partsOf(row);
   if (!parts?.applier.undo) {
     await finishUndo(id, "done", "Geri alma tanımlı değil");

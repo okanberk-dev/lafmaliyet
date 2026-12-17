@@ -85,8 +85,11 @@ export async function cancelPlan(id: string, userId: number): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** Geri al: yapılmış, geri alma görüntüsü olan, süresi geçmemiş planı "undoing" yapar (tek kullanımlık) */
-export async function claimUndo(id: string, userId: number, since: Date): Promise<OpRow | null> {
+/**
+ * Geri al: yapılmış, geri alma görüntüsü olan, süresi geçmemiş planı "undoing" yapar (tek kullanımlık). Doğrulaması tutmayan
+ * plan yalnız farkı gören karttan alınır (`diffSeen`)
+ */
+export async function claimUndo(id: string, userId: number, since: Date, diffSeen: boolean): Promise<OpRow | null> {
   const [row] = await getDb()
     .update(s.assistantOps)
     .set({ status: "undoing" })
@@ -98,6 +101,7 @@ export async function claimUndo(id: string, userId: number, since: Date): Promis
         isNotNull(s.assistantOps.undo),
         sql`${s.assistantOps.undo} <> 'null'::jsonb`,
         gt(s.assistantOps.doneAt, since),
+        diffSeen ? undefined : sql`${s.assistantOps.result} #>> '{verify,state}' is distinct from 'mismatch'`,
       ),
     )
     .returning();

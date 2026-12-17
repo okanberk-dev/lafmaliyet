@@ -77,6 +77,7 @@ const yesNo = (v: boolean) => (v ? "Evet" : "Hayır");
  */
 const today = (ctx: PreviewCtx) => businessDate(ctx.now);
 const latestDay = (ctx: PreviewCtx) => todayTR(ctx.now);
+const branchNames = (ctx: PreviewCtx) => ctx.branches.map((b) => b.name);
 const dayText = (date: string) => `${longDateTR(date)} ${date.slice(0, 4)}`;
 /** Para etkisinin ayı: "2026-11" → etiket "Kasım 2026" (satırın kendisi ayı ayrıca taşır) */
 const monthOf = (date: string) => date.slice(0, 7);
@@ -89,11 +90,12 @@ const plainText = (v: string | undefined | null): string | null => (v ? cleanNam
 
 /**
  * Göreli gün hafta sınırında mı ("cuma" cuma günü ya da sonra söylendi): iki hafta da olabilirse kart yerine soru. Şube
- * sorusundan önce sorulur; yoksa "Tuzla" yanıtında kullanıcının söylediği gün kaybolurdu. `past`: geçmiş gün de yazılabilir mi
+ * sorusundan önce sorulur; yoksa "Tuzla" yanıtında kullanıcının söylediği gün kaybolurdu. `past`: geçmiş gün de yazılabilir mi;
+ * `names`: araca verilen kişi ya da başlık (sade istekte geçebilen adlar; şubeler eklenir)
  */
-function askWeek(ctx: PreviewCtx, dates: readonly string[], past: boolean): void {
+function askWeek(ctx: PreviewCtx, dates: readonly string[], past: boolean, names: readonly string[]): void {
   ask(
-    weekAmbiguity({ turns: ctx.turns, dates, today: today(ctx), past }),
+    weekAmbiguity({ turns: ctx.turns, dates, today: today(ctx), past, names: [...names, ...branchNames(ctx)] }),
     (options) => `Kullanıcının söylediği gün bu haftaya da gelecek haftaya da uyuyor. Kullanıcıya hangisi olduğunu sor (${options}); tarihi kendin seçme.`,
   );
 }
@@ -303,10 +305,11 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
   args: reminderArgs,
   before: reminderBefore,
   async preview(input, ctx) {
-    askWeek(ctx, [input.ilkTarih], false);
+    // Yinelenen hatırlatıcıda gün adı tek bir güne değil tekrara aittir ("cumaları")
+    if (input.tekrar === "none") askWeek(ctx, [input.ilkTarih], false, [input.baslik]);
     // Aylık ödemenin hatırlatıcısı: kullanıcı tekrarı söylemediyse "her ay mı, yalnız bu ay mı" sorulur (asistan seçmez)
     if ((input.tekrar === "none" || input.tekrar === "monthly") && paidMonthly(input.tur, input.baslik)) {
-      ask(monthAmbiguity({ turns: ctx.turns, month: monthOf(input.ilkTarih) }), (options) => `Kullanıcı ödemenin tekrarını söylemedi. Kullanıcıya sor: ${options}; kendin seçme.`);
+      ask(monthAmbiguity({ turns: ctx.turns, month: monthOf(input.ilkTarih), names: branchNames(ctx) }), (options) => `Kullanıcı ödemenin tekrarını söylemedi. Kullanıcıya sor: ${options}; kendin seçme.`);
     }
     const b = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:hatirlatici_ekle");
     const title = plainText(input.baslik);
@@ -1253,7 +1256,7 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
   args: shiftArgs,
   before: shiftBefore,
   async preview(input, ctx) {
-    askWeek(ctx, input.gunler.map((g) => g.gun), true);
+    askWeek(ctx, input.gunler.map((g) => g.gun), true, [input.kisi]);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hucre_yaz");
     const monday = weekStart(input.gunler[0].gun);
     if (input.gunler.some((g) => weekStart(g.gun) !== monday)) throw new ToolInputError("Günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
@@ -1363,7 +1366,7 @@ const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
   before: batchBefore,
   async preview(input, ctx) {
     const all = input.kisiler.flatMap((k) => k.gunler.map((g) => g.gun));
-    askWeek(ctx, all, true);
+    askWeek(ctx, all, true, input.kisiler.map((k) => k.kisi));
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_yaz");
     const monday = weekStart(all[0]);
     if (all.some((d) => weekStart(d) !== monday)) throw new ToolInputError("Bütün günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
@@ -1465,7 +1468,7 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
-    askWeek(ctx, [input.gun], true);
+    askWeek(ctx, [input.gun], true, []);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_gun_bosalt");
     const monday = weekStart(input.gun);
     const i = weekDays(monday).indexOf(input.gun);

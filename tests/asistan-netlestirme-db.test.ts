@@ -361,6 +361,8 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     const r = await ask("hatirlatici_ekle", rem(FRIDAY), { turns: said("cuma için tabela bakımı hatırlatıcısı ekle") });
     assert.deepEqual(labels(r), ["Bugün Cuma (18 Aralık 2026)", "Gelecek hafta Cuma (25 Aralık 2026)"]);
     await confirm.cancelOp(me, (await open("hatirlatici_ekle", rem("2026-12-21"), { turns: said("pazartesi için tabela bakımı hatırlatıcısı ekle") })).id);
+    // Yinelenen hatırlatıcıda gün adı tek bir günün değil: sorulmaz
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rem(FRIDAY), tekrar: "weekly" }, { turns: said("cuma için tabela bakımı hatırlatıcısı ekle") })).id);
     // "Tümü"de önce gün sorulur; şube yanıtından sonra gün yeniden sorulmaz
     const both = await ask("vardiya_hucre_yaz", write(FRIDAY), { scope: ALL_BRANCHES, turns: said("Deniz cuma 12-20") });
     assert.equal(both.field, "gun");
@@ -396,8 +398,9 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     for (const [tur, baslik] of [["diger", "Kiracıyla görüşme"], ["diger", "Kiralık makine teslimi"]]) {
       await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rent("none"), tur, baslik }, { turns: said(`5 Ocak'ta ${baslik} hatırlat`) })).id);
     }
-    // Başka konudaki "bu ay" tekrarı söylemiş sayılmaz; söylenen tekrar düzeltmelerde de geçerli
-    assert.equal((await ask("hatirlatici_ekle", rent("none"), { turns: said("Bu ay ciro ne kadar?", "310.000 ₺.", "5 Ocak'ta depo kirası 12.000 hatırlat") })).field, "tekrar");
+    // Dönem ya da tekrar başka konuda da geçse, ödeme tek seferlik bir sözle de anlatılsa kart tekrarı gösterir; düzeltmelerde de
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", rent("none"), { turns: said("Bu ay ciro ne kadar?", "310.000 ₺.", "5 Ocak'ta depo kirası 12.000 hatırlat") })).id);
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rent("none"), baslik: "Depo kira depozitosu" }, { turns: said("Depo kira depozitosunu 5 Ocak'ta hatırlat") })).id);
     await confirm.cancelOp(me, (await open("hatirlatici_ekle", rent("monthly"), { turns: said("Her ayın 5'inde depo kirası 12.000 hatırlat", "Hangi şube?", "Tuzla", "Kart hazır.", "tutarı 13.000 yap", "Kart hazır.", "3 gün önce hatırlatsın") })).id);
     // Aylık olmayan iş sorulmaz (bugünkü davranış)
     await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rent("none"), baslik: "Tabela taksiti", tur: "odeme" }, { turns: said("5 Ocak'ta tabela taksiti hatırlat") })).id);
@@ -811,6 +814,23 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
         assert.equal(await price(b.ing.id), 55);
       }
 
+      // Kart farkı göstermeden ("kontrol ediliyor" ya da okunamadı) basılan Geri al ezmez: fark döner, ikinci dokunuş geri alır
+      const d = await confirmSlowly("Pikan cevizi");
+      await db.update(s.ingredients).set({ packagePrice: 52 }).where(eq(s.ingredients.id, d.ing.id));
+      await d.finish();
+      const unseen = await confirm.undoOp(me, d.id, new Date(), false);
+      assert.deepEqual([unseen.status, unseen.current?.status, unseen.current?.verify, await price(d.ing.id)], ["refused", "done", "mismatch", 52]);
+      assert.ok(unseen.current?.undoUntil, "Geri al açık kalır");
+      assert.equal(unseen.message.replace(/\u00a0/g, " "), "Henüz geri alınmadı. Yazılan beklenenle uyuşmuyor: Paket fiyatı: okunan 52,00 ₺, beklenen 48,00 ₺. Geri al'a basın ya da ilgili ekranda bakın.");
+      assert.equal((await confirm.undoOp(me, d.id, new Date(), true)).status, "undone");
+      assert.equal(await price(d.ing.id), 40);
+      // Tutan ve okunamayan kartta farkı görmek gerekmez
+      for (const read of ["ok", "fail"] as const) {
+        const e = await confirmSlowly(`Antep fıstığı ${read}`, read);
+        await e.finish();
+        assert.equal((await confirm.undoOp(me, e.id, new Date(), false)).status, "undone");
+      }
+
       // Geri alma sürerken okunan kart "birazdan" deyip kalmaz: durumu "geri alınıyor"dur, bitince sonucu okunur
       const c = await confirmSlowly("Susam");
       const u = gate();
@@ -823,9 +843,25 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       for (const r of [await confirm.readOp(me, c.id), (await c.finish(), await confirm.readOp(me, c.id))]) {
         assert.deepEqual([r.message, r.current], ["Geri alınıyor; sonucu birazdan burada yazar.", { status: "undoing", undoUntil: null }]);
       }
+      // Yanıtı gelmeyen Geri al'a yeniden dokununca kart gerçek durumu alır: sürüyor, sonra geri alındı; değer bir kez yazılır
+      const second = await confirm.undoOp(me, c.id);
+      assert.deepEqual([second.status, second.message, second.current?.status], ["refused", "Geri alınıyor; sonucu birazdan burada yazar.", "undoing"]);
       u.release();
       const result = await undoing;
       assert.equal(result.status, "undone");
+      await db.update(s.ingredients).set({ packagePrice: 61 }).where(eq(s.ingredients.id, c.ing.id));
+      const third = await confirm.undoOp(me, c.id);
+      assert.deepEqual([third.status, third.message, third.current], ["refused", result.message, { status: "undone", undoUntil: null }]);
+      assert.equal(await price(c.ing.id), 61);
+      await db.update(s.ingredients).set({ packagePrice: 40 }).where(eq(s.ingredients.id, c.ing.id));
+      // Süresi geçen Geri al: kart yapılmış kalır; başkasının kartı yokmuş gibi
+      const f = await confirmSlowly("Kestane");
+      await f.finish();
+      const late = await confirm.undoOp(me, f.id, new Date(Date.now() + 2 * 3_600_000));
+      assert.deepEqual([late.status, late.current?.status, await price(f.ing.id)], ["refused", "done", 48]);
+      assert.match(late.message, /^Bu işlem kartla geri alınamaz/);
+      const other = await confirm.undoOp({ ...me, id: me.id + 999 }, f.id);
+      assert.deepEqual([other.status, other.current], ["refused", undefined]);
       const end = await confirm.readOp(me, c.id);
       assert.deepEqual([end.message, end.current?.status], [result.message, "undone"]);
       assert.equal(await price(c.ing.id), 40);

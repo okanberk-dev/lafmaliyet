@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
 import { moneyLines, signedPara } from "@/lib/assistant/op-contract";
-import { awaitsResult, cardExpired, isSettled, OP_EFFECTS, OP_REREAD_MAX, OP_STATUS_LABEL, OP_VERIFY_TITLE, resultLost, serverCard, shownMessage, type OpCard, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
+import { afterReread, awaitsResult, cardExpired, isSettled, OP_EFFECTS, OP_STATUS_LABEL, OP_VERIFY_TITLE, serverCard, shownMessage, type OpCard, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
@@ -71,13 +71,12 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     }
     let live = true;
     const t = setTimeout(() => {
-      if (++rereads.current > OP_REREAD_MAX) return onChange(resultLost(state));
+      rereads.current++;
+      // Düşen okuma kartı bitirmez (telefonda bağlantı bir an kesilir): sayaç dolana dek yeniden denenir
       readAssistantOp(card.id)
+        .catch(() => null)
         .then((out) => {
-          if (live) onChange(out.current ? serverCard(state, out.current, out.message) : resultLost(state, out.message));
-        })
-        .catch(() => {
-          if (live) onChange(resultLost(state));
+          if (live) onChange(afterReread(state, rereads.current, out));
         });
     }, CHECK_AGAIN_MS);
     return () => {
@@ -96,7 +95,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     if (kind === "undo") onChange({ ...state, status: "undoing" });
     let out: OpOutcome;
     try {
-      out = await (kind === "confirm" ? confirmAssistantOp(card.id) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id));
+      out = await (kind === "confirm" ? confirmAssistantOp(card.id) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id, state.verify === "mismatch"));
     } catch {
       // Yanıt gelmedi: plan tek kullanımlık olduğu için yeniden denemek güvenli (yapıldıysa sunucu "zaten" der)
       onChange({ ...state, status: kind === "undo" ? "done" : "pending", message: "Sunucudan yanıt alınamadı. Yeniden deneyin; işlem yapıldıysa kart bunu söyler." });
@@ -246,7 +245,8 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
             <button
               type="button"
               onClick={() => void run("undo")}
-              disabled={busy !== null || status === "undoing"}
+              // Doğrulama sürerken kapalı: okunan değer karta gelmeden ezilmesin
+              disabled={busy !== null || status === "undoing" || state.verify === "checking"}
               // Doğrulama tutmadıysa Geri al ana düğmedir (Onayla'nın biçimi)
               className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl ${
                 state.verify === "mismatch"
