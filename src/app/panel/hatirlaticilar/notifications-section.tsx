@@ -45,7 +45,7 @@ export interface Recipient {
   branchIds?: string[];
   /** Seçili şubelerinin hiçbiri açık değil: sabah e-postası bu adrese gitmez (bütün şubelere de genişlemez) */
   branchClosed?: boolean;
-  /** Şubelerinden biri başka para biriminde (P6): o şubenin payı henüz gitmez, bildirim günlüğüne yazılır (foreignBranchNote) */
+  /** Şubelerinden biri başka para biriminde (PN09): o şubenin ayrı özeti şubenin parasıyla gider (foreignBranchNote) */
   foreignNote?: string | null;
 }
 
@@ -247,7 +247,7 @@ export function NotificationsSection({
                         <p className="text-xs break-all text-ink-mute">{r.name ? r.email : r.blocked ? null : r.active ? "Hatırlatma alır" : "Duraklatıldı"}</p>
                         {r.blocked ? <p className="text-xs font-medium text-bad">{BLOCK_ROW_TEXT[r.blocked]}</p> : null}
                         {r.branchClosed ? <p className="text-xs font-medium text-warn">Seçili şubesi kapalı: e-posta gitmez. Başka bir şube ya da Bütün şubeler seçin</p> : null}
-                        {r.foreignNote ? <p className="text-xs font-medium text-warn">{r.foreignNote}</p> : null}
+                        {r.foreignNote ? <p className="text-xs text-ink-mute">{r.foreignNote}</p> : null}
                       </div>
                       <Switch
                         checked={r.active}

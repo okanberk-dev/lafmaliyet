@@ -60,8 +60,8 @@ const hazir = (ad: string, tur: CiktiTuru, not?: string): CiktiParaKaydi => ({ a
  */
 export const CIKTI_PARA_SINIFI = {
   // ---- E-postalar
-  "eposta:sabah-ozeti": para("sabah özeti", "eposta", "Alıcı grupları ana para birimindeki kasalarla kurulur; yabancı şubeye bağlı alıcı günlüğe yazılır (digestForeignSkips)"),
-  "eposta:haftalik-ozet": para("haftalık özet", "eposta", "İşletme geneli, yalnız ana para birimi (toplamaSubeleri); alıcıları yöneticiler, şubeye bağlı değil", true),
+  "eposta:sabah-ozeti": hazir("sabah özeti", "eposta", "PN09. Türk lirası grupları ana para birimindeki kasalarla (değişmez); yabancı şubeye bağlı alıcı o şubenin ayrı e-postasını şubenin parasıyla alır, yalnız o para biriminde açık ekranların bölümleriyle (ozet-para.ts)"),
+  "eposta:haftalik-ozet": hazir("haftalık özet", "eposta", "PN09. İşletme geneli özet yalnız ana para birimi (toplamaSubeleri; değişmez); her yabancı kasa için yöneticilere ayrı özet, şubenin parasıyla ve açık ekranların kaynaklarıyla (kasa, kontrol)"),
   "eposta:kasa-raporu": hazir("kasa raporu e-postası", "eposta", "P8a. Raporun şubesinin para biriminde (emailReport › subeninParasi; KES tam şilin)"),
   "eposta:gun-sonu": hazir("gün sonu e-postası", "eposta", "P8. Gün sonu, personelin gün sonu, banka POS ve fotoğraf e-postası şubenin para biriminde (subeParasi). P12: yabancı şubenin günü kabul edilir (GUN_KABUL_PARA_BIRIMLERI), e-posta gider; Pavo ve yazarkasa gelmediyse boşluk diye yazılmaz"),
   "eposta:deneme": parasiz("deneme e-postası", "eposta", "Örnek satır; şubenin verisi yok"),

@@ -4,7 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciParaSubeIdleri } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, yabanciParaSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { dateTR, monthLabel, tl } from "@/lib/format";
@@ -45,8 +45,21 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
-import { digestInvoicesInMainCurrency, groupDigestInvoices, invoiceNewsOf, loadDigestInvoices, loadDigestPrices, loadUpcoming, renderDigest, runReminderDigest, sendTestEmail } from "@/server/notify/digest";
+import {
+  digestInvoicesInMainCurrency,
+  foreignDigestContent,
+  groupDigestInvoices,
+  invoiceNewsOf,
+  loadDigestInvoices,
+  loadDigestPrices,
+  loadUpcoming,
+  renderDigest,
+  renderForeignDigest,
+  runReminderDigest,
+  sendTestEmail,
+} from "@/server/notify/digest";
 import { loadDigestExtras } from "@/server/notify/digest-extras";
+import type { DigestBox } from "@/server/notify/digest-template";
 import { activeDigestRecipients, blockedAccounts } from "@/server/notify/recipients";
 import { loadNotifySettings, saveNotifySettings, type NotifySettings } from "@/server/notify/settings";
 
@@ -665,9 +678,18 @@ export async function previewDigest() {
   return attempt(async () => {
     await requireAdmin();
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-    // Başka para birimli şube seçiliyken önizleme yok (P6; gönderim de o şubenin payını vermez, günlüğe yazar)
+    // Kayıt "para"ya dönerse önizleme kapalı (çıktının kapısı; PN09'dan beri sabah özeti "hazir")
     const kapali = yabanciKapsamKapali("eposta:sabah-ozeti", scope, branches);
     if (kapali) throw new UserError(kapali);
+    // Başka para birimli şube seçiliyken o şubenin ayrı e-postası (PN09; gönderimle aynı kural: foreignDigestContent).
+    // Kasası olmayan yabancı şubenin özeti yok: Türk lirası e-postası onun kapsamında gösterilmez
+    const secili = branches.find((b) => b.id === scope);
+    if (secili && !anaParaSubesi(secili)) {
+      const kasa = yabanciKasalar(branches).find((b) => b.id === scope);
+      if (!kasa) throw new UserError(`${secili.name} için sabah özeti yok: özet kasası olan şubeye gider.`);
+      // şube-ayrımı: eposta.firma
+      return withBranchScope(ALL_BRANCHES, () => foreignDigestPreview(kasa));
+    }
     // Gruplar gönderimle aynı kuralla: ana para birimindeki kasalar (P6; runReminderDigest)
     const tills = toplamaSubeleri(branches);
     const group = digestPreviewGroup(scope, tills);
@@ -745,6 +767,37 @@ async function digestPreview(group: { id: string; name: string } | null, hasFirm
     boxes: extras.parts,
     sample,
   };
+}
+
+/** Yabancı şubenin önizlemesinde haber yokken örnek kutu (ödeme satırı yerine: Ödemeler o şubede kapalı) */
+const FOREIGN_PREVIEW_BOX: DigestBox = {
+  title: "Örnek: dünkü kontrol listeleri",
+  lines: [{ text: "Bugün bu şube için haber yok; e-posta böyle görünür" }],
+  href: "/panel/kontrol/gecmis",
+  link: "Kontrol geçmişini aç",
+  subjectPart: null,
+  headline: null,
+};
+
+/**
+ * Yabancı para birimli şubenin sabah özetinin önizlemesi (PN09): gönderimin kuralıyla (foreignDigestContent), şubenin
+ * parasıyla; fatura, zam ve günlük işler o şubenin özetinde yok. Haber yoksa örnek kutuyla gösterilir
+ */
+async function foreignDigestPreview(sube: BranchRow) {
+  // şube-ayrımı: eposta.firma
+  const { today, items, reminders, invoiceBranches } = await loadUpcoming();
+  const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
+  const itemBranch = (item: UpcomingItem) => digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id));
+  const c = await foreignDigestContent(today, sube, dueNotifications(items), itemBranch);
+  const sent = c.fresh.length
+    ? await getDb()
+        .select({ key: s.notificationLog.key })
+        .from(s.notificationLog)
+        .where(inArray(s.notificationLog.key, c.fresh.map((d) => d.key)))
+    : [];
+  const sample = !c.news;
+  const { subject, html } = renderForeignDigest(sube, today, c.fresh, sample ? { ...c.extras, extras: { kontrol: FOREIGN_PREVIEW_BOX } } : c.extras);
+  return { subject, html, group: sube.name, count: c.fresh.length, alreadySent: sent.length, invoices: 0, prices: 0, syncError: false, system: 0, holds: 0, boxes: c.extras.parts, sample };
 }
 
 /** Bugünün hatırlatma e-postasını şimdi gönder (otomatik gönderimi beklemeden) */

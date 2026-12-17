@@ -124,9 +124,11 @@ test("(b) kapı bağlı: tutar taşıyan her araç ve kart kendi kaydının adı
   // Sesli asistanın kendi araçları: aracın çözdüğü şube ikinci kez sorulur (kapının adayları çözücüden ayrışsa da)
   assert.match(read("src/server/asistan-ses/ek-okuyucular.ts"), /yabanciKapsamKapali\(sesCiktisi\(arac\), picked\.scope, branches\)/);
   assert.match(read("src/server/asistan-ses/ek-araclar.ts"), /d\.kapsamla\(\(args as \{ sube\?: string \}\)\.sube, \(\) => t\.run\(args, ctx\), t\.name\)/);
-  // Sabah özeti: gruplar ana para birimindeki kasalarla, yabancı şubenin alıcısı günlüğe
+  // Sabah özeti: Türk lirası grupları ana para birimindeki kasalarla, yabancı kasanın alıcısı o şubenin ayrı e-postasını
+  // alır (PN09; tests/ozet-yabanci-para.test.ts)
   const digest = read("src/server/notify/digest.ts");
-  assert.match(digest, /const tills = toplamaSubeleri\(branchRows\);\n\s+const foreignSkips = digestForeignSkips\(recipientRows, tills, yabanciKasalar\(branchRows\)\);/);
+  assert.match(digest, /const tills = toplamaSubeleri\(branchRows\);\n\s+const foreignTills = yabanciKasalar\(branchRows\);/);
+  assert.match(digest, /yabanciOzetGruplari\(recipientRows, foreignTills\)\.map\(async \(g\) => \(\{ \.\.\.\(await foreignDigestContent\(today, g\.sube, fresh, itemBranch\)\)/);
   assert.match(read("src/server/actions/reminders.ts"), /yabanciKapsamKapali\("eposta:sabah-ozeti", scope, branches\)/);
 });
 
@@ -150,9 +152,11 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
   }
   // Yabancı para biriminde verilen çıktılar (P8a): kasa raporu e-postası ve deneme e-postası; P8b-3: gün sonu e-postaları,
   // asistanın gün sonu, Bugün özeti ve bekleyen işleri; PN08: hazır ekranların okuma araçları (ay özeti, kasa raporları,
-  // günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi ve hatırlatıcıları). Para dışı araçlar
-  // (vardiya, arama, tahmini stok) açık
+  // günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi ve hatırlatıcıları); PN09: sabah ve
+  // haftalık özet (yabancı kasanın ayrı e-postası). Para dışı araçlar (vardiya, arama, tahmini stok) açık
   assert.deepEqual(CIKTI_HAZIR, [
+    "eposta:sabah-ozeti",
+    "eposta:haftalik-ozet",
     "eposta:kasa-raporu",
     "eposta:gun-sonu",
     "arac:ay_ozeti",
@@ -169,7 +173,7 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     "bildirim:src/server/actions/cash-report.ts",
   ]);
   for (const k of ["arac:vardiya", "arac:ara", "arac:stok_tahmini", "islem:vardiya_hucre_yaz", "arac:panel_rehberi"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "parasiz", k);
-  for (const k of ["eposta:sabah-ozeti", "dosya:/api/export", "dosya:/api/muhasebe/paket", "arac:urun_karliligi", "arac:receteler", "arac:neden_dustu", "islem:kasadan_cikan_ekle"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "para", k);
+  for (const k of ["dosya:/api/export", "dosya:/api/muhasebe/paket", "arac:urun_karliligi", "arac:receteler", "arac:neden_dustu", "islem:kasadan_cikan_ekle"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "para", k);
 });
 
 test("(b) indirme bağlantıları: tutar taşıyan dosyaya bağlanan her ekran kapıyı sorar ve kapalıysa bağlantı yerine metin çizer", () => {

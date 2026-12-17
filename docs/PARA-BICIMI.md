@@ -351,6 +351,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     `YABANCI_KAR_HEDEFI`, `saveProfitTarget` reddeder); başabaş ve brüt marj (Genel bakış ve Sabit giderler; mal maliyeti
     Türk lirası reçete ve faturadan); Şube karşılaştırma (lira ile şilin aynı tabloda toplanamaz; "para"da); İşçilik /
     ciro (ülkeye göre bordro yok; "para"da). Özet e-postaları, dışa aktarım ve muhasebe paketi yabancı şubede bugünkü gibi kapalı (`cikti-para`); asistanın ve Claude bağlantısının ay özeti PN08'de bu kuralla açıldı (aşağıda).
+    Sabah ve haftalık özet PN09'dan beri yabancı kasanın ayrı e-postasıyla, şubenin parasıyla açık (en sonda "PN09").
   - **Türkiye:** `posNet`'in Türkiye yolu satırı satırına aynı; yabancı yol yalnız `yabanciKdv` varken çalışır. Tuzla,
     Marina, online ve "Tümü"nün Genel bakış ve Gelir-gider çizimi taban dalla bayt bayt karşılaştırıldı (P10b'nin
     betiği, Kenya verisi yokken ve varken) ve para altını değişmedi.
@@ -637,3 +638,46 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   eylemlerinde de azaldı ("Tümü" 45 → 18).
 - **Durağan kabukta değer yok:** derlemede sayfanın sözü bekler durumda kalır (ön üretimde çerez okunmaz). Değer her
   istekte çözülür. Sayfa türleri (kısmi ön üretim) taban dalla aynı.
+
+## PN09: Sabah ve haftalık özet yabancı para birimli şubede (K-10b, 17 Aralık 2026)
+
+- **Önce:** iki özet de `cikti-para`'da "para"ydı. Türk lirası grupları ana para birimindeki kasalarla kuruluyordu (P4,
+  P6: `toplamaSubeleri`); yabancı şubeye bağlı alıcı atlanıp bildirim günlüğüne yazılıyordu (`para-atlandi:`). Haftalık
+  özet yalnız işletme geneliydi; kasa maddesinin düzeltme geçmişi `ANA_PARA_BICIMI` ile okunuyordu (P8 ve P12'nin "haftalık
+  özetin kasa geçmişi" borcu).
+- **Kural (`src/lib/ozet-para.ts`):** Türk lirası özetleri ("Tümü", Tuzla, Marina) değişmez. Para birimi ana para birimi
+  olmayan her açık kasa (`yabanciKasalar`) için özet AYRI kurulur: kapsamı o şube, biçimi `subeParasi(şube)`, Türk lirası
+  toplamına girmez. Para dönüşümü yok, ülke ya da para sabiti yok (şubenin `currency`'si ve tipi okunur). Özetin bölümü
+  yalnız bağlandığı ekran o para biriminde açıksa yer alır (`ozetBolumuAcik` → `ekranParadaAcik`): ekran "hazir"a geçince
+  bölüm kendiliğinden açılır.
+  - Sabah özetinde bugün açık: dünkü kontrol listeleri ve personel belgeleri (`DIGEST_EXTRA_EKRANI`,
+    `loadForeignDigestExtras`). Kapalı: Ödemeler, faturalar, fiyat onayı, zam, günlük işler, komisyon, onaylar
+    (`SABAH_OZETI_EKRANLARI`). Ödemeler açılırsa yalnız şubenin kendi kalemleri girer (işletme geneli kalem Türk lirasıdır).
+  - Haftalık özette bugün açık: kasa raporları (eksik maddesi, kasa cirosu satırı, ertesi gün düzeltilen rapor) ve kontrol
+    listeleri (`HAFTALIK_KAYNAK_EKRANI`). Ay sonu tahmini (K-12b) ve zayi maliyeti (Türk lirası reçete) hiç okunmaz.
+- **Sabah özeti (`src/server/notify/digest.ts`):** yabancı kasanın grubu ona açıkça bağlı adreslerdir
+  (`yabanciOzetGruplari`; "bütün şubeler" adresi almaz). İçerik `foreignDigestContent`, çizim `renderForeignDigest` →
+  `renderDigestPara({ para, … })` (biçim zorunlu, varsayılanı yok). `renderDigest` Türk lirası grupları için
+  `ANA_PARA_BICIMI`'yi verir: `money` ve `tl` aynı işlevler, çıktı bayt bayt aynı. Konu şube adıyla, kapsam notu
+  `yabanciOzetNotu`; tekil anahtarın tohumu şubeyi ve para birimini taşır. Şubesi yabancı kasa olan kalem Türk lirası
+  e-postasına girmez (bugün böyle hatırlatıcı açılamaz). Atlama günlüğü artık yazılmaz. Adreslerin hepsi yabancı şubeye
+  bağlıyken Türk lirası haberi için `FOREIGN_ONLY_REASON` ve `paraAtlandi` (Günlük işler "norecipient"; o şubenin özeti
+  gittiyse de). Önizleme yabancı kasa seçiliyken o şubenin e-postası (haber yoksa örnek kontrol kutusu); kasası olmayan
+  yabancı şubede metin.
+- **Haftalık özet (`src/server/weekly/*`):** `collectForeignWeekly` / `buildForeignWeekly` (kapsam şube, `ctx.para`, tek
+  kasa); `kasaItemPara` ve `salesLinePara` biçimi zorunlu `para` alanıyla alır (`kasaItem` ve `salesLine` işletme geneli
+  özet için onları ana para biçimiyle çağırır; çıktı aynı). Kasa geçmişi `ctx.para` ile (işletme genelinde
+  `subeParasi(null)`): borç kapandı. Gönderim `runForeignWeeklies`: işletme geneli özetten sonra, kalan süreyle, aynı
+  alıcılar; kayıt `haftalik-sube:<hafta>:<şube>` (şubenin kaydı), geçmiş `haftalik.gecmis:<şube>`; `renderWeekly`'nin
+  `sube` seçeneği konuyu ve üst satırı şube adıyla başlatır. Önizleme yabancı kasa seçiliyken o şubenin özeti.
+- **Kayıt:** `eposta:sabah-ozeti` ve `eposta:haftalik-ozet` "hazir" (yalnız bu iki kayıt değişti).
+- **Türkiye:** `tests/ozet-turkiye-ayni.test.ts` PN09'dan önceki kodla (taban f06e0067) alınan SHA-256'ları sabitler:
+  firmaya giden ve Tuzla'ya bağlı alıcının bütün bölümlü sabah e-postası, yalnız kutulu Marina e-postası, yalnız zamlı
+  e-posta, haftalık e-posta, kasa maddesi ve kasa cirosu satırı. Para altınları ve Kenya altınları yeniden üretilmedi.
+- **Bilerek kalanlar:** haftalık adımın sonucu yalnız işletme geneli özetin (şubenin özetinin hatası Son gönderimler'de ve
+  sunucu günlüğünde); "Örneği bana gönder" işletme geneli; Hatırlatıcılar ekranı yabancı şubede kapalı olduğundan
+  önizlemeler o kapsamda ekrandan açılmaz (eylemler hazır); canlıda pazartesi–çarşamba haftalık adım şube kütüğünü bir kez
+  daha okur. Komisyon, onaylar, faturalar ve zam bölümleri ekranları açıldıkça gelir.
+- **Testler:** `tests/ozet-yabanci-para.test.ts` (bölüm kuralı, alıcı grupları, şablonların biçimi, kayıt),
+  `tests/ozet-turkiye-ayni.test.ts`, `tests/para-cikti-db.test.ts` (a) (Nairobi'nin sabah ve haftalık e-postası, ikinci
+  koşu, önizleme, hepsi Nairobi'ye bağlı adresler), `tests/cikti-para.test.ts`, `tests/gunluk-isler.test.ts`.

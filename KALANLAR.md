@@ -28,7 +28,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 3 | PN-K | P12'nin kapsamadığı para artıkları: fotoğraf okuma isteminin para birimi, sesli okunuşta para adları, iki fark sözcüğü yardımcısının birleşmesi, elle "AsilPOS'tan doldur"un mobil parası | yayında (#510, 0.94.7, 17 Ara 08:48) |
 | 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | bu dalda (0.95.0) |
 | 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | bu dalda (0.95.1) |
-| 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | sırada |
+| 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | bu dalda (0.95.2) |
 | 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | sırada |
 | 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | sırada |
 | 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | sırada |
@@ -125,6 +125,11 @@ her biri sonradan değiştirilebilir):
     (lira fiyatı yok); kapalı ekrana (Kaçak raporu, Ödemeler) bağlantı verilmez, kaçak Kayıp önleme'ye bağlanır. Asistan
     yabancı kasada eşleşmeyen adları listelemez, Ayarlar kartının cümlesini söyler. Sesli asistanın dört aracı P12'nin
     altınına eklenmedi (Türkiye altını yeniden üretilirdi); gün sızıntı taramasında ayrı testle taranır.
+  - **PN09:** yabancı şubenin sabah ve haftalık özeti Türkiye özetine eklenmez, şubenin parasıyla ayrı e-posta olarak
+    gider (sabah: yalnız o şubeye bağlı adreslere; haftalık: yöneticilere). Bölümler ekranların para sınıfını izler: bugün
+    sabahta kontrol listeleri ve personel belgeleri, haftalıkta kasa raporları ve kontrol listeleri. Ödemeler, Komisyon,
+    Onaylar ve Zam'ı "hazır" yapan dilim yabancı e-postayı da sınamalı. Türkiye e-postaları değişiklik öncesi özetlerle
+    (sha256) sabit.
 
 **Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.

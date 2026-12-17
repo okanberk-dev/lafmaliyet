@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ozetBolumuAcik, type OzetSubesi } from "@/lib/ozet-para";
 import { featureHere } from "@/server/branches";
 import { loadKontrolDigest } from "@/server/data/checklists";
 import { loadCommissionDigest } from "@/server/data/commission";
@@ -8,7 +9,7 @@ import { getDb } from "@/server/db";
 import { loadDocDigest } from "@/server/staff-docs";
 import { loadApprovalsDigest } from "@/server/staff-requests/digest";
 
-import { collectDigestExtras, type DigestExtrasResult, type DigestExtraSource } from "./digest-template";
+import { collectDigestExtras, DIGEST_EXTRA_EKRANI, type DigestExtrasResult, type DigestExtraSource } from "./digest-template";
 
 /**
  * Sabah e-postasının ek kutularının kaynakları (docs/planlar/CRITIQUE2.md R11): komisyon ve hakediş (komisyon grubu),
@@ -51,4 +52,14 @@ export const DIGEST_EXTRA_SOURCES: DigestExtraSource[] = [
  */
 export function loadDigestExtras(today: string, o: { preview?: boolean; scope?: BranchScope } = {}): Promise<DigestExtrasResult> {
   return collectDigestExtras(DIGEST_EXTRA_SOURCES, today, { preview: o.preview ?? false, scope: o.scope });
+}
+
+/**
+ * Yabancı para birimli şubenin özetinin ek kutuları (PN09): yalnız o şubenin kapsamıyla ve yalnız ekranı o para biriminde
+ * açık kaynaklar (bugün kontrol listeleri ve personel belgeleri; komisyon ve onaylar kapalı). Okuması önizleme gibi
+ * (şube gruplarıyla aynı: branchGroupExtras)
+ */
+export function loadForeignDigestExtras(today: string, sube: OzetSubesi): Promise<DigestExtrasResult> {
+  const sources = DIGEST_EXTRA_SOURCES.filter((src) => ozetBolumuAcik(DIGEST_EXTRA_EKRANI[src.key], sube));
+  return collectDigestExtras(sources, today, { preview: true, scope: sube.id });
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gte, inArray } from "drizzle-orm";
 
-import { ALL_BRANCHES, toplamaSubeleri } from "@/lib/branches";
+import { ALL_BRANCHES, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { aySonuOf } from "@/lib/calc/ay-sonu";
 import { aySonuWeekly } from "@/lib/calc/ay-sonu-text";
 import type { Model } from "@/lib/calc/engine";
@@ -20,8 +20,10 @@ import { savedFields, suspiciousDiffs } from "@/lib/photo-read/kasa";
 import { addDays, shiftMonth, todayTR } from "@/lib/reminders";
 import { productLabel } from "@/lib/waste";
 import { parseWeeklyHistory, selectItems, weekInfo, WEEKLY_HISTORY_KEY, type WeekInfo, type WeeklyItem, type WeeklySource, type WeeklySummary } from "@/lib/weekly/core";
-import { cashItem, checklistDayOf, checklistItem, commissionItems, karaokeItem, kasaItem, posPriceItem, salesLine, stockItem, wasteCost, wasteItem, zamItem, type KomisyonCand } from "@/lib/weekly/items";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { cashItem, checklistDayOf, checklistItem, commissionItems, karaokeItem, kasaItemPara, posPriceItem, salesLinePara, stockItem, wasteCost, wasteItem, zamItem, type KomisyonCand } from "@/lib/weekly/items";
+import { haftalikGecmisAnahtari, haftalikKaynakAcik, type OzetSubesi } from "@/lib/ozet-para";
+import type { ParaBicimi } from "@/lib/format";
+import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { withBranchScope } from "@/server/branch-scope";
 import { featureHere, listBranches } from "@/server/branches";
 import { loadCashPlan } from "@/server/data/cash-plan";
@@ -56,6 +58,13 @@ interface WeeklyCtx {
   model(): Promise<Model>;
   /** Son beş haftanın kasa raporları (geçen hafta ve önceki dört), paylaşılan */
   cashWeeks(): Promise<CashReportDTO[]>;
+  /**
+   * Kasaların biçimi (PN09): işletme geneli özette ana para birimi (subeParasi(null)), yabancı para birimli şubenin
+   * özetinde şubenin. Kasa maddesi, kasa cirosu satırı ve düzeltme geçmişi bununla yazılır
+   */
+  para: ParaBicimi;
+  /** Özetin kasaları: işletme genelinde ana para birimindeki kasalar (toplamaSubeleri), yabancı şubenin özetinde kendisi */
+  tills(): Promise<Pick<BranchRow, "id" | "name" | "openedOn">[]>;
 }
 
 type CollectResult = { items?: WeeklyItem[]; lines?: string[] };
@@ -153,7 +162,7 @@ const kasa: Collector = {
       ),
       quiet(
         cashRevisionsFor(last.filter((r) => r.revision > 1).map((r) => r.id)).then(
-          (revs) => last.filter((r) => r.revision > 1 && historyOf(r, revs.filter((x) => x.reportId === r.id), ANA_PARA_BICIMI).entries.some((e) => e.late)).length,
+          (revs) => last.filter((r) => r.revision > 1 && historyOf(r, revs.filter((x) => x.reportId === r.id), ctx.para).entries.some((e) => e.late)).length,
         ),
         "düzeltme",
       ),
@@ -163,9 +172,9 @@ const kasa: Collector = {
       ),
     ]);
     // Birden çok kasa açıkken eksik maddesi şubeyi yazar ve o şubenin kasasına bağlanır (tek kasada şube yazılmaz). Özet
-    // işletme genelidir ve yalnız ana para birimindeki kasaları toplar (P4, P6: toplamaSubeleri; raporlar da öyle okunur)
-    const all = await listBranches().catch(() => []);
-    const tills = toplamaSubeleri(all);
+    // işletme genelidir ve yalnız ana para birimindeki kasaları toplar (P4, P6: toplamaSubeleri; raporlar da öyle okunur).
+    // Yabancı para birimli şubenin özetinde (PN09) tek kasa, o şube; raporlar o şubenin kapsamıyla okunur
+    const tills = await ctx.tills();
     const branchOf = (id: string) => (tills.length > 1 ? tills.find((b) => b.id === id) : undefined);
     // Ciro ay bilgisinin kuralıyla: Z toplamının içindeki ödenmez / ikram düşer (dayRevenue; denetim 13 Kasım HM-08)
     const rows = reports.map((r) => ({
@@ -179,14 +188,15 @@ const kasa: Collector = {
     // aynı şube-gün eşlemesiyle (Kıyas kartı; bulgu 65): okunamazsa yalnız satır düşer
     const till = await tillP;
     const line = till
-      ? salesLine({
+      ? salesLinePara({
+          para: ctx.para,
           week: ctx.week,
           rows: till[0].filter((r) => r.date >= addDays(ctx.week.lastFrom, -28) && r.date <= ctx.week.lastTo),
           branches: tills.map((b) => ({ id: b.id, name: b.name, openedOn: b.openedOn })),
           switchDays: till[1],
         })
       : null;
-    return { ...one(kasaItem({ week: ctx.week, reports: rows, carryMismatch: carry, lateEdits: late, photoDiffs: photo })), lines: line ? [line] : [] };
+    return { ...one(kasaItemPara({ para: ctx.para, week: ctx.week, reports: rows, carryMismatch: carry, lateEdits: late, photoDiffs: photo })), lines: line ? [line] : [] };
   },
 };
 
@@ -359,7 +369,36 @@ const TIMEOUT = Symbol("süre doldu");
  * ödemelerini karşılaştırıp "para yetmeyebilir" diyebiliyor, kasa maddesi yalnız Marina'yı sayıyordu (denetim 21 Kasım
  * #18).
  */
-export async function collectWeekly(now: Date, o: { budgetMs: number }): Promise<{ week: WeekInfo; items: WeeklyItem[]; lines: string[]; failed: WeeklySource[]; ran: number }> {
+export async function collectWeekly(now: Date, o: { budgetMs: number }): Promise<WeeklyCollected> {
+  const r = weeklyRunner(now, o, { para: subeParasi(null), tills: () => listBranches().catch(() => []).then(toplamaSubeleri) });
+  // şube-ayrımı: eposta.firma
+  const results = await withBranchScope(ALL_BRANCHES, () =>
+    Promise.all(
+      COLLECTORS.map((c) => r.run(c)),
+    ),
+  );
+  return r.gather(COLLECTORS, results);
+}
+
+/**
+ * Yabancı para birimli kasanın haftalık özetinin kaynakları (PN09; src/lib/ozet-para.ts): o şubenin kapsamıyla, şubenin
+ * biçimiyle ve yalnız ekranı o para biriminde açık kaynaklar (bugün kasa raporları ve kontrol listeleri). Zam, nakit
+ * planı, komisyon, kasada eski fiyat, stok ve karaoke kapalı ekranların; ay sonu tahmini ve zayi maliyeti Türk lirasıdır
+ */
+export async function collectForeignWeekly(now: Date, sube: OzetSubesi & Pick<BranchRow, "openedOn">, o: { budgetMs: number }): Promise<WeeklyCollected> {
+  const r = weeklyRunner(now, o, { para: subeParasi(sube), tills: async () => [sube] });
+  const collectors = COLLECTORS.filter((c) => c.source !== "satir" && haftalikKaynakAcik(c.source, sube));
+  const results = await withBranchScope(sube.id, () => Promise.all(collectors.map((c) => r.run(c))));
+  return r.gather(collectors, results);
+}
+
+type WeeklyCollected = { week: WeekInfo; items: WeeklyItem[]; lines: string[]; failed: WeeklySource[]; ran: number };
+
+/**
+ * Bir özetin kaynak koşucusu: bağlam (hafta, paylaşılan model ve kasa okuması, biçim, kasalar), kaynağın sınırlı
+ * çalıştırılması ve sonuçların toplanması. İşletme geneli ve yabancı kasanın özeti ortak; kapsamı çağıran verir
+ */
+function weeklyRunner(now: Date, o: { budgetMs: number }, k: { para: ParaBicimi; tills: WeeklyCtx["tills"] }) {
   const today = businessDate(now);
   const week = weekInfo(today);
   let modelP: Promise<Model> | null = null;
@@ -370,36 +409,36 @@ export async function collectWeekly(now: Date, o: { budgetMs: number }): Promise
     week,
     model: () => (modelP ??= loadModel()),
     cashWeeks: () => (cashP ??= cashReportsBetween(addDays(week.lastFrom, -28), week.lastTo)),
+    para: k.para,
+    tills: k.tills,
   };
   const budget = Math.max(0, o.budgetMs);
-  // şube-ayrımı: eposta.firma
-  const results = await withBranchScope(ALL_BRANCHES, () =>
-    Promise.all(
-      COLLECTORS.map(async (c) => {
-        try {
-          const r = await capped<CollectResult | typeof TIMEOUT>(Promise.resolve().then(() => c.run(ctx)), Math.min(c.timeoutMs, budget), TIMEOUT);
-          if (r === TIMEOUT) console.error("[haftalik]", c.source, `${Math.min(c.timeoutMs, budget) / 1000} sn içinde okunamadı`);
-          return r === TIMEOUT ? null : r;
-        } catch (e) {
-          console.error("[haftalik]", c.source, e);
-          return null;
-        }
-      }),
-    ),
-  );
-  const items: WeeklyItem[] = [];
-  const lines: string[] = [];
-  const failed: WeeklySource[] = [];
-  COLLECTORS.forEach((c, i) => {
-    const r = results[i];
-    if (!r) {
-      if (c.source !== "satir") failed.push(c.source);
-      return;
+  const run = async (c: Collector): Promise<CollectResult | null> => {
+    try {
+      const r = await capped<CollectResult | typeof TIMEOUT>(Promise.resolve().then(() => c.run(ctx)), Math.min(c.timeoutMs, budget), TIMEOUT);
+      if (r === TIMEOUT) console.error("[haftalik]", c.source, `${Math.min(c.timeoutMs, budget) / 1000} sn içinde okunamadı`);
+      return r === TIMEOUT ? null : r;
+    } catch (e) {
+      console.error("[haftalik]", c.source, e);
+      return null;
     }
-    items.push(...(r.items ?? []));
-    lines.push(...(r.lines ?? []));
-  });
-  return { week, items, lines, failed, ran: COLLECTORS.filter((c) => c.source !== "satir").length };
+  };
+  const gather = (collectors: readonly Collector[], results: readonly (CollectResult | null)[]): WeeklyCollected => {
+    const items: WeeklyItem[] = [];
+    const lines: string[] = [];
+    const failed: WeeklySource[] = [];
+    collectors.forEach((c, i) => {
+      const r = results[i];
+      if (!r) {
+        if (c.source !== "satir") failed.push(c.source);
+        return;
+      }
+      items.push(...(r.items ?? []));
+      lines.push(...(r.lines ?? []));
+    });
+    return { week, items, lines, failed, ran: collectors.filter((c) => c.source !== "satir").length };
+  };
+  return { run, gather };
 }
 
 /**
@@ -409,11 +448,22 @@ export async function collectWeekly(now: Date, o: { budgetMs: number }): Promise
  * "her şey yolunda" demesin; gönderilmez).
  */
 export async function buildWeekly(now: Date, o: { budgetMs: number }): Promise<{ summary: WeeklySummary; allFailed: boolean }> {
-  const c = await collectWeekly(now, o);
+  return selectWeekly(now, await collectWeekly(now, o), WEEKLY_HISTORY_KEY);
+}
+
+/**
+ * Yabancı para birimli kasanın haftalık özeti (PN09): kaynakları collectForeignWeekly, seçimi işletme geneli özetle aynı;
+ * geçmişi ayrı tutulur ("haftalik.gecmis:<şube>": maddelerin anahtarları işletme geneli özetinkiyle aynı olabilir)
+ */
+export async function buildForeignWeekly(now: Date, sube: OzetSubesi & Pick<BranchRow, "openedOn">, o: { budgetMs: number }): Promise<{ summary: WeeklySummary; allFailed: boolean }> {
+  return selectWeekly(now, await collectForeignWeekly(now, sube, o), haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id));
+}
+
+async function selectWeekly(now: Date, c: WeeklyCollected, historyKey: string): Promise<{ summary: WeeklySummary; allFailed: boolean }> {
   const newsKeys = [...new Set(c.items.flatMap((i) => i.newsKeys ?? []))];
   const db = getDb();
   const [[historyRow], sent] = await Promise.all([
-    db.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, WEEKLY_HISTORY_KEY)).limit(1),
+    db.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, historyKey)).limit(1),
     newsKeys.length
       ? db
           .select({ key: s.notificationLog.key })

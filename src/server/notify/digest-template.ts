@@ -8,10 +8,12 @@
 import type { BranchScope } from "@/lib/branches";
 import { button, C, callout, divider, emailShell, esc, FONT, heading, para, pill, rows as kitRows, sectionTitle, TABLE, TONE, type Tone } from "@/lib/email-kit";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
-import { dateTR, money, monthLabel, tl } from "@/lib/format";
+import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format";
 import { SYSTEM_ALERT_HELP } from "@/lib/job-health";
 import { digestItemInGroup } from "@/lib/notify-recipients";
 import { holdInScope, holdReasonSentence, holdsSummary, HOLDS_HREF } from "@/lib/price-hold";
+import { DOCS_HREF } from "@/lib/staff-docs";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { daysLeftLabel, longDateTR, monthShortTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import type { InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { capped } from "@/server/jobs/capped";
@@ -151,17 +153,17 @@ export interface DigestPrices {
 const MAX_PRICE_ROWS = 6;
 const pctText = (v: number) => `%${Math.round(v * 100)}`;
 /** Zammın ayda götürdüğü kâr: "ayda ≈ 690 ₺" (1 ₺'den azsa ya da satış ayı yoksa boş) */
-const monthlyText = (v: number | null | undefined) => (v != null && v >= 1 ? `ayda ≈ ${tl(v)}` : "");
+const monthlyText = (para: ParaBicimi, v: number | null | undefined) => (v != null && v >= 1 ? `ayda ≈ ${para.tl(v)}` : "");
 /** Zam bölümünün başlığının altındaki cümle (satış ayı yoksa ya da kayıp 1 ₺'den azsa boş) */
-function lossSentence(p: DigestPrices): string {
+function lossSentence(para: ParaBicimi, p: DigestPrices): string {
   if (p.monthlyTotal == null || p.monthlyTotal < 1 || !p.basisMonth) return "";
-  return `Bu zamlar ayda ≈ ${tl(p.monthlyTotal)} kâr götürüyor (${monthLabel(p.basisMonth)} satışlarıyla).`;
+  return `Bu zamlar ayda ≈ ${para.tl(p.monthlyTotal)} kâr götürüyor (${monthLabel(p.basisMonth)} satışlarıyla).`;
 }
 /** Birim maliyet okunur birimle: ₺/gr → ₺/kg, ₺/ml → ₺/L */
-function perUnit(v: number, unit: string): string {
-  if (unit === "gr") return `${money(v * 1000)}/kg`;
-  if (unit === "ml") return `${money(v * 1000)}/L`;
-  return `${money(v)}/${unit}`;
+function perUnit(para: ParaBicimi, v: number, unit: string): string {
+  if (unit === "gr") return `${para.money(v * 1000)}/kg`;
+  if (unit === "ml") return `${para.money(v * 1000)}/L`;
+  return `${para.money(v)}/${unit}`;
 }
 
 /**
@@ -261,6 +263,18 @@ export interface DigestExtraSource {
 
 /** Ek kutuların anahtarları, e-postadaki sırayla (birden çok şubeli alıcı grubu bunlarla birleştirir: mergeGroupExtras) */
 export const DIGEST_EXTRA_KEYS = ["commission", "kontrol", "approvals", "staffDocs"] as const satisfies readonly (keyof DigestExtras)[];
+
+/**
+ * Ek kutuların bağlandığı ekran (PN09; kutunun düğmesi oraya gider): yabancı para birimli şubenin özetinde kutu yalnız bu
+ * ekran o şubenin para biriminde açıksa yüklenir (digest-extras.ts loadForeignDigestExtras, src/lib/ozet-para.ts
+ * ozetBolumuAcik). Türk lirası özetinde her kutu bugünkü gibi. Yeni kutu buraya da girer (tip her anahtarı ister)
+ */
+export const DIGEST_EXTRA_EKRANI = {
+  commission: "/panel/komisyonlar",
+  kontrol: "/panel/kontrol/gecmis",
+  approvals: "/panel/onaylar",
+  staffDocs: DOCS_HREF,
+} as const satisfies Record<keyof DigestExtras, string>;
 
 /**
  * Birden çok şubeli alıcı grubunun ek kutuları (digest.ts branchGroupExtras): şube şube yüklenen sonuçlarda aynı kutu
@@ -478,6 +492,29 @@ export function renderDigest(
   extras?: DigestExtras | null,
   branch?: string | null,
 ) {
+  // Türk lirası grupları (firmaya giden e-posta, Tuzla ve Marina'ya bağlı alıcılar, deneme): ana para biriminin işlevleri
+  return renderDigestPara({ para: ANA_PARA_BICIMI, rows, today, invoices, prices, system, extras, branch });
+}
+
+/** Sabah özetinin girdisi: `para` zorunlu (varsayılanı yok); `note` kartın üstündeki kapsam notu (verilmezse şube grubunun notu) */
+export interface DigestRender {
+  para: ParaBicimi;
+  rows: { item: UpcomingItem; stage: NotifyStage }[];
+  today: string;
+  invoices?: DigestInvoices | null;
+  prices?: DigestPrices | null;
+  system?: DigestSystem | null;
+  extras?: DigestExtras | null;
+  branch?: string | null;
+  note?: string;
+}
+
+/**
+ * Sabah özeti, biçim açıkça verilerek (PN09): tutarlar `para` ile yazılır. Türk lirasında `ANA_PARA_BICIMI` bugünkü
+ * `money` ve `tl` işlevlerinin kendisidir (çıktı bayt bayt aynı; tests/ozet-turkiye-ayni.test.ts). Yabancı para birimli
+ * şubenin e-postası şubenin biçimiyle ve kendi kapsam notuyla (src/lib/ozet-para.ts yabanciOzetNotu) kurulur
+ */
+export function renderDigestPara({ para: pb, rows, today, invoices, prices, system, extras, branch, note: scopeNote }: DigestRender) {
   const counts = { overdue: 0, due: 0, before: 0 };
   for (const r of rows) counts[r.stage]++;
   const parts = [counts.overdue ? `${counts.overdue} gecikmiş` : null, counts.due ? `${counts.due} bugün` : null, counts.before ? `${counts.before} yaklaşan` : null].filter(Boolean);
@@ -545,7 +582,7 @@ export function renderDigest(
                     ? `Hammadde zammı: ${zam.productCount} ürünün fiyatına bakın`
                     : `${zam.changes.length} hammaddenin fiyatı arttı`
                   : (boxLast ?? "Bugün yeni bir şey yok");
-  const preheader = rows.length ? `${parts.join(", ")} · toplam ${money(total)}${extra ? ` · ${extra}` : ""}` : headline;
+  const preheader = rows.length ? `${parts.join(", ")} · toplam ${pb.money(total)}${extra ? ` · ${extra}` : ""}` : headline;
 
   // Aşamaların rozetleri (kelime yanında: renk tek başına anlam taşımaz). Aralarında boşluk: inline-block'u ve span
   // dolgusunu tanımayan Outlook'ta da "1 gecikmiş 1 bugün" ayrı okunur ("gecikmiş1" değil)
@@ -561,7 +598,7 @@ export function renderDigest(
       lead: dateTile(item.dueDate, stage),
       titleHtml: esc(item.title),
       metaHtml: meta,
-      valueHtml: item.amount !== null ? esc(money(item.amount)) : `<span style="color:${C.quiet}">–</span>`,
+      valueHtml: item.amount !== null ? esc(pb.money(item.amount)) : `<span style="color:${C.quiet}">–</span>`,
       first: i === 0,
     });
   };
@@ -570,18 +607,18 @@ export function renderDigest(
     .map((st, i) => {
       const group = rows.filter((r) => r.stage === st);
       const sum = group.reduce((a, r) => a + (r.item.amount ?? 0), 0);
-      return `${sectionTitle(`${STAGE[st].title} · ${group.length}`, { aside: money(sum), dot: STAGE[st].tone, top: i === 0 ? 24 : 32 })}
+      return `${sectionTitle(`${STAGE[st].title} · ${group.length}`, { aside: pb.money(sum), dot: STAGE[st].tone, top: i === 0 ? 24 : 32 })}
 ${listTable(group.map(row))}`;
     })
     .join("\n");
-  const totalHtml = rows.length ? `${divider(2)}${kitRows([{ label: "Toplam", value: money(total), strong: true }])}` : "";
+  const totalHtml = rows.length ? `${divider(2)}${kitRows([{ label: "Toplam", value: pb.money(total), strong: true }])}` : "";
 
   const invoiceTotal = inv ? inv.items.reduce((a, i) => a + i.payable, 0) : 0;
   const invoiceRow = (i: DigestInvoices["items"][number], n: number) =>
     listRow({
       titleHtml: esc(i.supplier),
       metaHtml: `${esc(dateTR(i.date))} · ${esc(i.category)}${i.unpaid && i.dueDate ? ` · ${toneSpan("warn", `vade ${esc(dateTR(i.dueDate))}`)}` : ""}${i.needsReview ? ` · ${toneSpan("warn", "kontrol edin")}` : ""}`,
-      valueHtml: esc(money(i.payable)),
+      valueHtml: esc(pb.money(i.payable)),
       first: n === 0,
     });
   // Paraşüt bölümünün not kutuları: kontrol bekleyen, kasadan faturalı alım, fiyat onayı. Bağlantı cümlenin arkasında;
@@ -599,7 +636,7 @@ ${listTable(group.map(row))}`;
     ? [
         inv.syncError ? callout("bad", [inv.syncError], { title: "Paraşüt eşitlemesi başarısız.", linkHref: `${APP_URL}/panel/parasut`, linkLabel: "Paraşüt sayfasını aç", top: 22 }) : "",
         inv.items.length
-          ? `${sectionTitle(`Paraşüt'ten gelen yeni faturalar${NB}·${NB}${inv.items.length}`, { aside: money(invoiceTotal), dot: "info", top: rows.length || sys || inv.syncError ? 32 : 24 })}
+          ? `${sectionTitle(`Paraşüt'ten gelen yeni faturalar${NB}·${NB}${inv.items.length}`, { aside: pb.money(invoiceTotal), dot: "info", top: rows.length || sys || inv.syncError ? 32 : 24 })}
 ${listTable(inv.items.slice(0, MAX_INVOICE_ROWS).map(invoiceRow))}${inv.items.length > MAX_INVOICE_ROWS ? `\n${para(`ve ${inv.items.length - MAX_INVOICE_ROWS} fatura daha`, { top: 2, muted: true, size: 13 })}` : ""}`
           : "",
         ...invNotes.map((html, i) => callout("warn", [], { html, top: i === 0 && (inv.items.length || !inv.syncError) ? 22 : 12 })),
@@ -611,18 +648,18 @@ ${listTable(inv.items.slice(0, MAX_INVOICE_ROWS).map(invoiceRow))}${inv.items.le
   const priceRow = (p: DigestPrices["products"][number], n: number) =>
     listRow({
       titleHtml: `${esc(p.name)} · ${esc(p.size)}`,
-      metaHtml: `Maliyet oranı ${esc(pctText(p.ratioBefore))} → ${toneSpan("warn", esc(pctText(p.ratioAfter)))} · ${keep(`şimdi ${esc(money(p.price))}`)}`,
-      valueHtml: `<div style="font-size:12px;line-height:17px;font-weight:400;color:${C.mute}">${p.basis === "keep" ? "zammın payı" : "önerilen"}</div><div>${esc(money(p.suggestedPrice))}</div>`,
+      metaHtml: `Maliyet oranı ${esc(pctText(p.ratioBefore))} → ${toneSpan("warn", esc(pctText(p.ratioAfter)))} · ${keep(`şimdi ${esc(pb.money(p.price))}`)}`,
+      valueHtml: `<div style="font-size:12px;line-height:17px;font-weight:400;color:${C.mute}">${p.basis === "keep" ? "zammın payı" : "önerilen"}</div><div>${esc(pb.money(p.suggestedPrice))}</div>`,
       first: n === 0,
     });
-  const zamLoss = zam ? lossSentence(zam) : "";
+  const zamLoss = zam ? lossSentence(pb, zam) : "";
   // Zam satırı: ad ve fiyatın eski → yeni hâli solda (sarılır), artış rozeti ve aylık tutar sağda alt alta (telefonda
   // aynı satırda kaydırmasız uzun hücre e-postayı taşırırdı); tutar yoksa yalnız rozet
   const zamRow = (c: DigestPrices["changes"][number], n: number) => {
-    const monthly = monthlyText(c.monthly);
+    const monthly = monthlyText(pb, c.monthly);
     return listRow({
       titleHtml: esc(c.name),
-      metaHtml: `${esc(perUnit(c.before, c.unit))} → <strong style="color:${C.ink};font-weight:600">${esc(perUnit(c.after, c.unit))}</strong>`,
+      metaHtml: `${esc(perUnit(pb, c.before, c.unit))} → <strong style="color:${C.ink};font-weight:600">${esc(perUnit(pb, c.after, c.unit))}</strong>`,
       valueHtml: `${pill(`+${pctText(c.pct)}`, "warn")}${monthly ? `<div style="font-size:12px;line-height:18px;font-weight:600;color:${TONE.warn.fg};margin-top:6px">${esc(monthly)}</div>` : ""}`,
       first: n === 0,
     });
@@ -680,7 +717,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
     today,
     card: [
       heading(headline, { eyebrow: `${rows.length ? "Günlük ödeme hatırlatması" : "Günlük sabah özeti"}${branch ? ` · ${branch}` : ""}` }),
-      branch ? para(branchDigestNote(branch), { top: 10, muted: true, size: 14 }) : "",
+      branch ? para(scopeNote ?? branchDigestNote(branch), { top: 10, muted: true, size: 14 }) : "",
       pills ? `<div style="margin-top:16px">${pills}</div>` : "",
       systemSection,
       sections,
@@ -698,19 +735,19 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
   const text = [
     `L'Affogato · ${dateTR(today)}`,
     subject,
-    ...(branch ? [branchDigestNote(branch)] : []),
-    ...(rows.length ? [`Toplam ${money(total)}`] : []),
+    ...(branch ? [scopeNote ?? branchDigestNote(branch)] : []),
+    ...(rows.length ? [`Toplam ${pb.money(total)}`] : []),
     ...(sys ? ["", `Sistem uyarıları (${sys.items.length})`, ...sys.items.map((i) => `- ${i.title}: ${i.body}`), `Günlük işler: ${JOBS_LINK}`] : []),
     ...STAGE_ORDER.filter((st) => counts[st]).flatMap((st) => [
       "",
       `${STAGE[st].title} (${counts[st]})`,
       ...rows
         .filter((r) => r.stage === st)
-        .map(({ item }) => `- ${item.title} · ${dateTR(item.dueDate)} (${daysLeftLabel(item.daysLeft)}) · ${item.amount !== null ? money(item.amount) : "–"} · ${STAGE[st].label}`),
+        .map(({ item }) => `- ${item.title} · ${dateTR(item.dueDate)} (${daysLeftLabel(item.daysLeft)}) · ${item.amount !== null ? pb.money(item.amount) : "–"} · ${STAGE[st].label}`),
     ]),
     ...(inv?.syncError ? ["", `Paraşüt eşitlemesi başarısız: ${inv.syncError}`] : []),
     ...(inv?.items.length
-      ? ["", `Paraşüt'ten gelen yeni faturalar (${inv.items.length}) · ${money(invoiceTotal)}`, ...inv.items.slice(0, MAX_INVOICE_ROWS).map((i) => `- ${i.supplier} · ${dateTR(i.date)} · ${i.category} · ${money(i.payable)}${i.unpaid && i.dueDate ? ` · vade ${dateTR(i.dueDate)}` : ""}${i.needsReview ? " · kontrol edin" : ""}`), ...(inv.items.length > MAX_INVOICE_ROWS ? [`ve ${inv.items.length - MAX_INVOICE_ROWS} fatura daha`] : [])]
+      ? ["", `Paraşüt'ten gelen yeni faturalar (${inv.items.length}) · ${pb.money(invoiceTotal)}`, ...inv.items.slice(0, MAX_INVOICE_ROWS).map((i) => `- ${i.supplier} · ${dateTR(i.date)} · ${i.category} · ${pb.money(i.payable)}${i.unpaid && i.dueDate ? ` · vade ${dateTR(i.dueDate)}` : ""}${i.needsReview ? " · kontrol edin" : ""}`), ...(inv.items.length > MAX_INVOICE_ROWS ? [`ve ${inv.items.length - MAX_INVOICE_ROWS} fatura daha`] : [])]
       : []),
     ...(inv?.reviewCount ? ["", `${inv.reviewCount} fatura kontrol bekliyor: ${APP_URL}/panel/faturalar?durum=kontrol`] : []),
     ...(cashOuts ? ["", `${cashOutSentence(cashOuts, false)} ${APP_URL}${CASH_OUT_INVOICES_HREF}`] : []),
@@ -724,13 +761,13 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
           "",
           `Hammadde zamları (${zam.changes.length})`,
           ...(zamLoss ? [zamLoss] : []),
-          ...zam.changes.slice(0, MAX_PRICE_ROWS).map((c) => `- ${c.name}: ${perUnit(c.before, c.unit)} → ${perUnit(c.after, c.unit)} (+${pctText(c.pct)})${monthlyText(c.monthly) ? ` · ${monthlyText(c.monthly)}` : ""}`),
+          ...zam.changes.slice(0, MAX_PRICE_ROWS).map((c) => `- ${c.name}: ${perUnit(pb, c.before, c.unit)} → ${perUnit(pb, c.after, c.unit)} (+${pctText(c.pct)})${monthlyText(pb, c.monthly) ? ` · ${monthlyText(pb, c.monthly)}` : ""}`),
           ...(zam.products.length
             ? [
                 `Fiyatına bakılacak ürünler (${zam.productCount})`,
                 ...zam.products
                   .slice(0, MAX_PRICE_ROWS)
-                  .map((p) => `- ${p.name} ${p.size}: maliyet oranı ${pctText(p.ratioBefore)} → ${pctText(p.ratioAfter)} · şimdi ${money(p.price)} · ${p.basis === "keep" ? "zammın payı" : "önerilen"} ${money(p.suggestedPrice)}`),
+                  .map((p) => `- ${p.name} ${p.size}: maliyet oranı ${pctText(p.ratioBefore)} → ${pctText(p.ratioAfter)} · şimdi ${pb.money(p.price)} · ${p.basis === "keep" ? "zammın payı" : "önerilen"} ${pb.money(p.suggestedPrice)}`),
               ]
             : ["Etkilenen ürünlerin maliyet oranı hâlâ hedefte."]),
           `Önerilen fiyatlar: ${APP_URL}/panel/urunler#zamlar`,

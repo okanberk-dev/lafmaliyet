@@ -45,16 +45,18 @@ function itemRow(item: WeeklyItem, i: number): string {
 </tr>`;
 }
 
-export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: boolean }): { subject: string; html: string; text: string } {
+export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: boolean; sube?: string }): { subject: string; html: string; text: string } {
   const sample = Boolean(o.sample);
   const range = weekRangeText(s.week.lastFrom, s.week.lastTo);
-  const subject = subjectOf(s, sample);
+  // Yabancı para birimli şubenin ayrı özeti (PN09): konu ve üst satır şubenin adıyla başlar (Türk lirası özeti değişmez)
+  const subePrefix = o.sube ? `${o.sube}: ` : "";
+  const subject = `${subePrefix}${subjectOf(s, sample)}`;
   const headline = headlineOf(s);
   const n = s.items.length;
   const preheader = n ? `${range} · ${n} konu` : `${range} · dikkat isteyen bir şey yok`;
   const failed = failedText(s.failed);
   const note = [n ? WEEKLY_NOTE : null, failed].filter(Boolean).join(" ");
-  const eyebrow = `${sample ? "Örnek · " : ""}Haftalık özet · ${range}`;
+  const eyebrow = `${sample ? "Örnek · " : ""}Haftalık özet · ${o.sube ? `${o.sube} · ` : ""}${range}`;
   const panel = `${APP_URL}/panel`;
 
   // Sakin hafta yeşil kutuda; bir kaynak okunamadıysa nötr (okunamayan turuncu kutuda ayrıca söylenir). Haftanın

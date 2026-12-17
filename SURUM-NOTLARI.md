@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.95.2 (17 Aralık 2026)
+
+- Başka para birimiyle çalışan şubeye bağlı adresler sabah özetini, yöneticiler de o şubenin haftalık özetini artık şubenin kendi parasıyla, ayrı bir e-posta olarak alıyor; Türk lirası şubelerinin e-postaları değişmedi.
+
 ## 0.95.1 (17 Aralık 2026)
 
 - Kenya şubesinde panel asistanı ve Claude bağlantısı artık ay özetini, gelir-gideri, kasa raporlarını, günlük satışları, zayiyi ve hatırlatıcıları şubenin kendi para biriminde veriyor; Türk lirası şubelerinde hiçbir şey değişmedi.
