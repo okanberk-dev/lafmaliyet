@@ -90,7 +90,7 @@ Yapılmayanlar:
 |---|---|---|---|
 | K1 | Yer | `NAV_TREE` › "Finans" (`finans`; Dalga 15'ten önceki adı "Satış & gider") altında "Gelir-gider"den sonra **Vergi** (`/panel/vergi`). `NAV_GROUPS` › "Finans"ta da var, alt ekranlar ⌘K'da. Sekmeler `SECTION_TABS.vergi` | Sahip "köşeye" dedi (kenar çubuğu). Para işleri o grupta |
 | K2 | Rol | Yalnız yönetici: her sayfa ve eylem `requireAdmin`. `STAFF_PATHS`'e eklenmez. `ROLE_PERMISSIONS`'a bir satır (yönetici evet, personel hayır). Dalga 10'un personel sızıntı betiğine `/panel/vergi` ve üç alt sayfası eklenir | Personel hiçbir yerde para görmez |
-| K3 | Kapsam | Hesap **kafe payıdır**. Kafe dışı gelir ve gider düzeltme olarak elle girilir (ay ya da çeyrek). Başlıktaki çip giriş yoksa "Kapsam: yalnız kafe", varsa "Kafe + elle girilen kafe dışı", gelir bir ayda KDV beyannamesinden geliyorsa "Gelir: şirketin tamamı (beyanname) · gider: kafe" der. Kafe dışı faturalar (`SEPARATE_CATEGORIES`) varsayılan olarak sayılmaz; ayarla açılır. **"Alp Koç" kategorisi** ayar kapalıyken de "şirket defterinde gider yazılamayabilir" notuyla listelenir (M16) | Panel karaoke box'ın, yazılım işinin ve ortağın satışını görmüyor. Yalnız alışlarını düşmek vergiyi sistemli olarak düşük gösterirdi. Ortağın hesabına şirket adına alınan fatura şirketin gideri değildir (ortaklar carisi) |
+| K3 | Kapsam | Hesap **kafe payıdır**. Kafe dışı gelir ve gider düzeltme olarak elle girilir (ay ya da çeyrek). Başlıktaki çip giriş yoksa "Kapsam: yalnız kafe", varsa "Kafe + elle girilen kafe dışı", gelir bir ayda KDV beyannamesinden geliyorsa "Gelir: şirketin tamamı (beyanname) · gider: kafe" der. Kafe dışı faturalar (`SEPARATE_CATEGORIES`) varsayılan olarak sayılmaz; ayarla açılır. **Ortak hesabı kategorisi** ayar kapalıyken de "şirket defterinde gider yazılamayabilir" notuyla listelenir (M16) | Panel karaoke box'ın, yazılım işinin ve ortağın satışını görmüyor. Yalnız alışlarını düşmek vergiyi sistemli olarak düşük gösterirdi. Ortağın hesabına şirket adına alınan fatura şirketin gideri değildir (ortaklar carisi) |
 | K4 | Kesin rakamın önceliği | Üç kaynak: (1) muhasebecinin Vergi'ye girdiği rakam ("Muhasebeci"), (2) Ödemeler'deki hatırlatıcıya o dönem için yazılan tutar ("Ödemeler'de"), (3) tahmin ("≈"). **Vergi sayfasının kartlarında** öncelik 1 › 2 › 3; **nakit planında** 2 › 1 › 3 (bankadan çıkacak para). 1 ile 2 birlikte varsa ve 1 ₺'den fazla farklıysa iki yerde de uyarı çıkar. Muhasebeci rakamı penceresi "Ödemeler'deki hatırlatıcıya da yaz" kutusuyla (varsayılan açık) ikisini tek girişte eşitler (§4.5-a) | Yükümlülüğün yasal tutarı tahakkuk fişidir; nakit planı ise Ödemeler'deki tutarı ödeyecek para sayıyor. Sahip tutarı tek yerden girer |
 | K5 | KDV | **Yeni KDV hesabı yok.** Nakit planının KDV ve KDV-2 tahmini (`plan.vat`) okunur. Devreden KDV ve kesin tutar bugünkü yerlerinde kalır. İki ek: (a) muhasebecinin aylık KDV beyannamesindeki **satış matrahları** (oran oran) Vergi'ye girilebilir; yalnız gelirin kaynağıdır, KDV ödemesi hesaplamaz (K11); (b) yurt dışı hizmet profilli sabit giderin KDV-2'si ayrı tahmin satırıdır (K20) | Aynı hesabın ikinci kopyası yazılmaz |
 | K6 | Kural tablosu | Oranlar, eşikler, maktu tutarlar ve günler **tek dosyada**, yıl anahtarlı ve kaynaklıdır: `src/lib/tax/rules-2026.ts`. Her değerin dayanağı, kaynak bağlantıları (resmî olan önce), güven derecesi (kesin / muhtemel / belirsiz), geçerlilik başı ve gerekiyorsa "muhasebeci onayı gerekir" işareti (`confirm`) vardır. `RULES_COMPILED_AT = "2026-10-24"` (derlendiği gün) ve `RULES_VERIFIED_AT: string \| null = null` (resmî metinlerle karşılaştırıldığı gün; karşılaştırılınca doldurulur) | Yıl değişince tek dosya eklenir. Ekran her rakamın yanında dayanağını gösterebilir. "Denetlendi" demek, resmî metin okunmadığı için doğru değildi |
@@ -213,7 +213,7 @@ Her biri `{ key, title, status: "uygulanmaz" | "sorulacak" | "bilgi", text, basi
 | Bağış ve yardım | bilgi | Kurum kazancının %5'ine kadar; Kızılay ve Yeşilay'a nakdî bağışın ve Cumhurbaşkanınca başlatılan kampanyaların tamamı; zarar yılında indirilmez, devretmez. Muhasebecinin söylediği tutar "İndirim" olarak girilir | KVK m.10/1-c · [KVK](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.5520.pdf) | kesin |
 | Binek otomobil sınırları 2026: kira 46.000 ₺/ay; amortisman 1.380.000 / 2.600.000 ₺; ÖTV+KDV 1.200.000 ₺; giderin %70'i | sorulacak | Şirketin binek aracı varsa muhasebecinize sorun; panel hesaplamaz | GVK m.40/5; KVK m.8; 332 Seri No GVGT · [Yöntem YMM · 2026 binek sınırları](https://www.yontemymm.com.tr/mali-aciklamalar/2026-005-binek-otomobil-gider-kisitlamasinda-2026-yilinda-uygulanacak-tutarlar) | muhtemel |
 | Finansman gider kısıtlaması %10, örtülü sermaye ve kazanç, ortaklar cari hesabı (adat) | sorulacak | Kredi ya da ortağa borç varsa muhasebecinize sorun (M16) | KVK m.11/1-i, m.12, m.13 · [KVK](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.5520.pdf) | kesin (kural) |
-| Ortağın hesabına şirket adına alınan faturalar ("Alp Koç": Pruva, kola, su) | sorulacak | Şirketin gideri değildir, KDV'si indirilemez; ortaklar carisine borç yazılır. Beyannamede indirildiyse muhasebecinize sorun. Ayar kapalıyken de listelenir (K3) | KVK m.8, m.13; KDV K. m.29 · [KVK](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.5520.pdf) · [KDV K.](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.3065.pdf) | muhtemel |
+| Ortağın hesabına şirket adına alınan faturalar ("ortak hesabı": Pruva, kola, su) | sorulacak | Şirketin gideri değildir, KDV'si indirilemez; ortaklar carisine borç yazılır. Beyannamede indirildiyse muhasebecinize sorun. Ayar kapalıyken de listelenir (K3) | KVK m.8, m.13; KDV K. m.29 · [KVK](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.5520.pdf) · [KDV K.](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.3065.pdf) | muhtemel |
 | Limited şirket ortaklarının Bağ-Kur (4/b) primi | bilgi | 2026 alt sınırı 11.808,23 ₺/ay (%35,75); süresinde ödenir ve borç yoksa 5 puan indirimle 10.156,73 ₺. Ortağın şahsi borcudur; şirketten ödenirse gider değil, ortaklar carisidir | 5510 m.4/1-b, m.81, m.82 · [5510](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.5510.pdf) · [Alomaliye · 4/b 5 puan indirimi 2026](https://www.alomaliye.com/2026/08/18/4-b-bag-kur-5-puan-prim-indirimi-2026/) | muhtemel |
 | Zayi malın KDV'si, ikramın KDV'si ve gelir karşılığı | sorulacak | Panel hesaplamaz; Zayi & ikram kayıtları muhasebeciye bilgi verir (M12) | KDV K. m.30/c · [KDV K.](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.3065.pdf) | kesin (kural) |
 | İndirimli oran KDV iadesi, alt sınır 164.000 ₺ | bilgi | Panel iade tahmin etmez, devreden KDV'yi gösterir | KDV GUT III/B-3; 56 Seri No · [KPMG · 2026 KDV iade alt sınırı](https://kpmgvergi.com/yayinlar/mali-bultenler/vergi/2026-yilinda-uygulanacak-kdv-iade-alt-siniri-164000-tl-olarak-belirlendi/3354) | kesin |
@@ -336,7 +336,7 @@ sayılır. Süren ay `inProgress`'tir ve tamamlanmaz.
   Claude'a kalem kalem gitmez);
 - demirbaş adayları (sınıflandırılmamış);
 - varlık listesine eklenmemiş Kuruluş & Demirbaş faturaları;
-- kafe dışı faturalar (ayar kapalıyken); "Alp Koç" ayrıca notla.
+- kafe dışı faturalar (ayar kapalıyken); ortak hesabı ayrıca notla.
 
 **Sonuç:** `result = incomeTotal − expenseTotal`. Amortisman, indirilemeyen gider ve indirim ay satırına girmez;
 çeyrek ve yılda eklenir (§3.7).
@@ -733,7 +733,7 @@ Başlık "Vergiye göre gelir-gider". **Çeyrek seçici** `?ceyrek=2026-Q3` (`Mo
   - Demirbaş olabilir satırında: "Gider (demirbaş değil)" ve "Varlık olarak ekle".
   - Demirbaş faturasında düğmeler: "Varlık olarak ekle", "Doğrudan gider" (yalnız ≤ 12.000 ₺).
   - Kafe dışı faturalarda anahtar: "Kafe dışı faturaları vergi hesabına kat". Ardından not: "Kafe dışı geliri de girin;
-    yalnız gider girmek vergiyi düşük gösterir." "Alp Koç" satırının notu: "Ortağın hesabına alınan fatura şirketin
+    yalnız gider girmek vergiyi düşük gösterir." Ortak hesabı satırının notu: "Ortağın hesabına alınan fatura şirketin
     gideri olmayabilir; muhasebecinize sorun."
   - "Belgesi yok" grubunun başlığında yalnız toplam ve sayı: "Belgesi yok: 2 kalem, 12.400 ₺. Belgesiz ödeme deftere
     giremez; şirket kasasından çıktıysa muhasebeciniz ortak hesabına yazar."
@@ -1497,7 +1497,7 @@ Diğer vakalar:
 - **Çeyrek sonu sayımı.** 31 Ağustos sayımı varken 30 Eylül sayımı yoksa Q3'ün `closing`'i Ağustos sayımıdır, uyarı
   "31 Ağustos sayımı kullanıldı".
 - **Site geliri.** `refundPendingMinor` 50.000 (500 ₺, KDV dahil) ise site satırı 500 ÷ 1,20 = 416,67 ₺ düşük.
-- **`includeSeparate: true`.** Kafe dışı faturalar "Kafe dışı gider"e girer, kapsam çipi değişir. "Alp Koç" ayar
+- **`includeSeparate: true`.** Kafe dışı faturalar "Kafe dışı gider"e girer, kapsam çipi değişir. Ortak hesabı ayar
   kapalıyken de notla listelenir.
 - **`personnel:net` elle girilmiş ay.** Elle girilen toplam kullanılır.
 - **Hesap dönemi başı.** 2026-06-24 tarihli fatura sayılmaz, 2026-06-25 tarihli sayılır.
@@ -1696,7 +1696,7 @@ işaretlenmedikçe çip "Muhasebeciye sorulacaklar: n / 8" kalır. Metinler ekra
 | M13 `asgari_zarar` | Ek | Asgari kurumlar vergisinde geçmiş yıl zararı düşülmüyor; Danıştay kararı kesinleşmedi | Durum (2029'dan önce etkisi yok) |
 | M14 `destek` | Ek | Asgari ücret desteği (1.269,90 ₺/kişi/ay) SGK'dan düşülmüyor | SGK tahakkukunda düşülüyor mu? |
 | M15 `damga` | Ek | Geçici vergi beyannamesinin damgası 791 ₺; kurumlar vergisiyle bilanço ve gelir tablosu damgası 616,30 + 294,20 ₺ | Tutarlar doğru mu, ödeniyor mu? |
-| M16 `ortak` | Ek | Binek araç, ortaklar cari hesabı, kredi yok; Alp Koç faturaları şirketin gideri sayılmıyor | Alp Koç adına gelen Pruva faturaları şirkette nasıl kaydedildi (gider, KDV indirimi)? Ortaklar cari hesabı, kredi, binek araç var mı? Ortakların Bağ-Kur primi şirketten mi ödeniyor? |
+| M16 `ortak` | Ek | Binek araç, ortaklar cari hesabı, kredi yok; ortak hesabı faturaları şirketin gideri sayılmıyor | Ortağın adına gelen Pruva faturaları şirkette nasıl kaydedildi (gider, KDV indirimi)? Ortaklar cari hesabı, kredi, binek araç var mı? Ortakların Bağ-Kur primi şirketten mi ödeniyor? |
 | M17 `alkol_turizm` | Ek | Alkollü içecek yok; turizm belgesi yok | İkisi de doğru mu? |
 | M18 `yerel` | Ek | Çevre temizlik ve ilan-reklam vergisi girilmedi; ÇTV 2. taksit 30 Kasım varsayıldı | Kafenin adresi: vergi levhasında Atatürk Cad. No: 28, panelde Opera AVM yazıyor; hangisi? ÇTV için belediyeye bildirim yapıldı mı, 2026 tutarı ve taksitleri (ilk yıl)? 2026 tabelası için ilan-reklam beyannamesi tabela asılmadan önce verildi mi, ödendi mi? |
 
@@ -1886,7 +1886,7 @@ prototiple yeniden hesaplandı.
 | mm-08 | kısmen | "Demirbaş olabilir" listesi (12.000 ₺, 90 gün kuralı; Excel'de Aria Yazılım ve bir reklam faturası) ve iki ucun tanımı: kabul. Alt sınırda "en kısa makul ömür": ret, ömür uydurulur; yerine ömrü girilmemiş varlığın maliyeti tamamen gider sayılır (gerçek alt sınır) ve alt sınır yalnız ayrıntıda (ux-01) |
 | mm-09 | kısmen | Doğrulandı: `cash-month.ts` kart + yemek kartını sayıyor, yemek kartı komisyonu Faturalar › Komisyon'da. Vergi hesabında yemek kartı hariç pay ve Gelir-gider'e yazılmış banka dekontu tutarı: kabul. Varsayılanı aralığa almak: ret (komisyon her ay gerçekten var, tahmini rozet yeter); Gelir-gider'deki aynı sorun §19 |
 | mm-10 | kabul | ÇTV işyerinde emlak vergisi taksitlerinde (Mayıs, Kasım sonu; TÜRMOB). Hatırlatıcı yoksa takvime 30.11 tutarsız satır; M18'e tabela beyanı, ÇTV bildirimi ve adres çelişkisi (levha Atatürk Cad. No: 28, KALAN-ISLER Opera AVM) |
-| mm-11 | kabul | PARASUT.md: "Kolayı ortak Alp Koç alır". §2.3'e Alp Koç (sorulacak) ve 4/b Bağ-Kur (bilgi; 2026 alt sınır 11.808,23, indirimli 10.156,73, ikincil kaynak); M16'ya sorular; ayar kapalıyken de listelenir |
+| mm-11 | kabul | PARASUT.md: "Kolayı ortak alır". §2.3'e ortak hesabı (sorulacak) ve 4/b Bağ-Kur (bilgi; 2026 alt sınır 11.808,23, indirimli 10.156,73, ikincil kaynak); M16'ya sorular; ayar kapalıyken de listelenir |
 | mm-12 | kabul | KPMG ve muhasebetr 2026 tutarlarını doğruluyor: bilanço 616,30, gelir tablosu 294,20. `damga.mali`, KV damgası 2.516,30, M15 |
 | mm-13 | kısmen | `refundPendingMinor`'un düşülmesi, rozet ve muhasebeci kaydı girilmiş çeyreğin sonradan değişmemesi (çapa zaten böyle): kabul. e-Arşiv kesim gününe göre site geliri: ret, panel bu günü almıyor; §19 |
 | mm-14 | kabul | Kartlarda Muhasebeci › Ödemeler › tahmin, nakit planında Ödemeler önde (K4). KV mahsubu yalnız "Ödendi" işaretli geçici vergi; bunun için `payments.vat-paid`'e tür `gecici` |

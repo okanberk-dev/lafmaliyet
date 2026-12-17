@@ -19,13 +19,13 @@ import {
 } from "@/app/panel/faturalar/rules";
 import { cleanTaxNumber, methodLabel, PAYMENT_METHOD_VALUES } from "@/app/panel/tedarikciler/logic";
 import { BRANCH_ID_MAX } from "@/lib/branches";
-import { INVOICE_CATEGORIES } from "@/lib/constants";
 import { debtLabel, invoiceLabel, payableFloorProblem } from "@/lib/cari/account";
 import { round2 } from "@/lib/cari/balance";
 import { linkedInvoiceProblem, linkedInvoiceRefusal } from "@/lib/cari/match";
 import { sniffMime } from "@/lib/documents";
 import { dateTR, tl } from "@/lib/format";
 import { invoiceBranchCols, invoiceBranchError, invoiceBranchLabel, invoiceBranchValue, supplierDefaultValue, tlFaturaSubesi } from "@/lib/invoice-branch";
+import { categoryName, type InvoiceCategories } from "@/lib/invoice-categories";
 import { crossesSeparate, separateMoveMonths } from "@/lib/invoice-linking";
 import { parseBillKey, qualifyBillKey } from "@/lib/parasut/accounts";
 import { addDays, todayTR } from "@/lib/reminders";
@@ -50,6 +50,7 @@ import { acceptedStockOnly, flagStockOnlyInvoices, stockOnlyIds, updateAcceptedS
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { storeUpload } from "@/server/documents";
+import { assertInvoiceCategories } from "@/server/invoice-categories";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { paraKaydiKilidi } from "@/server/para";
@@ -63,7 +64,8 @@ import { attempt, UserError, zClientKey, zDate, zOptText, zSignedAmount, zText }
 import { INVOICE_SOURCES, type InvoiceSource } from "@/lib/import-labels";
 
 const zId = z.number().int().positive();
-const zCategory = z.enum(INVOICE_CATEGORIES as [string, ...string[]], { message: "Kategori seçin" });
+/** Kategorinin anahtarı; listede olduğu assertInvoiceCategories ile denetlenir (liste tabloda) */
+const zCategory = z.string({ message: "Kategori seçin" }).min(1, "Kategori seçin");
 
 const invoiceSchema = z.object({
   id: zId.nullable(),
@@ -134,19 +136,19 @@ async function sameNumberInvoice(supplier: string, invoiceNo: string | null): Pr
 }
 
 /**
- * Kafe içi ↔ kafe dışı (karaoke box, Alp Koç) geçen faturalardan kalemi okunmuş olan varsa alınan miktar (ve bağlı
+ * Kafe içi ↔ kafe dışı (karaoke box, ortak hesabı) geçen faturalardan kalemi okunmuş olan varsa alınan miktar (ve bağlı
  * fiyat) yeniden hesaplanır: applyProductLinks kafe dışı kalemleri saymaz, eşitleme de kategorisi değişen faturaya
  * dönmez. Silme ve geri almadaki gibi; applyProductLinks bütün ayları yazar (taşınan faturanın bekleyen önerisi
  * geçersiz kalınca eski ayların faturaları da yeniden sayılır).
  */
-async function recomputeSeparateMoves(moves: { id: number; date: string; from: string; to: string }[]) {
-  const crossed = moves.filter((m) => crossesSeparate(m.from, m.to));
+async function recomputeSeparateMoves(cats: InvoiceCategories, moves: { id: number; date: string; from: string; to: string }[]) {
+  const crossed = moves.filter((m) => crossesSeparate(cats, m.from, m.to));
   if (!crossed.length) return;
   const withLines = await getDb()
     .selectDistinct({ id: s.parasutBillLines.invoiceId })
     .from(s.parasutBillLines)
     .where(inArray(s.parasutBillLines.invoiceId, crossed.map((m) => m.id)));
-  const months = separateMoveMonths(crossed, new Set(withLines.map((r) => r.id)));
+  const months = separateMoveMonths(cats, crossed, new Set(withLines.map((r) => r.id)));
   if (months.length) await applyProductLinks();
 }
 
@@ -179,6 +181,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
     const { id, paidAt, cashOutId, clientKey, sameNoOk, branch, ...data } = invoiceSchema.parse(input);
     if (paidAt && paidAt > addDays(todayTR(), 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     const db = getDb();
+    const cats = await assertInvoiceCategories(db, [data.category]);
     if (branch !== undefined) {
       const error = invoiceBranchError(branch, await listBranches());
       if (error) throw new UserError(error);
@@ -309,7 +312,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
     const yeniSube = branch !== undefined ? invoiceBranchCols(branch).branchId : null;
     const tasinan = yeniSube && yeniSube !== cur.branchId ? yeniSube : null;
     const writeFields = async (set: Partial<typeof s.invoices.$inferInsert>) => {
-      if (!linkedInvoiceProblem(cur, nextLink)) {
+      if (!linkedInvoiceProblem(cats, cur, nextLink)) {
         if (!tasinan) return void (await db.update(s.invoices).set(set).where(eq(s.invoices.id, id)));
         return void (await db.transaction(async (tx) => {
           await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, tasinan);
@@ -319,7 +322,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
       await db.transaction(async (tx) => {
         await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, tasinan);
         const locked = await tx.select().from(s.invoices).where(eq(s.invoices.id, id)).for("update");
-        await assertLinkedStayLinkable(tx, locked, () => nextLink, () => "Fatura kaydedilmedi.");
+        await assertLinkedStayLinkable(tx, cats, locked, () => nextLink, () => "Fatura kaydedilmedi.");
         await tx.update(s.invoices).set(set).where(eq(s.invoices.id, id));
       });
     };
@@ -362,7 +365,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
       ]);
     else if (!cur.unpaid && data.unpaid) await forgetPaid("invoice", [id]);
     // Kalem yalnız Paraşüt'e bağlı faturada olur (bağı çözülünce silinir); tarihi kilitli, kalemler kayıtlı ayda
-    if (isParasutLinked(cur)) await recomputeSeparateMoves([{ id, date: cur.date, from: cur.category, to: data.category }]);
+    if (isParasutLinked(cur)) await recomputeSeparateMoves(cats, [{ id, date: cur.date, from: cur.category, to: data.category }]);
     // Kalemi hammaddeye bağlı ama kategorisi mal alışı olmayan fatura kaydedince de kontrolde kalır (E-07); kategori
     // değişince önceki "kalsın" kararı düşer
     if (data.category !== cur.category) await updateAcceptedStockOnly(db, { remove: [id] });
@@ -417,17 +420,18 @@ type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 type LinkGuardRow = Pick<typeof s.invoices.$inferSelect, "id" | "supplier" | "invoiceNo" | "date" | "category" | "payable">;
 
 /**
- * Faturasız alımı bağlı fatura bağlanamaz bir hâle geçemez (denetim E-45): kafe dışı (karaoke box, Alp Koç), komisyon
+ * Faturasız alımı bağlı fatura bağlanamaz bir hâle geçemez (denetim E-45): kafe dışı (karaoke box, ortak hesabı), komisyon
  * ya da iade. Bağlama alımın gider kaydını sildi; geçseydi alım gelir-giderden ve mal maliyetinden sessizce düşerdi. Satırlar çağıranda kilitli olmalı (linkDebts de faturayı kilitleyip kuralı okur: biri ötekini bekler).
  */
 async function assertLinkedStayLinkable(
   tx: Tx,
+  cats: InvoiceCategories,
   rows: readonly LinkGuardRow[],
   next: (r: LinkGuardRow) => { category: string; payable: number },
   /** Reddin son cümlesi: neyin değişmediği ve ne yapılmalı (reddedilen fatura sayısıyla) */
   kept: (blocked: number) => string,
 ) {
-  const risky = rows.map((r) => ({ r, reason: linkedInvoiceProblem(r, next(r)) })).filter((x): x is { r: LinkGuardRow; reason: string } => x.reason !== null);
+  const risky = rows.map((r) => ({ r, reason: linkedInvoiceProblem(cats, r, next(r)) })).filter((x): x is { r: LinkGuardRow; reason: string } => x.reason !== null);
   if (!risky.length) return;
   const debts = await tx
     .select({ invoiceId: s.supplierEntries.invoiceId, description: s.supplierEntries.description, date: s.supplierEntries.date })
@@ -469,6 +473,7 @@ export async function setInvoiceCategory(changes: z.input<typeof categoryChanges
     const list = categoryChangesSchema.parse(changes);
     const wanted = new Map(list.map((c) => [c.id, c.category]));
     const db = getDb();
+    const cats = await assertInvoiceCategories(db, wanted.values());
     // Satırlar kilitlenip okunur: faturasız alımı bağlı fatura kafe dışına, komisyona alınamaz (E-45); aynı anda
     // "Faturası geldi" ile bağlanan fatura da bekler, sonra yeni kategoriyi görüp bağlamayı reddeder. Bir tanesi bile
     // reddedilirse toplu değişiklikten hiçbiri yazılmaz ("Geri al" yarım bir listeyi geri yazmasın)
@@ -496,6 +501,7 @@ export async function setInvoiceCategory(changes: z.input<typeof categoryChanges
       // Birden çok fatura (toplu değişiklik ya da "N faturaya da uygula"): hiçbiri değişmez, hangisinin ayrılacağı söylenir
       await assertLinkedStayLinkable(
         tx,
+        cats,
         changed,
         (r) => ({ category: wanted.get(r.id)!, payable: r.payable }),
         (blocked) =>
@@ -515,11 +521,11 @@ export async function setInvoiceCategory(changes: z.input<typeof categoryChanges
       const targets = [...byCategory.keys()];
       const detail =
         changed.length === 1
-          ? `${splitSupplier(changed[0].supplier).base}: ${changed[0].category} → ${wanted.get(changed[0].id)}`
-          : `${changed.length} fatura → ${targets.length === 1 ? targets[0] : "önceki kategorileri"}`;
+          ? `${splitSupplier(changed[0].supplier).base}: ${categoryName(cats, changed[0].category)} → ${categoryName(cats, wanted.get(changed[0].id)!)}`
+          : `${changed.length} fatura → ${targets.length === 1 ? categoryName(cats, targets[0]) : "önceki kategorileri"}`;
       await logActivity(me, "Fatura kategorisi değişti", detail);
-      // Karaoke box / Alp Koç'a giren ya da çıkan faturanın kalemleri o ayın alınan miktarından düşer / eklenir ("Geri al" da)
-      await recomputeSeparateMoves(changed.map((r) => ({ id: r.id, date: r.date, from: r.category, to: wanted.get(r.id)! })));
+      // Karaoke box / ortak hesabına giren ya da çıkan faturanın kalemleri o ayın alınan miktarından düşer / eklenir ("Geri al" da)
+      await recomputeSeparateMoves(cats, changed.map((r) => ({ id: r.id, date: r.date, from: r.category, to: wanted.get(r.id)! })));
       refresh();
     }
     // Kategorisi zaten doğru olan seçilmiş faturalar da kontrol edilmiş sayılır
@@ -1040,6 +1046,9 @@ const cariLinksSchema = z.object({
 });
 type Snapshot = z.infer<typeof snapshotSchema>;
 
+/** Fatura silindikten sonra kategorisi de silindiyse: aynı adla yeniden eklenen kategori aynı anahtarı alır */
+const categoryGone = (category: string) => `Bu faturanın kategorisi (“${category}”) silinmiş. Ayarlar › Fatura kategorileri'nde aynı adla yeniden ekleyin, sonra geri alın.`;
+
 /** Silinen faturayı açan kasa satırları (geri almada bağ yeniden kurulur) */
 const cashOutIdsSchema = z.array(zId).max(50);
 
@@ -1206,6 +1215,7 @@ export async function restoreInvoice(snapshot: z.input<typeof snapshotSchema> & 
     if (branchId) await paraAcikOlmali("/panel/faturalar", branchId);
     const values = { ...row, parasutAccount: null, branchId, companyWide: branchId === null && (row.companyWide ?? false) };
     const db = getDb();
+    await assertInvoiceCategories(db, [row.category], categoryGone(row.category));
     const out = await db.transaction(async (tx) => {
       await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branchId);
       const [r] = await tx.insert(s.invoices).values(values).returning({ id: s.invoices.id });
@@ -1264,6 +1274,7 @@ export async function unignoreParasutBill(externalId: string) {
       // yok: ödeme hesapta kalır, ödeme sayılmış fatura ödenmemiş döner ("Borçlara say" onu kapatabilsin; ✓'li kalsaydı
       // tedarikçi alacaklı görünür, açık kalem olmadığı için para hiçbir yere sayılamazdı)
       const snap = snapshotSchema.parse(entry.row);
+      await assertInvoiceCategories(tx, [snap.category], categoryGone(snap.category));
       // Eski kopyada hesap yok: kopyanın anahtarındaki hesap (Paraşüt kimliği olan kayıt hesapsız kalmasın)
       const parsed = { ...snap, parasutAccount: snap.parasutAccount ?? (snap.externalId || snap.eInvoiceId ? account : null) };
       const stored = entry.cari ? cariLinksSchema.shape.allocations.safeParse(entry.cari.allocations) : null;

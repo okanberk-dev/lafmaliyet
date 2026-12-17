@@ -3,10 +3,11 @@ import "server-only";
 import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { GOODS_CATEGORIES } from "@/lib/constants";
+import { isGoodsCategory } from "@/lib/invoice-categories";
 import type { LedgerMoveInput } from "@/lib/stok-defteri";
 import { entryMoves, entryRef, type EntryMoveOptions, type StockEntryKind, type StockEntryRow } from "@/lib/stok-defteri/mal-girisi";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { readInvoiceCategories } from "@/server/invoice-categories";
 
 /**
  * Elle stok hareketlerinin okunması (ST1-4; docs/STOK-DEFTERI.md › Mal girişi): deftere giren hareketler ve ekranın son
@@ -137,13 +138,16 @@ export async function transferRowIds(transferKey: string, db: Reader = getDb()):
  */
 export async function loadLinkableInvoices(branchId: string, since: string, db: Reader = getDb()): Promise<{ id: number; date: string; supplier: string; invoiceNo: string | null; linked: number }[]> {
   const inv = s.invoices;
-  const rows = await db
-    .select({ id: inv.id, date: inv.date, supplier: inv.supplier, invoiceNo: inv.invoiceNo, category: inv.category })
-    .from(inv)
-    .where(and(eq(inv.branchId, branchId), eq(inv.source, "manual"), gte(inv.date, since)))
-    .orderBy(desc(inv.date), desc(inv.id))
-    .limit(80);
-  const goods = rows.filter((r) => GOODS_CATEGORIES.includes(r.category));
+  const [rows, cats] = await Promise.all([
+    db
+      .select({ id: inv.id, date: inv.date, supplier: inv.supplier, invoiceNo: inv.invoiceNo, category: inv.category })
+      .from(inv)
+      .where(and(eq(inv.branchId, branchId), eq(inv.source, "manual"), gte(inv.date, since)))
+      .orderBy(desc(inv.date), desc(inv.id))
+      .limit(80),
+    readInvoiceCategories(db),
+  ]);
+  const goods = rows.filter((r) => isGoodsCategory(cats, r.category));
   if (!goods.length) return [];
   const ids = goods.map((r) => r.id);
   const [withLines, linked] = await Promise.all([

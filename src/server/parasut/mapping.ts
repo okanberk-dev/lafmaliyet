@@ -10,8 +10,10 @@
  */
 
 import { cleanTaxNumber, PLACEHOLDER_SUPPLIER_NAME, taxKey } from "@/app/panel/tedarikciler/logic";
+import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { dateTR } from "@/lib/format";
 import { INVOICE_SOURCE_PHRASE, ESKI_AKTARIM_KAYNAGI } from "@/lib/import-labels";
+import { isKnownCategory, OTHER_INVOICE_CATEGORY, selectableCategories, type InvoiceCategories } from "@/lib/invoice-categories";
 
 import { dec, indexIncluded, relMany, relOne, str, type Resource } from "./jsonapi";
 
@@ -470,18 +472,20 @@ const CATEGORY_HINTS: [RegExp, string][] = [
 
 /**
  * Kategori seçimi, sırasıyla: elle yazılmış kurallar → aynı tedarikçinin geçmiş faturaları →
- * komisyon platformları → Paraşüt kategori adı ve açıklamadaki ipuçları → "Diğer".
+ * komisyon platformları → Paraşüt kategori adı ve açıklamadaki ipuçları → "Diğer". Pasif kategoriyi (Ayarlar › Fatura
+ * kategorileri) ipucu seçmez; açıkça yazılmış kural ve tedarikçinin geçmişi seçer (kafe dışı tedarikçinin yeni faturası
+ * kategori pasif diye kafenin toplamına düşmesin).
  */
 export function pickCategory(
   d: Pick<BillDraft, "supplier" | "description" | "parasutCategory"> & { lines: Pick<LineDraft, "productName">[] },
   rules: CategoryRule[],
   history: Map<string, string>,
-  allowed: readonly string[],
+  cats: InvoiceCategories,
 ): { category: string; reason: string } {
   const sk = supplierKey(d.supplier);
   const text = norm([d.supplier, d.description ?? "", d.parasutCategory ?? "", ...d.lines.map((l) => l.productName)].join(" "));
   for (const r of [...rules].sort((x, y) => x.priority - y.priority)) {
-    if (!allowed.includes(r.category)) continue;
+    if (!isKnownCategory(cats, r.category)) continue;
     const p = norm(r.pattern);
     if (!p) continue;
     if (r.matchType === "supplier" && (sk === p || sk.includes(p))) return { category: r.category, reason: `kural: tedarikçi “${r.pattern}”` };
@@ -489,18 +493,17 @@ export function pickCategory(
     if (r.matchType === "keyword" && text.includes(p)) return { category: r.category, reason: `kural: “${r.pattern}”` };
   }
   const past = history.get(sk);
-  if (past && allowed.includes(past)) return { category: past, reason: "tedarikçinin önceki faturaları" };
+  if (past && isKnownCategory(cats, past)) return { category: past, reason: "tedarikçinin önceki faturaları" };
   const isPlatform = COMMISSION_SUPPLIERS.some((c) => {
     const k = norm(c);
     // "Metropol" yemek kartı ≠ "Metropol İstanbul AVM": devamında mekân/kira sözcüğü varsa platform sayılmaz
     return sk === k || (sk.startsWith(`${k} `) && !/\b(avm|kira|alisveris|merkezi|plaza|residence)\b/.test(sk));
   });
-  if (isPlatform && allowed.includes("Komisyon")) {
-    return { category: "Komisyon", reason: "komisyon platformu" };
-  }
+  if (isPlatform) return { category: COMMISSION_CATEGORY, reason: "komisyon platformu" };
+  const active = new Set(selectableCategories(cats).map((c) => c.key));
   const hintText = norm([d.parasutCategory ?? "", d.description ?? "", ...d.lines.map((l) => l.productName)].join(" "));
-  for (const [re, cat] of CATEGORY_HINTS) if (re.test(hintText) && allowed.includes(cat)) return { category: cat, reason: "Paraşüt kategorisi / kalem adları" };
-  return { category: allowed.includes("Diğer") ? "Diğer" : allowed[allowed.length - 1], reason: "eşleşme yok" };
+  for (const [re, cat] of CATEGORY_HINTS) if (active.has(cat) && re.test(hintText)) return { category: cat, reason: "Paraşüt kategorisi / kalem adları" };
+  return { category: OTHER_INVOICE_CATEGORY, reason: "eşleşme yok" };
 }
 
 const NO_MATCH_NOTE = "kategori: eşleşme yok";
@@ -514,10 +517,10 @@ export function recategorizeFromLines(
   row: { origin: string; needsReview: boolean; supplier: string; category: string; note: string | null },
   lines: Pick<LineDraft, "productName">[],
   rules: CategoryRule[],
-  allowed: readonly string[],
+  cats: InvoiceCategories,
 ): { category: string; note: string; reason: string } | null {
   if (row.origin !== "parasut" || !row.needsReview || !lines.length || !row.note?.includes(NO_MATCH_NOTE)) return null;
-  const pick = pickCategory({ supplier: row.supplier, description: null, parasutCategory: null, lines }, rules, new Map(), allowed);
+  const pick = pickCategory({ supplier: row.supplier, description: null, parasutCategory: null, lines }, rules, new Map(), cats);
   if (pick.reason === "eşleşme yok") return null;
   return { category: pick.category, note: row.note.replace(NO_MATCH_NOTE, `kategori: ${pick.reason}`), reason: pick.reason };
 }

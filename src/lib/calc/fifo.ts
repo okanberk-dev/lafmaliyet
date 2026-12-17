@@ -8,8 +8,8 @@
  * Katmanlar aydan aya taşınır: geçen ay sayılan malın katmanları bu ayın havuzunun eski ucudur, böylece geçen ay
  * tükenmiş bir parti (daha ucuz eski fatura) yeniden sayılmaz.
  */
-import { SEPARATE_CATEGORIES } from "../constants";
 import { monthShort, num, tl } from "../format";
+import { BUILT_IN_INVOICE_CATEGORIES, isSeparateCategory, type InvoiceCategories } from "../invoice-categories";
 
 /** Faturanın bir hammaddeye düşen alışı: miktar hammaddenin kendi biriminde (gr, ml, adet), tutar KDV hariç */
 export interface PurchaseLot {
@@ -32,7 +32,7 @@ export interface LotSourceRow {
   factor: number;
   /** KDV hariç, iskonto düşülmüş tutar */
   netTotal: number;
-  /** Faturanın panel kategorisi: kafe dışı (Karaoke box, Alp Koç) faturalar stoğa girmez */
+  /** Faturanın kategorisi: kafe dışı (karaoke box, ortak hesabı) faturalar stoğa girmez. Panelin sorgusu onları zaten okumaz */
   category?: string | null;
   /** Fiyatı onay bekleyen ya da reddedilen kalem (yanlış çarpan olabilir) */
   held?: boolean;
@@ -44,13 +44,14 @@ export interface LotSourceRow {
  * kapalı bağlantının faturası gerçek alıştır, girer. Miktarı eksi kalan fatura (tedarikçiye iade faturası) partiden
  * düşer: tarihinde ya da öncesinde alınmış en yeni partilerden, her birinin kendi birim maliyetiyle. Miktarı 0 kalan,
  * tutarı eksi parti düşer. Tedarikçiye iade panele yalnız kalemsiz, elle girilmiş eksi fatura olarak geldiyse
- * partiden düşülmez (docs/STOK-DEGERLEME.md §2).
+ * partiden düşülmez (docs/STOK-DEGERLEME.md §2). `cats` yalnız `category` taşıyan satırda bakılır: panelin sorgusu
+ * (queryLotRows) kafe dışı faturayı veritabanında eler ve kategori göndermez.
  */
-export function buildLots(rows: LotSourceRow[]): PurchaseLot[] {
+export function buildLots(rows: LotSourceRow[], cats: InvoiceCategories = BUILT_IN_INVOICE_CATEGORIES): PurchaseLot[] {
   const map = new Map<string, PurchaseLot>();
   for (const r of rows) {
     if (r.held) continue;
-    if (r.category && SEPARATE_CATEGORIES.includes(r.category)) continue;
+    if (r.category && isSeparateCategory(cats, r.category)) continue;
     if (!Number.isFinite(r.quantity) || !Number.isFinite(r.factor) || !Number.isFinite(r.netTotal)) continue;
     const key = `${r.invoiceId}:${r.ingredientId}`;
     const lot = map.get(key) ?? { ingredientId: r.ingredientId, invoiceId: r.invoiceId, date: r.date, qty: 0, cost: 0 };

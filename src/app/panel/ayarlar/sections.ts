@@ -1,4 +1,4 @@
-import { ArrowRightLeft, AudioLines, Bug, Building2, Calculator, CalendarRange, Database, FileArchive, Globe, HardDriveDownload, History, Landmark, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, AudioLines, Bug, Building2, Calculator, CalendarRange, Database, FileArchive, FileText, Globe, HardDriveDownload, History, Landmark, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -34,7 +34,9 @@ export const SETTINGS_SECTIONS = [
   { id: "donem", label: "Dönem kapanışı", icon: LockKeyhole },
   // Aylık muhasebe paketi (.xlsx) indirmesi (docs/MUHASEBE-PAKETI.md); muhasebeciye e-posta 4 Aralık 2026'da kaldırıldı
   { id: "muhasebe", label: "Muhasebe paketi", icon: FileArchive },
-  { id: "kategoriler", label: "Kategoriler", icon: Tags },
+  // Fatura kategorileri: ad, sıra, aktif/pasif ve rol (docs/PARASUT.md › 4a); işletme geneli
+  { id: "fatura-kategorileri", label: "Fatura kategorileri", icon: FileText },
+  { id: "kategoriler", label: "Ürün kategorileri", icon: Tags },
   { id: "gecmis", label: "İşlem geçmişi", icon: History },
   // Zamanlanmış işlerin (Paraşüt eşitlemesi, sabah işi) son çalışması; uyarılar buraya getirir
   { id: "isler", label: "Günlük işler", icon: Timer },

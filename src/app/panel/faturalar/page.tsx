@@ -14,8 +14,9 @@ import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { monthOfDate, normalizeSupplier } from "@/lib/calc/engine";
 import { unpaidSummary } from "@/lib/calc/insights";
-import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
+import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { monthLabel, monthShort, num, tl } from "@/lib/format";
+import { categoryName, categoryRole, datasetCategories, goodsCategoryNames, isGoodsCategory, isSeparateCategory, type InvoiceCategories, type InvoiceCategoryRole } from "@/lib/invoice-categories";
 import { cn } from "@/lib/utils";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import { namedTill, tillBranches } from "@/lib/branches";
@@ -69,11 +70,13 @@ const CELL_LINK =
   "inline-block rounded-sm underline-offset-2 decoration-ink/30 hover:underline focus-visible:underline pointer-coarse:-my-3 pointer-coarse:py-3";
 
 /** Listedeki kategori rozetleriyle aynı anlam: yeşil mal maliyeti, mavi komisyon, gri diğer */
-function categoryDot(category: string) {
-  if (GOODS_CATEGORIES.includes(category)) return "bg-good";
-  if (category === COMMISSION_CATEGORY) return "bg-info";
-  if (SEPARATE_CATEGORIES.includes(category)) return "bg-bordo-600";
-  return "bg-ink-quiet";
+const ROLE_DOT: Record<InvoiceCategoryRole, string> = { mal: "bg-good", komisyon: "bg-info", kafe_disi: "bg-bordo-600", ortak_hesabi: "bg-bordo-600", gider: "bg-ink-quiet" };
+
+/** Kafe dışı satırın ipucu: kimin faturası olduğu (karaoke box ayrı AVM'de, ortak hesabı ortağın) */
+function separateHint(cats: InvoiceCategories, category: string) {
+  const name = categoryName(cats, category);
+  const whose = categoryRole(cats, category) === "ortak_hesabi" ? `${name} hesabına` : name === "Karaoke box" ? "karaoke box, ayrı AVM" : name;
+  return `Kafe dışı (${whose}): Toplam'a, gelir-gidere ve mal maliyetine girmez.`;
 }
 
 export default function InvoicesPage() {
@@ -175,13 +178,20 @@ async function InvoicesContent() {
   const net = (i: { amount: number; discount: number }) => i.amount - i.discount;
   const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-  const allSummary = INVOICE_CATEGORIES.map((c) => ({
-    category: c,
-    byMonth: months.map((m) => invoices.filter((i) => i.category === c && monthOfDate(i.date) === m).reduce((a, i) => a + net(i), 0)),
-  })).filter((r) => r.byMonth.some((v) => v));
-  // Kafe dışı (karaoke box, Alp Koç) faturalar toplama girmez, tablonun altında ayrı satırda
-  const summary = allSummary.filter((r) => !SEPARATE_CATEGORIES.includes(r.category));
-  const separate = allSummary.filter((r) => SEPARATE_CATEGORIES.includes(r.category));
+  // Fatura kategorileri Ayarlar'daki sırayla (pasifler de: kaydı olan satırında kalır)
+  const cats = datasetCategories(model.ds);
+  const goodsNames = goodsCategoryNames(cats).join(" + ");
+  const categoryDot = (c: string) => ROLE_DOT[categoryRole(cats, c)];
+  const allSummary = cats
+    .map(({ key: c, name }) => ({
+      category: c,
+      name,
+      byMonth: months.map((m) => invoices.filter((i) => i.category === c && monthOfDate(i.date) === m).reduce((a, i) => a + net(i), 0)),
+    }))
+    .filter((r) => r.byMonth.some((v) => v));
+  // Kafe dışı (karaoke box, ortak hesabı) faturalar toplama girmez, tablonun altında ayrı satırda
+  const summary = allSummary.filter((r) => !isSeparateCategory(cats, r.category));
+  const separate = allSummary.filter((r) => isSeparateCategory(cats, r.category));
   const totalByMonth = months.map((_, idx) => summary.reduce((a, r) => a + r.byMonth[idx], 0));
   const goodsByMonth = months.map((m) => model.goodsPurchases(m));
   const commissionByMonth = summary.find((r) => r.category === COMMISSION_CATEGORY)?.byMonth ?? months.map(() => 0);
@@ -191,7 +201,7 @@ async function InvoicesContent() {
   const reviewCount = invoices.filter((i) => i.needsReview).length;
   const stockOnlyCount = invoices.filter((i) => i.needsReview && i.stockOnly).length;
   // Kartların dökümü (karta dokununca): kategori kategori, kategoride tedarikçi tedarikçi; ay kartları ay ay
-  const breakdown = invoiceBreakdowns(invoices, months, listHref);
+  const breakdown = invoiceBreakdowns(cats, invoices, months, listHref);
   // Fatura kategorisi → bağlı Aylık harcamalar kategorisi (pencere bu faturanın gelir-giderde nerede sayıldığını söyler)
   const expenseLinks = Object.fromEntries((model.ds.expenseCategories ?? []).filter((c) => c.invoiceCategory).map((c) => [c.invoiceCategory!, c.name]));
   // (Ad, vergi no) çifti → Tedarikçiler'deki sayfası (pencerede "Tedarikçinin sayfası" bağlantısı): aynı adın
@@ -248,7 +258,7 @@ async function InvoicesContent() {
           months={months}
           goodsByMonth={goodsByMonth}
           commissionByMonth={commissionByMonth}
-          goodsInfo={`KDV hariç, iskonto düşülmüş. Mal maliyeti = ${GOODS_CATEGORIES.join(" + ")}; karışık faturada kalem kalem (hammaddeye bağlı kalem mal alışı).`}
+          goodsInfo={`KDV hariç, iskonto düşülmüş. Mal maliyeti = ${goodsNames}; karışık faturada kalem kalem (hammaddeye bağlı kalem mal alışı).`}
           goods={breakdown.goods}
           commission={breakdown.commission}
         />
@@ -292,7 +302,7 @@ async function InvoicesContent() {
         </StatBreakdown>
       </div>
 
-      <ReviewNotice count={reviewCount} stockOnly={stockOnlyCount} cashOuts={cashOuts.pending.length} cashOutDuplicates={cashOuts.duplicates.length} />
+      <ReviewNotice count={reviewCount} goodsNames={goodsCategoryNames(cats).join(", ")} stockOnly={stockOnlyCount} cashOuts={cashOuts.pending.length} cashOutDuplicates={cashOuts.duplicates.length} />
 
       {/* Süzgeçler (?ara, ?durum=odenmedi|kontrol, ?kategori, ?ay, ?sirala) adreste; istemci okur, sunucuya istek gitmez */}
       <InvoicesClient
@@ -303,6 +313,7 @@ async function InvoicesContent() {
         parasutCompanyId={companies[DEFAULT_PARASUT_ACCOUNT] ?? null}
         parasutCompanies={companies}
         ignoredCount={ignored.length}
+        categories={cats}
         expenseLinks={expenseLinks}
         supplierSlugs={supplierSlugs}
         cariLinks={cariLinks}
@@ -318,7 +329,7 @@ async function InvoicesContent() {
         <CardHeader
           icon={<Table2 />}
           title="Aylara göre net alımlar"
-          description={`KDV hariç, iskonto düşülmüş · Mal maliyeti = ${GOODS_CATEGORIES.join(" + ")}`}
+          description={`KDV hariç, iskonto düşülmüş · Mal maliyeti = ${goodsNames}`}
           meta={
             months.length ? (
               <>
@@ -354,11 +365,11 @@ async function InvoicesContent() {
                         <Link
                           href={listHref({ kategori: r.category, ay: m })}
                           className="flex min-h-11 items-center gap-2.5 px-4 py-2 text-sm"
-                          title={`${r.category} · ${monthLabel(m)} faturalarını listede göster`}
+                          title={`${r.name} · ${monthLabel(m)} faturalarını listede göster`}
                         >
                           <span className={cn("size-2 shrink-0 rounded-full", categoryDot(r.category))} aria-hidden="true" />
-                          <span className={cn("min-w-0 flex-1 break-words", GOODS_CATEGORIES.includes(r.category) ? "font-medium text-ink" : "text-ink-soft")}>
-                            {r.category}
+                          <span className={cn("min-w-0 flex-1 break-words", isGoodsCategory(cats, r.category) ? "font-medium text-ink" : "text-ink-soft")}>
+                            {r.name}
                           </span>
                           <span className="text-ink tabular">{tl(r.byMonth[idx])}</span>
                         </Link>
@@ -371,7 +382,7 @@ async function InvoicesContent() {
                           <Link href={listHref({ kategori: r.category, ay: m })} className="flex min-h-11 items-center gap-2.5 px-4 py-2 text-sm">
                             <span className={cn("size-2 shrink-0 rounded-full", categoryDot(r.category))} aria-hidden="true" />
                             <span className="min-w-0 flex-1 break-words text-ink-soft">
-                              {r.category} <span className="text-xs text-ink-mute">· kafe dışı, toplama girmez</span>
+                              {r.name} <span className="text-xs text-ink-mute">· kafe dışı, toplama girmez</span>
                             </span>
                             <span className="text-ink-soft tabular">{tl(r.byMonth[idx])}</span>
                           </Link>
@@ -414,13 +425,13 @@ async function InvoicesContent() {
               </THead>
               <tbody>
                 {summary.map((r) => {
-                  const goods = GOODS_CATEGORIES.includes(r.category);
+                  const goods = isGoodsCategory(cats, r.category);
                   return (
                     <TR key={r.category}>
                       <TD sticky className={cn(EDGE, "pl-5 max-sm:min-w-36 sm:whitespace-nowrap", goods ? "font-medium" : "text-ink-soft")}>
                         <Link href={listHref({ kategori: r.category })} className={cn(CELL_LINK, "inline-flex items-center gap-2")}>
                           <span className={cn("size-2 shrink-0 rounded-full", categoryDot(r.category))} aria-hidden="true" />
-                          {r.category}
+                          {r.name}
                         </Link>
                       </TD>
                       {r.byMonth.map((v, i) => (
@@ -429,7 +440,7 @@ async function InvoicesContent() {
                             <Link
                               href={listHref({ kategori: r.category, ay: months[i] })}
                               className={CELL_LINK}
-                              title={`${r.category} · ${monthLabel(months[i])} faturalarını listede göster`}
+                              title={`${r.name} · ${monthLabel(months[i])} faturalarını listede göster`}
                             >
                               {tl(v)}
                             </Link>
@@ -464,7 +475,7 @@ async function InvoicesContent() {
                     <span className="inline-flex items-center gap-2">
                       <span className="size-2 shrink-0 rounded-full bg-good" aria-hidden="true" />
                       Mal maliyeti
-                      <InfoTip text={`Gelir-gider tablosuna giden mal alışı: ${GOODS_CATEGORIES.join(" + ")}; karışık faturada kalem kalem (öbür kategorideki faturanın hammaddeye bağlı kalemi de, mal faturasının Sarf / Demirbaş / Hizmet denmiş kalemi hariç). Kategori satırları faturanın kategorisiyle.`} />
+                      <InfoTip text={`Gelir-gider tablosuna giden mal alışı: ${goodsNames}; karışık faturada kalem kalem (öbür kategorideki faturanın hammaddeye bağlı kalemi de, mal faturasının Sarf / Demirbaş / Hizmet denmiş kalemi hariç). Kategori satırları faturanın kategorisiyle.`} />
                     </span>
                   </TD>
                   {goodsByMonth.map((v, i) => (
@@ -481,8 +492,8 @@ async function InvoicesContent() {
                     <TD sticky className={cn(EDGE, "pl-5 font-normal text-ink-soft")}>
                       <Link href={listHref({ kategori: r.category })} className={cn(CELL_LINK, "inline-flex items-center gap-2")}>
                         <span className={cn("size-2 shrink-0 rounded-full", categoryDot(r.category))} aria-hidden="true" />
-                        {r.category}
-                        <InfoTip text={`Kafe dışı (${r.category === "Karaoke box" ? "karaoke box, ayrı AVM" : `${r.category} hesabına`}): Toplam'a, gelir-gidere ve mal maliyetine girmez.`} />
+                        {r.name}
+                        <InfoTip text={separateHint(cats, r.category)} />
                       </Link>
                     </TD>
                     {r.byMonth.map((v, i) => (

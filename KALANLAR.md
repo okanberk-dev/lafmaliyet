@@ -40,7 +40,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | PR #526 (0.101.1, taban #525), incelendi: boolean yerine ay kümesi (bu ay ve sonrası kayıtlı fatura ve yürürlükteki yurt dışı sabit giderden); öbür satırlar ve kartlar aynı |
 | 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | PR #527 (0.101.2, taban #526), incelendi: yeni kalem eski kalemin şube satırlarını, "menüden kaldırıldı" durumunu, KDV oranını, hizmet bayrağını ve görselini devralır; fiyat satırları ve öbür boy aynı; DB testi `tests/boy-sube-uyeligi-db.test.ts` |
 | 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | PR #528 (0.101.3, taban #527), incelendi; zincirin ucu: yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
-| 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | sırada |
+| 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | yazıldı (0.102.0, göç 0141; taban DP4), inceleme bekliyor: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
 | 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan | sırada |
 | 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |
 | 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
@@ -57,7 +57,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 
 **Birleşti (17 Aralık 2026 20:08, PN07–PN16):** #511–#521 tek birleştirmeyle (uç #521) ana dala girdi ve yayında: ana dal
 0.94.7'den **0.98.0**'a, son göç **0138** (PN07). Birleşen ağaç zincirin denenmiş ucuyla aynı. Yeni PR sürümü aşağıdaki açık
-zincirin ucuna göre artırır (özellik 0.102.0, düzeltme 0.101.4). Ayrıntılı devir: depo dışındaki
+zincirin ucuna göre artırır (DP5'ten sonra özellik 0.103.0, düzeltme 0.102.1). Ayrıntılı devir: depo dışındaki
 `~/Downloads/asilpos-worktrees/devir-16-aralik/devir-panel-kenya-3.md`.
 
 **Devir (17 Aralık 2026 gecesi, hesap ve şube):** ana dalın üstünde açık zincir: #522 (HS1a) → #523 (HS1b) → #524 (HS2);
@@ -72,7 +72,27 @@ istekleri onaylanabilir durur.
 göç yok, birleştirme izni henüz yok. Birlikte girecekse yalnız uç #528 birleştirilir (#522–#524'ü de getirir); zincirin
 PR'larının tabanı birleştirmeden önce `main`'e çevrilirse hepsi kendiliğinden "birleşti" olur, elle kapatmak gerekmez. DP2
 vergi takvimini bilerek değiştirir: KDV-2 satırı yalnız tevkifatlı alışı ya da yurt dışı hizmeti olan ayda çıkar; düzenli
-tevkifatlı tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, önden görünmez. Sırada DP5.
+tevkifatlı tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, önden görünmez.
+
+**DP5 kararları (17 Aralık 2026; fatura kategorileri, göç 0141; docs/PARASUT.md › 4a):**
+- Kayıtlardaki kategori değeri değiştirilmedi: fatura, Aylık harcamalar bağı ve Paraşüt kuralı kategorinin **anahtarını**
+  (ilk adını) taşır, ad ayrı alandadır. Ad değişince hiçbir kayda dokunulmaz, rapordaki satır yerinde kalır; kapalı aylar da
+  oynamaz.
+- Ortağın adını taşıyan kategori değeri kayıtlarda olduğu gibi durur. Kod, belge ve testler onu adıyla değil rolüyle
+  ("ortak hesabı") bilir. Adın depoda kaldığı yerler: göç 0141'in bir kerelik tohumu (çıktılar göçten öncekiyle aynı kalsın
+  diye) ve göçten önceki çıktının altın dosyaları (yeniden üretilmez). Sahip ekrandaki adı Ayarlar › Fatura kategorileri'nden
+  değiştirebilir; anahtar değişmez.
+- Rol eklerken seçilir, sonra değişmez: değişseydi geçmiş ve kapalı ayların gelir-gideri oynardı. Yanlış rolle eklenen
+  kategori kullanılmadıysa silinip yeniden eklenir.
+- Kodun anahtarla bildiği on iki kategori silinmez; Hammadde & İçecek, Komisyon ve Diğer pasife de alınmaz (form ve eşitleme
+  bunlara yazar). Kullanılan kategori silinmez, pasif yapılır.
+- Pasif kategoriyi eşitlemenin ipuçları seçmez; açık kural ve tedarikçinin geçmişi seçmeye devam eder. Tersi olsaydı pasife
+  alınan kafe dışı kategorinin tedarikçisinden gelen yeni fatura kafenin giderine düşerdi.
+- Kayıtlardan tabloya yabancı anahtar konmadı: eski kod göç uygulanmış şemada çalışır, listede olmayan eski değer gider sayılır.
+- Yeni tablonun şube sütunu yok (liste işletme geneli): kalıcı silme ve dışa aktarma kurallarına satır gerekmedi.
+- Göçten önceki ekrandan bilerek ayrılan iki yer: Ayarlar (yeni bölüm; "Kategoriler" bölümünün adı "Ürün kategorileri" oldu) ve
+  Faturalar'da kategorisi listede olmayan eski kayıt: seçim kutusu önceden ilk kategoriyi gösteriyordu, artık kaydın kendi
+  değerini gösterir. Öbür sayfalar, çalışma kitabı, muhasebe paketi, asistan ve özetler aynı.
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı

@@ -4,8 +4,9 @@
  * Hiçbiri kendiliğinden bağ kurmaz: bağ her zaman bilinçli bir tıklamadır (docs/TEDARIKCILER.md "Hesap hareketleri").
  */
 import { supplierMatchKey } from "../../app/panel/faturalar/rules";
-import { COMMISSION_CATEGORY, SEPARATE_CATEGORIES } from "../constants";
+import { COMMISSION_CATEGORY } from "../constants";
 import { tl } from "../format";
+import { categoryName, isSeparateCategory, type InvoiceCategories } from "../invoice-categories";
 import { addDays, daysBetween } from "../reminders";
 import { EPS, openBalance, round2, type BalanceInvoice } from "./balance";
 import type { CariDebt, CostMode } from "./account";
@@ -35,21 +36,21 @@ export interface LinkCandidate {
 export const linkTolerance = (payable: number) => Math.max(1, 0.02 * payable);
 
 /**
- * Faturasız alımın bağlanabileceği fatura: Ödenecek > 0, komisyon ve kafe dışı (karaoke box, Alp Koç) değil. Bağlama
+ * Faturasız alımın bağlanabileceği fatura: Ödenecek > 0, komisyon, kafe dışı (karaoke box) ve ortak hesabı değil. Bağlama
  * borcun gider kaydını siler; bu kategorilerdeki fatura kafenin mal alışına girmez, gider sessizce düşerdi (aday, Faturası
  * geldi penceresi ve sunucu aynı kuralı kullanır)
  */
-export const linkableInvoice = (i: { payable: number; category: string }) => i.payable > 0 && i.category !== COMMISSION_CATEGORY && !SEPARATE_CATEGORIES.includes(i.category);
+export const linkableInvoice = (cats: InvoiceCategories, i: { payable: number; category: string }) => i.payable > 0 && i.category !== COMMISSION_CATEGORY && !isSeparateCategory(cats, i.category);
 
 /**
  * Faturasız alımı bağlı faturanın yeni hâli (kategori, Ödenecek) onu bağlanamaz yapıyorsa neden (denetim E-45), yoksa
- * null. Bağlama borcun gider kaydını sildi: fatura kafe dışına (karaoke box, Alp Koç), komisyona ya da iadeye dönerse
+ * null. Bağlama borcun gider kaydını sildi: fatura kafe dışına (karaoke box, ortak hesabı), komisyona ya da iadeye dönerse
  * bağlı alım gelir-giderden ve mal maliyetinden sessizce düşerdi. Yalnız değişen alan sorulur: eski
  * bir bağın faturası bugünkü kuralı tutmasa da notu ya da vadesi düzeltilebilsin.
  */
-export function linkedInvoiceProblem(cur: { payable: number; category: string }, next: { payable: number; category: string }): string | null {
-  if (linkableInvoice(next)) return null;
-  if (next.category !== cur.category && !linkableInvoice({ payable: 1, category: next.category })) return `${next.category} faturası kafenin mal alışına girmez`;
+export function linkedInvoiceProblem(cats: InvoiceCategories, cur: { payable: number; category: string }, next: { payable: number; category: string }): string | null {
+  if (linkableInvoice(cats, next)) return null;
+  if (next.category !== cur.category && !linkableInvoice(cats, { payable: 1, category: next.category })) return `${categoryName(cats, next.category)} faturası kafenin mal alışına girmez`;
   if (next.payable !== cur.payable && !(next.payable > 0)) return "Ödenecek 0 ya da eksi olursa fatura iade sayılır";
   return null;
 }
@@ -108,11 +109,11 @@ const inWindow = (debtDate: string, invoiceDate: string) => invoiceDate >= addDa
  *   aranmaz, hepsi alınır)
  * - Zayıf: açık (ödenmemiş) faturanın penceresinde güçlü adayı olmayan bağsız bir "Faturası gelecek" borcu var
  */
-export function linkCandidates(debts: readonly CariDebt[], invoices: readonly CandidateInvoice[]): { strong: LinkCandidate[]; weak: LinkCandidate[] } {
+export function linkCandidates(cats: InvoiceCategories, debts: readonly CariDebt[], invoices: readonly CandidateInvoice[]): { strong: LinkCandidate[]; weak: LinkCandidate[] } {
   const linked = new Set(debts.map((d) => d.invoiceId).filter((x): x is number => x !== null));
   const open = debts.filter((d) => d.invoiceId === null && (d.costMode === "fatura" || d.costMode === "gider" || d.costMode === "mevcut"));
   const wins = invoices
-    .filter((inv) => linkableInvoice(inv) && !linked.has(inv.id))
+    .filter((inv) => linkableInvoice(cats, inv) && !linked.has(inv.id))
     .map((inv) => ({
       inv,
       tol: linkTolerance(inv.payable),

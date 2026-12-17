@@ -1150,7 +1150,7 @@ Not touched: `src/lib/calc/*` (engine, insights, price-impact), `src/server/data
     hint explains it, and the owner closes the order. Owner question 4.
 19. **Wrong link factor** (koli vs adet): quantities look ×12; `ratioHint` says so. Pricing's hold may also fire on the
     price. Fixing the link reruns the matcher (§6.1 hooks) and the check updates.
-20. **Invoice deleted or moved to Karaoke box / Alp Koç**:
+20. **Invoice deleted or moved to Karaoke box / partner's account (ortak hesabı)**:
     - Deleted: the FK sets `invoiceId` to null, and the next run clears `check` and searches again.
     - Moved: the category filter drops it, so the matcher clears the link unless `manualMatch` is set.
     - Implement: in step 5, an order whose invoice is no longer a valid candidate and `!manualMatch` gets

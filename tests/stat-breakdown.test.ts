@@ -17,8 +17,9 @@ import { prepareBreakdown, shareLabel, withRemainder, type BreakdownGroup } from
 import { createModel, monthOfDate, yearMonths } from "../src/lib/calc/engine";
 import { unpaidSummary } from "../src/lib/calc/insights";
 import type { Dataset } from "../src/lib/calc/types";
-import { COMMISSION_CATEGORY, SEPARATE_CATEGORIES } from "../src/lib/constants";
+import { COMMISSION_CATEGORY } from "../src/lib/constants";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { SEED_CATEGORIES, SEPARATE_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const data: SeedData = JSON.parse(readFileSync(join(__dirname, "..", "tests/fixtures/baslangic/veri.json"), "utf8"));
 const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
@@ -187,7 +188,7 @@ test("Faturalar: kategori dökümü; kafe dışı ayrı; ay kartları ve ödenme
   const model = createModel(base);
   const invoices: InvoiceRow[] = base.invoices.map((i) => ({ ...i, outstanding: i.outstanding ?? null }));
   const months = [...new Set(invoices.map((i) => monthOfDate(i.date)))].sort();
-  const b = invoiceBreakdowns(invoices, months, href);
+  const b = invoiceBreakdowns(SEED_CATEGORIES, invoices, months, href);
   const net = (xs: InvoiceRow[]) => sum(xs.map((i) => i.amount - i.discount));
   close(groupsSum(b.all), net(invoices.filter((i) => !SEPARATE_CATEGORIES.includes(i.category))));
   assert.ok(b.all[1].apart && b.all[1].rows.every((r) => SEPARATE_CATEGORIES.includes(r.label)));
@@ -213,7 +214,7 @@ test("Faturalar: tedarikçi notu ayrı tedarikçi sayılmaz; satır listede süz
     note: null,
     outstanding: null,
   });
-  const b = invoiceBreakdowns([inv(1, "Kaldi", 100), inv(2, "Kaldi (ödenmedi)", 50, true)], ["2026-10"], href);
+  const b = invoiceBreakdowns(SEED_CATEGORIES, [inv(1, "Kaldi", 100), inv(2, "Kaldi (ödenmedi)", 50, true)], ["2026-10"], href);
   const rows = b.goods["2026-10"].find((g) => g.key === "Hammadde & İçecek")!.rows;
   assert.deepEqual(
     rows.map((r) => [r.label, r.amount, r.sub]),

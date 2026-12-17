@@ -1,13 +1,13 @@
 import "server-only";
 
-import { and, count, eq, notInArray } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
-import { SEPARATE_CATEGORIES } from "@/lib/constants";
 import { invoiceInScope } from "@/lib/invoice-branch";
 import { bulkUnit, supplierPriceRows, type PriceLine, type SupplierPricesResponse } from "@/lib/supplier-prices";
 import { sharedShownFor } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
+import { cafeCategory } from "@/server/invoice-category-where";
 
 import { loadSupplierLedger } from "./suppliers";
 
@@ -54,7 +54,7 @@ export async function loadSupplierPrices(ingredientId: number, today: string, sc
       .from(s.parasutBillLines)
       .innerJoin(s.parasutProductLinks, eq(s.parasutProductLinks.productKey, s.parasutBillLines.productKey))
       .innerJoin(s.invoices, eq(s.invoices.id, s.parasutBillLines.invoiceId))
-      .where(and(eq(s.parasutProductLinks.ingredientId, ingredientId), notInArray(s.invoices.category, SEPARATE_CATEGORIES))),
+      .where(and(eq(s.parasutProductLinks.ingredientId, ingredientId), cafeCategory(s.invoices.category))),
     loadSupplierLedger(),
   ]);
   if (!ing) return null;

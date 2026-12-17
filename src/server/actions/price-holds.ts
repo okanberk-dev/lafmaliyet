@@ -1,16 +1,16 @@
 "use server";
 
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { SEPARATE_CATEGORIES } from "@/lib/constants";
 import { dateTR } from "@/lib/format";
 import { linkChange } from "@/lib/price-hold";
 import { bulkPrice } from "@/lib/supplier-prices";
 import { requireAdmin } from "@/server/auth/dal";
 import { newerPriceInvoice, supersedeHolds } from "@/server/data/price-holds";
 import { getDb, schema as s } from "@/server/db";
+import { cafeCategory } from "@/server/invoice-category-where";
 import { recomputePurchaseQuantities } from "@/server/parasut/sync";
 
 import { logActivity } from "./log";
@@ -66,7 +66,7 @@ export async function approvePriceHold(id: number) {
         .select({ id: s.parasutBillLines.id })
         .from(s.parasutBillLines)
         .innerJoin(s.invoices, eq(s.invoices.id, s.parasutBillLines.invoiceId))
-        .where(and(eq(s.parasutBillLines.invoiceId, hold.invoiceId), eq(s.parasutBillLines.productKey, hold.productKey), notInArray(s.invoices.category, SEPARATE_CATEGORIES)))
+        .where(and(eq(s.parasutBillLines.invoiceId, hold.invoiceId), eq(s.parasutBillLines.productKey, hold.productKey), cafeCategory(s.invoices.category)))
         .limit(1),
       // Eşitleme daha yeni faturayı değerlendirince bekleyen öneriyi zaten geçersiz sayar; arada kalan öneride (yarıda
       // kalan eşitleme, aynı anda okunan kalemler) eski faturanın fiyatı yenisinin üstüne yazılmasın

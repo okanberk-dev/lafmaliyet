@@ -988,6 +988,13 @@
       "when": 1797524052352,
       "tag": "0140_asil_parola_kurtarma",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1797528345738,
+      "tag": "0141_fatura_kategorileri",
+      "breakpoints": true
     }
   ]
 }

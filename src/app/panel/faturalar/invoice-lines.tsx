@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Notice } from "@/components/ui/notice";
-import { SEPARATE_CATEGORIES } from "@/lib/constants";
 import { num, tl2 } from "@/lib/format";
+import { categoryName, isSeparateCategory, type InvoiceCategories } from "@/lib/invoice-categories";
 import { isLinkableCategory } from "@/lib/invoice-linking";
 import { ingredientPriceOf, linesTotal, netUnitPrice, type InvoiceLinesResponse } from "@/lib/invoice-lines";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,7 @@ type State = { status: "loading" } | { status: "error"; message: string } | { st
  * `category` faturanın kayıtlı kategorisidir (liste de kayıtlı kategoriye göre süzülür; formda seçilen değil).
  * Bağlı hammadde Hammaddeler'deki aramasına, bağlı olmayan kalem Paraşüt'teki bekleyen satırına bağlanır.
  */
-export function InvoiceLines({ invoiceId, invoiceNet, category }: { invoiceId: number; invoiceNet: number; category: string }) {
+export function InvoiceLines({ invoiceId, invoiceNet, categories, category }: { invoiceId: number; invoiceNet: number; categories: InvoiceCategories; category: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [open, setOpen] = useState(false);
 
@@ -49,8 +49,8 @@ export function InvoiceLines({ invoiceId, invoiceNet, category }: { invoiceId: n
   const shown = open ? lines : lines.slice(0, FIRST);
   const sum = linesTotal(lines, invoiceNet);
   const linked = lines.filter((l) => l.ingredient).length;
-  const linkable = isLinkableCategory(category);
-  const separate = SEPARATE_CATEGORIES.includes(category);
+  const linkable = isLinkableCategory(categories, category);
+  const separate = isSeparateCategory(categories, category);
 
   return (
     <section className="rounded-2xl bg-panel p-4 sm:col-span-2" aria-labelledby={`lines-${invoiceId}`}>
@@ -69,7 +69,7 @@ export function InvoiceLines({ invoiceId, invoiceNet, category }: { invoiceId: n
       {state.status === "ok" && lines.length && (separate || !linkable) ? (
         <p className="mt-1 text-xs text-pretty text-ink-mute">
           {separate
-            ? `Kafe dışı fatura (${category}): kalemleri hammaddelerin alınan miktarına ve fiyatına girmez.`
+            ? `Kafe dışı fatura (${categoryName(categories, category)}): kalemleri hammaddelerin alınan miktarına ve fiyatına girmez.`
             : "Bu kategorideki kalemler hammaddeye bağlama listesine girmez. Mal alışıysa kategoriyi değiştirip kaydedin."}
         </p>
       ) : null}

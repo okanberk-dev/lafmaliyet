@@ -23,13 +23,13 @@ import type { InvoiceRow } from "../src/app/panel/faturalar/rules";
 import { supplierMatchKey } from "../src/app/panel/faturalar/rules";
 import { createModel, monthOfDate } from "../src/lib/calc/engine";
 import type { Dataset, ExpenseCategory, Invoice } from "../src/lib/calc/types";
-import { INVOICE_CATEGORIES } from "../src/lib/constants";
 import { invoiceInScope } from "../src/lib/invoice-branch";
 import { stockOnlyCategory } from "../src/lib/invoice-linking";
 import { lineTarget, splitLinesFor, SUPPLIES_CATEGORY } from "../src/lib/invoice-split";
 import { monthNumbers, numberChanges, oldRuleDataset } from "../src/lib/invoice-split-compare";
 import { notIngredientOf, type IgnoredProduct, type IgnoredSupplier } from "../src/lib/product-ignore";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { INVOICE_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
@@ -53,7 +53,7 @@ function bill(id: number, date: string, supplier: string, category: string, amou
     const not = isLinked ? null : notIngredientOf({ productKey: key, supplierKey: supplierMatchKey(supplier) }, products, suppliers);
     return { net, to: lineTarget({ linked: isLinked, reason: not?.reason ?? null }) };
   });
-  const split = splitLinesFor(category, targets);
+  const split = splitLinesFor(SEED_CATEGORIES, category, targets);
   const net = amount - discount;
   return {
     id,
@@ -183,7 +183,7 @@ test("Faturalar: ayın mal alımı dökümü kalem kalem, kartın rakamını tut
   const model = createModel(whole);
   const invoices: InvoiceRow[] = all.map((i) => ({ ...i, outstanding: null }));
   const href = (f: Record<string, string | undefined>) => JSON.stringify(f);
-  const b = invoiceBreakdowns(invoices, MONTHS, href);
+  const b = invoiceBreakdowns(SEED_CATEGORIES, invoices, MONTHS, href);
   const sumOf = (m: string) => b.goods[m].flatMap((g) => g.rows).reduce((a, r) => a + r.amount, 0);
   for (const m of MONTHS) assert.ok(Math.abs(sumOf(m) - model.goodsPurchases(m)) < 0.01, `${m}: döküm ${sumOf(m)} ≠ kart ${model.goodsPurchases(m)}`);
   const sep = b.goods["2026-09"].find((g) => g.key === "kalem");

@@ -44,6 +44,12 @@ export function categoriesSummary(categories: { count: number }[]): string {
   return `${num(categories.length)} kategori · ${num(products)} ürün`;
 }
 
+/** Fatura kategorileri: kaç aktif, kaç pasif kategori */
+export function invoiceCategoriesSummary(categories: { active: boolean }[]): string {
+  const passive = categories.filter((c) => !c.active).length;
+  return `${num(categories.length - passive)} kategori${passive ? ` · ${num(passive)} pasif` : ""}`;
+}
+
 /** İşlem geçmişi: son işlemin günü, saati ve kişisi */
 export function logSummary(entries: { dayLabel: string; time: string; userName: string | null }[]): string {
   const last = entries[0];

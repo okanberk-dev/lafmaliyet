@@ -5,7 +5,7 @@
 import { createModel, shiftMonth, type Model, type ProductStatus } from "@/lib/calc/engine";
 import { latestSalesMonth, onlineCoverFor, referenceSalesMonth, requiredDailyRevenue } from "@/lib/calc/insights";
 import type { Dataset, Settings } from "@/lib/calc/types";
-import { COMMISSION_CATEGORY, GOODS_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
+import { datasetCategories, isMappableCategory } from "@/lib/invoice-categories";
 import { invoiceParts } from "@/lib/invoice-split";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 
@@ -39,6 +39,7 @@ export type ImpactData = Pick<
   | "expenseCategories"
   | "expenseEntries"
   | "invoices"
+  | "invoiceCategories"
 >;
 
 export function impactData(model: Model): ImpactData {
@@ -50,10 +51,11 @@ export function impactData(model: Model): ImpactData {
   const cover = onlineCoverFor(model, ref)?.month;
   // Başabaşın her ay girilen harcamaları (monthlyExpensePlan: geçen aydan bu aya) ve bağlı fatura kategorileri
   const from = shiftMonth(cur, -1);
+  const invoiceCategories = datasetCategories(ds);
   const linked = new Set(
     (ds.expenseCategories ?? [])
       .map((c) => c.invoiceCategory)
-      .filter((c): c is string => Boolean(c) && !GOODS_CATEGORIES.includes(c!) && c !== COMMISSION_CATEGORY && !SEPARATE_CATEGORIES.includes(c!)),
+      .filter((c): c is string => Boolean(c) && isMappableCategory(invoiceCategories, c!)),
   );
   return {
     settings: ds.settings,
@@ -83,12 +85,14 @@ export function impactData(model: Model): ImpactData {
     fixedExpenseVersions: ds.fixedExpenseVersions,
     currentMonth: cur,
     expenseCategories: ds.expenseCategories ?? [],
+    // Kategorilerin rolü (mal, kafe dışı…): motor faturayı ona göre böler
+    ...(ds.invoiceCategories ? { invoiceCategories: ds.invoiceCategories } : {}),
     expenseEntries: (ds.expenseEntries ?? []).filter((e) => e.date.slice(0, 7) >= from).map((e) => ({ ...e, description: null, note: null })),
     // Mal, komisyon ve kafe dışı faturalar harcamaya bağlanamaz (motor da saymaz); yalnız bağlı kategorilere payı düşenler.
     // Kalem kalem (src/lib/invoice-split.ts): mal faturasının "Sarf" denmiş kalemi de bağlı kategoriye düşer, bağlı
     // kategorideki faturanın hammadde kalemi düşmez; kalemler de gider (motor payı onlarla böler)
     invoices: ds.invoices
-      .filter((i) => i.date.slice(0, 7) >= from && [...invoiceParts(i).keys()].some((k) => linked.has(k)))
+      .filter((i) => i.date.slice(0, 7) >= from && [...invoiceParts(invoiceCategories, i).keys()].some((k) => linked.has(k)))
       .map((i) => ({
         id: i.id,
         date: i.date,

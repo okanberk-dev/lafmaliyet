@@ -24,15 +24,14 @@ Kaynak metnine bakan testler (`assert.match(src, /…/)`) yeni işlerde davranı
 
 ### P6. Excel'den kalan sabit listeler ekrandan düzenlenebilsin (orta)
 
-KALANLAR §0'da üç dilim: DP5 fatura kategorileri, DP6 hammadde kategorileri ve sayım grupları, DP7 sabit giderin grubu
-ve stopajı.
+KALANLAR §0'da üç dilim: DP5 fatura kategorileri (**yapıldı**, 0.102.0: `invoice_categories`, Ayarlar › Fatura
+kategorileri; docs/PARASUT.md › 4a), DP6 hammadde kategorileri ve sayım grupları, DP7 sabit giderin grubu ve stopajı.
 
-Fatura kategorileri (mal / kafe dışı / demirbaş… rolüyle), hammadde kategorileri ve sayım grupları `src/lib/constants.ts`'te
-sabit (eski tablonun sütunları). `invoice_categories` gibi tablolar + Ayarlar'da düzenleme; mevcut değerler göçle tohumlanır.
+Hammadde kategorileri ve sayım grupları `src/lib/constants.ts`'te sabit (eski tablonun sütunları): fatura kategorilerindeki gibi
+tablo + Ayarlar'da düzenleme, mevcut değerler göçle tohumlanır, kayıtlardaki değer değişmez.
 Sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalemin adından bulunuyor: kalem kartında seçilsin.
-Kafe dışı faturaların ortağın adını taşıyan kategorisi (koddaki sabit liste, `SEPARATE_CATEGORIES`, belgeler ve testler) bir
-kişi adıdır: kategoriler tabloya taşınınca kod ve belgeler adı değil rolü ("ortak hesabı", kafe dışı) kullansın; ad yalnız
-veritabanında, sahibin yazdığı kategori adı olarak kalsın (P2 denetimi, 26 Kasım).
+Kafe dışı faturaların ortağın adını taşıyan kategorisi artık rolüyle ("ortak hesabı") tanınır; ad yalnız veritabanında ve göç
+0141'in tohumunda (P2 denetimi, 26 Kasım; DP5).
 
 ### P8. Fotoğraf okuma doğruluğu (orta)
 

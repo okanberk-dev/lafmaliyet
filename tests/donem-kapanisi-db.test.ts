@@ -17,8 +17,8 @@ import postgres from "postgres";
 
 import { currentMonthTR, shiftMonth } from "../src/lib/calc/engine";
 import { businessDate } from "../src/lib/cash-report";
-import { GOODS_CATEGORIES } from "../src/lib/constants";
 import * as s from "../src/server/db/schema";
+import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const SERVER_URL = process.env.DONEM_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_donem_${process.pid}`;

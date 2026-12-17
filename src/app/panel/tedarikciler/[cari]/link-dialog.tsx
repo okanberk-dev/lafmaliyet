@@ -14,8 +14,8 @@ import { debtLabel, invoiceLabel, type CostMode } from "@/lib/cari/account";
 import { round2 } from "@/lib/cari/balance";
 import { LINK_WINDOW } from "@/lib/cari/match";
 import { linkPreview, type MonthEffect } from "@/lib/cari/months";
-import { GOODS_CATEGORIES } from "@/lib/constants";
 import { dateTR, tl } from "@/lib/format";
+import { isGoodsCategory, type InvoiceCategories } from "@/lib/invoice-categories";
 import { addDays } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { linkDebtsToInvoice, unlinkDebts } from "@/server/actions/cari";
@@ -57,6 +57,7 @@ export function LinkDialog({
   invoices,
   expenses,
   countedCategories,
+  invoiceCategories,
   preselect,
   onClose,
 }: {
@@ -71,6 +72,7 @@ export function LinkDialog({
   expenses: Record<number, { date: string; amount: number; categoryName: string }>;
   /** Gelir-gider'de bir harcama kalemine bağlı (mal dışı) fatura kategorileri: ötekiler kafenin giderinde sayılmaz */
   countedCategories: readonly string[];
+  invoiceCategories: InvoiceCategories;
   preselect: { debtIds: number[]; invoiceId: number | null };
   onClose: () => void;
 }) {
@@ -110,7 +112,7 @@ export function LinkDialog({
             date: invoice.date,
             net,
             payable: invoice.payable,
-            goods: GOODS_CATEGORIES.includes(invoice.category),
+            goods: isGoodsCategory(invoiceCategories, invoice.category),
             counted: countedCategories.includes(invoice.category),
           },
           debtTotal,

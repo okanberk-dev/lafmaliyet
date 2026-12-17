@@ -3,6 +3,7 @@
 // hem sunucuda hem tarayıcıda (canlı hesap) kullanılabilir.
 
 import type { InvoiceSource } from "../import-labels";
+import type { InvoiceCategories } from "../invoice-categories";
 import type { PayrollSettings } from "../bordro/settings";
 import type { SettingVersion } from "../month-settings";
 import type { SiteSalesMonth } from "../site-sales/schema";
@@ -661,6 +662,8 @@ export interface Dataset {
   months: Month[];
   salesLines: SalesLine[];
   invoices: Invoice[];
+  /** Fatura kategorileri (tablodan; src/lib/invoice-categories.ts). Yoksa yerleşik liste (motorun saf kullanımı) */
+  invoiceCategories?: InvoiceCategories;
   staff: Staff[];
   /** Maaş değişiklikleri (yoksa her ay taban değer) */
   staffVersions?: StaffVersion[];

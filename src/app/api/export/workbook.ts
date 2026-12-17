@@ -18,8 +18,9 @@ import { consistency, COST_INCOMPLETE_TEXT, dashboard, missingRevenueText, openB
 import type { FixedPeriod, MonthField, MonthRange } from "../../../lib/calc/types";
 import { MONTH_FIELDS } from "../../../lib/cash-month";
 import { businessDate } from "../../../lib/cash-report";
+import { categoryName, datasetCategories, isGoodsCategory, isSeparateCategory, reportCategories } from "../../../lib/invoice-categories";
 import { goodsPart } from "../../../lib/invoice-split";
-import { FIXED_PERIODS, FIXED_SECTIONS, GOODS_CATEGORIES, INVOICE_CATEGORIES, MONTH_NAMES, SEPARATE_CATEGORIES } from "../../../lib/constants";
+import { FIXED_PERIODS, FIXED_SECTIONS, MONTH_NAMES } from "../../../lib/constants";
 import { dateTimeTR, dateTR, monthLabel, num, pct, tl } from "../../../lib/format";
 import { purchaseVat, purchaseWithheld, roundedPurchaseVat } from "../../../lib/kdv";
 import { invoiceSourceLabel } from "../../../lib/import-labels";
@@ -1361,13 +1362,6 @@ function addCari(wb: ExcelJS.Workbook, rows: readonly CariExportRow[], scopeNote
   totalRow(ws, tot);
 }
 
-/** Fatura özetinde gösterilen kategoriler: hepsi (boş olanlar da), sonra listede olmayanlar */
-export function invoiceCategories(invoices: { category: string }[]): string[] {
-  const out = [...INVOICE_CATEGORIES];
-  for (const i of invoices) if (!out.includes(i.category)) out.push(i.category);
-  return out;
-}
-
 /**
  * "Faturalar" ve "Aylık Alımlar" sekmeleri. `branchFile`: şube dosyası (`?sube=`): sütunlar, satır satır tutarlar ve
  * TOPLAM (KDV, tevkifat, tedarikçiye ödenen KDV dahil) Tümü dosyasındaki gibi, dosyanın faturalarından; TOPLAM'ın altında
@@ -1375,6 +1369,9 @@ export function invoiceCategories(invoices: { category: string }[]): string[] {
  */
 function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<number, number | null>, branchNames?: ReadonlyMap<string, string>, branchFile = false) {
   const invoices = model.ds.invoices;
+  // Kategorilerin adı, sırası ve rolü Ayarlar › Fatura kategorileri'nden
+  const invoiceCats = datasetCategories(model.ds);
+  const nameOf = (c: string) => categoryName(invoiceCats, c);
   const ws = addSheet(
     wb,
     "Faturalar",
@@ -1433,7 +1430,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       s: inv.supplier,
       de: inv.description,
       no: inv.invoiceNo,
-      c: inv.category,
+      c: nameOf(inv.category),
       a: inv.amount,
       i: inv.discount,
       n: { formula: `F${r}-G${r}`, result: ayKurus(tek, net) },
@@ -1491,7 +1488,9 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
 
   // "Aylara göre net alımlar": ayrı sekmede, süzgeç satırları gizlemesin diye
   const months = [...new Set(invoices.map((i) => monthOfDate(i.date)))].sort();
-  const cats = invoiceCategories(invoices);
+  // Aktif kategoriler (boş olanlar da), faturası olan pasifler, sonra listede olmayan eski değerler
+  const cats = reportCategories(invoiceCats, invoices.map((i) => i.category));
+  const goodsCats = cats.filter((c) => isGoodsCategory(invoiceCats, c));
   const al = addSheet(
     wb,
     "Aylık Alımlar",
@@ -1514,9 +1513,9 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
   const hasRows = invoices.length > 0;
   const rowOf = new Map<string, number>();
   const byCat = new Map<string, number[]>();
-  // Kafe dışı (karaoke box, Alp Koç) kategoriler TOPLAM'a girmez: TOPLAM ve mal maliyetinden sonra ayrı satırda
-  const cafeCats = cats.filter((c) => !SEPARATE_CATEGORIES.includes(c));
-  const separateCats = cats.filter((c) => SEPARATE_CATEGORIES.includes(c));
+  // Kafe dışı (karaoke box, ortak hesabı) kategoriler TOPLAM'a girmez: TOPLAM ve mal maliyetinden sonra ayrı satırda
+  const cafeCats = cats.filter((c) => !isSeparateCategory(invoiceCats, c));
+  const separateCats = cats.filter((c) => isSeparateCategory(invoiceCats, c));
   const addCategoryRow = (cat: string, label: string) => {
     const r = al.rowCount + 1;
     rowOf.set(cat, r);
@@ -1536,7 +1535,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       t: months.length ? { formula: `SUM(B${r}:${mCol(months.length - 1)}${r})`, result: satirToplami(vals) } : 0,
     });
   };
-  for (const cat of cafeCats) addCategoryRow(cat, cat);
+  for (const cat of cafeCats) addCategoryRow(cat, nameOf(cat));
   const firstCatRow = 2;
   const lastCatRow = al.rowCount;
   const colTotal = (j: number) => sum(cafeCats.map((cat) => byCat.get(cat)![j]));
@@ -1556,19 +1555,19 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       ? sumKurus([...model.pnlMonth(m).cells].filter(([k]) => k.startsWith("purchase:")).map(([, c]) => (typeof c.value === "number" ? c.value : 0)))
       : model.goodsPurchases(m),
   );
-  const shift = months.map((m, j) => ayHucresi(j, panelMal[j] - sum(GOODS_CATEGORIES.map((g) => byCat.get(g)?.[j] ?? 0))));
+  const shift = months.map((m, j) => ayHucresi(j, panelMal[j] - sum(goodsCats.map((g) => byCat.get(g)?.[j] ?? 0))));
   // İç denetim (EX1 PR 14): fark satırı yuvarlanmadan ÖNCE, ham tutarlarla. Ham fark = motorun mal alımı − mal
   // kategorilerinin faturalardaki net toplamı; beklenen = aynı faturaların kalem kalem sınıflandırmasının farkı
   // (invoice-split › goodsPart − mal kategorisindeki faturanın net tutarı). İkisi ayrılıyorsa motorla dosyanın fatura
   // kümesi ya da ay ataması tutmuyordur: Mal maliyeti hücresine not düşülür (bugünkü düzende tetiklenmez)
-  const goodsSet = new Set<string>(GOODS_CATEGORIES);
+  const goodsSet = new Set<string>(goodsCats);
   const rawGap = months.map(
     (m) =>
       model.goodsPurchases(m) -
       sum(invoices.filter((i) => goodsSet.has(i.category) && monthOfDate(i.date) === m).map(net)),
   );
   const expectedGap = months.map((m) =>
-    sum(invoices.filter((i) => monthOfDate(i.date) === m).map((i) => goodsPart(i) - (goodsSet.has(i.category) ? net(i) : 0))),
+    sum(invoices.filter((i) => monthOfDate(i.date) === m).map((i) => goodsPart(invoiceCats, i) - (goodsSet.has(i.category) ? net(i) : 0))),
   );
   if (shift.some((v) => Math.abs(v) >= 0.01)) {
     const r = al.rowCount + 1;
@@ -1586,10 +1585,10 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       if (Math.abs(rawGap[j]) >= 0.005) sr.getCell(m).note = `Ham fark ${tl(rawGap[j], 2)} (panelin mal alımı − mal kategorilerinin faturaları; kalem kalem sınıflandırmadan beklenen ${tl(expectedGap[j], 2)}).`;
     });
   }
-  const goodsRows = [...GOODS_CATEGORIES.map((g) => rowOf.get(g)!), rowOf.get("__kalem")!].filter(Boolean);
-  const goodsVal = (j: number) => sum(GOODS_CATEGORIES.map((g) => byCat.get(g)?.[j] ?? 0)) + (rowOf.has("__kalem") ? shift[j] : 0);
+  const goodsRows = [...goodsCats.map((g) => rowOf.get(g)!), rowOf.get("__kalem")!].filter(Boolean);
+  const goodsVal = (j: number) => sum(goodsCats.map((g) => byCat.get(g)?.[j] ?? 0)) + (rowOf.has("__kalem") ? shift[j] : 0);
   const gr = al.addRow({
-    c: `Mal maliyeti (${GOODS_CATEGORIES.join(" + ")})`,
+    c: `Mal maliyeti (${goodsCats.map(nameOf).join(" + ")})`,
     ...Object.fromEntries(months.map((m, j) => [m, { formula: goodsRows.map((r) => `${mCol(j)}${r}`).join("+"), result: ayHucresi(j, goodsVal(j)) }])),
     t: { formula: goodsRows.map((r) => `${tCol}${r}`).join("+"), result: satirToplami(months.map((_, j) => goodsVal(j))) },
   });
@@ -1601,7 +1600,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
     if (Math.abs(off) >= 0.01) gr.getCell(m).note = `İç denetim: panelin mal alımı ${tl(model.goodsPurchases(m), 2)}, faturalardan beklenen ${tl(model.goodsPurchases(m) - off, 2)}; ${tl(Math.abs(off), 2)} fark açıklanamıyor.`;
   });
   for (const cat of separateCats) {
-    const row = addCategoryRow(cat, `${cat} (kafe dışı, TOPLAM'a girmez)`);
+    const row = addCategoryRow(cat, `${nameOf(cat)} (kafe dışı, TOPLAM'a girmez)`);
     row.font = { italic: true, color: { argb: "FF6B21A8" } };
   }
 }

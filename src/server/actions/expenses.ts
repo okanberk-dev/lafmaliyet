@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { activeFromRange, currentMonthTR, fixedMonthly, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
-import { COMMISSION_CATEGORY, FIXED_ESTIMATE_DESCRIPTION, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
+import { FIXED_ESTIMATE_DESCRIPTION } from "@/lib/constants";
 import { ASILPOS_CARD_TEXT } from "@/lib/asilpos/card-expenses";
 import { EXPENSE_SHARED, zFormBranch } from "@/lib/branches";
 import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format";
@@ -15,10 +15,12 @@ import { requireAdmin } from "@/server/auth/dal";
 import { currentExpenseBranch, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
+import { categoryName, isKnownCategory, isMappableCategory } from "@/lib/invoice-categories";
 import { linkedUntil } from "@/lib/photo-rules";
 import { addDays, todayTR } from "@/lib/reminders";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
+import { readInvoiceCategories } from "@/server/invoice-categories";
 import { ayniParaKaydi, paraKaydiKilidi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 import { assertNotHeld } from "@/server/staff-requests/core";
@@ -324,9 +326,6 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
 
 // ---------------------------------------------------------------- Kategoriler
 
-/** Harcama kategorisine bağlanabilecek fatura kategorileri: mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır */
-const MAPPABLE_INVOICE_CATEGORIES = INVOICE_CATEGORIES.filter((c) => !GOODS_CATEGORIES.includes(c) && c !== COMMISSION_CATEGORY && !SEPARATE_CATEGORIES.includes(c));
-
 const categorySchema = z.object({
   id: z.number().int().positive().nullable(),
   name: zText("Kategori adı", 60),
@@ -350,15 +349,17 @@ export async function saveExpenseCategory(input: z.input<typeof categorySchema>)
   return attempt(async () => {
     const me = await requireAdmin();
     const { id, ...data } = categorySchema.parse(input);
-    if (data.invoiceCategory && !MAPPABLE_INVOICE_CATEGORIES.includes(data.invoiceCategory)) {
-      throw new UserError(`"${data.invoiceCategory}" faturaları zaten gelir-gidere giriyor ya da kafe dışı; harcamaya bağlanamaz`);
-    }
     const db = getDb();
+    const cats = await readInvoiceCategories(db);
+    // Mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır
+    if (data.invoiceCategory && !(isKnownCategory(cats, data.invoiceCategory) && isMappableCategory(cats, data.invoiceCategory))) {
+      throw new UserError(`"${categoryName(cats, data.invoiceCategory)}" faturaları zaten gelir-gidere giriyor ya da kafe dışı; harcamaya bağlanamaz`);
+    }
     const all = await db.select().from(s.expenseCategories);
     const dup = all.find((c) => c.id !== id && fold(c.name) === fold(data.name));
     if (dup) throw new UserError(`"${dup.name}" adında bir kategori zaten var`);
     const taken = data.invoiceCategory ? all.find((c) => c.id !== id && c.invoiceCategory === data.invoiceCategory) : null;
-    if (taken) throw new UserError(`"${data.invoiceCategory}" faturaları zaten "${taken.name}" kategorisinde sayılıyor; iki kez sayılmasın`);
+    if (taken) throw new UserError(`"${categoryName(cats, data.invoiceCategory!)}" faturaları zaten "${taken.name}" kategorisinde sayılıyor; iki kez sayılmasın`);
     let savedId: number;
     if (id) {
       const [row] = await db.update(s.expenseCategories).set(data).where(eq(s.expenseCategories.id, id)).returning({ id: s.expenseCategories.id });

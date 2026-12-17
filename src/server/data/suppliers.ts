@@ -13,6 +13,7 @@ import { sharedShownFor } from "@/server/branch-scope";
 import { candidateOf, linkCandidates } from "@/lib/cari/match";
 import { DEFAULT_PARASUT_ACCOUNT, parasutKey } from "@/lib/parasut/accounts";
 import { getDb, schema as s } from "@/server/db";
+import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { loadNotifySettings } from "@/server/notify/settings";
 
 import { loadCardEntries } from "./cari-entries";
@@ -218,7 +219,7 @@ export type LedgerGroup = SupplierGroup<LedgerRow, SupplierCard> & {
  * kipinde işletme geneli faturalar `invoices`'ta ve bakiyede yok, `shared` tutarsız (`hidden` sayısı), `sharedHidden` toplam sayı (öteki kiplerde null)
  */
 export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts: { keepAll?: boolean; shared?: boolean } = {}) {
-  const [cards, invoices, notify, entries] = await Promise.all([loadSupplierCards(), loadLedgerInvoices(), loadNotifySettings(), loadCardEntries()]);
+  const [cards, invoices, notify, entries, cats] = await Promise.all([loadSupplierCards(), loadLedgerInvoices(), loadNotifySettings(), loadCardEntries(), loadInvoiceCategories(getDb())]);
   const today = todayTR();
   const single = scope === ALL_BRANCHES ? null : scope;
   // İşletme geneli kayıtlar (işletme geneli fatura, faturasız borç, hesaptaki para) şube kipinde yalnız İşletme geneli kayıtlar
@@ -235,6 +236,7 @@ export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts
       g.card && mine?.debts.some((d) => d.invoiceId === null)
         ? new Set(
             linkCandidates(
+              cats,
               [...mine.debts, ...entries.debts.filter((d) => d.invoiceId !== null && d.supplierId !== g.card!.id)],
               g.invoices.map(candidateOf),
             ).strong.map((c) => c.invoiceId),
@@ -265,8 +267,9 @@ export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts
       },
     ];
   });
-  // `sharedHidden`: "Yalnız not" kipinde işletme geneli kayıtların toplam sayısı; öteki kiplerde null
-  return { today, termDays: notify.invoiceTermDays, groups, scope, sharedHidden: single && !sharedOn ? sharedHidden : null };
+  // `sharedHidden`: "Yalnız not" kipinde işletme geneli kayıtların toplam sayısı; öteki kiplerde null. `invoiceCategories`:
+  // faturanın kategorisinin ekrandaki adı (bağlantının tedarikci_ozeti'si)
+  return { today, termDays: notify.invoiceTermDays, groups, scope, invoiceCategories: cats, sharedHidden: single && !sharedOn ? sharedHidden : null };
 }
 
 /** Kartın kayıtları ve onlara (ya da onlardan) yazılan dağıtımlar */

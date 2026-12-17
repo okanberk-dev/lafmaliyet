@@ -33,6 +33,7 @@ import {
 import { trackingBase, type CariMethod } from "../src/lib/cari/balance";
 import { linkCandidates } from "../src/lib/cari/match";
 import { statementRows } from "../src/lib/cari/statement";
+import { SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -167,7 +168,7 @@ test("Sütaş örneği: her adımın Kalan borcu, kapanan faturalar, Ekim'de öd
   l.invoices.push({ id: 4, date: "2026-10-28", invoiceNo: "SUT149", category: "Hammadde & İçecek", payable: 1250, unpaid: true, outstanding: 1250, ledgerBase: 0, allocated: 0, paidByLedger: false });
   assert.equal(balanceOf(l), 1150.5);
   assert.deepEqual(
-    linkCandidates(l.debts, l.invoices).strong.map((c) => [c.invoiceId, c.debtIds]),
+    linkCandidates(SEED_CATEGORIES, l.debts, l.invoices).strong.map((c) => [c.invoiceId, c.debtIds]),
     [[4, [101]]],
   );
   // 7. Bağla: B1 → SUT149; B1'e sayılan 1.250 faturaya geçer, SUT149 defterle kapanır (24.10, nakit)

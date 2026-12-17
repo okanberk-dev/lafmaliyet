@@ -11,7 +11,8 @@ import { fixedMonthly } from "@/lib/calc/engine";
 import { yearTrend } from "@/lib/calc/insights";
 import { paidFixedRatesOf } from "@/lib/cash-plan";
 import { countedRecords, monthLastDay } from "@/lib/closed-period";
-import { fixedVatRate, SEPARATE_CATEGORIES } from "@/lib/constants";
+import { fixedVatRate } from "@/lib/constants";
+import { datasetCategories, isSeparateCategory } from "@/lib/invoice-categories";
 import { purchaseWithheld, roundedPurchaseVat } from "@/lib/kdv";
 import { sumKurus } from "@/lib/money";
 import { addDays, shiftMonth, todayTR } from "@/lib/reminders";
@@ -111,7 +112,8 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
         .map((f) => fixedMonthly(f, st) * fixedVatRate(f)),
     );
   };
-  const faturalari = (m: string) => (model.invoicesByMonth.get(m) ?? []).filter((i) => !SEPARATE_CATEGORIES.includes(i.category));
+  const kategoriler = datasetCategories(model.ds);
+  const faturalari = (m: string) => (model.invoicesByMonth.get(m) ?? []).filter((i) => !isSeparateCategory(kategoriler, i.category));
   const kdvAylari: VergiGirdisi["kdvAylari"] = zincir.map((m) => {
     const st = model.settingsAt(m);
     const site = model.siteSales(m);

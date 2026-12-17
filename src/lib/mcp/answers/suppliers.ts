@@ -11,6 +11,7 @@ import { supplierHref, summarize, dueOf, methodLabel, payState, type LedgerInvoi
 import { openBalance } from "../../calc/insights";
 import { METHOD_LABEL, type CariMethod } from "../../cari/balance";
 import { dateTR } from "../../format";
+import { categoryName, datasetCategories, type InvoiceCategories } from "../../invoice-categories";
 import { checkRange, cleanName, foldName, money, nameMatches, num, panelUrl, r2 } from "./common";
 
 /** Tedarikçinin bu araca gereken alanları (kartın gizli alanları burada hiç yok) */
@@ -127,7 +128,7 @@ function inPeriod<I extends { date: string }>(invoices: readonly I[], from: stri
 }
 
 export function supplierSummary(
-  ledger: { today: string; groups: readonly LedgerGroupLike[] },
+  ledger: { today: string; groups: readonly LedgerGroupLike[]; invoiceCategories?: InvoiceCategories },
   input: { tedarikci?: string; baslangic: string; bitis: string; limit: number; siralama?: "fatura" | "borc" },
   ctx: { base: string },
 ): SupplierAnswer {
@@ -220,7 +221,7 @@ export function supplierSummary(
         return {
           tarih: i.date,
           no: i.invoiceNo ? cleanName(i.invoiceNo, 40) : null,
-          kategori: cleanName(i.category, 40),
+          kategori: cleanName(categoryName(datasetCategories(ledger), i.category), 40),
           tutarKdvDahil: r2(i.payable),
           durum: STATE[payState(i)],
           odemeTarihi: i.paidAt?.slice(0, 10) ?? null,

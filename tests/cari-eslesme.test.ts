@@ -20,39 +20,40 @@ import {
   type ExpenseLite,
   type KasaLine,
 } from "../src/lib/cari/match";
+import { PARTNER_CATEGORY, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const debt = (p: Partial<CariDebt> & { id: number; date: string; amount: number }): CariDebt => ({ description: null, costMode: "fatura", dueDate: null, invoiceId: null, ...p });
 const inv = (id: number, date: string, payable: number, category = "Hammadde & İçecek") => ({ id, date, payable, category });
 
 test("fatura adayı: güçlü tek borç (±max(1 ₺, %2)), n → 1 toplam, zayıf", () => {
   const debts = [debt({ id: 1, date: "2026-10-20", amount: 1250 })];
-  assert.deepEqual(linkCandidates(debts, [inv(10, "2026-10-28", 1250)]).strong, [{ invoiceId: 10, debtIds: [1], diff: 0 }]);
-  assert.deepEqual(linkCandidates(debts, [inv(10, "2026-10-28", 1274)]).strong, [{ invoiceId: 10, debtIds: [1], diff: 24 }], "%2 içinde");
-  const weak = linkCandidates(debts, [inv(10, "2026-10-28", 1280)]);
+  assert.deepEqual(linkCandidates(SEED_CATEGORIES, debts, [inv(10, "2026-10-28", 1250)]).strong, [{ invoiceId: 10, debtIds: [1], diff: 0 }]);
+  assert.deepEqual(linkCandidates(SEED_CATEGORIES, debts, [inv(10, "2026-10-28", 1274)]).strong, [{ invoiceId: 10, debtIds: [1], diff: 24 }], "%2 içinde");
+  const weak = linkCandidates(SEED_CATEGORIES, debts, [inv(10, "2026-10-28", 1280)]);
   assert.deepEqual(weak.strong, []);
   assert.deepEqual(weak.weak, [{ invoiceId: 10, debtIds: [1], diff: 30 }]);
-  assert.equal(linkCandidates([debt({ id: 1, date: "2026-10-20", amount: 30 })], [inv(10, "2026-10-28", 31)]).strong.length, 1, "küçük tutarda 1 ₺");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [debt({ id: 1, date: "2026-10-20", amount: 30 })], [inv(10, "2026-10-28", 31)]).strong.length, 1, "küçük tutarda 1 ₺");
   // Haftalık irsaliye, aylık fatura: penceredeki bütün borçların toplamı
   const weekly = [debt({ id: 1, date: "2026-10-01", amount: 1000 }), debt({ id: 2, date: "2026-10-08", amount: 1200, costMode: "gider" }), debt({ id: 3, date: "2026-10-15", amount: 800, costMode: "mevcut" })];
-  assert.deepEqual(linkCandidates(weekly, [inv(10, "2026-10-31", 3010)]).strong, [{ invoiceId: 10, debtIds: [1, 2, 3], diff: 10 }]);
+  assert.deepEqual(linkCandidates(SEED_CATEGORIES, weekly, [inv(10, "2026-10-31", 3010)]).strong, [{ invoiceId: 10, debtIds: [1, 2, 3], diff: 10 }]);
 });
 
 test("fatura adayı: pencere (7 gün önce, 45 gün sonra), devir, bağlı, iade, komisyon ve Ayrı alım", () => {
   const d = debt({ id: 1, date: "2026-10-20", amount: 500 });
-  assert.equal(linkCandidates([d], [inv(10, "2026-10-13", 500)]).strong.length, 1, "7 gün önce");
-  assert.equal(linkCandidates([d], [inv(10, "2026-10-12", 500)]).strong.length, 0, "8 gün önce");
-  assert.equal(linkCandidates([d], [inv(10, "2026-12-04", 500)]).strong.length, 1, "45 gün sonra");
-  assert.equal(linkCandidates([d], [inv(10, "2026-12-05", 500)]).strong.length, 0, "46 gün sonra");
-  assert.equal(linkCandidates([{ ...d, costMode: "devir" }], [inv(10, "2026-10-28", 500)]).strong.length, 0, "eski borç aday değil");
-  assert.equal(linkCandidates([{ ...d, invoiceId: 99 }], [inv(10, "2026-10-28", 500)]).strong.length, 0, "bağlı borç aday değil");
-  assert.equal(linkCandidates([d, debt({ id: 2, date: "2026-10-01", amount: 9, invoiceId: 10 })], [inv(10, "2026-10-28", 500)]).strong.length, 0, "borç bağlanmış fatura aday değil");
-  assert.equal(linkCandidates([d], [inv(10, "2026-10-28", -500)]).strong.length, 0, "iade");
-  assert.equal(linkCandidates([d], [inv(10, "2026-10-28", 500, "Komisyon")]).strong.length, 0, "komisyon");
-  assert.equal(linkCandidates([d], [inv(10, "2026-10-28", 500, "Karaoke box")]).strong.length, 0, "kafe dışı");
-  const dismissed = linkCandidates([{ ...d, dismissedInvoiceIds: [10] }], [inv(10, "2026-10-28", 500)]);
+  assert.equal(linkCandidates(SEED_CATEGORIES, [d], [inv(10, "2026-10-13", 500)]).strong.length, 1, "7 gün önce");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [d], [inv(10, "2026-10-12", 500)]).strong.length, 0, "8 gün önce");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [d], [inv(10, "2026-12-04", 500)]).strong.length, 1, "45 gün sonra");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [d], [inv(10, "2026-12-05", 500)]).strong.length, 0, "46 gün sonra");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [{ ...d, costMode: "devir" }], [inv(10, "2026-10-28", 500)]).strong.length, 0, "eski borç aday değil");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [{ ...d, invoiceId: 99 }], [inv(10, "2026-10-28", 500)]).strong.length, 0, "bağlı borç aday değil");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [d, debt({ id: 2, date: "2026-10-01", amount: 9, invoiceId: 10 })], [inv(10, "2026-10-28", 500)]).strong.length, 0, "borç bağlanmış fatura aday değil");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [d], [inv(10, "2026-10-28", -500)]).strong.length, 0, "iade");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [d], [inv(10, "2026-10-28", 500, "Komisyon")]).strong.length, 0, "komisyon");
+  assert.equal(linkCandidates(SEED_CATEGORIES, [d], [inv(10, "2026-10-28", 500, "Karaoke box")]).strong.length, 0, "kafe dışı");
+  const dismissed = linkCandidates(SEED_CATEGORIES, [{ ...d, dismissedInvoiceIds: [10] }], [inv(10, "2026-10-28", 500)]);
   assert.deepEqual([dismissed.strong, dismissed.weak], [[], []], "Ayrı alım denmiş çift");
   // Gider yazılmış (fatura beklemeyen) borçta tutar tutmazsa zayıf aday da yok
-  assert.deepEqual(linkCandidates([{ ...d, costMode: "gider" }], [inv(10, "2026-10-28", 900)]).weak, []);
+  assert.deepEqual(linkCandidates(SEED_CATEGORIES, [{ ...d, costMode: "gider" }], [inv(10, "2026-10-28", 900)]).weak, []);
 });
 
 const line = (p: Partial<KasaLine> & { id: number; date: string }): KasaLine => ({ kind: "teslim", store: "Sütaş", docType: "yok", amount: 900, ...p });
@@ -119,22 +120,22 @@ test("fatura adayı: bir alımın tek güçlü faturası (haftalık aynı tutarl
   // 20.10 süt 1.250; haftalık faturalar 28.10, 04.11, 11.11, 25.11 hep 1.250: yalnız gününe en yakını güçlü
   const d = debt({ id: 1, date: "2026-10-20", amount: 1250 });
   const weekly = [inv(149, "2026-10-28", 1250), inv(155, "2026-11-04", 1250), inv(161, "2026-11-11", 1250), inv(170, "2026-11-25", 1250)];
-  const r = linkCandidates([d], weekly);
+  const r = linkCandidates(SEED_CATEGORIES, [d], weekly);
   assert.deepEqual(r.strong, [{ invoiceId: 149, debtIds: [1], diff: 0 }]);
   assert.deepEqual(r.weak, [], "güçlü adayı olan alım başka faturanın zayıf adayı olmaz");
   // Eşit uzaklıkta önce sonra gelen fatura, sonra tutarı yakın olan
-  assert.deepEqual(linkCandidates([d], [inv(9, "2026-10-13", 1250), inv(10, "2026-10-27", 1250)]).strong.map((c) => c.invoiceId), [10]);
-  assert.deepEqual(linkCandidates([d], [inv(9, "2026-10-27", 1260), inv(10, "2026-10-27", 1250)]).strong.map((c) => c.invoiceId), [10]);
+  assert.deepEqual(linkCandidates(SEED_CATEGORIES, [d], [inv(9, "2026-10-13", 1250), inv(10, "2026-10-27", 1250)]).strong.map((c) => c.invoiceId), [10]);
+  assert.deepEqual(linkCandidates(SEED_CATEGORIES, [d], [inv(9, "2026-10-27", 1260), inv(10, "2026-10-27", 1250)]).strong.map((c) => c.invoiceId), [10]);
   // İki alım, iki fatura: her alım kendi faturasına
-  const two = linkCandidates([d, debt({ id: 2, date: "2026-11-03", amount: 1250 })], weekly);
+  const two = linkCandidates(SEED_CATEGORIES, [d, debt({ id: 2, date: "2026-11-03", amount: 1250 })], weekly);
   assert.deepEqual(two.strong.map((c) => [c.invoiceId, c.debtIds]), [[149, [1]], [155, [2]]]);
   // Toplam (b): başka faturanın güçlü adayı olan borç toplama girmez
-  const sum = linkCandidates([debt({ id: 1, date: "2026-10-01", amount: 500 }), debt({ id: 2, date: "2026-10-08", amount: 700 }), debt({ id: 3, date: "2026-10-15", amount: 500 })], [inv(20, "2026-10-03", 500), inv(21, "2026-10-31", 1200)]);
+  const sum = linkCandidates(SEED_CATEGORIES, [debt({ id: 1, date: "2026-10-01", amount: 500 }), debt({ id: 2, date: "2026-10-08", amount: 700 }), debt({ id: 3, date: "2026-10-15", amount: 500 })], [inv(20, "2026-10-03", 500), inv(21, "2026-10-31", 1200)]);
   assert.deepEqual(sum.strong.map((c) => [c.invoiceId, c.debtIds]), [[20, [1]], [21, [2, 3]]]);
   // Zayıf aday ödenmiş faturada çıkmaz
-  const paid = linkCandidates([d], [{ ...inv(140, "2026-10-18", 3000), open: false }, { ...inv(119, "2026-10-14", 7484.34), open: false }]);
+  const paid = linkCandidates(SEED_CATEGORIES, [d], [{ ...inv(140, "2026-10-18", 3000), open: false }, { ...inv(119, "2026-10-14", 7484.34), open: false }]);
   assert.deepEqual([paid.strong, paid.weak], [[], []]);
-  assert.deepEqual(linkCandidates([d], [{ ...inv(140, "2026-10-18", 3000), open: true }]).weak.map((c) => c.invoiceId), [140]);
+  assert.deepEqual(linkCandidates(SEED_CATEGORIES, [d], [{ ...inv(140, "2026-10-18", 3000), open: true }]).weak.map((c) => c.invoiceId), [140]);
 });
 
 test("Kasa satırı: Kime yönelme ekiyle ya da 'tedarikçiye (Sütaş)' biçiminde yazılsa da eşleşir", () => {
@@ -161,25 +162,25 @@ test("Genel bakış uyarısı: aday fatura sayısı değil alım sayısı", () =
 
 test("bağlı alımı olan faturanın yeni hâli (E-45): kafe dışı, komisyon, iade; yalnız değişen alan", () => {
   const cur = { payable: 600, category: "Hammadde & İçecek" };
-  assert.equal(linkedInvoiceProblem(cur, { payable: 600, category: "Tatlı & Hazır Ürün" }), null);
-  assert.equal(linkedInvoiceProblem(cur, { payable: 600, category: "Diğer" }), null, "linkableInvoice'ın izin verdiği kategori");
-  for (const c of ["Alp Koç", "Karaoke box", "Komisyon"]) assert.equal(linkedInvoiceProblem(cur, { payable: 600, category: c }), `${c} faturası kafenin mal alışına girmez`);
-  assert.match(linkedInvoiceProblem(cur, { payable: 0, category: cur.category }) ?? "", /iade/);
-  assert.match(linkedInvoiceProblem(cur, { payable: -50, category: cur.category }) ?? "", /iade/);
-  assert.equal(linkedInvoiceProblem(cur, { payable: 650, category: cur.category }), null);
+  assert.equal(linkedInvoiceProblem(SEED_CATEGORIES, cur, { payable: 600, category: "Tatlı & Hazır Ürün" }), null);
+  assert.equal(linkedInvoiceProblem(SEED_CATEGORIES, cur, { payable: 600, category: "Diğer" }), null, "linkableInvoice'ın izin verdiği kategori");
+  for (const c of [PARTNER_CATEGORY, "Karaoke box", "Komisyon"]) assert.equal(linkedInvoiceProblem(SEED_CATEGORIES, cur, { payable: 600, category: c }), `${c} faturası kafenin mal alışına girmez`);
+  assert.match(linkedInvoiceProblem(SEED_CATEGORIES, cur, { payable: 0, category: cur.category }) ?? "", /iade/);
+  assert.match(linkedInvoiceProblem(SEED_CATEGORIES, cur, { payable: -50, category: cur.category }) ?? "", /iade/);
+  assert.equal(linkedInvoiceProblem(SEED_CATEGORIES, cur, { payable: 650, category: cur.category }), null);
   // Eski bağ: kategori zaten kafe dışı, değişmiyor
-  assert.equal(linkedInvoiceProblem({ payable: 600, category: "Alp Koç" }, { payable: 600, category: "Alp Koç" }), null);
-  assert.equal(linkedInvoiceProblem({ payable: 600, category: "Alp Koç" }, { payable: 600, category: "Karaoke box" }), "Karaoke box faturası kafenin mal alışına girmez");
+  assert.equal(linkedInvoiceProblem(SEED_CATEGORIES, { payable: 600, category: PARTNER_CATEGORY }, { payable: 600, category: PARTNER_CATEGORY }), null);
+  assert.equal(linkedInvoiceProblem(SEED_CATEGORIES, { payable: 600, category: PARTNER_CATEGORY }, { payable: 600, category: "Karaoke box" }), "Karaoke box faturası kafenin mal alışına girmez");
   // İade faturası (Ödenecek eksi) bağlıysa ve kategorisi değişiyorsa: kategori kafe içi kaldıkça sorulmaz
-  assert.equal(linkedInvoiceProblem({ payable: -10, category: "Hammadde & İçecek" }, { payable: -10, category: "Ambalaj" }), null);
+  assert.equal(linkedInvoiceProblem(SEED_CATEGORIES, { payable: -10, category: "Hammadde & İçecek" }, { payable: -10, category: "Ambalaj" }), null);
 });
 
 test("bağlı alım reddinin metni: fatura, alım, sebep, ne yapılacağı; birden çok faturada hepsi adıyla (inceleme U2)", () => {
-  const alp = "Alp Koç faturası kafenin mal alışına girmez";
+  const alp = `${PARTNER_CATEGORY} faturası kafenin mal alışına girmez`;
   const one = linkedInvoiceRefusal({ blocked: [{ invoice: "Pruva PRV101", purchases: ["içecekler"], reason: alp }], kept: "Kategori değişmedi." });
   assert.equal(
     one,
-    "Pruva PRV101: faturasız alım bağlı (içecekler). Alp Koç faturası kafenin mal alışına girmez; bağlı alım gelir-giderden düşerdi. Önce Tedarikçiler'de, Hesap hareketleri'nde alımın Bağı kaldır'ına dokunun. Kategori değişmedi.",
+    `Pruva PRV101: faturasız alım bağlı (içecekler). ${alp}; bağlı alım gelir-giderden düşerdi. Önce Tedarikçiler'de, Hesap hareketleri'nde alımın Bağı kaldır'ına dokunun. Kategori değişmedi.`,
   );
   const two = linkedInvoiceRefusal({
     blocked: [
@@ -190,7 +191,7 @@ test("bağlı alım reddinin metni: fatura, alım, sebep, ne yapılacağı; bird
   });
   assert.equal(
     two,
-    "2 faturaya faturasız alım bağlı: Pruva PRV101 (içecekler); Damla D7 (2 alım). Alp Koç faturası kafenin mal alışına girmez; bağlı alımlar gelir-giderden düşerdi. Önce Tedarikçiler'de, Hesap hareketleri'nde alımların Bağı kaldır'ına dokunun. Faturaların hiçbirinin kategorisi değişmedi; bağlı faturaları ayırıp kalanları yeniden değiştirin.",
+    `2 faturaya faturasız alım bağlı: Pruva PRV101 (içecekler); Damla D7 (2 alım). ${alp}; bağlı alımlar gelir-giderden düşerdi. Önce Tedarikçiler'de, Hesap hareketleri'nde alımların Bağı kaldır'ına dokunun. Faturaların hiçbirinin kategorisi değişmedi; bağlı faturaları ayırıp kalanları yeniden değiştirin.`,
   );
   // Sebep farklıysa faturanın yanında; altıdan fazlası sayıyla
   const mixed = linkedInvoiceRefusal({
@@ -200,7 +201,7 @@ test("bağlı alım reddinin metni: fatura, alım, sebep, ne yapılacağı; bird
     ],
     kept: "z",
   });
-  assert.match(mixed, /^2 faturaya faturasız alım bağlı: A 1 \(x; Alp Koç faturası kafenin mal alışına girmez\); B 2 \(y; Ödenecek 0 ya da eksi olursa fatura iade sayılır\)\. Bağlı alımlar gelir-giderden düşerdi\./);
+  assert.ok(mixed.startsWith(`2 faturaya faturasız alım bağlı: A 1 (x; ${alp}); B 2 (y; Ödenecek 0 ya da eksi olursa fatura iade sayılır). Bağlı alımlar gelir-giderden düşerdi.`), mixed);
   const many = linkedInvoiceRefusal({ blocked: Array.from({ length: 8 }, (_, i) => ({ invoice: `F${i + 1}`, purchases: ["a"], reason: alp })), kept: "y" });
   assert.match(many, /^8 faturaya faturasız alım bağlı: F1 \(a\); .*F6 \(a\) ve 2 fatura daha\. /);
   assert.ok(!many.includes("F7"));

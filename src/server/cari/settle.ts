@@ -18,11 +18,13 @@ import {
 import { arrivalBase, coveredByAllocations, EPS, paidViaOf, round2, takesCreditOnArrival, trackingBase, type CariMethod } from "@/lib/cari/balance";
 import { linkableInvoice } from "@/lib/cari/match";
 import { dateTR, tl } from "@/lib/format";
+import { categoryName } from "@/lib/invoice-categories";
 import { todayTR } from "@/lib/reminders";
 import { logActivity } from "@/server/actions/log";
 import { UserError } from "@/server/actions/util";
 import { toCard } from "@/server/data/suppliers";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { readInvoiceCategories } from "@/server/invoice-categories";
 import { paraKaydiKilidi } from "@/server/para";
 
 /**
@@ -481,8 +483,9 @@ export async function linkDebts(tx: Tx, debtIds: readonly number[], invoiceId: n
   const [inv] = await lockInvoices(tx, [invoiceId]);
   if (!inv) throw new UserError("Fatura bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
   // Kafe dışı ve komisyon faturası kafenin mal alışına girmez: bağlama borcun gider kaydını siler, gider sessizce düşerdi
-  if (!linkableInvoice(inv)) {
-    throw new UserError(inv.payable > 0 ? `${inv.category} faturası kafenin mal alışına girmez; faturasız alım ona bağlanamaz.` : "İade faturasına faturasız alım bağlanamaz.");
+  const cats = await readInvoiceCategories(tx);
+  if (!linkableInvoice(cats, inv)) {
+    throw new UserError(inv.payable > 0 ? `${categoryName(cats, inv.category)} faturası kafenin mal alışına girmez; faturasız alım ona bağlanamaz.` : "İade faturasına faturasız alım bağlanamaz.");
   }
   const debts = await tx.select().from(s.supplierEntries).where(inArray(s.supplierEntries.id, uniq(debtIds))).orderBy(asc(s.supplierEntries.id)).for("update");
   if (debts.length !== new Set(debtIds).size) throw new UserError("Alım bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");

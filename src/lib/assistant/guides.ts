@@ -386,7 +386,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/personel",
     steps: [
       "Personel › kişi › net maaş › “şu aydan itibaren” › Kaydet.",
-      "Kategoriler için Aylık harcamalar › Kategoriler ya da Ayarlar › Kategoriler.",
+      "Kategoriler için Aylık harcamalar › Kategoriler ya da Ayarlar › Ürün kategorileri.",
     ],
     actions: ["saveStaff", "saveExpenseCategory", "saveCategories", "convertFixedToMonthly"],
   },
@@ -452,6 +452,20 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/ayarlar#oranlar",
     steps: ["Ayarlar › ilgili bölüm (Oranlar, Stok değerleme, Personel bordrosu (#bordro)).", "Alanı değiştirin › Kaydet."],
     actions: ["saveSettings", "saveStockValuationStart", "savePayrollSettings"],
+  },
+  {
+    id: "fatura-kategorileri",
+    kind: "rehber",
+    topic: "Fatura kategorisi eklemek, adını ya da sırasını değiştirmek, pasif yapmak",
+    keywords: ["fatura kategorisi ekle", "fatura kategorileri", "kategori adını değiştir", "kategoriyi pasif yap", "kafe dışı kategori", "ortak hesabı"],
+    why: "Bütün faturaların listesini ve raporların satır adlarını değiştirir; silme içerir.",
+    path: "/panel/ayarlar#fatura-kategorileri",
+    steps: [
+      "Ayarlar › Fatura kategorileri › adı yazın, okla sıralayın ya da anahtarla pasif yapın › Kaydet.",
+      "Yeni kategori için Ekle › ad ve yerini (gider, mal alışı, kafe dışı, ortak hesabı) seçin › Kaydet. Yeri sonradan değişmez.",
+      "Kullanılan kategori silinmez, pasif yapılır; eski faturalar yerinde kalır.",
+    ],
+    actions: ["saveInvoiceCategories", "deleteInvoiceCategory"],
   },
   {
     id: "sirket-tipi",

@@ -8,7 +8,7 @@ import { isSummaryRow } from "@/lib/calc/pos-paste";
 import type { FieldSource } from "@/lib/calc/types";
 import { missingText } from "@/lib/cash-month";
 import { CASH_OUT_INVOICES_HREF, cashOutInvoiceDay, pendingCashOutSummary, type InvoiceCashOut } from "@/lib/cash-outs";
-import { SEPARATE_CATEGORIES } from "@/lib/constants";
+import { datasetCategories, isSeparateCategory } from "@/lib/invoice-categories";
 import { dateTimeTR, money, monthLabel, num, tl } from "@/lib/format";
 import { commonListWaitText, asilposMonthNotes } from "@/lib/asilpos/sales";
 import { salesSourceOf, type SalesSource } from "@/lib/sales-source";
@@ -206,9 +206,10 @@ export function monthTaskFacts(
   const unpricedRecipes = noRecipeProducts.filter((p) => p.lines.length > 0).length;
   const pm = model.pnlMonth(month);
   const sheet = model.stockSheet(month);
-  // Kafe dışı (karaoke box, Alp Koç) faturalar kafenin sayısına girmez; kontrol bekleyenler hepsinden
+  // Kafe dışı (karaoke box, ortak hesabı) faturalar kafenin sayısına girmez; kontrol bekleyenler hepsinden
   const monthInvoices = model.ds.invoices.filter((i) => i.date.startsWith(month));
-  const invoices = monthInvoices.filter((i) => !SEPARATE_CATEGORIES.includes(i.category));
+  const cats = datasetCategories(model.ds);
+  const invoices = monthInvoices.filter((i) => !isSeparateCategory(cats, i.category));
   const bill = pm.cells.get("manual:su")?.value ?? null;
   // AsilPOS'a geçildiyse ayın kaynağı: Satışlar'ın bandındaki uyarı burada da (yalnız Satışlar'da kalırsa liste yeşil görünürdü)
   const lp = model.ds.asilposSales;

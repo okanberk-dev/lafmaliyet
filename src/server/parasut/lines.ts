@@ -3,12 +3,13 @@ import "server-only";
 import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { cleanTaxNumber } from "@/app/panel/tedarikciler/logic";
-import { COMMISSION_CATEGORY, INVOICE_CATEGORIES } from "@/lib/constants";
+import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { dateTR, money } from "@/lib/format";
 import { todayTR } from "@/lib/reminders";
 import { loadPaymentsSince } from "@/server/data/suppliers";
 import { accountNs, parasutKey } from "@/lib/parasut/accounts";
 import { getDb, schema as s } from "@/server/db";
+import { readInvoiceCategories } from "@/server/invoice-categories";
 
 import { invoiceAccountWhere } from "./accounts";
 
@@ -115,6 +116,7 @@ export async function readEInvoiceLines(client: ParasutClient, opts: { until: nu
   const retries: UblRetries = Object.fromEntries(rows.filter((r) => stored[r.id]).map((r) => [r.id, stored[r.id]]));
   let retriesDirty = Object.keys(retries).length !== Object.keys(stored).length;
   const rules = rows.length ? await db.select().from(s.parasutCategoryRules) : [];
+  const categories = rows.length ? await readInvoiceCategories(db) : [];
   const since = rows.length ? await loadPaymentsSince(client.account) : "";
 
   let streak = 0;
@@ -202,7 +204,7 @@ export async function readEInvoiceLines(client: ParasutClient, opts: { until: nu
     if (!inv.linesMatch) note = appendNote(note, "kalemlerin toplamı faturayı tutmuyor; kalem fiyatlarını kontrol edin");
     // Kalemsiz açılıp "eşleşme yok" kalan kayıt: kategori kalem adlarıyla (kural, ipucu) yeniden denenir; kayıt
     // kontrol bekleyen kalır
-    const recat = recategorizeFromLines({ ...row, note }, drafts, rules, INVOICE_CATEGORIES);
+    const recat = recategorizeFromLines({ ...row, note }, drafts, rules, categories);
     if (recat) {
       if (recat.category !== row.category) patch.category = recat.category;
       note = recat.note;

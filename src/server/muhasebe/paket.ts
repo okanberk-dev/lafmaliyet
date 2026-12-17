@@ -13,6 +13,7 @@ import { sumKurus } from "@/lib/money";
 import { invoiceSourceLabel } from "@/lib/import-labels";
 import { roundedPurchaseVat } from "@/lib/kdv";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
+import { categoryName, datasetCategories } from "@/lib/invoice-categories";
 import { buildPackageWorkbook, packageFileName, type PackageData } from "@/lib/muhasebe/paket";
 import { paraBranchWhere, paraBranchWhereWithShared } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -112,6 +113,7 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
     return { accountDate: acct ?? r.date, held: false, status: st.kind === "accepted" ? "Kapalı aya sonradan işlendi" : null };
   };
   const fixedInMonth = model.fixedInMonth(month);
+  const invoiceCategories = datasetCategories(model.ds);
   const iadeler = iadeRows.flatMap((r) => {
     const b = iadelerOf(r.iadeler);
     if (!iadeVar(b)) return [];
@@ -135,7 +137,7 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
         supplier: i.supplier,
         taxNumber: i.supplierTaxNumber,
         invoiceNo: i.invoiceNo,
-        category: i.category,
+        category: categoryName(invoiceCategories, i.category),
         amount: i.amount,
         discount: i.discount,
         // Ham `vat` değil: içe aktarılmış ve tutarı panelde değişmiş faturada 0'dır. Çalışma kitabının Faturalar sekmesiyle

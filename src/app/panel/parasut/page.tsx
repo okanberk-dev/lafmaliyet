@@ -8,7 +8,6 @@ import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { ALL_BRANCHES, BRANCH_PARAM, tillBranches } from "@/lib/branches";
-import { INVOICE_CATEGORIES } from "@/lib/constants";
 import { parasutKey, type ParasutAccountInfo } from "@/lib/parasut/accounts";
 import { taxConfirmCopy } from "@/lib/parasut/company";
 import { missingSettings, settingsView } from "@/lib/parasut/settings";
@@ -19,6 +18,7 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { unassignedInvoiceCount } from "@/server/data/invoice-branch";
 import { invoiceReadingState } from "@/server/invoice-reading/read";
+import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { lineAiPage } from "@/server/invoice-line-ai";
 import { aiMatchPage } from "@/server/parasut/ai-match";
@@ -121,7 +121,7 @@ async function ParasutContent() {
   // İşletme geneli faturalar şube kipinde yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse sayılır (şube ayrımı 2)
   const shared = await sharedShownFor(scope);
   const mine = invoiceAccountWhere(account);
-  const [runs, rules, links, ingredients, unlinked, invoiceRows, cursorRow, pendingRow, [lineReads], ignored, newestLines, readState, returnsRow, negatives, settings, invoicesExist, unassigned, supplierRules] = await Promise.all([
+  const [runs, rules, links, ingredients, unlinked, invoiceRows, cursorRow, pendingRow, [lineReads], ignored, newestLines, readState, returnsRow, negatives, settings, invoicesExist, unassigned, supplierRules, invoiceCategories] = await Promise.all([
     db.select().from(s.parasutSyncRuns).where(eq(s.parasutSyncRuns.account, account)).orderBy(desc(s.parasutSyncRuns.startedAt)).limit(8),
     db.select().from(s.parasutCategoryRules).orderBy(asc(s.parasutCategoryRules.priority), asc(s.parasutCategoryRules.id)),
     db
@@ -207,6 +207,8 @@ async function ParasutContent() {
     unassignedInvoiceCount(db),
     // "Hep hammadde değil" kuralı açık tedarikçiler
     ignoredSuppliers(),
+    // Kategori kurallarının seçenekleri (Ayarlar › Fatura kategorileri)
+    loadInvoiceCategories(db),
   ]);
   const lineOf = new Map(newestLines.map((l) => [l.productKey, l]));
   // Adındaki ya da birimindeki paket boyu bağlantının çarpanından farklı olanlar: yalnız gösterilir, hiçbir şey değişmez
@@ -320,7 +322,7 @@ async function ParasutContent() {
         ignored={ignored}
         supplierRules={supplierRules}
         lineReads={{ read: lineReads?.read ?? 0, pending: lineReads?.pending ?? 0 }}
-        categories={INVOICE_CATEGORIES}
+        categories={invoiceCategories}
         returns={{
           sales: { count: customerReturns.length, total: customerReturns.reduce((a, e) => a + e.amount, 0) },
           // Tedarikçiden gelen iade e-faturası: Faturalar'a eksi tutarla girilince (mal gerçekten tedarikçiye geri verildiyse;

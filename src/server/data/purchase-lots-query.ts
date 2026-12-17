@@ -1,13 +1,13 @@
-import { and, eq, isNull, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { buildLots, type LotSourceRow, type PurchaseLot } from "@/lib/calc/fifo";
 import type { HeldPurchase, PurchaseQty } from "@/lib/calc/types";
-import { SEPARATE_CATEGORIES } from "@/lib/constants";
 import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
+import { cafeCategory } from "@/server/invoice-category-where";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 
 /** Alt sorgunun takma adları: dış sorgu da parasut_product_links'i birleştirir (queryPurchaseLots), adlar karışmasın */
@@ -46,7 +46,7 @@ export function suspectFactorLine(line: { productKey: AnyPgColumn; invoiceId: An
 }
 
 /**
- * Stok partisine girebilen fatura kalemi (ORTAK SÜZGEÇ): kafe dışı fatura (SEPARATE_CATEGORIES) ve çarpanı şüpheli kalem
+ * Stok partisine girebilen fatura kalemi (ORTAK SÜZGEÇ): kafe dışı fatura (cafeCategory) ve çarpanı şüpheli kalem
  * (suspectFactorLine) girmez. Stok değerlemenin partileri (queryPurchaseLots), sürekli stok defterinin fatura girişi
  * (src/server/data/stok-defteri-giris.ts) ve Paraşüt'ün alınan miktarı aynı süzgeci kullanır: biri sayıp öteki saymazsa
  * defterin eldeki miktarı ile Stok sayımı'nın değeri ayrışır (ST1-3; tests/stok-defteri-fatura-db.test.ts eşitliği sınar).
@@ -55,7 +55,7 @@ export function suspectFactorLine(line: { productKey: AnyPgColumn; invoiceId: An
 export function stockLotLineWhere(): SQL {
   const bl = s.parasutBillLines;
   const inv = s.invoices;
-  return and(notInArray(inv.category, SEPARATE_CATEGORIES), sql`not ${suspectFactorLine(bl)}`)!;
+  return and(cafeCategory(inv.category), sql`not ${suspectFactorLine(bl)}`)!;
 }
 
 /**
@@ -130,7 +130,7 @@ export async function queryBranchPurchases(db: DB, branch: string): Promise<Bran
       .from(bl)
       .innerJoin(inv, eq(inv.id, bl.invoiceId))
       .innerJoin(ln, eq(ln.productKey, bl.productKey))
-      .where(and(eq(inv.branchId, branch), notInArray(inv.category, SEPARATE_CATEGORIES), sql`not ${suspectFactorLine(bl)}`))
+      .where(and(eq(inv.branchId, branch), cafeCategory(inv.category), sql`not ${suspectFactorLine(bl)}`))
       .groupBy(month, ln.ingredientId),
     db
       .select({
@@ -142,14 +142,14 @@ export async function queryBranchPurchases(db: DB, branch: string): Promise<Bran
       .from(bl)
       .innerJoin(inv, eq(inv.id, bl.invoiceId))
       .innerJoin(ln, eq(ln.productKey, bl.productKey))
-      .where(and(eq(inv.branchId, branch), notInArray(inv.category, SEPARATE_CATEGORIES), suspectFactorLine(bl)))
+      .where(and(eq(inv.branchId, branch), cafeCategory(inv.category), suspectFactorLine(bl)))
       .groupBy(month, ln.ingredientId),
     db
       .select({ month, n: sql<number>`count(distinct ${inv.id})`.mapWith(Number) })
       .from(bl)
       .innerJoin(inv, eq(inv.id, bl.invoiceId))
       .innerJoin(ln, eq(ln.productKey, bl.productKey))
-      .where(and(isNull(inv.branchId), notInArray(inv.category, SEPARATE_CATEGORIES)))
+      .where(and(isNull(inv.branchId), cafeCategory(inv.category)))
       .groupBy(month),
     db
       .select({ month: pq.month, n: sql<number>`count(*)`.mapWith(Number) })
@@ -192,7 +192,7 @@ export async function queryHeldPurchases(db: DB): Promise<HeldPurchase[]> {
     .from(bl)
     .innerJoin(inv, eq(inv.id, bl.invoiceId))
     .innerJoin(ln, eq(ln.productKey, bl.productKey))
-    .where(and(notInArray(inv.category, SEPARATE_CATEGORIES), suspectFactorLine(bl)))
+    .where(and(cafeCategory(inv.category), suspectFactorLine(bl)))
     .groupBy(month, ln.ingredientId);
   return rows.map((r) => ({ month: r.month, ingredientId: r.ingredientId, invoices: r.invoices, rejected: r.rejected }));
 }

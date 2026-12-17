@@ -24,12 +24,14 @@ import type { ForeignCredit } from "@/lib/cari/statement";
 import { tl } from "@/lib/format";
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { invoiceInScope } from "@/lib/invoice-branch";
+import type { InvoiceCategory } from "@/lib/invoice-categories";
 import { candidateOf, KASA_LOOKBACK_DAYS, kasaMatches, linkCandidates, type KasaLine, type LinkCandidate } from "@/lib/cari/match";
 import { addDays, todayTR } from "@/lib/reminders";
 import { loadSupplierRefs, supplierSlugOf } from "@/server/data/suppliers";
 import type { Tx } from "@/server/cari/settle";
 import { currentBranchScope, sharedShownFor } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 
 import { loadCardEntries, toDebt, type CardDebt, type CardPayment } from "./cari-entries";
@@ -191,9 +193,10 @@ export async function loadCariIndex(today = todayTR(), opts: { unpaid?: Promise<
       .from(s.invoices)
       .where(gte(s.invoices.date, from));
     const linkedDebts = entries.debts.filter((d) => d.invoiceId !== null);
+    const cats = await loadInvoiceCategories(db);
     for (const cardId of new Set(candidateDebts.map((d) => d.supplierId))) {
       const own = invoices.filter((i) => resolveCard(i.supplier, i.tax) === cardId).map(candidateOf);
-      const { strong, weak } = linkCandidates([...entries.debts.filter((d) => d.supplierId === cardId), ...linkedDebts.filter((d) => d.supplierId !== cardId)], own);
+      const { strong, weak } = linkCandidates(cats, [...entries.debts.filter((d) => d.supplierId === cardId), ...linkedDebts.filter((d) => d.supplierId !== cardId)], own);
       const debtsOf = (c: LinkCandidate) =>
         c.debtIds.flatMap((id) => {
           const d = entries.debts.find((x) => x.id === id);
@@ -280,6 +283,8 @@ export interface SupplierCari {
   categories: DebtCategory[];
   /** Gelir-gider'de bir harcama kalemine bağlı fatura kategorileri (mal dışı faturanın gideri orada sayılır) */
   countedCategories: string[];
+  /** Fatura kategorileri (adı ve gelir-giderdeki yeri; faturanın listedeki adı ve bağlanabilirliği) */
+  invoiceCategories: InvoiceCategory[];
   defaultCategoryId: number | null;
 }
 
@@ -296,7 +301,7 @@ export async function loadSupplierCari<I extends AccountInvoice & { category: st
   const cardId = group.card?.id ?? null;
   const entries = cardId === null ? { debts: [], payments: [], allocations: [] } : await loadCardEntries([cardId]);
   const ids = group.invoices.map((i) => i.id);
-  const [onInvoices, categories, otherLinked] = await Promise.all([
+  const [onInvoices, categories, otherLinked, invoiceCategories] = await Promise.all([
     ids.length
       ? db
           .select({
@@ -327,6 +332,7 @@ export async function loadSupplierCari<I extends AccountInvoice & { category: st
     ids.length && cardId !== null
       ? db.select().from(s.supplierEntries).where(and(inArray(s.supplierEntries.invoiceId, ids), ne(s.supplierEntries.supplierId, cardId)))
       : [],
+    loadInvoiceCategories(db),
   ]);
   const sums = new Map<number, number>();
   for (const a of onInvoices) if (a.invoiceId !== null) sums.set(a.invoiceId, (sums.get(a.invoiceId) ?? 0) + a.amount);
@@ -342,7 +348,7 @@ export async function loadSupplierCari<I extends AccountInvoice & { category: st
   }
 
   const { strong, weak } = entries.debts.length
-    ? linkCandidates([...entries.debts, ...otherLinked.map(toDebt)], group.invoices.map(candidateOf))
+    ? linkCandidates(invoiceCategories, [...entries.debts, ...otherLinked.map(toDebt)], group.invoices.map(candidateOf))
     : { strong: [], weak: [] };
   const quiet = new Set(strong.map((c) => c.invoiceId));
   const account = accountOf({ invoices: group.invoices, debts: entries.debts, payments: entries.payments, allocations: entries.allocations }, { ...opts, quietInvoiceIds: quiet });
@@ -427,6 +433,7 @@ export async function loadSupplierCari<I extends AccountInvoice & { category: st
     expenses,
     categories: shown.map((c) => ({ id: c.id, name: c.name, section: c.section })),
     countedCategories: [...new Set(categories.flatMap((c) => (c.invoiceCategory ? [c.invoiceCategory] : [])))],
+    invoiceCategories,
     defaultCategoryId,
   };
 }

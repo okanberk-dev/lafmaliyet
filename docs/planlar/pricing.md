@@ -475,7 +475,7 @@ No change to `nav.ts`, `roles.ts`, `price-impact.ts`, `ingredient_prices` or `su
    newest invoice is re-evaluated at once (new `appliedKey`).
 8. **Invoice deleted** cascades the hold away. The price is not re-proposed, because the date stays in the applied map,
    which matches today's behaviour for applied prices. The same holds if it is restored from "Silinen Paraşüt
-   faturaları". **Invoice moved to Karaoke box / Alp Koç**, or **cancelled in Paraşüt**: its lines leave the price scope
+   faturaları". **Invoice moved to Karaoke box / partner's account (ortak hesabı)**, or **cancelled in Paraşüt**: its lines leave the price scope
    and the sweep supersedes the hold (`Faturadaki kalem artık yok`).
 9. **Line rewrite** (every sync rewrites lines, UBL re-read) does not touch holds, because they point at the invoice and
    keep a snapshot.

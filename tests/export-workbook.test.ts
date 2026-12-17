@@ -14,7 +14,9 @@ import type { Dataset } from "../src/lib/calc/types";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
 import { altin, kitapDokumu } from "./helpers/para-altin";
 
-import { buildWorkbook, excelDate, fixedRangeInYear, GUIDE_SHEET, investmentDate, invoiceCategories, pnlYearTotal } from "../src/app/api/export/workbook";
+import { buildWorkbook, excelDate, fixedRangeInYear, GUIDE_SHEET, investmentDate, pnlYearTotal } from "../src/app/api/export/workbook";
+import { reportCategories } from "../src/lib/invoice-categories";
+import { SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
@@ -273,7 +275,7 @@ test("Faturalar: Tarih gerçek tarih (UTC gece yarısı), Ay sütunu, Net/KDV fo
     closePara(Number(val(rowOf(al, "Diğer").getCell(2 + j))) + Number(val(rowOf(al, "Komisyon").getCell(2 + j))), golden.invoiceSummary["Diğer"][m], `Diğer + Komisyon ${m}`),
   );
   // Boş kategoriler de listelenir; listede olmayan eski kategori sona eklenir
-  assert.deepEqual(invoiceCategories([{ category: "Eski kategori" }]).slice(-2), ["Diğer", "Eski kategori"]);
+  assert.deepEqual(reportCategories(SEED_CATEGORIES, ["Eski kategori"]).slice(-2), ["Diğer", "Eski kategori"]);
 });
 
 test("excelDate: Türkiye saatinde de seri sayı tam gün (kesirsiz)", () => {

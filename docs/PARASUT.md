@@ -488,6 +488,35 @@ kategori sonraki eşitlemelerde korunur. E-faturadan açılan kaydın kalem adla
 yok" kalan ve hâlâ kontrol bekleyen kaydın kategorisi kalemler okununca kurallar ve ipuçlarıyla yeniden denenir
 (kayıt kontrol bekleyen kalır).
 
+### 4a. Kategori listesi (0.102.0)
+
+Liste veritabanındadır (`invoice_categories`) ve **Ayarlar › Fatura kategorileri**'nde düzenlenir: ekleme, ad değiştirme,
+sıralama, pasife alma, kullanılmayanı silme. Yalnız yönetici; her değişiklik işlem geçmişine yazılır. Göç
+`0141_fatura_kategorileri` o güne kadar kodda duran on üç kategoriyi aynı sırayla yazar.
+
+- **Anahtar ve ad ayrıdır.** Faturada, Aylık harcamalar'ın bağında ve Paraşüt kuralında kategorinin **anahtarı** (`key`,
+  kategorinin ilk adı) durur ve hiç değişmez; ekranda, çalışma kitabında ve muhasebe paketinde **adı** (`name`) görünür. Ad
+  değişince kayıtlara dokunulmaz: eski faturalar raporda aynı satırda, yeni adla kalır.
+- **Rol** kategorinin gelir-giderdeki yeridir ve eklerken seçilir, sonradan değişmez (geçmiş ayların rakamı oynamasın):
+
+  | Rol | Gelir-gider |
+  | --- | --- |
+  | Mal alışı | mal maliyeti, tedarikçi bazında |
+  | Gider | Aylık harcamalar'da bir kategoriye bağlıysa orada sayılır; değilse sabit giderlerden izlenir |
+  | Komisyon | komisyon giderleri; yalnız yerleşik Komisyon kategorisi |
+  | Kafe dışı | kafenin hiçbir toplamına girmez (Karaoke box) |
+  | Ortak hesabı | kafe dışıyla aynı; ortağın hesabına alınanlar |
+
+- **Pasif** kategori yeni seçimlerde (fatura penceresi, toplu değiştirme, kural) ve eşitlemenin ipuçlarında çıkmaz; faturası
+  olan pasif kategori süzgeçte ve raporlarda yerinde kalır. Açıkça yazılmış kural ve tedarikçinin geçmişi pasif kategoriyi
+  yine seçer: kafe dışı bir tedarikçinin yeni faturası, kategorisi pasif diye kafenin toplamına düşmesin.
+- **Silme** yalnız hiç kullanılmamış kategoride (fatura, Aylık harcamalar bağı, Paraşüt kuralı yok); kullanılan pasife alınır.
+  Kodun anahtarıyla bildiği on iki yerleşik kategori silinmez; Hammadde & İçecek, Komisyon ve Diğer pasife de alınmaz
+  (form ve eşitleme bunlara yazar).
+- Listede olmayan eski değer (elle yazılmış kayıt) gider rolüyle ve kendi adıyla sayılır; rapordaki satırı durur.
+- Kod: `src/lib/invoice-categories.ts` (saf: rol, ad, seçenekler), `src/server/invoice-categories.ts` (okuma ve sorgu
+  koşulları), `src/server/actions/invoice-categories.ts` (düzenleme).
+
 ## 5. Kalemler, alınan miktar ve fiyat
 
 Kalemler iki yerden gelir ve aynı tabloda (`parasut_bill_lines`) durur:
@@ -839,7 +868,7 @@ testler `tests/fatura-kalem.test.ts`, `tests/fatura-sube-db.test.ts`):
   bölünür; fatura altı iskonto (ör. 500 ₺) da böylece kalemlere oranla düşer. Kuruş yuvarlaması en büyük kalan
   yöntemiyle: payların toplamı faturanın tutarını kuruşu kuruşuna tutar. Kalem tutarı da fatura tutarı da KDV hariç;
   ödenecek (KDV dahil) tutar harcama satırının nakit planı için aynı oranla bölünür. İade (eksi) faturada paylar eksi.
-- **Bölünmeyenler**: kafe dışı (karaoke box, Alp Koç) ve komisyon faturaları; kalemi olmayan (elle girilmiş, içe aktarılmış) faturalar;
+- **Bölünmeyenler**: kafe dışı (karaoke box, ortak hesabı) ve komisyon faturaları; kalemi olmayan (elle girilmiş, içe aktarılmış) faturalar;
   hiçbir kalemi faturanın kendi payından ayrılmayan faturalar (mal faturasının bağlı kalemi zaten mal alışı). Bunların
   rakamı **değişmez**.
 - **Kalemin nedeni ve tedarikçi kuralı** nereden gelir: "Hammadde değil" penceresi (Sarf, Demirbaş, Hizmet, Deneme) ve
@@ -947,15 +976,16 @@ listesini her eşitlemede okur ve gelen her e-faturayı doğrudan fatura olarak 
 - Paraşüt'te belgesi olmayan faturaya (elle girilmiş, içe aktarılmış) panelden **PDF ya da fotoğraf** eklenir
   (`POST` aynı adres, form alanı `dosya`, en çok 4 MB; tür içerikten denetlenir; fotoğraflar telefonda küçültülür).
 
-## 6a-1. Kafe dışı faturalar (karaoke box, Alp Koç)
+## 6a-1. Kafe dışı faturalar (karaoke box, ortak hesabı)
 
 Aynı Paraşüt hesabına karaoke box'ların (MaviBahçe AVM, Opera Gayrimenkul) faturaları da gelir. Bunlar
-**Karaoke box** kategorisindedir (`SEPARATE_CATEGORIES`): kafenin fatura toplamına, gelir-giderine, mal maliyetine,
+**Karaoke box** kategorisindedir (rolü **kafe dışı**; § 4, Kategori listesi): kafenin fatura toplamına, gelir-giderine, mal maliyetine,
 Bu ayın işleri'ndeki fatura sayısına ve ürün bağlamaya girmez; Faturalar'ın aylık özetinde Toplam'ın altında ayrı
 satırda görünür. "Opera Gayrimenkul" tedarikçi kuralı yeni faturaları kendiliğinden bu kategoriye koyar.
 
-Kolayı ortak Alp Koç alır: kola ile Damla suyun birlikte geldiği Pruva faturaları **Alp Koç** kategorisindedir (aynı
-kurallarla kafe dışı); Uludağ (Erbak) suları kafenindir. Yeni Pruva faturası tedarikçinin önceki faturalarına bakılarak
+Kolayı ortak alır: kola ile Damla suyun birlikte geldiği Pruva faturaları **ortak hesabı** rolündeki kategoridedir (aynı
+kurallarla kafe dışı); Uludağ (Erbak) suları kafenindir. Kategorinin adı sahibin yazdığı addır, yalnız veritabanında durur;
+kod ve belgeler rolü kullanır. Yeni Pruva faturası tedarikçinin önceki faturalarına bakılarak
 bu kategoriye düşer; kafe için gelen (kolasız) bir Pruva faturası olursa kategorisi elle değiştirilir. Kafe dışı
 faturaların kalemleri, ürün kafeye de gelse, hammaddenin alınan miktarına ve fiyatına girmez (`applyProductLinks`).
 

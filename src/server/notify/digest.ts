@@ -12,6 +12,7 @@ import { digestItemBranch, scopeUpcoming, type InvoiceBranchRef } from "@/lib/up
 import { pendingCashOutSummary } from "@/lib/cash-outs";
 import { allDroppedSentence, digestGroups, digestItemInGroup, droppedListText, droppedLogSuffix, hasFirmDigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
 import { ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
+import { categoryName } from "@/lib/invoice-categories";
 import { dueNotifications, todayTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { logActivity } from "@/server/actions/log";
@@ -24,6 +25,7 @@ import { loadCariIndex, type CariIndex } from "@/server/data/cari";
 import { branchWhere, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { latestParasutRun } from "@/server/jobs/runs";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 
@@ -221,7 +223,7 @@ export async function loadDigestInvoices(): Promise<DigestInvoiceLoad> {
     .orderBy(desc(s.notificationLog.sentAt))
     .limit(1);
   const since = lastSent?.at ?? new Date(Date.now() - FIRST_LOOKBACK_MS);
-  const [rows, review, [lastRun], holds, cashOuts] = await Promise.all([
+  const [rows, review, [lastRun], holds, cashOuts, categories] = await Promise.all([
     db
       .select({
         supplier: s.invoices.supplier,
@@ -252,6 +254,7 @@ export async function loadDigestInvoices(): Promise<DigestInvoiceLoad> {
       console.error("Sabah e-postası kasadan faturalı alımlar", e);
       return { pending: [], duplicates: [] };
     }),
+    loadInvoiceCategories(db),
   ]);
   // Kontrol bekleyenlerin kategorisi tahmin olmayanı: kalemi hammaddeye bağlı, mal alışı sayılmıyor (E-07)
   const stockOnly = new Set(
@@ -281,7 +284,7 @@ export async function loadDigestInvoices(): Promise<DigestInvoiceLoad> {
   const reviewRefs = review.map((r) => ({ branchId: r.branchId, companyWide: r.companyWide, stockOnly: stockOnly.has(r.id) }));
   return {
     invoices: {
-      items: rows.map((r) => ({ supplier: r.supplier, date: r.date, payable: r.payable, category: r.category, needsReview: r.needsReview, unpaid: r.unpaid, dueDate: r.dueDate })),
+      items: rows.map((r) => ({ supplier: r.supplier, date: r.date, payable: r.payable, category: categoryName(categories, r.category), needsReview: r.needsReview, unpaid: r.unpaid, dueDate: r.dueDate })),
       reviewCount: reviewRefs.length,
       stockOnlyCount: reviewRefs.filter((r) => r.stockOnly).length,
       cashOuts: cashOutPartOf(cashOuts),

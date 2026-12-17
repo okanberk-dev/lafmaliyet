@@ -41,7 +41,7 @@ fatura girmez.
 hammadde başına toplanır (miktar × bağlantı çarpanı, net tutar). Aynı faturadaki bedava satır birim maliyeti düşürür,
 iade satırı netleşir. Miktarı eksi kalan ayrı bir iade faturası, tarihinde ya da öncesinde alınmış en yeni partilerden
 düşer (her biri kendi birim maliyetiyle). "Fiyatı güncelle" kapalı ("Fiyat elle") bağlantının faturası gerçek alıştır,
-partiye girer. Dışarıda kalanlar: kafe dışı fatura (Karaoke box, Alp Koç) ve çarpanı şüpheli kalem (docs/PARASUT.md
+partiye girer. Dışarıda kalanlar: kafe dışı fatura (Karaoke box, ortak hesabı) ve çarpanı şüpheli kalem (docs/PARASUT.md
 5b). Çarpan şüphesi bağlantıyı ve bugünkü çarpanı izler: bağlantının bugünkü çarpanıyla onay bekleyen bir fiyat varsa
 o ürünün bütün faturaları dışarıda (eşitleme yalnız en yeni faturayı değerlendirir; yenisi gelince eskinin önerisi
 geçersiz kalır ama aynı yanlış çarpanı taşır), bugünkü çarpanla reddedilmiş fiyatın yalnız kendi faturası. Çarpan

@@ -21,6 +21,7 @@ import type {
   Size,
   Unit,
 } from "../../../src/lib/calc/types";
+import { SEED_CATEGORIES } from "../../helpers/fatura-kategorileri";
 
 /** Verinin dosyası, depo kökünden */
 export const SEED_DATA_FILE = "tests/fixtures/baslangic/veri.json";
@@ -208,6 +209,8 @@ export function datasetFromSeed(data: SeedData): Dataset {
   });
 
   return {
+    // Veritabanındaki listenin tohumu (göç 0141): ortak hesabının kategorisi de rolüyle tanınsın
+    invoiceCategories: SEED_CATEGORIES,
     settings: { ...DEFAULT_SETTINGS, ...data.settings },
     ingredients,
     categories,

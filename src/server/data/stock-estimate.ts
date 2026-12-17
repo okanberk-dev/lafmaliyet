@@ -1,11 +1,11 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import { ALL_BRANCHES, defaultTill, kapsamKasalari, tillBranches, toplamaSubeleri, type BranchScope } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
-import { SEPARATE_CATEGORIES, settingsFromRows } from "@/lib/constants";
+import { settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
 import { isCountable } from "@/lib/ingredient-usage";
 import { asilposSalesCountFrom } from "@/lib/asilpos/sales";
@@ -33,6 +33,7 @@ import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { closedDaysBetween } from "@/server/closed-days";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { listBranches } from "@/server/branches";
+import { cafeCategory } from "@/server/invoice-category-where";
 import { switchDayOf } from "@/server/pos/tills";
 import { siteLinkSecret } from "@/server/site-link";
 import { loadBranchSiteSales } from "@/server/site-sales/sync";
@@ -220,7 +221,7 @@ async function receiptLots(db: DB, from: string, to: string, branchId: string) {
         eq(inv.branchId, branchId),
         gte(inv.date, from),
         lte(inv.date, to),
-        notInArray(inv.category, SEPARATE_CATEGORIES),
+        cafeCategory(inv.category),
         sql`not ${suspectFactorLine(bl)}`,
       ),
     )
@@ -360,7 +361,7 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
     .from(bl)
     .innerJoin(inv, eq(inv.id, bl.invoiceId))
     .innerJoin(ln, eq(ln.productKey, bl.productKey))
-    .where(and(gte(inv.date, from), lte(inv.date, to), notInArray(inv.category, SEPARATE_CATEGORIES), sql`not ${suspectFactorLine(bl)}`))
+    .where(and(gte(inv.date, from), lte(inv.date, to), cafeCategory(inv.category), sql`not ${suspectFactorLine(bl)}`))
     .groupBy(inv.id, inv.date, inv.supplier, inv.branchId, inv.companyWide, ln.ingredientId)
     .orderBy(desc(inv.date), desc(inv.id));
   const ids = [...new Set(rows.map((r) => r.ingredientId))];

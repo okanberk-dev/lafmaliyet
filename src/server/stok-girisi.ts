@@ -4,11 +4,12 @@ import { randomUUID } from "node:crypto";
 
 import { eq, inArray, sql } from "drizzle-orm";
 
-import { GOODS_CATEGORIES } from "@/lib/constants";
 import { num } from "@/lib/format";
+import { isGoodsCategory } from "@/lib/invoice-categories";
 import { baseQtyOf, entryUnits, type EntryFormKind } from "@/lib/stok-defteri/mal-girisi";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { readInvoiceCategories } from "@/server/invoice-categories";
 import { paraKaydiKilidi } from "@/server/para";
 import { lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
 import { periodsIssue } from "@/server/stok-girisi-denetim";
@@ -95,7 +96,7 @@ export async function linkableInvoiceIssue(db: DB, branchId: string, invoiceId: 
     .limit(1);
   if (!row) return "Fatura bulunamadı; sayfayı yenileyin";
   if (row.branchId !== branchId) return "Fatura bu şubenin değil";
-  if (row.source !== "manual" || !GOODS_CATEGORIES.includes(row.category)) return "Yalnız elle girilmiş mal alışı faturasına bağlanır";
+  if (row.source !== "manual" || !isGoodsCategory(await readInvoiceCategories(db), row.category)) return "Yalnız elle girilmiş mal alışı faturasına bağlanır";
   if (row.lines > 0) return "Bu faturanın kalemleri zaten geldi: stoğa kalemleriyle girer, mal girişi gerekmez";
   return null;
 }

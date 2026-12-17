@@ -29,8 +29,9 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { isPartiallyPaid, openBalance } from "@/lib/calc/insights";
 import type { InvoiceCariLinks } from "@/lib/cari/account";
 import { parasutDifference } from "@/lib/cari/balance";
-import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES, type Role } from "@/lib/constants";
+import type { Role } from "@/lib/constants";
 import { invoiceBranchCols, invoiceBranchLabel, isUnassigned, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
+import { categoryName, categoryRole, GOODS_FILTER, isGoodsCategory, isKnownCategory, isSeparateCategory, selectableCategories, type InvoiceCategories } from "@/lib/invoice-categories";
 import { stockOnlyCategory, stockOnlyText } from "@/lib/invoice-linking";
 import { dateTR, monthLabel, num, tl } from "@/lib/format";
 import { openableHref } from "@/lib/roles";
@@ -49,6 +50,7 @@ import {
 import type { DocumentMeta } from "@/server/documents";
 
 import { supplierPairKey } from "../tedarikciler/logic";
+import { CategoryOptions, ROLE_TONE } from "./category-options";
 import { canHaveDocument, isParasutDocument } from "./document-rules";
 import { DocumentSheet } from "./document-sheet";
 import { CashOutInvoicesCard, type PendingCashOut } from "./cash-out-invoices";
@@ -80,12 +82,7 @@ export function CountUp({ value, format = "num" }: { value: number; format?: "nu
 }
 
 /** Kategori rozeti, faturanın gelir-gider tablosunda nereye gittiğini söyler */
-function categoryTone(category: string): Tone {
-  if (GOODS_CATEGORIES.includes(category)) return "green";
-  if (category === COMMISSION_CATEGORY) return "blue";
-  if (SEPARATE_CATEGORIES.includes(category)) return "violet";
-  return "gray";
-}
+const categoryTone = (categories: InvoiceCategories, category: string): Tone => ROLE_TONE[categoryRole(categories, category)];
 
 /** Badge tonlarıyla aynı renkler; satır içi kategori seçimi rozet gibi görünür */
 const PILL_TONE: Partial<Record<Tone, string>> = {
@@ -97,12 +94,13 @@ const PILL_TONE: Partial<Record<Tone, string>> = {
 /** Alt sayfadaki kategori listesinin renk noktası (rozetle aynı anlam) */
 const CATEGORY_DOT: Partial<Record<Tone, string>> = { green: "bg-good", blue: "bg-info", gray: "bg-ink-quiet", violet: "bg-bordo-600" };
 /** Renklerin anlamı (tablo başlığındaki bilgi ve telefondaki kategori sayfası); categoryTone ile aynı sıra */
-const CATEGORY_LEGEND = `Yeşil: mal maliyeti, gelir-giderde tedarikçi bazında. Mavi: komisyon giderleri. Gri: Aylık harcamalar'da bir kategoriye bağlıysa gelir-giderde orada sayılır, değilse sabit giderlerden izlenir. Bordo: kafe dışı (${SEPARATE_CATEGORIES.join(", ")}), kafenin toplamlarına girmez.`;
+function categoryLegend(categories: InvoiceCategories): string {
+  const separate = categories.filter((c) => c.active && isSeparateCategory(categories, c.key)).map((c) => c.name);
+  return `Yeşil: mal maliyeti, gelir-giderde tedarikçi bazında. Mavi: komisyon giderleri. Gri: Aylık harcamalar'da bir kategoriye bağlıysa gelir-giderde orada sayılır, değilse sabit giderlerden izlenir. Bordo: kafe dışı${separate.length ? ` (${separate.join(", ")})` : ""}, kafenin toplamlarına girmez.`;
+}
 const CHEVRON =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
 
-/** "Mal alımları" hızlı filtresi: mal maliyeti sayılan üç kategori (adreste ?kategori=mal) */
-const GOODS_FILTER = "mal";
 const PAGE_SIZE = 25;
 /** "Geri al"lı bildirimlerin süresi (silme, ödendi, kategori): okuyup karar verecek kadar */
 const UNDO_MS = 10000;
@@ -161,8 +159,8 @@ const SORT_OPTIONS: { value: string; label: string }[] = [
 ];
 
 /** Aramada tedarikçi, açıklama, fatura no, not, kategori, tarih ve tutarlar taranır ("7.410" da bulur) */
-function haystack(i: InvoiceRow) {
-  return [i.supplier, i.description, i.invoiceNo, i.note, i.category, dateTR(i.date), num(netOf(i), 2), num(i.payable, 2)].filter(Boolean).join(" ");
+function haystack(categories: InvoiceCategories, i: InvoiceRow) {
+  return [i.supplier, i.description, i.invoiceNo, i.note, categoryName(categories, i.category), dateTR(i.date), num(netOf(i), 2), num(i.payable, 2)].filter(Boolean).join(" ");
 }
 
 type Optimistic =
@@ -205,6 +203,7 @@ export function InvoicesClient({
   parasutCompanyId,
   parasutCompanies = {},
   ignoredCount = 0,
+  categories,
   expenseLinks,
   supplierSlugs,
   cariLinks = NO_CARI,
@@ -235,6 +234,8 @@ export function InvoicesClient({
   suppliers: string[];
   /** Silinip yok sayılan Paraşüt faturası sayısı (silme onayında geri alma yolunu söylemek için) */
   ignoredCount?: number;
+  /** Fatura kategorileri (Ayarlar'daki sırayla, pasifler dahil): adı, rengi ve gelir-giderdeki yeri */
+  categories: InvoiceCategories;
   /** Fatura kategorisi → bağlı Aylık harcamalar kategorisinin adı (pencerenin kategori ipucu; verilmezse ipucu iki olasılığı da söyler) */
   expenseLinks?: Record<string, string>;
   /** (Ad, vergi no) çifti (supplierPairKey) → Tedarikçiler'deki sayfasının adres parçası (pencerede tedarikçi bağlantısı) */
@@ -271,7 +272,11 @@ export function InvoicesClient({
   const [rawSort, setSort] = useQueryState<string>("sirala", DEFAULT_SORT);
   // Adresten gelen değerler doğrulanır: elle yazılmış ya da eskimiş bağlantı listeyi boşaltmasın
   const month = months.includes(rawMonth) ? rawMonth : "";
-  const category = rawCategory === GOODS_FILTER || INVOICE_CATEGORIES.includes(rawCategory) ? rawCategory : "";
+  const category = rawCategory === GOODS_FILTER || isKnownCategory(categories, rawCategory) ? rawCategory : "";
+  // Süzgeçte pasif kategori yalnız faturası varsa
+  const filterCategories = categories.filter((c) => c.active || list.some((i) => i.category === c.key));
+  const nameOf = (c: string) => categoryName(categories, c);
+  const stockText = (c: string) => stockOnlyText(categories, c, expenseLinks);
   const status = parseStatus(rawStatus);
   const source = rawSource === "parasut" ? "parasut" : "";
   const sort = parseSort(rawSort);
@@ -296,9 +301,9 @@ export function InvoicesClient({
   const filtered = list.filter(
     (i) =>
       (!month || i.date.startsWith(month)) &&
-      (!category || (category === GOODS_FILTER ? GOODS_CATEGORIES.includes(i.category) : i.category === category)) &&
+      (!category || (category === GOODS_FILTER ? isGoodsCategory(categories, i.category) : i.category === category)) &&
       (!source || i.source === "parasut") &&
-      matches(haystack(i), q),
+      matches(haystack(categories, i), q),
   );
   const counts = statusCounts(filtered);
   const filteredUnpaid = counts.unpaid;
@@ -375,7 +380,7 @@ export function InvoicesClient({
   if (status !== "tumu") {
     chips.push({ key: "durum", label: STATUS_LABEL[status], onRemove: () => setStatus("tumu") });
   }
-  if (category) chips.push({ key: "kategori", label: category === GOODS_FILTER ? "Mal alımları" : category, onRemove: () => setCategory("") });
+  if (category) chips.push({ key: "kategori", label: category === GOODS_FILTER ? "Mal alımları" : nameOf(category), onRemove: () => setCategory("") });
   if (month) chips.push({ key: "ay", label: monthLabel(month), onRemove: () => setMonth("") });
   if (source) chips.push({ key: "kaynak", label: "Paraşüt'ten", onRemove: () => setSource("") });
   if (sortValue !== DEFAULT_SORT) {
@@ -472,7 +477,7 @@ export function InvoicesClient({
         // onaylanmadı: "onaylandı" denmez (E-07; uyarısı yukarıda)
         const confirmed = list.filter((i) => wasReview.includes(i.id) && !res.data.stockOnly.includes(i.id));
         if (!confirmed.length) return;
-        const t = confirmToast(confirmed);
+        const t = confirmToast(categories, confirmed);
         return void toast.success(t.title, {
           description: t.description,
           action: { label: "Geri al", onClick: () => confirmRows(confirmed.map((i) => ({ ...i, needsReview: false })), { undo: true }) },
@@ -481,12 +486,13 @@ export function InvoicesClient({
       }
       const undo = { label: "Geri al", onClick: () => changeCategory(previous, { undo: true, reReview: wasReview }) };
       const target = changes[0].category;
+      const targetName = nameOf(target);
       if (opts.from) {
         const base = splitSupplier(opts.from.supplier).base;
-        toast.success(`Kategori: ${target}`, {
+        toast.success(`Kategori: ${targetName}`, {
           description: others.length
-            ? `${base} · önceki ${previous[0].category}. Bu tedarikçinin ${others.length} faturası daha başka kategoride.`
-            : `${base} · önceki ${previous[0].category}`,
+            ? `${base} · önceki ${nameOf(previous[0].category)}. Bu tedarikçinin ${others.length} faturası daha başka kategoride.`
+            : `${base} · önceki ${nameOf(previous[0].category)}`,
           action: undo,
           duration: UNDO_MS,
           ...(others.length
@@ -494,7 +500,7 @@ export function InvoicesClient({
             : {}),
         });
       } else {
-        toast.success(previous.length === 1 ? `1 faturanın kategorisi “${target}” oldu` : `${previous.length} faturanın kategorisi “${target}” oldu`, {
+        toast.success(previous.length === 1 ? `1 faturanın kategorisi “${targetName}” oldu` : `${previous.length} faturanın kategorisi “${targetName}” oldu`, {
           action: undo,
           duration: UNDO_MS,
         });
@@ -512,7 +518,7 @@ export function InvoicesClient({
     const one = kept.length === 1 ? kept[0] : null;
     toast.warning(one ? `${splitSupplier(one.supplier).base}: kontrolde kaldı` : `${kept.length} fatura kontrolde kaldı`, {
       description: one
-        ? `${stockOnlyText(one.category, expenseLinks)} Bilerek “${one.category}” kalacaksa Kalsın'a dokunun.`
+        ? `${stockText(one.category)} Bilerek “${nameOf(one.category)}” kalacaksa Kalsın'a dokunun.`
         : `${kept.length} faturanın kalemleri hammaddeye bağlı ama kategorisi mal alışı değil: stoğa ve fiyata giriyor, mal maliyetine girmiyor. Mal alışıysa kategorisini değiştirin; bilerek böyle kalacaklarsa Hepsi kalsın'a dokunun.`,
       duration: 12_000,
       action: { label: one ? "Kalsın" : "Hepsi kalsın", onClick: () => acceptStockOnly(kept) },
@@ -529,7 +535,7 @@ export function InvoicesClient({
       const res = await confirmInvoices(ids, false, { acceptStockOnly: true });
       if (!res.ok) return void toast.error(res.error);
       const one = rows.length === 1 ? rows[0] : null;
-      toast.success(one ? `${splitSupplier(one.supplier).base}: ${one.category} kaldı` : `${rows.length} fatura kategorisinde kaldı`, {
+      toast.success(one ? `${splitSupplier(one.supplier).base}: ${nameOf(one.category)} kaldı` : `${rows.length} fatura kategorisinde kaldı`, {
         description: "Hammaddeye bağlı kalemleri stoğa girmeye devam eder; gelir-gidere mal alışı olarak girmez.",
         action: { label: "Geri al", onClick: () => confirmRows(rows.map((i) => ({ ...i, needsReview: false })), { undo: true }) },
         duration: UNDO_MS,
@@ -560,7 +566,7 @@ export function InvoicesClient({
       // Kalemi hammaddeye bağlı, kategorisi mal alışı olmayan fatura onaylanmadı (E-07): neden ve tek faturada "Kalsın"
       stockOnlyWarning(rows.filter((i) => res.data.kept.includes(i.id)));
       if (!done.length) return void (res.data.kept.length ? undefined : toast.info("Bu faturalar zaten onaylanmış"));
-      const t = confirmToast(done);
+      const t = confirmToast(categories, done);
       toast.success(t.title, {
         description: t.description,
         action: { label: "Geri al", onClick: () => confirmRows(done.map((i) => ({ ...i, needsReview: false })), { undo: true }) },
@@ -746,7 +752,7 @@ export function InvoicesClient({
     i.stockOnly && stockOnlyCategory(i.category) ? (
       // Kalemi hammaddeye bağlı, kategorisi mal alışı değil (E-07); "kalsın" denmişse yalnız bilgi
       i.needsReview ? (
-        <Badge tone="amber" dot title={stockOnlyText(i.category, expenseLinks)}>
+        <Badge tone="amber" dot title={stockText(i.category)}>
           Mal alışı sayılmıyor
         </Badge>
       ) : (
@@ -779,6 +785,7 @@ export function InvoicesClient({
 
   const categoryPicker = (i: InvoiceRow) => (
     <CategorySelect
+      categories={categories}
       value={i.category}
       label={`${splitSupplier(i.supplier).base}, ${dateTR(i.date)}: kategori`}
       onChange={(c) => changeCategory([{ id: i.id, category: c }], { from: i })}
@@ -975,9 +982,7 @@ export function InvoicesClient({
             <Select id="m-cat" value={category} onChange={(e) => setCategory(e.target.value)} className={cn(category && "ring-ink/40")}>
               <option value="">Tüm kategoriler</option>
               <option value={GOODS_FILTER}>Mal alımları (mal maliyeti)</option>
-              {INVOICE_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
+              <CategoryOptions options={filterCategories} />
             </Select>
           </Field>
           <Field label="Ay" htmlFor="m-ay">
@@ -1046,9 +1051,7 @@ export function InvoicesClient({
           >
             <option value="">Tüm kategoriler</option>
             <option value={GOODS_FILTER}>Mal alımları (mal maliyeti)</option>
-            {INVOICE_CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
+            <CategoryOptions options={filterCategories} />
           </Select>
           <Select value={month} onChange={(e) => setMonth(e.target.value)} className={cn("min-w-0 sm:w-36 pointer-coarse:h-11", month && "ring-ink/40")} aria-label="Ay">
             <option value="">Tüm aylar</option>
@@ -1145,8 +1148,8 @@ export function InvoicesClient({
                   <div className="relative z-10 mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                     <span className="flex min-w-0 flex-wrap items-center gap-2">
                       {/* Telefonda yerel seçici yerine alt sayfa: 48px satırlar, rozet 13px kalır (iOS yakınlaştırmaz) */}
-                      <CategoryPill value={i.category} label={`${base}, ${dateTR(i.date)}: kategori ${i.category}. Değiştir`} onClick={() => setCatFor(i.id)} />
-                      {i.needsReview ? <ConfirmPill onClick={() => confirmRows([i])} label={`${base}, ${dateTR(i.date)}: kategori ${i.category} doğru, onayla`} /> : null}
+                      <CategoryPill categories={categories} value={i.category} label={`${base}, ${dateTR(i.date)}: kategori ${nameOf(i.category)}. Değiştir`} onClick={() => setCatFor(i.id)} />
+                      {i.needsReview ? <ConfirmPill onClick={() => confirmRows([i])} label={`${base}, ${dateTR(i.date)}: kategori ${nameOf(i.category)} doğru, onayla`} /> : null}
                     </span>
                     <span className="ml-auto flex flex-col items-end">
                       <Switch
@@ -1214,7 +1217,7 @@ export function InvoicesClient({
                   <TH>
                     <span className="inline-flex items-center gap-1.5">
                       Kategori
-                      <InfoTip text={`Kategoriyi satırdaki listeden değiştirin. ${CATEGORY_LEGEND} Paraşüt eşitlemesi kategoriyi korur.`} />
+                      <InfoTip text={`Kategoriyi satırdaki listeden değiştirin. ${categoryLegend(categories)} Paraşüt eşitlemesi kategoriyi korur.`} />
                     </span>
                   </TH>
                   <TH numeric>
@@ -1302,7 +1305,7 @@ export function InvoicesClient({
                             {categoryPicker(i)}
                             <span className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                               {reviewBadge(i)}
-                              <ConfirmPill size="sm" onClick={() => confirmRows([i])} label={`${splitSupplier(i.supplier).base}, ${dateTR(i.date)}: kategori ${i.category} doğru, onayla`} />
+                              <ConfirmPill size="sm" onClick={() => confirmRows([i])} label={`${splitSupplier(i.supplier).base}, ${dateTR(i.date)}: kategori ${nameOf(i.category)} doğru, onayla`} />
                             </span>
                           </div>
                         ) : i.stockOnly && stockOnlyCategory(i.category) ? (
@@ -1486,9 +1489,9 @@ export function InvoicesClient({
                 <option value="" disabled>
                   Kategori ata…
                 </option>
-                {INVOICE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
+                {selectableCategories(categories).map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.name}
                   </option>
                 ))}
               </Select>
@@ -1571,7 +1574,7 @@ export function InvoicesClient({
                   acceptStockOnly([catRow]);
                 }}
               >
-                <Check size={16} aria-hidden="true" /> {catRow.category} kalsın
+                <Check size={16} aria-hidden="true" /> {nameOf(catRow.category)} kalsın
               </Button>
             ) : (
               <Button
@@ -1581,7 +1584,7 @@ export function InvoicesClient({
                   confirmRows([catRow]);
                 }}
               >
-                <Check size={16} aria-hidden="true" /> {catRow.category} doğru, onayla
+                <Check size={16} aria-hidden="true" /> {nameOf(catRow.category)} doğru, onayla
               </Button>
             )
           ) : undefined
@@ -1596,7 +1599,7 @@ export function InvoicesClient({
                 live="polite"
                 title={
                   catRow.stockOnly && stockOnlyCategory(catRow.category)
-                    ? `${stockOnlyText(catRow.category, expenseLinks)} Bilerek böyleyse “${catRow.category} kalsın”a dokunun.`
+                    ? `${stockText(catRow.category)} Bilerek böyleyse “${nameOf(catRow.category)} kalsın”a dokunun.`
                     : "Kategori eşitlemede tahminle yazıldı. Doğruysa onaylayın; değilse doğrusunu seçin (seçmek de onaylar)."
                 }
               />
@@ -1610,17 +1613,17 @@ export function InvoicesClient({
                 // Tahmin edilen kategoriye yeniden dokunmak "doğru" demektir
                 else if (catRow.needsReview) confirmRows([catRow]);
               }}
-              options={INVOICE_CATEGORIES.map((c) => ({
-                value: c,
+              options={selectableCategories(categories, catRow.category).map((c) => ({
+                value: c.key,
                 label: (
                   <span className="flex items-center gap-2.5">
-                    <span className={cn("size-2 shrink-0 rounded-full", CATEGORY_DOT[categoryTone(c)])} aria-hidden="true" />
-                    {c}
+                    <span className={cn("size-2 shrink-0 rounded-full", CATEGORY_DOT[categoryTone(categories, c.key)])} aria-hidden="true" />
+                    {c.name}
                   </span>
                 ),
               }))}
             />
-            <p className="text-xs leading-5 text-ink-mute">{CATEGORY_LEGEND}</p>
+            <p className="text-xs leading-5 text-ink-mute">{categoryLegend(categories)}</p>
           </div>
         ) : null}
       </Dialog>
@@ -1642,6 +1645,7 @@ export function InvoicesClient({
           parasutCompanyId={editing !== "new" && editing.parasutAccount ? (parasutCompanies[editing.parasutAccount] ?? null) : (parasutCompanyId ?? null)}
           documents={editing === "new" ? NO_DOCS : docsOf(editing.id)}
           onOpenDocuments={editing === "new" ? undefined : () => setDocFor(editing.id)}
+          categories={categories}
           expenseLinks={expenseLinks}
           cari={editing === "new" ? undefined : cariLinks[editing.id]}
           supplierHref={(i) => {
@@ -1688,7 +1692,7 @@ export function InvoicesClient({
 }
 
 /** Satır içi kategori seçimi: rozet görünümlü yerel <select> (telefonda sistem seçicisi açılır) */
-function CategorySelect({ value, onChange, label }: { value: string; onChange: (category: string) => void; label: string }) {
+function CategorySelect({ categories, value, onChange, label }: { categories: InvoiceCategories; value: string; onChange: (category: string) => void; label: string }) {
   return (
     <select
       value={value}
@@ -1703,13 +1707,13 @@ function CategorySelect({ value, onChange, label }: { value: string; onChange: (
         // field-sizing: seçili kategorinin genişliği (en uzun seçeneğinki değil)
         "h-7 max-w-full cursor-pointer appearance-none truncate rounded-full border-0 bg-no-repeat py-0 pr-6 pl-2.5 text-[11px] leading-4 font-medium outline-none [field-sizing:content]",
         "transition-shadow hover:ring-1 hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 pointer-coarse:h-11",
-        PILL_TONE[categoryTone(value)],
+        PILL_TONE[categoryTone(categories, value)],
       )}
       style={{ backgroundImage: CHEVRON, backgroundPosition: "right 8px center", backgroundSize: "12px" }}
     >
-      {INVOICE_CATEGORIES.map((c) => (
-        <option key={c} value={c}>
-          {c}
+      {selectableCategories(categories, value).map((c) => (
+        <option key={c.key} value={c.key}>
+          {c.name}
         </option>
       ))}
     </select>
@@ -1742,7 +1746,7 @@ function ConfirmPill({ onClick, label, size = "md" }: { onClick: () => void; lab
 }
 
 /** Telefondaki kartta kategori rozeti: dokununca alt sayfa açılır. Görünen 36px, dokunma alanı 44px. */
-function CategoryPill({ value, onClick, label }: { value: string; onClick: () => void; label: string }) {
+function CategoryPill({ categories, value, onClick, label }: { categories: InvoiceCategories; value: string; onClick: () => void; label: string }) {
   return (
     <button
       type="button"
@@ -1751,10 +1755,10 @@ function CategoryPill({ value, onClick, label }: { value: string; onClick: () =>
       aria-label={label}
       className={cn(
         "relative inline-flex h-9 max-w-full cursor-pointer items-center gap-1 rounded-full pr-2.5 pl-3 text-[13px] font-medium before:absolute before:-inset-1 before:content-['']",
-        PILL_TONE[categoryTone(value)],
+        PILL_TONE[categoryTone(categories, value)],
       )}
     >
-      <span className="min-w-0 truncate">{value}</span>
+      <span className="min-w-0 truncate">{categoryName(categories, value)}</span>
       <ChevronDown size={14} className="shrink-0 opacity-60" aria-hidden="true" />
     </button>
   );

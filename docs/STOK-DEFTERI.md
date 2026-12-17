@@ -127,7 +127,7 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   (geç fatura) önce açılan eksi parti kapanır ve eksik parçanın değeri faturanın birim maliyetine döner.
 - **İade:** miktarı eksi kalan fatura "İade faturası" hareketidir ve stoktan düşer; tarihinde ya da öncesinde girmiş en yeni
   partiden (başlangıç katmanları dahil, mal sayımda vardı), her parça kendi birim maliyetiyle. Katman yetmezse eksiye düşer.
-- **Stok değerlemesiyle aynı süzgeç:** kafe dışı fatura (Karaoke box, Alp Koç) ve çarpanı şüpheli kalem (fiyatı onay bekleyen ya da
+- **Stok değerlemesiyle aynı süzgeç:** kafe dışı fatura (Karaoke box, ortak hesabı) ve çarpanı şüpheli kalem (fiyatı onay bekleyen ya da
   reddedilen) girmez. Süzgeç ve toplama sorgusu **tek yerde**: `queryLotRows` ve `stockLotLineWhere`
   (`src/server/data/purchase-lots-query.ts`); Stok sayımı'nın partileri (`queryPurchaseLots`) da defterin girişleri de oradan
   okur. Fark yalnız kapsamdır: stok değerlemesi şube kipinde işletme geneli faturaları da havuza alır, defter yalnız şubenin

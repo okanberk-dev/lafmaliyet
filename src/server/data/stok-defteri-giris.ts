@@ -1,11 +1,9 @@
 import "server-only";
 
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, min, max, notInArray, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, min, max, sql } from "drizzle-orm";
 
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
 import { businessDate } from "@/lib/cash-report";
-import { GOODS_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
-import { LINKABLE_CATEGORIES } from "@/lib/invoice-linking";
 import { parseIgnored, parseIgnoredSuppliers } from "@/lib/product-ignore";
 import { addDays } from "@/lib/reminders";
 import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
@@ -24,6 +22,7 @@ import {
 } from "@/lib/stok-defteri";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { cafeCategory, goodsCategory, linkableCategory } from "@/server/invoice-category-where";
 import { PRODUCT_IGNORE_KEY, SUPPLIER_IGNORE_KEY } from "@/server/parasut/keys";
 
 import { pendingFactorLine, queryLotRows, stockLotLineWhere, suspectFactorLine } from "./purchase-lots-query";
@@ -131,7 +130,7 @@ async function loadPendingInflows(db: Reader, branchId: string, startsOn: string
       .from(bl)
       .innerJoin(inv, eq(inv.id, bl.invoiceId))
       .leftJoin(ln, eq(ln.productKey, bl.productKey))
-      .where(and(isNull(ln.id), inArray(inv.category, LINKABLE_CATEGORIES), own))
+      .where(and(isNull(ln.id), linkableCategory(inv.category), own))
       .groupBy(bl.productKey, inv.supplier),
     stateValue(db, PRODUCT_IGNORE_KEY),
     stateValue(db, SUPPLIER_IGNORE_KEY),
@@ -159,13 +158,13 @@ async function loadPendingInflows(db: Reader, branchId: string, startsOn: string
       .innerJoin(inv, eq(inv.id, bl.invoiceId))
       .innerJoin(ln, eq(ln.productKey, bl.productKey))
       .innerJoin(ing, eq(ing.id, ln.ingredientId))
-      .where(and(own, notInArray(inv.category, SEPARATE_CATEGORIES), suspectFactorLine(bl)))
+      .where(and(own, cafeCategory(inv.category), suspectFactorLine(bl)))
       .groupBy(bl.productKey, ing.id, ing.name),
     // 4. E-faturanın kalemleri henüz okunmadı (okuma sırası src/server/parasut/lines.ts)
     db
       .select({ id: inv.id, supplier: inv.supplier, invoiceNo: inv.invoiceNo, companyWide: inv.companyWide, date: inv.date })
       .from(inv)
-      .where(and(own, inArray(inv.category, LINKABLE_CATEGORIES), isNotNull(inv.eInvoiceId), isNull(inv.externalId), isNull(inv.ublReadAt))),
+      .where(and(own, linkableCategory(inv.category), isNotNull(inv.eInvoiceId), isNull(inv.externalId), isNull(inv.ublReadAt))),
     // 5. Elle girilmiş mal alışı faturası: kalemi yok (kalemi gelen fatura kendiliğinden listeden çıkar ve girer). Mal girişiyle
     // kalemleri girilmiş (bağlı, iptal edilmemiş giriş satırı olan) fatura da çıkar (ST1-4c, §8.4)
     db
@@ -175,7 +174,7 @@ async function loadPendingInflows(db: Reader, branchId: string, startsOn: string
         and(
           own,
           eq(inv.source, "manual"),
-          inArray(inv.category, GOODS_CATEGORIES),
+          goodsCategory(inv.category),
           sql`not exists (select 1 from ${bl} where ${bl.invoiceId} = ${inv.id})`,
           sql`not exists (select 1 from ${s.stockEntries} where ${s.stockEntries.invoiceId} = ${inv.id} and ${s.stockEntries.voidedAt} is null)`,
         ),
@@ -203,7 +202,7 @@ async function loadPendingInflows(db: Reader, branchId: string, startsOn: string
       .innerJoin(inv, eq(inv.id, bl.invoiceId))
       .innerJoin(ln, eq(ln.productKey, bl.productKey))
       .innerJoin(ing, eq(ing.id, ln.ingredientId))
-      .where(and(own, notInArray(inv.category, SEPARATE_CATEGORIES), lte(ln.factor, 0)))
+      .where(and(own, cafeCategory(inv.category), lte(ln.factor, 0)))
       .groupBy(bl.productKey, ing.id, ing.name),
   ]);
 

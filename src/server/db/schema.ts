@@ -1278,6 +1278,22 @@ export const investments = pgTable("investments", {
   branchId: branchIdNullable(),
 });
 
+// ---------------------------------------------------------------- Fatura kategorileri
+/**
+ * Fatura kategorileri (P6a; Ayarlar › Fatura kategorileri; migration 0141). `key` kayıtlarda duran değerdir
+ * (invoices.category, expense_categories.invoice_category, parasut_category_rules.category) ve değişmez; `name` ekranda ve
+ * raporda görünen addır. Kayıtlardan bu tabloya yabancı anahtar yok: listede olmayan eski değer gider sayılır ve kendi
+ * adıyla görünür. `role` gelir-giderdeki yeri: mal alışı, gider, komisyon, kafe dışı, ortak hesabı (src/lib/invoice-categories.ts).
+ */
+export const invoiceCategories = pgTable("invoice_categories", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull().unique(),
+  role: text("role", { enum: ["mal", "gider", "komisyon", "kafe_disi", "ortak_hesabi"] }).notNull().default("gider"),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
 // ---------------------------------------------------------------- Aylık harcamalar
 /**
  * Aylık harcama kategorileri: her ay farklı tutarla girilen (reklam, influencer) ve fatura dışı (nakit alım,

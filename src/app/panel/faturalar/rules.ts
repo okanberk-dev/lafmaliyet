@@ -4,6 +4,7 @@
  */
 import { normalizeSupplier } from "../../../lib/calc/engine";
 import type { Invoice } from "../../../lib/calc/types";
+import { categoryName, DEFAULT_INVOICE_CATEGORY, type InvoiceCategories } from "@/lib/invoice-categories";
 import { kurus } from "@/lib/money";
 
 /**
@@ -128,9 +129,9 @@ export function statusCounts(list: StatusFields[]) {
 }
 
 /** Onay bildirimi: tek faturada tedarikçi ve kategori, çoğunda sayı */
-export function confirmToast(rows: { supplier: string; category: string }[]): { title: string; description: string } {
-  if (rows.length === 1) return { title: "Kategori onaylandı", description: `${splitSupplier(rows[0].supplier).base} · ${rows[0].category}` };
-  const categories = new Set(rows.map((r) => r.category));
+export function confirmToast(cats: InvoiceCategories, rows: { supplier: string; category: string }[]): { title: string; description: string } {
+  if (rows.length === 1) return { title: "Kategori onaylandı", description: `${splitSupplier(rows[0].supplier).base} · ${categoryName(cats, rows[0].category)}` };
+  const categories = new Set(rows.map((r) => categoryName(cats, r.category)));
   return {
     title: `${rows.length} faturanın kategorisi onaylandı`,
     description: categories.size === 1 ? [...categories][0] : `${categories.size} kategori`,
@@ -251,7 +252,7 @@ export function cashOutInvoiceDraft(o: CashOutInvoiceSource, known?: Pick<Suppli
     supplier: o.store?.trim() ?? "",
     description: o.description ?? "",
     invoiceNo: o.receiptNo ?? "",
-    category: known?.category ?? "Hammadde & İçecek",
+    category: known?.category ?? DEFAULT_INVOICE_CATEGORY,
     amount: net,
     payable: o.amount,
     vatRate,

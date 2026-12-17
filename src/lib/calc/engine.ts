@@ -3,10 +3,8 @@ import { aylarToplami, dagit, kurus, sumKurus } from "../money";
 import {
   COMMISSION_CATEGORY,
   FIXED_SECTIONS,
-  GOODS_CATEGORIES,
   MANUAL_PNL_ROWS,
   PACKAGING_CATEGORY,
-  SEPARATE_CATEGORIES,
 } from "../constants";
 import { DEFAULT_BRANCH_ID, MONTH_TOTALS_LOCKED_TEXT } from "../branches";
 import { listDiscountOf } from "../cash-month";
@@ -19,6 +17,7 @@ import { paidWithholdingRate } from "../bordro/stopaj";
 import { branchPosRateAt, monthSettingsResolver } from "../month-settings";
 import { money, monthLabel, num, pct, tl } from "../format";
 import { isCountable } from "../ingredient-usage";
+import { categoryName, datasetCategories, isGoodsCategory, isMappableCategory } from "../invoice-categories";
 import { ikramTillDays, panelWasteCounts } from "../asilpos/ikram";
 import { salesFroms } from "../pos/tills";
 import { periodKasa } from "../asilpos/kasa";
@@ -2705,6 +2704,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
 
   // --- Faturalar -----------------------------------------------------------------
   const invoiceNet = (i: { amount: number; discount: number }) => i.amount - i.discount;
+  /** Fatura kategorileri (adı ve gelir-giderdeki yeri; src/lib/invoice-categories.ts) */
+  const invoiceCats = datasetCategories(ds);
   const invoicesByMonth = new Map<string, typeof ds.invoices>();
   for (const inv of ds.invoices) {
     const m = monthOfDate(inv.date);
@@ -2717,7 +2718,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    * tamamı, öbür kategorilerde hammaddeye bağlı kalemlerin payı; nedenli "hammadde değil" kalem kendi yerine
    */
   function goodsPurchases(month: string): number {
-    return sum((invoicesByMonth.get(month) ?? []).map(goodsPart));
+    return sum((invoicesByMonth.get(month) ?? []).map((i) => goodsPart(invoiceCats, i)));
   }
 
   // --- Aylık harcamalar (reklam, influencer, fatura dışı) -------------------------
@@ -2762,8 +2763,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   /** Her ay girilecek kategori bu ay için bekleniyor mu: ilk kaydından (kaydı yoksa bu aydan) itibaren */
   const expenseExpected = (cat: ExpenseCategory, month: string) => cat.active && cat.monthly && month >= (expenseFirstMonth.get(cat.id) ?? ds.currentMonth ?? currentMonthTR());
   /** Fatura kategorisi harcamaya bağlanabilir mi: mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır */
-  const invoiceCategoryMappable = (c: string | null): c is string =>
-    Boolean(c) && !GOODS_CATEGORIES.includes(c!) && c !== COMMISSION_CATEGORY && !SEPARATE_CATEGORIES.includes(c!);
+  const invoiceCategoryMappable = (c: string | null): c is string => Boolean(c) && isMappableCategory(invoiceCats, c!);
   /**
    * Kategorilerin aydaki tutarı: girilen harcamalar + bağlı fatura kategorisindeki faturalar (KDV hariç, iskonto
    * düşülmüş). `invoicesOwn`: şubesi seçilmiş faturalar (şube seçiliyken o şubenin; docs/SUBE.md › Faturanın şubesi),
@@ -2785,7 +2785,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       // Kalem kalem (src/lib/invoice-split.ts): faturanın bu kategoriye düşen payı (karışık faturanın sarf kalemleri,
       // nedeni seçilmiş "hammadde değil" kalemler); kategorisi bu olan faturanın hammaddeye bağlı kalemi mal alışında
       const mappable = invoiceCategoryMappable(cat.invoiceCategory);
-      const linked = mappable ? invs.map((i) => ({ i, part: categoryPart(i, cat.invoiceCategory!) })).filter((x) => x.part !== 0) : [];
+      const linked = mappable ? invs.map((i) => ({ i, part: categoryPart(invoiceCats, i, cat.invoiceCategory!) })).filter((x) => x.part !== 0) : [];
       const invoices = sum(linked.map((x) => x.part));
       const invoicesByBranch = new Map<string, number>();
       let invoicesOwn = 0;
@@ -3254,8 +3254,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const bySupplier = new Map<string, number>();
     // Kalem kalem: mal kategorisindeki faturanın tamamı, öbürlerinde hammaddeye bağlı kalemlerin payı
     for (const inv of invs) {
-      const g = goodsPart(inv);
-      if (!g && !GOODS_CATEGORIES.includes(inv.category)) continue;
+      const g = goodsPart(invoiceCats, inv);
+      if (!g && !isGoodsCategory(invoiceCats, inv.category)) continue;
       const s = normalizeSupplier(inv.supplier);
       bySupplier.set(s, (bySupplier.get(s) ?? 0) + g);
     }
@@ -3489,7 +3489,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       fixed: allFixed.map((fe) => ({ id: fe.id, name: fe.name, amount: cells.get(`fixed:${fe.id}`)?.value ?? 0, branchId: fe.branchId ?? null })),
       // Kalem kalem: faturanın Gelir-gider'e giren her payı (mal alışı, bağlı harcama kategorisi, komisyon)
       invoices: invs.flatMap((i) =>
-        [...invoiceParts(i)]
+        [...invoiceParts(invoiceCats, i)]
           .filter(([k]) => k === GOODS_PART || k === COMMISSION_CATEGORY || linkedInvoiceCats.has(k))
           .map(([k, amount]) => ({ supplier: i.supplier, category: k === GOODS_PART ? i.category : k, amount })),
       ),
@@ -3651,7 +3651,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
           label: c.name.toLocaleUpperCase("tr-TR"),
           kind: "auto" as const,
           editable: false,
-          hint: `Giderler › Aylık harcamalar'dan${invoiceCategoryMappable(c.invoiceCategory) ? ` + Faturalar'daki "${c.invoiceCategory}" faturaları (KDV hariç)` : ""}. Tutarı orada girin.`,
+          hint: `Giderler › Aylık harcamalar'dan${invoiceCategoryMappable(c.invoiceCategory) ? ` + Faturalar'daki "${categoryName(invoiceCats, c.invoiceCategory)}" faturaları (KDV hariç)` : ""}. Tutarı orada girin.`,
         }));
     const rows: PnlRowDef[] = [];
     const sec = (section: string) => (r: Omit<PnlRowDef, "section">) => rows.push({ ...r, section });

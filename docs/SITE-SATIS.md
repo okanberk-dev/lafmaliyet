@@ -94,7 +94,7 @@ siteden çekildiyse:
   tüketime eklemez (elle girilen `manual` gibi), kartta bilgi olarak yazar. Eski site bloğu göndermez: sıfır sayılır.
 - Telefonda ay özeti "+ online X (laffogato.net)" der.
 - **Karaoke box ile karaoke odası ayrı işlerdir:** Faturalar'daki "Karaoke box" kategorisi MaviBahçe AVM'deki karaoke
-  box'ların faturalarıdır (Opera Gayrimenkul; `SEPARATE_CATEGORIES`, [PARASUT.md](PARASUT.md) §6a-1), kafenin
+  box'ların faturalarıdır (Opera Gayrimenkul; rolü kafe dışı, [PARASUT.md](PARASUT.md) §6a-1), kafenin
   gelir-giderine girmez. Sitenin karaoke odası ise köşkün kendi odasıdır: ön ödemeli rezervasyonu KARAOKE (ÖN
   ÖDEMELİ) satırında, kasada çalınanı eski kasa cirosunda kafenin kâr-zararına girer.
 

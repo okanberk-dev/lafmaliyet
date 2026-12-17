@@ -237,6 +237,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
     expenses: data.expenses,
     categories: data.categories,
     countedCategories: data.countedCategories,
+    invoiceCategories: data.invoiceCategories,
     defaultCategoryId: data.defaultCategoryId,
     defaultCostMode: defaultCostMode(shownInvoices, today),
     businessDay: businessDate(),

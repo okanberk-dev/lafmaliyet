@@ -145,33 +145,8 @@ export const COUNT_GROUPS = [
   "DİĞER GIDA ÜRÜNLERİ",
 ];
 
-export const INVOICE_CATEGORIES = [
-  "Hammadde & İçecek",
-  "Tatlı & Hazır Ürün",
-  "Ambalaj",
-  "Kira & AVM",
-  "Kuruluş & Demirbaş",
-  "Yazılım & POS",
-  "Reklam & Tabela",
-  "Hizmet",
-  "Komisyon",
-  "Karaoke box",
-  "Alp Koç",
-  // Temizlik ve sarf malzemesi (25 Kasım 2026): "Diğer" yalnız sınıflanmamış faturaların bekleme kutusu
-  "Temizlik & Sarf",
-  "Diğer",
-];
-
-/**
- * Kafe dışı (ayrı hesap) fatura kategorileri: aynı Paraşüt hesabına gelen karaoke box faturaları (MaviBahçe AVM) ve
- * ortak Alp Koç'un hesabına alınanlar (kola ile Damla suyun birlikte geldiği Pruva faturaları). Kafenin fatura
- * toplamlarına, gelir-giderine, mal maliyetine ve ürün bağlamaya girmez; Faturalar'da ayrı satırda.
- */
-export const SEPARATE_CATEGORIES = ["Karaoke box", "Alp Koç"];
-
-/** Mal maliyeti sayılan fatura kategorileri (Gelir-gider › Mal alışları) */
-export const GOODS_CATEGORIES = ["Hammadde & İçecek", "Tatlı & Hazır Ürün", "Ambalaj"];
-/** Platform / yemek kartı komisyon faturaları (Gelir-gider › Komisyon giderleri) */
+// Fatura kategorileri tabloda (invoice_categories; Ayarlar › Fatura kategorileri): roller ve yardımcılar invoice-categories.ts
+/** Platform / yemek kartı komisyon faturalarının kategorisi (kayıttaki değer; Gelir-gider › Komisyon giderleri) */
 export const COMMISSION_CATEGORY = "Komisyon";
 
 /**
