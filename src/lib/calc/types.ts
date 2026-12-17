@@ -502,6 +502,16 @@ export interface FixedExpense extends MonthRange {
   prorate?: boolean;
   /** Şube; null = işletme geneli (docs/SUBE.md, dalga 3) */
   branchId?: string | null;
+  /**
+   * Genel bakış'ın "Para nereye gitti?" grubu, kalem kartında seçilen (DP7, `panel_group`); boş = seçilmedi, addan ve bölümden
+   * (src/lib/fixed-expense-choices.ts panelGroupOf)
+   */
+  panelGroup?: ExpensePanelGroup | null;
+  /**
+   * Kalem kira stopajının kendisi mi, kalem kartında seçilen (DP7, `rent_stopaj_item`): resmi kiradan hesaplanan stopaj da
+   * sayılıyorsa Gelir-gider ve Genel bakış uyarır (tutar değişmez); boş = seçilmedi, addan (isRentStopajItem)
+   */
+  rentStopajItem?: boolean | null;
   note: string | null;
   /** Geriye dönük uyumluluk: endMonth boş ya da bu aydan sonra → true. Hesap aralığa (MonthRange) bakar. */
   active: boolean;

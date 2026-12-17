@@ -43,7 +43,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | PR #530 (0.102.0, taban #529), iki kez bağımsız incelendi; göç 0141: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
 | 11 | DP5-b | Çalışma kitabı, "Aylık Alımlar": kafe dışı satırın SUMIFS ölçütü satırın etiketine ("Karaoke box (kafe dışı, TOPLAM'a girmez)") bakıyor, Faturalar sayfasında yalnız ad var; dosya yeniden hesaplanınca o satır 0 olur. DP5'ten önce de böyleydi; TOPLAM ve Mal maliyeti etkilenmez. Ölçüt etiketten ayrılır; dosya ve altın karşılığı değişir | sırada |
 | 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan, Ayarlar'da düzenlenir; göçlü | PR #532 (0.104.0, taban #531), bir kez bağımsız incelendi: 9 bulgunun 8'i doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0142: `ingredient_categories` ve `count_groups`, malzemedeki değer değişmeyen anahtar; tohum koddaki listelerin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP6 kararları") |
-| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |
+| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | PR #533 (0.105.0, taban #532), bağımsız incelenmedi. Göç 0143: `fixed_expenses`'e iki boş sütun (`panel_group`, `rent_stopaj_item`), göç doldurmaz; boş kalem bugünkü gibi adından, pencere addan önerir ve kaydeder; rakamlar ve çıktılar aynı. "Stopaj tahmini" kira stopajının çift sayım uyarısıdır (stopaj profili 27 Kasım'dan beri kartta). Kararlar aşağıda ("DP7 kararları") |
 | 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
 | 11 | DP9 | Köşelerin kalanı; Gelir-gider'in telefondaki ay çubuğu 24 px | sırada |
 | 11 | DP10 | ŞUBE-SABİTLE'nin siteye toplu yazımı; canlı site fiyatına yazdığı için birleştirmeden önce sahibe sorulur | sırada |
@@ -63,7 +63,8 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 
 **Birleşti (17 Aralık 2026 21:37, HS ve DP1–DP4):** #522–#528 tek birleştirmeyle (uç #528) ana dala girdi ve yayında: ana dal
 25deb567, **0.101.3**, son göç **0140**. Üstünde açık zincir: #529 (yalnız test) → #530 (DP5, 0.102.0, göç 0141) → #531
-(DP13, 0.103.0) → DP6 (0.104.0, göç 0142). Yeni PR sürümü zincirin ucuna göre artırır (özellik 0.105.0, düzeltme 0.104.1).
+(DP13, 0.103.0) → #532 (DP6, 0.104.0, göç 0142) → #533 (DP7, 0.105.0, göç 0143). Yeni PR sürümü zincirin ucuna göre artırır
+(özellik 0.106.0, düzeltme 0.105.1).
 
 **Devir (17 Aralık 2026 gecesi, hesap ve şube: #522 HS1a, #523 HS1b, #524 HS2; yayında):** iki göç var (0139, 0140; ikisi de
 yalnız boş sütun ve denetim ekler). Şube silmenin kilit sırası para kaydınınkiyle aynıdır (PN14: önce şube satırı,
@@ -146,6 +147,24 @@ tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, ö
   listesinin kategori başlığıdır, yeni adla gider (sözleşme aynı).
 - Göç geri alınırken tablolar düşürülmez (docs/DEPLOY.md § 7). Şube sütunu yok: kalıcı silme ve dışa aktarma kurallarına satır
   gerekmedi.
+
+**DP7 kararları (18 Aralık 2026; sabit giderin grubu ve kira stopajı kalemi işareti, göç 0143; docs/PROMPT-VE-PLAN.md madde 3):**
+- Planın "stopaj tahmini": kalemin stopaj profili ("Ödemeden kesilen stopaj", `tax_withholding`) 27 Kasım'dan beri pencerede
+  seçiliyor. Addan kalan tek stopaj tahmini "Kira stopajı iki kez sayılabilir" uyarısının (Gelir-gider'in stopaj satırı ve
+  Genel bakış) "Kira stopajı" adlı kalemi tanımasıydı; ikinci alan o (`rent_stopaj_item`, "Kira stopajı kalemi").
+- Göç doldurmaz, iki boş sütun ekler. Boş kalem DP7'den önceki kuralla adından bulunur (aynı fonksiyon,
+  `src/lib/fixed-expense-choices.ts`). SQL'de yeniden yazılan kural her adda aynı sonucu veremezdi: küçük harf, Türkçe İ/ı ve
+  aksan katlaması veritabanının yerel ayarına bağlı. Test, kuralı eski koddan kopyalanan başvuruyla 50 ad × 4 bölümde karşılaştırır.
+- Pencere grubu her kayıtta yazar (seçilen ya da önerilen); öneri ad ve bölüm değiştikçe yenilenir, kaydedilmiş seçim ad
+  değişse de kalır. "Kira stopajı kalemi" yalnız sorulduğunda yazılır: Türkiye şubesinde, resmi kirası olmayan kira kaleminde
+  ya da kalem işaretliyse (kaldırılabilsin). Yabancı şubede işaret reddedilir; grup serbest.
+- Eylemde alan verilmezse değişmez (devam kopyası, eski sekme), `null` seçimi kaldırır (addan döner). İşlem geçmişi yalnız
+  sonucu değişen seçimi yazar (" · Genel bakış grubu: Reklam", " · kira stopajı kalemi değil").
+- Bilerek dışarıda: Ödemeler'deki hatırlatıcının "kira stopajı / muhtasar" tanıması başlıktan (`src/lib/reminders.ts`);
+  hatırlatıcı sabit gider kalemi değil, ayrı iş. Gelir-gider ve kâr gruba bakmaz; değişen yalnız "Para nereye gitti?",
+  Aylık harcamalar'a dönüştürmenin kategori grubu ve Harcamalar'ın aday sırası (hepsi aynı fonksiyondan).
+- Göç geri alınırken sütunlar düşürülmez: eski kod onları okumaz. Şube sütunu eklenmedi: kalıcı silme ve dışa aktarma
+  kurallarına satır gerekmedi (satırla birlikte gider).
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
@@ -1614,7 +1633,7 @@ cirosu (Uzaktan › Raporlar).
   şubede menü değişmezse (304) sonraki menü değişikliğine kadar görünmez; kasada "Ürün kartlarında görsel" ayarı kapalıysa
   görünmez. Raporlar'da ayın 1'i Pazartesi olan haftada "Bu hafta" kıyası önceki ayla yapılır (patron panelinden farklı
   görünür; ürün kararı).
-- **Başlanmadı:** P6'nın kalanı (DP7), ŞUBE-SABİTLE'nin siteye toplu yazımı (DP10). Asistanın AS1-1…3'ü yazıldı (DP11–DP13, §0); sırası AS1-4.
+- **Başlanmadı:** ŞUBE-SABİTLE'nin siteye toplu yazımı (DP10). P6'nın son dilimi DP7 PR #533'te (birleşmeyi bekliyor). Asistanın AS1-1…3'ü yazıldı (DP11–DP13, §0); sırası AS1-4.
 - Hobby döneminden kalan anmalar (DP1, 17 Ara): Pro'nun sınırları Vercel belgesinden okundu ve DEPLOY § 8, BILDIRIMLER,
   HAFTALIK-OZET, KONTROL-LISTELERI, PARASUT, HATA-KAYDI'na yazıldı (26 Ekim dağıtım sınırı olayı tarih olarak kaldı);
   `docs/planlar/` altındaki eski plan ve denetim belgeleri (BRIEF2, CRITIQUE2, HIZ-OLCUMU, fotograf, haftalik,

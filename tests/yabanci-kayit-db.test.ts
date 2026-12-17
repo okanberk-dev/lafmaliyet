@@ -240,6 +240,8 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     ret(await costs.saveFixedExpense({ ...kalem, amount: 4_500, branchId: "tuzla" }), BASKA_PARA_KAYDI, "Tuzla'ya şilin");
     ret(await costs.saveFixedExpense({ ...kalem, amount: 4_500, branchId: MOMBASA.id, vatRate: 0.2 }), YABANCI_GIDER_ALANI, "KDV");
     ret(await costs.saveFixedExpense({ ...kalem, amount: 4_500, branchId: MOMBASA.id, taxWithholding: "serbest_meslek" }), YABANCI_GIDER_ALANI, "stopaj");
+    // Kira stopajı kalemi işareti (DP7) Türkiye'nin vergisi: yabancı şubede işaretlenmez; grup seçimi serbest
+    ret(await costs.saveFixedExpense({ ...kalem, amount: 4_500, branchId: MOMBASA.id, rentStopajItem: true }), YABANCI_GIDER_ALANI, "kira stopajı kalemi");
     ret(await costs.saveFixedExpense({ id: k.kira, name: "Mombasa kira", section: "kira", period: "aylik", amount: 52_600, note: "", landlordType: "sahis" }), YABANCI_GIDER_ALANI, "ev sahibi");
     ret(await costs.saveFixedExpense({ id: k.kira, name: "Mombasa kira", section: "kira", period: "aylik", amount: 52_600, note: "", officialAmount: 40_000 }), YABANCI_GIDER_ALANI, "resmi kira");
     ret(await costs.saveFixedExpense({ id: k.tuzlaKira, name: "Tuzla depo kirası", section: "kira", period: "aylik", amount: 1_000, note: "" }), BASKA_PARA_KAYDI, "Tuzla'nın kalemi");
@@ -249,6 +251,7 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     assert.equal(satir.branchId, MOMBASA.id);
     assert.equal(satir.amount, 4_500);
     assert.equal(satir.vatRate, null, "KDV yazılmadı");
+    assert.equal(satir.rentStopajItem, null, "kira stopajı işareti yazılmadı");
     // Kira düzeltmesi: bütün aylar, şilin
     tamam(await costs.saveFixedExpense({ id: k.kira, name: "Mombasa kira", section: "kira", period: "aylik", amount: 52_600, note: "", effectiveFrom: "all" }), "kira düzeltmesi");
 

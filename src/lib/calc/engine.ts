@@ -10,6 +10,7 @@ import { DEFAULT_BRANCH_ID, MONTH_TOTALS_LOCKED_TEXT } from "../branches";
 import { listDiscountOf } from "../cash-month";
 import { duplicateCellWarn, duplicateExpenses as findDuplicateExpenses, type DuplicateExpense } from "./duplicate-expense";
 import { fixedIdOfKey } from "../fixed-expense-rules";
+import { isRentStopajItem } from "../fixed-expense-choices";
 import { channelOf } from "../commission/channels";
 import { legalCumPrev, legalPayslip, type LegalPayslip, type LegalSlipInput } from "../bordro/payroll";
 import { DEFAULT_PAYROLL_SETTINGS } from "../bordro/settings";
@@ -622,11 +623,6 @@ export function rentStopajOf(f: Pick<FixedExpense, "officialAmount" | "officialB
   const rate = rentWithholdingRate(month);
   const gross = officialRentGross(f, rate);
   return gross === null ? 0 : gross * rate;
-}
-
-/** Ayrıca girilmiş "Kira stopajı" sabit gideri (Faz 5): resmi kiradan hesaplanan stopajla aynı tutar olabilir */
-export function isRentStopajItem(f: Pick<FixedExpense, "name">): boolean {
-  return /kira\s*stopaj/.test(f.name.toLocaleLowerCase("tr-TR"));
 }
 
 /** Resmi kiranın stopaj hücresinin çift sayım uyarısı */
@@ -3434,8 +3430,9 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
           const stopaj = auto(sKey, gross * rentRate * share);
           book(fe.section, sKey, `${fe.name} stopajı`, stopaj, sharedItem, fe.branchId);
           cells.get(sKey)!.info = `Resmi brüt kira ${tl(gross)}${fe.officialBasis === "net" ? ` (net ${tl(fe.officialAmount ?? 0)} ÷ ${num(1 - rentRate, 2)})` : ""} × %${num(rentRate * 100)} stopaj${share < 1 ? ` × ${d}/${dim} gün` : ""}. Muhtasarla izleyen ayın 26'sında ödenir.`;
-          // Tek kaynak (Faz 5): stopaj resmi kiradan bu satırda; "Kira stopajı" adlı ayrı bir sabit gider de sayılıyorsa
-          // aynı stopaj iki kez girer. Tutar değişmez, hücre uyarır (Genel bakış da)
+          // Tek kaynak (Faz 5): stopaj resmi kiradan bu satırda; ayrıca girilmiş bir kira stopajı kalemi de sayılıyorsa
+          // aynı stopaj iki kez girer. Tutar değişmez, hücre uyarır (Genel bakış da). Kalem kartta "Kira stopajı kalemi"
+          // seçilir, seçilmemişse adından ("Kira stopajı"; DP7, src/lib/fixed-expense-choices.ts)
           const twin = allFixed.find((x) => x.id !== fe.id && inRange(x, month) && isRentStopajItem(x));
           if (twin) cells.get(sKey)!.warn = rentStopajTwinText(twin.name);
           officialRent.push({ id: fe.id, gross: gross * share, stopaj });

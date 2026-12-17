@@ -31,7 +31,8 @@ import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/
 import { parseNumberTR } from "@/lib/calc/expr";
 import { isForeignWithholding, paidWithholdingRate, WITHHOLDING_OPTIONS } from "@/lib/bordro/stopaj";
 import type { FixedPeriod, FixedSection, LandlordType, Withholding } from "@/lib/calc/types";
-import { FIXED_PERIODS, FIXED_SECTION_VAT, FIXED_SECTIONS, FIXED_VAT_RATES, fixedVatRate, LANDLORD_TYPES } from "@/lib/constants";
+import { FIXED_PERIODS, FIXED_SECTION_VAT, FIXED_SECTIONS, FIXED_VAT_RATES, fixedVatRate, LANDLORD_TYPES, PANEL_FIXED_GROUPS, type PanelFixedGroup } from "@/lib/constants";
+import { rentStopajAsked, shownFixedChoices } from "@/lib/fixed-expense-choices";
 
 /** Kira stopajı oranı (formun önizlemesi; hesap yılın kuralından: engine.ts rentWithholdingRate, src/lib/bordro/rules.ts) */
 const KIRA_STOPAJ = 0.2;
@@ -433,6 +434,10 @@ export type FixedRow = {
   taxWithholding: Withholding | null;
   /** Açık güne göre oranla (false: biten ayda tam ay) */
   prorate: boolean;
+  /** Kartta seçilen "Para nereye gitti?" grubu (DP7); null = seçilmedi, addan bulunur */
+  panelGroup: PanelFixedGroup | null;
+  /** Kartta seçilen "Kira stopajı kalemi" (DP7); null = seçilmedi, addan bulunur */
+  rentStopajItem: boolean | null;
   monthly: number;
   /**
    * Bu ayın kira stopajı: resmi kiradan (brüt × yılın oranı), Gelir-gider'de ayrı "Kira stopajı" satırı. Aylık tutara
@@ -645,8 +650,9 @@ export function FixedExpensesClient({
     }
     // Arada kapanmış aylar var: o ayları değiştirmemek için aynı kalem seçilen aydan itibaren yeni kayıt olarak açılır
     const done = await run(
-      // Yabancı para birimli şubenin kalemine faturadaki KDV yazılmaz (Türkiye'nin vergisi; eylem reddeder): verilmez, değişmez
-      saveFixedExpense({ id: null, name: r.name, section: r.section, period: r.period, amount: r.amount, note: r.note, vatRate: yabanci ? undefined : r.vatRate, effectiveFrom: fromMonth, branchId: r.branchId ?? EXPENSE_SHARED }),
+      // Yabancı para birimli şubenin kalemine faturadaki KDV yazılmaz (Türkiye'nin vergisi; eylem reddeder): verilmez, değişmez.
+      // Kalemin kart seçimleri (DP7) yeni kayda geçer; seçim yoksa yeni kayıt da addan bulunur
+      saveFixedExpense({ id: null, name: r.name, section: r.section, period: r.period, amount: r.amount, note: r.note, vatRate: yabanci ? undefined : r.vatRate, effectiveFrom: fromMonth, branchId: r.branchId ?? EXPENSE_SHARED, ...(r.panelGroup ? { panelGroup: r.panelGroup } : {}), ...(!yabanci && r.rentStopajItem !== null ? { rentStopajItem: r.rentStopajItem } : {}) }),
       `${r.name} ${monthLabel(fromMonth)} itibarıyla devam ediyor`,
       true,
     );
@@ -1248,6 +1254,10 @@ export function FixedDialog({
     withholding: initialWithholding(row),
     // Yeni kira kalemi tam ay (sahibin kararı); öteki kalemler açık güne göre
     prorate: row ? row.prorate : null,
+    // Genel bakış grubu ve kira stopajı kalemi (DP7): kalemin seçimi; null = seçilmedi, kart addan önerir (ad ve bölüm
+    // değiştikçe öneri de değişir), kaydedince gösterilen saklanır
+    group: row?.panelGroup ?? (null as PanelFixedGroup | null),
+    stopajItem: row?.rentStopajItem ?? (null as boolean | null),
     // Şube: kalemin şubesi, şubesizse "isletme" (işletme geneli); yeni kalemde varsayılan (""= sorulur)
     branch: row ? (row.branchId ?? EXPENSE_SHARED) : branches.fallback,
   });
@@ -1263,6 +1273,14 @@ export function FixedDialog({
   // para-ağacı: stopaj oranı bordro kurallarından okunur; kuralların Türk lirası açıklama metinleri çizilmez
   const withheldRate = paidWithholdingRate(withholding, Number(currentMonth.slice(0, 4)));
   const vatRate = foreign ? 0 : fixedVatRate({ section: f.section, vatRate: f.vatRate, landlordType });
+  const shown = shownFixedChoices({ name: f.name, section: f.section, panelGroup: f.group, rentStopajItem: f.stopajItem });
+  // Kira stopajı kalemi yalnız Türkiye'de, resmi kirası yazılmamış kira kaleminde ya da kalem kira stopajı sayılıyorsa sorulur
+  const stopajItemAsked = rentStopajAsked({
+    yabanci,
+    section: f.section,
+    officialRent: f.section === "kira" && landlordType !== "sirket" && officialGross !== null,
+    rentStopajItem: shown.rentStopajItem,
+  });
   // Biten kalemde tutar değişikliği kalemin kendi ayları için anlamlı: varsayılan olarak son ayı
   const [choice, setChoice] = useState<MonthChoice>(() =>
     row?.status === "ended" ? { mode: "month", month: row.valueMonth } : { mode: "current", month: row?.status === "upcoming" ? row.valueMonth : currentMonth },
@@ -1317,6 +1335,9 @@ export function FixedDialog({
         // Stopaj yalnız değiştiyse gider (eski kaydın "yok"u yerinde kalır)
         ...(!yabanci && f.withholding !== initialWithholding(row) ? { taxWithholding: f.withholding || null } : {}),
         prorate,
+        // Kartın gösterdiği grup (seçim ya da addan öneri) saklanır; kira stopajı kalemi yalnız sorulduysa (DP7)
+        panelGroup: shown.panelGroup,
+        ...(stopajItemAsked ? { rentStopajItem: shown.rentStopajItem } : {}),
         // Seçim yoksa (tek şube) şube değişmez
         ...(branches.options.length > 1 ? { branchId: f.branch } : {}),
         // Tutar değişmediyse gösterilen ayın değeri geri gider (hiçbir ay değişmez)
@@ -1335,7 +1356,7 @@ export function FixedDialog({
     });
     if (!again) return onClose();
     // Bölüm, dönem ve başlangıç ayı korunur: aynı türden kalemler arka arkaya girilir
-    setF((x) => ({ ...x, name: "", amount: "", note: "", vatRate: null, official: "", withholding: "" }));
+    setF((x) => ({ ...x, name: "", amount: "", note: "", vatRate: null, official: "", withholding: "", group: null, stopajItem: null }));
     setTried(false);
     setAdded((n) => n + 1);
     nameRef.current?.focus();
@@ -1465,6 +1486,20 @@ export function FixedDialog({
           </Field>
         </div>
         <Field
+          label="Genel bakış grubu"
+          htmlFor={`${formId}-g`}
+          tip="“Para nereye gitti?” bölümünde hangi grupta görünsün. Kâr ve Gelir-gider değişmez."
+          hint={shown.groupSuggested ? "Kalemin adından önerildi; değiştirebilirsiniz." : undefined}
+        >
+          <Select id={`${formId}-g`} value={shown.panelGroup} onChange={(e) => setF({ ...f, group: e.target.value as PanelFixedGroup })}>
+            {PANEL_FIXED_GROUPS.map((g) => (
+              <option key={g.key} value={g.key}>
+                {g.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
           label={yabanci ? `${PERIOD_LABEL[f.period]} tutar (${para.simge})` : `${PERIOD_LABEL[f.period]} tutar (${para.simge}, KDV hariç)`}
           htmlFor={`${formId}-a`}
           error={amountError}
@@ -1557,6 +1592,21 @@ export function FixedDialog({
               ))}
             </Select>
           </Field>
+        ) : null}
+
+        {stopajItemAsked ? (
+          <ToggleRow
+            title="Kira stopajı kalemi"
+            description={`${
+              shown.rentStopajItem
+                ? "Bu kalem kira stopajının kendisi: resmi kirası yazılı bir kira kalemi de varsa aynı stopaj iki kez sayılır, Gelir-gider ve Genel bakış uyarır."
+                : "Kira stopajı değil."
+            }${shown.stopajSuggested ? " Kalemin adından önerildi." : ""}`}
+            tip="Kira stopajı resmi kiradan Gelir-gider'in “Kira stopajı” satırında hesaplanır. Stopajı ayrıca sabit gider olarak girdiyseniz işaretleyin: çift sayım uyarılır, tutarlar değişmez."
+            checked={shown.rentStopajItem}
+            onChange={(v) => setF({ ...f, stopajItem: v })}
+            label="Kira stopajı kalemi"
+          />
         ) : null}
 
         {f.period !== "gunluk" ? (

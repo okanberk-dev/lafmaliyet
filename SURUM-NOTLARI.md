@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.0 (18 Aralık 2026)
+
+- Sabit gider penceresinde kalemin Genel bakış'taki "Para nereye gitti?" grubunu (Kira, Personel, Reklam, Diğer) artık siz seçiyorsunuz; yeni kalemde pencere adından bir öneri getirir, değiştirebilirsiniz. Kira stopajını ayrıca sabit gider olarak giriyorsanız o kalemi "Kira stopajı kalemi" diye işaretleyebilirsiniz; "stopaj iki kez sayılabilir" uyarısı artık bu işarete bakar. Seçim yapmadığınız kalemler eskisi gibi adından bulunur; bugünkü gruplar, uyarılar ve rakamlar değişmedi.
+
 ## 0.104.0 (18 Aralık 2026)
 
 - Hammadde kategorilerini ve sayım gruplarını artık siz düzenliyorsunuz (Ayarlar › Hammadde kategorileri ve Sayım grupları): ekleyebilir, adını ve sırasını değiştirebilir, kullanmadığınızı pasif yapabilirsiniz. Hammadde formunda yazdığınız yeni kategori de bu listeye girer. Adı değişen kategorinin malzemeleri ve eski sayımları yerinde kalır; bugünkü liste ve rakamlar değişmedi.

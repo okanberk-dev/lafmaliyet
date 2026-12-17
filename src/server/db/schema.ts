@@ -1247,6 +1247,17 @@ export const fixedExpenses = pgTable("fixed_expenses", {
    * Mevcut kalemler işletme geneli başlar (sahibin kararı, 4 Kasım 2026); kira gibi şubeye ait olanı yönetici taşır
    */
   branchId: branchIdNullable(),
+  /**
+   * Genel bakış'ın "Para nereye gitti?" grubu (DP7, 18 Aralık 2026; göç 0143): Giderler'in sabit gider penceresinde seçilir.
+   * Boş = seçilmedi: grup addan ve bölümden bulunur (src/lib/fixed-expense-choices.ts panelGroupOf; göçten önceki kalemler
+   * böyle kalır, göç doldurmaz). Kart yeni kalemde addan bulunanı önerir, kaydedince saklar
+   */
+  panelGroup: text("panel_group", { enum: ["kira", "personel", "reklam", "diger"] }),
+  /**
+   * Kalem kira stopajının kendisi mi (DP7; göç 0143): resmi kiradan hesaplanan stopaj da sayılıyorsa Gelir-gider ve Genel
+   * bakış çift sayımı uyarır, tutar değişmez (engine.ts pnlMonth). Boş = seçilmedi: addan ("Kira stopajı"; isRentStopajItem)
+   */
+  rentStopajItem: boolean("rent_stopaj_item"),
 });
 
 /** Sabit gider tutar değişiklikleri: fromMonth ayından itibaren geçerli dönem ve tutar */

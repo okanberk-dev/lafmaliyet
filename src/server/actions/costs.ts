@@ -10,6 +10,7 @@ import { activeFromRange, currentMonthTR, inRange, mealCardCarry, planVersionCha
 import { resolveMonths, tillMonths } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
 import { FIXED_VAT_RATES, MONTH_NAMES } from "@/lib/constants";
+import { fixedChoicesLog } from "@/lib/fixed-expense-choices";
 import { monthLabel, tl } from "@/lib/format";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { YABANCI_GIDER_ALANI, yabanciParada } from "@/lib/yabanci-rapor";
@@ -673,6 +674,16 @@ const fixedSchema = z.object({
   /** Açık güne göre oranla (verilmezse değişmez; yeni kalemde kira tam ay, ötekiler oranlı) */
   prorate: z.boolean().optional(),
   /**
+   * Genel bakış'ın "Para nereye gitti?" grubu (DP7; kalem kartında seçilir). Verilmezse değişmez (yeni kalemde boş: addan
+   * bulunur); null seçimi kaldırır (yine addan)
+   */
+  panelGroup: z.enum(["kira", "personel", "reklam", "diger"]).nullable().optional(),
+  /**
+   * Kalem kira stopajının kendisi mi (DP7; çift sayım uyarısı, tutar değişmez). Verilmezse değişmez (yeni kalemde boş: addan);
+   * null seçimi kaldırır. Yabancı para birimli şubede işaretlenmez (Türkiye'nin vergisi)
+   */
+  rentStopajItem: z.boolean().nullable().optional(),
+  /**
    * Şube (docs/SUBE.md): "isletme" (EXPENSE_SHARED) = işletme geneli, yalnız açıkça seçilince; verilmezse düzenlemede değişmez,
    * yeni kalemde seçili şube ("Tümü"de tek etkin fiziksel şube varsa o, birden çoksa red; Yeni kaydın şubesi)
    */
@@ -705,7 +716,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
     const para = await ayniParaKaydi(branchId, onceki?.branchId);
     const yabanci = yabanciParada(para.birim);
     if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
-    if (yabanci && (officialAmount || landlordType || (data.taxWithholding && data.taxWithholding !== "yok") || (data.vatRate !== undefined && data.vatRate !== null))) {
+    if (yabanci && (officialAmount || landlordType || (data.taxWithholding && data.taxWithholding !== "yok") || (data.vatRate !== undefined && data.vatRate !== null) || data.rentStopajItem === true)) {
       throw new UserError(YABANCI_GIDER_ALANI);
     }
     // Resmi kira yalnız kira bölümünde (başka bölüme taşınınca silinir)
@@ -728,6 +739,8 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
       previous: { period: string; amount: number } | null;
       /** "Sabit giderlerden ekle" ile açılmış hatırlatıcılar: tutarı izleyenler ve elle yazılmış farklı tutarlar (E-46) */
       reminders: FollowResult;
+      /** İşlem geçmişinin kart seçimleri notu (grup, kira stopajı kalemi; değiştiyse) */
+      choices: string;
     };
     const noReminders: Result["reminders"] = { updated: [], manual: [], later: [] };
     const result = await db.transaction(async (tx): Promise<Result> => {
@@ -755,7 +768,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
             sortOrder: Math.max(0, ...all.map((r) => r.o)) + 1,
           })
           .returning({ id: s.fixedExpenses.id });
-        return { id: row.id, mode: "base", fromMonth: startMonth, previous: null, reminders: noReminders };
+        return { id: row.id, mode: "base", fromMonth: startMonth, previous: null, reminders: noReminders, choices: fixedChoicesLog(null, data) };
       }
       const [before] = await tx.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id));
       if (!before) throw new UserError("Gider bulunamadı (sayfayı yenileyin)");
@@ -765,6 +778,9 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
         note: data.note,
         ...(data.vatRate !== undefined ? { vatRate: data.vatRate } : {}),
         ...(data.taxWithholding !== undefined ? { taxWithholding: data.taxWithholding } : {}),
+        // Kart seçimleri (DP7): verilmezse değişmez
+        ...(data.panelGroup !== undefined ? { panelGroup: data.panelGroup } : {}),
+        ...(data.rentStopajItem !== undefined ? { rentStopajItem: data.rentStopajItem } : {}),
         ...official,
         ...landlord,
         ...prorateSet,
@@ -837,7 +853,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
         ? noReminders
         : // para-ağacı: hatırlatıcılar (Ödemeler) işletme geneli Türk lirası; yabancı şubenin kalemi buraya girmez (üstteki koşul)
           await followFixedReminders(tx, before, versions, { ...before, ...set });
-      return { id, mode, fromMonth, previous, reminders };
+      return { id, mode, fromMonth, previous, reminders, choices: fixedChoicesLog(before, { ...before, ...set }) };
     });
     const { mode, fromMonth } = result;
     const prevAmount = result.previous?.amount;
@@ -858,7 +874,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
     await logActivity(
       me,
       id ? "Sabit gider düzenlendi" : "Sabit gider eklendi",
-      `${data.name}: ${para.tl(data.amount)} (${data.period})${data.vatRate ? ` + %${Math.round(data.vatRate * 100)} KDV` : ""}${landlordType ? ` · ev sahibi ${landlordType === "sahis" ? "şahıs" : "şirket"}` : ""}${withholdingLog(data.taxWithholding)}${mode === "version" && fromMonth ? ` · ${monthLabel(fromMonth)} itibarıyla` : mode === "base" && id ? " · bütün aylar" : ""}`,
+      `${data.name}: ${para.tl(data.amount)} (${data.period})${data.vatRate ? ` + %${Math.round(data.vatRate * 100)} KDV` : ""}${landlordType ? ` · ev sahibi ${landlordType === "sahis" ? "şahıs" : "şirket"}` : ""}${withholdingLog(data.taxWithholding)}${result.choices}${mode === "version" && fromMonth ? ` · ${monthLabel(fromMonth)} itibarıyla` : mode === "base" && id ? " · bütün aylar" : ""}`,
     );
     refresh();
     // Kimlik döner: istemci yeni ya da düzenlenen satırı listede vurgulayabilsin

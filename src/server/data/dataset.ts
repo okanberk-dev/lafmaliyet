@@ -580,6 +580,9 @@ async function readDataset(): Promise<Dataset> {
       landlordType: f.landlordType,
       prorate: f.prorate,
       branchId: f.branchId,
+      // Kalem kartının seçimleri (DP7); boş = addan
+      panelGroup: f.panelGroup,
+      rentStopajItem: f.rentStopajItem,
     })),
     fixedExpenseVersions: fixedExpenseVersions.filter((v) => fixedIds.has(v.fixedExpenseId)).map((v) => ({
       id: v.id,

@@ -2,11 +2,11 @@ import {
   groupVatRate,
   MANUAL_PNL_ROWS,
   PANEL_FIXED_GROUPS,
-  PANEL_GROUP_KEYWORDS,
   type PanelFixedGroup,
 } from "../constants";
 import { coveredByAllocations, isPartiallyPaid, openBalance, type BalanceInvoice } from "../cari/balance";
 import { isUnpriced } from "../count-item";
+import { panelGroupOf } from "../fixed-expense-choices";
 import { DUPLICATE_ALERT_TITLE, duplicateAlertDetail } from "./duplicate-expense";
 import { currentMonthTR, fixedMonthly, ratioOrZero, MEAL_CARD_KEY, PART_TIME_KEY, RENT_STOPAJ_TWIN_TITLE, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
 import { monthLabel, num, tl } from "../format";
@@ -147,25 +147,8 @@ export function categoryStats(model: Model, month: string | null): CategoryStat[
 
 // ---------------------------------------------------------------------------- Sabit giderler (Panel)
 
-/** Türkçe küçük harf, ı→i, aksansız: anahtar kelime aramak için */
-function foldKey(s: string): string {
-  return s.toLocaleLowerCase("tr-TR").replace(/ı/g, "i").normalize("NFKD").replace(/[̀-ͯ]/g, "");
-}
-
-/**
- * Sabit gider kaleminin "Para nereye gitti?" grubu (Kira / Personel / Reklam / Diğer). Kayıtta `panelGroup`
- * alanı varsa o kullanılır; yoksa Gelir-gider bölümü ve addan bulunur:
- * reklam kelimeleri → Reklam; kira bölümünde adı "kira" olan → Kira (ortak gider / aidat Diğer);
- * personel bölümünde muhasebe / müşavir dışındakiler → Personel; geri kalan → Diğer.
- */
-export function panelGroupOf(fe: { name: string; section: FixedSection; panelGroup?: PanelFixedGroup | null }): PanelFixedGroup {
-  if (fe.panelGroup) return fe.panelGroup;
-  const n = foldKey(fe.name);
-  if (PANEL_GROUP_KEYWORDS.reklam.test(n)) return "reklam";
-  if (fe.section === "kira") return PANEL_GROUP_KEYWORDS.kira.test(n) && !PANEL_GROUP_KEYWORDS.notKira.test(n) ? "kira" : "diger";
-  if (fe.section === "personel") return PANEL_GROUP_KEYWORDS.notPersonel.test(n) ? "diger" : "personel";
-  return "diger";
-}
+// Sabit gider kaleminin "Para nereye gitti?" grubu: kartta seçilen, seçilmemişse addan (src/lib/fixed-expense-choices.ts, DP7)
+export { panelGroupOf };
 
 export interface FixedLine {
   /** Gelir-gider satır anahtarı: "personnel:net", "personnel:employer", "fixed:<id>" */
