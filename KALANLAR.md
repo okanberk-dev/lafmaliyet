@@ -37,7 +37,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | yayında (#517 #521 ile girdi, 0.96.1) |
 | 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22). Adreslerin hepsi öbür şubeye bağlıyken sabah işinin "kısmen" sayılmaması düştü: PN09 ile çelişiyor (MANTIKSIZLAR.md) | yayında (#518 #521 ile girdi, 0.96.2) |
 | 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | PR'da: Pro'nun sınırları 17 Ara'da Vercel belgesinden okundu (günlük 1 gün, cron dakikasında, günde 6000 dağıtım, herhangi bir eski canlıya geri alma, log drain Pro'da); sürüm yok |
-| 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | sırada |
+| 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | PR'da: boolean yerine ay kümesi (bu ay ve sonrası kayıtlı fatura ve yürürlükteki yurt dışı sabit giderden); öbür satırlar ve kartlar aynı |
 | 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | sırada |
 | 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | sırada |
 | 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | sırada |

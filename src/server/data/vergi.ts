@@ -14,9 +14,9 @@ import { countedRecords, monthLastDay } from "@/lib/closed-period";
 import { fixedVatRate, SEPARATE_CATEGORIES } from "@/lib/constants";
 import { purchaseWithheld, roundedPurchaseVat } from "@/lib/kdv";
 import { sumKurus } from "@/lib/money";
-import { shiftMonth, todayTR } from "@/lib/reminders";
+import { addDays, shiftMonth, todayTR } from "@/lib/reminders";
 import { siteVat } from "@/lib/site-sales/calc";
-import { type VergiEkrani, vergiEkrani, type VergiGirdisi } from "@/lib/vergi/kartlar";
+import { TAKVIM_GUN, type VergiEkrani, vergiEkrani, type VergiGirdisi } from "@/lib/vergi/kartlar";
 import { parseSirketAyari, type SirketAyari } from "@/lib/vergi/sirket";
 import { paraBranchWhereWithShared } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -32,7 +32,9 @@ import { loadModel } from "./dataset";
  * loadModel ve paraBranchWhereWithShared). Kaynaklar:
  * - Gelir-gider'in modeli (loadModel): ay ay kâr (yearTrend; Gelir-gider kartlarıyla aynı rakam), satışın KDV'si (kasa
  *   cirosu posNet ve online satış siteVat), faturalar (hesap gününe göre, kapalı döneme düşüp bekleyen yok), bordro
- *   (payrollFromModel), sabit giderlerin stopajı ve doğrudan yurt dışına ödenen sabit giderin KDV'si (KDV-2);
+ *   (payrollFromModel), sabit giderlerin stopajı ve doğrudan yurt dışına ödenen sabit giderin KDV'si (KDV-2); takvimin
+ *   KDV-2 satırları yalnız tevkifatlı alışı ya da yurt dışı hizmeti olan aylarda (bu ay ve sonrası: kayıtlı faturalar ve
+ *   yürürlükteki sabit giderler);
  * - harcamaların KDV'si (harcama satırındaki `vat`): muhasebe paketiyle aynı kapsam ve hesap günü kuralı;
  * - bordro ve şirket tipi ayarı (`integration_state` › `tax.settings`), Ödemeler hatırlatıcıları (etkin; yurt dışı
  *   şubeninkiler hariç).
@@ -109,10 +111,11 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
         .map((f) => fixedMonthly(f, st) * fixedVatRate(f)),
     );
   };
+  const faturalari = (m: string) => (model.invoicesByMonth.get(m) ?? []).filter((i) => !SEPARATE_CATEGORIES.includes(i.category));
   const kdvAylari: VergiGirdisi["kdvAylari"] = zincir.map((m) => {
     const st = model.settingsAt(m);
     const site = model.siteSales(m);
-    const faturalar = (model.invoicesByMonth.get(m) ?? []).filter((i) => !SEPARATE_CATEGORIES.includes(i.category));
+    const faturalar = faturalari(m);
     return {
       month: m,
       satis: (model.posNet(m)?.vat ?? 0) + (site ? siteVat(site, st.kdv, st.kdvHizmet) : 0),
@@ -121,6 +124,14 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
       yurtDisi: yurtDisiKdv(m),
     };
   });
+  // Takvimin KDV-2 satırları için zincirden sonraki aylar (bu aydan ufkun ayına): bugüne kadar kaydedilmiş faturaların
+  // tevkifatı ve o ay yürürlükte olan yurt dışı sabit gider (bitiş ayına kadar her ay ödenir). Henüz kaydedilmemiş
+  // tevkifatlı fatura bilinmez, sayılmaz
+  const kdv2Ileri: VergiGirdisi["kdv2Ileri"] = aylar(today.slice(0, 7), addDays(today, TAKVIM_GUN - 1).slice(0, 7)).map((m) => ({
+    month: m,
+    tevkifat: sumKurus(faturalari(m).map(purchaseWithheld)),
+    yurtDisi: yurtDisiKdv(m),
+  }));
 
   // Gelir-gider'in kârı: geçen yıl ve bu yıl (geçici vergi Ocak–Mart'ta geçen yılın son dönemine bakar)
   const buYil = Number(today.slice(0, 4));
@@ -138,7 +149,7 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
     sirket,
     periodStart: payroll.periodStart,
     kdvAylari,
-    yurtDisiBuAy: yurtDisiKdv(today.slice(0, 7)),
+    kdv2Ileri,
     karAylari: satirlar.filter((r) => r.active).map((r) => ({ month: r.month, profit: r.profit })),
     eksikAylar: satirlar.filter((r) => r.missingRevenue).map((r) => r.month),
     maas: bordro || stopaj > 0 ? { gv: bordro?.gv ?? 0, dv: bordro?.dv ?? 0, sgk: bordro?.sgkTotal ?? 0, kisi: bordro?.people ?? 0, stopaj } : null,

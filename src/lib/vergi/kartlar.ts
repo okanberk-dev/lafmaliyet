@@ -35,8 +35,12 @@ export interface VergiGirdisi {
    * dışına ödenen sabit giderin KDV'si, sorumlu sıfatıyla; aynı ay indirilir, zincirde alışa eklenir)
    */
   kdvAylari: readonly (KdvAyi & { tevkifat: number; yurtDisi?: number })[];
-  /** Bu ay yürürlükteki yurt dışı sabit giderin KDV'si (takvimin bu ayki KDV-2 satırı için); yoksa 0 */
-  yurtDisiBuAy?: number;
+  /**
+   * KDV zincirinden sonraki aylar (bu ay ve takvimin ufkundaki aylar), yalnız takvimin KDV-2 satırları için (tutar
+   * yazılmaz): `tevkifat` o aya bugüne kadar kaydedilmiş faturaların tevkifatı, `yurtDisi` o ay yürürlükte olan doğrudan
+   * yurt dışına ödenen sabit giderin KDV'si (sabit gider bitiş ayına kadar her ay ödenir; gelecek aylar da sayılır)
+   */
+  kdv2Ileri?: readonly { month: string; tevkifat: number; yurtDisi: number }[];
   /** Gelir-gider'in ay ay kârı: ciro girilmiş aylar (bu ay dahil), geçen yıldan bu yıla */
   karAylari: readonly { month: string; profit: number }[];
   /** Gideri olup cirosu girilmemiş aylar (kâra girmedi) */
@@ -150,6 +154,16 @@ function yilinGecicileri(g: VergiGirdisi, tip: SirketTipi, yil: number, ceyrekSa
 export function kdv2Etiketi(tevkifat: number, yurtDisi: number): string {
   const ne = [tevkifat > 0 ? "tevkifat" : null, yurtDisi > 0 ? "yurt dışı hizmet" : null].filter(Boolean);
   return ne.length ? `KDV-2 (${ne.join(" ve ")})` : "KDV-2";
+}
+
+/**
+ * KDV-2'si olan dönemler, sıralı: tevkifatlı alışı ya da doğrudan yurt dışına ödenen hizmeti olan aylar (KDV zinciri ve
+ * sonraki aylar). Takvimin KDV-2 satırı yalnız bu aylarda çıkar
+ */
+export function kdv2Aylari(g: Pick<VergiGirdisi, "kdvAylari" | "kdv2Ileri">): string[] {
+  const aylar = new Set<string>();
+  for (const a of [...g.kdvAylari, ...(g.kdv2Ileri ?? [])]) if (kurus(a.tevkifat + (a.yurtDisi ?? 0)) > 0) aylar.add(a.month);
+  return [...aylar].sort();
 }
 
 /** Yurt dışı hizmetin KDV'si aynı ay indirilir: zincirde alışa eklenir */
@@ -375,8 +389,6 @@ export function vergiEkrani(g: VergiGirdisi): VergiEkrani {
   if (kdv.kdv2 > 0) tutarlar[`kdv2:${gecen}`] = Y(kdv.kdv2);
   tutarlar[`muhtasar:${gecen}`] = maas.tutar!;
   if (gecici.tutar !== null) tutarlar[gecici.key] = gecici.tutar;
-  // KDV-2 satırları: son üç ayda tevkifatlı alış ya da yurt dışı hizmet var, ya da bu ay yurt dışı sabit gider yürürlükte
-  const kdv2 = g.kdvAylari.filter((a) => a.month >= shiftMonth(gecen, -2)).some((a) => a.tevkifat > 0 || (a.yurtDisi ?? 0) > 0) || (g.yurtDisiBuAy ?? 0) > 0;
   const takvimNotlari = ["Hafta sonuna ya da resmî tatile düşen gün izleyen iş gününe kayar (VUK 18).", "SGK prim ödemesinin son günü burada yok: muhasebecinize sorun."];
   if (!tip) takvimNotlari.unshift("Şirket tipini seçince geçici vergi ve yıllık vergi günleri de burada görünür.");
   const bugunYil = Number(g.today.slice(0, 4));
@@ -389,7 +401,7 @@ export function vergiEkrani(g: VergiGirdisi): VergiEkrani {
     takvim: {
       baslik: "Vergi takvimi",
       gun: TAKVIM_GUN,
-      satirlar: vergiTakvimi({ today: g.today, gun: TAKVIM_GUN, sirketTipi: tip, kdv2, kurallar: vergiKurallari(bugunYil).kurallar, hatirlaticilar: g.hatirlaticilar, tutarlar }),
+      satirlar: vergiTakvimi({ today: g.today, gun: TAKVIM_GUN, sirketTipi: tip, kdv2Aylari: kdv2Aylari(g), kurallar: vergiKurallari(bugunYil).kurallar, hatirlaticilar: g.hatirlaticilar, tutarlar }),
       notlar: takvimNotlari,
     },
     uyari: tahminiYilNotu(bugunYil),

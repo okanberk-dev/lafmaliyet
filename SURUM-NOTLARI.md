@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.101.1 (17 Aralık 2026)
+
+- Vergi takviminde KDV-2 satırı artık yalnız tevkifatlı alışı ya da yurt dışına ödenen hizmeti olan ayda çıkıyor; öbür satırlar ve tutarlar aynı.
+
 ## 0.101.0 (17 Aralık 2026)
 
 - Asıl yönetici parolasını unutursa e-posta olmadan da girebiliyor: konsol › Yöneticiler › Parola kurtarma kodları'nda tek kullanımlık kodlar oluşturulur ve yazdırılıp saklanır; giriş sayfasındaki "Parolamı unuttum" bu kodlardan biriyle yeni parola koydurur. İki adımlı doğrulama açıksa yine istenir.

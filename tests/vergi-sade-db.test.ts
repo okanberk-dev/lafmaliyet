@@ -18,6 +18,8 @@
 //    şube seçimi (Tuzla, Marina, Tümü) rakamı değiştirmez.
 // 5. Doğrudan yurt dışına ödenen sabit gider (Meta reklamı): KDV'si KDV-2'ye girer ve aynı ay indirilir (alışın faturalı
 //    satırı değişmez); KDV-2'nin son günü ve takvim satırı çıkar; Nairobi'nin yurt dışı sabit gideri girmez.
+// 6. Takvimde KDV-2 yalnız tevkifatlı alışı ya da yurt dışı hizmeti olan ayda (Kasım: yürürlükteki yurt dışı sabit gider
+//    ya da kaydedilmiş tevkifatlı fatura); kartlar ve öbür satırlar ay kümesinden bağımsız.
 //
 // VERGI_SADE_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
 // geçici veritabanını (lm_vergi_<pid>) açar, sonunda siler.
@@ -324,5 +326,81 @@ describe("sade vergi: veritabanında", { skip }, () => {
     } finally {
       for (const { id } of eklenen) await o.db.delete(s.fixedExpenses).where(eq(s.fixedExpenses.id, id));
     }
+  });
+
+  test("takvimde KDV-2 yalnız tevkifatlı alışı ya da yurt dışı hizmeti olan ayda; öbür satırlar ve kartlar aynı", async () => {
+    const kdv2 = (e: VergiEkrani) => e.takvim.satirlar.filter((r) => r.tur === "kdv2").map((r) => [r.key, r.tutar]);
+    const kdv2Siz = (e: VergiEkrani) => JSON.stringify({ kartlar: e.kartlar, satirlar: e.takvim.satirlar.filter((r) => r.tur !== "kdv2") });
+    const karSiz = (e: VergiEkrani) => e.kartlar.filter((k) => k.key !== "kar");
+    const once = await ekran();
+    const tevkifat = satir(kart(once, "kdv"), "KDV-2 (tevkifat)");
+    assert.ok(tevkifat !== null && tevkifat > 0, "Ekim'in tevkifatı yok");
+    const { loadModel } = await import("../src/server/data/dataset");
+    const { purchaseWithheld } = await import("../src/lib/kdv");
+    const kasim = (await loadModel({ scope: ALL_BRANCHES })).invoicesByMonth.get("2026-11") ?? [];
+    assert.equal(sumKurus(kasim.map(purchaseWithheld)), 0, "başlangıç verisinde Kasım'da tevkifatlı fatura var");
+    // Ekim'de tevkifat var, Kasım'da yok: yalnız Ekim'in satırı (önceden Kasım'ın tutarsız satırı da çıkardı)
+    assert.deepEqual(kdv2(once), [[`kdv2:${EKIM}`, tevkifat]]);
+
+    const ekle = async (values: (typeof s.fixedExpenses.$inferInsert)[], fn: (e: VergiEkrani) => void) => {
+      const eklenen = await o.db.insert(s.fixedExpenses).values(values).returning({ id: s.fixedExpenses.id });
+      try {
+        fn(await ekran());
+      } finally {
+        for (const { id } of eklenen) await o.db.delete(s.fixedExpenses).where(eq(s.fixedExpenses.id, id));
+      }
+    };
+    const meta = { name: "Vergi testi Meta reklamı", section: "genel", period: "aylik", amount: 10_000, taxWithholding: "internet_reklam_yurtdisi", branchId: null } as const;
+    // Karşılaştırma için aynı gider yurt içine ödenirken: Kasım'ın KDV-2 satırı yok. Yeni gider Kasım'ın kârını (kâr kartı)
+    // düşürür; öbür kartlar geçen ayın ve biten çeyreğindir, değişmez
+    let yurtIci = "";
+    await ekle([{ ...meta, taxWithholding: null, startMonth: "2026-11" }], (e) => {
+      assert.deepEqual(kdv2(e), [[`kdv2:${EKIM}`, tevkifat]], "yurt içine ödenen gider KDV-2 satırı açtı");
+      assert.deepEqual(karSiz(e), karSiz(once), "Kasım'ın gideri kâr kartından başka kartı değiştirdi");
+      yurtIci = kdv2Siz(e);
+    });
+    // Kasım'da başlayan yurt dışı hizmet: Kasım'ın satırı (tutarsız; ay bitmedi), Ekim'inki değişmez; kartlar ve öbür
+    // satırlar aynı tutarda yurt içi giderli ekranla bayt bayt aynı
+    await ekle([{ ...meta, startMonth: "2026-11" }], (e) => {
+      assert.deepEqual(kdv2(e), [
+        [`kdv2:${EKIM}`, tevkifat],
+        ["kdv2:2026-11", null],
+      ]);
+      assert.equal(kdv2Siz(e), yurtIci, "KDV-2 dışında ekran değişti");
+    });
+    // Ekim'de biten yurt dışı hizmet Kasım'a satır açmaz; Nairobi'nin Kasım'daki yurt dışı hizmeti de açmaz
+    await ekle(
+      [
+        { ...meta, startMonth: "2026-09", endMonth: EKIM },
+        { ...meta, name: "Nairobi yurt dışı hizmeti", taxWithholding: "yurt_disi_hizmet", startMonth: "2026-11", branchId: KENYA.id },
+      ],
+      (e) => assert.deepEqual(kdv2(e), [[`kdv2:${EKIM}`, tevkifat + 2_000]]),
+    );
+    // Kasım'a kaydedilmiş tevkifatlı fatura Kasım'ın satırını açar; tevkifatsız aynı fatura açmaz, ekranın kalanı ikisinde
+    // bayt bayt aynı (yalnız ödenecek tutar farklı)
+    const faturayla = async (payable: number, fn: (e: VergiEkrani) => void) => {
+      const [{ id }] = await o.db
+        .insert(s.invoices)
+        .values({ date: "2026-11-10", supplier: "Vergi Testi Kasım", category: "Hammadde & İçecek", amount: 10_000, vat: 2_000, payable, branchId: null, description: "Kasım faturası" })
+        .returning({ id: s.invoices.id });
+      try {
+        fn(await ekran());
+      } finally {
+        await o.db.delete(s.invoices).where(eq(s.invoices.id, id));
+      }
+    };
+    let tevkifatsiz = "";
+    await faturayla(12_000, (e) => {
+      assert.deepEqual(kdv2(e), [[`kdv2:${EKIM}`, tevkifat]], "tevkifatsız fatura KDV-2 satırı açtı");
+      tevkifatsiz = kdv2Siz(e);
+    });
+    await faturayla(11_000, (e) => {
+      assert.deepEqual(kdv2(e), [
+        [`kdv2:${EKIM}`, tevkifat],
+        ["kdv2:2026-11", null],
+      ]);
+      assert.deepEqual(karSiz(e), karSiz(once), "Kasım'ın faturası geçen ayın kartlarını değiştirdi");
+      assert.equal(kdv2Siz(e), tevkifatsiz, "KDV-2 dışında ekran değişti");
+    });
   });
 });
