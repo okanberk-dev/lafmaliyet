@@ -79,15 +79,20 @@ const shortText = (max: number) =>
 const isoInstant = z.string().max(40).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/).nullable();
 
 /**
- * Günün KDV dökümünün bir oranı: oran (%), matrah ve KDV, TL (AsilPOS'un summary.kdv'si; Σ(matrah + KDV) = zTotal). Vergi
- * kodlu şubede satır oran ve kod başınadır (hesap sözleşmesi §6; `code` bugün okunmaz, şema düşürür; aynı orandaki iki
- * satır ayrı kalır: tests/asilpos-gun-vergi-kodu.test.ts)
+ * Günün KDV dökümünün bir oranı: oran (%), matrah ve KDV, günün para biriminde (AsilPOS'un summary.kdv'si; Σ(matrah + KDV)
+ * = zTotal). Vergi kodlu şubede satır oran ve kod başınadır (hesap sözleşmesi §6; aynı orandaki iki satır ayrı kalır:
+ * tests/asilpos-gun-vergi-kodu.test.ts). `code` saklanır, gün ayrıntısının etiketi onu yazar ("KDV C %0"; PN04,
+ * tests/gun-ayrinti-vergi-kodu.test.ts); bozuk kod yok sayılır, satır kalır, yolu günlüğe yazılır ("z.vat.2.code"). Kodsuz satırda (Türkiye'nin kasası alanı
+ * göndermez) anahtar hiç eklenmez: okunmuş döküm ve saklanan gövde bugünkü gibi. Döküm gün özetine (dayHash) girmez
  */
-export const vatLineSchema = z.object({
-  rate: z.number().finite().min(0).max(100),
-  base: tl,
-  vat: tl,
-});
+export const vatLineSchema = z
+  .object({
+    rate: z.number().finite().min(0).max(100),
+    code: z.string().trim().min(1).max(8).optional().catch(undefined),
+    base: tl,
+    vat: tl,
+  })
+  .transform(({ code, ...v }): { rate: number; base: number; vat: number; code?: string } => (code === undefined ? v : { rate: v.rate, code, base: v.base, vat: v.vat }));
 export type PosVatLine = z.output<typeof vatLineSchema>;
 
 /**
@@ -804,7 +809,7 @@ function softDropReason(json: unknown, field: string): string {
 }
 
 /**
- * Gönderilip okunamayan Faz 2, Faz 3, gün sonu tam ve şube fiyatı alanlarının yolları ("z.vat", "lines.3.gross", "lines.3.listPrices", "bankPos.errorCode",
+ * Gönderilip okunamayan Faz 2, Faz 3, gün sonu tam ve şube fiyatı alanlarının yolları ("z.vat", "z.vat.2.code", "lines.3.gross", "lines.3.listPrices", "bankPos.errorCode",
  * "bankPos.batches", "offDevice.cardTips", "payments.0.kind", "cashMoves")
  */
 function droppedSoftFields(json: unknown, data: PosDayPush): string[] {
@@ -821,6 +826,11 @@ function droppedSoftFields(json: unknown, data: PosDayPush): string[] {
   const out: string[] = [];
   for (const k of TOP_SOFT) if (sent(raw, k) && data[k] === undefined) out.push(k);
   for (const k of Z_SOFT) if (sent(raw.z, k) && data.z[k] === undefined) out.push(`z.${k}`);
+  // Vergi kodu (PN04): bozuk kod düşer, satır kalır; düşen kod da öteki satır alanları gibi günlüğe
+  const rawVat = Array.isArray(raw.z?.vat) ? (raw.z.vat as Record<string, unknown>[]) : [];
+  (data.z.vat ?? []).forEach((v, i) => {
+    if (sent(rawVat[i], "code") && v.code === undefined) out.push(`z.vat.${i}.code`);
+  });
   data.lines.forEach((l, i) => {
     for (const k of ["gross", "isAddon", "listPrices", "saleItemId"] as const) if (sent(raw.lines?.[i], k) && l[k] === undefined) out.push(`lines.${i}.${k}`);
   });

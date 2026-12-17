@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.94.4 (17 Aralık 2026)
+
+- Kenya şubesinin gün ayrıntısında ve gün sonu e-postasında aynı orandaki KDV satırları vergi koduyla ayrılıyor ("KDV C %0" gibi); Şube ayarları'nda fatura ve muhasebe bağlantısının bağlı olmadığını, isteğe bağlı olduğunu söyleyen bir bilgi kartı var. Türkiye şubelerinde hiçbir şey değişmedi.
+
 ## 0.94.3 (17 Aralık 2026)
 
 - Kasası kurulmuş ama henüz gün göndermemiş şubenin iş türü (kafe ya da mağaza) artık değiştirilemiyor; önce kasa serbest bırakılıyor. Türkiye şubelerinde hiçbir şey değişmedi.

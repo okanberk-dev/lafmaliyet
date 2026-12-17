@@ -25,8 +25,9 @@ export function AsilposDayCard({ detail }: { detail: AsilposDayDetail & { sends:
           <section key={sec.title} aria-label={sec.title}>
             <h3 className="text-xs font-medium text-ink-mute">{sec.title}</h3>
             <ul className="divide-y divide-line">
-              {sec.rows.map(([label, value]) => (
-                <li key={label} className="flex items-baseline justify-between gap-4 py-1.5">
+              {/* Anahtar sıra numarasıyla: aynı etiketli iki satır (kodsuz eski günde iki "KDV %0") çakışmaz; HTML'e çıkmaz */}
+              {sec.rows.map(([label, value], i) => (
+                <li key={`${i}:${label}`} className="flex items-baseline justify-between gap-4 py-1.5">
                   <span className="min-w-0 break-words text-ink">{label}</span>
                   <span className="shrink-0 text-right text-ink tabular">{value}</span>
                 </li>

@@ -439,6 +439,24 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     anlamı ve gün ayrıntısının "Yazarkasa ve KDV" başlığı; perakende kataloğuna bağlama. Taramanın izin listesi (gerekçeli,
     kullanılmayan girdi testi düşürür): motorun personel hücresinin notu ve Bugün'ün kasadan faturalı alım özeti; ikisi de
     ham sunucu verisi, yabancı şubenin ekranına ve yanıtına ulaşmaz.
+- **Yabancı şubenin dört küçük gösterim açığı (PN04).** Kural şubenin profilinden (vergi kodu, para birimi, ülke), Kenya
+  sabiti yok; Türkiye şubelerinde ve "Tümü"de çizim değişmez.
+  - **Gün ayrıntısında vergi kodu:** ayrıştırıcı `z.vat[].code`'u saklar (`vatLineSchema`; bozuk kod yok sayılır, satır
+    kalır; kodsuz satırda anahtar eklenmez, döküm gün özetine girmez). Yöneticinin gün görünümünde ve gün sonu e-postasında
+    kodlu satırın etiketi kodu orandan önce taşır ("KDV C %0", "KDV E %0": aynı orandaki iki satır ayırt edilir; önceki
+    gün iadeleri bölümü ve muhasebe paketiyle aynı sıra); kodsuz satır "KDV %10". Bozuk kod düşer, yolu günlüğe yazılır
+    ("z.vat.2.code"). PN04'ten önce kabul edilmiş günün dökümünde kod yoktur (kasa günü yeniden gönderince gelir); Kasa
+    gün kartında satır anahtarı sıra numarasıyla (kodsuz eski günde iki "KDV %0" çakışmaz).
+  - **Ayarlar › AsilPOS kartı:** "Tümü"de her kasa kendi bölümünde yalnız kendi bağlanmamış adlarını listeler
+    (`loadAsilposCard` şubeye göre okur); yabancı kasanın bölümünde liste yerine P12'nin tek satırı. Kod gerekmedi.
+  - **Gelir-gider ve Sabit giderler (yabancı şube):** kod gerekmedi. Satırı çizilmeyen personel gideri (eski kayıt; bugün
+    yabancı şubeye personel yazılamaz) taban dalda da ay sütunu açmıyor (verisi olmayan ay sütun olmaz); Sabit
+    giderler'in boş "Personel" parçası P10c'de kalkmıştı. İkisini de DB testi sabitler.
+  - **Şube ayarları:** Paraşüt kartının açılmadığı şubede (`ayarKartiTipteAcik("parasut")`, ülkesi TR olmayan) yerinde
+    eylemsiz "Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı" kartı (KP-51 b; sahibin kararı S-07); ülkenin adı
+    ve para birimi şubenin profilinden.
+  - **Testler:** `tests/gun-ayrinti-vergi-kodu.test.ts`, `tests/kenya-gosterim-db.test.ts` (Tuzla, Marina ve "Tümü"
+    beklentileriyle).
 - **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
   "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
 - **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)

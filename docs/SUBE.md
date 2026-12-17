@@ -156,7 +156,9 @@ P12'den (16 Aralık 2026) beri şube açılış kapısıyla aynı listedir: Keny
 
 Sihirbazda Kenya kartı seçilir: para birimi Kenya şilini (KES) olur, dil İngilizceye döner, perakendede M-Pesa önerilir,
 kafede yemek kartı düşer; işletme adı ve fiş başlığı zorunludur. Paraşüt, e-Fatura ya da muhasebe bağlantısı sorulmaz
-(Paraşüt Türkiye şubelerinindir; Kenya şubesinde Şube ayarları'nda Paraşüt kartı yok). Kapı mekanizması ileride
+(Paraşüt Türkiye şubelerinindir; Kenya şubesinde Şube ayarları'nda Paraşüt kartı yok, yerinde "Fatura ve muhasebe
+bağlantısı: bağlı değil, isteğe bağlı" bilgi kartı durur: KP-51 b, PN04; kural ülke sabiti değil, Paraşüt kartının tip
+koşulu `ayarKartiTipteAcik("parasut")`). Kapı mekanizması ileride
 eklenecek para birimi için durur: ülke tablosuna listede olmayan para birimiyle giren ülkenin kartı görünür, "Yakında"
 rozetli ve tek satır nedenli ("Panel bu ülkenin para birimine hazır olunca açılır"), klavyede odaklanır ve ekran okuyucu
 nedeni okur ama seçilmez. Denetim sunucuda: `createBranch` o ülkede şube açmaz, `updateBranch` var olan şubenin ülkesini
