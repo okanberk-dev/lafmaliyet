@@ -152,6 +152,10 @@ export const KONSOL_SEKMELERI = [
 export const KONSOL_SUBE_YOLU = `${YONETIM_YOLU}/sube`;
 export const konsolSubeYolu = (id: string) => `${KONSOL_SUBE_YOLU}/${encodeURIComponent(id)}`;
 
+/** Şubenin kayıtlarının dosyası (rota işleyicisi src/app/yonetim/sube-kayitlari/route.ts; silmeden önce indirilir) */
+export const KONSOL_SUBE_KAYITLARI_YOLU = `${YONETIM_YOLU}/sube-kayitlari`;
+export const konsolSubeKayitlariYolu = (id: string) => `${KONSOL_SUBE_KAYITLARI_YOLU}?id=${encodeURIComponent(id)}`;
+
 /**
  * Şube açma sihirbazı (KP-42; Şubeler ve kasalar › Yeni şube). `/yonetim/sube/yeni` değil: "yeni" geçerli bir şube
  * kimliğidir ve o şubenin işlem sayfasını gölgelerdi

@@ -42,7 +42,8 @@ Hepsi `src/lib/branches.ts`'te ve hem ekran hem eylem aynı işlevi çağırır;
   olan şube eski kasaya dönerken şube AsilPOS'u kullanıyorsa (geçiş günü ya da kayıtlı AsilPOS günü) onay istenir;
   onaylanınca şubenin geçiş günü silinir, AsilPOS günleri saklanır ama hiçbir hesaba girmez (`posOffConfirmText`,
   `src/lib/pos/tills.ts`; `updateBranch`).
-- Verisi olan şube **silinmez**, yalnız kapatılır.
+- Verisi olan şube **hemen silinmez**: önce kapatılır, sonra adı yazılarak **Silinenler**'e taşınır (aşağıda
+  [Silme ve Silinenler](#silme-ve-silinenler)). Hiç kaydı olmayan şube (yanlış açılan kayıt) hemen silinir.
 
 ## Ekran
 
@@ -199,7 +200,7 @@ düğmelerin yerinde salt okunur durum ve "Bu iş Yönetim konsolunda yapılır"
 | AsilPOS'a geçiş günü | Yalnız kasa programı AsilPOS olan şubede; form `src/components/sube-islemleri/gecis-gunu.tsx` (`saveAsilposSwitchDay`); onay penceresi etkileri ve ayları sayar, kapalı dönemi etkileyen değişiklik yazılmaz. Asil yönetim panelinin Ayarlar › AsilPOS'u günü yalnız gösterir |
 | AsilPOS bağlantısı (kasa anahtarı) | Kasası AsilPOS olan ya da kurulumu yapılmış şubede; kart `src/components/sube-islemleri/kasa-anahtari.tsx` (`saveAsilposSecret`). Döndürme ve silme parolayla (`requireStepUp`, konsol oturumuyla). Asil yönetim panelinin Şube ayarları kartı yalnız durumu gösterir |
 | Eski AsilPOS anahtarı | Kasası artık AsilPOS olmayan şubede panelde kalan anahtar: yalnız silinir, parolayla |
-| Şubeyi sil | `deleteBranch`; yalnız hiç kaydı olmayan şube. Silinemezse neden önceden yazılı, düğme kapalı |
+| Şubeyi sil | Kaydı yoksa `deleteBranch` (tek onay, hemen silinir). Kaydı varsa üç adım: kayıtları indir, şubenin adını yaz, Silinenler'e taşı (`moveBranchToTrash`; aşağıda). Sabit kayıtta ve ayarı başka şubece kullanılan şubede neden önceden yazılı, düğme kapalı |
 
 **Canlı şube:** son 7 günde kasadan gün sonu gelen şubede (bugün Marina) sayfanın başında kırmızı uyarı; kapatma,
 kasa programı, kasa anahtarı ve silme pencerelerinde de aynı uyarı (`canliBaslik`, `src/lib/asilpos/kasa-acilis.ts`).
@@ -250,6 +251,75 @@ Tanınmayan ya da pasife alınmış kimlik "Tümü"ye düşer (`parseBranchScope
 Sunucuda seçim, oturum gibi istek kapsamlı okunur (`src/server/branch-scope.ts` › `currentBranchScope`, React
 `cache` ile istek başına bir kez): okuma işlevlerinin imzasına şube parametresi eklenmez. **İstek dışında** (göç
 betiği, arka plan işi, test) `cookies()` fırlar ve "Tümü"ye düşülür — betik bütün şubeleri görür.
+
+### Silme ve Silinenler
+
+Kurallar `src/lib/sube-silme.ts`'te, eylemler `src/server/actions/branches.ts`'te (`deleteBranch`, `moveBranchToTrash`,
+`restoreBranch`); hepsi yalnız asıl yönetici, konsol oturumuyla (`requireAnaAdmin("subeSilme")`).
+
+- **Hiç kaydı olmayan şube** bugünkü gibi tek onayla hemen silinir. Kayıt sayımı şube sütunu taşıyan her tablodan
+  (`branchUsageCount`; perakende ürün geçmişi dahil). Sayım ve ayar bağı şube satırı kilitliyken yeniden sorulur: arada kayıt
+  geldiyse şube silinmez, aşağıdaki yola geçer.
+- **Kaydı olan şubede** `deleteBranch` hata vermez, "Silinenler'e taşıma gerekir" döner (`tasimaGerekir`, kayıt sayısı) ve
+  Şube işlemleri'nin silme kartı üç adımı gösterir: (1) **Kayıtları indir** (dosya, aşağıda), (2) şubenin adını yaz
+  (baştaki ve sondaki boşluk ile büyük-küçük harf farkı yok sayılır), (3) **Silinenler'e taşı**. Şube açıksa düğme kapalıdır:
+  "Önce şubeyi kapatın" (kapatma kasa ve kurulum kodlarını ele alır). Sabit kayıt taşınmaz; başka şube bu şubenin ayarını
+  kullanıyorsa ("Marina ile aynı") taşınmaz.
+- **Silinenler'e taşıma** tek işlemde: şube satırı kilitlenir, kurallar kilidin altında yeniden sorulur, `branches.deleted_at`
+  ve `deleted_by` yazılır, bekleyen kurulum kodları iptal olur; işlem geçmişine "Şube Silinenler'e taşındı". Silinen şube
+  hep kapalıdır (veritabanı da denetler: `branches_deleted_closed_ck`).
+- **Taşınmayan şube** (nedeni daha ilk adımda, kayıtlar indirilmeden yazar; işlemde yeniden sorulur):
+  - **Kapanmış ayda para kaydı olan şube.** Silinen şube "Tümü"nden düşer, kapanmış ay ise değişmez
+    (docs/DONEM-KAPANISI.md): taşınsaydı o ayın sağlaması "kapanıştan sonra değişti" derdi. Uyarı ayları sayar; yol ayı
+    Ayarlar › Dönem kapanışı'ndan açmak ya da şubeyi kapalı bırakmaktır. Hangi tablolara bakıldığı `src/server/sube-kapali-ay.ts`'te
+    (gün ya da ay taşıyan her şube tablosu orada sınıflı, testle denetlenir). Süren sabit gider (kira stopajı dahil), maaş ve
+    yemek kartı o ay geçerli tutarıyla sayılır; şubenin sabit giderine Gelir-gider'de elle yazılmış hücre de sayılır. Yabancı
+    para birimli şube "Tümü"de zaten olmadığı için bu kural ona uygulanmaz.
+    Kapalı ay listesi kapanışla sıraya girerek okunur (`closedMonthsLocked`): taşıma sürerken ay kapanamaz.
+    Kilit sırası para kaydınınkiyle aynıdır (`paraKaydiKilidi`: önce şube satırı, sonra dönem): o anda yazılan kayıt taşımadan
+    önce bitiyorsa taşıma bekler ve onu görür (beklerken ay kapanışını durdurmaz); taşıma önce bittiyse kayıt Silinenler'deki şubeye yazılır, geri alınca görünür.
+  - **Faturası olan şube** (şubeye yazılmış ya da şubenin Paraşüt hesabından gelmiş). Fatura işletmenin carisine ve vergisine
+    bağlıdır, "Tümü"de kalır; şubenin cirosu düşüp faturası kalsaydı "Tümü"nün kârı yanlış çıkardı. Önce faturaların şubesi
+    değiştirilir.
+- **Silinen şubeye ne olur:** kütükte kalır (adı eski kayıtlarda okunur, para birimi "Tümü"nün süzgecine girer) ama hiçbir
+  listede, seçicide ve kasada görünmez: konsolun Şubeler ve kasalar listesi, Genel durum, Lisans ve güncelleme, Asil yönetim
+  panelinin Şubeler listesi ve Şube ayarları sayfası onu göstermez (`silinmemisler`). Kasa anahtarı hiçbir istekte geçmez
+  (kapalı şubeninki geçer; `resolveForTills` silineni kapalılarla da okumaz). Para tutarları **"Tümü"den düşer**:
+  `paraBranchWhere` yabancı para birimli şubelerle birlikte silinenleri de dışarıda bırakır (`tumuDisindakiSubeIdleri`);
+  silinen yokken üretilen SQL bugünküyle bayt bayt aynıdır (`tests/para-kapsami.test.ts`). Para dışı kayıtlar (işlem geçmişi,
+  bildirim günlüğü, personel listesi) "Tümü"de kapalı şubeninki gibi kalır; şubenin **ödemeleri** "Tümü"nün listesinden, zilden ve
+  sabah e-postasından düşer (`loadUpcoming`). Stok defterinin gece işi silinen şubenin defterine
+  dokunmaz; Paraşüt'ten gelen fatura tedarikçinin varsayılanı silinen şubeyse şubesiz açılır. Kişinin, ödemenin ya da
+  kontrol listesinin bugünkü şubesi silinmişse seçicide "Ad (Silinenler'de)" diye kalır (kaydın bugünkü değeri; değiştirilince
+  geri seçilmez, başka kişinin seçicisinde yoktur: `seciliKalanlar`).
+- **Silinenler'deki şube düzenlenmez ve açılmaz**: kimliği ve adı yeni şubeye verilmez ("Bu kimlik/ad Silinenler'deki bir
+  şubede: önce geri alın ya da kalıcı silin").
+- **Silinenler bölümü:** Şubeler ve kasalar sayfasının altında katlanır: ad, silinme tarihi, kalan gün, **Geri al**. Silinen
+  şubenin Şube işlemleri sayfası yalnız Silinenler durumunu gösterir (geri al, kayıtları yeniden indir).
+- **30 gün** (`SILINENLER_GUN`): kayıtlar bu süre kesin durur ve geri alınır. Süre dolunca kendiliğinden silinmez (canlı veriyi
+  kendiliğinden silen gece işi geri alınamaz); satır "Kalıcı silinebilir" der, kalıcı silmeyi asıl yönetici yapar.
+- **Geri alma** (`restoreBranch`): silinme işareti boşalır, şube **kapalı** döner; yeniden açma Açık / kapalı kartından.
+  Aynı adda silinmemiş şube varsa reddedilir ("önce onu yeniden adlandırın"). Şube Silinenler'deyken onun da kaydı olan bir ay
+  kapandıysa o ay şubesiz mühürlenmiştir: geri almadan önce ay açılır (uyarı ayı söyler).
+
+### Dışa aktarma (şubenin kayıtları)
+
+**Kayıtları indir:** `GET /yonetim/sube-kayitlari?id=<şube>` (rota işleyicisi `src/app/yonetim/sube-kayitlari/route.ts`;
+yalnız asıl yönetici, konsol oturumuyla; başka bir siteden açılan istek reddedilir). Dosya `sube-<id>-<YYYY-MM-DD>.json`:
+`{ surum: 1, olusturuldu, sube, tablolar: { <tablo>: [satırlar] }, satirSayilari: { <tablo>: n }, tamam: true }`; satırlar veritabanının sütun adlarıyla. İçinde
+şubeye yabancı anahtar ya da şube sütunu taşıyan her tablonun şubeye ait satırları (ayar sürümleri, bildirim alıcısının
+şube listesi dahil) ve bunların çocukları (kasa raporunun fotoğraf ve düzeltme satırları, faturanın alt satırları, kontrol
+listesinin cevapları, personelin avans, belge ve sürümleri, stok belgesinin satırları, kasadan çıkana bağlı cari kaydı) var;
+liste `src/lib/sube-disa-aktarma.ts`'te, kapsamı `tests/sube-silinenler-db.test.ts` veritabanına karşı denetler. **Sırlar
+dosyaya girmez:** kasa anahtarı (şube ayarının şifreli alanları), platform anahtarları, kurulum kodunun özeti, parola özeti,
+iki adımlı doğrulamanın sırrı ve kurtarma kodları (bu sütunlar veritabanından hiç okunmaz); fatura belgesinin dosyası yerine
+boyutu girer (`data_boyut`). Dosya akışla yazılır (tablo tablo, sayfalı okuma; bellekte toplanmaz) ve bütünü tek bir salt okur
+işlemin anlık görüntüsünden gelir (REPEATABLE READ): indirme sürerken gün gönderen kasa satır kaydırmaz. `tamam` en sondadır:
+yarıda kesilen dosya geçerli JSON değildir. Biten indirme işlem geçmişine yazılır ("Şube kayıtları indirildi"). Sunucu indirmeyi
+taşımanın şartı yapmaz (indirme kanıtlanamaz); ekran indirmeden taşıtmaz.
+
+Testler: `tests/sube-silme.test.ts`, `tests/sube-disa-aktarma.test.ts`, `tests/sube-silinenler-db.test.ts`
+(`SUBE_SILINENLER_TEST_DATABASE_URL`).
 
 ### Tümü ve para birimi (P4, 9 Aralık 2026)
 

@@ -57,6 +57,8 @@ async function branchesOf(db: Reader): Promise<BranchRow[]> {
       // Örtük bağın kuralı şubenin ülkesine ve iş türüne bakar (KP-10; src/lib/branch-settings/rules.ts settingMode)
       country: s.branches.country,
       businessType: s.branches.businessType,
+      // Silinenler'deki şube kapalılar arasında da okunmaz (resolveForTills `closed`; kasa anahtarı onda hiç geçmez)
+      deletedAt: s.branches.deletedAt,
     })
     .from(s.branches)
     .orderBy(asc(s.branches.sortOrder), asc(s.branches.name));
@@ -157,12 +159,13 @@ export async function resolveBranchSetting<T extends Record<string, unknown>>(gr
 
 /**
  * Grubun açık şubelerdeki değerleri (ekranlar, "bu adres hangi listede"): şube kimliği → çözüm. `closed`: kapalı
- * fiziksel şubeler de (eski kayıtları okuyan hesaplar, ör. ModPOS föyünün ay yedeği)
+ * fiziksel şubeler de (eski kayıtları okuyan hesaplar, ör. ModPOS föyünün ay yedeği); Silinenler'deki şube hiçbirinde
+ * yok (kasa anahtarı: src/server/asilpos/branch.ts readKeys)
  */
 export async function resolveForTills<T extends Record<string, unknown>>(group: BranchSettingGroup<T>, db: Reader = getDb(), opts: { closed?: boolean } = {}): Promise<Map<string, ResolvedSetting<T>>> {
   const [rows, branches] = await Promise.all([rowsOf(db, group.id), branchesOf(db)]);
   const out = new Map<string, ResolvedSetting<T>>();
-  for (const b of branches.filter((x) => x.kind === "fiziksel" && (x.active || opts.closed))) out.set(b.id, await resolveWith(db, group, b.id, rows, branches));
+  for (const b of branches.filter((x) => x.kind === "fiziksel" && (x.active || (opts.closed && !x.deletedAt)))) out.set(b.id, await resolveWith(db, group, b.id, rows, branches));
   return out;
 }
 
@@ -184,7 +187,8 @@ export async function lockGroup(tx: Tx, grp: string) {
 async function settingBranch(tx: Tx, branchId: string): Promise<{ branch: BranchRow; branches: BranchRow[] }> {
   const branches = await branchesOf(tx);
   const branch = branches.find((b) => b.id === branchId);
-  if (!branch) throw new UserError("Şube bulunamadı");
+  // Silinenler'deki şubenin ayarı yazılmaz (sayfası yalnız Silinenler durumunu gösterir)
+  if (!branch || branch.deletedAt) throw new UserError("Şube bulunamadı");
   if (branch.kind !== "fiziksel") throw new UserError("Şube ayarları yalnız fiziksel şubede tutulur");
   return { branch, branches };
 }

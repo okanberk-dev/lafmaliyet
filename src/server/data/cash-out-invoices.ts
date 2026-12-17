@@ -2,7 +2,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, notExists, notInAr
 import { z } from "zod";
 
 import { supplierResolver } from "@/app/panel/tedarikciler/logic";
-import { ALL_BRANCHES, type BranchRow, type BranchScope, yabanciParaSubeIdleri } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, tumuDisindakiSubeIdleri } from "@/lib/branches";
 import { CASH_OUT_INVOICE_WINDOW, cashOutInvoiceDay, matchCashOutInvoices, nameKey, sameStoreName, type CashOutDocType } from "@/lib/cash-outs";
 import { addDays, todayTR } from "@/lib/reminders";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -112,10 +112,10 @@ export function scopeCashOutInvoiceState<S extends { pending: readonly { branchI
   state: S,
   scope: BranchScope,
   /** Şube kütüğü ("Tümü"de yabancı para birimli şubeleri ayırmak için; verilmezse süzülmez: eski çağrı, test) */
-  branches: readonly Pick<BranchRow, "id" | "currency" | "sortOrder" | "name">[] = [],
+  branches: readonly Pick<BranchRow, "id" | "currency" | "sortOrder" | "name" | "deletedAt">[] = [],
 ): S {
   if (scope === ALL_BRANCHES) {
-    const yabanci = new Set(yabanciParaSubeIdleri(branches));
+    const yabanci = new Set(tumuDisindakiSubeIdleri(branches));
     if (!yabanci.size) return state;
     return { ...state, pending: state.pending.filter((r) => !yabanci.has(r.branchId)), duplicates: state.duplicates.filter((r) => !yabanci.has(r.branchId)) };
   }

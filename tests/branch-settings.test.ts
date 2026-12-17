@@ -201,7 +201,9 @@ test("kaynak: yalnız yönetici yazar; yazım ve işlem geçmişi tek işlem; ba
   assert.match(server, /seal\(v\.trim\(\), "branch-settings"\)/, "gizli alan şifreli");
   const branches = read("src/server/actions/branches.ts");
   assert.match(branches, /mevcut\.active && !yeni\.active\) \{\s+const bagli = await branchSettingsCloseError\(/);
-  assert.match(branches, /branchDeleteError\([^;]*\?\? \(await branchSettingsCloseError\(/);
+  // Silme ve Silinenler'e taşıma (docs/SUBE.md › Şube işlemleri › Silme): ikisi de bağlı şube varken durur
+  const silme = branches.slice(branches.indexOf("export async function deleteBranch"), branches.indexOf("export async function restoreBranch"));
+  assert.equal((silme.match(/await branchSettingsCloseError\(db, (mevcut|once), BRANCH_SETTING_GROUPS\);\s+if \(bagli\) throw new UserError\(bagli\);/g) ?? []).length, 2);
   // Ekran yalnız yöneticiye (sayfa requireAdmin; /panel/subeler personele kapalı)
   assert.match(read("src/app/panel/subeler/[id]/page.tsx"), /await requireAdmin\(\);/);
 });

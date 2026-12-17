@@ -467,6 +467,21 @@ test("(d) paraBranchWhere: Tümü'de yabancı şubeler (pasif dahil) dışarıda
   assert.deepEqual(sqlOf(paraBranchWhereWithShared(schema.expenseEntries.branchId, "marina", ILE)), sqlOf(branchWhereWithShared(schema.expenseEntries.branchId, "marina")));
 });
 
+test("(d) paraBranchWhere: Silinenler'deki şube Tümü'den düşer (yabancılarla birlikte, ekrandaki sırayla); tek şubede tek eşitlik", () => {
+  const SIL = B("bodrum", { active: false, sortOrder: 4, deletedAt: new Date("2026-12-01T09:00:00Z") });
+  const notNull = sqlOf(paraBranchWhere(schema.cashReports.branchId, ALL_BRANCHES, [...TR, SIL]))!;
+  assert.equal(notNull.sql, '"cash_reports"."branch_id" not in ($1)');
+  assert.deepEqual(notNull.params, ["bodrum"]);
+  const nullable = sqlOf(paraBranchWhere(schema.expenseEntries.branchId, ALL_BRANCHES, [...TR, SIL]))!;
+  assert.equal(nullable.sql, '("expense_entries"."branch_id" is null or "expense_entries"."branch_id" not in ($1))');
+  assert.deepEqual(sqlOf(paraBranchWhere(schema.cashReports.branchId, ALL_BRANCHES, [...ILE, SIL]))!.params, ["bodrum", "nairobi", "mombasa"]);
+  assert.deepEqual(sqlOf(paraBranchWhere(schema.cashReports.branchId, "tuzla", [...TR, SIL])), sqlOf(branchWhere(schema.cashReports.branchId, "tuzla")));
+  // Geri alınan şube (alan yok): bugünkü SQL, koşul yok
+  const { deletedAt: _d, ...geri } = SIL;
+  void _d;
+  assert.equal(paraBranchWhere(schema.cashReports.branchId, ALL_BRANCHES, [...TR, geri]), undefined);
+});
+
 const pickerHtml = (branches: readonly BranchRow[], scope = ALL_BRANCHES) => renderToStaticMarkup(createElement(BranchPicker, { scope, branches }));
 
 test("(d) seçici: yabancı şube yokken çizim bugünkü düz liste (grup yok)", () => {

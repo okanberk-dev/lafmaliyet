@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { CASH_REPORT_GROUP, PARASUT_GROUP } from "@/lib/branch-settings/groups";
 import { settingMode, settingModeText } from "@/lib/branch-settings/rules";
-import { tillBranches } from "@/lib/branches";
+import { silinmemisler, tillBranches } from "@/lib/branches";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { konsolSubeYolu, panelden, YONETIM_YOLU } from "@/lib/yonetim-host";
@@ -45,12 +45,14 @@ export default function BranchesPage() {
 async function BranchesContent() {
   const me = await requireAdmin();
   const db = getDb();
-  const [rows, links, parasutLinks, emailRows] = await Promise.all([
+  const [kutuk, links, parasutLinks, emailRows] = await Promise.all([
     listBranches(db),
     settingLinks(CASH_REPORT_GROUP.id),
     settingLinks(PARASUT_GROUP.id),
     db.select({ id: s.branches.id, email: s.branches.email }).from(s.branches),
   ]);
+  // Silinenler'deki şube listede yok (yalnız Yönetim konsolunun Silinenler bölümünde)
+  const rows = silinmemisler(kutuk);
   // Birden çok kasa açıkken her fiziksel şubenin satırında kasa raporu alıcılarının ve Paraşüt hesabının durumu
   // ("Tuzla ile aynı"). Paraşüt çipi yalnız Paraşüt'ün kullanıldığı şubede (Türkiye; Şube ayarları'ndaki kartın koşulu):
   // Kenya mağazasının satırında yok, kayıtlı satırı silinmez

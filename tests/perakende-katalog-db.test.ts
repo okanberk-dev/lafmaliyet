@@ -390,7 +390,9 @@ describe("perakende kataloğu, veritabanında", { skip: !SERVER_URL && "PERAKEND
     // Yalnız kataloğu olan şube (Eldoret: başka kaydı yok) silinmez; arşivlenmiş ürün de sayılır
     const e = await k.urunOlustur(kisi.ana, "eldoret", { ad: "Cushion", fiyat: 300_00 });
     await k.urunArsivle(kisi.ana, "eldoret", e.urun.id, true);
-    assert.deepEqual(await branches.deleteBranch({ id: "eldoret" }), { ok: false, error: "Eldoret silinemez: bu şubeye yazılmış 1 kayıt var. Önce kapatın" });
+    // Kaydı olan şube hemen silinmez: Silinenler'e taşıma gerekir (docs/SUBE.md › Şube işlemleri › Silme). Kayıt sayısı
+    // artık ürünün geçmiş satırlarını da sayar (branchUsageCount perakende_urun_gecmisi): 1 ürün + 2 geçmiş satırı
+    assert.deepEqual(await branches.deleteBranch({ id: "eldoret" }), { ok: true, data: { id: "eldoret", silindi: false, tasimaGerekir: true, kayit: 3 } });
     assert.equal((await db.select().from(s.branches).where(eq(s.branches.id, "eldoret"))).length, 1);
     // Veritabanı da durdurur
     await assert.rejects(db.delete(s.branches).where(eq(s.branches.id, "eldoret")), (x: Error & { cause?: { code?: string } }) => x.cause?.code === "23503");

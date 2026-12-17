@@ -1,15 +1,16 @@
 "use client";
 
-import { Power, Shuffle, Trash2 } from "lucide-react";
+import { ArchiveRestore, Download, Power, Shuffle, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { GeriAlDugmesi } from "@/components/sube-islemleri/silinenler";
 import { useActionTransition } from "@/components/ui/action-error";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Field, Select } from "@/components/ui/form";
+import { Field, Input, Select } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import {
   BRANCH_KIND_LABEL,
@@ -23,8 +24,9 @@ import {
   type BranchRow,
 } from "@/lib/branches";
 import { POS_OFF_CONFIRM_PREFIX } from "@/lib/pos/tills";
-import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
-import { deleteBranch, updateBranch } from "@/server/actions/branches";
+import { AD_TUTMUYOR, adOnayiTutar, ONCE_KAPATIN, SILINENLER_GUN, silinenSureMetni, silmeYolu } from "@/lib/sube-silme";
+import { KONSOL_SUBELER_YOLU, konsolSubeKayitlariYolu } from "@/lib/yonetim-host";
+import { deleteBranch, moveBranchToTrash, updateBranch } from "@/server/actions/branches";
 
 /*
  * Yönetim konsolu › Şubeler ve kasalar › şube (docs/SUBE.md › Şube işlemleri): açık / kapalı durumu, tür ve kasa
@@ -58,7 +60,7 @@ export function DurumKarti({ branch, rows, canli }: { branch: BranchRow; rows: B
   }
 
   return (
-    <Card>
+    <Card id="durum">
       <CardHeader
         icon={<Power />}
         title="Açık / kapalı"
@@ -203,44 +205,147 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
   );
 }
 
-/** Silme: yalnız hiç kaydı olmayan şube (yanlış açılan kayıt); verisi olan şube kapatılır */
-export function SilKarti({ branch, silinemez, canli }: { branch: BranchRow; silinemez: string | null; canli: string | null }) {
+/** Silme penceresinin ve kartının ortak metni: Silinenler'e taşınan şubeye ne olur */
+export const SILINENLER_ETKISI = `Şube hiçbir listede, seçicide ve kasada görünmez; para tutarları “Tümü”den düşer. Kayıtları ${SILINENLER_GUN} gün kesin durur ve bu sürede geri alınır. Kalıcı silme Silinenler'den yapılır.`;
+
+/**
+ * Silme (docs/SUBE.md › Şube işlemleri › Silme; kural src/lib/sube-silme.ts silmeYolu). Hiç kaydı olmayan şube bugünkü
+ * gibi tek onayla hemen silinir. Kaydı olan şubede üç adım: (1) kayıtları indir (dosya; sunucu zorlamaz, ekran indirmeden
+ * taşıtmaz), (2) şubenin adını yaz, (3) Silinenler'e taşı. Şube açıksa düğme kapalı ("Önce şubeyi kapatın", Açık / kapalı
+ * kartına bağlantı). Sabit kayıtta ve ayarı başka şubece kullanılan şubede nedeni
+ */
+export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRow; silinemez: string | null; kayit: number; canli: string | null }) {
   const router = useRouter();
   const [soru, setSoru] = useState(false);
+  /** Sunucu "kaydı var" dediyse (sayfa açıkken kayıt geldi) ekran taşıma adımlarına geçer */
+  const [tasima, setTasima] = useState(silmeYolu(branch, kayit) === "tasima");
+  const [indirildi, setIndirildi] = useState(false);
+  const [ad, setAd] = useState("");
   const [bekliyor, basla] = useActionTransition();
+  const adTutar = adOnayiTutar(ad, branch.name);
 
   function sil() {
     basla(async () => {
       const r = await deleteBranch({ id: branch.id });
       if (!r.ok) return void toast.error(r.error);
       setSoru(false);
+      if (!r.data.silindi) {
+        setTasima(true);
+        return void toast.info(`${branch.name} şubesinin kaydı var: önce kayıtları indirin, sonra Silinenler'e taşıyın`);
+      }
       toast.success(`${branch.name} silindi`);
       router.push(KONSOL_SUBELER_YOLU);
     });
   }
 
+  function tasi() {
+    basla(async () => {
+      const r = await moveBranchToTrash({ id: branch.id, confirmName: ad });
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(`${branch.name} Silinenler'e taşındı`);
+      router.push(`${KONSOL_SUBELER_YOLU}#silinenler`);
+    });
+  }
+
+  if (silinemez || !tasima) {
+    return (
+      <Card>
+        <CardHeader icon={<Trash2 />} title="Şubeyi sil" description="Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için)." />
+        <div className="space-y-2 px-5 pb-5">
+          <Button variant="danger" onClick={() => setSoru(true)} disabled={bekliyor || silinemez !== null} className="max-sm:w-full">
+            Şubeyi sil
+          </Button>
+          {silinemez ? <p className="text-[13px] text-ink-mute">{silinemez}</p> : null}
+        </div>
+        <ConfirmDialog
+          open={soru}
+          onClose={() => setSoru(false)}
+          onConfirm={sil}
+          pending={bekliyor}
+          title={`${branch.name} silinsin mi?`}
+          description={
+            <div className="space-y-3">
+              <CanliNotu canli={canli} />
+              <p>Şube kaydı silinir; geri alınamaz.</p>
+            </div>
+          }
+        />
+      </Card>
+    );
+  }
+
+  const acik = branch.active;
   return (
     <Card>
-      <CardHeader icon={<Trash2 />} title="Şubeyi sil" description="Yalnız hiç kaydı olmayan şube silinir (yanlış açılan kayıt için). Verisi olan şubeyi silmek yerine kapatın." />
-      <div className="space-y-2 px-5 pb-5">
-        <Button variant="danger" onClick={() => setSoru(true)} disabled={bekliyor || silinemez !== null} className="max-sm:w-full">
-          Şubeyi sil
-        </Button>
-        {silinemez ? <p className="text-[13px] text-ink-mute">{silinemez}</p> : null}
+      <CardHeader icon={<Trash2 />} title="Şubeyi sil" description={`Bu şubeye yazılmış ${kayit.toLocaleString("tr-TR")} kayıt var: şube Silinenler'e taşınır.`} />
+      <div className="space-y-4 px-5 pb-5">
+        <p className="text-[13px] leading-5 text-ink-mute">{SILINENLER_ETKISI}</p>
+        {acik ? (
+          <Notice
+            tone="warn"
+            size="sm"
+            title={ONCE_KAPATIN}
+            text="Açık şube Silinenler'e taşınmaz. Kapatınca kasa kurulum bağlantıları iptal olur."
+            action={
+              <ButtonLink href="#durum" size="sm" variant="secondary">
+                Açık / kapalı
+              </ButtonLink>
+            }
+          />
+        ) : null}
+        <ol className="space-y-4">
+          <li className="space-y-2">
+            <p className="text-sm font-medium text-ink">1. Kayıtları indirin</p>
+            {/* Dosya akışla iner (rota işleyicisi); indirme işlem geçmişine yazılır. Sunucu indirmeyi zorlamaz, ekran ister */}
+            <a href={konsolSubeKayitlariYolu(branch.id)} download onClick={() => setIndirildi(true)} className={buttonClass("secondary", "md", "max-sm:w-full")}>
+              <Download className="size-4" aria-hidden="true" /> Kayıtları indir
+            </a>
+            {indirildi ? <p className="text-[13px] text-ink-mute">Dosya iniyor. Bilgisayarınızda açılıp açılmadığına bakın.</p> : null}
+          </li>
+          <li>
+            <Field label="2. Şubenin adını yazın" htmlFor="sil-ad" hint={`Onay için “${branch.name}” yazın.`} error={ad.trim() && !adTutar ? AD_TUTMUYOR : undefined}>
+              <Input id="sil-ad" value={ad} autoComplete="off" disabled={acik || bekliyor} onChange={(e) => setAd(e.target.value)} />
+            </Field>
+          </li>
+          <li className="space-y-2">
+            <p className="text-sm font-medium text-ink">{"3. Silinenler'e taşıyın"}</p>
+            <Button variant="danger" onClick={tasi} disabled={acik || !indirildi || !adTutar || bekliyor} className="max-sm:w-full">
+              <Trash2 className="size-4" aria-hidden="true" /> {"Silinenler'e taşı"}
+            </Button>
+            {!acik && !indirildi ? <p className="text-[13px] text-ink-mute">Önce kayıtları indirin.</p> : null}
+          </li>
+        </ol>
       </div>
-      <ConfirmDialog
-        open={soru}
-        onClose={() => setSoru(false)}
-        onConfirm={sil}
-        pending={bekliyor}
-        title={`${branch.name} silinsin mi?`}
-        description={
-          <div className="space-y-3">
-            <CanliNotu canli={canli} />
-            <p>Şube kaydı silinir; geri alınamaz.</p>
-          </div>
-        }
-      />
     </Card>
   );
+}
+
+/**
+ * Silinenler'deki şubenin sayfası (yalnız bu kart): ne zaman silindiği, kalan gün, geri al (şube kapalı döner), kayıtları
+ * yeniden indir. Kalıcı silme ayrı dilimde (Silinenler'den)
+ */
+export function SilinenKarti({ branch, deletedBy }: { branch: BranchRow & { deletedAt: Date }; deletedBy?: string | null }) {
+  return (
+    <Card>
+      <CardHeader
+        icon={<ArchiveRestore />}
+        title="Silinenler'de"
+        description={`${tarihSaat(branch.deletedAt)} tarihinde${deletedBy ? ` ${deletedBy} tarafından` : ""} taşındı · ${silinenSureMetni(branch.deletedAt)}`}
+      />
+      <div className="space-y-3 px-5 pb-5">
+        <p className="text-[13px] leading-5 text-ink-mute">{SILINENLER_ETKISI}</p>
+        <div className="flex flex-wrap gap-2">
+          <GeriAlDugmesi id={branch.id} name={branch.name} />
+          <a href={konsolSubeKayitlariYolu(branch.id)} download className={buttonClass("secondary", "sm", "max-sm:w-full")}>
+            <Download className="size-4" aria-hidden="true" /> Kayıtları indir
+          </a>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** "17 Aralık 2026 14:05" (İstanbul saati) */
+function tarihSaat(d: Date): string {
+  return new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
 }

@@ -82,7 +82,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   const { id } = await params;
   if (!BRANCH_ID_PATTERN.test(id)) notFound();
   const branches = await listBranches();
-  const branch = branches.find((b) => b.id === id);
+  // Silinenler'deki şubenin ayarları açılmaz (yalnız Yönetim konsolunda Silinenler durumu)
+  const branch = branches.find((b) => b.id === id && !b.deletedAt);
   if (!branch) notFound();
   const others = tillBranches(branches).filter((b) => b.id !== id);
   const header = (

@@ -52,10 +52,21 @@ async function kutukSatirlari(db: DB): Promise<BranchRow[]> {
       posRate: s.branches.posRate,
       features: s.branches.features,
       ...PROFIL_SUTUNLARI,
+      deletedAt: s.branches.deletedAt,
     })
     .from(s.branches)
     .orderBy(asc(s.branches.sortOrder), asc(s.branches.name));
-  return sortBranches(rows);
+  return sortBranches(rows.map(silinmeAlani));
+}
+
+/**
+ * Silinenler'in alanı yalnız silinen şubede durur (BranchRow.deletedAt): silinen yokken kütüğün satırları (ve istemciye
+ * giden listeler) bugünküyle aynı. Silinen şube kütükte kalır: kapalıdır, adı eski kayıtlarda okunur, para birimi "Tümü"nün
+ * süzgecine girer (docs/SUBE.md › Şube işlemleri › Silme)
+ */
+function silinmeAlani<T extends { deletedAt: Date | null }>(row: T): Omit<T, "deletedAt"> & { deletedAt?: Date } {
+  const { deletedAt, ...rest } = row;
+  return deletedAt ? { ...rest, deletedAt } : rest;
 }
 
 /**
@@ -117,11 +128,12 @@ export async function getBranch(db: DB, id: string): Promise<BranchRow | null> {
       // Franchise sahibinin iletişimi yalnız sunucuda okunan tek şubede (listBranches istemci bileşenlerine de gider)
       ownerName: s.branches.ownerName,
       ownerEmail: s.branches.ownerEmail,
+      deletedAt: s.branches.deletedAt,
     })
     .from(s.branches)
     .where(eq(s.branches.id, id))
     .limit(1);
-  return row ?? null;
+  return row ? silinmeAlani(row) : null;
 }
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -159,7 +171,7 @@ export async function featureAudienceIds(feature: BranchFeature, db: DB = getDb(
  * kararı): boş satır hiçbir şubeye sayılmaz, zaten `eq` onu dışarıda bırakır. Tek sorguda toplanır ki şube listesi
  * ekranı tablo başına bir gidiş dönüş yapmasın.
  */
-export async function branchUsageCount(db: DB, id: string): Promise<number> {
+export async function branchUsageCount(db: Pick<DB, "select" | "execute">, id: string): Promise<number> {
   const tables = [
     s.cashReports,
     s.posDayReports,
@@ -219,6 +231,9 @@ export async function branchUsageCount(db: DB, id: string): Promise<number> {
     s.magazaStokBelgeleri,
     // Mağazanın stok özeti (KP-46b; kasanın bakiyelerinin kopyası): özeti olan şube silinmez (yabancı anahtar da durdurur)
     s.magazaStokOzetleri,
+    // Perakende ürün geçmişi (yabancı anahtar restrict): bugün yalnız ürünle birlikte oluşur, yine de ayrıca sayılır ki
+    // ürünsüz kalan geçmiş satırı şubenin "hemen silinmesini" yabancı anahtar hatasına düşürmesin
+    s.perakendeUrunGecmisi,
   ];
   const counts = await Promise.all(
     tables.map(async (table) => {

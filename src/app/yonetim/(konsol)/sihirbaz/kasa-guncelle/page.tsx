@@ -43,8 +43,8 @@ export default function KasaGuncellePage() {
 async function Icerik() {
   await requireYonetim();
   const [r, tum] = await Promise.all([kasaListesi(), listBranches(getDb())]);
-  // Eylemle aynı: kasası olan yalnız fiziksel şube (src/server/actions/kasa-guncelleme.ts hedefKasa)
-  const subeler = tum.filter((b) => b.kind === "fiziksel");
+  // Eylemle aynı: kasası olan yalnız fiziksel şube, Silinenler'deki hariç (src/server/actions/kasa-guncelleme.ts hedefKasa)
+  const subeler = tum.filter((b) => b.kind === "fiziksel" && !b.deletedAt);
   if (!r.ok) {
     return <KasaGuncelleSihirbazi satirlar={[]} enYeni={null} surumler={[]} hata={r.error} guncelleAction={kasaSimdiGuncelle} sabitleAction={kasaSurumuSabitle} />;
   }

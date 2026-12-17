@@ -1,4 +1,4 @@
-import { Globe, Plus, Settings2 } from "lucide-react";
+import { ChevronDown, Globe, Plus, Settings2, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -7,10 +7,12 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { SubeEkleme } from "@/components/sube-ekleme/sube-ekleme-client";
+import { GeriAlDugmesi } from "@/components/sube-islemleri/silinenler";
+import { SILINENLER_GUN, silinenSureMetni, silinenSuresiDoldu } from "@/lib/sube-silme";
 import { KONSOL_YENI_SUBE_YOLU, konsolSubeYolu } from "@/lib/yonetim-host";
 import { createBranch, releaseBranchTill, saveBranchStaff, sendBranchInstall } from "@/server/actions/branches";
 import { requireYonetim } from "@/server/auth/dal";
-import { subeEklemeVerisi } from "@/server/sube-ekleme";
+import { subeEklemeVerisi, subeSilinenler, type SilinenSube } from "@/server/sube-ekleme";
 
 export const metadata: Metadata = { title: "Şubeler ve kasalar" };
 
@@ -47,9 +49,12 @@ export default function SubelerVeKasalarPage() {
 
 async function Icerik() {
   await requireYonetim();
+  const silinenlerP = subeSilinenler();
   const veri = await subeEklemeVerisi();
+  const silinenler = await silinenlerP;
   const kanallar = veri.rows.filter((b) => b.kind === "online");
   return (
+    <>
     <SubeEkleme
       {...veri}
       kanallar={
@@ -78,5 +83,57 @@ async function Icerik() {
       staffAction={saveBranchStaff}
       releaseAction={releaseBranchTill}
     />
+    {silinenler.length ? <Silinenler rows={silinenler} now={new Date()} /> : null}
+    </>
   );
+}
+
+/**
+ * Silinenler (docs/SUBE.md › Şube işlemleri › Silme): ana listede olmayan, kayıtları duran şubeler; katlanır bölüm, en son
+ * silinen önce. Satırda ad, silinme tarihi, kalan gün (süre dolunca "Kalıcı silinebilir"), Geri al ve şubenin sayfası
+ */
+function Silinenler({ rows, now }: { rows: SilinenSube[]; now: Date }) {
+  return (
+    <details id="silinenler" className="group mt-6 rounded-card bg-panel target:ring-2 target:ring-accent/50">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm font-semibold text-ink">
+        <Trash2 className="size-4 text-ink-mute" aria-hidden="true" />
+        Silinenler
+        <Badge tone="gray">{rows.length}</Badge>
+        <ChevronDown className="ml-auto size-4 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <p className="px-5 pb-2 text-[13px] text-ink-mute">
+        Hiçbir listede, seçicide ve kasada görünmezler; para tutarları “Tümü”den düşer. Kayıtları {SILINENLER_GUN} gün kesin durur, bu sürede geri alınır.
+      </p>
+      <ul className="flex flex-col gap-2 px-3 pb-3">
+        {rows.map((b) => {
+          const doldu = silinenSuresiDoldu(b.deletedAt, now);
+          return (
+            <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-surface px-4 py-3 text-sm">
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold break-words text-ink">{b.name}</span>
+                  <code className="text-[12px] text-ink-mute">{b.id}</code>
+                </p>
+                <p className="mt-0.5 text-[13px] text-ink-mute">
+                  {gunTR(b.deletedAt)} silindi{b.deletedBy ? ` · ${b.deletedBy}` : ""} ·{" "}
+                  <span className={doldu ? "font-medium text-ink" : undefined}>{silinenSureMetni(b.deletedAt, now)}</span>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 max-sm:w-full">
+                <GeriAlDugmesi id={b.id} name={b.name} />
+                <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="ghost" className="max-sm:w-full" aria-label={`${b.name}: Silinenler sayfası`}>
+                  Ayrıntı
+                </ButtonLink>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+/** "17 Aralık 2026" (İstanbul günü) */
+function gunTR(d: Date): string {
+  return new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric" }).format(d);
 }

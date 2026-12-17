@@ -4,7 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, yabanciParaSubeIdleri, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, tumuDisindakiSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { dateTR, monthLabel, tl, type ParaBicimi } from "@/lib/format";
@@ -247,7 +247,7 @@ async function followedAmount(r: ReminderDbRow, nextDue: string): Promise<number
   const [fixed, kutuk] = await Promise.all([db.select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id)), listBranches(db)]);
   // Eşleşme nakit planınınkiyle aynı: katlanmış ad, en küçük kimlik. Hatırlatıcı Türk lirası: yabancı para birimli şubenin
   // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
-  const yabanci = new Set(yabanciParaSubeIdleri(kutuk));
+  const yabanci = new Set(tumuDisindakiSubeIdleri(kutuk));
   const f = fixed.find((x) => (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
   if (!f) return null;
   const versions = await db

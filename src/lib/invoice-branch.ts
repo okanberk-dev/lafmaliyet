@@ -90,13 +90,13 @@ export function invoiceBranchError(value: InvoiceBranchValue, branches: readonly
 
 /**
  * Kendiliğinden gelen şube değeri (tedarikçi kartının varsayılanı, Paraşüt hesabının şubesi) para birimi Türk lirası
- * olmayan bir şubeyi gösteriyorsa yok sayılır (null: şubesi seçilmemiş, kutuda bekler); öbür değerler olduğu gibi döner.
- * Kütükte olmayan şube de olduğu gibi döner (eski davranış)
+ * olmayan ya da Silinenler'deki bir şubeyi gösteriyorsa yok sayılır (null: şubesi seçilmemiş, kutuda bekler; silinen şubeye
+ * düşen fatura "Tümü"den de düşerdi); öbür değerler olduğu gibi döner. Kütükte olmayan şube de olduğu gibi döner (eski davranış)
  */
-export function tlFaturaSubesi(value: InvoiceBranchValue, branches: readonly (Pick<BranchRow, "id"> & { currency?: string | null })[]): InvoiceBranchValue {
+export function tlFaturaSubesi(value: InvoiceBranchValue, branches: readonly (Pick<BranchRow, "id" | "deletedAt"> & { currency?: string | null })[]): InvoiceBranchValue {
   if (!value || value === INVOICE_SHARED) return value;
   const b = branches.find((x) => x.id === value);
-  return b && !tlSubesi(b) ? null : value;
+  return b && (!tlSubesi(b) || b.deletedAt) ? null : value;
 }
 
 /** Seçicinin seçenekleri: etkin ve Türk lirasıyla çalışan şubeler sırasıyla, sonra İşletme geneli (seçilmemiş ayrıca) */

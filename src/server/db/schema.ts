@@ -316,6 +316,13 @@ export const branches = pgTable(
      * dönmüş şube de profili açık varsayılan değerlerle gönderir (kasa "alan yoksa değişiklik yok" der; src/lib/asilpos/profil.ts)
      */
     profileChangedAt: timestamp("profile_changed_at", { withTimezone: true }),
+    /**
+     * Silinenler (docs/SUBE.md › Şube işlemleri › Silme): şube Silinenler'e taşındığı an ve taşıyan (asıl yöneticinin adı).
+     * Doluysa şube kapalıdır (active=false) ve hiçbir listede, seçicide ve kasada görünmez; "Tümü"nün para okuması onu
+     * dışarıda bırakır. Kayıtlar durur; geri alınınca boşalır (şube kapalı kalır). Kalıcı silme Silinenler'den
+     */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedBy: text("deleted_by"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -325,6 +332,8 @@ export const branches = pgTable(
     check("branches_business_type_ck", sql`${t.businessType} in ('kafe','perakende')`),
     check("branches_locale_ck", sql`${t.locale} in ('tr','en')`),
     check("branches_ownership_ck", sql`${t.ownership} in ('kendi','franchise')`),
+    // Silinenler'deki şube hep kapalıdır (yeniden açılmadan önce geri alınır)
+    check("branches_deleted_closed_ck", sql`${t.deletedAt} is null or not ${t.active}`),
     check("branches_pos_source_ck", sql`${t.posSource} in (${POS_SOURCE_SQL})`),
     // Online kanalın kasası olmaz, fiziksel şube kasasız kalmaz (src/lib/branches.ts branchSourceError)
     check(

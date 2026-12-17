@@ -19,7 +19,7 @@ import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
 import { requireYonetim } from "@/server/auth/dal";
 import { subeIslemVerisi, type SubeIslemVerisi } from "@/server/sube-islemleri";
 
-import { DurumKarti, KasaProgramiKarti, SilKarti } from "./sube-islemleri";
+import { DurumKarti, KasaProgramiKarti, SilinenKarti, SilKarti } from "./sube-islemleri";
 
 export const metadata: Metadata = { title: "Şube işlemleri" };
 
@@ -54,6 +54,20 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
   const v = await subeIslemVerisi(id);
   if (!v) notFound();
   const { branch } = v;
+  // Silinenler'deki şube: yalnız Silinenler durumu (geri al, kayıtları indir); kasa, ayar ve kapatma yok
+  if (branch.deletedAt) {
+    return (
+      <div className="flex flex-col gap-5">
+        <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl font-semibold tracking-tight text-ink">
+          {branch.name}
+          <Badge tone="red">{"Silinenler'de"}</Badge>
+        </h1>
+        <div className="max-w-2xl">
+          <SilinenKarti branch={{ ...branch, deletedAt: branch.deletedAt }} deletedBy={v.silen} />
+        </div>
+      </div>
+    );
+  }
   const canli = v.canli ? canliBaslik(branch.name) : null;
   const KasaSimgesi = v.kasa ? KASA_SIMGESI[v.kasa.durum] : null;
   return (
@@ -110,7 +124,7 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
         </div>
         <div className="grid gap-5 md:grid-cols-2">
           <DurumKarti branch={branch} rows={v.rows} canli={canli} />
-          <SilKarti branch={branch} silinemez={v.silinemez} canli={canli} />
+          <SilKarti branch={branch} silinemez={v.silinemez} kayit={v.kayit} canli={canli} />
         </div>
       </section>
     </div>

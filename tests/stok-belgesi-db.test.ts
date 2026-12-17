@@ -573,7 +573,8 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     assert.equal((await branches.updateBranch({ id: "nakuru", dil: "tr" })).ok, true);
     // Belgesiz ve katalogsuz mağaza (Kisumu) kafeye döner
     assert.equal((await branches.updateBranch({ id: "kisumu", isTuru: "kafe" })).ok, true);
-    assert.deepEqual(await branches.deleteBranch({ id: "nakuru" }), { ok: false, error: "Nakuru silinemez: bu şubeye yazılmış 1 kayıt var. Önce kapatın" });
+    // Kaydı olan şube hemen silinmez: Silinenler'e taşıma gerekir (docs/SUBE.md › Şube işlemleri › Silme); kayıt sayısı aynı
+    assert.deepEqual(await branches.deleteBranch({ id: "nakuru" }), { ok: true, data: { id: "nakuru", silindi: false, tasimaGerekir: true, kayit: 1 } });
     await assert.rejects(db.delete(s.branches).where(eq(s.branches.id, "nakuru")), (x: Error & { cause?: { code?: string } }) => x.cause?.code === "23503");
     // Kafeye dönen şubede belge açılmaz; kapalı mağazanın belgesi okunur, yazılmaz
     await red(b.belgeAc(kisi.ana, "kisumu", { tur: "sayim", kapsam: "tam" }, db), b.STOK_PERAKENDE_DEGIL);

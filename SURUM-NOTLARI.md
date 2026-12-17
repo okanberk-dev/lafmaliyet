@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.99.0 (17 Aralık 2026)
+
+- Kaydı olan şube artık silinebiliyor (konsol › Şubeler, yalnız asıl yönetici). Önce şube kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır: hiçbir listede, seçicide ve kasada görünmez, tutarları "Tümü"den düşer. İstenince geri alınır. Faturası ya da kapanmış ayda kaydı olan şube taşınmaz; ekran nedenini ve yolunu yazar.
+
 ## 0.98.0 (17 Aralık 2026)
 
 - Kenya mağazasında Kaçak raporu açıldı: onaylanan sayımların kasanın beklenen stoğuyla farkını ürün ürün, adet ve alış maliyetiyle, şubenin kendi parasıyla gösterir. Onayda sıfırlanan, hiç sayılmamış ürünler de kayıp yazılır. Açılış sayımı ve deneme sayımı rapora girmez. Kafelerin raporu değişmedi.

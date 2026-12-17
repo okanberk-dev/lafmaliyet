@@ -16,6 +16,7 @@ import { featureChangeError, featureListFor, isBranchFeature } from "./branch-fe
 import { BRANCH_IDENTITY_MAX } from "./branch-settings/groups";
 import { BRANCH_NAME_MAX, branchIdError, DEFAULT_POS_RATE, epostaGecerli, posRateError, type BranchPosSource, type BranchRow } from "./branches";
 import { parseNumberTR } from "./calc/expr";
+import { SILINENLERDE_CAKISMA } from "./sube-silme";
 import { num } from "./format";
 import {
   ozellikBilgisi,
@@ -296,10 +297,15 @@ export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly Branch
       const ad = t.name.trim();
       if (!ad) h.ad = "Şube adı gerekli";
       else if (ad.length > BRANCH_NAME_MAX) h.ad = `Şube adı en çok ${BRANCH_NAME_MAX} karakter`;
-      else if (rows.some((b) => b.name.localeCompare(ad, "tr", { sensitivity: "base" }) === 0)) h.ad = "Bu adda bir şube zaten var";
+      else {
+        // Silinenler'deki şube de adı ve kimliği tutar (createBranch'in metniyle aynı)
+        const ayniAd = rows.find((b) => b.name.localeCompare(ad, "tr", { sensitivity: "base" }) === 0);
+        if (ayniAd) h.ad = ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : "Bu adda bir şube zaten var";
+      }
       const idHata = branchIdError(t.id);
+      const ayniKimlik = idHata ? undefined : rows.find((b) => b.id === t.id.trim());
       if (idHata) h.kimlik = idHata;
-      else if (rows.some((b) => b.id === t.id.trim())) h.kimlik = "Bu kimlikte bir şube zaten var";
+      else if (ayniKimlik) h.kimlik = ayniKimlik.deletedAt ? SILINENLERDE_CAKISMA("kimlik") : "Bu kimlikte bir şube zaten var";
       const gerekli = kimlikGerekli(t);
       if (gerekli && !t.isletme.trim()) h.isletme = "Bu şubede işletme adı gerekli";
       else if (t.isletme.trim().length > MAKS.isletme) h.isletme = `İşletme adı en çok ${MAKS.isletme} karakter`;

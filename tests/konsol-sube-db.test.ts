@@ -212,17 +212,21 @@ describe("Yönetim konsolu: şube işlemleri veritabanında", { skip: !SERVER_UR
     assert.deepEqual([(await branchRow("bodrum")).kind, (await branchRow("bodrum")).posSource, (await branchRow("bodrum")).active], ["fiziksel", "asilpos", true]);
   });
 
-  test("silme konsoldan: yalnız hiç kaydı olmayan şube; Marina ve sabit kayıt silinmez; ekran aynı nedeni önceden söyler", async () => {
+  test("silme konsoldan: yalnız hiç kaydı olmayan şube hemen silinir; Marina'da Silinenler'e taşıma gerekir; sabit kayıt silinmez; ekran aynı şeyi önceden söyler", async () => {
     await konsol();
     assert.equal((await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", openedOn: null })).ok, true);
     assert.equal((await islem.subeIslemVerisi("kas", db))?.silinemez, null);
     assert.equal((await branches.deleteBranch({ id: "kas" })).ok, true);
     assert.equal(await branchRow("kas"), undefined);
 
+    // Kaydı olan şube hemen silinmez (docs/SUBE.md › Şube işlemleri › Silme): hata yerine "Silinenler'e taşıma gerekir"
+    // döner, hiçbir şey yazılmaz; ekran aynı kayıt sayısıyla taşıma adımlarını gösterir
     const marina = await branches.deleteBranch({ id: "marina" });
-    assert.ok(!marina.ok && /^Marina silinemez: bu şubeye yazılmış \d+ kayıt var\. Önce kapatın$/.test(marina.error), JSON.stringify(marina));
+    assert.ok(marina.ok && !marina.data.silindi && marina.data.tasimaGerekir && marina.data.kayit > 0, JSON.stringify(marina));
     assert.ok(await branchRow("marina"), "Marina duruyor");
-    assert.equal((await islem.subeIslemVerisi("marina", db))?.silinemez, marina.ok ? null : marina.error, "ekran sunucuyla aynı nedeni söyler");
+    assert.equal((await branchRow("marina")).deletedAt, null, "Marina Silinenler'e taşınmadı");
+    const ekran = await islem.subeIslemVerisi("marina", db);
+    assert.deepEqual([ekran?.silinemez, ekran?.kayit], [null, marina.ok && !marina.data.silindi ? marina.data.kayit : -1], "ekran sunucuyla aynı sayıyı söyler");
     assert.deepEqual(await branches.deleteBranch({ id: "tuzla" }), { ok: false, error: "Tuzla silinemez" });
   });
 

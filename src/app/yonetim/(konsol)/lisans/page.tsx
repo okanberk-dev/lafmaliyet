@@ -52,7 +52,8 @@ export default function LisansPage() {
 async function Icerik() {
   await requireYonetim();
   const db = getDb();
-  const subeler = (await listBranches(db)).filter((b) => b.kind === "fiziksel").sort((a, b) => Number(b.active) - Number(a.active));
+  // Silinenler'deki şube listede yok (Şubeler ve kasalar › Silinenler)
+  const subeler = (await listBranches(db)).filter((b) => b.kind === "fiziksel" && !b.deletedAt).sort((a, b) => Number(b.active) - Number(a.active));
   const durum = await loadKasaDurumlari(
     subeler.map((b) => b.id),
     db,
@@ -113,8 +114,8 @@ async function Icerik() {
 async function KasaGuncellemeleri() {
   await requireYonetim();
   const [r, tum] = await Promise.all([kasaListesi(), listBranches(getDb())]);
-  // Eylemle aynı: kasası olan yalnız fiziksel şube (src/server/actions/kasa-guncelleme.ts hedefKasa)
-  const subeler = tum.filter((b) => b.kind === "fiziksel");
+  // Eylemle aynı: kasası olan yalnız fiziksel şube, Silinenler'deki hariç (src/server/actions/kasa-guncelleme.ts hedefKasa)
+  const subeler = tum.filter((b) => b.kind === "fiziksel" && !b.deletedAt);
   const baslik = (
     <CardHeader
       icon={<MonitorDown />}

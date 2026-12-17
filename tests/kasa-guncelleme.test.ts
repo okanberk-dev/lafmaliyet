@@ -195,7 +195,7 @@ test("kaynak: eylemler yalnız asıl yönetici (konsol oturumu), imza ve anahtar
     assert.doesNotMatch(govde, /d\.ad\b|d\.surum\b/, `${fn}: ad ve sürüm adı sunucudan`);
   }
   assert.match(src, /const h = islemHedefi\(r\.liste, kurulumId, subeler\);/);
-  assert.match(src, /const subeler = tum\.filter\(\(b\) => b\.kind === "fiziksel"\);/, "yalnız fiziksel şube eşleşir");
+  assert.match(src, /const subeler = tum\.filter\(\(b\) => b\.kind === "fiziksel" && !b\.deletedAt\);/, "yalnız fiziksel şube eşleşir (Silinenler'deki hariç)");
   const server = read("src/server/asilpos/kasa-guncelleme.ts");
   for (const line of server.split("\n").filter((l) => /console\./.test(l))) assert.doesNotMatch(line, /anahtar|signature|headers|body|json/i, line);
 });

@@ -91,6 +91,12 @@ export interface BranchRow {
    * sorgular okur (listBranches okumaz). Doluysa varsayılana dönmüş şube de profili açık gönderir
    */
   profileChangedAt?: Date | null;
+  /**
+   * Silinenler'e taşındığı an (branches.deleted_at; src/lib/sube-silme.ts): yalnız silinen şubede var. Silinen şube hep
+   * kapalıdır; kütükte durur (adı eski kayıtlarda okunur, para birimi "Tümü"nün süzgecine girer) ama hiçbir listede,
+   * seçicide ve kasada görünmez (`silinmemisler`). Silinen yokken kütüğün satırları bugünküyle aynı (alan yok)
+   */
+  deletedAt?: Date | null;
 }
 
 /** İlk kurulumda ve boş veritabanında yazılan kayıtlar (idempotent; scripts/seed.ts) */
@@ -243,6 +249,42 @@ export function anaParaSubesi(b: Pick<BranchRow, "currency">): boolean {
  */
 export function yabanciParaSubeIdleri(rows: readonly Pick<BranchRow, "id" | "currency" | "sortOrder" | "name">[]): string[] {
   return sortBranches(rows.filter((b) => !anaParaSubesi(b))).map((b) => b.id);
+}
+
+/** Şube Silinenler'de mi (src/lib/sube-silme.ts) */
+export function silinmis(b: Pick<BranchRow, "deletedAt">): boolean {
+  return b.deletedAt != null;
+}
+
+/**
+ * Silinenler'de olmayan şubeler: kapalı şubeyi de gösteren her liste, kart ve "seçili kalsın" seçicisi bununla süzer
+ * (silinen şube hep kapalı olduğu için yalnız açıkları gösteren yerler zaten göstermez). Silinen yokken listenin kendisi
+ */
+export function silinmemisler<T extends Pick<BranchRow, "deletedAt">>(rows: readonly T[]): T[] {
+  return rows.filter((b) => !silinmis(b));
+}
+
+/**
+ * "Seçili kalsın" seçicilerinin (kişinin, ödemenin, kontrol listesinin bugünkü şubesi kapalıysa o da seçenekte kalır) adı:
+ * Silinenler'deki şube "Ad (Silinenler'de)" diye belli olur; öbürleri adıyla. Silinen şube yalnız ona bağlı kalmış kaydın
+ * bugünkü değeri olarak görünür, başka kayıt için seçenek değildir (seçenek listesi bunu kayıtla süzer)
+ */
+export function silinenAdi(b: Pick<BranchRow, "name" | "deletedAt">): string {
+  return silinmis(b) ? `${b.name} (Silinenler'de)` : b.name;
+}
+
+/** Seçenek listesi: `silinen` işaretli satır (Silinenler'deki şube) yalnız kaydın bugünkü değeriyse kalır; işaretli satır yoksa listenin kendisi */
+export function seciliKalanlar<T extends { id: string; silinen?: true }>(secenekler: readonly T[], bugunku: string | null): readonly T[] {
+  return secenekler.some((b) => b.silinen) ? secenekler.filter((b) => !b.silinen || b.id === bugunku) : secenekler;
+}
+
+/**
+ * "Tümü"nün para okumasının dışarıda bıraktığı şubeler (src/server/branch-scope.ts paraBranchWhere): para birimi ana para
+ * birimi olmayanlar (`yabanciParaSubeIdleri`) ∪ Silinenler'dekiler, ekrandaki sırayla. İkisi de yokken boş: hiçbir sorguya
+ * koşul eklenmez (SQL bugünküyle bayt bayt aynı)
+ */
+export function tumuDisindakiSubeIdleri(rows: readonly Pick<BranchRow, "id" | "currency" | "sortOrder" | "name" | "deletedAt">[]): string[] {
+  return sortBranches(rows.filter((b) => !anaParaSubesi(b) || silinmis(b))).map((b) => b.id);
 }
 
 /** Seçim yabancı para birimli tek bir şube mi ("Tümü" ve bilinmeyen kimlik değil) */
