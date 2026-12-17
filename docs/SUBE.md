@@ -294,25 +294,77 @@ Kurallar `src/lib/sube-silme.ts`'te, eylemler `src/server/actions/branches.ts`'t
   geri seçilmez, başka kişinin seçicisinde yoktur: `seciliKalanlar`).
 - **Silinenler'deki şube düzenlenmez ve açılmaz**: kimliği ve adı yeni şubeye verilmez ("Bu kimlik/ad Silinenler'deki bir
   şubede: önce geri alın ya da kalıcı silin").
-- **Silinenler bölümü:** Şubeler ve kasalar sayfasının altında katlanır: ad, silinme tarihi, kalan gün, **Geri al**. Silinen
-  şubenin Şube işlemleri sayfası yalnız Silinenler durumunu gösterir (geri al, kayıtları yeniden indir).
+- **Silinenler bölümü:** Şubeler ve kasalar sayfasının altında katlanır: ad, silinme tarihi, kalan gün, **Geri al**, **Kalıcı
+  sil**. Silinen şubenin Şube işlemleri sayfası yalnız Silinenler durumunu gösterir (geri al, kalıcı sil, kayıtları yeniden
+  indir).
 - **30 gün** (`SILINENLER_GUN`): kayıtlar bu süre kesin durur ve geri alınır. Süre dolunca kendiliğinden silinmez (canlı veriyi
-  kendiliğinden silen gece işi geri alınamaz); satır "Kalıcı silinebilir" der, kalıcı silmeyi asıl yönetici yapar.
+  kendiliğinden silen gece işi geri alınamaz); satır "Kalıcı silinebilir" der, kalıcı silmeyi asıl yönetici yapar (aşağıda;
+  süre dolmadan da, aynı onayla).
 - **Geri alma** (`restoreBranch`): silinme işareti boşalır, şube **kapalı** döner; yeniden açma Açık / kapalı kartından.
   Aynı adda silinmemiş şube varsa reddedilir ("önce onu yeniden adlandırın"). Şube Silinenler'deyken onun da kaydı olan bir ay
   kapandıysa o ay şubesiz mühürlenmiştir: geri almadan önce ay açılır (uyarı ayı söyler).
+
+### Kalıcı silme
+
+**Silinenler › Kalıcı sil** (`purgePreview`, `purgeBranch`; yalnız asıl yönetici, konsol oturumuyla). Yalnız Silinenler'deki,
+sabit olmayan şube. Pencere açılınca önizleme gelir: engeller, silinecek ve boşalacak satır sayısı tablo tablo. Engel yoksa
+"Geri alınamaz" uyarısı, kayıtları yeniden indirme bağlantısı ve şubenin adı (Silinenler'e taşımadaki gibi karşılaştırılır).
+Silme tek işlemde: önce şube satırı, sonra dönem kilitlenir (taşımadaki sıra; ay arada kapanamaz), kurallar ve engeller kilidin
+altında yeniden sorulur, şubenin satırları yabancı anahtar sırasıyla silinir, bağlar boşaltılır, sonra durum kayıtları, en sonda
+şube satırı. O anda yazılan para kaydı ya önce biter ve silmede görülür (fatura silmeyi durdurur) ya da şube gittiği için
+yazılmaz; sahipsiz satır kalmaz. Tablo başına sayılar işlem geçmişine yazılır ("Şube kalıcı silindi"). Silinen şubenin kimliği ve
+adı yeniden kullanılabilir.
+
+Şubenin sabit giderlerine Gelir-gider'de elle yazılmış hücreler de silinir (`pnl_entries`; kalsalardı "Silinmiş gider" diye
+işletme geneline girip "Tümü"nün giderini artırırlardı). Şubenin personel istekleri (konusundan, yükünden ya da kaydından;
+`subeninIstekleri`) silinir, bekleyen isteğin tuttuğu fotoğraf bırakılır; silinen personelin belge dosyaları (sağlık raporu …)
+işlemden sonra depodan da silinir.
+
+### Kalıcı silmenin kuralları
+
+Her (tablo, sütun) `src/server/sube-kalici-silme.ts`'te bir kez sınıflanır:
+
+| Sınıf | Neler |
+|---|---|
+| Silinir | Şubenin kendi verisi: kasa raporları ve düzeltmeleri, kasadan çıkanlar, sayımlar, harcamalar, sabit giderler, yatırımlar, personel kartları ve avansları, vardiyalar, hatırlatıcılar, özel günler, kontrol listeleri, ay satırları ve satış listeleri, kasa ve eski kasa günleri, stok girişleri ve sayımları, perakende kataloğu ve stok belgeleri, şube ayarları ve sürümleri, kurulum bağlantıları, platform anahtarları, menünün şube bağları, şube seçiliyken istenen fiyat önerileri, şubenin Paraşüt hesabının eşitleme günlüğü, asistanın onay bekleyen işlemleri; **durum kayıtları** (sonraki bölüm) |
+| Boşaltılır | Personel hesabının şubesi (hesap silinmez: şubesiz ve pasif olur, oturumu düşer); yöneticinin şubesi (hesap açık kalır, oturumu sürer); asistanın yaptığı işlerin şubesi ve geri alma kopyası (iş geçmişte kalır, geri alınamaz); tedarikçinin varsayılan şubesi; bildirim alıcısının şube listesi (liste boşalırsa alıcı pasif olur, çünkü boş liste "bütün şubeler" demek); işlem geçmişi ve gönderim günlüğünün şubesi (veritabanı boşaltır) |
+| Engel (silme durur, ne yapılacağı yazılı) | Kapanmış ayda para kaydı (şube Silinenler'deyken kapanan ay da: ay açılmadan kalıcı silinmez); şubenin ya da Paraşüt hesabının faturaları; Tedarikçiler'deki borca bağlı harcama; şubenin kasasından ödenen tedarikçi kaydı (Cari); şubeler arası transfer (iptal edilmişi değil); başka şubenin bu şubenin şablonuyla açtığı kontrol listesi; başka şubenin bu şubenin ayarına bağı; müdür hesabı; başka şubenin ya da işletme genelinin bu şubenin kasadan çıkanına bağlı harcaması; başka şubenin stok belgesinde ya da içe aktarmasında bu şubenin kataloğu; **sürekli stok defteri** |
+
+Engeli kaldırmak için şube geri alınır, kayıt düzeltilir (faturanın şubesi değiştirilir, ödeme ayrılır …), şube yeniden
+Silinenler'e taşınır. Sürekli stok defteri bilerek yalnız eklenir (veritabanı dönemi, hareketi ve mührü silmeyi reddeder;
+[STOK-DEFTERI.md](STOK-DEFTERI.md)): defteri olan şube kalıcı silinmez, Silinenler'de kalır (MANTIKSIZLAR.md › Aday).
+
+### Kalıcı silme: durum kayıtları ve kapsam kilidi
+
+**Durum kayıtları** (`src/server/sube-durumu.ts`): `integration_state`'te şubenin kimliğini taşıyan kayıtlar veritabanı bağıyla
+silinmez, ayrı listededir. Silinenler: şubenin kendi Paraşüt hesabı (ayarları, oturumu, yarım bağlantısı, eşitleme imleçleri),
+kasanın durumu, kaydı, sürümü, menüsü, yerel ürünleri ve stoğu, ilk personelin PIN'leri, sabitlenen fiyatların kaydı, yabancı şubenin haftalık özet geçmişi. İşletme geneli
+kayıtlardan (satış listelerinin son günü, anahtar değişimi raporu, silinen Paraşüt faturaları) yalnız şubenin parçası çıkar; başka
+hesaptan silinmiş faturanın kopyası kalır, şubesi boşalır. Sitenin online cirosu (`site_sales_sube:`) işletmenindir, durur. Kaydı
+olmayan şubenin hemen silinmesi de bu kurallardan geçer (`kaliciSilmeUygula`): aynı kimlikle yeniden açılan şube eskisinin
+Paraşüt oturumunu, kasa kaydını, POS oranını, bildirim alıcısını ya da asistan işini devralmaz. Şubenin Paraşüt eşitlemesi
+sürüyorsa silme durur, bitince yapılır.
+
+Kapsam kilitli: `tests/sube-kalici-silme-db.test.ts` pg_catalog'a bakar; şubeye yabancı anahtar veren ya da şube sütunu
+(`kapsam` ve `account` dahil) taşıyan her tablo ve silinen tablolara yabancı anahtar veren her bağ kurallarda olmalı, silinen
+tablolardan dışarı giden bağların hedefi gerekçeli olmalı (`DISARIYA_BAGLAR`), kısıtlı çocuk ebeveyninden önce silinmeli. Şube
+kimliğiyle kurulan `integration_state` anahtarlarını da kaynakta tarar. Metnin içindeki bağı (`fixed:12`, `p:bodrum:34`) katalog
+göstermez: bunlar kurallarda `metin` diye işaretli ve elle eklenir. Yeni tablo ya da anahtar bir karar ister. Aynı test dolu bir
+şubeyi siler ve Tuzla'nın, Marina'nın ve şubesiz satırların izinin (md5) değişmediğini, her engelin tek başına reddettiğini gösterir (`SUBE_KALICI_SILME_TEST_DATABASE_URL`).
 
 ### Dışa aktarma (şubenin kayıtları)
 
 **Kayıtları indir:** `GET /yonetim/sube-kayitlari?id=<şube>` (rota işleyicisi `src/app/yonetim/sube-kayitlari/route.ts`;
 yalnız asıl yönetici, konsol oturumuyla; başka bir siteden açılan istek reddedilir). Dosya `sube-<id>-<YYYY-MM-DD>.json`:
-`{ surum: 1, olusturuldu, sube, tablolar: { <tablo>: [satırlar] }, satirSayilari: { <tablo>: n }, tamam: true }`; satırlar veritabanının sütun adlarıyla. İçinde
+`{ surum: 1, olusturuldu, sube, tablolar: { <tablo>: [satırlar] }, satirSayilari: { <tablo>: n }, durum: { <anahtar>: değer }, tamam: true }`; satırlar veritabanının sütun adlarıyla. İçinde
 şubeye yabancı anahtar ya da şube sütunu taşıyan her tablonun şubeye ait satırları (ayar sürümleri, bildirim alıcısının
 şube listesi dahil) ve bunların çocukları (kasa raporunun fotoğraf ve düzeltme satırları, faturanın alt satırları, kontrol
-listesinin cevapları, personelin avans, belge ve sürümleri, stok belgesinin satırları, kasadan çıkana bağlı cari kaydı) var;
+listesinin cevapları, personelin avans, belge ve sürümleri, stok belgesinin satırları, kasadan çıkana bağlı cari kaydı), şubenin sabit giderine elle
+yazılmış hücreler, Paraşüt hesabının ürün eşlemeleri ve personel istekleri var;
 liste `src/lib/sube-disa-aktarma.ts`'te, kapsamı `tests/sube-silinenler-db.test.ts` veritabanına karşı denetler. **Sırlar
 dosyaya girmez:** kasa anahtarı (şube ayarının şifreli alanları), platform anahtarları, kurulum kodunun özeti, parola özeti,
-iki adımlı doğrulamanın sırrı ve kurtarma kodları (bu sütunlar veritabanından hiç okunmaz); fatura belgesinin dosyası yerine
+iki adımlı doğrulamanın sırrı ve kurtarma kodları (bu sütunlar veritabanından hiç okunmaz); `durum`dan Paraşüt ayarı, oturumu ve
+ilk personelin PIN'leri (yedeğe girmeyen kayıtlar); fatura belgesinin dosyası yerine
 boyutu girer (`data_boyut`). Dosya akışla yazılır (tablo tablo, sayfalı okuma; bellekte toplanmaz) ve bütünü tek bir salt okur
 işlemin anlık görüntüsünden gelir (REPEATABLE READ): indirme sürerken gün gönderen kasa satır kaydırmaz. `tamam` en sondadır:
 yarıda kesilen dosya geçerli JSON değildir. Biten indirme işlem geçmişine yazılır ("Şube kayıtları indirildi"). Sunucu indirmeyi

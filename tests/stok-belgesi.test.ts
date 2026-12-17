@@ -335,6 +335,10 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/branches.ts",
     // Şubenin kayıtlarını dışa aktarma (yalnız tablo adı; satırları asıl yönetici indirir, docs/SUBE.md › Dışa aktarma)
     "src/lib/sube-disa-aktarma.ts",
+    // Kalıcı silme (yalnız Silinenler'deki şubenin satırları; kurallar tablo adıyla, docs/SUBE.md › Kalıcı silme)
+    "src/server/sube-kalici-silme.ts",
+    // Silinen şubenin durum kayıtları: tabloyu okumaz; `kapsam` sütununun şube kimliği olmadığını adıyla yazar (kapsam kilidi)
+    "src/server/sube-durumu.ts",
     // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç
     "src/server/perakende/stok-kasa.ts",
     // Belgenin kasaya giden biçimi (liste yazar; bitir, tamamla ve onay boyunu denetler): yalnız mağaza belgesi için çağrılır

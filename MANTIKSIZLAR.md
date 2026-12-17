@@ -72,4 +72,5 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 
 | Ne | Neden şüpheli | Öneri |
 | --- | --- | --- |
+| Kalıcı silmede stok defterini silmek (görev: "hareketler, açılış ekleri ve yeniden mühürler dönemlerden önce silinir") | Sürekli stok defteri bilerek yalnız eklenir: veritabanı tetikleyicileri dönemi, hareketi, açılış ekini ve yeniden mührü silmeyi reddeder (mühürlerin güvencesi). Silmek için tetikleyiciyi aşmak bu güvenceyi kaldırırdı | Stok defteri olan şube kalıcı silinmez (engel: "stok defteri değişmez ve silinmez"), Silinenler'de kalır. Sahip isterse yalnız kalıcı silme için tetikleyiciye dar bir izin (yeniden mühürdeki gibi oturum ayarı) eklenir |
 | Sitedeki e-Arşiv belgesinde muhasebeciye yöneltilmiş 11 soru (site deposu `docs/EARSIV.md` §7'de 9, §8'de 2) | Muhasebeci erişimi kalktı ama bu sorular gerçek muhasebeciyle ilgili | Sahip isterse silinir; şimdilik kaldı |

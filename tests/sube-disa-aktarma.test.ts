@@ -69,5 +69,5 @@ test("uç: konsol oturumu (asıl yönetici), başka siteden istek reddi, akış,
   assert.match(uc, /"Content-Disposition": `attachment; filename="\$\{disaAktarmaDosyaAdi\(/);
   const okuyucu = readFileSync("src/server/sube-disa-aktarma.ts", "utf8");
   assert.match(okuyucu, /limit \$\{DISA_AKTARMA_SAYFA\} offset \$\{offset\}/, "büyük tablo sayfalı okunur");
-  assert.match(okuyucu, /disaAktarmaSatiri\(t\.tablo, r\)/, "her satırın sırları çıkar");
+  assert.match(okuyucu, /rows\.map\(\(r\) => json\(disaAktarmaSatiri\(tablo, r\)\)\)/, "her satırın sırları çıkar");
 });

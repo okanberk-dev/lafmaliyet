@@ -492,10 +492,10 @@ export const OP_GUIDES: readonly OpGuide[] = [
     steps: [
       "Yeni şube: Yönetim konsolu › Şubeler ve kasalar › Yeni şube (yalnız asıl yönetici, konsolun kendi girişiyle).",
       "Kapatmak, silmek, tür ya da kasa programı: Yönetim konsolu › Şubeler ve kasalar › şubenin satırı › Şube işlemleri.",
-      "Kaydı olan şubeyi silmek: önce kapatın; Şube işlemleri › Şubeyi sil › kayıtları indirin, şubenin adını yazın, Silinenler'e taşıyın. Geri almak: Şubeler ve kasalar › Silinenler › Geri al.",
+      "Kaydı olan şubeyi silmek: önce kapatın; Şube işlemleri › Şubeyi sil › kayıtları indirin, şubenin adını yazın, Silinenler'e taşıyın. Geri almak ya da kalıcı silmek: Şubeler ve kasalar › Silinenler › Geri al / Kalıcı sil.",
       "Adı, açılış günü, POS oranı ya da e-postası: Asil yönetim paneli › Şubeler › satır › değiştirin › Kaydet (her yönetici).",
     ],
-    actions: ["createBranch", "updateBranch", "deleteBranch", "moveBranchToTrash", "restoreBranch"],
+    actions: ["createBranch", "updateBranch", "deleteBranch", "moveBranchToTrash", "restoreBranch", "purgePreview", "purgeBranch"],
   },
   {
     id: "kasa-kur",

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { GeriAlDugmesi } from "@/components/sube-islemleri/silinenler";
+import { GeriAlDugmesi, KaliciSilDugmesi } from "@/components/sube-islemleri/silinenler";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -322,7 +322,7 @@ export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRo
 
 /**
  * Silinenler'deki şubenin sayfası (yalnız bu kart): ne zaman silindiği, kalan gün, geri al (şube kapalı döner), kayıtları
- * yeniden indir. Kalıcı silme ayrı dilimde (Silinenler'den)
+ * yeniden indir, kalıcı sil (önizleme ve engellerle; docs/SUBE.md › Kalıcı silme)
  */
 export function SilinenKarti({ branch, deletedBy }: { branch: BranchRow & { deletedAt: Date }; deletedBy?: string | null }) {
   return (
@@ -336,6 +336,7 @@ export function SilinenKarti({ branch, deletedBy }: { branch: BranchRow & { dele
         <p className="text-[13px] leading-5 text-ink-mute">{SILINENLER_ETKISI}</p>
         <div className="flex flex-wrap gap-2">
           <GeriAlDugmesi id={branch.id} name={branch.name} />
+          <KaliciSilDugmesi id={branch.id} name={branch.name} sonra={`${KONSOL_SUBELER_YOLU}#silinenler`} />
           <a href={konsolSubeKayitlariYolu(branch.id)} download className={buttonClass("secondary", "sm", "max-sm:w-full")}>
             <Download className="size-4" aria-hidden="true" /> Kayıtları indir
           </a>

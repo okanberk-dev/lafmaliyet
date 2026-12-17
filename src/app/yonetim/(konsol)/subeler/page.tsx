@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { SubeEkleme } from "@/components/sube-ekleme/sube-ekleme-client";
-import { GeriAlDugmesi } from "@/components/sube-islemleri/silinenler";
+import { GeriAlDugmesi, KaliciSilDugmesi } from "@/components/sube-islemleri/silinenler";
 import { SILINENLER_GUN, silinenSureMetni, silinenSuresiDoldu } from "@/lib/sube-silme";
 import { KONSOL_YENI_SUBE_YOLU, konsolSubeYolu } from "@/lib/yonetim-host";
 import { createBranch, releaseBranchTill, saveBranchStaff, sendBranchInstall } from "@/server/actions/branches";
@@ -90,7 +90,8 @@ async function Icerik() {
 
 /**
  * Silinenler (docs/SUBE.md › Şube işlemleri › Silme): ana listede olmayan, kayıtları duran şubeler; katlanır bölüm, en son
- * silinen önce. Satırda ad, silinme tarihi, kalan gün (süre dolunca "Kalıcı silinebilir"), Geri al ve şubenin sayfası
+ * silinen önce. Satırda ad, silinme tarihi, kalan gün (süre dolunca "Kalıcı silinebilir"), Geri al, Kalıcı sil ve şubenin
+ * sayfası
  */
 function Silinenler({ rows, now }: { rows: SilinenSube[]; now: Date }) {
   return (
@@ -102,7 +103,7 @@ function Silinenler({ rows, now }: { rows: SilinenSube[]; now: Date }) {
         <ChevronDown className="ml-auto size-4 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       <p className="px-5 pb-2 text-[13px] text-ink-mute">
-        Hiçbir listede, seçicide ve kasada görünmezler; para tutarları “Tümü”den düşer. Kayıtları {SILINENLER_GUN} gün kesin durur, bu sürede geri alınır.
+        Hiçbir listede, seçicide ve kasada görünmezler; para tutarları “Tümü”den düşer. Kayıtları {SILINENLER_GUN} gün kesin durur, bu sürede geri alınır. Kalıcı silme adı yazılarak yapılır ve geri alınamaz.
       </p>
       <ul className="flex flex-col gap-2 px-3 pb-3">
         {rows.map((b) => {
@@ -121,6 +122,7 @@ function Silinenler({ rows, now }: { rows: SilinenSube[]; now: Date }) {
               </div>
               <div className="flex flex-wrap gap-2 max-sm:w-full">
                 <GeriAlDugmesi id={b.id} name={b.name} />
+                <KaliciSilDugmesi id={b.id} name={b.name} />
                 <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="ghost" className="max-sm:w-full" aria-label={`${b.name}: Silinenler sayfası`}>
                   Ayrıntı
                 </ButtonLink>

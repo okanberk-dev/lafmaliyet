@@ -357,6 +357,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/branches.ts",
     // Şubenin kayıtlarını dışa aktarma (yalnız tablo adı; satırları asıl yönetici indirir, docs/SUBE.md › Dışa aktarma)
     "src/lib/sube-disa-aktarma.ts",
+    // Kalıcı silme (yalnız Silinenler'deki şubenin satırları; kurallar tablo adıyla, docs/SUBE.md › Kalıcı silme)
+    "src/server/sube-kalici-silme.ts",
     // Mağaza stok belgesi (KP-46a): okutmayı ürünle eşleyen veri katmanı ve onun sunucu eylemleri
     // (tests/stok-belgesi.test.ts kendi sızıntı kapısıyla denetler)
     "src/server/perakende/stok-belgesi.ts",

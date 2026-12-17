@@ -50,6 +50,16 @@ export function tasimaHatasi(branch: Pick<BranchRow, "id" | "name" | "active" | 
 }
 
 /**
+ * Kalıcı silinebilir mi (docs/SUBE.md › Kalıcı silme): yalnız Silinenler'deki, sabit olmayan şube (açık şube Silinenler'de
+ * olamaz: veritabanı da denetler). Engeller ayrıca: src/server/sube-kalici-silme.ts
+ */
+export function kaliciSilmeHatasi(branch: Pick<BranchRow, "id" | "name" | "active" | "deletedAt">): string | null {
+  if (FIXED_BRANCH_IDS.includes(branch.id)) return `${branch.name} silinemez`;
+  if (!branch.deletedAt || branch.active) return `${branch.name} Silinenler'de değil: kalıcı silmeden önce Silinenler'e taşıyın`;
+  return null;
+}
+
+/**
  * Silinenler'den geri alınabilir mi: şube Silinenler'de olmalı ve aynı adda silinmemiş başka şube olmamalı (adlar
  * benzersiz; geri alınan şube kapalı kalır, yeniden açma bugünkü kapatma/açma akışıyla)
  */

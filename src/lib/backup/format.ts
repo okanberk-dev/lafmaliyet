@@ -92,6 +92,9 @@ export const EXCLUDED_STATE_PREFIXES: Readonly<Record<string, string>> = {
   "asilpos.ilk-personel:": "kasaya teslimi bekleyen ilk personelin PIN'leri (şifreli; teslimle ya da en geç 30 günde silinir); geri yüklemeden sonra Yönetim konsolu › Şubeler ve kasalar'dan yeniden girilir",
 };
 
+/** Durum kaydı yedeğe (ve şubenin dışa aktarmasına) girer mi: yukarıdaki iki listede olmayan */
+export const durumYedegeGirer = (key: string): boolean => !Object.hasOwn(EXCLUDED_STATE_KEYS, key) && !Object.keys(EXCLUDED_STATE_PREFIXES).some((p) => key.startsWith(p));
+
 const sqlList = (keys: string[]) => keys.map((k) => `'${k.replace(/'/g, "''")}'`).join(", ");
 /** LIKE kalıbı: önekteki % ve _ harfi harfine */
 const likePrefix = (p: string) => `'${p.replace(/['\\%_]/g, (c) => (c === "'" ? "''" : `\\${c}`))}%'`;

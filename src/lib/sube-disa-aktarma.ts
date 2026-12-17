@@ -4,8 +4,8 @@
  * Saf: tablo listesi, çıkarılan sütunlar ve dosya adı burada; tests/sube-disa-aktarma.test.ts doğrudan çalıştırır, kapsamı
  * tests/sube-disa-aktarma-db.test.ts veritabanının yabancı anahtarlarına karşı denetler.
  *
- * Dosya: `{ surum: 1, olusturuldu, sube, tablolar: { <tablo>: [satırlar] } }`. Satırlar veritabanının sütun adlarıyla
- * (snake_case). Sırlar dosyaya girmez (`CIKARILAN_SUTUNLAR` ve `GIZLI_SUTUN_DESENI`): kasa anahtarı (şube ayarının şifreli
+ * Dosya: `{ surum: 1, olusturuldu, sube, tablolar: { <tablo>: [satırlar] }, satirSayilari, durum, tamam }`. Satırlar
+ * veritabanının sütun adlarıyla (snake_case). Sırlar dosyaya girmez (`CIKARILAN_SUTUNLAR` ve `GIZLI_SUTUN_DESENI`): kasa anahtarı (şube ayarının şifreli
  * alanları), platform anahtarları, kurulum kodunun özeti ve mühürlü kopyası, parola özeti, iki adımlı doğrulamanın sırrı ve
  * kurtarma kodları; fatura belgesinin dosyası da (ikili veri, Paraşüt'te ve panelde durur) girmez.
  */
@@ -18,13 +18,15 @@ export const DISA_AKTARMA_SURUMU = 1;
  * - `sutun`: sütunlardan biri şubenin kimliği (birden çoksa VEYA: faturanın şubesi ya da Paraşüt hesabı);
  * - `dizi`: dizi sütunu şubenin kimliğini içeriyor (bildirim alıcısının şubeleri);
  * - `cocuk`: yabancı anahtarı listedeki bir ebeveyn tablonun şubeye ait satırına gidiyor (kasa raporunun fotoğrafları…);
- * - `elle-hucre`: Gelir-gider'e elle yazılmış hücre, şubenin sabit giderine adıyla bağlı (sube-kapali-ay.ts subeninElleHucreleri).
+ * - `elle-hucre`: Gelir-gider'e elle yazılmış hücre, şubenin sabit giderine adıyla bağlı (sube-kapali-ay.ts subeninElleHucreleri);
+ * - `urun-esleme`: Paraşüt ürün anahtarı şubenin hesabının önekini taşıyor (`p:<hesap>:…`, productKeyFor).
  */
 export type DisaAktarmaKosulu =
   | { tur: "sutun"; sutunlar: readonly string[] }
   | { tur: "dizi"; sutun: string }
   | { tur: "cocuk"; sutun: string; ebeveyn: string; ebeveynSutun: string }
-  | { tur: "elle-hucre" };
+  | { tur: "elle-hucre" }
+  | { tur: "urun-esleme"; sutun: string };
 
 export interface DisaAktarmaTablosu {
   tablo: string;
@@ -53,6 +55,7 @@ export const DISA_AKTARMA_TABLOLARI: readonly DisaAktarmaTablosu[] = [
   sutun("checklist_runs", "branch_id"),
   sutun("checklist_templates", "branch_id"),
   sutun("expense_entries", "branch_id"),
+  sutun("fiyat_onerileri", "kapsam"),
   sutun("fixed_expenses", "branch_id"),
   sutun("investments", "branch_id"),
   sutun("invoices", "branch_id", "parasut_account"),
@@ -64,6 +67,8 @@ export const DISA_AKTARMA_TABLOLARI: readonly DisaAktarmaTablosu[] = [
   sutun("months", "branch_id"),
   sutun("notification_log", "branch_id"),
   { tablo: "notification_recipients", kosul: { tur: "dizi", sutun: "branch_ids" } },
+  sutun("parasut_sync_runs", "account"),
+  { tablo: "parasut_product_links", kosul: { tur: "urun-esleme", sutun: "product_key" } },
   sutun("perakende_ice_aktarmalar", "branch_id"),
   sutun("perakende_urun_gecmisi", "branch_id"),
   sutun("perakende_urunler", "branch_id"),

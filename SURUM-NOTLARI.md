@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.100.0 (17 Aralık 2026)
+
+- Silinenler'deki şube artık kalıcı silinebiliyor (konsol › Şubeler › Silinenler › Kalıcı sil, yalnız asıl yönetici). Önce neyin silineceği tablo tablo gösterilir; şubenin adı yazılınca bütün kayıtları tek seferde silinir ve geri alınamaz. Faturası, kasasından ödenmiş tedarikçi kaydı, şubeler arası transferi, müdür hesabı ya da sürekli stok defteri olan şube silinmez; ekran ne yapılacağını yazar. Öbür şubelerin kayıtları değişmez.
+
 ## 0.99.0 (17 Aralık 2026)
 
 - Kaydı olan şube artık silinebiliyor (konsol › Şubeler, yalnız asıl yönetici). Önce şube kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır: hiçbir listede, seçicide ve kasada görünmez, tutarları "Tümü"den düşer. İstenince geri alınır. Faturası ya da kapanmış ayda kaydı olan şube taşınmaz; ekran nedenini ve yolunu yazar.
