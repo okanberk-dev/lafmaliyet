@@ -19,7 +19,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | Dalga | Dilim | Ne | Durum |
 | --- | --- | --- | --- |
 | 0 | B2 | Bu dosyanın ve YAPILACAKLAR.md'nin güncellemesi (yalnız belge, sürüm yok) | yazılıyor |
-| 1 | PN01 | Özellik kataloğunda bugün çalışan mağaza özellikleri "var": barkod, stok, mal kabul, sayım, iade, başka POS'tan kart; M-Pesa "işlem koduyla elle" (K-07). Varyant ve mağaza kredisi "sırada" kalır | yazılıyor |
+| 1 | PN01 | Özellik kataloğunda bugün çalışan mağaza özellikleri "var": barkod, stok, mal kabul, sayım, iade, başka POS'tan kart; M-Pesa "işlem koduyla elle" (K-07). Varyant ve mağaza kredisi "sırada" kalır | bu dalda (0.94.2) |
 | 1 | PN02 | Kurulu ama henüz gün göndermemiş kasası olan şubede iş türü değişikliği de kilitli (K-04). K-01 ve K-02 P10c'de kapandı (aşağıda "Kapsam kararları") | yazılıyor |
 | 2 | PN03 | Para kaydı kilidinin genişlemesi (K-03) | düştü: P10c kapsadı (aşağıda) |
 | 2 | PN04 | Kenya şubesinin dört küçük gösterim açığı: gün ayrıntısında vergi kodlu KDV satırının etiketi kodu taşır (K-14); Ayarlar › AsilPOS kartının eşleşmemiş adları seçili kapsama göre (K-15); Gelir-gider'in değersiz personel sütunu (K-16); Şube ayarları'nda "Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı" bilgi kartı (K-06, KP-51 b) | yazılıyor |

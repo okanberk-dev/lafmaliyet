@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.94.2 (17 Aralık 2026)
+
+- Kenya mağazasının Şube ayarları › Özellikler kartında ve yeni şube sihirbazında kasada bugün çalışan özellikler (barkodla satış, stok, mal kabul, sayım, iade, M-Pesa, başka POS'tan kart) artık "Bugün çalışıyor" rozetiyle görünüyor; iade yalnız iade olarak anlatılıyor, M-Pesa'nın işlem kodunun kasada elle yazıldığı söyleniyor. Renk ve ebat ile mağaza kredisi sırada. Kafe şubelerinde hiçbir şey değişmedi.
+
 ## 0.94.1 (17 Aralık 2026)
 
 - Panelde bir süre bekledikten sonra açılan sayfaların veritabanına bağlanırken takılmasına karşı düzeltme yapıldı: şube seçimi bu yüzden "Tümü"ye düşmemeli, tutarlar "—" görünmemeli.

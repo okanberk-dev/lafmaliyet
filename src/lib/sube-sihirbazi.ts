@@ -102,7 +102,7 @@ export const TIP_KARTLARI: readonly TipKarti[] = [
     ust: "Perakende",
     ad: "Ev ve yaşam",
     aciklama: "Ev tekstili, mutfak ve dekorasyon ürünleri satan mağaza.",
-    oneCikanlar: ["Barkodla satış", "Renk ve ebat", "Stok ve sayım", "İade ve değişim"],
+    oneCikanlar: ["Barkodla satış", "Renk ve ebat", "Stok ve sayım", "İade"],
     acik: true,
   },
   {
