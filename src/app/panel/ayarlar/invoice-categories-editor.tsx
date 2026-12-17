@@ -25,7 +25,7 @@ import {
 import { deleteInvoiceCategory, saveInvoiceCategories } from "@/server/actions/invoice-categories";
 
 import { ROLE_TONE } from "../faturalar/category-options";
-import { mergeRows, nameChanged, rowOf, rowsDirty, type CategoryRow as Row, type InvoiceCategoryItem } from "./invoice-category-rows";
+import { formOf, nameChanged, removedForm, rowsDirty, savedForm, syncForm, type CategoryRow as Row, type InvoiceCategoryItem } from "./invoice-category-rows";
 import { SectionCard } from "./section-card";
 import { invoiceCategoriesSummary } from "./summaries";
 
@@ -46,7 +46,8 @@ function usageText(c: InvoiceCategoryItem): string {
  * değişince faturalara dokunulmaz, eski faturalar yeni adla aynı satırda sayılır.
  */
 export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCategoryItem[] }) {
-  const [rows, setRows] = useState<Row[]>(() => categories.map(rowOf));
+  // `items` formun dayandığı liste: sayfayla gelir, kayıttan ve silmeden sonra sayfayı beklemeden yenilenir
+  const [form, setForm] = useState(() => formOf(categories));
   const [synced, setSynced] = useState(categories);
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
@@ -54,10 +55,12 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
 
   if (synced !== categories) {
     setSynced(categories);
-    setRows((r) => mergeRows(r, synced, categories));
+    setForm((f) => syncForm(f, categories));
   }
 
-  const dirty = rowsDirty(rows, categories);
+  const { items, rows } = form;
+  const setRows = (next: (rows: readonly Row[]) => readonly Row[]) => setForm((f) => ({ ...f, rows: next(f.rows) }));
+  const dirty = rowsDirty(rows, items);
 
   const patch = (id: string, p: Partial<Row>) => setRows((x) => x.map((r) => (r.id === id ? { ...r, ...p } : r)));
   const move = (i: number, d: -1 | 1) =>
@@ -88,17 +91,19 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
       seen.add(f);
     }
     setBusy(true);
-    // İkinci liste formun dayandığı hâl: bu arada başkası değiştirdiyse sunucu kaydı reddeder
+    // İkinci liste formun dayandığı hâl: bu arada başkası değiştirdiyse sunucu kaydı reddeder ve sayfayı yeniler
+    const sent = rows;
     const res = await tryAction(() =>
       saveInvoiceCategories(
-        rows.map((r) => ({ key: r.saved?.key ?? null, name: r.name, role: r.saved ? null : r.role, active: r.active })),
-        categories.map(({ key, name, active }) => ({ key, name, active })),
+        sent.map((r) => ({ key: r.saved?.key ?? null, name: r.name, role: r.saved ? null : r.role, active: r.active })),
+        items.map(({ key, name, active }) => ({ key, name, active })),
       ),
     );
     setBusy(false);
     if (!res) return;
-    if (res.ok) toast.success("Fatura kategorileri kaydedildi", { description: "Faturalarınız değişmedi; seçim listeleri ve raporlar yeni adları ve sırayı kullanır." });
-    else toast.error(res.error);
+    if (!res.ok) return void toast.error(res.error);
+    setForm((f) => savedForm(f, sent, res.data));
+    toast.success("Fatura kategorileri kaydedildi", { description: "Faturalarınız değişmedi; seçim listeleri ve raporlar yeni adları ve sırayı kullanır." });
   }
 
   async function remove(r: Row) {
@@ -110,9 +115,9 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
       if (!res) return;
       if (!res.ok) return void toast.error(res.error);
       toast.success(`“${r.saved.name}” silindi`);
-    }
+      setForm((f) => removedForm(f, key));
+    } else setRows((x) => x.filter((y) => y.id !== r.id));
     setConfirmDel(null);
-    setRows((x) => x.filter((y) => y.id !== r.id));
   }
 
   const deleteBlock = (r: Row): string | null =>
@@ -129,7 +134,7 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
           <InfoTip text="Mal alışı mal maliyetine girer. Gider, Aylık harcamalar'da bir kategoriye bağlıysa orada sayılır. Kafe dışı ve ortak hesabı kafenin hiçbir toplamına girmez. Kategorinin yeri eklerken seçilir, sonradan değişmez: geçmiş ayların rakamları oynamasın." />
         </>
       }
-      summary={invoiceCategoriesSummary(categories)}
+      summary={invoiceCategoriesSummary(items)}
       dirty={dirty}
       meta={<span className="tabular">{rows.length} kategori</span>}
       actionsClassName="max-sm:w-full max-sm:[&>*]:flex-1"
@@ -182,6 +187,8 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
                   <Select
                     aria-label={`${label}: gelir-giderdeki yeri`}
                     value={r.role}
+                    // Yer kayıtla kesinleşir: kayıt sürerken değiştirilen yer yazılamazdı
+                    disabled={busy}
                     onChange={(e) => patch(r.id, { role: e.target.value as InvoiceCategoryRole })}
                     className="ml-7 min-w-0 flex-1 basis-[calc(100%-1.75rem)] sm:ml-0 sm:basis-40"
                   >
@@ -203,7 +210,7 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
                     <ArrowDown size={15} />
                   </IconButton>
                   <span title={block ?? undefined}>
-                    <IconButton label={block ?? `${label}: sil`} tone="danger" disabled={block !== null} onClick={() => (r.saved ? setConfirmDel(r) : void remove(r))}>
+                    <IconButton label={block ?? `${label}: sil`} tone="danger" disabled={block !== null || (busy && !r.saved)} onClick={() => (r.saved ? setConfirmDel(r) : void remove(r))}>
                       <Trash2 size={15} />
                     </IconButton>
                   </span>

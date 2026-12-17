@@ -515,8 +515,9 @@ sıralama, pasife alma, kullanılmayanı silme. Yalnız yönetici; her değişik
   (form ve eşitleme bunlara yazar).
 - Listede olmayan eski değer (elle yazılmış kayıt) gider rolüyle ve kendi adıyla sayılır; rapordaki satırı durur.
 - **Aynı anda düzenleme.** Form bütün listeyi yazar ve dayandığı listeyi (sıra, ad, aktiflik) de gönderir; bu arada başkası
-  bir şey değiştirdiyse kayıt reddedilir, sayfa yenilenip yeniden denenir. Açık formda yalnız yazılmakta olan korunur,
-  dokunulmamış satır sunucudaki yeni hâlini alır.
+  bir şey değiştirdiyse kayıt reddedilir, sayfa kendiliğinden yenilenir ve yeniden denenir. Açık formda yalnız yazılmakta olan
+  korunur, dokunulmamış satır sunucudaki yeni hâlini alır. Kayıt, kaydedilen listeyi döner; form sayfanın yenilenmesini
+  beklemeden ona dayanır.
 - **Ad temizlenir:** iç boşluklar teke iner, görünmeyen karakterler (yapıştırılan metinden gelen sıfır genişlikli boşluk,
   yumuşak tire) ayıklanır; iki ad ekranda aynı görünüp farklı sayılmaz.
 - **Silme ile yazım sıraya girer.** Bir kayda kategori yazan her işlem (fatura, toplu değiştirme, geri alma, kural, harcama

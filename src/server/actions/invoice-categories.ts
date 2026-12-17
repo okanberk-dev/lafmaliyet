@@ -13,6 +13,7 @@ import {
   INVOICE_CATEGORY_ROLE_LABEL,
   isBuiltInCategory,
   NEW_CATEGORY_ROLES,
+  type InvoiceCategory,
   type InvoiceCategoryRole,
 } from "@/lib/invoice-categories";
 import { requireAdmin } from "@/server/auth/dal";
@@ -44,9 +45,16 @@ const rowSchema = z.object({
 });
 export type InvoiceCategoryInput = z.input<typeof rowSchema>;
 
-const STALE = "Kategori listesi siz düzenlerken değişti; sayfayı yenileyip yeniden deneyin";
+/** Form bayat: sayfa kendiliğinden yenilenir, formda yazılanlar durur (invoice-category-rows.ts) */
+const STALE = "Kategori listesi siz düzenlerken değişti. Güncel liste yükleniyor, yazdıklarınız duruyor; kontrol edip yeniden kaydedin";
+const staleList = () => {
+  refresh();
+  return new UserError(STALE);
+};
+/** Dayandığı listeyi göndermeyen sayfa (eski sürüm) */
+const STALE_PAGE = "Kategori listesi siz düzenlerken değişti; sayfayı yenileyip yeniden deneyin";
 /** Formun dayandığı liste: düzenlemeye başlarken (ya da sunucudan son gelen listede) sıra, ad ve aktiflik */
-const seenSchema = z.array(z.object({ key: z.string(), name: z.string(), active: z.boolean() }), { message: STALE });
+const seenSchema = z.array(z.object({ key: z.string(), name: z.string(), active: z.boolean() }), { message: STALE_PAGE });
 export type InvoiceCategorySeen = z.input<typeof seenSchema>;
 
 /**
@@ -68,20 +76,21 @@ async function unlistedValues(tx: Tx, listed: ReadonlyMap<string, unknown>): Pro
 /**
  * Bütün liste tek kayıtta: sıra satırların sırasıdır, anahtarsız satır yeni kategoridir. `seen` formun dayandığı listedir:
  * bu arada başkası ad, aktiflik, sıra değiştirdiyse ya da kategori ekleyip sildiyse kayıt reddedilir (form bütün listeyi
- * yazar, başkasının değişikliğini sessizce geri alırdı)
+ * yazar, başkasının değişikliğini sessizce geri alırdı). Dönen: kayıttan sonraki liste; form sayfanın yenilenmesini
+ * beklemeden ona dayanır
  */
 export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: InvoiceCategorySeen) {
   return attempt(async () => {
     const me = await requireAdmin();
     const data = z.array(rowSchema).min(1).max(200).parse(rows);
     const base = seenSchema.parse(seen);
-    const done = await getDb().transaction(async (tx) => {
+    const { list, log } = await getDb().transaction(async (tx): Promise<{ list: InvoiceCategory[]; log: { action: string; detail: string } | null }> => {
       const before = await lockInvoiceCategoriesForChange(tx);
       const byKey = new Map(before.map((c) => [c.key, c]));
-      if (base.length !== before.length || base.some((c, i) => c.key !== before[i].key || c.name !== before[i].name || c.active !== before[i].active)) throw new UserError(STALE);
+      if (base.length !== before.length || base.some((c, i) => c.key !== before[i].key || c.name !== before[i].name || c.active !== before[i].active)) throw staleList();
       const sent = data.filter((r) => r.key !== null).map((r) => r.key!);
       // Form bütün listeyi gönderir: eksik ya da tanınmayan anahtarla liste yarım yazılmaz
-      if (sent.length !== before.length || new Set(sent).size !== sent.length || sent.some((k) => !byKey.has(k))) throw new UserError(STALE);
+      if (sent.length !== before.length || new Set(sent).size !== sent.length || sent.some((k) => !byKey.has(k))) throw staleList();
 
       const names = new Map<string, string>();
       for (const r of data) {
@@ -120,7 +129,7 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: 
       });
       const kept = next.filter((r) => byKey.has(r.key)).map((r) => r.key);
       if (kept.some((k, i) => k !== before[i].key)) changes.push("sıra değişti");
-      if (!changes.length && !added.length) return null;
+      if (!changes.length && !added.length) return { list: before, log: null };
 
       // Adlar yer değiştirirken (A ↔ B) tekil ad kısıtı yarı yolda takılmasın: değişenler önce geçici ada alınır
       for (const r of next) if (byKey.has(r.key) && byKey.get(r.key)!.name !== r.name) await tx.update(s.invoiceCategories).set({ name: `\u0001${r.key}` }).where(eq(s.invoiceCategories.key, r.key));
@@ -128,15 +137,18 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: 
         if (byKey.has(key)) await tx.update(s.invoiceCategories).set({ name, active, sortOrder }).where(eq(s.invoiceCategories.key, key));
         else await tx.insert(s.invoiceCategories).values({ key, name, role, active, sortOrder });
       }
-      return changes.length
-        ? { action: "Fatura kategorileri güncellendi", detail: [...changes, ...added.map((a) => `eklendi: ${a}`)].join(" · ") }
-        : { action: "Fatura kategorisi eklendi", detail: added.join(", ") };
+      return {
+        list: next.map(({ key, name, role, active }) => ({ key, name, role, active })),
+        log: changes.length
+          ? { action: "Fatura kategorileri güncellendi", detail: [...changes, ...added.map((a) => `eklendi: ${a}`)].join(" · ") }
+          : { action: "Fatura kategorisi eklendi", detail: added.join(", ") },
+      };
     });
-    if (done) {
-      await logActivity(me, done.action, done.detail, { branchId: null });
+    if (log) {
+      await logActivity(me, log.action, log.detail, { branchId: null });
       refresh();
     }
-    return null;
+    return list;
   });
 }
 

@@ -45,7 +45,7 @@ export function categoriesSummary(categories: { count: number }[]): string {
 }
 
 /** Fatura kategorileri: kaç aktif, kaç pasif kategori */
-export function invoiceCategoriesSummary(categories: { active: boolean }[]): string {
+export function invoiceCategoriesSummary(categories: readonly { active: boolean }[]): string {
   const passive = categories.filter((c) => !c.active).length;
   return `${num(categories.length - passive)} kategori${passive ? ` · ${num(passive)} pasif` : ""}`;
 }

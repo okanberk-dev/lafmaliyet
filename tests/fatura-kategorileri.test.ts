@@ -16,7 +16,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { buildWorkbook } from "../src/app/api/export/workbook";
-import { mergeRows, nameChanged, rowOf, rowsDirty, type CategoryRow, type InvoiceCategoryItem } from "../src/app/panel/ayarlar/invoice-category-rows";
+import { formOf, mergeRows, nameChanged, removedForm, rowOf, rowsDirty, savedForm, syncForm, type CategoryRow, type InvoiceCategoryItem } from "../src/app/panel/ayarlar/invoice-category-rows";
 import { CategoryOptions } from "../src/app/panel/faturalar/category-options";
 import { createModel } from "../src/lib/calc/engine";
 import { COMMISSION_CATEGORY } from "../src/lib/constants";
@@ -225,7 +225,7 @@ test("form: dokunulmamış ad, aktiflik ve sıra sunucudaki yeni değeri alır; 
   const server = [item(a, { name: "Yeni a" }), item(b, { active: false }), item(c, { active: false }), e, d];
   const draft: CategoryRow = { id: "yeni-1", saved: null, name: "Kargo", role: "gider", active: true };
   const rows = [...ITEMS.map(rowOf).map((r) => (r.id === c.key ? { ...r, name: "Yazılan c" } : r)), draft];
-  const merged = mergeRows(rows, ITEMS, server);
+  const merged = mergeRows(rows, ITEMS.map(rowOf), server);
   assert.deepEqual(view(merged), [
     [a.key, "Yeni a", true],
     [b.key, b.name, false],
@@ -236,7 +236,7 @@ test("form: dokunulmamış ad, aktiflik ve sıra sunucudaki yeni değeri alır; 
   ]);
   assert.ok(rowsDirty(merged, server), "yazılan ad ve yeni satır kaydedilmedi");
   // Hiçbir şeye dokunulmadıysa form sunucunun listesidir
-  const clean = mergeRows(ITEMS.map(rowOf), ITEMS, server);
+  const clean = mergeRows(ITEMS.map(rowOf), ITEMS.map(rowOf), server);
   assert.deepEqual(view(clean), server.map((x) => [x.key, x.name, x.active]));
   assert.equal(rowsDirty(clean, server), false);
 });
@@ -246,7 +246,7 @@ test("form: kullanıcının sırası ve aktifliği korunur; silinen düşer, ba�
   const base = [a, b, c, d];
   const moved = [b, a, c, d].map(rowOf).map((r) => (r.id === c.key ? { ...r, active: false } : r));
   const server = [item(a, { name: "Yeni a" }), b, c, item(ITEMS[4])];
-  const merged = mergeRows(moved, base, server);
+  const merged = mergeRows(moved, base.map(rowOf), server);
   assert.deepEqual(view(merged), [
     [b.key, b.name, true],
     [a.key, "Yeni a", true],
@@ -255,7 +255,7 @@ test("form: kullanıcının sırası ve aktifliği korunur; silinen düşer, ba�
   ]);
   const added: CategoryRow = { id: "yeni-1", saved: null, name: " Kargo  gideri\u200b ", role: "gider", active: true };
   const kargo = item({ key: "Kargo gideri", name: "Kargo gideri", role: "gider", active: true });
-  const after = mergeRows([...base.map(rowOf), added], base, [...base, kargo]);
+  const after = mergeRows([...base.map(rowOf), added], base.map(rowOf), [...base, kargo]);
   assert.deepEqual([after.at(-1)!.saved?.key, after.at(-1)!.name], ["Kargo gideri", "Kargo gideri"]);
   assert.equal(rowsDirty(after, [...base, kargo]), false);
 });
@@ -265,16 +265,82 @@ test("form: sondaki boşluk ve çift boşluk değişiklik sayılmaz; kayıttan s
   const typed = rows.map((r, i) => (i === 3 ? { ...r, name: "Tanıtım  ve reklam " } : r));
   assert.ok(nameChanged(typed[3]) && rowsDirty(typed, ITEMS));
   const saved = ITEMS.map((x, i) => (i === 3 ? item(x, { name: "Tanıtım ve reklam" }) : x));
-  const merged = mergeRows(typed, ITEMS, saved);
+  const merged = mergeRows(typed, ITEMS.map(rowOf), saved);
   assert.equal(merged[3].name, "Tanıtım ve reklam");
   assert.equal(rowsDirty(merged, saved), false, "\"kaydedilmedi\" uyarısı kalmaz");
   const space = rows.map((r, i) => (i === 3 ? { ...r, name: `${r.name} ` } : r));
   assert.equal(rowsDirty(space, ITEMS), false, "yalnız boşluk kaydedilecek bir şey değildir");
   // Düzenleyici bu fonksiyonları ve formun dayandığı listeyi kullanır
   const editor = readFileSync(join(root, "src/app/panel/ayarlar/invoice-categories-editor.tsx"), "utf8");
-  assert.match(editor, /mergeRows\(r, synced, categories\)/);
-  assert.match(editor, /const dirty = rowsDirty\(rows, categories\);/);
-  assert.match(editor, /categories\.map\(\(\{ key, name, active \}\) => \(\{ key, name, active \}\)\)/);
+  assert.match(editor, /setForm\(\(f\) => syncForm\(f, categories\)\)/);
+  assert.match(editor, /const dirty = rowsDirty\(rows, items\);/);
+  assert.match(editor, /items\.map\(\(\{ key, name, active \}\) => \(\{ key, name, active \}\)\)/);
+  assert.match(editor, /setForm\(\(f\) => savedForm\(f, sent, res\.data\)\)/);
+  assert.match(editor, /setForm\(\(f\) => removedForm\(f, key\)\)/);
+  assert.doesNotMatch(editor.slice(editor.indexOf("const { items, rows } = form;")), /\bcategories[.)]/, "sayfanın listesi yalnız forma girer; kayıt, uyarı ve özet formun dayandığı listeden");
+});
+
+/** Eylemin döndürdüğü liste: gönderilen satırlar, sunucunun temizlediği adla */
+const returned = (rows: readonly CategoryRow[]) => rows.map((r): InvoiceCategory => ({ key: r.saved?.key ?? cleanCategoryName(r.name), name: cleanCategoryName(r.name), role: r.role, active: r.active }));
+
+test("form: kayıt döner dönmez yeni listeye dayanır; sayfa yenilenmeden yapılan ikinci kayıt bayat sayılmaz", () => {
+  const first = formOf(ITEMS);
+  const draft: CategoryRow = { id: "yeni-1", saved: null, name: "Kargo ", role: "kafe_disi", active: true };
+  const sent = [...first.rows.map((r, i) => (i === 3 ? { ...r, active: false } : r)), draft];
+  const list = returned(sent);
+  const saved = savedForm({ ...first, rows: sent }, sent, list);
+  // Sunucuya bir sonraki kayıtta gidecek liste, sunucudakinin aynısı
+  assert.deepEqual(saved.items.map(({ key, name, role, active }) => ({ key, name, role, active })), list);
+  assert.equal(rowsDirty(saved.rows, saved.items), false, "\"kaydedilmedi\" uyarısı sayfayı beklemez");
+  assert.deepEqual([saved.rows.at(-1)!.saved?.key, saved.rows.at(-1)!.name, saved.rows.at(-1)!.id], ["Kargo", "Kargo", "yeni-1"], "satırın ekrandaki kimliği değişmez (odak kaybolmaz)");
+  assert.deepEqual([saved.items.at(-1)!.invoices, saved.items.at(-1)!.builtIn, saved.items[0].alwaysActive], [0, false, true]);
+  // Sayfa gelince (sayılarla) yazılmakta olan ikinci değişiklik korunur
+  const typing = { ...saved, rows: saved.rows.map((r, i) => (i === 4 ? { ...r, active: false } : r)) };
+  const page = syncForm(typing, saved.items.map((x) => ({ ...x, invoices: 7 })));
+  assert.deepEqual([page.rows[4].active, page.rows[3].active, page.rows[0].saved?.invoices], [false, false, 7]);
+  assert.ok(rowsDirty(page.rows, page.items));
+  // Hiçbir şey değişmediyse eylem aynı listeyi döner; form takılmaz
+  assert.deepEqual(view(savedForm(first, first.rows, ITEMS).rows), view(first.rows));
+});
+
+test("form: kayıt sürerken ilk hâline döndürülen ad, aktiflik ve sıra silinmez, kaydedilmedi olarak kalır", () => {
+  const first = formOf(ITEMS);
+  const at = 3;
+  const swap = (rows: readonly CategoryRow[]) => rows.map((r, i) => (i === at ? rows[at + 1] : i === at + 1 ? rows[at] : r));
+  const edits: Record<string, (rows: readonly CategoryRow[]) => readonly CategoryRow[]> = {
+    ad: (rows) => rows.map((r, i) => (i === at ? { ...r, name: "Başka ad" } : r)),
+    aktiflik: (rows) => rows.map((r, i) => (i === at ? { ...r, active: !r.active } : r)),
+    sıra: swap,
+  };
+  for (const [what, edit] of Object.entries(edits)) {
+    const sent = edit(first.rows);
+    // Kayıt sürerken geri alındı: ekrandaki satırlar yine ilk hâl
+    const saved = savedForm(first, sent, returned(sent));
+    assert.deepEqual(view(saved.rows), view(first.rows), what);
+    assert.ok(rowsDirty(saved.rows, saved.items), `${what}: "kaydedilmedi" uyarısı çıkar, Kaydet açılır`);
+    // Sayfanın yenilenmesi de silmez
+    const page = syncForm(saved, saved.items.map((x) => ({ ...x })));
+    assert.deepEqual(view(page.rows), view(first.rows), what);
+    assert.ok(rowsDirty(page.rows, page.items), what);
+    // Geri alınmadıysa kaydedilen hâl durur, uyarı yok
+    const kept = savedForm({ ...first, rows: sent }, sent, returned(sent));
+    assert.deepEqual([view(kept.rows), rowsDirty(kept.rows, kept.items)], [view(sent), false], what);
+  }
+  // Yeni satırın adı kayıt sürerken değişti: kaydedilen kategoriye bağlanır, yazılan ad kaydedilmedi olarak durur
+  const draft: CategoryRow = { id: "yeni-1", saved: null, name: "Kargo", role: "gider", active: true };
+  const sent = [...first.rows, draft];
+  const renamed = savedForm({ ...first, rows: [...first.rows, { ...draft, name: "Kargo gideri" }] }, sent, returned(sent));
+  assert.deepEqual([renamed.rows.length, renamed.rows.at(-1)!.saved?.key, renamed.rows.at(-1)!.name], [sent.length, "Kargo", "Kargo gideri"]);
+  assert.ok(rowsDirty(renamed.rows, renamed.items));
+});
+
+test("form: silinen kategori dayanılan listeden de düşer; yazılmakta olan durur", () => {
+  const first = formOf(ITEMS);
+  const typing = { ...first, rows: first.rows.map((r, i) => (i === 3 ? { ...r, name: "Yazılan" } : r)) };
+  const after = removedForm(typing, ITEMS[4].key);
+  assert.deepEqual(after.items.map((x) => x.key), ITEMS.filter((_, i) => i !== 4).map((x) => x.key));
+  assert.deepEqual([after.rows.length, after.rows[3].name], [ITEMS.length - 1, "Yazılan"]);
+  assert.equal(rowsDirty(removedForm(first, ITEMS[4].key).rows, removedForm(first, ITEMS[4].key).items), false);
 });
 
 test("kaynak: ortak hesabının kategori adı yalnız göçün tohumunda; kodda eski sabit listeler yok", () => {

@@ -40,6 +40,8 @@ describe("fatura kategorileri: veritabanında", { skip: !SERVER_URL && "FATURA_K
   let engine: typeof import("../src/lib/calc/engine");
   let tmp = "";
   let role: "admin" | "mudur" = "admin";
+  /** Eylemlerin istediği sayfa yenilemesi */
+  let refreshed = 0;
 
   const recordDump = async () =>
     JSON.stringify([
@@ -61,7 +63,7 @@ describe("fatura kategorileri: veritabanında", { skip: !SERVER_URL && "FATURA_K
       require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
     };
     stub("server-only", {});
-    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {} });
+    stub("next/cache", { ...require("next/cache"), refresh: () => void refreshed++, revalidatePath: () => {}, revalidateTag: () => {} });
     db = (await import("../src/server/db")).getDb();
     // Göçün öncesi: 0140'a kadar
     tmp = mkdtempSync(join(tmpdir(), "fatura-kategori-goc-"));
@@ -283,7 +285,9 @@ describe("fatura kategorileri: veritabanında", { skip: !SERVER_URL && "FATURA_K
       assert.notEqual(saved, first, what);
       // Öbür sekmede yalnız başka bir satır değişir ya da yeni kategori eklenir
       staleForm.find((r) => r.key === "Hizmet")!.active = false;
+      const pages = refreshed;
       await refused(save(staleForm, staleBase), /siz düzenlerken değişti/);
+      assert.equal(refreshed, pages + 1, `${what}: ret sayfayı yeniler (form yazılanları koruyarak güncel listeyi alır)`);
       staleForm.find((r) => r.key === "Hizmet")!.active = true;
       await refused(save([...staleForm, { key: null, name: `Bayat ${what}`, role: "gider", active: true }], staleBase), /siz düzenlerken değişti/);
       assert.equal(await plain(), saved, `${what}: başkasının değişikliği yerinde`);
@@ -301,6 +305,58 @@ describe("fatura kategorileri: veritabanında", { skip: !SERVER_URL && "FATURA_K
     reset.find((r) => r.key === "Ambalaj")!.name = "Ambalaj";
     reset.find((r) => r.key === "Karaoke box")!.active = true;
     ok(await save(reset));
+  });
+
+  test("kayıt, kaydedilen listeyi döner: sayfa yenilenmeden ona dayanan ikinci kayıt geçer; fark yoksa da liste döner", async () => {
+    const plain = async () => (await list()).map(({ key, name, role, active }) => ({ key, name, role, active }));
+    const first = await form();
+    first.find((r) => r.key === "Hizmet")!.active = false;
+    const saved = ok(await save([...first, { key: null, name: " Ek  satır ", role: "kafe_disi", active: true }]));
+    assert.deepEqual(saved, await plain());
+    assert.deepEqual(saved.at(-1), { key: "Ek satır", name: "Ek satır", role: "kafe_disi", active: true });
+    const second = saved.map((c) => ({ key: c.key, name: c.name, role: null, active: c.key === "Ambalaj" ? false : c.active }));
+    const next = ok(await save(second, saved));
+    assert.deepEqual(next, await plain());
+    assert.deepEqual([(await row("Hizmet"))?.active, (await row("Ambalaj"))?.active], [false, false]);
+    const pages = refreshed;
+    assert.deepEqual(ok(await save(next.map((c) => ({ ...c, role: null })), next)), await plain(), "fark yok");
+    assert.equal(refreshed, pages, "fark yokken sayfa yenilenmez");
+    ok(await save(next.map((c) => ({ ...c, role: null, active: true })), next));
+    ok(await actions.deleteInvoiceCategory("Ek satır"));
+  });
+
+  test("uzun süren yazım: kaydetme ve silme sınırsız beklemez, yaklaşık 5 sn'de anlaşılır iletiyle döner; sonra geçer", async () => {
+    ok(await save([...(await form()), { key: null, name: "Bekleyen", role: "gider", active: true }]));
+    const other = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    const before = JSON.stringify(await list());
+    const renamed = await form();
+    renamed.find((r) => r.key === "Bekleyen")!.name = "Bekleyen iki";
+    const timed = async (run: () => Promise<{ ok: boolean; error?: string }>) => {
+      const t = performance.now();
+      const r = await run();
+      return { r, ms: performance.now() - t };
+    };
+    try {
+      await other.unsafe("begin; select pg_advisory_xact_lock_shared(hashtext('invoice-categories'))");
+      // Sınır kalkarsa test asılı kalmasın: kilit her durumda 9. saniyede bırakılır
+      const release = setTimeout(() => void other.unsafe("rollback").catch(() => {}), 9000);
+      try {
+        const results = await Promise.all([timed(() => save(renamed)), timed(() => actions.deleteInvoiceCategory("Bekleyen"))]);
+        for (const { r, ms } of results) {
+          assert.equal(r.ok, false, "kilit tutulurken yazılmaz");
+          assert.match(r.error ?? "", /Şu an panelde kayıt yazılıyor/);
+          assert.ok(ms > 4500 && ms < 8000, `${Math.round(ms)} ms`);
+        }
+        assert.equal(JSON.stringify(await list()), before);
+      } finally {
+        clearTimeout(release);
+      }
+    } finally {
+      await other.unsafe("rollback").catch(() => {});
+      await other.end();
+    }
+    ok(await save(renamed));
+    ok(await actions.deleteInvoiceCategory("Bekleyen"));
   });
 
   test("ad temizliği: çift boşluk teke iner, görünmeyen karakter ayıklanır; aynı görünen ikinci ad eklenmez", async () => {
@@ -357,6 +413,17 @@ describe("fatura kategorileri: veritabanında", { skip: !SERVER_URL && "FATURA_K
     }
     const writers: Writer[] = [
       { name: "yeni fatura", table: "invoices", prepare: async (category) => () => invoices.saveInvoice({ id: null, ...base, category }), refusal: /az önce silindi/ },
+      {
+        // Kasadan faturalı alımdan ("Faturalar'a ekle"): kendi işlemi var. Yer ve tutar öbür faturalara eşleşmez, satır bekler
+        name: "kasadan çıkanın faturası",
+        table: "invoices",
+        prepare: async (category) => {
+          const [supplier, payable] = [`Kasa ${category}`, category.endsWith("a") ? 731 : 947];
+          const [out] = await db.insert(s.cashOuts).values({ date: base.date, kind: "harcama", amount: payable, store: supplier, docType: "e_arsiv", createdByName: "Deneme" }).returning({ id: s.cashOuts.id });
+          return () => invoices.saveInvoice({ id: null, ...base, supplier, payable, unpaid: false, paidAt: base.date, category, cashOutId: out.id });
+        },
+        refusal: /az önce silindi/,
+      },
       {
         name: "fatura düzenleme",
         table: "invoices",
