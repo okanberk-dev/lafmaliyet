@@ -700,3 +700,37 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
 - **Testler:** `tests/ozet-yabanci-para.test.ts` (bölüm kuralı, alıcı grupları, şablonların biçimi, kayıt),
   `tests/ozet-turkiye-ayni.test.ts`, `tests/para-cikti-db.test.ts` (a) (Nairobi'nin sabah ve haftalık e-postası, ikinci
   koşu, önizleme, hepsi Nairobi'ye bağlı adresler), `tests/cikti-para.test.ts`, `tests/gunluk-isler.test.ts`.
+
+## PN10: işlem kartları ve dışa aktarım dosyası (K-10c)
+
+Yabancı para birimli şubede hazır ekrana yazan işlem kartları ve dışa aktarım dosyası şubenin para biriminde açık;
+kayıtları `cikti-para`'da `hazir`: `islem:kasadan_cikan_ekle` (Kasa raporu), `islem:harcama_ekle` (Aylık harcamalar),
+`dosya:/api/export`. Kural şubenin profilinden (`subeParasi`, `kapsamParasi`, `yabanciParada`, `subeYeri`); Kenya sabiti
+yok, para dönüşümü yok, toplamlar `sumKurus` ile. Türkiye'nin (Tuzla, Marina, online, "Tümü") kartları, kart özeti ve
+dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetleri: `tests/yabanci-kart-dosya-db.test.ts`).
+
+- **Kartın parası kaydın şubesinden.** Önizleme tutarı `subeParasi(şube).tl` ile yazar (Türk lirasında bugünkü işlevin
+  kendisi). Para etkisi satırı (`OpMoney`) yalnız ana para birimi olmayan şubede `birim` taşır; kart ve asistana dönen
+  özet `signedPara(delta, birim)` ile yazar (birimsizse `signedTL`'in kendisi: "−2.500 KES"). Onayın yazımı zaten şubenin
+  para birimiyle (`saveCashOut` › `kayitParasi`, `saveExpenseEntry` › `ayniParaKaydi`): kartın gösterdiği para birimi
+  yazılanla aynı.
+- **Reddedilenler (kart açılmaz, metinde tutar yok):** kesirsiz para biriminde küsurat (`KESIRSIZ_TUTAR`; kart yuvarlanmış
+  tutarı gösterip başkasını yazmasın), yabancı şubenin görünümünden işletme geneli kayıt (`YABANCI_ISLETME_GENELI`:
+  işletme geneli Türk lirasıyla), seçimin para biriminden başka şubenin kaydı (`BASKA_PARA_KAYDI`: Nairobi seçiliyken
+  Tuzla, "Tümü"den ya da Tuzla'dan Nairobi; çözücüde `subeKapisi`, ekranın formuyla aynı kural) ve fiş fotoğrafı
+  (sohbetteki fiş okuması işletme genelinde ve ana para biriminde; sesli asistanın fişli kartı da kapalı kalır, metni
+  değişmedi). Nairobi seçiliyken şubesiz harcama kartı Nairobi'ye yazılır ("Tümü"nün sorusu dönmez).
+- **Kapalı kalanlar:** hatırlatıcı ve ödendi kartı (Ödemeler ekranı yabancı şubede kapalı; ödendi kartı artık
+  hatırlatıcının şubesiyle de kapıdan geçer: "Tümü"den adıyla seçilen Nairobi hatırlatıcısı eskiden "₺" ile açılıyordu),
+  zayi ve mal girişi kartı (Türkiye kataloğu ve maliyeti), fiyat, fatura, tedarikçi ve Paraşüt kartları (işletme geneli),
+  muhasebe paketi (Türkiye muhasebesinin paketi; perakende şubede ekranda da gizli).
+- **Dışa aktarım dosyası:** yabancı şubede ayrı kitap (`src/app/api/export/yabanci-kitap.ts`, saf; uç
+  `route.ts › yabanciExport`), Türkiye'nin kitabı (`workbook.ts`) o yoldan geçmez. Sekmeler yalnız o şubede hazır
+  ekranların: Nasıl Okunur, Özet (Genel bakış: `yabanciAySummary`), Gelir-Gider YYYY (`yabanciYilSummary`), Satış (ayın
+  satırları ve kart komisyonu, `yabanciKartKomisyonu`), Sabit Giderler (şubenin kalemleri ve yatırımları), Aylık
+  Harcamalar (şubenin kayıtları). Para hücresi şubenin biçimiyle (`#,##0 "KES"`); hiçbir hücre, biçim ve notta Türk
+  lirası izi yok. Genel bakış'ın düğmesi aynı kapıyı sorar, kapı artık açık verir (yukarıda P10a'nın Genel bakış
+  satırındaki "dışa aktarımın kapalı notu" ve "dışa aktarım … kapalı" cümlesi PN10'dan önceki durumu yazar).
+- **Testler:** `tests/yabanci-kart-dosya.test.ts` (signedPara, çözücü, kitabın yazımı) ve
+  `tests/yabanci-kart-dosya-db.test.ts` (Türkiye kimliği, Nairobi kartları ve onayın yazımı, reddedilenler, hatırlatıcı,
+  Nairobi dosyası, muhasebe paketi 409); `tests/para-cikti-db.test.ts` ve `tests/cikti-para.test.ts` yeni sınıflarla.

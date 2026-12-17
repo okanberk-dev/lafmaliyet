@@ -9,6 +9,7 @@
  * sözleşmeye, ya rehbere ya da harice yazılır; yazılmazsa test düşer).
  */
 
+import { paraBicimi, PARA_BILINMIYOR } from "@/lib/format";
 import { kurus } from "@/lib/money";
 
 import type { OpName } from "./op-specs";
@@ -70,6 +71,11 @@ export interface OpMoney {
   label: string;
   delta: number;
   month?: string | null;
+  /**
+   * Tutarın para birimi (ISO kodu; PN10): yalnız ana para birimi olmayan şubenin kartında yazılır (Nairobi'nin kasadan
+   * çıkanı "KES"). Yoksa Türk lirası: Türkiye kartının satırı ve yazısı değişmez
+   */
+  birim?: string;
 }
 
 /** "+1.250,00 ₺" / "−80,00 ₺": işaret her zaman yazılır (sıfır işaretsiz) */
@@ -79,8 +85,32 @@ export function signedTL(delta: number): string {
   return r > 0 ? `+${abs} ₺` : r < 0 ? `−${abs} ₺` : `${abs} ₺`;
 }
 
-/** Kartın Para etkisi bölümünün geçerli satırları (tarayıcıdan geri yüklenen bozuk kartta boş) */
+/**
+ * Para etkisi satırının tutarı, satırın para biriminde (PN10). Birim yoksa `signedTL`'in kendisi (Türkiye kartı bayt
+ * bayt aynı); varsa işaret ve şubenin biçimi: "−2.500 KES" (kesirsiz para biriminde ondalık yok). Tanınmayan birimde
+ * tutar yazılmaz ("—")
+ */
+export function signedPara(delta: number, birim?: string): string {
+  if (birim === undefined) return signedTL(delta);
+  const p = paraBicimi(birim);
+  if (!p.bilinen) return PARA_BILINMIYOR;
+  const r = kurus(delta);
+  const abs = p.tl(Math.abs(r), p.kesir);
+  if (abs === p.tl(0, p.kesir)) return abs;
+  return r > 0 ? `+${abs}` : `−${abs}`;
+}
+
+/** Kartın Para etkisi bölümünün geçerli satırları (tarayıcıdan geri yüklenen bozuk kartta boş; birimi metin değilse satır düşer) */
 export function moneyLines(v: unknown): OpMoney[] {
   if (!Array.isArray(v)) return [];
-  return v.filter((m): m is OpMoney => !!m && typeof m === "object" && typeof (m as OpMoney).label === "string" && Number.isFinite((m as OpMoney).delta)).slice(0, 8);
+  return v
+    .filter(
+      (m): m is OpMoney =>
+        !!m &&
+        typeof m === "object" &&
+        typeof (m as OpMoney).label === "string" &&
+        Number.isFinite((m as OpMoney).delta) &&
+        ((m as OpMoney).birim === undefined || typeof (m as OpMoney).birim === "string"),
+    )
+    .slice(0, 8);
 }

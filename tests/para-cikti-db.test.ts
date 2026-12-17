@@ -12,7 +12,9 @@
 // (b) Nairobi kapsamında (seçili ya da adıyla sorulan) MCP, asistan, işlem kartı, dışa aktarım ve muhasebe paketi kapalı
 //     metni verir: hiçbir tutar, "₺" ve "TL" yok. "Tümü"de Nairobi'nin tutarı yok. PN08'den beri hazır ekranların okuma
 //     araçları (ay özeti, kasa raporları, günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi,
-//     hatırlatıcılar) Nairobi'de şilinle açık: tests/asistan-yabanci-para-db.test.ts.
+//     hatırlatıcılar) Nairobi'de şilinle açık: tests/asistan-yabanci-para-db.test.ts. PN10'dan beri hazır ekranlara yazan
+//     kasadan çıkan ve harcama kartları ile dışa aktarım dosyası da Nairobi'de şilinle açık (tests/yabanci-kart-dosya-db.test.ts);
+//     "Tümü"den adıyla istenen Nairobi kaydı başka para birimi metniyle reddedilir. Muhasebe paketi kapalı kalır.
 // (c) Para dışı araç (vardiya, vardiya kartı) "Tümü"de Nairobi'yi göstermeye devam eder; Nairobi kapsamında açık.
 // (d) Kasa raporu e-postası Nairobi'de KES ile gider (P8a; ₺ ve "TL" yok); gün sonu e-postası Nairobi için tetiklenmez
 //     (günü kabul edilmez: tests/asilpos-gun-para-birimi-db.test.ts).
@@ -341,14 +343,13 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     }
   }
 
-  test("(b) işlem kartları: Nairobi'de tutar taşıyan kart açılmaz ve hiçbir tutar yazmaz; Tümü'de şube sorusu Nairobi'yi saymaz", async () => {
+  test("(b) işlem kartları: Nairobi'de hazır olmayan tutarlı kart açılmaz ve hiçbir tutar yazmaz; hazır kart şilinle; Tümü'de şube sorusu Nairobi'yi saymaz", async () => {
     const [urun] = await o.db.select({ name: s.products.name, size: s.products.size }).from(s.products).orderBy(s.products.id).limit(1);
     const [ham] = await o.db.select({ name: s.ingredients.name }).from(s.ingredients).where(eq(s.ingredients.active, true)).orderBy(s.ingredients.id).limit(1);
     const kartlar: [string, Record<string, unknown>][] = [
       ["urun_fiyati_degistir", { urun: urun.name, boy: urun.size, yeniFiyat: 123.5 }],
-      ["kasadan_cikan_ekle", { tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false }],
-      ["harcama_ekle", { kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }],
       ["hatirlatici_ekle", { baslik: "Kira", tur: "kira", tutar: 12_500, ilkTarih: "2026-12-01", tekrar: "monthly" }],
+      ["hatirlatici_odendi", { hatirlatici: "Kira" }],
       ["hammadde_fiyati_degistir", { hammadde: ham.name, paketFiyati: 45.5 }],
       ["zayi_ikram_ekle", { tur: "zayi", urun: urun.name, boy: urun.size, miktar: 2, tarih: o.seed.d1 }],
       ["mal_girisi_ekle", { hammadde: ham.name, miktar: 3, tarih: o.seed.d1 }],
@@ -360,14 +361,24 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       assert.match(r.hata, KAPALI, op);
       tutarsiz(r, op);
     }
-    // Tümü'de şubeyi adıyla soran kart
+    // PN10: hazır ekranlara yazan kartlar Nairobi'de açılır (şilinle; ayrıntısı tests/yabanci-kart-dosya-db.test.ts)
     for (const [op, input] of [
-      ["kasadan_cikan_ekle", { sube: "Nairobi", tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false }],
-      ["harcama_ekle", { sube: "Nairobi", kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }],
-      ["mal_girisi_ekle", { sube: "Nairobi", hammadde: ham.name, miktar: 3, tarih: o.seed.d1 }],
+      ["kasadan_cikan_ekle", { tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false }],
+      ["harcama_ekle", { kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }],
+    ] as const) {
+      const r = await kart("nairobi", op, input);
+      assert.deepEqual(r, { ok: true }, op);
+    }
+    // Tümü'de şubeyi adıyla soran kart: hazır olmayan kapalı metinle, hazır kart başka para birimi metniyle (tutar yok)
+    const { BASKA_PARA_KAYDI } = await import("../src/lib/yabanci-rapor");
+    for (const [op, input, metin] of [
+      ["kasadan_cikan_ekle", { sube: "Nairobi", tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false }, BASKA_PARA_KAYDI],
+      ["harcama_ekle", { sube: "Nairobi", kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }, BASKA_PARA_KAYDI],
+      ["mal_girisi_ekle", { sube: "Nairobi", hammadde: ham.name, miktar: 3, tarih: o.seed.d1 }, KAPALI],
     ] as const) {
       const r = await kart(ALL_BRANCHES, op, input);
-      assert.ok("hata" in r && KAPALI.test(r.hata), `${op}: ${JSON.stringify(r)}`);
+      assert.ok("hata" in r && (typeof metin === "string" ? r.hata === metin : metin.test(r.hata)), `${op}: ${JSON.stringify(r)}`);
+      tutarsiz(r, op);
     }
     const soru = await kart(ALL_BRANCHES, "kasadan_cikan_ekle", { tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false });
     assert.ok("hata" in soru && /\(Tuzla, Marina\); kendin seçme/.test(soru.hata), JSON.stringify(soru));
@@ -383,14 +394,15 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
 
   // ---------------------------------------------------------------- (b) Dosyalar
 
-  test("(b) dışa aktarım ve muhasebe paketi: Nairobi 409 ve açıklama (tutar yok); Tümü dosyası 200", async () => {
+  test("(b) muhasebe paketi: Nairobi 409 ve açıklama (tutar yok); Tümü dosyası 200. Dışa aktarım Nairobi'de şilinle 200 (PN10)", async () => {
     await girisYap(o, o.users.admin, ALL_BRANCHES);
     const { GET: disa } = await import("../src/app/api/export/route");
     const { GET: paket } = await import("../src/app/api/muhasebe/paket/route");
-    for (const [ne, get, yol] of [
-      ["dışa aktarım", disa, "/api/export"],
-      ["muhasebe paketi", paket, "/api/muhasebe/paket"],
-    ] as const) {
+    const nairobiDosyasi = await disa({ nextUrl: new URL(`http://panel.test/api/export?ay=${o.ay}&sube=nairobi`) } as never);
+    assert.equal(nairobiDosyasi.status, 200);
+    assert.equal(nairobiDosyasi.headers.get("Content-Disposition"), `attachment; filename="laffogato-${o.ay}-nairobi.xlsx"`);
+    assert.equal((await disa({ nextUrl: new URL(`http://panel.test/api/export?ay=${o.ay}`) } as never)).status, 200);
+    for (const [ne, get, yol] of [["muhasebe paketi", paket, "/api/muhasebe/paket"]] as const) {
       const res = await get({ nextUrl: new URL(`http://panel.test${yol}?ay=${o.ay}&sube=nairobi`) } as never);
       assert.equal(res.status, 409, ne);
       assert.equal(res.headers.get("Content-Type"), "text/plain; charset=utf-8");

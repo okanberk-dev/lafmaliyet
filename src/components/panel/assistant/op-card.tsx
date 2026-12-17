@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
-import { moneyLines, signedTL } from "@/lib/assistant/op-contract";
+import { moneyLines, signedPara } from "@/lib/assistant/op-contract";
 import { cardExpired, isSettled, OP_EFFECTS, OP_STATUS_LABEL, type OpCard, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
@@ -144,7 +144,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
               <div key={i} className="flex items-baseline justify-between gap-3">
                 <dt className="min-w-0 break-words text-ink-mute">{m.label}</dt>
                 {/* Renk yok: eksi her zaman kötü değil (borç azalır), artı her zaman iyi değil (gider artar) */}
-                <dd className="shrink-0 font-medium text-ink tabular-nums">{signedTL(m.delta)}</dd>
+                <dd className="shrink-0 font-medium text-ink tabular-nums">{signedPara(m.delta, m.birim)}</dd>
               </div>
             ))}
           </dl>

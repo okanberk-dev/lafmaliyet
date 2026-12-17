@@ -113,6 +113,10 @@ test("(b) kapı bağlı: tutar taşıyan her araç ve kart kendi kaydının adı
   assert.match(onizleme, /paraKartiKapisi\(`islem:\$\{name\}`, ctx\.scope, ctx\.branches\)/);
   assert.match(onizleme, /export const PREVIEWS = Object\.fromEntries\(\(Object\.keys\(ONIZLEMELER\) as OpName\[\]\)\.map\(\(n\) => \[n, paraKapili\(/);
   for (const m of onizleme.matchAll(/(physicalBranch|expenseBranch)\(input\.sube, ctx\.scope, ctx\.branches(, "[^"]+")?\)/g)) assert.ok(m[2], `${m[0]}: kartın kaydı verilmiyor`);
+  // PN10: hazır kartın şubesi seçimin para biriminde (çözücüde iki yerde), adıyla seçilen hatırlatıcının şubesi de kapıdan
+  const cozucu = read("src/server/assistant-ops/resolve.ts");
+  assert.equal(cozucu.match(/subeKapisi\(cikti, (hit|chosen), scope, branches\);/g)?.length, 2);
+  assert.match(onizleme, /paraKartiKapisi\("islem:hatirlatici_odendi", r\.branchId, ctx\.branches\);/);
   // Claude bağlantısının araçları: scoped kaydı alır
   const cagrilar = [...read("src/server/mcp/tools.ts").matchAll(/(?<!function )\bscoped\(([^,()]+), ([^,]+),/g)];
   assert.ok(cagrilar.length >= 6, `${cagrilar.length} scoped çağrısı`);
@@ -153,7 +157,8 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
   // Yabancı para biriminde verilen çıktılar (P8a): kasa raporu e-postası ve deneme e-postası; P8b-3: gün sonu e-postaları,
   // asistanın gün sonu, Bugün özeti ve bekleyen işleri; PN08: hazır ekranların okuma araçları (ay özeti, kasa raporları,
   // günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi ve hatırlatıcıları); PN09: sabah ve
-  // haftalık özet (yabancı kasanın ayrı e-postası). Para dışı araçlar (vardiya, arama, tahmini stok) açık
+  // haftalık özet (yabancı kasanın ayrı e-postası); PN10: hazır ekranlara yazan kasadan çıkan ve harcama kartları ile
+  // dışa aktarım dosyası. Para dışı araçlar (vardiya, arama, tahmini stok) açık
   assert.deepEqual(CIKTI_HAZIR, [
     "eposta:sabah-ozeti",
     "eposta:haftalik-ozet",
@@ -170,10 +175,25 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     "arac:kacak_kayip",
     "arac:zayi",
     "arac:hatirlaticilar",
+    "islem:kasadan_cikan_ekle",
+    "islem:harcama_ekle",
+    "dosya:/api/export",
     "bildirim:src/server/actions/cash-report.ts",
   ]);
   for (const k of ["arac:vardiya", "arac:ara", "arac:stok_tahmini", "islem:vardiya_hucre_yaz", "arac:panel_rehberi"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "parasiz", k);
-  for (const k of ["dosya:/api/export", "dosya:/api/muhasebe/paket", "arac:urun_karliligi", "arac:receteler", "arac:neden_dustu", "islem:kasadan_cikan_ekle"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "para", k);
+  // PN10'da da kapalı kalanlar: muhasebe paketi (Türkiye muhasebesi), Ödemeler'e yazan hatırlatıcı kartları (ekranı
+  // kapalı), Türkiye kataloğundan maliyet yazan zayi ve mal girişi kartları
+  for (const k of [
+    "dosya:/api/muhasebe/paket",
+    "arac:urun_karliligi",
+    "arac:receteler",
+    "arac:neden_dustu",
+    "islem:hatirlatici_ekle",
+    "islem:hatirlatici_odendi",
+    "islem:zayi_ikram_ekle",
+    "islem:mal_girisi_ekle",
+  ] as CiktiAdi[])
+    assert.equal(KAYIT[k].sinif, "para", k);
 });
 
 test("(b) indirme bağlantıları: tutar taşıyan dosyaya bağlanan her ekran kapıyı sorar ve kapalıysa bağlantı yerine metin çizer", () => {

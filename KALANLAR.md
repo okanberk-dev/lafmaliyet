@@ -29,7 +29,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | bu dalda (0.95.0) |
 | 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | bu dalda (0.95.1) |
 | 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | bu dalda (0.95.2) |
-| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | sırada |
+| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | bu dalda (0.95.3) |
 | 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | sırada |
 | 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | sırada |
 | 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | sırada |
@@ -139,6 +139,12 @@ her biri sonradan değiştirilebilir):
     şubeye bağlıyken o şubenin kendi belge ya da kontrol uyarısı Günlük işler'de "Türk lirası özetine adres yok" uyarısı
     doğurur; ortak günlük anahtarları (belge, kontrol) yabancı e-posta düşünce firmaya giden e-postada kalemi ertesi gün
     yineletir; şubesi yabancı kasa olan eski bir ödeme kalemi varsa hiçbir e-postaya girmez (bugün böyle kalem açılamaz).
+  - **PN10:** yabancı şubede kasadan çıkan ve harcama kartları şubenin para biriminde açık (yazım yolları zaten şubenin
+    parasıyla yazıyordu); kesirsiz parada küsurat, yabancı görünümden işletme geneli kayıt, başka para birimli şubenin kaydı
+    ve fiş fotoğrafı reddedilir. Dışa aktarım ayrı kitapla (yalnız hazır ekranların sekmeleri, şubenin para biçimi);
+    Türkiye'nin kitabı o yoldan geçmez. Kapalı kalanlar: hatırlatıcı, zayi, mal girişi, fiyat, fatura, tedarikçi, Paraşüt
+    kartları, muhasebe paketi, sesli fiş. "Tümü"den seçilen Nairobi hatırlatıcısının "ödendi" kartının ₺ sızıntısı kapandı.
+    Sıradaki: sohbetteki fiş okuması şubenin para biriminde (sonra yabancı kartta fiş fotoğrafı açılır).
 
 **Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.

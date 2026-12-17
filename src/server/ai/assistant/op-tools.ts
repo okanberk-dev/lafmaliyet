@@ -10,7 +10,7 @@
 import { z } from "zod";
 
 import { guideLink, guidesFor, searchGuides } from "@/lib/assistant/guides";
-import { moneyLines, OP_META, signedTL } from "@/lib/assistant/op-contract";
+import { moneyLines, OP_META, signedPara } from "@/lib/assistant/op-contract";
 import type { OpCard } from "@/lib/assistant/ops";
 import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, type OpName } from "@/lib/assistant/op-specs";
 import { lineText } from "@/lib/assistant/ops";
@@ -52,7 +52,7 @@ export function cardResult(card: OpCard): Record<string, unknown> {
     ozet: card.title,
     satirlar: card.lines.map((l) => `${l.label}: ${lineText(l)}`),
     // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
-    ...(money.length ? { paraEtkisi: personal ? ["Part-time ücret farkı kartta gösterildi (tutar yalnız kartta)"] : money.map((m) => `${m.label}: ${signedTL(m.delta)}`) } : {}),
+    ...(money.length ? { paraEtkisi: personal ? ["Part-time ücret farkı kartta gösterildi (tutar yalnız kartta)"] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim)}`) } : {}),
     sube: card.branch,
     gecerlilik: "10 dakika",
   };
