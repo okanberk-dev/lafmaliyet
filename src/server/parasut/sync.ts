@@ -893,13 +893,13 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     if (kept) return;
   } else {
     const supplier = ctx.alias(d.supplier);
-    const pick =
+    const { category, reason } =
       supplier === PLACEHOLDER_SUPPLIER
         ? pickCategory({ ...d, supplier }, ctx.rules, new Map(), ctx.categories)
         : pickCategory({ ...d, supplier }, ctx.rules, ctx.history, ctx.categories);
     const pay = newInvoicePayment(
       // Komisyon yalnız kategori güvenilirse (kural, geçmiş, platform listesi) ödendi sayılır; ipucu tahmini sayılmaz
-      { payable: d.payable, date: d.date, parasutUnpaid: d.unpaid, commission: pick.category === COMMISSION_CATEGORY && !categoryNeedsReview(pick.reason) },
+      { payable: d.payable, date: d.date, parasutUnpaid: d.unpaid, commission: category === COMMISSION_CATEGORY && !categoryNeedsReview(reason) },
       ctx.paidOnDelivery(supplier, taxRaw),
       ctx.paymentsSince,
     );
@@ -917,7 +917,7 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
       d.missingRate ? missingRateNote(d.missingRate) : "",
     ].filter(Boolean);
     const row = await db.transaction(async (tx) => {
-      const { category, reason } = await categoryForInsert(tx, ctx, pick);
+      const chosen = await categoryForInsert(tx, ctx, { category, reason });
       const [created] = await tx
         .insert(s.invoices)
         .values({
@@ -929,10 +929,10 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
           origin: "parasut",
           supplier,
           supplierTaxNumber,
-          category,
+          category: chosen.category,
           description: d.description,
-          needsReview: categoryNeedsReview(reason) || doubt.length > 0,
-          note: [`Paraşüt'ten alındı · kategori: ${reason}`, ...doubt].join(" · "),
+          needsReview: categoryNeedsReview(chosen.reason) || doubt.length > 0,
+          note: [`Paraşüt'ten alındı · kategori: ${chosen.reason}`, ...doubt].join(" · "),
           ledgerBase: arrivalLedgerBase(trackedCard, { date: d.date, payable: d.payable, unpaid: pay.unpaid, outstanding: d.outstanding }),
         })
         .returning({ id: s.invoices.id, createdAt: s.invoices.createdAt });
@@ -2060,7 +2060,7 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
   }
 
   const supplier = ctx.alias(d.supplier);
-  const pick = pickCategory(
+  const { category, reason } = pickCategory(
     { supplier, description: null, parasutCategory: null, lines: [] },
     ctx.rules,
     supplier === PLACEHOLDER_SUPPLIER ? new Map() : ctx.history,
@@ -2072,22 +2072,22 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     [`Paraşüt e-faturası (içeri alınmadan) · kategori: ${reason}`, d.withholding ? "tevkifatlı: tutarı kontrol edin" : "", clash ? gibNoClashNote(clash) : ""].filter(Boolean).join(" · ");
   // E-faturada ödeme bilgisi yok (parasutUnpaid null)
   const pay = newInvoicePayment(
-    { payable: d.payable, date: d.date, parasutUnpaid: null, commission: pick.category === COMMISSION_CATEGORY && !categoryNeedsReview(pick.reason) },
+    { payable: d.payable, date: d.date, parasutUnpaid: null, commission: category === COMMISSION_CATEGORY && !categoryNeedsReview(reason) },
     ctx.paidOnDelivery(supplier, d.supplierTaxNo),
     ctx.paymentsSince,
   );
   const supplierTaxNumber = cleanTaxNumber(d.supplierTaxNo);
   const trackedCard = ctx.trackedCard(supplier, d.supplierTaxNo);
   const { row, note } = await db.transaction(async (tx) => {
-    const { category, reason } = await categoryForInsert(tx, ctx, pick);
-    const note = noteFor(reason);
+    const chosen = await categoryForInsert(tx, ctx, { category, reason });
+    const note = noteFor(chosen.reason);
     const [row] = await tx
       .insert(s.invoices)
       .values({
         ...values,
         supplier,
         supplierTaxNumber,
-        category,
+        category: chosen.category,
         ...pay,
         source: "parasut",
         origin: "parasut",
@@ -2097,7 +2097,7 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
         // Ayrı Paraşüt hesabının faturası o şubenin; yoksa tedarikçinin varsayılanı, o da yoksa şubesi seçilmemiş
         ...newInvoiceBranch({ accountBranch: ctx.invoiceBranch, supplierDefault: ctx.supplierBranch(supplier, d.supplierTaxNo) }),
         syncedAt: now,
-        needsReview: categoryNeedsReview(reason) || d.withholding || clash !== null,
+        needsReview: categoryNeedsReview(chosen.reason) || d.withholding || clash !== null,
         note,
         // E-faturada ödeme bilgisi yok (kalan boş): taban 0
         ledgerBase: arrivalLedgerBase(trackedCard, { date: d.date, payable: d.payable, unpaid: pay.unpaid, outstanding: null }),
