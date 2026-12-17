@@ -593,7 +593,7 @@ function profilOnlineUygun(p: ReturnType<typeof profilOf>): boolean {
 /**
  * Düzenlemede şube profilinin yeni hâli (KP-2): değişmiyorsa null (bugünkü düzenleme aynen). Değişiyorsa kurallar
  * denetlenir: online kanal (düzenlemenin sonundaki türle) varsayılan profilde kalır; ülke ve iş türü kasa kullanımdayken ve siteye bağlı şubede
- * değişmez, ülke (para birimi) şubede para kaydı varken ve kasası kuruluyken de değişmez; sektör iş türüne uyar; franchise sahibin adını ister; varsayılan dışına çıkan şubenin kimliği (işletme adı,
+ * değişmez, ülke (para birimi) şubede para kaydı varken ve kasası kuruluyken de değişmez, iş türü kasası kuruluyken de (K-04); sektör iş türüne uyar; franchise sahibin adını ister; varsayılan dışına çıkan şubenin kimliği (işletme adı,
  * fiş başlığı) önceden yazılmış olmalı. İş türü değişince özellikler yeni tipin varsayılanına döner, ülke değişince tipte
  * olmayan (ör. M-Pesa) düşer
  */
@@ -645,6 +645,13 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
     const k = (await resolveBranchSetting(BRANCH_IDENTITY_GROUP, mevcut.id, db)).value;
     if (!k.isletme || !k.fisUst) throw new UserError("Önce şubenin işletme adını ve fiş başlığını yazın (Şube ayarları › İşletme adı ve fiş)");
   }
+  // Kurulu kasa kilidi iş türünde de (K-04): kasa iş türünü kurulumda alır (kafe ya da mağaza ekranları, menünün kaynağı).
+  // Kullanım kilidi (asilposInUse) yalnız gün gelmiş kasayı tutar; kurulu ama henüz gün göndermemiş kasada da önce kasa
+  // serbest bırakılır. Formun kendi hatalarından (sektör, sahip, kimlik) sonra: onların yanıtı bugünkü gibi. Ülke ya da
+  // para birimi de değişiyorsa yukarıdaki kilit tutar
+  if (businessType !== eski.businessType && !paraDegisir && (await loadKasaDurumu(mevcut.id, db)).durum === "kurulu") {
+    throw new UserError(KASA_KURULU_TIP_KILIDI);
+  }
   const features =
     businessType !== eski.businessType
       ? yeniSubeOzellikleri(businessType, sector, country)
@@ -662,6 +669,7 @@ const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değiş
 const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";
 const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";
 const KASA_KURULU_KILIDI = "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest bırakın)";
+const KASA_KURULU_TIP_KILIDI = "Şubede kurulu kasa var: iş türü değişmez (önce kasayı serbest bırakın)";
 
 /**
  * Şubede para kaydı var mı (KP-8): tutar taşıyan, şubeye bağlı her kayıt. Liste, silme engelinin tablolarından

@@ -2134,7 +2134,7 @@ kalır. Kasa tarafında şubeyi değiştirmek (başka şubeye taşımak) yeni bi
 tr, kendi oldu. Kenya (KES) şubesi 15 Aralık 2026'dan beri sihirbazla açılır (P9; SUBE.md › Yeni şube: Kenya ve
 para birimi kapısı); kasası kurulumda Kenya profilini (KE, KES) alır. Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş başlığı girilmeden açılamaz; kimlik
 (`sube.kimlik`) şubeyle aynı işlemde yazılır. Panelde ülke (para birimi) kasa kurulu ya da kullanımdayken, para kaydı,
-katalog ya da stok belgesi varken ve siteye bağlı şubede değişmez (SUBE.md › Yeni şube: ülke değişikliği ve para birimi kilidi).
+katalog ya da stok belgesi varken ve siteye bağlı şubede değişmez (SUBE.md › Yeni şube: ülke değişikliği, para birimi ve iş türü kilidi).
 
 **Hangi şubede gider:** profil varsayılan dışındaki şubede ya da profili bir kez değişmiş şubede gönderilir; profili
 hiç değişmemiş varsayılan şubede (ülke `TR`, para birimi `TRY`, iş türü `kafe`, dil `tr`) alan hiç yoktur: Tuzla'nın ve

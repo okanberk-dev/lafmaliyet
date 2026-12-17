@@ -168,7 +168,7 @@ Kenya kafesinin kasa menüsü satış kalemlerinden gelir ve kalemin taban fiyat
 ucu](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)); Ürünler ve Fiyatlar Kenya şubesinde henüz kapalı olduğu için (P10)
 Kenya kafesinin kasa menüsü bugün boş gelir. Mağazanın (perakende) kasa menüsü kendi kataloğundan, şilinle gelir.
 
-### Yeni şube: ülke değişikliği ve para birimi kilidi (P9, 15 Aralık 2026)
+### Yeni şube: ülke değişikliği, para birimi ve iş türü kilidi (P9, 15 Aralık 2026; K-04, 16 Aralık 2026)
 
 Var olan şubenin ülkesi (para birimi ondan gelir) yalnız Yönetim konsolunda, asıl yönetici değiştirir ve şu durumlarda
 değişmez (`src/server/actions/branches.ts` `profilDegisimi`, ilk tutan ret döner, hiçbir şey yazılmaz): şube siteye bağlıysa (Tuzla ve Marina: "Siteye bağlı şubenin ülkesi ve iş türü
@@ -178,8 +178,9 @@ maaş, fatura, tutarlı mal girişi, tutarlı ödeme hatırlatıcısı, 24 saatl
 bırakın)". Kasa profili kurulumda uygular ve gerçek kullanımdan sonra ülke değişikliğini kendisi de reddeder; panelde
 ülke değişip kasada değişmeseydi günler para birimi uyuşmazlığıyla beklerdi. Kaydı ve kasası olmayan şubenin ülkesi
 (yanlış seçilmiş ülke) çevrilir; varsayılan dışına çıkan şube önce işletme adını ve fiş başlığını ister. Tuzla'nın ve
-Marina'nın ülkesi kapı KES'e açıkken de Kenya yapılamaz (`tests/sube-tipi-db.test.ts` › ülke kilidi). Türkiye'de kafe ve ev ve
-yaşam şubesi bugünkü gibi açılır.
+Marina'nın ülkesi kapı KES'e açıkken de Kenya yapılamaz (`tests/sube-tipi-db.test.ts` › ülke kilidi). Kasası kurulu şubenin
+iş türü de değişmez (16 Aralık 2026, K-04): "Şubede kurulu kasa var: iş türü değişmez (önce kasayı serbest bırakın)"; kasa iş
+türünü kurulumda alır (kafe ya da mağaza ekranları). Türkiye'de kafe ve ev ve yaşam şubesi bugünkü gibi açılır.
 
 ### Şube işlemleri (Yönetim konsolu)
 
