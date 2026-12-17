@@ -27,9 +27,9 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 3 | PN06 | Yabancı şubede Satışlar'ın kart komisyonu: şubenin POS oranı × kart tutarı, şubenin parasıyla (K-09) | yayında (#509 #510 ile girdi, 0.94.6) |
 | 3 | PN-K | P12'nin kapsamadığı para artıkları: fotoğraf okuma isteminin para birimi, sesli okunuşta para adları, iki fark sözcüğü yardımcısının birleşmesi, elle "AsilPOS'tan doldur"un mobil parası | yayında (#510, 0.94.7, 17 Ara 08:48) |
 | 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | PR #512 (0.95.0, göç 0138; taban #511 kasa iade kartı 0.94.8), CI yeşil |
-| 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | PR #513 (0.95.1, taban #512) |
-| 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | dal `pn09-ozet-sube-parasi` (0.95.2), incelendi; PR taban #513 |
-| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | dal `pn10-kart-disa-aktarim` (0.95.3), incelendi; zincirin ucu, PR taban PN09 |
+| 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | PR #513 (0.95.1, taban #512), CI yeşil |
+| 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | PR #514 (0.95.2, taban #513), incelendi |
+| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | PR #515 (0.95.3, taban #514), incelendi; zincirin ucu |
 | 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | sırada |
 | 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | sırada |
 | 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | sırada |
@@ -52,10 +52,12 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 12 | DP-A3 | Bağlantı yanıtı Uzaktan anahtarlarını yeni adla gönderir (kasanın A3'ü); Tuzla ve Marina kasaları bir kez yeniden başlar | sahibe sorulur |
 | 13 | DP14, DP15 | L9-d: `src/lib/calc/engine.ts` ve `src/server/db/schema.ts`'i bölmek; en sona, açık PR yokken | sırada |
 
-**Devir (17 Aralık 2026 akşamı, PN07–PN10):** zincir #511 → #512 → #513 → PN09 → PN10 tek birleştirmeyle girer (yalnız
-uç birleştirilir; birleştirmeyi koordinatör yapar, 22:00–03:00 arası birleştirme yok: PN07 göçlü). PN09 ve PN10'un
-bağımsız incelemeleri bitti, bulgular düzeltildi; uçta tsc, eslint, DB testleri ve ekran aynılığı koşusu, sonra push ve
-PR. Ayrıntılı devir: depo dışındaki `~/Downloads/asilpos-worktrees/devir-16-aralik/devir-panel-kenya-3.md`.
+**Devir (17 Aralık 2026 akşamı, PN07–PN10):** zincir #511 → #512 → #513 → #514 → #515 tek birleştirmeyle girer (yalnız
+uç #515 birleştirilir; birleştirmeyi koordinatör yapar, 22:00–03:00 arası birleştirme yok: PN07 göçlü). PN09 ve PN10'un
+bağımsız incelemeleri bitti, bulgular düzeltildi. Uçta tsc, eslint, 14 DB dosyası (304 test) ve ekran aynılığı (4 durum ×
+92 çizim) temiz. Bu koşuda PN10'un testinde bir tip hatası çıktı (örnek özetlerde `kdvOrani` eksikti), düzeltildi. Uç
+yalnız #511–#515'in beşi de yeşilken birleşir. Ayrıntılı devir: depo dışındaki
+`~/Downloads/asilpos-worktrees/devir-16-aralik/devir-panel-kenya-3.md`.
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
