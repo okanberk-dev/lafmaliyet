@@ -6,6 +6,7 @@ import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, subeninParasi, typ
 import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI, yabanciParada } from "@/lib/yabanci-rapor";
 
 import { currentBranches, currentBranchScopeDurumu, withBranchScope, type KapsamDurumu } from "./branch-scope";
+import { hataOzeti } from "./db/retry";
 import { UserError } from "./user-error";
 
 export { ANA_PARA_BICIMI, kapsamParasi, subeParasi, subeninParasi } from "@/lib/para";
@@ -51,7 +52,7 @@ export async function seciliParaDurumu(kapsam?: BranchScope): Promise<ParaDurumu
     if (scope === ALL_BRANCHES) return { birim: kapsamParaBirimiKodu(scope, []) };
     return { birim: kapsamParaBirimiKodu(scope, await currentBranches()) };
   } catch (e) {
-    console.error("[para] seçili şubenin para birimi okunamadı; tutarlar gösterilmiyor", e);
+    console.error(`[para] seçili şubenin para birimi okunamadı; tutarlar gösterilmiyor (${hataOzeti(e)})`, e);
     return { birim: null };
   }
 }

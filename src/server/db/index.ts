@@ -1,6 +1,7 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
+import { canliTut } from "./canli-tut";
 import { withConnectionRetry } from "./retry";
 import * as schema from "./schema";
 
@@ -40,9 +41,10 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
     // Neon/PgBouncer havuzlu bağlantılarda hazırlanmış sorgular desteklenmez
     prepare: false,
     max,
-    // Boşta kalan bağlantı 5 sn'de kapanır, hiçbir bağlantı 5 dakikadan uzun yaşamaz: işlev askıdayken Neon'un havuzu
-    // soketi kapatmış olabilir. Askıdaki işlevde zamanlayıcı da çalışmadığı için asıl koruma yeniden denemedir
-    // (retry.ts); bağlantı en çok 10 sn bekler, ikinci deneme de işlevin süresine sığsın
+    // Boşta kalan bağlantı 5 sn'de kapanır, hiçbir bağlantı 5 dakikadan uzun yaşamaz. Her sorgu isteğin ömründe
+    // idle_timeout + pay kadar tutulduğu için (izle → canli-tut.ts; BOSTA_KAPANIS_MS bu değere bağlıdır) boştaki
+    // bağlantılar işlev askıya alınmadan kapanır: uyanışta askıdan kalma soket ya da yarım el sıkışması yoktur. Yeniden
+    // deneme (retry.ts) artık yedektir; bağlantı en çok 10 sn bekler, ikinci deneme de işlevin süresine sığsın
     idle_timeout: 5,
     max_lifetime: 5 * 60,
     connect_timeout: 10,
@@ -53,7 +55,12 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
   // ($client: yedek, geri yükleme, kapatma) sarılmaz
   const db = drizzle(
     withConnectionRetry(client, {
-      onRetry: (code, query) => console.warn(`[db] bağlantı yenilendi (${code}), sorgu yeniden gönderildi: ${query.slice(0, 80)}`),
+      onRetry: (code, query, sure) => {
+        console.warn(`[db] bağlantı yenilendi (${code}), sorgu yeniden gönderildi: ${query.slice(0, 80)}`);
+        // Süre ayrı bir bilgi satırında: uyarı satırı belgede ve testlerde birebir aranır (docs/DEPLOY.md § 3)
+        if (sure) console.info(`[db] düşen deneme ${sure.denemeMs} ms sürdü; işlevin ömrü ${sure.omur ? "tutuluyordu" : "tutulmuyordu"}`);
+      },
+      izle: canliTut,
     }),
     { schema },
   ) as unknown as DB;

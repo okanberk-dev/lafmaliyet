@@ -3,7 +3,8 @@
 // (uyuyan bilgisayar kimlik doğrulama süresinde uyanmadı), sonraki bağlantıları gerçek Postgres'e geçirir. Okuma ve yazım
 // bir kez yeniden gönderilir ve yazım bir kez yazılır; BEGIN'i açılamayan işlem bir kez daha açılır (gövdesi bir kez
 // çalışır); başka mesajlı 08P01 yeniden denenmez; günlük işin çalışma kaydı (startJobRun) Neon uyanırken de yazılır,
-// ertesi sabah sahte "çalışmadı" uyarısı çıkmaz.
+// ertesi sabah sahte "çalışmadı" uyarısı çıkmaz; sorgular isteğin ömrüne eklenince (canli-tut.ts) ömür bittiğinde havuzun
+// boştaki bağlantıları kapanmıştır.
 // Kendi geçici veritabanını açar (migration'larla), sonunda siler.
 //
 // BAGLANTI_TEST_DATABASE_URL verilmezse atlanır (veritabanı oluşturabilen bir kullanıcıyla herhangi bir veritabanı).
@@ -123,6 +124,8 @@ async function neonProxy(target: URL) {
     closeAll(mode: CloseMode) {
       for (const pair of [...pairs]) shut(pair, mode);
     },
+    /** Açık istemci–sunucu çiftleri (havuzun açık bağlantıları) */
+    acik: () => pairs.size,
     async close() {
       for (const sock of sockets) sock.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -368,6 +371,42 @@ describe("Neon'un kimlik doğrulama zaman aşımı: gerçek postgres.js, drizzle
       assert.equal((await direct.select().from(s.jobRuns).where(eq(s.jobRuns.message, label))).length, 0, "sunucu işlemi geri aldı");
     });
   }
+
+  test("işlevin ömrü: ömür bitince boştaki bağlantılar kapanmış", async () => {
+    // Canlıda 15–17 Aralık 2026: askıya alınan işlevde kalan bağlantı uyanışta CONNECT_TIMEOUT / AUTH_TIMEOUT / ETIMEDOUT
+    // ile düşüyordu. Her sorgu isteğin waitUntil'ine idle_timeout + pay kadar eklenir: o bitince açık bağlantı yoktur
+    for (let i = 0; i < 20 && proxy.acik() > 0; i++) await pause(100);
+    assert.equal(proxy.acik(), 0, "önceki testlerden açık bağlantı yok");
+    const kayitlar: Promise<unknown>[] = [];
+    const g = globalThis as unknown as Record<symbol, unknown>;
+    const sembol = Symbol.for("@vercel/request-context");
+    g[sembol] = {
+      get: () => ({
+        waitUntil(p: Promise<unknown>) {
+          kayitlar.push(p);
+        },
+      }),
+    };
+    const db = createDb(proxy.url, 2);
+    try {
+      await Promise.all([
+        db.select({ n: count() }).from(s.jobRuns),
+        db.select({ n: count() }).from(s.jobRuns),
+        db.select({ id: s.jobRuns.id }).from(s.jobRuns).limit(1),
+        db.transaction((tx) => tx.select({ n: count() }).from(s.jobRuns)),
+      ]);
+      assert.equal(kayitlar.length, 4, "üç sorgu ve bir işlem (işlemin sorguları begin'in kaydında)");
+      assert.ok(proxy.acik() > 0, "sorgulardan sonra bağlantılar boşta açık");
+      const t0 = Date.now();
+      await Promise.all([...kayitlar]);
+      assert.equal(proxy.acik(), 0, `ömür bitince (${Date.now() - t0} ms) boştaki bağlantılar kapanmış`);
+      const [{ n }] = await db.select({ n: count() }).from(s.jobRuns);
+      assert.ok(n >= 1, "havuz yeni bağlantıyla okumayı sürdürür");
+    } finally {
+      delete g[sembol];
+      await db.$client.end({ timeout: 5 });
+    }
+  });
 
   test("günlük işin çalışma kaydı: Neon uyanırken bütün açılışlar düşse de startJobRun kaydı yazar (sahte 'çalışmadı' yok)", async () => {
     // startJobRun paylaşılan bağlantıyı (getDb, DATABASE_URL) kullanır: vekilin adresi verilir. "server-only" Next'in
