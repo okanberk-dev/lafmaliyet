@@ -216,9 +216,9 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     satırı (AsilPOS günü P12) ve ikram içgörüsü (Zayi P10b). Kâr hedefi eylemi (`saveProfitTarget`) yabancı şubeye
     `YABANCI_KAR_HEDEFI` ile reddeder.
   - **Satışlar:** çizilenler: ayın cirosu (KDV dahil) ve satılan ürün adedi, ay bilgisi formu (alanlar şubenin para
-    birimiyle; kart payı ve ikram önerisi yok), elle girilen satış satırları (ekle, düzelt, sil; ad, adet, ciro).
-    Düşenler: net ciro ve POS komisyonu, brüt kâr, marj ve maliyet, eşleşmeyen satırlar kartı, ürünle eşleştirme, ürün
-    seçici ve "Yeni ürün aç" (ürün kataloğu ve reçeteler Türk lirası fiyatlı, P7), AsilPOS bandı ve satış kaynağı
+    birimiyle; kart payı ve ikram önerisi yok), elle girilen satış satırları (ekle, düzelt, sil; ad, adet, ciro) ve kart
+    komisyonu (PN06; aşağıda "Kart komisyonu"). Düşenler: net ciro, brüt kâr, marj ve maliyet, eşleşmeyen satırlar
+    kartı, ürünle eşleştirme, ürün seçici ve "Yeni ürün aç" (ürün kataloğu ve reçeteler Türk lirası fiyatlı, P7), AsilPOS bandı ve satış kaynağı
     satırı (P12), maliyet eksik notu. Eylemler: ay bilgisi ve satış satırı şubenin kendi satırına, şubenin para
     biriminde yazılır (KES'te küsurat `KESIRSIZ_TUTAR` ile reddedilir); Türkiye ürününe bağlayan (`setLineMatch`,
     `setLegacyMatch`, `applyLineMatches`), ürün açan (`createProductForSalesLine`) ve ad hafızasını uygulayan yollar
@@ -226,8 +226,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   - **Gelir-gider:** çizilenler: yılın etkin ayları sütunda, salt okunur: açık gün, aylık ciro (KDV dahil – POS), şubenin
     kendi sabit giderleri ve aylık harcamaları (`yabanciPnlSatiriMi`), yıl toplamı; ⌘K "Kâr / zarar" çapası (`#kar-zarar`)
     notun üstüne iner (P11'den beri kâr satırı olan tabloya). Düşenler: KDV hariç ciro (P11'de geldi) ve online satış, mal
-    alışları, devir ve mal maliyeti, personel (bordro: SGK, gelir vergisi, yemek kartı), kira stopajı, POS komisyonu ve
-    komisyon faturaları, işletme geneli giderler ve elle yazılan hücreler (şubesiz, Türk lirası), motorun toplamları,
+    alışları, devir ve mal maliyeti, personel (bordro: SGK, gelir vergisi, yemek kartı), kira stopajı, komisyon
+    faturaları, POS komisyonu (şubenin kart komisyonu Satışlar'da, kâra girmez; PN06), işletme geneli giderler ve elle yazılan hücreler (şubesiz, Türk lirası), motorun toplamları,
     kâr / zarar (P11'de kayıtlı giderlerle kâr geldi) ve oranlar, yıl kartları, ay sonu tahmini ve kâr hedefi (bordro ve
     mal maliyeti; P11'de de kapalı), şube kırılımı, faturası beklenen cari alımlar. Elle hücre (`setPnlCell`) yabancı şubede
     `YABANCI_PNL_HUCRESI` ile reddedilir; açık gün (`setMonthField`) şubenin satırına yazılır, KES'te küsurat reddedilir.
@@ -348,8 +348,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   - **Kapalı kalanlar (gerekçe):** ay sonu tahmini ve kâr hedefi (tahmin Türkiye bordrosu ve mal maliyetiyle kurulur;
     `YABANCI_KAR_HEDEFI`, `saveProfitTarget` reddeder); başabaş ve brüt marj (Genel bakış ve Sabit giderler; mal maliyeti
     Türk lirası reçete ve faturadan); Şube karşılaştırma (lira ile şilin aynı tabloda toplanamaz; "para"da); İşçilik /
-    ciro (ülkeye göre bordro yok; "para"da); Satışlar'ın kart komisyonu (KDV'ye bağlı değil, ayrı iş). Özet e-postaları,
-    asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi yabancı şubede bugünkü gibi kapalı (`cikti-para`).
+    ciro (ülkeye göre bordro yok; "para"da). Özet e-postaları, asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi yabancı şubede bugünkü gibi kapalı (`cikti-para`).
   - **Türkiye:** `posNet`'in Türkiye yolu satırı satırına aynı; yabancı yol yalnız `yabanciKdv` varken çalışır. Tuzla,
     Marina, online ve "Tümü"nün Genel bakış ve Gelir-gider çizimi taban dalla bayt bayt karşılaştırıldı (P10b'nin
     betiği, Kenya verisi yokken ve varken) ve para altını değişmedi.
@@ -434,8 +433,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     edilen, ana para birimi olmayan her para biriminin fikstürü olmalı.
   - **Bilerek kalanlar:** fotoğraf okuma istemi Türk lirası varsayar (yabancı şubede fotoğraf istenmez); Onaylar "para";
     haftalık özetin kasa geçmişi, ana sayfa görevleri, kıyas kartı ve yönetici raporu Türk lirası; zam bildirimi; sesli
-    asistan yalnız "Kenya şilini"; kasa farkı toleransı (1 ana birim, sözleşmede "1 TL"); kart komisyonu, ay sonu tahmini,
-    kâr hedefi, başabaş; asistanın "Tümü"deki AsilPOS kartı ilk kasayı okur; ÖKC'siz şubede yazarkasadan geçmeyen satışın
+    asistan yalnız "Kenya şilini"; kasa farkı toleransı (1 ana birim, sözleşmede "1 TL"); ay sonu tahmini, kâr hedefi,
+    başabaş (kart komisyonu PN06'da geldi); asistanın "Tümü"deki AsilPOS kartı ilk kasayı okur; ÖKC'siz şubede yazarkasadan geçmeyen satışın
     anlamı ve gün ayrıntısının "Yazarkasa ve KDV" başlığı; perakende kataloğuna bağlama. Taramanın izin listesi (gerekçeli,
     kullanılmayan girdi testi düşürür): motorun personel hücresinin notu ve Bugün'ün kasadan faturalı alım özeti; ikisi de
     ham sunucu verisi, yabancı şubenin ekranına ve yanıtına ulaşmaz.
@@ -507,10 +506,33 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     tahmini de o oranla, yani bu ayın iade payı kalan günlere de yansır.
   - **Değişmeyenler:** Satışlar'ın satırları, muhasebe paketinin iade sekmesi ve Kasa Z sayfası,
     satış listesine dayanan Genel bakış rakamları (ürün satışları, brüt kâr: iade ürüne bağlanmaz), günlük ortalama ciro
-    (satış), banka POS komisyonu ve kartlı oran (PN06 ayrı).
+    (satış), banka POS komisyonu ve kartlı oran (kart işleminin komisyonu iadeden etkilenmez; aşağıda "Kart komisyonu").
   - **Testler:** `tests/iade-ciro.test.ts` (ay bilgisi, yabancı ve Türkiye yolu, elle ciro, oranı bilinmeyen ülke, iki
     dökümün toplamı) ve `tests/iade-ciro-db.test.ts` (sunucu çizimi: Nairobi'nin iadeli günü, elle hesaplanan sayılar,
     Tuzla ve "Tümü" bayt bayt aynı; Marina'nın iadesi modelde).
+- **Kart komisyonu (PN06, K-09).** Yabancı para birimli şubenin Satışlar'ı "Kart komisyonu" kartını çizer, şubenin
+  parasıyla; not artık "POS komisyonu bu şubede gösterilmez" demez, komisyonun kuralını söyler (`KART_KOMISYONU_NOTU`).
+  Türkiye görünümü ve motor değişmedi; göç yok, para dönüşümü yok, ülke sabiti yok.
+  - **Kural:** komisyon = kasa raporlarındaki banka kartı × şubenin POS oranı (Şubeler; o ayın sürümü), kuruşa
+    (`yabanciKartKomisyonu`, `src/lib/yabanci-rapor.ts`). Hesap motorun banka POS komisyonudur (`posCommission`; hesap
+    sözleşmesi §10): Türkiye'nin Gelir-gider ve Satışlar'ındaki kasa kartlı ay kuralı, ayrı formül yazılmadı. Kart yalnız
+    banka kartıdır: mobil para (M-Pesa) Diğer'in içindedir, karta girmez.
+  - **Kart tutarı bilinmiyorsa komisyon yok:** ayın cirosu ya da kartlı oranı elle yazıldıysa motor kasa kartını
+    kullanmaz (Türkiye'deki kural) ve Türkiye'de kartsız ay formülüne döner: Ayarlar'ın Türk komisyon oranı × kartlı oran.
+    Ayarlar'ın Türk oranları yabancı şubeye uygulanmaz (P11'in kuralı); kart "–" ve nedeni ("ciro ya da kartlı oran elle
+    yazıldı ya da rapor yok") yazılır. Şube Şubeler'in oran tablosunda yoksa motor yine Ayarlar'ın oranına döner; o
+    durumda da komisyon yok. Satışı olup kartı olmayan ayda kart 0, komisyon 0'dır (bilinmiyor değil).
+  - **Önceki gün iadeleri:** kart tutarından düşülmez, Türkiye'de de düşülmüyor. Komisyon satışın kart işleminden kesilir;
+    iadede bankanın komisyonu geri verip vermediği sözleşmeye bağlı. Kartlı oran da satışın oranıdır (kart ÷ Z; iade iki
+    alana da girmez). Bu kuralı değiştirmek Türkiye mağazasının çıktısını da değiştirir: ürün kararı.
+  - **Kapsam dışı:** komisyon yabancı şubenin kârına (kayıtlı giderlerle, P11) girmez; iki not da bunu söyler (Satışlar:
+    "Kâr / zarara girmez."; Gelir-gider: "Kart komisyonu Satışlar'da; kâra girmez.", Türk kuralıyla gösterilmeyenlerin
+    listesinden ayrı). Gelir-gider'in satırları değişmedi. Satırlara dağıtılmaz (yabancı satır tablosunda komisyon sütunu yok). Şubeler'in POS oranı ipucu ülkesi TR
+    olmayan şubede yine nötr cümledir.
+  - **Testler:** `tests/yabanci-kart-komisyonu.test.ts` (kural, şubenin oranı, kuruşlu tutar ve ekrandaki biçimi, yıl
+    ortasında değişen oran sürümü, elle ciro, elle kartlı oran, kartsız ay, oran tablosunda olmayan şube, notlar) ve
+    `tests/yabanci-kart-komisyonu-db.test.ts` (sunucu çizimi: elle ciroda "–", kasa kartıyla 70.000 × %1,5 = 1.050 KES,
+    M-Pesa karta girmez, Tuzla ve "Tümü" Satışlar'ı bayt bayt aynı).
 - **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
   "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
 - **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)

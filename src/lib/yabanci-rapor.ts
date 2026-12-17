@@ -26,6 +26,7 @@
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
 import { anaParaBiriminde } from "./ekran-para";
 import { pct } from "./format";
+import type { PosCommission } from "./calc/engine";
 import { sumKurus } from "./money";
 import { PARA_BIRIMI_GRUP_ADI, PARA_BIRIMLERI, ulkeOf, type ParaBirimi } from "./sube-tipi";
 
@@ -74,12 +75,12 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
       case "satislar":
         return {
           title: `${yer} satırlar KDV dahil`,
-          text: `Satırlar ${ad} ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr, net ciro ve POS komisyonu bu şubede gösterilmez.`,
+          text: `Satırlar ${ad} ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. ${KART_KOMISYONU_NOTU}`,
         };
       case "gelir-gider":
         return {
           title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
-          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU} Mal alışı ve stok devri, personel (bordro), kira stopajı ve komisyon Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU} Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
         };
     }
   }
@@ -93,12 +94,12 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
     case "satislar":
       return {
         title,
-        text: `Satırlar ${ad} ile, KDV dahil. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr, net ciro ve POS komisyonu bu şubede gösterilmez.`,
+        text: `Satırlar ${ad} ile, KDV dahil. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. ${KART_KOMISYONU_NOTU}`,
       };
     case "gelir-gider":
       return {
         title,
-        text: `Tutarlar ${ad} ile. Ciro KDV dahildir; KDV hariç ciro, mal maliyeti, personel (bordro), kira stopajı, komisyon ve kâr / zarar Türkiye'nin vergi ve bordro kuralıyla hesaplandığı için bu şubede gösterilmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+        text: `Tutarlar ${ad} ile. Ciro KDV dahildir; KDV hariç ciro, mal maliyeti, personel (bordro), kira stopajı ve kâr / zarar Türkiye'nin vergi ve bordro kuralıyla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
       };
   }
 }
@@ -132,6 +133,58 @@ export const IADE_CIRO_NOTU =
 /** Gelir-gider'in yabancı tablosunda net ciro satırının adı ve alt yazısı (Türkiye tablosunun IADE_NET_KEY satırı) */
 export const IADE_NET_ETIKETI = "Net ciro (KDV dahil – önceki gün iadeleri düşülmüş)";
 export const IADE_NET_ALT = "Aylık ciro − önceki günlerin fişinden yapılan iadeler (iadenin yapıldığı ayda)";
+
+/**
+ * Satışlar'ın kart komisyonu notu (PN06): kartın komisyonu KDV'ye ve ürün kataloğuna bağlı değildir, ülkenin oranı bilinsin
+ * bilinmesin yazılır. Kâra girmez (kayıtlı giderlerle kârın tanımı P11'deki gibi; Gelir-gider'in notu değişmedi)
+ */
+export const KART_KOMISYONU_NOTU =
+  "Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez.";
+
+/**
+ * Gelir-gider notunda banka POS komisyonunun yeri (PN06): Türk kuralıyla gösterilmeyenlerden (bordro, stopaj) ayrı;
+ * şubenin kendi kart komisyonu Satışlar'dadır ve kayıtlı giderlerle kâra girmez (P11'in tanımı)
+ */
+export const KART_KOMISYONU_YERI = "Kart komisyonu Satışlar'da; kâra girmez.";
+
+/** Yabancı şubenin ayının kart komisyonu (PN06; yabanciKartKomisyonu) */
+export interface YabanciKartKomisyonu {
+  /** Kasa raporlarındaki banka kartı (KDV dahil, şubenin parasıyla) */
+  kart: number;
+  /** Şubenin POS oranı (Şubeler; o ayın sürümü). Parçaların oranı farklıysa null */
+  oran: number | null;
+  /** Komisyon: Σ kuruş(kart × oran) */
+  tutar: number;
+}
+
+/**
+ * Yabancı para birimli şubenin Satışlar'ındaki kart komisyonu (PN06, K-09; docs/PARA-BICIMI.md › Kart komisyonu): motorun
+ * banka POS komisyonunun (engine.ts posCommission; hesap sözleşmesi §10, Gelir-gider ve Türkiye'nin Satışlar'ı aynı) kasa
+ * kartlı parçaları: kasa raporlarındaki banka kartı × şubenin POS oranı, kuruşa, şubenin parasıyla. Para dönüşümü yok.
+ *
+ * Kasa kartı olmayan parça (ciro ya da kartlı oran elle yazılmış ay) Türkiye'de kartsız ay formülüyle sayılır: Ayarlar'ın
+ * Türk komisyon oranı × kartlı oran. O oran yabancı şubeye uygulanmaz (Ayarlar'ın Türk oranları yabancı şubeye asla
+ * uygulanmaz, P11'in kuralı): böyle bir parça varsa sonuç null (ekran "hesaplanmaz" der). Önceki gün iadeleri (PN05) kart
+ * tutarından düşülmez: komisyon satışın kart işlemindendir, iadede bankanın komisyonu geri verip vermediği sözleşmeye bağlı
+ * (Türkiye'de de aynı)
+ */
+export function yabanciKartKomisyonu(
+  model: { posCommission(month: string): PosCommission | null; ds: { branchRates?: readonly { id: string }[] } },
+  month: string,
+): YabanciKartKomisyonu | null {
+  const pc = model.posCommission(month);
+  if (!pc?.parts.length || pc.parts.some((p) => p.card === null)) return null;
+  // Türk oranına düşme bekçisi: motor şubeyi oran tablosunda (Şubeler) bulamazsa Ayarlar'ın Türk komisyon oranına döner
+  // (engine.ts posRateOf). Yabancı şubede o oran asla kullanılmaz: şube tabloda yoksa komisyon yok
+  const tablo = new Set((model.ds.branchRates ?? []).map((b) => b.id));
+  if (pc.parts.some((p) => p.branchId === null || !tablo.has(p.branchId))) return null;
+  const oranlar = new Set(pc.parts.map((p) => p.rate));
+  return {
+    kart: sumKurus(pc.parts.map((p) => p.card!)),
+    oran: oranlar.size === 1 ? pc.parts[0].rate : null,
+    tutar: sumKurus(pc.parts.map((p) => p.amount)),
+  };
+}
 
 /** Yabancı şubenin kârının adı (P11): Genel bakış'ta, Gelir-gider'de ve dökümde aynı */
 export const YABANCI_KAR_ETIKETI = "Kâr / zarar (kayıtlı giderlerle)";
