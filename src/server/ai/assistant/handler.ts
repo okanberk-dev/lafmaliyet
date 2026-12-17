@@ -9,7 +9,8 @@
  * akış. Akış satır satır JSON'dur (src/lib/assistant/protocol.ts); bitince satır maliyetle kapanır. Sorunun ve yanıtın
  * METNİ hiçbir yere yazılmaz; sunucu günlüğüne yalnız hata kodu ve Anthropic'in istek kimliği düşer.
  *
- * İşlem araçları (docs/ASISTAN-ISLEMLER.md) bu uçta yalnız onay kartı hazırlar (`card` olayı): hiçbir eylem burada
+ * İşlem araçları (docs/ASISTAN-ISLEMLER.md) bu uçta yalnız onay kartı hazırlar (`card` olayı) ya da belirsizlikte seçenekli
+ * soru sorar (`question` olayı): hiçbir eylem burada
  * çağrılmaz (eylemler refresh() çağırır, Route Handler'da hata fırlatır). Yazım kartın Onayla düğmesinin sunucu
  * eyleminde.
  */
@@ -186,8 +187,16 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
         }
       };
       let outcome: AssistantOutcome | null = null;
-      // İşlem araçlarının bağlamı: soran yönetici, kartı akışa koyan işlev, bu yanıtın kart sayacı (yanıtta en çok bir kart)
-      const toolCtx: OpToolContext = { ...setup.toolCtx, user: { id: me.id, role: me.role }, emitCard: (card) => send({ type: "card", card }), cards: { count: 0 } };
+      // İşlem araçlarının bağlamı: soran yönetici, kartı ve seçenekli soruyu akışa koyan işlevler, bu yanıtın kart sayacı
+      // (yanıtta en çok bir kart), konuşma (netleştirme kullanıcının sözüne bakar; hiçbir yere yazılmaz)
+      const toolCtx: OpToolContext = {
+        ...setup.toolCtx,
+        user: { id: me.id, role: me.role },
+        emitCard: (card) => send({ type: "card", card }),
+        emitQuestion: (question) => send({ type: "question", question }),
+        cards: { count: 0 },
+        turns: [...parsed.data.history, { role: "user", text: parsed.data.message }],
+      };
       try {
         outcome = await setup.scoped(() =>
           runAssistant(setup.client, {

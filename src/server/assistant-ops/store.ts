@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, gt, isNotNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { OP_UNDO_MS, type OpStatus } from "@/lib/assistant/ops";
+import { OP_UNDO_MS, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
 import { getDb, schema as s } from "@/server/db";
 
 /*
@@ -54,6 +54,17 @@ export async function finishPlan(id: string, status: Extract<OpStatus, "done" | 
     .update(s.assistantOps)
     .set({ status, result, undo: undo ?? null, doneAt: new Date() })
     .where(and(eq(s.assistantOps.id, id), eq(s.assistantOps.status, "running")));
+}
+
+/**
+ * Doğrulamanın sonucu `result.verify`'a eklenir (iletiye ve durumuna dokunmaz; Geri al araya girdiyse de birleşir). `undo`
+ * verilirse geri al görüntüsü okunan değerle yenilenir (types.ts OpVerifier)
+ */
+export async function saveVerify(id: string, verify: OpVerify, undo?: unknown): Promise<void> {
+  await getDb()
+    .update(s.assistantOps)
+    .set({ result: sql`coalesce(${s.assistantOps.result}, '{}'::jsonb) || ${JSON.stringify({ verify })}::jsonb`, ...(undo === undefined ? {} : { undo }) })
+    .where(eq(s.assistantOps.id, id));
 }
 
 /** Süresi geçen bekleyen planı "expired" yapar */

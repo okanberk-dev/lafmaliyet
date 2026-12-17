@@ -3,14 +3,14 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 
 import { errorTag } from "@/lib/assistant/error-tag";
-import { OP_STATUS_LABEL, OP_UNDO_MS, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
+import { isVerifyState, OP_STATUS_LABEL, OP_UNDO_MS, verifiedMessage, type OpOutcome, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
 import { isOpName, OP_INPUTS, type OpName } from "@/lib/assistant/op-specs";
 import { runViaAssistant } from "@/server/activity-via";
 import { withBranchScope } from "@/server/branch-scope";
 
 import { canUse, CONTRACTS } from "./contract";
-import { cancelPlan, claimUndo, consumePlan, expirePlan, finishPlan, finishUndo, getPlan, parseOpId, settleStuck, type OpRow } from "./store";
-import type { ApplyCtx, OpApplier, OpPreview } from "./types";
+import { cancelPlan, claimUndo, consumePlan, expirePlan, finishPlan, finishUndo, getPlan, parseOpId, saveVerify, settleStuck, type OpRow } from "./store";
+import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
 
 /*
  * Onay kartının düğmeleri (docs/ASISTAN-ISLEMLER.md › Onayda sunucuda yeniden doğrulama). Sunucu eylemleri
@@ -25,6 +25,8 @@ import type { ApplyCtx, OpApplier, OpPreview } from "./types";
  * 5. Asıl eylem planın şubesiyle (withBranchScope) ve "asistan aracılığıyla" bağlamında (runViaAssistant) çağrılır;
  *    eylemin kendi yetki ve iş kuralları da çalışır. `ok: false` → failed; beklenmeyen hata → unknown (yazım olmuş
  *    olabilir, aynı plan yeniden onaylanamaz).
+ * 6. Doğrulama (AS1-3): plan "done" yazıldıktan sonra yazılan kodla yeniden okunur (verify.ts), sonuç `result.verify`'a
+ *    eklenir. Tutmazsa ya da okunamazsa kart bunu söyler; iş yine yapılmıştır, plan "failed" olmaz.
  */
 
 export interface OpUser {
@@ -38,27 +40,62 @@ const NOT_FOUND = "Kart bulunamadı (başka bir kullanıcının ya da silinmiş 
 const ADMIN_ONLY = "Asistanın kartlarını yalnız yönetici onaylayabilir; hiçbir şey değişmedi.";
 const UNKNOWN = "Beklenmeyen bir hata oldu; işlem yapılmış olabilir. Sonucu ilgili ekranda denetleyin, kart yeniden onaylanamaz.";
 
-type Parts = { name: OpName; args: unknown; before: unknown; preview: OpPreview<OpName, unknown, unknown>; applier: OpApplier<unknown, unknown> };
+type Parts = { name: OpName; args: unknown; before: unknown; preview: OpPreview<OpName, unknown, unknown>; applier: OpApplier<unknown, unknown>; verify: OpVerifier<unknown, unknown> };
 
 /** Planın parçaları kendi şemalarıyla; bozuksa null */
 function partsOf(row: OpRow): Parts | null {
   if (!isOpName(row.tool)) return null;
   const name = row.tool;
   if (!OP_INPUTS[name].safeParse(row.input).success) return null;
-  const contract = CONTRACTS[name] as unknown as { dryRun: OpPreview<OpName, unknown, unknown>; run: OpApplier<unknown, unknown> };
+  const contract = CONTRACTS[name] as unknown as { dryRun: OpPreview<OpName, unknown, unknown>; run: OpApplier<unknown, unknown>; verify: OpVerifier<unknown, unknown> };
   const preview = contract.dryRun;
   const stored = (row.preview ?? {}) as { args?: unknown; before?: unknown };
   const args = preview.args.safeParse(stored.args);
   const before = preview.before.safeParse(stored.before);
   if (!args.success || !before.success) return null;
-  return { name, args: args.data, before: before.data, preview, applier: contract.run };
+  return { name, args: args.data, before: before.data, preview, applier: contract.run, verify: contract.verify };
 }
 
 /** Planın şimdiki durumu ve (yapılmışsa) geri al süresi: kart bunu gösterir */
 function currentOf(row: OpRow): NonNullable<OpOutcome["current"]> {
   const status = row.status as OpStatus;
   const undoable = status === "done" && row.undo !== null && row.undo !== undefined && row.doneAt;
-  return { status, undoUntil: undoable ? new Date(row.doneAt!.getTime() + OP_UNDO_MS).toISOString() : null };
+  const verify = status === "done" ? verifyOf(row)?.state : undefined;
+  return { status, undoUntil: undoable ? new Date(row.doneAt!.getTime() + OP_UNDO_MS).toISOString() : null, ...(isVerifyState(verify) ? { verify } : {}) };
+}
+
+/** Planın saklanan doğrulaması (eski planlarda yok) */
+const verifyOf = (row: OpRow) => ((row.result ?? {}) as { verify?: OpVerify }).verify;
+
+/** Doğrulamanın en uzun süresi: yazım bitmiştir, kullanıcı okumayı beklemesin */
+const VERIFY_MAX_MS = 8000;
+
+/**
+ * Yazılanı planın şubesiyle yeniden okur ve sonucu plana ekler. Hiçbir koşulda hata fırlatmaz: okuma düşerse ya da uzarsa
+ * "doğrulanamadı" (yazım yapılmıştır, sonucu değişmez)
+ */
+async function verifyDone(row: OpRow, parts: Parts, r: { undo: unknown; made?: { id: number } }, canUndo: boolean): Promise<OpVerify> {
+  let verify: OpVerify;
+  let undo: unknown;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const found = await Promise.race([
+      scoped(row, () => parts.verify(parts.args, parts.before, { opId: row.id, branch: row.branch, made: r.made?.id ?? null, undo: r.undo })),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("doğrulama süresi doldu")), VERIFY_MAX_MS);
+      }),
+    ]);
+    const diffs = Array.isArray(found) ? found : found.diffs;
+    verify = diffs.length ? { state: "mismatch", diffs } : { state: "match" };
+    if (diffs.length && canUndo && !Array.isArray(found)) undo = found.undo;
+  } catch (e) {
+    console.error("[asistan] doğrulama", parts.name, errorTag(e));
+    verify = { state: "unread" };
+  } finally {
+    clearTimeout(timer);
+  }
+  await saveVerify(row.id, verify, undo).catch((e: unknown) => console.error("[asistan] doğrulama yazılamadı", parts.name, errorTag(e)));
+  return verify;
 }
 
 /** Plan zaten işlenmiş: hiçbir şey yapılmaz, kart gerçek durumu gösterir */
@@ -108,7 +145,13 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
     }
     const undo = parts.applier.undo && r.undo !== null && r.undo !== undefined ? r.undo : null;
     await finishPlan(id, "done", { message: r.message }, undo);
-    return { status: "done", message: r.message, undoUntil: undo ? new Date(now.getTime() + OP_UNDO_MS).toISOString() : null };
+    const verify = await verifyDone(row, parts, r, undo !== null);
+    return {
+      status: "done",
+      message: verifiedMessage(r.message, verify, undo !== null),
+      undoUntil: undo ? new Date(now.getTime() + OP_UNDO_MS).toISOString() : null,
+      ...(isVerifyState(verify.state) ? { verify: verify.state } : {}),
+    };
   } catch (e) {
     await finishPlan(id, "unknown", { message: UNKNOWN }).catch(() => {});
     unstable_rethrow(e);
@@ -139,8 +182,10 @@ export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new 
   const row = await getPlan(id, me.id);
   if (!row) return refused(NOT_FOUND);
   const result = (row.result ?? {}) as { message?: unknown; undoMessage?: unknown };
-  const message = typeof result.undoMessage === "string" ? result.undoMessage : typeof result.message === "string" ? result.message : "";
   const current = currentOf(row);
+  const verify = verifyOf(row);
+  const done = typeof result.message === "string" ? (verify ? verifiedMessage(result.message, verify, current.undoUntil !== null) : result.message) : "";
+  const message = typeof result.undoMessage === "string" ? result.undoMessage : done;
   return { status: "refused", message: message || `Kart ${OP_STATUS_LABEL[current.status] ?? current.status}.`, undoUntil: null, current };
 }
 

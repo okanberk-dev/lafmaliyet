@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.103.0 (17 Aralık 2026)
+
+- Asistan emin olamadığında seçenekleri düğme olarak gösteriyor (hangi şube, aynı adlı iki kayıttan hangisi, bu haftanın mı gelecek haftanın mı günü, her ay mı yalnız bu ay mı); onayladığınız işten sonra kaydı yeniden okuyup beklenenden farklıysa kartta farkı söylüyor ve Geri al'ı öne çıkarıyor.
+
 ## 0.102.0 (17 Aralık 2026)
 
 - Fatura kategorilerini artık siz düzenliyorsunuz (Ayarlar › Fatura kategorileri): yeni kategori ekleyebilir, adını ve sırasını değiştirebilir, kullanmadığınızı pasif yapabilirsiniz. Adı değişen kategorinin eski faturaları raporlarda aynı satırda kalır; bugünkü liste ve rakamlar değişmedi.

@@ -14,13 +14,14 @@ import { fromStored, loadHistory, newConversationId, removeConversation, saveHis
 import { markdownToPlain } from "@/lib/assistant/markdown";
 import { pageFromLocation, suggestionsFor } from "@/lib/assistant/page-context";
 import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, restoreCards, type AssistantDone, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
+import { restoreQuestion } from "@/lib/assistant/question";
 import { RECEIPT_DEFAULT_MESSAGE, receiptChipText } from "@/lib/assistant/receipt";
 import { businessDate } from "@/lib/cash-report";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 
 import { onAssistantOpened, setAssistantOpen, toggleAssistant, useAssistantOpen } from "./assistant-open";
-import { FollowupChips } from "./followup-chips";
+import { FollowupChips, QuestionChips } from "./followup-chips";
 import { HistoryList } from "./history-list";
 import { MarkdownView } from "./markdown-view";
 import { OpCardView } from "./op-card";
@@ -44,6 +45,8 @@ const SesliAsistan = dynamic(() => import("./sesli-asistan").then((m) => m.Sesli
  *   yolu, adresteki ?ay / ?gun ve ekranın şubesi (`branch`, kabuğun seçicisi; assistant-gate.tsx) gider: sunucu değişken
  *   bağlama tek satır yazar, araçlar o şubeyle okur (çerez sekmeler arasında ortak; ekranın şubesi esastır).
  * - Takip önerileri (src/lib/assistant/followups.ts): yanıtın sonundaki <takip> bloğu ayrılır, son yanıtın altında çip.
+ * - Seçenekli soru (src/lib/assistant/question.ts; docs/ASISTAN-ISLEMLER.md › Netleştirme): işlem aracı belirsizlikte kart
+ *   yerine soru döndürür (`question` olayı); seçenekler son yanıtın altında düğme, dokununca yanıt olarak gider.
  * - Derin analiz anahtarı (yazı kutusunun üstünde): varsayılan kapalı, bir soruluk; efor high, 2 soru sayılır (loop.ts
  *   ASSISTANT_DEEP). Hak 2'den azsa kapalı.
  * - Sohbet geçmişi (src/lib/assistant/history.ts): son 10 sohbet cihazda (localStorage, kullanıcıya özel), yalnız
@@ -107,6 +110,7 @@ function loadMessages(userId: number): ChatMessage[] {
       .map((m) => {
         const cards = m.role === "assistant" ? restoreCards(m.cards) : undefined;
         const followups = m.role === "assistant" ? restoreFollowups(m.followups) : undefined;
+        const question = m.role === "assistant" ? restoreQuestion(m.question) : undefined;
         // Takip bloğu yarım kalmış bir metin (sayfa akış sürerken yenilendi) bloksuz geri gelir
         const text = m.role === "assistant" ? splitFollowups(m.text).body : m.text;
         return {
@@ -118,6 +122,7 @@ function loadMessages(userId: number): ChatMessage[] {
           ...(typeof m.note === "string" ? { note: m.note } : {}),
           ...(cards ? { cards } : {}),
           ...(followups ? { followups } : {}),
+          ...(question ? { question } : {}),
         };
       });
   } catch {
@@ -360,6 +365,15 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
     else if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
   }, [messages, tool, open, view]);
 
+  // Seçenek düğmeleri yanıt bitince (busy kapanınca) çizilir: uzun sohbette ekranın altında kalmasınlar
+  const asked = !busy && Boolean(messages.at(-1)?.question);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || !asked) return;
+    const chips = el.querySelector('[data-component="question"]')?.clientHeight ?? 0;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 240 + chips) el.scrollTop = el.scrollHeight;
+  }, [asked]);
+
   useEffect(() => () => abortRef.current?.abort(), []);
 
   // Telefonda klavye açılınca (görünür alan küçülür) son mesaj giriş kutusunun üstünde görünür kalsın
@@ -429,7 +443,8 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
       ended = true;
       patchLast((m) => {
         const body = keepText ? splitFollowups(m.text).body : "";
-        return { ...m, text: body, failed: !keepText || !body.trim(), note: message };
+        // Hatayla biten tur sonraki isteğe gitmez: seçeneği dokununca asistan neyin sorulduğunu bilmezdi, düğmeler kalkar
+        return { ...m, text: body, failed: !keepText || !body.trim(), note: message, question: undefined };
       });
       setAnnounce(message);
     };
@@ -441,9 +456,11 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
       }
       else if (e.type === "tool") setTool(e.label);
       else if (e.type === "card") {
-        patchLast((m) => ({ ...m, cards: [...(m.cards ?? []), { card: e.card, status: "pending" }] }));
+        // Kart açıldıysa aynı yanıttaki soru yanıtlanmış demektir
+        patchLast((m) => ({ ...m, cards: [...(m.cards ?? []), { card: e.card, status: "pending" }], question: undefined }));
         setAnnounce("Onay kartı hazır: kontrol edip Onayla'ya basın");
       }
+      else if (e.type === "question") patchLast((m) => ({ ...m, question: e.question }));
       else if (e.type === "done") {
         ended = true;
         setTool(null);
@@ -452,10 +469,11 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
         const split = splitFollowups(lastText.current);
         patchLast((m) => ({
           ...m,
-          text: split.body,
-          ...(split.followups.length ? { followups: split.followups } : {}),
+          // Seçenekli soruda metin gelmediyse sorunun kendisi yazılır; seçenek düğmeleri varken takip önerisi gösterilmez
+          text: split.body.trim() ? split.body : (m.question?.text ?? split.body),
+          ...(split.followups.length && !m.question?.options.length ? { followups: split.followups } : {}),
           ...(note ? { note } : {}),
-          ...(split.body.trim() || m.cards?.length ? {} : { failed: true, note: note ?? "Yanıt boş geldi." }),
+          ...(split.body.trim() || m.cards?.length || m.question ? {} : { failed: true, note: note ?? "Yanıt boş geldi." }),
         }));
         if (e.left !== null) setGate((g) => (g ? { ...g, left: e.left!, ...(e.left! <= 0 ? { state: "cap", message: capText(g.cap) } : {}) } : g));
         setAnnounce(answerAnnouncement(split.body));
@@ -507,7 +525,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
         if (!ended)
           patchLast((m) => {
             const body = splitFollowups(m.text).body;
-            return { ...m, text: body, note: DONE_NOTE.aborted, ...(body.trim() ? {} : { failed: true }) };
+            return { ...m, text: body, note: DONE_NOTE.aborted, ...(body.trim() ? {} : { failed: true, question: undefined }) };
           });
         setAnnounce("Durduruldu");
       } else fail(e instanceof Error && e.name === "TypeError" ? "Asistana ulaşılamadı. İnterneti kontrol edip yeniden deneyin." : "Yanıt alınamadı. Yeniden deneyin.");
@@ -855,7 +873,8 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                       ) : null}
                     </div>
                   ) : null}
-                  {/* Takip önerileri yalnız son yanıtın altında */}
+                  {/* İşlemin seçenekli sorusu ve takip önerileri yalnız son yanıtın altında */}
+                      {i === messages.length - 1 && !busy && m.question ? <QuestionChips question={m.question} onPick={sendChip} disabled={blocked} /> : null}
                       {i === messages.length - 1 && !busy && m.followups?.length ? <FollowupChips items={m.followups} onPick={sendChip} disabled={blocked} /> : null}
                       {m.note ? <p className={cn("text-[12.5px] leading-5 max-lg:text-[14px] max-lg:leading-6", m.failed ? "text-warn-ink dark:text-brass-300" : "text-ink-mute")}>{m.note}</p> : null}
                     </div>

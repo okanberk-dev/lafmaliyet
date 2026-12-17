@@ -5,12 +5,14 @@ import { OP_NAMES, type OpName } from "@/lib/assistant/op-specs";
 
 import { APPLIERS } from "./apply";
 import { PREVIEWS } from "./preview";
-import type { OpApplier, OpPreview } from "./types";
+import type { OpApplier, OpPreview, OpVerifier } from "./types";
+import { VERIFIERS } from "./verify";
 
 /*
  * İşlem sözleşmesi (docs/planlar/asistan-2.md § 4.1, AS1-1): bir işlemin bütün yarıları tek kayıtta. Üst bilgi saf
  * tabloda (src/lib/assistant/op-contract.ts), kuru çalıştırma (önizleme: salt okur, kartı ve para etkisini yazar)
- * preview.ts'te, uygulama ve geri alma apply.ts'te.
+ * preview.ts'te (belirsizlikte kart yerine seçenekli soru: ask.ts), uygulama ve geri alma apply.ts'te, yazılanı yeniden
+ * okuyan doğrulama verify.ts'te (AS1-3; her sözleşmede zorunlu).
  *
  * Bu dosya uygulama yarısını içe aktarır: YALNIZ onay tarafı (confirm.ts) kullanır. Sohbet ucu (plan.ts, op-tools.ts)
  * önizlemeyi doğrudan PREVIEWS'ten alır; sohbet ucunun yazma eylemine ulaşmadığını kaynak testi denetler.
@@ -23,10 +25,12 @@ export interface OpContract<N extends OpName = OpName, A = unknown, B = unknown>
   dryRun: OpPreview<N, A, B>;
   /** Var olan sunucu eylemini düz işlev gibi çağırır; geri alması varsa sonuç kartının Geri al'ı */
   run: OpApplier<A, B>;
+  /** Yazımdan sonra kodla yeniden okuma: beklenenden farklar (boşsa tuttu) */
+  verify: OpVerifier<A, B>;
 }
 
 export const CONTRACTS: { readonly [N in OpName]: OpContract<N> } = Object.fromEntries(
-  OP_NAMES.map((name) => [name, { name, meta: OP_META[name], dryRun: PREVIEWS[name], run: APPLIERS[name] as OpApplier<unknown, unknown> }]),
+  OP_NAMES.map((name) => [name, { name, meta: OP_META[name], dryRun: PREVIEWS[name], run: APPLIERS[name] as OpApplier<unknown, unknown>, verify: VERIFIERS[name] as OpVerifier<unknown, unknown> }]),
 ) as { [N in OpName]: OpContract<N> };
 
 /** Rol işlemi açabilir mi (bugün yalnız yönetici; sözleşmenin `roles`'u) */

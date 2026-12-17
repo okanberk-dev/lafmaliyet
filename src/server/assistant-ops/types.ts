@@ -2,14 +2,16 @@ import type { z } from "zod";
 
 import type { BranchRow, BranchScope } from "@/lib/branches";
 import type { OpCard } from "@/lib/assistant/ops";
+import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
 
 /*
- * İşlem uyarlayıcılarının sözleşmesi (docs/ASISTAN-ISLEMLER.md). Her işlemin iki yarısı ayrı dosyadadır:
+ * İşlem uyarlayıcılarının sözleşmesi (docs/ASISTAN-ISLEMLER.md). Her işlemin yarıları ayrı dosyadadır:
  * - önizleme (src/server/assistant-ops/preview.ts): salt okur, kartı yazar, sunucunun çözdüğü bağımsız değişkenleri ve
  *   önceki değerleri verir; onayda bayatlığı aynı okumayla denetler. Sohbet ucu yalnız bunu çağırır.
  * - uygulama (src/server/assistant-ops/apply.ts): mevcut eylemi aynı doğrulama ve yetkiyle düz işlev gibi çağırır;
  *   yalnız kartın Onayla düğmesinin sunucu eyleminden (src/server/actions/assistant-ops.ts) çalışır.
+ * Yazımdan sonra üçüncü dosya okur: doğrulama (src/server/assistant-ops/verify.ts).
  */
 
 /** Önizlemenin bağlamı: kim, panelde hangi şube seçili, şubeler, saat */
@@ -18,6 +20,11 @@ export interface PreviewCtx {
   scope: BranchScope;
   branches: BranchRow[];
   now: Date;
+  /**
+   * Konuşma (önceki turlar ve yeni soru; yalnız netleştirme okur: src/lib/assistant/ambiguity.ts). Kullanıcının kendi sözüne
+   * bakılır: "cuma" hafta sınırında mı, ödemenin tekrarı söylendi mi. Verilmezse (sesli kanal) bu iki soru sorulmaz
+   */
+  turns?: readonly AssistantTurn[];
 }
 
 /** Kartın sunucunun yazdığı kısmı (kimlik, süre, araç ve asistanın notu sonra eklenir) */
@@ -41,7 +48,8 @@ export interface OpPreview<N extends OpName, A, B> {
   stale(args: A, before: B): Promise<string | null>;
 }
 
-export type ApplyResult = { ok: true; message: string; undo: unknown } | { ok: false; error: string };
+/** `made`: eylemin açtığı kayıtların kimliği (yalnız doğrulama okur; geri al görüntüsüne girmez) */
+export type ApplyResult = { ok: true; message: string; undo: unknown; made?: { id: number } } | { ok: false; error: string };
 export type UndoResult = { ok: true; message: string } | { ok: false; error: string };
 
 /** Uygulamanın bağlamı: planın kimliği ve onaylayan yönetici (işlem geçmişine kendi satırını yazan uyarlayıcı için) */
@@ -49,6 +57,24 @@ export interface ApplyCtx {
   opId: string;
   me: { id: number; name: string };
 }
+
+/** Doğrulamanın bağlamı: planın kimliği ve şubesi, uygulamanın açtığı kayıt ve geri al görüntüsü */
+export interface VerifyCtx {
+  opId: string;
+  branch: BranchScope | null;
+  made: number | null;
+  undo: unknown;
+}
+
+/**
+ * Yazılanı kodla yeniden okur (salt okur; model çağrısı ve eylem yok) ve beklenenden farkları verir: boş liste "tuttu".
+ * Okuyamazsa hata fırlatır; çağıran (confirm.ts) bunu "doğrulanamadı" sayar, yazımı düşürmez.
+ *
+ * `undo`: geri al görüntüsünün okunan değerle yenilenmiş hâli. Uygulamanın `undo`'su "araya başkası girdi mi"ye beklenen
+ * değerle bakar; tutmayan kartta o denetim hep düşerdi ("Geri al'a basın" deyip geri almazdı). Fark varken görüntü bununla
+ * değişir: kart okunan değeri gösterdiği için Geri al o değerden döner; kart çıktıktan SONRA değişen değere yine dokunmaz
+ */
+export type OpVerifier<A, B> = (args: A, before: B, ctx: VerifyCtx) => Promise<string[] | { diffs: string[]; undo: unknown }>;
 
 export interface OpApplier<A, B> {
   apply(args: A, before: B, ctx: ApplyCtx): Promise<ApplyResult>;

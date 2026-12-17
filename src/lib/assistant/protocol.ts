@@ -9,8 +9,9 @@
 
 import { z } from "zod";
 
-import { cardHistoryLine, isOpCard, isOpStatus, type OpCard, type OpCardState } from "./ops";
+import { cardHistoryLine, isOpCard, isOpStatus, isVerifyState, type OpCard, type OpCardState } from "./ops";
 import { assistantPage } from "./page-context";
+import { isQuestion, questionLine, type Question } from "./question";
 
 export const ASSISTANT_LIMITS = {
   /** Kullanıcının bir mesajı (karakter) */
@@ -97,6 +98,7 @@ export type AssistantDone =
  * - `text`: yanıt metninin parçası (sırayla eklenir)
  * - `tool`: bir araç çalışıyor ("Tedarikçi özeti"); ekranda durum satırı
  * - `card`: onay kartı (sunucunun yazdığı; docs/ASISTAN-ISLEMLER.md); kullanıcı Onayla'ya basmadıkça hiçbir şey değişmez
+ * - `question`: işlem aracının seçenekli sorusu (question.ts): yanıtın altında düğmeler; kart açılmadı, hiçbir şey değişmedi
  * - `done`: bitti; `left` bugün kalan soru hakkı
  * - `error`: hata; `message` ekranda gösterilecek Türkçe metin (yanıt metni o ana kadar gelenlerdir)
  */
@@ -104,12 +106,13 @@ export type AssistantEvent =
   | { type: "text"; text: string }
   | { type: "tool"; name: string; label: string }
   | { type: "card"; card: OpCard }
+  | { type: "question"; question: Question }
   | { type: "done"; reason: AssistantDone; left: number | null }
   | { type: "error"; code: string; message: string; left?: number | null };
 
 export const encodeEvent = (e: AssistantEvent): string => `${JSON.stringify(e)}\n`;
 
-const KNOWN = new Set(["text", "tool", "card", "done", "error"]);
+const KNOWN = new Set(["text", "tool", "card", "question", "done", "error"]);
 
 /** Satır satır JSON okuyucu: gelen parçaları biriktirir, tamamlanan satırların olaylarını verir (bozuk satır atlanır) */
 export function eventReader(): { push(chunk: string): AssistantEvent[]; end(): AssistantEvent[] } {
@@ -117,9 +120,10 @@ export function eventReader(): { push(chunk: string): AssistantEvent[]; end(): A
   const parse = (line: string): AssistantEvent | null => {
     if (!line.trim()) return null;
     try {
-      const v = JSON.parse(line) as { type?: unknown; card?: unknown };
+      const v = JSON.parse(line) as { type?: unknown; card?: unknown; question?: unknown };
       if (!v || typeof v !== "object" || typeof v.type !== "string" || !KNOWN.has(v.type)) return null;
-      return v.type === "card" && !isOpCard(v.card) ? null : (v as AssistantEvent);
+      if ((v.type === "card" && !isOpCard(v.card)) || (v.type === "question" && !isQuestion(v.question))) return null;
+      return v as AssistantEvent;
     } catch {
       return null;
     }
@@ -151,6 +155,8 @@ export interface ChatMessage {
   note?: string;
   /** Yanıttaki onay kartları ve son durumları */
   cards?: OpCardState[];
+  /** İşlem aracının seçenekli sorusu: yanıtın altında düğmeler (yalnız son yanıtta basılır); geçmişe kısa satırı gider */
+  question?: Question;
   /** Soru derin analizle soruldu (ekranda küçük işaret; geçmişe gitmez) */
   deep?: boolean;
   /** Yanıtın sonundaki takip önerileri (followups.ts; metinden ayrılmış, yalnız ekranda) */
@@ -177,15 +183,16 @@ export function restoreCards(v: unknown): OpCardState[] | undefined {
       const status = c.status === "running" ? "unknown" : c.status === "undoing" ? "done" : c.status;
       return [{ card: c.card, status, message: RESTORED_RUNNING, ...undoUntil, recheck: true }];
     }
-    return [{ card: c.card, status: c.status, ...(typeof c.message === "string" ? { message: c.message } : {}), ...undoUntil }];
+    const verify = c.status === "done" && isVerifyState(c.verify) ? { verify: c.verify } : {};
+    return [{ card: c.card, status: c.status, ...(typeof c.message === "string" ? { message: c.message } : {}), ...undoUntil, ...verify }];
   });
   return out.length ? out : undefined;
 }
 
-/** Yanıtın geçmişe giden metni: görünen metin + kartların kısa satırı (asistan sonraki turda kartın ne olduğunu bilsin) */
-export function replyText(m: Pick<ChatMessage, "text" | "cards">): string {
+/** Yanıtın geçmişe giden metni: görünen metin + kartların ve seçenekli sorunun kısa satırı (asistan sonraki turda bilsin) */
+export function replyText(m: Pick<ChatMessage, "text" | "cards" | "question">): string {
   const lines = (m.cards ?? []).map(cardHistoryLine);
-  return [m.text.trim(), ...lines].filter(Boolean).join("\n\n");
+  return [m.text.trim(), ...lines, m.question ? questionLine(m.question) : ""].filter(Boolean).join("\n\n");
 }
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);

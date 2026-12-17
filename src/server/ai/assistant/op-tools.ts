@@ -3,15 +3,19 @@
  * gerçeği src/server/ai/assistant/tools.ts → src/server/assistant-ops/plan.ts; docs/ASISTAN-ISLEMLER.md).
  *
  * İşlem aracı HİÇBİR ŞEY YAZMAZ ve hiçbir eylem çağırmaz: sunucu önizler, planı saklar ve onay kartını sohbete koyar
- * (`emitCard`); Claude'a "kart gösterildi, kullanıcı onaylamadıkça hiçbir şey değişmez" döner. Bir yanıtta en çok bir
+ * (`emitCard`); Claude'a "kart gösterildi, kullanıcı onaylamadıkça hiçbir şey değişmez" döner. Belirsizlikte kart yerine
+ * seçenekli soru çıkar (`emitQuestion`; QuestionError): metni Claude'a, seçenekleri ekrana gider. Bir yanıtta en çok bir
  * kart açılır (toplu işlem yok). `islem_rehberi` asistanın yapmadığı işlerde ekranı ve adımları verir.
  */
 
 import { z } from "zod";
 
+import { QuestionError } from "@/lib/assistant/ask";
 import { guideLink, guidesFor, searchGuides } from "@/lib/assistant/guides";
 import { moneyLines, OP_META, signedPara } from "@/lib/assistant/op-contract";
 import type { OpCard } from "@/lib/assistant/ops";
+import type { AssistantTurn } from "@/lib/assistant/protocol";
+import type { Question } from "@/lib/assistant/question";
 import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, type OpName } from "@/lib/assistant/op-specs";
 import { lineText } from "@/lib/assistant/ops";
 import { ToolInputError } from "@/lib/mcp/answers/common";
@@ -21,12 +25,14 @@ import { modposNames } from "@/lib/modpos/kapsam";
 import type { AssistantTool, ToolContext } from "./tool-adapter";
 
 /**
- * İşlem aracının bağlamı (uç her istekte yenisini verir): soran yönetici, kartı ekrana koyan işlev ve bu yanıtta açılan
- * kart sayısı
+ * İşlem aracının bağlamı (uç her istekte yenisini verir): soran yönetici, kartı ve seçenekli soruyu ekrana koyan işlevler,
+ * bu yanıtta açılan kart sayısı ve konuşma (yalnız netleştirme okur: kullanıcının kendi sözü)
  */
 export interface OpToolContext extends ToolContext {
   user?: { id: number; role: "admin" | "staff" };
   emitCard?: (card: OpCard) => void;
+  emitQuestion?: (question: Question) => void;
+  turns?: readonly AssistantTurn[];
   cards?: { count: number };
 }
 
@@ -34,7 +40,7 @@ export interface OpToolContext extends ToolContext {
 export const CARDS_PER_REPLY = 1;
 
 export interface OpToolDeps {
-  /** Önizle, planı sakla, kartı döndür (yalnız okur; plan satırı yazar). Kart açılamıyorsa ToolInputError */
+  /** Önizle, planı sakla, kartı döndür (yalnız okur; plan satırı yazar). Kart açılamıyorsa ToolInputError, belirsizse QuestionError */
   plan(name: OpName, input: unknown, ctx: OpToolContext): Promise<OpCard>;
 }
 
@@ -91,6 +97,8 @@ export function opTools(deps: OpToolDeps): AssistantTool[] {
         return cardResult(card);
       } catch (e) {
         release();
+        // Belirsizlik: seçenekler ekrana, metni (aşağıdaki hata olarak) Claude'a. Durdurulan yanıtta soru çıkmaz
+        if (e instanceof QuestionError && !c.signal?.aborted) c.emitQuestion?.(e.question);
         throw e;
       } finally {
         c.signal?.removeEventListener("abort", release);
