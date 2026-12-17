@@ -51,6 +51,9 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | sırada |
 | 12 | DP-A3 | Bağlantı yanıtı Uzaktan anahtarlarını yeni adla gönderir (kasanın A3'ü); Tuzla ve Marina kasaları bir kez yeniden başlar | sahibe sorulur |
 | 13 | DP14, DP15 | L9-d: `src/lib/calc/engine.ts` ve `src/server/db/schema.ts`'i bölmek; en sona, açık PR yokken | sırada |
+| ek | HS1a | Kayıtlı şubeyi silme: önce kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır (hiçbir seçicide, listede ve kasada görünmez; para tutarları "Tümü"den düşer; istenince geri alınır). Faturası ya da kapanmış ayda kaydı olan şube taşınmaz | PR #522 (0.99.0, göç 0139; taban #521), incelendi |
+| ek | HS1b | Silinenler'den kalıcı silme: önizleme, engeller (fatura, kasadan ödenen cari, şubeler arası transfer, başka şubenin ayar ya da şablon bağı, müdür hesabı, sürekli stok defteri), tek işlemde; kapsam testle kilitli | PR #523 (0.100.0, taban #522), incelendi |
+| ek | HS2 | Asıl yöneticinin parola kurtarma kodları, konsolda parola değiştirme, e-posta gönderiminin durumu ve açma adımları, e-posta kilidinin nedeni; sıfırlamanın uçtan uca testi | PR #524 (0.101.0, göç 0140; taban #523), incelendi; zincirin ucu |
 
 **Devir (17 Aralık 2026 akşamı, PN07–PN10):** zincir #511 → #512 → #513 → #514 → #515 tek birleştirmeyle girer (yalnız
 uç #515 birleştirilir; birleştirmeyi koordinatör yapar, 22:00–03:00 arası birleştirme yok: PN07 göçlü). PN09 ve PN10'un
@@ -64,6 +67,13 @@ yalnız #511–#515'in beşi de yeşilken birleşir. Ayrıntılı devir: depo d�
 0138'i). Önce #511–#515 girerse uçta `git merge origin/main` yeter, çakışma beklenmez. PN12, PN13 ve çakışma çözümleri bir
 kez bağımsız incelendi, bulgular düzeltildi. Uçta tsc, eslint, bütün birim testleri, veritabanı testleri ve ekran aynılığı
 (Tuzla, Marina, online, "Tümü") temiz.
+
+**Devir (17 Aralık 2026 gecesi, hesap ve şube):** #521'in üstünde üçüncü zincir: #522 (HS1a) → #523 (HS1b) → #524 (HS2). Ana
+dala tek birleştirmeyle, yalnız uç #524 girer; iki göç var (0139, 0140; ikisi de yalnız boş sütun ve denetim ekler). Şube
+silmenin kilit sırası para kaydınınkiyle aynıdır (PN14: önce şube satırı, sonra dönem). Yeni şube tablosu, şube sütunu ya da
+şube adlı durum kaydı ekleyen her iş kalıcı silmenin kurallarına ve dışa aktarmaya bir satır ekler: ekleyene dek
+`tests/sube-kalici-silme-db.test.ts` ve `tests/sube-silinenler-db.test.ts` düşer. Bilinen küçük artıklar: kalıcı silinen
+şubenin `photos` satırları sahipsiz kalır; Silinenler'deki şubenin bekleyen personel istekleri onaylanabilir durur.
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
@@ -1571,8 +1581,14 @@ cirosu (Uzaktan › Raporlar).
 - Claude in Chrome'u yeni hesapla bağlamak (durum e-postası).
 - Cloudflare R2 kovası ve anahtarı (P8/K6). (`CSP_ENFORCE=1` 5 Ara 23:40'ta girildi, 6 Ara'da doğrulandı.)
 - Yemeksepeti (NextGen) bilgileri `lafpos`'a; Migros Yemek API başvurusu; Pavo UniCloud; Getir/Yemeksepeti canlı deneme.
-- Hesaplar: Neon kotası, UptimeRobot, Coolify taşıma, Resend, Supabase,
+- Hesaplar: Neon kotası, UptimeRobot, Coolify taşıma, Supabase,
   Sentry, mağaza işleri; Gafdigi'deki ModPOS API anahtarının iptali. Kasa: kod imzası sertifikası; şube başına kafe anahtarı; Merkez TOTP.
+- **E-posta gönderimi (17 Ara; parola sıfırlama, yeni cihaz ve kilit uyarısı, sabah özeti, kasa raporu e-postaları bugün gitmiyor):**
+  Resend hesabı → laffogato.net alan adını Resend'de doğrulama (Resend'in verdiği DNS kayıtları alan adının DNS'ine) → API
+  anahtarı → Vercel › lafmaliyet › Settings › Environment Variables › Production'a `RESEND_API_KEY` ve `EMAIL_FROM`
+  (`L'Affogato Panel <bildirim@laffogato.net>`) → Redeploy. Konsol › Yöneticiler'deki "E-posta gönderimi" kartı açılınca "açık" der.
+- **Asıl yönetici: parola kurtarma kodları (17 Ara, HS2):** konsol › Yöneticiler › Parola kurtarma kodları › Kod oluştur; kodları
+  yazdırıp güvenli yerde saklayın. E-posta kapalıyken parolanızı unutursanız tek yol budur (sonrası komut satırı betiği).
 
 **Kararlar (hepsinin önerisi var; işi durdurmaz)**
 - Fiyatlar: Java House Cinnamon Cookies 150 mi 169 mu (Marina satırı 169); FİYAT-ONAY paketi (Lotus Magnolya Marina, Crunchy
@@ -1583,6 +1599,8 @@ cirosu (Uzaktan › Raporlar).
   `earsiv-oauth` dalı silinsin mi (panelde main'e girmiş 307 uzak dal 5 Ara 23:39'da silindi, 421 → 144).
 - ModPOS: eski föydeki kişi adları (MK3'te yeniden sorulur); ~43 ürün notundaki "Patron (ModPOS)" cümlesi.
 - Dışarıya satış, DS1'in 6 sorusu (`docs/planlar/disariya-satis.md` §7). Canlı test satırlarının temizliği (CL-TESTVERI).
+- Silinenler 30 günü dolunca şubeyi kendiliğinden silmez; kalıcı silmeyi asıl yönetici adı yazarak yapar (MANTIKSIZLAR §1).
+- Kalıcı silmede şubeye bağlı personel hesabı silinmez, pasif ve şubesiz olur; faturası olan şube faturalar taşınmadan silinmez.
 
 **Veri (panelde)**
 - **Tuzla'da işe başlama ayı boş çalışanın ayı, Aralık kapanmadan** (Maaşlar).
