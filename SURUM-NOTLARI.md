@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.96.0 (17 Aralık 2026)
+
+- Kenya şubesinin Şube ayarları sayfasından muhasebeci için aylık çalışma kitabı indirilebiliyor: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri, önceki gün iadeleri ve stok çıkışları, şubenin kendi parasıyla. Türk lirası şubelerinin muhasebe paketi değişmedi.
+
 ## 0.95.3 (17 Aralık 2026)
 
 - Kenya şubesinde asistanın kasadan çıkan ve harcama kartları ile dışa aktarım dosyası artık şubenin para biriminde; Türk lirası gösterilmiyor. Türk lirası şubelerinde hiçbir şey değişmedi.

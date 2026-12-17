@@ -436,6 +436,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // sorgu günlüğüyle)
     "src/server/perakende/gun-satiri.ts",
     "src/server/asilpos/ingest.ts",
+    // Yabancı şubenin aylık muhasebe dosyası (KP-50, PN11): stok çıkışlarının ürün adı ve kodları stok belgesinin veri
+    // katmanından (ayinStokCikislari; tabloyu kendisi okumaz). Yalnız tek, para birimi Türk lirası olmayan perakende şubede
+    // çağrılır: Türk lirası şubesi ve "Tümü" veriye inmeden reddedilir, kafe şubesinde sorgu yok
+    "src/server/muhasebe/yabanci-aylik.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

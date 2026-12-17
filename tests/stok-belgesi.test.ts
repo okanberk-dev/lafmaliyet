@@ -418,6 +418,11 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Stok özeti (KP-24a): kasanın gerçek ya da deneme özeti (stokOzeti), son onaylı ya da uygulanmış sayımın anı ve açılış
     // sayımı yapıldı mı (yalnız okur; belgeye yazmaz; yalnız stok.onay, kafede ve "Tümü"de mağaza kapısı inmez)
     "src/server/perakende/stok-ozeti.ts",
+    // Yabancı şubenin aylık muhasebe dosyası (KP-50, PN11): ayın tamamlanmış, deneme dışı stok çıkışları veri katmanından
+    // (ayinStokCikislari; yalnız okur, belgeye yazmaz, adet var tutar yok). Yalnız tek, para birimi Türk lirası olmayan
+    // perakende şubede çağrılır: Türk lirası şubesi ve "Tümü" veriye inmeden reddedilir, kafe şubesinde sorgu yok.
+    // Türkiye'nin muhasebe paketi (src/server/muhasebe/paket.ts) okumaz: aşağıda kafenin okuyucuları arasında
+    "src/server/muhasebe/yabanci-aylik.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

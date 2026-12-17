@@ -30,7 +30,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | PR #513 (0.95.1, taban #512), CI yeşil |
 | 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | PR #514 (0.95.2, taban #513), incelendi |
 | 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | PR #515 (0.95.3, taban #514), incelendi; zincirin ucu |
-| 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | sırada |
+| 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | bu dalda (0.96.0) |
 | 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | sırada |
 | 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | sırada |
 | 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | sırada |

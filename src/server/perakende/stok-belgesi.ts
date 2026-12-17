@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { ZodError } from "zod";
 
 import { hasFeature } from "@/lib/branch-features";
@@ -47,6 +47,7 @@ import {
   type SayilmayanlarKarari,
 } from "@/lib/perakende/stok-belgesi";
 import { ayniBelgeNolar, tamamlamaEngelleri, tamamlamaEngeliMetni, tamamlamaOzeti, type TamamlamaEngeli, type TamamlamaSatiri } from "@/lib/perakende/mal-kabul";
+import type { YabanciStokCikisi } from "@/lib/muhasebe/yabanci-aylik";
 import type { MagazaGunu } from "@/lib/perakende/magaza-gunu";
 import {
   BELGE_DEGISTI,
@@ -66,6 +67,7 @@ import {
 import type { SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_DURUMLARI, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
 import { gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
+import { todayTR } from "@/lib/reminders";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
@@ -2309,4 +2311,33 @@ export async function kasaStokDestegi(subeId: string, db: Pick<DB, "execute"> = 
 export async function stokBelgesiVar(branchId: string, db: Exec = getDb()): Promise<boolean> {
   const [r] = await db.select({ id: s.magazaStokBelgeleri.id }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.branchId, branchId)).limit(1);
   return !!r;
+}
+
+// ---------------------------------------------------------------- Yabancı şubenin aylık muhasebe dosyası
+
+/**
+ * Ayın stok çıkışları (KP-50, PN11; src/server/muhasebe/yabanci-aylik.ts): tür `cikis`, tamamlanmış (`onaylandi`, kasaya
+ * gidiyor) ya da kasada uygulanmış (`uygulandi`) ve kasanın deneme kipinde OLMAYAN belgeler; tarih tamamlanma anının panel
+ * günü (Türkiye saati, panelin her günü gibi). Taslak, iptal ve geri çekilen belge yok. Satır başına ürün ve adet (tutar
+ * yok: değer kasanın defterinde). Kapısız: çağıran tek perakende şubesi için çağırır ve kendi kapısından (muhasebe.oku,
+ * kişinin görebildiği tek şube) geçmiş olmalı; kafe şubesinde çağrılmaz (sorgu yok)
+ */
+export async function ayinStokCikislari(subeId: string, month: string, db: Exec = getDb()): Promise<YabanciStokCikisi[]> {
+  const b = s.magazaStokBelgeleri;
+  const sr = s.magazaStokBelgeSatirlari;
+  const u = s.perakendeUrunler;
+  // Panel günü Türkiye saatiyle: ayın sınırının iki yanına bir gün pay bırakılır, gün sonra süzülür
+  const [y, mo] = month.split("-").map(Number);
+  const pencereBas = new Date(Date.UTC(y, mo - 1, 1) - 86_400_000);
+  const pencereSon = new Date(Date.UTC(y, mo, 1) + 86_400_000);
+  const rows = await db
+    .select({ id: b.id, neden: b.neden, durum: b.durum, egitim: b.egitim, an: b.onaylandiAt, urun: u.ad, sku: u.sku, barkod: u.barkod, adet: sr.sayilan })
+    .from(b)
+    .innerJoin(sr, eq(sr.belgeId, b.id))
+    .innerJoin(u, eq(u.id, sr.urunId))
+    .where(and(eq(b.branchId, subeId), eq(b.tur, "cikis"), inArray(b.durum, ["onaylandi", "uygulandi"]), gte(b.onaylandiAt, pencereBas), lt(b.onaylandiAt, pencereSon)))
+    .orderBy(asc(b.onaylandiAt), asc(b.id), asc(u.ad), asc(u.id));
+  return rows
+    .filter((r) => r.egitim !== true && r.an && r.adet > 0 && todayTR(r.an).slice(0, 7) === month)
+    .map((r) => ({ date: todayTR(r.an!), belge: r.id, neden: r.neden, urun: r.urun, sku: r.sku, barkod: r.barkod, adet: r.adet, uygulandi: r.durum === "uygulandi" }));
 }

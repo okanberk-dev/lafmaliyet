@@ -140,6 +140,7 @@ export const CIKTI_PARA_SINIFI = {
     "PN10. Yabancı şubenin dosyası ayrı kitap (src/app/api/export/yabanci-kitap.ts): yalnız hazır ekranların sekmeleri, şubenin para biriminde; Türkiye'nin kitabı değişmez",
   ),
   "dosya:/api/muhasebe/paket": para("muhasebe paketi", "dosya", "Perakende şubede ekranda zaten gizli (KP-10); uç da reddeder. PN10'da da kapalı (Türkiye muhasebesinin paketi)"),
+  "dosya:/api/muhasebe/yabanci-aylik": hazir("aylık muhasebe dosyası", "dosya", "PN11 (KP-50). Yalnız para birimi Türk lirası olmayan tek şubenin, kendi para biriminde; Türk lirası şubesi ve Tümü uçta reddedilir"),
   "dosya:/api/faturalar/[id]/belge": parasiz("faturanın belgesi", "dosya", "Faturanın kendi PDF'i ya da fotoğrafı; panel tutar yazmaz"),
   "dosya:/api/foto/[id]": parasiz("fotoğraf", "dosya"),
   "dosya:/api/kontrol/pdf": parasiz("kontrol listesi PDF'i", "dosya"),

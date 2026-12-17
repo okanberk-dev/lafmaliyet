@@ -158,7 +158,8 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
   // asistanın gün sonu, Bugün özeti ve bekleyen işleri; PN08: hazır ekranların okuma araçları (ay özeti, kasa raporları,
   // günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi ve hatırlatıcıları); PN09: sabah ve
   // haftalık özet (yabancı kasanın ayrı e-postası); PN10: hazır ekranlara yazan kasadan çıkan ve harcama kartları ile
-  // dışa aktarım dosyası. Para dışı araçlar (vardiya, arama, tahmini stok) açık
+  // dışa aktarım dosyası; PN11: yabancı şubenin aylık muhasebe dosyası şubenin para biriminde (Türk lirası şubesini uç
+  // reddeder). Para dışı araçlar (vardiya, arama, tahmini stok) açık
   assert.deepEqual(CIKTI_HAZIR, [
     "eposta:sabah-ozeti",
     "eposta:haftalik-ozet",
@@ -178,6 +179,7 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     "islem:kasadan_cikan_ekle",
     "islem:harcama_ekle",
     "dosya:/api/export",
+    "dosya:/api/muhasebe/yabanci-aylik",
     "bildirim:src/server/actions/cash-report.ts",
   ]);
   for (const k of ["arac:vardiya", "arac:ara", "arac:stok_tahmini", "islem:vardiya_hucre_yaz", "arac:panel_rehberi"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "parasiz", k);
