@@ -6,6 +6,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 
 import { takeLoginEmail } from "@/app/davet/keys";
 import { catchingFormAction } from "@/components/ui/action-error";
+import { YONETIM_PAROLA } from "@/lib/yonetim-host";
 import { cancelLoginCodeAction, loginAction, verifyLoginCodeAction, type LoginState, type TotpState } from "@/server/actions/auth";
 import { requestPasswordReset, type ForgotState } from "@/server/actions/invites";
 
@@ -116,9 +117,21 @@ export function CodeStep({
 
 /**
  * "Parolamı unuttum": e-posta → genel yanıt. Sunucuda e-posta gönderimi kapalıysa (RESEND_API_KEY yok) form hiç
- * gösterilmez; baştan yöneticiye başvurması söylenir (bağlantı gönderilecekmiş gibi vaat edilmez).
+ * gösterilmez (bağlantı gönderilecekmiş gibi vaat edilmez); iki yol söylenir: asıl yönetici konsolun "Parolamı unuttum"
+ * sayfasında parola kurtarma koduyla yeniler (`asilKurtarma`), öteki hesaplara yöneticisi Kullanıcılar › Giriş
+ * bağlantısı ile tek kullanımlık bağlantı iletir.
  */
-function ForgotStep({ defaultEmail, onBack, emailConfigured }: { defaultEmail: string; onBack: () => void; emailConfigured: boolean }) {
+function ForgotStep({
+  defaultEmail,
+  onBack,
+  emailConfigured,
+  asilKurtarma,
+}: {
+  defaultEmail: string;
+  onBack: () => void;
+  emailConfigured: boolean;
+  asilKurtarma: string;
+}) {
   const [state, action, pending] = useActionState<ForgotState, FormData>(forgotPassword, {});
   const backButton = (
     <button type="button" onClick={onBack} className={`inline-flex min-h-11 items-center gap-1.5 self-start text-[15px] ${authLink}`}>
@@ -128,10 +141,26 @@ function ForgotStep({ defaultEmail, onBack, emailConfigured }: { defaultEmail: s
   if (!emailConfigured) {
     return (
       <div className="flex flex-col gap-4">
-        <p role="status" className="text-[15px] leading-6 text-black/70">
-          Bu panelde e-posta gönderimi kapalı. Parolanızı yenilemek için yöneticinize başvurun; size WhatsApp ya da e-postayla tek kullanımlık bir sıfırlama
-          bağlantısı iletebilir.
-        </p>
+        <div role="status" className="flex flex-col gap-3 text-[15px] leading-6 text-black/70">
+          <p>Bu panelde e-posta gönderimi kapalı; sıfırlama bağlantısı e-postayla gönderilemiyor.</p>
+          <p className="flex items-start gap-2.5">
+            <KeyRound className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
+            <span>
+              <strong className="font-semibold text-black/85">Asıl yöneticiyseniz:</strong>{" "}
+              <a href={asilKurtarma} className={authLink}>
+                parola kurtarma kodunuzla yenileyin
+              </a>{" "}
+              (Yönetim konsolu).
+            </span>
+          </p>
+          <p className="flex items-start gap-2.5">
+            <Mail className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
+            <span>
+              <strong className="font-semibold text-black/85">Öteki hesaplar:</strong> yöneticiniz Kullanıcılar › Giriş bağlantısı ile size WhatsApp ya da başka
+              bir yoldan tek kullanımlık bir sıfırlama bağlantısı iletir.
+            </span>
+          </p>
+        </div>
         {backButton}
       </div>
     );
@@ -175,7 +204,8 @@ function ForgotStep({ defaultEmail, onBack, emailConfigured }: { defaultEmail: s
   );
 }
 
-export function LoginForm({ emailConfigured = true }: { emailConfigured?: boolean }) {
+/** `asilKurtarma`: konsolun "Parolamı unuttum" sayfası (asıl yöneticinin parola kurtarma kodu; src/lib/yonetim-host.ts › panelden) */
+export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROLA }: { emailConfigured?: boolean; asilKurtarma?: string }) {
   const params = useSearchParams();
   const next = params.get("next") ?? "";
   const expired = params.get("oturum") === "bitti";
@@ -220,7 +250,7 @@ export function LoginForm({ emailConfigured = true }: { emailConfigured?: boolea
       ) : view === "forgot" ? (
         <>
           <AuthHeading title="Parolamı unuttum" subtitle="Parola sıfırlama bağlantısı" />
-          <ForgotStep defaultEmail={forgotEmail} onBack={() => setView("login")} emailConfigured={emailConfigured} />
+          <ForgotStep defaultEmail={forgotEmail} onBack={() => setView("login")} emailConfigured={emailConfigured} asilKurtarma={asilKurtarma} />
         </>
       ) : (
         <>

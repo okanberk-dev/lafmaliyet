@@ -31,8 +31,8 @@ const kurulum = z.string().regex(KURULUM_ID, "Kasa anlaşılamadı");
 async function hedefKasa(kurulumId: string) {
   const [r, tum] = await Promise.all([kasaListesi(), listBranches(getDb())]);
   if (!r.ok) throw new UserError(r.error);
-  // Kasası olan yalnız fiziksel şube (online kanalın kimliğine denk gelen bir şube kodu eşleşmesin)
-  const subeler = tum.filter((b) => b.kind === "fiziksel");
+  // Kasası olan yalnız fiziksel şube (online kanalın kimliğine denk gelen bir şube kodu eşleşmesin); Silinenler'deki şube yok
+  const subeler = tum.filter((b) => b.kind === "fiziksel" && !b.deletedAt);
   const h = islemHedefi(r.liste, kurulumId, subeler);
   if (!h.ok) {
     refresh();

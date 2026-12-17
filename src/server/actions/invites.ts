@@ -168,7 +168,12 @@ const RESETS_PER_HOUR = 3;
 export type ForgotState = { message?: string; tone?: "ok" | "info"; error?: string };
 
 const GENERIC = `Bu e-posta kayıtlıysa parola sıfırlama bağlantısı gönderildi. Gelen kutunuza (ve istenmeyen klasörüne) bakın; bağlantı ${TOKEN_HOURS.forgot} saat geçerli.`;
-const NO_EMAIL = "Bu panelde e-posta gönderimi kapalı. Parolanızı sıfırlaması için yöneticinize başvurun; size yeni bir bağlantı iletebilir.";
+/**
+ * E-posta gönderimi kapalıyken (sayfa formu zaten göstermez; eski sekmeden gelen istek için): öteki hesaplara yöneticinin
+ * tek kullanımlık bağlantısı, asıl yöneticiye konsolun parola kurtarma kodu (src/app/giris/login-form.tsx › ForgotStep)
+ */
+const NO_EMAIL =
+  "Bu panelde e-posta gönderimi kapalı. Asıl yöneticiyseniz parolanızı Yönetim konsolunun giriş sayfasındaki \"Parolamı unuttum\" ile parola kurtarma kodunuzla yenileyin. Öteki hesaplarda yöneticiniz Kullanıcılar › Giriş bağlantısı ile size tek kullanımlık bir bağlantı iletir.";
 
 /** Yanıt süresi kayıtlı / kayıtsız e-postada aynı olsun (hesap var mı yok mu süreden anlaşılmasın) */
 async function padTo(started: number, ms: number) {
@@ -178,7 +183,7 @@ async function padTo(started: number, ms: number) {
 
 /**
  * Giriş sayfası: her durumda aynı genel yanıt ("kayıtlıysa gönderildi"). Resend kuruluysa ve kişi aktifse
- * 2 saatlik sıfırlama bağlantısı gönderilir; kurulu değilse kişiye yöneticisine başvurması söylenir.
+ * 2 saatlik sıfırlama bağlantısı gönderilir; kurulu değilse iki yol söylenir (NO_EMAIL).
  */
 export async function requestPasswordReset(_prev: ForgotState, formData: FormData): Promise<ForgotState> {
   const started = Date.now();

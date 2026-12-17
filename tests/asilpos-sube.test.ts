@@ -97,7 +97,7 @@ test("satışlar: her kasa kendi sayılma günüyle; eski kasa ürün listesi ş
 test("kaynak: tek AsilPOS şubesi engeli yok; şube eylemleri önbelleği düşürür, AsilPOS'tan eski kasaya dönüş onay ister", () => {
   const actions = read("src/server/actions/branches.ts");
   assert.doesNotMatch(actions, /asilposSourceError|implicitHolderUsed|yalnız bir şubenin kasası/);
-  assert.equal((actions.match(/forgetPosBranches\(\);/g) ?? []).length, 3, "ekle, düzenle, sil");
+  assert.equal((actions.match(/forgetPosBranches\(\);/g) ?? []).length, 6, "ekle, düzenle, sil, Silinenler'e taşı, geri al, kalıcı sil");
   assert.match(actions, /if \(posOff && !d\.confirmPosOff\) throw new UserError\(posOffConfirmText\(mevcut\.name\)\);/);
   assert.match(actions, /if \(posOff\) await putBranchSetting\(tx, ASILPOS_GROUP, d\.id, \{ switchDay: null \}, me\.name\);/);
   assert.ok(posOffConfirmText("Marina").startsWith(POS_OFF_CONFIRM_PREFIX));

@@ -1468,7 +1468,7 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
     rev = await revOf(p.saleItemId);
     assert.deepEqual(await kasa("marina", p.saleItemId), [14_000, 0], "kalan L Yan Şube'de 140");
     assert.deepEqual(await kasa("tuzla", p.saleItemId), [10_500, 0], "kalan L Tuzla'da 105");
-    // Yeni kalem şube fiyatlarını götürdü (kalemin şube üyeliği yok: kapsam dışı; satırları dönüşte okunur)
+    // Yeni kalem şube fiyatlarını götürdü (şube üyeliğini de devralır: DP3); satırları dönüşte okunur
     const carried = await db
       .select({ branchId: s.saleItemBranchPrices.branchId, priceMinor: s.saleItemBranchPrices.priceMinor, priceMinorL: s.saleItemBranchPrices.priceMinorL, source: s.saleItemBranchPrices.source })
       .from(s.saleItemBranchPrices)
@@ -1521,7 +1521,7 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
     assert.equal((await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.id, p.id))).length, 0, "M silindi");
   });
 
-  /** Kalemi iki şubenin menüsüne koyar (yalnız üyelik, fiyat satırı yazılmaz): ad değişikliğiyle açılan kalemin şube üyeliği yok */
+  /** Kalemi iki şubenin menüsüne koyar (yalnız üyelik, fiyat satırı yazılmaz): bağı kalkan kalem şubelerden çıkar */
   const onBothBranches = async (saleItemId: number) =>
     db.execute(
       sql`insert into sale_item_branches (sale_item_id, branch_id, on_menu, customer_menu) values (${saleItemId}, 'tuzla', true, true), (${saleItemId}, 'marina', true, true) on conflict do nothing`,
@@ -1543,7 +1543,7 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
       await rename(b, `${name} Yeni`);
       assert.equal((await productOf(b)).saleItemId, si, "öbür boy aynı kaleme katıldı");
       assert.ok((await revOf(si)) > rev, "katılınca rev arttı");
-      await onBothBranches(si);
+      // Ad değişikliğiyle açılan kalem eski kalemin şube üyeliğini devralır (DP3): elle şubeye konmadan iki şubede satar
       assert.deepEqual(await kasa("marina", si), [12_000, 14_000], "Yan Şube: M 120, L 140 (L tabana düşmez)");
       assert.deepEqual(await at("marina", si, when), [12_500, 14_500], "yarın Yan Şube 125/145");
       assert.deepEqual(await kasa("tuzla", si), [10_000, 10_500], "Tuzla: elle 100/105");

@@ -22,7 +22,7 @@ import { parasutEndpoints } from "./oidc";
  */
 
 /** Hesabın oturumu: varsayılan hesapta "parasut.token", öbürlerinde "parasut.token:<hesap>" (src/lib/parasut/accounts.ts) */
-const TOKEN_KEY = "parasut.token";
+export const TOKEN_KEY = "parasut.token";
 /**
  * Yenilemeleri sıraya sokan Postgres danışma kilidi (iki eşitleme aynı refresh_token'ı harcamasın). Varsayılan hesap
  * eski kilidi kullanır; öbür hesaplar kendi adlarıyla (birinin yenilemesi öbürünü beklemez)

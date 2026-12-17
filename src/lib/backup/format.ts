@@ -53,6 +53,7 @@ export const USER_CREDENTIAL_COLUMNS = [
   "totp_enabled",
   "totp_last_step",
   "recovery_codes",
+  "password_recovery_codes",
   "failed_logins",
   "locked_until",
   "lock_streak",
@@ -91,6 +92,9 @@ export const EXCLUDED_STATE_PREFIXES: Readonly<Record<string, string>> = {
   // Kasa açılışı (docs/ASILPOS.md › Kasa açılışı): kasaya teslim edilene kadar mühürlü PIN'ler; geçicidir
   "asilpos.ilk-personel:": "kasaya teslimi bekleyen ilk personelin PIN'leri (şifreli; teslimle ya da en geç 30 günde silinir); geri yüklemeden sonra Yönetim konsolu › Şubeler ve kasalar'dan yeniden girilir",
 };
+
+/** Durum kaydı yedeğe (ve şubenin dışa aktarmasına) girer mi: yukarıdaki iki listede olmayan */
+export const durumYedegeGirer = (key: string): boolean => !Object.hasOwn(EXCLUDED_STATE_KEYS, key) && !Object.keys(EXCLUDED_STATE_PREFIXES).some((p) => key.startsWith(p));
 
 const sqlList = (keys: string[]) => keys.map((k) => `'${k.replace(/'/g, "''")}'`).join(", ");
 /** LIKE kalıbı: önekteki % ve _ harfi harfine */
@@ -313,12 +317,16 @@ export function orderTables(tables: string[], edges: { child: string; parent: st
 
 /** Hedefte geri yüklemeden önce okunan giriş bilgileri */
 export interface SavedCredentials {
+  /** Hedefteki kimlik: parola kurtarma kodlarının özeti kimliğe tuzlu, kimlik değişince korunamaz */
+  id?: number;
   email: string;
   password_hash: string;
   totp_secret: string | null;
   totp_enabled: boolean;
   totp_last_step: number | null;
   recovery_codes: unknown;
+  /** Asıl yöneticinin parola kurtarma kodlarının özetleri (eski şemada yok: boş) */
+  password_recovery_codes?: unknown;
   session_version: number;
 }
 
@@ -370,8 +378,11 @@ export function mergeUserRows(
           totp_enabled: c.totp_enabled,
           totp_last_step: c.totp_last_step,
           recovery_codes: c.recovery_codes ?? null,
+          // Özetin tuzu kişinin kimliği (laf-parola-kurtarma:<id>): yedekteki satırın kimliği hedeftekinden farklıysa kodlar
+          // artık tutmaz, boşaltılır (Yöneticiler kartı "kod yok" der, yenileri oluşturulur)
+          password_recovery_codes: c.id != null && Number(c.id) === Number(r.id) ? (c.password_recovery_codes ?? null) : null,
         }
-      : { password_hash: opts.inviteHash, totp_secret: null, totp_enabled: false, totp_last_step: null, recovery_codes: null };
+      : { password_hash: opts.inviteHash, totp_secret: null, totp_enabled: false, totp_last_step: null, recovery_codes: null, password_recovery_codes: null };
     // Hedefte de davet bekliyorsa korunan bir parola yok
     const hasPassword = Boolean(c) && c!.password_hash !== opts.inviteHash;
     return { row: { ...r, ...creds, failed_logins: 0, locked_until: null, lock_streak: 0, lock_mail_at: null, session_version: sv } as Record<string, unknown>, email, hasPassword };

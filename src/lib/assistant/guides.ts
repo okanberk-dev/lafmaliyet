@@ -492,9 +492,10 @@ export const OP_GUIDES: readonly OpGuide[] = [
     steps: [
       "Yeni şube: Yönetim konsolu › Şubeler ve kasalar › Yeni şube (yalnız asıl yönetici, konsolun kendi girişiyle).",
       "Kapatmak, silmek, tür ya da kasa programı: Yönetim konsolu › Şubeler ve kasalar › şubenin satırı › Şube işlemleri.",
+      "Kaydı olan şubeyi silmek: önce kapatın; Şube işlemleri › Şubeyi sil › kayıtları indirin, şubenin adını yazın, Silinenler'e taşıyın. Geri almak ya da kalıcı silmek: Şubeler ve kasalar › Silinenler › Geri al / Kalıcı sil.",
       "Adı, açılış günü, POS oranı ya da e-postası: Asil yönetim paneli › Şubeler › satır › değiştirin › Kaydet (her yönetici).",
     ],
-    actions: ["createBranch", "updateBranch", "deleteBranch"],
+    actions: ["createBranch", "updateBranch", "deleteBranch", "moveBranchToTrash", "restoreBranch", "purgePreview", "purgeBranch"],
   },
   {
     id: "kasa-kur",
@@ -614,8 +615,23 @@ export const OP_GUIDES: readonly OpGuide[] = [
     keywords: ["giriş yap", "çıkış yap", "oturumu kapat", "parolamı unuttum", "parola sıfırla", "giriş kodu"],
     why: "Oturumsuz giriş ve parola akışları; asistan oturumun içinde çalışır, çıkış sohbeti koparır.",
     path: "/panel/hesap",
-    steps: ["Çıkış için menüdeki adınız › Çıkış.", "Parola değiştirmek için Hesabım › Parola.", "Parolayı unuttuysanız giriş ekranındaki “Parolamı unuttum”."],
-    actions: ["loginAction", "verifyLoginCodeAction", "cancelLoginCodeAction", "logoutAction", "setPasswordWithToken", "requestPasswordReset"],
+    steps: [
+      "Çıkış için menüdeki adınız › Çıkış.",
+      "Parola değiştirmek için Hesabım › Parola.",
+      "Parolayı unuttuysanız giriş ekranındaki “Parolamı unuttum”.",
+      "Asıl yönetici: Yönetim konsolu girişindeki “Parolamı unuttum” parola kurtarma koduyla da açılır; kodlar Yönetim konsolu › Yöneticiler › Parola kurtarma kodları'nda oluşturulur.",
+    ],
+    actions: [
+      "loginAction",
+      "verifyLoginCodeAction",
+      "cancelLoginCodeAction",
+      "logoutAction",
+      "setPasswordWithToken",
+      "requestPasswordReset",
+      "konsolParolaDegistir",
+      "konsolParolaKodlariniOlustur",
+      "yonetimParolaKurtarAction",
+    ],
   },
   {
     id: "iki-adim-kurulum",

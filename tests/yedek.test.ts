@@ -228,6 +228,7 @@ test("yedek dışı: kurallar şemada var olan tablo ve sütunları gösterir; i
     "lock_streak",
     "locked_until",
     "password_hash",
+    "password_recovery_codes",
     "recovery_codes",
     "session_version",
     "totp_enabled",
@@ -430,6 +431,24 @@ const cred = (email: string, sv: number, over: Partial<SavedCredentials> = {}): 
 });
 const user = (id: number, email: string, over: Record<string, unknown> = {}) => ({ id, email, name: email.split("@")[0], role: "staff", active: true, ...over });
 
+test("kullanıcılar: asıl yöneticinin parola kurtarma kodları dosyaya girmez; hedeften yalnız kimlik aynıysa korunur", () => {
+  const m = mergeUserRows([user(1, "asil@ornek.com", { role: "admin" }), user(2, "yeni@ornek.com")], [cred("asil@ornek.com", 3, { id: 1, password_recovery_codes: ["pk1$ozet"] })], {
+    inviteHash: INVITE,
+    maxSv: 3,
+  });
+  assert.deepEqual(m.rows[0].password_recovery_codes, ["pk1$ozet"]);
+  assert.equal(m.rows[1].password_recovery_codes, null, "hedefte olmayan kişinin kodu yok");
+  assert.ok(TABLE_RULES.users.dropColumns!.includes("password_recovery_codes"));
+  // Özetin tuzu kimlik: yedekte aynı e-posta başka kimlikteyse (ya da hedefin kimliği bilinmiyorsa) kodlar boşalır;
+  // parola ve iki adımlı yine korunur
+  for (const c of [cred("asil@ornek.com", 3, { id: 9, password_recovery_codes: ["pk1$ozet"] }), cred("asil@ornek.com", 3, { password_recovery_codes: ["pk1$ozet"] })]) {
+    const k = mergeUserRows([user(1, "asil@ornek.com", { role: "admin" })], [c], { inviteHash: INVITE, maxSv: 3 });
+    assert.equal(k.rows[0].password_recovery_codes, null);
+    assert.equal(k.rows[0].password_hash, "scrypt$asil@ornek.com");
+  }
+  assert.match(readFileSync("src/server/backup/restore.ts", "utf8"), /`SELECT id, email, password_hash,/, "geri yükleme hedefin kimliğini okur");
+});
+
 test("kullanıcılar: aynı e-posta (büyük/küçük harf farksız) parolasını ve iki adımlısını korur; herkesin oturumu kapanır", () => {
   const m = mergeUserRows([user(1, "Okan@Ornek.com", { role: "admin" }), user(2, "ayse@ornek.com")], [cred("okan@ornek.com", 4), cred("baska@ornek.com", 9)], {
     inviteHash: INVITE,
@@ -440,6 +459,8 @@ test("kullanıcılar: aynı e-posta (büyük/küçük harf farksız) parolasın�
   assert.equal(m.rows[0].totp_enabled, true);
   assert.equal(m.rows[0].totp_last_step, 7);
   assert.deepEqual(m.rows[0].recovery_codes, ["a"]);
+  // Asıl yöneticinin parola kurtarma kodları da hedeften korunur; eski şemadan okunan (alansız) kayıtta boş
+  assert.equal(m.rows[0].password_recovery_codes, null);
   // Hedefteki en büyük sürümün bir fazlası: hiçbir eski çerez (başka kişinin satırında da) geçmez
   assert.deepEqual(
     m.rows.map((r) => r.session_version),
@@ -453,6 +474,7 @@ test("kullanıcılar: aynı e-posta (büyük/küçük harf farksız) parolasın�
   assert.equal(m.rows[1].totp_enabled, false);
   assert.equal(m.rows[1].totp_secret, null);
   assert.equal(m.rows[1].recovery_codes, null);
+  assert.equal(m.rows[1].password_recovery_codes, null);
   assert.deepEqual(m.kept, ["Okan"]);
   assert.deepEqual(m.invited, ["ayse"]);
   assert.equal(m.newAdmin, null);

@@ -292,8 +292,8 @@ async function savedCredentials(sql: Tx): Promise<{ saved: SavedCredentials[]; m
   const have = new Set((await columnsOf(sql, "users")).map((c) => c.name));
   const pick = (col: string, fallback: string) => (have.has(col) ? ident(col) : `${fallback} AS ${ident(col)}`);
   const rows = await sql.unsafe<SavedCredentials[]>(
-    `SELECT email, password_hash, ${pick("totp_secret", "NULL::text")}, ${pick("totp_enabled", "false")}, ${pick("totp_last_step", "NULL::int")},
-            ${pick("recovery_codes", "NULL::jsonb")}, ${pick("session_version", "1")} FROM public.users`,
+    `SELECT id, email, password_hash, ${pick("totp_secret", "NULL::text")}, ${pick("totp_enabled", "false")}, ${pick("totp_last_step", "NULL::int")},
+            ${pick("recovery_codes", "NULL::jsonb")}, ${pick("password_recovery_codes", "NULL::jsonb")}, ${pick("session_version", "1")} FROM public.users`,
   );
   return { saved: rows, maxSv: Math.max(0, ...rows.map((r) => Number(r.session_version) || 0)) };
 }

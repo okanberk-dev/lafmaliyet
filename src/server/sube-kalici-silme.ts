@@ -1,0 +1,458 @@
+import "server-only";
+
+import { eq, inArray, sql, type SQL } from "drizzle-orm";
+
+import { accountNs } from "@/lib/parasut/accounts";
+import { FATURA_ENGELI, KAPALI_AY_ENGELI } from "@/lib/sube-silme";
+import { schema as s, type DB } from "@/server/db";
+import { staffDocKeys } from "@/server/staff-docs";
+import { subeninIstekleri } from "@/server/staff-requests/branch";
+import { releaseHeld } from "@/server/staff-requests/core";
+import { BAGSIZ_SUBE_TABLOLARI, parasutHesabiniBirak, subeDurumunuSil, subeDurumuSayisi } from "@/server/sube-durumu";
+import { subeninElleHucreleri, subeninKapaliAylari } from "@/server/sube-kapali-ay";
+
+/*
+ * Silinenler'deki şubeyi kalıcı silme (docs/SUBE.md › Kalıcı silme; eylemler src/server/actions/branches.ts purgePreview,
+ * purgeBranch). Şubeye bağlı her (tablo, sütun) burada bir kez sınıflanır:
+ *
+ * - sil: şubenin kendi verisi; satırlar silinir. Kısıtlı (restrict / no action) çocuklar ebeveynlerinden önce: dizinin sırası
+ *   silme sırasıdır (ör. stok belgesinin satırları belgeden, katalog geçmişi üründen önce).
+ * - bosalt: kayıt kalır, şube bağı boşalır (tedarikçinin varsayılan şubesi, bildirim alıcısının şube listesi, personel
+ *   hesabının şubesi; işlem geçmişi ve gönderim günlüğünde veritabanı kendisi boşaltır).
+ * - engel: başka şubeye ya da işletme geneline dokunan kayıt ya da veritabanının silinmesine izin vermediği kayıt (sürekli stok
+ *   defteri); varsa kalıcı silme yapılmaz ve ne yapılacağı söylenir. Kapanmış ayda para kaydı da engel (kaliciSilmeEngelleri).
+ *
+ * integration_state'in şube anahtarlı kayıtları (Paraşüt oturumu, kasa kaydı …) ayrı listede: src/server/sube-durumu.ts.
+ *
+ * Kapsam tests/sube-kalici-silme-db.test.ts'te pg_catalog'a karşı kilitli: şubeye yabancı anahtar veren ya da şube sütunu
+ * taşıyan her tablo ve silinen tablolara yabancı anahtar veren her bağ burada olmalı (yeni tablo bir karar ister); silinen
+ * tablolardan dışarı giden bağların hedefi de gerekçeli (DISARIYA_BAGLAR).
+ */
+
+export type KaliciSilmeIslemi = "sil" | "bosalt" | "engel";
+
+/** Engel: sayısı sıfırdan büyükse kalıcı silme durur; metin ne yapılacağını söyler */
+interface Engel {
+  say: (id: string) => SQL;
+  metin: (n: number) => string;
+}
+
+export interface KaliciSilmeKurali {
+  /** Bağı taşıyan tablo ve sütun(lar); bileşik anahtar virgülle ("month,branch_id") */
+  tablo: string;
+  sutun: string;
+  /** Bağın hedefi: "branches" ya da silinen bir tablo (çocuk bağı) */
+  hedef: string;
+  islem: KaliciSilmeIslemi;
+  /** Bağ yabancı anahtar ya da şube sütunu değil, metnin içinde (`fixed:12`, `p:bodrum:34`): pg_catalog'dan türetilemez */
+  metin?: true;
+  /** Neden bu sınıf (belge ve inceleme için; ekrana çıkmaz) */
+  neden: string;
+  /** Etkilenecek satır sayısı (önizleme); yoksa sayılmaz */
+  say?: (id: string) => SQL;
+  /** Uygulanan yazım (silme ya da boşaltma); yoksa iş yok (veritabanı yapar ya da başka kural siler) */
+  uygula?: (id: string) => SQL;
+  /** Boşaltılan tablonun yine de silinen satırları (ör. asistanın onay bekleyen işlemi); boşaltmadan önce */
+  silinen?: { say: (id: string) => SQL; uygula: (id: string) => SQL };
+  /** Bu bağdaki engel (engel sınıfında zorunlu; sil ve bosalt sınıfında ek engel olabilir: ör. müdür hesabı) */
+  engel?: Engel;
+}
+
+const t = (ad: string) => sql.identifier(ad);
+
+/** Şubenin kendi satırları: `tablo.sutun = şube` */
+function subeSil(tablo: string, neden: string, sutun = "branch_id", engel?: Engel): KaliciSilmeKurali {
+  return {
+    tablo,
+    sutun,
+    hedef: "branches",
+    islem: "sil",
+    neden,
+    say: (id) => sql`select count(*)::int as n from ${t(tablo)} where ${t(sutun)} = ${id}`,
+    uygula: (id) => sql`delete from ${t(tablo)} where ${t(sutun)} = ${id}`,
+    engel,
+  };
+}
+
+/** Şube sütunu olmayan çocuk: ebeveyni şubenin satırıysa silinir */
+function ebeveynSil(tablo: string, sutun: string, hedef: string, neden: string, ebeveynSutun = "id"): KaliciSilmeKurali {
+  const kosul = (id: string) => sql`${t(sutun)} in (select ${t(ebeveynSutun)} from ${t(hedef)} where branch_id = ${id})`;
+  return {
+    tablo,
+    sutun,
+    hedef,
+    islem: "sil",
+    neden,
+    say: (id) => sql`select count(*)::int as n from ${t(tablo)} where ${kosul(id)}`,
+    uygula: (id) => sql`delete from ${t(tablo)} where ${kosul(id)}`,
+  };
+}
+
+/**
+ * Kendi şube sütunu olan çocuğun ebeveyn bağı: aynı şubenin satırını tablonun kendi kuralı siler; başka şubenin satırı bu
+ * şubenin kaydına bağlıysa engel
+ */
+function caprazEngel(tablo: string, sutun: string, hedef: string, metin: (n: number) => string, cocukSube: SQL = sql`c.branch_id`): KaliciSilmeKurali {
+  return {
+    tablo,
+    sutun,
+    hedef,
+    islem: "engel",
+    neden: "başka şubenin satırı bu şubenin kaydına bağlıysa durur; aynı şubeninkini tablonun kendi kuralı siler",
+    engel: {
+      say: (id) =>
+        sql`select count(*)::int as n from ${t(tablo)} c where c.${t(sutun)} in (select id from ${t(hedef)} where branch_id = ${id}) and ${cocukSube} is distinct from ${id}`,
+      metin,
+    },
+  };
+}
+
+/** Şubenin kendi satırı olduğu hâlde silinemeyen tablo (veritabanı silmeyi reddeder): satırı varsa engel */
+function defterEngeli(tablo: string, metin: (n: number) => string): KaliciSilmeKurali {
+  return {
+    tablo,
+    sutun: "branch_id",
+    hedef: "branches",
+    islem: "engel",
+    neden: "yalnız eklenir: veritabanı tetikleyicisi silmeyi ve değiştirmeyi reddeder",
+    engel: { say: (id) => sql`select count(*)::int as n from ${t(tablo)} where branch_id = ${id}`, metin },
+  };
+}
+
+/** Veritabanının ON DELETE SET NULL'u: kayıt kalır, bağ boşalır (sayı yalnız bilgi) */
+function veritabaniBosaltir(tablo: string, sutun: string, hedef: string, neden: string, say?: (id: string) => SQL): KaliciSilmeKurali {
+  return { tablo, sutun, hedef, islem: "bosalt", neden, say };
+}
+
+/**
+ * Kalıcı silmenin kuralları; dizinin sırası uygulama sırasıdır (kısıtlı çocuk ebeveynden önce, şube satırı en sonda ayrıca).
+ * Yeni şube tablosu ya da silinen tabloya yeni bağ: buraya bir satır ve tests/sube-kalici-silme-db.test.ts geçer
+ */
+export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
+  // --- Engeller: başka şubeye ya da işletme geneline dokunan kayıtlar
+  {
+    tablo: "invoices",
+    sutun: "branch_id",
+    hedef: "branches",
+    islem: "engel",
+    neden: "fatura tedarikçinin carisine ve işletmenin vergi kayıtlarına bağlı: şubesi değiştirilir, silinmez",
+    engel: {
+      say: (id) => sql`select count(*)::int as n from invoices where branch_id = ${id}`,
+      metin: FATURA_ENGELI.sube,
+    },
+  },
+  {
+    tablo: "invoices",
+    sutun: "parasut_account",
+    hedef: "branches",
+    islem: "engel",
+    neden: "Paraşüt hesabının şubesi: faturanın kaynağı, silinmez",
+    engel: {
+      say: (id) => sql`select count(*)::int as n from invoices where parasut_account = ${id} and branch_id is distinct from ${id}`,
+      metin: FATURA_ENGELI.parasut,
+    },
+  },
+  {
+    tablo: "supplier_entries",
+    sutun: "cash_out_id",
+    hedef: "cash_outs",
+    islem: "engel",
+    neden: "kasadan ödenen cari kaydı tedarikçinin bakiyesini değiştirir (işletme geneli)",
+    engel: {
+      say: (id) => sql`select count(*)::int as n from supplier_entries where cash_out_id in (select id from cash_outs where branch_id = ${id})`,
+      metin: (n) => `Bu şubenin kasasından ödenmiş ${n} tedarikçi kaydı var (Cari): ödemeyi kasadan çıkandan ayırın ya da silin`,
+    },
+  },
+  {
+    tablo: "branch_settings",
+    sutun: "same_as",
+    hedef: "branches",
+    islem: "engel",
+    neden: "başka şube bu şubenin ayarını kullanıyor",
+    engel: {
+      say: (id) => sql`select count(*)::int as n from branch_settings where same_as = ${id} and branch_id <> ${id}`,
+      metin: (n) => `${n} ayar başka şubede bu şubenin ayarına bağlı ("… ile aynı"): o şubede ayrı ayara geçin`,
+    },
+  },
+  // Sürekli stok defteri değişmez ve silinmez (docs/STOK-DEFTERI.md; veritabanı tetikleyicileri dönemi, hareketi, açılış ekini
+  // ve yeniden mührü silmeyi reddeder): defteri olan şube kalıcı silinmez. Tetikleyiciyi aşmak sahibin kararı ister
+  // (MANTIKSIZLAR.md)
+  defterEngeli("stock_ledger_periods", (n) => `Bu şubenin stok defterinde ${n} dönem var: stok defteri değişmez ve silinmez, şube Silinenler'de kalır`),
+  defterEngeli("stock_ledger_moves", (n) => `Bu şubenin stok defterinde ${n} hareket var: stok defteri değişmez ve silinmez`),
+  defterEngeli("stock_ledger_opening_additions", (n) => `Bu şubenin stok defterinde ${n} açılış eki var: stok defteri değişmez ve silinmez`),
+  defterEngeli("stock_ledger_reseals", (n) => `Bu şubenin stok defterinde ${n} yeniden mühür kaydı var: stok defteri değişmez ve silinmez`),
+  caprazEngel("checklist_runs", "template_id", "checklist_templates", (n) => `Başka şube bu şubenin kontrol listesi şablonuyla ${n} liste açmış: o listeler önce silinmeli`),
+  caprazEngel("perakende_urun_gecmisi", "urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} ürün geçmişi satırı bu şubenin kataloğuna bağlı`),
+  // Satırın katalog bağı kendi şubesinin ürününedir (src/server/perakende/gun-satiri.ts): başka şubenin satırı beklenmez
+  caprazEngel("pos_daily_sales", "perakende_urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} satış satırı bu şubenin kataloğuna bağlı`),
+  caprazEngel(
+    "magaza_stok_belge_satirlari",
+    "urun_id",
+    "perakende_urunler",
+    (n) => `Başka şubenin stok belgesinde bu şubenin kataloğundan ${n} satır var`,
+    sql`(select b.branch_id from magaza_stok_belgeleri b where b.id = c.belge_id)`,
+  ),
+  caprazEngel(
+    "magaza_stok_okutmalari",
+    "urun_id",
+    "perakende_urunler",
+    (n) => `Başka şubenin stok belgesinde bu şubenin kataloğundan ${n} okutma var`,
+    sql`(select b.branch_id from magaza_stok_belgeleri b where b.id = c.belge_id)`,
+  ),
+  caprazEngel(
+    "perakende_ice_aktarma_urunleri",
+    "urun_id",
+    "perakende_urunler",
+    (n) => `Başka şubenin ürün içe aktarmasında bu şubenin kataloğundan ${n} satır var`,
+    sql`(select a.branch_id from perakende_ice_aktarmalar a where a.id = c.aktarma_id)`,
+  ),
+
+  // --- Şube sütunu olmayan çocuklar (ebeveynleri şubenin satırı): kısıtlı olanlar ebeveynden önce
+  ebeveynSil("checklist_answers", "run_id", "checklist_runs", "kontrol listesinin cevapları (cascade)"),
+  ebeveynSil("checklist_items", "template_id", "checklist_templates", "şablonun maddeleri (cascade)"),
+  ebeveynSil("cash_report_photos", "report_id", "cash_reports", "kasa raporunun fotoğraf bağları (cascade)"),
+  ebeveynSil("cash_report_revisions", "report_id", "cash_reports", "kasa raporunun düzeltmeleri (cascade)"),
+  ebeveynSil("fixed_expense_versions", "fixed_expense_id", "fixed_expenses", "sabit giderin sürümleri (cascade)"),
+  ebeveynSil("staff_advances", "staff_id", "staff", "personelin avansları (cascade)"),
+  ebeveynSil("staff_documents", "staff_id", "staff", "personelin belgeleri (cascade)"),
+  ebeveynSil("staff_versions", "staff_id", "staff", "personelin sürümleri (cascade)"),
+  ebeveynSil("magaza_stok_belge_satirlari", "belge_id", "magaza_stok_belgeleri", "stok belgesinin satırları (restrict: önce)"),
+  ebeveynSil("magaza_stok_cihazlari", "belge_id", "magaza_stok_belgeleri", "stok belgesinin cihazları (restrict: önce)"),
+  ebeveynSil("magaza_stok_okutmalari", "belge_id", "magaza_stok_belgeleri", "stok belgesinin okutmaları (restrict: önce)"),
+  ebeveynSil("perakende_ice_aktarma_urunleri", "aktarma_id", "perakende_ice_aktarmalar", "içe aktarmanın ürün satırları (restrict: önce)"),
+
+  // --- Şubenin kendi tabloları; çocuklar ebeveynden önce
+  subeSil("perakende_urun_gecmisi", "katalog ürününün geçmişi (üründen önce)"),
+  subeSil("perakende_ice_aktarmalar", "katalog içe aktarmaları"),
+  subeSil("magaza_stok_belgeleri", "mağaza stok belgeleri"),
+  subeSil("magaza_stok_ozetleri", "mağaza stok özetleri"),
+  subeSil("pos_daily_sales", "kasanın günlük ürün satışları (katalogdan önce: bağı boşaltılmaya çalışılmasın)"),
+  subeSil("perakende_urunler", "perakende kataloğu"),
+  subeSil("checklist_runs", "kontrol listesi kayıtları (şablondan önce)"),
+  subeSil("checklist_templates", "şubenin kontrol listesi şablonları"),
+  subeSil("sales_lines", "eski kasanın satış listesi (aydan önce)"),
+  subeSil("months", "ay satırları"),
+  subeSil("asilpos_day_ends", "AsilPOS gün sonları (kasa raporundan önce)"),
+  subeSil("cash_reports", "kasa raporları"),
+  subeSil("expense_entries", "şubenin harcamaları (kasadan çıkandan önce)", "branch_id", {
+    // Borç tedarikçinin carisinde (işletme geneli) kalır: gideri silinirse borç hiçbir ayın giderinde görünmezdi
+    say: (id) => sql`select count(*)::int as n from expense_entries where branch_id = ${id} and supplier_entry_id is not null`,
+    metin: (n) => `Bu şubenin ${n} harcaması Tedarikçiler'deki borca bağlı: borcun gider şubesini değiştirin ya da borcu silin`,
+  }),
+  subeSil("cash_outs", "kasadan çıkanlar"),
+  subeSil("cash_counts", "kasa sayımları"),
+  // Sabit giderden önce: hücre kalemi gidince "Silinmiş gider" diye işletme geneli sayılır, "Tümü"ye geri girerdi (engine.ts)
+  {
+    tablo: "pnl_entries",
+    sutun: "row_key",
+    hedef: "fixed_expenses",
+    islem: "sil",
+    metin: true,
+    neden: "şubenin sabit giderine elle yazılmış Gelir-gider hücreleri (kaleme adıyla bağlı: fixed:, stopaj:)",
+    say: (id) => sql`select count(*)::int as n from pnl_entries where ${subeninElleHucreleri(id)}`,
+    uygula: (id) => sql`delete from pnl_entries where ${subeninElleHucreleri(id)}`,
+  },
+  subeSil("fixed_expenses", "şubenin sabit giderleri"),
+  subeSil("investments", "şubenin yatırımları"),
+  subeSil("modpos_cash_sheets", "eski kasanın kasa föyleri"),
+  subeSil("modpos_import_days", "eski kasanın içe aktarma günleri"),
+  subeSil("modpos_imports", "eski kasanın içe aktarmaları"),
+  subeSil("pos_day_reports", "kasanın gün raporları"),
+  subeSil("pos_day_revisions", "kasanın gün düzeltmeleri"),
+  subeSil("pos_marks", "kasanın fiyat işaretleri"),
+  subeSil("reminders", "şubenin ödemeleri (hatırlatıcılar)"),
+  subeSil("shifts", "vardiyalar"),
+  subeSil("special_days", "şubenin özel günleri"),
+  subeSil("staff", "şubenin personel kartları"),
+  subeSil("stock_count_zero_fills", "sayımın sıfır dolguları"),
+  subeSil("stock_counts", "stok sayımları"),
+  subeSil("stock_entries", "stok girişleri", "branch_id", {
+    // İptal edilmiş transferin iki ucu da stoğa sayılmaz (iptal geri alınmaz): engel değil, satırı şubeyle silinir
+    say: (id) => sql`select count(*)::int as n from stock_entries where branch_id = ${id} and kind = 'transfer' and voided_at is null`,
+    metin: (n) => `Bu şubenin ${n} şubeler arası transfer satırı var: transferin öbür ucu başka şubede, önce transferi geri alın`,
+  }),
+  subeSil("stock_extras", "sayımın ek kalemleri"),
+  subeSil("stock_invoice_accepts", "faturanın stoğa kabulü (şubenin)"),
+  subeSil("stock_thresholds", "stok eşikleri"),
+  subeSil("waste_entries", "zayi ve ikram"),
+  subeSil("setting_versions", "şubenin ayar sürümleri (POS oranı)"),
+  subeSil("branch_settings", "şube ayarları (cascade)"),
+  subeSil("asilpos_installs", "kasa kurulum bağlantıları (cascade)"),
+  subeSil("pos_platform_keys", "platform anahtarları (cascade)"),
+  subeSil("pos_platform_state", "platform durumu (cascade)"),
+  subeSil("pos_stale", "kasanın bayat fiyat işaretleri (cascade)"),
+  subeSil("sale_item_branch_prices", "menünün şube fiyatları (cascade)"),
+  subeSil("sale_item_branches", "menünün şube bağları (cascade)"),
+  // Yabancı anahtarsız: şube kimliği "account" ve "kapsam" sütununda
+  ...BAGSIZ_SUBE_TABLOLARI.map((b) => subeSil(b.tablo, b.neden, b.sutun)),
+  {
+    tablo: "sales_lines",
+    sutun: "month,branch_id",
+    hedef: "months",
+    islem: "sil",
+    neden: "bileşik anahtar şubeyi de taşır: yalnız aynı şubenin satırı, tablonun kendi kuralı siler",
+  },
+
+  // --- Boşaltılanlar
+  {
+    tablo: "suppliers",
+    sutun: "default_branch_id",
+    hedef: "branches",
+    islem: "bosalt",
+    neden: "tedarikçi işletmenin: varsayılan şubesi boşalır (yeni fatura şubesiz gelir)",
+    say: (id) => sql`select count(*)::int as n from suppliers where default_branch_id = ${id}`,
+    uygula: (id) => sql`update suppliers set default_branch_id = null where default_branch_id = ${id}`,
+  },
+  {
+    tablo: "users",
+    sutun: "branch_id",
+    hedef: "branches",
+    islem: "bosalt",
+    neden: "personel hesabı silinmez: şubesiz ve pasif olur, oturumu düşer; yöneticinin şubesi boşalır, oturumu sürer; müdür hesabı engel (şubesiz müdür olmaz)",
+    say: (id) => sql`select count(*)::int as n from users where branch_id = ${id} and role <> 'manager'`,
+    uygula: (id) =>
+      sql`update users set branch_id = null, active = case when role = 'staff' then false else active end, session_version = case when role = 'staff' then session_version + 1 else session_version end where branch_id = ${id} and role <> 'manager'`,
+    engel: {
+      say: (id) => sql`select count(*)::int as n from users where branch_id = ${id} and role = 'manager'`,
+      metin: (n) => `${n} müdür hesabı bu şubeye bağlı: Kullanıcılar'da başka şubeye bağlayın ya da rolünü değiştirin`,
+    },
+  },
+  {
+    tablo: "notification_recipients",
+    sutun: "branch_ids",
+    hedef: "branches",
+    islem: "bosalt",
+    neden: "alıcının şube listesinden çıkar; liste boşalırsa alıcı pasif olur (boş liste bütün şubeler demek: kapsam genişlemez)",
+    say: (id) => sql`select count(*)::int as n from notification_recipients where ${id} = any(branch_ids)`,
+    uygula: (id) =>
+      sql`update notification_recipients set branch_ids = array_remove(branch_ids, ${id}), active = active and cardinality(array_remove(branch_ids, ${id})) > 0 where ${id} = any(branch_ids)`,
+  },
+  {
+    tablo: "assistant_ops",
+    sutun: "branch",
+    hedef: "branches",
+    islem: "bosalt",
+    neden: "asistanın yaptığı işler geçmişte kalır, şubesi boşalır (geri alma kopyası da: şubesiz geri alma başka şubeye yazardı); onay bekleyen işlem silinir",
+    silinen: {
+      say: (id) => sql`select count(*)::int as n from assistant_ops where branch = ${id} and status = 'pending'`,
+      uygula: (id) => sql`delete from assistant_ops where branch = ${id} and status = 'pending'`,
+    },
+    say: (id) => sql`select count(*)::int as n from assistant_ops where branch = ${id} and status <> 'pending'`,
+    uygula: (id) => sql`update assistant_ops set branch = null, undo = null where branch = ${id}`,
+  },
+  veritabaniBosaltir("activity_log", "branch_id", "branches", "işlem geçmişi kalır, şubesi boşalır (ON DELETE SET NULL)", (id) => sql`select count(*)::int as n from activity_log where branch_id = ${id}`),
+  veritabaniBosaltir("notification_log", "branch_id", "branches", "gönderim günlüğü kalır, şubesi boşalır (ON DELETE SET NULL)", (id) => sql`select count(*)::int as n from notification_log where branch_id = ${id}`),
+  {
+    tablo: "parasut_product_links",
+    sutun: "product_key",
+    hedef: "branches",
+    islem: "sil",
+    metin: true,
+    neden: "şubenin Paraşüt hesabının ürün eşlemeleri (p:<hesap>:…): aynı kimlikle başka firma bağlanırsa yanlış hammaddeye gider",
+    say: (id) => sql`select count(*)::int as n from parasut_product_links where starts_with(product_key, ${`p:${accountNs(id)}`})`,
+    uygula: (id) => sql`delete from parasut_product_links where starts_with(product_key, ${`p:${accountNs(id)}`})`,
+  },
+  caprazEngel("expense_entries", "cash_out_id", "cash_outs", (n) => `Başka şubenin ya da işletme genelinin ${n} harcaması bu şubenin kasadan çıkanına bağlı: harcamayı kasadan çıkandan ayırın`),
+  caprazEngel("asilpos_day_ends", "report_id", "cash_reports", (n) => `Başka şubenin ${n} AsilPOS gün sonu bu şubenin kasa raporuna bağlı`),
+];
+
+/**
+ * Silinen tablolardan DIŞARI giden yabancı anahtarların hedefleri (kalan kayıtlar), gerekçesiyle: satır silinince hedefin
+ * rakamı ya da durumu değişiyorsa kural ayrıca engel taşır. Yeni hedef bir karar ister
+ * (tests/sube-kalici-silme-db.test.ts)
+ */
+export const DISARIYA_BAGLAR: Readonly<Record<string, string>> = {
+  expense_categories: "işletmenin gider kategorileri: harcama silinir, kategori kalır",
+  ingredients: "işletmenin hammaddeleri: şubenin sayımı, girişi ve zayisi silinir, hammadde ve alış fiyatı kalır",
+  invoices: "başka şubenin ya da işletme genelinin faturası: şubenin mal girişindeki bağı ve stoğa kabulü silinir, fatura değişmez",
+  photos: "fotoğrafın kendisi kalır (rapor, harcama ve belge bağı silinir): dosya temizliği ayrı iş",
+  products: "işletmenin ürünleri: şubenin satış satırı, zayisi ve fiyat önerisi silinir, ürün kalır",
+  sale_items: "işletmenin menüsü: şubenin bağı ve fiyatı silinir, kalem kalır",
+  supplier_entries: "borca bağlı harcama silinirse borcun gideri hiçbir ayda görünmez: expense_entries kuralında engel",
+  users: "kaydı yazan hesap kalır",
+};
+
+/** Kalıcı silmenin önizlemesi: engeller (varsa silme yapılmaz), silinecek ve boşaltılacak satırlar tablo tablo */
+export interface KaliciSilmeOnizleme {
+  engeller: { metin: string; sayi: number }[];
+  silinecek: { tablo: string; sayi: number }[];
+  bosaltilacak: { tablo: string; sayi: number }[];
+}
+
+type Okuyucu = Pick<DB, "execute">;
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/** Önizlemede ve işlem geçmişinde şubenin durum kayıtları (src/server/sube-durumu.ts) */
+const DURUM_TABLOSU = "integration_state";
+
+const sayi = async (db: Okuyucu, q: SQL) => Number(((await db.execute(q)) as unknown as { n: number }[])[0]?.n ?? 0);
+
+/**
+ * Engeller: şubenin kaydı olan kapanmış aylar (Silinenler'deyken kapanan ay da: ay açılmadan kaydı silinmez) ve sıfırdan
+ * büyük sayılı her engelin metni. Kapalı aylar çağırandan, silmede dönem kilidi altında (closedMonthsLocked)
+ */
+export async function kaliciSilmeEngelleri(db: Okuyucu, id: string, kapaliAylar: readonly string[]): Promise<{ metin: string; sayi: number }[]> {
+  const out: { metin: string; sayi: number }[] = [];
+  const aylar = await subeninKapaliAylari(db, id, kapaliAylar);
+  if (aylar.length) out.push({ metin: KAPALI_AY_ENGELI(aylar, "kalici-silme"), sayi: aylar.length });
+  for (const k of KALICI_SILME_KURALLARI) {
+    if (!k.engel) continue;
+    const n = await sayi(db, k.engel.say(id));
+    if (n > 0) out.push({ metin: k.engel.metin(n), sayi: n });
+  }
+  return out;
+}
+
+/** Tablo başına toplam (aynı tablonun birden çok kuralı toplanır), sıfırlar düşer, çoktan aza */
+function topla(rows: { tablo: string; sayi: number }[]) {
+  const m = new Map<string, number>();
+  for (const r of rows) if (r.sayi > 0) m.set(r.tablo, (m.get(r.tablo) ?? 0) + r.sayi);
+  return [...m].map(([tablo, n]) => ({ tablo, sayi: n })).sort((a, b) => b.sayi - a.sayi || a.tablo.localeCompare(b.tablo));
+}
+
+/** Şubesi sütunda değil konuda ve yükte duran istekler (src/server/staff-requests/branch.ts): kural dizisinde değil, burada */
+const ISTEK_TABLOSU = "staff_requests";
+
+export async function kaliciSilmeOnizleme(db: DB | Tx, id: string, kapaliAylar: readonly string[]): Promise<KaliciSilmeOnizleme> {
+  const sil: { tablo: string; sayi: number }[] = [];
+  const bos: { tablo: string; sayi: number }[] = [];
+  for (const k of KALICI_SILME_KURALLARI) {
+    if (k.silinen) sil.push({ tablo: k.tablo, sayi: await sayi(db, k.silinen.say(id)) });
+    if (!k.say || k.islem === "engel") continue;
+    (k.islem === "sil" ? sil : bos).push({ tablo: k.tablo, sayi: await sayi(db, k.say(id)) });
+  }
+  sil.push({ tablo: DURUM_TABLOSU, sayi: await subeDurumuSayisi(db, id) });
+  sil.push({ tablo: ISTEK_TABLOSU, sayi: (await subeninIstekleri(db, id)).length });
+  return { engeller: await kaliciSilmeEngelleri(db, id, kapaliAylar), silinecek: topla(sil), bosaltilacak: topla(bos) };
+}
+
+/**
+ * Kuralları sırayla uygular (çağıran işlemin içinde, şube satırı kilitliyken ve engeller sıfırken), en sonda şube satırını
+ * siler. Kaydı olmayan şubenin hemen silinmesi de buradan geçer (deleteBranch): sayılmayan satırları (ayar sürümü, bildirim
+ * alıcısının listesi, kasa durumu) aynı kimlikle açılan şube devralmasın. Dönen: tablo başına silinen ve boşaltılan satır
+ * sayısı (işlem geçmişine yazılır); `belgeler`: silinen kişilerin belge dosyaları, çağıran işlemden sonra depodan siler
+ * (dropStaffDocFiles)
+ */
+export async function kaliciSilmeUygula(tx: Tx, id: string): Promise<{ silinen: { tablo: string; sayi: number }[]; bosaltilan: { tablo: string; sayi: number }[]; belgeler: string[] }> {
+  const sil: { tablo: string; sayi: number }[] = [];
+  const bos: { tablo: string; sayi: number }[] = [];
+  const calistir = async (q: SQL) => Number(((await tx.execute(q)) as unknown as { count?: number }).count ?? 0);
+  // Durum kayıtlarının sayısı hesap bırakılmadan önce (bırakma Paraşüt anahtarlarını siler)
+  const durum = await subeDurumuSayisi(tx, id);
+  // Önce: şubenin Paraşüt eşitlemesi sürüyorsa burada durur
+  await parasutHesabiniBirak(tx, id);
+  // İsteğin şubesi kasa raporundan, zayiden ve kasadan çıkandan da okunur: onlar silinmeden
+  const istekler = await subeninIstekleri(tx, id);
+  await releaseHeld(tx, istekler.filter((x) => x.bekleyen).flatMap((x) => x.photoIds));
+  if (istekler.length) await tx.delete(s.staffRequests).where(inArray(s.staffRequests.id, istekler.map((x) => x.id)));
+  sil.push({ tablo: ISTEK_TABLOSU, sayi: istekler.length });
+  const belgeler = await staffDocKeys(tx, (await tx.select({ id: s.staff.id }).from(s.staff).where(eq(s.staff.branchId, id))).map((x) => x.id));
+  for (const k of KALICI_SILME_KURALLARI) {
+    if (k.silinen) sil.push({ tablo: k.tablo, sayi: await calistir(k.silinen.uygula(id)) });
+    if (k.uygula) (k.islem === "sil" ? sil : bos).push({ tablo: k.tablo, sayi: await calistir(k.uygula(id)) });
+  }
+  // En sonda: işletme geneli kayıtların satırı (satış kapsamı, yok sayılan faturalar) öbür şubelerin yazımını bekletmesin
+  await subeDurumunuSil(tx, id);
+  sil.push({ tablo: DURUM_TABLOSU, sayi: durum });
+  await tx.execute(sql`delete from branches where id = ${id}`);
+  return { silinen: topla(sil), bosaltilan: topla(bos), belgeler };
+}

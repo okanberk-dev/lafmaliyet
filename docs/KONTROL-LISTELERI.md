@@ -275,7 +275,8 @@ Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme).
 - **Kapalı işaretli gün** (kafe kapalı işareti, Kasa raporu; kapalı gün işletmenindir, bütün şubeler): o gün hiç açılmamış
   listeler için e-posta gitmez; o gün açılmış (kaydı olan) liste yine hatırlatılır (`remindableLists`; zilin dünkü
   listeler kuralı, 21 Kasım denetimi #25).
-- **Yedek tetikleyici:** Vercel Hobby'de cron günde bir kez çalıştığı için bildirim saatlerindeki çağrı GitHub Actions'tan gelir
+- **Yedek tetikleyici:** bildirim saatlerindeki çağrı GitHub Actions'tan gelir (Hobby döneminde Vercel cron'u günde bir kez
+  çalışabildiği için böyle kuruldu; Pro'da dakikalık cron açık ama taşınmadı, Actions barındırmadan bağımsız kalır)
   (`.github/workflows/kontrol-hatirlatma.yml`, `7,37 7,11,15,19 * * *` UTC). Depoda **`CRON_SECRET` sırrı** (Vercel'deki
   `CRON_SECRET`'ın aynısı) gerekir; yoksa iş hata yazıp kırmızı biter. Elle denemek için Actions › Kontrol
   listesi hatırlatmaları › Run workflow.

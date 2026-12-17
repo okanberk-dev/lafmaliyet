@@ -46,7 +46,7 @@ const PENDING_TTL_MS = 10 * 60 * 1000;
  * Onay bekleyen bağlantının kaydı ("Aynı vergi numarası mı?", hesap başına): varsayılan hesapta `parasut.connect.onay`,
  * öbürlerinde `parasut.connect.onay:<hesap>` (yedeğe girmez, önek parasut.connect)
  */
-const HELD_BASE = "parasut.connect.onay";
+export const HELD_BASE = "parasut.connect.onay";
 const heldKey = (account: string) => parasutKey(HELD_BASE, account);
 
 interface Pending {

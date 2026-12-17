@@ -23,7 +23,7 @@ import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { twoFactorRequiredFor } from "@/lib/admin-security";
-import { ASIL_YONETICI } from "@/lib/asil-yonetici";
+import { ASIL_EPOSTA_SABIT, ASIL_YONETICI } from "@/lib/asil-yonetici";
 import { ROLES, type Role } from "@/lib/constants";
 import type { AssignableRole } from "@/lib/roles";
 import { passwordProblem } from "@/lib/password-rules";
@@ -485,8 +485,22 @@ function YoneticiPenceresi({
           <Field label="Ad" htmlFor="yk-ad">
             <Input id="yk-ad" value={ad} maxLength={80} autoComplete="off" onChange={(e) => setAd(e.target.value)} />
           </Field>
-          <Field label="Giriş e-postası" htmlFor="yk-eposta" hint="E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister.">
-            <Input id="yk-eposta" type="email" inputMode="email" autoComplete="off" value={eposta} onChange={(e) => setEposta(e.target.value)} />
+          {/* Asıl yöneticinin adresi kilitli (yetki adrese bağlı; sunucu da reddeder): nedeni ve nasıl değiştiği altında */}
+          <Field
+            label="Giriş e-postası"
+            htmlFor="yk-eposta"
+            hint={u.anaAdmin ? ASIL_EPOSTA_SABIT : "E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister."}
+          >
+            <Input
+              id="yk-eposta"
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              value={eposta}
+              readOnly={Boolean(u.anaAdmin)}
+              onChange={(e) => setEposta(e.target.value)}
+              className={u.anaAdmin ? "bg-panel text-ink-mute" : undefined}
+            />
           </Field>
           <Button type="submit" variant="secondary" disabled={!adEpostaDegisti || bekliyor} className="max-sm:w-full">
             Kaydet

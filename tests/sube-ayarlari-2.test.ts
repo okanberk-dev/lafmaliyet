@@ -218,7 +218,8 @@ test("kaynak: AsilPOS'un imzalı uçları anahtarı şube ayarından okur (panel
   }
   const branch = read("src/server/asilpos/branch.ts");
   // Ortamdaki anahtar yalnız eski kurulumun şubesinin, o şubenin saklanan anahtarı yokken
-  assert.match(branch, /if \(!raw\.has\(LEGACY_POS_BRANCH_ID\) && env0\) raw\.set\(LEGACY_POS_BRANCH_ID, \{ value: env0, source: "ortam" \}\);/);
+  // Ortamdaki anahtar eski şubeye yalnız o şube Silinenler'de değilse düşer (docs/SUBE.md › Silme ve Silinenler)
+  assert.match(branch, /if \(!raw\.has\(LEGACY_POS_BRANCH_ID\) && env0 && !silinen\.some\(\(b\) => b\.id === LEGACY_POS_BRANCH_ID\)\) raw\.set\(LEGACY_POS_BRANCH_ID, \{ value: env0, source: "ortam" \}\);/);
   // Eylem: yalnız asıl yönetici (28 Kasım 2026; docs/ROLLER.md › Asıl yönetici), yalnız AsilPOS'un şubesinde, sitenin
   // anahtarı reddedilir; anahtar işlem geçmişine yazılmaz
   const action = read("src/server/actions/branch-settings.ts");

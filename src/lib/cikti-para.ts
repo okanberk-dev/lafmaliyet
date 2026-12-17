@@ -157,6 +157,7 @@ export const CIKTI_PARA_SINIFI = {
   "bildirim:src/server/asilpos/kurulum.ts": parasiz("AsilPOS kurulum e-postası", "bildirim"),
   "bildirim:src/server/auth/kilit-uyarisi.ts": parasiz("hesap kilidi e-postası", "bildirim", "Hesabın kilitlendiği yer ve saat; tutar yok"),
   "bildirim:src/server/auth/new-device.ts": parasiz("yeni cihaz e-postası", "bildirim"),
+  "bildirim:src/server/auth/parola-kurtarma.ts": parasiz("parola kurtarma kodu kullanıldı e-postası", "bildirim", "Parolanın değiştiği saat ve kalan kod sayısı; tutar yok"),
   "bildirim:src/server/jobs/alerts.ts": parasiz("günlük işlerin uyarısı", "bildirim"),
   "bildirim:src/server/karaoke/reminders.ts": para("karaoke hatırlatması", "bildirim", "Yalnız karaoke özelliği olan şubede (Tuzla); perakende tipte karaoke yok (KP-10)"),
   "bildirim:src/server/karaoke/staff-mail.ts": parasiz("karaoke personel e-postası", "bildirim"),

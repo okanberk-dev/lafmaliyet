@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
-import { ALL_BRANCHES, costBranchFormDefault, tillBranches, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
+import { ALL_BRANCHES, costBranchFormDefault, silinenAdi, tillBranches, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
 import { fixedReminderDrifts, reminderDriftText } from "@/lib/cash-plan";
 import { branchesClosed, emailKey, foreignBranchNote } from "@/lib/notify-recipients";
@@ -122,7 +122,7 @@ async function RemindersContent() {
       tip={kapsamSubeTipi(scope.scope, scope.branches)}
       scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} hidden={sharedHidden} />}
       branches={{
-        options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: b.name })),
+        options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: silinenAdi(b) })),
         // Yeni ödeme seçili fiziksel şubenin; "Tümü" ya da online kanalda tek etkin fiziksel şube varsa o, birden çoksa
         // şube sorulur ("" ), işletme geneli yalnız açıkça seçilince (şube ayrımı 1)
         defaultId: costBranchFormDefault(scope.scope, allBranches.filter((b) => b.kind === "fiziksel")),

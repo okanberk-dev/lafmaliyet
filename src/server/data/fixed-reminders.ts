@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, eq } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope, yabanciParaSubeIdleri } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, tumuDisindakiSubeIdleri } from "@/lib/branches";
 import { activeFromRange } from "@/lib/calc/engine";
 import { paidFixedRatesOf } from "@/lib/cash-plan";
 import { paraKutugu, sharedShownFor } from "@/server/branch-scope";
@@ -54,7 +54,7 @@ export async function loadFixedForReminders(db: DB, currentMonth: string, scope:
       .from(s.expenseCategories)
       .where(and(eq(s.expenseCategories.monthly, true), eq(s.expenseCategories.active, true))),
   ]);
-  const yabanci = new Set(yabanciParaSubeIdleri(kutuk));
+  const yabanci = new Set(tumuDisindakiSubeIdleri(kutuk));
   return {
     // Hatırlatıcılarla ada göre eşlenen kalemler (fixedReminderDrifts): hatırlatıcı Türk lirası, yabancı para birimli şubenin
     // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya karşılaştırılmaz)

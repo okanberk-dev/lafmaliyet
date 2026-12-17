@@ -71,11 +71,20 @@ export function lockedMessage(until: Date) {
 }
 
 /**
+ * Hayalet kilidin bir denemesi (kayıtsız, pasif ya da asıl olmayan adres). Girişin ve konsolun parola kurtarmasının
+ * (src/server/actions/yonetim-parola.ts) ORTAK sayacı: gerçek hesapta iki uç aynı veritabanı kilidine saydığı için öteki
+ * adreslerde de aynı bellek kilidi (yoksa "5 kurtarma + 1 giriş" gerçek hesapla öteki adresin yanıtını ayırırdı)
+ */
+export function hayaletDenemesi(email: string) {
+  return ghostLock.attempt(email);
+}
+
+/**
  * Kayıtsız ya da pasif hesap: parola yine bir özetle denenir, kilit bellekte tutulur (kayıtlı hesapla aynı kural).
  * `undoIp`: kilitliyken deneme değerlendirilmedi, IP'nin payı geri verilir
  */
 export async function ghostAttempt(email: string, password: string): Promise<{ error: string; undoIp: boolean }> {
-  const r = ghostLock.attempt(email);
+  const r = hayaletDenemesi(email);
   if (!r.ok) return { error: lockedMessage(r.until), undoIp: true };
   await verifyPassword(password, await (ghostHash ??= hashPassword("yok")));
   return { error: r.locked ? lockedMessage(r.locked) : WRONG, undoIp: false };

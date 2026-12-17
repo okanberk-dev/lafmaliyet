@@ -3,11 +3,16 @@
 import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 
-import { rememberDevice, requireYonetim, startYonetimSession } from "@/server/auth/dal";
+import { isAnaAdmin, yalnizAsilYonetici } from "@/lib/asil-yonetici";
+import { rememberDevice, requireYonetim, startYonetimSession, type CurrentUser } from "@/server/auth/dal";
 import { ikiAdimiKapat, ikiAdimKurulumuBaslat, ikiAdimKurulumundanVazgec, ikiAdimKurulumunuOnayla, kurtarmaKodlariniYenile } from "@/server/auth/iki-adim";
+import { parolayiDegistir, type PasswordState } from "@/server/auth/parola-degistir";
+import { parolaKodlariUret, parolaKoduListesi, parolaKoduOzeti } from "@/server/auth/parola-kurtarma-kodu";
+import { requirePassword } from "@/server/auth/step-up";
 import { getDb, schema as s } from "@/server/db";
 
-import { attempt } from "./util";
+import { logActivity } from "./log";
+import { attempt, UserError } from "./util";
 
 /*
  * Yönetim konsolu › Yöneticiler › İki adımlı doğrulama kartı (docs/planlar/yonetim-konsolu.md › Güvenlik): asıl
@@ -75,5 +80,49 @@ export async function konsolKurtarmaKodlari(password: string) {
     const r = await kurtarmaKodlariniYenile(me, password);
     refresh();
     return r;
+  });
+}
+
+// ---------------------------------------------------------------- Kendi parolası ve parola kurtarma kodları
+
+/**
+ * Konsolun kapısı ve asıl yönetici şartı: requireYonetim zaten yalnız asıl yöneticiyi geçirir; LADMIN_ANA_ADMIN arada
+ * değişirse de bu iş açılmasın diye ayrıca bakılır
+ */
+async function asilYonetici(): Promise<CurrentUser> {
+  const me = await requireYonetim();
+  if (!isAnaAdmin(me)) throw new UserError(yalnizAsilYonetici("hesapDuzenleme"));
+  return me;
+}
+
+/**
+ * Konsol › Yöneticiler › Parolamı değiştir: panelin Hesabım'ıyla aynı gövde (src/server/auth/parola-degistir.ts; mevcut
+ * parola Hesabım'ın onay payıyla). Başarıda bu tarayıcının konsol oturumu yenilenir; panel ve öteki cihazlardaki
+ * oturumlar kapanır, bekleyen bağlantıların süresi biter
+ */
+export async function konsolParolaDegistir(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
+  const me = await requireYonetim();
+  if (!isAnaAdmin(me)) return { error: yalnizAsilYonetici("hesapDuzenleme") };
+  const r = await parolayiDegistir(me, formData, konsolOturumunuYenile, "Yönetim konsolu");
+  if (r.ok) refresh();
+  return r;
+}
+
+/**
+ * Konsol › Yöneticiler › Parola kurtarma kodları: mevcut parolayla onaylanır (Hesabım'ın payı), sekiz yeni kod bir kez
+ * döner; eskilerin hepsi geçersiz olur. Saklanan yalnız kişiye özel tuzlu özet (src/server/auth/parola-kurtarma-kodu.ts).
+ * İşlem geçmişine yazılır, kod yazılmaz. Oturumlar kapanmaz (parola değişmedi)
+ */
+export async function konsolParolaKodlariniOlustur(password: string) {
+  return attempt(async () => {
+    const me = await asilYonetici();
+    const u = await requirePassword(me, password, "Yönetim konsolu", "parola kurtarma kodları");
+    const codes = parolaKodlariUret();
+    const hashes = await Promise.all(codes.map((c) => parolaKoduOzeti(me.id, c)));
+    await getDb().update(s.users).set({ passwordRecoveryCodes: hashes }).where(eq(s.users.id, me.id));
+    const once = parolaKoduListesi(u.passwordRecoveryCodes).length;
+    await logActivity(me, once ? "Parola kurtarma kodları yenilendi" : "Parola kurtarma kodları oluşturuldu", `${me.email} · ${codes.length} kod${once ? ` (önceki ${once} kod geçersiz)` : ""}`);
+    refresh();
+    return { codes, email: me.email };
   });
 }

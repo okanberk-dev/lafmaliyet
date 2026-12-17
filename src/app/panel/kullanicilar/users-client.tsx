@@ -24,6 +24,7 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
 import { twoFactorRequiredFor, twoFactorResetTextFor } from "@/lib/admin-security";
 import { ASIL_EPOSTA_SABIT, ASIL_YONETICI, YONETICI_KONSOLDA, YONETICI_ROLU_KAPALI } from "@/lib/asil-yonetici";
+import { seciliKalanlar } from "@/lib/branches";
 import { ROLE_ORDER, ROLES, type Role } from "@/lib/constants";
 import { num } from "@/lib/format";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
@@ -50,7 +51,10 @@ export interface UserBranchOption {
    * şubesiz kalamaz, "Bütün şubeler"e girmez. Yalnız öyleyse gelir; kafede alan bugünkü gibi
    */
   subesizKalamaz?: true;
+  /** Silinenler'deki şube (docs/SUBE.md › Silme ve Silinenler): yalnız ona bağlı kalmış hesabın bugünkü değeri olarak görünür */
+  silinen?: true;
 }
+
 
 /** Şube seçenekleri pencerelere bağlamla iner (UsersEditor sağlar) */
 const BranchesContext = createContext<readonly UserBranchOption[]>([]);
@@ -67,7 +71,10 @@ function useBranchName(id: string | null): string | null {
  * kasa raporu, kontrol listeleri o şubenin. Yönetici için gösterilmez; tek şube açıkken de gösterilmez.
  */
 function UserBranchField({ id, value, onChange, required = false }: { id: string; value: string; onChange: (v: string) => void; required?: boolean }) {
-  const branches = useContext(BranchesContext);
+  const hepsi = useContext(BranchesContext);
+  // Silinenler'deki şube yalnız hesabın pencere açıldığındaki şubesiyse seçenekte (başka hesaba seçilemez)
+  const [bugunku] = useState(value);
+  const branches = seciliKalanlar(hepsi, bugunku);
   // Mağaza ya da yurt dışı şubesi varsa (KP-56): tek şubede de gösterilir, ipucu şubesiz kuralını söyler
   const magaza = branches.some((b) => b.subesizKalamaz);
   // Müdürde şube zorunlu (docs/ROLLER.md): tek şube açıkken de gösterilir, "Bütün şubeler" yok

@@ -214,8 +214,11 @@ export interface TakvimGirdisi {
   /** Kaç gün ileri (bugün dahil) */
   gun: number;
   sirketTipi: SirketTipi | null;
-  /** KDV-2 satırları gösterilsin (son aylarda tevkifatlı alış ya da yurt dışı hizmet var) */
-  kdv2: boolean;
+  /**
+   * KDV-2'si olan dönemler ("YYYY-MM"): tevkifatlı alış ya da doğrudan yurt dışına ödenen hizmet olan aylar
+   * (src/lib/vergi/kartlar.ts kdv2Aylari). Takvimde yalnız bu ayların KDV-2 satırı çıkar
+   */
+  kdv2Aylari: readonly string[];
   kurallar: VergiKurallari;
   hatirlaticilar: readonly Pick<ReminderRow, "kind" | "title" | "dueDate" | "repeat" | "active">[];
   /** Kartlardan bilinen tutarlar: satırın anahtarı → 100 ₺'ye yuvarlanmış tutar */
@@ -223,20 +226,21 @@ export interface TakvimGirdisi {
 }
 
 /**
- * Önümüzdeki `gun` günün vergi satırları, yasal son güne göre sıralı: KDV-1, KDV-2 (tevkifat ya da yurt dışı hizmet
- * varsa), muhtasar ve prim hizmet; şirket tipi seçiliyse geçici vergi ve yıllık vergi (şahısta gelir vergisi beyanı ve iki
- * taksit, kurumda kurumlar vergisi). SGK prim ödemesinin günü doğrulanamadığı için takvimde yer almaz (maaş kartı söyler)
+ * Önümüzdeki `gun` günün vergi satırları, yasal son güne göre sıralı: KDV-1, KDV-2 (yalnız `kdv2Aylari`'ndaki dönemler:
+ * tevkifat ya da yurt dışı hizmet olan aylar), muhtasar ve prim hizmet; şirket tipi seçiliyse geçici vergi ve yıllık vergi
+ * (şahısta gelir vergisi beyanı ve iki taksit, kurumda kurumlar vergisi). SGK prim ödemesinin günü doğrulanamadığı için takvimde yer almaz (maaş kartı söyler)
  */
 export function vergiTakvimi(g: TakvimGirdisi): TakvimSatiri[] {
   const son = addDays(g.today, g.gun - 1);
   const { gunler } = g.kurallar;
   const aday: { tur: TakvimTuru; key: string; baslik: string; donem: string; nominal: string }[] = [];
   const buAy = g.today.slice(0, 7);
+  const kdv2 = new Set(g.kdv2Aylari);
   // Aylık beyannameler: geçen aydan önceki aydan (bugün gecikmemiş olanlar) ufkun ayına
   for (let m = shiftMonth(buAy, -2); m <= son.slice(0, 7); m = shiftMonth(m, 1)) {
     const donem = monthTitleTR(m);
     aday.push({ tur: "kdv1", key: `kdv1:${m}`, baslik: "KDV beyanı ve ödemesi", donem, nominal: aylikGun(m, gunler.kdv1.deger) });
-    if (g.kdv2) aday.push({ tur: "kdv2", key: `kdv2:${m}`, baslik: "KDV-2 beyanı ve ödemesi", donem, nominal: aylikGun(m, gunler.kdv2.deger) });
+    if (kdv2.has(m)) aday.push({ tur: "kdv2", key: `kdv2:${m}`, baslik: "KDV-2 beyanı ve ödemesi", donem, nominal: aylikGun(m, gunler.kdv2.deger) });
     aday.push({ tur: "muhtasar", key: `muhtasar:${m}`, baslik: "Muhtasar ve prim hizmet beyannamesi", donem, nominal: aylikGun(m, gunler.muhtasar.deger) });
   }
   if (g.sirketTipi) {

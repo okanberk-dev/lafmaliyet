@@ -64,6 +64,7 @@ const durumOku = cache(async () => {
     personel: sube.personel,
     yoneticiler: yonetici.yoneticiler,
     benim: yonetici.benim,
+    eposta: yonetici.emailConfigured,
     uzaktan: uzaktan.ok ? { ok: true, kurulumlar: uzaktan.liste.kurulumlar, enYeni: uzaktan.liste.enYeni } : uzaktan,
   });
 });

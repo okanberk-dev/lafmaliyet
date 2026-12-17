@@ -21,7 +21,7 @@ export function IkiAdimKarti({ acik, kalanKod, hesabim }: { acik: boolean; kalan
     <Card id="iki-adim" className="scroll-mt-24">
       <TwoFactorCard enabled={acik} recoveryLeft={kalanKod} konsol oturumNotu={OTURUM_NOTU} />
       <CardFooter className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] text-ink-mute">Parolanız ve oturumlarınız Asil yönetim paneli › Hesabım&apos;da.</span>
+        <span className="text-[13px] text-ink-mute">Oturumlarınız Asil yönetim paneli › Hesabım&apos;da.</span>
         <a href={hesabim} className={buttonClass("ghost", "sm", "max-sm:w-full")}>
           Hesabım <ExternalLink className="size-3.5" aria-hidden />
         </a>

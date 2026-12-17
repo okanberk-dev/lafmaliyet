@@ -14,8 +14,8 @@ yapıcıları), `text.ts` (metinler); e-posta `src/server/notify/weekly-template
 
 ## 1. Ne zaman, kime
 
-- **Pazartesi 08:00–09:00** (İstanbul), sabah işinin içinde (`/api/cron/gunluk`; Vercel Hobby'de günlük iş, yeni iş
-  eklenmedi). Sabah e-postasından sonra, kuyruktaki öteki adımlarla (hatırlatıcı bildirimi, karaoke, menü, online satış,
+- **Pazartesi 08:00–09:00** (İstanbul), sabah işinin içinde (`/api/cron/gunluk`; ayrı bir cron eklenmedi, haftalık özet sabah
+  işinin bir adımı). Sabah e-postasından sonra, kuyruktaki öteki adımlarla (hatırlatıcı bildirimi, karaoke, menü, online satış,
   fotoğraf temizliği…) aynı anda çalışır.
 - Pazartesi gönderilemezse (süre yetmedi, Resend reddetti, iş çalışmadı) **salı**, sonra **çarşamba** yeniden denenir;
   perşembeden sonra o haftanın özeti atlanır.

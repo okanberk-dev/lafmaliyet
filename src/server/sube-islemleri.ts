@@ -36,8 +36,15 @@ export interface SubeIslemVerisi {
   kasa: KasaDurumu | null;
   /** Son CANLI_GUN günde kasadan gün sonu geldi (canlı şube, bugün Marina): yıkıcı işlemlerde belirgin uyarı */
   canli: boolean;
-  /** Silinemiyorsa nedeni (deleteBranch'in kuralı: sabit kayıt, verisi olan şube, ayarı başka şubece kullanılan şube) */
+  /**
+   * Silinemiyorsa nedeni (deleteBranch'in kuralı: sabit kayıt, ayarı başka şubece kullanılan şube). Kaydı olan şube silinemez
+   * değildir: Silinenler'e taşınır (`kayit` > 0; src/lib/sube-silme.ts silmeYolu)
+   */
   silinemez: string | null;
+  /** Şubeye yazılmış kayıt sayısı (branchUsageCount): 0 ise hemen silinir, değilse Silinenler'e taşınır */
+  kayit: number;
+  /** Silinenler'deki şubeyi taşıyan (asıl yöneticinin o anki adı); silinmemiş şubede yok */
+  silen?: string | null;
   /** Kasa anahtarı kartı: kasası AsilPOS olan ya da AsilPOS kurulumu yapılmış şubede; yoksa null */
   asilpos: AsilposBranchData | null;
   /** Kasası artık AsilPOS olmayan şubede kalan, panelde saklı eski anahtar (yalnız silinir) */
@@ -64,8 +71,14 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
   const branch = rows.find((b) => b.id === id);
   if (!branch) return null;
   const sahip = branch.ownership === "franchise" ? await sahipBilgisi(db, id) : null;
-  const silinemez = branchDeleteError(branch, await branchUsageCount(db, id)) ?? (await branchSettingsCloseError(db, branch, BRANCH_SETTING_GROUPS));
-  if (branch.kind !== "fiziksel") return { branch, rows, kasa: null, canli: false, silinemez, asilpos: null, eskiAnahtar: false, gecis: null, sahip };
+  const kayit = await branchUsageCount(db, id);
+  // Silinenler'deki şubenin sayfası yalnız Silinenler durumunu gösterir (geri al; kalıcı silme): kasa ve ayar okunmaz
+  if (branch.deletedAt) {
+    const [row] = await db.select({ by: s.branches.deletedBy }).from(s.branches).where(eq(s.branches.id, id)).limit(1);
+    return { branch, rows, kasa: null, canli: false, silinemez: null, kayit, silen: row?.by ?? null, asilpos: null, eskiAnahtar: false, gecis: null, sahip };
+  }
+  const silinemez = branchDeleteError(branch, 0) ?? (await branchSettingsCloseError(db, branch, BRANCH_SETTING_GROUPS));
+  if (branch.kind !== "fiziksel") return { branch, rows, kasa: null, canli: false, silinemez, kayit, asilpos: null, eskiAnahtar: false, gecis: null, sahip };
 
   const [{ ids: tillIds }, [installed], setting, kasa, serbest] = await Promise.all([
     loadPosTillIds(db, now.getTime(), true),
@@ -113,6 +126,7 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
     kasa,
     canli: serbest[id]?.canli ?? false,
     silinemez,
+    kayit,
     asilpos,
     eskiAnahtar: !asilposHere && stored !== "none",
     gecis,

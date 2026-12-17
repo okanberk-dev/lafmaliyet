@@ -7,16 +7,18 @@ import type { AdayHesap } from "@/app/yonetim/(konsol)/yoneticiler/yoneticiler-c
 import { adminTwoFactorRequired } from "@/lib/admin-security";
 import { isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { dateTimeTR } from "@/lib/format";
+import { parolaKoduListesi } from "@/server/auth/parola-kurtarma-kodu";
 import { isPendingInvite, MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
-import { isEmailConfigured } from "@/server/notify/resend";
+import { hasEmailFromEnv, isEmailConfigured } from "@/server/notify/resend";
 
 /*
  * Yönetim konsolu › Yöneticiler'in verisi (docs/ROLLER.md › Yönetici hesapları; sayfa
  * src/app/yonetim/(konsol)/yoneticiler/page.tsx). Satırlar ladmin › Kullanıcılar'ın satırıyla aynı biçimde (UserRow):
  * aynı "Giriş bilgileri" penceresi, aynı onay metinleri. Parola özeti, iki adımlı anahtarı ve kurtarma kodlarının
- * özetleri istemciye gitmez; kalan kurtarma kodu yalnız sayı olarak. "Giriş bilgileri"ndeki panel adresi sunucunun
+ * özetleri istemciye gitmez; kalan kurtarma kodu ve parola kurtarma kodu yalnız sayı olarak; e-posta anahtarı ve gönderen
+ * yalnız var / yok. "Giriş bilgileri"ndeki panel adresi sunucunun
  * döndürdüğü APP_URL'dir (konsol bağlantıyı kendi adresinden kurmaz).
  */
 
@@ -26,9 +28,11 @@ export interface YoneticiVerisi {
   adaylar: AdayHesap[];
   /** Müdürün (zorunlu) ve personelin (isteğe bağlı) bağlanabileceği şubeler: etkin fiziksel şubeler */
   subeler: { id: string; name: string }[];
-  /** Asıl yöneticinin kendi hesabı: iki adımlı açık mı, açıksa kalan kurtarma kodu */
-  benim: { ikiAdim: boolean; kalanKod: number };
+  /** Asıl yöneticinin kendi hesabı: iki adımlı açık mı, açıksa kalan kurtarma kodu; kalan parola kurtarma kodu */
+  benim: { ikiAdim: boolean; kalanKod: number; parolaKodu: number };
   emailConfigured: boolean;
+  /** EMAIL_FROM ortamda tanımlı mı (değeri değil) */
+  emailFromSet: boolean;
   twoFactorRequired: boolean;
 }
 
@@ -50,6 +54,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
         lockedUntil: u.lockedUntil,
         passwordHash: u.passwordHash,
         recoveryCodes: u.recoveryCodes,
+        passwordRecoveryCodes: u.passwordRecoveryCodes,
       })
       .from(u)
       .orderBy(asc(u.name), asc(u.id)),
@@ -90,8 +95,13 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
     yoneticiler,
     adaylar,
     subeler: branches.filter((b) => b.kind === "fiziksel" && b.active).map((b) => ({ id: b.id, name: b.name })),
-    benim: { ikiAdim: Boolean(self?.totpEnabled), kalanKod: self?.totpEnabled ? (self.recoveryCodes?.length ?? 0) : 0 },
+    benim: {
+      ikiAdim: Boolean(self?.totpEnabled),
+      kalanKod: self?.totpEnabled ? (self.recoveryCodes?.length ?? 0) : 0,
+      parolaKodu: parolaKoduListesi(self?.passwordRecoveryCodes).length,
+    },
     emailConfigured: isEmailConfigured(),
+    emailFromSet: hasEmailFromEnv(),
     twoFactorRequired: adminTwoFactorRequired(),
   };
 }

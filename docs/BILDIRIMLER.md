@@ -169,7 +169,7 @@ yazar). Kasa e-postaları (iki şubenin de) Kasa › Rapor alıcıları'ndan, ha
 
 ### Sabah e-postasında ödemeler, faturalar ve kontrol listeleri
 
-Her sabah 08:00–09:00 arasında (Vercel Cron, `/api/cron/gunluk`; Hobby planında saat esnek) tek bir **sabah
+Her sabah 08:00–09:00 arasında (Vercel Cron, `/api/cron/gunluk`, 05:00 UTC; Pro planında dakikasında çalışır) tek bir **sabah
 e-postası**, bildirim adreslerine gider. İçinde:
 
 - zamanı gelen ödemeler (aşağıdaki aşamalarla);
@@ -460,7 +460,7 @@ karaoke / menü / online satış eşitlemeleri, pazartesi otomatik yedek, verita
 sonucu ve hatasıyla; 90 gün tutulur). Ekran: **Ayarlar › Günlük işler** (`/panel/ayarlar#isler`): iki işin son
 çalışması, rozeti (Çalıştı, Atlandı, Sürüyor, Bekleniyor, Çalışmadı, Hata, Yarıda kesildi, Kısmen), adımları ve hatası.
 
-Pencere sonundan 30 dakika sonra (Hobby planında saat esnek) o günün çalışması aranır (`src/lib/job-health.ts`):
+Pencere sonundan 30 dakika sonra (pencere Hobby döneminden kaldı; Pro'da iş pencerenin ilk dakikasında başlar) o günün çalışması aranır (`src/lib/job-health.ts`):
 
 | Durum | Zil (Sistem) | Genel bakış | E-posta |
 |-------|--------------|-------------|---------|

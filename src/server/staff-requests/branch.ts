@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, inArray, isNull, notInArray, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, requestInScope } from "@/lib/branches";
 import { cashSubjectBranch } from "@/lib/cash-requests";
@@ -175,4 +175,15 @@ export async function reviewBranchRefusal(db: Reader, me: { role: string; branch
   if (!row) return null;
   const branch = (await requestBranches(db, [row])).get(row.id) ?? null;
   return branch === me.branchId ? null : OTHER_BRANCH_REVIEW;
+}
+
+/**
+ * Şubenin bütün personel istekleri (her durumda; şubenin kuralı requestBranches): kalıcı silme siler, dışa aktarma yazar.
+ * Karaoke sayacının isteği şubenin değil: karaoke kayıtları şubeyle silinmez, şubesi yalnız bugünkü ayardan okunur
+ */
+export async function subeninIstekleri(db: Reader, id: string): Promise<{ id: number; bekleyen: boolean; photoIds: number[] }[]> {
+  const r = s.staffRequests;
+  const rows = await db.select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload, status: r.status, photoIds: r.photoIds }).from(r).where(ne(r.kind, "karaoke-sil")).orderBy(asc(r.id));
+  const subeler = await requestBranches(db, rows);
+  return rows.filter((x) => subeler.get(x.id) === id).map((x) => ({ id: x.id, bekleyen: x.status === "pending", photoIds: x.photoIds }));
 }

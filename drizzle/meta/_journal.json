@@ -974,6 +974,20 @@
       "when": 1797494964431,
       "tag": "0138_pos_satir_perakende_urunu",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1797523869432,
+      "tag": "0139_sube_silinenler",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1797524052352,
+      "tag": "0140_asil_parola_kurtarma",
+      "breakpoints": true
     }
   ]
 }

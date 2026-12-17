@@ -104,8 +104,10 @@ canlıya uygulamıştı. Sonucu: yeni sütun isteyen bir PR'ın önizlemesi o s�
 canlı veri korunur. Önizlemelere ayrı veritabanı vermek için Vercel › Storage › Neon'da önizleme dalları açılır ve
 Preview ortamına `MIGRATE_ON_PREVIEW=1` eklenir; o zaman her önizleme kendi dalına migration uygular.
 
-**`claude/**` dallarında önizleme yok (26 Eki 2026).** Vercel Hobby planı ekip başına 24 saatte en çok 100 dağıtım
-açar (`api-deployments-free-per-day`); 26 Ekim akşamı bu sınır doldu ve canlı dağıtımlar da reddedildi. Bu yüzden
+**`claude/**` dallarında önizleme yok (26 Eki 2026).** O gün plan Hobby'ydi: ekip başına 24 saatte en çok 100 dağıtım
+(`api-deployments-free-per-day`); 26 Ekim akşamı bu sınır doldu ve canlı dağıtımlar da reddedildi. Pro'da sınır günde
+6000, saatte 450 dağıtım (Vercel › Limits, 17 Ara 2026'da okundu); kural yine de durur: her push bir derleme dakikası
+harcar ve gereksiz önizleme CI'ı yeniden koşturur. Bu yüzden
 `vercel.json` `git.deploymentEnabled` ile `claude/**` dallarına önizleme açılmaz; yalnız `main` (canlı) dağıtılır.
 Bu dallardaki değişiklik yerelde `npm run build` ile derlenir. Bir dalda önizleme gerekirse dal `claude/` dışında bir
 adla açılır (ör. `onizleme/<konu>`); `vercel.json`'daki satır **çıkarılmaz**: dal birleşince kural main'den de
@@ -133,7 +135,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `ADMIN_PASSWORD` | İlk yönetici parolası (en az 8 karakter; ilk girişten sonra **Hesabım** sayfasından değiştirin) |
 | `ADMIN_NAME` | Görünecek ad (ör. Okan) |
 | `CRON_SECRET` | Günlük işlerin anahtarı (Paraşüt eşitlemesi + sabah e-postası): `openssl rand -hex 32`. Yoksa iki iş de çalışmaz; Paraşüt ekranı "CRON_SECRET eksik", zil ve Genel bakış "Günlük işler kapalı" der. Aynı değer GitHub deposuna da **Actions sırrı** olarak girilir (Settings › Secrets and variables › Actions › `CRON_SECRET`): saatlik kontrol listesi hatırlatmalarını o tetikler ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6) |
-| `RESEND_API_KEY` | (isteğe bağlı) E-posta gönderimi: sabah e-postası, davet ve parola sıfırlama. Ayrıntı [BILDIRIMLER.md](BILDIRIMLER.md) |
+| `RESEND_API_KEY` | (isteğe bağlı) E-posta gönderimi: sabah e-postası, davet ve parola sıfırlama. Nasıl açılır: aşağıda **E-posta gönderimini açmak**; ayrıntı [BILDIRIMLER.md](BILDIRIMLER.md) |
 | `EMAIL_FROM` | (isteğe bağlı) Gönderen, ör. `L'Affogato Panel <bildirim@laffogato.net>`; panelden de değiştirilir |
 | `APP_URL` | (isteğe bağlı) E-posta ve davet bağlantılarındaki adres; yoksa `https://ladmin.laffogato.net` |
 | `KARAOKE_SYNC_SECRET` | (isteğe bağlı) laffogato.net ile karaoke **ve menü** bağlantısı: `openssl rand -base64 48`; **sitedeki değerle aynı** olmalı. Yoksa bağlantı kapalı: hızlı sayaç çalışır, ürünler yalnız panelde. Ayrıntı [KARAOKE.md](KARAOKE.md), [SITE-MENU.md](SITE-MENU.md) (bağlı ürünün fiyatı ve Satışta / Tükendi durumu iki yerde aynı) |
@@ -161,6 +163,33 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 
 `DATABASE_URL` / `DATABASE_URL_UNPOOLED` Neon entegrasyonundan gelir. Paraşüt değişkenleri (`PARASUT_*`; istemci
 bilgileri ve firma numarası panelden de girilebilir) için [PARASUT.md](PARASUT.md) § 1.
+
+### E-posta gönderimini açmak
+
+`RESEND_API_KEY` yoksa panel e-posta gönderemez. Durum Yönetim konsolu › Yöneticiler › **E-posta gönderimi** kartında
+görünür (yalnız açık / kapalı ve `EMAIL_FROM` tanımlı mı; değerler hiçbir ekrana yazılmaz; metin
+`src/lib/eposta-durumu.ts`). Kapalıyken kart ve Genel durum söyler; şunlar çalışmaz:
+
+- "Parolamı unuttum" ile e-postayla parola sıfırlama bağlantısı
+- Giriş bilgilerini, davet ve sıfırlama bağlantısını e-postayla gönderme (kopyala ve WhatsApp çalışır)
+- Yeni cihazdan giriş, hesap kilidi ve parola kurtarma kodu kullanıldı uyarıları
+- Sabah e-postası ve haftalık özet
+- Kasa raporu ve gün sonu e-postaları
+- Ödeme, kontrol listesi ve karaoke hatırlatma e-postaları
+- Kasa kurulum bağlantısını e-postayla gönderme
+- Vardiya, kasa açılışı ve Claude bağlantısı e-posta bildirimleri
+
+Açmak için (sahibin adımları; ajan anahtar girmez, Vercel'e girmez):
+
+1. Resend hesabına girin (resend.com; laffogato.net sitesinin kullandığı hesap varsa o, yoksa yeni hesap açın).
+2. Resend › Domains: laffogato.net "Verified" değilse Add Domain ile ekleyin; verilen DNS kayıtlarını alan adının DNS yönetimine girin ve doğrulanmasını bekleyin.
+3. Resend › API Keys › Create API Key: yalnız gönderme izniyle bir anahtar oluşturun ve kopyalayın (bir kez gösterilir).
+4. Vercel › proje › Settings › Environment Variables: Production için RESEND_API_KEY (anahtar) ve EMAIL_FROM (ör. L'Affogato Panel <bildirim@laffogato.net>) ekleyin.
+5. Vercel › Deployments › son Production yayını › ⋯ › Redeploy: değişkenler yeniden yayından sonra geçerli olur.
+6. Yönetim konsolu › Yöneticiler › E-posta gönderimi "Açık" der; giriş sayfasındaki "Parolamı unuttum" ile kendinize bir sıfırlama e-postası göndererek deneyin.
+
+Kopyala ve WhatsApp düğmeleri, zil ve telefon bildirimleri e-postasız da çalışır. E-posta kapalıyken asıl yönetici
+parolasını konsolun "Parolamı unuttum" sayfasında parola kurtarma koduyla yeniler (aşağıda **Asıl yönetici kilitlenirse**).
 
 İki günlük iş `vercel.json`'da tanımlı (Vercel Cron, Türkiye saatiyle): `/api/cron/parasut` 07:00–08:00 arasında
 Paraşüt'ü eşitler, `/api/cron/gunluk` 08:00–09:00 arasında sabah e-postasını gönderir (eski kasa föy çekimi 29 Kasım 2026'da
@@ -431,8 +460,9 @@ durur. `Permissions-Policy` bu işle değişmedi.
 - **Fatura belgesi yükleme** (`POST /api/faturalar/<id>/belge`) yalnız panelin kendi sayfasından gelen isteği kabul
   eder (Origin = Host).
 - **Giriş sayfası › Parolamı unuttum:** e-posta istenir, yanıt her durumda aynıdır ("kayıtlıysa bağlantı
-  gönderildi"). Resend kuruluysa 2 saatlik sıfırlama bağlantısı gider; kurulu değilse kişiye yöneticisine
-  başvurması söylenir. Sınırlar: aynı IP'den 15 dakikada 10, aynı e-postaya saatte 3 istek, kişi başına saatte en
+  gönderildi"). Resend kuruluysa 2 saatlik sıfırlama bağlantısı gider. Kurulu değilse form gösterilmez, iki yol
+  söylenir: asıl yönetici Yönetim konsolunun "Parolamı unuttum" sayfasında (`/yonetim/parola`) parola kurtarma koduyla
+  yeniler; öteki hesaplara yöneticisi Kullanıcılar › Giriş bağlantısı ile tek kullanımlık bağlantı iletir. Sınırlar: aynı IP'den 15 dakikada 10, aynı e-postaya saatte 3 istek, kişi başına saatte en
   fazla 3 bağlantı.
 - **/davet** sayfası herkese açıktır (oturum gerektirmez, oturum açmaz): ad ve e-postayı gösterir, yeni parola +
   tekrarı (parola kuralıyla) ister, kaydedince bağlantıyı kullanılmış sayar, kişinin açık oturumlarını kapatır ve
@@ -455,7 +485,9 @@ durur. `Permissions-Policy` bu işle değişmedi.
   kodun bir kez çalıştığını söyler. **Oturumlar › Diğer cihazlardaki oturumları kapat** (parolayla): kasa
   bilgisayarında ya da kaybolan telefonda açık kalan oturumları parolayı değiştirmeden kapatır. Hesabım'daki parola
   onayları kişi başına 15 dakikada 5 hatayla sınırlıdır (Kullanıcılar'daki yönetici onaylarıyla aynı pay;
-  `src/server/auth/step-up.ts`); hatalar işlem geçmişine yazılır.
+  `src/server/auth/step-up.ts`); hatalar işlem geçmişine yazılır. Asıl yönetici parolasını Yönetim konsolu ›
+  Yöneticiler › Hesabınız › **Parolamı değiştir**'den de değiştirebilir (aynı kural ve gövde; konsol oturumu yenilenir,
+  panel ve öteki cihazlardaki oturumlar kapanır).
 - **Yönetici ve müdür hesaplarında zorunlu iki adımlı doğrulama: varsayılan kapalı** (Dalga 2, 26 Kasım
   2026; sahibin isteği "Yönetici hesaplarında iki adımlı doğrulama zorunlu olsun; yeni cihazdan girişte uyarı"; aynı gün
   sahip zorunlulukla panele giremedi ve "2FA isteğe bağlı olsun" dedi, PR #154). İki adımlı herkeste isteğe bağlıdır
@@ -506,39 +538,93 @@ durur. `Permissions-Policy` bu işle değişmedi.
 
 ### Asıl yönetici kilitlenirse
 
-Yönetici hesaplarını yalnız asıl yönetici yönettiği için onun hesabını başka bir yönetici açamaz, iki adımlısını
-sıfırlayamaz. Sırayla:
+Yönetici hesaplarını yalnız asıl yönetici yönettiği için onun hesabını başka bir yönetici açamaz, parolasını
+sıfırlayamaz, iki adımlısını kapatamaz. Sırayla:
 
 1. **Bekleyin ya da bilinen tarayıcıdan girin.** 5 hatalı denemede hesap kilitlenir ve süre dolunca kendiliğinden
    açılır; asıl yöneticide süre art arda büyür (15 dakika, 1 saat, 6 saat; kilit e-postası ve giriş sayfası kalan
    süreyi söyler). Daha önce girilmiş tarayıcı bu kilide takılmaz (onun kendi 10 deneme hakkı vardır) ve oradan
-   başarılı giriş kilidi kaldırır; mümkünse o tarayıcıdan deneyin. Beklemek istemezseniz 2. adım da kilidi kaldırır.
-2. **Parolamı unuttum.** Parola unutulduysa giriş sayfasındaki "Parolamı unuttum" asıl yöneticinin adresine 2 saatlik
-   sıfırlama bağlantısı gönderir (Resend kurulu olmalı). Bağlantıyla yeni parola belirlenir, açık oturumlar kapanır.
-3. **Kurtarma kodları.** İki adımlı açıksa ve telefon yoksa girişte "Telefonum yanımda değil" ile sekiz kurtarma
-   kodundan biri girilir (her kod bir kez). Girince Hesabım'dan iki adımlıyı kapatıp yeni telefonla yeniden kurun ya da
-   yeni kodlar alın.
-4. **En son: kurtarma betiği** (yalnız yazılımcı, komut satırından; `scripts/asil-yonetici-kurtar.ts`). Telefon ve
+   başarılı giriş kilidi kaldırır; mümkünse o tarayıcıdan deneyin. Beklemek istemezseniz e-postayla sıfırlama (3. adım)
+   kilidi kaldırır; parola kurtarma kodu (2. adım) kilit sürerken yalnız bilinen tarayıcıdan denenebilir (hatalı
+   denemeler aynı kilide sayılır), başarılı olunca kilidi kaldırır.
+2. **Parola kurtarma kodu** (e-posta gönderimi kapalıyken de çalışır). Yönetim konsolunun giriş sayfasındaki
+   "Parolamı unuttum" (`/yonetim/parola`): e-posta, sekiz parola kurtarma kodundan biri, iki adımlı açıksa uygulamanın
+   6 haneli kodu (ya da iki adımlı kurtarma kodlarından biri), yeni parola iki kez. Başarıda kod düşer (her kod bir
+   kez), parola yazılır, hesap kilidi kalkar, panelde ve konsolda açık bütün oturumlar kapanır, işlem geçmişine
+   "Parola kurtarma koduyla yenilendi" yazılır, e-posta açıksa hesabın adresine bildirim gider; sayfa konsol girişine
+   "Parolanız yenilendi, giriş yapın" ile döner.
+   - Kodlar önceden Yönetim konsolu › Yöneticiler › **Parola kurtarma kodları**'ndan oluşturulur (mevcut parolayla;
+     kalan sayı kartta, kod yoksa Genel durum söyler). Kodlar bir kez gösterilir: kopyalayın, indirin ya da yazdırın,
+     güvenli bir yerde saklayın. Yenileyince eskilerin hepsi geçersiz olur.
+   - Parola kurtarma kodu iki adımlı kurtarma kodunun yerine geçmez, iki adımlının kurtarma kodu da parola kodunun
+     yerine geçmez (ayrı tuzla, ayrı alanda: `users.password_recovery_codes`). İki adımlı açıksa telefon ya da iki
+     adımlı kurtarma kodu yine gerekir: kodu çalınan biri tek başına parolayı değiştiremez.
+   - Yalnız asıl yöneticinin etkin hesabında çalışır; başka her adreste, yanlış kodda ya da eksik iki adımlı kodda
+     sayfa aynı tek sözü söyler (hesabın var olup olmadığı, neyin yanlış olduğu sızmaz). Sınırlar: aynı IP'den 15
+     dakikada 10 deneme; hatalı denemeler girişle aynı hesap kilidine sayılır (5 hatada kilit, asıl yöneticide 15
+     dakika, 1 saat, 6 saat; bilinen tarayıcının kendi payı). Her hatalı deneme işlem geçmişine yazılır.
+   - Kod `src/server/actions/yonetim-parola.ts`, `src/server/auth/parola-kurtarma.ts`; testi
+     `tests/parola-kurtarma-db.test.ts`.
+3. **E-postayla sıfırlama** (Resend kurulu olmalı: yukarıda **E-posta gönderimini açmak**). Panelin giriş sayfasındaki
+   "Parolamı unuttum" asıl yöneticinin adresine 2 saatlik sıfırlama bağlantısı gönderir (konsolun "Parolamı unuttum"
+   sayfası e-posta açıkken buraya da yol verir). Bağlantıyla yeni parola belirlenir, açık oturumlar kapanır.
+4. **İki adımlı kurtarma kodları.** İki adımlı açıksa ve telefon yoksa girişte "Telefonum yanımda değil" ile sekiz
+   kurtarma kodundan biri girilir (her kod bir kez). Girince Hesabım'dan iki adımlıyı kapatıp yeni telefonla yeniden
+   kurun ya da yeni kodlar alın.
+5. **En son: kurtarma betiği** (yalnız yazılımcı, komut satırından; `scripts/asil-yonetici-kurtar.ts`). Telefon ve
    kurtarma kodları birlikte kaybolduysa (ya da hesap başka nedenle açılamıyorsa) asıl yöneticinin adresindeki hesabın
    iki adımlısını sıfırlar (anahtar ve kurtarma kodları silinir), hesap ve cihaz kilitlerini açar, oturum sürümünü
    artırır (panelde ve Yönetim konsolunda açık bütün oturumlar kapanır) ve işlem geçmişine "Asıl yönetici hesabı
-   kurtarıldı (komut satırı)" yazar. **Parolaya dokunmaz**: parola 2. adımdaki gibi "Parolamı unuttum" ile sıfırlanır.
-   Hesap yoksa ya da yönetici değilse açık bir iletiyle durur, hiçbir şey yazmaz; hesap pasifse etkinleştirmez (söyler).
+   kurtarıldı (komut satırı)" yazar. **Parolaya dokunmaz**: parola 2. ya da 3. adımla, ikisi de olmuyorsa
+   `--sifirlama-baglantisi` ile yenilenir. Hesap yoksa ya da yönetici değilse açık bir iletiyle durur, hiçbir şey
+   yazmaz; hesap pasifse etkinleştirmez (söyler).
 
    ```bash
    # Önce kuru çalışma: ne yapılacağını yazar, veritabanına dokunmaz
    DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts
    # Doğruysa uygula
    DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --uygula
+   # Parola kurtarma kodu yok ve e-posta kapalıysa: 2 saatlik tek kullanımlık sıfırlama bağlantısı (yalnız terminale)
+   DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --sifirlama-baglantisi --uygula
    ```
 
    - Adres `LADMIN_ANA_ADMIN`'dir (yoksa `info@nextgenlab.com.tr`); canlıda tanımlıysa aynı değeri komut satırında da
      verin (`LADMIN_ANA_ADMIN=… DATABASE_URL=… npx tsx …`). Betik `.env.local`'ı okumaz; hedef yalnız komut satırından.
    - Ekrana yalnız hedefin sunucu ve veritabanı adı, hesabın adı ve adresi yazılır; parola, anahtar ve kod yazılmaz.
-   - Sonra: "Parolamı unuttum" ile yeni parola, giriş, Hesabım › İki adımlı doğrulama'yı yeniden kurun ve kurtarma
-     kodlarını saklayın.
+   - `--sifirlama-baglantisi`: kuru çalışmada bağlantı üretilmez. `--uygula` ile panelin "Parolamı unuttum"
+     bağlantısıyla aynı türde 2 saatlik, tek kullanımlık bağlantı üretir (önceki bağlantıların süresi biter), bağlantıyı
+     **yalnız terminale** yazar (günlüğe ve işlem geçmişine yazılmaz; işlem geçmişine yalnız "Parola sıfırlama
+     bağlantısı oluşturuldu (komut satırı)"). Bağlantıyı yalnız asıl yönetici açsın; kimseyle paylaşmayın. Adres
+     `APP_URL`'den (yoksa `https://ladmin.laffogato.net`). Pasif hesapta durur. İki adımlıya dokunmaz.
+   - Sonra: yeni parola, giriş, Hesabım › İki adımlı doğrulama'yı yeniden kurun ve kurtarma kodlarını saklayın;
+     Yönetim konsolu › Yöneticiler'den yeni parola kurtarma kodları oluşturun.
    - `ADMIN_2FA_OPTIONAL=1` bunun yerine geçmez: iki adımlısı açık hesabın girişindeki kod adımını kaldırmaz.
-   - Betiğin testi `tests/asil-yonetici-kurtar-db.test.ts` (kuru çalışma yazmaz, `--uygula` yazar, yanlış hesapta durur).
+   - Betiğin testi `tests/asil-yonetici-kurtar-db.test.ts` (kuru çalışma yazmaz, `--uygula` yazar, yanlış hesapta durur,
+     bağlantı ve e-posta seçenekleri).
+
+### Asıl yöneticinin e-postasını değiştirmek
+
+Asıl yönetici yetkisi `LADMIN_ANA_ADMIN`'deki adrese bağlıdır; bu yüzden asıl yöneticinin e-postası panelden
+(Hesabım) ya da konsoldan (Yöneticiler) değişmez, alan kilitli görünür ve nedenini söyler. Değiştirmek iki adımdır
+(yalnız yazılımcı ve sahip):
+
+1. **Hesabın adresi, komut satırından** (önce kuru çalışma; yeni adres başka bir hesapta kayıtlıysa durur):
+
+   ```bash
+   LADMIN_ANA_ADMIN='<bugünkü adres>' DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --eposta yeni@ornek.com
+   LADMIN_ANA_ADMIN='<bugünkü adres>' DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --eposta yeni@ornek.com --uygula
+   ```
+
+   Adres değişir, bekleyen davet ve sıfırlama bağlantılarının süresi biter, açık bütün oturumlar kapanır, işlem
+   geçmişine "Asıl yöneticinin e-postası değiştirildi (komut satırı)" yazılır. Parola, iki adımlı ve kurtarma kodları
+   aynı kalır.
+2. **Vercel › proje › Settings › Environment Variables:** Production `LADMIN_ANA_ADMIN` = yeni adres, sonra
+   Deployments › son Production yayını › Redeploy. Yeni adresle girin.
+
+**Arada geçen sürede asıl yönetici işleri kapalıdır:** hesabın adresi değişip `LADMIN_ANA_ADMIN` henüz eski adresi
+gösterirken hesap asıl yönetici sayılmaz (Yönetim konsolu açılmaz, yönetici hesapları yönetilemez, parola kurtarma
+kodu çalışmaz). İki adımı art arda, birkaç dakikada yapın. Geri almak aynı yol: betiği `LADMIN_ANA_ADMIN`'in o anki
+değeriyle eski adrese çalıştırın.
 
 **QR menü.** Müşterinin tam menüsü `https://laffogato.net/menu`'dedir: alerjenler (Gıda Etiketleme Yönetmeliği) ve
 fiyat listesinin tarihi (Fiyat Etiketi Yönetmeliği) oradadır, panelin menüsünde yoktur. Yeni QR basılacaksa
@@ -739,29 +825,32 @@ DATABASE_URL="<neon bağlantı adresi>" npm run db:reset -- --onay=<sunucu adı>
 
 Ekip Vercel'in ücretli **Pro** planında (5 Aralık 2026'da Vercel'in faturalama kaydından okundu; 26 Ekim 2026 denetiminde
 (E-67) plan Hobby'ydi; Hobby kişisel ve ticari olmayan kullanım içindir, bu sorun Pro ile kalktı; sahibe soru 10 böylece
-yanıtlandı, `docs/planlar/KALAN-ISLER.md`). Aşağıdaki sınırlar Hobby döneminde yazıldı ve panel
-bunlara göre kuruldu; Pro'da hangisinin gevşediği tek tek doğrulanmadı. Panelin davranışı plana bağlı değil: sınır
-gevşese de aynı çalışır.
+yanıtlandı, `docs/planlar/KALAN-ISLER.md`). Panel Hobby döneminin sınırlarına göre kuruldu; Pro'daki değerler
+17 Aralık 2026'da Vercel'in belgelerinden (Limits, Runtime Logs, Cron Jobs, Drains, Instant Rollback) okundu ve aşağıya
+yazıldı. Panelin davranışı plana bağlı değil: sınır gevşese de aynı çalışır.
 
-- **Çalışma günlüğü bir saat.** Vercel › Logs (sunucunun `console.error` / `console.warn` satırları dahil) Hobby'de
-  yalnız son bir saati tutuyordu (Vercel "Hobby retains 1 hour" diyordu; Pro'daki süre doğrulanmadı). "Dün akşam kasa raporu
-  kaydedilmedi" gibi bir sorunun satırı ertesi gün olmayabilir: sorun bildirilince günlüğe hemen bakın. Uzun ömürlü olanlar:
+- **Çalışma günlüğü bir gün.** Vercel › Logs (sunucunun `console.error` / `console.warn` satırları dahil) Pro'da son bir
+  günü tutar (Hobby'de bir saatti; Observability Plus ile 30 gün, açık değil). "Dün akşam kasa raporu kaydedilmedi" gibi
+  bir sorunun satırı ertesi gün akşama kalmayabilir: sorun bildirilince günlüğe hemen bakın. Uzun ömürlü olanlar:
   - Vercel › Observability'deki hata kümeleri (son 7 gün; aynı hatanın sayısı, ilk ve son görülüşü, yolu);
   - panelin kendi kayıtları: **Ayarlar › Hata kaydı** (sunucu, işlem, tarayıcı hataları ve CSP raporları, 30 gün;
     [HATA-KAYDI.md](HATA-KAYDI.md)), Ayarlar › Günlük işler (her cron çalışması ve adımları), işlem geçmişi, Paraşüt
     eşitleme geçmişi, AsilPOS ve site bağlantılarının durumu.
-- **Log drain kurulu değil.** Günlükleri dışarıya (bir günlük servisine) akıtmak Hobby'de yoktu; Pro'da açılabilir, kurulmadı.
+- **Log drain kurulu değil.** Günlükleri dışarıya (bir günlük servisine) akıtmak Hobby'de yoktu; Pro'da açılabilir (ücretli),
+  kurulmadı.
 - **Hata kancası var (27 Kasım 2026).** `src/instrumentation.ts` (Next'in `onRequestError` kancası), `attempt()`'in
   beklenmeyen hataları, tarayıcı hataları (`/api/hata`) ve CSP raporları panelin veritabanına (`error_log`) yazılır:
   kişisel veri taşımayan satır (hatanın adı, temizlenmiş iletisi, yığının ilk satırları, Next'in hata kodu, yol; istek
   gövdesi, çerez, başlık ve sorgu dizgesi yok), aynı hata tek satırda sayısıyla, 30 gün. Sunucudaki hata yöneticilere
   günde en çok bir e-posta gönderir. Log drain kurulmadıkça günlüklerin tek kalıcı kaydı budur ([HATA-KAYDI.md](HATA-KAYDI.md)).
-- **Cron günde bir ve saat esnek.** Hobby'de her cron günde en çok bir kez ve planlanan saatin içinde herhangi bir
-  dakikada çalışır: `/api/cron/parasut` 07:00–08:00, `/api/cron/gunluk` 08:00–09:00 (Türkiye; § 4). Panel buna göre
-  yazıldı: "çalışmadı" uyarısı pencerenin sonundan 30 dakika sonra (`src/lib/job-health.ts` › `GRACE_MIN`), sabah işi
+- **Cron dakikasında.** Pro'da cron dakikada bir kez çalışabilir ve planlanan dakikada başlar (Hobby'de günde bir kez ve
+  planlanan saatin herhangi bir dakikasında). Panelin işleri günde bir kez kaldı: `/api/cron/parasut` 07:30,
+  `/api/cron/gunluk` 08:00 (Türkiye; § 4). Pencereler Hobby'ye göre yazıldı ve zararsız olduğu için kaldı:
+  "çalışmadı" uyarısı pencerenin sonundan 30 dakika sonra (`src/lib/job-health.ts` › `GRACE_MIN`), sabah işi
   kendi zaman bütçesiyle (`src/server/jobs/capped.ts`).
-- **Günde en çok 100 dağıtım** (§ 3) ve **geri alma yalnız bir önceki canlı sürüme** (Instant Rollback Hobby'de
-  hemen önceki Production dağıtımına döner; daha eskisi için düzeltme ileri yayınlanır, § 7).
+- **Günde en çok 6000 dağıtım** (saatte 450; Hobby'de günde 100'dü, § 3) ve **geri alma daha önce canlıda olmuş herhangi bir
+  dağıtıma** (Instant Rollback Pro'da canlı alana bağlanmış her dağıtıma döner, silinmemişse; Hobby'de yalnız hemen
+  öncekine dönerdi, § 7).
 
 ## 9. Taşıma paketi ve anahtarlar (L8, 4 Aralık 2026)
 
@@ -829,7 +918,7 @@ Kullanılmayan, Vercel'de durabilir: eski `MODPOS_*` (§ 4) ve Neon entegrasyonu
 
 | İş | Bugün | Saat (Türkiye) | Taşınırken |
 | --- | --- | --- | --- |
-| Paraşüt eşitlemesi `GET /api/cron/parasut` | Vercel Cron (`vercel.json`, `30 4 * * *` UTC) | 07:00–08:00 (Hobby esnek) | Herhangi bir zamanlayıcı (crontab, systemd timer): `Authorization: Bearer <CRON_SECRET>` başlığıyla çağırır |
+| Paraşüt eşitlemesi `GET /api/cron/parasut` | Vercel Cron (`vercel.json`, `30 4 * * *` UTC) | 07:30 (Pro'da dakikasında) | Herhangi bir zamanlayıcı (crontab, systemd timer): `Authorization: Bearer <CRON_SECRET>` başlığıyla çağırır |
 | Sabah işi ve e-postası `GET /api/cron/gunluk` | Vercel Cron (`0 5 * * *` UTC) | 08:00–09:00 | Aynı; iş en çok 60 sn sürer (`maxDuration`) |
 | Kontrol listesi hatırlatması `GET /api/cron/kontrol` | GitHub Actions (`.github/workflows/kontrol-hatirlatma.yml`, `7,37 7,11,15,19 * * *` UTC; GitHub gizlisi `CRON_SECRET`, değişken `PANEL_URL`) | 10:07, 14:07, 18:07, 22:07 (+ :37 ikinci deneme) | Barındırmadan bağımsız; yalnız `PANEL_URL` yeni adrese çevrilir |
 

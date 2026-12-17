@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 
 import { ASILPOS_GROUP } from "@/lib/branch-settings/groups";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifySignature } from "@/lib/karaoke/signature";
@@ -57,14 +57,19 @@ interface KeyRead {
 
 /** Veritabanından: her şubenin saklanan anahtarı, eski kurulumun şubesine ortamdaki; aynı olanlar kullanılmaz */
 async function readKeys(db: Reader, env: Env): Promise<KeyRead> {
-  const settings = await resolveForTills(ASILPOS_GROUP, db, { closed: true });
+  // Kapalı şubenin kurulu kasası gün göndermeyi sürdürür; Silinenler'deki şubenin anahtarı hiçbir istekte geçmez
+  // (resolveForTills onu kapalılarla da okumaz; eski kurulumun ortamdaki anahtarı da o şube silinmişse kimseye verilmez)
+  const [settings, silinen] = await Promise.all([
+    resolveForTills(ASILPOS_GROUP, db, { closed: true }),
+    db.select({ id: s.branches.id }).from(s.branches).where(isNotNull(s.branches.deletedAt)),
+  ]);
   const raw = new Map<string, { value: string; source: "panel" | "ortam" }>();
   for (const [id, r] of settings) {
     const v = r.value.secret?.trim();
     if (v) raw.set(id, { value: v, source: "panel" });
   }
   const env0 = envSyncSecret(env)?.trim();
-  if (!raw.has(LEGACY_POS_BRANCH_ID) && env0) raw.set(LEGACY_POS_BRANCH_ID, { value: env0, source: "ortam" });
+  if (!raw.has(LEGACY_POS_BRANCH_ID) && env0 && !silinen.some((b) => b.id === LEGACY_POS_BRANCH_ID)) raw.set(LEGACY_POS_BRANCH_ID, { value: env0, source: "ortam" });
   const count = new Map<string, number>();
   for (const { value } of raw.values()) count.set(value, (count.get(value) ?? 0) + 1);
   const info = new Map<string, PosKeyInfo>();

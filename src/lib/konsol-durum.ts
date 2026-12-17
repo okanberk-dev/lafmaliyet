@@ -13,10 +13,12 @@ import type { IlkPersonelDurumu } from "./asilpos/kasa-acilis";
 import type { KasaDurumu } from "./asilpos/kasa-durumu";
 import {
   KONSOL_ASILPOS_GECIS_YOLU,
+  KONSOL_EPOSTA_YOLU,
   KONSOL_IKI_ADIM_YOLU,
   KONSOL_KASA_GUNCELLE_YOLU,
   KONSOL_KASA_TASI_YOLU,
   KONSOL_LISANS_YOLU,
+  KONSOL_PAROLA_KODLARI_YOLU,
   KONSOL_SUBE_KAPAT_YOLU,
   KONSOL_SUBELER_YOLU,
   KONSOL_YENI_SUBE_YOLU,
@@ -43,7 +45,10 @@ export interface GenelDurumGirdisi {
   personel: Readonly<Record<string, IlkPersonelDurumu>>;
   /** Yönetici hesapları (yoneticiHesaplariVerisi) */
   yoneticiler: readonly { id: number; name: string; active: boolean; twoFactor: boolean; anaAdmin?: boolean }[];
-  benim: { ikiAdim: boolean; kalanKod: number };
+  /** `parolaKodu`: kalan parola kurtarma kodu (verilmezse madde yok) */
+  benim: { ikiAdim: boolean; kalanKod: number; parolaKodu?: number };
+  /** E-posta gönderimi açık mı (RESEND_API_KEY; verilmezse madde yok) */
+  eposta?: boolean;
   /** AsilPOS Uzaktan'ın kasa listesi (kasaListesi); ulaşılamazsa nedeni */
   uzaktan: { ok: true; kurulumlar: readonly KasaKurulumu[]; enYeni: KasaListesi["enYeni"] } | { ok: false; error: string };
 }
@@ -57,7 +62,9 @@ export type DikkatTuru =
   | "sube-kurulum-bekliyor"
   | "iki-adim-ben"
   | "iki-adim-yonetici"
-  | "kurtarma-kodu";
+  | "kurtarma-kodu"
+  | "parola-kodu"
+  | "eposta-kapali";
 
 export type DikkatTonu = "bad" | "warn" | "info";
 
@@ -218,6 +225,28 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
       metin: "Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler'deki iki adımlı kartından yeni kodlar alın.",
       href: KONSOL_IKI_ADIM_YOLU,
       eylem: "Yeni kod al",
+    });
+  }
+
+  // Parola kurtarma kodu yoksa asıl yönetici parolasını unutunca e-postasız yenileyemez
+  if (g.benim.parolaKodu === 0) {
+    dikkat.push({
+      tur: "parola-kodu",
+      ton: "warn",
+      baslik: "Parola kurtarma kodunuz yok",
+      metin: "Parolanızı unutursanız bu kodlarla yenilersiniz. Yöneticiler'deki Parola kurtarma kodları kartından oluşturup güvenli bir yerde saklayın.",
+      href: KONSOL_PAROLA_KODLARI_YOLU,
+      eylem: "Kod oluştur",
+    });
+  }
+  if (g.eposta === false) {
+    dikkat.push({
+      tur: "eposta-kapali",
+      ton: "info",
+      baslik: "E-posta gönderimi kapalı",
+      metin: "Parola sıfırlama e-postası, güvenlik uyarıları, sabah e-postası ve raporlar gitmiyor. Yöneticiler'deki E-posta gönderimi kartı nasıl açılacağını adım adım söyler.",
+      href: KONSOL_EPOSTA_YOLU,
+      eylem: "Nasıl açılır",
     });
   }
 

@@ -4,7 +4,7 @@ import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 
 import { channelNameResolver } from "@/app/panel/tedarikciler/logic";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, kapsamKasalari, monthWriteLock, yabanciParaKapsami, yabanciParaSubeIdleri, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, kapsamKasalari, monthWriteLock, yabanciParaKapsami, tumuDisindakiSubeIdleri, type BranchScope } from "@/lib/branches";
 import { parsePayrollSettings, PAYROLL_SETTINGS_KEY } from "@/lib/bordro/settings";
 import { TILL_RECENT_DAYS } from "@/lib/calc/ay-sonu";
 import { activeFromRange, createModel, currentMonthTR, type ModelOptions } from "@/lib/calc/engine";
@@ -92,7 +92,7 @@ async function readDataset(): Promise<Dataset> {
   // "Tümü" yalnız ana para birimini toplar (P4; docs/SUBE.md › Tümü ve para birimi): para birimi başka olan şubenin (Nairobi,
   // KES) ay satırı, satışı, kasası, gideri, sabit gideri, personeli, sayımı ve zayisi "Tümü"ye girmez (paraBranchWhere);
   // o şube seçiliyken yalnız kendi verisi, işletme geneli kayıt yok (`yabanci`). Yabancı şube yokken koşul eklenmez
-  const yabanciIds = new Set(yabanciParaSubeIdleri(branches));
+  const yabanciIds = new Set(tumuDisindakiSubeIdleri(branches));
   const yabanci = yabanciParaKapsami(scope, branches);
   // Yabancı para birimli şubede işletme geneli giderler hiç yazılmaz (sharedShownFor ile aynı): "İşletme geneli payı (bilgi)"
   // satırı Türk lirası tutarı şilin ekranına taşımaz, kip "Tutarla göster" olsa da

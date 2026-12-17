@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { and, asc, desc, eq, gt, inArray, isNull, like, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, silinmis, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
 import { latestSalesMonth } from "@/lib/calc/insights";
 import { priceLoss } from "@/lib/calc/price-loss";
 import { cariHints, upcomingWithCari } from "@/lib/cari/upcoming";
@@ -90,7 +90,7 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
       .from(s.invoices)
       .where(eq(s.invoices.unpaid, true)),
   );
-  const [settings, reminders, rows, index] = await Promise.all([
+  const [settings, okunan, rows, index] = await Promise.all([
     loadNotifySettings(),
     // Şube kipinde şubenin ve işletme geneli (şubesiz) hatırlatıcılar okunur; işletme geneli olanlar "Yalnız not" kipinde
     // aşağıda listeden çıkar ve sayılır (kalemin sayısı için okunmaları gerekir)
@@ -114,8 +114,12 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
   });
   // Cari işletme geneli Türk lirası kayıt: ipucunun tutarı açıkça ana para biriminde
   const hints = cariHints(index, invoices, debts, subeParasi(null));
-  // Bütün şubeler birlikteyken şubeye ait ödeme hangi şubenin, listede ve e-postada görünsün
-  const branchNames = !single && reminders.some((r) => r.branchId) ? new Map((await listBranches(db)).map((b) => [b.id, b.name])) : null;
+  // Bütün şubeler birlikteyken şubeye ait ödeme hangi şubenin, listede ve e-postada görünsün. Silinenler'deki şubenin
+  // ödemeleri "Tümü"den düşer (docs/SUBE.md › Silme ve Silinenler): zil ve sabah e-postası onları hatırlatmaz
+  const kutuk = !single && okunan.some((r) => r.branchId) ? await listBranches(db) : null;
+  const silinenler = new Set((kutuk ?? []).filter(silinmis).map((b) => b.id));
+  const reminders = silinenler.size ? okunan.filter((r) => !r.branchId || !silinenler.has(r.branchId)) : okunan;
+  const branchNames = kutuk ? new Map(kutuk.map((b) => [b.id, b.name])) : null;
   const labelled = branchNames ? reminders.map((r) => (r.branchId ? { ...r, title: `${r.title} · ${branchNames.get(r.branchId) ?? r.branchId}` } : r)) : reminders;
   const up = upcomingWithCari({ reminders: labelled, invoices, debts, credit: index.credit, hints, hrefOf: index.hrefOf }, today, opts);
   // Faturanın şubesi: alanın şube kipinde süzmek ve sabah e-postasında kalemi şubesinin alıcısına göndermek için

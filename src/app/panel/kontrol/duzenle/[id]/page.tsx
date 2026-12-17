@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
+import { silinenAdi } from "@/lib/branches";
 import { listTitle, weekdaysText } from "@/lib/checklists";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
@@ -40,7 +41,7 @@ async function EditorContent({ params }: { params: PageProps<"/panel/kontrol/duz
   const [t, all] = await Promise.all([loadChecklistTemplate(Number(id)), listBranches()]);
   if (!t) notFound();
   // Etkin fiziksel şubeler; listenin şubesi pasife alındıysa o da seçenekte kalır
-  const branches = all.filter((b) => b.kind === "fiziksel" && (b.active || b.id === t.branchId)).map((b) => ({ id: b.id, name: b.name }));
+  const branches = all.filter((b) => b.kind === "fiziksel" && (b.active || b.id === t.branchId)).map((b) => ({ id: b.id, name: silinenAdi(b) }));
   const branchName = t.branchId ? all.find((b) => b.id === t.branchId)?.name : null;
   const photos = photoStorage().available;
   return (

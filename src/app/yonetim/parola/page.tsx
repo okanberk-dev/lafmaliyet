@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+
+import { AuthShell } from "@/app/giris/auth-shell";
+import { panelBaglantilari, YONETIM_GIRIS } from "@/lib/yonetim-host";
+import { isEmailConfigured } from "@/server/notify/resend";
+
+import { ParolaKurtarmaFormu } from "./kurtarma-formu";
+
+export const metadata: Metadata = {
+  title: { absolute: "Parolamı unuttum · Yönetim konsolu" },
+  robots: { index: false, follow: false },
+};
+
+/**
+ * Yönetim konsolu › "Parolamı unuttum" (oturumsuz; proxy oturuma bakmaz: src/lib/yonetim-host.ts › konsolOturumYolu).
+ * Asıl yönetici parolasını parola kurtarma koduyla yeniler (eylem src/server/actions/yonetim-parola.ts). E-posta
+ * gönderimi açıksa panelin "Parolamı unuttum" sıfırlama bağlantısına da yol verir (bağlantı APP_URL'den). Sayfa yalnız
+ * sabit metin ve ortamdaki anahtarın var olup olmadığını okur: hesap, kod ya da e-posta durumu sızdırmaz.
+ */
+export default function YonetimParolaPage() {
+  const p = panelBaglantilari();
+  return (
+    <AuthShell subtitle="Yönetim konsolu">
+      <ParolaKurtarmaFormu epostaAcik={isEmailConfigured()} panelSifirlama={p.parolaUnuttum} giris={YONETIM_GIRIS} />
+    </AuthShell>
+  );
+}

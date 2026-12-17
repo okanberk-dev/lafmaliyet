@@ -4,6 +4,31 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.101.3 (17 Aralık 2026)
+
+- Kapalı ayda bekleyen Paraşüt değişikliği yenilenirken, başı silinmiş eski notun kesik parçası artık kalmıyor; kendi yazdıklarınız korunuyor.
+
+## 0.101.2 (17 Aralık 2026)
+
+- İki boylu bir üründe tek boyun adı değişince o boy artık Tuzla ve Marina kasalarının menüsünden düşmüyor; şubesi, KDV oranı ve görseli korunuyor.
+
+## 0.101.1 (17 Aralık 2026)
+
+- Vergi takviminde KDV-2 satırı artık yalnız tevkifatlı alışı ya da yurt dışına ödenen hizmeti olan ayda çıkıyor; öbür satırlar ve tutarlar aynı.
+
+## 0.101.0 (17 Aralık 2026)
+
+- Asıl yönetici parolasını unutursa e-posta olmadan da girebiliyor: konsol › Yöneticiler › Parola kurtarma kodları'nda tek kullanımlık kodlar oluşturulur ve yazdırılıp saklanır; giriş sayfasındaki "Parolamı unuttum" bu kodlardan biriyle yeni parola koydurur. İki adımlı doğrulama açıksa yine istenir.
+- Konsolda parola artık doğrudan değiştirilebiliyor. Yöneticiler sayfası e-posta gönderiminin açık olup olmadığını ve kapalıysa açma adımlarını gösteriyor.
+
+## 0.100.0 (17 Aralık 2026)
+
+- Silinenler'deki şube artık kalıcı silinebiliyor (konsol › Şubeler › Silinenler › Kalıcı sil, yalnız asıl yönetici). Önce neyin silineceği tablo tablo gösterilir; şubenin adı yazılınca bütün kayıtları tek seferde silinir ve geri alınamaz. Faturası, kasasından ödenmiş tedarikçi kaydı, şubeler arası transferi, müdür hesabı ya da sürekli stok defteri olan şube silinmez; ekran ne yapılacağını yazar. Öbür şubelerin kayıtları değişmez.
+
+## 0.99.0 (17 Aralık 2026)
+
+- Kaydı olan şube artık silinebiliyor (konsol › Şubeler, yalnız asıl yönetici). Önce şube kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır: hiçbir listede, seçicide ve kasada görünmez, tutarları "Tümü"den düşer. İstenince geri alınır. Faturası ya da kapanmış ayda kaydı olan şube taşınmaz; ekran nedenini ve yolunu yazar.
+
 ## 0.98.0 (17 Aralık 2026)
 
 - Kenya mağazasında Kaçak raporu açıldı: onaylanan sayımların kasanın beklenen stoğuyla farkını ürün ürün, adet ve alış maliyetiyle, şubenin kendi parasıyla gösterir. Onayda sıfırlanan, hiç sayılmamış ürünler de kayıp yazılır. Açılış sayımı ve deneme sayımı rapora girmez. Kafelerin raporu değişmedi.

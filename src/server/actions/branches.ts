@@ -13,7 +13,6 @@ import {
   BRANCH_NAME_MAX,
   BRANCH_POS_SOURCES,
   branchChangeError,
-  branchDeleteError,
   branchEmailTaken,
   branchIdError,
   branchSourceError,
@@ -25,6 +24,7 @@ import {
   type BranchPosSource,
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
+import { AD_TUTMUYOR, adOnayiTutar, FATURA_ENGELI, geriAlmaHatasi, KAPALI_AY_ENGELI, kaliciSilmeHatasi, SILINENLERDE_CAKISMA, silmeYolu, tasimaHatasi } from "@/lib/sube-silme";
 import { kurulumHesabiBaglanir, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
 import {
@@ -67,9 +67,13 @@ import { yeniSubeKipiniYaz } from "@/server/asilpos/menu";
 import { kutukDegisti, staffBranchLock } from "@/server/branch-scope";
 import { branchSettingsCloseError, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
+import { closedMonthsLocked } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
+import { dropStaffDocFiles } from "@/server/staff-docs";
+import { subeninKapaliAylari } from "@/server/sube-kapali-ay";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
+import { kaliciSilmeEngelleri, kaliciSilmeOnizleme, kaliciSilmeUygula, type KaliciSilmeOnizleme } from "@/server/sube-kalici-silme";
 import { canliTaslakKosulu } from "@/server/perakende/ice-aktarma";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
 import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
@@ -295,11 +299,12 @@ export async function createBranch(input: z.input<typeof createInput>) {
     if (uyumsuz) throw new UserError(uyumsuz);
     const db = getDb();
     const mevcut = await listBranches(db);
-    if (mevcut.some((b) => b.id === d.id)) throw new UserError("Bu kimlikte bir şube zaten var");
+    // Silinenler'deki şube kütükte durur: kimliği ve adı yeni şubeye verilmez (geri alınır ya da kalıcı silinir)
+    const ayniKimlik = mevcut.find((b) => b.id === d.id);
+    if (ayniKimlik) throw new UserError(ayniKimlik.deletedAt ? SILINENLERDE_CAKISMA("kimlik") : "Bu kimlikte bir şube zaten var");
     // Çok şube (27 Kasım 2026): her fiziksel şubenin kendi AsilPOS kasası olabilir; kasanın anahtarı kurulum kodunda üretilir
-    if (mevcut.some((b) => b.name.localeCompare(d.name, "tr", { sensitivity: "base" }) === 0)) {
-      throw new UserError("Bu adda bir şube zaten var");
-    }
+    const ayniAd = mevcut.find((b) => b.name.localeCompare(d.name, "tr", { sensitivity: "base" }) === 0);
+    if (ayniAd) throw new UserError(ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : "Bu adda bir şube zaten var");
     if (d.email && d.kind !== "fiziksel") throw new UserError("E-posta ve AsilPOS kurulumu yalnız fiziksel şubede");
     const personel = checkPersonel(d.personel ?? []);
     if (personel.length && d.kind !== "fiziksel") throw new UserError("İlk personel yalnız fiziksel şubede");
@@ -752,6 +757,8 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     const hepsi = await listBranches(db);
     const mevcut = hepsi.find((b) => b.id === d.id);
     if (!mevcut) throw new UserError("Şube bulunamadı");
+    // Silinenler'deki şube düzenlenmez ve açılmaz: önce geri alınır (şube kapalı döner, sonra bugünkü akışla açılır)
+    if (mevcut.deletedAt) throw new UserError(`${mevcut.name} Silinenler'de: önce geri alın`);
     // Verilmeyen alan eskisi kalır: ladmin'in ad düzenlemesi konsolda kapatılan şubeyi açmaz, kasa programını değiştirmez
     const yeni = {
       name: d.name ?? mevcut.name,
@@ -787,9 +794,8 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
       const bagli = await branchSettingsCloseError(db, mevcut, BRANCH_SETTING_GROUPS);
       if (bagli) throw new UserError(bagli);
     }
-    if (hepsi.some((b) => b.id !== d.id && b.name.localeCompare(yeni.name, "tr", { sensitivity: "base" }) === 0)) {
-      throw new UserError("Bu adda bir şube zaten var");
-    }
+    const ayniAd = hepsi.find((b) => b.id !== d.id && b.name.localeCompare(yeni.name, "tr", { sensitivity: "base" }) === 0);
+    if (ayniAd) throw new UserError(ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : "Bu adda bir şube zaten var");
     // Şubenin e-postası şube hesabı olabilecek bir adres olmalı (personel olmayan hesabın değil)
     const [onceki] = emailChange ? await db.select({ email: s.branches.email }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1) : [];
     const yeniEposta = emailChange && (onceki?.email ?? null) !== d.email ? d.email : undefined;
@@ -876,28 +882,236 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
 const deleteInput = z.object({ id: z.string().trim().min(1) });
 
 /**
- * Hiç kaydı olmayan, sabit olmayan şubeyi siler (yanlış açılan kayıt için). Verisi olan şube yalnız kapatılır. Yalnız
- * asıl yönetici
+ * Silinenler'e taşımanın engeli (docs/SUBE.md › Silme ve Silinenler); yoksa null. Faturası olan şube (fatura "Tümü"de kalır,
+ * şubenin cirosu düşer: kâr yanlış çıkardı) ve kapanmış ayda para kaydı olan şube (kapanmış ay değişmez) taşınmaz.
+ * İşlemde şube satırı kilitliyken sorulur (şubeye eşzamanlı yazılan fatura kilitte bekler); kapalı aylar çağırandan
+ */
+async function tasimaEngeli(db: Parameters<typeof closedMonthsLocked>[0], id: string, kapaliAylar: readonly string[]): Promise<string | null> {
+  const aylar = await subeninKapaliAylari(db, id, kapaliAylar);
+  const say = async (kosul: SQL) => Number((await db.select({ n: sql<number>`count(*)::int` }).from(s.invoices).where(kosul))[0]?.n ?? 0);
+  const kendi = await say(eq(s.invoices.branchId, id));
+  const hesap = await say(and(eq(s.invoices.parasutAccount, id), sql`${s.invoices.branchId} is distinct from ${id}`)!);
+  const hatalar = [kendi ? FATURA_ENGELI.sube(kendi) : null, hesap ? FATURA_ENGELI.parasut(hesap) : null, aylar.length ? KAPALI_AY_ENGELI(aylar) : null].filter(Boolean);
+  return hatalar.length ? hatalar.join("; ") : null;
+}
+
+/** deleteBranch'in sonucu: hemen silindi ya da şubenin kaydı var, Silinenler'e taşınmalı (ekran ikinci adıma geçer) */
+export type SilmeSonucu = { id: string; silindi: true } | { id: string; silindi: false; tasimaGerekir: true; kayit: number };
+
+/**
+ * Şubeyi siler (docs/SUBE.md › Şube işlemleri › Silme; kurallar src/lib/sube-silme.ts). Hiç kaydı olmayan, sabit olmayan
+ * şube hemen silinir (yanlış açılan kayıt). Kaydı olan şube silinmez: hata yerine "Silinenler'e taşıma gerekir" döner ve
+ * ekran ikinci adıma (kayıtları indir, adı yaz, Silinenler'e taşı: moveBranchToTrash) geçer. Başka şubenin kullandığı ayarı
+ * olan şube silinmez. Yalnız asıl yönetici, konsol oturumuyla
  */
 export async function deleteBranch(input: z.input<typeof deleteInput>) {
-  return attempt(async () => {
+  return attempt(async (): Promise<SilmeSonucu> => {
     const me = await requireAnaAdmin("subeSilme");
     const { id } = deleteInput.parse(input);
     const db = getDb();
     const mevcut = await getBranch(db, id);
     if (!mevcut) throw new UserError("Şube bulunamadı");
-    // Şube sütunu taşıyan her tabloda bağlı kayıt aranır (src/server/branches.ts): bir kuruş bile yazılmışsa
-    // şube silinmez, pasife alınır — yoksa ciro kütükten düşer
-    const hata = branchDeleteError(mevcut, await branchUsageCount(db, id)) ?? (await branchSettingsCloseError(db, mevcut, BRANCH_SETTING_GROUPS));
-    if (hata) throw new UserError(hata);
-    await db.delete(s.branches).where(eq(s.branches.id, id));
+    if (mevcut.deletedAt) throw new UserError(`${mevcut.name} zaten Silinenler'de`);
+    // Şube sütunu taşıyan her tabloda bağlı kayıt aranır (src/server/branches.ts): bir kuruş bile yazılmışsa şube hemen
+    // silinmez, Silinenler'e taşınır — yoksa ciro kütükten düşerdi
+    const kayit = await branchUsageCount(db, id);
+    const yol = silmeYolu(mevcut, kayit);
+    if (yol === "sabit") throw new UserError(`${mevcut.name} silinemez`);
+    const bagli = await branchSettingsCloseError(db, mevcut, BRANCH_SETTING_GROUPS);
+    if (bagli) throw new UserError(bagli);
+    if (yol === "tasima") {
+      // Taşınamayacak şube ilk adımda söylenir: kayıtlar boşuna indirilmez, ad boşuna yazılmaz
+      const engel = await tasimaEngeli(db, id, await closedMonthsLocked(db));
+      if (engel) throw new UserError(engel);
+      return { id, silindi: false, tasimaGerekir: true, kayit };
+    }
+    const gecKayit = await db.transaction(async (tx) => {
+      // Yarış: kayıt ve ayar bağı şube satırını paylaşımlı tutar; satır kilitlenince ikisi de yeniden sorulur
+      const [row] = await tx.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, id)).for("update");
+      if (!row) throw new UserError("Şube bulunamadı");
+      const n = await branchUsageCount(tx, id);
+      if (n) return n;
+      const bag = await branchSettingsCloseError(tx, mevcut, BRANCH_SETTING_GROUPS);
+      if (bag) throw new UserError(bag);
+      // Kalıcı silmenin kurallarıyla: sayıma girmeyen satırlar da gider (POS oranının sürümü, bildirim alıcısının listesi, yarım
+      // kurulmuş Paraşüt hesabı, kasa kaydı …), aynı kimlikle açılan şube devralmasın. Kapalı ay sorulmaz: kaydı yok
+      const engeller = await kaliciSilmeEngelleri(tx, id, []);
+      if (engeller.length) throw new UserError(`${mevcut.name} silinemez: ${engeller.map((e) => e.metin).join("; ")}`);
+      await kaliciSilmeUygula(tx, id);
+      return 0;
+    });
+    if (gecKayit) return { id, silindi: false, tasimaGerekir: true, kayit: gecKayit };
     forgetPosBranches();
     // Para yardımcılarının eylemdeki kütüğü de: eylemin kendi içinde yazımdan sonraki okumalar için (ardından gelen
     // yeniden çizimin çerez kabını Next zaten yeniler, o kütüğü baştan okur)
     await kutukDegisti();
     await logActivity(me, "Şube silindi", `${mevcut.name} (${id})`);
     refresh();
+    return { id, silindi: true };
+  });
+}
+
+const trashInput = z.object({ id: z.string().trim().min(1), confirmName: z.string().max(BRANCH_NAME_MAX * 2) });
+
+/**
+ * Kaydı olan şubeyi Silinenler'e taşır (docs/SUBE.md › Şube işlemleri › Silme). Şube kapalı olmalı (önce kapatma: kasa ve
+ * kurulum kodları orada ele alınır), sabit kayıt taşınmaz, şubenin adı yazılarak onaylanır (baş/son boşluk ve büyük-küçük
+ * harf farkı yok sayılır), başka şube bu şubenin ayarını kullanıyorsa, şubenin faturası ya da kapanmış ayda para kaydı varsa
+ * taşınmaz (tasimaEngeli). Tek işlemde: şube satırı kilitlenir,
+ * kurallar kilidin altında yeniden sorulur, silinme anı ve taşıyan yazılır, bekleyen kurulum kodları iptal olur. Kayıtlar
+ * durur; şube hiçbir listede, seçicide ve kasada görünmez, para tutarları "Tümü"den düşer. Geri alma restoreBranch'te.
+ * Dışa aktarma (kayıtları indir) sunucuda zorlanmaz (indirme kanıtlanamaz): ekran ilk adım olarak sunar. Yalnız asıl
+ * yönetici, konsol oturumuyla
+ */
+export async function moveBranchToTrash(input: z.input<typeof trashInput>) {
+  return attempt(async () => {
+    const me = await requireAnaAdmin("subeSilme");
+    const d = trashInput.parse(input);
+    const db = getDb();
+    const once = await getBranch(db, d.id);
+    if (!once) throw new UserError("Şube bulunamadı");
+    const hata = tasimaHatasi(once);
+    if (hata) throw new UserError(hata);
+    if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(AD_TUTMUYOR);
+    const bagli = await branchSettingsCloseError(db, once, BRANCH_SETTING_GROUPS);
+    if (bagli) throw new UserError(bagli);
+    const { ad, iptal } = await db.transaction(async (tx) => {
+      // Önce şube satırı, sonra dönem (ay arada kapanamaz): para kaydının kilit sırası (src/server/para.ts paraKaydiKilidi).
+      // Kayıt satırı önce tutarsa taşıma bekler ve kaydı görür; beklerken dönem kilidini tutmaz, ay kapanışı onu beklemez.
+      // Yarış: kapatma/açma ve ad değişikliği aynı satırı yazar; kurallar kilidin altında yeniden
+      const [row] = await tx
+        .select({ id: s.branches.id, name: s.branches.name, active: s.branches.active, deletedAt: s.branches.deletedAt })
+        .from(s.branches)
+        .where(eq(s.branches.id, d.id))
+        .for("update");
+      if (!row) throw new UserError("Şube bulunamadı");
+      const yeniden = tasimaHatasi(row);
+      if (yeniden) throw new UserError(yeniden);
+      if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(AD_TUTMUYOR);
+      // Arada başka şube bu şubenin ayarına bağlanmış olabilir (same_as yabancı anahtarı kilitte bekler)
+      const bag = await branchSettingsCloseError(tx, once, BRANCH_SETTING_GROUPS);
+      if (bag) throw new UserError(bag);
+      const engel = await tasimaEngeli(tx, d.id, await closedMonthsLocked(tx));
+      if (engel) throw new UserError(engel);
+      await tx.update(s.branches).set({ deletedAt: new Date(), deletedBy: me.name, updatedAt: new Date() }).where(eq(s.branches.id, d.id));
+      return { ad: row.name, iptal: await revokePendingInstalls(tx, d.id) };
+    });
+    // Kasa listesi ve anahtarlar bu sunucuda hemen düşer: silinen şubenin anahtarı bir sonraki istekte geçmez
+    forgetPosBranches();
+    await kutukDegisti();
+    await logActivity(me, "Şube Silinenler'e taşındı", [`${ad} (${d.id})`, iptal ? `${iptal} bekleyen kurulum bağlantısı iptal edildi` : null].filter(Boolean).join(" · "), { branchId: null });
+    refresh();
+    return { id: d.id };
+  });
+}
+
+/**
+ * Silinenler'deki şubeyi geri alır: silinme işareti boşalır, şube kapalı kalır (yeniden açma bugünkü kapatma/açma
+ * akışıyla). Aynı adda silinmemiş şube varsa ("önce onu yeniden adlandırın") ya da şubenin kapanmış ayda para kaydı varsa
+ * geri alınmaz (ay açılınca alınır). Yalnız asıl yönetici, konsol oturumuyla
+ */
+export async function restoreBranch(input: z.input<typeof deleteInput>) {
+  return attempt(async () => {
+    const me = await requireAnaAdmin("subeSilme");
+    const { id } = deleteInput.parse(input);
+    const db = getDb();
+    const ad = await db.transaction(async (tx) => {
+      // Kilit sırası taşımadaki gibi: önce şube satırı, sonra dönem
+      const [row] = await tx.select({ id: s.branches.id, name: s.branches.name, deletedAt: s.branches.deletedAt }).from(s.branches).where(eq(s.branches.id, id)).for("update");
+      if (!row) throw new UserError("Şube bulunamadı");
+      const digerleri = await tx.select({ id: s.branches.id, name: s.branches.name, deletedAt: s.branches.deletedAt }).from(s.branches);
+      // Şube Silinenler'deyken kapanan ay onsuz mühürlendi: geri gelince o ayın "Tümü"sü değişirdi
+      const aylar = await subeninKapaliAylari(tx, id, await closedMonthsLocked(tx));
+      const hata = geriAlmaHatasi(row, digerleri) ?? (aylar.length ? KAPALI_AY_ENGELI(aylar, "geri-alma") : null);
+      if (hata) throw new UserError(hata);
+      await tx.update(s.branches).set({ deletedAt: null, deletedBy: null, updatedAt: new Date() }).where(eq(s.branches.id, id));
+      return row.name;
+    });
+    forgetPosBranches();
+    await kutukDegisti();
+    await logActivity(me, "Şube Silinenler'den geri alındı", `${ad} (${id}) · kapalı`, { branchId: null });
+    refresh();
     return { id };
+  });
+}
+
+/**
+ * Kalıcı silmenin önizlemesi (Silinenler › Kalıcı sil penceresi): engeller, silinecek ve boşaltılacak satırlar tablo tablo.
+ * Yazmaz. Yalnız asıl yönetici, konsol oturumuyla
+ */
+export async function purgePreview(input: z.input<typeof deleteInput>) {
+  return attempt(async (): Promise<KaliciSilmeOnizleme & { id: string; name: string }> => {
+    await requireAnaAdmin("subeSilme");
+    const { id } = deleteInput.parse(input);
+    const db = getDb();
+    const b = await getBranch(db, id);
+    if (!b) throw new UserError("Şube bulunamadı");
+    const hata = kaliciSilmeHatasi(b);
+    if (hata) throw new UserError(hata);
+    return { id, name: b.name, ...(await kaliciSilmeOnizleme(db, id, await closedMonthsLocked(db))) };
+  });
+}
+
+const purgeInput = z.object({ id: z.string().trim().min(1), confirmName: z.string().max(BRANCH_NAME_MAX * 2) });
+
+/**
+ * Silinenler'deki şubeyi kalıcı siler (docs/SUBE.md › Kalıcı silme; kurallar src/server/sube-kalici-silme.ts). Şube
+ * Silinenler'de ve sabit olmayan bir kayıt olmalı, adı yazılarak onaylanır; başka şubeye ya da işletme geneline dokunan kayıt
+ * varsa (fatura, kapanmış ayda para kaydı, kasadan ödenen cari kaydı, şubeler arası transfer, başka şubenin ayar bağı, müdür
+ * hesabı …) silinmez ve ne yapılacağı söylenir. Tek işlemde: şube satırı kilitlenir, kurallar ve engeller kilidin altında
+ * yeniden sorulur, şubenin durum kayıtları (Paraşüt oturumu, kasa kaydı) ve satırları yabancı anahtar sırasıyla silinir,
+ * bağlar boşaltılır, en sonda şube satırı. Geri alınamaz; tablo başına sayılar işlem
+ * geçmişine yazılır. Yalnız asıl yönetici, konsol oturumuyla
+ */
+export async function purgeBranch(input: z.input<typeof purgeInput>) {
+  return attempt(async () => {
+    const me = await requireAnaAdmin("subeSilme");
+    const d = purgeInput.parse(input);
+    const db = getDb();
+    const once = await getBranch(db, d.id);
+    if (!once) throw new UserError("Şube bulunamadı");
+    const hata = kaliciSilmeHatasi(once);
+    if (hata) throw new UserError(hata);
+    if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(AD_TUTMUYOR);
+    const { ad, sonuc } = await db.transaction(async (tx) => {
+      // Kilit sırası taşımadaki gibi: önce şube satırı, sonra dönem (ay arada kapanamaz). O anda yazılan para kaydı ya
+      // önce biter ve burada görülür ya da şube gidince yabancı anahtarda reddedilir (paraKaydiKilidi)
+      const [row] = await tx
+        .select({ id: s.branches.id, name: s.branches.name, active: s.branches.active, deletedAt: s.branches.deletedAt })
+        .from(s.branches)
+        .where(eq(s.branches.id, d.id))
+        .for("update");
+      if (!row) throw new UserError("Şube bulunamadı");
+      const yeniden = kaliciSilmeHatasi(row);
+      if (yeniden) throw new UserError(yeniden);
+      if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(AD_TUTMUYOR);
+      // Engeller kilidin altında: önizlemeden sonra yazılmış fatura ya da bağ silmeyi durdurur
+      const engeller = await kaliciSilmeEngelleri(tx, d.id, await closedMonthsLocked(tx));
+      if (engeller.length) throw new UserError(`${row.name} kalıcı silinemez: ${engeller.map((e) => e.metin).join("; ")}`);
+      return { ad: row.name, sonuc: await kaliciSilmeUygula(tx, d.id) };
+    });
+    // Silinen personelin belge dosyaları (sağlık raporu, kimlik …): satırları cascade ile gitti
+    const { belgeler, ...sayilar } = sonuc;
+    await dropStaffDocFiles(belgeler);
+    forgetPosBranches();
+    await kutukDegisti();
+    const say = (rows: { tablo: string; sayi: number }[]) => rows.map((r) => `${r.tablo} ${r.sayi}`).join(", ");
+    await logActivity(
+      me,
+      "Şube kalıcı silindi",
+      // Toplam ve boşaltılanlar önde: ayrıntı sınırında kesilirse tablo listesinin sonu düşer
+      [
+        `${ad} (${d.id})`,
+        `${sonuc.silinen.reduce((a, r) => a + r.sayi, 0)} satır silindi`,
+        sonuc.bosaltilan.length ? `boşaltılan: ${say(sonuc.bosaltilan)}` : null,
+        sonuc.silinen.length ? `silinen: ${say(sonuc.silinen)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      { branchId: null },
+    );
+    refresh();
+    return { id: d.id, ...sayilar };
   });
 }
 

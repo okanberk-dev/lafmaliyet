@@ -641,6 +641,33 @@ async function carryLeavingPrices(tx: Tx, from: SaleItemState<Row>, toId: number
   }
 }
 
+/**
+ * İki boylu bağsız kalemin bir boyu adı ya da boyu değişip yeni açılan bağsız kaleme geçiyor (KALANLAR §4 11b, DP3;
+ * carryLeavingPrices'ın yanında). Yeni kalem eski kalemin şube satırlarını (hangi şubelerde; menüde mi, müşteri
+ * menüsünde mi, sırası) ve kalemin kasaya giden ayarlarını devralır: "menüden kaldırıldı" (P10), KDV oranı, hizmet
+ * bayrağı ve görsel (tek boylu ürünün adı değişince kalem aynı kalıp bunları korur; iki boyun ikisi de değişince boylar
+ * bu yeni kalemde birleşir). Yoksa yeni kalemin hiçbir şubede satırı olmaz, giden boy kasa menüsünden düşerdi (şube
+ * fiyatı da yazılamazdı: üye değil). Yalnız var olan satırlar kopyalanır: kalem yeni şubeye girmez, menüden çıkarılmış
+ * şube çıkarılmış kalır. Şube satırlarının `rev`'i 0'dan başlar (yeni kalem); şubelerin menü işareti syncSaleItems'ın
+ * sonunda (yeni açılan kalemin şubeleri) artar. Eski kalem değişmez
+ */
+async function carryLeavingMembership(tx: Tx, fromId: number, toId: number, at: Date, by: string | null): Promise<void> {
+  const b = s.saleItemBranches;
+  const rows = await tx.select({ branchId: b.branchId, onMenu: b.onMenu, customerMenu: b.customerMenu, sortOrder: b.sortOrder }).from(b).where(eq(b.saleItemId, fromId));
+  if (rows.length) {
+    await tx
+      .insert(b)
+      .values(rows.map((r) => ({ saleItemId: toId, branchId: r.branchId, onMenu: r.onMenu, customerMenu: r.customerMenu, sortOrder: r.sortOrder, addedBy: by, addedAt: at, updatedAt: at })))
+      .onConflictDoNothing();
+  }
+  const [from] = await tx
+    .select({ menuRemovedAt: s.saleItems.menuRemovedAt, kdvRate: s.saleItems.kdvRate, isService: s.saleItems.isService, imageKey: s.saleItems.imageKey, imageUrl: s.saleItems.imageUrl })
+    .from(s.saleItems)
+    .where(eq(s.saleItems.id, fromId))
+    .limit(1);
+  if (from) await tx.update(s.saleItems).set(from).where(eq(s.saleItems.id, toId));
+}
+
 /** Boylar birleşirken (restoreLoneLPrices) yazılan satırın "Kim"i: Fiyatlar › Geçmiş'te nereden geldiği görünür */
 const JOIN_SUFFIX = " (boylar birleşirken)";
 const joinActor = (by: string) => `${by}${JOIN_SUFFIX}`;
@@ -1167,6 +1194,7 @@ export async function syncSaleItems(
         await mirrorArchivedOnLink(tx, target, row.siteMenuId, now);
         await mirrorBoundItemPrices(tx, row.siteMenuId, now);
       } else if (current && current.siteMenuId === null && current.rows.length >= 2) {
+        await carryLeavingMembership(tx, current.id, target, now, opts.by ?? null);
         await carryLeavingPrices(tx, current, target, row, now);
       }
     }

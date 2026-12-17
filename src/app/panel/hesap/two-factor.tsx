@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Download, KeyRound, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
+import { Check, Copy, Download, KeyRound, Printer, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -294,20 +294,54 @@ function SetupDialog({ setup, note, konsol, onClose, onDone }: { setup: Setup; n
 }
 
 /**
- * Kodlar bir kez gösterilir. İndirilmeden ya da kopyalanmadan kapatılmak istenirse (telefonda arka plana yanlışlıkla
- * dokunma, sayfayı aşağı çekme, Esc ya da Kapat) önce sorulur: kodlar sessizce kaybolmaz.
+ * Kodlar bir kez gösterilir. İndirilmeden, kopyalanmadan ya da yazdırılmadan kapatılmak istenirse (telefonda arka plana
+ * yanlışlıkla dokunma, sayfayı aşağı çekme, Esc ya da Kapat) önce sorulur: kodlar sessizce kaybolmaz. Varsayılan metinler
+ * iki adımlının kurtarma kodları; Yönetim konsolunun parola kurtarma kodları kendi başlığını, metnini ve dosya adını verir
+ * (src/app/yonetim/(konsol)/yoneticiler/parola-kartlari.tsx).
  */
-function RecoveryCodesDialog({ codes, onClose }: { codes: string[]; onClose: () => void }) {
-  const text = `L'Affogato Panel kurtarma kodları\n(her kod bir kez kullanılır)\n\n${codes.join("\n")}\n`;
+export function RecoveryCodesDialog({
+  codes,
+  onClose,
+  title = "Kurtarma kodlarınız",
+  description = "Telefonunuz yanınızda değilken girişte bu kodlardan birini kullanabilirsiniz. Her kod bir kez çalışır ve bir daha gösterilmez.",
+  text: givenText,
+  filename = "laffogato-kurtarma-kodlari.txt",
+  printable = false,
+}: {
+  codes: string[];
+  onClose: () => void;
+  title?: string;
+  description?: string;
+  /** İndirilen, kopyalanan ve yazdırılan metin (verilmezse iki adımlınınki) */
+  text?: string;
+  filename?: string;
+  /** Yazdır düğmesi (yalnız kodları içeren ayrı bir baskı) */
+  printable?: boolean;
+}) {
+  const text = givenText ?? `L'Affogato Panel kurtarma kodları\n(her kod bir kez kullanılır)\n\n${codes.join("\n")}\n`;
   const [saved, setSaved] = useState(false);
   const [askClose, setAskClose] = useState(false);
   const requestClose = () => (saved ? onClose() : setAskClose(true));
 
   function download() {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: "laffogato-kurtarma-kodlari.txt" });
+    const a = Object.assign(document.createElement("a"), { href: url, download: filename });
     a.click();
     URL.revokeObjectURL(url);
+    setSaved(true);
+  }
+
+  /** Yalnız kodların metni basılır: sayfanın kendisi değil, görünmez bir çerçevedeki düz metin (iz bırakmadan kaldırılır) */
+  function print() {
+    const frame = Object.assign(document.createElement("iframe"), { title, ariaHidden: "true" });
+    frame.style.cssText = "position:fixed;width:0;height:0;border:0;opacity:0";
+    const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    frame.srcdoc = `<!doctype html><html lang="tr"><meta charset="utf-8"><title>${title.replace(/</g, "&lt;")}</title><pre style="font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap">${esc}</pre></html>`;
+    frame.onload = () => {
+      frame.contentWindow?.print();
+      setTimeout(() => frame.remove(), 1000);
+    };
+    document.body.appendChild(frame);
     setSaved(true);
   }
 
@@ -316,8 +350,8 @@ function RecoveryCodesDialog({ codes, onClose }: { codes: string[]; onClose: () 
       <Dialog
         open
         onClose={requestClose}
-        title="Kurtarma kodlarınız"
-        description="Telefonunuz yanınızda değilken girişte bu kodlardan birini kullanabilirsiniz. Her kod bir kez çalışır ve bir daha gösterilmez."
+        title={title}
+        description={description}
         footer={
           <Button onClick={requestClose} variant={saved ? "primary" : "secondary"}>
             {saved ? "Kaydettim, kapat" : "Kapat"}
@@ -337,6 +371,11 @@ function RecoveryCodesDialog({ codes, onClose }: { codes: string[]; onClose: () 
               <Download size={16} /> İndir (.txt)
             </Button>
             <CopyButton value={codes.join("\n")} label="Kopyala" onCopied={() => setSaved(true)} />
+            {printable ? (
+              <Button variant="secondary" onClick={print}>
+                <Printer size={16} /> Yazdır
+              </Button>
+            ) : null}
           </div>
         </div>
       </Dialog>

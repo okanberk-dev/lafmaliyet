@@ -109,8 +109,12 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
   if (!rows.length) return run;
   const closed = Object.keys((await loadClosedPeriods(db)).months);
   const today = businessDate(now());
-  const names = new Map((await listBranches(db)).map((b) => [b.id, b.name]));
+  const kutuk = await listBranches(db);
+  const names = new Map(kutuk.map((b) => [b.id, b.name]));
+  // Silinenler'deki şubenin defteri kendiliğinden dondurulmaz ve mühürlenmez (kayıtları olduğu gibi durur; geri alınınca sürer)
+  const silinen = new Set(kutuk.filter((b) => b.deletedAt).map((b) => b.id));
   for (const row of rows) {
+    if (silinen.has(row.branchId)) continue;
     const work = ledgerWorkByDate({ openingMonth: row.openingCountMonth, openingFrozen: row.openingLayers !== null, today, closedMonths: closed });
     if (!work.freeze && !work.seal) continue;
     const { branchId } = row;

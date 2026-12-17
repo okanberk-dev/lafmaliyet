@@ -24,7 +24,7 @@ import {
   shownScopeError,
   tillBranches,
   yabanciParaKapsami,
-  yabanciParaSubeIdleri,
+  tumuDisindakiSubeIdleri,
 } from "@/lib/branches";
 
 import { type BranchViewPrefs, effectiveView, parseBranchView, sharedRecordsShown, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
@@ -543,19 +543,21 @@ export function branchWhereWithShared(col: PgColumn, scope: BranchScope): SQL | 
  * öbür tablolar (tam liste: tests/para-kapsami.test.ts PARA_TABLOLARI). `branchWhere`'den tek farkı "Tümü"dür: "Tümü"
  * yalnız ana para birimindeki (Türk lirası) şubeleri ve şubesiz kayıtları toplar; para birimi başka olan şube (Nairobi,
  * KES) dışarıda kalır, şilin lira diye toplanmaz. Pasif Türk lirası şubesi içeride kalır (pasif şubenin parası
- * işletmenindir). Tek şube seçiliyken `branchWhere` ile aynı (yabancı şubede yalnız kendi verisi).
+ * işletmenindir); Silinenler'deki şube dışarıda kalır (docs/SUBE.md › Şube işlemleri › Silme: tutarları "Tümü"den düşer).
+ * Tek şube seçiliyken `branchWhere` ile aynı (yabancı şubede yalnız kendi verisi).
  *
- * Yabancı para birimli şube yokken (bugün) koşul EKLENMEZ: üretilen SQL `branchWhere`'inkiyle bayt bayt aynı
+ * Yabancı para birimli ve silinmiş şube yokken (bugün) koşul EKLENMEZ: üretilen SQL `branchWhere`'inkiyle bayt bayt aynı
  * (tests/para-kapsami.test.ts ve tests/para-kapsami-yok-db.test.ts denetler). Kimlikler istek başına okunan şube kütüğünden
  * (`branches`, listBranches); alt sorgu yok. Para DIŞI tablolar (denetim kaydı, bildirim günlüğü, personel listesi,
  * vardiya, özel ve kapalı günler) `branchWhere` ile okunmaya devam eder: "Tümü"de Kenya'yı da gösterirler
  */
 export function paraBranchWhere(col: PgColumn, scope: BranchScope, branches: readonly BranchRow[]): SQL | undefined {
   if (scope !== ALL_BRANCHES) return eq(col, scope);
-  const yabanci = yabanciParaSubeIdleri(branches);
-  if (!yabanci.length) return undefined;
+  // Yabancı para birimli şubeler ve Silinenler'deki şubeler (tumuDisindakiSubeIdleri); ikisi de yokken koşul yok
+  const disarida = tumuDisindakiSubeIdleri(branches);
+  if (!disarida.length) return undefined;
   // Şubesiz (işletme geneli) kayıt ana para birimindedir: boş bırakılabilen sütunda NOT IN boş satırı da atardı
-  return col.notNull ? notInArray(col, yabanci) : or(isNull(col), notInArray(col, yabanci));
+  return col.notNull ? notInArray(col, disarida) : or(isNull(col), notInArray(col, disarida));
 }
 
 /**

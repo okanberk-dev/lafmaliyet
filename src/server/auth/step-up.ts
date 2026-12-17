@@ -20,9 +20,10 @@ import { createLimiter } from "./rate-limit";
 
 /**
  * İşlem geçmişindeki "Hatalı parola onayı (…)" satırının yeri. "Yedek": yedekten geri yükleme de aynı onayı kullanır;
- * "Claude bağlantısı": onay ekranında (/baglan) izin verirken; "AsilPOS": Ayarlar'da bir günün AsilPOS kaydını silerken
+ * "Claude bağlantısı": onay ekranında (/baglan) izin verirken; "AsilPOS": Ayarlar'da bir günün AsilPOS kaydını silerken;
+ * "Yönetim konsolu": konsolda kendi parolasını değiştirirken ve parola kurtarma kodu oluştururken
  */
-export type StepUpWhere = "Hesabım" | "Kullanıcılar" | "Yedek" | "Claude bağlantısı" | "AsilPOS";
+export type StepUpWhere = "Hesabım" | "Kullanıcılar" | "Yedek" | "Claude bağlantısı" | "AsilPOS" | "Yönetim konsolu";
 
 /**
  * Kişi başına 15 dakikada 5 hata; bütün yerler aynı payı kullanır (açık kalmış bir oturumla her ekranda ayrı 5 tahmin
