@@ -18,14 +18,14 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 
 | Dalga | Dilim | Ne | Durum |
 | --- | --- | --- | --- |
-| 0 | B2 | Bu dosyanın ve YAPILACAKLAR.md'nin güncellemesi (yalnız belge, sürüm yok) | yazılıyor |
-| 1 | PN01 | Özellik kataloğunda bugün çalışan mağaza özellikleri "var": barkod, stok, mal kabul, sayım, iade, başka POS'tan kart; M-Pesa "işlem koduyla elle" (K-07). Varyant ve mağaza kredisi "sırada" kalır | bu dalda (0.94.2) |
-| 1 | PN02 | Kurulu ama henüz gün göndermemiş kasası olan şubede iş türü değişikliği de kilitli (K-04). K-01 ve K-02 P10c'de kapandı (aşağıda "Kapsam kararları") | bu dalda (0.94.3) |
+| 0 | B2 | Bu dosyanın ve YAPILACAKLAR.md'nin güncellemesi (yalnız belge, sürüm yok) | PR #504 (belge) |
+| 1 | PN01 | Özellik kataloğunda bugün çalışan mağaza özellikleri "var": barkod, stok, mal kabul, sayım, iade, başka POS'tan kart; M-Pesa "işlem koduyla elle" (K-07). Varyant ve mağaza kredisi "sırada" kalır | PR #505 (0.94.2) |
+| 1 | PN02 | Kurulu ama henüz gün göndermemiş kasası olan şubede iş türü değişikliği de kilitli (K-04). K-01 ve K-02 P10c'de kapandı (aşağıda "Kapsam kararları") | PR #506 (0.94.3) |
 | 2 | PN03 | Para kaydı kilidinin genişlemesi (K-03) | düştü: P10c kapsadı (aşağıda) |
-| 2 | PN04 | Kenya şubesinin dört küçük gösterim açığı: gün ayrıntısında vergi kodlu KDV satırının etiketi kodu taşır (K-14); Ayarlar › AsilPOS kartının eşleşmemiş adları seçili kapsama göre (K-15); Gelir-gider'in değersiz personel sütunu (K-16); Şube ayarları'nda "Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı" bilgi kartı (K-06, KP-51 b) | bu dalda (0.94.4) |
-| 3 | PN05 | Önceki gün iadeleri Gelir-gider ve Genel bakış'ta ciroyu ve KDV'yi düşürür; yabancı şubede KDV hariç ciro ve kâr da (K-08) | bu dalda (0.94.5) |
-| 3 | PN06 | Yabancı şubede Satışlar'ın kart komisyonu: şubenin POS oranı × kart tutarı, şubenin parasıyla (K-09) | bu dalda (0.94.6) |
-| 3 | PN-K | P12'nin kapsamadığı para artıkları: fotoğraf okuma isteminin para birimi, sesli okunuşta para adları, iki fark sözcüğü yardımcısının birleşmesi, elle "AsilPOS'tan doldur"un mobil parası | bu dalda (0.94.7) |
+| 2 | PN04 | Kenya şubesinin dört küçük gösterim açığı: gün ayrıntısında vergi kodlu KDV satırının etiketi kodu taşır (K-14); Ayarlar › AsilPOS kartının eşleşmemiş adları seçili kapsama göre (K-15); Gelir-gider'in değersiz personel sütunu (K-16); Şube ayarları'nda "Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı" bilgi kartı (K-06, KP-51 b) | PR #507 (0.94.4) |
+| 3 | PN05 | Önceki gün iadeleri Gelir-gider ve Genel bakış'ta ciroyu ve KDV'yi düşürür; yabancı şubede KDV hariç ciro ve kâr da (K-08) | PR #508 (0.94.5) |
+| 3 | PN06 | Yabancı şubede Satışlar'ın kart komisyonu: şubenin POS oranı × kart tutarı, şubenin parasıyla (K-09) | PR #509 (0.94.6) |
+| 3 | PN-K | P12'nin kapsamadığı para artıkları: fotoğraf okuma isteminin para birimi, sesli okunuşta para adları, iki fark sözcüğü yardımcısının birleşmesi, elle "AsilPOS'tan doldur"un mobil parası | PR #510 (0.94.7) |
 | 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | sırada |
 | 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | sırada |
 | 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | sırada |
@@ -98,6 +98,19 @@ her biri sonradan değiştirilebilir):
   sesli okunuşta para adları, iki fark sözcüğü yardımcısı, elle "AsilPOS'tan doldur"un mobil parası. Haftalık özetin kasa
   geçmişi aynı dosyaya dokunan PN09'a (K-10b) bırakıldı. Kasa farkı toleransı (1 ana birim) iki depoda SHA'yla sabit hesap
   sözleşmesinde "1 TL" diye yazılı: iki depo aynı gün birlikte değiştirilmeden yapılmaz, sahipte kalır.
+- **Ürün kararları (17 Aralık 2026, sahibin 16 Aralık yetkisiyle; bağımsız incelemelerden sonra):**
+  - **PN04:** vergi kodlu KDV satırının etiketi "KDV C %0" (kod orandan önce): önceki gün iadeleri bölümü kasanın metniyle
+    bayt bayt aynı olmak zorunda ve muhasebe paketi de bu sırayı kullanıyor; aynı e-postada tek biçim.
+  - **PN05:** iade kuralı ülkeden bağımsız: ileride açılacak bir Türkiye mağazasının iadeli ayında da KDV hariç ciro, kâr ve
+    Vergi'nin satış KDV'si düşer (kafede iade bloğu yok, çıktı aynı). Ciro elle yazıldıysa düşülmez; "Tümü"de yalnız cirosu
+    kasadan gelen şubelerin iadesi. Ay sonu tahmininin oranı iadeli ayda düşer (belgede).
+  - **PN06:** kart komisyonu yabancı şubenin kârına girmez (Satışlar'da gösterilir, Gelir-gider notu söyler); önceki gün
+    iadeleri kart tutarından düşülmez (Türkiye'de de; bankanın iadede komisyonu geri verip vermediği sözleşmeye bağlı).
+  - **PN-K:** fiş fotoğrafı okumasında şubenin para birimi için bir şube okuması eklendi: Türkiye'de fiş başına bir sorgu
+    fazla (para birimi yalnız şube tablosunda, istem yapay zekâ çağrısından önce kurulur; sıfırlamak için `CurrentUser`'a para
+    birimi eklemek sayfa yüklerini değiştirirdi). Artış testle sabit. Personel elle "AsilPOS'tan doldur"da tek mobil para
+    toplamını görür (ASILPOS.md'de ikinci bilinçli istisna). Kalan: fiş isteminin sayı biçimi kuralı, büyük fiş eşiği ve %20
+    KDV denetimi Türkiye'nin (Kenya fişi görülünce).
 
 **Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.
