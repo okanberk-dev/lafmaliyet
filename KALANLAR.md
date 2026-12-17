@@ -27,7 +27,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 3 | PN06 | Yabancı şubede Satışlar'ın kart komisyonu: şubenin POS oranı × kart tutarı, şubenin parasıyla (K-09) | yayında (#509 #510 ile girdi, 0.94.6) |
 | 3 | PN-K | P12'nin kapsamadığı para artıkları: fotoğraf okuma isteminin para birimi, sesli okunuşta para adları, iki fark sözcüğü yardımcısının birleşmesi, elle "AsilPOS'tan doldur"un mobil parası | yayında (#510, 0.94.7, 17 Ara 08:48) |
 | 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | bu dalda (0.95.0) |
-| 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | sırada |
+| 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | bu dalda (0.95.1) |
 | 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | sırada |
 | 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | sırada |
 | 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | sırada |
@@ -120,6 +120,11 @@ her biri sonradan değiştirilebilir):
     edilemediğini ve Türk lirası şubesinde sonradan Türkiye ürününe bağlanabileceğini buldu; seçenek "kararı belgeye yazıp
     bırakmak" yerine kimliği saklamak seçildi (kabul ölçütü "hiçbir yoldan"). Kalan: Satışlar'ın kimlikli satırı
     eşleşmeyenlerden ayrı göstermesi (liste, sayaç ve ay toplamı aynı motor satırlarından; PN12'nin brüt marjıyla).
+  - **PN08:** yabancı şubede asistan kârı yalnız ülkenin KDV oranı biliniyorsa verir (ekranlar da öyle; oran yoksa "KDV
+    oranı bilinmiyor"); kaçak listesi tutarsız okunduğu için kalemleri sayım birimindeki miktara göre seçer ve sıralar
+    (lira fiyatı yok); kapalı ekrana (Kaçak raporu, Ödemeler) bağlantı verilmez, kaçak Kayıp önleme'ye bağlanır. Asistan
+    yabancı kasada eşleşmeyen adları listelemez, Ayarlar kartının cümlesini söyler. Sesli asistanın dört aracı P12'nin
+    altınına eklenmedi (Türkiye altını yeniden üretilirdi); gün sızıntı taramasında ayrı testle taranır.
 
 **Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.

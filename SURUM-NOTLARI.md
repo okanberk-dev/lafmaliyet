@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.95.1 (17 Aralık 2026)
+
+- Kenya şubesinde panel asistanı ve Claude bağlantısı artık ay özetini, gelir-gideri, kasa raporlarını, günlük satışları, zayiyi ve hatırlatıcıları şubenin kendi para biriminde veriyor; Türk lirası şubelerinde hiçbir şey değişmedi.
+
 ## 0.95.0 (17 Aralık 2026)
 
 - Mağaza kasasında panelden gelen ürünlerin günlük satışları artık mağazanın kendi ürün kataloğundaki ürüne bağlanıyor; kafe şubelerinde hiçbir şey değişmedi.

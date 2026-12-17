@@ -16,6 +16,9 @@
 //    şube sormadan Nairobi'nin kasasıyla açılır (gün sonu e-postasının bağlantısı).
 // 4. Satışlar'da AsilPOS'un ay satırları salt okunur (Düzenle ve Sil yok, "AsilPOS · N gün").
 // 5. Ayarlar › AsilPOS kartı: "Tümü"de Nairobi'nin Z tutarı yok; Nairobi seçiliyken bağlanmayan adlar yerine tek satır.
+// 5b. Sesli asistanın PN08'de açılan dört aracı (gelir_gider, kacak_kayip, zayi, hatirlaticilar; kataloğun dışında, kendi
+//     okuyucularıyla): Nairobi seçiliyken ve "Tümü"den adıyla, ham çıktıda ve kapının süzdüğü sesli veride "₺" ya da " TL"
+//     yok (izin listesi yok). Katalog değişmez: Türkiye altını yeniden üretilmez.
 // 6. Genellik bekçisi (veritabanısız, her koşuda): günü kabul edilen, ana para birimi olmayan her para biriminin burada
 //    fikstürü olmalı; fikstürsüz yeni birim testi düşürür.
 //
@@ -331,6 +334,46 @@ kenyaDenetle(
         assert.doesNotMatch(kasa, /Hangi şubenin kasası\?/, "Nairobi seçiliyken şube sorulmaz: sayfa Nairobi'nin kasasıyla açılır");
         assert.match(kasa, /Toplam satış\s+777\.777 KES/, "Kasa raporu şilinle");
         assert.match(kasa, /Mobil para\s+77\.777 KES/, "mobil para AsilPOS'tan");
+      });
+
+      test("sesli asistanın dört aracı (gelir_gider, kacak_kayip, zayi, hatirlaticilar): Nairobi seçiliyken ve adıyla ₺ ve TL yazmaz", async () => {
+        const o = ortam();
+        const { ekOkuyucular } = await import("../src/server/asistan-ses/ek-okuyucular");
+        const { ekAraclar } = await import("../src/server/asistan-ses/ek-araclar");
+        const { CIKTI_EN_UZUN, sesParasi } = await import("../src/server/asistan-ses/kapi");
+        const { sesVerisi } = await import("../src/server/asistan-ses/bicim");
+        const { fitOutput } = await import("../src/lib/mcp/answers/common");
+        const { withBranchScope } = await import("../src/server/branch-scope");
+        const { listBranches } = await import("../src/server/branches");
+        const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
+        const araclar = ekAraclar(ekOkuyucular(k, "yazili"));
+        const yerler: TlYeri[] = [];
+        let okunan = 0;
+        for (const [kapsam, sube] of [
+          [KENYA.id, undefined],
+          [ALL_BRANCHES, KENYA.name],
+        ] as const) {
+          await girisYap(o, o.users.admin, kapsam);
+          const branches = await listBranches();
+          const ek = sube ? { sube } : {};
+          for (const [arac, args] of [
+            ["gelir_gider", { baslangic: o.ay, bitis: o.ay, ...ek }],
+            ["kacak_kayip", { ay: o.ay, ...ek }],
+            ["zayi", { baslangic: o.seed.d2, bitis: o.seed.d1, ...ek }],
+            ["hatirlaticilar", ek],
+          ] as const) {
+            const t = araclar.find((x) => x.name === arac)!;
+            const ham = await withBranchScope(kapsam, () => (t.run as (a: unknown, c: unknown) => Promise<unknown>)(t.inputSchema.parse(args), { base: "", now: SIMDI, sesKanali: true }));
+            const ad = `${arac} (${sube ? `Tümü / ${sube}` : KENYA.name})`;
+            assert.doesNotMatch(JSON.stringify(ham), /"kapali"/, `${ad}: Nairobi'de açık`);
+            // Kapının yaptığı gibi: sığdırılmış ham çıktı, okunan şubenin para biriminde sesli veriye
+            const veri = sesVerisi(JSON.parse(fitOutput(ham as Record<string, unknown>, CIKTI_EN_UZUN)), sesParasi(kapsam, sube, branches), arac);
+            yerler.push(...tlYerleri(ham, `${ad} ham`), ...tlYerleri(veri, `${ad} ses`));
+            okunan++;
+          }
+        }
+        assert.equal(okunan, 8, "dört araç iki yoldan okundu");
+        assert.deepEqual(yerler.map(yerMetni), [], "sesli asistanın araçlarında Türk lirası izi");
       });
 
       test("Ayarlar › AsilPOS kartı: Tümü'de Nairobi'nin Z tutarı yok; Nairobi seçiliyken bağlanmayan adlar yerine tek satır", async () => {

@@ -93,8 +93,8 @@ mevcut okuma işlevleri): panel asistanı ve Claude bağlantısı değişmedi. K
 Kayıp önleme ekranları müdüre kapalı; kişi bazında **kayıp önleme bu kanalda hiç yoktur**). "Tümü" kapsamında (yönetici)
 verilen şube aracın içinde çözülür; müdürde kapı adı şubenin kimliğine çevirir. Tutar taşıyan araç başka para birimli
 şubede çalışmaz: kapı adın tutabileceği her şubeyi sorar, araç da çözdüğü şubeyi ikinci kez sorar (docs/SUBE.md › Ekran
-dışı çıktılar). Okuyucular "Tümü"de panelin para kuralına uyar: ürün cirosu yalnız Türk lirasıyla çalışan kasalardan,
-eldeki stok (miktar) bütün fiziksel şubelerden.
+dışı çıktılar). PN08'den beri dört araç o şubede açık (aşağıda). Okuyucular "Tümü"de panelin para
+kuralına uyar: ürün cirosu yalnız Türk lirasıyla çalışan kasalardan, eldeki stok (miktar) bütün fiziksel şubelerden.
 
 | Araç | Ne okur (mevcut işlev) | Bu kanalda |
 | --- | --- | --- |
@@ -123,6 +123,14 @@ iki dönemde kasa raporu olan gün sayısı farklıysa yanıt bunu da yazar. Aja
 "olgular nedeni açıklamıyorsa ya da emin değilsen söyle" der.
 
 Bu kanalda `bekleyen_isler` zilin satırlarını okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü hatırlatıcılarının sayısı ve saati gelir.
+
+### Başka para birimli şubede açık araçlar (PN08)
+
+gelir_gider, kacak_kayip, zayi ve hatirlaticilar o şubede açık (docs/PARA-BICIMI.md › PN08): gelir-gider o şubenin kayıtlı
+giderlerle kârını verir (mal maliyeti yok; ülkenin KDV oranı bilinmiyorsa KDV hariç ciro ve kâr yok, bilgi bunu söyler),
+kaçak raporu yalnız miktarı (en büyük farktan; bağlantı Kayıp önleme'ye), hatırlatıcılar yalnız şubenin kendi kaydını
+(Ödemeler o şubede kapalı, bağlantı yok). Tutarlar şubenin para biriminde okunur ("Kenya şilini"). ay_ozeti ve
+kasa_raporlari da açık (Claude bağlantısıyla aynı).
 
 ## Veri ve gizlilik
 

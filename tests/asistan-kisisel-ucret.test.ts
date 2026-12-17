@@ -327,7 +327,7 @@ test("bekleyen_isler: hatırlatıcı başlığı sarmalayıcı olmadan da süzge
 
 test("kasa_raporlari: kasadan çıkan toplam (tek satırlı günde kişinin avansı) bu kanalda yok; MCP'de aynen", () => {
   const r = { date: "2026-11-02", zTotal: 12_400, cash: 3_100, card: 9_300, mealCard: 0, online: 0, other: 0, openingCash: 500, cashIn: 0, cashOut: 2_222, countedCash: 378, handedOver: 1_000, cashDiff: 0, revision: 1 };
-  const mcp = cashReportSummary([r], { from: "2026-11-02", to: "2026-11-02", through: "2026-11-02", firstReport: "2026-11-01", before: null, base: ctx.base });
+  const mcp = cashReportSummary([r], { from: "2026-11-02", to: "2026-11-02", through: "2026-11-02", firstReport: "2026-11-01", before: null, base: ctx.base, para: ANA_PARA_BICIMI });
   assert.equal(mcp.toplam.gunIcindeCikan, 2_222, "MCP aynen");
   const ses = JSON.stringify(sesVerisi(JSON.parse(JSON.stringify(mcp)), ANA_PARA_BICIMI, "kasa_raporlari"));
   assert.doesNotMatch(ses, /2222|2\.222|gunIcindeCikan|gunIcindeGiren|teslimEdilen/);
@@ -496,7 +496,10 @@ test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asist
   assert.match(tools, /return ctx\.sesKanali \? \{ \.\.\.sesAyOzeti\(summary\) \} : \{ \.\.\.summary \};/);
   // odemeler ve tedarikci_ozeti main'deki gibi: bu kanala özel dal yok
   assert.match(tools, /return ctx\.sesKanali \? \{ \.\.\.sesYilOzeti\(year\) \} : \{ \.\.\.year \};/);
-  assert.equal(tools.match(/sesKanali/g)?.length, 3, "yalnız bağlamın alanı ve ay_ozeti (ay ve yıl)");
+  // Yabancı para birimli şubenin ay özeti (PN08) aynı kuralla: dar biçim yalnız bu kanalda
+  assert.match(tools, /return ctx\.sesKanali \? \{ \.\.\.sesYabanciAyOzeti\(summary\) \} : \{ \.\.\.summary \};/);
+  assert.match(tools, /return ctx\.sesKanali \? \{ \.\.\.sesYabanciYilOzeti\(year\) \} : \{ \.\.\.year \};/);
+  assert.equal(tools.match(/sesKanali/g)?.length, 5, "yalnız bağlamın alanı ve ay_ozeti (ay ve yıl; Türkiye ve yabancı şube)");
   assert.doesNotMatch(tools, /gorunenOdemeler|sesTedarikcileri|sesNakitPlani|gizliKalem/);
   assert.doesNotMatch(read("src/lib/upcoming-scope.ts"), /unassignedItems: UpcomingItem/);
   assert.doesNotMatch(read("src/server/mcp/server.ts"), /sesKanali|kisisel-ucret/);

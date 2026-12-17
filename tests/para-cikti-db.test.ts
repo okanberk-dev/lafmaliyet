@@ -7,7 +7,9 @@
 //     işletme geneli alıcı firmaya giden e-postada kalır; adreslerin hepsi Nairobi'ye bağlıyken "adres yok" denmez.
 //     Önizleme aynı kural. Haftalık özet işletme genelidir: Nairobi'nin adı ve tutarı yok, alıcıları yöneticiler.
 // (b) Nairobi kapsamında (seçili ya da adıyla sorulan) MCP, asistan, işlem kartı, dışa aktarım ve muhasebe paketi kapalı
-//     metni verir: hiçbir tutar, "₺" ve "TL" yok. "Tümü"de Nairobi'nin tutarı yok.
+//     metni verir: hiçbir tutar, "₺" ve "TL" yok. "Tümü"de Nairobi'nin tutarı yok. PN08'den beri hazır ekranların okuma
+//     araçları (ay özeti, kasa raporları, günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi,
+//     hatırlatıcılar) Nairobi'de şilinle açık: tests/asistan-yabanci-para-db.test.ts.
 // (c) Para dışı araç (vardiya, vardiya kartı) "Tümü"de Nairobi'yi göstermeye devam eder; Nairobi kapsamında açık.
 // (d) Kasa raporu e-postası Nairobi'de KES ile gider (P8a; ₺ ve "TL" yok); gün sonu e-postası Nairobi için tetiklenmez
 //     (günü kabul edilmez: tests/asilpos-gun-para-birimi-db.test.ts).
@@ -58,12 +60,10 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
 
   const mcpAraclari = (ay: string) =>
     [
-      ["ay_ozeti", { ay }],
       ["urun_karliligi", { ay }],
       ["zam_etkisi", {}],
       ["tedarikci_ozeti", {}],
       ["odemeler", { nakitPlani: true }],
-      ["kasa_raporlari", { baslangic: `${ay}-01`, bitis: BUGUN }],
     ] as const;
 
   async function mcp(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -106,14 +106,12 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
   }
 
   const PARA_ARACLARI: [string, Record<string, unknown>][] = [
-    ["gunluk_satislar", { baslangic: "2026-11-23", bitis: "2026-11-24" }],
-    ["asilpos_durumu", {}],
     ["stok_durumu", {}],
     ["stok_donemi", {}],
     ["stok_hareketleri", {}],
     ["parasut_bekleyenler", {}],
-    ["ay_ozeti", {}],
-    ["kasa_raporlari", { baslangic: "2026-11-01", bitis: BUGUN }],
+    ["urun_karliligi", {}],
+    ["tedarikci_ozeti", {}],
   ];
 
   test("(b) asistan: Nairobi seçiliyken tutar taşıyan her araç kapalı metni verir (tutar yok)", async () => {
@@ -144,7 +142,7 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
 
   test("(b) asistan: Tümü'de şubeyi adıyla soran para aracı Nairobi'de kapalı; şube sorusu Nairobi'yi saymaz", async () => {
     for (const [name, args] of [
-      ["gunluk_satislar", { baslangic: "2026-11-23", bitis: "2026-11-24", sube: "nairobi" }],
+      ["urun_karliligi", { sube: "nairobi" }],
       ["stok_durumu", { sube: "Nairobi" }],
       ["stok_hareketleri", { sube: "Nairobi" }],
     ] as const) {
@@ -194,11 +192,8 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       }
     };
     for (const [name, args] of [
-      ["gelir_gider", {}],
       ["receteler", { urun: "Latte" }],
-      ["kacak_kayip", {}],
-      ["zayi", {}],
-      ["hatirlaticilar", {}],
+      ["faturalar", {}],
       ["neden_dustu", {}],
     ] as const) {
       // Aracın çözücüsü (mcpBranchScope) kimliği ve adı küçük harfle (tr) birebir arar: üçü de Nairobi'ye çözülür

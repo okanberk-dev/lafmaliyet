@@ -8,6 +8,7 @@ import { SPECIAL_KIND_LABEL } from "@/lib/ozel-gun";
 import { addDays, shiftMonth, todayTR, type ReminderKind, type UpcomingStatus } from "@/lib/reminders";
 import { KIND_LABEL, type StaffRequestKind } from "@/lib/staff-requests";
 import type { SpecialKind } from "@/lib/takvim";
+import { sumKurus } from "@/lib/money";
 import { WASTE_KIND_LABEL, type WasteKind } from "@/lib/waste";
 
 import { temizMetin } from "./bicim";
@@ -42,6 +43,16 @@ export interface AyOku {
   malMaliyeti: number | null;
   toplamGider: number | null;
   kar: number | null;
+  /**
+   * Ay yabancı para birimli şubenin "kayıtlı giderlerle" kârıyla okundu (PN08; src/lib/mcp/answers/yabanci-ay.ts): mal
+   * maliyeti yok, gider şubenin sabit giderleri ve aylık harcamaları. Çıktıya geçmez; aracın toplamını ve bilgisini seçer
+   */
+  kayitliGiderlerle?: true;
+  /**
+   * Yabancı para birimli şubenin ülkesinin KDV oranı bilinmiyor (PN08): KDV hariç ciro ve kâr null (Genel bakış ve
+   * Gelir-gider de çizmez). Çıktıya geçmez; aracın bilgisi kârın nasıl bulunduğu yerine oranın bilinmediğini söyler
+   */
+  kdvOraniBilinmiyor?: true;
 }
 
 /** Fatura satırı (açıklama ve not yok) */
@@ -72,7 +83,7 @@ export interface UrunOku {
   kalemler: { hammadde: string; miktar: number; birim: string; maliyet: number }[];
 }
 
-/** Kaçak raporunun bir kalemi: fark kendi sayım biriminde (eksi kaçak), tutar TL (fiyatı yoksa null) */
+/** Kaçak raporunun bir kalemi: fark kendi sayım biriminde (eksi kaçak), tutar ana para biriminde (fiyatı yoksa ya da okuma tutarsızsa null) */
 export interface KacakKalemi {
   malzeme: string;
   fark: number;
@@ -88,10 +99,15 @@ export interface KacakOku {
   sube: string;
   /** "sube-sec": seçilebilecek şubeler; kullanıcıya hangisi sorulur */
   subeler?: string[];
+  /**
+   * Okuma yabancı para birimli şubenin (PN08): kalemlerin tutarı hammaddenin ana para birimindeki fiyatıyla bulunur, o
+   * şubenin parasıyla değil; tutarlar okunmaz (null), araç yalnız miktarları verir
+   */
+  tutarsiz?: true;
   rapor: {
-    kacakToplam: number;
-    fazlaToplam: number;
-    net: number;
+    kacakToplam: number | null;
+    fazlaToplam: number | null;
+    net: number | null;
     kacanlar: KacakKalemi[];
     fazlalar: KacakKalemi[];
     sayilmayan: number;
@@ -129,6 +145,17 @@ export interface HatirlaticiOku {
   tutar: number | null;
   vade: string;
   durum: UpcomingStatus;
+}
+
+/** Hatırlatıcıların okuması: liste ve kapsamın para birimi */
+export interface HatirlaticilarOku {
+  liste: HatirlaticiOku[];
+  /**
+   * Kapsam yabancı para birimli şube (PN08): liste yalnız şubenin kendi hatırlatıcıları (işletme geneli olanlar ana para
+   * birimindedir) ve Ödemeler ekranı bu para biriminde kapalı (src/lib/ekran-para.ts "para", işletme geneli): araç
+   * bağlantı vermez, bilgi Ödemeler'i göstermez
+   */
+  yabanci?: true;
 }
 
 export interface OzelGunOku {
@@ -187,7 +214,7 @@ export interface EkOkuyucular {
   eldekiStok(now: Date): Promise<StokOku[]>;
   zayi(from: string, to: string): Promise<ZayiOku[]>;
   bekleyenOnaylar(now: Date): Promise<BekleyenOnayOku>;
-  hatirlaticilar(now: Date): Promise<HatirlaticiOku[]>;
+  hatirlaticilar(now: Date): Promise<HatirlaticilarOku>;
   ozelGunler(now: Date): Promise<OzelGunOku[]>;
   kasaGunleri(from: string, to: string): Promise<KasaGunuOku[]>;
   /** Gün gün ürün satışı (yalnız AsilPOS şubeleri, geçiş gününden sonra); kapsamda AsilPOS'lu şube yoksa null */
@@ -201,6 +228,14 @@ export interface EkOkuyucular {
 const zSesSube = zSube;
 const ad = (v: string, max = 60) => cleanName(v, max);
 const toplam = (xs: readonly (number | null)[]) => r2(xs.reduce<number>((a, v) => a + (v ?? 0), 0));
+/**
+ * Yabancı şubenin toplamı (PN08): tamsayı kuruşta, boş değer sayılmaz; hiç dolu değer yoksa null (0 değil: ülkenin oranı
+ * bilinmeyen şubenin kârı "sıfır" okunmasın; src/lib/mcp/answers/yabanci-ay.ts yıl toplamıyla aynı kural)
+ */
+const kuruslu = (xs: readonly (number | null)[]) => {
+  const dolu = xs.filter((v): v is number => v !== null);
+  return dolu.length ? sumKurus(dolu) : null;
+};
 
 /** Ürünün okunan adı: tek boyda yalnız ad ("Cookie"), öbürlerinde boyla ("Latte M"); src/lib/waste.ts › productLabel */
 export const urunEtiketi = (u: { ad: string; boy: string }) => (u.boy === "Tek" || !u.boy ? u.ad : `${u.ad} ${u.boy}`);
@@ -257,15 +292,26 @@ function gelirGider(d: EkOkuyucular): SesAraci {
       const liste: string[] = [];
       for (let a = baslangic; a <= bitis && liste.length <= GELIR_GIDER_EN_COK_AY; a = shiftMonth(a, 1)) liste.push(a);
       if (liste.length > GELIR_GIDER_EN_COK_AY) throw new ToolInputError(`En çok ${GELIR_GIDER_EN_COK_AY} ay okunabilir`);
-      const aylar = (await d.aylar(liste, ctx)).map((a) => ({ ay: a.ay, ayAdi: a.ayAdi, ciroKdvHaric: a.ciroKdvHaric, malMaliyeti: a.malMaliyeti, toplamGider: a.toplamGider, kar: a.kar }));
+      const okunan = await d.aylar(liste, ctx);
+      // Yabancı para birimli şube (PN08): kâr kayıtlı giderlerle, mal maliyeti yok; toplamlar tamsayı kuruşta. Ülkenin KDV
+      // oranı bilinmiyorsa KDV hariç ciro ve kâr yok (null), bilgi bunu söyler
+      const kayitli = okunan.some((a) => a.kayitliGiderlerle);
+      const oransiz = okunan.some((a) => a.kdvOraniBilinmiyor);
+      const aylar = okunan.map((a) => ({ ay: a.ay, ayAdi: a.ayAdi, ciroKdvHaric: a.ciroKdvHaric, malMaliyeti: a.malMaliyeti, toplamGider: a.toplamGider, kar: a.kar }));
       const karli = aylar.filter((a) => a.kar !== null).sort((x, y) => y.kar! - x.kar! || x.ay.localeCompare(y.ay));
       return {
         aralik: { baslangic, bitis },
         aylar,
-        toplam: { ciroKdvHaric: toplam(aylar.map((a) => a.ciroKdvHaric)), malMaliyeti: toplam(aylar.map((a) => a.malMaliyeti)), toplamGider: toplam(aylar.map((a) => a.toplamGider)), kar: toplam(aylar.map((a) => a.kar)) },
+        toplam: kayitli
+          ? { ciroKdvHaric: kuruslu(aylar.map((a) => a.ciroKdvHaric)), malMaliyeti: null, toplamGider: kuruslu(aylar.map((a) => a.toplamGider)), kar: kuruslu(aylar.map((a) => a.kar)) }
+          : { ciroKdvHaric: toplam(aylar.map((a) => a.ciroKdvHaric)), malMaliyeti: toplam(aylar.map((a) => a.malMaliyeti)), toplamGider: toplam(aylar.map((a) => a.toplamGider)), kar: toplam(aylar.map((a) => a.kar)) },
         enKarliAy: karli[0]?.ayAdi ?? null,
         enZayifAy: karli.length > 1 ? karli[karli.length - 1].ayAdi : null,
-        bilgi: "Bu kanalda yalnız ciro, mal maliyeti, toplam gider ve kâr; gider kırılımı panelde Gelir-gider'de ve Panel asistanında.",
+        bilgi: oransiz
+          ? "Bu şubenin ülkesinin KDV oranı bilinmiyor: KDV hariç ciro ve kâr hesaplanmaz, yalnız toplam gider (şubenin sabit giderleri ve aylık harcamaları); mal maliyeti bu şubede hesaplanmaz. Gider kırılımı panelde Gelir-gider'de."
+          : kayitli
+            ? "Bu şubede kâr kayıtlı giderlerle: KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları; mal maliyeti bu şubede hesaplanmaz. Gider kırılımı panelde Gelir-gider'de."
+            : "Bu kanalda yalnız ciro, mal maliyeti, toplam gider ve kâr; gider kırılımı panelde Gelir-gider'de ve Panel asistanında.",
         panelAdresi: "/panel/gelir-gider",
       };
     },
@@ -393,6 +439,28 @@ const KACAK_DURUM: Record<KacakOku["durum"], string> = {
   "sube-sec": "Kaçak raporu şube şube; hangi şubenin raporu isteniyor, sorun",
 };
 
+/**
+ * Tutarsız okumada (yabancı para birimli şube, PN08) kalemlerin seçimi ve sırası miktara göre: kaçanlar eksi farkı en büyük
+ * olandan, fazlalar artı farkı en büyük olandan (sayım biriminde; eşitte ada göre), farkı olan her kalem (fiyatı olmayan
+ * da). Raporun kendi listeleri (src/lib/kacak.ts leakReport: leaks, surplus) hammaddenin ana para birimindeki fiyatıyla
+ * seçilir ve sıralanır, fiyatsız kalemi hiç almaz; Türkiye yolu onları okur (değişmedi). Birimler farklı olabilir (LT, KG,
+ * adet): sıra miktarın sayım birimindeki büyüklüğüdür, tutar değil
+ */
+export function miktaraGoreKacak(kalemler: readonly KacakKalemi[]): { kacanlar: KacakKalemi[]; fazlalar: KacakKalemi[] } {
+  const adla = (a: KacakKalemi, b: KacakKalemi) => a.malzeme.localeCompare(b.malzeme, "tr");
+  return {
+    kacanlar: kalemler.filter((x) => x.fark < 0).sort((a, b) => a.fark - b.fark || adla(a, b)),
+    fazlalar: kalemler.filter((x) => x.fark > 0).sort((a, b) => b.fark - a.fark || adla(a, b)),
+  };
+}
+
+/**
+ * kacak_kayip'in bağlantısı: Kaçak raporu; yabancı para birimli şubede (tutarsız okuma) o ekran kapalı ("para"), aynı
+ * bölümün o para biriminde açık ekranı Kayıp önleme ("hazir"; src/lib/ekran-para.ts)
+ */
+const KACAK_EKRANI = "/panel/raporlar/kacak";
+const KAYIP_ONLEME_EKRANI = "/panel/raporlar/kayip";
+
 function kacakKayip(d: EkOkuyucular): SesAraci {
   return {
     name: "kacak_kayip",
@@ -408,7 +476,8 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
         malzeme: ad(x.malzeme),
         [alan]: r2(Math.abs(x.fark) * 1000) / 1000,
         birim: x.birim,
-        tutar: x.tutar === null ? null : r2(Math.abs(x.tutar)),
+        // Yabancı para birimli şubede (PN08) tutar alanı yok: yalnız miktar
+        ...(k.tutarsiz ? {} : { tutar: x.tutar === null ? null : r2(Math.abs(x.tutar)) }),
       });
       return {
         ay: k.ay,
@@ -418,9 +487,7 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
         ...(k.subeler ? { subeler: k.subeler.map((x) => ad(x)) } : {}),
         ...(k.rapor
           ? {
-              kacakTutari: r2(Math.abs(k.rapor.kacakToplam)),
-              fazlaTutari: r2(k.rapor.fazlaToplam),
-              netTutar: r2(k.rapor.net),
+              ...(k.tutarsiz ? {} : { kacakTutari: r2(Math.abs(k.rapor.kacakToplam ?? 0)), fazlaTutari: r2(k.rapor.fazlaToplam ?? 0), netTutar: r2(k.rapor.net ?? 0) }),
               enCokKacan: k.rapor.kacanlar.slice(0, 5).map((x) => kalem(x, "eksikMiktar")),
               enCokFazla: k.rapor.fazlalar.slice(0, 3).map((x) => kalem(x, "fazlaMiktar")),
               sayilmayanKalem: k.rapor.sayilmayan,
@@ -428,8 +495,10 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
               gunSonuGelmeyenGun: k.rapor.eksikGun,
             }
           : {}),
-        bilgi: "Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.",
-        panelAdresi: "/panel/raporlar/kacak",
+        bilgi: k.tutarsiz
+          ? "Kaçağın tutarı bu şubede verilmez (hammadde fiyatları şubenin para biriminde değil); yalnız miktarlar, en büyük farktan. Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kaçak raporu ekranı bu şubede açık değil; kasa farkı, ikram ve indirim panelde Kayıp önleme'de."
+          : "Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.",
+        panelAdresi: k.tutarsiz ? KAYIP_ONLEME_EKRANI : KACAK_EKRANI,
       };
     },
   };
@@ -585,7 +654,8 @@ function hatirlaticilar(d: EkOkuyucular): SesAraci {
       const args = raw as z.output<typeof hatirlaticilarInput>;
       const yonetici = d.rol() === "admin";
       const ufuk = addDays(todayTR(ctx.now), args.gun);
-      const hepsi = (await d.hatirlaticilar(ctx.now)).filter((h) => h.durum === "overdue" || h.vade <= ufuk);
+      const okunan = await d.hatirlaticilar(ctx.now);
+      const hepsi = okunan.liste.filter((h) => h.durum === "overdue" || h.vade <= ufuk);
       const adli = yonetici ? hepsi.filter((h) => ADLI_HATIRLATICI_TURLERI.includes(h.tur)) : [];
       const sayilan = hepsi.filter((h) => !adli.includes(h));
       const sayilar = new Map<ReminderKind, number>();
@@ -602,10 +672,14 @@ function hatirlaticilar(d: EkOkuyucular): SesAraci {
             }
           : {}),
         turlereGore: [...sayilar.entries()].map(([tur, adet]) => ({ tur: HATIRLATICI_TUR[tur], adet })).sort((a, b) => b.adet - a.adet || a.tur.localeCompare(b.tur, "tr")),
-        bilgi: yonetici
-          ? "Kira ve fatura hatırlatıcıları ad ve tutarla; maaş, vergi, ödeme ve diğer türler bu kanalda yalnız sayı. Ayrıntı panelde Ödemeler'de."
-          : "Bu kanalda hatırlatıcılar yalnız türüne göre sayı.",
-        panelAdresi: "/panel/hatirlaticilar",
+        // Yabancı para birimli şube (PN08): yalnız şubenin kendi hatırlatıcıları; Ödemeler ekranı o para biriminde kapalı,
+        // bağlantı verilmez
+        bilgi: okunan.yabanci
+          ? `${yonetici ? "Kira ve fatura hatırlatıcıları ad ve tutarla; maaş, vergi, ödeme ve diğer türler bu kanalda yalnız sayı" : "Bu kanalda hatırlatıcılar yalnız türüne göre sayı"}. Bu şubede yalnız şubenin kendi hatırlatıcıları (işletme geneli olanlar ana para birimiyle tutulur); Ödemeler ekranı bu şubede açık değil.`
+          : yonetici
+            ? "Kira ve fatura hatırlatıcıları ad ve tutarla; maaş, vergi, ödeme ve diğer türler bu kanalda yalnız sayı. Ayrıntı panelde Ödemeler'de."
+            : "Bu kanalda hatırlatıcılar yalnız türüne göre sayı.",
+        ...(okunan.yabanci ? {} : { panelAdresi: "/panel/hatirlaticilar" }),
       };
     },
   };

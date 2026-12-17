@@ -2,7 +2,7 @@ import "server-only";
 
 import type { z } from "zod";
 
-import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, type BranchScope, toplamaSubeleri } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { latestSalesMonth } from "@/lib/calc/insights";
@@ -11,14 +11,18 @@ import { businessDate } from "@/lib/cash-report";
 import { cashReportSummary } from "@/lib/mcp/answers/cash";
 import { checkRange, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthSummary, yearSummary } from "@/lib/mcp/answers/month";
+import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { sharedPaymentsAnswer, upcomingPayments } from "@/lib/mcp/answers/payments";
 import { priceRiseImpact } from "@/lib/mcp/answers/prices";
 import { productProfitability } from "@/lib/mcp/answers/products";
 import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
 import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "@/lib/mcp/schemas";
-import { sesAyOzeti, sesYilOzeti } from "@/lib/kisisel-ucret";
+import type { ParaBicimi } from "@/lib/format";
+import { sesAyOzeti, sesYabanciAyOzeti, sesYabanciYilOzeti, sesYilOzeti } from "@/lib/kisisel-ucret";
+import { kapsamParasi } from "@/lib/para";
 import { addDays, daysBetween, todayTR } from "@/lib/reminders";
+import { subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
 import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
@@ -85,9 +89,14 @@ async function kasaTills(from: string): Promise<{ id: string; name: string; firs
  *
  * Para birimi Türk lirası olmayan şubenin kapsamında (seçili ya da `sube` ile sorulan; P6, src/lib/cikti-para.ts) tutar
  * taşıyan araç çalışmaz: yanıt yalnız `{ kapsam, kapali }` (tek metin, hiçbir tutar). Kapı aracın kaydına bakar (`cikti`):
- * araç biçimleyiciye geçince (P8, P10) kaydı "hazir" olur, burası değişmez
+ * araç biçimleyiciye geçince (P8, P10) kaydı "hazir" olur, burası değişmez. Açık araç `fn`'in üçüncü girdisiyle kapsamın
+ * para birimini (`para`; "Tümü" ana para birimi) ve şube kütüğünü alır (PN08: hazır araçlar tutarı onunla yazar)
  */
-async function scoped(raw: string | undefined, cikti: CiktiAdi, fn: (scope: BranchScope, label: string) => Promise<Record<string, unknown>>): Promise<Record<string, unknown>> {
+async function scoped(
+  raw: string | undefined,
+  cikti: CiktiAdi,
+  fn: (scope: BranchScope, label: string, ek: { para: ParaBicimi; branches: readonly BranchRow[] }) => Promise<Record<string, unknown>>,
+): Promise<Record<string, unknown>> {
   const [branches, lock, current] = await Promise.all([listBranches(), staffBranchLock(), currentBranchScope()]);
   const picked = raw === undefined ? { scope: current } : mcpBranchScope(raw, branches);
   if ("error" in picked) throw new ToolInputError(picked.error);
@@ -96,7 +105,7 @@ async function scoped(raw: string | undefined, cikti: CiktiAdi, fn: (scope: Bran
   const label = branchScopeLabel(scope, branches);
   const kapali = yabanciKapsamKapali(cikti, scope, branches);
   if (kapali) return kapaliYanit(label, kapali);
-  return { kapsam: label, ...(await withBranchScope(scope, () => fn(scope, label))) };
+  return { kapsam: label, ...(await withBranchScope(scope, () => fn(scope, label, { para: kapsamParasi(scope, branches), branches }))) };
 }
 
 /** Firma geneli araçların kapsamı (arama): şubeye bölünmez */
@@ -112,8 +121,18 @@ export const TOOLS = [
     inputSchema: ayOzetiInput,
     run: async (args, ctx) => {
       if (args.ay && args.yil !== undefined) throw new ToolInputError("Ay ya da yıldan yalnız birini verin");
-      return scoped(args.sube, "arac:ay_ozeti", async () => {
+      return scoped(args.sube, "arac:ay_ozeti", async (scope, _label, { para, branches }) => {
         const model = await loadModel();
+        // Yabancı para birimli şube (PN08): Genel bakış ve Gelir-gider'in o şubedeki rakamları, şubenin para biriminde
+        if (yabanciParada(para.birim)) {
+          const yer = subeYeri(scope, branches);
+          if (args.yil !== undefined) {
+            const year = yabanciYilSummary(model, args.yil, ctx, para, yer);
+            return ctx.sesKanali ? { ...sesYabanciYilOzeti(year) } : { ...year };
+          }
+          const summary = yabanciAySummary(model, args.ay ?? model.currentMonth, ctx, para, yer);
+          return ctx.sesKanali ? { ...sesYabanciAyOzeti(summary) } : { ...summary };
+        }
         if (args.yil !== undefined) {
           const year = yearSummary(model, args.yil, ctx);
           return ctx.sesKanali ? { ...sesYilOzeti(year) } : { ...year };
@@ -235,7 +254,7 @@ export const TOOLS = [
     inputSchema: kasaRaporlariInput,
     run: async (args, ctx) => {
       checkRange(args.baslangic, args.bitis, { maxDays: 92, today: todayTR(ctx.now) });
-      return scoped(args.sube, "arac:kasa_raporlari", async () => {
+      return scoped(args.sube, "arac:kasa_raporlari", async (_scope, _label, { para }) => {
         const [reports, firstReport, before, tills] = await Promise.all([
           cashReportsBetween(args.baslangic, args.bitis),
           firstCashReportDate(),
@@ -243,7 +262,7 @@ export const TOOLS = [
           kasaTills(args.baslangic),
         ]);
         const through = addDays(businessDate(ctx.now), -1);
-        return { ...cashReportSummary(reports, { from: args.baslangic, to: args.bitis, through, firstReport, before, base: ctx.base, tills: tills ?? undefined }) };
+        return { ...cashReportSummary(reports, { from: args.baslangic, to: args.bitis, through, firstReport, before, base: ctx.base, tills: tills ?? undefined, para }) };
       });
     },
   }),

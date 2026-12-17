@@ -149,10 +149,27 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     assert.equal(kapali === null, KAYIT[k].sinif !== "para", k);
   }
   // Yabancı para biriminde verilen çıktılar (P8a): kasa raporu e-postası ve deneme e-postası; P8b-3: gün sonu e-postaları,
-  // asistanın gün sonu, Bugün özeti ve bekleyen işleri. Para dışı araçlar (vardiya, arama, tahmini stok) açık
-  assert.deepEqual(CIKTI_HAZIR, ["eposta:kasa-raporu", "eposta:gun-sonu", "arac:gun_sonu", "arac:bugun_ozeti", "arac:bekleyen_isler", "bildirim:src/server/actions/cash-report.ts"]);
+  // asistanın gün sonu, Bugün özeti ve bekleyen işleri; PN08: hazır ekranların okuma araçları (ay özeti, kasa raporları,
+  // günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi ve hatırlatıcıları). Para dışı araçlar
+  // (vardiya, arama, tahmini stok) açık
+  assert.deepEqual(CIKTI_HAZIR, [
+    "eposta:kasa-raporu",
+    "eposta:gun-sonu",
+    "arac:ay_ozeti",
+    "arac:kasa_raporlari",
+    "arac:gun_sonu",
+    "arac:gunluk_satislar",
+    "arac:asilpos_durumu",
+    "arac:bugun_ozeti",
+    "arac:bekleyen_isler",
+    "arac:gelir_gider",
+    "arac:kacak_kayip",
+    "arac:zayi",
+    "arac:hatirlaticilar",
+    "bildirim:src/server/actions/cash-report.ts",
+  ]);
   for (const k of ["arac:vardiya", "arac:ara", "arac:stok_tahmini", "islem:vardiya_hucre_yaz", "arac:panel_rehberi"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "parasiz", k);
-  for (const k of ["eposta:sabah-ozeti", "dosya:/api/export", "dosya:/api/muhasebe/paket", "arac:kasa_raporlari", "islem:kasadan_cikan_ekle"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "para", k);
+  for (const k of ["eposta:sabah-ozeti", "dosya:/api/export", "dosya:/api/muhasebe/paket", "arac:urun_karliligi", "arac:receteler", "arac:neden_dustu", "islem:kasadan_cikan_ekle"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "para", k);
 });
 
 test("(b) indirme bağlantıları: tutar taşıyan dosyaya bağlanan her ekran kapıyı sorar ve kapalıysa bağlantı yerine metin çizer", () => {
