@@ -1002,8 +1002,9 @@ o kararların ("Kalsın") yerini kalem kalem sayma aldı (`tests/fatura-stok-db.
 - Aynı anda tek eşitleme çalışır (Postgres danışma kilidi, `SYNC_LOCK`; birden çok Paraşüt hesabı da sırayla): sabah işi sürerken "Şimdi eşitle" ya da
   e-posta işinin yeniden denemesi başlamaz, "Paraşüt eşitlemesi zaten sürüyor" yanıtı döner. İki dakikadan eski
   "sürüyor" kaydı yarıda kesilmiş sayılır.
-- Günlük işler (Vercel Cron, `Authorization: Bearer $CRON_SECRET`; Hobby planında her iş kendi saatinin bir
-  saatlik penceresinde çalışır): `GET /api/cron/parasut` 07:00–08:00 (04:30 UTC) Paraşüt'ü eşitler;
+- Günlük işler (Vercel Cron, `Authorization: Bearer $CRON_SECRET`; Pro planında her iş planlanan
+  dakikada başlar; bir saatlik pencereler Hobby döneminden kaldı): `GET /api/cron/parasut` 07:00–08:00 (04:30 UTC)
+  Paraşüt'ü eşitler;
   `GET /api/cron/gunluk` 08:00–09:00 (05:00 UTC) sabah e-postasını gönderir. Paraşüt işi o sabah başarıyla
   çalışmadıysa e-posta işi önce bir kez daha eşitler; böylece e-postaya o sabahın faturaları girer.
 - Vercel → Asil yönetim panelinin projesi → Settings → Cron Jobs ekranında iki iş görünür; **Run** ile elle çalıştırılabilir,

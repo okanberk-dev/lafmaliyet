@@ -36,7 +36,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | yayında (#519 #521 ile girdi, 0.96.3) |
 | 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | yayında (#517 #521 ile girdi, 0.96.1) |
 | 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22). Adreslerin hepsi öbür şubeye bağlıyken sabah işinin "kısmen" sayılmaması düştü: PN09 ile çelişiyor (MANTIKSIZLAR.md) | yayında (#518 #521 ile girdi, 0.96.2) |
-| 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | sırada |
+| 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | PR'da: Pro'nun sınırları 17 Ara'da Vercel belgesinden okundu (günlük 1 gün, cron dakikasında, günde 6000 dağıtım, herhangi bir eski canlıya geri alma, log drain Pro'da); sürüm yok |
 | 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | sırada |
 | 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | sırada |
 | 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | sırada |
@@ -1512,11 +1512,10 @@ cirosu (Uzaktan › Raporlar).
   görünmez. Raporlar'da ayın 1'i Pazartesi olan haftada "Bu hafta" kıyası önceki ayla yapılır (patron panelinden farklı
   görünür; ürün kararı).
 - **Başlanmadı:** P6 (DP5–DP7), ŞUBE-SABİTLE'nin siteye toplu yazımı (DP10), AS1–3 (DP11–DP13).
-- Hobby döneminden kalan anmalar (DP1; plan artık Pro; davranışı anlattıkları için dokunulmadı, Pro'da sınırın gevşeyip gevşemediği
-  doğrulanmadı): `docs/DEPLOY.md:81` (26 Ekim dağıtım sınırı olayı) ve `:784` ("Hobby esnek"), `docs/BILDIRIMLER.md:161` ve
-  `:426`, `docs/HAFTALIK-OZET.md:17`, `docs/KONTROL-LISTELERI.md:274`, `docs/PARASUT.md:986`; `docs/planlar/` altındaki eski
-  plan ve denetim belgeleri (BRIEF2, CRITIQUE2, HIZ-OLCUMU, fotograf, haftalik, k5-p7-tasarim, mcp, modpos-api, ops, siparis,
-  denetim-2026-10-26) tarihsel kayıt olarak kaldı.
+- Hobby döneminden kalan anmalar (DP1, 17 Ara): Pro'nun sınırları Vercel belgesinden okundu ve DEPLOY § 8, BILDIRIMLER,
+  HAFTALIK-OZET, KONTROL-LISTELERI, PARASUT, HATA-KAYDI'na yazıldı (26 Ekim dağıtım sınırı olayı tarih olarak kaldı);
+  `docs/planlar/` altındaki eski plan ve denetim belgeleri (BRIEF2, CRITIQUE2, HIZ-OLCUMU, fotograf, haftalik,
+  k5-p7-tasarim, mcp, modpos-api, ops, siparis, denetim-2026-10-26) tarihsel kayıt olarak kaldı.
 
 ## 5. Sahipte
 

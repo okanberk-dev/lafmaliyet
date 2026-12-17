@@ -665,23 +665,29 @@ test("DEPLOY.md: Neon'un uyanışında yeniden deneme; günlükteki satır creat
   assert.ok(s3.includes("`write CONNECTION_CLOSED …-pooler…:5432`"));
 });
 
-test("DEPLOY.md § 8: Vercel Pro planı, Hobby döneminden kalan sınırlar (bir saatlik günlük, 7 günlük hata kümesi, cron penceresi), kullanım şartı", async () => {
+test("DEPLOY.md § 8: Vercel Pro planı, Pro'nun doğrulanmış sınırları (bir günlük günlük, 7 günlük hata kümesi, dakikalık cron, günde 6000 dağıtım), kullanım şartı", async () => {
   const doc = read("docs/DEPLOY.md").replace(/\s*\n\s*/g, " ");
   const s8 = doc.slice(doc.indexOf("## 8. Plan ve günlükler (Vercel Pro)"));
   assert.ok(s8.startsWith("## 8."), "bölüm yok");
   for (const s of [
     "ücretli **Pro** planında (5 Aralık 2026'da Vercel'in faturalama kaydından okundu",
     "kişisel ve ticari olmayan kullanım",
-    "Pro'da hangisinin gevşediği tek tek doğrulanmadı",
-    "yalnız son bir saati tutuyordu",
-    "Pro'daki süre doğrulanmadı",
+    "Pro'daki değerler 17 Aralık 2026'da Vercel'in belgelerinden",
+    "**Çalışma günlüğü bir gün.**",
+    "Pro'da son bir günü tutar (Hobby'de bir saatti",
     "son 7 gün",
     "**Log drain kurulu değil.**",
     "Ayarlar › Günlük işler",
-    "`/api/cron/parasut` 07:00–08:00, `/api/cron/gunluk` 08:00–09:00",
-    "Günde en çok 100 dağıtım",
+    "**Cron dakikasında.**",
+    "`/api/cron/parasut` 07:30, `/api/cron/gunluk` 08:00",
+    "**Günde en çok 6000 dağıtım** (saatte 450; Hobby'de günde 100'dü",
+    "Instant Rollback Pro'da canlı alana bağlanmış her dağıtıma döner",
   ]) {
     assert.ok(s8.includes(s), `§ 8'de yok: ${s}`);
+  }
+  // Hobby döneminin "doğrulanmadı" ve "bir saat" iddiaları kalktı
+  for (const s of ["tek tek doğrulanmadı", "Pro'daki süre doğrulanmadı", "Günde en çok 100 dağıtım", "**Cron günde bir ve saat esnek.**"]) {
+    assert.ok(!s8.includes(s), `§ 8'de eski iddia kaldı: ${s}`);
   }
   // Andığı kurallar kodla aynı: cron saatleri vercel.json'da, "çalışmadı" beklemesi job-health'te
   const crons = (JSON.parse(read("vercel.json")) as { crons: { path: string; schedule: string }[] }).crons;

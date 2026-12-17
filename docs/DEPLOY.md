@@ -104,8 +104,10 @@ canlıya uygulamıştı. Sonucu: yeni sütun isteyen bir PR'ın önizlemesi o s�
 canlı veri korunur. Önizlemelere ayrı veritabanı vermek için Vercel › Storage › Neon'da önizleme dalları açılır ve
 Preview ortamına `MIGRATE_ON_PREVIEW=1` eklenir; o zaman her önizleme kendi dalına migration uygular.
 
-**`claude/**` dallarında önizleme yok (26 Eki 2026).** Vercel Hobby planı ekip başına 24 saatte en çok 100 dağıtım
-açar (`api-deployments-free-per-day`); 26 Ekim akşamı bu sınır doldu ve canlı dağıtımlar da reddedildi. Bu yüzden
+**`claude/**` dallarında önizleme yok (26 Eki 2026).** O gün plan Hobby'ydi: ekip başına 24 saatte en çok 100 dağıtım
+(`api-deployments-free-per-day`); 26 Ekim akşamı bu sınır doldu ve canlı dağıtımlar da reddedildi. Pro'da sınır günde
+6000, saatte 450 dağıtım (Vercel › Limits, 17 Ara 2026'da okundu); kural yine de durur: her push bir derleme dakikası
+harcar ve gereksiz önizleme CI'ı yeniden koşturur. Bu yüzden
 `vercel.json` `git.deploymentEnabled` ile `claude/**` dallarına önizleme açılmaz; yalnız `main` (canlı) dağıtılır.
 Bu dallardaki değişiklik yerelde `npm run build` ile derlenir. Bir dalda önizleme gerekirse dal `claude/` dışında bir
 adla açılır (ör. `onizleme/<konu>`); `vercel.json`'daki satır **çıkarılmaz**: dal birleşince kural main'den de
@@ -823,29 +825,32 @@ DATABASE_URL="<neon bağlantı adresi>" npm run db:reset -- --onay=<sunucu adı>
 
 Ekip Vercel'in ücretli **Pro** planında (5 Aralık 2026'da Vercel'in faturalama kaydından okundu; 26 Ekim 2026 denetiminde
 (E-67) plan Hobby'ydi; Hobby kişisel ve ticari olmayan kullanım içindir, bu sorun Pro ile kalktı; sahibe soru 10 böylece
-yanıtlandı, `docs/planlar/KALAN-ISLER.md`). Aşağıdaki sınırlar Hobby döneminde yazıldı ve panel
-bunlara göre kuruldu; Pro'da hangisinin gevşediği tek tek doğrulanmadı. Panelin davranışı plana bağlı değil: sınır
-gevşese de aynı çalışır.
+yanıtlandı, `docs/planlar/KALAN-ISLER.md`). Panel Hobby döneminin sınırlarına göre kuruldu; Pro'daki değerler
+17 Aralık 2026'da Vercel'in belgelerinden (Limits, Runtime Logs, Cron Jobs, Drains, Instant Rollback) okundu ve aşağıya
+yazıldı. Panelin davranışı plana bağlı değil: sınır gevşese de aynı çalışır.
 
-- **Çalışma günlüğü bir saat.** Vercel › Logs (sunucunun `console.error` / `console.warn` satırları dahil) Hobby'de
-  yalnız son bir saati tutuyordu (Vercel "Hobby retains 1 hour" diyordu; Pro'daki süre doğrulanmadı). "Dün akşam kasa raporu
-  kaydedilmedi" gibi bir sorunun satırı ertesi gün olmayabilir: sorun bildirilince günlüğe hemen bakın. Uzun ömürlü olanlar:
+- **Çalışma günlüğü bir gün.** Vercel › Logs (sunucunun `console.error` / `console.warn` satırları dahil) Pro'da son bir
+  günü tutar (Hobby'de bir saatti; Observability Plus ile 30 gün, açık değil). "Dün akşam kasa raporu kaydedilmedi" gibi
+  bir sorunun satırı ertesi gün akşama kalmayabilir: sorun bildirilince günlüğe hemen bakın. Uzun ömürlü olanlar:
   - Vercel › Observability'deki hata kümeleri (son 7 gün; aynı hatanın sayısı, ilk ve son görülüşü, yolu);
   - panelin kendi kayıtları: **Ayarlar › Hata kaydı** (sunucu, işlem, tarayıcı hataları ve CSP raporları, 30 gün;
     [HATA-KAYDI.md](HATA-KAYDI.md)), Ayarlar › Günlük işler (her cron çalışması ve adımları), işlem geçmişi, Paraşüt
     eşitleme geçmişi, AsilPOS ve site bağlantılarının durumu.
-- **Log drain kurulu değil.** Günlükleri dışarıya (bir günlük servisine) akıtmak Hobby'de yoktu; Pro'da açılabilir, kurulmadı.
+- **Log drain kurulu değil.** Günlükleri dışarıya (bir günlük servisine) akıtmak Hobby'de yoktu; Pro'da açılabilir (ücretli),
+  kurulmadı.
 - **Hata kancası var (27 Kasım 2026).** `src/instrumentation.ts` (Next'in `onRequestError` kancası), `attempt()`'in
   beklenmeyen hataları, tarayıcı hataları (`/api/hata`) ve CSP raporları panelin veritabanına (`error_log`) yazılır:
   kişisel veri taşımayan satır (hatanın adı, temizlenmiş iletisi, yığının ilk satırları, Next'in hata kodu, yol; istek
   gövdesi, çerez, başlık ve sorgu dizgesi yok), aynı hata tek satırda sayısıyla, 30 gün. Sunucudaki hata yöneticilere
   günde en çok bir e-posta gönderir. Log drain kurulmadıkça günlüklerin tek kalıcı kaydı budur ([HATA-KAYDI.md](HATA-KAYDI.md)).
-- **Cron günde bir ve saat esnek.** Hobby'de her cron günde en çok bir kez ve planlanan saatin içinde herhangi bir
-  dakikada çalışır: `/api/cron/parasut` 07:00–08:00, `/api/cron/gunluk` 08:00–09:00 (Türkiye; § 4). Panel buna göre
-  yazıldı: "çalışmadı" uyarısı pencerenin sonundan 30 dakika sonra (`src/lib/job-health.ts` › `GRACE_MIN`), sabah işi
+- **Cron dakikasında.** Pro'da cron dakikada bir kez çalışabilir ve planlanan dakikada başlar (Hobby'de günde bir kez ve
+  planlanan saatin herhangi bir dakikasında). Panelin işleri günde bir kez kaldı: `/api/cron/parasut` 07:30,
+  `/api/cron/gunluk` 08:00 (Türkiye; § 4). Pencereler Hobby'ye göre yazıldı ve zararsız olduğu için kaldı:
+  "çalışmadı" uyarısı pencerenin sonundan 30 dakika sonra (`src/lib/job-health.ts` › `GRACE_MIN`), sabah işi
   kendi zaman bütçesiyle (`src/server/jobs/capped.ts`).
-- **Günde en çok 100 dağıtım** (§ 3) ve **geri alma yalnız bir önceki canlı sürüme** (Instant Rollback Hobby'de
-  hemen önceki Production dağıtımına döner; daha eskisi için düzeltme ileri yayınlanır, § 7).
+- **Günde en çok 6000 dağıtım** (saatte 450; Hobby'de günde 100'dü, § 3) ve **geri alma daha önce canlıda olmuş herhangi bir
+  dağıtıma** (Instant Rollback Pro'da canlı alana bağlanmış her dağıtıma döner, silinmemişse; Hobby'de yalnız hemen
+  öncekine dönerdi, § 7).
 
 ## 9. Taşıma paketi ve anahtarlar (L8, 4 Aralık 2026)
 
@@ -913,7 +918,7 @@ Kullanılmayan, Vercel'de durabilir: eski `MODPOS_*` (§ 4) ve Neon entegrasyonu
 
 | İş | Bugün | Saat (Türkiye) | Taşınırken |
 | --- | --- | --- | --- |
-| Paraşüt eşitlemesi `GET /api/cron/parasut` | Vercel Cron (`vercel.json`, `30 4 * * *` UTC) | 07:00–08:00 (Hobby esnek) | Herhangi bir zamanlayıcı (crontab, systemd timer): `Authorization: Bearer <CRON_SECRET>` başlığıyla çağırır |
+| Paraşüt eşitlemesi `GET /api/cron/parasut` | Vercel Cron (`vercel.json`, `30 4 * * *` UTC) | 07:30 (Pro'da dakikasında) | Herhangi bir zamanlayıcı (crontab, systemd timer): `Authorization: Bearer <CRON_SECRET>` başlığıyla çağırır |
 | Sabah işi ve e-postası `GET /api/cron/gunluk` | Vercel Cron (`0 5 * * *` UTC) | 08:00–09:00 | Aynı; iş en çok 60 sn sürer (`maxDuration`) |
 | Kontrol listesi hatırlatması `GET /api/cron/kontrol` | GitHub Actions (`.github/workflows/kontrol-hatirlatma.yml`, `7,37 7,11,15,19 * * *` UTC; GitHub gizlisi `CRON_SECRET`, değişken `PANEL_URL`) | 10:07, 14:07, 18:07, 22:07 (+ :37 ikinci deneme) | Barındırmadan bağımsız; yalnız `PANEL_URL` yeni adrese çevrilir |
 
