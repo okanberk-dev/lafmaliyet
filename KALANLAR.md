@@ -128,11 +128,12 @@ her biri sonradan değiştirilebilir):
   baştan okunuyor (`okumayiYinele`). Bilerek kalan: CONNECT_TIMEOUT'un kendisi (bağlantının 10 sn dolmadan zaman aşımı
   vermesi) çözülmedi; günlükte "[db] şube kütüğü okunamadı (…); yeniden okunuyor" uyarısı izlenmeli, ikinci deneme de
   sık düşüyorsa havuz ve bağlantı ayarı ayrıca incelenir.
-  **17 Ara:** ~~CONNECT_TIMEOUT'un kök sebebi~~ ele alındı (dal `db-askida-baglanti`, taban `stok-acilis-ekle`, **0.94.1**;
-  canlıda doğrulanmayı bekliyor): her sorgu ve işlem isteğin waitUntil'ine idle_timeout + 0,5 sn eklenir, işlev boştaki
+  **17 Ara:** ~~CONNECT_TIMEOUT'un kök sebebi~~ ele alındı (**0.94.1**, okanberk-dev/lafmaliyet#502, 17 Ara 06:43'te stokla
+  birlikte yayında; bilgi satırı canlıda 06:47'de görüldü; CONNECT_TIMEOUT imzasının kaybolduğu birkaç gün izlenecek,
+  sebep o zamana dek kanıtlanmış sayılmaz): her sorgu ve işlem isteğin waitUntil'ine idle_timeout + 0,5 sn eklenir, işlev boştaki
   bağlantılar kapanmadan askıya alınmaz (`src/server/db/canli-tut.ts`; docs/DEPLOY.md § 3 "İşlev askıya alınmadan önce
-  havuzun kapanması"). Yayından hemen sonra günlükte örnek başına bir kez
-  `[db] sorgular işlevin ömrüne ekleniyor (vercel, son an biliniyor)` görülmeli; her yeniden denemeden sonra gelen
+  havuzun kapanması"). Yayından hemen sonra günlükte örnek başına bir kez `[db] sorgular işlevin ömrüne ekleniyor (`
+  ile başlayan satır görülmeli (beklenen `vercel, son an biliniyor`); her yeniden denemeden sonra gelen
   `[db] düşen deneme … ms sürdü …` satırı okunur (CONNECT_TIMEOUT'la ~10 sn: Neon'un gerçek uyanışı; öteki hatalarda
   ≥5 sn: askıdan önce başlamış sorgu; 9 sn'den kısa CONNECT_TIMEOUT: saat sıçraması). Bağımsız inceleme gerekli,
   22:00–03:00 birleşmez, geri dönüş Vercel'in anında geri alması ya da geri alan PR. Sıradaki:
@@ -1240,7 +1241,8 @@ bordro şimdi değil, S-09).
 
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
 
-- Sahibin 16 Aralık isteği yapıldı; PR açık, birleştirme sahipte (göç 0137 var: 22:00–03:00 birleşmez). Birleşince Tuzla'da
+- Sahibin 16 Aralık isteği yapıldı; okanberk-dev/lafmaliyet#501 sahibin onayıyla 17 Ara 06:43'te 0.94.1 ile birlikte yayına
+  girdi, göç 0137 derlemede uygulandı. Tuzla'da düğmeye basmak sahipte. Artık Tuzla'da
   Kasım sayımına sonradan eklenen kalemler Eldeki stok'taki bildirimin "Açılışa ekle" düğmesiyle açılışa geçer: yönetici basar,
   onay penceresi kalemleri, miktarları ve kaç TL eklendiğini söyler; geri alınamaz, işlem geçmişine yazılır.
 - Yalnız ekleme: donmuş açılışın eski satırları değişmez; veritabanı yalnız aynı işlemdeki ekleme kaydıyla ve yalnız satır

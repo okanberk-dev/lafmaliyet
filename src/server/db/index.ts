@@ -43,8 +43,9 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
     max,
     // Boşta kalan bağlantı 5 sn'de kapanır, hiçbir bağlantı 5 dakikadan uzun yaşamaz. Her sorgu isteğin ömründe
     // idle_timeout + pay kadar tutulduğu için (izle → canli-tut.ts; BOSTA_KAPANIS_MS bu değere bağlıdır) boştaki
-    // bağlantılar işlev askıya alınmadan kapanır: uyanışta askıdan kalma soket ya da yarım el sıkışması yoktur. Yeniden
-    // deneme (retry.ts) artık yedektir; bağlantı en çok 10 sn bekler, ikinci deneme de işlevin süresine sığsın
+    // bağlantılar işlev askıya alınmadan kapanır: uyanışta askıdan kalma soket ya da yarım el sıkışması kalmaz (son
+    // sorgusu maxDuration'a çok yakın biten istek ve $client işi hariç; canli-tut.ts). Yeniden deneme (retry.ts) artık
+    // yedektir; bağlantı en çok 10 sn bekler, ikinci deneme de işlevin süresine sığsın
     idle_timeout: 5,
     max_lifetime: 5 * 60,
     connect_timeout: 10,

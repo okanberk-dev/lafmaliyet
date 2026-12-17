@@ -400,6 +400,8 @@ describe("Neon'un kimlik doğrulama zaman aşımı: gerçek postgres.js, drizzle
       const t0 = Date.now();
       await Promise.all([...kayitlar]);
       assert.equal(proxy.acik(), 0, `ömür bitince (${Date.now() - t0} ms) boştaki bağlantılar kapanmış`);
+      // Son okuma bağlamsız: arkasında kimsenin beklemediği 5,5 sn'lik bir kayıt kalmasın
+      delete g[sembol];
       const [{ n }] = await db.select({ n: count() }).from(s.jobRuns);
       assert.ok(n >= 1, "havuz yeni bağlantıyla okumayı sürdürür");
     } finally {

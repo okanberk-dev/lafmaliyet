@@ -61,15 +61,18 @@ eklenir (`src/server/db/canli-tut.ts`): kayıt sorgu sonuçlanınca idle_timeout
 postgres.js boştaki bağlantıyı kapatır; bu sorguların bağlantısı askıya alınan işlevde açık ya da yarım el sıkışmasında
 kalmaz. İstemcinin doğrudan kullanıldığı iş (`$client`; yedeğin `reserve()`'ü, `/api/yedek` ve otomatik yedek) tutulmaz:
 yarıda kesilen ya da hatayla düşen uzun bir yedek indirmesinden sonra bağlantı boşta kalabilir, onu yeniden deneme örter.
-Bekleme işlevin son anına (maxDuration) 1 sn kala biter; son an bilinmiyorsa bitmeyen sorgu en çok 30 sn tutar. Vercel'in
+Bekleme işlevin son anına (maxDuration) 1 sn kala biter; son an bilinmiyorsa bitmeyen sorgu en çok 30 sn tutar. Bu yüzden
+son sorgusu maxDuration'a ~6,5 sn'den yakın biten istekte (derin `/api/asistan`: 55 sn'ye karşı 60) boştaki bağlantı açık
+kalabilir; onu da yeniden deneme örter. Vercel'in
 `attachDatabasePool`'unun yaptığı budur, ama o postgres.js v4 ister; bağımlılık eklenmedi, aynı istek bağlamı doğrudan
 okunur. Next'in `after` işlevi bilerek kullanılmaz: sayfa çiziminden çağrılınca yanıt kapanırken o çizimin evresini
 değiştirir ve yarıda bırakılan prefetch devamlarında `connection()` / `cookies()` başka davranır. Sorgu gönderilirken saat
 yalnız `performance` ile okunur, `Date` okunmaz: Next `cacheComponents`'ta `Date.now()`'ı eşzamanlı G/Ç sayar ve
 prefetch çizimini yarıda keser. Bedeli: günlükteki istek süresi yaklaşık 5,5 sn uzar (bellek süresi, işlemci değil;
-fazladan çağrı yok). Yayından sonra günlükte örnek başına bir kez
-`[db] sorgular işlevin ömrüne ekleniyor (vercel, son an biliniyor)` satırı görünmelidir; görünmüyorsa koruma
-çalışmıyordur (yeniden deneme yine korur). Her yeniden denemeden sonra `[db] düşen deneme … ms sürdü; işlevin ömrü …`
+fazladan çağrı yok). Yayından sonra günlükte örnek başına bir kez `[db] sorgular işlevin ömrüne ekleniyor (` ile
+başlayan bir satır görünmelidir; günlükte bu başlangıçla aranır. Beklenen `(vercel, son an biliniyor)`dır; `next`
+Next'in bağlamının kullanıldığını, `son an bilinmiyor` son an yerine 30 sn'lik sınırın geçerli olduğunu söyler. Dört
+biçimden biri görünüyorsa koruma çalışıyordur; hiçbiri görünmüyorsa çalışmıyordur (yeniden deneme yine korur). Her yeniden denemeden sonra `[db] düşen deneme … ms sürdü; işlevin ömrü …`
 bilgi satırı gelir: `CONNECT_TIMEOUT`'la ~10 sn Neon'un gerçek uyanışıdır; ≥5 sn öteki hatalarda askıdan önce başlamış
 bir sorgudur; 9 sn'den kısa `CONNECT_TIMEOUT` saat sıçramasıdır. Uyarı satırı (`[db] bağlantı yenilendi …`) değişmedi.
 
