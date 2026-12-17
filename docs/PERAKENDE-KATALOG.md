@@ -15,8 +15,12 @@ Kafenin ürünü (`products`) reçete, hammadde, maliyet hesabı, satış kalemi
 bir süzgeci unutan ekran Madame Coco'nun ürününü L'Affogato'nun listesinde gösterirdi. Ayrı tabloda unutulacak süzgeç yok:
 kafenin okuyucusu tabloyu hiç bilmez (§6 tarama testi).
 
-Kafe tablolarına sütun ya da bağ eklenmedi. Gün alımında perakende satırını bu kataloğa bağlamak KP-20b'nin, kasaya göndermek
-KP-22'nin, ekran KP-23'ün, toplu içe aktarma KP-21'in işi.
+Kafe tablolarına (ürün, kategori, hammadde, satış listesi) sütun ya da bağ eklenmedi. Tek bağ kasanın günlük satır tablosundan
+gelir: gün alımında mağaza satırı kasanın gönderdiği perakende kimliğiyle bu kataloğa bağlanır (KP-20b, 17 Aralık 2026;
+`pos_daily_sales.perakende_urun_id`, yalnız satırın kendi şubesinin ürünü; kasanın kimliği reddedilse de
+`perakende_kimligi`'nde saklanır ve kimlikli satırda panelin ürünü hep boş; ayrıntı
+[ASILPOS.md](ASILPOS.md) › Gün sonu › Mağaza satırı). Kasaya göndermek KP-22'nin, ekran KP-23'ün, toplu içe aktarma KP-21'in
+işi.
 
 ## 2. Tablo: `perakende_urunler`
 
@@ -86,7 +90,7 @@ Barkod ve stok kodu şubede tekildir; başka mağazada aynı barkod serbesttir (
 şubede başka bir üründe: …". Yazım önce denetler; iki yazım aynı anda denetimi geçerse veritabanının tekil dizini ikinciyi
 durdurur ve aynı cümle döner (ham veritabanı hatası kullanıcıya gitmez).
 
-Ürün silinmez, arşivlenir: yakında stok belgeleri (KP-46a) ve günün satırları (KP-20b) ürüne bağlanacak. Arşivdeki ürün
+Ürün silinmez, arşivlenir: stok belgeleri (KP-46a) ve günün satırları (KP-20b; arşivdeki ürünün satırı da) ürüne bağlanır. Arşivdeki ürün
 listede görünmez (süzgeçle görünür), barkodla bulunur, düzenlenemez ("Ürün arşivde: önce arşivden geri alın") ve barkodunu
 ve stok kodunu tutar: aynı barkodla yeni ürün açılmaz, geri alınca çakışma çıkmaz. Arşivlemek ve geri almak `rev`'i artırır.
 İçe aktarmanın geri alınması eklediği ürünü silmez, arşivler; sonraki içe aktarma geri almayla arşivlenmiş ve dokunulmamış
@@ -241,7 +245,7 @@ yalnız kendi oranı seçilmemiş ürünlere geçer; ayrık ürün formdan, topl
 
 ## 8. Sıradakiler
 
-KP-20b (gün alımında perakende satırını bu kataloğa bağlamak), KP-21 (toplu içe aktarma; geldi, §10), KP-22 (menü ucunda perakende
+KP-20b (gün alımında perakende satırını bu kataloğa bağlamak; geldi, §1 ve [ASILPOS.md](ASILPOS.md) › Mağaza satırı), KP-21 (toplu içe aktarma; geldi, §10), KP-22 (menü ucunda perakende
 kalemi; panel payı geldi, §7; alanların kasada ürüne yazılması kasa deposunda), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
 kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](MAGAZA-STOK.md) §14).
 

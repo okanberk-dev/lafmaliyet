@@ -310,15 +310,17 @@ göstermesi para dışı ve doğrudur, ayrıca denetlenir).
 
 Kasanın satış satırı ürüne dört adımla bağlanır: kasanın hizmet işareti, satış kalemi, site menüsü kimliği, ad hafızası
 (`pos_mappings`). Bağlanan ürünün reçetesi stoktan düşer, maliyeti ve kârı ondan okunur. Paneldeki ürünler ve reçeteleri
-Türkiye'nin kafe kataloğudur; perakende kataloğu (KP-20b) gelene dek **başka para birimiyle çalışan şubenin satış satırı
-hiçbir yoldan bir ürüne bağlanmaz**. Kenya'da kasada "Espresso" satılsa da Tuzla'nın Espresso'suna, reçetesine ve
-maliyetine bağlanmaz; satır ürünsüz kalır, stoktan bir şey düşmez.
+Türkiye'nin kafe kataloğudur; **başka para birimiyle çalışan şubenin satış satırı hiçbir yoldan bu ürünlere bağlanmaz**.
+Kenya'da kasada "Espresso" satılsa da Tuzla'nın Espresso'suna, reçetesine ve maliyetine bağlanmaz; satır ürünsüz kalır,
+stoktan bir şey düşmez. Mağaza kasasının panelden gelen ürünü ise (KP-20b, 17 Aralık 2026) satırda perakende kimliğiyle gelir
+ve yalnız kendi şubesinin perakende kataloğuna bağlanır; o satır panelin ürününe hiçbir şubede bağlanmaz
+([ASILPOS.md](ASILPOS.md) › Gün sonu › Mağaza satırı).
 
 | Yol | Kural |
 | --- | --- |
 | Gün sonu gelişi (kalem, site, ad adımları) | Yabancı şubenin satırı hiçbir adımdan geçmez. Kasanın kendi hizmet işareti (karaoke gibi) korunur: ürün bağı değildir. Kalem ve site adımı da atlanır, çünkü ikisi de Türkiye ürününe (reçetesiyle) götürür; satırın kalem ve menü kimliği yine saklanır |
 | Ad hafızasının geriye dönük uygulanması | Türkiye satırından öğrenilen eşleme (Satışlar'da seçim, "Önerileri uygula", ürün kartı, Kasada var) yalnız ana para birimindeki şubelerin satırlarına yayılır; site bağının ve yeni ürün açmanın yayılması da öyle |
-| Elle bağlama | Yabancı şubenin satırına ürün, "hizmet" ya da "eşleşmeyi kaldır" yazılmaz; yalnız o şubede geçen bir adı eşlemek, onu ürün açarak bağlamak, siteden ürün açmak, Kasada var'dan panele almak ya da yerel ürüne bağlamak da reddedilir. Ret metni: "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır." (rakamsız, "₺" ve "TL" yok). Aynı istekte Türkiye satırı da varsa istek bütün olarak reddedilir |
+| Elle bağlama | Yabancı şubenin satırına ürün, "hizmet" ya da "eşleşmeyi kaldır" yazılmaz; yalnız o şubede geçen bir adı eşlemek, onu ürün açarak bağlamak, siteden ürün açmak, Kasada var'dan panele almak ya da yerel ürüne bağlamak da reddedilir. Ret metni: "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere elle bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır." (rakamsız, "₺" ve "TL" yok). Aynı istekte Türkiye satırı da varsa istek bütün olarak reddedilir |
 | Satışlar'da elle girilen satır (P10a, 0.90.0) | Yabancı şubede yazılır (şubenin para biriminde, KES kuruşsuz) ama ad hafızası uygulanmaz: satır ürünsüz kalır. Ürün seçici ve "Yeni ürün aç" o şubede yok |
 | Ad hem Türkiye'de hem yabancı şubede geçiyorsa | Eşleme yazılır (hafıza işletme genelidir) ama yalnız Türkiye satırlarına uygulanır |
 | Okurken çözümleme | Kasa ikramı ve stok defteri saklanan bağı olmayan satırı okurken çözer: yabancı şubede çözmez. "Tümü"de iki kasa birlikte okunsa da Nairobi'nin satırı Tuzla'nın ürününe düşmez |

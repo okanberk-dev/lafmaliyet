@@ -340,13 +340,14 @@ async function matchAsilposRows(
     const cur = o.current;
     const unmatched = and(isNull(t.productId), eq(t.isService, false));
     const same = cur ? and(cur.productId === null ? isNull(t.productId) : eq(t.productId, cur.productId), eq(t.isService, cur.isService)) : undefined;
-    // P7: yabancı para birimli şubenin günü seçilmez (hiçbir ürüne geçmez); böyle şube yokken koşul yok
+    // P7: yabancı para birimli şubenin günü seçilmez (hiçbir ürüne geçmez); böyle şube yokken koşul yok. Perakende kimliği
+    // taşıyan mağaza satırı (KP-20b; kataloğa bağlı, reddedilen ya da bağı düşmüş) da seçilmez: panelin ürününe bağlanmaz
     const yabanci = await yabanciSubeler(tx);
     const ay = and(gte(t.date, `${o.month}-01`), lte(t.date, `${o.month}-31`), same ? or(same, unmatched) : unmatched);
     const rows = await tx
       .select({ id: t.id, posName: t.posName, productId: t.productId, isService: t.isService, siteMenuId: t.siteMenuId, slot: t.slot, asilposService: t.asilposService, saleItemId: t.saleItemId })
       .from(t)
-      .where(and(ay, yabanciHaric(t.branchId, yabanci)));
+      .where(and(ay, isNull(t.perakendeKimligi), yabanciHaric(t.branchId, yabanci)));
     const key = posMatchKey(posName);
     type Satir = { posName: string; productId: number | null; isService: boolean };
     // Tıklanan satır: bu ad ve şimdiki eşleşme; ürünsüzler adın anahtarıyla (eşleşme kaldırılırken yalnız tıklanan)
@@ -451,7 +452,7 @@ export async function applyAsilposMatches(month: string, items: { posName: strin
         const done = await tx
           .update(t)
           .set({ productId: it.productId, isService: false })
-          .where(and(eq(t.posName, posName), gte(t.date, `${m}-01`), lte(t.date, `${m}-31`), isNull(t.productId), eq(t.isService, false), yabanci))
+          .where(and(eq(t.posName, posName), gte(t.date, `${m}-01`), lte(t.date, `${m}-31`), isNull(t.productId), eq(t.isService, false), isNull(t.perakendeKimligi), yabanci))
           .returning({ id: t.id });
         if (!done.length) continue;
         await writeMapping(tx, posName, it.productId, false, index.storedNames(posName));
@@ -484,7 +485,7 @@ async function assertOpenRow(tx: Tx, o: { month: string; posName: string; lineId
     return line;
   }
   const d = s.posDailySales;
-  const acik = and(gte(d.date, `${o.month}-01`), lte(d.date, `${o.month}-31`), isNull(d.productId), eq(d.isService, false));
+  const acik = and(gte(d.date, `${o.month}-01`), lte(d.date, `${o.month}-31`), isNull(d.productId), eq(d.isService, false), isNull(d.perakendeKimligi));
   const rows = await tx
     .select({ posName: d.posName })
     .from(d)

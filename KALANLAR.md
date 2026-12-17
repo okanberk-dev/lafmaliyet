@@ -26,7 +26,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 3 | PN05 | Önceki gün iadeleri Gelir-gider ve Genel bakış'ta ciroyu ve KDV'yi düşürür; yabancı şubede KDV hariç ciro ve kâr da (K-08) | yayında (#508 #510 ile girdi, 0.94.5; kasa iade kartının açıklaması bu dalda, 0.94.8) |
 | 3 | PN06 | Yabancı şubede Satışlar'ın kart komisyonu: şubenin POS oranı × kart tutarı, şubenin parasıyla (K-09) | yayında (#509 #510 ile girdi, 0.94.6) |
 | 3 | PN-K | P12'nin kapsamadığı para artıkları: fotoğraf okuma isteminin para birimi, sesli okunuşta para adları, iki fark sözcüğü yardımcısının birleşmesi, elle "AsilPOS'tan doldur"un mobil parası | yayında (#510, 0.94.7, 17 Ara 08:48) |
-| 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | sırada |
+| 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | bu dalda (0.95.0) |
 | 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | sırada |
 | 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | sırada |
 | 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | sırada |
@@ -113,6 +113,13 @@ her biri sonradan değiştirilebilir):
     birimi eklemek sayfa yüklerini değiştirirdi). Artış testle sabit. Personel elle "AsilPOS'tan doldur"da tek mobil para
     toplamını görür (ASILPOS.md'de ikinci bilinçli istisna). Kalan: fiş isteminin sayı biçimi kuralı, büyük fiş eşiği ve %20
     KDV denetimi Türkiye'nin (Kenya fişi görülünce).
+  - **PN07:** kasanın gönderdiği perakende kimliği kabul de edilse reddedilse de satırla saklanır (`perakende_kimligi`) ve
+    ürün bağlayan ya da çözen her yol buna bakar: gün alımı, sonradan bağlama, Satışlar eşleştirmesi, Kasada var, Ayarlar
+    kartı, stok defterinin okuması; iki veritabanı kısıtı kimlikli satırın Türkiye ürününe bağlanmasını reddeder. Bağımsız
+    inceleme, reddedilen (başka şubenin ya da olmayan ürünün) kimlikli satırın boş bağla kimliksiz satırdan ayırt
+    edilemediğini ve Türk lirası şubesinde sonradan Türkiye ürününe bağlanabileceğini buldu; seçenek "kararı belgeye yazıp
+    bırakmak" yerine kimliği saklamak seçildi (kabul ölçütü "hiçbir yoldan"). Kalan: Satışlar'ın kimlikli satırı
+    eşleşmeyenlerden ayrı göstermesi (liste, sayaç ve ay toplamı aynı motor satırlarından; PN12'nin brüt marjıyla).
 
 **Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.

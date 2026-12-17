@@ -1,0 +1,5 @@
+ALTER TABLE "pos_daily_sales" ADD COLUMN "perakende_kimligi" integer;--> statement-breakpoint
+ALTER TABLE "pos_daily_sales" ADD COLUMN "perakende_urun_id" integer;--> statement-breakpoint
+ALTER TABLE "pos_daily_sales" ADD CONSTRAINT "pos_daily_sales_perakende_urun_id_perakende_urunler_id_fk" FOREIGN KEY ("perakende_urun_id") REFERENCES "public"."perakende_urunler"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "pos_daily_sales" ADD CONSTRAINT "pos_daily_sales_perakende_kimligi_ck" CHECK ("pos_daily_sales"."perakende_kimligi" is null or "pos_daily_sales"."product_id" is null);--> statement-breakpoint
+ALTER TABLE "pos_daily_sales" ADD CONSTRAINT "pos_daily_sales_perakende_urun_ck" CHECK ("pos_daily_sales"."perakende_urun_id" is null or "pos_daily_sales"."perakende_kimligi" is not null);

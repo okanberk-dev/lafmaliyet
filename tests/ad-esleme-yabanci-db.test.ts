@@ -28,7 +28,7 @@ import { GECIS, gunGovdesi, gunYaz, hafiza, kurAdEsleme, kutukOkumasi, listeSati
 const URL_ = process.env.AD_ESLEME_YABANCI_TEST_DATABASE_URL;
 
 /** Eylemin ret metni (src/lib/ad-esleme.ts yabanciSatirMetni) */
-const RET = "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır.";
+const RET = "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere elle bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır.";
 const yerel = (id: string, name: string, posNames: string[]): YerelUrun => ({ id, name, category: "Sıcak içecekler", posNames, price: 90, priceL: null, kdv: 10, active: true, hidden: false, twin: null });
 
 /** Eylemin sonucu ret mi (attempt'in biçimi: { ok: false, error }) */

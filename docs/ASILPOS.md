@@ -139,6 +139,7 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
 | `z` (Faz 2) | `listValue` (liste değeri: satılan + ikram + ödenmez, servis dahil, zayi hariç), `ikramTotal`, `odenmezTotal`, `zayiTotal` (türe göre liste değeri), `vat[]` (`{ rate, code?, base, vat }`, günün KDV dökümü; `code` vergi kodlu şubede, gün ayrıntısının etiketinde "KDV C %0"), `openedAt`, `closedAt` (ISO), `okcZNo` (yazarkasanın mali Z no'su, metin; yoksa `null`) |
 | `lines[]` (Faz 2) | `gross` (indirimden önceki liste değeri; Σ(`gross` − `revenue`) = `z.discounts`), `isAddon` (birleşen satırda ek parçası var), `listPrices` (şube fiyatı, 24 Kasım 2026: satılan parçaların dondurulan liste birim fiyatları ve adetleri, en çok 20) |
 | `lines[]`, `ikram[]`, `iptal[]` (POS-KİMLİK, 3 Aralık 2026) | `saleItemId`: panelin satış kalemi kimliği (menü ucunun `items[].id`'si; metin `"184"` ya da sayı `184`; yoksa `null` ya da hiç yazılmaz). Ürün önce bununla ve satırın `slot`'uyla bulunur; kimliği göndermeyen eski kasa ve panelde bulunmayan kimlik (olmayan boy dahil) bugünkü sırayla çözülür. Bozuk gelirse yalnız alan düşer, günlüğe yolu yazılır (`lines.N.saleItemId`, `ikram.N.…`, `iptal.N.…`), gün 400 almaz. **Kimlik gönderen kasanın kuralları:** (1) iki boylu üründe (menü ucunda `productIdL` dolu) `slot`'u (`M` / `L`) site bağı olmasa da yazar; boysuz (`slot: null`) satır yalnız tek boylu kalemde kalemle bulunur, iki boylu kalemde bugünkü sıraya düşer (boy bilinmeden L satışı M'ye yazılmaz). (2) Ek parçası satırına (EXTRA SHOT, SYRUP, ALTERNATİF SÜT; `isAddon`) ana kalemin kimliği yazılmaz; panel `isAddon` satırında kimliği yok sayar. (3) Aynı adla birleşen parçalar farklı kalemlerden geliyorsa birleşen satıra kimlik yazılmaz (`null`); kimlik yalnız tüm parçalar aynı kalemse taşınır |
+| `lines[]` (KP-20b, 17 Aralık 2026) | `perakendeId`: panelin perakende ürün kimliği (`perakende_urunler.id`), **tam sayı** (`184`); yalnız mağaza kasası ve yalnız panelden gelen mağaza ürününün satırında yazar (kasada `r184` → 184), kasada açılmış ürünün, kafe kaleminin, ek parçasının ve hizmetin satırında alan hiç yoktur (gelirse panel ek parçası ve hizmet satırında yok sayar); kafenin gövdesinde hiç yoktur. `ikram[]` ve `iptal[]` taşımaz. Bozuk gelirse (sıfır, eksi, ondalık, metin, taşan) yalnız alan düşer, günlüğe yolu yazılır (`lines.N.perakendeId`), gün 400 almaz. Satırın bağlanışı aşağıda "Mağaza satırı" |
 | `ikram[]` (Faz 2) | `kind` (`ikram`, `odenmez`, `zayi`), `personKind` (yalnız ödenmezde: `personel`, `musteri`, `patron`; yoksa `null`) |
 | `z` (Faz 3) | `expectedOpening` (açılışta beklenen nakit, önceki gerçek günün devri; bilinmiyorsa `null`), `openingDiff` (açılış − beklenen, **işaretli**; beklenen yoksa `null`), `openingReason` (farkın nedeni, en çok 200 karakter; yoksa `null`), `openingCorrection` (yalnız açılışı gün içinde düzeltilmiş günde: kasanın metni, en çok 200; aşağıda "Açılış nakdi düzeltmesi"). Aşağıda "Faz 3: kasa zinciri" |
 | `cashMoves[]` | Faz 3: `id` (hareketin ULID'i, 26 karakter Crockford base32; aynı gün yeniden gönderilince aynı), `kind` (`harcama`, `teslim`, `giris`), `amount` (> 0), `description` (en çok 200, boş olabilir), `at` (ISO; takvimde olan an, "…T25:99" listeyi düşürür), `categoryId` (harcamanın panel gider kategorisi ya da `null`), `recipient` (25 Kasım 2026; yalnız teslimde ve yazılmışsa: paranın verildiği kişi ya da yer, yalnız ad; satırın "Kime"si olur, en çok 60; bozuk gelen yalnız bu alanı düşürür); günün kasa hareketleri yazıldığı sırayla, hareketsiz günde `[]`, en çok 2000; aynı kimlik iki kez geçemez. Hareketi yazan kişi gelmez. Harcama ve teslim "Kasadan çıkanlar"a satır olur, giriş olmaz (aşağıda "Kasadan çıkanlar AsilPOS'tan") |
@@ -160,7 +161,7 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   güne panelde başka bir Z no ile yazılmış gün sonu varsa
   `409 {"error":"z_conflict","date":"2026-10-26","zNo":127}` (`zNo` paneldeki Z'nin numarası). Yazılınca
   `200 {"ok":true,"date":"2026-10-26","lines":42,"matched":40,"unmatched":["PUMPKIN CHAI LATTE"],"counted":false,"switchDay":null,"nextOpening":null}`:
-  `matched` ürüne ya da hizmete bağlanan satır sayısı, `unmatched` ürüne bağlanamayan POS adları (çok satılan önce, en
+  `matched` ürüne, hizmete ya da şubenin perakende kataloğundaki ürüne bağlanan satır sayısı, `unmatched` bağlanamayan POS adları (çok satılan önce, en
   çok 50; AsilPOS bağlantı ekranında gösterebilir), `counted` günün hesaplara girip girmediği (gün geçiş gününden önce
   değilse `true`), `switchDay` paneldeki geçiş günü (`null`: seçilmedi, eski kasa geçerli). AsilPOS (#159'dan beri) 200'ü
   yalnız gövdede `ok: true` ve gönderdiği `date` varsa gönderildi sayar; yoksa (araya giren bir giriş ya da bakım
@@ -198,11 +199,38 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   kalıcıdır, reddedilmez. Zaman kuralı: gün sonu satışının ürünü yazım anında sabitlenir; ikram ve iptal (zayi) satırı
   ise her okumada güncel kalem ve site bağıyla çözülür (`src/server/data/asilpos-ikram.ts`), satır sonradan başka kaleme
   geçerse geçmiş günün ikram ve zayi tüketimi de değişir.
-- **Başka para birimiyle çalışan şubenin satırı** (Kenya) bu adımların hiçbirinden geçmez ve ürüne bağlanmaz: kalem, site
-  ve ad yolu Türkiye'nin ürününe ve reçetesine götürür. Kasanın hizmet işareti korunur; ad hafızası o satıra uygulanmaz,
+- **Başka para birimiyle çalışan şubenin satırı** (Kenya) bu adımların hiçbirinden geçmez ve panelin ürününe bağlanmaz: kalem, site
+  ve ad yolu Türkiye'nin ürününe ve reçetesine götürür (perakende kimliği taşıyan mağaza satırı şubenin kataloğuna bağlanır,
+  aşağıda "Mağaza satırı"). Kasanın hizmet işareti korunur; ad hafızası o satıra uygulanmaz,
   elle bağlama reddedilir, ikram ve stok defteri de okurken çözmez (P7; ayrıntı [SUBE.md](SUBE.md#ad-eşlemesi-ve-yabancı-şube-p7-11-aralık-2026)).
+- **Mağaza satırı** (KP-20b, 17 Aralık 2026; kasanın payı AsilPOS deposunda docs/03-ENTEGRASYON.md §4 `lines[].perakendeId`):
+  `perakendeId` taşıyan satır yukarıdaki adımların hiçbirinden geçmez (kalem, site ve ad yolu panelin Türkiye ürününe
+  götürür; para birimi ne olursa olsun, Türkiye'deki mağazada da). Kasanın gönderdiği kimlik satırla olduğu gibi saklanır
+  (`pos_daily_sales.perakende_kimligi`, yabancı anahtarsız): kabul de edilse reddedilse de, şubenin iş türü ne olursa olsun;
+  ek parçası ve hizmet satırında kimlik yok sayılır (sütun boş, satır bugünkü yoldan), kimliksiz ya da bozuk kimlikli satırda
+  boş. Kimlik **satırın kendi şubesinin** perakende kataloğundaysa (arşivdeki ürün de; `src/server/perakende/gun-satiri.ts`)
+  satır o ürüne bağlanır: `perakende_urun_id` dolar, `product_id` boş kalır. Başka şubenin ürünü ya da olmayan ürün
+  reddedilir: satır ürünsüz yazılır, kafe adımına da düşmez; günlüğe `[asilpos] perakende kimliği şubenin kataloğunda yok;
+  satır ürünsüz yazıldı:` ile gün, şube ve satırın yolu (`lines.2.perakendeId`; kimliğin değeri değil) düşer. Kimlikli satır
+  gelince şubenin iş türü bir kez okunur; katalog yalnız iş türü perakende olan şubede okunur (kafe şubesinde her kimlik
+  reddedilir, katalog okunmaz; günlükte neden `perakende kimliği yok sayıldı, şube perakende değil`). Kimliği olmayan satır
+  bugünkü gibi çözülür (yabancı para birimli şubede ürünsüz, Türkiye'deki mağazada kafe adımlarıyla). Kataloğa bağlı satır
+  200 yanıtının `matched`'ına girer, `unmatched`'ta yoktur; reddedilen satır `unmatched`'ta döner (kasa görür).
+  **Kimlikli satır** (kataloğa bağlı, reddedilen ya da katalog bağı sonradan düşmüş: ürün silinmez, arşivlenir; bağ yine de
+  düşerse `set null`, kimlik kalır) panelin Türkiye ürününe hiçbir yoldan bağlanmaz ve eşleşmemiş sayılmaz: sonradan bağlama
+  (`rematch.ts`, sitenin kalemi ve ad; HİZMET de), Satışlar'ın ad eşleştirmesi, önerileri, "Eski ürün" ve "Yeni ürün aç"ın açık
+  satır denetimi, Kasada var'ın öbür şube sayımı, Satışlar'ın site seçenekleri, Ayarlar › AsilPOS kartının eşleşmeyen adları
+  ve stok defterinin okuma anı bağı ürünsüz satırı `perakende_kimligi`'yle ayırır. Veritabanı da iki kısıtla korur:
+  `pos_daily_sales_perakende_kimligi_ck` (kimlikli satırda `product_id` boş) ve `pos_daily_sales_perakende_urun_ck` (katalog
+  bağı yalnız kimlikli satırda); ikisi birlikte katalog bağıyla panelin ürününün aynı satırda dolmasını da engeller. Göç
+  `drizzle/0138_pos_satir_perakende_urunu.sql` (yalnız ekleme: boş olabilen iki sütun, kataloğa `ON DELETE set null` bağ ve
+  iki kısıt; var olan satırlarda boş, Instant Rollback'te eski kod sütunları okumaz ve yazmaz). Kafe günü bayt bayt aynı yazılır
+  (satırlar, yanıt, saklanan gövde, sorgu sayısı; iki sütun boş; gün özeti `dayHash` satırları zaten içermez):
+  `tests/asilpos-perakende-kimligi.test.ts`, `tests/asilpos-perakende-kimligi-db.test.ts`,
+  `tests/asilpos-perakende-kimligi-baglama-db.test.ts`. Satışlar ve brüt marj bu bağı henüz okumaz: Satışlar'ın ay toplamı
+  kimlikli satırı ürünsüz satır gibi gösterir, "Ürünle eşleştir" onu bağlamaz (PN12).
 - **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
-  işareti, hizmet; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
+  işareti, hizmet, KP-20b'den mağaza satırının perakende kimliği ve perakende ürünü; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten
   `cash_moves`; `source`, `received_at`). Faz 2'nin migration'ı `drizzle/0070_lafpos_gun_alanlari.sql` (yalnız ekleme:
   `pos_day_revisions` tablosu, boş olabilen ya da varsayılanlı sütunlar; eski satırlarda boş, gün yeniden gönderilince

@@ -589,7 +589,9 @@ export async function loadLedgerOutflows(a: {
     return p ? productLabel(p) : null;
   };
   // Okuma anındaki bağ (§7.1): sonradan yapılan eşleştirme açık dönemde geçmiş günleri de düşürür. Para birimi ana para
-  // birimi olmayan şubenin satırı Türkiye ürününe bağlanmaz, Türkiye reçetesiyle stok düşmez (P7: src/lib/ad-esleme.ts)
+  // birimi olmayan şubenin satırı Türkiye ürününe bağlanmaz, Türkiye reçetesiyle stok düşmez (P7: src/lib/ad-esleme.ts);
+  // perakende kimliği taşıyan mağaza satırı da (KP-20b; kataloğa bağlı, reddedilen ya da bağı düşmüş), hangi şubede olursa
+  // olsun
   const baglanir = urunBaglanir(a.branch);
   const bySite = new Map<string, number>();
   for (const p of ds.products) if (p.siteMenuId && p.siteMenuSlot) bySite.set(siteSlotKey(p.siteMenuId, p.siteMenuSlot), p.id);
@@ -614,7 +616,7 @@ export async function loadLedgerOutflows(a: {
     receivedDays: days.map((d) => d.date),
     closedDays: closed,
     sales: sales.map((x) => {
-      const m = x.productId !== null || x.isService || !baglanir ? null : resolvePosLine({ posName: x.posName, siteMenuId: x.siteMenuId, slot: x.slot, isService: false }, bySite, (n) => index.get(n));
+      const m = x.productId !== null || x.isService || x.perakendeKimligi !== null || !baglanir ? null : resolvePosLine({ posName: x.posName, siteMenuId: x.siteMenuId, slot: x.slot, isService: false }, bySite, (n) => index.get(n));
       const productId = x.productId ?? m?.productId ?? null;
       const isService = x.isService || (m?.isService ?? false);
       return { date: x.date, posName: x.posName, productId, productName: nameOf(productId), isService, legacy: productId === null && !isService && isLegacy(x.posName), qty: x.qty };

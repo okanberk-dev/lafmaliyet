@@ -430,6 +430,12 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // veri katmanını çağırır (yalnız stok.onay; kafede, "Tümü"de ve şubesiz kişide mağaza kapısı veri katmanına inmez)
     "src/server/perakende/stok-ozeti.ts",
     "src/app/panel/magaza/stok/page.tsx",
+    // Gün alımında mağaza satırı (KP-20b): kasanın gönderdiği perakende kimliklerinden şubenin kendi kataloğunda olanlar
+    // (yalnız kimlik okunur) ve gün alımının çekirdeği. Çekirdek okumayı yalnız iş türü perakende olan şubede ve kimlikli satır
+    // gelince çağırır; kafe günü katalog ve iş türü okumaz, sorguları bugünkü gibi (tests/asilpos-perakende-kimligi-db.test.ts
+    // sorgu günlüğüyle)
+    "src/server/perakende/gun-satiri.ts",
+    "src/server/asilpos/ingest.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

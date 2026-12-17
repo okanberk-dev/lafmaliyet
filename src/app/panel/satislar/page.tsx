@@ -116,7 +116,8 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
 
   const [writeId, scope, branches] = await Promise.all([currentWriteBranch(), currentBranchScope(), listBranches()]);
   // Eşleştirme penceresinin site seçenekleri: yalnız görünümde siteye bağlı bir şube varsa (siteBagli; satılan işletmede
-  // e-ticaret yok, "site" sözü hiç çıkmaz). Satırın site kalemi, o ayın ürünsüz AsilPOS günlerinden (kalemin kimliği ve boyu)
+  // e-ticaret yok, "site" sözü hiç çıkmaz). Satırın site kalemi, o ayın ürünsüz AsilPOS günlerinden (kalemin kimliği ve boyu;
+  // perakende kimliği taşıyan mağaza satırı sayılmaz: siteden açılan ürüne bağlanmaz)
   const siteBound = salesSiteBound(scope, branches);
   const siteByName = new Map<string, { siteMenuId: string; slot: "M" | "L" | null }>();
   if (siteBound) {
@@ -124,7 +125,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     const siteRows = await getDb()
       .selectDistinct({ posName: d.posName, siteMenuId: d.siteMenuId, slot: d.slot })
       .from(d)
-      .where(and(gte(d.date, `${month}-01`), lte(d.date, `${month}-31`), isNull(d.productId), eq(d.isService, false), isNotNull(d.siteMenuId), paraBranchWhere(d.branchId, scope, branches)));
+      .where(and(gte(d.date, `${month}-01`), lte(d.date, `${month}-31`), isNull(d.productId), eq(d.isService, false), isNull(d.perakendeKimligi), isNotNull(d.siteMenuId), paraBranchWhere(d.branchId, scope, branches)));
     for (const r of siteRows) if (r.siteMenuId && !siteByName.has(r.posName)) siteByName.set(r.posName, { siteMenuId: r.siteMenuId, slot: r.slot });
   }
   // Sitedeki ve kasadaki ad ("tea" → Çay): ürün seçicide aranır ve görünür

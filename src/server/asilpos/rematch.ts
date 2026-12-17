@@ -16,7 +16,10 @@ import { yabanciHaric, yabanciSubeler } from "./ad-esleme";
  * Çağıran işlemin içinde çalışır (eşleştirmeyle aynı işlem). Kapalı ayların (Ayarlar › Dönem kapanışı) satırlarına dokunulmaz:
  * kapalı ayın maliyeti değişmesin (L7); liste kapanışla sıraya girerek aynı işlemde okunur (closedMonthsLocked).
  * Para birimi ana para birimi olmayan şubenin (Kenya) satırına da dokunulmaz (P7; src/lib/ad-esleme.ts): sitenin kalemi ve
- * ad hafızası Türkiye'nin ürünlerine çıkar, o satır perakende kataloğu gelene dek ürünsüz kalır. Böyle şube yokken koşul yok.
+ * ad hafızası Türkiye'nin ürünlerine çıkar, o satır ürünsüz kalır. Böyle şube yokken koşul yok. Perakende kimliği taşıyan
+ * mağaza satırı (KP-20b, `perakende_kimligi` dolu; kataloğa bağlı, reddedilen ya da bağı düşmüş; Türkiye mağazasında da)
+ * eşleşmemiş sayılmaz ve panelin ürününe bağlanmaz (veritabanı da izin vermez: pos_daily_sales_perakende_kimligi_ck; süzgeç
+ * olmasa kısıt bütün eşleştirmeyi düşürürdü).
  */
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -38,7 +41,7 @@ export async function rematchPosSalesBySite(tx: DB | Tx, links: readonly { produ
     const done = await tx
       .update(d)
       .set({ productId: l.productId })
-      .where(and(isNull(d.productId), eq(d.isService, false), eq(d.siteMenuId, l.siteMenuId), eq(d.slot, l.slot), open, yabanci))
+      .where(and(isNull(d.productId), eq(d.isService, false), isNull(d.perakendeKimligi), eq(d.siteMenuId, l.siteMenuId), eq(d.slot, l.slot), open, yabanci))
       .returning({ id: d.id });
     n += done.length;
   }
@@ -57,7 +60,7 @@ export async function rematchPosSalesByName(tx: DB | Tx, posName: string, target
   const key = posMatchKey(posName);
   const openMonths = await openMonthsOnly(tx);
   const yabanci = yabanciHaric(d.branchId, await yabanciSubeler(tx));
-  const open = await tx.select({ id: d.id, posName: d.posName }).from(d).where(and(isNull(d.productId), eq(d.isService, false), openMonths, yabanci));
+  const open = await tx.select({ id: d.id, posName: d.posName }).from(d).where(and(isNull(d.productId), eq(d.isService, false), isNull(d.perakendeKimligi), openMonths, yabanci));
   const ids = open.filter((r) => posMatchKey(r.posName) === key).map((r) => r.id);
   if (!ids.length) return 0;
   const done = await tx
