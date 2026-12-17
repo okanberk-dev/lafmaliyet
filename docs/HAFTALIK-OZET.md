@@ -142,8 +142,10 @@ satırı, ertesi gün düzeltilen rapor) ve kontrol listeleri. Zam, nakit planı
 o şubede kapalı ekranların; ay sonu tahmini ve zayi maliyeti Türk lirasıdır, okunmaz. Konu ve üst satır şubenin adıyla
 ("Nairobi: Haftalık özet: …"). Haftada bir kez: kayıt `haftalik-sube:<hafta>:<şube>` (şubenin kaydı; işletme geneli
 özetin `haftalik:` kaydıyla karışmaz), geçmiş `haftalik.gecmis:<şube>`; reddedilen ertesi uygun gün yeniden denenir,
-belirsiz asla. Süre yetmezse kalan şube yarına kalır. Adımın sonucu (Günlük işler) işletme geneli özetindir; şubenin
-özetinin hatası Son gönderimler'de ve sunucu günlüğünde. Önizleme o şube seçiliyken şubenin özetini gösterir; "Örneği
+belirsiz asla. Süre yetmezse kalan şube yarına kalır; şube özetleri kendi süre sınırıyla beklenir, veritabanı yavaşlasa
+da işletme geneli özetin sonucu adımın sınırından önce döner. Adımın sonucu (Günlük işler) işletme geneli özetindir;
+şubenin özetinin hatası Son gönderimler'de ve sunucu günlüğünde. Tabanlar (100 ve stokta 500) şubenin parasıyla aynı
+sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz (para dönüşümü yok; tabanı para birimine bağlamak ayrı iş). Önizleme o şube seçiliyken şubenin özetini gösterir; "Örneği
 bana gönder" işletme geneli özeti gönderir. Ayrıntı: [PARA-BICIMI.md](PARA-BICIMI.md) › PN09.
 
 ## 5. Zaman bütçesi (işlev 60 sn)

@@ -21,7 +21,7 @@ import { bulguMetni, hazirEkranBulgulari } from "./helpers/para-agaci";
 import { ANA_PARA_BICIMI, subeParasi } from "../src/lib/para";
 import { HAFTALIK_KAYNAK_EKRANI, haftalikKaynakAcik, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu } from "../src/lib/ozet-para";
 import type { UpcomingItem } from "../src/lib/reminders";
-import { weekInfo, type WeeklySource } from "../src/lib/weekly/core";
+import { WEEKLY_MIN_TL, weekInfo, type WeeklySource } from "../src/lib/weekly/core";
 import { kasaItemPara, salesLinePara } from "../src/lib/weekly/items";
 import { DIGEST_EXTRA_EKRANI, DIGEST_EXTRA_KEYS, renderDigestPara, type DigestBox } from "../src/server/notify/digest-template";
 import { renderWeekly } from "../src/server/notify/weekly-template";
@@ -99,6 +99,20 @@ test("(c) haftalık özet: kasa maddesi ve kasa cirosu satırı şubenin parası
   assert.match(e.subject, /^Nairobi: Haftalık özet: Kasa geçen hafta 2 gün eksik/);
   for (const t of [e.subject, e.html, e.text]) assert.doesNotMatch(t, TL_IZI);
   assert.match(e.html, /Nairobi/);
+});
+
+test("(c) haftalık taban yabancı şubede şubenin parasıyla aynı sayı: 100 birim (para dönüşümü yok; PARA-BICIMI › PN09)", () => {
+  // Karar (17 Aralık 2026, KALANLAR): taban para birimine göre ayarlanmaz; Nairobi'de 100 KES altı kasa eksiği madde
+  // olmaz, 100 KES ve üstü olur. Tabanı birime bağlamak (şube profilinde birim başına değer) ayrı dilimdir
+  assert.equal(WEEKLY_MIN_TL, 100);
+  const W = weekInfo("2026-11-30");
+  const para = subeParasi(NAIROBI);
+  const kasa = (eksik: number) => kasaItemPara({ para, week: W, reports: [{ date: W.lastFrom, zTotal: 70_000, cashDiff: -eksik }], carryMismatch: null, lateEdits: null, photoDiffs: null });
+  assert.equal(kasa(99), null);
+  const k = kasa(100);
+  assert.ok(k);
+  assert.equal(k.tl, 100);
+  assert.match(bosluksuz(k.title), /kasası 100 KES eksik$/);
 });
 
 test("(d) çıktı kaydı: sabah ve haftalık özet hazır; ek kutu kaynaklarının her biri ekranını söyler", () => {

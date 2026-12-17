@@ -9,8 +9,9 @@
  *
  * Kural (ekran kaydından): özetin bir bölümü yabancı şubenin özetinde yalnız bağlandığı ekran o şubenin para biriminde
  * açıksa yer alır (`ozetBolumuAcik`, src/lib/ekran-para.ts ekranParadaAcik). "para" sınıfındaki ya da işletme geneli
- * ekranın bölümü (Ödemeler, Faturalar, Hammaddeler, Ürünler, Ayarlar, Komisyon, Onaylar, Nakit planı …) gösterilmez;
- * ekran "hazir"a geçince bölüm kendiliğinden açılır.
+ * ekranın bölümü (Ödemeler, Faturalar, Hammaddeler, Ürünler, Ayarlar, Komisyon, Onaylar, Nakit planı …) gösterilmez.
+ * Ekran "hazir"a geçince bölüm açılır; işletme geneli ekranın (Ödemeler, Faturalar) bölümü "hazir" olsa da açılmaz
+ * (ekranParadaAcik işletme geneli ekranı yabancı şubede kapalı sayar), ayrı karar ister.
  */
 
 import type { BranchRow } from "./branches";
@@ -83,5 +84,5 @@ export function haftalikKaynakAcik(source: WeeklySource, sube: Pick<BranchRow, "
 /** Yabancı şubenin haftalık özetinin geçmişi ayrı tutulur (Türk lirası özetinin geçmişi ve sınırı değişmez) */
 export const haftalikGecmisAnahtari = (anahtar: string, subeId: string) => `${anahtar}:${subeId}`;
 
-/** Yabancı şubenin haftalık özet kaydı ("haftalik:2026-W48:nairobi"); Türk lirası özetininki bugünkü gibi */
+/** Yabancı şubenin haftalık özet kaydı ("haftalik-sube:2026-W48:nairobi"); Türk lirası özetininki bugünkü gibi */
 export const haftalikKayitAnahtari = (onek: string, weekId: string, subeId: string) => `${onek}${weekId}:${subeId}`;

@@ -129,7 +129,16 @@ her biri sonradan değiştirilebilir):
     gider (sabah: yalnız o şubeye bağlı adreslere; haftalık: yöneticilere). Bölümler ekranların para sınıfını izler: bugün
     sabahta kontrol listeleri ve personel belgeleri, haftalıkta kasa raporları ve kontrol listeleri. Ödemeler, Komisyon,
     Onaylar ve Zam'ı "hazır" yapan dilim yabancı e-postayı da sınamalı. Türkiye e-postaları değişiklik öncesi özetlerle
-    (sha256) sabit.
+    (sha256) sabit. Bağımsız incelemeden sonra: (1) firmaya giden e-posta yabancı şubenin para dışı kalemlerini (personel
+    belgesi, dünkü kontrol listesi; tutar yok) PN09'dan önceki gibi taşımaya devam eder. Kapsamı Türk lirası kasalarına
+    daraltmak, Kenya'nın verisi olduğu gün Türkiye çıktısını değiştirirdi ("Tuzla ve Marina bayt bayt aynı"); belge
+    düzeltildi, test adı açıkça bekler. (2) Haftalık taban (100; stokta 500) yabancı şubede şubenin parasıyla aynı sayıdır
+    (100 KES altı kasa eksiği madde olmaz): taban artırılmaz, yalnız fazladan madde gösterebilir; birim başına taban şube
+    profilinde ayrı dilim. (3) Ödemeler ve Faturalar işletme geneli ekran olduğu için "hazır" olsalar da yabancı özete
+    girmez; açmak ayrı karar. Bilinen küçük eksikler (ayrı dilim, Türkiye çıktısına dokunmaz): adreslerin hepsi yabancı
+    şubeye bağlıyken o şubenin kendi belge ya da kontrol uyarısı Günlük işler'de "Türk lirası özetine adres yok" uyarısı
+    doğurur; ortak günlük anahtarları (belge, kontrol) yabancı e-posta düşünce firmaya giden e-postada kalemi ertesi gün
+    yineletir; şubesi yabancı kasa olan eski bir ödeme kalemi varsa hiçbir e-postaya girmez (bugün böyle kalem açılamaz).
 
 **Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.

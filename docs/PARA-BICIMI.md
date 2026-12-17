@@ -649,7 +649,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   olmayan her açık kasa (`yabanciKasalar`) için özet AYRI kurulur: kapsamı o şube, biçimi `subeParasi(şube)`, Türk lirası
   toplamına girmez. Para dönüşümü yok, ülke ya da para sabiti yok (şubenin `currency`'si ve tipi okunur). Özetin bölümü
   yalnız bağlandığı ekran o para biriminde açıksa yer alır (`ozetBolumuAcik` → `ekranParadaAcik`): ekran "hazir"a geçince
-  bölüm kendiliğinden açılır.
+  bölüm açılır. İşletme geneli ekranın bölümü (Ödemeler, Faturalar) "hazir" olsa da açılmaz: `ekranParadaAcik` işletme
+  geneli ekranı yabancı şubede kapalı sayar; bu bölümler ayrı karar ister.
   - Sabah özetinde bugün açık: dünkü kontrol listeleri ve personel belgeleri (`DIGEST_EXTRA_EKRANI`,
     `loadForeignDigestExtras`). Kapalı: Ödemeler, faturalar, fiyat onayı, zam, günlük işler, komisyon, onaylar
     (`SABAH_OZETI_EKRANLARI`). Ödemeler açılırsa yalnız şubenin kendi kalemleri girer (işletme geneli kalem Türk lirasıdır).
@@ -677,7 +678,25 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
 - **Bilerek kalanlar:** haftalık adımın sonucu yalnız işletme geneli özetin (şubenin özetinin hatası Son gönderimler'de ve
   sunucu günlüğünde); "Örneği bana gönder" işletme geneli; Hatırlatıcılar ekranı yabancı şubede kapalı olduğundan
   önizlemeler o kapsamda ekrandan açılmaz (eylemler hazır); canlıda pazartesi–çarşamba haftalık adım şube kütüğünü bir kez
-  daha okur. Komisyon, onaylar, faturalar ve zam bölümleri ekranları açıldıkça gelir.
+  daha okur. Komisyon, onaylar ve zam bölümleri ekranları "hazir"a geçince gelir; ödemeler ve faturalar ayrı karar ister.
+  Şube özetleri kendi süre sınırıyla beklenir (`capped`): veritabanı yavaşlasa da işletme geneli özetin sonucu adımın
+  sınırından önce döner.
+- **Firmaya giden e-postanın para dışı kalemleri:** ek kutular (personel belgeleri, dünkü kontrol listeleri) firmaya giden
+  e-postada "Tümü" kapsamıyla okunur; yabancı şubenin para dışı kalemi orada da yer alır (tutar yok; PN09'dan önce de
+  böyleydi). Kapsamı Türk lirası kasalarına daraltmak, yabancı şubenin verisi olduğu gün Türkiye çıktısını değiştirir:
+  bu dilimde yapılmadı (karar KALANLAR'da). `tests/para-cikti-db.test.ts` (a) firmaya giden e-postada adı açıkça bekler,
+  Tuzla'nın e-postasında beklemez.
+- **Haftalık taban:** `WEEKLY_MIN_TL` (100) ve stok tabanı (500) yabancı şubenin özetinde şubenin parasıyla aynı
+  sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz, 100 KES ve üstü olur. Para dönüşümü yok; tabanı para birimine
+  bağlamak (şube profilinde birim başına değer) ayrı dilim. Test: `tests/ozet-yabanci-para.test.ts` (c) haftalık taban.
+- **Ortak günlük anahtarları:** `belge:<id>:…` ve `kontrol:<gün>` anahtarları hem firmaya giden e-postada hem yabancı
+  şubeninkinde geçer. Anahtar ancak kalemi taşıyan her e-posta gidince yazılır (çok gruplu kuralın sürmesi): yabancı
+  şubenin e-postası düşerse firmaya giden e-posta ertesi gün aynı kalemi yeniden taşır, adım "error" kalır. Bilerek.
+- **Bilinen eksikler (KALANLAR):** adreslerin hepsi yabancı şubeye bağlı ve tek haber o şubenin kendi belge ya da kontrol
+  uyarısıysa Günlük işler "Türk lirası özetine adres yok" der (Türk lirası haberi "Tümü" kapsamlı ek kutulardan sayılır);
+  gönderilmemiş bir Türkiye haberi yoktur. Şubesi yabancı kasa olan ödeme kalemi Türk lirası e-postasından çıkar ve
+  Ödemeler yabancı şubede kapalı olduğundan hiçbir e-postaya girmez (bugün böyle kalem açılamaz; eski bir kayıt varsa
+  görünmez).
 - **Testler:** `tests/ozet-yabanci-para.test.ts` (bölüm kuralı, alıcı grupları, şablonların biçimi, kayıt),
   `tests/ozet-turkiye-ayni.test.ts`, `tests/para-cikti-db.test.ts` (a) (Nairobi'nin sabah ve haftalık e-postası, ikinci
   koşu, önizleme, hepsi Nairobi'ye bağlı adresler), `tests/cikti-para.test.ts`, `tests/gunluk-isler.test.ts`.

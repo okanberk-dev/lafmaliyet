@@ -598,6 +598,11 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     assert.ok(tuzlaGrubu.includes("tuzla-nairobi@ornek.com") && tuzlaGrubu.includes("yalniz-tuzla@ornek.com"), tuzlaGrubu.join(", "));
     for (const yok of ["yalniz-nairobi@ornek.com", "iki-sube@ornek.com", "isletme@ornek.com"]) assert.ok(!tuzlaGrubu.includes(yok), `${yok}: ${tuzlaGrubu.join(", ")}`);
     assert.match(tuzla[0].subject, /^Tuzla: /);
+    // Firmaya giden e-posta Nairobi'nin para dışı kalemini (personel belgesi; tutar yok) PN09'dan önceki gibi taşır: ek
+    // kutular "Tümü" kapsamıyla okunur. Tuzla'nın e-postası Tuzla'nın kapsamıyla okunur, taşımaz. Kapsamı daraltmak
+    // Türkiye çıktısını değiştirir (PARA-BICIMI › PN09, KALANLAR)
+    assert.match(aldigi("isletme@ornek.com")[0].text, /Wanjiru Kamau/);
+    assert.doesNotMatch(tuzla[0].text, /Wanjiru Kamau/);
     // Nairobi'nin grubu: Nairobi'ye açıkça bağlı adresler; şubenin parasıyla, yalnız açık bölümler
     const nairobi = giden.filter((g) => g.subject.startsWith("Nairobi: "));
     assert.equal(nairobi.length, 1, giden.map((g) => g.subject).join(" | "));

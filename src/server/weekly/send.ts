@@ -37,6 +37,7 @@ import { isPendingInvite } from "@/server/auth/tokens";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { isProductionRuntime } from "@/server/jobs/alerts";
+import { capped } from "@/server/jobs/capped";
 import { isEmailConfigured, resolveFrom, sendEmail, sendFailureText } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { renderWeekly } from "@/server/notify/weekly-template";
@@ -108,8 +109,10 @@ const cut = (v: string) => (v.length > 300 ? `${v.slice(0, 299)}…` : v);
 export async function runWeeklyStep(now: Date, o: { deadlineAt: number }): Promise<WeeklyRunResult> {
   const r = await runFirmWeekly(now, o);
   // Yabancı para birimli kasaların ayrı özetleri işletme geneli özetten SONRA, kalan süreyle (PN09); sonuçları adımı
-  // değiştirmez (Son gönderimler'de ve sunucu günlüğünde)
-  await runForeignWeeklies(now, o).catch((e) => console.error("[haftalik] yabancı şube özetleri", e));
+  // değiştirmez (Son gönderimler'de ve sunucu günlüğünde). Kendi süre sınırıyla beklenir: veritabanı yavaşlasa da
+  // işletme geneli özetin sonucu adımın sınırından önce döner (yarıda kalan şube özeti arka planda biter ya da düşer)
+  const yabanci = runForeignWeeklies(now, o).catch((e) => console.error("[haftalik] yabancı şube özetleri", e));
+  await capped(yabanci, o.deadlineAt - Date.now(), undefined);
   return r;
 }
 

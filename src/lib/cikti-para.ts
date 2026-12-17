@@ -14,12 +14,14 @@
  *   hazir    Biçimleyiciye geçti; yabancı şubede açık: kasa raporu e-postası ve deneme e-postası (P8a), gün sonu e-postası
  *            ve asistanın bugun_ozeti, bekleyen_isler, gun_sonu araçları (P8); hazır ekranların okuma araçları ay_ozeti,
  *            kasa_raporlari, gunluk_satislar, asilpos_durumu ve sesli asistanın gelir_gider, kacak_kayip (yalnız
- *            miktar), zayi, hatirlaticilar araçları (PN08).
+ *            miktar), zayi, hatirlaticilar araçları (PN08); sabah ve haftalık özet (PN09: yabancı şubenin ayrı
+ *            e-postası, şubenin parasıyla).
  *            Çıktıyı biçimleyiciye geçiren iş (P8, P10) onu buraya taşır: kapı tek yerdedir (`yabanciKapsamKapali`),
  *            çağıranların hiçbiri değişmez.
  *
  * "Tümü" ve işletme geneli çıktı (sabah ve haftalık özet, "Tümü" dosyası) yalnız ana para birimindeki şubeleri toplar ve
- * listeler (P4: toplamaSubeleri, paraBranchWhere); yabancı şube orada hiç görünmez, kapı "Tümü"de hiçbir şeyi kapatmaz.
+ * listeler (P4: toplamaSubeleri, paraBranchWhere); yabancı şubenin tutarı orada hiç görünmez, kapı "Tümü"de hiçbir şeyi
+ * kapatmaz.
  * Para DIŞI bilgi (personel, vardiya, kontrol listesi, denetim kaydı) "Tümü"de yabancı şubeyi göstermeye devam eder.
  *
  * Kayıtta olmayan çıktı yoktur: Claude bağlantısının ve asistanın her aracı, her işlem kartı, belge döndüren her uç ve

@@ -386,14 +386,16 @@ gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç
 [PARA-BICIMI.md](PARA-BICIMI.md) › PN09.) Türk lirası alıcı grupları yalnız Türk lirasıyla çalışan kasalarla kurulur;
 "bütün şubeler" de onlardır. Para birimi Türk lirası olmayan her kasa (bugün Kenya şubesi, Nairobi, KES) için sabah
 özeti AYRI kurulur: yalnız o şubenin kayıtlarıyla ve şubenin parasıyla; Türk lirası e-postalarına o şubenin hiçbir
-tutarı karışmaz, para dönüşümü yok. O e-postada yalnız ekranı o para biriminde açık bölümler yer alır: bugün dünkü kontrol
+tutarı karışmaz, para dönüşümü yok. Firmaya giden e-posta o şubenin para dışı kalemlerini (personel belgeleri, dünkü
+kontrol listeleri) PN09'dan önceki gibi taşımaya devam eder; bunlarda tutar yoktur. O e-postada yalnız ekranı o para biriminde açık bölümler yer alır: bugün dünkü kontrol
 listeleri ve personel belgeleri. Ödemeler, faturalar, fiyat onayı, zam, günlük işlerin sorunları, komisyon ve onay
-bekleyenler o şubede kapalı ekranların bölümüdür, girmez (ekranı açıldıkça bölüm kendiliğinden gelir). Konu şubenin
+bekleyenler o şubede kapalı ekranların bölümüdür, girmez (ekranı o para biriminde açılan bölüm gelir; Ödemeler ve
+faturalar işletme geneli ekranlar olduğundan ayrı karar ister). Konu şubenin
 adıyla başlar ("Nairobi: Sabah özeti: …"); kartın üstünde "Yalnız Nairobi, şubenin parasıyla (KES)…" notu durur.
 
 | Adresin şubeleri | Ne olur |
 | --- | --- |
-| Boş (bütün şubeler) | Firmaya giden e-posta; içinde yalnız Türk lirası şubelerinin ve işletme geneli kalemler |
+| Boş (bütün şubeler) | Firmaya giden e-posta; tutarlar yalnız Türk lirası şubelerinin ve işletme genelinin. Kenya şubesinin para dışı kalemleri (personel belgesi, dünkü kontrol listesi) bugünkü gibi girer |
 | Tuzla ve Marina (Türk lirası şubelerinin hepsi) | Firmaya giden e-postada kalır. Kenya şubesi açılınca da ayrı e-postaya düşmez |
 | Yalnız Kenya şubesi | Kenya şubesinin e-postası (haberi olan gün). Adreslerin hepsi böyleyse Türk lirası şubelerinin haberi kimseye gitmez: sonuç "adres yok" değil, "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok."; Ayarlar › Günlük işler bunu yazar ve iş "Kısmen" sayılır (Kenya şubesinin e-postası gitse de) |
 | Tuzla ve Kenya şubesi | Tuzla'nın e-postasını ve Kenya şubesinin e-postasını ayrı ayrı alır |
