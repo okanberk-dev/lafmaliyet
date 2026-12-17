@@ -11,7 +11,7 @@ hiçbir ekranı dönüştürmez; Tuzla, Marina ve "Tümü"nün hiçbir çıktıs
 kapısına KES; [SUBE.md › Kenya ve para birimi kapısı](SUBE.md#yeni-şube-kenya-ve-para-birimi-kapısı-p9-15-aralık-2026)). Açılan Kenya şubesinde
 "hazır" ekranlar şilinle çalışır, "para" sınıfındaki ekranlar kapalı kalır. P10a (0.90.0: Genel bakış, Satışlar,
 Gelir-gider) ve P10b (0.91.0: Sabit giderler, Aylık harcamalar, Zayi & ikram, Kayıp önleme) bitti; Şube karşılaştırma,
-İşçilik / ciro ve Kaçak raporu "para"da kaldı (gerekçe P10b'de). P11 (0.92.0) bitti: yabancı şubenin Genel bakış ve
+İşçilik / ciro ve Kaçak raporu "para"da kaldı (gerekçe P10b'de; Kaçak raporu mağazada PN13'te hazır oldu, aşağıda). P11 (0.92.0) bitti: yabancı şubenin Genel bakış ve
 Gelir-gider'i KDV hariç ciroyu (ülkenin oranıyla) ve kayıtlı giderlerle kârı gösterir (aşağıda "KDV hariç ciro ve
 kayıtlı giderlerle kâr"). P10c (0.92.2) para kapılarını tamamladı: menünün fiyatı, sabit gider durdurma ve silme, yatırım
 silme, harcamanın kasa bağı, toplu atama, para kaydı kilidi (aşağıda "Para kapıları"). P12 (0.93.0, 16 Aralık 2026)
@@ -308,8 +308,16 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     hatırlatıcı yok (iki satır).
   - **Borçlar:** Genel bakış'ın ikram içgörüsü yabancı şubede hâlâ düşer (P10a'nın ekranı, bu işte değişmedi); zayi ve
     ikramın maliyeti şubenin para biriminde reçete fiyatı ister (P7). Şube karşılaştırma (iki para birimi bir tabloda)
-    ve İşçilik / ciro (ülkeye göre bordro) P11'den sonra da kapalı; Kaçak raporu P12'yi ve stoğu bekler. Sesli
-    asistanın bu ekranlara ait araçları (zayi; kaçak raporunun yalnız miktarı) PN08'de açıldı (aşağıda).
+    ve İşçilik / ciro (ülkeye göre bordro) P11'den sonra da kapalı; Kaçak raporu P12'yi ve stoğu bekler (mağazada PN13'te
+    açıldı, aşağıda). Sesli asistanın bu ekranlara ait araçları (zayi; kaçak raporunun yalnız miktarı) PN08'de açıldı
+    (aşağıda).
+- **Kaçak raporu mağazada (PN13, K-13).** Kayıt kafede `para`, mağazada `hazir` (`perakende` sınıfı, Bugün'ün KP-56
+  kuralı): yabancı para birimli mağazada rapor mağazanın sayımlarından, kasanın beklenen stoğuyla fark ürünün alış
+  maliyetiyle, şubenin para biriminde (`seciliPara`; KES kuruşsuz; mağaza bileşeni tl ailesine ulaşmaz:
+  `tests/kacak-magaza.test.ts`). Yabancı para birimli kafede kapalı kalır (Türk lirası reçete). Rapor tipe bağlı değil;
+  bölüm sekmeleri de tipi verir (`sectionTabsFor`): mağazada Raporlar'ın sekmeleri Kaçak raporu ve Kayıp önleme. Türkiye
+  görünümü (Tuzla, Marina, "Tümü") önceki sayfanın çizimiyle bayt bayt aynı (`tests/kacak-magaza-db.test.ts`). Ayrıntı
+  [RAPORLAR.md › Mağazada](RAPORLAR.md#mağazada-pn13-17-aralık-2026).
 - **KDV hariç ciro ve kayıtlı giderlerle kâr (P11, 0.92.0).** Genel bakış ve Gelir-gider yabancı para birimli şubede
   ayın KDV hariç cirosunu ve "kayıtlı giderlerle" kârı şubenin para biriminde çizer; Satışlar değişmedi (notu KDV hariç
   cironun nerede olduğunu söyler). Türkiye görünümü (Tuzla, Marina, online, "Tümü") ve motorun Türkiye yolu değişmedi
@@ -599,7 +607,9 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     Ödemeler ekranı o para biriminde kapalı (işletme geneli): araç bağlantı vermez, bilgi Ödemeler'i göstermez.
   - **Türkiye:** Tuzla, Marina, online ve "Tümü"nün bütün cevapları bayt bayt aynı (para altını yeniden üretilmedi,
     `para-altin-db` ve Kenya altınları geçer). `kasa_raporlari` Türk lirasında `ANA_PARA_BICIMI` alır: metin aynı.
-  - **Bilerek kalanlar:** Kaçak raporu ekranı "para"da (araç yalnız miktarı verir, `panelAdresi` Kayıp önleme'ye gider);
+  - **Bilerek kalanlar:** Kaçak raporu ekranı kafede "para"da (araç yalnız miktarı verir, `panelAdresi` Kayıp önleme'ye
+    gider; mağazada ekran PN13'ten beri açık: araç kafe yolunu okumaz, raporun panelde olduğunu söyler, `panelAdresi` Kaçak
+    raporu);
     `kasa_raporlari`'nın kaynak ve uyarı metinlerinde Türkiye'ye özgü sözler ("laffogato.net", "kafe kapalı olabilir");
     Ödemeler ekranı "para"da (sesli asistanın hatırlatıcıları yalnız şubenin kendi kaydı, bağlantısız).
   - **Testler:** `tests/asistan-yabanci-para.test.ts` (yabancı ay ve yıl özeti, iadeli ay, oranı bilinmeyen ülke ve

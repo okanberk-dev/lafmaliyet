@@ -1,0 +1,223 @@
+// Kaçak raporu mağazada (PN13, K-13; docs/RAPORLAR.md › Kaçak raporu › Mağazada), gerçek Postgres'te. Para altınının
+// kurulumuna (tests/helpers/para-altin-db.ts, "verili": Nairobi KES perakende) Nairobi'nin kataloğu, sayımları (kasanın
+// sonucuyla), mal kabul ve stok çıkışı ile gün alımında kataloğa bağlanmış satış satırları eklenir:
+// - Nairobi: rapor açık, tutarlar şilinle (alış maliyetiyle), "₺" ya da " TL" yok; açılış, deneme ve geri çekilen sayım
+//   rapora girmez; ay şubenin saat diliminde; ürünün satışı perakende kimliğinin bağından (KP-20b), bağsız satış sayılır;
+//   kafeye özgü kavram (reçete, genel fire, zayi, Tahmini stok) yok; sekmeler Kaçak raporu ve Kayıp önleme; stok kapalıyken
+//   boş durum;
+// - Kenya kafesi (Mombasa): rapor para biriminde kapalı (Türk lirası reçetesi);
+// - Tuzla, Marina ve "Tümü": sayfanın çizimi PN13 öncesi sayfanınkiyle (tests/fixtures/kacak-taban/page.tsx) bayt bayt aynı;
+//   Nairobi'nin verisi ve şilin karışmaz.
+//
+// KACAK_MAGAZA_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
+// geçici veritabanını açar, sonunda siler.
+// Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/kacak-magaza-db.test.ts
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+
+import { eq } from "drizzle-orm";
+import type { ReactElement, ReactNode } from "react";
+
+import { ALL_BRANCHES } from "../src/lib/branches";
+import { PARA_KAPALI_BASLIK } from "../src/lib/ekran-para";
+import * as s from "../src/server/db/schema";
+import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
+import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
+
+const SERVER_URL = process.env.KACAK_MAGAZA_TEST_DATABASE_URL;
+const DB_NAME = `laffogato_kacak_magaza_${process.pid}`;
+
+/** Kenya kafesi: para birimi KES, kafe */
+const MOMBASA = { id: "mombasa", name: "Mombasa", kind: "fiziksel" as const, posSource: "asilpos" as const, active: true, sortOrder: 6, country: "KE", currency: "KES", businessType: "kafe" as const, locale: "en" as const, features: [] as string[] };
+const TL_IZI = /₺|\bTL\b/;
+
+type Sayfa = (p: { searchParams: Promise<Record<string, string>> }) => unknown;
+
+describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL && "KACAK_MAGAZA_TEST_DATABASE_URL yok" }, () => {
+  let o: Ortam;
+  let yeni: Sayfa;
+  let taban: Sayfa;
+  const u = { towel: 0, bedsheet: 0, pillow: 0, mug: 0, rug: 0 };
+
+  /** Sayfanın sunucu çizimi: Suspense'in içindeki içerik (yükleniyor görünümü değil) */
+  const ciz1 = async (sayfa: Sayfa, sp: Record<string, string> = {}) => {
+    const dis = sayfa({ searchParams: Promise.resolve(sp) }) as ReactElement<{ children: ReactNode }>;
+    const html = await ciz(dis.props.children);
+    if (process.env.KACAK_MAGAZA_DOK) console.log(`---- ${JSON.stringify(sp)}\n${metin(html).replace(/\s+/g, " ")}`);
+    return html;
+  };
+
+  before(async () => {
+    o = await kur(SERVER_URL!, DB_NAME, "verili");
+    await o.db.update(s.branches).set({ features: ["stok"] }).where(eq(s.branches.id, KENYA.id));
+    const urun = async (ad: string, sku: string, alisMaliyeti: number | null) => {
+      const [x] = await o.db.insert(s.perakendeUrunler).values({ branchId: KENYA.id, ad, sku, fiyat: 500_000, alisMaliyeti }).returning({ id: s.perakendeUrunler.id });
+      return x.id;
+    };
+    u.towel = await urun("Towel", "TW-1", 120_000);
+    u.bedsheet = await urun("Bedsheet", "BS-2", 250_000);
+    u.pillow = await urun("Pillow", "PL-3", null);
+    u.mug = await urun("Mug", "MG-4", 50_000);
+    u.rug = await urun("Rug", "RG-5", 300_000);
+    let surum = 0;
+    const belge = async (v: { tur?: "sayim" | "mal_kabul" | "cikis"; durum: string; an: string; acilis?: boolean; egitim?: boolean; sayilmayanlar?: "sifirla" | "degistirme" }, satirlar: { urunId: number; sayilan: number; beklenen?: number | null; fark?: number | null; sayilmadi?: boolean }[]) => {
+      const tur = v.tur ?? "sayim";
+      const [b] = await o.db
+        .insert(s.magazaStokBelgeleri)
+        .values({
+          branchId: KENYA.id,
+          tur,
+          durum: v.durum,
+          surum: ++surum,
+          kapsam: tur === "sayim" ? "tam" : null,
+          neden: tur === "cikis" ? "hasar" : null,
+          acilis: v.acilis ?? false,
+          egitim: v.egitim ?? false,
+          sayilmayanlar: v.sayilmayanlar ?? null,
+          bittiAt: tur === "sayim" ? new Date(v.an) : null,
+          onaylandiAt: new Date(v.an),
+        })
+        .returning({ id: s.magazaStokBelgeleri.id });
+      await o.db.insert(s.magazaStokBelgeSatirlari).values(satirlar.map((x) => ({ belgeId: b.id, ...x })));
+    };
+    const ay = o.ay;
+    // Ayın sayımları: iki tam sayım (biri onaylı, biri uygulanmış) ve ayın ilk gecesi Nairobi saatiyle (UTC 22:30 → 01:30)
+    await belge({ durum: "uygulandi", an: `${ay}-10T09:00:00Z` }, [
+      { urunId: u.towel, sayilan: 7, beklenen: 10, fark: -3 },
+      { urunId: u.bedsheet, sayilan: 12, beklenen: 10, fark: 2 },
+      { urunId: u.pillow, sayilan: 1, beklenen: 3, fark: -2 },
+      { urunId: u.rug, sayilan: 0, beklenen: 4, fark: null, sayilmadi: true },
+    ]);
+    await belge({ durum: "onaylandi", an: `${ay}-20T09:00:00Z` }, [{ urunId: u.towel, sayilan: 4, beklenen: 5, fark: -1 }]);
+    const onceki = `${Number(ay.slice(0, 4)) - (ay.endsWith("-01") ? 1 : 0)}-${ay.endsWith("-01") ? "12" : String(Number(ay.slice(5)) - 1).padStart(2, "0")}`;
+    const onceSonGun = new Date(Date.UTC(Number(ay.slice(0, 4)), Number(ay.slice(5)) - 1, 0)).getUTCDate();
+    await belge({ durum: "uygulandi", an: `${onceki}-${onceSonGun}T22:30:00Z` }, [{ urunId: u.mug, sayilan: 2, beklenen: 3, fark: -1 }]);
+    // Önceki ayın sayımı: Sıfırla ile onaylandı, Mug hiç okutulmadı (kasanın yazdığı sayılmayan satır)
+    await belge({ durum: "uygulandi", an: `${onceki}-20T09:00:00Z`, sayilmayanlar: "sifirla" }, [
+      { urunId: u.rug, sayilan: 5, beklenen: 9, fark: -4 },
+      { urunId: u.mug, sayilan: 0, beklenen: 6, fark: -6, sayilmadi: true },
+    ]);
+    // Rapora girmeyenler: açılış sayımı, deneme kipi, geri çekilen
+    await belge({ durum: "uygulandi", an: `${ay}-02T09:00:00Z`, acilis: true }, [{ urunId: u.towel, sayilan: 100, beklenen: 0, fark: 100 }]);
+    await belge({ durum: "uygulandi", an: `${ay}-05T09:00:00Z`, egitim: true }, [{ urunId: u.bedsheet, sayilan: 1, beklenen: 51, fark: -50 }]);
+    await belge({ durum: "geri_cekildi", an: `${ay}-06T09:00:00Z` }, [{ urunId: u.towel, sayilan: 1, beklenen: 71, fark: -70 }]);
+    // Ayın hareketleri: mal kabul, stok çıkışı (deneme kipindeki mal kabul girmez)
+    await belge({ tur: "mal_kabul", durum: "uygulandi", an: `${ay}-08T09:00:00Z` }, [{ urunId: u.towel, sayilan: 20 }]);
+    await belge({ tur: "mal_kabul", durum: "uygulandi", an: `${ay}-08T10:00:00Z`, egitim: true }, [{ urunId: u.towel, sayilan: 500 }]);
+    await belge({ tur: "cikis", durum: "uygulandi", an: `${ay}-09T09:00:00Z` }, [{ urunId: u.towel, sayilan: 1 }]);
+    // Satış (KP-20b): perakende kimliğiyle kataloğa bağlı satır; bağsız satır; önceki ayın satışı girmez
+    await o.db.insert(s.posDailySales).values([
+      { date: `${ay}-12`, branchId: KENYA.id, posName: "TOWEL", qty: 14, revenue: 70_000, perakendeKimligi: u.towel, perakendeUrunId: u.towel },
+      { date: `${ay}-12`, branchId: KENYA.id, posName: "LOOSE ITEM", qty: 2, revenue: 1_000 },
+      { date: `${onceki}-12`, branchId: KENYA.id, posName: "TOWEL", qty: 99, revenue: 9_900, perakendeKimligi: u.towel, perakendeUrunId: u.towel },
+    ]);
+    istemciKancalari("/panel/raporlar/kacak");
+    yeni = (await import("../src/app/panel/raporlar/kacak/page")).default as never;
+    taban = (await import("./fixtures/kacak-taban/page")).default as never;
+  });
+
+  after(async () => {
+    await o?.kapat();
+  });
+
+  test("Tuzla, Marina ve Tümü: sayfanın çizimi PN13 öncesi sayfayla bayt bayt aynı; Nairobi ve şilin karışmaz", async () => {
+    for (const secim of ["tuzla", "marina", ALL_BRANCHES]) {
+      for (const sp of [{}, { ay: o.ay }, { ay: "2026-10" }] as Record<string, string>[]) {
+        await girisYap(o, o.users.admin, secim);
+        const bugun = await ciz1(yeni, sp);
+        await girisYap(o, o.users.admin, secim);
+        const once = await ciz1(taban, sp);
+        assert.equal(bugun, once, `${secim} ${JSON.stringify(sp)}`);
+        assert.doesNotMatch(bugun, /\bKES\b|Nairobi|Towel/, `${secim}: yabancı şube karışmaz`);
+      }
+    }
+  });
+
+  test("Nairobi: rapor açık, tutarlar şilinle; açılış, deneme ve geri çekilen sayım girmez; satış kimliğin bağından", async () => {
+    await girisYap(o, o.users.admin, KENYA.id);
+    const html = await ciz1(yeni, { ay: o.ay });
+    const yazi = metin(html);
+    assert.doesNotMatch(yazi, TL_IZI, "Türk lirası işareti yok");
+    assert.ok(!yazi.includes(PARA_KAPALI_BASLIK), "kapalı değil");
+    // Towel −4 × 1.200 = 4.800; Mug −1 × 500 (ayın ilk gecesi Nairobi saatiyle bu ay); Bedsheet +2 × 2.500 = 5.000
+    assert.match(yazi, /Kaçak \(eksik çıkan\)\s*5\.300\sKES/);
+    assert.match(yazi, /Fazla çıkan\s*5\.000\sKES/);
+    assert.match(yazi, /3 onaylı sayım/);
+    assert.match(yazi, /Towel/);
+    assert.match(yazi, /4\.800\sKES/);
+    assert.match(yazi, /1\.200\sKES/, "alış maliyeti şilinle");
+    assert.match(yazi, /ay içinde mal kabul 20 · satış 14 · stok çıkışı 1/, "satış perakende kimliğinin bağından; deneme mal kabulü girmez");
+    assert.match(yazi, /maliyet yok/, "Pillow: alış maliyeti girilmemiş");
+    assert.match(yazi, /Alış maliyeti girilmemiş 1 ürünün farkı değere çevrilmedi: Pillow/);
+    assert.match(yazi, /sayılmayan 1 ürün rapora girmedi/);
+    assert.match(yazi, /satış satırı kataloğa bağlı değil \(.*LOOSE ITEM/);
+    // Önceki ayın Rug'ı bu ayda yok (bu ayın sayımında sayılmadı: yalnız sayısı notta)
+    assert.ok(!yazi.includes("Rug"), "Rug yok");
+    // Kafeye özgü kavramlar yok
+    for (const x of ["reçete", "genel fire", "Zayi", "zayi", "Tahmini stok", "AsilPOS gün sonu", "hammadde", "malzeme"]) assert.ok(!yazi.includes(x), x);
+    // Sekmeler: Kaçak raporu ve Kayıp önleme (Şube karşılaştırma ve İşçilik para biriminde kapalı)
+    assert.ok(html.includes('href="/panel/raporlar/kayip"'), "Kayıp önleme sekmesi");
+    assert.ok(html.includes('href="/panel/raporlar/kacak"'), "Kaçak raporu sekmesi");
+    assert.ok(!html.includes('href="/panel/raporlar"') && !html.includes('href="/panel/raporlar/iscilik"'), "para ekranlarının sekmesi yok");
+  });
+
+  test("Nairobi: ayın satırları; açılış, deneme ve geri çekilen sayım girmez; önceki ay seçilir; sayımsız ay boş durum", async () => {
+    const { magazaKacakOku } = await import("../src/server/perakende/kacak");
+    const varsayilan = await magazaKacakOku(KENYA.id, null);
+    assert.equal(varsayilan.ay, o.ay, "ay verilmezse son ay");
+    assert.equal(varsayilan.aylar.length, 2);
+    const r = varsayilan.rapor;
+    assert.ok(r, "rapor var");
+    assert.equal(r.sayimSayisi, 3);
+    // Açılış (+100), deneme (−50) ve geri çekilen (−70) sayım girmez: Towel −3 −1, Bedsheet +2
+    assert.deepEqual(
+      r.satirlar.map((l) => [l.ad, l.beklenen, l.sayilan, l.fark, l.deger, l.hareket.malKabul, l.hareket.satis, l.hareket.cikis]),
+      [
+        ["Towel", 15, 11, -4, -480_000, 20, 14, 1],
+        ["Mug", 3, 2, -1, -50_000, 0, 0, 0],
+        ["Pillow", 3, 1, -2, null, 0, 0, 0],
+        ["Bedsheet", 10, 12, 2, 500_000, 0, 0, 0],
+      ],
+    );
+    assert.deepEqual([r.kacakToplam, r.fazlaToplam, r.net, r.sayilmayan], [-530_000, 500_000, -30_000, 1]);
+    assert.ok(r.bagsizSatis.adlar.includes("LOOSE ITEM") && !r.bagsizSatis.adlar.includes("TOWEL"), "bağlı satır bağsız sayılmaz");
+    const onceki = await magazaKacakOku(KENYA.id, varsayilan.aylar[0]);
+    assert.equal(onceki.durum, "ok");
+    assert.deepEqual(
+      onceki.rapor?.satirlar.map((l) => [l.ad, l.fark, l.deger]),
+      [
+        ["Rug", -4, -1_200_000],
+        ["Mug", -6, -300_000],
+      ],
+      "Sıfırla ile onaylanan sayımda sayılmayan Mug kayıptır",
+    );
+    assert.equal((await magazaKacakOku(KENYA.id, "2025-01")).durum, "sayim-yok");
+    await girisYap(o, o.users.admin, KENYA.id);
+    assert.match(metin(await ciz1(yeni, { ay: "2025-01" })), /Nairobi'de Ocak 2025 sayımı yok/);
+    // Kafe şubesinde mağaza tabloları okunmaz: veri katmanı reddeder
+    await assert.rejects(magazaKacakOku("marina", null), /yalnız mağaza şubesinde/);
+  });
+
+  test("sesli asistanın kacak_kayip aracı Nairobi'de kafenin kaçak yolunu okumaz: raporun panelde olduğunu söyler; Marina bugünkü gibi", async () => {
+    const { ekOkuyucular } = await import("../src/server/asistan-ses/ek-okuyucular");
+    const { withBranchScope } = await import("../src/server/branch-scope");
+    const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
+    const oku = ekOkuyucular(k, "yazili").kacak;
+    const simdi = new Date();
+    assert.deepEqual(await withBranchScope(KENYA.id, () => oku(o.ay, simdi)), { ay: o.ay, durum: "magaza", sube: KENYA.name, rapor: null });
+    assert.notEqual((await withBranchScope("marina", () => oku(o.ay, simdi))).durum, "magaza");
+  });
+
+  test("Nairobi stoğu kapalı: boş durum; Kenya kafesi (Mombasa): para biriminde kapalı", async () => {
+    await o.db.update(s.branches).set({ features: [] }).where(eq(s.branches.id, KENYA.id));
+    await girisYap(o, o.users.admin, KENYA.id);
+    assert.match(metin(await ciz1(yeni, { ay: o.ay })), /Bu mağazada stok kapalı/);
+    await o.db.update(s.branches).set({ features: ["stok"] }).where(eq(s.branches.id, KENYA.id));
+    await o.db.insert(s.branches).values(MOMBASA);
+    await girisYap(o, o.users.admin, MOMBASA.id);
+    const yazi = metin(await ciz1(yeni, { ay: o.ay }));
+    assert.ok(yazi.includes(PARA_KAPALI_BASLIK), "Kenya kafesinde kapalı");
+    assert.doesNotMatch(yazi, /Towel|KES/);
+  });
+});

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.98.0 (17 Aralık 2026)
+
+- Kenya mağazasında Kaçak raporu açıldı: onaylanan sayımların kasanın beklenen stoğuyla farkını ürün ürün, adet ve alış maliyetiyle, şubenin kendi parasıyla gösterir. Açılış sayımı ve deneme sayımı rapora girmez. Kafelerin raporu değişmedi.
+
 ## 0.97.0 (17 Aralık 2026)
 
 - Kenya mağazasının Genel bakış ve Gelir-gider ekranları artık brüt kârı ve brüt marjı gösteriyor: katalogdaki alış fiyatı × satılan adetle, şubenin kendi parasıyla. Alış fiyatı bilinmeyen satış ayrı yazılıyor, brüt kâra karışmıyor. Türk lirası şubelerinde hiçbir şey değişmedi.

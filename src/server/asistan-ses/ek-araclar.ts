@@ -94,7 +94,8 @@ export interface KacakKalemi {
 /** Kaçak raporu (src/lib/kacak.ts; Marina'nın ay sonu sayımı) */
 export interface KacakOku {
   ay: string;
-  durum: "ok" | "asilpos-yok" | "sayim-yok" | "ay-bitmedi" | "sube-sec";
+  /** "magaza": seçili şube perakende (PN13); raporu mağazanın sayımlarından, bu kanalda okunmaz (kafenin reçete ve sayım tabloları da) */
+  durum: "ok" | "asilpos-yok" | "sayim-yok" | "ay-bitmedi" | "sube-sec" | "magaza";
   /** Raporun şubesi ("sube-sec"te boş) */
   sube: string;
   /** "sube-sec": seçilebilecek şubeler; kullanıcıya hangisi sorulur */
@@ -437,7 +438,12 @@ const KACAK_DURUM: Record<KacakOku["durum"], string> = {
   "sayim-yok": "Bu ay sayılmamış",
   "ay-bitmedi": "Ay bitmedi; ay sonu sayımı ay bitince",
   "sube-sec": "Kaçak raporu şube şube; hangi şubenin raporu isteniyor, sorun",
+  magaza: "Mağazanın kaçağı mağazanın sayımlarından hesaplanır; rapor bu kanalda yok, panelde",
 };
+
+/** Mağaza şubesinde kacak_kayip'in bilgisi (PN13): rapor ekranı mağazada, şubenin para biriminde açık */
+const KACAK_MAGAZA_BILGISI =
+  "Mağazada kaçak, onaylanan sayımların kasanın beklenen stoğuyla farkıdır; miktarı ve değeri panelde Raporlar'da Kaçak raporu'nda, bu kanalda verilmez. Kasa farkı, ikram ve indirim Kayıp önleme'de.";
 
 /**
  * Tutarsız okumada (yabancı para birimli şube, PN08) kalemlerin seçimi ve sırası miktara göre: kaçanlar eksi farkı en büyük
@@ -455,8 +461,8 @@ export function miktaraGoreKacak(kalemler: readonly KacakKalemi[]): { kacanlar: 
 }
 
 /**
- * kacak_kayip'in bağlantısı: Kaçak raporu; yabancı para birimli şubede (tutarsız okuma) o ekran kapalı ("para"), aynı
- * bölümün o para biriminde açık ekranı Kayıp önleme ("hazir"; src/lib/ekran-para.ts)
+ * kacak_kayip'in bağlantısı: Kaçak raporu; yabancı para birimli kafede (tutarsız okuma) o ekran kapalı ("para"), aynı
+ * bölümün o para biriminde açık ekranı Kayıp önleme ("hazir"; src/lib/ekran-para.ts). Mağazada Kaçak raporu açık (PN13)
  */
 const KACAK_EKRANI = "/panel/raporlar/kacak";
 const KAYIP_ONLEME_EKRANI = "/panel/raporlar/kayip";
@@ -495,10 +501,12 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
               gunSonuGelmeyenGun: k.rapor.eksikGun,
             }
           : {}),
-        bilgi: k.tutarsiz
+        bilgi: k.durum === "magaza"
+          ? KACAK_MAGAZA_BILGISI
+          : k.tutarsiz
           ? "Kaçağın tutarı bu şubede verilmez (hammadde fiyatları şubenin para biriminde değil); yalnız miktarlar, en büyük farktan. Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kaçak raporu ekranı bu şubede açık değil; kasa farkı, ikram ve indirim panelde Kayıp önleme'de."
           : "Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.",
-        panelAdresi: k.tutarsiz ? KAYIP_ONLEME_EKRANI : KACAK_EKRANI,
+        panelAdresi: k.tutarsiz && k.durum !== "magaza" ? KAYIP_ONLEME_EKRANI : KACAK_EKRANI,
       };
     },
   };

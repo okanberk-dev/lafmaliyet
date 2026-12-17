@@ -28,12 +28,16 @@ export function ReportHeader({
   more?: string;
   actions?: ReactNode;
   role: Role;
-  /** Seçili şubenin tipi (KP-10): perakende şubede Kaçak raporu sekmesi yok; yükleme iskeletinde verilmez */
+  /**
+   * Seçili şubenin tipi (KP-10; yükleme iskeletinde verilmez): para biriminin sınıfına girer (PN13: Kaçak raporu yabancı
+   * para birimli mağazada açık, kafede kapalı)
+   */
   tip?: SubeTipi | null;
   /**
-   * Seçili şubenin para birimi (P10b): yabancı para birimli şubede Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu
-   * (para birimine bağlı ekranlar) sekmesi yok, Kayıp önleme tek kalınca sekme çizilmez. Yalnız şubenin para biriminde
-   * açık ekran (Kayıp önleme) verir; para birimine bağlı ekranlar zaten Türk lirasında açılır
+   * Seçili şubenin para birimi (P10b): yabancı para birimli şubede Şube karşılaştırma ve İşçilik / ciro (para birimine
+   * bağlı ekranlar) sekmesi yok, Kaçak raporu yalnız mağazada var (PN13), Kayıp önleme tek kalınca sekme çizilmez. Yalnız
+   * şubenin para biriminde açık ekran (Kayıp önleme, mağazada Kaçak raporu) verir; para birimine bağlı ekranlar zaten Türk
+   * lirasında açılır
    */
   para?: string | null;
 }) {

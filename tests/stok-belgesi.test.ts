@@ -423,6 +423,10 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // perakende şubede çağrılır: Türk lirası şubesi ve "Tümü" veriye inmeden reddedilir, kafe şubesinde sorgu yok.
     // Türkiye'nin muhasebe paketi (src/server/muhasebe/paket.ts) okumaz: aşağıda kafenin okuyucuları arasında
     "src/server/muhasebe/yabanci-aylik.ts",
+    // Kaçak raporu mağazada (PN13): ayın onaylı ya da uygulanmış sayımlarının kasa sonucu (beklenen, fark) ve ayın mal kabul ile
+    // stok çıkışı adetleri (yalnız okur; yalnız yönetici; çağıran sayfa yalnız seçili perakende şubede iner, kafede, "Tümü"de ve
+    // online kanalda raporun kafe yolu bugünkü gibi: tests/kacak-magaza-db.test.ts)
+    "src/server/perakende/kacak.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

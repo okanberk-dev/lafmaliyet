@@ -695,7 +695,8 @@ beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para
 | --- | --- | --- |
 | Siparişler, Karaoke (ve Doluluk), Site menüsü | Kapalı | Açık (özelliğe ve site bağına göre) |
 | Hammaddeler (fatura okuma ve fiyat onayı dahil), Reçete defteri | Kapalı | Açık |
-| Stok sayımı (Eldeki stok, Mal girişi, Geçmiş dönem, Tahmini stok dahil), Tutarlılık, Kaçak raporu | Kapalı | Açık |
+| Stok sayımı (Eldeki stok, Mal girişi, Geçmiş dönem, Tahmini stok dahil), Tutarlılık | Kapalı | Açık |
+| Kaçak raporu | Açık: mağazanın sayımlarıyla, şubenin para biriminde (PN13; [RAPORLAR.md › Mağazada](RAPORLAR.md#mağazada-pn13-17-aralık-2026)) | Açık (yabancı para birimli kafede para biriminde kapalı) |
 | Komisyon & hakediş (yemek kartı ve paket servis platformları) | Kapalı | Kapalı |
 | Paraşüt (fatura okuma ve ürün bağlantıları dahil) | Açık | Kapalı |
 | Maaşlar (bordro ve SGK oranları; Personel belgeleri ve avanslar açık kalır) | Açık | Kapalı |
@@ -736,7 +737,7 @@ beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para
 ### Şube tipine göre ekranlar: menü, kapalı ekran ve eylemler
 
 - **Menü**: kenar çubuğu, telefonun çekmecesi, alt menü, komut paleti ve bölüm sekmeleri (Maaşlar, Nakit planı, Sayım,
-  Tutarlılık, Kaçak) kapalı ekranı göstermez; komut paletinin kayıt araması da kapalı ekrana götüren kaydı (perakende
+  Tutarlılık) kapalı ekranı göstermez; komut paletinin kayıt araması da kapalı ekrana götüren kaydı (perakende
   şubede hammadde) listelemez. Perakende şubede "Kafe" grubunun adı **Mağaza**; personelin alt menüsünde
   Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya; stoğu açık mağazada alt menü Sayım'la başlar (rol başına
   hücreler: [MAGAZA-STOK.md §14](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)). Bugün'ün kapalı
@@ -839,7 +840,8 @@ birindedir:
   kaydın şubesine bakar (`ayniParaKaydi`): Tuzla ya da "Tümü" seçiliyken yabancı şubenin kaydına, yabancı şube
   seçiliyken Türkiye şubesinin ya da işletme genelinin kaydına yazılmaz. Personelin zayi isteği o şubede gönderilmez
   (Onaylar kapalı). Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para"da kaldı (lira ile şilin aynı tabloda
-  toplanamaz, ülkeye göre bordro yok; reçete maliyeti ve sayım P12). Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
+  toplanamaz, ülkeye göre bordro yok; reçete maliyeti ve sayım P12). Kaçak raporu mağazada hazır (PN13): mağazanın
+  sayımlarından, şubenin para biriminde. Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
 - **Kafenin hazır ekranları Kasa raporu, Bugün, Genel bakış, Satışlar, Gelir-gider, Sabit giderler, Aylık harcamalar,
   Zayi & ikram ve Kayıp önleme** (öbür hazır ekranlar mağazanın; mağazada Zayi & ikram tipte kapalı). Biçimleyicinin
   temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar [PARA-BICIMI.md](PARA-BICIMI.md)); KDV hariç

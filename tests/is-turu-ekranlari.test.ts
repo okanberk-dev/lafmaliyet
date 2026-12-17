@@ -149,7 +149,8 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "satis:Satış[satislar,analiz]",
     "alis:Alış & gider[faturalar,tedarikciler,giderler]",
     "finans:Kâr & ödemeler[gelir-gider,hatirlaticilar]",
-    "raporlar:Raporlar[rapor-subeler,rapor-iscilik,rapor-kayip]",
+    // Kaçak raporu tipe bağlı değil (PN13): mağazada mağazanın sayımlarıyla
+    "raporlar:Raporlar[rapor-subeler,rapor-iscilik,rapor-kacak,rapor-kayip]",
     "ayarlar:Ayarlar[genel-ayarlar,kullanicilar,subeler]",
     "yardim:Yardım",
   ]);
@@ -188,19 +189,21 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
   assert.deepEqual(menuOf("nairobi", branches, "admin").bottom[1], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "asistan|", "kasa|/panel/kasa", "menu|"]);
   // Komut paleti: kafeye ve Türkiye'ye özel kayıtlar yok
   const palette = menuOf("nairobi", branches, "admin").palette;
-  for (const href of ["/panel/zayi", "/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/komisyonlar", "/panel/urunler/site", "/panel/parasut", "/panel/parasut#urun-baglantilari", "/panel/personel", "/panel/personel#sgk-oranlari", "/panel/hatirlaticilar/nakit", "/panel/raporlar/kacak", "/panel/siparisler", "/panel/karaoke", "/panel/karaoke/doluluk"]) {
+  for (const href of ["/panel/zayi", "/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/komisyonlar", "/panel/urunler/site", "/panel/parasut", "/panel/parasut#urun-baglantilari", "/panel/personel", "/panel/personel#sgk-oranlari", "/panel/hatirlaticilar/nakit", "/panel/siparisler", "/panel/karaoke", "/panel/karaoke/doluluk"]) {
     assert.equal(palette.includes(href), false, `palette yok: ${href}`);
   }
+  // Kaçak raporu (PN13) mağazada mağazanın sayımlarıyla, şubenin para biriminde: paletde var
+  assert.equal(palette.includes("/panel/raporlar/kacak"), true, "palette var: Kaçak raporu");
   // Mağaza ekranları (KP-48a, KP-49, KP-24a, KP-23) paletin sonunda: Sayım, Mal kabul, Stok çıkışı, Stok özeti, Ürünler, Ürün bul
   assert.deepEqual(palette.slice(-6), ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/urunler", "/panel/magaza/urun-bul"]);
   for (const href of ["/panel", "/panel/bugun", "/panel/kasa", "/panel/satislar", "/panel/giderler", "/panel/faturalar", "/panel/vardiya", "/panel/kontrol", "/panel/kullanicilar", "/panel/subeler", "/panel/personel/belgeler", "/panel/personel/avans", "/panel/urunler"]) {
     assert.equal(palette.includes(href), true, `palette var: ${href}`);
   }
-  // Sekmeler: Maaşlar, Nakit planı, Sayım, Tutarlılık ve Kaçak yok; tek kalan sekme çizilmez
+  // Sekmeler: Maaşlar, Nakit planı, Sayım ve Tutarlılık yok; tek kalan sekme çizilmez. Kaçak raporu mağazada var (PN13)
   assert.deepEqual(menuOf("nairobi", branches, "admin").tabs, {
     giderler: ["/panel/giderler", "/panel/harcamalar", "/panel/personel/belgeler", "/panel/personel/avans"],
     stok: [],
-    raporlar: ["/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kayip"],
+    raporlar: ["/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kacak", "/panel/raporlar/kayip"],
     odeme: [],
   });
 });
@@ -208,8 +211,11 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
 test("birleşim: kafe TR dışı yalnız Türkiye ekranlarını, perakende TR yalnız kafe ekranlarını kapatır", () => {
   const branches = [...[tuzla, marina].map(profilli), mombasa, izmir];
   const turkiye = ["/panel/parasut", "/panel/personel", "/panel/hatirlaticilar/nakit", "/panel/komisyonlar", "/panel/vergi"];
-  // Zayi & ikram (KP-49) kafenin ekranı: mağazada fire stok çıkışıyla (hasar, kayıp) yazılır
-  const kafe = ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/raporlar/kacak", "/panel/urunler/site", "/panel/siparisler", "/panel/karaoke", "/panel/komisyonlar", "/panel/zayi"];
+  // Zayi & ikram (KP-49) kafenin ekranı: mağazada fire stok çıkışıyla (hasar, kayıp) yazılır. Kaçak raporu tipe bağlı değil
+  // (PN13): mağazada mağazanın sayımlarıyla
+  const kafe = ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/urunler/site", "/panel/siparisler", "/panel/karaoke", "/panel/komisyonlar", "/panel/zayi"];
+  assert.equal(tipliEkran("/panel/raporlar/kacak"), undefined, "Kaçak raporu tipe bağlı değil");
+  assert.equal(ekranTipteAcik("/panel/raporlar/kacak", kapsamSubeTipi("izmir", branches)), true, "perakende TR'de tipte açık");
   const kapali = (id: string) => TIPLI_EKRANLAR.filter((e) => !ekranTipteAcik(e.href, kapsamSubeTipi(id, branches))).map((e) => e.href).sort();
   assert.deepEqual(kapali("mombasa"), [...turkiye].sort(), "kafe KE");
   assert.deepEqual(kapali("izmir"), [...kafe].sort(), "perakende TR");
@@ -261,7 +267,6 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     ["src/app/panel/sayim/mal-girisi/page.tsx", "/panel/sayim/mal-girisi"],
     ["src/app/panel/sayim/tahmini/page.tsx", "/panel/sayim/tahmini"],
     ["src/app/panel/tutarlilik/page.tsx", "/panel/tutarlilik"],
-    ["src/app/panel/raporlar/kacak/page.tsx", "/panel/raporlar/kacak"],
     ["src/app/panel/komisyonlar/page.tsx", "/panel/komisyonlar"],
     ["src/app/panel/parasut/page.tsx", "/panel/parasut"],
     ["src/app/panel/personel/page.tsx", "/panel/personel"],

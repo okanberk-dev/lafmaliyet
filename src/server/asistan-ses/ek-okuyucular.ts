@@ -14,6 +14,7 @@ import { kapsamParasi } from "@/lib/para";
 import { subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
 import { switchDayFor } from "@/lib/pos/tills";
 import { todayTR } from "@/lib/reminders";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { logActivity } from "@/server/actions/log";
 import { runViaAsistanSes } from "@/server/activity-via";
 import { assistantReads } from "@/server/assistant-reads";
@@ -51,7 +52,7 @@ import { sesAraciMi } from "./matris";
  * - reçete ve fiyat: maliyet modeli (computeProduct), şubenin geçerli fiyatı (loadPanelBranchProductPrices);
  * - kaçak: Raporlar › Kaçak'ın gövdesi (leakReportOf; rol denetimi kapıda); yabancı para birimli şubede tutarlar okunmaz
  *   (kalemin tutarı hammaddenin ana para birimindeki fiyatıyla), yalnız miktarlar; kalemler raporun bütün satırlarından
- *   miktara göre seçilir ve sıralanır (miktaraGoreKacak);
+ *   miktara göre seçilir ve sıralanır (miktaraGoreKacak); mağazada kafe yolu okunmaz, rapor panelde (PN13);
  * - eldeki stok: Stok defteri (loadLedgerView), "Tümü"de fiziksel şube başına;
  * - zayi: zayi / ikram kayıtları (wasteEntriesBetween), giren kişi, gerekçe ve not okunmaz;
  * - onaylar: Bugün'ün Onaylar satırının sayımı (pendingByKindInScope), reçete önerileri ve fiyat önerileri;
@@ -144,7 +145,12 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
     },
 
     kacak: async (ay, now) => {
-      const [d, scope, branches] = await Promise.all([leakReportOf(ay ?? null, now), currentBranchScope(), listBranches()]);
+      const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+      // Mağaza şubesi (PN13): kafenin kaçak yolu (hammadde sayımı, reçete) mağazada boştur ve "bu ay sayılmamış" derdi; okunmaz,
+      // araç mağazanın raporunun panelde olduğunu söyler
+      const magaza = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === scope && isTuruOf(b.businessType) === "perakende");
+      if (magaza) return { ay: ay ?? businessDate(now).slice(0, 7), durum: "magaza", sube: magaza.name, rapor: null };
+      const d = await leakReportOf(ay ?? null, now);
       // Yabancı para birimli şube (PN08): kalemin tutarı hammaddenin ana para birimindeki fiyatıyla; okunmaz. Kalemlerin
       // seçimi ve sırası da o fiyatla bulunur (raporun leaks ve surplus listeleri, fiyatsız kalem yok): bu şubede raporun
       // bütün satırlarından miktara göre (miktaraGoreKacak). Türkiye yolu raporun listelerini okur, src/lib/kacak.ts değişmedi

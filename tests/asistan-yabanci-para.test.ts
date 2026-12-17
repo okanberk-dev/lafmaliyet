@@ -442,13 +442,22 @@ test("kacak_kayip (sesli), tutarsız okuma: kalemlerin seçimi ve sırası mikta
   // Kaçak raporu ekranı yabancı para biriminde kapalı ("para"); bağlantı açık olan Kayıp önleme'ye
   assert.equal(r.panelAdresi, "/panel/raporlar/kayip");
   assert.equal(ekranParadaAcik(String(r.panelAdresi), "KES"), true);
-  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "KES"), false, "Kaçak raporu bu para biriminde hâlâ kapalı");
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "KES"), false, "Kaçak raporu bu para biriminde (kafede) hâlâ kapalı");
   assert.match(String(r.bilgi), /Kayıp önleme/);
   izsiz(r, "kacak_kayip miktara göre");
   // Türkiye: bağlantı ve bilgi bugünkü gibi
   const tr = await calistir(okuyucular({ kacak: { ...kacak, tutarsiz: undefined } }), "kacak_kayip", {});
   assert.equal(tr.panelAdresi, "/panel/raporlar/kacak");
   assert.equal(tr.bilgi, "Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.");
+});
+
+test("kacak_kayip (sesli), mağaza (PN13): rapor panelde; bağlantı mağazada açık olan Kaçak raporu'na, \"sayılmamış\" ya da \"açık değil\" denmez", async () => {
+  const r = await calistir(okuyucular({ kacak: { ay: M, durum: "magaza", sube: "Nairobi", rapor: null } }), "kacak_kayip", {});
+  assert.equal(r.panelAdresi, "/panel/raporlar/kacak");
+  assert.equal(ekranParadaAcik(String(r.panelAdresi), "KES", { businessType: "perakende", sector: "ev_tekstili", country: "KE" }), true);
+  assert.doesNotMatch(JSON.stringify(r), /sayılmamış|açık değil|hammadde|"tutar"|enCokKacan/);
+  assert.match(String(r.bilgi), /Kaçak raporu/);
+  izsiz(r, "kacak_kayip mağazada");
 });
 
 test("kacak_kayip okuyucusu: yabancı para birimli şubede kalemler raporun bütün satırlarından miktara göre (Türk lirası değerli listeler değil)", () => {

@@ -463,6 +463,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/brut-marj.ts",
     "src/app/panel/page.tsx",
     "src/app/panel/gelir-gider/page.tsx",
+    // Kaçak raporu mağazada (PN13): sayılan ürünlerin adı, stok kodu ve alış maliyeti şubenin kendi kataloğundan; sayfanın
+    // mağaza bileşeni veri katmanını yalnız seçili perakende şubede çağırır (yönetici; kafede, "Tümü"de ve online kanalda
+    // raporun kafe yolu bugünkü gibi, katalog okunmaz: tests/kacak-magaza-db.test.ts)
+    "src/server/perakende/kacak.ts",
+    "src/app/panel/raporlar/kacak/magaza.tsx",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

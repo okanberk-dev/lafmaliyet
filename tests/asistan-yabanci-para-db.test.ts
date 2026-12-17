@@ -7,7 +7,7 @@
 // (b) Panel asistanı: gunluk_satislar ve asilpos_durumu Nairobi'nin kasasından, kaynak metni para birimini kodla söyler;
 //     Tuzla'da kaynak metni bugünkü gibi. Ürüne bağlanmamış satırda adlar listelenmez, satır "bağlı değil" sayılmaz:
 //     Ayarlar › AsilPOS kartının tek satırı (Marina'da adlar bugünkü gibi).
-// (c) Sesli asistan: gelir_gider (mal maliyeti yok), kacak_kayip (yalnız miktar; bağlantı açık Kayıp önleme ekranına),
+// (c) Sesli asistan: gelir_gider (mal maliyeti yok), kacak_kayip (yalnız miktar; bağlantı kafede açık Kayıp önleme, mağazada Kaçak raporu ekranına),
 //     zayi, hatirlaticilar (işletme geneli hatırlatıcı yok, şubenin kendi hatırlatıcısı var; Ödemeler kapalı, bağlantı yok).
 // Her çıktıda Türk lirası izi yok (P12'nin taramasıyla aynı desen).
 //
@@ -235,13 +235,27 @@ describe("okuma araçları yabancı para birimli şubede (PN08)", { skip: !URL_ 
         assert.match(String(gg.bilgi), /kayıtlı giderlerle/);
         izsiz(gg, `gelir_gider ${ne}`);
 
+        // Mağazada Kaçak raporu ekranı şubenin para biriminde açık (PN13): bağlantı ona; kafenin hammadde sayımı okunmaz
         const kacak = await calistir(kapsam, "kacak_kayip", ek);
         for (const alan of ["kacakTutari", "fazlaTutari", "netTutar"]) assert.ok(!(alan in kacak), `${ne}: ${alan}`);
-        assert.doesNotMatch(JSON.stringify(kacak), /"tutar"/);
-        // Kaçak raporu ekranı bu para biriminde kapalı: bağlantı açık olan Kayıp önleme'ye
-        assert.equal(kacak.panelAdresi, "/panel/raporlar/kayip", ne);
-        assert.equal(ekranParadaAcik(String(kacak.panelAdresi), "KES"), true);
+        assert.doesNotMatch(JSON.stringify(kacak), /"tutar"|sayılmamış/);
+        assert.equal(kacak.panelAdresi, "/panel/raporlar/kacak", ne);
+        assert.equal(ekranParadaAcik(String(kacak.panelAdresi), "KES", KENYA), true);
         izsiz(kacak, `kacak_kayip ${ne}`);
+
+        // Aynı şube kafe olsaydı: Kaçak raporu ekranı bu para biriminde kapalı, bağlantı açık olan Kayıp önleme'ye
+        await o.db.update(s.branches).set({ businessType: "kafe" }).where(eq(s.branches.id, "nairobi"));
+        try {
+          const kafe = await calistir(kapsam, "kacak_kayip", ek);
+          for (const alan of ["kacakTutari", "fazlaTutari", "netTutar"]) assert.ok(!(alan in kafe), `${ne}, kafe: ${alan}`);
+          assert.doesNotMatch(JSON.stringify(kafe), /"tutar"/);
+          assert.equal(kafe.panelAdresi, "/panel/raporlar/kayip", `${ne}, kafe`);
+          assert.equal(ekranParadaAcik(String(kafe.panelAdresi), "KES"), true);
+          assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "KES", { ...KENYA, businessType: "kafe" }), false);
+          izsiz(kafe, `kacak_kayip kafe ${ne}`);
+        } finally {
+          await o.db.update(s.branches).set({ businessType: KENYA.businessType }).where(eq(s.branches.id, "nairobi"));
+        }
 
         const zayi = await calistir(kapsam, "zayi", { baslangic: o.seed.d2, bitis: o.seed.d1, ...ek });
         const zayiTuru = (zayi.turler as { tur: string; kalemler: { ad: string; miktar: number }[] }[])[0];
