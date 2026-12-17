@@ -5,6 +5,10 @@
 //   sürümünü artırır, işlem geçmişine yazar; parolaya, adrese, role ve erişime dokunmaz; öteki hesaplar değişmez;
 // - hesap yoksa ya da yönetici değilse durur, hiçbir şey yazmaz; bilinmeyen seçenekte durur;
 // - ekrana sır yazılmaz (parola özeti, iki adımlı anahtarı, kurtarma kodu özeti).
+// - --sifirlama-baglantisi: kuru çalışmada bağlantı ÜRETİLMEZ; --uygula ile 2 saatlik tek kullanımlık bağlantı (önceki
+//   bağlantıların süresi biter), bağlantı log'a değil dönen değere; pasif hesapta durur.
+// - --eposta: kuru çalışma yazmaz; başka hesabın adresinde ya da aynı adreste durur; --uygula ile adres değişir,
+//   bağlantılar biter, oturumlar kapanır, işlem geçmişine yazılır; çıktı LADMIN_ANA_ADMIN ve aradaki kesintiyi söyler.
 //
 // ASIL_KURTAR_TEST_DATABASE_URL verilmezse atlanır. Bir Postgres sunucusunun adresi (veritabanı oluşturabilen kullanıcı):
 // test kendi geçici veritabanını açar, göçleri uygular, sonunda siler.
@@ -17,7 +21,18 @@ import { desc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { asilYoneticiyiKurtar, KURTARMA_KAYDI, KURTARMA_YAPAN, KurtarmaHatasi, parseKurtarArgs } from "../scripts/asil-yonetici-kurtar";
+import {
+  asilEpostayiDegistir,
+  asilYoneticiyiKurtar,
+  BAGLANTI_KAYDI,
+  EPOSTA_KAYDI,
+  KURTARMA_KAYDI,
+  KURTARMA_YAPAN,
+  KurtarmaHatasi,
+  parseKurtarArgs,
+  sifirlamaBaglantisiUret,
+} from "../scripts/asil-yonetici-kurtar";
+import { hashToken } from "../src/server/auth/tokens";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -86,11 +101,20 @@ describe("Asıl yönetici kurtarma betiği: veritabanında", { skip: !SERVER_URL
   /** Bütün tabloların izi: kuru çalışma ve durdurulan çalışma bunu değiştirmemeli */
   const fingerprint = async () => JSON.stringify([await db.select().from(s.users).orderBy(s.users.id), await db.select().from(s.loginDeviceLocks), await logRows()]);
 
-  test("seçenekler: yalnız --uygula; başka her şeyde durur", () => {
-    assert.deepEqual(parseKurtarArgs([]), { uygula: false });
-    assert.deepEqual(parseKurtarArgs(["--uygula"]), { uygula: true });
+  test("seçenekler: --uygula, --sifirlama-baglantisi, --eposta <adres>; başka her şeyde durur", () => {
+    const yalin = { uygula: false, sifirlamaBaglantisi: false, eposta: null };
+    assert.deepEqual(parseKurtarArgs([]), yalin);
+    assert.deepEqual(parseKurtarArgs(["--uygula"]), { ...yalin, uygula: true });
+    assert.deepEqual(parseKurtarArgs(["--sifirlama-baglantisi"]), { ...yalin, sifirlamaBaglantisi: true });
+    assert.deepEqual(parseKurtarArgs(["--sifirlama-baglantisi", "--uygula"]), { ...yalin, sifirlamaBaglantisi: true, uygula: true });
+    assert.deepEqual(parseKurtarArgs(["--eposta", " Yeni@Ornek.com "]), { ...yalin, eposta: "yeni@ornek.com" });
+    assert.deepEqual(parseKurtarArgs(["--eposta=yeni@ornek.com", "--uygula"]), { ...yalin, eposta: "yeni@ornek.com", uygula: true });
     assert.throws(() => parseKurtarArgs(["--sil"]), KurtarmaHatasi);
     assert.throws(() => parseKurtarArgs(["baska@ornek.com"]), KurtarmaHatasi);
+    assert.throws(() => parseKurtarArgs(["--eposta"]), KurtarmaHatasi, "adres eksik");
+    assert.throws(() => parseKurtarArgs(["--eposta", "--uygula"]), KurtarmaHatasi, "adres yerine seçenek");
+    assert.throws(() => parseKurtarArgs(["--eposta", "adres-degil"]), KurtarmaHatasi);
+    assert.throws(() => parseKurtarArgs(["--sifirlama-baglantisi", "--eposta", "yeni@ornek.com"]), KurtarmaHatasi, "ikisi birlikte olmaz");
   });
 
   test("kuru çalışma hiçbir şey yazmaz; ne yapılacağını söyler; sır yazmaz", async () => {
@@ -149,5 +173,93 @@ describe("Asıl yönetici kurtarma betiği: veritabanında", { skip: !SERVER_URL
     await asilYoneticiyiKurtar(db, { uygula: true, env: { LADMIN_ANA_ADMIN: " ASIL@ornek.com " } });
     assert.equal((await user(ids.ana)).sessionVersion, 9, "adresin harf büyüklüğü ve boşluğu fark etmez");
     assert.equal((await logRows()).filter((x) => x.action === KURTARMA_KAYDI).length, 2);
+  });
+  const tokens = async (id: number) => db.select().from(s.userTokens).where(eq(s.userTokens.userId, id)).orderBy(s.userTokens.id);
+
+  test("--sifirlama-baglantisi: kuru çalışma bağlantı üretmez; --uygula 2 saatlik tek bağlantı, öncekiler biter, bağlantı log'a yazılmaz", async () => {
+    const now = new Date("2026-12-17T10:00:00Z");
+    // Önceden geçerli bir bağlantı (ör. e-postayla istenmiş): süresi bitmeli
+    await db.insert(s.userTokens).values({ userId: ids.ana, kind: "reset", tokenHash: "eski-ozet", expiresAt: new Date(now.getTime() + 3_600_000) });
+    const before = JSON.stringify([await fingerprint(), await tokens(ids.ana)]);
+    const kuru: string[] = [];
+    const r0 = await sifirlamaBaglantisiUret(db, { uygula: false, env: ENV, log: (l) => kuru.push(l), now });
+    assert.deepEqual(r0, { yazildi: false, email: ASIL, userId: ids.ana, link: null, expiresAt: null });
+    assert.equal(JSON.stringify([await fingerprint(), await tokens(ids.ana)]), before, "kuru çalışma hiçbir şey yazmadı");
+    assert.match(kuru.join("\n"), /Kuru çalışma: bağlantı üretilmedi/);
+    assert.match(kuru.join("\n"), /Geçerli 1 bağlantının süresi hemen biter/);
+
+    const prevApp = process.env.APP_URL;
+    process.env.APP_URL = "https://panel.ornek.test/";
+    const lines: string[] = [];
+    try {
+      const r = await sifirlamaBaglantisiUret(db, { uygula: true, env: ENV, log: (l) => lines.push(l), now });
+      assert.equal(r.yazildi, true);
+      assert.ok(r.link?.startsWith("https://panel.ornek.test/davet?t="), "bağlantı APP_URL'in /davet'i");
+      assert.equal(r.expiresAt?.getTime(), now.getTime() + 2 * 3_600_000, "2 saat");
+      const raw = decodeURIComponent(r.link!.split("t=")[1]);
+      const t = await tokens(ids.ana);
+      assert.equal(t.length, 2);
+      assert.equal(t[0].expiresAt.getTime(), now.getTime(), "eski bağlantının süresi bitti");
+      assert.deepEqual([t[1].kind, t[1].tokenHash, t[1].usedAt], ["reset", hashToken(raw), null], "yalnız özeti saklandı");
+      assert.ok(!lines.join("\n").includes(raw), "bağlantı log'a yazılmadı (yalnız dönen değerde)");
+      const [log] = await logRows();
+      assert.deepEqual([log.action, log.userName, log.userId], [BAGLANTI_KAYDI, KURTARMA_YAPAN, null]);
+      assert.ok(!log.detail?.includes(raw));
+    } finally {
+      if (prevApp === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = prevApp;
+    }
+
+    // Pasif hesapta bağlantı çalışmaz: durur, yazmaz
+    await db.update(s.users).set({ active: false }).where(eq(s.users.id, ids.ana));
+    const pasif = JSON.stringify(await tokens(ids.ana));
+    await assert.rejects(sifirlamaBaglantisiUret(db, { uygula: true, env: ENV, now }), (e: Error) => e instanceof KurtarmaHatasi && /pasif/.test(e.message));
+    assert.equal(JSON.stringify(await tokens(ids.ana)), pasif);
+    await db.update(s.users).set({ active: true }).where(eq(s.users.id, ids.ana));
+    await assert.rejects(sifirlamaBaglantisiUret(db, { uygula: true, env: { LADMIN_ANA_ADMIN: "yok@ornek.com" } }), KurtarmaHatasi);
+  });
+
+  test("--uygula ile --sifirlama-baglantisi ve --eposta LADMIN_ANA_ADMIN ister; kuru çalışma istemez", async () => {
+    const before = JSON.stringify([await fingerprint(), await tokens(ids.ana)]);
+    await assert.rejects(sifirlamaBaglantisiUret(db, { uygula: true, env: {} }), (e: Error) => e instanceof KurtarmaHatasi && /--sifirlama-baglantisi --uygula ile LADMIN_ANA_ADMIN ister/.test(e.message));
+    await assert.rejects(asilEpostayiDegistir(db, { yeni: "yeni@ornek.com", uygula: true, env: { LADMIN_ANA_ADMIN: "  " } }), (e: Error) => e instanceof KurtarmaHatasi && /--eposta --uygula ile LADMIN_ANA_ADMIN ister/.test(e.message));
+    // Kuru çalışma bu yüzden durmaz: varsayılan adrese bakar (bu veritabanında yok)
+    await assert.rejects(sifirlamaBaglantisiUret(db, { uygula: false, env: {} }), (e: Error) => e instanceof KurtarmaHatasi && /info@nextgenlab\.com\.tr adresinde hesap yok/.test(e.message));
+    await assert.rejects(asilEpostayiDegistir(db, { yeni: "yeni@ornek.com", uygula: false, env: {} }), (e: Error) => e instanceof KurtarmaHatasi && /adresinde hesap yok/.test(e.message));
+    assert.equal(JSON.stringify([await fingerprint(), await tokens(ids.ana)]), before, "hiçbir şey yazılmadı");
+  });
+
+  test("--eposta: kuru çalışma yazmaz; başka hesabın adresinde durur; --uygula adresi değiştirir, bağlantılar biter, oturumlar kapanır", async () => {
+    await db.insert(s.userTokens).values({ userId: ids.ana, kind: "reset", tokenHash: "eposta-oncesi", expiresAt: new Date(Date.now() + 3_600_000) });
+    const before = JSON.stringify([await fingerprint(), await tokens(ids.ana)]);
+    const kuru: string[] = [];
+    const r0 = await asilEpostayiDegistir(db, { yeni: "Yeni@Ornek.com", uygula: false, env: ENV, log: (l) => kuru.push(l) });
+    assert.deepEqual(r0, { yazildi: false, eski: ASIL, yeni: "yeni@ornek.com", userId: ids.ana });
+    assert.equal(JSON.stringify([await fingerprint(), await tokens(ids.ana)]), before, "kuru çalışma yazmadı");
+    const out = kuru.join("\n");
+    assert.match(out, /LADMIN_ANA_ADMIN = yeni@ornek\.com/);
+    assert.match(out, /asıl yönetici işleri ve Yönetim konsolu kapalıdır/);
+    assert.match(out, /Kuru çalışma: hiçbir şey yazılmadı/);
+    for (const secret of [HASH, TOTP, ...CODES]) assert.ok(!out.includes(secret));
+
+    // Başka hesabın adresi (harf büyüklüğü fark etmez) ve aynı adres: durur, yazmaz
+    await assert.rejects(asilEpostayiDegistir(db, { yeni: "ALI@ornek.com", uygula: true, env: ENV }), (e: Error) => e instanceof KurtarmaHatasi && /başka bir hesapta kayıtlı/.test(e.message));
+    await assert.rejects(asilEpostayiDegistir(db, { yeni: ASIL, uygula: true, env: ENV }), (e: Error) => e instanceof KurtarmaHatasi && /zaten/.test(e.message));
+    await assert.rejects(asilEpostayiDegistir(db, { yeni: "yeni@ornek.com", uygula: true, env: { LADMIN_ANA_ADMIN: "yok@ornek.com" } }), KurtarmaHatasi);
+    assert.equal(JSON.stringify([await fingerprint(), await tokens(ids.ana)]), before);
+
+    const sv = (await user(ids.ana)).sessionVersion;
+    const ali = await user(ids.ali);
+    const r = await asilEpostayiDegistir(db, { yeni: "yeni@ornek.com", uygula: true, env: ENV });
+    assert.equal(r.yazildi, true);
+    const a = await user(ids.ana);
+    assert.deepEqual([a.email, a.sessionVersion, a.passwordHash, a.role], ["yeni@ornek.com", sv + 1, HASH, "admin"]);
+    assert.ok((await tokens(ids.ana)).every((t) => t.usedAt || t.expiresAt.getTime() <= Date.now()), "bekleyen bağlantılar bitti");
+    assert.deepEqual(await user(ids.ali), ali, "öteki hesap aynı");
+    const [log] = await logRows();
+    assert.deepEqual([log.action, log.detail, log.userName], [EPOSTA_KAYDI, `${ASIL} → yeni@ornek.com`, KURTARMA_YAPAN]);
+    // LADMIN_ANA_ADMIN yeni adrese çevrilince betik hesabı yeni adresle bulur (geri almak da aynı yol)
+    await asilEpostayiDegistir(db, { yeni: ASIL, uygula: true, env: { LADMIN_ANA_ADMIN: "yeni@ornek.com" } });
+    assert.equal((await user(ids.ana)).email, ASIL);
   });
 });

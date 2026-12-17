@@ -36,7 +36,7 @@ test("sırlar dosyaya girmez: kasa anahtarı, platform anahtarı, kurulum kodu, 
     branch_settings: ["secrets"],
     pos_platform_keys: ["sealed"],
     asilpos_installs: ["token_hash", "token_sealed"],
-    users: ["password_hash", "totp_secret", "recovery_codes"],
+    users: ["password_hash", "totp_secret", "recovery_codes", "password_recovery_codes"],
     invoice_documents: ["data"],
   });
   for (const [tablo, sutunlar] of Object.entries(CIKARILAN_SUTUNLAR)) for (const c of sutunlar) assert.equal(sutunDosyayaGirer(tablo, c), false, `${tablo}.${c}`);

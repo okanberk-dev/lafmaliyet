@@ -13,7 +13,7 @@ import {
   genelDurum,
   type GenelDurumGirdisi,
 } from "../src/lib/konsol-durum";
-import { KONSOL_IKI_ADIM_YOLU, KONSOL_LISANS_YOLU, KONSOL_SUBELER_YOLU, KONSOL_YENI_SUBE_YOLU, KONSOL_YONETICILER_YOLU, konsolSubeYolu } from "../src/lib/yonetim-host";
+import { KONSOL_EPOSTA_YOLU, KONSOL_IKI_ADIM_YOLU, KONSOL_LISANS_YOLU, KONSOL_PAROLA_KODLARI_YOLU, KONSOL_SUBELER_YOLU, KONSOL_YENI_SUBE_YOLU, KONSOL_YONETICILER_YOLU, konsolSubeYolu } from "../src/lib/yonetim-host";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const SAAT = 3_600_000;
@@ -186,6 +186,22 @@ test("az kurtarma kodu: eşik adlı sabit (Yöneticiler'deki uyarıyla aynı), b
     [["kurtarma-kodu", KONSOL_IKI_ADIM_YOLU]],
   );
   assert.match(d.dikkat[0].baslik, /2 kurtarma kodu/);
+});
+
+test("parola kurtarma kodu ve e-posta: verilmezse madde yok; kod yoksa sarı, e-posta kapalıysa bilgi; bağlantılar Yöneticiler'deki kartlar", () => {
+  // Alanlar verilmezse (eski çağıran) hiçbir madde eklenmez
+  assert.deepEqual(genelDurum(girdi()).dikkat, []);
+  assert.deepEqual(genelDurum(girdi({ benim: { ikiAdim: true, kalanKod: 8, parolaKodu: 1 }, eposta: true })).dikkat, []);
+  const d = genelDurum(girdi({ benim: { ikiAdim: true, kalanKod: 8, parolaKodu: 0 }, eposta: false }));
+  assert.deepEqual(
+    d.dikkat.map((m) => [m.tur, m.ton, m.href]),
+    [
+      ["parola-kodu", "warn", KONSOL_PAROLA_KODLARI_YOLU],
+      ["eposta-kapali", "info", KONSOL_EPOSTA_YOLU],
+    ],
+  );
+  assert.equal(KONSOL_PAROLA_KODLARI_YOLU, "/yonetim/yoneticiler#parola-kurtarma");
+  assert.equal(KONSOL_EPOSTA_YOLU, "/yonetim/yoneticiler#eposta");
 });
 
 test("sıra: kırmızı önce, sonra sarı, sonra bilgi; aynı tonda geldiği sıra korunur", () => {

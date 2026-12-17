@@ -15,9 +15,12 @@ import { Notice } from "@/components/ui/notice";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
 import { changePasswordAction, updateProfile, type PasswordState } from "@/server/actions/auth";
+import { konsolParolaDegistir } from "@/server/actions/yonetim-hesap";
 
 /** Ağ kesilirse ya da panel güncellendiyse form hata ekranına düşmez; nedeni formun hata satırında (E-51) */
 const changePassword = catchingFormAction(changePasswordAction);
+/** Yönetim konsolu › Yöneticiler › Parolamı değiştir: aynı gövde, konsol oturumu (src/server/actions/yonetim-hesap.ts) */
+const changePasswordKonsol = catchingFormAction(konsolParolaDegistir);
 
 /**
  * AsilPOS avatarı, büyük boy (kenar çubuğundaki profil menüsüyle aynı; `AsilAvatar`, src/components/brand.tsx).
@@ -37,9 +40,12 @@ export function AccountAvatar({ name, className }: { name: string; className?: s
   );
 }
 
-/** `email`: kişinin giriş e-postası (parolada geçmesin kuralı yazarken de söylenir) */
-export function PasswordForm({ email }: { email: string }) {
-  const [state, action, pending] = useActionState<PasswordState, FormData>(changePassword, {});
+/**
+ * `email`: kişinin giriş e-postası (parolada geçmesin kuralı yazarken de söylenir). `konsol`: Yönetim konsolunun kartı
+ * (konsolun eylemi; bu tarayıcının konsol oturumu yenilenir, öteki oturumlar kapanır)
+ */
+export function PasswordForm({ email, konsol = false }: { email: string; konsol?: boolean }) {
+  const [state, action, pending] = useActionState<PasswordState, FormData>(konsol ? changePasswordKonsol : changePassword, {});
   const ref = useRef<HTMLFormElement>(null);
   // Yazarken uyarı: kısa parola ve tekrarın tutmaması gönderilmeden görünsün (sunucu yine denetler)
   const [next, setNext] = useState("");

@@ -134,8 +134,8 @@ export const CIKARILAN_SUTUNLAR: Readonly<Record<string, readonly string[]>> = {
   pos_platform_keys: ["sealed"],
   // Kurulum kodunun özeti ve mühürlü kopyası
   asilpos_installs: ["token_hash", "token_sealed"],
-  // Parola özeti, iki adımlı doğrulamanın sırrı ve kurtarma kodları
-  users: ["password_hash", "totp_secret", "recovery_codes"],
+  // Parola özeti, iki adımlı doğrulamanın sırrı ve kurtarma kodları, parola kurtarma kodları
+  users: ["password_hash", "totp_secret", "recovery_codes", "password_recovery_codes"],
   // Fatura belgesinin dosyası (ikili veri; belgenin adı ve türü kalır)
   invoice_documents: ["data"],
 };

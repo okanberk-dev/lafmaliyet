@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AuthShell } from "@/app/giris/auth-shell";
-import { panelBaglantilari, YONETIM_YOLU } from "@/lib/yonetim-host";
+import { panelBaglantilari, YONETIM_PAROLA, YONETIM_YOLU } from "@/lib/yonetim-host";
 import { getYonetimUser } from "@/server/auth/dal";
 
 import { YonetimGirisForm } from "./giris-form";
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 /**
  * Yönetim konsolunun girişi (docs/planlar/yonetim-konsolu.md; eylem src/server/actions/yonetim-giris.ts). Panelin
- * kabuğunu almaz. Yalnız geçerli konsol oturumu (asıl yönetici, requireYonetim'in kuralı) /yonetim'e gider: geçersiz
+ * kabuğunu almaz. "Parolamı unuttum" konsolun kendi sayfası (/yonetim/parola: parola kurtarma kodu). Yalnız geçerli konsol oturumu (asıl yönetici, requireYonetim'in kuralı) /yonetim'e gider: geçersiz
  * çerez burada döngü kurmaz.
  */
 export default function YonetimGirisPage() {
@@ -31,5 +31,6 @@ export default function YonetimGirisPage() {
 async function GirisIcerik() {
   if (await getYonetimUser()) redirect(YONETIM_YOLU);
   const p = panelBaglantilari();
-  return <YonetimGirisForm parolaUnuttum={p.parolaUnuttum} ladminGiris={p.giris} />;
+  // "Parolamı unuttum" konsolun kendi sayfasına (parola kurtarma kodu; e-posta açıksa panelin sıfırlama bağlantısına da yol verir)
+  return <YonetimGirisForm parolaUnuttum={YONETIM_PAROLA} ladminGiris={p.giris} />;
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { panelden, YONETIM_PAROLA } from "@/lib/yonetim-host";
 import { isEmailConfigured } from "@/server/notify/resend";
 
 import { AuthShell } from "./auth-shell";
@@ -16,7 +17,8 @@ export default function LoginPage() {
     <AuthShell>
       {/* Adres (?next, ?oturum) okunana kadar kartın yeri tutulur; sayfa boş görünmesin */}
       <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[388px] w-full animate-pulse rounded-2xl bg-white/15" />}>
-        <LoginForm emailConfigured={isEmailConfigured()} />
+        {/* E-posta kapalıyken "Parolamı unuttum" asıl yöneticiyi konsolun parola kurtarma sayfasına yönlendirir */}
+        <LoginForm emailConfigured={isEmailConfigured()} asilKurtarma={panelden(YONETIM_PAROLA)} />
       </Suspense>
     </AuthShell>
   );

@@ -20,6 +20,11 @@ export function isEmailConfigured(): boolean {
   return Boolean(resendApiKey());
 }
 
+/** Ortamda EMAIL_FROM tanımlı mı (yalnız var / yok; değer hiçbir ekrana yazılmaz). Yoksa paneldeki ayar ya da varsayılan */
+export function hasEmailFromEnv(): boolean {
+  return Boolean(process.env.EMAIL_FROM?.trim());
+}
+
 export function resolveFrom(panelFrom?: string | null): string {
   return panelFrom?.trim() || process.env.EMAIL_FROM?.trim() || DEFAULT_FROM;
 }

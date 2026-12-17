@@ -12,17 +12,17 @@ import { PROFILE_LIST_REFUSAL, PROFILE_OWN_LIST_REFUSAL } from "@/lib/notify-rec
 import { PERSONEL_SUBESI_KAPALI, personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import type { Role } from "@/lib/constants";
 import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
-import { WRONG_PASSWORD } from "@/lib/step-up";
-import { hashPassword, passwordProblem, verifyPassword } from "@/server/auth/password";
+import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { clearPending, endSession, managerWithoutBranch, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
 import { charge, ghostAttempt, knownDeviceId, lockedMessage, logLock, loginIp, padTo, refund, slow, TOO_MANY, WRONG } from "@/server/auth/giris-korumalari";
 import { clearDeviceAttempts, consumeRecoveryList, consumeTotpStep } from "@/server/auth/login-locks";
 import { clientIp } from "@/server/auth/rate-limit";
 import { noteNewDevice } from "@/server/auth/new-device";
 import { deviceSeenBefore, verifyPending } from "@/server/auth/session";
-import { confirmPassword, requirePassword } from "@/server/auth/step-up";
+import { requirePassword } from "@/server/auth/step-up";
 import { consumeRecoveryCode, verifyTotp, wrongLoginCodeMessage } from "@/server/auth/totp";
 import { ikiAdimiKapat, ikiAdimKurulumuBaslat, ikiAdimKurulumundanVazgec, ikiAdimKurulumunuOnayla, kurtarmaKodlariniYenile } from "@/server/auth/iki-adim";
+import { parolayiDegistir, type PasswordState as ParolaDurumu } from "@/server/auth/parola-degistir";
 import { expireUserTokens } from "@/server/auth/user-tokens";
 import { getDb, schema as s } from "@/server/db";
 import { listsWithEmail } from "@/server/notify/recipients";
@@ -235,24 +235,15 @@ async function rotateSessions(userId: number) {
  * dışa açılmaz: "use server" dosyasının dışa açtığı her işlev istemciden çağrılabilir.
  */
 
-export type PasswordState = { error?: string; ok?: boolean };
+export type PasswordState = ParolaDurumu;
 
+/**
+ * Kendi parolası (mevcut, yeni, tekrar). Gövde src/server/auth/parola-degistir.ts'te: Yönetim konsolu › Yöneticiler ›
+ * Parolamı değiştir aynısını konsol oturumuyla çağırır. Bekleyen bağlantılar ve öteki oturumlar kapanır
+ */
 export async function changePasswordAction(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
   const me = await requireUser();
-  const current = String(formData.get("current") ?? "");
-  const next = String(formData.get("next") ?? "");
-  const repeat = String(formData.get("repeat") ?? "");
-  const problem = passwordProblem(next, me.email);
-  if (problem) return { error: problem };
-  if (next !== repeat) return { error: "Yeni parolalar aynı değil" };
-  const c = await confirmPassword(me, current, "Hesabım");
-  if (!c.ok) return { error: c.error === WRONG_PASSWORD ? "Mevcut parola hatalı" : c.error };
-  await getDb().update(s.users).set({ passwordHash: await hashPassword(next) }).where(eq(s.users.id, me.id));
-  // Bekleyen sıfırlama / davet bağlantıları eski parolayla birlikte geçersiz olur
-  await expireUserTokens(me.id);
-  await rotateSessions(me.id);
-  await logActivity(me, "Parola değiştirildi", me.email);
-  return { ok: true };
+  return parolayiDegistir(me, formData, rotateSessions);
 }
 
 const profileSchema = z.object({

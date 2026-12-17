@@ -587,6 +587,9 @@ describe("sunucu eylemleri: her biri bir yetki kapısından geçer; muhasebeciye
     yonetimKodAction: null,
     yonetimKodVazgecAction: null,
     yonetimCikisAction: null,
+    // Konsolun "Parolamı unuttum"u (oturumsuz; yalnız asıl yöneticinin etkin hesabı parola kurtarma koduyla geçer,
+    // src/server/actions/yonetim-parola.ts)
+    yonetimParolaKurtarAction: null,
     approveConnection: /if \(me\.role !== "admin"\) throw new UserError/,
     denyConnection: /if \(me\.role !== "admin"\) throw new UserError/,
     // Zil: yalnız okur, oturumlu kişinin kendi satırları

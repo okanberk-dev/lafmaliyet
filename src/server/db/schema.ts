@@ -97,6 +97,12 @@ export const users = pgTable(
     totpLastStep: integer("totp_last_step"),
     /** Kullanılmamış kurtarma kodlarının sha256 özetleri */
     recoveryCodes: jsonb("recovery_codes").$type<string[]>(),
+    /**
+     * Asıl yöneticinin parola kurtarma kodları (docs/DEPLOY.md › Asıl yönetici kilitlenirse): kullanılmamış kodların
+     * kişiye özel tuzlu scrypt özetleri (src/server/auth/parola-kurtarma-kodu.ts). İki adımlının kurtarma kodlarından
+     * ayrı tuzla: biri öbürünün yerine geçmez. Yalnız Yönetim konsolu › Yöneticiler'de parolayla üretilir; yedeğe girmez
+     */
+    passwordRecoveryCodes: jsonb("password_recovery_codes").$type<string[]>(),
     failedLogins: integer("failed_logins").notNull().default(0),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
     /**

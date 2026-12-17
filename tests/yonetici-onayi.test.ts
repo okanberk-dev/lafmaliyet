@@ -211,8 +211,15 @@ test("parola denetimi server-only modülde; 'use server' dosyalarından dışa a
   assert.match(auth, /from "@\/server\/auth\/step-up"/);
   // Hesabım'ın her onayı kendi adıyla yazılır (işlem geçmişindeki satır değişmez)
   const calls = [...auth.matchAll(/(?:requirePassword|confirmPassword)\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.ok(calls.length >= 3);
+  assert.ok(calls.length >= 2);
   for (const args of calls) assert.match(args, /, "Hesabım"$/, args);
+  // Parola değiştirmenin gövdesi panel ve konsol için ortak (src/server/auth/parola-degistir.ts): yer varsayılanı
+  // Hesabım, panel vermez; konsol "Yönetim konsolu" verir
+  const degistir = read("src/server/auth/parola-degistir.ts");
+  assert.match(degistir, /where: StepUpWhere = "Hesabım"/);
+  assert.match(degistir, /confirmPassword\(me, current, where\)/);
+  assert.match(auth, /return parolayiDegistir\(me, formData, rotateSessions\);/);
+  assert.match(read("src/server/actions/yonetim-hesap.ts"), /parolayiDegistir\(me, formData, konsolOturumunuYenile, "Yönetim konsolu"\)/);
   // İki adımlının gövdesi panel ve konsol için ortak (src/server/auth/iki-adim.ts): yer varsayılanı Hesabım, panel vermez
   const ikiAdim = read("src/server/auth/iki-adim.ts");
   assert.equal(ikiAdim.match(/requirePassword\(me, password, where\)/g)?.length, 3);

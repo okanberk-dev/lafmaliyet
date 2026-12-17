@@ -477,6 +477,8 @@ verir (türü `haric`).
 | addRecipient, setRecipientActive, deleteRecipient, saveNotificationSettings, sendTestNotification, saveWeeklyEnabled, sendWeeklySample, previewWeekly, previewDigest | Bildirim ayarları ve testleri. Alıcı eklemek veri sızdırma yolu olur. Önizlemeler büyük HTML; okuma araçları zaten daha uygun. |
 | kasaSimdiGuncelle, kasaSurumuSabitle, kasaSabitlemeyiKaldir | Yönetim konsolu (yalnız asıl yönetici, kendi parolasıyla): canlı kasalara güncelleme ve sürüm sabitleme gönderir. Konsol › Lisans ve güncelleme › Kasaların güncellemesi. |
 | konsolIkiAdimBaslat, konsolIkiAdimOnayla, konsolIkiAdimVazgec, konsolIkiAdimKapat, konsolKurtarmaKodlari | Yönetim konsolu (yalnız asıl yönetici, konsol oturumu): kendi iki adımlı doğrulaması; parola ve kod ister, kurtarma kodu (sır) döndürür. Konsol › Yöneticiler › İki adımlı doğrulama. |
+| konsolParolaDegistir, konsolParolaKodlariniOlustur | Yönetim konsolu (yalnız asıl yönetici, konsol oturumu): kendi parolası ve parola kurtarma kodları; bugünkü parolayı ister, kod (sır) döndürür. Konsol › Yöneticiler › Hesabınız / Parola kurtarma kodları. |
+| yonetimParolaKurtarAction | Oturumsuz: asıl yöneticinin parola kurtarma koduyla yeni parola koyması (konsol girişi › Parolamı unuttum). Asistan oturumun içinde çalışır, kod ve parola istemez. |
 | saveBranchHours | Şubenin açılış saatleri siteye yazılır (müşteri sitesi, uygulama, masa siparişi); entegrasyon ayarı. Şube sayfası › Açılış saatleri. |
 | saveCommissionSettings, saveStaffRates, saveKaraokeHours, updatePhotoReading | Sistem geneli oran, kural ve AI maliyet ayarları; geçmiş dahil bütün hesapları etkiler. |
 | savePushSubscription, deletePushSubscription, sendTestPush | Cihaz ve tarayıcı anahtarları; asistan bilemez. |

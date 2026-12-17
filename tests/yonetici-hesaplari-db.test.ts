@@ -391,12 +391,13 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
       ["mehmet@ornek.com", "manager"],
       ["zeynep@ornek.com", "accountant"],
     ]);
-    assert.deepEqual(v.benim, { ikiAdim: true, kalanKod: 3 });
+    assert.deepEqual(v.benim, { ikiAdim: true, kalanKod: 3, parolaKodu: 0 });
+    assert.equal(typeof v.emailFromSet, "boolean", "EMAIL_FROM yalnız var / yok");
     assert.ok(v.subeler.some((b) => b.id === "marina"), "etkin fiziksel şubeler");
     const json = JSON.stringify(v);
     for (const secret of [hash, "gizli-anahtar", "ozet-1"]) assert.ok(!json.includes(secret), "sır istemciye gitmez");
     // İki adımlı kapalıysa kalan kod sayılmaz
     await db.update(s.users).set({ totpEnabled: false }).where(eq(s.users.id, ids.ana));
-    assert.deepEqual((await veri.yoneticiHesaplariVerisi(ids.ana)).benim, { ikiAdim: false, kalanKod: 0 });
+    assert.deepEqual((await veri.yoneticiHesaplariVerisi(ids.ana)).benim, { ikiAdim: false, kalanKod: 0, parolaKodu: 0 });
   });
 });

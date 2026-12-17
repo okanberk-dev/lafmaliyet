@@ -100,8 +100,13 @@ export function asilAdresRet(o: { next: string; before: string | null }, env: En
   return ASIL_ADRES_ALINAMAZ;
 }
 
-/** Asıl yönetici kendi e-postasını değiştiremez (Hesabım): yetki bu adrese bağlı, değişirse yetki giderdi */
-export const ASIL_EPOSTA_SABIT = "Asıl yöneticinin e-postası değişmez: asıl yönetici yetkisi bu adrese bağlıdır";
+/**
+ * Asıl yönetici kendi e-postasını panelden ya da konsoldan değiştiremez (Hesabım, Yöneticiler): yetki bu adrese bağlı,
+ * değişirse yetki giderdi. Metin nedeni ve yolu söyler; yol docs/DEPLOY.md › Asıl yöneticinin e-postasını değiştirmek
+ * (önce hesabın adresi komut satırından, sonra LADMIN_ANA_ADMIN ve yeniden yayın)
+ */
+export const ASIL_EPOSTA_SABIT =
+  "Asıl yöneticinin e-postası buradan değişmez: asıl yönetici yetkisi bu adrese bağlıdır. Değiştirmek için yazılımcınız önce hesabın adresini komut satırından değiştirir, sonra Vercel'de LADMIN_ANA_ADMIN yeni adrese çevrilip panel yeniden yayınlanır; arada asıl yönetici işleri kapalı kalır.";
 
 /**
  * İş bir yönetici hesabına dokunuyor mu: işlemden önceki ya da sonraki rol yönetici (docs/ROLLER.md › Yönetici

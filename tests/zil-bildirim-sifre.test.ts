@@ -256,6 +256,9 @@ test("her parola alanı parola kutusunu kullanır; ad / kimlik / autocomplete ay
     ["src/app/panel/hesap/password-form.tsx", "pr-p", /<PasswordInput id="pr-p" [^\n]*autoComplete="current-password"/],
     ["src/components/panel/confirm-password-dialog.tsx", "confirm-pw", /<PasswordInput id="confirm-pw" autoComplete="current-password"/],
     ["src/app/panel/kullanicilar/password-field.tsx", "{id}", /<PasswordInput\s+id=\{id\}\s+autoComplete="new-password"/],
+    // Yönetim konsolu › Parolamı unuttum (parola kurtarma koduyla yeni parola)
+    ["src/app/yonetim/parola/kurtarma-formu.tsx", "pk-yeni", /<FloatingPasswordField\s+id="pk-yeni"\s+label="\* Yeni parola"\s+name="password"\s+autoComplete="new-password"/],
+    ["src/app/yonetim/parola/kurtarma-formu.tsx", "pk-tekrar", /<FloatingPasswordField\s+id="pk-tekrar"\s+label="\* Yeni parola \(tekrar\)"\s+name="repeat"\s+autoComplete="new-password"/],
   ];
   for (const [f, id, re] of uses) assert.match(read(f), re, `${f} ${id}`);
 
@@ -267,7 +270,12 @@ test("her parola alanı parola kutusunu kullanır; ad / kimlik / autocomplete ay
     }
   }
   const meters = raw.flatMap((f) => [...read(f).matchAll(/<(?:PasswordInput|FloatingPasswordField)\b[\s\S]*?\/>/g)].filter((m) => /\bstrength\b/.test(m[0])).map(() => f));
-  assert.deepEqual(meters.sort(), ["src/app/davet/set-password-form.tsx", "src/app/panel/hesap/password-form.tsx", "src/app/panel/kullanicilar/password-field.tsx"]);
+  assert.deepEqual(meters.sort(), [
+    "src/app/davet/set-password-form.tsx",
+    "src/app/panel/hesap/password-form.tsx",
+    "src/app/panel/kullanicilar/password-field.tsx",
+    "src/app/yonetim/parola/kurtarma-formu.tsx",
+  ]);
   // Parola gücü sunucunun kuralını (passwordProblem(parola, e-posta)) e-postayla birlikte uygular: e-postayı içeren
   // parola, e-postasız "Güçlü" olsa da "Zayıf"
   assert.equal(passwordLevel("AyseKaya2026!"), 4);

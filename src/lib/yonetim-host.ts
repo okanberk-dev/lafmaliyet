@@ -29,6 +29,13 @@ export const YONETIM_YOLU = "/yonetim";
 export const YONETIM_GIRIS = "/yonetim/giris";
 /** Geçersiz konsol çerezini silip girişe gönderen yol (route handler; çerez yalnız adresteki özet tutarsa silinir) */
 export const YONETIM_OTURUM_BITTI = "/yonetim/oturum-bitti";
+/**
+ * Konsolun "Parolamı unuttum" sayfası (oturumsuz; src/app/yonetim/parola): asıl yönetici parolasını parola kurtarma
+ * koduyla yeniler; e-posta gönderimi açıksa panelin sıfırlama bağlantısına da yol verir
+ */
+export const YONETIM_PAROLA = "/yonetim/parola";
+/** Parola kurtarma koduyla yenilendikten sonra konsol girişinin bildirimi (`?parola=yenilendi`) */
+export const PAROLA_YENILENDI = "yenilendi";
 
 /** Panelin adresi (`APP_URL`): parola sıfırlama, "ladmin'e git" ve kurulum bağlantıları hep buradan */
 export const PANEL_VARSAYILAN = "https://ladmin.laffogato.net";
@@ -130,6 +137,12 @@ export const KONSOL_YONETICILER_YOLU = `${YONETIM_YOLU}/yoneticiler`;
  * kapalı" ve "kurtarma kodu az" maddeleri buraya götürür)
  */
 export const KONSOL_IKI_ADIM_YOLU = `${KONSOL_YONETICILER_YOLU}#iki-adim`;
+
+/** Konsol › Yöneticiler › Parola kurtarma kodları kartı (asıl yöneticinin kendi kodları) */
+export const KONSOL_PAROLA_KODLARI_YOLU = `${KONSOL_YONETICILER_YOLU}#parola-kurtarma`;
+
+/** Konsol › Yöneticiler › E-posta gönderimi kartı (açık mı, kapalıyken ne çalışmaz, nasıl açılır) */
+export const KONSOL_EPOSTA_YOLU = `${KONSOL_YONETICILER_YOLU}#eposta`;
 
 /** Konsol › Şubeler ve kasalar (şube listesi, kasa kurulumu, ilk personel, serbest bırakma, Hızlı ekle) */
 export const KONSOL_SUBELER_YOLU = `${YONETIM_YOLU}/subeler`;
@@ -236,14 +249,14 @@ const ACIK_KLASORLER: readonly string[] = [YONETIM_YOLU, "/_next", "/icons", "/b
 /**
  * Konsol adresinde proxy'nin oturum çerezine bakacağı istek (F5; src/proxy.ts › konsol): `/yonetim` altındaki sayfa
  * isteği (GET, HEAD; `next-action` başlığı taşısa da). Sunucu eylemi POST'tur, kendi kapısına bakar ve yönlendirmesi
- * eylemin yanıtıyla gider. Konsolun girişi (`/yonetim/giris` ve altı) ve çerezi silen yol (`/yonetim/oturum-bitti`)
- * hariç: döngü olmasın. Proxy çerez yoksa girişe, imzası ya da süresi geçmeyen çerezde oturum-bitti yoluna gönderir;
+ * eylemin yanıtıyla gider. Konsolun girişi (`/yonetim/giris` ve altı), "Parolamı unuttum" sayfası (`/yonetim/parola`;
+ * oturumsuz açılır) ve çerezi silen yol (`/yonetim/oturum-bitti`) hariç: döngü olmasın. Proxy çerez yoksa girişe, imzası ya da süresi geçmeyen çerezde oturum-bitti yoluna gönderir;
  * geçerli imzalı çerezde sayfanın kendi kapısı (requireYonetim: hesap, sürüm, kapatılmış oturum) yine çalışır
  */
 export function konsolOturumYolu(pathname: string, method: string): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
   if (!altinda(pathname, YONETIM_YOLU)) return false;
-  if (altinda(pathname, YONETIM_GIRIS) || altinda(pathname, YONETIM_OTURUM_BITTI)) return false;
+  if (altinda(pathname, YONETIM_GIRIS) || altinda(pathname, YONETIM_PAROLA) || altinda(pathname, YONETIM_OTURUM_BITTI)) return false;
   return true;
 }
 

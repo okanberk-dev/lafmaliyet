@@ -14,7 +14,7 @@ import { NextRequest } from "next/server";
 
 import { KILIT_EPOSTA_ARALIK_DK, KILIT_KADEMELERI_DK, KILIT_SERI_SAAT, kalanSureMetni, kilitDakikasi, kilitSuresiMetni } from "../src/lib/giris-kilidi";
 import { needsStepUp, stepUpWhat } from "../src/lib/step-up";
-import { konsolOturumYolu, YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "../src/lib/yonetim-host";
+import { konsolOturumYolu, YONETIM_GIRIS, YONETIM_OTURUM_BITTI, YONETIM_PAROLA } from "../src/lib/yonetim-host";
 import { proxy } from "../src/proxy";
 import { expiredLoginQuery, signYonetim, verifyYonetim, YONETIM_COOKIE, YONETIM_SAAT } from "../src/server/auth/session";
 
@@ -135,7 +135,7 @@ test("parola onayı: kasa güncellemesinin üç işi, kilit ve oturum işleri re
 
 // ---------------------------------------------------------------- F4, F5
 
-test("oturum denetimi: /yonetim altındaki GET ve HEAD (next-action başlığı da); giriş ve oturum-bitti hariç", () => {
+test("oturum denetimi: /yonetim altındaki GET ve HEAD (next-action başlığı da); giriş, parola kurtarma ve oturum-bitti hariç", () => {
   assert.equal(konsolOturumYolu("/yonetim", "GET"), true);
   assert.equal(konsolOturumYolu("/yonetim/yoneticiler", "HEAD"), true);
   assert.equal(konsolOturumYolu("/yonetim/sube/marina", "GET"), true);
@@ -143,6 +143,8 @@ test("oturum denetimi: /yonetim altındaki GET ve HEAD (next-action başlığı 
   assert.equal(konsolOturumYolu(YONETIM_GIRIS, "GET"), false);
   assert.equal(konsolOturumYolu(`${YONETIM_GIRIS}/kod`, "GET"), false);
   assert.equal(konsolOturumYolu(YONETIM_OTURUM_BITTI, "GET"), false);
+  assert.equal(konsolOturumYolu(YONETIM_PAROLA, "GET"), false, "Parolamı unuttum oturumsuz açılır");
+  assert.equal(konsolOturumYolu(`${YONETIM_PAROLA}x`, "GET"), true, "parola yolu parça sınırında");
   assert.equal(konsolOturumYolu("/yonetimx", "GET"), false);
   assert.equal(konsolOturumYolu(`${YONETIM_GIRIS}x`, "GET"), true, "giriş yolu parça sınırında");
   assert.equal(konsolOturumYolu("/_next/data/x", "GET"), false);

@@ -216,14 +216,25 @@ sayfasına yönlendirir, öteki yönetici tek cümle görür ([SUBE.md › Şube
 
 Kullanıcılar & roller'de satırı **"Asıl yönetici"** etiketini taşır; yönetici satırları herkese salt okunurdur
 ([Yönetici hesapları](#yönetici-hesapları)). Hiçbir hesap e-postasını asıl yöneticinin adresine çeviremez (`saveUser`, Hesabım › `updateProfile`).
-Asıl yönetici kendi e-postasını Hesabım'dan değiştiremez: yetki bu adrese bağlıdır, ekran nedenini söyler.
+Asıl yönetici kendi e-postasını Hesabım'dan ve Yönetim konsolu › Yöneticiler'den değiştiremez: yetki bu adrese
+bağlıdır; alan kilitli görünür, altında nedeni ve nasıl değiştiği yazar (`ASIL_EPOSTA_SABIT`). Değiştirmenin tek yolu
+komut satırı ve `LADMIN_ANA_ADMIN`: [DEPLOY.md › Asıl yöneticinin e-postasını değiştirmek](DEPLOY.md#asıl-yöneticinin-e-postasını-değiştirmek)
+(arada asıl yönetici işleri kapalı kalır).
 
 **Adres hiçbir koşulda başka bir yöneticinin eliyle alınamaz** (28 Kasım 2026): o adresle yeni hesap açılamaz, hesap
 yokken de (`asilAdresRet`; önceki "adres boşken bir yönetici açabilir" istisnası kapandı: hesap canlıda var). Adres
-benzersiz, hesap silinemez, adresi değiştirilemez. Hesap bir gün yok olursa, pasif ya da yönetici olmayan bir hesapsa
-yalnız veritabanından ya da `LADMIN_ANA_ADMIN` değiştirilerek düzelir. Asıl yönetici kilitlenirse:
-[DEPLOY.md › Asıl yönetici kilitlenirse](DEPLOY.md#asıl-yönetici-kilitlenirse) (sırayla 15 dakika, Parolamı unuttum,
-kurtarma kodları, en son `scripts/asil-yonetici-kurtar.ts`).
+benzersiz, hesap silinemez, adresi panelden değiştirilemez. Hesap bir gün yok olursa, pasif ya da yönetici olmayan bir
+hesapsa yalnız veritabanından ya da `LADMIN_ANA_ADMIN` değiştirilerek düzelir.
+
+**Asıl yöneticinin parola kurtarması** (başka yönetici onun parolasını sıfırlayamadığı için): Yönetim konsolu ›
+Yöneticiler › **Parola kurtarma kodları** (mevcut parolayla oluşturulur, sekiz kod, bir kez gösterilir; yenileyince
+eskiler geçersiz) ve konsol girişindeki **Parolamı unuttum** (`/yonetim/parola`): e-posta + parola kurtarma kodu + (iki
+adımlı açıksa) uygulamanın kodu ya da iki adımlı kurtarma kodu + yeni parola. Yalnız asıl yöneticinin etkin hesabında
+çalışır, başka her durumda aynı tek ret sözü; e-posta gönderimi kapalıyken de çalışır. Parolasını bilirken Yöneticiler ›
+Hesabınız › **Parolamı değiştir** (konsol oturumu yenilenir, öteki oturumlar kapanır). Asıl yönetici kilitlenirse:
+[DEPLOY.md › Asıl yönetici kilitlenirse](DEPLOY.md#asıl-yönetici-kilitlenirse) (sırayla bekleyin, parola kurtarma kodu,
+e-postayla sıfırlama, iki adımlı kurtarma kodları, en son `scripts/asil-yonetici-kurtar.ts`; `--sifirlama-baglantisi` ile
+terminale 2 saatlik sıfırlama bağlantısı).
 
 ### Yönetim konsolu ve konsoldaki şube işlemleri
 
@@ -236,8 +247,9 @@ sayfası `requireYonetim` ister: konsol çerezi geçerli, hesap etkin, oturum s�
 değilse çerez silinip konsol girişine gidilir (`LADMIN_ANA_ADMIN` değişince de). `requireAnaAdmin` yalnız konsol
 oturumunu kabul eder (K-C); karışık eylemler (`updateBranch`, kullanıcı eylemleri, `createAccessLink`, `emailAccess`)
 iki oturumu da kabul eder ama asıl yöneticiye ayrılmış kısım için `requireAnaAdmin` ister. Konsol girişinden sonra
-Asil yönetim paneli oturumu gerekmeden bütün asıl yönetici işleri konsolda yapılır; kendi hesabı (parola, iki adımlı) Asil yönetim paneli ›
-Hesabım'da kalır. Yönetici hesapları da yalnız konsolda (aşağıda).
+Asil yönetim paneli oturumu gerekmeden bütün asıl yönetici işleri konsolda yapılır; kendi parolası, parola kurtarma
+kodları ve iki adımlısı konsolun Yöneticiler sayfasında da (oturumları ve bağlı uygulamaları Asil yönetim paneli › Hesabım'da).
+Yönetici hesapları da yalnız konsolda (aşağıda).
 
 **Konsolda şube işlemleri** (28 Kasım 2026; [SUBE.md › Şube işlemleri](SUBE.md#şube-işlemleri-yönetim-konsolu)):
 Şubeler ve kasalar'da her şube satırından "Şube işlemleri" sayfası açılır (`/yonetim/sube/[id]`): şubeyi kapatma ve
@@ -281,8 +293,10 @@ Kullanıcı ekle akışı, rol yönetici; Giriş bilgileri penceresi aynı), Yö
 her yöneticinin İşlemler penceresi (adı ve giriş e-postası, yöneticiliği al, pasif / aktif, sil, iki adımlıyı sıfırla,
 kilidi aç, oturumları kapat, giriş bağlantısı; ad değişikliği parola istemez, e-posta değişikliği ister). Eylemler var olan sunucu eylemleri; Asil yönetim panelinin ortak parçaları (Giriş bilgileri, parola alanı,
 onay metinleri, pencere koruması) kullanılır. Asıl yöneticinin kendi satırında işlem yok (Hesabım'a bağlantı).
-Sekmenin üstünde kendi hesabının durumu: iki adımlı kapalıysa açması önerilir (Asil yönetim paneli › Hesabım), açıksa kalan
-kurtarma kodu sayısı. **Asil yönetim paneli › Kullanıcılar:** yönetici satırları herkese (asıl yönetici dahil) salt okunur; satırda
+Sekmenin üstünde kendi hesabı: **Hesabınız** (giriş e-postası kilitli, nedeni ve yolu altında; **Parolamı değiştir**),
+**Parola kurtarma kodları** (kalan sayı, oluştur / yenile), iki adımlı doğrulama (kapalıysa açması önerilir, açıksa kalan
+kurtarma kodu sayısı); altta **E-posta gönderimi** (açık / kapalı, kapalıyken ne çalışmaz, nasıl açılır:
+[DEPLOY.md › E-posta gönderimini açmak](DEPLOY.md#e-posta-gönderimini-açmak)). **Asil yönetim paneli › Kullanıcılar:** yönetici satırları herkese (asıl yönetici dahil) salt okunur; satırda
 ve pencerede "Yönetici hesapları Yönetim konsolunda yönetilir" (asıl yöneticiye konsol bağlantısıyla:
 `YONETIM_URL` tanımlıysa konsolun adresi, değilse aynı adresteki `/yonetim/yoneticiler`); Kullanıcı ekle ve düzenlemede
 "Yönetici" rolü kapalı, nedeni yazılı. Müdür ve personel satırları bugünkü gibi.
