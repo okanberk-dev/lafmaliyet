@@ -22,7 +22,7 @@ import type { ParaBicimi } from "@/lib/format";
 import { sesAyOzeti, sesYabanciAyOzeti, sesYabanciYilOzeti, sesYilOzeti } from "@/lib/kisisel-ucret";
 import { kapsamParasi } from "@/lib/para";
 import { addDays, daysBetween, todayTR } from "@/lib/reminders";
-import { subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
+import { brutMarjEkranda, subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
 import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
@@ -126,11 +126,12 @@ export const TOOLS = [
         // Yabancı para birimli şube (PN08): Genel bakış ve Gelir-gider'in o şubedeki rakamları, şubenin para biriminde
         if (yabanciParada(para.birim)) {
           const yer = subeYeri(scope, branches);
+          const brut = brutMarjEkranda(scope, branches);
           if (args.yil !== undefined) {
-            const year = yabanciYilSummary(model, args.yil, ctx, para, yer);
+            const year = yabanciYilSummary(model, args.yil, ctx, para, yer, brut);
             return ctx.sesKanali ? { ...sesYabanciYilOzeti(year) } : { ...year };
           }
-          const summary = yabanciAySummary(model, args.ay ?? model.currentMonth, ctx, para, yer);
+          const summary = yabanciAySummary(model, args.ay ?? model.currentMonth, ctx, para, yer, brut);
           return ctx.sesKanali ? { ...sesYabanciAyOzeti(summary) } : { ...summary };
         }
         if (args.yil !== undefined) {

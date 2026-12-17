@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset, ExpenseCategory, ExpenseEntry, FixedExpense } from "../src/lib/calc/types";
 import { resolveMonths, tillMonths, type TillRow } from "../src/lib/cash-month";
@@ -23,7 +23,7 @@ import { yabanciAySummary, yabanciYilSummary } from "../src/lib/mcp/answers/yaba
 import { kurus, sumKurus } from "../src/lib/money";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { ulkeOf } from "../src/lib/sube-tipi";
-import { kdvHaricNotu, yabanciKar } from "../src/lib/yabanci-rapor";
+import { brutMarjEkranda, kdvHaricNotu, YABANCI_BRUT_EKRANDA, YABANCI_BRUT_YERI, yabanciKar } from "../src/lib/yabanci-rapor";
 import { readTools, type AsilposCardRead, type DailySaleRead, type ReadToolDeps } from "../src/server/ai/assistant/read-tools";
 import { ekAraclar, miktaraGoreKacak, type AyOku, type EkOkuyucular, type HatirlaticiOku, type KacakKalemi, type KacakOku } from "../src/server/asistan-ses/ek-araclar";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
@@ -120,6 +120,26 @@ test("ay özeti (yabancı): Genel bakış ve Gelir-gider'in rakamları; hesap sa
   izsiz(o, "ay özeti");
   // Bölünmez boşluk yok (JSON okunaklı)
   assert.doesNotMatch(JSON.stringify(o), / | /);
+});
+
+test("ay ve yıl özeti (yabancı), mağazada (PN12): not brüt marjın ekranda olduğunu söyler, \"gösterilmez\" demez; rakamlar aynı", () => {
+  const model = createModel(kenyaDs());
+  const ay = yabanciAySummary(model, M, CTX, KES, YER, true);
+  const yil = yabanciYilSummary(model, 2026, CTX, KES, YER, true);
+  for (const metin of [ay.not.metin, yil.not.metin]) {
+    assert.ok(metin.includes(YABANCI_BRUT_EKRANDA), metin);
+    assert.doesNotMatch(metin, /Brüt marj, başabaş/, metin);
+    assert.ok(!metin.includes(YABANCI_BRUT_YERI), metin);
+  }
+  assert.deepEqual({ ...ay, not: null }, { ...yabanciAySummary(model, M, CTX, KES, YER), not: null });
+  assert.deepEqual({ ...yil, not: null }, { ...yabanciYilSummary(model, 2026, CTX, KES, YER), not: null });
+  izsiz([ay, yil], "mağazanın ay ve yıl özeti");
+  // Hangi şubede: yalnız perakende; kafede, "Tümü"nde ve kütükte olmayan şubede hayır
+  const subeler: Pick<BranchRow, "id" | "country" | "businessType">[] = [
+    { id: "magaza", country: "KE", businessType: "perakende" },
+    { id: "kafe", country: "KE", businessType: "kafe" },
+  ];
+  assert.deepEqual(["magaza", "kafe", ALL_BRANCHES, "yok"].map((s) => brutMarjEkranda(s, subeler)), [true, false, false, false]);
 });
 
 test("ay özeti (yabancı), önceki gün iadeli ay (PN05): net ciro satırı, KDV hariç ciro ve kâr iade düşülmüş, not iadeyi söyler", () => {

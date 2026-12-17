@@ -12,8 +12,11 @@
  *   Genel bakış'ta net satış, Gelir-gider'de "Aylık ciro (KDV hariç)" satırı. Kâr bu şubede "kayıtlı giderlerle" kârdır
  *   (`yabanciKar`): KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları; motorun kârı (Türk lirası mal maliyeti,
  *   stok devri ve Türkiye bordrosuyla) kullanılmaz. Ülkenin oranı bilinmiyorsa ikisi de hesaplanmaz, not P10a'daki gibi.
- * - Türkiye'nin bordrosu, ürün reçeteleri ve mal maliyetiyle kurulan rakamlar (brüt kâr, başabaş, ay sonu tahmini ve kâr
- *   hedefi, maliyet oranları): düşer, yerine `kdvHaricNotu`.
+ * - Türkiye'nin bordrosu, ürün reçeteleri ve mal maliyetiyle kurulan rakamlar (motorun brüt kârı, başabaş, ay sonu tahmini
+ *   ve kâr hedefi, maliyet oranları): düşer, yerine `kdvHaricNotu`.
+ * - Brüt marj (PN12, 17 Aralık 2026; docs/PARA-BICIMI.md › PN12): mağazanın kendi kataloğunun alış fiyatıyla
+ *   (src/lib/yabanci-brut-marj.ts `yabanciBrutMarj`): maliyeti bilinen satışın KDV hariç cirosu − alış fiyatı × satılan adet; maliyeti bilinmeyen satış
+ *   ayrı sayılır, brüt kâra maliyetsiz girmez. Kâr / zarar (kayıtlı giderlerle) değişmez.
  * - Bordroya bağlı rakamlar (maaş, SGK, yemek kartı, part-time) ve kira stopajı: düşer.
  * - İşletme geneli Türk lirası kayıtlar (ödemeler, cari, faturalar, nakit planı, elle yazılan Gelir-gider hücreleri):
  *   düşer. Ürün kataloğu ve reçeteler Türk lirası fiyatlıdır: ürün eşleştirme, maliyet ve kâr düşer (P7).
@@ -28,7 +31,7 @@ import { anaParaBiriminde } from "./ekran-para";
 import { pct } from "./format";
 import type { PosCommission } from "./calc/engine";
 import { sumKurus } from "./money";
-import { PARA_BIRIMI_GRUP_ADI, PARA_BIRIMLERI, ulkeOf, type ParaBirimi } from "./sube-tipi";
+import { bolumTipteAcik, PARA_BIRIMI_GRUP_ADI, PARA_BIRIMLERI, ulkeOf, type ParaBirimi } from "./sube-tipi";
 
 /** Seçimin para birimi ana para biriminden başka mı (yabancı şube): "Tümü", online kanal ve Türk lirası şubesinde false */
 export function yabanciParada(birim: string | null | undefined): boolean {
@@ -47,6 +50,12 @@ export function subeYeri(scope: BranchScope, branches: readonly Pick<BranchRow, 
   return b?.country ? `${ulkeOf(b.country).ad.tr} şubesinde` : "Bu şubede";
 }
 
+/** Seçili şubenin Genel bakış ve Gelir-gider'i brüt marjı çizer mi (PN12; iş türü perakende): ekran dışındaki cevabın notu bunu sorar */
+export function brutMarjEkranda(scope: BranchScope, branches: readonly Pick<BranchRow, "id" | "country" | "businessType">[]): boolean {
+  const b = scope === ALL_BRANCHES ? undefined : branches.find((x) => x.id === scope);
+  return b !== undefined && bolumTipteAcik("brutMarj", b);
+}
+
 export type YabanciRaporEkrani = "genel-bakis" | "satislar" | "gelir-gider";
 
 /** Oranın yazısı: 0,16 → "%16" (kesirli oran bir ondalıkla: 0,165 → "%16,5") */
@@ -58,9 +67,14 @@ export function oranYazisi(oran: number): string {
  * Yabancı şubede ekranın başındaki not (sade Türkçe; ekran ekran). `yer` `subeYeri`'nin metni, `birim` şubenin para
  * birimi, `oran` şubenin ülkesinin standart KDV oranı (`Dataset.yabanciKdv`). Oran biliniyorsa (P11) not KDV hariç
  * cironun nasıl bulunduğunu, kârın kayıtlı giderlerle olduğunu ve neyin dahil olmadığını söyler; bilinmiyorsa (vergi
- * tablosu olmayan ülke) KDV hariç rakamların neden olmadığını (P10a'nın notu, değişmedi)
+ * tablosu olmayan ülke) KDV hariç rakamların neden olmadığını (P10a'nın notu, değişmedi). `brut` (PN12): ekran brüt marjı
+ * çiziyor (ülkenin oranı biliniyor, görenin rolü alış maliyetini görür); Genel bakış'ta "brüt marj gösterilmez" cümlesi
+ * brüt marjın nasıl bulunduğunu söyleyene, Gelir-gider'de kâr cümlesinin ardına brüt marjın yeri eklenir. Verilmezse not
+ * bugünkü gibi
  */
-export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null, iadeli = false): { title: string; text: string } {
+export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null, iadeli = false, brut: boolean | "ekranda" = false): { title: string; text: string } {
+  // "ekranda": görünümün kendisi brüt marjı vermez (asistanın cevabı, çalışma kitabı), ama şubenin ekranı verir: nerede olduğu söylenir
+  const brutYeri = brut === "ekranda" ? YABANCI_BRUT_EKRANDA : YABANCI_BRUT_YERI;
   const ad = paraBirimiAdi(birim);
   if (oran !== null && oran !== undefined) {
     const kdv = `günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (${oranYazisi(oran)})`;
@@ -70,17 +84,25 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
       case "genel-bakis":
         return {
           title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
-          text: `Tutarlar ${ad} ile. Net satış KDV hariçtir: ${kdv}.${iade} Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. ${YABANCI_KAR_NOTU} Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.`,
+          // Brüt marj (PN12) yalnız çizildiği görünümde söylenir; çizilmeyen görünümün notu bugünkü gibi
+          text: `Tutarlar ${ad} ile. Net satış KDV hariçtir: ${kdv}.${iade} Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. ${YABANCI_KAR_NOTU} ${
+            brut
+              ? `${brutYeri} Başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez.`
+              : "Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez."
+          } Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.`,
         };
       case "satislar":
         return {
           title: `${yer} satırlar KDV dahil`,
-          text: `Satırlar ${ad} ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. ${KART_KOMISYONU_NOTU}`,
+          text: `Satırlar ${ad} ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro ${
+            // Mağazada (PN12) mal maliyeti ve brüt marj başka ekranda var: "bu şubede" değil, "satırlarda"
+            brut === "ekranda" ? `satırlarda gösterilmez. ${YABANCI_BRUT_EKRANDA}` : "bu şubede gösterilmez."
+          } ${KART_KOMISYONU_NOTU}`,
         };
       case "gelir-gider":
         return {
           title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
-          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU} Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU}${brut ? ` ${brutYeri}` : ""} Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. ${KART_KOMISYONU_YERI} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
         };
     }
   }
@@ -239,6 +261,19 @@ export function yabanciKar(pm: {
   const kar = ciro === null && (pm.revenue !== null || gider === 0) ? null : sumKurus([ciro ?? 0, -gider]);
   return { ciro, sabit, harcama, gider, kar };
 }
+
+// ---------------------------------------------------------------- PN12: brüt marj (alış fiyatıyla)
+
+/**
+ * Notlarda brüt marjın yeri (PN12; kdvHaricNotu `brut`). Hesap ve öbür metinler src/lib/yabanci-brut-marj.ts'te (istemci
+ * bileşenleri bu dosyayı da içe aktarır: katalog kuralı oraya taşınmaz)
+ */
+export const YABANCI_BRUT_YERI =
+  "Brüt marj mağazanın kataloğundaki alış fiyatlarıyla, maliyeti bilinen satıştan hesaplanır; maliyeti bilinmeyen satış ayrı söylenir, kâr / zarara girmez.";
+
+/** Aynı yer, brüt marjı kendisi vermeyen cevap ve dosyada (kdvHaricNotu `brut` "ekranda"; ay_ozeti, PN10'un çalışma kitabı) */
+export const YABANCI_BRUT_EKRANDA =
+  "Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde.";
 
 /**
  * Gelir-gider'in elle hücresi (setPnlCell) yabancı para birimli şube seçiliyken: hücreler (pnl_entries) şubesiz ve Türk

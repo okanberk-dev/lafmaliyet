@@ -31,7 +31,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | PR #514 (0.95.2, taban #513), incelendi |
 | 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | PR #515 (0.95.3, taban #514), incelendi; zincirin ucu |
 | 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | bu dalda (0.96.0) |
-| 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | sırada |
+| 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | bu dalda (0.97.0) |
 | 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | sırada |
 | 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | bu dalda (0.96.3) |
 | 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | bu dalda (0.96.1) |

@@ -64,6 +64,7 @@ import { longDateTR } from "@/lib/reminders";
 import { sameBranchBasis } from "@/lib/same-branches";
 import { salesSourceOf } from "@/lib/sales-source";
 import { holdAlert } from "@/lib/price-hold";
+import type { Role } from "@/lib/constants";
 import { removedNotice } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { businessDate } from "@/lib/cash-report";
@@ -71,6 +72,7 @@ import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada } from "@/lib/yabanci-rapor";
+import { bilinmeyenMaliyetMetni, YABANCI_BRUT_ETIKETI, yabanciBrutNotu, type YabanciBrutMarj } from "@/lib/yabanci-brut-marj";
 import { requireAdmin } from "@/server/auth/dal";
 import { seciliPara } from "@/server/para";
 import { areaScope, currentBranchScope, paraKutugu } from "@/server/branch-scope";
@@ -87,6 +89,7 @@ import { pendingHoldSummary } from "@/server/data/price-holds";
 import { loadStockAlert } from "@/server/data/stock-estimate";
 import { getDb, schema as s } from "@/server/db";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { brutMarjNotta, yabanciBrutMarjlari } from "@/server/perakende/brut-marj";
 import { cariAlerts } from "@/lib/cari/match";
 import { loadUpcoming } from "@/server/notify/digest";
 import { parasutAccountForScope } from "@/server/parasut/accounts";
@@ -215,7 +218,7 @@ async function loadParasut(): Promise<ParasutFacts | null> {
 }
 
 async function DashboardContent({ searchParams }: { searchParams: PageProps<"/panel">["searchParams"] }) {
-  await requireAdmin();
+  const me = await requireAdmin();
   // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): P10a'dan beri yabancı para birimli şubede de açık ("hazir")
   const kapali = await tipKapisi("/panel", { admin: true });
   if (kapali) {
@@ -230,7 +233,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // ailesinin kendisi (çıktı aynı). Yabancı para birimli şubede (Kenya) Türkiye'nin KDV'siyle, bordrosuyla ve işletme
   // geneli Türk lirası kayıtlarıyla kurulan kartlar çizilmez: o şubenin kısa görünümü (src/lib/yabanci-rapor.ts)
   const para = await seciliPara();
-  if (yabanciParada(para.birim)) return <YabanciGenelBakis searchParams={searchParams} para={para} />;
+  if (yabanciParada(para.birim)) return <YabanciGenelBakis searchParams={searchParams} para={para} role={me.role} />;
   const sp = await searchParams;
   const removed = removedNotice(sp.kaldirildi);
   const scope = await currentBranchScope();
@@ -963,12 +966,13 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
  * şubenin para biriminde (`para`; KES tam şilin). Çizilenler şubenin kendi kaydıdır: ayın POS cirosu ve günlük ortalaması
  * (kasa raporlarından, KDV dahil; önceki aya göre rozet), net satış (KDV hariç: kasanın gün dökümü, dökümsüz günde
  * ülkenin standart oranı; P11), kayıtlı giderlerle kâr / zarar (KDV hariç ciro − şubenin sabit giderleri ve aylık
- * harcamaları; Gelir-gider'in kâr satırıyla aynı sayı, `yabanciKar`; P11), kasa içgörüleri ve ayın günlük cirosu. Ülkenin
- * KDV oranı bilinmiyorsa (`model.ds.yabanciKdv.oran` null) net satış ve kâr çizilmez, not P10a'daki gibi. Düşenler ve
- * nedenleri:
- * - Brüt kâr, motorun net kârı, başabaş, ay sonu tahmini ve kâr hedefi, "Para nereye gitti?", reçete/fatura kartı, yıl
- *   grafiği, maliyet hedefi: Türkiye'nin bordrosuyla, Türk lirası mal maliyeti ve stok devriyle, Türk lirası fiyatlı ürün
- *   reçeteleriyle kurulur (ay sonu tahmini ülkeye göre bordro ister; başabaş ve brüt marj mal maliyeti).
+ * harcamaları; Gelir-gider'in kâr satırıyla aynı sayı, `yabanciKar`; P11), mağazada brüt marj (PN12: kataloğun alış
+ * fiyatıyla, maliyeti bilinmeyen satış ayrı; yalnız perakende şubede ve alış maliyetini gören rolde; YabanciBrutMarjKarti),
+ * kasa içgörüleri ve ayın günlük cirosu. Ülkenin KDV oranı bilinmiyorsa (`model.ds.yabanciKdv.oran` null) net satış, kâr ve
+ * brüt marj çizilmez, not P10a'daki gibi. Düşenler ve nedenleri:
+ * - Motorun brüt kârı, motorun net kârı, başabaş, ay sonu tahmini ve kâr hedefi, "Para nereye gitti?", reçete/fatura kartı,
+ *   yıl grafiği, maliyet hedefi: Türkiye'nin bordrosuyla, Türk lirası mal maliyeti ve stok devriyle, Türk lirası fiyatlı ürün
+ *   reçeteleriyle kurulur (ay sonu tahmini ülkeye göre bordro ister; başabaş mal maliyeti ve bordro).
  * - Yaklaşan ödemeler, geciken ödeme satırı, nakit planı, cari uyarıları: işletme geneli Türk lirası kayıtlar.
  * - Uyarılar, Ayın işleri ve ürün sekmeleri: Türkiye'nin ürün, reçete, hammadde, fatura, sayım ve bordro kayıtlarına bakar;
  *   bağlantıları bu şubede kapalı ekranlara gider. Kritik stok kartı yalnız Marina'nın.
@@ -978,7 +982,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
  *   edilir; satırın o şubeye göre metni ayrı iş).
  * Ay seçimi ve dışa aktarımın kapısı (P6) Türkiye görünümündeki gibi.
  */
-async function YabanciGenelBakis({ searchParams, para }: { searchParams: PageProps<"/panel">["searchParams"]; para: ParaBicimi }) {
+async function YabanciGenelBakis({ searchParams, para, role }: { searchParams: PageProps<"/panel">["searchParams"]; para: ParaBicimi; role: Role }) {
   const sp = await searchParams;
   const removed = removedNotice(sp.kaldirildi);
   const scope = await currentBranchScope();
@@ -1009,8 +1013,11 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
   const kar = yabanciKar(pm);
   const prevNet = model.pnlMonth(prevMonth).revenueNet;
   const gNet = d.monthState === "closed" ? growthOf(pm.revenueNet, prevNet) : null;
+  // Brüt marj (PN12): mağazanın kataloğunun alış fiyatıyla; ülkenin oranı biliniyorsa, perakende şubede, alış maliyetini
+  // gören rolde ve ayda satış satırı varsa (src/server/perakende/brut-marj.ts)
+  const brut = (await yabanciBrutMarjlari(role, scope, branchRows, model.ds, [month]))?.get(month) ?? null;
   // Önceki gün iadeli ayda (PN05) not iadenin cirodan düştüğünü söyler; iadesiz ayda bugünkü gibi
-  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows), para.birim, oran, Boolean(pm.iade));
+  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows), para.birim, oran, Boolean(pm.iade), brutMarjNotta(role, scope, branchRows));
   return (
     <>
       <PageHeader
@@ -1100,6 +1107,8 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
           ) : null}
         </div>
 
+        {brut ? <YabanciBrutMarjKarti month={month} m={brut} para={para} iadeli={Boolean(pm.iade)} /> : null}
+
         {/* Kasa içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) şubenin para biriminde; modele bağlı olanlar (zayi,
             personel / ciro, ürün maliyeti) Türkiye'nin bordrosu ve reçeteleriyle kurulduğu için verilmez */}
         <Suspense fallback={null}>
@@ -1109,6 +1118,39 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
         {days.length > 1 ? <DailyRevenueCard month={month} days={days} birim={para.birim} /> : null}
       </div>
     </>
+  );
+}
+
+/**
+ * Yabancı mağazanın ayının brüt marjı (PN12, K-12a; src/lib/yabanci-brut-marj.ts): maliyeti bilinen satışın KDV hariç cirosu,
+ * alış fiyatı × adet, brüt kâr ve marj; maliyeti bilinmeyen satış ayrı satırda, cirodaki payıyla (brüt kâra maliyetsiz
+ * girmez). Tutarlar şubenin para biriminde
+ */
+function YabanciBrutMarjKarti({ month, m, para, iadeli }: { month: string; m: YabanciBrutMarj; para: ParaBicimi; iadeli: boolean }) {
+  const bos = <span className="text-ink-mute">–</span>;
+  return (
+    <Card>
+      <CardHeader
+        icon={<Coins />}
+        title={`${YABANCI_BRUT_ETIKETI} · ${monthLabel(month)}`}
+        description={
+          <span className="inline-flex items-center gap-1.5">
+            Mağazanın kataloğundaki alış fiyatlarıyla, KDV hariç
+            <InfoTip text={yabanciBrutNotu(iadeli)} />
+          </span>
+        }
+      />
+      <CardContent>
+        <Well className="divide-y divide-line px-3 sm:px-4">
+          <KeyValue label="Satış (KDV hariç; alış fiyatı bilinen)" value={para.tl(m.bilinen.net)} />
+          <KeyValue label="Mal maliyeti (alış fiyatı × satılan adet)" value={para.tl(m.bilinen.maliyet)} />
+          <KeyValue strong label={YABANCI_BRUT_ETIKETI} value={m.brut === null ? bos : para.tl(m.brut)} />
+          <KeyValue label="Brüt marj" value={m.marj === null ? bos : pct(m.marj)} />
+          <KeyValue label="Maliyeti bilinmeyen satış (KDV dahil)" value={para.tl(m.bilinmeyen.ciro)} />
+        </Well>
+        <p className="mt-3 text-xs leading-5 text-pretty text-ink-mute">{bilinmeyenMaliyetMetni(m, para.tl)}</p>
+      </CardContent>
+    </Card>
   );
 }
 

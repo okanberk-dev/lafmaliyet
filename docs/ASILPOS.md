@@ -227,8 +227,9 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   iki kısıt; var olan satırlarda boş, Instant Rollback'te eski kod sütunları okumaz ve yazmaz). Kafe günü bayt bayt aynı yazılır
   (satırlar, yanıt, saklanan gövde, sorgu sayısı; iki sütun boş; gün özeti `dayHash` satırları zaten içermez):
   `tests/asilpos-perakende-kimligi.test.ts`, `tests/asilpos-perakende-kimligi-db.test.ts`,
-  `tests/asilpos-perakende-kimligi-baglama-db.test.ts`. Satışlar ve brüt marj bu bağı henüz okumaz: Satışlar'ın ay toplamı
-  kimlikli satırı ürünsüz satır gibi gösterir, "Ürünle eşleştir" onu bağlamaz (PN12).
+  `tests/asilpos-perakende-kimligi-baglama-db.test.ts`. Yabancı mağazanın brüt marjı bu bağı okur (PN12: ay okuması bağı
+  `SalesLine.perakendeBaglari`'na toplar, grup anahtarı değişmez; [PARA-BICIMI.md › Brüt marj](PARA-BICIMI.md#dönüşen-ekranlar)).
+  Satışlar henüz okumaz: ay toplamı kimlikli satırı ürünsüz satır gibi gösterir, "Ürünle eşleştir" onu bağlamaz.
 - **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
   işareti, hizmet, KP-20b'den mağaza satırının perakende kimliği ve perakende ürünü; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten

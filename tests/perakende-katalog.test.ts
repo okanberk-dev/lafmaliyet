@@ -457,6 +457,12 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // katmanından (ayinStokCikislari; tabloyu kendisi okumaz). Yalnız tek, para birimi Türk lirası olmayan perakende şubede
     // çağrılır: Türk lirası şubesi ve "Tümü" veriye inmeden reddedilir, kafe şubesinde sorgu yok
     "src/server/muhasebe/yabanci-aylik.ts",
+    // Yabancı mağazanın brüt marjı (PN12): satış satırının bağlı olduğu katalog ürünlerinin alış maliyeti ve KDV kodu. İki
+    // ekranın yalnız yabancı para birimli perakende şubede, alış maliyetini gören rolde çağırdığı okuma: Türk lirası şubesi ve
+    // "Tümü" inmez, kafede ve öbür rolde tablo okunmaz (tests/yabanci-brut-marj-db.test.ts sorgu günlüğüyle)
+    "src/server/perakende/brut-marj.ts",
+    "src/app/panel/page.tsx",
+    "src/app/panel/gelir-gider/page.tsx",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

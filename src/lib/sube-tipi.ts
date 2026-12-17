@@ -496,6 +496,7 @@ export interface TipKosulu {
 const KAFEDE: TipKosulu = { isTurleri: ["kafe"] };
 const TURKIYEDE: TipKosulu = { ulkeler: ["TR"] };
 const KAFEDE_TURKIYEDE: TipKosulu = { isTurleri: ["kafe"], ulkeler: ["TR"] };
+const MAGAZADA: TipKosulu = { isTurleri: ["perakende"] };
 
 export interface TipliEkran {
   /** Ekranın adresi; alt adresleri de kapsar (`tam` değilse) */
@@ -585,11 +586,15 @@ export function ayarKartiTipteAcik(kart: TipliAyarKarti, tip: SubeTipi): boolean
   return tipKosuluTutar(TIPLI_AYAR_KARTLARI[kart], tip);
 }
 
-/** Var olan ekranın içinde tipe bağlı bölüm (KP-10): kasa raporunun WhatsApp metni (Türkçe kasa metni; Türkiye) */
-export type TipliBolum = "kasaWhatsapp";
+/**
+ * Var olan ekranın içinde tipe bağlı bölüm (KP-10): kasa raporunun WhatsApp metni (Türkçe kasa metni; Türkiye) ve yabancı
+ * şubenin Genel bakış ve Gelir-gider'indeki brüt marj (PN12; mağazanın perakende kataloğunun alış fiyatıyla: perakende)
+ */
+export type TipliBolum = "kasaWhatsapp" | "brutMarj";
 
 export const TIPLI_BOLUMLER: Readonly<Record<TipliBolum, TipKosulu>> = {
   kasaWhatsapp: TURKIYEDE,
+  brutMarj: MAGAZADA,
 };
 
 /** Bölüm şubenin tipinde görünür mü */

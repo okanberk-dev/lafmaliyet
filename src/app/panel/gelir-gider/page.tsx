@@ -1,6 +1,6 @@
 import { Banknote, CalendarRange, Percent, PiggyBank, Wallet } from "lucide-react";
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { HashScroll } from "@/components/panel/hash-scroll";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
@@ -26,6 +26,7 @@ import { can, openableHref, removedNotice } from "@/lib/roles";
 import { periodSalesSource } from "@/lib/sales-source";
 import { cn } from "@/lib/utils";
 import { IADE_NET_ALT, IADE_NET_ETIKETI, kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada, yabanciPnlSatiriMi } from "@/lib/yabanci-rapor";
+import { YABANCI_BRUT_ETIKETI, yabanciBrutMarjToplami, yabanciBrutNotu, type YabanciBrutMarj } from "@/lib/yabanci-brut-marj";
 import { salesMonthsToPull, siteGross } from "@/lib/site-sales/calc";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -33,6 +34,7 @@ import { listBranches } from "@/server/branches";
 import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
 import { loadExpectedDebtsInYear } from "@/server/data/cari";
 import { loadModel } from "@/server/data/dataset";
+import { brutMarjNotta, yabanciBrutMarjlari } from "@/server/perakende/brut-marj";
 import { seciliPara } from "@/server/para";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 import { readSalesState, SITE_SALES_FIRST_MONTH } from "@/server/site-sales/sync";
@@ -589,7 +591,8 @@ function BranchSplitCard({ year, months, split, para }: { year: number; months: 
  * standart oranı, motorun `revenueNet`'i; P11), şubenin kendi sabit giderleri ve aylık harcamaları (şubeye bağlı kayıtlar,
  * şubenin para biriminde girilir) ve en altta kayıtlı giderlerle kâr / zarar (KDV hariç ciro − bu gider satırları,
  * `yabanciKar`; Genel bakış'ın kartıyla aynı sayı; P11). Yıl sütunu bu aya kadarki ayların toplamı. Ülkenin KDV oranı
- * bilinmiyorsa KDV hariç ciro ve kâr satırı çizilmez, not P10a'daki gibi.
+ * bilinmiyorsa KDV hariç ciro ve kâr satırı çizilmez, not P10a'daki gibi. Mağazada (perakende) ve alış maliyetini gören rolde
+ * altta ayrı kartta brüt marj (PN12; mağazanın kataloğunun alış fiyatıyla, maliyeti bilinmeyen satış ayrı; kâra girmez).
  *
  * Çizilmeyenler ve nedeni: mal alışları, devir ve mal maliyeti (Türk lirası faturalar, reçeteler ve sayım), motorun kâr /
  * zararı ve oranları (mal maliyeti ve bordroyla), yıl kartları ve dökümleri, ay sonu tahmini ve kâr hedefi (tahmin
@@ -653,7 +656,10 @@ async function YabanciGelirGider({ searchParams, para, role }: { searchParams: P
     rows.splice(1, 0, { key: IADE_NET_KEY, label: IADE_NET_ETIKETI, sub: IADE_NET_ALT, cells: net, total: dolu.length ? sumKurus(dolu) : null });
   }
   const openDays = calcs.map((c) => c.info?.openDays ?? null);
-  const note = kdvHaricNotu("gelir-gider", subeYeri(scope, branches), para.birim, oran, iadeli);
+  // Brüt marj (PN12): mağazanın kataloğunun alış fiyatıyla, ayrı tabloda (kâr / zarara girmez); ülkenin oranı biliniyorsa,
+  // perakende şubede, alış maliyetini gören rolde ve yılın sütunlarında satış satırı varsa (src/server/perakende/brut-marj.ts)
+  const brutlar = await yabanciBrutMarjlari(role, scope, branches, model.ds, months);
+  const note = kdvHaricNotu("gelir-gider", subeYeri(scope, branches), para.birim, oran, iadeli, brutMarjNotta(role, scope, branches));
   const satislar = openableHref(role, "/panel/satislar");
   /** Kâr hücresinin rengi Türkiye tablosundaki gibi: zarar kırmızı, kâr yeşil */
   const karTonu = (v: number | null) => (v !== null && v < 0 ? "text-bad" : v !== null && v > 0 ? "text-good" : undefined);
@@ -752,6 +758,75 @@ async function YabanciGelirGider({ searchParams, para, role }: { searchParams: P
           </TableWrap>
         )}
       </Card>
+      {brutlar ? <YabanciBrutMarjTablosu year={year} months={months} brutlar={brutlar} para={para} iadeli={iadeli} /> : null}
     </>
+  );
+}
+
+/**
+ * Yabancı mağazanın brüt marjı yılın aylarında (PN12, K-12a; src/lib/yabanci-brut-marj.ts): ana tablonun sütunlarıyla, ayrı
+ * kartta (kâr / zarar kayıtlı giderlerle kalır, brüt kâr ona girmez). Yıl sütunu ayların toplamı, marj ve bilinmeyen payı
+ * toplamlardan (yabanciBrutMarjToplami). Satış satırı olmayan ay boş
+ */
+function YabanciBrutMarjTablosu({ year, months, brutlar, para, iadeli }: { year: number; months: readonly string[]; brutlar: ReadonlyMap<string, YabanciBrutMarj>; para: ParaBicimi; iadeli: boolean }) {
+  const aylar = months.map((m) => brutlar.get(m) ?? null);
+  const yil = yabanciBrutMarjToplami(aylar.filter((a): a is YabanciBrutMarj => a !== null));
+  const tutar = (v: number | null | undefined) => (v === null || v === undefined ? <span className="text-ink-mute">–</span> : para.tl(v));
+  const oran = (v: number | null | undefined) => (v === null || v === undefined ? <span className="text-ink-mute">–</span> : pct(v));
+  const satirlar: { key: string; label: string; sub?: string; deger: (a: YabanciBrutMarj) => ReactNode; strong?: boolean }[] = [
+    { key: "net", label: "Satış (KDV hariç; alış fiyatı bilinen)", deger: (a) => tutar(a.bilinen.net) },
+    { key: "maliyet", label: "Mal maliyeti (alış fiyatı × satılan adet)", deger: (a) => tutar(a.bilinen.maliyet) },
+    { key: "brut", label: YABANCI_BRUT_ETIKETI, deger: (a) => tutar(a.brut), strong: true },
+    { key: "marj", label: "Brüt marj", deger: (a) => oran(a.marj) },
+    { key: "bilinmeyen", label: "Maliyeti bilinmeyen satış (KDV dahil)", sub: "Brüt kâra girmez", deger: (a) => tutar(a.bilinmeyen.ciro) },
+    { key: "pay", label: "Maliyeti bilinmeyen payı", sub: "Ayın satış cirosunda (KDV dahil)", deger: (a) => oran(a.bilinmeyen.pay) },
+  ];
+  return (
+    <Card id="brut-marj" className="mt-4 scroll-mt-20">
+      <CardHeader
+        title={`${YABANCI_BRUT_ETIKETI} · ${year}`}
+        description={
+          <span className="inline-flex items-center gap-1.5">
+            Mağazanın kataloğundaki alış fiyatlarıyla; kâr / zarara girmez.
+            <InfoTip text={yabanciBrutNotu(iadeli)} />
+          </span>
+        }
+      />
+      <TableWrap>
+        <Table>
+          <THead>
+            <tr>
+              <TH sticky>
+                <span className="sr-only">Satır</span>
+              </TH>
+              {months.map((m) => (
+                <TH key={m} numeric>
+                  {MONTH_NAMES[Number(m.slice(5, 7)) - 1].slice(0, 3)}
+                </TH>
+              ))}
+              <TH numeric>Yıl</TH>
+            </tr>
+          </THead>
+          <tbody>
+            {satirlar.map((r) => (
+              <TR key={r.key}>
+                <TD sticky className={r.strong ? "font-semibold" : undefined}>
+                  {r.label}
+                  {r.sub ? <span className="block text-xs leading-4 font-normal text-pretty text-ink-mute">{r.sub}</span> : null}
+                </TD>
+                {aylar.map((a, i) => (
+                  <TD key={months[i]} numeric className={r.strong ? "font-semibold" : undefined}>
+                    {a === null ? <span className="text-ink-mute">–</span> : r.deger(a)}
+                  </TD>
+                ))}
+                <TD numeric className="font-semibold">
+                  {r.deger(yil)}
+                </TD>
+              </TR>
+            ))}
+          </tbody>
+        </Table>
+      </TableWrap>
+    </Card>
   );
 }

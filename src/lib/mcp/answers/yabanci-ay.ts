@@ -78,9 +78,10 @@ const bolen = (oran: number) => num(1 + oran, 4, 2);
 const karOf = (k: YabanciKar, oran: number | null) => (oran === null ? null : k.kar);
 
 /**
- * Ayın özeti. `yer` notun yeri ("Kenya şubesinde"; src/lib/yabanci-rapor.ts › subeYeri), `para` şubenin para birimi
+ * Ayın özeti. `yer` notun yeri ("Kenya şubesinde"; src/lib/yabanci-rapor.ts › subeYeri), `para` şubenin para birimi.
+ * `brutEkranda`: şubenin ekranı brüt marjı çizer (PN12, mağaza; brutMarjEkranda): cevap onu vermez, not nerede olduğunu söyler
  */
-export function yabanciAySummary(model: Model, month: string, ctx: { base: string }, para: ParaBicimi, yer: string): YabanciAyOzeti {
+export function yabanciAySummary(model: Model, month: string, ctx: { base: string }, para: ParaBicimi, yer: string, brutEkranda = false): YabanciAyOzeti {
   const t = (v: number | null | undefined) => duz(para.tl(v));
   const d = dashboard(model, month);
   const pm = model.pnlMonth(month);
@@ -145,7 +146,7 @@ export function yabanciAySummary(model: Model, month: string, ctx: { base: strin
   }
   if (oran === null && gerceklesen) uyarilar.push("Şubenin ülkesinin KDV oranı bilinmiyor: KDV hariç ciro ve kâr hesaplanmadı.");
 
-  const ekran = kdvHaricNotu("genel-bakis", yer, para.birim, oran, Boolean(pm.iade));
+  const ekran = kdvHaricNotu("genel-bakis", yer, para.birim, oran, Boolean(pm.iade), brutEkranda && "ekranda");
   kaynak.push(duz(kasaMonthLine(info, para) ?? "Ciro ve açık gün: Satışlar'a girilen ay bilgisi"));
   if (info?.kasa?.till.missing.length || info?.kasa?.till.closed?.length) kaynak.push(missingSentence(info.kasa.till));
   kaynak.push("Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)");
@@ -186,7 +187,7 @@ export interface YabanciYilOzeti {
   panelAdresi: string;
 }
 
-export function yabanciYilSummary(model: Model, year: number, ctx: { base: string }, para: ParaBicimi, yer: string): YabanciYilOzeti {
+export function yabanciYilSummary(model: Model, year: number, ctx: { base: string }, para: ParaBicimi, yer: string, brutEkranda = false): YabanciYilOzeti {
   const t = (v: number | null | undefined) => duz(para.tl(v));
   const current = model.currentMonth;
   const oran = model.ds.yabanciKdv?.oran ?? null;
@@ -209,7 +210,7 @@ export function yabanciYilSummary(model: Model, year: number, ctx: { base: strin
     kar: topla(aylar.map((a) => a.kar)),
   };
   const iadeli = aktif.some(({ c }) => c.iade);
-  const ekran = kdvHaricNotu("gelir-gider", yer, para.birim, oran, iadeli);
+  const ekran = kdvHaricNotu("gelir-gider", yer, para.birim, oran, iadeli, brutEkranda && "ekranda");
   const hesap = [
     oran !== null
       ? `Her ayın ${YABANCI_KAR_ETIKETI} = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, ${oranYazisi(oran)}) − şubenin sabit giderleri ve aylık harcamaları`

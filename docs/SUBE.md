@@ -824,8 +824,10 @@ birindedir:
   yazıldıysa ayın tamamı aynı oranla. Kâr "kayıtlı giderlerle"dir: KDV hariç ciro − şubenin kendi sabit giderleri ve
   aylık harcamaları (Gelir-gider'de gösterilen satırlar); mal stoğunun değişimi ve bordro dahil değil, maaşlar Aylık
   harcamalar'a yazıldıysa girer. Genel bakış'ta "Net satış (KDV hariç)" ve "Kâr / zarar (kayıtlı giderlerle)" kartları,
-  Gelir-gider'de "Aylık ciro (KDV hariç)" ve kâr satırı; iki ekran aynı sayıyı verir. Ay sonu tahmini, kâr hedefi,
-  başabaş ve brüt marj kapalı kalır (Türkiye bordrosu ve Türk lirası mal maliyeti). Ülkenin vergi tablosu yoksa KDV
+  Gelir-gider'de "Aylık ciro (KDV hariç)" ve kâr satırı; iki ekran aynı sayıyı verir. Ay sonu tahmini, kâr hedefi ve
+  başabaş kapalı kalır (Türkiye bordrosu ve Türk lirası mal maliyeti). Mağazada (perakende) brüt marj PN12'den beri
+  kataloğun alış fiyatıyla: alış fiyatı × satılan adet, maliyeti bilinmeyen satış ayrı ve brüt kâra girmez; yalnız
+  yönetici görür ([PARA-BICIMI.md › Brüt marj](PARA-BICIMI.md#dönüşen-ekranlar)). Ülkenin vergi tablosu yoksa KDV
   hariç ciro hesaplanmaz, P10a'nın notu kalır. Kenya'nın kasa günü P12'den beri kabul edilir: geçiş gününden sonraki
   günler kasanın dökümünden, öncekiler oranla. Türkiye şubelerinde ve "Tümü"de hiçbir şey değişmedi. Kural ve gerekçe
   [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).

@@ -27,7 +27,7 @@ import { newFromSiteDraft, type NewFromSiteDraft } from "@/lib/site-menu/new-pro
 import { siteGaps } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
-import { kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
+import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentWriteBranch, paraBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -518,9 +518,10 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
     cardShare: manualOf(formInfo, "cardShare"),
     note: formInfo?.note ?? null,
   };
-  // Ülkenin standart KDV oranı biliniyorsa (P11) not ayın KDV hariç cirosunun Genel bakış'ta ve Gelir-gider'de olduğunu söyler
+  // Ülkenin standart KDV oranı biliniyorsa (P11) not ayın KDV hariç cirosunun Genel bakış'ta ve Gelir-gider'de olduğunu söyler;
+  // mağazada (PN12) brüt marjın da orada olduğunu
   const oran = model.ds.yabanciKdv?.oran ?? null;
-  const note = kdvHaricNotu("satislar", subeYeri(scope, branches), para.birim, oran);
+  const note = kdvHaricNotu("satislar", subeYeri(scope, branches), para.birim, oran, false, brutMarjEkranda(scope, branches) && "ekranda");
   // Kart komisyonu (PN06): kasa raporlarındaki kart × şubenin POS oranı; kart tutarı bilinmiyorsa (ciro elle) yok
   const komisyon = yabanciKartKomisyonu(model, month);
 

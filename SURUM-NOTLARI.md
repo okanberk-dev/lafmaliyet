@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.97.0 (17 Aralık 2026)
+
+- Kenya mağazasının Genel bakış ve Gelir-gider ekranları artık brüt kârı ve brüt marjı gösteriyor: katalogdaki alış fiyatı × satılan adetle, şubenin kendi parasıyla. Alış fiyatı bilinmeyen satış ayrı yazılıyor, brüt kâra karışmıyor. Türk lirası şubelerinde hiçbir şey değişmedi.
+
 ## 0.96.3 (17 Aralık 2026)
 
 - Yeni açılan bir şubenin ülkesi ve para birimi değiştirilirken aynı anda ilk para kaydı girilirse artık yalnız biri kabul ediliyor; şube karışık para birimiyle kalamıyor. Günlük kullanımda hiçbir şey değişmedi.

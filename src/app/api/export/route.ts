@@ -9,7 +9,7 @@ import { createModel, fixedMonthly } from "@/lib/calc/engine";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { subeParasi } from "@/lib/para";
-import { kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
+import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
 import { getCurrentUser } from "@/server/auth/dal";
 import { areaScope, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -77,6 +77,7 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
     const [model, investments] = await Promise.all([loadModel(), loadInvestments(sube.id)]);
     const month = resolveMonth(request.nextUrl.searchParams.get("ay") ?? undefined, model);
     const yer = subeYeri(sube.id, branches);
+    const brut = brutMarjEkranda(sube.id, branches);
     const oran = model.ds.yabanciKdv?.oran ?? null;
     const st = model.settings;
     const kategori = new Map((model.ds.expenseCategories ?? []).map((c) => [c.id, c.name]));
@@ -84,12 +85,12 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
       sube: sube.name,
       para,
       ay: month,
-      ozet: yabanciAySummary(model, month, { base: "" }, para, yer),
-      yil: yabanciYilSummary(model, Number(month.slice(0, 4)), { base: "" }, para, yer),
+      ozet: yabanciAySummary(model, month, { base: "" }, para, yer, brut),
+      yil: yabanciYilSummary(model, Number(month.slice(0, 4)), { base: "" }, para, yer, brut),
       satis: {
         satirlar: model.monthSales(month).lines.map((l) => ({ ad: l.line.posName, adet: l.line.qty, ciro: l.line.revenue, not: l.line.note ?? null, asilposGun: l.line.asilpos?.days ?? null })),
         komisyon: yabanciKartKomisyonu(model, month),
-        not: kdvHaricNotu("satislar", yer, para.birim, oran),
+        not: kdvHaricNotu("satislar", yer, para.birim, oran, false, brut && "ekranda"),
       },
       sabit: {
         kalemler: model.fixedOwnInMonth(month).map((f) => ({

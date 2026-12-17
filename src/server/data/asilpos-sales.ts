@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, countDistinct, eq, gte, lte, or, sql, sum } from "drizzle-orm";
 
-import type { AsilposSalesMonth, SalesLine } from "@/lib/calc/types";
+import type { AsilposSalesMonth, PerakendeBagi, SalesLine } from "@/lib/calc/types";
 import {
   commonListCuts,
   asilposMonthStatus,
@@ -110,6 +110,9 @@ export async function loadAsilposMonthSales(
         gross: sql<string | null>`case when count(${d.gross}) = count(*) then sum(${d.gross}) else null end`,
         isAddon: sql<boolean>`coalesce(bool_or(${d.isAddon}), false)`,
         days: countDistinct(d.date),
+        // PN12 (K-12a): mağaza satırının katalog ürününe bağlı günleri [ürün, adet, ciro] üçlüsüyle (KP-20b'nin bağı). Grup
+        // anahtarı değişmez (satırlar ve sıraları aynı); bağlı günü olmayan grupta (kafe satırı hep) null, alan satıra yazılmaz
+        perakende: sql<unknown>`jsonb_agg(jsonb_build_array(${d.perakendeUrunId}, ${d.qty}, ${d.revenue})) filter (where ${d.perakendeUrunId} is not null)`,
       })
       .from(d)
       .where(and(range(d.branchId, d.date), subeSatir, notHeld))
@@ -135,7 +138,10 @@ export async function loadAsilposMonthSales(
   }
   const iadeler = monthIadeleri(reports.filter((x) => !isHeld(x.branchId, x.date)));
   return {
-    lines: lines.map((l) => ({ ...l, qty: l.qty ?? 0, revenue: l.revenue ?? 0, gross: l.gross === null || l.gross === undefined ? null : kurus(Number(l.gross)), isAddon: Boolean(l.isAddon) })),
+    lines: lines.map(({ perakende, ...l }) => {
+      const baglar = perakendeBaglariOf(perakende);
+      return { ...l, qty: l.qty ?? 0, revenue: l.revenue ?? 0, gross: l.gross === null || l.gross === undefined ? null : kurus(Number(l.gross)), isAddon: Boolean(l.isAddon), ...(baglar.length ? { perakendeBaglari: baglar } : {}) };
+    }),
     days: daysByMonth(countedDates),
     received: daysByMonth(dates),
     dates,
@@ -148,6 +154,23 @@ export async function loadAsilposMonthSales(
     held,
     ...(iadeler.length ? { iadeler } : {}),
   };
+}
+
+/**
+ * Satır grubunun katalog bağlı günleri (PN12; sorgunun `perakende` alanı: [ürün, adet, ciro] üçlüleri ya da null) ürün başına
+ * toplanır: adet olduğu gibi, ciro kuruşa. Ürün kimliğine göre sıralı; bozuk üçlü atlanır (ciro ve adedi bağsız kalana düşer)
+ */
+function perakendeBaglariOf(raw: unknown): PerakendeBagi[] {
+  if (!Array.isArray(raw)) return [];
+  const out = new Map<number, PerakendeBagi>();
+  for (const x of raw) {
+    if (!Array.isArray(x) || x.length !== 3) continue;
+    const [id, qty, revenue] = x.map(Number);
+    if (!Number.isInteger(id) || !Number.isFinite(qty) || !Number.isFinite(revenue)) continue;
+    const b = out.get(id) ?? { id, qty: 0, revenue: 0 };
+    out.set(id, { id, qty: b.qty + qty, revenue: kurus(b.revenue + revenue) });
+  }
+  return [...out.values()].sort((a, b) => a.id - b.id);
 }
 
 /**

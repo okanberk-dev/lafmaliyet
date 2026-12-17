@@ -349,7 +349,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     "Nasıl hesaplanır" metni ve not yeni duruma göre; ⌘K "Kâr / zarar" çapası (`#kar-zarar`) tabloya iner.
   - **Kapalı kalanlar (gerekçe):** ay sonu tahmini ve kâr hedefi (tahmin Türkiye bordrosu ve mal maliyetiyle kurulur;
     `YABANCI_KAR_HEDEFI`, `saveProfitTarget` reddeder); başabaş ve brüt marj (Genel bakış ve Sabit giderler; mal maliyeti
-    Türk lirası reçete ve faturadan); Şube karşılaştırma (lira ile şilin aynı tabloda toplanamaz; "para"da); İşçilik /
+    Türk lirası reçete ve faturadan; mağazada brüt marj PN12'den beri alış fiyatıyla, aşağıda); Şube karşılaştırma (lira ile şilin aynı tabloda toplanamaz; "para"da); İşçilik /
     ciro (ülkeye göre bordro yok; "para"da). Özet e-postaları, dışa aktarım ve muhasebe paketi yabancı şubede bugünkü gibi kapalı (`cikti-para`); asistanın ve Claude bağlantısının ay özeti PN08'de bu kuralla açıldı (aşağıda).
     Sabah ve haftalık özet PN09'dan beri yabancı kasanın ayrı e-postasıyla, şubenin parasıyla açık (en sonda "PN09").
   - **Türkiye:** `posNet`'in Türkiye yolu satırı satırına aynı; yabancı yol yalnız `yabanciKdv` varken çalışır. Tuzla,
@@ -573,7 +573,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     söyler ("kâr yalnız kayıtlı giderlerle bulundu, ciro sıfır sayıldı"). Yıl (`yil`): Gelir-gider'in yabancı tablosunun
     sütunları (bu aya kadar, cirosu, gideri ya da açık günü olan aylar) ve toplamı (boş hücre sayılmaz, hepsi boşsa
     null). Türkiye'nin cevabındaki mal maliyeti, bordro, reçeteye göre kâr, ay sonu tahmini, başabaş, en çok
-    kazandıranlar ve uyarılar yoktur (ekranlarda da yok). Cevap ülkenin oranını taşır (`kdvOrani`); oran bilinmiyorsa
+    kazandıranlar ve uyarılar yoktur (ekranlarda da yok; mağazanın alış fiyatıyla brüt marjı yalnız ekranda, PN12). Cevap ülkenin oranını taşır (`kdvOrani`); oran bilinmiyorsa
     (null) KDV hariç ciro ve kâr null, ciro girilmemiş ayda ve yılın toplamında da (Genel bakış kâr kartını, Gelir-gider
     kâr satırını o zaman çizmez), uyarı söyler. Sesli kanalın dar biçimi `sesYabanciAyOzeti` / `sesYabanciYilOzeti`
     (`src/lib/kisisel-ucret.ts`): aynı izinli alanlar, mal maliyeti null, ay sonu tahmini yok; oran bilinmiyorsa not
@@ -611,6 +611,41 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     araçlarla; P12'nin taraması (`tests/para-sizinti-gun-db.test.ts`) açılan araçları da tarar: katalogdakileri
     kataloğuyla, sesli asistanın dört aracını (katalogda değiller) ayrı bir testle, ham çıktı ve kapının süzdüğü sesli veri,
     izin listesi yok (katalog değişmedi, Türkiye altını yeniden üretilmedi).
+- **Brüt marj (PN12, K-12a).** Yabancı para birimli mağazanın (iş türü perakende) Genel bakış'ı "Brüt kâr (alış
+  fiyatıyla)" kartını, Gelir-gider'i aynı adla yılın aylarında ayrı bir tablo çizer, şubenin parasıyla. Kural şubenin
+  profilinden (`branches.currency`, iş türü, ülkenin vergi tablosu); ülke ya da para birimi sabiti yok, para dönüşümü yok,
+  göç yok. Ay sonu tahmini, başabaş ve kâr hedefi (`YABANCI_KAR_HEDEFI`) kapalı kalır (K-12b, sahipte).
+  - **Kural:** mal maliyeti = katalog ürününün alış fiyatı × satılan adet (`maliyetTutari`: alt birimde satırda
+    yuvarlanır; Stok özeti ve sayım onayıyla aynı kural); KDV hariç satış = satırın cirosu ÷ (1 + ürünün KDV oranı: kendi
+    vergi kodu, boşsa mağazanın kayıtlı varsayılanı, o da yoksa ülkenin varsayılanı; kasanın menüsüyle aynı kural). Brüt
+    kâr = Σ KDV hariç satış − Σ mal maliyeti, yalnız maliyeti bilinen satışla; brüt marj = brüt kâr ÷ o satış. Hesap
+    `yabanciBrutMarj` (`src/lib/yabanci-brut-marj.ts`), ürün bilgisi `brutMarjUrunleri` (`src/server/perakende/brut-marj.ts`;
+    yalnız şubenin kendi kataloğu). Alış fiyatı ürünün bugünkü fiyatıdır (katalog fiyat geçmişi tutmaz); alış fiyatı KDV
+    hariç sayılır.
+  - **Satırlar:** motorun ayın satış satırları (`ds.salesLines`; Satışlar ve aylık modelle aynı: kasa raporunu bekleyen
+    günler dışarıda). Gün satırının katalog bağı (PN07, `pos_daily_sales.perakende_urun_id`) ay okumasında satırın grup
+    anahtarı değişmeden `SalesLine.perakendeBaglari`'na toplanır (`src/server/data/asilpos-sales.ts`: ürün başına adet ve
+    ciro). Bağlı günü olmayan satırda (kafe satırı hep) alan hiç yoktur: kafenin veri kümesi, satırları ve sıraları bayt bayt
+    aynı.
+  - **Maliyeti bilinmeyen satış:** satırın bağsız kalanı (kimliksiz ya da reddedilen kimlikli gün, katalog bağı düşmüş gün,
+    eski ModPOS listesi, hizmet), alış fiyatı girilmemiş ürün (0 girilmiş fiyat bilinir) ve vergi kodu ülkenin tablosunda
+    olmayan ürün ayrı sayılır, brüt kâra maliyetsiz GİRMEZ (marjı şişirmesin). Kart ve tablo tutarını (KDV dahil) ve
+    cirodaki payını yazar ("Maliyeti bilinmeyen satış 2.500 KES (KDV dahil, cirodaki payı %25,5; 1 kalem)").
+  - **Kapı:** ülkenin KDV oranı bilinmeli (P11'in kapısı), şube perakende olmalı (`bolumTipteAcik("brutMarj")`; kafenin
+    maliyeti reçeteyle kurulur), gören alış maliyetini görmeli (`maliyetGorur`: yönetici; öbür rolde ürün tablosu hiç
+    okunmaz) ve ayda (Gelir-gider'de yılda) satış satırı olmalı. İki ekranın notu (`kdvHaricNotu`'nun
+    `brut` bayrağı) mağazada, alış fiyatını gören rolde brüt marjın yerini söyler (`brutMarjNotta`, `YABANCI_BRUT_YERI`;
+    satış satırı olmayan, kartsız ayda da); kafenin ve öbür rolün notu değişmedi. Brüt marjı kendisi vermeyen Satışlar,
+    ay_ozeti cevabı (PN08) ve çalışma kitabı (PN10) mağazada hangi ekranda olduğunu söyler (`brutMarjEkranda`,
+    `YABANCI_BRUT_EKRANDA`), "bu şubede gösterilmez" demez.
+  - **Kapsam dışı:** brüt kâr "Kâr / zarar (kayıtlı giderlerle)"ya girmez (P11'in tanımı değişmedi). Önceki günlerin
+    fişinden yapılan iadeler satış satırlarında olmadığı için brüt marja girmez (iadeli görünümde ipucu söyler). Satışlar'ın
+    satır tablosu katalog bağını henüz göstermez (PN07'nin kalanı).
+  - **Testler:** `tests/yabanci-brut-marj.test.ts` (kural, bilinmeyenin ayrılması, 0 ve kuruşlu alış fiyatı, tanınmayan
+    vergi kodu, yıl toplamı, metinler, not, tip koşulu, birleştirmenin bağı taşıması) ve `tests/yabanci-brut-marj-db.test.ts`
+    (Kenya mağazasında brüt kâr 3.500 KES ve marj %53,8 iki ekranda; bilinmeyen 2.500 KES ayrı; rol kapısı; kafe ve oranı
+    bilinmeyen görünümde kart yok; Tuzla, Marina ve "Tümü"nün Genel bakış ve Gelir-gider çizimi bayt bayt aynı, kafe
+    satırında alan yok).
 - **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
   "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
 - **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)

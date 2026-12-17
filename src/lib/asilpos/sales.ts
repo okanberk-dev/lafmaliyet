@@ -1,5 +1,5 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
-import type { AsilposSalesMonth, SalesLine } from "@/lib/calc/types";
+import type { AsilposSalesMonth, PerakendeBagi, SalesLine } from "@/lib/calc/types";
 import { missingText } from "@/lib/cash-month";
 import { monthLabel, money, pct, tl } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
@@ -39,6 +39,8 @@ export interface AsilposMonthLine {
   gross?: number | null;
   /** Faz 2: ek parçası (EXTRA SHOT, SYRUP, ALTERNATIF SÜT) */
   isAddon?: boolean;
+  /** PN12: katalog ürününe bağlı günlerin parçaları (SalesLine.perakendeBaglari); bağlı günü yoksa alan yok */
+  perakendeBaglari?: readonly PerakendeBagi[];
 }
 
 /** Ayın sayılan AsilPOS gün sonları (pos_day_reports): kaç gün geldi, son gün */
@@ -236,6 +238,7 @@ export function mergeSalesSources(input: SalesSourcesInput): SalesSources {
     asilpos: { days: l.days },
     ...(l.gross !== undefined ? { gross: l.gross } : {}),
     ...(l.isAddon !== undefined ? { isAddon: l.isAddon } : {}),
+    ...(l.perakendeBaglari?.length ? { perakendeBaglari: l.perakendeBaglari } : {}),
   }));
   const coverage: Record<string, string> = {};
   for (const [m, through] of Object.entries(input.coverage)) if (modposListCounts(m, S)) coverage[m] = through;
