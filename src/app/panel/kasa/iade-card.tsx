@@ -16,7 +16,7 @@ export function IadeCard({ iadeler, zTotal, para }: { iadeler: PosIadeler | null
   const more = iadeDocsMore(iadeler);
   return (
     <Card>
-      <CardHeader icon={<Undo2 />} title="Önceki gün iadeleri" description="Önceki günlerin fişinden yapılan iadeler; ciroya girmez, nakdi Gün içinde çıkan'da" />
+      <CardHeader icon={<Undo2 />} title="Önceki gün iadeleri" description="Önceki günlerin fişinden yapılan iadeler; günün Z'sine girmez, Gelir-gider'de bu ayın cirosundan düşülür; nakdi Gün içinde çıkan'da" />
       <div className="space-y-3 px-5 pb-5 text-sm">
         <ul className="divide-y divide-line" aria-label="İadelerin özeti">
           {iadeSummaryRows(iadeler, zTotal, para).map(([label, value]) => (

@@ -15,8 +15,9 @@ import { SegmentedLinks } from "@/components/ui/segmented";
 import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
 import { branchBreakdown, type BranchBreakdown } from "@/lib/branch-breakdown";
 import { branchViewNote, monthWriteBranch, monthWriteLock, monthWriteNote, toplamaSubeleri } from "@/lib/branches";
-import { daysInMonth, pnlYearValue, uncountedCogsSummary, yearMonths, type PnlRowDef } from "@/lib/calc/engine";
+import { daysInMonth, IADE_NET_KEY, pnlYearValue, uncountedCogsSummary, yearMonths, type PnlRowDef } from "@/lib/calc/engine";
 import { manualOf } from "@/lib/cash-month";
+import { sumKurus } from "@/lib/money";
 import { missingRevenueText, yearTotals } from "@/lib/calc/insights";
 import { MONTH_NAMES, type Role } from "@/lib/constants";
 import { monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
@@ -24,7 +25,7 @@ import { periodKasa } from "@/lib/asilpos/kasa";
 import { can, openableHref, removedNotice } from "@/lib/roles";
 import { periodSalesSource } from "@/lib/sales-source";
 import { cn } from "@/lib/utils";
-import { kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada, yabanciPnlSatiriMi } from "@/lib/yabanci-rapor";
+import { IADE_NET_ALT, IADE_NET_ETIKETI, kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada, yabanciPnlSatiriMi } from "@/lib/yabanci-rapor";
 import { salesMonthsToPull, siteGross } from "@/lib/site-sales/calc";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -642,8 +643,17 @@ async function YabanciGelirGider({ searchParams, para, role }: { searchParams: P
     const kar = calcs.map((c) => yabanciKar(c).kar);
     rows.push({ key: "kar", label: YABANCI_KAR_ETIKETI, sub: YABANCI_KAR_NOTU, cells: kar, total: sum(kar), strong: true, kar: true });
   }
+  // Önceki gün iadeli yıl (PN05): ciro satırının hemen altında net ciro (KDV dahil, Z − iade; motorun IADE_NET_KEY hücresi,
+  // Türkiye tablosundaki satırla aynı sayı). İadesiz yılda satır yok: tablo bugünkü gibi
+  const iadeli = calcs.some((c) => c.iade);
+  if (iadeli) {
+    const net = calcs.map((c) => model.pnlValue(c, IADE_NET_KEY).value);
+    // Yıl toplamı tamsayı kuruşta (hücreler kuruş; boş ay sayılmaz, hepsi boşsa yok)
+    const dolu = net.filter((v): v is number => v !== null);
+    rows.splice(1, 0, { key: IADE_NET_KEY, label: IADE_NET_ETIKETI, sub: IADE_NET_ALT, cells: net, total: dolu.length ? sumKurus(dolu) : null });
+  }
   const openDays = calcs.map((c) => c.info?.openDays ?? null);
-  const note = kdvHaricNotu("gelir-gider", subeYeri(scope, branches), para.birim, oran);
+  const note = kdvHaricNotu("gelir-gider", subeYeri(scope, branches), para.birim, oran, iadeli);
   const satislar = openableHref(role, "/panel/satislar");
   /** Kâr hücresinin rengi Türkiye tablosundaki gibi: zarar kırmızı, kâr yeşil */
   const karTonu = (v: number | null) => (v !== null && v < 0 ? "text-bad" : v !== null && v > 0 ? "text-good" : undefined);

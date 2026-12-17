@@ -1471,10 +1471,14 @@ kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
   bütçesi (belgeler sondan kısalır, `count` kalır) KALANLAR'da açık.
 - **Saklama:** `pos_day_reports.iadeler` (jsonb, göç 0135; yalnız ekleme) ve sürüm geçmişinin gövdesi. Okuyan yer sütunu
   gövdenin şemasıyla yeniden okur (`iadelerOf`). Günün özetine (`dayHash`) yalnız varken girer.
-- **Ciroya girmez:** satış alanları (`z`, `lines`, `payments`, `vat`), Satışlar'ın satırları, Gelir-gider ve Genel bakış
-  değişmez. Net ciro (`z.zTotal − iadeler.total`) yalnız iade varken ayrı satırdır: Kasa raporu metni, gün ekranı, Satışlar'ın
-  bandı ("Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (ciroya girmez; …). Net ciro (Z − iade): …"). Gelir-gider'in ciroya
-  etkisi KP-17'nin sonraki adımında.
+- **Satışın cirosuna girmez:** satış alanları (`z`, `lines`, `payments`, `vat`), Satışlar'ın satırları ve ay bilgisinin
+  cirosu (AYLIK CİRO, POS cirosu) değişmez. Günün net cirosu (`z.zTotal − iadeler.total`) yalnız iade varken ayrı
+  satırdır: Kasa raporu metni ve gün ekranı. Gelir-gider ve Genel bakış (PN05): AYLIK CİRO ve POS cirosu Z olarak kalır;
+  iadeli ayda "NET CİRO" satırı (AYLIK CİRO − iade), KDV hariç ciro, KDV, kâr ve Vergi'nin satış KDV'si iade düşülmüş,
+  iadenin yapıldığı ayda; yalnız cirosu kasadan gelen şubenin iadesi ("Tümü"de şube şube), ciro elle yazıldıysa
+  düşülmez. Satışlar'ın bandı ("Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (satışların cirosuna girmez; Gelir-gider'de
+  … düşülür). Net ciro (AYLIK CİRO − iade): …") net ciroyu Gelir-gider'in satırından yazar
+  ([PARA-BICIMI.md › Önceki gün iadeleri](PARA-BICIMI.md)).
 - **Nakit:** nakit iade (`iadeler.cash`) çekmeceden çıkmıştır ve gövdenin kasa alanlarının hiçbirinde yoktur (`z.cashIn`
   içermez). Panel onu **Gün içinde çıkan**a katar: ön doldurma (`asilposDayOf` → `till.iade`), formun kendiliğinden
   değeri (Kasadan çıkanlar'da satır varken toplamı + iade, `formOutsAuto`; satır yoksa alan boş kalır ve ön doldurma

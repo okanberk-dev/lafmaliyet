@@ -209,6 +209,15 @@ export interface TillMonth {
    */
   dayVat?: { known: { days: number; revenue: number; base: number; vat: number }; days: number[] };
   /**
+   * Önceki gün iadeleri (PN05; src/lib/cash-month.ts ayIadesiOf, engine.ts posNet; hesap sözleşmesi §5): mağaza kasasının
+   * önceki günlerin fişinden yaptığı iadeler, Z'si bu aya giren günlerin `iadeler` bloğundan. İade, yapıldığı günün
+   * gövdesinde gelir (asıl satışın günü ve Z'si değişmez): ayı iadenin yapıldığı gündür. `posRevenue` satışın cirosudur
+   * (iadeden önce); motor KDV hariç ciroyu ve KDV'yi bundan düşer. `known` dökümü iadenin toplamını tutan günler (matrah ve
+   * KDV dökümden), `days` dökümsüz ya da tutmayan günlerin iade toplamı (motor her birini günün oranıyla ayrı böler; günün
+   * KDV dökümüyle aynı kural, dayVat). İadesiz ayda (kafe) alan yok
+   */
+  iade?: { count: number; total: number; known: { total: number; base: number; vat: number }; days: number[] };
+  /**
    * [from, to] içinde raporu olmayan günler. Yalnız ilk kasa raporundan (ya da AsilPOS gün sonundan) itibaren aranır:
    * raporlar başlamadan önceki ModPOS föy günleri eksik değildir (docs/arsiv/MODPOS-API.md › Ay rakamına yedek)
    */

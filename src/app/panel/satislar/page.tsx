@@ -14,11 +14,12 @@ import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
 import { ALL_BRANCHES, DEFAULT_BRANCH_ID, toplamaSubeleri } from "@/lib/branches";
+import { IADE_NET_KEY } from "@/lib/calc/engine";
 import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
 import { asilposListPart, manualOf } from "@/lib/cash-month";
 import { RECIPE_COST_NOTE } from "@/lib/constants";
 import { monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
-import { commonListText, dayRangeTR, asilposMonthNotes, asilposMonthStatus, type AsilposMonthNotes } from "@/lib/asilpos/sales";
+import { commonListText, dayRangeTR, asilposMonthNotes, asilposMonthStatus, type AsilposMonthNotes, type GelirGiderIadesi } from "@/lib/asilpos/sales";
 import { monthSource } from "@/lib/asilpos/switch";
 import { posFromOf, salesFroms, switchDayFor } from "@/lib/pos/tills";
 import { addDays, dayAblativeTR, todayTR } from "@/lib/reminders";
@@ -191,8 +192,10 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   // sayılırdı; denetim 13 Kasım HM-02). "Tümü"de birden çok kasa açıkken form çizilmez, şube sorulur (aşağıda); tek kasada
   // o kasanın
   // Bandın metinleri; "Tümü"de birden çok kasa kasa raporunu bekliyorsa şube şube
+  // Önceki gün iadeli ayda (PN05) bandın net cirosu Gelir-gider'in NET CİRO satırından (tek kaynak); iadesiz ayda okunmaz
+  const ggIade = asilpos?.iadeler ? gelirGiderIadesi(model, month) : undefined;
   // para-ağacı: AsilPOS ve eski kasa (ModPOS) denetim metinleri Türkiye şubelerinin; yabancı şubede AsilPOS gün kabulü P12
-  const notes = asilpos && switchDay ? asilposMonthNotes(asilpos, switchDay, (id) => branches.find((b) => b.id === id)?.name ?? id) : null;
+  const notes = asilpos && switchDay ? asilposMonthNotes(asilpos, switchDay, (id) => branches.find((b) => b.id === id)?.name ?? id, ggIade) : null;
   const formInfo = info?.byBranch ? info.byBranch[writeId] : info;
   // Birden çok kasanın toplamıyken form hangi şubeye yazdığını adıyla söyler; liste ↔ POS kutusu çıkmaz (liste bütün
   // şubelerin, POS cirosu yalnız yazılan şubenin olurdu)
@@ -572,6 +575,16 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
 }
 
 /**
+ * Gelir-gider'in ayın iadesine bakışı (PN05; Satışlar bandının net cirosu): iade düşüldüyse NET CİRO satırının sayısı ve
+ * düşülen iade, düşülmediyse (ciro kasadan gelmiyor) null
+ */
+function gelirGiderIadesi(model: Awaited<ReturnType<typeof loadModel>>, month: string): GelirGiderIadesi {
+  const pm = model.pnlMonth(month);
+  const net = pm.iade ? model.pnlValue(pm, IADE_NET_KEY).value : null;
+  return pm.iade && net !== null ? { net, total: pm.iade.total } : null;
+}
+
+/**
  * AsilPOS'a geçildiyse ayın kaynağı ve sorunları (src/lib/asilpos/sales.ts › asilposMonthNotes): geçiş ayında bilgi satırı
  * ve uyarılar (eksik günler, sayılmayan AsilPOS günleri, liste ↔ Z farkı); AsilPOS ayında bilgi eski kasa notunda (LegacyListNote), burada
  * yalnız uyarı (sayılmayan ModPOS listesi). Yalnız yönetici (sayfa requireAdmin)
@@ -585,7 +598,7 @@ function AsilposBand({ notes, source }: { notes: AsilposMonthNotes; source: "gec
   return (
     <div className="mb-4 space-y-2">
       {source === "gecis" ? <Notice tone="neutral" title={notes.info} /> : null}
-      {/* Önceki gün iadeleri (KP-17a, mağaza kasası): ciroya girmez, satışlar değişmez; net ciro ayrı satırda */}
+      {/* Önceki gün iadeleri (KP-17a, mağaza kasası): satışların cirosuna girmez; net ciro Gelir-gider'in NET CİRO satırından (PN05) */}
       {notes.iade ? <Notice tone="neutral" title={notes.iade} /> : null}
       {/* Her ay uyarısı ayrı kutu; ayın rakamını bozar, katlanmaz (veri) */}
       {notes.warnings.map((w) => (

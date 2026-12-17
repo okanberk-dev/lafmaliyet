@@ -200,7 +200,9 @@ export function monthSummary(model: Model, month: string, ctx: { base: string; n
         : service > 0
           ? `(${tl(pm.revenue)} − ${tl(service)} hizmet) ÷ ${kdvText(st.kdv)} + ${tl(service)} ÷ ${kdvText(st.kdvHizmet)}`
           : `${tl(pm.revenue)} ÷ ${kdvText(st.kdv)}`;
-      hesap.push(`KDV hariç ciro = ${pos} = ${tl(ciroNet)} (${mk.long}${pm.site ? `; laffogato.net online ${tl(pm.site.total)} ayrıca eklendi, toplam ${tl(total)}` : "; online satış yok"})`);
+      // Önceki gün iadeli ay (PN05; engine.ts posNet): iadenin matrahı KDV hariç cirodan düşülmüş; iadesiz ayda cümle bugünkü gibi
+      const iade = pm.iade ? ` − önceki gün iadeleri ${tl(pm.iade.total)} (KDV dahil, ${num(pm.iade.count)} belge; matrahı ${tl(pm.iade.base)})` : "";
+      hesap.push(`KDV hariç ciro = ${pos}${iade} = ${tl(ciroNet)} (${mk.long}${pm.site ? `; laffogato.net online ${tl(pm.site.total)} ayrıca eklendi, toplam ${tl(total)}` : "; online satış yok"})`);
     } else if (pm.site) {
       hesap.push(`laffogato.net online satışı ${tl(pm.site.total)} (KDV hariç); POS cirosu girilmediği için kâr hesaplanmadı`);
     }

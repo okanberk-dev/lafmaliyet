@@ -5,6 +5,7 @@ import { expensePlanSub, listDaysText, listShareFactor, type DashboardData, type
 import { money, monthLabel, num, numPossessive, pct, tl, type ParaBicimi } from "@/lib/format";
 import { monthKasa, salesMonthKasa, type MonthKasa } from "@/lib/asilpos/kasa";
 import { dayRangeTR } from "@/lib/asilpos/sales";
+import { kurus } from "@/lib/money";
 import { siteGross } from "@/lib/site-sales/calc";
 
 import { pnlRowLabel, sentenceCase } from "./gelir-gider/breakdowns";
@@ -56,12 +57,15 @@ const salesNetSub = (model: Model, d: DashboardData) =>
  * POS cirosunun KDV hariç hesabı (gelir-gider tablosuyla aynı, engine.ts posNet): hizmet payı varsa kendi oranıyla;
  * AsilPOS'un şubesinin ayında gün gün (AsilPOS günü kendi KDV dökümüyle, öteki günler günün oranıyla, ay günlerin toplamı)
  */
-const posNetSub = (model: Model, pm: { month: string; revenue: number | null; serviceRevenue: number }) => {
+const posNetSub = (model: Model, pm: { month: string; revenue: number | null; serviceRevenue: number; iade?: { total: number; base: number | null } }) => {
   const service = pm.serviceRevenue ? `, hizmet (karaoke) ÷ (1 + ${rate(model.settingsAt(pm.month).kdvHizmet)})` : "";
-  if (model.posNet(pm.month)?.byDay) return `POS cirosu ${tl(pm.revenue ?? 0)} gün gün: AsilPOS günü kendi KDV dökümüyle, öteki günler ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})${service}; ay günlerin toplamı`;
+  // Önceki gün iadeli ay (PN05): KDV hariç cirodan iadenin matrahı düşülür (KDV dahil tutarı değil; iadesiz ayda cümle
+  // bugünkü gibi). Türkiye'de matrah hep bilinir (oran Ayarlar'dan)
+  const iade = pm.iade && pm.iade.base !== null ? `; önceki gün iadelerinin matrahı ${tl(pm.iade.base)} düşüldü (iade ${tl(pm.iade.total)}, KDV dahil)` : "";
+  if (model.posNet(pm.month)?.byDay) return `POS cirosu ${tl(pm.revenue ?? 0)} gün gün: AsilPOS günü kendi KDV dökümüyle, öteki günler ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})${service}; ay günlerin toplamı${iade}`;
   return pm.serviceRevenue
-    ? `POS cirosu ${tl(pm.revenue ?? 0)}: hizmet (karaoke) ${tl(pm.serviceRevenue)} ÷ (1 + ${rate(model.settingsAt(pm.month).kdvHizmet)}), kalanı ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})`
-    : `POS cirosu ${tl(pm.revenue ?? 0)} ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})`;
+    ? `POS cirosu ${tl(pm.revenue ?? 0)}: hizmet (karaoke) ${tl(pm.serviceRevenue)} ÷ (1 + ${rate(model.settingsAt(pm.month).kdvHizmet)}), kalanı ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})${iade}`
+    : `POS cirosu ${tl(pm.revenue ?? 0)} ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})${iade}`;
 };
 /** Önce en büyük gider (eksi tutarlar) / önce en büyük tutar */
 const costFirst = (rows: BreakdownRow[]) => [...rows].sort((a, b) => a.amount - b.amount);
@@ -463,8 +467,12 @@ export function posRevenueBreakdown(model: Model, d: DashboardData): CardBreakdo
               {
                 key: "kdv",
                 label: `KDV (${pm.serviceRevenue ? `${rate(model.settingsAt(d.month).kdv)} ve ${rate(model.settingsAt(d.month).kdvHizmet)}` : rate(model.settingsAt(d.month).kdv)})`,
-                amount: pos - net,
+                // Önceki gün iadeli ayda (PN05) KDV hariç ciro ve KDV iade düşülmüş: POS cirosu (Z) = net + KDV + iade
+                amount: pm.iade ? kurus(pos - net - pm.iade.total) : pos - net,
               },
+              ...(pm.iade
+                ? [{ key: "iade", label: "Önceki gün iadeleri", sub: `${num(pm.iade.count)} iade belgesi, KDV dahil; net ciro ${tl(kurus(pos - pm.iade.total))} (POS cirosu − iade)`, amount: pm.iade.total }]
+                : []),
             ],
           },
           ...onlineGroups(model, d.month),

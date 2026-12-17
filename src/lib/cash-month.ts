@@ -23,7 +23,7 @@ import { MONTH_NAMES } from "./constants";
 import type { ParaBicimi } from "./format";
 import { posFromOf, type PosFroms } from "./pos/tills";
 import { addDays, dayAblativeTR, dayLocativeTR, monthEnd } from "./reminders";
-import { kurus } from "./money";
+import { kurus, sumKurus, toKurus } from "./money";
 
 /** Ay bilgisine giden alanlar (kasa raporundan bunlar okunur) */
 export interface TillRow {
@@ -62,6 +62,12 @@ export interface TillRow {
    * raporunun satırına da koyar). Gün KDV'si bundan (tillMonths dayVat; engine.ts posNet), yoksa günün oranıyla
    */
   vat?: readonly { rate: number; base: number; vat: number }[] | null;
+  /**
+   * Günün önceki gün iadeleri (PN05; mağaza kasası, gövdenin `iadeler`'i; src/server/data/cash-reports.ts asilposTillRows):
+   * belge sayısı, toplam (KDV dahil) ve oran başına döküm. Satır alanlarının (zTotal, card…) hiçbirine girmez: Z satışın
+   * cirosudur. Ayın iadesi bundan (ayIadesiOf); yalnız iadesi olan günde var
+   */
+  iade?: { count: number; total: number; vat: readonly { rate: number; base: number; vat: number }[] } | null;
 }
 
 /**
@@ -83,6 +89,35 @@ export function dayVatOf(rows: readonly TillRow[]): NonNullable<TillMonth["dayVa
     } else days.push(rev);
   }
   return { known: { days: known.days, revenue: kurus(known.revenue), base: kurus(known.base), vat: kurus(known.vat) }, days };
+}
+
+/**
+ * Ayın önceki gün iadeleri (PN05; hesap sözleşmesi §5: net ciro = Z − iade): satırların `iade`'sinin toplamı. Kural günün
+ * KDV dökümüyle (dayVatOf) aynı: iadenin dökümü (oran başına matrah ve KDV) iadenin toplamını ±0,01 (1 kuruş) tutuyorsa matrah ve KDV
+ * oradan (`known`), tutmuyorsa ya da döküm boşsa iadenin toplamı `days`'e (motor her günü günün oranıyla ayrı böler).
+ * Sayısı ya da toplamı sıfır olan blok sayılmaz (src/lib/asilpos/iadeler.ts iadeVar ile aynı koşul). İadesi olan satır
+ * yoksa null: ay bilgisine alan eklenmez, iadesiz ay bugünkü gibi
+ */
+export function ayIadesiOf(rows: readonly TillRow[]): NonNullable<TillMonth["iade"]> | null {
+  let count = 0;
+  const totals: number[] = [];
+  const known = { total: 0, base: 0, vat: 0 };
+  const days: number[] = [];
+  for (const r of rows) {
+    const b = r.iade;
+    if (!b || !(b.count > 0) || !(b.total > 0)) continue;
+    count += b.count;
+    totals.push(b.total);
+    // Döküm toplamı iadeyi ±0,01 tutuyor mu: tamsayı kuruşta (|fark| ≤ 1 kuruş; kayan nokta artığı sınırı kaydırmaz).
+    // dayVatOf'un ±0,01'iyle aynı eşik (orada kayan noktayla yazılı, Türkiye'nin günleri değişmesin diye dokunulmadı)
+    if (b.vat.length && Math.abs(toKurus(sumKurus(b.vat.flatMap((x) => [x.base, x.vat]))) - toKurus(b.total)) <= 1) {
+      known.total += b.total;
+      known.base += b.vat.reduce((a, x) => a + x.base, 0);
+      known.vat += b.vat.reduce((a, x) => a + x.vat, 0);
+    } else days.push(b.total);
+  }
+  if (!count) return null;
+  return { count, total: sumKurus(totals), known: { total: kurus(known.total), base: kurus(known.base), vat: kurus(known.vat) }, days };
 }
 
 /**
@@ -307,6 +342,8 @@ export function tillMonths(
     const share = (v: number) => (posRevenue > 0 ? Math.min(1, Math.round((v / posRevenue) * 10_000) / 10_000) : null);
     // AsilPOS'un şubesinin günleri: KDV gün gün (dayVatOf); öteki şubelerin satırları ay toplamıyla
     const asilposRows = branched ? list.filter((r) => tillSet.has(r.branchId!)) : [];
+    // Önceki gün iadeleri (PN05): Z'si bu aya giren günlerin (rapor ya da yedek satır; öncelik ayıklamasından sonra) iadesi
+    const iade = ayIadesiOf(list);
     return {
       month,
       from,
@@ -334,6 +371,7 @@ export function tillMonths(
       lastDate,
       ...(fromAsilpos.length ? { asilpos: fromAsilpos } : {}),
       ...(fromModpos.length ? { modpos: fromModpos } : {}),
+      ...(iade ? { iade } : {}),
     };
   });
 }

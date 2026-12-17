@@ -79,13 +79,17 @@ export function yabanciGunlukDokumu(d: Pick<DashboardData, "month" | "info" | "m
 }
 
 /**
- * Net satış (KDV hariç; P11): ayın POS cirosu − KDV. KDV günün kasa dökümünden (matrah), dökümü olmayan ya da cirosunu
+ * Net satış (KDV hariç; P11): ayın POS cirosu − KDV (iadeli ayda POS cirosu − önceki gün iadeleri − KDV; PN05). KDV günün kasa dökümünden (matrah), dökümü olmayan ya da cirosunu
  * tutmayan günde ülkenin standart oranıyla; ay günlerin toplamı (engine.ts posNet › yabanciPosNet). Ay bilgisiyle girilen
- * ciroda ayın tamamı oranla bir kez. Bilgi satırları kaç günün dökümden, kaç günün oranla bulunduğunu söyler
+ * ciroda ayın tamamı oranla bir kez. Bilgi satırları kaç günün dökümden, kaç günün oranla bulunduğunu söyler.
+ *
+ * Önceki gün iadeleri (PN05): iadeli ayda POS cirosu (Z, satışın cirosu) ile KDV arasında iade ayrı satırdır (KDV dahil,
+ * eksi); KDV satırı iadenin KDV'si düşülmüş KDV'dir (posNet). Satırlar net satışı tutar: Z − iade − KDV = KDV hariç ciro.
+ * İadesiz ayda döküm bugünkü gibi
  */
 export function yabanciNetSatisDokumu(
   d: Pick<DashboardData, "month">,
-  pos: { net: number; vat: number; ulke?: UlkeKdvDokumu } | null,
+  pos: { net: number; vat: number; ulke?: UlkeKdvDokumu; iade?: { count: number; total: number } } | null,
   revenue: number | null,
   para: ParaBicimi,
 ): CardBreakdown {
@@ -121,6 +125,7 @@ export function yabanciNetSatisDokumu(
               key: "hesap",
               rows: [
                 { key: "pos", label: "POS cirosu (KDV dahil)", amount: revenue, href: satisHref(d.month) },
+                ...(pos.iade ? [{ key: "iade", label: "Önceki gün iadeleri", sub: `${num(pos.iade.count)} iade belgesi, KDV dahil; iadenin yapıldığı ayda düşülür`, amount: -pos.iade.total }] : []),
                 { key: "kdv", label: !u ? "KDV" : u.dokum.gun ? `KDV (kasanın dökümü ve ${oran})` : `KDV (${oran})`, amount: -pos.vat },
               ],
             },

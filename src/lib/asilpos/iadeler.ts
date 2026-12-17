@@ -1,5 +1,7 @@
 import { dateTR, type ParaBicimi } from "@/lib/format";
 
+import type { TillRow } from "../cash-month";
+
 import { posDaySchema, type PosIadeler } from "./day";
 import { kurus } from "../money";
 
@@ -17,6 +19,19 @@ import { kurus } from "../money";
 export function iadelerOf(raw: unknown): PosIadeler | null {
   if (raw === null || raw === undefined) return null;
   return posDaySchema.shape.iadeler.parse(raw) ?? null;
+}
+
+/**
+ * Saklı `iadeler` sütunundan ay bilgisinin iade alanı (PN05; TillRow.iade; src/server/data/cash-reports.ts
+ * asilposTillRows): sayı, toplam ve oran başına döküm. Sütun belge listesi çıkarılmış okunur; gövdenin şeması (iadelerOf) boş listeyi "kesilmiş liste" sayar ve öteki
+ * denklemleri (Σ yol = toplam, nakit) yine denetler. Okunamayan işaret ({ okunamadi }), bozuk ya da sayılmayan (sıfır) blok
+ * alan vermez: o günün iadesi düşülmez (gün sonu e-postası ve otomatik rapor okunamayan bloğu zaten söyler)
+ */
+export function iadeAlani(raw: unknown): Pick<TillRow, "iade"> {
+  if (!raw || typeof raw !== "object" || "okunamadi" in raw) return {};
+  const b = iadelerOf({ ...raw, docs: [] });
+  if (!iadeVar(b)) return {};
+  return { iade: { count: b.count, total: b.total, vat: b.vat.map((v) => ({ rate: v.rate, base: v.base, vat: v.vat })) } };
 }
 
 /**

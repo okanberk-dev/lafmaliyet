@@ -457,6 +457,60 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     ve para birimi şubenin profilinden.
   - **Testler:** `tests/gun-ayrinti-vergi-kodu.test.ts`, `tests/kenya-gosterim-db.test.ts` (Tuzla, Marina ve "Tümü"
     beklentileriyle).
+- **Önceki gün iadeleri (PN05; KP-17'nin ciro ve KDV adımı).** Mağaza kasasının önceki günlerin fişinden yaptığı iade
+  (gövdenin `iadeler` bloğu, [ASILPOS.md › Önceki gün iadeleri](ASILPOS.md#önceki-gün-iadeleri-iadeler-kp-17-12-aralık-2026))
+  Gelir-gider'de ve Genel bakış'ta cirodan ve KDV'den düşülür. Kural ülkeden bağımsızdır; göç yok, para dönüşümü yok.
+  - **Hangi ay:** iadenin yapıldığı günün ayı. Gerekçe: hesap sözleşmesi §5 (iki depoda SHA'lı, değişmedi) iadeyi
+    iadenin yapıldığı günün gövdesine koyar ve "asıl günün cirosu ve gövdesi değişmez" der; kapanmış bir ayın Z'si ve
+    beyanı sonradan değişmez. Satışlar'ın bandı ve muhasebe paketinin iade sekmesi de iadeyi o günün ayında sayar.
+  - **Hangi günler:** Z'si ayın cirosuna giren günler (kasa raporu ya da AsilPOS'un yedek satırı; `tillRows`). Raporu
+    olan günde iade AsilPOS gününden raporun satırına geçer (KDV dökümü gibi): rapor Z'yi düzeltse de iade o günündür ve
+    bir kez sayılır. Okunamayan blok (`{ okunamadi }`) sayılmaz (gün sonu e-postası ve otomatik rapor bunu zaten söyler).
+    Okuma belge listesi olmadan yapılır (`iadeler - 'docs'`; liste günde 2000 belgeye dek uzar ve model her yüklemede
+    bütün geçmişi okur), blok yine gövdenin şemasıyla (`iadelerOf`) denetlenir.
+  - **Ay bilgisi:** `TillMonth.iade` (`ayIadesiOf`, `src/lib/cash-month.ts`): belge sayısı, toplam, dökümü tutan günlerin
+    matrahı ve KDV'si (`known`) ve dökümsüz günlerin toplamı (`days`). Günün KDV dökümüyle (`dayVatOf`) aynı kural: döküm
+    iadenin toplamını ±0,01 tutuyorsa matrah ve KDV dökümden; tutmuyorsa ya da boşsa gün ayrı, günün oranıyla bölünür.
+    `posRevenue` (AYLIK CİRO, Satışlar'ın ay bilgisi) değişmez: satışın cirosudur. İadesiz ayda alan hiç yok.
+  - **Motor:** `iadeOf` (`src/lib/calc/engine.ts`) yalnız ciro kasadan geliyorsa iade verir; ay bilgisinin cirosu elle
+    yazıldıysa iade düşülmez (elle yazılan her zaman geçerlidir ve iadeyi içerip içermediği bilinmez). Dökümsüz günün
+    oranı satış gününün dökümsüz oranıyla aynıdır: Türkiye'de Ayarlar'ın satış KDV'si, yabancı şubede ülkenin oranı;
+    ülkenin oranı bilinmiyorsa matrah yok (KDV hariç ciro zaten yok). `posNet` iadeli ayda net = kuruş(satışın neti −
+    iadenin matrahı), KDV = kuruş(Z − iade − net): iki sayının toplamı net ciroyu tutar. Ülke dökümü (`ulke`) satışın
+    günlerini anlatır, değişmez. KDV hariç ciroyu okuyan her yer bunu alır: Gelir-gider'in "AYLIK CİRO (KDV hariç)"'i,
+    kâr, oranlar, yıl kartları, şube karşılaştırma ve Vergi'nin satış KDV'si (`src/server/data/vergi.ts` `posNet().vat`).
+    Yuvarlama `money.ts`'in `kurus`'uyla; iadeli ay ancak hesap kuralı sürümü 2'de olabilir (blok 12 Aralık 2026'da geldi,
+    kapanmış ayda iade yok), sürüm kapısı gerekmedi.
+  - **Gelir-gider:** AYLIK CİRO (KDV dahil – POS) Z olarak kalır; gösterilen aylardan biri iadeliyse altında "NET CİRO
+    (KDV dahil – önceki gün iadeleri düşülmüş)" satırı (`IADE_NET_KEY`; hücrenin notu Z, iade, belge sayısı ve net; yabancı
+    şubede tutarlar para işaretsiz, motor şubenin para birimini bilmez). Ayrı satır seçildi, AYLIK CİRO'nun kendisi
+    değiştirilmedi: o hücre Satışlar'ın ay bilgisidir, elle yazılır ve kasaya döner; net yazılsaydı iki sayfa ayrışırdı.
+    Yabancı şubenin tablosunda aynı satır ("Net ciro (KDV dahil – önceki gün iadeleri düşülmüş)") ciro satırının altında.
+  - **Genel bakış:** Türkiye'de POS cirosu kartı Z'dir; dökümü KDV hariç ciro + KDV + önceki gün iadeleri (satırların
+    toplamı POS cirosu), iadenin alt yazısında net ciro; kâr Gelir-gider'in kârıdır (iade düşülmüş). Yabancı şubede net
+    satış kartı iade düşülmüş, alt yazısı net ciro (KDV dahil); dökümü POS cirosu − iade − KDV. Not cümlesi (`IADE_CIRO_NOTU`)
+    yalnız iadeli ayda (Genel bakış) ya da yılda (Gelir-gider).
+  - **Türkiye (sahibin 16 Aralık yetkisiyle seçilen öneri):** blok yalnız mağaza kasasından gelir (kasada profil
+    `perakende` ve `iade` özelliği; panel ev ve yaşam perakende şubesinde onu açık gönderir). Türkiye'de de mağaza şubesi
+    açılabildiği için kural Türkiye'nin iadeli ayında da işler: AYLIK CİRO aynı, KDV hariç ciro, kâr ve Vergi'nin satış
+    KDV'si iade düşülmüş. Ülkeye göre ayırmak net ciro sözleşmesini (§5) iki türlü uygulamak olurdu. Kafede (Tuzla, Marina)
+    blok hiç gelmez: iadesiz ayın her çıktısı bayt bayt aynı (para altınları ve `iade-kafe-sabit` testleri değişmedi).
+  - **"Tümü":** iade şube şube çözülür, yalnız cirosu kasadan gelen şubelerinki toplanır ("Tümü" = Σ şube; şube
+    görünümü ve Vergi aynı iadeyi görür). Bir şube cirosunu elle yazınca birleşik ayın kaynağı "manual" olur, birleşik
+    kasa ayı da Z'si toplama girmeyen (ay ortasında başlayan) şubenin iadesini taşır: ikisine bakılmaz.
+  - **Satışlar bandı ve öteki metinler:** bant iadenin satışların cirosuna girmediğini ve Gelir-gider'de bu ayın
+    cirosundan düşüldüğünü söyler; net ciro sayısı Gelir-gider'in NET CİRO satırından gelir (tek kaynak; ciro kasadan
+    gelmiyorsa sayı yok, "Gelir-gider'de düşülmez" der). Muhasebe paketinin iade notu ve Kasa'nın iade kartı aynı sözle.
+    Kasa raporu metni (kasanın metniyle bayt bayt aynı) günün Z'si için "ciroya girmez" demeye devam eder.
+  - **Ay sonu tahmini:** kod değişmedi. Tahminin q oranı (KDV hariç ÷ KDV dahil kasa cirosu, `ay-sonu.ts`) iadeli ayda
+    iadenin matrahı kadar düşer: KDV hariç ciro iade düşülmüş, KDV dahil kasa cirosu Z; kalan günlerin KDV hariç
+    tahmini de o oranla, yani bu ayın iade payı kalan günlere de yansır.
+  - **Değişmeyenler:** Satışlar'ın satırları, muhasebe paketinin iade sekmesi ve Kasa Z sayfası,
+    satış listesine dayanan Genel bakış rakamları (ürün satışları, brüt kâr: iade ürüne bağlanmaz), günlük ortalama ciro
+    (satış), banka POS komisyonu ve kartlı oran (PN06 ayrı).
+  - **Testler:** `tests/iade-ciro.test.ts` (ay bilgisi, yabancı ve Türkiye yolu, elle ciro, oranı bilinmeyen ülke, iki
+    dökümün toplamı) ve `tests/iade-ciro-db.test.ts` (sunucu çizimi: Nairobi'nin iadeli günü, elle hesaplanan sayılar,
+    Tuzla ve "Tümü" bayt bayt aynı; Marina'nın iadesi modelde).
 - **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
   "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
 - **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)

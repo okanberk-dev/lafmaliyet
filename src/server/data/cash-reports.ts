@@ -17,6 +17,7 @@ import {
 } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
 import { posZSchema } from "@/lib/asilpos/day";
+import { iadeAlani } from "@/lib/asilpos/iadeler";
 import { blindReport, staffBlindDay } from "@/lib/asilpos/kor-kasa";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
@@ -407,6 +408,10 @@ export async function tillRows(db: Db | Tx = getDb()): Promise<TillRow[]> {
   // cash-month.ts dayVatOf denetler), raporu elle değişmiş günde oranla
   const vatOf = new Map(asilpos.filter((r) => r.vat?.length).map((r) => [tillKey(r), r.vat]));
   if (vatOf.size) for (const r of reports) if (vatOf.has(tillKey(r))) r.vat = vatOf.get(tillKey(r));
+  // Önceki gün iadeleri (PN05) de: raporu olan günün iadesi AsilPOS gününden (rapor Z'yi düzeltse de iade o günündür; hesap
+  // sözleşmesi §5). Rapor kazanınca yedek satır düşer, iadesi rapora geçer: Z'si sayılan günün iadesi bir kez sayılır
+  const iadeOf = new Map(asilpos.filter((r) => r.iade).map((r) => [tillKey(r), r.iade]));
+  if (iadeOf.size) for (const r of reports) if (iadeOf.has(tillKey(r))) r.iade = iadeOf.get(tillKey(r));
   // Öncelik ve kesintisiz kısım şube içinde (tillKey; docs/arsiv/MODPOS-API.md › Şubeler): "Tümü"de Tuzla'nın raporu Marina'nın
   // aynı günkü föyünü düşürmez, Marina'nın föyleri Marina'nın ilk raporuna göre sayılır
   const have = new Set(reports.map(tillKey));
@@ -442,7 +447,14 @@ export async function asilposTillRows(db: Db | Tx = getDb(), from?: string, to?:
   if (!tills.length) return [];
   const perTill = or(...tills.map(([id, sd]) => and(eq(s.posDayReports.branchId, id), gte(s.posDayReports.date, from !== undefined && from > sd ? from : sd))));
   const rows = await db
-    .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, z: s.posDayReports.z })
+    .select({
+      date: s.posDayReports.date,
+      branchId: s.posDayReports.branchId,
+      z: s.posDayReports.z,
+      // Önceki gün iadeleri (PN05): belge listesi okunmaz (ay bilgisine sayı, toplam ve KDV dökümü yeter; liste günde 2000
+      // belgeye dek uzar ve bu okuma her model yüklemesinde bütün geçmişi okur). Blok aşağıda gövdenin şemasıyla okunur
+      iadeler: sql<unknown>`${s.posDayReports.iadeler} - 'docs'`,
+    })
     .from(s.posDayReports)
     .where(and(perTill, to !== undefined ? lte(s.posDayReports.date, to) : undefined, await currentParaBranchWhere(s.posDayReports.branchId)))
     .orderBy(asc(s.posDayReports.date), asc(s.posDayReports.branchId));
@@ -464,10 +476,13 @@ export async function asilposTillRows(db: Db | Tx = getDb(), from?: string, to?:
         source: "asilpos" as const,
         // Faz 2: günün KDV dökümü (yoksa günün oranıyla; engine.ts posNet)
         ...(d.vat?.length ? { vat: d.vat } : {}),
+        // Önceki gün iadeleri (PN05): yalnız iadesi olan günde (kafede ve iadesiz günde alan yok)
+        ...iadeAlani(r.iadeler),
       },
     ];
   });
 }
+
 
 /** Föy aralığının uçları (açık uçlu okuma; günler "YYYY-MM-DD" metin olarak karşılaştırılır) */
 const MODPOS_FIRST_DAY = "2000-01-01";

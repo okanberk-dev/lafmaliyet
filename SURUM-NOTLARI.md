@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.94.5 (17 Aralık 2026)
+
+- Mağaza kasasında önceki günlerin fişinden yapılan iadeler artık Gelir-gider'de, Genel bakış'ta ve Vergi'de, iadenin yapıldığı ayda cirodan ve KDV'den düşülüyor; satış cirosu aynı kalıyor, iadeli ayda net ciro ayrı satırda görünüyor. Kafe şubelerinde hiçbir şey değişmedi.
+
 ## 0.94.4 (17 Aralık 2026)
 
 - Kenya şubesinin gün ayrıntısında ve gün sonu e-postasında aynı orandaki KDV satırları vergi koduyla ayrılıyor ("KDV C %0" gibi); Şube ayarları'nda fatura ve muhasebe bağlantısının bağlı olmadığını, isteğe bağlı olduğunu söyleyen bir bilgi kartı var. Türkiye şubelerinde hiçbir şey değişmedi.

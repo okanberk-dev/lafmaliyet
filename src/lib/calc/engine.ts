@@ -1049,6 +1049,27 @@ export interface UlkeKdvDokumu {
   oranla: { gun: number; ciro: number; matrah: number };
 }
 
+/**
+ * Ayın önceki gün iadeleri (PN05; hesap sözleşmesi §5, docs/PARA-BICIMI.md › Önceki gün iadeleri): mağaza kasasının önceki
+ * günlerin fişinden yaptığı iadeler, iadenin yapıldığı ayda. Yalnız ciro kasadan geliyorken (ay bilgisinin cirosu elle
+ * yazılmışsa iade düşülmez: elle yazılan geçerlidir). `total` KDV dahil; `base` matrahı: dökümü tutan günler dökümden,
+ * öteki günler günün oranıyla (yabancı şubede ülkenin oranı, Türkiye'de Ayarlar'ın satış KDV'si) ayrı ayrı kuruşa;
+ * `vat` = total − base. Yabancı şubede ülkenin oranı bilinmiyor ve dökümsüz iade günü varsa `base` ve `vat` null (KDV
+ * hariç ciro zaten hesaplanmaz)
+ */
+export interface AyIadesi {
+  count: number;
+  total: number;
+  base: number | null;
+  vat: number | null;
+}
+
+/**
+ * Gelir-gider'in iadeli ayda AYLIK CİRO'nun altındaki satırı: net ciro (KDV dahil) = AYLIK CİRO − önceki gün iadeleri
+ * (PN05). Satır yalnız gösterilen aylardan biri iadeliyse vardır: iadesiz yılın tablosu bugünkü gibi
+ */
+export const IADE_NET_KEY = "revenue:iade";
+
 export interface PnlMonthCalc {
   month: string;
   info: Month | undefined;
@@ -1094,8 +1115,13 @@ export interface PnlMonthCalc {
    * sınırlı. revenueNet'te hizmet KDV oranıyla, kalanı satış KDV oranıyla ayrılır; satış listesi yoksa 0.
    */
   serviceRevenue: number;
-  /** ModPOS cirosu, KDV hariç */
+  /** ModPOS cirosu, KDV hariç (iadeli ayda önceki gün iadesinin matrahı düşülmüş; PN05) */
   revenueNet: number | null;
+  /**
+   * Ayın önceki gün iadeleri (PN05; posNet'in `iade`'si): yalnız iadeli ve cirosu kasadan gelen ayda. `revenue` satışın
+   * cirosudur (Z, iadeden önce), net ciro (KDV dahil) = revenue − iade.total. İadesiz ayda alan yok
+   */
+  iade?: AyIadesi;
   /** laffogato.net'in online satışı (KDV hariç); ay hiç çekilmediyse null (0 değil) */
   site: SiteMonthRevenue | null;
   /** Kârın ve oranların cirosu: ModPOS (KDV hariç) + online; ikisi de yoksa null */
@@ -3032,9 +3058,52 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    * ayrılmaz. Ciro yoksa null.
    *
    * Yabancı para birimli şubede (P11, `ds.yabanciKdv`) oran Ayarlar'dan değil şubenin ülkesinden: yabanciPosNet. Türkiye'nin
-   * yolu (aşağıdaki) ona hiç girmez
+   * yolu (aşağıdaki) ona hiç girmez.
+   *
+   * Önceki gün iadeleri (PN05): iadeli ayda KDV hariç ciro ve KDV iadenin matrahı ve KDV'si kadar düşer (`iade`; iadeOf).
+   * Satışın günleri ve ülke dökümü (`ulke`) değişmez: iade ayrı belgedir, asıl günün Z'si ve dökümü olduğu gibi kalır
+   * (hesap sözleşmesi §5). İadesiz ayda sonuç satisPosNet'in kendisidir (aynı nesne)
    */
-  function posNet(month: string): { net: number; vat: number; byDay: boolean; ulke?: UlkeKdvDokumu } | null {
+  function posNet(month: string): { net: number; vat: number; byDay: boolean; ulke?: UlkeKdvDokumu; iade?: AyIadesi } | null {
+    const z = satisPosNet(month);
+    const iade = z ? iadeOf(month) : null;
+    if (!z || !iade || iade.base === null || iade.vat === null) return z;
+    // Net ciro = Z − iade (hesap sözleşmesi §5): matrah iadenin matrahı kadar, KDV iadenin KDV'si kadar düşer. İki sayı
+    // kuruşa yuvarlanır ve toplamları net ciroyu tutar (net + KDV = Z − iade)
+    const net = kurus(z.net - iade.base);
+    return { ...z, net, vat: kurus(monthInfo.get(month)!.posRevenue! - iade.total - net), iade };
+  }
+
+  /**
+   * Ayın önceki gün iadeleri (PN05; ay bilgisinin `kasa.till.iade`'si, src/lib/cash-month.ts ayIadesiOf). Şube şube: yalnız
+   * cirosu kasadan gelen şubenin iadesi sayılır (Z'si sayılan günlerin iadesi o cironun yanındadır). Ciro elle yazıldıysa iade
+   * düşülmez: elle yazılan her zaman geçerlidir ve iadeyi içerip içermediği bilinmez. Kasa raporları ay ortasında başlayıp
+   * toplamı uygulanmayan şubenin (kasaValues `sums`) cirosu boştur, iadesi de sayılmaz. "Tümü"de (ay bilgisinin `byBranch`'i)
+   * birleşik ayın kaynağı bir şube elle yazınca "manual" olur ve birleşik kasa ayı cirosu sayılmayan şubenin iadesini de
+   * taşır: ikisine de bakılmaz, şubelerin kendi ayları toplanır ("Tümü" = Σ şube, şube görünümüyle aynı iade).
+   *
+   * İadenin ayı iadenin yapıldığı gündür (gövde o günündür; asıl satışın ayı ve beyanı değişmez). Matrah: dökümü tutan
+   * günler dökümden, öteki günler günün oranıyla ayrı ayrı kuruşa (Türkiye'de Ayarlar'ın satış KDV'si: dökümsüz satış
+   * gününün oranı; yabancı şubede ülkenin oranı, posNet'in dökümsüz günüyle aynı). Ülkenin oranı bilinmiyorsa ve dökümsüz
+   * iade varsa matrah yok (null)
+   */
+  function iadeOf(month: string): AyIadesi | null {
+    const info = monthInfo.get(month);
+    if (!info || info.posRevenue === null) return null;
+    const subeler = info.byBranch ? Object.values(info.byBranch) : [info];
+    const list = subeler.flatMap((m) => (m.sources?.posRevenue === "kasa" && m.posRevenue !== null && m.kasa?.till.iade ? [m.kasa.till.iade] : []));
+    if (!list.length) return null;
+    const count = list.reduce((a, t) => a + t.count, 0);
+    const total = sumKurus(list.map((t) => t.total));
+    const days = list.flatMap((t) => t.days);
+    const oran = ds.yabanciKdv ? ds.yabanciKdv.oran : stOf(month).kdv;
+    if (oran === null && days.length) return { count, total, base: null, vat: null };
+    const base = sumKurus([...list.map((t) => t.known.base), ...days.map((d) => kurus(d / (1 + (oran ?? 0))))]);
+    return { count, total, base, vat: kurus(total - base) };
+  }
+
+  /** Satışın (Z'nin) KDV hariç tutarı ve KDV'si, iadeden önce (posNet'in gövdesi; yukarıdaki açıklama) */
+  function satisPosNet(month: string): { net: number; vat: number; byDay: boolean; ulke?: UlkeKdvDokumu } | null {
     const info = monthInfo.get(month);
     const revenue = info?.posRevenue ?? null;
     if (revenue === null) return null;
@@ -3477,7 +3546,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // hizmet KDV oranıyla ayrılır (ay cirosundan büyük olamaz); satış listesi yüklenmemiş ayda bütün ciro satış KDV'siyle.
     // AsilPOS'un şubesinin günleri gün gün (posNet): AsilPOS gününün KDV'si kendi dökümünden, ay günlerin toplamı
     const serviceRevenue = revenue === null ? 0 : Math.min(Math.max(revenue, 0), monthSales(month).serviceRevenue);
-    const revenueNet = posNet(month)?.net ?? null;
+    const posAy = posNet(month);
+    const revenueNet = posAy?.net ?? null;
+    // Önceki gün iadeleri (PN05): KDV hariç ciroda zaten düşülmüş (posNet); ay hesabına bilgi olarak, yalnız iadeli ayda
+    const iade = posAy?.iade ?? iadeOf(month);
     // Online satış: ModPOS cirosuna dokunmadan ayrı gelir satırları (KDV hariç); çekilmemiş ayda hücre yok (boş)
     const siteRaw = siteRevenueOf(month);
     // Sürüm 2: online gelir satırları kuruş, toplamı tamsayı kuruşta (online ara hesabı siteRevenueOf'tan, ham)
@@ -3513,6 +3585,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       revenue,
       serviceRevenue,
       revenueNet,
+      ...(iade ? { iade } : {}),
       site,
       revenueTotalNet,
       profit: tek ? sumKurus([revenueTotalNet ?? 0, -expenses]) : (revenueTotalNet ?? 0) - expenses,
@@ -3707,12 +3780,23 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       editable: !ds.monthTotalsLocked,
       hint: `Patron > Raporlar > Ciro (indirimler düşülmüş, ödenmezler hariç). Satışlar sayfasındaki ay bilgisiyle aynıdır. Boşsa kasa raporlarının Z toplamı kullanılır.${ds.monthTotalsLocked ? ` ${ds.monthLockText ?? MONTH_TOTALS_LOCKED_TEXT}` : ""}`,
     });
+    // Önceki gün iadeleri (PN05): yalnız gösterilen aylardan biri iadeliyse satır ve cümle; iadesiz yılın tablosu bugünkü gibi
+    const iadeli = monthsCalc.some((pm) => pm.iade);
+    if (iadeli) {
+      sonuc({
+        key: IADE_NET_KEY,
+        label: "NET CİRO (KDV dahil – önceki gün iadeleri düşülmüş)",
+        kind: "total",
+        editable: false,
+        hint: "AYLIK CİRO − mağaza kasasının önceki günlerin fişinden yaptığı iadeler (KDV dahil). İade yapıldığı günün ayında düşülür; satışın günü ve Z'si değişmez. AYLIK CİRO satışların cirosudur (Satışlar'ın ay bilgisi). Ciro elle yazıldıysa iade düşülmez.",
+      });
+    }
     sonuc({
       key: "revenueNet",
       label: "AYLIK CİRO (KDV hariç)",
       kind: "total",
       editable: false,
-      hint: `AYLIK CİRO'dan ${ratesOf("kdv")} KDV düşülür; Satışlar'da HİZMET işaretli satırların (karaoke odası) cirosu ${ratesOf("kdvHizmet")} ile ayrılır (Ayarlar › Oranlar). Ciro kasa raporlarından geliyorsa AsilPOS'un şubesinin günleri gün gün: AsilPOS gününün KDV'si kendi dökümünden, öteki günler günün oranıyla; ay günlerin toplamı.`,
+      hint: `AYLIK CİRO'dan ${ratesOf("kdv")} KDV düşülür; Satışlar'da HİZMET işaretli satırların (karaoke odası) cirosu ${ratesOf("kdvHizmet")} ile ayrılır (Ayarlar › Oranlar). Ciro kasa raporlarından geliyorsa AsilPOS'un şubesinin günleri gün gün: AsilPOS gününün KDV'si kendi dökümünden, öteki günler günün oranıyla; ay günlerin toplamı.${iadeli ? " Önceki gün iadelerinin matrahı düşülmüştür (iadenin KDV dökümünden; dökümü olmayan gün günün oranıyla)." : ""}`,
     });
     // laffogato.net online satışları: yalnız bu aylardan en az biri siteden çekildiyse (çekilmemiş ay boş kalır, 0 değil)
     if (months.some((m) => siteByMonth.has(m))) {
@@ -3769,6 +3853,16 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       }
       case "revenueNet":
         return v(pm.revenueNet);
+      case IADE_NET_KEY: {
+        // Net ciro (KDV dahil) = AYLIK CİRO − önceki gün iadeleri (PN05); iadesiz ayda AYLIK CİRO'nun kendisi
+        if (pm.revenue === null) return v(null);
+        if (!pm.iade) return v(pm.revenue);
+        const net = kurus(pm.revenue - pm.iade.total);
+        // Motor şubenin para birimini bilmez: yabancı şubede (ds.yabanciKdv) tutar para işaretsiz yazılır (lira işareti
+        // şilinin yanında yanlış olurdu; bu hücreyi yabancı tablonun kendisi değil, ham çıktı okur)
+        const yaz = (x: number) => (ds.yabanciKdv ? num(x, Number.isInteger(x) ? 0 : 2) : money(x));
+        return { ...v(net), info: `AYLIK CİRO ${yaz(pm.revenue)} − önceki gün iadeleri ${yaz(pm.iade.total)} (${pm.iade.count} iade belgesi) = ${yaz(net)}` };
+      }
       case "revenue:total":
         return v(pm.revenueTotalNet);
       case "profit":

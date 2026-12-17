@@ -5,6 +5,8 @@
  * P10b) Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme'yi aynı kuralla açar: notları `yabanciKayitNotu`,
  * eylemlerin ret metinleri aşağıda. Para dönüşümü YOK: lira şilin diye gösterilmez, toplanmaz.
  *
+ * - Önceki gün iadeleri (PN05; docs/PARA-BICIMI.md › Önceki gün iadeleri): iadeli ayda KDV hariç ciro, KDV ve kâr iade
+ *   düşülmüş (motorun posNet'i); POS cirosu (Z) değişmez, net ciro (Z − iade) ayrı satır. Kural Türkiye'dekiyle aynı.
  * - KDV hariç ciro (P11, aynı gün; docs/PARA-BICIMI.md › P11): Türk KDV'siyle değil kasanın gün dökümündeki matrahla,
  *   dökümsüz günde şubenin ülkesinin standart oranıyla (Kenya %16; src/lib/calc/engine.ts posNet, `Dataset.yabanciKdv`).
  *   Genel bakış'ta net satış, Gelir-gider'de "Aylık ciro (KDV hariç)" satırı. Kâr bu şubede "kayıtlı giderlerle" kârdır
@@ -57,15 +59,17 @@ export function oranYazisi(oran: number): string {
  * cironun nasıl bulunduğunu, kârın kayıtlı giderlerle olduğunu ve neyin dahil olmadığını söyler; bilinmiyorsa (vergi
  * tablosu olmayan ülke) KDV hariç rakamların neden olmadığını (P10a'nın notu, değişmedi)
  */
-export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null): { title: string; text: string } {
+export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null, iadeli = false): { title: string; text: string } {
   const ad = paraBirimiAdi(birim);
   if (oran !== null && oran !== undefined) {
     const kdv = `günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (${oranYazisi(oran)})`;
+    // Önceki gün iadeli ay ya da yıl (PN05): cümle yalnız o zaman; iadesiz görünümün notu bugünkü gibi
+    const iade = iadeli ? ` ${IADE_CIRO_NOTU}` : "";
     switch (ekran) {
       case "genel-bakis":
         return {
           title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
-          text: `Tutarlar ${ad} ile. Net satış KDV hariçtir: ${kdv}. Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. ${YABANCI_KAR_NOTU} Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.`,
+          text: `Tutarlar ${ad} ile. Net satış KDV hariçtir: ${kdv}.${iade} Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. ${YABANCI_KAR_NOTU} Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.`,
         };
       case "satislar":
         return {
@@ -75,7 +79,7 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
       case "gelir-gider":
         return {
           title: `${yer} kâr kayıtlı giderlerle hesaplanır`,
-          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}. Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU} Mal alışı ve stok devri, personel (bordro), kira stopajı ve komisyon Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+          text: `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${YABANCI_KAR_NOTU} Mal alışı ve stok devri, personel (bordro), kira stopajı ve komisyon Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
         };
     }
   }
@@ -115,6 +119,19 @@ export function yabanciPnlSatiriMi(key: string): boolean {
 export function yabanciGiderSatiriMi(key: string): boolean {
   return /^fixed:\d+$/.test(key) || /^expense:\d+$/.test(key);
 }
+
+/**
+ * Önceki gün iadeleri (PN05; hesap sözleşmesi §5, src/lib/calc/engine.ts posNet ve IADE_NET_KEY): mağaza kasasının önceki
+ * günlerin fişinden yaptığı iade, iadenin yapıldığı ayda cirodan düşülür. POS cirosu (Z) satışın cirosudur ve değişmez;
+ * net ciro = Z − iade; KDV hariç ciro, KDV ve kayıtlı giderlerle kâr iade düşülmüş. Notlarda ve satırda yalnız iadeli
+ * görünümde yazılır
+ */
+export const IADE_CIRO_NOTU =
+  "Önceki günlerin fişinden yapılan iadeler iadenin yapıldığı ayda cirodan KDV'siyle düşülür (POS cirosu satışların cirosudur, değişmez); KDV hariç ciro ve kâr iade düşülmüştür.";
+
+/** Gelir-gider'in yabancı tablosunda net ciro satırının adı ve alt yazısı (Türkiye tablosunun IADE_NET_KEY satırı) */
+export const IADE_NET_ETIKETI = "Net ciro (KDV dahil – önceki gün iadeleri düşülmüş)";
+export const IADE_NET_ALT = "Aylık ciro − önceki günlerin fişinden yapılan iadeler (iadenin yapıldığı ayda)";
 
 /** Yabancı şubenin kârının adı (P11): Genel bakış'ta, Gelir-gider'de ve dökümde aynı */
 export const YABANCI_KAR_ETIKETI = "Kâr / zarar (kayıtlı giderlerle)";

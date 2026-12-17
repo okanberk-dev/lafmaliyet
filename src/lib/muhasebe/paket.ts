@@ -261,8 +261,9 @@ function finish(ws: ExcelJS.Worksheet, cols: Col[], rows: number, total: Record<
  * Şubenin paketinde KDV toplamlarının altındaki gri satır: rakamlar paketin kendi faturaları (şubenin, kipine göre işletme
  * geneli de) ve şubenin Z'leridir, doğru kalır; beyan rakamı değildir (KDV beyanı firmanın tek vergi numarasıyla)
  */
-/** "Önceki gün iadeleri" sekmesinin altındaki gri satır */
-export const IADE_PACKAGE_NOTE = "İadeler ciroya ve Kasa Z toplamına girmez; nakit iade Kasa raporları'nın Kasadan çıkan sütununa dahildir.";
+/** "Önceki gün iadeleri" sekmesinin altındaki gri satır (PN05: Gelir-gider'in kuralıyla aynı söz) */
+export const IADE_PACKAGE_NOTE =
+  "İadeler satışların cirosuna ve Kasa Z toplamına girmez; Gelir-gider'de iadenin yapıldığı ayın cirosundan ve KDV'sinden düşülür (cirosu kasadan gelen ayda). Nakit iade Kasa raporları'nın Kasadan çıkan sütununa dahildir.";
 
 export const BRANCH_PACKAGE_VAT_NOTE = "KDV beyanı firma geneli: beyan için bütün şubelerin paketi";
 
