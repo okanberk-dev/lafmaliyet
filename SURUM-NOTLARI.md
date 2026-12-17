@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.1 (18 Aralık 2026)
+
+- Kasa ve Gelir-gider sayfalarındaki iç kutuların (liste, özet, fotoğraf ve katlanır bölüm kutuları, telefondaki Gönder çubuğu) köşeleri panelin kartlarıyla aynı yuvarlaklıkta; yazılar, rakamlar ve yerleşim değişmedi.
+
 ## 0.105.0 (18 Aralık 2026)
 
 - Sabit gider penceresinde kalemin Genel bakış'taki "Para nereye gitti?" grubunu (Kira, Personel, Reklam, Diğer) artık siz seçiyorsunuz; seçmediğinizde pencere kalemin adından bir öneri getirir. Pencereden kaydettiğiniz kalemin grubu, önerilen de olsa saklanır ve kalemin adı değişse de değişmez; pencerede hiç kaydetmediğiniz kalemler eskisi gibi adından bulunur. Kira stopajını ayrıca sabit gider olarak giriyorsanız o kalemi "Kira stopajı kalemi" diye işaretleyebilirsiniz: anahtar Kira bölümünde resmi kirası yazılmamış kalemde ve kira stopajı sayılan her kalemde görünür, kapattığınızda yerinde kalır ve kalem kira stopajı sayılmaz. "Stopaj iki kez sayılabilir" uyarısı bu işarete bakar. Bugünkü gruplar, uyarılar ve rakamlar değişmedi; Genel bakış'ta grupların açıklaması artık grubun nereden seçildiğini de söylüyor.

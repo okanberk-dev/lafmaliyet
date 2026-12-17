@@ -146,7 +146,7 @@ export function SiteSalesCard({ data }: { data: SiteSalesCardData }) {
           <>
             {data.lastError ? <Notice tone="bad" size="sm" title={data.lastError} /> : null}
             {data.months.length ? (
-              <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+              <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                 {data.months.map((m) => (
                   <li key={m.month} className="px-4 py-3">
                     <div className="flex items-start justify-between gap-3">
@@ -183,7 +183,7 @@ export function SiteSalesCard({ data }: { data: SiteSalesCardData }) {
                 ))}
               </ul>
             ) : (
-              <p className="rounded-2xl bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">
+              <p className="rounded-card bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">
                 Bu yıl için henüz çekilmedi. Her sabah bu ay ve önceki iki ay (geç gelen iadeler) kendiliğinden çekilir; şimdi çekmek için Siteden yenile.
               </p>
             )}

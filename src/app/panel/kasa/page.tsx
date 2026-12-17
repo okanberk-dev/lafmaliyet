@@ -1038,7 +1038,7 @@ function DayDetails({ pavo, asilpos, notes, children }: { pavo: "uyumlu" | "fark
   const parts = [pavo ? `Pavo kart: ${pavo === "uyumlu" ? "uyumlu" : pavo === "fark" ? "FARK VAR" : "karşılaştırılamadı"}` : null, asilpos ? "AsilPOS gün sonu dökümü" : null].filter(Boolean).join(" · ");
   return (
     <details open={(pavo !== null && pavo !== "uyumlu") || notes.length > 0} className="group/d space-y-4">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl bg-panel px-5 py-3 text-sm text-ink-soft select-none [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card bg-panel px-5 py-3 text-sm text-ink-soft select-none [&::-webkit-details-marker]:hidden">
         <ChevronDown size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform group-open/d:rotate-180" />
         <span className="min-w-0 flex-1">
           <span className="font-medium text-ink">Ayrıntı</span> · <span className={pavo === "fark" ? "font-semibold text-bad-ink" : undefined}>{parts}</span>

@@ -200,7 +200,7 @@ export function MonthView({
 
       {/* Ayın özeti */}
       <div className="px-4 pt-3">
-        <div className="rounded-2xl bg-surface p-4 ring-1 ring-line" aria-live="polite">
+        <div className="rounded-card bg-surface p-4 ring-1 ring-line" aria-live="polite">
           <p className="text-[13px] text-ink-mute">{monthLabel(month)} kâr / zarar</p>
           <p className={cn("mt-0.5 text-2xl font-semibold tracking-tight tabular", profit !== null && profit < 0 ? "text-bad" : profit ? "text-good" : "text-ink")}>
             {revenue === null && !expenses ? "–" : fmt(profit)}
@@ -213,7 +213,7 @@ export function MonthView({
                   <button
                     type="button"
                     onClick={() => openEdit(revenueRow.def, revenueRow.cells[i])}
-                    className="-mx-1 -my-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-left underline decoration-line-strong decoration-dotted underline-offset-4"
+                    className="-mx-1 -my-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-1 text-left underline decoration-line-strong decoration-dotted underline-offset-4"
                     aria-label={`Aylık ciroyu (KDV dahil, POS) ${revenueNet === null ? "girin" : "düzenleyin"}`}
                   >
                     {revenueNet === null ? "girilmedi · gir" : fmt(revenueNet)}
@@ -245,7 +245,7 @@ export function MonthView({
           <button
             type="button"
             onClick={() => onMonthNote(i)}
-            className="mt-3 flex min-h-11 w-full cursor-pointer items-start gap-2 rounded-xl bg-panel px-3 py-2.5 text-left text-[13px] text-ink-soft"
+            className="mt-3 flex min-h-11 w-full cursor-pointer items-start gap-2 rounded-card bg-panel px-3 py-2.5 text-left text-[13px] text-ink-soft"
           >
             <MessageSquareText size={15} className={cn("mt-0.5 shrink-0", note ? "text-warn" : "text-ink-quiet")} aria-hidden="true" />
             <span className="min-w-0 flex-1 break-words">{note ? note : <span className="text-ink-mute">Ay notu ekle</span>}</span>
@@ -256,7 +256,7 @@ export function MonthView({
 
       {showOpenDays && openDaysLocked ? (
         // "Tümü" birden çok şubenin toplamıyken açık gün yazılmaz (yazılan tek şubenin ay satırına inerdi)
-        <ul className="mx-4 mt-3 rounded-2xl bg-surface ring-1 ring-line">
+        <ul className="mx-4 mt-3 rounded-card bg-surface ring-1 ring-line">
           <li className={ROW}>
             <span className="min-w-0 flex-1 text-[15px] font-medium text-ink">
               Açık gün sayısı
@@ -270,7 +270,7 @@ export function MonthView({
           </li>
         </ul>
       ) : showOpenDays ? (
-        <ul className="mx-4 mt-3 rounded-2xl bg-surface ring-1 ring-line">
+        <ul className="mx-4 mt-3 rounded-card bg-surface ring-1 ring-line">
           <li>
             <button
               type="button"
@@ -286,7 +286,7 @@ export function MonthView({
                   dim: dims[i],
                 })
               }
-              className={cn(ROW, "cursor-pointer rounded-2xl")}
+              className={cn(ROW, "cursor-pointer rounded-card")}
             >
               <span className="min-w-0 flex-1 text-[15px] font-medium text-ink">
                 Açık gün sayısı
@@ -299,7 +299,7 @@ export function MonthView({
       ) : null}
 
       {shownSections.length === 0 && !showOpenDays ? (
-        <p className="mx-4 mt-4 rounded-2xl bg-surface px-4 py-6 text-center text-sm text-ink-mute ring-1 ring-line">Bu süzgece uyan kalem yok.</p>
+        <p className="mx-4 mt-4 rounded-card bg-surface px-4 py-6 text-center text-sm text-ink-mute ring-1 ring-line">Bu süzgece uyan kalem yok.</p>
       ) : null}
 
       {shownSections.map((sec) => {
@@ -326,7 +326,7 @@ export function MonthView({
               ) : null}
             </h3>
             {rows.length ? (
-              <ul className="mx-4 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+              <ul className="mx-4 divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                 {rows.map(({ def, cells }) => {
                   const c = cells[i];
                   const isProfit = def.key === "profit" || def.key === "ratio:profit";
@@ -638,7 +638,7 @@ function CellSheet({
         {target.source ? (
           <Link
             href={target.source.href}
-            className="-mx-1 -mt-2 flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-info underline-offset-2 hover:underline"
+            className="-mx-1 -mt-2 flex min-h-11 items-center gap-1.5 rounded-full px-1 text-sm font-medium text-info underline-offset-2 hover:underline"
           >
             <span className="min-w-0 flex-1">{target.source.label} sayfasını aç</span>
             <ChevronRight size={16} className="shrink-0" aria-hidden="true" />

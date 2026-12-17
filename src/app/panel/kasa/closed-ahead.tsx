@@ -80,7 +80,7 @@ export function ClosedAheadCard({
       />
       <CardContent className="space-y-3">
         {rows.length ? (
-          <ul className="-mx-1 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+          <ul className="-mx-1 divide-y divide-line rounded-card bg-surface ring-1 ring-line">
             {rows.map((r) => {
               const shared = r.branchId === null;
               const deletable = !shared || canDeleteShared;

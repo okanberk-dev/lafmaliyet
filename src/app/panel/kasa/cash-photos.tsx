@@ -165,7 +165,7 @@ export function SavedPhotos({
   return (
     <div className="space-y-2">
       {photos.length ? (
-        <section aria-label="Fotoğraflar" className="rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-line">
+        <section aria-label="Fotoğraflar" className="rounded-card bg-surface px-3 py-2.5 ring-1 ring-line">
           <h3 className="mb-2 text-[13px] font-semibold text-ink-soft">Fotoğraflar</h3>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {photos.map((p) => {
