@@ -66,6 +66,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Haftalık sayaç %89–91'e çıktı | Büyük işler (6-3b, AS1-3) yenilenmeye (7 Aralık 08:00) bırakıldı; küçük ve orta işler sürdü | 5 Ara 2026 |
 | KP-47a: DataWedge kurulumunda "karakter düşerse inter-character delay 20–50 ms" önerisi, okutmanın "ortalama ≤ 35 ms" eşiğiyle çelişiyordu (50 ms'de okutma tanınmaz) | Eşik 35 ms kaldı (plan); kurulum listesi 20 ms, yetmezse en çok 30 ms der. 50 ms'de kod insan yazımı gibi kutuya düşer, okutma kutusunda Enter'la elle okutma olarak sayılır (docs/BARKOD.md) | 11 Ara 2026 |
 | P8a-3: kafe sabit veritabanı testi (iade-kafe-sabit-db) Kasa raporunun bütün sütunlarını döküp sabit dosyayla bayt bayt karşılaştırıyor ve "bu test ve dosyaları DEĞİŞMEZ" diyor; yeni mobil para sütunu dökümü kaçınılmaz olarak değiştirirdi (tarif de sabit dosyaları yasaklıyor) | Sabit dosyalar değişmedi. Testte sütunun kafede boş olduğu denetlenip dökümden çıkarıldı (tek satır liste); sonradan gelen, kafede hep boş sütun aynı yolla eklenir | 15 Ara 2026 |
+| PN16: bildirim adreslerinin hepsi yabancı para birimli şubeye bağlıyken sabah işi "kısmen" sayılmayacaktı (gerekçesi: o şubenin özeti henüz verilmiyor, düzeltilecek bir şey yok) | Uygulanmadı. PN09'dan sonra yabancı şubenin özeti kendi e-postasıyla gidiyor; bu durumda gitmeyen yalnız Türk lirası şubelerinin haberi ve çaresi var (Türk lirası şubelerine bir adres eklemek). İş "Kısmen" kalır, nedeni yazar | 17 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 

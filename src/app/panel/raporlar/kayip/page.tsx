@@ -68,7 +68,7 @@ export default function LossPage({ searchParams }: PageProps<"/panel/raporlar/ka
 
 async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/raporlar/kayip">["searchParams"] }) {
   await requireAdmin();
-  // Seçili şubenin tipi (KP-10): perakende şubede Kaçak raporu sekmesi yok
+  // Seçili şubenin tipi (KP-10): sekmelerin para sınıfına girer (PN13: yabancı para birimli mağazada Kaçak raporu sekmesi var)
   const tip = await seciliSubeTipi();
   const sp = await searchParams;
   const current = businessDate().slice(0, 7);

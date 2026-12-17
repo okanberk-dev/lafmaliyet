@@ -4,6 +4,50 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.98.0 (17 Aralık 2026)
+
+- Kenya mağazasında Kaçak raporu açıldı: onaylanan sayımların kasanın beklenen stoğuyla farkını ürün ürün, adet ve alış maliyetiyle, şubenin kendi parasıyla gösterir. Onayda sıfırlanan, hiç sayılmamış ürünler de kayıp yazılır. Açılış sayımı ve deneme sayımı rapora girmez. Kafelerin raporu değişmedi.
+
+## 0.97.0 (17 Aralık 2026)
+
+- Kenya mağazasının Genel bakış ve Gelir-gider ekranları artık brüt kârı ve brüt marjı gösteriyor: katalogdaki alış fiyatı × satılan adetle, şubenin kendi parasıyla. Alış fiyatı bilinmeyen satış ayrı yazılıyor, brüt kâra karışmıyor. Türk lirası şubelerinde hiçbir şey değişmedi.
+
+## 0.96.3 (17 Aralık 2026)
+
+- Yeni açılan bir şubenin ülkesi ve para birimi değiştirilirken aynı anda ilk para kaydı girilirse artık yalnız biri kabul ediliyor; şube karışık para birimiyle kalamıyor. Günlük kullanımda hiçbir şey değişmedi.
+
+## 0.96.2 (17 Aralık 2026)
+
+- Küçük düzeltmeler: mağazanın ürün formunda boş KDV seçeneği telefonda kutuya sığıyor, şube seçici başka sekmede şube değişince kendiliğinden yenileniyor, ödemelerin Ödendi ve Geri al düğmeleri ile karaoke seansları başka para birimli şubede kapalı. Tuzla ve Marina'da hesaplar ve tutarlar aynı.
+
+## 0.96.1 (17 Aralık 2026)
+
+- Küçük düzeltmeler: yurt dışı şubenin çalışanına SGK belgesi eklenemiyor, ürün içe aktarmasının geri alınması Türk lirası şubesinde yalnız o şubenin kullandığı alanlara dokunuyor, vergi kodu ve KDV oranı birlikte gelen dosyada vergi kodu geçerli oluyor, sayım onayında kasanın reddettiği satır ayrı sayılıyor. Kafe şubelerinde hiçbir şey değişmedi.
+
+## 0.96.0 (17 Aralık 2026)
+
+- Kenya şubesinin Şube ayarları sayfasından muhasebeci için aylık çalışma kitabı indirilebiliyor: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri, önceki gün iadeleri ve stok çıkışları, şubenin kendi parasıyla. Türk lirası şubelerinin muhasebe paketi değişmedi.
+
+## 0.95.3 (17 Aralık 2026)
+
+- Kenya şubesinde asistanın kasadan çıkan ve harcama kartları ile dışa aktarım dosyası artık şubenin para biriminde; Türk lirası gösterilmiyor. Türk lirası şubelerinde hiçbir şey değişmedi.
+
+## 0.95.2 (17 Aralık 2026)
+
+- Başka para birimiyle çalışan şubeye bağlı adresler sabah özetini, yöneticiler de o şubenin haftalık özetini artık şubenin kendi parasıyla, ayrı bir e-posta olarak alıyor; Türk lirası şubelerinin e-postaları değişmedi.
+
+## 0.95.1 (17 Aralık 2026)
+
+- Kenya şubesinde panel asistanı ve Claude bağlantısı artık ay özetini, gelir-gideri, kasa raporlarını, günlük satışları, zayiyi ve hatırlatıcıları şubenin kendi para biriminde veriyor; Türk lirası şubelerinde hiçbir şey değişmedi.
+
+## 0.95.0 (17 Aralık 2026)
+
+- Mağaza kasasında panelden gelen ürünlerin günlük satışları artık mağazanın kendi ürün kataloğundaki ürüne bağlanıyor; kafe şubelerinde hiçbir şey değişmedi.
+
+## 0.94.8 (17 Aralık 2026)
+
+- Mağaza kasasının Kasa raporundaki "Önceki gün iadeleri" kartı artık iadenin Gelir-gider'de yalnız cirosu kasadan gelen ayda düşüldüğünü söylüyor; ay cirosu elle yazıldıysa düşülmediğini de belirtiyor. Kafe şubelerinde hiçbir şey değişmedi.
+
 ## 0.94.7 (17 Aralık 2026)
 
 - Kenya mağazasında Kasa raporundaki "AsilPOS'tan doldur" mobil parayı (M-Pesa) da dolduruyor; fotoğraf okuması (Z, yazarkasa, fiş) ve sesli asistan şubenin para birimini kullanıyor. Türkiye şubelerinde hiçbir şey değişmedi.

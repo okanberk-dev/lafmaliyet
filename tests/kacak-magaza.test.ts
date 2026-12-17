@@ -1,0 +1,161 @@
+// Kaçak raporu mağazada (PN13, K-13; docs/RAPORLAR.md › Kaçak raporu › Mağazada), veritabanısız:
+// - hesap (src/lib/perakende/kacak.ts): onaya giren satırların farkı ürün başına, bugünkü alış maliyetiyle (sayım ekranının
+//   kuralı), rapora girmeyenler sayılır, hareketler yalnız bilgi;
+// - ekranın sınıfı: kafede "para", mağazada "hazır"; tipe bağlı değil; sekmeler mağazanın tipini görür;
+// - mağaza bileşeni tl ailesine ulaşmaz, ₺ ya da TL yazmaz; sayfa mağazada kafe yükleyicisine inmez.
+// Veritabanlı yarısı tests/kacak-magaza-db.test.ts.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { sectionTabsFor } from "../src/components/panel/nav";
+import { ekranParadaAcik, EKRAN_PARA_SINIFI } from "../src/lib/ekran-para";
+import { paraBicimi } from "../src/lib/format";
+import { magazaKacakRaporu, type MagazaSayimSatiri } from "../src/lib/perakende/kacak";
+import { farkDegeri, farkSatirDegeri, sifirlamaDahilNet } from "../src/lib/perakende/sayim-onay";
+import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
+import { bulguMetni, hazirEkranBulgulari } from "./helpers/para-agaci";
+
+const root = join(__dirname, "..");
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+
+const NAIROBI = { businessType: "perakende", country: "KE" } as const;
+const MOMBASA = { businessType: "kafe", country: "KE" } as const;
+const IZMIR = { businessType: "perakende", country: "TR" } as const;
+
+const satir = (x: Partial<MagazaSayimSatiri> & Pick<MagazaSayimSatiri, "belgeId" | "urunId" | "sayilan">): MagazaSayimSatiri => ({
+  sayilmadi: false,
+  kasadaYok: false,
+  karar: null,
+  fark: 0,
+  beklenen: x.sayilan - (x.fark ?? 0),
+  ...x,
+});
+
+const URUNLER = [
+  { id: 1, ad: "Towel", sku: "TW-1", maliyet: 120_000 },
+  { id: 2, ad: "Bedsheet", sku: "BS-2", maliyet: 250_000 },
+  { id: 3, ad: "Pillow", sku: null, maliyet: null },
+  { id: 4, ad: "Mug", sku: "MG-4", maliyet: 0 },
+  { id: 5, ad: "Lamp", sku: "LP-5", maliyet: 99_950 },
+];
+
+test("hesap: onaya giren satırların farkı ürün başına, bugünkü alış maliyetiyle; iki sayımda geçen ürün toplanır", () => {
+  const r = magazaKacakRaporu(
+    "2026-12",
+    [
+      satir({ belgeId: 10, urunId: 1, sayilan: 7, fark: -3 }),
+      satir({ belgeId: 11, urunId: 1, sayilan: 4, fark: -1 }),
+      satir({ belgeId: 10, urunId: 2, sayilan: 12, fark: 2 }),
+      satir({ belgeId: 10, urunId: 3, sayilan: 1, fark: -2 }),
+      satir({ belgeId: 10, urunId: 4, sayilan: 5, fark: -5 }),
+      satir({ belgeId: 11, urunId: 5, sayilan: 3, fark: 0 }),
+      // Rapora girmeyenler
+      satir({ belgeId: 10, urunId: 6, sayilan: 0, fark: null, sayilmadi: true, beklenen: 4 }),
+      satir({ belgeId: 10, urunId: 7, sayilan: 2, fark: 2, kasadaYok: true, beklenen: null }),
+      satir({ belgeId: 11, urunId: 8, sayilan: 1, fark: -9, karar: "ret" }),
+      satir({ belgeId: 11, urunId: 9, sayilan: 1, fark: null, beklenen: null }),
+    ],
+    URUNLER,
+    new Map([[1, { malKabul: 20, satis: 14, cikis: 1 }]]),
+    { satir: 7, adlar: ["A", "B", "C", "D", "E", "F"] },
+  );
+  assert.equal(r.sayimSayisi, 2);
+  const of = (id: number) => r.satirlar.find((l) => l.urunId === id);
+  // Towel: iki sayımda −3 ve −1; beklenen 10 + 5, sayılan 7 + 4; değer 4 × 1.200 = 4.800 (alt birimde 480.000)
+  assert.deepEqual(of(1), { urunId: 1, ad: "Towel", sku: "TW-1", sayim: 2, beklenen: 15, sayilan: 11, fark: -4, maliyet: 120_000, deger: -480_000, oran: 4 / 15, hareket: { malKabul: 20, satis: 14, cikis: 1 } });
+  assert.equal(of(2)?.deger, 500_000);
+  assert.deepEqual(of(2)?.hareket, { malKabul: 0, satis: 0, cikis: 0 }, "hareketi olmayan ürün sıfır");
+  assert.equal(of(3)?.deger, null, "maliyeti girilmemiş: değer yok");
+  assert.equal(of(4)?.deger, 0, "0 girilmiş maliyettir");
+  assert.equal(of(5)?.deger, 0, "farkı 0: maliyet gerekmez");
+  // Değer sayım ekranının kuralıyla aynı (KP-24b farkSatirDegeri)
+  for (const [urunId, fark, maliyet] of [[1, -3, 120_000], [2, 2, 250_000], [5, -1, 99_950]] as const) {
+    const tek = magazaKacakRaporu("2026-12", [satir({ belgeId: 1, urunId, sayilan: 5, fark })], URUNLER, new Map());
+    const d = farkSatirDegeri({ sayilmadi: false, kasadaYok: false, karar: null, fark, beklenen: 5 - fark }, maliyet);
+    assert.deepEqual({ tur: "tutar", tutar: tek.satirlar[0].deger }, d, `ürün ${urunId}`);
+  }
+  assert.equal(r.kacakToplam, -480_000);
+  assert.equal(r.fazlaToplam, 500_000);
+  assert.equal(r.net, 20_000);
+  assert.deepEqual(r.kacaklar.map((l) => l.urunId), [1]);
+  assert.deepEqual(r.fazlalar.map((l) => l.urunId), [2]);
+  // Sıra: değeri en eksi önce, değersiz (null) 0 sayılır, eşitlikte ad
+  assert.deepEqual(r.satirlar.map((l) => l.ad), ["Towel", "Lamp", "Mug", "Pillow", "Bedsheet"]);
+  assert.deepEqual(r.maliyetsiz, ["Pillow"]);
+  assert.deepEqual([r.sayilmayan, r.kasadaYok, r.reddedilen, r.farkBilinmiyor], [1, 1, 1, 1]);
+  assert.deepEqual(r.bagsizSatis, { satir: 7, adlar: ["A", "B", "C", "D", "E"] });
+});
+
+test("hesap: sayılmayan ürün Sıfırla ile onaylandıysa kaçaktır (onay penceresinin değeriyle aynı); Değiştirme'de, reddedilende ve beklenen artı değilse değil", () => {
+  // Kasanın yazdığı satır: sayılan 0, beklenen N, fark −N, sayılmadı
+  const kayip = (urunId: number, beklenen: number, o: Partial<MagazaSayimSatiri> = {}) => satir({ belgeId: 1, urunId, sayilan: 0, beklenen, fark: -beklenen, sayilmadi: true, sifirla: true, ...o });
+  const satirlar = [kayip(1, 5), satir({ belgeId: 1, urunId: 2, sayilan: 9, fark: -1, sifirla: true }), kayip(3, 2), kayip(4, 3, { karar: "ret" }), kayip(5, -2)];
+  const r = magazaKacakRaporu("2026-12", satirlar, URUNLER, new Map());
+  const of = (id: number) => r.satirlar.find((l) => l.urunId === id);
+  assert.deepEqual(of(1), { urunId: 1, ad: "Towel", sku: "TW-1", sayim: 1, beklenen: 5, sayilan: 0, fark: -5, maliyet: 120_000, deger: -600_000, oran: 1, hareket: { malKabul: 0, satis: 0, cikis: 0 }, sifirlandi: true });
+  assert.ok(!("sifirlandi" in of(2)!), "sayılan üründe işaret yok");
+  assert.equal(r.kacakToplam, -850_000);
+  // Maliyeti girilmemiş ürünün kaybı adetle; reddedilen ve beklenen eksi olan girmez, sayısı yazılır
+  assert.deepEqual([of(3)?.fark, of(3)?.deger, r.maliyetsiz], [-2, null, ["Pillow"]]);
+  assert.deepEqual([of(4), of(5), r.sayilmayan], [undefined, undefined, 2]);
+  const maliyetli = satirlar.map((x) => ({ ...x, maliyet: URUNLER.find((u) => u.id === x.urunId)?.maliyet }));
+  assert.equal(r.net, sifirlamaDahilNet(farkDegeri(maliyetli)), "onay penceresinin sıfırlama dahil net değeri");
+  // Değiştirme (ya da karar yok): stok olduğu gibi kalır, kayıp değil
+  const d = magazaKacakRaporu("2026-12", satirlar.map((x) => ({ ...x, sifirla: false })), URUNLER, new Map());
+  assert.deepEqual([d.kacakToplam, d.sayilmayan, d.satirlar.map((l) => l.urunId)], [-250_000, 4, [2]]);
+});
+
+test("hesap: kasanın beklenen göndermediği satırda beklenen sayılan − fark; katalogda olmayan ürün kimliğiyle; en çok on", () => {
+  const r = magazaKacakRaporu("2026-11", [satir({ belgeId: 1, urunId: 99, sayilan: 3, fark: -2, beklenen: null })], [], new Map());
+  assert.equal(r.satirlar[0].beklenen, 5);
+  assert.equal(r.satirlar[0].ad, "#99");
+  assert.equal(r.satirlar[0].deger, null);
+  const cok = magazaKacakRaporu(
+    "2026-11",
+    Array.from({ length: 12 }, (_, i) => satir({ belgeId: 1, urunId: i + 1, sayilan: 1, fark: -(i + 1) })),
+    Array.from({ length: 12 }, (_, i) => ({ id: i + 1, ad: `U${String(i + 1).padStart(2, "0")}`, sku: null, maliyet: 100 })),
+    new Map(),
+  );
+  assert.equal(cok.kacaklar.length, 10);
+  assert.equal(cok.kacaklar[0].urunId, 12, "en çok kaçan önce");
+  assert.equal(cok.satirlar.length, 12);
+});
+
+test("ekran: kafede para, mağazada hazır; tipe bağlı değil; sekmeler mağazanın tipini görür, Türkiye'de dört sekme", () => {
+  assert.deepEqual(EKRAN_PARA_SINIFI["/panel/raporlar/kacak"], { ad: "Kaçak raporu", sinif: "para", perakende: "hazir" });
+  assert.equal(tipliEkran("/panel/raporlar/kacak"), undefined);
+  for (const tip of [NAIROBI, MOMBASA, IZMIR, null]) assert.equal(ekranTipteAcik("/panel/raporlar/kacak", tip), true, JSON.stringify(tip));
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "KES", NAIROBI), true);
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "KES", MOMBASA), false, "Kenya kafesinde Türk lirası reçetesiyle: kapalı");
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "TRY", IZMIR), true);
+  const ad = (tip: typeof NAIROBI | typeof MOMBASA | null, para: string | null) => sectionTabsFor("raporlar", "admin", tip as never, para).map((t) => t.href);
+  assert.deepEqual(ad(NAIROBI, "KES"), ["/panel/raporlar/kacak", "/panel/raporlar/kayip"]);
+  assert.deepEqual(ad(MOMBASA, "KES"), [], "Kenya kafesinde Kayıp önleme tek: sekme yok");
+  assert.deepEqual(ad(null, "TRY"), ["/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kacak", "/panel/raporlar/kayip"]);
+  assert.deepEqual(ad(null, null), ad(null, "TRY"), "Tümü");
+});
+
+test("tarama: mağaza bileşeni tl ailesine ulaşmaz, ₺ ya da TL yazmaz, Türk lirasına sabitlenmez; şilin tam yazılır", () => {
+  assert.deepEqual(hazirEkranBulgulari("src/app/panel/raporlar/kacak/magaza.tsx").map(bulguMetni), []);
+  // Tutar alt birimden şubenin biçimine (KES kuruşsuz)
+  const kes = paraBicimi("KES");
+  assert.equal(kes.tl(-480_000 / 100), kes.tl(-4_800));
+  assert.match(kes.tl(4_800), /^4\.800\s*KES$/);
+  assert.doesNotMatch(kes.tl2(999.5), /₺|TL/);
+});
+
+test("sayfa: mağazada kafe yükleyicisine inmeden mağaza bileşenine döner; kafe yolu (Tuzla, Marina, Tümü) bugünkü gibi", () => {
+  const src = read("src/app/panel/raporlar/kacak/page.tsx");
+  const kapi = src.indexOf('tipKapisi("/panel/raporlar/kacak"');
+  const magaza = src.indexOf("<MagazaKacak");
+  const kafe = src.indexOf("await loadLeakReport(");
+  assert.ok(kapi > 0 && magaza > kapi && kafe > magaza, "kapı → mağaza → kafe sırası");
+  assert.match(src, /if \(tip && isTuruOf\(tip\.businessType\) === "perakende"\) return <MagazaKacak/);
+  // Mağaza bileşeni seçili şubenin para biçimiyle ve sekmeleri tip ve para birimiyle çizer
+  const m = read("src/app/panel/raporlar/kacak/magaza.tsx");
+  assert.match(m, /seciliPara\(\)/);
+  assert.match(m, /tip=\{tip\} para=\{para\.birim\}/);
+});

@@ -45,8 +45,9 @@ export interface EkranParaKaydi {
   isletmeGeneli?: true;
   /**
    * Mağaza şubesindeki (perakende) sınıfı, kafeninkinden başkaysa (KP-56): Bugün mağazada parasız içerikle çizilir (para
-   * biçimleyen kartı yok; src/app/panel/bugun/page.tsx › bugunKartlari), yabancı para birimli mağazada da açık. Yalnız
-   * şubenin tipi verilince (`ekranParadaAcik`'in üçüncü bağımsız değişkeni) geçerli; tip bilinmiyorsa `sinif`
+   * biçimleyen kartı yok; src/app/panel/bugun/page.tsx › bugunKartlari), yabancı para birimli mağazada da açık. Kaçak raporu
+   * mağazada hazır (PN13: mağazanın sayımlarından, şubenin para biriminde), kafede "para". Yalnız şubenin tipi verilince
+   * (`ekranParadaAcik`'in üçüncü bağımsız değişkeni) geçerli; tip bilinmiyorsa `sinif`
    */
   perakende?: EkranParaSinifi;
 }
@@ -169,9 +170,10 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // İşçilik / ciro (P10b'de "para" kaldı): personel maliyeti Türkiye bordrosuyla (SGK, gelir vergisi; Maaşlar "para"),
   // ciro KDV hariç. Yabancı şubenin işçilik maliyeti hesaplanmıyor (ülkeye göre bordro yok; P11'de de "para"da kaldı)
   "/panel/raporlar/iscilik": { ad: "İşçilik / ciro", sinif: "para" },
-  // Kaçak raporu (P10b'de "para" kaldı): Türk lirası reçete ve hammadde maliyetiyle stok sayımı (Stok sayımı "para") ve
-  // kasa satış kalemleri (P12); mağazada tipçe kapalı
-  "/panel/raporlar/kacak": { ad: "Kaçak raporu", sinif: "para" },
+  // Kaçak raporu: kafede "para" (P10b'de kaldı): Türk lirası reçete ve hammadde maliyetiyle stok sayımı (Stok sayımı
+  // "para") ve kasa satış kalemleri (P12). Mağazada hazır (PN13, K-13): rapor mağazanın sayımlarından (kasanın beklenen
+  // stoğuyla fark, ürünün alış maliyetiyle), şubenin para biriminde (raporlar/kacak/magaza.tsx; KES tam şilin), tl ailesi yok
+  "/panel/raporlar/kacak": { ad: "Kaçak raporu", sinif: "para", perakende: "hazir" },
   // Kayıp önleme (P10b): kasa farkı, kör sayım, ikram ve indirim şubenin kasa raporlarından, şubenin para biriminde.
   // Yabancı para birimli şubede zayi ve ikram kayıtlarının malzeme maliyeti (Türk lirası reçete) çizilmez; kayıt sayısı kalır
   "/panel/raporlar/kayip": { ad: "Kayıp önleme", sinif: "hazir" },

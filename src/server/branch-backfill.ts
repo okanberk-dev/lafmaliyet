@@ -28,7 +28,9 @@ import { dateTR, dayTR, tl } from "@/lib/format";
 import { currentVia } from "@/server/activity-via";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { paraKaydiKilidi } from "@/server/para";
 import { UserError } from "@/server/user-error";
 
 /*
@@ -187,6 +189,8 @@ export async function applyBackfill(me: { id?: number; name: string }, targetId:
   const batchId = crypto.randomUUID();
   const short = backfillShortId(batchId);
   const result = await db.transaction(async (tx) => {
+    // Hedef şube kayıtları alınca para kaydı olur: şube satırı kilitli, Türk lirasında kalmalı (K-05; kapı yukarıda)
+    await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, target.id);
     const closed = await loadClosedPeriods(tx);
     const items = await candidates(tx, ref.cutoff, closed);
     const byKey = new Map(items.map((i) => [`${i.kind}:${i.id}`, i]));

@@ -50,7 +50,7 @@ import { UserError } from "@/server/user-error";
 import { currentVia } from "@/server/activity-via";
 import { kurus } from "@/lib/money";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
-import { kayitParasi } from "@/server/para";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 
 /*
  * Kasa raporunun yazım yolu (docs/KASA-RAPORU.md): formun şeması, raporun kaydı (yeni ya da yeni sürüm) ve silinmesi.
@@ -423,6 +423,8 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   const para = await kayitParasi(o.branchId);
   const prev = o.prev === undefined ? await lockCashReport(tx, data.date, o.branchId) : o.prev;
   assertRevision(prev, o.revision);
+  // Yeni rapor şubenin para kaydıdır: şube satırı kilitli, para birimi raporun tutarlarınınki (K-05)
+  if (!prev) await paraKaydiKilidi(tx, para.birim, o.branchId);
   // Yazarkasa alanları: gönderilmeyen anahtar kayıtlı değeri korur; kural formla aynı (okcFormError), döküm normal biçimde.
   // Mobil para (Diğer'in içindeki pay) yalnız özelliği açık şubede, Diğer'i aşmadan (withMobileOf)
   const okc = withMobileOf(withOkcOf(data, prev), prev, await mobilParaSubede(o.branchId));

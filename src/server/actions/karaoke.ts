@@ -29,6 +29,7 @@ import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { staffBranchRefusal } from "@/server/branch-scope";
 import { karaokeBranchId } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { bumpKaraokeVersion, getSession, toSessionDTO } from "@/server/karaoke/board";
 import { cancelDeskBooking, createDeskBooking } from "@/server/karaoke/desk";
 import { sessionWhen } from "@/lib/karaoke/timer-requests";
@@ -56,6 +57,8 @@ import { attempt, UserError, zOptText, type ActionResult } from "./util";
 // ister (Onaylar › Karaoke); yönetici doğrudan siler ve isteği karara bağlar.
 
 const zId = z.number().int().positive();
+/** Karaoke ekranı (para kapısının kaydı: src/lib/ekran-para.ts) */
+const KARAOKE_HREF = "/panel/karaoke";
 
 const SESSION_GONE = "Oturum bulunamadı; sayfayı yenileyin";
 const CANCELLED = "İptal edilmiş rezervasyon uzatılamaz";
@@ -110,12 +113,18 @@ async function siteConflict(window: { start: number; end: number }, action: Over
  * Karaoke yalnız karaokenin şubesinde (şube özelliği, src/lib/branch-features.ts; docs/SUBE.md › Karaoke): başka şubeye
  * kilitli personel sayaç başlatamaz, uzatamaz, bitiremez, silemez, köşk rezervasyonu ekleyemez ve eşitleyemez. Sayfa ona
  * "Bu şubede kullanılmıyor" der; eylem kimliği istemci paketinde olduğu için uç da reddeder. Karaoke hiçbir şubede açık
- * değilse bütün personel reddedilir. Yönetici serbest, şubesiz personel karaoke bir şubede açıkken serbest
+ * değilse bütün personel reddedilir. Yönetici serbest, şubesiz personel karaoke bir şubede açıkken serbest.
+ *
+ * Para kapısı (P3; src/server/ekran-tipi.ts paraAcikOlmali): Karaoke ekranı para birimine hazır değil ("para" sınıfı);
+ * karaokenin şubesi Türk lirasıyla çalışmıyorsa seans eylemleri yönetici dahil reddedilir (ekran o şubede kapalı). Kapı
+ * seçime değil karaokenin şubesine bakar: karaoke tek şubededir. Tuzla'da (Türk lirası) bir şey değişmez
  */
 async function assertKaraokeBranch(me: { role: string }) {
-  if (me.role === "admin") return;
   const at = await karaokeBranchId();
-  if (at === null || (await staffBranchRefusal(me, at))) throw new UserError(KARAOKE_ELSEWHERE);
+  if (me.role !== "admin") {
+    if (at === null || (await staffBranchRefusal(me, at))) throw new UserError(KARAOKE_ELSEWHERE);
+  }
+  if (at !== null) await paraAcikOlmali(KARAOKE_HREF, at);
 }
 
 /**

@@ -296,6 +296,7 @@ değilse boş. P8 ve P10 bir çıktıyı açarken yalnız kaydını `hazir` yapa
 | Kasa raporu e-postası (P8a) | Değişmedi | Raporun şubesinin para biriminde gider (KES kuruşsuz; "₺" ve "TL" yok): elle rapor, yeniden gönderim ve deneme e-postası açık |
 | Zil (P8b-3) | Değişmedi; yabancı şubenin satırı (kasa isteği) satırın şubesinin para biriminde | Kasa satırları şubenin para biriminde; kapalı ekrana (Ödemeler, Faturalar, Onaylar, Komisyon …) giden satır ve maliyet modelinin satırları (uyarılar, ay sonu, zam) yok |
 | Asistanın Bugün özeti, bekleyen işleri ve gün sonu (P8b-3) | Değişmedi | Açık: Bugün ve zil gibi süzülür, tutarlar şubenin para biriminde (gün sonu kaynağı "Tutarlar KES"); sesli asistan "5.260 Kenya şilini" okur |
+| Hazır ekranların okuma araçları (PN08) | Değişmedi | Açık, şubenin para biriminde: ay özeti (Genel bakış ve Gelir-gider'in rakamları; kâr kayıtlı giderlerle), kasa raporları, günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gideri (mal maliyeti yok), kaçak raporu (yalnız miktar), zayi ve hatırlatıcıları (yalnız şubenin kendi kaydı). [PARA-BICIMI.md](PARA-BICIMI.md) |
 | Gün sonu e-postaları (P8b-3, P12) | Değişmedi | Günün şubesinin para biriminde (gün sonu, personelin, Pavo, fotoğraf). P12'den beri yabancı şubenin AsilPOS günü kabul edilir (`GUN_KABUL_PARA_BIRIMLERI` = şube açılabilen para birimleri): gün sonu e-postası gider, Pavo ve yazarkasa gelmediyse boşluk diye yazılmaz |
 | Öteki gönderenler | Davet, cihaz, sistem uyarısı, kontrol listesi, vardiya, sayım, sipariş ve onay bildirimleri tutar taşımaz (`parasiz`); karaoke hatırlatması yalnız karaoke özelliği olan şubede | Kayıtta |
 
@@ -310,15 +311,17 @@ göstermesi para dışı ve doğrudur, ayrıca denetlenir).
 
 Kasanın satış satırı ürüne dört adımla bağlanır: kasanın hizmet işareti, satış kalemi, site menüsü kimliği, ad hafızası
 (`pos_mappings`). Bağlanan ürünün reçetesi stoktan düşer, maliyeti ve kârı ondan okunur. Paneldeki ürünler ve reçeteleri
-Türkiye'nin kafe kataloğudur; perakende kataloğu (KP-20b) gelene dek **başka para birimiyle çalışan şubenin satış satırı
-hiçbir yoldan bir ürüne bağlanmaz**. Kenya'da kasada "Espresso" satılsa da Tuzla'nın Espresso'suna, reçetesine ve
-maliyetine bağlanmaz; satır ürünsüz kalır, stoktan bir şey düşmez.
+Türkiye'nin kafe kataloğudur; **başka para birimiyle çalışan şubenin satış satırı hiçbir yoldan bu ürünlere bağlanmaz**.
+Kenya'da kasada "Espresso" satılsa da Tuzla'nın Espresso'suna, reçetesine ve maliyetine bağlanmaz; satır ürünsüz kalır,
+stoktan bir şey düşmez. Mağaza kasasının panelden gelen ürünü ise (KP-20b, 17 Aralık 2026) satırda perakende kimliğiyle gelir
+ve yalnız kendi şubesinin perakende kataloğuna bağlanır; o satır panelin ürününe hiçbir şubede bağlanmaz
+([ASILPOS.md](ASILPOS.md) › Gün sonu › Mağaza satırı).
 
 | Yol | Kural |
 | --- | --- |
 | Gün sonu gelişi (kalem, site, ad adımları) | Yabancı şubenin satırı hiçbir adımdan geçmez. Kasanın kendi hizmet işareti (karaoke gibi) korunur: ürün bağı değildir. Kalem ve site adımı da atlanır, çünkü ikisi de Türkiye ürününe (reçetesiyle) götürür; satırın kalem ve menü kimliği yine saklanır |
 | Ad hafızasının geriye dönük uygulanması | Türkiye satırından öğrenilen eşleme (Satışlar'da seçim, "Önerileri uygula", ürün kartı, Kasada var) yalnız ana para birimindeki şubelerin satırlarına yayılır; site bağının ve yeni ürün açmanın yayılması da öyle |
-| Elle bağlama | Yabancı şubenin satırına ürün, "hizmet" ya da "eşleşmeyi kaldır" yazılmaz; yalnız o şubede geçen bir adı eşlemek, onu ürün açarak bağlamak, siteden ürün açmak, Kasada var'dan panele almak ya da yerel ürüne bağlamak da reddedilir. Ret metni: "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır." (rakamsız, "₺" ve "TL" yok). Aynı istekte Türkiye satırı da varsa istek bütün olarak reddedilir |
+| Elle bağlama | Yabancı şubenin satırına ürün, "hizmet" ya da "eşleşmeyi kaldır" yazılmaz; yalnız o şubede geçen bir adı eşlemek, onu ürün açarak bağlamak, siteden ürün açmak, Kasada var'dan panele almak ya da yerel ürüne bağlamak da reddedilir. Ret metni: "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır." (rakamsız, "₺" ve "TL" yok). Aynı istekte Türkiye satırı da varsa istek bütün olarak reddedilir |
 | Satışlar'da elle girilen satır (P10a, 0.90.0) | Yabancı şubede yazılır (şubenin para biriminde, KES kuruşsuz) ama ad hafızası uygulanmaz: satır ürünsüz kalır. Ürün seçici ve "Yeni ürün aç" o şubede yok |
 | Ad hem Türkiye'de hem yabancı şubede geçiyorsa | Eşleme yazılır (hafıza işletme genelidir) ama yalnız Türkiye satırlarına uygulanır |
 | Okurken çözümleme | Kasa ikramı ve stok defteri saklanan bağı olmayan satırı okurken çözer: yabancı şubede çözmez. "Tümü"de iki kasa birlikte okunsa da Nairobi'nin satırı Tuzla'nın ürününe düşmez |
@@ -692,7 +695,8 @@ beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para
 | --- | --- | --- |
 | Siparişler, Karaoke (ve Doluluk), Site menüsü | Kapalı | Açık (özelliğe ve site bağına göre) |
 | Hammaddeler (fatura okuma ve fiyat onayı dahil), Reçete defteri | Kapalı | Açık |
-| Stok sayımı (Eldeki stok, Mal girişi, Geçmiş dönem, Tahmini stok dahil), Tutarlılık, Kaçak raporu | Kapalı | Açık |
+| Stok sayımı (Eldeki stok, Mal girişi, Geçmiş dönem, Tahmini stok dahil), Tutarlılık | Kapalı | Açık |
+| Kaçak raporu | Açık: mağazanın sayımlarıyla, şubenin para biriminde (PN13; [RAPORLAR.md › Mağazada](RAPORLAR.md#mağazada-pn13-17-aralık-2026)) | Açık (yabancı para birimli kafede para biriminde kapalı) |
 | Komisyon & hakediş (yemek kartı ve paket servis platformları) | Kapalı | Kapalı |
 | Paraşüt (fatura okuma ve ürün bağlantıları dahil) | Açık | Kapalı |
 | Maaşlar (bordro ve SGK oranları; Personel belgeleri ve avanslar açık kalır) | Açık | Kapalı |
@@ -733,7 +737,7 @@ beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para
 ### Şube tipine göre ekranlar: menü, kapalı ekran ve eylemler
 
 - **Menü**: kenar çubuğu, telefonun çekmecesi, alt menü, komut paleti ve bölüm sekmeleri (Maaşlar, Nakit planı, Sayım,
-  Tutarlılık, Kaçak) kapalı ekranı göstermez; komut paletinin kayıt araması da kapalı ekrana götüren kaydı (perakende
+  Tutarlılık) kapalı ekranı göstermez; komut paletinin kayıt araması da kapalı ekrana götüren kaydı (perakende
   şubede hammadde) listelemez. Perakende şubede "Kafe" grubunun adı **Mağaza**; personelin alt menüsünde
   Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya; stoğu açık mağazada alt menü Sayım'la başlar (rol başına
   hücreler: [MAGAZA-STOK.md §14](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)). Bugün'ün kapalı
@@ -821,8 +825,10 @@ birindedir:
   yazıldıysa ayın tamamı aynı oranla. Kâr "kayıtlı giderlerle"dir: KDV hariç ciro − şubenin kendi sabit giderleri ve
   aylık harcamaları (Gelir-gider'de gösterilen satırlar); mal stoğunun değişimi ve bordro dahil değil, maaşlar Aylık
   harcamalar'a yazıldıysa girer. Genel bakış'ta "Net satış (KDV hariç)" ve "Kâr / zarar (kayıtlı giderlerle)" kartları,
-  Gelir-gider'de "Aylık ciro (KDV hariç)" ve kâr satırı; iki ekran aynı sayıyı verir. Ay sonu tahmini, kâr hedefi,
-  başabaş ve brüt marj kapalı kalır (Türkiye bordrosu ve Türk lirası mal maliyeti). Ülkenin vergi tablosu yoksa KDV
+  Gelir-gider'de "Aylık ciro (KDV hariç)" ve kâr satırı; iki ekran aynı sayıyı verir. Ay sonu tahmini, kâr hedefi ve
+  başabaş kapalı kalır (Türkiye bordrosu ve Türk lirası mal maliyeti). Mağazada (perakende) brüt marj PN12'den beri
+  kataloğun alış fiyatıyla: alış fiyatı × satılan adet, maliyeti bilinmeyen satış ayrı ve brüt kâra girmez; yalnız
+  yönetici görür ([PARA-BICIMI.md › Brüt marj](PARA-BICIMI.md#dönüşen-ekranlar)). Ülkenin vergi tablosu yoksa KDV
   hariç ciro hesaplanmaz, P10a'nın notu kalır. Kenya'nın kasa günü P12'den beri kabul edilir: geçiş gününden sonraki
   günler kasanın dökümünden, öncekiler oranla. Türkiye şubelerinde ve "Tümü"de hiçbir şey değişmedi. Kural ve gerekçe
   [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
@@ -834,7 +840,8 @@ birindedir:
   kaydın şubesine bakar (`ayniParaKaydi`): Tuzla ya da "Tümü" seçiliyken yabancı şubenin kaydına, yabancı şube
   seçiliyken Türkiye şubesinin ya da işletme genelinin kaydına yazılmaz. Personelin zayi isteği o şubede gönderilmez
   (Onaylar kapalı). Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para"da kaldı (lira ile şilin aynı tabloda
-  toplanamaz, ülkeye göre bordro yok; reçete maliyeti ve sayım P12). Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
+  toplanamaz, ülkeye göre bordro yok; reçete maliyeti ve sayım P12). Kaçak raporu mağazada hazır (PN13): mağazanın
+  sayımlarından, şubenin para biriminde. Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
 - **Kafenin hazır ekranları Kasa raporu, Bugün, Genel bakış, Satışlar, Gelir-gider, Sabit giderler, Aylık harcamalar,
   Zayi & ikram ve Kayıp önleme** (öbür hazır ekranlar mağazanın; mağazada Zayi & ikram tipte kapalı). Biçimleyicinin
   temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar [PARA-BICIMI.md](PARA-BICIMI.md)); KDV hariç

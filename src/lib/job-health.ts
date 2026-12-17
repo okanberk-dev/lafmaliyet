@@ -278,8 +278,9 @@ export type StepResult = { code: string; error?: string | null; note?: string | 
  * Sabah e-postasının adımı. `off` gitmeme nedeni (src/server/notify/digest.ts): kapalı ve Resend kurulmamış sorun
  * sayılmaz (ayar); gönderilecek bir şey varken etkin bildirim adresi yoksa e-posta gitmemiştir, adım sorunlu sayılır.
  * `blocked`: etkin adresler vardı ama hepsi personel ya da pasif hesabın (E-53); neden adresleriyle yazılır, ekranda
- * etkin bir adres görünürken "adres yok" denmesin. `paraAtlandi` (P6): adreslerin hepsi para birimi Türk lirası olmayan
- * şubeye bağlıyken nedeni o yazılır, aynı gerekçeyle.
+ * etkin bir adres görünürken "adres yok" denmesin. `paraAtlandi` (P6, PN09): adreslerin hepsi para birimi Türk lirası
+ * olmayan şubeye bağlıyken nedeni o yazılır, aynı gerekçeyle; o şubenin kendi özeti gittiyse de (`sent`) Türk lirası
+ * şubelerinin haberi kimseye gitmemiştir, adım sorunlu sayılır.
  */
 export function digestStep(r: {
   status: "sent" | "skipped" | "error";
@@ -291,6 +292,7 @@ export function digestStep(r: {
 }): StepResult {
   // Birden çok alıcı grubundan biri gidemedi (şubeye bağlı adresler; docs/BILDIRIMLER.md): gidenler gitti, iş hata söyler
   if (r.status === "sent" && r.partialError) return { code: "error", error: `bir alıcı grubuna gidemedi: ${r.partialError}` };
+  if (r.status === "sent" && r.paraAtlandi) return { code: "norecipient", error: `${foreignOnlyText(r.paraAtlandi)}; o şubenin kendi özeti gitti` };
   if (r.status === "sent") return { code: "sent" };
   if (r.status === "error") return { code: "error", error: r.error };
   if (r.off === "norecipient") {
@@ -301,12 +303,16 @@ export function digestStep(r: {
         : r.paraAtlandi
           ? // Etkin adreslerin hepsi para birimi Türk lirası olmayan şubeye bağlı (P6): ekranda etkin adres görünürken "adres
             // yok" denmez; Türk lirası şubelerinin ve işletme genelinin kalemleri yine kimseye gitmedi, adım sorunlu kalır
-            `gönderilecek bir şey vardı ama etkin bildirim adreslerinin şubeleri başka para biriminde; sabah özeti o şubeler için henüz verilmiyor (${r.paraAtlandi} adres bildirim günlüğünde)`
+            foreignOnlyText(r.paraAtlandi)
           : "gönderilecek bir şey vardı ama etkin bildirim adresi yok",
     };
   }
   return { code: r.off === "disabled" ? "off" : (r.off ?? "skipped") };
 }
+
+/** Adreslerin hepsi yabancı para birimli şubeye bağlıyken sabah adımının nedeni (P6, PN09) */
+const foreignOnlyText = (n: number) =>
+  `gönderilecek bir şey vardı ama etkin bildirim adreslerinin hepsi başka para birimli şubeye bağlı (${n} adres); Türk lirası şubelerinin özeti gidecek adres yok`;
 
 /** Hatırlatıcı bildiriminin adımı: hiçbir cihaza gidemediyse hata; bildirimi açık cihazı olmayan kişi sorun değil */
 export function reminderStep(r: { users: number; sent: number; failed: number } | { error: string }): StepResult {

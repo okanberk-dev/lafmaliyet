@@ -60,6 +60,12 @@ const saleItemId = soft(
     .union([z.number().int().min(1).max(SALE_ITEM_ID_MAX), z.string().trim().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(z.number().max(SALE_ITEM_ID_MAX))])
     .nullable(),
 );
+/**
+ * KP-20b (17 Aralık 2026): mağaza satırının panel perakende ürün kimliği (perakende kataloğunun ürün kimliği; kasanın `lines[].perakendeId`'si,
+ * AsilPOS docs/03-ENTEGRASYON.md §4). Yalnız tam sayı (kasa sayı gönderir); `null` yok demektir. Yalnız mağaza kasası ve yalnız
+ * panelden gelen ürünün satırında yazar: kafenin gövdesinde alan hiç yoktur. Bozuk gelen yalnız bu alanı düşürür (soft)
+ */
+const perakendeId = soft(z.number().int().min(1).max(SALE_ITEM_ID_MAX).nullable());
 /** `lines[].listPrices` en çok bu kadar fiyat (AsilPOS docs/03-ENTEGRASYON.md §4) */
 export const LIST_PRICES_MAX = 20;
 /** Serbest metin neden: kırpılır, en çok 200 karakter, boşsa null (KVKK: AsilPOS da 200'de keser) */
@@ -191,6 +197,11 @@ const lineSchema = z.object({
    * fiyatı değildir. Bozuksa yok sayılır, gün reddedilmez
    */
   listPrices: soft(z.array(z.object({ price: tl, qty })).max(LIST_PRICES_MAX)),
+  /**
+   * KP-20b: mağaza satırının perakende ürün kimliği. Satır önce bununla ve yalnız kendi şubesinin kataloğunda bulunur
+   * (perakendePosLine); kimlikli satır panelin (Türkiye) ürünlerine hiçbir yoldan bağlanmaz. İkram ve iptalde yok
+   */
+  perakendeId,
 });
 
 const ikramSchema = z.object({
@@ -832,7 +843,7 @@ function droppedSoftFields(json: unknown, data: PosDayPush): string[] {
     if (sent(rawVat[i], "code") && v.code === undefined) out.push(`z.vat.${i}.code`);
   });
   data.lines.forEach((l, i) => {
-    for (const k of ["gross", "isAddon", "listPrices", "saleItemId"] as const) if (sent(raw.lines?.[i], k) && l[k] === undefined) out.push(`lines.${i}.${k}`);
+    for (const k of ["gross", "isAddon", "listPrices", "saleItemId", "perakendeId"] as const) if (sent(raw.lines?.[i], k) && l[k] === undefined) out.push(`lines.${i}.${k}`);
   });
   data.ikram.forEach((l, i) => {
     for (const k of ["kind", "personKind", "saleItemId"] as const) if (sent(raw.ikram?.[i], k) && l[k] === undefined) out.push(`ikram.${i}.${k}`);
@@ -913,8 +924,13 @@ export function saleItemProduct(
 export interface PosLineMatch {
   productId: number | null;
   isService: boolean;
-  /** Nereden bulundu: panelin satış kalemi, sitenin kalemi, POS adı eşleştirmesi, AsilPOS'un hizmet işareti; bulunmadıysa null */
-  via: "kalem" | "site" | "eslestirme" | "hizmet" | null;
+  /**
+   * Nereden bulundu: panelin satış kalemi, sitenin kalemi, POS adı eşleştirmesi, AsilPOS'un hizmet işareti, şubenin perakende
+   * kataloğu (KP-20b); bulunmadıysa null
+   */
+  via: "kalem" | "site" | "eslestirme" | "hizmet" | "perakende" | null;
+  /** KP-20b: satırın bağlandığı perakende ürünü (yalnız `via: "perakende"`; o zaman `productId` hep null) */
+  perakendeUrunId?: number;
 }
 
 /**
@@ -957,9 +973,31 @@ export function resolvePosLine(
 
 /**
  * Para birimi ana para birimi olmayan şubenin satırı (P7; src/lib/ad-esleme.ts): resolvePosLine'ın hiçbir adımı (satış
- * kalemi, sitenin kalemi, POS adı eşleştirmesi) çalışmaz, çünkü üçü de panelin Türkiye ürünlerine çıkar. Satır KP-20b'nin
- * perakende kataloğu gelene dek ürünsüz kalır; yalnız kasanın kendi hizmet işareti (ürün bağı değil) korunur
+ * kalemi, sitenin kalemi, POS adı eşleştirmesi) çalışmaz, çünkü üçü de panelin Türkiye ürünlerine çıkar. Kimliksiz satır
+ * ürünsüz kalır (kimlikli mağaza satırı perakendePosLine'la şubenin kataloğuna bağlanır); yalnız kasanın kendi hizmet
+ * işareti (ürün bağı değil) korunur
  */
 export function yabanciPosLine(line: Pick<PosDayLine, "isService">): PosLineMatch {
   return line.isService ? { productId: null, isService: true, via: "hizmet" } : { productId: null, isService: false, via: null };
+}
+
+/**
+ * Satırın perakende kimliği (KP-20b): kasanın `perakendeId`'si; hizmet satırında (kasanın hizmet işareti ürün bağı değildir,
+ * önce gelir) ve ek parçası satırında (`isAddon`; satış kalemi kimliği gibi, lineSaleItemId) yok sayılır. Yoksa null. Gün
+ * alımı bunu `pos_daily_sales.perakende_kimligi`'ne yazar
+ */
+export const linePerakendeId = (line: { perakendeId?: number | null; isService: boolean; isAddon?: boolean }): number | null =>
+  line.isService || line.isAddon ? null : (line.perakendeId ?? null);
+
+/**
+ * Mağaza satırının ürünü (KP-20b; docs/ASILPOS.md › Gün sonu, docs/PERAKENDE-KATALOG.md): kimliği olmayan satırda null (satır
+ * bugünkü yoldan çözülür: resolvePosLine ya da yabanciPosLine). Kimlikli satır panelin (Türkiye) ürünlerine hiçbir yoldan
+ * bağlanmaz (P7; kalem, site ve ad adımı çalışmaz, para birimi ne olursa olsun): kimlik `katalog`'daysa (şubenin kendi
+ * perakende ürünleri, arşivdeki de; src/server/perakende/gun-satiri.ts) satır o ürüne bağlanır, değilse (başka şubenin ya da
+ * olmayan ürün) ürünsüz kalır. Reddi çağıran günlüğe yazar (src/server/asilpos/ingest.ts)
+ */
+export function perakendePosLine(line: { perakendeId?: number | null; isService: boolean; isAddon?: boolean }, katalog: ReadonlySet<number>): PosLineMatch | null {
+  const id = linePerakendeId(line);
+  if (id === null) return null;
+  return katalog.has(id) ? { productId: null, isService: false, via: "perakende", perakendeUrunId: id } : { productId: null, isService: false, via: null };
 }

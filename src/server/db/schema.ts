@@ -3430,9 +3430,30 @@ export const posDailySales = pgTable(
      * AsilPOS ve hizmet satırı: null ("Bilinmiyor"; ciro / adetten çıkarılmaz)
      */
     listPrices: jsonb("list_prices").$type<{ price: number; qty: number }[]>(),
+    /**
+     * KP-20b (17 Aralık 2026; docs/ASILPOS.md › Gün sonu): kasanın satıra yazdığı perakende kimliği, olduğu gibi
+     * (`lines[].perakendeId`; src/lib/asilpos/day.ts linePerakendeId: hizmet ve ek parçası satırında yok sayılır). Kimlik
+     * kabul de edilse reddedilse de (başka şubenin ya da olmayan ürün, perakende olmayan şube) yazılır; yoksa ya da bozuksa
+     * boş. Yabancı anahtar yok: reddedilen kimlik de saklanır. Doluyken `product_id` boştur: kimlikli satır panelin
+     * (Türkiye) ürününe hiçbir yoldan bağlanmaz (CHECK). Sonradan bağlama, Satışlar'ın eşleştirmesi, eşleşmeyen sayımları ve
+     * okuma anındaki bağ ürünsüz satırı bu sütunla ayırır (katalog bağı düşse de kimlik kalır). Kafe satırında hep boş
+     */
+    perakendeKimligi: integer("perakende_kimligi"),
+    /**
+     * KP-20b: mağaza satırının bağlandığı perakende ürünü: `perakende_kimligi` satırın kendi şubesinin kataloğundaysa
+     * (src/server/perakende/gun-satiri.ts) o ürün, değilse boş. Yalnız kimlikli satırda dolabilir (CHECK). Katalogda ürün
+     * silinmez, arşivlenir; bağ yine de düşerse (`set null`) satır kimliğiyle ayırt edilir. Kafe satırında hep boş
+     */
+    perakendeUrunId: integer("perakende_urun_id").references(() => perakendeUrunler.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("pos_daily_sales_date_pos_name_uq").on(t.date, t.branchId, t.posName)],
+  (t) => [
+    uniqueIndex("pos_daily_sales_date_pos_name_uq").on(t.date, t.branchId, t.posName),
+    // Kimlikli satıra panelin ürünü yazılmaz; katalog bağı yalnız kimlikli satırda (ikisi birlikte: katalog bağı ile
+    // panelin ürünü aynı satırda dolamaz)
+    check("pos_daily_sales_perakende_kimligi_ck", sql`${t.perakendeKimligi} is null or ${t.productId} is null`),
+    check("pos_daily_sales_perakende_urun_ck", sql`${t.perakendeUrunId} is null or ${t.perakendeKimligi} is not null`),
+  ],
 );
 
 /**

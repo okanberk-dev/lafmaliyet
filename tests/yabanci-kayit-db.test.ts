@@ -116,10 +116,10 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     if (process.env.YABANCI_KAYIT_DOK) console.log(`---- ${ad}\n${metin(html).replace(/\s+/g, " ")}`);
     return html;
   };
-  /** Kenya'da çizilmeyen "para" ekranlarına bağlantı yok */
-  const baglantiYok = (html: string, ne: string) => {
+  /** Kenya'da çizilmeyen "para" ekranlarına bağlantı yok (`haric`: o şubede açık olan, ör. mağazada Kaçak raporu, PN13) */
+  const baglantiYok = (html: string, ne: string, haric: readonly string[] = []) => {
     // Alt yol ayrı ekrandır (Personel belgeleri parasız, açık): adres tam ya da sorgu / çapayla biter
-    for (const href of PARA_EKRANLARI) for (const son of ['"', "?", "#"]) assert.ok(!html.includes(`href="${href}${son}`), `${ne}: ${href} bağlantısı yok`);
+    for (const href of PARA_EKRANLARI.filter((h) => !haric.includes(h))) for (const son of ['"', "?", "#"]) assert.ok(!html.includes(`href="${href}${son}`), `${ne}: ${href} bağlantısı yok`);
   };
   /** Notun dışındaki metin (not, düşenleri adıyla sayar: "Maaşlar", "kira stopajı", "başabaş") */
   const notDisi = (yazi: string, ekran: YabanciKayitEkrani) => {
@@ -130,7 +130,7 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
 
   // ---------------------------------------------------------------- Kapılar
 
-  test("kapılar: Mombasa'da dört ekran açık; Nairobi'de Zayi tipçe kapalı; Şube karşılaştırma, İşçilik ve Kaçak para biriminde kapalı", async () => {
+  test("kapılar: Mombasa'da dört ekran açık; Nairobi'de Zayi tipçe kapalı; Şube karşılaştırma, İşçilik ve Kaçak para biriminde kapalı (Kaçak mağazada açık)", async () => {
     const { tipKapisi } = await import("../src/components/panel/tip-kapisi");
     const ekran = await import("../src/server/ekran-tipi");
     await girisYap(o, o.users.admin, MOMBASA.id);
@@ -142,7 +142,8 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
       assert.notEqual(await tipKapisi(yol, { admin: true }), null, `${yol}: kapalı`);
     }
     await girisYap(o, o.users.admin, KENYA.id);
-    for (const yol of ["/panel/giderler", "/panel/harcamalar", "/panel/raporlar/kayip"]) assert.equal(await tipKapisi(yol, { admin: true }), null, `${yol}: Nairobi'de açık`);
+    // Kaçak raporu mağazada hazır (PN13): Nairobi'de açık
+    for (const yol of ["/panel/giderler", "/panel/harcamalar", "/panel/raporlar/kayip", "/panel/raporlar/kacak"]) assert.equal(await tipKapisi(yol, { admin: true }), null, `${yol}: Nairobi'de açık`);
     assert.notEqual(await tipKapisi("/panel/zayi", { admin: true }), null, "Zayi perakendede tipçe kapalı (KP-49)");
   });
 
@@ -207,9 +208,11 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     assert.doesNotMatch(yazi, TL_IZI);
     assert.ok(!govde.includes("Şubedeki payı"), "pay sütunu yok");
     assert.ok(!govde.includes("KDV hariç"), "KDV hariç maliyet yok");
-    baglantiYok(html, "Kayıp önleme");
-    // Sekme satırı: Şube karşılaştırma, İşçilik ve Kaçak "para"; Kayıp önleme tek kalınca sekme çizilmez
+    baglantiYok(html, "Kayıp önleme", ["/panel/raporlar/kacak"]);
+    // Sekme satırı: Şube karşılaştırma ve İşçilik "para"; Kaçak raporu mağazada hazır (PN13): Nairobi'de Kaçak raporu ve
+    // Kayıp önleme sekmeleri
     assert.ok(!html.includes('href="/panel/raporlar"'), "Şube karşılaştırma sekmesi yok");
+    assert.ok(html.includes('href="/panel/raporlar/kacak"'), "Kaçak raporu sekmesi var (mağazada hazır)");
   });
 
   test("Tuzla: aynı sayfalar Türkiye görünümünü çizer (₺ ile, not yok, KES yok)", async () => {

@@ -1638,6 +1638,29 @@ test("geriAlmaPlani: dokunulmamış güncelleme geri döner; değişmiş, çakı
   assert.equal(kendi.adimlar[0].karar, "geri_alindi");
 });
 
+test("geriAlmaPlani: KRA alanı olmayan şubede (Türkiye) geri alma KRA alanını yazmaz; Kenya'da yazar; öbür alanlar aynı", () => {
+  const guncel = [urun({ id: 1, rev: 2, fiyat: 2_000_00 }), urun({ id: 2, rev: 2 })];
+  const kayitlar: AktarmaKaydi[] = [
+    { urunId: 1, satirNo: 2, islem: "guncellendi", once: { fiyat: 1_000_00, menseUlke: "KE", siniflandirmaKodu: "5020230100" }, sonra: { fiyat: 2_000_00, menseUlke: "CN", siniflandirmaKodu: null }, revSonra: 2 },
+    { urunId: 2, satirNo: 3, islem: "arsivden_alindi", once: { ambalajBirimi: "CT", miktarBirimi: "U", ad: "Eski" }, sonra: { ambalajBirimi: "BX", miktarBirimi: "KG", ad: "Yeni" }, revSonra: 2 },
+  ];
+  const ke = geriAlmaPlani(kayitlar, guncel, guncel, new Set(), true);
+  assert.deepEqual(ke, geriAlmaPlani(kayitlar, guncel, guncel, new Set()), "varsayılan bugünkü gibi");
+  assert.deepEqual(ke.adimlar.map((a) => a.once), [kayitlar[0].once, kayitlar[1].once]);
+  const tr = geriAlmaPlani(kayitlar, guncel, guncel, new Set(), false);
+  assert.deepEqual(
+    tr.adimlar.map((a) => [a.urunId, a.karar, a.once, a.arsivle]),
+    [
+      [1, "geri_alindi", { fiyat: 1_000_00 }, false],
+      [2, "arsivlendi", { ad: "Eski" }, true],
+    ],
+  );
+  assert.deepEqual([tr.geriDonen, tr.arsivlenen], [ke.geriDonen, ke.arsivlenen]);
+  // KRA'sız kaydın planı iki şubede aynı (Türkiye'nin bugünkü geri alması değişmez)
+  const sade: AktarmaKaydi[] = [{ urunId: 1, satirNo: 2, islem: "guncellendi", once: { fiyat: 1_000_00 }, sonra: { fiyat: 2_000_00 }, revSonra: 2 }];
+  assert.equal(geriAlmaOzu(geriAlmaPlani(sade, guncel, guncel, new Set(), false)), geriAlmaOzu(geriAlmaPlani(sade, guncel, guncel, new Set(), true)));
+});
+
 // ---------------------------------------------------------------- Metin
 
 test("metin: her sorun kodunun iki dilde metni var; yerler aynı; İngilizcede Türkçe harf yok", () => {
@@ -2013,6 +2036,23 @@ test("başlık (Türkiye ve Kenya ayrı): Türkiye'de KRA sütunları yok sayıl
     ke.notlar.map((n) => [n.kod, n.param]),
     [["yok_sayilan_sutunlar", { adlar: "VAT rate, KDV oranı" }]],
   );
+  // Türkiye'de "Vergi kodu" ile "KDV oranı" birlikte: vergi kodu öncelikli, KDV oranı yok sayılır (çift sütun değil); sıra ne olursa olsun
+  const T = { currency: "TRY", country: "TR", maliyet: true };
+  for (const [basliklar, beklenen, adlar] of [
+    [["SKU", "KDV oranı", "Vergi kodu"], ["sku", null, "vergiKodu"], "KDV oranı"],
+    [["SKU", "Tax code", "VAT rate", "Country of origin (KRA)"], ["sku", "vergiKodu", null, null], "VAT rate, Country of origin (KRA)"],
+    [["SKU", "Country of origin (KRA)", "vatrate", "VAT code"], ["sku", null, null, "vergiKodu"], "Country of origin (KRA), vatrate"],
+  ] as const) {
+    const t = basliklariTani(basliklar, T);
+    assert.deepEqual(t.hatalar, [], basliklar.join(" | "));
+    assert.deepEqual(t.sutunlar.map((s) => s?.alan ?? null), beklenen, basliklar.join(" | "));
+    assert.deepEqual(t.notlar.map((n) => [n.kod, n.param]), [["yok_sayilan_sutunlar", { adlar }]], basliklar.join(" | "));
+  }
+  // İki vergi kodu sütunu yine çift sütun (yalnız kod sütunları sayılır); iki KDV oranı sütunu da
+  assert.deepEqual(basliklariTani(["SKU", "Vergi kodu", "KDV oranı", "Tax code"], T).hatalar.map((h) => [h.kod, h.param]), [["cift_sutun", { sutunlar: "B, D", alan: "vergiKodu" }]]);
+  assert.deepEqual(basliklariTani(["SKU", "KDV oranı", "VAT rate"], T).hatalar.map((h) => [h.kod, h.param]), [["cift_sutun", { sutunlar: "B, C", alan: "vergiKodu" }]]);
+  // Kenya bugünkü gibi: KDV oranı zaten tanınmaz
+  assert.deepEqual(basliklariTani(["SKU", "KDV oranı", "Tax code"], { currency: "KES", country: "KE", maliyet: true }).sutunlar.map((s) => s?.alan ?? null), ["sku", null, "vergiKodu"]);
   // Taslağın sütunları: Türkiye'de saklı KRA sütunu (eski taslak) boş kalır, plan değişir ve yeniden önizlenir
   assert.deepEqual(
     girdiSutunlari(["sku", "menseUlke", "siniflandirmaKodu", "vergiKodu"], "TR").map((x) => x?.alan ?? null),

@@ -50,7 +50,9 @@ import { acceptedStockOnly, flagStockOnlyInvoices, stockOnlyIds, updateAcceptedS
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { storeUpload } from "@/server/documents";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { paraKaydiKilidi } from "@/server/para";
 import { invoiceAccountOf, invoiceAccountWhere } from "@/server/parasut/accounts";
 import { findSameInvoiceNo, invoiceNoKey } from "@/server/parasut/mapping";
 import { applyProductLinks, IGNORE_KEY } from "@/server/parasut/sync";
@@ -208,6 +210,9 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
       const ledgerBase = await ledgerBaseForNew(data.supplier, null);
       // Şube: pencerenin seçimi; gönderilmediyse (eski sekme, asistan) tedarikçi kartının varsayılanı
       const branchCols = invoiceBranchCols(branch !== undefined ? branch : await supplierDefaultFor(data.supplier));
+      // Faturanın şubesi kilitli (K-05): şubenin ilk para kaydı para birimi değişikliğiyle yarışmasın. Pencerenin seçtiği şube
+      // kapıdan geçti (Türk lirası); tedarikçi kartının varsayılanı kapıya girmez, yalnız kilitlenir (davranış bugünkü gibi)
+      const kilitBirimi = branch ? ANA_PARA_BIRIMI : null;
       let fromCash: PendingCashOutInvoice | null = null;
       let row: { id: number };
       let credit = none;
@@ -218,6 +223,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
         // Kasadan ödenmiş alımın faturası hesaptaki parayı kullanmaz (inceleme D3): parası kasadan çıktı, avans bir
         // sonraki faturanındır. Ödendiyse ödeme şekli nakit, günü pencerenin (kasanın günü)
         const out = await db.transaction(async (tx) => {
+          await paraKaydiKilidi(tx, kilitBirimi, branchCols.branchId);
           await lockCashOut(tx, cashOutId);
           // Aynı anahtarla bekleyen ikinci istek: birincinin faturası döner ("artık beklemiyor" denmez)
           const same = await byKey(tx);
@@ -238,11 +244,14 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
         // yazılır, hesaptaki para sayılır, karşılanmayan kalan kullanıcının günüyle ödendi işaretlenir. Aynı anahtarla
         // aynı anda gelen ikinci istek satır açmaz (benzersiz dizin), birincinin faturası döner
         const viaCredit = !data.unpaid && ledgerBase !== null;
-        const [inserted] = await db
-          .insert(s.invoices)
-          .values({ ...data, ...branchCols, clientKey, unpaid: data.unpaid || viaCredit, paidAt: data.unpaid || viaCredit ? null : (paidAt ?? null), ledgerBase })
-          .onConflictDoNothing({ target: s.invoices.clientKey })
-          .returning({ id: s.invoices.id });
+        const [inserted] = await db.transaction(async (tx) => {
+          await paraKaydiKilidi(tx, kilitBirimi, branchCols.branchId);
+          return tx
+            .insert(s.invoices)
+            .values({ ...data, ...branchCols, clientKey, unpaid: data.unpaid || viaCredit, paidAt: data.unpaid || viaCredit ? null : (paidAt ?? null), ledgerBase })
+            .onConflictDoNothing({ target: s.invoices.clientKey })
+            .returning({ id: s.invoices.id });
+        });
         if (!inserted) {
           const same = await byKey();
           if (!same) throw new Error("İstemci anahtarı çakıştı ama fatura bulunamadı");
@@ -296,9 +305,19 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
     // Faturasız alımı bağlı fatura kafe dışına, komisyona ya da iadeye geçemez (E-45): kural kilitli satırda okunur,
     // alanlar aynı işlemde yazılır (aynı anda bağlanan fatura bekler)
     const nextLink = { category: data.category, payable: isParasutLinked(cur) ? cur.payable : data.payable };
+    // Başka şubeye taşınan fatura o şubenin para kaydı olur: şube satırı kilitli (K-05; şube kapıdan geçti, Türk lirası)
+    const yeniSube = branch !== undefined ? invoiceBranchCols(branch).branchId : null;
+    const tasinan = yeniSube && yeniSube !== cur.branchId ? yeniSube : null;
     const writeFields = async (set: Partial<typeof s.invoices.$inferInsert>) => {
-      if (!linkedInvoiceProblem(cur, nextLink)) return void (await db.update(s.invoices).set(set).where(eq(s.invoices.id, id)));
+      if (!linkedInvoiceProblem(cur, nextLink)) {
+        if (!tasinan) return void (await db.update(s.invoices).set(set).where(eq(s.invoices.id, id)));
+        return void (await db.transaction(async (tx) => {
+          await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, tasinan);
+          await tx.update(s.invoices).set(set).where(eq(s.invoices.id, id));
+        }));
+      }
       await db.transaction(async (tx) => {
+        await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, tasinan);
         const locked = await tx.select().from(s.invoices).where(eq(s.invoices.id, id)).for("update");
         await assertLinkedStayLinkable(tx, locked, () => nextLink, () => "Fatura kaydedilmedi.");
         await tx.update(s.invoices).set(set).where(eq(s.invoices.id, id));
@@ -567,6 +586,8 @@ export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema
     await paraAcikOlmali("/panel/faturalar");
     const db = getDb();
     const result = await db.transaction(async (tx) => {
+      // Faturaların yeni şubeleri kilitli (K-05): kapıdan geçtiler (Türk lirası), para birimi değişikliğiyle yarışmasınlar
+      await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, ...[...wanted.values()].map((v) => invoiceBranchCols(v).branchId));
       const rows = await tx
         .select({ id: s.invoices.id, supplier: s.invoices.supplier, supplierTaxNumber: s.invoices.supplierTaxNumber, branchId: s.invoices.branchId, companyWide: s.invoices.companyWide })
         .from(s.invoices)
@@ -1186,6 +1207,7 @@ export async function restoreInvoice(snapshot: z.input<typeof snapshotSchema> & 
     const values = { ...row, parasutAccount: null, branchId, companyWide: branchId === null && (row.companyWide ?? false) };
     const db = getDb();
     const out = await db.transaction(async (tx) => {
+      await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branchId);
       const [r] = await tx.insert(s.invoices).values(values).returning({ id: s.invoices.id });
       await relinkCashOuts(tx, cashOutIds, r.id, me.name);
       if (!links) return { id: r.id, lost: 0, missed: 0 };
@@ -1248,6 +1270,8 @@ export async function unignoreParasutBill(externalId: string) {
       const allocations = stored?.success ? stored.data : [];
       const unpaidBack = !stored?.success && (parsed.paidByLedger || (entry.cari?.paid ?? 0) > 0.005);
       const row = unpaidBack && !parsed.unpaid ? { ...parsed, unpaid: true, paidAt: null, paidVia: null, paidByLedger: false } : parsed;
+      // Kopyanın şubesi ve Paraşüt hesabı kilitli (K-05; kopya şube kapısından geçmez, yalnız kilit)
+      await paraKaydiKilidi(tx, null, row.branchId, row.parasutAccount);
       const [r] = await tx.insert(s.invoices).values(row).returning({ id: s.invoices.id });
       await relinkCashOuts(tx, cashOutIdsSchema.catch([]).parse(entry.cashOutIds ?? []), r.id, me.name);
       // Silinirken bağlı faturasız alımlar hâlâ bağsızsa yeniden bağlanır (silme gider kayıtlarını yeniden yazmıştı;

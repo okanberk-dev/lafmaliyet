@@ -53,7 +53,7 @@ test("yabanciPosLine: hiçbir adım ürüne bağlamaz; kasanın hizmet işareti 
 
 test("ret metni: şubenin adı ve para birimi, doğal Türkçe, tutar yok", () => {
   const m = yabanciSatirMetni({ name: "Nairobi", currency: "KES" });
-  assert.equal(m, "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır.");
+  assert.equal(m, "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır.");
   assert.doesNotMatch(m, /\d|₺|\bTL\b/);
 });
 

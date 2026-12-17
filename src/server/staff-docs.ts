@@ -11,6 +11,7 @@ import {
   docDigestBox,
   docFileProblem,
   docInputProblem,
+  docKindCountryProblem,
   freshDocAlerts,
   groupDocDigestBox,
   MAX_DOCS_PER_STAFF,
@@ -175,8 +176,16 @@ function checkedFile(file: DocFile): DocumentMime {
 export async function addStaffDoc(db: DB, me: { id: number; name: string }, input: NewStaffDoc, file: DocFile | null, now = new Date()): Promise<{ id: number; staffName: string }> {
   const problem = docInputProblem(input);
   if (problem) throw new UserError(problem);
-  const [person] = await db.select({ id: s.staff.id, name: s.staff.name }).from(s.staff).where(eq(s.staff.id, input.staffId)).limit(1);
+  const [person] = await db
+    .select({ id: s.staff.id, name: s.staff.name, country: s.branches.country })
+    .from(s.staff)
+    .leftJoin(s.branches, eq(s.branches.id, s.staff.branchId))
+    .where(eq(s.staff.id, input.staffId))
+    .limit(1);
   if (!person) throw new UserError("Kişi bulunamadı; sayfayı yenileyin.");
+  // Tür kişinin şubesinin ülkesinde kullanılır mı (TR olmayan şubede SGK işe giriş yok); dosya depoya yazılmadan önce
+  const ulkeSorunu = docKindCountryProblem(input.kind, person.country);
+  if (ulkeSorunu) throw new UserError(ulkeSorunu);
   const [{ n }] = await db.select({ n: count() }).from(s.staffDocuments).where(eq(s.staffDocuments.staffId, input.staffId));
   if (n >= MAX_DOCS_PER_STAFF) throw new UserError(`${person.name} için en çok ${MAX_DOCS_PER_STAFF} belge saklanır; eskilerini silin.`);
   let stored: { key: string; mime: DocumentMime; size: number; name: string | null } | null = null;
@@ -217,6 +226,17 @@ export async function addStaffDoc(db: DB, me: { id: number; name: string }, inpu
 export async function updateStaffDoc(db: DB, id: number, input: DocInput & { note?: string | null }): Promise<{ staffName: string }> {
   const problem = docInputProblem(input);
   if (problem) throw new UserError(problem);
+  // Tür kişinin şubesinin ülkesinde kullanılır mı; kayıtlı türüyle (kural gelmeden girilmiş SGK belgesi) düzeltme serbest
+  const [kayitli] = await db
+    .select({ kind: s.staffDocuments.kind, country: s.branches.country })
+    .from(s.staffDocuments)
+    .innerJoin(s.staff, eq(s.staff.id, s.staffDocuments.staffId))
+    .leftJoin(s.branches, eq(s.branches.id, s.staff.branchId))
+    .where(eq(s.staffDocuments.id, id))
+    .limit(1);
+  if (!kayitli) throw new UserError(DOC_NOT_FOUND_TEXT);
+  const ulkeSorunu = docKindCountryProblem(input.kind, kayitli.country, kayitli.kind);
+  if (ulkeSorunu) throw new UserError(ulkeSorunu);
   const [row] = await db
     .update(s.staffDocuments)
     .set({ kind: input.kind, label: cleanText(input.label, 80), issuedOn: input.issuedOn || null, validUntil: input.validUntil || null, note: cleanText(input.note, 300) })

@@ -10,9 +10,10 @@
  *    getirir. Her seçim veritabanında (`magaza.kdv`), işlem geçmişinde "Şube ayarı" satırı (eski → yeni) ve mağazanın menü
  *    işareti bir artar. Kayıt sürerken (telefon ağı gibi 800 ms gecikmeli istekle) kutu seçilen oranı gösterir, eskisine
  *    dönmez.
- * 2. Ürün formu (Türkiye): "KDV oranı" fiyatlarla aynı ızgarada (KRA bölümünde değil); oran yokken boş seçenek "Mağazanın
+ * 2. Ürün formu (Türkiye): "KDV oranı" fiyatlarla aynı ızgarada (KRA bölümünde değil); oran yokken boş seçenek "Mağaza
  *    oranı (seçilmedi)" ve alanın altında "KDV oranı boş kalan ürün kasaya gitmez" uyarısı (ipucu "mağazanın oranı geçer"
- *    demez; 320 ve 768 px'te uyarı ekranın içinde ve kesilmeden okunur), %20 seçiliyken "Mağazanın oranı (%20 genel oran)"
+ *    demez; 320 ve 768 px'te uyarı ekranın içinde ve kesilmeden okunur, boş seçeneğin yazısı kutuya sığar: PN16), %20
+ *    seçiliyken "Mağaza oranı (%20)"
  *    ve ipucu "Boş bırakırsanız mağazanın oranı geçer" (uyarı yok). Ürüne kendi %10'u verilip kaydedilir; veritabanında
  *    `vergi_kodu` 10, listede ve Ürün bul'da "KDV %10".
  * 3. Toplu işlem (Türkiye): seçili iki ürüne "KDV oranı ata" (%1; değer alanının etiketi "KDV oranı"): önizleme
@@ -24,7 +25,7 @@
  *    Kafe Tuzla'nın Şube ayarları'nda kart yok.
  * 5. Kenya mağazası (KES, İngilizce), müdür 320 px: Ürünler kutusunda B/C/A ("Not chosen: the till default (B)"), uyarı ve
  *    ÖKC notu yok; C seçilince "Products created directly on the till still start with the till default (B)" notu; listede
- *    "Tax A"; ürün formunda KDV alanı fiyatların yanında değil, KRA bölümünde ("Empty means the branch default (C)");
+ *    "Tax A"; ürün formunda KDV alanı fiyatların yanında değil, KRA bölümünde ("Branch default (C)", 320 px'te kutuya sığar);
  *    İngilizce ekranda Türkçe harf yok; seçimi kaldırmak "the till default (B) applies" der. Ülkenin tablosunda olmayan
  *    kayıt (20) kullanılmaz: kutu boş, İngilizce uyarı; B seçilince uyarı kalkar.
  * 6. Yetki: mağazanın müdürü (768 px) Ürünler'de seçer (işlem geçmişinde kendi adıyla); personel Ürünler'i açamaz (Bugün'e
@@ -537,7 +538,7 @@ async function main() {
     denetle(form.fiyatYaninda && !form.kraIcinde, "KDV oranı fiyatlarla aynı ızgarada, KRA bölümünde değil");
     denetle(form.uyari === ALAN_UYARISI_TR, `oran yokken alanın altında uyarı "${ALAN_UYARISI_TR}" ("${form.uyari}")`);
     denetle(!/mağazanın oranı geçer/.test(form.ipucu), `oran yokken ipucu "mağazanın oranı geçer" demez ("${form.ipucu}")`);
-    denetle(form.ilk === "Mağazanın oranı (seçilmedi)", `oran yokken boş seçenek "Mağazanın oranı (seçilmedi)" ("${form.ilk}")`);
+    denetle(form.ilk === "Mağaza oranı (seçilmedi)", `oran yokken boş seçenek "Mağaza oranı (seçilmedi)" ("${form.ilk}")`);
     denetle(JSON.stringify(form.degerler) === JSON.stringify(["", "20", "10", "1", "0"]), `formun seçenekleri ülkenin tablosu (${JSON.stringify(form.degerler)})`);
 
     console.log("1c. Düzen · oran seçilmemiş · 320 ve 768 px (yönetici, dokunmatik)");
@@ -568,7 +569,8 @@ async function main() {
         `Yeni ürün formu ${w} px: oran yokken "ürün kasaya gitmez" uyarısı ekranın içinde ve kesilmeden okunur (${JSON.stringify(uy)})`,
       );
       const sig = await secimSigar(t.sayfa, "[data-urun-formu] [data-alan='vergiKodu']");
-      console.log(`    (bilgi) ${w} px: boş seçeneğin yazısı "${sig.metin}" ${sig.gen} px, kutu ${sig.ic} px`);
+      // PN16: boş seçeneğin yazısı kutunun yazı alanına sığar (önceden 320 px'te 3 px taşıyordu)
+      denetle(sig.metin === "Mağaza oranı (seçilmedi)" && sig.gen <= sig.ic, `Yeni ürün formu ${w} px: boş seçeneğin yazısı kutuya sığar ("${sig.metin}" ${sig.gen} px, kutu ${sig.ic} px)`);
       await ekran(t.sayfa, `tr-urun-formu-${w}`);
       await kapat(t);
     }
@@ -631,7 +633,7 @@ async function main() {
     await y.sayfa.goto(`${BASE}${LISTE}/yeni`, { waitUntil: "networkidle" });
     await y.sayfa.waitForSelector("[data-urun-formu='yeni']", { timeout: 30_000 });
     const ilk20 = await y.sayfa.evaluate(() => (document.querySelector("[data-urun-formu] [data-alan='vergiKodu']") as HTMLSelectElement | null)?.options[0]?.textContent?.trim() ?? "");
-    denetle(ilk20 === "Mağazanın oranı (%20 genel oran)", `%20 seçiliyken boş seçenek "Mağazanın oranı (%20 genel oran)" ("${ilk20}")`);
+    denetle(ilk20 === "Mağaza oranı (%20)", `%20 seçiliyken boş seçenek "Mağaza oranı (%20)" ("${ilk20}")`);
     const ipucu20 = await y.sayfa.evaluate(() => (document.querySelector("[data-urun-formu] [data-alan='vergiKodu']") as HTMLElement | null)?.closest("div.flex-col")?.textContent ?? "");
     denetle(
       ipucu20.includes("Boş bırakırsanız mağazanın oranı geçer") && !(await varMi(y.sayfa, "[data-urun-formu] [data-kdv-alan-secilmedi]")),
@@ -688,7 +690,7 @@ async function main() {
     denetle(turler.some(([d, ad]) => d === "vergi" && ad === "KDV oranı ata"), `toplu işlemin türü "KDV oranı ata" (${JSON.stringify(turler.find(([d]) => d === "vergi"))})`);
     const topluSec = await secenekler(y.sayfa, "[data-toplu-deger]");
     denetle(
-      JSON.stringify(topluSec) === JSON.stringify([["", "Mağazanın oranı (%20 genel oran)"], ["20", "%20 genel oran"], ["10", "%10 indirimli oran"], ["1", "%1 indirimli oran"], ["0", "%0 istisna"]]),
+      JSON.stringify(topluSec) === JSON.stringify([["", "Mağaza oranı (%20)"], ["20", "%20 genel oran"], ["10", "%10 indirimli oran"], ["1", "%1 indirimli oran"], ["0", "%0 istisna"]]),
       `toplu işlemin seçenekleri, boşu mağazanın oranı (${JSON.stringify(topluSec)})`,
     );
     denetle((await metinOf(y.sayfa, "dialog[open] [data-toplu-islem]")).includes("%20, %10, %1, %0; boş bırakılırsa mağazanın oranı"), "ipucu \"%20, %10, %1, %0; boş bırakılırsa mağazanın oranı\"");
@@ -852,11 +854,13 @@ async function main() {
     denetle(keForm.kra.startsWith("Tax authority (KRA) fields"), `formda KRA bölümü ("${keForm.kra}")`);
     denetle(keForm.kraIcinde && keForm.etiket === "Tax code" && !keForm.vatAlani, `vergi kodu KRA bölümünde "Tax code", fiyatların yanında "VAT rate" yok (${keForm.etiket})`);
     denetle(
-      JSON.stringify(keForm.secenek) === JSON.stringify([["", "Empty means the branch default (C)"], ["B", "B · 16% standard rate"], ["C", "C · 0% zero-rated"], ["A", "A · exempt"]]),
+      JSON.stringify(keForm.secenek) === JSON.stringify([["", "Branch default (C)"], ["B", "B · 16% standard rate"], ["C", "C · 0% zero-rated"], ["A", "A · exempt"]]),
       `formun seçenekleri, boşu mağazanın oranı C (${JSON.stringify(keForm.secenek)})`,
     );
     await ingilizce(kp.sayfa, "Ürün formu (Kenya)");
     await duzen(kp.sayfa, "Yeni ürün formu (Kenya, KRA açık) 320 px", ["[data-urun-formu] [data-alan='vergiKodu']"]);
+    const keSig = await secimSigar(kp.sayfa, "[data-urun-formu] [data-alan='vergiKodu']");
+    denetle(keSig.metin === "Branch default (C)" && keSig.gen <= keSig.ic, `Yeni ürün formu (Kenya) 320 px: boş seçeneğin yazısı kutuya sığar ("${keSig.metin}" ${keSig.gen} px, kutu ${keSig.ic} px)`);
     await ekran(kp.sayfa, "ke-urun-formu-320");
     // Seçimi kaldırma: kasanın varsayılanı geçer
     await urunlerAc(kp.sayfa);

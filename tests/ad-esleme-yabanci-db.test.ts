@@ -28,7 +28,7 @@ import { GECIS, gunGovdesi, gunYaz, hafiza, kurAdEsleme, kutukOkumasi, listeSati
 const URL_ = process.env.AD_ESLEME_YABANCI_TEST_DATABASE_URL;
 
 /** Eylemin ret metni (src/lib/ad-esleme.ts yabanciSatirMetni) */
-const RET = "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır.";
+const RET = "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır.";
 const yerel = (id: string, name: string, posNames: string[]): YerelUrun => ({ id, name, category: "Sıcak içecekler", posNames, price: 90, priceL: null, kdv: 10, active: true, hidden: false, twin: null });
 
 /** Eylemin sonucu ret mi (attempt'in biçimi: { ok: false, error }) */
@@ -64,7 +64,7 @@ describe("ad eşlemesi ve yabancı para birimli şube (P7): Nairobi'nin satırı
     const [{ saleItemId }] = await o.db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, t.ihlamur));
     assert.ok(saleItemId, "Ihlamur'un satış kalemi var");
     const satirlarGun = [{ posName: "IHLAMUR KASA", saleItemId }, { posName: "LATTE ORTA", siteMenuId: "mnu-0700", slot: "M" as const }, { posName: "Espresso" }, { posName: "KARAOKE", isService: true }];
-    const ke = await o.ingest.storePosDay(o.db, gunGovdesi("2026-12-05", satirlarGun), new Date(SIMDI), NAIROBI.id);
+    const ke = await o.ingest.storePosDay(o.db, gunGovdesi("2026-12-05", satirlarGun, NAIROBI.currency), new Date(SIMDI), NAIROBI.id);
     assert.deepEqual(ke, { ok: true, lines: 4, matched: 1, unmatched: ["Espresso", "IHLAMUR KASA", "LATTE ORTA"] });
     const tr = await o.ingest.storePosDay(o.db, gunGovdesi("2026-12-05", satirlarGun), new Date(SIMDI), "marina");
     assert.deepEqual(tr, { ok: true, lines: 4, matched: 4, unmatched: [] });

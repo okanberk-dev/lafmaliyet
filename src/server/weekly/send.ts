@@ -27,18 +27,22 @@ import {
   type WeeklyRunResult,
   type WeeklySettings,
 } from "@/lib/weekly/core";
+import { yabanciKasalar, type BranchRow } from "@/lib/branches";
+import { haftalikGecmisAnahtari, haftalikKayitAnahtari } from "@/lib/ozet-para";
 import { addDays } from "@/lib/reminders";
 import { weeklyStatusText } from "@/lib/weekly/text";
 import { logActivity } from "@/server/actions/log";
 import type { CurrentUser } from "@/server/auth/dal";
 import { isPendingInvite } from "@/server/auth/tokens";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { isProductionRuntime } from "@/server/jobs/alerts";
+import { capped } from "@/server/jobs/capped";
 import { isEmailConfigured, resolveFrom, sendEmail, sendFailureText } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { renderWeekly } from "@/server/notify/weekly-template";
 
-import { buildWeekly } from "./collect";
+import { buildForeignWeekly, buildWeekly } from "./collect";
 
 /*
  * Haftalık özetin gönderimi (docs/HAFTALIK-OZET.md): sabah işinin adımı (pazartesi; gidemezse salı ve çarşamba),
@@ -64,8 +68,8 @@ export async function saveWeeklySettings(v: WeeklySettings): Promise<void> {
     .onConflictDoUpdate({ target: s.integrationState.key, set: { value: v, updatedAt: new Date() } });
 }
 
-async function loadWeeklyHistory(): Promise<WeeklyHistory> {
-  const [row] = await getDb().select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, WEEKLY_HISTORY_KEY)).limit(1);
+async function loadWeeklyHistory(key: string = WEEKLY_HISTORY_KEY): Promise<WeeklyHistory> {
+  const [row] = await getDb().select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, key)).limit(1);
   return parseWeeklyHistory(row?.value);
 }
 
@@ -84,11 +88,11 @@ export async function weeklyRecipients(): Promise<{ name: string; email: string 
 
 type LogRow = { id: number; ok: boolean; error: string | null; sentAt: Date };
 
-async function weekRow(weekId: string): Promise<LogRow | null> {
+async function weekRow(weekId: string, key = `${WEEKLY_LOG_PREFIX}${weekId}`): Promise<LogRow | null> {
   const [row] = await getDb()
     .select({ id: s.notificationLog.id, ok: s.notificationLog.ok, error: s.notificationLog.error, sentAt: s.notificationLog.sentAt })
     .from(s.notificationLog)
-    .where(eq(s.notificationLog.key, `${WEEKLY_LOG_PREFIX}${weekId}`))
+    .where(eq(s.notificationLog.key, key))
     .limit(1);
   return row ?? null;
 }
@@ -103,6 +107,17 @@ const cut = (v: string) => (v.length > 300 ? `${v.slice(0, 299)}…` : v);
  * Veritabanı hatası fırlatılır: çağıran yakalar, adım "error" olur.
  */
 export async function runWeeklyStep(now: Date, o: { deadlineAt: number }): Promise<WeeklyRunResult> {
+  const r = await runFirmWeekly(now, o);
+  // Yabancı para birimli kasaların ayrı özetleri işletme geneli özetten SONRA, kalan süreyle (PN09); sonuçları adımı
+  // değiştirmez (Son gönderimler'de ve sunucu günlüğünde). Kendi süre sınırıyla beklenir: veritabanı yavaşlasa da
+  // işletme geneli özetin sonucu adımın sınırından önce döner (yarıda kalan şube özeti arka planda biter ya da düşer)
+  const yabanci = runForeignWeeklies(now, o).catch((e) => console.error("[haftalik] yabancı şube özetleri", e));
+  await capped(yabanci, o.deadlineAt - Date.now(), undefined);
+  return r;
+}
+
+/** İşletme geneli haftalık özet (Türk lirası; bugünkü gönderim) */
+async function runFirmWeekly(now: Date, o: { deadlineAt: number }): Promise<WeeklyRunResult> {
   const week = weekInfo(businessDate(now));
   if (!isProductionRuntime() || week.weekday > WEEKLY_LAST_WEEKDAY) return { status: "skip", weekday: week.weekday };
   const [settings, history] = await Promise.all([loadWeeklySettings(), loadWeeklyHistory()]);
@@ -179,6 +194,84 @@ export async function runWeeklyStep(now: Date, o: { deadlineAt: number }): Promi
   }
   await logActivity(null, "Haftalık özet (otomatik)", `${subject} → ${to.length} adres`);
   return { status: "sent", weekday: week.weekday, items: summary.items.length };
+}
+
+/** Yabancı şubenin haftalık özet kaydının öneki: işletme geneli özetin "haftalik:" kaydıyla karışmaz (loadWeeklyPanel) */
+export const WEEKLY_BRANCH_LOG_PREFIX = "haftalik-sube:";
+
+/**
+ * Yabancı para birimli kasaların haftalık özetleri (PN09; docs/HAFTALIK-OZET.md › Başka para birimli şube): her kasa için
+ * ayrı e-posta, işletme geneli özetin alıcılarına (etkin yöneticiler), şubenin parasıyla ve yalnız ekranı o para biriminde
+ * açık kaynaklarla (buildForeignWeekly). İşletme geneli özetle aynı kurallar: canlıda, pazartesi–çarşamba, ayar açık,
+ * Resend kurulu; haftada bir kez (kayıt "haftalik-sube:<hafta>:<şube>", şubenin kaydı); açıkça reddedilen ertesi gün
+ * yeniden denenir, belirsiz asla. Süre yetmezse kalan kasa yarına kalır. Yabancı kasa yokken (bugün) hiçbir şey okunmaz
+ */
+async function runForeignWeeklies(now: Date, o: { deadlineAt: number }): Promise<void> {
+  const week = weekInfo(businessDate(now));
+  if (!isProductionRuntime() || week.weekday > WEEKLY_LAST_WEEKDAY || !isEmailConfigured()) return;
+  const foreign = yabanciKasalar(await listBranches());
+  if (!foreign.length || !(await loadWeeklySettings()).enabled) return;
+  for (const sube of foreign) {
+    if (o.deadlineAt - Date.now() < WEEKLY_COLLECT_MS + WEEKLY_SEND_MS + 1_500) return;
+    await sendForeignWeekly(now, week, sube, o.deadlineAt);
+  }
+}
+
+async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, sube: BranchRow, deadlineAt: number): Promise<void> {
+  const historyKey = haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id);
+  if ((await loadWeeklyHistory(historyKey)).weeks[week.id]) return;
+  const key = haftalikKayitAnahtari(WEEKLY_BRANCH_LOG_PREFIX, week.id, sube.id);
+  const row = await weekRow(week.id, key);
+  const state = claimStateOf(asClaim(row), Date.now());
+  if (state === "sent" || state === "busy" || state === "unknown") return;
+  const { summary, allFailed } = await buildForeignWeekly(now, sube, { budgetMs: Math.min(WEEKLY_COLLECT_MS, deadlineAt - Date.now() - WEEKLY_SEND_MS - 500) });
+  if (allFailed) return void console.error("[haftalik]", sube.id, "hiçbir bilgi okunamadı");
+  const [recipients, notify] = await Promise.all([weeklyRecipients(), loadNotifySettings()]);
+  if (!recipients.length || deadlineAt - Date.now() < 1_500) return;
+  const { subject, html, text } = renderWeekly(summary, { today: week.day, sube: sube.name });
+  const to = recipients.map((r) => r.email);
+  const db = getDb();
+  const claimed =
+    state === "free"
+      ? await db
+          .insert(s.notificationLog)
+          .values({ key, subject, recipients: to.join(", "), ok: false, error: CLAIM_SENDING, branchId: sube.id })
+          .onConflictDoNothing()
+          .returning({ id: s.notificationLog.id })
+      : await db
+          .update(s.notificationLog)
+          .set({ subject, recipients: to.join(", "), error: CLAIM_SENDING, sentAt: new Date() })
+          .where(and(eq(s.notificationLog.key, key), eq(s.notificationLog.ok, false), like(s.notificationLog.error, `${CLAIM_RETRY}%`)))
+          .returning({ id: s.notificationLog.id });
+  const id = claimed[0]?.id;
+  if (id === undefined) return;
+  const res = await sendEmail(
+    { from: resolveFrom(notify.from), to, subject, html, text, idempotencyKey: `haftalik-${week.id}-${sube.id}-${week.weekday}` },
+    { timeoutMs: Math.max(1, Math.min(WEEKLY_SEND_MS, deadlineAt - Date.now() - 300)), attempts: 1, deadlineAt: deadlineAt - 300 },
+  );
+  if (!res.ok) {
+    const msg = sendFailureText(res);
+    if (res.uncertain) console.error("[haftalik]", sube.id, "gönderim belirsiz:", res.error);
+    await db
+      .update(s.notificationLog)
+      .set({ error: cut(`${res.uncertain ? CLAIM_UNCERTAIN : CLAIM_RETRY} ${msg}`), sentAt: new Date() })
+      .where(eq(s.notificationLog.id, id))
+      .catch((e) => console.error("[haftalik] kayıt", e));
+    return;
+  }
+  try {
+    await db.update(s.notificationLog).set({ ok: true, error: null, sentAt: new Date() }).where(eq(s.notificationLog.id, id));
+    const fresh = await loadWeeklyHistory(historyKey);
+    fresh.weeks[week.id] = { at: new Date().toISOString(), subject, keys: summary.items.map((i) => i.key) };
+    const value = pruneHistory(fresh, isoWeekId(addDays(week.monday, -7 * (WEEKLY_HISTORY_WEEKS - 1))));
+    await db
+      .insert(s.integrationState)
+      .values({ key: historyKey, value })
+      .onConflictDoUpdate({ target: s.integrationState.key, set: { value, updatedAt: new Date() } });
+  } catch (e) {
+    console.error("[haftalik]", sube.id, "gönderildi, kayıt yazılamadı", e);
+  }
+  await logActivity(null, "Haftalık özet (otomatik)", `${subject} → ${to.length} adres`);
 }
 
 /**

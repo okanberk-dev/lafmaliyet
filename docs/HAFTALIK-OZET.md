@@ -132,6 +132,22 @@ bu haftanın özeti çarşamba sabahı gider ve satır bunu söyler (anahtar aç
   409 alır; ertesi günün denemesi bir saatlik pencerede 24 saatten önce gelebilir ve e-postanın tarihi değişir.
   Haftada tek gönderimi yukarıdaki satır sağlar.
 
+### Başka para birimli şube (PN09, 17 Aralık 2026)
+
+Özet işletme genelidir ve yalnız Türk lirasıyla çalışan kasaları toplar; yukarıdaki kurallar onun için değişmedi. Para
+birimi Türk lirası olmayan her kasa (bugün Nairobi, KES) için **ayrı bir haftalık özet** gider: aynı alıcılara
+(yöneticiler), işletme geneli özetten sonra, kalan süreyle. Kaynakları o şubenin kayıtlarıyla ve şubenin parasıyla okur
+(para dönüşümü yok) ve yalnız ekranı o para biriminde açık olanlardır: bugün kasa raporları (eksik maddesi, kasa cirosu
+satırı, ertesi gün düzeltilen rapor) ve kontrol listeleri. Zam, nakit planı, komisyon, kasada eski fiyat, stok ve karaoke
+o şubede kapalı ekranların; ay sonu tahmini ve zayi maliyeti Türk lirasıdır, okunmaz. Konu ve üst satır şubenin adıyla
+("Nairobi: Haftalık özet: …"). Haftada bir kez: kayıt `haftalik-sube:<hafta>:<şube>` (şubenin kaydı; işletme geneli
+özetin `haftalik:` kaydıyla karışmaz), geçmiş `haftalik.gecmis:<şube>`; reddedilen ertesi uygun gün yeniden denenir,
+belirsiz asla. Süre yetmezse kalan şube yarına kalır; şube özetleri kendi süre sınırıyla beklenir, veritabanı yavaşlasa
+da işletme geneli özetin sonucu adımın sınırından önce döner. Adımın sonucu (Günlük işler) işletme geneli özetindir;
+şubenin özetinin hatası Son gönderimler'de ve sunucu günlüğünde. Tabanlar (100 ve stokta 500) şubenin parasıyla aynı
+sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz (para dönüşümü yok; tabanı para birimine bağlamak ayrı iş). Önizleme o şube seçiliyken şubenin özetini gösterir; "Örneği
+bana gönder" işletme geneli özeti gönderir. Ayrıntı: [PARA-BICIMI.md](PARA-BICIMI.md) › PN09.
+
 ## 5. Zaman bütçesi (işlev 60 sn)
 
 Haftalık adımın kendi son anı `jobStart + 52 sn`; başlamak için en az 9 sn kalmalı (yoksa "süre yetmedi", yarın).

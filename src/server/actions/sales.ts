@@ -27,7 +27,7 @@ import { yabanciHaric, yabanciOlan, yabanciSatirReddi, yabanciSubeler, yalnizYab
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { writePosMapping } from "@/server/asilpos/pos-mapping";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
-import { kayitParasi } from "@/server/para";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 import { createLinkedProducts } from "@/server/site-menu/link";
 import { lockMenu } from "@/server/site-menu/sync";
 import { writeCoverage } from "@/server/sales-coverage";
@@ -107,6 +107,7 @@ export async function saveMonthInfo(input: z.input<typeof monthInfoSchema>) {
     if ([data.posRevenue, data.discounts, data.offRevenue].some((v) => v !== null && kesirAsar(v, para))) throw new UserError(KESIRSIZ_TUTAR);
     return withBranchScope(sube, async () => {
       const { removed, kasa } = await getDb().transaction(async (tx) => {
+        await paraKaydiKilidi(tx, para.birim, sube); // K-05: şube satırı kilitli, para birimi yazılan tutarınki
         // Kapalı ayın cirosu panelden değişmez (L7); kilit yazımla aynı işlemde
         await assertMonthOpen(tx, data.month);
         await tx
@@ -340,13 +341,14 @@ async function matchAsilposRows(
     const cur = o.current;
     const unmatched = and(isNull(t.productId), eq(t.isService, false));
     const same = cur ? and(cur.productId === null ? isNull(t.productId) : eq(t.productId, cur.productId), eq(t.isService, cur.isService)) : undefined;
-    // P7: yabancı para birimli şubenin günü seçilmez (hiçbir ürüne geçmez); böyle şube yokken koşul yok
+    // P7: yabancı para birimli şubenin günü seçilmez (hiçbir ürüne geçmez); böyle şube yokken koşul yok. Perakende kimliği
+    // taşıyan mağaza satırı (KP-20b; kataloğa bağlı, reddedilen ya da bağı düşmüş) da seçilmez: panelin ürününe bağlanmaz
     const yabanci = await yabanciSubeler(tx);
     const ay = and(gte(t.date, `${o.month}-01`), lte(t.date, `${o.month}-31`), same ? or(same, unmatched) : unmatched);
     const rows = await tx
       .select({ id: t.id, posName: t.posName, productId: t.productId, isService: t.isService, siteMenuId: t.siteMenuId, slot: t.slot, asilposService: t.asilposService, saleItemId: t.saleItemId })
       .from(t)
-      .where(and(ay, yabanciHaric(t.branchId, yabanci)));
+      .where(and(ay, isNull(t.perakendeKimligi), yabanciHaric(t.branchId, yabanci)));
     const key = posMatchKey(posName);
     type Satir = { posName: string; productId: number | null; isService: boolean };
     // Tıklanan satır: bu ad ve şimdiki eşleşme; ürünsüzler adın anahtarıyla (eşleşme kaldırılırken yalnız tıklanan)
@@ -451,7 +453,7 @@ export async function applyAsilposMatches(month: string, items: { posName: strin
         const done = await tx
           .update(t)
           .set({ productId: it.productId, isService: false })
-          .where(and(eq(t.posName, posName), gte(t.date, `${m}-01`), lte(t.date, `${m}-31`), isNull(t.productId), eq(t.isService, false), yabanci))
+          .where(and(eq(t.posName, posName), gte(t.date, `${m}-01`), lte(t.date, `${m}-31`), isNull(t.productId), eq(t.isService, false), isNull(t.perakendeKimligi), yabanci))
           .returning({ id: t.id });
         if (!done.length) continue;
         await writeMapping(tx, posName, it.productId, false, index.storedNames(posName));
@@ -484,7 +486,7 @@ async function assertOpenRow(tx: Tx, o: { month: string; posName: string; lineId
     return line;
   }
   const d = s.posDailySales;
-  const acik = and(gte(d.date, `${o.month}-01`), lte(d.date, `${o.month}-31`), isNull(d.productId), eq(d.isService, false));
+  const acik = and(gte(d.date, `${o.month}-01`), lte(d.date, `${o.month}-31`), isNull(d.productId), eq(d.isService, false), isNull(d.perakendeKimligi));
   const rows = await tx
     .select({ posName: d.posName })
     .from(d)
@@ -754,6 +756,7 @@ export async function saveLine(input: { id: number | null; month: string; posNam
       const sube = lineBranch!;
       linked = !!(mp && (mp.productId || mp.isService));
       await db.transaction(async (tx) => {
+        await paraKaydiKilidi(tx, para?.birim ?? null, sube); // K-05: şube satırı kilitli, para birimi yazılan tutarınki
         await assertMonthOpen(tx, month);
         await tx.insert(s.months).values({ month, branchId: sube }).onConflictDoNothing();
         const [{ m, n }] = await tx

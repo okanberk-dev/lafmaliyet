@@ -38,7 +38,7 @@ import { opsBell } from "@/server/bell/ops";
 import { vardiyaBell } from "@/server/bell/vardiya";
 import { newDeviceBellRows } from "@/server/auth/new-device";
 import { areaScope, currentBranches, currentBranchScope, paraKutugu, sharedShownFor } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { listBranches, tekKutukle } from "@/server/branches";
 import { closedMarksOn } from "@/server/closed-days";
 import { heldCounts } from "@/server/closed-period";
 import { loadChecklistDays } from "@/server/data/checklists";
@@ -595,9 +595,12 @@ async function staffDocNotifications(): Promise<PanelNotification[]> {
  * acikIsler).
  */
 export async function loadPanelNotifications(): Promise<PanelNotification[]> {
-  // Seçili şubenin tipi ve para birimi; "Tümü", online kanal ve Türkiye şubelerinde null ya da TRY: süzgeç bir şey düşürmez
-  const [rows, scope, kutuk] = await Promise.all([bellRows(), currentBranchScope(), currentBranches()]);
-  return acikIsler(rows, kapsamSubeTipi(scope, kutuk), kapsamParaBirimi(scope, kutuk));
+  // Zil yalnız okur: bütün bölümler şube kütüğünü tek okumadan alır (tekKutukle; PN16)
+  return tekKutukle(async () => {
+    // Seçili şubenin tipi ve para birimi; "Tümü", online kanal ve Türkiye şubelerinde null ya da TRY: süzgeç bir şey düşürmez
+    const [rows, scope, kutuk] = await Promise.all([bellRows(), currentBranchScope(), currentBranches()]);
+    return acikIsler(rows, kapsamSubeTipi(scope, kutuk), kapsamParaBirimi(scope, kutuk));
+  });
 }
 
 /** Zilin satırları, kapalı ekran süzgecinden önce (loadPanelNotifications) */

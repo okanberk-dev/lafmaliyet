@@ -8,7 +8,9 @@ import { priceEconomics } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import { anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
-import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit } from "@/lib/format";
+import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit, type ParaBicimi } from "@/lib/format";
+import { ANA_PARA_BICIMI, KESIRSIZ_TUTAR, kesirAsar, subeninParasi, subeParasi } from "@/lib/para";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 import { branchPriceTargets, branchSlotFacts, effectiveFromText, OPTION_MENU_ITEM_IDS, rowsOf, type BranchSlotFacts } from "@/lib/prices/branch";
 import { genitive } from "@/lib/recipe-change";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -331,6 +333,9 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
   async preview(input, ctx) {
     const rows = await db().select().from(s.reminders).where(eq(s.reminders.active, true));
     const r = pickByName(rows, input.hatirlatici, (x) => x.title, "Açık hatırlatıcı", "Ödemeler › Hatırlatıcılar'daki başlığıyla yazın.");
+    // Hatırlatıcının şubesi yabancı para birimliyse kart kapalı (PN10): "Tümü"den ya da Tuzla'dan adıyla seçilen Nairobi
+    // hatırlatıcısı Türk lirası işaretiyle gösterilmez (seçili kapsamın kapısı yalnız seçili şubeye bakar)
+    paraKartiKapisi("islem:hatirlatici_odendi", r.branchId, ctx.branches);
     const next = nextOccurrence(r.dueDate, r.repeat as ReminderRepeat, r.anchorDate);
     const clear = next !== null && taxAmountTravels(r);
     const branch = r.branchId ? (ctx.branches.find((b) => b.id === r.branchId)?.name ?? r.branchId) : "İşletme geneli";
@@ -763,6 +768,27 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
   },
 };
 
+// ---------------------------------------------------------------- Şubenin para birimi (PN10)
+
+/**
+ * Hazır ekrana yazan kartın (kasadan çıkan, harcama) para birimi kuralları (docs/PARA-BICIMI.md › PN10): tutar kaydın
+ * şubesinin biçimiyle (Türk lirasında bugünkü işlevlerin kendisi: Türkiye kartı bayt bayt aynı), kesirsiz para biriminde
+ * küsurat reddedilir (kartın gösterdiği yazılanla aynı olsun; yazım da reddeder), fiş fotoğrafı yabancı şubede eklenmez:
+ * sohbetteki fiş okuması işletme genelinde ve ana para biriminde (src/server/assistant-ops/receipt.ts)
+ */
+const YABANCI_FIS = "Fiş fotoğrafı bu şubenin para biriminde henüz okunmuyor; tutarı ve günü kullanıcıdan al, kartı fotoğrafsız aç.";
+/** Panelin tanımadığı para birimli şube: biçimleyici tutarın yerine "—" yazardı; tutarı görünmeyen kart onaylanmasın */
+export const PARA_TANINMIYOR = "Bu şubenin para birimi panelde tanınmıyor; tutar gösterilemediği için kart açılmaz.";
+
+function kartParasi(para: ParaBicimi, tutar: number, fisFotografi: number | undefined): void {
+  if (!para.bilinen) throw new ToolInputError(PARA_TANINMIYOR);
+  if (kesirAsar(tutar, para)) throw new ToolInputError(KESIRSIZ_TUTAR);
+  if (fisFotografi && yabanciParada(para.birim)) throw new ToolInputError(YABANCI_FIS);
+}
+
+/** Para etkisi satırının birimi: yalnız ana para birimi olmayan şubede yazılır (Türkiye kartının satırı değişmez) */
+const paraBirimiAlani = (para: ParaBicimi): Pick<OpMoney, "birim"> => (yabanciParada(para.birim) ? { birim: para.kod } : {});
+
 // ---------------------------------------------------------------- Kasadan çıkan
 
 const DOC_LABEL = { fis: "Fiş", e_arsiv: "e-Arşiv", fatura: "Fatura", yok: "Belgesiz" } as const;
@@ -823,6 +849,9 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
   before: emptyBefore,
   async preview(input, ctx) {
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:kasadan_cikan_ekle");
+    // Kaydın şubesinin para birimi (PN10): yazım da şubeninkiyle (saveCashOut › kayitParasi)
+    const para = subeParasi(b);
+    kartParasi(para, input.tutar, input.fisFotografi);
     const date = businessDate(ctx.now);
     if (await reportEntered(date, b.id)) {
       throw new ToolInputError(
@@ -850,7 +879,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
       { label: "Kasa", to: b.name },
       { label: "Gün", to: dayText(date) },
       { label: "Tür", to: teslim ? "Teslim (birine verilen para)" : "Alışveriş" },
-      { label: "Tutar", to: tl(input.tutar, 2) },
+      { label: "Tutar", to: para.tl(input.tutar, 2) },
     ];
     const store = plainText(input.yer);
     const description = plainText(input.aciklama);
@@ -862,15 +891,15 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     lines.push({ label: "Aylık harcamalar'a", to: yesNo(input.harcamalaraYaz) });
     return {
       card: {
-        title: `${b.name} kasasından ${tl(input.tutar, 2)} çıkış eklenecek`,
+        title: `${b.name} kasasından ${para.tl(input.tutar, 2)} çıkış eklenecek`,
         subject: cleanName(store ?? description ?? (teslim ? "Teslim" : "Alışveriş"), 60),
         branch: b.name,
         day: dayText(date),
         lines,
         effects: input.harcamalaraYaz ? ["kasa", "gelirGider"] : ["kasa"],
         money: [
-          { label: `${b.name} kasasındaki nakit`, delta: -input.tutar, month: monthOf(date) },
-          ...(input.harcamalaraYaz ? [{ label: `${monthLabel(monthOf(date))} gideri`, delta: input.tutar, month: monthOf(date) }] : []),
+          { label: `${b.name} kasasındaki nakit`, delta: -input.tutar, month: monthOf(date), ...paraBirimiAlani(para) },
+          ...(input.harcamalaraYaz ? [{ label: `${monthLabel(monthOf(date))} gideri`, delta: input.tutar, month: monthOf(date), ...paraBirimiAlani(para) }] : []),
         ],
         undo: "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
         undoable: false,
@@ -920,10 +949,13 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
   async preview(input, ctx) {
     if (input.tarih > latestDay(ctx)) throw new ToolInputError("Harcamanın günü ileri bir tarih olamaz.");
     const eb = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:harcama_ekle");
+    // Kaydın şubesinin para birimi (PN10; işletme geneli kayıt ana para biriminde): yazım da (saveExpenseEntry › ayniParaKaydi)
+    const para = eb.branchId ? subeninParasi(ctx.branches, eb.branchId) : ANA_PARA_BICIMI;
+    kartParasi(para, input.tutar, input.fisFotografi);
     const cat = pickByName(await activeCategories(), input.kategori, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.");
     const lines: OpCardLine[] = [
       { label: "Kategori", to: cleanName(cat.name) },
-      { label: "Tutar", to: tl(input.tutar, 2) },
+      { label: "Tutar", to: para.tl(input.tutar, 2) },
       { label: "Gün", to: dayText(input.tarih) },
       { label: "Ödeme şekli", to: input.odemeSekli ? PAY_LABEL[input.odemeSekli] : "Belirtilmedi" },
       { label: "Şube", to: eb.label },
@@ -933,20 +965,20 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
     const receipt = await receiptPart(input.fisFotografi, ctx, { amount: input.tutar, day: input.tarih });
     if (receipt) {
       lines.push(receipt.line);
-      if (receipt.args.vat !== null) lines.push({ label: "KDV (fişten)", to: tl(receipt.args.vat, 2) });
+      if (receipt.args.vat !== null) lines.push({ label: "KDV (fişten)", to: para.tl(receipt.args.vat, 2) });
     }
     const pastMonth = input.tarih.slice(0, 7) < today(ctx).slice(0, 7) ? ["Geçmiş ayın giderine yazılır: o ayın kârı değişir."] : [];
     // Fatura ve e-Arşiv Paraşüt'ten de gelir: Aylık harcamalar'a ikinci kez yazılmasın (kasanın fiş formuyla aynı uyarı)
     const invoice = receipt?.docType === "fatura" || receipt?.docType === "e_arsiv" ? ["Bu bir fatura: Paraşüt'e de gelecekse Aylık harcamalar'a ikinci kez yazılmasın; öyleyse Vazgeç deyin."] : [];
     return {
       card: {
-        title: `${cleanName(cat.name)} gideri eklenecek: ${tl(input.tutar, 2)}`,
+        title: `${cleanName(cat.name)} gideri eklenecek: ${para.tl(input.tutar, 2)}`,
         subject: cleanName(cat.name),
         branch: eb.label,
         day: dayText(input.tarih),
         lines,
         effects: ["gelirGider"],
-        money: [{ label: `${monthLabel(monthOf(input.tarih))} gideri (${eb.label})`, delta: input.tutar, month: monthOf(input.tarih) }],
+        money: [{ label: `${monthLabel(monthOf(input.tarih))} gideri (${eb.label})`, delta: input.tutar, month: monthOf(input.tarih), ...paraBirimiAlani(para) }],
         undo: "Asistan geri almaz (silmek gerekir): Aylık harcamalar › kayıt › Sil (bildirimde Geri al).",
         undoable: false,
         warnings: [...invoice, ...(receipt?.warnings ?? []), ...pastMonth],

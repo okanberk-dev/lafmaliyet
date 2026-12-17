@@ -4,7 +4,8 @@
 yöneticinin. **Şube karşılaştırma** şubeleri ay ay yan yana koyar (ciro, fiş, ortalama sepet, kasa farkı, ikram, zayi,
 mal maliyeti, işçilik, gider, kâr). **İşçilik / ciro** personel maliyetinin ciroya oranını günlük, haftalık ve şube şube
 verir. **Kaçak raporu** seçili şubenin (Tuzla ve Marina aynı kuralla) ay sonu sayımını tahmini stokla karşılaştırır, farkı TL olarak ve en çok kaçan
-kalemlerle yazar. **Kayıp önleme** kasa farkını, kör sayımın sonradan değişmesini, iptali, ikramı ve indirimi kişiye göre
+kalemlerle yazar; mağazada (Kenya dahil) ayın sayımlarını kasanın beklediği stokla karşılaştırır, farkı ürünün alış
+maliyetiyle şubenin para biriminde yazar. **Kayıp önleme** kasa farkını, kör sayımın sonradan değişmesini, iptali, ikramı ve indirimi kişiye göre
 gösterir. Hiçbir rapor yeni rakam
 uydurmaz: her rakam başka bir ekranın rakamıdır ve veri yoksa "bilinmiyor" yazar, sıfır değil.
 
@@ -115,6 +116,43 @@ TL = fark × malzemenin ay sonu birim maliyeti (Stok sayımı'nın fiyatı, `uni
 - **İlk rapor:** tahmin, AsilPOS satışlarının sayıldığı ilk günden sonra başlayan dönemde var. Marina 22 Kasım 2026'da
   AsilPOS'a geçtiği için Kasım sonu sayımı ilk başlangıçtır; ilk kaçak raporu **Aralık 2026** sonu sayımıyla çıkar.
 - Yalnız okur: stok sayımına, tahmine, FIFO'ya ve mal maliyetine yazmaz.
+
+### Mağazada (PN13, 17 Aralık 2026)
+
+Mağaza şubesinde (iş türü perakende; Kenya'daki mağaza ve Türk lirasıyla çalışan bir mağaza da) reçete, hammadde ve genel
+fire yoktur: rapor mağazanın sayımlarındandır (`src/app/panel/raporlar/kacak/magaza.tsx`, veri
+`src/server/perakende/kacak.ts`, hesap `src/lib/perakende/kacak.ts`). Kafe şubesinde, "Tümü"de ve online kanalda rapor
+yukarıdaki gibidir; Tuzla, Marina ve "Tümü"nün çizimi önceki sayfanınkiyle bayt bayt aynıdır (`tests/kacak-magaza-db.test.ts`).
+
+```
+fark = sayılan − beklenen (kasanın sayım sonucu: t*'daki stok = önceki sayım + mal kabul − satış − stok çıkışı)
+değer = fark × ürünün bugünkü alış maliyeti (sayım ekranının farkın değeriyle aynı kural, satırda yuvarlanır)
+```
+
+- Ay, sayımın bitiş anının (yoksa onay anının) şubenin saat dilimindeki ayıdır. Onaylanmış ya da kasada uygulanmış sayımlar
+  girer; açılış sayımı (beklenen stoğu yok: farkı kayıp değil başlangıç), deneme kipindeki, geri çekilen ve iptal edilen
+  sayım girmez. Aynı ürün ayda iki sayımda geçerse beklenen, sayılan ve fark toplanır (önceki sayım stoğu düzelttiği için
+  farklar ayrı kayıplardır). Seçicide rapora girecek sayımı olan aylar; ay bitmeden de seçilir (onaylı sayım kesindir).
+- Tutarlar seçili şubenin para biriminde ve biçiminde (`seciliPara`; KES kuruşsuz); Türk lirası yazan biçimleyici yok. Para
+  dönüşümü yok, şubeler toplanmaz: rapor tek şubenindir, "Tümü"de mağaza karışmaz (kafe raporunun şube sorusu ana para
+  biriminin kasalarını sorar).
+- Sayılmayan ürün onaydaki karara göre: **Sıfırla** seçildiyse ("rafta yoklar") kaçaktır, çünkü kasa stoğunu 0'a çeker ve
+  kayıp sonraki sayımlarda görünmez; sayılan 0, fark −beklenen (yalnız beklenen > 0), satırda "sayılmadı, onayda
+  sıfırlandı". Onay penceresinin "sıfırlama dahil net değer"iyle aynı kural (`sifirlamayaGirer`). **Değiştirme**'de stok
+  olduğu gibi kalır, ürün rapora girmez.
+- Rapora girmeyenler sayılır: sayılmayan (Sıfırla'nınkiler dışında), kasada karşılığı olmayan, onayda reddedilen, farkı bildirilmeyen satır ve alış
+  maliyeti girilmemiş ürün (farkı adetle yazılır, değere girmez).
+- Her satırda beklenen, sayılan, fark, alış maliyeti, değer, beklenene oranı ve ayın hareketleri: mal kabul ve stok çıkışı
+  (onaylanmış ya da uygulanmış, deneme kipinde olmayan fişler) ile satış. Satış gün alımında kasanın perakende kimliğiyle
+  şubenin kataloğuna bağlanan satırlardan (`pos_daily_sales.perakende_urun_id`, [ASILPOS.md](ASILPOS.md)); bağlanmamış satış
+  satırı notta sayılır. Hareketler yalnız bilgidir: beklenen kasanın kendi kaydıdır, fark bundan etkilenmez.
+- Kafeye özgü kavramlar mağazada yok ya da mağazanın karşılığıyla söylenir: reçete, genel fire, zayi ve ikram, "AsilPOS gün
+  sonu gelmeyen gün" uyarısı (beklenen kasanın kaydı, panelin günlerinden hesaplanmaz), Tahmini stok ve Stok sayımı
+  bağlantıları (mağazada Sayım'a gider). "Fazla çıkan" çoğu kez okutulmamış mal kabuldür (kafede işaretlenmemiş fatura).
+- Stoğu kapalı mağazada "Bu mağazada stok kapalı". Ekranın para sınıfı kafede `para`, mağazada `hazir`
+  (`src/lib/ekran-para.ts` `perakende`); rapor tipe bağlı değil (yabancı para birimli kafede kapalı kalır: Türk lirası reçete).
+- Sesli asistanın `kacak_kayip` aracı mağazada kafenin raporunu okumaz, raporun panelde olduğunu söyler
+  ([ASISTAN-SES.md](ASISTAN-SES.md)); rakamı bu kanalda vermez.
 
 ## Kayıp önleme
 

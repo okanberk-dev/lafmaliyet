@@ -28,8 +28,9 @@ Ekranlar Giderler & maaşlar'ın sekmeleri: **Sabit giderler · Aylık harcamala
   migration istemez (`DOC_KINDS`). Kişi başına birden çok belge; en çok 40.
 - **Kişinin şubesinin ülkesi** (15 Aralık 2026; `expectedKinds`, `docKindsFor`): SGK işe giriş Türkiye'nin belgesidir.
   Ülkesi Türkiye olmayan şubenin kişisine (Kenya mağazası) yeni belgede SGK işe giriş seçilemez; kişi değişince seçili
-  SGK türü sağlık raporuna döner. Kayıtlı SGK belgesi görünür, düzeltilirken türü kalır; sunucu eski türü kabul etmeye
-  devam eder. Ülkesi okunamayan kişi Türkiye sayılır. Sayfanın açıklaması seçili şubenin ülkesine göre: Türkiye'de ve
+  SGK türü sağlık raporuna döner. Kayıtlı SGK belgesi görünür, düzeltilirken türü kalır. Sunucu da aynı kuralla denetler
+  (`docKindCountryProblem`): o kişiye yeni SGK belgesi eklenmez, başka türdeki belge SGK'ya çevrilmez ("SGK işe giriş
+  belgesi bu kişinin şubesinin ülkesinde kullanılmaz; başka bir tür seçin."); kayıtlı SGK belgesi türüyle düzeltilir. Ülkesi okunamayan kişi Türkiye sayılır. Sayfanın açıklaması seçili şubenin ülkesine göre: Türkiye'de ve
   "Tümü"de SGK'yı anar, Türkiye dışında "Hijyen eğitimi, sağlık raporu ve diğer belgeler; bitişe 30 gün kala
   hatırlatılır."
 - **Alanlar:** düzenlenme günü (isteğe bağlı), geçerlilik bitişi (süresizse boş), ek ad, not, dosya (isteğe bağlı).

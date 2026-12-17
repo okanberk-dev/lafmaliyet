@@ -16,6 +16,7 @@ import { currentTillBranch } from "@/server/branch-scope";
 import { loadPendingCashOutInvoices } from "@/server/data/cash-out-invoices";
 import { asilposAwaitingCategoryIds } from "@/server/data/cash-outs";
 import { schema as s, type DB } from "@/server/db";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 import { assertNotHeld, supersede } from "@/server/staff-requests/core";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
@@ -223,6 +224,10 @@ export async function writeCashOut(tx: CashOutTx, me: CashOutActor, d: CashOutDa
     ...(o.asilpos ? { asilposId: o.asilpos.id, createdAt: o.asilpos.at } : {}),
   };
   const author = o.author ?? { id: me.id, name: me.name };
+  // Yeni satır şubenin para kaydıdır: şube satırı kilitli, para birimi tutarınki (K-05; kaydın şubesinin biçimi,
+  // kayitParasi). Şube aşağıdaki yazımınkiyle aynı. AsilPOS'un satırı kasa gününden gelir: şubenin para kaydı (gün) zaten var
+  const yeniSube = prev || o.asilpos ? null : (o.branchId ?? (await currentTillBranch()));
+  if (yeniSube) await paraKaydiKilidi(tx, (await kayitParasi(yeniSube)).birim, yeniSube);
   const [row] = prev
     ? await tx
         .update(s.cashOuts)

@@ -55,9 +55,11 @@ import {
 } from "@/lib/perakende/ice-aktarma-plan";
 import { aktarmaDosyaAdi, hataliSatirKitabi, katalogDosyaAdi, katalogKitabi, kitapBaytlari, raporKitabi, vergiAciklamasi } from "@/lib/perakende/ice-aktarma-kitap";
 import { saatDilimiOf, type GecmisTuru, type UrunGecmisDegisimi } from "@/lib/perakende/urun-ekrani";
+import { kraAlanlariVar } from "@/lib/perakende/vergi";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { paraKaydiKilidi } from "@/server/para";
 import { touchBranchMenu } from "@/server/menu/sale-items";
 import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
@@ -429,6 +431,8 @@ export async function iceAktarmaOnizle(kisi: KatalogKisisi, subeId: string, dosy
   const rapor = raporKur(girdi, sayfa, p, maliyet);
   const dosyaOzeti = sha256(bayt);
   const id = await db.transaction(async (tx) => {
+    // Taslak şubenin para kaydıdır (fiyatları şubenin para biriminde okundu): şube satırı kilitli, para birimi aynı (K-05)
+    await paraKaydiKilidi(tx, sube.currency, sube.id);
     await tx
       .delete(A)
       .where(and(eq(A.branchId, sube.id), eq(A.durum, "taslak"), or(bayatKosulu(), eq(A.olusturanId, kisi.id))));
@@ -699,8 +703,12 @@ async function stoktaKullanilanOku(db: Exec, ids: readonly number[]): Promise<Se
   return out;
 }
 
-/** Geri almanın planı: aktarmanın günlüğü, şubenin güncel kataloğu (anahtar sahipleri dahil) ve stok kullanımı */
-async function geriPlanHesapla(db: Exec, subeId: string, aktarmaId: number): Promise<{ plan: GeriAlmaPlani; katalog: KatalogSatiri[]; ozet: string }> {
+/**
+ * Geri almanın planı: aktarmanın günlüğü, şubenin güncel kataloğu (anahtar sahipleri dahil) ve stok kullanımı. KRA alanları
+ * yalnız şubenin bugünkü ülkesinde varsa geri yazılır (vergi.ts `kraAlanlariVar`)
+ */
+async function geriPlanHesapla(db: Exec, sube: { id: string; country: string | null }, aktarmaId: number): Promise<{ plan: GeriAlmaPlani; katalog: KatalogSatiri[]; ozet: string }> {
+  const subeId = sube.id;
   const rows = await db.select().from(K).where(eq(K.aktarmaId, aktarmaId)).orderBy(asc(K.urunId));
   const kayitlar: AktarmaKaydi[] = rows.map((r) => ({
     urunId: r.urunId,
@@ -715,7 +723,7 @@ async function geriPlanHesapla(db: Exec, subeId: string, aktarmaId: number): Pro
     db,
     kayitlar.filter((k) => k.islem === "eklendi").map((k) => k.urunId),
   );
-  const plan = geriAlmaPlani(kayitlar, katalog, katalog, stok);
+  const plan = geriAlmaPlani(kayitlar, katalog, katalog, stok, kraAlanlariVar(sube.country));
   return { plan, katalog, ozet: sha256(geriAlmaOzu(plan)) };
 }
 
@@ -728,7 +736,7 @@ export async function iceAktarmaGeriAlOnizle(kisi: KatalogKisisi, subeId: string
   const t = await aktarmaOku(db, sube.id, aktarmaId, false);
   if (!t) throw new UserError(ICE_TASLAK_YOK);
   await geriUygunlugu(db, kisi, sube.id, t);
-  const { plan, ozet } = await geriPlanHesapla(db, sube.id, t.id);
+  const { plan, ozet } = await geriPlanHesapla(db, sube, t.id);
   const atlananlar: GeriAlmaOnizleme["atlananlar"] = [];
   for (const a of plan.adimlar) {
     const neden = ATLAMA[a.karar];
@@ -755,7 +763,7 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
       await geriUygunlugu(tx, kisi, guncel.id, t);
       const ids = (await tx.select({ id: K.urunId }).from(K).where(eq(K.aktarmaId, t.id))).map((r) => r.id);
       await urunleriKilitle(tx, guncel.id, ids);
-      const { plan, katalog, ozet } = await geriPlanHesapla(tx, guncel.id, t.id);
+      const { plan, katalog, ozet } = await geriPlanHesapla(tx, guncel, t.id);
       if (ozet !== planOzeti) throw new UserError(ICE_DEGISTI);
       const at = new Date();
       const byId = new Map(katalog.map((u) => [u.id, u]));

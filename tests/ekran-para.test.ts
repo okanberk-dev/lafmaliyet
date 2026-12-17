@@ -196,7 +196,8 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
   // şubenin kendi kayıtları şubenin para biriminde; Türkiye'nin KDV'si, bordrosu ve işletme geneli kartlar yabancı şubede düşer.
   // Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b): şubenin kendi kayıtları şubenin para biriminde;
   // bordro, stopaj, başabaş, faturalar, işletme geneli kayıtlar ve Türk lirası reçeteli maliyet yabancı şubede düşer.
-  // Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para" kalır (Türkiye karşılaştırması, bordro, reçete; P11, P12)
+  // Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para" kalır (Türkiye karşılaştırması, bordro, reçete; P11, P12).
+  // Kaçak raporu mağazada hazır (PN13: mağaza sınıfı, aşağıda Bugün'ün testinde)
   assert.deepEqual(PARA_HAZIR, [
     "/panel",
     "/panel/bugun",
@@ -277,8 +278,9 @@ test("kayıt: Bugün mağazada parasız (KP-56 Karar 5); kafede ve tipi verilmey
   const k = EKRAN_PARA_SINIFI["/panel/bugun"];
   assert.equal(k.sinif, "hazir", "kafede Bugün tutarı şubenin para biriminde yazar");
   assert.equal(k.perakende, "parasiz", "mağazada para kartı çizilmez");
-  // Mağaza sınıfı yalnız Bugün'de: yenisi eklenirse sayfası bu testteki gibi taranır
-  assert.deepEqual(Object.entries(EKRAN_PARA_SINIFI).filter(([, x]) => x.perakende).map(([h]) => h), ["/panel/bugun"]);
+  // Mağaza sınıfı Bugün'de ve Kaçak raporunda (PN13): yenisi eklenirse sayfası bu testteki gibi taranır (Kaçak raporunun
+  // mağaza bileşeni tests/kacak-magaza.test.ts'te)
+  assert.deepEqual(Object.entries(EKRAN_PARA_SINIFI).filter(([, x]) => x.perakende).map(([h]) => h), ["/panel/bugun", "/panel/raporlar/kacak"]);
   assert.equal(ekranParaSinifi(k, nairobi), "parasiz");
   assert.equal(ekranParaSinifi(k, mombasa), "hazir");
   assert.equal(ekranParaSinifi(k, null), "hazir");
@@ -289,8 +291,17 @@ test("kayıt: Bugün mağazada parasız (KP-56 Karar 5); kafede ve tipi verilmey
   assert.equal(ekranParadaAcik("/panel/bugun", "KES", null), true, "tipi bilinmeyen çağrı: kafenin sınıfı, hazır");
   assert.equal(ekranParadaAcik("/panel/bugun", "TRY", tuzla), true);
   assert.equal(ekranParadaAcik("/panel/bugun", null, null), true, "Tümü");
-  // Tipin geçerli olması başka para ekranını açmaz
-  for (const [h, x] of Object.entries(EKRAN_PARA_SINIFI)) if (h !== "/panel/bugun") assert.equal(ekranParadaAcik(h, "KES", nairobi), ekranParadaAcik(h, "KES"), `${h}: ${x.ad}`);
+  // Tipin geçerli olması başka para ekranını açmaz (mağaza sınıfı olan Bugün ve Kaçak raporu dışında)
+  for (const [h, x] of Object.entries(EKRAN_PARA_SINIFI)) if (!x.perakende) assert.equal(ekranParadaAcik(h, "KES", nairobi), ekranParadaAcik(h, "KES"), `${h}: ${x.ad}`);
+  // Kaçak raporu (PN13): kafede "para" (Kenya kafesinde ve tipi bilinmeyen çağrıda kapalı), mağazada hazır (Kenya mağazasında açık)
+  const kacak = EKRAN_PARA_SINIFI["/panel/raporlar/kacak"];
+  assert.equal(kacak.sinif, "para");
+  assert.equal(kacak.perakende, "hazir");
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak?ay=2026-12", "KES", nairobi), true, "Kenya mağazası");
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "KES", mombasa), false, "Kenya kafesi");
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "KES"), false, "tipi bilinmeyen çağrı: kafenin sınıfı");
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "TRY", tuzla), true, "Tuzla");
+  assert.equal(ekranParadaAcik("/panel/raporlar/kacak", null, null), true, "Tümü");
   // Kapılar tipi verir: sayfa kapısı (kapsamın tipi), kapalı ekranın şube düğmeleri (şubenin satırı), menü, palet ve Bugün'ün işleri
   assert.match(read("src/components/panel/tip-kapisi.tsx"), /ekranParadaAcik\(path, kapsamParaBirimi\(view\.scope, view\.branches\), kapsamSubeTipi\(view\.scope, view\.branches\)\)/);
   assert.match(read("src/components/panel/feature-off.tsx"), /ekranParadaAcik\(path, b\.currency, b\)/);
@@ -566,7 +577,8 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   // Kasa raporu (P8a) hazır: şubenin para biriminde, Bugün'ün ardında. Genel bakış, Satışlar ve Gelir-gider (P10a) hazır ve
   // tipe bağlı değil: yöneticinin ağacında yerlerinde; Satış ve Kâr & ödemeler grupları tek öğeyle doğrudan bağlantı.
   // Sabit giderler (Giderler & maaşlar öğesi) ve Kayıp önleme (P10b) hazır ve tipe bağlı değil: Alış & gider ve Raporlar
-  // grupları tek öğeyle doğrudan bağlantı (Faturalar, Tedarikçiler, Şube karşılaştırma, İşçilik / ciro "para" kalır)
+  // grupları tek öğeyle doğrudan bağlantı (Faturalar, Tedarikçiler, Şube karşılaştırma, İşçilik / ciro "para" kalır).
+  // Kaçak raporu mağazada hazır (PN13): Raporlar grubu Kaçak raporu ve Kayıp önlemeyle
   assert.deepEqual(short(admin.tree), [
     "genel:Genel bakış",
     "bugun:Bugün",
@@ -578,7 +590,7 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
     "satis:Satışlar",
     "alis:Giderler & maaşlar",
     "finans:Gelir-gider",
-    "raporlar:Kayıp önleme",
+    "raporlar:Raporlar[rapor-kacak,rapor-kayip]",
     "ayarlar:Ayarlar[kullanicilar,subeler]",
     "yardim:Yardım",
   ]);
@@ -606,6 +618,7 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
     "/panel/personel/belgeler",
     "/panel/gelir-gider",
     "/panel/gelir-gider#kar-zarar",
+    "/panel/raporlar/kacak",
     "/panel/raporlar/kayip",
     "/panel/kullanicilar",
     "/panel/subeler",
@@ -628,8 +641,8 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   assert.deepEqual(menuOf("nairobi", BRANCHES, "staff").bottom[0], magazaAlt);
   assert.deepEqual(menuOf("nairobi", BRANCHES, "manager").bottom[0], magazaAlt);
   // Sekmeler: Giderler'de Sabit giderler, Aylık harcamalar (P10b) ve Belgeler kalır (Maaşlar ve SGK oranı "para"); Raporlar'da
-  // yalnız Kayıp önleme (tek sekme çizilmez)
-  assert.deepEqual(admin.tabs, { giderler: ["/panel/giderler", "/panel/harcamalar", "/panel/personel/belgeler"], stok: [], raporlar: [], odeme: [] });
+  // Kaçak raporu (PN13: mağazada hazır) ve Kayıp önleme
+  assert.deepEqual(admin.tabs, { giderler: ["/panel/giderler", "/panel/harcamalar", "/panel/personel/belgeler"], stok: [], raporlar: ["/panel/raporlar/kacak", "/panel/raporlar/kayip"], odeme: [] });
   assert.deepEqual(
     sectionTabsFor("giderler", "admin", null, "KES").map((t) => t.label),
     ["Sabit giderler", "Aylık harcamalar", "Belgeler"],

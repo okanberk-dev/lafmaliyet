@@ -198,13 +198,24 @@ export function onayaGirer(x: OnaySatiri): boolean {
   return !x.sayilmadi && !x.kasadaYok && x.karar !== "ret";
 }
 
+/**
+ * Sayılmayan satır Sıfırla'da sıfırlanır mı: kasanın sıfırlama listesiyle aynı kural (src/server/perakende/stok-kasa-cikti.ts):
+ * sayılmamış ve reddedilmemiş. Reddedilen (`ret`) sayılmayan satır ne sayılmayanlara ne sıfırlanacaklara sayılır (KP-24b)
+ */
+export function sifirlamayaGirer(x: Pick<OnaySatiri, "sayilmadi" | "karar">): boolean {
+  return x.sayilmadi && x.karar !== "ret";
+}
+
 export interface FarkOzeti {
   /** Onaya giren ve farkı sıfır olmayan ürün */
   farkOlan: number;
   /** Eksik ve fazla adet toplamı (eksik artı sayı olarak) */
   eksik: number;
   fazla: number;
-  /** Sayılmayan ürün (kasanın sonucunda kapsamda olup sayılmamış) ve beklenenlerinin toplamı (artı olanlar) */
+  /**
+   * Sayılmayan ürün (kasanın sonucunda kapsamda olup sayılmamış, reddedilmemiş: `sifirlamayaGirer`) ve beklenenlerinin
+   * toplamı (artı olanlar)
+   */
   sayilmayan: number;
   sayilmayanBeklenen: number;
   kasadaYok: number;
@@ -228,6 +239,7 @@ export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: Sayilmayanlar
   for (const x of satirlar) {
     if (x.kasadaYok) kasadaYok++;
     if (x.sayilmadi) {
+      if (!sifirlamayaGirer(x)) continue;
       sayilmayan++;
       sayilmayanBeklenen += Math.max(0, x.beklenen ?? 0);
       continue;
@@ -258,7 +270,7 @@ export type FarkSatirDegeri = { tur: "tutar"; tutar: number } | { tur: "maliyets
 
 /**
  * Farkın para değeri (alt birimde; bugünkü alış maliyetiyle). Fark tarafı `farkOzeti`'nin satırlarından (onaya giren, farkı
- * sıfır olmayan); sıfırlanacak tarafı sayılmayanlardan (Sıfırla seçilirse düşen Σ max(0, beklenen); ekran kararı bilmeden
+ * sıfır olmayan); sıfırlanacak tarafı reddedilmemiş sayılmayanlardan (`sifirlamayaGirer`; Sıfırla seçilirse düşen Σ max(0, beklenen); ekran kararı bilmeden
  * ikisini birden alır). Maliyetsiz sayıları AYRI: fark tarafında ve sıfırlanacaklarda (bir ürün ikisinde birden olmaz)
  */
 export interface FarkDegeri {
@@ -297,6 +309,7 @@ export function farkDegeri(satirlar: readonly (OnaySatiri & { maliyet?: number |
   let sifirlanacakMaliyetsiz = 0;
   for (const x of satirlar) {
     if (x.sayilmadi) {
+      if (!sifirlamayaGirer(x)) continue;
       const q = Math.max(0, x.beklenen ?? 0);
       if (!(q > 0)) continue;
       if (maliyetGirilmis(x.maliyet)) sifirlanacak += maliyetTutari(q, x.maliyet);

@@ -3,8 +3,8 @@ import { z } from "zod";
 import { errorTag } from "@/lib/assistant/error-tag";
 import type { OpCard } from "@/lib/assistant/ops";
 import { BELGE_GOVDE_EN_UZUN, BELGE_METINLERI, belgeDenemeFarkli, belgeDenemeNotu, belgeOnizlemesi, belgeTaslakGirdisi, type BelgeOkumasi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
-import { ALL_BRANCHES, costBranchDefault, toplamaSubeleri, type BranchRow, type BranchScope } from "@/lib/branches";
-import { yabanciKapsamKapali } from "@/lib/cikti-para";
+import { ALL_BRANCHES, anaParaSubesi, costBranchDefault, toplamaSubeleri, type BranchRow, type BranchScope } from "@/lib/branches";
+import { paraKapaliMetni, yabanciKapsamKapali } from "@/lib/cikti-para";
 import type { createLimiter } from "@/server/auth/rate-limit";
 
 import { asistanSesAyariOku, type AsistanSesAyari } from "./bayrak";
@@ -144,8 +144,11 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
     if (!fis.ok) return hata(409, fis.hata);
     const karar = belgeSubesi(izin.kapsam, await deps.ekranSubesi(govde.sube ?? null), subeler);
     // Kaydın şubesi para birimi Türk lirası olmayan şubeyse (P6; src/lib/cikti-para.ts) önizleme de kart da yok: önizleme
-    // okunan tutarı Türk lirasıyla gösterirdi, kartın yazımını P3 zaten reddeder. Yanıt kapalı metin, tutar yok
-    const kapali = karar.sube ? yabanciKapsamKapali(govde.islem === "taslak" && govde.tur === "kasadan_cikan" ? "islem:kasadan_cikan_ekle" : "islem:harcama_ekle", karar.sube.id, subeler) : null;
+    // okunan tutarı Türk lirasıyla gösterirdi. Yanıt kapalı metin, tutar yok. PN10'dan beri kasadan çıkan ve harcama kartı
+    // yabancı şubede şilinle açık (kayıt hazır); fişli kart yine kapalı: fiş okuması işletme genelinde ve ana para biriminde
+    // (src/server/assistant-ops/receipt.ts), kartın önizlemesi de fişi reddeder. Metin değişmedi
+    const cikti = govde.islem === "taslak" && govde.tur === "kasadan_cikan" ? "islem:kasadan_cikan_ekle" : "islem:harcama_ekle";
+    const kapali = karar.sube ? (yabanciKapsamKapali(cikti, karar.sube.id, subeler) ?? (anaParaSubesi(karar.sube) ? null : paraKapaliMetni(cikti, karar.sube))) : null;
     if (kapali) return hata(409, kapali);
 
     if (govde.islem === "onizle") {

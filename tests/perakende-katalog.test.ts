@@ -16,6 +16,8 @@ import { test } from "node:test";
 import { EXCLUDED_DOCS } from "../src/lib/assistant/knowledge-build";
 import { KNOWLEDGE } from "../src/lib/assistant/knowledge-data";
 import { TABLE_RULES } from "../src/lib/backup/format";
+import * as barkodBicimModulu from "../src/lib/barkod/bicim";
+import * as gs1Modulu from "../src/lib/gs1";
 import { can } from "../src/lib/roles";
 import {
   ALT_BIRIM,
@@ -43,6 +45,7 @@ import {
   URUN_KODU_EN_COK,
   urunOlusturmaSemasi,
 } from "../src/lib/perakende/katalog";
+import * as katalogModulu from "../src/lib/perakende/katalog";
 import { hataMetni } from "../src/lib/perakende/urun-metin";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -82,6 +85,20 @@ test("barkod: EAN-13, UPC-A ve EAN-8'in sağlaması; tutmayan sayısal kod uyar�
   assert.match(barkodUyarisi("036000291453")!, /UPC-A/);
   assert.match(barkodUyarisi("96385075")!, /EAN-8/);
   for (const kod of ["MC-0001", "1234567890", "12345", null]) assert.equal(barkodUyarisi(kod), null, String(kod));
+});
+
+test("barkod: GS1 sağlama hanesi tek kopya (src/lib/gs1.ts); katalog, içe aktarma ve okuyucunun biçim tanıması onu kullanır", () => {
+  assert.equal(katalogModulu.gs1SaglamaHanesi, gs1Modulu.gs1SaglamaHanesi);
+  assert.equal(katalogModulu.gs1Tutar, gs1Modulu.gs1Tutar);
+  assert.equal(barkodBicimModulu.gs1SaglamaHanesi, gs1Modulu.gs1SaglamaHanesi);
+  assert.equal(barkodBicimModulu.gs1Tutar, gs1Modulu.gs1Tutar);
+  assert.equal(barkodBicimModulu.upcEGenislet, gs1Modulu.upcEGenislet);
+  for (const f of ["src/lib/perakende/katalog.ts", "src/lib/barkod/bicim.ts"]) {
+    assert.doesNotMatch(read(f), /function gs1SaglamaHanesi|function gs1Tutar|function upcEGenislet/, `${f}: kendi kopyası yok`);
+  }
+  // Sağlama hanesini hesaplayan başka kopya yok: 3 ve 1 ağırlıklı toplam yalnız gs1.ts'te
+  const kopyalar = kaynaklar("src").filter((f) => /\(i % 2 === 0 \? 3 : 1\)/.test(read(f)));
+  assert.deepEqual(kopyalar.map((f) => f.split("\\").join("/")), ["src/lib/gs1.ts"]);
 });
 
 test("kategori yolu: seviyeler ' > ' ile, boşluklar düzelir; en çok 6 seviye, her biri en çok 80; önek tam seviyeyle tutar", () => {
@@ -430,6 +447,27 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // veri katmanını çağırır (yalnız stok.onay; kafede, "Tümü"de ve şubesiz kişide mağaza kapısı veri katmanına inmez)
     "src/server/perakende/stok-ozeti.ts",
     "src/app/panel/magaza/stok/page.tsx",
+    // Gün alımında mağaza satırı (KP-20b): kasanın gönderdiği perakende kimliklerinden şubenin kendi kataloğunda olanlar
+    // (yalnız kimlik okunur) ve gün alımının çekirdeği. Çekirdek okumayı yalnız iş türü perakende olan şubede ve kimlikli satır
+    // gelince çağırır; kafe günü katalog ve iş türü okumaz, sorguları bugünkü gibi (tests/asilpos-perakende-kimligi-db.test.ts
+    // sorgu günlüğüyle)
+    "src/server/perakende/gun-satiri.ts",
+    "src/server/asilpos/ingest.ts",
+    // Yabancı şubenin aylık muhasebe dosyası (KP-50, PN11): stok çıkışlarının ürün adı ve kodları stok belgesinin veri
+    // katmanından (ayinStokCikislari; tabloyu kendisi okumaz). Yalnız tek, para birimi Türk lirası olmayan perakende şubede
+    // çağrılır: Türk lirası şubesi ve "Tümü" veriye inmeden reddedilir, kafe şubesinde sorgu yok
+    "src/server/muhasebe/yabanci-aylik.ts",
+    // Yabancı mağazanın brüt marjı (PN12): satış satırının bağlı olduğu katalog ürünlerinin alış maliyeti ve KDV kodu. İki
+    // ekranın yalnız yabancı para birimli perakende şubede, alış maliyetini gören rolde çağırdığı okuma: Türk lirası şubesi ve
+    // "Tümü" inmez, kafede ve öbür rolde tablo okunmaz (tests/yabanci-brut-marj-db.test.ts sorgu günlüğüyle)
+    "src/server/perakende/brut-marj.ts",
+    "src/app/panel/page.tsx",
+    "src/app/panel/gelir-gider/page.tsx",
+    // Kaçak raporu mağazada (PN13): sayılan ürünlerin adı, stok kodu ve alış maliyeti şubenin kendi kataloğundan; sayfanın
+    // mağaza bileşeni veri katmanını yalnız seçili perakende şubede çağırır (yönetici; kafede, "Tümü"de ve online kanalda
+    // raporun kafe yolu bugünkü gibi, katalog okunmaz: tests/kacak-magaza-db.test.ts)
+    "src/server/perakende/kacak.ts",
+    "src/app/panel/raporlar/kacak/magaza.tsx",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

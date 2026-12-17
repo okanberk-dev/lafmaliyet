@@ -1361,26 +1361,32 @@ test("kurulum SDK katmanı (PEL-5): yetim araç araması adıyla (search) ve say
 
 test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar taşıyan araç çalışmaz, kapalı metin döner; para dışı araç çalışır", async () => {
   const KE = { id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 4, country: "KE", currency: "KES" } as BranchRow;
-  const AY: SesAraci = { name: "ay_ozeti", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const AY: SesAraci = { name: "urun_karliligi", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
   const w = kapiDunyasi(ROLLU);
   w.deps = { ...w.deps, subeler: async () => [...SUBELER, KE], araclar: () => [ARAC, VARDIYA, AY] };
-  const kapali = { kapsam: "Nairobi", kapali: "Nairobi başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde verilmiyor." };
+  const kapali = { kapsam: "Nairobi", kapali: "Nairobi başka para birimiyle (KES) çalışıyor; ürün kârlılığı henüz bu para biriminde verilmiyor." };
   // Belirtecin kapsamı Nairobi: araç hiç çalışmaz, yanıt tek metin (tutar yok)
-  let res = await aracIstegi(aracIstek(1, ["nairobi"], {}), "ay_ozeti", w.deps);
+  let res = await aracIstegi(aracIstek(1, ["nairobi"], {}), "urun_karliligi", w.deps);
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { tamam: true, arac: "ay_ozeti", veri: kapali });
+  assert.deepEqual(await res.json(), { tamam: true, arac: "urun_karliligi", veri: kapali });
   // "hepsi" kapsamında şube adıyla sorulursa da
-  res = await aracIstegi(aracIstek(1, "hepsi", { sube: "Nairobi" }), "ay_ozeti", w.deps);
-  assert.deepEqual(await res.json(), { tamam: true, arac: "ay_ozeti", veri: kapali });
+  res = await aracIstegi(aracIstek(1, "hepsi", { sube: "Nairobi" }), "urun_karliligi", w.deps);
+  assert.deepEqual(await res.json(), { tamam: true, arac: "urun_karliligi", veri: kapali });
   assert.equal(w.calisan, 0);
   // Para dışı araç (vardiya) Nairobi'de çalışır; Türk lirası şubesinde para aracı çalışır
   assert.equal((await aracIstegi(aracIstek(1, ["nairobi"], {}), "vardiya", w.deps)).status, 200);
-  assert.equal((await aracIstegi(aracIstek(1, ["dogu"], {}), "ay_ozeti", w.deps)).status, 200);
+  assert.equal((await aracIstegi(aracIstek(1, ["dogu"], {}), "urun_karliligi", w.deps)).status, 200);
   assert.equal(w.calisan, 2);
+  // Şubenin para biriminde verilen araç (PN08: ay özeti "hazir") Nairobi'de çalışır
+  const AY_OZETI: SesAraci = { name: "ay_ozeti", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  w.deps = { ...w.deps, araclar: () => [ARAC, VARDIYA, AY, AY_OZETI] };
+  assert.equal(paraKapisiHedefi("ay_ozeti", "nairobi", undefined, [...SUBELER, KE]), null);
+  assert.equal((await aracIstegi(aracIstek(1, ["nairobi"], {}), "ay_ozeti", w.deps)).status, 200);
+  assert.equal(w.calisan, 3);
 });
 
 test("kapı para birimi (P6): \"hepsi\" kapsamında şube adı aracın çözücüsüyle ayrışsa da (büyük harf, kimlik ile ad farklı, başıyla) para aracı yabancı şubede çalışmaz", async () => {
-  const AY: SesAraci = { name: "ay_ozeti", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const AY: SesAraci = { name: "urun_karliligi", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
   for (const [ke, sorular] of [
     // Kimlik ile ad farklı: kullanıcı "Kenya'nın cirosu" der, ajan kimliği büyük ya da küçük harfle gönderir
     [{ id: "nairobi", name: "Nairobi Westlands" }, ["NAIROBI", "nairobi", "Nairobi Westlands", "nairobi westlands", "Nairobi"]],
@@ -1390,14 +1396,14 @@ test("kapı para birimi (P6): \"hepsi\" kapsamında şube adı aracın çözüc�
     const w = kapiDunyasi(ROLLU);
     w.deps = { ...w.deps, subeler: async () => [...SUBELER, KE], araclar: () => [ARAC, VARDIYA, AY] };
     for (const sube of sorular) {
-      const res = await aracIstegi(aracIstek(1, "hepsi", { sube }), "ay_ozeti", w.deps);
+      const res = await aracIstegi(aracIstek(1, "hepsi", { sube }), "urun_karliligi", w.deps);
       assert.equal(res.status, 200, sube);
-      assert.deepEqual(await res.json(), { tamam: true, arac: "ay_ozeti", veri: { kapsam: ke.name, kapali: `${ke.name} başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde verilmiyor.` } }, sube);
+      assert.deepEqual(await res.json(), { tamam: true, arac: "urun_karliligi", veri: { kapsam: ke.name, kapali: `${ke.name} başka para birimiyle (KES) çalışıyor; ürün kârlılığı henüz bu para biriminde verilmiyor.` } }, sube);
     }
     assert.equal(w.calisan, 0, ke.id);
     // Türk lirası şubesinin adı ve "hepsi" araca gider
-    assert.equal((await aracIstegi(aracIstek(1, "hepsi", { sube: "DOGU" }), "ay_ozeti", w.deps)).status, 200);
-    assert.equal((await aracIstegi(aracIstek(1, "hepsi", { sube: "hepsi" }), "ay_ozeti", w.deps)).status, 200);
+    assert.equal((await aracIstegi(aracIstek(1, "hepsi", { sube: "DOGU" }), "urun_karliligi", w.deps)).status, 200);
+    assert.equal((await aracIstegi(aracIstek(1, "hepsi", { sube: "hepsi" }), "urun_karliligi", w.deps)).status, 200);
     assert.equal(w.calisan, 2, ke.id);
   }
 });
@@ -1411,9 +1417,9 @@ test("kapı para birimi (P6): adın tutabileceği şubeler iki çözücünün bi
   assert.deepEqual(ids("Doğu"), ["dogu"]);
   assert.deepEqual(ids("eski"), ["eski"]);
   for (const q of ["", "  ", "hepsi", "Tümü", "tumu", "all"]) assert.deepEqual(ids(q), [], q);
-  assert.equal(paraKapisiHedefi("ay_ozeti", ALL_BRANCHES, "KENYA", liste)?.hedef, "kenya");
+  assert.equal(paraKapisiHedefi("urun_karliligi", ALL_BRANCHES, "KENYA", liste)?.hedef, "kenya");
   assert.equal(paraKapisiHedefi("vardiya", ALL_BRANCHES, "KENYA", liste), null);
-  assert.equal(paraKapisiHedefi("ay_ozeti", ALL_BRANCHES, "Doğu", liste), null);
-  assert.equal(paraKapisiHedefi("ay_ozeti", ALL_BRANCHES, undefined, liste), null);
-  assert.equal(paraKapisiHedefi("ay_ozeti", "kenya", undefined, liste)?.hedef, "kenya");
+  assert.equal(paraKapisiHedefi("urun_karliligi", ALL_BRANCHES, "Doğu", liste), null);
+  assert.equal(paraKapisiHedefi("urun_karliligi", ALL_BRANCHES, undefined, liste), null);
+  assert.equal(paraKapisiHedefi("urun_karliligi", "kenya", undefined, liste)?.hedef, "kenya");
 });

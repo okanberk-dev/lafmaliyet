@@ -309,7 +309,9 @@ export async function loadAsilposCard(db: DB = getDb(), branchId: string, now: D
   // Bölüm yalnız bu kasanın şubesinin kaydını sayar: öteki şubenin günleri ve satırları karışmaz
   const ofR = eq(r.branchId, branchId);
   const ofD = eq(d.branchId, branchId);
-  const unmatchedWhere = and(isNull(d.productId), eq(d.isService, false), ofD);
+  // Perakende kimliği taşıyan mağaza satırı (KP-20b; kataloğa bağlı, reddedilen ya da bağı düşmüş) eşleşmemiş sayılmaz: ad
+  // eşleştirmesi onu panelin ürününe bağlamaz, listede kalırdı
+  const unmatchedWhere = and(isNull(d.productId), eq(d.isService, false), isNull(d.perakendeKimligi), ofD);
   const missingFrom = switchDay && switchDay < today ? (switchDay > addDays(today, -60) ? switchDay : addDays(today, -60)) : null;
   const [state, recent, [totals], unmatchedAll, legacyKeys, receivedRange, closed, ikram] = await Promise.all([
     readAsilposState(db, branchId),

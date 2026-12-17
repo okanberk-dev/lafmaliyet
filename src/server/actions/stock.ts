@@ -22,7 +22,9 @@ import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zText } from "./util";
 import { assertMonthOpen } from "@/server/closed-period";
 import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { ekranAcikOlmali, paraAcikOlmali } from "@/server/ekran-tipi";
+import { paraKaydiKilidi } from "@/server/para";
 
 /**
  * Sayım sonuçlarını kaydeder. Personel de kullanabilir (bu ay; geçen ay yalnız ayın ilk 10 gününde: staffCountIssue; şubenin
@@ -230,6 +232,8 @@ export async function saveStockExtras(
       const changed = await db.transaction(async (tx) => {
         // Listede olmayanlar da sayımdır (mührün açılışına girer): şubenin defter kilidi, paylaşımlı (saveStockCounts gibi)
         await lockLedgerForCount(tx, [sube]);
+        // Birim fiyatlı kalem şubenin para kaydıdır: şube satırı kilitli (K-05; Stok sayımı yalnız Türk lirası şubede açık)
+        await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, sube);
         await assertMonthOpen(tx, m);
         const existing = await lockExtras(tx, m, sube, b);
         const res = planAdminExtras(existing, data);

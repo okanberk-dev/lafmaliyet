@@ -25,12 +25,12 @@ export function loadBranchDayReports(db: Reader, branchId: string, from: string,
 /**
  * Şubenin gün sonu ürün satırları (pos_daily_sales), `from`–`to`. Ürün gün sonu yazılırken bulunur (resolvePosLine);
  * sonradan yapılan eşleştirme satırı bağlar (src/server/asilpos/rematch.ts). Sitenin kalemi ve boyu okuma anında yeniden
- * bağlamak için gelir
+ * bağlamak için gelir; perakende kimliği (KP-20b) de: kimlikli mağaza satırı okuma anında panelin ürününe bağlanmaz
  */
 export function loadBranchDailySales(db: Reader, branchId: string, from: string, to: string) {
   const d = s.posDailySales;
   return db
-    .select({ date: d.date, posName: d.posName, productId: d.productId, siteMenuId: d.siteMenuId, slot: d.slot, isService: d.isService, qty: d.qty })
+    .select({ date: d.date, posName: d.posName, productId: d.productId, siteMenuId: d.siteMenuId, slot: d.slot, isService: d.isService, qty: d.qty, perakendeKimligi: d.perakendeKimligi })
     .from(d)
     .where(and(eq(d.branchId, branchId), gte(d.date, from), lte(d.date, to)));
 }

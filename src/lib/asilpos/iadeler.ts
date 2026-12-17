@@ -108,6 +108,14 @@ export function iadeTextLines(b: IadeOzeti | null | undefined, zTotal: number, p
 export const IADE_OZET_BASLIGI = "Önceki gün iadeleri (AsilPOS)";
 
 /** Gün ekranında satır satır yazılan en çok iade belgesi (fazlası tek satırda sayılır) */
+/**
+ * Kasa raporu ekranındaki "Önceki gün iadeleri" kartının açıklaması. Gelir-gider iadeyi yalnız cirosu kasadan gelen ayda
+ * düşer (`engine.ts` `iadeOf`: ciro elle devralındıysa ya da kasa raporları ay ortasında başladıysa düşmez); muhasebe
+ * paketinin notuyla (`IADE_PACKAGE_NOTE`) aynı koşul
+ */
+export const IADE_KARTI_ACIKLAMASI =
+  "Önceki günlerin fişinden yapılan iadeler; günün Z'sine girmez. Gelir-gider'de iadenin ayının cirosundan ve KDV'sinden düşülür (cirosu kasadan gelen ayda; ciro elle yazıldıysa düşülmez); nakdi Gün içinde çıkan'da";
+
 export const IADE_DOCS_SHOWN = 20;
 
 /** Belgenin satırları kısaca: "Kot pantolon ×1, Tişört ×2 (hasarlı)" (en çok 4 satır, kalanı "+2") */

@@ -316,6 +316,23 @@ export interface SalesLine {
    * Veri kümesi yalnız işaretli satıra yazar (yoksa alan hiç yok)
    */
   legacy?: boolean;
+  /**
+   * Mağaza satırının perakende kataloğuna bağlı parçaları (PN12, K-12a; KP-20b'nin bağı `pos_daily_sales.perakende_urun_id`,
+   * src/server/data/asilpos-sales.ts): ayın bu satırına giren günlerden katalog ürününe bağlı olanların adedi ve cirosu (KDV
+   * dahil), ürün başına toplanmış. Bağsız günler (kimliksiz, reddedilen kimlik, katalog bağı düşmüş) parçada yoktur: satırın
+   * adet ve cirosundan parçaların toplamı çıkınca kalır. Yabancı şubenin brüt marjı bunu okur (src/lib/yabanci-rapor.ts
+   * yabanciBrutMarj). Bağlı günü olmayan satırda (kafe satırı hep) alan hiç yok: veri kümesi bayt bayt aynı
+   */
+  perakendeBaglari?: readonly PerakendeBagi[];
+}
+
+/** Satırın bir katalog ürününe bağlı parçası (SalesLine.perakendeBaglari) */
+export interface PerakendeBagi {
+  /** Perakende ürününün kimliği (satırın şubesinin kataloğu) */
+  id: number;
+  qty: number;
+  /** Ciro, KDV dahil */
+  revenue: number;
 }
 
 export interface Invoice {

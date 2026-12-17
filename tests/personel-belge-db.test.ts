@@ -135,6 +135,37 @@ describe("Personel belgeleri ve avanslar: veritabanında", { skip: !SERVER_URL &
     await assert.rejects(docs.updateStaffDoc(db, plain.id, { kind: "saglik", issuedOn: "2026-05-01", validUntil: "2026-04-01" }), /düzenlenme tarihinden önce/);
   });
 
+  test("ülke: TR olmayan şubenin kişisine SGK belgesi eklenmez ve tür SGK'ya çevrilmez; kayıtlı SGK düzeltilir; Türkiye aynı", async () => {
+    // Ülkesi TR olmayan mağaza (profil: branches.country); kişisi Mombasa'da
+    await db
+      .insert(s.branches)
+      .values({ id: "mombasa", name: "Mombasa", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 6, country: "KE", currency: "KES", businessType: "perakende", locale: "en", features: [] })
+      .onConflictDoNothing();
+    const wanjiru = await person("Wanjiru", "mombasa");
+    const ret = "SGK işe giriş belgesi bu kişinin şubesinin ülkesinde kullanılmaz; başka bir tür seçin.";
+    await assert.rejects(docs.addStaffDoc(db, ME, { staffId: wanjiru, kind: "sgk", issuedOn: "2026-05-01" }, null), (e: Error) => e.constructor.name === "UserError" && e.message === ret);
+    await assert.rejects(docs.addStaffDoc(db, ME, { staffId: wanjiru, kind: "sgk" }, { bytes: PDF, name: "sgk.pdf" }), (e: Error) => e.message === ret);
+    assert.deepEqual(store.keys(), [], "reddedilen belgenin dosyası depoya yazılmaz");
+    const hijyen = await docs.addStaffDoc(db, ME, { staffId: wanjiru, kind: "hijyen" }, null);
+    await assert.rejects(docs.updateStaffDoc(db, hijyen.id, { kind: "sgk" }), (e: Error) => e.message === ret);
+    assert.equal((await db.select().from(s.staffDocuments).where(eq(s.staffDocuments.id, hijyen.id)))[0].kind, "hijyen");
+    // Kural gelmeden girilmiş SGK belgesi: türüyle düzeltilir, başka türe de çevrilir
+    const [eski] = await db.insert(s.staffDocuments).values({ staffId: wanjiru, kind: "sgk", issuedOn: "2026-01-01" }).returning({ id: s.staffDocuments.id });
+    await docs.updateStaffDoc(db, eski.id, { kind: "sgk", issuedOn: "2026-02-01", note: "düzeltildi" });
+    assert.equal((await db.select().from(s.staffDocuments).where(eq(s.staffDocuments.id, eski.id)))[0].issuedOn, "2026-02-01");
+    await docs.updateStaffDoc(db, eski.id, { kind: "diger", label: "Work permit" });
+    await assert.rejects(docs.updateStaffDoc(db, eski.id, { kind: "sgk" }), (e: Error) => e.message === ret, "SGK'dan çıkan belge geri dönmez");
+    // Türkiye (Tuzla, Marina): SGK eklenir, türler arası geçiş serbest (bugünkü gibi)
+    for (const [ad, sube] of [["Ayşe", "tuzla"], ["Can", "marina"]] as const) {
+      const id = await person(ad, sube);
+      const sgk = await docs.addStaffDoc(db, ME, { staffId: id, kind: "sgk" }, null);
+      const h = await docs.addStaffDoc(db, ME, { staffId: id, kind: "hijyen" }, null);
+      await docs.updateStaffDoc(db, h.id, { kind: "sgk" });
+      await docs.updateStaffDoc(db, sgk.id, { kind: "saglik" });
+    }
+    await assert.rejects(docs.updateStaffDoc(db, 999_999, { kind: "sgk" }), /Belge bulunamadı/);
+  });
+
   test("hatırlatma: biten ve yaklaşan, yenilenen ve ayrılan hariç, şubeye göre; e-posta kutusu her aşamada bir kez", async () => {
     const ayse = await person("Ayşe");
     const can = await person("Can", "marina");

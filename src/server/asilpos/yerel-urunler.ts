@@ -91,10 +91,11 @@ async function bindPosName(tx: Tx, posName: string, productId: number, storedNam
   await writePosMapping(tx, posName, productId, false, storedNames);
   const d = s.posDailySales;
   const key = posMatchKey(posName);
+  // Perakende kimliği taşıyan mağaza satırı (KP-20b) bağlanmaz (rematch.ts), sayılmaz da
   const open = await tx
     .select({ posName: d.posName, branchId: d.branchId })
     .from(d)
-    .where(and(isNull(d.productId), eq(d.isService, false), ne(d.branchId, branchId), yabanciHaric(d.branchId, await yabanciSubeler(tx))));
+    .where(and(isNull(d.productId), eq(d.isService, false), isNull(d.perakendeKimligi), ne(d.branchId, branchId), yabanciHaric(d.branchId, await yabanciSubeler(tx))));
   const diger = open.filter((r) => posMatchKey(r.posName) === key).length;
   const lines = await rematchPosSalesByName(tx, posName, { productId, isService: false });
   return { lines, diger: Math.min(diger, lines) };

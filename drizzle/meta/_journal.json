@@ -967,6 +967,13 @@
       "when": 1797420884756,
       "tag": "0137_stok_acilis_ekleme",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1797494964431,
+      "tag": "0138_pos_satir_perakende_urunu",
+      "breakpoints": true
     }
   ]
 }

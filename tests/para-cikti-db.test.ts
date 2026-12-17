@@ -2,12 +2,19 @@
 // para birimi › Ekran dışı çıktılar; docs/BILDIRIMLER.md › Başka para birimli şubenin alıcısı). Türkiye altınının
 // veritabanı (tests/helpers/para-altin-db.ts) ve "Kenya şubesi var, verisi var" eki (Nairobi, KES; işaretli tutar 777.777):
 //
-// (a) Sabah özetinin alıcıları: yalnız Nairobi'ye bağlı alıcı e-posta almaz ama bildirim günlüğüne yazılır (ikinci koşuda
-//     yinelenmez), [tuzla, nairobi] alıcısı Tuzla'nın e-postasını alır ve Nairobi payı günlüğe düşer, [tuzla, marina] ve
-//     işletme geneli alıcı firmaya giden e-postada kalır; adreslerin hepsi Nairobi'ye bağlıyken "adres yok" denmez.
-//     Önizleme aynı kural. Haftalık özet işletme genelidir: Nairobi'nin adı ve tutarı yok, alıcıları yöneticiler.
+// (a) Sabah özetinin alıcıları (PN09): Nairobi'ye bağlı alıcı Nairobi'nin AYRI e-postasını alır (şubenin parasıyla, yalnız o
+//     para biriminde açık bölümlerle: bugün kontrol listeleri ve personel belgeleri; ₺ ve "TL" yok), [tuzla, nairobi]
+//     alıcısı Tuzla'nın e-postasını da alır, [tuzla, marina] ve işletme geneli alıcı firmaya giden e-postada kalır; Türk
+//     lirası e-postalarında Nairobi'nin adı ve tutarı yok. Adreslerin hepsi Nairobi'ye bağlıyken "adres yok" denmez; Türk
+//     lirası haberinin gidecek adresi olmadığı söylenir. Önizleme aynı kural (Nairobi seçiliyken Nairobi'nin e-postası).
+//     Haftalık özet: işletme geneli özette Nairobi'nin adı ve tutarı yok, alıcıları yöneticiler; Nairobi'nin ayrı özeti
+//     şubenin parasıyla (kasa ve kontrol listeleri), haftada bir kez, şubenin kaydıyla.
 // (b) Nairobi kapsamında (seçili ya da adıyla sorulan) MCP, asistan, işlem kartı, dışa aktarım ve muhasebe paketi kapalı
-//     metni verir: hiçbir tutar, "₺" ve "TL" yok. "Tümü"de Nairobi'nin tutarı yok.
+//     metni verir: hiçbir tutar, "₺" ve "TL" yok. "Tümü"de Nairobi'nin tutarı yok. PN08'den beri hazır ekranların okuma
+//     araçları (ay özeti, kasa raporları, günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi,
+//     hatırlatıcılar) Nairobi'de şilinle açık: tests/asistan-yabanci-para-db.test.ts. PN10'dan beri hazır ekranlara yazan
+//     kasadan çıkan ve harcama kartları ile dışa aktarım dosyası da Nairobi'de şilinle açık (tests/yabanci-kart-dosya-db.test.ts);
+//     "Tümü"den adıyla istenen Nairobi kaydı başka para birimi metniyle reddedilir. Muhasebe paketi kapalı kalır.
 // (c) Para dışı araç (vardiya, vardiya kartı) "Tümü"de Nairobi'yi göstermeye devam eder; Nairobi kapsamında açık.
 // (d) Kasa raporu e-postası Nairobi'de KES ile gider (P8a; ₺ ve "TL" yok); gün sonu e-postası Nairobi için tetiklenmez
 //     (günü kabul edilmez: tests/asilpos-gun-para-birimi-db.test.ts).
@@ -58,12 +65,10 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
 
   const mcpAraclari = (ay: string) =>
     [
-      ["ay_ozeti", { ay }],
       ["urun_karliligi", { ay }],
       ["zam_etkisi", {}],
       ["tedarikci_ozeti", {}],
       ["odemeler", { nakitPlani: true }],
-      ["kasa_raporlari", { baslangic: `${ay}-01`, bitis: BUGUN }],
     ] as const;
 
   async function mcp(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -106,14 +111,12 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
   }
 
   const PARA_ARACLARI: [string, Record<string, unknown>][] = [
-    ["gunluk_satislar", { baslangic: "2026-11-23", bitis: "2026-11-24" }],
-    ["asilpos_durumu", {}],
     ["stok_durumu", {}],
     ["stok_donemi", {}],
     ["stok_hareketleri", {}],
     ["parasut_bekleyenler", {}],
-    ["ay_ozeti", {}],
-    ["kasa_raporlari", { baslangic: "2026-11-01", bitis: BUGUN }],
+    ["urun_karliligi", {}],
+    ["tedarikci_ozeti", {}],
   ];
 
   test("(b) asistan: Nairobi seçiliyken tutar taşıyan her araç kapalı metni verir (tutar yok)", async () => {
@@ -144,7 +147,7 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
 
   test("(b) asistan: Tümü'de şubeyi adıyla soran para aracı Nairobi'de kapalı; şube sorusu Nairobi'yi saymaz", async () => {
     for (const [name, args] of [
-      ["gunluk_satislar", { baslangic: "2026-11-23", bitis: "2026-11-24", sube: "nairobi" }],
+      ["urun_karliligi", { sube: "nairobi" }],
       ["stok_durumu", { sube: "Nairobi" }],
       ["stok_hareketleri", { sube: "Nairobi" }],
     ] as const) {
@@ -194,11 +197,8 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       }
     };
     for (const [name, args] of [
-      ["gelir_gider", {}],
       ["receteler", { urun: "Latte" }],
-      ["kacak_kayip", {}],
-      ["zayi", {}],
-      ["hatirlaticilar", {}],
+      ["faturalar", {}],
       ["neden_dustu", {}],
     ] as const) {
       // Aracın çözücüsü (mcpBranchScope) kimliği ve adı küçük harfle (tr) birebir arar: üçü de Nairobi'ye çözülür
@@ -343,14 +343,13 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     }
   }
 
-  test("(b) işlem kartları: Nairobi'de tutar taşıyan kart açılmaz ve hiçbir tutar yazmaz; Tümü'de şube sorusu Nairobi'yi saymaz", async () => {
+  test("(b) işlem kartları: Nairobi'de hazır olmayan tutarlı kart açılmaz ve hiçbir tutar yazmaz; hazır kart şilinle; Tümü'de şube sorusu Nairobi'yi saymaz", async () => {
     const [urun] = await o.db.select({ name: s.products.name, size: s.products.size }).from(s.products).orderBy(s.products.id).limit(1);
     const [ham] = await o.db.select({ name: s.ingredients.name }).from(s.ingredients).where(eq(s.ingredients.active, true)).orderBy(s.ingredients.id).limit(1);
     const kartlar: [string, Record<string, unknown>][] = [
       ["urun_fiyati_degistir", { urun: urun.name, boy: urun.size, yeniFiyat: 123.5 }],
-      ["kasadan_cikan_ekle", { tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false }],
-      ["harcama_ekle", { kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }],
       ["hatirlatici_ekle", { baslik: "Kira", tur: "kira", tutar: 12_500, ilkTarih: "2026-12-01", tekrar: "monthly" }],
+      ["hatirlatici_odendi", { hatirlatici: "Kira" }],
       ["hammadde_fiyati_degistir", { hammadde: ham.name, paketFiyati: 45.5 }],
       ["zayi_ikram_ekle", { tur: "zayi", urun: urun.name, boy: urun.size, miktar: 2, tarih: o.seed.d1 }],
       ["mal_girisi_ekle", { hammadde: ham.name, miktar: 3, tarih: o.seed.d1 }],
@@ -362,14 +361,24 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       assert.match(r.hata, KAPALI, op);
       tutarsiz(r, op);
     }
-    // Tümü'de şubeyi adıyla soran kart
+    // PN10: hazır ekranlara yazan kartlar Nairobi'de açılır (şilinle; ayrıntısı tests/yabanci-kart-dosya-db.test.ts)
     for (const [op, input] of [
-      ["kasadan_cikan_ekle", { sube: "Nairobi", tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false }],
-      ["harcama_ekle", { sube: "Nairobi", kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }],
-      ["mal_girisi_ekle", { sube: "Nairobi", hammadde: ham.name, miktar: 3, tarih: o.seed.d1 }],
+      ["kasadan_cikan_ekle", { tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false }],
+      ["harcama_ekle", { kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }],
+    ] as const) {
+      const r = await kart("nairobi", op, input);
+      assert.deepEqual(r, { ok: true }, op);
+    }
+    // Tümü'de şubeyi adıyla soran kart: hazır olmayan kapalı metinle, hazır kart başka para birimi metniyle (tutar yok)
+    const { BASKA_PARA_KAYDI } = await import("../src/lib/yabanci-rapor");
+    for (const [op, input, metin] of [
+      ["kasadan_cikan_ekle", { sube: "Nairobi", tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false }, BASKA_PARA_KAYDI],
+      ["harcama_ekle", { sube: "Nairobi", kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }, BASKA_PARA_KAYDI],
+      ["mal_girisi_ekle", { sube: "Nairobi", hammadde: ham.name, miktar: 3, tarih: o.seed.d1 }, KAPALI],
     ] as const) {
       const r = await kart(ALL_BRANCHES, op, input);
-      assert.ok("hata" in r && KAPALI.test(r.hata), `${op}: ${JSON.stringify(r)}`);
+      assert.ok("hata" in r && (typeof metin === "string" ? r.hata === metin : metin.test(r.hata)), `${op}: ${JSON.stringify(r)}`);
+      tutarsiz(r, op);
     }
     const soru = await kart(ALL_BRANCHES, "kasadan_cikan_ekle", { tur: "harcama", tutar: 250, yer: "Market", belge: "fis", harcamalaraYaz: false });
     assert.ok("hata" in soru && /\(Tuzla, Marina\); kendin seçme/.test(soru.hata), JSON.stringify(soru));
@@ -385,14 +394,15 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
 
   // ---------------------------------------------------------------- (b) Dosyalar
 
-  test("(b) dışa aktarım ve muhasebe paketi: Nairobi 409 ve açıklama (tutar yok); Tümü dosyası 200", async () => {
+  test("(b) muhasebe paketi: Nairobi 409 ve açıklama (tutar yok); Tümü dosyası 200. Dışa aktarım Nairobi'de şilinle 200 (PN10)", async () => {
     await girisYap(o, o.users.admin, ALL_BRANCHES);
     const { GET: disa } = await import("../src/app/api/export/route");
     const { GET: paket } = await import("../src/app/api/muhasebe/paket/route");
-    for (const [ne, get, yol] of [
-      ["dışa aktarım", disa, "/api/export"],
-      ["muhasebe paketi", paket, "/api/muhasebe/paket"],
-    ] as const) {
+    const nairobiDosyasi = await disa({ nextUrl: new URL(`http://panel.test/api/export?ay=${o.ay}&sube=nairobi`) } as never);
+    assert.equal(nairobiDosyasi.status, 200);
+    assert.equal(nairobiDosyasi.headers.get("Content-Disposition"), `attachment; filename="laffogato-${o.ay}-nairobi.xlsx"`);
+    assert.equal((await disa({ nextUrl: new URL(`http://panel.test/api/export?ay=${o.ay}`) } as never)).status, 200);
+    for (const [ne, get, yol] of [["muhasebe paketi", paket, "/api/muhasebe/paket"]] as const) {
       const res = await get({ nextUrl: new URL(`http://panel.test${yol}?ay=${o.ay}&sube=nairobi`) } as never);
       assert.equal(res.status, 409, ne);
       assert.equal(res.headers.get("Content-Type"), "text/plain; charset=utf-8");
@@ -466,12 +476,75 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     );
   });
 
+  test("(a) haftalık özet (PN09): Nairobi'nin ayrı özeti şubenin parasıyla; yalnız açık ekranların kaynakları, Türk lirası yok", async () => {
+    const { buildForeignWeekly } = await import("../src/server/weekly/collect");
+    const { renderWeekly } = await import("../src/server/notify/weekly-template");
+    const { listBranches } = await import("../src/server/branches");
+    const nairobi = (await listBranches()).find((b) => b.id === "nairobi")!;
+    mock.timers.setTime(PAZARTESI.getTime());
+    try {
+      const { summary, allFailed } = await buildForeignWeekly(PAZARTESI, nairobi, { budgetMs: 60_000 });
+      assert.equal(allFailed, false);
+      assert.deepEqual(summary.failed, []);
+      // Kaynaklar: kasa (madde ve ciro satırı) ve kontrol listeleri; öbür kaynakların maddesi yok
+      for (const i of summary.items) assert.ok(["kasa", "kontrol"].includes(i.source), i.source);
+      assert.equal(summary.lines.length, 1, JSON.stringify(summary.lines));
+      assert.match(summary.lines[0].replace(/[\u00a0\u202f]/g, " "), /^Geçen hafta kasa cirosu 1\.555\.554 KES/);
+      const e = renderWeekly(summary, { today: summary.week.day, sube: nairobi.name });
+      assert.match(e.subject, /^Nairobi: Haftalık özet: /);
+      for (const t of [JSON.stringify(summary), e.html, e.text, e.subject]) assert.doesNotMatch(t, /₺|\bTL\b/);
+      assert.match(e.text, /KES/);
+    } finally {
+      mock.timers.setTime(SIMDI.getTime());
+    }
+  });
+
+  test("(a) haftalık özet gönderimi (PN09): işletme geneli özetten sonra Nairobi'ninki yöneticilere, şubenin kaydıyla; haftada bir kez", async () => {
+    const { runWeeklyStep, WEEKLY_BRANCH_LOG_PREFIX } = await import("../src/server/weekly/send");
+    const { weekInfo, WEEKLY_HISTORY_KEY } = await import("../src/lib/weekly/core");
+    const admins = (await o.db.select({ email: s.users.email }).from(s.users).where(and(eq(s.users.role, "admin"), eq(s.users.active, true))).orderBy(s.users.id)).map((a) => a.email);
+    const week = weekInfo("2026-11-30");
+    const eski = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "production";
+    mock.timers.setTime(PAZARTESI.getTime());
+    try {
+      const bas = o.giden.length;
+      const r = await runWeeklyStep(PAZARTESI, { deadlineAt: Date.now() + 52_000 });
+      assert.equal(r.status, "sent", JSON.stringify(r));
+      const giden = o.giden.slice(bas);
+      assert.equal(giden.length, 2, giden.map((g) => g.subject).join(" | "));
+      const [firma, sube] = giden;
+      assert.match(firma.subject, /^Haftalık özet: /);
+      for (const t of [firma.subject, firma.html, firma.text]) {
+        assert.doesNotMatch(t, KENYA_IZ);
+        assert.doesNotMatch(t, /Nairobi|KES/);
+      }
+      assert.match(sube.subject, /^Nairobi: Haftalık özet: /);
+      assert.deepEqual(sube.to, admins);
+      for (const t of [sube.subject, sube.html, sube.text]) assert.doesNotMatch(t, /₺|\bTL\b/);
+      assert.match(sube.text, /KES/);
+      const [kayit] = await o.db.select().from(s.notificationLog).where(eq(s.notificationLog.key, `${WEEKLY_BRANCH_LOG_PREFIX}${week.id}:nairobi`));
+      assert.equal(kayit?.ok, true);
+      assert.equal(kayit?.branchId, "nairobi");
+      const [gecmis] = await o.db.select().from(s.integrationState).where(eq(s.integrationState.key, `${WEEKLY_HISTORY_KEY}:nairobi`));
+      assert.ok((gecmis?.value as { weeks: Record<string, unknown> }).weeks[week.id]);
+      // İkinci koşu (aynı hafta): ikisi de gitti, yeni e-posta yok
+      const iki = o.giden.length;
+      await runWeeklyStep(PAZARTESI, { deadlineAt: Date.now() + 52_000 });
+      assert.equal(o.giden.length, iki);
+    } finally {
+      mock.timers.setTime(SIMDI.getTime());
+      if (eski === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = eski;
+    }
+  });
+
   // ---------------------------------------------------------------- (a) Sabah özeti (gönderir: en sonda)
 
   const atlanan = () => o.db.select().from(s.notificationLog).where(like(s.notificationLog.key, "para-atlandi:%")).orderBy(s.notificationLog.id);
-  const atlandiGecmisi = () => o.db.select().from(s.activityLog).where(like(s.activityLog.detail, "%başka para biriminde%"));
+  const TL_IZI = /₺|\bTL\b/;
 
-  test("(a) sabah özeti: adreslerin hepsi Nairobi'ye bağlıyken e-posta yok, 'adres yok' denmez, alıcı günlüğe yazılır; önizleme kapalı", async () => {
+  test("(a) sabah özeti: adreslerin hepsi Nairobi'ye bağlıyken Türk lirası haberine adres yok denir ('adres yok' denmez); önizleme Nairobi'nin e-postası", async () => {
     await o.db.insert(s.notificationRecipients).values({ email: "yalniz-nairobi@ornek.com", name: "Yalnız Nairobi", branchIds: ["nairobi"] });
     const oncekiler = await o.db.update(s.notificationRecipients).set({ active: false }).where(eq(s.notificationRecipients.active, true)).returning({ id: s.notificationRecipients.id, email: s.notificationRecipients.email });
     await o.db.update(s.notificationRecipients).set({ active: true }).where(eq(s.notificationRecipients.email, "yalniz-nairobi@ornek.com"));
@@ -479,30 +552,35 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       const { runReminderDigest, FOREIGN_ONLY_REASON } = await import("../src/server/notify/digest");
       const bas = o.giden.length;
       const r = await runReminderDigest("manual");
-      // Sabah işinin adımı da (Ayarlar › Günlük işler) "adres yok" demez, nedeni yazar
-      const { digestStep } = await import("../src/lib/job-health");
+      // Nairobi'nin bugün haberi yok (kontrol listesi ve belge uyarısı yok): e-posta gitmez; Türk lirası haberinin adresi yok
+      const { dailyOutcome, digestStep } = await import("../src/lib/job-health");
       const adim = digestStep(r);
       assert.deepEqual(r, { status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: 1 });
       assert.equal(adim.code, "norecipient");
-      assert.match(String(adim.error), /şubeleri başka para biriminde; sabah özeti o şubeler için henüz verilmiyor \(1 adres bildirim günlüğünde\)$/);
+      assert.match(String(adim.error), /hepsi başka para birimli şubeye bağlı \(1 adres\); Türk lirası şubelerinin özeti gidecek adres yok$/);
       assert.doesNotMatch(String(adim.error), /adresi yok/);
+      // Sabah işi de "kısmen": Türk lirası şubelerinin haberi kimseye gitmedi
+      const tamam = { code: "ok" };
+      assert.equal(dailyOutcome({ sync: { code: "today" }, reminders: tamam, karaoke: tamam, menu: tamam, sales: tamam, digest: adim }).status, "partial");
       assert.equal(o.giden.length, bas, "e-posta gitti");
-      const log = await atlanan();
-      assert.deepEqual(
-        log.map((l) => [l.key, l.recipients, l.ok, l.branchId, l.error]),
-        [[`para-atlandi:${BUGUN}:yalniz-nairobi@ornek.com`, "yalniz-nairobi@ornek.com", false, "nairobi", "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor"]],
-      );
-      assert.equal((await atlandiGecmisi()).length, 1);
+      // Atlama günlüğü artık yazılmaz (PN09)
+      assert.deepEqual(await atlanan(), []);
     } finally {
       // Yalnız bu testin kapattığı adresler yeniden açılır
       await o.db.update(s.notificationRecipients).set({ active: true }).where(inArray(s.notificationRecipients.id, oncekiler.map((x) => x.id)));
     }
-    // Önizleme: Nairobi seçiliyken kapalı metin
+    // Önizleme: Nairobi seçiliyken Nairobi'nin e-postası, şubenin parasıyla; haber yokken örnek kutuyla
     await girisYap(o, o.users.admin, "nairobi");
     const { previewDigest } = await import("../src/server/actions/reminders");
     const p = await previewDigest();
-    assert.equal(p.ok, false);
-    assert.match((p as { error: string }).error, KAPALI);
+    assert.ok(p.ok, JSON.stringify(p));
+    assert.match(p.data.subject, /^Nairobi: Sabah özeti: /);
+    assert.equal(p.data.group, "Nairobi");
+    assert.equal(p.data.sample, true);
+    assert.match(p.data.html, /Örnek: dünkü kontrol listeleri/);
+    assert.match(p.data.html, /Yalnız Nairobi, şubenin parasıyla \(KES\)/);
+    assert.doesNotMatch(`${p.data.subject}\n${p.data.html}`, TL_IZI);
+    assert.doesNotMatch(p.data.html, KENYA_IZ);
     // Tümü'nün önizlemesinde Nairobi'nin alımı yok
     await girisYap(o, o.users.admin, ALL_BRANCHES);
     const tumu = await previewDigest();
@@ -511,53 +589,69 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     assert.doesNotMatch(JSON.stringify(tumu), /Nairobi/);
   });
 
-  test("(a) sabah özeti: [tuzla, nairobi] Tuzla'nın e-postasını alır, Nairobi payı günlüğe; [tuzla, marina] ve işletme geneli firmaya; ikinci koşu yinelemez", async () => {
+  test("(a) sabah özeti: Nairobi'ye bağlı alıcılar Nairobi'nin e-postasını alır (₺ yok); [tuzla, nairobi] Tuzla'nınkini de; Türk lirası e-postalarında Nairobi yok; ikinci koşu yinelemez", async () => {
     await o.db.insert(s.notificationRecipients).values({ email: "tuzla-nairobi@ornek.com", name: "Tuzla ve Nairobi", branchIds: ["tuzla", "nairobi"] });
+    // Nairobi'nin haberi: personel belgesi 30 gün içinde bitiyor (para dışı; kişinin adı şube adını taşımaz)
+    const [kisi] = await o.db.insert(s.staff).values({ name: "Wanjiru Kamau", netSalary: 1, branchId: "nairobi", startMonth: o.seed.month }).returning({ id: s.staff.id });
+    await o.db.insert(s.staffDocuments).values({ staffId: kisi.id, kind: "hijyen", validUntil: "2026-12-05" });
     const { runReminderDigest } = await import("../src/server/notify/digest");
     const bas = o.giden.length;
     const r = await runReminderDigest("manual");
     assert.equal(r.status, "sent", JSON.stringify(r));
-    assert.equal((r as { paraAtlandi?: number }).paraAtlandi, 2);
+    assert.equal((r as { paraAtlandi?: number }).paraAtlandi, undefined);
+    assert.equal((r as { partialError?: string }).partialError, undefined);
     const giden = o.giden.slice(bas);
     const aldigi = (e: string) => giden.filter((g) => g.to.includes(e));
     // Firmaya giden e-posta: işletme geneli ve [tuzla, marina] birlikte (bütün şubeler = ana para birimindeki kasalar)
     assert.equal(aldigi("isletme@ornek.com").length, 1);
     assert.deepEqual([...aldigi("isletme@ornek.com")[0].to].sort(), ["iki-sube@ornek.com", "isletme@ornek.com"]);
-    // Tuzla'nın grubu: yalnız Tuzla ve [tuzla, nairobi] birlikte
-    assert.equal(aldigi("tuzla-nairobi@ornek.com").length, 1);
-    const tuzlaGrubu = aldigi("tuzla-nairobi@ornek.com")[0].to;
-    assert.ok(tuzlaGrubu.includes("yalniz-tuzla@ornek.com") && !tuzlaGrubu.includes("yalniz-nairobi@ornek.com") && !tuzlaGrubu.includes("iki-sube@ornek.com"), tuzlaGrubu.join(", "));
-    assert.match(aldigi("tuzla-nairobi@ornek.com")[0].subject, /^Tuzla: /);
-    assert.equal(aldigi("yalniz-nairobi@ornek.com").length, 0);
+    // Tuzla'nın grubu: Tuzla'ya bağlı adresler (tohumun Tuzla alıcısı dahil) ve [tuzla, nairobi] birlikte; yalnız
+    // Nairobi'ye bağlı adres ve firmaya giden adresler yok
+    const tuzla = aldigi("yalniz-tuzla@ornek.com");
+    assert.equal(tuzla.length, 1);
+    const tuzlaGrubu = [...tuzla[0].to];
+    assert.ok(tuzlaGrubu.includes("tuzla-nairobi@ornek.com") && tuzlaGrubu.includes("yalniz-tuzla@ornek.com"), tuzlaGrubu.join(", "));
+    for (const yok of ["yalniz-nairobi@ornek.com", "iki-sube@ornek.com", "isletme@ornek.com"]) assert.ok(!tuzlaGrubu.includes(yok), `${yok}: ${tuzlaGrubu.join(", ")}`);
+    assert.match(tuzla[0].subject, /^Tuzla: /);
+    // Firmaya giden e-posta Nairobi'nin para dışı kalemini (personel belgesi; tutar yok) PN09'dan önceki gibi taşır: ek
+    // kutular "Tümü" kapsamıyla okunur. Tuzla'nın e-postası Tuzla'nın kapsamıyla okunur, taşımaz. Kapsamı daraltmak
+    // Türkiye çıktısını değiştirir (PARA-BICIMI › PN09, KALANLAR)
+    assert.match(aldigi("isletme@ornek.com")[0].text, /Wanjiru Kamau/);
+    assert.doesNotMatch(tuzla[0].text, /Wanjiru Kamau/);
+    // Nairobi'nin grubu: Nairobi'ye açıkça bağlı adresler; şubenin parasıyla, yalnız açık bölümler
+    const nairobi = giden.filter((g) => g.subject.startsWith("Nairobi: "));
+    assert.equal(nairobi.length, 1, giden.map((g) => g.subject).join(" | "));
+    assert.deepEqual([...nairobi[0].to].sort(), ["tuzla-nairobi@ornek.com", "yalniz-nairobi@ornek.com"]);
+    assert.match(nairobi[0].subject, /^Nairobi: Sabah özeti: 1 personel belgesi 30 gün içinde bitiyor$/);
+    assert.match(nairobi[0].text, /Yalnız Nairobi, şubenin parasıyla \(KES\)/);
+    assert.match(nairobi[0].text, /Wanjiru Kamau/);
+    assert.doesNotMatch(`${nairobi[0].subject}\n${nairobi[0].html}\n${nairobi[0].text}`, TL_IZI);
+    assert.doesNotMatch(nairobi[0].text, /Paraşüt|\/panel\/(hatirlaticilar|faturalar|urunler|hammaddeler|ayarlar|onaylar|komisyonlar)/);
     assert.equal(aldigi("kapali-sube@ornek.com").length, 0);
-    for (const g of giden) {
+    // Yalnız Nairobi'ye bağlı adres yalnız Nairobi'nin e-postasını alır; öteki e-postalar (firma, Tuzla, tohumun öteki
+    // şube grupları) Türk lirası gruplarıdır
+    assert.equal(aldigi("yalniz-nairobi@ornek.com").length, 1);
+    assert.ok(giden.length >= 3, giden.map((g) => g.subject).join(" | "));
+    for (const g of giden.filter((x) => x !== nairobi[0])) {
       assert.doesNotMatch(`${g.subject}\n${g.html}\n${g.text}`, KENYA_IZ);
-      assert.doesNotMatch(`${g.subject}\n${g.text}`, /Nairobi/);
+      assert.doesNotMatch(`${g.subject}\n${g.text}`, /Nairobi|KES/);
     }
-    // Günlük: yalnız Nairobi'nin alıcısı yinelenmedi; [tuzla, nairobi] alıcısı bir satır
-    const log = await atlanan();
-    assert.deepEqual(
-      log.map((l) => [l.recipients, l.branchId, l.error]),
-      [
-        ["yalniz-nairobi@ornek.com", "nairobi", "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor"],
-        ["tuzla-nairobi@ornek.com", "nairobi", "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor. Öteki şubelerin e-postası gider"],
-      ],
-    );
-    assert.equal((await atlandiGecmisi()).length, 2);
-    // İkinci koşu (aynı gün): günlük ve işlem geçmişi yinelenmez
+    // Nairobi'nin e-postası şubenin kaydı değil (gönderim günlüğü içerik anahtarlarıyla); atlama günlüğü yok
+    assert.deepEqual(await atlanan(), []);
+    // İkinci koşu (aynı gün): belge uyarısı bildirildi, Nairobi'ye yeni e-posta yok
+    const iki = o.giden.length;
     await runReminderDigest("manual");
-    assert.equal((await atlanan()).length, 2);
-    assert.equal((await atlandiGecmisi()).length, 2);
+    assert.equal(o.giden.slice(iki).filter((g) => g.subject.startsWith("Nairobi: ")).length, 0);
   });
 
-  test("(a) Hatırlatıcılar'daki satırın notu: Nairobi'ye bağlı adreste neden gitmediği yazılır, öteki adreslerde not yok", async () => {
+  test("(a) Hatırlatıcılar'daki satırın notu: Nairobi'ye bağlı adreste ayrı özetin gittiği yazılır, öteki adreslerde not yok", async () => {
     const { foreignBranchNote } = await import("../src/lib/notify-recipients");
     const { toplamaSubeleri, yabanciKasalar } = await import("../src/lib/branches");
     const { listBranches } = await import("../src/server/branches");
     const b = await listBranches();
     const not = (ids: string[]) => foreignBranchNote(ids, toplamaSubeleri(b), yabanciKasalar(b));
-    assert.equal(not(["nairobi"]), "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor");
-    assert.match(not(["tuzla", "nairobi"])!, /Öteki şubelerin e-postası gider$/);
+    assert.equal(not(["nairobi"]), "Nairobi (KES) için ayrı sabah özeti gider: şubenin parasıyla, yalnız o para biriminde açık bölümlerle");
+    assert.match(not(["tuzla", "nairobi"])!, /Öteki şubelerin e-postası da gider$/);
     assert.equal(not([]), null);
     assert.equal(not(["tuzla", "marina"]), null);
   });

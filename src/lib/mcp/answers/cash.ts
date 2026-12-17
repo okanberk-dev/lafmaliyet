@@ -6,11 +6,15 @@
  * Birden çok kasa ("Tümü"de iki şube; `tills`): kasa raporu şube başınadır. Günlük satırlar şubenin adını taşır, eksik
  * günler ve açılış ↔ devir zinciri şube şube (bir şubenin raporu ötekinin eksik gününü örtmez; Marina'nın açılışı
  * Tuzla'nın deviriyle karşılaştırılmaz).
+ *
+ * Tutarların metni kapsamın para biriminde (`para`, varsayılansız; PN08): Türk lirasında bugünkü metin bayt bayt, yabancı
+ * para birimli şubede o şubenin birimi ("1.555.554 KES"). Para dönüşümü yok.
  */
 
 import { branchDayKey, carryChecks, carryChecksByBranch, diffKind, type CarryCheck, type CashReportFields } from "../../cash-report";
+import { paraEki, type ParaBicimi } from "../../format";
 import { addDays } from "../../reminders";
-import { cleanName, money, num, panelUrl, r2 } from "./common";
+import { cleanName, num, panelUrl, r2 } from "./common";
 
 /** Raporun bu araca gereken alanları (kişi adları ve notlar burada yok) */
 export type CashReportLike = Pick<
@@ -88,7 +92,7 @@ function missingDays(have: ReadonlySet<string>, firstReport: string | null, ctx:
  * raporun günü (ondan önceki günler eksik sayılmaz); `through`: eksik günlerin arandığı son gün (bugünün raporu akşam
  * girilir: düne kadar). `tills`: birden çok kasa ("Tümü"de açık şubeler; her birinin ilk raporu ve önceki devri): en az
  * iki kasa verilince eksik günler ve devir zinciri şube şube, günlük satırlarda şube (`before` ve `firstReport`
- * kullanılmaz). Verilmezse tek kasa, bugünkü gibi.
+ * kullanılmaz). Verilmezse tek kasa, bugünkü gibi. `para`: kapsamın para birimi (src/lib/para.ts › kapsamParasi)
  */
 export function cashReportSummary(
   reports: readonly CashReportLike[],
@@ -100,8 +104,11 @@ export function cashReportSummary(
     before: { date: string; amount: number } | null;
     base: string;
     tills?: readonly CashTillLike[];
+    para: ParaBicimi;
   },
 ): CashAnswer {
+  // Panelin biçimi bölünmez boşluk kullanır; JSON'da düz boşluk okunaklı (common.ts › money ile aynı)
+  const money = (v: number | null | undefined) => ctx.para.money(v).replace(/\u00a0/g, " ");
   const tills = ctx.tills && ctx.tills.length > 1 ? ctx.tills : null;
   const order = new Map((tills ?? []).map((t, i) => [t.id, i]));
   const branchOf = (r: CashReportLike) => r.branchId ?? tills?.[0]?.id ?? "";
@@ -187,7 +194,7 @@ export function cashReportSummary(
     gunluk,
     uyarilar,
     hesap: [
-      "Kasa farkı = sayılan nakit − (açılış + nakit satış + gün içinde giren − gün içinde çıkan); 1 ₺'den küçük fark tutuyor sayılır",
+      `Kasa farkı = sayılan nakit − (açılış + nakit satış + gün içinde giren − gün içinde çıkan); 1 ${paraEki(ctx.para, "den")} küçük fark tutuyor sayılır`,
       `Dönemde ${num(days.length)} rapor${subeler ? ` (${subeler.map((x) => `${x.sube} ${num(x.raporSayisi)}`).join(", ")}; her şubenin kasası ayrı, toplamlar şubelerin toplamı)` : ""}: Z toplamı ${money(toplam.zToplam)} (nakit ${money(toplam.nakit)}, kart ${money(toplam.kart)}, yemek kartı ${money(toplam.yemekKarti)}, online ${money(toplam.online)}, diğer ${money(toplam.diger)})`,
       `Kasa farkı toplamı ${money(toplam.kasaFarkiToplam)}: ${num(toplam.eksikGun)} gün eksik, ${num(toplam.fazlaGun)} gün fazla, ${num(toplam.tutanGun)} gün tuttu`,
     ],

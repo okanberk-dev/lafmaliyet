@@ -1,5 +1,7 @@
 import "server-only";
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { asc, count, eq } from "drizzle-orm";
 import { cache } from "react";
 
@@ -64,7 +66,39 @@ async function kutukSatirlari(db: DB): Promise<BranchRow[]> {
  * kendi kopyası gider (özellik dizisi dahil): biri listeyi, satırı ya da özelliklerini değiştirse öbürü etkilenmez
  */
 export async function listBranches(db: DB = getDb()): Promise<BranchRow[]> {
-  return (await branchesOnce(db)).map((b) => ({ ...b, features: b.features && [...b.features] }));
+  const pay = paylasilanKutuk.getStore();
+  const okuma = pay && db === getDb() ? paylasilanOkuma(pay, db) : branchesOnce(db);
+  return (await okuma).map((b) => ({ ...b, features: b.features && [...b.features] }));
+}
+
+/** `tekKutukle`'nin paylaşılan okuması (yalnız uygulamanın veritabanı; işlem ya da başka veritabanı her zamanki gibi okur) */
+const paylasilanKutuk = new AsyncLocalStorage<{ okuma?: Promise<BranchRow[]> }>();
+
+function paylasilanOkuma(pay: { okuma?: Promise<BranchRow[]> }, db: DB): Promise<BranchRow[]> {
+  if (!pay.okuma) {
+    const okuma = branchesOnce(db);
+    pay.okuma = okuma;
+    // Okunamadıysa paylaşılmaz: sonraki çağıran yeniden dener (currentBranches'in belleği gibi)
+    okuma.catch(() => {
+      if (pay.okuma === okuma) pay.okuma = undefined;
+    });
+  }
+  return pay.okuma;
+}
+
+/**
+ * Yalnız okuyan bir işin (zil: src/server/actions/notifications.ts loadPanelNotifications) bütün `listBranches()`
+ * çağrıları kütüğü BİR KEZ okur (PN16). React `cache` sunucu eyleminde çalışmaz, `currentBranches` yalnız seçimin ve para
+ * yardımcılarının okumasını paylaşır; zilin bölümleri (kasa, işler, faturalar, komisyon, model…) kütüğü ayrıca okuyordu.
+ * Kütüğü yazan iş bunun içinde çalıştırılmaz (yazdığını görmezdi)
+ */
+export function tekKutukle<T>(fn: () => Promise<T>): Promise<T> {
+  return paylasilanKutuk.getStore() ? fn() : paylasilanKutuk.run({}, fn);
+}
+
+/** `tekKutukle` içinde mi (kütüğü kendi sorgusuyla okuyan yardımcılar, ör. şube ayarlarının çözümü, paylaşılan okumayı alır) */
+export function kutukPaylasiliyor(): boolean {
+  return paylasilanKutuk.getStore() !== undefined;
 }
 
 export async function getBranch(db: DB, id: string): Promise<BranchRow | null> {

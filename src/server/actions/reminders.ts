@@ -4,10 +4,10 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciParaSubeIdleri } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, yabanciParaSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
-import { dateTR, monthLabel, tl } from "@/lib/format";
+import { dateTR, monthLabel, tl, type ParaBicimi } from "@/lib/format";
 import {
   addDays,
   advancePast,
@@ -44,9 +44,24 @@ import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/ser
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { ANA_PARA_BICIMI, kayitParasi, paraKaydiKilidi } from "@/server/para";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
-import { digestInvoicesInMainCurrency, groupDigestInvoices, invoiceNewsOf, loadDigestInvoices, loadDigestPrices, loadUpcoming, renderDigest, runReminderDigest, sendTestEmail } from "@/server/notify/digest";
+import {
+  digestInvoicesInMainCurrency,
+  foreignDigestContent,
+  groupDigestInvoices,
+  invoiceNewsOf,
+  loadDigestInvoices,
+  loadDigestPrices,
+  loadUpcoming,
+  renderDigest,
+  renderForeignDigest,
+  runReminderDigest,
+  sendTestEmail,
+} from "@/server/notify/digest";
 import { loadDigestExtras } from "@/server/notify/digest-extras";
+import type { DigestBox } from "@/server/notify/digest-template";
 import { activeDigestRecipients, blockedAccounts } from "@/server/notify/recipients";
 import { loadNotifySettings, saveNotifySettings, type NotifySettings } from "@/server/notify/settings";
 
@@ -54,6 +69,8 @@ import { logActivity } from "./log";
 import { attempt, UserError, zDate, zMonth, zOptText, zText } from "./util";
 
 const zId = z.number().int().positive();
+/** Ödemeler: kapının ekranı (src/lib/ekran-para.ts; işletme geneli, Türk lirası) */
+const REMINDERS_HREF = "/panel/hatirlaticilar";
 
 const reminderSchema = z.object({
   id: z.number().int().positive().nullable(),
@@ -106,12 +123,22 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
         if (!endOfMonth && wasEom) anchorDate = data.dueDate;
       }
       const branch = rawBranch === undefined ? {} : { branchId: await reminderBranch(rawBranch === EXPENSE_SHARED ? null : rawBranch || null, prev.branchId) };
-      await db.update(s.reminders).set({ ...data, ...branch, anchorDate }).where(eq(s.reminders.id, id));
+      // Tutar yazılan ya da taşınan hatırlatıcı şubenin para kaydı olur: şube satırı kilitli (K-05). Formun şubesi kapıdan
+      // geçti (Türk lirası); şubesi değişmeyen kaydın şubesi kapıya girmez, yalnız kilitlenir
+      await db.transaction(async (tx) => {
+        await paraKaydiKilidi(tx, rawBranch ? ANA_PARA_BIRIMI : null, "branchId" in branch ? branch.branchId : prev.branchId);
+        await tx.update(s.reminders).set({ ...data, ...branch, anchorDate }).where(eq(s.reminders.id, id));
+      });
     } else {
       // Yeni ödeme: şube seçilmediyse (undefined, null) varsayılan ya da red; "" açık "seçilmedi"; "isletme" açık seçim
       if (rawBranch === "") throw new UserError(BRANCH_REQUIRED);
       const branch = rawBranch === EXPENSE_SHARED ? null : rawBranch ? await reminderBranch(rawBranch) : await currentExpenseBranch();
-      await db.insert(s.reminders).values({ ...data, branchId: branch, anchorDate: fresh });
+      // Şube satırı kilitli (K-05): şubenin ilk para kaydı para birimi değişikliğiyle yarışmasın (formun ya da seçimin
+      // şubesi kapıdan geçti: Türk lirası)
+      await db.transaction(async (tx) => {
+        await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branch);
+        await tx.insert(s.reminders).values({ ...data, branchId: branch, anchorDate: fresh });
+      });
     }
     await logActivity(me, id ? "Hatırlatıcı düzenlendi" : "Hatırlatıcı eklendi", `${data.title} · ${dateTR(data.dueDate)}`);
     refresh();
@@ -174,6 +201,9 @@ export async function markReminderDone(id: number, through?: string) {
     const db = getDb();
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
     if (!r) throw new UserError("Hatırlatıcı bulunamadı");
+    // Ödemeler'in kaydetmesiyle aynı kapı (saveReminder): seçili şubede ve kaydın şubesinde para birimi kapalıysa ret. Metin
+    // kaydın şubesinin parasıyla (kapıdan geçen şube bugün hep Türk lirası: metin aynı)
+    const para = await reminderPara(r.branchId);
     const repeat = r.repeat as ReminderRepeat;
     const next = until && until >= r.dueDate ? advancePast(r.dueDate, repeat, r.anchorDate, until) : nextOccurrence(r.dueDate, repeat, r.anchorDate);
     const clear = next !== null && taxAmountTravels(r);
@@ -188,7 +218,7 @@ export async function markReminderDone(id: number, through?: string) {
     await logActivity(
       me,
       "Ödeme yapıldı",
-      `${r.title} · ${dateTR(r.dueDate)}${r.amount ? ` · ${tl(r.amount)}` : ""}${next ? ` → sıradaki ${dateTR(next)}` : ""}${clear ? " · tutar silindi (vergi)" : ""}${follow !== null ? ` · tutar ${tl(follow)} (sabit giderdeki yeni tutar)` : ""}`,
+      `${r.title} · ${dateTR(r.dueDate)}${r.amount ? ` · ${para.tl(r.amount)}` : ""}${next ? ` → sıradaki ${dateTR(next)}` : ""}${clear ? " · tutar silindi (vergi)" : ""}${follow !== null ? ` · tutar ${para.tl(follow)} (sabit giderdeki yeni tutar)` : ""}`,
     );
     refresh();
     // prev: "Geri al" düğmesi kaydı bu hâline döndürür (restoreReminder; tutar dahil)
@@ -197,6 +227,18 @@ export async function markReminderDone(id: number, through?: string) {
 }
 
 type ReminderDbRow = typeof s.reminders.$inferSelect;
+
+/**
+ * Ödendi ve Geri al'ın para kapısı (P3; src/server/ekran-tipi.ts): Ödemeler işletme geneli, Türk lirasıyla çalışan ekran.
+ * Yabancı para birimli şube seçiliyken ya da kayıt öyle bir şubeninse UserError (zilden de, adresle de); geçerse kaydın
+ * şubesinin para biçimi (şubesiz kayıt: ana para birimi)
+ */
+async function reminderPara(branchId: string | null): Promise<ParaBicimi> {
+  await paraAcikOlmali(REMINDERS_HREF);
+  if (!branchId) return ANA_PARA_BICIMI;
+  await paraAcikOlmali(REMINDERS_HREF, branchId);
+  return kayitParasi(branchId);
+}
 
 /** Sabit gideri izleyen hatırlatıcının sıradaki dönemdeki tutarı (fixedReminderNextAmount); değişmiyorsa null */
 async function followedAmount(r: ReminderDbRow, nextDue: string): Promise<number | null> {
@@ -249,6 +291,11 @@ export async function restoreReminder(id: number, prev: z.input<typeof snapshotS
     const extra = removeId === undefined || removeId === null ? null : zId.parse(removeId);
     if (extra === rid) throw new UserError("Geçersiz geri alma");
     const db = getDb();
+    // Ödendi'nin kapısı: geri yazılan kayıt (ve ertelemenin açtığı kopya) yabancı para birimli şubenin olamaz
+    const rows = await db.select({ id: s.reminders.id, branchId: s.reminders.branchId }).from(s.reminders).where(inArray(s.reminders.id, extra ? [rid, extra] : [rid]));
+    if (!rows.some((x) => x.id === rid)) throw new UserError("Hatırlatıcı bulunamadı");
+    await paraAcikOlmali(REMINDERS_HREF);
+    for (const b of new Set(rows.flatMap((x) => (x.branchId ? [x.branchId] : [])))) await paraAcikOlmali(REMINDERS_HREF, b);
     const title = await db.transaction(async (tx) => {
       const [r] = await tx
         .update(s.reminders)
@@ -262,8 +309,10 @@ export async function restoreReminder(id: number, prev: z.input<typeof snapshotS
           ...(snap.note !== undefined ? { note: snap.note } : {}),
         })
         .where(eq(s.reminders.id, rid))
-        .returning({ title: s.reminders.title });
+        .returning({ title: s.reminders.title, branchId: s.reminders.branchId });
       if (!r) throw new UserError("Hatırlatıcı bulunamadı");
+      // Geri gelen tutar şubenin para kaydı olur: şube satırı kilitli (K-05); kaydın şubesi yukarıdaki kapıdan geçti (Türk lirası)
+      if (snap.amount !== undefined) await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, r.branchId);
       if (extra) await tx.delete(s.reminders).where(eq(s.reminders.id, extra));
       return r.title;
     });
@@ -322,6 +371,8 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
           refresh();
           throw new UserError("Hatırlatıcı bulunamadı (silinmiş olabilir)");
         }
+        // Ödendi ve Geri al'ın kapısı burada da: yabancı para birimli şubenin kaydına Türk lirası tutarı geri yazılmaz
+        await reminderPara(cur.branchId);
         const prev = entry.prev;
         if (!prev || !reminderUnchanged(entry, cur)) {
           refresh();
@@ -330,17 +381,21 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
         // Ödendi'de silinen KDV tutarı geri yazılır; ödendikten sonra yeni yazılmış tutar ezilmez
         const amount = prev.amount === null || (typeof prev.amount === "number" && Number.isFinite(prev.amount) && prev.amount >= 0) ? prev.amount : undefined;
         // Yalnız okunan hâl hâlâ duruyorsa yazılır (okuma ile yazma arasında başka sekmeden ödenmiş / ertelenmiş olabilir)
-        const [done] = await db
-          .update(s.reminders)
-          .set({
-            dueDate: prev.dueDate,
-            anchorDate: prev.anchorDate,
-            active: prev.active,
-            lastDoneAt: prev.lastDoneAt ? new Date(prev.lastDoneAt) : null,
-            ...(amount !== undefined && cur.amount === null ? { amount } : {}),
-          })
-          .where(and(eq(s.reminders.id, rid), eq(s.reminders.dueDate, cur.dueDate), eq(s.reminders.anchorDate, cur.anchorDate), eq(s.reminders.active, cur.active)))
-          .returning({ id: s.reminders.id });
+        const [done] = await db.transaction(async (tx) => {
+          // Geri gelen tutar şubenin para kaydı olur: şube satırı kilitli (K-05); kaydın şubesi yukarıdaki kapıdan geçti
+          if (amount != null && cur.amount === null) await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, cur.branchId);
+          return tx
+            .update(s.reminders)
+            .set({
+              dueDate: prev.dueDate,
+              anchorDate: prev.anchorDate,
+              active: prev.active,
+              lastDoneAt: prev.lastDoneAt ? new Date(prev.lastDoneAt) : null,
+              ...(amount !== undefined && cur.amount === null ? { amount } : {}),
+            })
+            .where(and(eq(s.reminders.id, rid), eq(s.reminders.dueDate, cur.dueDate), eq(s.reminders.anchorDate, cur.anchorDate), eq(s.reminders.active, cur.active)))
+            .returning({ id: s.reminders.id });
+        });
         if (!done) {
           refresh();
           throw new UserError("Hatırlatıcı bu arada değişti; sayfa yenilendi, yeniden deneyin");
@@ -665,9 +720,18 @@ export async function previewDigest() {
   return attempt(async () => {
     await requireAdmin();
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-    // Başka para birimli şube seçiliyken önizleme yok (P6; gönderim de o şubenin payını vermez, günlüğe yazar)
+    // Kayıt "para"ya dönerse önizleme kapalı (çıktının kapısı; PN09'dan beri sabah özeti "hazir")
     const kapali = yabanciKapsamKapali("eposta:sabah-ozeti", scope, branches);
     if (kapali) throw new UserError(kapali);
+    // Başka para birimli şube seçiliyken o şubenin ayrı e-postası (PN09; gönderimle aynı kural: foreignDigestContent).
+    // Kasası olmayan yabancı şubenin özeti yok: Türk lirası e-postası onun kapsamında gösterilmez
+    const secili = branches.find((b) => b.id === scope);
+    if (secili && !anaParaSubesi(secili)) {
+      const kasa = yabanciKasalar(branches).find((b) => b.id === scope);
+      if (!kasa) throw new UserError(`${secili.name} için sabah özeti yok: özet kasası olan şubeye gider.`);
+      // şube-ayrımı: eposta.firma
+      return withBranchScope(ALL_BRANCHES, () => foreignDigestPreview(kasa));
+    }
     // Gruplar gönderimle aynı kuralla: ana para birimindeki kasalar (P6; runReminderDigest)
     const tills = toplamaSubeleri(branches);
     const group = digestPreviewGroup(scope, tills);
@@ -745,6 +809,37 @@ async function digestPreview(group: { id: string; name: string } | null, hasFirm
     boxes: extras.parts,
     sample,
   };
+}
+
+/** Yabancı şubenin önizlemesinde haber yokken örnek kutu (ödeme satırı yerine: Ödemeler o şubede kapalı) */
+const FOREIGN_PREVIEW_BOX: DigestBox = {
+  title: "Örnek: dünkü kontrol listeleri",
+  lines: [{ text: "Bugün bu şube için haber yok; e-posta böyle görünür" }],
+  href: "/panel/kontrol/gecmis",
+  link: "Kontrol geçmişini aç",
+  subjectPart: null,
+  headline: null,
+};
+
+/**
+ * Yabancı para birimli şubenin sabah özetinin önizlemesi (PN09): gönderimin kuralıyla (foreignDigestContent), şubenin
+ * parasıyla; fatura, zam ve günlük işler o şubenin özetinde yok. Haber yoksa örnek kutuyla gösterilir
+ */
+async function foreignDigestPreview(sube: BranchRow) {
+  // şube-ayrımı: eposta.firma
+  const { today, items, reminders, invoiceBranches } = await loadUpcoming();
+  const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
+  const itemBranch = (item: UpcomingItem) => digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id));
+  const c = await foreignDigestContent(today, sube, dueNotifications(items), itemBranch);
+  const sent = c.fresh.length
+    ? await getDb()
+        .select({ key: s.notificationLog.key })
+        .from(s.notificationLog)
+        .where(inArray(s.notificationLog.key, c.fresh.map((d) => d.key)))
+    : [];
+  const sample = !c.news;
+  const { subject, html } = renderForeignDigest(sube, today, c.fresh, sample ? { ...c.extras, extras: { kontrol: FOREIGN_PREVIEW_BOX } } : c.extras);
+  return { subject, html, group: sube.name, count: c.fresh.length, alreadySent: sent.length, invoices: 0, prices: 0, syncError: false, system: 0, holds: 0, boxes: c.extras.parts, sample };
 }
 
 /** Bugünün hatırlatma e-postasını şimdi gönder (otomatik gönderimi beklemeden) */

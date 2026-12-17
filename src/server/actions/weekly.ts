@@ -3,13 +3,14 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { anaParaSubesi, tillBranches } from "@/lib/branches";
 import { SOURCE_LABELS } from "@/lib/weekly/text";
 import { weeklyPreviewNote } from "@/lib/notify-recipients";
 import { requireAdmin } from "@/server/auth/dal";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { renderWeekly } from "@/server/notify/weekly-template";
 import { isEmailConfigured } from "@/server/notify/resend";
-import { buildWeekly } from "@/server/weekly/collect";
+import { buildForeignWeekly, buildWeekly } from "@/server/weekly/collect";
 import { saveWeeklySettings, sendWeeklySampleTo, WEEKLY_ALL_FAILED_TEXT } from "@/server/weekly/send";
 
 import { logActivity } from "./log";
@@ -35,12 +36,20 @@ export async function saveWeeklyEnabled(enabled: boolean) {
 /**
  * Önizleme: pazartesi gidecek e-posta bugünkü verilerle; gönderilmez, hiçbir şey yazılmaz. Haftalık özetin şube grubu
  * yok (firmaya gider, bütün şubeler; buildWeekly "Tümü"yle okur): şube seçiliyken önizleme bunu not olarak söyler (şube
- * ayrımı parça 6)
+ * ayrımı parça 6). Başka para birimli kasa seçiliyken o şubenin ayrı özeti (PN09; buildForeignWeekly, şubenin parasıyla);
+ * kasası olmayan yabancı şubenin özeti yok
  */
 export async function previewWeekly() {
   return attempt(async () => {
     await requireAdmin();
     const branch = await selectedBranchRow();
+    if (branch && !anaParaSubesi(branch)) {
+      if (!tillBranches([branch]).length) throw new UserError(`${branch.name} için haftalık özet yok: özet kasası olan şubeye gider.`);
+      const { summary, allFailed } = await buildForeignWeekly(new Date(), branch, { budgetMs: 6_000 });
+      if (allFailed) throw new UserError(WEEKLY_ALL_FAILED_TEXT);
+      const { subject, html } = renderWeekly(summary, { today: summary.week.day, sube: branch.name });
+      return { subject, html, items: summary.items.length, failed: summary.failed.map((f) => SOURCE_LABELS[f]), empty: summary.items.length === 0, note: weeklyPreviewNote(branch.name, true) };
+    }
     const { summary, allFailed } = await buildWeekly(new Date(), { budgetMs: 6_000 });
     if (allFailed) throw new UserError(WEEKLY_ALL_FAILED_TEXT);
     const { subject, html } = renderWeekly(summary, { today: summary.week.day });

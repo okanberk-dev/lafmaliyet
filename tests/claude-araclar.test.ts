@@ -27,6 +27,7 @@ import { upcomingItems, type ReminderRow } from "../src/lib/reminders";
 import type { SiteSalesMonth } from "../src/lib/site-sales/schema";
 import { productLabel } from "../src/lib/waste";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
@@ -494,6 +495,7 @@ test("kasa raporları: toplamlar, fark türleri, eksik günler (ilk rapordan dü
     firstReport: "2026-10-17",
     before: { date: "2026-10-17", amount: 1_000 },
     base: ctx.base,
+    para: ANA_PARA_BICIMI,
   });
   assert.equal(r.raporSayisi, 3);
   assert.deepEqual(r.eksikGunler, ["2026-10-17", "2026-10-20"], "ilk rapordan önce ve bugün eksik sayılmaz");
@@ -593,7 +595,7 @@ test("sızıntı taraması: bütün araç yanıtlarında IBAN, vergi no, telefon
   assertNoLeak("odemeler", upcomingPayments({ today: "2026-10-22", items, invoiceTermDays: 30 }, odemelerInput.parse({ aralik: "ay" }), null, ctx));
   assertNoLeak(
     "kasa_raporlari",
-    cashReportSummary([report("2026-10-20"), report("2026-10-21")], { from: "2026-10-01", to: "2026-10-22", through: "2026-10-21", firstReport: "2026-10-20", before: null, base: ctx.base }),
+    cashReportSummary([report("2026-10-20"), report("2026-10-21")], { from: "2026-10-01", to: "2026-10-22", through: "2026-10-21", firstReport: "2026-10-20", before: null, base: ctx.base, para: ANA_PARA_BICIMI }),
   );
 });
 
@@ -614,6 +616,7 @@ test("kasa raporları, iki kasa: günlük satırda şube, eksik günler ve devir
     firstReport: "2026-10-18",
     before: null,
     base: ctx.base,
+    para: ANA_PARA_BICIMI,
     tills: [
       { id: "tuzla", name: "Tuzla", firstReport: "2026-10-01", before: { date: "2026-10-17", amount: 1_000 } },
       { id: "marina", name: "Marina", firstReport: "2026-10-18", before: null },
@@ -638,7 +641,7 @@ test("kasa raporları, iki kasa: günlük satırda şube, eksik günler ve devir
   ]);
   assert.ok(r.uyarilar.some((u) => u.startsWith("Raporu olmayan günler (şube şube): Marina 1 gün")));
   // Tek kasa (tills yok): alan yok, bugünkü gibi
-  const one = cashReportSummary([report("2026-10-18")], { from: "2026-10-18", to: "2026-10-18", through: "2026-10-18", firstReport: "2026-10-18", before: null, base: ctx.base });
+  const one = cashReportSummary([report("2026-10-18")], { from: "2026-10-18", to: "2026-10-18", through: "2026-10-18", firstReport: "2026-10-18", before: null, base: ctx.base, para: ANA_PARA_BICIMI });
   assert.ok(!("sube" in one.gunluk[0]) && !("subeler" in one));
   assertNoLeak("kasa_raporlari şubeli", r);
 });

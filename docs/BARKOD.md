@@ -315,7 +315,8 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
   da `numeric`, `decimal` kipi. `kutudaMetinOkutmasi(inputType, data, nitelik)`: okutma kutusu dışındaki kutuda dize
   okutması mı (`barkodDisiKutu` hiç; sayı kutusu `siki` olmadan, öbürü `siki`).
 - `bicim.ts`: `barkodCoz(ham)` → `{tamam, kod, bicim, upcA?}` ya da `{tamam: false, neden: "saglama" | "gecersiz"}`;
-  `gs1SaglamaHanesi`, `upcEGenislet`; AIM kimliği (`]C0`, `]E0`, `]E4`). `BARKOD_EN_UZUN = 80`.
+  `gs1SaglamaHanesi`, `upcEGenislet` (tek kopyası okuyucu katmanının dışında, `src/lib/gs1.ts`: perakende kataloğu da
+  oradan alır, okuyucu modüllerini içe aktarmaz); AIM kimliği (`]C0`, `]E0`, `]E4`). `BARKOD_EN_UZUN = 80`.
 - `okutma.ts`: `OkutmaIsleyici.isle(ham, kaynak, zaman)` → okundu / okunamadi / susturuldu; `TEKRAR_SUSTURMA_MS = 1500`
   son kabulden sayılır; `tekrarSustur` kapatılabilir, `unut()` hafızayı siler.
 - `etkin.ts`: `okuyucuEtkin(sube)` ve `okuyucuKapsamdaEtkin(kapsam, subeler)`; `OKUYUCU_OZELLIKLERI`.

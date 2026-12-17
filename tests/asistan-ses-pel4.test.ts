@@ -115,16 +115,18 @@ function okuyucular(rol: Role, w: Dunya): EkOkuyucular {
       recete: 3,
       fiyat: 1,
     }),
-    hatirlaticilar: async () => [
-      { tur: "kira", ad: "Kira · Doğu", tutar: 85_000, vade: "2026-12-05", durum: "soon" },
-      { tur: "fatura", ad: "Elektrik", tutar: 4_321, vade: "2026-12-03", durum: "soon" },
-      // İzin listesi dışı: yalnız sayı (maaş, avans, vergi, ödeme)
-      { tur: "maas", ad: "Ahmet maaş + SGK", tutar: 41_234, vade: "2026-12-01", durum: "overdue" },
-      { tur: "odeme", ad: "Selin avans", tutar: 3_000, vade: "2026-12-04", durum: "soon" },
-      { tur: "vergi", ad: "Muhtasar", tutar: 9_876, vade: "2026-12-10", durum: "soon" },
-      // Ufkun dışında (14 gün)
-      { tur: "kira", ad: "Depo kirası", tutar: 7_777, vade: "2027-01-20", durum: "later" },
-    ],
+    hatirlaticilar: async () => ({
+      liste: [
+        { tur: "kira", ad: "Kira · Doğu", tutar: 85_000, vade: "2026-12-05", durum: "soon" },
+        { tur: "fatura", ad: "Elektrik", tutar: 4_321, vade: "2026-12-03", durum: "soon" },
+        // İzin listesi dışı: yalnız sayı (maaş, avans, vergi, ödeme)
+        { tur: "maas", ad: "Ahmet maaş + SGK", tutar: 41_234, vade: "2026-12-01", durum: "overdue" },
+        { tur: "odeme", ad: "Selin avans", tutar: 3_000, vade: "2026-12-04", durum: "soon" },
+        { tur: "vergi", ad: "Muhtasar", tutar: 9_876, vade: "2026-12-10", durum: "soon" },
+        // Ufkun dışında (14 gün)
+        { tur: "kira", ad: "Depo kirası", tutar: 7_777, vade: "2027-01-20", durum: "later" },
+      ],
+    }),
     ozelGunler: async () => [
       { baslangic: "2026-12-06", bitis: "2026-12-06", tur: "derbi", etki: 0.2, sube: null },
       { baslangic: "2026-12-25", bitis: "2026-12-25", tur: "kapali", etki: -1, sube: "Doğu" },

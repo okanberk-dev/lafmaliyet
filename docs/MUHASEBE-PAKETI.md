@@ -74,6 +74,29 @@ Kod: `src/lib/muhasebe/paket.ts` (saf: özet, çalışma kitabı; `tests/muhaseb
 - Eski **Muhasebe** ekranı (`/panel/muhasebe`, muhasebecinin ana ekranı) 4 Aralık 2026'da kalktı; eski adres Ayarlar ›
   Muhasebe paketi'ne yönlenir.
 
+### Yabancı şubenin aylık dosyası (PN11, KP-50)
+
+Para birimi Türk lirası olmayan şubenin (Nairobi) muhasebe paketi kapalıdır (P6); onun yerine muhasebeci için **aylık
+çalışma kitabı** (.xlsx; sahibin kararı S-01: eTIMS'ten önce muhasebeciye aylık dosya; muhasebe yazılımı bağlantısı KP-54
+ayrı). Şube ayarları › Fatura ve muhasebe bağlantısı kartında ay seçimi ve **Aylık çalışma kitabı (.xlsx)**; uç
+`/api/muhasebe/yabanci-aylik?sube=<kimlik>&ay=YYYY-MM` (yalnız yönetici, `muhasebe.oku`; ay verilmezse geçen ay).
+
+- Tek şube: "Tümü", şubesiz ve birden çok `sube` 400, kişinin göremediği şube 404, Türk lirası şubesi (Tuzla, Marina) 409
+  (onların dosyası muhasebe paketidir, değişmedi). Dosyaya başka şubenin ve Türk lirasının tutarı giremez.
+- Kaynak kasanın gün sonu Z'leri (`pos_day_reports`): her tutar Z'yle aynıdır; kasa raporu okunmaz.
+- Sekmeler: **Özet** (satış, iade, net satış; vergi koduna göre matrah, vergi, iadesi ve neti; ödeme türlerine göre satış,
+  iade ve net; stok çıkışlarının sayısı), **Günlük satış** (gün başına Z no, fiş, brüt satış, kod başına matrah ve vergi,
+  ödeme türleri), **Önceki gün iadeleri** (iadenin yapıldığı gün ve ay; PN05'in kuralı), **Stok çıkışları** (tamamlanmış,
+  deneme kipi dışı belgeler; ürün ve adet, tutar yok). Boş sekme boş olduğunu yazar (stok takibi kapalı, iade yok, Z yok).
+- Profil temelli: vergi sütunları ülke tablosunun kodlarından (Kenya B %16, C %0, A muaf; verideki öteki kod ya da oran
+  kendi sütununda), mobil para ayrı sütun (kasanın `kind: mobil` ödemeleri; Diğer ondan arta kalan, Diğer'i aşarsa
+  ayrılmaz ve Not söyler), dil şubenin dili, tarih biçimi ülkenin yerelinden, para biçimi şubenin para biriminden (satış
+  ve ödemeler şubenin kesriyle, matrah ve vergi iki ondalık). Kod: `src/lib/muhasebe/yabanci-aylik.ts` (saf;
+  `tests/yabanci-aylik-excel.test.ts`), `src/server/muhasebe/yabanci-aylik.ts` (`tests/yabanci-aylik-excel-db.test.ts`); stok
+  çıkışları stok belgesinin veri katmanından (`ayinStokCikislari`, yalnız perakende şubede).
+- Varsayımlar (müşavirin istediği sütunlar bilinmiyor): brüt satış Z toplamıdır (KDV dahil, indirimler düşülmüş); vergi
+  dökümü gelmeyen günün matrahı tahmin edilmez (boş, Not); stok çıkışının günü tamamlanma anının panel günü.
+
 ## 3. Muhasebeciye e-posta kaldırıldı (4 Aralık 2026)
 
 Sahibin kararı: "Sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır." Ay kapanış e-postası (ayın 1'inde, 2'si

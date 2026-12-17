@@ -6,11 +6,15 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import { ALL_BRANCHES, branchScopeLabel, kapsamKasalari, mcpBranchScope, tillBranches } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
-import { sesAyOzeti } from "@/lib/kisisel-ucret";
+import { sesAyOzeti, sesYabanciAyOzeti } from "@/lib/kisisel-ucret";
 import { costIncomplete, pctNum, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthSummary } from "@/lib/mcp/answers/month";
+import { yabanciAySummary } from "@/lib/mcp/answers/yabanci-ay";
+import { kapsamParasi } from "@/lib/para";
+import { subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
 import { switchDayFor } from "@/lib/pos/tills";
 import { todayTR } from "@/lib/reminders";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { logActivity } from "@/server/actions/log";
 import { runViaAsistanSes } from "@/server/activity-via";
 import { assistantReads } from "@/server/assistant-reads";
@@ -32,7 +36,7 @@ import { loadSpecialDays } from "@/server/special-days";
 import { pendingByKindInScope } from "@/server/staff-requests/branch";
 
 import type { AsistanKanali } from "./belirtec";
-import type { EkOkuyucular } from "./ek-araclar";
+import { miktaraGoreKacak, type EkOkuyucular } from "./ek-araclar";
 import { sesCiktisi, subeGorunumu, type SesKullanici } from "./kapi";
 import { sesAraciMi } from "./matris";
 
@@ -41,15 +45,20 @@ import { sesAraciMi } from "./matris";
  * sarmalayıcıyla. Kapı okumayı kişinin şube kapsamıyla çalıştırır (withBranchScope): `currentBranchScope()` burada o
  * kapsamı verir (müdürde kendi şubesi). Yeni hesap yok; okuyucular serbest metni (not, açıklama, başlık), kişi adını ve
  * kişisel ücreti araca hiç vermez:
- * - gelir-gider: maliyet modeli + ayın özeti, bu kanalın dar biçimiyle (sesAyOzeti);
+ * - gelir-gider: maliyet modeli + ayın özeti, bu kanalın dar biçimiyle (sesAyOzeti); yabancı para birimli şubede (PN08)
+ *   Genel bakış ve Gelir-gider'in yabancı rakamları (yabanciAySummary: kayıtlı giderlerle kâr, mal maliyeti yok);
  * - faturalar: faturalar tablosu, faturanın şube kuralıyla (invoiceScopeWhere; şube seçiliyken yalnız şubenin kendi
  *   faturaları), açıklama ve not okunmaz;
  * - reçete ve fiyat: maliyet modeli (computeProduct), şubenin geçerli fiyatı (loadPanelBranchProductPrices);
- * - kaçak: Raporlar › Kaçak'ın gövdesi (leakReportOf; rol denetimi kapıda);
+ * - kaçak: Raporlar › Kaçak'ın gövdesi (leakReportOf; rol denetimi kapıda); yabancı para birimli şubede tutarlar okunmaz
+ *   (kalemin tutarı hammaddenin ana para birimindeki fiyatıyla), yalnız miktarlar; kalemler raporun bütün satırlarından
+ *   miktara göre seçilir ve sıralanır (miktaraGoreKacak); mağazada kafe yolu okunmaz, rapor panelde (PN13);
  * - eldeki stok: Stok defteri (loadLedgerView), "Tümü"de fiziksel şube başına;
  * - zayi: zayi / ikram kayıtları (wasteEntriesBetween), giren kişi, gerekçe ve not okunmaz;
  * - onaylar: Bugün'ün Onaylar satırının sayımı (pendingByKindInScope), reçete önerileri ve fiyat önerileri;
- * - hatırlatıcılar: Ödemeler'in listesi (loadUpcoming), yalnız hatırlatıcı satırları; müdürde yalnız şubesininkiler;
+ * - hatırlatıcılar: Ödemeler'in listesi (loadUpcoming), yalnız hatırlatıcı satırları; müdürde ve yabancı para birimli
+ *   şubenin kapsamında yalnız şubenin kendi hatırlatıcıları (işletme geneli olanlar ana para birimindedir; yabancı kapsamı
+ *   araca söyler: Ödemeler orada kapalı, bağlantı yok);
  * - özel günler: Özel günler ekranının okuması (loadSpecialDays), başlık ve not okunmaz;
  * - neden düştü: kasa raporları (cashReportsBetween) ve AsilPOS'un gün gün ürün satışı (panel asistanının okuyucusu,
  *   geçiş gününden sonraki günler).
@@ -78,7 +87,26 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
     },
 
     aylar: async (aylar, ctx) => {
-      const model = await loadModel();
+      const [model, scope, branches] = await Promise.all([loadModel(), currentBranchScope(), listBranches()]);
+      const para = kapsamParasi(scope, branches);
+      if (yabanciParada(para.birim)) {
+        const yer = subeYeri(scope, branches);
+        return aylar.map((ay) => {
+          const ozet = yabanciAySummary(model, ay, ctx, para, yer);
+          const o = sesYabanciAyOzeti(ozet);
+          // Ülkenin KDV oranı bilinmiyorsa KDV hariç ciro ve kâr null; aracın bilgisi bunu söyler
+          return {
+            ay: o.ay,
+            ayAdi: o.ayAdi,
+            ciroKdvHaric: o.ciroKdvHaric,
+            malMaliyeti: o.malMaliyeti,
+            toplamGider: o.toplamGider,
+            kar: o.kar,
+            kayitliGiderlerle: true as const,
+            ...(ozet.kdvOrani === null ? { kdvOraniBilinmiyor: true as const } : {}),
+          };
+        });
+      }
       return aylar.map((ay) => {
         const o = sesAyOzeti(monthSummary(model, ay, ctx));
         return { ay: o.ay, ayAdi: o.ayAdi, ciroKdvHaric: o.ciroKdvHaric, malMaliyeti: o.malMaliyeti, toplamGider: o.toplamGider, kar: o.kar };
@@ -117,20 +145,29 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
     },
 
     kacak: async (ay, now) => {
+      const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+      // Mağaza şubesi (PN13): kafenin kaçak yolu (hammadde sayımı, reçete) mağazada boştur ve "bu ay sayılmamış" derdi; okunmaz,
+      // araç mağazanın raporunun panelde olduğunu söyler
+      const magaza = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === scope && isTuruOf(b.businessType) === "perakende");
+      if (magaza) return { ay: ay ?? businessDate(now).slice(0, 7), durum: "magaza", sube: magaza.name, rapor: null };
       const d = await leakReportOf(ay ?? null, now);
-      const kalem = (l: { name: string; diff: number; unit: string; factor: number; value: number | null }) => ({ malzeme: l.name, fark: l.factor ? l.diff / l.factor : l.diff, birim: l.unit, tutar: l.value });
+      // Yabancı para birimli şube (PN08): kalemin tutarı hammaddenin ana para birimindeki fiyatıyla; okunmaz. Kalemlerin
+      // seçimi ve sırası da o fiyatla bulunur (raporun leaks ve surplus listeleri, fiyatsız kalem yok): bu şubede raporun
+      // bütün satırlarından miktara göre (miktaraGoreKacak). Türkiye yolu raporun listelerini okur, src/lib/kacak.ts değişmedi
+      const tutarsiz = yabanciParada(kapsamParasi(scope, branches).birim);
+      const kalem = (l: { name: string; diff: number; unit: string; factor: number; value: number | null }) => ({ malzeme: l.name, fark: l.factor ? l.diff / l.factor : l.diff, birim: l.unit, tutar: tutarsiz ? null : l.value });
       return {
         ay: d.month,
         durum: d.state,
         sube: d.branchName,
         ...(d.state === "sube-sec" ? { subeler: (d.tills ?? []).map((t) => t.name) } : {}),
+        ...(tutarsiz ? { tutarsiz: true as const } : {}),
         rapor: d.report
           ? {
-              kacakToplam: d.report.leakTotal,
-              fazlaToplam: d.report.surplusTotal,
-              net: d.report.net,
-              kacanlar: d.report.leaks.map(kalem),
-              fazlalar: d.report.surplus.map(kalem),
+              kacakToplam: tutarsiz ? null : d.report.leakTotal,
+              fazlaToplam: tutarsiz ? null : d.report.surplusTotal,
+              net: tutarsiz ? null : d.report.net,
+              ...(tutarsiz ? miktaraGoreKacak(d.report.lines.map(kalem)) : { kacanlar: d.report.leaks.map(kalem), fazlalar: d.report.surplus.map(kalem) }),
               sayilmayan: d.report.notCounted,
               tahminsiz: d.report.noEstimate,
               eksikGun: d.report.missingDays.length,
@@ -163,10 +200,14 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
     },
 
     hatirlaticilar: async (now) => {
-      const scope = await currentBranchScope();
-      // Müdür yalnız şubesinin hatırlatıcıları (işletme geneli olanlar listede değil); yönetici kapsamın hepsi
-      const up = await loadUpcoming(todayTR(now), { branch: scope, shared: scope === ALL_BRANCHES || k.role === "admin" });
-      return up.items.filter((i) => i.source === "reminder").map((i) => ({ tur: i.kind, ad: i.title, tutar: i.amount, vade: i.dueDate, durum: i.status }));
+      const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+      // Müdür yalnız şubesinin hatırlatıcıları (işletme geneli olanlar listede değil); yönetici kapsamın hepsi. Yabancı para
+      // birimli şubede (PN08) işletme geneli hatırlatıcı okunmaz: tutarı ana para birimindedir (P4 sharedShownFor)
+      const yabanci = yabanciParada(kapsamParasi(scope, branches).birim);
+      const up = await loadUpcoming(todayTR(now), { branch: scope, shared: !yabanci && (scope === ALL_BRANCHES || k.role === "admin") });
+      const liste = up.items.filter((i) => i.source === "reminder").map((i) => ({ tur: i.kind, ad: i.title, tutar: i.amount, vade: i.dueDate, durum: i.status }));
+      // Yabancı para birimli şubede Ödemeler ekranı kapalı (işletme geneli, "para"): araç bağlantı vermez
+      return yabanci ? { liste, yabanci: true as const } : { liste };
     },
 
     ozelGunler: async (now) => {

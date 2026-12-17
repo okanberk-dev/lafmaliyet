@@ -166,7 +166,8 @@ export function blockedBell(list: RecipientList, dropped: readonly DroppedRecipi
  * kümesindeki adresler bir e-posta alır. Kapanmış ya da silinmiş şube yok sayılır; seçili şubelerinin hiçbiri açık
  * değilse adres hiçbir gruba girmez (kapsamı sessizce "bütün şubeler"e genişlemez; Hatırlatıcılar'daki satırı bunu
  * söyler, branchesClosed). Sıra: bütün şubeler önce, sonra kasaların sırası. Sabah özeti `tills` olarak ana para
- * birimindeki kasaları verir (P6, toplamaSubeleri): başka para birimli şubeye bağlı adres `digestForeignSkips` ile günlüğe
+ * birimindeki kasaları verir (P6, toplamaSubeleri): başka para birimli şubeye bağlı adres o şubenin ayrı e-postasını alır
+ * (PN09, src/lib/ozet-para.ts yabanciOzetGruplari)
  */
 export function digestGroups(rows: readonly { email: string; branchIds: readonly string[] }[], tills: readonly { id: string }[]): { branchIds: string[]; emails: string[] }[] {
   const groups = new Map<string, { branchIds: string[]; emails: string[] }>();
@@ -184,49 +185,15 @@ export function digestGroups(rows: readonly { email: string; branchIds: readonly
 }
 
 /**
- * Sabah özetinde atlanan yabancı para birimli şube payları (P6; docs/BILDIRIMLER.md › Başka para birimli şubenin
- * alıcısı): alıcı grupları ana para birimindeki kasalarla kurulur (`digestGroups(rows, toplamaSubeleri)`), "bütün
- * şubeler" ölçüsü de onlardır. Para birimi Türk lirası olmayan açık kasaya (`foreignTills`, yabanciKasalar) bağlı alıcının
- * o şubenin payı henüz verilmez (src/lib/cikti-para.ts "eposta:sabah-ozeti"): yalnız o şubeye bağlıysa e-posta almaz,
- * Türk lirası şubesine de bağlıysa onun e-postasını alır. İkisinde de yabancı pay SESSİZCE düşmez: bu liste bildirim
- * günlüğüne yazılır ve Hatırlatıcılar'daki satırda görünür (`foreignBranchNote`). Yabancı kasa yokken (bugün) boş
+ * Bildirim günlüğünde atlanan yabancı payın anahtarının öneki (P6; PN09'a dek sabah özeti yabancı şubenin alıcısını
+ * atlayıp günlüğe yazıyordu). Yeni satır yazılmaz; eski satırlar Son gönderimler'de "atlandı" diye görünür
  */
-export function digestForeignSkips(
-  rows: readonly { email: string; branchIds: readonly string[] }[],
-  tills: readonly { id: string }[],
-  foreignTills: readonly { id: string }[],
-): { email: string; branchIds: string[]; only: boolean }[] {
-  if (!foreignTills.length) return [];
-  const out: { email: string; branchIds: string[]; only: boolean }[] = [];
-  for (const r of rows) {
-    const ids = foreignTills.filter((t) => r.branchIds.includes(t.id)).map((t) => t.id);
-    if (!ids.length) continue;
-    // `only`: Türk lirası kasalarının hiçbirine bağlı değil (e-posta almaz); değilse onların e-postasını alır
-    out.push({ email: r.email, branchIds: ids, only: branchesClosed(r.branchIds, tills) });
-  }
-  return out;
-}
-
-/** Bildirim günlüğünde atlanan yabancı payın anahtarının öneki (günde ve alıcı başına bir satır) */
 export const PARA_ATLANDI_ONEKI = "para-atlandi:";
 
-/** Günlük satırının anahtarı: "para-atlandi:2026-11-25:ayse@ornek.com" (aynı gün ikinci gönderim yinelemez) */
-export function paraAtlandiAnahtari(today: string, email: string): string {
-  return `${PARA_ATLANDI_ONEKI}${today}:${emailKey(email)}`;
-}
-
 /**
- * Günlük satırının metni ve Hatırlatıcılar'daki not: "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube
- * için henüz verilmiyor". `only` değilse ekinde öteki şubelerin e-postasının gittiği söylenir. Tutar yazmaz
- */
-export function paraAtlandiMetni(branches: readonly { name: string; currency?: string | null }[], only: boolean): string {
-  const adlar = branches.map((b) => `${b.name} (${b.currency ?? "bilinmeyen para birimi"})`).join(", ");
-  return `Atlandı: ${adlar} başka para biriminde; sabah özeti ${branches.length === 1 ? "o şube" : "o şubeler"} için henüz verilmiyor${only ? "" : ". Öteki şubelerin e-postası gider"}`;
-}
-
-/**
- * Hatırlatıcılar › E-posta bildirimleri'ndeki satırın notu: adresin şubelerinden para birimi Türk lirası olmayan açık
- * kasalar varsa `paraAtlandiMetni`, yoksa null (bugün hep null)
+ * Hatırlatıcılar › E-posta bildirimleri'ndeki satırın notu (PN09): adresin şubelerinden para birimi Türk lirası olmayan açık
+ * kasalar varsa o şubelerin ayrı özetinin gittiği; yoksa null (bugün hep null). `only` değilse Türk lirası şubelerinin
+ * e-postasının da gittiği söylenir. Tutar yazmaz
  */
 export function foreignBranchNote(
   branchIds: readonly string[] | undefined,
@@ -235,7 +202,9 @@ export function foreignBranchNote(
 ): string | null {
   const hit = foreignTills.filter((t) => branchIds?.includes(t.id));
   if (!hit.length) return null;
-  return paraAtlandiMetni(hit, branchesClosed(branchIds, tills));
+  const adlar = hit.map((b) => `${b.name} (${b.currency ?? "bilinmeyen para birimi"})`).join(", ");
+  const only = branchesClosed(branchIds, tills);
+  return `${adlar} için ayrı sabah özeti gider: şubenin parasıyla, yalnız o para biriminde açık bölümlerle${only ? "" : ". Öteki şubelerin e-postası da gider"}`;
 }
 
 /**
@@ -258,7 +227,9 @@ export function previewGroupText(group: string | null): string {
 /**
  * Haftalık özetin önizlemesinde şube seçiliyken not (şube ayrımı parça 6): haftalık özetin şube grubu yok, firmaya gider
  */
-export function weeklyPreviewNote(branch: string | null): string | null {
+export function weeklyPreviewNote(branch: string | null, yabanci = false): string | null {
+  // Başka para birimli kasa (PN09): o şubenin ayrı özeti, yöneticilere; işletme geneli özet ayrıca gider
+  if (branch && yabanci) return `${branch} başka para biriminde: haftalık özeti ayrı gider, şubenin parasıyla ve yalnız o para biriminde açık bölümlerle (işletme geneli özet ayrıca).`;
   return branch ? `Haftalık özet şube şube gitmez: firmaya giden e-posta, bütün şubeler (${branch} seçili olsa da).` : null;
 }
 

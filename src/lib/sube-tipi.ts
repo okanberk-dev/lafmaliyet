@@ -496,6 +496,7 @@ export interface TipKosulu {
 const KAFEDE: TipKosulu = { isTurleri: ["kafe"] };
 const TURKIYEDE: TipKosulu = { ulkeler: ["TR"] };
 const KAFEDE_TURKIYEDE: TipKosulu = { isTurleri: ["kafe"], ulkeler: ["TR"] };
+const MAGAZADA: TipKosulu = { isTurleri: ["perakende"] };
 
 export interface TipliEkran {
   /** Ekranın adresi; alt adresleri de kapsar (`tam` değilse) */
@@ -515,7 +516,8 @@ export interface TipliEkran {
  *
  * Kafeye özel (perakende şubede kapalı): uygulama siparişleri ve garson çağırma, karaoke, site menüsü, hammaddeler (fatura
  * okuma ve fiyat onayı dahil), reçete defteri, stok sayımı (sayım, eldeki stok, mal girişi, tahmini stok; hepsi hammadde
- * üstünde), tutarlılık ve kaçak raporu (reçete ve hammadde stoğu üstünde), komisyon ve yemek kartı.
+ * üstünde), tutarlılık (reçete ve hammadde stoğu üstünde), komisyon ve yemek kartı. Kaçak raporu tipe bağlı değil (PN13):
+ * kafede reçete ve hammadde stoğuyla, mağazada mağazanın sayımlarıyla (src/app/panel/raporlar/kacak/magaza.tsx).
  * Türkiye'ye özel (ülkesi TR olmayan şubede kapalı): Paraşüt (fatura okuma ve ürün bağlantıları dahil), Maaşlar (bordro
  * ve SGK oranları), Nakit planı (KDV ve SGK ödemeleri üstünde), Vergi (Türkiye'nin vergisi; 14 Aralık 2026), komisyon ve
  * yemek kartı.
@@ -531,7 +533,6 @@ export const TIPLI_EKRANLAR: readonly TipliEkran[] = [
   // Zayi & ikram kafenin hammadde ve reçete tüketimidir (KP-49): mağazada satış dışı çıkış Stok çıkışı'yla okutulur
   { href: "/panel/zayi", ad: "Zayi & ikram", kosul: KAFEDE },
   { href: "/panel/tutarlilik", ad: "Tutarlılık", kosul: KAFEDE },
-  { href: "/panel/raporlar/kacak", ad: "Kaçak raporu", kosul: KAFEDE },
   { href: "/panel/komisyonlar", ad: "Komisyon & hakediş", kosul: KAFEDE_TURKIYEDE },
   { href: "/panel/parasut", ad: "Paraşüt", kosul: TURKIYEDE },
   { href: "/panel/personel", ad: "Maaşlar", tam: true, kosul: TURKIYEDE },
@@ -585,11 +586,15 @@ export function ayarKartiTipteAcik(kart: TipliAyarKarti, tip: SubeTipi): boolean
   return tipKosuluTutar(TIPLI_AYAR_KARTLARI[kart], tip);
 }
 
-/** Var olan ekranın içinde tipe bağlı bölüm (KP-10): kasa raporunun WhatsApp metni (Türkçe kasa metni; Türkiye) */
-export type TipliBolum = "kasaWhatsapp";
+/**
+ * Var olan ekranın içinde tipe bağlı bölüm (KP-10): kasa raporunun WhatsApp metni (Türkçe kasa metni; Türkiye) ve yabancı
+ * şubenin Genel bakış ve Gelir-gider'indeki brüt marj (PN12; mağazanın perakende kataloğunun alış fiyatıyla: perakende)
+ */
+export type TipliBolum = "kasaWhatsapp" | "brutMarj";
 
 export const TIPLI_BOLUMLER: Readonly<Record<TipliBolum, TipKosulu>> = {
   kasaWhatsapp: TURKIYEDE,
+  brutMarj: MAGAZADA,
 };
 
 /** Bölüm şubenin tipinde görünür mü */

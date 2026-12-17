@@ -559,10 +559,11 @@ export const SECTION_TABS: Record<"giderler" | "stok" | "odeme" | "raporlar", re
 /**
  * Kişinin açabildiği sekmeler (personel Tutarlılık'ı görmez; `tip` verilirse seçili şubenin tipinde kapalı ekran da yok,
  * KP-10: yabancı şubede Maaşlar ve Nakit planı; `para` verilirse şubenin para biriminde kapalı ekran da yok, P3,
- * src/lib/ekran-para.ts); tek sekme kalırsa sekme çubuğu çizilmez (boş dizi)
+ * src/lib/ekran-para.ts; tip para biriminin sınıfına da girer: Kaçak raporu yabancı para birimli mağazada açık, PN13); tek
+ * sekme kalırsa sekme çubuğu çizilmez (boş dizi)
  */
 export function sectionTabsFor(section: keyof typeof SECTION_TABS, role: Role, tip?: SubeTipi | null, para?: string | null): SectionTab[] {
-  const tabs = SECTION_TABS[section].filter((t) => t.roles.includes(role) && ekranTipteAcik(t.href, tip) && ekranParadaAcik(t.href, para));
+  const tabs = SECTION_TABS[section].filter((t) => t.roles.includes(role) && ekranTipteAcik(t.href, tip) && ekranParadaAcik(t.href, para, tip));
   return tabs.length > 1 ? tabs : [];
 }
 

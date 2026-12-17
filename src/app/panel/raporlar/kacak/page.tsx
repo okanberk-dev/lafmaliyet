@@ -13,12 +13,15 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit } from "@/lib/format";
 import type { LeakLine, LeakReport } from "@/lib/kacak";
 import { STOCK_ESTIMATE_OTHER_BRANCH, stockQty } from "@/lib/stock-estimate";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/dal";
 import { monthParam } from "@/server/data/dataset";
 import { loadLeakReport, type LeakData } from "@/server/data/kacak";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { ReportHeader } from "../header";
+import { MagazaKacak } from "./magaza";
 
 export const metadata: Metadata = { title: "Kaçak raporu" };
 
@@ -56,6 +59,10 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
     );
   }
   const sp = await searchParams;
+  // Mağaza şubesi (PN13, K-13): reçete ve hammadde yok; rapor mağazanın sayımlarından, şubenin para biriminde (./magaza.tsx).
+  // Kafede (Tuzla, Marina), "Tümü"de ve online kanalda rapor bugünkü gibi
+  const tip = await seciliSubeTipi();
+  if (tip && isTuruOf(tip.businessType) === "perakende") return <MagazaKacak ay={sp.ay} tip={tip} />;
   const data = await loadLeakReport(monthParam(sp.ay));
   const picker = data.months.length ? <MonthPicker months={data.months} value={data.month} /> : null;
   const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={picker} role="admin" />;

@@ -27,6 +27,7 @@ import type { DayFacts, DayTask } from "../app/panel/bugun/logic";
 import type { ChecklistLite } from "./checklists";
 import { num } from "./format";
 import type { MonthSummary, YearSummary } from "./mcp/answers/month";
+import type { YabanciAyOzeti, YabanciYilOzeti } from "./mcp/answers/yabanci-ay";
 import { pctNum } from "./mcp/answers/common";
 import { todayTR, type UpcomingItem } from "./reminders";
 
@@ -125,17 +126,61 @@ export function sesAyOzeti(o: MonthSummary): SesAyOzeti {
   };
 }
 
+/** Yabancı para birimli şubenin ay özeti bu kanalda (PN08): mal maliyeti ve ay sonu tahmini o şubede hesaplanmaz */
+export const YABANCI_AY_OZETI_NOTU =
+  "Bu şubede kâr kayıtlı giderlerle: KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. Mal maliyeti ve ay sonu tahmini bu şubede hesaplanmaz; gider kırılımı panelde Gelir-gider'de.";
+
+/**
+ * Yabancı para birimli şubenin ülkesinin KDV oranı bilinmiyorken (PN08): KDV hariç ciro ve kâr null (ekranlar da çizmez);
+ * not "kâr kayıtlı giderlerle" demez
+ */
+export const YABANCI_AY_OZETI_ORANSIZ_NOTU =
+  "Bu şubenin ülkesinin KDV oranı bilinmiyor: KDV hariç ciro ve kâr hesaplanmaz, yalnız toplam gider (şubenin sabit giderleri ve aylık harcamaları). Mal maliyeti ve ay sonu tahmini bu şubede hesaplanmaz; gider kırılımı panelde Gelir-gider'de.";
+
+/** Yabancı para birimli şubenin ay özeti bu kanalda: aynı izinli alanlar; mal maliyeti yok (null), ay sonu tahmini yok */
+export function sesYabanciAyOzeti(o: YabanciAyOzeti): SesAyOzeti {
+  const g = o.gerceklesen;
+  return {
+    ay: o.ay,
+    ayAdi: o.ayAdi,
+    durum: o.durum,
+    ciroKdvHaric: g?.ciroKdvHaric ?? null,
+    malMaliyeti: null,
+    malMaliyetiOraniYuzde: null,
+    toplamGider: g ? g.toplamGider : null,
+    kar: g?.kar ?? null,
+    karMarjiYuzde: g?.karMarjiYuzde ?? null,
+    not: o.kdvOrani === null ? YABANCI_AY_OZETI_ORANSIZ_NOTU : YABANCI_AY_OZETI_NOTU,
+    panelAdresi: o.gelirGiderAdresi,
+  };
+}
+
 export const YIL_OZETI_NOTU =
   "Bu kanalda yılın ayları yalnız ciro, toplam gider ve kâr olarak verilir; hesap ve gider kırılımı panelde Gelir-gider'de ve Panel asistanında.";
 
 export interface SesYilOzeti {
   yil: number;
   /** Ay ay: KDV hariç ciro, toplam gider, kâr (cirosu girilmemiş ayda null) */
-  aylar: { ay: string; ayAdi: string; ciroKdvHaric: number; toplamGider: number; kar: number | null }[];
-  /** Yıl toplamı (Gelir-gider kartlarıyla aynı kural: cirosu girilmiş aylar) */
-  toplam: { ciroKdvHaric: number; toplamGider: number; kar: number };
+  aylar: { ay: string; ayAdi: string; ciroKdvHaric: number | null; toplamGider: number; kar: number | null }[];
+  /** Yıl toplamı (Gelir-gider kartlarıyla aynı kural: cirosu girilmiş aylar); yabancı şubede hesaplanamayan null */
+  toplam: { ciroKdvHaric: number | null; toplamGider: number; kar: number | null };
   not: string;
   panelAdresi: string;
+}
+
+/** Yabancı para birimli şubenin ülkesinin KDV oranı bilinmiyorken yıl özetinin notu (PN08) */
+export const YABANCI_YIL_OZETI_ORANSIZ_NOTU =
+  "Bu şubenin ülkesinin KDV oranı bilinmiyor: yılın aylarında KDV hariç ciro ve kâr hesaplanmaz, yalnız toplam gider; gider kırılımı panelde Gelir-gider'de.";
+
+/** Yabancı para birimli şubenin yıl özeti bu kanalda (PN08): aynı alanlar; KDV hariç ciro ve kâr ülkenin oranı bilinmezse null */
+export function sesYabanciYilOzeti(o: YabanciYilOzeti): SesYilOzeti {
+  return {
+    yil: o.yil,
+    aylar: o.aylar.map((a) => ({ ay: a.ay, ayAdi: a.ayAdi, ciroKdvHaric: a.ciroKdvHaric, toplamGider: a.gider, kar: a.kar })),
+    toplam: { ciroKdvHaric: o.toplam.ciroKdvHaric, toplamGider: o.toplam.gider, kar: o.toplam.kar },
+    not: o.kdvOrani === null ? YABANCI_YIL_OZETI_ORANSIZ_NOTU : YIL_OZETI_NOTU,
+    panelAdresi: o.panelAdresi,
+  };
 }
 
 /** Yıl özeti bu kanalda: ay ay yalnız ciro, toplam gider ve kâr (hesap ve kaynak metinleri yok) */

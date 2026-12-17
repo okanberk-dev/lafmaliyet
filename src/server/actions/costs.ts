@@ -23,7 +23,8 @@ import { ALL_BRANCHES } from "@/lib/branches";
 import { currentBranchScope, currentPhysicalBranch, paraBranchWhere, paraKutugu, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
-import { ayniParaKaydi } from "@/server/para";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
+import { ayniParaKaydi, paraKaydiKilidi } from "@/server/para";
 import { applySettingChange } from "@/server/setting-versions";
 import { advanceCounts } from "@/server/staff-advances";
 import { dropStaffDocFiles, staffDocKeys } from "@/server/staff-docs";
@@ -299,6 +300,8 @@ export async function saveStaff(
           const startMonth = r.startMonth !== undefined ? r.startMonth : eff === "all" ? null : eff;
           const endMonth = r.active === false ? shiftMonth(cur, -1) : null;
           await paraYazilir("/panel/personel", branchOf.get(i) ?? newcomerBranch);
+          // Maaş şubenin para kaydıdır: şube satırı kilitli (K-05; Maaşlar yalnız Türk lirası şubede açık)
+          await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branchOf.get(i) ?? newcomerBranch);
           const [created] = await tx
             .insert(s.staff)
             .values({
@@ -372,6 +375,8 @@ export async function saveStaff(
         if (plan.action !== "none" || moved || startMonth !== before.startMonth || endMonth !== before.endMonth || (r.kind !== undefined && r.kind !== before.kind)) {
           await paraYazilir("/panel/personel", before.branchId, branchOf.get(i));
         }
+        // Başka şubeye taşınan kişi o şubenin para kaydı olur: şube satırı kilitli (K-05)
+        if (moved) await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branchOf.get(i));
         let mode: ChangeMode = "none";
         let fromMonth: string | null = null;
         if (plan.action === "base") {
@@ -726,6 +731,8 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
     };
     const noReminders: Result["reminders"] = { updated: [], manual: [], later: [] };
     const result = await db.transaction(async (tx): Promise<Result> => {
+      // Kalemin şubesi (yeni kalemde ya da taşınınca) satırı kilitli, para birimi kapının gördüğü (K-05)
+      await paraKaydiKilidi(tx, para.birim, branchId);
       let mode: ChangeMode = "none";
       let fromMonth: string | null = null;
       let previous: Result["previous"] = null;
@@ -991,21 +998,21 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
     // kuruşsuz para biriminde küsurat yok
     const para = await ayniParaKaydi(branchId, onceki?.branchId);
     if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
-    let savedId: number;
-    let savedBranch: string | null;
-    if (id) {
-      const [row] = await db.update(s.investments).set({ ...data, ...branchSet }).where(eq(s.investments.id, id)).returning({ branchId: s.investments.branchId });
-      if (!row) throw new UserError("Yatırım bulunamadı (sayfayı yenileyin)");
-      savedId = id;
-      savedBranch = row.branchId;
-    } else {
-      const [row] = await db.insert(s.investments).values({ ...data, ...branchSet }).returning({ id: s.investments.id, branchId: s.investments.branchId });
-      savedId = row.id;
-      savedBranch = row.branchId;
-    }
-    await logActivity(me, "Yatırım kaydı", `${data.name}: ${para.tl(data.amount)}`, { branchId: savedBranch });
+    // Yatırımın şubesi (yeni kayıtta ya da taşınınca) satırı kilitli, para birimi kapının gördüğü (K-05)
+    const yazim = (x: Pick<typeof db, "insert" | "update">) =>
+      id
+        ? x.update(s.investments).set({ ...data, ...branchSet }).where(eq(s.investments.id, id)).returning({ id: s.investments.id, branchId: s.investments.branchId })
+        : x.insert(s.investments).values({ ...data, ...branchSet }).returning({ id: s.investments.id, branchId: s.investments.branchId });
+    const [row] = branchId
+      ? await db.transaction(async (tx) => {
+          await paraKaydiKilidi(tx, para.birim, branchId);
+          return yazim(tx);
+        })
+      : await yazim(db);
+    if (!row) throw new UserError("Yatırım bulunamadı (sayfayı yenileyin)");
+    await logActivity(me, "Yatırım kaydı", `${data.name}: ${para.tl(data.amount)}`, { branchId: row.branchId });
     refresh();
-    return { id: savedId };
+    return { id: row.id };
   });
 }
 

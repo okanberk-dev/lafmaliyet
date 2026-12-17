@@ -15,8 +15,12 @@ Kafenin ürünü (`products`) reçete, hammadde, maliyet hesabı, satış kalemi
 bir süzgeci unutan ekran Madame Coco'nun ürününü L'Affogato'nun listesinde gösterirdi. Ayrı tabloda unutulacak süzgeç yok:
 kafenin okuyucusu tabloyu hiç bilmez (§6 tarama testi).
 
-Kafe tablolarına sütun ya da bağ eklenmedi. Gün alımında perakende satırını bu kataloğa bağlamak KP-20b'nin, kasaya göndermek
-KP-22'nin, ekran KP-23'ün, toplu içe aktarma KP-21'in işi.
+Kafe tablolarına (ürün, kategori, hammadde, satış listesi) sütun ya da bağ eklenmedi. Tek bağ kasanın günlük satır tablosundan
+gelir: gün alımında mağaza satırı kasanın gönderdiği perakende kimliğiyle bu kataloğa bağlanır (KP-20b, 17 Aralık 2026;
+`pos_daily_sales.perakende_urun_id`, yalnız satırın kendi şubesinin ürünü; kasanın kimliği reddedilse de
+`perakende_kimligi`'nde saklanır ve kimlikli satırda panelin ürünü hep boş; ayrıntı
+[ASILPOS.md](ASILPOS.md) › Gün sonu › Mağaza satırı). Kasaya göndermek KP-22'nin, ekran KP-23'ün, toplu içe aktarma KP-21'in
+işi.
 
 ## 2. Tablo: `perakende_urunler`
 
@@ -86,7 +90,7 @@ Barkod ve stok kodu şubede tekildir; başka mağazada aynı barkod serbesttir (
 şubede başka bir üründe: …". Yazım önce denetler; iki yazım aynı anda denetimi geçerse veritabanının tekil dizini ikinciyi
 durdurur ve aynı cümle döner (ham veritabanı hatası kullanıcıya gitmez).
 
-Ürün silinmez, arşivlenir: yakında stok belgeleri (KP-46a) ve günün satırları (KP-20b) ürüne bağlanacak. Arşivdeki ürün
+Ürün silinmez, arşivlenir: stok belgeleri (KP-46a) ve günün satırları (KP-20b; arşivdeki ürünün satırı da) ürüne bağlanır. Arşivdeki ürün
 listede görünmez (süzgeçle görünür), barkodla bulunur, düzenlenemez ("Ürün arşivde: önce arşivden geri alın") ve barkodunu
 ve stok kodunu tutar: aynı barkodla yeni ürün açılmaz, geri alınca çakışma çıkmaz. Arşivlemek ve geri almak `rev`'i artırır.
 İçe aktarmanın geri alınması eklediği ürünü silmez, arşivler; sonraki içe aktarma geri almayla arşivlenmiş ve dokunulmamış
@@ -241,7 +245,7 @@ yalnız kendi oranı seçilmemiş ürünlere geçer; ayrık ürün formdan, topl
 
 ## 8. Sıradakiler
 
-KP-20b (gün alımında perakende satırını bu kataloğa bağlamak), KP-21 (toplu içe aktarma; geldi, §10), KP-22 (menü ucunda perakende
+KP-20b (gün alımında perakende satırını bu kataloğa bağlamak; geldi, §1 ve [ASILPOS.md](ASILPOS.md) › Mağaza satırı), KP-21 (toplu içe aktarma; geldi, §10), KP-22 (menü ucunda perakende
 kalemi; panel payı geldi, §7; alanların kasada ürüne yazılması kasa deposunda), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
 kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](MAGAZA-STOK.md) §14).
 
@@ -286,9 +290,9 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
 Yeni ürün ve düzenleme bütün katalog alanlarıyla. KRA alanları (Kenya'da vergi kodu, menşe, ambalaj ve miktar birimi,
 sınıflandırma kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Bölüm yalnız Kenya
 mağazasında: Türkiye'de çizilmez ve kayıt KRA alanlarını hiç göndermez, kayıtlı değer yerinde kalır (§2). Türkiye'de vergi kodu
-"KDV oranı" adıyla fiyatların yanında ayrı alandır (§7.1): boş seçenek "Mağazanın oranı (…)"; mağaza oran seçmediyse
-seçenek "Mağazanın oranı (seçilmedi)" der ve alanın altında "KDV oranı boş kalan ürün kasaya gitmez" uyarısı durur
-(seçeneğin yazısı telefonda kutuda kesilebilir, uyarı sarılır). Nitelikler satır satır eklenir ve
+"KDV oranı" adıyla fiyatların yanında ayrı alandır (§7.1): boş seçenek "Mağaza oranı (%20)"; mağaza oran seçmediyse
+seçenek "Mağaza oranı (seçilmedi)" der ve alanın altında "KDV oranı boş kalan ürün kasaya gitmez" uyarısı durur
+(seçeneğin yazısı kısa, 320 px telefonda kutuya sığar; Kenya'da "Branch default (B)"; uyarı sarılır). Nitelikler satır satır eklenir ve
 kaldırılır (adı boş nitelik "Niteliğin adını yazın (ör. Renk)" alır); kategori yolu var olan yollardan önerilir (ipucunun
 Türkçe örneği "Yatak odası > Ev tekstili > Nevresim takımı", İngilizcesi "Bedroom > Bed Linen > Duvet Covers"); barkodun
 sağlama hanesi tutmazsa uyarı çıkar, kayıt engellenmez.
@@ -454,7 +458,8 @@ hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark
 Para sütununun ayracı şubenin para birimi olmalı ("Price (KES)", "Price (KSh)" ya da ayraçsız); "Price (USD)" dosyayı durdurur.
 Tanınmayan başlıklar (düz "ID", "Regular price", "Sale price", "Categories", "Stock", "Images", "Description" ve
 WooCommerce'in "Attribute 1 name/value" çiftleri) okunmaz ve önizlemenin notunda adıyla listelenir. Hata dosyasının "Error"
-ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanınan sütun olmaması ya da Panel ID, SKU ve barkodun
+ve "Row" sütunları sessizce yok sayılır. Türkiye dosyasında "Vergi kodu" (ya da eş adı) ile "KDV oranı" / "VAT rate"
+birlikte varsa vergi kodu sütunu okunur, KDV oranı sütunu "Yok sayılan sütunlar" notuna düşer. Aynı alana iki sütun, hiç tanınan sütun olmaması ya da Panel ID, SKU ve barkodun
 üçünün de olmaması dosya hatasıdır.
 
 **Türkiye ve Kenya ayrı** (15 Aralık 2026; koşul şubenin ülkesinden, dilinden değil): Türkiye mağazasının katalog dosyasında
@@ -539,7 +544,9 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 - Yalnız şubenin **en son uygulanmış** içe aktarması, **7 gün** içinde geri alınır. Kim geri alırsa alsın (`katalog.yonet`);
   alış maliyeti yazmış içe aktarmayı yalnız yönetici geri alır. Önce önizleme gösterilir; uygulamadaki karma kuralı burada da
   geçerlidir. Geri almanın geri alınması yoktur: düzeltilmiş dosya yeniden yüklenir.
-- Güncellenen ürünün **yalnız içe aktarmanın değiştirdiği alanları** eski değerine döner.
+- Güncellenen ürünün **yalnız içe aktarmanın değiştirdiği alanları** eski değerine döner. KRA alanları yalnız şubenin bugünkü
+  ülkesinde KRA alanları varsa (Kenya) geri yazılır; Türkiye mağazasında (ülkesi sonradan değişmiş mağaza, kural öncesi
+  günlük) günlükteki KRA değerine dokunulmaz, öbür alanlar eski haline döner.
 - Eklenen ürün **silinmez, arşivlenir** (§3; ürün geçmişi ürüne bağlıdır, KP-22'de arşiv kasaya iner). Arşivden alınan ürün
   yeniden arşivlenir.
 - **Atlananlar** (sayısı ve nedeni sonuçta): içe aktarmadan sonra elle ya da başka bir yazımla değişmiş ürün; eski barkodu ya

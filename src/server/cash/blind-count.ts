@@ -15,7 +15,7 @@ import { loadPosTills } from "@/server/pos/tills";
 import { UserError } from "@/server/user-error";
 import { kurus } from "@/lib/money";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
-import { kayitParasi } from "@/server/para";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 
 /*
  * Kör sayımın sunucu yolu (docs/KASA-RAPORU.md › Kör sayım; kurallar src/lib/kor-sayim.ts). Personel önce sayımı
@@ -98,6 +98,8 @@ export async function lockCashCountCore(db: DB, me: CountActor, input: LockInput
   if (kesirAsar(amount, para)) throw new UserError(KESIRSIZ_TUTAR);
   const { money } = para;
   return db.transaction(async (tx) => {
+    // Kasa sayımı şubenin para kaydıdır: şube satırı kilitli, para birimi sayılan tutarınki (K-05)
+    await paraKaydiKilidi(tx, para.birim, branchId);
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
     await hooks.beforeWrite?.(tx);
     // Raporun yazımıyla aynı gün kilidi (src/server/cash/report-store.ts lockLateDay): sayım ile rapor sıraya girer

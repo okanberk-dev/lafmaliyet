@@ -382,22 +382,29 @@ gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç
 
 ### Başka para birimli şubenin alıcısı
 
-(P6, 9 Aralık 2026; [SUBE.md](SUBE.md#ekran-dışı-çıktılar-p6-9-aralık-2026).) Sabah özeti Türk lirasıyla yazılır ve henüz
-başka para biriminde verilmiyor. Bu yüzden alıcı grupları yalnız Türk lirasıyla çalışan kasalarla kurulur; "bütün
-şubeler" de onlardır. Kenya şubesi 15 Aralık 2026'dan beri açılabilir (P9); Türk lirası şubelerine bağlı ve şubesiz
-alıcıların e-postası onunla değişmez.
+(P6, 9 Aralık 2026; PN09, 17 Aralık 2026; [SUBE.md](SUBE.md#ekran-dışı-çıktılar-p6-9-aralık-2026),
+[PARA-BICIMI.md](PARA-BICIMI.md) › PN09.) Türk lirası alıcı grupları yalnız Türk lirasıyla çalışan kasalarla kurulur;
+"bütün şubeler" de onlardır. Para birimi Türk lirası olmayan her kasa (bugün Kenya şubesi, Nairobi, KES) için sabah
+özeti AYRI kurulur: yalnız o şubenin kayıtlarıyla ve şubenin parasıyla; Türk lirası e-postalarına o şubenin hiçbir
+tutarı karışmaz, para dönüşümü yok. Firmaya giden e-posta o şubenin para dışı kalemlerini (personel belgeleri, dünkü
+kontrol listeleri) PN09'dan önceki gibi taşımaya devam eder; bunlarda tutar yoktur. O e-postada yalnız ekranı o para biriminde açık bölümler yer alır: bugün dünkü kontrol
+listeleri ve personel belgeleri. Ödemeler, faturalar, fiyat onayı, zam, günlük işlerin sorunları, komisyon ve onay
+bekleyenler o şubede kapalı ekranların bölümüdür, girmez (ekranı o para biriminde açılan bölüm gelir; Ödemeler ve
+faturalar işletme geneli ekranlar olduğundan ayrı karar ister). Konu şubenin
+adıyla başlar ("Nairobi: Sabah özeti: …"); kartın üstünde "Yalnız Nairobi, şubenin parasıyla (KES)…" notu durur.
 
 | Adresin şubeleri | Ne olur |
 | --- | --- |
-| Boş (bütün şubeler) | Firmaya giden e-posta; içinde yalnız Türk lirası şubelerinin ve işletme geneli kalemler |
+| Boş (bütün şubeler) | Firmaya giden e-posta; tutarlar yalnız Türk lirası şubelerinin ve işletme genelinin. Kenya şubesinin para dışı kalemleri (personel belgesi, dünkü kontrol listesi) bugünkü gibi girer |
 | Tuzla ve Marina (Türk lirası şubelerinin hepsi) | Firmaya giden e-postada kalır. Kenya şubesi açılınca da ayrı e-postaya düşmez |
-| Yalnız Kenya şubesi | E-posta gitmez. Bildirim günlüğüne (Ödemeler › Son gönderimler) "Sabah özeti gitmedi · adres" satırı yazılır, nedeni "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor". Günde ve adres başına bir satır, aynı gün yeniden gönderimde yinelenmez. İşlem geçmişine "N adres atlandı" yazılır. Adreslerin hepsi böyleyse sonuç "adres yok" değil, nedenidir: "Şimdi gönder" nedeni gösterir, Ayarlar › Günlük işler "gönderilecek bir şey vardı ama etkin bildirim adreslerinin şubeleri başka para biriminde" yazar. Türk lirası şubelerinin kalemleri o gün kimseye gitmediği için iş yine "Kısmen" sayılır (personel adresinin düzeniyle aynı) |
-| Tuzla ve Kenya şubesi | Tuzla'nın e-postasını alır; Kenya payı aynı satırla günlüğe düşer ("Öteki şubelerin e-postası gider") |
+| Yalnız Kenya şubesi | Kenya şubesinin e-postası (haberi olan gün). Adreslerin hepsi böyleyse Türk lirası şubelerinin haberi kimseye gitmez: sonuç "adres yok" değil, "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok."; Ayarlar › Günlük işler bunu yazar ve iş "Kısmen" sayılır (Kenya şubesinin e-postası gitse de) |
+| Tuzla ve Kenya şubesi | Tuzla'nın e-postasını ve Kenya şubesinin e-postasını ayrı ayrı alır |
 
-Hatırlatıcılar › E-posta bildirimleri'nde böyle bir adresin altında aynı not durur. Kenya şubesi seçiliyken "Önizle"
-açılmaz, nedeni yazılır. Adresin şubelerini kaydederken "bütün kasalar seçildi, boş yaz" kuralı da Türk lirası
-kasalarıyla işler: Kenya şubesi de seçildiyse liste olduğu gibi kalır (boş liste onu sessizce düşürürdü). Kenya şubesinin
-özeti kendi para biriminde verilince (P8, P10) bu satırlar kalkar.
+Hatırlatıcılar › E-posta bildirimleri'nde böyle bir adresin altında "Nairobi (KES) için ayrı sabah özeti gider…" notu
+durur. Kenya şubesi seçiliyken "Önizle" o şubenin e-postasını gösterir (haber yoksa örnek kutuyla). Adresin şubelerini
+kaydederken "bütün kasalar seçildi, boş yaz" kuralı da Türk lirası kasalarıyla işler: Kenya şubesi de seçildiyse liste
+olduğu gibi kalır (boş liste onu sessizce düşürürdü). PN09'a dek Kenya şubesinin alıcısı atlanıp bildirim günlüğüne
+"Atlandı: …" satırı yazılıyordu; yeni satır yazılmaz, eskileri Son gönderimler'de kalır.
 
 ## Marina gün sonu e-postası (22 Kasım 2026)
 

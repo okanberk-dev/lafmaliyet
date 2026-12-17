@@ -14,6 +14,7 @@ import {
   docDigestBox,
   docFileProblem,
   docInputProblem,
+  docKindCountryProblem,
   docKindsFor,
   DOC_KINDS,
   docLogKey,
@@ -201,7 +202,15 @@ test("eksik belge, ülke: SGK işe giriş yalnız Türkiye'deki kişide beklenir
   // Kayıtlı SGK belgesi (kural gelmeden girilmiş) düzeltilirken türü seçenekte kalır; belge listede ve geçerli
   assert.deepEqual(docKindsFor("KE", "sgk"), DOC_KINDS);
   assert.deepEqual(docKindsFor("KE", "saglik"), ["hijyen", "saglik", "diger"]);
-  assert.equal(docInputProblem({ kind: "sgk", issuedOn: "2026-05-01", validUntil: null }), null, "sunucu eski türle kaydı kabul eder");
+  assert.equal(docInputProblem({ kind: "sgk", issuedOn: "2026-05-01", validUntil: null }), null, "biçim denetimi ülkeye bakmaz");
+  // Sunucu da aynı seçenekle denetler: TR olmayan şubenin kişisine yeni SGK belgesi (ya da türü SGK'ya çevirme) reddedilir;
+  // kayıtlı SGK belgesi türüyle düzeltilir; Türkiye'de (ve ülkesi okunmamış kişide) hiçbir tür reddedilmez
+  assert.equal(docKindCountryProblem("sgk", "KE"), "SGK işe giriş belgesi bu kişinin şubesinin ülkesinde kullanılmaz; başka bir tür seçin.");
+  assert.equal(docKindCountryProblem("sgk", "KE", "hijyen"), docKindCountryProblem("sgk", "KE"));
+  assert.equal(docKindCountryProblem("sgk", "KE", "sgk"), null);
+  for (const k of ["hijyen", "saglik", "diger"]) assert.equal(docKindCountryProblem(k, "KE"), null, k);
+  for (const c of ["TR", null, undefined, "XX"]) for (const k of DOC_KINDS) assert.equal(docKindCountryProblem(k, c), null, `${c} ${k}`);
+  assert.equal(docKindCountryProblem("bilinmeyen", "KE"), null, "tanınmayan tür docInputProblem'in işi");
   // Ekran: kişinin ülkesi şubesinden (branches.country), sayaç ve kart onunla; açıklama seçili şubenin ülkesinden
   const page = read("src/app/panel/personel/belgeler/page.tsx");
   assert.ok(page.includes("country: countryOf.get(p.branchId ?? DEFAULT_BRANCH_ID) ?? null,"));

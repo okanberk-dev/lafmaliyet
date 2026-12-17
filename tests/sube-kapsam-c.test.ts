@@ -195,7 +195,9 @@ test("Claude araçlarının `sube` girdisi: ad ya da kimlik, 'hepsi'; kapalı ve
   // Satış, kasa, ödemeler ve (şube ayrımı parça 4'ten beri) tedarikçi şubeyle; arama firma geneli. Alanı olan iki araç
   // kapsamı alanın kipiyle yazar (areaKapsam)
   // Her araç ekran dışı çıktı kaydının adıyla (P6, src/lib/cikti-para.ts): para birimi başka şubede kapalı
-  assert.equal((tools.match(/scoped\((?:args\.)?sube, "arac:[a-z_]+", async \(\) => \{/g) ?? []).length, 4);
+  assert.equal((tools.match(/scoped\((?:args\.)?sube, "arac:[a-z_]+", async \(\) => \{/g) ?? []).length, 2);
+  // Ay özeti ve kasa raporları (PN08) kapsamın parasını ve şube kütüğünü alır: yabancı şubede şubenin parasıyla yazar
+  assert.equal((tools.match(/scoped\(args\.sube, "arac:(?:ay_ozeti|kasa_raporlari)", async \(_?scope, _label, \{ para(?:, branches)? \}\) => \{/g) ?? []).length, 2);
   assert.equal((tools.match(/scoped\(sube, "arac:[a-z_]+", async \(scope, label\) =>/g) ?? []).length, 2);
   assert.equal((tools.match(/kapsam: areaKapsam\(label, scope, /g) ?? []).length, 2);
   assert.equal((tools.match(/kapsam: COMPANY_WIDE/g) ?? []).length, 1);

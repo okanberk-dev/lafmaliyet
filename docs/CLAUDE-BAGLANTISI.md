@@ -79,7 +79,8 @@ Türk lirasıyla çalışan şubeleri toplar ve listeler; `kasa_raporlari`'nın 
 birimli şube yoktur. Böyle bir şube (Kenya) seçiliyken ya da `sube` ile sorulduğunda tutar taşıyan araç çalışmaz, cevap
 yalnız `kapsam` ve `kapali` olur: "Nairobi başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde
 verilmiyor." Hiçbir tutar ve "₺" yazılmaz. `ara` (tutar yok) her şubede açık. Kenya şubesi 15 Aralık 2026'dan beri
-açılabilir (P9); Türk lirası şubelerinin ve "Tümü"nün cevapları onunla değişmez.
+açılabilir (P9); Türk lirası şubelerinin ve "Tümü"nün cevapları onunla değişmez. PN08'den beri iki araç o şubede açık
+(aşağıda).
 
 Her cevap `hesap` (gerçek rakamlarla hesap satırları), `kaynak` (verinin dayanağı), gerekirse `uyarilar` (sayım
 girilmedi, POS cirosu girilmedi, satış listesi yok, kasa raporu eksik, fiyatı girilmemiş hammadde) ve `panelAdresi`
@@ -100,6 +101,14 @@ sıralaması onu kullanır. `sonOdeme` en yeni ödeme günüdür: faturada işar
 (Tedarikçiler'deki "Son ödeme" kartının kuralı). Bütün tedarikçiler listesinde satır başına `toplamAcikBorc`, `hesaptakiOdeme`, `netBakiye`.
 `odemeler`'in `kaynak` girdisi `"cari"` da alır (yalnız faturasız borçlar); çıktıda bu kalemler `tur: "cari borç"`,
 tahmini vadeleri faturalarla aynı kuralla işaretlenir. Hiç elle kayıt yokken cevaplar eskisiyle aynıdır (alanlar 0).
+
+### Başka para birimli şubede açık araçlar (PN08)
+
+Ekranı o şubede açık olan araçlar şubenin para biriminde çalışır ([PARA-BICIMI.md › PN08](PARA-BICIMI.md)). `ay_ozeti` o
+şubenin Genel bakış ve Gelir-gider rakamlarını verir: POS cirosu, KDV hariç ciro ülkenin oranıyla, şubenin sabit giderleri
+ve aylık harcamaları, "kayıtlı giderlerle" kâr; `paraBirimi` ve ekranın notu (`not`) alanı. Mal maliyeti, reçeteye göre
+kâr, ay sonu tahmini ve başabaş yoktur (ekranlarda da yok). `kasa_raporlari` hesap satırlarını şilinle yazar
+("1.555.554 KES"). Öteki tutar taşıyan araçlar kapalı kalır.
 
 ## 4. Kaldırmak ve yeniden bağlanmak
 

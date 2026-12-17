@@ -20,7 +20,9 @@ import { invoiceSourceOf } from "@/server/parasut/accounts";
 import { logActivity } from "./log";
 import { runParasutSync } from "./parasut";
 import { attempt, UserError, zMonth } from "./util";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { ekranAcikOlmali, paraAcikOlmali } from "@/server/ekran-tipi";
+import { paraKaydiKilidi } from "@/server/para";
 
 /**
  * Sürekli stok defterinin eylemleri (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md §6, §17). Yalnız yönetici.
@@ -55,6 +57,8 @@ export async function startStockLedger(input: { branchId: string; month: string 
     const db = getDb();
     const row = await db.transaction(async (tx) => {
       await tx.execute(branchLock(branchId));
+      // Defterin dönemi şubenin para kaydıdır: şube satırı kilitli (K-05; Eldeki stok yalnız Türk lirası şubede açık)
+      await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branchId);
       // Kilidin içinde yeniden: arada başka bir başlatma açık dönem açtıysa ya da daha yeni bir başlangıç yazdıysa
       const rows = await tx
         .select({ status: s.stockLedgerPeriods.status, month: s.stockLedgerPeriods.openingCountMonth })

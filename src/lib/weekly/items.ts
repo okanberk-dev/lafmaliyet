@@ -11,7 +11,8 @@ import type { TillRow } from "@/lib/cash-month";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { listTitle, lowerFirst, type ChecklistLite } from "@/lib/checklists";
 import { MONTH_NAMES } from "@/lib/constants";
-import { monthLabel, pct, tl } from "@/lib/format";
+import { monthLabel, pct, tl, type ParaBicimi } from "@/lib/format";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { percentText } from "@/lib/karaoke/occupancy-text";
 import { cellReader, comparePairs, type KiyasBranch } from "@/lib/kiyas";
 import { kasaHal } from "@/lib/asilpos/kasa-adi";
@@ -114,6 +115,8 @@ export function cashItem(i: CashIn): WeeklyItem | null {
 // ---------------------------------------------------------------- Kasa raporları (kasa, fotograf)
 
 export interface KasaIn {
+  /** Kasaların biçimi (PN09): Türk lirası özetinde ana para birimi, yabancı şubenin özetinde şubenin (subeParasi); varsayılanı yok */
+  para: ParaBicimi;
   week: WeekInfo;
   /**
    * Son beş haftanın raporları (geçen hafta ve önceki dört): Z toplamı, günün cirosu (ödenmez / ikram hariç;
@@ -154,7 +157,13 @@ function byDay(rs: readonly { date: string; cashDiff: number }[]): { date: strin
  * "N gün" gündür, rapor değil: iki şubenin aynı günkü eksiği tek gün (tutarı ikisinin toplamı); önceden Tuzla ve
  * Marina'nın 20 Ekim'deki eksikleri "2 gün eksik" diye yazılıyordu (denetim 21 Kasım #30).
  */
-export function kasaItem(i: KasaIn): WeeklyItem | null {
+/** İşletme geneli (Türk lirası) özetin kasa maddesi: ana para biriminin biçimiyle (bugünkü çağrılar, çıktı aynı) */
+export function kasaItem(i: Omit<KasaIn, "para">): WeeklyItem | null {
+  return kasaItemPara({ ...i, para: ANA_PARA_BICIMI });
+}
+
+/** Kasa maddesi, biçim açıkça verilerek (PN09): yabancı para birimli kasanın özeti şubenin biçimiyle (collect.ts) */
+export function kasaItemPara(i: KasaIn): WeeklyItem | null {
   const last = i.reports.filter((r) => inLastWeek(i.week, r.date));
   const shortReports = last.filter((r) => r.cashDiff <= -CASH_TOLERANCE);
   const short = byDay(shortReports).sort((a, b) => a.cashDiff - b.cashDiff || a.date.localeCompare(b.date));
@@ -172,15 +181,15 @@ export function kasaItem(i: KasaIn): WeeklyItem | null {
     const only = branches.length === 1 ? `${branches[0].name} · ` : "";
     const worstBranch = shortReports.filter((r) => r.date === worst.date && r.branch).sort((a, b) => a.cashDiff - b.cashDiff)[0]?.branch;
     const parts = [
-      short.length >= 2 ? `en çok ${longDateTR(worst.date)}: ${tl(-worst.cashDiff)}` : null,
-      branches.length > 1 ? branches.map((b) => `${b.name} ${tl(b.total)}`).join(", ") : null,
-      over.length ? `${over.length} gün fazla: ${tl(sum(over.map((r) => r.cashDiff)))}` : null,
+      short.length >= 2 ? `en çok ${longDateTR(worst.date)}: ${i.para.tl(-worst.cashDiff)}` : null,
+      branches.length > 1 ? branches.map((b) => `${b.name} ${i.para.tl(b.total)}`).join(", ") : null,
+      over.length ? `${over.length} gün fazla: ${i.para.tl(sum(over.map((r) => r.cashDiff)))}` : null,
       ...flags,
     ].filter((p): p is string => p !== null);
     return {
       key: `kasa:eksik:${i.week.id}`,
       source: "kasa",
-      title: short.length === 1 ? `${only}${longDateTR(worst.date)} kasası ${tl(total)} eksik` : `${only}Kasa geçen hafta ${short.length} gün eksik: toplam ${tl(total)}`,
+      title: short.length === 1 ? `${only}${longDateTR(worst.date)} kasası ${i.para.tl(total)} eksik` : `${only}Kasa geçen hafta ${short.length} gün eksik: toplam ${i.para.tl(total)}`,
       detail: parts.length ? upperFirst(parts.join(" · ")) : null,
       tl: total,
       href: `/panel/kasa?ay=${worst.date.slice(0, 7)}${worstBranch ? `&sube=${encodeURIComponent(worstBranch.id)}` : ""}`,
@@ -201,6 +210,8 @@ export function kasaItem(i: KasaIn): WeeklyItem | null {
 
 /** Kasa cirosu satırının girdisi: son beş haftanın kasa satırları ve şubeler */
 export interface SalesLineIn {
+  /** Kasaların biçimi (PN09; KasaIn.para gibi) */
+  para: ParaBicimi;
   week: WeekInfo;
   /**
    * Geçen hafta ve önceki dört haftanın kasa satırları (tillRows: kasa raporu, yoksa AsilPOS gün sonu ya da ModPOS föyü;
@@ -225,7 +236,13 @@ export interface SalesLineIn {
  * sayısıyla; satır yoksa satır yok. Önceden haftaların toplamları şube ayrımı yapmadan karşılaştırılıyordu: iki şubeli
  * hafta tek şubeli dört haftayla kıyaslanıp "önceki 4 haftaya göre %X fazla" deniyordu.
  */
-export function salesLine(i: SalesLineIn): string | null {
+/** İşletme geneli (Türk lirası) özetin kasa cirosu satırı: ana para biriminin biçimiyle (bugünkü çağrılar, çıktı aynı) */
+export function salesLine(i: Omit<SalesLineIn, "para">): string | null {
+  return salesLinePara({ ...i, para: ANA_PARA_BICIMI });
+}
+
+/** Kasa cirosu satırı, biçim açıkça verilerek (PN09; kasaItemPara gibi) */
+export function salesLinePara(i: SalesLineIn): string | null {
   const read = cellReader({ rows: i.rows, branches: i.branches, today: i.week.lastTo, switchDays: i.switchDays });
   const days: string[] = [];
   for (let d = i.week.lastFrom; d <= i.week.lastTo; d = addDays(d, 1)) days.push(d);
@@ -244,7 +261,7 @@ export function salesLine(i: SalesLineIn): string | null {
     }
   }
   if (!known.size) return null;
-  const head = `Geçen hafta kasa cirosu ${tl(Math.round(total * 100) / 100)}`;
+  const head = `Geçen hafta kasa cirosu ${i.para.tl(Math.round(total * 100) / 100)}`;
   const weeks = [1, 2, 3, 4]
     .map((k) => comparePairs(read, i.branches, days.map((d) => [d, addDays(d, -7 * k)] as const)))
     .filter((w) => w.state === "ok" && (w.cur?.days ?? 0) >= WEEKLY_SALES_FULL_DAYS);

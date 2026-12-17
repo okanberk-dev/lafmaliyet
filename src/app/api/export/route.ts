@@ -3,9 +3,13 @@ import type { NextRequest } from "next/server";
 
 import { branchPurchaseNote } from "@/app/panel/tutarlilik/branch-note";
 import { modeOfScope } from "@/lib/branch-view";
-import { ALL_BRANCHES, BRANCH_PARAM, branchScopeLabel, parseBranchScope, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, parseBranchScope, type BranchRow, type BranchScope } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
-import { createModel } from "@/lib/calc/engine";
+import { createModel, fixedMonthly } from "@/lib/calc/engine";
+import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
+import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
+import { subeParasi } from "@/lib/para";
+import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
 import { getCurrentUser } from "@/server/auth/dal";
 import { areaScope, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -16,6 +20,7 @@ import { loadBranchPurchases } from "@/server/data/purchase-lots";
 import { getDb, schema as s } from "@/server/db";
 
 import { buildWorkbook, type ExportExtras } from "./workbook";
+import { buildYabanciWorkbook } from "./yabanci-kitap";
 
 /**
  * Dışa aktar: panelin bütün sayfaları tek .xlsx çalışma kitabında (yalnızca yönetici).
@@ -37,13 +42,102 @@ export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get(BRANCH_PARAM);
   const branches = raw ? await listBranches() : [];
   const scope = raw ? parseBranchScope(raw, branches) : ALL_BRANCHES;
-  // Para birimi Türk lirası olmayan şubenin dosyası henüz yok (P6; src/lib/cikti-para.ts): 409 ve düz metin açıklama (uçun
-  // öteki hatası da düz metin). Paneldeki `download` bağlantısında tarayıcı bu metni göstermez: bağlantıyı çizen ekran aynı
-  // kapıyı sorar, bağlantı yerine metni çizer (KapaliDosya). "Tümü" dosyası ana para birimindeki şubelerin (P4: ortak
-  // yükleyiciler paraBranchWhere ile okur)
+  // Kapı (P6; src/lib/cikti-para.ts): kapalıysa 409 ve düz metin açıklama (uçun öteki hatası da düz metin). Paneldeki
+  // `download` bağlantısında tarayıcı bu metni göstermez: bağlantıyı çizen ekran aynı kapıyı sorar, bağlantı yerine metni
+  // çizer (KapaliDosya). PN10'dan beri dosya yabancı para birimli şubede açık (kayıt hazır); kapı yine tek denetim yeri.
+  // "Tümü" dosyası ana para birimindeki şubelerin (P4: ortak yükleyiciler paraBranchWhere ile okur)
   const kapali = yabanciKapsamKapali("dosya:/api/export", scope, branches);
   if (kapali) return new Response(kapali, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  // Para birimi ana para birimi olmayan şube (PN10): ayrı kitap, yalnız o şubede hazır ekranların rakamları, şubenin para
+  // biriminde. Türkiye'nin kitabı (exportWorkbook) bu yoldan geçmez
+  const sube = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === scope);
+  if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches));
   return withBranchScope(scope, () => exportWorkbook(request, scope));
+}
+
+const PERIOD_LABEL = new Map(FIXED_PERIODS.map((p) => [p.key, p.label]));
+const SECTION_LABEL = new Map(FIXED_SECTIONS.map((s) => [s.key, s.label]));
+const PAYMENT_LABEL: Record<string, string> = { nakit: "Nakit", kart: "Kart", havale: "Havale / EFT", diger: "Diğer" };
+
+/**
+ * Yabancı para birimli şubenin dosyası (PN10; ./yabanci-kitap.ts): ekranların okuduğu yoldan (veri kümesi şubenin kendi
+ * kayıtlarıyla: dataset.ts, sharedCostsHidden). Özet ve Gelir-Gider ay_ozeti'nin yabancı karşılığından (PN08: Genel bakış
+ * ve Gelir-gider'in rakamları), Satış, Sabit Giderler ve Aylık Harcamalar ekranlarının satırlarından. Para dönüşümü yok
+ */
+async function yabanciExport(request: NextRequest, sube: BranchRow, branches: BranchRow[]): Promise<Response> {
+  try {
+    const para = subeParasi(sube);
+    // Tanınmayan para birimi: tutarlar "—" olurdu; dosya kurulmaz
+    if (!para.bilinen) {
+      return new Response(`${sube.name} şubesinin para birimi (${sube.currency ?? "bilinmeyen"}) tanınmıyor; dışa aktarım dosyası hazırlanamadı.`, {
+        status: 409,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
+    const [model, investments] = await Promise.all([loadModel(), loadInvestments(sube.id)]);
+    const month = resolveMonth(request.nextUrl.searchParams.get("ay") ?? undefined, model);
+    const yer = subeYeri(sube.id, branches);
+    const brut = brutMarjEkranda(sube.id, branches);
+    const oran = model.ds.yabanciKdv?.oran ?? null;
+    const st = model.settings;
+    const kategori = new Map((model.ds.expenseCategories ?? []).map((c) => [c.id, c.name]));
+    const wb = buildYabanciWorkbook({
+      sube: sube.name,
+      para,
+      ay: month,
+      ozet: yabanciAySummary(model, month, { base: "" }, para, yer, brut),
+      yil: yabanciYilSummary(model, Number(month.slice(0, 4)), { base: "" }, para, yer, brut),
+      satis: {
+        satirlar: model.monthSales(month).lines.map((l) => ({ ad: l.line.posName, adet: l.line.qty, ciro: l.line.revenue, not: l.line.note ?? null, asilposGun: l.line.asilpos?.days ?? null })),
+        komisyon: yabanciKartKomisyonu(model, month),
+        not: kdvHaricNotu("satislar", yer, para.birim, oran, false, brut && "ekranda"),
+      },
+      sabit: {
+        kalemler: model.fixedOwnInMonth(month).map((f) => ({
+          ad: f.name,
+          bolum: SECTION_LABEL.get(f.section) ?? f.section,
+          donem: PERIOD_LABEL.get(f.period) ?? f.period,
+          tutar: f.amount,
+          aylik: fixedMonthly(f, st),
+          baslangic: f.startMonth ?? null,
+          bitis: f.endMonth ?? null,
+          not: f.note ?? null,
+        })),
+        // Yalnız şubenin yatırımları: işletme geneli yatırım Türk lirasıyla (yükleyici zaten şubeninkileri getirir; ikinci bekçi)
+        yatirimlar: investments.filter((i) => i.branchId === sube.id).map((i) => ({ ad: i.name, tutar: i.amount, tarih: i.date, not: i.note })),
+        not: yabanciKayitNotu("giderler", yer, para.birim),
+      },
+      harcamalar: {
+        satirlar: (model.ds.expenseEntries ?? [])
+          .filter((e) => e.date.slice(0, 7) === month && e.branchId === sube.id)
+          .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+          .map((e) => ({
+            tarih: e.date,
+            kategori: kategori.get(e.categoryId) ?? "",
+            aciklama: e.description,
+            odeme: e.paymentMethod ? (PAYMENT_LABEL[e.paymentMethod] ?? e.paymentMethod) : null,
+            tutar: e.amount,
+            not: e.note,
+          })),
+        not: yabanciKayitNotu("harcamalar", yer, para.birim),
+      },
+      now: new Date(),
+    });
+    const buffer = await wb.xlsx.writeBuffer();
+    return new Response(buffer as ArrayBuffer, {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="laffogato-${month}-${sube.id}.xlsx"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch (e) {
+    console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
+    return new Response("Dışa aktarım dosyası (.xlsx) hazırlanamadı. Sayfayı yenileyip tekrar deneyin; sorun sürerse hata kaydına bakın.", {
+      status: 500,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
 }
 
 async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise<Response> {

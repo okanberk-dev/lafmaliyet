@@ -31,6 +31,8 @@ import { addDays } from "@/lib/reminders";
 import { daysLeftText, stockQty, STOCK_ESTIMATE_PATH, type StockEstimateLine, type StockEstimate } from "@/lib/stock-estimate";
 import { clockOf, DAY_NAMES, shiftMinutes, shiftTimes, weekStart, type ShiftCell } from "@/lib/vardiya";
 import { subeParasi } from "@/lib/para";
+import { ulkeOf } from "@/lib/sube-tipi";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 
 import type { AssistantTool, ToolContext } from "./tool-adapter";
 
@@ -256,6 +258,18 @@ export function diffWord(d: number | null, para: ParaBicimi): string {
 /** Kaynak metnindeki para birimi: Türk lirasında bugünkü gibi "TL", öbüründe kod ("KES") */
 // para-ağacı: Türk lirasında kaynak metni bugünkü gibi "TL" yazar; öbür para biriminde kod
 const tutarBirimi = (para: ParaBicimi) => (para.kod === "TRY" ? "TL" : para.kod || "bilinmiyor");
+/** Kaynak metninin para birimi eki (PN08): Türk lirasında boş (metin bugünkü gibi), öbür para biriminde " Tutarlar KES." */
+const tutarlarEki = (para: ParaBicimi) => (para.kod === "TRY" ? "" : ` Tutarlar ${tutarBirimi(para)}.`);
+
+/** Kasa yabancı para birimli şubenin mi (PN08): şubenin para biriminden (`yabanciParada`); "Tümü" ve şubesiz okuma değil */
+const yabanciKasaMi = (b: BranchRow | null | undefined): b is BranchRow => !!b && yabanciParada(subeParasi(b).birim);
+
+/**
+ * Yabancı para birimli kasanın satırları paneldeki ürünlere bağlanmaz (P7, P12): Ayarlar › AsilPOS kartının o kasa için
+ * eşleşmeyen adlar listesi ve Bağla yerine yazdığı tek satır (src/app/panel/ayarlar/asilpos-card.tsx; ülkenin adı tablodan,
+ * şubenin profilinden). Asistan o şubede adları listelemez, satırı "bağlı değil" saymaz, bağlamayı önermez (PN08)
+ */
+const yabanciUrunBagi = (b: Pick<BranchRow, "country">) => `Bu şubenin satırları ürüne bağlanmaz (${ulkeOf(b.country).ad.tr} kataloğu ayrı).`;
 
 const Z_FIELD: Record<PosPayment["zField"], string> = { cash: "nakit", card: "kart", meal_card: "yemek kartı", online: "online", other: "diğer" };
 
@@ -471,6 +485,8 @@ export function gunlukSatislar(deps: ReadToolDeps): AssistantTool<typeof gunlukS
         };
       }
       const branch = lafBranches[0];
+      // Yabancı para birimli kasa (PN08): satırları ürüne bağlanmaz; satır satır "bağlı değil" ve ad listesi yerine kartın tek satırı
+      const yabanci = yabanciKasaMi(branch);
       const sw = switchDayFor(switchDays, branch.id)!;
       if (from < sw) uyarilar.push(`AsilPOS'a geçiş günü ${sw}: ondan önceki günler sayılmadı (deneme ya da eski kasa günleri).`);
       const all = (await deps.dailySales(from < sw ? sw : from, to, branch.id)).filter((r) => isAsilposDay(r.date, sw));
@@ -520,12 +536,16 @@ export function gunlukSatislar(deps: ReadToolDeps): AssistantTool<typeof gunlukS
         sube: branch.name,
         satisliGun: days.length,
         toplam: { ...sum(products), indirim: r2(discount), hizmetCirosu: sum(service).ciro },
-        enCokSatanlar: ranked.slice(0, args.limit).map((x) => ({ urun: cleanName(x.name, 60), adet: r2(x.qty), ciro: r2(x.revenue), ...(x.matched ? {} : { urune: "bağlı değil" }) })),
+        enCokSatanlar: ranked.slice(0, args.limit).map((x) => ({ urun: cleanName(x.name, 60), adet: r2(x.qty), ciro: r2(x.revenue), ...(x.matched || yabanci ? {} : { urune: "bağlı değil" }) })),
         gunler: perDay,
         ...(weekdays ? { haftaGunleri: weekdays } : {}),
         ...(urun ? { urun } : {}),
-        eslesmeyenAdlar: { sayi: unmatched.length, ilkler: unmatched.slice(0, 5).map((x) => cleanName(x.name, 60)) },
-        kaynak: "AsilPOS'un gün sonunda gönderdiği satış listesi (pos_daily_sales). Adet ve ciro KDV dahil, indirimden sonra; hizmet (karaoke) satırları ürünlere katılmaz.",
+        ...(yabanci
+          ? unmatched.length
+            ? { urunBaglantisi: yabanciUrunBagi(branch) }
+            : {}
+          : { eslesmeyenAdlar: { sayi: unmatched.length, ilkler: unmatched.slice(0, 5).map((x) => cleanName(x.name, 60)) } }),
+        kaynak: `AsilPOS'un gün sonunda gönderdiği satış listesi (pos_daily_sales). Adet ve ciro KDV dahil, indirimden sonra; hizmet (karaoke) satırları ürünlere katılmaz.${tutarlarEki(subeParasi(branch))}`,
         panelAdresi: "/panel/satislar",
         ...(uyarilar.length ? { uyarilar } : {}),
       };
@@ -561,6 +581,8 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
       const s = asilposCardSummary(card);
       // "Tümü"nün AsilPOS'u ana para birimindeki kasanınki (P6): yabancı para birimli şubenin adı Türk lirası kartına yazılmaz
       const read = chosen ?? sortBranches(rows.filter((b) => b.active && b.posSource === "asilpos" && anaParaSubesi(b)))[0];
+      // Yabancı para birimli kasa (PN08): satırları ürüne bağlanmaz; eşleşmeyen adlar yerine kartın tek satırı (yalnız adı varken, kart gibi)
+      const yabanciKasa = yabanciKasaMi(read) ? read : null;
       const unverified = card.state.unverified && isUnverifiedAfterOk(card.state) ? unverifiedText(card.state.unverified) : null;
       return {
         ...(read ? { sube: read.name } : {}),
@@ -582,11 +604,17 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
         sonRet: s.undated ? { metin: clip(rejectionText(s.undated.rejection, card.today), 300), guncel: s.undated.fresh } : null,
         imzasizIstek: unverified,
         sonGunler: card.days.slice(0, 7).map((d) => ({ gun: d.date, zNo: d.zNo, zToplam: r2(d.zTotal), fis: d.receipts, satirSayisi: d.lines, sayiliyor: d.counted })),
-        eslesmeyenAdlar: { sayi: card.unmatchedCount, ilkler: card.unmatched.slice(0, 10).map((u) => ({ ad: cleanName(u.posName, 60), adet: r2(u.qty), gun: u.days })) },
-        ikramdaEslesmeyenAdlar: { sayi: card.unmatchedIkramCount, ilkler: card.unmatchedIkram.slice(0, 5).map((u) => ({ ad: cleanName(u.posName, 60), adet: r2(u.qty) })) },
+        ...(yabanciKasa
+          ? card.unmatchedCount || card.unmatchedIkramCount
+            ? { urunBaglantisi: yabanciUrunBagi(yabanciKasa) }
+            : {}
+          : {
+              eslesmeyenAdlar: { sayi: card.unmatchedCount, ilkler: card.unmatched.slice(0, 10).map((u) => ({ ad: cleanName(u.posName, 60), adet: r2(u.qty), gun: u.days })) },
+              ikramdaEslesmeyenAdlar: { sayi: card.unmatchedIkramCount, ilkler: card.unmatchedIkram.slice(0, 5).map((u) => ({ ad: cleanName(u.posName, 60), adet: r2(u.qty) })) },
+            }),
         asilposNedir: "AsilPOS kafedeki kasa programıdır: ürün ve fiyatı siteden alır, gün sonunu (Z, ödemeler, ikram, satış listesi) panele iter; maliyet panelde hesaplanır.",
         onarim: ASILPOS_RESEND_HINT,
-        kaynak: "Ayarlar › AsilPOS kartının verisi (anahtar ve gövde gösterilmez).",
+        kaynak: `Ayarlar › AsilPOS kartının verisi (anahtar ve gövde gösterilmez).${tutarlarEki(subeParasi(read ?? null))}`,
         panelAdresi: "/panel/ayarlar#asilpos",
       };
     },

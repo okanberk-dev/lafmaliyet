@@ -3,7 +3,7 @@
 // 777.777 KES verisiyle: ay satırı, satış satırı, kasa raporları, gider) para birimi KES olan bir kafe şubesi (Mombasa)
 // eklenir:
 // - sayfalar: Nairobi seçiliyken üç ekranın kapısı açık, sunucu çizimi tutarı şilinle yazar ("777.777 KES"), "₺" ya da
-//   " TL" yazmaz; Türkiye'ye özgü kartlar (brüt ve net kâr, ay sonu tahmini, maliyet hedefi, ödemeler, nakit planı,
+//   " TL" yazmaz; Türkiye'ye özgü kartlar (reçeteyle brüt ve net kâr, ay sonu tahmini, maliyet hedefi, ödemeler, nakit planı,
 //   eşleştirme, Türkiye'nin gider bölümleri) çizilmez. KDV hariç ciro ve kayıtlı giderlerle kâr P11'den beri yabancı
 //   şubenin kendi kartı ve satırıdır (sayıları tests/yabanci-kdv-db.test.ts sınar); not neyin dahil olmadığını söyler.
 //   Tuzla seçiliyken aynı sayfalar Türkiye görünümünü çizer (kartlar yerinde; Tuzla, Marina ve "Tümü"nün verisi bayt bayt
@@ -90,8 +90,12 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     assert.match(yazi, /Kâr \/ zarar \(kayıtlı giderlerle\)/);
     assert.match(yazi, KES_IZ, "ayın POS cirosu şilinle");
     assert.doesNotMatch(yazi, /₺|\bTL\b/, "Türk lirası işareti yok");
-    // Türk KDV'si, bordro, Türk lirası reçeteler ve işletme geneli kayıtlarla kurulan kartlar
-    for (const kart of ["Brüt kâr", "Net kâr / zarar", "Ay sonu tahmini kâr/zarar", "Maliyet hedefi", "Yaklaşan ödemeler", "Para nereye gitti", "Reçeteye göre mi, faturaya göre mi?", "En büyük aylık gider kalemleri"]) {
+    // Türk KDV'si, bordro, Türk lirası reçeteler ve işletme geneli kayıtlarla kurulan kartlar. Türkiye'nin "Brüt kâr" kartı
+    // (reçeteyle) yok; mağazanın alış fiyatıyla brüt marjı (PN12) kendi adıyla ayrı karttır (sayıları
+    // tests/yabanci-brut-marj-db.test.ts sınar)
+    assert.doesNotMatch(yazi, /Brüt kâr(?! \(alış fiyatıyla\))/, "Türkiye'nin brüt kâr kartı çizilmez");
+    assert.match(yazi, /Brüt kâr \(alış fiyatıyla\)/, "mağazanın brüt marj kartı");
+    for (const kart of ["Net kâr / zarar", "Ay sonu tahmini kâr/zarar", "Maliyet hedefi", "Yaklaşan ödemeler", "Para nereye gitti", "Reçeteye göre mi, faturaya göre mi?", "En büyük aylık gider kalemleri"]) {
       assert.ok(!yazi.includes(kart), `${kart} çizilmez`);
     }
     // Ödemeler, Vergi, Nakit planı ve "para" sınıfındaki ekranlara bağlantı yok (Kasa ve Satışlar hazır)

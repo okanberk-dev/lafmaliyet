@@ -1,0 +1,88 @@
+/**
+ * Sabah ve haftalık özetin yabancı para birimli şubedeki hâli (PN09; docs/PARA-BICIMI.md › PN09, docs/BILDIRIMLER.md ›
+ * Başka para birimli şubenin alıcısı, docs/HAFTALIK-OZET.md). Saf: veritabanına ve Next'e bağlı değil.
+ *
+ * Türk lirası özetleri ("Tümü", Tuzla ve Marina'ya bağlı alıcılar) bugünkü gibi kurulur ve yalnız ana para birimindeki
+ * şubeleri toplar (P4, toplamaSubeleri). Para birimi Türk lirası olmayan her açık kasa (yabanciKasalar) için özet AYRI
+ * kurulur: o şubenin kapsamıyla okunur, tutarları şubenin biçimiyle yazılır (subeParasi), Türk lirası toplamına girmez.
+ * Para dönüşümü yok; ülke ya da para birimi sabiti yok (şubenin para birimi ve tipi okunur).
+ *
+ * Kural (ekran kaydından): özetin bir bölümü yabancı şubenin özetinde yalnız bağlandığı ekran o şubenin para biriminde
+ * açıksa yer alır (`ozetBolumuAcik`, src/lib/ekran-para.ts ekranParadaAcik). "para" sınıfındaki ya da işletme geneli
+ * ekranın bölümü (Ödemeler, Faturalar, Hammaddeler, Ürünler, Ayarlar, Komisyon, Onaylar, Nakit planı …) gösterilmez.
+ * Ekran "hazir"a geçince bölüm açılır; işletme geneli ekranın (Ödemeler, Faturalar) bölümü "hazir" olsa da açılmaz
+ * (ekranParadaAcik işletme geneli ekranı yabancı şubede kapalı sayar), ayrı karar ister.
+ */
+
+import type { BranchRow } from "./branches";
+import { ekranParadaAcik } from "./ekran-para";
+import { HOLDS_HREF } from "./price-hold";
+import type { SubeTipi } from "./sube-tipi";
+import type { WeeklySource } from "./weekly/core";
+
+/** Özeti kurulan yabancı şube: kimlik, ad, para birimi ve tip (mağazanın sınıfı için) */
+export type OzetSubesi = Pick<BranchRow, "id" | "name" | "currency"> & SubeTipi;
+
+/** Özetin bağlandığı ekran şubenin para biriminde açık mı (ana para birimli şubede her bölüm açık) */
+export function ozetBolumuAcik(ekran: string, sube: Pick<BranchRow, "currency"> & SubeTipi): boolean {
+  return ekranParadaAcik(ekran, sube.currency, sube);
+}
+
+/** Sabah özetinin şablondaki bölümlerinin ekranları (ek kutuların ekranı kaynağında: digest-extras.ts `ekran`) */
+export const SABAH_OZETI_EKRANLARI = {
+  /** Ödemeler (hatırlatıcılar, faturalar, faturasız borçlar): işletme geneli */
+  odemeler: "/panel/hatirlaticilar",
+  /** Paraşüt'ten gelen faturalar, kontrol bekleyenler, kasadan faturalı alımlar */
+  faturalar: "/panel/faturalar",
+  fiyatOnayi: HOLDS_HREF,
+  zam: "/panel/urunler",
+  /** Günlük işlerin sorunları (Ayarlar › Günlük işler) */
+  sistem: "/panel/ayarlar",
+} as const;
+
+/**
+ * Yabancı para birimli kasaların sabah özeti alıcı grupları: adresin şubeleri o kasayı içeriyorsa adres o şubenin ayrı
+ * e-postasını alır (açıkça bağlanmış adres; "bütün şubeler" adresi Türk lirası şubelerinin e-postasını alır, P4). Tuzla'ya
+ * da bağlı adres Tuzla'nın e-postasını ayrıca alır (Türk lirası grupları değişmez). Sıra kasaların sırası; adresi
+ * olmayan kasa grup kurmaz
+ */
+export function yabanciOzetGruplari<T extends { id: string }>(rows: readonly { email: string; branchIds: readonly string[] }[], foreignTills: readonly T[]): { sube: T; emails: string[] }[] {
+  return foreignTills
+    .map((sube) => ({ sube, emails: rows.filter((r) => r.branchIds.includes(sube.id)).map((r) => r.email) }))
+    .filter((g) => g.emails.length > 0);
+}
+
+/** Yabancı şubenin sabah özetinde kartın üstündeki kapsam notu (Türk lirası şubesinin `branchDigestNote`'u yerine) */
+export function yabanciOzetNotu(sube: Pick<BranchRow, "name" | "currency">): string {
+  return `Yalnız ${sube.name}, şubenin parasıyla (${sube.currency ?? "bilinmeyen para birimi"}). Türk lirası kayıtlar (ödemeler, faturalar, zam, komisyon) Türk lirası şubelerinin e-postasında.`;
+}
+
+/**
+ * Haftalık özetin kaynaklarının ekranı; null: yabancı şubede hiç okunmaz. Ay sonu tahmini Genel bakış'ta ama yabancı
+ * şubede kapalı (Türkiye bordrosu ve mal maliyeti; K-12b); zayi maddesinin tutarı Türk lirası reçete maliyeti (Zayi &
+ * ikram yabancı şubede maliyeti çizmez, P10b)
+ */
+export const HAFTALIK_KAYNAK_EKRANI: Readonly<Record<WeeklySource, string | null>> = {
+  zam: "/panel/urunler",
+  nakit: "/panel/hatirlaticilar/nakit",
+  "ay-sonu": null,
+  kasa: "/panel/kasa",
+  komisyon: "/panel/komisyonlar",
+  "kasa-fiyat": "/panel/kasa/fiyatlar",
+  zayi: null,
+  stok: "/panel/tutarlilik",
+  karaoke: "/panel/karaoke/doluluk",
+  kontrol: "/panel/kontrol/gecmis",
+};
+
+/** Haftalık özetin kaynağı bu şubenin özetinde okunur mu (`ozetBolumuAcik` ile; ekranı olmayan kaynak okunmaz) */
+export function haftalikKaynakAcik(source: WeeklySource, sube: Pick<BranchRow, "currency"> & SubeTipi): boolean {
+  const ekran = HAFTALIK_KAYNAK_EKRANI[source];
+  return ekran !== null && ozetBolumuAcik(ekran, sube);
+}
+
+/** Yabancı şubenin haftalık özetinin geçmişi ayrı tutulur (Türk lirası özetinin geçmişi ve sınırı değişmez) */
+export const haftalikGecmisAnahtari = (anahtar: string, subeId: string) => `${anahtar}:${subeId}`;
+
+/** Yabancı şubenin haftalık özet kaydı ("haftalik-sube:2026-W48:nairobi"); Türk lirası özetininki bugünkü gibi */
+export const haftalikKayitAnahtari = (onek: string, weekId: string, subeId: string) => `${onek}${weekId}:${subeId}`;
