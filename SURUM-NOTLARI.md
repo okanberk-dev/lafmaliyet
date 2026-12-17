@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.94.8 (17 Aralık 2026)
+
+- Mağaza kasasının Kasa raporundaki "Önceki gün iadeleri" kartı artık iadenin Gelir-gider'de yalnız cirosu kasadan gelen ayda düşüldüğünü söylüyor; ay cirosu elle yazıldıysa düşülmediğini de belirtiyor. Kafe şubelerinde hiçbir şey değişmedi.
+
 ## 0.94.7 (17 Aralık 2026)
 
 - Kenya mağazasında Kasa raporundaki "AsilPOS'tan doldur" mobil parayı (M-Pesa) da dolduruyor; fotoğraf okuması (Z, yazarkasa, fiş) ve sesli asistan şubenin para birimini kullanıyor. Türkiye şubelerinde hiçbir şey değişmedi.

@@ -2,13 +2,14 @@ import { Undo2 } from "lucide-react";
 
 import { Card, CardHeader } from "@/components/ui/card";
 import type { PosIadeler } from "@/lib/asilpos/day";
-import { IADE_DOCS_SHOWN, iadeDocsMore, iadeDocView, iadeSummaryRows, iadeVar } from "@/lib/asilpos/iadeler";
+import { IADE_DOCS_SHOWN, IADE_KARTI_ACIKLAMASI, iadeDocsMore, iadeDocView, iadeSummaryRows, iadeVar } from "@/lib/asilpos/iadeler";
 import type { ParaBicimi } from "@/lib/format";
 
 /**
  * Kasa raporu ekranında AsilPOS gününün önceki gün iadeleri (KP-17a, mağaza kasası; src/lib/asilpos/iadeler.ts): belge
  * sayısı ve toplamı, ödeme yolu başına, KDV, net ciro (satış − iade) ve belge belge (no, asıl fişin günü ve Z no'su, tutar,
- * neden, süre dışı, satırlar). Ciroya girmez; nakdi "Gün içinde çıkan"dadır. İade yoksa (kafe) kart yok. Sunucu bileşeni.
+ * neden, süre dışı, satırlar). Günün Z'sine girmez; Gelir-gider'de yalnız cirosu kasadan gelen ayda düşülür (açıklama
+ * `IADE_KARTI_ACIKLAMASI`); nakdi "Gün içinde çıkan"dadır. İade yoksa (kafe) kart yok. Sunucu bileşeni.
  */
 export function IadeCard({ iadeler, zTotal, para }: { iadeler: PosIadeler | null | undefined; zTotal: number; para: ParaBicimi }) {
   if (!iadeVar(iadeler)) return null;
@@ -16,7 +17,7 @@ export function IadeCard({ iadeler, zTotal, para }: { iadeler: PosIadeler | null
   const more = iadeDocsMore(iadeler);
   return (
     <Card>
-      <CardHeader icon={<Undo2 />} title="Önceki gün iadeleri" description="Önceki günlerin fişinden yapılan iadeler; günün Z'sine girmez, Gelir-gider'de bu ayın cirosundan düşülür; nakdi Gün içinde çıkan'da" />
+      <CardHeader icon={<Undo2 />} title="Önceki gün iadeleri" description={IADE_KARTI_ACIKLAMASI} />
       <div className="space-y-3 px-5 pb-5 text-sm">
         <ul className="divide-y divide-line" aria-label="İadelerin özeti">
           {iadeSummaryRows(iadeler, zTotal, para).map(([label, value]) => (
