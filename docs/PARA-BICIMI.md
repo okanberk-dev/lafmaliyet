@@ -175,8 +175,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   `CLOSED_TEXT.foreignCurrency` ile reddedilir, ekran düğmelerini gizler (yönetici günü Kasa raporundan doğrudan
   işaretler). WhatsApp metni yalnız Türkiye tipinde.
   Satır içi istisnalar (`// para-ağacı:`): ModPOS föyü, site satırı, AsilPOS fotoğraf e-postası ve okuma istemi, cari bağı.
-  P12 (0.93.0) AsilPOS gününü ve gün sonu e-postasını açtı (aşağıda "Kasanın günü"); kalan borç: fotoğraf okuma istemi
-  Türk lirası varsayar (Kenya'da fotoğraf istenmez), Onaylar ve haftalık özetin kasa geçmişi Türk lirası.
+  P12 (0.93.0) AsilPOS gününü ve gün sonu e-postasını açtı (aşağıda "Kasanın günü"); kalan borç: Onaylar ve haftalık
+  özetin kasa geçmişi Türk lirası. Fotoğraf okuma istemi şubenin para biriminden (aşağıda "Yabancı şubenin artıkları").
 - **Bugün (P8, 0.86.0):** kafede `hazir`, mağazada parasız kalır. Sayfa `seciliPara()` ile `dayTasks(facts, para)` verir;
   şubelerin günü `seciliPara(await areaScope("karsilastirma"))` ile (verinin okunduğu kapsam), içgörüler şube başına
   `subeParasi(şube)` ile. İşletme geneli Türk lirası kayıtların satırları (ödeme, fatura, fiyat onayı, zam) biçimi açıkça
@@ -192,7 +192,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   (`modelNotifications` yabancı şubede modeli okumaz). Asistanın `bugun_ozeti`'si Bugün'ün aynısı (`seciliPara()`,
   `acikIsler`, `bugunKartlari`), `bekleyen_isler` zilin aynısı, `gun_sonu` satır başına şubenin biçimiyle (`diffWord`,
   `pavoView`; kaynak metni Türk lirasında "TL", öbüründe kod). Sesli asistan okunuşu hedef şubenin biçimiyle
-  (`sesParasi`; "Tümü" ana para birimi): "5.260 Kenya şilini". Gün sonu e-postaları (`DayEndMail.para`, personelin,
+  (`sesParasi`; "Tümü" ana para birimi): "5.260 Kenya şilini" (ad para birimi tablosundan; aşağıda "Yabancı şubenin
+  artıkları"). Gün sonu e-postaları (`DayEndMail.para`, personelin,
   Pavo ve fotoğraf e-postası) günün şubesinin biçimiyle (`loadStoredDay` şubenin para birimini okur). `cikti-para`'da
   `eposta:gun-sonu` ve üç araç `hazir`; tarama kök işlevden (`hazirEkranBulgulari(dosya, { kokAd })`). P12 (0.93.0) bu
   borcu kapattı: yabancı şubenin AsilPOS günü kabul edilir, otomatik raporun notu (`autoValuesOf`) ve düzeltmenin işlem
@@ -431,13 +432,32 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     seçiciye bağlı her çıktısı (`kapsamdaCalistir`), Kasa raporu, Satışlar, Genel bakış ve Gelir-gider ekranları, kasa
     raporunun notu, eksikler, işlem geçmişi ve gün sonu e-postası "₺" ya da " TL" yazmaz. Genellik bekçisi: günü kabul
     edilen, ana para birimi olmayan her para biriminin fikstürü olmalı.
-  - **Bilerek kalanlar:** fotoğraf okuma istemi Türk lirası varsayar (yabancı şubede fotoğraf istenmez); Onaylar "para";
-    haftalık özetin kasa geçmişi, ana sayfa görevleri, kıyas kartı ve yönetici raporu Türk lirası; zam bildirimi; sesli
-    asistan yalnız "Kenya şilini"; kasa farkı toleransı (1 ana birim, sözleşmede "1 TL"); ay sonu tahmini, kâr hedefi,
-    başabaş (kart komisyonu PN06'da geldi); asistanın "Tümü"deki AsilPOS kartı ilk kasayı okur; ÖKC'siz şubede yazarkasadan geçmeyen satışın
+  - **Bilerek kalanlar:** Onaylar "para"; haftalık özetin kasa geçmişi, ana sayfa görevleri, kıyas kartı ve yönetici
+    raporu Türk lirası; zam bildirimi; kasa farkı toleransı (1 ana birim, sözleşmede "1 TL"); ay sonu tahmini,
+    kâr hedefi, başabaş (kart komisyonu PN06'da geldi); asistanın "Tümü"deki AsilPOS kartı ilk kasayı okur; ÖKC'siz şubede yazarkasadan geçmeyen satışın
     anlamı ve gün ayrıntısının "Yazarkasa ve KDV" başlığı; perakende kataloğuna bağlama. Taramanın izin listesi (gerekçeli,
     kullanılmayan girdi testi düşürür): motorun personel hücresinin notu ve Bugün'ün kasadan faturalı alım özeti; ikisi de
     ham sunucu verisi, yabancı şubenin ekranına ve yanıtına ulaşmaz.
+  - **Yabancı şubenin artıkları (P12'den sonra):** (1) Fotoğraf okumasının sistem istemi `systemFor(para)`
+    (`src/lib/photo-read/prompts.ts`): sayı kuralının para işareti cümlesi kasanın (fişte seçili fiziksel şubenin) para
+    biriminden, fişte basılı işaretler tablosu `FISTEKI_PARA_ISARETLERI` (her para biriminin satırı tür kaydıyla
+    zorunlu); okumanın denetim metinleri (`normalizeZ`, `normalizeOkc`, fişte `normalizeReceipt`) aynı şubenin biçimiyle
+    (`subeParasi`). Ana para biriminde `SYSTEM`'in kendisi (SHA-256 testle sabit). Şube kütüğü yalnız gereken yerde okunur
+    (`fotografParasi`, `src/server/photo-read/read.ts`): kasa fotoğrafında kasanın satırı (önceki Z'nin şubesi de; sorgu
+    sayısı değişmedi), fişte kişinin şubesi (`kayitParasi`) ya da seçili şube (`seciliPara`), kütük isteğin belleğinden.
+    Kalanlar: sayı biçimi kuralı (binlik ".", ondalık ",") Türkiye fişinindir; fişin "alışılmadık büyük tutar" eşiği
+    (`LARGE_RECEIPT`, 20.000) ve "KDV toplamın %20'sinden fazla" denetimi Türkiye'nindir (yabancı şubede eşik para biriminden
+    bağımsız aynı sayı); sohbete eklenen fişin okunuşu (`src/server/assistant-ops/receipt.ts`) işletme genelinde, ana para
+    biriminde.
+    (2) Sesli okunuş (`paraOkunur`) ana para birimi dışındaki tanınan para biriminde işaretin yerine adını
+    `PARA_BIRIMI_GRUP_ADI`'ndan (`paraBirimiAdi`) okur; kodda para birimi sabiti yok. (3) "120 ₺ fazla / 30 ₺ az" yardımcısı
+    tek: `moreLess` (`src/lib/okc-z.ts`; kasa raporunun kart satırı da onu kullanır). Gün sonu e-postasının `diffWord`'ü
+    ("120,40 ₺ eksik", kuruşla, "tutuyor") ve asistanın `diffWord`'ü ("eksik 120,4 ₺", 1 birimin altı "tuttu") ayrı kalır:
+    eşikleri ve söz dizimi bilerek farklı, ikisi de testle sabit. (4) "AsilPOS'tan doldur" mobil paralı şubede mobil parayı
+    otomatik raporun kuralıyla (`autoMobileOf`, artık `src/lib/asilpos/prefill.ts`'te; gün sonu ondan alır) doldurur
+    ([KASA-RAPORU.md › Mobil para](KASA-RAPORU.md#mobil-para)). Mobil para alanını çizmeyen form (geç rapor, Onaylar'ın
+    "Düzeltip onayla"sı) onu ne doldurur ne farklı sayar (`cizilenAlanlar`, `src/lib/photo-read/kasa.ts`). Testler
+    `tests/para-artiklari.test.ts`, `tests/asilpos-doldur-mobil-db.test.ts`, `tests/foto-sube-parasi-db.test.ts`.
 - **Yabancı şubenin dört küçük gösterim açığı (PN04).** Kural şubenin profilinden (vergi kodu, para birimi, ülke), Kenya
   sabiti yok; Türkiye şubelerinde ve "Tümü"de çizim değişmez.
   - **Gün ayrıntısında vergi kodu:** ayrıştırıcı `z.vat[].code`'u saklar (`vatLineSchema`; bozuk kod yok sayılır, satır

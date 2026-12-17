@@ -487,7 +487,7 @@ test("fotoğraftan farklı: alarmı yalnız o alana düşen uyarı ya da başka 
 });
 
 test("fiş: toplam (verilen nakit ya da para üstü değil), KDV, özet, kategori; soluk baskı", () => {
-  const r = normalizeReceipt(FIS, ctx());
+  const r = normalizeReceipt(FIS, ctx(), ANA_PARA_BICIMI);
   assert.equal(r.ok, true);
   assert.equal(r.docType, "fis");
   assert.deepEqual(r.values, {
@@ -508,7 +508,7 @@ test("fiş: toplam (verilen nakit ya da para üstü değil), KDV, özet, kategor
 });
 
 test("fiş: yazılı talimat yok sayılır ve söylenir; toplam KDV yoksa satırların toplamı", () => {
-  const r = normalizeReceipt(TALIMAT, ctx({ day: "2026-10-22" }));
+  const r = normalizeReceipt(TALIMAT, ctx({ day: "2026-10-22" }), ANA_PARA_BICIMI);
   assert.equal(r.values.amount, 155);
   assert.equal(r.values.vat, 16.42);
   assert.equal(r.values.categoryId, 1);
@@ -518,53 +518,53 @@ test("fiş: yazılı talimat yok sayılır ve söylenir; toplam KDV yoksa satır
 test("fiş: kartla ödenmiş, fatura, tekrar, tarih, kategori listede değil, tutmayan KDV ve kalemler", () => {
   const card = clone(FIS);
   card.paymentMethod = "card";
-  assert.ok(normalizeReceipt(card, ctx()).checks.some((c) => c.text === "Fiş kartla ödenmiş görünüyor. Para kasadan çıkmadıysa buraya eklemeyin."));
+  assert.ok(normalizeReceipt(card, ctx(), ANA_PARA_BICIMI).checks.some((c) => c.text === "Fiş kartla ödenmiş görünüyor. Para kasadan çıkmadıysa buraya eklemeyin."));
   const archive = clone(FIS);
   archive.documentType = "e_archive_invoice";
-  const a = normalizeReceipt(archive, ctx({ staff: false }));
+  const a = normalizeReceipt(archive, ctx({ staff: false }), ANA_PARA_BICIMI);
   assert.equal(a.docType, "e_arsiv");
   assert.equal(a.toExpensesDefault, false);
   assert.ok(a.checks.some((c) => c.level === "info" && c.text === "Bu bir e-Arşiv fatura. Paraşüt'e de gelecekse Aylık harcamalar'a eklemeyin."));
   // Personele bu bilgi pencerede ayrıca söylenir
-  assert.ok(!normalizeReceipt(archive, ctx()).checks.some((c) => c.level === "info"));
-  const dup = normalizeReceipt(FIS, ctx({ staff: false, recent: [{ date: "2026-10-21", amount: 412.5, store: "Migros", receiptNo: null }] }));
+  assert.ok(!normalizeReceipt(archive, ctx(), ANA_PARA_BICIMI).checks.some((c) => c.level === "info"));
+  const dup = normalizeReceipt(FIS, ctx({ staff: false, recent: [{ date: "2026-10-21", amount: 412.5, store: "Migros", receiptNo: null }] }), ANA_PARA_BICIMI);
   assert.ok(dup.checks.some((c) => plain(c.text) === "Bu fiş zaten eklenmiş olabilir: Migros · 412,50 ₺ · 21.10.2026."));
   // Personele genel metin: eşleşen satır yöneticinin kaydı olabilir (tutar, yer ve gün gitmez; plan §2.7)
-  const staffDup = normalizeReceipt(FIS, ctx({ recent: [{ date: "2026-10-21", amount: 412.5, store: "Migros", receiptNo: null }] }));
+  const staffDup = normalizeReceipt(FIS, ctx({ recent: [{ date: "2026-10-21", amount: 412.5, store: "Migros", receiptNo: null }] }), ANA_PARA_BICIMI);
   assert.ok(staffDup.checks.some((c) => c.text === "Bu fiş zaten eklenmiş olabilir; yönetici bakacak."));
   assert.ok(!staffDup.checks.some((c) => c.text.includes("Migros")));
   // Harcama kaydının açıklaması da mağaza adıyla başlar
-  assert.ok(normalizeReceipt(FIS, ctx({ recent: [{ date: "2026-10-20", amount: 412.5, store: "Migros · süt, buz", receiptNo: null }] })).checks.some((c) => c.text.startsWith("Bu fiş zaten")));
-  assert.ok(!normalizeReceipt(FIS, ctx({ recent: [{ date: "2026-10-21", amount: 400, store: "Migros", receiptNo: null }] })).checks.some((c) => c.text.startsWith("Bu fiş zaten")));
-  const future = normalizeReceipt(FIS, ctx({ day: "2026-10-19" }));
+  assert.ok(normalizeReceipt(FIS, ctx({ recent: [{ date: "2026-10-20", amount: 412.5, store: "Migros · süt, buz", receiptNo: null }] }), ANA_PARA_BICIMI).checks.some((c) => c.text.startsWith("Bu fiş zaten")));
+  assert.ok(!normalizeReceipt(FIS, ctx({ recent: [{ date: "2026-10-21", amount: 400, store: "Migros", receiptNo: null }] }), ANA_PARA_BICIMI).checks.some((c) => c.text.startsWith("Bu fiş zaten")));
+  const future = normalizeReceipt(FIS, ctx({ day: "2026-10-19" }), ANA_PARA_BICIMI);
   assert.ok(future.checks.some((c) => c.text === "Fişin tarihi ileri bir gün (21 Ekim Çarşamba)."));
-  const past = normalizeReceipt(FIS, ctx({ day: "2026-10-30" }));
+  const past = normalizeReceipt(FIS, ctx({ day: "2026-10-30" }), ANA_PARA_BICIMI);
   assert.ok(past.checks.some((c) => c.text === "Fişin tarihi 21 Ekim Çarşamba; 9 gün önce. Doğru fiş mi?"));
   const cat = clone(FIS);
   cat.categoryId = 99;
-  const c = normalizeReceipt(cat, ctx());
+  const c = normalizeReceipt(cat, ctx(), ANA_PARA_BICIMI);
   assert.equal(c.values.categoryId, 1);
   assert.equal(c.confidence.categoryId, "low");
   assert.ok(c.checks.some((x) => x.fields.includes("categoryId") && x.text === "Kategori seçin."));
   const vat = clone(FIS);
   vat.vatTotal = { text: "*25,31", value: 25.31, confidence: "high" };
-  assert.ok(normalizeReceipt(vat, ctx()).checks.some((x) => plain(x.text) === "KDV satırlarının toplamı 15,31 ₺, fişteki toplam KDV 25,31 ₺."));
+  assert.ok(normalizeReceipt(vat, ctx(), ANA_PARA_BICIMI).checks.some((x) => plain(x.text) === "KDV satırlarının toplamı 15,31 ₺, fişteki toplam KDV 25,31 ₺."));
   const items = clone(FIS);
   items.items.pop();
-  assert.ok(normalizeReceipt(items, ctx()).checks.some((x) => plain(x.text) === "Kalemlerin toplamı 486,65 ₺, fiş toplamı 412,50 ₺; toplamı fişle karşılaştırın."));
+  assert.ok(normalizeReceipt(items, ctx(), ANA_PARA_BICIMI).checks.some((x) => plain(x.text) === "Kalemlerin toplamı 486,65 ₺, fiş toplamı 412,50 ₺; toplamı fişle karşılaştırın."));
   const noTotal = clone(FIS);
   noTotal.total = { text: null, value: null, confidence: "low" };
-  assert.ok(normalizeReceipt(noTotal, ctx()).checks.some((x) => x.text === "Toplam okunamadı; tutarı elle yazın."));
+  assert.ok(normalizeReceipt(noTotal, ctx(), ANA_PARA_BICIMI).checks.some((x) => x.text === "Toplam okunamadı; tutarı elle yazın."));
   const big = clone(FIS);
   big.total = { text: "*25.000,00", value: 25000, confidence: "high" };
   big.items = [];
-  assert.ok(normalizeReceipt(big, ctx()).checks.some((x) => plain(x.text) === "Tutar alışılmadık büyük (25.000 ₺); fişle karşılaştırın."));
+  assert.ok(normalizeReceipt(big, ctx(), ANA_PARA_BICIMI).checks.some((x) => plain(x.text) === "Tutar alışılmadık büyük (25.000 ₺); fişle karşılaştırın."));
   const z = clone(FIS);
   z.documentType = "z_report";
-  assert.equal(normalizeReceipt(z, ctx()).error, "Bu bir Z raporu, kasadan ödenen bir fiş değil.");
+  assert.equal(normalizeReceipt(z, ctx(), ANA_PARA_BICIMI).error, "Bu bir Z raporu, kasadan ödenen bir fiş değil.");
   const pos = clone(FIS);
   pos.documentType = "bank_pos_end_of_day";
-  assert.equal(normalizeReceipt(pos, ctx()).error, "Bu bir banka POS fişi, kasadan ödenen bir fiş değil.");
+  assert.equal(normalizeReceipt(pos, ctx(), ANA_PARA_BICIMI).error, "Bu bir banka POS fişi, kasadan ödenen bir fiş değil.");
 });
 
 test("fiş: saklanan okumada satıcının vergi numarası yok (şahıs şirketinde TC kimlik no olabilir)", () => {

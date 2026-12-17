@@ -3,7 +3,7 @@ import { computeCash } from "@/lib/cash-report";
 import type { ParaBicimi } from "@/lib/format";
 import type { CashPrefill, PrefillField, PrefillPlan, ReadCheck, ReadValue } from "@/lib/photo-read/kasa";
 
-import type { PosDayZ, PosIadeler, PosOffDevice, PosOkc } from "./day";
+import type { PosDayZ, PosIadeler, PosOffDevice, PosOkc, PosPayment } from "./day";
 import { kurus, toKurus } from "../money";
 
 /**
@@ -104,10 +104,25 @@ function asilposTill(z: PosDayZ, para: ParaBicimi, iade = 0): { cashOut: number;
 }
 
 /**
- * AsilPOS'un Z özeti → formun alanları (zNo metin: formdaki Z no metindir). `iade`: önceki gün nakit iadesi (iadeNakdi;
- * kafede 0), gün içinde çıkana katılır
+ * Mobil para (P12; docs/KASA-RAPORU.md › Mobil para): AsilPOS'un mobil para ödemelerinin toplamı (`kind: "mobil"`, kasa
+ * onları `zField: other` ile gönderir: Diğer'in içindeki pay). Hiç yoksa 0. Kasa raporunun kuralı (mobileMoneyError:
+ * 0 ≤ mobil ≤ Diğer) aşılırsa değer yok (`value` null: otomatik raporun birleştirmesi kayıtlı değere dokunmaz, "AsilPOS'tan
+ * doldur" alanı doldurmaz) ve not nedenini söyler. Otomatik rapor (src/lib/asilpos/gun-sonu.ts autoValuesOf) ve "AsilPOS'tan
+ * doldur" (asilposPrefill) aynı kuralı buradan alır; yalnız şubede mobil para açıkken çağrılır (mobilParaAcik)
  */
-export function asilposPrefill(z: PosDayZ, para: ParaBicimi, iade = 0): CashPrefill {
+export function autoMobileOf(payments: readonly Pick<PosPayment, "amount" | "kind">[], other: number, para: ParaBicimi): { value: number | null; note: string | null } {
+  const sum = kurus(payments.reduce((a, p) => a + (p.kind === "mobil" ? p.amount : 0), 0));
+  if (sum - other >= 0.005) return { value: null, note: `Mobil para yazılmadı: AsilPOS'taki mobil para ödemeleri (${para.money(sum)}) Diğer'den (${para.money(other)}) büyük.` };
+  return { value: sum, note: null };
+}
+
+/**
+ * AsilPOS'un Z özeti → formun alanları (zNo metin: formdaki Z no metindir). `iade`: önceki gün nakit iadesi (iadeNakdi;
+ * kafede 0), gün içinde çıkana katılır. `mobil`: şubede mobil para açıksa günün ödemeleri (otomatik raporun kuralı,
+ * autoMobileOf: Diğer'i aşarsa alan dolmaz, bandın bilgi satırı nedenini söyler); kapalıysa null, `mobileMoney` anahtarı
+ * hiç olmaz (Türkiye bugünkü gibi)
+ */
+export function asilposPrefill(z: PosDayZ, para: ParaBicimi, iade = 0, mobil: readonly Pick<PosPayment, "amount" | "kind">[] | null = null): CashPrefill {
   const values: Partial<Record<PrefillField, ReadValue>> = {};
   const put = (field: PrefillField, value: number | string | null) => {
     if (value !== null) values[field] = { value, confidence: "high" };
@@ -129,7 +144,10 @@ export function asilposPrefill(z: PosDayZ, para: ParaBicimi, iade = 0): CashPref
   put("countedCash", z.countedCash);
   // AsilPOS'un teslimi sayımdan önce çıktı (gün içinde çıkanda); sayımdan sonra teslim AsilPOS'ta yok
   put("handedOver", 0);
-  return { source: "asilpos", values, checks: till.checks, missing: z.countedCash === null ? ["countedCash"] : [] };
+  const mobile = mobil === null ? null : autoMobileOf(mobil, z.other, para);
+  if (mobile) put("mobileMoney", mobile.value);
+  const checks = mobile?.note ? [...till.checks, { fields: [], level: "info" as const, text: mobile.note }] : till.checks;
+  return { source: "asilpos", values, checks, missing: z.countedCash === null ? ["countedCash"] : [] };
 }
 
 /**
@@ -143,7 +161,8 @@ export function asilposCardExtra(z: PosDayZ, offDevice?: Pick<PosOffDevice, "car
 
 /**
  * Saklanan Z özetinden günün AsilPOS özeti (Kasa raporunun okuyucusu: src/server/data/asilpos-day.ts). `offDevice`
- * gövdenin üst düzey alanıdır (Z'nin değil): ayrı sütundan gelir, yoksa (eski gövde) null
+ * gövdenin üst düzey alanıdır (Z'nin değil): ayrı sütundan gelir, yoksa (eski gövde) null. `mobil`: şubede mobil para
+ * açıksa günün ödemeleri (asilposPrefill), kapalıysa null
  */
 export function asilposDayOf(
   z: PosDayZ,
@@ -152,6 +171,7 @@ export function asilposDayOf(
   offDevice?: PosOffDevice | null,
   okc?: Pick<PosOkc, "voided"> & Partial<Pick<PosOkc, "card">> | null,
   iadeler?: PosIadeler | null,
+  mobil: readonly Pick<PosPayment, "amount" | "kind">[] | null = null,
 ): AsilposDay {
   // Gün sonu tam: cihazda iptal edilen belgenin ödemesi Z'de kalır, yazarkasanın ve Pavo'nun toplamında yoktur
   // (okc.cash = z.cash − offDevice.cash − voided.cash): karşılaştırmalar onu da düşer
@@ -161,7 +181,7 @@ export function asilposDayOf(
   const iade = iadeNakdi(iadeler);
   return {
     receivedAt: typeof receivedAt === "string" ? receivedAt : receivedAt.toISOString(),
-    prefill: asilposPrefill(z, para, iade),
+    prefill: asilposPrefill(z, para, iade, mobil),
     till: { spent: z.cashOut, handed: z.handedOver, ...(iade > 0 ? { iade } : {}) },
     cardExtra: asilposCardExtra(z, offDevice),
     // Cihaz belgelerinin kartı da: raporun yazarkasa kartı ondan geldiyse kart karşılaştırması bahşişi düşmez (okcFromDevice)

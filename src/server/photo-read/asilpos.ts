@@ -9,7 +9,7 @@ import { cheapReadingProblems, runAsilposRead, type AsilposReadResult, type Read
 import { OCR_MODEL } from "@/lib/photo-read/models";
 import { slipWithZTraces, type AsilposOkcDevice } from "@/lib/photo-read/okc";
 import { parsePavoOcr } from "@/lib/photo-read/pavo-ocr";
-import { OKC_SHORT_TASK, OKC_TASK, SYSTEM } from "@/lib/photo-read/prompts";
+import { OKC_SHORT_TASK, OKC_TASK, systemFor } from "@/lib/photo-read/prompts";
 import { KasaOkcRaw, type KasaOkc } from "@/lib/photo-read/schemas";
 import { aiConfigured, extractImage, loadAiSettings, type AiResult } from "@/server/ai/claude";
 import { OKC_EFFORT, OKC_MAX_TOKENS, type AiClient, type AiImageType, type AiTimeouts } from "@/server/ai/run";
@@ -129,7 +129,7 @@ export async function readAsilposDayPhoto(
   const [settings, report, para] = await Promise.all([loadAiSettings(), compareReport(db, day, branchId, device), kayitParasi(branchId)]);
   const { cheap, strong } = settings.photoModels;
   const image = { bytes: input.bytes, mediaType: input.contentType };
-  const base = { feature: "kasa-okc" as const, userId, photoId, image, system: SYSTEM, schema: KasaOkcRaw, maxTokens: OKC_MAX_TOKENS, ...(o.client ? { client: o.client } : {}) };
+  const base = { feature: "kasa-okc" as const, userId, photoId, image, system: systemFor(para), schema: KasaOkcRaw, maxTokens: OKC_MAX_TOKENS, ...(o.client ? { client: o.client } : {}) };
   // Okuyan model: istenen; sunucu tarafı yedek model yanıt verdiyse o (ai_calls.served_model)
   const step = (res: AiResult<KasaOkc>, model: string): ReadStep => (res.ok ? { ok: true, data: res.data, model: res.fallback ? res.servedModel : model } : { ok: false, code: res.code, message: res.message });
   const differs = (raw: KasaOkc) => {

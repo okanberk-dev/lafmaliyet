@@ -113,8 +113,8 @@ test("Fişin sorunları: belge türü, toplam ve güveni, kalemler ve KDV satır
 
 test("Kaynak: eski kasa Z'si, elle girilen raporun yazarkasa Z'si ve fiş ucuz-önce yoldan okunur; modeller Ayarlar'dan", () => {
   const src = readFileSync(new URL("../src/server/photo-read/read.ts", import.meta.url), "utf8");
-  assert.match(src, /twoStep\(\{ task: Z_TASK\(input\.day\), schema: KasaZRaw, problems: zReadProblems \}\)/);
-  assert.match(src, /twoStep\(\{ task: OKC_TASK\(input\.day\), schema: KasaOkcRaw/);
-  assert.match(src, /twoStep\(\{ task: RECEIPT_TASK\(input\.day, categories\), schema: ReceiptRaw, problems: receiptReadProblems/);
-  assert.match(src, /\(await loadAiSettings\(\)\)\.photoModels/);
+  assert.match(src, /twoStep\(\{ system: systemFor\(para\), task: Z_TASK\(input\.day\), schema: KasaZRaw, problems: zReadProblems \}\)/);
+  assert.match(src, /twoStep\(\{ system: systemFor\(para\), task: OKC_TASK\(input\.day\), schema: KasaOkcRaw/);
+  assert.match(src, /twoStep\(\{ system: systemFor\(para\), task: RECEIPT_TASK\(input\.day, categories\), schema: ReceiptRaw, problems: receiptReadProblems/);
+  assert.match(src, /const \[ayarlar, okunan\] = await Promise\.all\(\[loadAiSettings\(\), fotografParasi\(kind, input\.me\)\]\);\n\s+const \{ cheap, strong \} = ayarlar\.photoModels;/);
 });

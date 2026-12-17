@@ -5,12 +5,14 @@ import { and, count, eq, gte, inArray, lte } from "drizzle-orm";
 import { branchDayKey } from "@/lib/cash-report";
 
 import type { KasaEvidence } from "@/lib/cash-out-requests";
-import { bankPosSchema, posDaySchema, posZSchema, type BankPos, type PosOffDevice, type PosOkc } from "@/lib/asilpos/day";
+import { bankPosSchema, posDaySchema, posZSchema, type BankPos, type PosOffDevice, type PosOkc, type PosPayment } from "@/lib/asilpos/day";
 import { iadelerOf } from "@/lib/asilpos/iadeler";
 import { asilposDayDetail, type AsilposDayDetail } from "@/lib/asilpos/gun-ayrinti";
 import { asilposDayOf, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
-import { currentTillBranch } from "@/server/branch-scope";
+import { mobilParaAcik } from "@/lib/branch-features";
+import { subeninParasi } from "@/lib/para";
+import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadCardExpenseLines } from "@/server/asilpos/card-expenses";
@@ -104,7 +106,8 @@ export async function asilposAutoReportOf(db: Reader, reportId: number): Promise
  * loadKasaAsilpos'un aynısını verir (geçiş gününden önceki günde ya da geçiş günü boşken `{ asilpos: false, day: null }`).
  * Gün sonları (şube, gün) ile tutulur: "Tümü"de iki şubenin aynı günü birbirine karışmaz; şube verilmezse kasanın
  * şubesi (seçili fiziksel şube, "Tümü"de Tuzla). Geçiş günü şubenin kendi kasasınındır (çok şube; okuma kasaların en erken
- * geçiş gününden).
+ * geçiş gününden). Ay görünümü ve zil yalnız "AsilPOS'tan farklı yazılan"ı okur (asilposDiffs mobil parayı karşılaştırmaz):
+ * özette mobil para ön doldurması yok, ödemeler okunmaz (formun günü loadAsilposDay'den)
  */
 export async function loadKasaAsilposDays(
   from: string,
@@ -138,6 +141,10 @@ export async function loadKasaAsilposDays(
  * Günün AsilPOS özeti, geçiş gününe bakmadan (Kasa raporu loadKasaAsilposDay'den geçer): "AsilPOS'tan doldur"un verisi.
  * Yalnız Z özeti ve geliş anı okunur (sabit sütunlar); ödeme kanalları ve ikramlar okunmaz, personele gitmez. Gün
  * gelmediyse ya da özet okunamıyorsa null: düğme görünmez, form her zamanki gibi elle doldurulur.
+ *
+ * Mobil paralı şubede (mobilParaAcik; P12) günün ödemeleri ayrıca okunur ve yalnız mobil para toplamı ön doldurmaya girer
+ * (otomatik raporun kuralı, autoMobileOf): ödeme satırları özete girmez, tarayıcıya gitmez. Mobil parası olmayan şubede
+ * (Türkiye) okuma ve özet bugünkü gibi
  */
 export async function loadAsilposDay(date: string, db: DB = getDb(), branchId?: string): Promise<AsilposDay | null> {
   // Tek kasanın günü: verilen şube, yoksa kasanın şubesi (seçili fiziksel şube, "Tümü"de Tuzla)
@@ -149,7 +156,23 @@ export async function loadAsilposDay(date: string, db: DB = getDb(), branchId?: 
     .limit(1);
   if (!row) return null;
   const z = posZSchema.safeParse(row.z);
-  return z.success ? asilposDayOf(z.data, row.receivedAt, await kayitParasi(sube), offDeviceOf(row.offDevice), okcOf(row.okc), iadelerOf(row.iadeler)) : null;
+  if (!z.success) return null;
+  // Kütük isteğin belleğinden (kayitParasi'nin okuması): para birimi ve mobil para aynı satırdan
+  const kutuk = await currentBranches();
+  const para = subeninParasi(kutuk, sube);
+  const satir = kutuk.find((b) => b.id === sube);
+  const mobil = satir && mobilParaAcik(satir) ? await dayPayments(db, date, sube) : null;
+  return asilposDayOf(z.data, row.receivedAt, para, offDeviceOf(row.offDevice), okcOf(row.okc), iadelerOf(row.iadeler), mobil);
+}
+
+/** Günün ödeme satırları (yalnız mobil paralı şubede; tür ve tutar), yoksa boş */
+async function dayPayments(db: DB, date: string, branchId: string): Promise<Pick<PosPayment, "amount" | "kind">[]> {
+  const [row] = await db
+    .select({ payments: s.posDayReports.payments })
+    .from(s.posDayReports)
+    .where(and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, branchId)))
+    .limit(1);
+  return (row?.payments ?? []).map((p) => ({ amount: p.amount, kind: p.kind }));
 }
 
 /**

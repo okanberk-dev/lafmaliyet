@@ -143,8 +143,20 @@ export interface CashReading {
 
 /** Kasa bölümünün alanları: fotoğrafta yok, yalnız AsilPOS'un gün sonu doldurur */
 export type TillField = "openingCash" | "cashIn" | "cashOut" | "countedCash" | "handedOver";
-/** Ön doldurmanın yazabildiği alanlar: Z alanları (fotoğraf, AsilPOS) ve kasa alanları (AsilPOS) */
-export type PrefillField = ReadField | TillField;
+/**
+ * Ön doldurmanın yazabildiği alanlar: Z alanları (fotoğraf, AsilPOS), kasa alanları (AsilPOS) ve mobil para (yalnız mobil
+ * paralı şubede AsilPOS'un ödemelerinden; src/lib/asilpos/prefill.ts asilposPrefill)
+ */
+export type PrefillField = ReadField | TillField | "mobileMoney";
+
+/**
+ * Formun çizdiği ön doldurma alanları: mobil para alanı yalnız mobil paralı şubenin formunda çizilir (Kasa raporu formu;
+ * geç rapor ve "Düzeltip onayla" çizmez). Çizilmeyen alan ön doldurmaya, AsilPOS'tan farka ve bandın sayımına girmez:
+ * bant görünmeyen bir alanı "dolduruldu" ya da "farklı" saymasın
+ */
+export function cizilenAlanlar<F extends string>(alanlar: readonly F[], mobilPara: boolean): F[] {
+  return mobilPara ? [...alanlar] : alanlar.filter((f) => f !== "mobileMoney");
+}
 
 /**
  * Forma uygulanan ön doldurma: fotoğraf okuması ya da AsilPOS'un gün sonu (`asilpos`, docs/ASILPOS.md; ModPOS'un günlük

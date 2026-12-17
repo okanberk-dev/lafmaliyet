@@ -4,7 +4,7 @@
  * üstü ya da verilen nakit değil "TOPLAM"dır (istem böyle sorar; burada kalem toplamıyla da karşılaştırılır).
  */
 
-import { dateTR, money } from "@/lib/format";
+import { dateTR, type ParaBicimi } from "@/lib/format";
 import { addDays, longDateTR } from "@/lib/reminders";
 
 import { clean, foldName, IMAGE_ISSUES, ISSUE_TEXT, lowest, printedAmount, round2, tidyStore, UNREADABLE_TEXT, validDay, type Confidence } from "./common";
@@ -76,7 +76,11 @@ function sameStore(a: string | null, b: string | null): boolean {
 /** Gün farkı (b − a) */
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
-export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext): ReceiptReading {
+/**
+ * Fişin okunuşu forma: tutarlar, KDV, kategori ve denetimler. Denetim metinlerindeki tutarlar fişin şubesinin para
+ * biriminde (`para`; Türkiye şubesinde Türk lirası, bugünkü metin)
+ */
+export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBicimi): ReceiptReading {
   if (raw.documentType === "z_report") return failed("Bu bir Z raporu, kasadan ödenen bir fiş değil.");
   if (raw.documentType === "bank_pos_end_of_day") return failed("Bu bir banka POS fişi, kasadan ödenen bir fiş değil.");
   if (!raw.readable || raw.issues.includes("not_a_document")) return failed(UNREADABLE_TEXT);
@@ -102,7 +106,7 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext): ReceiptRead
     vat = vatTotal.value;
     confidence.vat = vatTotal.confidence;
     if (linesSum !== null && Math.abs(linesSum - vatTotal.value) >= 0.05) {
-      checks.push({ fields: ["vat"], level: "warn", text: `KDV satırlarının toplamı ${money(linesSum)}, fişteki toplam KDV ${money(vatTotal.value)}.` });
+      checks.push({ fields: ["vat"], level: "warn", text: `KDV satırlarının toplamı ${para.money(linesSum)}, fişteki toplam KDV ${para.money(vatTotal.value)}.` });
     }
   } else if (linesSum !== null) {
     vat = linesSum;
@@ -145,10 +149,10 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext): ReceiptRead
     if (items.length) {
       const sum = round2(items.reduce((a, v) => a + v, 0));
       if (Math.abs(sum - amount) > Math.max(1, amount * 0.01)) {
-        checks.push({ fields: ["amount"], level: "warn", text: `Kalemlerin toplamı ${money(sum)}, fiş toplamı ${money(amount)}; toplamı fişle karşılaştırın.` });
+        checks.push({ fields: ["amount"], level: "warn", text: `Kalemlerin toplamı ${para.money(sum)}, fiş toplamı ${para.money(amount)}; toplamı fişle karşılaştırın.` });
       }
     }
-    if (amount > LARGE_RECEIPT) checks.push({ fields: ["amount"], level: "warn", text: `Tutar alışılmadık büyük (${money(amount)}); fişle karşılaştırın.` });
+    if (amount > LARGE_RECEIPT) checks.push({ fields: ["amount"], level: "warn", text: `Tutar alışılmadık büyük (${para.money(amount)}); fişle karşılaştırın.` });
   }
 
   if (receiptDate) {
@@ -171,7 +175,7 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext): ReceiptRead
       checks.push({
         fields: ["amount"],
         level: "warn",
-        text: ctx.staff ? "Bu fiş zaten eklenmiş olabilir; yönetici bakacak." : `Bu fiş zaten eklenmiş olabilir: ${dup.store ?? store ?? "fiş"} · ${money(dup.amount)} · ${dateTR(dup.date)}.`,
+        text: ctx.staff ? "Bu fiş zaten eklenmiş olabilir; yönetici bakacak." : `Bu fiş zaten eklenmiş olabilir: ${dup.store ?? store ?? "fiş"} · ${para.money(dup.amount)} · ${dateTR(dup.date)}.`,
       });
     }
   }

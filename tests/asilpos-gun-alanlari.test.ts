@@ -392,7 +392,7 @@ test("kasa raporunun kart karşılaştırması yazarkasadan geçmeyen kartı yaz
   assert.match(read("src/server/data/cash-photos.ts"), /offDevice: asilpos\.day\?\.offDevice \?\? null/);
   // Gün sonu tam: cihazda iptal edilen belge de (okc.voided) yazarkasadan geçmeyene eklenir
   // Önceki gün iadeleri (KP-17a, mağaza kasası) da aynı okuyuculardan: nakit iade gün içinde çıkana katılır
-  assert.equal(read("src/server/data/asilpos-day.ts").match(/asilposDayOf\(z\.data, r(ow)?\.receivedAt, (?:paraOf\.get\(r\.branchId\)!|await kayitParasi\(sube\)), offDeviceOf\(r(ow)?\.offDevice\), okcOf\(r(ow)?\.okc\), iadelerOf\(r(ow)?\.iadeler\)\)/g)?.length, 2);
+  assert.equal(read("src/server/data/asilpos-day.ts").match(/asilposDayOf\(z\.data, r(ow)?\.receivedAt, (?:paraOf\.get\(r\.branchId\)!|para), offDeviceOf\(r(ow)?\.offDevice\), okcOf\(r(ow)?\.okc\), iadelerOf\(r(ow)?\.iadeler\)(?:, mobil)?\)/g)?.length, 2);
   const form = read("src/app/panel/kasa/cash-form.tsx");
   assert.match(form, /offDevice=\{asilpos\?\.offDevice \?\? null\}/);
   assert.match(form, /cardExtra: asilpos\?\.cardExtra \?\? null, offDevice: asilpos\?\.offDevice \?\? null/);

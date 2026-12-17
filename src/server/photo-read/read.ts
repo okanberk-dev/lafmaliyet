@@ -9,7 +9,7 @@ import { normalizeZ } from "@/lib/photo-read/kasa";
 import { cheapFirst, receiptReadProblems, zReadProblems, type CheapStep } from "@/lib/photo-read/cheap-first";
 import { cheapReadingProblems, formFailureOf } from "@/lib/photo-read/asilpos-read";
 import { normalizeOkc, okcReadingOnAsilposDay, okcToLegacyPos, toStaffReading } from "@/lib/photo-read/okc";
-import { OKC_TASK, RECEIPT_TASK, SYSTEM, Z_TASK } from "@/lib/photo-read/prompts";
+import { OKC_TASK, RECEIPT_TASK, systemFor, Z_TASK } from "@/lib/photo-read/prompts";
 import type { PhotoReading } from "@/lib/photo-read/reading";
 import { normalizeReceipt, receiptToStore } from "@/lib/photo-read/receipt";
 import { KasaOkcRaw, KasaZRaw, ReceiptRaw } from "@/lib/photo-read/schemas";
@@ -17,9 +17,12 @@ import { addDays } from "@/lib/reminders";
 import { extractImage, loadAiSettings, type AiErrorCode, type AiResult } from "@/server/ai/claude";
 import { OKC_EFFORT, OKC_MAX_TOKENS, RETRYABLE, type AiEffort, type AiImageType, type AiTimeouts } from "@/server/ai/run";
 import { can, opsLevel } from "@/lib/roles";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import type { BranchRow } from "@/lib/branches";
+import type { ParaBicimi } from "@/lib/format";
+import { subeParasi } from "@/lib/para";
 import type { CurrentUser } from "@/server/auth/dal";
-import { currentTillBranch } from "@/server/branch-scope";
+import { currentPhysicalBranch, currentTillBranch } from "@/server/branch-scope";
+import { kayitParasi, seciliPara } from "@/server/para";
 import { cashOutCategories } from "@/server/data/cash-outs";
 import { previousOkc } from "@/server/data/cash-reports";
 import { getDb, schema as s } from "@/server/db";
@@ -47,13 +50,13 @@ const STRONG_AFTER_CHEAP_TIMEOUTS: AiTimeouts = { timeout: 35_000, maxRetries: 0
 /**
  * Kasanın şubesinde bu günden önceki son raporun Z no'su (Z no sırası denetimi; "eski bir Z raporu olabilir"). Her
  * şubenin kendi ModPOS'u ve Z sayacı var (docs/SUBE.md): öteki şubenin Z'siyle karşılaştırılmaz. Şube formun kasasıdır
- * (`currentTillBranch`; yazarkasa Z'sinin `previousOkc`'si gibi)
+ * (`currentTillBranch`; yazarkasa Z'sinin `previousOkc`'si gibi). Şubeyi çağıran okur (istemin para birimiyle aynı okuma)
  */
-async function previousZNo(day: string): Promise<string | null> {
+async function previousZNo(day: string, branchId: string): Promise<string | null> {
   const [row] = await getDb()
     .select({ zNo: s.cashReports.zNo })
     .from(s.cashReports)
-    .where(and(lt(s.cashReports.date, day), eq(s.cashReports.branchId, await currentTillBranch())))
+    .where(and(lt(s.cashReports.date, day), eq(s.cashReports.branchId, branchId)))
     .orderBy(desc(s.cashReports.date))
     .limit(1);
   return row?.zNo ?? null;
@@ -130,6 +133,23 @@ export async function recentReceipts(day: string, staff: boolean, scope: Receipt
 }
 
 /**
+ * Okunan fotoğrafın şubesinin parası (istemin para işareti ve okumanın denetim metinleri; docs/PARA-BICIMI.md) ve kasa
+ * okumasında kasanın satırı. Şube kütüğü yalnız gereken yerde, bu işten önceki okumaların yerinde okunur:
+ * - kasa fotoğrafı: kasanın şubesi (`currentPhysicalBranch`; önceki Z ve yazarkasanın şubesi de bu satırdan);
+ * - fiş, şubesiz ve işletme genelini görmeyen yönetici düzeyi (muhasebe): tekrar denetiminin kasası, aynı satır;
+ * - fiş, öbür kişiler: personelin ve müdürün şubesi (`kayitParasi`), yöneticide seçili şube (`seciliPara`; "Tümü"de ana
+ *   para birimi). Kütük isteğin belleğinden (`currentBranches`): istekte okunduysa yeniden okunmaz
+ */
+async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", me: CurrentUser): Promise<{ para: ParaBicimi; kasa: BranchRow | null }> {
+  const tekrarKasasi = opsLevel(me.role) === "admin" && !can(me.role, "sube.tumu") && !me.branchId;
+  if (kind !== "fis" || tekrarKasasi) {
+    const kasa = await currentPhysicalBranch();
+    return { para: subeParasi(kasa), kasa };
+  }
+  return { para: me.branchId ? await kayitParasi(me.branchId) : await seciliPara(), kasa: null };
+}
+
+/**
  * Fotoğrafı türüne göre okur ve forma gidecek hâle getirir. Okuma hatası isteği bozmaz: fotoğraf saklanmıştır,
  * personel rakamları elle yazar ya da yeniden dener.
  *
@@ -141,20 +161,27 @@ export async function recentReceipts(day: string, staff: boolean, scope: Receipt
  * dışı tahsilatı ve yöneticinin satırlarını almaz (toStaffReading, D17); ham sonuç ai_calls.result'ta tam durur.
  * `kasa-pos` geçiştir (D2): eski sayfanın isteği; fotoğraf çağıranda `kasa-okc` yapılmıştır, aynı okuma yapılır ve
  * ai_calls'a `kasa-okc` yazılır, yanıt eski biçimde (okcToLegacyPos).
+ *
+ * İstemin para işareti ve okumanın denetim metinleri şubenin para biriminde (systemFor, subeParasi; docs/PARA-BICIMI.md):
+ * kasa fotoğrafında kasanın şubesi, fişte seçili fiziksel şube ("Tümü"de varsayılan kasa). Türkiye şubesinde bugünkü istem
+ * ve Türk lirası biçimi (aynı nesneler)
  */
 export async function readPhotoFor(
   kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis",
   input: { photoId: number; bytes: Uint8Array; contentType: AiImageType; day: string; me: CurrentUser },
 ): Promise<ReadOutcome> {
   const feature = kind === "kasa-pos" ? "kasa-okc" : kind;
-  const base = { feature, userId: input.me.id, photoId: input.photoId, image: { bytes: input.bytes, mediaType: input.contentType }, system: SYSTEM } as const;
+  const base = { feature, userId: input.me.id, photoId: input.photoId, image: { bytes: input.bytes, mediaType: input.contentType } } as const;
   const failed = (code: AiErrorCode, message: string): ReadOutcome => ({ reading: null, readError: message, readCode: code, canRetry: RETRYABLE.includes(code) });
   // Önce ucuz model, okunuş eksik ya da tutarsızsa bir kez güçlü model (src/lib/photo-read/cheap-first.ts; sahibin isteği,
-  // 25 Kasım 2026). Modeller Ayarlar'dan (ai.settings › photoModels)
-  const { cheap, strong } = (await loadAiSettings()).photoModels;
-  const twoStep = async <T,>(o: { task: string; schema: z.ZodType<T>; problems: (d: T) => string[]; cheapEffort?: AiEffort; maxTokens?: number; stored?: (d: T) => T }) => {
+  // 25 Kasım 2026). Modeller Ayarlar'dan (ai.settings › photoModels). Okunan şubenin parası ayarlarla birlikte okunur
+  // (istem ondan kurulur; okuma beklemez): fotoğrafParasi
+  const [ayarlar, okunan] = await Promise.all([loadAiSettings(), fotografParasi(kind, input.me)]);
+  const { cheap, strong } = ayarlar.photoModels;
+  const { para } = okunan;
+  const twoStep = async <T,>(o: { system: string; task: string; schema: z.ZodType<T>; problems: (d: T) => string[]; cheapEffort?: AiEffort; maxTokens?: number; stored?: (d: T) => T }) => {
     const step = (res: AiResult<T>, model: string): CheapStep<T> => (res.ok ? { ok: true, data: res.data, model: res.fallback ? res.servedModel : model } : { ok: false, code: res.code, message: res.message });
-    const common = { ...base, task: o.task, schema: o.schema, ...(o.maxTokens ? { maxTokens: o.maxTokens } : {}), ...(o.stored ? { stored: o.stored } : {}) };
+    const common = { ...base, system: o.system, task: o.task, schema: o.schema, ...(o.maxTokens ? { maxTokens: o.maxTokens } : {}), ...(o.stored ? { stored: o.stored } : {}) };
     return cheapFirst<T>({
       cheap: async () => step(await extractImage({ ...common, model: cheap, ...(o.cheapEffort ? { effort: o.cheapEffort } : {}), timeouts: CHEAP_FIRST_TIMEOUTS }), cheap),
       strong: async () => step(await extractImage({ ...common, model: strong, timeouts: STRONG_AFTER_CHEAP_TIMEOUTS }), strong),
@@ -162,18 +189,18 @@ export async function readPhotoFor(
     });
   };
   if (kind === "kasa-z") {
-    const [prevZNo, run] = await Promise.all([previousZNo(input.day), twoStep({ task: Z_TASK(input.day), schema: KasaZRaw, problems: zReadProblems })]);
+    const [prevZNo, run] = await Promise.all([previousZNo(input.day, okunan.kasa!.id), twoStep({ system: systemFor(para), task: Z_TASK(input.day), schema: KasaZRaw, problems: zReadProblems })]);
     const res = run.result;
     logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
     if (!res.ok) return failed(res.code, res.message);
-    return { reading: normalizeZ(res.data, { day: input.day, prevZNo }, ANA_PARA_BICIMI), readError: null, readCode: null, canRetry: false };
+    return { reading: normalizeZ(res.data, { day: input.day, prevZNo }, para), readError: null, readCode: null, canRetry: false };
   }
   if (kind === "kasa-okc" || kind === "kasa-pos") {
     // AsilPOS gününün kasa fotoğrafı (Pavo'nun detaylı Z'si): önce ucuz model, gerekirse bir kez güçlü model, yapay zekâ
     // yoksa kodla (src/server/photo-read/asilpos.ts). Gün sonu fotoğrafı kartı yanıtın okunuşunu ve hatasını göstermez
     // (karşılaştırma yöneticinin); elle girilen raporun formu (OkcCard) alanları yalnız yapay zekâ okunuşuyla doldurur,
     // kodla okunduysa ya da okunamadıysa yapay zekânın hatası eskisi gibi (formFailureOf)
-    const till = await currentTillBranch();
+    const till = okunan.kasa!.id;
     const asilpos = await readAsilposDayPhoto(getDb(), { photoId: input.photoId, bytes: input.bytes, contentType: input.contentType, day: input.day, userId: input.me.id, branchId: till });
     if (asilpos) {
       const failure = formFailureOf(asilpos);
@@ -183,7 +210,7 @@ export async function readPhotoFor(
       }
       const [prev, recentTotals] = await Promise.all([previousOkc(input.day), okcTypical(input.day)]);
       // Pavo gününde yalnız banka gün sonu okunduysa "Z'yi de çekin" denmez (Pavo ayrı mali Z basmaz; rakamlar AsilPOS'tan)
-      const full = okcReadingOnAsilposDay(normalizeOkc(asilpos.raw, { day: input.day, prev, recentTotals }, ANA_PARA_BICIMI), asilpos.device);
+      const full = okcReadingOnAsilposDay(normalizeOkc(asilpos.raw, { day: input.day, prev, recentTotals }, para), asilpos.device);
       const reading = opsLevel(input.me.role) === "admin" ? full : toStaffReading(full);
       return { reading: kind === "kasa-pos" ? okcToLegacyPos(reading) : reading, readError: null, readCode: null, canRetry: false };
     }
@@ -199,12 +226,12 @@ export async function readPhotoFor(
           return { switchDay, device: isAsilposDay(input.day, switchDay) ? await asilposOkcDeviceOf(getDb(), b).catch(() => null) : null };
         })
         .catch(() => ({ switchDay: null, device: null })),
-      twoStep({ task: OKC_TASK(input.day), schema: KasaOkcRaw, problems: (raw) => cheapReadingProblems(raw, { expectBatches: false }), cheapEffort: OKC_EFFORT, maxTokens: OKC_MAX_TOKENS }),
+      twoStep({ system: systemFor(para), task: OKC_TASK(input.day), schema: KasaOkcRaw, problems: (raw) => cheapReadingProblems(raw, { expectBatches: false }), cheapEffort: OKC_EFFORT, maxTokens: OKC_MAX_TOKENS }),
     ]);
     const res = run.result;
     logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
     if (!res.ok) return failed(res.code, res.message);
-    const normalized = normalizeOkc(res.data, { day: input.day, prev, recentTotals }, ANA_PARA_BICIMI);
+    const normalized = normalizeOkc(res.data, { day: input.day, prev, recentTotals }, para);
     const full = isAsilposDay(input.day, asilposDay.switchDay) ? okcReadingOnAsilposDay(normalized, asilposDay.device) : normalized;
     const reading = opsLevel(input.me.role) === "admin" ? full : toStaffReading(full);
     return { reading: kind === "kasa-pos" ? okcToLegacyPos(reading) : reading, readError: null, readCode: null, canRetry: false };
@@ -218,12 +245,12 @@ export async function readPhotoFor(
   // işletme geneli, maaş ve kira kaydı okunmaz; recentReceipts). Personelin uyarısı genel metindir, kapsamı değişmedi
   const scope: ReceiptLookupScope | undefined = staff
     ? undefined
-    : { branchId: can(input.me.role, "sube.tumu") ? null : (input.me.branchId ?? (await currentTillBranch())), allCategories };
+    : { branchId: can(input.me.role, "sube.tumu") ? null : (input.me.branchId ?? okunan.kasa!.id), allCategories };
   const [categories, recent] = await Promise.all([cashOutCategories(allCategories ? "admin" : "staff"), recentReceipts(input.day, staff, scope)]);
-  const run = await twoStep({ task: RECEIPT_TASK(input.day, categories), schema: ReceiptRaw, problems: receiptReadProblems, stored: receiptToStore });
+  const run = await twoStep({ system: systemFor(para), task: RECEIPT_TASK(input.day, categories), schema: ReceiptRaw, problems: receiptReadProblems, stored: receiptToStore });
   const res = run.result;
   logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
   if (!res.ok) return failed(res.code, res.message);
-  return { reading: { kind: "fis", ...normalizeReceipt(res.data, { day: input.day, categories, recent, staff }) }, readError: null, readCode: null, canRetry: false };
+  return { reading: { kind: "fis", ...normalizeReceipt(res.data, { day: input.day, categories, recent, staff }, para) }, readError: null, readCode: null, canRetry: false };
 }
 

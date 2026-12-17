@@ -630,6 +630,10 @@ Doldurma:
   eşlemesi aşağıda)
   fotoğraf okumasıyla aynı kuralla dolar (`CashPrefill { source: "asilpos" }`, `src/lib/asilpos/prefill.ts`): yalnız
   **boş** alanlar, yanında mavi **AsilPOS'tan**.
+- Mobil paralı şubede (`mobilParaAcik`) "Mobil para (M-Pesa)" alanı da dolar: AsilPOS'un `kind: "mobil"` ödemelerinin
+  toplamı, otomatik raporun kuralıyla (`autoMobileOf`; Diğer'i aşarsa dolmaz, bandın bilgi satırı nedenini söyler). Yalnız
+  toplam gider, ödeme satırları tarayıcıya gitmez. Öbür şubelerde ön doldurmada alan yok
+  ([KASA-RAPORU.md › Mobil para](KASA-RAPORU.md#mobil-para)).
 - Yazılmış alan değişmez (açılış önceki devirden, gün içinde çıkan fişlerden kendiliğinden dolar). AsilPOS'taki
   farklıysa altında "AsilPOS'ta 1.500 ₺" ve **AsilPOS'takini yaz** çıkar.
 - Gün sayılmadan kapandıysa sayılan nakit boş kalır ve turuncudur: "AsilPOS'ta gün sonu sayımı yok: çekmeceyi AsilPOS'ta
@@ -643,7 +647,10 @@ Doldurma:
   kanalları okunmaz. Bilinçli istisna: mağaza kasasının önceki gün iadeleri (`iadeler`, aşağıda): personel kendi yaptığı
   iadelerin kartını görür (sunucu bileşeni: sayı, toplam, iade yolu başına tutar, KDV, belgeler; kasanın kendi Kasa raporu
   metni de bunları kasiyere yazar). Blok tarayıcıya gitmez: forma yalnız nakit iade (`till.iade`) gider (`formAsilposDay`;
-  Kasa raporu formu, geç rapor, Onaylar kartı), raporun eklerine belgesiz özet (`iadeOzetiOf`). Günün zayi & ikram kartı AsilPOS'un ikramını yalnız adı ve adediyle yazar (aşağıda, "İkram"). Özet
+  Kasa raporu formu, geç rapor, Onaylar kartı), raporun eklerine belgesiz özet (`iadeOzetiOf`). İkinci bilinçli istisna:
+  mobil paralı şubede (`mobilParaAcik`) ödemeler ayrıca okunur (`dayPayments`, yalnız tür ve tutar), sunucuda yalnız mobil
+  para toplamına indirgenir ve forma o tek rakam gider (formun "Mobil para (M-Pesa)" alanı, personelin zaten yazdığı
+  rakam); ödeme satırları, adları ve kanalları özete girmez. Öbür şubelerde ödemeler okunmaz. Günün zayi & ikram kartı AsilPOS'un ikramını yalnız adı ve adediyle yazar (aşağıda, "İkram"). Özet
   okunamazsa bant görünmez, form her zamanki gibi elle doldurulur.
 
 #### Gönderilmiş rapor ile AsilPOS (denetim E-09)

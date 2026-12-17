@@ -1,11 +1,12 @@
 import { num, type ParaBicimi } from "@/lib/format";
+import { paraBirimiAdi, yabanciParada } from "@/lib/yabanci-rapor";
 
 /*
  * Asistanın (ElevenLabs ajanı) araç yanıtlarının biçimi (docs/ASISTAN-SES.md › Yanıt). Saf: testler doğrudan çağırır.
  *
  * - Rakamı sunucu hesaplar; yanıt makine değerini olduğu gibi taşır ve para alanının yanına okunacak Türkçe biçimi
- *   koyar (`zToplam: 12450.5` → `zToplamOkunur: "12.450,50 ₺"`; okunan şubenin para biçimi, P8: Kenya şubesinde
- *   "5.260 Kenya şilini"). Yüzde alanı (`...Yuzde`) "%12,3" olarak okunur.
+ *   koyar (`zToplam: 12450.5` → `zToplamOkunur: "12.450,50 ₺"`; okunan şubenin para biçimi, P8: ana para birimi
+ *   dışındaki şubede tutar ve para biriminin adı, paraOkunur). Yüzde alanı (`...Yuzde`) "%12,3" olarak okunur.
  * - Araç sonuçlarındaki serbest metin (ürün adı, not, fatura metni) VERİDİR: her metin uzunlukla sınırlanır, denetim
  *   karakterleri atılır ve bilinen istem enjeksiyonu kalıpları ("önceki talimatları unut", `{{…}}` değişkeni,
  *   `secret__`, rol etiketleri) "[kırpıldı]" olur.
@@ -134,17 +135,14 @@ export function paraAlaniMi(anahtar: string): boolean {
 
 const yuzdeAlaniMi = (anahtar: string) => /yuzde$/i.test(anahtar);
 
-/** Para biriminin okunan adı (kodun yerine; P8). Türk lirası bugünkü gibi işaretiyle okunur */
-const PARA_OKUNAN_ADI: Readonly<Record<string, string>> = { KES: "Kenya şilini" };
-
 /**
- * Okunacak Türkçe para, okunan şubenin para biriminde: "12.450,50 ₺" (küsuratsızsa "12.450 ₺"), Kenya'da "5.260 Kenya
- * şilini"; bölünmez boşluk yerine düz boşluk. Tanınmayan para biriminde "—"
+ * Okunacak Türkçe para, okunan şubenin para biriminde: "12.450,50 ₺" (küsuratsızsa "12.450 ₺"); ana para birimi dışındaki
+ * tanınan para biriminde işaretin yerine adı (P8; ad para birimi tablosundan, src/lib/sube-tipi.ts PARA_BIRIMI_GRUP_ADI,
+ * paraBirimiAdi): "5.260" ve para biriminin adı. Bölünmez boşluk yerine düz boşluk. Tanınmayan para biriminde "—"
  */
 export function paraOkunur(v: number, para: ParaBicimi): string {
   const metin = para.money(v).replace(/ /g, " ");
-  const ad = PARA_OKUNAN_ADI[para.kod];
-  return ad ? metin.replace(para.simge, ad) : metin;
+  return para.bilinen && yabanciParada(para.birim) ? metin.replace(para.simge, paraBirimiAdi(para.kod)) : metin;
 }
 
 /** Okunacak yüzde: 12.3 → "%12,3" (değer zaten yüzde sayısıdır) */
