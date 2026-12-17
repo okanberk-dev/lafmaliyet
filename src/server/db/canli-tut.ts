@@ -8,7 +8,9 @@
 //
 // Bu yüzden her drizzle sorgusu ve işlemi başladığı anda isteğin waitUntil'ine eklenir: sorgu sonuçlanıp idle_timeout +
 // pay geçene kadar işlev askıya alınmaz, o arada postgres.js boştaki bağlantıyı kapatır; bu sorguların bağlantısı askıya
-// alınan işlevde ne açık ne yarım el sıkışmasında kalır. İstemcinin doğrudan ($client) kullanıldığı iş tutulmaz: yedeğin
+// alınan işlevde ne açık ne yarım el sıkışmasında kalır. Bir istisna: bekleme işlevin son anına 1 sn kala kesilir; son
+// sorgusu maxDuration'a ~6,5 sn'den yakın biten istekte (derin /api/asistan: 55 sn'ye karşı 60) boştaki bağlantı açık
+// kalabilir, onu yeniden deneme örter. İstemcinin doğrudan ($client) kullanıldığı iş tutulmaz: yedeğin
 // reserve()'ü (src/server/backup/core.ts; /api/yedek, otomatik yedek) izle'den geçmez. Başarıyla biten yedeği ardından
 // gelen drizzle yazımları tutar, ama yarıda kesilen ya da hatayla düşen uzun bir indirmede ayrılan bağlantı boşta
 // kalabilir; onu yeniden deneme örter. Vercel'in attachDatabasePool'u (@vercel/functions) da bunu yapar, ama postgres.js
@@ -107,8 +109,14 @@ export function canliTut(p: Promise<unknown>): boolean {
     const b = istekBaglami();
     if (!b) return false;
     const sonAn = sonAnOku(b.ctx);
+    // Bekleyen, sorgunun kendisini değil sonucu taşımayan bir türevini tutar: zamanlayıcılar 5,5 sn boyunca sorgunun
+    // satırlarını bellekte tutmasın (bütün tabloyu okuyan dışa aktarımda önemli)
+    const sonuclanma = p.then(
+      () => undefined,
+      () => undefined,
+    );
     // Bağlamın yöntemi olarak çağrılır (this): ayrı bir değişkene alınan waitUntil bağlamını yitirirdi
-    b.ctx.waitUntil!(bekleyecek(p, { bostaMs: BOSTA_KAPANIS_MS, ustMs: UST_SINIR_MS, sonAn }));
+    b.ctx.waitUntil!(bekleyecek(sonuclanma, { bostaMs: BOSTA_KAPANIS_MS, ustMs: UST_SINIR_MS, sonAn }));
     if (!duyurulan.has(b.kaynak)) {
       duyurulan.add(b.kaynak);
       console.info(`[db] sorgular işlevin ömrüne ekleniyor (${b.kaynak}, son an ${sonAn === undefined ? "bilinmiyor" : "biliniyor"})`);
