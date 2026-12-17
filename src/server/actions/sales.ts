@@ -27,7 +27,7 @@ import { yabanciHaric, yabanciOlan, yabanciSatirReddi, yabanciSubeler, yalnizYab
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { writePosMapping } from "@/server/asilpos/pos-mapping";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
-import { kayitParasi } from "@/server/para";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 import { createLinkedProducts } from "@/server/site-menu/link";
 import { lockMenu } from "@/server/site-menu/sync";
 import { writeCoverage } from "@/server/sales-coverage";
@@ -107,6 +107,7 @@ export async function saveMonthInfo(input: z.input<typeof monthInfoSchema>) {
     if ([data.posRevenue, data.discounts, data.offRevenue].some((v) => v !== null && kesirAsar(v, para))) throw new UserError(KESIRSIZ_TUTAR);
     return withBranchScope(sube, async () => {
       const { removed, kasa } = await getDb().transaction(async (tx) => {
+        await paraKaydiKilidi(tx, para.birim, sube); // K-05: şube satırı kilitli, para birimi yazılan tutarınki
         // Kapalı ayın cirosu panelden değişmez (L7); kilit yazımla aynı işlemde
         await assertMonthOpen(tx, data.month);
         await tx
@@ -755,6 +756,7 @@ export async function saveLine(input: { id: number | null; month: string; posNam
       const sube = lineBranch!;
       linked = !!(mp && (mp.productId || mp.isService));
       await db.transaction(async (tx) => {
+        await paraKaydiKilidi(tx, para?.birim ?? null, sube); // K-05: şube satırı kilitli, para birimi yazılan tutarınki
         await assertMonthOpen(tx, month);
         await tx.insert(s.months).values({ month, branchId: sube }).onConflictDoNothing();
         const [{ m, n }] = await tx

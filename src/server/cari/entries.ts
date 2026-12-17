@@ -33,7 +33,9 @@ import { UserError } from "@/server/actions/util";
 import { toDebt } from "@/server/data/cari";
 import { currentBranchScope, currentExpenseBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { schema as s } from "@/server/db";
+import { paraKaydiKilidi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 
 import {
@@ -261,6 +263,8 @@ export async function writePayment(tx: Tx, me: Actor, card: Card, input: Payment
         // kayıt Tuzla'ya inmez, reddedilir (docs/SUBE.md › Yazarken hangi şube; denetim 21 Kasım #31)
         const till = chooseTill(choice.branchId, await currentBranchScope(), await listBranches());
         if ("error" in till) throw new UserError(till.error);
+        // Yeni kasa satırı şubenin para kaydıdır: şube satırı kilitli (K-05; Tedarikçiler yalnız Türk lirası şubede açık)
+        await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, till.id);
         const [line] = await tx
           .insert(s.cashOuts)
           .values({ date: input.date, kind: "teslim", amount, store: card.name, description: null, docType: "yok", branchId: till.id, createdBy: me.id, createdByName: me.name })
@@ -498,7 +502,9 @@ export async function writeDebt(tx: Tx, me: Actor, card: Card, input: DebtWrite,
         .set({ supplierEntryId: null, ...(back ? { date: back.date, amount: back.amount } : {}), updatedAt: now })
         .where(eq(s.expenseEntries.id, o.row.id));
     }
-    else if (o.op === "update")
+    else if (o.op === "update") {
+      // Başka şubeye taşınan gider o şubenin para kaydı olur: şube satırı kilitli (K-05; formun şubesi kapıdan geçti)
+      if (input.expenseBranch !== undefined) await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, input.expenseBranch);
       await tx
         .update(s.expenseEntries)
         .set({
@@ -510,21 +516,28 @@ export async function writeDebt(tx: Tx, me: Actor, card: Card, input: DebtWrite,
           updatedAt: now,
         })
         .where(eq(s.expenseEntries.id, o.row.id));
-    else if (o.op === "adopt") await tx.update(s.expenseEntries).set({ date: input.date, amount, supplierEntryId: row.id, updatedAt: now }).where(eq(s.expenseEntries.id, o.row.id));
-    else
+    } else if (o.op === "adopt") await tx.update(s.expenseEntries).set({ date: input.date, amount, supplierEntryId: row.id, updatedAt: now }).where(eq(s.expenseEntries.id, o.row.id));
+    else {
+      // Formda seçilen şube; seçilmediyse (eski sekme) mod değişiminde önceki gider kaydının şubesi, o da yoksa seçili
+      // şube ("Tümü"de işletme geneli)
+      const yer = {
+        branchId: input.expenseBranch !== undefined ? input.expenseBranch : owned ? owned.branchId : await currentExpenseBranch(),
+      };
+      // Gider şubenin para kaydıdır: şube satırı kilitli (K-05). Formun ya da seçimin şubesi kapıdan geçti (Türk lirası);
+      // önceki gider kaydının şubesi kapıya girmez, yalnız kilitlenir
+      await paraKaydiKilidi(tx, input.expenseBranch === undefined && owned ? null : ANA_PARA_BIRIMI, yer.branchId);
       await tx.insert(s.expenseEntries).values({
         date: input.date,
         categoryId: category!.id,
         description: expenseDescription,
         amount,
-        // Formda seçilen şube; seçilmediyse (eski sekme) mod değişiminde önceki gider kaydının şubesi, o da yoksa seçili
-        // şube ("Tümü"de işletme geneli)
-        branchId: input.expenseBranch !== undefined ? input.expenseBranch : owned ? owned.branchId : await currentExpenseBranch(),
+        branchId: yer.branchId,
         paymentMethod: null,
         note: "Cari · faturasız",
         createdBy: me.name,
         supplierEntryId: row.id,
       });
+    }
   }
   await linkPhoto(tx, input.photoId, cur?.photoId ?? null, input.date);
 
@@ -689,7 +702,11 @@ export async function restoreEntry(tx: Tx, me: Actor, snap: EntrySnapshot, confi
   let categoryId = e.categoryId;
   if (e.kind === "odeme" && e.cashOutId !== null) {
     const [line] = await tx.select().from(s.cashOuts).where(eq(s.cashOuts.id, e.cashOutId)).for("update").limit(1);
-    if (snap.cashOut && !line) await tx.insert(s.cashOuts).values({ ...snap.cashOut });
+    if (snap.cashOut && !line) {
+      // Geri gelen kasa satırı şubenin para kaydı olur: şube satırı kilitli (K-05; geri alma kapıya girmez, yalnız kilit)
+      await paraKaydiKilidi(tx, null, snap.cashOut.branchId);
+      await tx.insert(s.cashOuts).values({ ...snap.cashOut });
+    }
     else if (!line) throw new UserError("Ödemenin bağlı olduğu kasa satırı silinmiş; ödemeyi yeniden girin");
     const [other] = await tx.select({ id: s.supplierEntries.id }).from(s.supplierEntries).where(eq(s.supplierEntries.cashOutId, e.cashOutId)).limit(1);
     if (other) throw new UserError("Kasa satırı bu arada başka bir ödemeye bağlandı; ödemeyi yeniden girin");
@@ -743,6 +760,7 @@ export async function restoreEntry(tx: Tx, me: Actor, snap: EntrySnapshot, confi
     // Eski kimlik boştaysa onunla (Aylık harcamalar'daki bağlantılar bozulmasın)
     const [exists] = await tx.select({ id: s.expenseEntries.id }).from(s.expenseEntries).where(eq(s.expenseEntries.id, ownedRow.id)).limit(1);
     const values = { ...ownedRow, supplierEntryId: e.id, photoId: null, cashOutId: null };
+    await paraKaydiKilidi(tx, null, ownedRow.branchId); // K-05: geri gelen gider, yalnız kilit
     if (exists) await tx.insert(s.expenseEntries).values({ ...values, id: undefined });
     else await tx.insert(s.expenseEntries).values(values);
   }

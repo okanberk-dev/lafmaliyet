@@ -14,7 +14,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
-import { kayitParasi } from "@/server/para";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth } from "./util";
@@ -162,10 +162,19 @@ export async function setMonthField(month: string, field: "posRevenue" | "openDa
           : z.number().finite().min(0).parse(value);
     if (!openDays && v !== null && kesirAsar(v, para)) throw new UserError(KESIRSIZ_TUTAR);
     const cell = openDays ? { openDays: v } : { posRevenue: v };
-    await getDb()
-      .insert(s.months)
-      .values({ month: m, branchId: sube, ...cell })
-      .onConflictDoUpdate({ target: [s.months.month, s.months.branchId], set: { ...cell, updatedAt: new Date() } });
+    const yaz = (x: Pick<ReturnType<typeof getDb>, "insert">) =>
+      x
+        .insert(s.months)
+        .values({ month: m, branchId: sube, ...cell })
+        .onConflictDoUpdate({ target: [s.months.month, s.months.branchId], set: { ...cell, updatedAt: new Date() } });
+    // Elle yazılan ciro şubenin para kaydıdır: şube satırı kilitli, para birimi yazılan tutarınki (K-05). Açık gün ve
+    // silinen ciro tutar yazmaz, bugünkü gibi
+    if (!openDays && v !== null) {
+      await getDb().transaction(async (tx) => {
+        await paraKaydiKilidi(tx, para.birim, sube);
+        await yaz(tx);
+      });
+    } else await yaz(getDb());
     await logActivity(me, openDays ? "Açık gün" : "Aylık ciro", `${monthLabel(m)} · ${await branchName(sube)}: ${v === null ? "boş (kasa raporu varsa oradan)" : openDays ? `${v} gün` : para.tl(v)}`);
     refresh();
     return null;

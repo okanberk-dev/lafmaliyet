@@ -30,7 +30,9 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import { isTuruOf, VARSAYILAN_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { onAsilposDaySaved } from "@/server/closed-days";
 import { schema as s, type DB } from "@/server/db";
+import { PARA_BIRIMI_DEGISTI } from "@/server/para";
 import { subeKatalogKimlikleri } from "@/server/perakende/gun-satiri";
+import { UserError } from "@/server/user-error";
 
 import { switchDayOf } from "./branch";
 import { dropAsilposCardExpenses, syncAsilposCardExpenses } from "./card-expenses";
@@ -124,6 +126,11 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
     // Kilit ve Z denetimi (gün, şube) başına: başka şubenin aynı günkü kaydı (ör. Tuzla'daki eski deneme günü) bu şubenin
     // gün sonunu engellemez
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${GUN_KILIDI_ONEKI}${branchId}:${day.date}`}))`);
+    // K-05: şube satırı işlem sonuna dek paylaşımlı kilitlenir, para birimi kilitli satırdan okunur (paraKaydiKilidi'nin
+    // kuralı, src/server/para.ts). Aşağıdaki P7'nin şube okumasıyla tek sorgu: kafe gününün sorgu sayısı artmaz. Şube bu arada
+    // başka para birimine geçtiyse gün yazılmaz (uç 409 döner)
+    const [sube] = await tx.select({ currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1).for("key share");
+    if (sube && sube.currency !== posDayCurrency(day)) throw new UserError(PARA_BIRIMI_DEGISTI);
     const [stored] = await tx
       .select({ z: s.posDayReports.z, receivedAt: s.posDayReports.receivedAt })
       .from(s.posDayReports)
@@ -132,7 +139,6 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
     if (stored && stored.z.zNo !== day.z.zNo) return { ok: false, zNo: stored.z.zNo };
     // P7 (src/lib/ad-esleme.ts): para birimi ana para birimi olmayan şubenin satırı Türkiye ürünlerine bağlanmaz (kalem,
     // site ve ad adımı hiç çalışmaz; ürün tabloları ve ad hafızası okunmaz); kasanın hizmet işareti korunur
-    const [sube] = await tx.select({ currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
     const baglanir = urunBaglanir(sube);
     const linked = baglanir
       ? await tx
@@ -319,7 +325,15 @@ export async function receivePosDay(
   // küsuratlı tutar 400. Hiçbir şey yazılmaz
   const para = await currencyRejection(db, expected, parsed.data);
   if (para) return para;
-  const r = await storePosDay(db, parsed.data, now, expected, parsed.iadelerOkunamadi !== undefined ? { iadelerOkunamadi: parsed.iadelerOkunamadi } : {});
+  let r: StorePosDayResult;
+  try {
+    r = await storePosDay(db, parsed.data, now, expected, parsed.iadelerOkunamadi !== undefined ? { iadelerOkunamadi: parsed.iadelerOkunamadi } : {});
+  } catch (e) {
+    // Denetimden sonra, yazımdan önce şubenin para birimi değişti (K-05): hiçbir şey yazılmadı, kasa denetimin yanıtını alır
+    const ret = e instanceof UserError && e.message === PARA_BIRIMI_DEGISTI ? await currencyRejection(db, expected, parsed.data) : null;
+    if (!ret) throw e;
+    return ret;
+  }
   if (!r.ok) return { status: 409, body: { error: "z_conflict", date: parsed.data.date, zNo: r.zNo } };
   return { status: 200, body: { ok: true, date: parsed.data.date, lines: r.lines, matched: r.matched, unmatched: r.unmatched } };
 }

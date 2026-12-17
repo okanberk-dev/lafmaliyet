@@ -405,6 +405,26 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
     await db.delete(s.reminders).where(eq(s.reminders.id, nai.id));
   });
 
+  test("Son ödenenler › Geri al: Ödendi'den sonra şubesinin parası değişen kayda silinen tutar geri yazılmaz; Tuzla'da geri gelir (K-05)", async () => {
+    const ODEMELER = paraKapaliHatasiMetni("/panel/hatirlaticilar");
+    const [kdv] = await db.insert(s.reminders).values({ title: "Tuzla KDV", kind: "vergi", amount: 4321, dueDate: "2026-12-28", anchorDate: "2026-12-28", repeat: "monthly", remindDaysBefore: 3, active: true, branchId: "tuzla" }).returning();
+    const oku = async () => (await db.select().from(s.reminders).where(eq(s.reminders.id, kdv.id)))[0];
+    await oturum("tuzla");
+    assert.equal(hata(await reminders.markReminderDone(kdv.id)), null);
+    assert.equal((await oku()).amount, null, "KDV tutarı Ödendi'de silinir");
+    // Kayıt artık KES şubesinin: hiçbir şey yazılmaz
+    await db.update(s.reminders).set({ branchId: "nairobi" }).where(eq(s.reminders.id, kdv.id));
+    const once = await oku();
+    assert.equal(hata(await reminders.undoRecentPaid("reminder", kdv.id)), ODEMELER);
+    assert.deepEqual(await oku(), once, "reddedilen geri al kaydı değiştirmez");
+    // Tuzla'nın kaydında bugünkü gibi: tarih ve tutar geri gelir
+    await db.update(s.reminders).set({ branchId: "tuzla" }).where(eq(s.reminders.id, kdv.id));
+    assert.equal(hata(await reminders.undoRecentPaid("reminder", kdv.id)), null);
+    const sonra = await oku();
+    assert.deepEqual([sonra.amount, sonra.dueDate, sonra.active], [4321, "2026-12-28", true]);
+    await db.delete(s.reminders).where(eq(s.reminders.id, kdv.id));
+  });
+
   test("karaoke: karaokenin şubesi KES ise seans eylemleri yönetici dahil reddedilir; Tuzla'da kapı yok", async () => {
     const KARAOKE = paraKapaliHatasiMetni("/panel/karaoke");
     const [tuzla] = await db.select().from(s.branches).where(eq(s.branches.id, "tuzla"));

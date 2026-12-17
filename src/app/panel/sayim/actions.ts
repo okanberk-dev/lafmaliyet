@@ -16,6 +16,7 @@ import { countItemSchema, createCountItem } from "@/server/data/count-item";
 import { lockExtras } from "@/server/data/stock-extras";
 import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
+import { paraKaydiKilidi } from "@/server/para";
 import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
 import { countLogDetail, planStaffExtras, staffCountIssue } from "./logic";
@@ -84,6 +85,8 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
       const { saved, changed } = await db.transaction(async (tx) => {
         // Şubenin defter kilidi, paylaşımlı (ST1-6 dilim 6-3a; saveStockCounts gibi): işlemin ilk ifadesi
         await lockLedgerForCount(tx, [sube]);
+        // Yeni kalem son fiyatı alır, şubenin para kaydı olur: şube satırı kilitli (K-05; personelin yolu kapıya girmez)
+        await paraKaydiKilidi(tx, null, sube);
         // Kapalı aya yazılmaz (L7); kilit yazımla aynı işlemde
         await assertMonthOpen(tx, m);
         // Mühürlü stok dönemini kapatan ayın ek kalemleri de sayımdır: personel değiştiremez (ST1-6 dilim 2a, plan §10.1);

@@ -7,7 +7,9 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { GOODS_CATEGORIES } from "@/lib/constants";
 import { num } from "@/lib/format";
 import { baseQtyOf, entryUnits, type EntryFormKind } from "@/lib/stok-defteri/mal-girisi";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { paraKaydiKilidi } from "@/server/para";
 import { lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
 import { periodsIssue } from "@/server/stok-girisi-denetim";
 
@@ -132,6 +134,9 @@ export async function writeStockEntries(a: {
     .transaction(async (tx): Promise<{ repeated: boolean } | { issue: { field: "gun" | "donem"; message: string } }> => {
     // Şubenin defter kilidi: mühürle aynı anda yazılmaz (mühür aynı kilidi alır)
     await lockLedgerBranches(tx, [a.branchId]);
+    // Tutarlı mal girişi şubenin para kaydıdır: şube satırı kilitli (K-05). Tutarı yalnız panelin Mal girişi yazar (yalnız
+    // Türk lirası şubede açık; kasanın girişi tutarsız, para kaydı değil)
+    if (a.lines.some((l) => l.amount !== null && l.amount !== undefined)) await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, a.branchId);
     // Aynı formun ikinci basışı ya da yolda kalan isteğin tekrarı: ilk satırın anahtarı varsa yeni kayıt açılmaz; aynı
     // anda gelen iki istekte ikincinin satırları benzersiz anahtara çarpar ve yazılmaz (onConflictDoNothing)
     if (a.clientKey) {

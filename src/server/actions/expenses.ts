@@ -19,7 +19,7 @@ import { linkedUntil } from "@/lib/photo-rules";
 import { addDays, todayTR } from "@/lib/reminders";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
-import { ayniParaKaydi } from "@/server/para";
+import { ayniParaKaydi, paraKaydiKilidi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 import { assertNotHeld } from "@/server/staff-requests/core";
 
@@ -133,11 +133,20 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       ) {
         values.description = null;
       }
-      const [row] = await db
-        .update(s.expenseEntries)
-        .set({ ...values, ...(moved ? { branchId: moved.branch } : {}), updatedAt: new Date() })
-        .where(eq(s.expenseEntries.id, id))
-        .returning({ id: s.expenseEntries.id });
+      // Başka şubeye taşınan kayıt o şubenin para kaydı olur: şube satırı kilitlenir (K-05; para birimi değişikliğiyle yarışmasın)
+      const yaz = async (x: Pick<typeof db, "update">) =>
+        x
+          .update(s.expenseEntries)
+          .set({ ...values, ...(moved ? { branchId: moved.branch } : {}), updatedAt: new Date() })
+          .where(eq(s.expenseEntries.id, id))
+          .returning({ id: s.expenseEntries.id });
+      const tasinan = moved?.branch;
+      const [row] = tasinan
+        ? await db.transaction(async (tx) => {
+            await paraKaydiKilidi(tx, para.birim, tasinan);
+            return yaz(tx);
+          })
+        : await yaz(db);
       if (!row) throw new UserError("Harcama bulunamadı; silinmiş olabilir");
       saved = row;
     } else {
@@ -151,6 +160,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       if (photoId) {
         // Fişli yeni kayıt (asistanın fiş kartı): fotoğraf aynı işlemde denetlenir ve bağlanır (kasadan çıkanın fişi gibi)
         saved = await db.transaction(async (tx) => {
+          await paraKaydiKilidi(tx, para.birim, branch);
           const p = await getPhoto(photoId, tx);
           if (!p || p.kind !== "fis" || p.linkedAt !== null || p.expiresAt === null || p.expiresAt.getTime() <= Date.now()) {
             throw new UserError("Fiş fotoğrafı bulunamadı, süresi doldu ya da başka bir kayda bağlandı; fotoğrafı yeniden ekleyin");
@@ -164,7 +174,12 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
           return row;
         });
       } else {
-        [saved] = await db.insert(s.expenseEntries).values({ ...values, branchId: branch, createdBy: me.name }).returning({ id: s.expenseEntries.id });
+        // Şube satırı kilitli (K-05): şubenin ilk para kaydı para birimi değişikliğiyle yarışmasın
+        saved = await db.transaction(async (tx) => {
+          await paraKaydiKilidi(tx, para.birim, branch);
+          const [row] = await tx.insert(s.expenseEntries).values({ ...values, branchId: branch, createdBy: me.name }).returning({ id: s.expenseEntries.id });
+          return row;
+        });
       }
     }
     const where = moved ? ` · ${moved.branch ? ((await listBranches()).find((b) => b.id === moved.branch)?.name ?? moved.branch) : "İşletme geneli"}` : "";
@@ -273,6 +288,7 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
     const para = await ayniParaKaydi(branchId);
     if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
     const saved = await db.transaction(async (tx) => {
+      await paraKaydiKilidi(tx, para.birim, branchId);
       let cashOutId: number | null = null;
       let photoId: number | null = null;
       if (link.cashOutId) {

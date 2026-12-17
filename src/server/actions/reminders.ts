@@ -44,7 +44,8 @@ import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/ser
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
-import { ANA_PARA_BICIMI, kayitParasi } from "@/server/para";
+import { ANA_PARA_BICIMI, kayitParasi, paraKaydiKilidi } from "@/server/para";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 import {
   digestInvoicesInMainCurrency,
@@ -122,12 +123,22 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
         if (!endOfMonth && wasEom) anchorDate = data.dueDate;
       }
       const branch = rawBranch === undefined ? {} : { branchId: await reminderBranch(rawBranch === EXPENSE_SHARED ? null : rawBranch || null, prev.branchId) };
-      await db.update(s.reminders).set({ ...data, ...branch, anchorDate }).where(eq(s.reminders.id, id));
+      // Tutar yazılan ya da taşınan hatırlatıcı şubenin para kaydı olur: şube satırı kilitli (K-05). Formun şubesi kapıdan
+      // geçti (Türk lirası); şubesi değişmeyen kaydın şubesi kapıya girmez, yalnız kilitlenir
+      await db.transaction(async (tx) => {
+        await paraKaydiKilidi(tx, rawBranch ? ANA_PARA_BIRIMI : null, "branchId" in branch ? branch.branchId : prev.branchId);
+        await tx.update(s.reminders).set({ ...data, ...branch, anchorDate }).where(eq(s.reminders.id, id));
+      });
     } else {
       // Yeni ödeme: şube seçilmediyse (undefined, null) varsayılan ya da red; "" açık "seçilmedi"; "isletme" açık seçim
       if (rawBranch === "") throw new UserError(BRANCH_REQUIRED);
       const branch = rawBranch === EXPENSE_SHARED ? null : rawBranch ? await reminderBranch(rawBranch) : await currentExpenseBranch();
-      await db.insert(s.reminders).values({ ...data, branchId: branch, anchorDate: fresh });
+      // Şube satırı kilitli (K-05): şubenin ilk para kaydı para birimi değişikliğiyle yarışmasın (formun ya da seçimin
+      // şubesi kapıdan geçti: Türk lirası)
+      await db.transaction(async (tx) => {
+        await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branch);
+        await tx.insert(s.reminders).values({ ...data, branchId: branch, anchorDate: fresh });
+      });
     }
     await logActivity(me, id ? "Hatırlatıcı düzenlendi" : "Hatırlatıcı eklendi", `${data.title} · ${dateTR(data.dueDate)}`);
     refresh();
@@ -298,8 +309,10 @@ export async function restoreReminder(id: number, prev: z.input<typeof snapshotS
           ...(snap.note !== undefined ? { note: snap.note } : {}),
         })
         .where(eq(s.reminders.id, rid))
-        .returning({ title: s.reminders.title });
+        .returning({ title: s.reminders.title, branchId: s.reminders.branchId });
       if (!r) throw new UserError("Hatırlatıcı bulunamadı");
+      // Geri gelen tutar şubenin para kaydı olur: şube satırı kilitli (K-05); kaydın şubesi yukarıdaki kapıdan geçti (Türk lirası)
+      if (snap.amount !== undefined) await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, r.branchId);
       if (extra) await tx.delete(s.reminders).where(eq(s.reminders.id, extra));
       return r.title;
     });
@@ -358,6 +371,8 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
           refresh();
           throw new UserError("Hatırlatıcı bulunamadı (silinmiş olabilir)");
         }
+        // Ödendi ve Geri al'ın kapısı burada da: yabancı para birimli şubenin kaydına Türk lirası tutarı geri yazılmaz
+        await reminderPara(cur.branchId);
         const prev = entry.prev;
         if (!prev || !reminderUnchanged(entry, cur)) {
           refresh();
@@ -366,17 +381,21 @@ export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: 
         // Ödendi'de silinen KDV tutarı geri yazılır; ödendikten sonra yeni yazılmış tutar ezilmez
         const amount = prev.amount === null || (typeof prev.amount === "number" && Number.isFinite(prev.amount) && prev.amount >= 0) ? prev.amount : undefined;
         // Yalnız okunan hâl hâlâ duruyorsa yazılır (okuma ile yazma arasında başka sekmeden ödenmiş / ertelenmiş olabilir)
-        const [done] = await db
-          .update(s.reminders)
-          .set({
-            dueDate: prev.dueDate,
-            anchorDate: prev.anchorDate,
-            active: prev.active,
-            lastDoneAt: prev.lastDoneAt ? new Date(prev.lastDoneAt) : null,
-            ...(amount !== undefined && cur.amount === null ? { amount } : {}),
-          })
-          .where(and(eq(s.reminders.id, rid), eq(s.reminders.dueDate, cur.dueDate), eq(s.reminders.anchorDate, cur.anchorDate), eq(s.reminders.active, cur.active)))
-          .returning({ id: s.reminders.id });
+        const [done] = await db.transaction(async (tx) => {
+          // Geri gelen tutar şubenin para kaydı olur: şube satırı kilitli (K-05); kaydın şubesi yukarıdaki kapıdan geçti
+          if (amount != null && cur.amount === null) await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, cur.branchId);
+          return tx
+            .update(s.reminders)
+            .set({
+              dueDate: prev.dueDate,
+              anchorDate: prev.anchorDate,
+              active: prev.active,
+              lastDoneAt: prev.lastDoneAt ? new Date(prev.lastDoneAt) : null,
+              ...(amount !== undefined && cur.amount === null ? { amount } : {}),
+            })
+            .where(and(eq(s.reminders.id, rid), eq(s.reminders.dueDate, cur.dueDate), eq(s.reminders.anchorDate, cur.anchorDate), eq(s.reminders.active, cur.active)))
+            .returning({ id: s.reminders.id });
+        });
         if (!done) {
           refresh();
           throw new UserError("Hatırlatıcı bu arada değişti; sayfa yenilendi, yeniden deneyin");

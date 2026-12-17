@@ -59,6 +59,7 @@ import { kraAlanlariVar } from "@/lib/perakende/vergi";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { paraKaydiKilidi } from "@/server/para";
 import { touchBranchMenu } from "@/server/menu/sale-items";
 import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
@@ -430,6 +431,8 @@ export async function iceAktarmaOnizle(kisi: KatalogKisisi, subeId: string, dosy
   const rapor = raporKur(girdi, sayfa, p, maliyet);
   const dosyaOzeti = sha256(bayt);
   const id = await db.transaction(async (tx) => {
+    // Taslak şubenin para kaydıdır (fiyatları şubenin para biriminde okundu): şube satırı kilitli, para birimi aynı (K-05)
+    await paraKaydiKilidi(tx, sube.currency, sube.id);
     await tx
       .delete(A)
       .where(and(eq(A.branchId, sube.id), eq(A.durum, "taslak"), or(bayatKosulu(), eq(A.olusturanId, kisi.id))));

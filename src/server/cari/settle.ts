@@ -23,6 +23,7 @@ import { logActivity } from "@/server/actions/log";
 import { UserError } from "@/server/actions/util";
 import { toCard } from "@/server/data/suppliers";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { paraKaydiKilidi } from "@/server/para";
 
 /**
  * Cari hesabın veritabanına yazan tek yeri (docs/TEDARIKCILER.md "Hesap hareketleri"): ödemenin dağıtımı
@@ -561,6 +562,8 @@ async function releaseDebt(tx: Tx, debt: typeof s.supplierEntries.$inferSelect, 
     const e = prev.expense;
     // Kayıt eski kimliğiyle (boştaysa), ödeme şekli ve yazanıyla geri gelir: Aylık harcamalar'daki bağlantılar bozulmasın
     const [taken] = e.id ? await tx.select({ id: s.expenseEntries.id }).from(s.expenseEntries).where(eq(s.expenseEntries.id, e.id)).limit(1) : [];
+    // Geri gelen gider şubenin para kaydı olur: şube satırı kilitli (K-05; geri dönüş kapıya girmez, yalnız kilit)
+    await paraKaydiKilidi(tx, null, e.branchId);
     const [row] = await tx
       .insert(s.expenseEntries)
       .values({

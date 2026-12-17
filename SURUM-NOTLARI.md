@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.96.3 (17 Aralık 2026)
+
+- Yeni açılan bir şubenin ülkesi ve para birimi değiştirilirken aynı anda ilk para kaydı girilirse artık yalnız biri kabul ediliyor; şube karışık para birimiyle kalamıyor. Günlük kullanımda hiçbir şey değişmedi.
+
 ## 0.96.2 (17 Aralık 2026)
 
 - Küçük düzeltmeler: mağazanın ürün formunda boş KDV seçeneği telefonda kutuya sığıyor, şube seçici başka sekmede şube değişince kendiliğinden yenileniyor, ödemelerin Ödendi ve Geri al düğmeleri ile karaoke seansları başka para birimli şubede kapalı. Tuzla ve Marina'da hesaplar ve tutarlar aynı.

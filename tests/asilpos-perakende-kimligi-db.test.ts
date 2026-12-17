@@ -38,12 +38,13 @@ const KADIKOY = { ...NAIROBI, id: "kadikoy", name: "Kadıköy", sortOrder: 6, co
 /** Gün alımının şubenin iş türünü okuyan sorgusu (yalnız kimlikli satır gelince) */
 const isTuruOkumasi = (q: string) => /^select "business_type" from "branches"/.test(q);
 
-/** Kasanın gün gövdesi (uçla aynı ayrıştırma); satır alanları olduğu gibi */
-function govde(date: string, lines: Record<string, unknown>[]): PosDayPush {
+/** Kasanın gün gövdesi (uçla aynı ayrıştırma); satır alanları olduğu gibi. `currency`: Kenya'nın kasası gibi (Türkiye göndermez) */
+function govde(date: string, lines: Record<string, unknown>[], currency?: string): PosDayPush {
   const body = {
     version: 1,
     source: "asilpos",
     date,
+    ...(currency ? { currency } : {}),
     z: { zNo: 7, receipts: 3, zTotal: 300, cash: 300, card: 0, mealCard: 0, online: 0, other: 0, offRevenue: 0, discounts: 0, openingCash: 0, cashOut: 0, countedCash: null, handedOver: 0, cashDiff: null },
     lines: lines.map((l) => ({ siteMenuId: null, slot: null, qty: 1, revenue: 100, isService: false, ...l })),
     ikram: [],
@@ -105,7 +106,7 @@ describe("gün alımında perakende kimliği (KP-20b): mağazanın satırı kend
       { posName: "THROW", perakendeId: 999_999 },
       { posName: "Espresso" },
       { posName: "GIFT WRAP", isService: true },
-    ]);
+    ], NAIROBI.currency);
     const { out: r, log } = await uyarilar(() => o.ingest.storePosDay(o.db, gun, new Date(SIMDI), NAIROBI.id));
     // Bağlı iki satır ve hizmet eşleşmiş sayılır; reddedilen ve alanı olmayan satır kasaya eşleşmeyen olarak döner
     assert.deepEqual(r, { ok: true, lines: 6, matched: 3, unmatched: ["Espresso", "PILLOW", "THROW"] });
@@ -184,7 +185,7 @@ describe("gün alımında perakende kimliği (KP-20b): mağazanın satırı kend
     await uyarilar(() =>
       o.ingest.storePosDay(
         o.db,
-        govde("2026-12-05", [{ posName: "DUVET COVER", perakendeId: k.nairobi }, { posName: "PILLOW", perakendeId: k.mombasa }, { posName: "THROW" }]),
+        govde("2026-12-05", [{ posName: "DUVET COVER", perakendeId: k.nairobi }, { posName: "PILLOW", perakendeId: k.mombasa }, { posName: "THROW" }], NAIROBI.currency),
         new Date(SIMDI),
         NAIROBI.id,
       ),

@@ -218,12 +218,13 @@ export async function listeYaz(db: DB, branchId: string, month: string, rows: { 
     .returning({ id: s.salesLines.id, posName: s.salesLines.posName });
 }
 
-/** Kasanın gün sonu gövdesi (uçla aynı ayrıştırma); satırlar POS adı, isteğe bağlı site / kalem kimliği ve hizmet işaretiyle */
-export function gunGovdesi(date: string, lines: (GunSatiri & { saleItemId?: number | null })[]) {
+/** Kasanın gün sonu gövdesi (uçla aynı ayrıştırma); satırlar POS adı, isteğe bağlı site / kalem kimliği ve hizmet işaretiyle. `currency`: yabancı kasa gönderir, Türkiye'ninki göndermez */
+export function gunGovdesi(date: string, lines: (GunSatiri & { saleItemId?: number | null })[], currency?: string) {
   const body = {
     version: 1,
     source: "asilpos",
     date,
+    ...(currency ? { currency } : {}),
     z: { zNo: 7, receipts: 3, zTotal: 300, cash: 300, card: 0, mealCard: 0, online: 0, other: 0, offRevenue: 0, discounts: 0, openingCash: 0, cashOut: 0, countedCash: null, handedOver: 0, cashDiff: null },
     lines: lines.map((l) => ({ posName: l.posName, siteMenuId: l.siteMenuId ?? null, slot: l.slot ?? null, qty: l.qty ?? 1, revenue: l.revenue ?? 100, isService: l.isService ?? false, ...(l.saleItemId ? { saleItemId: l.saleItemId } : {}) })),
     ikram: [],

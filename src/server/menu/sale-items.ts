@@ -22,7 +22,9 @@ import { LAST_BRANCH_TEXT } from "@/lib/site-menu/listed";
 import { siteBranchPriceSchema, type SiteBranchPrice } from "@/lib/site-menu/schema";
 import { toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { menuIsaretiniTasi } from "@/server/asilpos/menu-isareti-tasiyici";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { getDb, schema as s } from "@/server/db";
+import { paraKaydiKilidi } from "@/server/para";
 import { GoneError, UserError } from "@/server/user-error";
 
 /**
@@ -1367,6 +1369,8 @@ async function pinOpenedBranches(
 ): Promise<{ branchId: string; priceMinor: number; priceMinorL: number }[]> {
   const targets = input.opened.filter((b) => input.onBefore.some((o) => o !== b));
   if (!targets.length) return [];
+  // Şubenin fiyat satırı para kaydıdır: açılan şubelerin satırı kilitli (K-05; fiyat başka şubeden kopyalanır, yalnız kilit)
+  await paraKaydiKilidi(tx, null, ...targets);
   const base = await itemBase(tx, input.saleItemId);
   const out: { branchId: string; priceMinor: number; priceMinorL: number }[] = [];
   for (const branchId of [...targets].sort()) {
@@ -1430,6 +1434,9 @@ export async function writePanelBranchPrice(
   input: { saleItemId: number; branchId: string; effectiveFrom: string; set: BranchPriceSet; by: string; now?: Date },
 ): Promise<{ kind: "none" } | { kind: "written"; before: SlotPrices; after: SlotPrices; name: string; effectiveFrom: string }> {
   const now = input.now ?? new Date();
+  // Şubenin fiyat satırı para kaydıdır: şube satırı kilitli (K-05). Fiyat Türk lirasıyla yazılır (çağıranlar para birimi
+  // lira olmayan şubede reddeder)
+  await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, input.branchId);
   const item = await itemForBranchWrite(tx, input.saleItemId);
   await requireMember(tx, item.id, input.branchId);
   const plan = planPanelBranchPrice({ base: await itemBase(tx, item.id), rows: await branchPriceRows(tx, item.id, input.branchId), effectiveFrom: input.effectiveFrom, set: input.set, now });
@@ -1472,6 +1479,8 @@ export async function writePanelBranchRow(
   },
 ): Promise<{ name: string }> {
   const now = input.now ?? new Date();
+  // Şubenin fiyat satırı para kaydıdır: şube satırı kilitli (K-05; satır var olanlardan kurulur, yalnız kilit)
+  await paraKaydiKilidi(tx, null, input.branchId);
   const item = await itemForBranchWrite(tx, input.saleItemId);
   const member = await requireMember(tx, item.id, input.branchId);
   const base = await itemBase(tx, item.id);

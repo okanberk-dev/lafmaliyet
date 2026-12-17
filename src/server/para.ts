@@ -1,11 +1,14 @@
 import "server-only";
 
+import { inArray } from "drizzle-orm";
+
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, subeninParasi, type ParaDurumu } from "@/lib/para";
 import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI, yabanciParada } from "@/lib/yabanci-rapor";
 
 import { currentBranches, currentBranchScopeDurumu, withBranchScope, type KapsamDurumu } from "./branch-scope";
+import { schema as s, type DB } from "./db";
 import { hataOzeti } from "./db/retry";
 import { UserError } from "./user-error";
 
@@ -90,4 +93,46 @@ export async function ayniParaKaydi(...subeler: (string | null | undefined)[]): 
     if ((await kayitParasi(b)).birim !== secili.birim) throw new UserError(BASKA_PARA_KAYDI);
   }
   return secili;
+}
+
+type Islem = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Para kaydı kilidinin reddi: kaydın tutarları yazıldığı para biriminde değil, şube bu arada başka para birimine geçti */
+export const PARA_BIRIMI_DEGISTI = "Şubenin para birimi bu arada değişti: sayfayı yenileyip yeniden deneyin";
+
+/**
+ * Para kaydı yazan işlemin şube kilidi (K-05): kaydın şubelerinin satırı işlem sonuna dek paylaşımlı kilitlenir ve para
+ * birimi kilitli satırdan yeniden okunur. Şube düzenlemesi (src/server/actions/branches.ts updateBranch) para birimini
+ * değiştirirken aynı satırı `for update` ile kilitleyip para kaydına (`paraKaydiVar`) yeniden bakar. Böylece şubenin ilk
+ * para kaydı ile para birimi değişikliği yarışırsa ikisi sıralanır: kayıt önce kilitlerse düzenleme bekler, kaydı görür
+ * ve reddedilir (`PARA_KAYDI_KILIDI`); düzenleme önce kilitlerse kayıt bekler, yeni para birimini görür ve tutarları eski
+ * para biriminde yazılmışsa reddedilir (`PARA_BIRIMI_DEGISTI`). Şube hiçbir sırada eski para birimli kayıtla yeni para
+ * birimine geçmez.
+ *
+ * Kilit `for key share`: yalnız `for update` ile çakışır. Şube satırının sıradan düzenlemesi (ad, POS oranı, e-posta,
+ * açık / kapalı; `update` `for no key update` alır, şube tablosunda birincil anahtardan başka tekil sütun yok) ve
+ * perakende yazıcılarının `for share`'i para kaydını beklemez, birbirini de bekletmez; dış anahtarlı tabloya satır yazan
+ * işlem aynı kilidi zaten alır (Postgres'in dış anahtar denetimi). `for share` şube satırını güncelleyen her düzenlemeyi
+ * para kaydının işlem sonuna dek bekletirdi ve aynı işlemde şube satırını da güncelleyen iki yazıcıyı ölü kilide
+ * sokabilirdi (ikisi de paylaşımlı tutar, ikisi de günceller).
+ *
+ * Ölü kilit: işlemin İLK sorgusu olarak çağrılır. Para birimi değiştiren düzenleme işleminde önce yalnız bu satırı
+ * kilitler, para kaydı tablolarında satır kilitlemez; yazıcı başka bir şey tutmadan beklerse çevrim kurulamaz. Birden çok
+ * şube (şubeler arası taşıma) tek sorguda kimlik sırasıyla kilitlenir.
+ *
+ * `birim`: kaydın tutarlarının para birimi (eylemin para kapısının gördüğü: `ayniParaKaydi`'nin ya da `kayitParasi`'nın
+ * birimi; yalnız Türk lirası şubede açık ekranlarda ana para birimi). Kilitli satırın para birimi farklıysa
+ * `PARA_BIRIMI_DEGISTI`. `null`: tutarı şubenin para biriminden bağımsız yazan yol, yalnız kilit. Boş, `null` ve "Tümü"
+ * şube atlanır (işletme geneli kayıt şube satırına bağlı değil)
+ */
+export async function paraKaydiKilidi(tx: Islem, birim: string | null, ...subeler: (string | null | undefined)[]): Promise<void> {
+  const idler = [...new Set(subeler.filter((b): b is string => !!b && b !== ALL_BRANCHES))].sort();
+  if (!idler.length) return;
+  const satirlar = await tx
+    .select({ id: s.branches.id, currency: s.branches.currency })
+    .from(s.branches)
+    .where(inArray(s.branches.id, idler))
+    .orderBy(s.branches.id)
+    .for("key share");
+  if (birim !== null && satirlar.some((r) => r.currency !== birim)) throw new UserError(PARA_BIRIMI_DEGISTI);
 }
