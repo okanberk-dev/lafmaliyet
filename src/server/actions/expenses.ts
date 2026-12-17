@@ -20,7 +20,7 @@ import { linkedUntil } from "@/lib/photo-rules";
 import { addDays, todayTR } from "@/lib/reminders";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
-import { readInvoiceCategories } from "@/server/invoice-categories";
+import { lockedInvoiceCategories } from "@/server/invoice-categories";
 import { ayniParaKaydi, paraKaydiKilidi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 import { assertNotHeld } from "@/server/staff-requests/core";
@@ -349,26 +349,27 @@ export async function saveExpenseCategory(input: z.input<typeof categorySchema>)
   return attempt(async () => {
     const me = await requireAdmin();
     const { id, ...data } = categorySchema.parse(input);
-    const db = getDb();
-    const cats = await readInvoiceCategories(db);
-    // Mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır
-    if (data.invoiceCategory && !(isKnownCategory(cats, data.invoiceCategory) && isMappableCategory(cats, data.invoiceCategory))) {
-      throw new UserError(`"${categoryName(cats, data.invoiceCategory)}" faturaları zaten gelir-gidere giriyor ya da kafe dışı; harcamaya bağlanamaz`);
-    }
-    const all = await db.select().from(s.expenseCategories);
-    const dup = all.find((c) => c.id !== id && fold(c.name) === fold(data.name));
-    if (dup) throw new UserError(`"${dup.name}" adında bir kategori zaten var`);
-    const taken = data.invoiceCategory ? all.find((c) => c.id !== id && c.invoiceCategory === data.invoiceCategory) : null;
-    if (taken) throw new UserError(`"${categoryName(cats, data.invoiceCategory!)}" faturaları zaten "${taken.name}" kategorisinde sayılıyor; iki kez sayılmasın`);
-    let savedId: number;
-    if (id) {
-      const [row] = await db.update(s.expenseCategories).set(data).where(eq(s.expenseCategories.id, id)).returning({ id: s.expenseCategories.id });
-      if (!row) throw new UserError("Kategori bulunamadı");
-      savedId = row.id;
-    } else {
+    // Bağlanan fatura kategorisi yazımla aynı işlemde denetlenir: o arada silinen kategoriye bağ kalmasın
+    const savedId = await getDb().transaction(async (tx) => {
+      const cats = await lockedInvoiceCategories(tx);
+      // Mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır
+      if (data.invoiceCategory && !(isKnownCategory(cats, data.invoiceCategory) && isMappableCategory(cats, data.invoiceCategory))) {
+        throw new UserError(`"${categoryName(cats, data.invoiceCategory)}" faturaları zaten gelir-gidere giriyor ya da kafe dışı; harcamaya bağlanamaz`);
+      }
+      const all = await tx.select().from(s.expenseCategories);
+      const dup = all.find((c) => c.id !== id && fold(c.name) === fold(data.name));
+      if (dup) throw new UserError(`"${dup.name}" adında bir kategori zaten var`);
+      const taken = data.invoiceCategory ? all.find((c) => c.id !== id && c.invoiceCategory === data.invoiceCategory) : null;
+      if (taken) throw new UserError(`"${categoryName(cats, data.invoiceCategory!)}" faturaları zaten "${taken.name}" kategorisinde sayılıyor; iki kez sayılmasın`);
+      if (id) {
+        const [row] = await tx.update(s.expenseCategories).set(data).where(eq(s.expenseCategories.id, id)).returning({ id: s.expenseCategories.id });
+        if (!row) throw new UserError("Kategori bulunamadı");
+        return row.id;
+      }
       const sortOrder = Math.max(0, ...all.map((c) => c.sortOrder)) + 1;
-      [{ id: savedId }] = await db.insert(s.expenseCategories).values({ ...data, sortOrder }).returning({ id: s.expenseCategories.id });
-    }
+      const [row] = await tx.insert(s.expenseCategories).values({ ...data, sortOrder }).returning({ id: s.expenseCategories.id });
+      return row.id;
+    });
     await logActivity(me, id ? "Harcama kategorisi düzenlendi" : "Harcama kategorisi eklendi", data.name);
     refresh();
     return { id: savedId };

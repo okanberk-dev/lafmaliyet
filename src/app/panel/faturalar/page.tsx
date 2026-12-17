@@ -16,7 +16,7 @@ import { monthOfDate, normalizeSupplier } from "@/lib/calc/engine";
 import { unpaidSummary } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { monthLabel, monthShort, num, tl } from "@/lib/format";
-import { categoryName, categoryRole, datasetCategories, goodsCategoryNames, isGoodsCategory, isSeparateCategory, type InvoiceCategories, type InvoiceCategoryRole } from "@/lib/invoice-categories";
+import { categoryName, categoryRole, datasetCategories, goodsCategoryNames, goodsCostNames, isGoodsCategory, isSeparateCategory, type InvoiceCategories, type InvoiceCategoryRole } from "@/lib/invoice-categories";
 import { cn } from "@/lib/utils";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import { namedTill, tillBranches } from "@/lib/branches";
@@ -180,7 +180,7 @@ async function InvoicesContent() {
 
   // Fatura kategorileri Ayarlar'daki sırayla (pasifler de: kaydı olan satırında kalır)
   const cats = datasetCategories(model.ds);
-  const goodsNames = goodsCategoryNames(cats).join(" + ");
+  const goodsNames = goodsCostNames(cats, invoices.map((i) => i.category)).join(" + ");
   const categoryDot = (c: string) => ROLE_DOT[categoryRole(cats, c)];
   const allSummary = cats
     .map(({ key: c, name }) => ({

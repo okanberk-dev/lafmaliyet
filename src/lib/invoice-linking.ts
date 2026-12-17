@@ -39,7 +39,7 @@ export function stockOnlyText(cats: InvoiceCategories, category: string, expense
 /**
  * Hammaddeye bağlanmaya aday kalemlerin geldiği fatura kategorileri: mal alışları, Temizlik & Sarf ve "Diğer". Komisyon, kira,
  * demirbaş, yazılım, reklam ve hizmet faturalarının kalemleri listeyi doldurmasın. Paraşüt sayfasının "Bekleyen"
- * listesi aynı kümeyi sorguda kullanır (src/server/invoice-categories.ts linkableCategory). "Temizlik & Sarf" da
+ * listesi aynı kümeyi sorguda kullanır (src/server/invoice-category-where.ts linkableCategory). "Temizlik & Sarf" da
  * (25 Kasım 2026): karışık faturanın (Avansas) gıda kalemi bağlanınca mal alışı sayılır. Kalem "Hammaddeye bağla" ile
  * Paraşüt sayfasına gönderilebilir mi (orada listelenir mi)
  */

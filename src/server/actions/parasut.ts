@@ -11,7 +11,7 @@ import { NOT_INGREDIENT_REASONS, REASON_LABEL, type NotIngredientReason } from "
 import { addIgnored, addIgnoredSupplier, removeIgnored, removeIgnoredSupplier } from "@/lib/product-ignore";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
-import { assertInvoiceCategories } from "@/server/invoice-categories";
+import { lockedInvoiceCategories } from "@/server/invoice-categories";
 import { companyClash, type ParasutInvoiceScope } from "@/lib/parasut/accounts";
 import { taxConfirmCopy, type TaxQuestion } from "@/lib/parasut/company";
 import { listBranches } from "@/server/branches";
@@ -307,13 +307,15 @@ export async function saveCategoryRule(input: z.input<typeof ruleSchema>) {
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/parasut");
     const { id, ...data } = ruleSchema.parse(input);
-    const db = getDb();
-    const cats = await assertInvoiceCategories(db, [data.category]);
-    const same = await db.select().from(s.parasutCategoryRules).where(eq(s.parasutCategoryRules.matchType, data.matchType));
-    const dup = same.find((r) => r.id !== id && samePattern(r.pattern, data.pattern));
-    if (dup) throw new UserError(`“${dup.pattern}” için zaten bir kural var (→ ${categoryName(cats, dup.category)}); onu düzenleyin`);
-    if (id) await db.update(s.parasutCategoryRules).set(data).where(eq(s.parasutCategoryRules.id, id));
-    else await db.insert(s.parasutCategoryRules).values(data);
+    const cats = await getDb().transaction(async (tx) => {
+      const cats = await lockedInvoiceCategories(tx, [data.category], "Kategori seçin");
+      const same = await tx.select().from(s.parasutCategoryRules).where(eq(s.parasutCategoryRules.matchType, data.matchType));
+      const dup = same.find((r) => r.id !== id && samePattern(r.pattern, data.pattern));
+      if (dup) throw new UserError(`“${dup.pattern}” için zaten bir kural var (→ ${categoryName(cats, dup.category)}); onu düzenleyin`);
+      if (id) await tx.update(s.parasutCategoryRules).set(data).where(eq(s.parasutCategoryRules.id, id));
+      else await tx.insert(s.parasutCategoryRules).values(data);
+      return cats;
+    });
     await logActivity(me, "Paraşüt kategori kuralı", `“${data.pattern}” → ${categoryName(cats, data.category)}`);
     refresh();
     return null;

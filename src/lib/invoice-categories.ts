@@ -81,26 +81,33 @@ export const CATEGORY_NAME_MAX = 60;
 /** "Mal alımları" hızlı süzgeci (Faturalar, ?kategori=mal): mal maliyeti sayılan kategoriler; kategori adı olamaz */
 export const GOODS_FILTER = "mal";
 
-/** İki yazım aynı ad mı ("Kırtasiye" = "kirtasiye"): büyük/küçük harf, aksan ve fazla boşluk sayılmaz */
+/** Görünmeyen karakterler (sıfır genişlik, yumuşak tire, yön işareti…): yapıştırılan adda kalır, iki ad ekranda aynı görünürdü */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/** Adın kaydedilen hâli: görünmeyen karakterler ayıklanır, iç boşluklar teke iner, baştaki ve sondaki boşluk gider */
+export const cleanCategoryName = (name: string): string => name.replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
+
+/** İki yazım aynı ad mı ("Kırtasiye" = "kirtasiye"): büyük/küçük harf, aksan, fazla boşluk ve görünmeyen karakter sayılmaz */
 export const foldCategoryName = (name: string): string =>
-  name
-    .toLocaleLowerCase("tr-TR")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/ı/g, "i")
-    .replace(/\s+/g, " ")
-    .trim();
+  cleanCategoryName(
+    name
+      .toLocaleLowerCase("tr-TR")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/ı/g, "i"),
+  );
 
 /**
  * Adın sorunu (yoksa null): boş, uzun, harf ya da rakamla başlamayan ve çalışma kitabının toplam formüllerinde (SUMIFS)
- * joker ya da işleç sayılan karakterli ad olmaz
+ * joker ya da işleç sayılan karakterli ad olmaz. Kaydedilecek hâline (cleanCategoryName) bakılır; satır sonu ve öbür denetim
+ * karakterleri boşluğa çevrilmez, reddedilir
  */
 export function categoryNameIssue(name: string): string | null {
-  const t = name.trim();
+  const t = cleanCategoryName(name);
   if (!t) return "Kategori adı gerekli";
   if (t.length > CATEGORY_NAME_MAX) return `Kategori adı en çok ${CATEGORY_NAME_MAX} karakter olabilir`;
   if (!/^[\p{L}\p{N}]/u.test(t)) return "Kategori adı harf ya da rakamla başlamalı";
-  if (/[*?~<>="\p{Cc}]/u.test(t)) return 'Kategori adında * ? ~ < > = " kullanılamaz';
+  if (/[*?~<>="]/.test(t) || /\p{Cc}/u.test(name.trim())) return 'Kategori adında * ? ~ < > = " kullanılamaz';
   if (foldCategoryName(t) === GOODS_FILTER) return "“mal” adı süzgeçte kullanılıyor; daha açık bir ad yazın";
   return null;
 }
@@ -140,7 +147,7 @@ export function selectableCategories(cats: InvoiceCategories, current?: string |
   return out;
 }
 
-/** Aktif mal kategorilerinin adları: "Mal maliyeti = A + B" ve "Kategorisini A, B ya da C yapın" metinlerinde */
+/** Aktif mal kategorilerinin adları: "Kategorisini A, B ya da C yapın" metinlerinde (seçilebilenler) */
 export const goodsCategoryNames = (cats: InvoiceCategories): string[] => cats.filter((c) => c.role === "mal" && c.active).map((c) => c.name);
 
 /**
@@ -153,3 +160,9 @@ export function reportCategories(cats: InvoiceCategories, used: Iterable<string>
   for (const k of seen) if (!isKnownCategory(cats, k)) out.push(k);
   return out;
 }
+
+/** "Mal maliyeti = A + B"nin adları: tutara giren bütün mal kategorileri, faturası olan pasifler de (çalışma kitabıyla aynı küme) */
+export const goodsCostNames = (cats: InvoiceCategories, used: Iterable<string>): string[] =>
+  reportCategories(cats, used)
+    .filter((k) => isGoodsCategory(cats, k))
+    .map((k) => categoryName(cats, k));

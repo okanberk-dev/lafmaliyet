@@ -4,19 +4,20 @@ import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { DELETED_BILLS_KEY } from "@/app/panel/faturalar/rules";
 import {
   canDeactivateCategory,
   categoryNameIssue,
+  cleanCategoryName,
   foldCategoryName,
   INVOICE_CATEGORY_ROLE_LABEL,
   isBuiltInCategory,
   NEW_CATEGORY_ROLES,
-  type InvoiceCategory,
   type InvoiceCategoryRole,
 } from "@/lib/invoice-categories";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { readInvoiceCategories } from "@/server/invoice-categories";
+import { lockInvoiceCategoriesForChange } from "@/server/invoice-categories";
 
 import { logActivity } from "./log";
 import { attempt, UserError } from "./util";
@@ -32,7 +33,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const zName = z.string({ message: "Kategori adı gerekli" }).transform((v, ctx) => {
   const issue = categoryNameIssue(v);
   if (issue) ctx.addIssue({ code: "custom", message: issue });
-  return v.trim();
+  return cleanCategoryName(v);
 });
 const rowSchema = z.object({
   /** Boş: yeni kategori; anahtarı yazılan addır */
@@ -44,31 +45,42 @@ const rowSchema = z.object({
 export type InvoiceCategoryInput = z.input<typeof rowSchema>;
 
 const STALE = "Kategori listesi siz düzenlerken değişti; sayfayı yenileyip yeniden deneyin";
+/** Formun dayandığı liste: düzenlemeye başlarken (ya da sunucudan son gelen listede) sıra, ad ve aktiflik */
+const seenSchema = z.array(z.object({ key: z.string(), name: z.string(), active: z.boolean() }), { message: STALE });
+export type InvoiceCategorySeen = z.input<typeof seenSchema>;
 
-/** Aynı anda iki düzenleme birbirinin üstüne yazmasın */
-async function lockedList(tx: Tx): Promise<InvoiceCategory[]> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('invoice-categories'))`);
-  return readInvoiceCategories(tx);
-}
-
-/** Kayıtlarda duran kategori değerleri: faturalar, Aylık harcamalar'ın bağları, Paraşüt kuralları */
-async function valuesInRecords(tx: Tx): Promise<string[]> {
+/**
+ * Listede olmayan kategori değerleri, sade adıyla: `records` kayıtlarda duranlar (faturalar, Aylık harcamalar'ın bağları,
+ * Paraşüt kuralları; gider sayılıyorlar), `copies` yalnız silinen Paraşüt faturalarının geri alınabilir kopyalarında duranlar
+ * (hiçbir toplama girmiyorlar)
+ */
+async function unlistedValues(tx: Tx, listed: ReadonlyMap<string, unknown>): Promise<{ records: Map<string, string>; copies: Map<string, string> }> {
   const invoices = await tx.selectDistinct({ v: s.invoices.category }).from(s.invoices);
   const links = await tx.selectDistinct({ v: s.expenseCategories.invoiceCategory }).from(s.expenseCategories);
   const rules = await tx.selectDistinct({ v: s.parasutCategoryRules.category }).from(s.parasutCategoryRules);
-  return [...new Set([...invoices, ...links, ...rules].map((r) => r.v))].filter((v): v is string => v !== null);
+  const [state] = await tx.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, DELETED_BILLS_KEY)).limit(1);
+  const deleted = Array.isArray(state?.value) ? (state.value as { row?: { category?: unknown } | null }[]).map((e) => ({ v: e?.row?.category })) : [];
+  const byName = (rows: { v: unknown }[]) =>
+    new Map(rows.flatMap(({ v }) => (typeof v === "string" && v && !listed.has(v) ? [[foldCategoryName(v), v] as const] : [])));
+  return { records: byName([...invoices, ...links, ...rules]), copies: byName(deleted) };
 }
 
-/** Bütün liste tek kayıtta: sıra satırların sırasıdır, anahtarsız satır yeni kategoridir */
-export async function saveInvoiceCategories(rows: InvoiceCategoryInput[]) {
+/**
+ * Bütün liste tek kayıtta: sıra satırların sırasıdır, anahtarsız satır yeni kategoridir. `seen` formun dayandığı listedir:
+ * bu arada başkası ad, aktiflik, sıra değiştirdiyse ya da kategori ekleyip sildiyse kayıt reddedilir (form bütün listeyi
+ * yazar, başkasının değişikliğini sessizce geri alırdı)
+ */
+export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: InvoiceCategorySeen) {
   return attempt(async () => {
     const me = await requireAdmin();
     const data = z.array(rowSchema).min(1).max(200).parse(rows);
+    const base = seenSchema.parse(seen);
     const done = await getDb().transaction(async (tx) => {
-      const before = await lockedList(tx);
+      const before = await lockInvoiceCategoriesForChange(tx);
       const byKey = new Map(before.map((c) => [c.key, c]));
+      if (base.length !== before.length || base.some((c, i) => c.key !== before[i].key || c.name !== before[i].name || c.active !== before[i].active)) throw new UserError(STALE);
       const sent = data.filter((r) => r.key !== null).map((r) => r.key!);
-      // Form bütün listeyi gönderir: eksik ya da tanınmayan anahtar, listenin bu arada değiştiği demektir
+      // Form bütün listeyi gönderir: eksik ya da tanınmayan anahtarla liste yarım yazılmaz
       if (sent.length !== before.length || new Set(sent).size !== sent.length || sent.some((k) => !byKey.has(k))) throw new UserError(STALE);
 
       const names = new Map<string, string>();
@@ -78,7 +90,7 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[]) {
         names.set(f, r.name);
       }
       // Listede olmayan eski değer raporda kendi adıyla durur: başka kategori onun adını almasın
-      const unlisted = new Map((await valuesInRecords(tx)).filter((v) => !byKey.has(v)).map((v) => [foldCategoryName(v), v]));
+      const { records, copies } = await unlistedValues(tx, byKey);
 
       const changes: string[] = [];
       const added: string[] = [];
@@ -89,18 +101,22 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[]) {
         const owner = was?.name === r.name ? null : before.find((c) => c.key !== was?.key && foldCategoryName(c.key) === f);
         if (owner) throw new UserError(`“${r.name}”, “${owner.name}” kategorisinin ilk adı; başka bir ad yazın`);
         if (was) {
-          if (was.name !== r.name && foldCategoryName(was.key) !== f && unlisted.has(f)) throw new UserError(`“${r.name}” adıyla kayıtlı eski faturalar var; başka bir ad yazın`);
+          if (was.name !== r.name && foldCategoryName(was.key) !== f) {
+            if (records.has(f)) throw new UserError(`“${r.name}” adıyla kayıtlı eski faturalar var; başka bir ad yazın`);
+            if (copies.has(f)) throw new UserError(`“${r.name}” kategorisinden silinmiş, geri alınabilir Paraşüt faturaları var; başka bir ad yazın`);
+          }
           if (!r.active && was.active && !canDeactivateCategory(was.key)) throw new UserError(`“${r.name}” pasife alınamaz: yeni faturalar buraya yazılır`);
           if (was.name !== r.name) changes.push(`“${was.name}” → “${r.name}”`);
           if (was.active !== r.active) changes.push(`“${r.name}” ${r.active ? "yeniden aktif" : "pasif"}`);
           return { key: was.key, name: r.name, role: was.role, active: r.active, sortOrder: i + 1 };
         }
         if (!r.role) throw new UserError("Kategorinin gelir-giderdeki yerini seçin");
-        // Bu adla kayıtlı eski değer varsa yeni kategori onu üstlenir; o kayıtlar bugüne kadar gider sayıldı, yeri değişmesin
-        const old = unlisted.get(f);
+        // Bu adla kayıtlı eski değer varsa yeni kategori onu üstlenir; o kayıtlar bugüne kadar gider sayıldı, yeri değişmesin.
+        // Yalnız silinmiş faturanın kopyasındaysa yer serbest: hiçbir toplamda değil, "geri al" yeniden çalışsın diye üstlenilir
+        const old = records.get(f);
         if (old !== undefined && r.role !== "gider") throw new UserError(`“${r.name}” adıyla kayıtlı eski faturalar gider sayılıyor; yerini “${INVOICE_CATEGORY_ROLE_LABEL.gider}” seçin`);
         added.push(`${r.name} (${INVOICE_CATEGORY_ROLE_LABEL[r.role]})`);
-        return { key: old ?? r.name, name: r.name, role: r.role, active: r.active, sortOrder: i + 1 };
+        return { key: old ?? copies.get(f) ?? r.name, name: r.name, role: r.role, active: r.active, sortOrder: i + 1 };
       });
       const kept = next.filter((r) => byKey.has(r.key)).map((r) => r.key);
       if (kept.some((k, i) => k !== before[i].key)) changes.push("sıra değişti");
@@ -133,7 +149,7 @@ export async function deleteInvoiceCategory(key: string) {
     const me = await requireAdmin();
     const k = z.string().min(1).parse(key);
     const name = await getDb().transaction(async (tx) => {
-      const cat = (await lockedList(tx)).find((c) => c.key === k);
+      const cat = (await lockInvoiceCategoriesForChange(tx)).find((c) => c.key === k);
       if (!cat) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
       if (isBuiltInCategory(k)) throw new UserError(`“${cat.name}” yerleşik bir kategori, silinemez${canDeactivateCategory(k) ? "; kullanmıyorsanız pasif yapın" : ""}`);
       const n = sql<number>`count(*)`.mapWith(Number);

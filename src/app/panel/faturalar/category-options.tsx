@@ -6,11 +6,11 @@ export const ROLE_TONE: Record<InvoiceCategoryRole, Tone> = { mal: "green", komi
 
 /**
  * Kategori seçicinin seçenekleri (çağıran süzer: formda selectableCategories). Seçeneğin değeri kategorinin değişmeyen
- * anahtarı; adı değiştirilmemiş kategoride anahtar yazının kendisidir, ayrıca yazılmaz
+ * anahtarı, hep açık yazılır: değersiz seçenekte tarayıcı görünen yazıyı (boşlukları tekleyerek) değer sayar
  */
 export function CategoryOptions({ options }: { options: readonly InvoiceCategory[] }) {
   return options.map((c) => (
-    <option key={c.key} value={c.key === c.name ? undefined : c.key}>
+    <option key={c.key} value={c.key}>
       {c.name}
     </option>
   ));

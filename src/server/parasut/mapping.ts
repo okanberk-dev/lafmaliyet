@@ -506,7 +506,9 @@ export function pickCategory(
   return { category: OTHER_INVOICE_CATEGORY, reason: "eşleşme yok" };
 }
 
-const NO_MATCH_NOTE = "kategori: eşleşme yok";
+export const NO_MATCH_NOTE = "kategori: eşleşme yok";
+/** Notta seçimin nedeni */
+export const recategorizedNote = (reason: string) => `kategori: ${reason}`;
 
 /**
  * E-faturadan kalemsiz açılıp "eşleşme yok" kalan kaydın kategorisi, belge okununca kalem adlarıyla yeniden denenir
@@ -522,7 +524,7 @@ export function recategorizeFromLines(
   if (row.origin !== "parasut" || !row.needsReview || !lines.length || !row.note?.includes(NO_MATCH_NOTE)) return null;
   const pick = pickCategory({ supplier: row.supplier, description: null, parasutCategory: null, lines }, rules, new Map(), cats);
   if (pick.reason === "eşleşme yok") return null;
-  return { category: pick.category, note: row.note.replace(NO_MATCH_NOTE, `kategori: ${pick.reason}`), reason: pick.reason };
+  return { category: pick.category, note: row.note.replace(NO_MATCH_NOTE, recategorizedNote(pick.reason)), reason: pick.reason };
 }
 
 /**

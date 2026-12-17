@@ -3487,11 +3487,12 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const linkedInvoiceCats = new Set(expenseCats.filter((c) => invoiceCategoryMappable(c.invoiceCategory)).map((c) => c.invoiceCategory!));
     const duplicates = findDuplicateExpenses({
       fixed: allFixed.map((fe) => ({ id: fe.id, name: fe.name, amount: cells.get(`fixed:${fe.id}`)?.value ?? 0, branchId: fe.branchId ?? null })),
-      // Kalem kalem: faturanın Gelir-gider'e giren her payı (mal alışı, bağlı harcama kategorisi, komisyon)
+      // Kalem kalem: faturanın Gelir-gider'e giren her payı (mal alışı, bağlı harcama kategorisi, komisyon); kategori
+      // görünen adıyla (karşılaştırılan sabit giderin adıdır)
       invoices: invs.flatMap((i) =>
         [...invoiceParts(invoiceCats, i)]
           .filter(([k]) => k === GOODS_PART || k === COMMISSION_CATEGORY || linkedInvoiceCats.has(k))
-          .map(([k, amount]) => ({ supplier: i.supplier, category: k === GOODS_PART ? i.category : k, amount })),
+          .map(([k, amount]) => ({ supplier: i.supplier, category: categoryName(invoiceCats, k === GOODS_PART ? i.category : k), amount })),
       ),
       expenses: (expenseEntriesByMonth.get(month) ?? []).map((e) => ({
         label: catById.get(e.categoryId)?.name ?? "Harcama",

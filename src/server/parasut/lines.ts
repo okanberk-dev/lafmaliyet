@@ -5,11 +5,12 @@ import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { cleanTaxNumber } from "@/app/panel/tedarikciler/logic";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { dateTR, money } from "@/lib/format";
+import { isKnownCategory } from "@/lib/invoice-categories";
 import { todayTR } from "@/lib/reminders";
 import { loadPaymentsSince } from "@/server/data/suppliers";
 import { accountNs, parasutKey } from "@/lib/parasut/accounts";
 import { getDb, schema as s } from "@/server/db";
-import { readInvoiceCategories } from "@/server/invoice-categories";
+import { lockedInvoiceCategories, readInvoiceCategories } from "@/server/invoice-categories";
 
 import { invoiceAccountWhere } from "./accounts";
 
@@ -17,7 +18,7 @@ import { ParasutAuthError, ParasutClient, ParasutDeadlineError, ParasutError } f
 import { afterTransientFailure, orderLineReads, type UblRetries } from "./line-queue";
 import { categoryNeedsReview } from "./einvoice";
 import { UBL_RETRY_KEY } from "./keys";
-import { recategorizeFromLines } from "./mapping";
+import { NO_MATCH_NOTE, recategorizedNote, recategorizeFromLines } from "./mapping";
 import { extractUblXml, parseUbl, ublLinesToDrafts, withholdingCorrection, type UblInvoice } from "./ubl";
 
 /**
@@ -218,6 +219,11 @@ export async function readEInvoiceLines(client: ParasutClient, opts: { until: nu
     if (note !== row.note) patch.note = note;
 
     await db.transaction(async (tx) => {
+      // Kalemlerden seçilen kategori okuma sürerken silindiyse kayıt eski kategorisinde ve "eşleşme yok" notuyla kalır
+      if (recat && patch.category !== undefined && !isKnownCategory(await lockedInvoiceCategories(tx), patch.category)) {
+        delete patch.category;
+        patch.note = patch.note?.replace(recategorizedNote(recat.reason), NO_MATCH_NOTE);
+      }
       await tx.delete(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, row.id));
       if (drafts.length) {
         // Aynı e-fatura başka bir kayda bağlıyken yazılmış kalemler varsa kopya kalmasın

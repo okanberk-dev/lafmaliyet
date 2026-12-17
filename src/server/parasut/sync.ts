@@ -7,7 +7,7 @@ import { cleanTaxNumber } from "@/app/panel/tedarikciler/logic";
 import { takesCreditOnArrival } from "@/lib/cari/balance";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { dateTR, num, tl2 } from "@/lib/format";
-import type { InvoiceCategories } from "@/lib/invoice-categories";
+import { isKnownCategory, OTHER_INVOICE_CATEGORY, type InvoiceCategories } from "@/lib/invoice-categories";
 import { purchaseVat } from "@/lib/kdv";
 import { ayniTutar } from "@/lib/money";
 import { appliedKeyOf, firstPriceCertain, holdLogText, livePct, previousInvoicePrice, priceStep, reopenApplied, repeatCount, staleHolds } from "@/lib/price-hold";
@@ -27,7 +27,7 @@ import { applyCreditOnArrival, arrivalLedgerBase, cardResolver, releaseInvoiceLi
 import { loadPaidOnDelivery, loadPaymentsSince, type PaidOnDelivery } from "@/server/data/suppliers";
 import { sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { readInvoiceCategories } from "@/server/invoice-categories";
+import { lockedInvoiceCategories, readInvoiceCategories } from "@/server/invoice-categories";
 import { cafeCategory, linkableCategory } from "@/server/invoice-category-where";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { getDb, schema as s } from "@/server/db";
@@ -637,6 +637,18 @@ async function refreshForUpdate(tx: Tx, match: Existing): Promise<boolean> {
   return true;
 }
 
+const CATEGORY_GONE_REASON = "seçilen kategori silinmiş";
+
+/**
+ * Yeni faturaya yazılacak kategori, faturanın işleminde ve Ayarlar'daki silmeyle sıraya girerek okunan listeden (çalışmanın
+ * başında okunan liste dakikalar önceki hâl olabilir). Seçilen kategori o arada silindiyse fatura "Diğer" ile açılır ve
+ * kontrol bekler (categoryNeedsReview); eşitleme durmaz
+ */
+async function categoryForInsert(tx: Tx, ctx: Ctx, pick: { category: string; reason: string }): Promise<{ category: string; reason: string }> {
+  ctx.categories = await lockedInvoiceCategories(tx);
+  return isKnownCategory(ctx.categories, pick.category) ? pick : { category: OTHER_INVOICE_CATEGORY, reason: CATEGORY_GONE_REASON };
+}
+
 /** Eşitleme sürerken silinmiş kaydı bu çalışmanın listesinden çıkarır (refreshForUpdate false döndü) */
 function forget(ctx: Ctx, match: Existing) {
   const at = ctx.existing.indexOf(match);
@@ -881,13 +893,13 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     if (kept) return;
   } else {
     const supplier = ctx.alias(d.supplier);
-    const { category, reason } =
+    const pick =
       supplier === PLACEHOLDER_SUPPLIER
         ? pickCategory({ ...d, supplier }, ctx.rules, new Map(), ctx.categories)
         : pickCategory({ ...d, supplier }, ctx.rules, ctx.history, ctx.categories);
     const pay = newInvoicePayment(
       // Komisyon yalnız kategori güvenilirse (kural, geçmiş, platform listesi) ödendi sayılır; ipucu tahmini sayılmaz
-      { payable: d.payable, date: d.date, parasutUnpaid: d.unpaid, commission: category === COMMISSION_CATEGORY && !categoryNeedsReview(reason) },
+      { payable: d.payable, date: d.date, parasutUnpaid: d.unpaid, commission: pick.category === COMMISSION_CATEGORY && !categoryNeedsReview(pick.reason) },
       ctx.paidOnDelivery(supplier, taxRaw),
       ctx.paymentsSince,
     );
@@ -905,6 +917,7 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
       d.missingRate ? missingRateNote(d.missingRate) : "",
     ].filter(Boolean);
     const row = await db.transaction(async (tx) => {
+      const { category, reason } = await categoryForInsert(tx, ctx, pick);
       const [created] = await tx
         .insert(s.invoices)
         .values({
@@ -2047,7 +2060,7 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
   }
 
   const supplier = ctx.alias(d.supplier);
-  const { category, reason } = pickCategory(
+  const pick = pickCategory(
     { supplier, description: null, parasutCategory: null, lines: [] },
     ctx.rules,
     supplier === PLACEHOLDER_SUPPLIER ? new Map() : ctx.history,
@@ -2055,43 +2068,43 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
   );
   // Aynı GİB numarası tedarikçisi tutmayan bağsız bir kayıtta (adı başka yazılmış aynı fatura olabilir): kontrol bekler
   const clash = gibNoClash(d, ctx.existing.filter((e) => !e.eInvoiceId));
-  const note = [
-    `Paraşüt e-faturası (içeri alınmadan) · kategori: ${reason}`,
-    d.withholding ? "tevkifatlı: tutarı kontrol edin" : "",
-    clash ? gibNoClashNote(clash) : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const noteFor = (reason: string) =>
+    [`Paraşüt e-faturası (içeri alınmadan) · kategori: ${reason}`, d.withholding ? "tevkifatlı: tutarı kontrol edin" : "", clash ? gibNoClashNote(clash) : ""].filter(Boolean).join(" · ");
   // E-faturada ödeme bilgisi yok (parasutUnpaid null)
   const pay = newInvoicePayment(
-    { payable: d.payable, date: d.date, parasutUnpaid: null, commission: category === COMMISSION_CATEGORY && !categoryNeedsReview(reason) },
+    { payable: d.payable, date: d.date, parasutUnpaid: null, commission: pick.category === COMMISSION_CATEGORY && !categoryNeedsReview(pick.reason) },
     ctx.paidOnDelivery(supplier, d.supplierTaxNo),
     ctx.paymentsSince,
   );
   const supplierTaxNumber = cleanTaxNumber(d.supplierTaxNo);
   const trackedCard = ctx.trackedCard(supplier, d.supplierTaxNo);
-  const [row] = await db
-    .insert(s.invoices)
-    .values({
-      ...values,
-      supplier,
-      supplierTaxNumber,
-      category,
-      ...pay,
-      source: "parasut",
-      origin: "parasut",
-      eInvoiceId: d.eInvoiceId,
-      eInvoiceUuid: d.uuid,
-      parasutAccount: ctx.account,
-      // Ayrı Paraşüt hesabının faturası o şubenin; yoksa tedarikçinin varsayılanı, o da yoksa şubesi seçilmemiş
-      ...newInvoiceBranch({ accountBranch: ctx.invoiceBranch, supplierDefault: ctx.supplierBranch(supplier, d.supplierTaxNo) }),
-      syncedAt: now,
-      needsReview: categoryNeedsReview(reason) || d.withholding || clash !== null,
-      note,
-      // E-faturada ödeme bilgisi yok (kalan boş): taban 0
-      ledgerBase: arrivalLedgerBase(trackedCard, { date: d.date, payable: d.payable, unpaid: pay.unpaid, outstanding: null }),
-    })
-    .returning({ id: s.invoices.id, createdAt: s.invoices.createdAt });
+  const { row, note } = await db.transaction(async (tx) => {
+    const { category, reason } = await categoryForInsert(tx, ctx, pick);
+    const note = noteFor(reason);
+    const [row] = await tx
+      .insert(s.invoices)
+      .values({
+        ...values,
+        supplier,
+        supplierTaxNumber,
+        category,
+        ...pay,
+        source: "parasut",
+        origin: "parasut",
+        eInvoiceId: d.eInvoiceId,
+        eInvoiceUuid: d.uuid,
+        parasutAccount: ctx.account,
+        // Ayrı Paraşüt hesabının faturası o şubenin; yoksa tedarikçinin varsayılanı, o da yoksa şubesi seçilmemiş
+        ...newInvoiceBranch({ accountBranch: ctx.invoiceBranch, supplierDefault: ctx.supplierBranch(supplier, d.supplierTaxNo) }),
+        syncedAt: now,
+        needsReview: categoryNeedsReview(reason) || d.withholding || clash !== null,
+        note,
+        // E-faturada ödeme bilgisi yok (kalan boş): taban 0
+        ledgerBase: arrivalLedgerBase(trackedCard, { date: d.date, payable: d.payable, unpaid: pay.unpaid, outstanding: null }),
+      })
+      .returning({ id: s.invoices.id, createdAt: s.invoices.createdAt });
+    return { row, note };
+  });
   if (trackedCard !== null && takesCreditOnArrival({ date: d.date, unpaid: pay.unpaid }, trackedCard.since) && ctx.paidOnDelivery(supplier, d.supplierTaxNo)) {
     ctx.pesinTracked.push({ id: row.id, cardId: trackedCard.id });
   }

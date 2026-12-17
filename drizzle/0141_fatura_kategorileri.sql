@@ -1,8 +1,10 @@
 -- Fatura kategorileri tablosu (P6a, 17 Aralık 2026; docs/PARASUT.md › 4. Kategori): liste koddan tabloya taşındı, Ayarlar ›
 -- Fatura kategorileri'nde düzenlenir. Tohum o günkü kod listesinin aynısıdır (sıra, ad ve gelir-giderdeki yer), kayıtların
 -- hiçbirine dokunulmaz. "key" kayıtlarda duran değerdir ve değişmez, "name" ekrandaki addır. "ortak_hesabi" rolündeki satır
--- sahibin yazdığı kategori adıdır; kod onu adıyla değil rolüyle tanır, adı Ayarlar'dan değiştirilir. Geri dönüş: tablo
--- düşürülür (DROP TABLE "invoice_categories"); başka hiçbir şey ona bağlı değil, eski kod tablosuz da tablolu da çalışır.
+-- sahibin yazdığı kategori adıdır; kod onu adıyla değil rolüyle tanır, adı Ayarlar'dan değiştirilir. Geri dönüş: eski kod
+-- tabloyla da çalışır, tablo yerinde bırakılır. Düşürülecekse (DROP TABLE "invoice_categories") bu göçün kaydı da aynı
+-- işlemde silinir: drizzle.__drizzle_migrations'ta created_at'i drizzle/meta/_journal.json'daki "when" olan satır. Kayıt
+-- kalırsa yeniden yayında göç atlanır, tablo geri gelmez ve faturaları okuyan sayfalar açılmaz.
 CREATE TABLE "invoice_categories" (
 	"key" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,

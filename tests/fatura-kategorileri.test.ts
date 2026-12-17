@@ -1,6 +1,8 @@
 // Fatura kategorileri tablodan (P6a, 17 Aralık 2026; docs/PARASUT.md › 4a): göçün tohumu kodun yerleşik listesiyle aynı;
 // ad değişince ve kategori pasife alınınca gelir-gider, fatura payları ve çalışma kitabının rakamları oynamaz; pasif
-// kategori yeni seçimde çıkmaz, kuralda ve geçmişte geçer; ad kuralları; kodda ve belgelerde kişi adı kalmadı.
+// kategori yeni seçimde çıkmaz, kuralda ve geçmişte geçer; ad kuralları; kodda ve belgelerde kişi adı kalmadı. Bağımsız
+// incelemenin bulguları: "aynı gider iki kez" görünen ada bakar, "Mal maliyeti = …" çalışma kitabıyla aynı kümeyi yazar,
+// seçeneğin değeri hep açık yazılır, görünmeyen karakter ve çift boşluk adda kalmaz, formun satırları sunucuyla birleşir.
 // Çalıştırma: npx tsx --test tests/fatura-kategorileri.test.ts
 
 import assert from "node:assert/strict";
@@ -10,8 +12,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import type ExcelJS from "exceljs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { buildWorkbook } from "../src/app/api/export/workbook";
+import { mergeRows, nameChanged, rowOf, rowsDirty, type CategoryRow, type InvoiceCategoryItem } from "../src/app/panel/ayarlar/invoice-category-rows";
+import { CategoryOptions } from "../src/app/panel/faturalar/category-options";
 import { createModel } from "../src/lib/calc/engine";
 import { COMMISSION_CATEGORY } from "../src/lib/constants";
 import {
@@ -20,9 +26,11 @@ import {
   categoryName,
   categoryNameIssue,
   categoryRole,
+  cleanCategoryName,
   DEFAULT_INVOICE_CATEGORY,
   foldCategoryName,
   goodsCategoryNames,
+  goodsCostNames,
   isBuiltInCategory,
   isGoodsCategory,
   isMappableCategory,
@@ -138,6 +146,135 @@ test("ad kuralları: boş, uzun, formül jokeri ve süzgeç sözcüğü olmaz; a
   for (const c of SEED_CATEGORIES) assert.equal(categoryNameIssue(c.name), null, c.name);
   assert.equal(foldCategoryName("  KIRTASİYE  Gideri "), foldCategoryName("kırtasiye gideri"));
   assert.notEqual(foldCategoryName("Su & Gaz"), foldCategoryName("Su Gaz"));
+});
+
+test("ad temizliği: iç boşluk teke iner, görünmeyen karakter ayıklanır; yalnız onlardan oluşan ad boştur", () => {
+  assert.equal(cleanCategoryName("  Kargo   gideri "), "Kargo gideri");
+  assert.equal(cleanCategoryName("Su\u00a0\u00a0Gaz"), "Su Gaz", "bölünmez boşluk da boşluktur");
+  // Sıfır genişlikli boşluk ve birleştirici, yumuşak tire, kelime birleştirici, BOM, yön işareti, biçim seçici
+  for (const c of ["\u200b", "\u200d", "\u00ad", "\u2060", "\ufeff", "\u200e", "\ufe0f", "\u034f", "\u3164"]) {
+    const name = `Kar${c}go${c}`;
+    assert.equal(cleanCategoryName(name), "Kargo", JSON.stringify(c));
+    assert.equal(foldCategoryName(name), foldCategoryName("KARGO"), JSON.stringify(c));
+    assert.equal(categoryNameIssue(name), null);
+    assert.equal(categoryNameIssue(`${c} ${c}`), "Kategori adı gerekli", JSON.stringify(c));
+  }
+  for (const c of SEED_CATEGORIES) assert.equal(cleanCategoryName(c.name), c.name, "tohumun adları temiz: bugünkü liste değişmez");
+});
+
+test("seçeneğin değeri hep açık yazılır: tarayıcı değersiz seçenekte görünen yazıyı boşlukları tekleyerek değer sayar", () => {
+  const options = [...SEED_CATEGORIES, { key: "Su  Gaz", name: "Su  Gaz", role: "gider" as const, active: true }, { key: "Hizmet", name: "Danışmanlık", role: "gider" as const, active: true }];
+  const html = renderToStaticMarkup(createElement("select", null, createElement(CategoryOptions, { options })));
+  const esc = (t: string) => t.replaceAll("&", "&amp;");
+  assert.deepEqual([...html.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]), options.map((c) => [esc(c.key), esc(c.name)]));
+});
+
+test("\"Mal maliyeti = …\": tutara giren pasif kategori de yazılır, çalışma kitabının satırıyla aynı; kimse pasif değilken metin aynı", () => {
+  const all = SEED_CATEGORIES.map((c) => c.key);
+  for (const used of [[], all, ["Eski kategori"]]) assert.deepEqual(goodsCostNames(SEED_CATEGORIES, used), goodsCategoryNames(SEED_CATEGORIES));
+  const cats = change("Ambalaj", { active: false });
+  assert.deepEqual(goodsCostNames(cats, ["Hizmet"]), ["Hammadde & İçecek", "Tatlı & Hazır Ürün"], "faturası olmayan pasif yazılmaz");
+  assert.deepEqual(goodsCostNames(cats, ["Ambalaj"]), ["Hammadde & İçecek", "Tatlı & Hazır Ürün", "Ambalaj"]);
+  const ds = { ...baslangicVeriKumesi(root), currentMonth: "2026-10", invoiceCategories: change("Ambalaj", { active: false, name: "Paket" }) };
+  const names = goodsCostNames(ds.invoiceCategories, ds.invoices.map((i) => i.category));
+  assert.ok(names.includes("Paket"), "başlangıç verisinde Ambalaj faturası var");
+  const seed = readSeedData(root);
+  const wb = buildWorkbook(createModel(ds), "2026-09", { investments: seed.investments.map(investmentSeed), findings: seed.findings, now: new Date("2026-10-20T10:00:00Z") });
+  const labels: string[] = [];
+  wb.getWorksheet("Aylık Alımlar")!.eachRow((r) => void labels.push(String(r.getCell(1).value ?? "")));
+  assert.ok(labels.includes(`Mal maliyeti (${names.join(" + ")})`), labels.filter((l) => l.startsWith("Mal")).join());
+  // Faturalar: formül bu kümeyi yazar, "Kategorisini … yapın" yalnız seçilebilenleri
+  const page = readFileSync(join(root, "src/app/panel/faturalar/page.tsx"), "utf8");
+  assert.match(page, /const goodsNames = goodsCostNames\(cats, invoices\.map\(\(i\) => i\.category\)\)\.join\(" \+ "\);/);
+  assert.equal(page.match(/\$\{goodsNames\}/g)?.length, 3);
+  assert.match(page, /<ReviewNotice [^>]*goodsNames=\{goodsCategoryNames\(cats\)\.join\(", "\)\}/);
+});
+
+test("aynı gider iki kez: kategorinin görünen adına bakılır, kayıttaki anahtara değil (iki yönlü)", () => {
+  const base = baslangicVeriKumesi(root);
+  const month = "2026-11";
+  const found = (key: string, name: string) => {
+    const cats = [...SEED_CATEGORIES.filter((c) => c.key !== key), { key, name, role: "gider" as const, active: true }];
+    const model = createModel({
+      ...base,
+      currentMonth: "2026-12",
+      invoiceCategories: cats,
+      months: [...base.months.filter((m) => m.month !== month), { month, openDays: 30, posRevenue: 100_000, discounts: 0, offRevenue: 0, cardShare: null, note: null }],
+      fixedExpenses: [{ id: 9100, name: "Muhasebe", section: "genel", period: "aylik", amount: 5000, note: null, active: true, startMonth: "2026-01", endMonth: null, sortOrder: 99, branchId: null }],
+      expenseCategories: [{ id: 71, name: "Dış alımlar", section: "genel", panelGroup: "diger", invoiceCategory: key, monthly: false, active: true, sortOrder: 1 }],
+      expenseEntries: [],
+      invoices: [{ id: 9900, date: `${month}-30`, supplier: "Yıldız Ltd", description: null, invoiceNo: null, category: key, amount: 5000, discount: 0, payable: 6000, unpaid: false, note: null }],
+    });
+    assert.equal(model.pnlMonth(month).cells.get("expense:71")?.value, 5000, "fatura bu ay sayılıyor");
+    return model.duplicateExpenses(month).flatMap((d) => d.matches.map((m) => [m.kind, m.label]));
+  };
+  assert.deepEqual(found("Hizmet", "Muhasebe"), [["fatura", "Yıldız Ltd"]], "adı Muhasebe yapılan kategorinin faturası uyarır");
+  assert.deepEqual(found("Muhasebe", "Kargo"), [], "ilk adı Muhasebe olan, artık Kargo denen kategori uyarmaz");
+  assert.deepEqual(found("Hizmet", "Hizmet"), []);
+});
+
+// ---------------------------------------------------------------- Ayarlar'daki formun satırları
+
+const item = (c: InvoiceCategory, p: Partial<InvoiceCategory> = {}): InvoiceCategoryItem => ({ ...c, ...p, invoices: 0, rules: 0, expenseName: null, builtIn: isBuiltInCategory(c.key), alwaysActive: !canDeactivateCategory(c.key) });
+const ITEMS = SEED_CATEGORIES.slice(0, 5).map((c) => item(c));
+const view = (rows: readonly CategoryRow[]) => rows.map((r) => [r.saved?.key ?? null, r.name, r.active]);
+
+test("form: dokunulmamış ad, aktiflik ve sıra sunucudaki yeni değeri alır; yazılmakta olan korunur", () => {
+  const [a, b, c, d, e] = ITEMS;
+  // Başkası: a'nın adı, b'nin aktifliği, d ile e'nin sırası. Bu sekmede: c'nin adı ve aktifliği yazılıyor, sonda yeni satır
+  const server = [item(a, { name: "Yeni a" }), item(b, { active: false }), item(c, { active: false }), e, d];
+  const draft: CategoryRow = { id: "yeni-1", saved: null, name: "Kargo", role: "gider", active: true };
+  const rows = [...ITEMS.map(rowOf).map((r) => (r.id === c.key ? { ...r, name: "Yazılan c" } : r)), draft];
+  const merged = mergeRows(rows, ITEMS, server);
+  assert.deepEqual(view(merged), [
+    [a.key, "Yeni a", true],
+    [b.key, b.name, false],
+    [c.key, "Yazılan c", false],
+    [e.key, e.name, true],
+    [d.key, d.name, true],
+    [null, "Kargo", true],
+  ]);
+  assert.ok(rowsDirty(merged, server), "yazılan ad ve yeni satır kaydedilmedi");
+  // Hiçbir şeye dokunulmadıysa form sunucunun listesidir
+  const clean = mergeRows(ITEMS.map(rowOf), ITEMS, server);
+  assert.deepEqual(view(clean), server.map((x) => [x.key, x.name, x.active]));
+  assert.equal(rowsDirty(clean, server), false);
+});
+
+test("form: kullanıcının sırası ve aktifliği korunur; silinen düşer, başkasının eklediği gelir, kaydedilen yeni satır anahtarını alır", () => {
+  const [a, b, c, d] = ITEMS;
+  const base = [a, b, c, d];
+  const moved = [b, a, c, d].map(rowOf).map((r) => (r.id === c.key ? { ...r, active: false } : r));
+  const server = [item(a, { name: "Yeni a" }), b, c, item(ITEMS[4])];
+  const merged = mergeRows(moved, base, server);
+  assert.deepEqual(view(merged), [
+    [b.key, b.name, true],
+    [a.key, "Yeni a", true],
+    [c.key, c.name, false],
+    [ITEMS[4].key, ITEMS[4].name, true],
+  ]);
+  const added: CategoryRow = { id: "yeni-1", saved: null, name: " Kargo  gideri\u200b ", role: "gider", active: true };
+  const kargo = item({ key: "Kargo gideri", name: "Kargo gideri", role: "gider", active: true });
+  const after = mergeRows([...base.map(rowOf), added], base, [...base, kargo]);
+  assert.deepEqual([after.at(-1)!.saved?.key, after.at(-1)!.name], ["Kargo gideri", "Kargo gideri"]);
+  assert.equal(rowsDirty(after, [...base, kargo]), false);
+});
+
+test("form: sondaki boşluk ve çift boşluk değişiklik sayılmaz; kayıttan sonra satır sunucunun temizlediği adı gösterir", () => {
+  const rows = ITEMS.map(rowOf);
+  const typed = rows.map((r, i) => (i === 3 ? { ...r, name: "Tanıtım  ve reklam " } : r));
+  assert.ok(nameChanged(typed[3]) && rowsDirty(typed, ITEMS));
+  const saved = ITEMS.map((x, i) => (i === 3 ? item(x, { name: "Tanıtım ve reklam" }) : x));
+  const merged = mergeRows(typed, ITEMS, saved);
+  assert.equal(merged[3].name, "Tanıtım ve reklam");
+  assert.equal(rowsDirty(merged, saved), false, "\"kaydedilmedi\" uyarısı kalmaz");
+  const space = rows.map((r, i) => (i === 3 ? { ...r, name: `${r.name} ` } : r));
+  assert.equal(rowsDirty(space, ITEMS), false, "yalnız boşluk kaydedilecek bir şey değildir");
+  // Düzenleyici bu fonksiyonları ve formun dayandığı listeyi kullanır
+  const editor = readFileSync(join(root, "src/app/panel/ayarlar/invoice-categories-editor.tsx"), "utf8");
+  assert.match(editor, /mergeRows\(r, synced, categories\)/);
+  assert.match(editor, /const dirty = rowsDirty\(rows, categories\);/);
+  assert.match(editor, /categories\.map\(\(\{ key, name, active \}\) => \(\{ key, name, active \}\)\)/);
 });
 
 test("kaynak: ortak hesabının kategori adı yalnız göçün tohumunda; kodda eski sabit listeler yok", () => {

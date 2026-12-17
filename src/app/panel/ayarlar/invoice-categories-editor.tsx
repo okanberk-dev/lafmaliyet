@@ -20,52 +20,14 @@ import {
   foldCategoryName,
   INVOICE_CATEGORY_ROLE_LABEL,
   NEW_CATEGORY_ROLES,
-  type InvoiceCategory,
   type InvoiceCategoryRole,
 } from "@/lib/invoice-categories";
 import { deleteInvoiceCategory, saveInvoiceCategories } from "@/server/actions/invoice-categories";
 
 import { ROLE_TONE } from "../faturalar/category-options";
+import { mergeRows, nameChanged, rowOf, rowsDirty, type CategoryRow as Row, type InvoiceCategoryItem } from "./invoice-category-rows";
 import { SectionCard } from "./section-card";
 import { invoiceCategoriesSummary } from "./summaries";
-
-export interface InvoiceCategoryItem extends InvoiceCategory {
-  /** Kullanıldığı yerler: fatura ve Paraşüt kuralı sayısı, bağlı olduğu Aylık harcamalar kategorisi */
-  invoices: number;
-  rules: number;
-  expenseName: string | null;
-  /** Kodun anahtarıyla bildiği kategori: silinmez */
-  builtIn: boolean;
-  /** Yeni faturalar buraya yazılır: pasife alınmaz */
-  alwaysActive: boolean;
-}
-
-/** Satır: kayıtlıysa `saved`, yeni eklendiyse boş; `id` yalnız ekranın anahtarı */
-interface Row {
-  id: string;
-  saved: InvoiceCategoryItem | null;
-  name: string;
-  role: InvoiceCategoryRole;
-  active: boolean;
-}
-
-const rowOf = (c: InvoiceCategoryItem): Row => ({ id: c.key, saved: c, name: c.name, role: c.role, active: c.active });
-
-/** Sunucudan yeni liste gelince (kaydet, sil) yazılmakta olanı koruyarak eşitler: kaydedilen yeni satır anahtarını alır, silinen düşer */
-function mergeRows(rows: Row[], items: InvoiceCategoryItem[]): Row[] {
-  const byKey = new Map(items.map((c) => [c.key, c]));
-  const taken = new Set(rows.flatMap((r) => (r.saved && byKey.has(r.saved.key) ? [r.saved.key] : [])));
-  const out: Row[] = [];
-  for (const r of rows) {
-    const item = r.saved ? byKey.get(r.saved.key) : items.find((c) => !taken.has(c.key) && c.name === r.name.trim());
-    if (item) {
-      taken.add(item.key);
-      out.push({ ...r, saved: item, name: r.saved ? r.name : item.name, role: item.role });
-    } else if (!r.saved) out.push(r);
-  }
-  for (const c of items) if (!taken.has(c.key)) out.push(rowOf(c));
-  return out;
-}
 
 const usedIn = (c: InvoiceCategoryItem) => c.invoices > 0 || c.rules > 0 || c.expenseName !== null;
 /** "12 fatura · Aylık harcamalar: Reklam · 2 kural"; adı değiştirildiyse ilk adı da (kayıtlarda o durur) */
@@ -92,11 +54,10 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
 
   if (synced !== categories) {
     setSynced(categories);
-    setRows((r) => mergeRows(r, categories));
+    setRows((r) => mergeRows(r, synced, categories));
   }
 
-  const changed = (r: Row) => !r.saved || r.saved.name !== r.name || r.saved.active !== r.active;
-  const dirty = rows.length !== categories.length || rows.some((r, i) => changed(r) || r.saved!.key !== categories[i].key);
+  const dirty = rowsDirty(rows, categories);
 
   const patch = (id: string, p: Partial<Row>) => setRows((x) => x.map((r) => (r.id === id ? { ...r, ...p } : r)));
   const move = (i: number, d: -1 | 1) =>
@@ -127,7 +88,13 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
       seen.add(f);
     }
     setBusy(true);
-    const res = await tryAction(() => saveInvoiceCategories(rows.map((r) => ({ key: r.saved?.key ?? null, name: r.name, role: r.saved ? null : r.role, active: r.active }))));
+    // İkinci liste formun dayandığı hâl: bu arada başkası değiştirdiyse sunucu kaydı reddeder
+    const res = await tryAction(() =>
+      saveInvoiceCategories(
+        rows.map((r) => ({ key: r.saved?.key ?? null, name: r.name, role: r.saved ? null : r.role, active: r.active })),
+        categories.map(({ key, name, active }) => ({ key, name, active })),
+      ),
+    );
     setBusy(false);
     if (!res) return;
     if (res.ok) toast.success("Fatura kategorileri kaydedildi", { description: "Faturalarınız değişmedi; seçim listeleri ve raporlar yeni adları ve sırayı kullanır." });
@@ -192,7 +159,7 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
                   placeholder="Kategori adı"
                   maxLength={CATEGORY_NAME_MAX}
                   enterKeyHint="done"
-                  data-warn={!r.saved || r.saved.name !== r.name || undefined}
+                  data-warn={nameChanged(r) || undefined}
                   onChange={(e) => patch(r.id, { name: e.target.value })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.nativeEvent.isComposing) {

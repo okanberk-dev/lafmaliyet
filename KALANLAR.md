@@ -40,7 +40,8 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | PR #526 (0.101.1, taban #525), incelendi: boolean yerine ay kümesi (bu ay ve sonrası kayıtlı fatura ve yürürlükteki yurt dışı sabit giderden); öbür satırlar ve kartlar aynı |
 | 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | PR #527 (0.101.2, taban #526), incelendi: yeni kalem eski kalemin şube satırlarını, "menüden kaldırıldı" durumunu, KDV oranını, hizmet bayrağını ve görselini devralır; fiyat satırları ve öbür boy aynı; DB testi `tests/boy-sube-uyeligi-db.test.ts` |
 | 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | PR #528 (0.101.3, taban #527), incelendi; zincirin ucu: yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
-| 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | yazıldı (0.102.0, göç 0141; taban DP4), inceleme bekliyor: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
+| 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | yazıldı (0.102.0, göç 0141; taban DP4), bağımsız incelemenin on bulgusu düzeltildi: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
+| 11 | DP5-b | Çalışma kitabı, "Aylık Alımlar": kafe dışı satırın SUMIFS ölçütü satırın etiketine ("Karaoke box (kafe dışı, TOPLAM'a girmez)") bakıyor, Faturalar sayfasında yalnız ad var; dosya yeniden hesaplanınca o satır 0 olur. DP5'ten önce de böyleydi; TOPLAM ve Mal maliyeti etkilenmez. Ölçüt etiketten ayrılır; dosya ve altın karşılığı değişir | sırada |
 | 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan | sırada |
 | 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |
 | 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
@@ -89,10 +90,26 @@ tevkifatlı tedarikçide içinde bulunulan ayın satırı fatura kaydedilince g�
 - Pasif kategoriyi eşitlemenin ipuçları seçmez; açık kural ve tedarikçinin geçmişi seçmeye devam eder. Tersi olsaydı pasife
   alınan kafe dışı kategorinin tedarikçisinden gelen yeni fatura kafenin giderine düşerdi.
 - Kayıtlardan tabloya yabancı anahtar konmadı: eski kod göç uygulanmış şemada çalışır, listede olmayan eski değer gider sayılır.
+  Yerine işlem kilidi var: kategori yazan her işlem (fatura, toplu değiştirme, geri alma, kural, harcama bağı, eşitleme)
+  paylaşımlı, silme ve kaydetme özel kilidi alır, denetim yazımla aynı işlemdedir. Sıra: kapalı ay kilidi, kategori kilidi,
+  satır kilitleri; listeyi değiştiren işlem başka kilit almaz ve 5 sn'den çok beklemez ("Şu an panelde kayıt yazılıyor").
+  Eşitleme sürerken silinen kategoriyle gelen fatura "Diğer" ile açılır, kontrol bekler; çalışma durmaz.
+- Form bütün listeyi yazdığı için dayandığı listeyi (sıra, ad, aktiflik) de gönderir; bu arada başkası bir şey değiştirdiyse
+  kayıt reddedilir. Açık formda dokunulmamış ad, aktiflik ve sıra sunucudaki yeni değeri alır, yazılmakta olan korunur.
+- Ad kaydedilirken iç boşluklar teke iner, görünmeyen karakterler ayıklanır; form karşılaştırmayı temizlenmiş adla yapar
+  (sondaki boşluk "kaydedilmedi" uyarısı bırakmaz). Seçeneğin değeri (anahtar) her seçim kutusunda açık yazılır.
+- Silinen Paraşüt faturalarının geri alınabilir kopyaları kategorinin silinmesini durdurmaz; aynı ad (başka yazımla da)
+  yeniden eklenince eski anahtar üstlenilir ve "Geri al" çalışır. Değer yalnız kopyadaysa yeni kategorinin yeri serbesttir;
+  faturada, kuralda ya da harcama bağında duruyorsa Gider kalır (o kayıtlar bugüne kadar gider sayıldı).
+- "Mal maliyeti = …" yazısı tutara giren bütün mal kategorilerini yazar (faturası olan pasifler de, çalışma kitabıyla aynı);
+  "Kategorisini … yapın" yalnız seçilebilenleri. "Aynı gider iki kez" uyarısı kategorinin görünen adına bakar.
+- Göç 0141'in geri dönüşünde tablo düşürülmez (eski kod tabloyla da çalışır); düşürülecekse göç kaydı da aynı işlemde silinir,
+  yoksa yeniden yayında tablo geri gelmez (docs/DEPLOY.md § 7, bütün göçler için).
 - Yeni tablonun şube sütunu yok (liste işletme geneli): kalıcı silme ve dışa aktarma kurallarına satır gerekmedi.
 - Göçten önceki ekrandan bilerek ayrılan iki yer: Ayarlar (yeni bölüm; "Kategoriler" bölümünün adı "Ürün kategorileri" oldu) ve
   Faturalar'da kategorisi listede olmayan eski kayıt: seçim kutusu önceden ilk kategoriyi gösteriyordu, artık kaydın kendi
-  değerini gösterir. Öbür sayfalar, çalışma kitabı, muhasebe paketi, asistan ve özetler aynı.
+  değerini gösterir. Seçeneklerin HTML'inde değer artık açık yazılır, görünüm aynıdır. Öbür sayfalar, çalışma kitabı, muhasebe
+  paketi, asistan ve özetler aynı.
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı

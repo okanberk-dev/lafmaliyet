@@ -514,8 +514,18 @@ sıralama, pasife alma, kullanılmayanı silme. Yalnız yönetici; her değişik
   Kodun anahtarıyla bildiği on iki yerleşik kategori silinmez; Hammadde & İçecek, Komisyon ve Diğer pasife de alınmaz
   (form ve eşitleme bunlara yazar).
 - Listede olmayan eski değer (elle yazılmış kayıt) gider rolüyle ve kendi adıyla sayılır; rapordaki satırı durur.
-- Kod: `src/lib/invoice-categories.ts` (saf: rol, ad, seçenekler), `src/server/invoice-categories.ts` (okuma ve sorgu
-  koşulları), `src/server/actions/invoice-categories.ts` (düzenleme).
+- **Aynı anda düzenleme.** Form bütün listeyi yazar ve dayandığı listeyi (sıra, ad, aktiflik) de gönderir; bu arada başkası
+  bir şey değiştirdiyse kayıt reddedilir, sayfa yenilenip yeniden denenir. Açık formda yalnız yazılmakta olan korunur,
+  dokunulmamış satır sunucudaki yeni hâlini alır.
+- **Ad temizlenir:** iç boşluklar teke iner, görünmeyen karakterler (yapıştırılan metinden gelen sıfır genişlikli boşluk,
+  yumuşak tire) ayıklanır; iki ad ekranda aynı görünüp farklı sayılmaz.
+- **Silme ile yazım sıraya girer.** Bir kayda kategori yazan her işlem (fatura, toplu değiştirme, geri alma, kural, harcama
+  bağı, eşitleme) kategoriyi kendi işleminde, paylaşımlı kilitle denetler; silme ve kaydetme özel kilidi alır. Eşitleme
+  sürerken silinen kategoriyle gelen fatura "Diğer" ile açılır ve kontrol bekler.
+- Silinen kategorinin adı yeniden eklenince eski anahtar üstlenilir: kayıtlarda ya da silinen Paraşüt faturalarının geri
+  alınabilir kopyalarında duran değer başka yazımla ("kirtasiye") eklense de bulunur, "Geri al" çalışır.
+- Kod: `src/lib/invoice-categories.ts` (saf: rol, ad, seçenekler), `src/server/invoice-categories.ts` (okuma, denetim ve
+  kilit), `src/server/invoice-category-where.ts` (sorgu koşulları), `src/server/actions/invoice-categories.ts` (düzenleme).
 
 ## 5. Kalemler, alınan miktar ve fiyat
 

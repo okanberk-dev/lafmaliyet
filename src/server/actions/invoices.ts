@@ -25,7 +25,7 @@ import { linkedInvoiceProblem, linkedInvoiceRefusal } from "@/lib/cari/match";
 import { sniffMime } from "@/lib/documents";
 import { dateTR, tl } from "@/lib/format";
 import { invoiceBranchCols, invoiceBranchError, invoiceBranchLabel, invoiceBranchValue, supplierDefaultValue, tlFaturaSubesi } from "@/lib/invoice-branch";
-import { categoryName, type InvoiceCategories } from "@/lib/invoice-categories";
+import { categoryName, isKnownCategory, type InvoiceCategories } from "@/lib/invoice-categories";
 import { crossesSeparate, separateMoveMonths } from "@/lib/invoice-linking";
 import { parseBillKey, qualifyBillKey } from "@/lib/parasut/accounts";
 import { addDays, todayTR } from "@/lib/reminders";
@@ -50,7 +50,7 @@ import { acceptedStockOnly, flagStockOnlyInvoices, stockOnlyIds, updateAcceptedS
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { storeUpload } from "@/server/documents";
-import { assertInvoiceCategories } from "@/server/invoice-categories";
+import { assertInvoiceCategories, lockedInvoiceCategories } from "@/server/invoice-categories";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { paraKaydiKilidi } from "@/server/para";
@@ -64,7 +64,7 @@ import { attempt, UserError, zClientKey, zDate, zOptText, zSignedAmount, zText }
 import { INVOICE_SOURCES, type InvoiceSource } from "@/lib/import-labels";
 
 const zId = z.number().int().positive();
-/** Kategorinin anahtarı; listede olduğu assertInvoiceCategories ile denetlenir (liste tabloda) */
+/** Kategorinin anahtarı; listede olduğu yazımın işleminde lockedInvoiceCategories ile denetlenir (liste tabloda) */
 const zCategory = z.string({ message: "Kategori seçin" }).min(1, "Kategori seçin");
 
 const invoiceSchema = z.object({
@@ -181,6 +181,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
     const { id, paidAt, cashOutId, clientKey, sameNoOk, branch, ...data } = invoiceSchema.parse(input);
     if (paidAt && paidAt > addDays(todayTR(), 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     const db = getDb();
+    // Erken ret; kesin denetim yazımın işleminde, silmeyle sıraya girerek (lockedInvoiceCategories)
     const cats = await assertInvoiceCategories(db, [data.category]);
     if (branch !== undefined) {
       const error = invoiceBranchError(branch, await listBranches());
@@ -227,6 +228,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
         // sonraki faturanındır. Ödendiyse ödeme şekli nakit, günü pencerenin (kasanın günü)
         const out = await db.transaction(async (tx) => {
           await paraKaydiKilidi(tx, kilitBirimi, branchCols.branchId);
+          await lockedInvoiceCategories(tx, [data.category]);
           await lockCashOut(tx, cashOutId);
           // Aynı anahtarla bekleyen ikinci istek: birincinin faturası döner ("artık beklemiyor" denmez)
           const same = await byKey(tx);
@@ -249,6 +251,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
         const viaCredit = !data.unpaid && ledgerBase !== null;
         const [inserted] = await db.transaction(async (tx) => {
           await paraKaydiKilidi(tx, kilitBirimi, branchCols.branchId);
+          await lockedInvoiceCategories(tx, [data.category]);
           return tx
             .insert(s.invoices)
             .values({ ...data, ...branchCols, clientKey, unpaid: data.unpaid || viaCredit, paidAt: data.unpaid || viaCredit ? null : (paidAt ?? null), ledgerBase })
@@ -312,17 +315,13 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
     const yeniSube = branch !== undefined ? invoiceBranchCols(branch).branchId : null;
     const tasinan = yeniSube && yeniSube !== cur.branchId ? yeniSube : null;
     const writeFields = async (set: Partial<typeof s.invoices.$inferInsert>) => {
-      if (!linkedInvoiceProblem(cats, cur, nextLink)) {
-        if (!tasinan) return void (await db.update(s.invoices).set(set).where(eq(s.invoices.id, id)));
-        return void (await db.transaction(async (tx) => {
-          await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, tasinan);
-          await tx.update(s.invoices).set(set).where(eq(s.invoices.id, id));
-        }));
-      }
       await db.transaction(async (tx) => {
         await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, tasinan);
-        const locked = await tx.select().from(s.invoices).where(eq(s.invoices.id, id)).for("update");
-        await assertLinkedStayLinkable(tx, cats, locked, () => nextLink, () => "Fatura kaydedilmedi.");
+        await lockedInvoiceCategories(tx, [data.category]);
+        if (linkedInvoiceProblem(cats, cur, nextLink)) {
+          const locked = await tx.select().from(s.invoices).where(eq(s.invoices.id, id)).for("update");
+          await assertLinkedStayLinkable(tx, cats, locked, () => nextLink, () => "Fatura kaydedilmedi.");
+        }
         await tx.update(s.invoices).set(set).where(eq(s.invoices.id, id));
       });
     };
@@ -473,11 +472,11 @@ export async function setInvoiceCategory(changes: z.input<typeof categoryChanges
     const list = categoryChangesSchema.parse(changes);
     const wanted = new Map(list.map((c) => [c.id, c.category]));
     const db = getDb();
-    const cats = await assertInvoiceCategories(db, wanted.values());
     // Satırlar kilitlenip okunur: faturasız alımı bağlı fatura kafe dışına, komisyona alınamaz (E-45); aynı anda
     // "Faturası geldi" ile bağlanan fatura da bekler, sonra yeni kategoriyi görüp bağlamayı reddeder. Bir tanesi bile
     // reddedilirse toplu değişiklikten hiçbiri yazılmaz ("Geri al" yarım bir listeyi geri yazmasın)
-    const { rows, changed, byCategory } = await db.transaction(async (tx) => {
+    const { cats, rows, changed, byCategory } = await db.transaction(async (tx) => {
+      const cats = await lockedInvoiceCategories(tx, wanted.values(), "Kategori seçin");
       const rows = await tx
         .select({
           id: s.invoices.id,
@@ -515,7 +514,7 @@ export async function setInvoiceCategory(changes: z.input<typeof categoryChanges
         byCategory.set(c, [...(byCategory.get(c) ?? []), r.id]);
       }
       for (const [category, ids] of byCategory) await tx.update(s.invoices).set({ category, needsReview: false }).where(inArray(s.invoices.id, ids));
-      return { rows, changed, byCategory };
+      return { cats, rows, changed, byCategory };
     });
     if (changed.length) {
       const targets = [...byCategory.keys()];
@@ -1215,9 +1214,9 @@ export async function restoreInvoice(snapshot: z.input<typeof snapshotSchema> & 
     if (branchId) await paraAcikOlmali("/panel/faturalar", branchId);
     const values = { ...row, parasutAccount: null, branchId, companyWide: branchId === null && (row.companyWide ?? false) };
     const db = getDb();
-    await assertInvoiceCategories(db, [row.category], categoryGone(row.category));
     const out = await db.transaction(async (tx) => {
       await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branchId);
+      await lockedInvoiceCategories(tx, [row.category], categoryGone(row.category));
       const [r] = await tx.insert(s.invoices).values(values).returning({ id: s.invoices.id });
       await relinkCashOuts(tx, cashOutIds, r.id, me.name);
       if (!links) return { id: r.id, lost: 0, missed: 0 };
@@ -1246,6 +1245,7 @@ export async function unignoreParasutBill(externalId: string) {
     const { account, key: billKey } = parseBillKey(ext);
     const db = getDb();
     const out = await db.transaction(async (tx) => {
+      const cats = await lockedInvoiceCategories(tx);
       const ignore = (await readStateForUpdate<string[]>(tx, IGNORE_KEY)) ?? [];
       const deleted = (await readStateForUpdate<DeletedEntry[]>(tx, DELETED_BILLS_KEY)) ?? [];
       const entry = deleted.find((e) => e.externalId === ext) ?? null;
@@ -1274,7 +1274,7 @@ export async function unignoreParasutBill(externalId: string) {
       // yok: ödeme hesapta kalır, ödeme sayılmış fatura ödenmemiş döner ("Borçlara say" onu kapatabilsin; ✓'li kalsaydı
       // tedarikçi alacaklı görünür, açık kalem olmadığı için para hiçbir yere sayılamazdı)
       const snap = snapshotSchema.parse(entry.row);
-      await assertInvoiceCategories(tx, [snap.category], categoryGone(snap.category));
+      if (!isKnownCategory(cats, snap.category)) throw new UserError(categoryGone(snap.category));
       // Eski kopyada hesap yok: kopyanın anahtarındaki hesap (Paraşüt kimliği olan kayıt hesapsız kalmasın)
       const parsed = { ...snap, parasutAccount: snap.parasutAccount ?? (snap.externalId || snap.eInvoiceId ? account : null) };
       const stored = entry.cari ? cariLinksSchema.shape.allocations.safeParse(entry.cari.allocations) : null;
