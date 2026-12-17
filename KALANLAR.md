@@ -36,10 +36,10 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | yayında (#519 #521 ile girdi, 0.96.3) |
 | 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | yayında (#517 #521 ile girdi, 0.96.1) |
 | 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22). Adreslerin hepsi öbür şubeye bağlıyken sabah işinin "kısmen" sayılmaması düştü: PN09 ile çelişiyor (MANTIKSIZLAR.md) | yayında (#518 #521 ile girdi, 0.96.2) |
-| 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | PR'da: Pro'nun sınırları 17 Ara'da Vercel belgesinden okundu (günlük 1 gün, cron dakikasında, günde 6000 dağıtım, herhangi bir eski canlıya geri alma, log drain Pro'da); sürüm yok |
-| 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | PR'da: boolean yerine ay kümesi (bu ay ve sonrası kayıtlı fatura ve yürürlükteki yurt dışı sabit giderden); öbür satırlar ve kartlar aynı |
-| 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | PR'da: yeni kalem eski kalemin şube satırlarını, "menüden kaldırıldı" durumunu, KDV oranını, hizmet bayrağını ve görselini devralır; fiyat satırları ve öbür boy aynı; DB testi `tests/boy-sube-uyeligi-db.test.ts` |
-| 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | PR'da: yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
+| 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | PR #525 (taban #524), incelendi: Pro'nun sınırları 17 Ara'da Vercel belgesinden okundu (günlük 1 gün, cron dakikasında, günde 6000 dağıtım, herhangi bir eski canlıya geri alma, log drain Pro'da); sürüm yok |
+| 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | PR #526 (0.101.1, taban #525), incelendi: boolean yerine ay kümesi (bu ay ve sonrası kayıtlı fatura ve yürürlükteki yurt dışı sabit giderden); öbür satırlar ve kartlar aynı |
+| 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | PR #527 (0.101.2, taban #526), incelendi: yeni kalem eski kalemin şube satırlarını, "menüden kaldırıldı" durumunu, KDV oranını, hizmet bayrağını ve görselini devralır; fiyat satırları ve öbür boy aynı; DB testi `tests/boy-sube-uyeligi-db.test.ts` |
+| 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | PR #528 (0.101.3, taban #527), incelendi; zincirin ucu: yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
 | 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | sırada |
 | 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan | sırada |
 | 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |
@@ -53,11 +53,11 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 13 | DP14, DP15 | L9-d: `src/lib/calc/engine.ts` ve `src/server/db/schema.ts`'i bölmek; en sona, açık PR yokken | sırada |
 | ek | HS1a | Kayıtlı şubeyi silme: önce kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır (hiçbir seçicide, listede ve kasada görünmez; para tutarları "Tümü"den düşer; istenince geri alınır). Faturası ya da kapanmış ayda kaydı olan şube taşınmaz | PR #522 (0.99.0, göç 0139; taban ana dal), incelendi |
 | ek | HS1b | Silinenler'den kalıcı silme: önizleme, engeller (fatura, kasadan ödenen cari, şubeler arası transfer, başka şubenin ayar ya da şablon bağı, müdür hesabı, sürekli stok defteri), tek işlemde; kapsam testle kilitli | PR #523 (0.100.0, taban #522), incelendi |
-| ek | HS2 | Asıl yöneticinin parola kurtarma kodları, konsolda parola değiştirme, e-posta gönderiminin durumu ve açma adımları, e-posta kilidinin nedeni; sıfırlamanın uçtan uca testi | PR #524 (0.101.0, göç 0140; taban #523), incelendi; zincirin ucu |
+| ek | HS2 | Asıl yöneticinin parola kurtarma kodları, konsolda parola değiştirme, e-posta gönderiminin durumu ve açma adımları, e-posta kilidinin nedeni; sıfırlamanın uçtan uca testi | PR #524 (0.101.0, göç 0140; taban #523), incelendi |
 
 **Birleşti (17 Aralık 2026 20:08, PN07–PN16):** #511–#521 tek birleştirmeyle (uç #521) ana dala girdi ve yayında: ana dal
 0.94.7'den **0.98.0**'a, son göç **0138** (PN07). Birleşen ağaç zincirin denenmiş ucuyla aynı. Yeni PR sürümü aşağıdaki açık
-zincirin ucuna göre artırır (özellik 0.102.0, düzeltme 0.101.1). Ayrıntılı devir: depo dışındaki
+zincirin ucuna göre artırır (özellik 0.102.0, düzeltme 0.101.4). Ayrıntılı devir: depo dışındaki
 `~/Downloads/asilpos-worktrees/devir-16-aralik/devir-panel-kenya-3.md`.
 
 **Devir (17 Aralık 2026 gecesi, hesap ve şube):** ana dalın üstünde açık zincir: #522 (HS1a) → #523 (HS1b) → #524 (HS2);
@@ -67,6 +67,12 @@ sonra dönem). Yeni şube tablosu, şube sütunu ya da şube adlı durum kaydı 
 aktarmaya bir satır ekler: ekleyene dek `tests/sube-kalici-silme-db.test.ts` ve `tests/sube-silinenler-db.test.ts` düşer.
 Bilinen küçük artıklar: kalıcı silinen şubenin `photos` satırları sahipsiz kalır; Silinenler'deki şubenin bekleyen personel
 istekleri onaylanabilir durur.
+
+**Devir (17 Aralık 2026 gecesi, DP1–DP4):** #524'ün üstünde #525 (DP1, yalnız belge) → #526 (DP2) → #527 (DP3) → #528 (DP4);
+göç yok, birleştirme izni henüz yok. Birlikte girecekse yalnız uç #528 birleştirilir (#522–#524'ü de getirir); zincirin
+PR'larının tabanı birleştirmeden önce `main`'e çevrilirse hepsi kendiliğinden "birleşti" olur, elle kapatmak gerekmez. DP2
+vergi takvimini bilerek değiştirir: KDV-2 satırı yalnız tevkifatlı alışı ya da yurt dışı hizmeti olan ayda çıkar; düzenli
+tevkifatlı tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, önden görünmez. Sırada DP5.
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
