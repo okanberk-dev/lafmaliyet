@@ -15,6 +15,7 @@ import type { SubeDili } from "../sube-tipi";
 
 import { ALT_BIRIM, SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import type { AtlamaNedeni, GecmisTuru, ListeDurumu, TopluTuru } from "./urun-ekrani";
+import { kdvKoduGosterimi, type KdvGorunumu } from "./vergi";
 
 export interface UrunMetinleri {
   baslik: string;
@@ -115,6 +116,7 @@ export interface UrunMetinleri {
   kra: string;
   kraIpucu: string;
   vergiKodu: string;
+  /** Kenya'nın ürün formunda ve toplu işlemde vergi kodunun boş seçeneği (kısa: 320 px'te kutuya sığar; `kdvBosSecenegi`) */
   vergiVarsayilan: (kod: string) => string;
   /** Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026; docs/PERAKENDE-KATALOG.md §7.1) */
   kdv: {
@@ -145,8 +147,11 @@ export interface UrunMetinleri {
     kaydediliyor: string;
     /** Ürün formundaki alan (Türkiye) */
     alan: string;
-    /** Ürün formunda ve toplu işlemde boş seçenek: mağazanın oranı ya da "seçilmedi" (seçenek yazısı dar kutuda kısalır) */
-    urunVarsayilan: (ad: string | null) => string;
+    /**
+     * Ürün formunda ve toplu işlemde boş seçenek: mağazanın oranı kısa gösterimiyle ("%20") ya da "seçilmedi". Kısa tutulur:
+     * 320 px telefonda kutunun yazı alanına sığar (`kdvBosSecenegi`); oranın adı ve "kasaya gitmez" alanın altındadır
+     */
+    urunVarsayilan: (kod: string | null) => string;
     /** Ürün formundaki alanın ipucu, mağaza oran seçmişken */
     alanIpucu: string;
     /** Mağaza oran seçmemişken ürün formunda ve toplu işlemde alanın altındaki uyarı: boş kalan ürün kasaya gitmez */
@@ -330,7 +335,7 @@ const TR: UrunMetinleri = {
   kra: "Vergi dairesi (KRA) alanları",
   kraIpucu: "Kasanın vergi bildirimi için; bilinmiyorsa boş kalabilir",
   vergiKodu: "Vergi kodu",
-  vergiVarsayilan: (kod) => `Boşsa şubenin varsayılanı (${kod})`,
+  vergiVarsayilan: (kod) => `Şubenin varsayılanı (${kod})`,
   kdv: {
     baslik: "Mağazanın KDV'si",
     aciklama: "Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz.",
@@ -349,7 +354,7 @@ const TR: UrunMetinleri = {
     kaldirildi: (kod) => (kod ? `Mağazanın KDV seçimi kaldırıldı; kasanın varsayılanı (${kod}) geçer` : "Mağazanın KDV seçimi kaldırıldı"),
     kaydediliyor: "Kaydediliyor…",
     alan: "KDV oranı",
-    urunVarsayilan: (ad) => (ad ? `Mağazanın oranı (${ad})` : "Mağazanın oranı (seçilmedi)"),
+    urunVarsayilan: (kod) => (kod ? `Mağaza oranı (${kod})` : "Mağaza oranı (seçilmedi)"),
     alanIpucu: "Boş bırakırsanız mağazanın oranı geçer",
     secilmediAlan: "Mağazanın KDV oranı seçilmedi: KDV oranı boş kalan ürün kasaya gitmez.",
     topluTur: "KDV oranı ata",
@@ -539,7 +544,7 @@ const EN: UrunMetinleri = {
   kra: "Tax authority (KRA) fields",
   kraIpucu: "For the till's tax reporting; may stay empty if not known",
   vergiKodu: "Tax code",
-  vergiVarsayilan: (kod) => `Empty means the branch default (${kod})`,
+  vergiVarsayilan: (kod) => `Branch default (${kod})`,
   kdv: {
     baslik: "Store VAT",
     aciklama: "Products without their own rate go to the till with this rate. You can choose a separate rate on a product's form.",
@@ -558,7 +563,7 @@ const EN: UrunMetinleri = {
     kaldirildi: (kod) => (kod ? `Store VAT choice cleared; the till default (${kod}) applies` : "Store VAT choice cleared"),
     kaydediliyor: "Saving…",
     alan: "VAT rate",
-    urunVarsayilan: (ad) => (ad ? `Store rate (${ad})` : "Store rate (not chosen)"),
+    urunVarsayilan: (kod) => (kod ? `Store rate (${kod})` : "Store rate (not chosen)"),
     alanIpucu: "Left empty, the store rate applies",
     secilmediAlan: "The store has no VAT rate chosen: a product with no VAT rate is not sent to the till.",
     topluTur: "Set the VAT rate",
@@ -643,6 +648,19 @@ const METINLER: Readonly<Record<SubeDili, UrunMetinleri>> = { tr: TR, en: EN };
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function urunMetinleri(dil: string | null | undefined): UrunMetinleri {
   return dil === "en" ? METINLER.en : METINLER.tr;
+}
+
+/**
+ * Ürün formunda ve toplu işlemde KDV oranının (Kenya'da vergi kodunun) boş seçeneği: Türkiye'de mağazanın oranı kısa
+ * gösterimiyle ("Mağaza oranı (%20)") ya da "Mağaza oranı (seçilmedi)", Kenya'da şubenin varsayılan kodu. Seçim kutusu
+ * yazıyı sarmaz: 320 px telefonda kutunun yazı alanı ≈ 199 px (Geist 16 px; "Mağazanın oranı (seçilmedi)" 203 px ile 3 px
+ * taşıyordu, oranın adıyla "Mağazanın oranı (%20 genel oran)" 248 px). Oranın adı seçeneklerde, "kasaya gitmez" alanın
+ * altındaki uyarıdadır
+ */
+export function kdvBosSecenegi(vergi: Pick<KdvGorunumu, "kodlu" | "varsayilan">, dil: string | null | undefined): string {
+  const m = urunMetinleri(dil);
+  if (vergi.kodlu) return m.vergiVarsayilan(vergi.varsayilan ?? "");
+  return m.kdv.urunVarsayilan(vergi.varsayilan ? kdvKoduGosterimi(vergi.varsayilan, false, dil) : null);
 }
 
 /** Sekme başlığı (seçili şubenin dilinde): Ürünler, Yeni ürün, Ürün bul, içe aktarma ya da ürünün kendisi ("Ürün") */

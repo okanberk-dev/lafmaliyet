@@ -7,6 +7,7 @@ import { branchSettingGroup, groupReadIds, legacyOwnerId, plainFields, type Bran
 import { settingCloseError, settingLinkError, settingMode, settingSource, type SettingLink, type SettingMode } from "@/lib/branch-settings/rules";
 import { UserError } from "@/server/actions/util";
 import { currentVia } from "@/server/activity-via";
+import { kutukPaylasiliyor, listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
 
@@ -42,6 +43,8 @@ export interface ResolvedSetting<T> {
 }
 
 async function branchesOf(db: Reader): Promise<BranchRow[]> {
+  // Zil gibi kütüğü tek okumayla paylaşan iş (tekKutukle; PN16): ayrı sorgu yok, aynı satırlar (sıralı)
+  if (db === getDb() && kutukPaylasiliyor()) return listBranches();
   const rows = await db
     .select({
       id: s.branches.id,

@@ -357,6 +357,10 @@ test("adımlar gerçekte olanı söyler: cihazı olmayan hatırlatıcı, alıcı
     error: "gönderilecek bir şey vardı ama etkin bildirim adreslerinin hepsi başka para birimli şubeye bağlı (1 adres); Türk lirası şubelerinin özeti gidecek adres yok; o şubenin kendi özeti gitti",
   });
   assert.deepEqual(digestStep({ status: "sent", partialError: "Nairobi: Resend yanıt vermiyor", paraAtlandi: 1 }).code, "error");
+  // Biri personel ya da pasif hesabın adresiyse neden o hesap (düzeltilebilir neden önce)
+  const engelli = digestStep({ status: "skipped", off: "norecipient", paraAtlandi: 1, blocked: "ayse@laffogato.net (personel hesabı)" });
+  assert.equal(engelli.code, "norecipient");
+  assert.match(String(engelli.error), /pasif hesaba ait: ayse@laffogato\.net/);
   assert.deepEqual(stepTexts({ digest: "nokey" }), ["E-posta: Resend kurulmadı"]);
   // Gönderilecek bir şey varken alıcı yok: iş "kısmen", mesajda neden
   const ok = { code: "ok" };
@@ -364,6 +368,15 @@ test("adımlar gerçekte olanı söyler: cihazı olmayan hatırlatıcı, alıcı
   const lonely = dailyOutcome({ ...base, digest: digestStep({ status: "skipped", off: "norecipient" }) });
   assert.equal(lonely.status, "partial");
   assert.equal(lonely.message, "Sabah e-postası: gönderilecek bir şey vardı ama etkin bildirim adresi yok");
+  // Adreslerin hepsi başka para birimli şubede: yabancı şubenin özeti kendi e-postasıyla gider (PN09), Türk lirası
+  // şubelerinin haberi kimseye gitmez; iş "kısmen" kalır (PN16'nın "tamam" önerisi bu yüzden uygulanmadı), neden iletide
+  const yalnizYabanci = dailyOutcome({ ...base, digest: digestStep({ status: "skipped", off: "norecipient", paraAtlandi: 2 }) });
+  assert.equal(yalnizYabanci.status, "partial");
+  assert.equal(yalnizYabanci.steps.digest, "norecipient");
+  assert.equal(
+    yalnizYabanci.message,
+    "Sabah e-postası: gönderilecek bir şey vardı ama etkin bildirim adreslerinin hepsi başka para birimli şubeye bağlı (2 adres); Türk lirası şubelerinin özeti gidecek adres yok",
+  );
   assert.equal(dailyOutcome({ ...base, digest: digestStep({ status: "skipped", off: "nokey" }) }).status, "ok");
   assert.equal(dailyOutcome({ ...base, digest: { code: "sent" }, reminders: reminderStep({ users: 1, sent: 0, failed: 0 }) }).status, "ok");
 });

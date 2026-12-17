@@ -210,10 +210,12 @@ test("ekran metinleri: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yo
   assert.equal(en.secilmediUyari(1, "20% standard rate"), "No VAT rate chosen: 1 product without its own rate is not sent to the till. Home and living products usually use the 20% standard rate.");
   assert.match(tr.okc, /ÖKC/);
   assert.match(tr.okc, /%1/);
-  // Oran seçilmemişken seçeneğin yazısı kısa (telefonda kutuda kesilir); "kasaya gitmez" alanın altındaki uyarıdadır
-  assert.equal(tr.urunVarsayilan(null), "Mağazanın oranı (seçilmedi)");
-  assert.equal(tr.urunVarsayilan("%20 genel oran"), "Mağazanın oranı (%20 genel oran)");
+  // Boş seçeneğin yazısı kısa (PN16: 320 px'te kutuya sığar; tests/kdv-bos-secenek.test.ts); oranın adı seçeneklerde,
+  // "kasaya gitmez" alanın altındaki uyarıdadır
+  assert.equal(tr.urunVarsayilan(null), "Mağaza oranı (seçilmedi)");
+  assert.equal(tr.urunVarsayilan("%20"), "Mağaza oranı (%20)");
   assert.equal(en.urunVarsayilan(null), "Store rate (not chosen)");
+  assert.equal(en.urunVarsayilan("20%"), "Store rate (20%)");
   assert.equal(tr.alanIpucu, "Boş bırakırsanız mağazanın oranı geçer");
   assert.equal(tr.secilmediAlan, "Mağazanın KDV oranı seçilmedi: KDV oranı boş kalan ürün kasaya gitmez.");
   assert.equal(en.secilmediAlan, "The store has no VAT rate chosen: a product with no VAT rate is not sent to the till.");

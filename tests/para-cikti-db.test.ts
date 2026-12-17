@@ -553,12 +553,15 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       const bas = o.giden.length;
       const r = await runReminderDigest("manual");
       // Nairobi'nin bugün haberi yok (kontrol listesi ve belge uyarısı yok): e-posta gitmez; Türk lirası haberinin adresi yok
-      const { digestStep } = await import("../src/lib/job-health");
+      const { dailyOutcome, digestStep } = await import("../src/lib/job-health");
       const adim = digestStep(r);
       assert.deepEqual(r, { status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: 1 });
       assert.equal(adim.code, "norecipient");
       assert.match(String(adim.error), /hepsi başka para birimli şubeye bağlı \(1 adres\); Türk lirası şubelerinin özeti gidecek adres yok$/);
       assert.doesNotMatch(String(adim.error), /adresi yok/);
+      // Sabah işi de "kısmen": Türk lirası şubelerinin haberi kimseye gitmedi
+      const tamam = { code: "ok" };
+      assert.equal(dailyOutcome({ sync: { code: "today" }, reminders: tamam, karaoke: tamam, menu: tamam, sales: tamam, digest: adim }).status, "partial");
       assert.equal(o.giden.length, bas, "e-posta gitti");
       // Atlama günlüğü artık yazılmaz (PN09)
       assert.deepEqual(await atlanan(), []);

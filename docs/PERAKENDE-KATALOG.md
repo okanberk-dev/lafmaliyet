@@ -290,9 +290,9 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
 Yeni ürün ve düzenleme bütün katalog alanlarıyla. KRA alanları (Kenya'da vergi kodu, menşe, ambalaj ve miktar birimi,
 sınıflandırma kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Bölüm yalnız Kenya
 mağazasında: Türkiye'de çizilmez ve kayıt KRA alanlarını hiç göndermez, kayıtlı değer yerinde kalır (§2). Türkiye'de vergi kodu
-"KDV oranı" adıyla fiyatların yanında ayrı alandır (§7.1): boş seçenek "Mağazanın oranı (…)"; mağaza oran seçmediyse
-seçenek "Mağazanın oranı (seçilmedi)" der ve alanın altında "KDV oranı boş kalan ürün kasaya gitmez" uyarısı durur
-(seçeneğin yazısı telefonda kutuda kesilebilir, uyarı sarılır). Nitelikler satır satır eklenir ve
+"KDV oranı" adıyla fiyatların yanında ayrı alandır (§7.1): boş seçenek "Mağaza oranı (%20)"; mağaza oran seçmediyse
+seçenek "Mağaza oranı (seçilmedi)" der ve alanın altında "KDV oranı boş kalan ürün kasaya gitmez" uyarısı durur
+(seçeneğin yazısı kısa, 320 px telefonda kutuya sığar; Kenya'da "Branch default (B)"; uyarı sarılır). Nitelikler satır satır eklenir ve
 kaldırılır (adı boş nitelik "Niteliğin adını yazın (ör. Renk)" alır); kategori yolu var olan yollardan önerilir (ipucunun
 Türkçe örneği "Yatak odası > Ev tekstili > Nevresim takımı", İngilizcesi "Bedroom > Bed Linen > Duvet Covers"); barkodun
 sağlama hanesi tutmazsa uyarı çıkar, kayıt engellenmez.

@@ -7,6 +7,9 @@
 //   altınıyla aynı;
 // - eylemler: tutar yazan eylem KES şubesinde (seçili ya da formun şubesi) para birimi metniyle reddedilir; aynı eylem
 //   Tuzla'da bu kapıya takılmaz.
+// - PN16: Ödemeler'in "Ödendi"si ve "Geri al"ı (zilden de) kaydın şubesine ve seçili şubeye bakar; Tuzla'nın kaydında işlem
+//   geçmişi metni eskisiyle bayt bayt aynı. Karaokenin şubesi KES ise seans eylemleri yönetici dahil reddedilir; Tuzla'da
+//   değişmez. Zil şube kütüğünü bir kez okur (Tümü, Tuzla, Nairobi).
 //
 // EKRAN_PARA_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/ekran-para-db.test.ts
@@ -17,7 +20,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import type { ReactNode } from "react";
@@ -26,6 +29,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaSinifi, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
+import { dateTR, tl } from "../src/lib/format";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
 import { BASKA_PARA_KAYDI, YABANCI_KAR_HEDEFI, YABANCI_PNL_HUCRESI } from "../src/lib/yabanci-rapor";
@@ -76,6 +80,8 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
   let stokDefteri: typeof import("../src/server/actions/stok-defteri");
   let stock: typeof import("../src/server/actions/stock");
   let costs: typeof import("../src/server/actions/costs");
+  let karaoke: typeof import("../src/server/actions/karaoke");
+  let notifications: typeof import("../src/server/actions/notifications");
   let jar = new Jar();
   let adminId = 0;
 
@@ -133,6 +139,8 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
     stokDefteri = await import("../src/server/actions/stok-defteri");
     stock = await import("../src/server/actions/stock");
     costs = await import("../src/server/actions/costs");
+    karaoke = await import("../src/server/actions/karaoke");
+    notifications = await import("../src/server/actions/notifications");
   });
 
   after(async () => {
@@ -353,5 +361,92 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
     assert.equal((await db.select().from(s.staff).where(eq(s.staff.id, k.id)))[0].netSalary, 1000);
     // Tuzla'nın kişisi bu kapıya takılmaz
     assert.equal(hata(await costs.saveStaff([{ id: null, name: "Tuzla Kişi", netSalary: 30000, extras: 0, branchId: "tuzla" }])), null);
+  });
+  // ---------------------------------------------------------------- PN16 (K-21, K-22)
+
+  const kayitHatirlatici = async (branchId: string | null, title: string) => {
+    const [r] = await db.insert(s.reminders).values({ title, kind: "kira", amount: 1000, dueDate: "2026-12-20", anchorDate: "2026-12-20", repeat: "none", remindDaysBefore: 3, active: true, branchId }).returning();
+    return r;
+  };
+  const sonIslem = async () => (await db.select().from(s.activityLog).orderBy(desc(s.activityLog.id)).limit(1))[0];
+
+  test("Ödemeler: Ödendi ve Geri al kaydın şubesine ve seçili şubeye bakar; Tuzla'nın metni aynı", async () => {
+    const ODEMELER = paraKapaliHatasiMetni("/panel/hatirlaticilar");
+    const nai = await kayitHatirlatici("nairobi", "Nairobi kirası");
+    const tuz = await kayitHatirlatici("tuzla", "Tuzla kirası");
+    const ort = await kayitHatirlatici(null, "Ortak aidat");
+    const snap = { dueDate: "2026-12-20", anchorDate: "2026-12-20", active: true, lastDoneAt: null, amount: 1000, note: null };
+    // Kaydın şubesi KES: Tuzla seçiliyken de reddedilir, kayıt değişmez
+    await oturum("tuzla");
+    assert.equal(hata(await reminders.markReminderDone(nai.id)), ODEMELER);
+    assert.equal(hata(await reminders.restoreReminder(nai.id, snap)), ODEMELER);
+    // Ertelemenin kopyası (removeId) KES şubesinin kaydıysa da
+    assert.equal(hata(await reminders.restoreReminder(tuz.id, snap, nai.id)), ODEMELER);
+    const [naiSonra] = await db.select().from(s.reminders).where(eq(s.reminders.id, nai.id));
+    assert.equal(naiSonra.active, true);
+    assert.equal(naiSonra.lastDoneAt, null);
+    // Seçili şube KES: Türk lirası kaydı da (Ödemeler o şubede kapalı)
+    await oturum("nairobi");
+    assert.equal(hata(await reminders.markReminderDone(tuz.id)), ODEMELER);
+    assert.equal(hata(await reminders.restoreReminder(tuz.id, snap)), ODEMELER);
+    // Tuzla, Marina ve Tümü: geçer; işlem geçmişinin metni eski biçimle bayt bayt aynı (Türk lirası)
+    for (const [sube, r] of [["tuzla", tuz], [ALL_BRANCHES, ort]] as const) {
+      await oturum(sube);
+      const d = await reminders.markReminderDone(r.id);
+      assert.equal(hata(d), null, sube);
+      const log = await sonIslem();
+      assert.equal(log.action, "Ödeme yapıldı");
+      assert.equal(log.detail, `${r.title} · ${dateTR(r.dueDate)} · ${tl(1000)}`);
+      assert.equal(hata(await reminders.restoreReminder(r.id, (d as { data: { prev: typeof snap } }).data.prev)), null, sube);
+      assert.equal((await sonIslem()).detail, `${r.title} · ${dateTR(r.dueDate)}`);
+    }
+    await oturum("marina");
+    assert.equal(hata(await reminders.markReminderDone(ort.id)), null);
+    await db.delete(s.reminders).where(eq(s.reminders.id, nai.id));
+  });
+
+  test("karaoke: karaokenin şubesi KES ise seans eylemleri yönetici dahil reddedilir; Tuzla'da kapı yok", async () => {
+    const KARAOKE = paraKapaliHatasiMetni("/panel/karaoke");
+    const [tuzla] = await db.select().from(s.branches).where(eq(s.branches.id, "tuzla"));
+    // Karaoke Mombasa'da (KES kafe): Tuzla'nın karaokesi kapatılır
+    await db.update(s.branches).set({ features: (tuzla.features ?? []).filter((f) => f !== "karaoke") }).where(eq(s.branches.id, "tuzla"));
+    try {
+      for (const sube of ["tuzla", "mombasa", null]) {
+        await oturum(sube);
+        assert.equal(hata(await karaoke.startKaraokeTimer({ minutes: 30, label: "Kanıt", guests: 2, force: true })), KARAOKE, String(sube));
+        assert.equal(hata(await karaoke.extendKaraokeSession(1, 15, { force: true })), KARAOKE);
+        assert.equal(hata(await karaoke.endKaraokeSession(1)), KARAOKE);
+        assert.equal(hata(await karaoke.syncKaraokeNow()), KARAOKE);
+      }
+      assert.equal((await db.select().from(s.karaokeSessions)).length, 0);
+    } finally {
+      await db.update(s.branches).set({ features: tuzla.features }).where(eq(s.branches.id, "tuzla"));
+    }
+    // Karaoke Tuzla'da (Türk lirası): kapı yok, sayaç başlar
+    await oturum("tuzla");
+    const r = await karaoke.startKaraokeTimer({ minutes: 30, label: "Kanıt", guests: 2, force: true });
+    assert.equal(hata(r), null);
+    assert.equal(hata(await karaoke.endKaraokeSession((r as { data: { id: number } }).data.id)), null);
+  });
+
+  test("zil: şube kütüğü bir kez okunur (Tümü, Tuzla, Nairobi)", async () => {
+    const client = db.$client as unknown as { unsafe: (q: string, ...rest: unknown[]) => unknown };
+    for (const sube of [null, "tuzla", "nairobi"]) {
+      await oturum(sube);
+      const unsafe = client.unsafe;
+      const kutuk: string[] = [];
+      client.unsafe = (q: string, ...rest: unknown[]) => {
+        // Kütüğün okuması (src/server/branches.ts kutukSatirlari): bütün şubeler, sıralı
+        if (/\bfrom "branches"\s+order by/.test(q)) kutuk.push(new Error().stack?.split("\n").slice(2, 14).join("\n") ?? "");
+        return unsafe.call(client, q, ...rest);
+      };
+      try {
+        const rows = await notifications.loadPanelNotifications();
+        assert.ok(Array.isArray(rows), "zil okunamadı");
+      } finally {
+        client.unsafe = unsafe;
+      }
+      assert.equal(kutuk.length, 1, `${sube ?? "Tümü"}: kütük ${kutuk.length} kez okundu\n${kutuk.join("\n---\n")}`);
+    }
   });
 });

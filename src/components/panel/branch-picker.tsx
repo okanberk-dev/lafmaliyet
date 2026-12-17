@@ -14,6 +14,7 @@ import {
   sortBranches,
 } from "@/lib/branches";
 import { BRANCH_VIEW_HREF } from "@/lib/branch-view";
+import { duyurulacakSecim, SUBE_KANALI, type SubeYayini, subeYayiniAdimi, subeYayiniOku } from "@/lib/sube-yayini";
 import { ANA_PARA_BIRIMI, PARA_BIRIMI_GRUP_ADI, type ParaBirimi } from "@/lib/sube-tipi";
 import { chooseBranchScope } from "@/server/actions/branches";
 
@@ -38,6 +39,10 @@ const paraGrubuAdi = (para: string) => PARA_BIRIMI_GRUP_ADI[para as ParaBirimi] 
  * Para birimi (P4; docs/SUBE.md › Tümü ve para birimi): "Tümü" yalnız ana para birimindeki şubeleri toplar. Başka para
  * birimiyle çalışan açık şube varsa liste gruplanır: ana para grubunda "Tümü" ve Türk lirası şubeleri, ayrı grupta yabancı
  * şube para birimi rozetiyle ("Nairobi · KES"). Öyle bir şube yokken çizim bugünküyle aynı (tests/para-kapsami.test.ts).
+ *
+ * Başka sekme (PN16; src/lib/sube-yayini.ts): seçimi değişen sekme yeni değeri duyurur; öbür sekmeler (görünürse hemen,
+ * arka plandaysa öne gelince) sayfayı sunucudan yeniler, seçici ve içerik yeni çerezle çizilir. Kaydedilmemiş form o sekmede
+ * seçicideki değişiklik gibi önce sorar (`BRANCH_LEAVE`).
  */
 export function BranchPicker({ scope, branches, locked = false, companyWide = null }: { scope: BranchScope; branches: readonly BranchRow[]; locked?: boolean; companyWide?: string | null }) {
   const [pending, run] = useActionTransition();
@@ -61,6 +66,52 @@ export function BranchPicker({ scope, branches, locked = false, companyWide = nu
       router.replace(href);
     });
   }, [pathname, search, scope, branches, locked, router, run]);
+
+  // Başka sekme: bu sekmede seçim değiştiyse duyurulur (ilk çizim değil)
+  const onceki = useRef<string | null>(null);
+  useEffect(() => {
+    const secim = duyurulacakSecim(onceki.current, scope);
+    onceki.current = scope;
+    if (secim === null || typeof BroadcastChannel === "undefined") return;
+    const kanal = new BroadcastChannel(SUBE_KANALI);
+    kanal.postMessage({ scope: secim } satisfies SubeYayini);
+    kanal.close();
+  }, [scope]);
+
+  // Öbür sekmenin duyurusu: seçim farklıysa sayfa yenilenir (arka plandaysa öne gelince). Bekleyen duyuru adres değişse de
+  // kalsın diye ref'te
+  const bekleyen = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const kanal = new BroadcastChannel(SUBE_KANALI);
+    const uygula = (yeni: string) => {
+      bekleyen.current = null;
+      const q = new URLSearchParams(search);
+      q.set(BRANCH_PARAM, yeni);
+      // Kaydedilmemiş form önce sorar; "Kaydetmeden geç" ?sube= ile gelir ve çereze benimsenir (yukarıdaki etki)
+      if (!window.dispatchEvent(new CustomEvent(BRANCH_LEAVE, { cancelable: true, detail: `${pathname}?${q}` }))) return;
+      router.refresh();
+    };
+    kanal.onmessage = (e: MessageEvent) => {
+      const adim = subeYayiniAdimi({ veri: e.data, scope, locked, gizli: document.hidden });
+      const yeni = subeYayiniOku(e.data)?.scope ?? null;
+      if (adim === "yenile" && yeni) uygula(yeni);
+      else if (adim === "bekle") bekleyen.current = yeni;
+      // Aynı seçime dönüldü: bekleyen yenileme gereksiz
+      else if (yeni !== null) bekleyen.current = null;
+    };
+    const gorunur = () => {
+      if (document.hidden || bekleyen.current === null) return;
+      // Bu sekme arada aynı seçime geçtiyse yenilemeye gerek yok
+      if (bekleyen.current === scope) bekleyen.current = null;
+      else uygula(bekleyen.current);
+    };
+    document.addEventListener("visibilitychange", gorunur);
+    return () => {
+      kanal.close();
+      document.removeEventListener("visibilitychange", gorunur);
+    };
+  }, [scope, locked, pathname, search, router]);
 
   const acik = sortBranches(branches.filter((b) => b.active));
   if (acik.length < 2) return null;

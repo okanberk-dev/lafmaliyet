@@ -10,8 +10,8 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { okunamadiMetni } from "@/lib/barkod/metin";
 import { barkodBicimi, barkodYaz, NITELIK_EN_COK, SATIS_BIRIMLERI, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
-import { birimAdi, fiyatAlani, fiyatOku, hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
-import { kdvAdi, type KdvGorunumu } from "@/lib/perakende/vergi";
+import { birimAdi, fiyatAlani, fiyatOku, hataMetni, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
+import type { KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaUrunuKaydet } from "@/server/actions/magaza-urun";
 import type { PerakendeUrunu } from "@/server/perakende/katalog";
@@ -24,8 +24,8 @@ import { Uyari } from "./sayim-bitir";
  * hiç göndermez (sahibin kararı, 15 Aralık 2026: "Türkiye ve Kenya ayrı"): kayıtlı değer yerinde kalır (yama gönderilmeyen
  * alanı değiştirmez). Türkiye'de KDV oranı fiyatların yanında ayrı alandır (sahibin kararı, 14 Aralık
  * 2026): boş seçenek mağazanın oranı, sonra ülkenin oranları; mağaza oran seçmediyse seçenek "seçilmedi" der ve alanın altında
- * boş kalan ürünün kasaya gitmediği uyarısı durur (seçeneğin yazısı telefonda kısalır, uyarı sarılır). Nitelikler satır satır
- * eklenir ve çıkarılır, kategori yolu öneri listesiyle (şubenin kategorileri). Barkodun
+ * boş kalan ürünün kasaya gitmediği uyarısı durur (seçeneğin yazısı kısa, 320 px'te kutuya sığar: `kdvBosSecenegi`; uyarı
+ * sarılır). Nitelikler satır satır eklenir ve çıkarılır, kategori yolu öneri listesiyle (şubenin kategorileri). Barkodun
  * sağlama hanesi tutmazsa uyarı gösterilir, kayıt engellenmez. Alış maliyeti alanı YALNIZ yöneticinin formunda çizilir ve
  * gönderilir (müdürün sayfasına, yanıtına ve HTML'ine maliyet hiç girmez). Düzenleme formu ürünün açıldığı sürümü (rev)
  * taşır: arada başka biri yazdıysa "Ürün siz düzenlerken değişti: yeniden yükleyin". Kurallar sunucuda; ret şubenin dilinde.
@@ -112,7 +112,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
   const kdvSecenekleri = vergiKodu && !vergi.oranlar.some((o) => o.kod === vergiKodu) ? [...vergi.oranlar, { kod: vergiKodu, ad: vergiKodu }] : vergi.oranlar;
   const kdvSecimi = (
     <Select id={id("vergi")} name="vergiKodu" value={vergiKodu} onChange={(e) => setVergiKodu(e.target.value)} data-alan="vergiKodu">
-      <option value="">{vergi.kodlu ? m.vergiVarsayilan(vergi.varsayilan ?? "") : m.kdv.urunVarsayilan(vergi.varsayilan ? kdvAdi(vergi, vergi.varsayilan) : null)}</option>
+      <option value="">{kdvBosSecenegi(vergi, dil)}</option>
       {kdvSecenekleri.map((o) => (
         <option key={o.kod} value={o.kod}>
           {o.ad}

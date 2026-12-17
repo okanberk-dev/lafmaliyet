@@ -9,8 +9,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { ATLAMA_NEDENLERI, topluTurleri, type TopluDeger, type TopluTuru } from "@/lib/perakende/urun-ekrani";
-import { fiyatMetni, fiyatOku, hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
-import { kdvAdi, kdvKoduGosterimi, type KdvGorunumu } from "@/lib/perakende/vergi";
+import { fiyatMetni, fiyatOku, hataMetni, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { kdvKoduGosterimi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaTopluOnizle, magazaTopluUygula } from "@/server/actions/magaza-urun";
 import type { TopluOnizleme, TopluUygulama } from "@/server/perakende/katalog";
@@ -220,7 +220,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
                 }}
                 data-toplu-deger=""
               >
-                <option value="">{vergi.kodlu ? m.vergiVarsayilan(vergi.varsayilan ?? "") : m.kdv.urunVarsayilan(vergi.varsayilan ? kdvAdi(vergi, vergi.varsayilan) : null)}</option>
+                <option value="">{kdvBosSecenegi(vergi, dil)}</option>
                 {vergi.oranlar.map((o) => (
                   <option key={o.kod} value={o.kod}>
                     {o.ad}
