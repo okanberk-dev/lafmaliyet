@@ -140,7 +140,8 @@ profesyonelleştir."
   (`month`, `branch_id`, `ingredient_id`, `qty`, `factor`, `counted_by`, `updated_at`; benzersiz ay + şube + malzeme).
   Gün ya da saat yoktur; dönem sayımın ertesi ayının 1'inde başlar.
 - Sayım birimi `ingredients.count_unit` (KG, LT, ADET, DİLİM); sayılan miktar sayıldığı andaki çarpanla saklanır (KG/LT
-  1000). Sayım grupları `ingredients.count_group` (`COUNT_GROUPS`, `src/lib/constants.ts`: Ambalaj, Kahve & Çay, Süt…).
+  1000). Sayım grupları `ingredients.count_group` (liste `count_groups` tablosunda, Ayarlar › Sayım grupları: Ambalaj, Kahve
+  & Çay, Süt…; kayıtta grubun değişmeyen anahtarı durur).
   Listede olmayanlar `stock_extras` (şube başına, elle fiyatlı). Hangi malzemenin sayılacağı `isCountable`
   (`src/lib/ingredient-usage.ts`; `count_from`).
 - Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (`staffCountIssue`); yönetici her ayı. Ayın son iş

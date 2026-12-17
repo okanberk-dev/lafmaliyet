@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Skeleton } from "@/components/ui/misc";
 import { PACKAGING_CATEGORY, RECIPE_PARAMS } from "@/lib/constants";
 import { countGroupOptions } from "@/lib/count-item";
+import { datasetCountGroups, datasetIngredientCategories } from "@/lib/ingredient-lists";
+import { listName } from "@/lib/named-list";
 import { pumpHint } from "@/lib/recipe-pump";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
@@ -157,11 +159,14 @@ async function RecipeBookContent() {
     const groupOptions = countGroupOptions(
       model.stockSheet(countMonth).groups.map((g) => g.name),
       [...model.ds.ingredients].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
+      datasetCountGroups(model.ds),
     );
+    const ingredientCategories = datasetIngredientCategories(model.ds);
     propose = {
       ingredients: model.ds.ingredients
         .filter((i) => i.active || used.has(i.id))
-        .map((i) => ({ id: i.id, name: i.name, unit: i.unit, category: i.category, active: i.active, packaging: i.category === PACKAGING_CATEGORY })),
+        .map((i) => ({ id: i.id, name: i.name, unit: i.unit, category: listName(ingredientCategories, i.category), active: i.active, packaging: i.category === PACKAGING_CATEGORY })),
+      categories: ingredientCategories.map((c) => c.name),
       params: RECIPE_PARAMS.map((p) => ({ name: p.name, key: p.key, label: p.label, unit: p.unit, value: Number(model.settings[p.key]) })),
       newIngredient: groupOptions.length ? { month: countMonth, groups: groupOptions } : null,
     };

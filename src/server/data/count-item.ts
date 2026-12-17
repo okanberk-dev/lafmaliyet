@@ -25,11 +25,14 @@ import {
   type CountItemSource,
 } from "@/lib/count-item";
 import { dateTR } from "@/lib/format";
+import { canSuggest, countGroupName } from "@/lib/ingredient-lists";
+import { listIndex } from "@/lib/named-list";
 import { UserError, zMonth, zOptText, zText } from "@/server/actions/util";
 import { adminLevel } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentPhysicalBranch } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
+import { lockedIngredientLists } from "@/server/ingredient-lists";
 import { ledgerBranchIds, lockLedgerForCount, sealedListCheck } from "@/server/stok-defteri-muhurlu";
 
 /**
@@ -75,6 +78,7 @@ export interface CountItemRef {
   id: number;
   name: string;
   unit: string;
+  /** Kategorinin kayıtlardaki değeri */
   category: string;
 }
 
@@ -92,7 +96,7 @@ export class CountItemExists extends UserError {
 }
 
 export interface CreatedCountItem extends CountItemRef {
-  /** Sayım grubu (kalem zaten vardıysa onunki) */
+  /** Sayım grubunun ekrandaki adı (kalem zaten vardıysa onunki) */
   group: string;
   /** Kalem zaten vardı, daha sonraki bir aydan itibaren listedeydi; artık `from` ayından itibaren de */
   existed: boolean;
@@ -134,6 +138,8 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
   if (!countUnitsFor(unit).includes(data.countUnit)) throw new UserError("Sayım birimini seçin");
   const from = countFromMonth(m, currentMonthTR());
   const created = await getDb().transaction(async (tx): Promise<CreatedCountItem> => {
+    // Kategori ve grup listesinin kilidi işlemin ilk işi (src/server/ingredient-lists.ts): seçilen grup yazılana dek silinemez
+    const lists = await lockedIngredientLists(tx);
     // Aynı adı iki kişi aynı anda eklemesin (büyük/küçük harf farkı ad sütununun benzersiz dizininden kaçar)
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('sayim-listeye-ekle'))`);
     // Sayım listesi şubelerde ortak: kalem defteri açılmış her şubenin o ayki sayımına girer. Bütün bu şubelerin defter
@@ -149,7 +155,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
       if (sealed.issue) throw new UserError(sealed.issue);
       return sealed.note;
     };
-    const rows = await tx
+    const ingredients = await tx
       .select({
         id: s.ingredients.id,
         name: s.ingredients.name,
@@ -164,11 +170,12 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
       })
       .from(s.ingredients)
       .orderBy(asc(s.ingredients.sortOrder), asc(s.ingredients.id));
+    const rows = ingredients.map((r) => ({ ...r, categoryOpen: canSuggest(lists.categories, r.category) }));
     const later = laterCountItem(data.name, rows, from);
     if (later) {
       const sealed = await checkSealed();
       await tx.update(s.ingredients).set({ countFrom: from }).where(eq(s.ingredients.id, later.id));
-      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: later.countGroup ?? "DİĞER", existed: true, from, packagePrice: null, sealedNote: sealed };
+      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: countGroupName(lists.groups, later.countGroup), existed: true, from, packagePrice: null, sealedNote: sealed };
     }
     const dup = findDuplicate(data.name, rows);
     if (dup) {
@@ -185,7 +192,8 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     }
     // Yeni kalem yazımdır: mühür denetimi grup denetiminden önce (mühürlü ay bayat sayfadan önce söylenir)
     const sealed = await checkSealed();
-    if (!rows.some((r) => r.countGroup === data.group)) throw new UserError("Bu sayım grubu bulunamadı; sayfayı yenileyin");
+    // Grup Ayarlar'daki listede ve aktif olmalı; listede olmayan eski değer, hammaddesi varken bugünkü gibi geçer
+    if (!(listIndex(lists.groups).get(data.group)?.active ?? rows.some((r) => r.countGroup === data.group))) throw new UserError("Bu sayım grubu bulunamadı; sayfayı yenileyin");
     const note = countItemNote(me.name, dateTR(todayTR()), { pricedBy: data.packagePrice !== null ? adminLevel(me.role) : null, source });
     // Personelin yazdığı fiş fiyatı KDV dahil: hammaddeye KDV hariç yazılır (netPackagePrice)
     const values = newCountItemValues(data, rows, from, note, { priceIncludesVat: me.role !== "admin" });
@@ -196,7 +204,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     // Başlangıç satırı hammaddeye yazılan (KDV hariç) fiyatla
     const start = countItemPriceRow(row.id, values, me.name);
     if (start) await tx.insert(s.ingredientPrices).values(start);
-    return { ...row, group: data.group, existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed };
+    return { ...row, group: countGroupName(lists.groups, data.group), existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed };
   });
   // Aynı ayda aynı adlı ek kalem var mı (yalnız ad: birim farklı yazılmış olabilir). Ek kalemler şube başına: sayım
   // sayfasının şubesinin listesine bakılır, öbür şubenin kalemi bu sayımda iki kez sayılmaz (21 Kasım denetimi #19/#24)

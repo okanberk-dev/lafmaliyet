@@ -60,13 +60,14 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings, Size } from "@/lib/calc/types";
 import { PACKAGING_CATEGORY, RECIPE_COST_NOTE, RECIPE_PARAMS, SIZE_LABELS, SIZES } from "@/lib/constants";
 import { money, monthLabel as monthTitle, num, pct, tl, tlUnit } from "@/lib/format";
+import { listOrder } from "@/lib/ingredient-lists";
+import { listName, type NamedList } from "@/lib/named-list";
 import { priceReminder } from "@/lib/prices/pos";
 import { toMinor } from "@/lib/site-menu/slot";
 import { monthLocativeTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { createProduct, deleteProduct, saveRecipe } from "@/server/actions/products";
 
-import { catOrder } from "../../hammaddeler/categories";
 import {
   copiedSummary,
   copyDescription,
@@ -92,6 +93,7 @@ interface IngredientOption {
   id: number;
   name: string;
   unit: string;
+  /** Kategorinin kayıttaki değeri; ekrandaki adı `ingredientCategories`te */
   category: string;
   unitCost: number;
   vatRate: number;
@@ -126,7 +128,7 @@ function readListQuery(): string | null {
   }
 }
 
-/** Hammadde kategorisinin ikonu (Hammaddeler sayfasındaki kategoriler) */
+/** Hammadde kategorisinin ikonu (Hammaddeler sayfasındaki kategoriler), kayıttaki değeriyle: adı değişse de ikonu kalır */
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   Kahve: Coffee,
   Süt: Milk,
@@ -199,6 +201,7 @@ export function RecipeEditor({
   items,
   categories,
   ingredients,
+  ingredientCategories,
   settings,
   soldQty,
   month,
@@ -231,6 +234,8 @@ export function RecipeEditor({
   items: { ingredientId: number; qty: number; qtyExpr: string | null; note: string | null }[];
   categories: { id: number; name: string }[];
   ingredients: IngredientOption[];
+  /** Hammadde kategorilerinin adı ve sırası (Ayarlar) */
+  ingredientCategories: NamedList;
   settings: Settings;
   soldQty: number;
   /** Kartın gösterdiği ay (listeden ?ay ile gelir) ve ay seçicideki aylar */
@@ -664,9 +669,9 @@ export function RecipeEditor({
     }
     // Gruplar Hammaddeler sayfasındaki kategori sırasıyla (Kahve, Süt… Ambalaj), içleri A → Z
     return [...m.entries()]
-      .sort(([a], [b]) => catOrder(a) - catOrder(b) || a.localeCompare(b, "tr"))
-      .map(([cat, list]) => [cat, list.sort((a, b) => a.name.localeCompare(b.name, "tr"))] as const);
-  }, [ingredients]);
+      .sort(([a], [b]) => listOrder(ingredientCategories, a) - listOrder(ingredientCategories, b) || a.localeCompare(b, "tr"))
+      .map(([cat, list]) => [listName(ingredientCategories, cat), list.sort((a, b) => a.name.localeCompare(b.name, "tr"))] as const);
+  }, [ingredients, ingredientCategories]);
 
   const noRecipe = econ.status === "Reçete yok";
   // Fiyatı 0 olan reçeteli ürün: oran %0 çıkar ama zararına satılır (durum "Düşük kâr"); gösterge yeşil olmasın
@@ -833,7 +838,7 @@ export function RecipeEditor({
                                 tutar · sil; malzeme ilk ikisini, tutar son ikisini kaplar (seçim kutusu tutar kadar geniş) */}
                             <div className="col-span-2 col-start-1 row-start-1 flex min-w-0 items-start gap-3 @xl:col-span-1 @xl:col-start-1">
                               {/* Orta genişlikte karo gizlenir, malzeme seçimine yer kalsın */}
-                              <IngredientTile ing={l.ing} className="max-[380px]:hidden @xl:hidden @3xl:inline-flex" />
+                              <IngredientTile ing={l.ing} categories={ingredientCategories} className="max-[380px]:hidden @xl:hidden @3xl:inline-flex" />
                               <div className="min-w-0 flex-1">
                                 <Select
                                   value={l.row.ingredientId ?? ""}
@@ -1630,7 +1635,7 @@ export function RecipeEditor({
 }
 
 /** Malzemenin kategorisine göre pastel ikon karosu; boş satırda kesik çizgili yer tutucu */
-function IngredientTile({ ing, className }: { ing?: IngredientOption; className?: string }) {
+function IngredientTile({ ing, categories, className }: { ing?: IngredientOption; categories: NamedList; className?: string }) {
   if (!ing) {
     return (
       <span
@@ -1643,7 +1648,7 @@ function IngredientTile({ ing, className }: { ing?: IngredientOption; className?
   }
   const Icon = ing.priceSource === "water" ? Droplets : (CATEGORY_ICON[ing.category] ?? Box);
   return (
-    <span title={ing.category} className={cn("inline-flex shrink-0", className)}>
+    <span title={listName(categories, ing.category)} className={cn("inline-flex shrink-0", className)}>
       <IconTile tone={toneFor(ing.category)}>
         <Icon />
       </IconTile>

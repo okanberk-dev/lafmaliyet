@@ -21,6 +21,7 @@ import { getDb, schema as s } from "@/server/db";
 import { addDays } from "@/lib/reminders";
 import { loadLinkableInvoices, loadRecentEntries } from "@/server/data/stok-girisleri";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
+import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { entryInvoiceWarning } from "@/server/stok-girisi";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
@@ -90,7 +91,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   const today = businessDate();
   const [rows, recent, invoiced, linkable] = await Promise.all([
     db
-      .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, category: s.ingredients.category, active: s.ingredients.active })
+      .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, category: ingredientCategoryName, active: s.ingredients.active })
       .from(s.ingredients),
     loadRecentEntries(branch.id, { withAmount: admin, limit: 40 }),
     // Şube faturalı mı (stok kipi; seçilmediyse son 62 günde fatura geldi mi): faturalı malı burada yeniden yazmak iki kez sayar (§8.4)

@@ -170,8 +170,8 @@ test("grup seçenekleri: listedeki sırayla, olağan birimle; hiçbir hammaddede
     { countGroup: null, countUnit: "ADET", active: true },
   ];
   assert.deepEqual(countGroupOptions(["TATLI", "SOS", "DİĞER"], rows), [
-    { name: "TATLI", unit: "DİLİM" },
-    { name: "SOS", unit: "LT" },
+    { key: "TATLI", name: "TATLI", unit: "DİLİM" },
+    { key: "SOS", name: "SOS", unit: "LT" },
   ]);
 });
 

@@ -17,6 +17,7 @@ import { businessDate } from "@/lib/cash-report";
 import { countFactor, shiftMonth } from "@/lib/calc/engine";
 import { stockVatSummary } from "@/lib/calc/insights";
 import { countGroupOptions } from "@/lib/count-item";
+import { countGroupName, datasetCountGroups } from "@/lib/ingredient-lists";
 import { monthLabel, monthShort } from "@/lib/format";
 import { STOCK_ESTIMATE_PATH } from "@/lib/stock-estimate";
 import { STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
@@ -195,8 +196,10 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   const overrides = stockOverrides(stockEntries, month);
   const opening = isAdmin ? countOpeningOf(overrides, model.closingStock(prevMonth).computed, prev.hasData) : null;
 
+  // Grubun ekrandaki adı Ayarlar › Sayım grupları'ndan; sırası malzemelerin sırası (stockSheet)
+  const countGroups = datasetCountGroups(model.ds);
   const groups: FormGroup[] = sheet.groups.map((g, gi) => ({
-    name: g.name,
+    name: countGroupName(countGroups, g.name),
     rate: vat.groups[gi]?.rate ?? 0,
     mismatches: isAdmin ? (vat.groups[gi]?.mismatches ?? []).map((x) => ({ name: x.ingredient.name, vatRate: x.vatRate })) : [],
     lines: g.lines.map((l) => {
@@ -311,6 +314,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
                 groups: countGroupOptions(
                   sheet.groups.map((g) => g.name),
                   [...model.ds.ingredients].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
+                  countGroups,
                 ),
               }
             : null

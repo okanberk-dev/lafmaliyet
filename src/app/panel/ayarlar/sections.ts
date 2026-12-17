@@ -1,4 +1,4 @@
-import { ArrowRightLeft, AudioLines, Bug, Building2, Calculator, CalendarRange, Database, FileArchive, FileText, Globe, HardDriveDownload, History, Landmark, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, AudioLines, Bug, Building2, Calculator, CalendarRange, ClipboardList, Database, FileArchive, FileText, Globe, HardDriveDownload, History, Landmark, Layers, LockKeyhole, Package, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -36,6 +36,9 @@ export const SETTINGS_SECTIONS = [
   { id: "muhasebe", label: "Muhasebe paketi", icon: FileArchive },
   // Fatura kategorileri: ad, sıra, aktif/pasif ve rol (docs/PARASUT.md › 4a); işletme geneli
   { id: "fatura-kategorileri", label: "Fatura kategorileri", icon: FileText },
+  // Hammadde kategorileri ve sayım grupları: ad, sıra, aktif/pasif (docs/AYARLAR.md); işletme geneli
+  { id: "hammadde-kategorileri", label: "Hammadde kategorileri", icon: Package },
+  { id: "sayim-gruplari", label: "Sayım grupları", icon: ClipboardList },
   { id: "kategoriler", label: "Ürün kategorileri", icon: Tags },
   { id: "gecmis", label: "İşlem geçmişi", icon: History },
   // Zamanlanmış işlerin (Paraşüt eşitlemesi, sabah işi) son çalışması; uyarılar buraya getirir

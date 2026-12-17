@@ -116,34 +116,9 @@ export const SIZES: Size[] = ["M", "L", "Tek"];
 export const SIZE_LABELS: Record<Size, string> = { M: "Medium", L: "Large", Tek: "Tek boy" };
 export const COUNT_UNITS: CountUnit[] = ["KG", "LT", "ADET", "DİLİM"];
 
-export const INGREDIENT_CATEGORIES = [
-  "Kahve",
-  "Süt",
-  "Sos & Şurup",
-  "Püre",
-  "Toz",
-  "Dondurma",
-  "Tatlı",
-  "Atıştırmalık",
-  "Şişe İçecek",
-  "Ambalaj",
-  "Diğer",
-];
-
+// Hammadde kategorileri ve sayım grupları tabloda (ingredient_categories, count_groups; Ayarlar): kurallar ingredient-lists.ts
 /** Fireden hariç tutulabilecek ambalaj kategorisi */
 export const PACKAGING_CATEGORY = "Ambalaj";
-
-export const COUNT_GROUPS = [
-  "AMBALAJ MALZEMELERİ",
-  "KAHVE & ÇAY",
-  "SÜT ÜRÜNLERİ & DONDURMA",
-  "SOS / ŞURUP / PÜRE",
-  "TOZ ÜRÜNLER",
-  "TATLILAR",
-  "SANDVİÇ & ATIŞTIRMALIK",
-  "İÇECEKLER (şişe)",
-  "DİĞER GIDA ÜRÜNLERİ",
-];
 
 // Fatura kategorileri tabloda (invoice_categories; Ayarlar › Fatura kategorileri): roller ve yardımcılar invoice-categories.ts
 /** Platform / yemek kartı komisyon faturalarının kategorisi (kayıttaki değer; Gelir-gider › Komisyon giderleri) */

@@ -346,11 +346,16 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Yeni malzeme eklemek",
         a: (
           <>
-            <Path href="/panel/hammaddeler" /> › Yeni hammadde. Eklediğiniz malzeme reçete kartlarındaki listede çıkar; sayım birimini seçerseniz bu aydan itibaren sayım listesine de girer (geçen ayın sayımına da girecekse o ayın sayımında Listeye ekle).
+            <Path href="/panel/hammaddeler" /> › Yeni hammadde. Eklediğiniz malzeme reçete kartlarındaki listede çıkar; sayım birimini seçerseniz bu aydan itibaren sayım listesine de girer (geçen ayın sayımına da girecekse o ayın sayımında Listeye ekle). Kategorileri ve sayım gruplarını{" "}
+            <Path href="/panel/ayarlar" />&apos;da ekler, adlandırır, sıralar ve pasif yaparsınız.
           </>
         ),
         icon: Package,
-        links: [{ href: "/panel/hammaddeler", label: "Hammaddeler" }],
+        links: [
+          { href: "/panel/hammaddeler", label: "Hammaddeler" },
+          { href: "/panel/ayarlar#hammadde-kategorileri", label: "Hammadde kategorileri" },
+          { href: "/panel/ayarlar#sayim-gruplari", label: "Sayım grupları" },
+        ],
       },
       {
         id: "sayim-kalem",

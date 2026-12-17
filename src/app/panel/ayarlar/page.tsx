@@ -56,6 +56,7 @@ import { DatabaseCard } from "./database-card";
 import { ErrorLogCard } from "./errors-card";
 import { sgkSettledMonths } from "../giderler/history-text";
 import { impactData } from "./impact";
+import { IngredientListCards } from "./ingredient-lists-card";
 import { InvoiceCategoriesCard } from "./invoice-categories-card";
 import { JobsCard } from "./jobs-card";
 import { AsilposCard } from "./asilpos-card";
@@ -594,6 +595,7 @@ async function SettingsContent() {
       <ClosedPeriodCard />
       <PackageCard />
       <InvoiceCategoriesCard />
+      <IngredientListCards />
       <div className="grid gap-4 lg:gap-6 @5xl:grid-cols-2">
         <CategoriesEditor categories={model.categories.map((c) => ({ id: c.id, name: c.name, count: productCount.get(c.id) ?? 0 }))} />
         <div className="space-y-2">

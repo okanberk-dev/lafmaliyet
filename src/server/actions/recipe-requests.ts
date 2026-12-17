@@ -9,6 +9,7 @@ import { evaluateExpression } from "@/lib/calc/expr";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { cleanName, countItemLogDetail, nameKey } from "@/lib/count-item";
 import { money } from "@/lib/format";
+import { listName } from "@/lib/named-list";
 import {
   diffRecipe,
   EMPTY_SNAPSHOT,
@@ -38,6 +39,7 @@ import { recordRecipeVersion } from "@/server/data/recipe-versions";
 import { approvedNewPairs, lockNewProducts } from "@/server/data/recipe-requests";
 import { currentSnapshot } from "@/server/data/recipe-snapshot";
 import { getDb, schema as s } from "@/server/db";
+import { loadIngredientCategories } from "@/server/ingredient-lists";
 import { lockMenu } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
@@ -392,11 +394,13 @@ export async function addProposalIngredient(input: z.input<typeof countItemSchem
     const me = adminActor(await requireCan("kayit.yaz"));
     await ekranAcikOlmali("/panel/receteler");
     const data = countItemSchema.parse(input);
+    // Pencereye kategorinin ekrandaki adı gider (malzeme listesi o adla gruplanır)
+    const categories = await loadIngredientCategories(getDb());
     const ref = (i: { id: number; name: string; unit: string; category: string }) => ({
       id: i.id,
       name: i.name,
       unit: i.unit,
-      category: i.category,
+      category: listName(categories, i.category),
       active: true,
       packaging: i.category === PACKAGING_CATEGORY,
     });

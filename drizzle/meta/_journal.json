@@ -995,6 +995,13 @@
       "when": 1797528345738,
       "tag": "0141_fatura_kategorileri",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1797539812260,
+      "tag": "0142_hammadde_kategorileri",
+      "breakpoints": true
     }
   ]
 }

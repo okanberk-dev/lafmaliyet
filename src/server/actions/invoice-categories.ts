@@ -16,9 +16,11 @@ import {
   type InvoiceCategory,
   type InvoiceCategoryRole,
 } from "@/lib/invoice-categories";
+import { firstNameOwner, isWholeList, orderChanged, repeatedName, sameList } from "@/lib/named-list";
 import { requireAdmin } from "@/server/auth/dal";
-import { getDb, schema as s, type DB } from "@/server/db";
+import { getDb, schema as s } from "@/server/db";
 import { lockInvoiceCategoriesForChange } from "@/server/invoice-categories";
+import { writeNamedList, type Tx } from "@/server/named-list";
 
 import { logActivity } from "./log";
 import { attempt, UserError } from "./util";
@@ -28,8 +30,6 @@ import { attempt, UserError } from "./util";
  * silme. Kayıtlardaki değer (`key`) hiçbir eylemde değişmez: ad değişince eski faturalar raporda aynı satırda kalır.
  * Var olan kategorinin rolü de değişmez (geçmiş ayların gelir-gideri oynamasın); formdan gelse de yok sayılır.
  */
-
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 const zName = z.string({ message: "Kategori adı gerekli" }).transform((v, ctx) => {
   const issue = categoryNameIssue(v);
@@ -87,17 +87,11 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: 
     const { list, log } = await getDb().transaction(async (tx): Promise<{ list: InvoiceCategory[]; log: { action: string; detail: string } | null }> => {
       const before = await lockInvoiceCategoriesForChange(tx);
       const byKey = new Map(before.map((c) => [c.key, c]));
-      if (base.length !== before.length || base.some((c, i) => c.key !== before[i].key || c.name !== before[i].name || c.active !== before[i].active)) throw staleList();
-      const sent = data.filter((r) => r.key !== null).map((r) => r.key!);
-      // Form bütün listeyi gönderir: eksik ya da tanınmayan anahtarla liste yarım yazılmaz
-      if (sent.length !== before.length || new Set(sent).size !== sent.length || sent.some((k) => !byKey.has(k))) throw staleList();
+      if (!sameList(base, before)) throw staleList();
+      if (!isWholeList(data.flatMap((r) => (r.key === null ? [] : [r.key])), before)) throw staleList();
 
-      const names = new Map<string, string>();
-      for (const r of data) {
-        const f = foldCategoryName(r.name);
-        if (names.has(f)) throw new UserError(`“${r.name}” iki kez yazılmış; her kategorinin adı farklı olmalı`);
-        names.set(f, r.name);
-      }
+      const twice = repeatedName(data.map((r) => r.name));
+      if (twice !== undefined) throw new UserError(`“${twice}” iki kez yazılmış; her kategorinin adı farklı olmalı`);
       // Listede olmayan eski değer raporda kendi adıyla durur: başka kategori onun adını almasın
       const { records, copies } = await unlistedValues(tx, byKey);
 
@@ -106,8 +100,7 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: 
       const next = data.map((r, i) => {
         const was = r.key === null ? null : byKey.get(r.key)!;
         const f = foldCategoryName(r.name);
-        // Ad, başka bir kategorinin kayıtlardaki değeri (ilk adı) olmasın: iki kategori birbirine karışır
-        const owner = was?.name === r.name ? null : before.find((c) => c.key !== was?.key && foldCategoryName(c.key) === f);
+        const owner = firstNameOwner(before, was, r.name);
         if (owner) throw new UserError(`“${r.name}”, “${owner.name}” kategorisinin ilk adı; başka bir ad yazın`);
         if (was) {
           if (was.name !== r.name && foldCategoryName(was.key) !== f) {
@@ -127,16 +120,10 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: 
         added.push(`${r.name} (${INVOICE_CATEGORY_ROLE_LABEL[r.role]})`);
         return { key: old ?? copies.get(f) ?? r.name, name: r.name, role: r.role, active: r.active, sortOrder: i + 1 };
       });
-      const kept = next.filter((r) => byKey.has(r.key)).map((r) => r.key);
-      if (kept.some((k, i) => k !== before[i].key)) changes.push("sıra değişti");
+      if (orderChanged(before, next)) changes.push("sıra değişti");
       if (!changes.length && !added.length) return { list: before, log: null };
 
-      // Adlar yer değiştirirken (A ↔ B) tekil ad kısıtı yarı yolda takılmasın: değişenler önce geçici ada alınır
-      for (const r of next) if (byKey.has(r.key) && byKey.get(r.key)!.name !== r.name) await tx.update(s.invoiceCategories).set({ name: `\u0001${r.key}` }).where(eq(s.invoiceCategories.key, r.key));
-      for (const { key, name, role, active, sortOrder } of next) {
-        if (byKey.has(key)) await tx.update(s.invoiceCategories).set({ name, active, sortOrder }).where(eq(s.invoiceCategories.key, key));
-        else await tx.insert(s.invoiceCategories).values({ key, name, role, active, sortOrder });
-      }
+      await writeNamedList(tx, s.invoiceCategories, before, next, (r) => tx.insert(s.invoiceCategories).values(r));
       return {
         list: next.map(({ key, name, role, active }) => ({ key, name, role, active })),
         log: changes.length

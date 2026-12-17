@@ -57,9 +57,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import type { BreakdownGroup } from "@/lib/breakdown";
 import { parseNumberTR } from "@/lib/calc/expr";
-import type { CountUnit } from "@/lib/calc/types";
 import { COUNT_UNITS, DEFAULT_SETTINGS } from "@/lib/constants";
-import { nameKey } from "@/lib/count-item";
+import { nameKey, type CountGroupOption } from "@/lib/count-item";
 import { num, pct, tl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { STALE_TEXT } from "@/components/ui/action-error";
@@ -1278,7 +1277,7 @@ export function StockCountForm({
   /** Personelin açamadığı, istenip yerine bu ayın açıldığı ay ("Temmuz 2026"); yoksa null */
   denied?: string | null;
   /** "Listeye ekle" açık mı (kişi bu ayı değiştirebiliyorsa) ve grupları; null: düğme yok */
-  addItem?: { groups: { name: string; unit: CountUnit }[] } | null;
+  addItem?: { groups: CountGroupOption[] } | null;
   /** Stok değerleme (yalnız yönetici): ay FIFO ile mi değerleniyor, Ayarlar'daki başlangıç ayının adı ("Ekim 2026") */
   /**
    * `shared`: birden çok fiziksel şube açık ve Stok değeri firma kipinde; şubenin FIFO tutarı faturaları öteki şubeyle

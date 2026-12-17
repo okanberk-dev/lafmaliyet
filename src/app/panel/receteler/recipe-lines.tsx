@@ -5,13 +5,13 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
-import type { CountUnit, Settings } from "@/lib/calc/types";
+import type { Settings } from "@/lib/calc/types";
 import { DEFAULT_SETTINGS } from "@/lib/constants";
+import type { CountGroupOption } from "@/lib/count-item";
 import { num } from "@/lib/format";
 import type { RecipeSnapshot } from "@/lib/recipe-change";
 import { cn } from "@/lib/utils";
 
-import { catOrder } from "../hammaddeler/categories";
 import { qtyText, resolveQty } from "../urunler/logic";
 
 import { IngredientPicker } from "./ingredient-picker";
@@ -22,14 +22,17 @@ import { IngredientPicker } from "./ingredient-picker";
  * formüllerin ölçüleri gelir.
  */
 export interface ProposeKit {
+  /** `category`: kategorinin ekrandaki adı */
   ingredients: { id: number; name: string; unit: string; category: string; active: boolean; packaging: boolean }[];
+  /** Hammadde kategorilerinin adları, Ayarlar'daki sırayla (malzeme listesinin grup sırası) */
+  categories: string[];
   /** Formüllerde kullanılan ölçüler (ShotCift = 18 gr …); yalnızca bunlar gönderilir */
   params: { name: string; key: string; label: string; unit: string; value: number }[];
   /**
    * Listede olmayan malzemeyi formdan çıkmadan açmak ("Yeni malzeme", Stok sayımı › Listeye ekle'nin kuralı): kalemin
    * gireceği sayım ayı ve sayım grupları (olağan birimleriyle). Yoksa açılamaz.
    */
-  newIngredient?: { month: string; groups: { name: string; unit: CountUnit }[] } | null;
+  newIngredient?: { month: string; groups: CountGroupOption[] } | null;
 }
 
 export interface LineRow {
@@ -64,10 +67,12 @@ export function useRecipeKit(kit: ProposeKit) {
   const grouped = useMemo(() => {
     const m = new Map<string, ProposeKit["ingredients"]>();
     for (const i of ingredients) m.set(i.category, [...(m.get(i.category) ?? []), i]);
+    const at = new Map(kit.categories.map((name, i) => [name, i]));
+    const place = (cat: string) => at.get(cat) ?? at.size;
     return [...m.entries()]
-      .sort(([a], [b]) => catOrder(a) - catOrder(b) || a.localeCompare(b, "tr"))
+      .sort(([a], [b]) => place(a) - place(b) || a.localeCompare(b, "tr"))
       .map(([cat, list]) => [cat, [...list].sort((a, b) => a.name.localeCompare(b.name, "tr"))] as const);
-  }, [ingredients]);
+  }, [ingredients, kit.categories]);
   /** Formül ölçülerinin birimleri (gr, ml): adet ve dilim satırına formül yazılmaz, "Formül" düğmesi orada çıkmaz */
   const formulaUnits = useMemo(() => new Set(kit.params.map((p) => p.unit)), [kit.params]);
   return { settings, ingredients, ingById, grouped, formulaUnits, addIngredient, newIngredient: kit.newIngredient ?? null };

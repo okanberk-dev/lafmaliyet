@@ -1294,6 +1294,29 @@ export const invoiceCategories = pgTable("invoice_categories", {
   createdAt: createdAt(),
 });
 
+// ---------------------------------------------------------------- Hammadde kategorileri ve sayım grupları
+/**
+ * Hammadde kategorileri ve sayım grupları (P6b; Ayarlar; migration 0142; src/lib/ingredient-lists.ts). `key` hammaddede duran
+ * değerdir (ingredients.category, ingredients.count_group; sayım grubununki stok defterinin dondurulmuş açılışında da durur)
+ * ve değişmez; `name` ekranda ve raporda görünen addır. Hammaddeden bu tablolara yabancı anahtar yok: listede olmayan eski
+ * değer kendi adıyla görünür.
+ */
+export const ingredientCategories = pgTable("ingredient_categories", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull().unique(),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const countGroups = pgTable("count_groups", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull().unique(),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
 // ---------------------------------------------------------------- Aylık harcamalar
 /**
  * Aylık harcama kategorileri: her ay farklı tutarla girilen (reklam, influencer) ve fatura dışı (nakit alım,

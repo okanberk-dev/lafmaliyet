@@ -2,8 +2,10 @@
 
 import { countFactor } from "@/lib/calc/engine";
 import type { Settings } from "@/lib/calc/types";
-import { COUNT_GROUPS, DEFAULT_SETTINGS, groupVatRate } from "@/lib/constants";
+import { DEFAULT_SETTINGS, groupVatRate, PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "@/lib/constants";
 import { num } from "@/lib/format";
+import { canSuggest, findListed, OTHER_COUNT_GROUP } from "@/lib/ingredient-lists";
+import { foldListName, listName, type NamedItem, type NamedList } from "@/lib/named-list";
 
 /** Silmeyi engelleyen geçmiş kayıt sayıları */
 export interface IngredientDeps {
@@ -47,14 +49,28 @@ export function nearMatch(value: string, list: string[]): string | undefined {
   return list.find((x) => looseKey(x) === k);
 }
 
-/** Kategorinin en sık kullanılan sayım grubu (yeni malzemede öneri) */
-export function groupForCategory(rows: { category: string; countGroup: string | null }[], category: string): string {
+/**
+ * Kategori alanında yazılanın kategorisi; yoksa undefined (yeni kategori). Dokunulmamış alan kaydın bugünkü değeridir:
+ * listede olmayan eski değer, listedeki bir adın başka yazımı olsa da ("kahve") kaydederken değişmez
+ */
+export function typedCategoryItem(categories: NamedList, typed: string, current?: string): NamedItem | undefined {
+  const own = current !== undefined ? { key: current, name: listName(categories, current), active: true } : undefined;
+  if (own && typed === own.name) return own;
+  return findListed(categories, typed) ?? (own && foldListName(typed) === foldListName(own.name) ? own : undefined);
+}
+
+/**
+ * Kategorinin en sık kullanılan sayım grubu (yeni malzemede öneri); eşitlikte `groups`taki (Ayarlar › Sayım grupları) sıra.
+ * Pasif grup önerilmez
+ */
+export function groupForCategory(rows: { category: string; countGroup: string | null }[], category: string, groups: NamedList): string {
+  const at = (key: string) => groups.findIndex((g) => g.key === key);
   const tally = new Map<string, number>();
-  for (const r of rows) if (r.category === category && r.countGroup) tally.set(r.countGroup, (tally.get(r.countGroup) ?? 0) + 1);
+  for (const r of rows) if (r.category === category && r.countGroup && canSuggest(groups, r.countGroup)) tally.set(r.countGroup, (tally.get(r.countGroup) ?? 0) + 1);
   let best = "";
   let n = 0;
-  for (const [g, c] of tally) if (c > n || (c === n && COUNT_GROUPS.indexOf(g) < COUNT_GROUPS.indexOf(best))) [best, n] = [g, c];
-  return best || (category === "Ambalaj" ? "AMBALAJ MALZEMELERİ" : "DİĞER GIDA ÜRÜNLERİ");
+  for (const [g, c] of tally) if (c > n || (c === n && at(g) < at(best))) [best, n] = [g, c];
+  return best || (category === PACKAGING_CATEGORY && canSuggest(groups, PACKAGING_COUNT_GROUP) ? PACKAGING_COUNT_GROUP : OTHER_COUNT_GROUP);
 }
 
 /** Sayım gruplarının olağan alış KDV'si (Ayarlar › Oranlar: ambalaj ve gıda) */

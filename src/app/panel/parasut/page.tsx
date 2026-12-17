@@ -18,6 +18,7 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { unassignedInvoiceCount } from "@/server/data/invoice-branch";
 import { invoiceReadingState } from "@/server/invoice-reading/read";
+import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { lineAiPage } from "@/server/invoice-line-ai";
@@ -143,7 +144,7 @@ async function ParasutContent() {
         id: s.ingredients.id,
         name: s.ingredients.name,
         unit: s.ingredients.unit,
-        category: s.ingredients.category,
+        category: ingredientCategoryName,
         packageDesc: s.ingredients.packageDesc,
         packagePrice: s.ingredients.packagePrice,
         packageSize: s.ingredients.packageSize,

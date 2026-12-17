@@ -11,6 +11,7 @@
  */
 
 import { COMMISSION_CATEGORY } from "./constants";
+import { cleanListName, foldListName, isListed, LIST_NAME_MAX, listIndex, listName, listNameIssue, type NamedItem } from "./named-list";
 
 /** Rollerin sırası formdaki sıradır; `komisyon` yalnız yerleşik Komisyon kategorisinindir */
 export const INVOICE_CATEGORY_ROLES = ["mal", "gider", "komisyon", "kafe_disi", "ortak_hesabi"] as const;
@@ -24,11 +25,8 @@ export const INVOICE_CATEGORY_ROLE_LABEL: Record<InvoiceCategoryRole, string> = 
   ortak_hesabi: "Ortak hesabı",
 };
 
-export interface InvoiceCategory {
-  key: string;
-  name: string;
+export interface InvoiceCategory extends NamedItem {
   role: InvoiceCategoryRole;
-  active: boolean;
 }
 /** Sıralı liste (Ayarlar'daki sıra) */
 export type InvoiceCategories = readonly InvoiceCategory[];
@@ -77,59 +75,32 @@ export const datasetCategories = (ds: { invoiceCategories?: InvoiceCategories })
 
 /** Yeni kategoride seçilebilen roller: komisyon yalnız yerleşik Komisyon'undur (eşitleme komisyonu oraya yazar) */
 export const NEW_CATEGORY_ROLES: readonly InvoiceCategoryRole[] = ["gider", "mal", "kafe_disi", "ortak_hesabi"];
-export const CATEGORY_NAME_MAX = 60;
+export const CATEGORY_NAME_MAX = LIST_NAME_MAX;
 /** "Mal alımları" hızlı süzgeci (Faturalar, ?kategori=mal): mal maliyeti sayılan kategoriler; kategori adı olamaz */
 export const GOODS_FILTER = "mal";
 
-/** Görünmeyen karakterler (sıfır genişlik, yumuşak tire, yön işareti…): yapıştırılan adda kalır, iki ad ekranda aynı görünürdü */
-const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+/** Adın kaydedilen hâli ve iki yazımın aynı ad olup olmadığı (src/lib/named-list.ts, öbür listelerle ortak) */
+export const cleanCategoryName = cleanListName;
+export const foldCategoryName = foldListName;
 
-/** Adın kaydedilen hâli: görünmeyen karakterler ayıklanır, iç boşluklar teke iner, baştaki ve sondaki boşluk gider */
-export const cleanCategoryName = (name: string): string => name.replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
-
-/** İki yazım aynı ad mı ("Kırtasiye" = "kirtasiye"): büyük/küçük harf, aksan, fazla boşluk ve görünmeyen karakter sayılmaz */
-export const foldCategoryName = (name: string): string =>
-  cleanCategoryName(
-    name
-      .toLocaleLowerCase("tr-TR")
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/ı/g, "i"),
-  );
-
-/**
- * Adın sorunu (yoksa null): boş, uzun, harf ya da rakamla başlamayan ve çalışma kitabının toplam formüllerinde (SUMIFS)
- * joker ya da işleç sayılan karakterli ad olmaz. Kaydedilecek hâline (cleanCategoryName) bakılır; satır sonu ve öbür denetim
- * karakterleri boşluğa çevrilmez, reddedilir
- */
+/** Adın sorunu (yoksa null): ortak ad kuralı (listNameIssue) ve süzgeçte kullanılan "mal" adı */
 export function categoryNameIssue(name: string): string | null {
-  const t = cleanCategoryName(name);
-  if (!t) return "Kategori adı gerekli";
-  if (t.length > CATEGORY_NAME_MAX) return `Kategori adı en çok ${CATEGORY_NAME_MAX} karakter olabilir`;
-  if (!/^[\p{L}\p{N}]/u.test(t)) return "Kategori adı harf ya da rakamla başlamalı";
-  if (/[*?~<>="]/.test(t) || /\p{Cc}/u.test(name.trim())) return 'Kategori adında * ? ~ < > = " kullanılamaz';
-  if (foldCategoryName(t) === GOODS_FILTER) return "“mal” adı süzgeçte kullanılıyor; daha açık bir ad yazın";
+  const issue = listNameIssue(name, { label: "Kategori adı", inName: "Kategori adında" });
+  if (issue) return issue;
+  if (foldCategoryName(name) === GOODS_FILTER) return "“mal” adı süzgeçte kullanılıyor; daha açık bir ad yazın";
   return null;
 }
 
 // ---------------------------------------------------------------- Liste üzerinde sorular
 
-/** Liste başına anahtar → kategori (aynı liste binlerce faturada sorulur) */
-const indexes = new WeakMap<InvoiceCategories, ReadonlyMap<string, InvoiceCategory>>();
-function indexOf(cats: InvoiceCategories): ReadonlyMap<string, InvoiceCategory> {
-  let m = indexes.get(cats);
-  if (!m) indexes.set(cats, (m = new Map(cats.map((c) => [c.key, c]))));
-  return m;
-}
-
 const SEPARATE_ROLES: readonly InvoiceCategoryRole[] = ["kafe_disi", "ortak_hesabi"];
 export const isSeparateRole = (role: InvoiceCategoryRole) => SEPARATE_ROLES.includes(role);
 
 /** Kategorinin rolü; listede olmayan değer gider (kafenin faturasıdır, mal alışı sayılmaz) */
-export const categoryRole = (cats: InvoiceCategories, key: string): InvoiceCategoryRole => indexOf(cats).get(key)?.role ?? "gider";
+export const categoryRole = (cats: InvoiceCategories, key: string): InvoiceCategoryRole => listIndex(cats).get(key)?.role ?? "gider";
 /** Ekranda ve raporda görünen ad; listede olmayan değer kendi adıyla */
-export const categoryName = (cats: InvoiceCategories, key: string): string => indexOf(cats).get(key)?.name ?? key;
-export const isKnownCategory = (cats: InvoiceCategories, key: string): boolean => indexOf(cats).has(key);
+export const categoryName = (cats: InvoiceCategories, key: string): string => listName(cats, key);
+export const isKnownCategory = (cats: InvoiceCategories, key: string): boolean => isListed(cats, key);
 /** Mal alışı: gelir-giderde mal maliyeti (Yemeksepeti, AVM vb. "komisyon"dur) */
 export const isGoodsCategory = (cats: InvoiceCategories, key: string): boolean => categoryRole(cats, key) === "mal";
 /** Kafe dışı ve ortak hesabı: kafenin mal maliyetine, gelir-gidere ve toplamlarına girmez; kalemleri stoğa sayılmaz */

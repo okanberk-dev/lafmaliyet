@@ -1,0 +1,86 @@
+/**
+ * Ayarlar'da düzenlenen sıralı listelerin ortak kuralları (fatura kategorileri, hammadde kategorileri, sayım grupları). Saf
+ * modül; istemci de kullanır.
+ *
+ * - `key` kayıtlarda duran değerdir ve hiç değişmez; `name` ekranda ve raporda görünen addır. Ad değişince kayıtlara dokunulmaz.
+ * - Pasif satır yeni seçimde önerilmez; kaydı olan yerinde kalır.
+ * - Listede olmayan değer (eski kayıt) kendi adıyla görünür.
+ */
+
+export interface NamedItem {
+  key: string;
+  name: string;
+  active: boolean;
+}
+/** Sıralı liste (Ayarlar'daki sıra) */
+export type NamedList = readonly NamedItem[];
+
+export const LIST_NAME_MAX = 60;
+
+/** Görünmeyen karakterler (sıfır genişlik, yumuşak tire, yön işareti…): yapıştırılan adda kalır, iki ad ekranda aynı görünürdü */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/** Adın kaydedilen hâli: görünmeyen karakterler ayıklanır, iç boşluklar teke iner, baştaki ve sondaki boşluk gider */
+export const cleanListName = (name: string): string => name.replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
+
+/** İki yazım aynı ad mı ("Kırtasiye" = "kirtasiye"): büyük/küçük harf, aksan, fazla boşluk ve görünmeyen karakter sayılmaz */
+export const foldListName = (name: string): string =>
+  cleanListName(
+    name
+      .toLocaleLowerCase("tr-TR")
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/ı/g, "i"),
+  );
+
+/**
+ * Adın sorunu (yoksa null): boş, uzun, harf ya da rakamla başlamayan ve tablo programlarında joker ya da işleç sayılan
+ * karakterli ad olmaz. Kaydedilecek hâline (cleanListName) bakılır; satır sonu ve öbür denetim karakterleri boşluğa
+ * çevrilmez, reddedilir. `label`: "Kategori" → "Kategori adı gerekli"; `inName`: "Kategori adında"
+ */
+export function listNameIssue(name: string, { label, inName }: { label: string; inName: string }): string | null {
+  const t = cleanListName(name);
+  if (!t) return `${label} gerekli`;
+  if (t.length > LIST_NAME_MAX) return `${label} en çok ${LIST_NAME_MAX} karakter olabilir`;
+  if (!/^[\p{L}\p{N}]/u.test(t)) return `${label} harf ya da rakamla başlamalı`;
+  if (/[*?~<>="]/.test(t) || /\p{Cc}/u.test(name.trim())) return `${inName} * ? ~ < > = " kullanılamaz`;
+  return null;
+}
+
+/** Liste başına anahtar → satır (aynı liste binlerce kayıtta sorulur) */
+const indexes = new WeakMap<NamedList, ReadonlyMap<string, NamedItem>>();
+export function listIndex<T extends NamedItem>(list: readonly T[]): ReadonlyMap<string, T> {
+  let m = indexes.get(list);
+  if (!m) indexes.set(list, (m = new Map(list.map((c) => [c.key, c]))));
+  return m as ReadonlyMap<string, T>;
+}
+
+/** Ekranda ve raporda görünen ad; listede olmayan değer kendi adıyla */
+export const listName = (list: NamedList, key: string): string => listIndex(list).get(key)?.name ?? key;
+export const isListed = (list: NamedList, key: string): boolean => listIndex(list).has(key);
+
+// ---------------------------------------------------------------- Kaydın denetimleri (sunucu eylemleri)
+
+/** Formun dayandığı liste bugünkü listeyle aynı mı: sıra, ad ve aktiflik */
+export const sameList = (a: NamedList, b: NamedList): boolean => a.length === b.length && a.every((c, i) => c.key === b[i].key && c.name === b[i].name && c.active === b[i].active);
+
+/** Form bütün listeyi mi gönderdi: eksik, iki kez gelen ya da tanınmayan anahtarla liste yarım yazılmaz */
+export const isWholeList = (keys: readonly string[], list: NamedList): boolean => keys.length === list.length && new Set(keys).size === keys.length && keys.every((k) => isListed(list, k));
+
+/** İki kez yazılan ad (yazım farkı sayılmaz); yoksa undefined */
+export function repeatedName(names: readonly string[]): string | undefined {
+  const seen = new Set<string>();
+  return names.find((name) => {
+    const f = foldListName(name);
+    if (seen.has(f)) return true;
+    seen.add(f);
+    return false;
+  });
+}
+
+/** Ad başka bir satırın kayıtlardaki değeriyse (ilk adı) o satır: iki satır birbirine karışmasın. Değişmeyen ad sorulmaz */
+export const firstNameOwner = <T extends NamedItem>(list: readonly T[], was: T | null, name: string): T | undefined =>
+  was?.name === name ? undefined : list.find((c) => c.key !== was?.key && foldListName(c.key) === foldListName(name));
+
+/** Listenin sırası değişti mi (yeni satırlar sayılmaz) */
+export const orderChanged = (before: NamedList, next: readonly { key: string }[]): boolean => next.filter((r) => isListed(before, r.key)).some((r, i) => r.key !== before[i].key);

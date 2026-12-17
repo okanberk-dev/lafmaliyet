@@ -13,6 +13,8 @@ import type { Model } from "@/lib/calc/engine";
 import { createPosMappingIndex, posMatchKey } from "@/lib/calc/pos-paste";
 import type { Unit } from "@/lib/calc/types";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
+import { datasetCountGroups } from "@/lib/ingredient-lists";
+import type { NamedList } from "@/lib/named-list";
 import { settingsAt } from "@/lib/month-settings";
 import { singleTill } from "@/lib/pos/tills";
 import { addDays, monthEnd, shiftMonth } from "@/lib/reminders";
@@ -209,6 +211,8 @@ export interface LedgerView {
   /** Gösterilen dönemin açılışı (kesinleşmişse kayıttan, değilse sayımdan) */
   opening: LedgerOpening | null;
   lines: OnHandLine[];
+  /** Sayım gruplarının ekrandaki adları (Ayarlar): satırdaki `group` kayıttaki değerdir, countGroupName ile gösterilir */
+  countGroups: NamedList;
   /** Gösterilen dönemin son günü (bugün ya da durdurulduğu gün); dönem yoksa null */
   through: string | null;
   /** Dönemin çıkışlarının özeti (bekleyen satış, gün sonu gelmeyen günler, online); dönem yoksa ya da istenmediyse null */
@@ -476,6 +480,7 @@ export async function loadLedger(
     current,
     opening,
     lines,
+    countGroups: datasetCountGroups(model.ds),
     through,
     outflows,
     untracked,

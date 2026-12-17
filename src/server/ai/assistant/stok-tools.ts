@@ -25,8 +25,10 @@ import { z } from "zod";
 import { ALL_BRANCHES, selectedChannel, tillBranches, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { kapaliYanit, yabanciKapsamKapali } from "@/lib/cikti-para";
 import { dateTimeTR, monthLabel, num } from "@/lib/format";
+import { countGroupName } from "@/lib/ingredient-lists";
 import { cleanName, foldName, r2, ToolInputError } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
+import type { NamedList } from "@/lib/named-list";
 import { onHandValue, type OnHandLine } from "@/lib/stok-defteri/eldeki";
 import { PENDING_ENTRY_LABEL, pendingEntryCount } from "@/lib/stok-defteri/giris";
 import { staffAlertRows } from "@/lib/stok-defteri/gorunum";
@@ -127,10 +129,10 @@ function lineStatus(l: OnHandLine, threshold: number | null, kip: StockLedgerKip
 }
 
 /** Yöneticinin malzeme satırı (Eldeki stok'un sütunları: başlangıç, giren, düşen, eldeki, değer, son hareket, asgari) */
-function adminLine(l: OnHandLine, threshold: number | null, kip: StockLedgerKip) {
+function adminLine(l: OnHandLine, threshold: number | null, kip: StockLedgerKip, countGroups: NamedList) {
   return {
     malzeme: cleanName(l.name, 60),
-    grup: cleanName(l.group, 40),
+    grup: cleanName(countGroupName(countGroups, l.group), 40),
     eldeki: countText(l.countQty, l.countUnit),
     degerKdvHaric: r2(l.value),
     durum: lineStatus(l, threshold, kip),
@@ -217,7 +219,7 @@ export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumu
         bitenSayisi: view.alerts.filter((a) => a.status === "bitti").length,
         azalanSayisi: view.alerts.filter((a) => a.status === "azaldi").length,
         azalanlar: view.alerts.slice(0, STOCK_ALERTS_MAX).map((a) => ({ malzeme: cleanName(a.name, 60), durum: LEDGER_ALERT_LABEL[a.status], eldeki: a.qtyText, asgari: a.thresholdText })),
-        ...(shown.length ? { malzemeler: shown.map((l) => adminLine(l, view.thresholds[l.ingredientId] ?? null, view.kip)) } : {}),
+        ...(shown.length ? { malzemeler: shown.map((l) => adminLine(l, view.thresholds[l.ingredientId] ?? null, view.kip, view.countGroups)) } : {}),
         ...(shown.length && lines.length > shown.length ? { kalan: lines.length - shown.length } : {}),
         bekleyenGiris: { toplam: pendingEntryCount(view.pending), turler: pendingKinds },
         bekleyenSatis: view.outflows?.pending.length ?? 0,

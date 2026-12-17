@@ -30,6 +30,7 @@ import { extractMatch, matchSuggestStatus } from "@/server/ai/claude";
 import { MATCH_TIMEOUTS } from "@/server/ai/run";
 import { currentBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { UserError } from "@/server/user-error";
 
 import { PRODUCT_IGNORE_KEY } from "./keys";
@@ -67,7 +68,7 @@ async function matchIngredients(db: DB): Promise<Ingredient[]> {
       id: s.ingredients.id,
       name: s.ingredients.name,
       unit: s.ingredients.unit,
-      category: s.ingredients.category,
+      category: ingredientCategoryName,
       packageDesc: s.ingredients.packageDesc,
       packagePrice: s.ingredients.packagePrice,
       packageSize: s.ingredients.packageSize,

@@ -44,10 +44,10 @@ export function categoriesSummary(categories: { count: number }[]): string {
   return `${num(categories.length)} kategori · ${num(products)} ürün`;
 }
 
-/** Fatura kategorileri: kaç aktif, kaç pasif kategori */
-export function invoiceCategoriesSummary(categories: readonly { active: boolean }[]): string {
-  const passive = categories.filter((c) => !c.active).length;
-  return `${num(categories.length - passive)} kategori${passive ? ` · ${num(passive)} pasif` : ""}`;
+/** Düzenlenen liste (fatura ve hammadde kategorileri, sayım grupları): kaç aktif, kaç pasif satır; `noun`: "kategori", "grup" */
+export function listSummary(items: readonly { active: boolean }[], noun: string): string {
+  const passive = items.filter((c) => !c.active).length;
+  return `${num(items.length - passive)} ${noun}${passive ? ` · ${num(passive)} pasif` : ""}`;
 }
 
 /** İşlem geçmişi: son işlemin günü, saati ve kişisi */

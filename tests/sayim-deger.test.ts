@@ -95,7 +95,7 @@ test("E-58: usedInActive yalnız aktif ürünlerin reçeteleri; usedIn (silme en
   assert.equal(usageText({ usedIn: [{ active: false }, { active: false }, { active: false }] }), "Aktif reçetede yok · 3 pasif ürün");
   assert.equal(usageText({ usedIn: [] }), "Reçetede yok");
   const client = readFileSync(join(root, "src/app/panel/hammaddeler/ingredients-client.tsx"), "utf8");
-  assert.ok(client.includes("`${row.category} · ${usageText(row)}`"), "alt başlık usageText");
+  assert.ok(client.includes("`${listName(lists.categories, row.category)} · ${usageText(row)}`"), "alt başlık usageText");
   assert.ok(!client.includes("üründe kullanılıyor` :"), "eski alt başlık (pasif ürünleri de sayan) yok");
   // Pasif ama aktif reçetede: silme penceresi "pasif yapmak için" demez, tüketildiğini ve listede durduğunu söyler (U5)
   assert.match(client, /Malzeme pasif ama \$\{num\(activeProducts\.length\)\} aktif ürünün reçetesinde: satıldıkça tüketiliyor ve sayım listesinde duruyor\./);

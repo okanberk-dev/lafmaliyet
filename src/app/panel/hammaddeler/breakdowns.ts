@@ -1,9 +1,9 @@
 import type { BreakdownGroup, BreakdownRow } from "@/lib/breakdown";
 import type { Ingredient } from "@/lib/calc/types";
 import { money, num } from "@/lib/format";
+import { SEED_INGREDIENT_CATEGORIES, sortByList } from "@/lib/ingredient-lists";
 import { activeUses } from "@/lib/ingredient-usage";
-
-import { sortCategories } from "./categories";
+import { listName, type NamedList } from "@/lib/named-list";
 
 export { activeUses };
 
@@ -50,17 +50,18 @@ const packageText = (i: DokumIngredient) => (i.priceSource === "water" ? null : 
 const priceDisplay = (i: DokumIngredient) => (i.priceSource === "water" ? "Maliyetsiz" : money(i.packagePrice));
 
 /** Kategori kategori, kategoride malzeme malzeme; her malzeme 1 sayılır (bölüm başlığında kategorideki sayı) */
-function perIngredient(items: DokumIngredient[], durum: "tahmini" | "kullanilmayan", sub: (i: DokumIngredient) => string | undefined): BreakdownGroup[] {
-  return sortCategories(items.map((i) => i.category)).map((c) => ({
+function perIngredient(items: DokumIngredient[], categories: NamedList, durum: "tahmini" | "kullanilmayan", sub: (i: DokumIngredient) => string | undefined): BreakdownGroup[] {
+  return sortByList(categories, items.map((i) => i.category)).map((c) => ({
     key: c,
-    label: c,
+    label: listName(categories, c),
     rows: items
       .filter((i) => i.category === c)
       .map((i): BreakdownRow => ({ key: String(i.id), label: i.name, sub: sub(i), amount: 1, display: priceDisplay(i), href: listHref({ durum, ara: i.name }) })),
   }));
 }
 
-export function ingredientBreakdowns(items: DokumIngredient[]): IngredientBreakdowns {
+/** `categories`: kategorilerin Ayarlar'daki adı ve sırası */
+export function ingredientBreakdowns(items: DokumIngredient[], categories: NamedList = SEED_INGREDIENT_CATEGORIES): IngredientBreakdowns {
   const active = items.filter((i) => i.active);
   const inactive = items.filter((i) => !i.active);
   const categoryRow = (c: string): BreakdownRow => {
@@ -69,7 +70,7 @@ export function ingredientBreakdowns(items: DokumIngredient[]): IngredientBreakd
     const unused = xs.filter((i) => !activeUses(i)).length;
     return {
       key: c,
-      label: c,
+      label: listName(categories, c),
       sub: parts([estimates ? `${num(estimates)} tahmini` : null, unused ? `${num(unused)} reçetede yok` : null]),
       amount: xs.length,
       href: listHref({ kategori: c }),
@@ -77,14 +78,14 @@ export function ingredientBreakdowns(items: DokumIngredient[]): IngredientBreakd
   };
   return {
     all: [
-      { key: "aktif", rows: sortCategories(active.map((i) => i.category)).map(categoryRow) },
+      { key: "aktif", rows: sortByList(categories, active.map((i) => i.category)).map(categoryRow) },
       {
         key: "pasif",
         label: "Pasif malzemeler",
         apart: true,
-        rows: sortCategories(inactive.map((i) => i.category)).map((c) => ({
+        rows: sortByList(categories, inactive.map((i) => i.category)).map((c) => ({
           key: `pasif:${c}`,
-          label: c,
+          label: listName(categories, c),
           amount: inactive.filter((i) => i.category === c).length,
           href: listHref({ durum: "pasif", kategori: c }),
         })),
@@ -92,11 +93,13 @@ export function ingredientBreakdowns(items: DokumIngredient[]): IngredientBreakd
     ],
     estimates: perIngredient(
       active.filter((i) => i.isEstimate),
+      categories,
       "tahmini",
       (i) => parts([packageText(i), activeUses(i) ? `${num(activeUses(i))} üründe` : "Reçetede yok", clip(i.note)]),
     ),
     unused: perIngredient(
       active.filter((i) => !activeUses(i)),
+      categories,
       "kullanilmayan",
       (i) => parts([packageText(i), i.usedIn.length ? `yalnız ${num(i.usedIn.length)} pasif üründe` : null, i.isEstimate ? "Tahmini fiyat" : null, clip(i.note)]),
     ),

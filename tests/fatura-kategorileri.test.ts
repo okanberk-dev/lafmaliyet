@@ -270,14 +270,17 @@ test("form: sondaki boşluk ve çift boşluk değişiklik sayılmaz; kayıttan s
   assert.equal(rowsDirty(merged, saved), false, "\"kaydedilmedi\" uyarısı kalmaz");
   const space = rows.map((r, i) => (i === 3 ? { ...r, name: `${r.name} ` } : r));
   assert.equal(rowsDirty(space, ITEMS), false, "yalnız boşluk kaydedilecek bir şey değildir");
-  // Düzenleyici bu fonksiyonları ve formun dayandığı listeyi kullanır
-  const editor = readFileSync(join(root, "src/app/panel/ayarlar/invoice-categories-editor.tsx"), "utf8");
-  assert.match(editor, /setForm\(\(f\) => syncForm\(f, categories\)\)/);
+  // Düzenleyici bu fonksiyonları ve formun dayandığı listeyi kullanır (hammadde kategorileri ve sayım gruplarıyla ortak)
+  const editor = readFileSync(join(root, "src/app/panel/ayarlar/list-editor.tsx"), "utf8");
+  assert.match(editor, /setForm\(\(f\) => ops\.syncForm\(f, listed\)\)/);
   assert.match(editor, /const dirty = rowsDirty\(rows, items\);/);
   assert.match(editor, /items\.map\(\(\{ key, name, active \}\) => \(\{ key, name, active \}\)\)/);
-  assert.match(editor, /setForm\(\(f\) => savedForm\(f, sent, res\.data\)\)/);
-  assert.match(editor, /setForm\(\(f\) => removedForm\(f, key\)\)/);
-  assert.doesNotMatch(editor.slice(editor.indexOf("const { items, rows } = form;")), /\bcategories[.)]/, "sayfanın listesi yalnız forma girer; kayıt, uyarı ve özet formun dayandığı listeden");
+  assert.match(editor, /setForm\(\(f\) => ops\.savedForm\(f, sent, res\.data\)\)/);
+  assert.match(editor, /setForm\(\(f\) => ops\.removedForm\(f, key\)\)/);
+  assert.doesNotMatch(editor.slice(editor.indexOf("const { items, rows } = form;")), /\blisted\b/, "sayfanın listesi yalnız forma girer; kayıt, uyarı ve özet formun dayandığı listeden");
+  const own = readFileSync(join(root, "src/app/panel/ayarlar/invoice-categories-editor.tsx"), "utf8");
+  assert.match(own, /listed=\{categories\}\s+form=\{categoryForm\}/);
+  assert.equal(own.match(/\bcategories\b(?!")/g)?.length, 3, "sayfanın listesi yalnız ortak düzenleyiciye gider");
 });
 
 /** Eylemin döndürdüğü liste: gönderilen satırlar, sunucunun temizlediği adla */

@@ -8,6 +8,7 @@ import { asilposListByKind, panelWasteCounts, type AsilposZKinds } from "@/lib/a
 import { productLabel, summarize, type WasteChoice, type WasteKind, type WasteLine } from "@/lib/waste";
 import { currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { tillDayKey } from "@/lib/pos/tills";
 import { UserError } from "@/server/user-error";
 
@@ -27,7 +28,7 @@ export async function wasteChoices(): Promise<WasteChoice[]> {
       .orderBy(asc(s.products.sortOrder), asc(s.products.id)),
     db.select({ id: s.categories.id, name: s.categories.name }).from(s.categories),
     db
-      .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, category: s.ingredients.category })
+      .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, category: ingredientCategoryName })
       .from(s.ingredients)
       .where(eq(s.ingredients.active, true))
       .orderBy(asc(s.ingredients.sortOrder), asc(s.ingredients.id)),

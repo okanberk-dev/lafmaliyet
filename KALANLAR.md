@@ -42,7 +42,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | yayında (#528, 0.101.3, 17 Ara 21:37): yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
 | 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | PR #530 (0.102.0, taban #529), iki kez bağımsız incelendi; göç 0141: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
 | 11 | DP5-b | Çalışma kitabı, "Aylık Alımlar": kafe dışı satırın SUMIFS ölçütü satırın etiketine ("Karaoke box (kafe dışı, TOPLAM'a girmez)") bakıyor, Faturalar sayfasında yalnız ad var; dosya yeniden hesaplanınca o satır 0 olur. DP5'ten önce de böyleydi; TOPLAM ve Mal maliyeti etkilenmez. Ölçüt etiketten ayrılır; dosya ve altın karşılığı değişir | sırada |
-| 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan | sırada |
+| 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan, Ayarlar'da düzenlenir; göçlü | yazıldı (0.104.0; PR #532 bekleniyor, taban #531), bağımsız inceleme bekliyor; göç 0142: `ingredient_categories` ve `count_groups`, malzemedeki değer değişmeyen anahtar; tohum koddaki listelerin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP6 kararları") |
 | 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |
 | 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
 | 11 | DP9 | Köşelerin kalanı; Gelir-gider'in telefondaki ay çubuğu 24 px | sırada |
@@ -62,8 +62,8 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 `~/Downloads/asilpos-worktrees/devir-16-aralik/devir-panel-kenya-3.md`.
 
 **Birleşti (17 Aralık 2026 21:37, HS ve DP1–DP4):** #522–#528 tek birleştirmeyle (uç #528) ana dala girdi ve yayında: ana dal
-25deb567, **0.101.3**, son göç **0140**. Üstünde açık zincir: #529 (yalnız test) → #530 (DP5, 0.102.0, göç 0141). Yeni PR
-sürümü zincirin ucuna göre artırır (özellik 0.103.0, düzeltme 0.102.1).
+25deb567, **0.101.3**, son göç **0140**. Üstünde açık zincir: #529 (yalnız test) → #530 (DP5, 0.102.0, göç 0141) → #531
+(DP13, 0.103.0) → DP6 (0.104.0, göç 0142). Yeni PR sürümü zincirin ucuna göre artırır (özellik 0.105.0, düzeltme 0.104.1).
 
 **Devir (17 Aralık 2026 gecesi, hesap ve şube: #522 HS1a, #523 HS1b, #524 HS2; yayında):** iki göç var (0139, 0140; ikisi de
 yalnız boş sütun ve denetim ekler). Şube silmenin kilit sırası para kaydınınkiyle aynıdır (PN14: önce şube satırı,
@@ -115,6 +115,29 @@ tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, ö
   Faturalar'da kategorisi listede olmayan eski kayıt: seçim kutusu önceden ilk kategoriyi gösteriyordu, artık kaydın kendi
   değerini gösterir. Seçeneklerin HTML'inde değer artık açık yazılır, görünüm aynıdır. Öbür sayfalar, çalışma kitabı, muhasebe
   paketi, asistan ve özetler aynı.
+
+**DP6 kararları (17 Aralık 2026; hammadde kategorileri ve sayım grupları, göç 0142; docs/AYARLAR.md § 10):**
+- DP5'in kuralları aynen: kayıtta değişmeyen anahtar, ekranda ad; bayat form reddi; kaydın dönen listesi; ad temizliği; silme
+  ile yazım aynı kilitte sıraya girer, listeyi değiştiren en çok 5 sn bekler. Düzenleyici ve sunucu parçaları iki dilimde
+  ortak (`src/lib/named-list.ts`, `src/server/named-list.ts`, `ayarlar/list-editor.tsx`, `list-rows.ts`); fatura
+  kategorilerinin davranışı değişmedi.
+- Sayım ekranının ve çalışma kitabının grup sırası bu listeden gelmez, bugünkü gibi malzemelerin sırasıdır: önce böyleydi,
+  listeye bağlansaydı düzenlenmemiş listede de sıra değişirdi. Kart bunu söyler. Sahip isterse ayrı iş.
+- Kategori ile sayım grubu arasında kayıtlı bağ kurulmadı (eskiden de yoktu): malzeme ikisini ayrı taşır, kart her satırda
+  öbür listedeki yerini yazar, öneri malzemelerden çıkar.
+- Silinmeyenler: Ambalaj, Sos & Şurup, Püre, Diğer; AMBALAJ MALZEMELERİ, DİĞER GIDA ÜRÜNLERİ (kod anahtarlarıyla özel
+  davranır ya da onlara yazar). Diğer ve DİĞER GIDA ÜRÜNLERİ pasife de alınmaz. Pasife alınan ya da adı
+  değişen Ambalaj, Sos & Şurup ve Püre'nin hesabı aynı kalır.
+- Stok defterinin dondurulmuş açılış ve mühür satırlarında grubun anahtarı durur, yeniden yazılmaz; orada duran grup silinmez
+  (geçmiş dönem adsız kalmasın).
+- Hammadde formunda yazılan yeni kategori önceki gibi çalışır ve artık listeye girer; kayıt o zaman özel kilitle başlar.
+  Personelin "Listeye ekle"si yeni grup açmaz, yalnız listedekini seçer; yöneticinin eklediği malzemesiz grup orada sonda çıkar.
+- "DİĞER" sayım grubu adı olarak alınamaz: grubu boş kalemlerin başlığıdır, iki ayrı başlık aynı görünürdü.
+- Anahtarla çalışan bağlantılar ve süzgeç adresleri (Hammaddeler'in kategori süzgeci) anahtarı taşır; eski bağlantılar açılır.
+- Mağaza sayımı ve kör sayım ürün kataloğunun kategorisini kullanır, bu listelere bakmaz; kasaya giden tek yer mal girişi
+  listesinin kategori başlığıdır, yeni adla gider (sözleşme aynı).
+- Göç geri alınırken tablolar düşürülmez (docs/DEPLOY.md § 7). Şube sütunu yok: kalıcı silme ve dışa aktarma kurallarına satır
+  gerekmedi.
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
@@ -1583,7 +1606,7 @@ cirosu (Uzaktan › Raporlar).
   şubede menü değişmezse (304) sonraki menü değişikliğine kadar görünmez; kasada "Ürün kartlarında görsel" ayarı kapalıysa
   görünmez. Raporlar'da ayın 1'i Pazartesi olan haftada "Bu hafta" kıyası önceki ayla yapılır (patron panelinden farklı
   görünür; ürün kararı).
-- **Başlanmadı:** P6 (DP5–DP7), ŞUBE-SABİTLE'nin siteye toplu yazımı (DP10). Asistanın AS1-1…3'ü yazıldı (DP11–DP13, §0); sırası AS1-4.
+- **Başlanmadı:** P6'nın kalanı (DP7), ŞUBE-SABİTLE'nin siteye toplu yazımı (DP10). Asistanın AS1-1…3'ü yazıldı (DP11–DP13, §0); sırası AS1-4.
 - Hobby döneminden kalan anmalar (DP1, 17 Ara): Pro'nun sınırları Vercel belgesinden okundu ve DEPLOY § 8, BILDIRIMLER,
   HAFTALIK-OZET, KONTROL-LISTELERI, PARASUT, HATA-KAYDI'na yazıldı (26 Ekim dağıtım sınırı olayı tarih olarak kaldı);
   `docs/planlar/` altındaki eski plan ve denetim belgeleri (BRIEF2, CRITIQUE2, HIZ-OLCUMU, fotograf, haftalik,

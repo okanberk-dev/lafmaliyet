@@ -27,6 +27,7 @@ import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/l
 import { sharedCostsHidden } from "@/lib/branch-view";
 import { areaScope, branchWhere, currentBranchScope, currentBranchView, currentWriteBranch, paraBranchWhere, paraBranchWhereWithShared, withBranchScope } from "@/server/branch-scope";
 import { invoiceAccountDates, loadClosedPeriods } from "@/server/closed-period";
+import { loadCountGroups, loadIngredientCategories } from "@/server/ingredient-lists";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { loadSplitLines } from "./invoice-split";
@@ -109,6 +110,8 @@ async function readDataset(): Promise<Dataset> {
     salesLines,
     rawInvoices,
     invoiceCategories,
+    ingredientCategories,
+    countGroups,
     supplierCards,
     staff,
     staffVersions,
@@ -151,6 +154,9 @@ async function readDataset(): Promise<Dataset> {
     db.select().from(s.invoices).where(invoiceScopeWhere(scope, !yabanci && (!sharedHidden || branches.filter((b) => b.active).length < 2))).orderBy(asc(s.invoices.date), asc(s.invoices.id)),
     // Fatura kategorilerinin adı ve gelir-giderdeki yeri (Ayarlar › Fatura kategorileri)
     loadInvoiceCategories(db),
+    // Hammadde kategorilerinin ve sayım gruplarının adı ve sırası (Ayarlar)
+    loadIngredientCategories(db),
+    loadCountGroups(db),
     // Tedarikçi kartlarının adları ve vergi no: komisyon faturasının kanalı Komisyon & hakediş'teki gibi bulunur
     db.select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases, taxNumber: s.suppliers.taxNumber }).from(s.suppliers),
     // Maaşlar Gelir-gider'in personel giderine girer: personel modelde para kaydıdır (Personel belgeleri ve vardiyanın kişi
@@ -603,6 +609,8 @@ async function readDataset(): Promise<Dataset> {
       note: p.note,
     })),
     invoiceCategories,
+    ingredientCategories,
+    countGroups,
     expenseCategories: expenseCategories.map((c) => ({
       id: c.id,
       name: c.name,

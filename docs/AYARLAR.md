@@ -1,7 +1,7 @@
 # Ay bazlı ayarlar ve bordro kuralları
 
-Son güncelleme: 6 Aralık 2026 (YAPILACAKLAR P5, KALANLAR L10; kapalı ay kavramı §5; hesap kuralı sürümü §7; Personel
-bordrosu §8). Ekran: Ayarlar (/panel/ayarlar), Maaşlar › SGK oranları
+Son güncelleme: 17 Aralık 2026 (YAPILACAKLAR P5, KALANLAR L10; kapalı ay kavramı §5; hesap kuralı sürümü §7; Personel
+bordrosu §8; hammadde kategorileri ve sayım grupları §10). Ekran: Ayarlar (/panel/ayarlar), Maaşlar › SGK oranları
 (/panel/personel) ve Şubeler › POS oranı.
 
 ## 1. Ne değişti
@@ -280,3 +280,33 @@ taksidi, limited ve anonimde kurumlar vergisi; seçilmemişse kartlar eskisi gib
 - **Yetki ve iz:** yalnız yönetici (`requireAdmin`); para birimi Türk lirası olmayan şube seçiliyken Ayarlar kapalı,
   eylem de reddeder. Değişiklik işlem geçmişine "Ayarlar" olarak şubesiz "eski → yeni" düşer. Değişmeyen değer yazılmaz.
 - **Firma geneli:** tek değer, şube başına değil.
+
+## 10. Hammadde kategorileri ve sayım grupları (17 Aralık 2026; kod `src/lib/ingredient-lists.ts`, `src/server/ingredient-lists.ts`, `src/server/actions/ingredient-lists.ts`; testler `tests/hammadde-kategorileri.test.ts`, `tests/hammadde-kategorileri-db.test.ts`)
+
+İki liste veritabanındadır (`ingredient_categories`, `count_groups`) ve Ayarlar'da iki kartta düzenlenir: ekleme, ad
+değiştirme, sıralama, pasife alma, kullanılmayanı silme. Yalnız yönetici; her değişiklik işlem geçmişine şubesiz yazılır;
+liste işletme genelidir. Göç `0142_hammadde_kategorileri` o güne kadar kodda duran on bir kategoriyi ve dokuz grubu aynı
+sırayla yazar. Ekranın ve kaydın ortak kuralları fatura kategorileriyle aynıdır ([PARASUT.md](PARASUT.md) › 4a): bayat form
+reddi, kaydın dönen listesi, ad temizliği, silme ile yazımın sıraya girmesi.
+
+- **Kategori malzemenin türüdür** (Hammaddeler, reçete kartları, zayi, kasanın mal girişi); **sayım grubu** malzemenin Stok
+  sayımı'ndaki başlığıdır. Aralarında kayıtlı bağ yoktur: ikisi de malzeme kartında ayrı seçilir. İlişkiyi malzemeler kurar:
+  kart, kategorinin malzemelerinin hangi gruplarda, grubun malzemelerinin hangi kategorilerde olduğunu yazar; yeni malzemede
+  kategori seçilince o kategorinin en sık kullanılan grubu önerilir, sayımda "Listeye ekle" de tersini yapar.
+- **Anahtar ve ad ayrıdır.** Malzemede, stok defterinin dondurulmuş dönemlerinde ve bağlantı adreslerinde satırın anahtarı
+  (`key`, ilk adı) durur ve değişmez; ekranda, çalışma kitabında, CSV'de ve kasanın mal girişi listesinde adı görünür. Ad
+  değişince kayıtlara ve hesaba dokunulmaz.
+- **Sıra** seçim listelerinin ve Hammaddeler'deki kategori dökümünün sırasıdır. Stok sayımı'nda ve çalışma kitabında gruplar
+  malzemelerin sırasıyla gelir (önceki gibi): sayım kâğıdının sırası bu karttan oynamaz.
+- **Pasif** satır yeni seçimde çıkmaz ve önerilmez; malzemesi olan pasif satır süzgeçte, sayımda ve raporlarda yerinde kalır,
+  malzemenin bugünkü değeri düzenlerken korunur.
+- **Silme** yalnız hiçbir malzemede kullanılmayan satırda; sayım grubu stok defterinin geçmiş bir döneminde (açılış ya da
+  mühür) duruyorsa da silinmez. Kodun anahtarıyla özel davrandığı satırlar silinmez: Ambalaj (ambalaj maliyeti ve alış
+  KDV'si), Sos & Şurup ve Püre (pompa ölçüsü), AMBALAJ MALZEMELERİ (ambalajın önerilen grubu), Diğer ve DİĞER GIDA ÜRÜNLERİ
+  (kategorisi ya da grubu bulunamayan yeni malzeme). Son ikisi pasife de alınmaz.
+- **Hammadde formunda yazılan yeni kategori** aynı işlemde listenin sonuna eklenir ve işlem geçmişine ayrıca yazılır; aynı
+  görünen ad (büyük/küçük harf, boşluk farkı) var olan satıra gider, pasif satırı yeniden açmaz.
+- Listede olmayan eski değer (elle yazılmış kayıt) kendi adıyla görünür ve çalışmaya devam eder; kart bunları ayrıca yazar.
+  Aynı adla eklenen satır o değeri üstlenir, başka satır o adı alamaz. Sayım grubuna "DİĞER" adı verilemez: grubu boş
+  kalemlerin başlığıdır.
+- Mağaza sayımı bu listeleri kullanmaz: orada başlık ürün kataloğunun kategorisidir ([MAGAZA-STOK.md](MAGAZA-STOK.md)).

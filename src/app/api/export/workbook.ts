@@ -18,6 +18,7 @@ import { consistency, COST_INCOMPLETE_TEXT, dashboard, missingRevenueText, openB
 import type { FixedPeriod, MonthField, MonthRange } from "../../../lib/calc/types";
 import { MONTH_FIELDS } from "../../../lib/cash-month";
 import { businessDate } from "../../../lib/cash-report";
+import { countGroupName, datasetCountGroups, datasetIngredientCategories } from "../../../lib/ingredient-lists";
 import { categoryName, datasetCategories, isGoodsCategory, isSeparateCategory, reportCategories } from "../../../lib/invoice-categories";
 import { goodsPart } from "../../../lib/invoice-split";
 import { FIXED_PERIODS, FIXED_SECTIONS, MONTH_NAMES } from "../../../lib/constants";
@@ -27,6 +28,7 @@ import { invoiceSourceLabel } from "../../../lib/import-labels";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "../../../lib/invoice-branch";
 import { monthKasa, salesMonthKasa, type MonthKasa } from "../../../lib/asilpos/kasa";
 import { ayKurus, ayToplam, sumKurus } from "../../../lib/money";
+import { listName } from "../../../lib/named-list";
 
 // ---------------------------------------------------------------------------- Biçimler
 
@@ -555,10 +557,13 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
     { x: 1, y: 1, landscape: true },
   );
   headerRow(hm, colHeaders(hm));
+  // Kategori ve sayım grubu Ayarlar'daki adlarıyla (bütün sayfalarda)
+  const ingredientCats = datasetIngredientCategories(model.ds);
+  const countGroups = datasetCountGroups(model.ds);
   for (const i of model.ds.ingredients) {
     hm.addRow({
       n: i.name,
-      c: i.category,
+      c: listName(ingredientCats, i.category),
       s: i.supplier,
       pd: i.packageDesc,
       pp: i.priceSource === "water" ? null : i.packagePrice,
@@ -568,7 +573,7 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
       v: i.vatRate,
       e: i.isEstimate ? "Evet" : "",
       cu: i.countUnit ?? "Sayılmaz",
-      cg: i.countUnit ? i.countGroup : null,
+      cg: i.countUnit ? i.countGroup && listName(countGroups, i.countGroup) : null,
       a: i.active ? "Aktif" : "Pasif",
       note: i.priceSource === "water" ? ["Su + buz: maliyetsiz (reçete maliyetine girmez)", i.note].filter(Boolean).join(" · ") : i.note,
     });
@@ -1049,8 +1054,9 @@ function addStock(wb: ExcelJS.Workbook, model: Model, month: string) {
   ws.pageSetup.printTitlesRow = "1:1";
   headerRow(ws, colHeaders(ws));
 
+  const countGroups = datasetCountGroups(model.ds);
   sheet.groups.forEach((g, gi) => {
-    const r = ws.addRow({ g: g.name, a: g.total, av: g.totalVatIncl });
+    const r = ws.addRow({ g: countGroupName(countGroups, g.name), a: g.total, av: g.totalVatIncl });
     r.font = { bold: true };
     for (let c = 1; c <= colCount(ws); c++) r.getCell(c).fill = SUBHEADER_FILL;
     const mismatch = vat.groups[gi]?.mismatches ?? [];
@@ -1906,13 +1912,14 @@ function addRawStock(wb: ExcelJS.Workbook, model: Model, branchFile = false) {
     { y: 1, landscape: true, raw: true },
   );
   headerRow(sk, colHeaders(sk));
+  const countGroups = datasetCountGroups(ds);
   const months = [...new Set([...ds.stockCounts.map((c) => c.month), ...ds.stockExtras.map((e) => e.month)])].sort();
   for (const m of months) {
     const sheet = model.stockSheet(m);
     for (const g of sheet.groups) {
       for (const l of g.lines) {
         if (l.qty === null) continue;
-        sk.addRow({ m: excelDate(`${m}-01`), t: "Sayım", n: l.ingredient.name, g: g.name, q: l.qty, u: l.countUnit, b: model.countInBaseUnit(m, l.ingredient.id), bu: l.ingredient.unit, p: l.unitPrice, a: l.amount, x: l.valuation === "fifo" && l.qty ? `FIFO: ${layerText(l.layers, l.factor, l.countUnit)}` : "Ay sonu fiyatı" });
+        sk.addRow({ m: excelDate(`${m}-01`), t: "Sayım", n: l.ingredient.name, g: countGroupName(countGroups, g.name), q: l.qty, u: l.countUnit, b: model.countInBaseUnit(m, l.ingredient.id), bu: l.ingredient.unit, p: l.unitPrice, a: l.amount, x: l.valuation === "fifo" && l.qty ? `FIFO: ${layerText(l.layers, l.factor, l.countUnit)}` : "Ay sonu fiyatı" });
       }
     }
     for (const e of sheet.extras) sk.addRow({ m: excelDate(`${m}-01`), t: "Listede olmayan", n: e.name, q: e.qty, u: e.unit, p: e.unitPrice, a: e.amount });

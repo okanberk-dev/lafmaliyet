@@ -28,8 +28,8 @@ etiketle ve iş koduyla tek satır eklenir; ayrıntı bir plan belgesindeyse ba�
   asgari ücret desteği açıklanınca `src/lib/bordro/rules-2027.ts` › `ACIKLANAN_2027`'ye girilir; o güne dek 2026 değerleri
   panelde uyarıyla ([docs/AYARLAR.md](docs/AYARLAR.md)). Şubeler › POS oranı formunda ay seçicisi yok: bu aydan itibaren
   yazar, yanlış ay Ayarlar › Ay bazlı değişiklikler'den kaldırılır.
-- **[Ladmin] P6: Excel'den kalan sabit listeler ekrandan düzenlenebilsin** (orta; KALANLAR dilimleri DP5–DP7; ayrıntı
-  DEVAM.md › P6).
+- **[Ladmin] P6: Excel'den kalan sabit listeler ekrandan düzenlenebilsin** (orta; kalan dilim KALANLAR DP7: sabit
+  giderin grubu ve stopajı; ayrıntı DEVAM.md › P6).
 - **[Ladmin] P8: fotoğraf okuma doğruluğu** (orta; ayrıntı DEVAM.md › P8). Regresyon seti sahibin gerçek (adları gizlenmiş)
   Z ve fiş fotoğraflarını bekler (KALANLAR P8-foto).
 - **[Ladmin] EX1 PR 16** (tahminde takvim günü): isteğe bağlı, sahibe sorulmadan yapılmaz (soru KALANLAR §5'te).

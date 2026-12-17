@@ -17,6 +17,7 @@ import { paidWithholdingRate } from "../bordro/stopaj";
 import { branchPosRateAt, monthSettingsResolver } from "../month-settings";
 import { money, monthLabel, num, pct, tl } from "../format";
 import { isCountable } from "../ingredient-usage";
+import { NO_COUNT_GROUP } from "../ingredient-lists";
 import { categoryName, datasetCategories, isGoodsCategory, isMappableCategory } from "../invoice-categories";
 import { ikramTillDays, panelWasteCounts } from "../asilpos/ikram";
 import { salesFroms } from "../pos/tills";
@@ -1310,6 +1311,7 @@ export interface StockSheet {
   valuation: "fifo" | "son-fiyat";
   /** Malzeme satırlarının faturalardan (FIFO katmanlarından) gelen tutarı; kalan ay sonu fiyatıyla */
   fifoCovered: number;
+  /** `name`: hammaddedeki sayım grubu değeri (grupsuzda "DİĞER"); ekrandaki adı countGroupName (ingredient-lists.ts) verir */
   groups: { name: string; lines: StockLine[]; total: number; totalVatIncl: number }[];
   extras: { id: number; name: string; unit: string; qty: number; unitPrice: number; amount: number }[];
   extrasTotal: number;
@@ -2623,7 +2625,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       // formundaki fiyatla aynı)
       const unitPrice = f && qty ? amount / qty : lastPrice;
       const archived = !countableIds.has(ing.id);
-      const g = ing.countGroup ?? "DİĞER";
+      const g = ing.countGroup ?? NO_COUNT_GROUP;
       const list = groupMap.get(g) ?? [];
       list.push({
         ingredient: ing,

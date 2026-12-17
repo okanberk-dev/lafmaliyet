@@ -4,6 +4,7 @@
 
 import type { InvoiceSource } from "../import-labels";
 import type { InvoiceCategories } from "../invoice-categories";
+import type { NamedList } from "../named-list";
 import type { PayrollSettings } from "../bordro/settings";
 import type { SettingVersion } from "../month-settings";
 import type { SiteSalesMonth } from "../site-sales/schema";
@@ -664,6 +665,9 @@ export interface Dataset {
   invoices: Invoice[];
   /** Fatura kategorileri (tablodan; src/lib/invoice-categories.ts). Yoksa yerleşik liste (motorun saf kullanımı) */
   invoiceCategories?: InvoiceCategories;
+  /** Hammadde kategorileri ve sayım grupları (tablodan; src/lib/ingredient-lists.ts): yalnız ad ve sıra, hesaba girmez */
+  ingredientCategories?: NamedList;
+  countGroups?: NamedList;
   staff: Staff[];
   /** Maaş değişiklikleri (yoksa her ay taban değer) */
   staffVersions?: StaffVersion[];

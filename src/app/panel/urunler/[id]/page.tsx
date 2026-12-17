@@ -12,6 +12,7 @@ import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
+import { datasetIngredientCategories } from "@/lib/ingredient-lists";
 import { urunKartiSubeleri } from "@/lib/menu/branches";
 import { gorselKaynagi, kasaGorseli, siteGorselAdresi, siteKoku } from "@/lib/menu/urun-gorseli";
 import { branchPriceAt, defaultEffectiveFrom, HOME_BRANCH_ID } from "@/lib/prices/branch";
@@ -272,6 +273,7 @@ async function RecipeContent({
         note: l.item.note,
       }))}
       categories={model.categories.map((c) => ({ id: c.id, name: c.name }))}
+      ingredientCategories={datasetIngredientCategories(model.ds)}
       ingredients={ingredients}
       settings={model.settings}
       soldQty={soldWithOnline(model, month).get(product.id) ?? 0}

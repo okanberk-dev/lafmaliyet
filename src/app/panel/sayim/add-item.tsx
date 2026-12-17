@@ -22,6 +22,7 @@ import {
   nameKey,
   readPackagePrice,
   startsLikeFormula,
+  type CountGroupOption,
 } from "@/lib/count-item";
 import { num } from "@/lib/format";
 
@@ -35,15 +36,10 @@ const SIZE_HINT: Record<CountUnit, string> = {
   "DİLİM": "Bir pakette kaç dilim (ör. 12 dilimlik pasta → 12).",
 };
 
-/** Sayım grubu ve grubun olağan sayım birimi (pencere bu birimle açılır) */
-export interface CountItemGroup {
-  name: string;
-  unit: CountUnit;
-}
-
 /** Formun sunucuya gidecek değerleri (countItemSchema'nın girdisi; ayı çağıran ekler) */
 export interface CountItemValues {
   name: string;
+  /** Sayım grubunun kayda yazılan değeri (CountGroupOption.key) */
   group: string;
   countUnit: CountUnit;
   packageDesc: string | null;
@@ -64,7 +60,8 @@ export function useCountItemForm({
   requireGroup = false,
   formId: givenId,
 }: {
-  groups: CountItemGroup[];
+  groups: CountGroupOption[];
+  /** Grubun ekrandaki adı */
   defaultGroup: string | null;
   initialName?: string;
   requireGroup?: boolean;
@@ -75,7 +72,7 @@ export function useCountItemForm({
   const formId = givenId ?? ownId;
   const first = groups.find((g) => g.name === defaultGroup) ?? (requireGroup ? undefined : groups[0]);
   const [name, setNameValue] = useState(initialName);
-  const [group, setGroup] = useState(first?.name ?? "");
+  const [group, setGroup] = useState(first?.key ?? "");
   const [unit, setUnit] = useState<CountUnit>(first?.unit ?? "ADET");
   const [unitTouched, setUnitTouched] = useState(false);
   const [packageDesc, setPackageDesc] = useState("");
@@ -118,11 +115,11 @@ export function useCountItemForm({
       setNameError(null);
       setError(null);
     },
-    pickGroup(name: string) {
-      setGroup(name);
+    pickGroup(key: string) {
+      setGroup(key);
       setGroupError(null);
       // Birim elle seçilmediyse grubun olağan birimi gelir (şurup grubunda LT, ambalajda ADET)
-      const g = groups.find((x) => x.name === name);
+      const g = groups.find((x) => x.key === key);
       if (g && !unitTouched) changeUnit(g.unit);
     },
     chooseUnit(u: CountUnit) {
@@ -201,7 +198,7 @@ export function CountItemFields({ form, nameNotice, priceHint, autoFocusName = t
         <Select id={form.ids.group} value={form.group} onChange={(e) => form.pickGroup(e.target.value)} aria-invalid={form.groupError ? true : undefined}>
           {!form.group ? <option value="">Sayım grubu seçin…</option> : null}
           {form.groups.map((g) => (
-            <option key={g.name} value={g.name}>
+            <option key={g.key} value={g.key}>
               {g.name}
             </option>
           ))}
@@ -265,7 +262,7 @@ export function AddCountItemDialog({
   branchId: string;
   month: string;
   /** Sayım grupları listedeki sırayla, gruptaki kalemlerin çoğunun sayım birimiyle (önerilen birim) */
-  groups: CountItemGroup[];
+  groups: CountGroupOption[];
   /** Kullanıcının baktığı grup (süzgeç ya da ekrandaki grup) */
   defaultGroup: string | null;
   /** Arama kutusunda yazılan (bulunamayan) ad */

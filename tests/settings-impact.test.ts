@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { ALL_FIELDS, isClean, parseField, problemOf, textsOf, toText } from "../src/app/panel/ayarlar/fields";
 import { changed, impactData, impactModel, settingsImpact } from "../src/app/panel/ayarlar/impact";
 import { countUnitHint, groupForCategory, historyText, nearMatch, vatForGroup } from "../src/app/panel/hammaddeler/form-helpers";
+import { SEED_COUNT_GROUPS } from "../src/lib/ingredient-lists";
 import { createModel } from "../src/lib/calc/engine";
 import { parsePercentInput } from "../src/lib/calc/expr";
 import type { Settings } from "../src/lib/calc/types";
@@ -121,9 +122,9 @@ test("hammadde formu: yazım farkı yakalanır, kategori rafı ve KDV önerilir,
   assert.equal(nearMatch("Yeni Tedarikçi", suppliers), undefined);
 
   const rows = ds.ingredients;
-  assert.equal(groupForCategory(rows, "Sos & Şurup"), "SOS / ŞURUP / PÜRE");
-  assert.equal(groupForCategory(rows, "Ambalaj"), "AMBALAJ MALZEMELERİ");
-  assert.equal(groupForCategory(rows, "Meyve"), "DİĞER GIDA ÜRÜNLERİ", "yeni kategori");
+  assert.equal(groupForCategory(rows, "Sos & Şurup", SEED_COUNT_GROUPS), "SOS / ŞURUP / PÜRE");
+  assert.equal(groupForCategory(rows, "Ambalaj", SEED_COUNT_GROUPS), "AMBALAJ MALZEMELERİ");
+  assert.equal(groupForCategory(rows, "Meyve", SEED_COUNT_GROUPS), "DİĞER GIDA ÜRÜNLERİ", "yeni kategori");
   assert.equal(vatForGroup("AMBALAJ MALZEMELERİ"), 0.2);
   assert.equal(vatForGroup("SOS / ŞURUP / PÜRE"), 0.01);
   // Oranlar Ayarlar'dan (alisKdvAmbalaj, alisKdvGida); varsayılan bugünkü değerler
