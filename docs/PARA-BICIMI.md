@@ -719,7 +719,9 @@ dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetl
   işletme geneli Türk lirasıyla), seçimin para biriminden başka şubenin kaydı (`BASKA_PARA_KAYDI`: Nairobi seçiliyken
   Tuzla, "Tümü"den ya da Tuzla'dan Nairobi; çözücüde `subeKapisi`, ekranın formuyla aynı kural) ve fiş fotoğrafı
   (sohbetteki fiş okuması işletme genelinde ve ana para biriminde; sesli asistanın fişli kartı da kapalı kalır, metni
-  değişmedi). Nairobi seçiliyken şubesiz harcama kartı Nairobi'ye yazılır ("Tümü"nün sorusu dönmez).
+  değişmedi). Nairobi seçiliyken şubesiz harcama kartı Nairobi'ye yazılır ("Tümü"nün sorusu dönmez). Etkin kasası
+  olmayan yabancı şube seçiliyken şubesiz kart işletme geneline (Türk lirası) düşmez, `BASKA_PARA_KAYDI` ile açılmaz.
+  Panelin tanımadığı para birimli şubede tutarlı kart açılmaz (`PARA_TANINMIYOR`: biçimleyici tutarın yerine "—" yazardı).
 - **Kapalı kalanlar:** hatırlatıcı ve ödendi kartı (Ödemeler ekranı yabancı şubede kapalı; ödendi kartı artık
   hatırlatıcının şubesiyle de kapıdan geçer: "Tümü"den adıyla seçilen Nairobi hatırlatıcısı eskiden "₺" ile açılıyordu),
   zayi ve mal girişi kartı (Türkiye kataloğu ve maliyeti), fiyat, fatura, tedarikçi ve Paraşüt kartları (işletme geneli),
@@ -733,4 +735,4 @@ dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetl
   satırındaki "dışa aktarımın kapalı notu" ve "dışa aktarım … kapalı" cümlesi PN10'dan önceki durumu yazar).
 - **Testler:** `tests/yabanci-kart-dosya.test.ts` (signedPara, çözücü, kitabın yazımı) ve
   `tests/yabanci-kart-dosya-db.test.ts` (Türkiye kimliği, Nairobi kartları ve onayın yazımı, reddedilenler, hatırlatıcı,
-  Nairobi dosyası, muhasebe paketi 409); `tests/para-cikti-db.test.ts` ve `tests/cikti-para.test.ts` yeni sınıflarla.
+  Nairobi dosyası, muhasebe paketi 409, tanınmayan para birimi); `tests/para-cikti-db.test.ts` ve `tests/cikti-para.test.ts` yeni sınıflarla.

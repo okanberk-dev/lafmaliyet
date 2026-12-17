@@ -337,6 +337,23 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
     assert.match(metin, KAPALI);
     assert.doesNotMatch(metin, /\d|₺|\bTL\b/);
   });
+
+  test("(b) panelin tanımadığı para birimli şubede tutarlı kart açılmaz (tutar \"—\" görünürdü)", async () => {
+    const { PARA_TANINMIYOR } = await import("../src/server/assistant-ops/preview");
+    await o.db.insert(s.branches).values({ id: "tanimsiz", name: "Tanımsız", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 9, country: "KE", currency: "XYZ", businessType: "perakende", locale: "en", features: [] });
+    try {
+      for (const [op, input] of [
+        ["harcama_ekle", { kategori: "Temizlik", tutar: 480, tarih: o.seed.d1 }],
+        ["kasadan_cikan_ekle", { tur: "harcama", yer: "Market", belge: "fis", harcamalaraYaz: false, tutar: 250 }],
+      ] as const) {
+        const r = await kart("tanimsiz", op, input);
+        assert.ok("hata" in r, `${op}: kart açıldı: ${JSON.stringify(r)}`);
+        assert.equal(r.hata, PARA_TANINMIYOR, op);
+      }
+    } finally {
+      await o.db.delete(s.branches).where(eq(s.branches.id, "tanimsiz"));
+    }
+  });
 });
 
 function pick(o: Record<string, string>, keys: string[]): Record<string, string> {

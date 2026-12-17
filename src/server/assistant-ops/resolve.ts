@@ -113,9 +113,13 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
   // Seçili yabancı para birimli şube: para kartı açılmaz (işletme geneli kayıt da o şubenin görünümünden yazılmaz); hazır
   // kartta (PN10) kayıt seçili şubenin kendisine
   paraKartiKapisi(cikti, scope, branches);
-  // para-kapsamı: toplama değil, seçili yabancı şubenin kendisi (kasası varsa kayıt ona; Tümü'nün sorusu soruSubeleri ile)
-  const yabanciSecili = yabanciParaKapsami(scope, branches) ? tillBranches(branches).find((b) => b.id === scope) : undefined;
-  if (yabanciSecili) return { branchId: yabanciSecili.id, scope: yabanciSecili.id, label: yabanciSecili.name };
+  // para-kapsamı: toplama değil, seçili yabancı şubenin kendisi (kasası varsa kayıt ona; Tümü'nün sorusu soruSubeleri ile).
+  // Etkin kasası olmayan yabancı şube seçiliyse kayıt Türk lirası varsayılanına (işletme geneli) düşmez: kart açılmaz
+  if (yabanciParaKapsami(scope, branches)) {
+    const yabanciSecili = tillBranches(branches).find((b) => b.id === scope);
+    if (!yabanciSecili) throw new ToolInputError(BASKA_PARA_KAYDI);
+    return { branchId: yabanciSecili.id, scope: yabanciSecili.id, label: yabanciSecili.name };
+  }
   // "Tümü"nün sorusu ve tek şube kuralı ana para birimindeki kasalarla (P6): yabancı şube "tek şube" sayılmaz
   const physical = soruSubeleri(cikti, branches);
   const d = costBranchDefault(scope, physical);

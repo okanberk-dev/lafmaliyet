@@ -777,8 +777,11 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
  * sohbetteki fiş okuması işletme genelinde ve ana para biriminde (src/server/assistant-ops/receipt.ts)
  */
 const YABANCI_FIS = "Fiş fotoğrafı bu şubenin para biriminde henüz okunmuyor; tutarı ve günü kullanıcıdan al, kartı fotoğrafsız aç.";
+/** Panelin tanımadığı para birimli şube: biçimleyici tutarın yerine "—" yazardı; tutarı görünmeyen kart onaylanmasın */
+export const PARA_TANINMIYOR = "Bu şubenin para birimi panelde tanınmıyor; tutar gösterilemediği için kart açılmaz.";
 
 function kartParasi(para: ParaBicimi, tutar: number, fisFotografi: number | undefined): void {
+  if (!para.bilinen) throw new ToolInputError(PARA_TANINMIYOR);
   if (kesirAsar(tutar, para)) throw new ToolInputError(KESIRSIZ_TUTAR);
   if (fisFotografi && yabanciParada(para.birim)) throw new ToolInputError(YABANCI_FIS);
 }

@@ -144,7 +144,10 @@ her biri sonradan değiştirilebilir):
     ve fiş fotoğrafı reddedilir. Dışa aktarım ayrı kitapla (yalnız hazır ekranların sekmeleri, şubenin para biçimi);
     Türkiye'nin kitabı o yoldan geçmez. Kapalı kalanlar: hatırlatıcı, zayi, mal girişi, fiyat, fatura, tedarikçi, Paraşüt
     kartları, muhasebe paketi, sesli fiş. "Tümü"den seçilen Nairobi hatırlatıcısının "ödendi" kartının ₺ sızıntısı kapandı.
-    Sıradaki: sohbetteki fiş okuması şubenin para biriminde (sonra yabancı kartta fiş fotoğrafı açılır).
+    Sıradaki: sohbetteki fiş okuması şubenin para biriminde (sonra yabancı kartta fiş fotoğrafı açılır). Bağımsız
+    incelemeden sonra iki kapı eklendi: etkin kasası olmayan yabancı şube seçiliyken kart işletme geneline düşmez;
+    tanınmayan para birimli şubede tutarlı kart açılmaz. Kapsam dışı bulunan (PN10'dan önce de var): vardiya kartı yabancı
+    şubede part-time ücret farkını Para etkisi satırında "₺" ile yazabilir (`partTimeMoney`, birimsiz satır); ayrı dilim.
 
 **Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.

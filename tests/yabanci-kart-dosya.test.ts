@@ -78,6 +78,11 @@ test("2. çözücü: hazır kartın şubesi seçimin para biriminde; yabancı ş
     assert.equal(hata(() => physicalBranch("Nairobi", k, SUBELER, "islem:kasadan_cikan_ekle")), BASKA_PARA_KAYDI, k);
     assert.equal(hata(() => expenseBranch("Nairobi", k, SUBELER, "islem:harcama_ekle")), BASKA_PARA_KAYDI, k);
   }
+  // Etkin kasası olmayan yabancı şube seçiliyken kayıt Türk lirası varsayılanına düşmez (işletme geneli kayıt sessizce
+  // açılırdı)
+  const pasif = B("mombasa", { name: "Mombasa", active: false, sortOrder: 5, country: "KE", currency: "KES" });
+  assert.equal(hata(() => expenseBranch(undefined, "mombasa", [B("tuzla"), pasif], "islem:harcama_ekle")), BASKA_PARA_KAYDI);
+  assert.equal(hata(() => expenseBranch(undefined, "mombasa", [...SUBELER, pasif], "islem:harcama_ekle")), BASKA_PARA_KAYDI);
   // Para kartı (hatırlatıcı) Nairobi'de kapalı kalır: kapalı metin
   assert.match(hata(() => expenseBranch(undefined, "nairobi", SUBELER, "islem:hatirlatici_ekle")), /^Nairobi başka para birimiyle \(KES\) çalışıyor; hatırlatıcı kartı/);
   assert.match(hata(() => physicalBranch("Nairobi", ALL_BRANCHES, SUBELER, "islem:hatirlatici_ekle")), /^Nairobi başka para birimiyle \(KES\) çalışıyor/);
