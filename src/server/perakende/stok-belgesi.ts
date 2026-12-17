@@ -56,6 +56,7 @@ import {
   farkSatirDegeri,
   ikiKezSayilmisOlabilir,
   onayaGirer,
+  sifirlamayaGirer,
   surumTutar,
   type FarkDegeri,
   type FarkOzeti,
@@ -933,7 +934,8 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
     const sr = s.magazaStokBelgeSatirlari;
     const satirlar = await tx.select({ sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: sr.fark, beklenen: sr.beklenen }).from(sr).where(eq(sr.belgeId, b.id));
     const onaylanan = satirlar.filter(onayaGirer);
-    const sifirlanan = karar === "sifirla" ? satirlar.filter((x) => x.sayilmadi) : [];
+    // Sıfırlanacaklar kasanın listesiyle aynı (reddedilen sayılmayan satır gitmez)
+    const sifirlanan = karar === "sifirla" ? satirlar.filter(sifirlamayaGirer) : [];
     if (onaylanan.length > BELGE_SATIR_EN_COK) {
       throw new UserError(`Sayım ${BELGE_SATIR_EN_COK.toLocaleString("tr-TR")} satırı aşıyor: saymaya devam edip bölüm bölüm sayın`);
     }
@@ -1798,7 +1800,8 @@ export async function farkListesi(
   }
   const kosul: (SQL | undefined)[] = [eq(sr.belgeId, b.id)];
   if (suzgec === "fark") kosul.push(sql`not ${sr.sayilmadi} and not ${sr.kasadaYok} and ${sr.karar} is distinct from 'ret' and coalesce(${sr.fark}, 0) <> 0`);
-  if (suzgec === "sayilmayan") kosul.push(eq(sr.sayilmadi, true));
+  // Sayılmayan süzgeci özetin sayısıyla aynı (sifirlamayaGirer): reddedilen sayılmayan satır yalnız "hepsi"nde
+  if (suzgec === "sayilmayan") kosul.push(sql`${sr.sayilmadi} and ${sr.karar} is distinct from 'ret'`);
   if (suzgec === "kasada_yok") kosul.push(eq(sr.kasadaYok, true));
   if (suzgec === "uygulanmadi") kosul.push(sql`${sr.uygulanmadi} is not null`);
   if (suzgec === "iki_kez") kosul.push(sql`${sr.urunId} = any(${`{${ikiKez.join(",")}}`}::int[])`);

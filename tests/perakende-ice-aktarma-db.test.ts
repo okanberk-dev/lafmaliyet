@@ -904,6 +904,27 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     await oturum(null);
   });
 
+  test("19. KRA alanı olmayan şubede (ülkesi sonradan TR olan mağaza) geri alma KRA alanını yazmaz; öbür alanlar eski haline döner", async () => {
+    await db.insert(s.branches).values({ id: "thika", name: "Thika", sortOrder: 9, ...MAGAZA });
+    const [t1] = await db
+      .insert(U)
+      .values({ branchId: "thika", ad: "Thika 1", sku: "T-1", kategoriYolu: "Home > Items", fiyat: 1_000_00, menseUlke: "KE", ambalajBirimi: "CT", olusturanId: kisi.ana.id })
+      .returning({ id: U.id });
+    const on = await onizle(kisi.ana, "thika", await kitap(["SKU", "Price (KES)", "Country of origin (KRA)", "Packaging unit (KRA)"], [["T-1", 1200, "CN", "BX"]]));
+    assert.equal(on.sayilar.guncel, 1);
+    const u = await uygula(kisi.ana, "thika", on);
+    assert.deepEqual([(await urun(t1.id)).fiyat, (await urun(t1.id)).menseUlke, (await urun(t1.id)).ambalajBirimi], [1_200_00, "CN", "BX"], "Kenya'da KRA alanı yazıldı");
+    // Mağazanın profili Türkiye'ye döner (KRA alanı yok): geri alma yalnız fiyatı geri yazar, KRA değerlerine dokunmaz
+    await db.update(s.branches).set({ country: "TR", currency: "TRY" }).where(eq(s.branches.id, "thika"));
+    const { onizleme: g, sonuc } = await geriAl(kisi.ana, "thika", u.aktarmaId);
+    assert.deepEqual([g.geriDonen, sonuc.geriDonen, sonuc.atlanan], [1, 1, 0]);
+    const son = await urun(t1.id);
+    assert.deepEqual([son.fiyat, son.menseUlke, son.ambalajBirimi], [1_000_00, "CN", "BX"]);
+    const t = await aktarma(u.aktarmaId);
+    const loglar = await db.select().from(s.activityLog).where(and(eq(s.activityLog.branchId, "thika"), eq(s.activityLog.at, t.geriAlindiAt!)));
+    assert.deepEqual(loglar.map((l) => l.action).sort(), ["Perakende fiyatı değişti", "Perakende içe aktarma geri alındı"], "KRA alanı için güncelleme satırı yok");
+  });
+
   test("18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile kasaya giden menüleri aynı", async () => {
     const o = kafeOnce as Awaited<ReturnType<typeof kafe>>;
     assert.ok(o.tuzlaMenu.items.length > 0, "Tuzla'nın menüsünde kalem var (karşılaştırma boş değil)");

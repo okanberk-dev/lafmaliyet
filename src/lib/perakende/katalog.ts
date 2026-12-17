@@ -10,6 +10,7 @@
 
 import { z } from "zod";
 
+import { gs1SaglamaHanesi, gs1Tutar, upcEGenislet } from "@/lib/gs1";
 import { ulkeOf } from "@/lib/sube-tipi";
 
 import { gecerliKdvKodu, KRA_ALANLARI, kdvKodlariMetni, kdvKoduGecerli, kraAlanlariVar, magazaVergisi, type KraAlani } from "./vergi";
@@ -189,36 +190,11 @@ export function niteliklerOzeti(n: readonly UrunNiteligi[] | null | undefined): 
 // ---------------------------------------------------------------- Barkod sağlama hanesi
 
 /**
- * GS1 sağlama hanesi (EAN-13, EAN-8, UPC-A): sağdan başlayarak rakamlar sırayla 3 ve 1 ile çarpılır, toplamı 10'un katına
- * tamamlayan rakam. `veri` sağlama hanesi OLMADAN verilir. (KP-47a'nın src/lib/barkod/bicim.ts'i ana dala girince bu
- * yardımcılar onunkine bağlanır; bugün o dosya yok)
+ * GS1 sağlama hanesi ve UPC-E genişletmesi tek kopya: src/lib/gs1.ts (okuyucu katmanının biçim tanıması da oradan alır;
+ * katalog okuyucu katmanını içe aktarmaz: tests/barkod-kapsam.test.ts). Burada yalnız yeniden verilir: katalog, içe aktarma
+ * kitabı ve testler bu modülden alır
  */
-export function gs1SaglamaHanesi(veri: string): number {
-  let toplam = 0;
-  for (let i = 0; i < veri.length; i++) toplam += (veri.charCodeAt(veri.length - 1 - i) - 48) * (i % 2 === 0 ? 3 : 1);
-  return (10 - (toplam % 10)) % 10;
-}
-
-/** Sağlama hanesi dahil kodun sağlaması tutuyor mu (yalnız rakam, en az 2 hane) */
-export function gs1Tutar(kod: string): boolean {
-  return /^\d{2,}$/.test(kod) && gs1SaglamaHanesi(kod.slice(0, -1)) === kod.charCodeAt(kod.length - 1) - 48;
-}
-
-/** UPC-E'yi (8 hane, sayı sistemi 0 ya da 1) 12 haneli UPC-A'ya genişletir; biçim tutmazsa null */
-function upcEGenislet(kod: string): string | null {
-  if (!/^[01]\d{7}$/.test(kod)) return null;
-  const d = kod.slice(1, 7);
-  const son = Number(d[5]);
-  const govde =
-    son <= 2
-      ? `${d[0]}${d[1]}${d[5]}0000${d[2]}${d[3]}${d[4]}`
-      : son === 3
-        ? `${d[0]}${d[1]}${d[2]}00000${d[3]}${d[4]}`
-        : son === 4
-          ? `${d[0]}${d[1]}${d[2]}${d[3]}00000${d[4]}`
-          : `${d[0]}${d[1]}${d[2]}${d[3]}${d[4]}0000${d[5]}`;
-  return `${kod[0]}${govde}${kod[7]}`;
-}
+export { gs1SaglamaHanesi, gs1Tutar };
 
 /** Barkodun tanınan biçimi: 13 hane EAN-13, 12 hane UPC-A, 8 hane EAN-8 (ya da UPC-E); öbürü "diger" (Code 128, iç kod) */
 export type BarkodBicimi = "ean_13" | "upc_a" | "ean_8" | "diger";

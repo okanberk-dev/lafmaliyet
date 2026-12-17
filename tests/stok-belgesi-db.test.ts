@@ -604,6 +604,29 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     await b.belgeyiIptalEt(kisi.nairobiMuduru, yeni.id, "Test bitti", db);
   });
 
+  test("onay: reddedilen (ret) sayılmayan satır kasanın sıfırlama listesi gibi sayılmaz (fark listesi, değer, onay ve işlem geçmişi)", async () => {
+    await db.insert(s.branches).values({ id: "thika", name: "Thika", sortOrder: 9, ...MAGAZA });
+    const yeni = async (ad: string, barkod: string) => (await k.urunOlustur(kisi.ana, "thika", { ad, barkod, fiyat: 1_000_00, alisMaliyeti: 100_00 })).urun.id;
+    const sayilan = await yeni("Counted", "8680000001010");
+    const bos = await yeni("Not counted", "8680000001027");
+    const red2 = await yeni("Rejected", "8680000001034");
+    const a = await b.belgeAc(kisi.ana, "thika", { tur: "sayim", kapsam: "tam" }, db);
+    await gonder(kisi.ana, a.id, [olay({ barkod: "8680000001010" })], "telefon-thika-1");
+    const bit = await b.sayimiBitir(kisi.ana, a.id, db);
+    await b.kasaSonucuYaz("thika", { belge: a.id, surum: bit.surum, kasa: "KASA-0001-thika", egitim: false, satirlar: [[sayilan, 3, -2, 0]], sayilmayanlar: [[bos, 4], [red2, 7]], kasadaYok: [], disarida: 0 }, db);
+    // Bugün "ret" yazan kod yolu yok: satırın kararı elle verilir
+    const sr = s.magazaStokBelgeSatirlari;
+    await db.update(sr).set({ karar: "ret" }).where(and(eq(sr.belgeId, a.id), eq(sr.urunId, red2)));
+    const f = await b.farkListesi(kisi.ana, a.id, "thika", {}, db);
+    assert.deepEqual([f.ozet.sayilmayan, f.ozet.sayilmayanBeklenen, f.sayilar.sayilmayan], [1, 4, 1]);
+    assert.deepEqual([f.ozet.deger?.sifirlanacak, f.ozet.deger?.sifirlanacakMaliyetsiz], [4 * 100_00, 0]);
+    const liste = await b.farkListesi(kisi.ana, a.id, "thika", { suzgec: "sayilmayan" }, db);
+    assert.deepEqual([liste.toplam, liste.satirlar.map((x) => x.urunId)], [1, [bos]], "sayılmayan süzgeci sayısıyla aynı");
+    await b.sayimiOnayla(kisi.ana, a.id, { sayilmayanlar: "sifirla" }, db);
+    const [g] = (await gecmis("Stok sayımı onaylandı")).filter((x) => x.branchId === "thika");
+    assert.equal(g.detail, `Sayım #${a.id}: 1 satırda fark (net +0, -6); sayılmayanlar sıfırlanacak (1 ürün)`);
+  });
+
   test("işlem geçmişi: her yazım şubesiyle; kasanın satırları AsilPOS adıyla", async () => {
     const satirlar = await db.select().from(s.activityLog);
     const belgeninki = satirlar.filter((x) => /Sayım|Mal kabul|Stok çıkışı|Stok belgesi|Kasa|Geri çekme|stok belgesine/.test(x.action));

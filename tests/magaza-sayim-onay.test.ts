@@ -45,6 +45,7 @@ import {
   onayDugmesiEtkin,
   penceredeMaliyetsiz,
   sifirlamaDahilNet,
+  sifirlamayaGirer,
   sayfaOku,
   sayimEylemHatasi,
   sayimEylemleriOf,
@@ -204,6 +205,21 @@ test("fark özeti: fark olan, eksik ve fazla adet; sayılmayan, kasada yok ve re
 /** Değerli onay satırı: maliyet alt birimde */
 const dsatir = (fark: number | null, maliyet: number | null | undefined, o: Partial<OnaySatiriT> = {}) => ({ sayilmadi: false, kasadaYok: false, karar: null, beklenen: 5, fark, maliyet, ...o });
 type OnaySatiriT = { sayilmadi: boolean; kasadaYok: boolean; karar: string | null; beklenen: number | null };
+
+test("fark özeti: reddedilen (ret) sayılmayan satır kasanın sıfırlama listesi gibi sayılmaz; reddedilmeyen aynı", () => {
+  // Kasanın listesi (src/server/perakende/stok-kasa-cikti.ts): sıfırlanacaklar sayılmamış ve reddedilmemiş satırlar
+  const satirlar = [satir(-3), satir(null, { sayilmadi: true, beklenen: 6 }), satir(null, { sayilmadi: true, beklenen: 4, karar: "ret" })];
+  const oz = farkOzeti(satirlar, "sifirla");
+  assert.deepEqual([oz.sayilmayan, oz.sayilmayanBeklenen, oz.sifirlanacak, oz.degisecek], [1, 6, 1, 2]);
+  assert.equal(sifirlamayaGirer(satirlar[1]), true);
+  assert.equal(sifirlamayaGirer(satirlar[2]), false, "ret");
+  assert.equal(sifirlamayaGirer(satirlar[0]), false, "sayılmış");
+  // Yalnız reddedilen sayılmayan varsa sorulacak karar da yok
+  assert.equal(farkOzeti([satir(null, { sayilmadi: true, beklenen: 4, karar: "ret" })]).sayilmayan, 0);
+  // Değer: reddedilen sayılmayanın beklenen değeri sıfırlanacaklara girmez, maliyetsizi de sayılmaz
+  const d = farkDegeri([dsatir(null, 500_00, { sayilmadi: true, beklenen: 6 }), dsatir(null, 900_00, { sayilmadi: true, beklenen: 4, karar: "ret" }), dsatir(null, null, { sayilmadi: true, beklenen: 2, karar: "ret" })]);
+  assert.deepEqual([d.sifirlanacak, d.sifirlanacakMaliyetsiz], [6 * 500_00, 0]);
+});
 
 test("farkın değeri: eksik, fazla ve net; sayılmayan, kasada yok ve reddedilen farka girmez; maliyetsiz ayrı sayılır", () => {
   const d = farkDegeri([

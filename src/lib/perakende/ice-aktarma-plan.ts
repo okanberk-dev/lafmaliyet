@@ -24,6 +24,7 @@ import {
   type UrunNiteligi,
 } from "./katalog";
 import { ICE_SATIR_SORUN_EN_COK } from "./ice-aktarma-dosya";
+import { KRA_ALANLARI } from "./vergi";
 import { iceSorun, rakamAnahtari, type DegisiklikSatiri, type IceSayilar, type IceSorun, type IceSorunKodu, type OkunanSatir } from "./ice-aktarma";
 
 // ---------------------------------------------------------------- Türler
@@ -570,14 +571,21 @@ export interface GeriAlmaPlani {
  * Geri almanın ürün başına kararı. Sonradan değişmiş ürün (rev farklı) atlanır; eski barkodu ya da SKU'su şimdi başka bir
  * üründe olan ürün atlanır (çakışma); stok belgesine ya da okutmaya girmiş eklenen ürün atlanır. Güncellenen ürünün yalnız
  * aktarımın değiştirdiği alanları eski değerine döner; eklenen ürün arşivlenir (silinmez); arşivden alınan ürün eski
- * alanlarıyla yeniden arşivlenir
+ * alanlarıyla yeniden arşivlenir. `kraVar` şubenin bugünkü ülkesinde KRA alanları var mı (vergi.ts `kraAlanlariVar`): yoksa
+ * (Türkiye) günlükteki KRA alanları geri yazılmaz (ülkesi sonradan değişen mağaza, kural öncesi günlük); öbür alanlar aynı
  */
 export function geriAlmaPlani(
   kayitlar: readonly AktarmaKaydi[],
   guncel: readonly KatalogSatiri[],
   anahtarSahipleri: readonly { id: number; barkod: string | null; sku: string | null }[],
   stoktaKullanilan: ReadonlySet<number>,
+  kraVar = true,
 ): GeriAlmaPlani {
+  const geriYazilan = (once: Partial<UrunAlanlari> | null): Partial<UrunAlanlari> => {
+    const out: Partial<UrunAlanlari> = { ...(once ?? {}) };
+    if (!kraVar) for (const k of KRA_ALANLARI) delete out[k];
+    return out;
+  };
   const byId = new Map(guncel.map((u) => [u.id, u]));
   const sahip = { barkod: new Map<string, number>(), sku: new Map<string, number>() };
   for (const u of anahtarSahipleri) {
@@ -607,8 +615,8 @@ export function geriAlmaPlani(
     if (!u || u.rev !== k.revSonra) a = adim("atlandi_degisti", null, false);
     else if (k.islem === "eklendi") a = stoktaKullanilan.has(k.urunId) ? adim("atlandi_stok", null, false) : adim("arsivlendi", null, true);
     else if (cakisir(k)) a = adim("atlandi_cakisma", null, false);
-    else if (k.islem === "guncellendi") a = adim("geri_alindi", k.once ?? {}, false);
-    else a = adim("arsivlendi", k.once ?? {}, true);
+    else if (k.islem === "guncellendi") a = adim("geri_alindi", geriYazilan(k.once), false);
+    else a = adim("arsivlendi", geriYazilan(k.once), true);
     plan.adimlar.push(a);
     if (a.karar === "geri_alindi") plan.geriDonen++;
     else if (a.karar === "arsivlendi") plan.arsivlenen++;

@@ -458,7 +458,8 @@ hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark
 Para sütununun ayracı şubenin para birimi olmalı ("Price (KES)", "Price (KSh)" ya da ayraçsız); "Price (USD)" dosyayı durdurur.
 Tanınmayan başlıklar (düz "ID", "Regular price", "Sale price", "Categories", "Stock", "Images", "Description" ve
 WooCommerce'in "Attribute 1 name/value" çiftleri) okunmaz ve önizlemenin notunda adıyla listelenir. Hata dosyasının "Error"
-ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanınan sütun olmaması ya da Panel ID, SKU ve barkodun
+ve "Row" sütunları sessizce yok sayılır. Türkiye dosyasında "Vergi kodu" (ya da eş adı) ile "KDV oranı" / "VAT rate"
+birlikte varsa vergi kodu sütunu okunur, KDV oranı sütunu "Yok sayılan sütunlar" notuna düşer. Aynı alana iki sütun, hiç tanınan sütun olmaması ya da Panel ID, SKU ve barkodun
 üçünün de olmaması dosya hatasıdır.
 
 **Türkiye ve Kenya ayrı** (15 Aralık 2026; koşul şubenin ülkesinden, dilinden değil): Türkiye mağazasının katalog dosyasında
@@ -543,7 +544,9 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 - Yalnız şubenin **en son uygulanmış** içe aktarması, **7 gün** içinde geri alınır. Kim geri alırsa alsın (`katalog.yonet`);
   alış maliyeti yazmış içe aktarmayı yalnız yönetici geri alır. Önce önizleme gösterilir; uygulamadaki karma kuralı burada da
   geçerlidir. Geri almanın geri alınması yoktur: düzeltilmiş dosya yeniden yüklenir.
-- Güncellenen ürünün **yalnız içe aktarmanın değiştirdiği alanları** eski değerine döner.
+- Güncellenen ürünün **yalnız içe aktarmanın değiştirdiği alanları** eski değerine döner. KRA alanları yalnız şubenin bugünkü
+  ülkesinde KRA alanları varsa (Kenya) geri yazılır; Türkiye mağazasında (ülkesi sonradan değişmiş mağaza, kural öncesi
+  günlük) günlükteki KRA değerine dokunulmaz, öbür alanlar eski haline döner.
 - Eklenen ürün **silinmez, arşivlenir** (§3; ürün geçmişi ürüne bağlıdır, KP-22'de arşiv kasaya iner). Arşivden alınan ürün
   yeniden arşivlenir.
 - **Atlananlar** (sayısı ve nedeni sonuçta): içe aktarmadan sonra elle ya da başka bir yazımla değişmiş ürün; eski barkodu ya

@@ -331,7 +331,8 @@ const YOK_SAYILAN_EN_COK = 20;
  * sütunlarda ayraç yok sayılır. Müdürde (`maliyet` false) maliyet sütunu yok sayılır ve not düşülür. KRA sütunları (menşe
  * ülke, ambalaj ve miktar birimi, sınıflandırma kodu) yalnız Kenya'da tanınır (vergi.ts kraAlanlariVar); Türkiye'de tanınmayan
  * sütun gibi "yok sayılan sütunlar" notuna düşer ve hiçbir alanı değiştirmez. Türkiye'de "KDV oranı" / "VAT rate" de vergi
- * sütunudur (`KDV_ORANI_BASLIGI`). Aynı alana iki sütun, aynı niteliğe iki sütun ve geçersiz nitelik adı dosya hatasıdır;
+ * sütunudur (`KDV_ORANI_BASLIGI`); dosyada "Vergi kodu" (ya da eş adı) da varsa vergi kodu öncelikli, KDV oranı sütunu yok
+ * sayılanlara düşer (çift sütun sayılmaz). Aynı alana iki sütun, aynı niteliğe iki sütun ve geçersiz nitelik adı dosya hatasıdır;
  * hiçbir alan tanınmazsa `baslik_yok`, anahtar sütunu (Panel no, SKU, barkod) yoksa `anahtar_sutun_yok`
  */
 export function basliklariTani(
@@ -343,8 +344,11 @@ export function basliklariTani(
   const sutunlar: (SutunTanimi | null)[] = [];
   const notlar: IceSorun[] = [];
   const hatalar: IceSorun[] = [];
-  const yokSayilan: string[] = [];
+  /** Yok sayılan sütunlar: [sütun sırası, başlık] (not sütun sırasıyla yazılır) */
+  const yokSayilan: [number, string][] = [];
   const alanSutunlari = new Map<IceAlan, number[]>();
+  /** Türkiye'de KDV oranı adıyla vergi sütunu sayılanlar (vergi kodu sütunu da varsa yok sayılır) */
+  const kdvOraniSutunlari = new Set<number>();
   const nitelikSutunlari = new Map<string, { ad: string; sutunlar: number[] }>();
   let maliyetAtildi = false;
   basliklar.forEach((ham, i) => {
@@ -365,11 +369,13 @@ export function basliklariTani(
     }
     const { anahtar, ayrac } = baslikAnahtari(b);
     if (SESSIZ.has(anahtar)) return void sutunlar.push(null);
-    const alan = BASLIK_ALANI.get(anahtar) ?? (kdvOrani && KDV_ORANI_ADLARI.has(anahtar) ? "vergiKodu" : undefined);
+    const kodAlani = BASLIK_ALANI.get(anahtar);
+    const alan = kodAlani ?? (kdvOrani && KDV_ORANI_ADLARI.has(anahtar) ? "vergiKodu" : undefined);
     if (!alan || (!kra && SUTUN[alan].ek === "kra")) {
-      yokSayilan.push(b);
+      yokSayilan.push([i, b]);
       return void sutunlar.push(null);
     }
+    if (!kodAlani) kdvOraniSutunlari.add(i);
     const bilgi = SUTUN[alan];
     if (bilgi.yalnizYonetici && !o.maliyet) {
       maliyetAtildi = true;
@@ -382,6 +388,15 @@ export function basliklariTani(
     alanSutunlari.set(alan, [...(alanSutunlari.get(alan) ?? []), i]);
     sutunlar.push({ alan, sutun: alan, tur: bilgi.tur, temizlenebilir: bilgi.temizlenebilir });
   });
+  // "Vergi kodu" ile "KDV oranı" birlikte: vergi kodu öncelikli (eski dosyaya yeni sütun eklenmiş olabilir), KDV oranı yok sayılır
+  const vergiSutunlari = alanSutunlari.get("vergiKodu") ?? [];
+  if (vergiSutunlari.some((i) => !kdvOraniSutunlari.has(i)) && vergiSutunlari.some((i) => kdvOraniSutunlari.has(i))) {
+    for (const i of vergiSutunlari.filter((x) => kdvOraniSutunlari.has(x))) {
+      sutunlar[i] = null;
+      yokSayilan.push([i, (basliklar[i] ?? "").replace(/﻿/g, "").trim()]);
+    }
+    alanSutunlari.set("vergiKodu", vergiSutunlari.filter((x) => !kdvOraniSutunlari.has(x)));
+  }
   for (const [alan, s] of alanSutunlari) if (s.length > 1) hatalar.push(iceSorun("cift_sutun", { param: { sutunlar: s.map(sutunHarfi).join(", "), alan } }));
   for (const n of nitelikSutunlari.values()) if (n.sutunlar.length > 1) hatalar.push(iceSorun("cift_nitelik_sutunu", { param: { ad: n.ad } }));
   if (!hatalar.length) {
@@ -389,7 +404,8 @@ export function basliklariTani(
     else if (!alanSutunlari.has("panelNo") && !alanSutunlari.has("sku") && !alanSutunlari.has("barkod")) hatalar.push(iceSorun("anahtar_sutun_yok"));
   }
   if (yokSayilan.length) {
-    const adlar = yokSayilan.slice(0, YOK_SAYILAN_EN_COK).join(", ") + (yokSayilan.length > YOK_SAYILAN_EN_COK ? ", …" : "");
+    const sirali = yokSayilan.sort((x, y) => x[0] - y[0]).map(([, ad]) => ad);
+    const adlar = sirali.slice(0, YOK_SAYILAN_EN_COK).join(", ") + (sirali.length > YOK_SAYILAN_EN_COK ? ", …" : "");
     notlar.push(iceSorun("yok_sayilan_sutunlar", { param: { adlar } }));
   }
   if (maliyetAtildi) notlar.push(iceSorun("maliyet_yok_sayildi"));

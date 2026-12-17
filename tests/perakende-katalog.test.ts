@@ -16,6 +16,8 @@ import { test } from "node:test";
 import { EXCLUDED_DOCS } from "../src/lib/assistant/knowledge-build";
 import { KNOWLEDGE } from "../src/lib/assistant/knowledge-data";
 import { TABLE_RULES } from "../src/lib/backup/format";
+import * as barkodBicimModulu from "../src/lib/barkod/bicim";
+import * as gs1Modulu from "../src/lib/gs1";
 import { can } from "../src/lib/roles";
 import {
   ALT_BIRIM,
@@ -43,6 +45,7 @@ import {
   URUN_KODU_EN_COK,
   urunOlusturmaSemasi,
 } from "../src/lib/perakende/katalog";
+import * as katalogModulu from "../src/lib/perakende/katalog";
 import { hataMetni } from "../src/lib/perakende/urun-metin";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -82,6 +85,20 @@ test("barkod: EAN-13, UPC-A ve EAN-8'in sağlaması; tutmayan sayısal kod uyar�
   assert.match(barkodUyarisi("036000291453")!, /UPC-A/);
   assert.match(barkodUyarisi("96385075")!, /EAN-8/);
   for (const kod of ["MC-0001", "1234567890", "12345", null]) assert.equal(barkodUyarisi(kod), null, String(kod));
+});
+
+test("barkod: GS1 sağlama hanesi tek kopya (src/lib/gs1.ts); katalog, içe aktarma ve okuyucunun biçim tanıması onu kullanır", () => {
+  assert.equal(katalogModulu.gs1SaglamaHanesi, gs1Modulu.gs1SaglamaHanesi);
+  assert.equal(katalogModulu.gs1Tutar, gs1Modulu.gs1Tutar);
+  assert.equal(barkodBicimModulu.gs1SaglamaHanesi, gs1Modulu.gs1SaglamaHanesi);
+  assert.equal(barkodBicimModulu.gs1Tutar, gs1Modulu.gs1Tutar);
+  assert.equal(barkodBicimModulu.upcEGenislet, gs1Modulu.upcEGenislet);
+  for (const f of ["src/lib/perakende/katalog.ts", "src/lib/barkod/bicim.ts"]) {
+    assert.doesNotMatch(read(f), /function gs1SaglamaHanesi|function gs1Tutar|function upcEGenislet/, `${f}: kendi kopyası yok`);
+  }
+  // Sağlama hanesini hesaplayan başka kopya yok: 3 ve 1 ağırlıklı toplam yalnız gs1.ts'te
+  const kopyalar = kaynaklar("src").filter((f) => /\(i % 2 === 0 \? 3 : 1\)/.test(read(f)));
+  assert.deepEqual(kopyalar.map((f) => f.split("\\").join("/")), ["src/lib/gs1.ts"]);
 });
 
 test("kategori yolu: seviyeler ' > ' ile, boşluklar düzelir; en çok 6 seviye, her biri en çok 80; önek tam seviyeyle tutar", () => {

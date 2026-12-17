@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.96.1 (17 Aralık 2026)
+
+- Küçük düzeltmeler: yurt dışı şubenin çalışanına SGK belgesi eklenemiyor, ürün içe aktarmasının geri alınması Türk lirası şubesinde yalnız o şubenin kullandığı alanlara dokunuyor, vergi kodu ve KDV oranı birlikte gelen dosyada vergi kodu geçerli oluyor, sayım onayında kasanın reddettiği satır ayrı sayılıyor. Kafe şubelerinde hiçbir şey değişmedi.
+
 ## 0.96.0 (17 Aralık 2026)
 
 - Kenya şubesinin Şube ayarları sayfasından muhasebeci için aylık çalışma kitabı indirilebiliyor: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri, önceki gün iadeleri ve stok çıkışları, şubenin kendi parasıyla. Türk lirası şubelerinin muhasebe paketi değişmedi.

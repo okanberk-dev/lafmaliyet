@@ -96,7 +96,8 @@ yeteneklerin özeti:
 - **Kör sayım:** beklenen miktar, fark, hareket gördü ve sayılmayan satırlar yalnız `stok.onay` sahibinin yanıtında; sayanın
   yanıtında anahtar hiç yoktur (`belgeGetir`). Liste hiçbirine beklenen vermez.
 - **Onay:** sayılmayanlar kararı zorunlu, varsayılan yok ("Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla").
-  Onaylanan ve sıfırlanacak satırlar birlikte en çok 12.000. Birimi sonradan metreye, kiloya çevrilmiş ürünlü sayım onaylanmaz
+  Onaylanan ve sıfırlanacak satırlar birlikte en çok 12.000. Kasanın reddettiği (`ret`) sayılmayan satır kasanın sıfırlama
+  listesinde olmadığı gibi sayılmayanlara, sıfırlanacaklara, değere ve işlem geçmişine de girmez (`sifirlamayaGirer`). Birimi sonradan metreye, kiloya çevrilmiş ürünlü sayım onaylanmaz
   (yetkili saymaya devam edip okutmasını geri alır).
 
 ## 4. Okutma kuralları

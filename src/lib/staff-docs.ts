@@ -303,6 +303,16 @@ export function docKindsFor(country?: string | null, current?: string | null): r
   return DOC_KINDS.filter((k) => !TURKIYE_KINDS.includes(k) || k === current);
 }
 
+/**
+ * Türün kişinin şubesinin ülkesinde kullanılabilirliği (yoksa null): formun seçenekleriyle aynı kural (`docKindsFor`); sunucu
+ * ekleme ve düzeltmede bakar ki ekranda gizli tür (TR olmayan şubede SGK işe giriş) elle gönderilen istekle de yazılmasın.
+ * `current` düzeltilen belgenin kayıtlı türü (kayıtlı SGK belgesi türüyle düzeltilir). Tanınmayan tür `docInputProblem`'in işi
+ */
+export function docKindCountryProblem(kind: string, country?: string | null, current?: string | null): string | null {
+  if (!isDocKind(kind) || docKindsFor(country, current).includes(kind)) return null;
+  return `${DOC_KIND_LABEL[kind]} belgesi bu kişinin şubesinin ülkesinde kullanılmaz; başka bir tür seçin.`;
+}
+
 /** Daha önce bildirilmemiş hatırlatmalar (anahtarı `sent`te olmayan) */
 export function freshDocAlerts(alerts: readonly DocAlert[], sent: ReadonlySet<string>): DocAlert[] {
   return alerts.filter((a) => !sent.has(a.key));
