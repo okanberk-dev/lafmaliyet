@@ -477,7 +477,7 @@ describe("fatura kategorileri: veritabanında", { skip: !SERVER_URL && "FATURA_K
     /** Bu kadar oturum kilit bekliyor ya da `done` bitti */
     const waiting = async (n: number, done: () => boolean) => {
       for (let i = 0; i < 200; i++) {
-        const [{ c }] = await other<{ c: number }[]>`select count(distinct pid)::int as c from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`;
+        const [{ c }] = await other<{ c: number }[]>`select count(distinct l.pid)::int as c from pg_locks l join pg_stat_activity a using (pid) where not l.granted and a.datname = current_database()`;
         if (c >= n || done()) return;
         await new Promise((r) => setTimeout(r, 10));
       }
