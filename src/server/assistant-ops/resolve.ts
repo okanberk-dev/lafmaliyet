@@ -99,11 +99,11 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
  * geneli) ve yazımın kapsamı.
  */
 export function expenseBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[], cikti: CiktiAdi): { branchId: string | null; scope: BranchScope; label: string } {
-  // şube-ayrımı: asistan.isletme-geneli
   if (raw && COMPANY_WIDE.has(foldName(raw))) {
     // İşletme geneli kayıt Türk lirasıyla: yabancı para birimli şubenin görünümünden yazılmaz (PN10; para kartında
     // önizlemenin kapısı zaten kapatmıştır)
     if (yabanciParaKapsami(scope, branches)) throw new ToolInputError(YABANCI_ISLETME_GENELI);
+    // şube-ayrımı: asistan.isletme-geneli
     return { branchId: null, scope: ALL_BRANCHES, label: "İşletme geneli" };
   }
   if (raw) {
@@ -113,9 +113,9 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
   // Seçili yabancı para birimli şube: para kartı açılmaz (işletme geneli kayıt da o şubenin görünümünden yazılmaz); hazır
   // kartta (PN10) kayıt seçili şubenin kendisine
   paraKartiKapisi(cikti, scope, branches);
-  // para-kapsamı: toplama değil, seçili yabancı şubenin kendisi (kasası varsa kayıt ona; Tümü'nün sorusu soruSubeleri ile).
   // Etkin kasası olmayan yabancı şube seçiliyse kayıt Türk lirası varsayılanına (işletme geneli) düşmez: kart açılmaz
   if (yabanciParaKapsami(scope, branches)) {
+    // para-kapsamı: toplama değil, seçili yabancı şubenin kendisi (kasası varsa kayıt ona; Tümü'nün sorusu soruSubeleri ile)
     const yabanciSecili = tillBranches(branches).find((b) => b.id === scope);
     if (!yabanciSecili) throw new ToolInputError(BASKA_PARA_KAYDI);
     return { branchId: yabanciSecili.id, scope: yabanciSecili.id, label: yabanciSecili.name };
