@@ -47,8 +47,12 @@ export function correctionText(c: NonNullable<PosDayPush["correction"]>): string
   return c.reason ? `${what} (${c.reason})` : what;
 }
 
-/** Oranın etiketi: "KDV %10" */
-const rateLabel = (rate: number) => `KDV %${Number.isInteger(rate) ? rate : rate.toLocaleString("tr-TR")}`;
+/**
+ * Oranın etiketi: "KDV %10"; vergi kodlu satırda kod orandan önce ("KDV C %0", "KDV E %0": aynı orandaki iki satır ayırt
+ * edilir; PN04). Önceki gün iadelerinin (iadeler.ts vatLabel) ve muhasebe paketinin sırasıyla aynı. Kodsuz satır (Türkiye)
+ * bugünkü gibi
+ */
+const rateLabel = (rate: number, code?: string) => `KDV ${code ? `${code} ` : ""}%${Number.isInteger(rate) ? rate : rate.toLocaleString("tr-TR")}`;
 
 /** İşaretli tutar: "+100 ₺", "−20,50 ₺", "0 ₺" */
 const signedMoney = (v: number, para: ParaBicimi) => (v > 0 ? `+${para.money(v)}` : v < 0 ? `−${para.money(-v)}` : para.money(0));
@@ -128,7 +132,7 @@ export function asilposDayDetail(
     fiscal.push(["Cihaz belgesi", `${d.okc.docs} belge · ${para.money(d.okc.total)}`]);
     if (d.okc.voided.count) fiscal.push(["Cihazda iptal", `${d.okc.voided.count} · ${para.money(sum([d.okc.voided.cash, d.okc.voided.card]))}`]);
   }
-  for (const v of d.z.vat ?? []) fiscal.push([rateLabel(v.rate), `matrah ${para.money(v.base)} · KDV ${para.money(v.vat)}`]);
+  for (const v of d.z.vat ?? []) fiscal.push([rateLabel(v.rate, v.code), `matrah ${para.money(v.base)} · KDV ${para.money(v.vat)}`]);
   if (fiscal.length) sections.push({ title: "Yazarkasa ve KDV", rows: fiscal });
   // Kasa zinciri (Faz 3): beklenen bilinmiyorsa (önceki gerçek gün yok) yalnız o satır
   if (d.z.expectedOpening !== undefined) {

@@ -1,5 +1,5 @@
 import { and, eq, gte, isNotNull, isNull, lte } from "drizzle-orm";
-import { Banknote, ShoppingBag, TrendingUp, Unlink } from "lucide-react";
+import { Banknote, CreditCard, ShoppingBag, TrendingUp, Unlink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -14,11 +14,12 @@ import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
 import { ALL_BRANCHES, DEFAULT_BRANCH_ID, toplamaSubeleri } from "@/lib/branches";
+import { IADE_NET_KEY } from "@/lib/calc/engine";
 import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
 import { asilposListPart, manualOf } from "@/lib/cash-month";
 import { RECIPE_COST_NOTE } from "@/lib/constants";
 import { monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
-import { commonListText, dayRangeTR, asilposMonthNotes, asilposMonthStatus, type AsilposMonthNotes } from "@/lib/asilpos/sales";
+import { commonListText, dayRangeTR, asilposMonthNotes, asilposMonthStatus, type AsilposMonthNotes, type GelirGiderIadesi } from "@/lib/asilpos/sales";
 import { monthSource } from "@/lib/asilpos/switch";
 import { posFromOf, salesFroms, switchDayFor } from "@/lib/pos/tills";
 import { addDays, dayAblativeTR, todayTR } from "@/lib/reminders";
@@ -26,7 +27,7 @@ import { newFromSiteDraft, type NewFromSiteDraft } from "@/lib/site-menu/new-pro
 import { siteGaps } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
-import { kdvHaricNotu, subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
+import { kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentWriteBranch, paraBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -191,8 +192,10 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   // sayılırdı; denetim 13 Kasım HM-02). "Tümü"de birden çok kasa açıkken form çizilmez, şube sorulur (aşağıda); tek kasada
   // o kasanın
   // Bandın metinleri; "Tümü"de birden çok kasa kasa raporunu bekliyorsa şube şube
+  // Önceki gün iadeli ayda (PN05) bandın net cirosu Gelir-gider'in NET CİRO satırından (tek kaynak); iadesiz ayda okunmaz
+  const ggIade = asilpos?.iadeler ? gelirGiderIadesi(model, month) : undefined;
   // para-ağacı: AsilPOS ve eski kasa (ModPOS) denetim metinleri Türkiye şubelerinin; yabancı şubede AsilPOS gün kabulü P12
-  const notes = asilpos && switchDay ? asilposMonthNotes(asilpos, switchDay, (id) => branches.find((b) => b.id === id)?.name ?? id) : null;
+  const notes = asilpos && switchDay ? asilposMonthNotes(asilpos, switchDay, (id) => branches.find((b) => b.id === id)?.name ?? id, ggIade) : null;
   const formInfo = info?.byBranch ? info.byBranch[writeId] : info;
   // Birden çok kasanın toplamıyken form hangi şubeye yazdığını adıyla söyler; liste ↔ POS kutusu çıkmaz (liste bütün
   // şubelerin, POS cirosu yalnız yazılan şubenin olurdu)
@@ -469,16 +472,22 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
  * şubesinde "5.260 KES", kuruşsuz): ayın cirosu (KDV dahil) ve satılan ürün sayacı, ay bilgisi formu (POS cirosu, açık gün,
  * indirim, ödenmez; kasa raporlarından dolar) ve elle girilen satış satırları (YabanciSatisTablosu).
  *
- * Çizilmeyenler ve nedeni: net ciro, POS komisyonu, brüt kâr, marj, maliyet ve eşleşmeyen ürün kartı (net ciro satış
- * listesinin Türk lirası ürünleriyle; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de, P11; kart komisyonu KDV'ye
- * bağlı değil, ayrı iş; maliyet Türk lirası fiyatlı reçetelerden), kartların dökümü (ürün kataloğuyla), ürün eşleştirme,
- * ürün seçici ve "Yeni ürün aç" (Türkiye ürünlerine bağlanmaz, ürünün fiyatı Türk lirası; P7, sunucu da reddeder), AsilPOS
+ * Kart komisyonu (PN06, K-09): ayın kasa raporlarındaki banka kartı × şubenin POS oranı, şubenin parasıyla
+ * (yabanciKartKomisyonu; Türkiye'nin Gelir-gider ve Satışlar'daki kasa kartlı ay kuralı). Ciro ya da kartlı oran elle
+ * yazıldıysa kart tutarı kasa raporlarından alınmaz, kart "–" (Türkiye'nin kartsız ay formülü Ayarlar'ın Türk oranıyla,
+ * yabancı şubeye uygulanmaz). Satırlara dağıtılmaz: satır tablosunda komisyon sütunu yok. Kâr / zarara girmez.
+ *
+ * Çizilmeyenler ve nedeni: net ciro, brüt kâr, marj, maliyet ve eşleşmeyen ürün kartı (net ciro satış listesinin Türk lirası
+ * ürünleriyle; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de, P11; maliyet Türk lirası fiyatlı reçetelerden),
+ * kartların dökümü (ürün kataloğuyla), ürün eşleştirme, ürün seçici ve "Yeni ürün aç" (Türkiye ürünlerine bağlanmaz,
+ * ürünün fiyatı Türk lirası; P7, sunucu da reddeder), AsilPOS
  * ve eski kasa bandı (yabancı para biriminde AsilPOS gün kabulü P12), kartlı satış oranı alanı (komisyonun payı) ve ikram
  * önerisi (menü fiyatı Türk lirası; Zayi P10b)
  */
 async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps<"/panel/satislar">["searchParams"]; para: ParaBicimi }) {
   const sp = await searchParams;
-  // para-ağacı: modelden yalnız ayın elle girilen satış satırları ve ay bilgisi okunur; motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
+  // Modelden yalnız ayın elle girilen satış satırları, ay bilgisi ve kart komisyonunun sayıları (PN06) okunur
+  // para-ağacı: motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
   const model = await loadModel();
   const [writeId, scope, branches] = await Promise.all([currentWriteBranch(), currentBranchScope(), listBranches()]);
   const month = resolveMonth(sp.ay, model);
@@ -511,6 +520,8 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
   // Ülkenin standart KDV oranı biliniyorsa (P11) not ayın KDV hariç cirosunun Genel bakış'ta ve Gelir-gider'de olduğunu söyler
   const oran = model.ds.yabanciKdv?.oran ?? null;
   const note = kdvHaricNotu("satislar", subeYeri(scope, branches), para.birim, oran);
+  // Kart komisyonu (PN06): kasa raporlarındaki kart × şubenin POS oranı; kart tutarı bilinmiyorsa (ciro elle) yok
+  const komisyon = yabanciKartKomisyonu(model, month);
 
   return (
     <>
@@ -528,9 +539,19 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
 
       <Notice tone="neutral" size="sm" className="mb-4" title={note.title} text={note.text} />
 
-      <div className="grid grid-cols-2 gap-3 lg:gap-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6">
         <Stat icon={<Banknote />} label="Ciro (KDV dahil)" value={<CountUp value={sales.revenue} />} sub={`${label} · ${num(rows.length)} satış satırı`} />
         <Stat icon={<ShoppingBag />} label="Satılan ürün" value={<CountUp value={sales.qty} kind="num" />} suffix="adet" sub={`${num(rows.length)} POS kalemi`} />
+        <Stat
+          icon={<CreditCard />}
+          label="Kart komisyonu"
+          value={komisyon ? <CountUp value={komisyon.tutar} /> : "–"}
+          sub={
+            komisyon
+              ? `Kart ${para.tl(komisyon.kart)}${komisyon.oran !== null ? ` × POS oranı %${num(komisyon.oran * 100, 2)}` : " × şubenin POS oranı"} (Şubeler)`
+              : "Kart tutarı kasa raporlarından alınmadı (ciro ya da kartlı oran elle yazıldı ya da rapor yok)"
+          }
+        />
       </div>
 
       {kasali ? (
@@ -572,6 +593,16 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
 }
 
 /**
+ * Gelir-gider'in ayın iadesine bakışı (PN05; Satışlar bandının net cirosu): iade düşüldüyse NET CİRO satırının sayısı ve
+ * düşülen iade, düşülmediyse (ciro kasadan gelmiyor) null
+ */
+function gelirGiderIadesi(model: Awaited<ReturnType<typeof loadModel>>, month: string): GelirGiderIadesi {
+  const pm = model.pnlMonth(month);
+  const net = pm.iade ? model.pnlValue(pm, IADE_NET_KEY).value : null;
+  return pm.iade && net !== null ? { net, total: pm.iade.total } : null;
+}
+
+/**
  * AsilPOS'a geçildiyse ayın kaynağı ve sorunları (src/lib/asilpos/sales.ts › asilposMonthNotes): geçiş ayında bilgi satırı
  * ve uyarılar (eksik günler, sayılmayan AsilPOS günleri, liste ↔ Z farkı); AsilPOS ayında bilgi eski kasa notunda (LegacyListNote), burada
  * yalnız uyarı (sayılmayan ModPOS listesi). Yalnız yönetici (sayfa requireAdmin)
@@ -585,7 +616,7 @@ function AsilposBand({ notes, source }: { notes: AsilposMonthNotes; source: "gec
   return (
     <div className="mb-4 space-y-2">
       {source === "gecis" ? <Notice tone="neutral" title={notes.info} /> : null}
-      {/* Önceki gün iadeleri (KP-17a, mağaza kasası): ciroya girmez, satışlar değişmez; net ciro ayrı satırda */}
+      {/* Önceki gün iadeleri (KP-17a, mağaza kasası): satışların cirosuna girmez; net ciro Gelir-gider'in NET CİRO satırından (PN05) */}
       {notes.iade ? <Notice tone="neutral" title={notes.iade} /> : null}
       {/* Her ay uyarısı ayrı kutu; ayın rakamını bozar, katlanmaz (veri) */}
       {notes.warnings.map((w) => (

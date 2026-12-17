@@ -1028,6 +1028,13 @@ e-posta bayt bayt bugünkü gibidir.
   gibi: elle değiştirilmemişse yeni değer yazılır, yönetici düzelttiyse korunur (`mergeAuto`). Özelliği kapalı şubede ve
   Türkiye şubelerinde alan otomatik değerlere hiç girmez (`auto_values` ve birleştirme bugünkü gibi;
   [ASILPOS.md › Para birimi](ASILPOS.md#para-birimi-kp-8-9-aralık-2026)).
+- **AsilPOS'tan doldur:** formun bandı da mobil parayı aynı kuralla (`autoMobileOf`) doldurur: boş alana AsilPOS'un mobil
+  ödemelerinin toplamı (hiç yoksa 0), yazılmış ve farklı değerin altında "AsilPOS'ta …" önerisi; toplam Diğer'i aşarsa alan
+  dolmaz, bandın bilgi satırı "Mobil para yazılmadı: …" der. Yalnız toplam gider: ödeme satırları tarayıcıya gitmez
+  (`loadAsilposDay` ödemeleri yalnız mobil paralı şubede ayrıca okur). Özelliği kapalı şubede ve Türkiye şubelerinde ön
+  doldurmada alan yoktur (bugünkü gibi). Alanı çizmeyen form (geç rapor, Onaylar'ın "Düzeltip onayla"sı) mobil parayı
+  doldurmaz, farklı saymaz, bantta saymaz (`cizilenAlanlar`). Ay görünümü ve zilin "AsilPOS'tan farklı yazılan"ı mobil
+  parayı karşılaştırmaz.
 - Haftalık özet, gelir-gider, Satışlar, muhasebe paketi, asistan ve Onaylar mobil parayı ayrıca göstermez: Diğer'in
   içinde kalır.
 

@@ -285,7 +285,16 @@ test("AsilPOS'tan doldur: personelin okuyucusu yalnız Z, yazarkasadan geçmeyen
   // tutar, KDV, belgeler; kasanın kendi Kasa raporu metninde de böyle). Blokta kişi yok. Gün ödeme kanalları (sütun) yine
   // okunmaz; iade bloğu tarayıcıya gitmez (formAsilposDay: forma yalnız till.iade)
   assert.match(loader, /\.select\(\{ z: s\.posDayReports\.z, offDevice: s\.posDayReports\.offDevice, okc: s\.posDayReports\.okc, iadeler: s\.posDayReports\.iadeler, receivedAt: s\.posDayReports\.receivedAt \}\)/);
-  assert.doesNotMatch(loader, /\.select\(\)|payments|ikram|posDailySales/);
+  // İkinci bilinçli istisna (docs/ASILPOS.md › AsilPOS'tan doldur): mobil paralı şubede ödemeler yalnız tür ve tutarıyla,
+  // tek okuyucuda (dayPayments) ve yalnız mobilParaAcik iken okunur; sunucuda mobil para toplamına iner (autoMobileOf).
+  // Okuyucunun dışında ödeme sütunu yok, ödeme satırı özete girmez
+  const odeme = loader.slice(loader.indexOf("async function dayPayments"));
+  const odemeGovde = odeme.slice(0, odeme.indexOf("\n}\n") + 3);
+  assert.match(odemeGovde, /\.select\(\{ payments: s\.posDayReports\.payments \}\)/);
+  assert.match(odemeGovde, /\.map\(\(p\) => \(\{ amount: p\.amount, kind: p\.kind \}\)\)/);
+  assert.doesNotMatch(loader.replace(odemeGovde, ""), /\.select\(\)|payments|ikram|posDailySales/);
+  assert.equal([...loader.matchAll(/dayPayments\(/g)].length, 2, "tanım ve tek çağrı");
+  assert.match(loader, /const mobil = satir && mobilParaAcik\(satir\) \? await dayPayments\(db, date, sube\) : null;/);
   const kasaPage = read("src/app/panel/kasa/page.tsx");
   assert.match(kasaPage, /asilpos=\{formAsilposDay\(blind && asilposState\.day/);
   assert.match(read("docs/ASILPOS.md"), /kanalları okunmaz\. Bilinçli istisna: mağaza kasasının önceki gün iadeleri/);
@@ -293,7 +302,8 @@ test("AsilPOS'tan doldur: personelin okuyucusu yalnız Z, yazarkasadan geçmeyen
   const prefill = read("src/lib/asilpos/prefill.ts");
   const map = prefill.slice(prefill.indexOf("export function asilposPrefill"), prefill.indexOf("export function asilposSummary"));
   const keys = [...map.matchAll(/put\("(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(keys, ["zNo", "receipts", "zTotal", "cash", "card", "mealCard", "online", "other", "offRevenue", "discounts", "openingCash", "cashIn", "cashOut", "countedCash", "handedOver"]);
+  // Mobil para formun alanıdır (yalnız mobil paralı şubede; tutar, ödeme satırı değil)
+  assert.deepEqual(keys, ["zNo", "receipts", "zTotal", "cash", "card", "mealCard", "online", "other", "offRevenue", "discounts", "openingCash", "cashIn", "cashOut", "countedCash", "handedOver", "mobileMoney"]);
 });
 
 /**

@@ -5,6 +5,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { receiptContextBlock, receiptFacts, type ReceiptFacts } from "@/lib/assistant/receipt";
 import { businessDate } from "@/lib/cash-report";
 import { ToolInputError } from "@/lib/mcp/answers/common";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { normalizeReceipt, type ReceiptReading } from "@/lib/photo-read/receipt";
 import { ReceiptRaw } from "@/lib/photo-read/schemas";
 import { cashOutCategories } from "@/server/data/cash-outs";
@@ -56,7 +57,9 @@ async function readingOf(photoId: number, day: string): Promise<{ reading: Recei
   const raw = call ? ReceiptRaw.safeParse(call.result) : null;
   if (!raw?.success) return { reading: null, categoryName: null, itemCount: 0 };
   const [categories, recent] = await Promise.all([cashOutCategories("admin"), recentReceipts(day, false)]);
-  const reading = normalizeReceipt(raw.data, { day, categories, recent, staff: false });
+  // Sohbetteki fiş işletme genelinde okunur (son eklenenler bütün şubelerden, şube bağlamı yok): denetim metni ana para
+  // biriminde (docs/PARA-BICIMI.md › kalanlar)
+  const reading = normalizeReceipt(raw.data, { day, categories, recent, staff: false }, ANA_PARA_BICIMI);
   const categoryName = reading.ok && reading.values.categoryId !== null ? (categories.find((c) => c.id === reading.values.categoryId)?.name ?? null) : null;
   return { reading, categoryName, itemCount: reading.ok ? raw.data.items.length : 0 };
 }

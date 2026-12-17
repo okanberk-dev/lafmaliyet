@@ -12,8 +12,11 @@ import { isBekoOkc, type BankPos, type OkcProvider, type PosDayZ, type PosIadele
 import { asilposPhotoDone, asilposPhotoNeed, photoCheckText, photoSourceText, photoUnsureText, type AsilposPhotoCheck, type AsilposPhotoNeed, type AsilposPhotoReport } from "./foto";
 import type { AsilposDayDetail } from "./gun-ayrinti";
 import { IADE_OZET_BASLIGI, IADELER_OKUNAMADI_BASLIGI, IADELER_OKUNAMADI_TEXT, iadelerOkunamadiRows } from "./iadeler";
-import { IADE_NAKIT_ETIKETI, iadeNakdi } from "./prefill";
+import { autoMobileOf, IADE_NAKIT_ETIKETI, iadeNakdi } from "./prefill";
 import { kurus } from "../money";
+
+/** Otomatik raporun mobil parası: kuralı "AsilPOS'tan doldur"la ortak (src/lib/asilpos/prefill.ts) */
+export { autoMobileOf };
 
 /**
  * AsilPOS gün sonunun otomasyonu (saf; docs/ASILPOS.md › Gün sonu otomasyonu; sunucu tarafı src/server/asilpos/gun-sonu.ts):
@@ -316,18 +319,6 @@ export function autoValuesOf(
     ...okcAuto(device.okc),
     ...(mobile ? { mobileMoney: mobile.value } : {}),
   };
-}
-
-/**
- * Otomatik raporun mobil parası (P12; docs/KASA-RAPORU.md › Mobil para): AsilPOS'un mobil para ödemelerinin toplamı
- * (`kind: "mobil"`, kasa onları `zField: other` ile gönderir: Diğer'in içindeki pay). Hiç yoksa 0 (alan boş yazılır). Kasa
- * raporunun kuralı (mobileMoneyError: 0 ≤ mobil ≤ Diğer) aşılırsa yazılmaz (`value` null: birleştirme kayıtlı değere
- * dokunmaz) ve not nedenini söyler. Yalnız şubede mobil para açıkken çağrılır
- */
-export function autoMobileOf(payments: readonly Pick<PosPayment, "amount" | "kind">[], other: number, para: ParaBicimi): { value: number | null; note: string | null } {
-  const sum = kurus(payments.reduce((a, p) => a + (p.kind === "mobil" ? p.amount : 0), 0));
-  if (sum - other >= 0.005) return { value: null, note: `Mobil para yazılmadı: AsilPOS'taki mobil para ödemeleri (${para.money(sum)}) Diğer'den (${para.money(other)}) büyük.` };
-  return { value: sum, note: null };
 }
 
 /**

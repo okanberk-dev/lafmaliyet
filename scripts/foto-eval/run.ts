@@ -106,7 +106,7 @@ function normalize(c: Case, raw: KasaZ | KasaPos | KasaOkc | Receipt): Reading {
   }
   if (c.feature === "kasa-z") return { kind: "cash", r: normalizeZ(raw as KasaZ, { day: c.day, prevZNo: c.prevZNo ?? null }, ANA_PARA_BICIMI) };
   if (c.feature === "kasa-pos") return { kind: "cash", r: normalizePos(raw as KasaPos, { day: c.day }, ANA_PARA_BICIMI) };
-  return { kind: "receipt", r: normalizeReceipt(raw as Receipt, { day: c.day, categories: CATEGORIES, recent: [], staff: true }) };
+  return { kind: "receipt", r: normalizeReceipt(raw as Receipt, { day: c.day, categories: CATEGORIES, recent: [], staff: true }, ANA_PARA_BICIMI) };
 }
 
 /** Okunan değer ve güveni */

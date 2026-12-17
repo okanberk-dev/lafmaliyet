@@ -402,7 +402,7 @@ test("saklı sütun: iadelerOf şemayla okur, yoksa ya da tutmuyorsa null", () =
   assert.equal(iadelerOf({ ...d.iadeler, cash: 1 }), null);
 });
 
-test("Satışlar: ayın iadesi ayrı satır, net ciro Z − iade; iade yoksa satır ve alan yok", () => {
+test("Satışlar: ayın iadesi ayrı satır, net ciro Gelir-gider'in NET CİRO satırından (tek kaynak); iade yoksa satır ve alan yok", () => {
   const base = {
     month: "2026-11",
     switchDay: "2026-10-01",
@@ -412,8 +412,22 @@ test("Satışlar: ayın iadesi ayrı satır, net ciro Z − iade; iade yoksa sat
   };
   const st = asilposMonthStatus({ ...base, iadeler: { count: 3, total: 250, cash: 112.3, z: 45_550 } })!;
   assert.deepEqual(st.iadeler, { count: 3, total: 250, cash: 112.3, z: 45_550 });
-  const notes = asilposMonthNotes(st, "2026-10-01");
-  assert.equal(sp(notes.iade ?? ""), "Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (ciroya girmez; satışlar iadeden önce). Net ciro (Z − iade): 45.300 ₺");
+  // Gelir-gider iadeyi düştü (PN05): net ciro onun NET CİRO satırı (bandın kendi Z − iade'si değil; burada Z 45.550,
+  // AYLIK CİRO 50.000)
+  const notes = asilposMonthNotes(st, "2026-10-01", undefined, { net: 49_750, total: 250 });
+  assert.equal(
+    sp(notes.iade ?? ""),
+    "Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (satışların cirosuna girmez; Gelir-gider'de ve Genel bakış'ta bu ayın cirosundan ve KDV'sinden düşülür). Net ciro (AYLIK CİRO − iade): 49.750 ₺",
+  );
+  // "Tümü"de Gelir-gider yalnız cirosu kasadan gelen şubelerin iadesini düşer: tutar ayrıca yazılır
+  assert.match(sp(asilposMonthNotes(st, "2026-10-01", undefined, { net: 49_900, total: 100 }).iade ?? ""), /cirosu kasadan gelen şubelerin iadesi düşülür: 100 ₺\. Net ciro \(AYLIK CİRO − iade\): 49\.900 ₺$/);
+  // Ciro kasadan gelmiyor (elle): Gelir-gider düşmez, net ciro sayısı yok
+  assert.equal(
+    sp(asilposMonthNotes(st, "2026-10-01", undefined, null).iade ?? ""),
+    "Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (satışların cirosuna girmez; ayın cirosu kasadan gelmediği için Gelir-gider'de düşülmez).",
+  );
+  // Gelir-gider'in bakışı verilmezse (gün sonu görevi gibi) yalnız belge ve tutar
+  assert.equal(sp(asilposMonthNotes(st, "2026-10-01").iade ?? ""), "Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (satışların cirosuna girmez).");
   const yok = asilposMonthStatus(base)!;
   assert.equal("iadeler" in yok, false);
   assert.equal("iade" in asilposMonthNotes(yok, "2026-10-01"), false);

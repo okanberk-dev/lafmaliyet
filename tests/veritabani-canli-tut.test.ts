@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 
 import { BOSTA_KAPANIS_MS, bekleyecek, canliTut } from "../src/server/db/canli-tut";
 
@@ -151,6 +153,39 @@ test("akla yatmayan son an (başka birim) yok sayılır: kayıt boştaki bağlan
   assert.equal(canliTut(Promise.resolve()), true);
   assert.equal(await durum(b.soz(0), 1_000), "bekliyor");
   await b.soz(0); // dosya çıkmadan biter (zamanlayıcı unref değil)
+});
+
+test("Vercel son anı ISO metni olarak verse de okunur: kayıt son ana 1 sn kala biter", async () => {
+  const b = sahteBaglam(new Date(Date.now() + 1_300).toISOString());
+  g[VERCEL] = { get: () => b.ctx };
+  const q = sorgu();
+  assert.equal(canliTut(q.p), true);
+  const t0 = performance.now();
+  q.coz();
+  await b.soz(0);
+  const ms = performance.now() - t0;
+  assert.ok(ms >= 80 && ms <= 2_500, `${Math.round(ms)} ms`);
+});
+
+test("kayıt sorgunun sonucunu bellekte tutmaz: bekleme sürerken satırlar toplanabilir (bütün tabloyu okuyan dışa aktarım)", async () => {
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void;
+  // Son an 2,5 sn sonra: sorgu sonuçlanınca kayıt ~1,5 sn daha sürer, denetim o arada yapılır
+  const b = sahteBaglam(Date.now() + 2_500);
+  g[VERCEL] = { get: () => b.ctx };
+  let ref!: WeakRef<object>;
+  (() => {
+    const satirlar = { veri: new Array(200_000).fill(1) };
+    ref = new WeakRef(satirlar);
+    assert.equal(canliTut(Promise.resolve(satirlar)), true);
+  })();
+  await new Promise((r) => setTimeout(r, 50));
+  gc();
+  await new Promise((r) => setImmediate(r));
+  gc();
+  assert.equal(await durum(b.soz(0), 0), "bekliyor", "kayıt hâlâ sürüyor");
+  assert.equal(ref.deref(), undefined, "sonuç satırları kaydın zamanlayıcısına takılı kalmadı");
+  await b.soz(0);
 });
 
 test("bekleme payı havuzun idle_timeout'una bağlı (index.ts)", () => {

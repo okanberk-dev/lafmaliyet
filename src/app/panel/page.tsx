@@ -59,6 +59,7 @@ import { priceAlert } from "@/lib/calc/price-impact";
 import { monthLabel, monthShort, num, numPossessive, pct, type ParaBicimi } from "@/lib/format";
 import { salesMonthKasa } from "@/lib/asilpos/kasa";
 import { commonListSourceLine, commonListText } from "@/lib/asilpos/sales";
+import { kurus } from "@/lib/money";
 import { longDateTR } from "@/lib/reminders";
 import { sameBranchBasis } from "@/lib/same-branches";
 import { salesSourceOf } from "@/lib/sales-source";
@@ -1008,7 +1009,8 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
   const kar = yabanciKar(pm);
   const prevNet = model.pnlMonth(prevMonth).revenueNet;
   const gNet = d.monthState === "closed" ? growthOf(pm.revenueNet, prevNet) : null;
-  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows), para.birim, oran);
+  // Önceki gün iadeli ayda (PN05) not iadenin cirodan düştüğünü söyler; iadesiz ayda bugünkü gibi
+  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows), para.birim, oran, Boolean(pm.iade));
   return (
     <>
       <PageHeader
@@ -1064,10 +1066,11 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
                 compact
                 icon={<Receipt />}
                 label="Net satış (KDV hariç)"
-                info={`POS cirosu − KDV: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (${oranYazisi(oran)}); ay günlerin toplamı.${gNet !== null ? ` Rozet: ${monthLabel(prevMonth)} ayına göre değişim.` : ""}`}
+                info={`POS cirosu − ${pm.iade ? "önceki gün iadeleri (iadenin yapıldığı ayda) − " : ""}KDV: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (${oranYazisi(oran)}); ay günlerin toplamı.${gNet !== null ? ` Rozet: ${monthLabel(prevMonth)} ayına göre değişim.` : ""}`}
                 value={<CountUp value={pm.revenueNet} birim={para.birim} />}
                 badge={<Change para={para} g={gNet} prevMonth={prevMonth} prevValue={prevNet} />}
-                sub={pm.revenue !== null ? `${para.tl(pm.revenue)} KDV dahil` : null}
+                // Önceki gün iadeli ayda (PN05) KDV dahil karşılığı net ciro (POS cirosu − iade)
+                sub={pm.revenue !== null ? (pm.iade ? `${para.tl(kurus(pm.revenue - pm.iade.total))} KDV dahil, iade düşülmüş` : `${para.tl(pm.revenue)} KDV dahil`) : null}
               />
             </ParaStatBreakdown>
           ) : null}

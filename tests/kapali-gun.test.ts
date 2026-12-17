@@ -352,7 +352,12 @@ test("kaynak (denetim 21 Kasım #1): kapalı günün Z no ve açılış sürekli
   // Fotoğraftan okunan ModPOS Z'sinin "eski bir Z raporu" denetimi formun kasasının önceki raporuyla
   const photo = read("src/server/photo-read/read.ts");
   const prevZ = photo.slice(photo.indexOf("async function previousZNo"), photo.indexOf("async function okcTypical"));
-  assert.match(prevZ, /eq\(s\.cashReports\.branchId, await currentTillBranch\(\)\)/);
+  assert.match(prevZ, /eq\(s\.cashReports\.branchId, branchId\)/);
+  // Şube formun kasası: okuyucu kasanın şubesini (currentPhysicalBranch, currentTillBranch'in okuması) bir kez okur, istemin
+  // para birimi ve önceki Z aynı satırdan (fotografParasi; kasa fotoğrafında hep kasanın satırı)
+  const parasi = photo.slice(photo.indexOf("async function fotografParasi"), photo.indexOf("export async function readPhotoFor"));
+  assert.match(parasi, /if \(kind !== "fis" \|\| tekrarKasasi\) \{\n\s+const kasa = await currentPhysicalBranch\(\);\n\s+return \{ para: subeParasi\(kasa\), kasa \};/);
+  assert.match(photo, /const \[prevZNo, run\] = await Promise\.all\(\[previousZNo\(input\.day, okunan\.kasa!\.id\)/);
 });
 
 test("kaynak: eylemler kendi oturumunu ve rolünü denetler; yardımcı dışa verilmez", () => {

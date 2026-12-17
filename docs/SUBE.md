@@ -156,7 +156,9 @@ P12'den (16 Aralık 2026) beri şube açılış kapısıyla aynı listedir: Keny
 
 Sihirbazda Kenya kartı seçilir: para birimi Kenya şilini (KES) olur, dil İngilizceye döner, perakendede M-Pesa önerilir,
 kafede yemek kartı düşer; işletme adı ve fiş başlığı zorunludur. Paraşüt, e-Fatura ya da muhasebe bağlantısı sorulmaz
-(Paraşüt Türkiye şubelerinindir; Kenya şubesinde Şube ayarları'nda Paraşüt kartı yok). Kapı mekanizması ileride
+(Paraşüt Türkiye şubelerinindir; Kenya şubesinde Şube ayarları'nda Paraşüt kartı yok, yerinde "Fatura ve muhasebe
+bağlantısı: bağlı değil, isteğe bağlı" bilgi kartı durur: KP-51 b, PN04; kural ülke sabiti değil, Paraşüt kartının tip
+koşulu `ayarKartiTipteAcik("parasut")`). Kapı mekanizması ileride
 eklenecek para birimi için durur: ülke tablosuna listede olmayan para birimiyle giren ülkenin kartı görünür, "Yakında"
 rozetli ve tek satır nedenli ("Panel bu ülkenin para birimine hazır olunca açılır"), klavyede odaklanır ve ekran okuyucu
 nedeni okur ama seçilmez. Denetim sunucuda: `createBranch` o ülkede şube açmaz, `updateBranch` var olan şubenin ülkesini
@@ -168,7 +170,7 @@ Kenya kafesinin kasa menüsü satış kalemlerinden gelir ve kalemin taban fiyat
 ucu](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)); Ürünler ve Fiyatlar Kenya şubesinde henüz kapalı olduğu için (P10)
 Kenya kafesinin kasa menüsü bugün boş gelir. Mağazanın (perakende) kasa menüsü kendi kataloğundan, şilinle gelir.
 
-### Yeni şube: ülke değişikliği ve para birimi kilidi (P9, 15 Aralık 2026)
+### Yeni şube: ülke değişikliği, para birimi ve iş türü kilidi (P9, 15 Aralık 2026; K-04, 16 Aralık 2026)
 
 Var olan şubenin ülkesi (para birimi ondan gelir) yalnız Yönetim konsolunda, asıl yönetici değiştirir ve şu durumlarda
 değişmez (`src/server/actions/branches.ts` `profilDegisimi`, ilk tutan ret döner, hiçbir şey yazılmaz): şube siteye bağlıysa (Tuzla ve Marina: "Siteye bağlı şubenin ülkesi ve iş türü
@@ -178,8 +180,9 @@ maaş, fatura, tutarlı mal girişi, tutarlı ödeme hatırlatıcısı, 24 saatl
 bırakın)". Kasa profili kurulumda uygular ve gerçek kullanımdan sonra ülke değişikliğini kendisi de reddeder; panelde
 ülke değişip kasada değişmeseydi günler para birimi uyuşmazlığıyla beklerdi. Kaydı ve kasası olmayan şubenin ülkesi
 (yanlış seçilmiş ülke) çevrilir; varsayılan dışına çıkan şube önce işletme adını ve fiş başlığını ister. Tuzla'nın ve
-Marina'nın ülkesi kapı KES'e açıkken de Kenya yapılamaz (`tests/sube-tipi-db.test.ts` › ülke kilidi). Türkiye'de kafe ve ev ve
-yaşam şubesi bugünkü gibi açılır.
+Marina'nın ülkesi kapı KES'e açıkken de Kenya yapılamaz (`tests/sube-tipi-db.test.ts` › ülke kilidi). Kasası kurulu şubenin
+iş türü de değişmez (16 Aralık 2026, K-04): "Şubede kurulu kasa var: iş türü değişmez (önce kasayı serbest bırakın)"; kasa iş
+türünü kurulumda alır (kafe ya da mağaza ekranları). Türkiye'de kafe ve ev ve yaşam şubesi bugünkü gibi açılır.
 
 ### Şube işlemleri (Yönetim konsolu)
 

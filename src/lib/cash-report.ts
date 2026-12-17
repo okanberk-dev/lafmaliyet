@@ -3,7 +3,7 @@ import { DEFAULT_BRANCH_ID } from "./branches";
 import { CASH_OUT_LINES_SHOWN, cashOutShortLine, type CashOutLine } from "./cash-outs";
 import { dayRevenue } from "./cash-revenue";
 import type { ParaBicimi } from "./format";
-import { okcFromDevice, okcHasFigures, okcReconcile, sameVat, type OkcReconcileLine, type OkcReportFields, type OkcVatLine } from "./okc-z";
+import { moreLess, okcFromDevice, okcHasFigures, okcReconcile, sameVat, type OkcReconcileLine, type OkcReportFields, type OkcVatLine } from "./okc-z";
 import { asilposDiffsLine, type AsilposDiff } from "./asilpos/diffs";
 import { iadeTextLines, type IadeOzeti } from "./asilpos/iadeler";
 import { staffAutoNote } from "./asilpos/foto";
@@ -963,7 +963,6 @@ function diffLine(d: PhotoDiff, audience: CashTextAudience, para: ParaBicimi): s
 }
 
 const TONE_MARK: Record<OkcReconcileLine["tone"], string> = { good: "✅", info: "ℹ️", warn: "⚠️" };
-const moreLess = (d: number, para: ParaBicimi) => `${para.money(Math.abs(d))} ${d > 0 ? "fazla" : "az"}`;
 
 /**
  * Banka POS Z bloğu (docs/planlar/okc-z.md §8). WhatsApp (`"staff"`): Z no, nakit, kredi kartı, kart satırı ve banka

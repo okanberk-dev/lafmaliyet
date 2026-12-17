@@ -4,6 +4,30 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.94.7 (17 Aralık 2026)
+
+- Kenya mağazasında Kasa raporundaki "AsilPOS'tan doldur" mobil parayı (M-Pesa) da dolduruyor; fotoğraf okuması (Z, yazarkasa, fiş) ve sesli asistan şubenin para birimini kullanıyor. Türkiye şubelerinde hiçbir şey değişmedi.
+
+## 0.94.6 (17 Aralık 2026)
+
+- Kenya şubesinin Satışlar sayfası artık ayın kart komisyonunu şubenin parasıyla gösteriyor: kasa raporlarındaki kart tutarı × Şubeler'deki banka POS oranı. Türkiye şubelerinde hiçbir şey değişmedi.
+
+## 0.94.5 (17 Aralık 2026)
+
+- Mağaza kasasında önceki günlerin fişinden yapılan iadeler artık Gelir-gider'de, Genel bakış'ta ve Vergi'de, iadenin yapıldığı ayda cirodan ve KDV'den düşülüyor; satış cirosu aynı kalıyor, iadeli ayda net ciro ayrı satırda görünüyor. Kafe şubelerinde hiçbir şey değişmedi.
+
+## 0.94.4 (17 Aralık 2026)
+
+- Kenya şubesinin gün ayrıntısında ve gün sonu e-postasında aynı orandaki KDV satırları vergi koduyla ayrılıyor ("KDV C %0" gibi); Şube ayarları'nda fatura ve muhasebe bağlantısının bağlı olmadığını, isteğe bağlı olduğunu söyleyen bir bilgi kartı var. Türkiye şubelerinde hiçbir şey değişmedi.
+
+## 0.94.3 (17 Aralık 2026)
+
+- Kasası kurulmuş ama henüz gün göndermemiş şubenin iş türü (kafe ya da mağaza) artık değiştirilemiyor; önce kasa serbest bırakılıyor. Türkiye şubelerinde hiçbir şey değişmedi.
+
+## 0.94.2 (17 Aralık 2026)
+
+- Kenya mağazasının Şube ayarları › Özellikler kartında ve yeni şube sihirbazında kasada bugün çalışan özellikler (barkodla satış, stok, mal kabul, sayım, iade, M-Pesa, başka POS'tan kart) artık "Bugün çalışıyor" rozetiyle görünüyor; iade yalnız iade olarak anlatılıyor, M-Pesa'nın işlem kodunun kasada elle yazıldığı söyleniyor. Renk ve ebat ile mağaza kredisi sırada. Kafe şubelerinde hiçbir şey değişmedi.
+
 ## 0.94.1 (17 Aralık 2026)
 
 - Panelde bir süre bekledikten sonra açılan sayfaların veritabanına bağlanırken takılmasına karşı düzeltme yapıldı: şube seçimi bu yüzden "Tümü"ye düşmemeli, tutarlar "—" görünmemeli.

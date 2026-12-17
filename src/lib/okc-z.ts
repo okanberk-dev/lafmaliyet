@@ -786,7 +786,11 @@ export interface OkcReconcileLine {
 /** Bu kadarın altındaki fark "aynı" sayılır (CASH_TOLERANCE ile aynı; döngüsel içe aktarmayı önlemek için burada) */
 const TOL = 1;
 const same = (d: number) => Math.abs(d) < TOL;
-const moreLess = (d: number, para: ParaBicimi) => `${para.money(Math.abs(d))} ${d > 0 ? "fazla" : "az"}`;
+/**
+ * Farkın tutarı ve yönü, şubenin para biriminde: "120 ₺ fazla", "30 ₺ az" (sıfır ve eksi "az"). Yazarkasa denetimleri ve
+ * kasa raporunun kart satırı (src/lib/cash-report.ts) bunu kullanır: tek yardımcı, iki yerin metni aynı
+ */
+export const moreLess = (d: number, para: ParaBicimi) => `${para.money(Math.abs(d))} ${d > 0 ? "fazla" : "az"}`;
 
 /** Kayıtlı raporun personel satırı: yazarkasa rakamları kendi içinde tutmuyor */
 export const OKC_SELF_STAFF_TEXT = "Yazarkasa rakamları birbirini tutmuyor; fişle karşılaştırın, yanlışsa raporu düzeltin.";

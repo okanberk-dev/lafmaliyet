@@ -305,7 +305,7 @@ test("yazarkasa bölümüne çekilen kasa çıktısı: AsilPOS gününde eski ka
   // Okuyucu yalnız AsilPOS gününde uygular (cihazla)
   const src = read("src/server/photo-read/read.ts");
   assert.match(src, /const full = isAsilposDay\(input\.day, asilposDay\.switchDay\) \? okcReadingOnAsilposDay\(normalized, asilposDay\.device\) : normalized;/);
-  assert.match(src, /okcReadingOnAsilposDay\(normalizeOkc\(asilpos\.raw, \{ day: input\.day, prev, recentTotals \}, ANA_PARA_BICIMI\), asilpos\.device\)/);
+  assert.match(src, /okcReadingOnAsilposDay\(normalizeOkc\(asilpos\.raw, \{ day: input\.day, prev, recentTotals \}, para\), asilpos\.device\)/);
 });
 
 // ---------------------------------------------------------------- Kaynak: okuyucular geçiş gününe bakar

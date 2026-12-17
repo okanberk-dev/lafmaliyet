@@ -9,7 +9,7 @@ import { addDays, dayAblativeTR, dayMonthTR, monthEnd } from "@/lib/reminders";
 import { countedTillIds, earliestSwitchDay, switchDayFor, type PosFroms, type SwitchDays } from "@/lib/pos/tills";
 
 import { asilposCountFrom, asilposSalesFrom, modposListCounts, monthSource } from "./switch";
-import { kurus } from "../money";
+import { ayniTutar, kurus } from "../money";
 
 /**
  * AsilPOS satışlarının aylık maliyet modeline girmesi (docs/ASILPOS.md › Günlük satış; denetim E-08). Model satışı ay ay
@@ -407,18 +407,34 @@ export interface AsilposMonthNotes {
    */
   checks: { ok: boolean; text: string }[];
   /**
-   * Önceki gün iadelerinin satırı (KP-17a, mağaza kasası; iadeText): ciroya girmez, net ciro ayrı. İade yoksa alan yok
+   * Önceki gün iadelerinin satırı (KP-17a, mağaza kasası; iadeText): satışların cirosuna girmez; Gelir-gider'in net
+   * cirosu ayrı. İade yoksa alan yok
    */
   iade?: string;
 }
 
 /**
- * Ayın önceki gün iadelerinin bant satırı: "Önceki gün iadeleri: 3 iade belgesi, 1.200 ₺ (ciroya girmez; satışlar
- * iadeden önce). Net ciro (Z − iade): 45.300 ₺". İade yoksa null
+ * Gelir-gider'in ayın iadesine bakışı (PN05; engine.ts iadeOf, pnlValue IADE_NET_KEY): `net` NET CİRO satırının sayısı
+ * (AYLIK CİRO − iade), `total` Gelir-gider'de düşülen iade (yalnız cirosu kasadan gelen şubelerin). Ayın cirosu kasadan
+ * gelmiyorsa (elle yazıldı ya da eksik) null: Gelir-gider'de iade düşülmez
  */
-export function iadeText(b: AsilposSalesMonth["iadeler"]): string | null {
+export type GelirGiderIadesi = { net: number; total: number } | null;
+
+/**
+ * Ayın önceki gün iadelerinin bant satırı (Satışlar). İade satışların cirosuna (satırlar, Z) girmez; Gelir-gider ve Genel
+ * bakış onu iadenin yapıldığı ayda cirodan ve KDV'den düşer (PN05). Net ciro tek kaynaktan, Gelir-gider'in NET CİRO
+ * satırından (`gg`): bant kendi Z − iade'sini yazmaz, iki sayfa iki ayrı net ciro göstermez. Örnek: "Önceki gün iadeleri:
+ * 3 iade belgesi, 250 ₺ (satışların cirosuna girmez; Gelir-gider'de ve Genel bakış'ta bu ayın cirosundan ve KDV'sinden
+ * düşülür). Net ciro (AYLIK CİRO − iade): 45.300 ₺". `gg` verilmezse net ciro cümlesi yok. İade yoksa null
+ */
+export function iadeText(b: AsilposSalesMonth["iadeler"], gg?: GelirGiderIadesi): string | null {
   if (!b || !b.count || !b.total) return null;
-  return `Önceki gün iadeleri: ${b.count} iade belgesi, ${money(b.total)} (ciroya girmez; satışlar iadeden önce). Net ciro (Z − iade): ${money(kurus(b.z - b.total))}`;
+  const head = `Önceki gün iadeleri: ${b.count} iade belgesi, ${money(b.total)}`;
+  if (gg === undefined) return `${head} (satışların cirosuna girmez).`;
+  if (gg === null) return `${head} (satışların cirosuna girmez; ayın cirosu kasadan gelmediği için Gelir-gider'de düşülmez).`;
+  // Gelir-gider yalnız cirosu kasadan gelen şubelerin iadesini düşer: "Tümü"de tutar banttakinden az olabilir
+  const fark = !ayniTutar(gg.total, b.total) ? ` Gelir-gider'de cirosu kasadan gelen şubelerin iadesi düşülür: ${money(gg.total)}.` : "";
+  return `${head} (satışların cirosuna girmez; Gelir-gider'de ve Genel bakış'ta bu ayın cirosundan ve KDV'sinden düşülür).${fark} Net ciro (AYLIK CİRO − iade): ${money(gg.net)}`;
 }
 
 /** Ayın tutarlılık denetimleri (asilposMonthNotes checks) ve Z'yi tutmayan AsilPOS günlerinin uyarıları */
@@ -460,7 +476,7 @@ export function heldText(held: AsilposSalesMonth["held"], nameOf?: (branchId: st
 }
 
 /** Satışlar'ın bandı: ayın kaynağı ve sorunlar (sakin dille; çözümüyle). `nameOf`: şube adı (kasa kasa metinler) */
-export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, nameOf?: (branchId: string) => string): AsilposMonthNotes {
+export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, nameOf?: (branchId: string) => string, gg?: GelirGiderIadesi): AsilposMonthNotes {
   const name = monthLabel(st.month).split(" ")[0];
   const warnings: string[] = [];
   const held = heldText(st.held, nameOf);
@@ -480,7 +496,7 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
       info: `${name} AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir${days}. Eski kasa ürün listesi yüklenmez.`,
       warnings: [...warnings, ...z.warnings],
       checks: z.checks,
-      ...iadeOf(st),
+      ...iadeOf(st, gg),
     };
   }
   const first = `${st.month}-01`;
@@ -505,12 +521,12 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
     const over = modposOverZText(st.modpos.revenue, st.modposZ, first, st.modpos.through, st.modposDiscounts ?? 0);
     if (over) warnings.push(over);
   }
-  return { info, warnings: [...warnings, ...z.warnings], checks: z.checks, ...iadeOf(st) };
+  return { info, warnings: [...warnings, ...z.warnings], checks: z.checks, ...iadeOf(st, gg) };
 }
 
 /** Notların iade alanı yalnız iade varken (kafenin notları bugünkü gibi) */
-function iadeOf(st: AsilposSalesMonth): { iade?: string } {
-  const text = iadeText(st.iadeler);
+function iadeOf(st: AsilposSalesMonth, gg?: GelirGiderIadesi): { iade?: string } {
+  const text = iadeText(st.iadeler, gg);
   return text ? { iade: text } : {};
 }
 

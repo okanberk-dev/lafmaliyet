@@ -647,6 +647,15 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     const kurulu = { ok: false, error: "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest bırakın)" };
     assert.deepEqual(await branches.updateBranch({ id: "cesme", ulke: "KE" }), kurulu);
     assert.deepEqual(profilSutunlari(await branchRow("cesme")), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null]);
+    // İş türü de değişmez (K-04): kasa iş türünü kurulumda alır; kurulu ama gün göndermemiş kasada da önce kasa serbest
+    // bırakılır. Kimlikli şube, perakendeye geçiş öbür kurallara takılmaz; reddedilen deneme profili ve geçmişi değiştirmez
+    const gecmisOnce = await gecmis();
+    assert.deepEqual(await branches.updateBranch({ id: "cesme", isTuru: "perakende", sektor: "ev_yasam" }), {
+      ok: false,
+      error: "Şubede kurulu kasa var: iş türü değişmez (önce kasayı serbest bırakın)",
+    });
+    assert.deepEqual(profilSutunlari(await branchRow("cesme")), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null]);
+    assert.equal(await gecmis(), gecmisOnce);
     // Kurulu kasada da ülkeye dokunmayan profil düzenlemesi ve aynı ülke geçer
     assert.equal((await branches.updateBranch({ id: "cesme", ulke: "TR", dil: "en" })).ok, true);
     assert.equal((await branches.updateBranch({ id: "cesme", dil: "tr" })).ok, true);
@@ -654,6 +663,10 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     await releaseTill(db, { branchId: "cesme", by: "test" });
     const r = await branches.updateBranch({ id: "cesme", ulke: "KE" });
     assert.equal(r.ok, true, JSON.stringify(r));
+    // Serbest bırakılan şubenin iş türü de değişir
+    const tip = await branches.updateBranch({ id: "cesme", isTuru: "perakende", sektor: "ev_yasam" });
+    assert.equal(tip.ok, true, JSON.stringify(tip));
+    assert.equal((await branchRow("cesme")).businessType, "perakende");
     assert.deepEqual([(await branchRow("cesme")).country, (await branchRow("cesme")).currency], ["KE", "KES"]);
 
     // Kaydı ve kasası olmayan Türkiye şubesi (kimlikli) Kenya'ya çevrilir: para birimi ülkeden, yemek kartı düşer; geri döner

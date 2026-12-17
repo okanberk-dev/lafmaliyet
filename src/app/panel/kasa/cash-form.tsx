@@ -48,6 +48,7 @@ import {
   fieldText,
   MISSING_TEXT,
   photoDiffs,
+  cizilenAlanlar,
   posPromptMarks,
   prefillPlan,
   prefillSummary,
@@ -55,6 +56,7 @@ import {
   savedFields,
   type CashPhotoKind,
   type CashReading,
+  type PrefillField,
   type PrefillPlan,
   type ReadField,
   type TillField,
@@ -148,8 +150,11 @@ function goToField(el: HTMLElement | null) {
  */
 const READ_FIELDS = ["zTotal", "cash", "card", "mealCard", "online", "other", "offRevenue", "discounts", "zNo", "receipts", "bankPos", ...OKC_KEYS] as const satisfies readonly (ReadField & Key)[];
 type FormReadField = (typeof READ_FIELDS)[number];
-/** Ön doldurmanın işaretlediği alanlar: fotoğrafınkiler ve AsilPOS'un gün sonunun kasa alanları (docs/ASILPOS.md) */
-const MARK_FIELDS = [...READ_FIELDS, ...(["openingCash", "cashIn", "cashOut", "countedCash", "handedOver"] as const satisfies readonly (TillField & Key)[])];
+/**
+ * Ön doldurmanın işaretlediği alanlar: fotoğrafınkiler, AsilPOS'un gün sonunun kasa alanları (docs/ASILPOS.md) ve mobil para
+ * (yalnız mobil paralı şubede AsilPOS'tan gelir; öbür şubede ön doldurmada anahtarı yoktur, alan işaretsiz kalır)
+ */
+const MARK_FIELDS = [...READ_FIELDS, ...(["openingCash", "cashIn", "cashOut", "countedCash", "handedOver"] as const satisfies readonly (TillField & Key)[]), "mobileMoney" as const satisfies PrefillField & Key];
 type MarkField = (typeof MARK_FIELDS)[number];
 
 const input = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(kurus(v)).replace(".", ","));
@@ -370,9 +375,9 @@ function planMarks(m: Marks, plan: PrefillPlan, from: MarkSource, para: ParaBici
  * ("AsilPOS'ta …", "AsilPOS'takini yaz"; isteğe bağlı tutarın boşu 0'dır, AsilPOS'ta 0 ise öneri yok). Hiçbir şey kaydedilmez.
  * AsilPOS'un özeti yoksa olduğu gibi.
  */
-function withAsilpos(v: Values, asilpos: AsilposDay | null, mode: "fill" | "compare", para: ParaBicimi): { values: Values; marks: Marks; filled: number | null } {
+function withAsilpos(v: Values, asilpos: AsilposDay | null, mode: "fill" | "compare", para: ParaBicimi, markFields: readonly MarkField[]): { values: Values; marks: Marks; filled: number | null } {
   if (!asilpos) return { values: v, marks: {}, filled: null };
-  const plan = prefillPlan(asilpos.prefill, Object.fromEntries(MARK_FIELDS.map((f) => [f, v[f]])));
+  const plan = prefillPlan(asilpos.prefill, Object.fromEntries(markFields.map((f) => [f, v[f]])));
   if (mode === "compare") {
     const suggested = plan.fill.flatMap((f) => {
       const value = asilpos.prefill.values[f.field]?.value;
@@ -599,6 +604,9 @@ export function CashForm({
   // Tutarlar formun kasasının para biriminde (docs/PARA-BICIMI.md); KES'te küsuratsız
   const para = useKasaParasi(birim);
   const { money } = para;
+  // Ön doldurmanın, "AsilPOS'tan doldur"un ve bandın alanları: formun çizdikleri (mobil para yalnız mobil paralı şubenin
+  // Kasa raporu formunda; geç rapor ve "Düzeltip onayla" çizmez, orada gizli alan dolmaz ve farklı sayılmaz)
+  const markFields = cizilenAlanlar(MARK_FIELDS, mobilPara);
   // Öğe kimlikleri form başına: Onaylar'da iki "Düzeltip onayla" formu aynı anda açıkken etiket, odak ve kaydırma
   // öteki karta gitmesin
   const uid = useId();
@@ -607,7 +615,7 @@ export function CashForm({
   // AsilPOS gününde yeni formun ilk hâli AsilPOS'un gün sonuyla; yazılmış değerlerle açılan form yalnız karşılaştırır
   // (withAsilpos). Kayıtlı rapor görünümde açılır, Düzenle'de karşılaştırılır
   const [opening] = useState(() => {
-    const o = withAsilpos(initialValues(report ?? initial, carry, cashOuts, report === null ? (asilpos?.till ?? null) : null), report === null ? asilpos : null, initial === null ? "fill" : "compare", para);
+    const o = withAsilpos(initialValues(report ?? initial, carry, cashOuts, report === null ? (asilpos?.till ?? null) : null), report === null ? asilpos : null, initial === null ? "fill" : "compare", para, markFields);
     // Kör sayım: kilitlenmiş sayım yeni raporun sayılanıdır (sayfa yenilense de)
     return blindCount?.lock && !report && !initial ? { ...o, values: { ...o.values, countedCash: input(blindCount.lock.amount) } } : o;
   });
@@ -799,7 +807,7 @@ export function CashForm({
   };
 
   function edit() {
-    const s = withAsilpos(initialValues(report, carry, cashOuts), asilpos, "compare", para);
+    const s = withAsilpos(initialValues(report, carry, cashOuts), asilpos, "compare", para, markFields);
     setValues(s.values);
     setBaseline({ values: s.values, counter: initialCounter });
     setCounter(initialCounter);
@@ -827,7 +835,7 @@ export function CashForm({
     if (!report) return;
     edit();
     if (from) {
-      const s = withAsilpos(initialValues({ ...report, ...from.proposed }, carry, cashOuts), asilpos, "compare", para);
+      const s = withAsilpos(initialValues({ ...report, ...from.proposed }, carry, cashOuts), asilpos, "compare", para, markFields);
       setValues(s.values);
       setBaseline({ values: s.values, counter: from.proposed.countedBy });
       setMarks(s.marks);
@@ -868,7 +876,7 @@ export function CashForm({
   /** AsilPOS'un gün sonunu forma uygular: fotoğrafınkiyle aynı kural (yalnız boş alanlar dolar); bandın satırını yazar */
   function fillFromAsilpos() {
     if (!asilpos) return;
-    const plan = prefillPlan(asilpos.prefill, Object.fromEntries(MARK_FIELDS.map((f) => [f, values[f]])));
+    const plan = prefillPlan(asilpos.prefill, Object.fromEntries(markFields.map((f) => [f, values[f]])));
     if (plan.fill.length) {
       setValues((v) => ({ ...v, ...Object.fromEntries(plan.fill.map((f) => [f.field, f.text])) }));
       setErrors((x) => ({ ...x, ...Object.fromEntries(plan.fill.map((f) => [f.field, undefined])) }));
@@ -1459,8 +1467,8 @@ export function CashForm({
       : asilposSummary(
           {
             fill: new Array<null>(asilposFilled).fill(null),
-            differs: MARK_FIELDS.filter((k) => markOf(k)?.suggest?.from === "asilpos"),
-            missing: MARK_FIELDS.filter((k) => markOf(k)?.warn === ASILPOS_NO_COUNT_TEXT && !values[k].trim()),
+            differs: markFields.filter((k) => markOf(k)?.suggest?.from === "asilpos"),
+            missing: markFields.filter((k) => markOf(k)?.warn === ASILPOS_NO_COUNT_TEXT && !values[k].trim()),
           },
           review ? "staff" : "self",
         );

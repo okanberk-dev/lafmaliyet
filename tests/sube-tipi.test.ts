@@ -31,6 +31,7 @@ import {
   kimlikZorunlu,
   OZELLIK_GRUPLARI,
   OZELLIK_KATALOGU,
+  ozellikBilgisi,
   ozellikGrubu,
   ozellikGruplari,
   ozellikSecimiHatasi,
@@ -151,8 +152,23 @@ test("katalog: kafe bugünkü beş kimlikten ibaret; perakende ev ve yaşam yirm
     assert.equal(o.ad.tr, f.label);
     assert.equal(o.aciklama, f.description);
   }
-  // Var olanlar: kafenin beşi ve müşteri kaydı (kasada); öbürleri sırada
-  assert.deepEqual(OZELLIK_KATALOGU.filter((o) => o.durum === "var").map((o) => o.id), [...KAFE_OZELLIK_IDS, "musteri"]);
+  // Var olanlar: kafenin beşi ve mağaza kasasında çalışanlar (barkod KP-15a, stok KP-16a, mal kabul KP-49, sayım KP-48,
+  // iade KP-17a, M-Pesa işlem koduyla elle, başka POS'tan kart KP-41, müşteri kaydı); öbürleri sırada (K-07)
+  assert.deepEqual(OZELLIK_KATALOGU.filter((o) => o.durum === "var").map((o) => o.id), [
+    ...KAFE_OZELLIK_IDS,
+    "barkod",
+    "stok",
+    "malkabul",
+    "sayim",
+    "iade",
+    "mobilpara",
+    "haricikart",
+    "musteri",
+  ]);
+  // Renk ve ebat ile mağaza kredisi sırada; iade yalnız iadeyi söyler (değişim ve kredi sahibin kararı, S-04)
+  for (const id of ["varyant", "magazakredisi"]) assert.equal(ozellikBilgisi(id)?.durum, "sirada", id);
+  assert.doesNotMatch(`${ozellikBilgisi("iade")?.ad.tr} ${ozellikBilgisi("iade")?.aciklama}`, /değiş/);
+  assert.match(ozellikBilgisi("mobilpara")?.aciklama ?? "", /elle/);
 });
 
 test("yeni şubenin özellikleri: kafede bugünkü gibi yalnız yemek kartı; perakende ev ve yaşamda plan §3.4'ün + sütunu; M-Pesa yalnız Kenya", () => {

@@ -49,6 +49,7 @@ import { BranchHoursSection } from "./hours-section";
 import { BranchIdentityCard } from "./kimlik-card";
 import { BranchFeaturesCard } from "./features-card";
 import { MenuKaynagiCard } from "./menu-kaynagi-card";
+import { MuhasebeBaglantisiCard } from "./muhasebe-baglantisi-card";
 import { PaketServisCard } from "./paket-servis-card";
 import { ParasutLinkCard } from "./parasut-card";
 import { ShiftPresetsCard } from "./shift-presets-card";
@@ -172,7 +173,9 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         {branch.active ? null : <Notice tone="warn" size="sm" title={`${branch.name} kapalı`} text="Ayarları durur; şube yeniden açılınca kullanılır." />}
         <BranchFeaturesCard branchId={branch.id} branchName={branch.name} features={branchFeatures(branch)} heldBy={heldBy} list={featureListFor(branch)} />
         <CashSettingsCard {...cash} emailConfigured={isEmailConfigured()} />
-        {kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : null}
+        {/* Paraşüt kartının açılmadığı şubede (ülkesi TR olmayan) aynı yuvada "bağlı değil, isteğe bağlı" bilgi kartı (KP-51 b).
+            Aynı yuva: Türkiye şubesinin çizimi (React'in kimlikleri dahil) bayt bayt değişmez */}
+        {kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : <MuhasebeBaglantisiCard branch={branch} />}
         {asilposHere && secret ? (
           <AsilposBranchCard
             data={{

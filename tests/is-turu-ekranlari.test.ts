@@ -349,7 +349,8 @@ test("ayarlar: Şube ayarları kartları kafe TR'de PR öncesiyle aynı, yabanc�
   // Sayfa: tipli her kart kartAcik'la sarılı; kafe TR'de koşul doğru olduğundan kartın bugünkü koşulu değişmeden kalır
   const page = read("src/app/panel/subeler/[id]/page.tsx");
   for (const k of kartlar) assert.ok(page.includes(`kartAcik("${k}")`), `kart: ${k}`);
-  assert.ok(page.includes(`{kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : null}`));
+  // Paraşüt kartının yuvası: ülkesi TR olmayan şubede aynı yuvada bilgi kartı (KP-51 b, PN04)
+  assert.ok(page.includes(`{kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : <MuhasebeBaglantisiCard branch={branch} />}`));
   // Banka POS kartı her şubede (yabancı şube de banka POS'unu girer); Türkiye'nin yazarkasa seçenekleri yalnız Türkiye'de
   assert.ok(page.includes(`<TillDeviceCard view={device} asilpos={tillHere} yazarkasa={kartAcik("kasaCihazi")} />`));
   assert.ok(page.includes(`const paketServisHere = tillHere && branch.posSource === "asilpos" && kartAcik("paketServis");`));

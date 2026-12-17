@@ -136,7 +136,7 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
 | `offDevice` | Faz 2: `{ card, cash }`, mali fişi yazarkasada kesilmeyen satış ödemeleri (bahşiş hariç) |
 | `refunds[]` | Faz 2: `amount`, `zField`, `name` (ödeme türünün adı, kişi değil), `channel`, `reason` (200 karakter); günün iptal edilen ödemeleri, en çok 2000 |
 | `iptal[]` | Faz 2: `posName`, `siteMenuId`, `slot`, `qty`, `listValue`, `prepared`, `reason` (200 karakter), `refund`; günün iptal edilen kalemleri (ana ürün ve ek ayrı parça, satırla aynı ad), en çok 2000. Hazırlanmış (`prepared`) iptal zayi tüketimidir (aşağıda "Faz 2 alanları") |
-| `z` (Faz 2) | `listValue` (liste değeri: satılan + ikram + ödenmez, servis dahil, zayi hariç), `ikramTotal`, `odenmezTotal`, `zayiTotal` (türe göre liste değeri), `vat[]` (`{ rate, base, vat }`, günün KDV dökümü), `openedAt`, `closedAt` (ISO), `okcZNo` (yazarkasanın mali Z no'su, metin; yoksa `null`) |
+| `z` (Faz 2) | `listValue` (liste değeri: satılan + ikram + ödenmez, servis dahil, zayi hariç), `ikramTotal`, `odenmezTotal`, `zayiTotal` (türe göre liste değeri), `vat[]` (`{ rate, code?, base, vat }`, günün KDV dökümü; `code` vergi kodlu şubede, gün ayrıntısının etiketinde "KDV C %0"), `openedAt`, `closedAt` (ISO), `okcZNo` (yazarkasanın mali Z no'su, metin; yoksa `null`) |
 | `lines[]` (Faz 2) | `gross` (indirimden önceki liste değeri; Σ(`gross` − `revenue`) = `z.discounts`), `isAddon` (birleşen satırda ek parçası var), `listPrices` (şube fiyatı, 24 Kasım 2026: satılan parçaların dondurulan liste birim fiyatları ve adetleri, en çok 20) |
 | `lines[]`, `ikram[]`, `iptal[]` (POS-KİMLİK, 3 Aralık 2026) | `saleItemId`: panelin satış kalemi kimliği (menü ucunun `items[].id`'si; metin `"184"` ya da sayı `184`; yoksa `null` ya da hiç yazılmaz). Ürün önce bununla ve satırın `slot`'uyla bulunur; kimliği göndermeyen eski kasa ve panelde bulunmayan kimlik (olmayan boy dahil) bugünkü sırayla çözülür. Bozuk gelirse yalnız alan düşer, günlüğe yolu yazılır (`lines.N.saleItemId`, `ikram.N.…`, `iptal.N.…`), gün 400 almaz. **Kimlik gönderen kasanın kuralları:** (1) iki boylu üründe (menü ucunda `productIdL` dolu) `slot`'u (`M` / `L`) site bağı olmasa da yazar; boysuz (`slot: null`) satır yalnız tek boylu kalemde kalemle bulunur, iki boylu kalemde bugünkü sıraya düşer (boy bilinmeden L satışı M'ye yazılmaz). (2) Ek parçası satırına (EXTRA SHOT, SYRUP, ALTERNATİF SÜT; `isAddon`) ana kalemin kimliği yazılmaz; panel `isAddon` satırında kimliği yok sayar. (3) Aynı adla birleşen parçalar farklı kalemlerden geliyorsa birleşen satıra kimlik yazılmaz (`null`); kimlik yalnız tüm parçalar aynı kalemse taşınır |
 | `ikram[]` (Faz 2) | `kind` (`ikram`, `odenmez`, `zayi`), `personKind` (yalnız ödenmezde: `personel`, `musteri`, `patron`; yoksa `null`) |
@@ -630,6 +630,10 @@ Doldurma:
   eşlemesi aşağıda)
   fotoğraf okumasıyla aynı kuralla dolar (`CashPrefill { source: "asilpos" }`, `src/lib/asilpos/prefill.ts`): yalnız
   **boş** alanlar, yanında mavi **AsilPOS'tan**.
+- Mobil paralı şubede (`mobilParaAcik`) "Mobil para (M-Pesa)" alanı da dolar: AsilPOS'un `kind: "mobil"` ödemelerinin
+  toplamı, otomatik raporun kuralıyla (`autoMobileOf`; Diğer'i aşarsa dolmaz, bandın bilgi satırı nedenini söyler). Yalnız
+  toplam gider, ödeme satırları tarayıcıya gitmez. Öbür şubelerde ön doldurmada alan yok
+  ([KASA-RAPORU.md › Mobil para](KASA-RAPORU.md#mobil-para)).
 - Yazılmış alan değişmez (açılış önceki devirden, gün içinde çıkan fişlerden kendiliğinden dolar). AsilPOS'taki
   farklıysa altında "AsilPOS'ta 1.500 ₺" ve **AsilPOS'takini yaz** çıkar.
 - Gün sayılmadan kapandıysa sayılan nakit boş kalır ve turuncudur: "AsilPOS'ta gün sonu sayımı yok: çekmeceyi AsilPOS'ta
@@ -643,7 +647,10 @@ Doldurma:
   kanalları okunmaz. Bilinçli istisna: mağaza kasasının önceki gün iadeleri (`iadeler`, aşağıda): personel kendi yaptığı
   iadelerin kartını görür (sunucu bileşeni: sayı, toplam, iade yolu başına tutar, KDV, belgeler; kasanın kendi Kasa raporu
   metni de bunları kasiyere yazar). Blok tarayıcıya gitmez: forma yalnız nakit iade (`till.iade`) gider (`formAsilposDay`;
-  Kasa raporu formu, geç rapor, Onaylar kartı), raporun eklerine belgesiz özet (`iadeOzetiOf`). Günün zayi & ikram kartı AsilPOS'un ikramını yalnız adı ve adediyle yazar (aşağıda, "İkram"). Özet
+  Kasa raporu formu, geç rapor, Onaylar kartı), raporun eklerine belgesiz özet (`iadeOzetiOf`). İkinci bilinçli istisna:
+  mobil paralı şubede (`mobilParaAcik`) ödemeler ayrıca okunur (`dayPayments`, yalnız tür ve tutar), sunucuda yalnız mobil
+  para toplamına indirgenir ve forma o tek rakam gider (formun "Mobil para (M-Pesa)" alanı, personelin zaten yazdığı
+  rakam); ödeme satırları, adları ve kanalları özete girmez. Öbür şubelerde ödemeler okunmaz. Günün zayi & ikram kartı AsilPOS'un ikramını yalnız adı ve adediyle yazar (aşağıda, "İkram"). Özet
   okunamazsa bant görünmez, form her zamanki gibi elle doldurulur.
 
 #### Gönderilmiş rapor ile AsilPOS (denetim E-09)
@@ -1471,10 +1478,14 @@ kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
   bütçesi (belgeler sondan kısalır, `count` kalır) KALANLAR'da açık.
 - **Saklama:** `pos_day_reports.iadeler` (jsonb, göç 0135; yalnız ekleme) ve sürüm geçmişinin gövdesi. Okuyan yer sütunu
   gövdenin şemasıyla yeniden okur (`iadelerOf`). Günün özetine (`dayHash`) yalnız varken girer.
-- **Ciroya girmez:** satış alanları (`z`, `lines`, `payments`, `vat`), Satışlar'ın satırları, Gelir-gider ve Genel bakış
-  değişmez. Net ciro (`z.zTotal − iadeler.total`) yalnız iade varken ayrı satırdır: Kasa raporu metni, gün ekranı, Satışlar'ın
-  bandı ("Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (ciroya girmez; …). Net ciro (Z − iade): …"). Gelir-gider'in ciroya
-  etkisi KP-17'nin sonraki adımında.
+- **Satışın cirosuna girmez:** satış alanları (`z`, `lines`, `payments`, `vat`), Satışlar'ın satırları ve ay bilgisinin
+  cirosu (AYLIK CİRO, POS cirosu) değişmez. Günün net cirosu (`z.zTotal − iadeler.total`) yalnız iade varken ayrı
+  satırdır: Kasa raporu metni ve gün ekranı. Gelir-gider ve Genel bakış (PN05): AYLIK CİRO ve POS cirosu Z olarak kalır;
+  iadeli ayda "NET CİRO" satırı (AYLIK CİRO − iade), KDV hariç ciro, KDV, kâr ve Vergi'nin satış KDV'si iade düşülmüş,
+  iadenin yapıldığı ayda; yalnız cirosu kasadan gelen şubenin iadesi ("Tümü"de şube şube), ciro elle yazıldıysa
+  düşülmez. Satışlar'ın bandı ("Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (satışların cirosuna girmez; Gelir-gider'de
+  … düşülür). Net ciro (AYLIK CİRO − iade): …") net ciroyu Gelir-gider'in satırından yazar
+  ([PARA-BICIMI.md › Önceki gün iadeleri](PARA-BICIMI.md)).
 - **Nakit:** nakit iade (`iadeler.cash`) çekmeceden çıkmıştır ve gövdenin kasa alanlarının hiçbirinde yoktur (`z.cashIn`
   içermez). Panel onu **Gün içinde çıkan**a katar: ön doldurma (`asilposDayOf` → `till.iade`), formun kendiliğinden
   değeri (Kasadan çıkanlar'da satır varken toplamı + iade, `formOutsAuto`; satır yoksa alan boş kalır ve ön doldurma
@@ -2134,7 +2145,7 @@ kalır. Kasa tarafında şubeyi değiştirmek (başka şubeye taşımak) yeni bi
 tr, kendi oldu. Kenya (KES) şubesi 15 Aralık 2026'dan beri sihirbazla açılır (P9; SUBE.md › Yeni şube: Kenya ve
 para birimi kapısı); kasası kurulumda Kenya profilini (KE, KES) alır. Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş başlığı girilmeden açılamaz; kimlik
 (`sube.kimlik`) şubeyle aynı işlemde yazılır. Panelde ülke (para birimi) kasa kurulu ya da kullanımdayken, para kaydı,
-katalog ya da stok belgesi varken ve siteye bağlı şubede değişmez (SUBE.md › Yeni şube: ülke değişikliği ve para birimi kilidi).
+katalog ya da stok belgesi varken ve siteye bağlı şubede değişmez (SUBE.md › Yeni şube: ülke değişikliği, para birimi ve iş türü kilidi).
 
 **Hangi şubede gider:** profil varsayılan dışındaki şubede ya da profili bir kez değişmiş şubede gönderilir; profili
 hiç değişmemiş varsayılan şubede (ülke `TR`, para birimi `TRY`, iş türü `kafe`, dil `tr`) alan hiç yoktur: Tuzla'nın ve

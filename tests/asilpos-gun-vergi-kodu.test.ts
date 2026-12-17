@@ -1,8 +1,8 @@
 // Gün yükünün vergi kodlu KDV dökümü (KP-6b'nin panel payı; hesap sözleşmesi §6): vergi kodlu şubede kasa `z.vat[]`'ı oran ve
 // kod başına gönderir (`{ rate, code, base, vat }`); aynı orandaki iki kod (Kenya'da sıfır oranlı ve muaf, ikisi de %0) iki
-// ayrı satırdır. Panelin ayrıştırıcısı satırları birleştirmez, ikisini de tutar; `code` bugün saklanmaz (şema bilmediği
-// alanı düşürür; kodu kullanacak işler KP-50 ve P11). Türkiye'nin kasası alanı göndermez: altın gövdenin okunmuş hâli ve
-// gün özeti aynı kalır. Kenya'nın günü P12'den beri kabul kapısından geçer (KES GUN_KABUL_PARA_BIRIMLERI'nde; kabul ve
+// ayrı satırdır. Panelin ayrıştırıcısı satırları birleştirmez, ikisini de tutar; `code` PN04'ten beri saklanır (gün
+// ayrıntısının etiketi onu yazar: tests/gun-ayrinti-vergi-kodu.test.ts). Türkiye'nin kasası alanı göndermez: altın gövdenin
+// okunmuş hâli ve gün özeti aynı kalır. Kenya'nın günü P12'den beri kabul kapısından geçer (KES GUN_KABUL_PARA_BIRIMLERI'nde; kabul ve
 // retler veritabanında: tests/asilpos-gun-para-birimi-db.test.ts); burada yalnız ayrıştırıcı sınanır.
 // Çalıştırma: npx tsx --test tests/asilpos-gun-vergi-kodu.test.ts
 
@@ -60,7 +60,11 @@ test("vergi kodlu döküm: gün reddedilmez, aynı orandaki iki satır ayrı kal
       [0, 500, 0],
     ],
   );
-  assert.ok(!vat.some((v) => "code" in v), "kod bugün saklanmaz (KP-50 ve P11)");
+  assert.deepEqual(
+    vat.map((v) => v.code),
+    ["A", "C", "E"],
+    "kod saklanır (PN04: gün ayrıntısının etiketi)",
+  );
 });
 
 test("vergi kodlu döküm: günün KDV'si dökümden (Σ matrah + vergi = ciro), iki %0 satırının matrahı da sayılır", () => {
@@ -84,7 +88,7 @@ test("kodlu satırın kodu bozuksa da satır okunur (kod yok sayılır); döküm
   assert.ok(q.ok && q.data.z.vat === undefined);
 });
 
-test("P12: kapı açık, Kenya'nın günü kabul listesinde; ayrıştırıcı kodlu satırları saklar (üç satır, kodsuz)", () => {
+test("P12: kapı açık, Kenya'nın günü kabul listesinde; ayrıştırıcı kodlu satırları saklar (üç satır, kodlarıyla)", () => {
   assert.ok((GUN_KABUL_PARA_BIRIMLERI as readonly string[]).includes("KES"));
   const p = parse(kenya());
   assert.ok(p.ok && p.data.currency === "KES");

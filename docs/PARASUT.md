@@ -124,7 +124,8 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
 - **Yalnız Türkiye şubeleri arasında** (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): Paraşüt kartı yalnız
   ülkesi Türkiye olan şubede, "aynı" bağı da iki ucu Türkiye şubesiyse kurulur. Ülkesi Türkiye olmayan şube (Kenya
   mağazası) Tuzla'nın hesabına bağlanamaz, Türkiye şubesi de ona bağlanamaz ("Nairobi şubesinde Paraşüt kullanılmıyor
-  (Türkiye'deki şubelerde)"); seçim listesinde de çıkmaz. Kural gelmeden kurulmuş bağ okunur, silinmez
+  (Türkiye'deki şubelerde)"); seçim listesinde de çıkmaz. O şubenin Şube ayarları'nda Paraşüt kartının yerinde
+  "Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı" bilgi kartı durur (eylemsiz; KP-51 b). Kural gelmeden kurulmuş bağ okunur, silinmez
   ([SUBE.md](SUBE.md#şube-tipine-göre-ekranlar-şube-ayarları-ve-örtük-tuzla-bağı)).
 
 ### Şubenin Paraşüt hesabına bağlanması ve aynı vergi numarası
