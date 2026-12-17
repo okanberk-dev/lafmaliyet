@@ -3,11 +3,11 @@ import "server-only";
 import { asc, eq, sql } from "drizzle-orm";
 import { cache } from "react";
 
-import { cleanListName, foldListName, isListed, listIndex, type NamedItem, type NamedList } from "@/lib/named-list";
-import { findListed, ingredientListNameIssue, type IngredientListKind } from "@/lib/ingredient-lists";
+import { adoptedValue, cleanListName, foldListName, isListed, listIndex, unlistedByName, type NamedItem, type NamedList, type UnlistedValues } from "@/lib/named-list";
+import { findListed, ingredientListNameIssue, NO_COUNT_GROUP, type IngredientListKind } from "@/lib/ingredient-lists";
 
 import { schema as s, type DB } from "./db";
-import { lockListForChange, lockListForWrite, type Tx } from "./named-list";
+import { lockListForChange, lockListForWrite, tryLockListForWrite, type Tx } from "./named-list";
 import { UserError } from "./user-error";
 
 /** Hammadde kategorilerinin ve sayım gruplarının okunması (P6b; src/lib/ingredient-lists.ts) */
@@ -62,11 +62,11 @@ export async function lockIngredientListForChange(tx: Tx, kind: IngredientListKi
  * Listede olmayan ama kayıtlarda duran değerler, sade adıyla: hammaddeler ve (sayım grubunda) stok defterinin dondurulmuş
  * açılış ve mühür satırları
  */
-export async function unlistedRecordValues(tx: Tx, kind: IngredientListKind, list: NamedList): Promise<Map<string, string>> {
+export async function unlistedRecordValues(tx: Tx, kind: IngredientListKind, list: NamedList): Promise<UnlistedValues> {
   const column = ingredientListColumn(kind);
   const values = (await tx.selectDistinct({ v: column }).from(s.ingredients)).map((r) => r.v);
   if (kind === "sayim-grubu") values.push(...(await ledgerGroups(tx)));
-  return new Map(values.flatMap((v) => (v && !isListed(list, v) ? [[foldListName(v), v] as const] : [])));
+  return unlistedByName(values, (v) => isListed(list, v));
 }
 
 /** Stok defterinin dondurulmuş dönemlerinde (açılış ve mühür özeti) duran sayım grupları: geçmiş dönem o değerle gösterilir */
@@ -76,6 +76,26 @@ export async function ledgerGroups(db: Pick<DB, "execute">): Promise<string[]> {
     sql`select l->>'group' as g from ${p}, jsonb_array_elements(case when jsonb_typeof(${column}->'lines') = 'array' then ${column}->'lines' else '[]'::jsonb end) l`;
   const rows = await db.execute<{ g: string | null }>(sql`select distinct g from (${lines(p.openingLayers)} union all ${lines(p.summary)}) x where g is not null`);
   return rows.map((r) => r.g!);
+}
+
+const GROUPS_BUSY_TEXT = "Hammadde listeleri şu an düzenleniyor; biraz sonra yeniden deneyin.";
+const GROUP_DELETED_TEXT = "Dönem okunurken değişti (bu arada bir sayım grubu silindi); yeniden deneyin.";
+
+/**
+ * Stok defterine satır yazan işlemde (açılış dondurma, mühür, yeniden mühür, açılışa ekleme) yazılacak satırların grupları
+ * yerinde mi; değilse nedeni (çağıran yazmaz, sonra yeniden dener). Defter kilidinden ÖNCE çağrılır, sıra "Listeye ekle"yle aynı:
+ * liste, defter. Paylaşımlı liste kilidi işlem bitene dek durur: grup bundan sonra silinemez, silme bu yazımın satırlarını görür.
+ * Kilit beklenmez: liste tam o an düzenleniyorsa defterin toplam bekleme süresine eklenmeden geri dönülür. Listede hiç olmamış eski
+ * değer, hammaddede ya da defterde durdukça kendi adıyla yazılır
+ */
+export async function ledgerGroupsIssue(tx: Tx, lines: Iterable<{ group: string }>): Promise<string | null> {
+  if (!(await tryLockListForWrite(tx, listLock))) return GROUPS_BUSY_TEXT;
+  const list = await read(tx, "sayim-grubu");
+  const unlisted = [...new Set([...lines].map((l) => l.group))].filter((g) => g !== NO_COUNT_GROUP && !isListed(list, g));
+  if (!unlisted.length) return null;
+  const inUse = await tx.selectDistinct({ g: s.ingredients.countGroup }).from(s.ingredients);
+  const known = new Set([...inUse.map((r) => r.g), ...(await ledgerGroups(tx))]);
+  return unlisted.every((g) => known.has(g)) ? null : GROUP_DELETED_TEXT;
 }
 
 const passiveText = (what: string, name: string) => `“${name}” ${what} pasif; başka birini seçin ya da Ayarlar'dan yeniden açın`;
@@ -101,7 +121,7 @@ export async function resolveIngredientCategory(
   const issue = ingredientListNameIssue("kategori", typed);
   if (issue) throw new UserError(issue);
   const name = cleanListName(typed);
-  const key = (await unlistedRecordValues(tx, "kategori", list)).get(foldListName(name)) ?? name;
+  const key = adoptedValue(await unlistedRecordValues(tx, "kategori", list), name) ?? name;
   await tx.insert(s.ingredientCategories).values({ key, name, sortOrder: sql`(select coalesce(max(${s.ingredientCategories.sortOrder}), 0) + 1 from ${s.ingredientCategories})` });
   return { key, added: name };
 }

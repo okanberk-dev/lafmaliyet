@@ -61,7 +61,7 @@ import { FilterSheet, FilterSheetButton, FilterSummaryLine, SHEET_CHIP, SheetSec
 import { filterSummary } from "../urunler/filter-text";
 import { priceText } from "../urunler/price-text";
 
-import { countUnitHint, groupForCategory, historyText, nearMatch, typedCategoryItem, vatForGroup, type GroupVatRates, type IngredientDeps } from "./form-helpers";
+import { categoryField, countUnitHint, groupForCategory, historyText, nearMatch, suggestionCategory, vatForGroup, type GroupVatRates, type IngredientDeps } from "./form-helpers";
 import { scrollToHolds } from "./price-holds";
 import { SupplierPrices } from "./supplier-prices";
 import { ingredientCsv } from "./csv";
@@ -1128,21 +1128,13 @@ function IngredientDialog({
   const allowedCount = countUnitsFor(f.unit);
   const bulk = row?.unit === "gr" ? { unit: "kg", scale: 1000 } : row?.unit === "ml" ? { unit: "L", scale: 1000 } : { unit: row?.unit ?? "", scale: 1 };
 
-  const catNear = nearMatch(f.category, allCats);
-  const typedCategory = f.category.trim();
-  const categoryItem = typedCategoryItem(lists.categories, typedCategory, row?.category);
-  const categoryPassive = categoryItem !== undefined && !categoryItem.active && categoryItem.key !== row?.category;
-  const catNew = typedCategory !== "" && !catNear && !categoryItem && !allCats.includes(typedCategory);
+  const cat = categoryField(lists.categories, f.category, allCats, row?.category);
   const supNear = nearMatch(f.supplier, suppliers);
 
   const duplicate = f.name.trim() ? rows.find((r) => r.id !== row?.id && fold(r.name.trim()) === fold(f.name.trim())) : undefined;
   const errors = {
     name: !f.name.trim() ? "Malzeme adını yazın" : duplicate ? `“${duplicate.name}” zaten var${duplicate.active ? "" : " (pasif)"}` : null,
-    category: !typedCategory
-      ? "Kategori yazın ya da listeden seçin"
-      : categoryPassive
-        ? `“${categoryItem.name}” pasif; başka bir kategori seçin ya da Ayarlar › Hammadde kategorileri'nden açın`
-        : null,
+    category: cat.error,
     price: !water && (price === null || price < 0) ? "Geçerli bir fiyat girin (ör. 1.022 ya da 49,50)" : null,
     size: size === null || size <= 0 ? "Paket içeriği 0'dan büyük olmalı" : null,
     vat: vat === null || vat < 0 || vat > 1 ? "0 ile 100 arasında bir oran girin (ör. 20)" : null,
@@ -1159,8 +1151,8 @@ function IngredientDialog({
   const needsUnitConfirm = row !== null && unitFamilyChanged(row.unit, f.unit);
   const unitConfirmError = needsUnitConfirm && !unitConfirmed ? "Birimi değiştirmeyi onaylayın" : null;
   const invalid = Object.values(errors).some(Boolean) || !!unitConfirmError;
-  // Hatalar ilk "Ekle/Kaydet" denemesinden sonra görünür; aynı ad, pasif kategori ve uyumsuz sayım birimi ise hemen çıkar
-  const show = (k: keyof typeof errors) => ((tried || (k === "name" && duplicate) || (k === "category" && categoryPassive) || k === "countUnit" || k === "active") && errors[k]) || undefined;
+  // Hatalar ilk "Ekle/Kaydet" denemesinden sonra görünür; aynı ad, seçilemeyen kategori ve uyumsuz sayım birimi ise hemen çıkar
+  const show = (k: keyof typeof errors) => ((tried || (k === "name" && duplicate) || (k === "category" && cat.errorNow) || k === "countUnit" || k === "active") && errors[k]) || undefined;
 
   // Birim ya da sayım birimi değişince eski sayımların ne olacağı (kaydetmeden önce söylenir)
   const unitChanged = row !== null && (f.unit !== row.unit || (f.countUnit || null) !== row.countUnit);
@@ -1191,8 +1183,9 @@ function IngredientDialog({
   function setCategory(category: string) {
     const patch: Partial<typeof f> = { category };
     // Yeni malzemede kategori seçilince rafı ve KDV'si önerilir (elle değiştirilmedikçe)
-    if (!row && allCats.includes(category)) {
-      const group = touched.countGroup ? f.countGroup : groupForCategory(rows, typedCategoryItem(lists.categories, category)?.key ?? category, lists.groups);
+    const known = row ? undefined : suggestionCategory(lists.categories, category, allCats);
+    if (known !== undefined) {
+      const group = touched.countGroup ? f.countGroup : groupForCategory(rows, known, lists.groups);
       if (!touched.countGroup) patch.countGroup = group;
       if (!touched.vat) patch.vatRate = formatPercentInput(vatForGroup(group, groupVat));
     }
@@ -1215,8 +1208,8 @@ function IngredientDialog({
       saveIngredient({
         id: row?.id ?? null,
         name: f.name,
-        category: categoryItem?.key ?? typedCategory,
-        categoryNew: !categoryItem,
+        category: cat.category,
+        categoryNew: cat.categoryNew,
         supplier: f.supplier,
         packageDesc: f.packageDesc,
         // Dokunulmamış alan kayıttaki değerle gider (2 haneye yuvarlanmaz, geçmişe sahte kayıt düşmez)
@@ -1312,7 +1305,7 @@ function IngredientDialog({
               htmlFor="i-cat"
               tip="Listeden seçin ya da yeni bir kategori adı yazın; yeni ad kaydedince listeye eklenir."
               error={show("category")}
-              hint={catNear ? <NearHint value={catNear} onUse={() => setCategory(catNear)} /> : catNew ? `Yeni kategori: “${f.category.trim()}” oluşturulur` : undefined}
+              hint={cat.near ? <NearHint value={cat.near} onUse={() => setCategory(cat.near!)} /> : cat.creates ? `Yeni kategori: “${f.category.trim()}” oluşturulur` : undefined}
             >
               <Input
                 id="i-cat"

@@ -25,7 +25,7 @@ import {
   type CountItemSource,
 } from "@/lib/count-item";
 import { dateTR } from "@/lib/format";
-import { canSuggest, countGroupName } from "@/lib/ingredient-lists";
+import { canSuggest, countGroupName, NO_COUNT_GROUP } from "@/lib/ingredient-lists";
 import { listIndex } from "@/lib/named-list";
 import { UserError, zMonth, zOptText, zText } from "@/server/actions/util";
 import { adminLevel } from "@/lib/roles";
@@ -98,6 +98,8 @@ export class CountItemExists extends UserError {
 export interface CreatedCountItem extends CountItemRef {
   /** Sayım grubunun ekrandaki adı (kalem zaten vardıysa onunki) */
   group: string;
+  /** Grubun sayım listesindeki değeri (grupsuz kalemde "DİĞER"): form süzgecini buna geçirir */
+  groupKey: string;
   /** Kalem zaten vardı, daha sonraki bir aydan itibaren listedeydi; artık `from` ayından itibaren de */
   existed: boolean;
   /** Listeye girdiği ay */
@@ -175,7 +177,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     if (later) {
       const sealed = await checkSealed();
       await tx.update(s.ingredients).set({ countFrom: from }).where(eq(s.ingredients.id, later.id));
-      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: countGroupName(lists.groups, later.countGroup), existed: true, from, packagePrice: null, sealedNote: sealed };
+      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: countGroupName(lists.groups, later.countGroup), groupKey: later.countGroup ?? NO_COUNT_GROUP, existed: true, from, packagePrice: null, sealedNote: sealed };
     }
     const dup = findDuplicate(data.name, rows);
     if (dup) {
@@ -204,7 +206,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     // Başlangıç satırı hammaddeye yazılan (KDV hariç) fiyatla
     const start = countItemPriceRow(row.id, values, me.name);
     if (start) await tx.insert(s.ingredientPrices).values(start);
-    return { ...row, group: countGroupName(lists.groups, data.group), existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed };
+    return { ...row, group: countGroupName(lists.groups, data.group), groupKey: data.group, existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed };
   });
   // Aynı ayda aynı adlı ek kalem var mı (yalnız ad: birim farklı yazılmış olabilir). Ek kalemler şube başına: sayım
   // sayfasının şubesinin listesine bakılır, öbür şubenin kalemi bu sayımda iki kez sayılmaz (21 Kasım denetimi #19/#24)

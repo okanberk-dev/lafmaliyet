@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { builtInReason, canDeactivateListItem, INGREDIENT_LIST_KINDS, ingredientListNameIssue, type IngredientListKind } from "@/lib/ingredient-lists";
-import { cleanListName, firstNameOwner, foldListName, isWholeList, listIndex, orderChanged, repeatedName, sameList, type NamedItem } from "@/lib/named-list";
+import { adoptedValue, cleanListName, firstNameOwner, foldListName, isWholeList, listIndex, orderChanged, repeatedName, sameList, type NamedItem } from "@/lib/named-list";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { ingredientListColumn, ingredientListTable, ledgerGroups, lockIngredientListForChange, unlistedRecordValues } from "@/server/ingredient-lists";
@@ -98,7 +98,7 @@ export async function saveIngredientList(kind: IngredientListKind, rows: Ingredi
         if (owner) throw new UserError(text.firstName(r.name, owner.name));
         if (!was) {
           added.push(r.name);
-          return { key: records.get(f) ?? r.name, name: r.name, active: r.active, sortOrder: i + 1 };
+          return { key: adoptedValue(records, r.name) ?? r.name, name: r.name, active: r.active, sortOrder: i + 1 };
         }
         if (was.name !== r.name && foldListName(was.key) !== f && records.has(f)) throw new UserError(text.oldRecords(r.name));
         if (!r.active && was.active && !canDeactivateListItem(k, was.key)) throw new UserError(`“${r.name}” pasife alınamaz. ${builtInReason(k, was.key)}`);

@@ -12,11 +12,11 @@ import { test } from "node:test";
 import type ExcelJS from "exceljs";
 
 import { buildWorkbook } from "../src/app/api/export/workbook";
-import { ingredientListDeleteBlock, ingredientListForm, ingredientListRowOf, ingredientListUsage, type IngredientListItem, type IngredientListRow } from "../src/app/panel/ayarlar/ingredient-list-rows";
+import { ingredientListDeleteBlock, ingredientListForm, ingredientListItems, ingredientListNote, ingredientListRowOf, ingredientListUsage, type IngredientListItem, type IngredientListRow } from "../src/app/panel/ayarlar/ingredient-list-rows";
 import { rowsDirty } from "../src/app/panel/ayarlar/list-rows";
 import { ingredientBreakdowns } from "../src/app/panel/hammaddeler/breakdowns";
 import { ingredientCsv } from "../src/app/panel/hammaddeler/csv";
-import { groupForCategory, typedCategoryItem } from "../src/app/panel/hammaddeler/form-helpers";
+import { categoryField, groupForCategory, suggestionCategory, typedCategoryItem } from "../src/app/panel/hammaddeler/form-helpers";
 import { createModel } from "../src/lib/calc/engine";
 import { PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "../src/lib/constants";
 import { countGroupOptions, groupDefaults } from "../src/lib/count-item";
@@ -37,7 +37,7 @@ import {
   selectableItems,
   sortByList,
 } from "../src/lib/ingredient-lists";
-import { cleanListName, type NamedItem, type NamedList } from "../src/lib/named-list";
+import { adoptedValue, cleanListName, unlistedByName, type NamedItem, type NamedList } from "../src/lib/named-list";
 import { PUREE_CATEGORY, SYRUP_CATEGORY } from "../src/lib/recipe-pump";
 import { baslangicVeriKumesi } from "./fixtures/baslangic";
 import { SEEDED_COUNT_GROUPS, SEEDED_INGREDIENT_CATEGORIES } from "./helpers/hammadde-listeleri";
@@ -98,6 +98,57 @@ test("hammadde formu: yazılanın kategorisi; dokunulmamış alan kaydın değer
   assert.deepEqual([key("Eski raf", "Eski raf"), key("eski RAF ", "Eski raf"), key("Eski raf")], ["Eski raf", "Eski raf", undefined]);
   assert.deepEqual([typedCategoryItem(list, "Toz", "Toz")?.active, typedCategoryItem(list, "Toz", "Süt")?.active], [true, false]);
   assert.equal(key("Baharat", "Süt"), undefined);
+});
+
+test("kategori alanı: kayda değer gider, yalnız tanınmayan ad yeni kategoridir; pasif ve kurala uymayan ad hemen hata verir, \"oluşturulur\" demez", () => {
+  const list = change(SEED_INGREDIENT_CATEGORIES, { Süt: { name: "Süt ürünleri" }, Toz: { active: false } });
+  const names = [...selectableItems(list).map((c) => c.name), "Eski raf"];
+  const field = (value: string, current?: string) => categoryField(list, value, names, current);
+  const plain = { error: null, errorNow: false, near: undefined, creates: false };
+  assert.deepEqual(field("Süt ürünleri "), { ...plain, category: "Süt", categoryNew: false });
+  assert.deepEqual(field("Süt"), { ...plain, category: "Süt", categoryNew: false }, "ilk adı");
+  assert.deepEqual(field("kahve"), { ...plain, category: "Kahve", categoryNew: false, near: "Kahve" });
+  assert.deepEqual(field("Baharat"), { ...plain, category: "Baharat", categoryNew: true, creates: true });
+  assert.deepEqual(field("Eski raf"), { ...plain, category: "Eski raf", categoryNew: true }, "listede olmayan eski değer: sunucu üstlenir");
+  assert.deepEqual(field("Eski raf", "Eski raf"), { ...plain, category: "Eski raf", categoryNew: false });
+  assert.deepEqual(field(" "), { ...plain, category: "", categoryNew: true, error: "Kategori yazın ya da listeden seçin" });
+  // Pasif kategori yeni seçilemez (adının başka yazımıyla da); malzemenin bugünkü kategorisiyse kalır
+  for (const typed of ["Toz", "toz"]) {
+    assert.match(field(typed, "Süt").error ?? "", /“Toz” pasif; başka bir kategori seçin/, typed);
+    assert.deepEqual([field(typed).errorNow, field(typed).categoryNew], [true, false], typed);
+    assert.deepEqual([field(typed, "Toz").error, field(typed, "Toz").category], [null, "Toz"], typed);
+  }
+  // Sunucunun reddedeceği ad
+  for (const typed of ["(Kuru gıda)", "=x", "Çay*"]) {
+    assert.equal(field(typed).error, ingredientListNameIssue("kategori", typed), typed);
+    assert.match(field(typed).error ?? "", /harf ya da rakamla|kullanılamaz/, typed);
+    assert.deepEqual([field(typed).errorNow, field(typed).creates], [true, false], typed);
+    assert.equal(field(typed, typed).error, null, `${typed}: kaydın bugünkü değeri kalır`);
+  }
+});
+
+test("yeni malzemede öneri: başka yazımla ve ilk adıyla yazılan kategoride de grup ve KDV önerilir; pasif ve tanınmayanda değişmez", () => {
+  const list = change(SEED_INGREDIENT_CATEGORIES, { Süt: { name: "Süt ürünleri" }, Toz: { active: false } });
+  const names = [...selectableItems(list).map((c) => c.name), "Eski raf"];
+  const suggest = (value: string) => suggestionCategory(list, value, names);
+  assert.deepEqual(["ambalaj", " AMBALAJ ", "Ambalaj", "Süt", "Süt ürünleri", "Eski raf"].map(suggest), [PACKAGING_CATEGORY, PACKAGING_CATEGORY, PACKAGING_CATEGORY, "Süt", "Süt", "Eski raf"]);
+  assert.deepEqual(["Toz", "toz", "Bah", "", " "].map(suggest), [undefined, undefined, undefined, undefined, undefined]);
+  assert.equal(groupForCategory(ds.ingredients, suggest("ambalaj")!, SEED_COUNT_GROUPS), PACKAGING_COUNT_GROUP);
+});
+
+test("üstlenme: önce birebir yazılan değer, sonra yazım farkıyla; aynı ada düşen birden çok değerde seçim belirli", () => {
+  const listed = (v: string) => v === "Kahve";
+  for (const order of [["meyve", "Meyve", "MEYVE"], ["MEYVE", "Meyve", "meyve"]]) {
+    const values = unlistedByName([...order, null, undefined, "", 5, "Kahve", "Kuru  gıda", "KURU GIDA", "Meyve"], listed);
+    assert.deepEqual([...values.keys()].sort(), ["kuru gida", "meyve"], "boş, metin olmayan ve listedeki değer sayılmaz");
+    assert.deepEqual(["Meyve", "meyve", "MEYVE"].map((n) => adoptedValue(values, n)), ["Meyve", "meyve", "MEYVE"], "birebir");
+    assert.equal(adoptedValue(values, "MeYvE"), "MEYVE", "birebir yoksa sıradaki ilk");
+    assert.equal(adoptedValue(values, "Kuru gıda"), "Kuru  gıda", "boşluk farkı yazım farkından önce");
+    assert.equal(adoptedValue(values, "kuru gıda"), "KURU GIDA");
+    assert.equal(adoptedValue(values, "Baharat"), undefined);
+  }
+  const spaced = unlistedByName(["Kuru gıda", "Kuru  gıda", "KURU GIDA"], listed);
+  assert.deepEqual(["Kuru gıda", "Kuru  gıda", "kuru  gıda"].map((n) => adoptedValue(spaced, n)), ["Kuru gıda", "Kuru  gıda", "KURU GIDA"], "birebir yazılan boşluk farklısından önce");
 });
 
 test("yeni malzemede sayım grubu önerisi: kategorinin en sık grubu; pasif grup önerilmez, eşitlikte Ayarlar'daki sıra", () => {
@@ -171,6 +222,17 @@ test("Hammaddeler: kartların dökümü ve CSV kategoriyi Ayarlar'daki ad ve sı
   assert.deepEqual(ingredientCsv(rows, SEED_INGREDIENT_CATEGORIES), ingredientCsv(rows));
 });
 
+/** Gelir-gider'in tedarikçi satırları: "SÜTAŞ (süt)" */
+const supplierSubs = (x: typeof ds) => new Map(createModel(x).pnlRowDefs(ds.months.map((m) => m.month)).filter((d) => d.sub).map((d) => [d.label, d.sub!]));
+
+test("Gelir-gider'in tedarikçi açıklaması: kategori Ayarlar'daki adıyla; kategorisi belli olmayan malzeme kendi adıyla; düzenlenmemiş liste eskisiyle aynı", () => {
+  const plain = supplierSubs(ds);
+  assert.deepEqual([plain.get("SÜTAŞ"), plain.get("KALDİ"), plain.get("SİBEL AKYOL")], ["süt", "kahve, sos & şurup, toz, püre", "yenilebilir bardak"]);
+  assert.deepEqual(supplierSubs({ ...ds, ingredientCategories: [...SEED_INGREDIENT_CATEGORIES] }), plain);
+  const after = supplierSubs({ ...ds, ingredientCategories: change(SEED_INGREDIENT_CATEGORIES, { Süt: { name: "Laktoz Ürünleri" }, Toz: { name: "İçecek tozu", active: false }, [OTHER_INGREDIENT_CATEGORY]: { name: "Muhtelif" } }) });
+  assert.deepEqual([after.get("SÜTAŞ"), after.get("KALDİ"), after.get("SİBEL AKYOL")], ["laktoz ürünleri", "kahve, sos & şurup, içecek tozu, püre", "yenilebilir bardak"]);
+});
+
 test("çalışma kitabı: kategori ve sayım grubu yeni adla, rakamlar ve satırlar yerinde", async () => {
   const sheets = async (x: typeof ds) => {
     const wb = await buildWorkbook(createModel(x), "2026-10", { investments: [], findings: [], now: new Date("2026-11-05T10:00:00Z") });
@@ -185,6 +247,9 @@ test("çalışma kitabı: kategori ve sayım grubu yeni adla, rakamlar ve satır
   const [before, after] = [await sheets(ds), await sheets(changed)];
   assert.deepEqual([...after.keys()], [...before.keys()]);
   const names = new Map([...SEED_INGREDIENT_CATEGORIES, ...SEED_COUNT_GROUPS].map((c) => [c.name, `Yeni ${c.name}`]));
+  // Tedarikçi satırının açıklaması (Gelir-Gider) da kategoriyi yeni adıyla yazar
+  const [subs, newSubs] = [supplierSubs(ds), supplierSubs(changed)];
+  for (const [label, sub] of subs) if (newSubs.get(label) !== sub) names.set(`${label} (${sub})`, `${label} (${newSubs.get(label)})`);
   const touched = new Map<string, number>();
   for (const [sheet, rows] of before) {
     const next = after.get(sheet)!;
@@ -198,8 +263,8 @@ test("çalışma kitabı: kategori ve sayım grubu yeni adla, rakamlar ve satır
       }),
     );
   }
-  // Hammaddeler (kategori + grup), o ayın sayımı (grup başlıkları), sayım kayıtları (grup sütunu)
-  assert.equal(touched.size, 3, [...touched.keys()].join(", "));
+  // Hammaddeler (kategori + grup), o ayın sayımı (grup başlıkları), sayım kayıtları (grup sütunu), Gelir-Gider (tedarikçiler)
+  assert.equal(touched.size, 4, [...touched.keys()].join(", "));
   assert.equal(touched.get("Hammaddeler"), ds.ingredients.length + ds.ingredients.filter((i) => i.countUnit && i.countGroup).length, "her satırın kategorisi ve grubu");
 });
 
@@ -247,6 +312,57 @@ test("kart: kullanılan, geçmiş dönemde duran ve yerleşik satır silinmez; k
   assert.equal(ingredientListUsage("kategori", item(free, { name: "Kuru baharat", ingredients: 3, places: ["TOZ ÜRÜNLER", "BAR", "DEPO"] })), "3 hammadde · sayımda TOZ ÜRÜNLER, BAR ve 1 grup daha · ilk adı Baharat");
   assert.equal(ingredientListUsage("sayim-grubu", item(free, { ingredients: 1, places: ["Kahve"] })), "1 hammadde · Kahve");
   assert.equal(ingredientListUsage("sayim-grubu", item(free, { inLedger: true })), "geçmiş stok dönemlerinde var");
+});
+
+test("kart: satırın hammadde sayısı ve öbür listedeki yerleri; defterde duran ve pasife alınamayan satır", () => {
+  const used = [
+    { category: "Kahve", group: "BAR", n: 3 },
+    { category: "Kahve", group: "DEPO", n: 5 },
+    { category: "Süt", group: "BAR", n: 4 },
+    { category: "Süt", group: null, n: 2 },
+    { category: "BAR", group: "Kahve", n: 70 },
+  ];
+  const list = (...keys: string[]): NamedItem[] => keys.map((key) => ({ key, name: `${key} adı`, active: key !== "Süt" }));
+  const ledger = new Set(["BAR", "Kahve"]);
+  const view = (items: IngredientListItem[]) => items.map((c) => [c.key, c.name, c.active, c.ingredients, c.places.join(" / "), c.inLedger, c.alwaysActive]);
+  assert.deepEqual(view(ingredientListItems("kategori", list("Süt", "Kahve", OTHER_INGREDIENT_CATEGORY), used, (k) => `raf ${k}`, ledger)), [
+    ["Süt", "Süt adı", false, 6, "raf BAR", false, false],
+    ["Kahve", "Kahve adı", true, 8, "raf DEPO / raf BAR", false, false],
+    [OTHER_INGREDIENT_CATEGORY, "Diğer adı", true, 0, "", false, true],
+  ]);
+  assert.deepEqual(view(ingredientListItems("sayim-grubu", list("BAR", "DEPO", OTHER_COUNT_GROUP), used, (k) => `tür ${k}`, ledger)), [
+    ["BAR", "BAR adı", true, 7, "tür Süt / tür Kahve", true, false],
+    ["DEPO", "DEPO adı", true, 5, "tür Kahve", false, false],
+    [OTHER_COUNT_GROUP, `${OTHER_COUNT_GROUP} adı`, true, 0, "", false, true],
+  ]);
+  for (const kind of INGREDIENT_LIST_KINDS)
+    for (const c of ingredientListItems(kind, kind === "kategori" ? SEED_INGREDIENT_CATEGORIES : SEED_COUNT_GROUPS, [], (k) => k, new Set())) assert.equal(c.reason, builtInReason(kind, c.key), c.key);
+});
+
+test("kartın notu: listede olmayan kategori Hammaddeler'de sonda, grup sayımda malzemesinin sırasında; eklenemeyen yazım malzemenin kartından düzeltilir", () => {
+  const used = (...pairs: [string, string | null][]) => pairs.map(([category, group]) => ({ category, group, n: 1 }));
+  assert.equal(ingredientListNote("kategori", SEED_INGREDIENT_CATEGORIES, used(["Kahve", "ESKİ RAF"], ["Süt", null])), null);
+  assert.equal(ingredientListNote("sayim-grubu", SEED_COUNT_GROUPS, used(["Sarf", "TATLILAR"], ["Süt", null])), null);
+  assert.equal(
+    ingredientListNote("kategori", SEED_INGREDIENT_CATEGORIES, used(["Sarf", "TATLILAR"], ["Eski", null], ["Sarf", null])),
+    "Listede olmayıp hammaddelerde duran eski kategori: Eski, Sarf. Hammaddeler'de bu adla, sonda görünür; aynı adla eklerseniz listeye girer.",
+  );
+  assert.equal(
+    ingredientListNote("sayim-grubu", SEED_COUNT_GROUPS, used(["Sarf", "ESKİ RAF"])),
+    "Listede olmayıp hammaddelerde duran eski grup: ESKİ RAF. Sayımda bu adla, malzemelerinin sırasında görünür; aynı adla eklerseniz listeye girer.",
+  );
+  // Listedeki adın ya da ilk adın başka yazımı ve ad kuralına uymayan değer eklenemez
+  const list = change(SEED_INGREDIENT_CATEGORIES, { Süt: { name: "Laktozlu" } });
+  assert.equal(
+    ingredientListNote("kategori", list, used(["kahve", null], ["SÜT", null], ["=x", null])),
+    "Bu yazımla listeye eklenemeyen eski kategori: =x, kahve, SÜT. Malzemenin kartından listedeki adı seçin.",
+  );
+  const both = ingredientListNote("kategori", list, used(["kahve", null], ["Sarf", null])) ?? "";
+  assert.match(both, /eski kategori: Sarf\..* eklenemeyen eski kategori: kahve\./);
+  // Notun dediği doğru: sayımda eski grup malzemesinin yerinde
+  const first = [...ds.ingredients].filter((i) => i.countUnit).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)[0];
+  const moved = { ...ds, ingredients: ds.ingredients.map((i) => (i.id === first.id ? { ...i, countGroup: "ESKİ RAF" } : i)) };
+  assert.equal(createModel(moved).stockSheet("2026-10").groups[0].name, "ESKİ RAF");
 });
 
 test("kaynak: listeler tablodan; kodda eski sabit listeler yok, hammaddenin kategorisini gösteren sorgu adıyla okur", () => {

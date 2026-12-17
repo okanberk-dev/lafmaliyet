@@ -480,7 +480,9 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   değişti); sayfayı yenileyip yeniden bakın."). Hesaptan sonra kilitten önce sayım kaydedilirse ya da dönemin bir faturasının stok girişi değişirse
   hiçbir şey yazılmaz, "Dönem okunurken değişti …; yeniden deneyin." der. Yeniden mühür şubenin defter kilidini ve dönemde
   transfer yapılan şubenin kilidini de alır (transfer çiftinde iki şube); kilit birkaç saniyede alınamazsa "biraz sonra yeniden
-  deneyin". Her yeniden mühür işlem geçmişine yazılır ("Sürekli stok dönemi yeniden mühürlendi"; kaçıncı mühür, kaç kalem).
+  deneyin". Deftere sayım grubu yazan dört işlem (açılış dondurma, açılışa ekleme, mühür, yeniden mühür) ondan önce hammadde
+  listelerini paylaşımlı kilitler (beklemeden; liste tam o an kaydediliyorsa "biraz sonra") ve grubun silinmediğini denetler
+  ([AYARLAR.md](AYARLAR.md) › 10). Her yeniden mühür işlem geçmişine yazılır ("Sürekli stok dönemi yeniden mühürlendi"; kaçıncı mühür, kaç kalem).
 - **Kayıt:** her yeniden mühür `stock_ledger_reseals`'a bir satır yazar (kaçıncı mühür, değişen kalem sayısı, önceki özet ve
   önceki sonraki açılış, kim). Satır değişmez ve silinmez.
 ### Açılışa eksik kalemleri ekle (yalnız yönetici, 0.94.0)

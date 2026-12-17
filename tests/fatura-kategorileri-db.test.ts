@@ -393,6 +393,23 @@ describe("fatura kategorileri: veritabanında", { skip: !SERVER_URL && "FATURA_K
     ok(await save([...(await form()), { key: null, name: "Kırtasiye", role: "gider", active: true }]));
   });
 
+  test("aynı adın iki yazımı eski faturalarda: eklenen kategori yazılanı üstlenir; birebir yoksa seçim belirli; yalnız gider olur", async () => {
+    const bill = (category: string, i: number) => ({ date: "2026-09-22", supplier: "Sarf Evi", category, amount: 10 + i, payable: 12 + i, unpaid: true });
+    const add = async (name: string, role_: InvoiceCategoryInput["role"] = "gider") => save([...(await form()), { key: null, name, role: role_, active: true }]);
+    for (const order of [["SARF", "Sarf", "SARF"], ["Sarf", "SARF", "Sarf"]]) {
+      await db.insert(s.invoices).values(order.map(bill));
+      const before = await figures();
+      for (const [typed, key] of [["Sarf", "Sarf"], ["SARF", "SARF"], ["sarf", "SARF"]]) {
+        await refused(add(typed, "kafe_disi"), /gider sayılıyor/);
+        const saved = ok(await add(typed)).at(-1)!;
+        assert.deepEqual([saved.key, saved.name, saved.role], [key, typed, "gider"], `${order.join(", ")}: “${typed}”`);
+        assert.equal(await figures(), before);
+        await db.delete(s.invoiceCategories).where(eq(s.invoiceCategories.key, key));
+      }
+      await db.delete(s.invoices).where(eq(s.invoices.supplier, "Sarf Evi"));
+    }
+  });
+
   /**
    * Kategori yazan her işlem ile silme, belirli sırayla: tablo yazmaya karşı kısa süre kilitlenir (okuma serbest), önce
    * başlayan yazımında bekler, öbürü sonra başlar. Hangisi önce başlarsa başlasın listede olmayan kategoriyle kayıt kalmaz

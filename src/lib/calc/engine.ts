@@ -17,8 +17,9 @@ import { paidWithholdingRate } from "../bordro/stopaj";
 import { branchPosRateAt, monthSettingsResolver } from "../month-settings";
 import { money, monthLabel, num, pct, tl } from "../format";
 import { isCountable } from "../ingredient-usage";
-import { NO_COUNT_GROUP } from "../ingredient-lists";
+import { datasetIngredientCategories, NO_COUNT_GROUP, OTHER_INGREDIENT_CATEGORY } from "../ingredient-lists";
 import { categoryName, datasetCategories, isGoodsCategory, isMappableCategory } from "../invoice-categories";
+import { listName } from "../named-list";
 import { ikramTillDays, panelWasteCounts } from "../asilpos/ikram";
 import { salesFroms } from "../pos/tills";
 import { periodKasa } from "../asilpos/kasa";
@@ -3610,7 +3611,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   const companyFirstDataMonth =
     ds.branchView && ds.companyMonths ? ([...(firstDataMonth ? [firstDataMonth] : []), ...ds.companyMonths.map((x) => x.month)].sort()[0] ?? null) : firstDataMonth;
 
-  /** Tedarikçinin sattığı ürünler (Hammaddeler'deki tedarikçi adından): Gelir-gider'deki "SÜTAŞ (süt)" açıklaması */
+  /**
+   * Tedarikçinin sattığı ürünler (Hammaddeler'deki tedarikçi adından): Gelir-gider'deki "SÜTAŞ (süt)" açıklaması.
+   * Kategoriler Ayarlar'daki adlarıyla yazılır; kategorisi belli olmayan malzeme kendi adıyla
+   */
   const firstWord = (x: string) => x.trim().split(/\s+/)[0]?.toLocaleLowerCase("tr-TR") ?? "";
   function supplierProducts(supplier: string): string | undefined {
     const key = firstWord(supplier);
@@ -3620,11 +3624,12 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     for (const i of ds.ingredients) {
       if (!i.active || !i.supplier) continue;
       if (!i.supplier.split("/").some((part) => firstWord(normalizeSupplier(part)) === key)) continue;
-      if (i.category === "Diğer") {
+      if (i.category === OTHER_INGREDIENT_CATEGORY) {
         if (!others.includes(i.name)) others.push(i.name);
       } else if (!cats.includes(i.category)) cats.push(i.category);
     }
-    const parts = [...cats, ...others.slice(0, 2)].map((x) => x.toLocaleLowerCase("tr-TR"));
+    const list = datasetIngredientCategories(ds);
+    const parts = [...cats.map((c) => listName(list, c)), ...others.slice(0, 2)].map((x) => x.toLocaleLowerCase("tr-TR"));
     return parts.length ? parts.slice(0, 4).join(", ") : undefined;
   }
 

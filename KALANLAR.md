@@ -42,7 +42,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | yayında (#528, 0.101.3, 17 Ara 21:37): yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
 | 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | PR #530 (0.102.0, taban #529), iki kez bağımsız incelendi; göç 0141: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
 | 11 | DP5-b | Çalışma kitabı, "Aylık Alımlar": kafe dışı satırın SUMIFS ölçütü satırın etiketine ("Karaoke box (kafe dışı, TOPLAM'a girmez)") bakıyor, Faturalar sayfasında yalnız ad var; dosya yeniden hesaplanınca o satır 0 olur. DP5'ten önce de böyleydi; TOPLAM ve Mal maliyeti etkilenmez. Ölçüt etiketten ayrılır; dosya ve altın karşılığı değişir | sırada |
-| 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan, Ayarlar'da düzenlenir; göçlü | yazıldı (0.104.0; PR #532 bekleniyor, taban #531), bağımsız inceleme bekliyor; göç 0142: `ingredient_categories` ve `count_groups`, malzemedeki değer değişmeyen anahtar; tohum koddaki listelerin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP6 kararları") |
+| 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan, Ayarlar'da düzenlenir; göçlü | PR #532 (0.104.0, taban #531), bir kez bağımsız incelendi: 9 bulgunun 8'i doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0142: `ingredient_categories` ve `count_groups`, malzemedeki değer değişmeyen anahtar; tohum koddaki listelerin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP6 kararları") |
 | 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |
 | 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
 | 11 | DP9 | Köşelerin kalanı; Gelir-gider'in telefondaki ay çubuğu 24 px | sırada |
@@ -133,7 +133,15 @@ tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, ö
 - Hammadde formunda yazılan yeni kategori önceki gibi çalışır ve artık listeye girer; kayıt o zaman özel kilitle başlar.
   Personelin "Listeye ekle"si yeni grup açmaz, yalnız listedekini seçer; yöneticinin eklediği malzemesiz grup orada sonda çıkar.
 - "DİĞER" sayım grubu adı olarak alınamaz: grubu boş kalemlerin başlığıdır, iki ayrı başlık aynı görünürdü.
-- Anahtarla çalışan bağlantılar ve süzgeç adresleri (Hammaddeler'in kategori süzgeci) anahtarı taşır; eski bağlantılar açılır.
+- Anahtarla çalışan bağlantılar ve süzgeç adresleri (Hammaddeler'in kategori süzgeci, Stok sayımı'nın `?grup=` adresi)
+  anahtarı taşır; eski bağlantılar açılır.
+- Deftere sayım grubu yazan dört işlem (açılış dondurma, açılışa ekleme, mühür ve yeniden mühür) defter kilidinden önce liste
+  kilidini alır (sıra: liste, defter), ama **beklemeden**: defter işlemlerinin kilit bekleme payı doludur, dördüncü bekleme işlemin
+  süresini taşırırdı. Liste tam o an kaydediliyorsa işlem "biraz sonra yeniden deneyin" der, zamanlanmış koşu sonra dener.
+  Grubu hesaptan sonra silinen dönem yazılmaz; listede hiç olmamış eski değer, malzemesi ya da defterde kaydı durdukça yazılır.
+- Kayıtlarda aynı adın birkaç yazımı duruyorsa eklenen satır birini üstlenir: önce birebir yazılan, sonra yalnız boşluğu farklı
+  olan, sonra sıralamada ilk gelen. Öbür yazımlar eski değer olarak kalır; kart onların malzeme kartından düzeltileceğini
+  yazar. Fatura kategorilerinde de aynı (ortak yardımcı).
 - Mağaza sayımı ve kör sayım ürün kataloğunun kategorisini kullanır, bu listelere bakmaz; kasaya giden tek yer mal girişi
   listesinin kategori başlığıdır, yeni adla gider (sözleşme aynı).
 - Göç geri alınırken tablolar düşürülmez (docs/DEPLOY.md § 7). Şube sütunu yok: kalıcı silme ve dışa aktarma kurallarına satır

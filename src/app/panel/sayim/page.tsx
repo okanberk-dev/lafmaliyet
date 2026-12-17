@@ -199,6 +199,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   // Grubun ekrandaki adı Ayarlar › Sayım grupları'ndan; sırası malzemelerin sırası (stockSheet)
   const countGroups = datasetCountGroups(model.ds);
   const groups: FormGroup[] = sheet.groups.map((g, gi) => ({
+    key: g.name,
     name: countGroupName(countGroups, g.name),
     rate: vat.groups[gi]?.rate ?? 0,
     mismatches: isAdmin ? (vat.groups[gi]?.mismatches ?? []).map((x) => ({ name: x.ingredient.name, vatRate: x.vatRate })) : [],

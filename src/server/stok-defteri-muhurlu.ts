@@ -26,6 +26,8 @@ import { UserError } from "@/server/user-error";
  *   (mal girişi, düzeltme, transfer, iptal) aynı şubede aynı anda işlenmez. İki şubeyi birden kilitleyen yazım (transfer ve
  *   iptali) şubeleri kimlik sırasıyla kilitler: iki yazım birbirini beklemez (kilitlenme yok). Mühür de şubesini ve dönemde
  *   transfer ettiği şubeleri aynı sırayla kilitler (`lockLedgerBranches`; transfer değerleme farkı, §18 dördüncü ön koşul).
+ *   Hammadde listelerinin kilidi (src/server/ingredient-lists.ts) her zaman defter kilidinden önce alınır: "Listeye ekle" ve
+ *   defterin satırlarını yazan işlemler (`ledgerGroupsIssue`; orada beklenmez).
  * - **Mühürlü:** tarih şubenin mühürlü bir dönemindeyse (saf tanım `sealedPeriodOn`) o güne yazım ve o günün kaydının iptali
  *   reddedilir: mühürlü dönem donmuştur. Denetim yazımla aynı işlemde ve kilidin içinde yeniden yapılır.
  * - **Personelin sayımı:** şubenin mühürlü bir dönemini kapatan ayın sayımını personel değiştiremez (§10.1; yönetici değiştirir,

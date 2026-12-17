@@ -82,5 +82,25 @@ export function repeatedName(names: readonly string[]): string | undefined {
 export const firstNameOwner = <T extends NamedItem>(list: readonly T[], was: T | null, name: string): T | undefined =>
   was?.name === name ? undefined : list.find((c) => c.key !== was?.key && foldListName(c.key) === foldListName(name));
 
+/** Listede olmayan değerler, sade adlarıyla; aynı ada düşen birden çok yazım sıralı (seçim belirli olsun) */
+export type UnlistedValues = ReadonlyMap<string, readonly string[]>;
+export function unlistedByName(values: Iterable<unknown>, isListedValue: (value: string) => boolean): UnlistedValues {
+  const out = new Map<string, string[]>();
+  for (const v of [...new Set(values)].filter((x): x is string => typeof x === "string" && x !== "" && !isListedValue(x)).sort()) {
+    const f = foldListName(v);
+    out.set(f, [...(out.get(f) ?? []), v]);
+  }
+  return out;
+}
+
+/**
+ * Yeni satırın adıyla kayıtlarda duran eski değer (satır onu üstlenir, kayıtlar listeye girer); yoksa undefined. Önce birebir
+ * yazılan ("Meyve" ve "meyve" ikisi de duruyorsa yazılan), yoksa yazım farkıyla ilki
+ */
+export function adoptedValue(values: UnlistedValues, name: string): string | undefined {
+  const same = values.get(foldListName(name));
+  return same?.find((v) => v === name) ?? same?.find((v) => cleanListName(v) === cleanListName(name)) ?? same?.[0];
+}
+
 /** Listenin sırası değişti mi (yeni satırlar sayılmaz) */
 export const orderChanged = (before: NamedList, next: readonly { key: string }[]): boolean => next.filter((r) => isListed(before, r.key)).some((r, i) => r.key !== before[i].key);

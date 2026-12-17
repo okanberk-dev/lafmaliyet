@@ -25,6 +25,12 @@ export async function lockListForWrite(tx: Tx, key: SQL): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock_shared(${key})`);
 }
 
+/** Aynı kilit, beklemeden: liste tam o an değiştiriliyorsa (ya da değiştirmek için bekleyen varsa) false */
+export async function tryLockListForWrite(tx: Tx, key: SQL): Promise<boolean> {
+  const [r] = await tx.execute<{ ok: boolean }>(sql`select pg_try_advisory_xact_lock_shared(${key}) as ok`);
+  return r.ok;
+}
+
 /** Listeyi değiştiren işlemin başında. Sınırsız beklemez: sırada bekleyen özel kilidin arkasına bütün yazımlar dizilir */
 export async function lockListForChange(tx: Tx, key: SQL): Promise<void> {
   await tx.execute(sql.raw(`set local lock_timeout = '${PERIOD_LOCK_TIMEOUT}'`));

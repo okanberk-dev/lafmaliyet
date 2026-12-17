@@ -61,7 +61,7 @@ export function useCountItemForm({
   formId: givenId,
 }: {
   groups: CountGroupOption[];
-  /** Grubun ekrandaki adı */
+  /** Grubun değeri (key) */
   defaultGroup: string | null;
   initialName?: string;
   requireGroup?: boolean;
@@ -70,7 +70,7 @@ export function useCountItemForm({
 }) {
   const ownId = useId();
   const formId = givenId ?? ownId;
-  const first = groups.find((g) => g.name === defaultGroup) ?? (requireGroup ? undefined : groups[0]);
+  const first = groups.find((g) => g.key === defaultGroup) ?? (requireGroup ? undefined : groups[0]);
   const [name, setNameValue] = useState(initialName);
   const [group, setGroup] = useState(first?.key ?? "");
   const [unit, setUnit] = useState<CountUnit>(first?.unit ?? "ADET");
@@ -263,7 +263,7 @@ export function AddCountItemDialog({
   month: string;
   /** Sayım grupları listedeki sırayla, gruptaki kalemlerin çoğunun sayım birimiyle (önerilen birim) */
   groups: CountGroupOption[];
-  /** Kullanıcının baktığı grup (süzgeç ya da ekrandaki grup) */
+  /** Kullanıcının baktığı grubun değeri (süzgeç ya da ekrandaki grup) */
   defaultGroup: string | null;
   /** Arama kutusunda yazılan (bulunamayan) ad */
   initialName?: string;
@@ -275,6 +275,7 @@ export function AddCountItemDialog({
     id: number;
     name: string;
     group: string;
+    groupKey: string;
     existed: boolean;
     priced: boolean;
     extraTwin?: { name: string; qty: number; unit: string } | null;

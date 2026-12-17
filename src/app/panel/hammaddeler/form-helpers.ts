@@ -4,7 +4,7 @@ import { countFactor } from "@/lib/calc/engine";
 import type { Settings } from "@/lib/calc/types";
 import { DEFAULT_SETTINGS, groupVatRate, PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "@/lib/constants";
 import { num } from "@/lib/format";
-import { canSuggest, findListed, OTHER_COUNT_GROUP } from "@/lib/ingredient-lists";
+import { canSuggest, findListed, ingredientListNameIssue, OTHER_COUNT_GROUP } from "@/lib/ingredient-lists";
 import { foldListName, listName, type NamedItem, type NamedList } from "@/lib/named-list";
 
 /** Silmeyi engelleyen geçmiş kayıt sayıları */
@@ -57,6 +57,50 @@ export function typedCategoryItem(categories: NamedList, typed: string, current?
   const own = current !== undefined ? { key: current, name: listName(categories, current), active: true } : undefined;
   if (own && typed === own.name) return own;
   return findListed(categories, typed) ?? (own && foldListName(typed) === foldListName(own.name) ? own : undefined);
+}
+
+/** Kategori alanının durumu: kayda giden değer, hata ve ipuçları */
+export interface CategoryField {
+  /** Kayda giden: tanınan kategorinin değeri, değilse yazılan ad */
+  category: string;
+  /** Yazılan ad yeni kategori olarak gider; sunucu seçilmiş ama az önce silinmiş kategoriyi bundan ayırır */
+  categoryNew: boolean;
+  error: string | null;
+  /** Hata "Ekle"ye basılmadan görünür (pasif kategori, kurala uymayan ad) */
+  errorNow: boolean;
+  /** Başka yazılmış bilinen ad ("Onu kullan") */
+  near: string | undefined;
+  /** "Yeni kategori … oluşturulur" */
+  creates: boolean;
+}
+
+/** `names`: önerilen adlar; `current`: düzenlenen malzemenin kategorisi */
+export function categoryField(categories: NamedList, value: string, names: string[], current?: string): CategoryField {
+  const typed = value.trim();
+  const item = typedCategoryItem(categories, typed, current);
+  const near = nearMatch(value, names);
+  const passive = item && !item.active && item.key !== current ? `“${item.name}” pasif; başka bir kategori seçin ya da Ayarlar › Hammadde kategorileri'nden açın` : null;
+  // Tanınmayan ad yeni kategori olur: sunucudaki ad kuralı burada da söylenir
+  const badName = typed && !item ? ingredientListNameIssue("kategori", typed) : null;
+  return {
+    category: item?.key ?? typed,
+    categoryNew: !item,
+    error: typed ? (passive ?? badName) : "Kategori yazın ya da listeden seçin",
+    errorNow: passive !== null || badName !== null,
+    near,
+    creates: typed !== "" && !item && !near && !badName && !names.includes(typed),
+  };
+}
+
+/**
+ * Yeni malzemede yazılan kategoriye göre sayım grubu ve KDV önerilir: kategorinin kayıttaki değeri. Başka yazım ve ilk ad da
+ * tanınır; pasif ya da henüz tanınmayan adda undefined (öneri değişmez)
+ */
+export function suggestionCategory(categories: NamedList, value: string, names: string[]): string | undefined {
+  const typed = value.trim();
+  const item = typedCategoryItem(categories, typed);
+  if (item) return item.active ? item.key : undefined;
+  return names.includes(typed) ? typed : undefined;
 }
 
 /**

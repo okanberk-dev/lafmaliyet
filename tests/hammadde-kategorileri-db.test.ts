@@ -6,6 +6,9 @@
 //   kaydın döndürdüğü listeye dayanan ikinci kayıt; uzun süren yazımda 5 sn sınırı; ad temizliği.
 // - Hammadde formu ve "Listeye ekle": pasif ve silinmiş değer yeni seçilemez, kaydınki ve listede olmayan eski değer kalır;
 //   formda yazılan kategori listeye girer. Silme ile bu iki yazım sıraya girer (belirli sırayla, tablo kilidiyle).
+// - Kayıtlarda aynı adın iki yazımı duruyorsa eklenen satır yazılanı üstlenir.
+// - Stok defteri (açılış dondurma, açılışa ekleme, mühür, yeniden mühür) ile grup silme: hesaptan sonra silinen grup deftere
+//   yazılmaz, yazım sürerken silme onu bekler ve reddedilir.
 // - Ad değişince kasa, arama, zayi ve mal girişi yeni adı, kayıtlar eski değeri gösterir.
 //
 // HAMMADDE_LISTE_TEST_DATABASE_URL verilmezse atlanır. Bir Postgres sunucusunun adresi (veritabanı oluşturabilen kullanıcı):
@@ -19,7 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -122,6 +125,20 @@ describe("hammadde kategorileri ve sayım grupları: veritabanında", { skip: !S
   };
   const countItem = (name: string, group: string) => count.addCountItem({ month: currentMonthTR(), name, group, countUnit: "ADET", packageSize: 1 });
   const drop = (name: string) => db.delete(s.ingredients).where(eq(s.ingredients.name, name));
+  /** `conn`un veritabanında bu kadar oturum kilit bekliyor ya da `done` bitti (öbür veritabanlarının kilitleri sayılmaz) */
+  const waitingOn = async (conn: postgres.Sql, n: number, done: () => boolean) => {
+    for (let i = 0; i < 200; i++) {
+      const [{ c }] = await conn<{ c: number }[]>`select count(distinct l.pid)::int as c from pg_locks l join pg_stat_activity a using (pid) where not l.granted and a.datname = current_database()`;
+      if (c >= n || done()) return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.fail("kilit beklenmedi");
+  };
+  const track = <T>(p: Promise<T>) => {
+    const t = { p, done: false };
+    void p.finally(() => (t.done = true)).catch(() => {});
+    return t;
+  };
 
   test("göç dolu veritabanında: hammaddeler bayt bayt aynı, listeler tohumdan, eski sorgular çalışır, ikinci koşu bir şey değiştirmez", async () => {
     assert.equal((await db.execute(sql`SELECT coalesce(to_regclass('ingredient_categories'), to_regclass('count_groups')) AS t`))[0].t, null, "göçten önce tablolar yok");
@@ -302,10 +319,36 @@ describe("hammadde kategorileri ve sayım grupları: veritabanında", { skip: !S
     ok(await actions.deleteIngredientListItem(K, key));
   });
 
+  test("aynı adın iki yazımı kayıtlarda: eklenen satır yazılanı üstlenir (Ayarlar, hammadde formu, defterdeki grup); birebir yoksa seçim belirli", async () => {
+    const put = (name: string, category: string, countGroup: string | null = null) => db.insert(s.ingredients).values({ name, category, countGroup, unit: "gr", packagePrice: 1, packageSize: 1, sortOrder: 500 });
+    const names = ["Elma", "Armut", "Ayva"];
+    // Kayıtların okunduğu sıra sonucu değiştirmez: iki ekleme sırası da denenir
+    for (const spellings of [["meyve", "Meyve"], ["Meyve", "meyve"]]) {
+      for (const [i, v] of [...spellings, spellings[0]].entries()) await put(names[i], v, `${v} rafı`);
+      for (const typed of ["Meyve", "meyve"]) {
+        ok(await add(K, typed));
+        assert.deepEqual((await list(K)).at(-1), { key: typed, name: typed, active: true }, `Ayarlar'dan “${typed}”`);
+        await db.delete(s.ingredientCategories).where(eq(s.ingredientCategories.key, typed));
+        ok(await ingredients.saveIngredient(formOf("Kiraz", { category: typed, categoryNew: true })));
+        assert.deepEqual([(await place("Kiraz"))![0], (await row(K, typed))?.name], [typed, typed], `formdan “${typed}”`);
+        await drop("Kiraz");
+        await db.delete(s.ingredientCategories).where(eq(s.ingredientCategories.key, typed));
+        ok(await add(G, `${typed} rafı`));
+        assert.equal((await list(G)).at(-1)?.key, `${typed} rafı`);
+        await db.delete(s.countGroups).where(eq(s.countGroups.key, `${typed} rafı`));
+      }
+      ok(await add(K, "MEYVE"));
+      assert.deepEqual((await list(K)).at(-1), { key: "Meyve", name: "MEYVE", active: true }, "birebir yoksa sıradaki ilk");
+      await db.delete(s.ingredientCategories).where(eq(s.ingredientCategories.key, "Meyve"));
+      for (const n of names) await drop(n);
+    }
+  });
+
   test("\"Listeye ekle\": kalemi olmayan yeni gruba da eklenir, dönen ad Ayarlar'daki; pasif ve silinmiş grup reddedilir; pasif kategori yeni kaleme verilmez", async () => {
     ok(await add(G, "BAR ALTI"));
     ok(await edit(G, set("BAR ALTI", { name: "BAR" })));
-    assert.equal(ok(await countItem("Kürdan", "BAR ALTI")).group, "BAR");
+    const added = ok(await countItem("Kürdan", "BAR ALTI"));
+    assert.deepEqual([added.group, added.groupKey], ["BAR", "BAR ALTI"], "form süzgecini değerle geçirir, adı gösterir");
     assert.deepEqual(await place("Kürdan"), ["Diğer", "BAR ALTI"]);
     // Grubun en sık kategorisi pasifse öneri açık olanlardan
     const [g] = (await place("Kahve malzemesi"))!.slice(1) as string[];
@@ -436,20 +479,7 @@ describe("hammadde kategorileri ve sayım grupları: veritabanında", { skip: !S
       },
       { name: "Listeye ekle", kind: G, prepare: async (group) => () => countItem(`Y ${group}`, group), refusal: /sayım grubu bulunamadı/ },
     ];
-    /** Bu kadar oturum kilit bekliyor ya da `done` bitti */
-    const waiting = async (n: number, done: () => boolean) => {
-      for (let i = 0; i < 200; i++) {
-        const [{ c }] = await other<{ c: number }[]>`select count(distinct pid)::int as c from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`;
-        if (c >= n || done()) return;
-        await new Promise((r) => setTimeout(r, 10));
-      }
-      assert.fail("kilit beklenmedi");
-    };
-    const track = <T>(p: Promise<T>) => {
-      const t = { p, done: false };
-      void p.finally(() => (t.done = true)).catch(() => {});
-      return t;
-    };
+    const waiting = (n: number, done: () => boolean) => waitingOn(other, n, done);
     const kept = async (value: string) => (await db.select().from(s.ingredients)).filter((i) => i.category === value || i.countGroup === value).length;
     try {
       for (const [i, w] of writers.entries()) {
@@ -495,6 +525,122 @@ describe("hammadde kategorileri ve sayım grupları: veritabanında", { skip: !S
     } finally {
       await other.end();
     }
+  });
+
+  test("stok defteri: hesaptan sonra silinen grup açılışa, eke, mühre ve yeniden mühre yazılmaz; yazım sürerken silme bekler ve reddedilir", async () => {
+    const core = await import("../src/server/stok-defteri-muhur");
+    const B = "marina";
+    const P = s.stockLedgerPeriods;
+    const item = async (name: string, countGroup: string) =>
+      (await db.insert(s.ingredients).values({ name, category: "Diğer", countGroup, countUnit: "KG", unit: "gr", packagePrice: 100, packageSize: 1000, sortOrder: 600 }).returning({ id: s.ingredients.id }))[0].id;
+    const counted = (month: string, ingredientId: number, qty: number) =>
+      db.insert(s.stockCounts).values({ month, branchId: B, ingredientId, qty, factor: 1000 }).onConflictDoUpdate({ target: [s.stockCounts.month, s.stockCounts.branchId, s.stockCounts.ingredientId], set: { qty } });
+    const period = async (status: "acik" | "muhurlu") => (await db.select().from(P).where(and(eq(P.branchId, B), eq(P.status, status))))[0];
+    const groupIn = (x: { lines: { ingredientId: number; group: string }[] } | null | undefined, id: number) => x?.lines.find((l) => l.ingredientId === id)?.group;
+    /** Yazan işlem açılmadan hemen önce `between` çalışır (hesap yapıldı, kilit alınmadı) */
+    const raceBefore = (between: () => Promise<unknown>) =>
+      new Proxy(db, {
+        get(target, prop, receiver) {
+          if (prop !== "transaction") return Reflect.get(target, prop, receiver);
+          return async (fn: Parameters<typeof db.transaction>[0]) => (await between(), db.transaction(fn));
+        },
+      });
+    /** Yönetici tek malzemeyi başka gruba taşır ve boşalan grubu siler */
+    const moveAndDelete = async (id: number, key: string) => {
+      await db.update(s.ingredients).set({ countGroup: "TATLILAR" }).where(eq(s.ingredients.id, id));
+      return actions.deleteIngredientListItem(G, key);
+    };
+    const back = async (id: number, key: string) => {
+      ok(await add(G, key));
+      await db.update(s.ingredients).set({ countGroup: key }).where(eq(s.ingredients.id, id));
+    };
+    const GONE = /bu arada bir sayım grubu silindi/;
+    const temporary = (r: { status: string; reason?: string; wait?: string }, re: RegExp, what: string) => {
+      assert.equal(r.status, "bekliyor", `${what}: ${JSON.stringify(r)}`);
+      assert.match(r.reason ?? "", re, what);
+    };
+
+    await db.insert(s.months).values(["2026-09", "2026-10"].map((month) => ({ month, branchId: B }))).onConflictDoNothing();
+    ok(await add(G, "BAR ALTI"));
+    const coffee = await item("Defter kahvesi", "BAR ALTI");
+    await counted("2026-09", coffee, 4);
+    await db.insert(P).values({ branchId: B, openingCountMonth: "2026-09", startsOn: "2026-10-01", status: "acik", createdBy: "test" });
+
+    // Açılış dondurma
+    const frozen = await core.finalizeLedgerOpening(B, { db: raceBefore(async () => void ok(await moveAndDelete(coffee, "BAR ALTI"))) });
+    temporary(frozen, GONE, "dondurma");
+    assert.deepEqual([frozen.status === "bekliyor" && frozen.wait, (await period("acik")).openingLayers], ["gecici", null]);
+    await back(coffee, "BAR ALTI");
+    const other = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    try {
+      // Liste tam o an düzenleniyor: beklemeden döner
+      await other.unsafe("begin; select pg_advisory_xact_lock(hashtext('ingredient-lists'))");
+      const t = performance.now();
+      temporary(await core.finalizeLedgerOpening(B), /şu an düzenleniyor/, "düzenlenen liste");
+      assert.ok(performance.now() - t < 4000, "kilit beklenmez");
+      await other.unsafe("rollback");
+      // Dondurma defter kilidini (ledgerBranchLock) beklerken gelen silme onu bekler, sonra grubu defterde bulur
+      await other.unsafe("begin");
+      await other.unsafe("select pg_advisory_xact_lock(hashtext($1))", [`stok-defteri:${B}`]);
+      const freezing = track(core.finalizeLedgerOpening(B));
+      await waitingOn(other, 1, () => freezing.done);
+      const deleting = track(moveAndDelete(coffee, "BAR ALTI"));
+      await waitingOn(other, 2, () => deleting.done);
+      assert.deepEqual([freezing.done, deleting.done], [false, false], "ikisi de sırada");
+      await other.unsafe("rollback");
+      assert.equal((await freezing.p).status, "donduruldu");
+      await refused(deleting.p, /geçmiş stok dönemlerinde duruyor; silmek yerine pasif yapın/);
+    } finally {
+      await other.unsafe("rollback").catch(() => {});
+      await other.end();
+    }
+    const opening = (await period("acik")).openingLayers!;
+    assert.deepEqual([groupIn(opening, coffee), (await row(G, "BAR ALTI"))?.active], ["BAR ALTI", true], "defterdeki grup listede");
+
+    // Açılışa ekleme
+    ok(await add(G, "EK RAF"));
+    const tea = await item("Defter çayı", "EK RAF");
+    await counted("2026-09", tea, 2);
+    const { id: periodId } = await period("acik");
+    temporary(await core.addToLedgerOpening(B, { by: "test", periodId, db: raceBefore(async () => void ok(await moveAndDelete(tea, "EK RAF"))) }), GONE, "açılışa ekleme");
+    assert.deepEqual((await period("acik")).openingLayers, opening, "açılış değişmedi");
+    await back(tea, "EK RAF");
+    assert.equal((await core.addToLedgerOpening(B, { by: "test", periodId })).status, "eklendi");
+    assert.equal(groupIn((await period("acik")).openingLayers, tea), "EK RAF");
+
+    // Mühür: Ekim'de listeye giren malzemenin grubu
+    ok(await add(G, "MÜHÜR RAFI"));
+    const sugar = await item("Defter şekeri", "MÜHÜR RAFI");
+    for (const i of await db.select().from(s.ingredients)) if (i.countUnit && i.active) await counted("2026-10", i.id, 1);
+    const seal = (conn = db) => core.sealLedgerPeriod(B, { by: "test", manual: true, db: conn });
+    const sealed = await seal(raceBefore(async () => void ok(await moveAndDelete(sugar, "MÜHÜR RAFI"))));
+    temporary(sealed, GONE, "mühür");
+    assert.deepEqual([sealed.status === "bekliyor" && sealed.wait, await period("muhurlu")], ["gecici", undefined]);
+    await back(sugar, "MÜHÜR RAFI");
+    const done = await seal();
+    assert.equal(done.status, "muhurlendi", JSON.stringify(done));
+    assert.equal(groupIn((await period("acik")).openingLayers, sugar), "MÜHÜR RAFI");
+    await refused(moveAndDelete(sugar, "MÜHÜR RAFI"), /geçmiş stok dönemlerinde duruyor/);
+
+    // Yeniden mühür: mühürden sonra sayılan kalem sonraki açılışa girer
+    ok(await add(G, "SON RAF"));
+    const salt = await item("Defter tuzu", "SON RAF");
+    await counted("2026-10", salt, 3);
+    const target = await period("muhurlu");
+    const [summary, next] = [target.summary, (await period("acik")).openingLayers];
+    temporary(await core.resealLedgerPeriod(B, { by: "test", periodId: target.id, db: raceBefore(async () => void ok(await moveAndDelete(salt, "SON RAF"))) }), GONE, "yeniden mühür");
+    assert.deepEqual([(await period("muhurlu")).summary, (await period("acik")).openingLayers], [summary, next], "hiçbir şey yazılmadı");
+    await back(salt, "SON RAF");
+    const resealed = await core.resealLedgerPeriod(B, { by: "test", periodId: target.id });
+    assert.equal(resealed.status, "yeniden_muhurlendi", JSON.stringify(resealed));
+    assert.equal(groupIn((await period("acik")).openingLayers, salt), "SON RAF");
+
+    // Listede hiç olmamış eski değer, malzemesi ya da defterde kaydı durdukça kendi adıyla yazılır
+    const { ledgerGroupsIssue } = await import("../src/server/ingredient-lists");
+    await db.transaction(async (tx) => {
+      assert.equal(await ledgerGroupsIssue(tx, [{ group: "ESKİ GRUP" }, { group: "DEFTERDEKİ GRUP" }, { group: "DİĞER" }, { group: "TATLILAR" }]), null);
+      assert.match((await ledgerGroupsIssue(tx, [{ group: "TATLILAR" }, { group: "HİÇ OLMAYAN" }])) ?? "", GONE);
+    });
   });
 
   test("yetki: yönetici olmayan listeyi yazamaz; eşzamanlı iki kayıttan biri yazar, öbürü bayat sayılır", async () => {

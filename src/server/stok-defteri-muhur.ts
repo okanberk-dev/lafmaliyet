@@ -51,6 +51,7 @@ import { loadSealedTransferIns, loadSealedTransferRows } from "@/server/data/sto
 import { getDb, schema as s, type DB } from "@/server/db";
 import { reportActionError } from "@/server/errors/action";
 import { reportError } from "@/server/errors/store";
+import { ledgerGroupsIssue } from "@/server/ingredient-lists";
 import { countStamp, ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
 import { UserError } from "@/server/user-error";
 
@@ -93,6 +94,9 @@ import { UserError } from "@/server/user-error";
  * (src/server/stok-defteri-muhurlu.ts lockLedgerForCount). Mühür hesaptan önce ve kilidin içinde sayımın damgasına bakar
  * (`countStamp`, kapatan aya kadar): arada kaydedilen sayım varsa yazmaz (`bekliyor`, geçici); kilitten sonra gelen sayım
  * kaydı mührü bekler, sonra dönemi mühürlü bulur (personel reddedilir, yöneticinin düzeltmesi mühre kendiliğinden geçmez).
+ * Sayım grubunun silinmesiyle yarış (docs/AYARLAR.md §10): satırlar grubun değerini saklar. Defter kilidinden önce hammadde
+ * listelerinin paylaşımlı kilidi alınır (beklemeden) ve yazılacak grupların yerinde olduğuna bakılır (ledgerGroupsIssue): hesaptan
+ * sonra silinmiş grup varsa yazılmaz (`bekliyor`, geçici); bundan sonra gelen silme bu satırları görür ve reddedilir.
  * Kesinleşmiş açılış kilidin içinde değeriyle de karşılaştırılır: hesap okunduğundan farklıysa (yeniden mühür sonraki dönemin
  * açılışını değiştirir, dilim 6-3b) yazılmaz. Mühür dolu açılışı yeniden yazmaz (yalnız boşsa yazar; migration 0121'deki
  * tetik kesinleşmiş açılışın izinsiz değişmesini reddeder).
@@ -318,6 +322,8 @@ export async function sealLedgerPeriod(
   try {
     return await db.transaction(async (tx) => {
       await txLimits(tx, lockWaitMs);
+      const groupsIssue = await ledgerGroupsIssue(tx, [...view.opening!.lines, ...seal.summary.lines, ...seal.nextOpening.lines]);
+      if (groupsIssue) return { status: "bekliyor" as const, reason: groupsIssue, wait: "gecici" as const };
       // Şubenin ve transfer ettiği şubelerin kilitleri, kimlik sırasıyla (transfer yazımıyla aynı sıra: kilitlenme yok). Karşı şube
       // aynı anda mühürlenirken birimiz öbürünü bekler ve aşağıdaki yeniden denetimde öbürünün saklı satırlarını görür
       await lockLedgerBranches(tx, [branchId, ...counterAtRead.branches]);
@@ -512,6 +518,8 @@ export async function resealLedgerPeriod(
   try {
     return await db.transaction(async (tx) => {
       await txLimits(tx, opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS);
+      const groupsIssue = await ledgerGroupsIssue(tx, [...plan.summary.lines, ...plan.nextOpening.lines]);
+      if (groupsIssue) return { status: "bekliyor" as const, reason: groupsIssue };
       await lockLedgerBranches(tx, [branchId, ...counterAtRead.branches]);
       const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, target.id)).for("update");
       const [nextRow] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, next.id)).for("update");
@@ -656,6 +664,8 @@ export async function finalizeLedgerOpening(branchId: string, opts: { now?: Date
   try {
     return await db.transaction(async (tx) => {
       await txLimits(tx, opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS);
+      const groupsIssue = await ledgerGroupsIssue(tx, opening.lines);
+      if (groupsIssue) return { status: "bekliyor" as const, reason: groupsIssue, wait: "gecici" as const };
       await tx.execute(ledgerBranchLock(branchId));
       if ((await countStamp(tx, branchId, month)) !== countsAtRead) {
         return { status: "bekliyor" as const, reason: COUNT_CHANGED_TEXT, wait: "gecici" as const };
@@ -762,6 +772,8 @@ export async function addToLedgerOpening(
   try {
     return await db.transaction(async (tx): Promise<OpeningAddResult> => {
       await txLimits(tx, opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS);
+      const groupsIssue = await ledgerGroupsIssue(tx, next.lines);
+      if (groupsIssue) return { status: "bekliyor", reason: groupsIssue };
       await tx.execute(ledgerBranchLock(branchId));
       const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, open.id)).for("update");
       if (!row || row.status !== "acik" || row.branchId !== branchId || !row.openingLayers) return { status: "yok", reason: OPENING_ADD_NOT_OPEN_TEXT };

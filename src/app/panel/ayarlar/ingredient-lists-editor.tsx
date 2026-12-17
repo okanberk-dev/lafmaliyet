@@ -56,12 +56,12 @@ const TEXT = {
 export function IngredientListEditor({
   kind,
   items,
-  unlisted,
+  note,
 }: {
   kind: IngredientListKind;
   items: IngredientListItem[];
-  /** Listede satırı olmayan eski değerler (kendi adlarıyla görünürler) */
-  unlisted: string[];
+  /** Listede satırı olmayan eski değerlerin notu (ingredientListNote) */
+  note: string | null;
 }) {
   const t = TEXT[kind];
   return (
@@ -101,7 +101,7 @@ export function IngredientListEditor({
       deleteBlock={(c) => ingredientListDeleteBlock(kind, c)}
       alwaysActive={(c) => (c.alwaysActive ? `${c.reason}; pasif yapılamaz` : null)}
       confirm={t.confirm}
-      note={unlisted.length ? `Listede olmayıp hammaddelerde duran eski ${t.noun}: ${unlisted.join(", ")}. Ekranlarda bu adla, sonda görünür; aynı adla eklerseniz listeye girer.` : null}
+      note={note}
     />
   );
 }

@@ -524,7 +524,8 @@ sıralama, pasife alma, kullanılmayanı silme. Yalnız yönetici; her değişik
   bağı, eşitleme) kategoriyi kendi işleminde, paylaşımlı kilitle denetler; silme ve kaydetme özel kilidi alır. Eşitleme
   sürerken silinen kategoriyle gelen fatura "Diğer" ile açılır ve kontrol bekler.
 - Silinen kategorinin adı yeniden eklenince eski anahtar üstlenilir: kayıtlarda ya da silinen Paraşüt faturalarının geri
-  alınabilir kopyalarında duran değer başka yazımla ("kirtasiye") eklense de bulunur, "Geri al" çalışır.
+  alınabilir kopyalarında duran değer başka yazımla ("kirtasiye") eklense de bulunur, "Geri al" çalışır. Aynı adın birkaç
+  yazımı duruyorsa önce birebir yazılan, yoksa yalnız boşluğu farklı olan, yoksa sıralamada ilk gelen üstlenilir.
 - Kod: `src/lib/invoice-categories.ts` (saf: rol, ad, seçenekler), `src/server/invoice-categories.ts` (okuma, denetim ve
   kilit), `src/server/invoice-category-where.ts` (sorgu koşulları), `src/server/actions/invoice-categories.ts` (düzenleme).
 

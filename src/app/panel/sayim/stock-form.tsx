@@ -125,6 +125,9 @@ export interface FormLine extends CountLineValue {
 }
 
 export interface FormGroup {
+  /** Hammaddedeki sayım grubu değeri (grupsuzda "DİĞER"): adresteki `grup`, süzgeç ve çipler bununla çalışır */
+  key: string;
+  /** Ekrandaki adı (Ayarlar › Sayım grupları); yalnız gösterilir ve aranır */
   name: string;
   /** Grubun olağan alış KDV'si (Ayarlar › Oranlar: ambalaj %20, gıda %1) */
   rate: number;
@@ -479,12 +482,16 @@ function scrollToListTop(toolbar: HTMLElement | null) {
 }
 
 /** Grup kartının başlığını yapışık çubuğun hemen altına getirir */
-function scrollToGroupCard(name: string, toolbar: HTMLElement | null) {
-  const card = document.querySelector<HTMLElement>(`[data-count-group="${CSS.escape(name)}"]`);
+function scrollToGroupCard(key: string, toolbar: HTMLElement | null) {
+  const card = document.querySelector<HTMLElement>(`[data-count-group="${CSS.escape(key)}"]`);
   if (!card) return;
   const y = card.getBoundingClientRect().top + window.scrollY - stuckBottom(toolbar) - 8;
   window.scrollTo({ top: Math.max(0, y), behavior: scrollBehavior() });
 }
+
+/** Grup süzgecinin seçenekleri ve çipler: grubun değeri ve adı */
+type GroupOption = Pick<FormGroup, "key" | "name">;
+type GroupChip = GroupProgress & GroupOption;
 
 /**
  * Grup çipleri (telefonda sayımın haritası): her grup bir çip, adı ve sayılan / toplam; bitince onay. Dokununca o
@@ -499,9 +506,9 @@ function GroupChips({
   lead,
   className,
 }: {
-  items: GroupProgress[];
+  items: GroupChip[];
   active: string | null;
-  onPick: (name: string) => void;
+  onPick: (key: string) => void;
   rowRef: RefObject<HTMLDivElement | null>;
   /** Şeridin başındaki çip (telefonda "Kalan" süzgeci) */
   lead?: ReactNode;
@@ -525,14 +532,14 @@ function GroupChips({
         {lead}
         {lead && items.length ? <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-line-strong sm:hidden" /> : null}
         {items.map((g) => {
-          const on = g.name === active;
+          const on = g.key === active;
           return (
             <button
-              key={g.name}
+              key={g.key}
               type="button"
-              data-chip={g.name}
+              data-chip={g.key}
               aria-current={on ? "true" : undefined}
-              onClick={() => onPick(g.name)}
+              onClick={() => onPick(g.key)}
               className={cn(
                 "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap ring-1 transition-colors ring-inset pointer-coarse:h-11",
                 on ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:text-ink hover:ring-ink/30",
@@ -1102,7 +1109,7 @@ const CountToolbar = memo(function CountToolbar({
   filter,
   onFilter,
   remaining,
-  groupNames,
+  groupOptions,
   group,
   onGroup,
   chipItems,
@@ -1121,12 +1128,13 @@ const CountToolbar = memo(function CountToolbar({
   filter: Filter;
   onFilter: (f: Filter) => void;
   remaining: number;
-  groupNames: string[];
+  groupOptions: GroupOption[];
+  /** Seçili grubun değeri; boşsa bütün gruplar */
   group: string;
-  onGroup: (name: string) => void;
-  chipItems: GroupProgress[];
+  onGroup: (key: string) => void;
+  chipItems: GroupChip[];
   activeGroup: string | null;
-  onPickGroup: (name: string) => void;
+  onPickGroup: (key: string) => void;
   onClear: () => void;
 }) {
   // Telefonda "Tümü / Sayılmayanlar" yerine şeritteki "Kalan" çipi: gizli seçici hiç kurulmaz (her sayımda kayan
@@ -1169,7 +1177,7 @@ const CountToolbar = memo(function CountToolbar({
             ]}
           />
         )}
-        {groupNames.length > 1 ? (
+        {groupOptions.length > 1 ? (
           <>
             {/* Telefonda grup süzgeci tek ikon: yerel seçim listesi ikonun üstünde, görünmez; süzgeç açıkken koyu */}
             <div
@@ -1182,13 +1190,13 @@ const CountToolbar = memo(function CountToolbar({
               <select
                 value={group}
                 onChange={(e) => onGroup(e.target.value)}
-                aria-label={group ? `Grup süzgeci: ${group}` : "Grup süzgeci"}
+                aria-label={group ? `Grup süzgeci: ${groupOptions.find((g) => g.key === group)?.name ?? group}` : "Grup süzgeci"}
                 className="absolute inset-0 cursor-pointer appearance-none rounded-xl text-base opacity-0"
               >
                 <option value="">Tüm gruplar</option>
-                {groupNames.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
+                {groupOptions.map((g) => (
+                  <option key={g.key} value={g.key}>
+                    {g.name}
                   </option>
                 ))}
               </select>
@@ -1197,9 +1205,9 @@ const CountToolbar = memo(function CountToolbar({
               <ListFilter size={15} className="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-ink-quiet" aria-hidden="true" />
               <Select value={group} onChange={(e) => onGroup(e.target.value)} aria-label="Grup" className={cn("pl-8 sm:w-48", group && "font-medium ring-ink/40")}>
                 <option value="">Tüm gruplar</option>
-                {groupNames.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
+                {groupOptions.map((g) => (
+                  <option key={g.key} value={g.key}>
+                    {g.name}
                   </option>
                 ))}
               </Select>
@@ -1333,7 +1341,7 @@ export function StockCountForm({
   const [groupParam, setGroup] = useQueryState<string>("grup", "");
   const [q, setQ] = useQueryText("ara");
   const filter: Filter = filterParam === "empty" ? "empty" : "all";
-  const group = groups.some((g) => g.name === groupParam) ? groupParam : "";
+  const group = groups.some((g) => g.key === groupParam) ? groupParam : "";
   /** "Sayılmayanlar" seçildiği andaki boş kalemler: yazmaya başlayınca satır listeden kaybolmasın */
   const [emptyIds, setEmptyIds] = useState<Set<number>>(() => new Set(countable.filter((l) => l.qty === null).map((l) => l.id)));
   /** Yeni eklenen ek satırın ad kutusuna odaklanmak için */
@@ -1378,7 +1386,9 @@ export function StockCountForm({
   const countedKey = useMemo(() => countedLineIds(countable, deferred.values, deferred.prefilled).join(","), [countable, deferred]);
   const progress = useMemo(() => formProgress(groups, new Set(countedKey ? countedKey.split(",").map(Number) : [])), [groups, countedKey]);
   const { counted, remaining, share, complete } = progress;
-  const progressByName = useMemo(() => new Map(progress.groups.map((p) => [p.name, p])), [progress]);
+  /** Grupların ilerlemesi, grupların sırasıyla (formProgress) */
+  const groupChips = useMemo(() => progress.groups.map((p, i): GroupChip => ({ ...p, key: groups[i].key })), [progress, groups]);
+  const progressByKey = useMemo(() => new Map(groupChips.map((p) => [p.key, p])), [groupChips]);
   const deferredExtras = useMemo(
     () => deferred.extras.map((e) => ({ name: e.name, unit: e.unit, qty: parseNumberTR(e.qty), unitPrice: parseNumberTR(e.unitPrice) })),
     [deferred],
@@ -1388,7 +1398,7 @@ export function StockCountForm({
     () => (isAdmin ? liveTotals(groups, (l) => formQty(byId.get(l.id)!, deferred.values[l.id]), deferredExtras, extrasVatRate) : NO_TOTALS),
     [isAdmin, groups, byId, deferred, deferredExtras, extrasVatRate],
   );
-  const groupLive = useMemo(() => new Map(live.groups.map((g) => [g.name, g])), [live]);
+  const groupLive = useMemo(() => new Map(live.groups.map((g, i) => [groups[i].key, g])), [live, groups]);
   // Stok değerinin faturalardan (FIFO katmanları) gelen kısmı, formdaki miktarlarla; kalan ay sonu fiyatıyla (başlangıçtan
   // önceki sayımdan taşınan açılış da)
   const fifo = valuation?.fifo ?? false;
@@ -1551,6 +1561,7 @@ export function StockCountForm({
     id: number;
     name: string;
     group: string;
+    groupKey: string;
     existed: boolean;
     priced: boolean;
     extraTwin?: { name: string; qty: number; unit: string } | null;
@@ -1567,7 +1578,7 @@ export function StockCountForm({
       });
     pendingFocus.current = item.id;
     // Yeni kalem süzgeçte gizli kalmasın: grup süzgeci başka gruptaysa onun grubuna geçilir, arama uymuyorsa silinir
-    if (group && group !== item.group) setGroup(item.group);
+    if (group && group !== item.groupKey) setGroup(item.groupKey);
     if (q.trim() && !matches(`${item.name} ${item.group}`, q)) setQ("");
     if (filter === "empty") setEmptyIds((x) => new Set([...x, item.id]));
     // Kalem zaten vardı (daha sonraki bir aydan itibaren listedeydi): fiyatı varsa da yoksa da Hammaddeler'deki gibi kalır
@@ -1601,7 +1612,7 @@ export function StockCountForm({
   const visibleGroups = useMemo(
     () =>
       groups
-        .filter((g) => !group || g.name === group)
+        .filter((g) => !group || g.key === group)
         .map((g) => ({
           ...g,
           visible: g.lines.filter((l) => (filter === "all" || emptyIds.has(l.id)) && matches(`${l.name} ${l.packageDesc ?? ""} ${g.name}`, q)),
@@ -1612,17 +1623,17 @@ export function StockCountForm({
   const shownCount = visibleGroups.reduce((a, g) => a + g.visible.length, 0);
   /** Klavyede "Bitti" tuşu çıksın diye listedeki son yazılabilir kutu */
   const lastInputId = visibleGroups.flatMap((g) => g.visible.filter((l) => !l.archived)).at(-1)?.id ?? null;
-  const groupNames = useMemo(() => groups.map((g) => g.name), [groups]);
+  const groupOptions = useMemo(() => groups.map(({ key, name }): GroupOption => ({ key, name })), [groups]);
 
   // ---------------------------------------------------------------- Telefonda sayım: grup çipleri, sıradaki boş kalem
   const toolbarRef = useRef<HTMLDivElement>(null);
   const chipRowRef = useRef<HTMLDivElement>(null);
-  const visibleKey = visibleGroups.map((g) => g.name).join("|");
+  const visibleKey = visibleGroups.map((g) => g.key).join("\n");
   // Grup süzgeci açıkken bütün gruplar (dokununca o gruba geçilir), değilse ekrandaki gruplar (dokununca kaydırılır)
   const chipItems = useMemo(() => {
-    const visibleNames = new Set(visibleKey.split("|"));
-    return group ? progress.groups : progress.groups.filter((p) => visibleNames.has(p.name));
-  }, [group, progress, visibleKey]);
+    const visible = new Set(visibleKey.split("\n"));
+    return group ? groupChips : groupChips.filter((p) => visible.has(p.key));
+  }, [group, groupChips, visibleKey]);
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
   /** Süzgeç başka gruba geçirilince yeni liste çizildikten sonra başına kaydırılacak grup */
   const pendingJump = useRef<string | null>(null);
@@ -1674,12 +1685,12 @@ export function StockCountForm({
   }, [group]);
 
   const pickGroup = useCallback(
-    (name: string) => {
-      if (group && group !== name) {
-        pendingJump.current = name;
-        return setGroup(name);
+    (key: string) => {
+      if (group && group !== key) {
+        pendingJump.current = key;
+        return setGroup(key);
       }
-      scrollToGroupCard(name, toolbarRef.current);
+      scrollToGroupCard(key, toolbarRef.current);
     },
     [group, setGroup],
   );
@@ -1978,7 +1989,7 @@ export function StockCountForm({
           filter={filter}
           onFilter={changeFilter}
           remaining={remaining}
-          groupNames={groupNames}
+          groupOptions={groupOptions}
           group={group}
           onGroup={setGroup}
           chipItems={chipItems}
@@ -1991,13 +2002,13 @@ export function StockCountForm({
       {visibleGroups.map((g) => {
         // Kart başlığı grup çipleriyle ve üst sayaçla aynı sayıyı gösterir (progress: "Geçen aydan doldur"la gelen,
         // dokunulmamış satır sayılmış sayılmaz)
-        const gp = progressByName.get(g.name);
+        const gp = progressByKey.get(g.key);
         const groupCounted = gp?.counted ?? 0;
         const groupTotal = gp?.total ?? 0;
         const groupDone = gp?.done ?? false;
-        const gt = groupLive.get(g.name);
+        const gt = groupLive.get(g.key);
         return (
-          <Card key={g.name} className="break-inside-avoid" data-count-group={g.name}>
+          <Card key={g.key} className="break-inside-avoid" data-count-group={g.key}>
             <CardHeader
               title={g.name}
               meta={

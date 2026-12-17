@@ -16,7 +16,7 @@ import {
   type InvoiceCategory,
   type InvoiceCategoryRole,
 } from "@/lib/invoice-categories";
-import { firstNameOwner, isWholeList, orderChanged, repeatedName, sameList } from "@/lib/named-list";
+import { adoptedValue, firstNameOwner, isWholeList, orderChanged, repeatedName, sameList, unlistedByName, type UnlistedValues } from "@/lib/named-list";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { lockInvoiceCategoriesForChange } from "@/server/invoice-categories";
@@ -62,14 +62,13 @@ export type InvoiceCategorySeen = z.input<typeof seenSchema>;
  * Paraşüt kuralları; gider sayılıyorlar), `copies` yalnız silinen Paraşüt faturalarının geri alınabilir kopyalarında duranlar
  * (hiçbir toplama girmiyorlar)
  */
-async function unlistedValues(tx: Tx, listed: ReadonlyMap<string, unknown>): Promise<{ records: Map<string, string>; copies: Map<string, string> }> {
+async function unlistedValues(tx: Tx, listed: ReadonlyMap<string, unknown>): Promise<{ records: UnlistedValues; copies: UnlistedValues }> {
   const invoices = await tx.selectDistinct({ v: s.invoices.category }).from(s.invoices);
   const links = await tx.selectDistinct({ v: s.expenseCategories.invoiceCategory }).from(s.expenseCategories);
   const rules = await tx.selectDistinct({ v: s.parasutCategoryRules.category }).from(s.parasutCategoryRules);
   const [state] = await tx.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, DELETED_BILLS_KEY)).limit(1);
   const deleted = Array.isArray(state?.value) ? (state.value as { row?: { category?: unknown } | null }[]).map((e) => ({ v: e?.row?.category })) : [];
-  const byName = (rows: { v: unknown }[]) =>
-    new Map(rows.flatMap(({ v }) => (typeof v === "string" && v && !listed.has(v) ? [[foldCategoryName(v), v] as const] : [])));
+  const byName = (rows: { v: unknown }[]) => unlistedByName(rows.map((r) => r.v), (v) => listed.has(v));
   return { records: byName([...invoices, ...links, ...rules]), copies: byName(deleted) };
 }
 
@@ -115,10 +114,10 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: 
         if (!r.role) throw new UserError("Kategorinin gelir-giderdeki yerini seçin");
         // Bu adla kayıtlı eski değer varsa yeni kategori onu üstlenir; o kayıtlar bugüne kadar gider sayıldı, yeri değişmesin.
         // Yalnız silinmiş faturanın kopyasındaysa yer serbest: hiçbir toplamda değil, "geri al" yeniden çalışsın diye üstlenilir
-        const old = records.get(f);
+        const old = adoptedValue(records, r.name);
         if (old !== undefined && r.role !== "gider") throw new UserError(`“${r.name}” adıyla kayıtlı eski faturalar gider sayılıyor; yerini “${INVOICE_CATEGORY_ROLE_LABEL.gider}” seçin`);
         added.push(`${r.name} (${INVOICE_CATEGORY_ROLE_LABEL[r.role]})`);
-        return { key: old ?? copies.get(f) ?? r.name, name: r.name, role: r.role, active: r.active, sortOrder: i + 1 };
+        return { key: old ?? adoptedValue(copies, r.name) ?? r.name, name: r.name, role: r.role, active: r.active, sortOrder: i + 1 };
       });
       if (orderChanged(before, next)) changes.push("sıra değişti");
       if (!changes.length && !added.length) return { list: before, log: null };
