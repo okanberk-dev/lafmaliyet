@@ -350,7 +350,7 @@ async function InvoicesContent() {
               const m = months[idx];
               const rows = summary.filter((r) => r.byMonth[idx]);
               return (
-                <details key={m} open={n === 0} className="group rounded-2xl bg-surface ring-1 ring-line">
+                <details key={m} open={n === 0} className="group rounded-card bg-surface ring-1 ring-line">
                   <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-medium text-ink">{monthLabel(m)}</span>

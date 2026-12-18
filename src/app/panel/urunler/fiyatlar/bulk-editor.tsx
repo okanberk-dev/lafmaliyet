@@ -451,7 +451,7 @@ export function BulkEditor({
         {branchField}
         <Segmented stretch label="Kural" value={kind} onChange={setKind} options={KINDS} />
         {kind === "suggested" ? (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-sm leading-6 text-ink-soft">
+          <p className="rounded-card bg-surface px-4 py-3 text-sm leading-6 text-ink-soft">
             Fiyatı önerilen fiyatın altında kalan ürünleri önerilen fiyata çeker (hedef maliyet oranı %{num(target * 100)}, 5 ₺&apos;ye yukarı). Hiçbir fiyat düşmez.
           </p>
         ) : (
@@ -563,7 +563,7 @@ export function BulkEditor({
         />
       ) : !listed.length ? (
         <CardContent>
-          <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-soft" role="status">
+          <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-soft" role="status">
             {!rule
               ? "Bir değişiklik yazın: ör. %10 ya da 5 ₺. Önizleme burada görünür."
               : rule.kind === "suggested"
@@ -796,7 +796,7 @@ function NewPrice({ p, onOverride, className }: { p: PreviewRow; onOverride: (ro
         title="Fiyatı elle yazın"
         aria-label={`${p.name} ${p.size} yeni fiyat ${money(p.newPrice)}; elle yazmak için dokunun`}
         className={cn(
-          "-my-1 inline-flex min-h-8 cursor-pointer items-center rounded-lg px-1.5 font-semibold text-ink tabular underline decoration-ink/25 decoration-dotted underline-offset-4 hover:bg-surface disabled:cursor-default disabled:no-underline pointer-coarse:min-h-11",
+          "-my-1 inline-flex min-h-8 cursor-pointer items-center rounded-full px-1.5 font-semibold text-ink tabular underline decoration-ink/25 decoration-dotted underline-offset-4 hover:bg-surface disabled:cursor-default disabled:no-underline pointer-coarse:min-h-11",
           p.excluded && "text-ink-mute line-through decoration-solid",
           className,
         )}
@@ -1080,7 +1080,7 @@ function ResultCard({
           />
         ) : null}
         {outcome.skipped.length ? (
-          <div className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-soft">
+          <div className="rounded-card bg-surface px-4 py-3 text-sm text-ink-soft">
             <p className="font-medium text-ink">Dokunulmayan {num(outcome.skipped.length)} ürün:</p>
             <ul className="mt-1 space-y-0.5">
               {outcome.skipped.map((s) => (

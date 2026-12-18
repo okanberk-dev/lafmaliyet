@@ -150,7 +150,7 @@ export function RequestDialog({
               {chosen.length === invoices.length ? "Hiçbirini seçme" : "Hepsini seç"}
             </button>
           </legend>
-          <ul className="max-h-64 divide-y divide-line overflow-y-auto overscroll-contain rounded-2xl bg-surface ring-1 ring-line-strong">
+          <ul className="max-h-64 divide-y divide-line overflow-y-auto overscroll-contain rounded-card bg-surface ring-1 ring-line-strong">
             {invoices.map((i) => {
               const due = dueOf(i, termDays);
               return (
@@ -194,7 +194,7 @@ export function RequestDialog({
               title="Bu tedarikçinin iade faturası var"
               text="Ödenmedi duranlar seçili gelir; ötekiler daha önce düşülmediyse seçin: tutardan ve metinden düşülür."
             />
-            <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line-strong">
+            <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line-strong">
               {credits.map((i) => (
                 <li key={i.id}>
                   <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2">
@@ -214,7 +214,7 @@ export function RequestDialog({
         {purchases.length ? (
           <fieldset>
             <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Faturasız alımlar ({num(purchases.length)})</legend>
-            <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line-strong">
+            <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line-strong">
               {purchases.map((p) => (
                 <li key={p.id}>
                   <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2">
@@ -244,7 +244,7 @@ export function RequestDialog({
         ) : null}
 
         {accountCredit > 0.005 ? (
-          <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-surface px-3.5 py-2 ring-1 ring-line-strong">
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-card bg-surface px-3.5 py-2 ring-1 ring-line-strong">
             <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} className="size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5" />
             <span className="min-w-0 flex-1 text-sm text-ink">Hesaptaki ödeme</span>
             <span className="shrink-0 text-sm font-medium text-good tabular">−{money(accountCredit)}</span>
@@ -304,7 +304,7 @@ export function RequestDialog({
               </Badge>
             ) : null}
           </p>
-          <pre className="max-h-56 overflow-y-auto overscroll-contain rounded-2xl bg-panel p-3.5 font-sans text-[13px] leading-5 whitespace-pre-wrap text-ink">{text}</pre>
+          <pre className="max-h-56 overflow-y-auto overscroll-contain rounded-card bg-panel p-3.5 font-sans text-[13px] leading-5 whitespace-pre-wrap text-ink">{text}</pre>
           <div className="mt-2.5 flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => copy("metin", text, "Ödeme talebi kopyalandı")} disabled={!payable} className="text-ink max-sm:min-h-11 max-sm:flex-1">
               {copied === "metin" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />} Metni kopyala
@@ -356,7 +356,7 @@ function CopyField({
       onClick={onCopy}
       disabled={!value || !copyValue}
       className={cn(
-        "group flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-2xl bg-surface px-3.5 py-2 text-left ring-1 ring-line-strong transition-shadow ring-inset hover:ring-ink/30 disabled:cursor-default disabled:opacity-60",
+        "group flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-card bg-surface px-3.5 py-2 text-left ring-1 ring-line-strong transition-shadow ring-inset hover:ring-ink/30 disabled:cursor-default disabled:opacity-60",
         className,
       )}
       title={value ? `${label}: kopyala` : undefined}

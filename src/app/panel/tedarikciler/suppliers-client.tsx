@@ -413,7 +413,7 @@ export function SuppliersClient({
                   <Avatar name={r.name} className="mt-0.5" />
                   <Link
                     href={supplierHref(r.slug)}
-                    className="min-w-0 flex-1 rounded-xl outline-none before:absolute before:inset-0 before:content-[''] focus-visible:before:ring-2 focus-visible:before:ring-ink/30 focus-visible:before:ring-inset"
+                    className="min-w-0 flex-1 outline-none before:absolute before:inset-0 before:content-[''] focus-visible:before:ring-2 focus-visible:before:ring-ink/30 focus-visible:before:ring-inset"
                   >
                     <span className="block text-[15px] leading-5 font-medium break-words text-ink">{r.name}</span>
                     {r.legalName ? <span className="mt-0.5 block text-[13px] break-words text-ink-mute">{r.legalName}</span> : null}

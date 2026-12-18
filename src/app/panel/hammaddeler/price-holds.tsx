@@ -210,7 +210,7 @@ export function PriceHolds({ pending, recent }: { pending: HoldView[]; recent: R
       />
       <CardContent className="space-y-3">
         {items.length ? (
-          <ul className="divide-y divide-ink/[0.06] rounded-2xl bg-surface px-3" aria-label="Onay bekleyen fiyatlar">
+          <ul className="divide-y divide-ink/[0.06] rounded-card bg-surface px-3" aria-label="Onay bekleyen fiyatlar">
             {items.map((x) => (
               <HoldItem
                 key={x.id}
@@ -224,7 +224,7 @@ export function PriceHolds({ pending, recent }: { pending: HoldView[]; recent: R
             ))}
           </ul>
         ) : (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute">Onay bekleyen fiyat yok.</p>
+          <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute">Onay bekleyen fiyat yok.</p>
         )}
 
         {recent.length ? (
@@ -239,7 +239,7 @@ export function PriceHolds({ pending, recent }: { pending: HoldView[]; recent: R
               Son kararlar ({num(recent.length)})
             </button>
             {showRecent ? (
-              <ul className="mt-2 divide-y divide-ink/[0.06] rounded-2xl bg-surface px-3 text-xs text-ink-mute">
+              <ul className="mt-2 divide-y divide-ink/[0.06] rounded-card bg-surface px-3 text-xs text-ink-mute">
                 {recent.map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                     <span className="min-w-0 text-pretty">

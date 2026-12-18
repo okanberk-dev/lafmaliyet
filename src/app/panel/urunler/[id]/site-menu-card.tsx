@@ -168,7 +168,7 @@ export function SiteMenuCard({
 
         {link ? (
           <>
-            <div className="divide-y divide-line rounded-2xl bg-surface px-4 ring-1 ring-line">
+            <div className="divide-y divide-line rounded-card bg-surface px-4 ring-1 ring-line">
               <KeyValue
                 className="py-2.5"
                 label="Sitedeki adı"
@@ -212,7 +212,7 @@ export function SiteMenuCard({
           <>
             <p className="text-[13px] leading-5 text-ink-mute">Bu ürün sitede bir kaleme bağlı değil: fiyatı ve menü durumu yalnız panelde.</p>
             {site.suggestion ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
                 <p className="min-w-0 text-[13px] leading-5 text-ink-soft">
                   <span className="font-medium text-ink">Öneri:</span> {site.suggestion.siteName} · {site.suggestion.slot === "M" ? "M ya da tek" : "L"} fiyatı{" "}
                   <span className="tabular">{money(site.suggestion.sitePriceMinor)}</span>{" "}
@@ -232,7 +232,7 @@ export function SiteMenuCard({
             {open?.option.kind === "available" && open.karma ? (
               <p className="text-xs leading-5 text-ink-mute">{karmaLinkBlockedText(open.karma)}</p>
             ) : open?.option.kind === "available" ? (
-              <div className="space-y-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+              <div className="space-y-2 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
                 <p className="text-[13px] leading-5 text-ink-soft">{openExistingHint(open.option.face ?? open.option.homeName)}</p>
                 <Button size="sm" onClick={() => setOpenDialog(true)} disabled={busy || dirty}>
                   <Globe size={15} aria-hidden="true" /> Sitede aç ve bağla

@@ -152,7 +152,7 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
         ) : info.bound ? (
           <Notice tone="neutral" size="sm" title="Şubeler burada değişmez" text={BOUND_BRANCHES_TEXT} />
         ) : null}
-        <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+        <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
           {info.branches.map((b) => {
             const planned = b.rows.filter((r) => Date.parse(r.effectiveFrom) > nowMs);
             const canPrice = !info.bound && b.member;

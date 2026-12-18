@@ -143,7 +143,7 @@ export function SiteNewProductDialog({
       }
     >
       <form id={formId} onSubmit={submit} className="space-y-4 pb-3" noValidate>
-        <div className="flex items-start gap-2.5 rounded-2xl bg-surface px-3.5 py-2.5 text-[13px] leading-5 ring-1 ring-line">
+        <div className="flex items-start gap-2.5 rounded-card bg-surface px-3.5 py-2.5 text-[13px] leading-5 ring-1 ring-line">
           <Globe size={16} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
           <span className="min-w-0">
             <span className="font-medium text-ink">{item.name}</span>
@@ -186,7 +186,7 @@ export function SiteNewProductDialog({
 
         <fieldset className="space-y-2">
           <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{single ? "Boy" : "Açılacak boylar"}</legend>
-          <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+          <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
             {rows.map((r, i) => (
               <li key={r.slot} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2">
                 {single ? (

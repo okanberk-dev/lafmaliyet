@@ -405,7 +405,7 @@ export function SupplierCardDialog({
       {step(
         "banka",
         <>
-          <fieldset className="grid gap-x-3 gap-y-4 rounded-2xl bg-panel p-4 sm:grid-cols-2">
+          <fieldset className="grid gap-x-3 gap-y-4 rounded-card bg-panel p-4 sm:grid-cols-2">
             <legend className="sr-only">Banka</legend>
             <Field
               label="IBAN"

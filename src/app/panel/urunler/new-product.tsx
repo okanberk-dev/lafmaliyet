@@ -556,7 +556,7 @@ export function NewProductDialog({
               />
             ) : null}
             {siteMode && siteCategories ? (
-              <fieldset className="space-y-4 rounded-2xl bg-surface p-4 ring-1 ring-line" disabled={busy}>
+              <fieldset className="space-y-4 rounded-card bg-surface p-4 ring-1 ring-line" disabled={busy}>
                 <legend className="sr-only">Sitedeki bilgiler</legend>
                 <Field
                   label="Sitedeki ad"

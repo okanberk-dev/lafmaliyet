@@ -1484,7 +1484,7 @@ function IgnoreRuleRow({ rule }: { rule: { reason: NotIngredientReason | null; n
       toast.success(next ? `Kalemleri hep hammadde değil · ${REASON_LABEL[next as NotIngredientReason]}` : "Kural kapandı: kalemleri yeniden bekleyenlere düşer");
     });
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
       <span className="min-w-0 flex-1 basis-60">
         <span className="block text-sm font-medium text-ink">Paraşüt kalemleri: hep hammadde değil</span>
         <span className="block text-xs leading-5 text-ink-mute">
@@ -1661,7 +1661,7 @@ function CariPanel({
       <CardContent className="grid gap-x-6 gap-y-3 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <div className="space-y-3">
           {card.iban ? (
-            <div className="rounded-2xl bg-surface p-3.5 ring-1 ring-line">
+            <div className="rounded-card bg-surface p-3.5 ring-1 ring-line">
               <p className="text-xs text-ink-mute">IBAN{card.bankName ? ` · ${card.bankName}` : ""}</p>
               <div className="mt-1 flex items-center gap-2">
                 <p className="min-w-0 flex-1 font-mono text-sm leading-6 tracking-wide break-words text-ink">{formatIban(card.iban)}</p>

@@ -1112,7 +1112,7 @@ export function InvoicesClient({
                       type="button"
                       onClick={() => (picking ? toggle(i.id) : setEditing(i))}
                       aria-pressed={picking ? isSel : undefined}
-                      className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl text-left outline-none before:absolute before:inset-0 before:content-[''] focus-visible:before:ring-2 focus-visible:before:ring-ink/30 focus-visible:before:ring-inset"
+                      className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left outline-none before:absolute before:inset-0 before:content-[''] focus-visible:before:ring-2 focus-visible:before:ring-ink/30 focus-visible:before:ring-inset"
                     >
                       {picking ? null : <Avatar name={base} className="mt-0.5" />}
                       <span className="min-w-0 flex-1">
@@ -1788,7 +1788,7 @@ function DeleteSummary({ invoice, ignoredCount, cari }: { invoice: InvoiceRow; i
         : ""}
       {counted > 0.005 ? ` Bu faturaya ${tl(counted, 2)} ödeme sayılmış; silinirse para tedarikçinin hesabına geçer${cari?.card ? ` (${cari.card})` : ""}.` : ""}
       {debts ? ` Bağlı ${debts} faturasız alım yeniden açılır.` : ""}
-      <span className="mt-3 flex items-center gap-3 rounded-2xl bg-panel p-3">
+      <span className="mt-3 flex items-center gap-3 rounded-card bg-panel p-3">
         <Avatar name={splitSupplier(invoice.supplier).base} />
         <span className="min-w-0">
           <span className="block font-medium break-words text-ink">{invoice.supplier}</span>

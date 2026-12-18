@@ -28,7 +28,7 @@ export const amountText = (v: number | null | undefined) => (v === null || v ===
 export function PastConfirm({ effects, checked, onChange, className }: { effects: readonly MonthEffect[]; checked: boolean; onChange: (v: boolean) => void; className?: string }) {
   if (!effects.length) return null;
   return (
-    <div className={cn("space-y-2 rounded-2xl bg-warn-soft px-3.5 py-3 text-[13px] leading-5 text-warn", className)} role="alert">
+    <div className={cn("space-y-2 rounded-card bg-warn-soft px-3.5 py-3 text-[13px] leading-5 text-warn", className)} role="alert">
       <p className="flex items-start gap-2 font-medium">
         <CalendarClock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>{effects.map(pastMonthText).join(" · ")}</span>

@@ -125,7 +125,7 @@ interface Entry {
 type Loaded = { url: string; attempt: number; doc: LoadedDocument; objectUrl: string | null };
 
 /** Önizleme alanının boyu: masaüstünde PDF okunacak kadar yüksek, telefonda içeriğe göre */
-const PREVIEW_BOX = "rounded-2xl bg-panel ring-1 ring-line sm:h-[min(62vh,40rem)]";
+const PREVIEW_BOX = "rounded-card bg-panel ring-1 ring-line sm:h-[min(62vh,40rem)]";
 
 /**
  * Faturanın belgesi (telefonda alttan açılan sayfa). PDF masaüstünde sayfanın içinde, telefonda büyük "PDF'i aç"
@@ -385,7 +385,7 @@ export function DocumentSheet({
               <h3 id="belge-dosyalar" className="mb-1.5 text-[13px] font-medium text-ink-soft">
                 Dosyalar <span className="text-ink-mute tabular">{entries.length}</span>
               </h3>
-              <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+              <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
                 {entries.map((e) => {
                   const on = e.key === current?.key;
                   return (

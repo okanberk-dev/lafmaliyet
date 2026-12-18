@@ -66,10 +66,10 @@ const D_ALLOW: readonly [string, string][] = [
   ["src/app/panel/urunler/page.tsx", "rounded-full bg-warn-soft px-1.5 py-0.5"], // 250 "Kasa N" rozeti
   ["src/app/panel/faturalar/cash-out-invoices.tsx", "bg-bad-soft/60 px-4 py-2"], // 24 liste başlığı
   ["src/app/panel/faturalar/cash-out-invoices.tsx", "rounded-lg bg-bad-soft text-bad"], // 25 ikon karosu
-  ["src/app/panel/tedarikciler/cari-payment-dialog.tsx", "flex cursor-pointer items-start gap-2 rounded-2xl bg-warn-soft"], // 219 onay kutulu blok
-  ["src/app/panel/tedarikciler/[cari]/debt-dialog.tsx", "mt-2 flex cursor-pointer items-start gap-2 rounded-2xl bg-warn-soft"], // 202 onay kutulu blok
-  ["src/app/panel/tedarikciler/cari-ui.tsx", "space-y-2 rounded-2xl bg-warn-soft px-3.5 py-3"], // 222 PastConfirm
-  ["src/app/panel/siparisler/orders-board.tsx", "rounded-xl bg-warn-soft px-3 py-2 text-[14px]"], // 86 müşterinin notu
+  ["src/app/panel/tedarikciler/cari-payment-dialog.tsx", "flex cursor-pointer items-start gap-2 rounded-card bg-warn-soft"], // 219 onay kutulu blok
+  ["src/app/panel/tedarikciler/[cari]/debt-dialog.tsx", "mt-2 flex cursor-pointer items-start gap-2 rounded-card bg-warn-soft"], // 202 onay kutulu blok
+  ["src/app/panel/tedarikciler/cari-ui.tsx", "space-y-2 rounded-card bg-warn-soft px-3.5 py-3"], // 222 PastConfirm
+  ["src/app/panel/siparisler/orders-board.tsx", "rounded-card bg-warn-soft px-3 py-2 text-[14px]"], // 86 müşterinin notu
   ["src/app/panel/hatirlaticilar/payment-ui.tsx", "rounded-full bg-info-soft px-1.5 py-px"], // 69 "Sıradaki dönem" hapı
   ["src/components/panel/error-view.tsx", "rounded-2xl bg-bad-soft text-bad"], // 274 hata ikon karosu
 ];
@@ -83,7 +83,7 @@ const D_EXPR_ALLOW: readonly [string, string][] = [
   ["src/app/panel/gelir-gider/month-view.tsx", "relative inline-flex h-10 min-w-24 shrink-0 items-center justify-end"], // elle girilen hücre
   ["src/app/panel/gelir-gider/pnl-grid.tsx", "relative flex h-8 w-full cursor-text items-center justify-end rounded-lg"], // elle girilen hücre
   ["src/app/panel/hatirlaticilar/reminders-client.tsx", "flex min-h-[6.5rem] cursor-pointer flex-col justify-between"], // süzgeç kartı (gecikmiş)
-  ["src/app/panel/siparisler/orders-board.tsx", "flex min-w-0 flex-col gap-2.5 rounded-2xl bg-surface p-3.5"], // yeni masa siparişinin kartı
+  ["src/app/panel/siparisler/orders-board.tsx", "flex min-w-0 flex-col gap-2.5 rounded-card bg-surface p-3.5"], // yeni masa siparişinin kartı
   ["src/app/panel/kasa/okc-card.tsx", "flex w-full cursor-pointer items-center gap-2 rounded-card px-3 py-2.5"], // "Ayrıntılar" açma düğmesi
   ["src/app/panel/kasa/fold.tsx", "flex w-full cursor-pointer items-center gap-2 rounded-card px-3 py-2.5"], // Z'nin katlı alanlarının açma düğmesi (Ayrıntılar'la aynı)
   ["src/app/panel/satislar/sales-client.tsx", "flex items-start gap-2 py-2 pr-1.5 pl-3"], // şüpheli önizleme satırı
@@ -504,7 +504,7 @@ const ROLE_ALLOW: readonly [string, string][] = [
   ["src/app/panel/hammaddeler/price-holds.tsx", "flex items-center gap-1.5 text-info"], // 59 okunuyor durumu
   ["src/app/panel/kontrol/[id]/run-form.tsx", 'aria-live="polite" className="mb-1.5'], // 126 ilerleme sayacı
   ["src/app/panel/parasut/parasut-client.tsx", "rounded-2xl bg-surface px-3.5 py-2.5 text-sm"], // 161 okuma ilerlemesi
-  ["src/app/panel/urunler/fiyatlar/bulk-editor.tsx", "rounded-2xl bg-surface px-4 py-3 text-sm text-ink-soft"], // 248 boş önizleme
+  ["src/app/panel/urunler/fiyatlar/bulk-editor.tsx", "rounded-card bg-surface px-4 py-3 text-sm text-ink-soft"], // 248 boş önizleme
 ];
 
 test("her uyarı yeni bileşende: Ek A'nın N ve E dosyaları Notice'i içe aktarır, rolü elle yazmaz", () => {

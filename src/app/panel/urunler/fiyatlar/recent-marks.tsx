@@ -60,7 +60,7 @@ export function RecentPosMarks({ marks, now }: { marks: RecentPosMark[]; now: st
             groups.map((g) => {
               const expanded = openGroups.has(g.key);
               return (
-                <section key={g.key} className="rounded-2xl bg-surface">
+                <section key={g.key} className="rounded-card bg-surface">
                   <button
                     type="button"
                     className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm"

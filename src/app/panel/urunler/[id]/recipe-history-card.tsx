@@ -42,7 +42,7 @@ export function RecipeHistoryCard({ rows }: { rows: RecipeHistoryRow[] }) {
       <CardHeader icon={<ScrollText />} title="Reçete geçmişi" />
       <CardContent>
         {rows.length ? (
-          <ul className="divide-y divide-line-strong/70 rounded-2xl bg-surface px-4">
+          <ul className="divide-y divide-line-strong/70 rounded-card bg-surface px-4">
             {rows.map((r) => {
               const expanded = open === r.id;
               const src = SOURCE[r.source];
@@ -71,7 +71,7 @@ export function RecipeHistoryCard({ rows }: { rows: RecipeHistoryRow[] }) {
             })}
           </ul>
         ) : (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute">Reçete değişikliği kaydı yok. Bundan sonraki değişiklikler burada görünür.</p>
+          <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute">Reçete değişikliği kaydı yok. Bundan sonraki değişiklikler burada görünür.</p>
         )}
       </CardContent>
     </Card>

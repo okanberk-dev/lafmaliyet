@@ -286,7 +286,7 @@ function IngredientName({ r, category, onOpen, compact }: { r: IngredientRow; /*
       data-card-link={compact ? "" : undefined}
       className={cn(
         "group/name flex min-w-0 cursor-pointer gap-3 text-left",
-        compact ? "items-start after:absolute after:inset-0 after:rounded-xl" : "items-center",
+        compact ? "items-start after:absolute after:inset-0" : "items-center",
       )}
       onClick={onOpen}
     >
@@ -1477,10 +1477,10 @@ function IngredientDialog({
           />
 
           {/* Nadiren değişenler: sayım rafı, fiyat kaynağı, aktiflik */}
-          <div className="rounded-2xl ring-1 ring-line">
+          <div className="rounded-card ring-1 ring-line">
             <button
               type="button"
-              className="flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="flex w-full items-center justify-between gap-3 rounded-card px-3.5 py-2.5 text-left text-sm outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-accent/50"
               aria-expanded={advanced}
               aria-controls={`${formId}-adv`}
               onClick={() => setAdvanced((a) => !a)}

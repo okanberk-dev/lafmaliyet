@@ -236,12 +236,12 @@ export function LinkDialog({
       <div className="space-y-4 pb-2">
         <fieldset>
           <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Faturasız alımlar</legend>
-          {main.length ? <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">{main.map(debtRow)}</ul> : <p className="text-[13px] text-ink-mute">Bağsız alım yok.</p>}
+          {main.length ? <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">{main.map(debtRow)}</ul> : <p className="text-[13px] text-ink-mute">Bağsız alım yok.</p>}
           {other.length ? (
             showOther ? (
               <>
                 <p className="mt-3 mb-1.5 text-[13px] font-medium text-ink-soft">Diğer: eski borç (devir)</p>
-                <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">{other.map(debtRow)}</ul>
+                <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">{other.map(debtRow)}</ul>
               </>
             ) : (
               <button type="button" onClick={() => setShowOther(true)} className="mt-2 min-h-9 cursor-pointer text-[13px] font-medium text-info underline-offset-2 hover:underline pointer-coarse:min-h-11">
@@ -252,7 +252,7 @@ export function LinkDialog({
         </fieldset>
         <fieldset>
           <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Fatura</legend>
-          <div role="radiogroup" aria-label="Fatura" className="max-h-72 divide-y divide-line overflow-y-auto overscroll-contain rounded-2xl bg-surface ring-1 ring-line-strong">
+          <div role="radiogroup" aria-label="Fatura" className="max-h-72 divide-y divide-line overflow-y-auto overscroll-contain rounded-card bg-surface ring-1 ring-line-strong">
             {suggested.length ? <p className="bg-panel/60 px-3.5 py-1.5 text-xs font-medium text-ink-mute">Önerilenler</p> : null}
             {suggested.map(invoiceRow)}
             {rest.length ? <p className="bg-panel/60 px-3.5 py-1.5 text-xs font-medium text-ink-mute">Bu tedarikçinin diğer faturaları</p> : null}
@@ -282,7 +282,7 @@ export function LinkDialog({
             </div>
             {found ? (
               found.length ? (
-                <div role="radiogroup" aria-label="Başka faturalar" className="max-h-60 divide-y divide-line overflow-y-auto overscroll-contain rounded-2xl bg-surface ring-1 ring-line-strong">
+                <div role="radiogroup" aria-label="Başka faturalar" className="max-h-60 divide-y divide-line overflow-y-auto overscroll-contain rounded-card bg-surface ring-1 ring-line-strong">
                   {found.map(invoiceRow)}
                 </div>
               ) : (

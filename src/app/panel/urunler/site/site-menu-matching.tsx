@@ -658,7 +658,7 @@ function StatusCard({
       <CardContent className="space-y-3 text-sm">
         {configured ? (
           <>
-            <div className="divide-y divide-line rounded-2xl bg-surface px-4 ring-1 ring-line">
+            <div className="divide-y divide-line rounded-card bg-surface px-4 ring-1 ring-line">
               <KeyValue className="py-2.5" label="Son eşitleme" value={state.lastOkAt ? dateTimeTR(state.lastOkAt) : "—"} />
               <KeyValue className="py-2.5" label="Sitenin son pingi" value={state.lastPingAt ? dateTimeTR(state.lastPingAt) : "—"} />
               <KeyValue className="py-2.5" label="Sitedeki kalem" value={state.itemCount !== null ? num(state.itemCount) : itemCount ? num(itemCount) : "—"} />

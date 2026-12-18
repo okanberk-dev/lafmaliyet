@@ -1015,7 +1015,7 @@ const StockTotalCard = memo(function StockTotalCard({
             : "Sayılan miktar × ay sonu fiyatı (KDV hariç)."
         } Gelir-giderde bu ayın "sonraki aya devreden mal"ı olur; orada elle tutar girildiyse o geçer.`}
       >
-        <div className="divide-y divide-line rounded-xl bg-surface px-3">
+        <div className="divide-y divide-line rounded-card bg-surface px-3">
           {valuation ? (
             <KeyValue
               label={
@@ -1182,7 +1182,7 @@ const CountToolbar = memo(function CountToolbar({
             {/* Telefonda grup süzgeci tek ikon: yerel seçim listesi ikonun üstünde, görünmez; süzgeç açıkken koyu */}
             <div
               className={cn(
-                "relative flex size-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:hidden",
+                "relative flex size-11 shrink-0 items-center justify-center rounded-full ring-1 ring-inset sm:hidden",
                 group ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-mute ring-line-strong",
               )}
             >
@@ -1191,7 +1191,7 @@ const CountToolbar = memo(function CountToolbar({
                 value={group}
                 onChange={(e) => onGroup(e.target.value)}
                 aria-label={group ? `Grup süzgeci: ${groupOptions.find((g) => g.key === group)?.name ?? group}` : "Grup süzgeci"}
-                className="absolute inset-0 cursor-pointer appearance-none rounded-xl text-base opacity-0"
+                className="absolute inset-0 cursor-pointer appearance-none rounded-full text-base opacity-0"
               >
                 <option value="">Tüm gruplar</option>
                 {groupOptions.map((g) => (
@@ -2208,7 +2208,7 @@ export function StockCountForm({
                   const onEnter = (ev: KeyboardEvent<HTMLInputElement>) => focusNext(ev, "data-extra-input", last ? addExtra : undefined);
                   const unpriced = isAdmin && (parseNumberTR(e.qty) ?? 0) > 0 && !((parseNumberTR(e.unitPrice) ?? 0) > 0);
                   return (
-                    <li key={i} className={cn("grid grid-cols-12 items-center gap-2 rounded-2xl max-sm:bg-surface/60 max-sm:p-2", extraGrid)}>
+                    <li key={i} className={cn("grid grid-cols-12 items-center gap-2 rounded-card max-sm:bg-surface/60 max-sm:p-2", extraGrid)}>
                       {locked ? (
                         <p className="col-span-10 flex min-h-10 items-center gap-1.5 px-1 text-sm font-medium text-ink sm:col-span-1">
                           <span className="min-w-0 break-words">{e.name}</span>
@@ -2382,7 +2382,7 @@ export function StockCountForm({
           <div
             role="region"
             aria-label="Sayım ilerlemesi ve kaydetme"
-            className="pointer-events-auto flex w-full max-w-2xl items-center gap-2 rounded-2xl bg-surface py-2 pr-2 pl-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong"
+            className="pointer-events-auto flex w-full max-w-2xl items-center gap-2 rounded-card bg-surface py-2 pr-2 pl-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong"
           >
             <div className="min-w-0 flex-1">
               <p className="flex items-baseline gap-1 text-sm font-semibold text-ink tabular">
@@ -2408,7 +2408,7 @@ export function StockCountForm({
                 onClick={goNextEmpty}
                 aria-label="Sıradaki sayılmamış kaleme git"
                 title="Sıradaki sayılmamış kaleme git"
-                className="flex h-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl bg-surface px-2 text-ink-soft ring-1 ring-line ring-inset transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+                className="flex h-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full bg-surface px-2 text-ink-soft ring-1 ring-line ring-inset transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
               >
                 <ArrowDown size={16} aria-hidden="true" />
                 <span className="text-[11px] leading-none font-medium">Sıradaki</span>
