@@ -60,6 +60,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | ek | HS1b | Silinenler'den kalıcı silme: önizleme, engeller (fatura, kasadan ödenen cari, şubeler arası transfer, başka şubenin ayar ya da şablon bağı, müdür hesabı, sürekli stok defteri), tek işlemde; kapsam testle kilitli | yayında (#523 #528 ile girdi, 0.100.0) |
 | ek | HS2 | Asıl yöneticinin parola kurtarma kodları, konsolda parola değiştirme, e-posta gönderiminin durumu ve açma adımları, e-posta kilidinin nedeni; sıfırlamanın uçtan uca testi | yayında (#524 #528 ile girdi, 0.101.0, göç 0140) |
 | ek | Kör sayım testi | `tests/magaza-sayim-onay-db.test.ts` ara sıra düşüyordu: rastgele olay kimliğinde kasanın sayısına denk gelen rakam sızıntı sanılıyordu; kimlikler artık sıradan üretilir | yayında (#529 #535 ile girdi; yalnız test) |
+| ek | Fiş ayı | Asistanın kasadan çıkan kartı geçen ayın fişinde giderin ayını kasanın gününden yazıyordu (DP13 kararlarının "Ayrı küçük iş"i) | PR #537 (0.105.4, göçsüz; taban #536), bir kez bağımsız incelendi: önemli bulgu yok, 4 küçük bulgunun 3'ü düzeltildi (sürüm notunun alıntısı, giderin günü tek yerde hesaplanır, aynı ayda başka gün ve kasanın gününden sonraki fiş testte); geçmiş ay cümlesi harcama kartınınkinden bilerek ayrı (kasa satırı bu ayda kalır, ay adı ayırır): kart giderin gününü yazımın kuralıyla (`expenseDateFor`) hesaplar; "Giderin günü" satırı, para etkisi giderin ayıyla, uyarı iki günü ayrı söyler, gider geçmiş aya düşüyorsa uyarı. Yazım değişmedi |
 
 **Birleşti (17 Aralık 2026 20:08, PN07–PN16):** #511–#521 tek birleştirmeyle (uç #521) ana dala girdi ve yayında: ana dal
 0.94.7'den **0.98.0**'a, son göç **0138** (PN07). Birleşen ağaç zincirin denenmiş ucuyla aynı. Ayrıntılı devir: depo dışındaki
@@ -249,9 +250,9 @@ her biri sonradan değiştirilebilir):
     atılmadı (bulgu çürütüldü: kart başlığında eskiden beri aynı; istenirse ikisi birlikte ayrı bir sertleştirme işi).
     (11) Reddedilen Geri al'dan sonra kart "Geri alınamadı: …" der ve okunan değeri yazar; süren geri alma "Geri alınıyor" görünür,
     kart en çok 20 kez yeniden okur (düşen okuma da sayılır). Geri al doğrulama sürerken kapalıdır; kartın göstermediği fark
-    varken sunucu geri almaz, farkı döndürür. **Ayrı küçük iş (DP13'ten önce de böyleydi, düzeltilmedi):** geçen ayın fişiyle kasadan
-    çıkan giderlere de yazılırken kart "bu ayın gideri" diyor (2 Ocak'ta "Ocak 2027 gideri"), gider ise fişin günüyle geçen aya
-    yazılıyor; kartın ayı ve "kayıt … gününe yazılır" uyarısı giderin gününü söylemeli.
+    varken sunucu geri almaz, farkı döndürür. **Ayrı küçük iş (DP13'ten önce de böyleydi; 0.105.4'te düzeldi, §0 "Fiş ayı"):**
+    geçen ayın fişiyle kasadan çıkan giderlere de yazılırken kart "bu ayın gideri" diyordu (2 Ocak'ta "Ocak 2027 gideri"), gider
+    ise fişin günüyle geçen aya yazılıyordu; artık kartın ayı ve uyarısı giderin gününü söyler.
   - **PN04:** vergi kodlu KDV satırının etiketi "KDV C %0" (kod orandan önce): önceki gün iadeleri bölümü kasanın metniyle
     bayt bayt aynı olmak zorunda ve muhasebe paketi de bu sırayı kullanıyor; aynı e-postada tek biçim.
   - **PN05:** iade kuralı ülkeden bağımsız: ileride açılacak bir Türkiye mağazasının iadeli ayında da KDV hariç ciro, kâr ve

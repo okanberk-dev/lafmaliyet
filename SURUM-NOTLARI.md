@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.4 (18 Aralık 2026)
+
+- Asistana geçen ayın fişiyle kasadan çıkan eklettiğinizde (örneğin 2 Ocak'ta 31 Aralık tarihli fiş) onay kartı artık giderin hangi aya yazılacağını doğru söylüyor: kasa satırı bugünün kasasına, Aylık harcamalar'daki gider fişin gününe yazılır (fiş en çok 3 gün önceyse) ve kart bunu "Giderin günü" satırıyla, "Aralık 2026 gideri" etkisiyle ve "Gider geçmiş aya (Aralık 2026) yazılır: o ayın kârı değişir." uyarısıyla gösterir. Kayıtların yazıldığı günler değişmedi; önceden yalnız kart yanlış ayı yazıyordu.
+
 ## 0.105.3 (18 Aralık 2026)
 
 - Ödemeler'de ve Nakit planı'nda kartların, özet karolarının, listelerin, Son ödenenler gibi açılır kutuların, ödeme ekleme penceresindeki seçim karolarının ve masaüstündeki açılır menünün köşeleri panelin kartlarıyla aynı yuvarlaklıkta; alt sayfaların geri ve kapat düğmeleri, süzgeç düğmesi, telefondaki kart listesinin düzenle / sil düğmeleri ve masaüstünde ödeme kartlarının (Genel bakış'takiler dahil) Ödedim ve "…" düğmeleri yuvarlak. Panel asistanında ve sesli asistanda soru kutuları, yazı alanı, onay ve belge kartları kartlarla aynı yuvarlaklıkta; düğmeler (Kopyala ve Yeniden sor dahil), sekmeler, tutar alanı ve kategori seçimi yuvarlak; sohbet geçmişinin satırları köşesiz, listenin çizgileriyle aynı hizada. Masaüstünde belge kartının iki düğmesi artık alt alta ve yazıları tek satırda; bunun dışında yazılar, rakamlar ve yerleşim değişmedi.

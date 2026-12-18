@@ -530,14 +530,14 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       const day = businessDate();
       const amount = (value: number | null, text: string | null = value === null ? null : String(value)) => ({ text, value, confidence: "high" as const });
       /** Kasanın fiş okumasının kaydı (sohbetteki /api/foto yüklemesinin yazdığı gibi): fotoğraf ve başarılı okuma */
-      const upload = async (who: Who, total: number, o: { paymentMethod?: "cash" | "card"; documentType?: "purchase_receipt" | "invoice" } = {}) => {
-        const { id } = await photos.savePhoto({ kind: "fis", bytes: slipPng(["MIGROS", "SUT", "BUZ", `TOPLAM ${total}`]), contentType: "image/png", userId: who.id });
+      const upload = async (who: Who, total: number, o: { paymentMethod?: "cash" | "card"; documentType?: "purchase_receipt" | "invoice"; date?: string; expiresAt?: Date } = {}) => {
+        const { id } = await photos.savePhoto({ kind: "fis", bytes: slipPng(["MIGROS", "SUT", "BUZ", `TOPLAM ${total}`]), contentType: "image/png", userId: who.id, ...(o.expiresAt ? { expiresAt: o.expiresAt } : {}) });
         const raw = {
           documentType: o.documentType ?? "purchase_receipt",
           readable: true,
           store: "MİGROS TİC. A.Ş.",
           storeTaxNo: "1234567890",
-          date: day,
+          date: o.date ?? day,
           time: "10:12",
           receiptNo: "0042",
           total: amount(total),
@@ -613,6 +613,51 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       assert.ok(unread.ok && /Fiş okunamadı/.test(unread.text), "okunamadı bloğu");
       const blind = await open("harcama_ekle", { kategori: "Market", tutar: 30, tarih: todayTR(), fisFotografi: bare });
       assert.ok(blind.warnings.includes("Fişin toplamı okunamadı; tutarı fişle karşılaştırın."), blind.warnings.join(" | "));
+
+      // Geçen ayın fişi (2 Ocak'ta 31 Aralık): kasa satırı kasanın gününe, gider fişin gününe (en çok 3 gün önce;
+      // cash-outs/write.ts) yazılır; kart giderin ayını ve gününü söyler, geçmiş ay uyarısı çıkar. Yalnız önizleme
+      // (onay iş günü değiştiği için bayat sayılır)
+      const jan2 = new Date("2027-01-02T09:00:00Z");
+      const later = new Date("2027-02-01T00:00:00Z");
+      const p4 = await upload(users.ali, 80, { date: "2026-12-31", expiresAt: later });
+      const prev = await open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "harcama", tutar: 80, yer: "Migros", belge: "fis", kategori: "Market", harcamalaraYaz: true, fisFotografi: p4 }, { now: jan2 });
+      assert.equal(prev.day, "2 Ocak Cumartesi 2027");
+      assert.deepEqual(
+        prev.money?.map((m) => [m.label, m.month, m.delta]),
+        [
+          ["Tuzla kasasındaki nakit", "2027-01", -80],
+          ["Aralık 2026 gideri", "2026-12", 80],
+        ],
+      );
+      assert.ok(prev.lines.some((l) => l.label === "Giderin günü" && l.to === "31 Aralık Perşembe 2026 (fişin günü)"), JSON.stringify(prev.lines));
+      assert.ok(prev.warnings.includes("Fişin tarihi 31.12.2026; kasa satırı 02.01.2027 gününe, Aylık harcamalar'daki gider 31.12.2026 gününe yazılır."), prev.warnings.join(" | "));
+      assert.ok(prev.warnings.includes("Gider geçmiş aya (Aralık 2026) yazılır: o ayın kârı değişir."), prev.warnings.join(" | "));
+      // Aylık harcamalar'a yazılmıyorsa giderin günü ve geçmiş ay söylenmez; kasa satırı tek gün
+      const p5 = await upload(users.ali, 70, { date: "2026-12-31", expiresAt: later });
+      const kasaOnly = await open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "harcama", tutar: 70, belge: "fis", harcamalaraYaz: false, fisFotografi: p5 }, { now: jan2 });
+      assert.ok(!kasaOnly.lines.some((l) => l.label === "Giderin günü"), JSON.stringify(kasaOnly.lines));
+      assert.ok(kasaOnly.warnings.includes("Fişin tarihi 31.12.2026; kayıt 02.01.2027 gününe yazılır."), kasaOnly.warnings.join(" | "));
+      assert.ok(!kasaOnly.warnings.some((w) => /geçmiş aya/.test(w)), kasaOnly.warnings.join(" | "));
+      // Fiş 3 günden eskiyse gider de kasanın gününe: ay kasanınki, uyarı tek gün
+      const p6 = await upload(users.ali, 60, { date: "2026-12-28", expiresAt: later });
+      const old = await open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "harcama", tutar: 60, belge: "fis", kategori: "Market", harcamalaraYaz: true, fisFotografi: p6 }, { now: jan2 });
+      assert.deepEqual(old.money?.map((m) => [m.label, m.month]), [["Tuzla kasasındaki nakit", "2027-01"], ["Ocak 2027 gideri", "2027-01"]]);
+      assert.ok(!old.lines.some((l) => l.label === "Giderin günü"), JSON.stringify(old.lines));
+      assert.ok(old.warnings.includes("Fişin tarihi 28.12.2026; kayıt 02.01.2027 gününe yazılır."), old.warnings.join(" | "));
+      assert.ok(!old.warnings.some((w) => /geçmiş aya/.test(w)), old.warnings.join(" | "));
+      // Aynı ayda başka gün (5 Ocak'ta 3 Ocak fişi): satır ve iki günlü uyarı çıkar, gider bu ayın, geçmiş ay uyarısı yok
+      const p7 = await upload(users.ali, 40, { date: "2027-01-03", expiresAt: later });
+      const sameMonth = await open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "harcama", tutar: 40, belge: "fis", kategori: "Market", harcamalaraYaz: true, fisFotografi: p7 }, { now: new Date("2027-01-05T09:00:00Z") });
+      assert.deepEqual(sameMonth.money?.map((m) => [m.label, m.month]), [["Tuzla kasasındaki nakit", "2027-01"], ["Ocak 2027 gideri", "2027-01"]]);
+      assert.ok(sameMonth.lines.some((l) => l.label === "Giderin günü" && l.to === "3 Ocak Pazar 2027 (fişin günü)"), JSON.stringify(sameMonth.lines));
+      assert.ok(sameMonth.warnings.includes("Fişin tarihi 03.01.2027; kasa satırı 05.01.2027 gününe, Aylık harcamalar'daki gider 03.01.2027 gününe yazılır."), sameMonth.warnings.join(" | "));
+      assert.ok(!sameMonth.warnings.some((w) => /geçmiş aya/.test(w)), sameMonth.warnings.join(" | "));
+      // Fiş kasanın gününden sonra (2 Ocak'ta 3 Ocak fişi): gider de kasanın gününe, tek günlü uyarı
+      const p8 = await upload(users.ali, 30, { date: "2027-01-03", expiresAt: later });
+      const ahead = await open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "harcama", tutar: 30, belge: "fis", kategori: "Market", harcamalaraYaz: true, fisFotografi: p8 }, { now: jan2 });
+      assert.deepEqual(ahead.money?.map((m) => [m.label, m.month]), [["Tuzla kasasındaki nakit", "2027-01"], ["Ocak 2027 gideri", "2027-01"]]);
+      assert.ok(!ahead.lines.some((l) => l.label === "Giderin günü"), JSON.stringify(ahead.lines));
+      assert.ok(ahead.warnings.includes("Fişin tarihi 03.01.2027; kayıt 02.01.2027 gününe yazılır."), ahead.warnings.join(" | "));
     } finally {
       photos.__setPhotoDriverForTests(undefined);
     }
