@@ -32,7 +32,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import { isForeignWithholding, paidWithholdingRate, WITHHOLDING_OPTIONS } from "@/lib/bordro/stopaj";
 import type { FixedPeriod, FixedSection, LandlordType, Withholding } from "@/lib/calc/types";
 import { FIXED_PERIODS, FIXED_SECTION_VAT, FIXED_SECTIONS, FIXED_VAT_RATES, fixedVatRate, LANDLORD_TYPES, PANEL_FIXED_GROUPS, type PanelFixedGroup } from "@/lib/constants";
-import { rentStopajAsked, shownFixedChoices } from "@/lib/fixed-expense-choices";
+import { fixedChoiceForm } from "@/lib/fixed-expense-choices";
 
 /** Kira stopajı oranı (formun önizlemesi; hesap yılın kuralından: engine.ts rentWithholdingRate, src/lib/bordro/rules.ts) */
 const KIRA_STOPAJ = 0.2;
@@ -1273,13 +1273,17 @@ export function FixedDialog({
   // para-ağacı: stopaj oranı bordro kurallarından okunur; kuralların Türk lirası açıklama metinleri çizilmez
   const withheldRate = paidWithholdingRate(withholding, Number(currentMonth.slice(0, 4)));
   const vatRate = foreign ? 0 : fixedVatRate({ section: f.section, vatRate: f.vatRate, landlordType });
-  const shown = shownFixedChoices({ name: f.name, section: f.section, panelGroup: f.group, rentStopajItem: f.stopajItem });
-  // Kira stopajı kalemi yalnız Türkiye'de, resmi kirası yazılmamış kira kaleminde ya da kalem kira stopajı sayılıyorsa sorulur
-  const stopajItemAsked = rentStopajAsked({
-    yabanci,
+  // Genel bakış grubu ve kira stopajı kalemi (DP7): gösterilen değerler, anahtarın sorulup sorulmadığı ve kayda giden seçimler.
+  // Anahtar yalnız Türkiye'de; resmi kirası yazılmamış kira kaleminde ya da kalem açılışta, şimdi ya da seçimle kira stopajı
+  // sayılıyorsa sorulur: kapatılınca yerinde kalır, "değil" kaydedilir
+  const shown = fixedChoiceForm({
+    open: row ? { name: row.name, rentStopajItem: row.rentStopajItem } : null,
+    name: f.name,
     section: f.section,
+    group: f.group,
+    stopajItem: f.stopajItem,
+    yabanci,
     officialRent: f.section === "kira" && landlordType !== "sirket" && officialGross !== null,
-    rentStopajItem: shown.rentStopajItem,
   });
   // Biten kalemde tutar değişikliği kalemin kendi ayları için anlamlı: varsayılan olarak son ayı
   const [choice, setChoice] = useState<MonthChoice>(() =>
@@ -1336,8 +1340,7 @@ export function FixedDialog({
         ...(!yabanci && f.withholding !== initialWithholding(row) ? { taxWithholding: f.withholding || null } : {}),
         prorate,
         // Kartın gösterdiği grup (seçim ya da addan öneri) saklanır; kira stopajı kalemi yalnız sorulduysa (DP7)
-        panelGroup: shown.panelGroup,
-        ...(stopajItemAsked ? { rentStopajItem: shown.rentStopajItem } : {}),
+        ...shown.save,
         // Seçim yoksa (tek şube) şube değişmez
         ...(branches.options.length > 1 ? { branchId: f.branch } : {}),
         // Tutar değişmediyse gösterilen ayın değeri geri gider (hiçbir ay değişmez)
@@ -1488,8 +1491,12 @@ export function FixedDialog({
         <Field
           label="Genel bakış grubu"
           htmlFor={`${formId}-g`}
-          tip="“Para nereye gitti?” bölümünde hangi grupta görünsün. Kâr ve Gelir-gider değişmez."
-          hint={shown.groupSuggested ? "Kalemin adından önerildi; değiştirebilirsiniz." : undefined}
+          tip={
+            yabanci
+              ? "Harcamalar'daki “Her ay aynı tutarla sayılan giderler” listesinde kullanılır: Reklam grubundakiler önce ve hep görünür, öbürleri “Diğer sabit giderleri de göster” ile açılır; aylık girişe çevirince açılan kategori bu grupta olur. Kâr değişmez."
+              : "“Para nereye gitti?” bölümünde hangi grupta görünsün. Kâr ve Gelir-gider değişmez."
+          }
+          hint={shown.groupSuggested ? "Kalemin adından önerildi; kaydedince bu grup saklanır." : undefined}
         >
           <Select id={`${formId}-g`} value={shown.panelGroup} onChange={(e) => setF({ ...f, group: e.target.value as PanelFixedGroup })}>
             {PANEL_FIXED_GROUPS.map((g) => (
@@ -1594,7 +1601,7 @@ export function FixedDialog({
           </Field>
         ) : null}
 
-        {stopajItemAsked ? (
+        {shown.stopajAsked ? (
           <ToggleRow
             title="Kira stopajı kalemi"
             description={`${

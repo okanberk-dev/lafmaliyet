@@ -4,7 +4,10 @@
 // - seçim addan önce gelir; seçim değişince "Para nereye gitti?"de yalnız o kalemin tutarı grup değiştirir, kâr ve toplam
 //   değişmez; kira stopajı işareti yalnız çift sayım uyarısını değiştirir;
 // - kartın önerisi ad ve bölüm değiştikçe yenilenir, kayıtlı seçim yenilenmez; "Kira stopajı kalemi" yalnız Türkiye'de ve
-//   gerektiğinde sorulur; işlem geçmişi yalnız değişen seçimi yazar.
+//   gerektiğinde sorulur; işlem geçmişi yalnız değişen seçimi yazar;
+// - bağımsız inceleme (18 Aralık): anahtar kapatılınca yerinde kalır ve Kaydet "değil" gönderir (pencere gerçek olaylarla
+//   oynatılır: tıklamadan sonraki çizim ve eyleme giden yük); yabancı para birimli şubede grup alanının açıklaması
+//   Harcamalar'daki etkisini söyler; Genel bakış'ın grup açıklamaları "grubu seçilmedikçe" der.
 // Çalıştırma: npx tsx --test tests/sabit-gider-secimleri.test.ts
 
 import assert from "node:assert/strict";
@@ -16,8 +19,9 @@ import { test } from "node:test";
 import { createModel, stopajKey } from "../src/lib/calc/engine";
 import { alerts, fixedCostsForMonth } from "../src/lib/calc/insights";
 import type { Dataset, FixedExpense, FixedSection } from "../src/lib/calc/types";
-import { PANEL_GROUP_KEYWORDS, type PanelFixedGroup } from "../src/lib/constants";
+import { PANEL_FIXED_GROUPS, PANEL_GROUP_KEYWORDS, type PanelFixedGroup } from "../src/lib/constants";
 import {
+  fixedChoiceForm,
   fixedChoicesLog,
   isRentStopajItem,
   panelGroupGuess,
@@ -28,11 +32,27 @@ import {
 } from "../src/lib/fixed-expense-choices";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
-// Pencerenin eylemleri "server-only" içe aktarır: gerçek çizim testinde boş modülle değiştirilir
+/** Pencerenin Kaydet'te eyleme gönderdiği yükler (sırayla) */
+const KAYITLAR: unknown[] = [];
+
+// Pencerenin eylemleri "server-only" içe aktarır: gerçek çizim testinde boş modülle değiştirilir. Sabit gider eylemleri
+// (src/server/actions/costs.ts) yerine yükü saklayan taklit: Kaydet'in gönderdiği yük okunur, veritabanına gidilmez
 {
   const r = createRequire(import.meta.url);
   const p = r.resolve("server-only");
   r.cache[p] = { id: p, filename: p, loaded: true, exports: {} } as unknown as NodeJS.Module;
+  const c = r.resolve("../src/server/actions/costs");
+  const tamam = async () => ({ ok: true, data: { id: 1 } });
+  const exports = {
+    __esModule: true,
+    saveFixedExpense: async (yuk: unknown) => (KAYITLAR.push(yuk), tamam()),
+    deleteFixedExpense: tamam,
+    deleteFixedExpenseVersion: tamam,
+    deleteInvestment: tamam,
+    endFixedExpense: tamam,
+    saveInvestment: tamam,
+  };
+  r.cache[c] = { id: c, filename: c, loaded: true, exports } as unknown as NodeJS.Module;
 }
 
 const root = join(__dirname, "..");
@@ -218,8 +238,9 @@ test("kart: öneri ad ve bölüm değiştikçe yenilenir; kayıtlı ya da deği�
   }
 });
 
-test("kart: kira stopajı kalemi yalnız Türkiye'de, resmi kirası olmayan kira kaleminde ya da kalem stopaj sayılıyorsa sorulur", () => {
-  const sor = (yabanci: boolean, section: FixedSection, officialRent: boolean, rentStopajItem: boolean) => rentStopajAsked({ yabanci, section, officialRent, rentStopajItem });
+test("kart: kira stopajı kalemi yalnız Türkiye'de, resmi kirası olmayan kira kaleminde ya da kalem stopaj sayılıyorsa (açılışta, şimdi ya da seçimle) sorulur", () => {
+  const sor = (yabanci: boolean, section: FixedSection, officialRent: boolean, shown: boolean, atOpen = false, chosen: boolean | null = null) =>
+    rentStopajAsked({ yabanci, section, officialRent, shown, atOpen, chosen });
   assert.equal(sor(false, "kira", false, false), true, "kira bölümü, resmi kira yok");
   assert.equal(sor(false, "kira", true, false), false, "resmi kiralı kalem stopajın kaynağı");
   assert.equal(sor(false, "genel", false, false), false);
@@ -227,7 +248,14 @@ test("kart: kira stopajı kalemi yalnız Türkiye'de, resmi kirası olmayan kira
   assert.equal(sor(false, "personel", false, false), false);
   assert.equal(sor(false, "genel", false, true), true, "stopaj sayılan kalemde kaldırılabilsin");
   assert.equal(sor(false, "kira", true, true), true);
-  for (const s of SECTIONS) for (const r of [true, false]) assert.equal(sor(true, s, false, r), false, `yabancı şube: ${s}`);
+  // Soru anahtarın o anki değerine bağlı değil: kapatılınca (gösterilen false) açılıştaki değer ya da dokunulmuş seçim tutar
+  assert.equal(sor(false, "genel", false, false, true, false), true, "açılışta stopaj sayılan kalem kapatıldı");
+  assert.equal(sor(false, "faturalar", false, false, false, false), true, "yeni kalemde addan açılan anahtar kapatıldı");
+  assert.equal(sor(false, "kira", true, false, true, false), true, "işaretli kira kalemine resmi kira yazıldı, anahtar kapatıldı");
+  assert.equal(sor(false, "genel", false, false, true, null), true, "açılışta stopaj sayılan kalemin adı değişti, anahtara dokunulmadı");
+  assert.equal(sor(false, "personel", false, false, false, null), false, "dokunulmamış, stopaj sayılmayan kalem");
+  for (const s of SECTIONS)
+    for (const r of [true, false]) for (const c of [true, false, null]) assert.equal(sor(true, s, false, r, r, c), false, `yabancı şube: ${s}`);
 });
 
 test("işlem geçmişi: yalnız değişen seçim yazılır (addan bulunan dahil)", () => {
@@ -247,65 +275,142 @@ test("işlem geçmişi: yalnız değişen seçim yazılır (addan bulunan dahil)
   assert.equal(fixedChoicesLog({ name: "Reklam ajansı", section: "genel", panelGroup: "reklam" }, { name: "Ajans", section: "genel", panelGroup: "reklam" }), "");
 });
 
+// ---------------------------------------------------------------- pencere (gerçek çizim)
+
+/** Pencereye verilen kalem satırı (Giderler'in FixedRow'u); seçimler boş = göçten önceki kalem */
+const BASE_ROW = {
+  id: 1,
+  name: "",
+  note: "",
+  amount: 1000,
+  monthly: 1000,
+  stopaj: 0,
+  history: [{ fromMonth: null, versionId: null, period: "aylik" as const, amount: 1000 }],
+  section: "genel" as FixedSection,
+  period: "aylik" as const,
+  vatRate: null,
+  officialAmount: null as number | null,
+  officialBasis: null,
+  landlordType: null,
+  taxWithholding: null,
+  prorate: true,
+  startMonth: null,
+  endMonth: null,
+  status: "active" as const,
+  inRangeNow: true,
+  valueMonth: "2026-12",
+  deleteBlocker: null,
+  branchId: null,
+  branchName: null,
+  panelGroup: null as PanelFixedGroup | null,
+  rentStopajItem: null as boolean | null,
+};
+type Satir = typeof BASE_ROW;
+const noop = () => undefined;
+const pencereProps = (row: Satir | null) => ({
+  row,
+  branches: { options: [], fallback: "" },
+  defaultSection: "genel" as FixedSection,
+  onClose: noop,
+  onSaved: noop,
+  onDelete: noop,
+  onStop: noop,
+  onResume: noop,
+  onUnstop: noop,
+  onUndo: noop,
+  acikGun: 30,
+  currentMonth: "2026-12",
+  closed: [],
+  months: ["2026-12"],
+});
+/** "Kira stopajı kalemi" anahtarı (yoksa null) */
+const anahtar = (html: string) => html.match(/role="switch"[^>]*aria-label="Kira stopajı kalemi"|aria-label="Kira stopajı kalemi"[^>]*role="switch"/)?.[0] ?? null;
+/** "Genel bakış grubu" kutusunda seçili değer(ler) */
+const grup = (html: string) => {
+  const sec = html.match(/<label[^>]*for="([^"]+)"[^>]*>Genel bakış grubu/);
+  assert.ok(sec, "Genel bakış grubu alanı");
+  const kutu = html.slice(html.indexOf(`id="${sec[1]}"`)).split("</select>")[0];
+  return [...kutu.matchAll(/<option value="([^"]+)" selected=""/g)].map((m) => m[1]);
+};
+const ONERI = /Kalemin adından önerildi; kaydedince bu grup saklanır\./;
+
+/** React öğe ağacında koşulu tutan ilk öğenin props'u (children ve öğe taşıyan öbür props'lar dahil) */
+function bul(el: unknown, ok: (props: Record<string, unknown>, type: unknown) => boolean): Record<string, unknown> | null {
+  if (Array.isArray(el)) {
+    for (const x of el) {
+      const r = bul(x, ok);
+      if (r) return r;
+    }
+    return null;
+  }
+  if (!el || typeof el !== "object" || !("props" in el) || !("type" in el)) return null;
+  const props = (el as { props: Record<string, unknown> }).props;
+  if (ok(props, (el as { type: unknown }).type)) return props;
+  for (const v of Object.values(props)) {
+    const r = bul(v, ok);
+    if (r) return r;
+  }
+  return null;
+}
+
+/** Kullanıcının yaptığı bir şey: o anki pencere ağacında bir öğenin olayını çağırır */
+type Eylem = (agac: unknown) => void;
+const anahtariKapat: Eylem = (agac) => {
+  const t = bul(agac, (p) => p.label === "Kira stopajı kalemi" && typeof p.onChange === "function");
+  assert.ok(t, "anahtar tıklanmadan önce pencerede");
+  (t.onChange as (v: boolean) => void)(false);
+};
+const resmiKiraYaz =
+  (tutar: string): Eylem =>
+  (agac) => {
+    const i = bul(agac, (p) => typeof p.id === "string" && p.id.endsWith("-of") && typeof p.onChange === "function");
+    assert.ok(i, "resmi kira alanı");
+    (i.onChange as (e: { target: { value: string } }) => void)({ target: { value: tutar } });
+  };
+
+/**
+ * Pencereyi gerçek olaylarla oynatır: her eylem bir çizimin ağacında çağrılır, pencerenin durumu React'in çizim sırasındaki
+ * güncellemesiyle yenilenir (tarayıcıda olay sonrası yeniden çizim gibi; her eylem bir önceki eylemden sonraki ağaçta).
+ * Son çizimin HTML'i ve formun gönderilmesiyle (Kaydet) eyleme giden yük döner
+ */
+async function pencereyiOyna(row: Satir | null, eylemler: Eylem[], kaydetAdi?: string, birim?: string) {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { createElement } = await import("react");
+  const { FixedDialog } = await import("../src/app/panel/giderler/expenses-client");
+  const { ParaKapsami } = await import("../src/components/panel/para-kapsami");
+  let adim = 0;
+  let son: unknown = null;
+  // Pencere işlev olarak çağrılır: kancaları bu bileşenin; eylemin durum güncellemesi bu bileşeni yeniden çizer
+  function Oyna(props: ReturnType<typeof pencereProps>) {
+    const agac = (FixedDialog as unknown as (p: typeof props) => unknown)(props);
+    son = agac;
+    if (adim < eylemler.length) eylemler[adim++](agac);
+    return agac as ReturnType<typeof FixedDialog>;
+  }
+  // Para birimi verilirse sayfanın sağlayıcısı gibi (çözülmüş söz: React `use` bekletmeden okur); yoksa Türkiye
+  const para = birim ? Object.assign(Promise.resolve({ birim }), { status: "fulfilled", value: { birim } }) : null;
+  const pencere = createElement(Oyna, pencereProps(row));
+  const html = renderToStaticMarkup(para ? createElement(ParaKapsami, { para }, pencere) : pencere);
+  assert.equal(adim, eylemler.length, "bütün eylemler çizildi");
+  let yuk: Record<string, unknown> | undefined;
+  if (kaydetAdi !== undefined) {
+    const once = KAYITLAR.length;
+    const form = bul(son, (p, t) => t === "form" && typeof p.onSubmit === "function");
+    assert.ok(form, "pencerenin formu");
+    (form.onSubmit as (e: { preventDefault(): void }) => void)({ preventDefault: noop });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(KAYITLAR.length, once + 1, `${kaydetAdi}: Kaydet eylemi çağırdı`);
+    yuk = KAYITLAR.at(-1) as Record<string, unknown>;
+  }
+  return { html, yuk, agac: son };
+}
+
 test("pencere (gerçek çizim): seçimsiz kalemde addan öneri ve notu; kayıtlı seçimde not yok; kira stopajı işareti gerektiğinde", async () => {
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { createElement } = await import("react");
   const { FixedDialog } = await import("../src/app/panel/giderler/expenses-client");
-  const base = {
-    id: 1,
-    note: "",
-    amount: 1000,
-    monthly: 1000,
-    stopaj: 0,
-    history: [{ fromMonth: null, versionId: null, period: "aylik" as const, amount: 1000 }],
-    section: "genel" as FixedSection,
-    period: "aylik" as const,
-    vatRate: null,
-    officialAmount: null as number | null,
-    officialBasis: null,
-    landlordType: null,
-    taxWithholding: null,
-    prorate: true,
-    startMonth: null,
-    endMonth: null,
-    status: "active" as const,
-    inRangeNow: true,
-    valueMonth: "2026-12",
-    deleteBlocker: null,
-    branchId: null,
-    branchName: null,
-    panelGroup: null as PanelFixedGroup | null,
-    rentStopajItem: null as boolean | null,
-  };
-  const noop = () => undefined;
-  const ciz = (row: (typeof base & { name: string }) | null) =>
-    renderToStaticMarkup(
-      createElement(FixedDialog, {
-        row,
-        branches: { options: [], fallback: "" },
-        defaultSection: "genel",
-        onClose: noop,
-        onSaved: noop,
-        onDelete: noop,
-        onStop: noop,
-        onResume: noop,
-        onUnstop: noop,
-        onUndo: noop,
-        acikGun: 30,
-        currentMonth: "2026-12",
-        closed: [],
-        months: ["2026-12"],
-      }),
-    );
-  const grup = (html: string) => {
-    const sec = html.match(/<label[^>]*for="([^"]+)"[^>]*>Genel bakış grubu/);
-    assert.ok(sec, "Genel bakış grubu alanı");
-    const kutu = html.slice(html.indexOf(`id="${sec[1]}"`)).split("</select>")[0];
-    return [...kutu.matchAll(/<option value="([^"]+)" selected=""/g)].map((m) => m[1]);
-  };
-  const ONERI = /Kalemin adından önerildi; değiştirebilirsiniz\./;
-  const anahtar = (html: string) => html.match(/role="switch"[^>]*aria-label="Kira stopajı kalemi"|aria-label="Kira stopajı kalemi"[^>]*role="switch"/)?.[0] ?? null;
-
+  const base = BASE_ROW;
+  const ciz = (row: Satir | null) => renderToStaticMarkup(createElement(FixedDialog, pencereProps(row)));
   // Seçimsiz (göçten önceki) kalem: addan bulunan grup seçili, not var
   const reklam = ciz({ ...base, name: "Instagram reklamı" });
   assert.deepEqual(grup(reklam), ["reklam"]);
@@ -330,4 +435,117 @@ test("pencere (gerçek çizim): seçimsiz kalemde addan öneri ve notu; kayıtl�
   // Resmi kiralı kira kalemi stopajın kaynağı: sorulmaz; işaretli genel kalemde sorulur (kaldırılabilsin)
   assert.equal(anahtar(ciz({ ...base, name: "Kira", section: "kira", officialAmount: 100_000 })), null);
   assert.match(anahtar(ciz({ ...base, name: "Muhtasar", section: "genel", rentStopajItem: true })) ?? "", /aria-checked="true"/);
+});
+
+test("kart: kayda giden seçimler — grup her kayıtta (öneri dahil), kira stopajı yalnız sorulduysa; kapatılan anahtar \"değil\" gönderir", () => {
+  const kart = (i: Partial<Parameters<typeof fixedChoiceForm>[0]>) =>
+    fixedChoiceForm({ open: null, name: "", section: "genel", group: null, stopajItem: null, yabanci: false, officialRent: false, ...i });
+  // Seçimsiz kalem: önerilen grup saklanır; stopaj sorulmaz, gönderilmez
+  assert.deepEqual(kart({ open: { name: "Instagram reklamı", rentStopajItem: null }, name: "Instagram reklamı" }).save, { panelGroup: "reklam" });
+  // Genel bölümde "KİRA STOPAJI": açılışta addan açık; kapatılınca sorulmaya devam eder, false gider
+  const acik = { name: "KİRA STOPAJI", rentStopajItem: null };
+  assert.deepEqual(kart({ open: acik, name: acik.name }).save, { panelGroup: "diger", rentStopajItem: true });
+  const kapali = kart({ open: acik, name: acik.name, stopajItem: false });
+  assert.equal(kapali.stopajAsked, true);
+  assert.equal(kapali.rentStopajItem, false);
+  assert.deepEqual(kapali.save, { panelGroup: "diger", rentStopajItem: false });
+  // Seçimsiz "KİRA STOPAJI"nın adı değişti, anahtara dokunulmadı: açılıştaki değer soruyu tutar, gösterilen ("değil") gider
+  assert.deepEqual(kart({ open: acik, name: "Muhtasar ödemesi" }).save, { panelGroup: "diger", rentStopajItem: false });
+  // Yeni kalem: ad yazılınca açılan anahtar kapatıldı (açılış yok, dokunulmuş seçim tutar)
+  assert.deepEqual(kart({ name: "Depo kira stopajı", section: "faturalar", stopajItem: false }).save, { panelGroup: "diger", rentStopajItem: false });
+  // İşaretli kira kalemine resmi kira yazıldı, anahtar kapatıldı
+  const kira = kart({ open: { name: "Kira", rentStopajItem: true }, name: "Kira", section: "kira", officialRent: true, stopajItem: false });
+  assert.deepEqual(kira.save, { panelGroup: "kira", rentStopajItem: false });
+  // Resmi kiralı, hiç işaretlenmemiş kira kalemi: sorulmaz (stopajın kaynağı)
+  assert.equal(kart({ open: { name: "Kira", rentStopajItem: null }, name: "Kira", section: "kira", officialRent: true }).stopajAsked, false);
+  // Yabancı şubede hiç sorulmaz, gönderilmez
+  const yabanci = kart({ open: { name: "Kira stopajı", rentStopajItem: null }, name: "Kira stopajı", section: "kira", yabanci: true, stopajItem: false });
+  assert.equal(yabanci.stopajAsked, false);
+  assert.deepEqual(yabanci.save, { panelGroup: "kira" });
+});
+
+test("pencere (tıklamadan sonra): kira stopajı anahtarı kapatılınca yerinde kalır, Kaydet \"değil\" gönderir", async () => {
+  // Genel bölümde "KİRA STOPAJI" (seçimsiz, addan açık)
+  const genel = await pencereyiOyna({ ...BASE_ROW, name: "KİRA STOPAJI" }, [anahtariKapat], "genel");
+  assert.match(anahtar(genel.html) ?? "", /aria-checked="false"/, "genel: anahtar kapalı ve yerinde");
+  assert.match(genel.html, />Kira stopajı değil\.</);
+  assert.equal(genel.yuk?.rentStopajItem, false);
+  assert.equal(genel.yuk?.panelGroup, "diger");
+  // Faturalar ve Personel bölümünde adında kira stopajı geçen kalem
+  for (const section of ["faturalar", "personel"] as const) {
+    const r = await pencereyiOyna({ ...BASE_ROW, name: "Depo kira stopajı", section }, [anahtariKapat], section);
+    assert.match(anahtar(r.html) ?? "", /aria-checked="false"/, `${section}: anahtar kapalı ve yerinde`);
+    assert.equal(r.yuk?.rentStopajItem, false, section);
+  }
+  // Kayıtta işaretli kira kalemi: önce resmi kirası yazılır, sonra anahtar kapatılır
+  const kira = await pencereyiOyna({ ...BASE_ROW, name: "Kira", section: "kira", rentStopajItem: true }, [resmiKiraYaz("100.000"), anahtariKapat], "kira");
+  assert.match(anahtar(kira.html) ?? "", /aria-checked="false"/, "kira: anahtar kapalı ve yerinde");
+  assert.equal(kira.yuk?.rentStopajItem, false);
+  assert.equal(kira.yuk?.officialAmount, 100_000);
+  // Resmi kirası kayıtlı, işaretli kira kalemi: açılışta sorulur, kapatılınca false
+  const kayitli = await pencereyiOyna({ ...BASE_ROW, name: "Kira", section: "kira", officialAmount: 100_000, rentStopajItem: true }, [anahtariKapat], "kayıtlı kira");
+  assert.match(anahtar(kayitli.html) ?? "", /aria-checked="false"/);
+  assert.equal(kayitli.yuk?.rentStopajItem, false);
+  // Yeni kalem: ad yazılır (anahtar addan açılır), anahtar kapatılır
+  const adYaz: Eylem = (agac) => {
+    const i = bul(agac, (p) => typeof p.id === "string" && p.id.endsWith("-n") && typeof p.onChange === "function");
+    assert.ok(i, "ad alanı");
+    (i.onChange as (e: { target: { value: string } }) => void)({ target: { value: "Kira stopajı farkı 2025" } });
+  };
+  const tutarYaz: Eylem = (agac) => {
+    const i = bul(agac, (p) => typeof p.id === "string" && p.id.endsWith("-a") && typeof p.onChange === "function");
+    assert.ok(i, "tutar alanı");
+    (i.onChange as (e: { target: { value: string } }) => void)({ target: { value: "500" } });
+  };
+  const yeni = await pencereyiOyna(null, [adYaz, tutarYaz, anahtariKapat], "yeni");
+  assert.match(anahtar(yeni.html) ?? "", /aria-checked="false"/);
+  assert.equal(yeni.yuk?.id, null);
+  assert.equal(yeni.yuk?.rentStopajItem, false);
+  // Seçimsiz "KİRA STOPAJI"nın adı değiştirilir, anahtara dokunulmaz: anahtar yerinde (addan artık kapalı), "değil" gider
+  const adDegisti: Eylem = (agac) => {
+    const i = bul(agac, (p) => typeof p.id === "string" && p.id.endsWith("-n") && typeof p.onChange === "function");
+    assert.ok(i, "ad alanı");
+    (i.onChange as (e: { target: { value: string } }) => void)({ target: { value: "Muhtasar ödemesi" } });
+  };
+  const yeniAd = await pencereyiOyna({ ...BASE_ROW, name: "KİRA STOPAJI" }, [adDegisti], "ad değişti");
+  assert.match(anahtar(yeniAd.html) ?? "", /aria-checked="false"/, "ad değişince anahtar yerinde, kapalı");
+  assert.equal(yeniAd.yuk?.rentStopajItem, false);
+  // Dokunulmayan anahtar: kayıt addan bulunanı gönderir (seçimsiz kalem ilk kayıtta işaretini saklar)
+  const dokunulmadi = await pencereyiOyna({ ...BASE_ROW, name: "KİRA STOPAJI" }, [], "dokunulmadı");
+  assert.equal(dokunulmadi.yuk?.rentStopajItem, true);
+  // Stopaj sayılmayan genel kalem: soru yok, alan gönderilmez (kayıt değişmez)
+  const elektrik = await pencereyiOyna({ ...BASE_ROW, name: "Elektrik" }, [], "elektrik");
+  assert.equal(anahtar(elektrik.html), null);
+  assert.equal(elektrik.yuk && "rentStopajItem" in elektrik.yuk, false);
+});
+
+test("pencere: grup alanının açıklaması — Türkiye'de \"Para nereye gitti?\", yabancı para birimli şubede Harcamalar'daki etkisi", async () => {
+  // Açıklama balonu (InfoTip) yalnız açılınca çizilir: alanın `tip`'i pencerenin ağacından okunur
+  const tip = async (birim?: string) => {
+    const { html, agac } = await pencereyiOyna({ ...BASE_ROW, name: "Instagram reklamı" }, [], undefined, birim);
+    const alan = bul(agac, (p) => p.label === "Genel bakış grubu");
+    assert.ok(alan, "Genel bakış grubu alanı");
+    return { html, tip: String(alan.tip) };
+  };
+  for (const birim of [undefined, "TRY"]) {
+    const tr = await tip(birim);
+    assert.match(tr.tip, /^“Para nereye gitti\?” bölümünde hangi grupta görünsün/, `Türkiye (${birim ?? "sağlayıcısız"})`);
+  }
+  const ke = await tip("KES");
+  assert.doesNotMatch(ke.tip, /Para nereye gitti/, "yabancı şubede olmayan bölüm anılmaz");
+  assert.match(ke.tip, /^Harcamalar'daki “Her ay aynı tutarla sayılan giderler” listesinde kullanılır: Reklam grubundakiler önce/);
+  assert.match(ke.tip, /aylık girişe çevirince açılan kategori bu grupta olur/);
+  // Grup seçimi iki şubede de var (yabancı şubede grup serbest); kira stopajı sorulmaz
+  assert.deepEqual(grup(ke.html), ["reklam"]);
+  assert.match(ke.html, ONERI);
+  assert.equal(anahtar((await pencereyiOyna({ ...BASE_ROW, name: "Kira stopajı" }, [], undefined, "KES")).html), null);
+});
+
+test("Genel bakış: grup açıklamaları seçimle çelişmez (\"grubu seçilmedikçe\"; seçim sabit gider penceresinde)", () => {
+  const hint = (k: PanelFixedGroup) => PANEL_FIXED_GROUPS.find((g) => g.key === k)!.hint;
+  for (const k of ["kira", "personel"] as const) {
+    assert.match(hint(k), /grubu seçilmedikçe Diğer'de sayılır/, k);
+    assert.match(hint(k), /Giderler'deki sabit gider penceresinden seçilir/, k);
+  }
+  for (const g of PANEL_FIXED_GROUPS) assert.doesNotMatch(g.hint, /(Muhasebeci|aidat) Diğer'de sayılır/, `${g.key}: koşulsuz kural cümlesi`);
 });

@@ -189,15 +189,23 @@ export const MANUAL_PNL_ROWS: { key: string; section: FixedSection | "mal"; labe
   { key: "manual:diger", section: "genel", label: "DİĞER" },
 ];
 
-/** Genel bakış'ın "Para nereye gitti?" kartındaki sabit gider grupları */
+/**
+ * Genel bakış'ın "Para nereye gitti?" kartındaki sabit gider grupları. Kalemin grubu Giderler'deki sabit gider penceresinde
+ * seçilir; seçilmemişse addan ve bölümden bulunur (src/lib/fixed-expense-choices.ts): açıklamalar bu kuralı "grubu
+ * seçilmedikçe" diye anlatır
+ */
 export type PanelFixedGroup = "kira" | "personel" | "reklam" | "diger";
 
 export const PANEL_FIXED_GROUPS: { key: PanelFixedGroup; label: string; hint: string }[] = [
-  { key: "kira", label: "Kira", hint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat Diğer'de sayılır." },
+  {
+    key: "kira",
+    label: "Kira",
+    hint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat, grubu seçilmedikçe Diğer'de sayılır; kalemin grubu Giderler'deki sabit gider penceresinden seçilir.",
+  },
   {
     key: "personel",
     label: "Personel (maaş + SGK, part-time, yemek)",
-    hint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci Diğer'de sayılır.",
+    hint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci, grubu seçilmedikçe Diğer'de sayılır; kalemin grubu Giderler'deki sabit gider penceresinden seçilir.",
   },
   { key: "reklam", label: "Reklam (Instagram, influencer)", hint: "Reklam, Instagram, influencer gibi tanıtım giderleri." },
   { key: "diger", label: "Diğer sabit giderler", hint: "Elektrik, muhasebe, güvenlik, yazılım, ortak gider…" },

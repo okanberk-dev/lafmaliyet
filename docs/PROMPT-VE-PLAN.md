@@ -167,12 +167,13 @@ yanlış sonuç verdiği durumlarda devreye girer. Hesaplar `src/lib/calc/insigh
 3. **"Para nereye gitti?" Excel Panel'in satırlarıyla:** Kira, Personel (maaş + SGK, part-time, yemek), Reklam
    (Instagram, influencer), Diğer sabit giderler (Panel B9–B12). Grup, Giderler'in sabit gider penceresinde **Genel bakış
    grubu** olarak seçilir (18 Aralık 2026, 0.105.0; göç 0143). Seçilmemiş kalemde (göçten önceki kalemlerin hepsi) grup eskisi
-   gibi gider adından ve Gelir-gider bölümünden bulunur: muhasebeci ve Opera ortak gideri Diğer'dedir; pencere yeni kalemde
-   bunu önerir, kaydedince gösterdiğini saklar, saklanan grup ad değişince değişmez (`src/lib/fixed-expense-choices.ts`).
-   Aynı pencerede **Kira stopajı kalemi** işareti: kira stopajını ayrıca sabit gider olarak girenin kalemi; resmi kiradan
-   hesaplanan stopaj da sayılıyorsa Gelir-gider ve Genel bakış "Kira stopajı iki kez sayılabilir" uyarır (tutar değişmez).
-   Resmi kirası yazılmamış kira kaleminde ya da kalem kira stopajı sayılıyorsa sorulur; seçilmemişse adından ("Kira
-   stopajı"). Gelir-gider tablosu kendi dört bölümünü korur. O aya özel elle satırlar ayrı bir "Bu aya özel giderler"
+   gibi gider adından ve Gelir-gider bölümünden bulunur: muhasebeci ve Opera ortak gideri, grubu seçilmedikçe Diğer'dedir.
+   Pencere seçimi olmayan kalemde bunu önerir; pencereden kaydedilen kalemin grubu (öneri dahil) saklanır, ad değişince
+   değişmez; hiç kaydedilmeyen kalem adından bulunur (`src/lib/fixed-expense-choices.ts`). Aynı pencerede **Kira stopajı
+   kalemi** işareti: kira stopajını ayrıca sabit gider olarak girenin kalemi; resmi kiradan hesaplanan stopaj da
+   sayılıyorsa Gelir-gider ve Genel bakış "Kira stopajı iki kez sayılabilir" uyarır (tutar değişmez). Resmi kirası
+   yazılmamış kira kaleminde ya da kalem kira stopajı sayılıyorsa (açılışta, şimdi ya da seçimle) sorulur; kapatılan
+   anahtar yerinde kalır ve "değil" kaydedilir. Seçilmemişse adından ("Kira stopajı"). Gelir-gider tablosu kendi dört bölümünü korur. O aya özel elle satırlar ayrı bir "Bu aya özel giderler"
    satırında görünür.
 4. **Ay sonu tahmini yalnızca devam eden ay için** (Türkiye saatine göre bu ay). Excel'de yalnızca Ekim için B19
    vardı; panel ise açık gün sayısı ayın gün sayısından az olan her ayı (ör. 23 gün açık Temmuz) süren ay sayıyordu.

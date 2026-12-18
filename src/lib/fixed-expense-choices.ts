@@ -66,12 +66,42 @@ export function shownFixedChoices(c: FixedChoices & { name: string; section: Fix
 }
 
 /**
- * Kartta "Kira stopajı kalemi" sorulur mu: yalnız Türkiye'de (stopaj Türkiye'nin vergisi), resmi kirası yazılmamış kira
- * kaleminde ya da kalem kira stopajı sayılıyorsa (addan ya da seçimle; kaldırılabilsin). Sorulmayan alan gönderilmez, kayıt
- * değişmez
+ * Kartta "Kira stopajı kalemi" sorulur mu: yalnız Türkiye'de (stopaj Türkiye'nin vergisi). Kira bölümünde resmi kirası
+ * yazılmamış kalemde; öteki kalemlerde kalem kira stopajı sayılıyorsa: kartın gösterdiği değer (`shown`), pencere açılırken
+ * kalemin değeri (`atOpen`, kayıttaki ya da addan) ya da seçim (`chosen`: kayıtta ya da kartta dokunulmuş; null = yok).
+ * Soru anahtarın o anki değerine bağlı değil: kapatılan anahtar yerinde kalır ve "değil" kaydedilir (bağımsız inceleme,
+ * 18 Aralık). Sorulmayan alan gönderilmez, kayıt değişmez
  */
-export function rentStopajAsked(i: { yabanci: boolean; section: FixedSection; officialRent: boolean; rentStopajItem: boolean }): boolean {
-  return !i.yabanci && ((i.section === "kira" && !i.officialRent) || i.rentStopajItem);
+export function rentStopajAsked(i: { yabanci: boolean; section: FixedSection; officialRent: boolean; shown: boolean; atOpen: boolean; chosen: boolean | null }): boolean {
+  return !i.yabanci && ((i.section === "kira" && !i.officialRent) || i.shown || i.atOpen || i.chosen !== null);
+}
+
+/**
+ * Kalem penceresinin seçim durumu: gösterilen grup ve işaret (`shownFixedChoices`), "Kira stopajı kalemi"nin sorulup
+ * sorulmadığı ve kayıtta gönderilen seçimler. Grup her kayıtta gider (seçilen ya da önerilen: pencereden kaydedilen kalemin
+ * grubu saklanır, adı değişse de değişmez); işaret yalnız sorulduysa. `open`: kalemin pencere açılırken kayıtlı hâli (yeni
+ * kalemde null); `group` / `stopajItem`: penceredeki seçim (açılışta kayıttaki, null = seçilmedi)
+ */
+export function fixedChoiceForm(i: {
+  open: { name: string; rentStopajItem: boolean | null } | null;
+  name: string;
+  section: FixedSection;
+  group: PanelFixedGroup | null;
+  stopajItem: boolean | null;
+  yabanci: boolean;
+  officialRent: boolean;
+}) {
+  const shown = shownFixedChoices({ name: i.name, section: i.section, panelGroup: i.group, rentStopajItem: i.stopajItem });
+  const stopajAsked = rentStopajAsked({
+    yabanci: i.yabanci,
+    section: i.section,
+    officialRent: i.officialRent,
+    shown: shown.rentStopajItem,
+    atOpen: i.open ? isRentStopajItem(i.open) : false,
+    chosen: i.stopajItem,
+  });
+  const save: { panelGroup: PanelFixedGroup; rentStopajItem?: boolean } = { panelGroup: shown.panelGroup, ...(stopajAsked ? { rentStopajItem: shown.rentStopajItem } : {}) };
+  return { ...shown, stopajAsked, save };
 }
 
 /** Grubun kısa adı (işlem geçmişi): "Reklam", "Diğer sabit giderler" */

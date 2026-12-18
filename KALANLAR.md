@@ -43,7 +43,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | PR #530 (0.102.0, taban #529), iki kez bağımsız incelendi; göç 0141: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
 | 11 | DP5-b | Çalışma kitabı, "Aylık Alımlar": kafe dışı satırın SUMIFS ölçütü satırın etiketine ("Karaoke box (kafe dışı, TOPLAM'a girmez)") bakıyor, Faturalar sayfasında yalnız ad var; dosya yeniden hesaplanınca o satır 0 olur. DP5'ten önce de böyleydi; TOPLAM ve Mal maliyeti etkilenmez. Ölçüt etiketten ayrılır; dosya ve altın karşılığı değişir | sırada |
 | 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan, Ayarlar'da düzenlenir; göçlü | PR #532 (0.104.0, taban #531), bir kez bağımsız incelendi: 9 bulgunun 8'i doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0142: `ingredient_categories` ve `count_groups`, malzemedeki değer değişmeyen anahtar; tohum koddaki listelerin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP6 kararları") |
-| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | PR #533 (0.105.0, taban #532), bağımsız incelenmedi. Göç 0143: `fixed_expenses`'e iki boş sütun (`panel_group`, `rent_stopaj_item`), göç doldurmaz; boş kalem bugünkü gibi adından, pencere addan önerir ve kaydeder; rakamlar ve çıktılar aynı. "Stopaj tahmini" kira stopajının çift sayım uyarısıdır (stopaj profili 27 Kasım'dan beri kartta). Kararlar aşağıda ("DP7 kararları") |
+| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | PR #533 (0.105.0, taban #532), bir kez bağımsız incelendi: 6 bulgunun 6'sı doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0143: `fixed_expenses`'e iki boş sütun (`panel_group`, `rent_stopaj_item`), göç doldurmaz; boş kalem bugünkü gibi adından, pencere addan önerir ve kaydeder; kapatılan kira stopajı anahtarı yerinde kalır, "değil" yazılır; rakamlar ve çıktılar aynı, yalnız Genel bakış'ın Kira ve Personel açıklaması "grubu seçilmedikçe" der (çalışma kitabının notu ve para altını da yalnız o iki cümlede). "Stopaj tahmini" kira stopajının çift sayım uyarısıdır (stopaj profili 27 Kasım'dan beri kartta). Kararlar aşağıda ("DP7 kararları") |
 | 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
 | 11 | DP9 | Köşelerin kalanı; Gelir-gider'in telefondaki ay çubuğu 24 px | sırada |
 | 11 | DP10 | ŞUBE-SABİTLE'nin siteye toplu yazımı; canlı site fiyatına yazdığı için birleştirmeden önce sahibe sorulur | sırada |
@@ -155,9 +155,16 @@ tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, ö
 - Göç doldurmaz, iki boş sütun ekler. Boş kalem DP7'den önceki kuralla adından bulunur (aynı fonksiyon,
   `src/lib/fixed-expense-choices.ts`). SQL'de yeniden yazılan kural her adda aynı sonucu veremezdi: küçük harf, Türkçe İ/ı ve
   aksan katlaması veritabanının yerel ayarına bağlı. Test, kuralı eski koddan kopyalanan başvuruyla 50 ad × 4 bölümde karşılaştırır.
-- Pencere grubu her kayıtta yazar (seçilen ya da önerilen); öneri ad ve bölüm değiştikçe yenilenir, kaydedilmiş seçim ad
-  değişse de kalır. "Kira stopajı kalemi" yalnız sorulduğunda yazılır: Türkiye şubesinde, resmi kirası olmayan kira kaleminde
-  ya da kalem işaretliyse (kaldırılabilsin). Yabancı şubede işaret reddedilir; grup serbest.
+- Pencere grubu her kayıtta yazar (seçilen ya da önerilen; planın "göçle doldurulur"u yerine zamanla her kalemde kayıtlı
+  seçim): pencereden kaydedilen kalemin grubu saklanır, adı değişse de değişmez; hiç kaydedilmeyen kalem adından bulunur.
+  Saklı grup yokken öneri "Kaydedince bu grup saklanır" notuyla görünür. "Kira stopajı kalemi" yalnız sorulduğunda yazılır:
+  Türkiye şubesinde, resmi kirası olmayan kira kaleminde ya da kalem kira stopajı sayılıyorsa (açılıştaki değeri, gösterilen
+  değeri ya da dokunulmuş seçimi; `fixedChoiceForm`). Soru anahtarın o anki değerine bağlı değil: kapatılan anahtar yerinde
+  kalır, "değil" yazılır (bağımsız inceleme). Yabancı şubede işaret reddedilir; grup serbest, alanın açıklaması orada
+  Harcamalar'daki etkisini söyler (aday sırası, aylık girişe çevirirken açılan kategorinin grubu).
+- Genel bakış'ın Kira ve Personel açıklamaları ("Ortak gider / aidat", "Muhasebeci") "grubu seçilmedikçe Diğer'de sayılır"
+  der. Aynı metin çalışma kitabının "Para nereye gitti?" satır notunda: para altınında (`tests/fixtures/para-altin/`) yalnız bu
+  iki cümle elle değişti, altın yeniden üretilmedi; aynılık betiği bu iki cümleyi eşitleyince fark kalmadığını gösterir.
 - Eylemde alan verilmezse değişmez (devam kopyası, eski sekme), `null` seçimi kaldırır (addan döner). İşlem geçmişi yalnız
   sonucu değişen seçimi yazar (" · Genel bakış grubu: Reklam", " · kira stopajı kalemi değil").
 - Bilerek dışarıda: Ödemeler'deki hatırlatıcının "kira stopajı / muhtasar" tanıması başlıktan (`src/lib/reminders.ts`);
