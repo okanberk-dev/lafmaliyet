@@ -1,5 +1,12 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/**
+ * Kitin köşe adları (globals.css @theme: --radius-card 18px, --radius-modal 22px) tailwind-merge'e köşe ölçüsü olarak
+ * tanıtılır: cn("rounded-xl", "rounded-card") tek sınıfa iner, sonra gelen kazanır. Tanıtılmasa ikisi de kalır ve
+ * hangisinin geçerli olacağı CSS'teki sıraya kalır.
+ */
+const twMerge = extendTailwindMerge({ extend: { theme: { radius: ["card", "modal"] } } });
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
