@@ -7,7 +7,8 @@
 //   gerektiğinde sorulur; işlem geçmişi yalnız değişen seçimi yazar;
 // - bağımsız inceleme (18 Aralık): anahtar kapatılınca yerinde kalır ve Kaydet "değil" gönderir (pencere gerçek olaylarla
 //   oynatılır: tıklamadan sonraki çizim ve eyleme giden yük); yabancı para birimli şubede grup alanının açıklaması
-//   Harcamalar'daki etkisini söyler; Genel bakış'ın grup açıklamaları "grubu seçilmedikçe" der.
+//   Harcamalar'daki etkisini söyler; Genel bakış balonunun grup açıklamaları "grubu seçilmedikçe" der (yalnız panel: model,
+//   çalışma kitabı ve dışa aktarım eski açıklamayı taşır, para altını değişmez).
 // Çalıştırma: npx tsx --test tests/sabit-gider-secimleri.test.ts
 
 import assert from "node:assert/strict";
@@ -24,6 +25,7 @@ import {
   fixedChoiceForm,
   fixedChoicesLog,
   isRentStopajItem,
+  panelFlowInfo,
   panelGroupGuess,
   panelGroupOf,
   rentStopajAsked,
@@ -541,11 +543,20 @@ test("pencere: grup alanının açıklaması — Türkiye'de \"Para nereye gitti
   assert.equal(anahtar((await pencereyiOyna({ ...BASE_ROW, name: "Kira stopajı" }, [], undefined, "KES")).html), null);
 });
 
-test("Genel bakış: grup açıklamaları seçimle çelişmez (\"grubu seçilmedikçe\"; seçim sabit gider penceresinde)", () => {
-  const hint = (k: PanelFixedGroup) => PANEL_FIXED_GROUPS.find((g) => g.key === k)!.hint;
-  for (const k of ["kira", "personel"] as const) {
-    assert.match(hint(k), /grubu seçilmedikçe Diğer'de sayılır/, k);
-    assert.match(hint(k), /Giderler'deki sabit gider penceresinden seçilir/, k);
-  }
-  for (const g of PANEL_FIXED_GROUPS) assert.doesNotMatch(g.hint, /(Muhasebeci|aidat) Diğer'de sayılır/, `${g.key}: koşulsuz kural cümlesi`);
+test("Genel bakış balonu: grup açıklaması \"grubu seçilmedikçe\" der ve seçimin yerini söyler; model ve dışa aktarım eski açıklamayı taşır", () => {
+  const NOT = "Kalemin grubu Giderler'deki sabit gider penceresinden seçilir; seçilmeyen kalem adından bulunur.";
+  const info = (k: PanelFixedGroup) => panelFlowInfo({ key: k, hint: PANEL_FIXED_GROUPS.find((g) => g.key === k)!.hint });
+  assert.equal(info("personel"), `Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci, grubu seçilmedikçe Diğer'de sayılır. ${NOT}`);
+  assert.equal(info("kira"), `Sabit Giderler'deki kira satırı. Ortak gider / aidat, grubu seçilmedikçe Diğer'de sayılır. ${NOT}`);
+  assert.equal(info("reklam"), `Reklam, Instagram, influencer gibi tanıtım giderleri. ${NOT}`);
+  for (const g of PANEL_FIXED_GROUPS) assert.doesNotMatch(info(g.key), /(Muhasebeci|aidat) Diğer'de sayılır/, `${g.key}: koşulsuz kural cümlesi`);
+  // "Bu aya özel giderler" satırı kendi açıklamasıyla
+  assert.equal(panelFlowInfo({ key: "extras", hint: "Gelir-gider tablosunda yalnızca bu ay için girilen satırlar." }), "Gelir-gider tablosunda yalnızca bu ay için girilen satırlar.");
+  // Model (çalışma kitabı ve dışa aktarım buradan okur): açıklama DP7'den önceki metin, para altını değişmez
+  const flow = fixedCostsForMonth(createModel(baslangic), AY).flow;
+  assert.equal(flow.find((l) => l.key === "personel")?.hint, "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci Diğer'de sayılır.");
+  assert.equal(flow.find((l) => l.key === "kira")?.hint, "Sabit Giderler'deki kira satırı. Ortak gider / aidat Diğer'de sayılır.");
+  for (const l of flow) assert.doesNotMatch(l.hint, /seçilmedikçe|sabit gider penceresi/, `${l.key}: modelde panelin metni yok`);
+  // Genel bakış'ın balonu panelin metnini kullanır
+  assert.match(readFileSync(join(root, "src/app/panel/page.tsx"), "utf8"), /info: `\$\{panelFlowInfo\(l\)\}\$\{listNote\}`/);
 });

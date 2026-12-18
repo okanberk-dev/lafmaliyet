@@ -189,27 +189,33 @@ export const MANUAL_PNL_ROWS: { key: string; section: FixedSection | "mal"; labe
   { key: "manual:diger", section: "genel", label: "DİĞER" },
 ];
 
-/**
- * Genel bakış'ın "Para nereye gitti?" kartındaki sabit gider grupları. Kalemin grubu Giderler'deki sabit gider penceresinde
- * seçilir; seçilmemişse addan ve bölümden bulunur (src/lib/fixed-expense-choices.ts): açıklamalar bu kuralı "grubu
- * seçilmedikçe" diye anlatır
- */
+/** Genel bakış'ın "Para nereye gitti?" kartındaki sabit gider grupları */
 export type PanelFixedGroup = "kira" | "personel" | "reklam" | "diger";
 
-export const PANEL_FIXED_GROUPS: { key: PanelFixedGroup; label: string; hint: string }[] = [
+/**
+ * `hint`: grubun açıklaması; model, çalışma kitabı ve dışa aktarım bunu taşır (para altını: metin değişmez). `panelHint`:
+ * yalnız panelin Genel bakış balonu, kalemin grubu seçilebildiği için (DP7) addan kuralı "grubu seçilmedikçe" diye anlatır;
+ * yoksa `hint`. Balon sonuna PANEL_GROUP_CHOICE_NOTE eklenir (src/lib/fixed-expense-choices.ts panelFlowInfo)
+ */
+export const PANEL_FIXED_GROUPS: { key: PanelFixedGroup; label: string; hint: string; panelHint?: string }[] = [
   {
     key: "kira",
     label: "Kira",
-    hint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat, grubu seçilmedikçe Diğer'de sayılır; kalemin grubu Giderler'deki sabit gider penceresinden seçilir.",
+    hint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat Diğer'de sayılır.",
+    panelHint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat, grubu seçilmedikçe Diğer'de sayılır.",
   },
   {
     key: "personel",
     label: "Personel (maaş + SGK, part-time, yemek)",
-    hint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci, grubu seçilmedikçe Diğer'de sayılır; kalemin grubu Giderler'deki sabit gider penceresinden seçilir.",
+    hint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci Diğer'de sayılır.",
+    panelHint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci, grubu seçilmedikçe Diğer'de sayılır.",
   },
   { key: "reklam", label: "Reklam (Instagram, influencer)", hint: "Reklam, Instagram, influencer gibi tanıtım giderleri." },
   { key: "diger", label: "Diğer sabit giderler", hint: "Elektrik, muhasebe, güvenlik, yazılım, ortak gider…" },
 ];
+
+/** Genel bakış balonunda her grubun açıklamasının sonu (yalnız panel; model ve dışa aktarım taşımaz) */
+export const PANEL_GROUP_CHOICE_NOTE = "Kalemin grubu Giderler'deki sabit gider penceresinden seçilir; seçilmeyen kalem adından bulunur.";
 
 /**
  * Sabit gider adından Panel grubunu bulmak için anahtar kelimeler. Ad Türkçe küçük harfe çevrilip

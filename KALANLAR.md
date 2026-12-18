@@ -43,7 +43,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | PR #530 (0.102.0, taban #529), iki kez bağımsız incelendi; göç 0141: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
 | 11 | DP5-b | Çalışma kitabı, "Aylık Alımlar": kafe dışı satırın SUMIFS ölçütü satırın etiketine ("Karaoke box (kafe dışı, TOPLAM'a girmez)") bakıyor, Faturalar sayfasında yalnız ad var; dosya yeniden hesaplanınca o satır 0 olur. DP5'ten önce de böyleydi; TOPLAM ve Mal maliyeti etkilenmez. Ölçüt etiketten ayrılır; dosya ve altın karşılığı değişir | sırada |
 | 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan, Ayarlar'da düzenlenir; göçlü | PR #532 (0.104.0, taban #531), bir kez bağımsız incelendi: 9 bulgunun 8'i doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0142: `ingredient_categories` ve `count_groups`, malzemedeki değer değişmeyen anahtar; tohum koddaki listelerin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP6 kararları") |
-| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | PR #533 (0.105.0, taban #532), bir kez bağımsız incelendi: 6 bulgunun 6'sı doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0143: `fixed_expenses`'e iki boş sütun (`panel_group`, `rent_stopaj_item`), göç doldurmaz; boş kalem bugünkü gibi adından, pencere addan önerir ve kaydeder; kapatılan kira stopajı anahtarı yerinde kalır, "değil" yazılır; rakamlar ve çıktılar aynı, yalnız Genel bakış'ın Kira ve Personel açıklaması "grubu seçilmedikçe" der (çalışma kitabının notu ve para altını da yalnız o iki cümlede). "Stopaj tahmini" kira stopajının çift sayım uyarısıdır (stopaj profili 27 Kasım'dan beri kartta). Kararlar aşağıda ("DP7 kararları") |
+| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | PR #533 (0.105.0, taban #532), bir kez bağımsız incelendi: 6 bulgunun 6'sı doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0143: `fixed_expenses`'e iki boş sütun (`panel_group`, `rent_stopaj_item`), göç doldurmaz; boş kalem bugünkü gibi adından, pencere addan önerir ve kaydeder; kapatılan kira stopajı anahtarı yerinde kalır, "değil" yazılır; rakamlar ve çıktılar aynı; yalnız Genel bakış balonundaki grup açıklaması "grubu seçilmedikçe" der ve seçimin yerini söyler (çalışma kitabı ve dışa aktarım eski cümlede, aşağıda). "Stopaj tahmini" kira stopajının çift sayım uyarısıdır (stopaj profili 27 Kasım'dan beri kartta). Kararlar aşağıda ("DP7 kararları") |
 | 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
 | 11 | DP9 | Köşelerin kalanı; Gelir-gider'in telefondaki ay çubuğu 24 px | sırada |
 | 11 | DP10 | ŞUBE-SABİTLE'nin siteye toplu yazımı; canlı site fiyatına yazdığı için birleştirmeden önce sahibe sorulur | sırada |
@@ -162,9 +162,12 @@ tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, ö
   değeri ya da dokunulmuş seçimi; `fixedChoiceForm`). Soru anahtarın o anki değerine bağlı değil: kapatılan anahtar yerinde
   kalır, "değil" yazılır (bağımsız inceleme). Yabancı şubede işaret reddedilir; grup serbest, alanın açıklaması orada
   Harcamalar'daki etkisini söyler (aday sırası, aylık girişe çevirirken açılan kategorinin grubu).
-- Genel bakış'ın Kira ve Personel açıklamaları ("Ortak gider / aidat", "Muhasebeci") "grubu seçilmedikçe Diğer'de sayılır"
-  der. Aynı metin çalışma kitabının "Para nereye gitti?" satır notunda: para altınında (`tests/fixtures/para-altin/`) yalnız bu
-  iki cümle elle değişti, altın yeniden üretilmedi; aynılık betiği bu iki cümleyi eşitleyince fark kalmadığını gösterir.
+- Genel bakış balonunda Kira ve Personel açıklamaları ("Ortak gider / aidat", "Muhasebeci") "grubu seçilmedikçe Diğer'de
+  sayılır" der, her grubun balonu seçimin sabit gider penceresinde yapıldığını söyler (`panelHint`, `PANEL_GROUP_CHOICE_NOTE`,
+  `panelFlowInfo`; yalnız panel). **Sahibin kararına bırakıldı:** çalışma kitabının "Para nereye gitti?" satır notu ve dışa
+  aktarım grubun eski açıklamasını ("Muhasebeci Diğer'de sayılır", "Ortak gider / aidat Diğer'de sayılır") taşımaya devam
+  eder; değiştirmek para altın dosyalarını (`tests/fixtures/para-altin/calisma-kitabi.json`, `db/disa-aktarim.json`)
+  değiştirir, altınlar yeniden üretilmez ve elle de değiştirilmez.
 - Eylemde alan verilmezse değişmez (devam kopyası, eski sekme), `null` seçimi kaldırır (addan döner). İşlem geçmişi yalnız
   sonucu değişen seçimi yazar (" · Genel bakış grubu: Reklam", " · kira stopajı kalemi değil").
 - Bilerek dışarıda: Ödemeler'deki hatırlatıcının "kira stopajı / muhtasar" tanıması başlıktan (`src/lib/reminders.ts`);

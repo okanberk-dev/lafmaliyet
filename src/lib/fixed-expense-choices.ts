@@ -9,7 +9,7 @@
  */
 
 import type { FixedSection } from "./calc/types";
-import { PANEL_FIXED_GROUPS, PANEL_GROUP_KEYWORDS, type PanelFixedGroup } from "./constants";
+import { PANEL_FIXED_GROUPS, PANEL_GROUP_CHOICE_NOTE, PANEL_GROUP_KEYWORDS, type PanelFixedGroup } from "./constants";
 
 /** Türkçe küçük harf, ı→i, aksansız: anahtar kelime aramak için */
 function foldKey(s: string): string {
@@ -102,6 +102,16 @@ export function fixedChoiceForm(i: {
   });
   const save: { panelGroup: PanelFixedGroup; rentStopajItem?: boolean } = { panelGroup: shown.panelGroup, ...(stopajAsked ? { rentStopajItem: shown.rentStopajItem } : {}) };
   return { ...shown, stopajAsked, save };
+}
+
+/**
+ * Genel bakış'ın "Para nereye gitti?" balonundaki açıklama (yalnız panel): grupta panelin metni ("grubu seçilmedikçe")
+ * ve seçimin nerede yapıldığı; "Bu aya özel giderler" satırında satırın kendi açıklaması. Model, çalışma kitabı ve dışa
+ * aktarım satırın `hint`'ini taşır, bu metni değil (para altını)
+ */
+export function panelFlowInfo(l: { key: PanelFixedGroup | "extras"; hint: string }): string {
+  const g = PANEL_FIXED_GROUPS.find((x) => x.key === l.key);
+  return g ? `${g.panelHint ?? l.hint} ${PANEL_GROUP_CHOICE_NOTE}` : l.hint;
 }
 
 /** Grubun kısa adı (işlem geçmişi): "Reklam", "Diğer sabit giderler" */
