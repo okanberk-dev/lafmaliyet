@@ -905,9 +905,11 @@ export function PnlGrid({
             transition={{ duration: 0.32, ease: EASE_OUT }}
           >
             {/* Şerit beyaz kuyuda: çerçevenin boşluğu da beyaz olsun (bileşen panel zeminine göre çizer). md'den itibaren
-                verisi olan son ay çerçeveli; telefonda aşağıdaki tek ay görünümünün ayı çerçeveli ve aya dokununca o ay açılır. */}
+                verisi olan son ay çerçeveli; telefonda aşağıdaki tek ay görünümünün ayı çerçeveli ve aya dokununca o ay açılır.
+                Telefonda şerit kuyunun yan payına 6 px taşar: 375 px'te (343 px içerik) her ayın düğmesi 24 px'ten geniş, 53 px
+                yüksek (12 × 44 px tek satıra sığmaz; 44 px'lik eşdeğeri tek ay görünümünün yapışkan ay seçicisi). */}
             <SegmentStrip segments={strip} activeKey={latestMonth} showLabels className="[&_li]:ring-offset-surface max-md:hidden" />
-            <div className="relative md:hidden">
+            <div className="relative -mx-1.5 md:hidden">
               {/* Ekran okuyucu ayları üzerine konan düğmelerden okur */}
               <div aria-hidden="true">
                 <SegmentStrip segments={strip} activeKey={phoneMonth} showLabels className="[&_li]:ring-offset-surface" />

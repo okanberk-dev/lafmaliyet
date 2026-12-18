@@ -213,7 +213,7 @@ export function MonthView({
                   <button
                     type="button"
                     onClick={() => openEdit(revenueRow.def, revenueRow.cells[i])}
-                    className="-mx-1 -my-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-1 text-left underline decoration-line-strong decoration-dotted underline-offset-4"
+                    className="relative -mx-1 my-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-1 text-left underline decoration-line-strong decoration-dotted underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-3 after:content-['']"
                     aria-label={`Aylık ciroyu (KDV dahil, POS) ${revenueNet === null ? "girin" : "düzenleyin"}`}
                   >
                     {revenueNet === null ? "girilmedi · gir" : fmt(revenueNet)}
