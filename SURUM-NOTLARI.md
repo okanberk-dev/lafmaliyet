@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.10 (18 Aralık 2026)
+
+- Mağaza ekranlarında (sayım, mal kabul, stok çıkışı, stok özeti, ürün bul, Ürünler ve içe aktarma) kutuların köşeleri kartlarla aynı; ürün listesinde satırın vurgusu çizgiye kadar düz. Reçete kartı yüklenirken görünen iskeletin özet kutusu da kartlarla aynı köşede. Yazılar, rakamlar ve yerleşim aynı.
+
 ## 0.105.9 (18 Aralık 2026)
 
 - Sayfa yüklenirken görünen kart iskeletleri (Genel bakış, Onaylar, Siparişler, yönetim konsolu ve öteki sayfalar) kartlarla aynı köşede. Yazılar, rakamlar ve yerleşim aynı.
