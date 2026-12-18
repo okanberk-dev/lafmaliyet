@@ -49,6 +49,7 @@ import {
   type PosMenuItem,
 } from "../src/lib/menu/pos-menu";
 import type { BranchMenuItem } from "../src/lib/menu/sale-items";
+import { SEMA_DOSYALARI } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -318,7 +319,7 @@ test("uç: önce bağlantı, imza anahtarın şubesiyle, önbelleksiz, oturumsuz
 });
 
 test("menü işareti: kasaya giden alanı yazan her yol işareti aynı işlemde oynatır; satış kalemi tablolarına başka dosya yazmaz", () => {
-  const files = walk("src").filter((f) => f !== "src/server/db/schema.ts");
+  const files = walk("src").filter((f) => !SEMA_DOSYALARI.includes(f));
   // Satış kalemi tablolarına yazan dosyalar (ORM ya da ham SQL)
   const orm = /\.(insert|update|delete)\(s\.(saleItems|saleItemBranches|saleItemBranchPrices)\)/;
   const raw = /\b(insert into|update|delete from)\s+"?(sale_items|sale_item_branches|sale_item_branch_prices)\b/i;

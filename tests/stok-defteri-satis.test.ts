@@ -26,6 +26,7 @@ import {
   type RecipeVersionInput,
 } from "../src/lib/stok-defteri";
 import { estimateStock, type StockEstimateInput } from "../src/lib/stock-estimate";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const close = (actual: number, expected: number, label: string, tol = 1e-9) =>
   assert.ok(Math.abs(actual - expected) <= tol * Math.max(1, Math.abs(expected)), `${label}: beklenen ${expected}, bulunan ${actual}`);
@@ -561,6 +562,6 @@ test("recipe_items'a yazan her yol aynı işlemde reçete sürümü yazar (yeni 
   assert.match(readFileSync(join(process.cwd(), "src/server/actions/products.ts"), "utf8"), /source: "edit"/);
   assert.match(readFileSync(join(process.cwd(), "src/server/actions/recipe-requests.ts"), "utf8"), /source: "approval"/);
   // Sürümsüz değişiklik yolu yok: malzeme reçetede varken silinemez (restrict), ürün yalnız satışı yoksa silinir
-  const schema = readFileSync(join(SRC, "server/db/schema.ts"), "utf8");
+  const schema = semaKaynagi();
   assert.match(schema, /ingredientId: integer\("ingredient_id"\)\s*\.notNull\(\)\s*\.references\(\(\) => ingredients\.id, \{ onDelete: "restrict" \}\)/);
 });

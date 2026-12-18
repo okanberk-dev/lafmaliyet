@@ -37,6 +37,7 @@ import {
   type SettingVersion,
 } from "../src/lib/month-settings";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { motorKaynagi } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -185,7 +186,7 @@ test("sürüm yükselince yalnız sürüm 2 ve üstü aylar değişir: sürüm 1
 });
 
 test("motor sürüme tek yerden bakar: okuyucu (calcVersionOf), kural bayrağı (tekKurus) ve dışa verilen ad", () => {
-  const src = read("src/lib/calc/engine.ts");
+  const src = motorKaynagi();
   const code = src.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
   const uses = code.filter((l) => /hesapSurumu/.test(l));
   assert.equal(uses.length, 2, `beklenmedik kullanım:\n${uses.join("\n")}`);
@@ -201,7 +202,7 @@ test("motor sürüme tek yerden bakar: okuyucu (calcVersionOf), kural bayrağı 
     "src/lib/month-settings.ts",
     "src/lib/constants.ts",
     "src/lib/calc/types.ts",
-    "src/lib/calc/engine.ts",
+    "src/lib/calc/engine/model.ts",
     "src/server/actions/settings.ts",
     "src/server/setting-versions.ts",
     "src/app/panel/ayarlar/calc-version-card.tsx",

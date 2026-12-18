@@ -15,6 +15,7 @@ import { ROLE_ORDER, ROLES } from "../src/lib/constants";
 import { blockReasonOf, RECIPIENT_LISTS } from "../src/lib/notify-recipients";
 import { ASSIGNABLE_ROLES, CAPABILITIES, canOpen, homeFor, isRetiredRole, isRole, RETIRED_ROLES, retiredRedirect, ROLE_PERMISSIONS, TWO_FACTOR_ROLES } from "../src/lib/roles";
 import { asistanRoluIzinli, asistanSesAyariOf, ASISTAN_ROLLERI } from "../src/server/asistan-ses/bayrak";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 process.env.AUTH_SECRET ??= "muhasebeci-kaldirildi-saf-testi-icin-otuz-iki-karakter";
 
@@ -30,7 +31,7 @@ test("rol: verilebilen üç rol; muhasebeci kaldırılan rol, adı eski hesaplar
   assert.equal(ROLES.accountant, "Muhasebeci", "eski hesabın ve İşlem geçmişinin adı");
   assert.equal(isRole("accountant"), false, "oturum çerezi ve veritabanı satırı rolü tanımaz");
   // Veritabanı değeri ve kısıtı aynen (eski satırlar okunur, göç DROP etmez)
-  const schema = read("src/server/db/schema.ts");
+  const schema = semaKaynagi();
   assert.match(schema, /role: text\("role", \{ enum: \["admin", "manager", "staff", "accountant"\] \}\)/);
   assert.match(schema, /check\("users_role_ck", sql`\$\{t\.role\} in \('admin','manager','staff','accountant'\)`\)/);
 });

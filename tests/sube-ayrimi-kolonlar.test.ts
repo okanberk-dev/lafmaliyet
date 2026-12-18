@@ -13,6 +13,7 @@ import { checklistAlerts, type AlertList } from "../src/lib/checklist-alerts";
 import { checklistBell, checklistHref, checklistKey, sharedListName, sharedRunBranches, type ChecklistLite } from "../src/lib/checklists";
 import { closedDayBellLists, type ClosedMarks } from "../src/lib/closed-days";
 import { investmentBranchLabel, investmentTotals } from "../src/lib/investments";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const ROOT = process.cwd();
 const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
@@ -224,7 +225,7 @@ test("satış kaleminin şubeleri ve şube fiyatı: şube sütunu yabancı anaht
   assert.match(sql, /"sale_item_branches_branch_id_branches_id_fk"[^;]*ON DELETE cascade/);
   assert.match(sql, /"sale_item_branch_prices_branch_id_branches_id_fk"[^;]*ON DELETE cascade/);
   // branchId() yardımcısı (varsayılan Tuzla) kullanılmaz: şubesiz satır anlamsız, silme sayımına (branchUsageCount) girmez
-  const schema = read("src/server/db/schema.ts");
+  const schema = semaKaynagi();
   for (const t of ["saleItemBranches", "saleItemBranchPrices"]) {
     const part = schema.slice(schema.indexOf(`export const ${t} = pgTable(`)).split(/\nexport const /)[0];
     assert.match(part, /branchId: text\("branch_id"\)\s*\.notNull\(\)\s*\.references\(\(\) => branches\.id, \{ onDelete: "cascade" \}\)/, t);

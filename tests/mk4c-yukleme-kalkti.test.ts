@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { SETTINGS_SECTIONS } from "../src/app/panel/ayarlar/sections";
+import { SEMA_DOSYALARI, semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const read = (f: string) => readFileSync(join(root, f), "utf8");
@@ -94,7 +95,7 @@ test("yazan yol yok: içe aktarılmış günler ve başlıkları yalnız okunur;
   const bulunan: string[] = [];
   for (const f of files) {
     const text = read(f);
-    if (f === "src/server/db/schema.ts") continue;
+    if (SEMA_DOSYALARI.includes(f)) continue;
     if (/\.(insert|update|delete)\(s\.modposImport(Days|s)\b/.test(text) || /into modpos_import(_days|s)\b|update modpos_import(_days|s)\b|delete from modpos_import(_days|s)\b/i.test(text)) bulunan.push(f);
   }
   assert.deepEqual(bulunan, [], "modpos_import_days ve modpos_imports'a yazan kod kalmadı");
@@ -104,7 +105,7 @@ test("yazan yol yok: içe aktarılmış günler ve başlıkları yalnız okunur;
     assert.match(actions, new RegExp(`export async function ${kalir}\\b`), `${kalir} yerinde`);
   assert.doesNotMatch(actions, /export async function (importSales|parseSalesFile|clearMonthSales)\b/);
   // sales_lines tablosu ve `import_batch` sütunu yerinde: eski aylardaki yüklenmiş satırlar okunmaya devam eder
-  const schema = read("src/server/db/schema.ts");
+  const schema = semaKaynagi();
   assert.match(schema, /export const salesLines = pgTable\(/);
   assert.match(schema, /export const modposImportDays = pgTable\(\s*"modpos_import_days"/);
   assert.match(schema, /export const modposImports = pgTable\("modpos_imports"/);

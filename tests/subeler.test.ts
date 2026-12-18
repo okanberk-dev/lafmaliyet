@@ -33,6 +33,7 @@ import {
   suggestBranchId,
   type BranchRow,
 } from "../src/lib/branches";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const row = (p: Partial<BranchRow> & { id: string }): BranchRow => ({
   name: p.id,
@@ -199,7 +200,7 @@ test("sıralama: önce sıra, sonra Türkçe ada göre; girdi değişmez", () =>
 const oku = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 test("şube sütunu taşıyan her tablo silme denetimine girer: yeni para tablosu sessizce kaçamaz", () => {
-  const sema = oku("src/server/db/schema.ts");
+  const sema = semaKaynagi();
   // Şemada branchId()/branchIdNullable() çağıran tabloların adları
   const tablolar = new Set<string>();
   const parcalar = sema.split(/\nexport const /).slice(1);
@@ -248,7 +249,7 @@ test("bütünlük denetimi şubeye göre süzülmez: silme güvenliği bütün i
 });
 
 test("gider şubesi boş kalabilir: işletme geneli gider tek şube seçiliyken de görünür", () => {
-  const sema = oku("src/server/db/schema.ts");
+  const sema = semaKaynagi();
   const gider = sema.slice(sema.indexOf("export const expenseEntries"));
   assert.match(gider.slice(0, 2000), /branchIdNullable\(\)/, "gider şubesi zorunlu olmamalı (işletme geneli: kira, muhasebe, abonelik)");
   const kapsam = oku("src/server/branch-scope.ts");

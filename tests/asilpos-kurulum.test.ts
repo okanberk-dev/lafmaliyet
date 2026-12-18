@@ -28,6 +28,7 @@ import {
 } from "../src/lib/asilpos/kurulum";
 import { kurulumMail } from "../src/lib/asilpos/kurulum-mail";
 import { NEW_BRANCH_FEATURES, siteBagli } from "../src/lib/branch-features";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const KOD = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde";
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
@@ -289,7 +290,7 @@ test("göç 0102: yeni şubenin varsayılanı yalnız yemek kartı; site yalnız
   assert.match(sql, /array_append\("features", 'site'\)/);
   assert.match(sql, /WHERE "id" IN \('tuzla', 'marina'\)/);
   assert.equal(sql.match(/'site'/g)?.length, 2, "site başka şubeye eklenmez");
-  assert.match(read("src/server/db/schema.ts"), /features: text\("features"\)\.array\(\)\.notNull\(\)\.default\(sql`'\{yemek_karti\}'::text\[\]`\)/);
+  assert.match(semaKaynagi(), /features: text\("features"\)\.array\(\)\.notNull\(\)\.default\(sql`'\{yemek_karti\}'::text\[\]`\)/);
   assert.deepEqual([...NEW_BRANCH_FEATURES], ["yemek_karti"]);
 });
 
