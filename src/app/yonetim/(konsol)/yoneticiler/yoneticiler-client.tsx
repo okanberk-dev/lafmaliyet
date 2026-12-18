@@ -276,7 +276,7 @@ export function Yoneticiler({
           {yoneticiler.map((u) => {
             const ben = u.id === meId;
             return (
-              <li key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-panel px-4 py-3.5${u.active ? "" : " opacity-70"}`}>
+              <li key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-panel px-4 py-3.5${u.active ? "" : " opacity-70"}`}>
                 <Avatar name={u.name} />
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="font-semibold break-words text-ink">
@@ -478,7 +478,7 @@ function YoneticiPenceresi({
             <Power size={15} /> {u.active ? "Pasif yap (kapat)" : "Yeniden aktif yap (aç)"}
           </Button>
         </div>
-        <form onSubmit={adEposta} className="space-y-3 rounded-2xl bg-panel p-3">
+        <form onSubmit={adEposta} className="space-y-3 rounded-card bg-panel p-3">
           <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink-soft">
             <Pencil size={15} aria-hidden /> Adı ve giriş e-postası
           </p>
@@ -506,7 +506,7 @@ function YoneticiPenceresi({
             Kaydet
           </Button>
         </form>
-        <form onSubmit={al} className="space-y-3 rounded-2xl bg-panel p-3">
+        <form onSubmit={al} className="space-y-3 rounded-card bg-panel p-3">
           <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink-soft">
             <UserMinus size={15} aria-hidden /> Yöneticiliği al
           </p>
@@ -617,7 +617,7 @@ function YoneticiEkle({ onClose, onSoru }: { onClose: () => void; onSoru: (q: So
             <ToggleRow title="Aktif (giriş yapabilir)" label="Aktif (giriş yapabilir)" checked={active} onChange={setActive} />
           </>
         ) : (
-          <p className="rounded-2xl bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">
+          <p className="rounded-card bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">
             Eklediğinizde tek kullanımlık bağlantı oluşur (72 saat); kişi parolasını kendisi belirler. Bağlantıyı sonraki ekrandan iletirsiniz.
           </p>
         )}

@@ -300,7 +300,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                 <Input id={ALAN.acilis} type="date" value={t.openedOn} onChange={(e) => guncelle({ openedOn: e.target.value })} />
               </Field>
             </div>
-            <fieldset className="space-y-4 rounded-2xl p-4 ring-1 ring-line">
+            <fieldset className="space-y-4 rounded-card p-4 ring-1 ring-line">
               <legend className="px-1 text-sm font-medium text-ink">Fiş{kimlikGerekli(t) ? "" : " (isteğe bağlı)"}</legend>
               <p className="text-[13px] text-ink-soft">
                 {kimlikGerekli(t)
@@ -414,7 +414,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                 <Input id={ALAN.eposta} type="email" inputMode="email" autoComplete="off" value={t.email} aria-invalid={hatalar.eposta ? true : undefined} onChange={(e) => alan("eposta", { email: e.target.value })} />
               </Field>
             </div>
-            <fieldset className="space-y-3 rounded-2xl p-4 ring-1 ring-line">
+            <fieldset className="space-y-3 rounded-card p-4 ring-1 ring-line">
               <legend className="px-1 text-sm font-medium text-ink">İlk personel (isteğe bağlı)</legend>
               <p className="text-[13px] text-ink-soft">
                 Kasa bu şubeye bağlanınca hesaplar bu ad ve PIN&apos;lerle açılır. PIN&apos;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir.
@@ -627,7 +627,7 @@ function SecimKarti({
   return (
     <label
       className={cn(
-        "relative flex min-h-11 gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-accent/60",
+        "relative flex min-h-11 gap-3 rounded-card bg-surface p-4 ring-1 ring-line transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-accent/60",
         secili && "ring-2 ring-ink",
         kapali ? "cursor-not-allowed" : "cursor-pointer hover:ring-line-strong",
         secili && !kapali && "hover:ring-ink",
@@ -742,7 +742,7 @@ function PersonelSatiri({
 
 function OzetBolumu({ baslik, satirlar, onDuzenle }: { baslik: string; satirlar: [string, string][]; onDuzenle: () => void }) {
   return (
-    <section className="rounded-2xl bg-panel px-4 py-3">
+    <section className="rounded-card bg-panel px-4 py-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-ink">{baslik}</h3>
         <Button type="button" size="sm" variant="ghost" onClick={onDuzenle} aria-label={`${baslik}: düzenle`}>

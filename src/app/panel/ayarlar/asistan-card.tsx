@@ -91,7 +91,7 @@ export async function AsistanCard() {
           initial={{ ...ayar }}
           subeler={subeler.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }))}
         />
-        <div className="space-y-1 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+        <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="text-ink">
             <span className="text-ink-mute">Bu ay:</span> {kart ? kart.satir : "okunamadı"}
             {kart?.usd !== null && kart?.usd !== undefined ? ` · yaklaşık ${usdText(kart.usd)}${kart.kaynak === "elevenlabs" ? " (ses hizmetinin bildirdiği)" : ""}` : ""}
@@ -119,7 +119,7 @@ export async function AsistanCard() {
           <Notice tone="neutral" size="sm" risk="para" title={`Bu ayki asistan maliyeti ${num(AYLIK_UYARI_USD)} $ eşiğine yaklaşıyor`} />
         ) : null}
         {kirilim && kirilim.gunler.length ? (
-          <details className="rounded-2xl px-4 py-3 text-sm ring-1 ring-line">
+          <details className="rounded-card px-4 py-3 text-sm ring-1 ring-line">
             <summary className="cursor-pointer font-medium text-ink">Bu ayın ayrıntısı: gün, kişi ve kanal</summary>
             <div className="mt-3 grid gap-4 md:grid-cols-3">
               <KirilimTablosu baslik="Kanal" kalemler={kirilim.kanallar} ad={(k) => KANAL_ADLARI[k.ad] ?? k.ad} />
@@ -150,7 +150,7 @@ export async function AsistanCard() {
         <Link href="/panel/ayarlar/asistan-gorusmeleri" className="inline-flex items-center gap-1 text-sm font-medium text-ink underline-offset-4 hover:underline">
           Asistan görüşmeleri <ChevronRight className="size-4" />
         </Link>
-        <div className="space-y-1 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+        <div className="space-y-1 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
           <p className="text-[13px] font-medium text-ink">{ASISTAN_KVKK_BASLIGI}</p>
           <ul className="list-disc space-y-0.5 pl-5 text-[13px] leading-5 text-pretty text-ink-mute">
             {ASISTAN_KVKK_METNI.map((m) => (

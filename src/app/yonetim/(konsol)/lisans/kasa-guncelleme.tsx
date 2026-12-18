@@ -76,7 +76,7 @@ function Satir({ s, enYeni, surumler }: { s: KasaSatiri; enYeni: KasaListesi["en
     new Promise<string | null>((resolve, reject) => basla(async () => is().then(resolve, reject)));
 
   return (
-    <li className="flex flex-col gap-2 rounded-2xl bg-panel px-4 py-3.5">
+    <li className="flex flex-col gap-2 rounded-card bg-panel px-4 py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-ink">{etiket}</p>

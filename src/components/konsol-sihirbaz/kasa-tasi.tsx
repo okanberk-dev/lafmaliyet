@@ -199,7 +199,7 @@ export function KasaTasiSihirbazi({
         <WizardPanel id="eski" title="Eski kasa" active={adim === "eski"} className="space-y-4">
           <AdimBasi baslik="Eski kasayı durdurun" aciklama="Şubenin adını yazın ve kendi parolanızla onaylayın. Bekleyen kurulum bağlantıları da iptal olur." />
           {sube && kurulu ? (
-            <div className="space-y-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <div className="space-y-4 rounded-card bg-surface p-4 ring-1 ring-line">
               <p className="text-[13px] text-ink-mute">{kasaDurumMetni(d)}</p>
               <Field label={`Onay için şubenin adını yazın: ${sube.name}`} htmlFor="kt-ad">
                 <Input id="kt-ad" value={ad} autoComplete="off" onChange={(e) => setAd(e.target.value)} />

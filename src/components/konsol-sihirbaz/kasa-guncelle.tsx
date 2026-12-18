@@ -141,7 +141,7 @@ export function KasaGuncelleSihirbazi({
           {satirlar.length ? (
             <ul className="flex flex-col gap-2">
               {satirlar.map((s) => (
-                <li key={s.id} className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+                <li key={s.id} className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
                     {s.uygun ? (
                       <Checkbox label={<span className="font-semibold">{s.etiket}</span>} checked={secim.includes(s.id)} onChange={(e) => sec(s.id, e.target.checked)} />

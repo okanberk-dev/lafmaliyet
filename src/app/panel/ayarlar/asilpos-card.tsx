@@ -154,7 +154,7 @@ function KeySection({ data, nameOf }: { data: AnahtarUyumuKarti; nameOf: (id: st
   ].filter(Boolean);
   return (
     <section className="space-y-3" aria-label="Uzaktan ve site anahtarı">
-      <div className="space-y-1.5 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+      <div className="space-y-1.5 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <p className="font-medium text-ink">Uzaktan ve site anahtarı</p>
           <AsilposKeyTest />
@@ -215,7 +215,7 @@ function TillSection({
   return (
     <section className="space-y-4" aria-label={branchName ? `AsilPOS · ${branchName}` : undefined}>
         {branchName ? <p className="text-sm font-semibold text-ink">{branchName}</p> : null}
-        <div className="space-y-1.5 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+        <div className="space-y-1.5 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Badge tone={sum.tone} dot>
               {sum.badge}
@@ -266,7 +266,7 @@ function TillSection({
         ) : null}
 
         {/* Geçiş günü burada salt okunur: değiştirmek Yönetim konsolunda (K-C; saveAsilposSwitchDay yalnız konsol oturumuyla) */}
-        <div className="space-y-1 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+        <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="text-ink">
             <span className="text-ink-mute">AsilPOS&apos;a geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (gelen günler deneme)"}
           </p>
@@ -278,7 +278,7 @@ function TillSection({
             <p className="text-[13px] font-medium text-ink-soft">
               Gelen günler{data.totalDays > data.days.length ? ` (son ${data.days.length}; toplam ${num(data.totalDays)})` : ""}
             </p>
-            <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+            <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
               {data.days.map((d) => (
                 <li key={d.date} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                   <div className="min-w-0 flex-1">

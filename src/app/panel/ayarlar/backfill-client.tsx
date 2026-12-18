@@ -76,7 +76,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
   const recentList = recent.length ? (
     <div className="space-y-2">
       <p className="text-[13px] font-medium text-ink-soft">Son toplu atamalar</p>
-      <ul className="divide-y divide-line-strong/70 rounded-2xl bg-surface px-4 ring-1 ring-line">
+      <ul className="divide-y divide-line-strong/70 rounded-card bg-surface px-4 ring-1 ring-line">
         {recent.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm">
             <span className="text-ink">
@@ -162,7 +162,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
                 <p className="text-[13px] font-medium text-ink-soft">
                   {label} <span className="text-ink-mute tabular">({rows.length})</span>
                 </p>
-                <ul className="divide-y divide-line-strong/70 rounded-2xl bg-surface px-4 ring-1 ring-line">
+                <ul className="divide-y divide-line-strong/70 rounded-card bg-surface px-4 ring-1 ring-line">
                   {rows.map((i) => (
                     <li key={keyOf(i)} className="flex items-start gap-3 py-2.5 text-sm">
                       <input

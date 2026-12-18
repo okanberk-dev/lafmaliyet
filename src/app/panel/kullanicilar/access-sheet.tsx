@@ -43,7 +43,7 @@ function Row({
       <button
         type="button"
         onClick={() => onCopy(copyKey, value, `${label} kopyalandı.`)}
-        className="-mr-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+        className="-mr-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
         aria-label={`${label} kopyala`}
       >
         {copied === copyKey ? <Check size={17} className="text-good" /> : <Copy size={17} />}
@@ -129,7 +129,7 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
       }
     >
       <div className="space-y-4 pb-2">
-        <dl className="divide-y divide-line rounded-2xl bg-panel px-4 py-3.5">
+        <dl className="divide-y divide-line rounded-card bg-panel px-4 py-3.5">
           <Row label="Panel adresi" copyKey="url" value={info.loginUrl} copied={copied} onCopy={copyRow}>
             {info.loginUrl}
           </Row>
@@ -192,7 +192,7 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
           </div>
         </div>
 
-        <details className="group rounded-2xl bg-surface ring-1 ring-line">
+        <details className="group rounded-card bg-surface ring-1 ring-line">
           <summary className="flex min-h-11 cursor-pointer list-none items-center px-4 text-[13px] font-medium text-ink-soft select-none">Gidecek mesajı gör</summary>
           <pre className="px-4 pb-4 font-sans text-[13px] leading-5 whitespace-pre-wrap break-words text-ink-soft">{message}</pre>
         </details>

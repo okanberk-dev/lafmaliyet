@@ -503,7 +503,7 @@ const ROLE_ALLOW: readonly [string, string][] = [
   ["src/app/panel/hammaddeler/ingredients-client.tsx", 'id="i-active-err"'], // 56 alan hatası (Field)
   ["src/app/panel/hammaddeler/price-holds.tsx", "flex items-center gap-1.5 text-info"], // 59 okunuyor durumu
   ["src/app/panel/kontrol/[id]/run-form.tsx", 'aria-live="polite" className="mb-1.5'], // 126 ilerleme sayacı
-  ["src/app/panel/parasut/parasut-client.tsx", "rounded-2xl bg-surface px-3.5 py-2.5 text-sm"], // 161 okuma ilerlemesi
+  ["src/app/panel/parasut/parasut-client.tsx", "rounded-card bg-surface px-3.5 py-2.5 text-sm"], // 161 okuma ilerlemesi
   ["src/app/panel/urunler/fiyatlar/bulk-editor.tsx", "rounded-card bg-surface px-4 py-3 text-sm text-ink-soft"], // 248 boş önizleme
 ];
 

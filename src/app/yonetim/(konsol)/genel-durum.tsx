@@ -130,7 +130,7 @@ export function DikkatListesi({ maddeler }: { maddeler: DikkatMaddesi[] }) {
           {maddeler.map((m) => {
             const t = DIKKAT[m.ton];
             return (
-              <li key={`${m.tur}:${m.baslik}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-panel px-4 py-3.5">
+              <li key={`${m.tur}:${m.baslik}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card bg-panel px-4 py-3.5">
                 <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", t.kuyu)}>
                   <t.simge className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
                 </span>
@@ -147,7 +147,7 @@ export function DikkatListesi({ maddeler }: { maddeler: DikkatMaddesi[] }) {
           })}
         </ul>
       ) : (
-        <div className="mx-3 mb-3 flex items-center gap-3 rounded-2xl bg-panel px-4 py-4" role="status">
+        <div className="mx-3 mb-3 flex items-center gap-3 rounded-card bg-panel px-4 py-4" role="status">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-good-soft text-good-ink">
             <CircleCheck className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
           </span>
@@ -204,7 +204,7 @@ export function Sihirbazlar() {
             <li key={s.id}>
               <Link
                 href={s.href}
-                className="group flex min-h-[60px] items-center gap-3 rounded-2xl bg-panel px-4 py-3 transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+                className="group flex min-h-[60px] items-center gap-3 rounded-card bg-panel px-4 py-3 transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
               >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
                   <Simge className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
@@ -306,7 +306,7 @@ export function ListeIskeleti({ satir = 3 }: { satir?: number }) {
     <div className="space-y-2.5 rounded-card bg-panel p-5" aria-busy="true" aria-label="Yükleniyor">
       <div className="h-6 w-40 animate-pulse rounded-full bg-sunken" />
       {Array.from({ length: satir }, (_, i) => (
-        <div key={i} className="h-14 animate-pulse rounded-2xl bg-sunken" />
+        <div key={i} className="h-14 animate-pulse rounded-card bg-sunken" />
       ))}
     </div>
   );

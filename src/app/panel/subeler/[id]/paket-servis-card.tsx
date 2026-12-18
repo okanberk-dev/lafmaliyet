@@ -284,7 +284,7 @@ function YemeksepetiBolumu({ branchId, branchName, remoteId, kod, taslakKod }: {
   const mailto = talep ? `mailto:${talep.alici}?subject=${encodeURIComponent(talep.konu)}&body=${encodeURIComponent(talep.metin)}` : null;
 
   return (
-    <div className="space-y-3 rounded-lg border border-line p-3" data-yemeksepeti>
+    <div className="space-y-3 rounded-card border border-line p-3" data-yemeksepeti>
       <div className="space-y-1">
         <p className="text-xs font-medium text-ink-soft">Delivery Hero&apos;ya verilecek plugin adresi (bütün şubeler için aynı)</p>
         <div className="flex flex-wrap items-center gap-2">

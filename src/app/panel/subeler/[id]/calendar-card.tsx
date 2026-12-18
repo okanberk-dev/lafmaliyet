@@ -67,7 +67,7 @@ export function CalendarCard({ view }: { view: BranchSettingView<CalendarSetting
       <div className="space-y-3 px-5 pb-5">
         <SameAsToggle link={view.link} branchId={view.branchId} branchName={view.branchName} group="isletme.takvim" what="çalışma takvimi" anchor="takvim" />
         {linked ? (
-          <dl className="grid gap-1 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+          <dl className="grid gap-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
             <div className="flex justify-between gap-3">
               <dt className="text-ink-mute">Ayda açık gün</dt>
               <dd className="tabular text-ink">{view.value.openDays} gün</dd>

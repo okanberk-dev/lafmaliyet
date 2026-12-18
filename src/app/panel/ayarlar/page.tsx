@@ -233,7 +233,7 @@ async function BackupCard() {
     >
       <CardContent>
         {info ? (
-          <div className="space-y-1 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+          <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {last ? (
                 <>
@@ -280,7 +280,7 @@ function AutoBackups({ auto }: { auto: AutoBackupInfo | null }) {
   if (!auto) return <Notice tone="bad" size="sm" className="mt-3" title="Otomatik yedeklerin listesi okunamadı; sayfayı yenileyin" />;
   const { status, items } = auto;
   return (
-    <section aria-labelledby="oto-yedek-baslik" className="mt-3 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+    <section aria-labelledby="oto-yedek-baslik" className="mt-3 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 id="oto-yedek-baslik" className="font-medium text-ink">
           Otomatik haftalık yedek
@@ -404,7 +404,7 @@ async function SiteLinksCard() {
         </>
       }
     >
-      <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+      <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
         {rows.map((r) => (
           <li key={r.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 text-sm">
             <div className="min-w-0 flex-1">

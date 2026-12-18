@@ -184,7 +184,7 @@ export function SubeEkleme({
                 <li
                   key={b.id}
                   id={`sube-${b.id}`}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-panel px-4 py-3.5 text-sm target:ring-2 target:ring-accent/50"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card bg-panel px-4 py-3.5 text-sm target:ring-2 target:ring-accent/50"
                 >
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -576,7 +576,7 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
             ) : null}
           </div>
           {fiziksel ? (
-            <fieldset className="space-y-3 rounded-2xl p-4 ring-1 ring-line">
+            <fieldset className="space-y-3 rounded-card p-4 ring-1 ring-line">
               <legend className="px-1 text-sm font-medium text-ink">İlk personel (isteğe bağlı)</legend>
               <p className="text-[13px] text-ink-soft">
                 Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&apos;lerle açılır. PIN&apos;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&apos;leri kendisi sorar.
@@ -644,7 +644,7 @@ export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: Kur
         ) : (
           <Notice tone="good" size="sm" title={`Kurulum bağlantısı ${sonuc.email} adresine gönderildi`} />
         )}
-        <dl className="grid gap-x-4 gap-y-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line sm:grid-cols-[auto_1fr]">
+        <dl className="grid gap-x-4 gap-y-2 rounded-card bg-surface px-4 py-3 ring-1 ring-line sm:grid-cols-[auto_1fr]">
           {satirlar.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-[13px] text-ink-mute">{k}</dt>
@@ -653,7 +653,7 @@ export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: Kur
           ))}
         </dl>
         <div className="space-y-2">
-          <code className="block rounded-lg bg-sunken p-3 text-[12px] break-all text-ink">{sonuc.link}</code>
+          <code className="block rounded-card bg-sunken p-3 text-[12px] break-all text-ink">{sonuc.link}</code>
           <Button
             variant="secondary"
             size="sm"

@@ -179,7 +179,7 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
       }
     >
       <CardContent>
-        <ol className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+        <ol className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
           {rows.map((r, i) => {
             const label = r.name.trim() || `Yeni ${noun}`;
             const block = r.saved ? blockOf(r.saved) : null;

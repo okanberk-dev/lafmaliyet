@@ -106,7 +106,7 @@ export function ConnectionCard({
           description={`${linkedFrom.branchName}, ${linkedFrom.ownerName} şubesinin Paraşüt hesabını kullanıyor. Bağlantı ve ayarlar ${linkedFrom.ownerName} seçiliyken düzenlenir.`}
         />
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
             <Badge tone={status.tone} dot>
               {status.label}
             </Badge>
@@ -215,8 +215,8 @@ export function ConnectionCard({
           <p className="text-xs leading-5 text-ink-mute">DevHub&apos;daki kutunun başında https:// sabit yazar; Kopyala adresi https:// olmadan kopyalar.</p>
         </div>
 
-        <details className="group rounded-2xl bg-surface ring-1 ring-line">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
+        <details className="group rounded-card bg-surface ring-1 ring-line">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card px-4 py-2.5 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
             <span className="flex-1">Nasıl alınır?</span>
             <ChevronDown size={16} className="shrink-0 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>

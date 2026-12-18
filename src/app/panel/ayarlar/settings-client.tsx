@@ -686,7 +686,7 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
     >
       <CardContent>
         {rows.length ? (
-          <ol className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+          <ol className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
             {rows.map((r, i) => {
               const before = r.id ? savedName.get(r.id) : undefined;
               const changed = !r.id || before !== r.name;

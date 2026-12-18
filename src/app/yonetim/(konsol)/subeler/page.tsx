@@ -63,7 +63,7 @@ async function Icerik() {
             <CardHeader icon={<Globe />} title="Online kanallar" description="Kasası olmayan satış kanalları. Kapatma ve silme Şube işlemleri sayfasında." />
             <ul className="flex flex-col gap-2 px-3 pb-3">
               {kanallar.map((b) => (
-                <li key={b.id} id={`sube-${b.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-panel px-4 py-3 text-sm target:ring-2 target:ring-accent/50">
+                <li key={b.id} id={`sube-${b.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-panel px-4 py-3 text-sm target:ring-2 target:ring-accent/50">
                   <p className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-semibold break-words text-ink">{b.name}</span>
                     <code className="text-[12px] text-ink-mute">{b.id}</code>
@@ -109,7 +109,7 @@ function Silinenler({ rows, now }: { rows: SilinenSube[]; now: Date }) {
         {rows.map((b) => {
           const doldu = silinenSuresiDoldu(b.deletedAt, now);
           return (
-            <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-surface px-4 py-3 text-sm">
+            <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-surface px-4 py-3 text-sm">
               <div className="min-w-0 flex-1 basis-56">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold break-words text-ink">{b.name}</span>

@@ -264,7 +264,7 @@ function BranchDialog({
           </Field>
         ) : null}
         {/* Salt okunur: tür, kasa programı ve açık / kapalı Yönetim konsolunda değişir (pencere bunları göndermez) */}
-        <div className="space-y-2 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+        <div className="space-y-2 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt className="text-ink-mute">Tür</dt>
             <dd className="text-ink">{BRANCH_KIND_LABEL[t.kind]}</dd>

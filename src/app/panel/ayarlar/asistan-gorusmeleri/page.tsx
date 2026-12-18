@@ -83,7 +83,7 @@ async function Icerik({ searchParams }: { searchParams: PageProps<"/panel/ayarla
             {ayrinti.dokum.length ? (
               <ol className="space-y-2">
                 {ayrinti.dokum.map((d, i) => (
-                  <li key={i} className={d.rol === "kullanici" ? "rounded-2xl bg-surface px-4 py-2 ring-1 ring-line" : "px-4 py-2"}>
+                  <li key={i} className={d.rol === "kullanici" ? "rounded-card bg-surface px-4 py-2 ring-1 ring-line" : "px-4 py-2"}>
                     <p className="text-[12px] font-medium text-ink-mute">{d.rol === "kullanici" ? "Kişi" : "Asistan"}</p>
                     {d.metin ? <p className="text-sm whitespace-pre-wrap text-ink">{d.metin}</p> : null}
                     {d.araclar?.length ? <p className="text-[12px] text-ink-mute">Araç: {d.araclar.join(", ")}</p> : null}

@@ -128,7 +128,7 @@ export function SuggestionBox({
       </div>
     );
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl bg-panel px-3 py-2 text-xs ring-1 ring-line", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5 rounded-card bg-panel px-3 py-2 text-xs ring-1 ring-line", className)}>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="sr-only">Öneri:</span>
         <MatchBadges view={view} />
@@ -182,7 +182,7 @@ export function AiSuggestBar({ ai, running, progress, onRun }: { ai: AiMatchStat
           ? `Bekleyen her ürünün önerisi hazır (${num(ready)} AI önerisi).`
           : "Bekleyenlerin önerisi aynı ürünün bağlantısından geliyor; AI'ye sormaya gerek yok.";
   return (
-    <div className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-surface px-3.5 py-2.5 text-sm">
+    <div className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-surface px-3.5 py-2.5 text-sm">
       <Sparkles size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-medium text-ink">

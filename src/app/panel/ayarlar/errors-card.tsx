@@ -109,7 +109,7 @@ export async function ErrorLogCard() {
         {!view ? (
           <Notice tone="bad" size="sm" title="Hata kaydı okunamadı; sayfayı yenileyin" />
         ) : view.open.length ? (
-          <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+          <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
             {view.open.map((r) => (
               <ErrorItem key={r.id} r={r} now={now} />
             ))}

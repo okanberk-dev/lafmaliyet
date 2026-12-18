@@ -54,7 +54,7 @@ export async function PhotoReadingCard() {
         {configured ? (
           <>
             <PhotoReadingForm enabled={settings.enabled} dailyCap={settings.dailyCap} />
-            <div className="space-y-1 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+            <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
               <p className="text-ink">
                 <span className="text-ink-mute">Bu ay:</span> {usage.monthCalls} okuma · {usdText(usage.monthUsd)}
               </p>
