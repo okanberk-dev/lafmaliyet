@@ -192,7 +192,7 @@ export function StockEntryForm({
         {lines.map((l, i) => {
           const ing = byId.get(l.ingredientId);
           return (
-            <li key={l.key} className="rounded-xl border border-line p-3">
+            <li key={l.key} className="rounded-card border border-line p-3">
               <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                 <IngredientCombobox value={l.ingredientId} onChange={(id) => update(l.key, { ingredientId: id, unit: "" })} groups={groups} unitLabel={unitLabel} label={`${i + 1}. satırın malzemesi`} />
                 <Field label="Miktar" htmlFor={`giris-miktar-${l.key}`}>

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.5 (18 Aralık 2026)
+
+- Ürünler (ürün sayfası, Fiyatlar, Site menüsü, yeni ürün ve siteye bağlama pencereleri), Tedarikçiler (tedarikçi sayfası ile ödeme, borç, ödeme talebi, faturaya bağlama ve tedarikçi kartı pencereleri), Faturalar (fatura ve belge pencereleri), Hammaddeler, Reçete defteri, Sayım (Eldeki stok ve Mal girişi dahil), Zayi & ikram ve Siparişler ekranlarında kutuların, listelerin, alan kutularının, açılır kutuların, sipariş ve masa çağrısı kartlarının köşeleri panelin kartlarıyla aynı yuvarlaklıkta. Ürünler'in telefondaki süzgeç sayfasının kapat düğmesi, reçetedeki "Malzeme ekle" düğmesi, Sayım'da telefondaki grup süzgeci ile "Sıradaki" düğmesi, toplu fiyat önizlemesindeki yeni fiyat düğmesi ve sipariş satırındaki reçete bağlantısı öbür düğmeler gibi tam yuvarlak. Yazılar, rakamlar ve işleyiş aynı.
+
 ## 0.105.4 (18 Aralık 2026)
 
 - Asistana geçen ayın fişiyle kasadan çıkan eklettiğinizde (örneğin 2 Ocak'ta 31 Aralık tarihli fiş) onay kartı artık giderin hangi aya yazılacağını doğru söylüyor: kasa satırı bugünün kasasına, Aylık harcamalar'daki gider fişin gününe yazılır (fiş en çok 3 gün önceyse) ve kart bunu "Giderin günü" satırıyla, "Aralık 2026 gideri" etkisiyle ve "Gider geçmiş aya (Aralık 2026) yazılır: o ayın kârı değişir." uyarısıyla gösterir. Kayıtların yazıldığı günler değişmedi; önceden yalnız kart yanlış ayı yazıyordu.

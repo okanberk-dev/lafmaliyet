@@ -53,7 +53,7 @@ export function InvoiceLines({ invoiceId, invoiceNet, categories, category }: { 
   const separate = isSeparateCategory(categories, category);
 
   return (
-    <section className="rounded-2xl bg-panel p-4 sm:col-span-2" aria-labelledby={`lines-${invoiceId}`}>
+    <section className="rounded-card bg-panel p-4 sm:col-span-2" aria-labelledby={`lines-${invoiceId}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 id={`lines-${invoiceId}`} className="flex items-center gap-1.5 text-sm font-semibold text-ink">
           <ListOrdered size={15} className="text-ink-mute" aria-hidden="true" /> Kalemler

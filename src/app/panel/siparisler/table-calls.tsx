@@ -81,7 +81,7 @@ function CallCard({ call: c, now }: { call: SiteCall; now: number }) {
   };
   const inFlight = pending || tapped;
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-3.5 ring-2 ring-brass-500" aria-busy={inFlight || undefined}>
+    <li className="flex min-w-0 flex-col gap-3 rounded-card bg-surface p-3.5 ring-2 ring-brass-500" aria-busy={inFlight || undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xl leading-7 font-semibold tracking-tight break-words text-ink">{c.label}</p>

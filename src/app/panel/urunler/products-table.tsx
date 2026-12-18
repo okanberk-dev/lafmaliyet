@@ -418,7 +418,7 @@ function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compa
             className={cn(
               "font-semibold break-words hover:underline",
               r.active ? "text-ink" : "text-ink-mute",
-              compact && "text-[15px] leading-6 after:absolute after:inset-0 after:rounded-2xl",
+              compact && "text-[15px] leading-6 after:absolute after:inset-0",
             )}
           >
             {r.name}

@@ -113,7 +113,7 @@ export function PriceHistoryCard({ product, history }: { product: { id: number; 
           />
         ))}
         {history.rows.length ? (
-          <ul className="divide-y divide-line-strong/70 rounded-2xl bg-surface px-4">
+          <ul className="divide-y divide-line-strong/70 rounded-card bg-surface px-4">
             {history.rows.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-sm">
                 <span className="whitespace-nowrap tabular">
@@ -134,7 +134,7 @@ export function PriceHistoryCard({ product, history }: { product: { id: number; 
             ))}
           </ul>
         ) : (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute">Fiyat değişikliği kaydı yok. Bundan sonraki değişiklikler burada görünür.</p>
+          <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute">Fiyat değişikliği kaydı yok. Bundan sonraki değişiklikler burada görünür.</p>
         )}
       </CardContent>
     </Card>

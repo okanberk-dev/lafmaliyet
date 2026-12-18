@@ -141,7 +141,7 @@ export function AllocationDialog({
         {!editing ? (
           <>
             {current.length ? (
-              <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+              <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
                 {current.map((c) => (
                   <li key={c.id} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
                     <span className="min-w-0 flex-1 text-sm break-words text-ink">
@@ -180,7 +180,7 @@ export function AllocationDialog({
             />
             {mode === "manual" ? (
               options.length ? (
-                <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+                <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
                   {options.map((it) => {
                     const k = itemKey(it);
                     const on = picked.has(k);

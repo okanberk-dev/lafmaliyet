@@ -91,7 +91,7 @@ export function SheetToggle({
   label: string;
 }) {
   return (
-    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl bg-panel px-4 py-2.5 select-none">
+    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-card bg-panel px-4 py-2.5 select-none">
       <span className="min-w-0">
         <span className="block text-sm font-medium text-ink">{title}</span>
         {description ? <span className="mt-0.5 block text-xs leading-5 text-ink-mute">{description}</span> : null}
@@ -189,7 +189,7 @@ export function FilterSheet({
               <button
                 type="button"
                 onClick={onClose}
-                className="-mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-quiet hover:bg-ink/[0.05] hover:text-ink"
+                className="-mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-quiet hover:bg-ink/[0.05] hover:text-ink"
                 aria-label="Kapat"
               >
                 <X size={20} />

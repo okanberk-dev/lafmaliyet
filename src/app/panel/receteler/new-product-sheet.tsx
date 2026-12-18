@@ -274,7 +274,7 @@ function NewProductSheet({ kit, product, initialCategory, onClose }: { kit: Prop
             <FormulaHelp params={kit.params} />
           </section>
         ) : (
-          <p className="rounded-2xl bg-panel px-3.5 py-3 text-[13px] text-ink-mute">Reçeteyi yazmak için önce boy seçin.</p>
+          <p className="rounded-card bg-panel px-3.5 py-3 text-[13px] text-ink-mute">Reçeteyi yazmak için önce boy seçin.</p>
         )}
 
         <Field label="Yöneticiye not (isteğe bağlı)" htmlFor="yeni-urun-not" hint="Ör. “müşteriler soruyor”, “tadım için yaptık, çok beğenildi”.">

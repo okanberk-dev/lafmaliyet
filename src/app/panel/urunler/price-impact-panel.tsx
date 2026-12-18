@@ -180,7 +180,7 @@ export function PriceImpactPanel({
         </div>
 
         {actionable.length ? (
-          <ul className="divide-y divide-ink/[0.06] rounded-2xl bg-surface px-3">
+          <ul className="divide-y divide-ink/[0.06] rounded-card bg-surface px-3">
             {actionable.map((i) => (
               <ImpactItem
                 key={i.productId}
@@ -211,7 +211,7 @@ export function PriceImpactPanel({
               {showRest ? "Gizle" : `Maliyeti artan ama hâlâ hedefte, fiyatı güncel ya da korunan ${num(rest.length)} ürün`}
             </button>
             {showRest ? (
-              <ul className="mt-2 divide-y divide-ink/[0.06] rounded-2xl bg-surface px-3">
+              <ul className="mt-2 divide-y divide-ink/[0.06] rounded-card bg-surface px-3">
                 {rest.map((i) => (
                   <ImpactItem
                     key={i.productId}

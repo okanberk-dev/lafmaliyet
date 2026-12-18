@@ -243,7 +243,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
           </>
         )}
         {start.zeroFill ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-note px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-note px-4 py-3">
             <p className="text-[12px]">
               <span className="font-medium text-ink">{monthLabel(start.zeroFill.month)} sayımında {num(start.zeroFill.count)} kalem 0 sayıldı</span> · {start.zeroFill.by ?? "yönetici"} ·{" "}
               {dateTimeTR(start.zeroFill.at)}. Yanlışsa sürekli stok başlamadan boşa döndürebilirsiniz.

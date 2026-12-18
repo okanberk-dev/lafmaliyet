@@ -274,7 +274,7 @@ export function WasteBoard({
             </p>
           ) : null}
           {picked ? (
-            <div className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+            <div className="flex items-center gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-ink">{picked.name}</p>
                 <p className="text-xs text-ink-mute">
@@ -308,7 +308,7 @@ export function WasteBoard({
                 </div>
               </Field>
               {results.length ? (
-                <ul className="divide-y divide-line overflow-hidden rounded-2xl ring-1 ring-line" aria-label="Arama sonuçları">
+                <ul className="divide-y divide-line overflow-hidden rounded-card ring-1 ring-line" aria-label="Arama sonuçları">
                   {results.map((c) => (
                     <li key={`${c.type}:${c.id}`}>
                       <button type="button" onClick={() => choose(c)} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left hover:bg-panel pointer-coarse:py-3">

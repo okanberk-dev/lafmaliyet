@@ -221,7 +221,7 @@ export function SiteLinkDialog({
           aria-label="Sitedeki kalemi ara"
           aria-controls={listId}
         />
-        <div ref={listRef} id={listId} role="radiogroup" aria-label="Sitedeki kalemler" className="scroll-thin relative max-h-[42dvh] space-y-3 overflow-y-auto overscroll-contain rounded-2xl bg-panel p-2">
+        <div ref={listRef} id={listId} role="radiogroup" aria-label="Sitedeki kalemler" className="scroll-thin relative max-h-[42dvh] space-y-3 overflow-y-auto overscroll-contain rounded-card bg-panel p-2">
           {load.status === "loading" ? (
             Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-12 bg-surface/70" />)
           ) : groups.length ? (
@@ -270,7 +270,7 @@ export function SiteLinkDialog({
         </div>
 
         {item ? (
-          <div className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line-strong">
+          <div className="space-y-3 rounded-card bg-surface p-4 ring-1 ring-line-strong">
             <p className="flex items-center gap-2 text-sm font-semibold text-ink">
               <Globe size={15} aria-hidden="true" /> {item.name}
               {!isSingleSize(item) ? null : <span className="font-normal text-ink-mute">· tek boy</span>}

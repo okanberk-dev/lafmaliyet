@@ -375,7 +375,7 @@ export function DebtDialog({
 
         <fieldset>
           <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Gider</legend>
-          <div role="radiogroup" aria-label="Gider" className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+          <div role="radiogroup" aria-label="Gider" className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
             {MODES.map((m) => {
               const on = m === mode;
               return (
@@ -451,7 +451,7 @@ export function DebtDialog({
           candidates.length ? (
             <fieldset>
               <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Harcama kaydı</legend>
-              <div role="radiogroup" aria-label="Harcama kaydı" className="max-h-56 divide-y divide-line overflow-y-auto overscroll-contain rounded-2xl bg-surface ring-1 ring-line-strong">
+              <div role="radiogroup" aria-label="Harcama kaydı" className="max-h-56 divide-y divide-line overflow-y-auto overscroll-contain rounded-card bg-surface ring-1 ring-line-strong">
                 {candidates.slice(0, 20).map((c) => {
                   const on = adopted?.id === c.id;
                   return (
@@ -476,7 +476,7 @@ export function DebtDialog({
                 })}
               </div>
               {adopted && adoptDiffers && value > 0 ? (
-                <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-2xl bg-warn-soft px-3.5 py-2.5 text-[13px] leading-5 text-warn">
+                <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-card bg-warn-soft px-3.5 py-2.5 text-[13px] leading-5 text-warn">
                   <input type="checkbox" checked={adoptOk} onChange={(e) => setAdoptOk(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-accent" />
                   <span>
                     Kaydı borca eşitle:{" "}
@@ -538,7 +538,7 @@ export function DebtDialog({
           />
         ) : null}
         {paid && !kapat ? (
-          <div className="space-y-4 rounded-2xl bg-panel/60 p-3.5">
+          <div className="space-y-4 rounded-card bg-panel/60 p-3.5">
             <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
               <Field label="Nasıl ödendi" htmlFor="db-method">
                 <Select
@@ -624,13 +624,13 @@ function KasaCheck({ lines, amount, credit, value, onChange }: { lines: KasaFoun
     { key: "ayri", title: "Ayrı alım", note: apart },
   ];
   return (
-    <fieldset className="space-y-2 rounded-2xl bg-ink/[0.04] p-3.5">
+    <fieldset className="space-y-2 rounded-card bg-ink/[0.04] p-3.5">
       <legend className="sr-only">Kasa denetimi</legend>
       <p className="flex items-start gap-2 text-[13px] leading-5 text-ink-soft">
         <Banknote size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>Kasada bu tedarikçinin adıyla {lines.length === 1 ? "bir satır" : `${lines.length} satır`} var (alım gününün 3 gün öncesi ve sonrası). Aynı alım olabilir; kaydetmeden önce seçin.</span>
       </p>
-      <div role="radiogroup" aria-label="Kasadaki satır" className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+      <div role="radiogroup" aria-label="Kasadaki satır" className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
         {options.map((o) => {
           const on = value === o.key;
           return (

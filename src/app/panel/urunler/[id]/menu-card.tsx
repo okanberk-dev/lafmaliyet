@@ -190,7 +190,7 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
         }
       />
       <CardContent className="space-y-3 text-sm">
-        <div className="divide-y divide-line rounded-2xl bg-surface px-4 ring-1 ring-line">
+        <div className="divide-y divide-line rounded-card bg-surface px-4 ring-1 ring-line">
           <KeyValue
             className="py-2.5"
             label={info.bound ? "Müşteriye görünen ad" : "Kasada görünen ad"}
@@ -239,7 +239,7 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
         {info.branches?.length ? (
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-ink-mute">Hangi şubede satılsın</p>
-            <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+            <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
               {info.branches.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
                   <span className="min-w-0 flex-1 font-medium text-ink">{b.name}</span>
@@ -509,7 +509,7 @@ function ProductImageRow({ productId, name, image, bound }: { productId: number;
   return (
     <div className="space-y-1.5">
       <p className="text-xs font-medium text-ink-mute">Kasadaki görsel</p>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+      <div className="flex flex-wrap items-center gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
         <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-panel ring-1 ring-line">
           {image.url && broken !== image.url ? (
             // eslint-disable-next-line @next/next/no-img-element -- laffogato.net'teki herkese açık görsel; iyileştirici gerekmez

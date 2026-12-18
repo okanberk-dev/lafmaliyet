@@ -127,7 +127,7 @@ export function PaymentDialog({
         {ledger?.counted.length ? (
           <div>
             <p className="mb-1.5 text-[13px] font-medium text-ink-soft">Bu faturaya sayılan ödemeler</p>
-            <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+            <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
               {ledger.counted.map((c) => (
                 <li key={c.allocationId} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 text-sm">
                   <span className="min-w-0 flex-1 text-ink tabular">

@@ -254,7 +254,7 @@ export function OrdersBoard({
         {data?.configured ? (
           <div className="space-y-3 px-5 pb-5">
             {offText ? (
-              <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">{offText}</p>
+              <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">{offText}</p>
             ) : list.length ? (
               <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" aria-label="Açık uygulama siparişleri">
                 {list.map((o) => (
@@ -262,7 +262,7 @@ export function OrdersBoard({
                 ))}
               </ul>
             ) : (
-              <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">
+              <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">
                 Açık uygulama siparişi yok. Sitede bir sipariş ödenince burada görünür ve zil çalar.
               </p>
             )}
@@ -363,7 +363,7 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
   return (
     <li
       className={cn(
-        "flex min-w-0 flex-col gap-2.5 rounded-2xl bg-surface p-3.5 ring-1 ring-line",
+        "flex min-w-0 flex-col gap-2.5 rounded-card bg-surface p-3.5 ring-1 ring-line",
         isNew && "ring-2 ring-brass-500",
         isNew && table && "bg-warn-soft/60",
       )}
@@ -388,7 +388,7 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
       </div>
       {o.note ? (
         // Müşterinin siparişe notu (alerji, şurupsuz…): yalnız masa ve gel-al; zile ve bildirime girmez
-        <p className="flex items-start gap-1.5 rounded-xl bg-warn-soft px-3 py-2 text-[14px] leading-5 font-medium break-words text-warn">
+        <p className="flex items-start gap-1.5 rounded-card bg-warn-soft px-3 py-2 text-[14px] leading-5 font-medium break-words text-warn">
           <MessageSquareText size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0">
             <span className="sr-only">Müşterinin notu: </span>
@@ -411,7 +411,7 @@ function OrderCard({ order: o, now, siteBase, recipes }: { order: SiteOrder; now
                 <Link
                   href={`/panel/receteler?ara=${encodeURIComponent(recipe)}`}
                   prefetch={false}
-                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-quiet hover:bg-panel hover:text-ink pointer-coarse:size-11"
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-ink-quiet hover:bg-panel hover:text-ink pointer-coarse:size-11"
                   aria-label={`${l.name} reçetesi`}
                   title="Reçete defterinde aç"
                 >

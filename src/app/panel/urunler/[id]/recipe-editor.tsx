@@ -1050,7 +1050,7 @@ export function RecipeEditor({
                   <button
                     type="button"
                     onClick={addRow}
-                    className="mx-1 mt-2 flex min-h-11 w-[calc(100%-0.5rem)] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong text-[13px] font-medium text-ink-mute transition-colors hover:border-ink/30 hover:bg-surface/60 hover:text-ink"
+                    className="mx-1 mt-2 flex min-h-11 w-[calc(100%-0.5rem)] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-dashed border-line-strong text-[13px] font-medium text-ink-mute transition-colors hover:border-ink/30 hover:bg-surface/60 hover:text-ink"
                   >
                     <Plus size={15} aria-hidden="true" /> Malzeme ekle
                   </button>

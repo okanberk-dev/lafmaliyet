@@ -639,7 +639,7 @@ export function InvoiceDialog({
         {locked && invoice ? (
           <LockedAmounts invoice={invoice} href={parasutHref} />
         ) : (
-          <fieldset className="grid gap-x-3 gap-y-4 rounded-2xl bg-panel p-4 sm:col-span-2 sm:grid-cols-2">
+          <fieldset className="grid gap-x-3 gap-y-4 rounded-card bg-panel p-4 sm:col-span-2 sm:grid-cols-2">
             <legend className="sr-only">Tutarlar</legend>
             <Field label="Mal / hizmet tutarı (₺)" htmlFor="f-amt" tip="KDV hariç, iskontodan önceki tutar" error={bad.amount ? "Geçerli bir sayı girin (ör. 1.250,50)" : undefined}>
               <NumberInput
@@ -817,7 +817,7 @@ function DocumentField({
       : "Kâğıt faturanın fotoğrafını çekin ya da PDF'ini ekleyin; kaydedince yüklenir.";
   return (
     <Field label="Belge" className="sm:col-span-2">
-      <div className="rounded-2xl bg-panel p-3">
+      <div className="rounded-card bg-panel p-3">
         <div className="flex items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink" aria-hidden="true">
             {invoice && isParasutDocument(invoice) ? <FileText size={16} /> : <Paperclip size={16} />}
@@ -852,7 +852,7 @@ function DocumentField({
 export function InvoiceCari({ cari, href }: { cari: InvoiceCariLinks; href: string | null }) {
   const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null);
   return (
-    <section className="space-y-3 rounded-2xl bg-panel p-4 text-sm sm:col-span-2" aria-label="Cari bağları">
+    <section className="space-y-3 rounded-card bg-panel p-4 text-sm sm:col-span-2" aria-label="Cari bağları">
       {cari.payments.length ? (
         <div>
           <p className="text-[13px] font-medium text-ink-soft">Bu faturaya sayılan ödemeler</p>
@@ -909,7 +909,7 @@ function LockedAmounts({ invoice, href }: { invoice: InvoiceRow; href: string | 
     ["Ödenecek, KDV dahil", tl(invoice.payable, 2)],
   ];
   return (
-    <div className="rounded-2xl bg-panel p-4 sm:col-span-2">
+    <div className="rounded-card bg-panel p-4 sm:col-span-2">
       <p className="flex items-start gap-2 text-[13px] text-ink-soft">
         <Lock size={14} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
         {isEInvoiceOnly(invoice) ? (

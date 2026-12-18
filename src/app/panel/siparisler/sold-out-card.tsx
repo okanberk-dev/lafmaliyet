@@ -150,7 +150,7 @@ export function SoldOutCard({
         {button}
       </div>
       {onCard.length ? (
-        <ul className="mx-5 mb-5 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line" aria-label="Tükenen ürünler">
+        <ul className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface ring-1 ring-line" aria-label="Tükenen ürünler">
           {onCard.map((e) => (
             <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
               <div className="min-w-0 flex-1">
@@ -248,7 +248,7 @@ function SoldOutDialog({
           groups.map(([category, list]) => (
             <section key={category} aria-label={category}>
               <h3 className="mb-1.5 text-[12px] font-semibold tracking-wide text-ink-mute uppercase">{category}</h3>
-              <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+              <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                 {list.map((e) => (
                   <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
                     <div className="min-w-0 flex-1">
@@ -280,7 +280,7 @@ function SoldOutDialog({
             </section>
           ))
         ) : (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">{query ? "Bu adla ürün yok." : "Siteye bağlı ürün yok."}</p>
+          <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">{query ? "Bu adla ürün yok." : "Siteye bağlı ürün yok."}</p>
         )}
       </div>
     </Dialog>

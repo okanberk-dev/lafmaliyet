@@ -151,7 +151,7 @@ export function KasaLinePicker({
   return (
     <fieldset>
       <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Kasa satırı · {valid ? dateTR(date) : "gün seçin"}</legend>
-      <div role="radiogroup" aria-label="Kasa satırı" className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+      <div role="radiogroup" aria-label="Kasa satırı" className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
         {list === null ? (
           <p className="px-4 py-3 text-[13px] text-ink-mute">{failed ?? "Kasa satırları okunuyor…"}</p>
         ) : (
@@ -517,7 +517,7 @@ export function CariPaymentDialog({
               />
               {converting && chosen ? (
                 chosen.expense ? (
-                  <label className="flex cursor-pointer items-start gap-2 rounded-2xl bg-warn-soft px-3.5 py-2.5 text-[13px] leading-5 text-warn">
+                  <label className="flex cursor-pointer items-start gap-2 rounded-card bg-warn-soft px-3.5 py-2.5 text-[13px] leading-5 text-warn">
                     <input type="checkbox" checked={convertOk} onChange={(e) => setConvertOk(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-accent pointer-coarse:size-5" />
                     <span>
                       Bu satırın gider kaydı silinir (ödeme gider değildir): {expenseGoneText(chosen.expense)}. Satır Kasa&apos;da Teslim · ödeme olur.
@@ -553,7 +553,7 @@ export function CariPaymentDialog({
             />
             {mode === "manual" ? (
               items.length ? (
-                <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+                <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
                   {items.map((it) => {
                     const k = itemKey(it);
                     const on = picked.has(k);

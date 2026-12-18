@@ -154,7 +154,7 @@ export function RecipeLinesEditor({
           const qtyId = `${hintId}-miktar`;
           const textKeyboard = Boolean(q.expr) || textKeys.has(r.key);
           return (
-            <li key={r.key} className="rounded-2xl bg-panel p-2.5 ring-1 ring-line">
+            <li key={r.key} className="rounded-card bg-panel p-2.5 ring-1 ring-line">
               <div className="flex items-start gap-2">
                 <IngredientPicker
                   value={r.ingredientId}

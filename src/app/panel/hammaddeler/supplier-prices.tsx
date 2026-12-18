@@ -81,7 +81,7 @@ export function SupplierPrices({ ingredientId, onNavigate }: { ingredientId: num
         <p className="text-xs text-pretty text-ink-mute">Bağlı ürünlerin faturası henüz gelmedi ya da kalemleri okunmadı.</p>
       ) : (
         <>
-          <ul className="divide-y divide-line rounded-xl bg-surface px-3">
+          <ul className="divide-y divide-line rounded-card bg-surface px-3">
             {state.data.rows.map((r) => (
               <SupplierBlock key={r.key} r={r} unit={state.data.ingredient.unit} onNavigate={onNavigate} />
             ))}
