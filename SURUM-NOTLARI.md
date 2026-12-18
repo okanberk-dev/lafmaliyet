@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.105.1 (18 Aralık 2026)
 
-- Kasa ve Gelir-gider sayfalarındaki iç kutuların (liste, özet, fotoğraf ve katlanır bölüm kutuları, telefondaki Gönder çubuğu) köşeleri panelin kartlarıyla aynı yuvarlaklıkta; yazılar, rakamlar ve yerleşim değişmedi.
+- Kasa ve Gelir-gider sayfalarında ve Onaylar'daki kasa raporu kartında (fotoğraflar ve düzeltme formu) iç kutuların (liste, özet, fotoğraf ve katlanır bölüm kutuları, telefondaki Gönder çubuğu) köşeleri panelin kartlarıyla aynı yuvarlaklıkta; yazılar, rakamlar ve yerleşim değişmedi.
 
 ## 0.105.0 (18 Aralık 2026)
 

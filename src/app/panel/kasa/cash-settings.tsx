@@ -165,7 +165,7 @@ export function CashSettingsCard({
           </p>
         ) : null}
         {linked ? (
-          <div className="space-y-2 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
+          <div className="space-y-2 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
             <p className="text-ink">
               <span className="text-ink-mute">E-posta:</span> {settings.emailEnabled ? settings.recipients.join(", ") || "alıcı yok" : "kapalı"}
             </p>
