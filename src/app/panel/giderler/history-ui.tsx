@@ -305,7 +305,7 @@ export function HistoryList({
   disabled?: boolean;
 }) {
   return (
-    <ol className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
+    <ol className="divide-y divide-line rounded-xl bg-surface ring-1 ring-line">
       {rows.map((h, i) => (
         <li key={h.versionId ?? "base"} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-[13px]">
           <span className="min-w-0 text-ink-mute">

@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.105.8 (18 Aralık 2026)
 
-- Genel bakış, Bugün, Onaylar, Komisyonlar, Kontrol listeleri, Giderler, Aylık harcamalar, Personel, Vardiya, Tutarlılık, Satışlar, Analiz, Karaoke ve Yardım sayfalarında köşeler kartlarla aynı: kartlar, listeler, bilgi kutuları, açılır bölümler ve sabit giderlerin geçmişi. "Daha fazla" düğmeleri, kontrol listesinde madde türü seçimi ve yapıldı işareti, belge yükleme alanı ve küçük ikon düğmeleri tam yuvarlak; Bugün'deki şube satırları köşesiz. Yazılar, rakamlar ve yerleşim aynı.
+- Genel bakış, Bugün, Onaylar, Komisyonlar, Kontrol listeleri, Giderler, Aylık harcamalar, Personel, Vardiya, Tutarlılık, Satışlar, Analiz, Karaoke ve Yardım sayfalarında köşeler kartlarla aynı: kartlar, listeler, bilgi kutuları, açılır bölümler ve özet kutuları. "Daha fazla" düğmeleri, kontrol listesinde madde türü seçimi ve yapıldı işareti, belge yükleme alanı ve küçük ikon düğmeleri tam yuvarlak; Bugün'deki şube satırları köşesiz. Yazılar, rakamlar ve yerleşim aynı.
 
 ## 0.105.7 (18 Aralık 2026)
 
