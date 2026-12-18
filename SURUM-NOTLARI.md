@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.7 (18 Aralık 2026)
+
+- Panelin ortak parçalarında köşeler kartlarla aynı: sihirbazların Özet kutusu, telefondaki süzgeç seçenek listeleri, rakam dökümlerinin bölümleri, reçete farkı tabloları, AsilPOS kontrol listesi, şirket tipi seçenekleri, fotoğraf penceresi, belge tarayıcının bölmeleri, e-fatura kalemindeki öneri kutusu, köşedeki hatırlatma kartı ve karaoke süresi doldu şeridi. Arama paleti pencerelerle aynı yuvarlaklıkta; paletin kategori çipleri ve temizle düğmesi, bildirim menüsünün alt düğmeleri, parola alanındaki göster/gizle düğmesi, karaoke şeridinin düğmeleri ve konsolun sol üstteki adı (klavyeyle gelince) tam yuvarlak. Yazılar, rakamlar ve yerleşim aynı.
+
 ## 0.105.6 (18 Aralık 2026)
 
 - Ayarlar (Asistan görüşmeleri dahil), Paraşüt, Hesabım, Kullanıcılar ve Şubeler (şube sayfası dahil) ekranlarında, Yönetim konsolunda (Genel durum, Şubeler ve kasalar, Yöneticiler, Lisans ve güncelleme, şube işlemleri) ve konsolun sihirbazlarında (şube açma, hızlı ekleme, kasayı taşıma ve güncelleme, AsilPOS'a geçiş, şube kapatma, yönetici ekleme) kutuların, listelerin, seçim kartlarının, alan gruplarının ve açılır kutuların köşeleri panelin kartlarıyla aynı yuvarlaklıkta. Paraşüt'ün Bağlantı kartında "Nasıl alınır?" açılırı ve bağlı şubenin durum kutusu artık yanlarındaki kutularla aynı köşede. Kullanıcılar'da giriş bilgilerini ya da bağlantıyı gösteren penceredeki kopyalama düğmelerinin üzerine gelince çıkan zemini ve konsolda klavyeyle gelinen "İçeriğe geç" bağlantısı tam yuvarlak. Yazılar, rakamlar ve yerleşim aynı; giriş ekranları değişmedi.

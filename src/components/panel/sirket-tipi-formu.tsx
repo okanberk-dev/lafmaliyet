@@ -129,7 +129,7 @@ function SecenekKartlari<T extends string>({ name, value, onChange, options }: {
           <label
             key={o.value || "yok"}
             className={cn(
-              "flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-inset transition-shadow",
+              "flex min-h-14 cursor-pointer items-start gap-3 rounded-card bg-surface px-3.5 py-3 ring-1 ring-inset transition-shadow",
               on ? "ring-2 ring-ink/70" : "ring-line-strong hover:ring-ink/25",
             )}
           >

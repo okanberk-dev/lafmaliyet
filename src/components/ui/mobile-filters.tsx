@@ -94,7 +94,7 @@ export function ChoiceList<T extends string>({
   return (
     <fieldset>
       <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{label}</legend>
-      <div role="radiogroup" aria-label={label} className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line-strong">
+      <div role="radiogroup" aria-label={label} className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line-strong">
         {options.map((o) => {
           const on = o.value === value;
           return (

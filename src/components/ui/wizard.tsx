@@ -210,7 +210,7 @@ function SummaryList({ rows }: { rows: readonly SummaryRow[] }) {
 export function WizardSummary({ rows, filled, total }: { rows: readonly SummaryRow[]; filled: number; total: number }) {
   return (
     <>
-      <aside aria-label="Özet" className="rounded-2xl bg-panel p-4 max-sm:hidden">
+      <aside aria-label="Özet" className="rounded-card bg-panel p-4 max-sm:hidden">
         <h3 className="text-sm font-semibold text-ink">Özet</h3>
         <div className="mt-2">
           <SummaryList rows={rows} />
@@ -220,8 +220,8 @@ export function WizardSummary({ rows, filled, total }: { rows: readonly SummaryR
           <RequiredCount filled={filled} total={total} />
         </div>
       </aside>
-      <details className="group/s rounded-2xl bg-panel sm:hidden">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-2 text-sm font-semibold text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+      <details className="group/s rounded-card bg-panel sm:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card px-4 py-2 text-sm font-semibold text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
           Özet
           <span className="ml-auto flex items-center gap-2 text-[13px] font-normal text-ink-mute">
             Zorunlu

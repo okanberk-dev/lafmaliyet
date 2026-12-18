@@ -315,7 +315,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? undefined : { opacity: 0, y: 6, scale: 0.98, pointerEvents: "none" }}
           transition={transition}
-          className="pointer-events-auto flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-chart-card-bg shadow-[0_24px_80px_rgba(0,0,0,0.12)] ring-1 ring-border sm:max-h-[min(38rem,calc(76dvh-var(--alarm-h)))]"
+          className="pointer-events-auto flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-modal bg-chart-card-bg shadow-[0_24px_80px_rgba(0,0,0,0.12)] ring-1 ring-border sm:max-h-[min(38rem,calc(76dvh-var(--alarm-h)))]"
         >
           <div className="flex shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
             <Search className="size-[18px] shrink-0 text-chart-muted" strokeWidth={1.75} aria-hidden />
@@ -347,7 +347,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                   setActive(0);
                 }}
                 aria-label="Aramayı temizle"
-                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-chart-muted transition-colors hover:bg-chart-metric-bg hover:text-foreground pointer-coarse:size-11"
+                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-chart-muted transition-colors hover:bg-chart-metric-bg hover:text-foreground pointer-coarse:size-11"
               >
                 <X className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
@@ -373,7 +373,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                   aria-pressed={on}
                   onClick={() => pickCategory(g.id)}
                   className={cn(
-                    "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-colors max-sm:px-2 pointer-coarse:h-11",
+                    "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors max-sm:px-2 pointer-coarse:h-11",
                     on ? "bg-chart-metric-bg text-foreground ring-1 ring-border" : "text-chart-muted hover:bg-chart-metric-bg hover:text-foreground",
                   )}
                 >

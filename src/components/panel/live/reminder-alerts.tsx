@@ -240,7 +240,7 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
               </p>
             ) : null}
             {ringing.has(popup.id) ? (
-              <div className="flex items-center gap-3 rounded-2xl bg-surface px-3.5 py-2.5 ring-1 ring-line-strong">
+              <div className="flex items-center gap-3 rounded-card bg-surface px-3.5 py-2.5 ring-1 ring-line-strong">
                 <BellRing size={18} className="shrink-0 text-warn motion-safe:animate-bounce" aria-hidden="true" />
                 <p className="min-w-0 flex-1 text-sm font-medium text-ink">Ses çalıyor</p>
                 <Button size="sm" variant="secondary" onClick={() => silence([popup.id])}>
@@ -305,7 +305,7 @@ function ReminderDock({
       aria-label="Yapılmamış hatırlatmalar"
       className="no-print fixed right-3 bottom-[calc(var(--mobile-nav-space,0px)+0.75rem)] left-3 z-[35] in-data-[assistant=sheet]:hidden in-data-[keyboard=open]:hidden sm:left-auto sm:w-[23rem] lg:right-6 lg:bottom-6"
     >
-      <div className="reminder-nudge overflow-hidden rounded-2xl bg-ink text-on-solid shadow-[0_12px_40px_rgba(0,0,0,0.3)] ring-2 ring-warn">
+      <div className="reminder-nudge overflow-hidden rounded-card bg-ink text-on-solid shadow-[0_12px_40px_rgba(0,0,0,0.3)] ring-2 ring-warn">
         {!single || anyRinging ? (
           <div className="flex items-center gap-2.5 border-b border-on-solid/10 px-3.5 py-2.5">
             <BellTile />

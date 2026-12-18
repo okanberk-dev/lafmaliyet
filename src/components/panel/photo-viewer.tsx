@@ -61,7 +61,7 @@ export function PhotoViewer({ photo, onClose }: { photo: { id: number; caption: 
               className="self-center"
             />
           ) : null}
-          <div className="flex justify-center rounded-2xl bg-panel p-2">
+          <div className="flex justify-center rounded-card bg-panel p-2">
             {failed === src ? (
               <p className="px-3 py-8 text-sm text-ink-mute">Fotoğraf açılamadı; silinmiş ya da saklama süresi dolmuş olabilir.</p>
             ) : (

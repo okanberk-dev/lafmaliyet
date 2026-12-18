@@ -84,7 +84,7 @@ export function LineAiSlot({ productKey, initial, state, dismissed = false }: { 
     });
 
   return (
-    <div className="space-y-1 rounded-xl bg-surface px-3 py-2 text-[12px] ring-1 ring-line">
+    <div className="space-y-1 rounded-card bg-surface px-3 py-2 text-[12px] ring-1 ring-line">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink">
         <Sparkles size={13} className="shrink-0 text-ink-mute" aria-hidden="true" />
         <span className="font-medium">{view.text}</span>

@@ -128,7 +128,7 @@ function StatBreakdownView({
     const folded = g.rows.length > FOLD_AT && !unfolded.has(g.key);
     const rows = folded ? g.rows.slice(0, FOLD_SHOW) : g.rows;
     return (
-      <section key={g.key} aria-label={g.label} className="rounded-2xl bg-panel px-3 py-1">
+      <section key={g.key} aria-label={g.label} className="rounded-card bg-panel px-3 py-1">
         {g.label ? (
           <div className="flex items-baseline justify-between gap-3 border-b border-line-strong py-2">
             <h3 className="min-w-0 text-sm font-semibold break-words text-ink">
