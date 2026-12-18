@@ -559,13 +559,13 @@ export function SayimEkrani({
     <div lang={dil} className="flex flex-col gap-4" data-sayim-ekrani="" data-sozluk={sozlukDurumu}>
       <TelefondakiKuyruklar kisiId={kisiId} sube={sube} dil={dil} haric={ilkBelge.id} />
       {!belge.okutmayaAcik ? (
-        <p role="status" className="flex items-start gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink">
+        <p role="status" className="flex items-start gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
           {m.okutmayaKapali}
         </p>
       ) : null}
 
-      <section className="flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line sm:p-4">
+      <section className="flex flex-col gap-3 rounded-card bg-surface p-3 ring-1 ring-line sm:p-4">
         <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} />
         {!okuyucu ? <p className="text-xs text-ink-mute">{m.okuyucuKapali}</p> : null}
         <div className={cn("flex flex-wrap items-end gap-3", fis && "justify-end")}>
@@ -597,7 +597,7 @@ export function SayimEkrani({
           </Button>
         </div>
         {uyari ? (
-          <p role="alert" className="flex items-start gap-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-ink" data-sayim-uyari="">
+          <p role="alert" className="flex items-start gap-2 rounded-card bg-bad-soft px-3 py-2 text-sm text-ink" data-sayim-uyari="">
             <AlertTriangle size={18} className="mt-0.5 shrink-0 text-bad" aria-hidden="true" />
             {uyari}
           </p>
@@ -664,13 +664,13 @@ export function SayimEkrani({
       ) : null}
 
       <section className="grid grid-cols-2 gap-3" aria-label={m.sayilanlar}>
-        <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+        <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
           <p className="text-2xl font-semibold text-ink tabular-nums" data-ilerleme-urun="">
             {ilerleme.urun.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}
           </p>
           <p className="text-sm text-ink-mute">{m.farkliUrun}</p>
         </div>
-        <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+        <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
           <p className="text-2xl font-semibold text-ink tabular-nums" data-ilerleme-adet="">
             {ilerleme.adet.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}
           </p>
@@ -680,7 +680,7 @@ export function SayimEkrani({
       </section>
 
       <section
-        className={cn("flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm", gonderim.hata || !cevrimici ? "bg-warn-soft" : "bg-sunken")}
+        className={cn("flex flex-wrap items-center gap-3 rounded-card px-4 py-3 text-sm", gonderim.hata || !cevrimici ? "bg-warn-soft" : "bg-sunken")}
         data-kuyruk=""
         data-bekleyen={bekleyenSayi}
         aria-live="polite"
@@ -699,7 +699,7 @@ export function SayimEkrani({
       </section>
 
       {kuyruk.reddedilen.length ? (
-        <section className="flex flex-col gap-2 rounded-2xl bg-bad-soft px-4 py-3" data-reddedilenler="">
+        <section className="flex flex-col gap-2 rounded-card bg-bad-soft px-4 py-3" data-reddedilenler="">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-ink">{m.reddedilenler}</h2>
             <Button variant="ghost" size="sm" onClick={() => void kuyrukDegistir(reddedilenleriTemizle)}>
@@ -726,7 +726,7 @@ export function SayimEkrani({
         {son.length === 0 ? (
           <p className="text-sm text-ink-mute">{m.bosOkutma}</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-son-okutmalar="">
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-son-okutmalar="">
             {son.map((x) => {
               const u = sozluk?.bul(x.barkod) ?? null;
               const bilinmeyen = !u && sozlukDurumu === "hazir";
@@ -859,7 +859,7 @@ const SayilanlarListesi = memo(function SayilanlarListesi({
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-base font-semibold text-ink">{m.sayilanlar}</h2>
-      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-sayilanlar="">
+      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-sayilanlar="">
         {(tumListe ? sayilanlar : sayilanlar.slice(0, LISTE_ILK)).map((x) => (
           <li key={x.k} className="flex items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1">

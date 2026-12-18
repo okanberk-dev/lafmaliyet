@@ -174,7 +174,7 @@ export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: Cih
   return (
     <>
         {geride.length ? (
-          <div className="flex flex-col gap-1.5 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink" role="status" data-geride-kalan="">
+          <div className="flex flex-col gap-1.5 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="status" data-geride-kalan="">
             {geride.map((g) => (
               <p key={`${g.kisiId ?? 0}:${g.cihaz}`} className="flex items-start gap-2">
                 <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -193,7 +193,7 @@ export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: Cih
           {veri.cihazlar.length === 0 ? (
             <p className="text-sm text-ink-mute">{om.cihazYok}</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl ring-1 ring-line" data-bitir-cihazlar="">
+            <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card ring-1 ring-line" data-bitir-cihazlar="">
               {veri.cihazlar.map((c) => {
                 const bu = c.cihaz === veri.buCihaz && c.kisiId === kisiId;
                 const kuyruk = bu ? veri.yerel : c.kuyrukta;
@@ -240,7 +240,7 @@ export function genelMetin(dil: SubeDili): string {
 /** Pencerelerin ve durum kartının uyarı satırı */
 export function Uyari({ ton, alert, children }: { ton: "warn" | "bad"; alert?: boolean; children: ReactNode }) {
   return (
-    <p role={alert ? "alert" : "status"} className={cn("flex items-start gap-2 rounded-2xl px-4 py-3 text-sm text-ink", ton === "warn" ? "bg-warn-soft" : "bg-bad-soft")}>
+    <p role={alert ? "alert" : "status"} className={cn("flex items-start gap-2 rounded-card px-4 py-3 text-sm text-ink", ton === "warn" ? "bg-warn-soft" : "bg-bad-soft")}>
       <AlertTriangle size={16} className={cn("mt-0.5 shrink-0", ton === "bad" && "text-bad")} aria-hidden="true" />
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </p>

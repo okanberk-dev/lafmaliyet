@@ -89,7 +89,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
     <div className="flex flex-col gap-4" data-stok-ozeti={o.deneme ? "deneme" : "gercek"}>
       {sekmeler}
       {o.deneme ? <Uyari ton="warn">{m.denemeNotu}</Uyari> : null}
-      <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-label={m.baslik}>
+      <section className="flex flex-col gap-2 rounded-card bg-surface p-4 ring-1 ring-line" aria-label={m.baslik}>
         <p className="text-sm font-medium text-ink [overflow-wrap:anywhere]" data-kasa-ozeti={o.an}>
           {m.kasaOzeti(an(o.an), m.neden[o.neden] ?? o.neden)}
         </p>
@@ -108,7 +108,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" data-sayaclar="">
         {(["urun", "kalan", "tukenen", "eksi"] as const).map((x) => (
-          <div key={x} className="flex flex-col gap-1 rounded-2xl bg-panel p-4" data-sayac={x}>
+          <div key={x} className="flex flex-col gap-1 rounded-card bg-panel p-4" data-sayac={x}>
             <dt className="text-sm text-ink-mute">{m.sayac[x]}</dt>
             <dd className={cn("text-2xl font-semibold tabular", x === "eksi" && sayac.eksi > 0 ? "text-bad" : "text-ink")}>{sayi(sayac[x])}</dd>
           </div>
@@ -119,7 +119,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
       ) : null}
 
       {veri.deger ? (
-        <section className="flex flex-col gap-1 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-label={m.degerBaslik} data-stok-degeri={veri.deger.toplam}>
+        <section className="flex flex-col gap-1 rounded-card bg-surface p-4 ring-1 ring-line" aria-label={m.degerBaslik} data-stok-degeri={veri.deger.toplam}>
           <h2 className="text-sm font-semibold text-ink">{m.degerBaslik}</h2>
           <p className="text-2xl font-semibold text-ink tabular [overflow-wrap:anywhere]">{fiyatMetni(veri.deger.toplam, b.currency, b.yerel)}</p>
           <p className="text-sm text-ink-mute">{m.degerAciklama}</p>
@@ -172,7 +172,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
       {veri.satirlar.length === 0 ? (
         <EmptyState icon={<Info size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-stok-listesi="">
+        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-stok-listesi="">
           {veri.satirlar.map((x) => (
             <Satir key={x.id} x={x} b={b} />
           ))}

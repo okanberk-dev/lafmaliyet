@@ -329,7 +329,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
   return (
     <div className="flex flex-col gap-4" data-ice-aktarma="">
       {/* Adım 1: katalog ve dosya */}
-      <section className="flex flex-col gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-6">
+      <section className="flex flex-col gap-4 rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
         <div className="flex flex-col gap-1">
           <Button variant="outline" size="lg" className={cn(UZUN, "self-start")} onClick={() => indir("katalog", null)} disabled={!!bekliyor} data-ice-katalog-indir="">
             <Download size={18} aria-hidden="true" />
@@ -385,7 +385,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
       ) : null}
 
       {dosyaHatalari ? (
-        <section role="alert" className="flex flex-col gap-2 rounded-2xl bg-bad-soft p-4" data-ice-dosya-hatasi="">
+        <section role="alert" className="flex flex-col gap-2 rounded-card bg-bad-soft p-4" data-ice-dosya-hatasi="">
           <h2 className="text-sm font-semibold text-ink">{m.dosyaHatasi}</h2>
           <ul className="flex flex-col gap-1 text-sm text-ink">
             {dosyaHatalari.map((x, i) => (
@@ -398,25 +398,25 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
       ) : null}
 
       {duyuru ? (
-        <p role="status" className="rounded-2xl bg-good-soft px-4 py-3 text-sm text-ink">
+        <p role="status" className="rounded-card bg-good-soft px-4 py-3 text-sm text-ink">
           {duyuru}
         </p>
       ) : null}
 
       {gorunum && s ? (
-        <section className="flex flex-col gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-6" data-ice-onizleme={gorunum.durum} data-ice-aktarma-id={gorunum.aktarmaId}>
+        <section className="flex flex-col gap-4 rounded-card bg-surface p-4 ring-1 ring-line sm:p-6" data-ice-onizleme={gorunum.durum} data-ice-aktarma-id={gorunum.aktarmaId}>
           <h2 className="flex items-start gap-2 text-base font-semibold text-ink [overflow-wrap:anywhere]">
             <FileSpreadsheet size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
             {m.onizlemeBaslik(gorunum.dosyaAdi)}
           </h2>
 
           {gorunum.durum === "uygulandi" ? (
-            <div role="status" className="flex flex-col gap-1 rounded-2xl bg-good-soft px-4 py-3 text-sm text-ink" data-ice-sonuc="">
+            <div role="status" className="flex flex-col gap-1 rounded-card bg-good-soft px-4 py-3 text-sm text-ink" data-ice-sonuc="">
               <span className="font-semibold">{m.sonucBaslik}</span>
               <span>{m.sonuc(sayi(s.yeni), sayi(s.guncel), sayi(s.arsivden))}</span>
             </div>
           ) : gorunum.durum === "geri_alindi" ? (
-            <div role="status" className="flex flex-col gap-1 rounded-2xl bg-sunken px-4 py-3 text-sm text-ink" data-ice-geri-alindi="">
+            <div role="status" className="flex flex-col gap-1 rounded-card bg-sunken px-4 py-3 text-sm text-ink" data-ice-geri-alindi="">
               <span className="font-semibold">{m.geriAlindi}</span>
               {gorunum.geriAlan ? <span className="text-ink-mute">{m.geriAlinan(an(gorunum.geriAlan.at), gorunum.geriAlan.kisi)}</span> : null}
             </div>
@@ -599,7 +599,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
 function Sayac({ ad, n, anahtar, sayi, ton }: { ad: string; n: number; anahtar: string; sayi: (n: number) => string; ton?: "good" | "bad" | "warn" }) {
   return (
     <li
-      className={cn("flex flex-col rounded-2xl px-3 py-2", ton === "bad" ? "bg-bad-soft" : ton === "warn" ? "bg-warn-soft" : ton === "good" && n ? "bg-good-soft" : "bg-sunken")}
+      className={cn("flex flex-col rounded-card px-3 py-2", ton === "bad" ? "bg-bad-soft" : ton === "warn" ? "bg-warn-soft" : ton === "good" && n ? "bg-good-soft" : "bg-sunken")}
       data-ice-sayac={anahtar}
       data-n={n}
     >
@@ -635,7 +635,7 @@ function SorunListesi({
         {sorunlar.map((x, i) => (
           <li
             key={i}
-            className={cn("flex flex-col rounded-xl px-3 py-2 text-sm", veri === "hata" ? "bg-bad-soft" : "bg-warn-soft")}
+            className={cn("flex flex-col rounded-card px-3 py-2 text-sm", veri === "hata" ? "bg-bad-soft" : "bg-warn-soft")}
             {...(veri === "hata" ? { "data-ice-hata-satiri": x.satir ?? "" } : { "data-ice-uyari-satiri": x.satir ?? "" })}
           >
             <span className="text-xs text-ink-mute [overflow-wrap:anywhere]">
@@ -655,7 +655,7 @@ function Degisiklik({ d, dil, currency, country, yerel, sayi }: { d: DegisiklikS
   const deger = (alan: string, v: unknown) => alanDegeriMetni(alan, v, { dil, currency, country, yerel });
   const alanlar = Object.entries(d.alanlar);
   return (
-    <li className="flex flex-col gap-1 rounded-xl bg-sunken px-3 py-2 text-sm" data-ice-degisiklik={d.islem}>
+    <li className="flex flex-col gap-1 rounded-card bg-sunken px-3 py-2 text-sm" data-ice-degisiklik={d.islem}>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-xs text-ink-mute">{m.satir(sayi(d.satir))}</span>
         <span className="font-medium text-ink [overflow-wrap:anywhere]">{d.ad}</span>
@@ -700,7 +700,7 @@ function Gecmis({
 }): ReactNode {
   const m = iceAktarmaMetinleri(dil);
   return (
-    <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-6" data-ice-gecmis={gecmis.length}>
+    <section className="flex flex-col gap-2 rounded-card bg-surface p-4 ring-1 ring-line sm:p-6" data-ice-gecmis={gecmis.length}>
       <h2 className="text-sm font-semibold text-ink">{m.gecmis}</h2>
       {gecmis.length === 0 ? (
         <p className="text-sm text-ink-mute">{m.gecmisBos}</p>

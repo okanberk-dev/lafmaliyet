@@ -147,7 +147,7 @@ function DurumKarti({ b, d, dil, yerel, kasa }: { b: BelgeBasligi; d: FisDurumu;
   const bekleme = b.durum === "onaylandi" && b.kasaDurumu ? (om.kasaBekliyor[b.kasaDurumu.neden] ?? null) : null;
   const kasaStok = b.durum === "onaylandi" && kasa !== "destekliyor" ? (om.kasaStok as Record<string, string>)[kasa] : null;
   return (
-    <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-label={fm.durumBaslik} data-durum-karti="" role="status">
+    <section className="flex flex-col gap-2 rounded-card bg-surface p-4 ring-1 ring-line" aria-label={fm.durumBaslik} data-durum-karti="" role="status">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={DURUM_TONU[d]}>{fm.durum[d]}</Badge>
         <p className="text-base font-semibold text-ink" data-durum-metni="">
@@ -188,7 +188,7 @@ function Urunler({ detay, dil, uygulandi }: { detay: BelgeDetayi; dil: SubeDili;
       {uygulanmayan.length ? (
         <section className="flex flex-col gap-2" data-uygulanmayanlar="">
           <h2 className="text-base font-semibold text-ink">{fm.uygulanmayanlar}</h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+          <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line">
             {uygulanmayan.map((x) => (
               <li key={x.urunId} className="flex items-center gap-3 px-4 py-2">
                 <span className="min-w-0 flex-1">
@@ -206,7 +206,7 @@ function Urunler({ detay, dil, uygulandi }: { detay: BelgeDetayi; dil: SubeDili;
           {fm.urunler} <span className="text-sm font-normal text-ink-mute">· {satirlar.length ? fm.urunAdet(satirlar.length, satirlar.reduce((t, x) => t + x.sayilan, 0)) : fm.okutmaYok}</span>
         </h2>
         {gorunen.length ? (
-          <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+          <div className="overflow-hidden rounded-card bg-surface ring-1 ring-line">
             <table className="w-full table-fixed text-sm">
               <thead className="text-left text-xs text-ink-mute">
                 <tr>

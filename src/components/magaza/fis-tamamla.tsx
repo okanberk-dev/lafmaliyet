@@ -181,7 +181,7 @@ export function FisTamamla({
                 {fm.ozet(veri.ozet.urun, veri.ozet.adet)}
               </p>
               {engelli ? (
-                <div className="flex flex-col gap-1.5 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-ink" role="alert" data-tamamla-engelleri="">
+                <div className="flex flex-col gap-1.5 rounded-card bg-bad-soft px-4 py-3 text-sm text-ink" role="alert" data-tamamla-engelleri="">
                   <p className="font-semibold">{fm.engelBaslik}</p>
                   <ul className="flex list-disc flex-col gap-1 ps-5">
                     {veri.engeller.map((e) => (
@@ -194,7 +194,7 @@ export function FisTamamla({
               ) : null}
               <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} geriKalanNotu={null} />
               {gecKalan && !engelli ? (
-                <div className="flex flex-col gap-1 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink" role="alert" data-gec-kalan="">
+                <div className="flex flex-col gap-1 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="alert" data-gec-kalan="">
                   <p className="font-medium">{fm.gecKalanNotu}</p>
                   <Checkbox
                     label={fm.gecKalanOnay}

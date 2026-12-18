@@ -90,7 +90,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           {urun.arsivlendi ? <Uyari ton="warn">{m.arsivdeAciklama}</Uyari> : null}
-          <section className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line" data-urun-ozeti="">
+          <section className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-card bg-surface p-4 ring-1 ring-line" data-urun-ozeti="">
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-ink-mute">{m.fiyat}</span>
               <Fiyat fiyat={urun.fiyat} liste={urun.listeFiyati} b={b} buyuk />
@@ -105,7 +105,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
             </div>
           </section>
           {urun.arsivlendi ? null : (
-            <section className="rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-6">
+            <section className="rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
               <UrunFormu
                 key={urun.rev}
                 subeId={k.sube.id}
@@ -122,7 +122,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line" data-cesitler={cesitler.length}>
+          <section className="flex flex-col gap-2 rounded-card bg-surface p-4 ring-1 ring-line" data-cesitler={cesitler.length}>
             <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
               <Layers size={16} aria-hidden="true" />
               {m.cesitler}
@@ -147,7 +147,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
               </ul>
             )}
           </section>
-          <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line" data-gecmis={gecmis.length}>
+          <section className="flex flex-col gap-2 rounded-card bg-surface p-4 ring-1 ring-line" data-gecmis={gecmis.length}>
             <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
               <History size={16} aria-hidden="true" />
               {m.gecmis}
