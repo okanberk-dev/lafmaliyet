@@ -141,7 +141,7 @@ export function AsilposBranchCard({
       <div className="space-y-3 px-5 pb-5">
         {canliNotu}
         {yer === "ladmin" ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
             <span className="min-w-0 flex-1 basis-48 text-ink">
               <span className="text-ink-mute">Geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (gelen günler deneme)"}
             </span>
@@ -152,7 +152,7 @@ export function AsilposBranchCard({
         ) : null}
         {/* Menünün kaynağı (kip): yalnız okunur satır; değiştirme geçiş ekranıyla gelecek */}
         {yer === "ladmin" && data.menuKaynagi ? (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line">
+          <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line">
             <span className="text-ink-mute">Menünün kaynağı:</span> {data.menuKaynagi}
           </p>
         ) : null}

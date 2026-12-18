@@ -744,7 +744,7 @@ function ChoiceCards<T extends string>({
           <label
             key={o.value}
             className={cn(
-              "flex min-h-14 items-start gap-3 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-inset transition-shadow",
+              "flex min-h-14 items-start gap-3 rounded-card bg-surface px-3.5 py-3 ring-1 ring-inset transition-shadow",
               locked ? "cursor-not-allowed opacity-50" : "cursor-pointer",
               on ? "ring-2 ring-ink/70" : "ring-line-strong hover:ring-ink/25",
             )}
@@ -1088,7 +1088,7 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
                   }}
                 />
               ) : (
-                <p className="rounded-2xl bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">
+                <p className="rounded-card bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">
                   Eklediğinizde bağlantı oluşur; sonraki ekrandan kopyalayıp WhatsApp&apos;tan ya da e-postayla iletirsiniz. Kişi parolasını belirleyene kadar
                   listede <span className="font-medium text-ink">Davet bekliyor</span> yazar.
                 </p>
@@ -1246,7 +1246,7 @@ function UserDialog({
 
   const secBtn = cn(TAP, "w-full justify-start sm:w-auto sm:pointer-fine:h-8");
   const security = (
-    <div className="space-y-2 rounded-2xl bg-panel p-3">
+    <div className="space-y-2 rounded-card bg-panel p-3">
       <p className="px-1 text-[13px] font-medium text-ink-soft">Güvenlik</p>
       <div className="grid gap-2 sm:flex sm:flex-wrap">
         {!self && user.active ? (

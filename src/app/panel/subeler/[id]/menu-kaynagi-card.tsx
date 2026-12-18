@@ -135,12 +135,12 @@ export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisVie
       <CardHeader icon={<ListTree />} title="Menünün kaynağı" description={`${branchName} kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez.`} />
       <CardContent className="space-y-4">
         <dl className="space-y-2 text-sm">
-          <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+          <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
             <dt className="text-[13px] text-ink-mute">Panelde seçili olan</dt>
             <dd className="font-medium text-ink">{kaynakAdi(kaynak, site)}</dd>
             <dd className="text-[13px] leading-5 text-ink-mute">{options.find((o) => o.kaynak === kaynak)?.text}</dd>
           </div>
-          <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+          <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
             <dt className="text-[13px] text-ink-mute">Kasada şu an geçerli olan</dt>
             <dd className="flex flex-wrap items-center gap-2 text-ink">
               <span>{kasaSatiri.text}</span>
@@ -165,7 +165,7 @@ export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisVie
               şeyi değiştirmeden karşılaştırır.
             </p>
           ) : (
-            <div className="space-y-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+            <div className="space-y-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 {engelSayisi(rapor) ? (
                   <Badge tone="red">

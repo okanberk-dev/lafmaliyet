@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.6 (18 Aralık 2026)
+
+- Ayarlar (Asistan görüşmeleri dahil), Paraşüt, Hesabım, Kullanıcılar ve Şubeler (şube sayfası dahil) ekranlarında, Yönetim konsolunda (Genel durum, Şubeler ve kasalar, Yöneticiler, Lisans ve güncelleme, şube işlemleri) ve konsolun sihirbazlarında (şube açma, hızlı ekleme, kasayı taşıma ve güncelleme, AsilPOS'a geçiş, şube kapatma, yönetici ekleme) kutuların, listelerin, seçim kartlarının, alan gruplarının ve açılır kutuların köşeleri panelin kartlarıyla aynı yuvarlaklıkta. Paraşüt'ün Bağlantı kartında "Nasıl alınır?" açılırı ve bağlı şubenin durum kutusu artık yanlarındaki kutularla aynı köşede. Kullanıcılar'da giriş bilgilerini ya da bağlantıyı gösteren penceredeki kopyalama düğmelerinin üzerine gelince çıkan zemini ve konsolda klavyeyle gelinen "İçeriğe geç" bağlantısı tam yuvarlak. Yazılar, rakamlar ve yerleşim aynı; giriş ekranları değişmedi.
+
 ## 0.105.5 (18 Aralık 2026)
 
 - Ürünler (ürün sayfası, Fiyatlar, Site menüsü, yeni ürün ve siteye bağlama pencereleri), Tedarikçiler (tedarikçi sayfası ile ödeme, borç, ödeme talebi, faturaya bağlama ve tedarikçi kartı pencereleri), Faturalar (fatura ve belge pencereleri), Hammaddeler, Reçete defteri, Sayım (Eldeki stok ve Mal girişi dahil), Zayi & ikram ve Siparişler ekranlarında kutuların, listelerin, alan kutularının, açılır kutuların, sipariş ve masa çağrısı kartlarının köşeleri panelin kartlarıyla aynı yuvarlaklıkta. Ürünler'in telefondaki süzgeç sayfasının kapat düğmesi, reçetedeki "Malzeme ekle" düğmesi, Sayım'da telefondaki grup süzgeci ile "Sıradaki" düğmesi, toplu fiyat önizlemesindeki yeni fiyat düğmesi ve sipariş satırındaki reçete bağlantısı öbür düğmeler gibi tam yuvarlak. Yazılar, rakamlar ve işleyiş aynı.

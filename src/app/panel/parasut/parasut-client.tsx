@@ -1047,7 +1047,7 @@ function ProductLinks({
       />
 
       {lineReads.read + lineReads.pending > 0 ? (
-        <div className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-surface px-3.5 py-2.5 text-sm" role="status">
+        <div className="mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-surface px-3.5 py-2.5 text-sm" role="status">
           <FileText size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
           <p className="min-w-0 flex-1 break-words text-ink-soft">
             <span className="font-medium text-ink">E-fatura kalemleri:</span>{" "}
@@ -1176,7 +1176,7 @@ function ProductLinks({
                     set(u.productKey, { ingredientId: id, ...(guess ? { factor: guess } : unsure ? { factor: "" } : {}) });
                   };
                   return (
-                    <li key={u.productKey} className="rounded-2xl bg-surface p-3">
+                    <li key={u.productKey} className="rounded-card bg-surface p-3">
                       <form
                         className="grid gap-2.5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_12.5rem_auto_auto] lg:items-center"
                         onSubmit={(e) => {
@@ -1282,8 +1282,8 @@ function ProductLinks({
 
           {ignoredShown.length ? (
             // Aramada eşleşen varsa açık gelir (Faturalar'daki "Hammaddeye bağla" buraya düşebilir)
-            <details className="group/ig mx-5 mb-4 rounded-2xl bg-surface" open={q.trim() ? true : undefined}>
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
+            <details className="group/ig mx-5 mb-4 rounded-card bg-surface" open={q.trim() ? true : undefined}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-card px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                 <PackageX size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink">Hammadde değil · {num(ignoredShown.length)}</span>
@@ -1312,8 +1312,8 @@ function ProductLinks({
           ) : null}
 
           {supplierRules.length ? (
-            <details className="group/sr mx-5 mb-4 rounded-2xl bg-surface">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
+            <details className="group/sr mx-5 mb-4 rounded-card bg-surface">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-card px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                 <PackageX size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink">Hep hammadde değil · {num(supplierRules.length)} tedarikçi</span>
@@ -1354,7 +1354,7 @@ function ProductLinks({
             <>
               {waitingShown.length ? <p className="px-5 pb-1 text-[0.65rem] font-medium tracking-wide text-ink-mute uppercase">Bağlı ürünler · {linkedShown.length}</p> : null}
               {/* Telefon: kart listesi */}
-              <ul className="mx-2 mb-2 rounded-2xl bg-surface p-1.5 md:hidden">
+              <ul className="mx-2 mb-2 rounded-card bg-surface p-1.5 md:hidden">
                 {linkedShown.map((l, i) => (
                   <li key={l.id} data-link-row={l.id} className={cn("px-2.5 py-3", i > 0 && "border-t border-ink/[0.06]")}>
                     {editing === l.id ? (
@@ -1561,7 +1561,7 @@ function ProductLinks({
             </Button>
           </div>
         ) : null}
-        <ul className="mt-3 max-h-[50dvh] divide-y divide-ink/[0.06] overflow-y-auto rounded-2xl bg-surface px-3">
+        <ul className="mt-3 max-h-[50dvh] divide-y divide-ink/[0.06] overflow-y-auto rounded-card bg-surface px-3">
           {proposals.map((p, i) => {
             const checked = picked.has(p.u.productKey);
             const newUnit = p.u.lastUnitPrice > 0 ? p.u.lastUnitPrice / p.factor : 0;
@@ -1856,7 +1856,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: Invoi
       <CardContent className="space-y-3">
         <form
           id={formId}
-          className={cn("grid gap-2 rounded-2xl sm:grid-cols-2 xl:grid-cols-[12rem_minmax(0,1fr)_minmax(0,14rem)_auto] xl:items-start", editingId !== null && "bg-surface p-3 ring-1 ring-ink/20")}
+          className={cn("grid gap-2 rounded-card sm:grid-cols-2 xl:grid-cols-[12rem_minmax(0,1fr)_minmax(0,14rem)_auto] xl:items-start", editingId !== null && "bg-surface p-3 ring-1 ring-ink/20")}
           onSubmit={(e) => {
             e.preventDefault();
             if (!pattern.trim() || duplicate) return;
@@ -1946,11 +1946,11 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: Invoi
         ) : null}
 
         {shown.length === 0 ? (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-[13px] text-ink-mute">
+          <p className="rounded-card bg-surface px-4 py-3 text-[13px] text-ink-mute">
             Henüz kural yok; çoğu fatura tedarikçinin geçmişinden doğru kategoriye düşer. Sık yanlış kategorilenen bir tedarikçi için kural ekleyin.
           </p>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface px-4 py-3 text-[13px] text-ink-mute">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface px-4 py-3 text-[13px] text-ink-mute">
             <span>Bu süzgece uyan kural yok.</span>
             <Button variant="secondary" size="sm" onClick={clear}>
               Süzgeci temizle
@@ -1958,7 +1958,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: Invoi
           </div>
         ) : (
           <>
-            <ul className="rounded-2xl bg-surface p-1.5">
+            <ul className="rounded-card bg-surface p-1.5">
               {filtered.map((r, i) => (
                 <li
                   key={r.id}

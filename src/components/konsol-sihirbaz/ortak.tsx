@@ -128,7 +128,7 @@ export function SecimKartlari({ name, secenekler, secili, onSec, etiket, sutun =
             <label
               key={s.id}
               className={cn(
-                "relative flex min-h-11 flex-col gap-1 rounded-2xl bg-surface p-4 pr-10 ring-1 ring-line transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-accent/60",
+                "relative flex min-h-11 flex-col gap-1 rounded-card bg-surface p-4 pr-10 ring-1 ring-line transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-accent/60",
                 on && "ring-2 ring-ink",
                 s.kapali ? "cursor-not-allowed" : "cursor-pointer hover:ring-line-strong",
                 on && !s.kapali && "hover:ring-ink",
@@ -182,7 +182,7 @@ const DURUM: Record<GecisMaddesiDurumu, { simge: LucideIcon; etiket: string; kuy
 export function KontrolSatiri({ durum, baslik, metin, children }: { durum: GecisMaddesiDurumu; baslik: string; metin: ReactNode; children?: ReactNode }) {
   const d = DURUM[durum];
   return (
-    <li className="flex gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
+    <li className="flex gap-3 rounded-card bg-surface px-4 py-3.5 ring-1 ring-line">
       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", d.kuyu)}>
         <d.simge className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
       </span>
@@ -203,7 +203,7 @@ export function KontrolSatiri({ durum, baslik, metin, children }: { durum: Gecis
 /** Kısa bilgi listesi (ad: değer), gözden geçirme ve bağlantı durumu için. İki sütun kutunun genişliğine göre (dar yan özette alt alta) */
 export function BilgiListesi({ satirlar }: { satirlar: readonly [string, ReactNode][] }) {
   return (
-    <dl className="@container divide-y divide-line rounded-2xl bg-surface px-4 text-[13px] ring-1 ring-line">
+    <dl className="@container divide-y divide-line rounded-card bg-surface px-4 text-[13px] ring-1 ring-line">
       {satirlar.map(([k, v]) => (
         <div key={k} className="grid gap-x-4 gap-y-0.5 py-2.5 @md:grid-cols-[11rem_1fr]">
           <dt className="text-ink-mute">{k}</dt>

@@ -66,7 +66,7 @@ export function BranchViewCard({ rows, prefs, always }: { rows: BranchViewRow[];
       <CardHeader icon={<Store />} title={BRANCH_VIEW_TITLE} description={BRANCH_VIEW_DESCRIPTION} />
       <CardContent className="space-y-4">
         {/* Telefonda çerçevesiz, çizgiyle ayrılan satırlar (kartın içinde ikinci kutu metni daraltırdı) */}
-        <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0">
+        <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0">
           {rows.map((r) => {
             const mode = modeOf(r);
             return (

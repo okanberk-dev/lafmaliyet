@@ -138,7 +138,7 @@ export async function JobsCard() {
           <Notice tone="neutral" size="sm" title="Günlük işler yalnız canlı sitede çalışır" tech="Vercel Cron; yerelde uyarı verilmez." />
         ) : null}
         {o ? (
-          <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+          <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
             {JOB_KEYS.map((job) => (
               <JobRow key={job} job={job} health={o.health[job]} now={now} />
             ))}

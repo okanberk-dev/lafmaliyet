@@ -86,7 +86,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
       {heldText ? (
         <div className="space-y-2">
           <Notice tone="warn" title="Kapalı döneme düşenler" text={`${heldText} "Bu aya al": kayıt bugünün ayında sayılır, belgenin tarihi değişmez. "Kapalı aya işle": kapalı ayın rakamı bilerek değişir.`} />
-          <ul className="divide-y divide-line-strong/70 rounded-2xl bg-surface px-4 ring-1 ring-line">
+          <ul className="divide-y divide-line-strong/70 rounded-card bg-surface px-4 ring-1 ring-line">
             {held.map((h) => (
               <li key={`${h.kind}-${h.id}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm">
                 <div className="min-w-0">
@@ -133,7 +133,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
       </div>
 
       {closed.length ? (
-        <ul className="divide-y divide-line-strong/70 rounded-2xl bg-surface px-4 ring-1 ring-line">
+        <ul className="divide-y divide-line-strong/70 rounded-card bg-surface px-4 ring-1 ring-line">
           {closed.map((c) => (
             <li key={c.month} className="space-y-2 py-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -156,7 +156,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
           ))}
         </ul>
       ) : (
-        <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute">Henüz kapalı ay yok. Muhasebeci ayın beyannamesini verince o ayı buradan kapatın.</p>
+        <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute">Henüz kapalı ay yok. Muhasebeci ayın beyannamesini verince o ayı buradan kapatın.</p>
       )}
 
       <ConfirmDialog

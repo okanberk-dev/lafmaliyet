@@ -82,7 +82,7 @@ async function Icerik() {
               const d = durum[b.id] ?? { durum: "yok" };
               const Simge = DURUM_SIMGESI[d.durum];
               return (
-                <li key={b.id} className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-2xl bg-panel px-4 py-3">
+                <li key={b.id} className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-card bg-panel px-4 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">
                       {b.name}

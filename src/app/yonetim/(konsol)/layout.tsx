@@ -31,7 +31,7 @@ export default function KonsolLayout({ children }: { children: React.ReactNode }
     <div data-component="yonetim-kabuk" className="min-h-dvh bg-background text-foreground">
       <a
         href="#icerik"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-on-solid"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-on-solid"
       >
         İçeriğe geç
       </a>

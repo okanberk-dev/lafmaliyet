@@ -102,7 +102,7 @@ export function AsilposUnmatchedList({
     });
   return (
     <>
-      <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+      <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
         {items.map((u) => (
           <li key={u.posName} className="flex items-center gap-3 px-4 py-2 text-sm">
             <p className="min-w-0 flex-1">

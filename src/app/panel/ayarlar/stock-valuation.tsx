@@ -132,7 +132,7 @@ export function StockValuationCard({
           </Select>
         </Field>
         {shown.length ? (
-          <div className="overflow-x-auto rounded-2xl ring-1 ring-line">
+          <div className="overflow-x-auto rounded-card ring-1 ring-line">
             <table className="w-full text-sm tabular sm:min-w-[34rem]">
               <caption className="sr-only">Ay sonu stoğu: kayıtlı yöntem ve seçilen yöntem</caption>
               <thead className="bg-surface text-left text-xs text-ink-mute">
@@ -176,7 +176,7 @@ export function StockValuationCard({
             </table>
           </div>
         ) : (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">Henüz sayım girilmiş ay yok; yöntem ilk sayımdan itibaren uygulanır.</p>
+          <p className="rounded-card bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">Henüz sayım girilmiş ay yok; yöntem ilk sayımdan itibaren uygulanır.</p>
         )}
         {dirty && shown.length ? (
           <p className="text-xs text-ink-mute">

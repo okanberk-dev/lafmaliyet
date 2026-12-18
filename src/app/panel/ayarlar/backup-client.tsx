@@ -75,7 +75,7 @@ export function BackupDownload({ uploads, last }: { uploads: { count: number; by
           }}
         >
           {uploads.count > 0 ? (
-            <div className="rounded-2xl bg-panel px-3.5 py-2.5">
+            <div className="rounded-card bg-panel px-3.5 py-2.5">
               <Checkbox
                 label="Yüklenen fatura belgelerini de ekle"
                 checked={documents && !tooBig}

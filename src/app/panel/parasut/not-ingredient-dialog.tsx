@@ -56,7 +56,7 @@ export function NotIngredientDialog({
           <label
             key={r}
             className={cn(
-              "flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl px-3.5 py-2.5 ring-1 ring-line transition-colors",
+              "flex min-h-11 cursor-pointer items-start gap-3 rounded-card px-3.5 py-2.5 ring-1 ring-line transition-colors",
               reason === r ? "bg-surface ring-ink/40" : "hover:bg-surface/60",
             )}
           >

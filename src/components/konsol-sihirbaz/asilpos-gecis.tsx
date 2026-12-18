@@ -232,7 +232,7 @@ export function AsilposGecisSihirbazi({
           <AdimBasi baslik="Geçiş gününü seçin" aciklama="O günden itibaren şubenin gün sonu AsilPOS'tan sayılır; önceki günler deneme kalır." />
           {satir("gecisGunu")}
           {sube?.gecis ? (
-            <div className="rounded-2xl bg-surface p-4 ring-1 ring-line" onKeyDown={enterIleriGitmesin}>
+            <div className="rounded-card bg-surface p-4 ring-1 ring-line" onKeyDown={enterIleriGitmesin}>
               <AsilposSwitchDayForm
                 key={sube.id}
                 onDirty={setGunTaslagi}

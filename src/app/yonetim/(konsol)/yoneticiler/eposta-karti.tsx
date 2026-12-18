@@ -44,12 +44,12 @@ export function EpostaKarti({ anahtar, gonderen }: { anahtar: boolean; gonderen:
         )}
         <p className="text-[13px] leading-5 text-ink-mute">{d.gonderen}</p>
         {d.acik ? (
-          <details className="rounded-2xl bg-sunken px-4 py-3">
+          <details className="rounded-card bg-sunken px-4 py-3">
             <summary className="cursor-pointer text-sm font-medium text-ink">Anahtarı yenilemek ya da yeniden kurmak için adımlar</summary>
             <div className="mt-3">{adimlar}</div>
           </details>
         ) : (
-          <div className="rounded-2xl bg-sunken px-4 py-3">
+          <div className="rounded-card bg-sunken px-4 py-3">
             <p className="mb-2 text-sm font-semibold text-ink">Nasıl açılır</p>
             {adimlar}
           </div>

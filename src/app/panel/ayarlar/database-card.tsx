@@ -45,7 +45,7 @@ export async function DatabaseCard() {
     >
       <CardContent className="space-y-3">
         {usage ? (
-          <div className="rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
+          <div className="rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <span className="text-ink">
                 <span className="text-ink-mute">Kullanım:</span> <span className="tabular">{quotaUsageText(usage.bytes, usage.quotaMb)}</span>
