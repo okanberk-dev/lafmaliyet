@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.3 (18 Aralık 2026)
+
+- Ödemeler'de ve Nakit planı'nda kartların, özet karolarının, listelerin ve açılır bölümlerin köşeleri panelin kartlarıyla aynı yuvarlaklıkta; alt sayfaların geri ve kapat düğmeleri, süzgeç düğmesi ve telefondaki kart listesinin düzenle / sil düğmeleri yuvarlak. Panel asistanında ve sesli asistanda da soru kutuları, onay ve belge kartları kartlarla aynı yuvarlaklıkta; düğmeler, sekmeler, tutar alanı ve kategori seçimi yuvarlak. Yazılar, rakamlar ve yerleşim değişmedi.
+
 ## 0.105.2 (18 Aralık 2026)
 
 - Uyarı ve bilgi kutularının, açma-kapama satırlarının, kartların içindeki gri kutuların ve sayfanın altında beliren kaydetme çubuğunun köşeleri panelin kartlarıyla aynı yuvarlaklıkta; açma-kapama satırlarının yanındaki kutular da öyle (Kasa ayarlarında başka şubenin alıcılarını kullanan şubenin alıcı kutusu, Paraşüt kartları ve "Bu cihazda uyarılar" kartı). Telefonda Gelir-gider'deki ay şeridi biraz genişledi ve gri kutunun kenarına yaklaştı, her ayın dokunma alanı da genişledi; ay özetindeki ciro düğmesine klavyeyle gelindiğinde çıkan çerçeve artık üstündeki "Ciro (KDV hariç)" yazısının üstünden geçmiyor. Yazılar ve rakamlar değişmedi.

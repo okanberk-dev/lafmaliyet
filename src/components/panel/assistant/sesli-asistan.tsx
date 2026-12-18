@@ -382,7 +382,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
               Hiçbir kaydı değiştirmez; yalnız Kaydet düğmeli formlara yazar ve siz Kaydet&apos;e basmadan kaydedilmez. Görüşme en çok 10 dakika.
               {belgeAcik ? " Ataş düğmesiyle fiş ya da fatura fotoğrafı ekleyebilirsiniz: önizleme ve onay kartı ekranda, belge ses hizmetine gönderilmez." : ""}
             </p>
-            <details className="group rounded-xl px-3 py-2 text-[12.5px] leading-5 text-ink-mute ring-1 ring-line max-lg:text-[14px]" data-kvkk="asistan">
+            <details className="group rounded-card px-3 py-2 text-[12.5px] leading-5 text-ink-mute ring-1 ring-line max-lg:text-[14px]" data-kvkk="asistan">
               <summary className="cursor-pointer font-medium text-ink-soft">{ASISTAN_KVKK_BASLIGI}</summary>
               <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-pretty">
                 {ASISTAN_KVKK_METNI.map((m) => (
@@ -394,7 +394,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
         ) : null}
         {satirlar.map((s, i) =>
           s.tur === "kisi" ? (
-            <p key={i} className="rounded-xl bg-panel px-3.5 py-2.5 text-[14px] leading-6 break-words whitespace-pre-wrap text-ink max-lg:text-[16px] max-lg:leading-7">
+            <p key={i} className="rounded-card bg-panel px-3.5 py-2.5 text-[14px] leading-6 break-words whitespace-pre-wrap text-ink max-lg:text-[16px] max-lg:leading-7">
               {s.metin}
             </p>
           ) : s.tur === "asistan" ? (
@@ -437,7 +437,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
 
       <div className="shrink-0 border-t border-line px-3 pt-2.5 pb-3 max-lg:border-t-0 max-lg:px-4 max-lg:pt-1">
         {hata ? (
-          <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6" role="alert">
+          <p className="mb-2 rounded-card bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6" role="alert">
             {hata}
           </p>
         ) : null}
@@ -451,7 +451,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             <button
               type="button"
               onClick={() => void bitir(null)}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:text-[14px] pointer-coarse:h-11"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2 text-[12.5px] font-medium text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:text-[14px] pointer-coarse:h-11"
             >
               <PhoneOff className="size-3.5" aria-hidden="true" /> Görüşmeyi bitir
             </button>
@@ -474,7 +474,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             onKeyUp={(e) => basKonusTus(e, false)}
             onContextMenu={(e) => e.preventDefault()}
             className={cn(
-              "mb-2 flex min-h-12 w-full cursor-pointer touch-none items-center justify-center gap-2 rounded-xl text-[15px] font-medium select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:min-h-14 max-lg:text-[16px]",
+              "mb-2 flex min-h-12 w-full cursor-pointer touch-none items-center justify-center gap-2 rounded-full text-[15px] font-medium select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:min-h-14 max-lg:text-[16px]",
               konusuyor ? "bg-primary text-on-primary" : "bg-panel text-ink ring-1 ring-line-strong",
             )}
           >
@@ -496,7 +496,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
               disabled={mesgul}
               aria-label="Sesli görüşmeyi başlat"
               title="Sesli görüşmeyi başlat (mikrofon izni istenir)"
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
             >
               <Mic className="size-5" aria-hidden="true" />
             </button>
@@ -511,7 +511,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
                 aria-label="Belge ekle"
                 title="Belge ekle (fiş ya da fatura fotoğrafı): okunur, önizleme ve onay kartı ekranda"
                 data-belge-dugmesi
-                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
               >
                 {foto.busy ? <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Paperclip className="size-5" aria-hidden="true" />}
               </button>
@@ -530,14 +530,14 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             rows={1}
             maxLength={1000}
             placeholder="Sorunuzu yazın…"
-            className="field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-xl bg-panel px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:ring-2 focus:ring-ink/25 focus:outline-none lg:text-[14px]"
+            className="field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-card bg-panel px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:ring-2 focus:ring-ink/25 focus:outline-none lg:text-[14px]"
           />
           <button
             type="submit"
             aria-label="Gönder"
             title="Gönder (Enter)"
             disabled={!input.trim() || mesgul}
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
           >
             <ArrowUp className="size-5" aria-hidden="true" />
           </button>

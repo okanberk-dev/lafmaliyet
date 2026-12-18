@@ -70,7 +70,7 @@ export function CalendarView({
         </button>
       </div>
 
-      <div className="-mx-1 rounded-2xl bg-surface p-1 ring-1 ring-line sm:mx-0 sm:p-2">
+      <div className="-mx-1 rounded-card bg-surface p-1 ring-1 ring-line sm:mx-0 sm:p-2">
         <div className="grid grid-cols-7 pb-1" aria-hidden="true">
           {WEEKDAYS.map((d, i) => (
             <span key={d} className={cn("py-1 text-center text-[11px] font-medium text-ink-mute", i >= 5 && "text-ink-quiet")}>
@@ -164,7 +164,7 @@ export function ForecastRow({ entry }: { entry: CalendarEntry }) {
   const { item } = entry;
   const repeat = repeatLabel(item.repeat, entry.date, entry.anchorDate);
   return (
-    <li className="flex items-start gap-3 rounded-2xl bg-panel/70 p-3 ring-1 ring-line ring-inset">
+    <li className="flex items-start gap-3 rounded-card bg-panel/70 p-3 ring-1 ring-line ring-inset">
       <DateTile date={entry.date} daysLeft={item.daysLeft} muted />
       <div className="min-w-0 flex-1">
         <p className="text-[15px] leading-5 font-semibold text-pretty break-words text-ink-soft">{item.title}</p>

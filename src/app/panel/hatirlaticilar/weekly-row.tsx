@@ -65,7 +65,7 @@ export function WeeklyRow({ weekly, emailConfigured }: { weekly: WeeklyPanel; em
   };
 
   return (
-    <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+    <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink">Haftalık özet</p>

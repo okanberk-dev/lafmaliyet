@@ -457,7 +457,7 @@ export function ActionMenu({
           role="menu"
           aria-label={label}
           className={cn(
-            "absolute right-0 z-40 w-60 rounded-2xl bg-surface p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong",
+            "absolute right-0 z-40 w-60 rounded-card bg-surface p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong",
             up ? "bottom-full mb-1.5" : "top-full mt-1.5",
           )}
         >
@@ -647,7 +647,7 @@ export function PaymentCard({
         <div
           aria-hidden="true"
           className={cn(
-            "absolute inset-0 flex items-center gap-2 rounded-2xl px-5 text-sm font-semibold transition-colors",
+            "absolute inset-0 flex items-center gap-2 rounded-card px-5 text-sm font-semibold transition-colors",
             armed ? "bg-lime text-good-ink" : "bg-lime/40 text-good-ink/70",
           )}
         >
@@ -675,7 +675,7 @@ export function PaymentCard({
           }
           fromCard.current = false;
         }}
-        className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-2xl bg-surface p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-line sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-3.5"
+        className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-card bg-surface p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-line sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-3.5"
       >
         <div className="self-start">
           <DateTile date={item.dueDate} daysLeft={item.daysLeft} />

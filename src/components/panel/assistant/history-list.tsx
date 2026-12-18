@@ -61,7 +61,7 @@ export function HistoryList({
                 onClick={() => onDelete(c)}
                 aria-label={`Sil: ${c.title}`}
                 title="Sil"
-                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-mute hover:bg-panel hover:text-bad-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
+                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-bad-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
               >
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>

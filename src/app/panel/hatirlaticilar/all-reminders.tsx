@@ -190,7 +190,7 @@ export function AllReminders({
                   {rows.map((r) => {
                     const left = daysBetween(today, r.dueDate);
                     return (
-                      <li key={r.id} className="rounded-2xl bg-surface p-3 ring-1 ring-line">
+                      <li key={r.id} className="rounded-card bg-surface p-3 ring-1 ring-line">
                         <div className={cn("flex items-start gap-3", !r.active && "opacity-60")}>
                           <DateTile date={r.dueDate} daysLeft={r.active ? left : 999} size="sm" muted={!r.active} />
                           <div className="min-w-0 flex-1">
@@ -228,10 +228,10 @@ export function AllReminders({
                             className="h-11"
                           />
                           <div className="flex gap-1.5">
-                            <IconButton label={`${r.title} düzenle`} onClick={() => onEdit(r)} className="size-11 rounded-xl">
+                            <IconButton label={`${r.title} düzenle`} onClick={() => onEdit(r)} className="size-11">
                               <Pencil size={16} />
                             </IconButton>
-                            <IconButton label={`${r.title} sil`} tone="danger" onClick={() => onRemove(r)} className="size-11 rounded-xl">
+                            <IconButton label={`${r.title} sil`} tone="danger" onClick={() => onRemove(r)} className="size-11">
                               <Trash2 size={16} />
                             </IconButton>
                           </div>

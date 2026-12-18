@@ -224,7 +224,7 @@ export function ReminderSheet({
               <button
                 type="button"
                 onClick={() => choose(c.key)}
-                className="relative flex h-full min-h-[7.5rem] w-full cursor-pointer flex-col items-start gap-2 rounded-2xl bg-panel p-3 text-left ring-1 ring-transparent transition-[box-shadow,transform] ring-inset hover:ring-ink/15 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none active:scale-[0.98]"
+                className="relative flex h-full min-h-[7.5rem] w-full cursor-pointer flex-col items-start gap-2 rounded-card bg-panel p-3 text-left ring-1 ring-transparent transition-[box-shadow,transform] ring-inset hover:ring-ink/15 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none active:scale-[0.98]"
               >
                 <CategoryWell category={c.category} size="md" />
                 <span className="min-w-0">
@@ -245,7 +245,7 @@ export function ReminderSheet({
           <button
             type="button"
             onClick={() => choose("ozel")}
-            className="flex h-full min-h-[7.5rem] w-full cursor-pointer flex-col items-start gap-2 rounded-2xl bg-surface p-3 text-left ring-1 ring-line-strong ring-inset transition-[box-shadow,transform] hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none active:scale-[0.98]"
+            className="flex h-full min-h-[7.5rem] w-full cursor-pointer flex-col items-start gap-2 rounded-card bg-surface p-3 text-left ring-1 ring-line-strong ring-inset transition-[box-shadow,transform] hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none active:scale-[0.98]"
           >
             <span className="flex size-9 items-center justify-center rounded-[10px] bg-ink text-on-solid" aria-hidden="true">
               <Sparkles size={17} />
@@ -261,7 +261,7 @@ export function ReminderSheet({
       <button
         type="button"
         onClick={() => setStep("fixed")}
-        className="mt-3 flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-line-strong ring-inset hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+        className="mt-3 flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-card bg-surface p-3 text-left ring-1 ring-line-strong ring-inset hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-panel text-ink" aria-hidden="true">
           <Repeat size={17} />
@@ -449,7 +449,7 @@ function FormSheet({
           </div>
           {repeatText ? <p className="text-xs text-ink-mute">{repeatText}; ödendi işaretlenince sıradaki tarihe geçer.</p> : <p className="text-xs text-ink-mute">Ödendi işaretlenince kapanır.</p>}
           {monthly && lastDay && !dueDate.endsWith("-31") ? (
-            <div className="mt-1 flex items-center justify-between gap-3 rounded-xl bg-panel px-3 py-1.5">
+            <div className="mt-1 flex items-center justify-between gap-3 rounded-card bg-panel px-3 py-1.5">
               <span className="text-[13px] text-ink-soft">Her ayın son günü (30, 31, 28 Şubat)</span>
               <Switch checked={endOfMonth} onChange={setEndOfMonth} label="Her ayın son günü" />
             </div>
@@ -474,7 +474,7 @@ function FormSheet({
                     setKindTouched(true);
                   }}
                   className={cn(
-                    "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
+                    "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-card px-1 py-2 text-xs font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
                     on ? "bg-panel text-ink ring-ink" : "bg-surface text-ink-mute ring-line-strong hover:text-ink",
                   )}
                 >
@@ -534,7 +534,7 @@ function FormSheet({
           <Textarea id={`${formId}-note`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="min-h-12" />
         </Field>
         {notice ? (
-          <p className="flex items-start gap-2 rounded-xl bg-panel px-3 py-2.5 text-[13px] leading-5 text-ink-soft sm:col-span-2" aria-live="polite">
+          <p className="flex items-start gap-2 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5 text-ink-soft sm:col-span-2" aria-live="polite">
             <BellRing size={15} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
             <span>{notice}</span>
           </p>
@@ -610,7 +610,7 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
             </div>
           ) : null}
           {shown.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-panel px-4 py-3 text-[13px] text-ink-mute">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-panel px-4 py-3 text-[13px] text-ink-mute">
               <span className="min-w-0 break-words">“{q.trim()}” için sabit gider yok.</span>
               <Button variant="secondary" size="sm" onClick={() => setQ("")}>
                 Aramayı temizle
@@ -622,7 +622,7 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
                 const exists = existing.has(fold(f.name));
                 const category = reminderCategory(f.section === "kira" ? "kira" : f.section === "personel" ? "maas" : "odeme", f.name);
                 return (
-                  <li key={f.id} className="flex flex-col gap-3 rounded-2xl bg-panel p-3 sm:flex-row sm:items-center">
+                  <li key={f.id} className="flex flex-col gap-3 rounded-card bg-panel p-3 sm:flex-row sm:items-center">
                     <div className="flex min-w-0 flex-1 items-start gap-3">
                       <CategoryWell category={category} size="md" />
                       <div className="min-w-0">

@@ -126,7 +126,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   const doubt = status === "done" ? state.verify : undefined;
 
   return (
-    <section aria-label={`Onay kartı: ${card.title}`} className="rounded-2xl bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
+    <section aria-label={`Onay kartı: ${card.title}`} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
       <div className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -165,7 +165,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       ) : null}
 
       {money.length ? (
-        <div className="mt-3 rounded-lg bg-panel px-2.5 py-1.5">
+        <div className="mt-3 rounded-card bg-panel px-2.5 py-1.5">
           <p className="text-[12.5px] font-medium leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">Para etkisi</p>
           <dl className="mt-1 space-y-1">
             {money.map((m, i) => (
@@ -198,7 +198,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       ) : null}
 
       {card.note ? (
-        <p className="mt-3 rounded-lg bg-panel px-2.5 py-1.5 text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">
+        <p className="mt-3 rounded-card bg-panel px-2.5 py-1.5 text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">
           <span className="font-medium">Asistanın notu:</span> {card.note}
         </p>
       ) : null}
@@ -215,7 +215,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
               type="button"
               onClick={() => void run("cancel")}
               disabled={busy !== null || status === "running"}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-panel px-3 text-[14px] font-medium text-ink pointer-coarse:min-h-12 ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-panel px-3 text-[14px] font-medium text-ink pointer-coarse:min-h-12 ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
             >
               <X className="size-4" aria-hidden="true" /> Vazgeç
             </button>
@@ -223,7 +223,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
               type="button"
               onClick={() => void run("confirm")}
               disabled={busy !== null || status === "running"}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-3 pointer-coarse:min-h-12 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-3 pointer-coarse:min-h-12 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
             >
               {status === "running" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
               {status === "running" ? "İşleniyor…" : "Onayla"}
@@ -248,7 +248,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
               // Doğrulama sürerken kapalı: okunan değer karta gelmeden ezilmesin
               disabled={busy !== null || status === "undoing" || state.verify === "checking"}
               // Doğrulama tutmadıysa Geri al ana düğmedir (Onayla'nın biçimi)
-              className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl ${
+              className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full ${
                 state.verify === "mismatch"
                   ? "bg-primary px-3 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
                   : "bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
