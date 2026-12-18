@@ -1,7 +1,8 @@
-// Bölünmüş kaynak dosyaları (L9-d). Hesap motoru `src/lib/calc/engine.ts` giriş dosyası ile `src/lib/calc/engine/`
-// altındaki modüllerdir; giriş dosyası yalnız yeniden dışa aktarır. Kaynağı metin olarak okuyan bir test motorun
-// BÜTÜNÜ için bir şey söylüyorsa (ör. "motor şunu okumaz", "şu ad motorda iki kez geçer") buradaki listeyi kullanır:
-// yalnız giriş dosyasına bakan iddia boşa geçerdi. Liste giriş dosyasından ve klasörden okunur, yeni modül
+// Bölünmüş kaynak dosyaları (L9-d). Hesap motoru `src/lib/calc/engine.ts` ve veritabanı şeması `src/server/db/schema.ts`
+// birer giriş dosyasıdır: kod aynı adlı klasördeki modüllerdedir, giriş dosyası yalnız yeniden dışa aktarır. Kaynağı metin
+// olarak okuyan bir test motorun ya da şemanın BÜTÜNÜ için bir şey söylüyorsa (ör. "motor şunu okumaz", "şu ad iki kez
+// geçer", "şemada şu sütun böyle tanımlı", "şema dışında kimse şunu yazmaz") buradaki listeyi ya da birleşik metni
+// kullanır: yalnız giriş dosyasına bakan iddia boşa geçerdi. Liste giriş dosyasından ve klasörden okunur, yeni modül
 // kendiliğinden girer.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,3 +32,9 @@ export const MOTOR_DOSYALARI = bolunmus("src/lib/calc/engine.ts");
 
 /** Motorun bütün kaynağı tek metin (MOTOR_DOSYALARI sırasıyla) */
 export const motorKaynagi = (): string => MOTOR_DOSYALARI.map(oku).join("\n");
+
+/** Veritabanı şemasının kaynak dosyaları: giriş dosyası, sonra modülleri */
+export const SEMA_DOSYALARI = bolunmus("src/server/db/schema.ts");
+
+/** Şemanın bütün kaynağı tek metin (SEMA_DOSYALARI sırasıyla: bölünmeden önceki dosyanın sırası) */
+export const semaKaynagi = (): string => SEMA_DOSYALARI.map(oku).join("\n");

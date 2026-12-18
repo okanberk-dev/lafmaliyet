@@ -19,6 +19,7 @@ import { MODPOS_KASA_SIRASI, MODPOS_UC_SIRASI } from "../src/lib/asilpos/modpos-
 import { MODPOS_ISARET_KURALI } from "../src/lib/asilpos/modpos-isaret";
 import { kasaName, monthSource } from "../src/lib/asilpos/switch";
 import { BRANCH_POS_SOURCES } from "../src/lib/branches";
+import { SEMA_DOSYALARI } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "src"], { cwd: root, encoding: "utf8" })
@@ -89,7 +90,7 @@ test("kasa adı değişmezi: 'Eski kasa' tek yerde (kasa-adi.ts); gösterim etik
     "src/lib/asilpos/modpos-isaret.ts",
     "src/server/asilpos/modpos-isaret.ts",
     "src/app/api/panel/pos/modpos-gunler/route.ts",
-    "src/server/db/schema.ts",
+    ...SEMA_DOSYALARI,
   ]) {
     assert.doesNotMatch(readFileSync(join(root, f), "utf8"), /kasa-adi|\/asilpos\/kasa"|\bESKI_KASA\b/, f);
   }

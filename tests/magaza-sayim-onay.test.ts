@@ -59,6 +59,7 @@ import type { FarkListesi as FarkListesiVerisi } from "../src/server/perakende/s
 import { KOR_SAYIM_YASAK_ANAHTARLAR, sayimZarfiSemasi } from "../src/lib/perakende/sayim-ucu";
 import { BELGE_DURUMLARI, gecis } from "../src/lib/perakende/stok-belgesi";
 import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const ROOT = join(import.meta.dirname, "..");
 /** Tutar ile para işareti arasındaki bölünmez boşluk (fiyatMetni) */
@@ -555,7 +556,7 @@ test("kör sayım: Bitir ve durum kartı sayana rakam taşımaz; fark listesi ve
 // ---------------------------------------------------------------- Tarayıcı denemeleri yeniden koşulabilir
 
 test("tarayıcı denemeleri belgeyi silmeden önce belgeye bağlı her tabloyu siler (yeni tablo eklenince de)", () => {
-  const sema = readFileSync(join(process.cwd(), "src/server/db/schema.ts"), "utf8");
+  const sema = semaKaynagi();
   // Belgeye yabancı anahtarla bağlı tablolar şemadan bulunur: liste elle tutulmaz
   const bagli = sema
     .split(/\nexport const /)

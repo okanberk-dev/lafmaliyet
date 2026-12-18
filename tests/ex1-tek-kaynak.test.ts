@@ -13,7 +13,7 @@ import { aylarToplami } from "../src/lib/money";
 import { economicsAt } from "../src/lib/prices/bulk";
 import { economicsAtPrice } from "../src/lib/prices/branch-view";
 import { datasetFromSeed, readSeedData } from "./fixtures/baslangic";
-import { MOTOR_DOSYALARI } from "./helpers/bolunmus-kaynak";
+import { MOTOR_DOSYALARI, SEMA_DOSYALARI, semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 type St = Pick<Settings, "kdv" | "komisyon" | "kartOrani" | "hedefMaliyet">;
@@ -142,9 +142,9 @@ test("fatura kaynağı: tek liste; etiket ve ifade tabloları aynı anahtarlar; 
   assert.deepEqual(Object.keys(INVOICE_SOURCE_PHRASE).sort(), [...INVOICE_SOURCES].sort());
   assert.equal(ESKI_AKTARIM_KAYNAGI, "excel");
   // Şemanın ve doğrulamanın enum'ları listeden; kodda başka bir kopya yok
-  assert.equal((read("src/server/db/schema.ts").match(/enum: INVOICE_SOURCES/g) ?? []).length, 2);
+  assert.equal((semaKaynagi().match(/enum: INVOICE_SOURCES/g) ?? []).length, 2);
   assert.equal((read("src/server/actions/invoices.ts").match(/z\.enum\(INVOICE_SOURCES\)/g) ?? []).length, 2);
-  for (const f of ["src/server/db/schema.ts", "src/server/actions/invoices.ts", "src/server/parasut/sync.ts", "src/lib/calc/types.ts", "src/app/panel/parasut/breakdowns.ts", "src/server/asistan-ses/ek-araclar.ts"]) {
+  for (const f of [...SEMA_DOSYALARI, "src/server/actions/invoices.ts", "src/server/parasut/sync.ts", "src/lib/calc/types.ts", "src/app/panel/parasut/breakdowns.ts", "src/server/asistan-ses/ek-araclar.ts"]) {
     assert.doesNotMatch(read(f), /"manual" \| "excel" \| "parasut"|\["manual", "excel", "parasut"\]/, f);
   }
 });

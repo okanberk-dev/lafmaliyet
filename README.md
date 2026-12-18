@@ -205,7 +205,7 @@ src/
     insights.ts        panel, uyarılar, tutarlılık, menü mühendisliği, senaryo
     expr.ts            reçete miktar formülleri (2*ShotCift …) ve Türkçe sayı çözümleme
   server/
-    db/                Drizzle şeması ve bağlantı
+    db/                Drizzle şeması ve bağlantı (schema.ts giriş dosyası; tablolar schema/ altındaki modüllerde)
     auth/              oturum (JWT), parola (scrypt), yetki kontrolü
     actions/           sunucu eylemleri (her biri yetki kontrolü yapar)
     data/              veritabanından hesaplama modelini yükleyen katman

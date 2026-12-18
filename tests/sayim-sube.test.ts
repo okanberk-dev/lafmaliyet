@@ -26,6 +26,7 @@ import { createModel, shiftMonth } from "../src/lib/calc/engine";
 import type { Dataset, PnlEntry } from "../src/lib/calc/types";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -71,7 +72,7 @@ test("#8 form taslağı şubesiyle yazar ve okur; sayfa şubeyi verir", () => {
 // ---------------------------------------------------------------- #19/#24: "Listede olmayanlar" şube başına
 
 test("#19/#24 şema ve migration: stock_extras.branch_id, eski satırlar Tuzla'nın, şube kütüğüne bağlı", () => {
-  const schema = read("src/server/db/schema.ts");
+  const schema = semaKaynagi();
   const table = schema.slice(schema.indexOf('export const stockExtras = pgTable("stock_extras"'));
   assert.match(table.slice(0, 400), /month: text\("month"\)\.notNull\(\),\s+branchId: branchId\(\),/);
   const sql = read("drizzle/0059_stok_ek_kalem_subesi.sql");

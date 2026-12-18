@@ -30,6 +30,7 @@ import {
   userRepeatLabel,
   whenLabel,
 } from "../src/lib/user-reminders";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 /** Türkiye saatiyle an: "2026-10-21 15:30" → Date */
 const tr = (s: string) => new Date(`${s.replace(" ", "T")}:00+03:00`);
@@ -141,7 +142,7 @@ test("düzenlemede serinin saati: elle değişen saat yeni saat, değişmeyen (e
     assert.doesNotMatch(src.slice(start, next < 0 ? undefined : next), /anchor/, name);
   }
   // Şema ve göç: eski satırların saati bugünkü saatleri
-  const sema = readFileSync(join(process.cwd(), "src/server/db/schema.ts"), "utf8");
+  const sema = semaKaynagi();
   assert.match(sema, /anchorTime: text\("anchor_time"\),/);
   const goc = readFileSync(join(process.cwd(), "drizzle/0060_hatirlatici_saat_capasi.sql"), "utf8");
   assert.match(goc, /ALTER TABLE "user_reminders" ADD COLUMN "anchor_time" text;/);
@@ -181,7 +182,7 @@ test("ses seçenekleri: üçü de tanımlı, varsayılan bugünkü davranış", 
   );
   for (const s of USER_SOUNDS) assert.ok(s.label && s.hint, s.value);
   // Şemanın varsayılanı "tek": eski kayıtlar ve yeni hatırlatıcılar bugünkü gibi bir kez çalar
-  const sema = readFileSync(join(process.cwd(), "src/server/db/schema.ts"), "utf8");
+  const sema = semaKaynagi();
   assert.match(sema, /sound: text\("sound", \{ enum: \["tek", "surekli", "yok"\] \}\)\.notNull\(\)\.default\("tek"\)/);
   const goc = readFileSync(join(process.cwd(), "drizzle/0055_hatirlatici_ses_atama.sql"), "utf8");
   assert.match(goc, /ADD COLUMN "sound" text DEFAULT 'tek' NOT NULL/);
