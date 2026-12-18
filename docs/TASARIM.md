@@ -49,6 +49,12 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
 | Grafik serileri | `SERIES` (`charts.tsx`, `--viz-*`) | turuncu `#ff5a1f` (ciro), mürekkep `#0d1012` (gider), yeşil `#0f7a45` (kâr); hedef çizgisi mürekkep | ızgara noktalı (`--viz-grid-dot`), yatay çubuğun rayı `--viz-track`, göstergenin izi `--gauge-track` (saydam: kuyuda da görünür) |
 | Nokta matrisi | `AsilDots`, `AsilPosMatrix` (`brand.tsx`), `.asil-dots` | 8 px aralıklı 1 px noktalar, bir köşeden yayılan ışıkla söner; gece zemininde `tone="paper"` | yalnız kimlik yüzeyi ve tek öne çıkan rakam (aşağıda) |
 
+- **Köşe rolü** (tablodaki Köşe satırı): kutu (kart, kuyu, liste ve bilgi kutusu, karo, katlanır bölüm ve özeti, çok
+  satırlı yazı alanı) `rounded-card`; kontrol (tek satırlık düğme, alan, seçim, sekme, çip) `rounded-full`. Kitte
+  karşılığı olmayanlar (tablo ve takvim hücresi, ikon karosu, küçük resim, menü satırı) kendi köşesinde kalır. 44 px'ten
+  alçak, ikonsuz, tek satırlık bilgi kutusu da kendi köşesinde kalır: kart belirteci onu hapa çevirir ve düğmeye ya da
+  alana benzetir (ikonlu, tonlu uyarının istisnası §4 "Uyarılar"da). Aynı kaptaki eş kutular aynı köşeyi alır.
+  Çizgiyle ayrılan satırlar köşesizdir (§6).
 - **İç içe panel:** `globals.css` `bg-panel/bg-surface/bg-card/bg-sidebar` ve `dialog`'un çocuklarında `--color-panel`'i
   `--color-panel-nested`'e çevirir. Sayfadaki `bg-panel` kart beyaz, kartın içindeki `bg-panel` kuyu gri olur; sayfa
   kodu tonu kendisi seçmez. İskelet (`Skeleton`) ve `hover:bg-panel` de bağlamı izler.
@@ -249,7 +255,7 @@ kendi hata satırı (`Field`), rozetler, toast'lar, `ErrorView` ve `ConfirmDialo
   metni `text-ink-soft` (12 px'te `text-ink-mute` nötr kutunun panel zemininde 4,4:1).
 - Köşe: md ve sm kutu kartın belirtecindedir (`rounded-card`, 18 px), bu yüzden tek satırlık sm (36 px) tam hap, md
   (40 px) hapa yakın görünür; bu bilinçli bir seçimdir, tonlu zemin, ikon ve geniş kutu onu düğmeden ve rozetten
-  ayırır (geri dönmek isteyen için değişiklik `notice.tsx`'te tek satırdır).
+  ayırır (geri dönmek isteyen için değişiklik `notice.tsx`'te iki yerdedir: kök ve katlanır özet, ikisi birlikte).
 - Geliştirici dili (anahtar adı, Vercel, komut, `docs/…` yolu) yalnız `tech`'te ("Teknik ayrıntı (geliştirici
   için)", Ayrıntı'nın içinde kapalı); personelin açtığı ekranda `tech` hiç verilmez, yönetici talimatı yerine "sorun
   sürerse yöneticiye haber verin". Turuncu yalnız uyarıdır: iş listelerinin "Yapılacak" durumu gri.

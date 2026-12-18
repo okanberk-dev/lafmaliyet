@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.105.3 (18 Aralık 2026)
 
-- Ödemeler'de ve Nakit planı'nda kartların, özet karolarının, listelerin ve açılır bölümlerin köşeleri panelin kartlarıyla aynı yuvarlaklıkta; alt sayfaların geri ve kapat düğmeleri, süzgeç düğmesi ve telefondaki kart listesinin düzenle / sil düğmeleri yuvarlak. Panel asistanında ve sesli asistanda da soru kutuları, onay ve belge kartları kartlarla aynı yuvarlaklıkta; düğmeler, sekmeler, tutar alanı ve kategori seçimi yuvarlak. Yazılar, rakamlar ve yerleşim değişmedi.
+- Ödemeler'de ve Nakit planı'nda kartların, özet karolarının, listelerin, Son ödenenler gibi açılır kutuların, ödeme ekleme penceresindeki seçim karolarının ve masaüstündeki açılır menünün köşeleri panelin kartlarıyla aynı yuvarlaklıkta; alt sayfaların geri ve kapat düğmeleri, süzgeç düğmesi, telefondaki kart listesinin düzenle / sil düğmeleri ve masaüstünde ödeme kartlarının (Genel bakış'takiler dahil) Ödedim ve "…" düğmeleri yuvarlak. Panel asistanında ve sesli asistanda soru kutuları, yazı alanı, onay ve belge kartları kartlarla aynı yuvarlaklıkta; düğmeler (Kopyala ve Yeniden sor dahil), sekmeler, tutar alanı ve kategori seçimi yuvarlak; sohbet geçmişinin satırları köşesiz, listenin çizgileriyle aynı hizada. Masaüstünde belge kartının iki düğmesi artık alt alta ve yazıları tek satırda; bunun dışında yazılar, rakamlar ve yerleşim değişmedi.
 
 ## 0.105.2 (18 Aralık 2026)
 

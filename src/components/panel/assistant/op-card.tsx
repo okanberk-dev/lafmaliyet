@@ -165,7 +165,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       ) : null}
 
       {money.length ? (
-        <div className="mt-3 rounded-card bg-panel px-2.5 py-1.5">
+        <div className="mt-3 rounded-lg bg-panel px-2.5 py-1.5">
           <p className="text-[12.5px] font-medium leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">Para etkisi</p>
           <dl className="mt-1 space-y-1">
             {money.map((m, i) => (
@@ -198,7 +198,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       ) : null}
 
       {card.note ? (
-        <p className="mt-3 rounded-card bg-panel px-2.5 py-1.5 text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">
+        <p className="mt-3 rounded-lg bg-panel px-2.5 py-1.5 text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">
           <span className="font-medium">Asistanın notu:</span> {card.note}
         </p>
       ) : null}

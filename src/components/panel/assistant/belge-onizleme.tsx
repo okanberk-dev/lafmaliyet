@@ -125,7 +125,7 @@ export function BelgeOnizlemeKarti({
               </select>
             </label>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 max-sm:grid-cols-1">
+          <div className="mt-3 grid grid-cols-2 gap-2 max-sm:grid-cols-1 lg:grid-cols-1">
             {sirali.map((t, i) => (
               <button
                 key={t}

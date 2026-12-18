@@ -49,7 +49,7 @@ export function HistoryList({
                 onClick={() => onOpen(c)}
                 disabled={disabled}
                 aria-current={c.id === activeId ? "true" : undefined}
-                className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col items-start justify-center rounded-lg px-1.5 py-2 text-left hover:bg-panel focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
+                className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col items-start justify-center px-1.5 py-2 text-left hover:bg-panel focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
               >
                 <span className={cn("w-full truncate text-[14px] leading-5 text-ink max-lg:text-[16px] max-lg:leading-6", c.id === activeId && "font-semibold")}>{c.title}</span>
                 <span className="text-[12px] leading-4 text-ink-mute max-lg:text-[13px] max-lg:leading-5">

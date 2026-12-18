@@ -382,7 +382,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
               Hiçbir kaydı değiştirmez; yalnız Kaydet düğmeli formlara yazar ve siz Kaydet&apos;e basmadan kaydedilmez. Görüşme en çok 10 dakika.
               {belgeAcik ? " Ataş düğmesiyle fiş ya da fatura fotoğrafı ekleyebilirsiniz: önizleme ve onay kartı ekranda, belge ses hizmetine gönderilmez." : ""}
             </p>
-            <details className="group rounded-card px-3 py-2 text-[12.5px] leading-5 text-ink-mute ring-1 ring-line max-lg:text-[14px]" data-kvkk="asistan">
+            <details className="group rounded-xl px-3 py-2 text-[12.5px] leading-5 text-ink-mute ring-1 ring-line max-lg:text-[14px]" data-kvkk="asistan">
               <summary className="cursor-pointer font-medium text-ink-soft">{ASISTAN_KVKK_BASLIGI}</summary>
               <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-pretty">
                 {ASISTAN_KVKK_METNI.map((m) => (
@@ -437,7 +437,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
 
       <div className="shrink-0 border-t border-line px-3 pt-2.5 pb-3 max-lg:border-t-0 max-lg:px-4 max-lg:pt-1">
         {hata ? (
-          <p className="mb-2 rounded-card bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6" role="alert">
+          <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6" role="alert">
             {hata}
           </p>
         ) : null}

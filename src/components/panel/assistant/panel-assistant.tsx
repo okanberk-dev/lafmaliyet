@@ -798,7 +798,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                         <button
                           type="button"
                           onClick={() => void copy(i, m.text)}
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
+                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
                         >
                           {copied === i ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
                           {copied === i ? "Kopyalandı" : "Kopyala"}
@@ -809,7 +809,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                           type="button"
                           onClick={retry}
                           title="Son soruyu yeniden sorar (bir soru sayılır)"
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
+                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
                         >
                           <RefreshCw className="size-3.5" aria-hidden="true" /> Yeniden sor
                         </button>
@@ -850,7 +850,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
 
           <div hidden={sekme !== "claude"} className="shrink-0 border-t border-line px-3 pt-2.5 pb-3 max-lg:border-t-0 max-lg:px-4 max-lg:pt-1 max-lg:in-data-[keyboard=open]:pb-2">
             {blocked ? (
-              <p className="mb-2 rounded-card bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6">{gate?.message ?? "Asistan şu an kapalı."}</p>
+              <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6">{gate?.message ?? "Asistan şu an kapalı."}</p>
             ) : null}
             {voiceNote ? (
               <p className="mb-1.5 px-1 text-[13px] leading-5 text-warn-ink max-lg:text-[14px] dark:text-brass-300" role="status">
