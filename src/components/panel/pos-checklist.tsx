@@ -201,7 +201,7 @@ export function PosChecklist(
               <h3 className="mb-2 flex items-baseline gap-2 text-[13px] font-semibold text-ink-soft">
                 {g.category} <span className="font-normal text-ink-quiet tabular">{num(g.items.length)}</span>
               </h3>
-              <ul className="divide-y divide-line-strong/70 rounded-2xl bg-surface">
+              <ul className="divide-y divide-line-strong/70 rounded-card bg-surface">
                 {g.items.map((i) => (
                   <li key={i.productId}>
                     <label className="flex min-h-14 cursor-pointer items-start gap-3 px-4 py-3 hover:bg-panel/40">
@@ -278,7 +278,7 @@ export function PosChecklist(
       <Card>
         <CardHeader icon={<RotateCcw />} title="Son işaretledikleriniz" description="30 dakika içinde geri alabilirsiniz; sonrası için yöneticiye yazın." />
         <CardContent>
-          <ul className="divide-y divide-line-strong/70 rounded-2xl bg-surface">
+          <ul className="divide-y divide-line-strong/70 rounded-card bg-surface">
             {mine.map((m) => (
               <li key={m.markId} className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
                 <span className="min-w-0 break-words">

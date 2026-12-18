@@ -219,7 +219,7 @@ export function NotificationMenu({
 
             <div className="notification-dropdown-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5">
               {failure ? (
-                <div role="alert" className="mx-1.5 mb-1.5 flex items-center gap-2.5 rounded-xl bg-red-500/10 py-2 pr-1.5 pl-2.5 text-[12px] leading-snug text-red-700 dark:bg-bad-soft dark:text-bad-ink">
+                <div role="alert" className="mx-1.5 mb-1.5 flex items-center gap-2.5 rounded-card bg-red-500/10 py-2 pr-1.5 pl-2.5 text-[12px] leading-snug text-red-700 dark:bg-bad-soft dark:text-bad-ink">
                   <BadIcon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
                   <span className="min-w-0 flex-1">
                     {failure === "stale"
@@ -329,7 +329,7 @@ export function NotificationMenu({
                   key={l.href}
                   href={l.href}
                   onClick={() => setOpen(false)}
-                  className="flex h-10 items-center justify-center rounded-xl bg-chart-bg text-[13px] font-semibold pointer-coarse:h-11 text-foreground outline-none transition-colors hover:bg-foreground hover:text-background focus-visible:ring-2 focus-visible:ring-accent/50"
+                  className="flex h-10 items-center justify-center rounded-full bg-chart-bg text-[13px] font-semibold pointer-coarse:h-11 text-foreground outline-none transition-colors hover:bg-foreground hover:text-background focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   {l.label}
                 </Link>

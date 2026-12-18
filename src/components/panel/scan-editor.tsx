@@ -769,9 +769,9 @@ export function ScanEditor({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[minmax(0,1fr)_340px] sm:gap-4 sm:px-5">
-        <div className={cn("min-h-0 flex-1 flex-col sm:flex sm:overflow-hidden sm:rounded-2xl", view === "kenar" ? "flex" : "hidden")}>{editor}</div>
+        <div className={cn("min-h-0 flex-1 flex-col sm:flex sm:overflow-hidden sm:rounded-card", view === "kenar" ? "flex" : "hidden")}>{editor}</div>
         <div className={cn("min-h-0 flex-1 flex-col gap-3 sm:flex", view === "sonuc" ? "flex" : "hidden")}>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-2xl">{result}</div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-card">{result}</div>
           <div className="hidden flex-col gap-3 sm:flex">
             {modes}
             {tools}

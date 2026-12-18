@@ -39,7 +39,7 @@ export default function KonsolLayout({ children }: { children: React.ReactNode }
         <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6 lg:px-5">
           <Link
             href={YONETIM_YOLU}
-            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-full focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
           >
             <AsilPosTile className="size-8" />
             <span className="min-w-0 leading-tight">

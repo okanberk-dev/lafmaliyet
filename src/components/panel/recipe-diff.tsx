@@ -26,7 +26,7 @@ export function RecipeDiff({ before, after, className }: { before: RecipeSnapsho
   const rows = showSame ? diff.rows : diff.rows.filter((r) => r.kind !== "same");
   return (
     <div className={cn("space-y-2", className)}>
-      <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+      <div className="overflow-hidden rounded-card bg-surface ring-1 ring-line">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-line-strong text-left text-[13px] text-ink-soft">
@@ -91,14 +91,14 @@ export function RecipeDiff({ before, after, className }: { before: RecipeSnapsho
           type="button"
           onClick={() => setShowSame((v) => !v)}
           aria-expanded={showSame}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-1 text-[13px] font-medium text-ink-mute hover:text-ink pointer-coarse:min-h-11"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full px-1 text-[13px] font-medium text-ink-mute hover:text-ink pointer-coarse:min-h-11"
         >
           <ChevronDown size={14} className={cn("transition-transform", showSame && "rotate-180")} aria-hidden="true" />
           {showSame ? "Değişmeyen satırları gizle" : `Değişmeyen ${same} satırı da göster`}
         </button>
       ) : null}
       {diff.note.changed ? (
-        <div className="grid gap-2 rounded-2xl bg-surface p-3 text-[13px] ring-1 ring-line sm:grid-cols-2">
+        <div className="grid gap-2 rounded-card bg-surface p-3 text-[13px] ring-1 ring-line sm:grid-cols-2">
           <div>
             <p className="font-medium text-ink-soft">Hazırlama notu · önce</p>
             <p className="mt-0.5 break-words whitespace-pre-line text-ink-mute">{diff.note.before || "—"}</p>
@@ -119,7 +119,7 @@ export function RecipeDiff({ before, after, className }: { before: RecipeSnapsho
  */
 export function RecipeList({ recipe, className }: { recipe: RecipeSnapshot; className?: string }) {
   return (
-    <div className={cn("overflow-hidden rounded-2xl bg-surface ring-1 ring-line", className)}>
+    <div className={cn("overflow-hidden rounded-card bg-surface ring-1 ring-line", className)}>
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-line-strong text-left text-[13px] text-ink-soft">
