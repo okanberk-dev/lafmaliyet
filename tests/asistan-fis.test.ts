@@ -75,6 +75,20 @@ test("kartın uyarıları: tutar farkı, okunamayan toplam, kayıt günü; okuma
     "Fiş kartla ödenmiş görünüyor.",
   ]);
   assert.deepEqual(receiptCardWarnings(receiptFacts(null), { amount: 10 }), ["Fişin toplamı okunamadı; tutarı fişle karşılaştırın."]);
+  // Kasadan çıkanın gideri fişin gününe yazılıyorsa (en çok 3 gün önce) uyarı iki günü ayrı söyler; gider de kasanın
+  // gününe yazılıyorsa (fiş daha eski ya da Aylık harcamalar'a yazılmıyor) tek gün
+  assert.deepEqual(receiptCardWarnings(f, { amount: 245.5, day: "2026-11-28", expenseDay: "2026-11-26" }), [
+    "Fişin tarihi 26.11.2026; kasa satırı 28.11.2026 gününe, Aylık harcamalar'daki gider 26.11.2026 gününe yazılır.",
+    "Fiş kartla ödenmiş görünüyor.",
+  ]);
+  assert.deepEqual(receiptCardWarnings(f, { amount: 245.5, day: "2026-11-30", expenseDay: "2026-11-30" }), [
+    "Fişin tarihi 26.11.2026; kayıt 30.11.2026 gününe yazılır.",
+    "Fiş kartla ödenmiş görünüyor.",
+  ]);
+  assert.deepEqual(receiptCardWarnings(f, { amount: 245.5, day: "2026-11-28", expenseDay: null }), [
+    "Fişin tarihi 26.11.2026; kayıt 28.11.2026 gününe yazılır.",
+    "Fiş kartla ödenmiş görünüyor.",
+  ]);
   assert.equal(receiptChipText(reading(), null), nb("245,50 ₺ · Migros · 26.11.2026"));
   assert.equal(receiptChipText(null, "Fotoğraf okunamadı; rakamları elle yazın."), "Okunamadı: Fotoğraf okunamadı; rakamları elle yazın.");
   assert.equal(receiptChipText(reading({ amount: null, store: null, receiptDate: null }), null), "tutar okunamadı");

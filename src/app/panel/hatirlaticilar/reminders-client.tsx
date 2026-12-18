@@ -388,7 +388,7 @@ function RemindersView({
                 if (view === "takvim") setView("liste");
               }}
               className={cn(
-                "flex min-h-[6.5rem] cursor-pointer flex-col justify-between gap-2 rounded-2xl p-3.5 text-left transition-[background-color,box-shadow,transform] focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98]",
+                "flex min-h-[6.5rem] cursor-pointer flex-col justify-between gap-2 rounded-card p-3.5 text-left transition-[background-color,box-shadow,transform] focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98]",
                 on ? "bg-ink text-on-solid shadow-[0_8px_24px_rgba(0,0,0,0.16)]" : alert ? "bg-bad-soft ring-1 ring-bad/15 ring-inset hover:ring-bad/30" : "bg-panel hover:bg-panel-deep/60",
               )}
             >
@@ -491,7 +491,7 @@ function RemindersView({
               <button
                 type="button"
                 onClick={() => setRange("")}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-ink px-3 text-[13px] font-medium text-on-solid pointer-coarse:h-11"
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-3 text-[13px] font-medium text-on-solid pointer-coarse:h-11"
                 aria-label={`${RANGE_LABEL[range]} süzgecini kaldır`}
               >
                 {RANGE_LABEL[range]} <X size={14} aria-hidden="true" />
@@ -555,8 +555,8 @@ function RemindersView({
               </div>
             )}
             {coveredBy.length ? (
-              <details className="group/c mt-4 rounded-2xl bg-surface ring-1 ring-line">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
+              <details className="group/c mt-4 rounded-card bg-surface ring-1 ring-line">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-card px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                   <Wallet size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-ink">Hesaptaki ödemeyle karşılananlar · {num(covered.length)}</span>
@@ -672,7 +672,7 @@ function RemindersView({
               )}
             </ul>
           ) : (
-            <p className="rounded-2xl bg-panel px-4 py-6 text-center text-sm text-ink-mute">{day < today ? "Bu tarihte kayıtlı ödeme yok." : "Bu güne bir hatırlatıcı ekleyebilirsiniz."}</p>
+            <p className="rounded-card bg-panel px-4 py-6 text-center text-sm text-ink-mute">{day < today ? "Bu tarihte kayıtlı ödeme yok." : "Bu güne bir hatırlatıcı ekleyebilirsiniz."}</p>
           )}
         </Sheet>
       ) : null}

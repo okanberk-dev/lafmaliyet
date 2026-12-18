@@ -162,7 +162,7 @@ export function Sheet({
                   type="button"
                   onClick={onBack}
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="-ml-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-mute hover:bg-panel hover:text-ink sm:pointer-fine:size-9"
+                  className="-ml-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink sm:pointer-fine:size-9"
                   aria-label="Geri"
                 >
                   <ChevronLeft size={20} />
@@ -178,7 +178,7 @@ export function Sheet({
                 type="button"
                 onClick={onClose}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="-mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-quiet hover:bg-panel hover:text-ink sm:-mt-1 sm:pointer-fine:size-9"
+                className="-mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-quiet hover:bg-panel hover:text-ink sm:-mt-1 sm:pointer-fine:size-9"
                 aria-label="Kapat"
                 title="Kapat (Esc)"
               >

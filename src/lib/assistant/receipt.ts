@@ -97,12 +97,19 @@ export function receiptFacts(reading: ReceiptReading | null): ReceiptFacts {
 /**
  * Kartın fişle ilgili uyarıları: okunamadıysa söyler; kartın tutarı okunandan farklıysa (1 kuruştan çok) iki tutarı
  * yazar; kasadan çıkanın günü fişin tarihi değilse söyler; okumanın kendi uyarıları (kartla ödenmiş, tekrar eklenmiş
- * olabilir, KDV…) sona eklenir.
+ * olabilir, KDV…) sona eklenir. `expenseDay`: kasadan çıkanın Aylık harcamalar'daki giderinin günü (yazımın kuralıyla,
+ * `expenseDateFor`); kasanın gününden ayrıysa uyarı iki günü ayrı söyler (kasa satırı kasanın gününe, gider fişin gününe).
  */
-export function receiptCardWarnings(f: ReceiptFacts, card: { amount: number; day?: string | null }): string[] {
+export function receiptCardWarnings(f: ReceiptFacts, card: { amount: number; day?: string | null; expenseDay?: string | null }): string[] {
   const out: string[] = [];
   if (f.amount === null) out.push("Fişin toplamı okunamadı; tutarı fişle karşılaştırın.");
   else if (Math.abs(f.amount - card.amount) > 0.01) out.push(`Fişte okunan toplam ${money(f.amount)}, kartta ${money(card.amount)}; doğru olanı fişle karşılaştırın.`);
-  if (card.day && f.receiptDate && f.receiptDate !== card.day) out.push(`Fişin tarihi ${dateTR(f.receiptDate)}; kayıt ${dateTR(card.day)} gününe yazılır.`);
+  if (card.day && f.receiptDate && f.receiptDate !== card.day) {
+    out.push(
+      card.expenseDay && card.expenseDay !== card.day
+        ? `Fişin tarihi ${dateTR(f.receiptDate)}; kasa satırı ${dateTR(card.day)} gününe, Aylık harcamalar'daki gider ${dateTR(card.expenseDay)} gününe yazılır.`
+        : `Fişin tarihi ${dateTR(f.receiptDate)}; kayıt ${dateTR(card.day)} gününe yazılır.`,
+    );
+  }
   return [...out, ...f.checks];
 }

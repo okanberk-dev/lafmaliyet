@@ -840,7 +840,7 @@ test("arayüz (telefon 390 / 360 px): yüzen düğme yok, alt menünün üstünd
   assert.doesNotMatch(w, /useHideOnScrollDown/);
   // Soru hafif zeminli düz blok, yanıt düz metin: balon yok (sağa yaslı, köşesi kesik kabarcık kalmadı)
   assert.doesNotMatch(w, /rounded-br-md|justify-end/);
-  assert.match(w, /data-turn="user" className="rounded-xl bg-panel [^"]*max-lg:text-\[16px\] max-lg:leading-7 dark:text-ink-soft/);
+  assert.match(w, /data-turn="user" className="rounded-card bg-panel [^"]*max-lg:text-\[16px\] max-lg:leading-7 dark:text-ink-soft/);
   // Yanıt telefonda 16 px, geniş satır; koyu temada saf beyaz yerine bir ton kısık (parlama yok)
   assert.match(w, /<MarkdownView\s[^/]*?max-lg:text-\[16px\] max-lg:leading-7 dark:text-ink-soft/);
   // Yazı kutusu 16 px (iOS yakınlaştırmasın), 44 px; gönder, durdur ve fiş fotoğrafı 44 px; başlık düğmeleri telefonda 44 px; çipler 44 px

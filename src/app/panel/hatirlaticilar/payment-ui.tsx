@@ -446,7 +446,7 @@ export function ActionMenu({
           setUp(Boolean(r && window.innerHeight - r.bottom < 300));
           setOpen(!open);
         }}
-        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong transition-colors ring-inset hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:pointer-fine:size-9 sm:pointer-fine:rounded-[10px]"
+        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong transition-colors ring-inset hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:pointer-fine:size-9"
       >
         <Ellipsis size={18} />
       </button>
@@ -457,7 +457,7 @@ export function ActionMenu({
           role="menu"
           aria-label={label}
           className={cn(
-            "absolute right-0 z-40 w-60 rounded-2xl bg-surface p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong",
+            "absolute right-0 z-40 w-60 rounded-card bg-surface p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong",
             up ? "bottom-full mb-1.5" : "top-full mt-1.5",
           )}
         >
@@ -504,7 +504,7 @@ export function PaidButton({ onClick, disabled, label, className, compact }: { o
       className={cn(
         "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-surface font-medium text-ink ring-1 ring-line-strong ring-inset transition-[background-color,transform] hover:bg-panel active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45",
         "focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
-        compact ? "h-11 px-3 text-sm sm:px-2.5 sm:text-[13px] sm:pointer-fine:h-9 sm:pointer-fine:rounded-[10px]" : "h-11 px-4 text-[15px]",
+        compact ? "h-11 px-3 text-sm sm:px-2.5 sm:text-[13px] sm:pointer-fine:h-9" : "h-11 px-4 text-[15px]",
         className,
       )}
     >
@@ -647,7 +647,7 @@ export function PaymentCard({
         <div
           aria-hidden="true"
           className={cn(
-            "absolute inset-0 flex items-center gap-2 rounded-2xl px-5 text-sm font-semibold transition-colors",
+            "absolute inset-0 flex items-center gap-2 rounded-card px-5 text-sm font-semibold transition-colors",
             armed ? "bg-lime text-good-ink" : "bg-lime/40 text-good-ink/70",
           )}
         >
@@ -675,7 +675,7 @@ export function PaymentCard({
           }
           fromCard.current = false;
         }}
-        className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-2xl bg-surface p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-line sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-3.5"
+        className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-card bg-surface p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-line sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-3.5"
       >
         <div className="self-start">
           <DateTile date={item.dueDate} daysLeft={item.daysLeft} />

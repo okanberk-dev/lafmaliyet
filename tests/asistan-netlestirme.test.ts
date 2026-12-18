@@ -587,8 +587,8 @@ test("sonuç kartı: tutmayan uyarı tonunda ve Geri al ana düğme; okunamayand
   const good = render({});
   const bad = render({ verify: "mismatch", message: "Yapıldı ama beklenenle uyuşmuyor: Paket fiyatı: okunan 4,80 ₺, beklenen 48,00 ₺." });
   const blind = render({ verify: "unread" });
-  // Tutan kart taban ağaçtaki kartın birebir aynısı: düğmenin sınıfı ve "Yapıldı" başlığı
-  assert.equal(undoButton(good), "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50");
+  // Tutan kart DP13 öncesindeki kartın aynısı (köşe DP9b'de hap: rounded-full); düğmenin sınıfı ve "Yapıldı" başlığı
+  assert.equal(undoButton(good), "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50");
   assert.match(good, />Yapıldı</);
   assert.match(undoButton(bad), /\bbg-primary\b.*\btext-on-primary\b/);
   assert.match(undoButton(bad), /\bmin-h-11\b/);
