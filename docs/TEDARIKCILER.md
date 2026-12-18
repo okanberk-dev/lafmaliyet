@@ -227,7 +227,7 @@ biri:
 
 **Faturası geldi:** bir ya da birkaç faturasız alım tek faturaya bağlanır: borca sayılan ödemeler faturaya geçer,
 borcun gider kaydı silinir, önceki hâli (kaydın kimliği, ödeme şekli ve yazanıyla) saklanır; bağ kaldırılınca geri
-gelir. Komisyon ve kafe dışı (Karaoke box, Alp Koç) faturaya bağlanmaz: kafenin mal alışına girmezler, gider sessizce
+gelir. Komisyon ve kafe dışı (Karaoke box, ortak hesabı) faturaya bağlanmaz: kafenin mal alışına girmezler, gider sessizce
 düşerdi. Aynı kural sonradan da geçerli (denetim E-45): faturasız alımı bağlı faturanın kategorisi Faturalar'da (satır
 içi, toplu, Geri al ya da fatura penceresi) kafe dışına ya da komisyona alınamaz, elle faturanın Ödenecek'i 0'a ya da
 eksiye inemez; "faturasız alım bağlı ... önce bağı kaldırın" der, hiçbir şey yazılmaz (toplu seçimde hiçbiri). Kural

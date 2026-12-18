@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { catOrder } from "../src/app/panel/hammaddeler/categories";
+import { listOrder, SEED_INGREDIENT_CATEGORIES } from "../src/lib/ingredient-lists";
 import { searchIngredients, type SearchIngredient } from "../src/lib/ingredient-search";
 
 const seed = JSON.parse(readFileSync(join(__dirname, "../tests/fixtures/baslangic/veri.json"), "utf8")) as { ingredients: { name: string; category: string }[] };
@@ -19,7 +19,7 @@ function groupLikeKit(list: SearchIngredient[]) {
   const m = new Map<string, SearchIngredient[]>();
   for (const i of list) m.set(i.category, [...(m.get(i.category) ?? []), i]);
   return [...m.entries()]
-    .sort(([a], [b]) => catOrder(a) - catOrder(b) || a.localeCompare(b, "tr"))
+    .sort(([a], [b]) => listOrder(SEED_INGREDIENT_CATEGORIES, a) - listOrder(SEED_INGREDIENT_CATEGORIES, b) || a.localeCompare(b, "tr"))
     .map(([cat, items]) => [cat, [...items].sort((a, b) => a.name.localeCompare(b.name, "tr"))] as const);
 }
 

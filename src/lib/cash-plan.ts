@@ -25,8 +25,9 @@ import { paidFixedRates } from "./bordro/stopaj";
 import { daysInMonth, officialRentGross, shiftMonth, type Model } from "./calc/engine";
 import type { FixedExpense, FixedPeriod, FixedSection, Withholding } from "./calc/types";
 import { dayRevenue } from "./cash-revenue";
-import { FIXED_ESTIMATE_DESCRIPTION, fixedVatRate, GOODS_CATEGORIES, MONTH_NAMES } from "./constants";
+import { FIXED_ESTIMATE_DESCRIPTION, fixedVatRate, MONTH_NAMES } from "./constants";
 import { monthLabel, num, numPossessive, pct, tl } from "./format";
+import { isGoodsCategory, type InvoiceCategories } from "./invoice-categories";
 import {
   addDays,
   daysBetween,
@@ -524,11 +525,12 @@ export function fixedReminderDrifts(
  * aralık en eski mal faturasından kısaysa o kadar. 14 günden kısa geçmişte tahmin yok (`spanDays` 0).
  */
 export function goodsRows(
+  cats: InvoiceCategories,
   invoices: readonly { supplier: string; date: string; payable: number; category: string }[],
   today: string,
   lagOf: (supplier: string) => number,
 ): { rows: CashPlanInput["goods"]; spanDays: number } {
-  const goods = invoices.filter((i) => GOODS_CATEGORIES.includes(i.category) && i.date < today);
+  const goods = invoices.filter((i) => isGoodsCategory(cats, i.category) && i.date < today);
   const oldest = goods.reduce<string | null>((a, i) => (a === null || i.date < a ? i.date : a), null);
   if (!oldest) return { rows: [], spanDays: 0 };
   const span = Math.min(GOODS_LOOKBACK_DAYS, daysBetween(oldest, today));

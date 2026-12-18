@@ -34,7 +34,6 @@ import { payrollFromModel } from "../src/lib/bordro/payroll";
 import { parsePayrollSettings, PAYROLL_SETTINGS_KEY } from "../src/lib/bordro/settings";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { yearTotals } from "../src/lib/calc/insights";
-import { SEPARATE_CATEGORIES } from "../src/lib/constants";
 import { sumKurus } from "../src/lib/money";
 import { siteVat } from "../src/lib/site-sales/calc";
 import { kdvZinciri, oranliVergi, yuzlukYuvarla as Y } from "../src/lib/vergi/hesap";
@@ -43,6 +42,7 @@ import { SIRKET_TIPINI_SECIN } from "../src/lib/vergi/kartlar";
 import * as s from "../src/server/db/schema";
 
 import { girisYap, KENYA, KENYA_IZ, kur, type Ortam } from "./helpers/para-altin-db";
+import { SEPARATE_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const SERVER_URL = process.env.VERGI_SADE_TEST_DATABASE_URL;
 const skip = !SERVER_URL && "VERGI_SADE_TEST_DATABASE_URL yok";

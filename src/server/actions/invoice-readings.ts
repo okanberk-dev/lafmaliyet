@@ -1,13 +1,13 @@
 "use server";
 
-import { and, desc, eq, gt, notInArray } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { SEPARATE_CATEGORIES } from "@/lib/constants";
 import { readingText } from "@/lib/invoice-reading";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
+import { cafeCategory } from "@/server/invoice-category-where";
 import { readHold, readingLogText } from "@/server/invoice-reading/hold";
 import { readInvoiceLine, type ReadOutcome } from "@/server/invoice-reading/read";
 
@@ -100,7 +100,7 @@ export async function readProductInvoice(input: z.input<typeof productSchema>) {
         .where(
           and(
             eq(s.parasutBillLines.productKey, data.productKey),
-            notInArray(s.invoices.category, SEPARATE_CATEGORIES),
+            cafeCategory(s.invoices.category),
             paid ? and(gt(s.parasutBillLines.quantity, 0), gt(s.parasutBillLines.netTotal, 0)) : undefined,
           ),
         )

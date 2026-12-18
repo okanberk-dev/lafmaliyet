@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { createElement, useId, useMemo, useRef, useState } from "react";
+import { createElement, useCallback, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { tryAction } from "@/components/ui/action-error";
@@ -45,11 +45,13 @@ import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/com
 import { countUnitsFor } from "@/lib/calc/engine";
 import { formatPercentInput, parseNumberTR, parsePercentInput } from "@/lib/calc/expr";
 import type { CountUnit, Ingredient, Unit } from "@/lib/calc/types";
-import { COUNT_GROUPS, INGREDIENT_CATEGORIES, UNITS } from "@/lib/constants";
+import { UNITS } from "@/lib/constants";
 import { isUnpriced } from "@/lib/count-item";
+import { canSuggest, countGroupName, listOrder, OTHER_INGREDIENT_CATEGORY, selectableItems } from "@/lib/ingredient-lists";
 import { unitChangeNotes, unitConfirmText, unitFamilyChanged } from "@/lib/ingredient-unit";
 import { activeUses, productListText, usageText } from "@/lib/ingredient-usage";
 import { dateTR, dayTR, num, pct, tl, tlUnit } from "@/lib/format";
+import { isListed, listName, type NamedList } from "@/lib/named-list";
 import { bulkPrice } from "@/lib/supplier-prices";
 import { cn } from "@/lib/utils";
 import { downloadCsv } from "@/lib/csv";
@@ -59,8 +61,7 @@ import { FilterSheet, FilterSheetButton, FilterSummaryLine, SHEET_CHIP, SheetSec
 import { filterSummary } from "../urunler/filter-text";
 import { priceText } from "../urunler/price-text";
 
-import { catOrder } from "./categories";
-import { countUnitHint, groupForCategory, historyText, nearMatch, vatForGroup, type GroupVatRates, type IngredientDeps } from "./form-helpers";
+import { categoryField, countUnitHint, groupForCategory, historyText, nearMatch, suggestionCategory, vatForGroup, type GroupVatRates, type IngredientDeps } from "./form-helpers";
 import { scrollToHolds } from "./price-holds";
 import { SupplierPrices } from "./supplier-prices";
 import { ingredientCsv } from "./csv";
@@ -81,6 +82,12 @@ export interface IngredientRow extends Ingredient {
    * önerilen birim fiyat (₺ / birim), canlı fark, faturanın tedarikçisi ve tarihi; yoksa null
    */
   pendingHold?: { pct: number | null; proposed: number; supplier: string; date: string } | null;
+}
+
+/** Ayarlar'daki listeler: kategorinin ve sayım grubunun ekrandaki adı, sırası ve aktifliği (satırlarda kayıttaki değer durur) */
+export interface IngredientLists {
+  categories: NamedList;
+  groups: NamedList;
 }
 
 /** fiyatsiz: paket fiyatı girilmemiş (sayımda "Listeye ekle" ile eklenen kalem; zildeki bağlantı ?durum=fiyatsiz) */
@@ -112,6 +119,7 @@ const MOBILE_SORTS: { value: string; label: string }[] = [
   { value: "monthUsage.desc", label: "Son ay en çok kullanılan" },
 ];
 
+/** Kategorinin ikonu, kayıttaki değeriyle (adı değişse de ikonu kalır) */
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   Kahve: Bean,
   Süt: Milk,
@@ -126,7 +134,7 @@ const CATEGORY_ICON: Record<string, LucideIcon> = {
 };
 
 /** Arama: ad, tedarikçi, paket, kategori ve Kaynak / not (ör. "varsayım" yazınca doğrulanacaklar çıkar) */
-const searchText = (r: IngredientRow) => `${r.name} ${r.supplier ?? ""} ${r.packageDesc ?? ""} ${r.category} ${r.note ?? ""}`;
+const searchTextOf = (r: IngredientRow, category: string) => `${r.name} ${r.supplier ?? ""} ${r.packageDesc ?? ""} ${category} ${r.note ?? ""}`;
 
 const sortValue = (r: IngredientRow, key: Exclude<SortKey, "name">) => (key === "usedIn" ? activeUses(r) : r[key]);
 
@@ -268,7 +276,7 @@ function PackagePriceCell({ row, className }: { row: IngredientRow; className?: 
  * Malzeme adı, rozetler ve kategori · tedarikçi (tablo ve telefon kartı). Kaynak / not: tahmini
  * ya da reçetede olmayan malzemede not görünür (ne doğrulanacağını söyler), ötekilerde üzerine gelince okunur.
  */
-function IngredientName({ r, onOpen, compact }: { r: IngredientRow; onOpen: () => void; compact?: boolean }) {
+function IngredientName({ r, category, onOpen, compact }: { r: IngredientRow; /** Ekrandaki adı */ category: string; onOpen: () => void; compact?: boolean }) {
   const showNote = Boolean(r.note) && (r.isEstimate || !activeUses(r));
   return (
     // Telefon kartında düğme kartın tamamını kaplar (after:inset-0): karta dokunmak düzenleme penceresini açar;
@@ -318,7 +326,7 @@ function IngredientName({ r, onOpen, compact }: { r: IngredientRow; onOpen: () =
         </span>
         {/* Telefonda kesilmez, sarılır (uzun tedarikçi adı) */}
         <span className={cn("block text-[13px] leading-5 text-ink-mute", compact ? "text-pretty" : "truncate")} title={showNote ? undefined : (r.note ?? undefined)}>
-          {r.category}
+          {category}
           {r.supplier ? ` · ${r.supplier}` : ""}
         </span>
         {showNote ? (
@@ -334,11 +342,14 @@ function IngredientName({ r, onOpen, compact }: { r: IngredientRow; onOpen: () =
 export function IngredientsClient({
   rows,
   categories,
+  lists,
   groupVat,
   usageScope = null,
 }: {
   rows: IngredientRow[];
+  /** Malzemesi olan kategorilerin kayıttaki değerleri, Ayarlar'daki sırayla */
   categories: string[];
+  lists: IngredientLists;
   /** Sayım gruplarının olağan alış KDV'si (Ayarlar): yeni malzemeye önerilen KDV */
   groupVat: GroupVatRates;
   /** Şube seçiliyken kullanımın kaynağı ("Marina satışı"; şube kapsamı C P2-8); "Tümü"de null */
@@ -361,6 +372,8 @@ export function IngredientsClient({
 
   const chosen: Filter = FILTERS.includes(filtre as Filter) ? (filtre as Filter) : "all";
   const category = categories.includes(kategori) ? kategori : "";
+  const categoryLabel = useCallback((key: string) => listName(lists.categories, key), [lists.categories]);
+  const searchText = useCallback((r: IngredientRow) => searchTextOf(r, categoryLabel(r.category)), [categoryLabel]);
   const sort = useMemo(() => parseSort(sira), [sira]);
 
   // Arama yalnızca pasif malzemelerle eşleşiyorsa (ör. ⌘K'dan pasif bir malzeme) pasif listesi açılır
@@ -372,7 +385,7 @@ export function IngredientsClient({
   const inactiveCount = rows.length - activeCount;
 
   // Filtre dışındaki koşullar (kategori + arama); filtre sayaçları bunun üzerinden sayılır
-  const base = useMemo(() => rows.filter((r) => (!category || r.category === category) && matches(searchText(r), q)), [rows, category, q]);
+  const base = useMemo(() => rows.filter((r) => (!category || r.category === category) && matches(searchText(r), q)), [rows, category, q, searchText]);
 
   const counts = useMemo(
     () => ({
@@ -403,10 +416,10 @@ export function IngredientsClient({
         (filter !== "kullanilmayan" || !activeUses(r)),
     );
     const byName = (a: IngredientRow, b: IngredientRow) => a.name.localeCompare(b.name, "tr");
-    if (!sort) return list.sort((a, b) => catOrder(a.category) - catOrder(b.category) || byName(a, b));
+    if (!sort) return list.sort((a, b) => listOrder(lists.categories, a.category) - listOrder(lists.categories, b.category) || byName(a, b));
     const d = sort.dir === "asc" ? 1 : -1;
     return list.sort((a, b) => (sort.key === "name" ? byName(a, b) * d : (sortValue(a, sort.key) - sortValue(b, sort.key)) * d || byName(a, b)));
-  }, [base, filter, sort]);
+  }, [base, filter, sort, lists.categories]);
 
   // Sayfa adreste (?sayfa=3): yenileyince ve paylaşılan bağlantıda aynı sayfa açılır
   const paged = useUrlPaged(visible, PAGE_SIZE, `${q}|${category}|${filter}|${sira}`);
@@ -431,11 +444,11 @@ export function IngredientsClient({
   // Çipler tek seçimlidir: etkin çipe yeniden basmak "Tümü"ne döner
   const pick = (f: Filter) => setFiltre(chosen === f ? "all" : f);
   // Telefondaki "Süzgeç" düğmesinin rozeti ve özeti (arama kutusu ayrı, hep görünür)
-  const summary = filterSummary([chosen !== "all" && FILTER_LABELS[chosen], category]);
+  const summary = filterSummary([chosen !== "all" && FILTER_LABELS[chosen], category && categoryLabel(category)]);
   const clearSheet = () => clearQuery(["durum", "kategori"]);
 
   const exportCsv = () => {
-    downloadCsv("hammaddeler.csv", ingredientCsv(visible));
+    downloadCsv("hammaddeler.csv", ingredientCsv(visible, lists.categories));
     toast.success(`${num(visible.length)} malzeme CSV olarak indirildi`);
   };
 
@@ -540,7 +553,7 @@ export function IngredientsClient({
           <option value="">Tüm kategoriler</option>
           {categories.map((c) => (
             <option key={c} value={c}>
-              {c} ({categoryCounts.get(c) ?? 0})
+              {categoryLabel(c)} ({categoryCounts.get(c) ?? 0})
             </option>
           ))}
         </Select>
@@ -592,7 +605,7 @@ export function IngredientsClient({
             <option value="">Tüm kategoriler</option>
             {categories.map((c) => (
               <option key={c} value={c}>
-                {c} ({categoryCounts.get(c) ?? 0})
+                {categoryLabel(c)} ({categoryCounts.get(c) ?? 0})
               </option>
             ))}
           </Select>
@@ -686,7 +699,7 @@ export function IngredientsClient({
                 {paged.slice.map((r) => (
                   <TR key={r.id} className={cn(r.isEstimate && ESTIMATE_ROW)}>
                     <TD sticky className={cn("max-w-[16rem] min-w-52", r.isEstimate && ESTIMATE_STICKY)}>
-                      <IngredientName r={r} onOpen={() => setEditing(r)} />
+                      <IngredientName r={r} category={categoryLabel(r.category)} onOpen={() => setEditing(r)} />
                     </TD>
                     <TD>
                       <span className="block max-w-48 truncate text-ink-soft" title={r.packageDesc ?? ""}>
@@ -766,7 +779,7 @@ export function IngredientsClient({
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <IngredientName r={r} onOpen={() => setEditing(r)} compact />
+                  <IngredientName r={r} category={categoryLabel(r.category)} onOpen={() => setEditing(r)} compact />
                   <PackagePriceCell key={`${r.id}:${r.packagePrice}`} row={r} className="z-10 shrink-0" />
                 </div>
                 <p className="mt-2 text-[13px] text-pretty text-ink-soft">
@@ -859,6 +872,7 @@ export function IngredientsClient({
           row={editing}
           rows={rows}
           categories={categories}
+          lists={lists}
           groupVat={groupVat}
           onClose={() => setEditing(null)}
           onDelete={() => {
@@ -872,6 +886,7 @@ export function IngredientsClient({
           row={null}
           rows={rows}
           categories={categories}
+          lists={lists}
           groupVat={groupVat}
           initialName={creating}
           initialCategory={category || undefined}
@@ -884,7 +899,7 @@ export function IngredientsClient({
 }
 
 /** Sayfa başlığındaki "Yeni hammadde" düğmesi; kategori süzgeci açıksa o kategori seçili gelir */
-export function NewIngredientButton({ categories, rows, groupVat }: { categories: string[]; rows: IngredientRow[]; groupVat: GroupVatRates }) {
+export function NewIngredientButton({ categories, lists, rows, groupVat }: { categories: string[]; lists: IngredientLists; rows: IngredientRow[]; groupVat: GroupVatRates }) {
   const [open, setOpen] = useState(false);
   const [kategori] = useQueryState<string>("kategori", "");
   return (
@@ -897,6 +912,7 @@ export function NewIngredientButton({ categories, rows, groupVat }: { categories
           row={null}
           rows={rows}
           categories={categories}
+          lists={lists}
           groupVat={groupVat}
           initialCategory={categories.includes(kategori) ? kategori : undefined}
           onClose={() => setOpen(false)}
@@ -1036,6 +1052,7 @@ function IngredientDialog({
   onClose,
   onDelete,
   categories,
+  lists,
   groupVat,
   initialName = "",
   initialCategory,
@@ -1048,17 +1065,20 @@ function IngredientDialog({
   onClose: () => void;
   onDelete?: () => void;
   categories: string[];
+  lists: IngredientLists;
   initialName?: string;
+  /** Kategorinin kayıttaki değeri (listenin süzgeci) */
   initialCategory?: string;
 }) {
   const formId = useId();
   const [f, setF] = useState(() => {
-    const category = row?.category ?? initialCategory ?? "Diğer";
+    const category = row?.category ?? (initialCategory && canSuggest(lists.categories, initialCategory) ? initialCategory : OTHER_INGREDIENT_CATEGORY);
     // Yeni malzeme sayım listesine girer: birime uyan sayım birimi, kategorinin rafı ve rafın olağan KDV'si (Ayarlar)
-    const countGroup = row ? (row.countGroup ?? "") : groupForCategory(rows, category);
+    const countGroup = row ? (row.countGroup ?? "") : groupForCategory(rows, category, lists.groups);
     return {
       name: row?.name ?? initialName,
-      category,
+      // Alanda kategorinin ekrandaki adı yazar; kayda değeri gider (categoryItem)
+      category: listName(lists.categories, category),
       supplier: row?.supplier ?? "",
       packageDesc: row?.packageDesc ?? "",
       packagePrice: row ? priceText(row.packagePrice) : "",
@@ -1102,19 +1122,19 @@ function IngredientDialog({
   const size = parseNumberTR(f.packageSize);
   // Yüzde puanı: "20", "%20", "20%" → 0,2 (parsePercentInput zaten 100'e böler)
   const vat = parsePercentInput(f.vatRate);
-  const allCats = [...new Set([...INGREDIENT_CATEGORIES, ...categories])];
+  // Önerilenler: aktif kategoriler, kaydın bugünkü kategorisi ve listede olmayıp malzemelerde duran eski değerler
+  const allCats = [...new Set([...selectableItems(lists.categories, row?.category).map((c) => c.name), ...categories.filter((c) => !isListed(lists.categories, c))])];
   const suppliers = [...new Set(rows.map((r) => r.supplier?.trim()).filter((x): x is string => Boolean(x)))].sort((a, b) => a.localeCompare(b, "tr"));
   const allowedCount = countUnitsFor(f.unit);
   const bulk = row?.unit === "gr" ? { unit: "kg", scale: 1000 } : row?.unit === "ml" ? { unit: "L", scale: 1000 } : { unit: row?.unit ?? "", scale: 1 };
 
-  const catNear = nearMatch(f.category, allCats);
-  const catNew = f.category.trim() !== "" && !catNear && !allCats.includes(f.category.trim());
+  const cat = categoryField(lists.categories, f.category, allCats, row?.category);
   const supNear = nearMatch(f.supplier, suppliers);
 
   const duplicate = f.name.trim() ? rows.find((r) => r.id !== row?.id && fold(r.name.trim()) === fold(f.name.trim())) : undefined;
   const errors = {
     name: !f.name.trim() ? "Malzeme adını yazın" : duplicate ? `“${duplicate.name}” zaten var${duplicate.active ? "" : " (pasif)"}` : null,
-    category: !f.category.trim() ? "Kategori yazın ya da listeden seçin" : null,
+    category: cat.error,
     price: !water && (price === null || price < 0) ? "Geçerli bir fiyat girin (ör. 1.022 ya da 49,50)" : null,
     size: size === null || size <= 0 ? "Paket içeriği 0'dan büyük olmalı" : null,
     vat: vat === null || vat < 0 || vat > 1 ? "0 ile 100 arasında bir oran girin (ör. 20)" : null,
@@ -1131,8 +1151,8 @@ function IngredientDialog({
   const needsUnitConfirm = row !== null && unitFamilyChanged(row.unit, f.unit);
   const unitConfirmError = needsUnitConfirm && !unitConfirmed ? "Birimi değiştirmeyi onaylayın" : null;
   const invalid = Object.values(errors).some(Boolean) || !!unitConfirmError;
-  // Hatalar ilk "Ekle/Kaydet" denemesinden sonra görünür; aynı ad ve uyumsuz sayım birimi ise hemen çıkar
-  const show = (k: keyof typeof errors) => ((tried || (k === "name" && duplicate) || k === "countUnit" || k === "active") && errors[k]) || undefined;
+  // Hatalar ilk "Ekle/Kaydet" denemesinden sonra görünür; aynı ad, seçilemeyen kategori ve uyumsuz sayım birimi ise hemen çıkar
+  const show = (k: keyof typeof errors) => ((tried || (k === "name" && duplicate) || (k === "category" && cat.errorNow) || k === "countUnit" || k === "active") && errors[k]) || undefined;
 
   // Birim ya da sayım birimi değişince eski sayımların ne olacağı (kaydetmeden önce söylenir)
   const unitChanged = row !== null && (f.unit !== row.unit || (f.countUnit || null) !== row.countUnit);
@@ -1163,8 +1183,9 @@ function IngredientDialog({
   function setCategory(category: string) {
     const patch: Partial<typeof f> = { category };
     // Yeni malzemede kategori seçilince rafı ve KDV'si önerilir (elle değiştirilmedikçe)
-    if (!row && allCats.includes(category)) {
-      const group = touched.countGroup ? f.countGroup : groupForCategory(rows, category);
+    const known = row ? undefined : suggestionCategory(lists.categories, category, allCats);
+    if (known !== undefined) {
+      const group = touched.countGroup ? f.countGroup : groupForCategory(rows, known, lists.groups);
       if (!touched.countGroup) patch.countGroup = group;
       if (!touched.vat) patch.vatRate = formatPercentInput(vatForGroup(group, groupVat));
     }
@@ -1187,7 +1208,8 @@ function IngredientDialog({
       saveIngredient({
         id: row?.id ?? null,
         name: f.name,
-        category: f.category,
+        category: cat.category,
+        categoryNew: cat.categoryNew,
         supplier: f.supplier,
         packageDesc: f.packageDesc,
         // Dokunulmamış alan kayıttaki değerle gider (2 haneye yuvarlanmaz, geçmişe sahte kayıt düşmez)
@@ -1232,7 +1254,7 @@ function IngredientDialog({
   }
 
   const sourceLabel = water ? "Maliyetsiz (su, buz)" : "Fatura / elle";
-  const advancedSummary = [f.countGroup || "Sayım grubu yok", sourceLabel, f.active ? "Aktif" : "Pasif"].join(" · ");
+  const advancedSummary = [f.countGroup ? countGroupName(lists.groups, f.countGroup) : "Sayım grubu yok", sourceLabel, f.active ? "Aktif" : "Pasif"].join(" · ");
 
   return (
     <Dialog
@@ -1242,7 +1264,7 @@ function IngredientDialog({
       title={row ? row.name : "Yeni hammadde"}
       description={
         row
-          ? `${row.category} · ${usageText(row)}`
+          ? `${listName(lists.categories, row.category)} · ${usageText(row)}`
           : "Eklediğiniz malzeme reçete kartlarındaki listede ve sayım listesinde çıkar."
       }
       footerStart={
@@ -1283,7 +1305,7 @@ function IngredientDialog({
               htmlFor="i-cat"
               tip="Listeden seçin ya da yeni bir kategori adı yazın; yeni ad kaydedince listeye eklenir."
               error={show("category")}
-              hint={catNear ? <NearHint value={catNear} onUse={() => setCategory(catNear)} /> : catNew ? `Yeni kategori: “${f.category.trim()}” oluşturulur` : undefined}
+              hint={cat.near ? <NearHint value={cat.near} onUse={() => setCategory(cat.near!)} /> : cat.creates ? `Yeni kategori: “${f.category.trim()}” oluşturulur` : undefined}
             >
               <Input
                 id="i-cat"
@@ -1482,10 +1504,11 @@ function IngredientDialog({
                       }}
                     >
                       <option value="">—</option>
-                      {COUNT_GROUPS.map((g) => (
-                        <option key={g}>{g}</option>
+                      {selectableItems(lists.groups, row?.countGroup ?? f.countGroup).map((g) => (
+                        <option key={g.key} value={g.key}>
+                          {g.name}
+                        </option>
                       ))}
-                      {f.countGroup && !COUNT_GROUPS.includes(f.countGroup) ? <option>{f.countGroup}</option> : null}
                     </Select>
                   </Field>
                   <Field label="Fiyat kaynağı" htmlFor="i-src" hint={water ? "Reçete maliyetine girmez; fiyat yazmak için Fatura / elle seçin" : undefined}>

@@ -7,19 +7,22 @@
  *   Kuruluş & Demirbaş, Hizmet → Hizmet, Deneme → mal alışı);
  * - öbür kalemler (bekleyen, nedensiz "hammadde değil", bağlanmamış) → **faturanın kendi kategorisi** (bugünkü kural).
  *
- * Kafe dışı (karaoke box, Alp Koç) ve komisyon faturaları bölünmez. Faturanın KDV hariç, iskonto düşülmüş tutarı
+ * Kafe dışı (karaoke box), ortak hesabı ve komisyon faturaları bölünmez. Faturanın KDV hariç, iskonto düşülmüş tutarı
  * (tutar − iskonto) kalemlere **kalemin net tutarıyla orantılı** dağıtılır: fatura altı iskonto da böylece kalemlere
  * oranla düşer; kuruş yuvarlaması en büyük kalan yöntemiyle toplamı tutturur. Kalem tutarları KDV hariçtir (Paraşüt
  * `net_total`); fatura tutarı da KDV hariç olduğundan iki taraf aynı tabanda. Saf; tests/fatura-kalem.test.ts.
+ *
+ * `cats`: fatura kategorilerinin listesi (src/lib/invoice-categories.ts); kategorinin yerini rolü söyler. Payların anahtarı
+ * kategorinin değişmeyen anahtarıdır, adı değil.
  */
 
-import { COMMISSION_CATEGORY, GOODS_CATEGORIES, SEPARATE_CATEGORIES } from "./constants";
+import { COMMISSION_CATEGORY } from "./constants";
+import { isGoodsCategory, isSeparateCategory, SUPPLIES_CATEGORY, type InvoiceCategories } from "./invoice-categories";
 
-/** Mal alışı payının anahtarı (kategori adlarıyla çakışmaz) */
+/** Mal alışı payının anahtarı (kategori anahtarlarıyla çakışmaz) */
 export const GOODS_PART = "__mal";
 
-/** "Temizlik & Sarf" fatura kategorisi: kuralsız ama sınıflanmış sarf ve temizlik malzemesi */
-export const SUPPLIES_CATEGORY = "Temizlik & Sarf";
+export { SUPPLIES_CATEGORY };
 
 /** "Hammadde değil"in nedeni: kalemin nereye yazılacağını belirler */
 export type NotIngredientReason = "sarf" | "demirbas" | "hizmet" | "deneme";
@@ -45,12 +48,12 @@ export function parseReason(v: unknown): NotIngredientReason | null {
 }
 
 /** Faturanın bölünüp bölünmediği: kafe dışı ve komisyon faturaları bütün kalır */
-export function splittable(category: string): boolean {
-  return !SEPARATE_CATEGORIES.includes(category) && category !== COMMISSION_CATEGORY;
+export function splittable(cats: InvoiceCategories, category: string): boolean {
+  return !isSeparateCategory(cats, category) && category !== COMMISSION_CATEGORY;
 }
 
-/** Faturanın kendi payının anahtarı: mal kategorilerinde mal alışı, değilse kategorinin adı */
-export const ownPart = (category: string) => (GOODS_CATEGORIES.includes(category) ? GOODS_PART : category);
+/** Faturanın kendi payının anahtarı: mal kategorilerinde mal alışı, değilse kategorinin anahtarı */
+export const ownPart = (cats: InvoiceCategories, category: string) => (isGoodsCategory(cats, category) ? GOODS_PART : category);
 
 /**
  * Kalemin hedefi: hammaddeye bağlıysa mal alışı; nedenli "hammadde değil" ise nedeninin yeri; değilse null (faturanın
@@ -69,15 +72,17 @@ export interface SplitLine {
   to: string | null;
 }
 
+type PartInvoice = { category: string; amount: number; discount: number; lines?: readonly SplitLine[] | null };
+
 /**
  * Faturanın payları: anahtar → KDV hariç tutar (kuruşa yuvarlı, toplamı faturanın net tutarı). Kalem yoksa ya da fatura
  * bölünmüyorsa tek pay (faturanın kendi payı). Eksi (iade) faturada paylar da eksi.
  */
-export function invoiceParts(inv: { category: string; amount: number; discount: number; lines?: readonly SplitLine[] | null }): Map<string, number> {
+export function invoiceParts(cats: InvoiceCategories, inv: PartInvoice): Map<string, number> {
   const net = inv.amount - inv.discount;
-  const own = ownPart(inv.category);
+  const own = ownPart(cats, inv.category);
   const lines = inv.lines ?? [];
-  if (!lines.length || !splittable(inv.category)) return new Map([[own, net]]);
+  if (!lines.length || !splittable(cats, inv.category)) return new Map([[own, net]]);
   const weights = new Map<string, number>();
   for (const l of lines) {
     const k = l.to ?? own;
@@ -101,17 +106,17 @@ export function invoiceParts(inv: { category: string; amount: number; discount: 
 }
 
 /** Faturanın mal alışı payı */
-export const goodsPart = (inv: Parameters<typeof invoiceParts>[0]) => invoiceParts(inv).get(GOODS_PART) ?? 0;
+export const goodsPart = (cats: InvoiceCategories, inv: PartInvoice) => invoiceParts(cats, inv).get(GOODS_PART) ?? 0;
 
 /** Faturanın bir kategoriye düşen payı (mal alışı hariç) */
-export const categoryPart = (inv: Parameters<typeof invoiceParts>[0], category: string) => invoiceParts(inv).get(category) ?? 0;
+export const categoryPart = (cats: InvoiceCategories, inv: PartInvoice, category: string) => invoiceParts(cats, inv).get(category) ?? 0;
 
 /**
  * Yükleyicinin kalem hedefleri: yalnız payı faturanın kendi payından ayrılan kalem varsa faturaya kalem listesi eklenir
  * (çoğu faturada yok: bugünkü gibi bütün kalır, veri küçük kalır)
  */
-export function splitLinesFor(category: string, lines: readonly SplitLine[]): SplitLine[] | null {
-  if (!splittable(category) || !lines.length) return null;
-  const own = ownPart(category);
+export function splitLinesFor(cats: InvoiceCategories, category: string, lines: readonly SplitLine[]): SplitLine[] | null {
+  if (!splittable(cats, category) || !lines.length) return null;
+  const own = ownPart(cats, category);
   return lines.some((l) => l.to !== null && l.to !== own) ? lines.map((l) => ({ net: l.net, to: l.to })) : null;
 }

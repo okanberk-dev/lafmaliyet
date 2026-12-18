@@ -3,6 +3,7 @@
 
 import { csvNumber, csvPercent, csvText } from "@/lib/csv";
 import { activeUses } from "@/lib/ingredient-usage";
+import { listName, type NamedList } from "@/lib/named-list";
 
 import type { IngredientRow } from "./ingredients-client";
 
@@ -31,12 +32,12 @@ export const INGREDIENT_CSV_HEADER = [
   "Not",
 ];
 
-/** Malzeme satırı. Su + buzun paket fiyatı ve içeriği yok (maliyetsiz) */
-export function ingredientCsvLine(r: IngredientCsvRow): string[] {
+/** Malzeme satırı; kategori ekrandaki adıyla. Su + buzun paket fiyatı ve içeriği yok (maliyetsiz) */
+export function ingredientCsvLine(r: IngredientCsvRow, categories: NamedList = []): string[] {
   const water = r.priceSource === "water";
   return [
     csvText(r.name),
-    csvText(r.category),
+    csvText(listName(categories, r.category)),
     csvText(r.supplier),
     csvText(r.packageDesc),
     water ? "" : csvNumber(r.packagePrice),
@@ -53,5 +54,5 @@ export function ingredientCsvLine(r: IngredientCsvRow): string[] {
   ];
 }
 
-/** Başlık + satırlar */
-export const ingredientCsv = (rows: readonly IngredientCsvRow[]): string[][] => [INGREDIENT_CSV_HEADER, ...rows.map(ingredientCsvLine)];
+/** Başlık + satırlar; `categories`: kategorilerin Ayarlar'daki adları */
+export const ingredientCsv = (rows: readonly IngredientCsvRow[], categories: NamedList = []): string[][] => [INGREDIENT_CSV_HEADER, ...rows.map((r) => ingredientCsvLine(r, categories))];

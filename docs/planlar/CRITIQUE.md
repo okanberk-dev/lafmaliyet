@@ -397,8 +397,8 @@ and as staff at 390 px.
    an ingredient still on an Excel estimate. OK?
 6. **Backup.** The file has no passwords or 2FA. Restore is done by a developer from a computer, not from the panel.
    The panel reminds you after 30 days. Also set up a free uptime monitor on `/api/health?isler=1`? Default: recommended.
-7. **Cash plan defaults.** Salaries on the 1st, SGK at month end, card money arrives the same day, and Karaoke box / Alp
-   Koç invoices are included. Correct?
+7. **Cash plan defaults.** Salaries on the 1st, SGK at month end, card money arrives the same day, and Karaoke box / partner's
+   account invoices are included. Correct?
 8. **Two supplier cards with the same tax number.** For now the page tells you; a one-tap "Birleştir" can come in a
    second step (the target card's IBAN and term win). Want it?
 9. **Password prompt.** Only actions that create or affect an admin ask for your password. Staff changes, unlock and

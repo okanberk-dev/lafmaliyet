@@ -1,12 +1,12 @@
 "use client";
 
 import { Check, LoaderCircle, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
 import { moneyLines, signedPara } from "@/lib/assistant/op-contract";
-import { cardExpired, isSettled, OP_EFFECTS, OP_STATUS_LABEL, type OpCard, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
+import { afterReread, awaitsResult, cardExpired, isSettled, OP_EFFECTS, OP_STATUS_LABEL, OP_VERIFY_TITLE, serverCard, shownMessage, type OpCard, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
@@ -17,19 +17,15 @@ import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp
  * hiçbir şey değişmez; Onayla ve Vazgeç sunucu eylemleridir (src/server/actions/assistant-ops.ts). Sonuçtan sonra
  * yalnız katalogda geri alması tanımlı işlemde "Geri al" (1 saat). Tek sütun; düğmeler en az 44 px (dokunmatikte 48),
  * yerleri sabit. Telefonda (sm altı) yazılar bir boy büyük, satırların etiketi üstte değeri altta: 360 px'te de okunur.
+ * Doğrulama (AS1-3): yazılan kodla yeniden okununca tutmadıysa ya da okunamadıysa sonuç uyarı tonunda; tutmadıysa Geri al
+ * ana düğme olur. Tuttuğunda kart değişmez. Doğrulama ya da geri alma sürerken okunan kart bunu söyler ve sonucu kendisi okur.
  * Sakin: telefonda kenar çizgisi bir ton açık, dış etki rozetleri renksiz (gri); renk yalnız uyarıda ve sonuçta.
  */
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 
-/**
- * Sunucunun bildirdiği plan durumu → kartın durumu. Başka bir yerde hâlâ sürüyorsa ("işleniyor", "geri alınıyor") kart
- * beklemede kalmaz: sonucu belirsiz / yapıldı gösterir (yeniden okununca ya da Geri al'da sunucu doğrusunu söyler)
- */
-function fromServer(state: OpCardState, current: NonNullable<OpOutcome["current"]>, message: string): OpCardState {
-  const status: OpStatus = current.status === "running" ? "unknown" : current.status === "undoing" ? "done" : current.status;
-  return { card: state.card, status, message, undoUntil: current.undoUntil };
-}
+/** Doğrulaması ya da geri alması süren kart bu kadar sonra yeniden okunur (doğrulamada sunucu en geç 12 sn'de "doğrulanamadı" der) */
+const CHECK_AGAIN_MS = 3000;
 
 /** Sonucun uyarı tonu (Notice): yapıldı iyi, yapılamadı kötü, belirsiz dikkat, öteki durumlar bilgi */
 const TONE: Partial<Record<OpStatus, NoticeTone>> = { done: "good", failed: "bad", unknown: "warn" };
@@ -53,7 +49,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     let live = true;
     readAssistantOp(card.id)
       .then((out) => {
-        if (live) onChange(out.current ? fromServer(state, out.current, out.message) : { ...state, recheck: undefined, message: out.message });
+        if (live) onChange(out.current ? serverCard(state, out.current, out.message) : { ...state, recheck: undefined, message: out.message });
       })
       .catch(() => {
         // Okunamadı: kart "sonucu belirsiz" iletisiyle kalır (ekranda denetlenir)
@@ -66,6 +62,29 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card.id]);
 
+  // Doğrulama ya da geri alma sürerken okunan kart (yanıtı gelmeyen dokunuş, başka sekme): sonucu çıkınca gösterir
+  const rereads = useRef(0);
+  useEffect(() => {
+    if (busy || !awaitsResult(state)) {
+      rereads.current = 0;
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      rereads.current++;
+      // Düşen okuma kartı bitirmez (telefonda bağlantı bir an kesilir): sayaç dolana dek yeniden denenir
+      readAssistantOp(card.id)
+        .catch(() => null)
+        .then((out) => {
+          if (live) onChange(afterReread(state, rereads.current, out));
+        });
+    }, CHECK_AGAIN_MS);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [busy, card.id, state, onChange]);
+
   const expired = status === "pending" && cardExpired(card, now);
   const canUndo = status === "done" && card.undoable && !!state.undoUntil && Date.parse(state.undoUntil) > now;
 
@@ -76,7 +95,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     if (kind === "undo") onChange({ ...state, status: "undoing" });
     let out: OpOutcome;
     try {
-      out = await (kind === "confirm" ? confirmAssistantOp(card.id) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id));
+      out = await (kind === "confirm" ? confirmAssistantOp(card.id) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id, state.verify === "mismatch"));
     } catch {
       // Yanıt gelmedi: plan tek kullanımlık olduğu için yeniden denemek güvenli (yapıldıysa sunucu "zaten" der)
       onChange({ ...state, status: kind === "undo" ? "done" : "pending", message: "Sunucudan yanıt alınamadı. Yeniden deneyin; işlem yapıldıysa kart bunu söyler." });
@@ -87,15 +106,24 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     if (out.status === "refused") {
       // Hiçbir şey yapılmadı. Plan zaten işlenmişse (ağ hatasından sonra yeniden deneme, başka sekme) sunucu gerçek
       // durumunu verir: kart onu gösterir (yapıldıysa Geri al da gelir); yoksa önceki durumunda kalır, ileti görünür
-      if (out.current) onChange(fromServer(state, out.current, out.message));
+      if (out.current) onChange(serverCard(state, out.current, out.message));
       else onChange({ ...state, status: kind === "undo" ? "done" : state.status === "running" ? "pending" : state.status, message: out.message });
       return;
     }
-    onChange({ ...state, status: out.status, message: out.message, undoUntil: out.undoUntil ?? (out.status === "done" ? state.undoUntil : null) });
+    onChange({
+      ...state,
+      status: out.status,
+      message: out.message,
+      undoUntil: out.undoUntil ?? (out.status === "done" ? state.undoUntil : null),
+      // Geri alma düşerse kart yapılmış kalır: önceki doğrulama uyarısı da
+      verify: out.status === "done" ? (out.verify ?? state.verify) : undefined,
+    });
   };
 
   const pending = status === "pending" && !expired;
   const shownStatus = expired ? "expired" : status;
+  // Yapıldı ama doğrulama tutmadı, okunamadı ya da sürüyor
+  const doubt = status === "done" ? state.verify : undefined;
 
   return (
     <section aria-label={`Onay kartı: ${card.title}`} className="rounded-2xl bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
@@ -209,16 +237,22 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
           <Notice
             size="sm"
             live="polite"
-            tone={TONE[shownStatus] ?? "neutral"}
-            title={OP_STATUS_LABEL[shownStatus].replace(/^./, (c) => c.toLocaleUpperCase("tr-TR"))}
-            text={state.message ?? (expired ? "Hiçbir şey değişmedi; asistandan yeniden isteyin." : undefined)}
+            tone={doubt === "checking" ? "neutral" : doubt ? "warn" : (TONE[shownStatus] ?? "neutral")}
+            title={doubt ? OP_VERIFY_TITLE[doubt] : OP_STATUS_LABEL[shownStatus].replace(/^./, (c) => c.toLocaleUpperCase("tr-TR"))}
+            text={shownMessage(state, canUndo) ?? (expired ? "Hiçbir şey değişmedi; asistandan yeniden isteyin." : undefined)}
           />
           {canUndo || status === "undoing" ? (
             <button
               type="button"
               onClick={() => void run("undo")}
-              disabled={busy !== null || status === "undoing"}
-              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
+              // Doğrulama sürerken kapalı: okunan değer karta gelmeden ezilmesin
+              disabled={busy !== null || status === "undoing" || state.verify === "checking"}
+              // Doğrulama tutmadıysa Geri al ana düğmedir (Onayla'nın biçimi)
+              className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl ${
+                state.verify === "mismatch"
+                  ? "bg-primary px-3 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
+                  : "bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
+              }`}
             >
               {status === "undoing" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}
               {status === "undoing" ? "Geri alınıyor…" : `Geri al (son: ${time(state.undoUntil!)})`}

@@ -5,7 +5,8 @@
  *
  * Akış: model bir işlem aracını çağırır → sunucu salt okuyarak önizler, planı `assistant_ops`'a yazar ve kartı sohbete
  * koyar (hiçbir şey değişmez) → kullanıcı Onayla'ya basar → sunucu eylemi (`confirmAssistantOp`) planı tek kullanımlık
- * tüketir, girdiyi yeniden ayrıştırır, önceki değeri yeniden okur, asıl eylemi çağırır.
+ * tüketir, girdiyi yeniden ayrıştırır, önceki değeri yeniden okur, asıl eylemi çağırır, yazılanı kodla yeniden okur
+ * (doğrulama; model çağrısı yok).
  */
 
 /** Kartın geçerlilik süresi: bundan sonra Onayla hiçbir şey yazmaz ("süresi doldu") */
@@ -83,6 +84,53 @@ export interface OpCard {
 export type OpStatus = "pending" | "running" | "done" | "failed" | "unknown" | "cancelled" | "expired" | "undoing" | "undone";
 
 /**
+ * Yazımdan sonra kodla yeniden okumanın sonucu (assistant_ops.result.verify; docs/ASISTAN-ISLEMLER.md › Doğrulama): beklenen
+ * kayıt yerinde (`match`), farklı (`mismatch`; `diffs` okunan ve beklenen) ya da okunamadı (`unread`). Hepsinde iş
+ * yapılmıştır: okuma başarısız oldu diye yazım "yapılamadı" sayılmaz. Plan "yapıldı" olurken doğrulama `unread` ve
+ * `running` ile başlar: yarıda kesilirse "doğrulanamadı" kalır, süresi içinde okunursa `checking` gösterilir (saklanmaz)
+ */
+export type OpVerify = { state: "match" } | { state: "mismatch"; diffs: string[] } | { state: "unread"; running?: true } | { state: "checking" };
+/** Kartın taşıdığı hâli: yalnız tutmayan, okunamayan ve süren (tutunca kart bugünküyle aynı) */
+export type OpVerifyState = Exclude<OpVerify["state"], "match">;
+
+export const isVerifyState = (v: unknown): v is OpVerifyState => v === "mismatch" || v === "unread" || v === "checking";
+
+/** Geçmiş satırında durum adının yerine (asistan bilsin) */
+export const OP_VERIFY_LABEL: Record<OpVerifyState, string> = { mismatch: "yapıldı ama beklenenle uyuşmuyor", unread: "yapıldı, doğrulanamadı", checking: "yapıldı, kontrol ediliyor" };
+/** Sonuç kartının başlığı ("Yapıldı"nın yerine); farkı altındaki ileti söyler */
+export const OP_VERIFY_TITLE: Record<OpVerifyState, string> = { mismatch: "Yapıldı, kontrol edin", unread: "Yapıldı, doğrulanamadı", checking: "Yapıldı, kontrol ediliyor" };
+
+/** Kartın Geri al'ı: düğme duruyor (true), bu işlemde yok (false) ya da süresi geçti ("late") */
+export type OpUndoState = boolean | "late";
+const UNDO_OPEN = "Geri al'a basın ya da ilgili ekranda bakın.";
+const UNDO_LATE = "Geri alma süresi geçti; ilgili ekranda bakın.";
+const UNDO_NONE = "İlgili ekranda bakın; düzeltmenin yolu yukarıda, “Geri alma” satırında.";
+
+/** Doğrulamanın söylediği; tuttuysa boş */
+function verifyNote(verify: OpVerify, undo: OpUndoState): string {
+  if (verify.state === "match") return "";
+  if (verify.state === "checking") return "Yazılan yeniden okunuyor, sonucu birazdan burada yazar.";
+  if (verify.state === "unread") return "Yazılan yeniden okunamadı, doğrulanamadı: ilgili ekranda bakın.";
+  return `beklenenle uyuşmuyor: ${verify.diffs.join("; ")}. ${undo === "late" ? UNDO_LATE : undo ? UNDO_OPEN : UNDO_NONE}`;
+}
+
+/** Sonuç iletisi: tuttuysa işlemin kendi iletisi (değişmez); tutmadıysa fark ve ne yapılacağı; okunamadıysa ileti ve uyarı */
+export function verifiedMessage(message: string, verify: OpVerify, canUndo: OpUndoState): string {
+  const note = verifyNote(verify, canUndo);
+  return verify.state === "mismatch" ? `Yapıldı ama ${note}` : note ? `${message} ${note}` : message;
+}
+
+/** Yapılmış karta yeniden dokunulunca: ilk yanıt ulaşmamış olabilir, fark burada da söylenir (Geri al görülmeden basılmasın) */
+export function repeatMessage(message: string, verify: OpVerify | undefined, canUndo: OpUndoState): string {
+  const note = verify ? verifyNote(verify, canUndo) : "";
+  return note ? `${message} ${verify!.state === "mismatch" ? "Yazılan " : ""}${note}` : message;
+}
+
+/** Ekrandaki ileti: kart açıkken Geri al'ın süresi geçtiyse artık olmayan düğmeye yönlendirmez */
+export const shownMessage = (s: Pick<OpCardState, "status" | "message" | "verify">, canUndo: boolean): string | undefined =>
+  s.status === "done" && s.verify === "mismatch" && !canUndo ? s.message?.replace(UNDO_OPEN, UNDO_LATE) : s.message;
+
+/**
  * Onay, vazgeç ve geri al eylemlerinin yanıtı. `refused`: hiçbir şey yapılmadı ve plan değişmedi (başkasının kartı,
  * zaten kullanılmış, yetki yok). Plan zaten işlenmişse (ikinci dokunuş, ağ hatasından sonra yeniden deneme, başka
  * sekme) sunucunun bildiği gerçek durumu `current`'ta döner: kart onu gösterir (iletiyi aramaz).
@@ -92,8 +140,10 @@ export interface OpOutcome {
   message: string;
   /** Geri al bu ana kadar (ISO); geri alınamıyorsa null */
   undoUntil: string | null;
+  /** Yalnız `done`'da, doğrulama tutmadıysa ya da okunamadıysa (tuttuysa alan yok; `checking` yalnız `current`'ta) */
+  verify?: OpVerifyState;
   /** Yalnız `refused`'ta, plan bulunduysa: planın şimdiki durumu ve (yapılmışsa) geri al süresi */
-  current?: { status: OpStatus; undoUntil: string | null };
+  current?: { status: OpStatus; undoUntil: string | null; verify?: OpVerifyState };
 }
 
 /** Tarayıcıdaki kart: kart + son durum */
@@ -102,9 +152,38 @@ export interface OpCardState {
   status: OpStatus;
   message?: string;
   undoUntil?: string | null;
+  /** Yapıldı ama doğrulama tutmadı ya da okunamadı: kart uyarı tonunda, tutmadıysa Geri al öne çıkar. Sürüyorsa yeniden okunur */
+  verify?: OpVerifyState;
   /** Sekmeden geri yüklenen ve işlem sürerken kalan kart: durumu sunucudan yeniden okunacak */
   recheck?: boolean;
 }
+
+/**
+ * Sunucunun bildirdiği plan durumu → kartın durumu. Başka bir yerde hâlâ işleniyorsa kart beklemede kalmaz, sonucu belirsiz
+ * gösterir (yeniden okununca sunucu doğrusunu söyler)
+ */
+export function serverCard(state: OpCardState, current: NonNullable<OpOutcome["current"]>, message: string): OpCardState {
+  const status: OpStatus = current.status === "running" ? "unknown" : current.status;
+  return { card: state.card, status, message, undoUntil: current.undoUntil, ...(status === "done" && current.verify ? { verify: current.verify } : {}) };
+}
+
+/** Sonucu az sonra belli olacak kart (doğrulama ya da geri alma sürüyor): kendisi yeniden okur, en çok OP_REREAD_MAX kez */
+export const awaitsResult = (s: Pick<OpCardState, "status" | "verify">): boolean => s.status === "undoing" || (s.status === "done" && s.verify === "checking");
+export const OP_REREAD_MAX = 20;
+
+/**
+ * Yeniden okumanın `reads`'incisinden sonra kart: okuma düştüyse (`out` null) ya da sonuç hâlâ çıkmadıysa yeni bir nesneyle bekler
+ * (kart 3 sn sonra yine okur), sayaç dolunca ya da plan yoksa biter
+ */
+export function afterReread(s: OpCardState, reads: number, out: OpOutcome | null): OpCardState {
+  if (out && !out.current) return resultLost(s, out.message);
+  const next = out?.current ? serverCard(s, out.current, out.message) : { ...s };
+  return reads >= OP_REREAD_MAX && awaitsResult(next) ? resultLost(next) : next;
+}
+
+/** Beklenen sonuç okunamadı: kart beklemede kalmaz; yazım yapılmıştır ("doğrulanamadı"), geri almanın sonucu belirsizdir */
+export const resultLost = (s: OpCardState, message = "Sonuç sunucudan okunamadı; ilgili ekranda bakın."): OpCardState =>
+  s.status === "undoing" ? { ...s, status: "unknown", verify: undefined, message } : { ...s, verify: "unread", message };
 
 export const OP_STATUS_LABEL: Record<OpStatus, string> = {
   pending: "onay bekliyor",
@@ -118,6 +197,9 @@ export const OP_STATUS_LABEL: Record<OpStatus, string> = {
   undone: "geri alındı",
 };
 
+/** Kartın durum yazısı: doğrulaması tutmayan ya da okunamayan yapılmış kartta o, yoksa durumun adı */
+export const opStateLabel = (s: Pick<OpCardState, "status" | "verify">): string => (s.status === "done" && s.verify ? OP_VERIFY_LABEL[s.verify] : (OP_STATUS_LABEL[s.status] ?? s.status));
+
 /** Bitmiş durum: kart artık Onayla / Vazgeç göstermez */
 export const isSettled = (s: OpStatus) => s !== "pending" && s !== "running" && s !== "undoing";
 
@@ -126,11 +208,12 @@ export const cardExpired = (card: Pick<OpCard, "expiresAt">, now: number = Date.
 
 /**
  * Sonraki sorunun geçmişine giden kısa satır: asistan bir sonraki turda kartın ne olduğunu bilsin ("Onay kartı:
- * Latte M fiyatı 85 ₺ → 90 ₺ — yapıldı"). Kartın satırları gitmez; başlık sunucunun yazdığıdır.
+ * Latte M fiyatı 85 ₺ → 90 ₺ — yapıldı"). Kartın satırları gitmez; başlık sunucunun yazdığıdır. Doğrulaması tutmayan
+ * kartta yalnız tutmadığı gider, farkın kendisi gitmez (tutar ya da kişi bilgisi içerebilir).
  */
-export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "message">): string {
+export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "message" | "verify">): string {
   const tail = s.status === "failed" && s.message ? ` (${s.message.slice(0, 160)})` : "";
-  return `[Onay kartı: ${s.card.title} — ${OP_STATUS_LABEL[s.status]}${tail}]`;
+  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s)}${tail}]`;
 }
 
 /** Kartın satırının metni: "85 ₺ → 90 ₺" ya da yeni kayıtta yalnız "90 ₺" */

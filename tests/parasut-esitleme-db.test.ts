@@ -2131,6 +2131,66 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     }
   });
 
+  // ---------------------------------------------------------------- Eşitleme sürerken silinen kategori (P6a)
+
+  test("eşitleme sürerken seçilen kategori Ayarlar'dan silinir: fatura \"Diğer\" ile açılır ve kontrol bekler, çalışma durmaz", async () => {
+    const actions = await import("../src/server/actions/invoice-categories");
+    const { readInvoiceCategories } = await import("../src/server/invoice-categories");
+    const CATEGORY = "Süt alımları";
+    const listed = async () => (await readInvoiceCategories(db)).map((c) => c.key);
+    /** Kategori ve ona yazan kural var; eşitleme (listesini okumuş) `fn`'de faturayı yazmak üzereyken ikisi de silinir */
+    const runWhileDeleting = async (fn: string) => {
+      const cats = await readInvoiceCategories(db);
+      const saved = await actions.saveInvoiceCategories(
+        [...cats.map(({ key, name, active }) => ({ key, name, role: null, active })), { key: null, name: CATEGORY, role: "gider", active: true }],
+        cats.map(({ key, name, active }) => ({ key, name, active })),
+      );
+      assert.ok(saved.ok, JSON.stringify(saved));
+      await db.insert(s.parasutCategoryRules).values({ matchType: "supplier", pattern: "sütaş", category: CATEGORY, priority: 1 });
+      const tx = db.transaction.bind(db);
+      let deleted = false;
+      Object.assign(db, {
+        transaction: async (...args: Parameters<typeof db.transaction>) => {
+          if (!deleted && new Error().stack?.includes(fn)) {
+            deleted = true;
+            await db.delete(s.parasutCategoryRules).where(eq(s.parasutCategoryRules.category, CATEGORY));
+            const r = await actions.deleteInvoiceCategory(CATEGORY);
+            assert.ok(r.ok, JSON.stringify(r));
+          }
+          return tx(...args);
+        },
+      });
+      try {
+        await run();
+      } finally {
+        delete (db as { transaction?: unknown }).transaction;
+      }
+      assert.ok(deleted, `${fn}: kategori faturanın işleminden hemen önce silindi`);
+      assert.ok(!(await listed()).includes(CATEGORY));
+    };
+    const check = (r: typeof s.invoices.$inferSelect) => {
+      assert.deepEqual([r.category, r.needsReview], ["Diğer", true]);
+      assert.match(r.note ?? "", /kategori: seçilen kategori silinmiş/);
+    };
+    // Gider faturası; aynı çalışmanın ikinci faturası da yazılır
+    fake.bills.set("881", bill("881"));
+    fake.bills.set("882", bill("882", { date: daysAgo(4), lines: [milk("882")] }));
+    await runWhileDeleting("applyDraft");
+    const bills = await rows();
+    assert.deepEqual(bills.map((r) => r.externalId).sort(), ["881", "882"]);
+    check(bills.find((r) => /silinmiş/.test(r.note ?? ""))!);
+    assert.ok(bills.every((r) => r.category !== CATEGORY), "listede olmayan kategoriyle fatura kalmadı");
+    // İçeri alınmamış e-fatura
+    await db.delete(s.invoices);
+    fake.bills.clear();
+    await eFaturaImleci();
+    fake.eInvoices.set("883", eInvoice("883"));
+    await runWhileDeleting("applyEInvoice");
+    const [e] = await rows();
+    assert.equal(e.eInvoiceId, "883");
+    check(e);
+  });
+
   // ---------------------------------------------------------------- Bağlantı ayarları (panelden)
 
   test("bağlantı ayarları: panel ortamı ezer; istemci değişince oturum silinir; faturalı kurulumda firma değişmez", async () => {

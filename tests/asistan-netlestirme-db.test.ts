@@ -1,0 +1,888 @@
+// Panel asistanının netleştirmesi ve doğrulaması gerçek Postgres'te (AS1-3; docs/ASISTAN-ISLEMLER.md › Netleştirme, ›
+// Doğrulama):
+// - Netleştirme: "Tümü" seçiliyken şubeye özgü yazım, iki kayda uyan ad, hafta sınırında göreli gün ve aylık ödemenin
+//   tekrarı kart yerine seçenekli soru döndürür; seçilen metin sonraki çağrıda tek kaydı bulur; soru hiçbir şey yazmaz.
+// - Doğrulama: HER işlem üç kez uçtan uca (önizle → onayla): yazılan tutar (kart ve ileti değişmez), yazımla okuma arasında
+//   kayıt değişir (tutmaz: fark söylenir) ve yazımdan sonra okuma düşer (yazım "yapıldı" kalır, kart doğrulanamadı der).
+//   Yeni işlem bu tabloya girmeden test geçmez.
+// Claude'a istek gitmez; oturum, next/cache ve sitenin ucu taklit edilir.
+//
+// ASISTAN_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_asistan_soru_<pid>) açar,
+// migration'ları uygular, sonunda siler.
+// Çalıştırma: ASISTAN_TEST_DATABASE_URL=postgres://localhost:5432/<boş bir veritabanı> npx tsx --test tests/asistan-netlestirme-db.test.ts
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { after, before, describe, mock, test } from "node:test";
+
+import { and, eq, sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import postgres from "postgres";
+
+import { QuestionError } from "../src/lib/assistant/ask";
+import { OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
+import { verifiedMessage, type OpCard, type OpVerify } from "../src/lib/assistant/ops";
+import type { AssistantTurn } from "../src/lib/assistant/protocol";
+import { isQuestion, QUESTION_OPTIONS_MAX, questionLine, type Question } from "../src/lib/assistant/question";
+import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ToolInputError } from "../src/lib/mcp/answers/common";
+import { addDays } from "../src/lib/reminders";
+import type { SiteMenuItem } from "../src/lib/site-menu/schema";
+import * as s from "../src/server/db/schema";
+import { dalCapabilities } from "./helpers/dal-stub";
+import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
+
+const SERVER_URL = process.env.ASISTAN_TEST_DATABASE_URL;
+const DB_NAME = `lm_asistan_soru_${process.pid}`;
+const SITE = "http://site.test";
+/** 18 Aralık 2026 Cuma öğlen (İstanbul): hafta 14–20 Aralık */
+const NOW = "2026-12-18T12:00:00+03:00";
+const FRIDAY = "2026-12-18";
+const NEXT_FRIDAY = "2026-12-25";
+
+describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !SERVER_URL && "ASISTAN_TEST_DATABASE_URL yok" }, () => {
+  let admin: postgres.Sql;
+  let db: import("../src/server/db").DB;
+  let plan: typeof import("../src/server/assistant-ops/plan");
+  let confirm: typeof import("../src/server/assistant-ops/confirm");
+  const me = { id: 0, name: "Ali Yönetici", role: "admin" as const };
+  const realFetch = globalThis.fetch;
+  /** Uygulama bitince, doğrulamadan önce çalışır (arada değişen kayıt, düşen okuma) */
+  let afterApply: (() => Promise<void> | void) | null = null;
+  let readsOff: false | "fail" | "hang" = false;
+
+  const site = new Map<string, SiteMenuItem>();
+  let posts = 0;
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  async function fakeSite(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    if (url.origin !== SITE) return realFetch(input, init);
+    if ((init?.method ?? "GET") === "GET") return json(200, { version: 1, now: new Date().toISOString(), items: [...site.values()] });
+    posts++;
+    const req = JSON.parse(String(init?.body)) as { id: string; isActive?: boolean };
+    const cur = site.get(req.id)!;
+    if (req.isActive === undefined || req.isActive === cur.isActive) return json(200, { item: cur });
+    const item = { ...cur, isActive: req.isActive, updatedAt: new Date(Date.now() + posts).toISOString() };
+    site.set(req.id, item);
+    return json(200, { item });
+  }
+
+  before(async () => {
+    mock.timers.enable({ apis: ["Date"], now: new Date(NOW) });
+    admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
+    await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin.unsafe(`CREATE DATABASE ${DB_NAME}`);
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    Object.assign(process.env, {
+      DATABASE_URL: url.href,
+      AUTH_SECRET: "asistan-netlestirme-testi-icin-en-az-otuz-iki-karakterlik-anahtar",
+      KARAOKE_SYNC_SECRET: "asistan-netlestirme-testi-site-anahtari-0123456789",
+      LAFFOGATO_URL: SITE,
+    });
+    globalThis.fetch = fakeSite as typeof fetch;
+    const require = createRequire(import.meta.url);
+    const stub = (id: string, exports: unknown) => {
+      const p = require.resolve(id);
+      require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+    };
+    stub("server-only", {});
+    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
+    const session = async () => ({ ...me, branchId: null });
+    stub(require.resolve("../src/server/auth/dal"), { requireAdmin: session, requireUser: session, getCurrentUser: session, ...dalCapabilities(session) });
+    const dbModule = await import("../src/server/db");
+    db = dbModule.getDb();
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await db.insert(s.branches).values(DEFAULT_BRANCHES.map((b) => ({ ...b }))).onConflictDoNothing();
+    const [u] = await db.insert(s.users).values({ email: "ali@test.local", name: me.name, passwordHash: "x", role: "admin" }).returning({ id: s.users.id });
+    me.id = u.id;
+    await db.execute(sql`DELETE FROM recipe_items`);
+    await db.execute(sql`DELETE FROM products`);
+    await db.execute(sql`DELETE FROM ingredients`);
+    plan = await import("../src/server/assistant-ops/plan");
+    confirm = await import("../src/server/assistant-ops/confirm");
+    // Uygulamanın hemen ardından, doğrulamadan önce araya girilir
+    const { CONTRACTS } = await import("../src/server/assistant-ops/contract");
+    for (const run of new Set(OP_NAMES.map((n) => CONTRACTS[n].run as unknown as { apply: (...a: unknown[]) => Promise<unknown> }))) {
+      const apply = run.apply.bind(run);
+      run.apply = async (...a) => {
+        const r = await apply(...a);
+        await afterApply?.();
+        return r;
+      };
+    }
+    const select = db.select.bind(db) as (...a: unknown[]) => unknown;
+    db.select = ((...a: unknown[]) => {
+      if (readsOff === "fail") throw new Error("okuma düştü");
+      // Yanıtı hiç gelmeyen sorgu: zincirin her adımı kendisi, beklenince bitmez
+      if (readsOff === "hang") {
+        const hung: unknown = new Proxy(() => {}, { get: (_t, key) => (key === "then" ? () => {} : () => hung) });
+        return hung;
+      }
+      return select(...a);
+    }) as unknown as typeof db.select;
+  });
+
+  after(async () => {
+    mock.timers.reset();
+    globalThis.fetch = realFetch;
+    await db?.$client.end();
+    await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin?.end();
+  });
+
+  // ------------------------------------------------ yardımcılar
+
+  type Open = { scope?: string; turns?: AssistantTurn[] };
+  const open = (name: OpName, input: unknown, o: Open = {}): Promise<OpCard> => plan.planOp(me, name, input, { scope: o.scope ?? "tuzla", turns: o.turns });
+  const said = (...texts: string[]): AssistantTurn[] => texts.map((text, i) => ({ role: i % 2 ? "assistant" : "user", text }));
+  const opRow = async (id: string) => (await db.select().from(s.assistantOps).where(eq(s.assistantOps.id, id)))[0];
+  const opCount = async () => (await db.select().from(s.assistantOps)).length;
+  /** Önizlemenin sorusu; soru kart açmaz, plan yazmaz */
+  async function ask(name: OpName, input: unknown, o: Open = {}): Promise<Question & { message: string }> {
+    const before = await opCount();
+    try {
+      await open(name, input, o);
+    } catch (e) {
+      assert.ok(e instanceof QuestionError, `${name}: soru değil: ${String(e)}`);
+      assert.ok(e instanceof ToolInputError, "soruyu bilmeyen çağıran metni okur");
+      assert.ok(isQuestion(e.question), JSON.stringify(e.question));
+      assert.equal(await opCount(), before, "soru plan yazmaz");
+      return { ...e.question, message: e.message };
+    }
+    return assert.fail(`${name}: soru yerine kart açıldı`);
+  }
+  const labels = (q: Question) => q.options.map((o) => o.label);
+  let seq = 0;
+  async function ingredient(name: string, extra: Partial<typeof s.ingredients.$inferInsert> = {}) {
+    const [r] = await db.insert(s.ingredients).values({ name, category: "Süt", packageDesc: "1 L", packagePrice: 100, packageSize: 1000, unit: "ml", countUnit: "LT", countGroup: "SÜT", priceSource: "manual", sortOrder: ++seq, ...extra }).returning();
+    return r;
+  }
+  async function product(name: string, size: "M" | "L" | "Tek", price: number, extra: Partial<typeof s.products.$inferInsert> = {}) {
+    await db.insert(s.categories).values({ name: "Kahveler" }).onConflictDoNothing();
+    const [cat] = await db.select().from(s.categories).where(eq(s.categories.name, "Kahveler"));
+    const [p] = await db.insert(s.products).values({ categoryId: cat.id, name, size, price, ...extra }).returning();
+    return p;
+  }
+  async function expenseCategory(name: string) {
+    await db.insert(s.expenseCategories).values({ name, section: "genel" }).onConflictDoNothing();
+    return (await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.name, name)))[0];
+  }
+  const snapshot = async (items: SiteMenuItem[]) => {
+    const value = { now: new Date().toISOString(), at: new Date().toISOString(), items };
+    await db.insert(s.integrationState).values({ key: "menu_site_items", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  };
+  const siteItem = (id: string, name: string, isActive: boolean): SiteMenuItem => ({ id, name, categoryKey: "soguk", categoryLabel: "Soğuk", priceMinor: 18_000, priceMinorL: 0, isActive, sortOrder: 0, updatedAt: new Date(Date.now() - 3_600_000).toISOString() });
+  const shift = (ref: string, name: string, date: string, extra: Partial<typeof s.shifts.$inferInsert> = {}) =>
+    db.insert(s.shifts).values({ branchId: "tuzla", date, personRef: ref, userId: null, personName: name, kind: "work", startMin: 540, endMin: 1080, updatedByName: "Ali", ...extra });
+
+  // ------------------------------------------------ Netleştirme
+
+  test("soru: 'Tümü' seçiliyken şubeye özgü her yazım şubeyi seçenekli sorar; şube söylenince kart açılır", async () => {
+    await expenseCategory("Market");
+    await product("Limonata", "Tek", 90);
+    await ingredient("Süt Yağlı");
+    await db.insert(s.users).values({ email: "deniz@test.local", name: "Deniz", passwordHash: "x", role: "staff", branchId: "tuzla" });
+    await shift("n:kaya", "Kaya", FRIDAY);
+    const asks: [OpName, Record<string, unknown>, string[]][] = [
+      ["hatirlatici_ekle", { baslik: "Tabela", tur: "odeme", ilkTarih: "2027-01-10", tekrar: "none" }, ["Tuzla", "Marina", "İşletme geneli"]],
+      ["harcama_ekle", { kategori: "Market", tutar: 40, tarih: FRIDAY }, ["Tuzla", "Marina", "İşletme geneli"]],
+      ["kasadan_cikan_ekle", { tur: "harcama", tutar: 85, belge: "fis", harcamalaraYaz: false }, ["Tuzla", "Marina"]],
+      ["zayi_ikram_ekle", { tur: "zayi", urun: "Limonata", miktar: 1 }, ["Tuzla", "Marina"]],
+      ["mal_girisi_ekle", { hammadde: "Süt Yağlı", miktar: 2 }, ["Tuzla", "Marina"]],
+      ["vardiya_hucre_yaz", { kisi: "Deniz", gunler: [{ gun: "2026-12-29", metin: "10-18" }] }, ["Tuzla", "Marina"]],
+      ["vardiya_hafta_yaz", { kisiler: [{ kisi: "Deniz", gunler: [{ gun: "2026-12-29", metin: "10-18" }] }] }, ["Tuzla", "Marina"]],
+      ["vardiya_hafta_kopyala", { kaynakHafta: FRIDAY, hedefHafta: "2026-12-29" }, ["Tuzla", "Marina"]],
+      ["vardiya_gun_bosalt", { gun: FRIDAY }, ["Tuzla", "Marina"]],
+    ];
+    for (const [name, input, options] of asks) {
+      const q = await ask(name, input, { scope: ALL_BRANCHES });
+      assert.equal(q.field, "sube", name);
+      assert.deepEqual(labels(q), options, name);
+      assert.equal(q.free, undefined, name);
+      // Asistana giden metin eskisi gibi: "Tümü" ve şube adları, kendin seçme
+      assert.match(q.message, /Tümü.*Tuzla, Marina/, name);
+      const card = await open(name, { ...input, sube: "Tuzla" }, { scope: ALL_BRANCHES });
+      assert.equal(card.tool, name);
+      await confirm.cancelOp(me, card.id);
+    }
+    // Şube seçiliyken soru yok (bugünkü davranış)
+    await confirm.cancelOp(me, (await open("zayi_ikram_ekle", { tur: "zayi", urun: "Limonata", miktar: 1 })).id);
+  });
+
+  test("soru: ad iki kayda uyuyor; seçilen metin sonraki çağrıda tek kaydı bulur; ücret, e-posta ve vergi numarası yok", async () => {
+    // Adın bir parçası iki kayıtta
+    await ingredient("Vanilya Şurubu");
+    await ingredient("Vanilya Tozu");
+    const ing = await ask("hammadde_fiyati_degistir", { hammadde: "vanilya", paketFiyati: 120 });
+    assert.deepEqual([ing.field, labels(ing)], ["hammadde", ["Vanilya Şurubu", "Vanilya Tozu"]]);
+    assert.equal((await open("hammadde_fiyati_degistir", { hammadde: ing.options[1].value, paketFiyati: 120 })).subject, "Vanilya Tozu");
+    // Ürün ve boyu
+    await product("Cortado", "M", 110);
+    await product("Cortado", "L", 130);
+    await product("Cortado Buzlu", "M", 120);
+    const prod = await ask("urun_fiyati_degistir", { urun: "corta", yeniFiyat: 140 });
+    assert.deepEqual([prod.field, labels(prod)], ["urun", ["Cortado", "Cortado Buzlu"]]);
+    const size = await ask("urun_fiyati_degistir", { urun: "Cortado", yeniFiyat: 140 });
+    assert.deepEqual([size.field, size.text, labels(size)], ["boy", "Cortado: hangi boy?", ["M boy", "L boy"]]);
+    // Gider kategorisi: uymayan ad ve hiç söylenmemiş
+    await expenseCategory("Çiçek bakımı");
+    await expenseCategory("Çiçek alımı");
+    const cat = await ask("harcama_ekle", { kategori: "çiçek", tutar: 40, tarih: FRIDAY });
+    assert.deepEqual([cat.field, labels(cat).sort()], ["kategori", ["Çiçek alımı", "Çiçek bakımı"]]);
+    const none = await ask("kasadan_cikan_ekle", { tur: "harcama", tutar: 40, belge: "fis", harcamalaraYaz: true });
+    assert.equal(none.field, "kategori");
+    // Liste uzunsa kısaltılır ve yanıt serbest kalır
+    const active = (await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.active, true))).length;
+    assert.equal(labels(none).length, Math.min(active, QUESTION_OPTIONS_MAX));
+    assert.equal(none.free ?? false, active > QUESTION_OPTIONS_MAX);
+    // Malzemenin birimi
+    const unit = await ask("mal_girisi_ekle", { hammadde: "Vanilya Tozu", miktar: 2, birim: "koli" });
+    assert.equal(unit.field, "birim");
+    assert.ok(labels(unit).includes("LT"), labels(unit).join());
+
+    // Aynı adlı iki hatırlatıcı: şubesi ve günüyle ayrılır; maaş tutarı seçenekte yok
+    await db.insert(s.reminders).values([
+      { title: "Maaş Deniz", kind: "maas", amount: 41_237, dueDate: "2027-01-05", anchorDate: "2027-01-05", repeat: "monthly", branchId: "tuzla" },
+      { title: "Maaş Deniz", kind: "maas", amount: 52_348, dueDate: "2027-01-07", anchorDate: "2027-01-07", repeat: "monthly", branchId: "marina" },
+      { title: "Maaş Deniz", kind: "maas", amount: 63_459, dueDate: "2027-01-07", anchorDate: "2027-01-07", repeat: "monthly", branchId: "marina" },
+    ]);
+    const rem = await ask("hatirlatici_odendi", { hatirlatici: "maaş deniz" });
+    assert.deepEqual(labels(rem), ["Maaş Deniz · Tuzla · 05.01.2027", "Maaş Deniz · Marina · 07.01.2027 · 1. kayıt", "Maaş Deniz · Marina · 07.01.2027 · 2. kayıt"]);
+    assert.doesNotMatch(rem.message + JSON.stringify(rem), /41\.?237|52\.?348|63\.?459/);
+    for (const [i, branch] of ["Tuzla", "Marina", "Marina"].entries()) {
+      const card = await open("hatirlatici_odendi", { hatirlatici: rem.options[i].value });
+      assert.equal(card.branch, branch);
+      const { preview } = await opRow(card.id);
+      const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, (preview as { args: { reminderId: number } }).args.reminderId));
+      assert.equal(r.amount, [41_237, 52_348, 63_459][i], "seçilen metin kendi kaydını bulur");
+    }
+
+    // Aynı adlı iki kişi: hesabı ve o haftaki günleriyle; e-posta ve ücret yok
+    const [elif] = await db.insert(s.users).values({ email: "elif.gizli@test.local", name: "Elif", passwordHash: "x", role: "staff", branchId: "tuzla" }).returning({ id: s.users.id });
+    await shift("n:elif", "Elif", "2026-12-22");
+    await db.insert(s.staff).values({ branchId: "tuzla", name: "Elif", kind: "part_time", dailyWage: 1_737, personRef: "n:elif", startMonth: "2026-01" });
+    const write = (kisi: string) => ({ kisi, gunler: [{ gun: "2026-12-24", metin: "10-18" }] });
+    const who = await ask("vardiya_hucre_yaz", write("elif"));
+    assert.equal(who.field, "kisi");
+    assert.deepEqual(labels(who).sort(), ["Elif · hesabı var, o hafta boş", "Elif · hesabı yok, o hafta Sal yazılı"]);
+    assert.doesNotMatch(who.message + JSON.stringify(who), /@|1\.?737/);
+    for (const [text, ref] of [["Elif · hesabı var, o hafta boş", `u:${elif.id}`], ["Elif · hesabı yok, o hafta Sal yazılı", "n:elif"]]) {
+      const card = await open("vardiya_hafta_yaz", { kisiler: [write(text)] });
+      assert.equal(((await opRow(card.id)).preview as { args: { rows: { ref: string }[] } }).args.rows[0].ref, ref);
+    }
+
+    // Tedarikçi, fatura ve tedarikçi kartı
+    const invoice = (supplier: string, invoiceNo: string, payable: number) => db.insert(s.invoices).values({ date: "2026-12-05", supplier, invoiceNo, category: GOODS_CATEGORIES[0], amount: payable, payable, unpaid: true });
+    await invoice("Kahve Dünyası", "KD1", 1200);
+    await invoice("Kahve Dünyası", "KD2", 800);
+    await invoice("Kahve Evi", "KE1", 500);
+    const sup = await ask("fatura_odendi", { tedarikci: "kahve", durum: "odendi" });
+    assert.deepEqual([sup.field, labels(sup).sort()], ["tedarikci", ["Kahve Dünyası", "Kahve Evi"]]);
+    const inv = await ask("fatura_odendi", { tedarikci: "Kahve Dünyası", durum: "odendi" });
+    assert.equal(inv.field, "fatura");
+    assert.ok(labels(inv).every((l) => /^05\.12\.2026 · KD[12] · [\d.]+,00 ₺$/.test(l.replace(/\s/g, " "))), labels(inv).join());
+    // Sekizden çok fatura: en eski sekizi eskiden yeniye düğme, yanıt serbest; kalanı numarasıyla bulunur
+    for (const i of [1, 6, 11, 4, 9, 2, 7, 12, 3, 10, 5, 8]) {
+      await db.insert(s.invoices).values({ date: `2026-12-${String(i).padStart(2, "0")}`, supplier: "Süt Çiftliği", invoiceNo: `SC${i}`, category: GOODS_CATEGORIES[0], amount: 100 + i, payable: 100 + i, unpaid: true });
+    }
+    const many = await ask("fatura_odendi", { tedarikci: "Süt Çiftliği", durum: "odendi" });
+    assert.deepEqual([many.free, labels(many).map((l) => l.slice(0, 2))], [true, ["01", "02", "03", "04", "05", "06", "07", "08"]]);
+    assert.equal((await open("fatura_odendi", { tedarikci: "Süt Çiftliği", faturaNo: "SC12", durum: "odendi" })).tool, "fatura_odendi");
+    // Ayırt edilemeyen iki fatura soru döngüsüne girmez: ekran gösterilir
+    await invoice("İkiz Gıda", "IKZ", 300);
+    await invoice("İkiz Gıda", "IKZ", 300);
+    await assert.rejects(open("fatura_odendi", { tedarikci: "İkiz Gıda", durum: "odendi" }), (e: unknown) => e instanceof ToolInputError && !(e instanceof QuestionError) && /\/panel\/faturalar/.test(e.message));
+    await db.insert(s.suppliers).values([
+      { name: "Sütaş Tuzla", key: "sutas-tuzla", taxNumber: "1234567890" },
+      { name: "Sütaş Marina", key: "sutas-marina", taxNumber: "9876543210" },
+    ]);
+    const card = await ask("tedarikci_odemesi_ekle", { tedarikci: "sütaş", tutar: 10, tarih: FRIDAY, odemeSekli: "havale", dagitim: "hesapta_beklesin" });
+    assert.deepEqual([card.field, labels(card)], ["tedarikci", ["Sütaş Tuzla", "Sütaş Marina"]]);
+    assert.doesNotMatch(card.message + JSON.stringify(card), /1234567890|9876543210/);
+    // Paraşüt ürünü: aynı ad iki tedarikçide
+    for (const [i, supplier] of ["Toptan A", "Toptan B"].entries()) {
+      const [row] = await db.insert(s.invoices).values({ date: "2026-12-01", supplier, category: GOODS_CATEGORIES[0], amount: 50, payable: 50, unpaid: false }).returning();
+      await db.insert(s.parasutBillLines).values({ invoiceId: row.id, externalId: `soru-${i}`, productKey: `toptan-${i}|bardak`, productName: "BARDAK 8 OZ", quantity: 1, unit: "Adet", unitPrice: 50, netTotal: 50 });
+    }
+    const bill = await ask("parasut_urun_bagla", { urun: "bardak 8 oz", hammadde: "Vanilya Tozu", carpan: 1, fiyatGuncellensin: false });
+    assert.deepEqual(labels(bill), ["BARDAK 8 OZ · Toptan A", "BARDAK 8 OZ · Toptan B"]);
+    const linked = await open("parasut_urun_bagla", { urun: bill.options[1].value, hammadde: "Vanilya Tozu", carpan: 1, fiyatGuncellensin: false });
+    assert.equal(((await opRow(linked.id)).preview as { args: { productKey: string } }).args.productKey, "toptan-1|bardak");
+    // Aynı adlı iki site kalemi
+    const items = [siteItem("ikiz-1", "Frappe", true), siteItem("ikiz-2", "Frappe", true)];
+    await product("Frappe", "M", 150, { siteMenuId: "ikiz-1", siteMenuSlot: "M" });
+    await product("Frappe", "L", 170, { siteMenuId: "ikiz-2", siteMenuSlot: "L" });
+    await snapshot(items);
+    const menu = await ask("urun_tukendi_yap", { urun: "Frappe" });
+    assert.deepEqual([menu.field, labels(menu).sort()], ["urun", ["Frappe · L boy", "Frappe · M boy"]]);
+    const picked = await open("urun_tukendi_yap", { urun: "Frappe · L boy" });
+    assert.equal(((await opRow(picked.id)).preview as { args: { siteMenuId: string } }).args.siteMenuId, "ikiz-2");
+  });
+
+  test("soru: hafta sınırında yalın gün adı (bugün cuma) hangi hafta diye sorulur; haftası söylenen ve açık tarih sorulmaz", async () => {
+    const write = (gun: string) => ({ kisi: "Deniz", gunler: [{ gun, metin: "12-20" }] });
+    for (const gun of [FRIDAY, NEXT_FRIDAY]) {
+      const q = await ask("vardiya_hucre_yaz", write(gun), { turns: said("Deniz cuma 12-20 çalışsın") });
+      assert.deepEqual([q.field, labels(q)], ["gun", ["Bugün Cuma (18 Aralık 2026)", "Gelecek hafta Cuma (25 Aralık 2026)"]], gun);
+      assert.match(q.message, /tarihi kendin seçme/);
+    }
+    // Bu hafta geçmiş gün de belirsiz (düzeltme ya da gelecek hafta); gelmemiş gün değil
+    const past = await ask("vardiya_gun_bosalt", { gun: "2026-12-14" }, { turns: said("pazartesiyi boşalt") });
+    assert.deepEqual(labels(past), ["Bu hafta Pazartesi (14 Aralık 2026)", "Gelecek hafta Pazartesi (21 Aralık 2026)"]);
+    const two = await ask("vardiya_hafta_yaz", { kisiler: [{ kisi: "Deniz", gunler: [{ gun: "2026-12-21", metin: "10-18" }, { gun: "2026-12-23", metin: "10-18" }] }] }, { turns: said("Deniz pazartesi ve çarşamba 10-18") });
+    assert.deepEqual([two.text, labels(two)], ["Hangi hafta?", ["Bu hafta (14–20 Aralık 2026)", "Gelecek hafta (21–27 Aralık 2026)"]]);
+    for (const turns of [
+      said("Deniz bu cuma 12-20"),
+      said("Deniz haftaya cuma 12-20"),
+      said("Deniz 25 Aralık cuma 12-20"),
+      said("Deniz cumartesi 12-20"),
+      // Yanıt: düğmenin metni; ya da soru sorulduktan sonra serbest yanıt
+      said("Deniz cuma 12-20", "Hangi cuma?", "Gelecek hafta Cuma (25 Aralık 2026)"),
+      said("Deniz cuma 12-20", `Hangi cuma?\n\n${questionLine({ field: "gun", text: "“Cuma” hangi gün?", options: [{ label: "x", value: "Bugün Cuma (18 Aralık 2026)" }, { label: "y", value: "Gelecek hafta Cuma (25 Aralık 2026)" }] })}`, "ikincisi"),
+      // Kullanıcının sözü verilmedi (sesli kanal): bugünkü davranış
+      undefined,
+    ]) {
+      const card = await open("vardiya_hucre_yaz", write(turns?.[0].text.includes("cumartesi") ? "2026-12-19" : NEXT_FRIDAY), { turns });
+      await confirm.cancelOp(me, card.id);
+    }
+    // Olağan konuşmalar (kuralların tablosu: asistan-netlestirme.test.ts): gün ya da hafta söylenmişse kart
+    for (const [gun, ...texts] of [
+      [FRIDAY, "Cuma kaçta kapanıyoruz?", "22.00'de.", "Deniz'i bugün 12-20 yaz"],
+      ["2026-12-21", "Önümüzdeki pazartesi, salı ve çarşamba Deniz 12-20"],
+      ["2026-12-21", "Gelecek haftanın vardiyasını yazacağız", "Kim, hangi gün?", "Deniz pazartesi ve salı 12-20"],
+      [FRIDAY, "Deniz cuma 12-20", `Hangi cuma?\n\n${questionLine(past)}`, "ilk cuma"],
+      [FRIDAY, "Deniz cuma 12-20", "Hangi cuma, bugün mü gelecek hafta mı?", "cuma"],
+    ]) {
+      await confirm.cancelOp(me, (await open("vardiya_hucre_yaz", write(gun), { turns: said(...texts) })).id);
+    }
+    // Hatırlatıcıda geçmiş gün yazılmaz: yalnız bugünün adı belirsiz
+    const rem = (ilkTarih: string) => ({ baslik: "Tabela bakımı", tur: "odeme", ilkTarih, tekrar: "none" });
+    const r = await ask("hatirlatici_ekle", rem(FRIDAY), { turns: said("cuma için tabela bakımı hatırlatıcısı ekle") });
+    assert.deepEqual(labels(r), ["Bugün Cuma (18 Aralık 2026)", "Gelecek hafta Cuma (25 Aralık 2026)"]);
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", rem("2026-12-21"), { turns: said("pazartesi için tabela bakımı hatırlatıcısı ekle") })).id);
+    // Yinelenen hatırlatıcıda gün adı tek bir günün değil: sorulmaz
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rem(FRIDAY), tekrar: "weekly" }, { turns: said("cuma için tabela bakımı hatırlatıcısı ekle") })).id);
+    // "Tümü"de önce gün sorulur; şube yanıtından sonra gün yeniden sorulmaz
+    const both = await ask("vardiya_hucre_yaz", write(FRIDAY), { scope: ALL_BRANCHES, turns: said("Deniz cuma 12-20") });
+    assert.equal(both.field, "gun");
+    const then = await ask("vardiya_hucre_yaz", write(NEXT_FRIDAY), { scope: ALL_BRANCHES, turns: said("Deniz cuma 12-20", `Hangi cuma?\n\n${questionLine(both)}`, both.options[1].value) });
+    assert.equal(then.field, "sube");
+    const last = [...said("Deniz cuma 12-20", `Hangi cuma?\n\n${questionLine(both)}`, both.options[1].value, "Hangi şube?", "Tuzla")];
+    assert.equal((await open("vardiya_hucre_yaz", { ...write(NEXT_FRIDAY), sube: "Tuzla" }, { scope: ALL_BRANCHES, turns: last })).branch, "Tuzla");
+  });
+
+  test("soru: aylık ödemenin hatırlatıcısında 'şu aydan itibaren her ay mı, yalnız bu ay mı'; kullanıcı söylediyse sorulmaz", async () => {
+    const rent = (tekrar: string) => ({ baslik: "Depo kirası", tur: "kira", tutar: 12_000, ilkTarih: "2027-01-05", tekrar });
+    for (const tekrar of ["none", "monthly"]) {
+      const q = await ask("hatirlatici_ekle", rent(tekrar), { turns: said("5 Ocak'ta depo kirası 12.000 hatırlat") });
+      assert.deepEqual([q.field, labels(q)], ["tekrar", ["Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027"]], tekrar);
+      assert.match(q.message, /kendin seçme/);
+    }
+    for (const [tekrar, ...texts] of [
+      ["monthly", "Her ayın 5'inde depo kirası 12.000 hatırlat"],
+      ["none", "Tek seferlik depo kirası hatırlatıcısı, 5 Ocak 12.000"],
+      ["monthly", "5 Ocak'ta depo kirası 12.000 hatırlat", "Her ay mı?", "Ocak 2027 ve sonraki her ay"],
+      ["none", "5 Ocak'ta depo kirası 12.000 hatırlat", "Her ay mı?", "Yalnız Ocak 2027"],
+      // Yıllık tekrar araca açıkça verilmiş: aylık soru anlamsız
+      ["yearly", "5 Ocak'ta depo kirası 12.000 hatırlat"],
+    ]) {
+      const card = await open("hatirlatici_ekle", rent(tekrar), { turns: said(...texts) });
+      await confirm.cancelOp(me, card.id);
+    }
+    // Adından aylık olan ödeme de sorulur; aynı sözcükle başlayan başka iş ve tek seferlik görüşme sorulmaz
+    for (const [tur, baslik] of [["odeme", "SGK primi"], ["odeme", "Site aidatı"], ["fatura", "Yazılım aboneliği"]]) {
+      const q = await ask("hatirlatici_ekle", { ...rent("none"), tur, baslik }, { turns: said(`5 Ocak'ta ${baslik} 12.000 hatırlat`) });
+      assert.equal(q.field, "tekrar", baslik);
+    }
+    for (const [tur, baslik] of [["diger", "Kiracıyla görüşme"], ["diger", "Kiralık makine teslimi"]]) {
+      await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rent("none"), tur, baslik }, { turns: said(`5 Ocak'ta ${baslik} hatırlat`) })).id);
+    }
+    // Dönem ya da tekrar başka konuda da geçse, ödeme tek seferlik bir sözle de anlatılsa kart tekrarı gösterir; düzeltmelerde de
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", rent("none"), { turns: said("Bu ay ciro ne kadar?", "310.000 ₺.", "5 Ocak'ta depo kirası 12.000 hatırlat") })).id);
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rent("none"), baslik: "Depo kira depozitosu" }, { turns: said("Depo kira depozitosunu 5 Ocak'ta hatırlat") })).id);
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", rent("monthly"), { turns: said("Her ayın 5'inde depo kirası 12.000 hatırlat", "Hangi şube?", "Tuzla", "Kart hazır.", "tutarı 13.000 yap", "Kart hazır.", "3 gün önce hatırlatsın") })).id);
+    // Aylık olmayan iş sorulmaz (bugünkü davranış)
+    await confirm.cancelOp(me, (await open("hatirlatici_ekle", { ...rent("none"), baslik: "Tabela taksiti", tur: "odeme" }, { turns: said("5 Ocak'ta tabela taksiti hatırlat") })).id);
+  });
+
+  // ------------------------------------------------ Doğrulama
+
+  interface Case {
+    setup?: () => Promise<unknown>;
+    /** 0: tutan, 1: tutmayan, 2: okunamayan (her biri ayrı kayıt) */
+    input: (i: number) => Record<string, unknown>;
+    /** Yazımla okuma arasında kaydı değiştirir (başka biri, tetikleyici, eşitleme) */
+    tamper: () => Promise<unknown>;
+    diff: RegExp;
+    /** Kartın Geri al'ı var mı (yazımdan sonraki okuma düştüğünde de kalır) */
+    undo: boolean;
+    /** Yazımdan sonra okunamayınca Geri al da kalmaz: kimlik o okumadan gelir */
+    undoNeedsRead?: boolean;
+  }
+  const people = ["Vera", "Yiğit", "Zuhal"];
+  const refs = ["n:vera", "n:yiğit", "n:zuhal"];
+  const name3 = (base: string) => [0, 1, 2].map((i) => `${base} ${["bir", "iki", "üç"][i]}`);
+  const tamperShift = (ref: string, date: string) => db.update(s.shifts).set({ startMin: 660 }).where(and(eq(s.shifts.personRef, ref), eq(s.shifts.date, date)));
+  const flipSite = async (id: string, isActive: boolean) => {
+    const [row] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "menu_site_items"));
+    const value = row.value as { items: SiteMenuItem[] };
+    await snapshot(value.items.map((x) => (x.id === id ? { ...x, isActive } : x)));
+    await db.update(s.products).set({ showOnMenu: isActive }).where(eq(s.products.siteMenuId, id));
+  };
+  const siteSetup = (prefix: string, names: string[], isActive: boolean) => async () => {
+    site.clear();
+    for (const [i, n] of names.entries()) {
+      site.set(`${prefix}-${i}`, siteItem(`${prefix}-${i}`, n, isActive));
+      await product(n, "M", 180, { siteMenuId: `${prefix}-${i}`, siteMenuSlot: "M", showOnMenu: isActive });
+    }
+    await snapshot([...site.values()]);
+  };
+
+  const CASES: Record<OpName, Case> = {
+    urun_tukendi_yap: {
+      setup: siteSetup("dogrula-t", name3("Buzlu çay"), true),
+      input: (i) => ({ urun: name3("Buzlu çay")[i] }),
+      tamper: () => flipSite("dogrula-t-1", true),
+      diff: /^Durum: okunan Satışta, beklenen Tükendi$/,
+      undo: true,
+    },
+    urun_satisa_ac: {
+      setup: siteSetup("dogrula-s", name3("Buzlu kahve"), false),
+      input: (i) => ({ urun: name3("Buzlu kahve")[i] }),
+      tamper: () => flipSite("dogrula-s-1", false),
+      diff: /^Durum: okunan Tükendi, beklenen Satışta$/,
+      undo: true,
+    },
+    parasut_urun_bagla: {
+      setup: async () => {
+        await ingredient("Şeker Küp");
+        const [inv] = await db.insert(s.invoices).values({ date: "2026-12-01", supplier: "Şekerci", category: GOODS_CATEGORIES[0], amount: 50, payable: 50, unpaid: false }).returning();
+        for (const [i, n] of name3("KÜP ŞEKER").entries()) await db.insert(s.parasutBillLines).values({ invoiceId: inv.id, externalId: `dogrula-${i}`, productKey: `sekerci|kup-${i}`, productName: n, quantity: 1, unit: "Adet", unitPrice: 50, netTotal: 50 });
+      },
+      input: (i) => ({ urun: name3("KÜP ŞEKER")[i], hammadde: "Şeker Küp", carpan: 750, fiyatGuncellensin: false }),
+      tamper: () => db.update(s.parasutProductLinks).set({ factor: 1 }).where(eq(s.parasutProductLinks.productKey, "sekerci|kup-1")),
+      diff: /^Çarpan: okunan 1, beklenen 750$/,
+      // Yeni bağlantının kartla geri alması yok (silme)
+      undo: false,
+    },
+    hatirlatici_ekle: {
+      input: (i) => ({ baslik: name3("Yangın tüpü")[i], tur: "odeme", tutar: 250, ilkTarih: "2027-02-10", tekrar: "none" }),
+      tamper: () => db.update(s.reminders).set({ amount: 25 }).where(eq(s.reminders.title, name3("Yangın tüpü")[1])),
+      diff: /^Tutar: okunan 25,00\s₺, beklenen 250,00\s₺$/,
+      undo: true,
+      undoNeedsRead: true,
+    },
+    hatirlatici_odendi: {
+      setup: () => db.insert(s.reminders).values(name3("İnternet").map((title) => ({ title, kind: "fatura" as const, amount: 900, dueDate: "2026-12-20", anchorDate: "2026-12-20", repeat: "monthly" as const }))),
+      input: (i) => ({ hatirlatici: name3("İnternet")[i] }),
+      tamper: () => db.update(s.reminders).set({ dueDate: "2026-12-20" }).where(eq(s.reminders.title, name3("İnternet")[1])),
+      diff: /^Sıradaki dönem: okunan 20\.12\.2026, beklenen 20\.01\.2027$/,
+      undo: true,
+    },
+    fatura_odendi: {
+      setup: () => db.insert(s.invoices).values(name3("Peçeteci").map((supplier) => ({ date: "2026-12-02", supplier, invoiceNo: "PC1", category: GOODS_CATEGORIES[0], amount: 600, payable: 600, unpaid: true }))),
+      input: (i) => ({ tedarikci: name3("Peçeteci")[i], durum: "odendi", odemeSekli: "havale" }),
+      tamper: () => db.update(s.invoices).set({ unpaid: true, paidAt: null, paidVia: null }).where(eq(s.invoices.supplier, name3("Peçeteci")[1])),
+      diff: /^Fatura hâlâ ödenmemiş görünüyor$/,
+      undo: true,
+    },
+    tedarikci_odemesi_ekle: {
+      setup: () => db.insert(s.suppliers).values(name3("Bardakçı").map((name, i) => ({ name, key: `bardakci-${i}` }))),
+      input: (i) => ({ tedarikci: name3("Bardakçı")[i], tutar: 300, tarih: FRIDAY, odemeSekli: "havale", dagitim: "hesapta_beklesin", aciklama: "Dekont" }),
+      tamper: () => db.update(s.supplierEntries).set({ amount: 30 }).where(eq(s.supplierEntries.amount, 300)),
+      diff: /^Tutar: okunan 30,00\s₺, beklenen 300,00\s₺$/,
+      undo: false,
+    },
+    hammadde_fiyati_degistir: {
+      setup: async () => {
+        for (const n of name3("Badem")) await ingredient(n, { packagePrice: 40 });
+      },
+      input: (i) => ({ hammadde: name3("Badem")[i], paketFiyati: 48 }),
+      tamper: () => db.update(s.ingredients).set({ packagePrice: 4.8 }).where(eq(s.ingredients.name, name3("Badem")[1])),
+      diff: /^Paket fiyatı: okunan 4,80\s₺, beklenen 48,00\s₺$/,
+      undo: true,
+    },
+    urun_fiyati_degistir: {
+      setup: async () => {
+        for (const n of name3("Salep")) await product(n, "Tek", 110);
+      },
+      input: (i) => ({ urun: name3("Salep")[i], yeniFiyat: 125 }),
+      tamper: () => db.update(s.products).set({ price: 110 }).where(eq(s.products.name, name3("Salep")[1])),
+      diff: /^Satış fiyatı: okunan 110,00\s₺, beklenen 125,00\s₺$/,
+      undo: true,
+    },
+    kasadan_cikan_ekle: {
+      setup: () => expenseCategory("Market"),
+      input: (i) => ({ tur: "harcama", tutar: 71 + i, yer: "Migros", aciklama: "buz", belge: "fis", kategori: "Market", harcamalaraYaz: true }),
+      tamper: () => db.delete(s.expenseEntries).where(eq(s.expenseEntries.amount, 72)),
+      diff: /^Aylık harcamalar'daki gider kaydı bulunamadı$/,
+      undo: false,
+    },
+    harcama_ekle: {
+      setup: () => expenseCategory("Market"),
+      input: (i) => ({ kategori: "Market", tutar: 81 + i, tarih: FRIDAY, odemeSekli: "kart", sube: "Marina", aciklama: "kâğıt" }),
+      tamper: () => db.update(s.expenseEntries).set({ branchId: "tuzla" }).where(eq(s.expenseEntries.amount, 82)),
+      diff: /^Şube karttakinden farklı$/,
+      undo: false,
+    },
+    zayi_ikram_ekle: {
+      setup: () => product("Brownie", "Tek", 150),
+      input: (i) => ({ tur: "zayi", urun: "Brownie", miktar: 2 + i, neden: "Döküldü / kırıldı" }),
+      tamper: () => db.update(s.wasteEntries).set({ qty: 30 }).where(eq(s.wasteEntries.qty, 3)),
+      diff: /^Miktar: okunan 30 adet, beklenen 3 adet$/,
+      undo: false,
+    },
+    mal_girisi_ekle: {
+      setup: () => ingredient("Yulaf Sütü"),
+      input: (i) => ({ hammadde: "Yulaf Sütü", miktar: 4 + i, birim: "LT", tedarikci: "Toptancı" }),
+      tamper: () => db.update(s.stockEntries).set({ branchId: "marina" }).where(eq(s.stockEntries.enteredQty, 5)),
+      diff: /^Şube karttakinden farklı$/,
+      undo: false,
+    },
+    vardiya_hucre_yaz: {
+      setup: async () => {
+        for (const [i, n] of people.entries()) await shift(refs[i], n, "2027-01-04");
+      },
+      input: (i) => ({ kisi: people[i], gunler: [{ gun: "2027-01-06", metin: "10-18" }] }),
+      tamper: () => tamperShift(refs[1], "2027-01-06"),
+      diff: /^6 Ocak Çarşamba: okunan 11:00–18:00, beklenen 10:00–18:00$/,
+      undo: true,
+    },
+    vardiya_hafta_yaz: {
+      input: (i) => ({ kisiler: [{ kisi: people[i], gunler: [{ gun: "2027-01-08", metin: "12-20" }, { gun: "2027-01-04", metin: "" }] }] }),
+      tamper: () => tamperShift(refs[1], "2027-01-08"),
+      diff: /^Yiğit, 8 Ocak Cuma: okunan 11:00–20:00, beklenen 12:00–20:00$/,
+      undo: true,
+    },
+    vardiya_hafta_kopyala: {
+      input: (i) => ({ kaynakHafta: "2027-01-04", hedefHafta: addDays("2027-01-11", 7 * i) }),
+      tamper: () => tamperShift(refs[1], "2027-01-18"),
+      diff: /^Yiğit, 18 Ocak Pazartesi: okunan 11:00–18:00, beklenen 09:00–18:00$/,
+      undo: true,
+    },
+    vardiya_gun_bosalt: {
+      setup: async () => {
+        for (const i of [0, 1, 2]) await shift(refs[0], people[0], addDays("2027-02-02", i));
+      },
+      input: (i) => ({ gun: addDays("2027-02-02", i) }),
+      tamper: () => shift(refs[0], people[0], "2027-02-03"),
+      diff: /^Vera, 3 Şubat Çarşamba: okunan 09:00–18:00, beklenen boş$/,
+      undo: true,
+    },
+  };
+
+  for (const name of OP_NAMES) {
+    test(`doğrulama: ${name} tutar, tutmaz, okunamaz`, async () => {
+      const c = CASES[name];
+      await c.setup?.();
+      const run = async (i: number, hook: typeof afterApply) => {
+        const card = await open(name, c.input(i));
+        afterApply = hook;
+        try {
+          return { card, out: await confirm.confirmOp(me, card.id) };
+        } finally {
+          afterApply = null;
+          readsOff = false;
+        }
+      };
+      const stored = async (id: string) => {
+        const row = await opRow(id);
+        return { status: row.status, doneAt: row.doneAt, undo: row.undo, ...(row.result as { message: string; verify: OpVerify }) };
+      };
+
+      // Tutan: kart, ileti ve durum bugünküyle aynı (yanıtta ek alan yok); sonuç plana yazılır
+      const good = await run(0, null);
+      assert.equal(good.out.status, "done", good.out.message);
+      const goodRow = await stored(good.card.id);
+      assert.deepEqual(goodRow.verify, { state: "match" }, JSON.stringify(goodRow.verify));
+      assert.deepEqual(Object.keys(good.out).sort(), ["message", "status", "undoUntil"]);
+      assert.equal(good.out.message, goodRow.message);
+      assert.doesNotMatch(good.out.message, /uyuşmuyor|doğrulan/);
+      assert.equal(good.out.undoUntil !== null, c.undo, "Geri al");
+      const readGood = await confirm.readOp(me, good.card.id);
+      assert.deepEqual([readGood.message, readGood.current?.status, readGood.current && "verify" in readGood.current], [goodRow.message, "done", false]);
+
+      // Tutmayan: iş yapıldı, kart farkı söyler, Geri al (varsa) yerinde
+      const bad = await run(1, async () => void (await c.tamper()));
+      assert.equal(bad.out.status, "done", bad.out.message);
+      assert.equal(bad.out.verify, "mismatch", bad.out.message);
+      const badRow = await stored(bad.card.id);
+      assert.equal(badRow.status, "done");
+      assert.ok(badRow.verify.state === "mismatch", JSON.stringify(badRow.verify));
+      assert.equal(badRow.verify.diffs.length, 1, JSON.stringify(badRow.verify.diffs));
+      assert.match(badRow.verify.diffs[0], c.diff);
+      assert.match(bad.out.message, /^Yapıldı ama beklenenle uyuşmuyor: /);
+      assert.ok(bad.out.message.includes(badRow.verify.diffs[0]), bad.out.message);
+      assert.equal(/Geri al'a basın/.test(bad.out.message), c.undo);
+      assert.equal(bad.out.undoUntil !== null, c.undo, "Geri al");
+      // Sekmeden dönen ya da ikinci kez dokunulan kart da aynı sonucu gösterir
+      const readBad = await confirm.readOp(me, bad.card.id);
+      assert.deepEqual([readBad.message, readBad.current?.verify], [bad.out.message, "mismatch"]);
+      const twice = await confirm.confirmOp(me, bad.card.id);
+      assert.equal(twice.current?.verify, "mismatch");
+      // İlk yanıt ulaşmadıysa fark ikinci dokunuşta da okunur; süresi geçince olmayan Geri al'a yönlendirmez
+      for (const again of [twice, await confirm.cancelOp(me, bad.card.id)]) {
+        assert.match(again.message, /^Bu kart zaten yapıldı/);
+        assert.ok(again.message.includes(badRow.verify.diffs[0]), again.message);
+        assert.equal(/Geri al'a basın/.test(again.message), c.undo);
+      }
+      const late = new Date(Date.now() + 2 * 3_600_000);
+      for (const later of [await confirm.readOp(me, bad.card.id, late), await confirm.confirmOp(me, bad.card.id, late)]) {
+        assert.ok(later.message.includes(badRow.verify.diffs[0]), later.message);
+        assert.doesNotMatch(later.message, /Geri al'a basın/);
+        assert.equal(/Geri alma süresi geçti/.test(later.message), c.undo);
+      }
+      // Kart "Geri al'a basın" dediğinde Geri al çalışır (okunan değerden eski hâle)
+      if (c.undo) {
+        const undone = await confirm.undoOp(me, bad.card.id);
+        assert.equal(undone.status, "undone", undone.message);
+      }
+
+      // Okunamayan: yazım "düştü" sayılmaz, kart doğrulanamadığını söyler
+      const blind = await run(2, () => void (readsOff = "fail"));
+      assert.equal(blind.out.status, "done", blind.out.message);
+      assert.equal(blind.out.verify, "unread", blind.out.message);
+      const blindRow = await stored(blind.card.id);
+      assert.deepEqual([blindRow.status, blindRow.verify], ["done", { state: "unread" }]);
+      assert.ok(blindRow.doneAt, "yapıldı yazıldı");
+      assert.equal(blind.out.message, verifiedMessage(blindRow.message, { state: "unread" }, c.undo));
+      assert.match(blind.out.message, /doğrulanamadı/);
+      assert.equal(blind.out.undoUntil !== null, c.undo, "Geri al");
+    });
+  }
+
+  test("doğrulama: tutmayan kartın Geri al'ı eski değeri yazar; kart çıktıktan sonra değişen değerin üstüne yazmaz", async () => {
+    // Kaydın kendisi yanlış yazılmış (tetikleyici): Geri al kartın gördüğü haftaya döner
+    await shift("n:özge", "Özge", "2027-03-01");
+    await db.execute(sql`create function test_kaydir() returns trigger language plpgsql as $$ begin new.start_min := new.start_min + 30; return new; end $$`);
+    await db.execute(sql`create trigger test_kaydir before insert on shifts for each row when (new.person_ref = 'n:özge') execute function test_kaydir()`);
+    const card = await open("vardiya_hucre_yaz", { kisi: "Özge", gunler: [{ gun: "2027-03-03", metin: "10-18" }] });
+    const out = await confirm.confirmOp(me, card.id);
+    assert.equal(out.verify, "mismatch", out.message);
+    assert.match(out.message, /3 Mart Çarşamba: okunan 10:30–18:00, beklenen 10:00–18:00/);
+    const undo = await confirm.undoOp(me, card.id);
+    assert.equal(undo.status, "undone", undo.message);
+    assert.deepEqual((await db.select().from(s.shifts).where(eq(s.shifts.personRef, "n:özge"))).map((r) => r.date), ["2027-03-01"]);
+    // Geri alınan planın doğrulaması kayıtta kalır ama kart artık "geri alındı"dır
+    const undone = await confirm.readOp(me, card.id);
+    assert.deepEqual([undone.current?.status, undone.current?.verify], ["undone", undefined]);
+    await db.execute(sql`drop trigger test_kaydir on shifts`);
+
+    // Kartın söylediği değerden (okunan 52) eski değere dönülür; kart çıktıktan sonra başkasının yazdığı ezilmez
+    const ing = await ingredient("Fıstık Ezmesi", { packagePrice: 40 });
+    const price = await open("hammadde_fiyati_degistir", { hammadde: "Fıstık Ezmesi", paketFiyati: 48 });
+    afterApply = async () => void (await db.update(s.ingredients).set({ packagePrice: 52 }).where(eq(s.ingredients.id, ing.id)));
+    const changed = await confirm.confirmOp(me, price.id);
+    assert.equal(changed.verify, "mismatch");
+    assert.match(changed.message, /okunan 52,00\s₺, beklenen 48,00\s₺\. Geri al'a basın/);
+    const now = async () => (await db.select().from(s.ingredients).where(eq(s.ingredients.id, ing.id)))[0].packagePrice;
+    assert.equal((await confirm.undoOp(me, price.id)).status, "undone");
+    assert.equal(await now(), 40);
+    const again = await open("hammadde_fiyati_degistir", { hammadde: "Fıstık Ezmesi", paketFiyati: 48 });
+    assert.equal((await confirm.confirmOp(me, again.id)).verify, "mismatch");
+    afterApply = null;
+    await db.update(s.ingredients).set({ packagePrice: 55 }).where(eq(s.ingredients.id, ing.id));
+    const refused = await confirm.undoOp(me, again.id);
+    assert.equal(refused.status, "done");
+    assert.match(refused.message, /Geri alınamadı: Fiyat bu arada yeniden değişmiş/);
+    assert.equal(await now(), 55);
+  });
+
+  test("doğrulama: dünkü fişle kasadan çıkan; gider fişin gününe yazılır ve tutar", async () => {
+    const photos = await import("../src/server/storage/photos");
+    const drivers = await import("../src/server/storage/drivers");
+    const { slipPng } = await import("./helpers/fis-gorsel");
+    photos.__setPhotoDriverForTests(drivers.memoryDriver());
+    try {
+      const market = await expenseCategory("Market");
+      // Fişin günü → giderin günü (kasanın gününden en çok 3 gün önce; daha eskisi ve tarihsiz fiş kasanın gününe)
+      for (const [i, [date, expected]] of ([[FRIDAY, FRIDAY], ["2026-12-17", "2026-12-17"], ["2026-12-15", "2026-12-15"], ["2026-12-14", FRIDAY], [null, FRIDAY]] as const).entries()) {
+        const tutar = 301 + i;
+        const { id } = await photos.savePhoto({ kind: "fis", bytes: slipPng(["MIGROS", "SUT", "BUZ", `TOPLAM ${tutar}`]), contentType: "image/png", userId: me.id });
+        const amount = (value: number | null) => ({ text: value === null ? null : String(value), value, confidence: "high" as const });
+        const raw = { documentType: "purchase_receipt", readable: true, store: "MİGROS", storeTaxNo: null, date, time: null, receiptNo: null, total: amount(tutar), vatTotal: amount(null), vatLines: [], paymentMethod: "cash", items: [], itemSummary: "buz", categoryId: market.id, issues: [] };
+        await db.insert(s.aiCalls).values({ feature: "fis", model: "haiku", status: "ok", userId: me.id, photoId: id, result: raw });
+        const card = await open("kasadan_cikan_ekle", { tur: "harcama", tutar, yer: "Migros", belge: "fis", kategori: "Market", harcamalaraYaz: true, fisFotografi: id });
+        const out = await confirm.confirmOp(me, card.id);
+        assert.deepEqual([out.status, out.verify], ["done", undefined], `${date}: ${out.message}`);
+        const [row] = await db.select().from(s.cashOuts).where(eq(s.cashOuts.photoId, id));
+        const [gider] = await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.cashOutId, row.id));
+        assert.deepEqual([row.date, gider.date], [FRIDAY, expected], String(date));
+      }
+    } finally {
+      photos.__setPhotoDriverForTests(undefined);
+    }
+  });
+
+  test("doğrulama: sürerken okunan kart 'kontrol ediliyor' der, yarıda kesilirse 'doğrulanamadı' kalır; sonuç üstüne yazılır", async () => {
+    await ingredient("Kaju", { packagePrice: 40 });
+    const card = await open("hammadde_fiyati_degistir", { hammadde: "Kaju", paketFiyati: 48 });
+    const other = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    const state = async () => (await other`select status, result from assistant_ops where id = ${card.id}`)[0] as { status: string; result: { verify?: OpVerify } | null };
+    afterApply = () => void (readsOff = "hang");
+    try {
+      const running = confirm.confirmOp(me, card.id);
+      for (let i = 0; i < 200 && (await state()).status !== "done"; i++) await new Promise((r) => setTimeout(r, 25));
+      afterApply = null;
+      readsOff = false;
+      assert.deepEqual((await state()).result?.verify, { state: "unread", running: true });
+      // Sekme yenilendi ya da yeniden dokunuldu: düz "Yapıldı" denmez
+      const read = await confirm.readOp(me, card.id);
+      assert.deepEqual([read.current?.status, read.current?.verify], ["done", "checking"]);
+      assert.match(read.message, /Yazılan yeniden okunuyor/);
+      assert.notEqual(read.current?.undoUntil, null, "Geri al yerinde");
+      const twice = await confirm.confirmOp(me, card.id);
+      assert.deepEqual([twice.status, twice.current?.verify], ["refused", "checking"]);
+      // Doğrulama yarıda kesilseydi (süreç durdu, sonuç yazılamadı): süresi geçince "doğrulanamadı"
+      const dead = await confirm.readOp(me, card.id, new Date(Date.now() + 13_000));
+      assert.equal(dead.current?.verify, "unread");
+      assert.match(dead.message, /doğrulanamadı/);
+      // Gerçek sonuç üstüne yazılır: kart bir daha okununca "kontrol ediliyor"da kalmaz
+      assert.equal((await running).verify, "unread");
+      assert.deepEqual((await state()).result?.verify, { state: "unread" });
+      assert.equal((await confirm.readOp(me, card.id)).current?.verify, "unread");
+    } finally {
+      afterApply = null;
+      readsOff = false;
+      await other.end();
+    }
+    // Sonuç yazılamazsa (bağlantı koptu) kart yine "yapıldı" gibi görünmez
+    const lost = await open("hammadde_fiyati_degistir", { hammadde: "Kaju", paketFiyati: 50 });
+    await db.execute(sql`create function test_yazma() returns trigger language plpgsql as $$ begin if old.status = 'done' then raise exception 'kopuk'; end if; return new; end $$`);
+    await db.execute(sql`create trigger test_yazma before update on assistant_ops for each row execute function test_yazma()`);
+    try {
+      assert.equal((await confirm.confirmOp(me, lost.id)).status, "done");
+    } finally {
+      await db.execute(sql`drop trigger test_yazma on assistant_ops`);
+    }
+    assert.equal((await confirm.readOp(me, lost.id, new Date(Date.now() + 13_000))).current?.verify, "unread");
+  });
+
+  test("doğrulama: sürerken reddedilen ya da süren Geri al'da kart neden olmadığını, okunan değeri ve sonucu söyler", async () => {
+    const { CONTRACTS } = await import("../src/server/assistant-ops/contract");
+    const contract = CONTRACTS.hammadde_fiyati_degistir as unknown as { verify: (...a: unknown[]) => Promise<unknown>; run: { undo: (...a: unknown[]) => Promise<unknown> } };
+    const { verify, run } = contract;
+    const undo = run.undo;
+    const gate = () => {
+      let release = () => {};
+      const wait = new Promise<void>((r) => (release = r));
+      return { wait, release };
+    };
+    const until = async (id: string, status: string) => {
+      for (let i = 0; i < 200 && (await opRow(id)).status !== status; i++) await new Promise((r) => setTimeout(r, 25));
+      assert.equal((await opRow(id)).status, status);
+    };
+    const price = async (id: number) => (await db.select().from(s.ingredients).where(eq(s.ingredients.id, id)))[0].packagePrice;
+    /** Onayı doğrulama sürerken yakalar; `finish` doğrulamayı bitirir */
+    const confirmSlowly = async (name: string, read: "ok" | "fail" = "ok") => {
+      const ing = await ingredient(name, { packagePrice: 40 });
+      const card = await open("hammadde_fiyati_degistir", { hammadde: name, paketFiyati: 48 });
+      const g = gate();
+      contract.verify = async (...a) => {
+        await g.wait;
+        if (read === "fail") throw new Error("okuma düştü");
+        return verify(...a);
+      };
+      const running = confirm.confirmOp(me, card.id);
+      await until(card.id, "done");
+      return { ing, id: card.id, finish: async () => void (g.release(), await running) };
+    };
+    const refusedText = "Geri alınamadı: Fiyat bu arada yeniden değişmiş; Hammaddeler ekranında bakın.";
+    try {
+      // Başkası araya 52 yazdı: Geri al reddedilir; doğrulama bitince kart okunan 52'yi de yazar, ikinci Geri al görülerek basılır
+      const a = await confirmSlowly("Badem");
+      await db.update(s.ingredients).set({ packagePrice: 52 }).where(eq(s.ingredients.id, a.ing.id));
+      assert.equal((await confirm.undoOp(me, a.id)).message, refusedText);
+      const waiting = await confirm.readOp(me, a.id);
+      assert.equal(waiting.current?.verify, "checking");
+      assert.equal(waiting.message, `${refusedText} Yazılan yeniden okunuyor, sonucu birazdan burada yazar.`);
+      await a.finish();
+      const seen = await confirm.readOp(me, a.id);
+      assert.equal(seen.current?.verify, "mismatch");
+      assert.equal(seen.message.replace(/\u00a0/g, " "), `${refusedText} Yazılan beklenenle uyuşmuyor: Paket fiyatı: okunan 52,00 ₺, beklenen 48,00 ₺. Geri al'a basın ya da ilgili ekranda bakın.`);
+      assert.equal((await confirm.undoOp(me, a.id)).status, "undone");
+      assert.equal(await price(a.ing.id), 40);
+
+      // Doğrulama tuttu, değişiklik sonra geldi: neden geri alınamadığı düz "Yapıldı" altında öneksiz kalmaz; okunamadıysa o da yazar
+      for (const [name, read, tail] of [["Ceviz", "ok", ""], ["Fındık", "fail", " Yazılan yeniden okunamadı, doğrulanamadı: ilgili ekranda bakın."]] as const) {
+        const b = await confirmSlowly(name, read);
+        await b.finish();
+        await db.update(s.ingredients).set({ packagePrice: 55 }).where(eq(s.ingredients.id, b.ing.id));
+        assert.equal((await confirm.undoOp(me, b.id)).message, refusedText);
+        assert.equal((await confirm.readOp(me, b.id)).message, `${refusedText}${tail}`);
+        assert.equal(await price(b.ing.id), 55);
+      }
+
+      // Kart farkı göstermeden ("kontrol ediliyor" ya da okunamadı) basılan Geri al ezmez: fark döner, ikinci dokunuş geri alır
+      const d = await confirmSlowly("Pikan cevizi");
+      await db.update(s.ingredients).set({ packagePrice: 52 }).where(eq(s.ingredients.id, d.ing.id));
+      await d.finish();
+      const unseen = await confirm.undoOp(me, d.id, new Date(), false);
+      assert.deepEqual([unseen.status, unseen.current?.status, unseen.current?.verify, await price(d.ing.id)], ["refused", "done", "mismatch", 52]);
+      assert.ok(unseen.current?.undoUntil, "Geri al açık kalır");
+      assert.equal(unseen.message.replace(/\u00a0/g, " "), "Henüz geri alınmadı. Yazılan beklenenle uyuşmuyor: Paket fiyatı: okunan 52,00 ₺, beklenen 48,00 ₺. Geri al'a basın ya da ilgili ekranda bakın.");
+      assert.equal((await confirm.undoOp(me, d.id, new Date(), true)).status, "undone");
+      assert.equal(await price(d.ing.id), 40);
+      // Tutan ve okunamayan kartta farkı görmek gerekmez
+      for (const read of ["ok", "fail"] as const) {
+        const e = await confirmSlowly(`Antep fıstığı ${read}`, read);
+        await e.finish();
+        assert.equal((await confirm.undoOp(me, e.id, new Date(), false)).status, "undone");
+      }
+
+      // Geri alma sürerken okunan kart "birazdan" deyip kalmaz: durumu "geri alınıyor"dur, bitince sonucu okunur
+      const c = await confirmSlowly("Susam");
+      const u = gate();
+      run.undo = async (...x) => {
+        await u.wait;
+        return undo.apply(run, x);
+      };
+      const undoing = confirm.undoOp(me, c.id);
+      await until(c.id, "undoing");
+      for (const r of [await confirm.readOp(me, c.id), (await c.finish(), await confirm.readOp(me, c.id))]) {
+        assert.deepEqual([r.message, r.current], ["Geri alınıyor; sonucu birazdan burada yazar.", { status: "undoing", undoUntil: null }]);
+      }
+      // Yanıtı gelmeyen Geri al'a yeniden dokununca kart gerçek durumu alır: sürüyor, sonra geri alındı; değer bir kez yazılır
+      const second = await confirm.undoOp(me, c.id);
+      assert.deepEqual([second.status, second.message, second.current?.status], ["refused", "Geri alınıyor; sonucu birazdan burada yazar.", "undoing"]);
+      u.release();
+      const result = await undoing;
+      assert.equal(result.status, "undone");
+      await db.update(s.ingredients).set({ packagePrice: 61 }).where(eq(s.ingredients.id, c.ing.id));
+      const third = await confirm.undoOp(me, c.id);
+      assert.deepEqual([third.status, third.message, third.current], ["refused", result.message, { status: "undone", undoUntil: null }]);
+      assert.equal(await price(c.ing.id), 61);
+      await db.update(s.ingredients).set({ packagePrice: 40 }).where(eq(s.ingredients.id, c.ing.id));
+      // Süresi geçen Geri al: kart yapılmış kalır; başkasının kartı yokmuş gibi
+      const f = await confirmSlowly("Kestane");
+      await f.finish();
+      const late = await confirm.undoOp(me, f.id, new Date(Date.now() + 2 * 3_600_000));
+      assert.deepEqual([late.status, late.current?.status, await price(f.ing.id)], ["refused", "done", 48]);
+      assert.match(late.message, /^Bu işlem kartla geri alınamaz/);
+      const other = await confirm.undoOp({ ...me, id: me.id + 999 }, f.id);
+      assert.deepEqual([other.status, other.current], ["refused", undefined]);
+      const end = await confirm.readOp(me, c.id);
+      assert.deepEqual([end.message, end.current?.status], [result.message, "undone"]);
+      assert.equal(await price(c.ing.id), 40);
+    } finally {
+      contract.verify = verify;
+      run.undo = undo;
+    }
+  });
+
+  test("doğrulama: yanıtı gelmeyen okuma sonsuza dek beklenmez (en çok 8 sn); yazım yapıldı kalır", async () => {
+    await ingredient("Antep Fıstığı", { packagePrice: 40 });
+    const card = await open("hammadde_fiyati_degistir", { hammadde: "Antep Fıstığı", paketFiyati: 48 });
+    afterApply = () => void (readsOff = "hang");
+    const t0 = process.hrtime.bigint();
+    const out = await confirm.confirmOp(me, card.id);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    afterApply = null;
+    readsOff = false;
+    assert.deepEqual([out.status, out.verify], ["done", "unread"], out.message);
+    assert.ok(ms > 7000 && ms < 12_000, `${ms} ms`);
+    assert.equal((await opRow(card.id)).status, "done");
+    assert.equal((await confirm.undoOp(me, card.id)).status, "undone");
+  });
+});

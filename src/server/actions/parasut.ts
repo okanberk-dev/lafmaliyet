@@ -5,12 +5,13 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { splitSupplier, supplierMatchKey } from "@/app/panel/faturalar/rules";
-import { INVOICE_CATEGORIES } from "@/lib/constants";
+import { categoryName } from "@/lib/invoice-categories";
 import { PARASUT_SETTING_KEYS, parasutSettingsInput, planParasutSettings, settingsLogText, type ParasutSettingKey } from "@/lib/parasut/settings";
 import { NOT_INGREDIENT_REASONS, REASON_LABEL, type NotIngredientReason } from "@/lib/invoice-split";
 import { addIgnored, addIgnoredSupplier, removeIgnored, removeIgnoredSupplier } from "@/lib/product-ignore";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
+import { lockedInvoiceCategories } from "@/server/invoice-categories";
 import { companyClash, type ParasutInvoiceScope } from "@/lib/parasut/accounts";
 import { taxConfirmCopy, type TaxQuestion } from "@/lib/parasut/company";
 import { listBranches } from "@/server/branches";
@@ -284,7 +285,7 @@ const ruleSchema = z.object({
   id: z.number().int().positive().nullable(),
   matchType: z.enum(["supplier", "parasut_category", "keyword"]),
   pattern: zText("Eşleşecek metin", 120),
-  category: z.enum(INVOICE_CATEGORIES as [string, ...string[]], { message: "Kategori seçin" }),
+  category: z.string({ message: "Kategori seçin" }).min(1, "Kategori seçin"),
   priority: z.number().int().min(0).max(1000),
 });
 
@@ -306,13 +307,16 @@ export async function saveCategoryRule(input: z.input<typeof ruleSchema>) {
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/parasut");
     const { id, ...data } = ruleSchema.parse(input);
-    const db = getDb();
-    const same = await db.select().from(s.parasutCategoryRules).where(eq(s.parasutCategoryRules.matchType, data.matchType));
-    const dup = same.find((r) => r.id !== id && samePattern(r.pattern, data.pattern));
-    if (dup) throw new UserError(`“${dup.pattern}” için zaten bir kural var (→ ${dup.category}); onu düzenleyin`);
-    if (id) await db.update(s.parasutCategoryRules).set(data).where(eq(s.parasutCategoryRules.id, id));
-    else await db.insert(s.parasutCategoryRules).values(data);
-    await logActivity(me, "Paraşüt kategori kuralı", `“${data.pattern}” → ${data.category}`);
+    const cats = await getDb().transaction(async (tx) => {
+      const cats = await lockedInvoiceCategories(tx, [data.category], "Kategori seçin");
+      const same = await tx.select().from(s.parasutCategoryRules).where(eq(s.parasutCategoryRules.matchType, data.matchType));
+      const dup = same.find((r) => r.id !== id && samePattern(r.pattern, data.pattern));
+      if (dup) throw new UserError(`“${dup.pattern}” için zaten bir kural var (→ ${categoryName(cats, dup.category)}); onu düzenleyin`);
+      if (id) await tx.update(s.parasutCategoryRules).set(data).where(eq(s.parasutCategoryRules.id, id));
+      else await tx.insert(s.parasutCategoryRules).values(data);
+      return cats;
+    });
+    await logActivity(me, "Paraşüt kategori kuralı", `“${data.pattern}” → ${categoryName(cats, data.category)}`);
     refresh();
     return null;
   });

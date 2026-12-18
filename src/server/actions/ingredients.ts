@@ -14,6 +14,8 @@ import { requireAdmin } from "@/server/auth/dal";
 import { recordIngredientPrice } from "@/server/data/ingredient-prices";
 import { activeProductsUsing } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
+import { isLockTimeout, PERIOD_BUSY_TEXT } from "@/server/closed-period";
+import { lockedIngredientLists, resolveCountGroup, resolveIngredientCategory } from "@/server/ingredient-lists";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zOptText, zText } from "./util";
@@ -22,7 +24,9 @@ import { ekranAcikOlmali } from "@/server/ekran-tipi";
 const ingredientSchema = z.object({
   id: z.number().int().positive().nullable(),
   name: zText("Malzeme adı", 120),
+  /** Kategorinin kayıtlardaki değeri; `categoryNew` ise yazılan yeni kategorinin adı (Ayarlar › Hammadde kategorileri'ne eklenir) */
   category: zText("Kategori", 60),
+  categoryNew: z.boolean().optional(),
   supplier: zOptText(120),
   packageDesc: zOptText(160),
   packagePrice: z.number().finite().min(0, "Fiyat negatif olamaz"),
@@ -65,7 +69,16 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
     const saved = { packagePrice: data.packagePrice, packageSize: data.packageSize };
     /** Sayım kaleminin tahmini düzeltildi (başlangıç satırı yerinde) */
     let fixedStart = false;
+    /** Formda yazılıp listeye eklenen kategorinin adı */
+    let addedCategory = null as string | null;
     const id = await db.transaction(async (tx) => {
+      // Liste kilidi işlemin ilk işi (src/server/ingredient-lists.ts): seçilen kategori ve grup yazılana dek silinemez
+      const lists = await lockedIngredientLists(tx, { adding: data.categoryNew });
+      const place = async (current: { category: string; countGroup: string | null } | null) => {
+        const category = await resolveIngredientCategory(tx, lists.categories, { typed: data.category, isNew: data.categoryNew ?? false, current: current?.category ?? null });
+        addedCategory = category.added;
+        return { category: category.key, countGroup: await resolveCountGroup(tx, lists.groups, data.countGroup, current?.countGroup ?? null) };
+      };
       const [dup] = await tx
         .select({ id: s.ingredients.id })
         .from(s.ingredients)
@@ -78,8 +91,9 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
           const refusal = passiveRefusal(before.name, (await activeProductsUsing(tx, [data.id])).get(data.id) ?? []);
           if (refusal) throw new UserError(refusal);
         }
-        const { id: _omit, base, confirmUnit, ...rest } = data;
+        const { id: _omit, base, confirmUnit, categoryNew: _new, ...rest } = data;
         void _omit;
+        void _new;
         // Birim değişince eski birimle yazılmış Paraşüt çarpanı, kritik eşik ve son zayi kayıtları söylenir; ölçü ailesi
         // değişiyorsa (gr / ml ↔ adet / dilim) onaysız kaydedilmez (bulgu 41)
         if (before.unit !== data.unit) {
@@ -118,7 +132,7 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
         const countFrom = listedNow ? { countFrom: listedFromMonth(before.countFrom, currentMonthTR()) } : {};
         await tx
           .update(s.ingredients)
-          .set({ ...rest, ...countFrom, updatedAt: new Date() })
+          .set({ ...rest, ...(await place(before)), ...countFrom, updatedAt: new Date() })
           .where(eq(s.ingredients.id, data.id));
         if (before.packagePrice !== rest.packagePrice || before.packageSize !== rest.packageSize) {
           const written = await recordIngredientPrice(tx, { id: data.id, isEstimate: before.isEstimate }, { packagePrice: rest.packagePrice, packageSize: rest.packageSize, changedBy: me.name });
@@ -127,14 +141,15 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
         return data.id;
       }
       const [{ m }] = await tx.select({ m: max(s.ingredients.sortOrder) }).from(s.ingredients);
-      const { id: _omit, base: _base, confirmUnit: _confirm, ...rest } = data;
+      const { id: _omit, base: _base, confirmUnit: _confirm, categoryNew: _new, ...rest } = data;
       void _omit;
       void _base;
       void _confirm;
+      void _new;
       // Sayım birimiyle açılan hammadde bu aydan sayım listesinde (geçmiş, sayımı bitmiş aylar "yarım" olmasın)
       const [created] = await tx
         .insert(s.ingredients)
-        .values({ ...rest, sortOrder: (m ?? 0) + 1, countFrom: rest.countUnit ? currentMonthTR() : null })
+        .values({ ...rest, ...(await place(null)), sortOrder: (m ?? 0) + 1, countFrom: rest.countUnit ? currentMonthTR() : null })
         .returning({ id: s.ingredients.id });
       await tx.insert(s.ingredientPrices).values({
         ingredientId: created.id,
@@ -144,7 +159,11 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
         note: "İlk kayıt",
       });
       return created.id;
+    }).catch((e: unknown): never => {
+      // Yalnız yeni kategoride süre sınırı var (liste kilidi ve ardından gelen satır kilitleri)
+      throw isLockTimeout(e) ? new UserError(PERIOD_BUSY_TEXT) : e;
     });
+    if (addedCategory) await logActivity(me, "Hammadde kategorisi eklendi", addedCategory, { branchId: null });
     await logActivity(
       me,
       data.id ? "Hammadde güncellendi" : "Yeni hammadde",

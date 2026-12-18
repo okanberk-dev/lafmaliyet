@@ -157,6 +157,8 @@ test("düzenle penceresi (gerçek çizim): her kalem kendi değerlerini gösteri
     deleteBlocker: null,
     branchId: null,
     branchName: null,
+    panelGroup: null,
+    rentStopajItem: null,
   };
   const row = (id: number, name: string, amount: number, note: string) => ({
     ...base,

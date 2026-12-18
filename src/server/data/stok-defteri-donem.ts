@@ -3,6 +3,8 @@ import "server-only";
 import { and, eq, gte, lte } from "drizzle-orm";
 
 import { PACKAGING_CATEGORY } from "@/lib/constants";
+import { datasetCountGroups } from "@/lib/ingredient-lists";
+import type { NamedList } from "@/lib/named-list";
 import type { Unit } from "@/lib/calc/types";
 import { monthEnd } from "@/lib/reminders";
 import { shiftMonth } from "@/lib/calc/engine";
@@ -47,6 +49,8 @@ export interface PeriodReportView {
   startsOn: string | null;
   endsOn: string | null;
   report: PeriodReport | null;
+  /** Sayım gruplarının ekrandaki adları (Ayarlar): satırdaki `group` kayıttaki değerdir, countGroupName ile gösterilir */
+  countGroups: NamedList;
   /**
    * Şube siteye bağlı: kasadan geçmeyen online siparişlerin tüketimi bu raporda DÜŞÜLMEZ (Eldeki stok defteri düşer); ekran
    * bunu söyler, beklenen miktar bu kadar fazla çıkabilir
@@ -63,7 +67,8 @@ export async function loadPeriodReport(branchId: string, to: string | null = nul
   const months = model.ds.stockCounts.filter((c) => c.branchId === branchId).map((c) => c.month);
   const pairs = periodPairs(months, (m) => sheetComplete(model.stockSheet(m)), businessDate(now).slice(0, 7));
   const pick = pairs.find((p) => p.to === to) ?? pairs.at(-1) ?? null;
-  if (!pick) return { pairs, pick: null, startsOn: null, endsOn: null, report: null, onlineNotDeducted: false };
+  const countGroups = datasetCountGroups(model.ds);
+  if (!pick) return { pairs, pick: null, startsOn: null, endsOn: null, report: null, countGroups, onlineNotDeducted: false };
 
   const startsOn = startsOnFor(pick.from);
   const endsOn = monthEnd(`${pick.to}-01`);
@@ -121,5 +126,5 @@ export async function loadPeriodReport(branchId: string, to: string | null = nul
   });
   const branch = (await listBranches()).find((b) => b.id === branchId) ?? null;
   const onlineNotDeducted = branch !== null && siteBagli(branch) && Boolean(siteLinkSecret());
-  return { pairs, pick, startsOn, endsOn, report, onlineNotDeducted };
+  return { pairs, pick, startsOn, endsOn, report, countGroups, onlineNotDeducted };
 }

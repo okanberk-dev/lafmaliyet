@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { activeUses, ingredientBreakdowns, listHref, type DokumIngredient } from "../src/app/panel/hammaddeler/breakdowns";
-import { sortCategories } from "../src/app/panel/hammaddeler/categories";
+import { SEED_INGREDIENT_CATEGORIES, sortByList } from "../src/lib/ingredient-lists";
 import { prepareBreakdown, type BreakdownGroup } from "../src/lib/breakdown";
 import { createModel } from "../src/lib/calc/engine";
 import { alerts, latestSalesMonth } from "../src/lib/calc/insights";
@@ -65,7 +65,7 @@ test("Tahmini değer kartı: aktif tahmini malzemeler tek tek, kategori altında
     }
   }
   // Kategoriler hammadde sırasıyla verilir (pencere sayıya göre dizer, eşitte bu sıra kalır)
-  assert.deepEqual(b.estimates.map((g) => g.label), sortCategories(estimates.map((i) => i.category)));
+  assert.deepEqual(b.estimates.map((g) => g.label), sortByList(SEED_INGREDIENT_CATEGORIES, estimates.map((i) => i.category)));
 });
 
 test("Hiçbir reçetede yok kartı: aktif ve reçetesiz malzemeler; Genel bakış uyarısıyla aynı kural", () => {

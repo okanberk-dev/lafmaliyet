@@ -1,5 +1,6 @@
 import "server-only";
 
+import { option, question, QuestionError } from "@/lib/assistant/ask";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault, tillBranches, toplamaSubeleri, yabanciParaKapsami } from "@/lib/branches";
 import { CIKTI_PARA_SINIFI, yabanciKapsamKapali, type CiktiAdi, type CiktiParaKaydi } from "@/lib/cikti-para";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
@@ -8,25 +9,75 @@ import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI } from "@/lib/yabanci-rapor";
 
 /*
  * İşlem önizlemelerinin ortak çözücüleri (salt okunur; docs/ASISTAN-ISLEMLER.md › Veri talimat değildir). Model kimlik
- * vermez, ad verir: ad sunucunun okuduğu satırlarla eşleşir. Tek eşleşme yoksa kart açılmaz; ToolInputError'un metni
- * asistana döner (adaylarla), asistan kullanıcıya sorar.
+ * vermez, ad verir: ad sunucunun okuduğu satırlarla eşleşir. Tek eşleşme yoksa kart açılmaz: aday yoksa ToolInputError,
+ * birden çok aday varsa seçenekli soru (QuestionError; metni asistana, seçenekleri kullanıcının ekranına gider).
  */
 
+/** Adın iki kayda uyduğu durumun sorusu: alan, düğmelerin başlığı ve aynı adlı kayıtları ayıran bilgi */
+export interface NameQuestion<T> {
+  field: string;
+  text: string;
+  /** Aynı adlı kayıtların ayırt edicisi ("Tuzla · 15.01.2027"). Ücret, e-posta, vergi numarası yazılmaz: metin asistana da gider */
+  detail?: (r: T) => string | null;
+}
+
+/** Ayırt edici metnin karşılaştırması: yalnız harf ve rakam (asistan noktayı ya da tireyi değiştirse de eşleşir) */
+export const plainKey = (text: string) =>
+  foldName(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .join(" ");
+
 /**
- * Adla tek kayıt: önce birebir (büyük / küçük harf, Türkçe harf ve aksan farkı yok), sonra adında geçen. Araç
- * çıktısında kısaltılmış ad ("…" ile biten) başıyla eşleşir. Birden çok aday ya da hiç yoksa ToolInputError.
+ * Kayıtların seçenek metni: adı tekse adı, aynı ad iki kayıttaysa ad ve ayırt edicisi ("Kira · Tuzla · 15.01.2027"); o da
+ * aynıysa sırası ("· 2. kayıt"). Aynı kayıtlardan her seferinde aynı metin çıkar: kullanıcının seçtiği metin sonraki çağrıda
+ * aynı kaydı bulur
  */
-export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) => string, what: string, hint = ""): T {
+export function optionTexts<T>(rows: readonly T[], nameOf: (r: T) => string, detail: NameQuestion<T>["detail"]): Map<T, string> {
+  const count = (texts: readonly string[]) => texts.reduce((m, x) => m.set(foldName(x), (m.get(foldName(x)) ?? 0) + 1), new Map<string, number>());
+  const names = count(rows.map(nameOf));
+  const base = rows.map((r) => {
+    const name = cleanName(nameOf(r));
+    const extra = names.get(foldName(nameOf(r)))! > 1 ? detail?.(r) : null;
+    return extra ? `${name} · ${cleanName(extra)}` : name;
+  });
+  const same = count(base);
+  const seen = new Map<string, number>();
+  return new Map(
+    rows.map((r, i) => {
+      const key = foldName(base[i]);
+      if (same.get(key) === 1) return [r, base[i]];
+      const n = (seen.get(key) ?? 0) + 1;
+      seen.set(key, n);
+      return [r, `${base[i]} · ${n}. kayıt`];
+    }),
+  );
+}
+
+/**
+ * Adla tek kayıt: önce birebir (büyük / küçük harf, Türkçe harf ve aksan farkı yok), sonra sorunun seçenek metni
+ * ("Kira · Tuzla · 15.01.2027"), sonra adında geçen. Araç çıktısında kısaltılmış ad ("…" ile biten) başıyla eşleşir. Hiç
+ * yoksa ToolInputError, birden çok aday varsa `ask` ile seçenekli soru. `rows` her çağrıda aynı sırayla verilmeli.
+ */
+export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) => string, what: string, hint: string, ask: NameQuestion<T>): T {
   const raw = query.trim();
   const cut = raw.endsWith("…") ? foldName(raw.slice(0, -1)) : null;
   const q = foldName(raw);
   const exact = rows.filter((r) => (cut ? foldName(nameOf(r)).startsWith(cut) : foldName(nameOf(r)) === q));
   if (exact.length === 1) return exact[0];
+  const texts = optionTexts(rows, nameOf, ask.detail);
+  if (!exact.length && !cut) {
+    const chosen = rows.filter((r) => plainKey(texts.get(r)!) === plainKey(raw));
+    if (chosen.length === 1) return chosen[0];
+  }
   const pool = exact.length ? exact : rows.filter((r) => foldName(nameOf(r)).includes(cut ?? q));
   if (pool.length === 1) return pool[0];
-  const names = [...new Set(pool.map((r) => cleanName(nameOf(r))))].slice(0, 8);
   if (!pool.length) throw new ToolInputError(`${what} bulunamadı: “${cleanName(raw, 60)}”.${hint ? ` ${hint}` : ""}`);
-  throw new ToolInputError(`Birden çok ${what.toLocaleLowerCase("tr-TR")} eşleşti: ${names.join(", ")}. Kullanıcıya hangisi olduğunu sor.`);
+  const names = pool.map((r) => texts.get(r)!);
+  throw new QuestionError(
+    `Birden çok ${what.toLocaleLowerCase("tr-TR")} eşleşti: ${names.slice(0, 8).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,
+    question(ask.field, ask.text, names.map((n) => option(n))),
+  );
 }
 
 /** "işletme geneli", "genel", "hepsi" */
@@ -85,10 +136,10 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
     subeKapisi(cikti, chosen, scope, branches);
     return chosen;
   }
-  throw new ToolInputError(
-    `Panelde “Tümü” seçili; bu kayıt tek bir şubeye yazılır. Kullanıcıya hangi şube olduğunu sor (${soruSubeleri(cikti, branches)
-      .map((b) => b.name)
-      .join(", ")}); kendin seçme.`,
+  const offered = soruSubeleri(cikti, branches).map((b) => b.name);
+  throw new QuestionError(
+    `Panelde “Tümü” seçili; bu kayıt tek bir şubeye yazılır. Kullanıcıya hangi şube olduğunu sor (${offered.join(", ")}); kendin seçme.`,
+    question("sube", "Hangi şube?", offered.map((n) => option(n))),
   );
 }
 
@@ -124,8 +175,9 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
   const physical = soruSubeleri(cikti, branches);
   const d = costBranchDefault(scope, physical);
   if ("ask" in d) {
-    throw new ToolInputError(
+    throw new QuestionError(
       `Panelde “Tümü” seçili ve birden çok şube var; bu kayıt hangi şubenin? Kullanıcıya sor (${physical.map((b) => b.name).join(", ")} ya da işletme geneli); kendin seçme.`,
+      question("sube", "Hangi şubenin?", [...physical.map((b) => option(b.name)), option("İşletme geneli")]),
     );
   }
   const chosen = physical.find((b) => b.id === d.id);

@@ -57,6 +57,7 @@ import {
 } from "@/lib/calc/insights";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { monthLabel, monthShort, num, numPossessive, pct, type ParaBicimi } from "@/lib/format";
+import { panelFlowInfo } from "@/lib/fixed-expense-choices";
 import { salesMonthKasa } from "@/lib/asilpos/kasa";
 import { commonListSourceLine, commonListText } from "@/lib/asilpos/sales";
 import { kurus } from "@/lib/money";
@@ -382,7 +383,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           // Tek kalem grubun adıyla aynıysa ("Kira") alt satır tekrar etmesin
           sub: l.items.length === 1 && l.items[0] === l.label ? "" : l.items.join(", "),
           sign: -1,
-          info: `${l.hint}${listNote}`,
+          // Balon panelin metnini gösterir (grubu seçilmedikçe; seçim sabit gider penceresinde); satırın `hint`'i modelde
+          info: `${panelFlowInfo(l)}${listNote}`,
           edited: l.overridden,
         })),
       ]

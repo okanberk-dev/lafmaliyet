@@ -76,7 +76,7 @@ export function ReportSheet({
 
   return (
     <div className="space-y-4">
-      <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line">
+      <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-card bg-line ring-1 ring-line">
         <Figure label="Toplam satış" value={money(report.zTotal)} />
         <Figure label="Sayılan nakit" value={money(report.countedCash)} />
         <Figure label="Kasa" value={diffText(report.cashDiff, para)} tone={kind === "short" ? "bad" : kind === "over" ? "warn" : "good"} />
@@ -187,13 +187,13 @@ function Details({ summary, children }: { summary: string; children: ReactNode }
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div className="rounded-2xl ring-1 ring-line">
+    <div className="rounded-card ring-1 ring-line">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-[13px] outline-none hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-card px-3.5 py-2.5 text-left text-[13px] outline-none hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <span className="font-semibold text-ink-soft">
           Ayrıntılar

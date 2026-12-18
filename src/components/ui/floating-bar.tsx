@@ -45,7 +45,7 @@ export function FloatingBar({ open, children, className }: { open: boolean; chil
             role="region"
             aria-label="Kaydetme çubuğu"
             className={cn(
-              "pointer-events-auto flex w-full max-w-2xl flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong",
+              "pointer-events-auto flex w-full max-w-2xl flex-wrap items-center gap-3 rounded-card bg-surface px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong",
               className,
             )}
           >

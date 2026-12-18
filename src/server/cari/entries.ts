@@ -35,6 +35,7 @@ import { currentBranchScope, currentExpenseBranch } from "@/server/branch-scope"
 import { listBranches } from "@/server/branches";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { schema as s } from "@/server/db";
+import { readInvoiceCategories } from "@/server/invoice-categories";
 import { paraKaydiKilidi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 
@@ -140,6 +141,7 @@ export async function lockAccount(tx: Tx, cardId: number, termDays: number): Pro
   const others = invoiceIds.length ? await tx.select().from(s.supplierEntries).where(and(inArray(s.supplierEntries.invoiceId, invoiceIds), ne(s.supplierEntries.supplierId, cardId))) : [];
   const cariDebts = debts.map(toDebt);
   const { strong } = linkCandidates(
+    await readInvoiceCategories(tx),
     [...cariDebts, ...others.map(toDebt)],
     invoices.map(candidateOf),
   );

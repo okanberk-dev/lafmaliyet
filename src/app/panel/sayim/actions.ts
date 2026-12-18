@@ -44,6 +44,7 @@ export async function addCountItem(input: z.input<typeof addSchema>) {
       id: created.id,
       name: created.name,
       group: created.group,
+      groupKey: created.groupKey,
       existed: created.existed,
       priced: created.packagePrice !== null,
       extraTwin: created.extraTwin ?? null,

@@ -3,6 +3,8 @@
 // hem sunucuda hem tarayıcıda (canlı hesap) kullanılabilir.
 
 import type { InvoiceSource } from "../import-labels";
+import type { InvoiceCategories } from "../invoice-categories";
+import type { NamedList } from "../named-list";
 import type { PayrollSettings } from "../bordro/settings";
 import type { SettingVersion } from "../month-settings";
 import type { SiteSalesMonth } from "../site-sales/schema";
@@ -500,6 +502,16 @@ export interface FixedExpense extends MonthRange {
   prorate?: boolean;
   /** Şube; null = işletme geneli (docs/SUBE.md, dalga 3) */
   branchId?: string | null;
+  /**
+   * Genel bakış'ın "Para nereye gitti?" grubu, kalem kartında seçilen (DP7, `panel_group`); boş = seçilmedi, addan ve bölümden
+   * (src/lib/fixed-expense-choices.ts panelGroupOf)
+   */
+  panelGroup?: ExpensePanelGroup | null;
+  /**
+   * Kalem kira stopajının kendisi mi, kalem kartında seçilen (DP7, `rent_stopaj_item`): resmi kiradan hesaplanan stopaj da
+   * sayılıyorsa Gelir-gider ve Genel bakış uyarır (tutar değişmez); boş = seçilmedi, addan (isRentStopajItem)
+   */
+  rentStopajItem?: boolean | null;
   note: string | null;
   /** Geriye dönük uyumluluk: endMonth boş ya da bu aydan sonra → true. Hesap aralığa (MonthRange) bakar. */
   active: boolean;
@@ -661,6 +673,11 @@ export interface Dataset {
   months: Month[];
   salesLines: SalesLine[];
   invoices: Invoice[];
+  /** Fatura kategorileri (tablodan; src/lib/invoice-categories.ts). Yoksa yerleşik liste (motorun saf kullanımı) */
+  invoiceCategories?: InvoiceCategories;
+  /** Hammadde kategorileri ve sayım grupları (tablodan; src/lib/ingredient-lists.ts): yalnız ad ve sıra, hesaba girmez */
+  ingredientCategories?: NamedList;
+  countGroups?: NamedList;
   staff: Staff[];
   /** Maaş değişiklikleri (yoksa her ay taban değer) */
   staffVersions?: StaffVersion[];

@@ -14,6 +14,8 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { monthLabel, num, tl } from "@/lib/format";
+import { countGroupName } from "@/lib/ingredient-lists";
+import type { NamedList } from "@/lib/named-list";
 import { dayMonthTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import { STOCK_LEDGER_PATH, STOCK_PERIOD_PATH, type PeriodLine } from "@/lib/stok-defteri";
@@ -147,7 +149,7 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
             text="Kasadan geçmeyen online siparişler bu raporda düşülmedi; beklenen miktar o kadar fazla, fark o kadar eksi çıkabilir."
           />
         ) : null}
-        <LinesCard report={report} />
+        <LinesCard report={report} countGroups={view.countGroups} />
       </div>
     </>
   );
@@ -157,14 +159,15 @@ const sign = (v: number, digits = 3) => `${v > 1e-9 ? "+" : ""}${num(v, digits)}
 const qty = (v: number, l: Pick<PeriodLine, "countUnit">) => `${num(v, 3)} ${l.countUnit}`;
 const diffClass = (v: number | null) => (v === null || Math.abs(v) < 1e-9 ? "text-ink-mute" : v < 0 ? "text-bad-ink" : "text-warn-ink");
 
-function LinesCard({ report }: { report: NonNullable<Awaited<ReturnType<typeof loadPeriodReport>>["report"]> }) {
+function LinesCard({ report, countGroups }: { report: NonNullable<Awaited<ReturnType<typeof loadPeriodReport>>["report"]>; countGroups: NamedList }) {
   // Düzeltme sütunu yalnız dönemde düzeltme varsa (ST1-4)
   const adjustedAny = report.lines.some((l) => Math.abs(l.adjusted) > 1e-9);
   const groups: { name: string; lines: PeriodLine[] }[] = [];
   for (const l of report.lines) {
     const g = groups.at(-1);
-    if (g && g.name === l.group) g.lines.push(l);
-    else groups.push({ name: l.group, lines: [l] });
+    const name = countGroupName(countGroups, l.group);
+    if (g && g.name === name) g.lines.push(l);
+    else groups.push({ name, lines: [l] });
   }
   const t = report.totals;
   return (

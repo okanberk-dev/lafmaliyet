@@ -16,6 +16,8 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { Terim } from "@/components/ui/terim";
 import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
+import { countGroupName } from "@/lib/ingredient-lists";
+import type { NamedList } from "@/lib/named-list";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
 import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
@@ -307,10 +309,10 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
               />
             ) : null}
             {focused ? <HistoryCard line={focused} invoices={new Map(Object.entries(view.invoiceInfo).map(([id, info]) => [Number(id), info]))} /> : null}
-            {view.recipeless.length ? <RecipelessCard lines={view.recipeless} /> : null}
+            {view.recipeless.length ? <RecipelessCard lines={view.recipeless} countGroups={view.countGroups} /> : null}
             {view.alerts.length ? <AlertsNotice alerts={view.alerts} /> : null}
             {sealDue ? sealCard : null}
-            <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} thresholds={view.thresholds} />
+            <LinesCard lines={lines} countGroups={view.countGroups} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} thresholds={view.thresholds} />
             {waiting > 0 || view.pending.length ? (
               <div id="bekleyenler" className="space-y-4">
                 {view.pending.length ? <PendingEntriesCard entries={view.pending} branchId={branch.id} lineAi={lineAi} /> : null}
@@ -449,6 +451,7 @@ const lastEntryTitle = (l: OnHandLine) => (l.lastEntry ? `${dayMonthTR(l.lastEnt
  */
 function LinesCard({
   lines,
+  countGroups,
   extras,
   openingValue,
   viewNote,
@@ -456,6 +459,7 @@ function LinesCard({
   thresholds,
 }: {
   lines: OnHandLine[];
+  countGroups: NamedList;
   extras: OpeningExtra[];
   openingValue: number;
   viewNote: string | null;
@@ -472,7 +476,7 @@ function LinesCard({
     else {
       const fresh = [l];
       byName.set(l.group, fresh);
-      groups.push({ name: l.group, lines: fresh });
+      groups.push({ name: countGroupName(countGroups, l.group), lines: fresh });
     }
   }
   return (
@@ -640,7 +644,7 @@ function LinesCard({
  * Reçetesi olmayan sayılan malzemeler (ST1-5a): satış bunlardan düşmez, eldeki stok sayımdaki miktarda sabit kalır. Liste kapalı
  * gelir (`<details>`); reçete yazılınca (ürün kartı) satıştan düşmeye başlar
  */
-function RecipelessCard({ lines }: { lines: RecipelessLine[] }) {
+function RecipelessCard({ lines, countGroups }: { lines: RecipelessLine[]; countGroups: NamedList }) {
   return (
     <Card>
       <CardContent className="px-5 py-4 text-[13px]">
@@ -657,7 +661,7 @@ function RecipelessCard({ lines }: { lines: RecipelessLine[] }) {
               <li key={l.ingredientId} className="flex items-start justify-between gap-3 py-2">
                 <span className="min-w-0">
                   <span className="block font-medium text-ink">{l.name}</span>
-                  <span className="block text-[12px] text-ink-mute">{l.group}</span>
+                  <span className="block text-[12px] text-ink-mute">{countGroupName(countGroups, l.group)}</span>
                 </span>
                 <span className="shrink-0 tabular text-ink">{countText(l.countQty, l)}</span>
               </li>

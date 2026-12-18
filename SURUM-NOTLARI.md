@@ -4,6 +4,30 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.2 (18 Aralık 2026)
+
+- Uyarı ve bilgi kutularının, açma-kapama satırlarının, kartların içindeki gri kutuların ve sayfanın altında beliren kaydetme çubuğunun köşeleri panelin kartlarıyla aynı yuvarlaklıkta; açma-kapama satırlarının yanındaki kutular da öyle (Kasa ayarlarında başka şubenin alıcılarını kullanan şubenin alıcı kutusu, Paraşüt kartları ve "Bu cihazda uyarılar" kartı). Telefonda Gelir-gider'deki ay şeridi biraz genişledi ve gri kutunun kenarına yaklaştı, her ayın dokunma alanı da genişledi; ay özetindeki ciro düğmesine klavyeyle gelindiğinde çıkan çerçeve artık üstündeki "Ciro (KDV hariç)" yazısının üstünden geçmiyor. Yazılar ve rakamlar değişmedi.
+
+## 0.105.1 (18 Aralık 2026)
+
+- Kasa ve Gelir-gider sayfalarında ve Onaylar'daki kasa raporu kartında (fotoğraflar ve düzeltme formu) iç kutuların (liste, özet, fotoğraf ve katlanır bölüm kutuları, telefondaki Gönder çubuğu) köşeleri panelin kartlarıyla aynı yuvarlaklıkta; yazılar, rakamlar ve yerleşim değişmedi.
+
+## 0.105.0 (18 Aralık 2026)
+
+- Sabit gider penceresinde kalemin Genel bakış'taki "Para nereye gitti?" grubunu (Kira, Personel, Reklam, Diğer) artık siz seçiyorsunuz; seçmediğinizde pencere kalemin adından bir öneri getirir. Pencereden kaydettiğiniz kalemin grubu, önerilen de olsa saklanır ve kalemin adı değişse de değişmez; pencerede hiç kaydetmediğiniz kalemler eskisi gibi adından bulunur. Kira stopajını ayrıca sabit gider olarak giriyorsanız o kalemi "Kira stopajı kalemi" diye işaretleyebilirsiniz: anahtar Kira bölümünde resmi kirası yazılmamış kalemde ve kira stopajı sayılan her kalemde görünür, kapattığınızda yerinde kalır ve kalem kira stopajı sayılmaz. "Stopaj iki kez sayılabilir" uyarısı bu işarete bakar. Bugünkü gruplar, uyarılar ve rakamlar değişmedi; Genel bakış'ta grupların açıklaması artık grubun nereden seçildiğini de söylüyor.
+
+## 0.104.0 (18 Aralık 2026)
+
+- Hammadde kategorilerini ve sayım gruplarını artık siz düzenliyorsunuz (Ayarlar › Hammadde kategorileri ve Sayım grupları): ekleyebilir, adını ve sırasını değiştirebilir, kullanmadığınızı pasif yapabilirsiniz. Hammadde formunda yazdığınız yeni kategori de bu listeye girer. Adı değişen kategorinin malzemeleri ve eski sayımları yerinde kalır; bugünkü liste ve rakamlar değişmedi.
+
+## 0.103.0 (17 Aralık 2026)
+
+- Asistan emin olamadığında seçenekleri düğme olarak gösteriyor (hangi şube, aynı adlı iki kayıttan hangisi, bu haftanın mı gelecek haftanın mı günü, her ay mı yalnız bu ay mı); onayladığınız işten sonra kaydı yeniden okuyup beklenenden farklıysa kartta farkı söylüyor ve Geri al'ı öne çıkarıyor.
+
+## 0.102.0 (17 Aralık 2026)
+
+- Fatura kategorilerini artık siz düzenliyorsunuz (Ayarlar › Fatura kategorileri): yeni kategori ekleyebilir, adını ve sırasını değiştirebilir, kullanmadığınızı pasif yapabilirsiniz. Adı değişen kategorinin eski faturaları raporlarda aynı satırda kalır; bugünkü liste ve rakamlar değişmedi.
+
 ## 0.101.3 (17 Aralık 2026)
 
 - Kapalı ayda bekleyen Paraşüt değişikliği yenilenirken, başı silinmiş eski notun kesik parçası artık kalmıyor; kendi yazdıklarınız korunuyor.

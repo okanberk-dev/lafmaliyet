@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
@@ -15,6 +15,8 @@ import { branchPriceTargets, branchSlotFacts, effectiveFromText, OPTION_MENU_ITE
 import { genitive } from "@/lib/recipe-change";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
+import { monthAmbiguity, paidMonthly, weekAmbiguity } from "@/lib/assistant/ambiguity";
+import { ask, option, question, QuestionError } from "@/lib/assistant/ask";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
 import type { OpName } from "@/lib/assistant/op-specs";
@@ -24,6 +26,7 @@ import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRep
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { entryDayIssue, entryUnits } from "@/lib/stok-defteri/mal-girisi";
 import {
+  DAY_SHORT,
   dayLong,
   expandShiftAbbr,
   formatShiftCell,
@@ -48,12 +51,12 @@ import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { siteLinkSecret } from "@/server/site-link";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { loadShiftPresets } from "@/server/vardiya/presets";
-import { loadShiftEntries, loadShiftWeek, shiftCandidate } from "@/server/vardiya/store";
+import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek } from "@/server/vardiya/store";
 // Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
 import { entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
 
 import { chatReceipt, chatReceiptStale } from "./receipt";
-import { expenseBranch, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
+import { expenseBranch, optionTexts, paraKartiKapisi, physicalBranch, pickByName, plainKey } from "./resolve";
 import { batchPlan, changedDates, closedMonthRefusal, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import type { OpPreview, PreviewCtx } from "./types";
 
@@ -74,6 +77,7 @@ const yesNo = (v: boolean) => (v ? "Evet" : "Hayır");
  */
 const today = (ctx: PreviewCtx) => businessDate(ctx.now);
 const latestDay = (ctx: PreviewCtx) => todayTR(ctx.now);
+const branchNames = (ctx: PreviewCtx) => ctx.branches.map((b) => b.name);
 const dayText = (date: string) => `${longDateTR(date)} ${date.slice(0, 4)}`;
 /** Para etkisinin ayı: "2026-11" → etiket "Kasım 2026" (satırın kendisi ayı ayrıca taşır) */
 const monthOf = (date: string) => date.slice(0, 7);
@@ -84,17 +88,34 @@ const monthOf = (date: string) => date.slice(0, 7);
  */
 const plainText = (v: string | undefined | null): string | null => (v ? cleanName(v, Number.POSITIVE_INFINITY) || null : null);
 
+/**
+ * Göreli gün hafta sınırında mı ("cuma" cuma günü ya da sonra söylendi): iki hafta da olabilirse kart yerine soru. Şube
+ * sorusundan önce sorulur; yoksa "Tuzla" yanıtında kullanıcının söylediği gün kaybolurdu. `past`: geçmiş gün de yazılabilir mi;
+ * `names`: araca verilen kişi ya da başlık (sade istekte geçebilen adlar; şubeler eklenir)
+ */
+function askWeek(ctx: PreviewCtx, dates: readonly string[], past: boolean, names: readonly string[]): void {
+  ask(
+    weekAmbiguity({ turns: ctx.turns, dates, today: today(ctx), past, names: [...names, ...branchNames(ctx)] }),
+    (options) => `Kullanıcının söylediği gün bu haftaya da gelecek haftaya da uyuyor. Kullanıcıya hangisi olduğunu sor (${options}); tarihi kendin seçme.`,
+  );
+}
+
 /** Ürünler adla ve boyla: önce ad (birebir, sonra adında geçen; tek ad kalmalı), sonra boy (birden çok boy varsa zorunlu) */
 function pickProduct<T extends { name: string; size: string }>(rows: readonly T[], name: string, size: string | undefined, hint = ""): T {
   const names = [...new Map(rows.map((r) => [foldName(r.name), r])).values()];
-  const chosen = pickByName(names, name, (r) => r.name, "Ürün", hint);
+  const chosen = pickByName(names, name, (r) => r.name, "Ürün", hint, { field: "urun", text: "Hangi ürün?" });
   const sizes = rows.filter((r) => foldName(r.name) === foldName(chosen.name));
   if (size) {
     const hit = sizes.find((r) => r.size === size);
     if (!hit) throw new ToolInputError(`${cleanName(chosen.name)} için ${size} boyu yok; boyları: ${sizes.map((r) => r.size).join(", ")}.`);
     return hit;
   }
-  if (sizes.length > 1) throw new ToolInputError(`${cleanName(chosen.name)} birden çok boyda (${sizes.map((r) => r.size).join(", ")}); kullanıcıya hangi boy olduğunu sor.`);
+  if (sizes.length > 1) {
+    throw new QuestionError(
+      `${cleanName(chosen.name)} birden çok boyda (${sizes.map((r) => r.size).join(", ")}); kullanıcıya hangi boy olduğunu sor.`,
+      question("boy", `${cleanName(chosen.name)}: hangi boy?`, sizes.map((r) => option(r.size === "Tek" ? "Tek boy" : `${r.size} boy`))),
+    );
+  }
   return sizes[0];
 }
 
@@ -122,7 +143,12 @@ function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_
       const linked = rows.filter((r) => r.active);
       // Bir site kalemi M ve L'yi birlikte taşır: kalem başına bir aday
       const items = [...new Map(linked.map((r) => [r.siteMenuId!, r])).values()];
-      const hit = pickByName(items, input.urun, (r) => r.name, "Siteye bağlı ürün", "Ürün siteye bağlı değilse Tükendi yapılamaz: Ürünler › ürün › Site menüsü kartından bağlayın.");
+      const hit = pickByName(items, input.urun, (r) => r.name, "Siteye bağlı ürün", "Ürün siteye bağlı değilse Tükendi yapılamaz: Ürünler › ürün › Site menüsü kartından bağlayın.", {
+        field: "urun",
+        text: "Hangi ürün?",
+        // Aynı adla iki site kalemi: panelde bağlı boylarıyla ayrılır
+        detail: (r) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === "Tek" ? "tek boy" : `${x.size} boy`)).join(", "),
+      });
       const siteMenuId = hit.siteMenuId!;
       const item = (await readSiteSnapshot()).items.find((i) => i.id === siteMenuId);
       if (!item) throw new ToolInputError("Ürünün site kalemi panelin kopyasında yok; önce Site menüsü'nden eşitleyin (/panel/urunler/site).");
@@ -176,7 +202,7 @@ const linkTriple = z.object({ ingredientId: z.number().int().positive(), factor:
 const linkArgs = linkTriple.extend({ productKey: z.string().min(2).max(300), productName: z.string().min(1).max(300) });
 const linkBefore = z.object({ link: linkTriple.nullable() });
 
-async function currentLink(productKey: string) {
+export async function currentLink(productKey: string) {
   const [l] = await db()
     .select({ ingredientId: s.parasutProductLinks.ingredientId, factor: s.parasutProductLinks.factor, updatePrice: s.parasutProductLinks.updatePrice })
     .from(s.parasutProductLinks)
@@ -188,6 +214,21 @@ async function currentLink(productKey: string) {
 const sameLink = (a: z.output<typeof linkTriple> | null, b: z.output<typeof linkTriple> | null) =>
   a === null || b === null ? a === b : a.ingredientId === b.ingredientId && Math.abs(a.factor - b.factor) < 1e-9 && a.updatePrice === b.updatePrice;
 
+/** Aynı adlı fatura ürünlerini ayıran bilgi: hangi tedarikçinin faturasında (yalnız adı başka bir üründe de geçenler okunur) */
+async function sellersOfSameNamed(products: readonly { productKey: string; productName: string }[]): Promise<Map<string, string>> {
+  const byName = new Map<string, string[]>();
+  for (const p of products) byName.set(foldName(p.productName), [...(byName.get(foldName(p.productName)) ?? []), p.productKey]);
+  const keys = [...byName.values()].filter((k) => k.length > 1).flat();
+  if (!keys.length) return new Map();
+  const rows = await db()
+    .select({ productKey: s.parasutBillLines.productKey, supplier: max(s.invoices.supplier) })
+    .from(s.parasutBillLines)
+    .innerJoin(s.invoices, eq(s.invoices.id, s.parasutBillLines.invoiceId))
+    .where(inArray(s.parasutBillLines.productKey, keys))
+    .groupBy(s.parasutBillLines.productKey);
+  return new Map(rows.flatMap((r) => (r.supplier ? [[r.productKey, r.supplier] as const] : [])));
+}
+
 const parasutLink: OpPreview<"parasut_urun_bagla", z.output<typeof linkArgs>, z.output<typeof linkBefore>> = {
   args: linkArgs,
   before: linkBefore,
@@ -196,14 +237,19 @@ const parasutLink: OpPreview<"parasut_urun_bagla", z.output<typeof linkArgs>, z.
       .selectDistinct({ productKey: s.parasutBillLines.productKey, productName: s.parasutBillLines.productName })
       .from(s.parasutBillLines)
       .where(isNotNull(s.parasutBillLines.productKey));
-    const byKey = [...new Map(keys.filter((k) => k.productKey).map((k) => [k.productKey!, { productKey: k.productKey!, productName: k.productName }])).values()];
-    const product = pickByName(byKey, input.urun, (k) => k.productName, "Paraşüt ürünü", "Adı parasut_bekleyenler'den olduğu gibi alın.");
+    const byKey = [...new Map(keys.filter((k) => k.productKey).map((k) => [k.productKey!, { productKey: k.productKey!, productName: k.productName }])).values()].sort((a, b) => (a.productKey < b.productKey ? -1 : 1));
+    const sellers = await sellersOfSameNamed(byKey);
+    const product = pickByName(byKey, input.urun, (k) => k.productName, "Paraşüt ürünü", "Adı parasut_bekleyenler'den olduğu gibi alın.", {
+      field: "urun",
+      text: "Hangi fatura ürünü?",
+      detail: (k) => sellers.get(k.productKey) ?? null,
+    });
     if (product.productKey.length > 300) throw new ToolInputError("Bu ürünün anahtarı çok uzun; Paraşüt › Ürün → hammadde bağlantıları ekranından bağlayın.");
     const ingredients = await db()
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, active: s.ingredients.active })
       .from(s.ingredients)
       .where(eq(s.ingredients.active, true));
-    const ing = pickByName(ingredients, input.hammadde, (i) => i.name, "Hammadde", "Hammaddeyi Hammaddeler ekranında açın ya da adını ara ile bulun.");
+    const ing = pickByName(ingredients, input.hammadde, (i) => i.name, "Hammadde", "Hammaddeyi Hammaddeler ekranında açın ya da adını ara ile bulun.", { field: "hammadde", text: "Hangi hammadde?" });
     const prev = await currentLink(product.productKey);
     const next = { ingredientId: ing.id, factor: input.carpan, updatePrice: input.fiyatGuncellensin };
     if (sameLink(prev, next)) throw NO_CHANGE("Bu ürün zaten bu hammaddeye bu çarpanla bağlı");
@@ -259,9 +305,15 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
   args: reminderArgs,
   before: reminderBefore,
   async preview(input, ctx) {
+    // Yinelenen hatırlatıcıda gün adı tek bir güne değil tekrara aittir ("cumaları")
+    if (input.tekrar === "none") askWeek(ctx, [input.ilkTarih], false, [input.baslik]);
+    // Aylık ödemenin hatırlatıcısı: kullanıcı tekrarı söylemediyse "her ay mı, yalnız bu ay mı" sorulur (asistan seçmez)
+    if ((input.tekrar === "none" || input.tekrar === "monthly") && paidMonthly(input.tur, input.baslik)) {
+      ask(monthAmbiguity({ turns: ctx.turns, month: monthOf(input.ilkTarih), names: branchNames(ctx) }), (options) => `Kullanıcı ödemenin tekrarını söylemedi. Kullanıcıya sor: ${options}; kendin seçme.`);
+    }
     const b = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:hatirlatici_ekle");
     const title = plainText(input.baslik);
-    if (!title) throw new ToolInputError("Hatırlatıcının başlığı boş; kullanıcıya sor.");
+    if (!title) throw new QuestionError("Hatırlatıcının başlığı boş; kullanıcıya sor.", question("baslik", "Hatırlatıcının adı ne olsun?", []));
     const [{ maxId }] = await db().select({ maxId: max(s.reminders.id) }).from(s.reminders);
     const same = await db()
       .select({ id: s.reminders.id, title: s.reminders.title })
@@ -332,13 +384,20 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
   before: reminderPaidBefore,
   async preview(input, ctx) {
     const rows = await db().select().from(s.reminders).where(eq(s.reminders.active, true));
-    const r = pickByName(rows, input.hatirlatici, (x) => x.title, "Açık hatırlatıcı", "Ödemeler › Hatırlatıcılar'daki başlığıyla yazın.");
+    const branchOf = (x: { branchId: string | null }) => (x.branchId ? (ctx.branches.find((b) => b.id === x.branchId)?.name ?? x.branchId) : "İşletme geneli");
+    rows.sort((a, b) => a.id - b.id);
+    const r = pickByName(rows, input.hatirlatici, (x) => x.title, "Açık hatırlatıcı", "Ödemeler › Hatırlatıcılar'daki başlığıyla yazın.", {
+      field: "hatirlatici",
+      text: "Hangi hatırlatıcı?",
+      // Aynı adlı iki hatırlatıcı şubesi ve günüyle ayrılır; tutarı yazılmaz (maaş hatırlatıcısının tutarı modele gitmez)
+      detail: (x) => `${branchOf(x)} · ${dateTR(x.dueDate)}`,
+    });
     // Hatırlatıcının şubesi yabancı para birimliyse kart kapalı (PN10): "Tümü"den ya da Tuzla'dan adıyla seçilen Nairobi
     // hatırlatıcısı Türk lirası işaretiyle gösterilmez (seçili kapsamın kapısı yalnız seçili şubeye bakar)
     paraKartiKapisi("islem:hatirlatici_odendi", r.branchId, ctx.branches);
     const next = nextOccurrence(r.dueDate, r.repeat as ReminderRepeat, r.anchorDate);
     const clear = next !== null && taxAmountTravels(r);
-    const branch = r.branchId ? (ctx.branches.find((b) => b.id === r.branchId)?.name ?? r.branchId) : "İşletme geneli";
+    const branch = branchOf(r);
     const warnings = ["Yalnız işaret: banka ödemesi yapmaz."];
     if (clear) warnings.unshift("Bu dönemin vergi tutarı sıradaki döneme taşınmaz (silinir); Geri al geri yazar.");
     if (next && next < today(ctx)) warnings.unshift("Sıradaki dönem de geçmişte: yalnız bir dönem kapanır. Birden çok dönemi birden kapatmak Ödemeler ekranından.");
@@ -441,21 +500,30 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       })
       // para-kapsamı: faturanın şubesi yabancı para birimli şube olamaz (P3, src/lib/invoice-branch.ts); ödenmemiş faturalar Türk lirasıdır
       .from(s.invoices)
-      .where(eq(s.invoices.unpaid, true));
+      .where(eq(s.invoices.unpaid, true))
+      // Seçenekler eskiden yeniye: sekizden çoksa en eski ödenmemişler düğme olur
+      .orderBy(asc(s.invoices.date), asc(s.invoices.id));
     const q = foldName(input.tedarikci);
     const bySupplier = rows.filter((r) => foldName(r.supplier) === q);
     let hits = bySupplier.length ? bySupplier : rows.filter((r) => foldName(r.supplier).includes(q));
     if (!hits.length) throw new ToolInputError(`“${cleanName(input.tedarikci, 60)}” adına ödenmemiş fatura bulunamadı (tedarikci_ozeti ile adı ve faturaları kontrol edin).`);
     if (new Set(hits.map((r) => foldName(r.supplier))).size > 1) {
-      throw new ToolInputError(`Birden çok tedarikçi eşleşti: ${[...new Set(hits.map((r) => cleanName(r.supplier)))].slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`);
+      const names = [...new Map(hits.map((r) => [foldName(r.supplier), cleanName(r.supplier)])).values()];
+      throw new QuestionError(
+        `Birden çok tedarikçi eşleşti: ${names.slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,
+        question("tedarikci", "Hangi tedarikçi?", names.map((n) => option(n))),
+      );
     }
     if (input.faturaNo) hits = hits.filter((r) => r.invoiceNo && foldName(r.invoiceNo) === foldName(input.faturaNo!));
     if (input.faturaTarihi) hits = hits.filter((r) => r.date === input.faturaTarihi);
     if (input.tutar !== undefined) hits = hits.filter((r) => Math.abs(r.payable - input.tutar!) < 0.01);
     if (!hits.length) throw new ToolInputError("Verilen numara, tarih ya da tutarla ödenmemiş fatura bulunamadı; tedarikci_ozeti ile faturaları kontrol edin.");
     if (hits.length > 1) {
-      const list = hits.slice(0, 6).map((r) => `${dateTR(r.date)} · ${r.invoiceNo ? cleanName(r.invoiceNo, 30) : "numarasız"} · ${tl(r.payable, 2)}`);
-      throw new ToolInputError(`Bu tedarikçinin ${hits.length} ödenmemiş faturası var: ${list.join("; ")}. Kullanıcıya hangisi olduğunu sor (numara, tarih ya da tutar).`);
+      const texts = hits.map((r) => `${dateTR(r.date)} · ${r.invoiceNo ? cleanName(r.invoiceNo, 30) : "numarasız"} · ${tl(r.payable, 2)}`);
+      const found = `Bu tedarikçinin ${hits.length} ödenmemiş faturası var: ${texts.slice(0, 6).join("; ")}.`;
+      // Günü, numarası ve tutarı aynı faturalar soruyla ayrılmaz: kullanıcı seçse de aynı soru dönerdi
+      if (new Set(texts).size === 1) throw new ToolInputError(`${found} Gün, numara ve tutar aynı: asistan ayıramaz; kullanıcı Faturalar ekranından işaretler (/panel/faturalar).`);
+      throw new QuestionError(`${found} Kullanıcıya hangisi olduğunu sor (numara, tarih ya da tutar).`, question("fatura", "Hangi fatura?", texts.map((x) => option(x))));
     }
     const inv = hits[0];
     const status = input.durum === "odendi" ? "paid" : "requested";
@@ -534,14 +602,20 @@ const supplierPayment: OpPreview<"tedarikci_odemesi_ekle", z.output<typeof suppl
   before: emptyBefore,
   async preview(input, ctx) {
     if (input.tarih > latestDay(ctx)) throw new ToolInputError("Ödeme günü ileri bir tarih olamaz.");
-    const cards = await db().select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases }).from(s.suppliers);
+    const cards = await db().select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases, createdAt: s.suppliers.createdAt }).from(s.suppliers).orderBy(s.suppliers.id);
+    // Aynı adlı iki kart açıldığı günle ayrılır (vergi numarası yazılmaz: şahısta kimlik numarasıdır)
+    const texts = optionTexts(cards, (c) => c.name, (c) => `${dateTR(todayTR(c.createdAt))} tarihli kart`);
     const q = foldName(input.tedarikci);
     const namesOf = (c: (typeof cards)[number]) => [c.name, ...(c.aliases ?? [])];
     let hits = cards.filter((c) => namesOf(c).some((n) => foldName(n) === q));
+    if (!hits.length) hits = cards.filter((c) => plainKey(texts.get(c)!) === plainKey(input.tedarikci));
     if (!hits.length) hits = cards.filter((c) => namesOf(c).some((n) => foldName(n).includes(q)));
     if (!hits.length)
       throw new ToolInputError(`“${cleanName(input.tedarikci, 60)}” için tedarikçi kartı yok. İlk ödeme kartı açar; bunu Tedarikçiler › tedarikçi › Ödeme ekle'den kullanıcı yapar (/panel/tedarikciler).`);
-    if (hits.length > 1) throw new ToolInputError(`Birden çok tedarikçi kartı eşleşti: ${hits.slice(0, 6).map((c) => cleanName(c.name)).join(", ")}. Kullanıcıya hangisi olduğunu sor.`);
+    if (hits.length > 1) {
+      const names = hits.map((c) => texts.get(c)!);
+      throw new QuestionError(`Birden çok tedarikçi kartı eşleşti: ${names.slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`, question("tedarikci", "Hangi tedarikçi?", names.map((n) => option(n))));
+    }
     const card = hits[0];
     const sameDay = await db()
       .select({ amount: s.supplierEntries.amount })
@@ -597,7 +671,7 @@ const ingredientPriceChange: OpPreview<"hammadde_fiyati_degistir", z.output<type
   before: ingredientPriceBefore,
   async preview(input, ctx) {
     const rows = await db().select().from(s.ingredients).where(eq(s.ingredients.active, true));
-    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Hammadde", "Adını ara ile bulun.");
+    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: "Hangi hammadde?" });
     if (ing.priceSource === "water") throw new ToolInputError("Su ve buz maliyetsiz sayılır; fiyatı yazılmaz (Hammaddeler'de fiyat kaynağı Fatura / elle yapılırsa yazılır).");
     if (Math.abs(ing.packagePrice - input.paketFiyati) < 0.0001) throw NO_CHANGE(`${cleanName(ing.name)} paket fiyatı zaten ${tl(ing.packagePrice, 2)}`);
     const clear = input.tahminiKalksin ?? true;
@@ -844,6 +918,9 @@ async function activeCategories() {
   return db().select({ id: s.expenseCategories.id, name: s.expenseCategories.name }).from(s.expenseCategories).where(eq(s.expenseCategories.active, true));
 }
 
+const pickCategory = (rows: Awaited<ReturnType<typeof activeCategories>>, name: string) =>
+  pickByName(rows, name, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.", { field: "kategori", text: "Hangi gider kategorisi?" });
+
 const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, z.output<typeof emptyBefore>> = {
   args: cashOutArgs,
   before: emptyBefore,
@@ -864,8 +941,11 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     const receipt = await receiptPart(input.fisFotografi, ctx, { amount: input.tutar, day: date });
     // Fotoğraflı satırın belgesi okunandan (belgesiz denmişse fiş): kasa formu da fişli satırı "Belgesiz" yazmaz
     const docType = receipt ? (input.belge === "yok" ? (receipt.docType ?? "fis") : input.belge) : input.belge;
-    if (input.harcamalaraYaz && !input.kategori) throw new ToolInputError("Aylık harcamalar'a yazılacaksa gider kategorisi gerekli; kullanıcıya sor.");
-    const cat = !teslim && input.kategori ? pickByName(await activeCategories(), input.kategori, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.") : null;
+    if (input.harcamalaraYaz && !input.kategori) {
+      const names = (await activeCategories()).map((c) => c.name).sort((x, y) => x.localeCompare(y, "tr"));
+      throw new QuestionError("Aylık harcamalar'a yazılacaksa gider kategorisi gerekli; kullanıcıya sor.", question("kategori", "Hangi gider kategorisi?", names.map((n) => option(n))));
+    }
+    const cat = !teslim && input.kategori ? pickCategory(await activeCategories(), input.kategori) : null;
     // Şubenin bu günü AsilPOS'taysa kasadan çıkan AsilPOS'ta girilir (docs/ASILPOS.md, KASA-RAPORU.md): panelden eklenen
     // satır AsilPOS'un nakit sayımına girmez; aynı tür ve tutarda AsilPOS hareketi gün sonunda bu satırı sahiplenir
     const asilposDay = isAsilposDay(date, await loadBranchSwitchDay(b.id, db()));
@@ -952,7 +1032,7 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
     // Kaydın şubesinin para birimi (PN10; işletme geneli kayıt ana para biriminde): yazım da (saveExpenseEntry › ayniParaKaydi)
     const para = eb.branchId ? subeninParasi(ctx.branches, eb.branchId) : ANA_PARA_BICIMI;
     kartParasi(para, input.tutar, input.fisFotografi);
-    const cat = pickByName(await activeCategories(), input.kategori, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.");
+    const cat = pickCategory(await activeCategories(), input.kategori);
     const lines: OpCardLine[] = [
       { label: "Kategori", to: cleanName(cat.name) },
       { label: "Tutar", to: para.tl(input.tutar, 2) },
@@ -1025,7 +1105,7 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
         .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
         .from(s.ingredients)
         .where(eq(s.ingredients.active, true));
-      const i = pickByName(rows, input.hammadde!, (r) => r.name, "Hammadde", "Adını ara ile bulun.");
+      const i = pickByName(rows, input.hammadde!, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: "Hangi hammadde?" });
       target = { productId: null, ingredientId: i.id, name: i.name, unit: i.countUnit ?? i.unit };
     }
     const kindLabel = input.tur === "zayi" ? "Zayi" : "İkram";
@@ -1093,10 +1173,15 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
       .from(s.ingredients)
       .where(eq(s.ingredients.active, true));
-    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Malzeme", "Adını ara ile bulun.");
+    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Malzeme", "Adını ara ile bulun.", { field: "hammadde", text: "Hangi malzeme?" });
     const units = entryUnits(ing);
     const unit = input.birim ? units.find((u) => foldName(u.unit) === foldName(input.birim!)) : units[0];
-    if (!unit) throw new ToolInputError(`${cleanName(ing.name)} şu birimlerle girilir: ${units.map((u) => u.unit).join(", ")}. Kullanıcıya hangisi olduğunu sor.`);
+    if (!unit) {
+      throw new QuestionError(
+        `${cleanName(ing.name)} şu birimlerle girilir: ${units.map((u) => u.unit).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,
+        question("birim", `${cleanName(ing.name)}: hangi birimle?`, units.map((u) => option(u.unit))),
+      );
+    }
     // Dönem: mühürlü dönem ve açık dönemin başından önce (yazım çekirdeğinin kendi ön denetimi, salt okur)
     const period = await periodsIssue(db(), date, [{ id: b.id }]);
     if (period) throw new ToolInputError(`${sentence(period.message)} Kart açılmadı.`);
@@ -1152,17 +1237,32 @@ export async function personCells(branchId: string, monday: string, ref: string)
   return days.map((d) => entries.find((e) => e.ref === ref && e.date === d)?.cell ?? null);
 }
 
+/** Vardiyaya yazılabilen kişiler ve aynı adlı ikisini ayıran bilgi: hesabı ve o haftaki günleri (ücret ve e-posta yazılmaz) */
+function peopleOf(week: Pick<ShiftWeek, "rows" | "others">): { ref: string; name: string; hint: string }[] {
+  const planned = (cells: readonly (ShiftCell | null)[]) => {
+    const days = DAY_SHORT.filter((_, i) => cells[i]);
+    return days.length ? `o hafta ${days.join(", ")} yazılı` : "o hafta boş";
+  };
+  return [
+    ...week.rows.map((r) => ({ ref: r.ref, name: r.name, hint: `${r.userId === null ? "hesabı yok" : "hesabı var"}, ${planned(r.cells)}` })),
+    ...week.others.map((o) => ({ ref: userRef(o.id), name: o.name, hint: "hesabı var, o hafta boş" })),
+  ];
+}
+
+const pickPerson = (people: readonly { ref: string; name: string; hint: string }[], name: string) =>
+  pickByName(people, name, (p) => p.name, "Kişi", "Kişinin adını Vardiya ekranındaki gibi yazın.", { field: "kisi", text: `“${cleanName(name, 40)}” kim?`, detail: (p) => p.hint });
+
 const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.output<typeof shiftBefore>> = {
   args: shiftArgs,
   before: shiftBefore,
   async preview(input, ctx) {
+    askWeek(ctx, input.gunler.map((g) => g.gun), true, [input.kisi]);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hucre_yaz");
     const monday = weekStart(input.gunler[0].gun);
     if (input.gunler.some((g) => weekStart(g.gun) !== monday)) throw new ToolInputError("Günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
     if (new Set(input.gunler.map((g) => g.gun)).size !== input.gunler.length) throw new ToolInputError("Aynı gün iki kez verildi.");
     const [week, presets] = await Promise.all([loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true }), loadShiftPresets(b.id, db())]);
-    const people = [...week.rows.map((r) => ({ ref: r.ref, name: r.name })), ...week.others.map((o) => ({ ref: userRef(o.id), name: o.name }))];
-    const person = pickByName(people, input.kisi, (p) => p.name, "Kişi", "Kişinin adını Vardiya ekranındaki gibi yazın.");
+    const person = pickPerson(peopleOf(week), input.kisi);
     const days = weekDays(monday);
     const old = await personCells(b.id, monday, person.ref);
     // Bugünkü ekran hesabı: hücre kayıtta yoksa planlanmamış; kişi ızgarada satırı olmayan bir hesapsa da öyle
@@ -1258,23 +1358,23 @@ async function batchStale(args: BatchArgs, before: BatchBefore): Promise<string 
 
 /** Şubenin vardiyaya yazılabilen kişileri: haftanın satırları ve "Kişi ekle" önerileri (ekranın listesi) */
 async function shiftPeople(b: { id: string; name: string }, monday: string) {
-  const week = await loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true });
-  return [...week.rows.map((r) => ({ ref: r.ref, name: r.name })), ...week.others.map((o) => ({ ref: userRef(o.id), name: o.name }))];
+  return peopleOf(await loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true }));
 }
 
 const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_yaz");
     const all = input.kisiler.flatMap((k) => k.gunler.map((g) => g.gun));
+    askWeek(ctx, all, true, input.kisiler.map((k) => k.kisi));
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_yaz");
     const monday = weekStart(all[0]);
     if (all.some((d) => weekStart(d) !== monday)) throw new ToolInputError("Bütün günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
     const [people, presets, fresh] = await Promise.all([shiftPeople(b, monday), loadShiftPresets(b.id, db()), weekCellsByRef(b.id, monday)]);
     const days = weekDays(monday);
     const targets: ShiftTarget[] = [];
     for (const k of input.kisiler) {
-      const person = pickByName(people, k.kisi, (p) => p.name, "Kişi", "Kişinin adını Vardiya ekranındaki gibi yazın.");
+      const person = pickPerson(people, k.kisi);
       if (targets.some((t) => t.ref === person.ref)) throw new ToolInputError(`${cleanName(person.name)} iki kez verildi; günlerini tek kişide birleştir.`);
       if (new Set(k.gunler.map((g) => g.gun)).size !== k.gunler.length) throw new ToolInputError(`${cleanName(person.name)} için aynı gün iki kez verildi.`);
       const old = fresh.get(person.ref)?.cells ?? Array<ShiftCell | null>(7).fill(null);
@@ -1368,6 +1468,7 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
+    askWeek(ctx, [input.gun], true, []);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_gun_bosalt");
     const monday = weekStart(input.gun);
     const i = weekDays(monday).indexOf(input.gun);

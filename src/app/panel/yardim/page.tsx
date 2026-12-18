@@ -323,19 +323,22 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
       },
       {
         id: "kafe-disi",
-        q: "Karaoke box ve Alp Koç faturaları",
+        q: "Karaoke box ve ortak hesabı faturaları",
         a: (
           <>
-            Aynı Paraşüt hesabına gelen karaoke box faturaları ve ortak Alp Koç&apos;un aldıkları (kola ile Damla suyun geldiği Pruva faturaları) kafe dışıdır: kategorisi
-            Karaoke box ya da Alp Koç olan fatura kafenin fatura toplamına, gelir-giderine, mal maliyetine ve hammaddelerin alınan miktarına girmez;{" "}
+            Aynı Paraşüt hesabına gelen karaoke box faturaları ve ortağın aldıkları (kola ile Damla suyun geldiği Pruva faturaları) kafe dışıdır: kategorisinin rolü
+            kafe dışı ya da ortak hesabı olan fatura kafenin fatura toplamına, gelir-giderine, mal maliyetine ve hammaddelerin alınan miktarına girmez;{" "}
             <Path href="/panel/faturalar" /> ekranının aylık özetinde Toplam&apos;ın altında ayrı satırda görünür. Yanlış tarafta duran bir faturanın kategorisini
             değiştirin; bir tedarikçinin faturaları hep aynı kategoriye gidecekse <Path href="/panel/parasut" /> › Kategori kuralları&apos;na tedarikçi kuralı ekleyin.
+            Kategorileri <Path href="/panel/ayarlar" /> › Fatura kategorileri&apos;nde ekler, adlandırır, sıralar ve pasif yaparsınız; adı değişen kategorinin
+            eski faturaları raporlarda aynı satırda kalır.
           </>
         ),
         icon: Receipt,
         links: [
           { href: "/panel/faturalar", label: "Faturalar" },
           { href: "/panel/parasut", label: "Kategori kuralları" },
+          { href: "/panel/ayarlar#fatura-kategorileri", label: "Fatura kategorileri" },
         ],
       },
       {
@@ -343,11 +346,16 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Yeni malzeme eklemek",
         a: (
           <>
-            <Path href="/panel/hammaddeler" /> › Yeni hammadde. Eklediğiniz malzeme reçete kartlarındaki listede çıkar; sayım birimini seçerseniz bu aydan itibaren sayım listesine de girer (geçen ayın sayımına da girecekse o ayın sayımında Listeye ekle).
+            <Path href="/panel/hammaddeler" /> › Yeni hammadde. Eklediğiniz malzeme reçete kartlarındaki listede çıkar; sayım birimini seçerseniz bu aydan itibaren sayım listesine de girer (geçen ayın sayımına da girecekse o ayın sayımında Listeye ekle). Kategorileri ve sayım gruplarını{" "}
+            <Path href="/panel/ayarlar" />&apos;da ekler, adlandırır, sıralar ve pasif yaparsınız.
           </>
         ),
         icon: Package,
-        links: [{ href: "/panel/hammaddeler", label: "Hammaddeler" }],
+        links: [
+          { href: "/panel/hammaddeler", label: "Hammaddeler" },
+          { href: "/panel/ayarlar#hammadde-kategorileri", label: "Hammadde kategorileri" },
+          { href: "/panel/ayarlar#sayim-gruplari", label: "Sayım grupları" },
+        ],
       },
       {
         id: "sayim-kalem",

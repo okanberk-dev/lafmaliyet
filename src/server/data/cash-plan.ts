@@ -6,6 +6,7 @@ import type { Model } from "@/lib/calc/engine";
 import { buildCashPlan, goodsRows, parseCashPlanState, planCashReports, planInputFromModel, SALES_LOOKBACK_DAYS, type CashPlan, type CashPlanInput, type CashPlanState } from "@/lib/cash-plan";
 import { BRANCH_PLAN_EXCLUDED, branchCashFlow, branchPlanWithoutTax, hideSharedFlow, isTaxPlanReminder, ownPlanInvoice, sharedPlanIdsOf, type BranchCashFlow } from "@/lib/cash-plan-branch";
 import type { PayrollSettings } from "@/lib/bordro/settings";
+import { datasetCategories } from "@/lib/invoice-categories";
 import { addDays, type UpcomingItem } from "@/lib/reminders";
 import { unreachable } from "@/lib/unreachable";
 import { loadExpectedDebtsByCard } from "@/server/data/cari";
@@ -136,7 +137,7 @@ export async function loadCashPlan(model: Model, upcoming: Awaited<ReturnType<ty
     payrollSettingsForPlan(),
   ]);
   const termOf = (supplier: string) => (paidOnDelivery(supplier) ? 0 : (termDays(supplier) ?? up.settings.invoiceTermDays));
-  const goods = goodsRows(model.ds.invoices, today, termOf);
+  const goods = goodsRows(datasetCategories(model.ds), model.ds.invoices, today, termOf);
   const fromModel = planInputFromModel(model, today, payrollSettings ?? undefined);
   const built = buildCashPlan({
     ...fromModel,

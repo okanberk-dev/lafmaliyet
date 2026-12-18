@@ -3,6 +3,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
+import type { InvoiceCategories } from "@/lib/invoice-categories";
 import { lineTarget, splitLinesFor, type SplitLine } from "@/lib/invoice-split";
 import { notIngredientOf, parseIgnored, parseIgnoredSuppliers } from "@/lib/product-ignore";
 import { schema as s, type DB } from "@/server/db";
@@ -13,7 +14,7 @@ import { PRODUCT_IGNORE_KEY, SUPPLIER_IGNORE_KEY } from "@/server/parasut/keys";
  * hedefleri (hammaddeye bağlı → mal alışı; nedenli "hammadde değil" ürün ya da tedarikçi kuralı → nedeninin yeri;
  * gerisi faturanın kategorisi). Yalnız payı faturanın kendi payından ayrılan faturalar döner: fatura → kalemler.
  */
-export async function loadSplitLines(db: DB, invoices: readonly { id: number; category: string; supplier: string }[]): Promise<Map<number, SplitLine[]>> {
+export async function loadSplitLines(db: DB, cats: InvoiceCategories, invoices: readonly { id: number; category: string; supplier: string }[]): Promise<Map<number, SplitLine[]>> {
   const [lines, links, state] = await Promise.all([
     db
       .select({ invoiceId: s.parasutBillLines.invoiceId, productKey: s.parasutBillLines.productKey, net: s.parasutBillLines.netTotal })
@@ -37,7 +38,7 @@ export async function loadSplitLines(db: DB, invoices: readonly { id: number; ca
       const not = isLinked ? null : notIngredientOf({ productKey: l.productKey, supplierKey }, products, suppliers);
       return { net: l.net, to: lineTarget({ linked: isLinked, reason: not?.reason ?? null }) };
     });
-    const split = splitLinesFor(inv.category, targets);
+    const split = splitLinesFor(cats, inv.category, targets);
     if (split) out.set(inv.id, split);
   }
   return out;

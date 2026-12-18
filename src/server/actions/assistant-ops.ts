@@ -29,8 +29,11 @@ export async function readAssistantOp(opId: string): Promise<OpOutcome> {
   return readOp({ id: me.id, name: me.name, role: "admin" as const }, opId);
 }
 
-/** Sonuç kartının Geri al'ı (yalnız katalogda geri alması tanımlı işlemlerde, 1 saat) */
-export async function undoAssistantOp(opId: string): Promise<OpOutcome> {
+/**
+ * Sonuç kartının Geri al'ı (yalnız katalogda geri alması tanımlı işlemlerde, 1 saat). `diffSeen`: kart tutmayan doğrulamanın
+ * farkını gösteriyor; göstermiyorsa fark varken geri alınmaz, fark döner
+ */
+export async function undoAssistantOp(opId: string, diffSeen: boolean): Promise<OpOutcome> {
   const me = await requireAdmin();
-  return undoOp({ id: me.id, name: me.name, role: "admin" as const }, opId);
+  return undoOp({ id: me.id, name: me.name, role: "admin" as const }, opId, new Date(), diffSeen === true);
 }

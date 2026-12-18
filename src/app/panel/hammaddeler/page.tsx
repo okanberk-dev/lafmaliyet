@@ -12,6 +12,7 @@ import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { latestSalesMonth } from "@/lib/calc/insights";
 import { ingredientChanges } from "@/lib/calc/price-impact";
 import { num, pct } from "@/lib/format";
+import { datasetCountGroups, datasetIngredientCategories, sortByList } from "@/lib/ingredient-lists";
 import { UNIT_WASTE_DAYS } from "@/lib/ingredient-unit";
 import { readingFits, readingText } from "@/lib/invoice-reading";
 import {
@@ -40,8 +41,7 @@ import { holdReadingState, loadInvoiceReadings, readingKey } from "@/server/invo
 
 
 import { activeUses, ingredientBreakdowns } from "./breakdowns";
-import { sortCategories } from "./categories";
-import { CountUp, IngredientsClient, NewIngredientButton, type IngredientRow } from "./ingredients-client";
+import { CountUp, IngredientsClient, NewIngredientButton, type IngredientLists, type IngredientRow } from "./ingredients-client";
 import { ListAnchor } from "./list-anchor";
 import { PriceHolds, type HoldView, type RecentHoldView } from "./price-holds";
 
@@ -229,11 +229,13 @@ async function IngredientsContent() {
 
   // Süzgeçler (?ara, ?durum, ?kategori, ?sirala) istemcide adresten okunur; ⌘K paleti ?ara=<ad> ile gönderir
   const active = rows.filter((r) => r.active);
-  const categories = sortCategories(rows.map((r) => r.category));
+  // Kategorinin ve sayım grubunun ekrandaki adı ve sırası Ayarlar'dan; satırlarda kayıttaki değer durur
+  const lists: IngredientLists = { categories: datasetIngredientCategories(model.ds), groups: datasetCountGroups(model.ds) };
+  const categories = sortByList(lists.categories, rows.map((r) => r.category));
   const estimates = active.filter((r) => r.isEstimate).length;
   const unused = active.filter((r) => !activeUses(r)).length;
   // Kartların dökümü (karta dokununca açılan pencere): yüklenen satırlardan
-  const breakdown = ingredientBreakdowns(rows);
+  const breakdown = ingredientBreakdowns(rows, lists.categories);
   const categoryCount = new Set(active.map((r) => r.category)).size;
   const estimateShare = active.length ? pct(estimates / active.length, 0) : null;
   // Yeni malzemeye önerilen Alış KDV'si: sayım grubunun olağan oranı (Ayarlar › Oranlar; bu ayın değeri, bugünkü öneri)
@@ -246,7 +248,7 @@ async function IngredientsContent() {
         title="Hammaddeler"
         description={DESCRIPTION}
         more={MORE}
-        actions={<NewIngredientButton categories={categories} rows={rows} groupVat={groupVat} />}
+        actions={<NewIngredientButton categories={categories} lists={lists} rows={rows} groupVat={groupVat} />}
       />
       <div className="mb-6 grid grid-cols-2 gap-3 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-3 lg:gap-6">
         <StatBreakdown
@@ -310,7 +312,7 @@ async function IngredientsContent() {
       {/* Dökümdeki bağlantıların çapası (#hammadde-listesi): süzülmüş listeye kayar */}
       <ListAnchor>
         {/* Şube seçiliyken kullanım o şubenin satışından (şube kapsamı C P2-8) */}
-        <IngredientsClient rows={rows} categories={categories} groupVat={groupVat} usageScope={model.ds.branchView ? `${model.ds.branchView.name} satışı` : null} />
+        <IngredientsClient rows={rows} categories={categories} lists={lists} groupVat={groupVat} usageScope={model.ds.branchView ? `${model.ds.branchView.name} satışı` : null} />
       </ListAnchor>
     </>
   );

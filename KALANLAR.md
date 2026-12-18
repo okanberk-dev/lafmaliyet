@@ -36,43 +36,146 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | yayında (#519 #521 ile girdi, 0.96.3) |
 | 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | yayında (#517 #521 ile girdi, 0.96.1) |
 | 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22). Adreslerin hepsi öbür şubeye bağlıyken sabah işinin "kısmen" sayılmaması düştü: PN09 ile çelişiyor (MANTIKSIZLAR.md) | yayında (#518 #521 ile girdi, 0.96.2) |
-| 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | PR #525 (taban #524), incelendi: Pro'nun sınırları 17 Ara'da Vercel belgesinden okundu (günlük 1 gün, cron dakikasında, günde 6000 dağıtım, herhangi bir eski canlıya geri alma, log drain Pro'da); sürüm yok |
-| 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | PR #526 (0.101.1, taban #525), incelendi: boolean yerine ay kümesi (bu ay ve sonrası kayıtlı fatura ve yürürlükteki yurt dışı sabit giderden); öbür satırlar ve kartlar aynı |
-| 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | PR #527 (0.101.2, taban #526), incelendi: yeni kalem eski kalemin şube satırlarını, "menüden kaldırıldı" durumunu, KDV oranını, hizmet bayrağını ve görselini devralır; fiyat satırları ve öbür boy aynı; DB testi `tests/boy-sube-uyeligi-db.test.ts` |
-| 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | PR #528 (0.101.3, taban #527), incelendi; zincirin ucu: yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
-| 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | sırada |
-| 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan | sırada |
-| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |
-| 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
-| 11 | DP9 | Köşelerin kalanı; Gelir-gider'in telefondaki ay çubuğu 24 px | sırada |
+| 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | yayında (#525 #528 ile girdi): Pro'nun sınırları 17 Ara'da Vercel belgesinden okundu (günlük 1 gün, cron dakikasında, günde 6000 dağıtım, herhangi bir eski canlıya geri alma, log drain Pro'da); sürüm yok |
+| 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | yayında (#526 #528 ile girdi, 0.101.1): boolean yerine ay kümesi (bu ay ve sonrası kayıtlı fatura ve yürürlükteki yurt dışı sabit giderden); öbür satırlar ve kartlar aynı |
+| 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | yayında (#527 #528 ile girdi, 0.101.2): yeni kalem eski kalemin şube satırlarını, "menüden kaldırıldı" durumunu, KDV oranını, hizmet bayrağını ve görselini devralır; fiyat satırları ve öbür boy aynı; DB testi `tests/boy-sube-uyeligi-db.test.ts` |
+| 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | yayında (#528, 0.101.3, 17 Ara 21:37): yeni bekleyen söz yazılırken eski sözden kalan parça panelin yazdığının harfi harfine sonuysa çıkar (baş ya da kapalı dönem sözünden kesik); değişenlerin içinden kesik, sahibin sözü ya da satır sonu taşıyan parça kalır; söz yardımcıları `pending-note.ts`'e taşındı |
+| 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | PR #530 (0.102.0, taban #529), iki kez bağımsız incelendi; göç 0141: liste `invoice_categories`'te, kayıtlardaki değer değişmeyen anahtar, ekrandaki ad ayrı alan; tohum göçten önceki listenin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP5 kararları") |
+| 11 | DP5-b | Çalışma kitabı, "Aylık Alımlar": kafe dışı satırın SUMIFS ölçütü satırın etiketine ("Karaoke box (kafe dışı, TOPLAM'a girmez)") bakıyor, Faturalar sayfasında yalnız ad var; dosya yeniden hesaplanınca o satır 0 olur. DP5'ten önce de böyleydi; TOPLAM ve Mal maliyeti etkilenmez. Ölçüt etiketten ayrılır; dosya ve altın karşılığı değişir | sırada |
+| 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan, Ayarlar'da düzenlenir; göçlü | PR #532 (0.104.0, taban #531), bir kez bağımsız incelendi: 9 bulgunun 8'i doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0142: `ingredient_categories` ve `count_groups`, malzemedeki değer değişmeyen anahtar; tohum koddaki listelerin aynısı, rakamlar ve çıktılar aynı. Kararlar aşağıda ("DP6 kararları") |
+| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | PR #533 (0.105.0, taban #532), bir kez bağımsız incelendi: 6 bulgunun 6'sı doğrulandı ve düzeltildi; düzeltme ayrıca incelenmedi. Göç 0143: `fixed_expenses`'e iki boş sütun (`panel_group`, `rent_stopaj_item`), göç doldurmaz; boş kalem bugünkü gibi adından, pencere addan önerir ve kaydeder; kapatılan kira stopajı anahtarı yerinde kalır, "değil" yazılır; rakamlar ve çıktılar aynı; yalnız Genel bakış balonundaki grup açıklaması "grubu seçilmedikçe" der ve seçimin yerini söyler (çalışma kitabı ve dışa aktarım eski cümlede, aşağıda). "Stopaj tahmini" kira stopajının çift sayım uyarısıdır (stopaj profili 27 Kasım'dan beri kartta). Kararlar aşağıda ("DP7 kararları") |
+| 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | PR #534 (0.105.1, taban #533), iki açıdan bağımsız incelendi: 5 bulgunun 3'ü doğrulandı (bağlı şubenin alıcı kutusu geri alındı, sürüm notu Onaylar'ı da sayar, dal DP7'nin ucuna dizilir), 1'i çürütüldü (kuyu rolü), 1'i önceden var (DP9'a). Kasa ve Gelir-gider'de 22 sınıf kitin belirtecine (TASARIM.md §1 "Köşe": kutu `rounded-card` 20, tek satırlık kontrol `rounded-full` 2); görsel farkı yalnız köşelerde. 7 sınıf bırakıldı: kitte karşılığı olmayan 6'sı (Gelir-gider tablosunun ve telefon görünümünün hücreleri, kasadan çıkışın küçük resmi) ve Kasa ayarlarında bağlı şubenin alıcı kutusu (hemen üstündeki ToggleRow'la eş kutu). Raporlar'da hedef sınıf yok (iki kart kitin `rounded-3xl`'inde). Kitin kendi Well, FloatingBar, ToggleRow ve Notice'i aynı rolde hâlâ 16 / 12 px; alıcı kutusu ToggleRow ile birlikte: DP9'a |
+| 11 | DP9a | Köşelerin kalanı, kitin bileşenleri: Well, FloatingBar, ToggleRow ve Notice 16 / 12 px'ten belirtece; Kasa ayarlarında bağlı şubenin alıcı kutusu ToggleRow ile birlikte (DP8'de bilerek `rounded-2xl` bırakıldı). Gelir-gider'in telefondaki ay çubuğu 24 px. Aynı ay özetinde ciro düğmesinin odak halkası üstteki "Ciro (KDV hariç)" etiketinin üstünden geçiyordu (DP8'den önce de vardı) | PR #535 (0.105.2, taban #534), bir kez bağımsız incelendi: doğrulanan 6 bulgu düzeltildi, düzeltme ayrıca incelenmedi. 9 dosyada 15 köşe sınıfı `rounded-card`: kitin dört bileşeni, Notice'in katlanır özeti, alıcı kutusu ve ToggleRow'un aynı kaptaki eş kutuları (Şube ve Paraşüt sayfasının Paraşüt kartı, "Bu cihazda uyarılar", uyarı sesleri); yapı aynı. Karar (sahip adına koordinatör): Notice'in sm ve md kökü `rounded-card` kalır; tek satırlık sm (36 px) tam hap, md (40 px) hapa yakın görünür, tonlu zemin, ikon ve geniş kutu onu düğmeden ve rozetten ayırır; geri dönmek `notice.tsx`'te tek satır (TASARIM §4 Uyarılar). "24 px" ay düğmesinin genişliği diye okundu (12 × 44 px tek satıra sığmaz; yükseklik 53 px): yıl şeridi kuyunun yan payına 6 px taşar (kuyunun başlığıyla aynı hizada değil, bilerek), düğme 375 px'te 23,25 → 24,25, 390'da 24,5 → 25,5 px; 360'ta 23, 320'de 19,67 px, oralarda 44 px'lik eşdeğeri yapışkan ay seçicisi (TASARIM §6 istisnası). Ciro düğmesinin 44 px dokunma alanı `-my-2` yerine görünmez kenarla; halka etikete 12 px giriyordu, artık 0. Sunucu çiziminde metin ve yapı aynı. Tarayıcıda (başsız Chrome; 9 sahne, 86 çift; taban, dal ve tabanın ikinci çekimi, aynı betikle) her öğenin kutusu aynı, kutusu değişen yalnız şerit ve ciro düğmesi. Farklı 642.384 pikselin 310.299'u köşelerde, 312.349'u şerit ve ciro düğmesinde, 16.246'sı sürüm satırında; dışarıda 3.490 piksel (406'sı 3/255'i aşıyor, en büyük 63/255): 2.882'si en çok 3/255'lik kenar yumuşatma, 471'i svg ve yuvarlak kenarlarda kenar yumuşatma, 104'ü gölge, 33'ü yarı saydam yapışkan çubuk, açıklanamayan 0. Tabanın iki çekimi arasında kod değişmeden 86 çiftin 19'unda 1.375 piksel farklı (197'si 3/255'i aşıyor, en büyük 55/255) |
+| 11 | DP9b ve sonrası | Sayfaların kalan elle yazılmış köşeleri, bölüm bölüm. `rounded(-yön)-(lg|xl|2xl)` tabanda 244 dosyada 679 satır, DP9a'dan sonra 236 dosyada 665 satır: sayfalar (`src/app`) 162 dosyada 404 satır, bileşenler (`src/components`) 74 dosyada 261 satır. Kitin kendi 8 dosyasında kalanlar: `wizard.tsx` 142, 213, 223, 224; `stat-breakdown.tsx` 131, 204; `icon-tile.tsx` 43; `info-tip.tsx` 141; `misc.tsx` 10; `mobile-filters.tsx` 97; `password-input.tsx` 364; `terim.tsx` 125. Sayıma girmeyenler: `rounded-3xl` (29 dosyada 41 satır), `rounded-sm` / `rounded-md` (33 dosyada 47 satır), `rounded-[…]` (28 dosyada 42 satır). Paraşüt sayfasında bağlı şubenin durum kutusu (`connection-card.tsx:109`, yanında ToggleRow yok) da burada. Kural DP8'inki (devir klasöründe `dp8/esleme.txt`): kutu `rounded-card`, tek satırlık kontrol `rounded-full`, kitte karşılığı olmayan kalır. Not: `tailwind-merge` `rounded-card` / `rounded-modal`'ı tanımıyor; bir çağıran bileşene `rounded-2xl`, `rounded-3xl` ya da `rounded-[…]` verirse ikisi öznitelikte kalır ve CSS sırasında `rounded-card` sessizce kazanır (bugün böyle çağıran yok; `rounded-none` sonra geldiği için doğru çalışıyor). DP9b'de önce `cn`'in yapılandırmasına tanıtılması düşünülmeli | sırada |
 | 11 | DP10 | ŞUBE-SABİTLE'nin siteye toplu yazımı; canlı site fiyatına yazdığı için birleştirmeden önce sahibe sorulur | sırada |
-| 12 | DP11 | AS1-1 asistan işlem sözleşmesinin çekirdeği (`docs/planlar/asistan-2.md` §9) | sırada |
-| 12 | DP12 | AS1-2 vardiya haftası (toplu kart, fark, part-time maliyeti, tek Geri al) | sırada |
-| 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | sırada |
+| 12 | DP11 | AS1-1 asistan işlem sözleşmesinin çekirdeği (`docs/planlar/asistan-2.md` §9) | zaten yapılmış: 0.39.0, 4 Aralık |
+| 12 | DP12 | AS1-2 vardiya haftası (toplu kart, fark, part-time maliyeti, tek Geri al) | zaten yapılmış: 0.43.0, 4 Aralık |
+| 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | PR #531 (0.103.0, taban #530), bir kez bağımsız incelendi: 19 bulgunun 18'i doğrulandı ve düzeltildi (biri kısmen: DP13 (7)), biri çürütüldü; düzeltme ayrıca incelendi: 10 bulgunun 9'u doğrulandı ve düzeltildi, biri çürütüldü. Üçüncü incelemede 192 açık isteğin 59'unda soru çıkıyordu: hafta ve ay sorusu tersine çevrildi (yalnız tanınan sade istekte; aynı derlemde 0 soru), Geri al'ın üç açığı kapandı. Bu son değişiklik ayrıca incelenmedi; kural derlemde olmayan 59 cümlede de denendi (45 açık, 14 belirsiz; hepsi doğru). Göç yok: 17 işlemde belirsizlik seçenek düğmeli tek tip soru, yazımdan sonra kodla yeniden okuma; kararlar aşağıda "DP13" |
 | 12 | DP-A3 | Bağlantı yanıtı Uzaktan anahtarlarını yeni adla gönderir (kasanın A3'ü); Tuzla ve Marina kasaları bir kez yeniden başlar | sahibe sorulur |
 | 13 | DP14, DP15 | L9-d: `src/lib/calc/engine.ts` ve `src/server/db/schema.ts`'i bölmek; en sona, açık PR yokken | sırada |
-| ek | HS1a | Kayıtlı şubeyi silme: önce kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır (hiçbir seçicide, listede ve kasada görünmez; para tutarları "Tümü"den düşer; istenince geri alınır). Faturası ya da kapanmış ayda kaydı olan şube taşınmaz | PR #522 (0.99.0, göç 0139; taban ana dal), incelendi |
-| ek | HS1b | Silinenler'den kalıcı silme: önizleme, engeller (fatura, kasadan ödenen cari, şubeler arası transfer, başka şubenin ayar ya da şablon bağı, müdür hesabı, sürekli stok defteri), tek işlemde; kapsam testle kilitli | PR #523 (0.100.0, taban #522), incelendi |
-| ek | HS2 | Asıl yöneticinin parola kurtarma kodları, konsolda parola değiştirme, e-posta gönderiminin durumu ve açma adımları, e-posta kilidinin nedeni; sıfırlamanın uçtan uca testi | PR #524 (0.101.0, göç 0140; taban #523), incelendi |
+| ek | HS1a | Kayıtlı şubeyi silme: önce kapatılır, kayıtları dosyaya indirilir, adı yazılınca Silinenler'e taşınır (hiçbir seçicide, listede ve kasada görünmez; para tutarları "Tümü"den düşer; istenince geri alınır). Faturası ya da kapanmış ayda kaydı olan şube taşınmaz | yayında (#522 #528 ile girdi, 0.99.0, göç 0139) |
+| ek | HS1b | Silinenler'den kalıcı silme: önizleme, engeller (fatura, kasadan ödenen cari, şubeler arası transfer, başka şubenin ayar ya da şablon bağı, müdür hesabı, sürekli stok defteri), tek işlemde; kapsam testle kilitli | yayında (#523 #528 ile girdi, 0.100.0) |
+| ek | HS2 | Asıl yöneticinin parola kurtarma kodları, konsolda parola değiştirme, e-posta gönderiminin durumu ve açma adımları, e-posta kilidinin nedeni; sıfırlamanın uçtan uca testi | yayında (#524 #528 ile girdi, 0.101.0, göç 0140) |
+| ek | Kör sayım testi | `tests/magaza-sayim-onay-db.test.ts` ara sıra düşüyordu: rastgele olay kimliğinde kasanın sayısına denk gelen rakam sızıntı sanılıyordu; kimlikler artık sıradan üretilir | PR #529 (yalnız test, sürüm yok; taban ana dal) |
 
 **Birleşti (17 Aralık 2026 20:08, PN07–PN16):** #511–#521 tek birleştirmeyle (uç #521) ana dala girdi ve yayında: ana dal
-0.94.7'den **0.98.0**'a, son göç **0138** (PN07). Birleşen ağaç zincirin denenmiş ucuyla aynı. Yeni PR sürümü aşağıdaki açık
-zincirin ucuna göre artırır (özellik 0.102.0, düzeltme 0.101.4). Ayrıntılı devir: depo dışındaki
+0.94.7'den **0.98.0**'a, son göç **0138** (PN07). Birleşen ağaç zincirin denenmiş ucuyla aynı. Ayrıntılı devir: depo dışındaki
 `~/Downloads/asilpos-worktrees/devir-16-aralik/devir-panel-kenya-3.md`.
 
-**Devir (17 Aralık 2026 gecesi, hesap ve şube):** ana dalın üstünde açık zincir: #522 (HS1a) → #523 (HS1b) → #524 (HS2);
-birleştirme izni henüz yok, sahibin kararı. Ana dala tek birleştirmeyle, yalnız uç #524 girer; iki göç var (0139, 0140;
-ikisi de yalnız boş sütun ve denetim ekler). Şube silmenin kilit sırası para kaydınınkiyle aynıdır (PN14: önce şube satırı,
+**Birleşti (17 Aralık 2026 21:37, HS ve DP1–DP4):** #522–#528 tek birleştirmeyle (uç #528) ana dala girdi ve yayında: ana dal
+25deb567, **0.101.3**, son göç **0140**. Üstünde açık zincir: #529 (yalnız test) → #530 (DP5, 0.102.0, göç 0141) → #531
+(DP13, 0.103.0) → #532 (DP6, 0.104.0, göç 0142) → #533 (DP7, 0.105.0, göç 0143) → #534 (DP8, 0.105.1) → #535 (DP9a, 0.105.2). Yeni PR
+sürümü zincirin ucuna göre artırır (özellik 0.106.0, düzeltme 0.105.3).
+
+**Devir (17 Aralık 2026 gecesi, hesap ve şube: #522 HS1a, #523 HS1b, #524 HS2; yayında):** iki göç var (0139, 0140; ikisi de
+yalnız boş sütun ve denetim ekler). Şube silmenin kilit sırası para kaydınınkiyle aynıdır (PN14: önce şube satırı,
 sonra dönem). Yeni şube tablosu, şube sütunu ya da şube adlı durum kaydı ekleyen her iş kalıcı silmenin kurallarına ve dışa
 aktarmaya bir satır ekler: ekleyene dek `tests/sube-kalici-silme-db.test.ts` ve `tests/sube-silinenler-db.test.ts` düşer.
 Bilinen küçük artıklar: kalıcı silinen şubenin `photos` satırları sahipsiz kalır; Silinenler'deki şubenin bekleyen personel
 istekleri onaylanabilir durur.
 
-**Devir (17 Aralık 2026 gecesi, DP1–DP4):** #524'ün üstünde #525 (DP1, yalnız belge) → #526 (DP2) → #527 (DP3) → #528 (DP4);
-göç yok, birleştirme izni henüz yok. Birlikte girecekse yalnız uç #528 birleştirilir (#522–#524'ü de getirir); zincirin
-PR'larının tabanı birleştirmeden önce `main`'e çevrilirse hepsi kendiliğinden "birleşti" olur, elle kapatmak gerekmez. DP2
-vergi takvimini bilerek değiştirir: KDV-2 satırı yalnız tevkifatlı alışı ya da yurt dışı hizmeti olan ayda çıkar; düzenli
-tevkifatlı tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, önden görünmez. Sırada DP5.
+**Devir (17 Aralık 2026 gecesi, DP1–DP4: #525–#528; yayında):** göç yok. Zincir birleştirmede PR'ların tabanı
+birleştirmeden önce `main`'e çevrilirse hepsi kendiliğinden "birleşti" olur, elle kapatmak gerekmez. DP2 vergi takvimini
+bilerek değiştirir: KDV-2 satırı yalnız tevkifatlı alışı ya da yurt dışı hizmeti olan ayda çıkar; düzenli tevkifatlı
+tedarikçide içinde bulunulan ayın satırı fatura kaydedilince görünür, önden görünmez.
+
+**DP5 kararları (17 Aralık 2026; fatura kategorileri, göç 0141; docs/PARASUT.md › 4a):**
+- Kayıtlardaki kategori değeri değiştirilmedi: fatura, Aylık harcamalar bağı ve Paraşüt kuralı kategorinin **anahtarını**
+  (ilk adını) taşır, ad ayrı alandadır. Ad değişince hiçbir kayda dokunulmaz, rapordaki satır yerinde kalır; kapalı aylar da
+  oynamaz.
+- Ortağın adını taşıyan kategori değeri kayıtlarda olduğu gibi durur. Kod, belge ve testler onu adıyla değil rolüyle
+  ("ortak hesabı") bilir. Adın depoda kaldığı yerler: göç 0141'in bir kerelik tohumu (çıktılar göçten öncekiyle aynı kalsın
+  diye) ve göçten önceki çıktının altın dosyaları (yeniden üretilmez). Sahip ekrandaki adı Ayarlar › Fatura kategorileri'nden
+  değiştirebilir; anahtar değişmez.
+- Rol eklerken seçilir, sonra değişmez: değişseydi geçmiş ve kapalı ayların gelir-gideri oynardı. Yanlış rolle eklenen
+  kategori kullanılmadıysa silinip yeniden eklenir.
+- Kodun anahtarla bildiği on iki kategori silinmez; Hammadde & İçecek, Komisyon ve Diğer pasife de alınmaz (form ve eşitleme
+  bunlara yazar). Kullanılan kategori silinmez, pasif yapılır.
+- Pasif kategoriyi eşitlemenin ipuçları seçmez; açık kural ve tedarikçinin geçmişi seçmeye devam eder. Tersi olsaydı pasife
+  alınan kafe dışı kategorinin tedarikçisinden gelen yeni fatura kafenin giderine düşerdi.
+- Kayıtlardan tabloya yabancı anahtar konmadı: eski kod göç uygulanmış şemada çalışır, listede olmayan eski değer gider sayılır.
+  Yerine işlem kilidi var: kategori yazan her işlem (fatura, toplu değiştirme, geri alma, kural, harcama bağı, eşitleme)
+  paylaşımlı, silme ve kaydetme özel kilidi alır, denetim yazımla aynı işlemdedir. Sıra: kapalı ay kilidi, kategori kilidi,
+  satır kilitleri; listeyi değiştiren işlem başka kilit almaz ve 5 sn'den çok beklemez ("Şu an panelde kayıt yazılıyor").
+  Eşitleme sürerken silinen kategoriyle gelen fatura "Diğer" ile açılır, kontrol bekler; çalışma durmaz.
+- Form bütün listeyi yazdığı için dayandığı listeyi (sıra, ad, aktiflik) de gönderir; bu arada başkası bir şey değiştirdiyse
+  kayıt reddedilir, sayfa kendiliğinden yenilenir. Açık formda dokunulmamış ad, aktiflik ve sıra sunucudaki yeni değeri alır,
+  yazılmakta olan korunur. Kayıt kaydedilen listeyi döner ve form sayfayı beklemeden ona dayanır (Ayarlar'ın en yavaş kartı
+  saniyeler sürebilir; kendi ikinci kaydı bayat sayılmasın). Kayıt sürerken yapılan değişiklik gönderilen hâle göre ölçülür:
+  ilk hâline döndürülen ad, aktiflik ya da sıra silinmez, "kaydedilmedi" olarak durur.
+- Ad kaydedilirken iç boşluklar teke iner, görünmeyen karakterler ayıklanır; form karşılaştırmayı temizlenmiş adla yapar
+  (sondaki boşluk "kaydedilmedi" uyarısı bırakmaz). Seçeneğin değeri (anahtar) her seçim kutusunda açık yazılır.
+- Silinen Paraşüt faturalarının geri alınabilir kopyaları kategorinin silinmesini durdurmaz; aynı ad (başka yazımla da)
+  yeniden eklenince eski anahtar üstlenilir ve "Geri al" çalışır. Değer yalnız kopyadaysa yeni kategorinin yeri serbesttir;
+  faturada, kuralda ya da harcama bağında duruyorsa Gider kalır (o kayıtlar bugüne kadar gider sayıldı).
+- "Mal maliyeti = …" yazısı tutara giren bütün mal kategorilerini yazar (faturası olan pasifler de, çalışma kitabıyla aynı);
+  "Kategorisini … yapın" yalnız seçilebilenleri. "Aynı gider iki kez" uyarısı kategorinin görünen adına bakar.
+- Göç 0141'in geri dönüşünde tablo düşürülmez (eski kod tabloyla da çalışır); düşürülecekse göç kaydı da aynı işlemde silinir,
+  yoksa yeniden yayında tablo geri gelmez (docs/DEPLOY.md § 7, bütün göçler için).
+- Yeni tablonun şube sütunu yok (liste işletme geneli): kalıcı silme ve dışa aktarma kurallarına satır gerekmedi.
+- Göçten önceki ekrandan bilerek ayrılan iki yer: Ayarlar (yeni bölüm; "Kategoriler" bölümünün adı "Ürün kategorileri" oldu) ve
+  Faturalar'da kategorisi listede olmayan eski kayıt: seçim kutusu önceden ilk kategoriyi gösteriyordu, artık kaydın kendi
+  değerini gösterir. Seçeneklerin HTML'inde değer artık açık yazılır, görünüm aynıdır. Öbür sayfalar, çalışma kitabı, muhasebe
+  paketi, asistan ve özetler aynı.
+
+**DP6 kararları (17 Aralık 2026; hammadde kategorileri ve sayım grupları, göç 0142; docs/AYARLAR.md § 10):**
+- DP5'in kuralları aynen: kayıtta değişmeyen anahtar, ekranda ad; bayat form reddi; kaydın dönen listesi; ad temizliği; silme
+  ile yazım aynı kilitte sıraya girer, listeyi değiştiren en çok 5 sn bekler. Düzenleyici ve sunucu parçaları iki dilimde
+  ortak (`src/lib/named-list.ts`, `src/server/named-list.ts`, `ayarlar/list-editor.tsx`, `list-rows.ts`); fatura
+  kategorilerinin davranışı değişmedi.
+- Sayım ekranının ve çalışma kitabının grup sırası bu listeden gelmez, bugünkü gibi malzemelerin sırasıdır: önce böyleydi,
+  listeye bağlansaydı düzenlenmemiş listede de sıra değişirdi. Kart bunu söyler. Sahip isterse ayrı iş.
+- Kategori ile sayım grubu arasında kayıtlı bağ kurulmadı (eskiden de yoktu): malzeme ikisini ayrı taşır, kart her satırda
+  öbür listedeki yerini yazar, öneri malzemelerden çıkar.
+- Silinmeyenler: Ambalaj, Sos & Şurup, Püre, Diğer; AMBALAJ MALZEMELERİ, DİĞER GIDA ÜRÜNLERİ (kod anahtarlarıyla özel
+  davranır ya da onlara yazar). Diğer ve DİĞER GIDA ÜRÜNLERİ pasife de alınmaz. Pasife alınan ya da adı
+  değişen Ambalaj, Sos & Şurup ve Püre'nin hesabı aynı kalır.
+- Stok defterinin dondurulmuş açılış ve mühür satırlarında grubun anahtarı durur, yeniden yazılmaz; orada duran grup silinmez
+  (geçmiş dönem adsız kalmasın).
+- Hammadde formunda yazılan yeni kategori önceki gibi çalışır ve artık listeye girer; kayıt o zaman özel kilitle başlar.
+  Personelin "Listeye ekle"si yeni grup açmaz, yalnız listedekini seçer; yöneticinin eklediği malzemesiz grup orada sonda çıkar.
+- "DİĞER" sayım grubu adı olarak alınamaz: grubu boş kalemlerin başlığıdır, iki ayrı başlık aynı görünürdü.
+- Anahtarla çalışan bağlantılar ve süzgeç adresleri (Hammaddeler'in kategori süzgeci, Stok sayımı'nın `?grup=` adresi)
+  anahtarı taşır; eski bağlantılar açılır.
+- Deftere sayım grubu yazan dört işlem (açılış dondurma, açılışa ekleme, mühür ve yeniden mühür) defter kilidinden önce liste
+  kilidini alır (sıra: liste, defter), ama **beklemeden**: defter işlemlerinin kilit bekleme payı doludur, dördüncü bekleme işlemin
+  süresini taşırırdı. Liste tam o an kaydediliyorsa işlem "biraz sonra yeniden deneyin" der, zamanlanmış koşu sonra dener.
+  Grubu hesaptan sonra silinen dönem yazılmaz; listede hiç olmamış eski değer, malzemesi ya da defterde kaydı durdukça yazılır.
+- Kayıtlarda aynı adın birkaç yazımı duruyorsa eklenen satır birini üstlenir: önce birebir yazılan, sonra yalnız boşluğu farklı
+  olan, sonra sıralamada ilk gelen. Öbür yazımlar eski değer olarak kalır; kart onların malzeme kartından düzeltileceğini
+  yazar. Fatura kategorilerinde de aynı (ortak yardımcı).
+- Mağaza sayımı ve kör sayım ürün kataloğunun kategorisini kullanır, bu listelere bakmaz; kasaya giden tek yer mal girişi
+  listesinin kategori başlığıdır, yeni adla gider (sözleşme aynı).
+- Göç geri alınırken tablolar düşürülmez (docs/DEPLOY.md § 7). Şube sütunu yok: kalıcı silme ve dışa aktarma kurallarına satır
+  gerekmedi.
+
+**DP7 kararları (18 Aralık 2026; sabit giderin grubu ve kira stopajı kalemi işareti, göç 0143; docs/PROMPT-VE-PLAN.md madde 3):**
+- Planın "stopaj tahmini": kalemin stopaj profili ("Ödemeden kesilen stopaj", `tax_withholding`) 27 Kasım'dan beri pencerede
+  seçiliyor. Addan kalan tek stopaj tahmini "Kira stopajı iki kez sayılabilir" uyarısının (Gelir-gider'in stopaj satırı ve
+  Genel bakış) "Kira stopajı" adlı kalemi tanımasıydı; ikinci alan o (`rent_stopaj_item`, "Kira stopajı kalemi").
+- Göç doldurmaz, iki boş sütun ekler. Boş kalem DP7'den önceki kuralla adından bulunur (aynı fonksiyon,
+  `src/lib/fixed-expense-choices.ts`). SQL'de yeniden yazılan kural her adda aynı sonucu veremezdi: küçük harf, Türkçe İ/ı ve
+  aksan katlaması veritabanının yerel ayarına bağlı. Test, kuralı eski koddan kopyalanan başvuruyla 50 ad × 4 bölümde karşılaştırır.
+- Pencere grubu her kayıtta yazar (seçilen ya da önerilen; planın "göçle doldurulur"u yerine zamanla her kalemde kayıtlı
+  seçim): pencereden kaydedilen kalemin grubu saklanır, adı değişse de değişmez; hiç kaydedilmeyen kalem adından bulunur.
+  Saklı grup yokken öneri "Kaydedince bu grup saklanır" notuyla görünür. "Kira stopajı kalemi" yalnız sorulduğunda yazılır:
+  Türkiye şubesinde, resmi kirası olmayan kira kaleminde ya da kalem kira stopajı sayılıyorsa (açılıştaki değeri, gösterilen
+  değeri ya da dokunulmuş seçimi; `fixedChoiceForm`). Soru anahtarın o anki değerine bağlı değil: kapatılan anahtar yerinde
+  kalır, "değil" yazılır (bağımsız inceleme). Yabancı şubede işaret reddedilir; grup serbest, alanın açıklaması orada
+  Harcamalar'daki etkisini söyler (aday sırası, aylık girişe çevirirken açılan kategorinin grubu).
+- Genel bakış balonunda Kira ve Personel açıklamaları ("Ortak gider / aidat", "Muhasebeci") "grubu seçilmedikçe Diğer'de
+  sayılır" der, her grubun balonu seçimin sabit gider penceresinde yapıldığını söyler (`panelHint`, `PANEL_GROUP_CHOICE_NOTE`,
+  `panelFlowInfo`; yalnız panel). **Sahibin kararına bırakıldı:** çalışma kitabının "Para nereye gitti?" satır notu ve dışa
+  aktarım grubun eski açıklamasını ("Muhasebeci Diğer'de sayılır", "Ortak gider / aidat Diğer'de sayılır") taşımaya devam
+  eder; değiştirmek para altın dosyalarını (`tests/fixtures/para-altin/calisma-kitabi.json`, `db/disa-aktarim.json`)
+  değiştirir, altınlar yeniden üretilmez ve elle de değiştirilmez.
+- Eylemde alan verilmezse değişmez (devam kopyası, eski sekme), `null` seçimi kaldırır (addan döner). İşlem geçmişi yalnız
+  sonucu değişen seçimi yazar (" · Genel bakış grubu: Reklam", " · kira stopajı kalemi değil").
+- Bilerek dışarıda: Ödemeler'deki hatırlatıcının "kira stopajı / muhtasar" tanıması başlıktan (`src/lib/reminders.ts`);
+  hatırlatıcı sabit gider kalemi değil, ayrı iş. Gelir-gider ve kâr gruba bakmaz; değişen yalnız "Para nereye gitti?",
+  Aylık harcamalar'a dönüştürmenin kategori grubu ve Harcamalar'ın aday sırası (hepsi aynı fonksiyondan).
+- Göç geri alınırken sütunlar düşürülmez: eski kod onları okumaz. Şube sütunu eklenmedi: kalıcı silme ve dışa aktarma
+  kurallarına satır gerekmedi (satırla birlikte gider).
 
 **Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
 ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
@@ -121,6 +224,28 @@ her biri sonradan değiştirilebilir):
   geçmişi aynı dosyaya dokunan PN09'a (K-10b) bırakıldı. Kasa farkı toleransı (1 ana birim) iki depoda SHA'yla sabit hesap
   sözleşmesinde "1 TL" diye yazılı: iki depo aynı gün birlikte değiştirilmeden yapılmaz, sahipte kalır.
 - **Ürün kararları (17 Aralık 2026, sahibin 16 Aralık yetkisiyle; bağımsız incelemelerden sonra):**
+  - **DP13 (AS1-3):** (1) Hafta sınırı ve aylık tekrar sorusu asistanın çözdüğü tarihe değil kullanıcının sözüne bakar (model
+    "cuma"yı tarihe çevirip gönderiyor, belirsizlik orada görünmez). Kural olumlu listedir (docs/ASISTAN-ISLEMLER.md § 1.15):
+    istek sadeyse, öncesinde zaman konuşulmadıysa ve gün iki haftaya uyuyorsa sorulur, gerisinde kart. "Şu söz varsa sorma"
+    listesi üç denemede tamamlanamadı. **Bilerek sorulmayanlar (kart açılır):** listede olmayan her söz ("geçen haftaki
+    saatlerle", kişi adıyla maaş); gün, hafta ya da dönem daha önce herhangi bir konuda geçtiyse ("Bu hafta ciro ne kadar?",
+    asistanın "Cuma günü saat kaçtan kaça?" sorusu); soru ya da karttan sonra gelen ikinci kişi, başka gün ve başka ödeme;
+    iki haftaya yayılan günler ("cumartesi, pazar, pazartesi"). Aylık soruda başlık ad sayılmaz (asistan yazıyor: "Gecikmiş
+    kira" sade görünürdü). Listeye söz eklemeden önce derleme (`tests/helpers/netlestirme-derlemi.ts`) o sözün açık cümlesi yazılır.
+    (2) "Şu aydan itibaren mi, yalnız bu ay mı": bugün ay bazlı ayar değiştiren işlem yok; soru her ay ödenen işin (kira, maaş, SGK, aidat, abonelik) hatırlatıcısına uygulandı,
+    AS1-5 ve AS1-6 aynı işlevi kullanır. (3) Doğrulama plan "yapıldı" yazıldıktan sonra çalışır ve 8 saniyede kesilir: okunamayan
+    yazım "düştü" sayılmaz. (4) Tutmayan kartta Geri al, kartın "okunan" dediği değerden döner (yoksa "bu arada değişmiş"
+    deyip reddederdi; tarayıcı denemesinde bulundu); kart çıktıktan sonra değişen değere dokunmaz. (5) Farkın ayrıntısı yalnız
+    kartta, asistana "uyuşmuyor" gider (kişi başına veri kuralı). (6) `resolve` ayrı işlev yapılmadı: 17 önizleme bölünürdü,
+    davranış aynı kalırdı. (7) Kısa gün adlarından "Sal", "Per" ve "Paz" tanınmaz (başka sözle karışır): kart. (8) Plan "yapıldı" yazılırken doğrulama "okunamadı, sürüyor" ile başlar; 12 saniye içinde okunan kart
+    "kontrol ediliyor" der ve sonucu kendisi okur, sonra "doğrulanamadı" kalır. (9) Aylık soru türü "diğer" olan hatırlatıcıda
+    sorulmaz (sözleşme imzası, görüşme); ödeme konuşmada hiç geçmiyorsa da sorulmaz. (10) Seçenek metnindeki köşeli ayraç
+    atılmadı (bulgu çürütüldü: kart başlığında eskiden beri aynı; istenirse ikisi birlikte ayrı bir sertleştirme işi).
+    (11) Reddedilen Geri al'dan sonra kart "Geri alınamadı: …" der ve okunan değeri yazar; süren geri alma "Geri alınıyor" görünür,
+    kart en çok 20 kez yeniden okur (düşen okuma da sayılır). Geri al doğrulama sürerken kapalıdır; kartın göstermediği fark
+    varken sunucu geri almaz, farkı döndürür. **Ayrı küçük iş (DP13'ten önce de böyleydi, düzeltilmedi):** geçen ayın fişiyle kasadan
+    çıkan giderlere de yazılırken kart "bu ayın gideri" diyor (2 Ocak'ta "Ocak 2027 gideri"), gider ise fişin günüyle geçen aya
+    yazılıyor; kartın ayı ve "kayıt … gününe yazılır" uyarısı giderin gününü söylemeli.
   - **PN04:** vergi kodlu KDV satırının etiketi "KDV C %0" (kod orandan önce): önceki gün iadeleri bölümü kasanın metniyle
     bayt bayt aynı olmak zorunda ve muhasebe paketi de bu sırayı kullanıyor; aynı e-postada tek biçim.
   - **PN05:** iade kuralı ülkeden bağımsız: ileride açılacak bir Türkiye mağazasının iadeli ayında da KDV hariç ciro, kâr ve
@@ -1466,14 +1591,14 @@ Sahibin bu konudaki yetkisi §2'de ("Marina yerel ikizlerinde tam yetki"): sorma
 | 6f | TERİM-1 kasa düğmelerinin yeni adları | — | — | ✓ `src/lib/asilpos/kasa-yollari.ts` `KASA_MENU_DUGMELERI` (yeni ad, parantezde eski kasanın adı); test `tests/gorunen-adlar.test.ts` "kasa yolu sabitleri …". İsteğe bağlı küçük artık (para yok): iki kasa 0.33.x'te olduğundan "eski kasada …" ekleri (Şube › Menünün kaynağı kartı, `src/lib/menu/pos-menu.ts`) ileride sadeleşebilir; sahip istemedikçe sıraya girmez |
 | 7 | Nakit planının üç eski Vergi ayarı Ayarlar › Personel'e | — | — | **#408 birleşti, 0.56.0, 6 Ara** ✓ (Ayarlar › Personel bordrosu kartı; kapanmış sürüm 3 aylarının kilidi; Tuzla ve Marina kişileri birlikte) |
 | 8 | P6: sabit listeler ekrandan düzenlenebilsin (DEVAM › P6) | orta | medium | Göçlü; DP5, DP6, DP7 |
-| 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) | büyük | high | PEL-3b (**#409, 0.57.0** ✓) ve L9-b ölü yollar (**#406, 0.55.6** ✓) 6 Ara birleşti; AS1-1…3: DP11, DP12, DP13 |
+| 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) | büyük | high | PEL-3b (**#409, 0.57.0** ✓) ve L9-b ölü yollar (**#406, 0.55.6** ✓) 6 Ara birleşti; AS1-1 (0.39.0) ve AS1-2 (0.43.0) 4 Aralık'ta yapılmıştı; AS1-3: DP13 (PR #531, 0.103.0) |
 | 10 | ŞUBE-SABİTLE'nin siteye toplu yazımı | orta | high | DP10; canlı site fiyatına yazar, birleştirmeden önce sahibe sorulur |
 | 11 | Siteye bağlamada fiyat işleri (a) Tuzla'nın elle fiyatı, (b) kalem bölünmesinde kalan boyun fiyatı, (c) ileri tarihli satırların sessizce silinmesi | — | — | **#410 birleşti, 0.57.1, 6 Ara** ✓ (üç bağımsız inceleme; sahibin 10. ve 11. soru yanıtıyla) |
 | 11b | #410'dan kalan küçükler (üçüncü incelemenin notları; canlıda seyrek): N1 bağı kalkan M sonra iki boyuyla başka bir site kalemine bağlanırsa sitenin ileri tarihli M satırı (`source='site'`) kalır, ertesi gün kasada eski planlı fiyat satılabilir (bir sonraki tam çekme siler; birleşme satırları `source='panel'` yazılsın ya da bağ alırken ileri tarihli bütün satırlar silinip önizlemede sayılsın); N3 M'nin adı ya da boyu değişip yeni kaleme çıkıp geri dönünce şube M fiyatı tabana düşer (yeni kalem açılınca M'nin satırları taşınsın); N4 aynı anda silme ve ad değişikliğinde L iki kez çevrilebilir (`deleteProduct` işlem içindeki `delete … returning` değerini kullansın); N2 yalnız metin (sitenin kendi "tabana dön" planı için yersiz "uygulanmayacak" uyarısı). Ayrıca kapsam dışı, ana dalda da var: bağsız iki boylu üründe yalnız bir boyun adı değişince o boy şube üyeliği olmayan yeni kaleme geçip kasa menüsünden düşüyor | küçük–orta | high | **#415 birleşti, 0.58.2, 6 Ara** ✓ (inceleme bulgusu da düzeldi: iki boyun adı önce M değişince L'nin şube fiyatı yeni kaleme yazılır): N1 birleşme satırı `panel` yazılır, bağ alırken ileri tarihli bütün satırlar silinir ve önizlemede sayılır; N2 sitenin aynı anda aynı fiyatlı kendi planı söylenmez; N3 yeni kaleme çıkan boyun şube fiyatları taşınır; N4 silme kalemi ve boyu `delete … returning`'den okur. Testler `tests/marina-bagla-fiyat-db.test.ts` "11b". Kapsam dışı madde (yeni kalemin şube üyeliği) duruyor: DP3. **#415 incelemesinin kalan bulgusu #417 ile kapandı (0.58.3, 7 Ara)** ✓. **#417'den kapsam dışı kalan (M'nin fiyatı L yuvasında M sütunundan okunuyordu) #423 ile kapandı (0.60.2, 7 Ara)** ✓. Para; bağımsız inceleme. `src/server/menu/sale-items.ts`, `src/server/actions/products.ts`. Eski bölünmüş tek L'li kalemler için tek seferlik göç sahibin kararında (§5 soru 13) |
 | 12 | **Uzaktan'da menüden fiyat düzenleme (sahibin 5 Ara isteği: menüye dokununca fiyat değişsin, kasada en geç 2 dakikada).** P1 panel **#412 birleşti, 0.58.0, 6 Ara** ✓ (Tuzla değişince Marina sabitlenir; "birlikte" yalnız sahip; `oku` yanıtında `takipci` yetenek alanı). K1 kasa **#298 birleşti, kasa 0.34.0, 6 Ara, iki kasada kurulu** ✓: menüde dokun-düzenle (siteye ya da panele bağlı ürün ve yalnız kasadaki ürün), büyük değişiklik uyarısı, Tuzla için iki seçenek, "Kasaya geçti" kanıtı, hızlı komut yolu (kasa 20–30 sn'de bir Uzaktan'a sorar; Uzaktan açıkken komut ~10–25 sn'de kasada), panel yazım süresi 45 sn. **Dalga 2 birleşti (panel #421 0.60.0, kasa #301 0.36.0, 7 Ara)** ✓: Tuzla'da zamanlı fiyat ve bekleyen fiyatı iptal, iki şubeyi tek pencereden, ürün görseli düğmesi, toplu % değişikliği. Not: Marina'da kasada görünen 119 ürün kasada açılmış yerel kopya (siteye bağlı 101'i gizli; İKİZ bekliyor), Tuzla'da 28 yerel ürün: bunların fiyatı yalnız komutla gider | büyük | high | Tasarım ve haritalar oturum scratch'indeydi (kalıcı değil); kasa deposunun `docs/UZAKTAN-YONETIM.md`'si K1 ile güncellendi |
 | 12b | **Marina İKİZ-OTO onayı** (yalnız Marina; Tuzla'ya verilmez). Kasa 0.34.1 Marina'da kurulunca Uzaktan › Kasa › Yerel ikizler'de önce "Kuru çalıştır" (sonuçta "gösterilemedi" uyarısı olmamalı), sonra "Gün kapalıyken kendiliğinden uygula › Onay ver"; kasa sonraki gün kapanışında uygular. **Elle "Uygula"ya basılmaz.** Ertesi sabah sonuç okunur, DURUM.md'ye yazılır; sonra notlu satırlar ve KASA-TEMİZ ürün ürün (§3) | küçük | medium | 7 Ara: 27 satır uygulandı ✓. 8 Ara: notlar Uzaktan'dan giderildi, 70 satıra onay verildi ✓; sonuç gün kapanışından sonra okunur. Kalan: L'AF CHOCOLATE, Burger Yiyelim MEDIUM TEA, LOTUS MAGNOLYA fiyatı |
 | 13 | Panelde "gelecek hafta vardiya çizelgesi yazılmadı" uyarısı (6 Ara sabah işi): çizelge yazılır ya da uyarının yerinde olup olmadığı okunur | küçük | medium | Veri işi olabilir (sahip/yönetici yazar); sahipte |
-| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | #427 birleşti (7 Ara 21:43); uygulama kipi #428 birleşti (22:07, 0.63.0); grafikler ve profil kartı #431 birleşti (8 Ara 01:12, 0.64.0). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; aynı görünümde iki ana düğme 39 ekranda Playwright ile sayıldı ve düzeldi (TASARIM.md §1 kuralı); uzun sayfalarda ayrı bölümlerin kendi kaydı (Ayarlar, Kasa'nın şube kartları, Tutarlılık) bilerek birer ana düğme; Gelir-gider'in telefondaki ay çubukları 23 px genişlikte (12 ay 343 px'e sığsın diye, 24'ün 1 px altı): DP8, DP9 |
+| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | #427 birleşti (7 Ara 21:43); uygulama kipi #428 birleşti (22:07, 0.63.0); grafikler ve profil kartı #431 birleşti (8 Ara 01:12, 0.64.0). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış köşe sınıfları (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar; DP8 ve DP9a'dan sonra 236 dosyada 665 satır) DP9b ve sonrasında, bölüm bölüm, ortak bileşenler ve kabuk kitte; aynı görünümde iki ana düğme 39 ekranda Playwright ile sayıldı ve düzeldi (TASARIM.md §1 kuralı); uzun sayfalarda ayrı bölümlerin kendi kaydı (Ayarlar, Kasa'nın şube kartları, Tutarlılık) bilerek birer ana düğme; Gelir-gider'in telefondaki ay düğmeleri 375 px'te 23,25 px genişlikteydi; DP9a'da 24,25 (360'ta 23, 320'de 19,67; 12 ay tek satırda, 44 px'lik eşdeğeri yapışkan ay seçicisi) |
 | son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok; DP14, DP15 |
 
 **Sahibin yanıtını bekleyen işler** (soru §5 › Sahibe sorular): MK4-b2 → b3 → b4 (ModPOS tablolarının kopyası; ön adım taze tam
@@ -1483,7 +1608,9 @@ ada; koşullar: iki kasa 0.33.x ✓, aşama 1 ✓; Vercel'de `ASILPOS_*` adları
 çalıştırılamadı: Vercel'deki veritabanı değişkenleri Sensitive; kodlar 14 günde kendiliğinden düşer, en geç ~18 Aralık); eski
 bölünmüş tek L'li ürünlerin bir kerelik çevrimi (soru 13; önce etkilenen ürünlerin salt okunur sayımı).
 
-**İzleme:** tarama birleştirme testi ara sıra düşüyor (kök neden bilinmiyor); düşerse #379'un tanı çıktısı okunur. Boşta
+**İzleme:** tarama birleştirme testi ara sıra düşüyor (kök neden bilinmiyor); düşerse #379'un tanı çıktısı okunur. 17 Aralık'ta
+#524'ün CI'ında yine düştü, yeniden koşuda geçti: piksel özetleri aynı, aynı girdiyle ikinci birleştirme başarılı, test 8,7 sn
+sürdü (normali ~2,6 sn); çıktı depo dışında `devir-16-aralik/tarama-birlestirme-dusus-17ara.txt`. Boşta
 süre sınırı depoda testle değil deneyle doğrulandı. Canlıdaki stok dönemi durumu okunamadı (konsol hesabının panele girişi yok).
 
 **Okumalar (5 Ara 23:40, ana oturum, salt okur; sonuçlar §1'de):** kasa sürümleri ve gün sonları iki şubede ayrı ayrı okundu;
@@ -1517,7 +1644,7 @@ cirosu (Uzaktan › Raporlar).
   şubede menü değişmezse (304) sonraki menü değişikliğine kadar görünmez; kasada "Ürün kartlarında görsel" ayarı kapalıysa
   görünmez. Raporlar'da ayın 1'i Pazartesi olan haftada "Bu hafta" kıyası önceki ayla yapılır (patron panelinden farklı
   görünür; ürün kararı).
-- **Başlanmadı:** P6 (DP5–DP7), ŞUBE-SABİTLE'nin siteye toplu yazımı (DP10), AS1–3 (DP11–DP13).
+- **Başlanmadı:** ŞUBE-SABİTLE'nin siteye toplu yazımı (DP10). P6'nın son dilimi DP7 PR #533'te (birleşmeyi bekliyor). Asistanın AS1-1…3'ü yazıldı (DP11–DP13, §0); sırası AS1-4.
 - Hobby döneminden kalan anmalar (DP1, 17 Ara): Pro'nun sınırları Vercel belgesinden okundu ve DEPLOY § 8, BILDIRIMLER,
   HAFTALIK-OZET, KONTROL-LISTELERI, PARASUT, HATA-KAYDI'na yazıldı (26 Ekim dağıtım sınırı olayı tarih olarak kaldı);
   `docs/planlar/` altındaki eski plan ve denetim belgeleri (BRIEF2, CRITIQUE2, HIZ-OLCUMU, fotograf, haftalik,

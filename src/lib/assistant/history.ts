@@ -12,7 +12,7 @@
  * - Sunucuya yine yalnız etkin sohbetin son turları gider (protocol.ts › historyForRequest; 20 mesaj).
  */
 
-import { OP_STATUS_LABEL } from "./ops";
+import { opStateLabel } from "./ops";
 import { ASSISTANT_LIMITS, type ChatMessage } from "./protocol";
 
 export const HISTORY_MAX = 10;
@@ -55,7 +55,7 @@ export function conversationTitle(messages: readonly Pick<ChatMessage, "role" | 
 
 /** Kartın geçmişteki özeti: başlık (kartın yazdığı; yeni değeri içerebilir) ve durum. Satırlar, uyarı, not, kimlik yok */
 export function cardSummary(c: NonNullable<ChatMessage["cards"]>[number]): string {
-  return `[Onay kartı: ${clip(c.card.title, 120)} — ${OP_STATUS_LABEL[c.status] ?? c.status}]`;
+  return `[Onay kartı: ${clip(c.card.title, 120)} — ${opStateLabel(c)}]`;
 }
 
 /** Ekrandaki mesajlar → saklanacak biçim (yalnız görünen metin; kartların yalnız özeti) */

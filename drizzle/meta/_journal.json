@@ -988,6 +988,27 @@
       "when": 1797524052352,
       "tag": "0140_asil_parola_kurtarma",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1797528345738,
+      "tag": "0141_fatura_kategorileri",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1797539812260,
+      "tag": "0142_hammadde_kategorileri",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1797547641810,
+      "tag": "0143_sabit_gider_secimleri",
+      "breakpoints": true
     }
   ]
 }

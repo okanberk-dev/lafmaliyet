@@ -42,7 +42,7 @@ muhasebecinizin beyannamesindedir.”
 | Süren ay | Ciro `÷ açık gün × ayın gün sayısı` ile ay sonuna tamamlanır | Genel bakış'taki “Ay sonu tahmini”yle (`forecastMonthOf`) aynı kural. Sahip aynı sayıyı iki yerde farklı görmez |
 | laffogato.net | Site kaydındaki KDV: kafe ve mağaza `netMinor − exVatMinor(·, kdv)`, karaoke `netMinor − exVatMinor(·, kdvHizmet)` | Site her siparişin KDV'sini (`kdvMinor`) saklar. Oranı saklı olmayanlara panelin kuralı uygulanır (SITE-SATIS.md) |
 | Alış KDV'si | Faturanın `payable − (amount − discount)` değeri. `vat` sütunu **kullanılmaz** | Excel'den gelen 80 faturada `vat = 0`, KDV ise ödenecek ile net farkındadır (yerel DB'de 250.364 ₺). Paraşüt faturalarında bu fark `vat`'a eşittir (31/31). Tevkifatlıda fark `vat − tevkifat`'tır: alıcı tevkifatı 2 No.lu beyannameyle aynı gün öder, nakit etkisi tam bu farktır. İadede değer eksidir |
-| Kafe dışı faturalar | `SEPARATE_CATEGORIES` (Karaoke box, Alp Koç) sayılmaz | Karaoke box'ın satışları panelde yok. Yalnız alışını düşmek tahmini sistemli biçimde düşürürdü. Sahip sorusu §12-2 |
+| Kafe dışı faturalar | `SEPARATE_CATEGORIES` (Karaoke box, ortak hesabı) sayılmaz | Karaoke box'ın satışları panelde yok. Yalnız alışını düşmek tahmini sistemli biçimde düşürürdü. Sahip sorusu §12-2 |
 | Süren ayın alışları | **Yalnız bugüne kadar gelen faturalar.** Ay sonuna tamamlanmaz | Olmayan bir indirim uydurulmaz, tahmin güvenli tarafta (yüksek) kalır. Ay ilerledikçe fatura geldikçe biraz iner. Süren ay ancak ayın son 14 gününde plana girer (§2.1) |
 | Devreden KDV | **Otomatik:** ModPOS cirosu olan ilk aydan (Excel verisinde Temmuz 2026) beri ay ay zincir. **Muhasebeciden:** sahip “sonraki döneme devreden KDV”yi girerse zincir oradan başlar | Kafe Temmuz'da açıldı ve demirbaş faturalarının KDV'si ≈ 190.000 ₺. Devreden sayılmazsa plan Ekim ve Kasım'da toplam ≈ 69.400 ₺ olmayan bir ödeme gösterirdi. Panelin hesabı yanlışsa giriş düzeltir |
 | Hatırlatıcı tutarı | Sahibin KDV hatırlatıcısına yazdığı tutar (0 dahil) **o dönemin kesin tutarıdır**, tahminin önüne geçer. Tutar > 0 ise o aydan sonraya devreden sıfırlanır | Muhasebeci “ödenecek 27.200” dediyse o ay devreden yoktur. Zincir kendiliğinden düzelir |
@@ -243,7 +243,7 @@ e.status === "noData" ise satır yok; reminder kipinde o oluşum unknownAmounts'
      karaoke 2.050 ₺ %20”. Yedekle: “Ekim cirosu yok: Eylül'ün günlük ortalamasıyla”.
    - Site bağlıysa “laffogato.net online ≈ 1.200 ₺” ya da “laffogato.net: bu ay çekilmedi”.
 2. “Alış faturalarının KDV'si” **− ≈ 9.700 ₺**. Altında “16 fatura”. Süren ayda “, bugüne kadar gelenler” eklenir. Kafe
-   dışı fatura varsa “ · Karaoke box ve Alp Koç faturaları sayılmadı”.
+   dışı fatura varsa “ · Karaoke box ve ortak hesabı faturaları sayılmadı”.
 3. Yalnız devreden girişi > 0 ise: “Önceki aylardan devreden” **− ≈ 140.200 ₺**.
 4. Son satır (koyu): “Ödenecek” **≈ 42.100 ₺**, ya da “Sonraki aya devreden” **≈ 98.100 ₺**.
 
@@ -741,7 +741,7 @@ Dokunulmayanlar:
 1. **Devreden KDV.** Panelin verisine göre Temmuz'daki açılış alımlarının KDV'si (≈ 225.000 ₺) hâlâ devrediyor: Ekim
    sonunda ≈ 98.100 ₺ kalıyor ve Ekim–Kasım'da KDV ödemesi beklenmiyor. Ayda ≈ 40.000 ₺ KDV'yle ilk ödeme 2027 başında.
    Muhasebecinizin söylediği farklıysa “Devreden KDV'yi gir” ile düzeltin. Varsayılan **otomatik**.
-2. **Karaoke box (MaviBahçe) ve Alp Koç** aynı vergi numarasında, aynı KDV beyannamesinde mi? Varsayılan **hayır**: tahmin
+2. **Karaoke box (MaviBahçe) ve ortak hesabı** aynı vergi numarasında, aynı KDV beyannamesinde mi? Varsayılan **hayır**: tahmin
    yalnız kafeyi sayar, onların faturaları düşülmez.
 3. **laffogato.net satışları** kafenin beyannamesinde mi? Varsayılan **evet**.
 4. **Ödeme günü** her ayın 28'i, hafta sonu kaydırmasız (para bir iki gün erken çıkmış görünür). Varsayılan **evet**.

@@ -165,9 +165,16 @@ yanlış sonuç verdiği durumlarda devreye girer. Hesaplar `src/lib/calc/insigh
    varken (su faturasından ya da Ayarlar'daki elle birim maliyetten) reçeteye göre net kârda sabit gider olarak
    tekrar düşülmez. Faturaya göre kârda (Gelir-gider) bir kez, gider olarak sayılır.
 3. **"Para nereye gitti?" Excel Panel'in satırlarıyla:** Kira, Personel (maaş + SGK, part-time, yemek), Reklam
-   (Instagram, influencer), Diğer sabit giderler (Panel B9–B12). Grup, gider adından ve Gelir-gider bölümünden
-   bulunur: muhasebeci ve Opera ortak gideri Diğer'dedir. Gelir-gider tablosu kendi dört bölümünü korur. O aya özel
-   elle satırlar ayrı bir "Bu aya özel giderler" satırında görünür.
+   (Instagram, influencer), Diğer sabit giderler (Panel B9–B12). Grup, Giderler'in sabit gider penceresinde **Genel bakış
+   grubu** olarak seçilir (18 Aralık 2026, 0.105.0; göç 0143). Seçilmemiş kalemde (göçten önceki kalemlerin hepsi) grup eskisi
+   gibi gider adından ve Gelir-gider bölümünden bulunur: muhasebeci ve Opera ortak gideri, grubu seçilmedikçe Diğer'dedir.
+   Pencere seçimi olmayan kalemde bunu önerir; pencereden kaydedilen kalemin grubu (öneri dahil) saklanır, ad değişince
+   değişmez; hiç kaydedilmeyen kalem adından bulunur (`src/lib/fixed-expense-choices.ts`). Aynı pencerede **Kira stopajı
+   kalemi** işareti: kira stopajını ayrıca sabit gider olarak girenin kalemi; resmi kiradan hesaplanan stopaj da
+   sayılıyorsa Gelir-gider ve Genel bakış "Kira stopajı iki kez sayılabilir" uyarır (tutar değişmez). Resmi kirası
+   yazılmamış kira kaleminde ya da kalem kira stopajı sayılıyorsa (açılışta, şimdi ya da seçimle) sorulur; kapatılan
+   anahtar yerinde kalır ve "değil" kaydedilir. Seçilmemişse adından ("Kira stopajı"). Gelir-gider tablosu kendi dört bölümünü korur. O aya özel elle satırlar ayrı bir "Bu aya özel giderler"
+   satırında görünür.
 4. **Ay sonu tahmini yalnızca devam eden ay için** (Türkiye saatine göre bu ay). Excel'de yalnızca Ekim için B19
    vardı; panel ise açık gün sayısı ayın gün sayısından az olan her ayı (ör. 23 gün açık Temmuz) süren ay sayıyordu.
    Bitmiş ayda tahmin yerine faturaya göre kâr/zarar gösterilir. Devam eden ayda açık gün sayısı "geçen gün"
@@ -256,7 +263,7 @@ yanlış sonuç verdiği durumlarda devreye girer. Hesaplar `src/lib/calc/insigh
 | Reçete Kartları | `/panel/urunler/[id]` | Canlı maliyet hesabı, fiyat simülatörü, ayara bağlı miktar formülleri |
 | Satış Raporu | `/panel/satislar` | Patron'dan yapıştır/yükle; toplam ve başlık satırları atlanır. POS adı eşleştirmeleri hatırlanır (büyük/küçük harf ve I/İ farkı yok sayılır) |
 | Hammaddeler | `/panel/hammaddeler` | Fiyat geçmişi, hangi reçetelerde kullanıldığı, tahmini fiyat işareti |
-| Faturalar | `/panel/faturalar` | Paraşüt'ten her sabah otomatik gelir (bkz. `docs/PARASUT.md`); kategorisi tahminle yazılanlar "Kontrol bekleyen"de onaylanır. Filtre, ödenmedi takibi, kategori × ay özeti, fatura fotoğrafı / PDF'i. Karaoke box ve Alp Koç faturaları kafe dışı: toplama, gelir-gidere ve mal maliyetine girmez |
+| Faturalar | `/panel/faturalar` | Paraşüt'ten her sabah otomatik gelir (bkz. `docs/PARASUT.md`); kategorisi tahminle yazılanlar "Kontrol bekleyen"de onaylanır. Filtre, ödenmedi takibi, kategori × ay özeti, fatura fotoğrafı / PDF'i. Karaoke box ve ortak hesabı faturaları kafe dışı: toplama, gelir-gidere ve mal maliyetine girmez |
 | Genel Maliyet | `/panel/gelir-gider` | Ayların tamamı otomatik hesaplanır. Her hücre elle düzeltilebilir (mavi). Bitmiş (bitiş ayı geçmiş) ya da silinmiş sabit giderin boş hücresine (kira stopajı satırı da) yeni tutar yazılmaz, hücre salt okunurdur; yazılmış olan düzeltilir ve silinir (23 Kasım 2026; `fixed-expense-rules.ts`). Sabit gider kalemi aynı ay aynı adla fatura, harcama ya da elle hücre olarak da sayılıyorsa hücre ve Genel bakış uyarır ("Aynı gider iki kez sayılıyor olabilir"; `duplicate-expense.ts`; tutar değişmez) |
 | Sayım | `/panel/sayim` | Telefondan sayım. Personel rolü sadece burayı ve reçeteleri görür |
 | Tutarlılık Kontrolü | `/panel/tutarlilik` | Stok sayımı ve alım miktarı varsa gerçek tüketim hesaplanır; reçetesiz tüketim listelenir. Bulgular listesi kapatılabilir |

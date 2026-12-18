@@ -5,6 +5,7 @@ import { asc } from "drizzle-orm";
 import { groupSuppliers, supplierHref } from "@/app/panel/tedarikciler/logic";
 import { SIZE_LABELS } from "@/lib/constants";
 import { getDb, schema as s } from "@/server/db";
+import { ingredientCategoryName } from "@/server/ingredient-lists";
 
 import { loadProductAliases } from "./product-aliases";
 import { loadSupplierCards, loadSupplierRefs } from "./suppliers";
@@ -24,7 +25,7 @@ export async function loadSearchIndex(): Promise<SearchEntry[]> {
       .select({ id: s.products.id, name: s.products.name, size: s.products.size, active: s.products.active })
       .from(s.products)
       .orderBy(asc(s.products.sortOrder), asc(s.products.id)),
-    db.select({ name: s.ingredients.name, category: s.ingredients.category }).from(s.ingredients).orderBy(asc(s.ingredients.sortOrder)),
+    db.select({ name: s.ingredients.name, category: ingredientCategoryName }).from(s.ingredients).orderBy(asc(s.ingredients.sortOrder)),
     loadSupplierCards(),
     loadSupplierRefs(),
     loadProductAliases(),

@@ -168,8 +168,7 @@ export function Notice({
     "text-[13px] leading-5",
     !line && TONE_BG[tone],
     !line && "print:bg-transparent print:px-0",
-    size === "md" && "rounded-2xl",
-    size === "sm" && "rounded-xl",
+    !line && "rounded-card",
     className,
   );
   // Kutunun iç payı: eylemsiz ve ayrıntılı kutuda bütün kutu tıklanır özet olsun diye pay özete ve gövdeye iner
@@ -193,7 +192,7 @@ export function Notice({
           <summary
             className={cn(
               "flex cursor-pointer list-none flex-col justify-center gap-1 outline-none select-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset",
-              line ? "rounded-sm" : size === "md" ? "rounded-2xl" : "rounded-xl",
+              line ? "rounded-sm" : "rounded-card",
               pad,
             )}
           >

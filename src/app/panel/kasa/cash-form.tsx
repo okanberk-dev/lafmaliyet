@@ -1539,7 +1539,7 @@ export function CashForm({
         </Button>
       ) : null}
       {recount ? (
-        <div className="space-y-2 rounded-xl bg-panel p-3">
+        <div className="space-y-2 rounded-card bg-panel p-3">
           <Field label="Yeni sayım" htmlFor={fid("recount")}>
             <NumberInput
               id={fid("recount")}
@@ -2162,7 +2162,7 @@ export function CashForm({
           <div
             role="region"
             aria-label="Kasa farkı ve gönderme"
-            className="pointer-events-auto flex w-full max-w-2xl items-center gap-3 rounded-2xl bg-surface py-2 pr-2 pl-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong"
+            className="pointer-events-auto flex w-full max-w-2xl items-center gap-3 rounded-card bg-surface py-2 pr-2 pl-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong"
           >
             <p className="min-w-0 flex-1 truncate text-sm">
               {diffLive ? (

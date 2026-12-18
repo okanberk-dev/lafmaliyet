@@ -12,6 +12,7 @@ import { entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
 import { logActivity } from "@/server/actions/log";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { entryInvoiceWarning, entryLogText, stockEntryRepeated, writeStockEntries } from "@/server/stok-girisi";
 
 import type { EndpointResult } from "./ingest";
@@ -50,8 +51,9 @@ export async function servePosStockIngredients(
   const wrong = wrongBranchBody(input.url, input.branchId);
   if (wrong) return { status: 409, body: wrong };
   if (await perakendeSube(db, input.branchId)) return { status: 409, body: { error: "perakende_sube" } };
+  // Kategori kasanın listesinde başlıktır: Ayarlar'daki adıyla gider
   const rows = await db
-    .select({ id: s.ingredients.id, name: s.ingredients.name, category: s.ingredients.category, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
+    .select({ id: s.ingredients.id, name: s.ingredients.name, category: ingredientCategoryName, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
     .from(s.ingredients)
     .where(eq(s.ingredients.active, true))
     .orderBy(asc(s.ingredients.name));

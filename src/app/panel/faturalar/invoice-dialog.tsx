@@ -22,8 +22,8 @@ import { normalizeSupplier } from "@/lib/calc/engine";
 import type { InvoiceCariLinks } from "@/lib/cari/account";
 import { isPartiallyPaid, METHOD_LABEL, openBalance } from "@/lib/cari/balance";
 import { parseNumberTR } from "@/lib/calc/expr";
-import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
 import { INVOICE_SHARED, invoiceBranchValue, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
+import { categoryName, categoryRole, DEFAULT_INVOICE_CATEGORY, isSeparateRole, selectableCategories, type InvoiceCategories } from "@/lib/invoice-categories";
 import { stockOnlyCategory, stockOnlyText } from "@/lib/invoice-linking";
 import { formatBytes } from "@/lib/documents";
 import { dateTR, num, tl } from "@/lib/format";
@@ -32,6 +32,7 @@ import { INVOICE_SOURCE_PHRASE } from "@/lib/import-labels";
 import { confirmInvoices, saveInvoice, type SameNumberInvoice } from "@/server/actions/invoices";
 import type { DocumentMeta } from "@/server/documents";
 
+import { CategoryOptions } from "./category-options";
 import { canHaveDocument, documentKind, documentSummary, isParasutDocument, uploadKindOf, uploadPlan } from "./document-rules";
 import { DocumentPicker, UploadStatus, useDocumentUpload } from "./document-sheet";
 import { prepareDocument, uploadDocument, type UploadResult } from "./document-upload";
@@ -65,7 +66,7 @@ function blankForm(invoice: InvoiceRow | null, keep?: { date: string; category: 
     supplier: invoice?.supplier ?? "",
     description: invoice?.description ?? "",
     invoiceNo: invoice?.invoiceNo ?? "",
-    category: invoice?.category ?? keep?.category ?? "Hammadde & İçecek",
+    category: invoice?.category ?? keep?.category ?? DEFAULT_INVOICE_CATEGORY,
     amount: invoice ? num(invoice.amount, 2, 2) : "",
     discount: invoice?.discount ? num(invoice.discount, 2, 2) : "0",
     payable: invoice ? num(invoice.payable, 2, 2) : "",
@@ -108,10 +109,11 @@ const TWIN_SOURCE: Record<SameNumberInvoice["source"], string> = INVOICE_SOURCE_
  * Aylık harcamalar kategorisinin adı; bağlı kategorinin faturaları orada gelir-gidere girer. Liste verilmediyse
  * iki olasılık da söylenir (yanlışlıkla "eklenmez" deyip giderin elle ikinci kez girilmesine yol açmasın).
  */
-export function categoryEffect(category: string, links?: Record<string, string>) {
-  if (GOODS_CATEGORIES.includes(category)) return "Mal maliyeti sayılır: gelir-gider tablosunda tedarikçi bazında görünür.";
-  if (category === COMMISSION_CATEGORY) return "Komisyon giderlerine eklenir.";
-  if (SEPARATE_CATEGORIES.includes(category)) return `Kafe dışı (${category}): kafenin fatura toplamına, gelir-giderine ve mal maliyetine girmez.`;
+export function categoryEffect(categories: InvoiceCategories, category: string, links?: Record<string, string>) {
+  const role = categoryRole(categories, category);
+  if (role === "mal") return "Mal maliyeti sayılır: gelir-gider tablosunda tedarikçi bazında görünür.";
+  if (role === "komisyon") return "Komisyon giderlerine eklenir.";
+  if (isSeparateRole(role)) return `Kafe dışı (${categoryName(categories, category)}): kafenin fatura toplamına, gelir-giderine ve mal maliyetine girmez.`;
   const linked = links?.[category];
   if (linked) return `Gelir-giderde Aylık harcamalar'daki “${linked}” kategorisinde sayılır (KDV hariç); tutarı orada ayrıca girmeyin.`;
   if (!links) return "Aylık harcamalar'da bir kategoriye bağlıysa gelir-giderde orada sayılır; değilse gelir-gider tablosuna eklenmez (sabit giderlerden izlenir).";
@@ -128,6 +130,7 @@ export function InvoiceDialog({
   parasutCompanyId,
   documents = [],
   onOpenDocuments,
+  categories,
   expenseLinks,
   supplierHref,
   cari,
@@ -154,6 +157,8 @@ export function InvoiceDialog({
   documents?: DocumentMeta[];
   /** Belge sayfasını açar (kayıtlı faturada) */
   onOpenDocuments?: () => void;
+  /** Fatura kategorileri (Ayarlar'daki sırayla, pasifler dahil) */
+  categories: InvoiceCategories;
   /** Fatura kategorisi → bağlı Aylık harcamalar kategorisinin adı (kategori ipucu için; bkz. categoryEffect) */
   expenseLinks?: Record<string, string>;
   /**
@@ -217,7 +222,7 @@ export function InvoiceDialog({
   const supplierHint = [
     groupedAs && groupedAs !== f.supplier.trim() ? `Gelir-giderde “${groupedAs}” altında toplanır; parantezdeki not sayılmaz.` : null,
     known && known.category === f.category
-      ? `Son faturası ${dateTR(known.date)}: ${known.category}, %${known.vatRate} KDV. Kategori ve KDV buna göre seçildi.`
+      ? `Son faturası ${dateTR(known.date)}: ${categoryName(categories, known.category)}, %${known.vatRate} KDV. Kategori ve KDV buna göre seçildi.`
       : null,
     locked ? "Eşitleme bu adı korur." : null,
   ]
@@ -263,7 +268,7 @@ export function InvoiceDialog({
     const r = await tryAction(() => confirmInvoices([id], false, { acceptStockOnly: true }));
     if (!r) return;
     if (!r.ok) return void toast.error(r.error);
-    toast.success(`Fatura kaydedildi · ${category} kaldı`, {
+    toast.success(`Fatura kaydedildi · ${categoryName(categories, category)} kaldı`, {
       description: "Hammaddeye bağlı kalemleri stoğa girmeye devam eder; gelir-gidere mal alışı olarak girmez.",
       action: {
         label: "Geri al",
@@ -342,7 +347,7 @@ export function InvoiceDialog({
     else if (res.data.stockOnly) {
       const category = f.category;
       toast.warning("Fatura kaydedildi, kontrolde kaldı", {
-        description: `${stockOnlyText(category, expenseLinks)} Bilerek “${category}” kalacaksa Kalsın'a dokunun.`,
+        description: `${stockOnlyText(categories, category, expenseLinks)} Bilerek “${categoryName(categories, category)}” kalacaksa Kalsın'a dokunun.`,
         duration: 12_000,
         ...(savedId !== null ? { action: { label: "Kalsın", onClick: () => void keepCategory(savedId, category) } } : {}),
       });
@@ -435,7 +440,7 @@ export function InvoiceDialog({
               variant="secondary"
               disabled={busy || up.busy}
               onClick={() => save(false, true)}
-              title={`Kategori bilerek “${f.category}”: kaydeder ve onaylar; hammaddeye bağlı kalemleri stoğa girmeye devam eder, gelir-gidere mal alışı olarak girmez`}
+              title={`Kategori bilerek “${categoryName(categories, f.category)}”: kaydeder ve onaylar; hammaddeye bağlı kalemleri stoğa girmeye devam eder, gelir-gidere mal alışı olarak girmez`}
               className={SHEET_BTN}
             >
               Kalsın
@@ -553,13 +558,13 @@ export function InvoiceDialog({
               // bir Aylık harcamalar giderine bağlıysa gelir-giderdeki yeri de söylenir
               <>
                 <span className="text-warn">
-                  {stockOnlyText(f.category, expenseLinks)}
+                  {stockOnlyText(categories, f.category, expenseLinks)}
                   {invoice.needsReview ? " Bilerek böyleyse Kalsın'a dokunun." : ""}
                 </span>
-                {expenseLinks?.[f.category] ? ` ${categoryEffect(f.category, expenseLinks)}` : null}
+                {expenseLinks?.[f.category] ? ` ${categoryEffect(categories, f.category, expenseLinks)}` : null}
               </>
             ) : (
-              `${invoice?.needsReview ? "Eşitlemede tahminle yazıldı; kaydedince onaylanır. " : ""}${categoryEffect(f.category, expenseLinks)}`
+              `${invoice?.needsReview ? "Eşitlemede tahminle yazıldı; kaydedince onaylanır. " : ""}${categoryEffect(categories, f.category, expenseLinks)}`
             )
           }
         >
@@ -571,9 +576,7 @@ export function InvoiceDialog({
               set({ category: e.target.value });
             }}
           >
-            {INVOICE_CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
+            <CategoryOptions options={selectableCategories(categories, f.category)} />
           </Select>
         </Field>
         {branchOptions.length ? (
@@ -706,7 +709,7 @@ export function InvoiceDialog({
           </fieldset>
         )}
 
-        {invoice && (invoice.eInvoiceId || invoice.externalId) ? <InvoiceLines invoiceId={invoice.id} invoiceNet={invoice.amount - invoice.discount} category={invoice.category} /> : null}
+        {invoice && (invoice.eInvoiceId || invoice.externalId) ? <InvoiceLines invoiceId={invoice.id} invoiceNet={invoice.amount - invoice.discount} categories={categories} category={invoice.category} /> : null}
 
         {cari && (cari.payments.length || cari.debts.length) ? <InvoiceCari cari={cari} href={cariHref} /> : null}
 

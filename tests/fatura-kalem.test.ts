@@ -14,12 +14,12 @@ import { test } from "node:test";
 
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset, ExpenseCategory, Invoice } from "../src/lib/calc/types";
-import { INVOICE_CATEGORIES } from "../src/lib/constants";
-import { LINKABLE_CATEGORIES } from "../src/lib/invoice-linking";
+import { isLinkableCategory } from "../src/lib/invoice-linking";
 import { GOODS_PART, invoiceParts, lineTarget, parseReason, REASON_TARGET, splitLinesFor, SUPPLIES_CATEGORY } from "../src/lib/invoice-split";
 import { addIgnoredSupplier, notIngredientOf, parseIgnored, parseIgnoredSuppliers, removeIgnoredSupplier } from "../src/lib/product-ignore";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { pickCategory } from "../src/server/parasut/mapping";
+import { INVOICE_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const root = join(__dirname, "..");
 const read = (f: string) => readFileSync(join(root, f), "utf8");
@@ -29,28 +29,28 @@ const sumOf = (m: Map<string, number>) => Math.round([...m.values()].reduce((a, 
 test("paylar: tutar − iskonto kalemlere net tutarla orantılı (fatura altı iskonto dağılır), kuruş toplamı tutar", () => {
   // Avansas: süt (hammaddeye bağlı) 300 + deterjan 700, faturada 500 ₺ iskonto → net 500; mal 150, sarf 350
   const avansas = { category: SUPPLIES_CATEGORY, amount: 1000, discount: 500, lines: [{ net: 300, to: GOODS_PART }, { net: 700, to: null }] };
-  const p = invoiceParts(avansas);
+  const p = invoiceParts(SEED_CATEGORIES, avansas);
   assert.deepEqual([...p], [
     [GOODS_PART, 150],
     [SUPPLIES_CATEGORY, 350],
   ]);
   // Kuruş: 100 ₺ üçe bölünür → 33,34 + 33,33 + 33,33 (toplam 100,00)
-  const thirds = invoiceParts({ category: "Diğer", amount: 100, discount: 0, lines: [{ net: 1, to: GOODS_PART }, { net: 1, to: "Hizmet" }, { net: 1, to: null }] });
+  const thirds = invoiceParts(SEED_CATEGORIES, { category: "Diğer", amount: 100, discount: 0, lines: [{ net: 1, to: GOODS_PART }, { net: 1, to: "Hizmet" }, { net: 1, to: null }] });
   assert.equal(sumOf(thirds), 100);
   assert.deepEqual([...thirds.values()].sort(), [33.33, 33.33, 33.34]);
   // İade (eksi) fatura: paylar da eksi, toplamı tutar
-  const iade = invoiceParts({ category: SUPPLIES_CATEGORY, amount: -99.99, discount: 0, lines: [{ net: 10, to: GOODS_PART }, { net: 20, to: null }] });
+  const iade = invoiceParts(SEED_CATEGORIES, { category: SUPPLIES_CATEGORY, amount: -99.99, discount: 0, lines: [{ net: 10, to: GOODS_PART }, { net: 20, to: null }] });
   assert.equal(sumOf(iade), -99.99);
   assert.ok([...iade.values()].every((v) => v <= 0));
   // Kalemsiz fatura bütün: mal kategorisi mal alışı, öbürü kendi kategorisi
-  assert.deepEqual([...invoiceParts({ category: "Hammadde & İçecek", amount: 10, discount: 1 })], [[GOODS_PART, 9]]);
-  assert.deepEqual([...invoiceParts({ category: "Hizmet", amount: 10, discount: 0 })], [["Hizmet", 10]]);
+  assert.deepEqual([...invoiceParts(SEED_CATEGORIES, { category: "Hammadde & İçecek", amount: 10, discount: 1 })], [[GOODS_PART, 9]]);
+  assert.deepEqual([...invoiceParts(SEED_CATEGORIES, { category: "Hizmet", amount: 10, discount: 0 })], [["Hizmet", 10]]);
   // Kafe dışı ve komisyon faturası bölünmez
-  assert.deepEqual([...invoiceParts({ category: "Karaoke box", amount: 10, discount: 0, lines: [{ net: 5, to: GOODS_PART }] })], [["Karaoke box", 10]]);
-  assert.deepEqual([...invoiceParts({ category: "Komisyon", amount: 10, discount: 0, lines: [{ net: 5, to: GOODS_PART }] })], [["Komisyon", 10]]);
+  assert.deepEqual([...invoiceParts(SEED_CATEGORIES, { category: "Karaoke box", amount: 10, discount: 0, lines: [{ net: 5, to: GOODS_PART }] })], [["Karaoke box", 10]]);
+  assert.deepEqual([...invoiceParts(SEED_CATEGORIES, { category: "Komisyon", amount: 10, discount: 0, lines: [{ net: 5, to: GOODS_PART }] })], [["Komisyon", 10]]);
   // Bütün kalemleri bağlı "Diğer" faturası tamamen mal alışı; kalem tutarları sıfırsa faturanın kategorisi
-  assert.deepEqual([...invoiceParts({ category: "Diğer", amount: 80, discount: 0, lines: [{ net: 40, to: GOODS_PART }] })], [[GOODS_PART, 80]]);
-  assert.deepEqual([...invoiceParts({ category: "Diğer", amount: 80, discount: 0, lines: [{ net: 0, to: GOODS_PART }] })], [["Diğer", 80]]);
+  assert.deepEqual([...invoiceParts(SEED_CATEGORIES, { category: "Diğer", amount: 80, discount: 0, lines: [{ net: 40, to: GOODS_PART }] })], [[GOODS_PART, 80]]);
+  assert.deepEqual([...invoiceParts(SEED_CATEGORIES, { category: "Diğer", amount: 80, discount: 0, lines: [{ net: 0, to: GOODS_PART }] })], [["Diğer", 80]]);
 });
 
 test("kalemin hedefi: bağlı → mal; nedenli hammadde değil → nedeninin yeri; gerisi faturanın kategorisi; ayrılmayan fatura kalem taşımaz", () => {
@@ -62,10 +62,10 @@ test("kalemin hedefi: bağlı → mal; nedenli hammadde değil → nedeninin yer
   assert.equal(lineTarget({ linked: false, reason: null }), null);
   assert.deepEqual(Object.keys(REASON_TARGET), ["sarf", "demirbas", "hizmet", "deneme"]);
   // Mal faturasının bağlı kalemi faturanın kendi payı: kalem eklenmez (veri küçük, rakam değişmez)
-  assert.equal(splitLinesFor("Hammadde & İçecek", [{ net: 5, to: GOODS_PART }, { net: 5, to: null }]), null);
-  assert.equal(splitLinesFor("Diğer", [{ net: 5, to: null }]), null);
-  assert.deepEqual(splitLinesFor("Diğer", [{ net: 5, to: GOODS_PART }]), [{ net: 5, to: GOODS_PART }]);
-  assert.equal(splitLinesFor("Komisyon", [{ net: 5, to: GOODS_PART }]), null);
+  assert.equal(splitLinesFor(SEED_CATEGORIES, "Hammadde & İçecek", [{ net: 5, to: GOODS_PART }, { net: 5, to: null }]), null);
+  assert.equal(splitLinesFor(SEED_CATEGORIES, "Diğer", [{ net: 5, to: null }]), null);
+  assert.deepEqual(splitLinesFor(SEED_CATEGORIES, "Diğer", [{ net: 5, to: GOODS_PART }]), [{ net: 5, to: GOODS_PART }]);
+  assert.equal(splitLinesFor(SEED_CATEGORIES, "Komisyon", [{ net: 5, to: GOODS_PART }]), null);
   assert.equal(parseReason("sarf"), "sarf");
   assert.equal(parseReason("x"), null);
 });
@@ -111,20 +111,20 @@ test("dışa aktarım ve stoğa giren fatura kontrolü aynı payları okur", () 
   const wb = read("src/app/api/export/workbook.ts");
   // Panelin mal alımı: sürüm 1 ayında motorun goodsPurchases'ı, tek kuruş ayında motorun purchase:* hücreleri (EX1 PR 11c)
   assert.match(wb, /: model\.goodsPurchases\(m\),/);
-  assert.match(wb, /panelMal\[j\] - sum\(GOODS_CATEGORIES/);
+  assert.match(wb, /panelMal\[j\] - sum\(goodsCats\.map/);
   assert.match(wb, /Kalem kalem: mal alışına geçen/);
   // Bağlı kalemi olan Diğer / Hizmet / Temizlik & Sarf faturası artık "mal alışı sayılmıyor" diye kontrole düşmez
   const so = read("src/server/data/stock-only-invoices.ts");
   assert.match(so, /eq\(s\.invoices\.category, COMMISSION_CATEGORY\)/);
   assert.doesNotMatch(so, /notInArray\(s\.invoices\.category/);
   // Yükleyici kalemleri bağlar (dataset.ts → invoice-split.ts)
-  assert.match(read("src/server/data/dataset.ts"), /loadSplitLines\(db, invoices\)/);
+  assert.match(read("src/server/data/dataset.ts"), /loadSplitLines\(db, invoiceCategories, invoices\)/);
 });
 
 // ---------------------------------------------------------------- Kategori: Temizlik & Sarf
 test("Temizlik & Sarf kategorisi: listede Diğer'den önce, bağlanabilir; geçiş harcama satırını açar", () => {
   assert.ok(INVOICE_CATEGORIES.indexOf(SUPPLIES_CATEGORY) >= 0 && INVOICE_CATEGORIES.indexOf(SUPPLIES_CATEGORY) < INVOICE_CATEGORIES.indexOf("Diğer"));
-  assert.ok(LINKABLE_CATEGORIES.includes(SUPPLIES_CATEGORY));
+  assert.ok(isLinkableCategory(SEED_CATEGORIES, SUPPLIES_CATEGORY));
   const sql = read("drizzle/0090_temizlik_sarf.sql");
   assert.match(sql, /'Temizlik & sarf malzemesi', 'genel', 'diger', 'Temizlik & Sarf'/);
   assert.match(sql, /WHERE NOT EXISTS \(SELECT 1 FROM "expense_categories" WHERE "invoice_category" = 'Temizlik & Sarf'\)/);
@@ -132,7 +132,7 @@ test("Temizlik & Sarf kategorisi: listede Diğer'den önce, bağlanabilir; geçi
 
 test("kategori ipuçları: temizlik FİRMASI Hizmet, temizlik MALZEMESİ Temizlik & Sarf; kuralsız Diğer", () => {
   const pick = (names: string[], description: string | null = null) =>
-    pickCategory({ supplier: "Yeni Firma", description, parasutCategory: null, lines: names.map((productName) => ({ productName })) }, [], new Map(), INVOICE_CATEGORIES).category;
+    pickCategory({ supplier: "Yeni Firma", description, parasutCategory: null, lines: names.map((productName) => ({ productName })) }, [], new Map(), SEED_CATEGORIES).category;
   assert.equal(pick(["Temizlik hizmet bedeli Kasım"]), "Hizmet");
   assert.equal(pick(["Temizlik"]), "Hizmet", "tek başına 'temizlik': firmanın faturası");
   assert.equal(pick(["Çöp torbası 80x110"]), SUPPLIES_CATEGORY);

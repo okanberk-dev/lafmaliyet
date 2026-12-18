@@ -127,7 +127,7 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   (geç fatura) önce açılan eksi parti kapanır ve eksik parçanın değeri faturanın birim maliyetine döner.
 - **İade:** miktarı eksi kalan fatura "İade faturası" hareketidir ve stoktan düşer; tarihinde ya da öncesinde girmiş en yeni
   partiden (başlangıç katmanları dahil, mal sayımda vardı), her parça kendi birim maliyetiyle. Katman yetmezse eksiye düşer.
-- **Stok değerlemesiyle aynı süzgeç:** kafe dışı fatura (Karaoke box, Alp Koç) ve çarpanı şüpheli kalem (fiyatı onay bekleyen ya da
+- **Stok değerlemesiyle aynı süzgeç:** kafe dışı fatura (Karaoke box, ortak hesabı) ve çarpanı şüpheli kalem (fiyatı onay bekleyen ya da
   reddedilen) girmez. Süzgeç ve toplama sorgusu **tek yerde**: `queryLotRows` ve `stockLotLineWhere`
   (`src/server/data/purchase-lots-query.ts`); Stok sayımı'nın partileri (`queryPurchaseLots`) da defterin girişleri de oradan
   okur. Fark yalnız kapsamdır: stok değerlemesi şube kipinde işletme geneli faturaları da havuza alır, defter yalnız şubenin
@@ -480,7 +480,9 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   değişti); sayfayı yenileyip yeniden bakın."). Hesaptan sonra kilitten önce sayım kaydedilirse ya da dönemin bir faturasının stok girişi değişirse
   hiçbir şey yazılmaz, "Dönem okunurken değişti …; yeniden deneyin." der. Yeniden mühür şubenin defter kilidini ve dönemde
   transfer yapılan şubenin kilidini de alır (transfer çiftinde iki şube); kilit birkaç saniyede alınamazsa "biraz sonra yeniden
-  deneyin". Her yeniden mühür işlem geçmişine yazılır ("Sürekli stok dönemi yeniden mühürlendi"; kaçıncı mühür, kaç kalem).
+  deneyin". Deftere sayım grubu yazan dört işlem (açılış dondurma, açılışa ekleme, mühür, yeniden mühür) ondan önce hammadde
+  listelerini paylaşımlı kilitler (beklemeden; liste tam o an kaydediliyorsa "biraz sonra") ve grubun silinmediğini denetler
+  ([AYARLAR.md](AYARLAR.md) › 10). Her yeniden mühür işlem geçmişine yazılır ("Sürekli stok dönemi yeniden mühürlendi"; kaçıncı mühür, kaç kalem).
 - **Kayıt:** her yeniden mühür `stock_ledger_reseals`'a bir satır yazar (kaçıncı mühür, değişen kalem sayısı, önceki özet ve
   önceki sonraki açılış, kim). Satır değişmez ve silinmez.
 ### Açılışa eksik kalemleri ekle (yalnız yönetici, 0.94.0)

@@ -249,7 +249,7 @@ ve SGK) **yarından (i ≥ 1)** başlar.
 |---|---|---|
 | **Satışlar** (`sales`) | gelen, tahmini | **(a) Kasa:** `cash_reports` içinden `[bugün−28, bugün−1]` aralığında `zTotal > 0` olan raporlar. **En az 7 rapor** varsa `günlük = Σ zTotal ÷ rapor sayısı`, `kartPayı = Σ(card + mealCard) ÷ Σ zTotal`. **(b)** Yoksa bu aya kadarki, `openDays > 0` ve `posRevenue > 0` olan en son ay: `günlük = posRevenue ÷ openDays`, `kartPayı = Ayarlar.kartOrani`. **(c)** O da yoksa satış satırı olmaz. Günlük giriş = `günlük × (1 − komisyon × kartPayı) × min(1, acikGun ÷ 30)`, i ≥ 1. |
 | **laffogato.net online** (`online`) | gelen, tahmini | Site satış kaydı varsa: bu aya kadarki son ay. Kapanmışsa `gün = ayın gün sayısı`, değilse `gün = bugünün günü − 1` (7'den azsa bir önceki ay). `günlük = (cafe.netMinor + shop.netMinor + karaoke.netMinor) ÷ 100 ÷ gün`. KDV dahil, iade düşülmüş, kesinti düşülmez. i ≥ 1. |
-| **Faturalar** | giden, kesin | `loadUpcoming().items` içinden `source === "invoice"` ve `daysLeft ≤ 41` olanlar. Tutar kalan borçtur (`outstanding`, yoksa `payable`). Vadesizse tedarikçi kartının vadesi, yoksa bildirim ayarındaki gün (bugünkü kural). `daysLeft < 0` olan **gün 0'a**, “Gecikmiş” işaretiyle. Ufuk 45 gün ≥ 42 (sabit ve testli). Kafe dışı (Karaoke box, Alp Koç) faturaları da girer (Ödemeler gibi). |
+| **Faturalar** | giden, kesin | `loadUpcoming().items` içinden `source === "invoice"` ve `daysLeft ≤ 41` olanlar. Tutar kalan borçtur (`outstanding`, yoksa `payable`). Vadesizse tedarikçi kartının vadesi, yoksa bildirim ayarındaki gün (bugünkü kural). `daysLeft < 0` olan **gün 0'a**, “Gecikmiş” işaretiyle. Ufuk 45 gün ≥ 42 (sabit ve testli). Kafe dışı (Karaoke box, ortak hesabı) faturaları da girer (Ödemeler gibi). |
 | **Hatırlatıcılar** | giden, kesin | Etkin her hatırlatıcının plan içindeki dönemleri (§2.4 `reminderOccurrences`). Geciken dönem gün 0'a, sonra ≥ bugün olan bütün dönemler ≤ bugün+41. **Tutarı > 0 olan** dönem kesin sayılır. Tutarsız olan aşağıdaki eşleşmeye bakar. |
 | **Maaşlar** (`salary`) | giden, tahmini | Personel sayfası. Ödeme günü P için ay = `P.gün ≤ 15 ? P'nin önceki ayı : P'nin ayı`. Tutar = `personnelFor(ay).net + extras`. **Gün:** (1) maaş türünde hatırlatıcı yoksa her ayın **1'i** (i ≥ 1). (2) Maaş türünde hatırlatıcı varsa ve **hiçbirinde tutar yoksa**, kimliği en küçük olanın dönemlerinde (gün 0 dahil) “tahmini” olarak. (3) Tutarlı maaş hatırlatıcısı varsa tahmin yapılmaz. |
 | **SGK primi** (`sgk`) | giden, tahmini | Tutar = `personnelFor(önceki ay)`: `deductions + employerSgk + employerUnemployment`. Gün: SGK türünde hatırlatıcı yoksa **ayın son günü**. Varsa maaştaki (2)/(3) kuralı aynen. |
@@ -661,7 +661,7 @@ gider) yeni öğeleri de denetler. Ek değişiklik gerekmez.
 1. **Plan ufku:** 6 hafta, seçici yok. Varsayılan **6**.
 2. **Varsayılan maaş ve SGK günleri:** maaş her ayın **1'i** (1–15 arası günde önceki ayın bordrosu), SGK **ay sonu**
    (Ödemeler şablonlarıyla aynı). Farklıysa Ödemeler'e hatırlatıcı eklenir.
-3. **Kafe dışı faturalar (Karaoke box, Alp Koç) plana girsin mi?** Varsayılan **evet** (Ödemeler'de de görünüyor).
+3. **Kafe dışı faturalar (Karaoke box, ortak hesabı) plana girsin mi?** Varsayılan **evet** (Ödemeler'de de görünüyor).
 4. **Kart ve yemek kartı tahsilatı:** varsayılan aynı hafta, Ayarlar komisyonu düşülür, bloke günü yok.
 5. **laffogato.net online tahsilatı:** varsayılan **dahil**, aynı gün, kesintisiz.
 6. **Hatırlatıcısı olmayan sabit giderler:** varsayılan **ay içine yayılır ve tahmine katılır**. Tek tek kapatılabilir.

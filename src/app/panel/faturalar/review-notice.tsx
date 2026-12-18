@@ -16,11 +16,14 @@ import { parseStatus } from "./rules";
  */
 export function ReviewNotice({
   count,
+  goodsNames,
   stockOnly = 0,
   cashOuts = 0,
   cashOutDuplicates = 0,
 }: {
   count: number;
+  /** Mal alışı kategorilerinin adları ("A, B, C") */
+  goodsNames: string;
   stockOnly?: number;
   cashOuts?: number;
   cashOutDuplicates?: number;
@@ -46,7 +49,7 @@ export function ReviewNotice({
     stockOnly > 0
       ? {
           head: `${stockOnly} fatura mal alışı sayılmıyor`,
-          body: "Kalemleri hammaddeye bağlı, stoğa giriyor ama gelir-gidere girmiyor. Kategorisini mal alışı (Hammadde & İçecek, Tatlı & Hazır Ürün, Ambalaj) yapın.",
+          body: `Kalemleri hammaddeye bağlı, stoğa giriyor ama gelir-gidere girmiyor. Kategorisini mal alışı (${goodsNames}) yapın.`,
         }
       : null,
     cashOuts > 0

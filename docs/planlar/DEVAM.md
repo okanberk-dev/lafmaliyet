@@ -24,15 +24,16 @@ Kaynak metnine bakan testler (`assert.match(src, /…/)`) yeni işlerde davranı
 
 ### P6. Excel'den kalan sabit listeler ekrandan düzenlenebilsin (orta)
 
-KALANLAR §0'da üç dilim: DP5 fatura kategorileri, DP6 hammadde kategorileri ve sayım grupları, DP7 sabit giderin grubu
-ve stopajı.
+KALANLAR §0'da üç dilim: DP5 fatura kategorileri (**yapıldı**, 0.102.0: `invoice_categories`, Ayarlar › Fatura
+kategorileri; docs/PARASUT.md › 4a), DP6 hammadde kategorileri ve sayım grupları (**yapıldı**, 0.104.0: `ingredient_categories`
+ve `count_groups`, Ayarlar'da iki kart; docs/AYARLAR.md § 10), DP7 sabit giderin grubu ve stopajı (**yazıldı**, 0.105.0,
+PR #533: göç 0143 `fixed_expenses.panel_group` ve `rent_stopaj_item`; docs/PROMPT-VE-PLAN.md madde 3).
 
-Fatura kategorileri (mal / kafe dışı / demirbaş… rolüyle), hammadde kategorileri ve sayım grupları `src/lib/constants.ts`'te
-sabit (eski tablonun sütunları). `invoice_categories` gibi tablolar + Ayarlar'da düzenleme; mevcut değerler göçle tohumlanır.
-Sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalemin adından bulunuyor: kalem kartında seçilsin.
-Kafe dışı faturaların ortağın adını taşıyan kategorisi (koddaki sabit liste, `SEPARATE_CATEGORIES`, belgeler ve testler) bir
-kişi adıdır: kategoriler tabloya taşınınca kod ve belgeler adı değil rolü ("ortak hesabı", kafe dışı) kullansın; ad yalnız
-veritabanında, sahibin yazdığı kategori adı olarak kalsın (P2 denetimi, 26 Kasım).
+Sabit giderin "Para nereye gitti?" grubu ve kira stopajı kalemi işareti (stopaj çift sayım uyarısı) Giderler'in sabit gider
+penceresinde seçilir; boş kalem bugünkü gibi adından bulunur, pencere addan önerir. Kalemin stopaj profili 27 Kasım'dan beri
+pencerede seçiliyordu (KALANLAR "DP7 kararları").
+Kafe dışı faturaların ortağın adını taşıyan kategorisi artık rolüyle ("ortak hesabı") tanınır; ad yalnız veritabanında ve göç
+0141'in tohumunda (P2 denetimi, 26 Kasım; DP5).
 
 ### P8. Fotoğraf okuma doğruluğu (orta)
 

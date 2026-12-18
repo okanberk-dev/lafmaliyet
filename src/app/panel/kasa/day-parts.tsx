@@ -17,7 +17,7 @@ export function FactGrid({ facts, label }: { facts: DayFact[]; label: string }) 
   return (
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={label}>
       {facts.map((f) => (
-        <div key={f.label} className="min-w-0 rounded-2xl bg-surface px-3 py-2.5">
+        <div key={f.label} className="min-w-0 rounded-card bg-surface px-3 py-2.5">
           <dt className="text-xs leading-4 text-ink-mute">{f.label}</dt>
           <dd className={cn("mt-1 text-base font-semibold break-words text-ink tabular", f.tone ? TONE[f.tone] : null)}>{f.value}</dd>
           {f.sub ? <dd className="text-xs leading-4 break-words text-ink-mute">{f.sub}</dd> : null}

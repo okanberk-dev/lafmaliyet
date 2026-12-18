@@ -28,7 +28,7 @@ export function Fold({ label, summary, attention, children, className }: { label
         aria-controls={`${uid}fold`}
         onClick={() => setChosen(!open)}
         className={cn(
-          "flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] leading-5 ring-1 ring-line pointer-coarse:min-h-11",
+          "flex w-full cursor-pointer items-center gap-2 rounded-card px-3 py-2.5 text-left text-[13px] leading-5 ring-1 ring-line pointer-coarse:min-h-11",
           attention ? "bg-warn-soft text-warn ring-warn/30" : "bg-surface text-ink-soft hover:bg-surface/70",
         )}
       >

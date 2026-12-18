@@ -133,7 +133,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
       />
       <div className="space-y-2.5 px-5 pb-5">
         {support === "unsupported" ? (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-[13px] leading-5 text-ink-mute ring-1 ring-line">
+          <p className="rounded-card bg-surface px-4 py-3 text-[13px] leading-5 text-ink-mute ring-1 ring-line">
             Bu tarayıcı bildirim desteklemiyor. Bilgisayarda Chrome ya da Edge kullanın; iPhone&apos;da paneli Paylaş › Ana Ekrana Ekle ile uygulama gibi açınca
             bildirim gelir. Sekme açıkken sesli uyarılar yine çalışır.{note ? ` ${note}` : null}
           </p>
@@ -144,7 +144,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
           </Notice>
         ) : !subscribed ? (
           // Metin dar sütuna sıkışmasın: kart darsa (telefon, karaoke ekranının yan sütunu) düğme alt satıra iner, not ayrı
-          <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+          <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">
             <div className="flex flex-wrap items-center gap-3">
               <BellRing size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />
               <p className="min-w-0 flex-1 basis-40 text-[13px] leading-5 text-ink-soft">
@@ -229,7 +229,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
               checked={prefs.karaokeAlarms}
               onChange={(v) => updatePrefs(role, { karaokeAlarms: v })}
             />
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
               <p className="text-sm font-medium text-ink">Bitime kala uyar</p>
               <Segmented<string>
                 label="Bitime kaç dakika kala uyarılsın"

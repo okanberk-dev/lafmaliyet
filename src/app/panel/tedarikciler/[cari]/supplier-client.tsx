@@ -49,6 +49,7 @@ import { linkableInvoice } from "@/lib/cari/match";
 import type { ForeignCredit } from "@/lib/cari/statement";
 import { dateTR, money, num } from "@/lib/format";
 import { invoiceBranchValue, isUnassigned, supplierDefaultValue, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
+import { categoryName, type InvoiceCategory } from "@/lib/invoice-categories";
 import { NOT_INGREDIENT_REASONS, REASON_LABEL, type NotIngredientReason } from "@/lib/invoice-split";
 import { daysBetween } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
@@ -166,6 +167,8 @@ export interface CariData {
   categories: { id: number; name: string; section: string }[];
   /** Gelir-gider'de bir harcama kalemine bağlı fatura kategorileri (Faturası geldi önizlemesi) */
   countedCategories: string[];
+  /** Fatura kategorileri (adı ve gelir-giderdeki yeri) */
+  invoiceCategories: InvoiceCategory[];
   defaultCategoryId: number | null;
   defaultCostMode: CostMode;
   /** Kasanın bugünkü günü */
@@ -1020,7 +1023,7 @@ export function SupplierClient({
                           <div className="min-w-0 flex-1">
                             <p className="text-[15px] leading-5 font-medium text-ink tabular">{dateTR(r.date)}</p>
                             {r.invoiceNo ? <p className="text-xs break-all text-ink-mute">No {r.invoiceNo}</p> : null}
-                            <p className="mt-0.5 text-[13px] break-words text-ink-mute">{[r.description, r.category].filter(Boolean).join(" · ")}</p>
+                            <p className="mt-0.5 text-[13px] break-words text-ink-mute">{[r.description, categoryName(cari.invoiceCategories, r.category)].filter(Boolean).join(" · ")}</p>
                             <div className="mt-1 flex flex-wrap gap-1 empty:hidden">{hints(r)}</div>
                           </div>
                           <div className="shrink-0 text-right text-[15px] tabular">{amountCell(r)}</div>
@@ -1080,7 +1083,7 @@ export function SupplierClient({
                               {dateTR(r.date)}
                               {r.invoiceNo ? <span className="ml-2 text-[13px] font-normal text-ink-mute">No {r.invoiceNo}</span> : null}
                             </p>
-                            <p className="mt-0.5 text-[13px] break-words text-ink-mute">{[r.description, r.category].filter(Boolean).join(" · ")}</p>
+                            <p className="mt-0.5 text-[13px] break-words text-ink-mute">{[r.description, categoryName(cari.invoiceCategories, r.category)].filter(Boolean).join(" · ")}</p>
                             <div className="mt-1 flex flex-wrap gap-1 empty:hidden">{hints(r)}</div>
                           </TD>
                           <TD className="whitespace-nowrap">{dueCell(r)}</TD>
@@ -1349,10 +1352,11 @@ export function SupplierClient({
           today={today}
           debts={cari.debts.filter((d) => d.invoiceId === null)}
           invoices={(allInvoices ?? list)
-            .filter((r) => linkableInvoice(r) && !cari.debts.some((d) => d.invoiceId === r.id))
+            .filter((r) => linkableInvoice(cari.invoiceCategories, r) && !cari.debts.some((d) => d.invoiceId === r.id))
             .map((r) => ({ id: r.id, date: r.date, invoiceNo: r.invoiceNo, payable: r.payable, amount: r.amount, discount: r.discount, category: r.category, vat: r.vat }))}
           expenses={cari.expenses}
           countedCategories={cari.countedCategories}
+          invoiceCategories={cari.invoiceCategories}
           preselect={linkFor}
           onClose={() => {
             setLinkFor(null);

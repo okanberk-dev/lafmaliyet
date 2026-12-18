@@ -48,6 +48,7 @@ import {
 import { canOpen } from "../src/lib/roles";
 import type { SiteSalesMonth } from "../src/lib/site-sales/schema";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -538,7 +539,7 @@ test("mal alımı: son 8 haftanın mal faturaları; peşin tedarikçi gün 1'den
     { supplier: "Yemeksepeti", date: "2026-10-05", payable: 99_999, category: "Komisyon" },
     { supplier: "Pazar", date: TODAY, payable: 99_999, category: "Hammadde & İçecek" },
   ];
-  const g = goodsRows(goods, TODAY, (s) => (s === "Pazar" ? 0 : 30));
+  const g = goodsRows(SEED_CATEGORIES, goods, TODAY, (s) => (s === "Pazar" ? 0 : 30));
   assert.equal(g.spanDays, 56);
   // Pencere [bugün − 56, dün]: 1 Ağustos'taki fatura dışarıda
   assert.deepEqual(
@@ -561,7 +562,7 @@ test("mal alımı: son 8 haftanın mal faturaları; peşin tedarikçi gün 1'den
     ],
   );
   // Yetersiz geçmiş
-  assert.deepEqual(goodsRows([{ supplier: "Pazar", date: addDays(TODAY, -10), payable: 1_000, category: "Ambalaj" }], TODAY, () => 0), { rows: [], spanDays: 0 });
+  assert.deepEqual(goodsRows(SEED_CATEGORIES, [{ supplier: "Pazar", date: addDays(TODAY, -10), payable: 1_000, category: "Ambalaj" }], TODAY, () => 0), { rows: [], spanDays: 0 });
   assert.equal(buildCashPlan(input({ goods: [], goodsSpanDays: 0 })).basis.goods, null);
 });
 
@@ -766,7 +767,7 @@ test("laffogato.net online dayanağı: süren ayda çekildiği günden bir eksi�
 
 test("Nasıl hesaplandı: rakamlarıyla; yedek ve 'satış verisi yok' metinleri; vergiler 'Dahil değil'de, KDV notu yok", () => {
   const base = planInputFromModel(model, TODAY);
-  const g = goodsRows(ds.invoices, TODAY, () => 30);
+  const g = goodsRows(SEED_CATEGORIES, ds.invoices, TODAY, () => 30);
   const p = buildCashPlan(input({ ...base, goods: g.rows, goodsSpanDays: g.spanDays, invoices: [invoice(1, "2026-09-13", 11_516.77, "Kaldi")] }));
   const notes = planNotes(p, { komisyon: 0.025, acikGun: 30, invoiceTermDays: 30 });
   const text = (k: string) => notes.find((n) => n.key === k)!.text;

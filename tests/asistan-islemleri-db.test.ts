@@ -20,13 +20,13 @@ import type { OpCard } from "../src/lib/assistant/ops";
 import type { OpName } from "../src/lib/assistant/op-specs";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
-import { GOODS_CATEGORIES } from "../src/lib/constants";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays, todayTR } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
+import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const SERVER_URL = process.env.ASISTAN_TEST_DATABASE_URL;
 const DB_NAME = `lm_asistan_islem_${process.pid}`;

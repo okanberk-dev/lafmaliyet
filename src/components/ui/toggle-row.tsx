@@ -40,7 +40,7 @@ export function ToggleRow({
         onChange(!checked);
       }}
       className={cn(
-        "flex min-h-14 items-center justify-between gap-4 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line select-none",
+        "flex min-h-14 items-center justify-between gap-4 rounded-card bg-surface px-4 py-3 ring-1 ring-line select-none",
         disabled ? "cursor-not-allowed" : "cursor-pointer",
         className,
       )}

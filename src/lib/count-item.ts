@@ -11,6 +11,8 @@
 import { parseNumberTR } from "./calc/expr";
 import type { CountUnit, Unit } from "./calc/types";
 import { money, monthLabel, num } from "./format";
+import { OTHER_INGREDIENT_CATEGORY } from "./ingredient-lists";
+import { listIndex, listName, type NamedList } from "./named-list";
 
 /** Kayıtlı ad: baştaki / sondaki boşluk gider, aradaki boşluklar teke iner */
 export function cleanName(name: string): string {
@@ -102,7 +104,6 @@ export function duplicateMessage(dup: CountItemDuplicate, role: "admin" | "staff
   return role === "admin" ? `${n} pasif; Hammaddeler'den yeniden açabilirsiniz.` : `${n} pasif; yönetici Hammaddeler'den yeniden açabilir.`;
 }
 
-export const COUNT_ITEM_FALLBACK_CATEGORY = "Diğer";
 /** ingredients.vat_rate sütununun varsayılanı (%1) */
 export const COUNT_ITEM_FALLBACK_VAT = 0.01;
 
@@ -124,34 +125,44 @@ function mostCommon<T>(values: T[]): T | undefined {
 
 /**
  * Yeni kalemin kategorisi ve Alış KDV'si: sayım grubundaki (önce aktif) malzemelerin en sık kategorisi ve oranı;
- * grupta malzeme yoksa "Diğer" ve %1. Yönetici sonra Hammaddeler'den değiştirebilir.
+ * grupta malzeme yoksa "Diğer" ve %1. `categoryOpen: false` (Ayarlar'da pasif kategori) yeni kaleme verilmez. Yönetici
+ * sonra Hammaddeler'den değiştirebilir.
  */
 export function groupDefaults(
-  rows: { countGroup: string | null; category: string; vatRate: number; active: boolean }[],
+  rows: { countGroup: string | null; category: string; vatRate: number; active: boolean; categoryOpen?: boolean }[],
   group: string,
 ): { category: string; vatRate: number } {
   const inGroup = rows.filter((r) => r.countGroup === group);
   const pool = inGroup.some((r) => r.active) ? inGroup.filter((r) => r.active) : inGroup;
   return {
-    category: mostCommon(pool.map((r) => r.category)) ?? COUNT_ITEM_FALLBACK_CATEGORY,
+    category: mostCommon(pool.filter((r) => r.categoryOpen !== false).map((r) => r.category)) ?? OTHER_INGREDIENT_CATEGORY,
     vatRate: mostCommon(pool.map((r) => r.vatRate)) ?? COUNT_ITEM_FALLBACK_VAT,
   };
+}
+
+/** "Listeye ekle"nin sayım grubu: `key` kayda yazılan değer, `name` ekrandaki ad, `unit` grubun olağan sayım birimi */
+export interface CountGroupOption {
+  key: string;
+  name: string;
+  unit: CountUnit;
 }
 
 /**
  * "Listeye ekle"deki grup seçenekleri, sayım listesindeki sırayla (`order`), her grubun olağan sayım birimiyle
  * (gruptaki aktif sayılan kalemlerin en sık birimi; pencere bu birimle açılır). Hiçbir hammaddede yazılı olmayan grup
- * (sayım grubu boş kalemlerin toplandığı "DİĞER") seçilemez: sunucu yalnız var olan grubu kabul eder.
+ * (sayım grubu boş kalemlerin toplandığı "DİĞER") seçilemez. `list` (Ayarlar › Sayım grupları): adlar ondan, pasif grup
+ * önerilmez, sayım listesinde henüz kalemi olmayan aktif gruplar sonda. Sunucu da listeyle denetler (createCountItem)
  */
 export function countGroupOptions(
   order: string[],
   rows: { countGroup: string | null; countUnit: CountUnit | null; active: boolean }[],
-): { name: string; unit: CountUnit }[] {
-  return order.flatMap((name) => {
-    const inGroup = rows.filter((r) => r.countGroup === name);
-    if (!inGroup.length) return [];
-    const units = inGroup.filter((r) => r.active && r.countUnit).map((r) => r.countUnit as CountUnit);
-    return [{ name, unit: mostCommon(units) ?? "ADET" }];
+  list: NamedList = [],
+): CountGroupOption[] {
+  const onSheet = order.filter((key) => rows.some((r) => r.countGroup === key));
+  const rest = list.filter((g) => g.active && !onSheet.includes(g.key)).map((g) => g.key);
+  return [...onSheet.filter((key) => listIndex(list).get(key)?.active ?? true), ...rest].map((key) => {
+    const units = rows.filter((r) => r.countGroup === key && r.active && r.countUnit).map((r) => r.countUnit as CountUnit);
+    return { key, name: listName(list, key), unit: mostCommon(units) ?? "ADET" };
   });
 }
 
@@ -258,7 +269,7 @@ export function netPackagePrice(typed: number | null, vatRate: number, includesV
  */
 export function newCountItemValues(
   draft: CountItemDraft,
-  rows: { countGroup: string | null; category: string; vatRate: number; active: boolean; sortOrder: number }[],
+  rows: { countGroup: string | null; category: string; vatRate: number; active: boolean; sortOrder: number; categoryOpen?: boolean }[],
   from: string,
   note: string,
   opts: { priceIncludesVat?: boolean } = {},

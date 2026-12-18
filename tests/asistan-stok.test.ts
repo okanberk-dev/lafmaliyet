@@ -74,6 +74,7 @@ function fakeView(branchId: string, seal: boolean, rows: Fake[] = LEDGER[branchI
     current: period,
     opening: { month: "2026-10", startsOn: "2026-11-01", extras: [] },
     lines,
+    countGroups: [],
     through: "2026-12-05",
     outflows: { pending: [{}], missingDays: [] },
     untracked: [],

@@ -116,62 +116,12 @@ export const SIZES: Size[] = ["M", "L", "Tek"];
 export const SIZE_LABELS: Record<Size, string> = { M: "Medium", L: "Large", Tek: "Tek boy" };
 export const COUNT_UNITS: CountUnit[] = ["KG", "LT", "ADET", "DİLİM"];
 
-export const INGREDIENT_CATEGORIES = [
-  "Kahve",
-  "Süt",
-  "Sos & Şurup",
-  "Püre",
-  "Toz",
-  "Dondurma",
-  "Tatlı",
-  "Atıştırmalık",
-  "Şişe İçecek",
-  "Ambalaj",
-  "Diğer",
-];
-
+// Hammadde kategorileri ve sayım grupları tabloda (ingredient_categories, count_groups; Ayarlar): kurallar ingredient-lists.ts
 /** Fireden hariç tutulabilecek ambalaj kategorisi */
 export const PACKAGING_CATEGORY = "Ambalaj";
 
-export const COUNT_GROUPS = [
-  "AMBALAJ MALZEMELERİ",
-  "KAHVE & ÇAY",
-  "SÜT ÜRÜNLERİ & DONDURMA",
-  "SOS / ŞURUP / PÜRE",
-  "TOZ ÜRÜNLER",
-  "TATLILAR",
-  "SANDVİÇ & ATIŞTIRMALIK",
-  "İÇECEKLER (şişe)",
-  "DİĞER GIDA ÜRÜNLERİ",
-];
-
-export const INVOICE_CATEGORIES = [
-  "Hammadde & İçecek",
-  "Tatlı & Hazır Ürün",
-  "Ambalaj",
-  "Kira & AVM",
-  "Kuruluş & Demirbaş",
-  "Yazılım & POS",
-  "Reklam & Tabela",
-  "Hizmet",
-  "Komisyon",
-  "Karaoke box",
-  "Alp Koç",
-  // Temizlik ve sarf malzemesi (25 Kasım 2026): "Diğer" yalnız sınıflanmamış faturaların bekleme kutusu
-  "Temizlik & Sarf",
-  "Diğer",
-];
-
-/**
- * Kafe dışı (ayrı hesap) fatura kategorileri: aynı Paraşüt hesabına gelen karaoke box faturaları (MaviBahçe AVM) ve
- * ortak Alp Koç'un hesabına alınanlar (kola ile Damla suyun birlikte geldiği Pruva faturaları). Kafenin fatura
- * toplamlarına, gelir-giderine, mal maliyetine ve ürün bağlamaya girmez; Faturalar'da ayrı satırda.
- */
-export const SEPARATE_CATEGORIES = ["Karaoke box", "Alp Koç"];
-
-/** Mal maliyeti sayılan fatura kategorileri (Gelir-gider › Mal alışları) */
-export const GOODS_CATEGORIES = ["Hammadde & İçecek", "Tatlı & Hazır Ürün", "Ambalaj"];
-/** Platform / yemek kartı komisyon faturaları (Gelir-gider › Komisyon giderleri) */
+// Fatura kategorileri tabloda (invoice_categories; Ayarlar › Fatura kategorileri): roller ve yardımcılar invoice-categories.ts
+/** Platform / yemek kartı komisyon faturalarının kategorisi (kayıttaki değer; Gelir-gider › Komisyon giderleri) */
 export const COMMISSION_CATEGORY = "Komisyon";
 
 /**
@@ -242,16 +192,30 @@ export const MANUAL_PNL_ROWS: { key: string; section: FixedSection | "mal"; labe
 /** Genel bakış'ın "Para nereye gitti?" kartındaki sabit gider grupları */
 export type PanelFixedGroup = "kira" | "personel" | "reklam" | "diger";
 
-export const PANEL_FIXED_GROUPS: { key: PanelFixedGroup; label: string; hint: string }[] = [
-  { key: "kira", label: "Kira", hint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat Diğer'de sayılır." },
+/**
+ * `hint`: grubun açıklaması; model, çalışma kitabı ve dışa aktarım bunu taşır (para altını: metin değişmez). `panelHint`:
+ * yalnız panelin Genel bakış balonu, kalemin grubu seçilebildiği için (DP7) addan kuralı "grubu seçilmedikçe" diye anlatır;
+ * yoksa `hint`. Balon sonuna PANEL_GROUP_CHOICE_NOTE eklenir (src/lib/fixed-expense-choices.ts panelFlowInfo)
+ */
+export const PANEL_FIXED_GROUPS: { key: PanelFixedGroup; label: string; hint: string; panelHint?: string }[] = [
+  {
+    key: "kira",
+    label: "Kira",
+    hint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat Diğer'de sayılır.",
+    panelHint: "Sabit Giderler'deki kira satırı. Ortak gider / aidat, grubu seçilmedikçe Diğer'de sayılır.",
+  },
   {
     key: "personel",
     label: "Personel (maaş + SGK, part-time, yemek)",
     hint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci Diğer'de sayılır.",
+    panelHint: "Maaşlar'daki işveren maliyeti + part-time + personel yemeği. Muhasebeci, grubu seçilmedikçe Diğer'de sayılır.",
   },
   { key: "reklam", label: "Reklam (Instagram, influencer)", hint: "Reklam, Instagram, influencer gibi tanıtım giderleri." },
   { key: "diger", label: "Diğer sabit giderler", hint: "Elektrik, muhasebe, güvenlik, yazılım, ortak gider…" },
 ];
+
+/** Genel bakış balonunda her grubun açıklamasının sonu (yalnız panel; model ve dışa aktarım taşımaz) */
+export const PANEL_GROUP_CHOICE_NOTE = "Kalemin grubu Giderler'deki sabit gider penceresinden seçilir; seçilmeyen kalem adından bulunur.";
 
 /**
  * Sabit gider adından Panel grubunu bulmak için anahtar kelimeler. Ad Türkçe küçük harfe çevrilip

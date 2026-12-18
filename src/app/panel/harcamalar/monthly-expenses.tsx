@@ -52,7 +52,9 @@ export interface CategoryRow {
   name: string;
   section: Section;
   panelGroup: Group;
+  /** Bağlı fatura kategorisinin anahtarı (kayıtlarda duran değer) ve ekrandaki adı */
   invoiceCategory: string | null;
+  invoiceCategoryName?: string | null;
   monthly: boolean;
   active: boolean;
   /** Bu ay girilmesi bekleniyor mu ("her ay" ve ilk kaydından sonraki aylar) */
@@ -124,6 +126,7 @@ export interface InvoiceItem {
   supplier: string;
   net: number;
   categoryId: number;
+  /** Faturanın kategorisinin adı */
   invoiceCategory: string;
 }
 export interface FixedCandidate {
@@ -204,7 +207,7 @@ export function MonthlyExpenses({
   entries: EntryRow[];
   invoices: InvoiceItem[];
   fixed: FixedCandidate[];
-  invoiceCategories: string[];
+  invoiceCategories: { key: string; name: string }[];
   branches: ExpenseBranchChoice;
 }) {
   const [pending, start] = useActionTransition();
@@ -674,7 +677,7 @@ export function MonthlyExpenses({
                   </span>
                   <span className="block text-xs text-ink-mute">
                     {SECTION_LABEL[c.section]} · {GROUP_LABEL[c.panelGroup]}
-                    {c.invoiceCategory && !yabanci ? ` · + “${c.invoiceCategory}” faturaları` : ""}
+                    {c.invoiceCategory && !yabanci ? ` · + “${c.invoiceCategoryName ?? c.invoiceCategory}” faturaları` : ""}
                   </span>
                 </span>
                 <IconButton label={`${c.name} kategorisini düzenle`} onClick={() => setCatEdit(c)}>
@@ -902,7 +905,7 @@ function CategoryDialog({
   onSaved,
 }: {
   category: CategoryRow | null;
-  invoiceCategories: string[];
+  invoiceCategories: { key: string; name: string }[];
   usedInvoiceCategories: string[];
   /** "Faturalar'dan da say" sorulur mu (yabancı para birimli şubede hayır: faturalar Türk lirası; kayıtlı bağ korunur) */
   invoicesShown: boolean;
@@ -983,14 +986,14 @@ function CategoryDialog({
               label="Faturalar'dan da say"
               htmlFor="c-inv"
               tip="Seçilen kategorideki faturalar (Paraşüt'ten gelen ya da elle girilen, KDV hariç) bu satıra eklenir. Aynı gideri burada ayrıca girmeyin; iki kez sayılır."
-              hint={f.invoiceCategory ? `"${f.invoiceCategory}" faturaları bu kategoriye eklenir; aynısını elle girmeyin.` : "Yalnız bu sayfada girilenler sayılır."}
+              hint={f.invoiceCategory ? `"${invoiceCategories.find((c) => c.key === f.invoiceCategory)?.name ?? f.invoiceCategory}" faturaları bu kategoriye eklenir; aynısını elle girmeyin.` : "Yalnız bu sayfada girilenler sayılır."}
             >
               <Select id="c-inv" value={f.invoiceCategory} onChange={(e) => setF((x) => ({ ...x, invoiceCategory: e.target.value }))}>
                 <option value="">Hayır</option>
                 {invoiceCategories.map((c) => (
-                  <option key={c} value={c} disabled={usedInvoiceCategories.includes(c)}>
-                    {c}
-                    {usedInvoiceCategories.includes(c) ? " (başka kategoride)" : ""}
+                  <option key={c.key} value={c.key} disabled={usedInvoiceCategories.includes(c.key)}>
+                    {c.name}
+                    {usedInvoiceCategories.includes(c.key) ? " (başka kategoride)" : ""}
                   </option>
                 ))}
               </Select>

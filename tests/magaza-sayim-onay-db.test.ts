@@ -182,7 +182,10 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     return { durum: r.status, govde: metin ? (JSON.parse(metin) as Record<string, unknown>) : null };
   };
   const simdi = () => new Date().toISOString();
-  const olay = (barkod: string, bolum: string | null = null, adet = 1) => ({ id: randomUUID(), barkod, adet, geriAlinan: null, bolum, zaman: simdi() });
+  // Kimlik sıradan üretilir: rastgele UUID'nin rakamları arada bir kasanın sayısına denk geliyor, korMu onu sızıntı sanıyordu
+  let olaySirasi = 0;
+  const olayKimligi = () => `00000000-0000-4000-8000-${String(++olaySirasi).padStart(12, "0")}`;
+  const olay = (barkod: string, bolum: string | null = null, adet = 1) => ({ id: olayKimligi(), barkod, adet, geriAlinan: null, bolum, zaman: simdi() });
   /** Telefonun gönderimi (oturumdaki kişiyle) */
   const gonder = (k: Kisi, belge: number, cihaz: string, olaylar: unknown[], ek: Record<string, unknown> = {}, basliklar?: Record<string, string>) =>
     cagir(olaylarRoute, "POST", "/api/magaza/sayim/olaylar", { govde: { v: 1, sube: "nairobi", belge, kisi: k.id, cihaz, cihazAdi: null, gonderim: simdi(), olaylar, ...ek }, basliklar });

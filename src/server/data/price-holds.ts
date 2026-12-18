@@ -1,11 +1,11 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, gte, inArray, ne, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, ne } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
-import { SEPARATE_CATEGORIES } from "@/lib/constants";
 import { holdInScope, livePct, newerInvoice } from "@/lib/price-hold";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { cafeCategory } from "@/server/invoice-category-where";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -53,7 +53,7 @@ export async function newerPriceInvoice(hold: { ingredientId: number; invoiceId:
     .from(s.parasutBillLines)
     .innerJoin(s.invoices, eq(s.invoices.id, s.parasutBillLines.invoiceId))
     .innerJoin(s.parasutProductLinks, eq(s.parasutProductLinks.productKey, s.parasutBillLines.productKey))
-    .where(and(eq(s.parasutProductLinks.ingredientId, hold.ingredientId), gt(s.invoices.date, hold.invoiceDate), notInArray(s.invoices.category, SEPARATE_CATEGORIES)));
+    .where(and(eq(s.parasutProductLinks.ingredientId, hold.ingredientId), gt(s.invoices.date, hold.invoiceDate), cafeCategory(s.invoices.category)));
   return newerInvoice(lines, new Map(lines.map((l) => [l.productKey, l])), hold);
 }
 
@@ -75,7 +75,7 @@ export async function loadHoldLines(productKeys: string[]) {
     })
     .from(s.parasutBillLines)
     .innerJoin(s.invoices, eq(s.invoices.id, s.parasutBillLines.invoiceId))
-    .where(and(inArray(s.parasutBillLines.productKey, productKeys), notInArray(s.invoices.category, SEPARATE_CATEGORIES)));
+    .where(and(inArray(s.parasutBillLines.productKey, productKeys), cafeCategory(s.invoices.category)));
 }
 
 const columns = {

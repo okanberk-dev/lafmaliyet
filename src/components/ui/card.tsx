@@ -69,7 +69,7 @@ export function CardContent({ className, ...props }: ComponentProps<"div">) {
 
 /** Kart içinde gri kuyu (AsilPOS kuyusu #F4F4F2): grafik, liste ya da form grubunu karttan ayırır */
 export function Well({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("rounded-2xl bg-sunken p-4", className)} {...props} />;
+  return <div className={cn("rounded-card bg-sunken p-4", className)} {...props} />;
 }
 
 /** Kartın altındaki ince şerit: toplam satırı, sayfalama, not */

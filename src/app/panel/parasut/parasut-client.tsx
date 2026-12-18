@@ -55,6 +55,7 @@ import { evidenceLead, factorText, HOLDS_HREF } from "@/lib/price-hold";
 import { guessLinkFactor, packEvidence, packPairChoices, sameFactor, type PackEvidence } from "@/lib/product-match";
 import type { LineSuggestionView } from "@/lib/invoice-line-ai";
 import { MATCH_DAILY_CAP, matchView, preselected, unitPriceText, type AiMatchState, type MatchView } from "@/lib/product-match-ai";
+import { categoryName, selectableCategories, type InvoiceCategories } from "@/lib/invoice-categories";
 import { REASON_HINT, REASON_LABEL, type NotIngredientReason } from "@/lib/invoice-split";
 import type { IgnoredProduct, IgnoredSupplier } from "@/lib/product-ignore";
 import { todayTR } from "@/lib/reminders";
@@ -290,7 +291,7 @@ export function ParasutClient({
   supplierRules?: IgnoredSupplier[];
   /** E-faturaya bağlı, gider faturası olmayan kayıtlar: kalemleri okunan / sırada */
   lineReads: { read: number; pending: number };
-  categories: readonly string[];
+  categories: InvoiceCategories;
   /** Kontrol edilecek bağlantılar (adındaki paket boyu çarpandan farklı) */
   checks?: LinkCheck[];
   /** Faturadan okuma (Claude): anahtar, Ayarlar › Fotoğraftan okuma, bugünkü sınır */
@@ -1793,13 +1794,14 @@ function FactorHelp({
 
 // ---------------------------------------------------------------- kategori kuralları
 
-function CategoryRules({ rules, categories }: { rules: Rule[]; categories: readonly string[] }) {
+function CategoryRules({ rules, categories }: { rules: Rule[]; categories: InvoiceCategories }) {
   const formId = useId();
   const [pending, start] = useActionTransition();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [matchType, setMatchType] = useState<MatchType>("supplier");
   const [pattern, setPattern] = useState("");
-  const [category, setCategory] = useState(categories[0] ?? "");
+  const nameOf = (c: string) => categoryName(categories, c);
+  const [category, setCategory] = useState(selectableCategories(categories)[0]?.key ?? "");
   const [removing, setRemoving] = useState<Rule | null>(null);
   const patternRef = useRef<HTMLInputElement>(null);
   const [shown, removeRule] = useOptimistic(rules, (state, id: number) => state.filter((r) => r.id !== id));
@@ -1807,7 +1809,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: reado
   const [q, setQ] = useQueryText("kural");
   const [typeRaw, setType] = useQueryState<string>("eslesme", "");
   const type = (Object.keys(MATCH_LABEL) as MatchType[]).find((k) => k === typeRaw) ?? null;
-  const filtered = shown.filter((r) => (!type || r.matchType === type) && matches(`${r.pattern} ${r.category} ${MATCH_LABEL[r.matchType]}`, q));
+  const filtered = shown.filter((r) => (!type || r.matchType === type) && matches(`${r.pattern} ${nameOf(r.category)} ${MATCH_LABEL[r.matchType]}`, q));
   const showFilters = shown.length > 5;
   const filterActive = Boolean(q.trim()) || type !== null;
   const clear = () => {
@@ -1861,7 +1863,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: reado
             start(async () => {
               const r = await saveCategoryRule({ id: editingId, matchType, pattern, category, priority: editingRule?.priority ?? 100 });
               if (!r.ok) return void toast.error(r.error);
-              toast.success(editingId !== null ? "Kural güncellendi" : `Kural eklendi · “${pattern.trim()}” → ${category}`);
+              toast.success(editingId !== null ? "Kural güncellendi" : `Kural eklendi · “${pattern.trim()}” → ${nameOf(category)}`);
               reset();
             });
           }}
@@ -1891,7 +1893,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: reado
             label="Metin"
             htmlFor={`${formId}-pattern`}
             hint={duplicate ? undefined : MATCH_HELP[matchType].hint + " Büyük/küçük harf ve Türkçe karakter fark etmez."}
-            error={duplicate ? `Bu kural zaten var (→ ${duplicate.category})` : undefined}
+            error={duplicate ? `Bu kural zaten var (→ ${nameOf(duplicate.category)})` : undefined}
           >
             <Input
               ref={patternRef}
@@ -1907,9 +1909,9 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: reado
           </Field>
           <Field label="Panel kategorisi" htmlFor={`${formId}-cat`}>
             <Select id={`${formId}-cat`} value={category} onChange={(e) => setCategory(e.target.value)}>
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              {selectableCategories(categories, category).map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.name}
                 </option>
               ))}
             </Select>
@@ -1972,7 +1974,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: reado
                     <span className="text-ink-mute" aria-label="kategori">
                       →
                     </span>
-                    <Badge tone="blue">{r.category}</Badge>
+                    <Badge tone="blue">{nameOf(r.category)}</Badge>
                   </div>
                   <div className="flex gap-1.5">
                     <IconButton label={`“${r.pattern}” kuralını düzenle`} onClick={() => edit(r)}>
@@ -1997,7 +1999,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: reado
         title="Kural silinsin mi?"
         description={
           removing
-            ? `${MATCH_LABEL[removing.matchType]} “${removing.pattern}” → ${removing.category} kuralı silinir. Bundan sonra gelen faturalar tedarikçi geçmişine göre kategorilenir; mevcut faturalar değişmez.`
+            ? `${MATCH_LABEL[removing.matchType]} “${removing.pattern}” → ${nameOf(removing.category)} kuralı silinir. Bundan sonra gelen faturalar tedarikçi geçmişine göre kategorilenir; mevcut faturalar değişmez.`
             : undefined
         }
         confirmLabel="Kuralı sil"

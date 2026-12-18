@@ -21,6 +21,7 @@ import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
 import { addDays, todayTR } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
+import { PARTNER_CATEGORY } from "./helpers/fatura-kategorileri";
 
 const SERVER_URL = process.env.CARI_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_cari_eylem_${process.pid}`;
@@ -334,7 +335,7 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
     const r = await addDebt(c.id, { amount: 600, date: todayTR(), costMode: "gider", categoryId: cat.id });
     assert.ok(r.ok && r.data.needs === null);
     const debtId = (r.data as { id: number }).id;
-    for (const category of ["Alp Koç", "Karaoke box", "Komisyon"]) {
+    for (const category of [PARTNER_CATEGORY, "Karaoke box", "Komisyon"]) {
       const f = await invoice({ payable: 600, supplier: "Pruva", category, date: todayTR() });
       const l = await cari.linkDebtsToInvoice({ cardId: c.id, debtIds: [debtId], invoiceId: f.id });
       assert.ok(!l.ok, category);
@@ -352,14 +353,14 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
     const other = await invoice({ payable: 900, supplier: "Pruva", date: todayTR(), invoiceNo: "PRV102" });
     ok(await cari.linkDebtsToInvoice({ cardId: c.id, debtIds: [debtId], invoiceId: f.id }));
     // Satır içi ve toplu: hiçbiri yazılmaz, sebep ve bağlı alım söylenir
-    for (const category of ["Alp Koç", "Karaoke box", "Komisyon"]) {
+    for (const category of [PARTNER_CATEGORY, "Karaoke box", "Komisyon"]) {
       const one = await invoices.setInvoiceCategory([{ id: f.id, category }]);
       assert.ok(!one.ok && one.error.includes("faturasız alım bağlı (içecekler)") && one.error.includes(category), category);
       assert.match(one.ok ? "" : one.error, /Kategori değişmedi/);
     }
     const bulk = await invoices.setInvoiceCategory([
-      { id: other.id, category: "Alp Koç" },
-      { id: f.id, category: "Alp Koç" },
+      { id: other.id, category: PARTNER_CATEGORY },
+      { id: f.id, category: PARTNER_CATEGORY },
     ]);
     // Seçim olmayan yoldan da ("N faturaya da uygula") okunur: hangi fatura, ne yapılacak (inceleme U2)
     assert.ok(
@@ -372,13 +373,13 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
     assert.ok(r2.ok);
     ok(await cari.linkDebtsToInvoice({ cardId: c.id, debtIds: [(r2.data as { id: number }).id], invoiceId: other.id }));
     const both = await invoices.setInvoiceCategory([
-      { id: f.id, category: "Alp Koç" },
-      { id: other.id, category: "Alp Koç" },
+      { id: f.id, category: PARTNER_CATEGORY },
+      { id: other.id, category: PARTNER_CATEGORY },
     ]);
     assert.ok(!both.ok && /^2 faturaya faturasız alım bağlı: Pruva PRV101 \(içecekler\); Pruva PRV102 \(sular\)\./.test(both.error) && both.error.includes("bağlı faturaları ayırıp"), both.ok ? "" : both.error);
     ok(await cari.unlinkDebts({ debtIds: [(r2.data as { id: number }).id] }));
     // Fatura penceresi: kategori ve elle faturanın Ödenecek'i (iade)
-    const form = await invoices.saveInvoice({ ...invoiceForm(await inv(f.id), {}), category: "Alp Koç" });
+    const form = await invoices.saveInvoice({ ...invoiceForm(await inv(f.id), {}), category: PARTNER_CATEGORY });
     assert.ok(!form.ok && form.error.includes("Fatura kaydedilmedi"));
     const refund = await invoices.saveInvoice(invoiceForm(await inv(f.id), { payable: 0 }));
     assert.ok(!refund.ok && refund.error.includes("iade"));
@@ -386,12 +387,12 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
     // Bağlanabilir kategoriye geçmek ve başka alanları düzeltmek serbest; bağsız fatura kafe dışına gider
     ok(await invoices.setInvoiceCategory([{ id: f.id, category: "Tatlı & Hazır Ürün" }]));
     ok(await invoices.saveInvoice({ ...invoiceForm(await inv(f.id), {}), note: "kontrol edildi" }));
-    ok(await invoices.setInvoiceCategory([{ id: other.id, category: "Alp Koç" }]));
+    ok(await invoices.setInvoiceCategory([{ id: other.id, category: PARTNER_CATEGORY }]));
     // Gider kaydı hâlâ faturada (bağ duruyor); bağ kaldırılınca kafe dışına alınabilir
     assert.equal((await db.select().from(s.supplierEntries).where(eq(s.supplierEntries.id, debtId)))[0].invoiceId, f.id);
     ok(await cari.unlinkDebts({ debtIds: [debtId] }));
-    ok(await invoices.setInvoiceCategory([{ id: f.id, category: "Alp Koç" }]));
-    assert.equal((await inv(f.id)).category, "Alp Koç");
+    ok(await invoices.setInvoiceCategory([{ id: f.id, category: PARTNER_CATEGORY }]));
+    assert.equal((await inv(f.id)).category, PARTNER_CATEGORY);
   });
 
   test("eski bağ: kategorisi zaten kafe dışı olan bağlı faturanın notu düzeltilebilir (yalnız değişen alan sorulur)", async () => {
@@ -401,7 +402,7 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
     const f = await invoice({ payable: 300, supplier: "Pruva", date: todayTR() });
     ok(await cari.linkDebtsToInvoice({ cardId: c.id, debtIds: [debtId], invoiceId: f.id }));
     // Kural gelmeden önce taşınmış (doğrudan yazım)
-    await db.update(s.invoices).set({ category: "Alp Koç" }).where(eq(s.invoices.id, f.id));
+    await db.update(s.invoices).set({ category: PARTNER_CATEGORY }).where(eq(s.invoices.id, f.id));
     ok(await invoices.saveInvoice({ ...invoiceForm(await inv(f.id), {}), note: "eski" }));
     assert.equal((await inv(f.id)).note, "eski");
     // Kafe içine dönmek serbest

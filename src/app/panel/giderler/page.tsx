@@ -145,6 +145,8 @@ async function ExpensesContent() {
     landlordType: f.landlordType ?? null,
     taxWithholding: f.taxWithholding ?? null,
     prorate: f.prorate !== false,
+    panelGroup: f.panelGroup ?? null,
+    rentStopajItem: f.rentStopajItem ?? null,
     monthly: f.monthly,
     // Kira stopajı Türkiye'nin vergisi: yabancı şubenin satırında yok
     // para-ağacı: stopaj oranı bordro kurallarından okunur; kuralların Türk lirası açıklama metinleri çizilmez

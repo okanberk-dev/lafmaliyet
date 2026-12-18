@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, gt, isNotNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { OP_UNDO_MS, type OpStatus } from "@/lib/assistant/ops";
+import { OP_UNDO_MS, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
 import { getDb, schema as s } from "@/server/db";
 
 /*
@@ -49,11 +49,22 @@ export async function getPlan(id: string, userId: number): Promise<OpRow | null>
 }
 
 /** Çalışan planı kapatır (yalnız "running" iken) */
-export async function finishPlan(id: string, status: Extract<OpStatus, "done" | "failed" | "unknown">, result: { message: string }, undo: unknown = null): Promise<void> {
+export async function finishPlan(id: string, status: Extract<OpStatus, "done" | "failed" | "unknown">, result: { message: string; verify?: OpVerify }, undo: unknown = null): Promise<void> {
   await getDb()
     .update(s.assistantOps)
     .set({ status, result, undo: undo ?? null, doneAt: new Date() })
     .where(and(eq(s.assistantOps.id, id), eq(s.assistantOps.status, "running")));
+}
+
+/**
+ * Doğrulamanın sonucu `result.verify`'a eklenir (iletiye ve durumuna dokunmaz; Geri al araya girdiyse de birleşir). `undo`
+ * verilirse geri al görüntüsü okunan değerle yenilenir (types.ts OpVerifier)
+ */
+export async function saveVerify(id: string, verify: OpVerify, undo?: unknown): Promise<void> {
+  await getDb()
+    .update(s.assistantOps)
+    .set({ result: sql`coalesce(${s.assistantOps.result}, '{}'::jsonb) || ${JSON.stringify({ verify })}::jsonb`, ...(undo === undefined ? {} : { undo }) })
+    .where(eq(s.assistantOps.id, id));
 }
 
 /** Süresi geçen bekleyen planı "expired" yapar */
@@ -74,8 +85,11 @@ export async function cancelPlan(id: string, userId: number): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** Geri al: yapılmış, geri alma görüntüsü olan, süresi geçmemiş planı "undoing" yapar (tek kullanımlık) */
-export async function claimUndo(id: string, userId: number, since: Date): Promise<OpRow | null> {
+/**
+ * Geri al: yapılmış, geri alma görüntüsü olan, süresi geçmemiş planı "undoing" yapar (tek kullanımlık). Doğrulaması tutmayan
+ * plan yalnız farkı gören karttan alınır (`diffSeen`)
+ */
+export async function claimUndo(id: string, userId: number, since: Date, diffSeen: boolean): Promise<OpRow | null> {
   const [row] = await getDb()
     .update(s.assistantOps)
     .set({ status: "undoing" })
@@ -87,6 +101,7 @@ export async function claimUndo(id: string, userId: number, since: Date): Promis
         isNotNull(s.assistantOps.undo),
         sql`${s.assistantOps.undo} <> 'null'::jsonb`,
         gt(s.assistantOps.doneAt, since),
+        diffSeen ? undefined : sql`${s.assistantOps.result} #>> '{verify,state}' is distinct from 'mismatch'`,
       ),
     )
     .returning();

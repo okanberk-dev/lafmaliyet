@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { INVOICE_CATEGORIES } from "../src/lib/constants";
 import { eInvoiceUpdateNote } from "../src/server/parasut/einvoice";
 import type { Resource } from "../src/server/parasut/jsonapi";
 import {
@@ -22,6 +21,7 @@ import {
   supplierHistory,
   supplierKey,
 } from "../src/server/parasut/mapping";
+import { SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 /** Paraşüt API v4 purchase_bills yanıtı biçiminde örnek (JSON:API; ondalıklar metin) */
 const bill: Resource = {
@@ -121,14 +121,14 @@ test("kategori: kural → tedarikçi geçmişi → komisyon → ipucu → Diğer
     { supplier: "Sütaş", category: "Hammadde & İçecek" },
     { supplier: "Sütaş", category: "Diğer" },
   ]);
-  assert.equal(pickCategory({ ...d, supplier: "Sütaş" }, [], history, INVOICE_CATEGORIES).category, "Hammadde & İçecek");
+  assert.equal(pickCategory({ ...d, supplier: "Sütaş" }, [], history, SEED_CATEGORIES).category, "Hammadde & İçecek");
   assert.equal(
-    pickCategory(d, [{ matchType: "supplier", pattern: "sütaş", category: "Tatlı & Hazır Ürün", priority: 1 }], history, INVOICE_CATEGORIES).category,
+    pickCategory(d, [{ matchType: "supplier", pattern: "sütaş", category: "Tatlı & Hazır Ürün", priority: 1 }], history, SEED_CATEGORIES).category,
     "Tatlı & Hazır Ürün",
   );
-  assert.equal(pickCategory({ ...d, supplier: "Trendyol Go", lines: [], parasutCategory: null, description: null }, [], new Map(), INVOICE_CATEGORIES).category, "Komisyon");
-  assert.equal(pickCategory({ ...d, supplier: "Yeni Tedarikçi" }, [], new Map(), INVOICE_CATEGORIES).category, "Hammadde & İçecek");
-  assert.equal(pickCategory({ supplier: "X", description: null, parasutCategory: null, lines: [] }, [], new Map(), INVOICE_CATEGORIES).category, "Diğer");
+  assert.equal(pickCategory({ ...d, supplier: "Trendyol Go", lines: [], parasutCategory: null, description: null }, [], new Map(), SEED_CATEGORIES).category, "Komisyon");
+  assert.equal(pickCategory({ ...d, supplier: "Yeni Tedarikçi" }, [], new Map(), SEED_CATEGORIES).category, "Hammadde & İçecek");
+  assert.equal(pickCategory({ supplier: "X", description: null, parasutCategory: null, lines: [] }, [], new Map(), SEED_CATEGORIES).category, "Diğer");
 });
 
 test("başka tedarikçinin aynı numaralı faturası ve boş/kısa adlar eşleşmez", () => {
@@ -191,7 +191,7 @@ test("iskontolu iadede iskonto pozitif kalır", () => {
 });
 
 test("kategori ipuçları kelime içinden eşleşmez", () => {
-  const pick = (description: string, supplier = "Yeni Firma") => pickCategory({ supplier, description, parasutCategory: null, lines: [] }, [], new Map(), INVOICE_CATEGORIES).category;
+  const pick = (description: string, supplier = "Yeni Firma") => pickCategory({ supplier, description, parasutCategory: null, lines: [] }, [], new Map(), SEED_CATEGORIES).category;
   assert.equal(pick("Sosyal medya yönetimi"), "Reklam & Tabela");
   assert.equal(pick("Erkek tuvaleti tabelası"), "Reklam & Tabela");
   assert.equal(pick("Posta gönderimi"), "Diğer");
@@ -200,7 +200,7 @@ test("kategori ipuçları kelime içinden eşleşmez", () => {
 });
 
 test("Türkçe ekli yiyecek adları ve kiraz/kira ayrımı", () => {
-  const pick = (description: string) => pickCategory({ supplier: "Yeni Firma", description, parasutCategory: null, lines: [] }, [], new Map(), INVOICE_CATEGORIES).category;
+  const pick = (description: string) => pickCategory({ supplier: "Yeni Firma", description, parasutCategory: null, lines: [] }, [], new Map(), SEED_CATEGORIES).category;
   assert.equal(pick("Kiraz Püresi 1 kg"), "Diğer");
   assert.equal(pick("Mağaza kirası Ekim"), "Kira & AVM");
   assert.equal(pick("Türk Kahvesi 1 kg"), "Hammadde & İçecek");
@@ -311,7 +311,7 @@ test("tedarikçi geçmişi: içe aktarılmış/elle kayıtlar ve kontrol edilmi�
   assert.equal(history.get(supplierKey("Yeni Ambalaj")), "Ambalaj");
   assert.equal(history.get(supplierKey("Sütaş")), "Hammadde & İçecek");
   const d = { supplier: "YENİ AMBALAJ LTD. ŞTİ.", description: null, parasutCategory: null, lines: [] };
-  assert.deepEqual(pickCategory(d, [], history, INVOICE_CATEGORIES), { category: "Ambalaj", reason: "tedarikçinin önceki faturaları" });
+  assert.deepEqual(pickCategory(d, [], history, SEED_CATEGORIES), { category: "Ambalaj", reason: "tedarikçinin önceki faturaları" });
 });
 
 test("e-faturadan kalemsiz açılan kaydın kategorisi kalemler okununca yeniden denenir", () => {
@@ -323,21 +323,21 @@ test("e-faturadan kalemsiz açılan kaydın kategorisi kalemler okununca yeniden
     note: "Paraşüt e-faturası (içeri alınmadan) · kategori: eşleşme yok · vade e-faturadan: 13.11.2026",
   };
   const lines = [{ productName: "ESPRESSO ÇEKİRDEK 1 KG" }, { productName: "SÜT 1 L" }];
-  assert.deepEqual(recategorizeFromLines(row, lines, [], INVOICE_CATEGORIES), {
+  assert.deepEqual(recategorizeFromLines(row, lines, [], SEED_CATEGORIES), {
     category: "Hammadde & İçecek",
     note: "Paraşüt e-faturası (içeri alınmadan) · kategori: Paraşüt kategorisi / kalem adları · vade e-faturadan: 13.11.2026",
     reason: "Paraşüt kategorisi / kalem adları",
   });
   // Kalem adında geçen anahtar kelime kuralı ipucundan önce gelir
   const rule = { matchType: "keyword" as const, pattern: "karton bardak", category: "Ambalaj", priority: 1 };
-  assert.equal(recategorizeFromLines(row, [{ productName: "KARTON BARDAK 8 OZ" }], [rule], INVOICE_CATEGORIES)?.category, "Ambalaj");
+  assert.equal(recategorizeFromLines(row, [{ productName: "KARTON BARDAK 8 OZ" }], [rule], SEED_CATEGORIES)?.category, "Ambalaj");
   // Kalem adlarından da bir şey çıkmazsa, kalem yoksa, kayıt onaylanmışsa/kategorisi değiştirilmişse, içe aktarılmış kayıtsa
   // ya da kategori zaten bir nedene dayanıyorsa dokunulmaz
-  assert.equal(recategorizeFromLines(row, [{ productName: "XYZ-42" }], [], INVOICE_CATEGORIES), null);
-  assert.equal(recategorizeFromLines(row, [], [], INVOICE_CATEGORIES), null);
-  assert.equal(recategorizeFromLines({ ...row, needsReview: false }, lines, [], INVOICE_CATEGORIES), null);
-  assert.equal(recategorizeFromLines({ ...row, origin: "excel" }, lines, [], INVOICE_CATEGORIES), null);
-  assert.equal(recategorizeFromLines({ ...row, note: "Paraşüt e-faturası (içeri alınmadan) · kategori: Paraşüt kategorisi / kalem adları" }, lines, [], INVOICE_CATEGORIES), null);
+  assert.equal(recategorizeFromLines(row, [{ productName: "XYZ-42" }], [], SEED_CATEGORIES), null);
+  assert.equal(recategorizeFromLines(row, [], [], SEED_CATEGORIES), null);
+  assert.equal(recategorizeFromLines({ ...row, needsReview: false }, lines, [], SEED_CATEGORIES), null);
+  assert.equal(recategorizeFromLines({ ...row, origin: "excel" }, lines, [], SEED_CATEGORIES), null);
+  assert.equal(recategorizeFromLines({ ...row, note: "Paraşüt e-faturası (içeri alınmadan) · kategori: Paraşüt kategorisi / kalem adları" }, lines, [], SEED_CATEGORIES), null);
 });
 
 test("vergi no: gider faturasında gelen e-belgenin numarası (from_vkn) ve kişi kartınınki ayrı okunur", () => {

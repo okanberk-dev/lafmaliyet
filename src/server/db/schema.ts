@@ -1247,6 +1247,17 @@ export const fixedExpenses = pgTable("fixed_expenses", {
    * Mevcut kalemler işletme geneli başlar (sahibin kararı, 4 Kasım 2026); kira gibi şubeye ait olanı yönetici taşır
    */
   branchId: branchIdNullable(),
+  /**
+   * Genel bakış'ın "Para nereye gitti?" grubu (DP7, 18 Aralık 2026; göç 0143): Giderler'in sabit gider penceresinde seçilir.
+   * Boş = seçilmedi: grup addan ve bölümden bulunur (src/lib/fixed-expense-choices.ts panelGroupOf; göçten önceki kalemler
+   * böyle kalır, göç doldurmaz). Kart yeni kalemde addan bulunanı önerir, kaydedince saklar
+   */
+  panelGroup: text("panel_group", { enum: ["kira", "personel", "reklam", "diger"] }),
+  /**
+   * Kalem kira stopajının kendisi mi (DP7; göç 0143): resmi kiradan hesaplanan stopaj da sayılıyorsa Gelir-gider ve Genel
+   * bakış çift sayımı uyarır, tutar değişmez (engine.ts pnlMonth). Boş = seçilmedi: addan ("Kira stopajı"; isRentStopajItem)
+   */
+  rentStopajItem: boolean("rent_stopaj_item"),
 });
 
 /** Sabit gider tutar değişiklikleri: fromMonth ayından itibaren geçerli dönem ve tutar */
@@ -1276,6 +1287,45 @@ export const investments = pgTable("investments", {
    * Sabit giderler › Tek seferlik yatırımlar o şubenin ve işletme genelinin kayıtlarını gösterir, toplam şubeninkidir
    */
   branchId: branchIdNullable(),
+});
+
+// ---------------------------------------------------------------- Fatura kategorileri
+/**
+ * Fatura kategorileri (P6a; Ayarlar › Fatura kategorileri; migration 0141). `key` kayıtlarda duran değerdir
+ * (invoices.category, expense_categories.invoice_category, parasut_category_rules.category) ve değişmez; `name` ekranda ve
+ * raporda görünen addır. Kayıtlardan bu tabloya yabancı anahtar yok: listede olmayan eski değer gider sayılır ve kendi
+ * adıyla görünür. `role` gelir-giderdeki yeri: mal alışı, gider, komisyon, kafe dışı, ortak hesabı (src/lib/invoice-categories.ts).
+ */
+export const invoiceCategories = pgTable("invoice_categories", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull().unique(),
+  role: text("role", { enum: ["mal", "gider", "komisyon", "kafe_disi", "ortak_hesabi"] }).notNull().default("gider"),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+// ---------------------------------------------------------------- Hammadde kategorileri ve sayım grupları
+/**
+ * Hammadde kategorileri ve sayım grupları (P6b; Ayarlar; migration 0142; src/lib/ingredient-lists.ts). `key` hammaddede duran
+ * değerdir (ingredients.category, ingredients.count_group; sayım grubununki stok defterinin dondurulmuş açılışında da durur)
+ * ve değişmez; `name` ekranda ve raporda görünen addır. Hammaddeden bu tablolara yabancı anahtar yok: listede olmayan eski
+ * değer kendi adıyla görünür.
+ */
+export const ingredientCategories = pgTable("ingredient_categories", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull().unique(),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const countGroups = pgTable("count_groups", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull().unique(),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
 });
 
 // ---------------------------------------------------------------- Aylık harcamalar

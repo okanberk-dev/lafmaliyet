@@ -11,6 +11,7 @@ import { listBranches } from "@/server/branches";
 import { cardResolver } from "@/server/cari/settle";
 import { loadKasaHandled } from "@/server/data/cari";
 import { getDb, schema as s } from "@/server/db";
+import { loadInvoiceCategories } from "@/server/invoice-categories";
 
 import { attempt, zDate } from "./util";
 
@@ -127,8 +128,9 @@ export async function searchLinkInvoices(input: { cardId: number; q: string }) {
     const q = z.string().trim().min(2, "En az iki harf yazın").max(80).parse(input.q);
     const db = getDb();
     const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-    const [resolve, rows, linked] = await Promise.all([
+    const [resolve, cats, rows, linked] = await Promise.all([
       cardResolver(db),
+      loadInvoiceCategories(db),
       db
         .select({
           id: s.invoices.id,
@@ -149,7 +151,7 @@ export async function searchLinkInvoices(input: { cardId: number; q: string }) {
       db.select({ invoiceId: s.supplierEntries.invoiceId }).from(s.supplierEntries).where(isNotNull(s.supplierEntries.invoiceId)),
     ]);
     const taken = new Set(linked.map((r) => r.invoiceId));
-    const hits = rows.filter((r) => !taken.has(r.id) && linkableInvoice(r) && resolve(r.supplier, r.tax) !== cardId).slice(0, 20);
+    const hits = rows.filter((r) => !taken.has(r.id) && linkableInvoice(cats, r) && resolve(r.supplier, r.tax) !== cardId).slice(0, 20);
     if (!hits.length) return [];
     const owners = [...new Set(hits.flatMap((h) => (resolve(h.supplier, h.tax) !== null ? [resolve(h.supplier, h.tax)!] : [])))];
     const names = owners.length ? await db.select({ id: s.suppliers.id, name: s.suppliers.name }).from(s.suppliers) : [];

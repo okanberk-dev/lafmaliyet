@@ -213,6 +213,10 @@ eylemler hiçbir sözleşmede yok.
    **Yapıldı (4 Aralık, 0.43.0):** üç sözleşme tek eylem çağrısıyla (tek işlem; telafi gerekmez), kapalı ay dört noktada, part-time
    farkı motorla; toplu iş kuralı önerilen biçimde açıldı ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.7).
 3. **AS1-3 netleştirme ve doğrulama** genel: `Question`, `verify` bütün sözleşmelerde.
+   **Yapıldı (17 Aralık, 0.103.0):** soru `src/lib/assistant/question.ts` ve `ask.ts` (belirsizlik kart yerine seçenek düğmesi),
+   hafta sınırı ve aylık tekrar `ambiguity.ts` (yalnız tanınan sade istekte; gerisinde kart); doğrulama `src/server/assistant-ops/verify.ts`, 17 işlemin hepsinde, sonuç
+   `assistant_ops.result.verify` (göç yok) ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.15, § 1.16). `resolve` ayrı işlev
+   yapılmadı: önizleme adı çözerken soruyu kendisi döndürür, 17 işlemin önizlemesi bölünmedi.
 4. **AS1-4 çok adımlı plan** ve telafi.
 5. **AS1-5 personel** (işe giriş/çıkış, ücret "şu aydan"; yüksek risk, çift onay) ve **ürün/reçete satırı**.
 6. **AS1-6 stok sayımı satırı, ay bazlı ayar** (L10 yolu, kapalı ay korumalı), **müdür** kendi şubesinde.

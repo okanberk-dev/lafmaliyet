@@ -27,6 +27,8 @@ import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/l
 import { sharedCostsHidden } from "@/lib/branch-view";
 import { areaScope, branchWhere, currentBranchScope, currentBranchView, currentWriteBranch, paraBranchWhere, paraBranchWhereWithShared, withBranchScope } from "@/server/branch-scope";
 import { invoiceAccountDates, loadClosedPeriods } from "@/server/closed-period";
+import { loadCountGroups, loadIngredientCategories } from "@/server/ingredient-lists";
+import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { loadSplitLines } from "./invoice-split";
 import { resolveBranchSetting } from "@/server/branch-settings";
@@ -107,6 +109,9 @@ async function readDataset(): Promise<Dataset> {
     months,
     salesLines,
     rawInvoices,
+    invoiceCategories,
+    ingredientCategories,
+    countGroups,
     supplierCards,
     staff,
     staffVersions,
@@ -147,6 +152,11 @@ async function readDataset(): Promise<Dataset> {
     // seçilmemiş faturalar okunmaz. Firma geneli Nakit "Tümü"yle okur. Yabancı para birimli şubede işletme geneli fatura yok
     // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3, src/lib/invoice-branch.ts), "Tümü"nün faturaları Türk lirasıdır
     db.select().from(s.invoices).where(invoiceScopeWhere(scope, !yabanci && (!sharedHidden || branches.filter((b) => b.active).length < 2))).orderBy(asc(s.invoices.date), asc(s.invoices.id)),
+    // Fatura kategorilerinin adı ve gelir-giderdeki yeri (Ayarlar › Fatura kategorileri)
+    loadInvoiceCategories(db),
+    // Hammadde kategorilerinin ve sayım gruplarının adı ve sırası (Ayarlar)
+    loadIngredientCategories(db),
+    loadCountGroups(db),
     // Tedarikçi kartlarının adları ve vergi no: komisyon faturasının kanalı Komisyon & hakediş'teki gibi bulunur
     db.select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases, taxNumber: s.suppliers.taxNumber }).from(s.suppliers),
     // Maaşlar Gelir-gider'in personel giderine girer: personel modelde para kaydıdır (Personel belgeleri ve vardiyanın kişi
@@ -257,7 +267,7 @@ async function readDataset(): Promise<Dataset> {
   // src/lib/month-settings.ts), `settingsBase` bu
   const settings = { ...storedSettings, asilposGecisGunu: scopeSwitchDay(allSwitchDays, scope), acikGun: calendar.value.openDays };
   // Kalem kalem sınıflandırma (src/lib/invoice-split.ts): payı faturanın kategorisinden ayrılan kalemler
-  const splitOf = await loadSplitLines(db, invoices);
+  const splitOf = await loadSplitLines(db, invoiceCategories, invoices);
   // Okumalardan sonra: "bu ay" Türkiye saatine göre (aktiflik ve listelerdeki güncel tutar buna bakar)
   const currentMonth = currentMonthTR();
   // Sabit giderler küçük tablo: hepsi okunur, şubeninkiler ve işletme genelinkiler burada ayrılır (silinmiş ya da
@@ -570,6 +580,9 @@ async function readDataset(): Promise<Dataset> {
       landlordType: f.landlordType,
       prorate: f.prorate,
       branchId: f.branchId,
+      // Kalem kartının seçimleri (DP7); boş = addan
+      panelGroup: f.panelGroup,
+      rentStopajItem: f.rentStopajItem,
     })),
     fixedExpenseVersions: fixedExpenseVersions.filter((v) => fixedIds.has(v.fixedExpenseId)).map((v) => ({
       id: v.id,
@@ -598,6 +611,9 @@ async function readDataset(): Promise<Dataset> {
       qty: p.qty,
       note: p.note,
     })),
+    invoiceCategories,
+    ingredientCategories,
+    countGroups,
     expenseCategories: expenseCategories.map((c) => ({
       id: c.id,
       name: c.name,

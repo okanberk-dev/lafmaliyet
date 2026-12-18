@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { confirmToast, isEInvoiceOnly, matchesStatus, parseStatus, statusCounts } from "../src/app/panel/faturalar/rules";
+import { SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const rows = [
   { id: 1, unpaid: true, needsReview: true },
@@ -39,19 +40,19 @@ test("statusCounts: çip sayaçları", () => {
 });
 
 test("confirmToast: tek faturada tedarikçi (parantezli not atılır) ve kategori, çoğunda sayı", () => {
-  assert.deepEqual(confirmToast([{ supplier: "Kaldi (ödenmedi)", category: "Hammadde & İçecek" }]), {
+  assert.deepEqual(confirmToast(SEED_CATEGORIES, [{ supplier: "Kaldi (ödenmedi)", category: "Hammadde & İçecek" }]), {
     title: "Kategori onaylandı",
     description: "Kaldi · Hammadde & İçecek",
   });
   assert.deepEqual(
-    confirmToast([
+    confirmToast(SEED_CATEGORIES, [
       { supplier: "Sütaş", category: "Hammadde & İçecek" },
       { supplier: "Metro", category: "Hammadde & İçecek" },
     ]),
     { title: "2 faturanın kategorisi onaylandı", description: "Hammadde & İçecek" },
   );
   assert.deepEqual(
-    confirmToast([
+    confirmToast(SEED_CATEGORIES, [
       { supplier: "Sütaş", category: "Hammadde & İçecek" },
       { supplier: "Yemek Sepeti", category: "Komisyon" },
       { supplier: "Ambalajcı", category: "Ambalaj" },

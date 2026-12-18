@@ -7,6 +7,7 @@ import { ALL_BRANCHES, branchScopeLabel, kapsamKasalari, mcpBranchScope, tillBra
 import { businessDate } from "@/lib/cash-report";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { sesAyOzeti, sesYabanciAyOzeti } from "@/lib/kisisel-ucret";
+import { countGroupName } from "@/lib/ingredient-lists";
 import { costIncomplete, pctNum, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthSummary } from "@/lib/mcp/answers/month";
 import { yabanciAySummary } from "@/lib/mcp/answers/yabanci-ay";
@@ -184,7 +185,7 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
         list.map(async (b) => {
           const v = await loadLedgerView(b.id, now);
           if (!v.current || !v.through) return { sube: b.name, gun: null, satirlar: [] };
-          return { sube: b.name, gun: v.through, satirlar: v.lines.map((l) => ({ malzeme: l.name, grup: l.group, miktar: l.countQty, birim: l.countUnit })) };
+          return { sube: b.name, gun: v.through, satirlar: v.lines.map((l) => ({ malzeme: l.name, grup: countGroupName(v.countGroups, l.group), miktar: l.countQty, birim: l.countUnit })) };
         }),
       );
     },

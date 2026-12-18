@@ -112,6 +112,36 @@ test("sözleşme: kartla geri alma yalnız uygulayıcının geri alması olan i�
   assert.equal((preview.match(/undoable: false/g) ?? []).length, OP_NAMES.filter((n) => OP_META[n].undo === "ekran").length);
 });
 
+test("sözleşme: her işlemin doğrulaması var (AS1-3); doğrulama yalnız okur, yazım bittikten sonra çalışır", () => {
+  const src = read("src/server/assistant-ops/verify.ts");
+  const table = src.slice(src.indexOf("export const VERIFIERS"));
+  const used = new Map([...table.matchAll(/^ {2}(\w+): (\w+),$/gm)].map((m) => [m[1], m[2]]));
+  assert.deepEqual([...used.keys()].sort(), [...OP_NAMES].sort(), "doğrulaması olmayan işlem (src/server/assistant-ops/verify.ts › VERIFIERS)");
+  for (const [n, v] of used) {
+    const start = src.indexOf(`const ${v}: OpVerifier`);
+    assert.ok(start >= 0, `${n}: ${v} tanımı`);
+    const next = src.indexOf("\n};", start);
+    const body = src.slice(start, next);
+    // Gerçekten yeniden okur: kayıttan okumayan (hep "tuttu" diyen) doğrulama sözleşmeyi doldurmaz
+    assert.match(body, /await /, `${n}: ${v} hiçbir şey okumuyor`);
+    assert.match(body, /\b(diff|same|text|day|cellDiffs|missing)\(/, `${n}: ${v} hiçbir şey karşılaştırmıyor`);
+  }
+  // Sözleşmenin zorunlu alanı (tip de zorlar); yalnız onay yolundan çağrılır
+  const contract = read("src/server/assistant-ops/contract.ts");
+  assert.match(contract, /^ {2}verify: OpVerifier<A, B>;$/m);
+  assert.match(contract, /verify: VERIFIERS\[name\]/);
+  // Salt okur: eylem, uygulama ve yazım yok
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  for (const bad of [/@\/server\/actions/, /from "\.\/(apply|confirm|contract|store)"/, /\.(insert|update|delete|transaction|execute)\(/]) assert.doesNotMatch(code, bad);
+  // Önce "yapıldı" yazılır, sonra okunur: okunamayan doğrulama yazımı düşmüş göstermez
+  const confirm = read("src/server/assistant-ops/confirm.ts");
+  // Doğrulama "okunamadı, sürüyor" ile başlar: yarıda kesilirse düz "yapıldı" görünmez
+  const done = confirm.indexOf('await finishPlan(id, "done", { message: r.message, verify: { state: "unread", running: true } }, undo);');
+  assert.ok(done > 0 && confirm.indexOf("await verifyDone(row, parts, r, undo !== null)", done) > done);
+  const body = confirm.slice(confirm.indexOf("async function verifyDone"), confirm.indexOf("/** Plan zaten işlenmiş"));
+  assert.doesNotMatch(body, /finishPlan|throw /);
+});
+
 test("katalog: yeni sunucu eylemi asistan için sınıflandırılmadan eklenemez (belgeye uygula, rehber ya da hariç)", () => {
   const base = JSON.parse(read("tests/fixtures/asistan-siniflanmamis.json")) as { eylemler: string[] };
   const known = new Set(base.eylemler);

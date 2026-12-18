@@ -11,7 +11,8 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { fixedMonthly, monthOfDate, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
-import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES, type Role } from "@/lib/constants";
+import type { Role } from "@/lib/constants";
+import { categoryName, datasetCategories, isMappableCategory } from "@/lib/invoice-categories";
 import { anaParaSubesi, costBranchFormDefault, sortBranches, tillBranches } from "@/lib/branches";
 import { cardTwinIds } from "@/lib/asilpos/card-expenses";
 import { subeParaBirimi } from "@/lib/para";
@@ -81,9 +82,6 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
   );
 }
 
-/** Harcamaya bağlanabilecek fatura kategorileri (mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır) */
-const MAPPABLE = INVOICE_CATEGORIES.filter((c) => !GOODS_CATEGORIES.includes(c) && c !== COMMISSION_CATEGORY && !SEPARATE_CATEGORIES.includes(c));
-
 async function Content({ searchParams }: { searchParams: PageProps<"/panel/harcamalar">["searchParams"] }) {
   // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (openableHref)
   const viewer = await requireCan("muhasebe.oku");
@@ -115,12 +113,14 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
   const usage = new Map<number, number>();
   for (const e of allEntries) usage.set(e.categoryId, (usage.get(e.categoryId) ?? 0) + 1);
 
+  const invoiceCats = datasetCategories(model.ds);
   const categories: CategoryRow[] = amounts.map(({ cat, entries, invoices, invoicesOwn, invoicesShared, total }) => ({
     id: cat.id,
     name: cat.name,
     section: cat.section,
     panelGroup: cat.panelGroup,
     invoiceCategory: cat.invoiceCategory,
+    invoiceCategoryName: cat.invoiceCategory && categoryName(invoiceCats, cat.invoiceCategory),
     monthly: cat.monthly,
     active: cat.active,
     expected: model.expenseExpected(cat, month),
@@ -187,7 +187,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
   const mapped = new Map(categories.filter((c) => c.invoiceCategory).map((c) => [c.invoiceCategory!, c.id]));
   const invoices: InvoiceItem[] = model.ds.invoices
     .filter((i) => !yabanci && monthOfDate(i.date) === month && mapped.has(i.category) && !(sharedHidden && i.branchId !== branchView))
-    .map((i) => ({ id: i.id, date: i.date, supplier: i.supplier, net: i.amount - i.discount, categoryId: mapped.get(i.category)!, invoiceCategory: i.category }))
+    .map((i) => ({ id: i.id, date: i.date, supplier: i.supplier, net: i.amount - i.discount, categoryId: mapped.get(i.category)!, invoiceCategory: categoryName(invoiceCats, i.category) }))
     .sort((a, b) => b.date.localeCompare(a.date));
 
   // Bu ay her ay aynı tutarla sayılan sabit giderler: reklam grubu önce (aylık girişe çevrilebilir)
@@ -241,7 +241,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
         entries={entries}
         invoices={invoices}
         fixed={fixed}
-        invoiceCategories={MAPPABLE}
+        // Harcamaya bağlanabilenler (mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır); pasif olan yalnız bağlıysa
+        invoiceCategories={invoiceCats.filter((c) => isMappableCategory(invoiceCats, c.key) && (c.active || mapped.has(c.key))).map((c) => ({ key: c.key, name: c.name }))}
         branches={branches}
         branchName={model.ds.branchView?.name ?? null}
         sharedHidden={sharedHidden}

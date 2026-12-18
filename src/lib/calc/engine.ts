@@ -3,15 +3,14 @@ import { aylarToplami, dagit, kurus, sumKurus } from "../money";
 import {
   COMMISSION_CATEGORY,
   FIXED_SECTIONS,
-  GOODS_CATEGORIES,
   MANUAL_PNL_ROWS,
   PACKAGING_CATEGORY,
-  SEPARATE_CATEGORIES,
 } from "../constants";
 import { DEFAULT_BRANCH_ID, MONTH_TOTALS_LOCKED_TEXT } from "../branches";
 import { listDiscountOf } from "../cash-month";
 import { duplicateCellWarn, duplicateExpenses as findDuplicateExpenses, type DuplicateExpense } from "./duplicate-expense";
 import { fixedIdOfKey } from "../fixed-expense-rules";
+import { isRentStopajItem } from "../fixed-expense-choices";
 import { channelOf } from "../commission/channels";
 import { legalCumPrev, legalPayslip, type LegalPayslip, type LegalSlipInput } from "../bordro/payroll";
 import { DEFAULT_PAYROLL_SETTINGS } from "../bordro/settings";
@@ -19,6 +18,9 @@ import { paidWithholdingRate } from "../bordro/stopaj";
 import { branchPosRateAt, monthSettingsResolver } from "../month-settings";
 import { money, monthLabel, num, pct, tl } from "../format";
 import { isCountable } from "../ingredient-usage";
+import { datasetIngredientCategories, NO_COUNT_GROUP, OTHER_INGREDIENT_CATEGORY } from "../ingredient-lists";
+import { categoryName, datasetCategories, isGoodsCategory, isMappableCategory } from "../invoice-categories";
+import { listName } from "../named-list";
 import { ikramTillDays, panelWasteCounts } from "../asilpos/ikram";
 import { salesFroms } from "../pos/tills";
 import { periodKasa } from "../asilpos/kasa";
@@ -621,11 +623,6 @@ export function rentStopajOf(f: Pick<FixedExpense, "officialAmount" | "officialB
   const rate = rentWithholdingRate(month);
   const gross = officialRentGross(f, rate);
   return gross === null ? 0 : gross * rate;
-}
-
-/** Ayrıca girilmiş "Kira stopajı" sabit gideri (Faz 5): resmi kiradan hesaplanan stopajla aynı tutar olabilir */
-export function isRentStopajItem(f: Pick<FixedExpense, "name">): boolean {
-  return /kira\s*stopaj/.test(f.name.toLocaleLowerCase("tr-TR"));
 }
 
 /** Resmi kiranın stopaj hücresinin çift sayım uyarısı */
@@ -1311,6 +1308,7 @@ export interface StockSheet {
   valuation: "fifo" | "son-fiyat";
   /** Malzeme satırlarının faturalardan (FIFO katmanlarından) gelen tutarı; kalan ay sonu fiyatıyla */
   fifoCovered: number;
+  /** `name`: hammaddedeki sayım grubu değeri (grupsuzda "DİĞER"); ekrandaki adı countGroupName (ingredient-lists.ts) verir */
   groups: { name: string; lines: StockLine[]; total: number; totalVatIncl: number }[];
   extras: { id: number; name: string; unit: string; qty: number; unitPrice: number; amount: number }[];
   extrasTotal: number;
@@ -2624,7 +2622,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       // formundaki fiyatla aynı)
       const unitPrice = f && qty ? amount / qty : lastPrice;
       const archived = !countableIds.has(ing.id);
-      const g = ing.countGroup ?? "DİĞER";
+      const g = ing.countGroup ?? NO_COUNT_GROUP;
       const list = groupMap.get(g) ?? [];
       list.push({
         ingredient: ing,
@@ -2705,6 +2703,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
 
   // --- Faturalar -----------------------------------------------------------------
   const invoiceNet = (i: { amount: number; discount: number }) => i.amount - i.discount;
+  /** Fatura kategorileri (adı ve gelir-giderdeki yeri; src/lib/invoice-categories.ts) */
+  const invoiceCats = datasetCategories(ds);
   const invoicesByMonth = new Map<string, typeof ds.invoices>();
   for (const inv of ds.invoices) {
     const m = monthOfDate(inv.date);
@@ -2717,7 +2717,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    * tamamı, öbür kategorilerde hammaddeye bağlı kalemlerin payı; nedenli "hammadde değil" kalem kendi yerine
    */
   function goodsPurchases(month: string): number {
-    return sum((invoicesByMonth.get(month) ?? []).map(goodsPart));
+    return sum((invoicesByMonth.get(month) ?? []).map((i) => goodsPart(invoiceCats, i)));
   }
 
   // --- Aylık harcamalar (reklam, influencer, fatura dışı) -------------------------
@@ -2762,8 +2762,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   /** Her ay girilecek kategori bu ay için bekleniyor mu: ilk kaydından (kaydı yoksa bu aydan) itibaren */
   const expenseExpected = (cat: ExpenseCategory, month: string) => cat.active && cat.monthly && month >= (expenseFirstMonth.get(cat.id) ?? ds.currentMonth ?? currentMonthTR());
   /** Fatura kategorisi harcamaya bağlanabilir mi: mal, komisyon ve kafe dışı faturalar zaten ayrı sayılır */
-  const invoiceCategoryMappable = (c: string | null): c is string =>
-    Boolean(c) && !GOODS_CATEGORIES.includes(c!) && c !== COMMISSION_CATEGORY && !SEPARATE_CATEGORIES.includes(c!);
+  const invoiceCategoryMappable = (c: string | null): c is string => Boolean(c) && isMappableCategory(invoiceCats, c!);
   /**
    * Kategorilerin aydaki tutarı: girilen harcamalar + bağlı fatura kategorisindeki faturalar (KDV hariç, iskonto
    * düşülmüş). `invoicesOwn`: şubesi seçilmiş faturalar (şube seçiliyken o şubenin; docs/SUBE.md › Faturanın şubesi),
@@ -2785,7 +2784,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       // Kalem kalem (src/lib/invoice-split.ts): faturanın bu kategoriye düşen payı (karışık faturanın sarf kalemleri,
       // nedeni seçilmiş "hammadde değil" kalemler); kategorisi bu olan faturanın hammaddeye bağlı kalemi mal alışında
       const mappable = invoiceCategoryMappable(cat.invoiceCategory);
-      const linked = mappable ? invs.map((i) => ({ i, part: categoryPart(i, cat.invoiceCategory!) })).filter((x) => x.part !== 0) : [];
+      const linked = mappable ? invs.map((i) => ({ i, part: categoryPart(invoiceCats, i, cat.invoiceCategory!) })).filter((x) => x.part !== 0) : [];
       const invoices = sum(linked.map((x) => x.part));
       const invoicesByBranch = new Map<string, number>();
       let invoicesOwn = 0;
@@ -3254,8 +3253,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const bySupplier = new Map<string, number>();
     // Kalem kalem: mal kategorisindeki faturanın tamamı, öbürlerinde hammaddeye bağlı kalemlerin payı
     for (const inv of invs) {
-      const g = goodsPart(inv);
-      if (!g && !GOODS_CATEGORIES.includes(inv.category)) continue;
+      const g = goodsPart(invoiceCats, inv);
+      if (!g && !isGoodsCategory(invoiceCats, inv.category)) continue;
       const s = normalizeSupplier(inv.supplier);
       bySupplier.set(s, (bySupplier.get(s) ?? 0) + g);
     }
@@ -3431,8 +3430,9 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
           const stopaj = auto(sKey, gross * rentRate * share);
           book(fe.section, sKey, `${fe.name} stopajı`, stopaj, sharedItem, fe.branchId);
           cells.get(sKey)!.info = `Resmi brüt kira ${tl(gross)}${fe.officialBasis === "net" ? ` (net ${tl(fe.officialAmount ?? 0)} ÷ ${num(1 - rentRate, 2)})` : ""} × %${num(rentRate * 100)} stopaj${share < 1 ? ` × ${d}/${dim} gün` : ""}. Muhtasarla izleyen ayın 26'sında ödenir.`;
-          // Tek kaynak (Faz 5): stopaj resmi kiradan bu satırda; "Kira stopajı" adlı ayrı bir sabit gider de sayılıyorsa
-          // aynı stopaj iki kez girer. Tutar değişmez, hücre uyarır (Genel bakış da)
+          // Tek kaynak (Faz 5): stopaj resmi kiradan bu satırda; ayrıca girilmiş bir kira stopajı kalemi de sayılıyorsa
+          // aynı stopaj iki kez girer. Tutar değişmez, hücre uyarır (Genel bakış da). Kalem kartta "Kira stopajı kalemi"
+          // seçilir, seçilmemişse adından ("Kira stopajı"; DP7, src/lib/fixed-expense-choices.ts)
           const twin = allFixed.find((x) => x.id !== fe.id && inRange(x, month) && isRentStopajItem(x));
           if (twin) cells.get(sKey)!.warn = rentStopajTwinText(twin.name);
           officialRent.push({ id: fe.id, gross: gross * share, stopaj });
@@ -3487,11 +3487,12 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const linkedInvoiceCats = new Set(expenseCats.filter((c) => invoiceCategoryMappable(c.invoiceCategory)).map((c) => c.invoiceCategory!));
     const duplicates = findDuplicateExpenses({
       fixed: allFixed.map((fe) => ({ id: fe.id, name: fe.name, amount: cells.get(`fixed:${fe.id}`)?.value ?? 0, branchId: fe.branchId ?? null })),
-      // Kalem kalem: faturanın Gelir-gider'e giren her payı (mal alışı, bağlı harcama kategorisi, komisyon)
+      // Kalem kalem: faturanın Gelir-gider'e giren her payı (mal alışı, bağlı harcama kategorisi, komisyon); kategori
+      // görünen adıyla (karşılaştırılan sabit giderin adıdır)
       invoices: invs.flatMap((i) =>
-        [...invoiceParts(i)]
+        [...invoiceParts(invoiceCats, i)]
           .filter(([k]) => k === GOODS_PART || k === COMMISSION_CATEGORY || linkedInvoiceCats.has(k))
-          .map(([k, amount]) => ({ supplier: i.supplier, category: k === GOODS_PART ? i.category : k, amount })),
+          .map(([k, amount]) => ({ supplier: i.supplier, category: categoryName(invoiceCats, k === GOODS_PART ? i.category : k), amount })),
       ),
       expenses: (expenseEntriesByMonth.get(month) ?? []).map((e) => ({
         label: catById.get(e.categoryId)?.name ?? "Harcama",
@@ -3607,7 +3608,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   const companyFirstDataMonth =
     ds.branchView && ds.companyMonths ? ([...(firstDataMonth ? [firstDataMonth] : []), ...ds.companyMonths.map((x) => x.month)].sort()[0] ?? null) : firstDataMonth;
 
-  /** Tedarikçinin sattığı ürünler (Hammaddeler'deki tedarikçi adından): Gelir-gider'deki "SÜTAŞ (süt)" açıklaması */
+  /**
+   * Tedarikçinin sattığı ürünler (Hammaddeler'deki tedarikçi adından): Gelir-gider'deki "SÜTAŞ (süt)" açıklaması.
+   * Kategoriler Ayarlar'daki adlarıyla yazılır; kategorisi belli olmayan malzeme kendi adıyla
+   */
   const firstWord = (x: string) => x.trim().split(/\s+/)[0]?.toLocaleLowerCase("tr-TR") ?? "";
   function supplierProducts(supplier: string): string | undefined {
     const key = firstWord(supplier);
@@ -3617,11 +3621,12 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     for (const i of ds.ingredients) {
       if (!i.active || !i.supplier) continue;
       if (!i.supplier.split("/").some((part) => firstWord(normalizeSupplier(part)) === key)) continue;
-      if (i.category === "Diğer") {
+      if (i.category === OTHER_INGREDIENT_CATEGORY) {
         if (!others.includes(i.name)) others.push(i.name);
       } else if (!cats.includes(i.category)) cats.push(i.category);
     }
-    const parts = [...cats, ...others.slice(0, 2)].map((x) => x.toLocaleLowerCase("tr-TR"));
+    const list = datasetIngredientCategories(ds);
+    const parts = [...cats.map((c) => listName(list, c)), ...others.slice(0, 2)].map((x) => x.toLocaleLowerCase("tr-TR"));
     return parts.length ? parts.slice(0, 4).join(", ") : undefined;
   }
 
@@ -3651,7 +3656,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
           label: c.name.toLocaleUpperCase("tr-TR"),
           kind: "auto" as const,
           editable: false,
-          hint: `Giderler › Aylık harcamalar'dan${invoiceCategoryMappable(c.invoiceCategory) ? ` + Faturalar'daki "${c.invoiceCategory}" faturaları (KDV hariç)` : ""}. Tutarı orada girin.`,
+          hint: `Giderler › Aylık harcamalar'dan${invoiceCategoryMappable(c.invoiceCategory) ? ` + Faturalar'daki "${categoryName(invoiceCats, c.invoiceCategory)}" faturaları (KDV hariç)` : ""}. Tutarı orada girin.`,
         }));
     const rows: PnlRowDef[] = [];
     const sec = (section: string) => (r: Omit<PnlRowDef, "section">) => rows.push({ ...r, section });
