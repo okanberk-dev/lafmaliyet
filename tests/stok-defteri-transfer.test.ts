@@ -19,6 +19,7 @@ import {
   type StockEntryRow,
 } from "../src/lib/stok-defteri/mal-girisi";
 import { STOCK_LEDGER_GROUP } from "../src/lib/branch-settings/groups";
+import { MOTOR_DOSYALARI } from "./helpers/bolunmus-kaynak";
 
 const row = (o: Partial<StockEntryRow> & Pick<StockEntryRow, "id" | "qty">): StockEntryRow => ({ date: "2026-12-03", kind: "giris", ingredientId: 1, amount: null, voidedAt: null, ...o });
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -109,5 +110,5 @@ test("kaynak: transfer yalnız yönetici, iptal eşini de kapatır; kasa uçlar�
   assert.match(kasa, /body: \{ version: ASILPOS_VERSION, now: now\.toISOString\(\), faturali, items \}/);
   assert.match(kasa, /kind: "giris",/);
   // Gelir-gider mal maliyeti stock_entries'i okumaz (yalnız stok defteri ve ekranları)
-  for (const f of ["src/lib/calc/engine.ts", "src/server/data/dataset.ts"]) assert.doesNotMatch(read(f), /stockEntries|stock_entries/, f);
+  for (const f of [...MOTOR_DOSYALARI, "src/server/data/dataset.ts"]) assert.doesNotMatch(read(f), /stockEntries|stock_entries/, f);
 });

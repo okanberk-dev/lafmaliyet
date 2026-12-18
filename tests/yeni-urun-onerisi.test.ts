@@ -26,6 +26,7 @@ import {
   takenIssue,
 } from "../src/lib/recipe-change";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const products = [
@@ -349,7 +350,7 @@ test("satış fiyatı öneride saklanır (eski önerilerde yok), onayda alan onu
   assert.match(actions, /items: z\.array\(lineSchema\)\.max\(40, "En fazla 40 malzeme"\), price: zProposedPrice \}/);
   assert.match(propose, /proposed: \{ name: data\.name, size: sz\.size, categoryId: data\.categoryId, price: sz\.price \},/);
   // Şemada yalnız tip (migration yok): eski satırların fiyatı yok, okuyan null'a çevirir
-  assert.match(read("src/server/db/schema.ts"), /export type ProposedProduct = \{ name: string; size: "M" \| "L" \| "Tek"; categoryId: number; price\?: number \| null \};/);
+  assert.match(semaKaynagi(), /export type ProposedProduct = \{ name: string; size: "M" \| "L" \| "Tek"; categoryId: number; price\?: number \| null \};/);
   const data = read("src/server/data/recipe-requests.ts");
   assert.match(data, /proposedPrice: typeof proposedPrice === "number" && proposedPrice > 0 \? proposedPrice : null,/);
   // Onay sayfası: fiyat alanı personelin önerisiyle dolu, altında "Personelin önerisi"; onay yine fiyat ister
@@ -383,7 +384,7 @@ test("productId boş olabilir: okuyan her yer yeni ürün önerisini karşılar"
   assert.match(mine, /productId: number \| null;/);
   assert.match(mine, /isNew \? <RecipeList/);
   // Şema: tür ve önerilen ürün; bekleyen benzersiz dizini boş productId'yi kapsamaz, kural eylemde
-  const schema = read("src/server/db/schema.ts");
+  const schema = semaKaynagi();
   assert.match(schema, /kind: text\("kind", \{ enum: \["change", "new"\] \}\)\.notNull\(\)\.default\("change"\)/);
   assert.match(schema, /recipe_change_requests_kind_ck/);
 });

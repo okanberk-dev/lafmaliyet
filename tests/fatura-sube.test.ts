@@ -29,6 +29,7 @@ import {
 } from "../src/lib/invoice-branch";
 import { invoiceBranchOf } from "../src/lib/parasut/accounts";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const read = (f: string) => readFileSync(join(root, f), "utf8");
@@ -190,7 +191,7 @@ test("Gelir-gider: şubenin faturası şubenin giderinde, işletme geneli bilgi 
 });
 
 test("tahmini stok: 'Marina'ya gelen faturalar' faturanın kendi şubesi (stock_receipts kalktı, geçiş seçimi taşıdı)", () => {
-  assert.doesNotMatch(read("src/server/db/schema.ts"), /stockReceipts|stock_receipts/);
+  assert.doesNotMatch(semaKaynagi(), /stockReceipts|stock_receipts/);
   const veri = read("drizzle/0088_fatura_sube_veri.sql");
   assert.match(veri, /UPDATE "invoices" AS i\s+SET "branch_id" = r\."branch_id"\s+FROM "stock_receipts" AS r/);
   assert.match(veri, /i\."branch_id" IS NULL\s+AND i\."company_wide" = false/, "şubesi seçilmiş faturaya dokunmaz");

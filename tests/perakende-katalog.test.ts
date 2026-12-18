@@ -349,6 +349,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
   const IZINLI = new Set([
     // Şema ve göç (tablonun tanımı)
     "src/server/db/schema.ts",
+    "src/server/db/schema/perakende.ts",
+    // Kafe satışının perakende ürününe bağı (pos_daily_sales): yalnız yabancı anahtar
+    "src/server/db/schema/asilpos-vergi-vardiya.ts",
     // Veri katmanı (tek yazan ve okuyan)
     "src/server/perakende/katalog.ts",
     // Şube profili kilidi (yalnız "satır var mı")

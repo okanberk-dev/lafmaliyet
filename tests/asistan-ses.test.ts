@@ -31,6 +31,7 @@ import { adaylarOf, donemOf, KIRPILDI, kisiselAlanMi, paraAlaniMi, paraOkunur, s
 import { elevenLabsAraci, elevenLabsAraclari, GIZLI_BASLIK, OTURUM_BASLIGI, OTURUM_DEGISKENI } from "../src/server/asistan-ses/elevenlabs";
 import { aracIstegi, ARAC_SINIRI, gecerliKapsam, sesParasi, subeGorunumu, subeSecimi, YETKISIZ_METNI, type AracDeps, type CalistirGirdisi, type GunlukGirdisi, type SesKullanici } from "../src/server/asistan-ses/kapi";
 import { ASLA_VERILMEYEN, PANELDE_KALAN, SES_ARAC_ADLARI, SES_OKUMA_ARACLARI, SES_YAZMA_ARACLARI, sesAraciIzinli } from "../src/server/asistan-ses/matris";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const ARAC_GIZLI = "arac-gizli-degeri-en-az-otuz-iki-karakter-uzun-1";
 const OTURUM_ANAHTARI = "oturum-imza-anahtari-en-az-otuz-iki-karakter-uzun-2";
@@ -702,7 +703,7 @@ test("işlem geçmişi: eski 'asistan' aynen görünür; sesli ve yazılı 'Asis
   assert.equal(isActivityVia("asistan-yazili"), true);
   const via = readFileSync("src/server/activity-via.ts", "utf8");
   assert.match(via, /viaStore\.run\("asistan", fn\)/, "panel asistanının değeri değişmedi");
-  assert.match(readFileSync("src/server/db/schema.ts", "utf8"), /via: text\("via"\)/, "via metin sütunu: göç gerekmez");
+  assert.match(semaKaynagi(), /via: text\("via"\)/, "via metin sütunu: göç gerekmez");
   const sayfa = readFileSync("src/app/panel/ayarlar/page.tsx", "utf8");
   assert.match(sayfa, /viaAssistant: activityViaView\(l\.via\) !== null/);
 });

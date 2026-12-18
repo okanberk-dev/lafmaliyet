@@ -31,6 +31,7 @@ import {
   type SettingLink,
 } from "../src/lib/branch-settings/rules";
 import type { BranchRow } from "../src/lib/branches";
+import { semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -209,7 +210,7 @@ test("kaynak: yalnız yönetici yazar; yazım ve işlem geçmişi tek işlem; ba
 });
 
 test("şema ve yedek: kendine bağ yok, bağlı satır değersiz; şifreli alan yedeğe girmez", () => {
-  const schema = read("src/server/db/schema.ts");
+  const schema = semaKaynagi();
   assert.match(schema, /check\("branch_settings_not_self_ck"/);
   assert.match(schema, /check\("branch_settings_linked_empty_ck"/);
   assert.match(schema, /sameAs: text\("same_as"\)\.references\(\(\) => branches\.id, \{ onDelete: "restrict" \}\)/);

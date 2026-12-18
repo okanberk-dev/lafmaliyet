@@ -162,6 +162,6 @@ test("kaynak: eylemlerin rolleri; kip sunucuda; personel yükleyicisi ham yük v
   assert.match(board, /deleteModes\[e\.id\]/);
   assertNoLira(board, "zayi formu");
   // Yöneticinin onay kartı maliyeti aynı fonksiyondan (engine wasteCost)
-  assert.match(read("src/lib/calc/engine.ts"), /function wasteCost\(/);
+  assert.match(read("src/lib/calc/engine/model.ts"), /function wasteCost\(/);
   assert.match(read("src/app/panel/zayi/page.tsx"), /model\.wasteCost\(e\)/);
 });

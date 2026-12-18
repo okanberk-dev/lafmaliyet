@@ -14,6 +14,7 @@ import { KASA_BANKA_GUN_SONU, KASA_GIDEN_KUTUSU, KASA_PANELE_GECIS, KASA_SUBE_KI
 import { GAP_TEXT, bankFailedText } from "../src/lib/asilpos/gun-sonu";
 import { rejectionText } from "../src/lib/asilpos/status";
 import { THEME_KEY } from "../src/lib/theme";
+import { SEMA_DOSYALARI } from "./helpers/bolunmus-kaynak";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript") as typeof import("typescript");
@@ -71,7 +72,7 @@ test("panelde görünen metinde 'lafmaliyet' ve 'ladmin' yok (adresler, ortam de
 test("görünen metinde 'ModPOS' yok: kasanın eski adı 'eski kasa' (arama anahtarları, model istemi, günlük ve SQL hariç)", () => {
   // Panelin eski kasa için sürdürdüğü adlar: nav.ts arama anahtarları (görünmez), fotoğraf okuma istemi (modele; ekranda yok),
   // günlük satırları ("[asilpos modpos] …"), yedek SQL'i ve veritabanı yolları
-  const IZINLI_DOSYA = new Set(["src/components/panel/nav.ts", "src/lib/photo-read/prompts.ts", "src/lib/backup/format.ts", "src/server/asilpos/modpos-isaret.ts", "src/server/db/schema.ts", "src/lib/assistant/knowledge-build.ts"]);
+  const IZINLI_DOSYA = new Set(["src/components/panel/nav.ts", "src/lib/photo-read/prompts.ts", "src/lib/backup/format.ts", "src/server/asilpos/modpos-isaret.ts", ...SEMA_DOSYALARI, "src/lib/assistant/knowledge-build.ts"]);
   // knowledge-data.ts docs/*.md'den üretilir; belgelerdeki ModPOS geliştirici ayrıntısıdır (uç yolu, dosya adı, iç ad)
   const ihlal = gorunen
     .filter((p) => !IZINLI_DOSYA.has(p.dosya) && p.dosya !== "src/lib/assistant/knowledge-data.ts" && !/^\s*\[asilpos modpos\]/.test(p.metin) && /modpos/i.test(p.metin))

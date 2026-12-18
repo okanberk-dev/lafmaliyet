@@ -326,6 +326,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
   const IZINLI = new Set([
     // Şemanın tanımı
     "src/server/db/schema.ts",
+    "src/server/db/schema/perakende.ts",
     // Veri katmanı (tek yazan ve okuyan) ve onun sunucu eylemleri
     "src/server/perakende/stok-belgesi.ts",
     "src/server/actions/stok-belgesi.ts",

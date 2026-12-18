@@ -29,6 +29,7 @@ import { photoCheckFromDb, photoCheckToDb } from "../src/lib/asilpos/foto-kayit"
 import { notifyKeys, photoCheckHash, photoCheckHashLegacy, photoRows } from "../src/lib/asilpos/gun-sonu";
 import { settingsFromRows } from "../src/lib/constants";
 import * as schema from "../src/server/db/schema";
+import { SEMA_DOSYALARI, semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const ESKI_AD = new RegExp(TEL_KAYNAK, "i");
@@ -156,7 +157,7 @@ test("kasa kaynağı (L12 aşama 1): yeni değer yazılır, eski değer okunur; 
   const yorum = /^\s*(?:\*|\/\/|\/\*)/;
   const ihlal: string[] = [];
   for (const f of files) {
-    if (!f.startsWith("src/") || !TS.test(f) || f === "src/server/db/schema.ts") continue;
+    if (!f.startsWith("src/") || !TS.test(f) || SEMA_DOSYALARI.includes(f)) continue;
     readFileSync(join(root, f), "utf8")
       .split("\n")
       .forEach((satir, i) => {
@@ -165,7 +166,7 @@ test("kasa kaynağı (L12 aşama 1): yeni değer yazılır, eski değer okunur; 
   }
   assert.deepEqual(ihlal, []);
   // Şemanın kendi CHECK'leri: eski değer aşama 2'ye dek kabul edilir
-  assert.ok(readFileSync(join(root, "src/server/db/schema.ts"), "utf8").includes('["modpos", ESKI_KASA_KAYNAGI, "asilpos", "yok"]'), "CHECK eski değeri de tanır");
+  assert.ok(semaKaynagi().includes('["modpos", ESKI_KASA_KAYNAGI, "asilpos", "yok"]'), "CHECK eski değeri de tanır");
 });
 
 test("gün sonu fotoğrafının karşılaştırması: satırın eski adlı alanı okunur, yazılan eski ad; özetler değişmez", () => {

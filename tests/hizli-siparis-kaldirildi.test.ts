@@ -15,6 +15,7 @@ import { refreshesScreen } from "../src/lib/live-poll";
 import { canOpen, RETIRED_PATHS, retiredRedirect, ROLE_PERMISSIONS, STAFF_PATHS, STAFF_ROLE_HINT } from "../src/lib/roles";
 import { RETIRED_REQUEST_KINDS, STAFF_APPROVAL_KINDS, STAFF_REQUEST_KINDS } from "../src/lib/staff-requests";
 import * as schema from "../src/server/db/schema";
+import { SEMA_DOSYALARI, semaKaynagi } from "./helpers/bolunmus-kaynak";
 
 const root = process.cwd();
 const read = (f: string) => readFileSync(join(root, f), "utf8");
@@ -90,7 +91,7 @@ test("kodda kaldırılan ekranlara bağlantı, eylem ya da modül kalmadı (yön
       /Hızlı sayım|Mal siparişi|Sipariş taslağı/,
     ]) {
       // İstisnalar: şemadaki tablo tanımları (geçmiş için) ve eski isteklerin tür etiketleri ("Mal siparişi taslağı")
-      const kept = (f === "src/server/db/schema.ts" && re.source.includes("quickCounts")) || (f === "src/lib/staff-requests.ts" && re.source.startsWith("Hızlı"));
+      const kept = (SEMA_DOSYALARI.includes(f) && re.source.includes("quickCounts")) || (f === "src/lib/staff-requests.ts" && re.source.startsWith("Hızlı"));
       if (re.test(src) && !kept) bad.push(`${f}: ${re.source}`);
     }
   }
@@ -150,7 +151,7 @@ test("veritabanı: üç tablo şemada geçmiş için kalır, migration yok; json
   assert.equal(schema.quickCounts && typeof schema.quickCounts, "object");
   assert.equal(schema.reorderItems && typeof schema.reorderItems, "object");
   assert.equal(schema.supplierOrders && typeof schema.supplierOrders, "object");
-  const src = read("src/server/db/schema.ts");
+  const src = semaKaynagi();
   assert.match(src, /Hızlı sayım ve mal siparişi 26 Eki 2026'da panelden kaldırıldı/);
   assert.match(src, /Üç tablo geçmiş için duruyor: migration yok, veri silinmez/);
   // Bu partide migration eklenmedi (son migration 0042 idi); sonrakiler de üç tabloya dokunmaz ve hiçbir migration

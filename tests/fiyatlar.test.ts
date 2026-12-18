@@ -57,6 +57,7 @@ import { PRICE_PUSH_REMINDER } from "../src/lib/site-menu/push";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { assertNoCostKeys } from "./helpers/leak-scan";
+import { SEMA_DOSYALARI } from "./helpers/bolunmus-kaynak";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -756,7 +757,7 @@ test("satış fiyatını yazan her yol geçmişe ve kasanın durumuna yazar", ()
   // yazar; ürünün eski pos_stale_* sütunlarını hiçbir dosya okumaz ya da yazmaz
   const staleWriters = walk("src").filter((f) => /\.(insert|update|delete)\(s\.posStale\)|\.(insert|delete|update)\(ps\)/.test(read(f)));
   assert.deepEqual(staleWriters.sort(), ["src/server/prices/pos-marks.ts", "src/server/prices/record.ts"]);
-  for (const f of walk("src").filter((x) => x !== "src/server/db/schema.ts")) assert.doesNotMatch(read(f), /products\.posStale(Price|Since)\b|pos_stale_(price|since)/, f);
+  for (const f of walk("src").filter((x) => !SEMA_DOSYALARI.includes(x))) assert.doesNotMatch(read(f), /products\.posStale(Price|Since)\b|pos_stale_(price|since)/, f);
 });
 
 test("panel → site yazımı: önce site, sonra tek işlemde yazım ve geçmiş; sitenin hatası nedeniyle", () => {
