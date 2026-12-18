@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.9 (18 Aralık 2026)
+
+- Sayfa yüklenirken görünen kart iskeletleri (Genel bakış, Onaylar, Siparişler, yönetim konsolu ve öteki sayfalar) kartlarla aynı köşede. Yazılar, rakamlar ve yerleşim aynı.
+
 ## 0.105.8 (18 Aralık 2026)
 
 - Genel bakış, Bugün, Onaylar, Komisyonlar, Kontrol listeleri, Giderler, Aylık harcamalar, Personel, Vardiya, Tutarlılık, Satışlar, Analiz, Karaoke ve Yardım sayfalarında köşeler kartlarla aynı: kartlar, listeler, bilgi kutuları, açılır bölümler ve özet kutuları. "Daha fazla" düğmeleri, kontrol listesinde madde türü seçimi ve yapıldı işareti, belge yükleme alanı ve küçük ikon düğmeleri tam yuvarlak; Bugün'deki şube satırları köşesiz. Yazılar, rakamlar ve yerleşim aynı.
