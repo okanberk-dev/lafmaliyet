@@ -199,7 +199,7 @@ export function NotificationsSection({
         </summary>
 
         <div className="space-y-4 px-3 pb-4 sm:px-5 sm:pb-5">
-          <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+          <div className="flex items-center justify-between gap-4 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
             <div className="min-w-0">
               <p className="text-sm font-medium text-ink">Hatırlatma e-postaları</p>
               <p className="mt-0.5 text-xs leading-5 break-words text-ink-mute">
@@ -234,7 +234,7 @@ export function NotificationsSection({
 
           <div>
             <p className="mb-1.5 px-1 text-[13px] font-medium text-ink-soft">Bildirim adresleri</p>
-            <div className="rounded-2xl bg-surface p-1.5 ring-1 ring-line">
+            <div className="rounded-card bg-surface p-1.5 ring-1 ring-line">
               {shownRecipients.length === 0 ? (
                 <p className="px-3 py-4 text-sm text-ink-mute">Henüz bildirim adresi yok. Aşağıdan bir e-posta ekleyin; hatırlatmalar bu adreslere gider.</p>
               ) : (
@@ -337,8 +337,8 @@ export function NotificationsSection({
             </form>
           </div>
 
-          <details className="group rounded-2xl bg-surface ring-1 ring-line">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
+          <details className="group rounded-card bg-surface ring-1 ring-line">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-ink">Gönderim ayarları</span>
                 <span className="block text-xs text-ink-mute">
@@ -446,7 +446,7 @@ export function NotificationsSection({
           <div>
             <p className="mb-1.5 px-1 text-[13px] font-medium text-ink-soft">Son gönderimler</p>
             {log.length ? (
-              <ul className="space-y-2 rounded-2xl bg-surface p-3 ring-1 ring-line">
+              <ul className="space-y-2 rounded-card bg-surface p-3 ring-1 ring-line">
                 {dedupeLog(log).map((l) => {
                   // Haftalık özetin gidemeyen kaydı adıyla, iç işaretleri ("Yeniden denenecek:") olmadan
                   const weekly = weeklyLogText(l);
@@ -469,7 +469,7 @@ export function NotificationsSection({
                 })}
               </ul>
             ) : (
-              <p className="rounded-2xl bg-surface px-3 py-3 text-[13px] text-ink-mute ring-1 ring-line">Henüz gönderim yok.</p>
+              <p className="rounded-card bg-surface px-3 py-3 text-[13px] text-ink-mute ring-1 ring-line">Henüz gönderim yok.</p>
             )}
           </div>
         </div>

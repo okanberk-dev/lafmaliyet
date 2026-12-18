@@ -653,7 +653,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
               aria-pressed={view === "history"}
               title="Sohbet geçmişi"
               className={cn(
-                "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11",
+                "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11",
                 view === "history" && "bg-panel text-ink",
               )}
             >
@@ -676,7 +676,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
               type="button"
               onClick={close}
               aria-label="Kapat"
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
             >
               <X className="size-4 max-lg:size-5" aria-hidden="true" />
             </button>
@@ -697,7 +697,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                   onKeyDown={onSekmeKey}
                   data-asistan-sekme={t}
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center rounded-lg px-3 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-4 max-lg:text-[15px] pointer-coarse:h-11",
+                    "inline-flex h-8 cursor-pointer items-center rounded-full px-3 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-4 max-lg:text-[15px] pointer-coarse:h-11",
                     sekme === t ? "bg-panel text-ink" : "text-ink-mute hover:text-ink",
                   )}
                 >
@@ -757,7 +757,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                 {messages.map((m, i) =>
                   m.role === "user" ? (
                     // Soru: hafif zeminli düz blok (balon yok); yanıt altında düz metin
-                    <p key={i} data-turn="user" className="rounded-xl bg-panel px-3.5 py-2.5 text-[14px] leading-6 break-words whitespace-pre-wrap text-ink max-lg:text-[16px] max-lg:leading-7 dark:text-ink-soft">
+                    <p key={i} data-turn="user" className="rounded-card bg-panel px-3.5 py-2.5 text-[14px] leading-6 break-words whitespace-pre-wrap text-ink max-lg:text-[16px] max-lg:leading-7 dark:text-ink-soft">
                       {m.photoId ? (
                         // Fiş fotoğrafı: panelin yetkili yolundan; süresi dolmuşsa (2 gün, bağlanmadıysa) gizlenir
                         // eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz
@@ -798,7 +798,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                         <button
                           type="button"
                           onClick={() => void copy(i, m.text)}
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
+                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
                         >
                           {copied === i ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
                           {copied === i ? "Kopyalandı" : "Kopyala"}
@@ -809,7 +809,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                           type="button"
                           onClick={retry}
                           title="Son soruyu yeniden sorar (bir soru sayılır)"
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
+                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[12px] font-medium hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-2.5 max-lg:text-[13px] pointer-coarse:h-11"
                         >
                           <RefreshCw className="size-3.5" aria-hidden="true" /> Yeniden sor
                         </button>
@@ -860,7 +860,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
             {/* Fiş fotoğrafı: yüklenirken aşama, eklenince küçük resim ve okunan (her soruyla gider; Kaldır çıkarır) */}
             {photo.phase.kind !== "idle" ? <PhotoStatus phase={photo.phase} className="mb-1.5 px-1" /> : null}
             {receipt ? (
-              <div className="mb-1.5 flex items-center gap-2.5 rounded-xl bg-panel px-2.5 py-2" data-receipt-chip>
+              <div className="mb-1.5 flex items-center gap-2.5 rounded-card bg-panel px-2.5 py-2" data-receipt-chip>
                 {/* eslint-disable-next-line @next/next/no-img-element -- yetkili yol; görsel iyileştirici giriş çerezini taşımaz */}
                 <img src={photoUrl(receipt.id)} alt="" className="size-10 shrink-0 rounded-lg object-cover ring-1 ring-line" />
                 <div className="min-w-0 flex-1 text-[13px] leading-5 max-lg:text-[14px]">
@@ -873,7 +873,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                   aria-label="Fiş fotoğrafını kaldır"
                   title="Kaldır (fotoğraf kayda bağlanmaz)"
                   disabled={busy}
-                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-mute hover:bg-panel-deep hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-40 max-lg:size-11 pointer-coarse:size-11"
+                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel-deep hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-40 max-lg:size-11 pointer-coarse:size-11"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
@@ -916,7 +916,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                 title="Fiş fotoğrafı ekle: okunur, asistan harcama ya da kasadan çıkan kartı hazırlar"
                 disabled={blocked || busy || photo.busy}
                 data-receipt-button
-                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
               >
                 {photo.busy ? <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Camera className="size-5" aria-hidden="true" />}
               </button>
@@ -935,7 +935,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                 disabled={blocked}
                 placeholder={blocked ? "" : receipt ? "Ne yapılsın? (boş bırakırsanız kartı hazırlanır)" : "Sorunuzu yazın…"}
                 aria-invalid={tooLong || undefined}
-                className="field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-xl bg-panel px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:ring-2 focus:ring-ink/25 focus:outline-none disabled:opacity-60 max-lg:in-data-[keyboard=open]:max-h-28 lg:text-[14px]"
+                className="field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-card bg-panel px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:ring-2 focus:ring-ink/25 focus:outline-none disabled:opacity-60 max-lg:in-data-[keyboard=open]:max-h-28 lg:text-[14px]"
               />
               {/* Sesle soru: yalnız telefonda ve tarayıcı destekliyorsa (yoksa düğme hiç çizilmez); metin kutuya yazılır */}
               {sheet ? <VoiceButton value={input} onChange={setInput} onNote={setVoiceNote} disabled={blocked || busy} /> : null}
@@ -945,7 +945,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                   onClick={stop}
                   aria-label="Durdur"
                   title="Durdur"
-                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:ring-0"
+                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:ring-0"
                 >
                   <Square className="size-4 fill-current" aria-hidden="true" />
                 </button>
@@ -955,7 +955,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
                   aria-label="Gönder"
                   title="Gönder (Enter)"
                   disabled={blocked || (!input.trim() && !receipt) || tooLong || photo.busy}
-                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
                 >
                   <ArrowUp className="size-5" aria-hidden="true" />
                 </button>

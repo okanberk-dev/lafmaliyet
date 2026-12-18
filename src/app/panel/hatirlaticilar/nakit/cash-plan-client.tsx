@@ -236,7 +236,7 @@ export function CashPlanClient({
                     description="Plan hatırlatıcıdaki tutarı öder. Giderler'de zam girildiyse hatırlatıcının tutarını güncelleyin ya da boşaltın (boşken plan Giderler'deki tutarı izler); gider bittiyse hatırlatıcıyı kapatın."
                   />
                   <CardContent className="space-y-3">
-                    <ul className="divide-y divide-line rounded-2xl bg-surface px-3 text-sm">
+                    <ul className="divide-y divide-line rounded-card bg-surface px-3 text-sm">
                       {plan.reminderDrift.map((d) => (
                         <li key={d.reminderId} className="py-2.5">
                           <span className="block min-w-0 break-words text-ink">{d.title}</span>
@@ -258,7 +258,7 @@ export function CashPlanClient({
                 <Card>
                   <CardHeader icon={<CalendarClock />} title="Tutarı girilmemiş ödemeler" description="Tutarı bilinmediği için plana girmedi." />
                   <CardContent className="space-y-3">
-                    <ul className="divide-y divide-line rounded-2xl bg-surface px-3 text-sm">
+                    <ul className="divide-y divide-line rounded-card bg-surface px-3 text-sm">
                       {plan.unknownAmounts.map((u) => (
                         <li key={u.key} className="flex items-baseline justify-between gap-3 py-2.5">
                           <span className="min-w-0 break-words text-ink">{u.title}</span>
@@ -356,8 +356,8 @@ function WeekRow({
   const estimated = w.lines.filter((l) => l.direction === "out" && l.estimated);
   const incoming = w.lines.filter((l) => l.direction === "in");
   return (
-    <li className="rounded-2xl bg-surface ring-1 ring-line">
-      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle} className="flex min-h-11 w-full cursor-pointer flex-col gap-2 rounded-2xl p-3 text-left focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:p-4">
+    <li className="rounded-card bg-surface ring-1 ring-line">
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle} className="flex min-h-11 w-full cursor-pointer flex-col gap-2 rounded-card p-3 text-left focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:p-4">
         <span className="flex items-center gap-3">
           <span className="min-w-0 flex-1 text-[15px] leading-5 font-semibold text-ink">
             {weekTitle(w.index)} <span className="font-normal text-ink-mute">· {rangeText(w.from, w.to)}</span>
@@ -392,7 +392,7 @@ function WeekRow({
           {incoming.length ? <LineGroup title="Gelecek" lines={incoming} today={today} /> : null}
           {!w.lines.length ? <p className="text-sm text-ink-mute">Bu hafta ödeme ya da gelir yok.</p> : null}
           {shared && shared.amount >= 0.5 ? (
-            <div className="rounded-xl bg-panel/60 px-3 py-2.5">
+            <div className="rounded-card bg-panel/60 px-3 py-2.5">
               <p className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="font-medium text-ink">İşletme geneli</span>
                 <span className="font-semibold text-ink-soft tabular">−{tl(shared.amount)}</span>

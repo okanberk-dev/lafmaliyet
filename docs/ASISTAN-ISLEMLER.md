@@ -215,7 +215,12 @@ Sahibin isteği (Dalga 3): "telefonda çekince kart hazırlanır".
   tutarı okunandan farklıysa iki tutar ("Fişte okunan toplam 245,50 ₺, kartta 254,50 ₺"), toplam okunamadıysa, kaydın
   günü fişin tarihi değilse, okumanın kendi uyarıları (kartla ödenmiş, tekrar eklenmiş olabilir, KDV), fatura ise
   "Paraşüt'e de gelecekse ikinci kez yazılmasın". Kasadan çıkanda "belgesiz" denmişse belge okunan türden (fiş); teslime
-  fiş eklenmez. Fişin **tarihi, numarası ve KDV'si** plana sunucunun okumasından yazılır, model vermez; tutar, yer ve
+  fiş eklenmez. Kasadan çıkan Aylık harcamalar'a da yazılıyorsa giderin günü yazımın kuralıyladır (fiş kasanın gününden
+  en çok 3 gün önceyse fişin günü, `expenseDateFor`): o gün kasanın gününden ayrıysa kartta "Giderin günü" satırı çıkar,
+  uyarı iki günü ayrı söyler ("kasa satırı 02.01.2027 gününe, Aylık harcamalar'daki gider 31.12.2026 gününe yazılır"),
+  para etkisi giderin ayıyla yazılır ("Aralık 2026 gideri") ve gider geçmiş aya düşüyorsa "Gider geçmiş aya (Aralık 2026)
+  yazılır: o ayın kârı değişir." eklenir (0.105.4'ten önce kart kasanın ayını yazıyordu). Fotoğrafsız kartta ve fiş
+  3 günden eskiyse gider kasanın günündedir. Fişin **tarihi, numarası ve KDV'si** plana sunucunun okumasından yazılır, model vermez; tutar, yer ve
   kategori modelin girdisidir (kullanıcı kartta görür).
 - **Onay:** `stale` fotoğrafı bir kez daha denetler ("Fiş fotoğrafı: Bu fiş zaten bir kayda bağlı…"). Uygulayıcı
   `saveCashOut`'a `photoId`, `receiptDate`, `receiptNo`, `vat` verir (kasa formunun fişli satırıyla aynı yol: eylem

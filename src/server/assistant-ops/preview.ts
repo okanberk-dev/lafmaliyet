@@ -22,6 +22,7 @@ import type { OpMoney } from "@/lib/assistant/op-contract";
 import type { OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
+import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { entryDayIssue, entryUnits } from "@/lib/stok-defteri/mal-girisi";
@@ -883,13 +884,18 @@ const receiptArgs = z
   .optional();
 type ReceiptArgs = NonNullable<z.output<typeof receiptArgs>>;
 
-/** Modelin verdiği fiş kimliği: denetlenir, okunur; kartın satırı, uyarıları ve plana giden fiş alanları */
-async function receiptPart(photoId: number | undefined, ctx: PreviewCtx, card: { amount: number; day: string | null }) {
+/**
+ * Modelin verdiği fiş kimliği: denetlenir, okunur; kartın satırı, uyarıları ve plana giden fiş alanları. `toExpenses`:
+ * kasadan çıkan Aylık harcamalar'a da yazılıyor; giderin günü yazımın kuralıyla (`expenseDateFor`) hesaplanır, uyarıya
+ * girer ve döner (kartın satırı ve para etkisi aynı değeri kullanır). Yazılmıyorsa `expenseDay` null
+ */
+async function receiptPart(photoId: number | undefined, ctx: PreviewCtx, card: { amount: number; day: string | null; toExpenses?: boolean }) {
   if (!photoId) return null;
   const r = await chatReceipt(ctx.userId, photoId, ctx.now);
   const args: ReceiptArgs = { photoId, ownerId: ctx.userId, receiptDate: r.facts.receiptDate, receiptNo: r.facts.receiptNo, vat: r.facts.vat };
   const line: OpCardLine = { label: "Fiş fotoğrafı", to: r.facts.receiptDate ? `Ekli (fişin tarihi ${dateTR(r.facts.receiptDate)})` : "Ekli" };
-  return { args, line, docType: r.facts.docType, warnings: receiptCardWarnings(r.facts, card) };
+  const expenseDay = card.toExpenses && card.day ? expenseDateFor(card.day, r.facts.receiptDate) : null;
+  return { args, line, docType: r.facts.docType, expenseDay, warnings: receiptCardWarnings(r.facts, { amount: card.amount, day: card.day, expenseDay }) };
 }
 
 const cashOutArgs = z.object({
@@ -938,7 +944,11 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     const teslim = input.tur === "teslim";
     if (teslim && input.harcamalaraYaz) throw new ToolInputError("Teslim (birine verilen para) Aylık harcamalar'a yazılmaz; harcamalaraYaz false olmalı.");
     if (teslim && input.fisFotografi) throw new ToolInputError("Fiş fotoğrafı yalnız alışverişe (tür harcama) eklenir; teslimde fiş olmaz.");
-    const receipt = await receiptPart(input.fisFotografi, ctx, { amount: input.tutar, day: date });
+    const receipt = await receiptPart(input.fisFotografi, ctx, { amount: input.tutar, day: date, toExpenses: input.harcamalaraYaz });
+    // Aylık harcamalar'daki giderin günü yazımınkiyle aynı kural (cash-outs/write.ts): fiş kasanın gününden en çok 3 gün
+    // önceyse fişin günü. Kartın gider satırı o günün ayını söyler (2 Ocak'ta 31 Aralık fişi Aralık'ın gideridir)
+    const expenseDay = receipt?.expenseDay ?? date;
+    const pastMonth = input.harcamalaraYaz && monthOf(expenseDay) < monthOf(date) ? [`Gider geçmiş aya (${monthLabel(monthOf(expenseDay))}) yazılır: o ayın kârı değişir.`] : [];
     // Fotoğraflı satırın belgesi okunandan (belgesiz denmişse fiş): kasa formu da fişli satırı "Belgesiz" yazmaz
     const docType = receipt ? (input.belge === "yok" ? (receipt.docType ?? "fis") : input.belge) : input.belge;
     if (input.harcamalaraYaz && !input.kategori) {
@@ -969,6 +979,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     if (receipt) lines.push(receipt.line);
     if (cat) lines.push({ label: "Kategori", to: cleanName(cat.name) });
     lines.push({ label: "Aylık harcamalar'a", to: yesNo(input.harcamalaraYaz) });
+    if (input.harcamalaraYaz && expenseDay !== date) lines.push({ label: "Giderin günü", to: `${dayText(expenseDay)} (fişin günü)` });
     return {
       card: {
         title: `${b.name} kasasından ${para.tl(input.tutar, 2)} çıkış eklenecek`,
@@ -979,11 +990,11 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
         effects: input.harcamalaraYaz ? ["kasa", "gelirGider"] : ["kasa"],
         money: [
           { label: `${b.name} kasasındaki nakit`, delta: -input.tutar, month: monthOf(date), ...paraBirimiAlani(para) },
-          ...(input.harcamalaraYaz ? [{ label: `${monthLabel(monthOf(date))} gideri`, delta: input.tutar, month: monthOf(date), ...paraBirimiAlani(para) }] : []),
+          ...(input.harcamalaraYaz ? [{ label: `${monthLabel(monthOf(expenseDay))} gideri`, delta: input.tutar, month: monthOf(expenseDay), ...paraBirimiAlani(para) }] : []),
         ],
         undo: "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
         undoable: false,
-        warnings: [...(receipt?.warnings ?? []), ...warnings],
+        warnings: [...(receipt?.warnings ?? []), ...pastMonth, ...warnings],
         ...(receipt ? { photoId: receipt.args.photoId } : {}),
       },
       args: {
