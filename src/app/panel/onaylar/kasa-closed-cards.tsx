@@ -57,7 +57,7 @@ export function ClosedDayItem({ card, site }: { card: ClosedDayCard; site?: Reac
         </p>
         {card.reason ? <p className="text-sm break-words text-ink-soft">Neden: {card.reason}</p> : null}
       </div>
-      <section aria-label="Kanıt" className="space-y-1.5 rounded-xl bg-panel px-3 py-2.5 text-[13px] leading-5">
+      <section aria-label="Kanıt" className="space-y-1.5 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
         <p className="font-medium text-ink">O gün panelde</p>
         {lines.red.length || lines.warn.length || lines.info.length ? (
           <ul className="space-y-1">

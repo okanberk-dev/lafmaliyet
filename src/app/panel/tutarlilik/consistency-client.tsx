@@ -684,7 +684,7 @@ function ConsistencyTableBody({
             */}
             <ul className={cn("grid gap-2 px-3 pb-3 md:grid-cols-2", cardsOnly)}>
               {paged.slice.map((r) => (
-                <li key={r.ingredientId} className="rounded-2xl bg-surface px-3 pt-2.5 pb-3 ring-1 ring-line sm:p-3.5">
+                <li key={r.ingredientId} className="rounded-card bg-surface px-3 pt-2.5 pb-3 ring-1 ring-line sm:p-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm leading-5 font-semibold break-words text-ink">{r.name}</p>
@@ -938,7 +938,7 @@ function ConsistencyTableBody({
               </Table>
             </TableWrap>
             {/* Kart görünümünde toplam (tablonun alt satırının karşılığı) */}
-            <div className={cn("mx-3 mb-3 space-y-1.5 rounded-2xl bg-panel-deep/40 px-3.5 py-3 text-sm font-semibold", cardsOnly)}>
+            <div className={cn("mx-3 mb-3 space-y-1.5 rounded-card bg-panel-deep/40 px-3.5 py-3 text-sm font-semibold", cardsOnly)}>
               <p className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0">{filtered ? `Gösterilen ${num(visible.length)} malzemenin farkı` : "Toplam fark"}</span>
                 <span className="tabular">{tl(filtered ? visibleDiff : totalDiff)}</span>
@@ -1410,7 +1410,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
                 {sec} <span className="font-normal text-ink-mute tabular">· {num(secList.length)}</span>
               </p>
               {/* Telefonda çerçevesiz (kartın içinde ikinci kutu metni ~185 px'e daraltırdı); satırların üzerine gelme boşluğu kalır */}
-              <ul className="flex flex-col rounded-2xl bg-surface p-1.5 ring-1 ring-line max-sm:-mx-1.5 max-sm:bg-transparent max-sm:ring-0">
+              <ul className="flex flex-col rounded-card bg-surface p-1.5 ring-1 ring-line max-sm:-mx-1.5 max-sm:bg-transparent max-sm:ring-0">
                 <AnimatePresence initial={false} mode="popLayout">
                   {secList.map((i) => (
                     <motion.li
@@ -1425,7 +1425,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
                       <button
                         type="button"
                         onClick={() => toggle(i, !i.resolved)}
-                        className="group/toggle flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg pointer-coarse:size-11"
+                        className="group/toggle flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full pointer-coarse:size-11"
                         aria-label={`${i.title}: ${i.resolved ? "yeniden aç" : "çözüldü olarak işaretle"}`}
                         title={i.resolved ? "Yeniden aç" : "Çözüldü olarak işaretle"}
                       >

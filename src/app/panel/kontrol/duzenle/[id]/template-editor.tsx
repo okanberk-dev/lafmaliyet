@@ -165,7 +165,7 @@ export function TemplateEditor({ template: t, branches }: { template: TemplateDT
             groups.map((g) => (
               <section key={g.section ?? "-"} aria-label={g.section ?? "Bölümsüz maddeler"}>
                 {g.section ? <h3 className="mb-1.5 text-[12px] font-semibold tracking-wide text-ink-mute uppercase">{g.section}</h3> : null}
-                <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+                <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {g.items.map((i, k) => (
                     // Telefonda ad kendi satırında (dört düğmenin yanında bir iki kelimeye sıkışmasın), düğmeler altında
                     <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3">
@@ -197,7 +197,7 @@ export function TemplateEditor({ template: t, branches }: { template: TemplateDT
             <EmptyState title="Bu listede madde yok" description="Madde ekle ile tamam işareti, fotoğraf, sıcaklık ya da kısa not ekleyin." />
           )}
           {t.archived.length ? (
-            <details className="group rounded-2xl bg-surface ring-1 ring-line">
+            <details className="group rounded-card bg-surface ring-1 ring-line">
               <summary className="flex min-h-11 cursor-pointer list-none items-center px-3.5 text-[13px] font-semibold text-ink-soft [&::-webkit-details-marker]:hidden">
                 Kaldırılan maddeler ({num(t.archived.length)})
               </summary>
@@ -345,7 +345,7 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
                 aria-checked={type === k}
                 onClick={() => pickType(k)}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3 text-left text-[13px] font-medium ring-1 ring-inset transition-colors",
+                  "flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 text-left text-[13px] font-medium ring-1 ring-inset transition-colors",
                   "focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
                   type === k ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:text-ink",
                 )}

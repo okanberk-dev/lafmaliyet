@@ -18,7 +18,7 @@ export function PendingCard({ rows }: { rows: ChannelMonth[] }) {
   return (
     <Card>
       <CardHeader icon={<HandCoins />} title="Bekleyen hakedişler" description="Gelmesi gereken para. Geldiyse işaretleyin." />
-      <ul className="mx-5 mb-5 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+      <ul className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface ring-1 ring-line">
         {rows.map((r) => {
           const badge = pendingBadge(r);
           const eksik = r.payout.status === "eksik";

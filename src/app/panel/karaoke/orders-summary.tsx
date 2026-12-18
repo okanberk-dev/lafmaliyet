@@ -28,7 +28,7 @@ export function OrdersSummary({ role, serverNow }: { role: Role; serverNow: numb
   ].filter(Boolean);
   const text = parts.join(" · ");
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+    <div className="flex flex-wrap items-center gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
       <ShoppingBag size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />
       <p className="min-w-0 flex-1 basis-48 text-sm font-medium text-ink first-letter:uppercase">{text}</p>
       <Link href="/panel/siparisler" className={buttonClass("secondary", "sm")}>

@@ -76,7 +76,7 @@ export function ChannelCard({ channel, month, report }: { channel: ChannelKey; m
       />
       <div className="space-y-3 px-5 pb-5">
         {row ? (
-          <div className="grid gap-x-6 gap-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line sm:grid-cols-2">
+          <div className="grid gap-x-6 gap-y-3 rounded-card bg-surface p-4 ring-1 ring-line sm:grid-cols-2">
             <div className="min-w-0">
               <p className="text-[13px] text-ink-mute">{three ? "Gerçek oran (3 ay)" : "Gerçek oran"}</p>
               <p className={cn("text-2xl font-semibold tracking-tight tabular", meal && overMealLimit(headline) ? "text-bad" : "text-ink")}>{headline !== null ? pct(headline) : "–"}</p>
@@ -109,7 +109,7 @@ export function ChannelCard({ channel, month, report }: { channel: ChannelKey; m
             </dl>
           </div>
         ) : (
-          <p className="rounded-2xl bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">{monthLabel(month)} için bu kanalın faturası ya da işareti yok.</p>
+          <p className="rounded-card bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">{monthLabel(month)} için bu kanalın faturası ya da işareti yok.</p>
         )}
 
         <ol className="grid grid-cols-6 gap-1 text-center text-xs" aria-label="Son altı ayın oranı">
@@ -125,7 +125,7 @@ export function ChannelCard({ channel, month, report }: { channel: ChannelKey; m
 
         {row?.invoices.length ? <InvoiceDetails row={row} /> : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
           <div className="min-w-0 flex-[1_1_14rem] text-[13px] leading-5">
             <p className={cn("font-medium", TEXT_TONE[payout.tone])}>{payout.text}</p>
             {payout.sub ? <p className="text-ink-mute">{payout.sub}</p> : null}
@@ -156,8 +156,8 @@ export function ChannelCard({ channel, month, report }: { channel: ChannelKey; m
 /** Faturalar ve kalemleri (kapalı başlar): tarih, numara, KDV hariç tutar; kalemin adı, açıklaması, sınıfı ve tutarı */
 function InvoiceDetails({ row }: { row: ChannelMonth }) {
   return (
-    <details className="group/inv rounded-2xl bg-surface ring-1 ring-line">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
+    <details className="group/inv rounded-card bg-surface ring-1 ring-line">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-2.5 text-sm font-medium text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
         Faturalar ({row.invoices.length}) ve kalemler
         <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-quiet transition-transform group-open/inv:rotate-180" />
       </summary>

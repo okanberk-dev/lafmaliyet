@@ -14,7 +14,7 @@ export function BranchShareCard({ name, month, rows, note }: { name: string; mon
     <Card>
       <CardHeader icon={<Store />} title={`${name} payı`} description={`${monthLabel(month)} · şubenin satışı × işletmenin oranı`} />
       {rows.length ? (
-        <ul className="mx-5 mb-5 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+        <ul className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface ring-1 ring-line">
           {rows.map((r) => (
             <li key={r.channel} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
               <span className="min-w-0 font-medium text-ink">{r.label}</span>

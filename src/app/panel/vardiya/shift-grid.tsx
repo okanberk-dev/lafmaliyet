@@ -512,7 +512,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
         {mine && mine.texts.some((t) => t.trim()) ? (
           <Card>
             <CardHeader icon={<CalendarRange />} title="Benim haftam" description={`${weekLabel(monday)} · ${hoursLabel(minutesOf(mine.texts))}`} actions={pdfButton} />
-            <ul className="mx-5 mb-5 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+            <ul className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface ring-1 ring-line">
               {/* Yalnız yazılmış günler (boş gün listede yok) */}
               {days.map((d, i) =>
                 mine.texts[i].trim() ? (
@@ -547,7 +547,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
               </p>
               {/* Yalnız o günü yazılmış kişiler (boş olan listede yok) */}
               {dayStaff.length ? (
-                <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+                <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {dayStaff.map((r) => (
                     <li key={r.ref} className="flex items-start justify-between gap-3 px-4 py-2.5">
                       <span className="min-w-0 text-sm leading-5 font-medium break-words text-ink">
@@ -563,7 +563,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">Bu gün için vardiya yazılmadı.</p>
+                <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">Bu gün için vardiya yazılmadı.</p>
               )}
               <p className="mt-2 text-[13px] text-ink-mute tabular">Haftanın toplamı {hoursLabel(totalMinutes)}</p>
             </div>
@@ -793,7 +793,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
               {days[day] === today ? " · bugün" : ""} · {headcount[day] ? `${headcount[day]} kişi çalışıyor` : "çalışan yazılmadı"}
             </p>
             {dayList.listed.length ? (
-              <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+              <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                 {dayList.listed.map((r) => {
                   const minutes = minutesOf(r.texts);
                   return (
@@ -824,7 +824,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
                 })}
               </ul>
             ) : (
-              <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">
+              <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute ring-1 ring-line">
                 {rows.length ? `${DAY_NAMES[day]} için kimse yazılmadı. Aşağıdan kişiye dokunun ya da yazarak doldurun.` : "Bu şubede personel hesabı yok. Aşağıdan kişi ekleyin."}
               </p>
             )}

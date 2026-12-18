@@ -961,7 +961,7 @@ export function FixedExpensesClient({
             {ended.length ? (
               <div>
                 <p className="mb-2 text-[13px] font-medium text-ink-soft">Biten kalemler</p>
-                <ul className="divide-y divide-line rounded-xl bg-surface ring-1 ring-line">
+                <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {ended.map((r) => (
                     <li
                       key={r.id}
@@ -992,7 +992,7 @@ export function FixedExpensesClient({
             {changes.length ? (
               <div>
                 <p className="mb-2 text-[13px] font-medium text-ink-soft">Tutar değişiklikleri</p>
-                <ul className="divide-y divide-line rounded-xl bg-surface ring-1 ring-line">
+                <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {changes.map(({ r, h, prev }) => (
                     <li key={h.versionId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3.5 py-2.5 text-[13px]">
                       <span className="min-w-0">

@@ -324,7 +324,7 @@ function ReminderRow({
         {menu ? (
           <div
             role="menu"
-            className="absolute top-[calc(100%+0.25rem)] right-0 z-20 w-48 overflow-hidden rounded-2xl bg-surface p-1 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line"
+            className="absolute top-[calc(100%+0.25rem)] right-0 z-20 w-48 overflow-hidden rounded-card bg-surface p-1 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line"
           >
             {[
               ...(isTime(r.dueTime) ? [{ label: "1 saat ertele", icon: Clock, run: () => onPostpone("hour") }] : []),

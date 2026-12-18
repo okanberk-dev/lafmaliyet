@@ -288,7 +288,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
 
         <Card>
           <CardHeader icon={<Settings2 />} title="Veri ve ayarlar" />
-          <dl className="mx-5 mb-5 divide-y divide-line rounded-2xl bg-surface px-4 text-sm ring-1 ring-line">
+          <dl className="mx-5 mb-5 divide-y divide-line rounded-card bg-surface px-4 text-sm ring-1 ring-line">
             <DataRow label="Oda saatleri">
               <span className="inline-flex flex-wrap items-center gap-2">
                 Her gün {hoursText(hours)}

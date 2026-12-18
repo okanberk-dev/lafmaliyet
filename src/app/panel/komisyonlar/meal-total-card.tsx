@@ -42,7 +42,7 @@ export function MealTotalCard({ group, rows, className }: { group: GroupMonth; r
     <Card id="yemek-kartlari" className={cn(ANCHOR, className)}>
       <CardHeader icon={<Wallet />} title="Yemek kartları (toplam)" description={`${monthLabel(group.month)} · Z raporundaki yemek kartı ve bütün yemek kartı faturaları`} />
       <div className="space-y-3 px-5 pb-5">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card bg-line ring-1 ring-line lg:grid-cols-4">
           {cells.map((c) => (
             <div key={c.label} className="min-w-0 bg-surface px-4 py-3">
               <dt className="text-[13px] text-ink-mute">{c.label}</dt>

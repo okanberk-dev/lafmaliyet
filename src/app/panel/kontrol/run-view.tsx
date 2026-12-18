@@ -142,7 +142,7 @@ export function RunView(p: RunViewProps) {
           ? groupBySection(p.items).map((g) => (
               <section key={g.section ?? "-"} aria-label={g.section ?? "Maddeler"}>
                 {g.section ? <h3 className="mb-1.5 text-[12px] font-semibold tracking-wide text-ink-mute uppercase">{g.section}</h3> : null}
-                <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+                <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                   {g.items.map((item) => {
                     const a = byItem.get(item.id) ?? null;
                     return (

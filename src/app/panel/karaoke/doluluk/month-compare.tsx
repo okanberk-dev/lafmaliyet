@@ -119,7 +119,7 @@ export function MonthCompare({ rows, coverage }: { rows: MonthRow[]; coverage: C
       {/* Telefon, tablet ve dar masaüstü: ay başına açılır satır */}
       <div className="space-y-2 px-5 pb-5 xl:hidden">
         {view.map(({ r, c }, i) => (
-          <details key={r.month} open={i === 0 || undefined} className="group rounded-2xl bg-surface ring-1 ring-line">
+          <details key={r.month} open={i === 0 || undefined} className="group rounded-card bg-surface ring-1 ring-line">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 select-none">
               <span className="min-w-0 flex-1">
                 <span className="text-sm font-medium text-ink">

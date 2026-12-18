@@ -83,7 +83,7 @@ export function DashboardPayments({ items, note, noteHref, className }: { items:
             const paid = <PaidButton compact onClick={() => pay(i)} disabled={busy(itemKey(i))} label={`${i.title}: Ödedim`} />;
             return (
               // Telefonda başlık tüm genişliği kullanır; tutar ve "Ödendi" alt satırda (başparmak hizasında)
-              <li key={itemKey(i)} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-2xl bg-surface p-3 ring-1 ring-line sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+              <li key={itemKey(i)} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-card bg-surface p-3 ring-1 ring-line sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                 <DateTile date={i.dueDate} daysLeft={i.daysLeft} />
                 <Link href="/panel/hatirlaticilar" className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
                   <span className="block text-[15px] leading-5 font-semibold tracking-[-0.01em] text-pretty break-words text-ink">{i.title}</span>

@@ -437,13 +437,13 @@ export function MenuEngineering({
                     animate={{ opacity: 1, y: 0, transition: revealTransition(reduce, index) }}
                     whileTap={reduce ? undefined : { scale: 0.98 }}
                     transition={SPRING_PRESS}
-                    className="relative flex min-w-0 cursor-pointer flex-col items-start gap-3 rounded-2xl bg-surface p-3.5 text-left ring-1 ring-line ring-inset transition-shadow hover:ring-line-strong"
+                    className="relative flex min-w-0 cursor-pointer flex-col items-start gap-3 rounded-card bg-surface p-3.5 text-left ring-1 ring-line ring-inset transition-shadow hover:ring-line-strong"
                   >
                     {active ? (
                       <motion.span
                         layoutId={`${tilesId}-ring`}
                         transition={reduce ? { duration: 0 } : SPRING_SWAP}
-                        className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-ink ring-inset"
+                        className="pointer-events-none absolute inset-0 rounded-card ring-2 ring-ink ring-inset"
                         aria-hidden="true"
                       />
                     ) : null}
@@ -981,7 +981,7 @@ export function ScenarioSimulator({
         </CardContent>
         {/* Telefonda ve tablette sonuçlar kaydırıcıların altında kalır: kart boyunca altta yapışık özet */}
         <div className="sticky bottom-[calc(var(--mobile-nav-h,0px)+0.75rem)] z-10 mx-3 mb-3 xl:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-surface px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-card bg-surface px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-line-strong">
             <span className="text-[13px] text-ink-mute">{profitTitle(true)}</span>
             <span className="flex items-baseline gap-2">
               <Signed value={s.profit} className={cn("text-base font-semibold whitespace-nowrap", s.profit >= 0 && "text-good")}>

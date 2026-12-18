@@ -158,7 +158,7 @@ function TaskLink({ task: t, next, compact = false }: { task: DayTask; next: boo
     <Link
       href={t.href}
       className={cn(
-        "group flex h-full items-start gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
+        "group flex h-full items-start gap-3 rounded-card bg-surface p-3.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
         compact && "max-sm:min-h-12 max-sm:items-center max-sm:gap-2.5 max-sm:py-2.5",
         next && "ring-2 ring-ink hover:ring-ink",
       )}

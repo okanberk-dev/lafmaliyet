@@ -116,7 +116,7 @@ function LateWasteItem({ card }: { card: LateWasteCard }) {
       ) : card.menuValue !== null ? (
         <p className="text-sm text-ink tabular">Menü değeri {money(card.menuValue)}</p>
       ) : null}
-      <section aria-label="O gün" className="space-y-1 rounded-xl bg-panel px-3 py-2.5 text-[13px] leading-5">
+      <section aria-label="O gün" className="space-y-1 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
         {card.sameDay.length ? (
           <p className="font-medium text-warn">
             O gün aynı kalemden {card.sameDay.length} kayıt var: {card.sameDay.join(", ")}

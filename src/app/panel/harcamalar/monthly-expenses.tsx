@@ -523,7 +523,7 @@ export function MonthlyExpenses({
                   const rows = entries.filter((e) => e.categoryId === c.id);
                   const invs = invoices.filter((i) => i.categoryId === c.id);
                   return (
-                    <section key={c.id} className="rounded-2xl bg-surface px-3 py-2.5" aria-label={c.name}>
+                    <section key={c.id} className="rounded-card bg-surface px-3 py-2.5" aria-label={c.name}>
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                         <h3 className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
                           {c.name}
@@ -625,7 +625,7 @@ export function MonthlyExpenses({
             description="Sabit giderlerdeki bu kalemler her ay aynı tutarla sayılıyor. Tutarı aydan aya değişiyorsa aylık girişe çevirin: sabit kalem geçen ay biter (geçmiş aylar aynı kalır), bundan sonra tutarı bu sayfada girersiniz."
           />
           <CardContent>
-            <ul className="divide-y divide-ink/[0.06] rounded-2xl bg-surface px-3">
+            <ul className="divide-y divide-ink/[0.06] rounded-card bg-surface px-3">
               {shownFixed.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                   <span className="min-w-0">
@@ -666,7 +666,7 @@ export function MonthlyExpenses({
           }
         />
         <CardContent>
-          <ul className="divide-y divide-ink/[0.06] rounded-2xl bg-surface px-3">
+          <ul className="divide-y divide-ink/[0.06] rounded-card bg-surface px-3">
             {categories.map((c) => (
               <li key={c.id} className={cn("flex flex-wrap items-center justify-between gap-2 py-2.5", !c.active && "opacity-60")}>
                 <span className="min-w-0">

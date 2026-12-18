@@ -42,7 +42,7 @@ function BranchLine({ row, day, para }: { row: BranchDayRow; day: string; para: 
   if (row.revenue === null) {
     return (
       <li>
-        <Link href={href} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 hover:bg-surface">
+        <Link href={href} className="flex items-center justify-between gap-3 px-2 py-2.5 hover:bg-surface">
           <span className="min-w-0 truncate text-sm font-medium text-ink">{row.name}</span>
           <Badge tone="amber" dot>
             Gün sonu yok
@@ -58,7 +58,7 @@ function BranchLine({ row, day, para }: { row: BranchDayRow; day: string; para: 
   ].filter(Boolean);
   return (
     <li>
-      <Link href={href} className="flex flex-col gap-1 rounded-xl px-2 py-2.5 hover:bg-surface">
+      <Link href={href} className="flex flex-col gap-1 px-2 py-2.5 hover:bg-surface">
         <span className="flex items-center justify-between gap-3">
           <span className="min-w-0 truncate text-sm font-medium text-ink">{row.name}</span>
           <span className="flex shrink-0 items-center gap-2">

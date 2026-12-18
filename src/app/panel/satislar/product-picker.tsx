@@ -164,7 +164,7 @@ export function ProductPicker({
             </div>
           </div>
         ) : null}
-        <ul className="scroll-thin max-h-80 divide-y divide-line overflow-y-auto overscroll-contain rounded-2xl bg-surface ring-1 ring-line-strong">
+        <ul className="scroll-thin max-h-80 divide-y divide-line overflow-y-auto overscroll-contain rounded-card bg-surface ring-1 ring-line-strong">
           {list.map((p) => {
             const current = !isService && p.id === currentId;
             return (

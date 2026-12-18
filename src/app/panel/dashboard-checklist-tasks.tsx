@@ -61,7 +61,7 @@ export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; late
               <Link
                 href={t.href}
                 className={cn(
-                  "group flex h-full min-h-12 items-center gap-3 rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
+                  "group flex h-full min-h-12 items-center gap-3 rounded-card bg-surface px-3 py-2.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
                   next && "ring-2 ring-accent hover:ring-accent",
                   t.status === "done" && "bg-transparent",
                 )}

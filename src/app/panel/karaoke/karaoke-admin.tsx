@@ -114,7 +114,7 @@ export function KaraokeAdmin({
                       target="_blank"
                       rel="noopener noreferrer"
                       // Telefonda parmakla dokunulabilsin (bar ekranındaki düğmenin ölçüsü); ekran okuyucu hangi rezervasyon olduğunu duysun
-                      className="inline-flex items-center justify-center rounded-lg text-ink-mute hover:text-ink pointer-coarse:size-11"
+                      className="inline-flex items-center justify-center rounded-full text-ink-mute hover:text-ink pointer-coarse:size-11"
                       aria-label={`${s.customerName || "Rezervasyonu"} sitenin panelinde aç`}
                       title="Sitenin panelinde aç"
                     >
@@ -150,7 +150,7 @@ export function KaraokeAdmin({
         <div className="space-y-3 px-5 pb-5 text-sm">
           {configured ? (
             <>
-              <div className="divide-y divide-line rounded-2xl bg-surface px-4 ring-1 ring-line">
+              <div className="divide-y divide-line rounded-card bg-surface px-4 ring-1 ring-line">
                 <KeyValue className="py-2.5" label="Son eşitleme" value={sync?.lastOkAt ? dateTimeTR(sync.lastOkAt) : "—"} />
                 <KeyValue className="py-2.5" label="Sitenin son pingi" value={sync?.lastPingAt ? dateTimeTR(sync.lastPingAt) : "—"} />
                 <KeyValue className="py-2.5" label="Penceredeki rezervasyon" value={sync?.count !== null && sync?.count !== undefined ? num(sync.count) : "—"} />

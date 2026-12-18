@@ -263,7 +263,7 @@ function LockedSlots({ groups, day }: { groups: Group[]; day: string }) {
   const [next, ...rest] = groups;
   const at = slotOpensInstant(day, next.section);
   return (
-    <section aria-label="Saati gelmemiş bölümler" className="rounded-2xl border border-dashed border-line-strong p-4 text-sm text-ink-mute">
+    <section aria-label="Saati gelmemiş bölümler" className="rounded-card border border-dashed border-line-strong p-4 text-sm text-ink-mute">
       <p className="flex items-center gap-2 font-medium text-ink">
         <Clock size={16} aria-hidden="true" /> Sıradaki: {next.section}
         {at ? <span className="font-normal text-ink-mute tabular">· açılış {timeTR(at.toISOString())}</span> : null}
@@ -331,7 +331,7 @@ function HourlySection({
 /** Bir maddenin satırı: ad, "isteğe bağlı", ipucu, yanıt veren ve saati */
 function ItemRow({ item, answer, children }: { item: ChecklistItemSnap; answer: AnswerLite | null; children: ReactNode }) {
   return (
-    <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+    <div className="rounded-card bg-surface p-4 ring-1 ring-line">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="min-w-0 text-[15px] leading-6 font-medium text-pretty text-ink">
           {item.label}
@@ -453,7 +453,7 @@ function CheckItem({ item, answer, submit, draft, sign = false }: ItemProps & { 
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <p className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-good text-sm font-medium text-on-solid max-sm:h-12">
+      <p className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-good text-sm font-medium text-on-solid max-sm:h-12">
         <Check size={17} aria-hidden="true" /> {doneText}
         {sign && answer.by ? <span className="font-normal">· {answer.by}</span> : null}
       </p>
@@ -584,7 +584,7 @@ function NumberItem({ item, answer, submit, draft }: ItemProps) {
         ) : null}
       </div>
       {out && value !== null ? (
-        <div className="space-y-2.5 rounded-xl bg-warn-soft p-3 text-[13px] text-warn">
+        <div className="space-y-2.5 rounded-card bg-warn-soft p-3 text-[13px] text-warn">
           <label htmlFor={`not-${item.id}`} className="block font-medium">
             {valueText(item, value)} izin verilen aralığın dışında ({range}). Ne yaptınız?
           </label>
