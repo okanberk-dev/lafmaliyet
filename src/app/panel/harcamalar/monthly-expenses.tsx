@@ -625,7 +625,7 @@ export function MonthlyExpenses({
             description="Sabit giderlerdeki bu kalemler her ay aynı tutarla sayılıyor. Tutarı aydan aya değişiyorsa aylık girişe çevirin: sabit kalem geçen ay biter (geçmiş aylar aynı kalır), bundan sonra tutarı bu sayfada girersiniz."
           />
           <CardContent>
-            <ul className="divide-y divide-ink/[0.06] rounded-card bg-surface px-3">
+            <ul className="divide-y divide-ink/[0.06] rounded-2xl bg-surface px-3">
               {shownFixed.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                   <span className="min-w-0">
