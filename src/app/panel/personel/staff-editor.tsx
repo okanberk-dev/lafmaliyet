@@ -816,7 +816,7 @@ export function StaffEditor({
               {ended.length ? (
                 <div>
                   <p className="mb-2 text-[13px] font-medium text-ink-soft">Ayrılan personel</p>
-                  <ul className="divide-y divide-line rounded-xl bg-surface ring-1 ring-line">
+                  <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                     {ended.map((x) => (
                       <li key={x.id} className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-2.5", x.id === flash && FLASH)}>
                         <button type="button" onClick={() => setEditing(x)} className="min-w-0 cursor-pointer text-left">
@@ -843,7 +843,7 @@ export function StaffEditor({
               {changes.length ? (
                 <div>
                   <p className="mb-2 text-[13px] font-medium text-ink-soft">Maaş değişiklikleri</p>
-                  <ul className="divide-y divide-line rounded-xl bg-surface ring-1 ring-line">
+                  <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
                     {changes.map(({ x, h, prev }) => (
                       <li key={h.versionId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3.5 py-2.5 text-[13px]">
                         <span className="min-w-0">

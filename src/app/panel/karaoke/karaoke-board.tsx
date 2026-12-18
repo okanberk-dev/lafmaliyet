@@ -564,7 +564,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
             href={`${siteAdminBase}/${encodeURIComponent(s.externalId)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex size-8 items-center justify-center rounded-lg bg-surface text-ink-mute ring-1 ring-line ring-inset hover:text-ink pointer-coarse:size-11"
+            className="inline-flex size-8 items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line ring-inset hover:text-ink pointer-coarse:size-11"
             aria-label={`${nameOf(s)} rezervasyonunu sitenin panelinde aç`}
             title="Sitenin panelinde aç (onay, iptal, iade orada)"
           >

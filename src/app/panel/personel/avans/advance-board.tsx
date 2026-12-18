@@ -157,7 +157,7 @@ function PersonCard({
         }
       />
       <CardContent className="space-y-3 pt-0">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl bg-surface px-4 py-3 text-[13px] sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-card bg-surface px-4 py-3 text-[13px] sm:grid-cols-4">
           <div>
             <dt className="text-ink-mute">Verilen</dt>
             <dd className="font-medium text-ink tabular-nums">{tl(t.given, 2)}</dd>
@@ -177,7 +177,7 @@ function PersonCard({
         </dl>
         {warning ? <Notice tone="warn" size="sm" title={warning.title} text={warning.text} /> : null}
         {history.length ? (
-          <ul className="divide-y divide-line rounded-2xl bg-surface">
+          <ul className="divide-y divide-line rounded-card bg-surface">
             {history.map((r) => (
               <li key={r.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
                 <div className="min-w-0 flex-1">

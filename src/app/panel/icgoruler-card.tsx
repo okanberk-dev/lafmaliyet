@@ -109,7 +109,7 @@ export function IcgoruKarti({
       <CardContent className="pb-3">
         {/* Günlük yapay zekâ özeti (AI1 Katman 2): yalnız aşağıdaki notlardan, günde bir kez */}
         {ozet && !kisa ? (
-          <div className="mb-3 rounded-xl bg-panel px-3.5 py-3">
+          <div className="mb-3 rounded-card bg-panel px-3.5 py-3">
             <p className="text-[13px] leading-5 text-ink">{ozet}</p>
             <p className="mt-1 text-[11px] text-ink-quiet">Günün özeti · yapay zekâ, yalnız aşağıdaki notlardan yazdı</p>
           </div>
@@ -137,7 +137,7 @@ export function IcgoruKarti({
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-            className="mt-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-ink-mute transition-colors hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11"
+            className="mt-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute transition-colors hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11"
           >
             <ChevronDown size={15} aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
             {open ? "Daha az göster" : `Tümü (${hidden} not daha)`}

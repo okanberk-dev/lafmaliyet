@@ -89,7 +89,7 @@ export function ChannelSettingsCard({
         </div>
       ) : null}
       {linked ? (
-        <ul className="mx-5 mb-5 grid rounded-2xl bg-surface px-4 ring-1 ring-line lg:grid-cols-2 lg:gap-x-8">
+        <ul className="mx-5 mb-5 grid rounded-card bg-surface px-4 ring-1 ring-line lg:grid-cols-2 lg:gap-x-8">
           {CHANNELS.map((c) => (
             <li key={c.key} className="flex min-h-11 items-center justify-between gap-3 border-t border-line py-2 text-sm first:border-t-0 lg:[&:nth-child(2)]:border-t-0">
               <span className="text-ink">{c.label}</span>
@@ -98,7 +98,7 @@ export function ChannelSettingsCard({
           ))}
         </ul>
       ) : (
-        <ul className="mx-5 mb-5 grid rounded-2xl bg-surface px-4 ring-1 ring-line lg:grid-cols-2 lg:gap-x-8">
+        <ul className="mx-5 mb-5 grid rounded-card bg-surface px-4 ring-1 ring-line lg:grid-cols-2 lg:gap-x-8">
           {CHANNELS.map((c) => {
             const id = `odeme-suresi-${c.key}`;
             const error = errors[c.key];

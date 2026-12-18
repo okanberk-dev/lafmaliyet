@@ -28,7 +28,7 @@ import { monthsBetween, resumePlan, resumeText, stopText, type EffectText, type 
  * seçeneği seçer: dokunuşta (onPointerDown) seçilir, liste yine açılır.
  */
 const OPTION_TILE =
-  "max-sm:min-h-12 max-sm:rounded-xl max-sm:bg-surface max-sm:px-3 max-sm:py-2.5 max-sm:ring-1 max-sm:ring-inset max-sm:ring-line-strong max-sm:has-[input[type=radio]:checked]:ring-2 max-sm:has-[input[type=radio]:checked]:ring-ink";
+  "max-sm:min-h-12 max-sm:rounded-card max-sm:bg-surface max-sm:px-3 max-sm:py-2.5 max-sm:ring-1 max-sm:ring-inset max-sm:ring-line-strong max-sm:has-[input[type=radio]:checked]:ring-2 max-sm:has-[input[type=radio]:checked]:ring-ink";
 
 /** Ay seçim listesinin bir seçeneği: "Ekim 2026 (bu ay)", "Eylül 2026 (geçmiş)" */
 function monthOption(m: string, currentMonth: string) {
@@ -134,7 +134,7 @@ export function MonthChoiceField({
   const [advanced, setAdvanced] = useState(value.mode === "all");
   const showAll = allLabel && (advanced || value.mode === "all");
   return (
-    <div className="space-y-2.5 rounded-2xl bg-panel p-3.5">
+    <div className="space-y-2.5 rounded-card bg-panel p-3.5">
       <p id={id} className="flex items-center gap-1.5 text-[13px] font-medium text-ink-soft">
         {legend}
         {tip ? <InfoTip text={tip} /> : null}
@@ -204,15 +204,15 @@ export function Disclosure({
   const id = useId();
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className={cn(tile && "rounded-2xl bg-panel", className)}>
+    <div className={cn(tile && "rounded-card bg-panel", className)}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
-          tile && "min-h-11 rounded-2xl px-3.5 py-3",
+          "flex w-full cursor-pointer items-center justify-between gap-3 rounded-card text-left focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
+          tile && "min-h-11 rounded-card px-3.5 py-3",
           headClassName,
         )}
       >
@@ -392,7 +392,7 @@ export function StopDialog({
       }
     >
       <div className="space-y-3 pb-2">
-        <div className="space-y-2.5 rounded-2xl bg-panel p-3.5">
+        <div className="space-y-2.5 rounded-card bg-panel p-3.5">
           <p id={id} className="text-[13px] font-medium text-ink-soft">
             {question}
           </p>
@@ -482,7 +482,7 @@ export function ResumeDialog({
       }
     >
       <div className="space-y-3 pb-2">
-        <div className="space-y-2.5 rounded-2xl bg-panel p-3.5">
+        <div className="space-y-2.5 rounded-card bg-panel p-3.5">
           <label className="flex flex-col gap-1.5">
             <span className="text-[13px] font-medium text-ink-soft">Hangi aydan itibaren?</span>
             <MonthSelect value={month} onChange={setMonth} months={months} currentMonth={currentMonth} label="Devam ayı" className="w-full sm:w-56" />

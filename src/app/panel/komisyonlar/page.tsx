@@ -196,7 +196,7 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
             title="Kanalı bulunamayan komisyon faturaları"
             description={`${monthLabel(month)} · kategorisi Komisyon ama hiçbir yemek kartı ya da platformla eşleşmedi`}
           />
-          <ul className="mx-5 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+          <ul className="mx-5 divide-y divide-line rounded-card bg-surface ring-1 ring-line">
             {unmatched.map((u) => (
               <li key={u.id}>
                 <Link

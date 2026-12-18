@@ -1379,7 +1379,7 @@ function CountLink({ href, value, label, tone }: { href: string; value: number; 
   return (
     <Link
       href={href}
-      className="group flex items-center justify-between gap-2 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-line transition-shadow outline-none hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="group flex items-center justify-between gap-2 rounded-card bg-surface px-3.5 py-3 ring-1 ring-line transition-shadow outline-none hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       <span className="min-w-0">
         <span className={cn("block text-2xl leading-7 font-semibold tracking-tight tabular", value ? (tone === "bad" ? "text-bad" : "text-warn") : "text-ink")}>
@@ -1414,7 +1414,7 @@ function WaterfallCard({ month, t, rows, para }: { month: string; t: Theoretical
       <CardContent className="flex flex-1 flex-col gap-3">
         <MoneyFlow rows={rows} netSales={t.netSales} netProfit={t.netProfit} />
         <FixedReconcile f={f} />
-        <div className="rounded-2xl bg-panel-deep px-4 py-3">
+        <div className="rounded-card bg-panel-deep px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink">
               <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-[3px]", loss ? "bg-bad" : "bg-lime")} />

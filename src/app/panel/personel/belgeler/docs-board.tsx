@@ -100,7 +100,7 @@ export function DocsBoard({ people, docs, today, storage, emptyText }: { people:
         <Stat label="Belgesi eksik kişi" value={String(missing)} sub={sgkBeklenir ? "Hijyen, sağlık raporu ya da SGK girilmemiş" : "Hijyen ya da sağlık raporu girilmemiş"} />
       </div>
       {!storage ? (
-        <p className="rounded-xl bg-note px-4 py-3 text-[13px] leading-5 text-ink-soft">
+        <p className="rounded-card bg-note px-4 py-3 text-[13px] leading-5 text-ink-soft">
           Belge deposu bu ortamda kurulu değil: belgeyi dosyasız (yalnız tarihleriyle) kaydedebilirsiniz; hatırlatmalar yine çalışır.
         </p>
       ) : null}
@@ -178,7 +178,7 @@ function PersonCard({
       />
       {sorted.length ? (
         <CardContent className="pt-0">
-          <ul className="divide-y divide-line rounded-2xl bg-surface">
+          <ul className="divide-y divide-line rounded-card bg-surface">
             {sorted.map((d) => {
               const st = statusOf(d, today);
               return (
@@ -210,7 +210,7 @@ function PersonCard({
                         <a
                           href={staffDocUrl(d.id, true)}
                           aria-label={`${docTitle(d)}: indir`}
-                          className="inline-flex size-8 items-center justify-center rounded-lg text-ink-mute hover:bg-panel hover:text-ink pointer-coarse:size-11"
+                          className="inline-flex size-8 items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink pointer-coarse:size-11"
                         >
                           <Download size={15} aria-hidden="true" />
                         </a>
@@ -362,7 +362,7 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
         </div>
         {!doc ? (
           <Field label="Dosya (isteğe bağlı)" htmlFor="belge-dosya" hint={storage ? "PDF ya da fotoğraf, en çok 4 MB" : "Bu ortamda dosya saklanamıyor; yalnız tarihler kaydedilir"}>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-surface px-3.5 py-2.5 text-[14px] text-ink-soft ring-1 ring-line-strong hover:text-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface px-3.5 py-2.5 text-[14px] text-ink-soft ring-1 ring-line-strong hover:text-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50">
               <Paperclip size={15} aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{file ? `${file.name} · ${formatBytes(file.size)}` : "Dosya seçin"}</span>
               <input id="belge-dosya" type="file" accept="application/pdf,image/*" className="sr-only" disabled={!storage} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />

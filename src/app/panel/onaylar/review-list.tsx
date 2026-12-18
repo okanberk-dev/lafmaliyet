@@ -497,14 +497,14 @@ function NewProductCard({
             title={`Bu önerinin ${sizePhrase(item.pair.size)} “${item.pair.name}” adıyla eklendi; ${sizePhrase(item.size)} da aynı adla eklenir (iki boy tek ürün olarak eşleşsin).`}
           />
         ) : siblings.length ? (
-          <p className="flex items-start gap-2 rounded-2xl bg-surface px-3.5 py-2.5 text-[13px] leading-5 text-ink-soft ring-1 ring-line">
+          <p className="flex items-start gap-2 rounded-card bg-surface px-3.5 py-2.5 text-[13px] leading-5 text-ink-soft ring-1 ring-line">
             <Info size={16} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
             Aynı önerinin {sizePhrase(siblings)} da bekliyor: ad ve kategori boylarda birlikte değişir.
           </p>
         ) : null}
         <UnpricedNote names={[...new Set(unpriced.map((l) => l.name))]} />
 
-        <div className="overflow-x-auto rounded-2xl bg-surface ring-1 ring-line">
+        <div className="overflow-x-auto rounded-card bg-surface ring-1 ring-line">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-line-strong text-left text-[13px] text-ink-soft">
@@ -731,7 +731,7 @@ function UnpricedNote({ names }: { names: string[] }) {
 function EstimateNote({ names }: { names: string[] }) {
   if (!names.length) return null;
   return (
-    <p className="flex items-start gap-2 rounded-2xl bg-surface px-3.5 py-2.5 text-[13px] leading-5 text-ink-soft ring-1 ring-line">
+    <p className="flex items-start gap-2 rounded-card bg-surface px-3.5 py-2.5 text-[13px] leading-5 text-ink-soft ring-1 ring-line">
       <Info size={16} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
       <span>
         Tahmini fiyatlı: {names.join(", ")}. Paket fiyatı faturadan gelmedi; maliyet kesin değil.{" "}

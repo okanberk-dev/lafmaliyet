@@ -178,7 +178,7 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
           ))}
         </ul>
       ) : null}
-      <section aria-label="O gün" className="space-y-1.5 rounded-xl bg-panel px-3 py-2.5 text-[13px] leading-5">
+      <section aria-label="O gün" className="space-y-1.5 rounded-card bg-panel px-3 py-2.5 text-[13px] leading-5">
         <p className="text-ink">
           {c.report ? (
             <>

@@ -59,7 +59,7 @@ const PADDING = /(?<![\w:-])(?:px|py|p)-/;
  * `text-bad` + `bg-bad-soft` bir arada olabilir. Dosya + sınıf dizesinin bir parçası.
  */
 const D_ALLOW: readonly [string, string][] = [
-  ["src/app/panel/kontrol/[id]/run-form.tsx", "rounded-xl bg-warn-soft p-3"], // 129 aralık dışı değer + not alanı (form içi soru)
+  ["src/app/panel/kontrol/[id]/run-form.tsx", "rounded-card bg-warn-soft p-3"], // 129 aralık dışı değer + not alanı (form içi soru)
   ["src/app/panel/kontrol/[id]/run-form.tsx", "bg-bad-soft text-bad"], // 128 değer hapı
   ["src/app/panel/kontrol/run-view.tsx", "rounded-full bg-bad-soft px-2.5 py-0.5 text-bad"], // 137 değer hapı
   ["src/app/panel/urunler/[id]/recipe-editor.tsx", "rounded-full bg-info-soft px-2 py-0.5 font-mono"], // 240 parametre kodu çipi
