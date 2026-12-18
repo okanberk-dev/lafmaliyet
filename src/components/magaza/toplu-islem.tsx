@@ -304,7 +304,7 @@ function AtlananListesi({ atlanan, dil, kural }: { atlanan: Record<string, numbe
   const satirlar = ATLAMA_NEDENLERI.filter((n) => (atlanan[n] ?? 0) > 0);
   if (!satirlar.length) return null;
   return (
-    <div className="rounded-2xl bg-sunken px-3 py-2 text-sm" data-atlananlar="">
+    <div className="rounded-card bg-sunken px-3 py-2 text-sm" data-atlananlar="">
       <p className="text-xs font-medium text-ink-mute">{m.atlanan}</p>
       <ul className="mt-1 flex flex-col gap-0.5">
         {satirlar.map((n) => (

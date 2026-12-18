@@ -83,7 +83,7 @@ async function Icerik() {
       {belgeler.length === 0 ? (
         <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-sayim-listesi="">
+        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-sayim-listesi="">
           {belgeler.map((b) => (
             <li key={b.id} data-sayim-satiri={b.id} data-durum={b.durum}>
               <Link

@@ -110,7 +110,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
           </Uyari>
         ) : null}
         {durum.tur === "yok" ? (
-          <div className="flex flex-col gap-3 rounded-2xl bg-warn-soft px-4 py-4" data-bulunamadi={durum.kod}>
+          <div className="flex flex-col gap-3 rounded-card bg-warn-soft px-4 py-4" data-bulunamadi={durum.kod}>
             <p className="flex items-center gap-2 text-base font-semibold text-ink">
               <AlertTriangle size={18} aria-hidden="true" />
               {m.bulunamadi}
@@ -136,7 +136,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
         {son.length === 0 ? (
           <p className="text-sm text-ink-mute">{m.sonOkutulanYok}</p>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+          <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line">
             {son.map((s) => (
               <li key={s.id}>
                 <button type="button" className="flex min-h-12 w-full flex-col items-start px-4 py-2 text-left hover:bg-sunken" onClick={() => ac(s.id)} data-son-okutulan={s.id}>
@@ -156,7 +156,7 @@ function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b
   const m = urunMetinleri(b.dil);
   const u = kart.urun;
   return (
-    <article className="flex flex-col gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line" data-urun-karti={u.id}>
+    <article className="flex flex-col gap-4 rounded-card bg-surface p-4 ring-1 ring-line" data-urun-karti={u.id}>
       {u.arsivlendi ? (
         <Uyari ton="warn">
           <span data-arsivde="">{m.arsivdeAciklama}</span>
@@ -194,7 +194,7 @@ function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b
           {kart.cesitler.length === 0 ? (
             <p className="text-sm text-ink-mute">{m.cesitYok}</p>
           ) : (
-            <ul className="divide-y divide-line overflow-hidden rounded-2xl ring-1 ring-line">
+            <ul className="divide-y divide-line overflow-hidden rounded-card ring-1 ring-line">
               {kart.cesitler.map((c) => (
                 <li key={c.urun.id}>
                   <button

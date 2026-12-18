@@ -107,10 +107,10 @@ export function FarkListesi({ liste, dil, yol, para }: { liste: FarkListesiVeris
       {liste.suzgec === "bilinmeyen" ? (
         <Bilinmeyenler liste={liste} om={om} s={s} />
       ) : liste.satirlar.length === 0 ? (
-        <p className="rounded-2xl bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{liste.ara ? om.bosArama : om.bos}</p>
+        <p className="rounded-card bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{liste.ara ? om.bosArama : om.bos}</p>
       ) : (
         <>
-          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line sm:hidden" data-fark-kartlari="">
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line sm:hidden" data-fark-kartlari="">
             {liste.satirlar.map((x) => (
               <li key={x.urunId} className="flex flex-col gap-1.5 px-4 py-3" data-fark-satiri={x.urunId}>
                 <UrunHucresi x={x} om={om} />
@@ -128,7 +128,7 @@ export function FarkListesi({ liste, dil, yol, para }: { liste: FarkListesiVeris
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-hidden rounded-2xl bg-surface ring-1 ring-line sm:block">
+          <div className="hidden overflow-hidden rounded-card bg-surface ring-1 ring-line sm:block">
             <table className="w-full text-sm" data-fark-tablosu="">
               <thead className="bg-sunken text-left text-[13px] text-ink-mute">
                 <tr>
@@ -260,7 +260,7 @@ function Sayi({ ad, deger, ton = "yok" }: { ad: string; deger: string; ton?: Ton
 
 function Kutu({ deger, ad, veri, ton }: { deger: string; ad: string; veri: string; ton?: Ton }) {
   return (
-    <div className="flex min-w-0 flex-col-reverse rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-line" data-ozet={veri}>
+    <div className="flex min-w-0 flex-col-reverse rounded-card bg-surface px-3 py-2.5 ring-1 ring-line" data-ozet={veri}>
       <dt className="text-xs break-words text-ink-mute">{ad}</dt>
       {/* Ton yalnız değer kutularında (yönetici); adet kutuları bugünkü sınıfla */}
       <dd className={ton ? cn("text-xl font-semibold tabular-nums [overflow-wrap:anywhere]", ton === "yok" ? "text-ink" : tonSinifi(ton)) : "text-xl font-semibold text-ink tabular-nums"}>{deger}</dd>
@@ -269,7 +269,7 @@ function Kutu({ deger, ad, veri, ton }: { deger: string; ad: string; veri: strin
 }
 
 function Bilinmeyenler({ liste, om, s }: { liste: FarkListesiVerisi; om: OnayMetinleri; s: (n: number) => string }) {
-  if (!liste.bilinmeyenler.length) return <p className="rounded-2xl bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{liste.ara ? om.bosArama : om.bos}</p>;
+  if (!liste.bilinmeyenler.length) return <p className="rounded-card bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{liste.ara ? om.bosArama : om.bos}</p>;
   return (
     <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-bilinmeyenler="">
       {liste.bilinmeyenler.map((x) => (

@@ -52,7 +52,7 @@ export function MagazaKdv({ subeId, dil, vergi }: { subeId: string; dil: SubeDil
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-labelledby="magaza-kdv-baslik" data-magaza-kdv={vergi.secili ?? ""}>
+    <section className="flex flex-col gap-3 rounded-card bg-surface p-4 ring-1 ring-line" aria-labelledby="magaza-kdv-baslik" data-magaza-kdv={vergi.secili ?? ""}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 id="magaza-kdv-baslik" className="text-sm font-semibold text-ink">

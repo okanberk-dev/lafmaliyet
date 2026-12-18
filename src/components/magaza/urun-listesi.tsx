@@ -102,7 +102,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
           ) : null}
         </div>
       </div>
-      <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-urun-listesi="">
+      <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-urun-listesi="">
         {urunler.map((u) => (
           <li key={u.id} className="flex items-start gap-1 pr-2" data-urun-satiri={u.id} data-arsiv={u.arsivlendi ? "1" : "0"}>
             <label className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center pt-2">
@@ -110,7 +110,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
             </label>
             <Link
               href={urunYolu(u.id)}
-              className="grid min-h-16 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-xl py-3 pr-1 hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none md:grid-cols-[minmax(0,1fr)_8rem_9rem_auto]"
+              className="grid min-h-16 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3 pr-1 hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none md:grid-cols-[minmax(0,1fr)_8rem_9rem_auto]"
             >
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

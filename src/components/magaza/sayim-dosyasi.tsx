@@ -299,7 +299,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
   return (
     <div className="flex flex-col gap-4" data-sayim-dosya="" data-acik={acik ? "1" : "0"}>
       {/* Adım 1: şablon ve dosya */}
-      <section className="flex flex-col gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-6" data-dosya-secimi="">
+      <section className="flex flex-col gap-4 rounded-card bg-surface p-4 ring-1 ring-line sm:p-6" data-dosya-secimi="">
         <p className="text-sm text-ink-soft">{m.aciklama}</p>
         {acik ? (
           <>
@@ -363,7 +363,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
       ) : null}
 
       {dosyaHatasi ? (
-        <section role="alert" className="flex flex-col gap-2 rounded-2xl bg-bad-soft p-4" data-dosya-dosya-hatasi="">
+        <section role="alert" className="flex flex-col gap-2 rounded-card bg-bad-soft p-4" data-dosya-dosya-hatasi="">
           <h2 className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">
             {m.dosyaHatasi}: {dosyaHatasi.dosyaAdi}
           </h2>
@@ -383,7 +383,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
         {sonuc ? `${m.sonucBaslik}: ${sonuc.dosyaAdi}. ${m.sonuc(sayi(sonuc.yazilan), sayi(sonuc.onceden), sayi(sonuc.atlanan))}` : (duyuru ?? "")}
       </p>
       {sonuc ? (
-        <div ref={sonucKutusu} tabIndex={-1} className="flex flex-col gap-3 rounded-2xl bg-good-soft p-4 text-sm text-ink outline-none sm:p-6" data-dosya-sonuc="" data-yazilan={sonuc.yazilan}>
+        <div ref={sonucKutusu} tabIndex={-1} className="flex flex-col gap-3 rounded-card bg-good-soft p-4 text-sm text-ink outline-none sm:p-6" data-dosya-sonuc="" data-yazilan={sonuc.yazilan}>
           <span className="flex flex-col gap-1">
             <span className="font-semibold [overflow-wrap:anywhere]">
               {m.sonucBaslik}: {sonuc.dosyaAdi}
@@ -403,13 +403,13 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
         </div>
       ) : null}
       {duyuru ? (
-        <p className="rounded-2xl bg-good-soft px-4 py-3 text-sm text-ink [overflow-wrap:anywhere]" data-dosya-duyuru="">
+        <p className="rounded-card bg-good-soft px-4 py-3 text-sm text-ink [overflow-wrap:anywhere]" data-dosya-duyuru="">
           {duyuru}
         </p>
       ) : null}
 
       {onizleme && s ? (
-        <section className="flex flex-col gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-6" data-dosya-onizleme="" aria-busy={bekliyor === "yukle"}>
+        <section className="flex flex-col gap-4 rounded-card bg-surface p-4 ring-1 ring-line sm:p-6" data-dosya-onizleme="" aria-busy={bekliyor === "yukle"}>
           <h2 className="flex items-start gap-2 text-base font-semibold text-ink [overflow-wrap:anywhere]">
             <FileSpreadsheet size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
             {m.onizlemeBaslik(onizleme.dosyaAdi)}
@@ -465,7 +465,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
 
           <div className="flex flex-col gap-3 border-t border-line pt-4">
             {s.hata > 0 && s.yazilacak > 0 && acik ? (
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 ring-1 ring-line" data-dosya-atla="">
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line" data-dosya-atla="">
                 <input type="checkbox" checked={atla} onChange={(e) => setAtla(e.target.checked)} disabled={!!bekliyor} className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent)]" />
                 <span className="min-w-0">
                   <span className="block font-medium text-ink">{m.atla(sayi(s.hata))}</span>
@@ -510,7 +510,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
         </section>
       ) : null}
 
-      <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-6" data-dosya-listesi={dosyalar.length}>
+      <section className="flex flex-col gap-2 rounded-card bg-surface p-4 ring-1 ring-line sm:p-6" data-dosya-listesi={dosyalar.length}>
         <h2 className="text-sm font-semibold text-ink">{m.dosyalar}</h2>
         {dosyalar.length === 0 ? (
           <p className="text-sm text-ink-mute">{m.dosyalarBos}</p>
@@ -539,7 +539,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
           </ul>
         )}
         {listeBayat ? (
-          <div className="flex flex-col gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink sm:flex-row sm:items-center sm:justify-between" data-dosya-liste-bayat="">
+          <div className="flex flex-col gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink sm:flex-row sm:items-center sm:justify-between" data-dosya-liste-bayat="">
             <p className="[overflow-wrap:anywhere]">{m.listeYenilenemedi}</p>
             <Button
               variant="outline"
@@ -591,7 +591,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
 function Sayac({ ad, n, anahtar, sayi, ton }: { ad: string; n: number; anahtar: string; sayi: (n: number) => string; ton?: "good" | "bad" | "warn" }) {
   return (
     <li
-      className={cn("flex flex-col rounded-2xl px-3 py-2", ton === "bad" ? "bg-bad-soft" : ton === "warn" ? "bg-warn-soft" : ton === "good" ? "bg-good-soft" : "bg-sunken")}
+      className={cn("flex flex-col rounded-card px-3 py-2", ton === "bad" ? "bg-bad-soft" : ton === "warn" ? "bg-warn-soft" : ton === "good" ? "bg-good-soft" : "bg-sunken")}
       data-dosya-sayac={anahtar}
       data-n={n}
     >
@@ -611,7 +611,7 @@ function Satir({ x, dil, sayi, an }: { x: SayimDosyaSatiri; dil: SubeDili; sayi:
     x.bolum ? `${m.bolum}: ${x.bolum}` : null,
   ].filter(Boolean);
   return (
-    <li className={cn("flex flex-col gap-1 rounded-xl px-3 py-2 text-sm", SATIR_ZEMINI[x.durum])} data-dosya-satiri={x.durum} data-satir={x.satir} data-yazilir={x.yazilir ? "1" : "0"}>
+    <li className={cn("flex flex-col gap-1 rounded-card px-3 py-2 text-sm", SATIR_ZEMINI[x.durum])} data-dosya-satiri={x.durum} data-satir={x.satir} data-yazilir={x.yazilir ? "1" : "0"}>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-xs text-ink-mute tabular">{m.satir(sayi(x.satir))}</span>
         {x.onceden ? <Badge tone="blue">{m.oncedenYuklendi}</Badge> : <Badge tone={DURUM_TONU[x.durum]}>{m.durum[x.durum]}</Badge>}

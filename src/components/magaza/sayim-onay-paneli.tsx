@@ -88,7 +88,7 @@ export function SayimOnayPaneli({
   };
 
   const secenek = (deger: SayilmayanlarKarari, ad: string, aciklama: string) => (
-    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
+    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
       <input type="radio" name={`sayilmayanlar-${belgeId}`} value={deger} checked={karar === deger} onChange={() => setKarar(deger)} className="mt-1 size-5 accent-[var(--color-accent)]" data-karar={deger} />
       <span className="min-w-0">
         <span className="block font-medium text-ink">{ad}</span>
@@ -98,7 +98,7 @@ export function SayimOnayPaneli({
   );
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-labelledby={`onay-${belgeId}`} data-onay-paneli="">
+    <section className="flex flex-col gap-3 rounded-card bg-surface p-4 ring-1 ring-line" aria-labelledby={`onay-${belgeId}`} data-onay-paneli="">
       <h2 id={`onay-${belgeId}`} className="text-base font-semibold text-ink">
         {om.onayBaslik}
       </h2>
@@ -151,7 +151,7 @@ export function SayimOnayPaneli({
             <li className="text-ink-mute">{om.eksikFazla(ozet.eksik, ozet.fazla)}</li>
           </ul>
           {deger && para ? (
-            <ul className="flex flex-col gap-1.5 rounded-xl bg-sunken px-3 py-2.5 text-sm text-ink [overflow-wrap:anywhere]" data-onay-degeri={deger.net}>
+            <ul className="flex flex-col gap-1.5 rounded-card bg-sunken px-3 py-2.5 text-sm text-ink [overflow-wrap:anywhere]" data-onay-degeri={deger.net}>
               <li>{om.deger.pencereEksikFazla(degerYaz(deger.eksik, para), degerYaz(deger.fazla, para))}</li>
               <li className="font-medium" data-net-deger={deger.net}>
                 {om.deger.pencereNet(degerYaz(deger.net, para, true))}

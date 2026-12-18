@@ -92,7 +92,7 @@ export function TelefondakiKuyruklar({ kisiId, sube, dil, haric, bu, className }
 
   if (!g.kendi.length && !g.baskaHesap) return null;
   return (
-    <section className={cn("flex flex-col gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink", className)} data-telefondaki-kuyruklar="" aria-live="polite">
+    <section className={cn("flex flex-col gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink", className)} data-telefondaki-kuyruklar="" aria-live="polite">
       <h2 className="flex items-center gap-2 font-semibold">
         <Smartphone size={16} className="shrink-0" aria-hidden="true" />
         {m.telefondaBaslik}
@@ -118,7 +118,7 @@ export function TelefondakiKuyruklar({ kisiId, sube, dil, haric, bu, className }
                   </Link>
                 ) : null}
                 {buBelge && buRed.length ? (
-                  <div className="flex w-full flex-col gap-2 rounded-xl bg-bad-soft px-3 py-2" data-reddedilenler="">
+                  <div className="flex w-full flex-col gap-2 rounded-card bg-bad-soft px-3 py-2" data-reddedilenler="">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-semibold">{m.reddedilenler}</h3>
                       <Button variant="ghost" size="sm" onClick={() => void kaldir()} data-listeden-kaldir="">

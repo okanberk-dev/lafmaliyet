@@ -56,7 +56,7 @@ export function SayimAcFormu({ sube, dil, kategoriler, acilisSecilebilir }: { su
   const secenek = (deger: "tam" | "bolum", ad: string, aciklama: string) => (
     <label
       className={cn(
-        "flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2",
+        "flex min-h-14 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2",
       )}
     >
       <input type="radio" name="kapsam" value={deger} checked={kapsam === deger} onChange={() => setKapsam(deger)} className="mt-1 size-5 accent-[var(--color-accent)]" />
@@ -86,7 +86,7 @@ export function SayimAcFormu({ sube, dil, kategoriler, acilisSecilebilir }: { su
           {kategoriler.length === 0 ? (
             <p className="text-sm text-ink-mute">{m.kategoriYok}</p>
           ) : (
-            <ul className="flex max-h-[50vh] flex-col overflow-y-auto rounded-2xl bg-surface p-1 ring-1 ring-line" data-kategori-agaci="">
+            <ul className="flex max-h-[50vh] flex-col overflow-y-auto rounded-card bg-surface p-1 ring-1 ring-line" data-kategori-agaci="">
               {kategoriler.map((k) => {
                 const kapsanan = ustSecili(k.yol);
                 return (
@@ -103,7 +103,7 @@ export function SayimAcFormu({ sube, dil, kategoriler, acilisSecilebilir }: { su
           )}
         </fieldset>
       ) : acilisSecilebilir ? (
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 ring-1 ring-line">
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line">
           <input type="checkbox" checked={acilis} onChange={(e) => setAcilis(e.target.checked)} className="mt-1 size-5 shrink-0 accent-[var(--color-accent)]" />
           <span className="min-w-0">
             <span className="block font-medium text-ink">{m.acilis}</span>

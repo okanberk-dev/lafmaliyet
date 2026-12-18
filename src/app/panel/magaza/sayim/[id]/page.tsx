@@ -149,7 +149,7 @@ function SayimDurumKarti({ sonra, dil, yerel, yol }: { sonra: SayimSonrasi; dil:
   const neden = d === "iptal" ? sonra.iptal?.neden : d === "geri_cekildi" ? sonra.geriCekme?.neden : null;
   const bekleme = y?.kasaBekliyor && (d === "kasada" || d === "onaylandi") ? (om.kasaBekliyor[y.kasaBekliyor.neden] ?? null) : null;
   return (
-    <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-label={om.durumBaslik} data-durum-karti="" role="status">
+    <section className="flex flex-col gap-2 rounded-card bg-surface p-4 ring-1 ring-line" aria-label={om.durumBaslik} data-durum-karti="" role="status">
       <p className="text-base font-semibold text-ink" data-durum-metni="">
         {metin}
       </p>

@@ -77,7 +77,7 @@ export function FisAcFormu({ tur, sube, dil, ulke }: { tur: FisTuru; sube: strin
   const secenek = <T extends string>(ad: string, deger: T, secili: T | null, sec: (d: T) => void, baslik: string, aciklama: string) => (
     <label
       key={deger}
-      className="flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2"
+      className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2"
     >
       <input
         type="radio"

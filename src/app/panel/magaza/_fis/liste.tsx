@@ -63,7 +63,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
       {belgeler.length === 0 ? (
         <EmptyState icon={<Ikon size={22} aria-hidden="true" />} title={tm.bos} description={tm.bosAciklama} />
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-fis-listesi={tur}>
+        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-fis-listesi={tur}>
           {belgeler.map((b) => (
             <Satir key={b.id} b={b} tur={tur} me={k.me} sube={k.sube.id} dil={k.dil} yerel={k.yerel} />
           ))}

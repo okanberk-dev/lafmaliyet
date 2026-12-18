@@ -94,7 +94,7 @@ function RecipeSkeleton() {
         </div>
         <div className="order-first space-y-3 rounded-3xl bg-panel p-5 lg:order-none">
           <Skeleton className="h-10 w-44 bg-surface" />
-          <Skeleton className="h-52 rounded-2xl bg-surface" />
+          <Skeleton className="h-52 rounded-card bg-surface" />
           <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
             <Skeleton className="h-9 bg-surface" />
             <Skeleton className="h-9 bg-surface" />
