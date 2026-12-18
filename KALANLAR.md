@@ -102,7 +102,7 @@ ana dal 015418e8. Üstünde açık: DP9c (PR #540, 0.105.5, taban ana dal). Sonr
 
 **Birleşti (18 Aralık 2026 21:12, DP9g):** #545 (DP9g) birleşti (18 Aralık 2026 21:12), yayında: ana dal 8616b150, **0.105.10**,
 göç yok. Köşe dalgası bitti (akmanos dokunulmaz).
-Üstünde açık: güvenlik açıklı alt bağımlılıklar (PR GUVENLIK_PR, taban ana dal; yalnız `package-lock.json`, sürüm artmaz, sürüm
+Üstünde açık: güvenlik açıklı alt bağımlılıklar (PR #546, taban ana dal; yalnız `package-lock.json`, sürüm artmaz, sürüm
 notu yok). Dependabot'un 5 açık uyarısından 3'ü kilit dosyasında kapanır: `cross-spawn` 7.1.0 → 7.1.1 (yüksek), `semver`
 7.8.5 → 7.8.6 (orta; `sharp` ve `is-bun-module` altındaki iki kopya; aynı danışmanın 6.x aralığındaki geliştirme kopyası da
 6.3.1 → 6.3.2), `minimatch` 11.0.9 → 11.0.10 (düşük, geliştirme).
