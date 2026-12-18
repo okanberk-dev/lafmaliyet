@@ -201,7 +201,7 @@ src/
   lib/commission/      komisyon ve hakediş: kanallar, kalemin sınıfı, satış, gerçek oran, uyarılar, hakediş, zil ve e-posta kutusu (saf, testli; docs/KOMISYON.md)
   lib/weekly/          haftalık özet: hafta, sıralama, maddeler, metinler (saf, testli; docs/HAFTALIK-OZET.md)
   lib/calc/            hesaplama motoru (saf TypeScript)
-    engine.ts          hammadde → reçete → ürün → satış → gelir-gider → stok
+    engine.ts          hammadde → reçete → ürün → satış → gelir-gider → stok (giriş dosyası; kodu engine/ altındaki modüllerde)
     insights.ts        panel, uyarılar, tutarlılık, menü mühendisliği, senaryo
     expr.ts            reçete miktar formülleri (2*ShotCift …) ve Türkçe sayı çözümleme
   server/

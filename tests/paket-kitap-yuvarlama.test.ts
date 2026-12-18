@@ -614,7 +614,7 @@ test("bulgu 2: Gelir-gider yıl sütunu ekran ve çalışma kitabında aynı yar
   const totalOf = sayfa.slice(sayfa.indexOf("const totalOf ="), sayfa.indexOf("const fixedNames"));
   assert.match(totalOf, /pnlYearValue\(/, "totalOf: tek kaynak");
   assert.doesNotMatch(totalOf, /\.reduce\(/, "totalOf: ham reduce kaldı");
-  const motor = readFileSync(join(root, "src/lib/calc/engine.ts"), "utf8");
+  const motor = readFileSync(join(root, "src/lib/calc/engine/model.ts"), "utf8");
   const yil = motor.slice(motor.indexOf("export function pnlYearValue("), motor.indexOf("\n}\n", motor.indexOf("export function pnlYearValue(")));
   assert.equal((yil.match(/aylarToplami\(model\.tekKurusAt,/g) ?? []).length, 2, "pnlYearValue: ciro ve satır toplamı aylarToplami ile");
   assert.doesNotMatch(yil, /\.reduce\(/, "pnlYearValue: ham reduce kaldı");

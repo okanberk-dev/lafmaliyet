@@ -363,7 +363,7 @@ test("sunucu: ay başına tek kayıt (üzerine yazılır, eski yanıt yazılmaz)
   assert.match(read("src/server/data/dataset.ts"), /loadSiteSales\(\)/);
   // Yıl toplamının oranı bütün ciroyla: çalışma kitabı ve ekran tek kaynaktan (engine.ts › pnlYearValue, EX1 PR 6)
   assert.match(read("src/app/api/export/workbook.ts"), /export const pnlYearTotal = pnlYearValue;/);
-  const motor = read("src/lib/calc/engine.ts");
+  const motor = read("src/lib/calc/engine/model.ts");
   assert.match(motor.slice(motor.indexOf("export function pnlYearValue(")), /c\.revenueTotalNet \?\? 0/);
   // Kasa sayfası: satır ayrı Suspense'te (sayfa beklemez); personele karaoke tutarı yok
   const kasa = read("src/app/panel/kasa/page.tsx");

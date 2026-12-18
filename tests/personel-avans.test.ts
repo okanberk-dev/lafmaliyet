@@ -17,6 +17,7 @@ import {
   withRunningBalance,
   type AdvanceRow,
 } from "../src/lib/staff-advances";
+import { MOTOR_DOSYALARI } from "./helpers/bolunmus-kaynak";
 
 const TODAY = "2026-11-26";
 const row = (o: Partial<AdvanceRow> & { id: number }): AdvanceRow => ({ staffId: 1, date: "2026-11-01", kind: "avans", amount: 1000, ...o });
@@ -83,7 +84,7 @@ test("kalan bir aylık net maaşı aşarsa uyarı; part-time'da (maaşı yok) uy
 
 test("avans gider değildir: maliyet ve kâr-zarar hesapları avans tablosunu okumaz", () => {
   const root = process.cwd();
-  for (const f of ["src/lib/calc/engine.ts", "src/server/data/dataset.ts", "src/lib/calc/insights.ts"]) {
+  for (const f of [...MOTOR_DOSYALARI, "src/server/data/dataset.ts", "src/lib/calc/insights.ts"]) {
     const src = readFileSync(join(root, f), "utf8");
     assert.doesNotMatch(src, /staffAdvances|staff_advances|staff-advances/, `${f} avansı okumamalı`);
   }

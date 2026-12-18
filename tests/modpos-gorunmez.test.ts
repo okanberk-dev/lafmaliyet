@@ -141,7 +141,7 @@ test("kasa adına elle kesme işaretiyle hâl eki getirilmez: 'Eski kasa'ta' boz
   }
   assert.deepEqual(bulunan, [], `kasa adına kesme işaretiyle ek getirilmez, kasaHal kullanılır:\n${bulunan.join("\n")}`);
   // Gelir-gider'in KAFE ONLİNE ipucu üç kasa durumunda da düzgün Türkçe
-  const engine = yorumsuz("src/lib/calc/engine.ts");
+  const engine = yorumsuz("src/lib/calc/engine/model.ts");
   assert.match(engine, /kasaHal\(yk\.short, "ta"\)/);
   assert.equal(periodKasa(["2026-09"], null).short === "Kasa" ? "kasada" : kasaHal(periodKasa(["2026-09"], null).short, "ta"), "eski kasada");
   assert.equal(kasaHal(periodKasa(["2026-12"], "2026-11-10").short, "ta"), "AsilPOS'ta");

@@ -13,6 +13,7 @@ import { aylarToplami } from "../src/lib/money";
 import { economicsAt } from "../src/lib/prices/bulk";
 import { economicsAtPrice } from "../src/lib/prices/branch-view";
 import { datasetFromSeed, readSeedData } from "./fixtures/baslangic";
+import { MOTOR_DOSYALARI } from "./helpers/bolunmus-kaynak";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 type St = Pick<Settings, "kdv" | "komisyon" | "kartOrani" | "hedefMaliyet">;
@@ -151,5 +152,5 @@ test("fatura kaynağı: tek liste; etiket ve ifade tabloları aynı anahtarlar; 
 test("ratioOrZero: payda 0 ise 0; insights ve toplu fiyat aynı yardımcıyı kullanır", () => {
   assert.equal(ratioOrZero(1, 0), 0);
   assert.equal(ratioOrZero(1, 4), 0.25);
-  for (const f of ["src/lib/calc/engine.ts", "src/lib/calc/insights.ts", "src/lib/prices/bulk.ts"]) assert.doesNotMatch(read(f), /const safeDiv/, f);
+  for (const f of [...MOTOR_DOSYALARI, "src/lib/calc/insights.ts", "src/lib/prices/bulk.ts"]) assert.doesNotMatch(read(f), /const safeDiv/, f);
 });

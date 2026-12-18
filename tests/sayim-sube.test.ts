@@ -230,5 +230,5 @@ test("#20 sayfa devirleri işletme genelinden okur (yalnız yönetici), şubenin
   assert.match(form, /closingOverrideText\(month, closingOverride, live\.total, branchLabel\)/);
   assert.match(form, /title=\{override\.title\}\s+text=\{override\.text\}/);
   // Gelir-gider'in sözü yine doğru
-  assert.match(read("src/lib/calc/engine.ts"), /Elle yazılırsa Stok sayımı kartındaki açılış da bu tutarı gösterir\./);
+  assert.match(read("src/lib/calc/engine/model.ts"), /Elle yazılırsa Stok sayımı kartındaki açılış da bu tutarı gösterir\./);
 });
