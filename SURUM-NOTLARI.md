@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.105.2 (18 Aralık 2026)
 
-- Uyarı ve bilgi kutularının, açma-kapama satırlarının, kartların içindeki gri kutuların ve sayfanın altında beliren kaydetme çubuğunun köşeleri panelin kartlarıyla aynı yuvarlaklıkta; Kasa ayarlarında başka şubenin alıcılarını kullanan şubenin alıcı kutusu da öyle. Telefonda Gelir-gider'deki ay şeridinde her ayın dokunma alanı biraz genişledi, ay özetindeki ciro düğmesine klavyeyle gelindiğinde çıkan çerçeve artık üstündeki "Ciro (KDV hariç)" yazısının üstünden geçmiyor. Yazılar ve rakamlar değişmedi.
+- Uyarı ve bilgi kutularının, açma-kapama satırlarının, kartların içindeki gri kutuların ve sayfanın altında beliren kaydetme çubuğunun köşeleri panelin kartlarıyla aynı yuvarlaklıkta; açma-kapama satırlarının yanındaki kutular da öyle (Kasa ayarlarında başka şubenin alıcılarını kullanan şubenin alıcı kutusu, Paraşüt kartları ve "Bu cihazda uyarılar" kartı). Telefonda Gelir-gider'deki ay şeridi biraz genişledi ve gri kutunun kenarına yaklaştı, her ayın dokunma alanı da genişledi; ay özetindeki ciro düğmesine klavyeyle gelindiğinde çıkan çerçeve artık üstündeki "Ciro (KDV hariç)" yazısının üstünden geçmiyor. Yazılar ve rakamlar değişmedi.
 
 ## 0.105.1 (18 Aralık 2026)
 

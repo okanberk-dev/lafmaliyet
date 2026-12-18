@@ -86,7 +86,7 @@ export function OutputPicker({ role }: { role: Role }) {
 
   if (!selectable) {
     return (
-      <p className="rounded-2xl bg-surface px-4 py-3 text-[13px] leading-5 text-ink-mute ring-1 ring-line">
+      <p className="rounded-card bg-surface px-4 py-3 text-[13px] leading-5 text-ink-mute ring-1 ring-line">
         Bu tarayıcıda (Safari, iPhone, iPad) uyarı seslerinin hoparlörü seçilemiyor; sesler cihazın kendi ses çıkışından gelir. Bilgisayarda Chrome ya da
         Edge&apos;de sesler yalnız bilgisayarın hoparlöründen çalacak şekilde ayarlanabilir.
       </p>
@@ -109,7 +109,7 @@ export function OutputPicker({ role }: { role: Role }) {
   const defaultRisk = systemDefault && !looksBuiltIn(systemDefault) && (!prefs.outputId || !audible) ? systemDefault : null;
 
   return (
-    <div id="uyari-sesleri" className="scroll-mt-20 space-y-2.5 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+    <div id="uyari-sesleri" className="scroll-mt-20 space-y-2.5 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
       <div className="flex items-start gap-3">
         <Speaker size={18} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
         <div className="min-w-0 flex-1">

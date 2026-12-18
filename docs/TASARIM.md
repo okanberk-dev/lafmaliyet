@@ -247,6 +247,9 @@ kendi hata satırı (`Field`), rozetler, toast'lar, `ErrorView` ve `ConfirmDialo
   genişlikte, eylem onun altına iner, özet yerinde kalır. Eylemin görünmez dokunma kenarı komşu özetinkinin üstündedir.
   `NoticeLink` satır yüksekliğinde (20 px) + 12 px kenar = 44 px; "Teknik ayrıntı" özeti 16 + 2 × 14 = 44 px ve
   metni `text-ink-soft` (12 px'te `text-ink-mute` nötr kutunun panel zemininde 4,4:1).
+- Köşe: md ve sm kutu kartın belirtecindedir (`rounded-card`, 18 px), bu yüzden tek satırlık sm (36 px) tam hap, md
+  (40 px) hapa yakın görünür; bu bilinçli bir seçimdir, tonlu zemin, ikon ve geniş kutu onu düğmeden ve rozetten
+  ayırır (geri dönmek isteyen için değişiklik `notice.tsx`'te tek satırdır).
 - Geliştirici dili (anahtar adı, Vercel, komut, `docs/…` yolu) yalnız `tech`'te ("Teknik ayrıntı (geliştirici
   için)", Ayrıntı'nın içinde kapalı); personelin açtığı ekranda `tech` hiç verilmez, yönetici talimatı yerine "sorun
   sürerse yöneticiye haber verin". Turuncu yalnız uyarıdır: iş listelerinin "Yapılacak" durumu gri.
@@ -281,6 +284,9 @@ kendi hata satırı (`Field`), rozetler, toast'lar, `ErrorView` ve `ConfirmDialo
 - **Süzgeçler:** arama + "Süzgeç" düğmesi + etkin süzgeç çipleri; seçimler alttan açılan sayfada (Ürünler,
   Hammaddeler: `urunler/filter-sheet.tsx`; Faturalar, Satışlar, Gelir-gider: `ui/mobile-filters.tsx`).
 - **Gelir-gider** telefonda tek ay görünümü (ay seçici yapışkan), hücre düzenleme alttan açılan sayfada.
+- İstisna: Gelir-gider yıl şeridinin telefondaki ay düğmeleri 53 px yüksek ve 375 px'te 24 px'ten geniş; 360 px'te
+  23, 320 px'te 19,67 px kalır, oralarda eşdeğeri aynı sayfadaki 44 px'lik yapışkan ay seçicisidir (WCAG 2.5.8'in
+  eşdeğer denetim istisnası).
 - Yazı alanları telefonda en az 16px (iOS yakınlaştırmasın); eksi değer girilebilecek alanlarda `inputMode="text"`
   (iOS ondalık klavyesinde eksi yok), gün sayısı gibi tam sayılarda `inputMode="numeric"`.
 - Masaüstü yardım metni ("tıklayın", "Enter kaydeder") telefonda dokunmaya göre yazılır.
