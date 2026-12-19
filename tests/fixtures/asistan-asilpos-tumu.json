@@ -1,0 +1,130 @@
+{
+ "tuzla": {
+  "sube": "Tuzla",
+  "durum": "AsilPOS yok",
+  "ozet": "Bu şubede AsilPOS yok: Tuzla eski kasa kullanıyor."
+ },
+ "marina": {
+  "sube": "Marina",
+  "durum": "AsilPOS",
+  "ozet": "Kasa AsilPOS (1 Kasım'dan beri).",
+  "ayrintilar": [
+   "Son gün sonu 23 Kasım (Z 42), alındı 24.11.2026 01:40.",
+   "Geçiş gününden önceki 2 gün deneme (sayılmıyor).",
+   "Gün sonu gelmeyen 1 gün: 21 Kasım. AsilPOS'ta Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider."
+  ],
+  "gecisGunu": "2026-11-01",
+  "sonGunSonu": {
+   "gun": "2026-11-23",
+   "zNo": 42,
+   "alindi": "24.11.2026 01:40"
+  },
+  "saklananGun": 62,
+  "denemeGunu": 2,
+  "gelmeyenGunler": [
+   "2026-11-21"
+  ],
+  "retler": [
+   {
+    "gun": "2026-11-22",
+    "durum": "açık: gönderim reddedildi",
+    "metin": "22 Kasım için panelde Z 40 kayıtlı; AsilPOS Z 41 gönderdi, hiçbir şey yazılmadı. AsilPOS'taki doğruysa bu günün kaydını silin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS'taki fazlaysa orada düzeltin.",
+    "onarim": "Günün kaydını silmek şifre onayı ister: islem_rehberi ('AsilPOS gününü sil')."
+   }
+  ],
+  "sonRet": null,
+  "imzasizIstek": null,
+  "sonGunler": [
+   {
+    "gun": "2026-11-23",
+    "zNo": 42,
+    "zToplam": 42000.5,
+    "fis": 126,
+    "satirSayisi": 40,
+    "sayiliyor": true
+   }
+  ],
+  "eslesmeyenAdlar": {
+   "sayi": 1,
+   "ilkler": [
+    {
+     "ad": "AD MARINA",
+     "adet": 4,
+     "gun": 2
+    }
+   ]
+  },
+  "ikramdaEslesmeyenAdlar": {
+   "sayi": 0,
+   "ilkler": []
+  },
+  "asilposNedir": "AsilPOS kafedeki kasa programıdır: ürün ve fiyatı siteden alır, gün sonunu (Z, ödemeler, ikram, satış listesi) panele iter; maliyet panelde hesaplanır.",
+  "onarim": "AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.",
+  "kaynak": "Ayarlar › AsilPOS kartının verisi (anahtar ve gövde gösterilmez).",
+  "panelAdresi": "/panel/ayarlar#asilpos"
+ },
+ "hepsi": {
+  "sube": "Marina",
+  "durum": "AsilPOS",
+  "ozet": "Kasa AsilPOS (1 Kasım'dan beri).",
+  "ayrintilar": [
+   "Son gün sonu 23 Kasım (Z 42), alındı 24.11.2026 01:40.",
+   "Geçiş gününden önceki 2 gün deneme (sayılmıyor).",
+   "Gün sonu gelmeyen 1 gün: 21 Kasım. AsilPOS'ta Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider."
+  ],
+  "gecisGunu": "2026-11-01",
+  "sonGunSonu": {
+   "gun": "2026-11-23",
+   "zNo": 42,
+   "alindi": "24.11.2026 01:40"
+  },
+  "saklananGun": 62,
+  "denemeGunu": 2,
+  "gelmeyenGunler": [
+   "2026-11-21"
+  ],
+  "retler": [
+   {
+    "gun": "2026-11-22",
+    "durum": "açık: gönderim reddedildi",
+    "metin": "22 Kasım için panelde Z 40 kayıtlı; AsilPOS Z 41 gönderdi, hiçbir şey yazılmadı. AsilPOS'taki doğruysa bu günün kaydını silin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS'taki fazlaysa orada düzeltin.",
+    "onarim": "Günün kaydını silmek şifre onayı ister: islem_rehberi ('AsilPOS gününü sil')."
+   }
+  ],
+  "sonRet": null,
+  "imzasizIstek": null,
+  "sonGunler": [
+   {
+    "gun": "2026-11-23",
+    "zNo": 42,
+    "zToplam": 42000.5,
+    "fis": 126,
+    "satirSayisi": 40,
+    "sayiliyor": true
+   }
+  ],
+  "eslesmeyenAdlar": {
+   "sayi": 1,
+   "ilkler": [
+    {
+     "ad": "AD MARINA",
+     "adet": 4,
+     "gun": 2
+    }
+   ]
+  },
+  "ikramdaEslesmeyenAdlar": {
+   "sayi": 0,
+   "ilkler": []
+  },
+  "asilposNedir": "AsilPOS kafedeki kasa programıdır: ürün ve fiyatı siteden alır, gün sonunu (Z, ödemeler, ikram, satış listesi) panele iter; maliyet panelde hesaplanır.",
+  "onarim": "AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.",
+  "kaynak": "Ayarlar › AsilPOS kartının verisi (anahtar ve gövde gösterilmez).",
+  "panelAdresi": "/panel/ayarlar#asilpos"
+ },
+ "laffogato.net": {
+  "sube": "laffogato.net",
+  "durum": "AsilPOS yok",
+  "ozet": "Bu şubede AsilPOS yok: laffogato.net bir online kanal, kasası yok."
+ }
+}
