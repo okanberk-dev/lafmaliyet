@@ -253,6 +253,7 @@ gün, yöneticinin satırı). Kural saf olarak
 | Kontrol listesinin (açılış, kapanış) | kaydın gününden 60 gün sonra; yeniden çekilenin eskisi hemen |
 | Bağı kalkan (satır silindi, fotoğraf değişti) | 7 gün sonra (Geri al payı) |
 | Silinen kasa raporunun | 30 gün sonra |
+| Kalıcı silinen şubenin kayıtlarının (kasa raporu, kasadan çıkan, harcama, kontrol listesi) | 7 gün sonra; başka şubenin ya da işletme genelinin kaydına (ör. Cari'deki tedarikçi kaydı) bağlı olan ya da bekleyen bir istekte tutulan kalır ([SUBE.md](SUBE.md) › Kalıcı silme) |
 | Onay bekleyen bir istekte tutulan (geç kasa raporu) | istek beklerken silinmez, hiçbir kayda bağlanamaz; onayda raporla bağlanır (180 gün; banka POS Z 400 gün); ret ya da yöneticinin günü kendisi girmesiyle 30 gün, geri çekme ya da istekten çıkarma ile 7 gün sonra |
 | Onay bekleyen kasadan çıkan isteğinin fişi | istek beklerken silinmez; onayda satıra bağlanır (400 gün); ret, geri çekme ya da süre dolması (14 gün) ile 7 gün sonra |
 | Yöneticinin onayıyla rapordan kaldırılan Z / POS fotoğrafı | 30 gün sonra (okuması kalır) |

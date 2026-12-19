@@ -291,7 +291,11 @@ Kurallar `src/lib/sube-silme.ts`'te, eylemler `src/server/actions/branches.ts`'t
   sabah e-postasından düşer (`loadUpcoming`). Stok defterinin gece işi silinen şubenin defterine
   dokunmaz; Paraşüt'ten gelen fatura tedarikçinin varsayılanı silinen şubeyse şubesiz açılır. Kişinin, ödemenin ya da
   kontrol listesinin bugünkü şubesi silinmişse seçicide "Ad (Silinenler'de)" diye kalır (kaydın bugünkü değeri; değiştirilince
-  geri seçilmez, başka kişinin seçicisinde yoktur: `seciliKalanlar`).
+  geri seçilmez, başka kişinin seçicisinde yoktur: `seciliKalanlar`). Şubenin **bekleyen personel istekleri** Onaylar'da,
+  zilde, Bugün'ün Onaylar satırında, sabah e-postasında ve telefon bildiriminde görünmez, onay da ret de sunucuda reddedilir
+  (`silinenSubeIstekleri`, `silinenSubeKarari`; [ONAYLAR.md](ONAYLAR.md) › Kurallar); istek değişmez, geri alınınca yeniden
+  görünür. Karar şube satırını para kaydının kilidiyle tutar (önce şube satırı, sonra dönem): taşıma kararı ya da karar
+  taşımayı bekler ve silinmeyi görür.
 - **Silinenler'deki şube düzenlenmez ve açılmaz**: kimliği ve adı yeni şubeye verilmez ("Bu kimlik/ad Silinenler'deki bir
   şubede: önce geri alın ya da kalıcı silin").
 - **Silinenler bölümü:** Şubeler ve kasalar sayfasının altında katlanır: ad, silinme tarihi, kalan gün, **Geri al**, **Kalıcı
@@ -318,7 +322,11 @@ adı yeniden kullanılabilir.
 Şubenin sabit giderlerine Gelir-gider'de elle yazılmış hücreler de silinir (`pnl_entries`; kalsalardı "Silinmiş gider" diye
 işletme geneline girip "Tümü"nün giderini artırırlardı). Şubenin personel istekleri (konusundan, yükünden ya da kaydından;
 `subeninIstekleri`) silinir, bekleyen isteğin tuttuğu fotoğraf bırakılır; silinen personelin belge dosyaları (sağlık raporu …)
-işlemden sonra depodan da silinir.
+işlemden sonra depodan da silinir. Şubenin kayıtlarına (kasa raporu, kasadan çıkan, harcama, kontrol listesi cevabı) bağlı
+fotoğraflar satırlar silinmeden toplanır; silmeden sonra hiçbir bağı kalmayan **bırakılır** (`FOTOGRAF_BAGLARI`,
+`releasePhoto`: bağı kalkar, 7 gün sonra sabah işi dosyasıyla birlikte siler; işlemin içinde depoya gidilmez). Başka şubenin
+ya da işletme genelinin kaydına (Cari'deki tedarikçi kaydı dahil) bağlı ya da bekleyen bir istekte tutulan fotoğraf kalır.
+Önizleme ve işlem geçmişi bırakılan fotoğrafları boşaltılanlarda `photos` diye sayar.
 
 ### Kalıcı silmenin kuralları
 
@@ -327,7 +335,7 @@ Her (tablo, sütun) `src/server/sube-kalici-silme.ts`'te bir kez sınıflanır:
 | Sınıf | Neler |
 |---|---|
 | Silinir | Şubenin kendi verisi: kasa raporları ve düzeltmeleri, kasadan çıkanlar, sayımlar, harcamalar, sabit giderler, yatırımlar, personel kartları ve avansları, vardiyalar, hatırlatıcılar, özel günler, kontrol listeleri, ay satırları ve satış listeleri, kasa ve eski kasa günleri, stok girişleri ve sayımları, perakende kataloğu ve stok belgeleri, şube ayarları ve sürümleri, kurulum bağlantıları, platform anahtarları, menünün şube bağları, şube seçiliyken istenen fiyat önerileri, şubenin Paraşüt hesabının eşitleme günlüğü, asistanın onay bekleyen işlemleri; **durum kayıtları** (sonraki bölüm) |
-| Boşaltılır | Personel hesabının şubesi (hesap silinmez: şubesiz ve pasif olur, oturumu düşer); yöneticinin şubesi (hesap açık kalır, oturumu sürer); asistanın yaptığı işlerin şubesi ve geri alma kopyası (iş geçmişte kalır, geri alınamaz); tedarikçinin varsayılan şubesi; bildirim alıcısının şube listesi (liste boşalırsa alıcı pasif olur, çünkü boş liste "bütün şubeler" demek); işlem geçmişi ve gönderim günlüğünün şubesi (veritabanı boşaltır) |
+| Boşaltılır | Şubenin kayıtlarına bağlı, başka bağı kalmayan fotoğraflar (bırakılır, 7 gün sonra dosyasıyla silinir); personel hesabının şubesi (hesap silinmez: şubesiz ve pasif olur, oturumu düşer); yöneticinin şubesi (hesap açık kalır, oturumu sürer); asistanın yaptığı işlerin şubesi ve geri alma kopyası (iş geçmişte kalır, geri alınamaz); tedarikçinin varsayılan şubesi; bildirim alıcısının şube listesi (liste boşalırsa alıcı pasif olur, çünkü boş liste "bütün şubeler" demek); işlem geçmişi ve gönderim günlüğünün şubesi (veritabanı boşaltır) |
 | Engel (silme durur, ne yapılacağı yazılı) | Kapanmış ayda para kaydı (şube Silinenler'deyken kapanan ay da: ay açılmadan kalıcı silinmez); şubenin ya da Paraşüt hesabının faturaları; Tedarikçiler'deki borca bağlı harcama; şubenin kasasından ödenen tedarikçi kaydı (Cari); şubeler arası transfer (iptal edilmişi değil); başka şubenin bu şubenin şablonuyla açtığı kontrol listesi; başka şubenin bu şubenin ayarına bağı; müdür hesabı; başka şubenin ya da işletme genelinin bu şubenin kasadan çıkanına bağlı harcaması; başka şubenin stok belgesinde ya da içe aktarmasında bu şubenin kataloğu; **sürekli stok defteri** |
 
 Engeli kaldırmak için şube geri alınır, kayıt düzeltilir (faturanın şubesi değiştirilir, ödeme ayrılır …), şube yeniden
@@ -730,7 +738,7 @@ birden çok kasa açıkken şubenin adıyla.
 
 | Ne | Kural |
 |---|---|
-| Onaylar ve yöneticinin zili | Personel isteğinin şubesi türüne göre konudan, yükten ya da kaydından okunur (`requestBranches`, `src/server/staff-requests/branch.ts`): kasa düzeltmesi ve silmesi konudan, geç rapor, geç zayi ve kasadan çıkan yükten, fotoğraf kaldırma raporundan, zayi silme kaydından, karaoke sayacı karaokenin şubesi. Şubesi bilinmeyen istek (mal taslağı, kaydı silinmiş) her yerde görünür (`requestInScope`). Onaylar'ın üstü "öbür şubelerde N istek daha onay bekliyor" der |
+| Onaylar ve yöneticinin zili | Personel isteğinin şubesi türüne göre konudan, yükten ya da kaydından okunur (`requestBranches`, `src/server/staff-requests/branch.ts`): kasa düzeltmesi ve silmesi konudan, geç rapor, geç zayi ve kasadan çıkan yükten, fotoğraf kaldırma raporundan, zayi silme kaydından, karaoke sayacı karaokenin şubesi. Şubesi bilinmeyen istek (mal taslağı, kaydı silinmiş) her yerde görünür (`requestInScope`); şubesi Silinenler'de olan istek hiçbir yerde görünmez ve karara bağlanmaz (`silinenSubeIstekleri`). Onaylar'ın üstü "öbür şubelerde N istek daha onay bekliyor" der |
 | Sayım uyarıları (zil, Bugün) | Fiyatı girilmemiş ek kalemler şubenin sayımından; personelin geç sayım kaydı işlem kaydının sonundaki şubeden ("Ekim 2026: 3 kalem · Marina", `countLogDetail`). Şubesi yazılmamış eski kayıt her şubede sayılır |
 | Aylık harcamalar | Toplam şubenin kendi kayıtları; şubesi boş kayıtlar ve kategoriye bağlı faturalar "İşletme geneli" rozetiyle ayrı (Gelir-gider'in harcama hücresiyle aynı kural, `expenseSplit`) |
 | Ödemeler › Sabit giderlerden ekle | Şubenin ve işletme genelinin kalemleri; "Tümü"de kalemin şubesi rozette |

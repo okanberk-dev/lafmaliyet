@@ -3,9 +3,11 @@ import "server-only";
 import { eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import { accountNs } from "@/lib/parasut/accounts";
+import { RELEASED_DAYS } from "@/lib/photo-rules";
 import { FATURA_ENGELI, KAPALI_AY_ENGELI } from "@/lib/sube-silme";
 import { schema as s, type DB } from "@/server/db";
 import { staffDocKeys } from "@/server/staff-docs";
+import { releasePhoto } from "@/server/storage/photos";
 import { subeninIstekleri } from "@/server/staff-requests/branch";
 import { releaseHeld } from "@/server/staff-requests/core";
 import { BAGSIZ_SUBE_TABLOLARI, parasutHesabiniBirak, subeDurumunuSil, subeDurumuSayisi } from "@/server/sube-durumu";
@@ -365,12 +367,62 @@ export const DISARIYA_BAGLAR: Readonly<Record<string, string>> = {
   expense_categories: "işletmenin gider kategorileri: harcama silinir, kategori kalır",
   ingredients: "işletmenin hammaddeleri: şubenin sayımı, girişi ve zayisi silinir, hammadde ve alış fiyatı kalır",
   invoices: "başka şubenin ya da işletme genelinin faturası: şubenin mal girişindeki bağı ve stoğa kabulü silinir, fatura değişmez",
-  photos: "fotoğrafın kendisi kalır (rapor, harcama ve belge bağı silinir): dosya temizliği ayrı iş",
+  photos: "rapor, harcama, kasadan çıkan ve kontrol listesi bağı silinir; başka bağı kalmayan fotoğraf bırakılır (FOTOGRAF_BAGLARI: 7 gün sonra sabah işi dosyasıyla siler), başka şubenin ya da işletme genelinin kaydına bağlı olan kalır",
   products: "işletmenin ürünleri: şubenin satış satırı, zayisi ve fiyat önerisi silinir, ürün kalır",
   sale_items: "işletmenin menüsü: şubenin bağı ve fiyatı silinir, kalem kalır",
   supplier_entries: "borca bağlı harcama silinirse borcun gideri hiçbir ayda görünmez: expense_entries kuralında engel",
   users: "kaydı yazan hesap kalır",
 };
+
+/**
+ * Fotoğrafa bağ veren her (tablo, photo_id) ve satırın şubenin kaydı olup olmadığı (`subenin`: satır takma adı `b`
+ * üzerinde koşul; null: şubenin kaydı olmaz, kalıcı silme silmez). Kalıcı silmede şubenin kayıtlarına bağlı fotoğraflar
+ * toplanır; satırlar silindikten sonra hiçbir bağı (ne bu tablolarda ne bekleyen bir istekte) kalmayan fotoğraf bırakılır
+ * (releasePhoto: bağı kalkar, 7 gün sonra sabah işi dosyasıyla siler; işlemin içinde depoya gidilmez). Başka şubenin ya da
+ * işletme genelinin kaydına da bağlı fotoğraf kalır. `ai_calls` bağ değil (okumanın günlüğü, fotoğraf silinince boşalır).
+ * Fotoğrafa yeni yabancı anahtar buraya bir satır ister (tests/sube-kalici-silme-db.test.ts)
+ */
+export const FOTOGRAF_BAGLARI: readonly { tablo: string; subenin: ((id: string) => SQL) | null }[] = [
+  { tablo: "cash_report_photos", subenin: (id) => sql`b.report_id in (select id from cash_reports where branch_id = ${id})` },
+  { tablo: "cash_outs", subenin: (id) => sql`b.branch_id = ${id}` },
+  { tablo: "expense_entries", subenin: (id) => sql`b.branch_id = ${id}` },
+  { tablo: "checklist_answers", subenin: (id) => sql`b.run_id in (select id from checklist_runs where branch_id = ${id})` },
+  // Tedarikçi kaydı işletmenin (şube sütunu yok): kalıcı silme silmez, fotoğrafı onunla kalır
+  { tablo: "supplier_entries", subenin: null },
+];
+
+/** Fotoğrafın yabancı anahtar olmayan bağı: bekleyen isteğin tuttuğu fotoğraf (holdPhoto) */
+const tutulan = sql`exists (select 1 from staff_requests r where r.status = 'pending' and r.photo_ids @> array[p.id]::integer[])`;
+
+/** Şubenin kayıtlarına bağlı fotoğraflar (satırlar silinmeden önce) */
+async function subeninFotograflari(db: Okuyucu, id: string): Promise<number[]> {
+  const parcalar = FOTOGRAF_BAGLARI.flatMap((b) => (b.subenin ? [sql`select b.photo_id as id from ${t(b.tablo)} b where b.photo_id is not null and ${b.subenin(id)}`] : []));
+  const rows = (await db.execute(sql`${sql.join(parcalar, sql` union `)} order by id`)) as unknown as { id: number }[];
+  return rows.map((r) => Number(r.id));
+}
+
+/**
+ * Bırakılacak fotoğraflar: şubenin kayıtlarına bağlı olup şubenin kaydı olmayan hiçbir satıra bağlı olmayanlar (önizleme;
+ * satırlar henüz yerinde) ya da `silindi` ise hiçbir bağı kalmayanlar (uygulama; satırlar silindikten sonra)
+ */
+async function birakilacakFotograflar(db: Okuyucu, id: string, adaylar: readonly number[], silindi: boolean): Promise<number[]> {
+  if (!adaylar.length) return [];
+  const bagli = FOTOGRAF_BAGLARI.map((b) => {
+    // Şubenin satırı önizlemede bağ sayılmaz (silinecek); şube sütunu boş satır (işletme geneli) bağdır
+    const yabanci = !silindi && b.subenin ? sql` and (${b.subenin(id)}) is not true` : sql``;
+    return sql`exists (select 1 from ${t(b.tablo)} b where b.photo_id = p.id${yabanci})`;
+  });
+  const rows = (await db.execute(
+    sql`select p.id from photos p where p.id in (${sql.join(
+      adaylar.map((x) => sql`${x}`),
+      sql`, `,
+    )}) and not (${sql.join([...bagli, tutulan], sql` or `)}) order by p.id`,
+  )) as unknown as { id: number }[];
+  return rows.map((r) => Number(r.id));
+}
+
+/** Önizlemede ve işlem geçmişinde bırakılan fotoğraflar (boşaltılanlar listesinde) */
+const FOTO_TABLOSU = "photos";
 
 /** Kalıcı silmenin önizlemesi: engeller (varsa silme yapılmaz), silinecek ve boşaltılacak satırlar tablo tablo */
 export interface KaliciSilmeOnizleme {
@@ -422,6 +474,7 @@ export async function kaliciSilmeOnizleme(db: DB | Tx, id: string, kapaliAylar: 
   }
   sil.push({ tablo: DURUM_TABLOSU, sayi: await subeDurumuSayisi(db, id) });
   sil.push({ tablo: ISTEK_TABLOSU, sayi: (await subeninIstekleri(db, id)).length });
+  bos.push({ tablo: FOTO_TABLOSU, sayi: (await birakilacakFotograflar(db, id, await subeninFotograflari(db, id), false)).length });
   return { engeller: await kaliciSilmeEngelleri(db, id, kapaliAylar), silinecek: topla(sil), bosaltilacak: topla(bos) };
 }
 
@@ -429,7 +482,7 @@ export async function kaliciSilmeOnizleme(db: DB | Tx, id: string, kapaliAylar: 
  * Kuralları sırayla uygular (çağıran işlemin içinde, şube satırı kilitliyken ve engeller sıfırken), en sonda şube satırını
  * siler. Kaydı olmayan şubenin hemen silinmesi de buradan geçer (deleteBranch): sayılmayan satırları (ayar sürümü, bildirim
  * alıcısının listesi, kasa durumu) aynı kimlikle açılan şube devralmasın. Dönen: tablo başına silinen ve boşaltılan satır
- * sayısı (işlem geçmişine yazılır); `belgeler`: silinen kişilerin belge dosyaları, çağıran işlemden sonra depodan siler
+ * sayısı (işlem geçmişine yazılır; bırakılan fotoğraflar boşaltılanlarda `photos`); `belgeler`: silinen kişilerin belge dosyaları, çağıran işlemden sonra depodan siler
  * (dropStaffDocFiles)
  */
 export async function kaliciSilmeUygula(tx: Tx, id: string): Promise<{ silinen: { tablo: string; sayi: number }[]; bosaltilan: { tablo: string; sayi: number }[]; belgeler: string[] }> {
@@ -446,10 +499,15 @@ export async function kaliciSilmeUygula(tx: Tx, id: string): Promise<{ silinen: 
   if (istekler.length) await tx.delete(s.staffRequests).where(inArray(s.staffRequests.id, istekler.map((x) => x.id)));
   sil.push({ tablo: ISTEK_TABLOSU, sayi: istekler.length });
   const belgeler = await staffDocKeys(tx, (await tx.select({ id: s.staff.id }).from(s.staff).where(eq(s.staff.branchId, id))).map((x) => x.id));
+  // Şubenin kayıtlarına bağlı fotoğraflar bağlar silinmeden önce toplanır, silmeden sonra bağı kalmayanlar bırakılır
+  const fotograflar = await subeninFotograflari(tx, id);
   for (const k of KALICI_SILME_KURALLARI) {
     if (k.silinen) sil.push({ tablo: k.tablo, sayi: await calistir(k.silinen.uygula(id)) });
     if (k.uygula) (k.islem === "sil" ? sil : bos).push({ tablo: k.tablo, sayi: await calistir(k.uygula(id)) });
   }
+  const birakilan = await birakilacakFotograflar(tx, id, fotograflar, true);
+  for (const p of birakilan) await releasePhoto(p, RELEASED_DAYS, tx);
+  bos.push({ tablo: FOTO_TABLOSU, sayi: birakilan.length });
   // En sonda: işletme geneli kayıtların satırı (satış kapsamı, yok sayılan faturalar) öbür şubelerin yazımını bekletmesin
   await subeDurumunuSil(tx, id);
   sil.push({ tablo: DURUM_TABLOSU, sayi: durum });
