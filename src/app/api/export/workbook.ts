@@ -383,6 +383,17 @@ function historyText<T extends { fromMonth: string | null; versionId: number | n
 /** Gelir-gider satırının yıl toplamı: tek kaynak src/lib/calc/engine.ts › pnlYearValue (ekranın yıl sütunuyla aynı) */
 export const pnlYearTotal = pnlYearValue;
 
+/**
+ * SUMIFS'in metin ölçütü, formüle yazılacak dizgi olarak: hücresi `text`e eşit olanlar. Joker karakterler (`*`, `?`) ve
+ * kaçış karakteri (`~`) `~` ile kaçar; `=`, `<`, `>` ile başlayan ad karşılaştırma işleci sanılmasın diye önüne `=` alır;
+ * formül dizgisindeki `"` ikilenir
+ */
+export function sumifsTextCriterion(text: string): string {
+  const escaped = text.replace(/[~*?]/g, (c) => `~${c}`);
+  const criterion = /^[=<>]/.test(escaped) ? `=${escaped}` : escaped;
+  return `"${criterion.replace(/"/g, '""')}"`;
+}
+
 // ---------------------------------------------------------------------------- Çalışma kitabı
 
 /** Ürün kartından gelen sütunların notu: bugünkü kart ve ayarlar (docs/AYARLAR.md §2), ayın ayarı değil */
@@ -1522,7 +1533,9 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
   // Kafe dışı (karaoke box, ortak hesabı) kategoriler TOPLAM'a girmez: TOPLAM ve mal maliyetinden sonra ayrı satırda
   const cafeCats = cats.filter((c) => !isSeparateCategory(invoiceCats, c));
   const separateCats = cats.filter((c) => isSeparateCategory(invoiceCats, c));
-  const addCategoryRow = (cat: string, label: string) => {
+  // SUMIFS ölçütü: kafe satırında etiket hücresi ($A, etiket kategorinin adı); kafe dışı satırın etiketi "(kafe dışı, ...)"
+  // ekini taşır, Faturalar'ın Kategori hücresiyle eşleşmez: ölçütü formülde metin olarak kategorinin adı
+  const addCategoryRow = (cat: string, label: string, criterion?: string) => {
     const r = al.rowCount + 1;
     rowOf.set(cat, r);
     const vals = months.map((m, j) => {
@@ -1535,7 +1548,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       ...Object.fromEntries(
         months.map((m, j) => [
           m,
-          hasRows ? { formula: `SUMIFS(Faturalar!$H$2:$H$${last},Faturalar!$E$2:$E$${last},$A${r},Faturalar!$K$2:$K$${last},${mCol(j)}$1)`, result: ayHucresi(j, vals[j]) } : 0,
+          hasRows ? { formula: `SUMIFS(Faturalar!$H$2:$H$${last},Faturalar!$E$2:$E$${last},${criterion ?? `$A${r}`},Faturalar!$K$2:$K$${last},${mCol(j)}$1)`, result: ayHucresi(j, vals[j]) } : 0,
         ]),
       ),
       t: months.length ? { formula: `SUM(B${r}:${mCol(months.length - 1)}${r})`, result: satirToplami(vals) } : 0,
@@ -1606,7 +1619,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
     if (Math.abs(off) >= 0.01) gr.getCell(m).note = `İç denetim: panelin mal alımı ${tl(model.goodsPurchases(m), 2)}, faturalardan beklenen ${tl(model.goodsPurchases(m) - off, 2)}; ${tl(Math.abs(off), 2)} fark açıklanamıyor.`;
   });
   for (const cat of separateCats) {
-    const row = addCategoryRow(cat, `${nameOf(cat)} (kafe dışı, TOPLAM'a girmez)`);
+    const row = addCategoryRow(cat, `${nameOf(cat)} (kafe dışı, TOPLAM'a girmez)`, sumifsTextCriterion(nameOf(cat)));
     row.font = { italic: true, color: { argb: "FF6B21A8" } };
   }
 }
