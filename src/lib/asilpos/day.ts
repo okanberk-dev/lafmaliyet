@@ -220,6 +220,12 @@ const ikramSchema = z.object({
   personKind: soft(z.enum(["personel", "musteri", "patron"]).nullable()),
 });
 
+/**
+ * İptalin türü (kasa KS33'ün sonrası): `tahsilat` aynı gün iptal edilen açık hesap (cari) tahsilatı, `odeme` satış ödemesinin
+ * iptali. Alan yoksa (bugünkü kasa) ödeme iptali sayılır
+ */
+export const REFUND_KINDS = ["odeme", "tahsilat"] as const;
+
 /** Faz 2: günün iptal edilen bir ödemesi; `name` ödeme türünün adı (kişi değil) */
 const refundSchema = z.object({
   amount: tl,
@@ -232,6 +238,12 @@ const refundSchema = z.object({
     .nullable()
     .transform((v) => v || null),
   reason: reasonText,
+  /**
+   * İsteğe bağlı (yalnız ekleme): iptalin türü (REFUND_KINDS). Tahsilat iptali gün görünümünde ve e-postada ödeme
+   * iptallerinden ayrı satırda (src/lib/asilpos/gun-ayrinti.ts). Tanınmayan değer yalnız bu alanı düşürür (satır ödeme
+   * iptali kalır; yolu günlüğe)
+   */
+  kind: soft(z.enum(REFUND_KINDS)),
 });
 
 /**
@@ -853,6 +865,10 @@ function droppedSoftFields(json: unknown, data: PosDayPush): string[] {
   });
   data.payments.forEach((p, i) => {
     if (sent(raw.payments?.[i], "kind") && p.kind === undefined) out.push(`payments.${i}.kind`);
+  });
+  const rawRefunds = Array.isArray(raw.refunds) ? (raw.refunds as Record<string, unknown>[]) : [];
+  (data.refunds ?? []).forEach((r, i) => {
+    if (sent(rawRefunds[i], "kind") && r.kind === undefined) out.push(`refunds.${i}.kind`);
   });
   for (const k of ["errorCode", "batches", "dayCard"] as const) if (data.bankPos && sent(raw.bankPos, k) && data.bankPos[k] === undefined) out.push(`bankPos.${k}`);
   if (data.offDevice && sent(raw.offDevice, "cardTips") && data.offDevice.cardTips === undefined) out.push("offDevice.cardTips");

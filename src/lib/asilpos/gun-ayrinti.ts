@@ -14,6 +14,9 @@ import { kurus } from "../money";
  * - Yazarkasadan geçmeyen: mali fişi yazarkasada kesilmeyen satış ödemeleri (başka POS, "Başka yoldan aldım"); banka
  *   POS'unun (Pavo) batch'inde ve yazarkasanın Z'sinde yoktur
  * - Ödeme iptalleri: günün iptal edilen ödemeleri (ödeme türünün adıyla; kişi değil)
+ * - Tahsilat iptalleri: aynı gün iptal edilen açık hesap (cari) tahsilatları (kasa KS33; `refunds[]` satırı `kind:
+ *   "tahsilat"`). Ödeme iptallerinin sayısına ve toplamına karışmaz: kendi satırı ve tek tek bölümü (tutar ve neden). Alanı
+ *   yollamayan kasada (bugünkü) her satır ödeme iptalidir, görünüm değişmez. Yalnız gösterim, hesaba girmez
  * - İptal edilen kalemler: hazırlanmış olan zayi tüketimidir (src/lib/asilpos/ikram.ts iptalWasteLines), hazırlanmamış
  *   yalnız bilgi; kapanmış adisyondan iade (`refund`) ayrı satırda
  * - Yazarkasa Z no (okcZNo): AsilPOS'un Z no'sundan ayrı, kasa raporunun "Yazarkasa Z no"suna otomatik yazılır
@@ -33,8 +36,13 @@ import { kurus } from "../money";
 export interface AsilposDayDetail {
   /** Başlık ve satırlar (etiket, değer); boş bölüm yazılmaz */
   sections: { title: string; rows: [string, string][] }[];
-  /** Ödeme iptalleri tek tek (ad ödeme türünün adı) */
+  /** Ödeme iptalleri tek tek (ad ödeme türünün adı); tahsilat iptali burada yok */
   refunds: { name: string; amount: string; reason: string | null }[];
+  /**
+   * Tahsilat iptalleri tek tek (`refunds[].kind: "tahsilat"`); bölümü `sections`'ta, sayısı özette. Yalnız tahsilat iptali
+   * varken yazılır; yoksa tahsilat iptali yok
+   */
+  collectionVoids?: { name: string; amount: string; reason: string | null }[];
   /** "Düzeltme: gün yeniden açıldı (Geç gelen masa)"; düzeltilmemiş günde null */
   correction: string | null;
 }
@@ -59,13 +67,15 @@ const signedMoney = (v: number, para: ParaBicimi) => (v > 0 ? `+${para.money(v)}
 
 /**
  * Yöneticinin gün görünümündeki "Ayrıntı" katının özetine giren hassas işlemler (kat bunlardan biri varken açık gelir;
- * Pavo uyumlu olsa da): AsilPOS günü düzeltti (yeniden açma, gönderim sonrası değişiklik) ve ödeme iptalleri
+ * Pavo uyumlu olsa da): AsilPOS günü düzeltti (yeniden açma, gönderim sonrası değişiklik), ödeme iptalleri ve tahsilat
+ * iptalleri (ayrı sayılır)
  */
-export function dayDetailNotes(detail: Pick<AsilposDayDetail, "correction" | "refunds"> | null): string[] {
+export function dayDetailNotes(detail: Pick<AsilposDayDetail, "correction" | "refunds" | "collectionVoids"> | null): string[] {
   if (!detail) return [];
   const out: string[] = [];
   if (detail.correction) out.push("AsilPOS düzeltti");
   if (detail.refunds.length) out.push(`${detail.refunds.length} ödeme iptali`);
+  if (detail.collectionVoids?.length) out.push(`${detail.collectionVoids.length} tahsilat iptali`);
   return out;
 }
 
@@ -77,6 +87,11 @@ const COLLECTION_LABEL: Record<string, string> = {
   online: "Online tahsilat (cari)",
   other: "Diğer tahsilat (cari)",
 };
+
+/** Tahsilat iptallerinin bölümü (gün görünümü ve e-posta) */
+export const TAHSILAT_IPTAL_BASLIGI = "İptal edilen tahsilatlar (AsilPOS)";
+/** Tahsilat iptalleri bölümünde satır satır yazılan en çok iptal (fazlası tek satırda sayılır) */
+export const COLLECTION_VOID_LINES_MAX = 20;
 
 /** Şirket kartı bölümünde satır satır yazılan en çok harcama (fazlası tek satırda sayılır) */
 export const CARD_LINES_MAX = 20;
@@ -110,9 +125,17 @@ export function asilposDayDetail(
   if (d.offDevice) {
     pay.push(["Yazarkasadan geçmeyen kart", para.money(d.offDevice.card)], ["Yazarkasadan geçmeyen nakit", para.money(d.offDevice.cash)]);
   }
-  const refunds: PosRefund[] = d.refunds ?? [];
+  // Tahsilat iptali (`kind: "tahsilat"`) ödeme iptallerinden ayrı; türsüz satır (bugünkü kasa) ödeme iptalidir
+  const refunds: PosRefund[] = (d.refunds ?? []).filter((x) => x.kind !== "tahsilat");
+  const voids: PosRefund[] = (d.refunds ?? []).filter((x) => x.kind === "tahsilat");
   if (d.refunds) pay.push(["Ödeme iptalleri", refunds.length ? `${refunds.length} · ${para.money(sum(refunds.map((x) => x.amount)))}` : "yok"]);
+  if (voids.length) pay.push(["Tahsilat iptalleri", `${voids.length} · ${para.money(sum(voids.map((x) => x.amount)))}`]);
   if (pay.length) sections.push({ title: "Ödemeler (AsilPOS)", rows: pay });
+  if (voids.length) {
+    const rows = voids.slice(0, COLLECTION_VOID_LINES_MAX).map((x): [string, string] => [x.reason ? `${x.name} · ${x.reason}` : x.name, para.money(x.amount)]);
+    if (voids.length > COLLECTION_VOID_LINES_MAX) rows.push(["…", `${voids.length - COLLECTION_VOID_LINES_MAX} tahsilat iptali daha`]);
+    sections.push({ title: TAHSILAT_IPTAL_BASLIGI, rows });
+  }
   if (d.iptal) {
     const prepared = d.iptal.filter((l) => l.prepared);
     // Kapanmış adisyondan iade (`refund`, hazırlanmamış): hazırlanmamış iptalle karışmaz, ayrı satırda (son denetim, 24
@@ -202,6 +225,8 @@ export function asilposDayDetail(
   return {
     sections,
     refunds: refunds.map((x) => ({ name: x.name, amount: para.money(x.amount), reason: x.reason })),
+    // Yalnız tahsilat iptali varken: alanı yollamayan kasanın günü bugünkü ayrıntıyla birebir (anahtar da yok)
+    ...(voids.length ? { collectionVoids: voids.map((x) => ({ name: x.name, amount: para.money(x.amount), reason: x.reason })) } : {}),
     correction: d.correction ? `Düzeltme: ${correctionText(d.correction)}` : null,
   };
 }
