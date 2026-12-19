@@ -92,7 +92,7 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
           <LeakTable title="En çok kaçan kalemler" description="Sayımı tahminden en çok TL eksik çıkanlar." lines={r.leaks} empty="Eksik çıkan kalem yok." />
           <LeakTable title="Fazla çıkanlar" description="Sayımı tahminden fazla: faturası bu şubeye işaretlenmemiş mal ya da öbür şubeden getirilen." lines={r.surplus} empty="Fazla çıkan kalem yok." />
           <details className="rounded-card bg-panel">
-            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-ink">Bütün kalemler ({num(r.lines.length)})</summary>
+            <summary className="cursor-pointer rounded-card px-5 py-4 text-sm font-semibold text-ink">Bütün kalemler ({num(r.lines.length)})</summary>
             <LeakRows lines={r.lines} />
           </details>
         </div>

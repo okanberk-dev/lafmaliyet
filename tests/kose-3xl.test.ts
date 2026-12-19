@@ -73,6 +73,19 @@ test("pencere ve alt sayfa rounded-modal; bölüm, katlanır özet ve kuyu round
     assert.match(s, /rounded-card bg-panel/, f);
     assert.match(s, /<summary[^>]*\brounded-card\b/, `${f}: özet`);
   }
+  // Kartın kenarına oturan katlanır bölüm: kap ve özet aynı köşede (yoksa özetin odak halkası temel kuralın 10 px'iyle
+  // kartın köşesinden taşar)
+  for (const [f, ozet] of [
+    ["src/app/panel/personel/belgeler/docs-board.tsx", "Ayrılanların belgeleri"],
+    ["src/app/panel/raporlar/kacak/page.tsx", "Bütün kalemler"],
+    ["src/app/panel/raporlar/kacak/magaza.tsx", "Bütün ürünler"],
+  ]) {
+    const s = read(f);
+    const m = s.match(new RegExp(`<details className="([^"]+)">\\s*<summary className="([^"]+)">${ozet}`));
+    assert.ok(m, `${f}: katlanır bölüm`);
+    assert.match(m[1], /\brounded-card\b/, `${f}: kap`);
+    assert.match(m[2], /\brounded-card\b/, `${f}: özet`);
+  }
   // Hesabım'ın iki adımlı doğrulaması (panel): QR kuyusu ve kurtarma kodu kuyusu kart; giriş ekranındaki eşi kendi dilinde
   const tf = read("src/app/panel/hesap/two-factor.tsx");
   assert.match(tf, /gap-3 rounded-card bg-panel p-4/);
@@ -90,10 +103,11 @@ test("iskeletler yerini tuttuğu öğenin köşesinde", () => {
   const skel = (f: string) => [...read(f).matchAll(/<Skeleton (?:key=\{i\} )?className=(?:"([^"]+)"|\{`([^`]+)`\})/g)].map((m) => m[1] ?? m[2]);
   // Reçete defteri: arama alanı ve ambalaj anahtarı hap, kategori çipleri şeridi hap, reçete kartları kart
   assert.deepEqual(skel("src/app/panel/receteler/page.tsx"), ["h-9 flex-1 rounded-full", "h-9 w-28 rounded-full sm:w-40", "h-10 w-full max-w-xl rounded-full", "h-56 rounded-card"]);
-  // Reçete kartı: başlık ikonu ve başlık yazısı, malzeme karosu ve satırı kendi köşesinde; fiyat ve fire alanı, özet
-  // sekmesi hap; özet listesi ve alttaki kart kart
+  // Reçete kartı: başlık ikonu kitin CardHeader ikonu (rounded-full daire, ikon karosu değil) olduğu için hap; başlık yazısı,
+  // malzeme karosu ve satırı kendi köşesinde; fiyat ve fire alanı, özet sekmesi hap; özet listesi ve alttaki kart kart
+  assert.match(read("src/components/ui/card.tsx"), /flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken/);
   assert.deepEqual(skel("src/app/panel/urunler/[id]/page.tsx"), [
-    "size-9 rounded-lg bg-surface",
+    "size-9 rounded-full bg-surface",
     "h-9 w-56 bg-surface",
     "size-9 shrink-0 bg-surface",
     "h-11 flex-1 bg-surface/70",

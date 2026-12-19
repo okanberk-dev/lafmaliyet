@@ -80,7 +80,7 @@ function RecipeSkeleton() {
         <div className="min-w-0 space-y-4">
           <div className="space-y-2.5 rounded-card bg-panel p-5">
             <div className="mb-4 flex items-center gap-3">
-              <Skeleton className="size-9 rounded-lg bg-surface" />
+              <Skeleton className="size-9 rounded-full bg-surface" />
               <Skeleton className="h-9 w-56 bg-surface" />
             </div>
             {Array.from({ length: 6 }, (_, i) => (

@@ -61,8 +61,8 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
     `rounded-t-modal`, genişte `sm:rounded-modal`). Katlanır bölümün özeti ya da açma düğmesi dış kabın köşesini alır
     (odak halkası ve üzerine gelme zemini kartın köşesinde kalır).
   - İskelet (`Skeleton`, varsayılanı `rounded-xl`) köşesini çağrıda, yerini tuttuğu gerçek öğeden alır: kart ve liste
-    kutusu `rounded-card`; alan, düğme, sekme ve çip şeridi `rounded-full`. İkon karosu, menü ve liste satırı ve başlık
-    yazısının yeri varsayılanda kalır. Varsayılan değiştirilmez: köşesiz çağrıların hepsini birden çevirirdi.
+    kutusu `rounded-card`; alan, düğme, sekme, çip şeridi ve kart başlığının ikon dairesi `rounded-full`. İkon karosu,
+    menü ve liste satırı ve başlık yazısının yeri varsayılanda kalır. Varsayılan değiştirilmez: köşesiz çağrıların hepsini birden çevirirdi.
   - Giriş ekranları kendi dilindedir (giriş, iki adımlı doğrulama kurulumu, davet, bağlan, konsolun girişi ve parola
     kurtarması; sahibin 29 Kasım 2026 isteği, `giris/auth-ui.tsx`): kart (`authCard`) 20 px, içindeki 56 px'lik
     çerçeveli alanlar ve bilgi kutuları 8 px; kitin köşe kuralı bu ekranlara uygulanmaz. Ekranın yükleme iskeleti

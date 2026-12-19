@@ -122,9 +122,12 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
   });
 
   test("Tuzla, Marina ve Tümü: sayfanın çizimi PN13 öncesi sayfayla bayt bayt aynı; Nairobi ve şilin karışmaz", async () => {
-    // Bilinen tek fark köşe kararı (docs/TASARIM.md §1 "Köşe rolü"): katlanır bölüm 20 px'ten kartın 18 px'ine geçti. Taban
-    // dosyası değişmez; çizimi bu sınıf eşlenerek karşılaştırılır, başka bayt farkı yoktur
-    const kose = (html: string) => html.replaceAll('class="rounded-3xl bg-panel"', 'class="rounded-card bg-panel"');
+    // Bilinen tek fark köşe kararı (docs/TASARIM.md §1 "Köşe rolü"): katlanır bölüm 20 px'ten kartın 18 px'ine geçti, özeti
+    // dış kabın köşesini aldı. Taban dosyası değişmez; çizimi bu iki sınıf eşlenerek karşılaştırılır, başka bayt farkı yoktur
+    const kose = (html: string) =>
+      html
+        .replaceAll('class="rounded-3xl bg-panel"', 'class="rounded-card bg-panel"')
+        .replaceAll('<summary class="cursor-pointer px-5 py-4 ', '<summary class="cursor-pointer rounded-card px-5 py-4 ');
     for (const secim of ["tuzla", "marina", ALL_BRANCHES]) {
       for (const sp of [{}, { ay: o.ay }, { ay: "2026-10" }] as Record<string, string>[]) {
         await girisYap(o, o.users.admin, secim);
