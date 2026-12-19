@@ -152,6 +152,8 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     matched: l.matched,
     noRecipe: l.noRecipe,
     legacy: l.legacy,
+    // Mağaza ürünü (PN07): bütün günleri perakende kimlikli; eşleşmeyen sayılmaz, panelin ürününe bağlanmaz. Yalnız doğruyken
+    ...(l.perakende ? { perakende: true as const } : {}),
     siteMenuId: l.line.asilpos && !l.matched && !l.line.isService ? (siteByName.get(l.line.posName)?.siteMenuId ?? null) : null,
     siteSlot: l.line.asilpos && !l.matched && !l.line.isService ? (siteByName.get(l.line.posName)?.slot ?? null) : null,
     unitCost: l.unitCost,
@@ -350,6 +352,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
               <>
                 Ort. maliyet oranı {pct(sales.avgCostRatio)}
                 {sales.legacy.length ? <span className="block">{num(sales.legacy.length)} eski ürün (maliyet tahmini)</span> : null}
+                {sales.perakende.length ? <span className="block">{num(sales.perakende.length)} mağaza ürünü (eşleşmeyen sayılmaz)</span> : null}
                 {unmatched ? (
                   // Kartın döküm düğmesinin üstünde kalır (konumlu): dokununca doğrudan tabloya iner
                   <Link
@@ -508,6 +511,8 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
     revenue: l.line.revenue,
     note: l.line.note,
     ...(l.line.asilpos ? { asilposGun: l.line.asilpos.days } : {}),
+    // Mağaza ürünü (PN07): kasanın mağaza kataloğundan gelen satır
+    ...(l.line.asilpos && l.perakende ? { magaza: true as const } : {}),
   }));
   const listPeriod = sales.lines.length ? model.listPeriod(month) : null;
   const infoValues = {

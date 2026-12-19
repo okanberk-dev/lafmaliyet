@@ -650,7 +650,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     `YABANCI_BRUT_EKRANDA`), "bu şubede gösterilmez" demez.
   - **Kapsam dışı:** brüt kâr "Kâr / zarar (kayıtlı giderlerle)"ya girmez (P11'in tanımı değişmedi). Önceki günlerin
     fişinden yapılan iadeler satış satırlarında olmadığı için brüt marja girmez (iadeli görünümde ipucu söyler). Satışlar'ın
-    satır tablosu katalog bağını henüz göstermez (PN07'nin kalanı).
+    satır tablosu bütünüyle kimlikli AsilPOS satırını "Mağaza ürünü · AsilPOS · N gün" rozetiyle ayırır (PN07'nin kalanı;
+    [ASILPOS.md](ASILPOS.md) › Gün sonu › Mağaza satırı); maliyet ve kâr sütunu bu tabloda yok.
   - **Testler:** `tests/yabanci-brut-marj.test.ts` (kural, bilinmeyenin ayrılması, 0 ve kuruşlu alış fiyatı, tanınmayan
     vergi kodu, yıl toplamı, metinler, not, tip koşulu, birleştirmenin bağı taşıması) ve `tests/yabanci-brut-marj-db.test.ts`
     (Kenya mağazasında brüt kâr 3.500 KES ve marj %53,8 iki ekranda; bilinmeyen 2.500 KES ayrı; rol kapısı; kafe ve oranı

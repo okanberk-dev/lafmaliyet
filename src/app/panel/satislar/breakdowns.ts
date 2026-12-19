@@ -22,12 +22,26 @@ export interface SalesBreakdowns {
   unmatched: BreakdownGroup[];
 }
 
-type Kind = "matched" | "unmatched" | "service" | "legacy";
+type Kind = "matched" | "unmatched" | "service" | "legacy" | "perakende";
 
-const kindOf = (l: SalesLineCalc): Kind => (l.line.isService ? "service" : l.matched ? "matched" : l.legacy ? "legacy" : "unmatched");
+const kindOf = (l: SalesLineCalc): Kind => (l.line.isService ? "service" : l.matched ? "matched" : l.legacy ? "legacy" : l.perakende ? "perakende" : "unmatched");
 
 /** Tablodaki ?durum= değerleri (sales-client.tsx FILTER_STATUS) */
-const DURUM: Record<Kind, string> = { matched: "eslesen", unmatched: "eslesmeyen", service: "hizmet", legacy: "eski" };
+const DURUM: Record<Kind, string> = { matched: "eslesen", unmatched: "eslesmeyen", service: "hizmet", legacy: "eski", perakende: "magaza" };
+
+/**
+ * Mağaza ürünü satırlarının kataloğa bağlı ve bağsız (reddedilen kimlik ya da bağı düşmüş) adedi (PN07; PN12'nin brüt
+ * marjıyla aynı ayrım: bağlı parça perakendeBaglari, kalanı maliyeti bilinmeyen)
+ */
+function perakendeAdetleri(ls: readonly SalesLineCalc[]): { bagli: number; bagsiz: number } {
+  let bagli = 0;
+  let toplam = 0;
+  for (const l of ls) {
+    toplam += l.line.qty;
+    for (const b of l.line.perakendeBaglari ?? []) bagli += b.qty;
+  }
+  return { bagli, bagsiz: toplam - bagli };
+}
 
 /** Satış tablosuna inen bağlantı: durum ve arama süzgeci adreste, tablo istemcide süzer */
 export function salesListHref(month: string, kind: Kind, ara?: string): string {
@@ -72,7 +86,13 @@ function bucketsOf(lines: SalesLineCalc[], month: string): Bucket[] {
           ? { key: "hizmet", label: "HİZMET (maliyetsiz)", note: "Ürüne bağlanmayan hizmet satırları; malzeme maliyeti yok." }
           : kind === "legacy"
             ? { key: "eski", label: "Eski ürünler (tahmini)", note: "Menüden kalkmış ürünler; maliyeti ortalama orandan tahmin edilir, eşleşmeyen sayılmaz." }
-            : { key: "eslesmeyen", label: "Eşleşmeyen", note: "Menüye bağlanmamış satırlar; maliyeti ortalama orandan tahmin edilir." };
+            : kind === "perakende"
+              ? {
+                  key: "magaza",
+                  label: "Mağaza ürünleri (tahmini)",
+                  note: "Kasanın mağaza kataloğundan gelen satırlar; menüye bağlanmaz, eşleşmeyen sayılmaz. Maliyeti ortalama orandan tahmin edilir.",
+                }
+              : { key: "eslesmeyen", label: "Eşleşmeyen", note: "Menüye bağlanmamış satırlar; maliyeti ortalama orandan tahmin edilir." };
     const bucket = buckets.get(b.key) ?? { ...b, items: [], lines: [] };
     buckets.set(b.key, bucket);
     bucket.lines.push(l);
@@ -131,6 +151,10 @@ export function salesBreakdowns(
   // "Eski ürün" bırakılanlar: eşleşmeyen sayısına girmez, maliyeti aynı yolla (net ciro × ortalama oran) tahmini
   const legacy = byKind("legacy");
   const services = byKind("service");
+  // Mağaza ürünü (PN07): eşleşmeyen sayısına girmez, maliyeti aynı yolla tahmini
+  const perakende = byKind("perakende");
+  const perakendeNet = total(perakende, (l) => l.net);
+  const perakendeCost = total(perakende, (l) => l.cost);
   const unmatchedNet = total(unmatched, (l) => l.net);
   const unmatchedCost = total(unmatched, (l) => l.cost);
   const legacyNet = total(legacy, (l) => l.net);
@@ -236,6 +260,16 @@ export function salesBreakdowns(
               },
             ]
           : []),
+        ...(perakende.length
+          ? [
+              {
+                key: "perakende",
+                label: "Mağaza ürünleri (tahmini)",
+                sub: `${num(perakende.length)} POS kalemi · net ciro ${tl(perakendeNet)} × ort. maliyet oranı ${pct(sales.avgCostRatio)}`,
+                amount: -perakendeCost,
+              },
+            ]
+          : []),
       ],
     },
     { key: "komisyon", label: "Komisyon", rows: [{ key: "commission", label: "POS komisyonu", sub: commissionSub, amount: -sales.commission }] },
@@ -284,6 +318,7 @@ export function salesBreakdowns(
         ...(legacy.length
           ? [{ key: "legacy", label: "Eski ürün (tahmini)", sub: `Ciro ${tl(revenueOf(legacy))}`, amount: legacy.length, href: salesListHref(month, "legacy") }]
           : []),
+        ...(perakende.length ? [perakendeDurumu(perakende, revenueOf(perakende), month)] : []),
       ],
     },
     {
@@ -324,9 +359,27 @@ export function salesBreakdowns(
               },
             ]
           : []),
+        ...(perakende.length
+          ? [
+              {
+                key: "perakende-estimate",
+                label: "Mağaza ürünlerine eklenen maliyet",
+                sub: `Net ciro ${tl(perakendeNet)} × ${pct(sales.avgCostRatio)}`,
+                amount: 0,
+                display: tl(perakendeCost),
+              },
+            ]
+          : []),
       ],
     },
   ];
 
   return { revenue, grossProfit, qty, unmatched: unmatchedGroups };
+}
+
+/** "Bütün POS kalemleri"nin mağaza ürünü satırı: ciro ve kataloğa bağlı / bağsız adet (PN07) */
+function perakendeDurumu(ls: readonly SalesLineCalc[], ciro: number, month: string): BreakdownRow {
+  const a = perakendeAdetleri(ls);
+  const kirilim = a.bagsiz > 1e-9 ? ` · kataloğa bağlı ${num(a.bagli)} adet, bağsız ${num(a.bagsiz)} adet` : "";
+  return { key: "perakende", label: "Mağaza ürünü", sub: `Ciro ${tl(ciro)}${kirilim}`, amount: ls.length, href: salesListHref(month, "perakende") };
 }

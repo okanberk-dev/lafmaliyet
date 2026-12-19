@@ -229,7 +229,18 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   `tests/asilpos-perakende-kimligi.test.ts`, `tests/asilpos-perakende-kimligi-db.test.ts`,
   `tests/asilpos-perakende-kimligi-baglama-db.test.ts`. Yabancı mağazanın brüt marjı bu bağı okur (PN12: ay okuması bağı
   `SalesLine.perakendeBaglari`'na toplar, grup anahtarı değişmez; [PARA-BICIMI.md › Brüt marj](PARA-BICIMI.md#dönüşen-ekranlar)).
-  Satışlar henüz okumaz: ay toplamı kimlikli satırı ürünsüz satır gibi gösterir, "Ürünle eşleştir" onu bağlamaz.
+  **Satışlar'da "Mağaza ürünü"** (PN07'nin kalanı, 19 Aralık 2026): ay okuması kimlikli günlerin adedini ve cirosunu
+  satıra toplar (`SalesLine.perakendeKimlikli`; grup anahtarı değişmez, kimlikli günü olmayan satırda alan hiç yok: kafenin
+  veri kümesi bayt bayt aynı). Satırın bütün günleri kimlikliyse motor onu eşleşmeyenlerden ayırır (`MonthSales.perakende`,
+  `SalesLineCalc.perakende`): Satışlar'ın tablosunda "Mağaza ürünü" rozeti (düğme değil: ürün seçici açılmaz) ve
+  `?durum=magaza` süzgeci, eşleşmeyen kartında "N mağaza ürünü (eşleşmeyen sayılmaz)", kartın ve Genel bakış'ın net satış
+  dökümünde ayrı bölüm; toplu öneri uygulanmaz. Aynı satırda kimliksiz gün de varsa (karışık) satır eşleşmeyende kalır:
+  kimliksiz günü eşleştirilebilir. Böylece Satışlar'ın eşleşmeyen sayacı Ayarlar › AsilPOS kartının eşleşmeyen adlarıyla
+  aynı ayrımı yapar. Yalnız sınıflandırmadır: mağaza ürününün maliyeti eşleşmeyen satır gibi net ciro × ortalama maliyet
+  oranıyla kalır, ay toplamı, maliyet ve kâr değişmez; alış fiyatıyla brüt marj yabancı mağazada PN12'nin kartındadır
+  (döküm kataloğa bağlı ve bağsız adedi PN12'nin ayrımıyla söyler). Yabancı para birimli şubenin satır tablosunda AsilPOS
+  rozeti "Mağaza ürünü · AsilPOS · N gün" olur. Testler `tests/satislar-magaza-urunu.test.ts`,
+  `tests/satislar-magaza-urunu-db.test.ts`.
 - **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
   işareti, hizmet, KP-20b'den mağaza satırının perakende kimliği ve perakende ürünü; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten
