@@ -21,9 +21,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import ExcelJS from "exceljs";
 
+import { moneyLines, signedPara } from "../src/lib/assistant/op-contract";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
 
@@ -76,6 +77,17 @@ const ONCEKI: Record<string, string> = {
   "hatirlaticiOdendiGenel › tuzla": "400d6a0dac7ca059dc07c7cdb90a777badbf77f92607358d88ed55e93fbee9d1",
   "hatirlaticiOdendiGenel › marina": "400d6a0dac7ca059dc07c7cdb90a777badbf77f92607358d88ed55e93fbee9d1",
   "hatirlaticiOdendiGenel › hepsi": "400d6a0dac7ca059dc07c7cdb90a777badbf77f92607358d88ed55e93fbee9d1",
+};
+
+/**
+ * (e) Tuzla'nın vardiya kartları (part-time farkı ₺ ile), vardiya kartının şube para birimine bakmasından ÖNCEKİ kodla
+ * alınmış özetler. Yeniden üretilmez
+ */
+const VARDIYA_ONCEKI: Record<string, string> = {
+  "vardiyaHucre › tuzla": "e3a558ee919d7436c685fbe69d64c106b417608d53c1d992e37dfcedc8844ab8",
+  "vardiyaHucre › hepsi": "e3a558ee919d7436c685fbe69d64c106b417608d53c1d992e37dfcedc8844ab8",
+  "vardiyaHafta › tuzla": "7d2cef543834348af926b8cc5981e7e5b5ae7b4f8ff96ccf5e04a08e87d224a0",
+  "vardiyaHafta › hepsi": "7d2cef543834348af926b8cc5981e7e5b5ae7b4f8ff96ccf5e04a08e87d224a0",
 };
 
 const KAPSAMLAR = ["tuzla", "marina", ALL_BRANCHES] as const;
@@ -352,6 +364,73 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
       }
     } finally {
       await o.db.delete(s.branches).where(eq(s.branches.id, "tanimsiz"));
+    }
+  });
+
+  // ---------------------------------------------------------------- (e) Vardiya kartının part-time farkı
+
+  test("(e) vardiya kartı: Nairobi'de eski part-time kaydı varken Para etkisi satırı yok, ₺ yok, not neden söyler; Tuzla'nın part-time farkı aynı", async () => {
+    // Part-time kişi iki şubede: Tuzla'da Vardiya'ya bağlı (günlük 1.500 ₺), Nairobi'de P10c'den önce yazılmış eski kayıt
+    // (bugün personel yazımı ana para kilidinden geçer; kayıt doğrudan eklenir). Hafta iki aya bölünür (Kasım/Aralık)
+    const gun = (i: number) => `2026-${i === 0 ? "11-30" : `12-0${i}`}`;
+    const kisiler = [
+      { branchId: "tuzla", name: "Zeynep Part", ref: "n:zeynep part" },
+      { branchId: "nairobi", name: "Wanjiru Part", ref: "n:wanjiru part" },
+    ];
+    const vardiyalar = await o.db
+      .insert(s.shifts)
+      .values(kisiler.map((k) => ({ branchId: k.branchId, date: gun(1), personRef: k.ref, userId: null, personName: k.name, kind: "work" as const, startMin: 600, endMin: 1080, updatedByName: "Ali" })))
+      .returning({ id: s.shifts.id });
+    const personel = await o.db
+      .insert(s.staff)
+      .values(kisiler.map((k) => ({ branchId: k.branchId, name: k.name, kind: "part_time" as const, dailyWage: 1500, personRef: k.ref, startMonth: "2026-01" })))
+      .returning({ id: s.staff.id });
+    try {
+      const tek = (kisi: string, sube?: string) => ({ ...(sube ? { sube } : {}), kisi, gunler: [{ gun: gun(0), metin: "10-18" }, { gun: gun(2), metin: "12-20" }] });
+      const toplu = (kisi: string, sube?: string) => ({ ...(sube ? { sube } : {}), kisiler: [{ kisi, gunler: [{ gun: gun(0), metin: "10-18" }, { gun: gun(3), metin: "izin" }, { gun: gun(4), metin: "09-17" }] }] });
+
+      // Türkiye: Tuzla'nın kartları (part-time farkı ₺ ile) değişiklikten önceki kodla alınan özetle aynı
+      const simdi: Record<string, string> = {};
+      for (const k of ["tuzla", ALL_BRANCHES]) {
+        const sube = k === ALL_BRANCHES ? "Tuzla" : undefined;
+        for (const [ad, op, girdi] of [
+          ["vardiyaHucre", "vardiya_hucre_yaz", tek("Zeynep Part", sube)],
+          ["vardiyaHafta", "vardiya_hafta_yaz", toplu("Zeynep Part", sube)],
+        ] as const) {
+          const r = acik(await kart(k, op, girdi), `${ad} › ${k}`);
+          const para = r.kart.money as { delta: number; birim?: string }[];
+          assert.ok(para.length > 0 && para.every((m) => m.birim === undefined), `${ad} › ${k}: ${JSON.stringify(para)}`);
+          // Kartın Para etkisi satırı ekranda signedPara ile yazılır: birimsiz satır Türk lirasıyla
+          assert.ok(para.every((m) => signedPara(m.delta, m.birim).endsWith(" ₺")), `${ad} › ${k}`);
+          assert.ok("paraEtkisi" in r.ozet, `${ad} › ${k}: ${JSON.stringify(r.ozet)}`);
+          simdi[`${ad} › ${k}`] = ozet(r);
+        }
+      }
+      assert.deepEqual(simdi, pick(VARDIYA_ONCEKI, Object.keys(simdi)));
+
+      // Nairobi: Para etkisi satırı yok, ₺ ve TL yok; uyarı part-time ücretinin bu şubede hesaplanmadığını söyler
+      const { YABANCI_PART_TIME_NOTU } = await import("../src/server/assistant-ops/shift-week");
+      for (const [k, sube] of [
+        ["nairobi", undefined],
+        [ALL_BRANCHES, "Nairobi"],
+      ] as const) {
+        for (const [op, girdi] of [
+          ["vardiya_hucre_yaz", tek("Wanjiru Part", sube)],
+          ["vardiya_hafta_yaz", toplu("Wanjiru Part", sube)],
+        ] as const) {
+          const r = acik(await kart(k, op, girdi), `${op} › ${k}`);
+          assert.equal(r.kart.branch, "Nairobi");
+          assert.deepEqual(r.kart.money ?? [], [], `${op} › ${k}: ${JSON.stringify(r.kart.money)}`);
+          assert.ok((r.kart.warnings as string[]).includes(YABANCI_PART_TIME_NOTU), `${op} › ${k}: ${JSON.stringify(r.kart.warnings)}`);
+          assert.doesNotMatch(kararli(r), TL_IZI, `${op} › ${k}`);
+          assert.ok(!("paraEtkisi" in r.ozet), `${op} › ${k}: ${JSON.stringify(r.ozet)}`);
+          const ekranda = moneyLines(r.kart.money as never).map((m) => signedPara(m.delta, m.birim));
+          assert.deepEqual(ekranda, [], `${op} › ${k}`);
+        }
+      }
+    } finally {
+      await o.db.delete(s.shifts).where(inArray(s.shifts.id, vardiyalar.map((r) => r.id)));
+      await o.db.delete(s.staff).where(inArray(s.staff.id, personel.map((r) => r.id)));
     }
   });
 });
