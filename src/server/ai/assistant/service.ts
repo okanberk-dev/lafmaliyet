@@ -1,7 +1,8 @@
 import "server-only";
 
 import { assistantEnabled } from "@/lib/assistant/protocol";
-import { screenBranch } from "@/lib/assistant/page-context";
+import { screenBranch, type AssistantPage } from "@/lib/assistant/page-context";
+import { ALL_BRANCHES } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { todayTR } from "@/lib/reminders";
 import { adminLevel } from "@/lib/roles";
@@ -22,8 +23,16 @@ import { ASSISTANT_TOOLS } from "./tools";
  * çiziminden). Çerez sekmeler arasında ortaktır: başka sekmede seçici değişse de bu sekmenin ekranı neyse asistan onu
  * okur. Şube gelmezse, tanınmıyorsa ya da kapalıysa çerezdeki seçim. Kapsam istekte bir kez çözülür, bütün araç
  * turları ve işlem kartlarının planı withBranchScope içinde çalışır. "Bugün" iş günüdür (05:00'te döner; businessDate).
- * Araçların bağlantıları göreli (/panel/...) kurulur: asistan panelin içinde.
+ * Araçların bağlantıları göreli (/panel/...) kurulur: asistan panelin içinde. Sohbete eklenen fişin okuması da aynı
+ * şubenin parasıyla (`ekranKapsami`; "Tümü"de ana para birimi).
  */
+
+/** Açık ekranın şube kapsamı: tarayıcının gönderdiği şube (tanınır ve çerezdekinden farklıysa), değilse çerezdeki seçim */
+async function ekranKapsami(page?: AssistantPage) {
+  const cookie = await branchScope();
+  const shown = screenBranch(page?.branch, cookie.branches);
+  return shown !== null && shown !== cookie.scope ? branchScope(shown) : cookie;
+}
 
 export const liveAssistantDeps: AssistantDeps = {
   enabled: () => assistantEnabled(),
@@ -36,11 +45,12 @@ export const liveAssistantDeps: AssistantDeps = {
   status: (userId) => assistantStatus(userId),
   start: (userId, opts) => startAssistantCall(userId, undefined, undefined, opts),
   finish: (callId, outcome, ms) => finishAssistantCall(callId, outcome, ms),
-  receipt: (userId, photoId) => chatReceiptBlock(userId, photoId),
+  receipt: async (userId, photoId, page) => {
+    const { scope, branches } = await ekranKapsami(page);
+    return chatReceiptBlock(userId, photoId, scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null));
+  },
   setup: async (page) => {
-    const cookie = await branchScope();
-    const shown = screenBranch(page?.branch, cookie.branches);
-    const branch = shown !== null && shown !== cookie.scope ? await branchScope(shown) : cookie;
+    const branch = await ekranKapsami(page);
     const now = new Date();
     return {
       client: assistantClient(),

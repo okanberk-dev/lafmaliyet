@@ -145,8 +145,8 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
     const karar = belgeSubesi(izin.kapsam, await deps.ekranSubesi(govde.sube ?? null), subeler);
     // Kaydın şubesi para birimi Türk lirası olmayan şubeyse (P6; src/lib/cikti-para.ts) önizleme de kart da yok: önizleme
     // okunan tutarı Türk lirasıyla gösterirdi. Yanıt kapalı metin, tutar yok. PN10'dan beri kasadan çıkan ve harcama kartı
-    // yabancı şubede şilinle açık (kayıt hazır); fişli kart yine kapalı: fiş okuması işletme genelinde ve ana para biriminde
-    // (src/server/assistant-ops/receipt.ts), kartın önizlemesi de fişi reddeder. Metin değişmedi
+    // yabancı şubede şilinle açık (kayıt hazır); panel sohbetinde fişli kart da açık (okuma kaydın şubesinin parasıyla),
+    // sesli asistanın fişli kartı ise kapalı kalır (önizlemesi ana para biriminde kurulur: belge-varsayilan.ts). Metin değişmedi
     const cikti = govde.islem === "taslak" && govde.tur === "kasadan_cikan" ? "islem:kasadan_cikan_ekle" : "islem:harcama_ekle";
     const kapali = karar.sube ? (yabanciKapsamKapali(cikti, karar.sube.id, subeler) ?? (anaParaSubesi(karar.sube) ? null : paraKapaliMetni(cikti, karar.sube))) : null;
     if (kapali) return hata(409, kapali);

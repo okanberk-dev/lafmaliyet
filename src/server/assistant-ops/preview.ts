@@ -56,7 +56,7 @@ import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek } from 
 // Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
 import { entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
 
-import { chatReceipt, chatReceiptStale } from "./receipt";
+import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
 import { expenseBranch, optionTexts, paraKartiKapisi, physicalBranch, pickByName, plainKey } from "./resolve";
 import { batchPlan, changedDates, closedMonthRefusal, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import type { OpPreview, PreviewCtx } from "./types";
@@ -848,17 +848,15 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
 /**
  * Hazır ekrana yazan kartın (kasadan çıkan, harcama) para birimi kuralları (docs/PARA-BICIMI.md › PN10): tutar kaydın
  * şubesinin biçimiyle (Türk lirasında bugünkü işlevlerin kendisi: Türkiye kartı bayt bayt aynı), kesirsiz para biriminde
- * küsurat reddedilir (kartın gösterdiği yazılanla aynı olsun; yazım da reddeder), fiş fotoğrafı yabancı şubede eklenmez:
- * sohbetteki fiş okuması işletme genelinde ve ana para biriminde (src/server/assistant-ops/receipt.ts)
+ * küsurat reddedilir (kartın gösterdiği yazılanla aynı olsun; yazım da reddeder). Fiş fotoğrafı yabancı şubede de eklenir:
+ * kartın fiş okuması kaydın şubesinin parasıyla kurulur (`receiptPart` › chatReceipt; src/server/assistant-ops/receipt.ts)
  */
-const YABANCI_FIS = "Fiş fotoğrafı bu şubenin para biriminde henüz okunmuyor; tutarı ve günü kullanıcıdan al, kartı fotoğrafsız aç.";
 /** Panelin tanımadığı para birimli şube: biçimleyici tutarın yerine "—" yazardı; tutarı görünmeyen kart onaylanmasın */
 export const PARA_TANINMIYOR = "Bu şubenin para birimi panelde tanınmıyor; tutar gösterilemediği için kart açılmaz.";
 
-function kartParasi(para: ParaBicimi, tutar: number, fisFotografi: number | undefined): void {
+function kartParasi(para: ParaBicimi, tutar: number): void {
   if (!para.bilinen) throw new ToolInputError(PARA_TANINMIYOR);
   if (kesirAsar(tutar, para)) throw new ToolInputError(KESIRSIZ_TUTAR);
-  if (fisFotografi && yabanciParada(para.birim)) throw new ToolInputError(YABANCI_FIS);
 }
 
 /** Para etkisi satırının birimi: yalnız ana para birimi olmayan şubede yazılır (Türkiye kartının satırı değişmez) */
@@ -887,15 +885,16 @@ type ReceiptArgs = NonNullable<z.output<typeof receiptArgs>>;
 /**
  * Modelin verdiği fiş kimliği: denetlenir, okunur; kartın satırı, uyarıları ve plana giden fiş alanları. `toExpenses`:
  * kasadan çıkan Aylık harcamalar'a da yazılıyor; giderin günü yazımın kuralıyla (`expenseDateFor`) hesaplanır, uyarıya
- * girer ve döner (kartın satırı ve para etkisi aynı değeri kullanır). Yazılmıyorsa `expenseDay` null
+ * girer ve döner (kartın satırı ve para etkisi aynı değeri kullanır). Yazılmıyorsa `expenseDay` null. `sube`: kaydın
+ * şubesi (işletme geneli harcamada null): okuma ve uyarıların tutarı onun parasıyla, kartın tutarıyla aynı biçimde
  */
-async function receiptPart(photoId: number | undefined, ctx: PreviewCtx, card: { amount: number; day: string | null; toExpenses?: boolean }) {
+async function receiptPart(photoId: number | undefined, ctx: PreviewCtx, sube: FisSubesi, card: { amount: number; day: string | null; toExpenses?: boolean }) {
   if (!photoId) return null;
-  const r = await chatReceipt(ctx.userId, photoId, ctx.now);
+  const r = await chatReceipt(ctx.userId, photoId, sube, ctx.now);
   const args: ReceiptArgs = { photoId, ownerId: ctx.userId, receiptDate: r.facts.receiptDate, receiptNo: r.facts.receiptNo, vat: r.facts.vat };
   const line: OpCardLine = { label: "Fiş fotoğrafı", to: r.facts.receiptDate ? `Ekli (fişin tarihi ${dateTR(r.facts.receiptDate)})` : "Ekli" };
   const expenseDay = card.toExpenses && card.day ? expenseDateFor(card.day, r.facts.receiptDate) : null;
-  return { args, line, docType: r.facts.docType, expenseDay, warnings: receiptCardWarnings(r.facts, { amount: card.amount, day: card.day, expenseDay }) };
+  return { args, line, docType: r.facts.docType, expenseDay, warnings: receiptCardWarnings(r.facts, { amount: card.amount, day: card.day, expenseDay }, r.para) };
 }
 
 const cashOutArgs = z.object({
@@ -934,7 +933,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:kasadan_cikan_ekle");
     // Kaydın şubesinin para birimi (PN10): yazım da şubeninkiyle (saveCashOut › kayitParasi)
     const para = subeParasi(b);
-    kartParasi(para, input.tutar, input.fisFotografi);
+    kartParasi(para, input.tutar);
     const date = businessDate(ctx.now);
     if (await reportEntered(date, b.id)) {
       throw new ToolInputError(
@@ -944,7 +943,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     const teslim = input.tur === "teslim";
     if (teslim && input.harcamalaraYaz) throw new ToolInputError("Teslim (birine verilen para) Aylık harcamalar'a yazılmaz; harcamalaraYaz false olmalı.");
     if (teslim && input.fisFotografi) throw new ToolInputError("Fiş fotoğrafı yalnız alışverişe (tür harcama) eklenir; teslimde fiş olmaz.");
-    const receipt = await receiptPart(input.fisFotografi, ctx, { amount: input.tutar, day: date, toExpenses: input.harcamalaraYaz });
+    const receipt = await receiptPart(input.fisFotografi, ctx, b, { amount: input.tutar, day: date, toExpenses: input.harcamalaraYaz });
     // Aylık harcamalar'daki giderin günü yazımınkiyle aynı kural (cash-outs/write.ts): fiş kasanın gününden en çok 3 gün
     // önceyse fişin günü. Kartın gider satırı o günün ayını söyler (2 Ocak'ta 31 Aralık fişi Aralık'ın gideridir)
     const expenseDay = receipt?.expenseDay ?? date;
@@ -1042,7 +1041,7 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
     const eb = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:harcama_ekle");
     // Kaydın şubesinin para birimi (PN10; işletme geneli kayıt ana para biriminde): yazım da (saveExpenseEntry › ayniParaKaydi)
     const para = eb.branchId ? subeninParasi(ctx.branches, eb.branchId) : ANA_PARA_BICIMI;
-    kartParasi(para, input.tutar, input.fisFotografi);
+    kartParasi(para, input.tutar);
     const cat = pickCategory(await activeCategories(), input.kategori);
     const lines: OpCardLine[] = [
       { label: "Kategori", to: cleanName(cat.name) },
@@ -1053,7 +1052,7 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
     ];
     const description = plainText(input.aciklama);
     if (description) lines.push({ label: "Açıklama", to: description });
-    const receipt = await receiptPart(input.fisFotografi, ctx, { amount: input.tutar, day: input.tarih });
+    const receipt = await receiptPart(input.fisFotografi, ctx, eb.branchId ? (ctx.branches.find((x) => x.id === eb.branchId) ?? null) : null, { amount: input.tutar, day: input.tarih });
     if (receipt) {
       lines.push(receipt.line);
       if (receipt.args.vat !== null) lines.push({ label: "KDV (fişten)", to: para.tl(receipt.args.vat, 2) });

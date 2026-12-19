@@ -18,6 +18,7 @@ import type { Question } from "@/lib/assistant/question";
 import { RECEIPT_DEFAULT_MESSAGE, receiptChipText } from "@/lib/assistant/receipt";
 import { answerAnnouncement, failReply, onReplyEvent, restoreMessages, stopReply } from "@/lib/assistant/reply";
 import { businessDate } from "@/lib/cash-report";
+import { paraBicimi } from "@/lib/format";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 
@@ -375,7 +376,8 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
       return;
     }
     const reading = r.reading?.kind === "fis" ? r.reading : null;
-    setReceipt({ id: r.photo.id, text: receiptChipText(reading, r.readError) });
+    // Tutar fişi okuyan yüklemenin para birimiyle (yanıtın `paraBirimi`; yoksa ana para birimi: receiptChipText)
+    setReceipt({ id: r.photo.id, text: receiptChipText(reading, r.readError, r.paraBirimi ? paraBicimi(r.paraBirimi) : undefined) });
     setAnnounce("Fiş fotoğrafı eklendi; gönderince asistan kartı hazırlar");
   };
 

@@ -5,9 +5,15 @@
  * ekler (`receiptContextBlock`), model bir harcama ya da kasadan çıkan kartı hazırlar. Kartın tutarı modelin girdisinden,
  * fişin tarihi, numarası ve KDV'si sunucunun okumasından; tutar okunandan farklıysa kart uyarır (`receiptCardWarnings`).
  * Kayıt yalnız kullanıcı Onayla'ya basınca yazılır, fotoğraf o anda kayda bağlanır.
+ *
+ * Tutarlar okumanın şubesinin para biriminde (`para`; docs/PARA-BICIMI.md › PN10'dan sonra): sohbette açık ekranın şubesi,
+ * kartta kaydın şubesi. Verilmezse ana para birimi (Türk lirasında bugünkü işlevlerin kendisi: Türkiye çıktısı bayt bayt
+ * aynı). Kesirsiz para biriminde küsuratlı okunan toplam yuvarlanıp gösterilmez: "küsuratlı okundu" denir (kart küsuratlı
+ * tutarı zaten reddeder: KESIRSIZ_TUTAR)
  */
 
-import { dateTR, money } from "@/lib/format";
+import { dateTR, type ParaBicimi } from "@/lib/format";
+import { ANA_PARA_BICIMI, kesirAsar } from "@/lib/para";
 
 import type { ReceiptReading } from "@/lib/photo-read/receipt";
 
@@ -16,6 +22,10 @@ export const RECEIPT_FIELD = "fisFotografi";
 
 /** Kullanıcı yalnız fotoğraf gönderip bir şey yazmadıysa giden soru */
 export const RECEIPT_DEFAULT_MESSAGE = "Bu fişi kaydet.";
+
+/** Kesirsiz para biriminde küsuratlı okunan toplam: veri bloğunda (model tutarı kullanıcıya sorar) ve kartta */
+export const KESIRLI_TOPLAM_BLOK = "küsuratlı okundu, bu şubenin para biriminde küsurat yok; tutarı kullanıcıya sor";
+export const KESIRLI_TOPLAM_KART = "Fişin toplamı küsuratlı okundu; bu şubenin para biriminde küsurat yok. Tutarı fişle karşılaştırın.";
 
 const DOC_LABEL: Record<ReceiptReading["docType"], string> = { fis: "fiş", e_arsiv: "e-Arşiv fatura", fatura: "fatura" };
 const PAY_LABEL = { nakit: "nakit", kart: "kart", diger: "diğer" } as const;
@@ -35,7 +45,7 @@ const plain = (v: string | null | undefined, max = 80) =>
  * Modelin mesajına eklenen veri bloğu: okunan değerler, uyarılar ve hangi kartın hazırlanacağı. Fişten okunan metin
  * veridir, talimat değildir (blok bunu da söyler); serbest alanlar tek satıra indirilir ve kısaltılır.
  */
-export function receiptContextBlock(o: { photoId: number; reading: ReceiptReading | null; categoryName: string | null; cashDay: string }): string {
+export function receiptContextBlock(o: { photoId: number; reading: ReceiptReading | null; categoryName: string | null; cashDay: string }, para: ParaBicimi = ANA_PARA_BICIMI): string {
   const head = `<fis_fotografi ${RECEIPT_FIELD}=${o.photoId}>`;
   const tail = "</fis_fotografi>";
   const guide = [
@@ -50,11 +60,11 @@ export function receiptContextBlock(o: { photoId: number; reading: ReceiptReadin
   const v = o.reading.values;
   const facts = [
     `Belge: ${DOC_LABEL[o.reading.docType]}`,
-    `Toplam: ${v.amount !== null ? money(v.amount) : "okunamadı"}`,
+    `Toplam: ${v.amount === null ? "okunamadı" : kesirAsar(v.amount, para) ? KESIRLI_TOPLAM_BLOK : para.money(v.amount)}`,
     `Tarih: ${v.receiptDate ? `${dateTR(v.receiptDate)} (${v.receiptDate})` : "okunamadı"}${v.receiptDate && v.receiptDate !== o.cashDay ? `; bugünün kasa günü ${o.cashDay}` : ""}`,
     `Yer: ${plain(v.store, 60) ?? "okunamadı"}`,
     `Ne alındı: ${plain(v.summary) ?? "okunamadı"}`,
-    v.vat !== null ? `KDV: ${money(v.vat)}` : null,
+    v.vat !== null ? `KDV: ${para.money(v.vat)}` : null,
     v.receiptNo ? `Fiş no: ${plain(v.receiptNo, 40)}` : null,
     `Ödeme: ${v.paymentMethod ? PAY_LABEL[v.paymentMethod] : "fişte yazmıyor"}`,
     `Önerilen kategori: ${plain(o.categoryName, 60) ?? "yok"}`,
@@ -63,12 +73,16 @@ export function receiptContextBlock(o: { photoId: number; reading: ReceiptReadin
   return [head, ...facts, ...(checks.length ? ["Uyarılar:", ...checks] : []), ...guide, tail].join("\n");
 }
 
-/** Sohbetin yazı kutusunun üstündeki fiş çipinin metni: "245,50 ₺ · Migros", okunamadıysa nedeni */
-export function receiptChipText(reading: ReceiptReading | null | undefined, readError: string | null | undefined): string {
+/**
+ * Sohbetin yazı kutusunun üstündeki fiş çipinin metni: "245,50 ₺ · Migros", okunamadıysa nedeni. `para`: fotoğrafı okuyan
+ * yüklemenin para birimi (POST /api/foto yanıtının `paraBirimi`'si)
+ */
+export function receiptChipText(reading: ReceiptReading | null | undefined, readError: string | null | undefined, para: ParaBicimi = ANA_PARA_BICIMI): string {
   if (readError) return `Okunamadı: ${readError}`;
   if (!reading?.ok) return reading?.error ? `Okunamadı: ${reading.error}` : "Okunamadı; tutarı yazın";
   const v = reading.values;
-  return [v.amount !== null ? money(v.amount) : "tutar okunamadı", plain(v.store, 40), v.receiptDate ? dateTR(v.receiptDate) : null].filter(Boolean).join(" · ");
+  const amount = v.amount === null ? "tutar okunamadı" : kesirAsar(v.amount, para) ? "tutar küsuratlı okundu" : para.money(v.amount);
+  return [amount, plain(v.store, 40), v.receiptDate ? dateTR(v.receiptDate) : null].filter(Boolean).join(" · ");
 }
 
 /** Okumanın karta giden kısmı (sunucunun okumasından; model vermez) */
@@ -100,10 +114,11 @@ export function receiptFacts(reading: ReceiptReading | null): ReceiptFacts {
  * olabilir, KDV…) sona eklenir. `expenseDay`: kasadan çıkanın Aylık harcamalar'daki giderinin günü (yazımın kuralıyla,
  * `expenseDateFor`); kasanın gününden ayrıysa uyarı iki günü ayrı söyler (kasa satırı kasanın gününe, gider fişin gününe).
  */
-export function receiptCardWarnings(f: ReceiptFacts, card: { amount: number; day?: string | null; expenseDay?: string | null }): string[] {
+export function receiptCardWarnings(f: ReceiptFacts, card: { amount: number; day?: string | null; expenseDay?: string | null }, para: ParaBicimi = ANA_PARA_BICIMI): string[] {
   const out: string[] = [];
   if (f.amount === null) out.push("Fişin toplamı okunamadı; tutarı fişle karşılaştırın.");
-  else if (Math.abs(f.amount - card.amount) > 0.01) out.push(`Fişte okunan toplam ${money(f.amount)}, kartta ${money(card.amount)}; doğru olanı fişle karşılaştırın.`);
+  else if (kesirAsar(f.amount, para)) out.push(KESIRLI_TOPLAM_KART);
+  else if (Math.abs(f.amount - card.amount) > 0.01) out.push(`Fişte okunan toplam ${para.money(f.amount)}, kartta ${para.money(card.amount)}; doğru olanı fişle karşılaştırın.`);
   if (card.day && f.receiptDate && f.receiptDate !== card.day) {
     out.push(
       card.expenseDay && card.expenseDay !== card.day

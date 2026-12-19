@@ -42,7 +42,9 @@ export const belgeDeps: BelgeDeps = {
   },
   fis: async (userId, fotoId) => {
     try {
-      const r = await chatReceipt(userId, fotoId);
+      // Ana para biriminde: sesli asistanın fişli önizlemesi ve kartı yalnız ana para birimindeki şubede açılır (belge.ts;
+      // yabancı para birimli şubede 409), okuma o şubelerin kuralıyla aynı (Türkiye çıktısı değişmez)
+      const r = await chatReceipt(userId, fotoId, null);
       return { ok: true, reading: r.reading, categoryName: r.categoryName, itemCount: r.itemCount, cashDay: r.cashDay };
     } catch (e) {
       const m = metin(e);

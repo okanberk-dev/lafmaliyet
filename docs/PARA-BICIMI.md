@@ -457,8 +457,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     sayısı değişmedi), fişte kişinin şubesi (`kayitParasi`) ya da seçili şube (`seciliPara`), kütük isteğin belleğinden.
     Kalanlar: sayı biçimi kuralı (binlik ".", ondalık ",") Türkiye fişinindir; fişin "alışılmadık büyük tutar" eşiği
     (`LARGE_RECEIPT`, 20.000) ve "KDV toplamın %20'sinden fazla" denetimi Türkiye'nindir (yabancı şubede eşik para biriminden
-    bağımsız aynı sayı); sohbete eklenen fişin okunuşu (`src/server/assistant-ops/receipt.ts`) işletme genelinde, ana para
-    biriminde.
+    bağımsız aynı sayı). Sohbete eklenen fişin okunuşu (`src/server/assistant-ops/receipt.ts`) PN10'dan sonra şubenin
+    parasında (aşağıda PN10 › Fiş fotoğrafı).
     (2) Sesli okunuş (`paraOkunur`) ana para birimi dışındaki tanınan para biriminde işaretin yerine adını
     `PARA_BIRIMI_GRUP_ADI`'ndan (`paraBirimiAdi`) okur; kodda para birimi sabiti yok. (3) "120 ₺ fazla / 30 ₺ az" yardımcısı
     tek: `moreLess` (`src/lib/okc-z.ts`; kasa raporunun kart satırı da onu kullanır). Gün sonu e-postasının `diffWord`'ü
@@ -762,11 +762,29 @@ dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetl
 - **Reddedilenler (kart açılmaz, metinde tutar yok):** kesirsiz para biriminde küsurat (`KESIRSIZ_TUTAR`; kart yuvarlanmış
   tutarı gösterip başkasını yazmasın), yabancı şubenin görünümünden işletme geneli kayıt (`YABANCI_ISLETME_GENELI`:
   işletme geneli Türk lirasıyla), seçimin para biriminden başka şubenin kaydı (`BASKA_PARA_KAYDI`: Nairobi seçiliyken
-  Tuzla, "Tümü"den ya da Tuzla'dan Nairobi; çözücüde `subeKapisi`, ekranın formuyla aynı kural) ve fiş fotoğrafı
-  (sohbetteki fiş okuması işletme genelinde ve ana para biriminde; sesli asistanın fişli kartı da kapalı kalır, metni
-  değişmedi). Nairobi seçiliyken şubesiz harcama kartı Nairobi'ye yazılır ("Tümü"nün sorusu dönmez). Etkin kasası
+  Tuzla, "Tümü"den ya da Tuzla'dan Nairobi; çözücüde `subeKapisi`, ekranın formuyla aynı kural). Fiş fotoğrafı da
+  PN10'da reddediliyordu (sohbetteki fiş okuması ana para birimindeydi); aşağıdaki "Fiş fotoğrafı" maddesinden beri açık.
+  Nairobi seçiliyken şubesiz harcama kartı Nairobi'ye yazılır ("Tümü"nün sorusu dönmez). Etkin kasası
   olmayan yabancı şube seçiliyken şubesiz kart işletme geneline (Türk lirası) düşmez, `BASKA_PARA_KAYDI` ile açılmaz.
   Panelin tanımadığı para birimli şubede tutarlı kart açılmaz (`PARA_TANINMIYOR`: biçimleyici tutarın yerine "—" yazardı).
+- **Fiş fotoğrafı (PN10'dan sonra):** sohbetteki fiş okuması şubenin para biriminde
+  (`src/server/assistant-ops/receipt.ts` › `chatReceipt(…, sube)`, `fisOkumaKapsami`): sohbetin veri bloğunda açık
+  ekranın şubesi (`service.ts` › `ekranKapsami`, araçların kapsamıyla aynı; "Tümü"de ana para birimi), kartta kaydın
+  şubesi (`preview.ts` › `receiptPart`; işletme geneli harcamada ana para birimi). Okuma kaydedilmiş ham sonuçtan
+  (`ai_calls`) şubenin biçimiyle yeniden kurulur, para dönüşümü yok. Tekrar denetimi ana para birimindeki şubede ve
+  "Tümü"de bugünkü gibi bütün şubelerin kayıtlarıyla (Türkiye çıktısı bayt bayt aynı), ana para birimi olmayan şubede
+  yalnız o şubenin kayıtlarıyla (`ReceiptLookupScope.branchId`; başka para birimindeki tutarla eşleşmez, uyarının tutarı
+  şubenin biçimiyle). Saf metinler (`src/lib/assistant/receipt.ts`: `receiptContextBlock`, `receiptChipText`,
+  `receiptCardWarnings`) `para` alır; verilmezse ana para biriminin biçimi (Türk lirasında bugünkü işlevlerin kendisi).
+  Panel asistanının çipi `POST /api/foto` yanıtının `paraBirimi`'siyle yazar (fişi okuyan yüklemenin para birimi,
+  `fotografParasi`). Kesirsiz para biriminde küsuratlı okunan toplam yuvarlanıp gösterilmez (`KESIRLI_TOPLAM_BLOK`,
+  `KESIRLI_TOPLAM_KART`, çipte "tutar küsuratlı okundu"); kartın küsuratlı tutarı `KESIRSIZ_TUTAR` ile reddedilmeye devam
+  eder. Bunlarla kasadan çıkan ve harcama kartının fiş kapısı (`YABANCI_FIS`) kaldırıldı: Nairobi'nin kartı fişle açılır
+  (uyarılar, "KDV (fişten)" satırı şilinle), onay kaydı fotoğrafıyla Nairobi'ye yazar. Sesli asistanın fişli önizlemesi
+  ve kartı yabancı şubede kapalı kalır (`belge.ts`; okuması ana para biriminde, metni değişmedi). Testler:
+  `tests/asistan-fis-sube-parasi-db.test.ts` (Türkiye'nin veri bloğu, sohbet ucu ve fişli kartları değişiklikten önceki
+  kodla alınmış sha256 özetleriyle aynı; Nairobi'nin veri bloğu, tekrar denetimi, küsurat, sohbet ucu, kart ve onay),
+  `tests/asistan-fis.test.ts`, `tests/foto-sube-parasi-db.test.ts` (`paraBirimi`), `tests/yabanci-kart-dosya-db.test.ts`.
 - **Kapalı kalanlar:** hatırlatıcı ve ödendi kartı (Ödemeler ekranı yabancı şubede kapalı; ödendi kartı artık
   hatırlatıcının şubesiyle de kapıdan geçer: "Tümü"den adıyla seçilen Nairobi hatırlatıcısı eskiden "₺" ile açılıyordu),
   zayi ve mal girişi kartı (Türkiye kataloğu ve maliyeti), fiyat, fatura, tedarikçi ve Paraşüt kartları (işletme geneli),

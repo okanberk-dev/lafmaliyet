@@ -9,7 +9,9 @@ import { test } from "node:test";
 
 import { OP_INPUTS } from "../src/lib/assistant/op-specs";
 import { assistantRequest } from "../src/lib/assistant/protocol";
-import { RECEIPT_DEFAULT_MESSAGE, receiptCardWarnings, receiptChipText, receiptContextBlock, receiptFacts } from "../src/lib/assistant/receipt";
+import { KESIRLI_TOPLAM_BLOK, KESIRLI_TOPLAM_KART, RECEIPT_DEFAULT_MESSAGE, receiptCardWarnings, receiptChipText, receiptContextBlock, receiptFacts } from "../src/lib/assistant/receipt";
+import { paraBicimi } from "../src/lib/format";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { ReceiptReading } from "../src/lib/photo-read/receipt";
 import { handleAssistantPost, type AssistantDeps } from "../src/server/ai/assistant/handler";
 import type { AssistantClient, AssistantParams } from "../src/server/ai/assistant/loop";
@@ -92,6 +94,40 @@ test("kartın uyarıları: tutar farkı, okunamayan toplam, kayıt günü; okuma
   assert.equal(receiptChipText(reading(), null), nb("245,50 ₺ · Migros · 26.11.2026"));
   assert.equal(receiptChipText(null, "Fotoğraf okunamadı; rakamları elle yazın."), "Okunamadı: Fotoğraf okunamadı; rakamları elle yazın.");
   assert.equal(receiptChipText(reading({ amount: null, store: null, receiptDate: null }), null), "tutar okunamadı");
+});
+
+test("şubenin parası: varsayılan ana para biriminin kendisi (Türkiye bayt bayt aynı); yabancı şubede şilin, küsurat yuvarlanmaz", () => {
+  // Varsayılan (para verilmeyen) çağrı ana para biriminin biçimiyle aynı metni üretir: bugünkü çağıranlar değişmez
+  const block = { photoId: 17, reading: reading(), categoryName: "Mutfak malzemesi", cashDay: "2026-11-26" };
+  assert.equal(receiptContextBlock(block, ANA_PARA_BICIMI), receiptContextBlock(block));
+  assert.equal(receiptChipText(reading(), null, ANA_PARA_BICIMI), receiptChipText(reading(), null));
+  const f = receiptFacts(reading());
+  assert.deepEqual(receiptCardWarnings(f, { amount: 254.5, day: "2026-11-26" }, ANA_PARA_BICIMI), receiptCardWarnings(f, { amount: 254.5, day: "2026-11-26" }));
+  // Türk lirasında küsurat serbest: kuruşlu toplam olduğu gibi
+  assert.match(receiptContextBlock(block), new RegExp(nb("Toplam: 245,50 ₺")));
+
+  const kes = paraBicimi("KES");
+  const tl = /₺|\bTL\b|\bTRY\b/;
+  const ke = reading({ amount: 5_260, vat: 725.52, store: "Naivas" });
+  const keBlock = receiptContextBlock({ ...block, reading: ke }, kes).replace(/\u00a0/g, " ");
+  assert.doesNotMatch(keBlock, tl);
+  assert.match(keBlock, /Toplam: 5\.260 KES/);
+  assert.match(keBlock, /KDV: 726 KES/);
+  assert.equal(receiptChipText(ke, null, kes).replace(/\u00a0/g, " "), "5.260 KES · Naivas · 26.11.2026");
+  assert.deepEqual(
+    receiptCardWarnings(receiptFacts(ke), { amount: 5_000 }, kes).map((w) => w.replace(/\u00a0/g, " ")),
+    ["Fişte okunan toplam 5.260 KES, kartta 5.000 KES; doğru olanı fişle karşılaştırın."],
+  );
+  assert.deepEqual(receiptCardWarnings(receiptFacts(ke), { amount: 5_260 }, kes), []);
+
+  // Kesirsiz parada küsuratlı okunan toplam: yuvarlanıp gösterilmez (5.261 KES yazılmaz); kart ayrı uyarır
+  const kesirli = reading({ amount: 5_260.5, store: "Naivas" });
+  const kBlock = receiptContextBlock({ ...block, reading: kesirli }, kes);
+  assert.match(kBlock, new RegExp(`Toplam: ${KESIRLI_TOPLAM_BLOK}`));
+  assert.doesNotMatch(kBlock.replace(/\u00a0/g, " "), /5\.26[01]/);
+  assert.equal(receiptChipText(kesirli, null, kes), "tutar küsuratlı okundu · Naivas · 26.11.2026");
+  assert.deepEqual(receiptCardWarnings(receiptFacts(kesirli), { amount: 5_260 }, kes), [KESIRLI_TOPLAM_KART]);
+  assert.doesNotMatch(KESIRLI_TOPLAM_BLOK + KESIRLI_TOPLAM_KART, /\d|₺|KES/, "metinde tutar ve para birimi sabiti yok");
 });
 
 test("istek ve araçlar: fotoğraf yalnız kimlikle gelir; iki kart aracı fisFotografi alır, ötekiler almaz", () => {
@@ -188,7 +224,7 @@ test("kaynak: fotoğraf yalnız sunucunun denetlediği plandan kayda gider; teda
   assert.match(apply, /note: args\.note,\n\s+photoId: null,/, "tedarikçi ödemesi fotoğrafsız");
   const preview = read("src/server/assistant-ops/preview.ts");
   // Kimlik modelden gelir ama sahibi ve durumu sunucuda denetlenir; onayda yeniden (bayatlık)
-  assert.match(preview, /const r = await chatReceipt\(ctx\.userId, photoId, ctx\.now\);/);
+  assert.match(preview, /const r = await chatReceipt\(ctx\.userId, photoId, sube, ctx\.now\);/);
   assert.equal(preview.match(/chatReceiptStale\(args\.receipt\.ownerId, args\.receipt\.photoId\)/g)?.length, 2);
   const receipt = read("src/server/assistant-ops/receipt.ts");
   assert.match(receipt, /if \(p\.createdBy !== userId\)/);

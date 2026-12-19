@@ -38,6 +38,11 @@ export interface ReadOutcome {
   readCode: AiErrorCode | null;
   /** "Yeniden dene" anlamlı mı */
   canRetry: boolean;
+  /**
+   * Fişin okunduğu para birimi (`fotografParasi`; yalnız okunan fişte): Panel asistanının fiş çipi tutarı bununla yazar
+   * (src/components/panel/assistant/panel-assistant.tsx). Kasa fotoğrafında yok
+   */
+  paraBirimi?: string;
 }
 
 /**
@@ -251,6 +256,6 @@ export async function readPhotoFor(
   const res = run.result;
   logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
   if (!res.ok) return failed(res.code, res.message);
-  return { reading: { kind: "fis", ...normalizeReceipt(res.data, { day: input.day, categories, recent, staff }, para) }, readError: null, readCode: null, canRetry: false };
+  return { reading: { kind: "fis", ...normalizeReceipt(res.data, { day: input.day, categories, recent, staff }, para) }, readError: null, readCode: null, canRetry: false, paraBirimi: para.birim };
 }
 

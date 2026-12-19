@@ -94,6 +94,8 @@ describe("fotoğraf okuması: şubenin parası", { skip: !URL_ && "FOTO_SUBE_PAR
       const { out } = await oku(o.users.admin, secim, "fis", FIS_GUNU);
       const r = out.reading as ({ kind: "fis" } & ReceiptReading) | null;
       assert.ok(r?.ok);
+      // Yanıt fişin okunduğu para birimini de verir (Panel asistanının fiş çipi tutarı bununla yazar)
+      assert.equal(out.paraBirimi, secim === "nairobi" ? "KES" : "TRY");
       const satir = r.checks.find((c) => c.text.startsWith("Bu fiş zaten eklenmiş olabilir"));
       assert.ok(satir, JSON.stringify(r.checks));
       return satir.text.replace(/ /g, " ");
