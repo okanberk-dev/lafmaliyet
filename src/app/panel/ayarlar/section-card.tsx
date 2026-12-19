@@ -139,7 +139,7 @@ export function SectionCard({
     </>
   );
   const rowClass =
-    "flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-3xl px-5 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset";
+    "flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-card px-5 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset";
 
   return (
     <Card ref={ref} id={id} className={cn(SECTION_SCROLL_MARGIN, className)}>

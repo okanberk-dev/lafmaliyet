@@ -775,6 +775,16 @@ dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetl
   değişmedi). Nairobi seçiliyken şubesiz harcama kartı Nairobi'ye yazılır ("Tümü"nün sorusu dönmez). Etkin kasası
   olmayan yabancı şube seçiliyken şubesiz kart işletme geneline (Türk lirası) düşmez, `BASKA_PARA_KAYDI` ile açılmaz.
   Panelin tanımadığı para birimli şubede tutarlı kart açılmaz (`PARA_TANINMIYOR`: biçimleyici tutarın yerine "—" yazardı).
+- **Vardiya kartının part-time farkı** (`vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`,
+  `vardiya_gun_bosalt`; vardiya kartı para dışı, yabancı şubede açık): Para etkisi satırı yabancı para birimli şubede
+  çizilmez, kartın uyarısı "Bu şubede part-time ücreti hesaplanmaz (ülkeye göre bordro yok); maaşlar gider olarak
+  girilir." der (`partTimeMoney`, şubenin profilinden `yabanciParada(subeParasi(şube).birim)`; `YABANCI_PART_TIME_NOTU`).
+  Toplu kartların geçmiş gün uyarısı da o şubede yalnız "Geçmiş günler değişiyor." der (Türkiye'deki part-time ücreti,
+  yemek kartı, Maaşlar ve Gelir-gider cümlesi yok: Maaşlar ekranı orada kapalı, Gelir-gider bordro çizmez).
+  Fark Türkiye'nin ayarlarıyla (günlük ücret, yemek kartı) hesaplanır: şubenin para birimiyle yazmak yanlış rakamı
+  şilinle etiketlerdi. Satır yalnız P10c'den önce yazılmış part-time kaydında doğardı (personel yazımı bugün ana para
+  kilidinden geçer) ve birimsiz olduğu için "₺" ile yazılıyordu. Türkiye'nin kartı bayt bayt aynı (önceki kodla alınmış
+  özetler: `tests/yabanci-kart-dosya-db.test.ts` (e)).
 - **Kapalı kalanlar:** hatırlatıcı ve ödendi kartı (Ödemeler ekranı yabancı şubede kapalı; ödendi kartı artık
   hatırlatıcının şubesiyle de kapıdan geçer: "Tümü"den adıyla seçilen Nairobi hatırlatıcısı eskiden "₺" ile açılıyordu),
   zayi ve mal girişi kartı (Türkiye kataloğu ve maliyeti), fiyat, fatura, tedarikçi ve Paraşüt kartları (işletme geneli),
@@ -786,6 +796,6 @@ dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetl
   Harcamalar (şubenin kayıtları). Para hücresi şubenin biçimiyle (`#,##0 "KES"`); hiçbir hücre, biçim ve notta Türk
   lirası izi yok. Genel bakış'ın düğmesi aynı kapıyı sorar, kapı artık açık verir (yukarıda P10a'nın Genel bakış
   satırındaki "dışa aktarımın kapalı notu" ve "dışa aktarım … kapalı" cümlesi PN10'dan önceki durumu yazar).
-- **Testler:** `tests/yabanci-kart-dosya.test.ts` (signedPara, çözücü, kitabın yazımı) ve
+- **Testler:** `tests/yabanci-kart-dosya.test.ts` (signedPara, çözücü, kitabın yazımı, vardiya kartının part-time farkı) ve
   `tests/yabanci-kart-dosya-db.test.ts` (Türkiye kimliği, Nairobi kartları ve onayın yazımı, reddedilenler, hatırlatıcı,
-  Nairobi dosyası, muhasebe paketi 409, tanınmayan para birimi); `tests/para-cikti-db.test.ts` ve `tests/cikti-para.test.ts` yeni sınıflarla.
+  Nairobi dosyası, muhasebe paketi 409, tanınmayan para birimi, vardiya kartı); `tests/para-cikti-db.test.ts` ve `tests/cikti-para.test.ts` yeni sınıflarla.

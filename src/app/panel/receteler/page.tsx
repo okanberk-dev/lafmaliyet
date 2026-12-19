@@ -62,14 +62,14 @@ function RecipeBookSkeleton() {
     <div aria-busy="true" aria-label="Yükleniyor">
       <div className="mb-6 space-y-2.5">
         <div className="flex gap-2">
-          <Skeleton className="h-9 flex-1" />
-          <Skeleton className="h-9 w-28 sm:w-40" />
+          <Skeleton className="h-9 flex-1 rounded-full" />
+          <Skeleton className="h-9 w-28 rounded-full sm:w-40" />
         </div>
-        <Skeleton className="h-10 w-full max-w-xl" />
+        <Skeleton className="h-10 w-full max-w-xl rounded-full" />
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:gap-6 2xl:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-56 rounded-3xl" />
+          <Skeleton key={i} className="h-56 rounded-card" />
         ))}
       </div>
     </div>
