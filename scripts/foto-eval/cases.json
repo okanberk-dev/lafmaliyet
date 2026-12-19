@@ -241,5 +241,20 @@
     "day": "2026-11-24",
     "asilposDevice": { "provider": "pavo", "zReport": false },
     "expect": { "viewType": "software_z", "ok": false, "switchTo": null, "absent": ["okcZNo", "okcTotal", "okcCash", "okcCard"], "errorIncludes": "AsilPOS" }
+  },
+  {
+    "name": "yazarkasa-z-ozet",
+    "image": "yazarkasa-z-ozet.jpg",
+    "feature": "kasa-okc",
+    "day": "2026-11-27",
+    "expect": { "documentType": "z_report", "values": { "okcZNo": "0010", "okcTotal": 1670, "okcVatTotal": 170, "okcT10": 1430, "okcV10": 130, "okcT20": 240, "okcV20": 40, "okcCash": 520, "okcCard": 1150 } }
+  },
+  {
+    "name": "yazarkasa-z-ozet-ucuz",
+    "image": "yazarkasa-z-ozet.jpg",
+    "feature": "kasa-okc",
+    "task": "kisa",
+    "day": "2026-11-27",
+    "expect": { "documentType": "z_report", "values": { "okcZNo": "0010", "okcTotal": 1670, "okcVatTotal": 170, "okcV10": 130, "okcV20": 40 } }
   }
 ]

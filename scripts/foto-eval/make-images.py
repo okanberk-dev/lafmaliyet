@@ -251,3 +251,20 @@ ASILPOS_X = ASILPOS_HEAD + [
     "^AsilPOS yönetim raporudur, mali Z değildir", "",
 ]
 photo(receipt(ASILPOS_X, fade=0.1), "asilpos-ara-rapor.jpg", angle=1.0)
+
+# ── Banka POS Z'sinin ÖZET bölümü (27 Kasım gözlemi: "Toplam KDV" okunmadı, "fotoğrafta yok"; fotoğraf AsilPOS'tan "farklı"
+# çıktı) ── Oranların toplamı ve KDV'si ayrı bloklarda; günün KDV'si yalnız ÖZET'te "TOPLAM KDV" olarak, hemen altında
+# kümülatif "KÜM. TOPLAM KDV" (tuzak: günün KDV'si değildir). Kimlikler tutar: %10 1.430 → 130, %20 240 → 40, KDV 170;
+# nakit + kart = TOPLAM. Ölçüsü AI_REPLAY'in kaydını seçer (src/server/ai/replay.ts; pavo-detayli-z.jpg'ninkinden ayrı olsun
+# diye bir satır uzun). En sonda: öncekilerin rastgele sırası değişmesin
+OKC_OZET = [
+    "^L'AFFOGATO KAHVE", "^Marina Şubesi", "^KADIKÖY VD  VKN: 1234567890", "",
+    "TARİH: 27.11.2026|SAAT: 23:20", "FİŞ NO: 0031", "**^Z RAPORU", "-" * 40,
+    "**^SATIŞLAR", "%10 TOPLAM|*1.430,00", "%20 TOPLAM|*240,00", "-" * 40,
+    "**^ÖDEMELER", "NAKİT|*520,00", "KREDİ KARTI|*1.150,00", "-" * 40,
+    "**^KDV", "%10 KDV|*130,00", "%20 KDV|*40,00", "-" * 40,
+    "**^ÖZET", "TOPLAM|*1.670,00", "TOPLAM KDV|*170,00", "FİŞ SAYISI|24",
+    "KÜM. TOPLAM|*1.264.210,00", "KÜM. TOPLAM KDV|*119.393,94", "-" * 40,
+    "Z NO|0010", "EKÜ NO|0001", "", "^MF  AB 0000067890", "^*** Z RAPORU SONU ***",
+]
+photo(receipt(OKC_OZET, fade=0.15), "yazarkasa-z-ozet.jpg", angle=1.0)

@@ -491,8 +491,8 @@ değil); indirilen yedek dosyası sizde, sizin sakladığınız kadar kalır ([Y
   yanıtları sentetiktir (`tests/fixtures/foto/okc.json`, `okc-batch.json`, `okc-tek-oran.json`,
   `okc-yanlis-toplam.json`; son ikisi testlerde kullanılır; canlı değerlendirmede gerçekleriyle değişir): POS fişi
   görseli yalnız banka gün sonunu, eski kasa Z görseli **Eski kasa bölümüne okut**'u, market ve talimatlı fiş görselleri
-  yanlış belgeyi, öteki her görsel örnek yazarkasa Z'sini (`okc.json`) döner. Başka bir fotoğrafa türün olağan yanıtı
-  döner.
+  yanlış belgeyi, ÖZET'li yazarkasa Z'si görseli (`yazarkasa-z-ozet.jpg`) kendi yanıtını (`okc-ozet.json`), öteki her
+  görsel örnek yazarkasa Z'sini (`okc.json`) döner. Başka bir fotoğrafa türün olağan yanıtı döner.
 - Gerçek okuma için anahtarı yalnız kabukta verin: `export ANTHROPIC_API_KEY=$(cat <anahtar dosyanız>)`. Depoya ya
   da `.env` dosyasına yazmayın, ekrana basmayın.
 - **Testler** (`npm test`, ağ ve anahtar gerekmez): `tests/fotograf-okuma.test.ts` (okumaların forma gidecek hâli ve
@@ -520,6 +520,15 @@ uyarıları ve okunmayan belgenin metnini, süreyi ve tutarı, sonunda toplamı 
 yalnız betiği sınar: kayıtlı beş yanıt sonradan eklenen görselleri tanımaz, o durumlar türün olağan yanıtını alır
 (dördü bu yüzden geçmez); yazarkasa Z'si sentetik yanıtla tanınır. Yazarkasa Z'si cümleleri (dalga 13 PR-a) canlıda
 henüz denenmedi.
+
+**ÖZET'teki "TOPLAM KDV" (27 Kasım gözlemi).** Bir banka POS Z'sinde günün KDV'si yalnız ÖZET bölümünde "TOPLAM KDV"
+olarak basılıydı; okuma onu bulamadı ("fotoğrafta yok") ve fotoğraf AsilPOS'tan "farklı" çıktı. Yazarkasa istemleri
+(güçlü ve ucuz okuma) artık günün KDV'sini TOPKDV / MALİ VERİ TOPKDV ya da ÖZET'teki TOPLAM KDV diye arar, hemen
+altındaki KÜM. TOPLAM KDV'yi kümülatif sayar; oranların toplamı ile KDV'si ayrı bloklarda basılmışsa orana göre eşler.
+Sentetik görseli `make-images.py`'nin `yazarkasa-z-ozet.jpg`'si (oranlar ayrı bloklarda, ÖZET'te TOPLAM / TOPLAM KDV,
+altında KÜM. satırları), durumları `yazarkasa-z-ozet` ve `yazarkasa-z-ozet-ucuz`, kayıtlı yanıtı
+`tests/fixtures/foto/okc-ozet.json` (sentetik); test `tests/okc-ozet-kdv.test.ts`. Canlıda henüz denenmedi (anahtar
+yok); doldurma kapısı kapalı kalır.
 
 **Banka POS Z'sinin değerlendirmesi (yapılmadı; doldurma kapısı buna bağlı).** Yazarkasa Z'sinin istemi (`OKC_TASK`)
 ve kimlikleri plandan ve araştırma notlarından yazıldı, kafenin gerçek fişleriyle hiç denenmedi. Plan
