@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { ALL_BRANCHES, type BranchScope, pickFormBranch, tillBranches } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { adminActor, adminLevel, can } from "@/lib/roles";
-import { groupKontrolDigestBox, kontrolDigestBox, photoAccess, rangeText, valueText, whoText } from "@/lib/checklists";
+import { groupKontrolDigestBox, kontrolDigestBox, kontrolFactsWithout, photoAccess, rangeText, valueText, whoText } from "@/lib/checklists";
 import { closedDayDigestLists } from "@/lib/closed-days";
 import { KEEP_DAYS } from "@/lib/photo-rules";
 import { addDays, longDateTR } from "@/lib/reminders";
@@ -183,9 +183,11 @@ export const kontrolPhotoRules: PhotoKindRules = {
  * önizleme de aynısını gösterir. O gün kasa raporu da yoksa (kasa kullanılmaya başlandıysa) "kafe kapalıysa
  * önemsemeyin" notu.
  */
-export async function loadKontrolDigest(now: Date = new Date(), scope: BranchScope = ALL_BRANCHES): Promise<DigestExtraLoad | null> {
+export async function loadKontrolDigest(now: Date = new Date(), scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k): Promise<DigestExtraLoad | null> {
   const day = addDays(businessDate(now), -1);
-  const key = `kontrol:${day}`;
+  // Günlük anahtarı bu e-postanın adıyla: yabancı para birimli şubenin özeti şube ekiyle (PN09-eksik), Türk lirası e-postaları
+  // anahtarın kendisiyle
+  const key = logKey(`kontrol:${day}`);
   const [sent] = await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(eq(s.notificationLog.key, key)).limit(1);
   if (sent) return null;
   // E-posta işletmenin tamamı içindir: bütün şubelerin listeleri, kasa raporları ve kapalı işaretleri. Şubeye bağlı
@@ -200,5 +202,6 @@ export async function loadKontrolDigest(now: Date = new Date(), scope: BranchSco
   const kept = closedDayDigestLists(lists, marks, new Set(reports.map((r) => r.branchId)));
   const box = kontrolDigestBox(day, kept, cashMissing);
   // Birden çok şubeli grupta kutu bütün şubelerin listelerinden yeniden kurulur (sayılar toplamın)
-  return box ? { box, logKeys: [key], regroup: regroupable({ day, lists: kept, cashMissing }, groupKontrolDigestBox) } : null;
+  // Yabancı kasaların kendi listeleri çıkarılınca da kurulabilir (Türk lirası haberi var mı; kontrolFactsWithout)
+  return box ? { box, logKeys: [key], regroup: regroupable({ day, lists: kept, cashMissing }, groupKontrolDigestBox, kontrolFactsWithout) } : null;
 }

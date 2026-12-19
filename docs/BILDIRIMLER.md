@@ -397,8 +397,16 @@ adıyla başlar ("Nairobi: Sabah özeti: …"); kartın üstünde "Yalnız Nairo
 | --- | --- |
 | Boş (bütün şubeler) | Firmaya giden e-posta; tutarlar yalnız Türk lirası şubelerinin ve işletme genelinin. Kenya şubesinin para dışı kalemleri (personel belgesi, dünkü kontrol listesi) bugünkü gibi girer |
 | Tuzla ve Marina (Türk lirası şubelerinin hepsi) | Firmaya giden e-postada kalır. Kenya şubesi açılınca da ayrı e-postaya düşmez |
-| Yalnız Kenya şubesi | Kenya şubesinin e-postası (haberi olan gün). Adreslerin hepsi böyleyse Türk lirası şubelerinin haberi kimseye gitmez: sonuç "adres yok" değil, "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok."; Ayarlar › Günlük işler bunu yazar ve iş "Kısmen" sayılır (Kenya şubesinin e-postası gitse de) |
+| Yalnız Kenya şubesi | Kenya şubesinin e-postası (haberi olan gün). Adreslerin hepsi böyleyse Türk lirası şubelerinin haberi kimseye gitmez: sonuç "adres yok" değil, "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok."; Ayarlar › Günlük işler bunu yazar ve iş "Kısmen" sayılır (Kenya şubesinin e-postası gitse de). Kenya şubesinin kendi belge ya da kontrol uyarısı bu uyarıyı doğurmaz: o, şubenin kendi e-postasıyla gider |
 | Tuzla ve Kenya şubesi | Tuzla'nın e-postasını ve Kenya şubesinin e-postasını ayrı ayrı alır |
+
+Firmaya giden e-posta ile Kenya şubesinin e-postası aynı belgeyi ya da kontrol listesini ayrı ayrı bildirir (şubeninki
+şube ekli kayıtla): biri gidemezse öbürü kalemi ertesi gün yinelemez, sonraki gönderim yalnız gidemeyen e-postayı
+yeniden dener.
+
+Şubesi Kenya şubesi olan eski bir ödeme kalemi kalmışsa (bugün böyle kalem açılamaz) hiçbir e-postaya girmez: Türk
+lirası e-postasına katılmaz, Ödemeler o şubede kapalı. Ayarlar › Günlük işler ve "Önizle" bunu söyler ("1 ödeme kalemi
+hiçbir e-postaya girmiyor: …"); iş sonucu değişmez.
 
 Hatırlatıcılar › E-posta bildirimleri'nde böyle bir adresin altında "Nairobi (KES) için ayrı sabah özeti gider…" notu
 durur. Kenya şubesi seçiliyken "Önizle" o şubenin e-postasını gösterir (haber yoksa örnek kutuyla). Adresin şubelerini

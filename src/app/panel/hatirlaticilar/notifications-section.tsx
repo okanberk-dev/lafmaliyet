@@ -106,7 +106,7 @@ export function NotificationsSection({
   const [daysBefore, setDaysBefore] = useState(String(settings.invoiceDaysBefore));
   const [term, setTerm] = useState(String(settings.invoiceTermDays));
   const [removing, setRemoving] = useState<Recipient | null>(null);
-  const [preview, setPreview] = useState<{ subject: string; html: string; group?: string | null; count: number; alreadySent: number; invoices: number; prices: number; syncError: boolean; system?: number; holds?: number; boxes?: string[]; sample: boolean } | null>(null);
+  const [preview, setPreview] = useState<{ subject: string; html: string; group?: string | null; count: number; alreadySent: number; invoices: number; prices: number; syncError: boolean; system?: number; holds?: number; boxes?: string[]; sample: boolean; epostasiz?: string } | null>(null);
   const addrRef = useRef<HTMLInputElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const settingsForm = useId();
@@ -516,6 +516,8 @@ export function NotificationsSection({
           <p className="px-5 pb-2 text-[13px] text-ink-mute sm:px-6">
             Konu: <span className="font-medium break-words text-ink">{preview.subject}</span>
           </p>
+          {/* Şubesi başka para birimli kasa olan eski ödeme kalemi hiçbir e-postaya girmez (PN09-eksik): satır olarak gösterilmez, söylenir */}
+          {preview.epostasiz ? <p className="px-5 pb-2 text-[13px] text-pretty text-warn-ink sm:px-6">{preview.epostasiz}.</p> : null}
           <iframe title="Hatırlatma e-postası önizlemesi" srcDoc={preview.html} sandbox="" className="block h-[min(70dvh,640px)] w-full border-0 bg-panel" />
         </Sheet>
       ) : null}

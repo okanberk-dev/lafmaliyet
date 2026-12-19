@@ -734,15 +734,28 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
 - **Haftalık taban:** `WEEKLY_MIN_TL` (100) ve stok tabanı (500) yabancı şubenin özetinde şubenin parasıyla aynı
   sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz, 100 KES ve üstü olur. Para dönüşümü yok; tabanı para birimine
   bağlamak (şube profilinde birim başına değer) ayrı dilim. Test: `tests/ozet-yabanci-para.test.ts` (c) haftalık taban.
-- **Ortak günlük anahtarları:** `belge:<id>:…` ve `kontrol:<gün>` anahtarları hem firmaya giden e-postada hem yabancı
-  şubeninkinde geçer. Anahtar ancak kalemi taşıyan her e-posta gidince yazılır (çok gruplu kuralın sürmesi): yabancı
-  şubenin e-postası düşerse firmaya giden e-posta ertesi gün aynı kalemi yeniden taşır, adım "error" kalır. Bilerek.
-- **Bilinen eksikler (KALANLAR):** adreslerin hepsi yabancı şubeye bağlı ve tek haber o şubenin kendi belge ya da kontrol
-  uyarısıysa Günlük işler "Türk lirası özetine adres yok" der (Türk lirası haberi "Tümü" kapsamlı ek kutulardan sayılır);
-  gönderilmemiş bir Türkiye haberi yoktur. Şubesi yabancı kasa olan ödeme kalemi Türk lirası e-postasından çıkar ve
-  Ödemeler yabancı şubede kapalı olduğundan hiçbir e-postaya girmez (bugün böyle kalem açılamaz; eski bir kayıt varsa
-  görünmez).
-- **Testler:** `tests/ozet-yabanci-para.test.ts` (bölüm kuralı, alıcı grupları, şablonların biçimi, kayıt),
+- **Günlük anahtarları (PN09-eksik, 19 Aralık 2026):** yabancı şubenin e-postası ek kutuların anahtarını şube ekiyle
+  okur ve yazar (`yabanciGunlukAnahtari`: `kontrol:<gün>:<şube>`, `belge:<id>:<bitiş>:30:<şube>`; kaynağa
+  `DigestExtraCtx.logKey` ile verilir). Firmaya giden e-posta aynı kalemi eksiz anahtarla bildirir. İki e-posta birbirinin
+  günlüğünü beklemez: yabancı şubenin e-postası düşerse firmaya giden e-posta kalemi ertesi gün yinelemez (adım o gün
+  "error"; sonraki gönderim yalnız yabancı şubeye yeniden dener), firmaya giden düşerse yabancı şubeye ikinci kez gitmez.
+  Türk lirası e-postalarının anahtarları ve tekil anahtarları değişmedi. Önceden anahtar ortaktı ve ancak kalemi taşıyan
+  her e-posta gidince yazılıyordu.
+- **Türk lirası haberi (PN09-eksik):** Türk lirası grubu yokken (adreslerin hepsi yabancı şubeye bağlı) "Türk lirası
+  şubelerinin haberi var mı" ek kutulardan, kendi e-postası olan yabancı kasaların kendi kayıtları çıkarılarak ölçülür
+  (`extrasNewsWithout`; kutunun kaynağı `regroupable`'a kaydı şubeden çıkaran `drop` verir: kontrol listeleri
+  `kontrolFactsWithout`, personel belgeleri `docAlertsWithout`). Yabancı şubenin kendi belge ya da kontrol uyarısı
+  artık "Türk lirası özetine adres yok" doğurmaz; Türk lirası şubesinin gerçek haberi için uyarı ve "Kısmen" sürer
+  (MANTIKSIZLAR'daki PN16 kararı). Kaydın şubesini bilmeyen kutu (komisyon, onay bekleyenler) olduğu gibi sayılır.
+- **Hiçbir e-postaya girmeyen ödeme kalemi (PN09-eksik):** şubesi yabancı kasa olan kalem Türk lirası e-postasına girmez
+  (P6) ve Ödemeler o şubede kapalı olduğundan şubenin özetine de girmez (bugün böyle kalem açılamaz; eski bir kayıt
+  kalmış olabilir). Kalemi e-postaya almak yerine söylenir: sabah özetinin sonucu `epostasiz` notunu taşır
+  (`epostasizKalemler`, `epostasizNotu`), Ayarlar › Günlük işler onu bilgi notu olarak yazar (iş sonucu değişmez);
+  önizleme ("Tümü"de firmaya giden e-posta, yabancı şube seçiliyken o şubenin e-postası) aynı notu gösterir ve kalemi
+  satır olarak göstermez. Ödemeler o şubede açılırsa kalem şubenin özetine girer, not düşer.
+- **Testler:** `tests/ozet-yabanci-eksikler.test.ts` (PN09-eksik: kaydı şubeden çıkaran kutular, şube ekli anahtar,
+  hiçbir e-postaya girmeyen kalemin notu ve Günlük işler notu; veritabanında `tests/para-cikti-db.test.ts` › PN09-eksik),
+  `tests/ozet-yabanci-para.test.ts` (bölüm kuralı, alıcı grupları, şablonların biçimi, kayıt),
   `tests/ozet-turkiye-ayni.test.ts`, `tests/para-cikti-db.test.ts` (a) (Nairobi'nin sabah ve haftalık e-postası, ikinci
   koşu, önizleme, hepsi Nairobi'ye bağlı adresler), `tests/cikti-para.test.ts`, `tests/gunluk-isler.test.ts`.
 
