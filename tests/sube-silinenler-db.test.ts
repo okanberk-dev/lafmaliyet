@@ -507,21 +507,34 @@ describe("Silinenler: veritabanında", { skip: !SERVER_URL && "SUBE_SILINENLER_T
     const push = await import("../src/server/staff-requests/push");
     const cdr = await import("../src/server/closed-day-requests");
     const wc = await import("../src/server/waste/core");
+    const kr = await import("../src/server/cash/requests");
+    const kc = await import("../src/server/cash-outs/requests");
+    const { createModel } = await import("../src/lib/calc/engine");
+    const dataset = await import("../src/server/data/dataset");
     await konsol();
     await kapaliSube("gokceada", "Gökçeada");
     const now = new Date("2026-12-18T09:00:00Z");
+    // Fotoğraf kaldırma isteğinin şubesi raporundan okunur
+    const { id: gRapor } = await tek<{ id: number }>(sql`insert into cash_reports (date, branch_id, submitted_by_name) values ('2026-12-16', 'gokceada', 'Kasa') returning id`);
     const istek = async (kind: string, subject: string, day: string, title: string, payload: Record<string, unknown>) =>
       (await tek<{ id: number }>(sql`insert into staff_requests (kind, subject, day, title, payload, requested_by_name) values (${kind}, ${subject}, ${day}, ${title}, ${JSON.stringify(payload)}::jsonb, 'Personel') returning id`)).id;
     const kapali = (b: string, ad: string) => istek("kapali-gun", `gun:2026-12-16:${b}`, "2026-12-16", `${ad} 16 Aralık kapalı`, { date: "2026-12-16", reason: null, branchId: b });
     const zayi = (b: string, ad: string) =>
       istek("zayi-gec", `zayi-yeni:${b}`, "2026-12-16", `${ad} geç zayi`, { date: "2026-12-16", kind: "zayi", productId: null, ingredientId: null, name: "Süt", unit: "lt", factor: 1, qty: 1, reason: null, note: null, branchId: b });
     const cikan = (b: string, ad: string) => istek("kasa-cikan", `cikan-yeni:${b}`, "2026-12-16", `${ad} kasadan çıkan`, { op: "ekle", cashOutId: null, branchId: b });
+    const silme = (b: string, ad: string, reportId: number) => istek("kasa-silme", `gun:2026-12-16:${b}`, "2026-12-16", `${ad} 16 Aralık raporu silinsin`, { date: "2026-12-16", reportId });
     const ist = {
-      tuzla: [await kapali("tuzla", "Tuzla"), await zayi("tuzla", "Tuzla"), await cikan("tuzla", "Tuzla")],
-      marina: [await kapali("marina", "Marina"), await zayi("marina", "Marina"), await cikan("marina", "Marina")],
-      gokceada: [await kapali("gokceada", "Gökçeada"), await zayi("gokceada", "Gökçeada"), await cikan("gokceada", "Gökçeada")],
+      tuzla: [await kapali("tuzla", "Tuzla"), await zayi("tuzla", "Tuzla"), await cikan("tuzla", "Tuzla"), await silme("tuzla", "Tuzla", 999_001)],
+      marina: [await kapali("marina", "Marina"), await zayi("marina", "Marina"), await cikan("marina", "Marina"), await silme("marina", "Marina", 999_002)],
+      gokceada: [
+        await kapali("gokceada", "Gökçeada"),
+        await zayi("gokceada", "Gökçeada"),
+        await cikan("gokceada", "Gökçeada"),
+        await silme("gokceada", "Gökçeada", gRapor),
+        await istek("foto-kaldir", `foto:${gRapor}`, "2026-12-16", "Gökçeada fotoğraf kaldırma", { photoId: 1, photoKind: "kasa-z", reportId: gRapor, day: "2026-12-16" }),
+      ],
     };
-    const [kapaliA, zayiA, cikanA] = ist.gokceada;
+    const [kapaliA, zayiA, cikanA, silmeA, fotoA] = ist.gokceada;
     // Kuyruklar: kartlar (kimlik ve içerik), zil satırları, Bugün'ün sayısı, öbür şubelerdeki istek, sabah özeti
     const oku = async () => {
       const kartlar = (await cr.loadCashRequestQueue(now)).filter((c) => c.kind === "kapali-gun");
@@ -530,14 +543,19 @@ describe("Silinenler: veritabanında", { skip: !SERVER_URL && "SUBE_SILINENLER_T
       const zayiZil = await wr.pendingWasteSummary();
       const tur = Object.fromEntries((await br.pendingByKindInScope(db, ALL_BRANCHES, now)).map((x) => [x.kind, x.count]));
       const ozet = JSON.stringify(await dg.loadApprovalsDigest(now));
-      return { kartlar, zil, cikanZil, zayiZil, tur, disarida: await br.pendingOutOfScope(db, "tuzla", now), ozet };
+      // Kasa zilinin satırları (düzeltme, silme, geç rapor) ve Zayi ve ikram kuyruğunun kartları
+      const kasaZil = await cr.pendingCashBellRows();
+      const zayiKartlar = await wr.loadWasteRequestQueue(async (b) => createModel(await dataset.loadDataset({ scope: b })), now);
+      return { kartlar, zil, cikanZil, zayiZil, tur, disarida: await br.pendingOutOfScope(db, "tuzla", now), ozet, kasaZil, zayiKartlar };
     };
     const once = await oku();
     assert.deepEqual(once.kartlar.map((c) => c.id).sort(), [ist.tuzla[0], ist.marina[0], kapaliA].sort());
-    assert.deepEqual(once.tur, { "kapali-gun": 3, "zayi-gec": 3, "kasa-cikan": 3 });
-    assert.equal(once.cikanZil?.count, 3);
+    assert.deepEqual(once.tur, { "kapali-gun": 3, "zayi-gec": 3, "kasa-cikan": 3, "kasa-silme": 3, "foto-kaldir": 1 });
+    assert.equal(once.cikanZil?.count, 4, "kasadan çıkan ve fotoğraf kaldırma");
     assert.equal(once.zayiZil.count, 3);
-    assert.equal(once.disarida, 6, "Marina ve Gökçeada");
+    assert.equal(once.disarida, 9, "Marina ve Gökçeada");
+    assert.deepEqual(once.kasaZil.map((r) => r.id).sort(), [ist.tuzla[3], ist.marina[3], silmeA].sort());
+    assert.deepEqual(once.zayiKartlar.map((c) => c.id).sort(), [ist.tuzla[1], ist.marina[1], zayiA].sort());
     assert.match(once.ozet, /Gökçeada 16 Aralık kapalı/);
     assert.notEqual(await push.sendRequestPush(db, kapaliA), null, "bildirim gider");
     // Silinen yokken küme boş ve satırlar aynen döner (Tuzla ve Marina'nın kuyrukları bugünküyle aynı)
@@ -546,14 +564,16 @@ describe("Silinenler: veritabanında", { skip: !SERVER_URL && "SUBE_SILINENLER_T
     assert.equal((await branches.moveBranchToTrash({ id: "gokceada", confirmName: "Gökçeada" })).ok, true);
     assert.deepEqual([...(await br.silinenSubeIstekleri(db))].sort(), [...ist.gokceada].sort());
     const sonra = await oku();
-    const tuzlaMarina = <T extends { id: number }>(xs: T[]) => xs.filter((x) => x.id !== kapaliA);
+    const tuzlaMarina = <T extends { id: number }>(xs: T[]) => xs.filter((x) => !ist.gokceada.includes(x.id));
     assert.deepEqual(sonra.kartlar, tuzlaMarina(once.kartlar), "Tuzla ve Marina'nın kartları bayt bayt aynı, Gökçeada'ınki yok");
     assert.deepEqual(sonra.zil, tuzlaMarina(once.zil));
     assert.equal(sonra.cikanZil?.count, 2);
     assert.ok(!sonra.cikanZil?.text.includes("Gökçeada"));
     assert.equal(sonra.zayiZil.count, 2);
-    assert.deepEqual(sonra.tur, { "kapali-gun": 2, "zayi-gec": 2, "kasa-cikan": 2 });
-    assert.equal(sonra.disarida, 3, "yalnız Marina");
+    assert.deepEqual(sonra.tur, { "kapali-gun": 2, "zayi-gec": 2, "kasa-cikan": 2, "kasa-silme": 2 });
+    assert.equal(sonra.disarida, 4, "yalnız Marina");
+    assert.deepEqual(sonra.kasaZil, tuzlaMarina(once.kasaZil), "kasa zilinde Tuzla ve Marina'nın satırları aynı, Gökçeada'nınki yok");
+    assert.deepEqual(sonra.zayiKartlar, tuzlaMarina(once.zayiKartlar), "Zayi ve ikram'da Tuzla ve Marina'nın kartları aynı, Gökçeada'nınki yok");
     assert.doesNotMatch(sonra.ozet, /Gökçeada/);
     assert.match(sonra.ozet, /Tuzla 16 Aralık kapalı/);
     assert.equal(await push.sendRequestPush(db, kapaliA), null, "Silinenler'deki şubenin isteği bildirilmez");
@@ -562,8 +582,16 @@ describe("Silinenler: veritabanında", { skip: !SERVER_URL && "SUBE_SILINENLER_T
     await assert.rejects(cdr.reviewClosedDayCore(db, yonetici, { id: kapaliA, seenVersion: 1, decision: "reject", note: null }, now), { message: br.SILINEN_SUBE_ISTEGI });
     await assert.rejects(cdr.reviewClosedDayCore(db, yonetici, { id: kapaliA, seenVersion: 1, decision: "approve", note: null }, now), { message: br.SILINEN_SUBE_ISTEGI });
     await assert.rejects(wc.reviewWasteRequestCore(db, yonetici, { id: zayiA, seenVersion: 1, decision: "reject", note: null }, now), { message: br.SILINEN_SUBE_ISTEGI });
+    await assert.rejects(wc.reviewWasteRequestCore(db, yonetici, { id: zayiA, seenVersion: 1, decision: "approve", note: null }, now), { message: br.SILINEN_SUBE_ISTEGI });
+    for (const decision of ["approve", "reject"] as const) {
+      await assert.rejects(kc.reviewCashOutRequestCore(db, yonetici, { id: cikanA, seenVersion: 1, decision, note: null }, now), { message: br.SILINEN_SUBE_ISTEGI }, `kasadan çıkan: ${decision}`);
+      await assert.rejects(kr.reviewCashRequestCore(db, yonetici, { id: silmeA, seenVersion: 1, seenRevision: 1, decision, note: null }, now), { message: br.SILINEN_SUBE_ISTEGI }, `kasa silme: ${decision}`);
+      await assert.rejects(kc.reviewPhotoRemovalCore(db, yonetici, { id: fotoA, seenVersion: 1, decision, note: null }, now), { message: br.SILINEN_SUBE_ISTEGI }, `fotoğraf kaldırma: ${decision}`);
+    }
     const durum = async (id: number) => (await db.select({ st: s.staffRequests.status }).from(s.staffRequests).where(eq(s.staffRequests.id, id)))[0].st;
-    assert.deepEqual([await durum(kapaliA), await durum(zayiA), await durum(cikanA)], ["pending", "pending", "pending"]);
+    assert.deepEqual(await Promise.all(ist.gokceada.map(durum)), ["pending", "pending", "pending", "pending", "pending"]);
+    assert.equal(await tek<{ n: number }>(sql`select count(*)::int as n from cash_outs where branch_id = 'gokceada'`).then((r) => r.n), 0, "silinen şubeye kasadan çıkan yazılmaz");
+    assert.equal(await tek<{ n: number }>(sql`select count(*)::int as n from cash_reports where branch_id = 'gokceada'`).then((r) => r.n), 1, "raporu silinmez");
     // Tuzla'nın isteği karara bağlanır (kilit yalnız isteğin şubesinde)
     assert.equal((await wc.reviewWasteRequestCore(db, yonetici, { id: ist.tuzla[1], seenVersion: 1, decision: "reject", note: null }, now)).status, "rejected");
 
@@ -575,6 +603,7 @@ describe("Silinenler: veritabanında", { skip: !SERVER_URL && "SUBE_SILINENLER_T
     assert.match(geri.ozet, /Gökçeada 16 Aralık kapalı/);
     assert.equal((await cdr.reviewClosedDayCore(db, yonetici, { id: kapaliA, seenVersion: 1, decision: "reject", note: null }, now)).status, "rejected");
     await db.execute(sql`delete from staff_requests where id in (${sql.join([...ist.tuzla, ...ist.marina, ...ist.gokceada].map((x) => sql`${x}`), sql`, `)})`);
+    await db.execute(sql`delete from cash_reports where id = ${gRapor}`);
   });
 
   test("karar şube satırını kilitler (önce şube, sonra dönem): taşıma kararı bekler, karar taşımayı bekler ve silinmeyi görür", async () => {

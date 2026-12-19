@@ -375,12 +375,15 @@ export const DISARIYA_BAGLAR: Readonly<Record<string, string>> = {
 };
 
 /**
- * Fotoğrafa bağ veren her (tablo, photo_id) ve satırın şubenin kaydı olup olmadığı (`subenin`: satır takma adı `b`
- * üzerinde koşul; null: şubenin kaydı olmaz, kalıcı silme silmez). Kalıcı silmede şubenin kayıtlarına bağlı fotoğraflar
- * toplanır; satırlar silindikten sonra hiçbir bağı (ne bu tablolarda ne bekleyen bir istekte) kalmayan fotoğraf bırakılır
- * (releasePhoto: bağı kalkar, 7 gün sonra sabah işi dosyasıyla siler; işlemin içinde depoya gidilmez). Başka şubenin ya da
- * işletme genelinin kaydına da bağlı fotoğraf kalır. `ai_calls` bağ değil (okumanın günlüğü, fotoğraf silinince boşalır).
- * Fotoğrafa yeni yabancı anahtar buraya bir satır ister (tests/sube-kalici-silme-db.test.ts)
+ * Fotoğrafa yabancı anahtarla bağ veren her (tablo, photo_id) ve satırın şubenin kaydı olup olmadığı (`subenin`: satır
+ * takma adı `b` üzerinde koşul; null: şubenin kaydı olmaz, kalıcı silme silmez). Yabancı anahtar olmayan iki bağ ayrıca:
+ * bekleyen isteğin tuttuğu fotoğraf (`tutulan`) ve AsilPOS gün sonunun rapor bekleyen fotoğrafı (`gunSonuBekleyen`,
+ * asilpos_day_ends.pending_photos). Kalıcı silmede şubenin kayıtlarına (gün sonunun bekleyen fotoğrafları dahil) bağlı
+ * fotoğraflar toplanır; satırlar silindikten sonra hiçbir bağı kalmayan fotoğraf bırakılır (releasePhoto: bağı kalkar,
+ * 7 gün sonra sabah işi dosyasıyla siler; işlemin içinde depoya gidilmez). Başka şubenin ya da işletme genelinin kaydına
+ * da bağlı fotoğraf kalır. `ai_calls` bağ değil (okumanın günlüğü, fotoğraf silinince boşalır). Fotoğrafa yeni yabancı
+ * anahtar buraya bir satır ister (tests/sube-kalici-silme-db.test.ts); yabancı anahtar olmayan yeni bağ `tutulan` ile
+ * `gunSonuBekleyen`'in yanına
  */
 export const FOTOGRAF_BAGLARI: readonly { tablo: string; subenin: ((id: string) => SQL) | null }[] = [
   { tablo: "cash_report_photos", subenin: (id) => sql`b.report_id in (select id from cash_reports where branch_id = ${id})` },
@@ -394,9 +397,18 @@ export const FOTOGRAF_BAGLARI: readonly { tablo: string; subenin: ((id: string) 
 /** Fotoğrafın yabancı anahtar olmayan bağı: bekleyen isteğin tuttuğu fotoğraf (holdPhoto) */
 const tutulan = sql`exists (select 1 from staff_requests r where r.status = 'pending' and r.photo_ids @> array[p.id]::integer[])`;
 
-/** Şubenin kayıtlarına bağlı fotoğraflar (satırlar silinmeden önce) */
+/**
+ * Fotoğrafın yabancı anahtar olmayan öbür bağı: AsilPOS gün sonunun rapor bekleyen fotoğrafı (asilpos_day_ends.pending_photos;
+ * src/server/asilpos/foto.ts keepPhoto ile süreli bağlar, rapor yazılınca rapora geçer). `haric`: önizlemede silinecek
+ * şubenin satırı bağ sayılmaz
+ */
+const gunSonuBekleyen = (haric: string | null) =>
+  sql`exists (select 1 from asilpos_day_ends g where g.pending_photos @> jsonb_build_array(p.id)${haric === null ? sql`` : sql` and g.branch_id <> ${haric}`})`;
+
+/** Şubenin kayıtlarına bağlı fotoğraflar (satırlar silinmeden önce; gün sonunun rapor bekleyen fotoğrafları dahil) */
 async function subeninFotograflari(db: Okuyucu, id: string): Promise<number[]> {
   const parcalar = FOTOGRAF_BAGLARI.flatMap((b) => (b.subenin ? [sql`select b.photo_id as id from ${t(b.tablo)} b where b.photo_id is not null and ${b.subenin(id)}`] : []));
+  parcalar.push(sql`select (e.x)::int as id from asilpos_day_ends g cross join lateral jsonb_array_elements_text(g.pending_photos) as e(x) where g.branch_id = ${id}`);
   const rows = (await db.execute(sql`${sql.join(parcalar, sql` union `)} order by id`)) as unknown as { id: number }[];
   return rows.map((r) => Number(r.id));
 }
@@ -416,19 +428,23 @@ async function birakilacakFotograflar(db: Okuyucu, id: string, adaylar: readonly
     sql`select p.id from photos p where p.id in (${sql.join(
       adaylar.map((x) => sql`${x}`),
       sql`, `,
-    )}) and not (${sql.join([...bagli, tutulan], sql` or `)}) order by p.id`,
+    )}) and not (${sql.join([...bagli, tutulan, gunSonuBekleyen(silindi ? null : id)], sql` or `)}) order by p.id`,
   )) as unknown as { id: number }[];
   return rows.map((r) => Number(r.id));
 }
 
-/** Önizlemede ve işlem geçmişinde bırakılan fotoğraflar (boşaltılanlar listesinde) */
+/** İşlem geçmişinde bırakılan fotoğraflar (boşaltılanlar listesinde; önizlemede ayrı alan: `birakilacakFoto`) */
 const FOTO_TABLOSU = "photos";
 
-/** Kalıcı silmenin önizlemesi: engeller (varsa silme yapılmaz), silinecek ve boşaltılacak satırlar tablo tablo */
+/**
+ * Kalıcı silmenin önizlemesi: engeller (varsa silme yapılmaz), silinecek ve boşaltılacak satırlar tablo tablo; bırakılacak
+ * fotoğraf sayısı ayrı (`birakilacakFoto`: şube bağı boşalan kayıt değil, 7 gün sonra dosyasıyla silinir; pencere ayrı yazar)
+ */
 export interface KaliciSilmeOnizleme {
   engeller: { metin: string; sayi: number }[];
   silinecek: { tablo: string; sayi: number }[];
   bosaltilacak: { tablo: string; sayi: number }[];
+  birakilacakFoto: number;
 }
 
 type Okuyucu = Pick<DB, "execute">;
@@ -474,8 +490,8 @@ export async function kaliciSilmeOnizleme(db: DB | Tx, id: string, kapaliAylar: 
   }
   sil.push({ tablo: DURUM_TABLOSU, sayi: await subeDurumuSayisi(db, id) });
   sil.push({ tablo: ISTEK_TABLOSU, sayi: (await subeninIstekleri(db, id)).length });
-  bos.push({ tablo: FOTO_TABLOSU, sayi: (await birakilacakFotograflar(db, id, await subeninFotograflari(db, id), false)).length });
-  return { engeller: await kaliciSilmeEngelleri(db, id, kapaliAylar), silinecek: topla(sil), bosaltilacak: topla(bos) };
+  const birakilacakFoto = (await birakilacakFotograflar(db, id, await subeninFotograflari(db, id), false)).length;
+  return { engeller: await kaliciSilmeEngelleri(db, id, kapaliAylar), silinecek: topla(sil), bosaltilacak: topla(bos), birakilacakFoto };
 }
 
 /**

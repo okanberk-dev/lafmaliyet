@@ -322,11 +322,12 @@ adı yeniden kullanılabilir.
 Şubenin sabit giderlerine Gelir-gider'de elle yazılmış hücreler de silinir (`pnl_entries`; kalsalardı "Silinmiş gider" diye
 işletme geneline girip "Tümü"nün giderini artırırlardı). Şubenin personel istekleri (konusundan, yükünden ya da kaydından;
 `subeninIstekleri`) silinir, bekleyen isteğin tuttuğu fotoğraf bırakılır; silinen personelin belge dosyaları (sağlık raporu …)
-işlemden sonra depodan da silinir. Şubenin kayıtlarına (kasa raporu, kasadan çıkan, harcama, kontrol listesi cevabı) bağlı
-fotoğraflar satırlar silinmeden toplanır; silmeden sonra hiçbir bağı kalmayan **bırakılır** (`FOTOGRAF_BAGLARI`,
+işlemden sonra depodan da silinir. Şubenin kayıtlarına (kasa raporu, kasadan çıkan, harcama, kontrol listesi cevabı, AsilPOS
+gün sonunun rapor bekleyen fotoğrafları) bağlı fotoğraflar satırlar silinmeden toplanır; silmeden sonra hiçbir bağı kalmayan **bırakılır** (`FOTOGRAF_BAGLARI`,
 `releasePhoto`: bağı kalkar, 7 gün sonra sabah işi dosyasıyla birlikte siler; işlemin içinde depoya gidilmez). Başka şubenin
 ya da işletme genelinin kaydına (Cari'deki tedarikçi kaydı dahil) bağlı ya da bekleyen bir istekte tutulan fotoğraf kalır.
-Önizleme ve işlem geçmişi bırakılan fotoğrafları boşaltılanlarda `photos` diye sayar.
+Önizleme bırakılacak fotoğrafları ayrı sayar (`birakilacakFoto`; pencere "N fotoğraf 7 gün sonra dosyasıyla silinir" diye
+yazar, şube bağı boşalan kayıtlara katmaz); işlem geçmişi boşaltılanlarda `photos` diye sayar.
 
 ### Kalıcı silmenin kuralları
 
@@ -335,7 +336,7 @@ Her (tablo, sütun) `src/server/sube-kalici-silme.ts`'te bir kez sınıflanır:
 | Sınıf | Neler |
 |---|---|
 | Silinir | Şubenin kendi verisi: kasa raporları ve düzeltmeleri, kasadan çıkanlar, sayımlar, harcamalar, sabit giderler, yatırımlar, personel kartları ve avansları, vardiyalar, hatırlatıcılar, özel günler, kontrol listeleri, ay satırları ve satış listeleri, kasa ve eski kasa günleri, stok girişleri ve sayımları, perakende kataloğu ve stok belgeleri, şube ayarları ve sürümleri, kurulum bağlantıları, platform anahtarları, menünün şube bağları, şube seçiliyken istenen fiyat önerileri, şubenin Paraşüt hesabının eşitleme günlüğü, asistanın onay bekleyen işlemleri; **durum kayıtları** (sonraki bölüm) |
-| Boşaltılır | Şubenin kayıtlarına bağlı, başka bağı kalmayan fotoğraflar (bırakılır, 7 gün sonra dosyasıyla silinir); personel hesabının şubesi (hesap silinmez: şubesiz ve pasif olur, oturumu düşer); yöneticinin şubesi (hesap açık kalır, oturumu sürer); asistanın yaptığı işlerin şubesi ve geri alma kopyası (iş geçmişte kalır, geri alınamaz); tedarikçinin varsayılan şubesi; bildirim alıcısının şube listesi (liste boşalırsa alıcı pasif olur, çünkü boş liste "bütün şubeler" demek); işlem geçmişi ve gönderim günlüğünün şubesi (veritabanı boşaltır) |
+| Boşaltılır | Şubenin kayıtlarına (AsilPOS gün sonunun rapor bekleyen fotoğrafları dahil) bağlı, başka bağı kalmayan fotoğraflar (bırakılır, 7 gün sonra dosyasıyla silinir); personel hesabının şubesi (hesap silinmez: şubesiz ve pasif olur, oturumu düşer); yöneticinin şubesi (hesap açık kalır, oturumu sürer); asistanın yaptığı işlerin şubesi ve geri alma kopyası (iş geçmişte kalır, geri alınamaz); tedarikçinin varsayılan şubesi; bildirim alıcısının şube listesi (liste boşalırsa alıcı pasif olur, çünkü boş liste "bütün şubeler" demek); işlem geçmişi ve gönderim günlüğünün şubesi (veritabanı boşaltır) |
 | Engel (silme durur, ne yapılacağı yazılı) | Kapanmış ayda para kaydı (şube Silinenler'deyken kapanan ay da: ay açılmadan kalıcı silinmez); şubenin ya da Paraşüt hesabının faturaları; Tedarikçiler'deki borca bağlı harcama; şubenin kasasından ödenen tedarikçi kaydı (Cari); şubeler arası transfer (iptal edilmişi değil); başka şubenin bu şubenin şablonuyla açtığı kontrol listesi; başka şubenin bu şubenin ayarına bağı; müdür hesabı; başka şubenin ya da işletme genelinin bu şubenin kasadan çıkanına bağlı harcaması; başka şubenin stok belgesinde ya da içe aktarmasında bu şubenin kataloğu; **sürekli stok defteri** |
 
 Engeli kaldırmak için şube geri alınır, kayıt düzeltilir (faturanın şubesi değiştirilir, ödeme ayrılır …), şube yeniden
