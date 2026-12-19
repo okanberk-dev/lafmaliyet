@@ -92,6 +92,37 @@ test("oturum okuması: ön getirme çiziminde durur (istekAni çerezden ve verit
   assert.ok(wait < body.indexOf("getDb()"), "istekAni veritabanından önce");
 });
 
+test("şube seçimi de ön getirme çiziminde durur (istekAni çerezden ve kütükten önce); çizimin bitişi yutulmaz", () => {
+  const src = read("src/server/branch-scope.ts");
+  const start = src.indexOf("const istekSecimiOkumasi = cache(");
+  assert.ok(start > 0);
+  const body = src.slice(start, src.indexOf("\n});", start));
+  const wait = body.indexOf("await istekAni()");
+  assert.ok(wait > 0, "istekSecimiOkumasi istekAni'yi bekler");
+  assert.ok(wait < body.indexOf("cookies()"), "istekAni çerezden önce");
+  assert.ok(wait < body.indexOf("currentBranches()"), "istekAni şube kütüğünden önce");
+  // Hatayı yutan iki yer çizimin bitişini yeniden fırlatır ("Tümü"ye düşmez, "okunamadı" sayılmaz); davranışı
+  // tests/para-bicimi-db.test.ts gerçek Next evresiyle sınar
+  for (const [ad, bas] of [["requestBranchScope", "const requestBranchScope = cache("], ["currentBranchScopeDurumu", "export async function currentBranchScopeDurumu("]] as const) {
+    const i = src.indexOf(bas);
+    const govde = src.slice(i, src.indexOf("\n}", i));
+    const yakala = govde.indexOf("catch (");
+    assert.ok(yakala > 0, `${ad} hatayı adıyla yakalar`);
+    assert.match(govde.slice(yakala), /^catch \((\w+)\) \{\s*if \(onGetirmeBitti\(\1\)\) throw \1;/, `${ad}: önce çizimin bitişi yeniden fırlatılır`);
+  }
+});
+
+test("onGetirmeBitti: yalnız Next'in ön getirme çiziminin bitişi (HANGING_PROMISE_REJECTION, sarılıysa da)", async () => {
+  const { onGetirmeBitti } = await import("../src/server/istek-ani");
+  const ret = Object.assign(new Error("During prerendering, `connection()` rejects when the prerender is complete."), { digest: "HANGING_PROMISE_REJECTION" });
+  assert.equal(onGetirmeBitti(ret), true);
+  assert.equal(onGetirmeBitti(new Error("sarılı", { cause: ret })), true, "sarılı ret de tanınır");
+  // Kütüğün kendi okuma hatası ve Next'in öbür sinyalleri bu değil: seçim bugünkü gibi "Tümü"ye düşer, "okunamadı" sayılır
+  for (const e of [new Error("write CONNECT_TIMEOUT"), Object.assign(new Error("x"), { digest: "NEXT_REDIRECT" }), null, undefined, "HANGING_PROMISE_REJECTION", { digest: 1 }]) {
+    assert.equal(onGetirmeBitti(e), false, String(e));
+  }
+});
+
 test("konsol oturumu okuması da ön getirme çiziminde durur; doğrulayıcı belirteç yokken saate bakmaz", async () => {
   const src = read("src/server/auth/dal.ts");
   const start = src.indexOf("export async function getYonetimUser(");

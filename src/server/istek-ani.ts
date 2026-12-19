@@ -19,3 +19,16 @@ export function istekAni(): Promise<void> {
   }
   return p;
 }
+
+/**
+ * Next'in ön getirme çizimi bittiğinde (yarıda bırakıldığında) `istekAni`'nin reddi: `connection()`'ın askıda tuttuğu söz
+ * `HANGING_PROMISE_REJECTION` özetiyle (digest) reddedilir. Hata değildir, o çizim zaten atılır; okumayı yutan yerler
+ * (src/server/branch-scope.ts › requestBranchScope, src/server/para.ts) bunu yeniden fırlatır, yoksa ön getirme çizimi
+ * "Tümü"ye düşmüş ya da "kütük okunamadı" sayılırdı. Sarmalanmışsa nedenine de bakılır (en çok üç halka)
+ */
+export function onGetirmeBitti(e: unknown): boolean {
+  for (let cur: unknown = e, derinlik = 0; cur && typeof cur === "object" && derinlik < 3; cur = (cur as { cause?: unknown }).cause, derinlik++) {
+    if ((cur as { digest?: unknown }).digest === "HANGING_PROMISE_REJECTION") return true;
+  }
+  return false;
+}
