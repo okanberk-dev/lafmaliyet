@@ -52,8 +52,10 @@ export interface FisMetinleri {
   kaynakAciklama: Record<KaynakTuru, string>;
   neden: Record<CikisNedeni, string>;
   nedenAciklama: Record<CikisNedeni, string>;
-  /** Kasa `numune`'u bilmiyorken (sözleşme seviyesi 2'den küçük) açma formunda ve tamamlanmış numune çıkışında */
+  /** Kasa `numune`'u bilmiyorken (sözleşme seviyesi 2'den küçük) tamamlanmış numune çıkışının sayfasında */
   numuneKasaEski: string;
+  /** Kasa `numune`'u bilmiyorken açma formunda: seçilecek çıkış için değil, yalnız numunenin seçilemeyişi için */
+  numuneFormNotu: string;
   // Form
   kaynakSoru: string;
   nedenSoru: string;
@@ -229,6 +231,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
       diger: "Başka bir neden: nota yazılır",
     },
     numuneKasaEski: "Kasa numuneyi henüz tanımıyor: kasa güncellenince numune seçilebilir ve kasa bu çıkışı alır",
+    numuneFormNotu: "Numune, kasa güncellenince seçilebilir",
     kaynakSoru: "Ürün nereden geldi?",
     nedenSoru: "Ürün neden çıkıyor?",
     belgeNo: { ithalat: "Beyan numarası", tedarikci: "Fatura numarası" },
@@ -475,6 +478,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
       diger: "Another reason: write it in the note",
     },
     numuneKasaEski: "The till doesn't support samples yet: once the till is updated you can choose Sample and the till takes this removal",
+    numuneFormNotu: "Sample can be chosen once the till is updated",
     kaynakSoru: "Where did the stock come from?",
     nedenSoru: "Why is the stock going out?",
     belgeNo: { ithalat: "Declaration number", tedarikci: "Invoice number" },

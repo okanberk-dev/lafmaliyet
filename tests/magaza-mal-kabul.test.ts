@@ -250,6 +250,10 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
   assert.equal(en.neden.numune, "Sample");
   for (const m of [tr, en]) assert.doesNotMatch(`${m.neden.ic_kullanim} ${m.nedenAciklama.ic_kullanim}`, /numune|sample/i);
   assert.ok(tr.numuneKasaEski && en.numuneKasaEski);
+  // Açma formunun notu açılan çıkışı anlatmaz: "bu çıkış" yalnız tamamlanmış numune çıkışının uyarısında
+  assert.ok(tr.numuneFormNotu && en.numuneFormNotu);
+  assert.doesNotMatch(tr.numuneFormNotu, /bu çıkış/);
+  assert.doesNotMatch(en.numuneFormNotu, /this removal/);
   for (const m of [tr, en])
     for (const t of ["mal_kabul", "cikis"] as const) {
       const x = m.tur[t];

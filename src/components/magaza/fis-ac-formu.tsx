@@ -127,7 +127,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune }: { tur: FisTuru; sub
           {CIKIS_NEDENLERI.filter((n) => numune || n !== "numune").map((n) => secenek("neden", n, neden, setNeden, fm.neden[n], fm.nedenAciklama[n]))}
           {numune ? null : (
             <p className="text-sm text-ink-mute" data-numune-yok="">
-              {fm.numuneKasaEski}
+              {fm.numuneFormNotu}
             </p>
           )}
         </fieldset>
