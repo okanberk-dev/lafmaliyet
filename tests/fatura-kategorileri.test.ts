@@ -356,7 +356,8 @@ test("kaynak: ortak hesabının kategori adı yalnız göçün tohumunda; kodda 
       throw e;
     }
   };
-  // Altın dosyalar göçten önceki çıktının kendisidir, yeniden üretilmez
+  // Altın dosyalar göçten önceki çıktının kendisidir (DP5-b yalnız kafe dışı satırların SUMIFS ölçütünü yeniledi; ad etikette
+  // ve ölçütte aynı dosyalarda kalır)
   assert.deepEqual(files(["-F", PARTNER_CATEGORY]).sort(), [
     "drizzle/0141_fatura_kategorileri.sql",
     "tests/fixtures/para-altin/calisma-kitabi.json",
