@@ -22,6 +22,21 @@ export const REMINDER_KINDS: { value: ReminderKind; label: string }[] = [
   { value: "diger", label: "Diğer" },
 ];
 
+/**
+ * Hatırlatıcının muhtasar rolü (`reminders.muhtasar_rolu`, göç 0144; düzenleme penceresinde seçilir): "muhtasar" =
+ * muhtasarın tamamı (muhasebecinin tahakkuk fişindeki toplam, kira stopajı dahil), "kira_stopaji" = muhtasarın içindeki
+ * kira stopajı, "degil" = muhtasar değil. Boş (null) = seçilmedi: rol başlıktan bulunur (muhtasarRoluOf), göçten önceki tek
+ * kural. Göç sütunu boş ekler, doldurmaz: eski hatırlatıcıların nakit planı ve vergi takvimi aynı kalır
+ */
+export type MuhtasarRolu = "muhtasar" | "kira_stopaji" | "degil";
+
+/** Düzenleme penceresinin seçenekleri (sırasıyla) */
+export const MUHTASAR_ROLLERI: { value: MuhtasarRolu; label: string }[] = [
+  { value: "muhtasar", label: "Muhtasar" },
+  { value: "kira_stopaji", label: "Kira stopajı" },
+  { value: "degil", label: "Hiçbiri" },
+];
+
 export const REMINDER_REPEATS: { value: ReminderRepeat; label: string }[] = [
   { value: "none", label: "Bir kez" },
   { value: "weekly", label: "Her hafta" },
@@ -41,6 +56,8 @@ export interface ReminderRow {
   remindDaysBefore: number;
   note: string | null;
   active: boolean;
+  /** Muhtasar rolü (MuhtasarRolu; göç 0144): seçilmemişse null, başlıktan bulunur */
+  muhtasarRolu: MuhtasarRolu | null;
 }
 
 export interface UnpaidInvoiceRow {
@@ -793,32 +810,100 @@ export function vatStampReminder(r: Pick<ReminderRow, "kind" | "title">): "kdv" 
   return /(^|[^a-z])kdv|katma deger/.test(t) ? "kdv" : null;
 }
 
-/**
- * Muhtasar hatırlatıcısı (vergi hatırlatıcısı; şubenin nakit akışının dışı): başlıkta "muhtasar" ya da "stopaj"; KDV,
- * KDV-2, SGK ve yalnız damga vergisi değil. "Kira stopajı" da muhtasarla ödenir
- */
-export function isMuhtasarReminder(r: Pick<ReminderRow, "kind" | "title">): boolean {
+/** Başlıktan muhtasar: "muhtasar" ya da "stopaj"; KDV, KDV-2, SGK ve yalnız damga vergisi değil (rol seçilmemişse) */
+function titleMuhtasar(r: Pick<ReminderRow, "kind" | "title">): boolean {
   const t = foldTR(r.title);
   if (!/muhtasar|stopaj/.test(t) || stampOnly(t)) return false;
   return !isVatReminder(r) && !isVatWithholdingReminder(r) && reminderCategory(r.kind, r.title) !== "sgk";
 }
 
-/**
- * Kira stopajı hatırlatıcısı ("Kira stopajı"): muhtasar hatırlatıcısı, başlıkta "kira" ve "stopaj" var, "muhtasar" yok.
- * Tutarı muhtasarın içindeki kira stopajıdır: aynı ayda tutarlı bir muhtasar hatırlatıcısı da varsa nakit planı
- * stopajı muhtasarın satırından düşer (src/lib/cash-plan.ts)
- */
-export function isRentWithholdingReminder(r: Pick<ReminderRow, "kind" | "title">): boolean {
+/** Başlıktan kira stopajı: başlıktan muhtasar, "kira" ve "stopaj" var, "muhtasar" yok */
+function titleRentWithholding(r: Pick<ReminderRow, "kind" | "title">): boolean {
   const t = foldTR(r.title);
-  return isMuhtasarReminder(r) && /kira/.test(t) && /stopaj/.test(t) && !/muhtasar/.test(t);
+  return titleMuhtasar(r) && /kira/.test(t) && /stopaj/.test(t) && !/muhtasar/.test(t);
+}
+
+/** Başlıktan muhtasarın tamamı: başlıktan muhtasar ve başlıkta "muhtasar" */
+function titleMuhtasarTotal(r: Pick<ReminderRow, "kind" | "title">): boolean {
+  return titleMuhtasar(r) && /muhtasar/.test(foldTR(r.title));
 }
 
 /**
- * Muhtasarın tamamının hatırlatıcısı (başlıkta "muhtasar"; muhasebecinin tahakkuk fişindeki toplam, kira stopajı dahil).
- * Yalnız damga vergisi değil
+ * Rolün başlıktan bulunanı (rol seçilmemiş hatırlatıcının o güne kadarki kuralı; pencere bunu önerir): kira stopajı,
+ * muhtasarın tamamı ya da muhtasar değil. Başlıktan muhtasar olup ikisi de olmayan ("Serbest meslek stopajı",
+ * "Stopaj") üç seçimin hiçbirine denk değil: null (pencere seçili göstermez; seçilmezse başlık kuralı sürer)
  */
-export function isMuhtasarTotalReminder(r: Pick<ReminderRow, "kind" | "title">): boolean {
-  return isMuhtasarReminder(r) && /muhtasar/.test(foldTR(r.title));
+export function muhtasarRoluGuess(r: Pick<ReminderRow, "kind" | "title">): MuhtasarRolu | null {
+  if (!titleMuhtasar(r)) return "degil";
+  if (titleRentWithholding(r)) return "kira_stopaji";
+  return titleMuhtasarTotal(r) ? "muhtasar" : null;
+}
+
+/**
+ * İşlem geçmişinin muhtasar rolü notu: yalnız seçim değiştiyse (" · muhtasar rolü: Kira stopajı", " · muhtasar değil";
+ * kaldırılınca " · muhtasar rolü başlıktan"). `next` undefined = gönderilmedi (değişmez); yeni hatırlatıcıda `prev` null
+ */
+export function muhtasarRoluLog(prev: MuhtasarRolu | null, next: MuhtasarRolu | null | undefined): string {
+  if (next === undefined || next === prev) return "";
+  if (next === null) return " · muhtasar rolü başlıktan";
+  if (next === "degil") return " · muhtasar değil";
+  return ` · muhtasar rolü: ${MUHTASAR_ROLLERI.find((x) => x.value === next)!.label}`;
+}
+
+const MUHTASAR_ROLU_ANLAMI: Record<MuhtasarRolu, string> = {
+  muhtasar: "Muhtasarın tamamı: muhasebecinin tahakkuk fişindeki toplam, kira stopajı dahil.",
+  kira_stopaji: "Muhtasarın içindeki kira stopajı: aynı ay tutarlı muhtasar da varsa nakit planı onu muhtasardan düşer.",
+  degil: "Muhtasar sayılmaz.",
+};
+
+/**
+ * Düzenleme penceresinin "Muhtasar" seçimi: sorulur mu (vergi türünde; başlıktan muhtasar ya da stopaj bulunan, seçimi
+ * olan ya da pencerede seçilen hatırlatıcıda), hangi değer gösterilir (seçim; yoksa başlıktan bulunan, `suggested`) ve
+ * altındaki açıklama. `rolu` pencerenin seçimi (açılışta kayıttaki), `saved` kayıttaki seçim
+ */
+export function muhtasarRoluShown(i: { kind: ReminderKind; rolu: MuhtasarRolu | null; guess: MuhtasarRolu | null; saved: MuhtasarRolu | null }) {
+  const value = i.rolu ?? i.guess;
+  const text =
+    value === null
+      ? "Başlıktan: muhtasarla ödenen başka bir stopaj (toplam ya da kira stopajı değil). Seçmezseniz böyle sayılır."
+      : `${i.rolu ? "Seçildi; başlık değişse de kalır." : "Başlıktan bulundu; seçerseniz saklanır."} ${MUHTASAR_ROLU_ANLAMI[value]}`;
+  return {
+    asked: i.kind === "vergi" || i.guess !== "degil" || i.rolu !== null || i.saved !== null,
+    value,
+    suggested: i.rolu === null,
+    text,
+  };
+}
+
+/** Hatırlatıcının muhtasar rolü: seçilen; seçilmemişse başlıktan bulunan (muhtasarRoluGuess) */
+export function muhtasarRoluOf(r: Pick<ReminderRow, "kind" | "title" | "muhtasarRolu">): MuhtasarRolu | null {
+  return r.muhtasarRolu ?? muhtasarRoluGuess(r);
+}
+
+/**
+ * Muhtasar hatırlatıcısı (vergi hatırlatıcısı; şubenin nakit akışının dışı): rolü "Muhtasar" ya da "Kira stopajı" seçilen;
+ * seçilmemişse başlıkta "muhtasar" ya da "stopaj" olan (KDV, KDV-2, SGK ve yalnız damga vergisi değil). "Kira stopajı" da
+ * muhtasarla ödenir
+ */
+export function isMuhtasarReminder(r: Pick<ReminderRow, "kind" | "title" | "muhtasarRolu">): boolean {
+  return r.muhtasarRolu ? r.muhtasarRolu !== "degil" : titleMuhtasar(r);
+}
+
+/**
+ * Kira stopajı hatırlatıcısı ("Kira stopajı"): rolü "Kira stopajı" seçilen; seçilmemişse başlıktan muhtasar, başlıkta
+ * "kira" ve "stopaj" var, "muhtasar" yok. Tutarı muhtasarın içindeki kira stopajıdır: aynı ayda tutarlı bir muhtasar
+ * hatırlatıcısı da varsa nakit planı stopajı muhtasarın satırından düşer (src/lib/cash-plan.ts)
+ */
+export function isRentWithholdingReminder(r: Pick<ReminderRow, "kind" | "title" | "muhtasarRolu">): boolean {
+  return r.muhtasarRolu ? r.muhtasarRolu === "kira_stopaji" : titleRentWithholding(r);
+}
+
+/**
+ * Muhtasarın tamamının hatırlatıcısı (muhasebecinin tahakkuk fişindeki toplam, kira stopajı dahil): rolü "Muhtasar"
+ * seçilen; seçilmemişse başlıktan muhtasar ve başlıkta "muhtasar" (yalnız damga vergisi değil)
+ */
+export function isMuhtasarTotalReminder(r: Pick<ReminderRow, "kind" | "title" | "muhtasarRolu">): boolean {
+  return r.muhtasarRolu ? r.muhtasarRolu === "muhtasar" : titleMuhtasarTotal(r);
 }
 
 /** Geçici vergi hatırlatıcısı: başlıkta "geçici vergi" */
@@ -827,22 +912,23 @@ export function isProvisionalTaxReminder(r: Pick<ReminderRow, "title">): boolean
 }
 
 /**
- * Tekrarlı hatırlatıcının tutarı yalnız o döneme mi ait: KDV ve KDV-2 (vatAmountTravels) ile başlığında "muhtasar" ya
- * da "geçici vergi" geçen tutarlı hatırlatıcı. "Ödendi" ve erteleme tutarı seriden siler, geri al geri yazar. Sabit
- * tutarlı "Kira stopajı"nın tutarı kalır
+ * Tekrarlı hatırlatıcının tutarı yalnız o döneme mi ait: KDV ve KDV-2 (vatAmountTravels), muhtasarın tamamı (rolü
+ * "Muhtasar" seçilen; seçilmemişse başlığında "muhtasar" geçen) ve başlığında "geçici vergi" geçen tutarlı hatırlatıcı.
+ * "Ödendi" ve erteleme tutarı seriden siler, geri al geri yazar. Sabit tutarlı "Kira stopajı"nın tutarı kalır
  */
-export function taxAmountTravels(r: Pick<ReminderRow, "kind" | "title" | "amount" | "repeat">): boolean {
+export function taxAmountTravels(r: Pick<ReminderRow, "kind" | "title" | "amount" | "repeat" | "muhtasarRolu">): boolean {
   if (vatAmountTravels(r)) return true;
   if (r.repeat === "none" || r.amount === null) return false;
   const t = foldTR(r.title);
-  return (/muhtasar/.test(t) && !stampOnly(t)) || isProvisionalTaxReminder(r);
+  const muhtasar = r.muhtasarRolu ? r.muhtasarRolu === "muhtasar" : /muhtasar/.test(t) && !stampOnly(t);
+  return muhtasar || isProvisionalTaxReminder(r);
 }
 
 /**
  * "Ödendi" ya da ertelemede seriden silinen tutarın türü (taxAmountTravels; bildirim metni): KDV ve KDV-2 her ay,
  * muhtasar her ay, geçici vergi her dönem değişir. Tutar seride kalıyorsa null
  */
-export function travelingAmountKind(r: Pick<ReminderRow, "kind" | "title" | "amount" | "repeat">): "kdv" | "muhtasar" | "gecici" | null {
+export function travelingAmountKind(r: Pick<ReminderRow, "kind" | "title" | "amount" | "repeat" | "muhtasarRolu">): "kdv" | "muhtasar" | "gecici" | null {
   if (!taxAmountTravels(r)) return null;
   if (vatAmountTravels(r)) return "kdv";
   return isProvisionalTaxReminder(r) ? "gecici" : "muhtasar";

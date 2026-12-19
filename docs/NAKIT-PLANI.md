@@ -95,12 +95,17 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
    **Ödendi** ve **Ertele** tutarı seriden siler (ertelemede kopyada kalır, Geri al geri yazar); Eylül'ün tutarı
    Kasım'da kesin görünmez. Sabit tutarlı “Kira stopajı”nın ve yalnız damga vergisinin tutarı her dönem kalır.
    **Muhtasar ve kira stopajı aynı ayda:** muhasebecinin muhtasar tutarı (tahakkuk fişinin toplamı) kira stopajını
-   içerir. Aynı ayda tutarlı bir “Kira stopajı” hatırlatıcısı da varsa (başlıkta “kira” ve “stopaj”, “muhtasar” yok;
-   `isRentWithholdingReminder`) stopaj, başlığında “muhtasar” geçen hatırlatıcının satırından düşülür ve satır söyler
+   içerir. Aynı ayda tutarlı bir “Kira stopajı” hatırlatıcısı da varsa (`isRentWithholdingReminder`: Ödemeler'de
+   muhtasar seçimi “Kira stopajı” olan; seçilmemişse başlıkta “kira” ve “stopaj”, “muhtasar” yok) stopaj, muhtasarın
+   tamamının hatırlatıcısının (`isMuhtasarTotalReminder`: seçimi “Muhtasar” olan; seçilmemişse başlığında “muhtasar”
+   geçen) satırından düşülür ve satır söyler
    (“Kira stopajı (8.000 ₺) Ödemeler'de ayrı satırda; burada düşüldü (hatırlatıcıdaki tutar 30.000 ₺).”): 30.000 ₺
    muhtasar + 8.000 ₺ kira stopajı bankadan 30.000 ₺ çıkar, 38.000 ₺ değil. Ayın kira stopajları toplanır, ayın ilk
    muhtasar satırından bir kez düşülür; kalan sıfırsa muhtasar satırı yok. Ertelenmiş tek seferlik kopyanın ayı asıl
-   gününden. Şube kipinde bu hatırlatıcılar şubenin akışına girmez (aşağıda *Şubenin nakit akışı*).
+   gününden. Şube kipinde bu hatırlatıcılar şubenin akışına girmez (aşağıda *Şubenin nakit akışı*). Muhtasar seçimi
+   (19 Aralık 2026; göç 0144, [BILDIRIMLER.md](BILDIRIMLER.md) *Muhtasar seçimi*) tutarın dönemine de bakar: seçimi
+   “Muhtasar” olanın tutarı o döneme aittir, “Kira stopajı” ve “Hiçbiri” seçileninki seride kalır. Seçilmemiş
+   hatırlatıcılar (göçten öncekilerin hepsi) başlıktan, bugünkü gibi: plan aynı kalır.
 4. **Diğer:** tutarlıysa kesin; tutarsızsa plana girmez, **Tutarı girilmemiş ödemeler** kartında adı ve ilk tarihiyle
    görünür (“Ödemeler'de tutar girin”).
 
@@ -192,7 +197,8 @@ toplamını yazar ("· vergi ve SGK Tümü'de").
 
 **Vergi ve SGK şubeye bölünmez** (sahibin kararı 27 Kasım 2026; [SUBE.md › Vergi şubeye
 bölünmez](SUBE.md#vergi-şubeye-bölünmez-sahibin-kararı-27-kasım-2026)): Ödemeler'deki vergi ve SGK hatırlatıcıları
-(türü "Vergi / SGK" ya da başlığı KDV, muhtasar, stopaj, geçici vergi, damga, ÇTV, SGK, Bağkur; `isTaxPlanReminder`)
+(türü "Vergi / SGK" ya da başlığı KDV, muhtasar, stopaj, geçici vergi, damga, ÇTV, SGK, Bağkur, ya da muhtasar seçimi
+"Muhtasar" veya "Kira stopajı" olan; `isTaxPlanReminder`)
 şubenin de olsa şubesiz de olsa ne şubenin akışında ne İşletme geneli satırında; SGK tahmini de. Nakit planı vergi
 tahmini yapmaz (aynı gün Vergi bölümü kaldırıldı; KDV kartı ve şube kipindeki `#kdv` notu da kalktı; 14 Aralık 2026'dan
 beri tahmin yalnız firma geneli Vergi ekranında, [VERGI.md](VERGI.md)). "Tahmine katılanlar"da

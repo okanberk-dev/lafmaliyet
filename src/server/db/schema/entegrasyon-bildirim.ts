@@ -175,6 +175,13 @@ export const reminders = pgTable(
      * görünür). Var olan hatırlatıcılar işletme geneli kaldı; şubeye ait olanı (kira, aidat) yönetici taşır
      */
     branchId: branchIdNullable(),
+    /**
+     * Muhtasar rolü (19 Aralık 2026; göç 0144): "muhtasar" = muhtasarın tamamı (tahakkuk fişi, kira stopajı dahil),
+     * "kira_stopaji" = muhtasarın içindeki kira stopajı, "degil" = muhtasar değil. Düzenleme penceresinde seçilir. Boş =
+     * seçilmedi: rol o güne kadarki gibi başlıktan bulunur (src/lib/reminders.ts muhtasarRoluOf; göçten önceki
+     * hatırlatıcılar böyle kalır, göç doldurmaz)
+     */
+    muhtasarRolu: text("muhtasar_rolu", { enum: ["muhtasar", "kira_stopaji", "degil"] }),
     createdAt: createdAt(),
   },
   (t) => [index("reminders_due_idx").on(t.dueDate)],
