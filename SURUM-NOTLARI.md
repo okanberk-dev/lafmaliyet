@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.17 (20 Aralık 2026)
+
+- Kalıcı silinen şubenin fotoğrafları artık sahipsiz kalmıyor, bir hafta sonra kendiliğinden siliniyor; Silinenler'deki şubenin bekleyen personel istekleri Onaylar'da, zilde, sabah e-postasında ve telefon bildiriminde görünmüyor ve onaylanamıyor, şube geri alınınca yeniden çıkıyor.
+
 ## 0.105.16 (20 Aralık 2026)
 
 - Asistan "Tümü" seçiliyken kasa bağlantısının durumunu her şube için ayrı anlatıyor; yabancı para birimli şubenin kasası bu özete karışmıyor.
