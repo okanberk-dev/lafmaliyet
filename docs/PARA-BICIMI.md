@@ -444,7 +444,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     edilen, ana para birimi olmayan her para biriminin fikstürü olmalı.
   - **Bilerek kalanlar:** Onaylar "para"; haftalık özetin kasa geçmişi, ana sayfa görevleri, kıyas kartı ve yönetici
     raporu Türk lirası; zam bildirimi; kasa farkı toleransı (1 ana birim, sözleşmede "1 TL"); ay sonu tahmini,
-    kâr hedefi, başabaş (kart komisyonu PN06'da geldi); asistanın "Tümü"deki AsilPOS kartı ilk kasayı okur; ÖKC'siz şubede yazarkasadan geçmeyen satışın
+    kâr hedefi, başabaş (kart komisyonu PN06'da geldi); ÖKC'siz şubede yazarkasadan geçmeyen satışın
     anlamı ve gün ayrıntısının "Yazarkasa ve KDV" başlığı; perakende kataloğuna bağlama. Taramanın izin listesi (gerekçeli,
     kullanılmayan girdi testi düşürür): motorun personel hücresinin notu ve Bugün'ün kasadan faturalı alım özeti; ikisi de
     ham sunucu verisi, yabancı şubenin ekranına ve yanıtına ulaşmaz.
@@ -594,6 +594,12 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     bağlanmaz (P7): satır "bağlı değil" sayılmaz, eşleşmeyen adlar listelenmez; ürüne bağlanmamış satır varken yalnız
     Ayarlar › AsilPOS kartının o kasa için yazdığı tek satır (`urunBaglantisi`: "Bu şubenin satırları ürüne bağlanmaz
     (Kenya kataloğu ayrı)."; ülkenin adı tablodan). Asistan bağlamayı önermez.
+    `asilpos_durumu` "Tümü"de ana para birimindeki bütün AsilPOS kasalarını okur (`toplamaSubeleri`; eskiden yalnız ilk
+    kasayı, adı da ayrı seçtiği için yabancı kasa sırada öndeyken Nairobi'nin kartı Marina'nın adıyla anlatılabilirdi):
+    tek kasa varken çıktı eskisiyle bayt bayt aynı; birden çoksa `kasalar` her kasayı şube adıyla ve kendi kartıyla ayrı
+    yazar, tutarlar kasalar arasında toplanmaz. Yabancı para birimli kasa "Tümü"ye girmez (para dönüşümü yok); "Tümü"de
+    ana para birimli AsilPOS kasası yoksa yanıt "AsilPOS yok" der ve yabancı kasayı adıyla, ayrı durduğunu söyler.
+    Kartın adı ve verisi aynı kimlikten (`asilposCard(branchId)`). Sınama: `tests/asistan-asilpos-tumu.test.ts`.
   - **Sesli asistanın araçları:** `gelir_gider`'in okuyucusu yabancı şubede ayı `yabanciAySummary`'den okur ve ayı
     `kayitliGiderlerle` işaretler; araç o zaman mal maliyetinin toplamını vermez (null) ve bilgisi kârın kayıtlı
     giderlerle olduğunu söyler. Ülkenin oranı bilinmiyorsa ay `kdvOraniBilinmiyor` da işaretlenir: KDV hariç ciro ve kâr

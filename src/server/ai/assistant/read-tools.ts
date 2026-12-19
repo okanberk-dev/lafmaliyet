@@ -13,7 +13,7 @@
 
 import { z } from "zod";
 
-import { ALL_BRANCHES, anaParaSubesi, selectedChannel, sortBranches, tillBranches, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, selectedChannel, tillBranches, toplamaSubeleri, yabanciKasalar, type BranchRow } from "@/lib/branches";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { dateTimeTR, type ParaBicimi } from "@/lib/format";
@@ -159,7 +159,8 @@ export interface ReadToolDeps {
   dayEnd(date: string, branchId: string): Promise<{ end: DayEndRead | null; ikram: DayIkramRead | null }>;
   zTotals(dates: string[], branchId: string): Promise<Map<string, number>>;
   dailySales(from: string, to: string, branchId: string): Promise<DailySaleRead[]>;
-  asilposCard(): Promise<AsilposCardRead>;
+  /** Kasanın Ayarlar › AsilPOS kartı (kimliği verilen şubenin; seçim araçta) */
+  asilposCard(branchId: string): Promise<AsilposCardRead>;
   menu(): Promise<MenuRead>;
   shiftsOn(date: string, branchId: string): Promise<{ name: string; startMin: number; endMin: number }[]>;
   shiftWeek(branch: { id: string; name: string }, monday: string): Promise<ShiftWeekRead>;
@@ -563,7 +564,7 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
     title: "AsilPOS bağlantı durumu",
     label: "AsilPOS durumu",
     description:
-      "AsilPOS (kafedeki kasa) ile panelin bağlantısı: durum rozeti, geçiş günü, son gün sonu ve ne zaman geldiği, reddedilen gönderimler ve onarım yolu, gün sonu gelmeyen günler, imzası doğrulanamayan istekler, ürüne bağlanamayan AsilPOS adları (satış ve ikram), son günlerin Z'leri. Örnek: 'AsilPOS bağlantısı çalışıyor mu?', 'Dünkü gün sonu neden gelmedi?', 'Eşleşmeyen ürün adı var mı?'" +
+      "AsilPOS (kafedeki kasa) ile panelin bağlantısı: durum rozeti, geçiş günü, son gün sonu ve ne zaman geldiği, reddedilen gönderimler ve onarım yolu, gün sonu gelmeyen günler, imzası doğrulanamayan istekler, ürüne bağlanamayan AsilPOS adları (satış ve ikram), son günlerin Z'leri. Seçili şubenin kasası; 'Tümü'de her AsilPOS kasası şube adıyla ayrı (kasalar). Örnek: 'AsilPOS bağlantısı çalışıyor mu?', 'Dünkü gün sonu neden gelmedi?', 'Eşleşmeyen ürün adı var mı?'" +
       TAIL,
     inputSchema: asilposDurumuInput,
     run: async (_args, ctx) => {
@@ -577,47 +578,75 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
       if (chosen && chosen.posSource !== "asilpos") {
         return { sube: chosen.name, durum: "AsilPOS yok", ozet: `Bu şubede AsilPOS yok: ${chosen.name} ${chosen.kind === "online" ? "bir online kanal, kasası yok" : "eski kasa kullanıyor"}.` };
       }
-      const card = await deps.asilposCard();
-      const s = asilposCardSummary(card);
-      // "Tümü"nün AsilPOS'u ana para birimindeki kasanınki (P6): yabancı para birimli şubenin adı Türk lirası kartına yazılmaz
-      const read = chosen ?? sortBranches(rows.filter((b) => b.active && b.posSource === "asilpos" && anaParaSubesi(b)))[0];
-      // Yabancı para birimli kasa (PN08): satırları ürüne bağlanmaz; eşleşmeyen adlar yerine kartın tek satırı (yalnız adı varken, kart gibi)
-      const yabanciKasa = yabanciKasaMi(read) ? read : null;
-      const unverified = card.state.unverified && isUnverifiedAfterOk(card.state) ? unverifiedText(card.state.unverified) : null;
+      if (chosen) return asilposKarti(chosen, await deps.asilposCard(chosen.id));
+      // "Tümü" (ya da bilinmeyen kimlik): ana para birimindeki bütün AsilPOS kasaları (P4, P6: toplamaSubeleri), her biri
+      // kendi kartıyla; yabancı para birimli kasa girmez, tutarlar toplanmaz (para dönüşümü yok). Kartın adı ve verisi aynı
+      // kimlikten (önceden kart kasaların ilkinden, ad ana para birimli ilk kasadan okunuyordu)
+      const kasalar = toplamaSubeleri(rows).filter((b) => b.posSource === "asilpos");
+      if (!kasalar.length) {
+        const ayri = yabanciKasalar(rows).filter((b) => b.posSource === "asilpos");
+        return {
+          durum: "AsilPOS yok",
+          ozet: ayri.length
+            ? `Tümü'deki şubelerin hiçbirinde AsilPOS yok. ${ayri.map((b) => b.name).join(", ")} kendi para birimiyle ayrı durur; durumu için panelde o şubeyi seçin.`
+            : "Açık şubelerin hiçbirinde AsilPOS yok.",
+        };
+      }
+      const kartlar = await Promise.all(kasalar.map(async (b) => asilposKarti(b, await deps.asilposCard(b.id))));
+      // Tek kasa: çıktı bugünküyle birebir aynı (geri uyum)
+      if (kartlar.length === 1) return kartlar[0];
+      const ortak = new Set(["asilposNedir", "onarim", "kaynak", "panelAdresi"]);
       return {
-        ...(read ? { sube: read.name } : {}),
-        durum: s.badge,
-        ozet: s.headline,
-        ayrintilar: s.lines,
-        gecisGunu: card.switchDay,
-        sonGunSonu: card.lastDay ? { gun: card.lastDay.date, zNo: card.lastDay.zNo, alindi: dateTimeTR(card.lastDay.receivedAt) } : null,
-        saklananGun: card.totalDays,
-        denemeGunu: card.trialDays,
-        gelmeyenGunler: card.missing.slice(-14),
-        ...(card.missing.length > 14 ? { gelmeyenGunSayisi: card.missing.length } : {}),
-        retler: s.dayRejections.map((r) => ({
-          gun: r.rejection.date,
-          durum: r.status === "open" ? "açık: gönderim reddedildi" : "kayıt silindi, AsilPOS'tan Gönder bekleniyor",
-          metin: clip(r.status === "open" ? rejectionText(r.rejection, card.today) : clearedText(r.rejection, card.today), 400),
-          ...(r.rejection.error === "z_conflict" && r.status === "open" ? { onarim: "Günün kaydını silmek şifre onayı ister: islem_rehberi ('AsilPOS gününü sil')." } : {}),
-        })),
-        sonRet: s.undated ? { metin: clip(rejectionText(s.undated.rejection, card.today), 300), guncel: s.undated.fresh } : null,
-        imzasizIstek: unverified,
-        sonGunler: card.days.slice(0, 7).map((d) => ({ gun: d.date, zNo: d.zNo, zToplam: r2(d.zTotal), fis: d.receipts, satirSayisi: d.lines, sayiliyor: d.counted })),
-        ...(yabanciKasa
-          ? card.unmatchedCount || card.unmatchedIkramCount
-            ? { urunBaglantisi: yabanciUrunBagi(yabanciKasa) }
-            : {}
-          : {
-              eslesmeyenAdlar: { sayi: card.unmatchedCount, ilkler: card.unmatched.slice(0, 10).map((u) => ({ ad: cleanName(u.posName, 60), adet: r2(u.qty), gun: u.days })) },
-              ikramdaEslesmeyenAdlar: { sayi: card.unmatchedIkramCount, ilkler: card.unmatchedIkram.slice(0, 5).map((u) => ({ ad: cleanName(u.posName, 60), adet: r2(u.qty) })) },
-            }),
-        asilposNedir: "AsilPOS kafedeki kasa programıdır: ürün ve fiyatı siteden alır, gün sonunu (Z, ödemeler, ikram, satış listesi) panele iter; maliyet panelde hesaplanır.",
-        onarim: ASILPOS_RESEND_HINT,
-        kaynak: `Ayarlar › AsilPOS kartının verisi (anahtar ve gövde gösterilmez).${tutarlarEki(subeParasi(read ?? null))}`,
-        panelAdresi: "/panel/ayarlar#asilpos",
+        kasaSayisi: kartlar.length,
+        ozet: `Tümü'de ${kartlar.length} AsilPOS kasası var; her biri ayrı: ${kartlar.map((k) => `${k.sube}: ${k.durum}`).join("; ")}.`,
+        kasalar: kartlar.map((k) => Object.fromEntries(Object.entries(k).filter(([alan]) => !ortak.has(alan)))),
+        asilposNedir: kartlar[0].asilposNedir,
+        onarim: kartlar[0].onarim,
+        kaynak: `${kartlar[0].kaynak} Her kasanın kartı ayrı; tutarlar kasalar arasında toplanmaz.`,
+        panelAdresi: kartlar[0].panelAdresi,
       };
     },
+  };
+}
+
+/** Bir kasanın AsilPOS durumu: Ayarlar › AsilPOS kartının o kasa için yazdığı (ad ve kart aynı şubeden) */
+function asilposKarti(read: BranchRow, card: AsilposCardRead) {
+  const s = asilposCardSummary(card);
+  // Yabancı para birimli kasa (PN08): satırları ürüne bağlanmaz; eşleşmeyen adlar yerine kartın tek satırı (yalnız adı varken, kart gibi)
+  const yabanciKasa = yabanciKasaMi(read) ? read : null;
+  const unverified = card.state.unverified && isUnverifiedAfterOk(card.state) ? unverifiedText(card.state.unverified) : null;
+  return {
+    sube: read.name,
+    durum: s.badge,
+    ozet: s.headline,
+    ayrintilar: s.lines,
+    gecisGunu: card.switchDay,
+    sonGunSonu: card.lastDay ? { gun: card.lastDay.date, zNo: card.lastDay.zNo, alindi: dateTimeTR(card.lastDay.receivedAt) } : null,
+    saklananGun: card.totalDays,
+    denemeGunu: card.trialDays,
+    gelmeyenGunler: card.missing.slice(-14),
+    ...(card.missing.length > 14 ? { gelmeyenGunSayisi: card.missing.length } : {}),
+    retler: s.dayRejections.map((r) => ({
+      gun: r.rejection.date,
+      durum: r.status === "open" ? "açık: gönderim reddedildi" : "kayıt silindi, AsilPOS'tan Gönder bekleniyor",
+      metin: clip(r.status === "open" ? rejectionText(r.rejection, card.today) : clearedText(r.rejection, card.today), 400),
+      ...(r.rejection.error === "z_conflict" && r.status === "open" ? { onarim: "Günün kaydını silmek şifre onayı ister: islem_rehberi ('AsilPOS gününü sil')." } : {}),
+    })),
+    sonRet: s.undated ? { metin: clip(rejectionText(s.undated.rejection, card.today), 300), guncel: s.undated.fresh } : null,
+    imzasizIstek: unverified,
+    sonGunler: card.days.slice(0, 7).map((d) => ({ gun: d.date, zNo: d.zNo, zToplam: r2(d.zTotal), fis: d.receipts, satirSayisi: d.lines, sayiliyor: d.counted })),
+    ...(yabanciKasa
+      ? card.unmatchedCount || card.unmatchedIkramCount
+        ? { urunBaglantisi: yabanciUrunBagi(yabanciKasa) }
+        : {}
+      : {
+          eslesmeyenAdlar: { sayi: card.unmatchedCount, ilkler: card.unmatched.slice(0, 10).map((u) => ({ ad: cleanName(u.posName, 60), adet: r2(u.qty), gun: u.days })) },
+          ikramdaEslesmeyenAdlar: { sayi: card.unmatchedIkramCount, ilkler: card.unmatchedIkram.slice(0, 5).map((u) => ({ ad: cleanName(u.posName, 60), adet: r2(u.qty) })) },
+        }),
+    asilposNedir: "AsilPOS kafedeki kasa programıdır: ürün ve fiyatı siteden alır, gün sonunu (Z, ödemeler, ikram, satış listesi) panele iter; maliyet panelde hesaplanır.",
+    onarim: ASILPOS_RESEND_HINT,
+    kaynak: `Ayarlar › AsilPOS kartının verisi (anahtar ve gövde gösterilmez).${tutarlarEki(subeParasi(read))}`,
+    panelAdresi: "/panel/ayarlar#asilpos",
   };
 }
 
