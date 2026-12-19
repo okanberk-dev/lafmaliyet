@@ -25,7 +25,7 @@ import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
-import { entryDayIssue, entryUnits } from "@/lib/stok-defteri/mal-girisi";
+import { entryDayIssue, entryUnits, invoiceLineKey, SAME_DAY_INVOICE_WARNING } from "@/lib/stok-defteri/mal-girisi";
 import {
   DAY_SHORT,
   dayLong,
@@ -54,7 +54,7 @@ import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek } from "@/server/vardiya/store";
 // Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
-import { entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
+import { entryInvoiceWarning, invoiceLineDays, periodsIssue } from "@/server/stok-girisi-denetim";
 
 import { chatReceipt, chatReceiptStale } from "./receipt";
 import { expenseBranch, optionTexts, paraKartiKapisi, physicalBranch, pickByName, plainKey } from "./resolve";
@@ -1169,7 +1169,8 @@ const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
  * önerdikleri (`entryUnits`: sayım birimi ya da malzemenin kendi birimi). Eylemin reddedeceği güne kart açılmaz: gün kuralı
  * (`entryDayIssue`: ileri gün, 62 günden eski) ve dönem (`periodsIssue`: mühürlü dönem, açık dönemin başından önce) eylemin ve
  * yazım çekirdeğinin sorduğu işlevlerden (salt okur); onayda eylem (`addStockEntries`) yetkiyi, günü, dönemi ve mührü kilidin içinde yeniden denetler.
- * Formun "faturası gelen malı yazmayın" uyarısı kartta da (`entryInvoiceWarning`, okuma)
+ * Formun "faturası gelen malı yazmayın" uyarısı kartta da (`entryInvoiceWarning`, okuma); o gün o malzemenin fatura kalemi
+ * deftere girdiyse formun satır uyarısı da (`invoiceLineDays`, ST1-4c (6); engel değil)
  */
 const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs>, z.output<typeof emptyBefore>> = {
   args: stockEntryArgs,
@@ -1197,6 +1198,7 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
     const period = await periodsIssue(db(), date, [{ id: b.id }]);
     if (period) throw new ToolInputError(`${sentence(period.message)} Kart açılmadı.`);
     const invoiced = await entryInvoiceWarning(db(), b.id, ctx.now);
+    const sameDay = (await invoiceLineDays(db(), b.id, date, date)).includes(invoiceLineKey(date, ing.id));
     const supplier = plainText(input.tedarikci);
     const qtyText = `${num(input.miktar, 3)} ${unit.unit}`;
     const lines: OpCardLine[] = [
@@ -1219,6 +1221,7 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
         undoable: false,
         warnings: [
           ...(invoiced ? [`${b.name} şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.`] : []),
+          ...(sameDay ? [SAME_DAY_INVOICE_WARNING] : []),
           `Miktar ${unit.unit} biriminde; kontrol edin.`,
         ],
       },

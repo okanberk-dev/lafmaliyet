@@ -288,4 +288,23 @@ describe("asistanın stok araçları: veritabanında", { skip: !SERVER_URL && "A
       ["250 gr"],
     );
   });
+
+  test("aynı gün fatura kalemi (ST1-4c (6)): o gün o malzemenin faturası deftere girdiyse kartta uyarı, kart yine açılır; başka gün ve öbür şubede yok", async () => {
+    const SAME_DAY = "Bu gün bu malzemenin fatura kalemi deftere girdi: faturalı malı yeniden girmeyin, iki kez sayılır.";
+    const card = (sube: "Tuzla" | "Marina", tarih: string) =>
+      plan.planOp(opUser(users.yonetici), "mal_girisi_ekle", { sube, hammadde: "espresso", miktar: 1, birim: "KG", tarih }, { scope: sube === "Tuzla" ? "tuzla" : "marina" });
+    // Kart, faturadan önce: uyarı yok
+    assert.equal((await card("Tuzla", "2026-12-05")).warnings.includes(SAME_DAY), false);
+    // Tuzla'ya 5 Aralık'ta espresso faturası (Paraşüt kalemi, hammaddeye bağlı)
+    const [inv] = await db
+      .insert(s.invoices)
+      .values({ date: "2026-12-05", supplier: "Kavurucu", category: "Hammadde & İçecek", amount: 1000, payable: 1200, source: "parasut", origin: "parasut", branchId: "tuzla" })
+      .returning({ id: s.invoices.id });
+    await db.insert(s.parasutBillLines).values({ invoiceId: inv.id, externalId: "ayni-gun-1", productKey: "p:espresso", productName: "ESPRESSO 1 KG", unit: "KG", quantity: 2, unitPrice: 500, netTotal: 1000 });
+    await db.insert(s.parasutProductLinks).values({ productKey: "p:espresso", productName: "ESPRESSO 1 KG", ingredientId: coffee, factor: 1000 });
+    const same = await card("Tuzla", "2026-12-05");
+    assert.equal(same.warnings.includes(SAME_DAY), true, same.warnings.join(" | "));
+    assert.equal((await card("Tuzla", "2026-12-06")).warnings.includes(SAME_DAY), false, "başka gün");
+    assert.equal((await card("Marina", "2026-12-05")).warnings.includes(SAME_DAY), false, "öbür şubenin faturası");
+  });
 });

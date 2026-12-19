@@ -211,3 +211,19 @@ export function entryDayIssue(date: string, today: string, what: "giriş" | "tra
   if (date < addDays(today, -STOCK_ENTRY_BACK_DAYS)) return `En çok ${STOCK_ENTRY_BACK_DAYS} gün geriye yazılır`;
   return null;
 }
+
+/** Fatura kaleminin gün ve malzeme anahtarı: "2026-12-08|12" (mal girişi formunun aynı gün uyarısı, ST1-4c (6)) */
+export const invoiceLineKey = (date: string, ingredientId: number | string) => `${date}|${ingredientId}`;
+
+/** Satırın altındaki (ve asistanın mal girişi kartındaki) uyarı: o gün o malzemenin fatura kalemi deftere girdi */
+export const SAME_DAY_INVOICE_WARNING = "Bu gün bu malzemenin fatura kalemi deftere girdi: faturalı malı yeniden girmeyin, iki kez sayılır.";
+
+/**
+ * Mal girişi formunun aynı gün uyarısı gösterilsin mi (ST1-4c (6), §8.4): yalnız mal girişinde (düzeltme ve transfer
+ * faturaya bakmaz), satırda malzeme seçiliyken ve seçili gün + malzeme için deftere girmiş fatura kalemi varsa (`keys`:
+ * `invoiceLineKey` anahtarları, sunucunun `invoiceLineDays` okuması). Engel değil, uyarı: kayıt yine yazılır.
+ */
+export function sameDayInvoiceLine(keys: ReadonlySet<string>, kind: StockEntryKind, date: string, ingredientId: number | string | null | undefined): boolean {
+  if (kind !== "giris" || ingredientId === null || ingredientId === undefined || ingredientId === "") return false;
+  return keys.has(invoiceLineKey(date, ingredientId));
+}

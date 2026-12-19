@@ -6,7 +6,9 @@ import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate } from "@/lib/cash-report";
 import { dateTR } from "@/lib/format";
 import { addDays } from "@/lib/reminders";
+import { invoiceLineKey } from "@/lib/stok-defteri/mal-girisi";
 import { resolveBranchSetting } from "@/server/branch-settings";
+import { loadLedgerInflows } from "@/server/data/stok-defteri-giris";
 import { schema as s, type DB } from "@/server/db";
 import { sealedWriteCheck } from "@/server/stok-defteri-muhurlu";
 
@@ -64,4 +66,18 @@ export async function entryInvoiceWarning(db: DB, branchId: string, now: Date = 
     .where(and(eq(s.invoices.branchId, branchId), gte(s.invoices.date, addDays(businessDate(now), -62))))
     .limit(1);
   return !!inv;
+}
+
+/**
+ * Mal girişi formunun aynı gün uyarısı için (ST1-4c (6), §8.4): şubenin `from`–`to` günlerinde deftere girmiş fatura
+ * kalemlerinin gün + malzeme anahtarları (`invoiceLineKey`, sıralı). Defterin fatura girişiyle AYNI okuma
+ * (`loadLedgerInflows`: queryLotRows + stockLotLineWhere, şubenin kendi faturaları, "Faturayla stok girişi" ayarı): kafe
+ * dışı fatura, çarpanı şüpheli kalem, şubesi seçilmemiş ya da kabul bekleyen fatura girmez; iade (eksi kalem) mal getirmez,
+ * girmez. Salt okur.
+ */
+export async function invoiceLineDays(db: Pick<DB, "select">, branchId: string, from: string, to: string): Promise<string[]> {
+  const { moves } = await loadLedgerInflows({ branchId, startsOn: from, to, open: false, db });
+  const keys = new Set<string>();
+  for (const [ingredientId, list] of moves) for (const m of list) if (m.kind === "fatura") keys.add(invoiceLineKey(m.date, ingredientId));
+  return [...keys].sort();
 }
