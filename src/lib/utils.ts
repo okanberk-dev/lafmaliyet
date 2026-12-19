@@ -5,8 +5,14 @@ import { extendTailwindMerge } from "tailwind-merge";
  * Kitin köşe adları (globals.css @theme: --radius-card 18px, --radius-modal 22px) tailwind-merge'e köşe ölçüsü olarak
  * tanıtılır: cn("rounded-xl", "rounded-card") tek sınıfa iner, sonra gelen kazanır. Tanıtılmasa ikisi de kalır ve
  * hangisinin geçerli olacağı CSS'teki sıraya kalır.
+ *
+ * Gölge adları da (globals.css @theme: --shadow-soft, --shadow-lift, --shadow-float, --shadow-glow) gölge ölçüsü olarak
+ * tanıtılır. Tanıtılmasa tailwind-merge onları gölge rengi sayar: cn("shadow-lg", "shadow-soft") ikisini tutar,
+ * cn("shadow-soft", "shadow-black/10") gölgeyi atar. Tanıyınca ölçü ölçüyü ezer, renk ölçünün yanında kalır.
  */
-const twMerge = extendTailwindMerge({ extend: { theme: { radius: ["card", "modal"] } } });
+const twMerge = extendTailwindMerge({
+  extend: { theme: { radius: ["card", "modal"], shadow: ["soft", "lift", "float", "glow"] } },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

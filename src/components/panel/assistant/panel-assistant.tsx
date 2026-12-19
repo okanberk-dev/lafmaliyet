@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type
 
 import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { gezinmeHedefi, type SesliSekme } from "@/lib/asistan-ses/istemci";
+import { SegmentedHighlight, segmentedItem, segmentedTrack } from "@/components/ui/segmented";
 import { useMediaQuery } from "@/components/ui/use-media";
 import type { OpCardState } from "@/lib/assistant/ops";
 import { splitFollowups } from "@/lib/assistant/followups";
@@ -683,27 +684,29 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
           </header>
 
           {sesli ? (
-            <div role="tablist" aria-label="Asistan" className="flex shrink-0 gap-1 border-b border-line px-3 py-1.5 max-lg:border-b-0 max-lg:px-4 max-lg:pb-2">
-              {(["claude", "sesli"] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="tab"
-                  id={`${titleId}-${t}`}
-                  aria-selected={sekme === t}
-                  aria-controls={`${titleId}-${t}-pano`}
-                  tabIndex={sekme === t ? 0 : -1}
-                  onClick={() => sekmeSec(t)}
-                  onKeyDown={onSekmeKey}
-                  data-asistan-sekme={t}
-                  className={cn(
-                    "inline-flex h-8 cursor-pointer items-center rounded-full px-3 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:px-4 max-lg:text-[15px] pointer-coarse:h-11",
-                    sekme === t ? "bg-panel text-ink" : "text-ink-mute hover:text-ink",
-                  )}
-                >
-                  {t === "claude" ? "Panel asistanı" : "Sesli asistan"}
-                </button>
-              ))}
+            // Kitin Segmented görünümü (gri ray, seçili sekme beyaz hap); rolü sekme kalır: tablist / tab / tabpanel.
+            // Koyu temada masaüstü penceresinin zemini rayla aynı (#181b1d): ray orada bir ton açık, yine görünür
+            <div className="shrink-0 border-b border-line px-3 py-1.5 max-lg:border-b-0 max-lg:px-4 max-lg:pb-2">
+              <div role="tablist" aria-label="Asistan" className={cn(segmentedTrack, "flex w-full max-sm:flex-nowrap max-sm:rounded-full lg:dark:bg-panel-deep")}>
+                {(["claude", "sesli"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="tab"
+                    id={`${titleId}-${t}`}
+                    aria-selected={sekme === t}
+                    aria-controls={`${titleId}-${t}-pano`}
+                    tabIndex={sekme === t ? 0 : -1}
+                    onClick={() => sekmeSec(t)}
+                    onKeyDown={onSekmeKey}
+                    data-asistan-sekme={t}
+                    className={cn(segmentedItem, "flex-1 justify-center max-lg:h-11 max-lg:px-4 max-lg:text-[15px]", sekme === t ? "text-ink" : "text-ink-mute hover:text-ink")}
+                  >
+                    {sekme === t ? <SegmentedHighlight id={`${titleId}-sekme`} /> : null}
+                    <span className="relative z-10">{t === "claude" ? "Panel asistanı" : "Sesli asistan"}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           ) : null}
 

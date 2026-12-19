@@ -709,7 +709,7 @@ export function ScanEditor({
       }}
       className={cn(
         "fixed inset-0 m-0 hidden h-dvh max-h-none w-screen max-w-none flex-col overflow-hidden bg-canvas p-0 text-ink outline-none backdrop:bg-black/60 open:flex",
-        "sm:m-auto sm:h-[min(92dvh,860px)] sm:w-[min(96vw,1120px)] sm:rounded-3xl sm:shadow-[0_12px_40px_rgba(0,0,0,.14)]",
+        "sm:m-auto sm:h-[min(92dvh,860px)] sm:w-[min(96vw,1120px)] sm:rounded-modal sm:shadow-[0_12px_40px_rgba(0,0,0,.14)]",
       )}
     >
       <header className="flex items-start gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:px-5 sm:pt-4">
