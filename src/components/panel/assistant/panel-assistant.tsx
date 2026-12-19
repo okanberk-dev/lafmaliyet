@@ -684,9 +684,10 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
           </header>
 
           {sesli ? (
-            // Kitin Segmented görünümü (gri ray, seçili sekme beyaz hap); rolü sekme kalır: tablist / tab / tabpanel
+            // Kitin Segmented görünümü (gri ray, seçili sekme beyaz hap); rolü sekme kalır: tablist / tab / tabpanel.
+            // Koyu temada masaüstü penceresinin zemini rayla aynı (#181b1d): ray orada bir ton açık, yine görünür
             <div className="shrink-0 border-b border-line px-3 py-1.5 max-lg:border-b-0 max-lg:px-4 max-lg:pb-2">
-              <div role="tablist" aria-label="Asistan" className={cn(segmentedTrack, "flex w-full max-sm:flex-nowrap max-sm:rounded-full")}>
+              <div role="tablist" aria-label="Asistan" className={cn(segmentedTrack, "flex w-full max-sm:flex-nowrap max-sm:rounded-full lg:dark:bg-panel-deep")}>
                 {(["claude", "sesli"] as const).map((t) => (
                   <button
                     key={t}

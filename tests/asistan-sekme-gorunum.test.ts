@@ -23,7 +23,11 @@ test("sekmeler kitin Segmented rayını, seçeneğini ve kayan beyaz zeminini ku
   assert.match(s, /className=\{cn\(segmentedItem,[^\n]*sekme === t \? "text-ink" : "text-ink-mute hover:text-ink"\)\}/);
   assert.match(s, /\{sekme === t \? <SegmentedHighlight id=\{`\$\{titleId\}-sekme`\} \/> : null\}/);
   // Eski ters görünüm (ray yok, seçili sekme gri hap) kalmadı
-  assert.doesNotMatch(s, /bg-panel/);
+  assert.doesNotMatch(s, /bg-panel(?!-deep)/);
+  // Koyu temada masaüstü penceresi (bg-surface) rayla aynı renk: ray orada bir ton açık (panel-deep), telefonda kitinki
+  assert.match(pano, /"no-print fixed z-\[60\] flex flex-col overflow-hidden bg-surface /);
+  assert.match(s, /className=\{cn\(segmentedTrack, "[^"]* lg:dark:bg-panel-deep"\)\}/);
+  assert.doesNotMatch(s, /(?<!lg:)dark:bg-panel-deep/);
 });
 
 test("sekmelerin erişilebilirlik rolü korunur; radiogroup / radio / aria-checked kullanılmaz", () => {
