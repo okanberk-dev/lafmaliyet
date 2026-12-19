@@ -117,7 +117,7 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
   type KartSonucu = { kart: Record<string, unknown>; args: unknown; branch: unknown; ozet: Record<string, unknown> } | { hata: string };
 
   /** Kartın önizlemesi (plan satırı yazılmaz): kart, plana giden değerler ve asistana dönen özet; açılmazsa metni */
-  async function kart(scope: string, op: string, input: Record<string, unknown>): Promise<KartSonucu> {
+  async function kart(scope: string, op: string, input: Record<string, unknown>, now: Date = SIMDI): Promise<KartSonucu> {
     return kapsamda(scope, async () => {
       const { PREVIEWS } = await import("../src/server/assistant-ops/preview");
       const { OP_INPUTS } = await import("../src/lib/assistant/op-specs");
@@ -125,7 +125,7 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
       const { cardResult } = await import("../src/server/ai/assistant/op-tools");
       const ops = PREVIEWS as unknown as Record<string, { preview: (i: unknown, c: unknown) => Promise<{ card: Record<string, unknown>; args: unknown; branch: unknown }> }>;
       const girdi = (OP_INPUTS as unknown as Record<string, { parse: (v: unknown) => unknown }>)[op].parse(input);
-      const ctx = { userId: o.users.admin, scope, branches: await listBranches(), now: SIMDI };
+      const ctx = { userId: o.users.admin, scope, branches: await listBranches(), now };
       try {
         const p = await ops[op].preview(girdi, ctx);
         const tam = { ...p.card, id: "kimlik", tool: op, note: null, expiresAt: SIMDI.toISOString() };
@@ -428,6 +428,26 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
           assert.deepEqual(ekranda, [], `${op} › ${k}`);
         }
       }
+
+      // Geçmiş günlü toplu kart (bugün haftadan sonra): Nairobi'nin uyarısı part-time, yemek kartı, Maaşlar ve Gelir-gider
+      // demez (orada bordro yok, Maaşlar kapalı); Tuzla'nın aynı kartı Türkiye cümlesini korur
+      const SONRA = new Date("2026-12-19T09:30:00+03:00");
+      const TR_GECMIS = /part-time ücreti ve yemek kartı|Maaşlar ve Gelir-gider/;
+      for (const [k, sube] of [
+        ["nairobi", undefined],
+        [ALL_BRANCHES, "Nairobi"],
+      ] as const) {
+        const r = acik(await kart(k, "vardiya_hafta_yaz", toplu("Wanjiru Part", sube), SONRA), `geçmiş › ${k}`);
+        const uyarilar = r.kart.warnings as string[];
+        assert.ok(uyarilar.includes("Geçmiş günler değişiyor."), `geçmiş › ${k}: ${JSON.stringify(uyarilar)}`);
+        assert.ok(uyarilar.includes(YABANCI_PART_TIME_NOTU), `geçmiş › ${k}: ${JSON.stringify(uyarilar)}`);
+        assert.ok(!uyarilar.some((u) => TR_GECMIS.test(u)), `geçmiş › ${k}: ${JSON.stringify(uyarilar)}`);
+      }
+      const tr = acik(await kart("tuzla", "vardiya_hafta_yaz", toplu("Zeynep Part"), SONRA), "geçmiş › tuzla");
+      assert.ok(
+        (tr.kart.warnings as string[]).includes("Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir."),
+        JSON.stringify(tr.kart.warnings),
+      );
     } finally {
       await o.db.delete(s.shifts).where(inArray(s.shifts.id, vardiyalar.map((r) => r.id)));
       await o.db.delete(s.staff).where(inArray(s.staff.id, personel.map((r) => r.id)));

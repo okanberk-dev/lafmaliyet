@@ -195,7 +195,9 @@ export async function batchPlan(branch: Pick<BranchRow, "id" | "currency">, mond
   const { money, note } = await partTimeMoney(branch, monday, diff.changed);
   const warnings = ["Tek Onayla bütün hücreleri birlikte yazar (biri yazılamazsa hiçbiri yazılmaz); tek Geri al hepsini geri alır.", "Personel planı Vardiya ekranında görür; vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider."];
   if (note) warnings.push(note);
-  if (diff.dates.some((d) => d < todayTR(now))) warnings.unshift("Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.");
+  // Yabancı para birimli şubede part-time ücreti, yemek kartı ve bordro yok (YABANCI_PART_TIME_NOTU): uyarı onları anmaz
+  const gecmis = yabanciParada(subeParasi(branch).birim) ? "Geçmiş günler değişiyor." : "Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.";
+  if (diff.dates.some((d) => d < todayTR(now))) warnings.unshift(gecmis);
   if (diff.clears) warnings.unshift("Kırmızı hücreler plandan çıkar (boşaltılır); Geri al geri yazar.");
   return {
     diff,

@@ -771,6 +771,8 @@ dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetl
   `vardiya_gun_bosalt`; vardiya kartı para dışı, yabancı şubede açık): Para etkisi satırı yabancı para birimli şubede
   çizilmez, kartın uyarısı "Bu şubede part-time ücreti hesaplanmaz (ülkeye göre bordro yok); maaşlar gider olarak
   girilir." der (`partTimeMoney`, şubenin profilinden `yabanciParada(subeParasi(şube).birim)`; `YABANCI_PART_TIME_NOTU`).
+  Toplu kartların geçmiş gün uyarısı da o şubede yalnız "Geçmiş günler değişiyor." der (Türkiye'deki part-time ücreti,
+  yemek kartı, Maaşlar ve Gelir-gider cümlesi yok: Maaşlar ekranı orada kapalı, Gelir-gider bordro çizmez).
   Fark Türkiye'nin ayarlarıyla (günlük ücret, yemek kartı) hesaplanır: şubenin para birimiyle yazmak yanlış rakamı
   şilinle etiketlerdi. Satır yalnız P10c'den önce yazılmış part-time kaydında doğardı (personel yazımı bugün ana para
   kilidinden geçer) ve birimsiz olduğu için "₺" ile yazılıyordu. Türkiye'nin kartı bayt bayt aynı (önceki kodla alınmış
