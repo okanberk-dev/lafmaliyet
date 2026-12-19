@@ -6,8 +6,8 @@
 //   kafeye özgü kavram (reçete, genel fire, zayi, Tahmini stok) yok; sekmeler Kaçak raporu ve Kayıp önleme; stok kapalıyken
 //   boş durum;
 // - Kenya kafesi (Mombasa): rapor para biriminde kapalı (Türk lirası reçetesi);
-// - Tuzla, Marina ve "Tümü": sayfanın çizimi PN13 öncesi sayfanınkiyle (tests/fixtures/kacak-taban/page.tsx) bayt bayt aynı;
-//   Nairobi'nin verisi ve şilin karışmaz.
+// - Tuzla, Marina ve "Tümü": sayfanın çizimi PN13 öncesi sayfanınkiyle (tests/fixtures/kacak-taban/page.tsx) bayt bayt aynı
+//   (yalnız köşe kararının katlanır bölüm sınıfı eşlenir); Nairobi'nin verisi ve şilin karışmaz.
 //
 // KACAK_MAGAZA_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
 // geçici veritabanını açar, sonunda siler.
@@ -122,13 +122,20 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
   });
 
   test("Tuzla, Marina ve Tümü: sayfanın çizimi PN13 öncesi sayfayla bayt bayt aynı; Nairobi ve şilin karışmaz", async () => {
+    // Bilinen tek fark köşe kararı (docs/TASARIM.md §1 "Köşe rolü"): katlanır bölüm 20 px'ten kartın 18 px'ine geçti, özeti
+    // dış kabın köşesini aldı. Taban dosyası değişmez; çizimi bu iki sınıf eşlenerek karşılaştırılır, başka bayt farkı yoktur
+    const kose = (html: string) =>
+      html
+        .replaceAll('class="rounded-3xl bg-panel"', 'class="rounded-card bg-panel"')
+        .replaceAll('<summary class="cursor-pointer px-5 py-4 ', '<summary class="cursor-pointer rounded-card px-5 py-4 ');
     for (const secim of ["tuzla", "marina", ALL_BRANCHES]) {
       for (const sp of [{}, { ay: o.ay }, { ay: "2026-10" }] as Record<string, string>[]) {
         await girisYap(o, o.users.admin, secim);
         const bugun = await ciz1(yeni, sp);
         await girisYap(o, o.users.admin, secim);
         const once = await ciz1(taban, sp);
-        assert.equal(bugun, once, `${secim} ${JSON.stringify(sp)}`);
+        assert.ok(!bugun.includes("rounded-3xl"), "kaçak raporunda 20 px köşe kalmadı");
+        assert.equal(bugun, kose(once), `${secim} ${JSON.stringify(sp)}`);
         assert.doesNotMatch(bugun, /\bKES\b|Nairobi|Towel/, `${secim}: yabancı şube karışmaz`);
       }
     }

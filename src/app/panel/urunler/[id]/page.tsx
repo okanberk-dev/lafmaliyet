@@ -78,9 +78,9 @@ function RecipeSkeleton() {
         aria-label="Yükleniyor"
       >
         <div className="min-w-0 space-y-4">
-          <div className="space-y-2.5 rounded-3xl bg-panel p-5">
+          <div className="space-y-2.5 rounded-card bg-panel p-5">
             <div className="mb-4 flex items-center gap-3">
-              <Skeleton className="size-9 rounded-lg bg-surface" />
+              <Skeleton className="size-9 rounded-full bg-surface" />
               <Skeleton className="h-9 w-56 bg-surface" />
             </div>
             {Array.from({ length: 6 }, (_, i) => (
@@ -90,17 +90,17 @@ function RecipeSkeleton() {
               </div>
             ))}
           </div>
-          <Skeleton className="h-56 rounded-3xl" />
+          <Skeleton className="h-56 rounded-card" />
         </div>
-        <div className="order-first space-y-3 rounded-3xl bg-panel p-5 lg:order-none">
+        <div className="order-first space-y-3 rounded-card bg-panel p-5 lg:order-none">
           <Skeleton className="h-10 w-44 bg-surface" />
           <Skeleton className="h-52 rounded-card bg-surface" />
           <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
-            <Skeleton className="h-9 bg-surface" />
-            <Skeleton className="h-9 bg-surface" />
+            <Skeleton className="h-9 rounded-full bg-surface" />
+            <Skeleton className="h-9 rounded-full bg-surface" />
           </div>
-          <Skeleton className="h-10 bg-surface" />
-          <Skeleton className="h-32 bg-surface/70" />
+          <Skeleton className="h-10 rounded-full bg-surface" />
+          <Skeleton className="h-32 rounded-card bg-surface/70" />
         </div>
       </div>
     </>

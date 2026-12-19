@@ -41,12 +41,16 @@ const duz = (v: unknown) => JSON.stringify(v).replace(/\\u00a0|\\u202f/g, " ").r
 
 /**
  * Değişiklikten önceki kodla alınan özetler (a). Anahtar: çıktı › kapsam. Yeniden üretilmez: Türkiye çıktısı değiştiyse
- * değişiklik geri alınır, sabit değil
+ * değişiklik geri alınır, sabit değil.
+ *
+ * Tek bilinçli değişiklik (DP5-b, para altınlarıyla birlikte): Aylık Alımlar'ın kafe dışı iki satırının (15 ve 16) ay
+ * hücrelerinde SUMIFS ölçütü `$A15` / `$A16` yerine kategorinin adı. Dışa aktarım özetleri, eski kodun dökümünde yalnız bu
+ * ölçütler adla değiştirilince bulunan özetlerdir (başka hücre, sonuç değeri, TOPLAM ve Mal maliyeti aynı)
  */
 const ONCEKI: Record<string, string> = {
-  "disa-aktarim › tuzla": "4fe2e71b5d6269c69c2fb7505f7607c36b7de09dafff07ebed8db6087cde0c36",
-  "disa-aktarim › marina": "63365548993ea1f550ee8a34ccb2527c135fa08feabb4cf5f63d2510dd70a6dd",
-  "disa-aktarim › hepsi": "4c997994b0a3251423efdf0b4bbe1828e590bce01f45e984dc43ca305ee5ce8b",
+  "disa-aktarim › tuzla": "9e44ea6726eee1e337ac0a9747896c67c3cde5d91e72f4f683ea09908e3c9d98",
+  "disa-aktarim › marina": "99512f849638d4c28a8137a9cbfbfeb78733820a26c6e981f8665b49276ed210",
+  "disa-aktarim › hepsi": "eb5e5a7ddf07fc2694a6fd93547c8392fc4ea5dcf639044ecfb0522d3f686d85",
   "kasadanCikan › tuzla": "be23fa8f58fbe4520fbc606b5a938b5f0278e404d886c768674050188dce67a9",
   "kasadanCikan › marina": "45a43f1a2b1638a65095f1270e0f05b69a4af7c2645f94dfd8382273e568c3ef",
   "kasadanCikan › hepsi": "513586e0162c23ac7df9e4c6e04ec487cc29725876175f438415faccf1166d08",
