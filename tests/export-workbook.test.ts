@@ -565,7 +565,7 @@ test("Satış listesi olmayan ayda TOPLAM satırı boş; hiç verisi olmayan ayd
 // ---------------------------------------------------------------------------- Aylık Alımlar'ın yeniden hesaplanması
 
 /**
- * Excel'in SUMIFS metin ölçütünün eşleşmesi (yalnız bu sayfanın kullandığı kısım): baştaki `=` işleci, `*` / `?` jokerleri,
+ * SUMIFS'in metin ölçütünün eşleşmesi (yalnız bu sayfanın kullandığı kısım): baştaki `=` işleci, `*` / `?` jokerleri,
  * `~` kaçışı; büyük/küçük harf ayrımsız
  */
 function olcutEslesir(olcut: string, deger: unknown): boolean {
@@ -585,7 +585,7 @@ function olcutEslesir(olcut: string, deger: unknown): boolean {
 const hucreDegeri = (c: ExcelJS.Cell): unknown => (c.type === ExcelJS.ValueType.Formula ? c.result : c.value);
 
 /**
- * Aylık Alımlar'ın bir ay hücresini Excel'in yapacağı gibi yeniden hesaplar: formülün SUMIFS'ini çözer, Faturalar'ın Net (H),
+ * Aylık Alımlar'ın bir ay hücresini tablo programının yapacağı gibi yeniden hesaplar: formülün SUMIFS'ini çözer, Faturalar'ın Net (H),
  * Kategori (E) ve Ay (K) hücrelerinin değerleriyle toplar. Ölçüt ya hücre başvurusu ($A<satır>) ya da formüldeki metin
  */
 function sumifsYenidenHesapla(wb: ExcelJS.Workbook, cell: ExcelJS.Cell): number {
@@ -609,7 +609,7 @@ function sumifsYenidenHesapla(wb: ExcelJS.Workbook, cell: ExcelJS.Cell): number 
 test("Aylık Alımlar: kafe dışı satır yeniden hesaplanınca Faturalar'daki kategorinin net toplamı; öbür satırlar etikete bakar (DP5-b)", () => {
   const ds = dataset();
   // Başlangıç verisinde kafe dışı fatura yok: iki kafe dışı kategoriye de faturalar (iskontolu, iki ayda). Adlar jokerli,
-  // tırnaklı ve işleçle başlayan: Excel'in ölçüt kuralları formülde kaçmalı
+  // tırnaklı ve işleçle başlayan: SUMIFS'in ölçüt kuralları formülde kaçmalı
   const karaoke = SEED_CATEGORIES.find((c) => c.role === "kafe_disi")!;
   const partner = SEED_CATEGORIES.find((c) => c.role === "ortak_hesabi")!;
   assert.ok(karaoke && partner);
@@ -662,7 +662,7 @@ test("Aylık Alımlar: kafe dışı satır yeniden hesaplanınca Faturalar'daki 
     }
     assert.equal(kafeDisi, 2, `${month}: iki kafe dışı satır`);
     assert.ok(dolu > 0);
-    // Kafe dışı satırların değeri boş değil: eski ölçüt ($A, etiket) Excel'de 0 verirdi
+    // Kafe dışı satırların değeri boş değil: eski ölçüt ($A, etiket) yeniden hesapta 0 verirdi
     const kr = rowOf(al, `${names[karaoke.key]} (kafe dışı, TOPLAM'a girmez)`);
     const eylul = aylar.indexOf(Date.UTC(2026, 8, 1));
     closePara(sumifsYenidenHesapla(book, kr.getCell(2 + eylul)), 12_345.67 - 345.6 + 1_000, `${month} karaoke Eylül`);

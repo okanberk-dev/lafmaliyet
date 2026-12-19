@@ -362,7 +362,7 @@ yalnız sahibin kararıyla değişir):
   SGK oranları ayrı blokta); Tutarlılık'ta satış kaynakları bloğu ve TOPLAM fark; Aylık Alımlar'da kategori × ay
   tablosunun TOPLAM ve mal maliyeti satırları. Aylık Alımlar'ın ay hücreleri Faturalar'dan SUMIFS'tir (Net, Kategori, Ay);
   kafe satırının ölçütü satırın adıdır, TOPLAM'dan sonraki kafe dışı satırın ("… (kafe dışı, TOPLAM'a girmez)") ölçütü
-  formülde kategorinin adı: dosya Excel'de yeniden hesaplanınca o satır da Faturalar'daki net toplamı verir.
+  formülde kategorinin adı: dosya tablo programında yeniden hesaplanınca o satır da Faturalar'daki net toplamı verir.
 
 **CSV** (Ürünler ve Hammaddeler › CSV; `src/lib/csv.ts`, `src/app/panel/urunler/csv.ts`,
 `src/app/panel/hammaddeler/csv.ts`): görünen satırlar, birimi adında Türkçe sütun adlarıyla ("Satış fiyatı (KDV dahil,
