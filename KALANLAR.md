@@ -1,4 +1,4 @@
-# Kalanlar (16 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (19 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §0'ın başındaki "Sıradaki
 (16 Aralık planı)"ndan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
@@ -67,6 +67,7 @@ kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddele
 | ek | HS2 | Asıl yöneticinin parola kurtarma kodları, konsolda parola değiştirme, e-posta gönderiminin durumu ve açma adımları, e-posta kilidinin nedeni; sıfırlamanın uçtan uca testi | yayında (#524 #528 ile girdi, 0.101.0, göç 0140) |
 | ek | Kör sayım testi | `tests/magaza-sayim-onay-db.test.ts` ara sıra düşüyordu: rastgele olay kimliğinde kasanın sayısına denk gelen rakam sızıntı sanılıyordu; kimlikler artık sıradan üretilir | yayında (#529 #535 ile girdi; yalnız test) |
 | ek | Fiş ayı | Asistanın kasadan çıkan kartı geçen ayın fişinde giderin ayını kasanın gününden yazıyordu (DP13 kararlarının "Ayrı küçük iş"i) | PR #538 (0.105.4, göçsüz; taban #536), bir kez bağımsız incelendi: önemli bulgu yok, 4 küçük bulgunun 3'ü düzeltildi (sürüm notunun alıntısı, giderin günü tek yerde hesaplanır, aynı ayda başka gün ve kasanın gününden sonraki fiş testte); geçmiş ay cümlesi harcama kartınınkinden bilerek ayrı (kasa satırı bu ayda kalır, ay adı ayırır): kart giderin gününü yazımın kuralıyla (`expenseDateFor`) hesaplar; "Giderin günü" satırı, para etkisi giderin ayıyla, uyarı iki günü ayrı söyler, gider geçmiş aya düşüyorsa uyarı. Yazım değişmedi |
+| ek | Tahsilat iptali | Kasada aynı gün iptal edilen açık hesap tahsilatı gün kartında ve gün sonu e-postasında ödeme iptallerinden ayrı satırda; sözleşmeye `refunds[].kind` (`tahsilat` / `odeme`, yoksa ödeme iptali) | yayında (#547, 0.105.11, 19 Ara 13:19); kasanın alanı göndermesi kasa KS38'de |
 
 **Birleşti (17 Aralık 2026 20:08, PN07–PN16):** #511–#521 tek birleştirmeyle (uç #521) ana dala girdi ve yayında: ana dal
 0.94.7'den **0.98.0**'a, son göç **0138** (PN07). Birleşen ağaç zincirin denenmiş ucuyla aynı. Ayrıntılı devir: depo dışındaki
@@ -112,6 +113,26 @@ notu yok). Dependabot'un 5 açık uyarısından 3'ü kilit dosyasında kapanır:
 çağırmaz: `exceljs` onu yalnız akışlı okuyucuda (`WorkbookReader`) yükler, panel `xlsx.load` (JSZip) ve yazma kullanır.
 Kalıcı çözüm `exceljs`'in `unzipper` 0.12'ye çıkan sürümü; o gün `exceljs` güncellenir. Sonraki PR sürümü ana dala göre
 artırır (özellik 0.106.0, düzeltme 0.105.11).
+
+**Birleşti (18 Aralık 2026 akşamı, #546):** güvenlik kilit dosyası ana dala girdi (229a5fe1), sürüm artmadı (0.105.10).
+
+**Birleşti (19 Aralık 2026 13:19, tahsilat iptali):** #547 birleşti, yayında: ana dal 91737a6f, **0.105.11**, göç yok.
+Kasanın gün gövdesinde `refunds[]` satırına isteğe bağlı `kind` geldi: `"tahsilat"` aynı gün iptal edilen açık hesap (cari)
+tahsilatı, `"odeme"` satış ödemesinin iptali; alan yoksa (bugünkü kasa) ödeme iptali sayılır. `"cari"` bilerek seçilmedi:
+`payments[].kind: "cari"` bir ödeme türüdür. Ingest bilinmeyen alanı reddetmiyor, zod sessizce düşürüyordu; artık alan
+saklanır, tanınmayan değer yalnız alanı düşürür (günlüğe `refunds.N.kind`). `refunds` yine yalnız gösterimdir, hiçbir
+toplama girmez. Alanı göndermeyen kasanın günü gün kartında ve e-postada baytı baytına aynıdır. Kasa tarafı (tahsilat
+iptali satırına `kind: "tahsilat"`) kasa deposunda ayrı dilim: KS38.
+
+**Kasa (19 Aralık 2026 13:36):** sahibin "her şeyi maine gönder" sözüyle kasa zinciri #380–#413 tek squash'la kasa ana
+dalına girdi (56972234, **0.78.1**; ara PR'lar notla kapatıldı, dallar duruyor). `lafpos.laffogato.net/guncelleme/surum.json`
+0.78.1'i veriyor; kasalar gün sonunda kurar. Kasa kalanları kasa deposunun `docs/KALANLAR.md`'sinde; sıradaki KS37
+(İngilizce üçüncü tur ve dar ekranda arama özeti) ve KS38 (tahsilat iptalinin türü).
+
+**GitHub Actions kilitli (17 Aralık 2026 17:13'ten beri, faturalama; sahipte):** push ve Vercel çalışıyor, CI koşmuyor.
+Kilit sürerken CI'ın adımları yerelde koşulup birleştiriliyor (günlükler depo dışında, `devir-16-aralik/`). Kilit kalkınca
+ana dalların son koşuları yeniden çalıştırılır; kasanın Windows işi (pwsh) yerelde koşulamadığı için ilk kez o zaman koşar.
+Sonraki panel PR'ı ana dala göre artırır (özellik 0.106.0, düzeltme 0.105.12).
 
 **Devir (17 Aralık 2026 gecesi, hesap ve şube: #522 HS1a, #523 HS1b, #524 HS2; yayında):** iki göç var (0139, 0140; ikisi de
 yalnız boş sütun ve denetim ekler). Şube silmenin kilit sırası para kaydınınkiyle aynıdır (PN14: önce şube satırı,
