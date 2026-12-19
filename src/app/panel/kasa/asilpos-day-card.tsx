@@ -7,7 +7,7 @@ import { IADE_BELGE_BASLIGI, IADE_OZET_BASLIGI } from "@/lib/asilpos/iadeler";
 
 /**
  * Yöneticinin Kasa gün görünümünde AsilPOS gününün ayrıntısı (Faz 2, 23 Kasım 2026; src/lib/asilpos/gun-ayrinti.ts):
- * yazarkasadan geçmeyen ödemeler, ödeme iptalleri, iptal edilen kalemler (hazırlanmış zayi, hazırlanmamış bilgi), yazarkasa
+ * yazarkasadan geçmeyen ödemeler, ödeme iptalleri (tahsilat iptalleri ayrı bölümde, `sections`'ta), iptal edilen kalemler (hazırlanmış zayi, hazırlanmamış bilgi), yazarkasa
  * Z no, KDV dökümü, gönderim sırası ve düzeltmenin nedeni. Eski AsilPOS'un gününde (bölüm yok) kart görünmez. Pavo'nun hata
  * kodu Pavo kartında. Sunucu bileşeni.
  */
