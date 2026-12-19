@@ -135,8 +135,11 @@ test("'Tümü', iki ana para kasası: Tuzla ve Marina ayrı yazılır, her biri 
   assert.equal(json.onarim, onarim);
   assert.equal(json.panelAdresi, panelAdresi);
   assert.equal(json.kaynak, `${kaynak} Her kasanın kartı ayrı; tutarlar kasalar arasında toplanmaz.`);
+  // Yabancı para birimli kasa okunmaz, yalnız adıyla anılır (bütün kasaları gördüğü sanılmasın); onsuz alan yok
+  assert.equal(json.ayriKasalar, "Nairobi kendi para birimiyle ayrı durur, burada okunmadı; durumu için panelde o şubeyi seçin.");
+  assert.ok(!("ayriKasalar" in (await durum(ALL_BRANCHES, IKI_KASA.filter((b) => b.id !== "nairobi"))).json));
   // Toplam yok, öbür para birimi yok
-  const t = JSON.stringify(json);
+  const t = JSON.stringify({ ...json, ayriKasalar: undefined });
   assert.doesNotMatch(t, /Nairobi|KES|AD NAIROBI/);
   for (const alan of ["zToplam", "toplam", "toplamZ"]) assert.ok(!(alan in json), alan);
 });

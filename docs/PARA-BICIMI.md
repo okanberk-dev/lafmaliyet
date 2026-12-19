@@ -597,8 +597,10 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     `asilpos_durumu` "Tümü"de ana para birimindeki bütün AsilPOS kasalarını okur (`toplamaSubeleri`; eskiden yalnız ilk
     kasayı, adı da ayrı seçtiği için yabancı kasa sırada öndeyken Nairobi'nin kartı Marina'nın adıyla anlatılabilirdi):
     tek kasa varken çıktı eskisiyle bayt bayt aynı; birden çoksa `kasalar` her kasayı şube adıyla ve kendi kartıyla ayrı
-    yazar, tutarlar kasalar arasında toplanmaz. Yabancı para birimli kasa "Tümü"ye girmez (para dönüşümü yok); "Tümü"de
-    ana para birimli AsilPOS kasası yoksa yanıt "AsilPOS yok" der ve yabancı kasayı adıyla, ayrı durduğunu söyler.
+    yazar, tutarlar kasalar arasında toplanmaz. Yabancı para birimli kasa "Tümü"ye girmez (para dönüşümü yok); kasalar
+    birden çokken `ayriKasalar` onu yalnız adıyla anar (tutarsız, okunmadığını söyler), tek kasa varken altın gereği
+    anılmaz, araç açıklaması "Tümü"nün yalnız ana para birimli kasaları okuduğunu söyler; "Tümü"de ana para birimli
+    AsilPOS kasası yoksa yanıt "AsilPOS yok" der ve yabancı kasayı adıyla, ayrı durduğunu söyler.
     Kartın adı ve verisi aynı kimlikten (`asilposCard(branchId)`). Sınama: `tests/asistan-asilpos-tumu.test.ts`.
   - **Sesli asistanın araçları:** `gelir_gider`'in okuyucusu yabancı şubede ayı `yabanciAySummary`'den okur ve ayı
     `kayitliGiderlerle` işaretler; araç o zaman mal maliyetinin toplamını vermez (null) ve bilgisi kârın kayıtlı

@@ -564,7 +564,7 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
     title: "AsilPOS bağlantı durumu",
     label: "AsilPOS durumu",
     description:
-      "AsilPOS (kafedeki kasa) ile panelin bağlantısı: durum rozeti, geçiş günü, son gün sonu ve ne zaman geldiği, reddedilen gönderimler ve onarım yolu, gün sonu gelmeyen günler, imzası doğrulanamayan istekler, ürüne bağlanamayan AsilPOS adları (satış ve ikram), son günlerin Z'leri. Seçili şubenin kasası; 'Tümü'de her AsilPOS kasası şube adıyla ayrı (kasalar). Örnek: 'AsilPOS bağlantısı çalışıyor mu?', 'Dünkü gün sonu neden gelmedi?', 'Eşleşmeyen ürün adı var mı?'" +
+      "AsilPOS (kafedeki kasa) ile panelin bağlantısı: durum rozeti, geçiş günü, son gün sonu ve ne zaman geldiği, reddedilen gönderimler ve onarım yolu, gün sonu gelmeyen günler, imzası doğrulanamayan istekler, ürüne bağlanamayan AsilPOS adları (satış ve ikram), son günlerin Z'leri. Seçili şubenin kasası; 'Tümü'de ana para birimindeki her AsilPOS kasası şube adıyla ayrı (birden çoksa kasalar). Yabancı para birimli şubenin kasası 'Tümü'ye girmez; onun durumu için o şube seçilir. Örnek: 'AsilPOS bağlantısı çalışıyor mu?', 'Dünkü gün sonu neden gelmedi?', 'Eşleşmeyen ürün adı var mı?'" +
       TAIL,
     inputSchema: asilposDurumuInput,
     run: async (_args, ctx) => {
@@ -596,10 +596,13 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
       // Tek kasa: çıktı bugünküyle birebir aynı (geri uyum)
       if (kartlar.length === 1) return kartlar[0];
       const ortak = new Set(["asilposNedir", "onarim", "kaynak", "panelAdresi"]);
+      // Yabancı para birimli kasa okunmaz, yalnız adıyla anılır (tutar yok): "Tümü"de bütün kasaları gördüğü sanılmasın
+      const ayri = yabanciKasalar(rows).filter((b) => b.posSource === "asilpos");
       return {
         kasaSayisi: kartlar.length,
         ozet: `Tümü'de ${kartlar.length} AsilPOS kasası var; her biri ayrı: ${kartlar.map((k) => `${k.sube}: ${k.durum}`).join("; ")}.`,
         kasalar: kartlar.map((k) => Object.fromEntries(Object.entries(k).filter(([alan]) => !ortak.has(alan)))),
+        ...(ayri.length ? { ayriKasalar: `${ayri.map((b) => b.name).join(", ")} kendi para birimiyle ayrı durur, burada okunmadı; durumu için panelde o şubeyi seçin.` } : {}),
         asilposNedir: kartlar[0].asilposNedir,
         onarim: kartlar[0].onarim,
         kaynak: `${kartlar[0].kaynak} Her kasanın kartı ayrı; tutarlar kasalar arasında toplanmaz.`,
