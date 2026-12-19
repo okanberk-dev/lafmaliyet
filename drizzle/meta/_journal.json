@@ -1009,6 +1009,13 @@
       "when": 1797547641810,
       "tag": "0143_sabit_gider_secimleri",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1797701271244,
+      "tag": "0144_magaza_stok_numune",
+      "breakpoints": true
     }
   ]
 }

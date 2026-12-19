@@ -20,14 +20,14 @@ import { Uyari } from "./sayim-bitir";
  * Mal kabul ya da stok çıkışı aç formu (KP-49). Mal kabul: kaynak (ithalat, tedarikçi, düzeltme), belge numarası (ithalat ve
  * tedarikçide zorunlu), tedarikçinin adı (serbest metin: tedarikçide zorunlu, ithalatta isteğe bağlı; kafenin tedarikçi
  * tablosuna bağlanmaz), not (düzeltmede zorunlu). Aynı numarayla açılmış mal kabul varsa uyarır, engellemez: "Yine de aç".
- * Çıkış: neden (kayıp ve diğerde not zorunlu). Belge numarası ve tedarikçi kutuları `data-barkod-yok`: el terminalinin tek
+ * Çıkış: neden (kayıp ve diğerde not zorunlu; numune yalnız kasa onu tanıyorsa, `numune`: sözleşme seviyesi 2). Belge numarası ve tedarikçi kutuları `data-barkod-yok`: el terminalinin tek
  * seferde yazdığı numara okutma sayılmaz. Belge numarasının örneği (yer tutucu) şubenin ülkesine göre (`ulke`, branches.country;
  * Türkiye'de Türk gümrük ve e-Fatura numarası, Kenya'da Kenya'nınki). Kural istemcide de denetlenir (fisFormEksigi), son söz
  * sunucunun
  */
 type Eksik = FisAcmaHatasi | "kaynak_sec" | "neden_sec";
 
-export function FisAcFormu({ tur, sube, dil, ulke }: { tur: FisTuru; sube: string; dil: SubeDili; ulke: Ulke }) {
+export function FisAcFormu({ tur, sube, dil, ulke, numune }: { tur: FisTuru; sube: string; dil: SubeDili; ulke: Ulke; numune: boolean }) {
   const fm = fisMetinleri(dil);
   const tm = fm.tur[tur];
   const router = useRouter();
@@ -124,7 +124,12 @@ export function FisAcFormu({ tur, sube, dil, ulke }: { tur: FisTuru; sube: strin
       ) : (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-2 text-sm font-medium text-ink">{fm.nedenSoru}</legend>
-          {CIKIS_NEDENLERI.map((n) => secenek("neden", n, neden, setNeden, fm.neden[n], fm.nedenAciklama[n]))}
+          {CIKIS_NEDENLERI.filter((n) => numune || n !== "numune").map((n) => secenek("neden", n, neden, setNeden, fm.neden[n], fm.nedenAciklama[n]))}
+          {numune ? null : (
+            <p className="text-sm text-ink-mute" data-numune-yok="">
+              {fm.numuneKasaEski}
+            </p>
+          )}
         </fieldset>
       )}
 

@@ -215,7 +215,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
   test("bağlantı: `stok` yalnız perakende ve stoğu açık şubede; kafede ve stoksuz mağazada alan yok, seviye yazılmaz", async () => {
     const n = await baglanti("nairobi", "1");
     assert.equal(n.durum, 200);
-    assert.deepEqual(n.govde.stok, { isaret: "0", v: 1 });
+    assert.deepEqual(n.govde.stok, { isaret: "0", v: 2 });
     for (const [sube, stok] of [["tuzla", "1"], ["tuzla", undefined], ["kisumu", "1"]] as const) {
       const r = await baglanti(sube, stok);
       assert.equal(r.durum, 200, sube);
@@ -313,7 +313,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
       ],
     );
     // İşaret bağlantı yanıtınınkiyle aynı
-    assert.deepEqual((await baglanti("nairobi", "1")).govde.stok, { isaret: g.isaret, v: 1 });
+    assert.deepEqual((await baglanti("nairobi", "1")).govde.stok, { isaret: g.isaret, v: 2 });
     // Mal kabul: [ürün, barkod, sku, adet]; çıkışın nedeni; sayım kör: beklenen ve fark yok, [ürün, barkod, sku, sayılan, ilk, son]
     assert.deepEqual(g.belgeler[0].satirlar, [[urun.tava, "8680000000051", null, 3]]);
     assert.equal(g.belgeler[1].neden, "hasar");
@@ -350,7 +350,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     );
     // Sorgu denetimi
     for (const [ek, alan] of [
-      [{ v: "2" }, "v"],
+      [{ v: "3" }, "v"],
       [{ v: "x" }, "v"],
       [{ kasa: "kisa" }, "kasa"],
       [{ kasa: "KASA nairobi" }, "kasa"],
@@ -432,7 +432,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     // Gövde: bilinmeyen alan, seviye, şube, bozuk JSON, sınır
     for (const [g, alan] of [
       [{ ...govde, anahtar: anahtar(), tutar: 5 }, "tutar"],
-      [{ ...govde, anahtar: anahtar(), v: 2 }, "v"],
+      [{ ...govde, anahtar: anahtar(), v: 3 }, "v"],
       [{ ...govde, anahtar: anahtar(), sube: undefined }, "sube"],
       [{ ...govde, anahtar: "kisa" }, "anahtar"],
       [{ ...govde, anahtar: anahtar(), satirlar: [[urun.bej, 1.5, 0, 0]] }, "satirlar"],
