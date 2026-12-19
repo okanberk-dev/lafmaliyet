@@ -56,8 +56,8 @@ export default function AccountPage() {
 function AccountSkeleton() {
   return (
     <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4 lg:space-y-6">
-      <Skeleton className="h-[320px] rounded-3xl" />
-      <Skeleton className="h-[280px] rounded-3xl" />
+      <Skeleton className="h-[320px] rounded-card" />
+      <Skeleton className="h-[280px] rounded-card" />
     </div>
   );
 }

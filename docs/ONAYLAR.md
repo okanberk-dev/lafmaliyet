@@ -100,6 +100,12 @@ sabah e-postası ve Son kararlar bunu yazar.
 - **Sınırlar (kişi başına):** açık istek tür grubu başına 10 (kasa), 5 (geç kasa raporu), 20 (zayi), 5 (karaoke);
   iş günü başına 30 istek; konu başına iş günü başına 3 istek (geri çekilen ve reddedilen dahil). İş günü 05:00'te
   döner.
+- **Silinenler'deki şubenin istekleri** (şube `requestBranches`'tan; [SUBE.md](SUBE.md) › Silme ve Silinenler):
+  bekleyen istek Onaylar'da, yöneticinin zilinde, Bugün'ün Onaylar satırında, sabah e-postasında ve telefon
+  bildiriminde görünmez; onay da ret de sunucuda reddedilir ("Bu isteğin şubesi Silinenler'de: karar vermek için önce
+  şubeyi geri alın"). İstek değişmez, tuttuğu fotoğraf da tutulu kalır: şube geri alınınca yeniden görünür, kalıcı
+  silinince istekle birlikte silinir. Karar şubenin satırını para kaydının kilidiyle tutar (önce şube satırı, sonra
+  dönem): taşıma ile aynı anda verilen kararda ikisi sıralanır. Karaoke sayacının isteği şubenin değildir, gizlenmez.
 - **Zil kimliği** (`bumped_at`) istek güncellenince en çok 10 dakikada bir yenilenir.
 - **Süre:** kasadan çıkan isteği 14 güne kadar canlıdır; sabah işinin "Personel istekleri" adımı süresi geçen bekleyen
   istekleri ve kaldırılan türün (mal siparişi taslağı) bekleyen ya da onaylanmış eski satırlarını kapatır. Onaylanmış

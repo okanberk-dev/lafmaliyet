@@ -44,7 +44,9 @@
 > fatura" = dönemin fatura girişlerindeki fatura kimlikleri (`supersedeManual`'ın kuralı okuyucuda); bağlı girişi olan elle fatura
 > `elle` bekleyeninden çıkar. (4) Kip `stok.defter` grubunda `kip` alanı (null = fatura bağlantısından); kasanın `faturali` alanı da
 > kipten (alan aynı). Kasada uyarının gösterimi kasa işi. (5) Göç 0119 yalnız ekleme (iki sütun, kısıt gevşetme + iki kısıt, iki dizin).
-> (6) Mal girişi formunun "aynı gün + aynı malzemede fatura kalemi var" uyarısı yapılmadı (sonraki küçük iş).
+> (6) Mal girişi formunun "aynı gün + aynı malzemede fatura kalemi var" uyarısı yapıldı (19 Aralık 2026, dal
+> `mal-girisi-fatura-uyarisi`; STOK-DEFTERI.md §10b): panelin formunda satır altında ve asistanın kartında, engel değil, yalnız mal
+> girişinde; kalemler `invoiceLineDays` (defterin `loadLedgerInflows` okuması). Kasanın formunda gösterimi kasa işi.
 
 > **ST1-5a (2 Aralık 2026, dal `st1-5a-stok-paketi`):** stok paketi 1 yazıldı ([STOK-DEFTERI.md](../STOK-DEFTERI.md) §8–§10; keşif
 > `stok-sayim-kasim-kesif.md` §3.3, §4.2, §6). Tasarıma ekler ve kararlar: (1) ortalama birim maliyet eldeki katmanların miktar
