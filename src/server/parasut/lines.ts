@@ -1,24 +1,29 @@
 import "server-only";
 
-import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, like, lte, notInArray, or } from "drizzle-orm";
 
 import { cleanTaxNumber } from "@/app/panel/tedarikciler/logic";
+import { accountDate, monthLastDay, type ClosedPeriods } from "@/lib/closed-period";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { dateTR, money } from "@/lib/format";
 import { isKnownCategory } from "@/lib/invoice-categories";
 import { todayTR } from "@/lib/reminders";
 import { loadPaymentsSince } from "@/server/data/suppliers";
 import { accountNs, parasutKey } from "@/lib/parasut/accounts";
-import { getDb, schema as s } from "@/server/db";
+import { logActivity } from "@/server/actions/log";
+import { closedPeriodsLocked, loadClosedPeriods } from "@/server/closed-period";
+import { getDb, schema as s, type DB } from "@/server/db";
 import { lockedInvoiceCategories, readInvoiceCategories } from "@/server/invoice-categories";
 
 import { invoiceAccountWhere } from "./accounts";
 
 import { ParasutAuthError, ParasutClient, ParasutDeadlineError, ParasutError } from "./client";
 import { afterTransientFailure, orderLineReads, type UblRetries } from "./line-queue";
+import { amountChanges, changeWaitsNote, figuresDiffer, lineChange, storedLines, type FigureChange } from "./closed-change";
 import { categoryNeedsReview } from "./einvoice";
 import { UBL_RETRY_KEY } from "./keys";
 import { NO_MATCH_NOTE, recategorizedNote, recategorizeFromLines } from "./mapping";
+import { CHANGE_APPLIED, CHANGE_LEADS, CHANGE_SETTLED, CHANGE_WAITS, changeWaits, pendingLead, putChange, sameChangeWaits, settleNote } from "./pending-note";
 import { extractUblXml, parseUbl, ublLinesToDrafts, withholdingCorrection, type UblInvoice } from "./ubl";
 
 /**
@@ -41,9 +46,13 @@ export interface LineReadStats {
   corrected: number;
   /** Tedarikçi vergi nosu belgedeki satıcı kimliğinden yazılan fatura */
   taxFilled: number;
-  /** Sırada kalan */
+  /**
+   * Kaydın ayı kapalı, belge kayıttan farklı: yazılmadı, kayda not düşüldü; ay açılınca okunur (docs/DONEM-KAPANISI.md §2)
+   */
+  held: number;
+  /** Sırada kalan (kapalı ayda bekleyenler hariç) */
   remaining: number;
-  /** Kalemi değişen aylar (alınan miktarlar yeniden hesaplanır) */
+  /** Kalemi değişen aylar, kayıtların sayıldığı ay (alınan miktarlar yeniden hesaplanır); kapalı ay girmez */
   months: string[];
   /** Paraşüt yavaş/erişilemez olduğu için yarıda bırakıldıysa nedeni */
   stoppedBy: string | null;
@@ -55,8 +64,40 @@ export interface LineReadStats {
  */
 const pendingWhere = (account: string) => and(isNotNull(s.invoices.eInvoiceId), isNull(s.invoices.externalId), isNull(s.invoices.ublReadAt), invoiceAccountWhere(account));
 
+/**
+ * Kapalı ayda bekleyen okumalar (docs/DONEM-KAPANISI.md §2): belgedeki kalemler kayıttan farklı çıktığı için not düşülmüş
+ * ("E-fatura belgesindeki kalemler kayıttan farklı …"), kaydın sayıldığı ay hâlâ kapalı. Belge ay açılana dek yeniden
+ * istenmez, sıranın önünü tıkamaz, "sırada" sayılmaz. Kapalı ay yoksa sorgu yok; varsa yalnız kapalı aylara tarihli ya
+ * da kararı olan, notunda bekleyen değişiklik geçen kayıtlar okunur (küçük bir küme)
+ */
+async function parkedLineReads(db: DB, account: string, p: ClosedPeriods): Promise<number[]> {
+  const months = Object.keys(p.months).sort();
+  if (!months.length) return [];
+  const rows = await db
+    .select({ id: s.invoices.id, date: s.invoices.date, createdAt: s.invoices.createdAt, periodDate: s.invoices.periodDate, note: s.invoices.note })
+    .from(s.invoices)
+    .where(
+      and(
+        pendingWhere(account),
+        like(s.invoices.note, `%${CHANGE_WAITS}%`),
+        or(isNotNull(s.invoices.periodDate), and(gte(s.invoices.date, `${months[0]}-01`), lte(s.invoices.date, monthLastDay(months[months.length - 1])))),
+      ),
+    );
+  return rows
+    .filter((r) => {
+      const month = accountDate(r, p)?.slice(0, 7);
+      return Boolean(month && p.months[month]) && pendingLead(r.note) === CHANGE_LEADS.eInvoiceLines;
+    })
+    .map((r) => r.id);
+}
+
+/** Okunacak kayıtlar, kapalı ayda bekleyenler (parkedLineReads) hariç */
+const readableWhere = (account: string, parked: number[]) => (parked.length ? and(pendingWhere(account), notInArray(s.invoices.id, parked)) : pendingWhere(account));
+
 export async function pendingLineReads(account: string): Promise<number> {
-  const [{ n }] = await getDb().select({ n: count() }).from(s.invoices).where(pendingWhere(account));
+  const db = getDb();
+  const parked = await parkedLineReads(db, account, await loadClosedPeriods(db));
+  const [{ n }] = await db.select({ n: count() }).from(s.invoices).where(readableWhere(account, parked));
   return n;
 }
 
@@ -74,47 +115,161 @@ function appendNote(note: string | null, add: string): string {
   return note ? `${note} · ${add}` : add;
 }
 
+/** Okunan kaydın belgeyle değişebilecek alanları (satır kilidiyle yeniden okunur) */
+const readColumns = {
+  id: s.invoices.id,
+  eInvoiceId: s.invoices.eInvoiceId,
+  externalId: s.invoices.externalId,
+  ublReadAt: s.invoices.ublReadAt,
+  supplier: s.invoices.supplier,
+  invoiceNo: s.invoices.invoiceNo,
+  date: s.invoices.date,
+  createdAt: s.invoices.createdAt,
+  periodDate: s.invoices.periodDate,
+  dueDate: s.invoices.dueDate,
+  unpaid: s.invoices.unpaid,
+  paidAt: s.invoices.paidAt,
+  paymentRequestedAt: s.invoices.paymentRequestedAt,
+  parasutUnpaid: s.invoices.parasutUnpaid,
+  origin: s.invoices.origin,
+  amount: s.invoices.amount,
+  discount: s.invoices.discount,
+  vat: s.invoices.vat,
+  payable: s.invoices.payable,
+  note: s.invoices.note,
+  category: s.invoices.category,
+  needsReview: s.invoices.needsReview,
+  supplierTaxNumber: s.invoices.supplierTaxNumber,
+};
+
+/** Açık bir veritabanı işlemi */
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Kayıt, satır kilidiyle (okuma ile yazım arasında kayda karar verilemesin, not değişmesin) */
+const lockedRow = (tx: Tx, id: number) => tx.select(readColumns).from(s.invoices).where(eq(s.invoices.id, id)).for("update");
+
+type ReadRow = Awaited<ReturnType<typeof lockedRow>>[number];
+
+/** Belgenin kayda yazdıkları (`patch`) ve kalemlerden yeniden seçilen kategori (`recat`) */
+type ReadPlan = { patch: Partial<typeof s.invoices.$inferInsert>; recat: ReturnType<typeof recategorizeFromLines> };
+
+/**
+ * Kayda belgeden yazılacaklar. Ödeme (vade) tarihi boş vadeye yazılır; satıcının vergi kimliği boş numarayı doldurur;
+ * geçmişi yeniden alırken "ödendi" açılmış, vadesi gelmemiş e-fatura ödenmedi olur; tevkifat KDV hariç tutara geri eklenir;
+ * kalemsiz açılıp "eşleşme yok" kalan kaydın kategorisi kalem adlarıyla yeniden denenir
+ */
+function planRead(
+  row: ReadRow,
+  inv: UblInvoice,
+  drafts: ReturnType<typeof ublLinesToDrafts>,
+  ctx: { today: string; since: string; rules: Parameters<typeof recategorizeFromLines>[2]; categories: Parameters<typeof recategorizeFromLines>[3] },
+): ReadPlan {
+  const { today, since } = ctx;
+  const patch: Partial<typeof s.invoices.$inferInsert> = { ublReadAt: new Date() };
+  let note = row.note;
+  // Ödeme (vade, valör) tarihi boş vadeye yazılır; ödenmemiş fatura vadesiyle Ödemeler & hatırlatıcılar'a düşer
+  if (!row.dueDate && inv.dueDate) patch.dueDate = inv.dueDate;
+  // Satıcının belgedeki kimliği (VKN / TCKN) yalnız boş numarayı doldurur: e-fatura listesindeki numara (from_vkn)
+  // eşitlemede zaten yazılır; ikisi farklıysa her eşitlemede birbirini ezmesin
+  const tax = row.supplierTaxNumber ? null : cleanTaxNumber(inv.supplierTaxId);
+  if (tax) patch.supplierTaxNumber = tax;
+  // Geçmişi yeniden alırken ödeme bilgisi olmadan "ödendi" açılan e-fatura (newInvoicePayment; Paraşüt'te ödeme kaydı
+  // yok: parasutUnpaid boş; peşin kartınınki ödeme günüyle açılır) vadesi gelmemişse ödenmedi olur
+  const reopen =
+    row.origin === "parasut" &&
+    row.parasutUnpaid === null &&
+    row.date < since &&
+    !row.unpaid &&
+    !row.paidAt &&
+    !row.dueDate &&
+    !inv.cashOnDelivery &&
+    inv.dueDate !== null &&
+    inv.dueDate >= today;
+  if (reopen) {
+    patch.unpaid = true;
+    note = appendNote(note, `vade e-faturadan: ${dateTR(inv.dueDate!)}`);
+  }
+  // Tutar e-fatura listesinden geldiyse ("ödenecek − KDV") tevkifat geri eklenir: tevkifatlı faturada liste
+  // tedarikçiye ödenecek tutarı verir, maliyet eksik kalır. ÖİV/ÖTV maliyette kalır; elle değiştirilmiş tutara
+  // dokunulmaz (withholdingCorrection).
+  const fix = withholdingCorrection(row, inv);
+  if (fix) {
+    patch.amount = fix.amount;
+    if (fix.vat !== null) patch.vat = fix.vat;
+    note = appendNote(
+      (note ?? "").replace(" · tevkifatlı: tutarı kontrol edin", "").replace("tevkifatlı: tutarı kontrol edin", "") || null,
+      `tevkifatlı: KDV hariç tutar e-fatura belgesinden (önce ${money(fix.was)})`,
+    );
+  }
+  if (!inv.linesMatch) note = appendNote(note, "kalemlerin toplamı faturayı tutmuyor; kalem fiyatlarını kontrol edin");
+  // Kalemsiz açılıp "eşleşme yok" kalan kayıt: kategori kalem adlarıyla (kural, ipucu) yeniden denenir; kayıt
+  // kontrol bekleyen kalır
+  const recat = recategorizeFromLines({ ...row, note }, drafts, ctx.rules, ctx.categories);
+  if (recat) {
+    if (recat.category !== row.category) patch.category = recat.category;
+    note = recat.note;
+    // Kalemlerden güvenilir kuralla komisyon çıktı: komisyon hakedişten düşülür, eşitlemedeki gibi ödendi gelir
+    const commission = recat.category === COMMISSION_CATEGORY && !categoryNeedsReview(recat.reason);
+    if (commission && row.date >= since && (row.unpaid || patch.unpaid) && !row.paidAt && !row.paymentRequestedAt) {
+      patch.unpaid = false;
+      patch.paidAt = row.date;
+    }
+  }
+  if (note !== row.note) patch.note = note;
+  return { patch, recat };
+}
+
+/**
+ * Okumanın kaydın sayıldığı ayın rakamına giren farkları: kalemler (FIFO partileri, alınan miktar), tevkifatın düzelttiği
+ * KDV hariç tutar ve KDV, kalemlerden seçilen kategori
+ */
+async function readChanges(tx: Tx, row: ReadRow, plan: ReadPlan, drafts: ReturnType<typeof ublLinesToDrafts>): Promise<FigureChange> {
+  const { patch } = plan;
+  const amounts = patch.amount !== undefined ? amountChanges(row, { ...row, amount: patch.amount, vat: patch.vat ?? row.vat }) : [];
+  if (patch.category !== undefined && patch.category !== row.category) amounts.push(`kategori ${row.category} → ${patch.category}`);
+  return { amounts, lines: lineChange(await storedLines(tx, row.id), drafts) };
+}
+
+type ReadOutcome =
+  /** Kayıt okuma sürerken silindi, başka bir okuma yazdı ya da bağı değişti: bu turda bir şey yazılmadı */
+  | { kind: "gone" }
+  /** Kaydın ayı kapalı, belge kayıttan farklı: yazılmadı, not düşüldü (`log`: işlem geçmişine ilk kez) */
+  | { kind: "held"; record: string; log: ((record: string) => string) | null }
+  | { kind: "read"; corrected: boolean; taxFilled: boolean; month: string | null };
+
 /**
  * Sıradaki faturaların (en yeni önce; geçici hatayla alınamamış olanlar sonda) UBL kalemlerini okur ve yazar. `until`
  * (epoch ms) geçilince bırakır; kalanı sonraki eşitleme sürdürür. Belgedeki ödeme (vade) tarihi boş vadeye yazılır;
  * ödeme durumuna dokunulmaz (ödendiğini kullanıcı işaretler). Tek ayrık durum: takip başlamadan önceki tarihli,
  * geçmişi yeniden alırken "ödendi" açılmış e-fatura vadesi henüz gelmemişse ödenmedi olur.
+ *
+ * Kapalı ay (docs/DONEM-KAPANISI.md §2; sahibin kararı "kilitlenir, onaya düşer"): kaydın sayıldığı ay kapalıysa ve
+ * belge kaydın kalemlerini, tevkifatla KDV hariç tutarını ya da kategorisini değiştirecekse hiçbiri yazılmaz, kayıt
+ * okunmamış kalır (ublReadAt boş). Kayda not düşülür ("E-fatura belgesindeki kalemler kayıttan farklı (…)"), kontrol
+ * bekler, işlem geçmişine bir kez yazılır; belge ay açılana dek yeniden istenmez (parkedLineReads). Ay açılınca okuma
+ * yazar, not "yazıldı" der. Belge kayıttan farklı değilse ay kapalıyken de okunur (ayın rakamı değişmez). Kapanıştan
+ * sonra düşmüş, karar bekleyen kayıt hiçbir hesapta olmadığı için kilitli değildir. Kilit sırası: kapalı ay, kategori
+ * listesi, kaydın satırı (src/server/invoice-categories.ts)
  */
 export async function readEInvoiceLines(client: ParasutClient, opts: { until: number; limit?: number }): Promise<LineReadStats> {
   const db = getDb();
-  const stats: LineReadStats = { read: 0, lines: 0, failed: 0, corrected: 0, taxFilled: 0, remaining: 0, months: [], stoppedBy: null };
+  const stats: LineReadStats = { read: 0, lines: 0, failed: 0, corrected: 0, taxFilled: 0, held: 0, remaining: 0, months: [], stoppedBy: null };
   const today = todayTR();
   const months = new Set<string>();
+  const parked = await parkedLineReads(db, client.account, await loadClosedPeriods(db));
   const rows = await db
-    .select({
-      id: s.invoices.id,
-      eInvoiceId: s.invoices.eInvoiceId,
-      supplier: s.invoices.supplier,
-      date: s.invoices.date,
-      dueDate: s.invoices.dueDate,
-      unpaid: s.invoices.unpaid,
-      paidAt: s.invoices.paidAt,
-      paymentRequestedAt: s.invoices.paymentRequestedAt,
-      parasutUnpaid: s.invoices.parasutUnpaid,
-      origin: s.invoices.origin,
-      amount: s.invoices.amount,
-      discount: s.invoices.discount,
-      vat: s.invoices.vat,
-      note: s.invoices.note,
-      category: s.invoices.category,
-      needsReview: s.invoices.needsReview,
-      supplierTaxNumber: s.invoices.supplierTaxNumber,
-    })
+    .select({ id: s.invoices.id, eInvoiceId: s.invoices.eInvoiceId, supplier: s.invoices.supplier })
     .from(s.invoices)
-    .where(pendingWhere(client.account))
+    .where(readableWhere(client.account, parked))
     .orderBy(desc(s.invoices.date), desc(s.invoices.id))
     .limit(opts.limit ?? 500);
   // Belgesi geçici bir hatayla alınamayan faturaların deneme sayısı (line-queue.ts), hesap başına
   const retryKey = parasutKey(UBL_RETRY_KEY, client.account);
   const [retryRow] = rows.length ? await db.select().from(s.integrationState).where(eq(s.integrationState.key, retryKey)).limit(1) : [];
   const stored = (retryRow?.value as UblRetries | undefined) ?? {};
-  // Sıradan çıkmış (okunmuş, silinmiş) faturaların sayısı tutulmaz
-  const retries: UblRetries = Object.fromEntries(rows.filter((r) => stored[r.id]).map((r) => [r.id, stored[r.id]]));
+  // Sıradan çıkmış (okunmuş, silinmiş) faturaların sayısı tutulmaz; kapalı ayda bekleyenlerinki ay açılınca sürer
+  const queued = new Set([...rows.map((r) => r.id), ...parked]);
+  const retries: UblRetries = Object.fromEntries(Object.keys(stored).filter((id) => stored[id] && queued.has(Number(id))).map((id) => [id, stored[id]]));
   let retriesDirty = Object.keys(retries).length !== Object.keys(stored).length;
   const rules = rows.length ? await db.select().from(s.parasutCategoryRules) : [];
   const categories = rows.length ? await readInvoiceCategories(db) : [];
@@ -162,77 +317,55 @@ export async function readEInvoiceLines(client: ParasutClient, opts: { until: nu
 
     // Kalem kimliği hesap önekli (ubl:marina:…; varsayılan hesapta eski biçim): iki firmanın e-fatura kimliği çakışmasın
     const drafts = ublLinesToDrafts(inv, `${accountNs(client.account)}${row.eInvoiceId!}`, row.supplier);
-    const patch: Partial<typeof s.invoices.$inferInsert> = { ublReadAt: new Date() };
-    let note = row.note;
-    // Ödeme (vade, valör) tarihi boş vadeye yazılır; ödenmemiş fatura vadesiyle Ödemeler & hatırlatıcılar'a düşer
-    if (!row.dueDate && inv.dueDate) patch.dueDate = inv.dueDate;
-    // Satıcının belgedeki kimliği (VKN / TCKN) yalnız boş numarayı doldurur: e-fatura listesindeki numara (from_vkn)
-    // eşitlemede zaten yazılır; ikisi farklıysa her eşitlemede birbirini ezmesin
-    const tax = row.supplierTaxNumber ? null : cleanTaxNumber(inv.supplierTaxId);
-    if (tax) {
-      patch.supplierTaxNumber = tax;
-      stats.taxFilled++;
-    }
-    // Geçmişi yeniden alırken ödeme bilgisi olmadan "ödendi" açılan e-fatura (newInvoicePayment; Paraşüt'te ödeme kaydı
-    // yok: parasutUnpaid boş; peşin kartınınki ödeme günüyle açılır) vadesi gelmemişse ödenmedi olur
-    const reopen =
-      row.origin === "parasut" &&
-      row.parasutUnpaid === null &&
-      row.date < since &&
-      !row.unpaid &&
-      !row.paidAt &&
-      !row.dueDate &&
-      !inv.cashOnDelivery &&
-      inv.dueDate !== null &&
-      inv.dueDate >= today;
-    if (reopen) {
-      patch.unpaid = true;
-      note = appendNote(note, `vade e-faturadan: ${dateTR(inv.dueDate!)}`);
-    }
-    // Tutar e-fatura listesinden geldiyse ("ödenecek − KDV") tevkifat geri eklenir: tevkifatlı faturada liste
-    // tedarikçiye ödenecek tutarı verir, maliyet eksik kalır. ÖİV/ÖTV maliyette kalır; elle değiştirilmiş tutara
-    // dokunulmaz (withholdingCorrection).
-    const fix = withholdingCorrection(row, inv);
-    if (fix) {
-      patch.amount = fix.amount;
-      if (fix.vat !== null) patch.vat = fix.vat;
-      note = appendNote(
-        (note ?? "").replace(" · tevkifatlı: tutarı kontrol edin", "").replace("tevkifatlı: tutarı kontrol edin", "") || null,
-        `tevkifatlı: KDV hariç tutar e-fatura belgesinden (önce ${money(fix.was)})`,
-      );
-      stats.corrected++;
-    }
-    if (!inv.linesMatch) note = appendNote(note, "kalemlerin toplamı faturayı tutmuyor; kalem fiyatlarını kontrol edin");
-    // Kalemsiz açılıp "eşleşme yok" kalan kayıt: kategori kalem adlarıyla (kural, ipucu) yeniden denenir; kayıt
-    // kontrol bekleyen kalır
-    const recat = recategorizeFromLines({ ...row, note }, drafts, rules, categories);
-    if (recat) {
-      if (recat.category !== row.category) patch.category = recat.category;
-      note = recat.note;
-      // Kalemlerden güvenilir kuralla komisyon çıktı: komisyon hakedişten düşülür, eşitlemedeki gibi ödendi gelir
-      const commission = recat.category === COMMISSION_CATEGORY && !categoryNeedsReview(recat.reason);
-      if (commission && row.date >= since && (row.unpaid || patch.unpaid) && !row.paidAt && !row.paymentRequestedAt) {
-        patch.unpaid = false;
-        patch.paidAt = row.date;
-      }
-    }
-    if (note !== row.note) patch.note = note;
 
-    await db.transaction(async (tx) => {
+    const outcome = await db.transaction(async (tx): Promise<ReadOutcome> => {
+      const p = await closedPeriodsLocked(tx);
+      const known = await lockedInvoiceCategories(tx);
+      const [rec] = await lockedRow(tx, row.id);
+      if (!rec || rec.ublReadAt || rec.externalId || rec.eInvoiceId !== row.eInvoiceId) return { kind: "gone" };
+      const plan = planRead(rec, inv, drafts, { today, since, rules, categories });
+      const { patch, recat } = plan;
       // Kalemlerden seçilen kategori okuma sürerken silindiyse kayıt eski kategorisinde ve "eşleşme yok" notuyla kalır
-      if (recat && patch.category !== undefined && !isKnownCategory(await lockedInvoiceCategories(tx), patch.category)) {
+      if (recat && patch.category !== undefined && !isKnownCategory(known, patch.category)) {
         delete patch.category;
         patch.note = patch.note?.replace(recategorizedNote(recat.reason), NO_MATCH_NOTE);
       }
-      await tx.delete(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, row.id));
+      const counted = accountDate(rec, p)?.slice(0, 7) ?? null;
+      const closed = counted && p.months[counted] ? counted : null;
+      const waits = changeWaits(rec.note) && pendingLead(rec.note) === CHANGE_LEADS.eInvoiceLines;
+      const change = closed || waits ? await readChanges(tx, rec, plan, drafts) : null;
+      if (closed && change && figuresDiffer(change)) {
+        const held = changeWaitsNote(CHANGE_LEADS.eInvoiceLines, { ...change, months: [closed] });
+        // Aynı bekleyen değişiklik (notun son bekleyen değişikliği bu): yeniden not, kontrol, işlem geçmişi yok
+        const record = `${rec.supplier} · ${rec.invoiceNo ?? rec.date}`;
+        if (sameChangeWaits(rec.note, held.core)) return { kind: "held", record, log: null };
+        await tx
+          .update(s.invoices)
+          .set({ note: putChange(rec.note, held.add), needsReview: true })
+          .where(eq(s.invoices.id, rec.id));
+        return { kind: "held", record, log: held.log };
+      }
+      // Kapalı ayda bekleyen okuma yazılıyor (ay açıldı) ya da belge artık kayıttan farklı değil
+      if (waits) patch.note = settleNote(patch.note ?? rec.note, change && figuresDiffer(change) ? CHANGE_APPLIED : CHANGE_SETTLED);
+      await tx.delete(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, rec.id));
       if (drafts.length) {
         // Aynı e-fatura başka bir kayda bağlıyken yazılmış kalemler varsa kopya kalmasın
         await tx.delete(s.parasutBillLines).where(inArray(s.parasutBillLines.externalId, drafts.map((d) => d.externalId)));
-        await tx.insert(s.parasutBillLines).values(drafts.map((d) => ({ ...d, invoiceId: row.id })));
+        await tx.insert(s.parasutBillLines).values(drafts.map((d) => ({ ...d, invoiceId: rec.id })));
       }
-      await tx.update(s.invoices).set(patch).where(eq(s.invoices.id, row.id));
+      await tx.update(s.invoices).set(patch).where(eq(s.invoices.id, rec.id));
+      // Kalemi değişen ay: kaydın sayıldığı ay, kapalı değilse (bekleyen kayıt hiçbir ayda sayılmaz)
+      return { kind: "read", corrected: patch.amount !== undefined, taxFilled: patch.supplierTaxNumber !== undefined, month: counted && !closed ? counted : null };
     });
-    months.add(row.date.slice(0, 7));
+    if (outcome.kind === "gone") continue;
+    if (outcome.kind === "held") {
+      stats.held++;
+      if (outcome.log) await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", outcome.log(outcome.record));
+      continue;
+    }
+    if (outcome.corrected) stats.corrected++;
+    if (outcome.taxFilled) stats.taxFilled++;
+    if (outcome.month) months.add(outcome.month);
     stats.read++;
     stats.lines += drafts.length;
   }

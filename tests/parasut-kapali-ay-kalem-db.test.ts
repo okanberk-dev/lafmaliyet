@@ -1,0 +1,319 @@
+// Paraşüt eşitlemesinin kapalı aya hâlâ yazabildiği iki yolun kilidi gerçek Postgres'te (docs/DONEM-KAPANISI.md §2; sahibin
+// kararı "kapalı ay kilitlenir, değişiklik onaya düşer"):
+// - E-fatura belgesinden kalem okuması (src/server/parasut/lines.ts › readEInvoiceLines): kaydın sayıldığı ay kapalıysa ve
+//   belge kalemleri ya da tevkifatlı tutarı değiştirecekse hiçbiri yazılmaz, kayıt okunmamış kalır, not ve kontrol düşer,
+//   işlem geçmişine bir kez yazılır, belge ay açılana dek yeniden istenmez; ay açılınca yazılır, not "yazıldı" der.
+//   Kapanıştan sonra düşmüş, karar bekleyen kayıt kilitli değildir. Açık ayda (Tuzla ve Marina hesabı) çıktı bayt bayt aynı.
+// - Alınan miktar (src/server/parasut/sync.ts › recomputePurchaseQuantities): kalem faturanın hesap gününün ayında sayılır;
+//   bekleyen kayıt hiçbir aya girmez, "Bu aya al" denen karar gününün ayına, "Kapalı aya işle" denen kapalı aya girer;
+//   kapalı ayın satırları donar. Kapalı ay yokken sonuç eski kuralla (belgenin tarihi) bayt bayt aynı.
+//
+// Kendi geçici veritabanını açar (PARASUT_KAPALI_AY_TEST_DATABASE_URL'in sunucusunda), sonunda siler. Değişken yoksa atlanır.
+// Çalıştırma: TEST_DATABASE_URL=postgres://localhost/postgres npm run test:db -- tests/parasut-kapali-ay-kalem-db.test.ts
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { after, before, beforeEach, describe, test } from "node:test";
+
+import { asc, eq, sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import postgres from "postgres";
+
+import * as s from "../src/server/db/schema";
+import { dalCapabilities } from "./helpers/dal-stub";
+import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
+import { seedBranches } from "./helpers/subeler";
+
+const SERVER_URL = process.env.PARASUT_KAPALI_AY_TEST_DATABASE_URL ?? process.env.TEST_DATABASE_URL;
+const DB_NAME = `laffogato_parasut_kapali_ay_${process.pid}`;
+const CLOSED = "2026-10";
+const OPEN = "2026-11";
+const CLOSED_AT = "2026-11-20T09:00:00Z";
+/** Kapanıştan önce açılmış kayıt (ayın rakamında) ve sonra açılmış kayıt (kapalı döneme düştü, karar bekliyor) */
+const BEFORE_CLOSE = new Date("2026-11-05T10:00:00Z");
+const AFTER_CLOSE = new Date("2026-11-25T10:00:00Z");
+const GOODS = GOODS_CATEGORIES[0];
+
+type Line = { name: string; qty: number; unit: string; ext: number; price: number };
+
+/** Gelen e-faturanın imzalı UBL belgesi (tevkifat verilirse WithholdingTaxTotal) */
+function ubl(o: { lines: Line[]; vat: number; payable: number; withholding?: number }): string {
+  const taxExclusive = o.lines.reduce((a, l) => a + l.ext, 0);
+  const lines = o.lines
+    .map(
+      (l, i) =>
+        `<cac:InvoiceLine><cbc:ID>${i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="${l.unit}">${l.qty}</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID="TRY">${l.ext}</cbc:LineExtensionAmount><cac:Item><cbc:Name>${l.name}</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID="TRY">${l.price}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>`,
+    )
+    .join("");
+  const withholding = o.withholding ? `<cac:WithholdingTaxTotal><cbc:TaxAmount currencyID="TRY">${o.withholding}</cbc:TaxAmount></cac:WithholdingTaxTotal>` : "";
+  return `<?xml version="1.0"?><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"><cbc:ID>ABC2026000000123</cbc:ID><cbc:InvoiceTypeCode>SATIS</cbc:InvoiceTypeCode><cac:TaxTotal><cbc:TaxAmount currencyID="TRY">${o.vat}</cbc:TaxAmount></cac:TaxTotal>${withholding}<cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="TRY">${taxExclusive}</cbc:TaxExclusiveAmount><cbc:PayableAmount currencyID="TRY">${o.payable}</cbc:PayableAmount></cac:LegalMonetaryTotal>${lines}</Invoice>`;
+}
+
+const COFFEE: Line = { name: "Espresso çekirdeği", qty: 2.5, unit: "KGM", ext: 2000, price: 800 };
+const MILK: Line = { name: "Süt 1 L", qty: 12, unit: "C62", ext: 600, price: 50 };
+
+describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", { skip: !SERVER_URL && "PARASUT_KAPALI_AY_TEST_DATABASE_URL yok" }, () => {
+  let admin: postgres.Sql;
+  let db: import("../src/server/db").DB;
+  let lines: typeof import("../src/server/parasut/lines");
+  let sync: typeof import("../src/server/parasut/sync");
+  let periods: typeof import("../src/server/actions/closed-period");
+  let ingredientId = 0;
+  /** İstenen belgeler (e-fatura kimliği) ve verilecek XML'leri */
+  let asked: string[] = [];
+  const docs = new Map<string, string>();
+
+  before(async () => {
+    admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
+    await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin.unsafe(`CREATE DATABASE ${DB_NAME}`);
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: "parasut-kapali-ay-testi-icin-en-az-otuz-iki-karakter" });
+    const require = createRequire(import.meta.url);
+    const stub = (id: string, exports: unknown) => {
+      const p = require.resolve(id);
+      require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+    };
+    stub("server-only", {});
+    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
+    db = (await import("../src/server/db")).getDb();
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await seedBranches(db);
+    const [a] = await db.insert(s.users).values({ email: "yonetici@laffogato.net", name: "Okan", passwordHash: "x", role: "admin" }).returning();
+    const user = async () => ({ ...a, role: "admin" as const });
+    stub(require.resolve("../src/server/auth/dal"), { requireUser: user, requireAdmin: user, getCurrentUser: user, ...dalCapabilities(user) });
+    [{ id: ingredientId }] = await db.insert(s.ingredients).values({ name: "Kahve", category: "Kahve", unit: "gr", packagePrice: 800, packageSize: 1000, countUnit: "KG" }).returning({ id: s.ingredients.id });
+    lines = await import("../src/server/parasut/lines");
+    sync = await import("../src/server/parasut/sync");
+    periods = await import("../src/server/actions/closed-period");
+  });
+
+  after(async () => {
+    await db?.$client.end();
+    await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin?.end();
+  });
+
+  beforeEach(async () => {
+    await db.execute(sql`TRUNCATE invoices, parasut_bill_lines, parasut_product_links, purchase_quantities, activity_log, integration_state RESTART IDENTITY CASCADE`);
+    asked = [];
+    docs.clear();
+  });
+
+  const closeOctober = () => db.insert(s.integrationState).values({ key: "donem.kapali", value: { months: { [CLOSED]: { at: CLOSED_AT, by: "Okan" } } } });
+  const reopenOctober = () => db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+  const client = (account = "tuzla") =>
+    ({
+      account,
+      getBytes: async (path: string) => {
+        const id = decodeURIComponent(/e_invoices\/([^/]+)\//.exec(path)![1]);
+        asked.push(id);
+        return { bytes: Buffer.from(docs.get(id)!, "utf8") };
+      },
+    }) as never;
+  const read = (account = "tuzla") => lines.readEInvoiceLines(client(account), { until: Date.now() + 60_000 });
+  /** İçe aktarılmış (kalemsiz) kayıt, e-faturaya bağlı, kalemleri henüz okunmamış */
+  const record = async (o: { eInvoiceId: string; date: string; createdAt?: Date; amount?: number; vat?: number; payable?: number; account?: string | null; periodDate?: string | null }) => {
+    const [r] = await db
+      .insert(s.invoices)
+      .values({
+        date: o.date,
+        supplier: "Örnek Kahve",
+        invoiceNo: `GIB-${o.eInvoiceId}`,
+        category: GOODS,
+        amount: o.amount ?? 2600,
+        vat: o.vat ?? 260,
+        payable: o.payable ?? 2860,
+        unpaid: true,
+        source: "parasut",
+        origin: "excel",
+        eInvoiceId: o.eInvoiceId,
+        parasutAccount: o.account ?? null,
+        periodDate: o.periodDate ?? null,
+        createdAt: o.createdAt ?? BEFORE_CLOSE,
+      })
+      .returning();
+    return r;
+  };
+  const of = async (id: number) => (await db.select().from(s.invoices).where(eq(s.invoices.id, id)))[0];
+  const linesOf = async (id: number) => db.select().from(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, id)).orderBy(asc(s.parasutBillLines.id));
+  const guards = async () => (await db.select().from(s.activityLog)).filter((l) => l.action === "Sistem · Kapalı aydaki fatura korundu");
+
+  test("kapalı ay: belgedeki kalemler yazılmaz, kayıt okunmamış kalır, not ve kontrol düşer; ikinci okumada belge istenmez, not yinelenmez", async () => {
+    await closeOctober();
+    const r = await record({ eInvoiceId: "e-kapali", date: `${CLOSED}-15` });
+    docs.set("e-kapali", ubl({ lines: [COFFEE, MILK], vat: 260, payable: 2860 }));
+    const stats = await read();
+    assert.deepEqual([stats.read, stats.held, stats.lines, stats.failed, stats.remaining, stats.months], [0, 1, 0, 0, 0, []]);
+    const after = await of(r.id);
+    assert.equal(after.ublReadAt, null, "kayıt okunmamış kalır (ay açılınca okunur)");
+    assert.equal((await linesOf(r.id)).length, 0, "kapalı ayın kalemleri (FIFO partileri) yazılmadı");
+    assert.equal(after.needsReview, true);
+    assert.match(after.note ?? "", /^E-fatura belgesindeki kalemler kayıttan farklı \(kalemler: giren Espresso çekirdeği .*ve 1 kalem daha\); Ekim 2026 dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor, kayıt ve ayın rakamı değişmedi/);
+    assert.deepEqual([after.amount, after.vat, after.payable, after.category], [2600, 260, 2860, GOODS], "ayın rakamı aynı");
+    const log = await guards();
+    assert.equal(log.length, 1, "işlem geçmişine bir kez");
+    assert.match(log[0].detail ?? "", /^Örnek Kahve · GIB-e-kapali · E-fatura belgesindeki kalemler kayıttan farklı; Ekim 2026 dönemi kapalı .*kalemler: giren Espresso çekirdeği/);
+
+    const again = await read();
+    assert.deepEqual([again.read, again.held, again.remaining], [0, 0, 0]);
+    assert.deepEqual(asked, ["e-kapali"], "ay açılana dek belge yeniden istenmez");
+    assert.equal((await of(r.id)).note, after.note, "not yinelenmez");
+    assert.equal((await guards()).length, 1);
+    assert.equal(await lines.pendingLineReads("tuzla"), 0, "kapalı ayda bekleyen okuma 'sırada' sayılmaz");
+  });
+
+  test("kapalı ay: tevkifatlı belgenin düzelttiği KDV hariç tutar da yazılmaz; ay açılınca kalemler ve tutar yazılır, not 'yazıldı' der", async () => {
+    await closeOctober();
+    // Liste tutarı "ödenecek − KDV" (28.200); belge tevkifatı söyler, doğrusu 30.000
+    const r = await record({ eInvoiceId: "e-tevkifat", date: `${CLOSED}-20`, amount: 28_200, vat: 6_000, payable: 34_200 });
+    docs.set("e-tevkifat", ubl({ lines: [{ ...COFFEE, ext: 30_000, qty: 37.5 }], vat: 6_000, payable: 34_200, withholding: 1_800 }));
+    const held = await read();
+    assert.equal(held.held, 1);
+    const kept = await of(r.id);
+    assert.equal(kept.amount, 28_200, "kapalı ayın tutarı değişmedi");
+    assert.match(kept.note ?? "", /\(KDV hariç 28\.200,00.₺ → 30\.000,00.₺, kalemler: giren Espresso çekirdeği/);
+
+    await reopenOctober();
+    const written = await read();
+    assert.deepEqual([written.read, written.held, written.corrected, written.months], [1, 0, 1, [CLOSED]]);
+    const after = await of(r.id);
+    assert.equal(after.amount, 30_000);
+    assert.ok(after.ublReadAt, "okundu");
+    assert.equal((await linesOf(r.id)).length, 1);
+    assert.match(after.note ?? "", /^E-fatura belgesindeki kalemler kayıttan farklı; Ekim 2026 dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor · tevkifatlı: KDV hariç tutar e-fatura belgesinden \(önce 28\.200.₺\) · Paraşüt'te bekleyen değişiklik yazıldı$/);
+    assert.equal((await guards()).length, 1, "yazılınca yeni 'korundu' satırı yok");
+  });
+
+  test("kapalı ay: belge kayıttaki kalemlerle aynıysa okunur (ayın rakamı değişmez); karar bekleyen kayıt kilitli değildir, kapalı ay 'değişen aylar'a girmez", async () => {
+    // Kalemler ay açıkken okunmuş; sonra Ekim kapandı, e-fatura bağı yenilendi, belge yeniden okunacak
+    const same = await record({ eInvoiceId: "e-ayni", date: `${CLOSED}-10`, amount: 2000, vat: 200, payable: 2200 });
+    docs.set("e-ayni", ubl({ lines: [COFFEE], vat: 200, payable: 2200 }));
+    assert.equal((await read()).read, 1);
+    await closeOctober();
+    await db.update(s.invoices).set({ ublReadAt: null }).where(eq(s.invoices.id, same.id));
+    // Ekim kapandıktan sonra açılmış, karar bekleyen kayıt
+    const late = await record({ eInvoiceId: "e-gec", date: `${CLOSED}-28`, createdAt: AFTER_CLOSE });
+    docs.set("e-gec", ubl({ lines: [COFFEE, MILK], vat: 260, payable: 2860 }));
+    const stats = await read();
+    assert.deepEqual([stats.read, stats.held, stats.months], [2, 0, []]);
+    assert.ok((await of(same.id)).ublReadAt);
+    assert.equal((await of(same.id)).note, null);
+    assert.equal((await linesOf(late.id)).length, 2, "bekleyen kayıt hiçbir hesapta değil: yazılır");
+    assert.equal((await guards()).length, 0);
+  });
+
+  /** Açık ayın okuması: kayıtlar ve kalemleri, kimlikler ve anlar dışında (kayıt e-fatura kimliğiyle) */
+  const openMonthRun = async () => {
+    const recs = [
+      await record({ eInvoiceId: "t-1", date: `${OPEN}-03` }),
+      await record({ eInvoiceId: "t-2", date: `${OPEN}-09`, amount: 28_200, vat: 6_000, payable: 34_200 }),
+      await record({ eInvoiceId: "m-1", date: `${OPEN}-12`, account: "marina" }),
+    ];
+    docs.set("t-1", ubl({ lines: [COFFEE, MILK], vat: 260, payable: 2860 }));
+    docs.set("t-2", ubl({ lines: [{ ...COFFEE, ext: 30_000, qty: 37.5 }], vat: 6_000, payable: 34_200, withholding: 1_800 }));
+    docs.set("m-1", ubl({ lines: [MILK, COFFEE], vat: 260, payable: 2860 }));
+    /** Kimlik ve an sütunları çıkar (iki koşuda farklı olur) */
+    const without = <T extends object>(o: T, keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+    const stats = [await read("tuzla"), await read("marina")].map((x) => without(x, ["stoppedBy"]));
+    const dump = [];
+    for (const r of recs) {
+      const inv = await of(r.id);
+      assert.ok(inv.ublReadAt, `${r.eInvoiceId} okundu`);
+      dump.push({ inv: without(inv, ["id", "ublReadAt"]), lines: (await linesOf(r.id)).map((l) => without(l, ["id", "invoiceId"])) });
+    }
+    return JSON.stringify({ stats, dump });
+  };
+
+  test("açık ay (Tuzla ve Marina hesabı): başka bir ay kapalıyken çıktı bayt bayt aynı", async () => {
+    const plain = await openMonthRun();
+    assert.match(plain, /"read":2,"lines":3,"failed":0,"corrected":1,"taxFilled":0,"held":0,"remaining":0,"months":\["2026-11"\]/);
+    await db.execute(sql`TRUNCATE invoices, parasut_bill_lines, activity_log, integration_state RESTART IDENTITY CASCADE`);
+    await closeOctober();
+    assert.equal(await openMonthRun(), plain);
+  });
+
+  // ---- alınan miktar
+
+  const KEY = "kahve-key";
+  /** Hammaddeye bağlı kalemli fatura (kg kahve; bağlantı 1 kg = 1000 gr) */
+  const bill = async (o: { date: string; kg: number; createdAt?: Date; periodDate?: string | null; ext?: string }) => {
+    const [r] = await db
+      .insert(s.invoices)
+      .values({ date: o.date, supplier: "Örnek Kahve", category: GOODS, amount: o.kg * 800, vat: 0, payable: o.kg * 800, unpaid: false, source: "parasut", origin: "parasut", createdAt: o.createdAt ?? BEFORE_CLOSE, periodDate: o.periodDate ?? null })
+      .returning();
+    await db.insert(s.parasutBillLines).values({ invoiceId: r.id, externalId: o.ext ?? `l-${r.id}`, productKey: KEY, productName: "Espresso çekirdeği", quantity: o.kg, unit: "kg", unitPrice: 800, netTotal: o.kg * 800 });
+    return r;
+  };
+  const link = (factor = 1000) =>
+    db
+      .insert(s.parasutProductLinks)
+      .values({ productKey: KEY, productName: "Espresso çekirdeği", ingredientId, factor, updatePrice: false })
+      .onConflictDoUpdate({ target: s.parasutProductLinks.productKey, set: { factor } });
+  const quantities = async () =>
+    Object.fromEntries((await db.select().from(s.purchaseQuantities).orderBy(asc(s.purchaseQuantities.month))).map((r) => [r.month, [r.qty, r.note]]));
+  /** Eski kural: belgenin tarihiyle, bütün aylar (kapalı ay yokken bugünkü sonuçla aynı olmalı) */
+  const oldRule = async () => {
+    const rows = await db.execute<{ date: string; quantity: number; factor: number }>(
+      sql`select i.date, l.quantity, k.factor from parasut_bill_lines l join invoices i on i.id = l.invoice_id join parasut_product_links k on k.product_key = l.product_key`,
+    );
+    const out: Record<string, [number, string]> = {};
+    for (const r of rows) {
+      const m = r.date.slice(0, 7);
+      out[m] = [Math.round(((out[m]?.[0] ?? 0) + r.quantity * r.factor) * 1000) / 1000, "Paraşüt faturalarından"];
+    }
+    return Object.fromEntries(Object.entries(out).sort());
+  };
+
+  test("alınan miktar: kapalı ay yokken eski kuralla (belgenin tarihi) bayt bayt aynı", async () => {
+    await link();
+    await bill({ date: `${CLOSED}-05`, kg: 2 });
+    await bill({ date: `${CLOSED}-28`, kg: 1.5, createdAt: AFTER_CLOSE });
+    await bill({ date: `${OPEN}-02`, kg: 3 });
+    await sync.recomputePurchaseQuantities();
+    assert.deepEqual(await quantities(), await oldRule());
+    assert.deepEqual(await quantities(), { [CLOSED]: [3500, "Paraşüt faturalarından"], [OPEN]: [3000, "Paraşüt faturalarından"] });
+  });
+
+  test("alınan miktar: kapalı ayınki donar, bekleyen kayıt hiçbir aya girmez; 'Bu aya al' karar gününün ayına, 'Kapalı aya işle' kapalı aya girer; ay açılınca yeniden hesaplanır", async () => {
+    await link();
+    await bill({ date: `${CLOSED}-05`, kg: 2 });
+    await bill({ date: `${OPEN}-02`, kg: 3 });
+    await sync.recomputePurchaseQuantities();
+    await closeOctober();
+    // Kapanıştan sonra Ekim'e düşen iki fatura; çarpan da değişti (ör. bağlantı düzeltildi)
+    const moved = await bill({ date: `${CLOSED}-28`, kg: 1.5, createdAt: AFTER_CLOSE });
+    const accepted = await bill({ date: `${CLOSED}-29`, kg: 0.5, createdAt: AFTER_CLOSE });
+    await link(1001);
+    await sync.recomputePurchaseQuantities();
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, "Paraşüt faturalarından"], [OPEN]: [3003, "Paraşüt faturalarından"] }, "Ekim donmuş, bekleyenler yok");
+    await sync.recomputePurchaseQuantities([CLOSED, OPEN]);
+    assert.deepEqual((await quantities())[CLOSED], [2000, "Paraşüt faturalarından"], "aylı çağrıda da kapalı ay yazılmaz");
+
+    const m = await periods.decideHeldRecord({ kind: "invoice", id: moved.id, decision: "move" });
+    assert.ok(m.ok, JSON.stringify(m));
+    const decided = (m as { data: { periodDate: string } }).data.periodDate.slice(0, 7);
+    const q = await quantities();
+    assert.deepEqual(q[CLOSED], [2000, "Paraşüt faturalarından"]);
+    assert.equal(q[decided]?.[0], decided === OPEN ? 3003 + 1501.5 : 1501.5, "bu aya alınan karar gününün ayında");
+
+    const a = await periods.decideHeldRecord({ kind: "invoice", id: accepted.id, decision: "accept" });
+    assert.ok(a.ok, JSON.stringify(a));
+    assert.deepEqual((await quantities())[CLOSED], [2500.5, "Paraşüt faturalarından"], "kapalı aya yalnız işlenen faturanın kalemi eklendi");
+
+    const r = await periods.reopenPeriod(CLOSED, "Muhasebeci düzeltme istedi");
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.deepEqual((await quantities())[CLOSED], [2502.5, "Paraşüt faturalarından"], "ay açılınca bugünkü çarpanla yeniden");
+  });
+
+  test("bağlantı kalmayınca yönetilen satırlar kalkar, kapalı ayınki kalır", async () => {
+    await link();
+    await bill({ date: `${CLOSED}-05`, kg: 2 });
+    await bill({ date: `${OPEN}-02`, kg: 3 });
+    await sync.recomputePurchaseQuantities();
+    await closeOctober();
+    await db.delete(s.parasutProductLinks);
+    await sync.applyProductLinks();
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, "Paraşüt faturalarından"] });
+  });
+});

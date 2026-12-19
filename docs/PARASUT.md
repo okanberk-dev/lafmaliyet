@@ -543,7 +543,9 @@ Kalemler iki yerden gelir ve aynı tabloda (`parasut_bill_lines`) durur:
   beklemeden okumak için Paraşüt sayfasında **Kalemleri şimdi oku**. Okunan fatura `invoices.ubl_read_at` ile
   işaretlenir; e-fatura değişirse yeniden okunur. Belgesi geçici bir hatayla (Paraşüt 5xx, zaman aşımı) alınamayan
   fatura o turda atlanır ve sonraki okumalarda sıranın sonuna alınır (tek bir bozuk belge ötekileri bekletmez); 5
-  denemede alınamazsa okunamadı sayılır (`parasut.ublRetries`). Ödeme tarihi için bkz. 6.
+  denemede alınamazsa okunamadı sayılır (`parasut.ublRetries`). Ödeme tarihi için bkz. 6. Kaydın sayıldığı ay kapalıysa
+  ve belge kalemleri, tevkifatlı tutarı ya da kategoriyi değiştirecekse okuma yazılmaz, kontrole düşer, ay açılınca yazılır;
+  alınan miktar faturanın hesap gününün ayında sayılır, kapalı ayınki donar ([DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2).
 - **Tevkifatlı e-fatura:** Paraşüt'ün listesi tedarikçiye ödenecek tutarı (`net_total`, tevkifat düşülmüş) ve tam
   KDV'yi verir; "ödenecek − KDV" maliyeti eksik çıkarır (ör. 34.200 − 6.000 = 28.200, doğrusu 30.000). Belge
   okununca tevkifat geri eklenir (ödenecek + tevkifat − KDV), notta eski tutar görünür. ÖİV/ÖTV (telekom, içecek)

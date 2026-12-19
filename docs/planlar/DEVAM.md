@@ -63,10 +63,6 @@ olduğu iş başlamadan koddan bakılır.
   ve farklı vergi nosuyla çelişse de tedarikçi sayar (kural yalnız `invoicedFrom`'da). Tek eksi fatura eşleşen bütün kayıtları
   kapatır (aynı tedarikçi, ±31 gün, ±1 ₺); döviz iade e-faturası ham tutarıyla ₺ diye görünür; iadenin etiketi sonraki
   eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz.
-- **Paraşüt eşitlemesinin kapalı aya yazımı:** Paraşüt'te değişen fatura kapalı ayda kilitlenir ve onaya düşer (#411,
-  0.57.2); e-faturadan açılmış kaydın e-fatura değişikliği ve tevkifatlı e-faturada boş KDV #418 ve #419 ile kilitli.
-  Hâlâ kilitsiz iki yol (kapalı ay faturasının kalemlerinin yeniden okunması, bekleyen kaydın alış miktarları):
-  `docs/DONEM-KAPANISI.md` §2 "Eşitlemenin henüz kilitlenmemiş yolları".
 - **Sesli asistan (EL1):** canlı ElevenLabs'te telaffuz sözlüğünün yüklenmesi ve ajana bağlanması, Türkçe sesin alias'ları
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı
