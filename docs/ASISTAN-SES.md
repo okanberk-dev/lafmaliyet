@@ -88,6 +88,8 @@ var: 13'ü PEL-1'den (`bugun_ozeti`, `gunluk_satislar`, `gun_sonu`, `kasa_raporl
 bu kanala alınmadı: kalemleri maaş ödemelerini taşır, haftalık tutarlar kişi başı ücreti geri hesaplatabilir ve izin
 listesinde değildir. Bu kanalın araçlarında görünüm (şube / firma) girdisi yoktur.
 
+### PEL-4'ün okuma araçları
+
 PEL-4'ün araçları bu kanala özeldir (`src/server/asistan-ses/ek-araclar.ts`, saf; okuyucuları `ek-okuyucular.ts`, panelin
 mevcut okuma işlevleri): panel asistanı ve Claude bağlantısı değişmedi. Kaçak raporu ve reçete yalnız yöneticiye (Kaçak ve
 Kayıp önleme ekranları müdüre kapalı; kişi bazında **kayıp önleme bu kanalda hiç yoktur**). "Tümü" kapsamında (yönetici)
