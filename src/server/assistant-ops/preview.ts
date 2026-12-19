@@ -23,9 +23,9 @@ import type { OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
-import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
+import { addDays, longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
-import { entryDayIssue, entryUnits, invoiceLineKey, SAME_DAY_INVOICE_WARNING } from "@/lib/stok-defteri/mal-girisi";
+import { entryDayIssue, entryUnits, invoiceLineKey, SAME_DAY_INVOICE_WARNING, STOCK_ENTRY_BACK_DAYS } from "@/lib/stok-defteri/mal-girisi";
 import {
   DAY_SHORT,
   dayLong,
@@ -1198,7 +1198,9 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
     const period = await periodsIssue(db(), date, [{ id: b.id }]);
     if (period) throw new ToolInputError(`${sentence(period.message)} Kart açılmadı.`);
     const invoiced = await entryInvoiceWarning(db(), b.id, ctx.now);
-    const sameDay = (await invoiceLineDays(db(), b.id, date, date)).includes(invoiceLineKey(date, ing.id));
+    // Panelin formuyla aynı pencere (yöneticinin yazabildiği 62 gün, bugüne dek); üst sınır kartın günü: o güne dek kabul edilen
+    // fatura o gün ya da önce girer
+    const sameDay = (await invoiceLineDays(db(), b.id, addDays(businessDate(ctx.now), -STOCK_ENTRY_BACK_DAYS), date)).includes(invoiceLineKey(date, ing.id));
     const supplier = plainText(input.tedarikci);
     const qtyText = `${num(input.miktar, 3)} ${unit.unit}`;
     const lines: OpCardLine[] = [

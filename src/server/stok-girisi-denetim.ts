@@ -73,11 +73,18 @@ export async function entryInvoiceWarning(db: DB, branchId: string, now: Date = 
  * kalemlerinin gün + malzeme anahtarları (`invoiceLineKey`, sıralı). Defterin fatura girişiyle AYNI okuma
  * (`loadLedgerInflows`: queryLotRows + stockLotLineWhere, şubenin kendi faturaları, "Faturayla stok girişi" ayarı): kafe
  * dışı fatura, çarpanı şüpheli kalem, şubesi seçilmemiş ya da kabul bekleyen fatura girmez; iade (eksi kalem) mal getirmez,
- * girmez. Salt okur.
+ * girmez. Anahtarın günü kalemin deftere girdiği gündür: kabul edilen fatura kabul gününde girer (`splitInvoiceEntries`),
+ * tarihi daha eski olabilir. Bu yüzden faturalar defter gibi açık dönemin başından okunur (dönem yoksa `from`'dan) ve
+ * anahtarlar `from`–`to`'ya süzülür. Salt okur.
  */
 export async function invoiceLineDays(db: Pick<DB, "select">, branchId: string, from: string, to: string): Promise<string[]> {
-  const { moves } = await loadLedgerInflows({ branchId, startsOn: from, to, open: false, db });
+  const [open] = await db
+    .select({ startsOn: s.stockLedgerPeriods.startsOn })
+    .from(s.stockLedgerPeriods)
+    .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.status, "acik")))
+    .limit(1);
+  const { moves } = await loadLedgerInflows({ branchId, startsOn: open?.startsOn ?? from, to, open: false, db });
   const keys = new Set<string>();
-  for (const [ingredientId, list] of moves) for (const m of list) if (m.kind === "fatura") keys.add(invoiceLineKey(m.date, ingredientId));
+  for (const [ingredientId, list] of moves) for (const m of list) if (m.kind === "fatura" && m.date >= from && m.date <= to) keys.add(invoiceLineKey(m.date, ingredientId));
   return [...keys].sort();
 }

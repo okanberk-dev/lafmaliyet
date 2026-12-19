@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { invoiceLineKey, SAME_DAY_INVOICE_WARNING, sameDayInvoiceLine } from "../src/lib/stok-defteri/mal-girisi";
+import { invoiceLineKey, SAME_DAY_INVOICE_TEXT, SAME_DAY_INVOICE_TITLE, SAME_DAY_INVOICE_WARNING, sameDayInvoiceLine } from "../src/lib/stok-defteri/mal-girisi";
 
 const keys = new Set([invoiceLineKey("2026-12-05", 12), invoiceLineKey("2026-12-07", 3)]);
 
@@ -35,10 +35,15 @@ test("fatura kalemi yoksa (faturasız şube, Marina) hiçbir satırda uyarı yok
 });
 
 test("metin sade Türkçe ve engel değil; form uyarıyı yalnız gösterir, gönderimde sormaz", () => {
-  assert.equal(SAME_DAY_INVOICE_WARNING, "Bu gün bu malzemenin fatura kalemi deftere girdi: faturalı malı yeniden girmeyin, iki kez sayılır.");
+  // Başlık sonucu söyler (TASARIM.md §4: ≤ 10 sözcük, sonda nokta yok), ikinci satır ne yapılacağını
+  assert.equal(SAME_DAY_INVOICE_TITLE, "Bu gün bu malzemenin fatura kalemi deftere girdi");
+  assert.ok(SAME_DAY_INVOICE_TITLE.split(" ").length <= 10 && !/[.!?]$/.test(SAME_DAY_INVOICE_TITLE));
+  assert.equal(SAME_DAY_INVOICE_TEXT, "Faturalı malı yeniden girmeyin, iki kez sayılır.");
+  assert.equal(SAME_DAY_INVOICE_WARNING, "Bu gün bu malzemenin fatura kalemi deftere girdi. Faturalı malı yeniden girmeyin, iki kez sayılır.");
   const form = readFileSync(new URL("../src/app/panel/sayim/mal-girisi/entry-form.tsx", import.meta.url), "utf8");
   const submit = form.slice(form.indexOf("const submit = () => {"), form.indexOf("return (", form.indexOf("const submit = () => {")));
   assert.ok(submit.length > 100, "gönderim işlevi bulundu");
   assert.doesNotMatch(submit, /sameDayInvoiceLine|invoiceKeys/, "gönderim uyarıya bakmaz: kayıt engellenmez");
   assert.match(form, /sameDayInvoiceLine\(invoiceKeys, kind, date, l\.ingredientId\)/, "satırın altında, seçili gün ve türle");
+  assert.match(form, /tone="warn" risk="veri" size="sm" className="mt-2" title=\{SAME_DAY_INVOICE_TITLE\} text=\{SAME_DAY_INVOICE_TEXT\}/, "başlık ve metin ayrı, çift sayım riski");
 });

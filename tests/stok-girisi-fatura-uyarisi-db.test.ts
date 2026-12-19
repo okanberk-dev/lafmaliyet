@@ -144,4 +144,21 @@ describe("mal girişi: aynı gün fatura kalemi okuması", { skip: !SERVER_URL &
     // Tuzla'nın ayarı değişmedi
     assert.equal((await denetim.invoiceLineDays(db, "tuzla", "2026-12-01", "2026-12-08")).length, 3);
   });
+
+  test("kabul edilen eski tarihli fatura kabul gününde girer: anahtar kabul günü, faturalar defter gibi açık dönemin başından okunur", async () => {
+    // Marina'nın 6 Aralık'taki bekleyen faturası 10 Aralık'ta "Stoğa ekle" ile kabul edilir: defter kalemi 10 Aralık'a yazar
+    const [held] = await db.select({ id: s.invoices.id }).from(s.invoices).where(sql`${s.invoices.branchId} = 'marina' AND ${s.invoices.date} = '2026-12-06'`);
+    await db.insert(s.stockInvoiceAccepts).values({ invoiceId: held.id, branchId: "marina", acceptedOn: "2026-12-10", acceptedBy: "test" });
+    const accepted = [invoiceLineKey("2026-12-10", coffee)];
+    // Panelin penceresi (62 gün geriden bugüne) faturanın tarihini kapsar
+    assert.deepEqual(await denetim.invoiceLineDays(db, "marina", "2026-10-09", "2026-12-10"), accepted);
+    // Kabul günü `to`'dan sonraysa fatura o güne dek girmemişti
+    assert.deepEqual(await denetim.invoiceLineDays(db, "marina", "2026-10-09", "2026-12-09"), []);
+    // Defter 1 Aralık'tan açık: tek günlük okuma da (faturanın tarihi aralığın dışında) kabul gününü görür
+    await db.insert(s.stockLedgerPeriods).values({ branchId: "marina", openingCountMonth: "2026-11", startsOn: "2026-12-01", status: "acik", createdBy: "test" });
+    assert.deepEqual(await denetim.invoiceLineDays(db, "marina", "2026-12-10", "2026-12-10"), accepted);
+    // Anahtarlar `from`–`to`'ya süzülür: başka gün yok
+    assert.deepEqual(await denetim.invoiceLineDays(db, "marina", "2026-12-11", "2026-12-12"), []);
+    assert.deepEqual(await denetim.invoiceLineDays(db, "marina", "2026-12-06", "2026-12-06"), []);
+  });
 });

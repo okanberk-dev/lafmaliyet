@@ -215,8 +215,11 @@ export function entryDayIssue(date: string, today: string, what: "giriş" | "tra
 /** Fatura kaleminin gün ve malzeme anahtarı: "2026-12-08|12" (mal girişi formunun aynı gün uyarısı, ST1-4c (6)) */
 export const invoiceLineKey = (date: string, ingredientId: number | string) => `${date}|${ingredientId}`;
 
-/** Satırın altındaki (ve asistanın mal girişi kartındaki) uyarı: o gün o malzemenin fatura kalemi deftere girdi */
-export const SAME_DAY_INVOICE_WARNING = "Bu gün bu malzemenin fatura kalemi deftere girdi: faturalı malı yeniden girmeyin, iki kez sayılır.";
+/** Satırın altındaki uyarının başlığı (sonuç, TASARIM.md §4: ≤ 10 sözcük, sonda nokta yok) ve ne yapılacağı */
+export const SAME_DAY_INVOICE_TITLE = "Bu gün bu malzemenin fatura kalemi deftere girdi";
+export const SAME_DAY_INVOICE_TEXT = "Faturalı malı yeniden girmeyin, iki kez sayılır.";
+/** Asistanın mal girişi kartındaki aynı uyarı (kartta tek cümle dizisi) */
+export const SAME_DAY_INVOICE_WARNING = `${SAME_DAY_INVOICE_TITLE}. ${SAME_DAY_INVOICE_TEXT}`;
 
 /**
  * Mal girişi formunun aynı gün uyarısı gösterilsin mi (ST1-4c (6), §8.4): yalnız mal girişinde (düzeltme ve transfer

@@ -10,7 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { parseNumberTR } from "@/lib/calc/expr";
-import { ADJUST_REASONS, SAME_DAY_INVOICE_WARNING, sameDayInvoiceLine, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, type StockEntryKind } from "@/lib/stok-defteri/mal-girisi";
+import { ADJUST_REASONS, SAME_DAY_INVOICE_TEXT, SAME_DAY_INVOICE_TITLE, sameDayInvoiceLine, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, type StockEntryKind } from "@/lib/stok-defteri/mal-girisi";
 import { addStockEntries, addStockTransfer, voidStockEntry } from "@/server/actions/stok-girisi";
 
 import { groupIngredients, IngredientCombobox } from "../../parasut/ingredient-combobox";
@@ -215,7 +215,7 @@ export function StockEntryForm({
                   <Trash2 size={16} aria-hidden="true" />
                 </Button>
               </div>
-              {sameDayInvoiceLine(invoiceKeys, kind, date, l.ingredientId) ? <Notice tone="warn" size="sm" className="mt-2" title={SAME_DAY_INVOICE_WARNING} /> : null}
+              {sameDayInvoiceLine(invoiceKeys, kind, date, l.ingredientId) ? <Notice tone="warn" risk="veri" size="sm" className="mt-2" title={SAME_DAY_INVOICE_TITLE} text={SAME_DAY_INVOICE_TEXT} /> : null}
               {admin && kind === "giris" ? (
                 <Field label="Tutar, KDV hariç (isteğe bağlı)" htmlFor={`giris-tutar-${l.key}`} hint="Boşsa son alış fiyatıyla tahmini" className="mt-2">
                   <NumberInput id={`giris-tutar-${l.key}`} value={l.amount} onChange={(e) => update(l.key, { amount: e.target.value })} className="text-base sm:text-sm" />
