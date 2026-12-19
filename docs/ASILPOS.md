@@ -234,8 +234,12 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   veri kümesi bayt bayt aynı). Satırın bütün günleri kimlikliyse motor onu eşleşmeyenlerden ayırır (`MonthSales.perakende`,
   `SalesLineCalc.perakende`): Satışlar'ın tablosunda "Mağaza ürünü" rozeti (düğme değil: ürün seçici açılmaz) ve
   `?durum=magaza` süzgeci, eşleşmeyen kartında "N mağaza ürünü (eşleşmeyen sayılmaz)", kartın ve Genel bakış'ın net satış
-  dökümünde ayrı bölüm; toplu öneri uygulanmaz. Aynı satırda kimliksiz gün de varsa (karışık) satır eşleşmeyende kalır:
-  kimliksiz günü eşleştirilebilir. Böylece Satışlar'ın eşleşmeyen sayacı Ayarlar › AsilPOS kartının eşleşmeyen adlarıyla
+  dökümünde ayrı bölüm; toplu öneri uygulanmaz. Aynı satırda kimliksiz gün de varsa (karışık) satırın tamamı, kimlikli
+  günleri de içinde, eşleşmeyende kalır (satır bölünmez; adedi ve cirosu tablonun tek satırıdır): kimliksiz günü
+  eşleştirilebilir. Kimlikli adet eşleşmeyen dökümünde ve tablonun satırında "N adedi mağaza ürünü, eşleştirilmez" diye
+  söylenir (`karisikMagazaAdedi`, `SalesLine.perakendeKimlikli.qty`): Ayarlar › AsilPOS kartı aynı adı yalnız kimliksiz
+  günlerin adediyle gösterir, fark buradan okunur; eşleştirilince yalnız kimliksiz günler bağlanır, kimlikli adet ayrı bir
+  "Mağaza ürünü" satırı olur. Böylece Satışlar'ın eşleşmeyen sayacı Ayarlar › AsilPOS kartının eşleşmeyen adlarıyla
   aynı ayrımı yapar. Yalnız sınıflandırmadır: mağaza ürününün maliyeti eşleşmeyen satır gibi net ciro × ortalama maliyet
   oranıyla kalır, ay toplamı, maliyet ve kâr değişmez; alış fiyatıyla brüt marj yabancı mağazada PN12'nin kartındadır
   (döküm kataloğa bağlı ve bağsız adedi PN12'nin ayrımıyla söyler). Yabancı para birimli şubenin satır tablosunda AsilPOS

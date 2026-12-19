@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { netSalesBreakdown } from "../src/app/panel/dashboard-breakdowns";
-import { salesBreakdowns, salesListHref } from "../src/app/panel/satislar/breakdowns";
+import { karisikMagazaAdedi, salesBreakdowns, salesListHref } from "../src/app/panel/satislar/breakdowns";
 import { collectSuggestions } from "../src/app/panel/satislar/sales-logic";
 import { mergeSalesSources, perakendeKimlikliOf, type AsilposMonthLine } from "../src/lib/asilpos/sales";
 import { createModel } from "../src/lib/calc/engine";
@@ -119,6 +119,24 @@ test("Satışlar dökümü: mağaza ürünleri ayrı bölüm ve ?durum=magaza; e
   assert.equal(pb.grossProfit.find((g) => g.key === "malzeme")!.rows.some((r) => r.key === "perakende"), false);
   assert.equal(pb.unmatched.find((g) => g.key === "durum")!.rows.some((r) => r.key === "perakende"), false);
   assert.equal(pb.unmatched.find((g) => g.key === "tahmin")!.rows.some((r) => r.key === "perakende-estimate"), false);
+});
+
+test("karışık satırın kimlikli adedi eşleşmeyen dökümünde söylenir (eşleştirilmez); öbür satırlarda not yok", () => {
+  const model = createModel(ds);
+  const sales = model.monthSales(M);
+  const k = sales.unmatched.find((l) => l.line.id === karisik)!;
+  assert.equal(karisikMagazaAdedi(k), 1);
+  for (const l of sales.lines) if (l.line.id !== karisik) assert.equal(karisikMagazaAdedi(l), null);
+  const rows = salesBreakdowns(sales, model.settings, M).unmatched.find((g) => g.key === "eslesmeyen")!.rows;
+  const row = rows.find((r) => r.key === `l${karisik}`)!;
+  assert.match(row.sub ?? "", new RegExp(`^${lineOf(karisik).qty} adet · 1 adedi mağaza ürünü, eşleştirilmez · tahmini maliyet `));
+  assert.equal(rows.filter((r) => /mağaza ürünü/.test(r.sub ?? "")).length, 1);
+  // Kimlikli günü olmayan ayda dökümün metni bugünkü gibi
+  const pm = createModel(base);
+  assert.ok(salesBreakdowns(pm.monthSales(M), pm.settings, M).unmatched.find((g) => g.key === "eslesmeyen")!.rows.every((r) => !/mağaza/.test(r.sub ?? "")));
+  // Karışık ama eski ürün bırakılmış satırda not yok (eşleşmeyen değil)
+  const eski = createModel({ ...ds, salesLines: ds.salesLines.map((l) => (l.id === karisik ? { ...l, legacy: true } : l)) }).monthSales(M);
+  assert.equal(karisikMagazaAdedi(eski.legacy.find((l) => l.line.id === karisik)!), null);
 });
 
 test("kataloğa bağlı ve bağsız adet PN12'nin brüt marjıyla aynı ayrım: bağlı parça alış fiyatıyla, kalanı maliyeti bilinmeyen", () => {

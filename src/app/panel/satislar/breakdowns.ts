@@ -43,6 +43,16 @@ function perakendeAdetleri(ls: readonly SalesLineCalc[]): { bagli: number; bagsi
   return { bagli, bagsiz: toplam - bagli };
 }
 
+/**
+ * Karışık satırın mağaza ürünü adedi (PN07): satırda kimliksiz gün de olduğu için satır eşleşmeyende kalır, ama kimlikli
+ * günleri (SalesLine.perakendeKimlikli) panelin ürününe bağlanmaz. Eşleştirilince yalnız kimliksiz günler bağlanır, bu adet
+ * ayrı bir "Mağaza ürünü" satırı olur; döküm ve tablo bunu önceden söyler. Eşleşmeyen olmayan ya da karışık olmayan satırda null
+ */
+export function karisikMagazaAdedi(l: SalesLineCalc): number | null {
+  const k = l.line.perakendeKimlikli;
+  return k?.karisik && kindOf(l) === "unmatched" ? k.qty : null;
+}
+
 /** Satış tablosuna inen bağlantı: durum ve arama süzgeci adreste, tablo istemcide süzer */
 export function salesListHref(month: string, kind: Kind, ara?: string): string {
   return `/panel/satislar?ay=${month}&durum=${DURUM[kind]}${ara ? `&ara=${encodeURIComponent(ara)}` : ""}#satirlar`;
@@ -301,7 +311,7 @@ export function salesBreakdowns(
         .map((l) => ({
           key: `l${l.line.id}`,
           label: l.line.posName,
-          sub: `${num(l.line.qty)} adet · tahmini maliyet ${tl(l.cost)}`,
+          sub: `${num(l.line.qty)} adet${magazaNotu(l)} · tahmini maliyet ${tl(l.cost)}`,
           amount: 1,
           display: tl(l.line.revenue),
           href: salesListHref(month, "unmatched", l.line.posName),
@@ -375,6 +385,12 @@ export function salesBreakdowns(
   ];
 
   return { revenue, grossProfit, qty, unmatched: unmatchedGroups };
+}
+
+/** Eşleşmeyen dökümünde karışık satırın kimlikli adedi: " · 1 adedi mağaza ürünü, eşleştirilmez"; başka satırda boş */
+function magazaNotu(l: SalesLineCalc): string {
+  const m = karisikMagazaAdedi(l);
+  return m === null ? "" : ` · ${num(m)} adedi mağaza ürünü, eşleştirilmez`;
 }
 
 /** "Bütün POS kalemleri"nin mağaza ürünü satırı: ciro ve kataloğa bağlı / bağsız adet (PN07) */

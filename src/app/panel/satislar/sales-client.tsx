@@ -127,6 +127,11 @@ export interface SalesRow {
    */
   perakende?: boolean;
   /**
+   * Karışık satırın mağaza ürünü adedi (PN07; breakdowns.ts karisikMagazaAdedi): satır eşleşmeyendir ama bu adet kasanın
+   * mağaza kataloğundan gelir, eşleştirilince bağlanmaz ve ayrı "Mağaza ürünü" satırı olur. Yalnız karışık eşleşmeyen satırda
+   */
+  magazaAdet?: number;
+  /**
    * AsilPOS satırı sitenin menü kaleminden geliyorsa kalemin kimliği ve boyu (pos_daily_sales; yalnız ürünsüz satırda, siteye
    * bağlı şubede doldurulur): "Panelde ürün aç (siteden)" bununla açılır. ModPOS satırında ve site kalemi olmayanda null
    */
@@ -1028,10 +1033,17 @@ export function SalesTable({
   /** AsilPOS satırının kaynağı (adın altında) */
   const asilposNote = (r: SalesRow) =>
     r.asilposDays !== null ? (
-      <p className="flex items-center gap-1 text-xs text-info" title="AsilPOS'un gün sonlarından, ay toplamı; salt okunur">
-        <Store size={12} className="shrink-0" aria-hidden="true" />
-        AsilPOS · {num(r.asilposDays)} gün{r.isAddon ? " · ek" : ""}
-      </p>
+      <>
+        <p className="flex items-center gap-1 text-xs text-info" title="AsilPOS'un gün sonlarından, ay toplamı; salt okunur">
+          <Store size={12} className="shrink-0" aria-hidden="true" />
+          AsilPOS · {num(r.asilposDays)} gün{r.isAddon ? " · ek" : ""}
+        </p>
+        {r.magazaAdet !== undefined ? (
+          <p className="text-xs text-ink-mute" title="Bu adet kasanın mağaza kataloğundan; ürünle eşleştirilince bağlanmaz, ayrı “Mağaza ürünü” satırı olarak kalır">
+            {num(r.magazaAdet)} adedi mağaza ürünü, eşleştirilmez
+          </p>
+        ) : null}
+      </>
     ) : null;
 
   return (

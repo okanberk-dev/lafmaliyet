@@ -110,6 +110,10 @@ describe("Satışlar'da mağaza ürünü (PN07), veritabanında", { skip: !SERVE
     assert.match(yazi, /1 mağaza ürünü \(eşleşmeyen sayılmaz\)/);
     assert.match(yazi, /Mağaza ürünü/);
     assert.match(yazi, /tahmini · mağaza ürünü/);
+    // Karışık satır: Satışlar 4 adet gösterir, kartın 3 adediyle farkı (kimlikli 1 adet) satırda söylenir
+    assert.equal(ms.unmatched.find((l) => l.line.posName === "Marina Kurabiye")?.line.qty, 4);
+    assert.equal(kart.unmatched.find((u) => u.posName === "Marina Kurabiye")?.qty, 3);
+    assert.match(yazi, /Marina Kurabiye[\s\S]*?1 adedi mağaza ürünü, eşleştirilmez/);
   });
 
   test("Tuzla'nın satış satırları ve ay toplamı kimlikli Marina satırlarından etkilenmez", async () => {

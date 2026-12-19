@@ -38,7 +38,7 @@ import { getDb, schema as s } from "@/server/db";
 import { seciliPara } from "@/server/para";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
-import { salesBreakdowns } from "./breakdowns";
+import { karisikMagazaAdedi, salesBreakdowns } from "./breakdowns";
 import { salesSiteBound } from "./match-info";
 import { MatchInfoBody } from "./match-info-tip";
 import { CountUp, LegacyListNote, MatchCoverage, MonthInfoForm, SalesTable, type ProductOption, type SalesRow } from "./sales-client";
@@ -154,6 +154,8 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     legacy: l.legacy,
     // Mağaza ürünü (PN07): bütün günleri perakende kimlikli; eşleşmeyen sayılmaz, panelin ürününe bağlanmaz. Yalnız doğruyken
     ...(l.perakende ? { perakende: true as const } : {}),
+    // Karışık satırın (eşleşmeyende kalan) kimlikli adedi: eşleştirilince bağlanmaz, ayrı mağaza ürünü satırı olur
+    ...(karisikMagazaAdedi(l) !== null ? { magazaAdet: karisikMagazaAdedi(l)! } : {}),
     siteMenuId: l.line.asilpos && !l.matched && !l.line.isService ? (siteByName.get(l.line.posName)?.siteMenuId ?? null) : null,
     siteSlot: l.line.asilpos && !l.matched && !l.line.isService ? (siteByName.get(l.line.posName)?.slot ?? null) : null,
     unitCost: l.unitCost,
