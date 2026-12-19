@@ -54,7 +54,20 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
   karşılığı olmayanlar (tablo ve takvim hücresi, ikon karosu, küçük resim, menü satırı) kendi köşesinde kalır. 44 px'ten
   alçak, ikonsuz, tek satırlık bilgi kutusu da kendi köşesinde kalır: kart belirteci onu hapa çevirir ve düğmeye ya da
   alana benzetir (ikonlu, tonlu uyarının istisnası §4 "Uyarılar"da). Aynı kaptaki eş kutular aynı köşeyi alır.
-  Çizgiyle ayrılan satırlar köşesizdir (§6).
+  Çizgiyle ayrılan satırlar köşesizdir (§6). Tablo ya da listenin yerine çıkan boş durum kutusu, 44 px'ten alçak kalsa
+  da kart kalır (Ödemeler'in "Henüz gönderim yok"u, Gelir-gider'in online satış kartındaki "henüz çekilmedi" kutusu).
+  - `rounded-3xl` (20 px, kartla pencerenin arası) giriş ekranları dışında kullanılmaz (19 Aralık 2026): kart, bölüm,
+    katlanır bölüm ve kuyu `rounded-card`; pencere ve alt sayfa `rounded-modal` (telefonda alttan açılan sayfa
+    `rounded-t-modal`, genişte `sm:rounded-modal`). Katlanır bölümün özeti ya da açma düğmesi dış kabın köşesini alır
+    (odak halkası ve üzerine gelme zemini kartın köşesinde kalır).
+  - İskelet (`Skeleton`, varsayılanı `rounded-xl`) köşesini çağrıda, yerini tuttuğu gerçek öğeden alır: kart ve liste
+    kutusu `rounded-card`; alan, düğme, sekme, çip şeridi ve kart başlığının ikon dairesi `rounded-full`. İkon karosu,
+    menü ve liste satırı ve başlık yazısının yeri varsayılanda kalır. Varsayılan değiştirilmez: köşesiz çağrıların hepsini birden çevirirdi.
+  - Giriş ekranları kendi dilindedir (giriş, iki adımlı doğrulama kurulumu, davet, bağlan, konsolun girişi ve parola
+    kurtarması; sahibin 29 Kasım 2026 isteği, `giris/auth-ui.tsx`): kart (`authCard`) 20 px, içindeki 56 px'lik
+    çerçeveli alanlar ve bilgi kutuları 8 px; kitin köşe kuralı bu ekranlara uygulanmaz. Ekranın yükleme iskeleti
+    (`Suspense`) kartın köşesini alır. Giriş ekranındaki kurtarma kodu kuyusu (`iki-adim/setup.tsx`) bu dilde kalır;
+    Hesabım'daki eşi panelde olduğu için kart. Konsolun sekmeleri menü satırıdır, kendi köşesinde kalır.
 - **İç içe panel:** `globals.css` `bg-panel/bg-surface/bg-card/bg-sidebar` ve `dialog`'un çocuklarında `--color-panel`'i
   `--color-panel-nested`'e çevirir. Sayfadaki `bg-panel` kart beyaz, kartın içindeki `bg-panel` kuyu gri olur; sayfa
   kodu tonu kendisi seçmez. İskelet (`Skeleton`) ve `hover:bg-panel` de bağlamı izler.

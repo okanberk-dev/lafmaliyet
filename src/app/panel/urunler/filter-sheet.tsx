@@ -177,7 +177,7 @@ export function FilterSheet({
           initial={reduce ? false : { y: "100%" }}
           animate={{ y: 0 }}
           transition={reduce ? { duration: 0 } : SPRING_PANEL}
-          className="flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-t-3xl bg-surface shadow-[0_-12px_40px_rgba(0,0,0,0.14)]"
+          className="flex max-h-[calc(100dvh-2.5rem)] flex-col rounded-t-modal bg-surface shadow-[0_-12px_40px_rgba(0,0,0,0.14)]"
         >
           {/* Tutamak ve başlık: buradan aşağı çekince kapanır */}
           <div className="shrink-0 cursor-grab touch-none px-5 pt-2.5 active:cursor-grabbing" onPointerDown={(e) => drag.start(e)}>

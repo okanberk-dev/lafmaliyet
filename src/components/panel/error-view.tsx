@@ -35,7 +35,7 @@ export function ErrorView({ error, retry, auto = false }: { error: unknown; retr
   }, [auto, retry]);
 
   return (
-    <div role="alert" className="mx-auto mt-10 max-w-lg rounded-3xl bg-panel p-6 text-center sm:mt-16 sm:p-8">
+    <div role="alert" className="mx-auto mt-10 max-w-lg rounded-card bg-panel p-6 text-center sm:mt-16 sm:p-8">
       <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-bad-soft text-bad">
         <AlertTriangle size={22} aria-hidden="true" />
       </span>

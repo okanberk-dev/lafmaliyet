@@ -144,8 +144,9 @@
   --shadow-float: 0 24px 60px rgb(13 16 18 / 0.18);
   --shadow-glow: 0 6px 16px -8px rgb(13 16 18 / 0.45);
 
-  /* Köşe: kontroller tam hap (rounded-full), kart 18px, pencere 22px, onay kutusu 4px. Tailwind'in 3xl'i (eski kart,
-     24px) kitin kart aralığına (16–20px) çekildi: sayfalardaki elle yazılmış kartlar da uyar */
+  /* Köşe: kontroller tam hap (rounded-full), kart 18px, pencere 22px, onay kutusu 4px. Tailwind'in 3xl'i (24px) 20px'e
+     çekildi; panelde kullanılmaz, yalnız giriş ekranlarının kartı ve AkmanOS bileşenleri onu kullanır (docs/TASARIM.md §1
+     "Köşe rolü") */
   --radius-card: 18px;
   --radius-modal: 22px;
   --radius-3xl: 1.25rem;

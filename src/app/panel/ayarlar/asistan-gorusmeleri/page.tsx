@@ -47,7 +47,7 @@ export default function AsistanGorusmeleriPage({ searchParams }: PageProps<"/pan
         description={`Sesli ve yazılı asistanla yapılan görüşmeler; ${SAKLAMA_GUN} gün saklanır.`}
         more="Kişi, kanal, süre, çağrılan araçlar ve ses hizmetinin kredisi. Dökümde yalnız yazılan ya da söylenen metin ve araçlar durur; ses kaydı saklanmaz."
       />
-      <Suspense fallback={<Skeleton className="h-[420px] rounded-3xl" />}>
+      <Suspense fallback={<Skeleton className="h-[420px] rounded-card" />}>
         <EkranKapisi path="/panel/ayarlar/asistan-gorusmeleri">
           <Icerik searchParams={searchParams} />
         </EkranKapisi>

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.105.12 (20 Aralık 2026)
+
+- Panelde kart, bölüm ve pencerelerin köşeleri tek ölçüye getirildi; giriş ekranlarının yüklenirken görünen yer tutucusu kartla aynı köşeyi aldı.
+
 ## 0.105.11 (19 Aralık 2026)
 
 - Kasa gün görünümündeki AsilPOS gün sonu ayrıntısında ve gün sonu e-postasında aynı gün iptal edilen açık hesap tahsilatları, AsilPOS bunu bildirdiğinde, ödeme iptallerinden ayrı yazılır: "Tahsilat iptalleri" satırı (sayı ve toplam), tek tek tutar ve neden; Ayrıntı özetinde "N tahsilat iptali". Ödeme iptallerinin sayısı ve toplamı yalnız ödemeleri sayar. Bunu bildirmeyen kasada görünüm aynı; rakamlar ve hesaplar değişmez.
