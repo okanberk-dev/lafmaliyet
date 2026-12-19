@@ -146,8 +146,8 @@ export function Sheet({
           }}
           className={cn(
             "flex w-full flex-col bg-surface shadow-[0_12px_40px_rgba(0,0,0,0.14)] outline-none",
-            "max-h-[min(92dvh,calc(var(--vvh,100dvh)-0.5rem))] rounded-t-3xl pb-[env(safe-area-inset-bottom)]",
-            "sm:max-h-[min(88vh,calc(100dvh-2rem))] sm:w-[calc(100%-2rem)] sm:rounded-3xl sm:pb-0",
+            "max-h-[min(92dvh,calc(var(--vvh,100dvh)-0.5rem))] rounded-t-modal pb-[env(safe-area-inset-bottom)]",
+            "sm:max-h-[min(88vh,calc(100dvh-2rem))] sm:w-[calc(100%-2rem)] sm:rounded-modal sm:pb-0",
             width,
           )}
         >

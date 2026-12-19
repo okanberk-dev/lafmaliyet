@@ -111,7 +111,7 @@ function SettingsLayout({ nav, children }: { nav: ReactNode; children: ReactNode
 
 /** Kendi okumasını bekleyen kart(lar)ın yükleme sınırı: yerinde kart yüksekliğinde iskelet */
 function CardSlot({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Skeleton className="h-40 rounded-3xl max-sm:h-20" aria-hidden="true" />}>{children}</Suspense>;
+  return <Suspense fallback={<Skeleton className="h-40 rounded-card max-sm:h-20" aria-hidden="true" />}>{children}</Suspense>;
 }
 
 function SettingsSkeleton() {
@@ -121,10 +121,10 @@ function SettingsSkeleton() {
         <>
           <div className="mb-4 flex gap-1 overflow-hidden max-sm:hidden xl:hidden">
             {Array.from({ length: 5 }, (_, i) => (
-              <Skeleton key={i} className="h-10 w-28 shrink-0" />
+              <Skeleton key={i} className="h-10 w-28 shrink-0 rounded-full" />
             ))}
           </div>
-          <div className="hidden space-y-2 rounded-3xl bg-panel p-3 xl:block" aria-hidden="true">
+          <div className="hidden space-y-2 rounded-card bg-panel p-3 xl:block" aria-hidden="true">
             {SETTINGS_SECTIONS.map((sec) => (
               <div key={sec.id} className="h-11 animate-pulse rounded-lg bg-surface/70" />
             ))}
@@ -134,9 +134,9 @@ function SettingsSkeleton() {
     >
       {/* Telefonda bölümler kapalı akordeon satırları olarak gelir: iskelet de o yükseklikte */}
       <div className="space-y-4 lg:space-y-6" aria-busy="true" aria-label="Yükleniyor">
-        <Skeleton className="h-28 rounded-3xl max-sm:h-20" />
+        <Skeleton className="h-28 rounded-card max-sm:h-20" />
         {["h-64", "h-72", "h-56", "h-72"].map((h, i) => (
-          <Skeleton key={i} className={`${h} rounded-3xl max-sm:h-20`} />
+          <Skeleton key={i} className={`${h} rounded-card max-sm:h-20`} />
         ))}
       </div>
     </SettingsLayout>
