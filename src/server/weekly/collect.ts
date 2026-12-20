@@ -21,7 +21,7 @@ import { addDays, shiftMonth, todayTR } from "@/lib/reminders";
 import { productLabel } from "@/lib/waste";
 import { parseWeeklyHistory, selectItems, weekInfo, WEEKLY_HISTORY_KEY, type WeekInfo, type WeeklyItem, type WeeklySource, type WeeklySummary } from "@/lib/weekly/core";
 import { cashItem, checklistDayOf, checklistItem, commissionItems, karaokeItem, kasaItemPara, posPriceItem, salesLinePara, stockItem, wasteCost, wasteItem, zamItem, type KomisyonCand } from "@/lib/weekly/items";
-import { haftalikGecmisAnahtari, haftalikKaynakAcik, type OzetSubesi } from "@/lib/ozet-para";
+import { haftalikGecmisAnahtari, haftalikHaberAnahtari, haftalikKaynakAcik, yabanciOzetGruplari, type OzetSubesi } from "@/lib/ozet-para";
 import type { ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { withBranchScope } from "@/server/branch-scope";
@@ -40,6 +40,7 @@ import { capped } from "@/server/jobs/capped";
 import { loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { loadUpcoming } from "@/server/notify/digest";
+import { activeDigestRecipients, sendableRecipients } from "@/server/notify/recipients";
 
 /*
  * Haftalık özetin kaynakları (docs/HAFTALIK-OZET.md). Her kaynak başka bir ekranın dışa açık yükleyicisini okur ve
@@ -453,10 +454,18 @@ export async function buildWeekly(now: Date, o: { budgetMs: number }): Promise<{
 
 /**
  * Yabancı para birimli kasanın haftalık özeti (PN09): kaynakları collectForeignWeekly, seçimi işletme geneli özetle aynı;
- * geçmişi ayrı tutulur ("haftalik.gecmis:<şube>": maddelerin anahtarları işletme geneli özetinkiyle aynı olabilir)
+ * geçmişi ayrı tutulur ("haftalik.gecmis:<şube>": maddelerin anahtarları işletme geneli özetinkiyle aynı olabilir).
+ * "Sabah e-postası bugün bildirdi" denetimi şubenin olgusunu taşıyan e-postanın anahtarıyla (haftalikHaberAnahtari,
+ * PN09-eksik): şubenin kendi sabah özeti varsa şube ekli anahtar ("kontrol:<gün>:<şube>"), yoksa firmaya giden e-postanınki
  */
 export async function buildForeignWeekly(now: Date, sube: OzetSubesi & Pick<BranchRow, "openedOn">, o: { budgetMs: number }): Promise<{ summary: WeeklySummary; allFailed: boolean }> {
-  return selectWeekly(now, await collectForeignWeekly(now, sube, o), haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id));
+  const [c, recipients] = await Promise.all([collectForeignWeekly(now, sube, o), activeDigestRecipients()]);
+  // Kendi özeti: şubeye bağlı ve gidebilen (personel, müdür ya da pasif hesabın olmayan) adres; sabah e-postası öbürlerini
+  // gönderimde düşürür (sendableRecipients), adresleri düşen şubenin e-postası gitmez, şube ekli anahtar yazılmaz
+  const grup = yabanciOzetGruplari(recipients, [sube])[0];
+  const kendiOzetiVar = !!grup && (await sendableRecipients(getDb(), grup.emails)).to.length > 0;
+  const items = c.items.map((i) => (i.newsKeys ? { ...i, newsKeys: i.newsKeys.map((k) => haftalikHaberAnahtari(k, sube.id, kendiOzetiVar)) } : i));
+  return selectWeekly(now, { ...c, items }, haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id));
 }
 
 async function selectWeekly(now: Date, c: WeeklyCollected, historyKey: string): Promise<{ summary: WeeklySummary; allFailed: boolean }> {

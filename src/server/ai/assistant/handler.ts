@@ -65,9 +65,10 @@ export interface AssistantDeps {
   setup(page?: AssistantPage): Promise<AssistantSetup>;
   /**
    * Sohbete eklenen fiş fotoğrafının veri bloğu (src/server/assistant-ops/receipt.ts chatReceiptBlock): fotoğraf bu
-   * kullanıcının, fiş türünde ve bağlanmamışsa okunan değerler; değilse kullanıcıya gösterilecek metin (soru sayılmaz)
+   * kullanıcının, fiş türünde ve bağlanmamışsa okunan değerler; değilse kullanıcıya gösterilecek metin (soru sayılmaz).
+   * `page`: açık ekran; okumanın parası ekranın şubesinin (service.ts, araçların kapsamıyla aynı kural)
    */
-  receipt?(userId: number, photoId: number): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
+  receipt?(userId: number, photoId: number, page?: AssistantPage): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
   timing?: Partial<AssistantTiming>;
   onToolError?: (tool: string, e: unknown) => void;
 }
@@ -154,7 +155,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
   // sonuna veri bloğu olarak eklenir (geçmişe gitmez: tarayıcı fotoğrafı sohbette tuttukça her istekte yeniden gelir)
   let attachment = "";
   if (parsed.data.photo) {
-    const r = deps.receipt ? await deps.receipt(me.id, parsed.data.photo.id) : { ok: false as const, error: "Fiş fotoğrafı bu kurulumda eklenemiyor." };
+    const r = deps.receipt ? await deps.receipt(me.id, parsed.data.photo.id, parsed.data.page) : { ok: false as const, error: "Fiş fotoğrafı bu kurulumda eklenemiyor." };
     if (!r.ok) return json(400, { error: r.error, code: "photo" });
     attachment = r.text;
   }

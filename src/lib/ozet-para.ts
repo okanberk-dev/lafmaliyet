@@ -52,6 +52,43 @@ export function yabanciOzetGruplari<T extends { id: string }>(rows: readonly { e
     .filter((g) => g.emails.length > 0);
 }
 
+/**
+ * Yabancı şubenin sabah özetinin günlük anahtarı (PN09-eksik): ek kutunun anahtarı ("kontrol:<gün>", "belge:<id>:<bitiş>:30")
+ * şube ekiyle ("kontrol:2026-12-18:nairobi"). Firmaya giden e-posta aynı kalemi ekli olmayan anahtarla bildirir: iki e-posta
+ * birbirinin günlüğünü beklemez. Yabancı e-posta düşerse firmaya giden e-posta kalemi ertesi gün yinelemez, firmaya giden
+ * düşerse yabancı şubeye yeniden gitmez. Türk lirası e-postalarının anahtarı ve tekil anahtarı değişmez
+ */
+export const yabanciGunlukAnahtari = (anahtar: string, subeId: string) => `${anahtar}:${subeId}`;
+
+/**
+ * Yabancı şubenin haftalık özetinde maddenin "sabah e-postası bunu bugün bildirdi" anahtarı (`newsKeys`; PN09-eksik). Şubenin
+ * kendi sabah özeti varsa (şubeye açıkça bağlı, gidebilen etkin adres: yabanciOzetGruplari, sendableRecipients) olguyu o
+ * e-posta bildirir, anahtarı şube eklidir; yoksa olgu firmaya giden e-postada geçer, anahtar eksizdir. Kendi özeti olan
+ * şubede firmaya giden e-postanın anahtarı sayılmaz: şubenin e-postası düştüyse madde haftalıkta kalır
+ */
+export const haftalikHaberAnahtari = (anahtar: string, subeId: string, kendiOzetiVar: boolean) => (kendiOzetiVar ? yabanciGunlukAnahtari(anahtar, subeId) : anahtar);
+
+/**
+ * Hiçbir sabah özetine girmeyen ödeme kalemleri (PN09-eksik): şubesi yabancı para birimli kasa olan ve o şubede Ödemeler
+ * ekranı kapalı olan kalem. Türk lirası e-postasına giremez (tutarı şubenin parası; P6), şubenin kendi özetinde Ödemeler
+ * bölümü yok. Bugün böyle kalem açılamaz; eski bir kayıt kalmışsa Günlük işler ve önizleme söyler (epostasizNotu). Ödemeler
+ * o şubede açılırsa kalem şubenin özetine girer, burada sayılmaz. Şube başına sayı, kasaların sırasıyla
+ */
+export function epostasizKalemler<T>(kalemler: readonly T[], yabanciKasalar: readonly OzetSubesi[], subesi: (kalem: T) => string | null): { sube: OzetSubesi; sayi: number }[] {
+  return yabanciKasalar
+    .filter((sube) => !ozetBolumuAcik(SABAH_OZETI_EKRANLARI.odemeler, sube))
+    .map((sube) => ({ sube, sayi: kalemler.filter((k) => subesi(k) === sube.id).length }))
+    .filter((x) => x.sayi > 0);
+}
+
+/** Hiçbir sabah özetine girmeyen ödeme kalemlerinin notu (Günlük işler ve önizleme); kalem yoksa null */
+export function epostasizNotu(liste: readonly { sube: Pick<BranchRow, "name" | "currency">; sayi: number }[]): string | null {
+  if (!liste.length) return null;
+  const sayi = liste.reduce((a, x) => a + x.sayi, 0);
+  const subeler = liste.map((x) => `${x.sube.name} (${x.sube.currency ?? "bilinmeyen para birimi"})`).join(", ");
+  return `${sayi} ödeme kalemi hiçbir e-postaya girmiyor: şubesi başka para birimiyle çalışıyor (${subeler}), Ödemeler orada kapalı, Türk lirası özetine de katılmaz`;
+}
+
 /** Yabancı şubenin sabah özetinde kartın üstündeki kapsam notu (Türk lirası şubesinin `branchDigestNote`'u yerine) */
 export function yabanciOzetNotu(sube: Pick<BranchRow, "name" | "currency">): string {
   return `Yalnız ${sube.name}, şubenin parasıyla (${sube.currency ?? "bilinmeyen para birimi"}). Türk lirası kayıtlar (ödemeler, faturalar, zam, komisyon) Türk lirası şubelerinin e-postasında.`;

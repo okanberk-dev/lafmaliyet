@@ -6,8 +6,9 @@
 //     (kart, plana giden değerler ve asistana dönen özetin para etkisi) değişiklikten ÖNCEKİ kodla alınmış özetlerle
 //     (sha256) bayt bayt aynı. Özetler bu dosyaya PN10'dan önceki ağaçta koşularak yazıldı; yeniden üretilmez.
 // (b) Nairobi'de kasadan çıkan ve harcama kartı şubenin para birimiyle açılır (₺, "TL" yok; para etkisi "KES"), küsurat
-//     reddedilir, onay kaydı Nairobi'ye yazar ve işlem geçmişi şilinle. İşletme geneli (Türk lirası), başka para birimli
-//     şube (Nairobi'den Tuzla, "Tümü"den Nairobi) ve fiş fotoğrafı (sohbetteki fiş okuması ana para biriminde) reddedilir.
+//     reddedilir, onay kaydı Nairobi'ye yazar ve işlem geçmişi şilinle. İşletme geneli (Türk lirası) ve başka para birimli
+//     şube (Nairobi'den Tuzla, "Tümü"den Nairobi) reddedilir. Fiş fotoğrafı açık: okuması kaydın şubesinin parasıyla
+//     (tests/asistan-fis-sube-parasi-db.test.ts); burada yalnız fiş kimliği denetimden geçer (fotoğrafı olmayan kimlik).
 // (c) Hatırlatıcı kartları kapalı kalır; "Tümü"den ya da Tuzla'dan adıyla seçilen Nairobi hatırlatıcısının ödendi kartı da
 //     kapalı (eskiden Türk lirası işaretiyle açılıyordu).
 // (d) Nairobi'nin dışa aktarım dosyası şilinle: yalnız hazır ekranların sekmeleri (Özet, Gelir-Gider, Satış, Sabit
@@ -232,7 +233,7 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
     assert.equal(kararli(adiyla.kart), kararli(harcama.kart));
   });
 
-  test("(b) Nairobi: küsurat, işletme geneli, başka para birimli şube ve fiş fotoğrafı reddedilir (tutar yazılmaz)", async () => {
+  test("(b) Nairobi: küsurat, işletme geneli ve başka para birimli şube reddedilir (tutar yazılmaz); fiş kapısı yok", async () => {
     const { KESIRSIZ_TUTAR } = await import("../src/lib/para");
     const { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI } = await import("../src/lib/yabanci-rapor");
     const red = async (scope: string, op: string, input: Record<string, unknown>, metin: string) => {
@@ -252,13 +253,15 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
       await red(k, "kasadan_cikan_ekle", { ...cikan, tutar: 250, sube: "Nairobi" }, BASKA_PARA_KAYDI);
       await red(k, "harcama_ekle", { kategori: "Temizlik", tutar: 480, tarih: o.seed.d1, sube: "Nairobi" }, BASKA_PARA_KAYDI);
     }
-    // Sohbetteki fiş okuması ana para biriminde (denetim metinleri ₺): yabancı şubenin kartına fiş eklenmez
+    // Fiş fotoğrafı yabancı şubede de eklenir (okuması şubenin parasıyla): eskiden para birimi kapısında düşen kart artık
+    // fotoğrafın kendisinin denetimine ulaşır (kimlik 1'in fotoğrafı yok), tutar yazılmaz
+    const { RECEIPT_GONE } = await import("../src/server/assistant-ops/receipt");
     for (const [op, input] of [
       ["kasadan_cikan_ekle", { ...cikan, tutar: 250, fisFotografi: 1 }],
       ["harcama_ekle", { kategori: "Temizlik", tutar: 480, tarih: o.seed.d1, fisFotografi: 1 }],
     ] as const) {
       const r = await kart("nairobi", op, input);
-      assert.ok("hata" in r && /^Fiş fotoğrafı bu şubenin para biriminde henüz okunmuyor/.test(r.hata), `${op}: ${JSON.stringify(r)}`);
+      assert.ok("hata" in r && r.hata === RECEIPT_GONE, `${op}: ${JSON.stringify(r)}`);
       assert.doesNotMatch(JSON.stringify(r), /\d/);
     }
   });

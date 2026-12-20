@@ -4,36 +4,11 @@
 > silinir (tarihçe git geçmişinde ve `SURUM-NOTLARI.md`'de). Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de,
 > iş listesi [YAPILACAKLAR.md](../../YAPILACAKLAR.md)'de.
 
-## G2: bekleyen kurulum kodlarının tek seferlik iptali ve iki ortam notu
-
-`scripts/g2-kurulum-kodu-iptal.ts` bu bölümü anar. 0.42.1'den ÖNCE kasası açılışla kurulmuş, sonra yerine geçirme kodu
-gönderilip aynı kasa açılışla yeniden bağlanmış şubede o kod hâlâ geçerli olabilir (`kayit.at` aynı kasada güncellenmiyor).
-Tek seferlik çözüm: kaydı `yol: "acilis"` ve `durum: "kurulu"` olan şubelerin bekleyen (`used_at`, `revoked_at` boş) kurulum
-kodlarını iptal etmek. Betik hazır, SAHİBİN ONAYIYLA çalışır: `DATABASE_URL=… npx tsx scripts/g2-kurulum-kodu-iptal.ts` (kuru;
-`lm_a1_canli`'da 0 kod) → `--uygula`. Kodlar 14 günde kendiliğinden de düşer.
-
-Doğrulanmadı (ortam): `ASILPOS_SITE_SECRET` ile `KARAOKE_SYNC_SECRET` aynı girilirse kasaya giden site anahtarı Paraşüt aracı
-ucundan belirteç alabilir (Vercel'de ikisinin farklı olduğu sahipte denetlenir; ajan yalnız adları görür); `YONETIM_URL`
-tanımsızsa konsol panel adresinden de açılır.
-
 ## Kod paketlerinin kalanı
 
 ### P4 artığı: kırılgan testler
 
 Kaynak metnine bakan testler (`assert.match(src, /…/)`) yeni işlerde davranış testleriyle değiştirilir.
-
-### P6. Excel'den kalan sabit listeler ekrandan düzenlenebilsin (orta)
-
-KALANLAR §0'da üç dilim: DP5 fatura kategorileri (**yapıldı**, 0.102.0: `invoice_categories`, Ayarlar › Fatura
-kategorileri; docs/PARASUT.md › 4a), DP6 hammadde kategorileri ve sayım grupları (**yapıldı**, 0.104.0: `ingredient_categories`
-ve `count_groups`, Ayarlar'da iki kart; docs/AYARLAR.md § 10), DP7 sabit giderin grubu ve stopajı (**yazıldı**, 0.105.0,
-PR #533: göç 0143 `fixed_expenses.panel_group` ve `rent_stopaj_item`; docs/PROMPT-VE-PLAN.md madde 3).
-
-Sabit giderin "Para nereye gitti?" grubu ve kira stopajı kalemi işareti (stopaj çift sayım uyarısı) Giderler'in sabit gider
-penceresinde seçilir; boş kalem bugünkü gibi adından bulunur, pencere addan önerir. Kalemin stopaj profili 27 Kasım'dan beri
-pencerede seçiliyordu (KALANLAR "DP7 kararları").
-Kafe dışı faturaların ortağın adını taşıyan kategorisi artık rolüyle ("ortak hesabı") tanınır; ad yalnız veritabanında ve göç
-0141'in tohumunda (P2 denetimi, 26 Kasım; DP5).
 
 ### P8. Fotoğraf okuma doğruluğu (orta)
 
@@ -53,6 +28,9 @@ olduğu iş başlamadan koddan bakılır.
 
 ## Bilinen açıklar ve doğrulanmamışlar (izleme)
 
+- **Ortam anahtarları (G2'den, doğrulanmadı):** `ASILPOS_SITE_SECRET` ile `KARAOKE_SYNC_SECRET` aynı girilirse kasaya
+  giden site anahtarı Paraşüt aracı ucundan belirteç alabilir (Vercel'de ikisinin farklı olduğu sahipte denetlenir; ajan
+  yalnız adları görür); `YONETIM_URL` tanımsızsa konsol panel adresinden de açılır.
 - **Hesap kuralı sürümü 3** (personel maliyeti yasal bordrodan, Aralık 2026'dan): 5 Aralık 2026'da doğrulanan üç noktanın
   ikisi kapandı (bordro ayarının kapalı sürüm 3 ayını kaydırması 0.56.0, eski metinler 0.55.2; docs/AYARLAR.md §3, §7, §8).
   Bilinen, hata değil: süren ayda "Tümü" ile şube personel hücrelerinin toplamı hücre başına en çok 1 kuruş, personel
