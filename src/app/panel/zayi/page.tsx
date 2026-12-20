@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
-import { SectionTabs } from "@/components/panel/section-tabs";
+import { SectionTabs, SectionTabsSkeleton } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -43,11 +43,24 @@ import { WasteBoard, type AsilposDayView } from "./waste-board";
 export const metadata: Metadata = { title: "Zayi & ikram" };
 
 /**
- * Başlık ve Stok sekmeleri (Sayım, Zayi & ikram, yöneticide Tutarlılık; nav.ts SECTION_TABS). Rol bilinmeden (yükleniyor)
- * iki rolün de gördüğü sekmeler çizilir; yöneticinin Tutarlılık'ı içerik gelince eklenir, sekme satırı yer değiştirmez.
+ * Başlık ve Stok sekmeleri (Sayım, Zayi & ikram, yöneticide Tutarlılık; nav.ts SECTION_TABS). Yüklenirken (`yukleniyor`)
+ * rol, şubenin tipi ve para birimi bilinmez: sekme yerine aynı boyda iskelet (SectionTabsSkeleton; tipsiz çizilen sekmeler
+ * Kenya şubesinde bir an kapalı ekranları gösteriyordu), sekme satırı yer değiştirmez.
  * Rol kişinin gerçek rolü (çekirdeğin düzeyi değil): müdür zayiyi "admin" düzeyinde yazar ama Tutarlılık ona kapalı.
  */
-function WasteHeader({ role, branch = null, tip, para }: { role: Role; branch?: string | null; tip?: SubeTipi | null; para?: string | null }) {
+function WasteHeader({
+  role,
+  branch = null,
+  tip,
+  para,
+  yukleniyor = false,
+}: {
+  role: Role;
+  branch?: string | null;
+  tip?: SubeTipi | null;
+  para?: string | null;
+  yukleniyor?: boolean;
+}) {
   return (
     <PageHeader
       // Birden çok kasa açıkken formun şubesi başlıkta ("Tuzla · Zayi & ikram"); "Tümü"de form şubeyi sorar
@@ -59,7 +72,7 @@ function WasteHeader({ role, branch = null, tip, para }: { role: Role; branch?: 
       description="Atılan, bozulan (zayi) ve ödenmeden verilen (ikram) ürünleri girin."
       // Perakende şube seçiliyken (KP-10) Sayım ve Tutarlılık sekmesi yok: Zayi tek kalınca sekme çizilmez. Yabancı para
       // birimli kafede (P10b) de öyle: Sayım ve Tutarlılık Türk lirasıyla (para birimine bağlı ekran)
-      tabs={<SectionTabs section="stok" current="/panel/zayi" role={role} tip={tip} para={para} />}
+      tabs={yukleniyor ? <SectionTabsSkeleton /> : <SectionTabs section="stok" current="/panel/zayi" role={role} tip={tip} para={para} />}
     />
   );
 }
@@ -69,7 +82,7 @@ export default function WastePage({ searchParams }: PageProps<"/panel/zayi">) {
     <Suspense
       fallback={
         <>
-          <WasteHeader role="staff" />
+          <WasteHeader role="staff" yukleniyor />
           <PageSkeleton rows={8} />
         </>
       }
