@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 export default function TwoFactorSetupPage({ searchParams }: PageProps<"/giris/iki-adim">) {
   return (
     <AuthShell>
-      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[420px] w-full animate-pulse rounded-2xl bg-white/15" />}>
+      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[420px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         <SetupContent searchParams={searchParams} />
       </Suspense>
     </AuthShell>

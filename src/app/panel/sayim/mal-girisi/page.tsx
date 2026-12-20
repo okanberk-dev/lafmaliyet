@@ -13,7 +13,7 @@ import { tillBranches } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { dateTR, num, tl } from "@/lib/format";
 import { adminActor } from "@/lib/roles";
-import { entryUnits, STOCK_ENTRY_LABEL, STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
+import { entryUnits, STOCK_ENTRY_BACK_DAYS, STOCK_ENTRY_LABEL, STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
@@ -22,7 +22,7 @@ import { addDays } from "@/lib/reminders";
 import { loadLinkableInvoices, loadRecentEntries } from "@/server/data/stok-girisleri";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { ingredientCategoryName } from "@/server/ingredient-lists";
-import { entryInvoiceWarning } from "@/server/stok-girisi";
+import { entryInvoiceWarning, invoiceLineDays } from "@/server/stok-girisi";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
 
@@ -89,7 +89,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   }
   const db = getDb();
   const today = businessDate();
-  const [rows, recent, invoiced, linkable] = await Promise.all([
+  const [rows, recent, invoiced, linkable, invoiceLines] = await Promise.all([
     db
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, category: ingredientCategoryName, active: s.ingredients.active })
       .from(s.ingredients),
@@ -98,6 +98,9 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
     entryInvoiceWarning(db, branch.id),
     // Yönetici: mal girişinin bağlanabileceği elle girilmiş kalemsiz faturalar (§8.4)
     admin ? loadLinkableInvoices(branch.id, addDays(today, -62)) : Promise.resolve([]),
+    // Formun yazılabildiği günlerde (personel yalnız bugün) deftere girmiş fatura kalemleri, gün + malzeme: aynı gün aynı
+    // malzemenin girişine satırda uyarı (ST1-4c (6), engel değil)
+    invoiceLineDays(db, branch.id, admin ? addDays(today, -STOCK_ENTRY_BACK_DAYS) : today, today),
   ]);
   const presetInvoice = rawInvoice && /^\d+$/.test(rawInvoice) && linkable.some((i) => i.id === Number(rawInvoice)) ? Number(rawInvoice) : null;
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
@@ -133,6 +136,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
               invoices={linkable.map((i) => ({ id: i.id, label: `${dateTR(i.date)} · ${i.supplier}${i.invoiceNo ? ` · ${i.invoiceNo}` : ""}${i.linked ? ` · ${i.linked} kalem girildi` : ""}` }))}
               presetInvoice={presetInvoice}
               transferTargets={transferTargets}
+              invoiceLines={invoiceLines}
             />
           </CardContent>
         </Card>

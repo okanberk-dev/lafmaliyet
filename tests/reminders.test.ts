@@ -51,6 +51,7 @@ const base: ReminderRow = {
   remindDaysBefore: 3,
   note: null,
   active: true,
+  muhtasarRolu: null,
 };
 
 test("Türkiye saatine göre bugün", () => {
@@ -349,7 +350,7 @@ test("KDV, muhtasar ve geçici vergi tutarı Ödendi ve ertelemede seriden silin
 });
 
 test("silinen tutarın türü (bildirim): KDV, muhtasar, geçici vergi; sabit tutarlı stopaj ve tek seferlik değil", () => {
-  const r = (title: string, repeat: ReminderRow["repeat"] = "monthly", amount: number | null = 8_000) => ({ title, kind: "vergi" as const, amount, repeat });
+  const r = (title: string, repeat: ReminderRow["repeat"] = "monthly", amount: number | null = 8_000) => ({ title, kind: "vergi" as const, amount, repeat, muhtasarRolu: null });
   assert.equal(travelingAmountKind(r("KDV beyannamesi ve ödemesi")), "kdv");
   assert.equal(travelingAmountKind(r("KDV2 tevkifat")), "kdv");
   assert.equal(travelingAmountKind(r("Muhtasar ve prim hizmet beyannamesi")), "muhtasar");
@@ -419,7 +420,7 @@ test("Sabit giderlerden ekle listesi: seçilen ayın tutarı ve dönemi; tutars�
 });
 
 test("Vergi hatırlatıcıları başlıktan: muhtasar, geçici vergi ve yerel vergi (şubenin nakit akışının dışı)", () => {
-  const r = (title: string, kind: ReminderRow["kind"] = "vergi") => ({ title, kind });
+  const r = (title: string, kind: ReminderRow["kind"] = "vergi") => ({ title, kind, muhtasarRolu: null });
   assert.equal(isMuhtasarReminder(r("Muhtasar ve prim hizmet beyannamesi")), true);
   assert.equal(isMuhtasarReminder(r("Kira stopajı", "kira")), true);
   assert.equal(isMuhtasarReminder(r("SGK prim ödemesi")), false);
@@ -447,7 +448,7 @@ test("Vergi hatırlatıcıları başlıktan: muhtasar, geçici vergi ve yerel ve
 });
 
 test("Vergi: tutarı tek döneme ait hatırlatıcı (taxAmountTravels): KDV, KDV-2, muhtasar, geçici vergi; sabit tutarlı stopaj değil", () => {
-  const r = (title: string, repeat: ReminderRow["repeat"] = "monthly", amount: number | null = 8_000, kind: ReminderRow["kind"] = "vergi") => ({ title, kind, amount, repeat });
+  const r = (title: string, repeat: ReminderRow["repeat"] = "monthly", amount: number | null = 8_000, kind: ReminderRow["kind"] = "vergi") => ({ title, kind, amount, repeat, muhtasarRolu: null });
   assert.equal(taxAmountTravels(r("Muhtasar ve prim hizmet beyannamesi")), true);
   assert.equal(taxAmountTravels(r("Geçici vergi beyanı ve ödemesi", "quarterly")), true);
   assert.equal(taxAmountTravels(r("KDV beyannamesi ve ödemesi")), true);
@@ -497,7 +498,7 @@ test("Vergi şablonları: kurumlar vergisi, ÇTV ve ilan-reklam yıllık, ayın 
   // Yeni şablonlar hatırlatıcı sınıfına uyar: yerel vergiler takvimde, kurumlar vergisi muhtasar ya da geçici değil
   assert.equal(isLocalTaxReminder(p("ctv1")), "ctv");
   assert.equal(isLocalTaxReminder(p("ilan")), "ilan");
-  assert.equal(isMuhtasarReminder(p("kv")) || isProvisionalTaxReminder(p("kv")), false);
+  assert.equal(isMuhtasarReminder({ ...p("kv"), muhtasarRolu: null }) || isProvisionalTaxReminder(p("kv")), false);
   // Her kartlı şablonun kartı var (şirket tipi seçilmemişken bütün kartlar; tipe göre süzgeç tests/vergi-sade.test.ts)
   const cards = presetCardKeys(null);
   for (const { key } of REMINDER_PRESETS) assert.ok(cards.includes(key), `${key} şablonunun kartı yok`);

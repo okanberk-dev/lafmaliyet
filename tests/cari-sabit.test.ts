@@ -198,9 +198,9 @@ test("Ödemeler: fatura kalemlerinin tutarları ve sırası aynı (upcomingItems
 
 test("Ödemeler (loadUpcoming): cari kaydı yokken liste, takvim ve sabah e-postası upcomingItems + laterInvoiceItems ile aynı", () => {
   const reminders: ReminderRow[] = [
-    { id: 1, title: "Kira", kind: "kira", amount: 50_000, dueDate: "2026-10-31", anchorDate: "2026-01-31", repeat: "monthly", remindDaysBefore: 3, note: null, active: true },
-    { id: 2, title: "SGK", kind: "vergi", amount: null, dueDate: "2026-09-30", anchorDate: "2026-09-30", repeat: "monthly", remindDaysBefore: 5, note: null, active: true },
-    { id: 3, title: "Sütaş", kind: "odeme", amount: 1_000, dueDate: "2027-03-01", anchorDate: "2027-03-01", repeat: "none", remindDaysBefore: 3, note: null, active: true },
+    { id: 1, title: "Kira", kind: "kira", amount: 50_000, dueDate: "2026-10-31", anchorDate: "2026-01-31", repeat: "monthly", remindDaysBefore: 3, note: null, active: true, muhtasarRolu: null },
+    { id: 2, title: "SGK", kind: "vergi", amount: null, dueDate: "2026-09-30", anchorDate: "2026-09-30", repeat: "monthly", remindDaysBefore: 5, note: null, active: true, muhtasarRolu: null },
+    { id: 3, title: "Sütaş", kind: "odeme", amount: 1_000, dueDate: "2027-03-01", anchorDate: "2027-03-01", repeat: "none", remindDaysBefore: 3, note: null, active: true, muhtasarRolu: null },
   ];
   for (const list of variants()) {
     const unpaid: UnpaidInvoiceRow[] = list

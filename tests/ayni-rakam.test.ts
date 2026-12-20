@@ -356,6 +356,7 @@ const reminder = (over: Partial<ReminderRow>): ReminderRow => ({
   remindDaysBefore: 3,
   note: null,
   active: true,
+  muhtasarRolu: null,
   ...over,
 });
 

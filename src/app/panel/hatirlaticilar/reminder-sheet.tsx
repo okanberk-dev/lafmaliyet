@@ -32,6 +32,10 @@ import {
   reminderCategory,
   repeatLabel,
   TAX_LINK_PRESETS,
+  MUHTASAR_ROLLERI,
+  muhtasarRoluGuess,
+  muhtasarRoluShown,
+  type MuhtasarRolu,
   type ReminderKind,
   type ReminderRepeat,
 } from "@/lib/reminders";
@@ -56,6 +60,8 @@ export interface Reminder {
   lastDoneAt: string | null;
   /** Ödemenin şubesi; boş: işletme geneli */
   branchId: string | null;
+  /** Muhtasar rolü (src/lib/reminders.ts MuhtasarRolu); seçilmemişse null, başlıktan bulunur */
+  muhtasarRolu: MuhtasarRolu | null;
 }
 
 /**
@@ -308,6 +314,11 @@ function FormSheet({
   const branches = useContext(PaymentBranchesContext);
   const [branchId, setBranchId] = useState(reminder ? (reminder.branchId ?? EXPENSE_SHARED) : branches.defaultId);
   const showBranch = branches.options.length > 1 || Boolean(reminder?.branchId);
+  // Muhtasar rolü (src/lib/reminders.ts MuhtasarRolu): seçilmemişse başlıktan bulunan gösterilir, yalnız seçilince saklanır
+  const [rolu, setRolu] = useState<MuhtasarRolu | null>(reminder?.muhtasarRolu ?? null);
+  const [roluTouched, setRoluTouched] = useState(false);
+  const roluGuess = muhtasarRoluGuess({ kind, title });
+  const roluShown = muhtasarRoluShown({ kind, rolu, guess: roluGuess, saved: reminder?.muhtasarRolu ?? null });
 
   const amt = amount.trim() ? parseNumberTR(amount) : null;
   const amountError = amount.trim() && (amt === null || amt < 0) ? "Sayı girin, ör. 12.500 ya da 12500,50" : null;
@@ -348,6 +359,8 @@ function FormSheet({
         active: reminder?.active ?? true,
         endOfMonth: monthly && lastDay ? eom : false,
         branchId: branchId || undefined,
+        // Yalnız seçildiyse ya da kaldırıldıysa (dokunulmadıysa kayıt değişmez)
+        ...(roluTouched ? { muhtasarRolu: rolu } : {}),
       });
       if (!r.ok) return void toast.error(r.error);
       toast.success(reminder ? `“${title.trim()}” güncellendi` : `“${title.trim()}” eklendi`, { description: `Son ödeme ${longDateTR(dueDate)}${amt ? ` · ${money(amt)}` : ""}` });
@@ -485,6 +498,50 @@ function FormSheet({
             })}
           </div>
         </div>
+
+        {roluShown.asked ? (
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-[13px] font-medium text-ink-soft" id={`${formId}-muhtasar`}>
+              Muhtasar
+            </span>
+            <div role="radiogroup" aria-labelledby={`${formId}-muhtasar`} className="grid grid-cols-3 gap-1.5">
+              {MUHTASAR_ROLLERI.map((m) => {
+                const on = roluShown.value === m.value;
+                return (
+                  <button
+                    key={m.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => {
+                      setRolu(m.value);
+                      setRoluTouched(true);
+                    }}
+                    className={cn(
+                      "h-11 cursor-pointer rounded-full px-2 text-[13px] font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
+                      on ? (roluShown.suggested ? "bg-panel text-ink ring-ink" : "bg-ink text-on-solid ring-ink") : "bg-surface text-ink-mute ring-line-strong hover:text-ink",
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs leading-5 text-ink-mute">{roluShown.text}</p>
+            {rolu !== null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setRolu(null);
+                  setRoluTouched(true);
+                }}
+                className="-ml-1 min-h-11 cursor-pointer self-start rounded-full px-1 text-left text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+              >
+                Seçimi kaldır, başlıktan bulunsun
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         <Field label="Kaç gün önce haber verilsin" tip="O gün e-posta gider; son gün ve gecikince bir kez daha hatırlatılır." error={beforeError} htmlFor={`${formId}-before`}>
           <div className="flex items-center gap-2">

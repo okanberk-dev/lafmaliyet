@@ -16,8 +16,22 @@ import { anMakul, anSaklanabilir, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI
 
 // ---------------------------------------------------------------- Seviye ve sınırlar (sözleşme › Sınırlar, Sürüm uyumu)
 
-/** Panelin bildiği en yüksek sözleşme seviyesi (bağlantı yanıtındaki `stok.v`) */
-export const STOK_SOZLESME_SEVIYESI = 1;
+/** Panelin bildiği en yüksek sözleşme seviyesi (bağlantı yanıtındaki `stok.v`). 2: çıkış nedeni `numune` (S-14) */
+export const STOK_SOZLESME_SEVIYESI = 2;
+
+/** Çıkış nedeni `numune`'un sözleşme seviyesi (sözleşme › Sürüm uyumu) */
+export const NUMUNE_SEVIYESI = 2;
+
+/**
+ * `numune` nedenli çıkış bu seviyedeki kasaya sunulur ve gönderilir: açma formu ve `belgeAc` kasanın son bildirdiği seviyeye,
+ * belge listesi konuşulan seviyeye (`v`) bakar. Seviye bilinmiyorsa (null) hayır
+ */
+export function numuneSeviyede(seviye: number | null | undefined): boolean {
+  return typeof seviye === "number" && seviye >= NUMUNE_SEVIYESI;
+}
+
+/** `belgeAc`'ın reddi: kasanın sürümü `numune`'u bilmiyor (formda `numune_kasa`, src/lib/perakende/mal-kabul.ts) */
+export const NUMUNE_KASA_ESKI = "Kasanın sürümü numune nedenini bilmiyor: kasa güncellenince seçilebilir";
 
 /** Liste yanıtının üst sınırı (sıkıştırmasız): aşan belge sonraki sayfaya kalır (`devam`) */
 export const LISTE_EN_COK_BAYT = 1024 * 1024;

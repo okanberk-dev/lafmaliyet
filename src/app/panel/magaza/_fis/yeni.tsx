@@ -8,13 +8,16 @@ import { PageSkeleton } from "@/components/ui/misc";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
+import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
 import { ulkeOf } from "@/lib/sube-tipi";
+import { kasaStokDestegi } from "@/server/perakende/stok-belgesi";
 
 import { MagazaKapali, magazaKapisi } from "../sayim/kapi";
 
 /**
  * Mal kabul ya da stok çıkışı aç (KP-49): mal kabulde kaynak, belge numarası, tedarikçi ve not; çıkışta neden ve not. Açmak
- * `stok.say` (personel de açar); çıkışı yalnız yetkili tamamlar. Aynı anda birden çok açık fiş olabilir (sayımdan farklı)
+ * `stok.say` (personel de açar); çıkışı yalnız yetkili tamamlar. Aynı anda birden çok açık fiş olabilir (sayımdan farklı).
+ * Çıkışta "Numune" yalnız kasanın son bildirdiği sözleşme seviyesi 2 ve üstüyse sunulur (S-14)
  */
 export function FisAcSayfasi({ tur }: { tur: FisTuru }) {
   return (
@@ -38,7 +41,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
   return (
     <div lang={k.dil}>
       <PageHeader title={tm.yeni} path={yol} role={k.me.role} description={k.sube.name} />
-      <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} />
+      <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede((await kasaStokDestegi(k.sube.id)).seviye)} />
     </div>
   );
 }

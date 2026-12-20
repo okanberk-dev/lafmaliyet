@@ -221,8 +221,9 @@ const ikramSchema = z.object({
 });
 
 /**
- * İptalin türü (kasa KS33'ün sonrası): `tahsilat` aynı gün iptal edilen açık hesap (cari) tahsilatı, `odeme` satış ödemesinin
- * iptali. Alan yoksa (bugünkü kasa) ödeme iptali sayılır
+ * İptalin türü: `tahsilat` aynı gün iptal edilen açık hesap (cari) tahsilatı, `odeme` satış ödemesinin iptali. Alan yoksa
+ * ödeme iptali sayılır. Kasa (KS38'den) yalnız `tahsilat` yazar, satış ödemesinin iptali alansız gelir; `odeme` okunur ama
+ * kasadan gelmez
  */
 export const REFUND_KINDS = ["odeme", "tahsilat"] as const;
 

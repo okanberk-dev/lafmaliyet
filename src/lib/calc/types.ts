@@ -326,6 +326,23 @@ export interface SalesLine {
    * yabanciBrutMarj). Bağlı günü olmayan satırda (kafe satırı hep) alan hiç yok: veri kümesi bayt bayt aynı
    */
   perakendeBaglari?: readonly PerakendeBagi[];
+  /**
+   * Mağaza satırının perakende kimlikli günleri (PN07; `pos_daily_sales.perakende_kimligi` dolu: kataloğa bağlı, reddedilen
+   * ya da bağı düşmüş, src/server/data/asilpos-sales.ts): adet ve ciro (KDV dahil) toplamı. Kimlikli gün panelin ürününe
+   * hiçbir yoldan bağlanmaz; satırın bütün günleri kimlikliyse motor onu eşleşmeyenlerden ayırır ("Mağaza ürünü",
+   * MonthSales.perakende). `karisik`: aynı satırda kimliksiz gün de var; satır eşleşmeyende kalır (kimliksiz kısmı
+   * eşleştirilebilir). Kimlikli günü olmayan satırda (kafe satırı hep, ModPOS listesi) alan hiç yok: veri kümesi bayt bayt aynı
+   */
+  perakendeKimlikli?: PerakendeKimlikli;
+}
+
+/** Satırın perakende kimlikli günlerinin toplamı (SalesLine.perakendeKimlikli) */
+export interface PerakendeKimlikli {
+  qty: number;
+  /** Ciro, KDV dahil */
+  revenue: number;
+  /** Satırda kimliksiz gün de var (yalnız o zaman yazılır) */
+  karisik?: true;
 }
 
 /** Satırın bir katalog ürününe bağlı parçası (SalesLine.perakendeBaglari) */

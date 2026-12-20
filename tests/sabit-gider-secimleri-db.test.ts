@@ -56,12 +56,13 @@ describe("sabit gider seçimleri: veritabanında", { skip: !SERVER_URL && "SABIT
     stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
     const dbModule = await import("../src/server/db");
     db = dbModule.getDb();
-    // Göç 0142'de kalmış veritabanı: günlüğün son girdisi (0143) çıkarılmış kopya
+    // Göç 0142'de kalmış veritabanı: günlüğün 0143 ve sonraki girdileri çıkarılmış kopya
     eskiGoc = mkdtempSync(join(tmpdir(), "sabit-secim-goc-"));
     cpSync("drizzle", eskiGoc, { recursive: true });
     const gunluk = JSON.parse(readFileSync(join(eskiGoc, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
-    assert.equal(gunluk.entries.at(-1)!.tag, "0143_sabit_gider_secimleri", "son göç 0143");
-    gunluk.entries.pop();
+    const sira = gunluk.entries.findIndex((e) => e.tag === "0143_sabit_gider_secimleri");
+    assert.ok(sira >= 0, "göç 0143 günlükte");
+    gunluk.entries.splice(sira);
     writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify(gunluk));
     await migrate(db, { migrationsFolder: eskiGoc });
     const [u] = await db.insert(s.users).values({ email: "yonetici@laffogato.net", name: "Yönetici", passwordHash: "x", role: "admin" }).returning();

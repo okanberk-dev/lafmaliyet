@@ -510,7 +510,8 @@ Başka yönerge gevşemedi.
 ## Ekran (PEL-3)
 
 Panel asistanının (Claude) sağ panosunda ikinci sekme: **"Sesli asistan"** (EL1 planı §3.6: birlikte, yerine değil). Claude
-sohbeti, geçmişi ve testleri aynen; sekme değişince Claude sohbeti gizlenir ama durur.
+sohbeti, geçmişi ve testleri aynen; sekme değişince Claude sohbeti gizlenir ama durur. Sekmeler kitin bölümlü seçici görünümündedir (gri ray, seçili sekme beyaz hap; docs/TASARIM.md › `Segmented`),
+rolleri sekme kalır (`tablist` / `tab` / `tabpanel`, ok tuşları ve Home / End).
 
 **Kim görür** (`src/server/asistan-ses/gorunum.ts` › `sesliSekmeKarari`; panel düzeninde `assistant-gate.tsx`): oturum
 ucunun kurallarıyla aynı yardımcılardan (`oturum.ts` › `oturumIzni`, bayrağı `asistanSesAyariOku`; `bayrak.ts` ›

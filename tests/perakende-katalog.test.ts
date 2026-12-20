@@ -397,6 +397,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // katalogdan; stok, beklenen ve kasa bakiyesi yok); tarayıcı denemesi kendi deneme ürünlerini yazar (npm test'te değil)
     "src/app/panel/magaza/_fis/liste.tsx",
     "src/app/panel/magaza/_fis/belge.tsx",
+    // Açma sayfası yalnız kasanın son bildirdiği stok seviyesini okur ("Numune" seviye 2'den, S-14); ürün ve katalog okumaz
+    "src/app/panel/magaza/_fis/yeni.tsx",
     "scripts/magaza-mal-kabul-e2e.ts",
     // Ürünler ve Ürün bul (KP-23): mağazanın ürün ekranları, eylemleri ve ürün bulmanın veri katmanı (yalnız tek perakende
     // şubesinde, stok açıkken; kafede ve "Tümü"de sayfa boş durum çizer, menüde yok). Alış maliyeti yalnız yöneticinin formunda ve yanıtında.

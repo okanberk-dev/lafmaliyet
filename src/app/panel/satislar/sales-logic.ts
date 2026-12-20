@@ -354,15 +354,16 @@ export function suggestNewProduct(row: { posName: string; qty: number; revenue: 
 }
 
 /** Eşleşmemiş satırlar için tek tıkla uygulanabilecek öneriler (aynı ada tek öneri) */
-export function collectSuggestions<R extends { id: number; posName: string; matched: boolean; isService: boolean; legacy?: boolean }, P extends ProductLite>(
+export function collectSuggestions<R extends { id: number; posName: string; matched: boolean; isService: boolean; legacy?: boolean; perakende?: boolean }, P extends ProductLite>(
   rows: R[],
   products: P[],
 ): { row: R; product: P }[] {
   const seen = new Set<string>();
   const out: { row: R; product: P }[] = [];
   for (const row of rows) {
-    // Eski ürün olarak bırakılan satıra toplu öneri uygulanmaz: karar verilmiş, geri almak için satıra tıklanır
-    if (row.matched || row.isService || row.legacy) continue;
+    // Eski ürün olarak bırakılan satıra toplu öneri uygulanmaz: karar verilmiş, geri almak için satıra tıklanır. Mağaza
+    // ürünü (perakende kimlikli, PN07) panelin ürününe bağlanamaz
+    if (row.matched || row.isService || row.legacy || row.perakende) continue;
     const key = posMatchKey(row.posName);
     if (seen.has(key)) continue;
     const product = suggestProduct(row.posName, products);
