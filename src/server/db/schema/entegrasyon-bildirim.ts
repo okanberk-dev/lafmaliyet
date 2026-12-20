@@ -176,7 +176,7 @@ export const reminders = pgTable(
      */
     branchId: branchIdNullable(),
     /**
-     * Muhtasar rolü (19 Aralık 2026; göç 0144): "muhtasar" = muhtasarın tamamı (tahakkuk fişi, kira stopajı dahil),
+     * Muhtasar rolü (19 Aralık 2026; göç 0145): "muhtasar" = muhtasarın tamamı (tahakkuk fişi, kira stopajı dahil),
      * "kira_stopaji" = muhtasarın içindeki kira stopajı, "degil" = muhtasar değil. Düzenleme penceresinde seçilir. Boş =
      * seçilmedi: rol o güne kadarki gibi başlıktan bulunur (src/lib/reminders.ts muhtasarRoluOf; göçten önceki
      * hatırlatıcılar böyle kalır, göç doldurmaz)

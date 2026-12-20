@@ -18,7 +18,7 @@ Ekran: **Finans › Ödemeler & hatırlatıcılar** (`/panel/hatirlaticilar`).
   2. taksit Temmuz sonu); limited ve anonimde kurumlar vergisi (Nisan sonu); tip seçilmemişse kartlar eskisi gibi
   (kurumlar vergisi var, gelir vergisi yok). Vergi ekranının takvimindeki "Ödemeler'e ekle" KDV-2 (takip eden ayın
   25'i) şablonunu da açar; KDV-2 kartlarda yoktur, bağlantı her şirket tipinde çalışır ([VERGI.md](VERGI.md)).
-- **Muhtasar seçimi** (19 Aralık 2026; göç 0144, `reminders.muhtasar_rolu`): hatırlatıcı penceresinde vergi türündeki
+- **Muhtasar seçimi** (19 Aralık 2026; göç 0145, `reminders.muhtasar_rolu`): hatırlatıcı penceresinde vergi türündeki
   ya da başlığından muhtasar veya stopaj bulunan hatırlatıcıda **Muhtasar / Kira stopajı / Hiçbiri** sorulur.
   Muhtasar: muhasebecinin tahakkuk fişindeki toplam (kira stopajı dahil); Kira stopajı: muhtasarın içindeki kira stopajı
   (aynı ay tutarlı muhtasar da varsa nakit planı onu muhtasardan düşer, [NAKIT-PLANI.md](NAKIT-PLANI.md)); Hiçbiri:

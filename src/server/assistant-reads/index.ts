@@ -32,7 +32,7 @@ import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 import { getDb, schema as s } from "@/server/db";
 import { loadAsilposCard } from "@/server/asilpos/status";
-import { loadPosTills, loadSwitchDays } from "@/server/pos/tills";
+import { loadSwitchDays } from "@/server/pos/tills";
 import { loadShiftWeek, shiftsOn, todayShifts } from "@/server/vardiya/store";
 
 /*
@@ -138,11 +138,9 @@ export const assistantReads: ReadToolDeps & StockToolDeps = {
       return { date: r.date, name: p ? productLabel(p) : r.posName, matched: settled, qty: r.qty, revenue: r.revenue, gross: r.gross, isService: r.isService };
     });
   },
-  // Kasanın bölümü (çok şube): seçili şubenin kasası, "Tümü"de ya da kasası ModPOS olan şubede ilk açık kasa
-  asilposCard: async () => {
-    const [scope, { active, ids }] = await Promise.all([currentBranchScope(), loadPosTills()]);
-    return loadAsilposCard(undefined, active.includes(scope) ? scope : (active[0] ?? ids[0]));
-  },
+  // Kimliği verilen kasanın bölümü (çok şube): hangi kasaların okunacağını araç seçer ("Tümü"de ana para birimindeki her
+  // AsilPOS kasası ayrı; src/server/ai/assistant/read-tools.ts asilpos_durumu)
+  asilposCard: (branchId) => loadAsilposCard(undefined, branchId),
   menu: async () => {
     // Seçimin kasaları (şube kapsamı A3): tek şubede onunki, "Tümü"de birden çok kasa açıkken toplam ve kasa başına
     const [soldOut, tills] = await Promise.all([loadSoldOut(), posPendingSummaries()]);

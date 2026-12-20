@@ -712,7 +712,7 @@ test("muhtasar ve kira stopajı aynı ayda: stopaj muhtasarın satırından dü�
   assert.deepEqual(lineAt(r, `reminder:${other.id}@`).map((l) => l.amount), [2_000]);
 });
 
-test("muhtasar rolü (göç 0144): seçilmemişken (null) plan başlık kuralıyla bayt bayt aynı; seçilen rol başlığın yerine geçer", () => {
+test("muhtasar rolü (göç 0145): seçilmemişken (null) plan başlık kuralıyla bayt bayt aynı; seçilen rol başlığın yerine geçer", () => {
   // Rol boşken bugünkü çıktı: başlığın bulduğu rol seçilmiş olsaydı da aynı (seçim bugünkü tanımayı değiştirmez)
   const muhtasar = rem({ title: "Muhtasar", kind: "vergi", amount: 30_000, dueDate: "2026-10-26" });
   const rent = rem({ title: "Kira stopajı", kind: "vergi", amount: 8_000, dueDate: "2026-10-26" });

@@ -26,6 +26,7 @@ import { closedDayRefusal } from "@/server/closed-days";
 import { resolveWasteTarget } from "@/server/data/waste";
 import { schema as s, type DB } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
+import { silinenSubeKarari } from "@/server/staff-requests/branch";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { UserError } from "@/server/user-error";
 
@@ -300,6 +301,8 @@ export async function reviewWasteRequestCore(
   now = new Date(),
 ): Promise<WasteReviewResult> {
   return db.transaction(async (tx) => {
+    // Önce şube satırı: Silinenler'deki şubenin isteğine karar verilmez
+    await silinenSubeKarari(tx, input.id);
     // Kilit sırası isteği açan ve kaydı doğrudan silen yollarla aynı (kayıt, sonra istek): silme onayında önce kayıt
     const peeked = await peekForReview(tx, me, input.id);
     if (peeked.kind === "zayi-sil" && input.decision === "approve") {

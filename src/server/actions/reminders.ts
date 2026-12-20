@@ -92,7 +92,7 @@ const reminderSchema = z.object({
    */
   branchId: z.string().trim().max(BRANCH_ID_MAX).nullish(),
   /**
-   * Muhtasar rolü (göç 0144; src/lib/reminders.ts MuhtasarRolu): pencerede seçilince gönderilir. Verilmezse değişmez (yeni
+   * Muhtasar rolü (göç 0145; src/lib/reminders.ts MuhtasarRolu): pencerede seçilince gönderilir. Verilmezse değişmez (yeni
    * hatırlatıcıda boş: başlıktan bulunur); null seçimi kaldırır (yine başlıktan)
    */
   muhtasarRolu: z.enum(["muhtasar", "kira_stopaji", "degil"]).nullable().optional(),

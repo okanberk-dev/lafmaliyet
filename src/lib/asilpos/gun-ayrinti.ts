@@ -125,7 +125,8 @@ export function asilposDayDetail(
   if (d.offDevice) {
     pay.push(["Yazarkasadan geçmeyen kart", para.money(d.offDevice.card)], ["Yazarkasadan geçmeyen nakit", para.money(d.offDevice.cash)]);
   }
-  // Tahsilat iptali (`kind: "tahsilat"`) ödeme iptallerinden ayrı; türsüz satır (bugünkü kasa) ödeme iptalidir
+  // Tahsilat iptali (`kind: "tahsilat"`) ödeme iptallerinden ayrı; türsüz satır ödeme iptalidir (kasa satış
+  // ödemesinin iptaline alan yazmaz)
   const refunds: PosRefund[] = (d.refunds ?? []).filter((x) => x.kind !== "tahsilat");
   const voids: PosRefund[] = (d.refunds ?? []).filter((x) => x.kind === "tahsilat");
   if (d.refunds) pay.push(["Ödeme iptalleri", refunds.length ? `${refunds.length} · ${para.money(sum(refunds.map((x) => x.amount)))}` : "yok"]);

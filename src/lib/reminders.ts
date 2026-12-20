@@ -23,7 +23,7 @@ export const REMINDER_KINDS: { value: ReminderKind; label: string }[] = [
 ];
 
 /**
- * Hatırlatıcının muhtasar rolü (`reminders.muhtasar_rolu`, göç 0144; düzenleme penceresinde seçilir): "muhtasar" =
+ * Hatırlatıcının muhtasar rolü (`reminders.muhtasar_rolu`, göç 0145; düzenleme penceresinde seçilir): "muhtasar" =
  * muhtasarın tamamı (muhasebecinin tahakkuk fişindeki toplam, kira stopajı dahil), "kira_stopaji" = muhtasarın içindeki
  * kira stopajı, "degil" = muhtasar değil. Boş (null) = seçilmedi: rol başlıktan bulunur (muhtasarRoluOf), göçten önceki tek
  * kural. Göç sütunu boş ekler, doldurmaz: eski hatırlatıcıların nakit planı ve vergi takvimi aynı kalır
@@ -56,7 +56,7 @@ export interface ReminderRow {
   remindDaysBefore: number;
   note: string | null;
   active: boolean;
-  /** Muhtasar rolü (MuhtasarRolu; göç 0144): seçilmemişse null, başlıktan bulunur */
+  /** Muhtasar rolü (MuhtasarRolu; göç 0145): seçilmemişse null, başlıktan bulunur */
   muhtasarRolu: MuhtasarRolu | null;
 }
 

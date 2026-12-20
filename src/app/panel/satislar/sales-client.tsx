@@ -122,6 +122,16 @@ export interface SalesRow {
   /** "Eski ürün: tahmini maliyetle bırak": ürünü yok, eşleşmeyen sayısına girmez, maliyet tahmini (unitCost null) */
   legacy: boolean;
   /**
+   * Mağaza ürünü (PN07; SalesLineCalc.perakende): satırın bütün günleri kasanın mağaza kataloğundan (perakende kimlikli).
+   * Panelin ürününe bağlanmaz, eşleşmeyen sayısına girmez, maliyeti tahmini. Yalnız doğruyken yazılır
+   */
+  perakende?: boolean;
+  /**
+   * Karışık satırın mağaza ürünü adedi (PN07; breakdowns.ts karisikMagazaAdedi): satır eşleşmeyendir ama bu adet kasanın
+   * mağaza kataloğundan gelir, eşleştirilince bağlanmaz ve ayrı "Mağaza ürünü" satırı olur. Yalnız karışık eşleşmeyen satırda
+   */
+  magazaAdet?: number;
+  /**
    * AsilPOS satırı sitenin menü kaleminden geliyorsa kalemin kimliği ve boyu (pos_daily_sales; yalnız ürünsüz satırda, siteye
    * bağlı şubede doldurulur): "Panelde ürün aç (siteden)" bununla açılır. ModPOS satırında ve site kalemi olmayanda null
    */
@@ -579,16 +589,16 @@ export function MonthInfoForm({
 
 // ---------------------------------------------------------------- Satış tablosu
 
-type RowStatus = "service" | "matched" | "unmatched" | "legacy";
+type RowStatus = "service" | "matched" | "unmatched" | "legacy" | "perakende";
 
 function rowStatus(r: SalesRow): RowStatus {
-  return r.isService ? "service" : r.matched ? "matched" : r.legacy ? "legacy" : "unmatched";
+  return r.isService ? "service" : r.matched ? "matched" : r.legacy ? "legacy" : r.perakende ? "perakende" : "unmatched";
 }
 
-/** Adresteki ?durum= değerleri (bildirimdeki bağlantı ?durum=eslesmeyen kullanır) */
-type StatusFilter = "tumu" | "eslesmeyen" | "eslesen" | "hizmet" | "eski";
-const FILTER_STATUS: Record<Exclude<StatusFilter, "tumu">, RowStatus> = { eslesmeyen: "unmatched", eslesen: "matched", hizmet: "service", eski: "legacy" };
-const FILTER_LABEL: Record<Exclude<StatusFilter, "tumu">, string> = { eslesmeyen: "Eşleşmeyen", eslesen: "Eşleşen", hizmet: "Hizmet", eski: "Eski ürün" };
+/** Adresteki ?durum= değerleri (bildirimdeki bağlantı ?durum=eslesmeyen kullanır; mağaza ürünü ?durum=magaza) */
+type StatusFilter = "tumu" | "eslesmeyen" | "eslesen" | "hizmet" | "eski" | "magaza";
+const FILTER_STATUS: Record<Exclude<StatusFilter, "tumu">, RowStatus> = { eslesmeyen: "unmatched", eslesen: "matched", hizmet: "service", eski: "legacy", magaza: "perakende" };
+const FILTER_LABEL: Record<Exclude<StatusFilter, "tumu">, string> = { eslesmeyen: "Eşleşmeyen", eslesen: "Eşleşen", hizmet: "Hizmet", eski: "Eski ürün", magaza: "Mağaza ürünü" };
 /** "Temizle" düğmesinin sıfırladığı adres anahtarları (sıralama ve ay korunur) */
 const FILTER_KEYS = ["ara", "durum"];
 
@@ -639,6 +649,8 @@ const MATCH_TONE = {
   service: "bg-info-soft text-info ring-1 ring-inset ring-info/20 hover:ring-info/40",
   // Eski ürün: karar verilmiş (eşleşmeyen sayılmaz) ama maliyeti hâlâ tahmini; sakin, kesik çizgili
   legacy: "bg-surface text-ink-soft outline-1 -outline-offset-1 outline-dashed outline-line-strong hover:outline-ink/30",
+  // Mağaza ürünü (PN07): eşleştirilmez, rozet (düğme değil)
+  perakende: "bg-info-soft text-info ring-1 ring-inset ring-info/20",
 } as const;
 
 type Totals = { qty: number; revenue: number; net: number; cost: number; commission: number; grossProfit: number; margin: number };
@@ -690,7 +702,9 @@ function MarginPill({ row, scale }: { row: SalesRow; scale: MarginScale | null }
           : !row.matched
             ? row.legacy
               ? "Eski ürün: maliyet tahmini (ortalama oran); ölçeğe girmez"
-              : "Maliyet tahmini (ortalama oran); ölçeğe girmez"
+              : row.perakende
+                ? "Mağaza ürünü: maliyet tahmini (ortalama oran); ölçeğe girmez"
+                : "Maliyet tahmini (ortalama oran); ölçeğe girmez"
             : row.noRecipe
               ? "Ürünün reçetesi boş: maliyet tahmini (ortalama oran); ölçeğe girmez"
               : (level ?? undefined)
@@ -786,10 +800,13 @@ export function SalesTable({
     matched: searched.filter((r) => rowStatus(r) === "matched").length,
     service: searched.filter((r) => rowStatus(r) === "service").length,
     legacy: searched.filter((r) => rowStatus(r) === "legacy").length,
+    perakende: searched.filter((r) => rowStatus(r) === "perakende").length,
   };
   const totalUnmatched = rows.filter((r) => rowStatus(r) === "unmatched").length;
   /** "Eski ürün" bırakılan satırlar: eşleşmeyen sayısından düşer, maliyetleri tahmini kalır */
   const totalLegacy = rows.filter((r) => rowStatus(r) === "legacy").length;
+  /** Mağaza ürünleri (PN07): eşleşmeyen sayısından ayrı, eşleştirilmez */
+  const totalPerakende = rows.filter((r) => rowStatus(r) === "perakende").length;
   const byStatus = filter === "tumu" ? searched : searched.filter((r) => rowStatus(r) === FILTER_STATUS[filter]);
   // Sıralama kararlı: eşit değerlerde rapor sırası korunur
   const visible = sort ? [...byStatus].sort((a, b) => (sort.dir === "asc" ? 1 : -1) * COMPARE[sort.key](a, b)) : byStatus;
@@ -952,6 +969,14 @@ export function SalesTable({
     const status = rowStatus(r);
     const suggestion = status === "unmatched" ? suggestProduct(r.posName, products) : null;
     const product = status === "matched" && r.productId ? productById.get(r.productId) : undefined;
+    // Mağaza ürünü: kasanın mağaza kataloğundan; panelin ürününe bağlanmaz (sunucu da bağlamaz), düğme değil rozet
+    if (status === "perakende")
+      return (
+        <span className={cn(MATCH_BTN, "cursor-default", MATCH_TONE.perakende)} title="Kasanın mağaza kataloğundan gelen ürün; menüye bağlanmaz, eşleşmeyen sayılmaz">
+          <Store size={13} className="shrink-0" aria-hidden="true" />
+          <span className="truncate">Mağaza ürünü</span>
+        </span>
+      );
     return (
       <>
         <button
@@ -1008,10 +1033,17 @@ export function SalesTable({
   /** AsilPOS satırının kaynağı (adın altında) */
   const asilposNote = (r: SalesRow) =>
     r.asilposDays !== null ? (
-      <p className="flex items-center gap-1 text-xs text-info" title="AsilPOS'un gün sonlarından, ay toplamı; salt okunur">
-        <Store size={12} className="shrink-0" aria-hidden="true" />
-        AsilPOS · {num(r.asilposDays)} gün{r.isAddon ? " · ek" : ""}
-      </p>
+      <>
+        <p className="flex items-center gap-1 text-xs text-info" title="AsilPOS'un gün sonlarından, ay toplamı; salt okunur">
+          <Store size={12} className="shrink-0" aria-hidden="true" />
+          AsilPOS · {num(r.asilposDays)} gün{r.isAddon ? " · ek" : ""}
+        </p>
+        {r.magazaAdet !== undefined ? (
+          <p className="text-xs text-ink-mute" title="Bu adet kasanın mağaza kataloğundan; ürünle eşleştirilince bağlanmaz, ayrı “Mağaza ürünü” satırı olarak kalır">
+            {num(r.magazaAdet)} adedi mağaza ürünü, eşleştirilmez
+          </p>
+        ) : null}
+      </>
     ) : null;
 
   return (
@@ -1046,10 +1078,15 @@ export function SalesTable({
               </button>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-good" aria-live="polite">
-                <CircleCheck size={14} aria-hidden="true" /> {totalLegacy ? "Eşleşmeyen satır kalmadı" : "Tüm satırlar eşleşti"}
+                <CircleCheck size={14} aria-hidden="true" /> {totalLegacy || totalPerakende ? "Eşleşmeyen satır kalmadı" : "Tüm satırlar eşleşti"}
                 {totalLegacy ? (
                   <button type="button" onClick={() => toggleFilter("eski")} className="cursor-pointer text-ink-mute underline-offset-2 hover:underline pointer-coarse:min-h-11">
                     · {num(totalLegacy)} eski ürün (tahmini)
+                  </button>
+                ) : null}
+                {totalPerakende ? (
+                  <button type="button" onClick={() => toggleFilter("magaza")} className="cursor-pointer text-ink-mute underline-offset-2 hover:underline pointer-coarse:min-h-11">
+                    · {num(totalPerakende)} mağaza ürünü
                   </button>
                 ) : null}
               </span>
@@ -1149,6 +1186,7 @@ export function SalesTable({
               { value: "eslesen", label: "Eşleşen", count: counts.matched },
               { value: "hizmet", label: "Hizmet", count: counts.service },
               ...(totalLegacy ? [{ value: "eski" as const, label: "Eski ürün", count: counts.legacy }] : []),
+              ...(totalPerakende ? [{ value: "magaza" as const, label: "Mağaza ürünü", count: counts.perakende }] : []),
             ]}
           />
           <Field label="Sıralama" htmlFor="s-m-sort">
@@ -1178,6 +1216,11 @@ export function SalesTable({
           {totalLegacy ? (
             <FilterChip active={filter === "eski"} onToggle={() => toggleFilter("eski")} count={counts.legacy}>
               Eski ürün
+            </FilterChip>
+          ) : null}
+          {totalPerakende ? (
+            <FilterChip active={filter === "magaza"} onToggle={() => toggleFilter("magaza")} count={counts.perakende}>
+              Mağaza ürünü
             </FilterChip>
           ) : null}
         </FilterBar>
@@ -1215,7 +1258,7 @@ export function SalesTable({
                       </p>
                       <p className={cn("text-xs", status === "unmatched" || status === "legacy" || r.noRecipe ? "text-warn" : "text-ink-mute")}>
                         maliyet {tl(r.cost)}
-                        {status === "unmatched" ? " (tahmini)" : status === "legacy" ? " (tahmini, eski ürün)" : r.noRecipe ? " (tahmini, reçete boş)" : ""}
+                        {status === "unmatched" ? " (tahmini)" : status === "legacy" ? " (tahmini, eski ürün)" : status === "perakende" ? " (tahmini, mağaza ürünü)" : r.noRecipe ? " (tahmini, reçete boş)" : ""}
                       </p>
                     </div>
                   </div>
@@ -1335,7 +1378,7 @@ export function SalesTable({
                             className="max-2xl:hidden"
                             tone={status === "matched" ? toneFor(product?.category ?? r.posName) : status === "service" ? 2 : 1}
                           >
-                            {status === "matched" ? <Coffee /> : status === "service" ? <Mic /> : status === "legacy" ? <Archive /> : <CircleHelp />}
+                            {status === "matched" ? <Coffee /> : status === "service" ? <Mic /> : status === "legacy" ? <Archive /> : status === "perakende" ? <Store /> : <CircleHelp />}
                           </IconTile>
                           <div className="min-w-0">
                             <p className="font-medium break-words">{r.posName}</p>
@@ -1381,6 +1424,10 @@ export function SalesTable({
                         ) : status === "legacy" ? (
                           <span className="block text-xs" title="Eski ürün: maliyet net ciro × ortalama maliyet oranı">
                             tahmini · eski ürün
+                          </span>
+                        ) : status === "perakende" ? (
+                          <span className="block text-xs text-ink-mute" title="Mağaza ürünü: maliyet net ciro × ortalama maliyet oranı">
+                            tahmini · mağaza ürünü
                           </span>
                         ) : r.noRecipe ? (
                           <span className="block text-xs" title="Ürünün reçetesi boş: maliyet net ciro × ortalama maliyet oranı">

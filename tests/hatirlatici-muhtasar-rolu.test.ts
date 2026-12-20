@@ -1,4 +1,4 @@
-// Hatırlatıcının muhtasar rolü (göç 0144, `reminders.muhtasar_rolu`): seçilmemişken (null) tanıma başlıktan, bugünkü
+// Hatırlatıcının muhtasar rolü (göç 0145, `reminders.muhtasar_rolu`): seçilmemişken (null) tanıma başlıktan, bugünkü
 // kuralla; seçilince başlığın yerine geçer. Nakit planının rol testi tests/nakit-plani.test.ts'te, kayıt ve işlem geçmişi
 // tests/hatirlatici-muhtasar-rolu-db.test.ts'te.
 // Çalıştırma: npx tsx --test tests/hatirlatici-muhtasar-rolu.test.ts
@@ -183,7 +183,7 @@ test("pencere ve eylem: rol yalnız seçilince gönderilir; verilmezse kayıt de
   assert.match(action, /const rolu = muhtasarRolu === undefined \? \{\} : \{ muhtasarRolu \};/);
   assert.match(action, /muhtasarRolu: r\.muhtasarRolu,/);
   // Göç yalnız ekler, doldurmaz
-  const sql = readFileSync(join(process.cwd(), "drizzle/0144_hatirlatici_muhtasar_rolu.sql"), "utf8");
+  const sql = readFileSync(join(process.cwd(), "drizzle/0145_hatirlatici_muhtasar_rolu.sql"), "utf8");
   assert.deepEqual(
     sql.split("\n").filter((l) => l.trim() && !l.startsWith("--")),
     ['ALTER TABLE "reminders" ADD COLUMN "muhtasar_rolu" text;'],

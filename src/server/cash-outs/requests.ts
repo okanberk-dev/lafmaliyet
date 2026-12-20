@@ -34,6 +34,7 @@ import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { currentTillBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 import { kayitParasi } from "@/server/para";
+import { silinenSubeKarari } from "@/server/staff-requests/branch";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { getPhoto, holdPhoto, linkable, releasePhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
@@ -309,6 +310,8 @@ export type CashOutReviewOutcome =
 export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: CashOutReviewInput, now = new Date()): Promise<CashOutReviewOutcome> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
+    // Önce şube satırı: Silinenler'deki şubenin isteğine karar verilmez
+    await silinenSubeKarari(tx, input.id);
     // Kilit sırası isteği açan yolla aynı (proposeCashOutChange: satır, sonra istek): düzeltme ve silme onayında önce satır
     const peeked = await peekForReview(tx, me, input.id);
     if (peeked.kind !== "kasa-cikan") throw new UserError("Bu istek kasadan çıkan isteği değil");
@@ -377,6 +380,8 @@ export async function reviewPhotoRemovalCore(
 ): Promise<{ status: "approved" | "rejected"; request: StaffRequestRow; payload: PhotoRemovalPayloadT; diffs: string[] }> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
+    // Önce şube satırı: Silinenler'deki şubenin isteğine karar verilmez
+    await silinenSubeKarari(tx, input.id);
     // Kilit sırası isteği açan yolla aynı (proposePhotoRemoval: rapor, sonra istek): onayda önce rapor
     const peeked = await peekForReview(tx, me, input.id);
     if (peeked.kind !== "foto-kaldir") throw new UserError("Bu istek fotoğraf kaldırma isteği değil");

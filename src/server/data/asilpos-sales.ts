@@ -9,6 +9,7 @@ import {
   mergeSalesSources,
   posCountFroms,
   modposThroughOf,
+  perakendeKimlikliOf,
   type AsilposDaysOfMonth,
   type AsilposMonthLine,
   type OtherBranchList,
@@ -113,6 +114,9 @@ export async function loadAsilposMonthSales(
         // PN12 (K-12a): mağaza satırının katalog ürününe bağlı günleri [ürün, adet, ciro] üçlüsüyle (KP-20b'nin bağı). Grup
         // anahtarı değişmez (satırlar ve sıraları aynı); bağlı günü olmayan grupta (kafe satırı hep) null, alan satıra yazılmaz
         perakende: sql<unknown>`jsonb_agg(jsonb_build_array(${d.perakendeUrunId}, ${d.qty}, ${d.revenue})) filter (where ${d.perakendeUrunId} is not null)`,
+        // PN07: perakende kimlikli günler (kataloğa bağlı, reddedilen ya da bağı düşmüş) [adet, ciro, hepsi kimlikli mi]; grup
+        // anahtarı değişmez. Kimlikli günü olmayan grupta (kafe satırı hep) null, alan satıra yazılmaz
+        kimlikli: sql<unknown>`case when count(${d.perakendeKimligi}) > 0 then jsonb_build_array(sum(${d.qty}) filter (where ${d.perakendeKimligi} is not null), sum(${d.revenue}) filter (where ${d.perakendeKimligi} is not null), count(${d.perakendeKimligi}) = count(*)) end`,
       })
       .from(d)
       .where(and(range(d.branchId, d.date), subeSatir, notHeld))
@@ -138,9 +142,18 @@ export async function loadAsilposMonthSales(
   }
   const iadeler = monthIadeleri(reports.filter((x) => !isHeld(x.branchId, x.date)));
   return {
-    lines: lines.map(({ perakende, ...l }) => {
+    lines: lines.map(({ perakende, kimlikli, ...l }) => {
       const baglar = perakendeBaglariOf(perakende);
-      return { ...l, qty: l.qty ?? 0, revenue: l.revenue ?? 0, gross: l.gross === null || l.gross === undefined ? null : kurus(Number(l.gross)), isAddon: Boolean(l.isAddon), ...(baglar.length ? { perakendeBaglari: baglar } : {}) };
+      const kimlik = perakendeKimlikliOf(kimlikli);
+      return {
+        ...l,
+        qty: l.qty ?? 0,
+        revenue: l.revenue ?? 0,
+        gross: l.gross === null || l.gross === undefined ? null : kurus(Number(l.gross)),
+        isAddon: Boolean(l.isAddon),
+        ...(baglar.length ? { perakendeBaglari: baglar } : {}),
+        ...(kimlik ? { perakendeKimlikli: kimlik } : {}),
+      };
     }),
     days: daysByMonth(countedDates),
     received: daysByMonth(dates),

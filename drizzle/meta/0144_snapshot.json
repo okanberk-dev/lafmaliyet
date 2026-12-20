@@ -1,5 +1,5 @@
 {
-  "id": "f760f2bf-5017-48ee-9741-e53388e15fa6",
+  "id": "dad77d55-df96-46bb-8781-d8bd9cbf7240",
   "prevId": "547c14ad-3b49-4d31-84d2-7ae6bdf5dd1b",
   "version": "7",
   "dialect": "postgresql",
@@ -6662,7 +6662,7 @@
         },
         "magaza_stok_belgeleri_neden_ck": {
           "name": "magaza_stok_belgeleri_neden_ck",
-          "value": "\"magaza_stok_belgeleri\".\"neden\" is null or (\"magaza_stok_belgeleri\".\"tur\" = 'cikis' and \"magaza_stok_belgeleri\".\"neden\" in ('hasar', 'kayip', 'tedarikciye_iade', 'ic_kullanim', 'diger'))"
+          "value": "\"magaza_stok_belgeleri\".\"neden\" is null or (\"magaza_stok_belgeleri\".\"tur\" = 'cikis' and \"magaza_stok_belgeleri\".\"neden\" in ('hasar', 'kayip', 'tedarikciye_iade', 'ic_kullanim', 'numune', 'diger'))"
         },
         "magaza_stok_belgeleri_sayilmayanlar_ck": {
           "name": "magaza_stok_belgeleri_sayilmayanlar_ck",
@@ -12366,12 +12366,6 @@
         },
         "branch_id": {
           "name": "branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "muhtasar_rolu": {
-          "name": "muhtasar_rolu",
           "type": "text",
           "primaryKey": false,
           "notNull": false

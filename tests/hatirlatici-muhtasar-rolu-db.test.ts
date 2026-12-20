@@ -1,5 +1,5 @@
-// Hatırlatıcının muhtasar rolü (19 Aralık 2026; göç 0144), gerçek Postgres'te:
-// - göç 0144 yalnız bir boş sütun ekler: göç 0143'te kalmış dolu tabloda kayıtlar bayt bayt aynı kalır, yeni sütun boş;
+// Hatırlatıcının muhtasar rolü (19 Aralık 2026; göç 0145), gerçek Postgres'te:
+// - göç 0145 yalnız bir boş sütun ekler: bir önceki göçte kalmış dolu tabloda kayıtlar bayt bayt aynı kalır, yeni sütun boş;
 //   ikinci göç bir şey yapmaz;
 // - saveReminder rolü saklar; verilmezse yeni hatırlatıcıda boş, düzenlemede değişmez; null seçimi kaldırır; işlem geçmişi
 //   yalnız değişen seçimi yazar; ertelenen dönemin kopyası rolü taşır;
@@ -27,7 +27,7 @@ import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.MUHTASAR_ROLU_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_muhtasar_rolu_${process.pid}`;
-const GOC = "drizzle/0144_hatirlatici_muhtasar_rolu.sql";
+const GOC = "drizzle/0145_hatirlatici_muhtasar_rolu.sql";
 const BUGUN = "2026-12-19";
 
 describe("hatırlatıcının muhtasar rolü: veritabanında", { skip: !SERVER_URL && "MUHTASAR_ROLU_TEST_DATABASE_URL yok" }, () => {
@@ -53,12 +53,13 @@ describe("hatırlatıcının muhtasar rolü: veritabanında", { skip: !SERVER_UR
     stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
     const dbModule = await import("../src/server/db");
     db = dbModule.getDb();
-    // Göç 0143'te kalmış veritabanı: günlüğün son girdisi (0144) çıkarılmış kopya
+    // Bir önceki göçte kalmış veritabanı: günlük 0145'ten itibaren kesilmiş kopya (sonraki göçler de sonradan uygulanır)
     eskiGoc = mkdtempSync(join(tmpdir(), "muhtasar-rolu-goc-"));
     cpSync("drizzle", eskiGoc, { recursive: true });
     const gunluk = JSON.parse(readFileSync(join(eskiGoc, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
-    assert.equal(gunluk.entries.at(-1)!.tag, "0144_hatirlatici_muhtasar_rolu", "son göç 0144");
-    gunluk.entries.pop();
+    const sira = gunluk.entries.findIndex((e) => e.tag === "0145_hatirlatici_muhtasar_rolu");
+    assert.ok(sira > 0, "göç 0145 günlükte");
+    gunluk.entries = gunluk.entries.slice(0, sira);
     writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify(gunluk));
     await migrate(db, { migrationsFolder: eskiGoc });
     const [u] = await db.insert(s.users).values({ email: "yonetici@laffogato.net", name: "Yönetici", passwordHash: "x", role: "admin" }).returning();
@@ -98,7 +99,7 @@ describe("hatırlatıcının muhtasar rolü: veritabanında", { skip: !SERVER_UR
     ...over,
   });
 
-  test("göç 0144: yalnız bir boş sütun; dolu tablonun kayıtları aynı", async () => {
+  test("göç 0145: yalnız bir boş sütun; dolu tablonun kayıtları aynı", async () => {
     // Dosya: yalnız sütun ekler; doldurmaz, daraltmaz, silmez
     const ifadeler = readFileSync(GOC, "utf8")
       .split("--> statement-breakpoint")
@@ -106,7 +107,7 @@ describe("hatırlatıcının muhtasar rolü: veritabanında", { skip: !SERVER_UR
       .filter(Boolean);
     assert.deepEqual(ifadeler, ['ALTER TABLE "reminders" ADD COLUMN "muhtasar_rolu" text;']);
 
-    // Göç 0143 şemasında dolu tablo: muhtasar, kira stopajı, KDV, SGK, sıradan ödeme
+    // Bir önceki göçün şemasında dolu tablo: muhtasar, kira stopajı, KDV, SGK, sıradan ödeme
     await db.execute(sql`
       INSERT INTO reminders (title, kind, amount, due_date, anchor_date, repeat, remind_days_before, note, active, branch_id)
       VALUES

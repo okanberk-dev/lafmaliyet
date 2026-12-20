@@ -103,7 +103,7 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
    muhtasar + 8.000 ₺ kira stopajı bankadan 30.000 ₺ çıkar, 38.000 ₺ değil. Ayın kira stopajları toplanır, ayın ilk
    muhtasar satırından bir kez düşülür; kalan sıfırsa muhtasar satırı yok. Ertelenmiş tek seferlik kopyanın ayı asıl
    gününden. Şube kipinde bu hatırlatıcılar şubenin akışına girmez (aşağıda *Şubenin nakit akışı*). Muhtasar seçimi
-   (19 Aralık 2026; göç 0144, [BILDIRIMLER.md](BILDIRIMLER.md) *Muhtasar seçimi*) tutarın dönemine de bakar: seçimi
+   (19 Aralık 2026; göç 0145, [BILDIRIMLER.md](BILDIRIMLER.md) *Muhtasar seçimi*) tutarın dönemine de bakar: seçimi
    “Muhtasar” olanın tutarı o döneme aittir, “Kira stopajı” ve “Hiçbiri” seçileninki seride kalır. Seçilmemiş
    hatırlatıcılar (göçten öncekilerin hepsi) başlıktan, bugünkü gibi: plan aynı kalır.
 4. **Diğer:** tutarlıysa kesin; tutarsızsa plana girmez, **Tutarı girilmemiş ödemeler** kartında adı ve ilk tarihiyle
