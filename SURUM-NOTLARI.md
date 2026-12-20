@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.110.2 (20 Aralık 2026)
+
+- Paraşüt eşitlemesi artık kapalı ayın fatura kalemlerini ve alınan miktarını değiştirmiyor: fark onaya düşüyor, ay açılınca yazılıyor. Kapalı döneme düşüp karar bekleyen faturanın alımı hiçbir aya girmiyor; bekleyen fiyat önerisi sonuçlanınca (onay, ret ya da faturanın silinmesi) kapalı ayın alınan miktarı tamamlanıyor.
+
 ## 0.110.1 (20 Aralık 2026)
 
 - Yurt dışı şubede ve mağazada ekranlar yüklenirken artık kafenin açıklaması ve sekmeleri bir an görünmüyor. Şubede kullanılmayan ekranın kartı şubenin dilinde yazıyor. Toplu şube ataması başka para birimli şubeyi önermiyor. AsilPOS kartı ve bildirimi, küsuratlı tutar yüzünden alınamayan gün sonunu adıyla söylüyor.
