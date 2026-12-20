@@ -12,10 +12,12 @@ import { sameOrigin } from "@/server/same-origin";
 import { PhotoError, recentUploads, savePhoto } from "@/server/storage/photos";
 
 /**
- * Fotoğraf yükleme ve ilk okuma tek istekte (POST /api/foto, form: dosya, tur, gun, oku=1). Okuma başarısız olsa da
+ * Fotoğraf yükleme ve ilk okuma tek istekte (POST /api/foto, form: dosya, tur, gun, oku=1, sube). Okuma başarısız olsa da
  * fotoğraf saklanır (yanıtta readError); personel rakamları elle yazar ya da /api/foto/{id}/oku ile yeniden dener.
  * Fotoğraf telefonda JPEG'e küçültülmüş gelir (photo-compress PHOTO_COMPRESS); boyut, tür ve ölçü savePhoto'da
- * denetlenir. Okuma en çok 45 sn (yazarkasa Z'si 50 sn).
+ * denetlenir. Okuma en çok 45 sn (yazarkasa Z'si 50 sn). `sube` (isteğe bağlı): yüklemenin yapıldığı ekranın şubesi; yalnız
+ * yöneticinin fiş okumasının para birimini seçer (Panel asistanı gönderir; src/server/photo-read/read.ts fotografParasi),
+ * yetki vermez, tanınmayan değer yok sayılır.
  *
  * Belge tarama (docs/FOTOGRAF.md › Belge tarama): telefonda taranan belgede `dosya` taranmış hâldir (okunan ve
  * gösterilen), `asil` küçültülmüş asıl fotoğraf (ayrı dosya, "Orijinal" düğmesi), `tarama` taramanın bilgisi (JSON;
@@ -94,7 +96,8 @@ export async function POST(request: NextRequest) {
   let out = NO_READING;
   if (form.get("oku") === "1") {
     try {
-      out = await readPhotoFor(kind, { photoId: id, bytes, contentType: mime, day: day!, me });
+      const sube = form.get("sube");
+      out = await readPhotoFor(kind, { photoId: id, bytes, contentType: mime, day: day!, me, ...(typeof sube === "string" && sube ? { ekranSubesi: sube } : {}) });
     } catch (e) {
       console.error("[foto] okuma", e instanceof Error ? e.message : e);
       out = { reading: null, readError: "Fotoğraf okunamadı; rakamları elle yazın.", readCode: null, canRetry: true };

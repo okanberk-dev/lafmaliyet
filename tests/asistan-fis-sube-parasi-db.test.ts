@@ -9,6 +9,9 @@
 //     alır (çerez ya da sayfanın şubesi).
 // (c) Nairobi'nin kasadan çıkan ve harcama kartında fiş fotoğrafı açılır: uyarılar ve KDV satırı şilinle, onay kaydı
 //     Nairobi'ye fotoğrafıyla yazar.
+// (d) Fatura kuralı şubenin profilinden: Paraşüt'ün olmadığı şubede (Nairobi) fatura türü fişin veri bloğu "Paraşüt'e de
+//     gelecekse" demez, yönerge fatura için de Aylık harcamalar'a yazdırır, harcama kartı Paraşüt uyarısı vermez;
+//     Türkiye'de üçü de bugünkü gibi.
 //
 // FIS_SUBE_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar).
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/asistan-fis-sube-parasi-db.test.ts
@@ -72,13 +75,13 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
   const tutar = (value: number) => ({ text: String(value), value, confidence: "high" as const });
 
   /** Sohbete yüklenmiş fiş: fotoğraf satırı ve kasanın fiş okumasının kaydı (/api/foto'nun yazdığı gibi) */
-  async function fis(store: string, total: number, vat: number | null, receiptNo: string): Promise<number> {
+  async function fis(store: string, total: number, vat: number | null, receiptNo: string, ek: { documentType?: string; items?: number[] } = {}): Promise<number> {
     const [p] = await o.db
       .insert(s.photos)
       .values({ kind: "fis", storageKey: `fis/2099/${receiptNo}-${Math.random()}.jpg`, contentType: "image/jpeg", sizeBytes: 100, createdBy: yonetici.id, createdByName: yonetici.name, expiresAt: new Date("2100-01-01T00:00:00Z") })
       .returning({ id: s.photos.id });
     const raw = {
-      documentType: "purchase_receipt",
+      documentType: ek.documentType ?? "purchase_receipt",
       readable: true,
       store,
       storeTaxNo: null,
@@ -89,7 +92,7 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
       vatTotal: vat === null ? { text: null, value: null, confidence: "high" } : tutar(vat),
       vatLines: [],
       paymentMethod: "cash",
-      items: [],
+      items: (ek.items ?? []).map((v, i) => ({ name: `kalem ${i + 1}`, amount: tutar(v) })),
       itemSummary: "süt, buz",
       categoryId: temizlik,
       issues: [],
@@ -117,6 +120,9 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
     foto.keCarrefour = await fis("CARREFOUR", 3_333, null, "K-2");
     foto.keKesir = await fis("NAIVAS", 5_260.5, null, "K-3");
     foto.keOnay = await fis("QUICKMART", 1_800, 248.28, "K-4");
+    // Sona eklenir: yukarıdaki fotoğrafların kimlikleri (Türkiye özetlerindeki `fisFotografi`) değişmesin
+    foto.keKesirBuyuk = await fis("NAIVAS", 25_000.5, null, "K-5", { items: [12_000, 8_000] });
+    foto.keFatura = await fis("NAIVAS", 7_400, null, "INV-7", { documentType: "invoice" });
   });
   after(async () => {
     await o?.kapat();
@@ -233,6 +239,27 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
     assert.match(duz(tr.text), /Toplam: 5\.260,50 ₺/);
   });
 
+  test("(b) Nairobi: küsuratlı toplam okumanın denetim metinlerine de yuvarlanıp yazılmaz (büyük tutar, tutmayan kalemler)", async () => {
+    const r = await blok("nairobi", foto.keKesirBuyuk);
+    assert.ok(r.ok);
+    const t = duz(r.text);
+    assert.match(t, /Toplam: küsuratlı okundu/);
+    // Fişte 25.000,50 yazıyor: 25.001 (yuvarlanmış) da 25.000 de fişin tutarı değil; hiçbir satırda yok
+    assert.doesNotMatch(t, /25\.00[01]/);
+    assert.match(t, /- Tutar alışılmadık büyük; fişle karşılaştırın\./);
+    assert.match(t, /- Kalemlerin toplamı fiş toplamını tutmuyor; toplamı fişle karşılaştırın\./);
+    assert.doesNotMatch(t, TL_IZI);
+    // Kartın uyarıları da aynı okumadan: yuvarlanmış tutar karta da sızmaz
+    const k = acik(await kart("nairobi", "kasadan_cikan_ekle", { tur: "harcama", tutar: 25_000, yer: "Naivas", belge: "fis", harcamalaraYaz: false, fisFotografi: foto.keKesirBuyuk }), "küsuratlı büyük fiş");
+    assert.doesNotMatch(duz(k.kart.warnings), /25\.001|Fişte okunan toplam/);
+    assert.match(duz(k.kart.warnings), /Tutar alışılmadık büyük; fişle karşılaştırın\./);
+    // Türkiye'de aynı fiş bugünkü metinle (kuruşuyla)
+    const tr = await blok("tuzla", foto.keKesirBuyuk);
+    assert.ok(tr.ok);
+    assert.match(duz(tr.text), /- Kalemlerin toplamı 20\.000 ₺, fiş toplamı 25\.000,50 ₺; toplamı fişle karşılaştırın\./);
+    assert.match(duz(tr.text), /- Tutar alışılmadık büyük \(25\.000,50 ₺\); fişle karşılaştırın\./);
+  });
+
   test("(b) sohbet ucu ekranın şubesinin parasıyla: çerez ya da sayfanın şubesi; Tümü'de ana para birimi", async () => {
     const cerez = await uctanBlok("nairobi", foto.ke);
     assert.ok(cerez.ok);
@@ -275,6 +302,49 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
     assert.doesNotMatch(duz(r.kart), /5\.261|Fişte okunan toplam/);
     const red = await kart("nairobi", "kasadan_cikan_ekle", { tur: "harcama", tutar: 5_260.5, yer: "Naivas", belge: "fis", harcamalaraYaz: false, fisFotografi: foto.keKesir });
     assert.deepEqual(red, { hata: KESIRSIZ_TUTAR });
+  });
+
+  // ---------------------------------------------------------------- (d) Fatura kuralı şubenin profilinden
+
+  test("(d) fatura türü fiş: Nairobi'de Paraşüt sözü yok, gider Aylık harcamalar'a yazdırılır; Türkiye'de bugünkü kural", async () => {
+    const FATURA_YONERGESI = /faturaysa harcamalaraYaz false, değilse true/;
+    const ke = await blok("nairobi", foto.keFatura);
+    assert.ok(ke.ok, ke.ok ? "" : ke.error);
+    assert.match(ke.text, /Belge: fatura/);
+    assert.doesNotMatch(ke.text, /Paraşüt/);
+    assert.doesNotMatch(ke.text, FATURA_YONERGESI);
+    assert.match(ke.text, /Aylık harcamalar'a da yazılsın mı kullanıcıya sorma, harcamalaraYaz true\)/);
+    assert.doesNotMatch(duz(ke.text), TL_IZI);
+    // Sohbet ucu da aynı (ekranın şubesi Nairobi)
+    const uc = await uctanBlok("tuzla", foto.keFatura, "nairobi");
+    assert.ok(uc.ok);
+    assert.equal(uc.text, ke.text);
+    // Türkiye'de (şube ve "Tümü") aynı fiş bugünkü yönerge ve Paraşüt uyarısıyla
+    for (const k of KAPSAMLAR) {
+      const tr = await blok(k, foto.keFatura);
+      assert.ok(tr.ok);
+      assert.match(tr.text, FATURA_YONERGESI, k);
+      assert.match(tr.text, /- Bu bir fatura\. Paraşüt'e de gelecekse Aylık harcamalar'a eklemeyin\./, k);
+    }
+    // Harcama kartı: Nairobi'nin kaydında Paraşüt uyarısı yok (kullanıcı Vazgeç'e yönlendirilmez); Tuzla'nın ve işletme
+    // genelinin kaydında bugünkü uyarı
+    const harcama = { kategori: "Temizlik", tutar: 7_400, tarih: BUGUN, odemeSekli: "kart", fisFotografi: foto.keFatura };
+    const keKart = acik(await kart("nairobi", "harcama_ekle", harcama), "Nairobi harcama");
+    assert.equal(keKart.branch, "nairobi");
+    assert.doesNotMatch(kararli(keKart.kart), /Paraşüt/);
+    assert.doesNotMatch(kararli(keKart), TL_IZI);
+    const PARASUT_UYARISI = "Bu bir fatura: Paraşüt'e de gelecekse Aylık harcamalar'a ikinci kez yazılmasın; öyleyse Vazgeç deyin.";
+    const trKart = acik(await kart("tuzla", "harcama_ekle", harcama), "Tuzla harcama");
+    assert.ok((trKart.kart.warnings as string[]).includes(PARASUT_UYARISI), JSON.stringify(trKart.kart.warnings));
+    const genel = acik(await kart("tuzla", "harcama_ekle", { ...harcama, sube: "işletme geneli" }), "işletme geneli harcama");
+    assert.ok((genel.kart.warnings as string[]).includes(PARASUT_UYARISI), JSON.stringify(genel.kart.warnings));
+    // Kasadan çıkan: Nairobi'de fatura türü fiş Aylık harcamalar'a yazılarak açılır (gider gelir-gidere düşer)
+    const cikan = acik(
+      await kart("nairobi", "kasadan_cikan_ekle", { tur: "harcama", tutar: 7_400, yer: "Naivas", belge: "fatura", kategori: "Temizlik", harcamalaraYaz: true, fisFotografi: foto.keFatura }),
+      "Nairobi kasadan çıkan",
+    );
+    assert.deepEqual(cikan.kart.effects, ["kasa", "gelirGider"]);
+    assert.doesNotMatch(kararli(cikan.kart), /Paraşüt/);
   });
 
   test("(c) Nairobi: fişli kartın onayı Nairobi'ye fotoğrafıyla yazar; işlem geçmişinde ₺ ve TL yok", async () => {

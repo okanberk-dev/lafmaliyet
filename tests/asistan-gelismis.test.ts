@@ -153,7 +153,11 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   // Uç sayfayı kuruluma verir; kurulum ekranın şubesini çerezden önce, "bugün"ü iş günüyle yazar
   assert.match(code("src/server/ai/assistant/handler.ts"), /deps\.setup\(parsed\.data\.page\)/);
   const service = code("src/server/ai/assistant/service.ts");
-  assert.match(service, /screenBranch\(page\?\.branch, cookie\.branches\)/);
+  // Ekranın kapsamı tek yerde çözülür (araçlar, fişin veri bloğu ve asistanın fiş yüklemesi aynı kuralı kullanır)
+  assert.match(service, /const branch = await ekranKapsami\(page\?\.branch\);/);
+  const kapsam = code("src/server/ekran-kapsami.ts");
+  assert.match(kapsam, /const shown = screenBranch\(sube, cookie\.branches\);/);
+  assert.match(kapsam, /return shown !== null && shown !== cookie\.scope \? branchScope\(shown\) : cookie;/);
   assert.match(service, /withBranchScope\(branch\.scope, fn\)/);
   assert.match(service, /contextBlock\(\{ today: businessDate\(now\), calendarDay: todayTR\(now\)/);
   // Kabuk ekranın şubesini asistana verir (kenar çubuğunun seçicisiyle aynı çizim)

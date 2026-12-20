@@ -1,14 +1,14 @@
 import "server-only";
 
 import { assistantEnabled } from "@/lib/assistant/protocol";
-import { screenBranch, type AssistantPage } from "@/lib/assistant/page-context";
 import { ALL_BRANCHES } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { todayTR } from "@/lib/reminders";
 import { adminLevel } from "@/lib/roles";
 import { getCurrentUser } from "@/server/auth/dal";
 import { chatReceiptBlock } from "@/server/assistant-ops/receipt";
-import { branchScope, withBranchScope } from "@/server/branch-scope";
+import { withBranchScope } from "@/server/branch-scope";
+import { ekranKapsami } from "@/server/ekran-kapsami";
 import { sameOrigin } from "@/server/same-origin";
 
 import { assistantClient, assistantStatus, finishAssistantCall, startAssistantCall } from "../claude";
@@ -24,15 +24,8 @@ import { ASSISTANT_TOOLS } from "./tools";
  * okur. Şube gelmezse, tanınmıyorsa ya da kapalıysa çerezdeki seçim. Kapsam istekte bir kez çözülür, bütün araç
  * turları ve işlem kartlarının planı withBranchScope içinde çalışır. "Bugün" iş günüdür (05:00'te döner; businessDate).
  * Araçların bağlantıları göreli (/panel/...) kurulur: asistan panelin içinde. Sohbete eklenen fişin okuması da aynı
- * şubenin parasıyla (`ekranKapsami`; "Tümü"de ana para birimi).
+ * şubenin parasıyla (`ekranKapsami`, src/server/ekran-kapsami.ts; "Tümü"de ana para birimi).
  */
-
-/** Açık ekranın şube kapsamı: tarayıcının gönderdiği şube (tanınır ve çerezdekinden farklıysa), değilse çerezdeki seçim */
-async function ekranKapsami(page?: AssistantPage) {
-  const cookie = await branchScope();
-  const shown = screenBranch(page?.branch, cookie.branches);
-  return shown !== null && shown !== cookie.scope ? branchScope(shown) : cookie;
-}
 
 export const liveAssistantDeps: AssistantDeps = {
   enabled: () => assistantEnabled(),
@@ -46,11 +39,11 @@ export const liveAssistantDeps: AssistantDeps = {
   start: (userId, opts) => startAssistantCall(userId, undefined, undefined, opts),
   finish: (callId, outcome, ms) => finishAssistantCall(callId, outcome, ms),
   receipt: async (userId, photoId, page) => {
-    const { scope, branches } = await ekranKapsami(page);
+    const { scope, branches } = await ekranKapsami(page?.branch);
     return chatReceiptBlock(userId, photoId, scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null));
   },
   setup: async (page) => {
-    const branch = await ekranKapsami(page);
+    const branch = await ekranKapsami(page?.branch);
     const now = new Date();
     return {
       client: assistantClient(),

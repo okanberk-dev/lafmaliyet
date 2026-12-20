@@ -370,14 +370,18 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
     e.target.value = "";
     if (!file || photo.busy) return;
     setAnnounce("Fiş fotoğrafı yükleniyor");
-    const r = await photo.upload(file, { kind: "fis", day: businessDate(), read: true });
+    // Ekranın şubesi yüklemeyle gider: fiş, sohbetin veri bloğu ve kartıyla aynı şubenin parasında okunur (çerez sekmeler
+    // arasında ortak; başka sekmede seçici değişse de çip bu ekranın şubesinin parasıyla yazar)
+    const r = await photo.upload(file, { kind: "fis", day: businessDate(), read: true, branch });
     if (!r) {
       setAnnounce("Fiş fotoğrafı eklenemedi");
       return;
     }
     const reading = r.reading?.kind === "fis" ? r.reading : null;
-    // Tutar fişi okuyan yüklemenin para birimiyle (yanıtın `paraBirimi`; yoksa ana para birimi: receiptChipText)
-    setReceipt({ id: r.photo.id, text: receiptChipText(reading, r.readError, r.paraBirimi ? paraBicimi(r.paraBirimi) : undefined) });
+    // Tutar fişi okuyan yüklemenin para birimiyle (yanıtın `paraBirimi`). Alan boş metinse (şube kütüğü okunamadı) ya da
+    // tanınmayan bir kodsa tutarın yerine "—" yazılır, Türk lirası varsayılmaz; alan hiç yoksa (okunmamış fiş: çipte tutar
+    // zaten yok) receiptChipText'in varsayılanı
+    setReceipt({ id: r.photo.id, text: receiptChipText(reading, r.readError, r.paraBirimi === undefined ? undefined : paraBicimi(r.paraBirimi)) });
     setAnnounce("Fiş fotoğrafı eklendi; gönderince asistan kartı hazırlar");
   };
 

@@ -894,7 +894,7 @@ async function receiptPart(photoId: number | undefined, ctx: PreviewCtx, sube: F
   const args: ReceiptArgs = { photoId, ownerId: ctx.userId, receiptDate: r.facts.receiptDate, receiptNo: r.facts.receiptNo, vat: r.facts.vat };
   const line: OpCardLine = { label: "Fiş fotoğrafı", to: r.facts.receiptDate ? `Ekli (fişin tarihi ${dateTR(r.facts.receiptDate)})` : "Ekli" };
   const expenseDay = card.toExpenses && card.day ? expenseDateFor(card.day, r.facts.receiptDate) : null;
-  return { args, line, docType: r.facts.docType, expenseDay, warnings: receiptCardWarnings(r.facts, { amount: card.amount, day: card.day, expenseDay }, r.para) };
+  return { args, line, docType: r.facts.docType, expenseDay, parasut: r.parasut, warnings: receiptCardWarnings(r.facts, { amount: card.amount, day: card.day, expenseDay }, r.para) };
 }
 
 const cashOutArgs = z.object({
@@ -1058,8 +1058,9 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
       if (receipt.args.vat !== null) lines.push({ label: "KDV (fişten)", to: para.tl(receipt.args.vat, 2) });
     }
     const pastMonth = input.tarih.slice(0, 7) < today(ctx).slice(0, 7) ? ["Geçmiş ayın giderine yazılır: o ayın kârı değişir."] : [];
-    // Fatura ve e-Arşiv Paraşüt'ten de gelir: Aylık harcamalar'a ikinci kez yazılmasın (kasanın fiş formuyla aynı uyarı)
-    const invoice = receipt?.docType === "fatura" || receipt?.docType === "e_arsiv" ? ["Bu bir fatura: Paraşüt'e de gelecekse Aylık harcamalar'a ikinci kez yazılmasın; öyleyse Vazgeç deyin."] : [];
+    // Fatura ve e-Arşiv Paraşüt'ten de gelir: Aylık harcamalar'a ikinci kez yazılmasın (kasanın fiş formuyla aynı uyarı).
+    // Paraşüt'ün olmadığı şubenin kaydında (şubenin profilinden; receipt.ts fisOkumaKapsami) uyarı yok: fatura başka yerden gelmez
+    const invoice = receipt?.parasut && (receipt.docType === "fatura" || receipt.docType === "e_arsiv") ? ["Bu bir fatura: Paraşüt'e de gelecekse Aylık harcamalar'a ikinci kez yazılmasın; öyleyse Vazgeç deyin."] : [];
     return {
       card: {
         title: `${cleanName(cat.name)} gideri eklenecek: ${para.tl(input.tutar, 2)}`,

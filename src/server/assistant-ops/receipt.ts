@@ -10,6 +10,7 @@ import { ToolInputError } from "@/lib/mcp/answers/common";
 import { subeParasi } from "@/lib/para";
 import { normalizeReceipt, type ReceiptReading } from "@/lib/photo-read/receipt";
 import { ReceiptRaw } from "@/lib/photo-read/schemas";
+import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 import { cashOutCategories } from "@/server/data/cash-outs";
 import { getDb, schema as s } from "@/server/db";
@@ -27,20 +28,26 @@ import { getPhoto, type PhotoRow } from "@/server/storage/photos";
  *
  * Okuma bir şubenin parasıyla kurulur (`FisSubesi`; docs/PARA-BICIMI.md › PN10'dan sonra): sohbette açık ekranın şubesi
  * (service.ts), kartta kaydın şubesi (preview.ts receiptPart), "Tümü"de ve işletme geneli kayıtta ana para birimi. Para
- * dönüşümü yok: fişin rakamları olduğu gibi, denetim metinleri ve tutarlar şubenin biçimiyle.
+ * dönüşümü yok: fişin rakamları olduğu gibi, denetim metinleri ve tutarlar şubenin biçimiyle. Fatura kuralı da şubenin
+ * profilinden: Paraşüt'ün olmadığı şubede ("Paraşüt hesabı" kartının açılmadığı şube; `ayarKartiTipteAcik`) fatura
+ * Paraşüt'ten gelmez, "Paraşüt'e de gelecekse eklemeyin" denmez ve yönerge fatura için de Aylık harcamalar'a yazdırır.
  */
 
-/** Okumanın şubesi: para birimi ve tekrar denetiminin kapsamı bundan. `null`: "Tümü" ya da işletme geneli (ana para birimi) */
-export type FisSubesi = Pick<BranchRow, "id" | "currency"> | null;
+/**
+ * Okumanın şubesi: para birimi, tekrar denetiminin kapsamı ve Paraşüt kuralı (ülke, iş türü) bundan. `null`: "Tümü" ya da
+ * işletme geneli (ana para birimi, Paraşüt var)
+ */
+export type FisSubesi = Pick<BranchRow, "id" | "currency" | "country" | "businessType"> | null;
 
 /**
  * Okumanın para biçimi ve tekrar denetiminin kayıtları. Ana para birimindeki şubede ve "Tümü"de bugünkü gibi bütün
  * şubelerin kayıtları (Türkiye çıktısı bayt bayt aynı); ana para birimi olmayan şubede yalnız o şubenin kayıtları:
- * başka para birimindeki tutarla karşılaştırma anlamsız (dönüşüm yok), uyarının tutarı da şubenin biçimiyle yazılır
+ * başka para birimindeki tutarla karşılaştırma anlamsız (dönüşüm yok), uyarının tutarı da şubenin biçimiyle yazılır.
+ * `parasut`: şubede Paraşüt var mı (fatura kuralı); "Tümü"de ve işletme geneli kayıtta var
  */
-export function fisOkumaKapsami(sube: FisSubesi): { para: ParaBicimi; scope: ReceiptLookupScope | undefined } {
+export function fisOkumaKapsami(sube: FisSubesi): { para: ParaBicimi; scope: ReceiptLookupScope | undefined; parasut: boolean } {
   const para = subeParasi(sube);
-  return { para, scope: sube && yabanciParada(para.birim) ? { branchId: sube.id, allCategories: true } : undefined };
+  return { para, scope: sube && yabanciParada(para.birim) ? { branchId: sube.id, allCategories: true } : undefined, parasut: !sube || ayarKartiTipteAcik("parasut", sube) };
 }
 
 export const RECEIPT_GONE = "Fiş fotoğrafı bulunamadı ya da süresi doldu; fotoğrafı yeniden ekleyin.";
@@ -66,6 +73,8 @@ export interface ChatReceipt {
   itemCount: number;
   /** Okumanın para biçimi (şubenin; `fisOkumaKapsami`): kartın ve veri bloğunun tutarları bununla */
   para: ParaBicimi;
+  /** Okumanın şubesinde Paraşüt var mı (`fisOkumaKapsami`): veri bloğunun fatura yönergesi ve harcama kartının fatura uyarısı */
+  parasut: boolean;
 }
 
 /** Fotoğrafın son başarılı fiş okuması (yoksa null), kasanın kurallarıyla (yönetici), şubenin parasıyla */
@@ -78,9 +87,9 @@ async function readingOf(photoId: number, day: string, sube: FisSubesi): Promise
     .limit(1);
   const raw = call ? ReceiptRaw.safeParse(call.result) : null;
   if (!raw?.success) return { reading: null, categoryName: null, itemCount: 0 };
-  const { para, scope } = fisOkumaKapsami(sube);
+  const { para, scope, parasut } = fisOkumaKapsami(sube);
   const [categories, recent] = await Promise.all([cashOutCategories("admin"), recentReceipts(day, false, scope)]);
-  const reading = normalizeReceipt(raw.data, { day, categories, recent, staff: false }, para);
+  const reading = normalizeReceipt(raw.data, { day, categories, recent, staff: false, parasut }, para);
   const categoryName = reading.ok && reading.values.categoryId !== null ? (categories.find((c) => c.id === reading.values.categoryId)?.name ?? null) : null;
   return { reading, categoryName, itemCount: reading.ok ? raw.data.items.length : 0 };
 }
@@ -94,7 +103,8 @@ export async function chatReceipt(userId: number, photoId: number, sube: FisSube
   if (problem) throw new ToolInputError(problem);
   const cashDay = businessDate(now);
   const { reading, categoryName, itemCount } = await readingOf(photoId, cashDay, sube);
-  return { photoId, reading, facts: receiptFacts(reading), categoryName, cashDay, itemCount, para: subeParasi(sube) };
+  const { para, parasut } = fisOkumaKapsami(sube);
+  return { photoId, reading, facts: receiptFacts(reading), categoryName, cashDay, itemCount, para, parasut };
 }
 
 /**
@@ -104,7 +114,7 @@ export async function chatReceipt(userId: number, photoId: number, sube: FisSube
 export async function chatReceiptBlock(userId: number, photoId: number, sube: FisSubesi): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
   try {
     const r = await chatReceipt(userId, photoId, sube);
-    return { ok: true, text: receiptContextBlock({ photoId, reading: r.reading, categoryName: r.categoryName, cashDay: r.cashDay }, r.para) };
+    return { ok: true, text: receiptContextBlock({ photoId, reading: r.reading, categoryName: r.categoryName, cashDay: r.cashDay, parasut: r.parasut }, r.para) };
   } catch (e) {
     if (e instanceof ToolInputError) return { ok: false, error: e.message };
     throw e;
