@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.108.0 (20 Aralık 2026)
+
+- Ödemeler'de bir hatırlatıcının muhtasar mı, kira stopajı mı, ikisi de değil mi olduğu artık hatırlatıcı penceresinde seçilebiliyor; seçilmeyenler eskisi gibi başlığından tanınıyor, nakit planı ve vergi takvimi değişmiyor.
+
 ## 0.107.0 (20 Aralık 2026)
 
 - Satışlar'da kasanın mağaza kataloğundan gelen ürünler artık "Mağaza ürünü" olarak ayrı görünüyor ve eşleşmeyen ürün sayısına girmiyor; ay toplamı ve kâr değişmedi.
