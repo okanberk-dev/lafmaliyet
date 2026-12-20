@@ -22,6 +22,7 @@ import {
   type PosDayPush,
 } from "@/lib/asilpos/day";
 import { ASILPOS_AUTO_BY } from "@/lib/asilpos/gun-sonu";
+import { KESIR_NEDENI } from "@/lib/asilpos/status";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { paraBicimi } from "@/lib/format";
 import { kesirAsar } from "@/lib/para";
@@ -57,6 +58,11 @@ export interface EndpointResult {
   body: Record<string, unknown>;
   /** Yanıtın ek başlıkları (503 currency_not_ready: Retry-After); uç yanıta ekler */
   headers?: Record<string, string>;
+  /**
+   * Retin yalnız durum kaydına giden ayrıntısı (P12 artığı; kasaya gitmez, gövde sözleşmesi aynı): kesirsiz para biriminde
+   * küsurat `{ reason: KESIR_NEDENI, expected }` (Ayarlar › AsilPOS kartı ve zil küsuratı söyler; src/server/asilpos/status.ts)
+   */
+  kayit?: { reason: string; expected: string };
 }
 
 /**
@@ -90,7 +96,7 @@ async function currencyRejection(db: DB, branchId: string, day: PosDayPush): Pro
   const kesirli = posDayTutarlari(day).filter(([, v]) => kesirAsar(v, para)).map(([yol]) => yol);
   if (kesirli.length) {
     console.warn("[asilpos] kesirsiz para biriminde küsuratlı tutar, gün yazılmadı:", day.date, expected, kesirli.slice(0, 20).join(", "));
-    return { status: 400, body: { error: "invalid", field: kesirli[0] } };
+    return { status: 400, body: { error: "invalid", field: kesirli[0] }, kayit: { reason: KESIR_NEDENI, expected } };
   }
   return null;
 }
