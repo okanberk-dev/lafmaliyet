@@ -9,7 +9,7 @@ import { test } from "node:test";
 
 import { OP_INPUTS } from "../src/lib/assistant/op-specs";
 import { assistantRequest } from "../src/lib/assistant/protocol";
-import { KESIRLI_TOPLAM_BLOK, KESIRLI_TOPLAM_KART, RECEIPT_DEFAULT_MESSAGE, receiptCardWarnings, receiptChipText, receiptContextBlock, receiptFacts } from "../src/lib/assistant/receipt";
+import { KESIRLI_TOPLAM_BLOK, KESIRLI_TOPLAM_KART, RECEIPT_DEFAULT_MESSAGE, receiptCardWarnings, receiptChipStale, receiptChipText, receiptContextBlock, receiptFacts } from "../src/lib/assistant/receipt";
 import { paraBicimi } from "../src/lib/format";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { normalizeReceipt, type ReceiptReading } from "../src/lib/photo-read/receipt";
@@ -221,9 +221,17 @@ test("çip: para birimi okunamadıysa ya da tanınmıyorsa tutarın yerine çizg
   const panel = read("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(panel, /r\.paraBirimi === undefined \? undefined : paraBicimi\(r\.paraBirimi\)/);
   assert.match(panel, /photo\.upload\(file, \{ kind: "fis", day: businessDate\(\), read: true, branch \}\)/);
-  // Çip, okunduğu şubeyle saklanır; ekranın şubesi değişince (seçici, aynı sekme) çip kalkar: eski şubenin parası kalmaz
-  assert.match(panel, /setReceipt\(\{ id: r\.photo\.id, branch, text: /);
-  assert.match(panel, /if \(receipt && receipt\.branch !== branch\) setReceipt\(null\);/);
+  // Çip, okunduğu para birimiyle saklanır; ekran başka para birimli şubeye dönünce (seçici, aynı sekme) çip kalkar: eski
+  // şubenin parası kalmaz. Aynı para birimli ekranlar arasında (Tuzla, Marina, "Tümü") çip kalır
+  assert.match(panel, /setReceipt\(\{ id: r\.photo\.id, para: r\.paraBirimi, text: /);
+  assert.match(panel, /if \(receipt && receiptChipStale\(receipt\.para, para\)\) setReceipt\(null\);/);
+  assert.match(read("src/components/panel/assistant/assistant-gate.tsx"), /const \{ birim \} = await seciliParaDurumu\(scope\);/);
+  assert.equal(receiptChipStale("TRY", "TRY"), false, "Tuzla → Marina → Tümü: çip kalır");
+  assert.equal(receiptChipStale("TRY", "KES"), true, "Tuzla → Nairobi: çip kalkar");
+  assert.equal(receiptChipStale("KES", "TRY"), true, "Nairobi → Tuzla: çip kalkar");
+  assert.equal(receiptChipStale(undefined, "KES"), false, "okunmamış fiş (tutar yok): kalır");
+  assert.equal(receiptChipStale("", "KES"), false, "kütük okunamadı (çipte —): kalır");
+  assert.equal(receiptChipStale("KES", null), false, "ekranın parası okunamadı: kalır");
   assert.match(read("src/components/panel/photo-picker.tsx"), /if \(o\.branch\) form\.append\("sube", o\.branch\);/);
   assert.match(read("src/app/api/foto/route.ts"), /ekranSubesi: sube/);
 });

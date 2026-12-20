@@ -198,7 +198,8 @@ Sahibin isteği (Dalga 3): "telefonda çekince kart hazırlanır".
 - **Çip:** yazı kutusunun üstünde küçük resim ve okunan ("245,50 ₺ · Migros · 26.11.2026" ya da "Okunamadı: …"),
   Kaldır düğmesi. Soru yazılmadan da gönderilir ("Bu fişi kaydet."). Fiş **kaldırılana, kartı yapılana ya da yeni
   sohbete kadar** her soruyla gider (asistan soru sorarsa yanıtınızda da fiş bağlamda kalır); sorunun balonunda küçük
-  resmi.
+  resmi. Seçici başka para birimli şubeye çevrilirse çip kalkar, fiş o ekranda yeniden eklenir; aynı para birimli
+  şubeler ve "Tümü" arasında geçişte çip kalır.
 - **Sunucu:** istek yalnız fotoğrafın kimliğini taşır (`photo: { id }`); okumayı istemci göndermez. Sohbet ucu
   (`handler.ts` → `src/server/assistant-ops/receipt.ts` `chatReceiptBlock`) fotoğrafı denetler: **fiş türünde, yükleyeni
   soran yönetici, bir kayda bağlanmamış, süresi işliyor** (onay bekleyen bir isteğin tuttuğu süresiz fotoğraf da
@@ -214,7 +215,10 @@ Sahibin isteği (Dalga 3): "telefonda çekince kart hazırlanır".
   kaydın şubesi (işletme geneli harcamada ana para birimi). Çip, fişi okuyan yüklemenin para birimiyle yazar
   (`POST /api/foto` yanıtının `paraBirimi`'si). Asistan yüklemede ekranının şubesini gönderir (form alanı `sube`) ve
   yöneticinin fiş okuması o şubenin parasıyla yapılır (`fotografParasi`, veri bloğuyla aynı kural:
-  `src/server/ekran-kapsami.ts`): çerez başka sekmede değişmiş olsa da çip, veri bloğu ve kart aynı şubenin parasında.
+  `src/server/ekran-kapsami.ts`): çerez başka sekmede değişmiş olsa da çip, veri bloğu ve kart aynı şubenin parasında. Aynı sekmede seçici başka para
+  birimli şubeye dönerse çip kalkar (`receiptChipStale`: çipin para birimi ekranınkinden farklı; ekranın para birimini
+  asistanın kapısı verir), aynı para birimli ekranlar arasında kalır: veri bloğu ve kart gönderimde ekranın şubesiyle
+  kurulur.
   Para birimi okunamadıysa ya da tanınmıyorsa çipte tutarın yerine "—" yazılır, Türk lirası varsayılmaz. Ana para
   birimindeki şubede ve "Tümü"de çıktı önceki gibidir (tekrar
   denetimi bütün şubelerin kayıtlarıyla); ana para birimi olmayan şubede ("Nairobi") tutarlar şubenin biçimiyle

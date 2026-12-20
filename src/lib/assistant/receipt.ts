@@ -83,6 +83,16 @@ export function receiptContextBlock(
 }
 
 /**
+ * Eklenmiş fiş çipi ekranın para birimi değişince bayatlar mı: çip, fişi okuyan yüklemenin para birimiyle yazılıdır
+ * (`paraBirimi`). Ekran başka para birimli şubeye dönünce çip kalkar (eski şubenin parasıyla kalmasın; fiş yeni ekranda
+ * yeniden eklenir). Aynı para birimli ekranlar arasında (Tuzla, Marina, "Tümü") çip kalır: metni zaten aynıdır, veri bloğu
+ * ve kart gönderimde ekranın şubesiyle kurulur. İkisinden biri bilinmiyorsa (alan yok, kütük okunamadı) çip kalır
+ */
+export function receiptChipStale(chipPara: string | null | undefined, ekranPara: string | null | undefined): boolean {
+  return Boolean(chipPara) && Boolean(ekranPara) && chipPara !== ekranPara;
+}
+
+/**
  * Sohbetin yazı kutusunun üstündeki fiş çipinin metni: "245,50 ₺ · Migros", okunamadıysa nedeni. `para`: fotoğrafı okuyan
  * yüklemenin para birimi (POST /api/foto yanıtının `paraBirimi`'si; asistan yüklemede ekranının şubesini gönderir, okuma
  * onunla yapılır: çip, veri bloğu ve kart aynı şubenin parasında)

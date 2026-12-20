@@ -794,7 +794,9 @@ dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetl
   `tests/asistan-fis-sube-parasi-db.test.ts` (Türkiye'nin veri bloğu, sohbet ucu ve fişli kartları değişiklikten önceki
   kodla alınmış sha256 özetleriyle aynı; Nairobi'nin veri bloğu, tekrar denetimi, küsurat, fatura türü fiş, sohbet ucu,
   kart ve onay), `tests/asistan-fis.test.ts`, `tests/foto-sube-parasi-db.test.ts` (`paraBirimi`, yüklemenin gönderdiği
-  ekranın şubesi), `tests/yabanci-kart-dosya-db.test.ts`.
+  ekranın şubesi), `tests/yabanci-kart-dosya-db.test.ts`. Çipin ömrü: seçici aynı sekmede başka para birimli şubeye dönerse çip kalkar (`receiptChipStale`; ekranın para birimini
+  asistanın kapısı `seciliParaDurumu` ile verir), aynı para birimli ekranlar arasında (Tuzla, Marina, "Tümü") kalır.
+
 - **Kapalı kalanlar:** hatırlatıcı ve ödendi kartı (Ödemeler ekranı yabancı şubede kapalı; ödendi kartı artık
   hatırlatıcının şubesiyle de kapıdan geçer: "Tümü"den adıyla seçilen Nairobi hatırlatıcısı eskiden "₺" ile açılıyordu),
   zayi ve mal girişi kartı (Türkiye kataloğu ve maliyeti), fiyat, fatura, tedarikçi ve Paraşüt kartları (işletme geneli),
