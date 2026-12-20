@@ -555,13 +555,13 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
 
       // Sohbet ucunun veri bloğu: okunanlar ve önerilen kategori; başkasının fotoğrafı eklenemez
       const p1 = await upload(users.ali, 245.5);
-      const block = await receipt.chatReceiptBlock(users.ali.id, p1);
+      const block = await receipt.chatReceiptBlock(users.ali.id, p1, null);
       assert.ok(block.ok, block.ok ? "" : block.error);
       assert.match(block.text, new RegExp(`<fis_fotografi fisFotografi=${p1}>`));
       assert.match(block.text, /Toplam: 245,50 ₺/);
       assert.match(block.text, /Önerilen kategori: Market/);
       assert.doesNotMatch(block.text, /1234567890/, "satıcının vergi numarası gitmez");
-      const foreign = await receipt.chatReceiptBlock(users.veli.id, p1);
+      const foreign = await receipt.chatReceiptBlock(users.veli.id, p1, null);
       assert.deepEqual(foreign, { ok: false, error: "Bu fotoğrafı siz eklemediniz; fişi sohbete kendiniz ekleyin." });
       await assert.rejects(open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "harcama", tutar: 245.5, belge: "fis", kategori: "Market", harcamalaraYaz: true, fisFotografi: p1 }, { who: users.veli }), /siz eklemediniz/);
 
@@ -582,7 +582,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       assert.equal(row.vat, 22.32);
       assert.ok((await photos.getPhoto(p1))!.linkedAt, "onayda bağlandı");
       // Bağlanan fiş ikinci kez eklenemez
-      assert.deepEqual(await receipt.chatReceiptBlock(users.ali.id, p1), { ok: false, error: "Bu fiş zaten bir kayda bağlı; ikinci kez eklenmez." });
+      assert.deepEqual(await receipt.chatReceiptBlock(users.ali.id, p1, null), { ok: false, error: "Bu fiş zaten bir kayda bağlı; ikinci kez eklenmez." });
 
       // Harcama (kartla ödenmiş fiş): gider fotoğrafı ve KDV'siyle; kart yazılmadan önce fiş başka kayda bağlanırsa bayat
       const p2 = await upload(users.ali, 120, { paymentMethod: "card" });
@@ -609,7 +609,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       // Teslime fiş eklenmez; okunmamış fotoğraf da eklenir (okunamadı, kart uyarır)
       await assert.rejects(open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "teslim", tutar: 10, belge: "yok", harcamalaraYaz: false, fisFotografi: p3 }), /teslimde fiş olmaz/);
       const { id: bare } = await photos.savePhoto({ kind: "fis", bytes: slipPng(["FIS", "1", "2", "3"]), contentType: "image/png", userId: users.ali.id });
-      const unread = await receipt.chatReceiptBlock(users.ali.id, bare);
+      const unread = await receipt.chatReceiptBlock(users.ali.id, bare, null);
       assert.ok(unread.ok && /Fiş okunamadı/.test(unread.text), "okunamadı bloğu");
       const blind = await open("harcama_ekle", { kategori: "Market", tutar: 30, tarih: todayTR(), fisFotografi: bare });
       assert.ok(blind.warnings.includes("Fişin toplamı okunamadı; tutarı fişle karşılaştırın."), blind.warnings.join(" | "));

@@ -35,6 +35,7 @@ import { getCurrentUser, type CurrentUser } from "./auth/dal";
 import { LEGACY_COOKIES, readCookie, SESSION_COOKIE } from "./auth/session";
 import { listBranches } from "./branches";
 import { getDb, schema as s, type DB } from "./db";
+import { istekAni, onGetirmeBitti } from "./istek-ani";
 import { UserError } from "./user-error";
 
 /**
@@ -214,11 +215,15 @@ export async function branchScope(raw?: unknown, db?: DB): Promise<BranchScopeSt
  *
  * İSTEK DIŞINDA (göç betiği, arka plan işi, test, `npm run build` sırasındaki ön üretim) `cookies()` fırlatır:
  * o zaman "hepsi"ye düşeriz, yani süzme yok — betik bütün şubeleri görür, ki doğrusu budur.
+ *
+ * Next'in ön getirme çiziminde okuma baştan durur (`istekAni`) ve çizim bitince reddedilir: o ret yutulmaz, yeniden
+ * fırlatılır (`onGetirmeBitti`). Yutulsaydı ön getirme çizimi "Tümü" ile sürer, sayfanın okumaları süzmesiz yapılırdı
  */
 const requestBranchScope = cache(async (): Promise<BranchScope> => {
   try {
     return await istekSecimiOkumasi();
-  } catch {
+  } catch (e) {
+    if (onGetirmeBitti(e)) throw e;
     return ALL_BRANCHES;
   }
 });
@@ -226,9 +231,14 @@ const requestBranchScope = cache(async (): Promise<BranchScope> => {
 /**
  * İsteğin seçiminin kendisi, yutmadan: istek dışında (`cookies()` fırlar) ya da şube kütüğü okunamazsa reddedilir. Sayfa
  * çiziminde tek `cache` girdisi: `requestBranchScope` ve `currentBranchScopeDurumu` aynı sonucu görür (okuma sonradan
- * başarılı olsa da bu çizim düşen seçimle kalır, veri ile para biçimi ayrışmaz)
+ * başarılı olsa da bu çizim düşen seçimle kalır, veri ile para biçimi ayrışmaz).
+ *
+ * Next'in aynı istekteki ön getirme çiziminde çerezden ve şube kütüğünden önce durur (src/server/istek-ani.ts; oturum
+ * okuması gibi): o çizim kütüğü veritabanından okumaz, bağlantısı yanıttan sonra yarıda kalmaz. İstek dışında ve istek
+ * anındaki çizimde, eylemde, rota işleyicisinde hemen geçer
  */
 const istekSecimiOkumasi = cache(async (): Promise<BranchScope> => {
+  await istekAni();
   const jar = await cookies();
   const branches = await currentBranches();
   const locked = await lockedBranch(branches);
@@ -264,13 +274,15 @@ export async function currentBranchScope(): Promise<BranchScope> {
  * `currentBranchScope` ve seçimin gerçekten okunup okunmadığı: kütük okunamadığı için "Tümü"ye düşen seçim
  * `okunamadi: true` verir. Aynı istekteki seçimle aynı okumadır (sayfa çiziminde ikisi de `istekSecimiOkumasi`'nın tek
  * `cache` girdisini paylaşır). `withBranchScope` içinde verilen
- * kapsam (müdürün kilidiyle) okunmuş sayılır
+ * kapsam (müdürün kilidiyle) okunmuş sayılır. Ön getirme çiziminin bitişi (`onGetirmeBitti`) "okunamadı" sayılmaz,
+ * yeniden fırlatılır
  */
 export async function currentBranchScopeDurumu(): Promise<KapsamDurumu> {
   if (scopeOverride.getStore() !== undefined) return { scope: await currentBranchScope(), okunamadi: false };
   try {
     return { scope: await istekSecimiOkumasi(), okunamadi: false };
   } catch (hata) {
+    if (onGetirmeBitti(hata)) throw hata;
     // İstek dışında (betik, test) seçim gerçekten "Tümü"dür; istekte reddedildiyse kütük okunamamıştır
     const okunamadi = (await istekKabi()) !== null;
     return { scope: await requestBranchScope(), okunamadi, ...(okunamadi ? { hata } : {}) };

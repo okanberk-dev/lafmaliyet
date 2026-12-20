@@ -313,6 +313,14 @@ export function docKindCountryProblem(kind: string, country?: string | null, cur
   return `${DOC_KIND_LABEL[kind]} belgesi bu kişinin şubesinin ülkesinde kullanılmaz; başka bir tür seçin.`;
 }
 
+/**
+ * Verilen şubelerin kişilerinin uyarıları çıkarılmış liste (PN09-eksik; digest-template.ts regroupable `drop`): yabancı para
+ * birimli kasanın kendi personel belgesi Türk lirası haberi sayılmaz. Şubesiz kişinin uyarısı kalır
+ */
+export function docAlertsWithout(alerts: readonly DocAlert[], branchIds: ReadonlySet<string>): DocAlert[] {
+  return alerts.filter((a) => !a.branchId || !branchIds.has(a.branchId));
+}
+
 /** Daha önce bildirilmemiş hatırlatmalar (anahtarı `sent`te olmayan) */
 export function freshDocAlerts(alerts: readonly DocAlert[], sent: ReadonlySet<string>): DocAlert[] {
   return alerts.filter((a) => !sent.has(a.key));

@@ -5,6 +5,7 @@
  */
 
 import { dateTR, type ParaBicimi } from "@/lib/format";
+import { kesirAsar } from "@/lib/para";
 import { addDays, longDateTR } from "@/lib/reminders";
 
 import { clean, foldName, IMAGE_ISSUES, ISSUE_TEXT, lowest, printedAmount, round2, tidyStore, UNREADABLE_TEXT, validDay, type Confidence } from "./common";
@@ -48,6 +49,12 @@ export interface ReceiptContext {
   /** Son eklenenler (günün ±1 kasadan çıkanları, ±7 gün harcamalar): aynı fiş iki kez eklenmesin */
   recent: { date: string; amount: number; store: string | null; receiptNo: string | null }[];
   staff: boolean;
+  /**
+   * Fişin şubesinde Paraşüt var mı (şubenin profilinden; çağıran `ayarKartiTipteAcik("parasut", şube)` ile verir).
+   * Verilmezse var (bugünkü davranış). Yoksa fatura Paraşüt'ten gelmez: "Paraşüt'e de gelecekse" denmez, gider fatura
+   * için de Aylık harcamalar'a yazılır (`toExpensesDefault`)
+   */
+  parasut?: boolean;
 }
 
 /** Bu tutarın üstü alışılmadık (kasadan ödenen fiş için) */
@@ -78,7 +85,8 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z
 
 /**
  * Fişin okunuşu forma: tutarlar, KDV, kategori ve denetimler. Denetim metinlerindeki tutarlar fişin şubesinin para
- * biriminde (`para`; Türkiye şubesinde Türk lirası, bugünkü metin)
+ * biriminde (`para`; Türkiye şubesinde Türk lirası, bugünkü metin). Kesirsiz para biriminde küsuratlı okunan toplam
+ * metinlere yuvarlanıp yazılmaz (yuvarlanmış sayı fişte yoktur; tutar sanılmasın): metin tutarsız kurulur
  */
 export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBicimi): ReceiptReading {
   if (raw.documentType === "z_report") return failed("Bu bir Z raporu, kasadan ödenen bir fiş değil.");
@@ -90,6 +98,8 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
   const imageTrouble = raw.issues.some((i) => IMAGE_ISSUES.includes(i));
   const plain: Confidence = imageTrouble ? "medium" : "high";
   const docType = DOC_TYPE[raw.documentType];
+  /** Tutarın metni; para biriminin kesrini aşıyorsa null (yuvarlanıp yazılmaz). Türk lirasında hep metin */
+  const yazili = (v: number) => (kesirAsar(v, para) ? null : para.money(v));
 
   const total = printedAmount(raw.total);
   const amount = total.value !== null && total.value > 0 ? total.value : null;
@@ -137,8 +147,9 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
   const paymentMethod: PaymentMethod | null = raw.paymentMethod === "cash" ? "nakit" : raw.paymentMethod === "card" ? "kart" : raw.paymentMethod === "other" ? "diger" : null;
   if (paymentMethod === "kart") checks.push({ fields: [], level: "warn", text: "Fiş kartla ödenmiş görünüyor. Para kasadan çıkmadıysa buraya eklemeyin." });
 
-  // Fatura Paraşüt'ten de gelir: Aylık harcamalar'a ikinci kez yazılmasın (personele pencere ayrı söyler)
-  const invoice = docType === "e_arsiv" || docType === "fatura";
+  // Fatura Paraşüt'ten de gelir: Aylık harcamalar'a ikinci kez yazılmasın (personele pencere ayrı söyler). Paraşüt'ün
+  // olmadığı şubede (`ctx.parasut` false) fatura başka yerden gelmez: uyarı yok, gider fiş gibi yazılır
+  const invoice = (docType === "e_arsiv" || docType === "fatura") && ctx.parasut !== false;
   if (invoice && !ctx.staff) {
     checks.push({ fields: [], level: "info", text: `Bu bir ${docType === "e_arsiv" ? "e-Arşiv fatura" : "fatura"}. Paraşüt'e de gelecekse Aylık harcamalar'a eklemeyin.` });
   }
@@ -149,10 +160,19 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
     if (items.length) {
       const sum = round2(items.reduce((a, v) => a + v, 0));
       if (Math.abs(sum - amount) > Math.max(1, amount * 0.01)) {
-        checks.push({ fields: ["amount"], level: "warn", text: `Kalemlerin toplamı ${para.money(sum)}, fiş toplamı ${para.money(amount)}; toplamı fişle karşılaştırın.` });
+        const kalemler = yazili(sum);
+        const toplam = yazili(amount);
+        checks.push({
+          fields: ["amount"],
+          level: "warn",
+          text: kalemler && toplam ? `Kalemlerin toplamı ${kalemler}, fiş toplamı ${toplam}; toplamı fişle karşılaştırın.` : "Kalemlerin toplamı fiş toplamını tutmuyor; toplamı fişle karşılaştırın.",
+        });
       }
     }
-    if (amount > LARGE_RECEIPT) checks.push({ fields: ["amount"], level: "warn", text: `Tutar alışılmadık büyük (${para.money(amount)}); fişle karşılaştırın.` });
+    if (amount > LARGE_RECEIPT) {
+      const toplam = yazili(amount);
+      checks.push({ fields: ["amount"], level: "warn", text: toplam ? `Tutar alışılmadık büyük (${toplam}); fişle karşılaştırın.` : "Tutar alışılmadık büyük; fişle karşılaştırın." });
+    }
   }
 
   if (receiptDate) {

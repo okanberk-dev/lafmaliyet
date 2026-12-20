@@ -1,0 +1,104 @@
+{
+  "feature": "kasa-okc",
+  "synthetic": true,
+  "note": "Sentetik (canlı istek yapılmadı; anahtar yok): scripts/foto-eval/make-images.py yazarkasa-z-ozet-oransiz.jpg'nin rakamları (banka POS Z'si; oran satırı basılmamış, günün KDV'si yalnız ÖZET'te TOPLAM KDV: kdvGroups boş). Gerçek yanıt canlı değerlendirmede",
+  "imagePath": "img/yazarkasa-z-ozet-oransiz.jpg",
+  "ms": 12000,
+  "model": "claude-opus-5-5",
+  "stop_reason": "end_turn",
+  "stop_details": null,
+  "usage": {
+    "input_tokens": 9000,
+    "output_tokens": 900,
+    "iterations": [
+      {
+        "type": "message",
+        "model": null,
+        "input_tokens": 9000,
+        "output_tokens": 900
+      }
+    ]
+  },
+  "json": {
+    "documentType": "z_report",
+    "fiscalMarks": {
+      "mfLogo": true,
+      "ekuNo": true,
+      "cumulativeLines": true,
+      "vatBlock": false
+    },
+    "readable": true,
+    "title": "Z RAPORU",
+    "date": "2026-11-28",
+    "time": "23:25",
+    "dateConfidence": "high",
+    "zNo": {
+      "text": "0011",
+      "value": 11,
+      "confidence": "high"
+    },
+    "receiptCount": {
+      "text": "27",
+      "value": 27,
+      "confidence": "high"
+    },
+    "dailyTotal": {
+      "text": "*1.810,00",
+      "value": 1810,
+      "confidence": "high"
+    },
+    "dailyTotalLabel": "TOPLAM",
+    "kdvGroups": [],
+    "totalVat": {
+      "text": "*210,00",
+      "value": 210,
+      "confidence": "high"
+    },
+    "payments": [
+      {
+        "label": "NAKİT",
+        "count": null,
+        "amount": {
+          "text": "*610,00",
+          "value": 610,
+          "confidence": "high"
+        },
+        "kind": "cash"
+      },
+      {
+        "label": "KREDİ KARTI",
+        "count": null,
+        "amount": {
+          "text": "*1.200,00",
+          "value": 1200,
+          "confidence": "high"
+        },
+        "kind": "card"
+      }
+    ],
+    "outside": [],
+    "voids": {
+      "text": null,
+      "value": null,
+      "confidence": "low"
+    },
+    "discounts": {
+      "text": null,
+      "value": null,
+      "confidence": "low"
+    },
+    "cumulativeTotal": {
+      "text": "*1.266.020,00",
+      "value": 1266020,
+      "confidence": "high"
+    },
+    "cumulativeVat": {
+      "text": "*119.603,94",
+      "value": 119603.94,
+      "confidence": "high"
+    },
+    "batches": [],
+    "issues": []
+  },
+  "requestId": "sentetik-okc-ozet-oransiz"
+}

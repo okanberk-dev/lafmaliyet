@@ -4,7 +4,7 @@
 // - Nairobi: rapor açık, tutarlar şilinle (alış maliyetiyle), "₺" ya da " TL" yok; açılış, deneme ve geri çekilen sayım
 //   rapora girmez; ay şubenin saat diliminde; ürünün satışı perakende kimliğinin bağından (KP-20b), bağsız satış sayılır;
 //   kafeye özgü kavram (reçete, genel fire, zayi, Tahmini stok) yok; sekmeler Kaçak raporu ve Kayıp önleme; stok kapalıyken
-//   boş durum;
+//   boş durum; sesli asistanın kacak_kayip aracı bu raporu okur (adet farkı, tutar şilinle yalnız yöneticiye);
 // - Kenya kafesi (Mombasa): rapor para biriminde kapalı (Türk lirası reçetesi);
 // - Tuzla, Marina ve "Tümü": sayfanın çizimi PN13 öncesi sayfanınkiyle (tests/fixtures/kacak-taban/page.tsx) bayt bayt aynı
 //   (yalnız köşe kararının katlanır bölüm sınıfı eşlenir); Nairobi'nin verisi ve şilin karışmaz.
@@ -206,14 +206,63 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     await assert.rejects(magazaKacakOku("marina", null), /yalnız mağaza şubesinde/);
   });
 
-  test("sesli asistanın kacak_kayip aracı Nairobi'de kafenin kaçak yolunu okumaz: raporun panelde olduğunu söyler; Marina bugünkü gibi", async () => {
+  test("sesli asistanın kacak_kayip aracı Nairobi'de mağazanın raporunu okur: adet farkı, tutar şilinle yalnız yöneticiye; Sıfırla kaçak; Marina bugünkü gibi", async () => {
     const { ekOkuyucular } = await import("../src/server/asistan-ses/ek-okuyucular");
+    const { ekAraclar } = await import("../src/server/asistan-ses/ek-araclar");
+    const { sesVerisi } = await import("../src/server/asistan-ses/bicim");
+    const { subeParasi } = await import("../src/lib/para");
     const { withBranchScope } = await import("../src/server/branch-scope");
-    const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
-    const oku = ekOkuyucular(k, "yazili").kacak;
+    const yonetici = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
+    const mudur = { ...yonetici, role: "manager", branchId: KENYA.id, branchActive: true } as const;
     const simdi = new Date();
-    assert.deepEqual(await withBranchScope(KENYA.id, () => oku(o.ay, simdi)), { ay: o.ay, durum: "magaza", sube: KENYA.name, rapor: null });
-    assert.notEqual((await withBranchScope("marina", () => oku(o.ay, simdi))).durum, "magaza");
+    const calistir = (kisi: typeof yonetici | typeof mudur, kapsam: string, args: Record<string, unknown>) =>
+      withBranchScope(kapsam, async () => {
+        const t = ekAraclar(ekOkuyucular(kisi, "yazili")).find((x) => x.name === "kacak_kayip")!;
+        return (await (t.run as (a: unknown, c: unknown) => Promise<unknown>)(t.inputSchema.parse(args), { base: "", now: simdi, sesKanali: true })) as Record<string, unknown>;
+      });
+
+    // Okuyucu: mağazanın raporu (kafenin hammadde yolu değil), tutar alt birimden şilin
+    const oku = await withBranchScope(KENYA.id, () => ekOkuyucular(yonetici, "yazili").kacak(undefined, simdi));
+    assert.deepEqual([oku.ay, oku.durum, oku.sube, oku.magaza, oku.rapor], [o.ay, "ok", KENYA.name, true, null], "ay verilmezse sayımı olan son ay");
+    assert.deepEqual(oku.magazaRaporu && [oku.magazaRaporu.kacakToplam, oku.magazaRaporu.fazlaToplam, oku.magazaRaporu.net, oku.magazaRaporu.sayimSayisi], [-5_300, 5_000, -300, 3]);
+
+    const r = await calistir(yonetici, KENYA.id, {});
+    assert.deepEqual([r.kacakTutari, r.fazlaTutari, r.netTutar, r.sayimSayisi, r.sayilmayanKalem, r.maliyetsizKalem], [5_300, 5_000, -300, 3, 1, 1]);
+    assert.deepEqual(r.enCokKacan, [
+      { urun: "Towel", eksikMiktar: 4, birim: "adet", tutar: 4_800 },
+      { urun: "Pillow", eksikMiktar: 2, birim: "adet", tutar: null },
+      { urun: "Mug", eksikMiktar: 1, birim: "adet", tutar: 500 },
+    ]);
+    assert.deepEqual(r.enCokFazla, [{ urun: "Bedsheet", fazlaMiktar: 2, birim: "adet", tutar: 5_000 }]);
+    assert.equal(r.panelAdresi, "/panel/raporlar/kacak");
+    // Sesli okunuş şubenin para biriminde; Türk lirası izi yok
+    const [nairobi] = await o.db.select().from(s.branches).where(eq(s.branches.id, KENYA.id));
+    const ses = sesVerisi(r, subeParasi(nairobi), "kacak_kayip");
+    assert.doesNotMatch(JSON.stringify(ses), TL_IZI);
+    assert.match(JSON.stringify(ses), /Kenya şilini|KES/);
+
+    // Önceki ay: Sıfırla ile onaylanan sayımda okutulmayan Mug'ın beklenen stoğu kaçak, işaretli
+    const { magazaKacakOku } = await import("../src/server/perakende/kacak");
+    const once = await calistir(yonetici, KENYA.id, { ay: (await magazaKacakOku(KENYA.id, null)).aylar[0] });
+    assert.deepEqual(once.enCokKacan, [
+      { urun: "Mug", eksikMiktar: 6, birim: "adet", tutar: 3_000, sifirlandi: true },
+      { urun: "Rug", eksikMiktar: 4, birim: "adet", tutar: 12_000 },
+    ]);
+
+    // "Tümü"den adıyla aynı okuma
+    assert.deepEqual(await calistir(yonetici, ALL_BRANCHES, { sube: KENYA.name }), r);
+
+    // Müdür (araç yalnız yöneticiye; okuyucunun ikinci kilidi): tutar yok, miktarlar var
+    const m = await calistir(mudur, KENYA.id, {});
+    assert.doesNotMatch(JSON.stringify(m), /"tutar"|Tutari/);
+    assert.deepEqual((m.enCokKacan as object[])[0], { urun: "Towel", eksikMiktar: 4, birim: "adet" });
+
+    // Sayımsız ay
+    assert.equal((await calistir(yonetici, KENYA.id, { ay: "2025-01" })).durum, "Bu ay onaylanmış sayım yok");
+
+    // Marina: kafenin yolu, mağaza alanı yok
+    const marina = await withBranchScope("marina", () => ekOkuyucular(yonetici, "yazili").kacak(o.ay, simdi));
+    assert.ok(!("magaza" in marina) && !("magazaRaporu" in marina), JSON.stringify(marina));
   });
 
   test("Nairobi stoğu kapalı: boş durum; Kenya kafesi (Mombasa): para biriminde kapalı", async () => {

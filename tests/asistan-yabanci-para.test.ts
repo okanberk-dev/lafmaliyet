@@ -25,7 +25,8 @@ import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { ulkeOf } from "../src/lib/sube-tipi";
 import { brutMarjEkranda, kdvHaricNotu, YABANCI_BRUT_EKRANDA, YABANCI_BRUT_YERI, yabanciKar } from "../src/lib/yabanci-rapor";
 import { readTools, type AsilposCardRead, type DailySaleRead, type ReadToolDeps } from "../src/server/ai/assistant/read-tools";
-import { ekAraclar, miktaraGoreKacak, type AyOku, type EkOkuyucular, type HatirlaticiOku, type KacakKalemi, type KacakOku } from "../src/server/asistan-ses/ek-araclar";
+import { sesVerisi } from "../src/server/asistan-ses/bicim";
+import { ekAraclar, miktaraGoreKacak, type AyOku, type EkOkuyucular, type HatirlaticiOku, type KacakKalemi, type KacakOku, type MagazaKacakOku } from "../src/server/asistan-ses/ek-araclar";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const seed: SeedData = JSON.parse(readFileSync(join(__dirname, "fixtures/baslangic/veri.json"), "utf8"));
@@ -451,14 +452,107 @@ test("kacak_kayip (sesli), tutarsız okuma: kalemlerin seçimi ve sırası mikta
   assert.equal(tr.bilgi, "Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.");
 });
 
-test("kacak_kayip (sesli), mağaza (PN13): rapor panelde; bağlantı mağazada açık olan Kaçak raporu'na, \"sayılmamış\" ya da \"açık değil\" denmez", async () => {
-  const r = await calistir(okuyucular({ kacak: { ay: M, durum: "magaza", sube: "Nairobi", rapor: null } }), "kacak_kayip", {});
+test("kacak_kayip (sesli), mağaza (PN13): ürünlerin adet farkı ve tutar şubenin para biriminde; Sıfırla işaretli, bağlantı Kaçak raporu'na", async () => {
+  const magazaRaporu: MagazaKacakOku = {
+    sayimSayisi: 3,
+    kacakToplam: -5_300,
+    fazlaToplam: 5_000,
+    net: -300,
+    ...miktaraGoreKacak([
+      { malzeme: "Towel", fark: -4, birim: "adet", tutar: -4_800 },
+      { malzeme: "Mug", fark: -1, birim: "adet", tutar: -500 },
+      { malzeme: "Rug", fark: -9, birim: "adet", tutar: -2_700, sifirlandi: true },
+      { malzeme: "Pillow", fark: -2, birim: "adet", tutar: null },
+      { malzeme: "Bedsheet", fark: 2, birim: "adet", tutar: 5_000 },
+    ]),
+    sayilmayan: 1,
+    rapordisi: 2,
+    maliyetsiz: 1,
+  };
+  const kacak: KacakOku = { ay: M, durum: "ok", sube: "Nairobi", magaza: true, rapor: null, magazaRaporu };
+  const r = await calistir(okuyucular({ kacak }), "kacak_kayip", {});
+  assert.deepEqual([r.kacakTutari, r.fazlaTutari, r.netTutar, r.sayimSayisi], [5_300, 5_000, -300, 3]);
+  assert.deepEqual(r.enCokKacan, [
+    { urun: "Rug", eksikMiktar: 9, birim: "adet", tutar: 2_700, sifirlandi: true },
+    { urun: "Towel", eksikMiktar: 4, birim: "adet", tutar: 4_800 },
+    { urun: "Pillow", eksikMiktar: 2, birim: "adet", tutar: null },
+    { urun: "Mug", eksikMiktar: 1, birim: "adet", tutar: 500 },
+  ]);
+  assert.deepEqual(r.enCokFazla, [{ urun: "Bedsheet", fazlaMiktar: 2, birim: "adet", tutar: 5_000 }]);
+  assert.deepEqual([r.sayilmayanKalem, r.rapordisiKalem, r.maliyetsizKalem], [1, 2, 1]);
+  assert.equal(r.durum, "Rapor var");
   assert.equal(r.panelAdresi, "/panel/raporlar/kacak");
   assert.equal(ekranParadaAcik(String(r.panelAdresi), "KES", { businessType: "perakende", sector: "ev_tekstili", country: "KE" }), true);
-  assert.doesNotMatch(JSON.stringify(r), /sayılmamış|açık değil|hammadde|"tutar"|enCokKacan/);
-  assert.match(String(r.bilgi), /Kaçak raporu/);
+  assert.match(String(r.bilgi), /Sıfırla/);
+  assert.match(String(r.bilgi), /Değiştirme seçildiyse yalnız sayısı/);
+  // Kafeye özgü kavramlar yok (hammadde, gün sonu, tahmin)
+  assert.doesNotMatch(JSON.stringify(r), /sayılmamış|açık değil|hammadde|malzeme|gunSonu|tahminsiz|panelde, bu kanalda/);
   izsiz(r, "kacak_kayip mağazada");
+  // Sesli okunuşta tutar şubenin para biriminde (dönüşüm yok)
+  const ses = sesVerisi(r, KES, "kacak_kayip") as Record<string, unknown>;
+  assert.match(String(ses.kacakTutariOkunur), /^5\.300 /);
+  assert.doesNotMatch(JSON.stringify(ses), TL_IZI);
+
+  // Tutarsız okuma (yönetici değil; araç zaten yalnız yöneticiye): tutar alanı hiç yok, miktarlar var
+  const tutarsiz: MagazaKacakOku = { ...magazaRaporu, kacakToplam: null, fazlaToplam: null, net: null, kacanlar: magazaRaporu.kacanlar.map((x) => ({ ...x, tutar: null })), fazlalar: magazaRaporu.fazlalar.map((x) => ({ ...x, tutar: null })) };
+  const t = await calistir(okuyucular({ kacak: { ...kacak, magazaRaporu: tutarsiz } }), "kacak_kayip", {});
+  assert.doesNotMatch(JSON.stringify(t), /"tutar"|Tutari/);
+  assert.deepEqual((t.enCokKacan as object[])[0], { urun: "Rug", eksikMiktar: 9, birim: "adet", sifirlandi: true });
+  assert.match(String(t.bilgi), /Tutar yalnız yöneticiye verilir/);
+
+  // Ayda onaylı sayım yok ve stok kapalı: kendi metinleri, rapor alanı yok
+  const yok = await calistir(okuyucular({ kacak: { ay: M, durum: "sayim-yok", sube: "Nairobi", magaza: true, rapor: null, magazaRaporu: null } }), "kacak_kayip", {});
+  assert.equal(yok.durum, "Bu ay onaylanmış sayım yok");
+  assert.ok(!("enCokKacan" in yok));
+  const kapali = await calistir(okuyucular({ kacak: { ay: M, durum: "stok-kapali", sube: "Nairobi", magaza: true, rapor: null, magazaRaporu: null } }), "kacak_kayip", {});
+  assert.match(String(kapali.durum), /stok kapalı/);
 });
+
+test("kacak_kayip (sesli), kafe: Tuzla, Marina ve yabancı kafede çıktı mağaza işinden önceki çıktıyla bayt bayt aynı", async () => {
+  for (const [i, kacak] of KAFE_KACAK.entries()) {
+    assert.equal(JSON.stringify(await calistir(okuyucular({ kacak }), "kacak_kayip", {})), KAFE_KACAK_TABANI[i], `${kacak.sube} ${kacak.durum}`);
+  }
+});
+
+/** Kafenin kaçak okumaları: Türkiye (tutarlı, altıdan çok kalem, fiyatsız kalem), şube sorusu, sayımsız, AsilPOS'suz, ay bitmedi, yabancı kafe */
+const KAFE_KACAK: KacakOku[] = [
+  {
+    ay: "2026-11",
+    durum: "ok",
+    sube: "Tuzla",
+    rapor: {
+      kacakToplam: -1500.456,
+      fazlaToplam: 200.1,
+      net: -1300.356,
+      kacanlar: [1, 2, 3, 4, 5, 6].map((i) => ({ malzeme: `Süt ${i}`, fark: -3.5 * i, birim: "LT", tutar: i === 3 ? null : -150 * i })),
+      fazlalar: [1, 2, 3, 4].map((i) => ({ malzeme: `Şeker ${i}`, fark: 1.23456 * i, birim: "KG", tutar: 40 * i })),
+      sayilmayan: 2,
+      tahminsiz: 1,
+      eksikGun: 3,
+    },
+  },
+  { ay: "2026-10", durum: "sube-sec", sube: "", subeler: ["Tuzla", "Marina"], rapor: null },
+  { ay: "2026-09", durum: "sayim-yok", sube: "Marina", rapor: null },
+  { ay: "2026-08", durum: "asilpos-yok", sube: "Marina", rapor: null },
+  { ay: "2026-12", durum: "ay-bitmedi", sube: "Marina", rapor: null },
+  {
+    ay: "2026-11",
+    durum: "ok",
+    sube: "Mombasa",
+    tutarsiz: true,
+    rapor: { kacakToplam: null, fazlaToplam: null, net: null, kacanlar: [{ malzeme: "Milk", fark: -2, birim: "LT", tutar: null }], fazlalar: [{ malzeme: "Sugar", fark: 1, birim: "KG", tutar: null }], sayilmayan: 0, tahminsiz: 0, eksikGun: 1 },
+  },
+];
+
+/** Aynı okumaların mağaza işinden (sesli asistanın mağaza kaçağı) önceki çıktısı, ana daldaki araçla üretildi */
+const KAFE_KACAK_TABANI: string[] = [
+  "{\"ay\":\"2026-11\",\"ayAdi\":\"Kasım 2026\",\"sube\":\"Tuzla\",\"durum\":\"Rapor var\",\"kacakTutari\":1500.46,\"fazlaTutari\":200.1,\"netTutar\":-1300.36,\"enCokKacan\":[{\"malzeme\":\"Süt 1\",\"eksikMiktar\":3.5,\"birim\":\"LT\",\"tutar\":150},{\"malzeme\":\"Süt 2\",\"eksikMiktar\":7,\"birim\":\"LT\",\"tutar\":300},{\"malzeme\":\"Süt 3\",\"eksikMiktar\":10.5,\"birim\":\"LT\",\"tutar\":null},{\"malzeme\":\"Süt 4\",\"eksikMiktar\":14,\"birim\":\"LT\",\"tutar\":600},{\"malzeme\":\"Süt 5\",\"eksikMiktar\":17.5,\"birim\":\"LT\",\"tutar\":750}],\"enCokFazla\":[{\"malzeme\":\"Şeker 1\",\"fazlaMiktar\":1.2345599999999999,\"birim\":\"KG\",\"tutar\":40},{\"malzeme\":\"Şeker 2\",\"fazlaMiktar\":2.4691199999999998,\"birim\":\"KG\",\"tutar\":80},{\"malzeme\":\"Şeker 3\",\"fazlaMiktar\":3.70368,\"birim\":\"KG\",\"tutar\":120}],\"sayilmayanKalem\":2,\"tahminsizKalem\":1,\"gunSonuGelmeyenGun\":3,\"bilgi\":\"Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.\",\"panelAdresi\":\"/panel/raporlar/kacak\"}",
+  "{\"ay\":\"2026-10\",\"ayAdi\":\"Ekim 2026\",\"sube\":\"\",\"durum\":\"Kaçak raporu şube şube; hangi şubenin raporu isteniyor, sorun\",\"subeler\":[\"Tuzla\",\"Marina\"],\"bilgi\":\"Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.\",\"panelAdresi\":\"/panel/raporlar/kacak\"}",
+  "{\"ay\":\"2026-09\",\"ayAdi\":\"Eylül 2026\",\"sube\":\"Marina\",\"durum\":\"Bu ay sayılmamış\",\"bilgi\":\"Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.\",\"panelAdresi\":\"/panel/raporlar/kacak\"}",
+  "{\"ay\":\"2026-08\",\"ayAdi\":\"Ağustos 2026\",\"sube\":\"Marina\",\"durum\":\"Bu şube AsilPOS'a geçmediği için tahmin yok\",\"bilgi\":\"Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.\",\"panelAdresi\":\"/panel/raporlar/kacak\"}",
+  "{\"ay\":\"2026-12\",\"ayAdi\":\"Aralık 2026\",\"sube\":\"Marina\",\"durum\":\"Ay bitmedi; ay sonu sayımı ay bitince\",\"bilgi\":\"Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.\",\"panelAdresi\":\"/panel/raporlar/kacak\"}",
+  "{\"ay\":\"2026-11\",\"ayAdi\":\"Kasım 2026\",\"sube\":\"Mombasa\",\"durum\":\"Rapor var\",\"enCokKacan\":[{\"malzeme\":\"Milk\",\"eksikMiktar\":2,\"birim\":\"LT\"}],\"enCokFazla\":[{\"malzeme\":\"Sugar\",\"fazlaMiktar\":1,\"birim\":\"KG\"}],\"sayilmayanKalem\":0,\"tahminsizKalem\":0,\"gunSonuGelmeyenGun\":1,\"bilgi\":\"Kaçağın tutarı bu şubede verilmez (hammadde fiyatları şubenin para biriminde değil); yalnız miktarlar, en büyük farktan. Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kaçak raporu ekranı bu şubede açık değil; kasa farkı, ikram ve indirim panelde Kayıp önleme'de.\",\"panelAdresi\":\"/panel/raporlar/kayip\"}",
+];
 
 test("kacak_kayip okuyucusu: yabancı para birimli şubede kalemler raporun bütün satırlarından miktara göre (Türk lirası değerli listeler değil)", () => {
   const kaynak = readFileSync(join(__dirname, "../src/server/asistan-ses/ek-okuyucular.ts"), "utf8");
