@@ -4,13 +4,17 @@ import { and, desc, eq } from "drizzle-orm";
 
 import { receiptContextBlock, receiptFacts, type ReceiptFacts } from "@/lib/assistant/receipt";
 import { businessDate } from "@/lib/cash-report";
+import type { BranchRow } from "@/lib/branches";
+import type { ParaBicimi } from "@/lib/format";
 import { ToolInputError } from "@/lib/mcp/answers/common";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { subeParasi } from "@/lib/para";
 import { normalizeReceipt, type ReceiptReading } from "@/lib/photo-read/receipt";
 import { ReceiptRaw } from "@/lib/photo-read/schemas";
+import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 import { cashOutCategories } from "@/server/data/cash-outs";
 import { getDb, schema as s } from "@/server/db";
-import { recentReceipts } from "@/server/photo-read/read";
+import { recentReceipts, type ReceiptLookupScope } from "@/server/photo-read/read";
 import { getPhoto, type PhotoRow } from "@/server/storage/photos";
 
 /*
@@ -21,7 +25,30 @@ import { getPhoto, type PhotoRow } from "@/server/storage/photos";
  * - son başarılı okuması (ai_calls) kasanın kurallarıyla yeniden kurulur (kategoriler ve son eklenen fişler: tekrar
  *   uyarısı), modelin mesajına veri bloğu olur ve kartın fişten gelen alanları (tarih, numara, KDV) buradan yazılır.
  * Hiçbir şey yazılmaz; fotoğraf kayda yalnız kartın Onayla'sında bağlanır (saveCashOut / saveExpenseEntry).
+ *
+ * Okuma bir şubenin parasıyla kurulur (`FisSubesi`; docs/PARA-BICIMI.md › PN10'dan sonra): sohbette açık ekranın şubesi
+ * (service.ts), kartta kaydın şubesi (preview.ts receiptPart), "Tümü"de ve işletme geneli kayıtta ana para birimi. Para
+ * dönüşümü yok: fişin rakamları olduğu gibi, denetim metinleri ve tutarlar şubenin biçimiyle. Fatura kuralı da şubenin
+ * profilinden: Paraşüt'ün olmadığı şubede ("Paraşüt hesabı" kartının açılmadığı şube; `ayarKartiTipteAcik`) fatura
+ * Paraşüt'ten gelmez, "Paraşüt'e de gelecekse eklemeyin" denmez ve yönerge fatura için de Aylık harcamalar'a yazdırır.
  */
+
+/**
+ * Okumanın şubesi: para birimi, tekrar denetiminin kapsamı ve Paraşüt kuralı (ülke, iş türü) bundan. `null`: "Tümü" ya da
+ * işletme geneli (ana para birimi, Paraşüt var)
+ */
+export type FisSubesi = Pick<BranchRow, "id" | "currency" | "country" | "businessType"> | null;
+
+/**
+ * Okumanın para biçimi ve tekrar denetiminin kayıtları. Ana para birimindeki şubede ve "Tümü"de bugünkü gibi bütün
+ * şubelerin kayıtları (Türkiye çıktısı bayt bayt aynı); ana para birimi olmayan şubede yalnız o şubenin kayıtları:
+ * başka para birimindeki tutarla karşılaştırma anlamsız (dönüşüm yok), uyarının tutarı da şubenin biçimiyle yazılır.
+ * `parasut`: şubede Paraşüt var mı (fatura kuralı); "Tümü"de ve işletme geneli kayıtta var
+ */
+export function fisOkumaKapsami(sube: FisSubesi): { para: ParaBicimi; scope: ReceiptLookupScope | undefined; parasut: boolean } {
+  const para = subeParasi(sube);
+  return { para, scope: sube && yabanciParada(para.birim) ? { branchId: sube.id, allCategories: true } : undefined, parasut: !sube || ayarKartiTipteAcik("parasut", sube) };
+}
 
 export const RECEIPT_GONE = "Fiş fotoğrafı bulunamadı ya da süresi doldu; fotoğrafı yeniden ekleyin.";
 
@@ -44,10 +71,14 @@ export interface ChatReceipt {
   cashDay: string;
   /** Okunan kalem sayısı (fişin satırları; okunamadıysa 0): sesli asistanın özet metni yalnız bu sayıyı taşır */
   itemCount: number;
+  /** Okumanın para biçimi (şubenin; `fisOkumaKapsami`): kartın ve veri bloğunun tutarları bununla */
+  para: ParaBicimi;
+  /** Okumanın şubesinde Paraşüt var mı (`fisOkumaKapsami`): veri bloğunun fatura yönergesi ve harcama kartının fatura uyarısı */
+  parasut: boolean;
 }
 
-/** Fotoğrafın son başarılı fiş okuması (yoksa null), kasanın kurallarıyla (yönetici) */
-async function readingOf(photoId: number, day: string): Promise<{ reading: ReceiptReading | null; categoryName: string | null; itemCount: number }> {
+/** Fotoğrafın son başarılı fiş okuması (yoksa null), kasanın kurallarıyla (yönetici), şubenin parasıyla */
+async function readingOf(photoId: number, day: string, sube: FisSubesi): Promise<{ reading: ReceiptReading | null; categoryName: string | null; itemCount: number }> {
   const [call] = await getDb()
     .select({ result: s.aiCalls.result })
     .from(s.aiCalls)
@@ -56,28 +87,34 @@ async function readingOf(photoId: number, day: string): Promise<{ reading: Recei
     .limit(1);
   const raw = call ? ReceiptRaw.safeParse(call.result) : null;
   if (!raw?.success) return { reading: null, categoryName: null, itemCount: 0 };
-  const [categories, recent] = await Promise.all([cashOutCategories("admin"), recentReceipts(day, false)]);
-  // Sohbetteki fiş işletme genelinde okunur (son eklenenler bütün şubelerden, şube bağlamı yok): denetim metni ana para
-  // biriminde (docs/PARA-BICIMI.md › kalanlar)
-  const reading = normalizeReceipt(raw.data, { day, categories, recent, staff: false }, ANA_PARA_BICIMI);
+  const { para, scope, parasut } = fisOkumaKapsami(sube);
+  const [categories, recent] = await Promise.all([cashOutCategories("admin"), recentReceipts(day, false, scope)]);
+  const reading = normalizeReceipt(raw.data, { day, categories, recent, staff: false, parasut }, para);
   const categoryName = reading.ok && reading.values.categoryId !== null ? (categories.find((c) => c.id === reading.values.categoryId)?.name ?? null) : null;
   return { reading, categoryName, itemCount: reading.ok ? raw.data.items.length : 0 };
 }
 
-/** Sohbete eklenen fiş: denetler ve okumasını kurar; eklenemiyorsa ToolInputError (metni kullanıcıya ya da asistana) */
-export async function chatReceipt(userId: number, photoId: number, now = new Date()): Promise<ChatReceipt> {
+/**
+ * Sohbete eklenen fiş: denetler ve okumasını `sube`nin parasıyla kurar; eklenemiyorsa ToolInputError (metni kullanıcıya
+ * ya da asistana)
+ */
+export async function chatReceipt(userId: number, photoId: number, sube: FisSubesi, now = new Date()): Promise<ChatReceipt> {
   const problem = chatPhotoProblem(await getPhoto(photoId), userId, now);
   if (problem) throw new ToolInputError(problem);
   const cashDay = businessDate(now);
-  const { reading, categoryName, itemCount } = await readingOf(photoId, cashDay);
-  return { photoId, reading, facts: receiptFacts(reading), categoryName, cashDay, itemCount };
+  const { reading, categoryName, itemCount } = await readingOf(photoId, cashDay, sube);
+  const { para, parasut } = fisOkumaKapsami(sube);
+  return { photoId, reading, facts: receiptFacts(reading), categoryName, cashDay, itemCount, para, parasut };
 }
 
-/** Sohbet ucu için: fotoğrafın veri bloğu (modelin mesajına eklenir) ya da eklenemezse kullanıcıya gösterilecek metin */
-export async function chatReceiptBlock(userId: number, photoId: number): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+/**
+ * Sohbet ucu için: fotoğrafın veri bloğu (modelin mesajına eklenir) ya da eklenemezse kullanıcıya gösterilecek metin.
+ * `sube`: açık ekranın şubesi (src/server/ai/assistant/service.ts; "Tümü"de null)
+ */
+export async function chatReceiptBlock(userId: number, photoId: number, sube: FisSubesi): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
   try {
-    const r = await chatReceipt(userId, photoId);
-    return { ok: true, text: receiptContextBlock({ photoId, reading: r.reading, categoryName: r.categoryName, cashDay: r.cashDay }) };
+    const r = await chatReceipt(userId, photoId, sube);
+    return { ok: true, text: receiptContextBlock({ photoId, reading: r.reading, categoryName: r.categoryName, cashDay: r.cashDay, parasut: r.parasut }, r.para) };
   } catch (e) {
     if (e instanceof ToolInputError) return { ok: false, error: e.message };
     throw e;

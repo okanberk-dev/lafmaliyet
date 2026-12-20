@@ -226,11 +226,24 @@ export interface DigestExtras {
 export interface DigestRegroup {
   facts: unknown;
   build(all: readonly unknown[]): DigestBox | null;
+  /**
+   * Kutu, verilen şubelerin kayıtları çıkarılınca (PN09-eksik): yabancı para birimli kasaların kendi kayıtları (o şubenin
+   * belgesi, kontrol listesi) Türk lirası haberi sayılmasın diye (digest-extras.ts extrasNewsWithout). Kaynak şubeyi
+   * bilmiyorsa yok: kutu olduğu gibi sayılır
+   */
+  without?(branchIds: ReadonlySet<string>): DigestBox | null;
 }
 
-/** DigestRegroup'u türüyle kurar: `build` bütün şubelerin `facts`'ini grubun sırasıyla alır */
-export function regroupable<T>(facts: T, build: (all: readonly T[]) => DigestBox | null): DigestRegroup {
-  return { facts, build: build as (all: readonly unknown[]) => DigestBox | null };
+/**
+ * DigestRegroup'u türüyle kurar: `build` bütün şubelerin `facts`'ini grubun sırasıyla alır. `drop` verilirse (kaydın şubesi
+ * biliniyorsa) verilen şubelerin kayıtlarını çıkarır; kutu onunla yeniden kurulur (`without`)
+ */
+export function regroupable<T>(facts: T, build: (all: readonly T[]) => DigestBox | null, drop?: (facts: T, branchIds: ReadonlySet<string>) => T): DigestRegroup {
+  return {
+    facts,
+    build: build as (all: readonly unknown[]) => DigestBox | null,
+    ...(drop ? { without: (ids: ReadonlySet<string>) => build([drop(facts, ids)]) } : {}),
+  };
 }
 
 /** Kaynağın bulduğu kutu ve gönderimden sonra notification_log'a yazılacak anahtarlar (ör. "komisyon:<uyarı>", "kontrol:<gün>") */
@@ -249,6 +262,11 @@ export interface DigestExtraLoad {
 export interface DigestExtraCtx {
   preview: boolean;
   scope?: BranchScope;
+  /**
+   * Günlük anahtarının bu e-postadaki adı (PN09-eksik): yabancı para birimli şubenin özeti anahtarı şube ekiyle okur ve döner
+   * (yabanciGunlukAnahtari; digest-extras.ts loadForeignDigestExtras). Verilmezse anahtarın kendisi (Türk lirası e-postaları)
+   */
+  logKey?: (key: string) => string;
 }
 
 /**

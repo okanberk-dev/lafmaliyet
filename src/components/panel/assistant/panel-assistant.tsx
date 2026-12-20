@@ -16,9 +16,10 @@ import { markdownToPlain } from "@/lib/assistant/markdown";
 import { pageFromLocation, suggestionsFor } from "@/lib/assistant/page-context";
 import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
-import { RECEIPT_DEFAULT_MESSAGE, receiptChipText } from "@/lib/assistant/receipt";
+import { RECEIPT_DEFAULT_MESSAGE, receiptChipStale, receiptChipText } from "@/lib/assistant/receipt";
 import { answerAnnouncement, failReply, onReplyEvent, restoreMessages, stopReply } from "@/lib/assistant/reply";
 import { businessDate } from "@/lib/cash-report";
+import { paraBicimi } from "@/lib/format";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 
@@ -136,7 +137,7 @@ function localStore(): KeyValueStore | null {
 /** Günün sınırı dolunca kapının metni (sunucudaki aiErrorText("cap", …, "asistan") ile aynı) */
 const capText = (cap: number) => `Bugünkü soru sınırı doldu (${cap || ASSISTANT_DAILY_CAP}); yarın yeniden açılır.`;
 
-export function PanelAssistant({ userId, branch, sesli = null }: { userId: number; branch?: string; sesli?: SesliSekme | null }) {
+export function PanelAssistant({ userId, branch, para = null, sesli = null }: { userId: number; branch?: string; para?: string | null; sesli?: SesliSekme | null }) {
   const open = useAssistantOpen();
   /** Seçilen sekme: Panel asistanı (Claude) ya da Sesli asistan */
   const [secilenSekme, setSekme] = useState<"claude" | "sesli">("claude");
@@ -165,9 +166,13 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   /**
    * Sohbete eklenen fiş fotoğrafı (docs/ASISTAN-ISLEMLER.md › Fiş fotoğrafı): yüklenip okunur, yazı kutusunun üstünde
-   * durur ve kaldırılana, kartı yapılana ya da yeni sohbete kadar her soruyla gider (sunucu okumasını mesaja ekler)
+   * durur ve kaldırılana, kartı yapılana ya da yeni sohbete kadar her soruyla gider (sunucu okumasını mesaja ekler).
+   * `para`: fişi okuyan yüklemenin para birimi; çipin tutarı onunla yazılıdır. Aynı sekmede seçici başka para birimli
+   * şubeye dönünce (kabuk yerinde kalır, durum sıfırlanmaz) fiş çipten kalkar: yeni ekranda yeniden eklenir, o şubenin
+   * parasıyla okunur. Aynı para birimli ekranlar arasında (Tuzla, Marina, "Tümü") çip kalır (receiptChipStale)
    */
-  const [receipt, setReceipt] = useState<{ id: number; text: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ id: number; para: string | undefined; text: string } | null>(null);
+  if (receipt && receiptChipStale(receipt.para, para)) setReceipt(null);
   const receiptRef = useRef(receipt);
   useEffect(() => {
     receiptRef.current = receipt;
@@ -370,13 +375,18 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
     e.target.value = "";
     if (!file || photo.busy) return;
     setAnnounce("Fiş fotoğrafı yükleniyor");
-    const r = await photo.upload(file, { kind: "fis", day: businessDate(), read: true });
+    // Ekranın şubesi yüklemeyle gider: fiş, sohbetin veri bloğu ve kartıyla aynı şubenin parasında okunur (çerez sekmeler
+    // arasında ortak; başka sekmede seçici değişse de çip bu ekranın şubesinin parasıyla yazar)
+    const r = await photo.upload(file, { kind: "fis", day: businessDate(), read: true, branch });
     if (!r) {
       setAnnounce("Fiş fotoğrafı eklenemedi");
       return;
     }
     const reading = r.reading?.kind === "fis" ? r.reading : null;
-    setReceipt({ id: r.photo.id, text: receiptChipText(reading, r.readError) });
+    // Tutar fişi okuyan yüklemenin para birimiyle (yanıtın `paraBirimi`). Alan boş metinse (şube kütüğü okunamadı) ya da
+    // tanınmayan bir kodsa tutarın yerine "—" yazılır, Türk lirası varsayılmaz; alan hiç yoksa (okunmamış fiş: çipte tutar
+    // zaten yok) receiptChipText'in varsayılanı
+    setReceipt({ id: r.photo.id, para: r.paraBirimi, text: receiptChipText(reading, r.readError, r.paraBirimi === undefined ? undefined : paraBicimi(r.paraBirimi)) });
     setAnnounce("Fiş fotoğrafı eklendi; gönderince asistan kartı hazırlar");
   };
 

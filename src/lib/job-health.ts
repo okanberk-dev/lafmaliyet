@@ -280,7 +280,8 @@ export type StepResult = { code: string; error?: string | null; note?: string | 
  * `blocked`: etkin adresler vardı ama hepsi personel ya da pasif hesabın (E-53); neden adresleriyle yazılır, ekranda
  * etkin bir adres görünürken "adres yok" denmesin. `paraAtlandi` (P6, PN09): adreslerin hepsi para birimi Türk lirası
  * olmayan şubeye bağlıyken nedeni o yazılır, aynı gerekçeyle; o şubenin kendi özeti gittiyse de (`sent`) Türk lirası
- * şubelerinin haberi kimseye gitmemiştir, adım sorunlu sayılır.
+ * şubelerinin haberi kimseye gitmemiştir, adım sorunlu sayılır. `epostasiz` (PN09-eksik): hiçbir e-postaya girmeyen ödeme
+ * kalemlerinin notu (şubesi Ödemeler'i kapalı yabancı para birimli kasa); adımın bilgi notudur, sonucu değiştirmez.
  */
 export function digestStep(r: {
   status: "sent" | "skipped" | "error";
@@ -289,7 +290,13 @@ export function digestStep(r: {
   blocked?: string;
   partialError?: string;
   paraAtlandi?: number;
+  epostasiz?: string;
 }): StepResult {
+  const step = digestStepCode(r);
+  return r.epostasiz ? { ...step, note: r.epostasiz } : step;
+}
+
+function digestStepCode(r: Parameters<typeof digestStep>[0]): StepResult {
   // Birden çok alıcı grubundan biri gidemedi (şubeye bağlı adresler; docs/BILDIRIMLER.md): gidenler gitti, iş hata söyler
   if (r.status === "sent" && r.partialError) return { code: "error", error: `bir alıcı grubuna gidemedi: ${r.partialError}` };
   if (r.status === "sent" && r.paraAtlandi) return { code: "norecipient", error: `${foreignOnlyText(r.paraAtlandi)}; o şubenin kendi özeti gitti` };

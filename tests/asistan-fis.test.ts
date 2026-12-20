@@ -9,8 +9,11 @@ import { test } from "node:test";
 
 import { OP_INPUTS } from "../src/lib/assistant/op-specs";
 import { assistantRequest } from "../src/lib/assistant/protocol";
-import { RECEIPT_DEFAULT_MESSAGE, receiptCardWarnings, receiptChipText, receiptContextBlock, receiptFacts } from "../src/lib/assistant/receipt";
-import type { ReceiptReading } from "../src/lib/photo-read/receipt";
+import { KESIRLI_TOPLAM_BLOK, KESIRLI_TOPLAM_KART, RECEIPT_DEFAULT_MESSAGE, receiptCardWarnings, receiptChipStale, receiptChipText, receiptContextBlock, receiptFacts } from "../src/lib/assistant/receipt";
+import { paraBicimi } from "../src/lib/format";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
+import { normalizeReceipt, type ReceiptReading } from "../src/lib/photo-read/receipt";
+import type { Receipt } from "../src/lib/photo-read/schemas";
 import { handleAssistantPost, type AssistantDeps } from "../src/server/ai/assistant/handler";
 import type { AssistantClient, AssistantParams } from "../src/server/ai/assistant/loop";
 import { SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
@@ -92,6 +95,145 @@ test("kartın uyarıları: tutar farkı, okunamayan toplam, kayıt günü; okuma
   assert.equal(receiptChipText(reading(), null), nb("245,50 ₺ · Migros · 26.11.2026"));
   assert.equal(receiptChipText(null, "Fotoğraf okunamadı; rakamları elle yazın."), "Okunamadı: Fotoğraf okunamadı; rakamları elle yazın.");
   assert.equal(receiptChipText(reading({ amount: null, store: null, receiptDate: null }), null), "tutar okunamadı");
+});
+
+test("şubenin parası: varsayılan ana para biriminin kendisi (Türkiye bayt bayt aynı); yabancı şubede şilin, küsurat yuvarlanmaz", () => {
+  // Varsayılan (para verilmeyen) çağrı ana para biriminin biçimiyle aynı metni üretir: bugünkü çağıranlar değişmez
+  const block = { photoId: 17, reading: reading(), categoryName: "Mutfak malzemesi", cashDay: "2026-11-26" };
+  assert.equal(receiptContextBlock(block, ANA_PARA_BICIMI), receiptContextBlock(block));
+  assert.equal(receiptChipText(reading(), null, ANA_PARA_BICIMI), receiptChipText(reading(), null));
+  const f = receiptFacts(reading());
+  assert.deepEqual(receiptCardWarnings(f, { amount: 254.5, day: "2026-11-26" }, ANA_PARA_BICIMI), receiptCardWarnings(f, { amount: 254.5, day: "2026-11-26" }));
+  // Türk lirasında küsurat serbest: kuruşlu toplam olduğu gibi
+  assert.match(receiptContextBlock(block), new RegExp(nb("Toplam: 245,50 ₺")));
+
+  const kes = paraBicimi("KES");
+  const tl = /₺|\bTL\b|\bTRY\b/;
+  const ke = reading({ amount: 5_260, vat: 725.52, store: "Naivas" });
+  const keBlock = receiptContextBlock({ ...block, reading: ke }, kes).replace(/\u00a0/g, " ");
+  assert.doesNotMatch(keBlock, tl);
+  assert.match(keBlock, /Toplam: 5\.260 KES/);
+  assert.match(keBlock, /KDV: 726 KES/);
+  assert.equal(receiptChipText(ke, null, kes).replace(/\u00a0/g, " "), "5.260 KES · Naivas · 26.11.2026");
+  assert.deepEqual(
+    receiptCardWarnings(receiptFacts(ke), { amount: 5_000 }, kes).map((w) => w.replace(/\u00a0/g, " ")),
+    ["Fişte okunan toplam 5.260 KES, kartta 5.000 KES; doğru olanı fişle karşılaştırın."],
+  );
+  assert.deepEqual(receiptCardWarnings(receiptFacts(ke), { amount: 5_260 }, kes), []);
+
+  // Kesirsiz parada küsuratlı okunan toplam: yuvarlanıp gösterilmez (5.261 KES yazılmaz); kart ayrı uyarır
+  const kesirli = reading({ amount: 5_260.5, store: "Naivas" });
+  const kBlock = receiptContextBlock({ ...block, reading: kesirli }, kes);
+  assert.match(kBlock, new RegExp(`Toplam: ${KESIRLI_TOPLAM_BLOK}`));
+  assert.doesNotMatch(kBlock.replace(/\u00a0/g, " "), /5\.26[01]/);
+  assert.equal(receiptChipText(kesirli, null, kes), "tutar küsuratlı okundu · Naivas · 26.11.2026");
+  assert.deepEqual(receiptCardWarnings(receiptFacts(kesirli), { amount: 5_260 }, kes), [KESIRLI_TOPLAM_KART]);
+  assert.doesNotMatch(KESIRLI_TOPLAM_BLOK + KESIRLI_TOPLAM_KART, /\d|₺|KES/, "metinde tutar ve para birimi sabiti yok");
+});
+
+/** Okumanın ham sonucu (kasanın fiş okumasının şeması) */
+const ham = (o: Partial<Receipt> = {}): Receipt => {
+  const tutar = (value: number) => ({ text: String(value), value, confidence: "high" as const });
+  return {
+    documentType: "purchase_receipt",
+    readable: true,
+    store: "Naivas",
+    storeTaxNo: null,
+    date: "2026-11-26",
+    time: "10:12",
+    receiptNo: "K-1",
+    total: tutar(5_260),
+    vatTotal: { text: null, value: null, confidence: "high" },
+    vatLines: [],
+    paymentMethod: "cash",
+    items: [],
+    itemSummary: "milk",
+    categoryId: 3,
+    issues: [],
+    ...o,
+  } as Receipt;
+};
+const ORTAM = { day: "2026-11-26", categories: [{ id: 3, name: "Mutfak malzemesi", section: "mal" }], recent: [], staff: false };
+const metinler = (r: ReceiptReading) => r.checks.map((c) => c.text.replace(/\u00a0/g, " "));
+
+test("fatura kuralı şubenin profilinden: Paraşüt'ün olmadığı şubede uyarı ve 'faturaysa false' yönergesi yok; varsayılan bugünkü", () => {
+  const kes = paraBicimi("KES");
+  const fatura = ham({ documentType: "invoice" });
+  // Paraşüt'ün olduğu şube (varsayılan ve açıkça true): bugünkü uyarı, anahtar kapalı başlar
+  for (const ctx of [ORTAM, { ...ORTAM, parasut: true }]) {
+    const tr = normalizeReceipt(fatura, ctx, ANA_PARA_BICIMI);
+    assert.ok(metinler(tr).includes("Bu bir fatura. Paraşüt'e de gelecekse Aylık harcamalar'a eklemeyin."));
+    assert.equal(tr.toExpensesDefault, false);
+  }
+  // Paraşüt'ün olmadığı şube: fatura başka yerden gelmez; uyarı yok, gider fiş gibi Aylık harcamalar'a
+  const ke = normalizeReceipt(fatura, { ...ORTAM, parasut: false }, kes);
+  assert.equal(ke.docType, "fatura");
+  assert.doesNotMatch(metinler(ke).join("\n"), /Paraşüt/);
+  assert.equal(ke.toExpensesDefault, true);
+  // Fiş (fatura değil) iki şubede de aynı: Paraşüt bilgisi yalnız faturayı etkiler
+  assert.deepEqual(normalizeReceipt(ham(), { ...ORTAM, parasut: false }, ANA_PARA_BICIMI), normalizeReceipt(ham(), ORTAM, ANA_PARA_BICIMI));
+
+  // Veri bloğunun yönergesi: varsayılan ve parasut true bayt bayt aynı (bugünkü metin); false'ta fatura için de yazdırır
+  const block = { photoId: 17, reading: ke, categoryName: "Mutfak malzemesi", cashDay: "2026-11-26" };
+  assert.equal(receiptContextBlock({ ...block, parasut: true }), receiptContextBlock(block));
+  assert.match(receiptContextBlock(block), /kullanıcıya sorma, faturaysa harcamalaraYaz false, değilse true\);/);
+  const keBlock = receiptContextBlock({ ...block, parasut: false }, kes);
+  assert.match(keBlock, /Belge: fatura/);
+  assert.match(keBlock, /kullanıcıya sorma, harcamalaraYaz true\);/);
+  assert.doesNotMatch(keBlock, /faturaysa|Paraşüt/);
+  // Yönergenin geri kalanı aynı: yalnız o söz değişir
+  assert.equal(receiptContextBlock({ ...block, parasut: false }).replace("harcamalaraYaz true", "faturaysa harcamalaraYaz false, değilse true"), receiptContextBlock(block));
+});
+
+test("kesirsiz parada küsuratlı toplam okumanın denetim metinlerine yuvarlanıp yazılmaz; Türk lirasında metin bugünkü", () => {
+  const kes = paraBicimi("KES");
+  const tutar = (value: number) => ({ text: String(value), value, confidence: "high" as const });
+  const kalemler = [12_000, 8_000].map((v, i) => ({ name: `kalem ${i + 1}`, amount: tutar(v) }));
+  const kesirli = ham({ total: tutar(25_000.5), items: kalemler });
+  const ke = metinler(normalizeReceipt(kesirli, ORTAM, kes));
+  assert.ok(ke.includes("Kalemlerin toplamı fiş toplamını tutmuyor; toplamı fişle karşılaştırın."), JSON.stringify(ke));
+  assert.ok(ke.includes("Tutar alışılmadık büyük; fişle karşılaştırın."), JSON.stringify(ke));
+  assert.doesNotMatch(ke.join("\n"), /25\.00[01]|KES/, "yuvarlanmış tutar hiçbir metinde yok");
+  // Kesirsiz parada tam sayı okunan toplam: tutar şubenin biçimiyle yazılır (değişmedi)
+  const tam = metinler(normalizeReceipt(ham({ total: tutar(25_000), items: kalemler }), ORTAM, kes));
+  assert.ok(tam.includes("Kalemlerin toplamı 20.000 KES, fiş toplamı 25.000 KES; toplamı fişle karşılaştırın."), JSON.stringify(tam));
+  assert.ok(tam.includes("Tutar alışılmadık büyük (25.000 KES); fişle karşılaştırın."), JSON.stringify(tam));
+  // Kalemlerin toplamı küsuratlıysa da yuvarlanmaz
+  const kalemKesir = metinler(normalizeReceipt(ham({ total: tutar(5_260), items: [{ name: "x", amount: tutar(4_999.5) }] }), ORTAM, kes));
+  assert.ok(kalemKesir.includes("Kalemlerin toplamı fiş toplamını tutmuyor; toplamı fişle karşılaştırın."), JSON.stringify(kalemKesir));
+  assert.doesNotMatch(kalemKesir.join("\n"), /5\.000|4\.999/);
+  // Türk lirasında küsurat serbest: bugünkü metin, kuruşuyla
+  const tr = metinler(normalizeReceipt(kesirli, ORTAM, ANA_PARA_BICIMI));
+  assert.ok(tr.includes("Kalemlerin toplamı 20.000 ₺, fiş toplamı 25.000,50 ₺; toplamı fişle karşılaştırın."), JSON.stringify(tr));
+  assert.ok(tr.includes("Tutar alışılmadık büyük (25.000,50 ₺); fişle karşılaştırın."), JSON.stringify(tr));
+});
+
+test("çip: para birimi okunamadıysa ya da tanınmıyorsa tutarın yerine çizgi; Türk lirası varsayılmaz", () => {
+  // /api/foto yanıtının `paraBirimi`'si boş metin (şube kütüğü okunamadı) ya da tanınmayan bir kod
+  for (const kod of ["", "XXX"]) {
+    const cip = receiptChipText(reading(), null, paraBicimi(kod));
+    assert.doesNotMatch(cip, /₺|\d,\d|245/, kod);
+    assert.match(cip, /^— · Migros · 26\.11\.2026$/, kod);
+  }
+  // Alan hiç gelmediyse (eski yanıt) varsayılan: ana para birimi
+  assert.equal(receiptChipText(reading(), null, undefined), receiptChipText(reading(), null));
+  // Çipi kuran satır alanın yokluğu ile boşluğunu ayırır; asistan yüklemede ekranının şubesini gönderir
+  const panel = read("src/components/panel/assistant/panel-assistant.tsx");
+  assert.match(panel, /r\.paraBirimi === undefined \? undefined : paraBicimi\(r\.paraBirimi\)/);
+  assert.match(panel, /photo\.upload\(file, \{ kind: "fis", day: businessDate\(\), read: true, branch \}\)/);
+  // Çip, okunduğu para birimiyle saklanır; ekran başka para birimli şubeye dönünce (seçici, aynı sekme) çip kalkar: eski
+  // şubenin parası kalmaz. Aynı para birimli ekranlar arasında (Tuzla, Marina, "Tümü") çip kalır
+  assert.match(panel, /setReceipt\(\{ id: r\.photo\.id, para: r\.paraBirimi, text: /);
+  assert.match(panel, /if \(receipt && receiptChipStale\(receipt\.para, para\)\) setReceipt\(null\);/);
+  assert.match(read("src/components/panel/assistant/assistant-gate.tsx"), /const \{ birim \} = await seciliParaDurumu\(scope\);/);
+  assert.equal(receiptChipStale("TRY", "TRY"), false, "Tuzla → Marina → Tümü: çip kalır");
+  assert.equal(receiptChipStale("TRY", "KES"), true, "Tuzla → Nairobi: çip kalkar");
+  assert.equal(receiptChipStale("KES", "TRY"), true, "Nairobi → Tuzla: çip kalkar");
+  assert.equal(receiptChipStale(undefined, "KES"), false, "okunmamış fiş (tutar yok): kalır");
+  assert.equal(receiptChipStale("", "KES"), false, "kütük okunamadı (çipte —): kalır");
+  assert.equal(receiptChipStale("KES", null), false, "ekranın parası okunamadı: kalır");
+  assert.match(read("src/components/panel/photo-picker.tsx"), /if \(o\.branch\) form\.append\("sube", o\.branch\);/);
+  assert.match(read("src/app/api/foto/route.ts"), /ekranSubesi: sube/);
 });
 
 test("istek ve araçlar: fotoğraf yalnız kimlikle gelir; iki kart aracı fisFotografi alır, ötekiler almaz", () => {
@@ -188,7 +330,7 @@ test("kaynak: fotoğraf yalnız sunucunun denetlediği plandan kayda gider; teda
   assert.match(apply, /note: args\.note,\n\s+photoId: null,/, "tedarikçi ödemesi fotoğrafsız");
   const preview = read("src/server/assistant-ops/preview.ts");
   // Kimlik modelden gelir ama sahibi ve durumu sunucuda denetlenir; onayda yeniden (bayatlık)
-  assert.match(preview, /const r = await chatReceipt\(ctx\.userId, photoId, ctx\.now\);/);
+  assert.match(preview, /const r = await chatReceipt\(ctx\.userId, photoId, sube, ctx\.now\);/);
   assert.equal(preview.match(/chatReceiptStale\(args\.receipt\.ownerId, args\.receipt\.photoId\)/g)?.length, 2);
   const receipt = read("src/server/assistant-ops/receipt.ts");
   assert.match(receipt, /if \(p\.createdBy !== userId\)/);

@@ -31,7 +31,7 @@ import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES, type BranchRow } from ".
 import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaSinifi, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
 import { dateTR, tl } from "../src/lib/format";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
-import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
+import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "../src/lib/sube-tipi";
 import { BASKA_PARA_KAYDI, YABANCI_KAR_HEDEFI, YABANCI_PNL_HUCRESI } from "../src/lib/yabanci-rapor";
 import * as s from "../src/server/db/schema";
 
@@ -179,7 +179,8 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
         assert.ok(kart, `${sube} ${kalip}: kapı kapalı`);
         const html = metin(kart);
         if (tipteKapali) {
-          assert.match(html, /bu şubede kullanılmıyor/, `${sube} ${kalip}: tipin metni önce`);
+          // Kart şubenin dilinde (KP-49 artığı; Nairobi ve Mombasa İngilizce), eylemin reddi Türkçe
+          assert.ok(html.includes(tipKapaliMetni(tipliEkran(yol)!, "en").baslik), `${sube} ${kalip}: tipin metni önce, şubenin dilinde`);
           assert.equal(await ekran.ekranKapaliHatasi(yol), `${tipliEkran(yol)!.ad} bu şubede kullanılmıyor`);
         } else {
           assert.ok(html.includes(PARA_KAPALI_BASLIK), `${sube} ${kalip}: para biriminin metni`);

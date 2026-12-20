@@ -44,7 +44,7 @@ describe("fotoğraf okuması: şubenin parası", { skip: !URL_ && "FOTO_SUBE_PAR
   });
 
   /** `kim` `secim`'de oturum açar (yeni istek) ve fotoğrafı okur; okumanın sorguları yakalanır */
-  async function oku(kim: number, secim: string, kind: "fis" | "kasa-z", day: string) {
+  async function oku(kim: number, secim: string, kind: "fis" | "kasa-z", day: string, ekranSubesi?: string) {
     await girisYap(o, kim, secim);
     const read = await import("../src/server/photo-read/read");
     // Rotanın verdiği kişi (getCurrentUser'ın alanları; personelin ve müdürün şubesi)
@@ -62,7 +62,7 @@ describe("fotoğraf okuması: şubenin parası", { skip: !URL_ && "FOTO_SUBE_PAR
       return unsafe.call(client, q, ...rest);
     };
     try {
-      const out = await read.readPhotoFor(kind, { photoId: p.id, bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), contentType: "image/jpeg", day, me });
+      const out = await read.readPhotoFor(kind, { photoId: p.id, bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), contentType: "image/jpeg", day, me, ...(ekranSubesi ? { ekranSubesi } : {}) });
       assert.equal(out.readError, null, JSON.stringify(out));
       return { out, sorgular, kutuk: sorgular.filter((q) => /\bfrom "branches"/.test(q)).length };
     } finally {
@@ -94,6 +94,8 @@ describe("fotoğraf okuması: şubenin parası", { skip: !URL_ && "FOTO_SUBE_PAR
       const { out } = await oku(o.users.admin, secim, "fis", FIS_GUNU);
       const r = out.reading as ({ kind: "fis" } & ReceiptReading) | null;
       assert.ok(r?.ok);
+      // Yanıt fişin okunduğu para birimini de verir (Panel asistanının fiş çipi tutarı bununla yazar)
+      assert.equal(out.paraBirimi, secim === "nairobi" ? "KES" : "TRY");
       const satir = r.checks.find((c) => c.text.startsWith("Bu fiş zaten eklenmiş olabilir"));
       assert.ok(satir, JSON.stringify(r.checks));
       return satir.text.replace(/ /g, " ");
@@ -102,6 +104,21 @@ describe("fotoğraf okuması: şubenin parası", { skip: !URL_ && "FOTO_SUBE_PAR
     const nairobi = await metin("nairobi");
     assert.doesNotMatch(nairobi, TL_IZI);
     assert.match(nairobi, /KES/);
+  });
+
+  test("yüklemenin gönderdiği ekranın şubesi yöneticinin fiş okumasının parasını seçer (çerez başka sekmede değişmiş olabilir)", async () => {
+    const birim = async (kim: number, cerez: string, ekran?: string) => (await oku(kim, cerez, "fis", FIS_GUNU, ekran)).out.paraBirimi;
+    // Çerez Tuzla'da, asistanın ekranı Nairobi: şilin; tersinde Türk lirası; "Tümü" ekranında ana para birimi
+    assert.equal(await birim(o.users.admin, "tuzla", "nairobi"), "KES");
+    assert.equal(await birim(o.users.admin, "nairobi", "tuzla"), "TRY");
+    assert.equal(await birim(o.users.admin, "nairobi", ALL_BRANCHES), "TRY");
+    // Ekranın şubesi çerezle aynıysa ya da tanınmıyorsa çerezdeki seçim (bugünkü okuma)
+    assert.equal(await birim(o.users.admin, "nairobi", "nairobi"), "KES");
+    assert.equal(await birim(o.users.admin, "nairobi", "yok-boyle-sube"), "KES");
+    assert.equal(await birim(o.users.admin, "tuzla", "yok-boyle-sube"), "TRY");
+    // Yetki vermez: personelin ve müdürün okuması kendi şubesinin parasında kalır
+    assert.equal(await birim(o.users.tuzlaStaff, "tuzla", "nairobi"), "TRY");
+    assert.equal(await birim(o.users.tuzlaManager, "tuzla", "nairobi"), "TRY");
   });
 });
 

@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/misc";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import type { Role } from "@/lib/constants";
 import type { SubeTipi } from "@/lib/sube-tipi";
@@ -16,4 +17,13 @@ export function SectionTabs({ section, current, role, tip, para }: { section: ke
   const tabs = sectionTabsFor(section, role, tip, para);
   if (!tabs.length) return null;
   return <SegmentedLinks label="Bölüm sekmeleri" value={current} options={tabs.map((t) => ({ value: t.href, label: t.label, href: t.href }))} />;
+}
+
+/**
+ * Sekme satırının yükleme iskeleti (P3 artığı): iskelet seçili şubenin tipini ve para birimini bilmez; tipsiz çizilen
+ * sekmeler Kenya şubesinde ve mağazada bir an kapalı ekranları gösteriyordu. Sekme yerine aynı boyda gri hap: kafede
+ * (Sayım · Zayi & ikram) içerik gelince sekmeler aynı yere oturur, satır kaymaz; sekmesiz şubede içerikle kalkar
+ */
+export function SectionTabsSkeleton() {
+  return <Skeleton className="h-10 w-48 max-w-full rounded-full pointer-coarse:h-[52px]" />;
 }

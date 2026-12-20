@@ -116,5 +116,5 @@ test("Kaynak: eski kasa Z'si, elle girilen raporun yazarkasa Z'si ve fi≈ü ucuz-√
   assert.match(src, /twoStep\(\{ system: systemFor\(para\), task: Z_TASK\(input\.day\), schema: KasaZRaw, problems: zReadProblems \}\)/);
   assert.match(src, /twoStep\(\{ system: systemFor\(para\), task: OKC_TASK\(input\.day\), schema: KasaOkcRaw/);
   assert.match(src, /twoStep\(\{ system: systemFor\(para\), task: RECEIPT_TASK\(input\.day, categories\), schema: ReceiptRaw, problems: receiptReadProblems/);
-  assert.match(src, /const \[ayarlar, okunan\] = await Promise\.all\(\[loadAiSettings\(\), fotografParasi\(kind, input\.me\)\]\);\n\s+const \{ cheap, strong \} = ayarlar\.photoModels;/);
+  assert.match(src, /const \[ayarlar, okunan\] = await Promise\.all\(\[loadAiSettings\(\), fotografParasi\(kind, input\.me, input\.ekranSubesi\)\]\);\n\s+const \{ cheap, strong \} = ayarlar\.photoModels;/);
 });

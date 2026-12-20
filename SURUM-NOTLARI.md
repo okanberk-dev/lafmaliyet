@@ -4,6 +4,30 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.110.1 (20 Aralık 2026)
+
+- Yurt dışı şubede ve mağazada ekranlar yüklenirken artık kafenin açıklaması ve sekmeleri bir an görünmüyor. Şubede kullanılmayan ekranın kartı şubenin dilinde yazıyor. Toplu şube ataması başka para birimli şubeyi önermiyor. AsilPOS kartı ve bildirimi, küsuratlı tutar yüzünden alınamayan gün sonunu adıyla söylüyor.
+
+## 0.110.0 (20 Aralık 2026)
+
+- Asistana eklenen fiş, yurt dışı şubede o şubenin para birimiyle okunuyor; yurt dışı şubenin kasadan çıkan ve harcama kartına artık fiş fotoğrafı eklenebiliyor.
+
+## 0.109.2 (20 Aralık 2026)
+
+- Başka para birimli şubenin sabah özetinde üç düzeltme: o şubenin kendi belge ya da kontrol uyarısı artık "Türk lirası özetine adres yok" uyarısı doğurmuyor. O şubenin e-postası gidemezse işletmeye giden e-posta aynı kalemi ertesi gün yinelemiyor. Hiçbir e-postaya girmeyen eski ödeme kalemi artık Günlük işler'de ve önizlemede yazıyor.
+
+## 0.109.1 (20 Aralık 2026)
+
+- Banka POS Z raporunun fotoğrafında günün KDV'si yalnız "ÖZET" bölümünde "TOPLAM KDV" olarak basılıysa artık okunur; altındaki kümülatif KDV günün KDV'si sanılmaz.
+
+## 0.109.0 (20 Aralık 2026)
+
+- Sesli asistan artık mağazanın kaçak raporunu da söylüyor: en çok eksik ve fazla çıkan ürünler adetle, kaçağın tutarı yöneticiye şubenin para biriminde.
+
+## 0.108.1 (20 Aralık 2026)
+
+- Sayfa geçişlerinde arka planda yapılan ön hazırlık artık şube listesini veritabanından okumuyor; bağlantı zaman aşımı yüzünden şube seçiminin seyrek de olsa "Tümü"ye düşmesi ve tutarların "—" görünmesi azalır.
+
 ## 0.108.0 (20 Aralık 2026)
 
 - Ödemeler'de bir hatırlatıcının muhtasar mı, kira stopajı mı, ikisi de değil mi olduğu artık hatırlatıcı penceresinde seçilebiliyor; seçilmeyenler eskisi gibi başlığından tanınıyor, nakit planı ve vergi takvimi değişmiyor.

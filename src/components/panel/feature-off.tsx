@@ -2,7 +2,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 import { BRANCH_PARAM } from "@/lib/branches";
 import { ekranParadaAcik } from "@/lib/ekran-para";
-import { ekranTipteAcik, type SubeTipi } from "@/lib/sube-tipi";
+import { ekranTipteAcik, type SubeDili, type SubeTipi } from "@/lib/sube-tipi";
 
 /**
  * Seçili şubede kullanılmayan özelliğin ekranı (şube özellikleri, src/lib/branch-features.ts; docs/SUBE.md › Şube
@@ -21,6 +21,7 @@ export function FeatureOff({
   locked,
   admin,
   emptyText,
+  dil = "tr",
 }: {
   /** "Karaoke bu şubede kullanılmıyor" */
   title: string;
@@ -33,11 +34,18 @@ export function FeatureOff({
   admin: boolean;
   /** Hiçbir şubede açık değilken açıklama (şube tipine bağlı ekran, KP-10: "Kafe şubelerinde kullanılır."); yoksa özelliğin metni */
   emptyText?: string;
+  /**
+   * Açık şubeler cümlesinin dili (KP-49 artığı): tipte kapalı ekranın kartı şubenin dilinde (tip-kapisi.tsx; başlığı ve
+   * `emptyText`'i çağıran verir). Verilmezse Türkçe (özellik kartları bugünkü gibi)
+   */
+  dil?: SubeDili;
 }) {
   const acik = on.filter((b) => ekranTipteAcik(path, b) && ekranParadaAcik(path, b.currency, b));
   const names = acik.map((b) => b.name).join(", ");
   const description = acik.length
-    ? `${names} ${acik.length > 1 ? "şubelerinde" : "şubesinde"} açık.${locked ? "" : " O şubeyi seçince burada görünür."}`
+    ? dil === "en"
+      ? `Open in ${names}.${locked ? "" : ` Choose ${acik.length > 1 ? "one of those branches" : "that branch"} to see it here.`}`
+      : `${names} ${acik.length > 1 ? "şubelerinde" : "şubesinde"} açık.${locked ? "" : " O şubeyi seçince burada görünür."}`
     : emptyText
       ? emptyText
       : admin

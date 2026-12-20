@@ -316,7 +316,10 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   maliyetiyle, şubenin para biriminde (`seciliPara`; KES kuruşsuz; mağaza bileşeni tl ailesine ulaşmaz:
   `tests/kacak-magaza.test.ts`). Yabancı para birimli kafede kapalı kalır (Türk lirası reçete). Rapor tipe bağlı değil;
   bölüm sekmeleri de tipi verir (`sectionTabsFor`): mağazada Raporlar'ın sekmeleri Kaçak raporu ve Kayıp önleme. Türkiye
-  görünümü (Tuzla, Marina, "Tümü") önceki sayfanın çizimiyle bayt bayt aynı (`tests/kacak-magaza-db.test.ts`). Ayrıntı
+  görünümü (Tuzla, Marina, "Tümü") önceki sayfanın çizimiyle bayt bayt aynı (`tests/kacak-magaza-db.test.ts`). Yükleme
+  iskeleti şubeyi bilmez: açıklaması iki ekranın ortak cümlesi ("Şubenin ay sonu sayımıyla beklenen stok arasındaki
+  fark."), "Nasıl çalışır?" yok, sekmelerin yerinde aynı boyda iskelet (20 Aralık 2026; önce mağazada bir an kafenin "TL
+  olarak"ı ve dört sekmesi görünüyordu). Ayrıntı
   [RAPORLAR.md › Mağazada](RAPORLAR.md#mağazada-pn13-17-aralık-2026).
 - **KDV hariç ciro ve kayıtlı giderlerle kâr (P11, 0.92.0).** Genel bakış ve Gelir-gider yabancı para birimli şubede
   ayın KDV hariç cirosunu ve "kayıtlı giderlerle" kârı şubenin para biriminde çizer; Satışlar değişmedi (notu KDV hariç
@@ -392,7 +395,9 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     (`YABANCI_FIS_KDV`) bağımsız incelemede kaldırıldı: Kenya kasasının KDV'li harcaması Aylık harcamalar'da silinince
     "Geri al"ı reddediyordu (`tests/para-kapilari-db.test.ts`).
   - **Toplu atama:** açılış öncesi kayıtlar (işletme geneli, Türk lirası) yabancı para birimli şubeye atanmaz
-    (`applyBackfill`, `backfillForeignTargetText`); önizleme ve hedef listesi değişmedi.
+    (`applyBackfill`, `backfillForeignTargetText`). 20 Aralık 2026'dan beri önizlemenin hedef listesinde ve varsayılan
+    hedefte de yabancı para birimli şube yok (`backfillHedefleri`; ilk açılan şube yabancıysa varsayılan listenin ilki);
+    yabancı şube yokken liste ve varsayılan aynı (`tests/gerekceli-artiklar-db.test.ts`).
   - **Para kaydı kilidi (`paraKaydiVar`):** tutarlı ödeme hatırlatıcısı ve perakende içe aktarmanın ömrü dolmamış taslağı
     da sayılır (`canliTaslakKosulu`, `src/server/perakende/ice-aktarma.ts`: önizlemesi 24 saatten yeni, `bayatKosulu`'nun
     tersi). Sayılmayanlar ve gerekçesi kodun yorumunda: tutarsız hatırlatıcı, ömrü dolmuş taslak (uygulanamaz, yeniden
@@ -454,11 +459,12 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     zorunlu); okumanın denetim metinleri (`normalizeZ`, `normalizeOkc`, fişte `normalizeReceipt`) aynı şubenin biçimiyle
     (`subeParasi`). Ana para biriminde `SYSTEM`'in kendisi (SHA-256 testle sabit). Şube kütüğü yalnız gereken yerde okunur
     (`fotografParasi`, `src/server/photo-read/read.ts`): kasa fotoğrafında kasanın satırı (önceki Z'nin şubesi de; sorgu
-    sayısı değişmedi), fişte kişinin şubesi (`kayitParasi`) ya da seçili şube (`seciliPara`), kütük isteğin belleğinden.
+    sayısı değişmedi), fişte kişinin şubesi (`kayitParasi`) ya da seçili şube (`seciliPara`; Panel asistanının yüklemesinde ekranın
+    şubesi, aşağıda PN10 › Fiş fotoğrafı), kütük isteğin belleğinden.
     Kalanlar: sayı biçimi kuralı (binlik ".", ondalık ",") Türkiye fişinindir; fişin "alışılmadık büyük tutar" eşiği
     (`LARGE_RECEIPT`, 20.000) ve "KDV toplamın %20'sinden fazla" denetimi Türkiye'nindir (yabancı şubede eşik para biriminden
-    bağımsız aynı sayı); sohbete eklenen fişin okunuşu (`src/server/assistant-ops/receipt.ts`) işletme genelinde, ana para
-    biriminde.
+    bağımsız aynı sayı). Sohbete eklenen fişin okunuşu (`src/server/assistant-ops/receipt.ts`) PN10'dan sonra şubenin
+    parasında (aşağıda PN10 › Fiş fotoğrafı).
     (2) Sesli okunuş (`paraOkunur`) ana para birimi dışındaki tanınan para biriminde işaretin yerine adını
     `PARA_BIRIMI_GRUP_ADI`'ndan (`paraBirimiAdi`) okur; kodda para birimi sabiti yok. (3) "120 ₺ fazla / 30 ₺ az" yardımcısı
     tek: `moreLess` (`src/lib/okc-z.ts`; kasa raporunun kart satırı da onu kullanır). Gün sonu e-postasının `diffWord`'ü
@@ -616,8 +622,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   - **Türkiye:** Tuzla, Marina, online ve "Tümü"nün bütün cevapları bayt bayt aynı (para altını yeniden üretilmedi,
     `para-altin-db` ve Kenya altınları geçer). `kasa_raporlari` Türk lirasında `ANA_PARA_BICIMI` alır: metin aynı.
   - **Bilerek kalanlar:** Kaçak raporu ekranı kafede "para"da (araç yalnız miktarı verir, `panelAdresi` Kayıp önleme'ye
-    gider; mağazada ekran PN13'ten beri açık: araç kafe yolunu okumaz, raporun panelde olduğunu söyler, `panelAdresi` Kaçak
-    raporu);
+    gider; mağazada ekran PN13'ten beri açık; sesli asistanın aracı mağazanın raporunu okur: ürünlerin adet farkı, tutar
+    şubenin para biriminde yalnız yöneticiye, `panelAdresi` Kaçak raporu);
     `kasa_raporlari`'nın kaynak ve uyarı metinlerinde Türkiye'ye özgü sözler ("laffogato.net", "kafe kapalı olabilir");
     Ödemeler ekranı "para"da (sesli asistanın hatırlatıcıları yalnız şubenin kendi kaydı, bağlantısız).
   - **Testler:** `tests/asistan-yabanci-para.test.ts` (yabancı ay ve yıl özeti, iadeli ay, oranı bilinmeyen ülke ve
@@ -743,15 +749,38 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
 - **Haftalık taban:** `WEEKLY_MIN_TL` (100) ve stok tabanı (500) yabancı şubenin özetinde şubenin parasıyla aynı
   sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz, 100 KES ve üstü olur. Para dönüşümü yok; tabanı para birimine
   bağlamak (şube profilinde birim başına değer) ayrı dilim. Test: `tests/ozet-yabanci-para.test.ts` (c) haftalık taban.
-- **Ortak günlük anahtarları:** `belge:<id>:…` ve `kontrol:<gün>` anahtarları hem firmaya giden e-postada hem yabancı
-  şubeninkinde geçer. Anahtar ancak kalemi taşıyan her e-posta gidince yazılır (çok gruplu kuralın sürmesi): yabancı
-  şubenin e-postası düşerse firmaya giden e-posta ertesi gün aynı kalemi yeniden taşır, adım "error" kalır. Bilerek.
-- **Bilinen eksikler (KALANLAR):** adreslerin hepsi yabancı şubeye bağlı ve tek haber o şubenin kendi belge ya da kontrol
-  uyarısıysa Günlük işler "Türk lirası özetine adres yok" der (Türk lirası haberi "Tümü" kapsamlı ek kutulardan sayılır);
-  gönderilmemiş bir Türkiye haberi yoktur. Şubesi yabancı kasa olan ödeme kalemi Türk lirası e-postasından çıkar ve
-  Ödemeler yabancı şubede kapalı olduğundan hiçbir e-postaya girmez (bugün böyle kalem açılamaz; eski bir kayıt varsa
-  görünmez).
-- **Testler:** `tests/ozet-yabanci-para.test.ts` (bölüm kuralı, alıcı grupları, şablonların biçimi, kayıt),
+- **Günlük anahtarları (PN09-eksik, 19 Aralık 2026):** yabancı şubenin e-postası ek kutuların anahtarını şube ekiyle
+  okur ve yazar (`yabanciGunlukAnahtari`: `kontrol:<gün>:<şube>`, `belge:<id>:<bitiş>:30:<şube>`; kaynağa
+  `DigestExtraCtx.logKey` ile verilir). Firmaya giden e-posta aynı kalemi eksiz anahtarla bildirir. İki e-posta birbirinin
+  günlüğünü beklemez: yabancı şubenin e-postası düşerse firmaya giden e-posta kalemi ertesi gün yinelemez (adım o gün
+  "error"; sonraki gönderim yalnız yabancı şubeye yeniden dener), firmaya giden düşerse yabancı şubeye ikinci kez gitmez.
+  Türk lirası e-postalarının anahtarları ve tekil anahtarları değişmedi. Önceden anahtar ortaktı ve ancak kalemi taşıyan
+  her e-posta gidince yazılıyordu.
+  Geçiş: önceki sürümün yabancı şube e-postasıyla yazdığı eksiz kayıtlar şube ekli anahtarla eşleşmez; yayından sonraki
+  ilk gönderimde yabancı şubeye bağlı adrese o şubenin hâlâ geçerli belge uyarıları (ve aynı gün yeniden gönderilirse
+  dünkü kontrol kutusu) bir kez daha gider. Göç yazılmadı: tek seferlik, yalnız o şubenin alıcısına ve doğru uyarılar.
+- **Haftalık özetin aynı gün denetimi (PN09-eksik):** yabancı şubenin haftalık özeti "sabah e-postası bunu bugün bildirdi"
+  denetiminde şubenin olgusunu taşıyan e-postanın anahtarına bakar (`haftalikHaberAnahtari`, `buildForeignWeekly`):
+  şubenin kendi sabah özeti varsa (şubeye açıkça bağlı etkin adres) şube ekli anahtar, yoksa firmaya giden e-postanın
+  eksiz anahtarı. Kendi özeti olan şubede firmaya gidenin anahtarı sayılmaz: şubenin e-postası düştüyse madde haftalıkta
+  kalır. İşletme geneli haftalık özet eksiz anahtarla, bugünkü gibi.
+- **Türk lirası haberi (PN09-eksik):** Türk lirası grubu yokken (adreslerin hepsi yabancı şubeye bağlı) "Türk lirası
+  şubelerinin haberi var mı" ek kutulardan, kendi e-postası olan yabancı kasaların kendi kayıtları çıkarılarak ölçülür
+  (`extrasNewsWithout`; kutunun kaynağı `regroupable`'a kaydı şubeden çıkaran `drop` verir: kontrol listeleri
+  `kontrolFactsWithout`, personel belgeleri `docAlertsWithout`). Yabancı şubenin kendi belge ya da kontrol uyarısı
+  artık "Türk lirası özetine adres yok" doğurmaz; Türk lirası şubesinin gerçek haberi için uyarı ve "Kısmen" sürer
+  (MANTIKSIZLAR'daki PN16 kararı). Kaydın şubesini bilmeyen kutu (komisyon, onay bekleyenler) olduğu gibi sayılır.
+- **Hiçbir e-postaya girmeyen ödeme kalemi (PN09-eksik):** şubesi yabancı kasa olan kalem Türk lirası e-postasına girmez
+  (P6) ve Ödemeler o şubede kapalı olduğundan şubenin özetine de girmez (bugün böyle kalem açılamaz; eski bir kayıt
+  kalmış olabilir). Kalemi e-postaya almak yerine söylenir: sabah özetinin sonucu `epostasiz` notunu taşır
+  (`epostasizKalemler`, `epostasizNotu`), Ayarlar › Günlük işler onu bilgi notu olarak yazar (iş sonucu değişmez);
+  önizleme ("Tümü"de firmaya giden e-posta, yabancı şube seçiliyken o şubenin e-postası) aynı notu gösterir ve kalemi
+  satır olarak göstermez. Ödemeler o şubede açılırsa kalem şubenin özetine girer, not düşer.
+- **Testler:** `tests/ozet-yabanci-eksikler.test.ts` (PN09-eksik: kaydı şubeden çıkaran kutular, şube ekli anahtar,
+  haftalık özetin anahtarı, hiçbir e-postaya girmeyen kalemin notu ve Günlük işler notu; veritabanında
+  `tests/para-cikti-db.test.ts` › PN09-eksik: Türk lirası şubesinin yalnız ek kutudan gelen haberi için uyarının sürmesi ve
+  haftalık özetin iki adres düzeni de),
+  `tests/ozet-yabanci-para.test.ts` (bölüm kuralı, alıcı grupları, şablonların biçimi, kayıt),
   `tests/ozet-turkiye-ayni.test.ts`, `tests/para-cikti-db.test.ts` (a) (Nairobi'nin sabah ve haftalık e-postası, ikinci
   koşu, önizleme, hepsi Nairobi'ye bağlı adresler), `tests/cikti-para.test.ts`, `tests/gunluk-isler.test.ts`.
 
@@ -771,11 +800,40 @@ dosyası bayt bayt aynı (değişiklikten önceki kodla alınmış sha256 özetl
 - **Reddedilenler (kart açılmaz, metinde tutar yok):** kesirsiz para biriminde küsurat (`KESIRSIZ_TUTAR`; kart yuvarlanmış
   tutarı gösterip başkasını yazmasın), yabancı şubenin görünümünden işletme geneli kayıt (`YABANCI_ISLETME_GENELI`:
   işletme geneli Türk lirasıyla), seçimin para biriminden başka şubenin kaydı (`BASKA_PARA_KAYDI`: Nairobi seçiliyken
-  Tuzla, "Tümü"den ya da Tuzla'dan Nairobi; çözücüde `subeKapisi`, ekranın formuyla aynı kural) ve fiş fotoğrafı
-  (sohbetteki fiş okuması işletme genelinde ve ana para biriminde; sesli asistanın fişli kartı da kapalı kalır, metni
-  değişmedi). Nairobi seçiliyken şubesiz harcama kartı Nairobi'ye yazılır ("Tümü"nün sorusu dönmez). Etkin kasası
+  Tuzla, "Tümü"den ya da Tuzla'dan Nairobi; çözücüde `subeKapisi`, ekranın formuyla aynı kural). Fiş fotoğrafı da
+  PN10'da reddediliyordu (sohbetteki fiş okuması ana para birimindeydi); aşağıdaki "Fiş fotoğrafı" maddesinden beri açık.
+  Nairobi seçiliyken şubesiz harcama kartı Nairobi'ye yazılır ("Tümü"nün sorusu dönmez). Etkin kasası
   olmayan yabancı şube seçiliyken şubesiz kart işletme geneline (Türk lirası) düşmez, `BASKA_PARA_KAYDI` ile açılmaz.
   Panelin tanımadığı para birimli şubede tutarlı kart açılmaz (`PARA_TANINMIYOR`: biçimleyici tutarın yerine "—" yazardı).
+- **Fiş fotoğrafı (PN10'dan sonra):** sohbetteki fiş okuması şubenin para biriminde
+  (`src/server/assistant-ops/receipt.ts` › `chatReceipt(…, sube)`, `fisOkumaKapsami`): sohbetin veri bloğunda açık
+  ekranın şubesi (`service.ts` › `ekranKapsami`, araçların kapsamıyla aynı; "Tümü"de ana para birimi), kartta kaydın
+  şubesi (`preview.ts` › `receiptPart`; işletme geneli harcamada ana para birimi). Okuma kaydedilmiş ham sonuçtan
+  (`ai_calls`) şubenin biçimiyle yeniden kurulur, para dönüşümü yok. Tekrar denetimi ana para birimindeki şubede ve
+  "Tümü"de bugünkü gibi bütün şubelerin kayıtlarıyla (Türkiye çıktısı bayt bayt aynı), ana para birimi olmayan şubede
+  yalnız o şubenin kayıtlarıyla (`ReceiptLookupScope.branchId`; başka para birimindeki tutarla eşleşmez, uyarının tutarı
+  şubenin biçimiyle). Saf metinler (`src/lib/assistant/receipt.ts`: `receiptContextBlock`, `receiptChipText`,
+  `receiptCardWarnings`) `para` alır; verilmezse ana para biriminin biçimi (Türk lirasında bugünkü işlevlerin kendisi).
+  Panel asistanının çipi `POST /api/foto` yanıtının `paraBirimi`'siyle yazar (fişi okuyan yüklemenin para birimi,
+  `fotografParasi`). Asistan yüklemede ekranının şubesini gönderir (form alanı `sube`); yöneticinin fiş okuması o şubenin
+  parasıyla yapılır (`src/server/ekran-kapsami.ts` › `ekranKapsami`: sohbet ucuyla aynı kural; çerez sekmeler arasında
+  ortak olduğu için çerezden değil ekrandan). `sube` yetki vermez: personelin ve müdürün okuması kendi şubesinin parasında
+  kalır, tanınmayan değer yok sayılır. `paraBirimi` boş metinse (kütük okunamadı) ya da tanınmıyorsa çip tutarın yerine
+  "—" yazar. Kesirsiz para biriminde küsuratlı okunan toplam yuvarlanıp gösterilmez (`KESIRLI_TOPLAM_BLOK`,
+  `KESIRLI_TOPLAM_KART`, çipte "tutar küsuratlı okundu"; okumanın "alışılmadık büyük" ve "kalemlerin toplamı" denetimleri
+  de tutarsız metinle: `normalizeReceipt`); kartın küsuratlı tutarı `KESIRSIZ_TUTAR` ile reddedilmeye devam eder. Fatura
+  kuralı şubenin profilinden: Paraşüt'ün olmadığı şubede (`ayarKartiTipteAcik("parasut", şube)`; yukarıda Şube ayarları)
+  fatura türü fişe "Paraşüt'e de gelecekse eklemeyin" denmez, veri bloğunun yönergesi fatura için de Aylık harcamalar'a
+  yazdırır ve harcama kartı Paraşüt uyarısı vermez; Paraşüt'ün olduğu şubede, "Tümü"de ve işletme geneli kayıtta bugünkü
+  metin. Bunlarla kasadan çıkan ve harcama kartının fiş kapısı (`YABANCI_FIS`) kaldırıldı: Nairobi'nin kartı fişle açılır
+  (uyarılar, "KDV (fişten)" satırı şilinle), onay kaydı fotoğrafıyla Nairobi'ye yazar. Sesli asistanın fişli önizlemesi
+  ve kartı yabancı şubede kapalı kalır (`belge.ts`; okuması ana para biriminde, metni değişmedi). Testler:
+  `tests/asistan-fis-sube-parasi-db.test.ts` (Türkiye'nin veri bloğu, sohbet ucu ve fişli kartları değişiklikten önceki
+  kodla alınmış sha256 özetleriyle aynı; Nairobi'nin veri bloğu, tekrar denetimi, küsurat, fatura türü fiş, sohbet ucu,
+  kart ve onay), `tests/asistan-fis.test.ts`, `tests/foto-sube-parasi-db.test.ts` (`paraBirimi`, yüklemenin gönderdiği
+  ekranın şubesi), `tests/yabanci-kart-dosya-db.test.ts`. Çipin ömrü: seçici aynı sekmede başka para
+  birimli şubeye dönerse çip kalkar (`receiptChipStale`; ekranın para birimini asistanın kapısı `seciliParaDurumu` ile
+  verir), aynı para birimli ekranlar arasında (Tuzla, Marina, "Tümü") kalır.
 - **Vardiya kartının part-time farkı** (`vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`,
   `vardiya_gun_bosalt`; vardiya kartı para dışı, yabancı şubede açık): Para etkisi satırı yabancı para birimli şubede
   çizilmez, kartın uyarısı "Bu şubede part-time ücreti hesaplanmaz (ülkeye göre bordro yok); maaşlar gider olarak
