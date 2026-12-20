@@ -2,7 +2,7 @@ import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import type { ActivityVia } from "@/lib/activity-via";
+import { assistantPlanVia, type ActivityVia } from "@/lib/activity-via";
 
 /**
  * İşlem geçmişinin "aracı" (docs/ASISTAN-ISLEMLER.md › İşlem geçmişi; görünüşü src/lib/activity-via.ts). Panel
@@ -19,6 +19,13 @@ const viaStore = new AsyncLocalStorage<ActivityVia>();
 /** `fn` içindeki bütün işlem geçmişi kayıtları "asistan aracılığıyla" yazılır */
 export function runViaAssistant<T>(fn: () => Promise<T>): Promise<T> {
   return viaStore.run("asistan", fn);
+}
+
+/**
+ * Çok adımlı planın adımı (AS1-4): `fn` içindeki kayıtlar "asistan aracılığıyla · plan #… · adım k/n" yazılır (src/lib/activity-via.ts)
+ */
+export function runViaAssistantPlan<T>(planShortId: string, step: number, total: number, fn: () => Promise<T>): Promise<T> {
+  return viaStore.run(assistantPlanVia(planShortId, step, total), fn);
 }
 
 /** `fn` içindeki kayıtlar ElevenLabs asistanının (sesli ya da yazılı) kişi adına yaptığı iş olarak yazılır */

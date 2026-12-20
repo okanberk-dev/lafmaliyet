@@ -792,9 +792,10 @@ export type LogEntry = {
   viaAssistant?: boolean;
   /**
    * Aracının görünüşü (src/lib/activity-via.ts): parantez içindeki metin ("asistan aracılığıyla", "sesli", "yazılı") ve
-   * kişi adına asistan mı ("Asistan (adına: <kişi>)"). Yoksa eski görünüş
+   * kişi adına asistan mı ("Asistan (adına: <kişi>)"). Çok adımlı planın adımında `step` ("plan #3f2a9c1b · adım 2/3"). Yoksa
+   * eski görünüş
    */
-  via?: { text: string; onBehalf: boolean } | null;
+  via?: { text: string; onBehalf: boolean; step?: string } | null;
   action: string;
   detail: string | null;
   /** Kaydın şubesi (şube ayrımı): "Tümü"de şubenin adı, şube seçiliyken şubesiz kayıtta "İşletme geneli"; yoksa null */
@@ -847,7 +848,7 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
   const person = people.includes(personRaw) ? personRaw : "";
 
   const shown = withKind.filter(
-    (l) => (!kind || l.meta.kind === kind) && (!person || l.who === person) && matches(`${l.action} ${l.detail ?? ""} ${l.who}${l.viaAssistant ? " asistan" : ""}`, q),
+    (l) => (!kind || l.meta.kind === kind) && (!person || l.who === person) && matches(`${l.action} ${l.detail ?? ""} ${l.who}${l.viaAssistant ? " asistan" : ""}${l.via?.step ? ` ${l.via.step}` : ""}`, q),
   );
   const filterActive = Boolean(q.trim()) || Boolean(kind) || Boolean(person);
   const paged = usePaged(shown, 10, `${q}|${kind}|${person}`);
@@ -931,6 +932,7 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
                               {l.via?.onBehalf ? <span className="text-ink-mute">)</span> : null}
                               {l.person.email ? <span className="break-all text-ink-mute"> ({l.person.email})</span> : null}
                               {l.viaAssistant ? <span className="text-ink-mute"> ({l.via?.text ?? "asistan aracılığıyla"})</span> : null}
+                              {l.via?.step ? <span className="text-ink-mute"> · {l.via.step}</span> : null}
                               {l.branch ? <span className="text-ink-mute"> · {l.branch}</span> : null}
                               {l.detail ? ` · ${l.detail}` : null}
                             </span>
