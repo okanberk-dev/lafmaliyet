@@ -102,7 +102,8 @@ test("şube seçimi de ön getirme çiziminde durur (istekAni çerezden ve küt�
   assert.ok(wait < body.indexOf("cookies()"), "istekAni çerezden önce");
   assert.ok(wait < body.indexOf("currentBranches()"), "istekAni şube kütüğünden önce");
   // Hatayı yutan iki yer çizimin bitişini yeniden fırlatır ("Tümü"ye düşmez, "okunamadı" sayılmaz); davranışı
-  // tests/para-bicimi-db.test.ts gerçek Next evresiyle sınar
+  // tests/sube-kutugu-istek-ani-db.test.ts gerçek Next evresiyle sınar (kütüğün kendi okuma hatası:
+  // tests/para-bicimi-db.test.ts)
   for (const [ad, bas] of [["requestBranchScope", "const requestBranchScope = cache("], ["currentBranchScopeDurumu", "export async function currentBranchScopeDurumu("]] as const) {
     const i = src.indexOf(bas);
     const govde = src.slice(i, src.indexOf("\n}", i));
