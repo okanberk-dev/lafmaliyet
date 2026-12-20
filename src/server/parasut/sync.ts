@@ -79,6 +79,7 @@ import {
   PENDING_KEY,
   PRICE_KEY,
   PRODUCT_IGNORE_KEY,
+  PURCHASE_HELD_KEY,
   PURCHASE_RULE_KEY,
   RESUME_KEY,
   SUPPLIER_IGNORE_KEY,
@@ -2085,8 +2086,6 @@ export async function applyProductLinks() {
     );
   }
   const staleIds = new Set(stale.map((x) => x.id));
-  // Bu çalışmada geçersiz kalan öneriler: kapalı ayın alınanı da yeniden yazılır (thawDecided)
-  const decided: DecidedHold[] = holds.filter((h) => staleIds.has(h.id));
   // Geçersiz kalan önerinin fiyatı hiç uygulanmadı: değişiklik geri dönünce (ör. "Fiyatı güncelle" yanlışlıkla kapatılıp
   // açılınca) aynı fatura yeniden değerlendirilir, öneri kaybolmaz
   reopenApplied(applied, holds.filter((h) => staleIds.has(h.id)));
@@ -2114,7 +2113,6 @@ export async function applyProductLinks() {
     if (step === "same") {
       if (pending) {
         await supersedeHolds([pending.id], "Daha yeni faturada fiyat aynı");
-        decided.push(pending);
       }
       continue;
     }
@@ -2131,7 +2129,6 @@ export async function applyProductLinks() {
           note: `${r.supplier}${r.invoiceNo ? ` ${r.invoiceNo}` : ""} (${r.date})`,
         });
       });
-      if (pending) decided.push(pending);
       prices++;
       continue;
     }
@@ -2173,12 +2170,11 @@ export async function applyProductLinks() {
         .returning({ id: hs.id });
       return Boolean(row);
     });
-    if (pending) decided.push(pending);
     if (inserted) held.push(holdLogText({ name: ing.name, pct: livePct(after, before), supplier: r.supplier, date: r.date }));
   }
   await setState(PRICE_KEY, applied);
   if (held.length) await logActivity(null, "Fiyat onaya düştü", held.join(", "));
-  const quantities = await recomputePurchaseQuantities(undefined, decided);
+  const quantities = await recomputePurchaseQuantities();
   return { quantities, prices, held: held.length, flagged: await flagStockOnly() };
 }
 
@@ -2233,7 +2229,7 @@ const purchaseLineRows = (tx: Tx, where?: SQL) => {
  * düşmüş, karar bekleyen faturanınki hiçbir aya girmez, "Bu aya al" denenin karar gününün ayına girer. Kapalı ayın
  * satırları donar (sahibin kararı "kapalı ay kilitlenir"): silinmez, yeniden yazılmaz; ay açılınca yeniden hesaplanır.
  * Bu kurala geçişte kapalı aylar donmadan önce bir kez yeni kuralla yeniden hesaplanır (takeAccountDateRule). "Kapalı aya işle" kararı kapalı aya yalnız o faturanın kalemlerini ekler (addAcceptedPurchases).
- * `decided`: karara bağlanan fiyat önerileri; hammaddelerinin kapalı ay satırları da yeniden yazılır (thawDecided).
+ * Fiyat önerisi kalkan hammaddenin kapalı ay satırları da yeniden yazılır (releaseHeld).
  *
  * Yönetilen satırlar (notu MANAGED_QTY_NOTE): önce bu ayların (ay verilmediyse bütün ayların) satırları silinir, sonra
  * hesaplananlar yazılır. Kullanıcının elle düzelttiği satırın notu değişir ve artık eşitlemeye ait olmaz. Tutarlılık'ın
@@ -2241,50 +2237,76 @@ const purchaseLineRows = (tx: Tx, where?: SQL) => {
  * miktar alır. Ayın toplamı 0 ise (alış ve iadesi) 0 yazılır; eksi toplam (iadesi fazla) yazılmaz. Kilit sırası: kapalı
  * ay kilidi (ay bu sırada kapanamaz), sonra alınan miktarın kilidi.
  */
-export async function recomputePurchaseQuantities(months?: string[], decided: readonly DecidedHold[] = []): Promise<number> {
+export async function recomputePurchaseQuantities(months?: string[]): Promise<number> {
   return getDb().transaction(async (tx) => {
     const p = await closedPeriodsLocked(tx);
     await tx.execute(sql`select pg_advisory_xact_lock(${PURCHASE_LOCK})`);
     // Kurala geçiş bütün ayları yeniden hesaplar (yalnız istenen aylar değil): işaret bir kez yazılır
     const first = await takeAccountDateRule(tx);
     const n = await writePurchaseQuantities(tx, p, first ? undefined : months, first);
-    if (!first) await thawDecided(tx, p, decided);
+    await releaseHeld(tx, first ? null : p);
     return n;
   });
 }
 
-/** Karara bağlanan (onay, red, geçersiz kalma, geri alma) fiyat önerisinin hammaddesi ve ürünü */
-export type DecidedHold = { ingredientId: number; productKey: string };
+/** PURCHASE_HELD_KEY'in değeri: hammadde kimliği → bekleyen önerilerinin ürün anahtarları */
+type HeldIngredients = Map<number, string[]>;
+
+function parseHeld(value: unknown): HeldIngredients {
+  const out: HeldIngredients = new Map();
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  for (const [id, keys] of Object.entries(value)) {
+    if (Number.isInteger(Number(id)) && Array.isArray(keys)) out.set(Number(id), keys.filter((k): k is string => typeof k === "string"));
+  }
+  return out;
+}
 
 /**
- * Fiyat kararından sonra kapalı ayda da (docs/DONEM-KAPANISI.md §2 "Alınan miktar"): öneri beklerken bağlantının bütün
- * kalemleri her ayda dışarıda kalır (suspectFactorLine). Ay öneri beklerken kapandıysa (ya da hesap günü kuralına geçiş
- * o sırada yapıldıysa) kapalı ayın donmuş satırında o kalemler yoktur; karar onları yalnız açık aylara getirseydi kapalı
- * ayın alınanı eksik kalırdı. Bu yüzden karardan sonra hammaddenin kapalı ay satırları bugünkü bağlantılarla yeniden
- * yazılır; hammaddenin yine bekleyen bir önerisi varsa (geri alma, daha yeni faturanın önerisi) ya da ürün artık o
- * hammaddeye bağlı değilse kapalı ay değişmez. Kilitler alınmış olarak çağrılır
+ * Fiyat önerisi kalkınca kapalı ayda da (docs/DONEM-KAPANISI.md §2 "Fiyat kararı ve kapalı ay"): öneri beklerken
+ * bağlantının bütün kalemleri her ayda dışarıda kalır (suspectFactorLine). Ay öneri beklerken kapandıysa (ya da hesap günü
+ * kuralına geçiş o sırada yapıldıysa) kapalı ayın donmuş satırında o kalemler yoktur; öneri kalkınca yalnız açık aylar
+ * yazılsaydı kapalı ayın alınanı eksik kalırdı. Öneri nasıl kalkarsa kalksın (onay, red, geçersiz kalma, faturasının
+ * silinmesi; karardan sonraki hesap düşse de sonraki hesap) aynı kural: hesabın sonunda bekleyen önerisi olan hammaddeler
+ * PURCHASE_HELD_KEY'de tutulur; önceki hesapta orada olup artık bekleyen önerisi kalmayan hammaddenin kapalı ay satırları
+ * bugünkü bağlantılarla yeniden yazılır (o hammadde için ayı yeniden açmaya eş). Önerinin ürünü artık o hammaddeye bağlı
+ * değilse (bağlantı silinmiş, başka hammaddeye taşınmış) kapalı ay değişmez. Liste ancak yazım başarıyla biterse, aynı
+ * işlemde güncellenir: hesap yarıda düşerse sonraki hesap yeniden dener. Alınan miktarın kilidi altında çağrılır; `p`
+ * null ise (hesap günü kuralına geçiş bütün ayları zaten yazdı) yalnız liste güncellenir
  */
-async function thawDecided(tx: Tx, p: ClosedPeriods, decided: readonly DecidedHold[]): Promise<void> {
-  const closed = Object.keys(p.months);
-  if (!closed.length || !decided.length) return;
-  const ids = [...new Set(decided.map((d) => d.ingredientId))];
+async function releaseHeld(tx: Tx, p: ClosedPeriods | null): Promise<void> {
   const hs = s.ingredientPriceHolds;
-  const ln = s.parasutProductLinks;
-  const [pending, links] = await Promise.all([
-    tx.select({ ingredientId: hs.ingredientId }).from(hs).where(and(eq(hs.status, "pending"), inArray(hs.ingredientId, ids))),
-    tx.select({ productKey: ln.productKey, ingredientId: ln.ingredientId }).from(ln).where(inArray(ln.productKey, [...new Set(decided.map((d) => d.productKey))])),
+  const st = s.integrationState;
+  const [pending, [row]] = await Promise.all([
+    tx.selectDistinct({ ingredientId: hs.ingredientId, productKey: hs.productKey }).from(hs).where(eq(hs.status, "pending")),
+    tx.select({ value: st.value }).from(st).where(eq(st.key, PURCHASE_HELD_KEY)).limit(1),
   ]);
-  const waiting = new Set(pending.map((r) => r.ingredientId));
-  const thaw = ids.filter((id) => !waiting.has(id) && decided.some((d) => d.ingredientId === id && links.some((l) => l.productKey === d.productKey && l.ingredientId === id)));
-  if (!thaw.length) return;
-  const qty = new Map<string, number>(); // month|ingredientId → miktar
-  for (const r of await purchaseLineRows(tx, inArray(ln.ingredientId, thaw))) {
-    const m = accountDate(r, p)?.slice(0, 7);
-    if (r.held || !m || !p.months[m]) continue;
-    const k = `${m}|${r.ingredientId}`;
-    qty.set(k, (qty.get(k) ?? 0) + r.quantity * r.factor);
+  const before = parseHeld(row?.value);
+  // Hâlâ bekleyen hammaddenin önceki önerilerinin ürünleri de tutulur (daha yeni faturanın önerisi eskisinin yerini alınca)
+  const now: HeldIngredients = new Map();
+  for (const r of pending) now.set(r.ingredientId, [...new Set([...(now.get(r.ingredientId) ?? before.get(r.ingredientId) ?? []), r.productKey])].sort());
+  const released = [...before].filter(([id]) => !now.has(id));
+  const closed = p ? Object.keys(p.months) : [];
+  if (p && closed.length && released.length) {
+    const ln = s.parasutProductLinks;
+    const links = await tx.select({ productKey: ln.productKey, ingredientId: ln.ingredientId }).from(ln).where(inArray(ln.ingredientId, released.map(([id]) => id)));
+    const thaw = released.filter(([id, keys]) => links.some((l) => l.ingredientId === id && keys.includes(l.productKey))).map(([id]) => id);
+    if (thaw.length) {
+      const qty = new Map<string, number>(); // month|ingredientId → miktar
+      for (const r of await purchaseLineRows(tx, inArray(ln.ingredientId, thaw))) {
+        const m = accountDate(r, p)?.slice(0, 7);
+        if (r.held || !m || !p.months[m]) continue;
+        const k = `${m}|${r.ingredientId}`;
+        qty.set(k, (qty.get(k) ?? 0) + r.quantity * r.factor);
+      }
+      await writeMonths(tx, closed, qty, thaw);
+    }
   }
-  await writeMonths(tx, closed, qty, thaw);
+  const value = Object.fromEntries([...now].sort(([a], [b]) => a - b));
+  if (JSON.stringify(value) === JSON.stringify(Object.fromEntries([...before].sort(([a], [b]) => a - b)))) return;
+  await tx
+    .insert(st)
+    .values({ key: PURCHASE_HELD_KEY, value })
+    .onConflictDoUpdate({ target: st.key, set: { value, updatedAt: new Date() } });
 }
 
 /**
@@ -2364,6 +2386,7 @@ export async function addAcceptedPurchases(tx: Tx, invoiceId: number, month: str
   // (periodDate yazıldı) bu faturanın kalemleri kapalı aya zaten girer, ayrıca eklenmez
   if (await takeAccountDateRule(tx)) {
     await writePurchaseQuantities(tx, await loadClosedPeriods(tx), undefined, true);
+    await releaseHeld(tx, null);
     return;
   }
   const pq = s.purchaseQuantities;

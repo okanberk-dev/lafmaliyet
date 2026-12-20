@@ -167,17 +167,22 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
 - **Alınan miktar** (Tutarlılık'ın "alınan"ı, `src/server/parasut/sync.ts` › `recomputePurchaseQuantities`): fatura kalemi
   faturanın hesap gününün ayında sayılır. Kapanıştan sonra kapalı aya düşmüş, karar bekleyen faturanın kalemi hiçbir aya
   girmez; "Bu aya al" denenin kalemi karar gününün ayına girer (karar verilince hemen yeniden hesaplanır). Kapalı ayın alınan
-  miktarı **donar**: eşitleme, bağlantı ya da çarpan değişikliği onu silmez, yeniden yazmaz; bağlantı kalmayınca da
-  kapalı ayın satırları durur. "Kapalı aya işle" kararı kapalı ayın alınan miktarına yalnız o faturanın kalemlerini ekler
+  miktarı **donar**: eşitleme, bağlantı ya da çarpan değişikliği tek başına onu silmez, yeniden yazmaz; bağlantı kalmayınca
+  da kapalı ayın satırları durur (tek istisna aşağıda: hammaddenin fiyat önerisinin kalkması). "Kapalı aya işle" kararı kapalı ayın alınan miktarına yalnız o faturanın kalemlerini ekler
   (elle yazılmış satıra dokunulmaz, "Alım yok (0)" satırının yerine faturadaki miktar yazılır). Ay yeniden açılınca o
   ayın alınan miktarı bugünkü bağlantılarla yeniden hesaplanır. Kapalı ay yokken sonuç eskisiyle aynıdır.
-  **Fiyat kararı**: fiyatı onay bekleyen bağlantının bütün kalemleri her ayda alınanın dışında kalır
+  **Fiyat önerisinin kalkması**: fiyatı onay bekleyen bağlantının bütün kalemleri her ayda alınanın dışında kalır
   ([PARASUT.md](PARASUT.md) 5b, "Fiyat onayı bekliyor"). Ay öneri beklerken kapandıysa (ya da kurala geçiş o sırada
-  yapıldıysa) kapalı ayın donmuş satırında o kalemler yoktur. Bu yüzden öneri karara bağlanınca (onay, red, geçersiz
-  kalma) o hammaddenin kapalı ay satırları da bugünkü bağlantılarla bir kez yeniden yazılır; ayın öbür hammaddeleri
-  değişmez. Hammaddenin yine bekleyen bir önerisi varsa (kararın geri alınması, daha yeni faturanın önerisi) ya da ürün
-  artık o hammaddeye bağlı değilse kapalı ay değişmez; öneri ayın kapanışından sonra açılmışsa kapalı ayda kalemler zaten
-  sayılıdır, karar aynısını yazar (`tests/parasut-kapali-ay-kalem-db.test.ts`).
+  yapıldıysa) kapalı ayın donmuş satırında o kalemler yoktur. Bu yüzden öneri kalkınca (onay, red, geçersiz kalma,
+  faturasının Faturalar'dan silinmesi ya da Paraşüt'te kalkıp eşitlemeyle silinmesi) o hammaddenin kapalı ay satırları da
+  bir kez yeniden yazılır; ayın öbür hammaddeleri değişmez. Bu yazım o hammadde için ayı yeniden açmaya eştir: bugünkü
+  bağlantılarıyla hesaplanır, kapanıştan beri silinen, çarpanı değişen ya da eklenen bağlantıları da kapalı aya yansır;
+  öneri ayın kapanışından sonra açılmış olsa da. Yazılan, kapalı ayın donmuş rakamıyla ancak bağlantılar kapanıştan beri
+  değişmediyse ve öneri kapanıştan sonra açıldıysa aynıdır. Hammaddenin yine bekleyen bir önerisi varsa (kararın geri
+  alınması, daha yeni faturanın önerisi) ya da önerinin ürünü artık o hammaddeye bağlı değilse (bağlantı silinmiş,
+  başka hammaddeye taşınmış) kapalı ay değişmez. Önerisi bekleyen hammaddeler her hesabın sonunda `integration_state`'te
+  `parasut.purchaseHeld` ile tutulur; öneri nasıl kalkarsa kalksın sonraki hesap bunu görür, karardan sonraki hesap düşse
+  de sonraki eşitleme yazar (`tests/parasut-kapali-ay-kalem-db.test.ts`).
   **Kurala geçiş (bir kez)**: bu kuraldan önce kapalı ayın satırı da her eşitlemede belgenin tarihiyle yeniden yazılıyordu;
   kapanıştan sonra düşmüş, karar bekleyen ya da "Bu aya al" denmiş faturanın kalemleri kapalı ayın satırında duruyor
   olabilir. Yayından sonraki ilk hesapta (eşitleme, bağlama, fiyat kararı ya da kapalı döneme düşen faturanın kararı) kapalı

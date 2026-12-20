@@ -390,6 +390,18 @@ describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", 
     assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED], [OPEN]: [3000, MANAGED] }, "kapalı ayın alınanı geri geldi (karar bekleyen fatura yine dışarıda)");
   });
 
+  test("geçiş: fiyat onayı bekleyen bağlantının kalemleri kapalı aydan çıkar; önerinin faturası Faturalar'dan silinince kapalı aya geri gelir", async () => {
+    await legacy();
+    const o = await openBill();
+    await pendingHold(o.id);
+    await sync.recomputePurchaseQuantities();
+    assert.equal(await ruleTaken(), 1);
+    assert.deepEqual(await quantities(), {});
+    const d = await invoices.deleteInvoice(o.id);
+    assert.ok(d.ok, JSON.stringify(d));
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED] }, "karar bekleyen fatura yine dışarıda, silinen Kasım faturası yok");
+  });
+
   test("öneri beklerken ay kapanır: onay kapalı ayın alınanını geri getirir; geri alma kapalı aydan çıkarmaz; red yalnız kendi faturasını dışarıda bırakır", async () => {
     await link();
     await bill({ date: `${CLOSED}-05`, kg: 2 });
@@ -430,6 +442,15 @@ describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", 
     assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED] });
     await sync.recomputePurchaseQuantities();
     assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED] }, "sonraki hesap da aynı");
+  });
+
+  test("öneri beklerken ay kapanır, faturası silinir, iki hesap aynı anda koşar: kapalı ay bir kez geri gelir, liste boşalır", async () => {
+    const { o } = await heldThenClosed();
+    await db.delete(s.invoices).where(eq(s.invoices.id, o.id));
+    await Promise.all([sync.recomputePurchaseQuantities(), sync.recomputePurchaseQuantities()]);
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED] });
+    const [held] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "parasut.purchaseHeld"));
+    assert.deepEqual(held.value, {}, "bekleyen öneri kalmadı");
   });
 
   test("öneri beklerken ay kapanır, karardan sonraki yeniden hesap düşer: sonraki hesap kapalı ayın alınanını geri getirir", async () => {
@@ -488,6 +509,24 @@ describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", 
       await db.delete(s.parasutProductLinks);
       await db.delete(s.ingredients).where(eq(s.ingredients.id, other));
     }
+  });
+
+  test("öneri kapanıştan sonra açılır, önerinin ürününün bağlantısı silinir: hammaddenin öbür bağlantısı dursa da kapalı ay donmuş kalır", async () => {
+    const KEY2 = "kahve-ikinci";
+    await link();
+    await link(1000, KEY2);
+    await bill({ date: `${CLOSED}-05`, kg: 2 });
+    await bill({ date: `${CLOSED}-07`, kg: 1, key: KEY2 });
+    const o = await bill({ date: `${OPEN}-02`, kg: 3 });
+    await sync.recomputePurchaseQuantities();
+    await closeOctober();
+    await pendingHold(o.id);
+    await sync.recomputePurchaseQuantities();
+    assert.deepEqual(await quantities(), { [CLOSED]: [3000, MANAGED] });
+    await db.delete(s.parasutProductLinks).where(eq(s.parasutProductLinks.productKey, KEY));
+    await sync.applyProductLinks();
+    assert.equal((await db.select().from(s.ingredientPriceHolds))[0].status, "superseded");
+    assert.deepEqual(await quantities(), { [CLOSED]: [3000, MANAGED] }, "önerinin ürünü kahveye bağlı değil: kapalı ay yeniden yazılmaz");
   });
 
   test("fiyat kararı o hammadde için kapalı ayı yeniden açmaya eştir: kapanıştan sonra silinen bağlantının kalemleri de kapalı aydan çıkar", async () => {

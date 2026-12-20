@@ -51,6 +51,13 @@ export const SUPPLIER_IGNORE_KEY = "parasut.supplierIgnore";
  */
 export const PURCHASE_RULE_KEY = "parasut.purchaseQuantityRule";
 
+/**
+ * İşletme geneli: alınan miktarın son hesabında fiyat önerisi bekleyen hammaddeler ve önerilerin ürünleri (hammadde
+ * kimliği → ürün anahtarları; sync.ts › releaseHeld). Öneri kalkınca (karar, geçersiz kalma, faturanın silinmesi)
+ * hammaddenin kapalı ay satırları yeniden yazılır. Sıfırlanan durum anahtarlarına girmez
+ */
+export const PURCHASE_HELD_KEY = "parasut.purchaseHeld";
+
 /** Eşitlemenin kendi durumu; "Oturumu sıfırla" ve firma değişimi bunları siler (vergi no tamamlaması da baştan başlar) */
 export const PARASUT_STATE_KEYS = [CURSOR_KEY, RESUME_KEY, PENDING_KEY, E_CURSOR_KEY, HISTORY_KEY, LAST_BILL_KEY, TAX_BACKFILL_KEY];
 
