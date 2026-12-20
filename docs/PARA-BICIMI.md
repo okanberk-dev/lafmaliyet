@@ -318,7 +318,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   bölüm sekmeleri de tipi verir (`sectionTabsFor`): mağazada Raporlar'ın sekmeleri Kaçak raporu ve Kayıp önleme. Türkiye
   görünümü (Tuzla, Marina, "Tümü") önceki sayfanın çizimiyle bayt bayt aynı (`tests/kacak-magaza-db.test.ts`). Yükleme
   iskeleti şubeyi bilmez: açıklaması iki ekranın ortak cümlesi ("Şubenin ay sonu sayımıyla beklenen stok arasındaki
-  fark."), "Nasıl çalışır?" yok (20 Aralık 2026; önce mağazada bir an kafenin "TL olarak"ı görünüyordu). Ayrıntı
+  fark."), "Nasıl çalışır?" yok, sekmelerin yerinde aynı boyda iskelet (20 Aralık 2026; önce mağazada bir an kafenin "TL
+  olarak"ı ve dört sekmesi görünüyordu). Ayrıntı
   [RAPORLAR.md › Mağazada](RAPORLAR.md#mağazada-pn13-17-aralık-2026).
 - **KDV hariç ciro ve kayıtlı giderlerle kâr (P11, 0.92.0).** Genel bakış ve Gelir-gider yabancı para birimli şubede
   ayın KDV hariç cirosunu ve "kayıtlı giderlerle" kârı şubenin para biriminde çizer; Satışlar değişmedi (notu KDV hariç

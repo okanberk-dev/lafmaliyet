@@ -2,7 +2,7 @@
 // Para altınının kurulumu (tests/helpers/para-altin-db.ts, "verili": Nairobi KES perakende, İngilizce) ve bir Türkiye
 // mağazası (İzmir, Türkçe):
 // - PN13 ve P3: Kaçak raporu, Zayi ve Tahmini stok'un yükleme iskeleti şubeyi bilmez: kafenin "TL olarak"ı, "Nasıl
-//   çalışır?"u ve tipsiz sekmeler yok; Zayi'nin ve Tahmini stok'un Tuzla, Marina ve "Tümü"deki içeriği sekmeleriyle aynı;
+//   çalışır?"u ve tipsiz sekmeler yok (sekmenin yerinde iskelet); Zayi'nin ve Tahmini stok'un Tuzla, Marina ve "Tümü"deki içeriği sekmeleriyle aynı;
 // - KP-49: Nairobi'de Zayi'nin kapalı kartı İngilizce, İzmir'de bugünkü Türkçe kart; Tuzla, Marina ve "Tümü"de kapı açık;
 // - P10c: toplu atamanın önizlemesinde Kenya şubesi hedef değil ve varsayılan olamaz; Kenya pasifken önizleme bugünkü gibi.
 //
@@ -53,9 +53,9 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
     const k = metin(kacak);
     assert.match(k, /Kaçak raporu\s+Şubenin ay sonu sayımıyla beklenen stok arasındaki fark\./);
     assert.doesNotMatch(k, /TL olarak|\bTL\b|Nasıl çalışır|tahmini stok/, "kafenin açıklaması ve uzun metni yok");
-    for (const [ad, p] of [["zayi", sayfa.zayi], ["tahmini", sayfa.tahmini]] as const) {
+    for (const [ad, p] of [["kacak", sayfa.kacak], ["zayi", sayfa.zayi], ["tahmini", sayfa.tahmini]] as const) {
       const html = await ciz(kok(p).props.fallback);
-      assert.doesNotMatch(html, /aria-label="Bölüm sekmeleri"|href="\/panel\/(sayim|zayi|tutarlilik)"/, `${ad}: tipsiz sekme yok`);
+      assert.doesNotMatch(html, /aria-label="Bölüm sekmeleri"|href="\/panel\/(sayim|zayi|tutarlilik|raporlar)/, `${ad}: tipsiz sekme yok`);
       assert.match(html, /class="[^"]*animate-pulse[^"]*h-10 w-48[^"]*rounded-full/, `${ad}: sekmenin yerinde iskelet`);
     }
   });
@@ -120,9 +120,8 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
       if (!bugun.ok || !ref2.ok) return;
       assert.deepEqual(bugun.targets, ref2.targets.map((b) => ({ id: b.id, name: b.name })));
       assert.deepEqual(bugun.target, { id: ref2.first.id, name: ref2.first.name });
-      const { recent: _r1, ...a } = bugun;
-      const { recent: _r2, ...b } = p;
-      assert.deepEqual(a, b, "kayıtlar ve kesim aynı; Nairobi hedef olmadığı için liste de aynı");
+      const sade = (x: typeof p) => ({ ...x, recent: [] });
+      assert.deepEqual(sade(bugun), sade(p), "kayıtlar ve kesim aynı; Nairobi hedef olmadığı için liste de aynı");
     } finally {
       await o.db.update(s.branches).set({ active: true }).where(eq(s.branches.id, KENYA.id));
     }

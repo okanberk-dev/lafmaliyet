@@ -38,6 +38,8 @@ test("PN13: Kaçak raporunun iskeleti şubeyi bilmez: ortak açıklama, kafenin 
   const src = read("src/app/panel/raporlar/kacak/page.tsx");
   const fallback = src.slice(src.indexOf("fallback={"), src.indexOf("<LeakContent"));
   assert.match(fallback, /description=\{DESCRIPTION_YUKLENIYOR\}/);
+  assert.match(fallback, /role="admin" yukleniyor \/>/, "sekmelerin yerinde iskelet (mağazanın sekmeleri kafeninkinden az)");
+  assert.match(read("src/app/panel/raporlar/header.tsx"), /tabs=\{yukleniyor \? <SectionTabsSkeleton \/> : <SectionTabs section="raporlar" current=\{path\} role=\{role\} tip=\{tip\} para=\{para\} \/>\}/);
   assert.doesNotMatch(fallback, /description=\{DESCRIPTION\}|more=/, "iskelette kafenin açıklaması ve uzun metni yok");
   const ortak = /const DESCRIPTION_YUKLENIYOR = "([^"]+)";/.exec(src)?.[1] ?? "";
   assert.equal(ortak, "Şubenin ay sonu sayımıyla beklenen stok arasındaki fark.");
