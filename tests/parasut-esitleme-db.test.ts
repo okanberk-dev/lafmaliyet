@@ -742,6 +742,41 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.equal((await keptLogs()).length, 0);
   });
 
+  test("kapalı ay: fiyat önerisi beklerken ay kapanır, önerinin faturası Paraşüt'te silinir: eşitleme faturayı siler, kapalı ayın alınanı geri gelir", async () => {
+    const today = daysAgo(0);
+    const closed = oncekiAyinSonGunu(today);
+    fake.bills.set("102", bill("102", { date: today }));
+    await run();
+    const [b] = await rows();
+    const [line] = await db.select().from(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, b.id));
+    const [ing] = await db.insert(s.ingredients).values({ name: "Süt (kapalı ay önerisi testi)", category: "Süt", unit: "ml", packagePrice: 100, packageSize: 1000, countUnit: "LT" }).returning({ id: s.ingredients.id });
+    const quantities = async () => Object.fromEntries((await db.select().from(s.purchaseQuantities).where(eq(s.purchaseQuantities.ingredientId, ing.id))).map((r) => [r.month, r.qty]));
+    try {
+      await db.insert(s.parasutProductLinks).values({ productKey: line.productKey, productName: "Süt 1 L", ingredientId: ing.id, factor: 1000, updatePrice: true });
+      // Kapanacak ayda elle girilmiş, aynı ürünün 2 adetlik faturası (Paraşüt'e bağlı değil; eşitleme dokunmaz)
+      const [a] = await db
+        .insert(s.invoices)
+        .values({ date: closed, supplier: "Sütaş", category: "Hammadde & İçecek", amount: 200, vat: 0, payable: 200, unpaid: false, source: "manual", origin: "manual" })
+        .returning();
+      await db.insert(s.parasutBillLines).values({ invoiceId: a.id, externalId: "elle-1", productKey: line.productKey, productName: "Süt 1 L", quantity: 2, unit: "Adet", unitPrice: 100, netTotal: 200 });
+      await db.insert(s.ingredientPriceHolds).values({ ingredientId: ing.id, invoiceId: b.id, productKey: line.productKey, productName: "Süt 1 L", factor: 1000, quantity: 10, unit: "Adet", netTotal: 1000, invoiceDate: today, supplier: b.supplier, packagePrice: 1000, packageSize: 1000, prevPackagePrice: 100, prevPackageSize: 1000 });
+      await sync.recomputePurchaseQuantities();
+      await closeMonth(closed.slice(0, 7), new Date(Date.now() + 3_600_000));
+      await sync.recomputePurchaseQuantities();
+      assert.deepEqual(await quantities(), {}, "öneri beklerken bağlantının kalemleri hiçbir ayda sayılmaz");
+      fake.bills.delete("102");
+      await run();
+      assert.equal((await rows()).some((r) => r.id === b.id), false, "Paraşüt'te silinen fatura panelden de silindi");
+      assert.equal((await db.select().from(s.ingredientPriceHolds)).length, 0, "öneri faturasıyla kalktı");
+      assert.deepEqual(await quantities(), { [closed.slice(0, 7)]: 2000 }, "kapalı ayın alınanı geri geldi");
+    } finally {
+      await db.delete(s.parasutBillLines);
+      await db.delete(s.parasutProductLinks);
+      await db.delete(s.purchaseQuantities);
+      await db.delete(s.ingredients).where(eq(s.ingredients.id, ing.id));
+    }
+  });
+
   test("kapalı ay: e-faturalı gider faturası Paraşüt'te silinir ya da iptal edilir: kayıt kalır, silme öğüdü yok; ay açılınca yalnız bağ çözülür", async () => {
     const day = daysAgo(3);
     // İki gelen e-fatura, ikisi de Paraşüt'e içeri alınmış (gider faturası + e-fatura aynı kayıtta)
