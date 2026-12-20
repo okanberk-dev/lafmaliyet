@@ -218,6 +218,12 @@ eylemler hiçbir sözleşmede yok.
    `assistant_ops.result.verify` (göç yok) ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.15, § 1.16). `resolve` ayrı işlev
    yapılmadı: önizleme adı çözerken soruyu kendisi döndürür, 17 işlemin önizlemesi bölünmedi.
 4. **AS1-4 çok adımlı plan** ve telafi.
+   **Yapıldı (20 Aralık 2026):** araç `cok_adimli_plan` (2–8 adım, her adım var olan bir işlem ve onun girdisi), planın satırı ve
+   adım başına `assistant_ops` satırı (`plan_id`, `step`; göç `0146_asistan_cok_adimli_plan`; ayrı `assistant_plans` tablosu
+   açılmadı: tek kullanımlık onay, süre ve Geri al satırın bugünkü geçişleriyle), tek kart adımların farklarının birleşimi
+   (para etkisi adım adım, adımın önizlemesinden), önce bütün adımlarda sonra her adımın öncesinde bayatlık, telafi
+   (`plan-steps.ts` `runPlan`), adım başına doğrulama, tek Geri al ters sırayla, işlem geçmişinde "plan #… · adım k/n"
+   ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.17). Ses kanalına araç eklenmedi.
 5. **AS1-5 personel** (işe giriş/çıkış, ücret "şu aydan"; yüksek risk, çift onay) ve **ürün/reçete satırı**.
 6. **AS1-6 stok sayımı satırı, ay bazlı ayar** (L10 yolu, kapalı ay korumalı), **müdür** kendi şubesinde.
 7. **AS1-7 öneri modu** (AI1 içgörülerinden).
