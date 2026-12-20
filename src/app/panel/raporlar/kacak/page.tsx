@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/dal";
 import { monthParam } from "@/server/data/dataset";
 import { loadLeakReport, type LeakData } from "@/server/data/kacak";
-import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { ReportHeader } from "../header";
 import { MagazaKacak } from "./magaza";
@@ -57,9 +57,11 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/raporlar/kacak", { admin: true });
   if (kapali) {
+    // Kapalı kart yalnız Türk lirası olmayan kafede çıkar (Tuzla, Marina ve "Tümü"de bu dal çalışmaz): açıklamada kafenin
+    // "TL"si yok (iskeletin ortak cümlesi) ve sekmeler şubenin tipine ve para birimine göre süzülür
     return (
       <>
-        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} role="admin" />
+        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION_YUKLENIYOR} role="admin" tip={await seciliSubeTipi()} para={await seciliParaBirimi()} />
         {kapali}
       </>
     );

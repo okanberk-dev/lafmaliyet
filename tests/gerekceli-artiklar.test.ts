@@ -46,7 +46,11 @@ test("PN13: Kaçak raporunun iskeleti şubeyi bilmez: ortak açıklama, kafenin 
   assert.doesNotMatch(ortak, /\bTL\b|₺|tahmini|para birimi/i, "kafeye de mağazaya da özgü söz yok");
   // İçerik: kafenin açıklaması ve uzun metni bugünkü gibi (bayt aynılığı tests/kacak-magaza-db.test.ts)
   assert.match(src, /const DESCRIPTION = "Şubenin ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak\.";/);
-  assert.equal((src.match(/description=\{DESCRIPTION\} more=\{MORE\}/g) ?? []).length, 2, "kapalı kart ve içerik başlığı kafenin metniyle");
+  assert.equal((src.match(/description=\{DESCRIPTION\} more=\{MORE\}/g) ?? []).length, 1, "içerik başlığı kafenin metniyle");
+  // Kapalı kart (yalnız Türk lirası olmayan kafede): kafenin "TL"li açıklaması ve uzun metni yok, sekmeler tiple ve parayla
+  const kapali = src.slice(src.indexOf("if (kapali) {"), src.indexOf("const sp = await searchParams;"));
+  assert.match(kapali, /description=\{DESCRIPTION_YUKLENIYOR\} role="admin" tip=\{await seciliSubeTipi\(\)\} para=\{await seciliParaBirimi\(\)\}/);
+  assert.doesNotMatch(kapali, /description=\{DESCRIPTION\}|more=/);
 });
 
 // ---------------------------------------------------------------- P3: Zayi ve Tahmini stok'un sekme iskeleti
