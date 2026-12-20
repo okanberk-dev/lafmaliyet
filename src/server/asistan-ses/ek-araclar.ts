@@ -461,7 +461,11 @@ function receteler(d: EkOkuyucular): SesAraci {
 
 export const kacakKayipInput = z
   .object({
-    ay: zAy.optional().describe("Ay (YYYY-AA). Verilmezse sayılan son bitmiş ay"),
+    // Varsayılan iki yolda ayrı (panelin Kaçak raporuyla aynı): kafede sayılan son bitmiş ay (src/server/data/kacak.ts),
+    // mağazada onaylı sayımı olan son ay, süren ay da olabilir (src/server/perakende/kacak.ts)
+    ay: zAy
+      .optional()
+      .describe("Ay (YYYY-AA). Verilmezse kafede sayılan son bitmiş ay; mağazada onaylı sayımı olan son ay (süren ay olabilir). Mağazada geçen ay soruluyorsa ayı verin"),
     sube: zSesSube,
   })
   .strict();
@@ -513,7 +517,7 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
     name: "kacak_kayip",
     title: "Ay sonu kaçak raporu",
     description:
-      "Ayın stok kaçağı, şubenin para biriminde (kaçak, fazla, net). Kafede tahmini stokla ay sonu sayımının farkı: en çok kaçan ve en çok fazla çıkan hammaddeler, rapora girmeyen kalem ve gün sonu gelmeyen gün sayısı. Mağazada onaylanan sayımların kasanın beklenen stoğuyla farkı: en çok eksik ve fazla çıkan ürünler adetle. Kişi bazında kayıp önleme bu kanalda yok. Örnek: 'Geçen ay kaçak ne kadar?', 'En çok hangi malzeme kaçtı?', 'Mağazada en çok hangi ürün eksik çıktı?'" +
+      "Ayın stok kaçağı, şubenin para biriminde (kaçak, fazla, net). Kafede tahmini stokla ay sonu sayımının farkı: en çok kaçan ve en çok fazla çıkan hammaddeler, rapora girmeyen kalem ve gün sonu gelmeyen gün sayısı. Mağazada onaylanan sayımların kasanın beklenen stoğuyla farkı: en çok eksik ve fazla çıkan ürünler adetle; ay verilmezse onaylı sayımı olan son ay okunur (süren ay olabilir), cevaptaki ay söylenir. Kişi bazında kayıp önleme bu kanalda yok. Örnek: 'Geçen ay kaçak ne kadar?', 'En çok hangi malzeme kaçtı?', 'Mağazada en çok hangi ürün eksik çıktı?'" +
       KUYRUK,
     inputSchema: kacakKayipInput,
     run: async (raw, ctx) => {
