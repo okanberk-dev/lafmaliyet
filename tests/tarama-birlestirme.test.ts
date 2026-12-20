@@ -91,8 +91,10 @@ function satirKoyulugu(img: RgbaImage, y: number): number {
 const GERCEK = kagitRgba(Z, { blur: 0.7 });
 
 // ---------------------------------------------------------------- tanı (yalnız düşüşte yazılır)
-// CI'da ara sıra (400 koşuda 2) "üç parça" testinde stitchParts null döndü; yerelde üretilemedi. 17 Aralık'taki düşüşte
-// piksel özetleri aynıydı ve aynı girdiyle ikinci birleştirme başarılıydı: aynı süreçte aynı girdiye iki ayrı yanıt.
+// CI'da ara sıra (400 koşuda 2) "üç parça" testinde stitchParts null döndü. 17 Aralık'taki düşüşte piksel özetleri
+// aynıydı ve aynı girdiyle ikinci birleştirme başarılıydı: aynı süreçte aynı girdiye iki ayrı yanıt. Yerelde testin ilk iki
+// adımını taze süreçte tekrarlayan betikle, yüklü 4 çekirdekte Node 24 ile ~1000 koşuda bir kez üretildi (iki parça
+// birleşti, üç parça null): test sırasına ya da önceki testin bıraktığı duruma bağlı değil, sürecin o anına bağlı.
 // Algoritmada rastgelelik, saat ya da modül düzeyinde durum yok (stitch.ts'in kullandığı modüllerde; detect.ts'in ortak
 // tamponlarını birleştirme çağırmaz); Node 22 ve 24'te yorumlayıcı (--jitless), yalnız Sparkplug, hep TurboFan ve zorlanmış
 // Maglev/OSR ile çıktı bit bit aynı (20 Ara 2026). Sürenin uzaması (8,7 sn) tanının kendi işidir (altı yoklama ve ikinci
