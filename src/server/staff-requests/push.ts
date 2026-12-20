@@ -8,7 +8,7 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { sendPush, type PushResult } from "@/server/push/send";
 
-import { requestBranches } from "./branch";
+import { requestBranches, silinenSubeIstekleri } from "./branch";
 import type { StaffRequestRow } from "./core";
 
 /*
@@ -38,7 +38,7 @@ export function pushNewRequest(out: { row: Pick<StaffRequestRow, "id">; created:
 
 /**
  * Bildirimi gönderir. İstek yeniden okunur: gönderim anında hâlâ bekliyorsa (arada geri çekilmediyse, karara
- * bağlanmadıysa) gider. Alıcılar etkin yöneticiler (isteyen hariç; sendPush aboneliğin "Onay bildirimleri" tercihine
+ * bağlanmadıysa) ve şubesi Silinenler'de değilse gider. Alıcılar etkin yöneticiler (isteyen hariç; sendPush aboneliğin "Onay bildirimleri" tercihine
  * bakar). Gönderilecek yoksa null.
  */
 export async function sendRequestPush(db: DB, id: number): Promise<PushResult | null> {
@@ -48,7 +48,7 @@ export async function sendRequestPush(db: DB, id: number): Promise<PushResult | 
     .from(r)
     .where(and(eq(r.id, id), eq(r.status, "pending"), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])))
     .limit(1);
-  if (!row) return null;
+  if (!row || (await silinenSubeIstekleri(db)).has(row.id)) return null;
   const admins = await db
     .select({ id: s.users.id })
     .from(s.users)

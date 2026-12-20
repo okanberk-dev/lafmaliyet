@@ -207,7 +207,7 @@ export function nedenNotuZorunlu(n: CikisNedeni): boolean {
 // ---------------------------------------------------------------- Açma formu
 
 /** Açma formunun hata kodu (veri katmanının şemasının cümlesinden; metni şubenin dilinde) */
-export type FisAcmaHatasi = "ithalat_no" | "fatura_no" | "tedarikci" | "duzeltme_notu" | "kayip_notu" | "diger_notu" | "sube_kapali" | "yetki_yok" | "genel";
+export type FisAcmaHatasi = "ithalat_no" | "fatura_no" | "tedarikci" | "duzeltme_notu" | "kayip_notu" | "diger_notu" | "numune_kasa" | "sube_kapali" | "yetki_yok" | "genel";
 
 export function fisAcmaHatasi(metin: string): FisAcmaHatasi {
   const m = metin ?? "";
@@ -217,6 +217,7 @@ export function fisAcmaHatasi(metin: string): FisAcmaHatasi {
   if (m === "Düzeltmenin nedenini nota yazın") return "duzeltme_notu";
   if (m === "Kaybın ne olduğunu nota yazın") return "kayip_notu";
   if (m === "Çıkışın nedenini nota yazın") return "diger_notu";
+  if (/^Kasanın sürümü numune nedenini bilmiyor/.test(m)) return "numune_kasa";
   if (/Kapalı şubede/.test(m)) return "sube_kapali";
   if (/yalnız yönetici, müdür ve personel|Hesabınızda şube yok/.test(m)) return "yetki_yok";
   return "genel";

@@ -112,8 +112,8 @@ export function DocsBoard({ people, docs, today, storage, emptyText }: { people:
       </div>
 
       {left.length ? (
-        <details className="rounded-3xl bg-panel">
-          <summary className="cursor-pointer px-5 py-4 text-[14px] font-medium text-ink-soft">Ayrılanların belgeleri · {left.length} kişi (hatırlatılmaz)</summary>
+        <details className="rounded-card bg-panel">
+          <summary className="cursor-pointer rounded-card px-5 py-4 text-[14px] font-medium text-ink-soft">Ayrılanların belgeleri · {left.length} kişi (hatırlatılmaz)</summary>
           <div className="space-y-4 px-3 pb-3">
             {left.map((p) => (
               <PersonCard key={p.id} person={p} docs={byPerson.get(p.id) ?? []} today={today} onAdd={() => setEditing({ mode: "add", staffId: p.id })} onEdit={(doc) => setEditing({ mode: "edit", doc })} onRemove={setRemoving} />

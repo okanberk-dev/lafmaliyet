@@ -758,7 +758,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/ekran-tipi": ["seciliParaBirimi", "seciliSubeTipi"],
     "@/server/para": ["seciliPara"],
     "@/server/asilpos/status": ["loadAsilposCard"],
-    "@/server/pos/tills": ["loadPosTills", "loadSwitchDays"],
+    "@/server/pos/tills": ["loadSwitchDays"],
     "@/server/vardiya/store": ["loadShiftWeek", "shiftsOn", "todayShifts"],
   });
   const body = code("src/server/assistant-reads/index.ts");

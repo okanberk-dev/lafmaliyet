@@ -16,9 +16,16 @@ import { cn } from "@/lib/utils";
 const track =
   "inline-flex max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-full bg-sunken p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-surface max-sm:flex-wrap max-sm:rounded-[26px]";
 // Koyu temada (docs/KOYU-TEMA.md) ray tam yuvarlak #2B2928, seçili seçenek beyaz hap, yazısı koyu (aria-checked /
-// aria-current: Highlight'ın üstündeki yazı ve sayaç)
+// aria-current / sekmede aria-selected: Highlight'ın üstündeki yazı ve sayaç)
 const item =
-  "relative inline-flex h-8 pointer-coarse:h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 dark:aria-checked:text-on-solid dark:aria-[current=page]:text-on-solid";
+  "relative inline-flex h-8 pointer-coarse:h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 dark:aria-checked:text-on-solid dark:aria-[current=page]:text-on-solid dark:aria-selected:text-on-solid";
+
+/**
+ * Rolü radio / bağlantı olmayan seçiciler (ör. tablist / tab) aynı görünümü bunlarla alır: ray, seçenek ve seçili
+ * parçanın kayan beyaz zemini. Seçili seçeneğe `text-ink`, ötekilere `text-ink-mute hover:text-ink` eklenir.
+ */
+export const segmentedTrack = track;
+export const segmentedItem = item;
 
 const FADE = "1.5rem";
 
@@ -59,7 +66,7 @@ function useScrollTrack(ref: RefObject<HTMLElement | null>, value: string): CSSP
   return { maskImage: mask, WebkitMaskImage: mask };
 }
 
-function Highlight({ id }: { id: string }) {
+export function SegmentedHighlight({ id }: { id: string }) {
   const reduce = useReducedMotion();
   return (
     // Tıklama almaz: seçenekten seçeneğe kayarken üstünden geçtiği seçeneğe giden tıklamayı yutmasın
@@ -122,7 +129,7 @@ export function Segmented<T extends string>({
               onClick={() => onChange(o.value)}
               className={cn(item, stretch && "flex-1 justify-center", on ? "text-ink" : "text-ink-mute hover:text-ink")}
             >
-              {on ? <Highlight id={`${id}-hl`} /> : null}
+              {on ? <SegmentedHighlight id={`${id}-hl`} /> : null}
               <span className="relative z-10 inline-flex items-center gap-1.5">{o.label}</span>
               {o.count !== undefined ? <Count n={o.count} /> : null}
             </button>
@@ -154,7 +161,7 @@ export function SegmentedLinks({
           const on = o.value === value;
           return (
             <Link key={o.value} href={o.href} aria-current={on ? "page" : undefined} className={cn(item, on ? "text-ink" : "text-ink-mute hover:text-ink")}>
-              {on ? <Highlight id={`${id}-hl`} /> : null}
+              {on ? <SegmentedHighlight id={`${id}-hl`} /> : null}
               <span className="relative z-10 inline-flex items-center gap-1.5">{o.label}</span>
               {o.count !== undefined ? <Count n={o.count} /> : null}
             </Link>

@@ -6,7 +6,7 @@ import { opsDigestLines, pastCountDigestLines } from "@/server/bell/ops";
 import { getDb } from "@/server/db";
 import { regroupable, type DigestExtraLoad } from "@/server/notify/digest-template";
 
-import { requestsInScope } from "./branch";
+import { requestsInScope, silinenSubeIstekleriniDusur } from "./branch";
 import { pendingRequests } from "./core";
 
 /**
@@ -18,12 +18,15 @@ import { pendingRequests } from "./core";
  * yalnız sayım "Stok sayımı" (o ayın sayımına götürür), karışıksa "Operasyon". (ModPOS kasa föyünün satırları canlı
  * bağlantıyla birlikte kaldırıldı; docs/planlar/modpos-kaldirma.md.)
  * `scope`: şubeye bağlı alıcının e-postası (şube kapsamı C P1-11): yalnız o şubenin istekleri (`requestBranches`) ve
- * sayımı. Tükendi satırı bütün şubelerindir (sitenin sözleşmesinde şube yok)
+ * sayımı. Tükendi satırı bütün şubelerindir (sitenin sözleşmesinde şube yok). Silinenler'deki şubenin istekleri yok
+ * (`silinenSubeIstekleri`)
  */
 export async function loadApprovalsDigest(now = new Date(), scope: BranchScope = ALL_BRANCHES): Promise<DigestExtraLoad | null> {
   const [all, ops, count] = await Promise.all([pendingRequests(getDb(), { now }), opsDigestLines(now), pastCountDigestLines(now, scope)]);
-  // Şubenin istekleri: şube konudan ya da yükten okunur (src/server/staff-requests/branch.ts); satırın metni yine başlık ve ad
-  const rows = scope === ALL_BRANCHES ? all : await requestsInScope(getDb(), all, scope);
+  // Şubenin istekleri: şube konudan ya da yükten okunur (src/server/staff-requests/branch.ts); satırın metni yine başlık ve ad.
+  // Silinenler'deki şubenin istekleri hiçbir alıcıya gitmez
+  const live = await silinenSubeIstekleriniDusur(getDb(), all);
+  const rows = scope === ALL_BRANCHES ? live : await requestsInScope(getDb(), live, scope);
   const facts = { rows, ops, count };
   const box = approvalsDigestBox(facts, now);
   // Birden çok şubeli grupta kutu bütün şubelerin isteklerinden yeniden kurulur (sayılar toplamın, tekrarsız)
