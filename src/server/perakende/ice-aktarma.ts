@@ -8,9 +8,9 @@ import {
   basliklariTani,
   baslikPuani,
   girdiKur,
+  girdiOku,
   girdiSutunlari,
   iceSorun,
-  satirOku,
   type AktarmaDetayi,
   type AktarmaDurumu,
   type AktarmaOzeti,
@@ -53,6 +53,7 @@ import {
   type Plan,
   type UrunAlanlari,
 } from "@/lib/perakende/ice-aktarma-plan";
+import { dokumGirdisi, tedarikciBicimiBul } from "@/lib/perakende/ice-aktarma-dokum";
 import { aktarmaDosyaAdi, hataliSatirKitabi, katalogDosyaAdi, katalogKitabi, kitapBaytlari, raporKitabi, vergiAciklamasi } from "@/lib/perakende/ice-aktarma-kitap";
 import { saatDilimiOf, type GecmisTuru, type UrunGecmisDegisimi } from "@/lib/perakende/urun-ekrani";
 import { kraAlanlariVar } from "@/lib/perakende/vergi";
@@ -321,7 +322,7 @@ interface PlanSonucu {
 async function planHesapla(db: Exec, sube: Pick<KatalogSubesi, "id" | "country" | "currency">, maliyet: boolean, girdi: IceGirdi): Promise<PlanSonucu> {
   const sutunlar = girdiSutunlari(girdi.sutunlar, sube.country);
   const sayac = { sayiKod: 0 };
-  const satirlar = girdi.satirlar.map((r) => satirOku(r, sutunlar, { currency: sube.currency, country: sube.country, sayac }));
+  const satirlar = girdiOku(girdi, sutunlar, { currency: sube.currency, country: sube.country, sayac });
   const katalog = await katalogOku(db, sube.id);
   const geriArsivlenen = await geriArsivlenenOku(db, sube.id);
   const vergiVarsayilani = await kdvVarsayilaniOku(db, sube.id);
@@ -421,11 +422,19 @@ export async function iceAktarmaOnizle(kisi: KatalogKisisi, subeId: string, dosy
     if ("hata" in c) return dosyaHatasi(c.hata);
     tablo = { ...c, notlar: [...m.notlar, ...c.notlar] };
   }
-  const tanima = basliklariTani(tablo.basliklar, { currency: sube.currency, country: sube.country, maliyet });
-  if (tanima.hatalar.length) return { tur: "dosya_hatasi", hatalar: tanima.hatalar };
-  const g = girdiKur(tablo, tanima);
-  if ("hata" in g) return dosyaHatasi(g.hata);
-  const girdi = g.girdi;
+  // Tedarikçi dökümü (KP-21b; §10.14): imzası tutan dosya kanonik sütunlara çevrilir; tutmayan bugünkü yoldan okunur
+  const dokum = tedarikciBicimiBul(tablo.basliklar) ? dokumGirdisi(tablo, { dil: await subeDili(db, sube.id), currency: sube.currency }) : null;
+  let girdi: IceGirdi;
+  if (dokum) {
+    if ("hata" in dokum) return dosyaHatasi(dokum.hata);
+    girdi = dokum.girdi;
+  } else {
+    const tanima = basliklariTani(tablo.basliklar, { currency: sube.currency, country: sube.country, maliyet });
+    if (tanima.hatalar.length) return { tur: "dosya_hatasi", hatalar: tanima.hatalar };
+    const g = girdiKur(tablo, tanima);
+    if ("hata" in g) return dosyaHatasi(g.hata);
+    girdi = g.girdi;
+  }
 
   const p = await planHesapla(db, sube, maliyet, girdi);
   const rapor = raporKur(girdi, sayfa, p, maliyet);
@@ -463,6 +472,12 @@ export async function iceAktarmaOnizle(kisi: KatalogKisisi, subeId: string, dosy
   });
   const onceki = await oncekiUygulamaOku(db, sube.id, dosyaOzeti, null);
   return onizlemeYaniti({ id, planOzeti: p.ozet, dosyaAdi, bicim: tur.tur, sayilar: p.plan.sayilar }, rapor, onceki, maliyet);
+}
+
+/** Şubenin dili (dosyaların ve dökümün nitelik ve kategori adları): "en" ya da "tr" */
+async function subeDili(db: Exec, subeId: string): Promise<"en" | "tr"> {
+  const [b] = await db.select({ locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, subeId));
+  return b?.locale === "en" ? "en" : "tr";
 }
 
 /** Taslağın satırı ve süre bayrakları (`kilit`: satır kilidiyle, yazım işleminin içinde) */

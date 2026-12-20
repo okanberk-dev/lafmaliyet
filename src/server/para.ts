@@ -10,6 +10,7 @@ import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI, yabanciParada } from "@/lib/y
 import { currentBranches, currentBranchScopeDurumu, withBranchScope, type KapsamDurumu } from "./branch-scope";
 import { schema as s, type DB } from "./db";
 import { hataOzeti } from "./db/retry";
+import { onGetirmeBitti } from "./istek-ani";
 import { UserError } from "./user-error";
 
 export { ANA_PARA_BICIMI, kapsamParasi, subeParasi, subeninParasi } from "@/lib/para";
@@ -44,7 +45,8 @@ export async function seciliPara(kapsam?: BranchScope): Promise<ParaBicimi> {
 }
 
 /**
- * Sayfanın istemci sağlayıcısına verdiği değer (src/components/panel/para-sayfasi.tsx → ParaKapsami). Reddedilmez: kütük
+ * Sayfanın istemci sağlayıcısına verdiği değer (src/components/panel/para-sayfasi.tsx → ParaKapsami). Reddedilmez (yalnız
+ * Next'in ön getirme çizimi bittiğinde, src/server/istek-ani.ts › onGetirmeBitti, o ret geçer): kütük
  * okunamadıysa (seçim bu yüzden "Tümü"ye düştüyse de) `birim: null` (bilinmiyor; istemcide tutar "—", Türk lirası
  * varsayılmaz). `kapsam` `seciliPara(kapsam)` ile aynı anlamda
  */
@@ -55,6 +57,8 @@ export async function seciliParaDurumu(kapsam?: BranchScope): Promise<ParaDurumu
     if (scope === ALL_BRANCHES) return { birim: kapsamParaBirimiKodu(scope, []) };
     return { birim: kapsamParaBirimiKodu(scope, await currentBranches()) };
   } catch (e) {
+    // Ön getirme çiziminin bitişi okuma hatası değildir (src/server/istek-ani.ts): günlüğe yazılmaz, o çizim zaten atılır
+    if (onGetirmeBitti(e)) throw e;
     console.error(`[para] seçili şubenin para birimi okunamadı; tutarlar gösterilmiyor (${hataOzeti(e)})`, e);
     return { birim: null };
   }

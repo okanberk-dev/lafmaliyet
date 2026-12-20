@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik, PARA_KAPALI_BASLIK, paraKapaliNedeni } from "@/lib/ekran-para";
-import { ekranTipteAcik, tipliEkran } from "@/lib/sube-tipi";
+import { ekranTipteAcik, tipKapaliMetni, tipliEkran, type SubeDili } from "@/lib/sube-tipi";
 import { requireUser } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
@@ -12,7 +12,8 @@ import { FeatureOff } from "./feature-off";
 
 /**
  * Şube tipine bağlı ekranın kapısı (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde ekran kapalıysa
- * "Hammaddeler bu şubede kullanılmıyor" kartı (açık olduğu şubelerin düğmeleriyle; FeatureOff), değilse null. Sayfa
+ * "Hammaddeler bu şubede kullanılmıyor" kartı (açık olduğu şubelerin düğmeleriyle; FeatureOff; şubenin dilinde,
+ * tipKapaliMetni), değilse null. Sayfa
  * başlığını kendisi çizer, kartı onun altına koyar. "Tümü"de ve kafe Türkiye şubesinde her zaman null.
  *
  * Aynı kapı ekranın para birimi boyutuna da bakar (P3; src/lib/ekran-para.ts): tipte açık ama şubenin para biriminde
@@ -24,10 +25,13 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
   const e = tipliEkran(path);
   const view = await branchScope();
   if (e && !ekranTipteAcik(path, kapsamSubeTipi(view.scope, view.branches))) {
-    const neden = e.kosul.isTurleri && e.kosul.ulkeler ? "Kafe şubelerinde ve Türkiye'de kullanılır." : e.kosul.isTurleri ? "Kafe şubelerinde kullanılır." : "Türkiye'deki şubelerde kullanılır.";
+    // Kart şubenin dilinde (KP-49 artığı; mağaza ekranlarının kapısı gibi, src/app/panel/magaza/sayim/kapi.tsx). Tipte kapalı
+    // yalnız tek şube seçiliyken olur; Türkçe şubede metin bugünkü gibi
+    const dil: SubeDili = view.branches.find((b) => b.id === view.scope)?.locale === "en" ? "en" : "tr";
+    const m = tipKapaliMetni(e, dil);
     return (
       <Card>
-        <FeatureOff title={`${e.ad} bu şubede kullanılmıyor`} path={path} on={ekranAcikSubeler(path, view.branches)} locked={view.locked} admin={opts.admin} emptyText={neden} />
+        <FeatureOff title={m.baslik} path={path} on={ekranAcikSubeler(path, view.branches)} locked={view.locked} admin={opts.admin} emptyText={m.neden} dil={dil} />
       </Card>
     );
   }

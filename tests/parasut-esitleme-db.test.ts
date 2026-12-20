@@ -99,6 +99,8 @@ class FakeParasut {
   rejectProducts = false;
   /** API isteklerinin taşıdığı erişim belirteçleri (hangi oturumla gidildi) */
   bearers: string[] = [];
+  /** E-fatura kimliği → imzalı UBL belgesi (XML); yoksa Paraşüt belgeyi vermez (404) */
+  ubls = new Map<string, string>();
   private tokens = 0;
 
   reset() {
@@ -111,6 +113,7 @@ class FakeParasut {
     this.rejectRefresh = false;
     this.rejectProducts = false;
     this.bearers = [];
+    this.ubls.clear();
   }
 
   private json(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -247,7 +250,11 @@ class FakeParasut {
       const { items, meta } = this.page(list, url);
       return this.json({ data: items.map((e) => this.eDocResource(e)), meta });
     }
-    if (/^e_invoices\/\w+\/signed_ubl$/.test(path)) return this.json({ errors: [{ title: "Not found" }] }, 404);
+    const signed = /^e_invoices\/(\w+)\/signed_ubl$/.exec(path);
+    if (signed) {
+      const xml = this.ubls.get(signed[1]);
+      return xml ? new Response(xml, { status: 200, headers: { "content-type": "application/xml" } }) : this.json({ errors: [{ title: "Not found" }] }, 404);
+    }
     const contact = /^contacts\/(\w+)$/.exec(path);
     if (contact) {
       const c = [...this.bills.values()].map((b) => b.contact).find((x) => x.id === contact[1]);
@@ -284,6 +291,12 @@ const milk = (id: string): FakeLine => ({ id: `l${id}`, productId: "p1", name: "
 
 function bill(id: string, over: Partial<FakeBill> = {}): FakeBill {
   return { id, itemType: "purchase_bill", date: daysAgo(5), invoiceNo: `SUT2026${id.padStart(9, "0")}`, contact: SUTAS, amount: 1000, vat: 100, unpaid: true, lines: [milk(id)], ...over };
+}
+
+/** Gelen e-faturanın imzalı UBL belgesi: tek kalem süt (10 adet × 100 ₺), KDV hariç 1000 ₺; `withholding`: tevkifat tutarı */
+function signedUbl(o: { vat: number; payable: number; withholding?: number; type?: string }): string {
+  const withholding = o.withholding ? `<cac:WithholdingTaxTotal><cbc:TaxAmount currencyID="TRY">${o.withholding}</cbc:TaxAmount></cac:WithholdingTaxTotal>` : "";
+  return `<?xml version="1.0"?><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"><cbc:ID>SUT2026000000001</cbc:ID><cbc:InvoiceTypeCode>${o.type ?? "SATIS"}</cbc:InvoiceTypeCode><cac:TaxTotal><cbc:TaxAmount currencyID="TRY">${o.vat}</cbc:TaxAmount></cac:TaxTotal>${withholding}<cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="TRY">1000</cbc:TaxExclusiveAmount><cbc:PayableAmount currencyID="TRY">${o.payable}</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode="C62">10</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID="TRY">1000</cbc:LineExtensionAmount><cac:Item><cbc:Name>Süt 1 L</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID="TRY">100</cbc:PriceAmount></cac:Price></cac:InvoiceLine></Invoice>`;
 }
 
 function eInvoice(id: string, over: Partial<FakeEInvoice> = {}): FakeEInvoice {
@@ -727,6 +740,41 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     await run();
     assert.deepEqual(await rows(), []);
     assert.equal((await keptLogs()).length, 0);
+  });
+
+  test("kapalı ay: fiyat önerisi beklerken ay kapanır, önerinin faturası Paraşüt'te silinir: eşitleme faturayı siler, kapalı ayın alınanı geri gelir", async () => {
+    const today = daysAgo(0);
+    const closed = oncekiAyinSonGunu(today);
+    fake.bills.set("102", bill("102", { date: today }));
+    await run();
+    const [b] = await rows();
+    const [line] = await db.select().from(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, b.id));
+    const [ing] = await db.insert(s.ingredients).values({ name: "Süt (kapalı ay önerisi testi)", category: "Süt", unit: "ml", packagePrice: 100, packageSize: 1000, countUnit: "LT" }).returning({ id: s.ingredients.id });
+    const quantities = async () => Object.fromEntries((await db.select().from(s.purchaseQuantities).where(eq(s.purchaseQuantities.ingredientId, ing.id))).map((r) => [r.month, r.qty]));
+    try {
+      await db.insert(s.parasutProductLinks).values({ productKey: line.productKey, productName: "Süt 1 L", ingredientId: ing.id, factor: 1000, updatePrice: true });
+      // Kapanacak ayda elle girilmiş, aynı ürünün 2 adetlik faturası (Paraşüt'e bağlı değil; eşitleme dokunmaz)
+      const [a] = await db
+        .insert(s.invoices)
+        .values({ date: closed, supplier: "Sütaş", category: "Hammadde & İçecek", amount: 200, vat: 0, payable: 200, unpaid: false, source: "manual", origin: "manual" })
+        .returning();
+      await db.insert(s.parasutBillLines).values({ invoiceId: a.id, externalId: "elle-1", productKey: line.productKey, productName: "Süt 1 L", quantity: 2, unit: "Adet", unitPrice: 100, netTotal: 200 });
+      await db.insert(s.ingredientPriceHolds).values({ ingredientId: ing.id, invoiceId: b.id, productKey: line.productKey, productName: "Süt 1 L", factor: 1000, quantity: 10, unit: "Adet", netTotal: 1000, invoiceDate: today, supplier: b.supplier, packagePrice: 1000, packageSize: 1000, prevPackagePrice: 100, prevPackageSize: 1000 });
+      await sync.recomputePurchaseQuantities();
+      await closeMonth(closed.slice(0, 7), new Date(Date.now() + 3_600_000));
+      await sync.recomputePurchaseQuantities();
+      assert.deepEqual(await quantities(), {}, "öneri beklerken bağlantının kalemleri hiçbir ayda sayılmaz");
+      fake.bills.delete("102");
+      await run();
+      assert.equal((await rows()).some((r) => r.id === b.id), false, "Paraşüt'te silinen fatura panelden de silindi");
+      assert.equal((await db.select().from(s.ingredientPriceHolds)).length, 0, "öneri faturasıyla kalktı");
+      assert.deepEqual(await quantities(), { [closed.slice(0, 7)]: 2000 }, "kapalı ayın alınanı geri geldi");
+    } finally {
+      await db.delete(s.parasutBillLines);
+      await db.delete(s.parasutProductLinks);
+      await db.delete(s.purchaseQuantities);
+      await db.delete(s.ingredients).where(eq(s.ingredients.id, ing.id));
+    }
   });
 
   test("kapalı ay: e-faturalı gider faturası Paraşüt'te silinir ya da iptal edilir: kayıt kalır, silme öğüdü yok; ay açılınca yalnız bağ çözülür", async () => {
@@ -1181,6 +1229,190 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     await run();
     [r] = await rows();
     assert.ok((r.note ?? "").endsWith(APPLIED), "yeniden eşitleme notu değiştirmez");
+  });
+
+  // ---- kalem okuması ile eşitlemenin öbür bekleyen değişiklikleri aynı kayıtta (sahte Paraşüt imzalı belgeyi verir):
+  // tek bekleyen söz yeri için çekişmezler, art arda eşitlemede not, kontrol ve işlem geçmişi yinelenmez
+
+  const ublAsked = () => fake.requests.filter((r) => r.includes("signed_ubl")).length;
+  const billLines = (id: number) => db.select().from(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, id));
+  /** Aynı eşitleme `n` kez: kayıt, notu ve işlem geçmişi her seferinde aynı kalmalı; sahibin "kontrol edildi"si de */
+  async function runsKeep(n: number, id: number, logs: number) {
+    await db.update(s.invoices).set({ needsReview: false }).where(eq(s.invoices.id, id));
+    const [was] = await db.select().from(s.invoices).where(eq(s.invoices.id, id));
+    for (let i = 0; i < n; i++) {
+      const res = await run();
+      const [now] = await db.select().from(s.invoices).where(eq(s.invoices.id, id));
+      assert.equal(now.note, was.note, `${i + 1}. eşitleme notu değiştirmez`);
+      assert.deepEqual([now.needsReview, now.ublReadAt, now.amount, now.vat, now.payable], [false, null, was.amount, was.vat, was.payable], `${i + 1}. eşitleme kaydı yeniden kontrole düşürmez`);
+      assert.equal((await keptLogs()).length, logs, `${i + 1}. eşitleme işlem geçmişine yazmaz`);
+      assert.match(res.summary, /· 0 güncellendi/, res.summary);
+    }
+  }
+
+  test("kapalı ay: tevkifatlı e-faturaya bağlanan elle kaydın bekleyen KDV sözünü kalem okuması ezmez; art arda eşitlemede not, kontrol ve işlem geçmişi yinelenmez; ay açılınca KDV ve kalemler yazılır", async () => {
+    const day = daysAgo(3);
+    const m = await manual({ invoiceNo: "SUT2026000000850", payable: 1100, date: day });
+    await closeMonth(day.slice(0, 7), later());
+    fake.eInvoices.set("850", eInvoice("850", { type: "TEVKIFAT", date: day, net: 1100, vat: 200 }));
+    fake.ubls.set("850", signedUbl({ type: "TEVKIFAT", vat: 200, payable: 1100, withholding: 100 }));
+    await run();
+    let [r] = await rows();
+    assert.deepEqual([r.id, r.eInvoiceId, r.ublReadAt, r.needsReview], [m.id, "850", null, true]);
+    assert.match(r.note ?? "", /^Tevkifatlı e-faturasındaki KDV kayda yazılacak \(KDV /);
+    assert.doesNotMatch(r.note ?? "", /E-fatura belgesindeki kalemler/);
+    assert.equal((await keptLogs()).length, 1, "işlem geçmişine bir kez");
+    await runsKeep(3, m.id, 1);
+    assert.equal(ublAsked(), 0, "kayıt beklerken belge istenmez");
+    assert.equal((await billLines(m.id)).length, 0, "kapalı ayın kalemleri yazılmadı");
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.equal(r.vat, 200, "ay açılınca KDV yazıldı");
+    assert.ok(r.ublReadAt, "kalemler okundu");
+    assert.equal((await billLines(m.id)).length, 1);
+    assert.ok((r.note ?? "").includes(APPLIED), r.note ?? "");
+    assert.equal(count(r.note, "değişiklik bekliyor"), 1);
+    assert.equal((await keptLogs()).length, 1);
+    const settled = r.note;
+    await run();
+    [r] = await rows();
+    assert.equal(r.note, settled, "yeniden eşitleme notu değiştirmez");
+  });
+
+  test("kapalı ay: e-faturadan açılmış kaydın bekleyen kalem okumasını eşitleme \"kalmadı\" diye sonuçlandırmaz; art arda eşitlemede not ve işlem geçmişi yinelenmez; ay açılınca kalemler yazılır", async () => {
+    const day = daysAgo(3);
+    fake.eInvoices.set("851", eInvoice("851", { date: day }));
+    await run();
+    let [r] = await rows();
+    assert.ok(r.ublReadAt, "Paraşüt belgeyi vermedi: okunmuş sayıldı");
+    // Belgesi yeniden okunacak kayıt (ör. geçici hatayla alınamamış), ayı bu arada kapandı
+    await db.update(s.invoices).set({ ublReadAt: null }).where(eq(s.invoices.id, r.id));
+    await closeMonth(day.slice(0, 7), later());
+    fake.ubls.set("851", signedUbl({ vat: 100, payable: 1100 }));
+    fake.requests = [];
+    await run();
+    [r] = await rows();
+    assert.match(r.note ?? "", /E-fatura belgesindeki kalemler kayıttan farklı \(.*kalemler: giren Süt 1 L/);
+    assert.deepEqual([r.ublReadAt, r.needsReview], [null, true]);
+    assert.equal((await keptLogs()).length, 1);
+    assert.equal(ublAsked(), 1);
+    await runsKeep(3, r.id, 1);
+    assert.equal(ublAsked(), 1, "ay açılana dek belge yeniden istenmez");
+    [r] = await rows();
+    assert.doesNotMatch(r.note ?? "", /kalmadı/, r.note ?? "");
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.ok(r.ublReadAt);
+    assert.equal((await billLines(r.id)).length, 1, "ay açılınca kalemler yazıldı");
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+    assert.equal((await keptLogs()).length, 1);
+  });
+
+  test("kapalı ay: kalem okumasının bekleyen sözü ay açılınca belge alınamazsa (404) \"kalmadı\" der, \"ayı açın\" demeyi sürdürmez", async () => {
+    const day = daysAgo(3);
+    fake.eInvoices.set("861", eInvoice("861", { date: day }));
+    await run();
+    let [r] = await rows();
+    await db.update(s.invoices).set({ ublReadAt: null }).where(eq(s.invoices.id, r.id));
+    await closeMonth(day.slice(0, 7), later());
+    fake.ubls.set("861", signedUbl({ vat: 100, payable: 1100 }));
+    await run();
+    [r] = await rows();
+    assert.match(r.note ?? "", /E-fatura belgesindeki kalemler kayıttan farklı/);
+    await reopen();
+    fake.ubls.delete("861");
+    await run();
+    [r] = await rows();
+    assert.ok(r.ublReadAt, "Paraşüt belgeyi vermedi: okunmuş sayıldı");
+    assert.equal((await billLines(r.id)).length, 0);
+    assert.ok((r.note ?? "").endsWith(SETTLED), r.note ?? "");
+    assert.doesNotMatch(r.note ?? "", /ayı Ayarlar › Dönem kapanışı'ndan açın/);
+    const settled = r.note;
+    await run();
+    [r] = await rows();
+    assert.equal(r.note, settled, "yeniden eşitleme notu değiştirmez");
+  });
+
+  test("kapalı ay: elle kaydın kalem okuması sözünün başı silinmişse ay açılınca kalemler yazılır, söz \"yazıldı\" der", async () => {
+    const day = daysAgo(3);
+    const m = await manual({ invoiceNo: "SUT2026000000863", payable: 1100, date: day, vat: 100, amount: 1000 });
+    fake.eInvoices.set("863", eInvoice("863", { date: day, net: 1100, vat: 100 }));
+    await run();
+    await db.update(s.invoices).set({ ublReadAt: null }).where(eq(s.invoices.id, m.id));
+    await closeMonth(day.slice(0, 7), later());
+    fake.ubls.set("863", signedUbl({ vat: 100, payable: 1100 }));
+    await run();
+    let [r] = await db.select().from(s.invoices).where(eq(s.invoices.id, m.id));
+    assert.match(r.note ?? "", /E-fatura belgesindeki kalemler kayıttan farklı \(/);
+    await db
+      .update(s.invoices)
+      .set({ note: (r.note ?? "").replace("E-fatura belgesindeki kalemler kayıttan farklı ", "") })
+      .where(eq(s.invoices.id, m.id));
+    await reopen();
+    await run();
+    [r] = await db.select().from(s.invoices).where(eq(s.invoices.id, m.id));
+    assert.ok(r.ublReadAt);
+    assert.equal((await billLines(m.id)).length, 1, "ay açılınca kalemler yazıldı");
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+    assert.doesNotMatch(r.note ?? "", /ayı Ayarlar › Dönem kapanışı'ndan açın/);
+  });
+
+  test("kapalı ay: e-faturası değişen, kalemleri de okunmamış kayıtta e-fatura değişikliğinin bekleyen sözünü kalem okuması ezmez; art arda eşitlemede yinelenmez", async () => {
+    const day = daysAgo(3);
+    fake.eInvoices.set("852", eInvoice("852", { date: day }));
+    await run();
+    let [r] = await rows();
+    await db.update(s.invoices).set({ ublReadAt: null }).where(eq(s.invoices.id, r.id));
+    await closeMonth(day.slice(0, 7), later());
+    Object.assign(fake.eInvoices.get("852")!, { net: 2200, vat: 200 });
+    fake.ubls.set("852", signedUbl({ vat: 200, payable: 2200 }));
+    fake.requests = [];
+    await run();
+    [r] = await rows();
+    assert.match(r.note ?? "", /Paraşüt'te e-faturası değişti \(tutar 1\.100,00.₺ → 2\.200,00.₺/);
+    assert.doesNotMatch(r.note ?? "", /E-fatura belgesindeki kalemler/);
+    assert.deepEqual([r.payable, r.ublReadAt], [1100, null]);
+    assert.equal((await keptLogs()).length, 1);
+    await runsKeep(3, r.id, 1);
+    assert.equal(ublAsked(), 0, "kayıt beklerken belge istenmez");
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.equal(r.payable, 2200, "ay açılınca e-faturadaki tutar yazıldı");
+    assert.ok(r.ublReadAt);
+    assert.equal((await billLines(r.id)).length, 1, "kalemler de okundu");
+    assert.equal((await keptLogs()).length, 1);
+  });
+
+  test("kapalı döneme düşen, karar bekleyen kaydın okunan kalemleri de ürün bağlantılarını uygulatır: bağlı ürünü olan komisyon faturası kontrole düşer", async () => {
+    const day = daysAgo(3);
+    // Ay önceden kapalı: e-faturadan açılan kayıt kapalı döneme düşer, karar bekler (hiçbir ayda sayılmaz)
+    await closeMonth(day.slice(0, 7), new Date(Date.now() - 3_600_000));
+    fake.eInvoices.set("853", eInvoice("853", { date: day }));
+    await run();
+    let [r] = await rows();
+    const { eInvoiceProductKey } = await import("../src/server/parasut/mapping");
+    const { COMMISSION_CATEGORY } = await import("../src/lib/constants");
+    const [ing] = await db.insert(s.ingredients).values({ name: "Süt (kalem okuması testi)", category: "Süt", unit: "ml", packagePrice: 100, packageSize: 1000, countUnit: "LT" }).returning({ id: s.ingredients.id });
+    try {
+      await db.insert(s.parasutProductLinks).values({ productKey: eInvoiceProductKey(r.supplier, null, "Süt 1 L"), productName: "Süt 1 L", ingredientId: ing.id, factor: 1000, updatePrice: false });
+      // Belgesi yeniden okunacak; kayıt komisyon kategorisinde ve kontrol edilmiş
+      await db.update(s.invoices).set({ ublReadAt: null, category: COMMISSION_CATEGORY, needsReview: false, note: null }).where(eq(s.invoices.id, r.id));
+      fake.ubls.set("853", signedUbl({ vat: 100, payable: 1100 }));
+      await run();
+      [r] = await rows();
+      assert.ok(r.ublReadAt, "karar bekleyen kayıt kilitli değil: kalemleri okundu");
+      assert.equal((await billLines(r.id)).length, 1);
+      assert.equal(r.needsReview, true, "stoğa girip gelir-gidere girmeyen fatura kontrole düştü (E-07)");
+      assert.equal((await db.select().from(s.purchaseQuantities)).length, 0, "karar bekleyen kaydın kalemi hiçbir ayın alınan miktarına girmez");
+    } finally {
+      await db.delete(s.parasutBillLines);
+      await db.delete(s.parasutProductLinks);
+      await db.delete(s.purchaseQuantities);
+      await db.delete(s.ingredients).where(eq(s.ingredients.id, ing.id));
+    }
   });
 
   test("kapalı ay: KDV'nin yazılması beklerken e-faturanın tutarı değişirse (KDV hâlâ boş) söz \"kalmadı\" demez, bekler; tutar eski hâline dönüp ay açılınca KDV yazılır", async () => {

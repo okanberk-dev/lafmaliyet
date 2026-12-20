@@ -69,6 +69,10 @@ export const ICE_SORUNLARI = {
   gizli_satir: { seviye: "not", dosya: true },
   okunan_sayfa: { seviye: "not", dosya: true },
   sayi_hucresi_kod: { seviye: "not", dosya: true },
+  // tedarikçi dökümü (ice-aktarma-dokum.ts)
+  dokum_tanindi: { seviye: "not", dosya: true },
+  dokum_yinelenen: { seviye: "not", dosya: true },
+  dokum_kategori: { seviye: "not", dosya: true },
   // satır hataları
   sema: { seviye: "hata", dosya: false },
   kural: { seviye: "hata", dosya: false },
@@ -99,6 +103,7 @@ export const ICE_SORUNLARI = {
   fiyat_sifir: { seviye: "uyari", dosya: false },
   fiyat_sicrama: { seviye: "uyari", dosya: false },
   barkod_degisti: { seviye: "uyari", dosya: false },
+  dokum_eski_fatura: { seviye: "uyari", dosya: false },
 } as const satisfies Record<string, { seviye: IceSeviye; dosya: boolean }>;
 
 export type IceSorunKodu = keyof typeof ICE_SORUNLARI;
@@ -232,7 +237,8 @@ export const SUTUNLAR: readonly SutunBilgisi[] = [
 export const SUTUN: Readonly<Record<IceAlan, SutunBilgisi>> = Object.fromEntries(SUTUNLAR.map((s) => [s.anahtar, s])) as Record<IceAlan, SutunBilgisi>;
 
 /** Hata dosyasının ve raporun sütunları: okunurken sessizce yok sayılır (not listesine de girmez) */
-const SESSIZ = new Set(["error", "row", "hata", "satir", "result", "sonuc", "details", "ayrinti"]);
+export const SESSIZ_BASLIKLAR: ReadonlySet<string> = new Set(["error", "row", "hata", "satir", "result", "sonuc", "details", "ayrinti"]);
+const SESSIZ = SESSIZ_BASLIKLAR;
 /** Nitelik sütununun öneki ("Attribute: Colour", "Nitelik: Renk") */
 const NITELIK_ONEKI = new Set(["attribute", "nitelik"]);
 
@@ -300,7 +306,7 @@ export function paraIsaretleri(currency: string | null | undefined): readonly st
 }
 
 /** Para sütununun ayracı şubenin para işaretlerinden biri mi (nokta ve boşluk yok sayılır: "K.Sh.", "Ksh") */
-function paraAyraciGecerli(ayrac: string, currency: string | null | undefined): boolean {
+export function paraAyraciGecerli(ayrac: string, currency: string | null | undefined): boolean {
   const a = ayrac.replace(/[\s.]/g, "").replace(/[İI]/g, "i").toUpperCase();
   return !a || paraIsaretleri(currency).includes(a);
 }
@@ -441,6 +447,12 @@ export interface IceGirdi {
   sutunlar: string[];
   satirlar: [number, HamHucre[]][];
   notlar: IceSorun[];
+  /** Tanınan tedarikçi dökümünün kodu (ice-aktarma-dokum.ts); şablon ve öbür dosyalarda yok */
+  dokum?: string;
+  /** Dökümde yalnız YENİ ürüne yazılan kategori: [satır no, yol]; var olan ürünün kategorisine dokunulmaz */
+  yeniKategoriler?: [number, string][];
+  /** Dökümün ön geçişinin satır uyarıları (en yeni fatura seçildi) */
+  uyarilar?: IceSorun[];
 }
 
 /**
@@ -743,8 +755,10 @@ export interface OkunanSatir {
   alanlar: { [K in IceAlan]?: AlanDegerleri[K] | null };
   /** Dolu nitelik hücreleri; `deger` null ise nitelik kaldırılır */
   nitelikler: { ad: string; deger: string | null }[];
-  /** Hücre hataları (en çok `ICE_SATIR_SORUN_EN_COK`) */
+  /** Hücre hataları (en çok `ICE_SATIR_SORUN_EN_COK`); dökümde ardından ön geçişin uyarıları */
   sorunlar: IceSorun[];
+  /** Yalnız yeni ürüne yazılan kategori (tedarikçi dökümü; güncellemede okunmaz) */
+  yeniKategori?: string;
 }
 
 /**
@@ -771,6 +785,25 @@ export function satirOku(ham: readonly [number, readonly HamHucre[]], sutunlar: 
     else alanlar[s.alan] = deger;
   });
   return o;
+}
+
+/**
+ * Taslağın girdisinin okunan satırları (önizleme, yeniden önizleme ve uygulama aynı biçimde): her satır `satirOku`'dan geçer;
+ * tedarikçi dökümünde satıra yeni ürünün kategorisi ve ön geçişin uyarıları eklenir. Dökümsüz girdide sonuç `satirOku`'nun
+ * kendisidir
+ */
+export function girdiOku(girdi: IceGirdi, sutunlar: readonly (SutunTanimi | null)[], ctx: HucreBaglami): OkunanSatir[] {
+  const kategori = new Map(girdi.yeniKategoriler ?? []);
+  const uyari = new Map<number, IceSorun[]>();
+  for (const u of girdi.uyarilar ?? []) if (u.satir != null) uyari.set(u.satir, [...(uyari.get(u.satir) ?? []), u]);
+  return girdi.satirlar.map((r) => {
+    const o = satirOku(r, sutunlar, ctx);
+    const k = kategori.get(r[0]);
+    if (k !== undefined) o.yeniKategori = k;
+    const u = uyari.get(r[0]);
+    if (u) o.sorunlar.push(...u);
+    return o;
+  });
 }
 
 // ---------------------------------------------------------------- Veri katmanının dönüş türleri

@@ -19,7 +19,7 @@ tablolarına sütun ya da bağ eklenmedi.
 **`magaza_stok_belgeleri`** (belge): şube (`on delete restrict`), tür (`sayim`, `mal_kabul`, `cikis`), durum, sürüm; sayımda
 kapsam (`tam` ya da `bolum` ve kategori yolları; bitişte bölümün ürünleri `kapsam_urunler`'e donar), açılış sayımı işareti,
 sayılmayanlar kararı (`degistirme`, `sifirla`); mal kabulde kaynak (`ithalat`, `tedarikci`, `duzeltme`), belge numarası,
-tedarikçi adı; çıkışta neden (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `diger`); not; kasanın alanları (kasa
+tedarikçi adı; çıkışta neden (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `numune`, `diger`; `numune` göç 0144'ten); not; kasanın alanları (kasa
 kimliği, eğitim kipi, listenin son verildiği an, son "bekliyor" bildirimi, dışarıda kalan, sonucun ve uygulamanın anı, tekrar
 anahtarları); kim ve ne zaman (açan, bitiren, onaylayan ve adı, iptal eden ve nedeni, geri çeken ve nedeni). Kısıtlar türe göre
 durumu ve alanları sınırlar. **Şubede tek açık sayım:** `(branch_id)` üzerinde kısmi tekil dizin (`tur = 'sayim' and durum in
@@ -243,6 +243,12 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   "Kasanın sürümü stok belgesini desteklemiyor; kasa güncellenince kendiliğinden alır", seviye 0 ise "Kasada stok kapalı (şube
   profili kasaya henüz ulaşmadı)", kasa hiç bağlanmadıysa "Kasa panele henüz bağlanmadı: belgeyi kasa bağlanınca alır" uyarısı
   eylemin sonucuyla döner (`kasaUyarisi`); eylemi engellemez. Ekran KP-48 ve KP-49'da gösterir.
+- **Numune (S-14, sözleşme seviyesi 2):** panelin seviyesi 2'dir (`STOK_SOZLESME_SEVIYESI`; bağlantı yanıtında `stok.v`). Çıkış
+  nedeni `numune` yalnız kasanın son bildirdiği seviye 2 ve üstüyken açma formunda görünür ve `belgeAc`'ta kabul edilir
+  (`numuneSeviyede`); değilse form "Kasa numuneyi henüz tanımıyor" der, sunucu reddeder. Belge listesi konuşulan seviyesi 1
+  olan kasaya (`v=1`) numune çıkışını vermez ve kasa kimliğini yazmaz; kasa güncellenince seviye değişir, kasa listeyi bir kez
+  çeker ve alır. Tamamlanmış numune çıkışı varken kasa seviye 1'e düşerse belge ekranı aynı uyarıyı gösterir. Kafe şubesinde
+  hiçbir şey değişmez (bağlantı yanıtında `stok` yok).
 - **Eğitim:** sonuç ve uygulandı belgenin eğitim kipini taşır; deneme özeti gerçek özetin yerine geçmez, her gerçek özet ve
   `deneme_bitti` deneme bakiyelerini siler. Özetin anı saklanandan yeni değilse yok sayılır (`tekrar`).
 - **Özet:** şube başına kilitle yazılır (ilk özette de: aynı anahtarla eşzamanlı yeniden deneme tek kayıt); bakiyelere ve
@@ -561,7 +567,7 @@ ucu, aynı çevrimdışı kuyruk, aynı sözleşme (`v: 1`). Ekranlar perakende 
 | `/panel/magaza/mal-kabul/yeni` | Açma formu: kaynak (ithalat, tedarikçi, düzeltme), belge no, tedarikçi adı (serbest), not |
 | `/panel/magaza/mal-kabul/[id]` | Taslakta okutma ekranı (Tamamla); sonra durum kartı, eylemler ve ürünler |
 | `/panel/magaza/stok-cikisi` | Stok çıkışı listesi (neden, açan, ürün ve adet; "Onay bekliyor") |
-| `/panel/magaza/stok-cikisi/yeni` | Açma formu: neden (hasar, kayıp, tedarikçiye iade, iç kullanım, diğer), not |
+| `/panel/magaza/stok-cikisi/yeni` | Açma formu: neden (hasar, kayıp, tedarikçiye iade, mağaza kullanımı, numune, diğer), not |
 | `/panel/magaza/stok-cikisi/[id]` | Taslakta okutma ekranı; yetkiliye Tamamla, personele "Yetkili tamamlar" |
 
 Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dosya; ortak gövde `src/app/panel/magaza/_fis/`
@@ -571,7 +577,10 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
 ### Kurallar (veri katmanında)
 
 - **Açma:** ithalat ve tedarikçi belge numarası ister; tedarikçi ayrıca tedarikçinin adını; düzeltme not ister. Stok çıkışında
-  neden zorunlu; kayıp ve diğer için not zorunlu (`NOT_ZORUNLU_NEDENLER`). Numune ayrı neden değil: "iç kullanım" (göç yok).
+  neden zorunlu; kayıp ve diğer için not zorunlu (`NOT_ZORUNLU_NEDENLER`). Numune ayrı neden (S-14, 19 Aralık 2026; göç 0144
+  yalnız denetimi genişletir): "Mağaza kullanımı" (`ic_kullanim`) vitrinde ya da mağazada kullanılan, "Numune" (`numune`)
+  numune verilen ürün; numune yalnız kasa onu tanıyorsa seçilir (Kasa uçları › Numune). Eski "iç kullanım" belgeleri olduğu
+  gibi kalır. Yabancı şubenin aylık dosyasında numune ayrı satır, ayrı adla ("Numune" / "Sample").
   Form aynı şemayla denetler (`fisFormEksigi`), sunucu yeniden denetler. Belge numarasının örneği (yer tutucu) şubenin
   ülkesine göredir, dilinden değil (15 Aralık 2026; İngilizce dilli Türkiye mağazası da Türkiye örneğini görür): Türkiye'de
   ithalat "Örn. 26341300IM000123" (gümrük beyannamesi), tedarikçi "Örn. ABC2026000000042" (e-Fatura); Kenya'da "Örn.

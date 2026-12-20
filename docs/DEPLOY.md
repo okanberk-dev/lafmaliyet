@@ -76,6 +76,18 @@ biçimden biri görünüyorsa koruma çalışıyordur; hiçbiri görünmüyorsa 
 bilgi satırı gelir: `CONNECT_TIMEOUT`'la ~10 sn Neon'un gerçek uyanışıdır; ≥5 sn öteki hatalarda askıdan önce başlamış
 bir sorgudur; 9 sn'den kısa `CONNECT_TIMEOUT` saat sıçramasıdır. Uyarı satırı (`[db] bağlantı yenilendi …`) değişmedi.
 
+**Ön getirme çizimi şube kütüğünü okumaz (19 Ara 2026).** Oturum okuması Next'in aynı istekteki ön getirme çiziminde
+baştan duruyordu (`istekAni`, `src/server/istek-ani.ts`), şube seçimi durmuyordu: o çizim şube kütüğünü veritabanından
+okuyor, çizim yarıda bırakılınca bağlantısı yanıttan sonra kalabiliyordu. Artık şube seçimi de çerezden ve kütükten önce
+durur (`src/server/branch-scope.ts` › `istekSecimiOkumasi`); ekranın gördüğü çizim, eylemler ve rota işleyicileri
+etkilenmez. Çizim bitince Next o sözü `HANGING_PROMISE_REJECTION` ile reddeder; seçimi okuyan iki yer
+(`requestBranchScope`, `currentBranchScopeDurumu`) ve para biçimi (`seciliParaDurumu`) bu reddi yutmaz, yeniden fırlatır:
+yutsaydı ön getirme çizimi "Tümü"ye düşer ya da "kütük okunamadı" sayılırdı. Kütüğün kendi okuma hatası bugünkü gibi
+"Tümü"ye düşer ve "okunamadı" sayılır. Yayından sonra günlükte `[db] şube kütüğü okunamadı (` ve `[para] seçili şubenin para birimi
+okunamadı` ile başlayan satırlar azalabilir; `digest HANGING_PROMISE_REJECTION` içeren `[para]` satırı artık
+görünmemelidir. Geri dönüş Vercel'in anında geri alması ya da değişikliği geri alan PR'dır
+(testler: `tests/sube-kutugu-istek-ani-db.test.ts`, `tests/panel-hiz.test.ts`).
+
 **İşlemin ortasında kopan bağlantı (28 Eki 2026).** Havuz bir işlemin bağlantısını gövde çalışırken de kapatabilir
 (BEGIN geçti; canlıda 20 ve 28 Ekim 2026, `/panel`'den gönderilen bir eylemde). postgres.js 3.4.9 işlemi
 `write CONNECTION_CLOSED …-pooler…:5432` ile hemen reddeder (drizzle'ın "Failed query"si olmadan), ama kendisi ölü
@@ -714,6 +726,12 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     bağlı olmayan elle girilmiş / içe aktarılmış faturanın kaynağını (`source`) bir kez eskisine döndürür; şema değişmez, eski kod da
     çalışır. Bu sürümden geriye Instant Rollback yapılırsa eski eşitleme e-faturası reddedilen kaydı yine Paraşüt'e bağlı
     bırakır (tutarı kilitli); migration yeniden çalışmaz, o kayıtlar ileri yayınla gelen eşitlemede de düzelmez.
+  - **Paraşüt alınan miktarı hesap gününe geçti** (yalnız veri, migration yok; [DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2
+    "Kurala geçiş"): yayından sonraki ilk hesap kapalı ayları bir kez yeniden yazar ve `integration_state`'e
+    `parasut.purchaseQuantityRule` işaretini koyar. Yayını Paraşüt eşitlemesi sürmüyorken yapın. Bu sürümden geriye
+    Instant Rollback yapılırsa eski kod kapalı ayları yine belgenin tarihiyle yazar; yeniden ileri almadan önce işareti
+    silin (`delete from integration_state where key = 'parasut.purchaseQuantityRule'`), sonraki ilk hesap geçişi yineler.
+    Silinmezse kapalı ayların alınanı eski kuralla donar.
   - **cikista_oturum_kapanir** (`revoked_sessions`, § 6a Çıkış): yalnız yeni tablo, eklemeli. Bu sürümden geriye
     Instant Rollback yapılırsa eski kod tabloya bakmaz: çıkışta kapatılmış oturumların kopyaları yeniden geçer (yalnız
     çerezi kopyalanmış oturumlar için önemli).

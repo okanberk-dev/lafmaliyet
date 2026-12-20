@@ -64,8 +64,8 @@ export async function MagazaKacak({ ay, tip }: { ay: string | string[] | undefin
         <div className="space-y-6">
           <MagazaTablo title="En çok kaçan ürünler" description="Sayımı beklenenden en çok değerle eksik çıkanlar." satirlar={r.kacaklar} bos="Eksik çıkan ürün yok." para={para} />
           <MagazaTablo title="Fazla çıkanlar" description="Sayımı beklenenden fazla: çoğu kez mal kabulü okutulmamış koli ya da başka yerden getirilen mal." satirlar={r.fazlalar} bos="Fazla çıkan ürün yok." para={para} />
-          <details className="rounded-3xl bg-panel">
-            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-ink">Bütün ürünler ({num(r.satirlar.length)})</summary>
+          <details className="rounded-card bg-panel">
+            <summary className="cursor-pointer rounded-card px-5 py-4 text-sm font-semibold text-ink">Bütün ürünler ({num(r.satirlar.length)})</summary>
             <MagazaSatirlari satirlar={r.satirlar} para={para} />
           </details>
         </div>

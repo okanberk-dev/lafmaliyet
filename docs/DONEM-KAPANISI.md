@@ -138,14 +138,68 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   olmadığı için her zamanki gibi kalkar; "Kapalı aya işle" kararı verilmiş kayıt korunur. Kapalı aylar her kalkışta
   yeniden okunur: eşitleme sürerken kapatılan ay da korunur.
 
-### Eşitlemenin henüz kilitlenmemiş yolları
+### E-fatura belgesinden kalem okuması
 
-- **Eşitlemenin kapalı ayın rakamına hâlâ dokunabildiği yollar** (henüz kilitlenmedi, ayrı iş; sağlamanın göremedikleri,
-  o yalnız ödenecek toplamına bakar): kapalı ay faturasının kalemlerinin (FIFO partileri) belgeden yeniden okunması,
-  bekleyen kaydın alış miktarlarında belgenin tarihiyle sayılması. Paraşüt gider faturasından gelen değişiklik (ilk
-  bağlanış ve yeniden içeri alınan e-faturanın yeni gider faturasına bağlanması dahil), elle kaydın e-faturaya ilk
-  bağlanışı, e-faturadan açılmış kaydın e-fatura değişikliği (kalemlerinin yeniden okunması dahil) ve tevkifatlı
-  e-faturada boş KDV'nin doldurulması yukarıdaki kuralla kilitlidir.
+- **E-fatura belgesinden kalem okuması** (aynı kural, `src/server/parasut/lines.ts` › `readEInvoiceLines`): e-faturaya bağlı,
+  Paraşüt gider faturası olmayan kaydın kalemleri imzalı belgeden okunur (e-faturadan açılmış kayıt, e-faturaya bağlanan elle
+  girilmiş ya da içe aktarılmış kayıt, belgesi geçici hatayla yeniden denenen kayıt). Kaydın sayıldığı ay kapalıysa ve belge
+  kaydın kalemlerini (stok partileri, alınan miktar), tevkifatla KDV hariç tutarını ya da kalemlerden seçilen kategorisini
+  değiştirecekse hiçbiri yazılmaz, kayıt okunmamış kalır: not "E-fatura belgesindeki kalemler kayıttan farklı (KDV hariç
+  28.200,00 ₺ → 30.000,00 ₺, kalemler: giren …); Ekim 2026 dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor …"
+  der, kayıt kontrol bekler, işlem geçmişine bir kez "Kapalı aydaki fatura korundu" yazılır. Belge ay açılana dek yeniden
+  istenmez; Paraşüt sayfasının "sırada" sayısına da girmez, öbür faturaların okunmasını bekletmez. Ay açılınca sonraki okuma
+  (eşitleme ya da **Kalemleri şimdi oku**) kalemleri ve tutarı yazar, nota "Paraşüt'te bekleyen değişiklik yazıldı" eklenir;
+  kayıt bu arada belgeyle aynı olduysa ya da Paraşüt belgeyi artık vermiyorsa (kalem yazılmaz) "kayıt Paraşüt'teki ile
+  aynı, bekleyen değişiklik kalmadı". Yönetici sözün başını silmişse de ay açılınca okuma sözü sonuçlandırır. Belge kayıttakiyle aynıysa
+  (ayın rakamı değişmeyecekse) kapalı ayda da okunur: vade, vergi no gibi ayın rakamına girmeyen alanlar yazılır. Kapanıştan
+  sonra düşmüş, karar bekleyen kayıt kilitli değildir; okunan kalemleri ürün bağlantılarını (fiyat önerisi, "mal alışı
+  sayılmıyor" işareti) yine uygulatır. Kapalı aylar ve kayıt yazımın işleminde okunur; kilit sırası kapalı ay, kategori
+  listesi, kaydın satırı.
+  **Tek bekleyen söz**: kayıt notunda bir anda tek bekleyen değişiklik durur. Kayıtta eşitlemenin öbür yolunun bekleyen
+  değişikliği varsa (tevkifatlı e-faturada boş KDV, e-faturadan açılmış kaydın e-fatura değişikliği) kalem okuması onun
+  sözünü ezmez, ayrıca not düşmez: kayıt zaten bekliyor ve kontrolde, belge söz sonuçlanana ya da ay açılana dek istenmez.
+  Tersi de geçerli: kalem okumasının bekleyen sözünü e-fatura eşitlemesi "bekleyen değişiklik kalmadı" diye sonuçlandırmaz
+  (e-fatura listesi kalemleri göremez), onu okuma sonuçlandırır. Böylece art arda eşitleme aynı kayıtta notu değiştirmez,
+  kaydı yeniden kontrole düşürmez, işlem geçmişine yeniden yazmaz (`tests/parasut-esitleme-db.test.ts`).
+
+### Alınan miktar ve kapalı ay
+
+- **Alınan miktar** (Tutarlılık'ın "alınan"ı, `src/server/parasut/sync.ts` › `recomputePurchaseQuantities`): fatura kalemi
+  faturanın hesap gününün ayında sayılır. Kapanıştan sonra kapalı aya düşmüş, karar bekleyen faturanın kalemi hiçbir aya
+  girmez; "Bu aya al" denenin kalemi karar gününün ayına girer (karar verilince hemen yeniden hesaplanır). Kapalı ayın alınan
+  miktarı **donar**: eşitleme, bağlantı ya da çarpan değişikliği tek başına onu silmez, yeniden yazmaz; bağlantı kalmayınca
+  da kapalı ayın satırları durur (tek istisna aşağıda: hammaddenin fiyat önerisinin kalkması). "Kapalı aya işle" kararı kapalı ayın alınan miktarına yalnız o faturanın kalemlerini ekler
+  (elle yazılmış satıra dokunulmaz, "Alım yok (0)" satırının yerine faturadaki miktar yazılır). Ay yeniden açılınca o
+  ayın alınan miktarı bugünkü bağlantılarla yeniden hesaplanır. Kapalı ay yokken sonuç eskisiyle aynıdır.
+  **Fiyat önerisinin kalkması**: fiyatı onay bekleyen bağlantının bütün kalemleri her ayda alınanın dışında kalır
+  ([PARASUT.md](PARASUT.md) 5b, "Fiyat onayı bekliyor"). Ay öneri beklerken kapandıysa (ya da kurala geçiş o sırada
+  yapıldıysa) kapalı ayın donmuş satırında o kalemler yoktur. Bu yüzden öneri kalkınca (onay, red, geçersiz kalma,
+  faturasının Faturalar'dan silinmesi ya da Paraşüt'te kalkıp eşitlemeyle silinmesi) o hammaddenin kapalı ay satırları da
+  bir kez yeniden yazılır; ayın öbür hammaddeleri değişmez. Bu yazım o hammadde için ayı yeniden açmaya eştir: bugünkü
+  bağlantılarıyla hesaplanır, kapanıştan beri silinen, çarpanı değişen ya da eklenen bağlantıları da kapalı aya yansır;
+  öneri ayın kapanışından sonra açılmış olsa da. Yazılan, kapalı ayın donmuş rakamıyla ancak bağlantılar kapanıştan beri
+  değişmediyse ve öneri kapanıştan sonra açıldıysa aynıdır. Hammaddenin yine bekleyen bir önerisi varsa (kararın geri
+  alınması, daha yeni faturanın önerisi) ya da önerinin ürünü artık o hammaddeye bağlı değilse (bağlantı silinmiş,
+  başka hammaddeye taşınmış) kapalı ay değişmez. Önerisi bekleyen hammaddeler her hesabın sonunda `integration_state`'te
+  `parasut.purchaseHeld` ile tutulur; öneri nasıl kalkarsa kalksın sonraki hesap bunu görür, karardan sonraki hesap düşse
+  de sonraki eşitleme yazar (`tests/parasut-kapali-ay-kalem-db.test.ts`).
+  **Kurala geçiş (bir kez)**: bu kuraldan önce kapalı ayın satırı da her eşitlemede belgenin tarihiyle yeniden yazılıyordu;
+  kapanıştan sonra düşmüş, karar bekleyen ya da "Bu aya al" denmiş faturanın kalemleri kapalı ayın satırında duruyor
+  olabilir. Yayından sonraki ilk hesapta (eşitleme, bağlama, fiyat kararı ya da kapalı döneme düşen faturanın kararı) kapalı
+  aylar dahil bütün aylar bir kez hesap günüyle yeniden hesaplanır, kapalı aylar ondan sonra donar; yoksa "Kapalı aya işle"
+  aynı kalemi ikinci kez ekler, "Bu aya al" faturayı iki ayda sayardı. Yapıldığı `integration_state`'te
+  `parasut.purchaseQuantityRule` ile işaretlenir ("Oturumu sıfırla" silmez). Elle yazılmış satırlara bu geçişte de
+  dokunulmaz. İşaret tek yönlüdür: bu sürümden geri dönülür ve eski sürüm bir kez yeniden hesap koşarsa kapalı ayları
+  yine belgenin tarihiyle yazar, yeni sürüm işareti görüp geçişi yinelemez. Bu yüzden geri dönülmüşse yeniden ileri
+  alınmadan önce işaret silinir (`delete from integration_state where key = 'parasut.purchaseQuantityRule'`); sonraki
+  ilk hesap geçişi yineler. Yayın Paraşüt eşitlemesi sürmüyorken yapılır ([DEPLOY.md](DEPLOY.md), geri dönüş).
+  Bilinen: Tutarlılık'ın şube kipindeki alınan miktar (yalnız o şubenin faturaları) kayıtlı değil, her açılışta belgenin
+  tarihiyle hesaplanır; dondurma ona uygulanmadı.
+
+Paraşüt gider faturasından gelen değişiklik (ilk bağlanış ve yeniden içeri alınan e-faturanın yeni gider faturasına
+bağlanması dahil), elle kaydın e-faturaya ilk bağlanışı, e-faturadan açılmış kaydın e-fatura değişikliği (kalemlerinin
+yeniden okunması dahil), tevkifatlı e-faturada boş KDV'nin doldurulması, e-fatura belgesinden kalem okuması ve alınan
+miktar yukarıdaki kuralla kilitlidir; eşitlemenin kapalı ayın rakamına kilitsiz yazdığı bilinen bir yol kalmadı.
 
 ### 2a. Kapalı aya yazım (L7, 4 Aralık 2026)
 

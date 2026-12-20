@@ -265,7 +265,7 @@ export const magazaStokBelgeleri = pgTable(
     kaynakTur: text("kaynak_tur"),
     kaynakNo: text("kaynak_no"),
     tedarikciAdi: text("tedarikci_adi"),
-    /** Stok çıkışının nedeni: `hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `diger` */
+    /** Stok çıkışının nedeni: `hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `numune` (S-14, sözleşme seviyesi 2), `diger` */
     neden: text("neden"),
     not: text("not"),
     /** Onayda sayılmayanlar kararı (zorunlu, varsayılan yok): `degistirme` ya da `sifirla` */
@@ -325,7 +325,7 @@ export const magazaStokBelgeleri = pgTable(
     check("magaza_stok_belgeleri_kategoriler_ck", sql`${t.kapsamKategoriler} is null or jsonb_typeof(${t.kapsamKategoriler}) = 'array'`),
     check("magaza_stok_belgeleri_kapsam_urunler_ck", sql`${t.kapsamUrunler} is null or jsonb_typeof(${t.kapsamUrunler}) = 'array'`),
     check("magaza_stok_belgeleri_kaynak_ck", sql`${t.kaynakTur} is null or (${t.tur} = 'mal_kabul' and ${t.kaynakTur} in ('ithalat', 'tedarikci', 'duzeltme'))`),
-    check("magaza_stok_belgeleri_neden_ck", sql`${t.neden} is null or (${t.tur} = 'cikis' and ${t.neden} in ('hasar', 'kayip', 'tedarikciye_iade', 'ic_kullanim', 'diger'))`),
+    check("magaza_stok_belgeleri_neden_ck", sql`${t.neden} is null or (${t.tur} = 'cikis' and ${t.neden} in ('hasar', 'kayip', 'tedarikciye_iade', 'ic_kullanim', 'numune', 'diger'))`),
     check("magaza_stok_belgeleri_sayilmayanlar_ck", sql`${t.sayilmayanlar} is null or (${t.tur} = 'sayim' and ${t.sayilmayanlar} in ('degistirme', 'sifirla'))`),
     check("magaza_stok_belgeleri_kasa_kimligi_ck", sql`${t.kasaKimligi} is null or ${t.kasaKimligi} ~ '^[A-Za-z0-9_-]{8,64}$'`),
     check(

@@ -6,6 +6,7 @@ import { DURUM_ANAHTARI, ZIL_ONEKI } from "./eski-adlar";
 import { KASA_GIDEN_KUTUSU, KASA_SUBE_KIMLIGI } from "./kasa-yollari";
 
 import { dateTimeTR } from "@/lib/format";
+import { paraBirimiAdi } from "@/lib/yabanci-rapor";
 import { addDays, dayLocativeTR, dayMonthTR } from "@/lib/reminders";
 
 import { dayMonthYearTR, daysUntilText, isAsilposDay } from "./switch";
@@ -69,7 +70,18 @@ export interface AsilposRejection {
   expected?: string | null;
   /** 409 currency_mismatch (KP-8): kasanın gönderdiği para birimi */
   currency?: string | null;
+  /**
+   * 400 invalid'in panelde bilinen nedeni (P12 artığı): "kesir", kesirsiz para biriminde küsuratlı tutar (`expected`
+   * şubenin para birimi). Kasaya giden yanıtta yok (sözleşme aynı); yalnız durum kaydında, kartın ve zilin metni için
+   */
+  reason?: string | null;
 }
+
+/**
+ * 400 invalid'in "kesirsiz para biriminde küsuratlı tutar" nedeni (src/server/asilpos/ingest.ts currencyRejection): durum
+ * kaydının `reason`'ı. Kasaya giden gövdede yok
+ */
+export const KESIR_NEDENI = "kesir";
 
 /** AsilPOS'ta reddedilen ya da silinen günü yeniden gönderen yol (AsilPOS kendisi yeniden denemez) */
 export const ASILPOS_RESEND_PATH = "AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder";
@@ -115,6 +127,7 @@ const rejectionSchema = z.object({
   sube: z.string().nullable().optional().catch(null),
   expected: z.string().nullable().optional().catch(null),
   currency: z.string().nullable().optional().catch(null),
+  reason: z.string().nullable().optional().catch(null),
 });
 const unverifiedSchema = z.object({ count: z.number(), lastAt: z.string(), lastStatus: z.number() });
 
@@ -183,6 +196,9 @@ export function rejectionText(e: AsilposRejection, today: string): string {
     case "z_conflict":
       return `${day ?? "O gün"} için panelde Z ${e.zNo ?? "?"} kayıtlı; AsilPOS ${e.sentZNo !== null ? `Z ${e.sentZNo}` : "başka bir Z"} gönderdi, hiçbir şey yazılmadı. AsilPOS'taki doğruysa bu günün kaydını silin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS'taki fazlaysa orada düzeltin.`;
     case "invalid":
+      if (e.reason === KESIR_NEDENI) {
+        return `Gün sonunda küsuratlı tutar var${day ? ` (${day})` : ""}: ilk alan ${e.field ?? "bilinmiyor"}. Şubenin para birimi (${paraBirimiAdi(e.expected)}) kesirsiz, tutarlar tam sayı olmalı; hiçbir şey yazılmadı. AsilPOS'ta o günün tutarlarını düzeltin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
+      }
       return `Gün sonu sözleşmeye uymadı${day ? ` (${day})` : ""}: ilk sorunlu alan ${e.field ?? "bilinmiyor"}. Hiçbir şey yazılmadı; AsilPOS'un sürümü panelle uyumlu mu? Düzeltilince ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
     case "wrong_branch":
       return `AsilPOS'un kasası${e.sube ? ` "${e.sube}"` : " başka bir"} şubeye ayarlı${day ? ` (${day})` : ""}; panel AsilPOS'un gün sonunu ${e.expected ? `"${e.expected}"` : "AsilPOS'un"} şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
@@ -219,7 +235,7 @@ function rejectionReason(e: AsilposRejection): string {
     case "z_conflict":
       return "Z numarası çakıştı";
     case "invalid":
-      return "gönderim sözleşmeye uymadı";
+      return e.reason === KESIR_NEDENI ? "küsuratlı tutar" : "gönderim sözleşmeye uymadı";
     case "wrong_branch":
       return "kasa başka şubeye ayarlı";
     default:
@@ -237,6 +253,7 @@ function rejectionBellBody(e: AsilposRejection & { date: string }, today: string
     case "z_conflict":
       return `${day}: panelde Z ${e.zNo ?? "?"} kayıtlı, AsilPOS ${e.sentZNo !== null ? `Z ${e.sentZNo}` : "başka bir Z"} gönderdi. AsilPOS'taki doğruysa Ayarlar › AsilPOS'ta bu günün kaydını silin, sonra AsilPOS'tan o günü Gönder'e basın.`;
     case "invalid":
+      if (e.reason === KESIR_NEDENI) return `${day}: ${e.field ?? "bir alan"} küsuratlı; ${paraBirimiAdi(e.expected)} kesirsiz. AsilPOS'ta tutarı düzeltin, sonra o günü Gönder'e basın.`;
       return `${day}: ilk sorunlu alan ${e.field ?? "bilinmiyor"}. AsilPOS'un sürümünü panelle uyumlu yapın, sonra AsilPOS'tan o günü Gönder'e basın.`;
     case "wrong_branch":
       return `${day}: AsilPOS ${e.sube ? `"${e.sube}"` : "başka bir şube"} için gönderdi, panel ${e.expected ? `"${e.expected}"` : "AsilPOS'un şubesini"} bekliyor. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra o günü Gönder'e basın.`;

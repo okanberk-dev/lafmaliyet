@@ -106,7 +106,7 @@ export function NotificationsSection({
   const [daysBefore, setDaysBefore] = useState(String(settings.invoiceDaysBefore));
   const [term, setTerm] = useState(String(settings.invoiceTermDays));
   const [removing, setRemoving] = useState<Recipient | null>(null);
-  const [preview, setPreview] = useState<{ subject: string; html: string; group?: string | null; count: number; alreadySent: number; invoices: number; prices: number; syncError: boolean; system?: number; holds?: number; boxes?: string[]; sample: boolean } | null>(null);
+  const [preview, setPreview] = useState<{ subject: string; html: string; group?: string | null; count: number; alreadySent: number; invoices: number; prices: number; syncError: boolean; system?: number; holds?: number; boxes?: string[]; sample: boolean; epostasiz?: string } | null>(null);
   const addrRef = useRef<HTMLInputElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const settingsForm = useId();
@@ -174,9 +174,9 @@ export function NotificationsSection({
 
   return (
     // Yüzen "Ekle" bu bölümün üstüne gelince çekilir ("Adres ekle" ile yanyana iki "Ekle" olmasın)
-    <section {...FAB_AVOID} id={SECTION_ID} className={cn("@container scroll-mt-20 rounded-3xl bg-panel", className)} aria-label="E-posta bildirimleri">
+    <section {...FAB_AVOID} id={SECTION_ID} className={cn("@container scroll-mt-20 rounded-card bg-panel", className)} aria-label="E-posta bildirimleri">
       <details ref={detailsRef} className="group/n">
-        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-3xl px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-card px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:px-5 [&::-webkit-details-marker]:hidden">
           <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken text-ink" aria-hidden="true">
             <Mail size={18} strokeWidth={1.75} />
             <span className={cn("absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-panel", ready ? "bg-good" : enabled ? "bg-brass-500" : "bg-ink-quiet")} />
@@ -516,6 +516,8 @@ export function NotificationsSection({
           <p className="px-5 pb-2 text-[13px] text-ink-mute sm:px-6">
             Konu: <span className="font-medium break-words text-ink">{preview.subject}</span>
           </p>
+          {/* Şubesi başka para birimli kasa olan eski ödeme kalemi hiçbir e-postaya girmez (PN09-eksik): satır olarak gösterilmez, söylenir */}
+          {preview.epostasiz ? <p className="px-5 pb-2 text-[13px] text-pretty text-warn-ink sm:px-6">{preview.epostasiz}.</p> : null}
           <iframe title="Hatırlatma e-postası önizlemesi" srcDoc={preview.html} sandbox="" className="block h-[min(70dvh,640px)] w-full border-0 bg-panel" />
         </Sheet>
       ) : null}

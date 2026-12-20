@@ -1,0 +1,133 @@
+{
+  "feature": "kasa-okc",
+  "synthetic": true,
+  "note": "Sentetik (canlı istek yapılmadı; anahtar yok): scripts/foto-eval/make-images.py yazarkasa-z-ozet.jpg'nin rakamları (banka POS Z'si, günün KDV'si ÖZET'te TOPLAM KDV). Gerçek yanıt canlı değerlendirmede",
+  "imagePath": "img/yazarkasa-z-ozet.jpg",
+  "ms": 12000,
+  "model": "claude-opus-5-5",
+  "stop_reason": "end_turn",
+  "stop_details": null,
+  "usage": {
+    "input_tokens": 9000,
+    "output_tokens": 900,
+    "iterations": [
+      {
+        "type": "message",
+        "model": null,
+        "input_tokens": 9000,
+        "output_tokens": 900
+      }
+    ]
+  },
+  "json": {
+    "documentType": "z_report",
+    "fiscalMarks": {
+      "mfLogo": true,
+      "ekuNo": true,
+      "cumulativeLines": true,
+      "vatBlock": true
+    },
+    "readable": true,
+    "title": "Z RAPORU",
+    "date": "2026-11-27",
+    "time": "23:20",
+    "dateConfidence": "high",
+    "zNo": {
+      "text": "0010",
+      "value": 10,
+      "confidence": "high"
+    },
+    "receiptCount": {
+      "text": "24",
+      "value": 24,
+      "confidence": "high"
+    },
+    "dailyTotal": {
+      "text": "*1.670,00",
+      "value": 1670,
+      "confidence": "high"
+    },
+    "dailyTotalLabel": "TOPLAM",
+    "kdvGroups": [
+      {
+        "rate": 10,
+        "total": {
+          "text": "*1.430,00",
+          "value": 1430,
+          "confidence": "high"
+        },
+        "vat": {
+          "text": "*130,00",
+          "value": 130,
+          "confidence": "high"
+        },
+        "base": null
+      },
+      {
+        "rate": 20,
+        "total": {
+          "text": "*240,00",
+          "value": 240,
+          "confidence": "high"
+        },
+        "vat": {
+          "text": "*40,00",
+          "value": 40,
+          "confidence": "high"
+        },
+        "base": null
+      }
+    ],
+    "totalVat": {
+      "text": "*170,00",
+      "value": 170,
+      "confidence": "high"
+    },
+    "payments": [
+      {
+        "label": "NAKİT",
+        "count": null,
+        "amount": {
+          "text": "*520,00",
+          "value": 520,
+          "confidence": "high"
+        },
+        "kind": "cash"
+      },
+      {
+        "label": "KREDİ KARTI",
+        "count": null,
+        "amount": {
+          "text": "*1.150,00",
+          "value": 1150,
+          "confidence": "high"
+        },
+        "kind": "card"
+      }
+    ],
+    "outside": [],
+    "voids": {
+      "text": null,
+      "value": null,
+      "confidence": "low"
+    },
+    "discounts": {
+      "text": null,
+      "value": null,
+      "confidence": "low"
+    },
+    "cumulativeTotal": {
+      "text": "*1.264.210,00",
+      "value": 1264210,
+      "confidence": "high"
+    },
+    "cumulativeVat": {
+      "text": "*119.393,94",
+      "value": 119393.94,
+      "confidence": "high"
+    },
+    "batches": [],
+    "issues": []
+  },
+  "requestId": "sentetik-okc-ozet"
+}

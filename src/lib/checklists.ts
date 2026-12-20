@@ -877,6 +877,14 @@ export interface KontrolDigestFacts {
 }
 
 /**
+ * Verilen şubelerin listeleri çıkarılmış kontrol verisi (PN09-eksik; digest-template.ts regroupable `drop`): yabancı para
+ * birimli kasanın kendi listesi Türk lirası haberi sayılmaz. Şubesi bilinmeyen liste kalır
+ */
+export function kontrolFactsWithout(f: KontrolDigestFacts, branchIds: ReadonlySet<string>): KontrolDigestFacts {
+  return { ...f, lists: f.lists.filter((l) => !l.branchId || !branchIds.has(l.branchId)) };
+}
+
+/**
  * Birden çok şubeli alıcı grubunun kontrol kutusu (src/server/notify/digest-template.ts mergeGroupExtras): şubelerin
  * listeleri birleşir ve kutu toplamdan kurulur. Konu ("dünkü 2 kontrol listesi eksik"), başlık (eksik mi sorun mu),
  * sorun sınırı ve "ve N kayıt daha" toplamı söyler; kasa raporu notu raporu girilmeyen bir şube varsa bir kez

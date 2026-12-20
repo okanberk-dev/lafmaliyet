@@ -124,7 +124,7 @@ async function belgeleriSun(input: Omit<StokUcGirdisi, "body">, deps: Deps): Pro
   const devam = devamHam === null ? null : imlecCoz(devamHam);
   if (devamHam !== null && devam === null) return sonuc(400, { error: "invalid", field: "devam" }, branchId);
   try {
-    const l = await belgeListesi(branchId, kasa, devam, deps.db ?? getDb());
+    const l = await belgeListesi(branchId, kasa, devam, deps.db ?? getDb(), v);
     return sonuc(200, { v, sube: branchId, simdi: new Date().toISOString(), isaret: l.isaret, belgeler: l.belgeler, acik: l.acik, ...(l.devam ? { devam: l.devam } : {}) }, branchId);
   } catch (e) {
     if (e instanceof KasaBelgeHatasi) return hataYaniti(e, branchId);

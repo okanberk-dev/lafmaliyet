@@ -208,9 +208,11 @@ test("belge açma şeması: sayımın kapsamı, bölümün kategorisi, mal kabul
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "tedarikci" })), "Tedarikçi faturasının numarasını yazın");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "duzeltme" })), "Düzeltmenin nedenini nota yazın");
   assert.deepEqual(belgeAcmaSemasi.parse({ tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: " INV-12 ", tedarikciAdi: "Acme" }), { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-12", tedarikciAdi: "Acme", not: null });
-  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "cikis", neden: "numune" })), "Stok çıkışının nedenini seçin");
+  // Numune ayrı neden (S-14; kasanın seviyesine belgeAc bakar), bilinmeyen neden seçilmemiş sayılır
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "cikis", neden: "numune" }), { tur: "cikis", neden: "numune", not: null });
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "cikis", neden: "hediye" })), "Stok çıkışının nedenini seçin");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "cikis", neden: "diger" })), "Çıkışın nedenini nota yazın");
-  assert.deepEqual([...CIKIS_NEDENLERI], ["hasar", "kayip", "tedarikciye_iade", "ic_kullanim", "diger"]);
+  assert.deepEqual([...CIKIS_NEDENLERI], ["hasar", "kayip", "tedarikciye_iade", "ic_kullanim", "numune", "diger"]);
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "zayi" })), "Belge türünü seçin: sayım, mal kabul ya da stok çıkışı");
   assert.equal(hataOf(nedenSemasi.safeParse("  a ")), "Nedenini yazın (en az 3 karakter)");
   assert.equal(nedenSemasi.parse("  Yanlış şube  "), "Yanlış şube");
@@ -388,6 +390,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // kendi yerel veritabanında aynı kurallarla
     "src/app/panel/magaza/_fis/liste.tsx",
     "src/app/panel/magaza/_fis/belge.tsx",
+    // Açma sayfası yalnız kasanın son bildirdiği seviyeyi okur: "Numune" seviye 2'den (S-14)
+    "src/app/panel/magaza/_fis/yeni.tsx",
     "src/components/magaza/fis-ac-formu.tsx",
     "src/components/magaza/fis-tamamla.tsx",
     "src/components/magaza/fis-eylemleri.tsx",

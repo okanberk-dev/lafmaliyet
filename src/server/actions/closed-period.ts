@@ -10,9 +10,23 @@ import { dateTR } from "@/lib/format";
 import { requireAdmin } from "@/server/auth/dal";
 import { isLockTimeout, loadClosedPeriods, lockClosedPeriodsForChange, PERIOD_BUSY_TEXT, periodCheckOf, saveClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
+import { addAcceptedPurchases, recomputePurchaseQuantities } from "@/server/parasut/sync";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth } from "./util";
+
+/**
+ * Kapalı aylar değişince (ay açıldı, kapalı döneme düşen fatura bu aya alındı) alınan miktar yeniden hesaplanır: fatura
+ * kalemleri hesap gününün ayında sayılır, kapalı ayınki donar (src/server/parasut/sync.ts › recomputePurchaseQuantities).
+ * Hatası kararı bozmaz: sonraki eşitleme yeniden hesaplar
+ */
+async function recountPurchases() {
+  try {
+    await recomputePurchaseQuantities();
+  } catch (err) {
+    console.error("[dönem] alınan miktar yeniden hesaplanamadı", err);
+  }
+}
 
 /** Kilit süresi dolan (decideHeldRecord'un satır kilidi dahil) işlem: anlaşılır ileti */
 const busy = (e: unknown): never => {
@@ -64,6 +78,7 @@ export async function reopenPeriod(month: string, reason: string) {
       await saveClosedPeriods(tx, { months });
     }).catch(busy);
     await logActivity(me, "Dönem yeniden açıldı", `${monthTitle(m)} · gerekçe: ${why}`);
+    await recountPurchases();
     refresh();
     return null;
   });
@@ -108,6 +123,8 @@ export async function decideHeldRecord(input: z.input<typeof decisionInput>) {
       const periodDate = d.decision === "move" ? today : row.date;
       if (d.kind === "invoice") await tx.update(s.invoices).set({ periodDate }).where(and(eq(s.invoices.id, d.id), isNull(s.invoices.periodDate)));
       else await tx.update(s.expenseEntries).set({ periodDate }).where(and(eq(s.expenseEntries.id, d.id), isNull(s.expenseEntries.periodDate)));
+      // Kapalı aya işlenen faturanın kalemleri o ayın donmuş alınan miktarına eklenir (ayın öbür satırları değişmez)
+      if (d.kind === "invoice" && d.decision === "accept") await addAcceptedPurchases(tx, d.id, st.month);
       if (d.decision === "accept") {
         const closed = p.months[st.month];
         if (closed) {
@@ -117,6 +134,8 @@ export async function decideHeldRecord(input: z.input<typeof decisionInput>) {
       }
       return { month: st.month, label: row.label ?? "", amount: row.amount, date: row.date, periodDate };
     }).catch(busy);
+    // Bu aya alınan faturanın kalemleri karar gününün ayında sayılır
+    if (d.kind === "invoice" && d.decision === "move") await recountPurchases();
     const what = `${d.kind === "invoice" ? "Fatura" : "Harcama"} ${dateTR(out.date)} ${out.label}`.trim();
     await logActivity(
       me,

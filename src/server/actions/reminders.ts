@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, tumuDisindakiSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
+import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { dateTR, monthLabel, tl, type ParaBicimi } from "@/lib/format";
 import {
@@ -17,6 +18,7 @@ import {
   fixedReminderAt,
   fixedReminderNextAmount,
   isLastDayOfMonth,
+  muhtasarRoluLog,
   nextOccurrence,
   postponeDate,
   postponedFrom,
@@ -90,6 +92,11 @@ const reminderSchema = z.object({
    * çoksa red; Yeni kaydın şubesi). Boş dize formun "seçilmedi"si: yeni ödemede red, düzenlemede işletme geneli (eski sekme)
    */
   branchId: z.string().trim().max(BRANCH_ID_MAX).nullish(),
+  /**
+   * Muhtasar rolü (göç 0145; src/lib/reminders.ts MuhtasarRolu): pencerede seçilince gönderilir. Verilmezse değişmez (yeni
+   * hatırlatıcıda boş: başlıktan bulunur); null seçimi kaldırır (yine başlıktan)
+   */
+  muhtasarRolu: z.enum(["muhtasar", "kira_stopaji", "degil"]).nullable().optional(),
 });
 
 /** Ödemenin şubesi kütükte bir fiziksel şube mi (düzenlemede şimdiki şubesi pasif olsa da kalabilir) */
@@ -103,7 +110,10 @@ async function reminderBranch(branchId: string | null, keep?: string | null): Pr
 export async function saveReminder(input: z.input<typeof reminderSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
-    const { id, endOfMonth, branchId: rawBranch, ...data } = reminderSchema.parse(input);
+    const { id, endOfMonth, branchId: rawBranch, muhtasarRolu, ...data } = reminderSchema.parse(input);
+    // Muhtasar rolü: verilmezse değişmez
+    const rolu = muhtasarRolu === undefined ? {} : { muhtasarRolu };
+    let roluLog = "";
     // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
     // da kayıt öyle bir şubeye bağlanırken yazılmaz
     await paraAcikOlmali("/panel/hatirlaticilar");
@@ -127,8 +137,9 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
       // geçti (Türk lirası); şubesi değişmeyen kaydın şubesi kapıya girmez, yalnız kilitlenir
       await db.transaction(async (tx) => {
         await paraKaydiKilidi(tx, rawBranch ? ANA_PARA_BIRIMI : null, "branchId" in branch ? branch.branchId : prev.branchId);
-        await tx.update(s.reminders).set({ ...data, ...branch, anchorDate }).where(eq(s.reminders.id, id));
+        await tx.update(s.reminders).set({ ...data, ...branch, ...rolu, anchorDate }).where(eq(s.reminders.id, id));
       });
+      roluLog = muhtasarRoluLog(prev.muhtasarRolu, muhtasarRolu);
     } else {
       // Yeni ödeme: şube seçilmediyse (undefined, null) varsayılan ya da red; "" açık "seçilmedi"; "isletme" açık seçim
       if (rawBranch === "") throw new UserError(BRANCH_REQUIRED);
@@ -137,10 +148,11 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
       // şubesi kapıdan geçti: Türk lirası)
       await db.transaction(async (tx) => {
         await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branch);
-        await tx.insert(s.reminders).values({ ...data, branchId: branch, anchorDate: fresh });
+        await tx.insert(s.reminders).values({ ...data, ...rolu, branchId: branch, anchorDate: fresh });
       });
+      roluLog = muhtasarRoluLog(null, muhtasarRolu);
     }
-    await logActivity(me, id ? "Hatırlatıcı düzenlendi" : "Hatırlatıcı eklendi", `${data.title} · ${dateTR(data.dueDate)}`);
+    await logActivity(me, id ? "Hatırlatıcı düzenlendi" : "Hatırlatıcı eklendi", `${data.title} · ${dateTR(data.dueDate)}${roluLog}`);
     refresh();
     return null;
   });
@@ -494,6 +506,8 @@ export async function postponeReminder(id: number, by: "week" | "month") {
             // Kopya serinin şubesinde kalır: Marina'nın kirası ertelenince Tuzla'nın Ödemeler'ine "işletme geneli"
             // olarak düşmesin (docs/SUBE.md › Ödemeler; denetim 21 Kasım #17)
             branchId: r.branchId,
+            // Kopya serinin muhtasar rolünü taşır: nakit planı ve vergi takvimi ertelenen dönemi de aynı tanır
+            muhtasarRolu: r.muhtasarRolu,
           })
           .returning({ id: s.reminders.id });
         // KDV, KDV-2, muhtasar ve geçici vergi tutarı ertelenen döneme aittir: kopyada kalır, seriden silinir (geri al
@@ -749,9 +763,16 @@ async function digestPreview(group: { id: string; name: string } | null, hasFirm
   const { today, items, reminders, invoiceBranches } = await loadUpcoming();
   // Şubenin grubu: şubenin ve işletme genelinin kalemleri (hatırlatıcının ve faturanın şubesi; digestItemInGroup)
   const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
-  const inGroup = (item: UpcomingItem) =>
-    !group || digestItemInGroup(digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id)), [group.id], hasFirmGroup);
-  const due = dueNotifications(items).filter((d) => inGroup(d.item));
+  const branchOf = (item: UpcomingItem) => digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id));
+  const inGroup = (item: UpcomingItem) => !group || digestItemInGroup(branchOf(item), [group.id], hasFirmGroup);
+  // Şubesi yabancı para birimli kasa olan kalem Türk lirası e-postasına girmez (gönderimle aynı: runReminderDigest trFresh;
+  // PN09). Firmaya giden e-postanın önizlemesi onu satır olarak göstermez, hiçbir e-postaya girmediğini söyler (PN09-eksik).
+  // Yabancı kasa yokken liste bugünkü gibi
+  const foreignTills = yabanciKasalar(branches);
+  const foreignIds = new Set(foreignTills.map((b) => b.id));
+  const allDue = dueNotifications(items);
+  const due = allDue.filter((d) => inGroup(d.item) && !foreignIds.has(branchOf(d.item) ?? ""));
+  const epostasiz = group ? null : await epostasizPreviewNote(allDue, foreignTills, (d) => branchOf(d.item));
   // Yükleyiciler yalnız okur; failedRunKey gönderimden sonra günlüğe yazmak içindir, burada kullanılmaz
   const [sent, { invoices }, prices, system, extras] = await Promise.all([
     due.length
@@ -808,7 +829,32 @@ async function digestPreview(group: { id: string; name: string } | null, hasFirm
     holds: invoices.priceHolds?.fresh ?? 0,
     boxes: extras.parts,
     sample,
+    ...(epostasiz ? { epostasiz } : {}),
   };
+}
+
+/**
+ * Önizlemenin "hiçbir e-postaya girmiyor" notu (PN09-eksik; gönderimle aynı kural: epostasizKalemler): daha önce
+ * gönderilmemiş, şubesi Ödemeler'i kapalı yabancı kasa olan kalemler. Yabancı kasa yokken sorgu yok, null
+ */
+async function epostasizPreviewNote<T extends { key: string }>(due: readonly T[], foreignTills: readonly BranchRow[], branchOf: (d: T) => string | null): Promise<string | null> {
+  const ids = new Set(foreignTills.map((b) => b.id));
+  const adaylar = ids.size ? due.filter((d) => ids.has(branchOf(d) ?? "")) : [];
+  if (!adaylar.length) return null;
+  const sent = new Set(
+    (
+      await getDb()
+        .select({ key: s.notificationLog.key })
+        .from(s.notificationLog)
+        .where(
+          inArray(
+            s.notificationLog.key,
+            adaylar.map((d) => d.key),
+          ),
+        )
+    ).map((r) => r.key),
+  );
+  return epostasizNotu(epostasizKalemler(adaylar.filter((d) => !sent.has(d.key)), foreignTills, branchOf));
 }
 
 /** Yabancı şubenin önizlemesinde haber yokken örnek kutu (ödeme satırı yerine: Ödemeler o şubede kapalı) */
@@ -830,7 +876,10 @@ async function foreignDigestPreview(sube: BranchRow) {
   const { today, items, reminders, invoiceBranches } = await loadUpcoming();
   const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
   const itemBranch = (item: UpcomingItem) => digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id));
-  const c = await foreignDigestContent(today, sube, dueNotifications(items), itemBranch);
+  const due = dueNotifications(items);
+  const c = await foreignDigestContent(today, sube, due, itemBranch);
+  // Ödemeler bu şubede kapalıyken şubenin eski ödeme kalemi hiçbir e-postaya girmez: önizleme söyler (PN09-eksik)
+  const epostasiz = await epostasizPreviewNote(due, [sube], (d) => itemBranch(d.item));
   const sent = c.fresh.length
     ? await getDb()
         .select({ key: s.notificationLog.key })
@@ -839,7 +888,21 @@ async function foreignDigestPreview(sube: BranchRow) {
     : [];
   const sample = !c.news;
   const { subject, html } = renderForeignDigest(sube, today, c.fresh, sample ? { ...c.extras, extras: { kontrol: FOREIGN_PREVIEW_BOX } } : c.extras);
-  return { subject, html, group: sube.name, count: c.fresh.length, alreadySent: sent.length, invoices: 0, prices: 0, syncError: false, system: 0, holds: 0, boxes: c.extras.parts, sample };
+  return {
+    subject,
+    html,
+    group: sube.name,
+    count: c.fresh.length,
+    alreadySent: sent.length,
+    invoices: 0,
+    prices: 0,
+    syncError: false,
+    system: 0,
+    holds: 0,
+    boxes: c.extras.parts,
+    sample,
+    ...(epostasiz ? { epostasiz } : {}),
+  };
 }
 
 /** Bugünün hatırlatma e-postasını şimdi gönder (otomatik gönderimi beklemeden) */

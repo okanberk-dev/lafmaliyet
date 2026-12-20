@@ -7,6 +7,9 @@
 //   alıcı pasif), işlem geçmişinin şubesi boşalır.
 // - Şubenin durum kayıtları (integration_state: Paraşüt oturumu, kasa kaydı, ilk personelin PIN'i …) ve yabancı anahtarsız
 //   satırları da silinir, aynı kimlikle açılan şube devralmaz; öbür şubelerin ve işletmenin durumu aynı kalır.
+// - Şubenin kayıtlarına bağlı, başka bağı kalmayan fotoğraflar bırakılır (7 gün); başka şubenin, işletme genelinin, Cari'nin
+//   kaydına bağlı ya da bekleyen istekte tutulan fotoğraf aynı kalır; AsilPOS gün sonunun rapor bekleyen fotoğrafı da
+//   şubenin kaydıdır. Fotoğrafa her yabancı anahtar FOTOGRAF_BAGLARI'nda (pg_catalog).
 // - Her engel tek başına reddeder ve hiçbir şey silinmez; açık, silinmemiş ve sabit şube, yanlış ad reddedilir.
 //
 // SUBE_KALICI_SILME_TEST_DATABASE_URL verilmezse atlanır. Bir Postgres sunucusunun adresi (veritabanı oluşturabilen
@@ -167,6 +170,9 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     const disari = [...new Set(fks.filter((f) => silinen.has(f.cocuk) && !silinen.has(f.hedef) && f.hedef !== "branches").map((f) => f.hedef))].sort();
     assert.deepEqual(disari, Object.keys(ks.DISARIYA_BAGLAR).sort(), "silinen tablonun bağlı olduğu kalan tablo gerekçesiz (DISARIYA_BAGLAR)");
     assert.ok(K.find((k) => k.tablo === "expense_entries" && k.sutun === "branch_id")?.engel, "borca bağlı harcama engel");
+    // (3c) Fotoğrafa bağ veren her tablo FOTOGRAF_BAGLARI'nda (bırakılacak fotoğrafın "başka bağı" buradan; ai_calls bağ değil)
+    const fotoBaglari = fks.filter((f) => f.hedef === "photos" && f.cocuk !== "ai_calls").map((f) => `${f.cocuk}.${f.sutun}`).sort();
+    assert.deepEqual(fotoBaglari, ks.FOTOGRAF_BAGLARI.map((b) => `${b.tablo}.photo_id`).sort(), "fotoğrafa yeni bağ: FOTOGRAF_BAGLARI'na satır");
     // (4) Her kural veritabanında: yabancı anahtar ya da şube sütunu
     const fkVar = new Set(fks.map((f) => anahtar(f.cocuk, f.sutun, f.hedef)));
     const sutunVar = new Set(sutunlar.map((c) => anahtar(c.tablo, c.sutun, "branches")));
@@ -420,6 +426,89 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     // Kimlik ve ad artık boş: aynı kimlikle yeni şube açılır
     assert.equal((await branches.createBranch({ id: "bodrum", name: "Bodrum", kind: "fiziksel", posSource: "asilpos", openedOn: null })).ok, true);
     assert.equal(await n(sql`select count(*)::int as n from integration_state where value ->> 'sahibi' = 'bodrum'`), 0, "yeni şube eskisinin hiçbir durum kaydını devralmaz");
+  });
+
+  test("kalıcı silme şubenin kayıtlarına bağlı fotoğrafları bırakır; başka şubenin ya da işletme genelinin kaydına ve bekleyen isteğe bağlı olan kalır", async () => {
+    await silinenSube("kemer", "Kemer");
+    const [{ id: kat }] = await rows<{ id: number }>(sql`insert into expense_categories (name) values ('Fotoğraf testi') returning id`);
+    const foto = async (ad: string, linked = true) =>
+      (
+        await rows<{ id: number }>(
+          sql`insert into photos (kind, storage_key, content_type, size_bytes, linked_at, expires_at) values ('fis', ${`fis/test/${ad}.jpg`}, 'image/jpeg', 10, ${linked ? sql`now()` : sql`null`}, null) returning id`,
+        )
+      )[0].id;
+    const f = {
+      rapor: await foto("kemer-rapor"),
+      cikan: await foto("kemer-cikan"),
+      harcama: await foto("kemer-harcama"),
+      ortak: await foto("kemer-cikan-ve-harcama"),
+      kontrol: await foto("kemer-kontrol"),
+      genel: await foto("kemer-ve-isletme-geneli"),
+      marina: await foto("kemer-ve-marina"),
+      cari: await foto("kemer-ve-cari"),
+      tutulan: await foto("marina-istegi", false),
+      tuzla: await foto("tuzla-rapor"),
+      gunSonu: await foto("kemer-gun-sonu-bekleyen"),
+      gunSonuMarina: await foto("kemer-ve-marina-gun-sonu"),
+      marinaGunSonu: await foto("marina-gun-sonu-bekleyen"),
+    };
+    const [{ id: rapor }] = await rows<{ id: number }>(sql`insert into cash_reports (date, branch_id, submitted_by_name) values ('2026-12-03', 'kemer', 'Kasa') returning id`);
+    await ex(sql`insert into cash_report_photos (report_id, photo_id, kind) values (${rapor}, ${f.rapor}, 'kasa-z')`);
+    const [{ id: tuzlaRapor }] = await rows<{ id: number }>(sql`insert into cash_reports (date, branch_id, submitted_by_name) values ('2026-12-03', 'tuzla', 'Kasa') returning id`);
+    await ex(sql`insert into cash_report_photos (report_id, photo_id, kind) values (${tuzlaRapor}, ${f.tuzla}, 'kasa-z')`);
+    // Kasadan çıkan ve harcaması aynı fişi taşır (kasadan harcamaya); ikisi de şubenin
+    const [{ id: cikan }] = await rows<{ id: number }>(sql`insert into cash_outs (date, branch_id, amount, created_by_name, photo_id) values ('2026-12-03', 'kemer', 50, 'Kasa', ${f.cikan}) returning id`);
+    await ex(sql`insert into cash_outs (date, branch_id, amount, created_by_name, photo_id) values ('2026-12-03', 'kemer', 60, 'Kasa', ${f.ortak})`);
+    await ex(sql`insert into expense_entries (date, category_id, amount, branch_id, photo_id) values ('2026-12-03', ${kat}, 60, 'kemer', ${f.ortak})`);
+    await ex(sql`insert into expense_entries (date, category_id, amount, branch_id, photo_id, cash_out_id) values ('2026-12-03', ${kat}, 50, 'kemer', ${f.harcama}, ${cikan})`);
+    const [{ id: sablon }] = await rows<{ id: number }>(sql`insert into checklist_templates (name, branch_id, schedule) values ('Kemer açılış', 'kemer', 'event') returning id`);
+    const [{ id: madde }] = await rows<{ id: number }>(sql`insert into checklist_items (template_id, label) values (${sablon}, 'Kapı') returning id`);
+    const [{ id: kosu }] = await rows<{ id: number }>(sql`insert into checklist_runs (template_id, date, name, items, branch_id) values (${sablon}, '2026-12-03', 'Açılış', '[]'::jsonb, 'kemer') returning id`);
+    await ex(sql`insert into checklist_answers (run_id, item_id, answered_by_name, photo_id) values (${kosu}, ${madde}, 'Kasa', ${f.kontrol})`);
+    // Aynı fişin başka bağı: işletme geneli harcama, Marina'nın kasadan çıkanı, tedarikçi kaydı (Cari)
+    await ex(sql`insert into cash_outs (date, branch_id, amount, created_by_name, photo_id) values ('2026-12-03', 'kemer', 70, 'Kasa', ${f.genel})`);
+    await ex(sql`insert into expense_entries (date, category_id, amount, branch_id, photo_id) values ('2026-12-03', ${kat}, 70, null, ${f.genel})`);
+    await ex(sql`insert into expense_entries (date, category_id, amount, branch_id, photo_id) values ('2026-12-03', ${kat}, 80, 'kemer', ${f.marina})`);
+    await ex(sql`insert into cash_outs (date, branch_id, amount, created_by_name, photo_id) values ('2026-12-03', 'marina', 80, 'Kasa', ${f.marina})`);
+    await ex(sql`insert into cash_outs (date, branch_id, amount, created_by_name, photo_id) values ('2026-12-03', 'kemer', 90, 'Kasa', ${f.cari})`);
+    const [{ id: tedarikci }] = await rows<{ id: number }>(sql`insert into suppliers (name, key) values ('Kemer Fırın', 'kemer firin') returning id`);
+    await ex(sql`insert into supplier_entries (supplier_id, kind, date, amount, cost_mode, category_id, photo_id, created_by_name) values (${tedarikci}, 'borc', '2026-12-03', 90, 'gider', ${kat}, ${f.cari}, 'Asıl')`);
+    // AsilPOS gün sonunun rapor bekleyen fotoğrafları (yabancı anahtar değil, pending_photos): Kemer'inki bırakılır; Marina'nın
+    // gün sonunda da geçen ve Marina'nın kendi fotoğrafı kalır
+    await ex(sql`insert into asilpos_day_ends (date, branch_id, pending_photos) values ('2026-12-04', 'kemer', ${JSON.stringify([f.gunSonu, f.gunSonuMarina])}::jsonb)`);
+    await ex(sql`insert into asilpos_day_ends (date, branch_id, pending_photos) values ('2026-12-04', 'marina', ${JSON.stringify([f.gunSonuMarina, f.marinaGunSonu])}::jsonb)`);
+    // Marina'nın bekleyen isteğinin tuttuğu fotoğraf (bağlanmamış, süresiz)
+    await ex(sql`insert into staff_requests (kind, subject, title, payload, requested_by_name, photo_ids) values ('kasa-gec', 'gun:2026-12-03:marina', 'Marina geç rapor', '{"branchId":"marina"}'::jsonb, 'Kasa', ${`{${f.tutulan}}`}::integer[])`);
+    const fotoIz = async () => rows<{ id: number; linked_at: string | null; expires_at: string | null }>(sql`select id, linked_at::text, expires_at::text from photos order by id`);
+    const once = await fotoIz();
+
+    const birakilacak = [f.rapor, f.cikan, f.harcama, f.ortak, f.kontrol, f.gunSonu].sort((a, b) => a - b);
+    const on = await branches.purgePreview({ id: "kemer" });
+    assert.ok(on.ok && !on.data.engeller.length, JSON.stringify(on));
+    assert.equal(on.data.birakilacakFoto, birakilacak.length, "önizleme bırakılacak fotoğrafı sayar");
+    assert.equal(on.data.bosaltilacak.find((r) => r.tablo === "photos"), undefined, "fotoğraf şube bağı boşalan kayıtlarla sayılmaz (pencere ayrı yazar)");
+    assert.deepEqual(await fotoIz(), once, "önizleme yazmaz");
+
+    const basla = Date.now();
+    const r = await branches.purgeBranch({ id: "kemer", confirmName: "Kemer" });
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.deepEqual(r.data.bosaltilan.find((x) => x.tablo === "photos"), { tablo: "photos", sayi: birakilacak.length });
+    const sonra = await rows<{ id: number; linked_at: Date | null; expires_at: Date | null }>(sql`select id, linked_at, expires_at from photos order by id`);
+    assert.equal(sonra.length, once.length, "fotoğraf satırı silinmez: dosyasıyla sabah işi siler");
+    for (const p of sonra.filter((x) => birakilacak.includes(x.id))) {
+      assert.equal(p.linked_at, null, `${p.id} bağı kalktı`);
+      const gun = (new Date(p.expires_at!).getTime() - basla) / 86_400_000;
+      assert.ok(gun > 6.9 && gun < 7.1, `${p.id} 7 gün sonra silinir (${gun})`);
+    }
+    // Başka bağı olan ve tutulan fotoğraf bayt bayt aynı
+    const kalan = (xs: { id: number }[]) => JSON.stringify(xs.filter((x) => !birakilacak.includes(x.id)));
+    assert.equal(kalan(await fotoIz()), kalan(once));
+    assert.equal(await n(sql`select count(*)::int as n from expense_entries where photo_id = ${f.genel} and branch_id is null`), 1);
+    assert.equal(await n(sql`select count(*)::int as n from cash_outs where photo_id = ${f.marina} and branch_id = 'marina'`), 1);
+    assert.deepEqual((await rows<{ p: number[] }>(sql`select pending_photos as p from asilpos_day_ends where branch_id = 'marina' and date = '2026-12-04'`))[0].p, [f.gunSonuMarina, f.marinaGunSonu]);
+    assert.match((await lastLog()).detail ?? "", /boşaltılan: .*photos 6/);
+    await ex(sql`delete from staff_requests where title = 'Marina geç rapor'`);
+    await ex(sql`delete from asilpos_day_ends where branch_id = 'marina' and date = '2026-12-04'`);
   });
 
   test("kaydı olmayan şube hemen silinirken de durum kayıtları ve bağsız satırlar gider; süren Paraşüt eşitlemesi durdurur", async () => {

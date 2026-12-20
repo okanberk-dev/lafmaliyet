@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -314,6 +314,53 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     assert.ok(l.belgeler.some((x) => x.id === cikis), "kasa listesinde çıkış var");
     await b.kasaUygulandiYaz("nairobi", { belge: cikis, surum: bel.surum, kasa: KASA, egitim: false, an: new Date(), uygulanan: [[urun.bej, -2], [urun.gri, -1]], uygulanmayan: [] }, db);
     assert.equal((await belgeOku(cikis)).durum, "uygulandi");
+  });
+
+  test("numune (S-14): yalnız seviyesi 2 olan kasa için açılır; liste v=1'de vermez (kasa kimliği yazılmaz), v=2'de verir", async () => {
+    const seviyeYaz = (seviye: number | null) =>
+      db.execute(sql`insert into integration_state (key, value) values ('pos_kasa_stok:nairobi', ${JSON.stringify({ seviye, at: simdi() })}::jsonb)
+        on conflict (key) do update set value = excluded.value`);
+    await oturum(kisi.mudur);
+    const sayi = async () => (await db.select({ id: s.magazaStokBelgeleri.id }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.neden, "numune"))).length;
+    // Kasa hiç sormadı, eski kasa (stok yok), seviye 1: açılmaz
+    await db.execute(sql`delete from integration_state where key = 'pos_kasa_stok:nairobi'`);
+    assert.equal(acHatasi(await eylem.stokBelgesiAc("nairobi", { tur: "cikis", neden: "numune" })), "numune_kasa");
+    for (const seviye of [null, 0, 1]) {
+      await seviyeYaz(seviye);
+      assert.equal(acHatasi(await eylem.stokBelgesiAc("nairobi", { tur: "cikis", neden: "numune" })), "numune_kasa", String(seviye));
+    }
+    assert.equal(await sayi(), 0);
+    // Mağaza kullanımı her seviyede açılır
+    assert.equal(acHatasi(await eylem.stokBelgesiAc("nairobi", { tur: "cikis", neden: "ic_kullanim" })), "ok");
+    // Seviye 2: açılır, okutulur, tamamlanır
+    await seviyeYaz(2);
+    const ac = await eylem.stokBelgesiAc("nairobi", { tur: "cikis", neden: "numune", not: "Otel fuarı" });
+    assert.ok(ac.ok, !ac.ok ? ac.error : "");
+    assert.equal((await gonder(kisi.mudur, ac.data.id, TELEFON_B, [olay("8680000000037")])).durum, 200);
+    const tamam = await eylem.stokBelgesiniTamamla(ac.data.id, ac.data.surum);
+    assert.ok(tamam.ok, !tamam.ok ? tamam.error : "");
+    const gecmis = await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Stok çıkışı açıldı"));
+    assert.ok(gecmis.some((g) => g.detail?.includes(`#${ac.data.id}: neden numune`)), "işlem geçmişinde neden");
+    // Konuşulan seviye 1 (kasa sonradan eski sürüme düştü ya da başka kasa): liste vermez, belgeyi kasaya bağlamaz
+    const eskiKasa = "KASA-0002-eskisurum";
+    const l1 = await kasa.belgeListesi("nairobi", eskiKasa, null, db, 1);
+    assert.equal(l1.belgeler.some((x) => x.id === ac.data.id), false, "v=1 listesinde numune yok");
+    assert.equal((await belgeOku(ac.data.id)).kasaKimligi, null);
+    assert.equal((await belgeOku(ac.data.id)).cekildiAt, null);
+    // Varsayılan seviye 1'dir
+    assert.equal((await kasa.belgeListesi("nairobi", eskiKasa, null, db)).belgeler.some((x) => x.id === ac.data.id), false);
+    // Seviye 2: verilir, neden numune
+    const l2 = await kasa.belgeListesi("nairobi", eskiKasa, null, db, 2);
+    const c = l2.belgeler.find((x) => x.id === ac.data.id);
+    assert.ok(c, "v=2 listesinde numune var");
+    assert.deepEqual([c.tur, c.neden, c.satirlar], ["cikis", "numune", [[urun.perde, "8680000000037", null, 1]]]);
+    assert.equal((await belgeOku(ac.data.id)).kasaKimligi, eskiKasa);
+    // Kasa uygular
+    const bel = await belgeOku(ac.data.id);
+    await b.kasaUygulandiYaz("nairobi", { belge: ac.data.id, surum: bel.surum, kasa: eskiKasa, egitim: false, an: new Date(), uygulanan: [[urun.perde, -1]], uygulanmayan: [] }, db);
+    assert.equal((await belgeOku(ac.data.id)).durum, "uygulandi");
+    // Veritabanı denetimi: bilinmeyen neden yazılamaz
+    await assert.rejects(db.execute(sql`update magaza_stok_belgeleri set neden = 'hediye' where id = ${ac.data.id}`), (e: Error & { cause?: Error }) => /magaza_stok_belgeleri_neden_ck/.test(String(e.cause?.message)));
   });
 
   test("iki eşzamanlı Tamamla tek sonuç; geri çekme kasa uygulamadan önce, sonra kasanın geç uygulaması geçerli", async () => {

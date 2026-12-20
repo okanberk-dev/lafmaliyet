@@ -392,7 +392,8 @@ test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol say
   // Müdür zayiyi yönetici düzeyinde yönetir (opsLevel) ama başlığın rolü gerçek rol: Tutarlılık sekmesi ona yok (bulgu 4)
   assert.match(page("zayi"), /<WasteHeader role=\{user\.role\}( asilpos=\{[^}]+\})?( branch=\{[^}]+\})?( tip=\{[^}]+\})?( para=\{[^}]+\})? \/>/);
   assert.match(page("zayi"), /const level = opsLevel\(user\.role\);/);
-  assert.match(page("zayi"), /<WasteHeader role="staff" \/>/);
+  // Yüklenirken rol ve şubenin tipi bilinmez: sekme yerine iskelet (P3 artığı; tests/gerekceli-artiklar.test.ts)
+  assert.match(page("zayi"), /<WasteHeader role="staff" yukleniyor \/>/);
   // Tutarlılık yalnız yönetici
   assert.match(page("tutarlilik"), /requireAdmin\(\)/);
   assert.match(page("tutarlilik"), /<SectionTabs section="stok" current="\/panel\/tutarlilik" role="admin" \/>/);

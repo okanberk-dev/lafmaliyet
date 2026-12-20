@@ -34,6 +34,7 @@ import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import { dayHash } from "../src/lib/asilpos/gun-sonu";
+import { KESIR_NEDENI, parseAsilposState, rejectionBells, rejectionText } from "../src/lib/asilpos/status";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.PARA_BIRIMI_GUN_TEST_DATABASE_URL;
@@ -199,7 +200,8 @@ describe("gün yükünde para birimi, veritabanında", { skip: !SERVER_URL && "P
     assert.deepEqual(await receive("nairobi", kb({ currency: "USD" })), notReady("USD"), "tanınmayan kod her şubede 503");
     assert.deepEqual(await receive("marina", body({ currency: "USD" })), notReady("USD"));
     // Kesirsiz birimde küsurat: altın gövdenin 175,5'lik satır cirosu sessizce yuvarlanmaz
-    assert.deepEqual(await receive("nairobi", kb({ currency: "KES" })), { status: 400, body: { error: "invalid", field: "lines.6.revenue" } });
+    // Nedeni (kesir) ve şubenin para birimi yalnız durum kaydına gider (`kayit`; kasaya giden gövde aynı, son testte uçtan)
+    assert.deepEqual(await receive("nairobi", kb({ currency: "KES" })), { status: 400, body: { error: "invalid", field: "lines.6.revenue" }, kayit: { reason: KESIR_NEDENI, expected: "KES" } });
     assert.deepEqual(await counts(), once, "alım çekirdeği hiçbir tabloya yazmadı");
     // Uç: 503'te Retry-After başlığı ve no-store; durum satırı dahil hiçbir şey yazılmaz
     const durum = await stateRows();
@@ -266,5 +268,21 @@ describe("gün yükünde para birimi, veritabanında", { skip: !SERVER_URL && "P
     // Altın gövdeye dönüş: Türkiye'nin özeti
     assert.equal((await receive("marina", GOLDEN)).status, 200);
     assert.equal(dayHash(await reportOf("marina")), STORED_HASH);
+  });
+
+  // Son test: Nairobi'nin durum satırına ret yazar (öncekiler `rejections[DATE]`'i satırlar arasında arar)
+  test("küsurat reti (P12 artığı): uçtan kasaya giden gövde aynı; durum kaydı nedeni ve şubenin para birimini taşır, kart ve zil küsuratı söyler", async () => {
+    const r = await post("nairobi", kb({ currency: "KES" }));
+    assert.deepEqual([r.status, r.text], [400, JSON.stringify({ error: "invalid", field: "lines.6.revenue" })], "kasa sözleşmesi aynı: ek alan yok");
+    const row = (await stateRows()).find((x) => (x.value as { rejections?: Record<string, { expected?: string }> }).rejections?.[DATE]?.expected === "KES");
+    assert.ok(row, "Nairobi'nin durum satırında günün reti var");
+    const e = parseAsilposState(row.value).rejections[DATE];
+    assert.deepEqual([e.status, e.error, e.field, e.reason, e.expected], [400, "invalid", "lines.6.revenue", KESIR_NEDENI, "KES"]);
+    const metin = rejectionText(e, "2026-12-09");
+    assert.match(metin, /^Gün sonunda küsuratlı tutar var \(26\sEkim\): ilk alan lines\.6\.revenue\. Şubenin para birimi \(Kenya şilini\) kesirsiz, tutarlar tam sayı olmalı; hiçbir şey yazılmadı\./);
+    assert.doesNotMatch(metin, /sözleşmeye uymadı|sürümü panelle uyumlu/, "sürüm uyuşmazlığı sanılmaz");
+    const [zil] = rejectionBells({ rejections: { [DATE]: e }, switchDay: "2026-10-01", received: {}, branchName: "Nairobi", today: "2026-12-09", now: new Date(e.at) });
+    assert.equal(zil?.title, "Nairobi gün sonu alınamadı: küsuratlı tutar");
+    assert.match(zil?.body ?? "", /lines\.6\.revenue küsuratlı; Kenya şilini kesirsiz/);
   });
 });

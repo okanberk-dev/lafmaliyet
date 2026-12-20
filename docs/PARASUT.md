@@ -543,7 +543,9 @@ Kalemler iki yerden gelir ve aynı tabloda (`parasut_bill_lines`) durur:
   beklemeden okumak için Paraşüt sayfasında **Kalemleri şimdi oku**. Okunan fatura `invoices.ubl_read_at` ile
   işaretlenir; e-fatura değişirse yeniden okunur. Belgesi geçici bir hatayla (Paraşüt 5xx, zaman aşımı) alınamayan
   fatura o turda atlanır ve sonraki okumalarda sıranın sonuna alınır (tek bir bozuk belge ötekileri bekletmez); 5
-  denemede alınamazsa okunamadı sayılır (`parasut.ublRetries`). Ödeme tarihi için bkz. 6.
+  denemede alınamazsa okunamadı sayılır (`parasut.ublRetries`). Ödeme tarihi için bkz. 6. Kaydın sayıldığı ay kapalıysa
+  ve belge kalemleri, tevkifatlı tutarı ya da kategoriyi değiştirecekse okuma yazılmaz, kontrole düşer, ay açılınca yazılır;
+  alınan miktar faturanın hesap gününün ayında sayılır, kapalı ayınki donar ([DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2).
 - **Tevkifatlı e-fatura:** Paraşüt'ün listesi tedarikçiye ödenecek tutarı (`net_total`, tevkifat düşülmüş) ve tam
   KDV'yi verir; "ödenecek − KDV" maliyeti eksik çıkarır (ör. 34.200 − 6.000 = 28.200, doğrusu 30.000). Belge
   okununca tevkifat geri eklenir (ödenecek + tevkifat − KDV), notta eski tutar görünür. ÖİV/ÖTV (telekom, içecek)
@@ -752,9 +754,11 @@ faturası dışarıda kalır. Tutarlılık bekleyen öneri için malzemeyi "Fiya
 götürür), sapmasını onaydan sonra hesaplar; yalnız reddedilen fatura dışarıda kaldıysa "Reddedilen fatura alınana
 girmedi · miktarı Alınan'a yazın" der (onaya götürmez: bekleyen kart yok). Ayın alımı elle yazılınca (notu eşitlemenin
 ya da "Alım yok (0)"un değil) iki işaret de kalkar, sapma o miktarla hesaplanır. Onay, red, geri alma ve kararın
-geçersiz kalması (bağlantı değişti, daha yeni fatura) alınan miktarı bütün aylar için hemen yeniden hesaplar
-(`recomputePurchaseQuantities`); eşitleme de her çalışmada bütün ayları yeniden yazar: öneri pencere dışındaki eski
-ayların faturalarını da dışladığı için yalnız pencereyi yazmak o ayları alımsız bırakırdı.
+geçersiz kalması (bağlantı değişti, daha yeni fatura) alınan miktarı bütün açık aylar için hemen yeniden hesaplar
+(`recomputePurchaseQuantities`); eşitleme de her çalışmada bütün açık ayları yeniden yazar: öneri pencere dışındaki eski
+ayların faturalarını da dışladığı için yalnız pencereyi yazmak o ayları alımsız bırakırdı. Kapalı ayın alınanı donar;
+karar o hammaddenin kapalı ay satırlarını da yeniden yazar, hammaddenin yine bekleyen önerisi yoksa
+([DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2).
 
 **Veri:** `ingredient_price_holds`: hammadde başına en çok bir bekleyen öneri (kısmi tekil dizin), fatura anındaki
 kalemin kopyası (kalemler her eşitlemede yeniden yazılır), karar, red notu ve geri alma için değiştirilen fiyat.

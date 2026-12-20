@@ -26,6 +26,7 @@ import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
 import { sabit } from "./helpers/iade-sabit";
+import { sabitSiraliVeritabani } from "./helpers/sabit-sira-db";
 import { seedBranches } from "./helpers/subeler";
 
 const SERVER_URL = process.env.IADE_TEST_DATABASE_URL;
@@ -56,9 +57,8 @@ describe("kafe sabit: iadeler bloğu olmayan gün veritabanında bugünkü gibi"
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
     await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
     // Metin sıralaması sunucunun varsayılanından bağımsız: sabit dosyalar bayt sırasıyla (C.UTF-8) yazıldı; en_US ya da ICU
-    // sunucuda "ÇAY" C'nin yanına düşer. Sağlayıcı açıkça libc: ICU varsayılanlı sunucuda yalnız LOCALE verilirse veritabanı
-    // ICU kalır ve "C.UTF-8"i tanımayıp dil duyarlı sıralar
-    await admin.unsafe(`CREATE DATABASE ${DB_NAME} TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LOCALE 'C.UTF-8'`);
+    // sunucuda "ÇAY" C'nin yanına düşer. Sağlayıcı libc, Postgres 14'te seçeneksiz (tests/helpers/sabit-sira-db.ts)
+    await sabitSiraliVeritabani(admin, DB_NAME);
     const url = new URL(SERVER_URL!);
     url.pathname = `/${DB_NAME}`;
     Object.assign(process.env, {

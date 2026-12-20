@@ -151,8 +151,10 @@ değer = fark × ürünün bugünkü alış maliyeti (sayım ekranının farkın
   bağlantıları (mağazada Sayım'a gider). "Fazla çıkan" çoğu kez okutulmamış mal kabuldür (kafede işaretlenmemiş fatura).
 - Stoğu kapalı mağazada "Bu mağazada stok kapalı". Ekranın para sınıfı kafede `para`, mağazada `hazir`
   (`src/lib/ekran-para.ts` `perakende`); rapor tipe bağlı değil (yabancı para birimli kafede kapalı kalır: Türk lirası reçete).
-- Sesli asistanın `kacak_kayip` aracı mağazada kafenin raporunu okumaz, raporun panelde olduğunu söyler
-  ([ASISTAN-SES.md](ASISTAN-SES.md)); rakamı bu kanalda vermez.
+- Sesli asistanın `kacak_kayip` aracı mağazada kafenin raporunu okumaz, bu raporu okur ([ASISTAN-SES.md](ASISTAN-SES.md)):
+  en çok eksik çıkan 5 ve fazla çıkan 3 ürün adetle (miktara göre; alış maliyeti olmayan ürün de), Sıfırla'dan gelen kaybı
+  işaretli; kaçak, fazla ve net tutar şubenin para biriminde (yalnız yönetici; araç da yalnız yöneticiye). Panel sohbet
+  asistanında kaçak aracı yok (kafede de).
 
 ## Kayıp önleme
 

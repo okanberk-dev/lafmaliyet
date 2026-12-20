@@ -9,6 +9,11 @@
  * OKC_SHORT_TASK) ile "Z NO tek başına mali işaret değildir" kuralı (ModPOS da Z no basar; Z_TASK, POS_TASK, OKC_TASK)
  * da canlıda denenmedi: scripts/foto-eval'in "asilpos-…", "pavo-…" ve "modpos-…" durumlarıyla ölçülür. Kod tarafı modelin
  * kararına güvenmez: AsilPOS'un kâğıdı başlığından tanınır, Z no'su ve rakamları hiçbir alana gitmez (okc.ts okcPaperView).
+ * Banka POS Z'sinin ÖZET bölümündeki "TOPLAM KDV" (27 Kasım gözlemi: okunmadı, fotoğraf AsilPOS'tan "farklı" çıktı; OKC_TASK
+ * ve OKC_SHORT_TASK; alan açıklamaları schemas.ts KasaOkcRaw) ile ayrı bloklarda basılan oran satırlarının eşleştirilmesi
+ * de canlıda denenmedi: scripts/foto-eval'in "yazarkasa-z-ozet…" durumlarıyla ölçülür. AsilPOS günündeki "farklı"yı
+ * totalVat değil oran dökümü (kdvGroups) belirler (asilpos/foto.ts "Yazarkasa KDV" satırı): oran eşleştirme cümlesi onu
+ * etkiler, TOPLAM KDV cümlesi yalnız elle formun Toplam KDV önerisini ve kümülatifin karışmamasını.
  */
 
 import { ESKI_KAGIT_ADI, ESKI_URUN_ADI } from "@/lib/asilpos/eski-adlar";
@@ -113,9 +118,9 @@ The café's own software (AsilPOS; older tills print its former name ${ESKI_URUN
 Reading the Z:
 - The amount of a label is often on the line below the label, and a count can sit on the label line ("K.KARTI 31", then "*6.900,00"). A count is never an amount; pair each amount with its own label.
 - dailyTotal: this Z's own total, KDV dahil: NET SATIŞ, MALİ VERİ TOPLAM, TOPSAT or TOPLAM. Never a line with KÜM., KÜMSAT or KÜMÜLATİF, never a GENEL TOPLAM printed among the cumulative lines, never TOPKDV, never a card line. Put the printed label in dailyTotalLabel.
-- kdvGroups: the VERGİ DÖKÜMÜ / KDV block, one entry per rate: total (TOPLAM / TOP, KDV dahil), vat (TOPKDV / KDV), base (MATRAH, KDV hariç) only if printed, else null. Skip a group whose total is 0,00 (old rates %8 and %18 often print that way); a group with an amount is always copied.
-- totalVat: the day's TOPKDV / MALİ VERİ TOPKDV.
-- cumulativeTotal, cumulativeVat: KÜM. TOPLAM / KÜMSAT and KÜM. TOPKDV / KÜMKDV, totals since the device started. Copy them; they are not today's figures.
+- kdvGroups: the VERGİ DÖKÜMÜ / KDV block, one entry per rate: total (TOPLAM / TOP, KDV dahil), vat (TOPKDV / KDV), base (MATRAH, KDV hariç) only if printed, else null. Skip a group whose total is 0,00 (old rates %8 and %18 often print that way); a group with an amount is always copied. On a bank POS Z the rate lines may stand apart from the totals ("%10 TOPLAM" in one block, "%10 KDV" in another): pair them by rate into one entry.
+- totalVat: the day's TOPKDV / MALİ VERİ TOPKDV, or TOPLAM KDV in the ÖZET section (bank POS / Pavo Z: a section titled ÖZET with TOPLAM and TOPLAM KDV, then the KÜM. lines). Never KÜM. TOPKDV, KÜMKDV or KÜM. TOPLAM KDV: those are cumulative.
+- cumulativeTotal, cumulativeVat: KÜM. TOPLAM / KÜMSAT and KÜM. TOPKDV / KÜMKDV / KÜM. TOPLAM KDV, totals since the device started. Copy them; they are not today's figures.
 - payments: every payment line in printed order: NAKİT → cash; K.KARTI, KREDİ KARTI, KREDİ, BANKA KARTI → card; YEMEK KARTI, YEMEK ÇEKİ, MULTINET, SODEXO, PLUXEE, EDENRED, SETCARD, TICKET, METROPOL → meal_card; HAVALE, EFT, AÇIK HESAP, KUPON, DİĞER → other; a bank or app name printed under the card line → bank_subline; KASA NAKİT, PARA GİRİŞ, PARA ÇIKIŞ → drawer; anything else → unknown. Some devices print no card line at all and list card payments only by bank or app name: then those lines are the card payments; still mark them bank_subline and copy each one.
 - outside: FATURALI SATIŞ, e-FATURA, e-ARŞİV, BİLGİ FİŞİ, AVANS, FATURA / CARİ TAHSİLAT, OTOPARK lines.
 - voids: FİŞ İPTAL amount. discounts: İNDİRİM total. They are already netted out of the total: copy, never subtract.
@@ -135,5 +140,5 @@ export const OKC_SHORT_TASK = (day: string) => `This should be the Pavo POS end-
 - AsilPOS paper (also printed as ${ESKI_URUN_ADI}; title "GÜN SONU · Z <n>" or "ARA RAPOR (X)" with NET CİRO and "mali Z değildir", or "BANKA GÜN SONU · PAVO"): not fiscal. title = that title exactly; batch_slip if the BANKA GÜN SONU part is there, else software_z; zNo, dailyTotal null, payments and kdvGroups empty; batches: one per line under Bankalar (Batch no, bank, net = its amount), never the ${KIYAS} (or ${KIYAS_ESKI}) lines.
 - dailyTotal: the Z's own total (TOPLAM / NET SATIŞ / MALİ VERİ TOPLAM). Never KÜM. / cumulative, never TOPKDV.
 - payments: every payment line. NAKİT → cash; KREDİ KARTI / K.KARTI → card; YEMEK KARTI → meal_card; a bank name under the card line → bank_subline; else other.
-- kdvGroups: per rate total and vat (skip 0,00 groups); totalVat: TOPKDV. zNo: Z NO / Z SAYAÇ (not FİŞ NO, not BATCH NO).
+- kdvGroups: per rate total and vat (skip 0,00 groups); rate lines may be in separate blocks (%10 TOPLAM / %10 KDV): pair by rate. totalVat: TOPKDV or TOPLAM KDV (ÖZET section), never a KÜM. line. zNo: Z NO / Z SAYAÇ (not FİŞ NO, not BATCH NO).
 - batches: one per bank batch section: bank, batchNo, sales, refunds, net.`;
