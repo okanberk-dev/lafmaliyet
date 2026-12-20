@@ -256,5 +256,20 @@
     "task": "kisa",
     "day": "2026-11-27",
     "expect": { "documentType": "z_report", "values": { "okcZNo": "0010", "okcTotal": 1670, "okcVatTotal": 170, "okcV10": 130, "okcV20": 40 } }
+  },
+  {
+    "name": "yazarkasa-z-ozet-oransiz",
+    "image": "yazarkasa-z-ozet-oransiz.jpg",
+    "feature": "kasa-okc",
+    "day": "2026-11-28",
+    "expect": { "documentType": "z_report", "values": { "okcZNo": "0011", "okcTotal": 1810, "okcVatTotal": 210, "okcCash": 610, "okcCard": 1200 }, "absent": ["okcT1", "okcV1", "okcT10", "okcV10", "okcT20", "okcV20"] }
+  },
+  {
+    "name": "yazarkasa-z-ozet-oransiz-ucuz",
+    "image": "yazarkasa-z-ozet-oransiz.jpg",
+    "feature": "kasa-okc",
+    "task": "kisa",
+    "day": "2026-11-28",
+    "expect": { "documentType": "z_report", "values": { "okcZNo": "0011", "okcTotal": 1810, "okcVatTotal": 210 }, "absent": ["okcT10", "okcV10", "okcT20", "okcV20"] }
   }
 ]

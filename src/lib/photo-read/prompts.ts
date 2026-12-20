@@ -10,8 +10,10 @@
  * da canlıda denenmedi: scripts/foto-eval'in "asilpos-…", "pavo-…" ve "modpos-…" durumlarıyla ölçülür. Kod tarafı modelin
  * kararına güvenmez: AsilPOS'un kâğıdı başlığından tanınır, Z no'su ve rakamları hiçbir alana gitmez (okc.ts okcPaperView).
  * Banka POS Z'sinin ÖZET bölümündeki "TOPLAM KDV" (27 Kasım gözlemi: okunmadı, fotoğraf AsilPOS'tan "farklı" çıktı; OKC_TASK
- * ve OKC_SHORT_TASK) ile ayrı bloklarda basılan oran satırlarının eşleştirilmesi de canlıda denenmedi:
- * scripts/foto-eval'in "yazarkasa-z-ozet…" durumlarıyla ölçülür.
+ * ve OKC_SHORT_TASK; alan açıklamaları schemas.ts KasaOkcRaw) ile ayrı bloklarda basılan oran satırlarının eşleştirilmesi
+ * de canlıda denenmedi: scripts/foto-eval'in "yazarkasa-z-ozet…" durumlarıyla ölçülür. AsilPOS günündeki "farklı"yı
+ * totalVat değil oran dökümü (kdvGroups) belirler (asilpos/foto.ts "Yazarkasa KDV" satırı): oran eşleştirme cümlesi onu
+ * etkiler, TOPLAM KDV cümlesi yalnız elle formun Toplam KDV önerisini ve kümülatifin karışmamasını.
  */
 
 import { ESKI_KAGIT_ADI, ESKI_URUN_ADI } from "@/lib/asilpos/eski-adlar";
@@ -138,5 +140,5 @@ export const OKC_SHORT_TASK = (day: string) => `This should be the Pavo POS end-
 - AsilPOS paper (also printed as ${ESKI_URUN_ADI}; title "GÜN SONU · Z <n>" or "ARA RAPOR (X)" with NET CİRO and "mali Z değildir", or "BANKA GÜN SONU · PAVO"): not fiscal. title = that title exactly; batch_slip if the BANKA GÜN SONU part is there, else software_z; zNo, dailyTotal null, payments and kdvGroups empty; batches: one per line under Bankalar (Batch no, bank, net = its amount), never the ${KIYAS} (or ${KIYAS_ESKI}) lines.
 - dailyTotal: the Z's own total (TOPLAM / NET SATIŞ / MALİ VERİ TOPLAM). Never KÜM. / cumulative, never TOPKDV.
 - payments: every payment line. NAKİT → cash; KREDİ KARTI / K.KARTI → card; YEMEK KARTI → meal_card; a bank name under the card line → bank_subline; else other.
-- kdvGroups: per rate total and vat (skip 0,00 groups); totalVat: TOPKDV or TOPLAM KDV (ÖZET section), never a KÜM. line. zNo: Z NO / Z SAYAÇ (not FİŞ NO, not BATCH NO).
+- kdvGroups: per rate total and vat (skip 0,00 groups); rate lines may be in separate blocks (%10 TOPLAM / %10 KDV): pair by rate. totalVat: TOPKDV or TOPLAM KDV (ÖZET section), never a KÜM. line. zNo: Z NO / Z SAYAÇ (not FİŞ NO, not BATCH NO).
 - batches: one per bank batch section: bank, batchNo, sales, refunds, net.`;

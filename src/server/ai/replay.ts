@@ -3,8 +3,8 @@
  * beş yanıt, docs/planlar/fotograf.md §10). Yalnız `next dev`te ve AI_REPLAY=1 iken açılır; canlıda (NODE_ENV
  * production) hiçbir koşulda devreye girmez. Hangi yanıtın döneceği türe ve deneme görsellerinin ölçüsüne göre seçilir
  * (docs/planlar/ekler/fotograf-eval/img: telefonda küçültülünce ölçüleri değişmez; yazarkasanın mali Z'si
- * scripts/foto-eval/make-images.py'nin `yazarkasa-z.jpg`'si ve ÖZET'li `yazarkasa-z-ozet.jpg`'sidir); başka bir fotoğrafa
- * türün olağan yanıtı döner.
+ * scripts/foto-eval/make-images.py'nin `yazarkasa-z.jpg`'si, ÖZET'li `yazarkasa-z-ozet.jpg`'si ve onun oran satırı basmayan
+ * `yazarkasa-z-ozet-oransiz.jpg`'sidir); başka bir fotoğrafa türün olağan yanıtı döner.
  * Yazarkasa Z bölümünün (`kasa-okc`; geçişte eski sayfanın `kasa-pos`'u da buraya okunur) yanıtları
  * tests/fixtures/foto/okc*.json'dur ve sentetiktir (adım b2'de gerçek yanıtlarla değişir). Fatura okuması (tests/fixtures/fatura/*.json) istemdeki kalem adına göre seçilir; bunlar sentetiktir
  * (yerelde anahtar yok, canlı istek yapılmadı). Ürün → hammadde önerisinin yanıtı da sentetiktir: istemdeki hammadde
@@ -29,7 +29,7 @@ export function replayEnabled(env: Record<string, string | undefined> = process.
 }
 
 /** Deneme görsellerinin ölçüsü → adı */
-const IMAGES: Record<string, "z" | "pos" | "market" | "talimat" | "okc" | "okc-ozet"> = {
+const IMAGES: Record<string, "z" | "pos" | "market" | "talimat" | "okc" | "okc-ozet" | "okc-ozet-oransiz"> = {
   "864x1390": "z",
   "768x965": "pos",
   "864x1069": "market",
@@ -37,6 +37,8 @@ const IMAGES: Record<string, "z" | "pos" | "market" | "talimat" | "okc" | "okc-o
   "731x1600": "okc",
   // Banka POS Z'si, günün KDV'si ÖZET bölümünde "TOPLAM KDV" (make-images.py yazarkasa-z-ozet.jpg; sentetik)
   "864x1283": "okc-ozet",
+  // Aynı kâğıt, oran satırı basılmamış: KDV yalnız ÖZET'te (yazarkasa-z-ozet-oransiz.jpg; sentetik)
+  "864x998": "okc-ozet-oransiz",
 };
 
 const NONE = { text: null, value: null, confidence: "low" } as const;
@@ -59,6 +61,9 @@ const SYNTHETIC: Record<string, unknown> = {
   "kasa-z:okc-ozet": synthZ("fiscal_z_report"),
   "kasa-pos:okc-ozet": synthPos("fiscal_z_report"),
   "fis:okc-ozet": synthReceipt("z_report"),
+  "kasa-z:okc-ozet-oransiz": synthZ("fiscal_z_report"),
+  "kasa-pos:okc-ozet-oransiz": synthPos("fiscal_z_report"),
+  "fis:okc-ozet-oransiz": synthReceipt("z_report"),
   "kasa-okc:z": synthOkc("software_z"),
   "kasa-okc:market": synthOkc("other"),
   "kasa-okc:talimat": synthOkc("other"),
@@ -108,6 +113,7 @@ const FILES: Record<string, string> = {
   // Yazarkasa Z bölümü (dalga 13 PR-b; sentetik): banka gün sonu fişi yedek alanı doldurur, öteki her görsele örnek Z
   "kasa-okc:pos": "okc-batch",
   "kasa-okc:okc-ozet": "okc-ozet",
+  "kasa-okc:okc-ozet-oransiz": "okc-ozet-oransiz",
   "kasa-okc": "okc",
   "kasa-z": "z",
   "kasa-pos": "pos",

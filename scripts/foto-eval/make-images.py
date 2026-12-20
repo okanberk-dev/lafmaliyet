@@ -268,3 +268,16 @@ OKC_OZET = [
     "Z NO|0010", "EKÜ NO|0001", "", "^MF  AB 0000067890", "^*** Z RAPORU SONU ***",
 ]
 photo(receipt(OKC_OZET, fade=0.15), "yazarkasa-z-ozet.jpg", angle=1.0)
+
+# ── Aynı kâğıdın oran satırı basmayan hâli: KDV yalnız ÖZET'te "TOPLAM KDV" (oran başına TOPLAM / KDV satırı yok).
+# İstemin "TOPLAM KDV in the ÖZET section" cümlesini tek başına ölçer: totalVat okunur, kdvGroups boş kalır (model oran
+# uydurmamalı). AsilPOS gününde bu okunuş bugün "fark" verir (karşılaştırma oran dökümüne bakar; docs/FOTOGRAF.md § 8)
+OKC_OZET_ORANSIZ = [
+    "^L'AFFOGATO KAHVE", "^Marina Şubesi", "^KADIKÖY VD  VKN: 1234567890", "",
+    "TARİH: 28.11.2026|SAAT: 23:25", "FİŞ NO: 0044", "**^Z RAPORU", "-" * 40,
+    "**^ÖDEMELER", "NAKİT|*610,00", "KREDİ KARTI|*1.200,00", "-" * 40,
+    "**^ÖZET", "TOPLAM|*1.810,00", "TOPLAM KDV|*210,00", "FİŞ SAYISI|27",
+    "KÜM. TOPLAM|*1.266.020,00", "KÜM. TOPLAM KDV|*119.603,94", "-" * 40,
+    "Z NO|0011", "EKÜ NO|0001", "", "^MF  AB 0000067890", "^*** Z RAPORU SONU ***",
+]
+photo(receipt(OKC_OZET_ORANSIZ, fade=0.15), "yazarkasa-z-ozet-oransiz.jpg", angle=1.0)
