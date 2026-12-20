@@ -306,7 +306,7 @@ export function paraIsaretleri(currency: string | null | undefined): readonly st
 }
 
 /** Para sütununun ayracı şubenin para işaretlerinden biri mi (nokta ve boşluk yok sayılır: "K.Sh.", "Ksh") */
-function paraAyraciGecerli(ayrac: string, currency: string | null | undefined): boolean {
+export function paraAyraciGecerli(ayrac: string, currency: string | null | undefined): boolean {
   const a = ayrac.replace(/[\s.]/g, "").replace(/[İI]/g, "i").toUpperCase();
   return !a || paraIsaretleri(currency).includes(a);
 }

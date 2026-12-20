@@ -310,6 +310,27 @@ test("yinelenen: okunan alanları birebir aynı satırlar tek satıra iner (say�
   assert.equal(iceSorunMetni(not!, "tr", "KE"), "Birebir aynı 3 satır birleştirildi (aynı ürün birden çok faturada)");
 });
 
+test("yinelenen: satırlar alanın okunduğu biçimde karşılaştırılır (adda iç boşluk, kodda harf büyüklüğü fark etmez)", async () => {
+  const t = await tablo(
+    await dokumKitabi([
+      [gun(3, 11), "1KHALI0003", "Deneme  Oval   Hali", "100", "Gri", ".", "616700000240", 2000, 1000],
+      [gun(4, 14), "1KHALI0003", "Deneme Oval Hali", "100", "Gri ", ".", "616700000240", 2000, 1000],
+      [gun(9, 23), "1khali0003", "Deneme Oval Hali", "100", "Gri", ".", "616700000240", 2000, 1000],
+    ]),
+  );
+  const r = yol(t, []);
+  assert.deepEqual(
+    r.girdi!.satirlar.map(([n]) => n),
+    [2],
+    "okunan değeri aynı üç satır tek satıra iner",
+  );
+  assert.deepEqual(kodlar(r.plan), [], "dosyada_cift yok");
+  const a = ekle(r.plan, 2);
+  assert.equal(a.ad, "Deneme Oval Hali");
+  assert.equal(a.sku, "1KHALI0003100.");
+  assert.deepEqual(r.girdi!.notlar.find((n) => n.kod === "dokum_yinelenen")?.param, { sayi: 2 });
+});
+
 test("yinelenen: aynı barkod yalnız fiyatta ayrışıyor ve tarihler farklı: en yeni fatura alınır, satıra uyarı (eski ve yeni tutar, tarihler)", async () => {
   const govde = "616700000110";
   const t = await tablo(
@@ -511,6 +532,22 @@ test("dosya: aynı role iki sütun dosya hatası; yalnız boş satırlar veri_yo
   const t = await tablo(await dokumKitabi([[gun(3, 11), "1KKUPA0001", "Deneme Kupa", "001", "Beyaz", ".", "616700000189", 400, 200]]));
   const cift = dokumGirdisi({ ...t, basliklar: [...t.basliklar, "Barkod"], satirlar: t.satirlar.map(([n, h]) => [n, [...h, null]]) }, { dil: "en", currency: "KES" });
   assert.ok(cift && "hata" in cift && cift.hata.kod === "cift_sutun", "iki barkod sütunu");
+  // Para sütununun ayracı şablondaki kuralla: başka paranın işareti dosya hatası, şubenin işareti geçer
+  const ayracli = (etiket: string, kasa: string) => ({ ...t, basliklar: t.basliklar.map((b) => (b === "ETİKET" ? etiket : b === "KASA" ? kasa : b)) });
+  const tl = dokumGirdisi(ayracli("ETİKET (TL)", "KASA (TL)"), { dil: "en", currency: "KES" });
+  assert.ok(tl && "hata" in tl, "KES şubesinde TL ayracı");
+  assert.equal(tl.hata.kod, "para_birimi_sutun");
+  assert.deepEqual(tl.hata.param, { sutun: "ETİKET (TL)", birim: "TL", beklenen: "KES" });
+  const yalnizKasa = dokumGirdisi(ayracli("ETİKET", "KASA (USD)"), { dil: "en", currency: "KES" });
+  assert.ok(yalnizKasa && "hata" in yalnizKasa && yalnizKasa.hata.kod === "para_birimi_sutun", "tek para sütunu da");
+  for (const [ayrac, currency] of [
+    ["KES", "KES"],
+    ["Ksh", "KES"],
+    ["TL", "TRY"],
+  ] as const) {
+    const d = dokumGirdisi(ayracli(`ETİKET (${ayrac})`, `KASA (${ayrac})`), { dil: "en", currency });
+    assert.ok(d && !("hata" in d), `${currency} şubesinde ${ayrac} ayracı geçer`);
+  }
   const bos = dokumGirdisi({ ...t, satirlar: [[2, t.basliklar.map(() => null)]] }, { dil: "en", currency: "KES" });
   assert.ok(bos && "hata" in bos && bos.hata.kod === "veri_yok");
   // CSV (";" ayıraçlı, tarih metin): aynı ürün

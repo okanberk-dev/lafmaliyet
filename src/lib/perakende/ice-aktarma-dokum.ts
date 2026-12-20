@@ -19,8 +19,8 @@
  * Saf: DOM'a, sunucuya ve veritabanına bağlı değil.
  */
 
-import { metinYaz } from "./katalog";
-import { baslikAnahtari, dosyaTutariOku, iceSorun, SESSIZ_BASLIKLAR, type IceGirdi, type IceSorun } from "./ice-aktarma";
+import { kodYaz, metinYaz } from "./katalog";
+import { baslikAnahtari, dosyaTutariOku, ICE_DEGER_EN_COK, iceSorun, paraAyraciGecerli, SESSIZ_BASLIKLAR, type IceGirdi, type IceSorun } from "./ice-aktarma";
 import { hucreMetni, ICE_GIRDI_EN_COK, sutunHarfi, type HamHucre, type OkunanTablo } from "./ice-aktarma-dosya";
 
 // ---------------------------------------------------------------- Kütük
@@ -285,6 +285,18 @@ const TEMIZLE_ISARETI = "-";
 /** Hücrenin karşılaştırma metni (kırpılmış görünen metin) */
 const karsilastir = (h: HamHucre) => hucreMetni(h).trim();
 
+/** Kod gibi okunan roller (boşluk atılır, büyük harf: `kodYaz`); öbür metinler `metinYaz` ile (iç boşluklar teke iner) */
+const KOD_ROLLERI: ReadonlySet<DokumRolu> = new Set(["barkod", "sku", "grupKodu"]);
+const METIN_ROLLERI: ReadonlySet<DokumRolu> = new Set(["ad", "renk", "beden"]);
+
+/** Hücrenin, alanın okunduğu biçimdeki karşılaştırma metni: okunan değeri aynı iki hücre aynı metni verir */
+function rolMetni(rol: DokumRolu, h: HamHucre): string {
+  const m = karsilastir(h);
+  if (KOD_ROLLERI.has(rol)) return kodYaz(m) ?? "";
+  if (METIN_ROLLERI.has(rol)) return metinYaz(m);
+  return m;
+}
+
 /**
  * Tedarikçi dökümünün ön geçişi: imza tutmazsa `null` (dosya bugünkü yoldan okunur, hiçbir şey değişmez). Tutarsa okunan
  * tablo taslağın girdisine çevrilir: sütunlar kanonik adlarla ("barkod", "sku", "grupKodu", "ad", "nitelik:<Renk>",
@@ -302,18 +314,24 @@ export function dokumGirdisi(
   if (!bicim) return null;
 
   // Sütunlar: rol → dosyadaki sıra; aynı role iki sütun dosya hatası; tanınmayan sütun notta
+  // Para sütununun ayracı şablondaki kuralla: boş ya da şubenin para işareti ("KASA (TL)" KES şubesinde dosya hatası)
   const yer = new Map<DokumRolu, number[]>();
   const yokSayilan: string[] = [];
+  let paraHatasi: IceSorun | null = null;
   tablo.basliklar.forEach((b, i) => {
-    const k = baslikAnahtari(b ?? "").anahtar;
+    const { anahtar: k, ayrac } = baslikAnahtari(b ?? "");
     if (!k) return;
     const rol = Object.hasOwn(bicim.sutunlar, k) ? bicim.sutunlar[k] : undefined;
     if (rol === undefined) {
       if (!SESSIZ_BASLIKLAR.has(k)) yokSayilan.push((b ?? "").replace(/\s+/g, " ").trim());
       return;
     }
+    if ((rol === "fiyat" || rol === "listeFiyati") && ayrac && !paraAyraciGecerli(ayrac, o.currency)) {
+      paraHatasi ??= iceSorun("para_birimi_sutun", { param: { sutun: (b ?? "").slice(0, ICE_DEGER_EN_COK), birim: ayrac.slice(0, 20), beklenen: o.currency ?? "" } });
+    }
     yer.set(rol, [...(yer.get(rol) ?? []), i]);
   });
+  if (paraHatasi) return { hata: paraHatasi };
   for (const [rol, s] of yer) {
     if (rol !== "okunmaz" && s.length > 1) return { hata: iceSorun("cift_sutun", { param: { sutunlar: s.map(sutunHarfi).join(", "), alan: rol } }) };
   }
@@ -352,7 +370,7 @@ export function dokumGirdisi(
   const tekil = new Map<string, DokumSatiri>();
   let yinelenen = 0;
   for (const s of satirlar) {
-    const k = JSON.stringify(s.hucreler.map(karsilastir));
+    const k = JSON.stringify(s.hucreler.map((h, i) => rolMetni(roller[i], h)));
     const ilk = tekil.get(k);
     if (!ilk) tekil.set(k, s);
     else {
@@ -369,7 +387,9 @@ export function dokumGirdisi(
   const gruplar = new Map<string, DokumSatiri[]>();
   const kalan: DokumSatiri[] = [];
   for (const s of tekil.values()) {
-    const k = karsilastir(s.hucreler[anahtarYeri] ?? null) || (skuYeri >= 0 ? karsilastir(s.hucreler[skuYeri] ?? null) : "");
+    const k =
+      (anahtarYeri >= 0 ? rolMetni(roller[anahtarYeri], s.hucreler[anahtarYeri] ?? null) : "") ||
+      (skuYeri >= 0 ? rolMetni("sku", s.hucreler[skuYeri] ?? null) : "");
     if (!k) kalan.push(s);
     else gruplar.set(k, [...(gruplar.get(k) ?? []), s]);
   }
@@ -385,7 +405,7 @@ export function dokumGirdisi(
       kalan.push(...grup);
       continue;
     }
-    const oz = (s: DokumSatiri) => JSON.stringify(s.hucreler.map((h, i) => (fiyatRolleri.has(roller[i]) ? null : karsilastir(h))));
+    const oz = (s: DokumSatiri) => JSON.stringify(s.hucreler.map((h, i) => (fiyatRolleri.has(roller[i]) ? null : rolMetni(roller[i], h))));
     const tarihler = grup.map((s) => s.tarih);
     const enYeni = [...grup].sort((a, b) => (b.tarih ?? "").localeCompare(a.tarih ?? ""))[0];
     const secilebilir =
