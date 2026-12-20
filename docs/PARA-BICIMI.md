@@ -616,8 +616,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   - **Türkiye:** Tuzla, Marina, online ve "Tümü"nün bütün cevapları bayt bayt aynı (para altını yeniden üretilmedi,
     `para-altin-db` ve Kenya altınları geçer). `kasa_raporlari` Türk lirasında `ANA_PARA_BICIMI` alır: metin aynı.
   - **Bilerek kalanlar:** Kaçak raporu ekranı kafede "para"da (araç yalnız miktarı verir, `panelAdresi` Kayıp önleme'ye
-    gider; mağazada ekran PN13'ten beri açık: araç kafe yolunu okumaz, raporun panelde olduğunu söyler, `panelAdresi` Kaçak
-    raporu);
+    gider; mağazada ekran PN13'ten beri açık; sesli asistanın aracı mağazanın raporunu okur: ürünlerin adet farkı, tutar
+    şubenin para biriminde yalnız yöneticiye, `panelAdresi` Kaçak raporu);
     `kasa_raporlari`'nın kaynak ve uyarı metinlerinde Türkiye'ye özgü sözler ("laffogato.net", "kafe kapalı olabilir");
     Ödemeler ekranı "para"da (sesli asistanın hatırlatıcıları yalnız şubenin kendi kaydı, bağlantısız).
   - **Testler:** `tests/asistan-yabanci-para.test.ts` (yabancı ay ve yıl özeti, iadeli ay, oranı bilinmeyen ülke ve

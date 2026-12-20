@@ -270,8 +270,9 @@ test("seçim yetki vermez: şube çerezi yalnız görünümü süzer", () => {
 test("istek dışında süzme yok: betik ve arka plan işi bütün şubeleri görür", () => {
   const kapsam = oku("src/server/branch-scope.ts");
   const govde = kapsam.slice(kapsam.indexOf("const requestBranchScope"));
-  // cookies() istek dışında fırlar; yakalanmazsa göç betiği ve zil düşerdi
-  assert.match(govde.slice(0, 500), /catch\s*\{\s*return ALL_BRANCHES;/);
+  // cookies() istek dışında fırlar; yakalanmazsa göç betiği ve zil düşerdi. Yalnız Next'in ön getirme çiziminin bitişi
+  // yeniden fırlatılır (onGetirmeBitti, tests/sube-kutugu-istek-ani-db.test.ts); gerisi yine "Tümü"ye düşer
+  assert.match(govde.slice(0, 500), /catch \((\w+)\) \{\s*if \(onGetirmeBitti\(\1\)\) throw \1;\s*return ALL_BRANCHES;/);
 });
 
 test("gider süzgeci işletme genelini düşürmez: expenseEntries'te currentBranchWhere değil branchWhereWithShared", () => {

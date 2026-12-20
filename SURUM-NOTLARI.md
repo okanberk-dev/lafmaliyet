@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.109.0 (20 Aralık 2026)
+
+- Sesli asistan artık mağazanın kaçak raporunu da söylüyor: en çok eksik ve fazla çıkan ürünler adetle, kaçağın tutarı yöneticiye şubenin para biriminde.
+
+## 0.108.1 (20 Aralık 2026)
+
+- Sayfa geçişlerinde arka planda yapılan ön hazırlık artık şube listesini veritabanından okumuyor; bağlantı zaman aşımı yüzünden şube seçiminin seyrek de olsa "Tümü"ye düşmesi ve tutarların "—" görünmesi azalır.
+
 ## 0.108.0 (20 Aralık 2026)
 
 - Ödemeler'de bir hatırlatıcının muhtasar mı, kira stopajı mı, ikisi de değil mi olduğu artık hatırlatıcı penceresinde seçilebiliyor; seçilmeyenler eskisi gibi başlığından tanınıyor, nakit planı ve vergi takvimi değişmiyor.
