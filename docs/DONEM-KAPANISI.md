@@ -138,7 +138,7 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   olmadığı için her zamanki gibi kalkar; "Kapalı aya işle" kararı verilmiş kayıt korunur. Kapalı aylar her kalkışta
   yeniden okunur: eşitleme sürerken kapatılan ay da korunur.
 
-### E-fatura belgesinden kalem okuması ve alınan miktar
+### E-fatura belgesinden kalem okuması
 
 - **E-fatura belgesinden kalem okuması** (aynı kural, `src/server/parasut/lines.ts` › `readEInvoiceLines`): e-faturaya bağlı,
   Paraşüt gider faturası olmayan kaydın kalemleri imzalı belgeden okunur (e-faturadan açılmış kayıt, e-faturaya bağlanan elle
@@ -161,6 +161,9 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   Tersi de geçerli: kalem okumasının bekleyen sözünü e-fatura eşitlemesi "bekleyen değişiklik kalmadı" diye sonuçlandırmaz
   (e-fatura listesi kalemleri göremez), onu okuma sonuçlandırır. Böylece art arda eşitleme aynı kayıtta notu değiştirmez,
   kaydı yeniden kontrole düşürmez, işlem geçmişine yeniden yazmaz (`tests/parasut-esitleme-db.test.ts`).
+
+### Alınan miktar ve kapalı ay
+
 - **Alınan miktar** (Tutarlılık'ın "alınan"ı, `src/server/parasut/sync.ts` › `recomputePurchaseQuantities`): fatura kalemi
   faturanın hesap gününün ayında sayılır. Kapanıştan sonra kapalı aya düşmüş, karar bekleyen faturanın kalemi hiçbir aya
   girmez; "Bu aya al" denenin kalemi karar gününün ayına girer (karar verilince hemen yeniden hesaplanır). Kapalı ayın alınan
