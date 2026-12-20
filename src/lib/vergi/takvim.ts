@@ -163,7 +163,7 @@ function katla(s: string): string {
 }
 
 /** Hatırlatıcı bu türün mü (Ödemeler'in tanıyıcılarıyla; kurumlar ve yıllık gelir vergisi başlıktan) */
-export function hatirlaticiTuru(r: Pick<ReminderRow, "kind" | "title">, tur: TakvimTuru): boolean {
+export function hatirlaticiTuru(r: Pick<ReminderRow, "kind" | "title" | "muhtasarRolu">, tur: TakvimTuru): boolean {
   const t = katla(r.title);
   switch (tur) {
     case "kdv1":
@@ -204,7 +204,7 @@ export function ayiKarsilar(r: Pick<ReminderRow, "dueDate" | "repeat">, nominal:
 }
 
 /** Satırın Ödemeler'de karşılığı var mı: türü tutan, etkin ve satırın ayını karşılayan hatırlatıcı */
-export function odemelerdeVar(tur: TakvimTuru, nominal: string, hatirlaticilar: readonly Pick<ReminderRow, "kind" | "title" | "dueDate" | "repeat" | "active">[]): boolean {
+export function odemelerdeVar(tur: TakvimTuru, nominal: string, hatirlaticilar: readonly Pick<ReminderRow, "kind" | "title" | "muhtasarRolu" | "dueDate" | "repeat" | "active">[]): boolean {
   return hatirlaticilar.some((r) => r.active && hatirlaticiTuru(r, tur) && ayiKarsilar(r, nominal));
 }
 
@@ -220,7 +220,7 @@ export interface TakvimGirdisi {
    */
   kdv2Aylari: readonly string[];
   kurallar: VergiKurallari;
-  hatirlaticilar: readonly Pick<ReminderRow, "kind" | "title" | "dueDate" | "repeat" | "active">[];
+  hatirlaticilar: readonly Pick<ReminderRow, "kind" | "title" | "muhtasarRolu" | "dueDate" | "repeat" | "active">[];
   /** Kartlardan bilinen tutarlar: satırın anahtarı → 100 ₺'ye yuvarlanmış tutar */
   tutarlar?: Readonly<Record<string, number>>;
 }

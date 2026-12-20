@@ -5,7 +5,7 @@ import { calendarEntries, monthTotals } from "../src/app/panel/hatirlaticilar/ca
 import { laterInvoiceItems, laterReminderItems, postponePlan, syncedDueDate, upcomingItems, type ReminderRow, type UnpaidInvoiceRow } from "../src/lib/reminders";
 
 const today = "2026-10-20";
-const base = { kind: "vergi" as const, note: null, remindDaysBefore: 5, active: true };
+const base = { kind: "vergi" as const, note: null, remindDaysBefore: 5, active: true, muhtasarRolu: null };
 // QA'daki durum: tek seferlik 05.12 ve erken ödenmiş aylık 28.12 (ikisi de 45 günden uzak), yakın aylık kira,
 // yıllık sigorta (Mart 2027)
 const reminders: ReminderRow[] = [

@@ -43,7 +43,7 @@ function queueReopen(el: HTMLDialogElement, reopen: () => void) {
 
 /**
  * Tarayıcının yerel <dialog> öğesiyle hafif bir modal pencere.
- * Masaüstü ve tablette ortada `rounded-3xl` kart; telefonda (sm altı) alttan açılan tam genişlikte sayfa: üstü
+ * Masaüstü ve tablette ortada `rounded-modal` (22 px) pencere; telefonda (sm altı) alttan açılan tam genişlikte sayfa: üstü
  * yuvarlak, en çok ekranın %92'si, içerik kendi içinde kayar, altbilgi altta sabit ve güvenli alanı (ana ekran
  * çubuğu) gözetir. Telefonda başlık bölgesinden aşağı çekince kapanır. API iki durumda da aynıdır.
  */

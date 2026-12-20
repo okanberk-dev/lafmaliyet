@@ -134,7 +134,7 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
 | `revision` | Faz 2: bu tarihin kaçıncı gönderimi (1'den; AsilPOS'tan 200 almış gönderimler + 1). `pos_day_reports.revision` ve sürüm geçmişi |
 | `correction` | Faz 2: `{ kind: "reopen" \| "recount", reason }`, yalnız düzeltmeden sonraki ilk kabul edilen gövdede (gün yeniden açıldı ya da kapandıktan sonra sayım değişti); sonraki gönderim (Pavo sonucu) taşımaz, kayıtlı düzeltme silinmez |
 | `offDevice` | Faz 2: `{ card, cash }`, mali fişi yazarkasada kesilmeyen satış ödemeleri (bahşiş hariç) |
-| `refunds[]` | Faz 2: `amount`, `zField`, `name` (ödeme türünün adı, kişi değil), `channel`, `reason` (200 karakter); günün iptal edilen ödemeleri, en çok 2000. İsteğe bağlı `kind` (kasa KS33'ün sonrası; panel önceden okur): `"tahsilat"` aynı gün iptal edilen açık hesap (cari) tahsilatı, `"odeme"` satış ödemesinin iptali; alan yoksa (bugünkü kasa) ödeme iptali sayılır. Tanınmayan değer yalnız alanı düşürür (satır ödeme iptali kalır, yolu günlüğe `refunds.N.kind`) |
+| `refunds[]` | Faz 2: `amount`, `zField`, `name` (ödeme türünün adı, kişi değil), `channel`, `reason` (200 karakter); günün iptal edilen ödemeleri, en çok 2000. İsteğe bağlı `kind`: `"tahsilat"` aynı gün iptal edilen açık hesap (cari) tahsilatı, `"odeme"` satış ödemesinin iptali; alan yoksa ödeme iptali sayılır. Kasa (KS38'den) yalnız tahsilat iptalinin satırına `"tahsilat"` yazar; satış ödemesinin iptali alansız gider (kafenin gövdesi değişmesin diye), `"odeme"` kasadan gelmez ama panel okur. KS38'den önceki kasa alanı hiç yazmaz, tahsilat iptali de ödeme iptali görünür. Tanınmayan değer yalnız alanı düşürür (satır ödeme iptali kalır, yolu günlüğe `refunds.N.kind`) |
 | `iptal[]` | Faz 2: `posName`, `siteMenuId`, `slot`, `qty`, `listValue`, `prepared`, `reason` (200 karakter), `refund`; günün iptal edilen kalemleri (ana ürün ve ek ayrı parça, satırla aynı ad), en çok 2000. Hazırlanmış (`prepared`) iptal zayi tüketimidir (aşağıda "Faz 2 alanları") |
 | `z` (Faz 2) | `listValue` (liste değeri: satılan + ikram + ödenmez, servis dahil, zayi hariç), `ikramTotal`, `odenmezTotal`, `zayiTotal` (türe göre liste değeri), `vat[]` (`{ rate, code?, base, vat }`, günün KDV dökümü; `code` vergi kodlu şubede, gün ayrıntısının etiketinde "KDV C %0"), `openedAt`, `closedAt` (ISO), `okcZNo` (yazarkasanın mali Z no'su, metin; yoksa `null`) |
 | `lines[]` (Faz 2) | `gross` (indirimden önceki liste değeri; Σ(`gross` − `revenue`) = `z.discounts`), `isAddon` (birleşen satırda ek parçası var), `listPrices` (şube fiyatı, 24 Kasım 2026: satılan parçaların dondurulan liste birim fiyatları ve adetleri, en çok 20) |
@@ -229,7 +229,22 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   `tests/asilpos-perakende-kimligi.test.ts`, `tests/asilpos-perakende-kimligi-db.test.ts`,
   `tests/asilpos-perakende-kimligi-baglama-db.test.ts`. Yabancı mağazanın brüt marjı bu bağı okur (PN12: ay okuması bağı
   `SalesLine.perakendeBaglari`'na toplar, grup anahtarı değişmez; [PARA-BICIMI.md › Brüt marj](PARA-BICIMI.md#dönüşen-ekranlar)).
-  Satışlar henüz okumaz: ay toplamı kimlikli satırı ürünsüz satır gibi gösterir, "Ürünle eşleştir" onu bağlamaz.
+  **Satışlar'da "Mağaza ürünü"** (PN07'nin kalanı, 19 Aralık 2026): ay okuması kimlikli günlerin adedini ve cirosunu
+  satıra toplar (`SalesLine.perakendeKimlikli`; grup anahtarı değişmez, kimlikli günü olmayan satırda alan hiç yok: kafenin
+  veri kümesi bayt bayt aynı). Satırın bütün günleri kimlikliyse motor onu eşleşmeyenlerden ayırır (`MonthSales.perakende`,
+  `SalesLineCalc.perakende`): Satışlar'ın tablosunda "Mağaza ürünü" rozeti (düğme değil: ürün seçici açılmaz) ve
+  `?durum=magaza` süzgeci, eşleşmeyen kartında "N mağaza ürünü (eşleşmeyen sayılmaz)", kartın ve Genel bakış'ın net satış
+  dökümünde ayrı bölüm; toplu öneri uygulanmaz. Aynı satırda kimliksiz gün de varsa (karışık) satırın tamamı, kimlikli
+  günleri de içinde, eşleşmeyende kalır (satır bölünmez; adedi ve cirosu tablonun tek satırıdır): kimliksiz günü
+  eşleştirilebilir. Kimlikli adet eşleşmeyen dökümünde ve tablonun satırında "N adedi mağaza ürünü, eşleştirilmez" diye
+  söylenir (`karisikMagazaAdedi`, `SalesLine.perakendeKimlikli.qty`): Ayarlar › AsilPOS kartı aynı adı yalnız kimliksiz
+  günlerin adediyle gösterir, fark buradan okunur; eşleştirilince yalnız kimliksiz günler bağlanır, kimlikli adet ayrı bir
+  "Mağaza ürünü" satırı olur. Böylece Satışlar'ın eşleşmeyen sayacı Ayarlar › AsilPOS kartının eşleşmeyen adlarıyla
+  aynı ayrımı yapar. Yalnız sınıflandırmadır: mağaza ürününün maliyeti eşleşmeyen satır gibi net ciro × ortalama maliyet
+  oranıyla kalır, ay toplamı, maliyet ve kâr değişmez; alış fiyatıyla brüt marj yabancı mağazada PN12'nin kartındadır
+  (döküm kataloğa bağlı ve bağsız adedi PN12'nin ayrımıyla söyler). Yabancı para birimli şubenin satır tablosunda AsilPOS
+  rozeti "Mağaza ürünü · AsilPOS · N gün" olur. Testler `tests/satislar-magaza-urunu.test.ts`,
+  `tests/satislar-magaza-urunu-db.test.ts`.
 - **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
   işareti, hizmet, KP-20b'den mağaza satırının perakende kimliği ve perakende ürünü; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten

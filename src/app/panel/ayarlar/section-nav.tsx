@@ -132,7 +132,7 @@ export function SettingsNav({ hide = [] }: { hide?: readonly SettingsSectionId[]
       </div>
 
       <aside onClickCapture={onClickCapture} className="no-print hidden xl:block">
-        <div className="sticky top-8 rounded-3xl bg-panel p-3">
+        <div className="sticky top-8 rounded-card bg-panel p-3">
           <p className="px-3 pt-1 pb-2.5 text-[13px] font-medium text-ink-mute">Bölümler</p>
           <BounceSidebarNav
             ariaLabel="Ayar bölümleri"

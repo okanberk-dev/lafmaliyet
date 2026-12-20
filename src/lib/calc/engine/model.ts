@@ -812,6 +812,9 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const lines: SalesLineCalc[] = base.map(({ line, pc, net, commission }) => {
       const isMatched = !!pc && !line.isService;
       const legacy = !isMatched && !line.isService && line.legacy === true;
+      // Mağaza ürünü (PN07): bütün günleri perakende kimlikli satır panelin ürününe bağlanamaz, eşleşmeyen sayılmaz. Maliyeti
+      // eşleşmeyen satır gibi ortalama oranla kalır (ay toplamı ve kâr değişmez; alış fiyatıyla brüt marj yabanci-brut-marj.ts)
+      const perakende = !isMatched && !line.isService && !legacy && line.perakendeKimlikli !== undefined && !line.perakendeKimlikli.karisik;
       const noRecipe = isMatched && !(pc!.cost > 0);
       const unit = isMatched && !noRecipe ? costInMonth(pc!, sm) : null;
       const cost = line.isService ? 0 : unit !== null ? line.qty * unit : net * avgCostRatio;
@@ -822,6 +825,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         matched: isMatched,
         noRecipe,
         legacy,
+        ...(perakende ? { perakende: true as const } : {}),
         unitCost: unit,
         net,
         cost,
@@ -848,8 +852,9 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       matchedCost,
       avgCostRatio,
       costIncomplete: !(matchedNet > 0) && lines.some((l) => !l.line.isService && l.unitCost === null && l.net > 0),
-      unmatched: lines.filter((l) => !l.matched && !l.line.isService && !l.legacy),
+      unmatched: lines.filter((l) => !l.matched && !l.line.isService && !l.legacy && !l.perakende),
       legacy: lines.filter((l) => l.legacy),
+      perakende: lines.filter((l) => l.perakende === true),
       noRecipe: lines.filter((l) => l.noRecipe),
       services: lines.filter((l) => l.line.isService),
       serviceRevenue: sum(lines.filter((l) => l.line.isService).map((l) => l.line.revenue)),

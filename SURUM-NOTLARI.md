@@ -4,6 +4,46 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.108.0 (20 Aralık 2026)
+
+- Ödemeler'de bir hatırlatıcının muhtasar mı, kira stopajı mı, ikisi de değil mi olduğu artık hatırlatıcı penceresinde seçilebiliyor; seçilmeyenler eskisi gibi başlığından tanınıyor, nakit planı ve vergi takvimi değişmiyor.
+
+## 0.107.0 (20 Aralık 2026)
+
+- Satışlar'da kasanın mağaza kataloğundan gelen ürünler artık "Mağaza ürünü" olarak ayrı görünüyor ve eşleşmeyen ürün sayısına girmiyor; ay toplamı ve kâr değişmedi.
+
+## 0.106.0 (20 Aralık 2026)
+
+- Mağaza stok çıkışında artık ayrı bir "Numune" nedeni var; "Mağaza kullanımı" ondan ayrı görünür ve aylık muhasebe dosyasında da ayrı yazılır (Numune, kasa güncellendiğinde seçilebilir).
+
+## 0.105.18 (20 Aralık 2026)
+
+- Mal girişinde, seçilen gün o malzemenin faturası stoğa zaten girdiyse satırın altında "iki kez sayılır" uyarısı çıkar (kaydı engellemez); asistanın mal girişi kartında da aynı uyarı var.
+
+## 0.105.17 (20 Aralık 2026)
+
+- Kalıcı silinen şubenin fotoğrafları artık sahipsiz kalmıyor, bir hafta sonra kendiliğinden siliniyor; Silinenler'deki şubenin bekleyen personel istekleri Onaylar'da, zilde, sabah e-postasında ve telefon bildiriminde görünmüyor ve onaylanamıyor, şube geri alınınca yeniden çıkıyor.
+
+## 0.105.16 (20 Aralık 2026)
+
+- Asistan "Tümü" seçiliyken kasa bağlantısının durumunu her şube için ayrı anlatıyor; yabancı para birimli şubenin kasası bu özete karışmıyor.
+
+## 0.105.15 (20 Aralık 2026)
+
+- Asistanın vardiya kartı yabancı para birimli şubede part-time ücret farkını artık Türk lirasıyla göstermiyor; bu şubede part-time ücretinin hesaplanmadığını söyleyen bir not çıkıyor.
+
+## 0.105.14 (20 Aralık 2026)
+
+- Dışa aktarılan Excel dosyasında "Aylık Alımlar" sayfasının kafe dışı satırları (ör. karaoke), dosya Excel'de yeniden hesaplanınca artık 0'a düşmüyor, faturalardaki tutarı gösteriyor.
+
+## 0.105.13 (20 Aralık 2026)
+
+- Panel asistanındaki "Panel asistanı / Sesli asistan" sekmeleri artık öbür seçicilerle aynı görünüyor: gri şerit üstünde seçili sekme beyaz.
+
+## 0.105.12 (20 Aralık 2026)
+
+- Panelde kart, bölüm ve pencerelerin köşeleri tek ölçüye getirildi; giriş ekranlarının yüklenirken görünen yer tutucusu kartla aynı köşeyi aldı.
+
 ## 0.105.11 (19 Aralık 2026)
 
 - Kasa gün görünümündeki AsilPOS gün sonu ayrıntısında ve gün sonu e-postasında aynı gün iptal edilen açık hesap tahsilatları, AsilPOS bunu bildirdiğinde, ödeme iptallerinden ayrı yazılır: "Tahsilat iptalleri" satırı (sayı ve toplam), tek tek tutar ve neden; Ayrıntı özetinde "N tahsilat iptali". Ödeme iptallerinin sayısı ve toplamı yalnız ödemeleri sayar. Bunu bildirmeyen kasada görünüm aynı; rakamlar ve hesaplar değişmez.

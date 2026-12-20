@@ -35,7 +35,7 @@ export default function ConnectPage({ searchParams }: PageProps<"/baglan">) {
   return (
     <AuthShell>
       {/* İstek ve oturum okunana kadar kartın yeri tutulur (giriş sayfasındaki gibi) */}
-      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[560px] w-full animate-pulse rounded-2xl bg-white/15" />}>
+      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[560px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         <ConnectContent searchParams={searchParams} />
       </Suspense>
     </AuthShell>

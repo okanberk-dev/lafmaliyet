@@ -86,7 +86,7 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
           )
       : Promise.resolve([]),
     db
-      .select({ kind: s.reminders.kind, title: s.reminders.title, dueDate: s.reminders.dueDate, repeat: s.reminders.repeat, active: s.reminders.active })
+      .select({ kind: s.reminders.kind, title: s.reminders.title, muhtasarRolu: s.reminders.muhtasarRolu, dueDate: s.reminders.dueDate, repeat: s.reminders.repeat, active: s.reminders.active })
       .from(s.reminders)
       .where(and(eq(s.reminders.active, true), paraBranchWhereWithShared(s.reminders.branchId, ALL_BRANCHES, branches)))
       .orderBy(asc(s.reminders.dueDate), asc(s.reminders.id)),
