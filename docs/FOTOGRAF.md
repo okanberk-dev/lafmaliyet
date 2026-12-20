@@ -516,7 +516,7 @@ tek fotoğrafta uzun Z raporu (ürün grupları, saatlik satış; rulo ~375 px e
 Z'sinin iki kasa bölümüne okutulması (ikisinde de alan dolmaz; eski kasa bölümünde **Banka POS bölümüne okut**, Banka POS
 bölümünde düğmesiz K.KARTI yönergesi). Betik her durum için belge türünü, doğru / yanlış alanları, işaretleri,
 uyarıları ve okunmayan belgenin metnini, süreyi ve tutarı, sonunda toplamı yazar (veritabanı kullanmaz; tam çalışma
-≈ 0,36 $). Lansmandan önce ve istem değişince bir kez tam çalıştırın (`--max` olmadan hepsi); yeni durum: görseli
+okuma başına ~0,03 $, güçlü modelle okunan yazarkasa Z'sinde ~0,05–0,10 $ tutar). Lansmandan önce ve istem değişince bir kez tam çalıştırın (`--max` olmadan hepsi); yeni durum: görseli
 `make-images.py`'nin sonuna (öncekilerin rastgele sırası değişmesin), beklentiyi `cases.json`'a ekleyin. `--kayitli`
 yalnız betiği sınar: kayıtlı beş yanıt sonradan eklenen görselleri tanımaz, o durumlar türün olağan yanıtını alır
 ve geçmez (kayıtlı yanıtı olmayan her durum; 20 Aralık 2026'da 31 durumun 15'i, betik bu yüzden 1 ile çıkar); yazarkasa

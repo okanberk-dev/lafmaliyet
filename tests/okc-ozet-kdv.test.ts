@@ -180,7 +180,10 @@ test("AsilPOS günü: karşılaştırma toplam KDV'ye değil oran dökümüne ba
     const none = compare({ ...raw, kdvGroups: [] }, okc);
     assert.equal(none.state, "fark", okc.provider);
     assert.deepEqual(none.issues.map(plain), ["Yazarkasa KDV: fotoğrafta yok; AsilPOS'ta %10 130 ₺ · %20 40 ₺"]);
-    assert.equal(none.zNoFromPhoto, null);
+    // AsilPOS'un Z no göndermediği gün: oranlar tam okunuşta Z no fotoğraftan yazılır, oran dökümü yokken ("fark") yazılmaz
+    const noZNo: AsilposPhotoReport = { ...REPORT, okcZNo: null, asilposZNo: null };
+    assert.equal(compare(raw, okc, DAY, noZNo).zNoFromPhoto, "0010", okc.provider);
+    assert.equal(compare({ ...raw, kdvGroups: [] }, okc, DAY, noZNo).zNoFromPhoto, null, okc.provider);
   }
   // Ucuz okunuşta oran dökümünün eksikliği iç denetimde görünmez: güçlü modeli yalnız bu "fark" çağırır
   assert.deepEqual(cheapReadingProblems({ ...raw, kdvGroups: [] }, { expectBatches: false }), []);
