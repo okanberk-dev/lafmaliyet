@@ -942,9 +942,9 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
   }
   const dBarkod = (i: number) => ean(`616900${alti(i)}`);
-  const g1 = new Date(Date.UTC(2026, 4, 18));
-  const g2 = new Date(Date.UTC(2026, 5, 29));
-  const g3 = new Date(Date.UTC(2026, 6, 2));
+  const g1 = new Date(Date.UTC(2026, 2, 11));
+  const g2 = new Date(Date.UTC(2026, 3, 14));
+  const g3 = new Date(Date.UTC(2026, 8, 23));
 
   test("20. Madame Coco dökümü olduğu gibi: önizleme notları, birleşen satır, en yeni fatura; uygulama; aynı dosya 0 işlem; elle kategori korunur; hata dosyası ve geri alma", async () => {
     await db.insert(s.branches).values({ id: "kisumu", name: "Kisumu", sortOrder: 10, ...MAGAZA });

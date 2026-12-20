@@ -3,7 +3,8 @@
 // dosyanın bugünkü yoldan bayt bayt aynı okunması. Veritabanıyla akış tests/perakende-ice-aktarma-db.test.ts'te (20–21).
 //
 // GİZLİLİK: gerçek döküm depoya girmez. Buradaki kitaplar SENTETİKTİR: uydurma adlar, uydurma barkodlar (sağlama hanesi
-// geçerli), uydurma fiyatlar; müşteri adı ve fatura numarası yer tutucudur.
+// geçerli), uydurma kodlar, uydurma fiyatlar ve gerçek faturalarınkinden farklı tarihler; müşteri adı ve fatura numarası yer
+// tutucudur.
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -167,8 +168,8 @@ test("imza: kütüğün her kaydı tutarlı (imza sütunları rol taşır, kodla
 const ALTIN: Record<string, string> = {
   "sablon-KE": "4a3a6cc66ab85591d5e56c42b818fa02e9b0bc6ed29049c4a0ee88272528989e",
   "sablon-TR": "e0cdc420a2515cd1b6550e51e041a051bd4dc76bff69d398d8cbf5062a57b135",
-  "yakin-KE": "5578ccb2f93eeba3853e4a0878bf697b651342f734f70f8b8dc276122addf3ac",
-  "yakin-TR": "5578ccb2f93eeba3853e4a0878bf697b651342f734f70f8b8dc276122addf3ac",
+  "yakin-KE": "990b6ef70a22b070edccd6672856f9ec9d2c33834960aee36ca7c7812ac093bf",
+  "yakin-TR": "990b6ef70a22b070edccd6672856f9ec9d2c33834960aee36ca7c7812ac093bf",
 };
 
 async function basitKitap(basliklar: string[], satirlar: unknown[][]): Promise<Uint8Array> {
@@ -195,9 +196,9 @@ test("imza tutmayan dosya: şablon ve bir imza sütunu eksik döküm bugünkü y
   const yakin = await basitKitap(
     ["Fatura\nTarihi", "Madde\nKodu", "Madde\nAçıklaması", "SKU", "BARKOD", "ETİKET"],
     [
-      [gun(5, 18), "1KTABA0850", "Tabak", "1KTABA0850106.", Number(ean("869000000010")), 1390],
-      [gun(5, 18), "1KTABA0850", "Tabak", "1KTABA0850106.", Number(ean("869000000010")), 1390],
-      [gun(7, 2), "1KHVLU0001", "Havlu", "1KHVLU0001106.", Number(ean("869000000001")), 900],
+      [gun(3, 11), "1KTABA9001", "Tabak", "1KTABA9001204.", Number(ean("869000000010")), 1170],
+      [gun(3, 11), "1KTABA9001", "Tabak", "1KTABA9001204.", Number(ean("869000000010")), 1170],
+      [gun(9, 23), "1KHVLU0001", "Havlu", "1KHVLU0001106.", Number(ean("869000000001")), 900],
     ],
   );
   for (const [ad, b] of [
@@ -222,9 +223,9 @@ test("imza tutmayan dosya: şablon ve bir imza sütunu eksik döküm bugünkü y
 test("eşleme: barkod, SKU (sondaki nokta dahil), grup kodu, ad, renk ve beden niteliği, KASA satış, ETİKET liste fiyatı", async () => {
   const t = await tablo(
     await dokumKitabi([
-      [gun(5, 18), "1KTABA0850", "Deneme Oval Tabak", "106", "Mavi", ".", "616700000011", 1390, 695],
-      [gun(5, 18), "1KTERL0001", "Deneme Kadın Terlik", "001", "Standart", "38", "616700000028", 900, 450],
-      [gun(5, 18), "1KHVLU0001", "Deneme El Havlusu", "015", "Krem", "L-XL", "616700000035", 500, 500],
+      [gun(3, 11), "1KTABA9001", "Deneme Oval Tabak", "204", "Mavi", ".", "616700000011", 1170, 585],
+      [gun(3, 11), "1KTERL0001", "Deneme Kadın Terlik", "001", "Standart", "38", "616700000028", 900, 450],
+      [gun(3, 11), "1KHVLU0001", "Deneme El Havlusu", "015", "Krem", "L-XL", "616700000035", 500, 500],
     ]),
   );
   const r = yol(t, [], { dil: "en" });
@@ -234,12 +235,12 @@ test("eşleme: barkod, SKU (sondaki nokta dahil), grup kodu, ad, renk ve beden n
   assert.deepEqual(kodlar(r.plan), [], "hata ve uyarı yok");
   const a = ekle(r.plan, 2);
   assert.equal(a.barkod, ean("616700000011"));
-  assert.equal(a.sku, "1KTABA0850106.", "SKU olduğu gibi, sondaki nokta dahil");
-  assert.equal(a.grupKodu, "1KTABA0850");
+  assert.equal(a.sku, "1KTABA9001204.", "SKU olduğu gibi, sondaki nokta dahil");
+  assert.equal(a.grupKodu, "1KTABA9001");
   assert.equal(a.ad, "Deneme Oval Tabak");
   assert.deepEqual(a.nitelikler, [{ name: "Colour", value: "Mavi" }], '"." beden yazılmaz');
-  assert.equal(a.fiyat, 695_00, "KASA satış fiyatı, şubenin para biriminde (dönüşüm yok)");
-  assert.equal(a.listeFiyati, 1390_00, "ETİKET liste fiyatı");
+  assert.equal(a.fiyat, 585_00, "KASA satış fiyatı, şubenin para biriminde (dönüşüm yok)");
+  assert.equal(a.listeFiyati, 1170_00, "ETİKET liste fiyatı");
   assert.equal(a.kategoriYolu, "Tableware > Plates", "yeni ürünün kategorisi önekten, şubenin dilinde");
   const b = ekle(r.plan, 3);
   assert.deepEqual(b.nitelikler, [{ name: "Size", value: "38" }], '"Standart" renk yazılmaz');
@@ -256,7 +257,7 @@ test("eşleme: barkod, SKU (sondaki nokta dahil), grup kodu, ad, renk ve beden n
   assert.deepEqual(tr.girdi!.sutunlar.filter((x) => x.startsWith("nitelik:")), ["nitelik:Renk", "nitelik:Beden"]);
   assert.deepEqual(ekle(tr.plan, 3).nitelikler, [{ name: "Beden", value: "38" }]);
   assert.equal(ekle(tr.plan, 2).kategoriYolu, "Sofra > Tabak");
-  assert.equal(ekle(tr.plan, 2).fiyat, 695_00, "TRY'de de aynı sayı: para dönüşümü yok");
+  assert.equal(ekle(tr.plan, 2).fiyat, 585_00, "TRY'de de aynı sayı: para dönüşümü yok");
 });
 
 test("eşleme: okunmayan sütunlar (fatura tarihi, numarası, müşteri, renk kodu) yorumlanmaz; okunan sütundaki tarih hücresi hatadır", async () => {
@@ -265,7 +266,7 @@ test("eşleme: okunmayan sütunlar (fatura tarihi, numarası, müşteri, renk ko
   const ws = wb.addWorksheet("Sayfa1");
   ws.addRow(BASLIKLAR);
   ws.addRow(["bozuk tarih", gun(1, 2), gun(3, 4), "1KKUPA0001", "Deneme Kupa", gun(5, 6), "Beyaz", ".", "1KKUPA0001X.", ean("616700000042"), 400, 200]);
-  ws.addRow([gun(5, 18), "FAT-1", "Deneme", "1KKUPA0002", gun(1, 2), "001", "Beyaz", ".", "1KKUPA0002001.", ean("616700000059"), 400, 200]);
+  ws.addRow([gun(3, 11), "FAT-1", "Deneme", "1KKUPA0002", gun(1, 2), "001", "Beyaz", ".", "1KKUPA0002001.", ean("616700000059"), 400, 200]);
   const r = yol(await tablo(new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer)), []);
   assert.deepEqual(kodlar(r.plan, 2), [], "okunmayan sütundaki tarih satırı düşürmez");
   assert.equal(ekle(r.plan, 2).ad, "Deneme Kupa");
@@ -275,9 +276,9 @@ test("eşleme: okunmayan sütunlar (fatura tarihi, numarası, müşteri, renk ko
 test("eşleme: ETİKET KASA'dan küçükse ürün kuralı; KES'te kuruşlu KASA reddedilir; boş KASA yeni üründe eksik", async () => {
   const t = await tablo(
     await dokumKitabi([
-      [gun(5, 18), "1KBARD0001", "Deneme Bardak", "001", "Seffaf", ".", "616700000066", 300, 400],
-      [gun(5, 18), "1KBARD0002", "Deneme Bardak 2", "001", "Seffaf", ".", "616700000073", 1391, 695.5],
-      [gun(5, 18), "1KBARD0003", "Deneme Bardak 3", "001", "Seffaf", ".", "616700000080", 300, null],
+      [gun(3, 11), "1KBARD0001", "Deneme Bardak", "001", "Seffaf", ".", "616700000066", 300, 400],
+      [gun(3, 11), "1KBARD0002", "Deneme Bardak 2", "001", "Seffaf", ".", "616700000073", 1171, 585.5],
+      [gun(3, 11), "1KBARD0003", "Deneme Bardak 3", "001", "Seffaf", ".", "616700000080", 300, null],
     ]),
   );
   const r = yol(t, []);
@@ -287,15 +288,15 @@ test("eşleme: ETİKET KASA'dan küçükse ürün kuralı; KES'te kuruşlu KASA 
   // TRY'de kuruş geçer (şubenin profili okunur, sabit yok)
   const tr = yol(t, [], { sube: TR, dil: "tr" });
   assert.deepEqual(kodlar(tr.plan, 3), []);
-  assert.equal(ekle(tr.plan, 3).fiyat, 695_50);
+  assert.equal(ekle(tr.plan, 3).fiyat, 585_50);
 });
 
 // ---------------------------------------------------------------- Yinelenen satır
 
 test("yinelenen: okunan alanları birebir aynı satırlar tek satıra iner (sayısı notta); ilk satır kalır", async () => {
-  const s1: DokumSatiri = [gun(5, 18), "1KHALI0001", "Deneme Hali", "100", "Gri", ".", "616700000097", 2000, 1000];
-  const s2: DokumSatiri = [gun(6, 29), "1KHALI0002", "Deneme Hali 2", "100", "Gri", ".", "616700000103", 2000, 1000];
-  const t = await tablo(await dokumKitabi([s1, s2, [gun(6, 29), ...s1.slice(1)] as DokumSatiri, [gun(7, 2), ...s1.slice(1)] as DokumSatiri, [gun(7, 2), ...s2.slice(1)] as DokumSatiri]));
+  const s1: DokumSatiri = [gun(3, 11), "1KHALI0001", "Deneme Hali", "100", "Gri", ".", "616700000097", 2000, 1000];
+  const s2: DokumSatiri = [gun(4, 14), "1KHALI0002", "Deneme Hali 2", "100", "Gri", ".", "616700000103", 2000, 1000];
+  const t = await tablo(await dokumKitabi([s1, s2, [gun(4, 14), ...s1.slice(1)] as DokumSatiri, [gun(9, 23), ...s1.slice(1)] as DokumSatiri, [gun(9, 23), ...s2.slice(1)] as DokumSatiri]));
   const r = yol(t, []);
   assert.deepEqual(
     r.girdi!.satirlar.map(([n]) => n),
@@ -313,9 +314,9 @@ test("yinelenen: aynı barkod yalnız fiyatta ayrışıyor ve tarihler farklı: 
   const govde = "616700000110";
   const t = await tablo(
     await dokumKitabi([
-      [gun(5, 18), "1KSAAT0001", "Deneme Saat", "200", "Siyah", ".", govde, 3000, 1500],
-      [gun(7, 2), "1KSAAT0001", "Deneme Saat", "200", "Siyah", ".", govde, 3200, 1600],
-      [gun(6, 29), "1KSAAT0001", "Deneme Saat", "200", "Siyah", ".", govde, 3000, 1500],
+      [gun(3, 11), "1KSAAT0001", "Deneme Saat", "200", "Siyah", ".", govde, 3000, 1500],
+      [gun(9, 23), "1KSAAT0001", "Deneme Saat", "200", "Siyah", ".", govde, 3200, 1600],
+      [gun(4, 14), "1KSAAT0001", "Deneme Saat", "200", "Siyah", ".", govde, 3000, 1500],
     ]),
   );
   const r = yol(t, []);
@@ -335,19 +336,19 @@ test("yinelenen: aynı barkod yalnız fiyatta ayrışıyor ve tarihler farklı: 
   assert.equal(ICE_SORUNLARI.dokum_eski_fatura.seviye, "uyari");
   assert.equal(
     iceSorunMetni(u, "en", "KE").replace(/\s/g, " "),
-    "The price differs between invoices: the newest invoice (02/07/2026) was used, price 1,600 KES, list price 3,200 KES; the 29/06/2026 invoice on row 2 had 1,500 KES, list price 3,000 KES",
+    "The price differs between invoices: the newest invoice (23/09/2026) was used, price 1,600 KES, list price 3,200 KES; the 14/04/2026 invoice on row 2 had 1,500 KES, list price 3,000 KES",
   );
-  assert.match(iceSorunMetni(u, "tr", "KE"), /^Fiyat faturadan faturaya farklı: en yeni faturanın \(02\.07\.2026\) fiyatı /);
+  assert.match(iceSorunMetni(u, "tr", "KE"), /^Fiyat faturadan faturaya farklı: en yeni faturanın \(23\.09\.2026\) fiyatı /);
   assert.equal(r.girdi!.notlar.find((n) => n.kod === "dokum_yinelenen")?.param?.sayi, 1, "birebir aynı satır notta; fiyat seçimi uyarıda");
 });
 
 test("yinelenen: aynı tarihli fiyat farkı ve fiyat dışı fark seçilmez, iki satır da bugünkü kuralla hatalı", async () => {
   const t = await tablo(
     await dokumKitabi([
-      [gun(5, 18), "1KVAZO0001", "Deneme Vazo", "300", "Yesil", ".", "616700000127", 1000, 500],
-      [gun(5, 18), "1KVAZO0001", "Deneme Vazo", "300", "Yesil", ".", "616700000127", 1200, 600],
-      [gun(5, 18), "1KVAZO0002", "Deneme Vazo B", "300", "Yesil", ".", "616700000134", 1000, 500],
-      [gun(7, 2), "1KVAZO0002", "Deneme Vazo B yeni ad", "300", "Yesil", ".", "616700000134", 1000, 500],
+      [gun(3, 11), "1KVAZO0001", "Deneme Vazo", "300", "Yesil", ".", "616700000127", 1000, 500],
+      [gun(3, 11), "1KVAZO0001", "Deneme Vazo", "300", "Yesil", ".", "616700000127", 1200, 600],
+      [gun(3, 11), "1KVAZO0002", "Deneme Vazo B", "300", "Yesil", ".", "616700000134", 1000, 500],
+      [gun(9, 23), "1KVAZO0002", "Deneme Vazo B yeni ad", "300", "Yesil", ".", "616700000134", 1000, 500],
     ]),
   );
   const r = yol(t, []);
@@ -360,10 +361,10 @@ test("yinelenen: aynı tarihli fiyat farkı ve fiyat dışı fark seçilmez, iki
 });
 
 test("dokumTarihi: tarih hücresi ve yaygın yazımlar; okunamayan null", () => {
-  assert.equal(dokumTarihi({ d: "2026-05-18" }), "2026-05-18");
-  assert.equal(dokumTarihi("18.05.2026"), "2026-05-18");
-  assert.equal(dokumTarihi("2/7/2026"), "2026-07-02");
-  assert.equal(dokumTarihi("2026-07-02"), "2026-07-02");
+  assert.equal(dokumTarihi({ d: "2026-03-11" }), "2026-03-11");
+  assert.equal(dokumTarihi("11.03.2026"), "2026-03-11");
+  assert.equal(dokumTarihi("23/9/2026"), "2026-09-23");
+  assert.equal(dokumTarihi("2026-09-23"), "2026-09-23");
   assert.equal(dokumTarihi({ n: 46160 }), null);
   assert.equal(dokumTarihi("dün"), null);
   assert.equal(dokumTarihi(null), null);
@@ -403,9 +404,9 @@ test("kategori: önek tablosu iki seviyeli, iki dilli, önekler tekil; her yol k
 test("kategori: yalnız YENİ ürüne yazılır; var olan ürünün (elle düzeltilmiş) kategorisi değişmez; tabloda olmayan önek kategorisiz", async () => {
   const t = await tablo(
     await dokumKitabi([
-      [gun(5, 18), "1KHVLU0001", "Deneme Havlu", "015", "Krem", ".", "616700000141", 600, 300],
-      [gun(5, 18), "1KHVLU0002", "Deneme Havlu 2", "015", "Krem", ".", "616700000158", 600, 300],
-      [gun(5, 18), "1KRYLS0001", "Deneme Royal", "015", "Krem", ".", "616700000165", 600, 300],
+      [gun(3, 11), "1KHVLU0001", "Deneme Havlu", "015", "Krem", ".", "616700000141", 600, 300],
+      [gun(3, 11), "1KHVLU0002", "Deneme Havlu 2", "015", "Krem", ".", "616700000158", 600, 300],
+      [gun(3, 11), "1KRYLS0001", "Deneme Royal", "015", "Krem", ".", "616700000165", 600, 300],
     ]),
   );
   const var_ = urun({ id: 7, barkod: ean("616700000141"), sku: "1KHVLU0001015.", ad: "Deneme Havlu", grupKodu: "1KHVLU0001", kategoriYolu: "Elle > Duzeltildi", fiyat: 250_00, listeFiyati: 600_00, nitelikler: [{ name: "Colour", value: "Krem" }] });
@@ -428,11 +429,61 @@ test("kategori: yalnız YENİ ürüne yazılır; var olan ürünün (elle düzel
   assert.equal(ikinci.plan.sayilar.degismeyen, 3);
 });
 
+test("eşleme: ETİKET KASA'ya eşitse var olan ürünün eski liste fiyatı silinir (boş hücre gibi yerinde kalmaz)", async () => {
+  const t = await tablo(
+    await dokumKitabi([
+      [gun(3, 11), "1KKUPA0011", "Deneme Kupa A", "001", "Beyaz", ".", "616700000219", 1500, 1500],
+      [gun(3, 11), "1KKUPA0012", "Deneme Kupa B", "001", "Beyaz", ".", "616700000226", 800, 800],
+      [gun(3, 11), "1KKUPA0013", "Deneme Kupa C", "001", "Beyaz", ".", "616700000233", 450, 450],
+    ]),
+  );
+  const d = dokumGirdisi(t, { dil: "en", currency: "KES" });
+  assert.ok(d && !("hata" in d), "döküm");
+  assert.deepEqual(
+    d.girdi.satirlar.map(([, h]) => h.at(-1)),
+    ["-", "-", "-"],
+    "eşit ETİKET temizleme işareti olur",
+  );
+  const ortak = { grupKodu: null, nitelikler: [{ name: "Colour", value: "Beyaz" }] };
+  const katalog = [
+    urun({ id: 1, barkod: ean("616700000219"), sku: "1KKUPA0011001.", ad: "Deneme Kupa A", ...ortak, grupKodu: "1KKUPA0011", fiyat: 500_00, listeFiyati: 1000_00 }),
+    urun({ id: 2, barkod: ean("616700000226"), sku: "1KKUPA0012001.", ad: "Deneme Kupa B", ...ortak, grupKodu: "1KKUPA0012", fiyat: 500_00, listeFiyati: 1000_00 }),
+    urun({ id: 3, barkod: ean("616700000233"), sku: "1KKUPA0013001.", ad: "Deneme Kupa C", ...ortak, grupKodu: "1KKUPA0013", fiyat: 450_00, listeFiyati: null }),
+  ];
+  const r = yol(t, katalog);
+  assert.deepEqual(
+    kodlar(r.plan).filter((k) => ICE_SORUNLARI[k].seviye === "hata"),
+    [],
+    "liste fiyatı satış fiyatından küçük hatası yok (fiyat sıçraması yalnız uyarı)",
+  );
+  const g = (satir: number) => {
+    const i = r.plan.islemler.find((x) => x.satir === satir);
+    assert.ok(i && i.tur === "guncelle", `${satir}. satır güncellenir`);
+    return i.sonra;
+  };
+  assert.deepEqual(g(2), { fiyat: 1500_00, listeFiyati: null }, "fiyat yükselir, eski liste fiyatı silinir");
+  assert.deepEqual(g(3), { fiyat: 800_00, listeFiyati: null }, "var olmayan indirim kalmaz");
+  assert.ok(!r.plan.islemler.some((x) => x.satir === 4), "liste fiyatı olmayan üründe değişiklik yok");
+  // Uygulanmış katalogla ikinci yükleme: 0 işlem
+  const uygulanmis = katalog.map((k, i) => ({ ...k, ...(i === 0 ? { fiyat: 1500_00, listeFiyati: null } : i === 1 ? { fiyat: 800_00, listeFiyati: null } : {}) }));
+  const ikinci = yol(t, uygulanmis);
+  assert.equal(ikinci.plan.islemler.length, 0, "aynı dosya ikinci kez 0 işlem");
+  assert.equal(ikinci.plan.sayilar.degismeyen, 3);
+  // Şablon dosyasındaki karşılığıyla aynı sonuç (Price 1500, List price "-")
+  const sablon = await tablo(
+    await basitKitap(["Barcode", "Price (KES)", "List price (KES)"], [[ean("616700000219"), 1500, "-"]]),
+  );
+  const s = yol(sablon, katalog);
+  const sg = s.plan.islemler.find((x) => x.satir === 2);
+  assert.ok(sg && sg.tur === "guncelle");
+  assert.deepEqual(sg.sonra, g(2));
+});
+
 // ---------------------------------------------------------------- Notlar ve dosya
 
 test("not: biçimin tanındığını ve neyi nereden okuduğunu iki dilde söyler; tanınmayan fazladan sütun listelenir, Error ve Row sessiz", async () => {
   const t = await tablo(
-    await dokumKitabi([[gun(5, 18), "1KKUPA0001", "Deneme Kupa", "001", "Beyaz", ".", "616700000172", 400, 200]], {
+    await dokumKitabi([[gun(3, 11), "1KKUPA0001", "Deneme Kupa", "001", "Beyaz", ".", "616700000172", 400, 200]], {
       basliklar: [...BASLIKLAR.slice(0, 12)],
     }),
   );
@@ -457,7 +508,7 @@ test("not: biçimin tanındığını ve neyi nereden okuduğunu iki dilde söyle
 });
 
 test("dosya: aynı role iki sütun dosya hatası; yalnız boş satırlar veri_yok; CSV dökümü de tanınır", async () => {
-  const t = await tablo(await dokumKitabi([[gun(5, 18), "1KKUPA0001", "Deneme Kupa", "001", "Beyaz", ".", "616700000189", 400, 200]]));
+  const t = await tablo(await dokumKitabi([[gun(3, 11), "1KKUPA0001", "Deneme Kupa", "001", "Beyaz", ".", "616700000189", 400, 200]]));
   const cift = dokumGirdisi({ ...t, basliklar: [...t.basliklar, "Barkod"], satirlar: t.satirlar.map(([n, h]) => [n, [...h, null]]) }, { dil: "en", currency: "KES" });
   assert.ok(cift && "hata" in cift && cift.hata.kod === "cift_sutun", "iki barkod sütunu");
   const bos = dokumGirdisi({ ...t, satirlar: [[2, t.basliklar.map(() => null)]] }, { dil: "en", currency: "KES" });
@@ -467,7 +518,7 @@ test("dosya: aynı role iki sütun dosya hatası; yalnız boş satırlar veri_yo
   const { baslikPuani } = await import("../src/lib/perakende/ice-aktarma");
   const csv = [
     BASLIKLAR.map((b) => `"${b}"`).join(";"),
-    `18.05.2026;FAT-1;Deneme;1KKUPA0001;Deneme Kupa;001;Beyaz;.;1KKUPA0001001.;${ean("616700000189")};400;200`,
+    `11.03.2026;FAT-1;Deneme;1KKUPA0001;Deneme Kupa;001;Beyaz;.;1KKUPA0001001.;${ean("616700000189")};400;200`,
   ].join("\r\n");
   const c = csvCoz(metinCoz(new TextEncoder().encode(csv)).metin, (b) => baslikPuani(b, "KES", "KE"));
   assert.ok(!("hata" in c), "CSV okunur");
@@ -480,8 +531,8 @@ test("dosya: aynı role iki sütun dosya hatası; yalnız boş satırlar veri_yo
 test("hatalı satır dosyası: dökümün özgün başlıklarıyla iner, düzeltilip yüklenince yine döküm olarak tanınır; tam rapor yazılır", async () => {
   const t = await tablo(
     await dokumKitabi([
-      [gun(5, 18), "1KTABA0001", "Deneme Tabak", "106", "Mavi", ".", "616700000196", 1000, 500],
-      [gun(5, 18), "1KTABA0002", "Deneme Tabak 2", "106", "Standart", ".", "616700000202", 300, 400],
+      [gun(3, 11), "1KTABA0001", "Deneme Tabak", "106", "Mavi", ".", "616700000196", 1000, 500],
+      [gun(3, 11), "1KTABA0002", "Deneme Tabak 2", "106", "Standart", ".", "616700000202", 300, 400],
     ]),
   );
   const r = yol(t, []);
@@ -514,7 +565,7 @@ test("hatalı satır dosyası: dökümün özgün başlıklarıyla iner, düzelt
   assert.equal(a.kategoriYolu, "Tableware > Plates", "kategori yeniden önekten");
   assert.ok(!ikinci.girdi!.notlar.some((n) => n.kod === "yok_sayilan_sutunlar"), "Error ve Row sessiz");
   // Tam rapor dökümün uyarısını ve notunu iki dilde yazar
-  const rb = raporKitabi({ ...rapor, sorunlar: [...rapor.sorunlar, iceSorun("dokum_eski_fatura", { satir: 2, sutun: "fiyat", param: { eskiTarih: "2026-05-18", yeniTarih: "2026-07-02", eskiFiyat: 100, yeniFiyat: 200, para: "KES", eskiSatir: 9 } })] }, r.plan.sayilar, { dil: "tr", country: "KE", currency: "KES", maliyet: true });
+  const rb = raporKitabi({ ...rapor, sorunlar: [...rapor.sorunlar, iceSorun("dokum_eski_fatura", { satir: 2, sutun: "fiyat", param: { eskiTarih: "2026-03-11", yeniTarih: "2026-09-23", eskiFiyat: 100, yeniFiyat: 200, para: "KES", eskiSatir: 9 } })] }, r.plan.sayilar, { dil: "tr", country: "KE", currency: "KES", maliyet: true });
   const uy = rb.getWorksheet("Uyarılar")!;
   assert.match(String(uy.getCell("D2").value), /liste fiyatı \(boş\) alındı/, "boş liste fiyatı (boş) yazılır");
 });
@@ -525,7 +576,7 @@ test("önizleme = uygulama: dökümün planı aynı girdiden yeniden kurulunca a
     const g = `6167${String(10000000 + i).padStart(8, "0")}`;
     const s: DokumSatiri = [gun(5 + (i % 3), 2), `1K${["HVLU", "TABA", "HALI", "ZZZZ"][i % 4]}${String(i).padStart(4, "0")}`, `Deneme ${i}`, "001", i % 5 ? "Krem" : "Standart", i % 7 ? "." : "M", g, 1000 + i * 2, 500 + i];
     satirlar.push(s);
-    if (i % 3 === 0) satirlar.push([gun(7, 2), ...s.slice(1)] as DokumSatiri);
+    if (i % 3 === 0) satirlar.push([gun(9, 23), ...s.slice(1)] as DokumSatiri);
   }
   const t = await tablo(await dokumKitabi(satirlar));
   const ilk = yol(t, []);
@@ -555,5 +606,5 @@ test("saflık: döküm dosyası sunucuya, veritabanına ve tablo adlarına bağl
   assert.ok(!/server-only|@\/server\/|drizzle-orm|exceljs/.test(kaynak), "saf");
   assert.ok(!/perakende_urunler|perakendeUrunler|perakende_ice_aktarma|tuzla|marina/i.test(kaynak), "tablo ve kafe adı yok");
   // Gerçek dökümün müşteri adı, fatura numarası ve fiyatı depoya girmez: kaynakta yalnız sütun adları ve önekler var
-  assert.ok(!/\b(LTD|LİMİTED|ŞİRKETİ|MCC\d+)\b/i.test(kaynak), "müşteri ve fatura numarası yok");
+  assert.ok(!/\b(LTD|LİMİTED|ŞİRKETİ|[A-Z]{3}20\d{11})\b/i.test(kaynak), "müşteri ve fatura numarası yok");
 });

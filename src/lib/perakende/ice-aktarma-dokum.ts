@@ -270,12 +270,17 @@ interface DokumSatiri {
   no: number;
   hucreler: HamHucre[];
   tarih: string | null;
+  /** Liste fiyatı satış fiyatına eşitti: seçimden sonra hücreye temizleme işareti ("-") yazılır */
+  esit: boolean;
 }
 
 /** Uyarının değişkenleri: boş tutar (liste fiyatı yok) anahtar olarak yazılmaz, metin onu "(boş)" diye yazar */
 function tutarlar(p: Record<string, string | number | null | undefined>): Record<string, string | number> {
   return Object.fromEntries(Object.entries(p).filter((x): x is [string, string | number] => x[1] != null));
 }
+
+/** Şablon dosyasındaki temizleme işareti (boş hücre "değiştirme" demektir) */
+const TEMIZLE_ISARETI = "-";
 
 /** Hücrenin karşılaştırma metni (kırpılmış görünen metin) */
 const karsilastir = (h: HamHucre) => hucreMetni(h).trim();
@@ -285,8 +290,9 @@ const karsilastir = (h: HamHucre) => hucreMetni(h).trim();
  * tablo taslağın girdisine çevrilir: sütunlar kanonik adlarla ("barkod", "sku", "grupKodu", "ad", "nitelik:<Renk>",
  * "nitelik:<Beden>", "fiyat", "listeFiyati"), başlıklar dosyanın özgün başlıkları (hatalı satır dosyası özgün biçimde iner ve
  * yeniden yüklenince yine tanınır), hücreler ham (yorum planda: tarih, bilimsel gösterim, tutar kuralları aynı). Boş renk
- * ve beden değeri boş hücre olur; liste fiyatı satış fiyatına eşitse boş hücre olur. Yinelenen satırlar birleşir (notta
- * sayı), yalnız fiyatta ayrışanlarda en yeni fatura kalır (uyarı). Yeni ürünün kategorisi `yeniKategoriler`'de
+ * ve beden değeri boş hücre olur; liste fiyatı satış fiyatına eşitse temizleme işareti ("-") olur (var olan ürünün eski
+ * liste fiyatı kalkar). Yinelenen satırlar birleşir (notta sayı), yalnız fiyatta ayrışanlarda en yeni fatura kalır (uyarı).
+ * Yeni ürünün kategorisi `yeniKategoriler`'de
  */
 export function dokumGirdisi(
   tablo: OkunanTablo,
@@ -317,6 +323,8 @@ export function dokumGirdisi(
   const bosRenk = new Set(bicim.bosRenk);
   const bosBeden = new Set(bicim.bosBeden);
   const tarihYeri = yer.get("tarih")?.[0];
+  const fi = roller.indexOf("fiyat");
+  const li = roller.indexOf("listeFiyati");
 
   // Kanonik hücreler
   const satirlar: DokumSatiri[] = [];
@@ -327,15 +335,17 @@ export function dokumGirdisi(
       if (r === "beden" && v !== null && bosBeden.has(karsilastir(v))) return null;
       return v;
     });
-    const fi = roller.indexOf("fiyat");
-    const li = roller.indexOf("listeFiyati");
+    let esit = false;
     if (fi >= 0 && li >= 0 && hucreler[fi] !== null && hucreler[li] !== null) {
       const f = dosyaTutariOku(hucreler[fi], o.currency);
       const l = dosyaTutariOku(hucreler[li], o.currency);
-      if ("deger" in f && "deger" in l && f.deger === l.deger) hucreler[li] = null;
+      if ("deger" in f && "deger" in l && f.deger === l.deger) {
+        hucreler[li] = null;
+        esit = true;
+      }
     }
     if (hucreler.every((x) => x === null)) continue;
-    satirlar.push({ no, hucreler, tarih: tarihYeri === undefined ? null : dokumTarihi(h[tarihYeri] ?? null) });
+    satirlar.push({ no, hucreler, tarih: tarihYeri === undefined ? null : dokumTarihi(h[tarihYeri] ?? null), esit });
   }
 
   // 1. Okunan alanları birebir aynı satırlar birleşir (ilk satır kalır)
@@ -409,6 +419,9 @@ export function dokumGirdisi(
     }
   }
   kalan.sort((a, b) => a.no - b.no);
+  // Eşit liste fiyatı "liste fiyatı yok" demektir: var olan üründeki eski liste fiyatı temizlenir (yeni üründe ve liste
+  // fiyatı olmayan üründe değişiklik yok). İşaret seçimden SONRA yazılır: önce yazılsa tutar okunamaz sayılırdı
+  for (const s of kalan) if (s.esit) s.hucreler[li] = TEMIZLE_ISARETI;
   uyarilar.sort((a, b) => (a.satir ?? 0) - (b.satir ?? 0));
   if (!kalan.length) return { hata: iceSorun("veri_yok") };
 

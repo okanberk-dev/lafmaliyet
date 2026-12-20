@@ -34,8 +34,12 @@ function ozet(sureler: number[]): string {
 }
 
 async function main() {
-  if (!isLocalDbUrl(SUNUCU) || !DOSYA) {
-    console.error("OLCUM_SUNUCU_URL (bu bilgisayardaki Postgres) ve DOKUM_DOSYASI (yerel .xlsx) gerekli");
+  if (!isLocalDbUrl(SUNUCU)) {
+    console.error("OLCUM_SUNUCU_URL bu bilgisayardaki bir Postgres olmalı (ör. postgres://ci:ci@localhost:5432/postgres)");
+    process.exit(2);
+  }
+  if (!DOSYA) {
+    console.error("DOKUM_DOSYASI gerekli (yerel .xlsx)");
     process.exit(2);
   }
   const bayt = new Uint8Array(readFileSync(DOSYA));

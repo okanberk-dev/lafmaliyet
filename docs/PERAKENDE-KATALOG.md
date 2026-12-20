@@ -699,7 +699,7 @@ bugünkü yoldan okunur ve **bayt bayt aynı** sonucu verir (şablon ve şablona
 | Renk Açıklaması | Nitelik "Colour" (İngilizce şube) / "Renk" (Türkçe şube) | "Standart" yazılmaz |
 | Beden | Nitelik "Size" / "Beden" | "." ya da boş yazılmaz |
 | KASA | Fiyat (kasanın satış fiyatı) | Şubenin para biriminde |
-| ETİKET | Liste fiyatı | KASA'ya eşitse liste fiyatı yok; KASA'dan küçükse bugünkü kural (satır hatalı) |
+| ETİKET | Liste fiyatı | KASA'ya eşitse liste fiyatı yok: yeni üründe boş kalır, var olan ürünün eski liste fiyatı silinir (şablondaki "-" gibi); KASA'dan küçükse bugünkü kural (satır hatalı) |
 | Renk Kodu | okunmaz | Renk kodu SKU'nun içinde |
 | Fatura Tarihi | okunmaz (yalnız yinelenen satırın en yenisini seçmek için) | Tarih hücresi satırı hataya düşürmez |
 | E-Fatura Seri Numarası, Müşteri Firma Adı | okunmaz | Tarih hücresi de olsa satırı hataya düşürmez |
@@ -729,7 +729,7 @@ değil kanonik hücreleri saklar (`girdi.dokum` biçimin kodu, `yeniKategoriler`
 önizleme = uygulama (plan karması), geri alma, "aynı dosya yeniden = 0 işlem" ve tam rapor şablon dosyasındaki gibi çalışır.
 **Hatalı satır dosyası** dökümün okunan sütunlarını **dökümün kendi başlıklarıyla** taşır (Error ve Row ile Madde Kodu, Madde
 Açıklaması, Renk Açıklaması, Beden, SKU, BARKOD, ETİKET, KASA; okunmayan sütunlar dosyada yok, "Standart" renk ve "." beden boş
-hücre, ETİKET'i KASA'ya eşit satırda ETİKET boş): düzeltilip yüklenince yine döküm olarak tanınır. Kararın izin verdiği şablon
+hücre, ETİKET'i KASA'ya eşit satırda ETİKET "-"): düzeltilip yüklenince yine döküm olarak tanınır. Kararın izin verdiği şablon
 başlıklarına gerek kalmadı.
 
 **Gizlilik.** Gerçek döküm yalnız yerelde ölçüm ve doğrulama için kullanıldı; depoya konmaz. Testler, belgeler ve kayıtlar

@@ -381,7 +381,7 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
 
 const DOKUM_TUTARLARI = new Set(["eskiFiyat", "yeniFiyat", "eskiListe", "yeniListe"]);
 
-/** ISO günün dildeki yazımı: Türkçede 18.05.2026, İngilizcede 18/05/2026 (biçimi tutmazsa olduğu gibi) */
+/** ISO günün dildeki yazımı: Türkçede 31.01.2026, İngilizcede 31/01/2026 (biçimi tutmazsa olduğu gibi) */
 function gunMetni(iso: string, dil: SubeDili | string | null | undefined): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
