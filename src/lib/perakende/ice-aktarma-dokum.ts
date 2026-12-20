@@ -211,12 +211,12 @@ export const TEDARIKCI_BICIMLERI: readonly TedarikciBicimi[] = [
     kategoriler: MADAME_COCO_KATEGORILERI,
     aciklama: {
       tr:
-        "ad Madde Açıklaması'ndan, grup kodu Madde Kodu'ndan, stok kodu SKU'dan, barkod BARKOD'dan; Renk Açıklaması {renk}, Beden {beden} " +
+        "ad Madde Açıklaması'ndan, grup kodu Madde Kodu'ndan, stok kodu SKU'dan, barkod BARKOD'dan; Renk Açıklaması \"{renk}\", Beden \"{beden}\" " +
         'niteliği olur ("Standart" renk ve "." beden yazılmaz); satış fiyatı KASA\'dan, liste fiyatı ETİKET\'ten ({para}; KASA\'ya eşitse liste ' +
         "fiyatı yok). Fatura Tarihi, E-Fatura Seri Numarası, Müşteri Firma Adı ve Renk Kodu okunmaz (renk kodu stok kodunun içinde)",
       en:
-        "name from Madde Aciklamasi, group code from Madde Kodu, SKU from SKU, barcode from BARKOD; Renk Aciklamasi becomes the {renk} " +
-        'attribute and Beden the {beden} attribute ("Standart" colour and "." size are left out); selling price from KASA, list price from ' +
+        "name from Madde Aciklamasi, group code from Madde Kodu, SKU from SKU, barcode from BARKOD; Renk Aciklamasi becomes the \"{renk}\" " +
+        'attribute and Beden the "{beden}" attribute ("Standart" colour and "." size are left out); selling price from KASA, list price from ' +
         "ETIKET (in {para}; no list price when it equals KASA). The invoice date, invoice number, customer and colour code columns are not read " +
         "(the colour code is part of the SKU)",
     },
