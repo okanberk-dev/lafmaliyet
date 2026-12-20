@@ -253,6 +253,7 @@ gün, yöneticinin satırı). Kural saf olarak
 | Kontrol listesinin (açılış, kapanış) | kaydın gününden 60 gün sonra; yeniden çekilenin eskisi hemen |
 | Bağı kalkan (satır silindi, fotoğraf değişti) | 7 gün sonra (Geri al payı) |
 | Silinen kasa raporunun | 30 gün sonra |
+| Kalıcı silinen şubenin kayıtlarının (kasa raporu, kasadan çıkan, harcama, kontrol listesi, AsilPOS gün sonunun rapor bekleyen fotoğrafları) | 7 gün sonra; başka şubenin ya da işletme genelinin kaydına (ör. Cari'deki tedarikçi kaydı) bağlı olan ya da bekleyen bir istekte tutulan kalır ([SUBE.md](SUBE.md) › Kalıcı silme) |
 | Onay bekleyen bir istekte tutulan (geç kasa raporu) | istek beklerken silinmez, hiçbir kayda bağlanamaz; onayda raporla bağlanır (180 gün; banka POS Z 400 gün); ret ya da yöneticinin günü kendisi girmesiyle 30 gün, geri çekme ya da istekten çıkarma ile 7 gün sonra |
 | Onay bekleyen kasadan çıkan isteğinin fişi | istek beklerken silinmez; onayda satıra bağlanır (400 gün); ret, geri çekme ya da süre dolması (14 gün) ile 7 gün sonra |
 | Yöneticinin onayıyla rapordan kaldırılan Z / POS fotoğrafı | 30 gün sonra (okuması kalır) |
@@ -491,8 +492,9 @@ değil); indirilen yedek dosyası sizde, sizin sakladığınız kadar kalır ([Y
   yanıtları sentetiktir (`tests/fixtures/foto/okc.json`, `okc-batch.json`, `okc-tek-oran.json`,
   `okc-yanlis-toplam.json`; son ikisi testlerde kullanılır; canlı değerlendirmede gerçekleriyle değişir): POS fişi
   görseli yalnız banka gün sonunu, eski kasa Z görseli **Eski kasa bölümüne okut**'u, market ve talimatlı fiş görselleri
-  yanlış belgeyi, öteki her görsel örnek yazarkasa Z'sini (`okc.json`) döner. Başka bir fotoğrafa türün olağan yanıtı
-  döner.
+  yanlış belgeyi, ÖZET'li yazarkasa Z'si görselleri (`yazarkasa-z-ozet.jpg`, `yazarkasa-z-ozet-oransiz.jpg`) kendi
+  yanıtlarını (`okc-ozet.json`, `okc-ozet-oransiz.json`), öteki her görsel örnek yazarkasa Z'sini (`okc.json`) döner.
+  Başka bir fotoğrafa türün olağan yanıtı döner.
 - Gerçek okuma için anahtarı yalnız kabukta verin: `export ANTHROPIC_API_KEY=$(cat <anahtar dosyanız>)`. Depoya ya
   da `.env` dosyasına yazmayın, ekrana basmayın.
 - **Testler** (`npm test`, ağ ve anahtar gerekmez): `tests/fotograf-okuma.test.ts` (okumaların forma gidecek hâli ve
@@ -509,17 +511,17 @@ FOTO_EVAL=1 ANTHROPIC_API_KEY=… npx tsx scripts/foto-eval/run.ts --max 4
 npx tsx scripts/foto-eval/run.ts --kayitli    # ağsız, parasız: betiğin kendisini kayıtlı yanıtlarla sınar
 ```
 
-`scripts/foto-eval/cases.json` on iki durumu ve beklenen değerlerini tutar: canlıda denenen dört görsel, POS fişinin Z
+`scripts/foto-eval/cases.json` durumları ve beklenen değerlerini tutar: canlıda denenen dört görsel, POS fişinin Z
 bölümüne okutulması, ödeme satırı yanlış basılmış Z, çok bulanık Z, kartla ödenmiş market fişi, e-Arşiv fatura,
 tek fotoğrafta uzun Z raporu (ürün grupları, saatlik satış; rulo ~375 px eninde, § 3) ve yazarkasanın (banka POS) mali
 Z'sinin iki kasa bölümüne okutulması (ikisinde de alan dolmaz; eski kasa bölümünde **Banka POS bölümüne okut**, Banka POS
 bölümünde düğmesiz K.KARTI yönergesi). Betik her durum için belge türünü, doğru / yanlış alanları, işaretleri,
 uyarıları ve okunmayan belgenin metnini, süreyi ve tutarı, sonunda toplamı yazar (veritabanı kullanmaz; tam çalışma
-≈ 0,36 $). Lansmandan önce ve istem değişince bir kez tam çalıştırın (`--max` olmadan hepsi); yeni durum: görseli
+okuma başına ~0,03 $, güçlü modelle okunan yazarkasa Z'sinde ~0,05–0,10 $ tutar). Lansmandan önce ve istem değişince bir kez tam çalıştırın (`--max` olmadan hepsi); yeni durum: görseli
 `make-images.py`'nin sonuna (öncekilerin rastgele sırası değişmesin), beklentiyi `cases.json`'a ekleyin. `--kayitli`
 yalnız betiği sınar: kayıtlı beş yanıt sonradan eklenen görselleri tanımaz, o durumlar türün olağan yanıtını alır
-(dördü bu yüzden geçmez); yazarkasa Z'si sentetik yanıtla tanınır. Yazarkasa Z'si cümleleri (dalga 13 PR-a) canlıda
-henüz denenmedi.
+ve geçmez (kayıtlı yanıtı olmayan her durum; 20 Aralık 2026'da 31 durumun 15'i, betik bu yüzden 1 ile çıkar); yazarkasa
+Z'si ve ÖZET'li iki görseli sentetik yanıtla tanınır. Yazarkasa Z'si cümleleri (dalga 13 PR-a) canlıda henüz denenmedi.
 
 **Banka POS Z'sinin değerlendirmesi (yapılmadı; doldurma kapısı buna bağlı).** Yazarkasa Z'sinin istemi (`OKC_TASK`)
 ve kimlikleri plandan ve araştırma notlarından yazıldı, kafenin gerçek fişleriyle hiç denenmedi. Plan
@@ -538,6 +540,33 @@ ve kimlikleri plandan ve araştırma notlarından yazıldı, kafenin gerçek fi�
 3. Kapı: gerçek fotoğraflarda `--tekrar 3` ile **yanlış dolum 0**, **"doğrulandı ama yanlış" 0**, alan doğruluğu ≥ %95,
    ilk okuma p90 ≤ 20 sn. Sonuç `docs/planlar/ekler/okc-z/eval.md`'ye; geçerse `OKC_PREFILL_ENABLED = true`, okuma
    süresi metni ölçülen p50'yle, kalite ve çekim kararı (§ 3) ölçümle.
+
+### Yazarkasa Z'sinde ÖZET'teki TOPLAM KDV (27 Kasım gözlemi)
+
+Bir banka POS Z'sinde KDV satırı "fotoğrafta yok" okundu ve fotoğraf AsilPOS'tan "farklı" çıktı; kâğıtta günün KDV'si
+ÖZET bölümünde "TOPLAM KDV" olarak basılıydı. Bu sonucu üreten satır karşılaştırmanın **Yazarkasa KDV** satırıdır
+(`src/lib/asilpos/foto.ts` `asilposPhotoCheck`) ve toplam KDV'ye değil **oran dökümüne** bakar: fotoğraftan yalnız
+toplamı da KDV'si de okunmuş oranlar sayılır, hiç oran kurulamazsa "yok" yazılır; okunan `totalVat` bu satıra girmez.
+Yapılan:
+
+- Yazarkasa istemleri (güçlü ve ucuz okuma) ayrı bloklarda basılmış oran satırlarını ("%10 TOPLAM" bir blokta, "%10
+  KDV" başka blokta) orana göre eşler. "Farklı" sonucunu etkileyebilecek tek parça budur ve yalnız kâğıtta oran
+  satırları basılıysa işe yarar.
+- Günün KDV'si TOPKDV / MALİ VERİ TOPKDV ya da ÖZET'teki TOPLAM KDV diye aranır, hemen altındaki KÜM. TOPLAM KDV
+  kümülatif sayılır (istem ve şemanın alan açıklamaları, `schemas.ts` `KasaOkcRaw`). Bu, elle formun **Toplam KDV**
+  önerisini ve kümülatifin günün rakamına karışmamasını etkiler; AsilPOS günündeki "farklı"yı etkilemez.
+
+**Kalan:** kâğıt oran satırı basmıyorsa (KDV yalnız ÖZET'te) oran dökümü boş okunur ve fotoğraf, TOPLAM KDV doğru
+okunsa da, bugün yine "farklı" çıkar. Karşılaştırmanın o durumda okunan TOPLAM KDV'yi AsilPOS'un oranlarının KDV
+toplamıyla (±0,01) karşılaştırması ayrı bir karardır (para karşılaştırmasını gevşetir); bu değişiklikte yapılmadı.
+
+Sentetik görseller `make-images.py`'nin sonunda: `yazarkasa-z-ozet.jpg` (oranlar ayrı bloklarda, ÖZET'te TOPLAM /
+TOPLAM KDV, altında KÜM. satırları; durumları `yazarkasa-z-ozet` ve `yazarkasa-z-ozet-ucuz`, kayıtlı yanıtı
+`tests/fixtures/foto/okc-ozet.json`) ve `yazarkasa-z-ozet-oransiz.jpg` (oran satırı yok, KDV yalnız ÖZET'te; durumları
+`yazarkasa-z-ozet-oransiz` ve `-ucuz`: TOPLAM KDV okunur, oran uydurulmaz; kayıtlı yanıtı `okc-ozet-oransiz.json`).
+Yanıtlar sentetiktir. Test `tests/okc-ozet-kdv.test.ts`: istem ve şema cümleleri, kayıtlı yanıtların seçimi, elle
+formun okuması ve AsilPOS günü karşılaştırmasının üç sonucu (oranlar okunmuş: uyumlu; oranlar eksik ya da hiç yok:
+fark; oran satırı basmayan kâğıt: fark). Canlıda henüz denenmedi (anahtar yok); doldurma kapısı kapalı kalır.
 
 ### Tarayıcının ölçümü
 

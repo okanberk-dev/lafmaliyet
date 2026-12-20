@@ -54,7 +54,20 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
   karşılığı olmayanlar (tablo ve takvim hücresi, ikon karosu, küçük resim, menü satırı) kendi köşesinde kalır. 44 px'ten
   alçak, ikonsuz, tek satırlık bilgi kutusu da kendi köşesinde kalır: kart belirteci onu hapa çevirir ve düğmeye ya da
   alana benzetir (ikonlu, tonlu uyarının istisnası §4 "Uyarılar"da). Aynı kaptaki eş kutular aynı köşeyi alır.
-  Çizgiyle ayrılan satırlar köşesizdir (§6).
+  Çizgiyle ayrılan satırlar köşesizdir (§6). Tablo ya da listenin yerine çıkan boş durum kutusu, 44 px'ten alçak kalsa
+  da kart kalır (Ödemeler'in "Henüz gönderim yok"u, Gelir-gider'in online satış kartındaki "henüz çekilmedi" kutusu).
+  - `rounded-3xl` (20 px, kartla pencerenin arası) giriş ekranları dışında kullanılmaz (19 Aralık 2026): kart, bölüm,
+    katlanır bölüm ve kuyu `rounded-card`; pencere ve alt sayfa `rounded-modal` (telefonda alttan açılan sayfa
+    `rounded-t-modal`, genişte `sm:rounded-modal`). Katlanır bölümün özeti ya da açma düğmesi dış kabın köşesini alır
+    (odak halkası ve üzerine gelme zemini kartın köşesinde kalır).
+  - İskelet (`Skeleton`, varsayılanı `rounded-xl`) köşesini çağrıda, yerini tuttuğu gerçek öğeden alır: kart ve liste
+    kutusu `rounded-card`; alan, düğme, sekme, çip şeridi ve kart başlığının ikon dairesi `rounded-full`. İkon karosu,
+    menü ve liste satırı ve başlık yazısının yeri varsayılanda kalır. Varsayılan değiştirilmez: köşesiz çağrıların hepsini birden çevirirdi.
+  - Giriş ekranları kendi dilindedir (giriş, iki adımlı doğrulama kurulumu, davet, bağlan, konsolun girişi ve parola
+    kurtarması; sahibin 29 Kasım 2026 isteği, `giris/auth-ui.tsx`): kart (`authCard`) 20 px, içindeki 56 px'lik
+    çerçeveli alanlar ve bilgi kutuları 8 px; kitin köşe kuralı bu ekranlara uygulanmaz. Ekranın yükleme iskeleti
+    (`Suspense`) kartın köşesini alır. Giriş ekranındaki kurtarma kodu kuyusu (`iki-adim/setup.tsx`) bu dilde kalır;
+    Hesabım'daki eşi panelde olduğu için kart. Konsolun sekmeleri menü satırıdır, kendi köşesinde kalır.
 - **İç içe panel:** `globals.css` `bg-panel/bg-surface/bg-card/bg-sidebar` ve `dialog`'un çocuklarında `--color-panel`'i
   `--color-panel-nested`'e çevirir. Sayfadaki `bg-panel` kart beyaz, kartın içindeki `bg-panel` kuyu gri olur; sayfa
   kodu tonu kendisi seçmez. İskelet (`Skeleton`) ve `hover:bg-panel` de bağlamı izler.
@@ -189,7 +202,7 @@ Sayfalar önce `src/components/ui/*` ve `src/components/panel/*`'ı kullanır (b
 | Bileşen | AkmanOS kaynağı | Kullanım |
 |---------|-----------------|----------|
 | `PageHeader({ title, description, path, role, more, meta, actions, tabs })` | — | Her sayfanın başı. Bağlam satırı `path` ve `role`'den (ağaç); açıklama tek cümle, "ne yaparsınız", ≤ 100 harf; eski uzun metin `more` ile ⓘ "Nasıl çalışır?" içinde (yalnız yönetici ekranında); `meta` açıklamanın altında tek satır (satış kaynağı: `SalesSourceLine`, `src/lib/sales-source.ts`). |
-| `SectionTabs({ section, current })`, `Segmented`, `SegmentedLinks` | sidebar vurgusu | Gri hap iz (`bg-sunken p-1`), beyaz hap seçili parça yaylı kayar (`layoutId`). Telefonda sığmayan parçalar alt satıra iner (iz `rounded-[26px]`), yatay kaydırma yok. |
+| `SectionTabs({ section, current })`, `Segmented`, `SegmentedLinks` | sidebar vurgusu | Gri hap iz (`bg-sunken p-1`), beyaz hap seçili parça yaylı kayar (`layoutId`). Telefonda sığmayan parçalar alt satıra iner (iz `rounded-[26px]`), yatay kaydırma yok. Rolü radio / bağlantı olmayan seçici (asistanın "Panel asistanı / Sesli asistan" sekmeleri: `tablist` / `tab` / `aria-selected`) aynı görünümü `segmentedTrack`, `segmentedItem` ve `SegmentedHighlight` ile alır. |
 | `Card`, `CardHeader({ icon, title, description, meta, actions })`, `CardContent`, `CardFooter`, `Well` | chart-card / list-table başlığı | `rounded-card bg-panel` (sayfada beyaz, gölgesiz); başlıkta gri ikon dairesi; `Well` kartın içinde gri kuyu. |
 | `Stat({ icon, label, value, sub, tone, info, badge, children })`, `GrowthPill` | statistic-cards, growth-badge | `rounded-card bg-panel p-4 sm:p-5`, gri ikon dairesi, 26px rakam, yeşil/kırmızı hap rozet; `accent` gece rengi öne çıkan kart (ikon turuncu dairede). |
 | `StatBreakdown({ title, description, groups, total, empty, children })` (`ui/stat-breakdown.tsx`) | — | Stat kartını görünümünü değiştirmeden tıklanır yapar (sağ üstte "Döküm ›"); dokununca o rakamın dökümü `Dialog`'da açılır (satırlar büyükten küçüğe, pay %, toplam satırı; kafe dışı ayrı grup). Faturalar, Tedarikçiler, Aylık harcamalar ve Gelir-gider kartlarında; veri sunucuda `src/lib/breakdown.ts` ile hazırlanır. |

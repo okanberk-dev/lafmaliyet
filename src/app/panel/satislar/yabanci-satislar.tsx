@@ -30,6 +30,8 @@ export interface YabanciSatisSatiri {
   revenue: number;
   note: string | null;
   asilposGun?: number;
+  /** Mağaza ürünü (PN07): AsilPOS satırının bütün günleri kasanın mağaza kataloğundan (perakende kimlikli). Yalnız doğruyken */
+  magaza?: true;
 }
 
 /**
@@ -74,8 +76,8 @@ export function YabanciSatisTablosu({
   const actions = (r: YabanciSatisSatiri, coarse?: boolean) =>
     r.asilposGun !== undefined ? (
       // AsilPOS'un ay toplamı (P12): salt okunur, düğme yok
-      <Badge tone="gray" title="Kasanın gün sonlarından; düzenlenmez">
-        AsilPOS · {num(r.asilposGun)} gün
+      <Badge tone="gray" title={r.magaza ? "Kasanın mağaza kataloğundan, gün sonlarından; düzenlenmez" : "Kasanın gün sonlarından; düzenlenmez"}>
+        {r.magaza ? "Mağaza ürünü · " : ""}AsilPOS · {num(r.asilposGun)} gün
       </Badge>
     ) : (
       <>

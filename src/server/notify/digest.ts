@@ -11,7 +11,7 @@ import { cariHints, upcomingWithCari } from "@/lib/cari/upcoming";
 import { digestItemBranch, scopeUpcoming, type InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
 import { allDroppedSentence, digestGroups, digestItemInGroup, droppedListText, droppedLogSuffix, hasFirmDigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
-import { ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
+import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
 import { categoryName } from "@/lib/invoice-categories";
 import { dueNotifications, todayTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
@@ -29,7 +29,7 @@ import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { latestParasutRun } from "@/server/jobs/runs";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 
-import { loadDigestExtras, loadForeignDigestExtras } from "./digest-extras";
+import { extrasNewsWithout, loadDigestExtras, loadForeignDigestExtras } from "./digest-extras";
 import {
   digestHoldsPart,
   groupInvoiceSection,
@@ -184,14 +184,18 @@ export type DigestResult =
    * `paraAtlandi`: Türk lirası şubelerinin haberi vardı ama etkin adreslerin hepsi yabancı para birimli şubeye bağlı (adres
    * sayısı; PN09, yalnız varsa). O şubenin kendi özeti ayrıca gider; Türk lirası haberi kimseye gitmedi
    */
-  | { status: "sent"; count: number; recipients: number; invoices?: number; prices?: number; syncError?: boolean; system?: number; holds?: number; boxes?: string[]; partialError?: string; paraAtlandi?: number }
+  /**
+   * `epostasiz`: hiçbir e-postaya girmeyen ödeme kalemlerinin notu (şubesi Ödemeler'i kapalı yabancı para birimli kasa;
+   * PN09-eksik, yalnız varsa; src/lib/ozet-para.ts epostasizNotu). Günlük işler bilgi notu olarak yazar
+   */
+  | { status: "sent"; count: number; recipients: number; invoices?: number; prices?: number; syncError?: boolean; system?: number; holds?: number; boxes?: string[]; partialError?: string; paraAtlandi?: number; epostasiz?: string }
   /**
    * `off`: neden gitmedi. "disabled" e-posta kapalı, "nokey" Resend kurulmamış (gönderilecek bir şey olsa da gitmezdi);
    * "norecipient" gönderilecek bir şey vardı ama etkin bildirim adresi yok. Yoksa gönderilecek yeni bir şey yoktu.
    * `blocked`: etkin adresler vardı ama hepsi personel ya da pasif hesabın (droppedListText; Günlük işler nedeni yazar)
    */
-  | { status: "skipped"; reason: string; off?: "disabled" | "nokey" | "norecipient"; blocked?: string; paraAtlandi?: number }
-  | { status: "error"; error: string };
+  | { status: "skipped"; reason: string; off?: "disabled" | "nokey" | "norecipient"; blocked?: string; paraAtlandi?: number; epostasiz?: string }
+  | { status: "error"; error: string; epostasiz?: string };
 
 /** Paraşüt bölümünün anahtarı: her gönderimde yeni satır; "son gönderimden bu yana" buna göre bulunur */
 const INVOICE_LOG_PREFIX = "invoices:";
@@ -465,16 +469,24 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const foreignGroups = await Promise.all(
     yabanciOzetGruplari(recipientRows, foreignTills).map(async (g) => ({ ...(await foreignDigestContent(today, g.sube, fresh, itemBranch)), emails: g.emails })),
   );
-  // Adres yokken de "gönderilecek bir şey var mı" bütün şubelerin içeriğiyle (bugünkü sıra: önce içerik, sonra adres)
-  const anyTrNews = groups.length ? groups.some((g) => g.news) : trFresh.length > 0 || invoiceNews || !!prices || system.length > 0 || extras.news;
+  // Hiçbir e-postaya girmeyen ödeme kalemleri (PN09-eksik): şubesi Ödemeler'i kapalı yabancı kasa. Türk lirası e-postasına
+  // girmez (P6), şubenin özetinde Ödemeler yok; sonuç notla söyler (Günlük işler ve önizleme). Yabancı kasa yokken null
+  const epostasiz = foreignIds.size ? epostasizNotu(epostasizKalemler(fresh, foreignTills, (f) => itemBranch(f.item))) : null;
+  const notlu = <R extends DigestResult>(r: R): R => (epostasiz ? { ...r, epostasiz } : r);
+  // Adres yokken de "gönderilecek bir şey var mı" bütün şubelerin içeriğiyle (bugünkü sıra: önce içerik, sonra adres). Ek
+  // kutulardan, kendi e-postası olan yabancı kasaların kendi kayıtları (belge, kontrol listesi) çıkarılır (PN09-eksik): o
+  // e-postayla giderler, Türk lirası haberi sayılmaz. Yabancı grup yokken `extras.news`in kendisi (bugünkü gibi)
+  const foreignOwn = new Set(foreignGroups.map((g) => g.sube.id));
+  const anyTrNews = groups.length ? groups.some((g) => g.news) : trFresh.length > 0 || invoiceNews || !!prices || system.length > 0 || extrasNewsWithout(extras, foreignOwn);
   if (!anyTrNews && !foreignGroups.some((g) => g.news)) {
-    return {
+    return notlu({
       status: "skipped",
       reason: due.length ? "Bugünkü hatırlatmalar zaten gönderildi; yeni fatura ya da zam yok." : "Bugün haber verilecek bir ödeme, yeni fatura ya da zam yok.",
-    };
+    });
   }
   // Türk lirası şubelerinin haberi var ama etkin adreslerin hepsi yabancı para birimli şubeye bağlı: o haber kimseye
-  // gitmez; "adres yok" denmez, neden söylenir (o şubenin kendi e-postası haberi varsa gider)
+  // gitmez; "adres yok" denmez, neden söylenir (o şubenin kendi e-postası haberi varsa gider). Yabancı şubenin kendi belge
+  // ya da kontrol uyarısı `anyTrNews`e sayılmadığı için bu nedeni doğurmaz (PN09-eksik)
   const foreignOnly = anyTrNews && !groups.length && foreignGroups.length ? new Set(foreignGroups.flatMap((g) => g.emails)).size : 0;
 
   // Gönderilecek e-postalar: Türk lirası grupları (bugünkü içerik, tohum ve günlük anahtarları) ve yabancı kasaların
@@ -533,7 +545,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   // hatası, sistem, "kontrol:<gün>") birden çok grubun e-postasındadır: yalnız onu içeren BÜTÜN grupların e-postası
   // gittiyse yazılır. Bir grup düşerse anahtar yazılmaz; sonraki gönderim o gruba yeniden dener, gitmiş gruba aynı içerik
   // aynı tekil anahtarla gider (Resend ikinci kez göndermez). Fatura ve zam anahtarı gönderim anını taşır: mantıksal adı
-  // ("inv", "zam") üzerinden eşlenir
+  // ("inv", "zam") üzerinden eşlenir. Yabancı para birimli kasanın e-postasının ek kutu anahtarları şube eklidir
+  // ("kontrol:<gün>:<şube>"; PN09-eksik): firmaya giden e-postanınkiyle ortak sayılmaz, biri düşerse öbürü kalemi yinelemez
   const planned = new Map<string, { key: string; subject: string; to: string[]; groups: number; ok: number }>();
   for (const g of sendGroups) {
     if (!g.news) continue;
@@ -577,13 +590,13 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const logRows = [...planned.values()].filter((p) => p.ok === p.groups).map((p) => ({ key: p.key, subject: p.subject, recipients: [...new Set(p.to)].join(", "), ok: true }));
   if (logRows.length) await db.insert(s.notificationLog).values(logRows).onConflictDoNothing();
   if (!recipients) {
-    if (error) return { status: "error", error };
+    if (error) return notlu({ status: "error", error });
     // Adreslerin hepsi yabancı para birimli şubeye bağlı: "adres yok" denmez, neden söylenir
-    if (!allDropped.length && foreignOnly) return { status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: foreignOnly };
-    if (!allDropped.length) return { status: "skipped", reason: "Etkin bildirim adresi yok.", off: "norecipient" };
-    return { status: "skipped", reason: allDroppedSentence("Etkin bildirim adreslerinin", allDropped), off: "norecipient", blocked: droppedListText(allDropped) };
+    if (!allDropped.length && foreignOnly) return notlu({ status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: foreignOnly });
+    if (!allDropped.length) return notlu({ status: "skipped", reason: "Etkin bildirim adresi yok.", off: "norecipient" });
+    return notlu({ status: "skipped", reason: allDroppedSentence("Etkin bildirim adreslerinin", allDropped), off: "norecipient", blocked: droppedListText(allDropped) });
   }
-  return {
+  return notlu({
     status: "sent",
     count: sentFresh.size,
     recipients,
@@ -597,7 +610,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
     ...(error ? { partialError: error } : {}),
     // Yabancı şubenin e-postası gitti ama Türk lirası şubelerinin haberine adres yok (Günlük işler söyler)
     ...(foreignOnly ? { paraAtlandi: foreignOnly } : {}),
-  };
+  });
 }
 
 /**

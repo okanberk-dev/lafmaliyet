@@ -34,6 +34,7 @@ import { nextReportAfter } from "@/server/data/cash-reports";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
 import { kayitParasi } from "@/server/para";
+import { silinenSubeIstekleri } from "@/server/staff-requests/branch";
 import { ownRequests } from "@/server/staff-requests/core";
 import { kurus } from "@/lib/money";
 import { kutukParasi, subeParaBirimi } from "@/lib/para";
@@ -295,7 +296,7 @@ export type CashRequestCard = CorrectionCard | DeleteCard | LateCard | CashOutCa
  * ve öteki şubenin, yöneticinin kategorisinin kayıtlarını taşımaz (`cashOutCards`)
  */
 export async function loadCashRequestQueue(now = new Date(), scope: BranchScope = ALL_BRANCHES, strict = false, allCategories = true): Promise<CashRequestCard[]> {
-  const [day, late, outs, closed, branches] = await Promise.all([dayRequestCards(now), lateCards(now), cashOutCards(now, allCategories), closedDayCards(), listBranches()]);
+  const [day, late, outs, closed, branches, gizli] = await Promise.all([dayRequestCards(now), lateCards(now), cashOutCards(now, allCategories), closedDayCards(), listBranches(), silinenSubeIstekleri(getDb())]);
   // Birden çok kasa açıkken kasa günü kartları şubesini adıyla söyler; kasadan çıkan ve fotoğraf kaldırma kartları da
   // (önceden şubesizdi, "Günü aç" yöneticinin seçili kasasını açıyordu; denetim 21 Kasım #29)
   const many = tillBranches(branches).length > 1;
@@ -304,10 +305,11 @@ export async function loadCashRequestQueue(now = new Date(), scope: BranchScope 
     const b = branches.find((x) => x.id === c.branchId);
     return { ...c, branch: many && b ? { id: b.id, name: b.name } : null, birim: b ? subeParaBirimi(b) : null };
   };
-  // Tek şube seçiliyken yalnız o şubenin kartları (şube kapsamı C P1-1); "Tümü"de hepsi, şube adıyla
+  // Tek şube seçiliyken yalnız o şubenin kartları (şube kapsamı C P1-1); "Tümü"de hepsi, şube adıyla. Silinenler'deki
+  // şubenin istekleri hiçbir kapsamda yok (silinenSubeIstekleri; geri alınınca döner)
   return [...day.map(named), ...late.map(named), ...outs.map(named), ...closed.map(named)]
     // `strict` (müdür, docs/ROLLER.md): şubesi bilinmeyen kart da düşer, yalnız kapsamın şubesininkiler
-    .filter((c) => requestInScope(c.branchId, scope) && (!strict || c.branchId === scope))
+    .filter((c) => !gizli.has(c.id) && requestInScope(c.branchId, scope) && (!strict || c.branchId === scope))
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -435,8 +437,8 @@ function threeColumns(atProposal: CashRevisionData, now: CashRevisionData, after
  * Tutarlar isteğin şubesinin para biriminde ("Tümü"de de satır satır; P8)
  */
 export async function pendingCashBellRows(scope: BranchScope = ALL_BRANCHES): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
-  const [day, late] = await Promise.all([dayBellRows(), lateBellRows()]);
-  return [...day, ...late].filter((r) => requestInScope(r.branchId, scope)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const [day, late, gizli] = await Promise.all([dayBellRows(), lateBellRows(), silinenSubeIstekleri(getDb())]);
+  return [...day, ...late].filter((r) => !gizli.has(r.id) && requestInScope(r.branchId, scope)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
 async function dayBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {

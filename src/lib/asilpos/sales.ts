@@ -1,5 +1,5 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
-import type { AsilposSalesMonth, PerakendeBagi, SalesLine } from "@/lib/calc/types";
+import type { AsilposSalesMonth, PerakendeBagi, PerakendeKimlikli, SalesLine } from "@/lib/calc/types";
 import { missingText } from "@/lib/cash-month";
 import { monthLabel, money, pct, tl } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
@@ -41,6 +41,21 @@ export interface AsilposMonthLine {
   isAddon?: boolean;
   /** PN12: katalog ürününe bağlı günlerin parçaları (SalesLine.perakendeBaglari); bağlı günü yoksa alan yok */
   perakendeBaglari?: readonly PerakendeBagi[];
+  /** PN07: perakende kimlikli günlerin toplamı (SalesLine.perakendeKimlikli); kimlikli günü yoksa alan yok */
+  perakendeKimlikli?: PerakendeKimlikli;
+}
+
+/**
+ * Satır grubunun perakende kimlikli günleri (PN07; sorgunun `kimlikli` alanı: [adet, ciro, hepsi kimlikli mi] ya da null):
+ * adet olduğu gibi, ciro kuruşa; grupta kimliksiz gün de varsa `karisik`. Kimlikli günü olmayan grupta ya da bozuk değerde
+ * yok (satır eşleşmeyen sayılır, bugünkü gibi)
+ */
+export function perakendeKimlikliOf(raw: unknown): PerakendeKimlikli | null {
+  if (!Array.isArray(raw) || raw.length !== 3) return null;
+  const qty = Number(raw[0]);
+  const revenue = Number(raw[1]);
+  if (raw[0] === null || raw[1] === null || !Number.isFinite(qty) || !Number.isFinite(revenue)) return null;
+  return { qty, revenue: kurus(revenue), ...(raw[2] === true ? {} : { karisik: true as const }) };
 }
 
 /** Ayın sayılan AsilPOS gün sonları (pos_day_reports): kaç gün geldi, son gün */
@@ -239,6 +254,7 @@ export function mergeSalesSources(input: SalesSourcesInput): SalesSources {
     ...(l.gross !== undefined ? { gross: l.gross } : {}),
     ...(l.isAddon !== undefined ? { isAddon: l.isAddon } : {}),
     ...(l.perakendeBaglari?.length ? { perakendeBaglari: l.perakendeBaglari } : {}),
+    ...(l.perakendeKimlikli ? { perakendeKimlikli: l.perakendeKimlikli } : {}),
   }));
   const coverage: Record<string, string> = {};
   for (const [m, through] of Object.entries(input.coverage)) if (modposListCounts(m, S)) coverage[m] = through;

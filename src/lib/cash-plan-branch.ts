@@ -41,7 +41,7 @@ export interface SharedPlanIds {
  * seçilmemiş fatura işletme geneli değildir: hiçbir şubenin akışında yok, Tümü'de var)
  */
 export function sharedPlanIdsOf(up: {
-  reminders: readonly (Pick<ReminderRow, "kind" | "title"> & { id: number; branchId: string | null })[];
+  reminders: readonly (Pick<ReminderRow, "kind" | "title" | "muhtasarRolu"> & { id: number; branchId: string | null })[];
   invoiceBranches: ReadonlyMap<number, { branchId: string | null; companyWide: boolean }>;
 }): SharedPlanIds {
   return {
@@ -60,7 +60,7 @@ export function ownPlanInvoice(ref: { branchId: string | null; companyWide: bool
  * yerel vergiler (ÇTV, ilan reklam) ve SGK (Ödemeler'deki "Vergi / SGK" türü ya da başlığı). Şubenin akışına da İşletme
  * geneli satırına da girmez: vergi ve SGK firmanın, Tümü'de görünür
  */
-export function isTaxPlanReminder(r: Pick<ReminderRow, "kind" | "title">): boolean {
+export function isTaxPlanReminder(r: Pick<ReminderRow, "kind" | "title" | "muhtasarRolu">): boolean {
   const cat = reminderCategory(r.kind, r.title);
   return (
     cat === "vergi" ||

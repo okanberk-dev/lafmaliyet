@@ -13,8 +13,8 @@
  *            uçta 409, e-postada gönderilmez ve bildirim günlüğüne yazılır).
  *   hazir    Biçimleyiciye geçti; yabancı şubede açık: kasa raporu e-postası ve deneme e-postası (P8a), gün sonu e-postası
  *            ve asistanın bugun_ozeti, bekleyen_isler, gun_sonu araçları (P8); hazır ekranların okuma araçları ay_ozeti,
- *            kasa_raporlari, gunluk_satislar, asilpos_durumu ve sesli asistanın gelir_gider, kacak_kayip (yalnız
- *            miktar), zayi, hatirlaticilar araçları (PN08); sabah ve haftalık özet (PN09: yabancı şubenin ayrı
+ *            kasa_raporlari, gunluk_satislar, asilpos_durumu ve sesli asistanın gelir_gider, kacak_kayip (kafede yalnız
+ *            miktar; mağazada tutar da, şubenin parasıyla: PN13), zayi, hatirlaticilar araçları (PN08); sabah ve haftalık özet (PN09: yabancı şubenin ayrı
  *            e-postası, şubenin parasıyla).
  *            Çıktıyı biçimleyiciye geçiren iş (P8, P10) onu buraya taşır: kapı tek yerdedir (`yabanciKapsamKapali`),
  *            çağıranların hiçbiri değişmez.
@@ -97,7 +97,11 @@ export const CIKTI_PARA_SINIFI = {
   "arac:gelir_gider": hazir("gelir-gider özeti", "arac", "PN08. Yabancı şubede ay ay KDV hariç ciro, kayıtlı giderler ve kâr; mal maliyeti yok (ek-okuyucular › aylar)"),
   "arac:faturalar": para("faturalar", "arac", "Faturalar Türk lirasıdır", true),
   "arac:receteler": para("reçeteler", "arac", "Maliyet ve fiyat"),
-  "arac:kacak_kayip": hazir("kaçak ve kayıp raporu", "arac", "PN08. Yabancı şubede yalnız miktarlar: kalemin tutarı hammaddenin Türk lirası fiyatıyla olduğu için verilmez (tutarsiz)"),
+  "arac:kacak_kayip": hazir(
+    "kaçak ve kayıp raporu",
+    "arac",
+    "PN08. Yabancı kafede yalnız miktarlar: kalemin tutarı hammaddenin Türk lirası fiyatıyla olduğu için verilmez (tutarsiz). Mağazada (PN13) ürünlerin adet farkı ve tutar ürünün alış maliyetiyle, şubenin para biriminde (alt birimden ana birime), yalnız yöneticiye; kişi adı yok (sayımı yapan ve onaylayan okunmaz)",
+  ),
   "arac:hammadde_stok": parasiz("hammadde stoğu", "arac", "Miktar; tutar yok"),
   "arac:zayi": hazir("zayi ve ikram", "arac", "PN08. Bu kanalda yalnız kayıt sayısı ve miktar; tutar yok"),
   "arac:onaylar_bekleyen": parasiz("bekleyen onaylar", "arac", "Tür, sayı ve gün; tutar yok"),

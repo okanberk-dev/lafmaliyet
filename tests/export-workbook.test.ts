@@ -14,7 +14,7 @@ import type { Dataset } from "../src/lib/calc/types";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
 import { altin, kitapDokumu } from "./helpers/para-altin";
 
-import { buildWorkbook, excelDate, fixedRangeInYear, GUIDE_SHEET, investmentDate, pnlYearTotal } from "../src/app/api/export/workbook";
+import { buildWorkbook, excelDate, fixedRangeInYear, GUIDE_SHEET, investmentDate, pnlYearTotal, sumifsTextCriterion } from "../src/app/api/export/workbook";
 import { reportCategories } from "../src/lib/invoice-categories";
 import { SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -560,6 +560,132 @@ test("Satış listesi olmayan ayda TOPLAM satırı boş; hiç verisi olmayan ayd
   assert.equal(val(row.getCell(2)), null);
   // Verisi olan ayda değer yerinde
   assert.equal(typeof val(rowOf(sheet("Özet"), "Kâr / zarar (faturaya göre, Gelir-gider)").getCell(2)), "number");
+});
+
+// ---------------------------------------------------------------------------- Aylık Alımlar'ın yeniden hesaplanması
+
+/**
+ * SUMIFS'in metin ölçütünün eşleşmesi (yalnız bu sayfanın kullandığı kısım): baştaki `=` işleci, `*` / `?` jokerleri,
+ * `~` kaçışı; büyük/küçük harf ayrımsız
+ */
+function olcutEslesir(olcut: string, deger: unknown): boolean {
+  const metin = olcut.startsWith("=") ? olcut.slice(1) : olcut;
+  let re = "";
+  for (let i = 0; i < metin.length; i++) {
+    const c = metin[i];
+    if (c === "~" && i + 1 < metin.length) re += metin[++i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    else if (c === "*") re += ".*";
+    else if (c === "?") re += ".";
+    else re += c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`, "is").test(String(deger ?? ""));
+}
+
+/** Formül hücresinin önbellekteki değeri, düz hücrenin kendisi */
+const hucreDegeri = (c: ExcelJS.Cell): unknown => (c.type === ExcelJS.ValueType.Formula ? c.result : c.value);
+
+/**
+ * Aylık Alımlar'ın bir ay hücresini tablo programının yapacağı gibi yeniden hesaplar: formülün SUMIFS'ini çözer, Faturalar'ın Net (H),
+ * Kategori (E) ve Ay (K) hücrelerinin değerleriyle toplar. Ölçüt ya hücre başvurusu ($A<satır>) ya da formüldeki metin
+ */
+function sumifsYenidenHesapla(wb: ExcelJS.Workbook, cell: ExcelJS.Cell): number {
+  const f = (cell.value as ExcelJS.CellFormulaValue).formula;
+  const m = /^SUMIFS\(Faturalar!\$H\$2:\$H\$(\d+),Faturalar!\$E\$2:\$E\$\1,(\$A(\d+)|"((?:[^"]|"")*)"),Faturalar!\$K\$2:\$K\$\1,([A-Z]+)\$1\)$/.exec(f);
+  assert.ok(m, `çözülemeyen formül: ${f}`);
+  const al = wb.getWorksheet("Aylık Alımlar")!;
+  const fa = wb.getWorksheet("Faturalar")!;
+  const olcut = m[3] ? String(al.getCell(`A${m[3]}`).value) : m[4].replace(/""/g, '"');
+  const ay = (al.getCell(`${m[5]}1`).value as Date).getTime();
+  let toplam = 0;
+  for (let r = 2; r <= Number(m[1]); r++) {
+    const row = fa.getRow(r);
+    const kAy = hucreDegeri(row.getCell(11));
+    if (!(kAy instanceof Date) || kAy.getTime() !== ay || !olcutEslesir(olcut, hucreDegeri(row.getCell(5)))) continue;
+    toplam += Number(hucreDegeri(row.getCell(8)));
+  }
+  return toplam;
+}
+
+test("Aylık Alımlar: kafe dışı satır yeniden hesaplanınca Faturalar'daki kategorinin net toplamı; öbür satırlar etikete bakar (DP5-b)", () => {
+  const ds = dataset();
+  // Başlangıç verisinde kafe dışı fatura yok: iki kafe dışı kategoriye de faturalar (iskontolu, iki ayda). Adlar jokerli,
+  // tırnaklı ve işleçle başlayan: SUMIFS'in ölçüt kuralları formülde kaçmalı
+  const karaoke = SEED_CATEGORIES.find((c) => c.role === "kafe_disi")!;
+  const partner = SEED_CATEGORIES.find((c) => c.role === "ortak_hesabi")!;
+  assert.ok(karaoke && partner);
+  const names: Record<string, string> = { [karaoke.key]: 'Karaoke "VIP" *box?', [partner.key]: "<Ortak~hesabı" };
+  ds.invoiceCategories = SEED_CATEGORIES.map((c) => (names[c.key] ? { ...c, name: names[c.key] } : c));
+  const base = { ...ds.invoices[0], supplier: "Kafe dışı", description: null, invoiceNo: null, unpaid: false, note: null, lines: undefined };
+  ds.invoices.push(
+    { ...base, id: 991001, date: "2026-09-05", category: karaoke.key, amount: 12_345.67, discount: 345.6, payable: 13_200 },
+    { ...base, id: 991002, date: "2026-09-25", category: karaoke.key, amount: 1_000, discount: 0, payable: 1_100 },
+    { ...base, id: 991003, date: "2026-08-11", category: karaoke.key, amount: 7_777.77, discount: 0, payable: 8_555.55 },
+    { ...base, id: 991004, date: "2026-09-12", category: partner.key, amount: 5_000, discount: 250, payable: 5_225 },
+  );
+  for (const month of ["2026-09", "2026-10"]) {
+    const book = buildWorkbook(createModel(ds), month, extras);
+    const al = book.getWorksheet("Aylık Alımlar")!;
+    const fa = book.getWorksheet("Faturalar")!;
+    const ayAdedi = al.getRow(1).cellCount - 2;
+    const aylar = Array.from({ length: ayAdedi }, (_, j) => (al.getRow(1).getCell(2 + j).value as Date).getTime());
+    /** Faturalar'da kategorinin (adıyla) o ayki Net'lerinin toplamı */
+    const faturaNeti = (ad: string, ay: number) => {
+      let t = 0;
+      for (let r = 2; r <= fa.rowCount; r++) {
+        const row = fa.getRow(r);
+        const k = hucreDegeri(row.getCell(11));
+        if (row.getCell(5).value === ad && k instanceof Date && k.getTime() === ay) t += Number(hucreDegeri(row.getCell(8)));
+      }
+      return t;
+    };
+    let kafeDisi = 0;
+    let dolu = 0;
+    for (let r = 2; r <= al.rowCount; r++) {
+      const row = al.getRow(r);
+      const f = row.getCell(2).value as ExcelJS.CellFormulaValue;
+      if (typeof f !== "object" || !f?.formula?.startsWith("SUMIFS(")) continue;
+      const label = String(row.getCell(1).value);
+      const ayrik = label.endsWith(" (kafe dışı, TOPLAM'a girmez)");
+      const ad = ayrik ? label.slice(0, -" (kafe dışı, TOPLAM'a girmez)".length) : label;
+      if (ayrik) kafeDisi++;
+      for (let j = 0; j < ayAdedi; j++) {
+        const cell = row.getCell(2 + j);
+        const formula = (cell.value as ExcelJS.CellFormulaValue).formula;
+        // Kafe satırı bugünkü gibi etiket hücresine bakar; kafe dışı satır etikete bakmaz
+        if (ayrik) assert.doesNotMatch(formula, /,\$A\d+,/, `${label}: ölçüt etiket değil`);
+        else assert.match(formula, new RegExp(`,\\$A${r},`), `${label}: ölçüt etiket`);
+        const yeniden = sumifsYenidenHesapla(book, cell);
+        closePara(yeniden, faturaNeti(ad, aylar[j]), `${month} ${label} ${j}: Faturalar'daki net toplam`);
+        closePara(yeniden, Number(hucreDegeri(cell) ?? 0), `${month} ${label} ${j}: önbellekteki değer`);
+        if (yeniden !== 0) dolu++;
+      }
+    }
+    assert.equal(kafeDisi, 2, `${month}: iki kafe dışı satır`);
+    assert.ok(dolu > 0);
+    // Kafe dışı satırların değeri boş değil: eski ölçüt ($A, etiket) yeniden hesapta 0 verirdi
+    const kr = rowOf(al, `${names[karaoke.key]} (kafe dışı, TOPLAM'a girmez)`);
+    const eylul = aylar.indexOf(Date.UTC(2026, 8, 1));
+    closePara(sumifsYenidenHesapla(book, kr.getCell(2 + eylul)), 12_345.67 - 345.6 + 1_000, `${month} karaoke Eylül`);
+    const eski = { ...kr.getCell(2 + eylul), value: { formula: (kr.getCell(2 + eylul).value as ExcelJS.CellFormulaValue).formula.replace(/,"(?:[^"]|"")*",/, `,$A${kr.number},`) } } as unknown as ExcelJS.Cell;
+    assert.equal(sumifsYenidenHesapla(book, eski), 0, "eski ölçüt etikete bakıyordu");
+    const pr = rowOf(al, `${names[partner.key]} (kafe dışı, TOPLAM'a girmez)`);
+    closePara(sumifsYenidenHesapla(book, pr.getCell(2 + eylul)), 4_750, `${month} ortak hesabı Eylül`);
+  }
+});
+
+test("sumifsTextCriterion: jokerler, tırnak ve işleçle başlayan ad", () => {
+  assert.equal(sumifsTextCriterion("Karaoke box"), '"Karaoke box"');
+  assert.equal(sumifsTextCriterion('A "B" *c? ~d'), '"A ""B"" ~*c~? ~~d"');
+  assert.equal(sumifsTextCriterion("<5"), '"=<5"');
+  assert.equal(sumifsTextCriterion(">x"), '"=>x"');
+  assert.equal(sumifsTextCriterion("=x"), '"==x"');
+  assert.equal(sumifsTextCriterion("a=b"), '"a=b"');
+  for (const ad of ["Karaoke box", 'A "B" *c? ~d', "<5", "=x", "Kar*", "?"]) {
+    const olcut = sumifsTextCriterion(ad).slice(1, -1).replace(/""/g, '"');
+    assert.ok(olcutEslesir(olcut, ad), ad);
+    assert.ok(!olcutEslesir(olcut, `${ad}x`), `${ad}x`);
+  }
+  assert.ok(!olcutEslesir(sumifsTextCriterion("Kar*").slice(1, -1), "Karaoke box"), "joker kaçtı");
 });
 
 // Para altın (docs: AsilPOS deposunun docs/09-KENYA-PERAKENDE.md §5.1 P1): para birimi ayrımından önce çalışma

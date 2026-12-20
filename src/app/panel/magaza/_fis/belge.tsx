@@ -16,6 +16,7 @@ import { fisDurumu, fisEylemleriOf, fisUygulandi, tamamlayamaz, type FisDurumu, 
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, fisBasligi, kasaStokDestegi, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
@@ -130,7 +131,14 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
     <div lang={k.dil} className="flex flex-col gap-4" data-fis-belgesi={tur} data-durum={belge.durum}>
       <div>{baslik}</div>
       <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
-      <DurumKarti b={belge} d={d} dil={k.dil} yerel={k.yerel} kasa={kasa?.durum ?? "destekliyor"} />
+      <DurumKarti
+        b={belge}
+        d={d}
+        dil={k.dil}
+        yerel={k.yerel}
+        kasa={kasa?.durum ?? "destekliyor"}
+        numuneKasaEski={!!kasa && kasa.durum === "destekliyor" && belge.neden === "numune" && !numuneSeviyede(kasa.seviye)}
+      />
       {ust}
       {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
       <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} />
@@ -138,7 +146,8 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   );
 }
 
-function DurumKarti({ b, d, dil, yerel, kasa }: { b: BelgeBasligi; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string }) {
+/** `numuneKasaEski`: tamamlanmış numune çıkışı ve kasa numuneyi bilmiyor (S-14): liste ona vermez, kasa güncellenince alır */
+function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski }: { b: BelgeBasligi; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string; numuneKasaEski: boolean }) {
   const fm = fisMetinleri(dil);
   const om = onayMetinleri(dil);
   const uygulandi = fisUygulandi(d);
@@ -165,6 +174,11 @@ function DurumKarti({ b, d, dil, yerel, kasa }: { b: BelgeBasligi; d: FisDurumu;
         </Uyari>
       ) : null}
       {kasaStok ? <Uyari ton="warn">{kasaStok}</Uyari> : null}
+      {numuneKasaEski ? (
+        <Uyari ton="warn">
+          <span data-numune-kasa-eski="">{fm.numuneKasaEski}</span>
+        </Uyari>
+      ) : null}
       {d === "uygulandi_egitim" ? (
         <Uyari ton="warn">
           <span data-egitim-notu="">{fm.egitimNotu}</span>
