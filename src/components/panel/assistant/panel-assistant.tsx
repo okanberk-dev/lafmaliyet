@@ -165,9 +165,12 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   /**
    * Sohbete eklenen fiş fotoğrafı (docs/ASISTAN-ISLEMLER.md › Fiş fotoğrafı): yüklenip okunur, yazı kutusunun üstünde
-   * durur ve kaldırılana, kartı yapılana ya da yeni sohbete kadar her soruyla gider (sunucu okumasını mesaja ekler)
+   * durur ve kaldırılana, kartı yapılana ya da yeni sohbete kadar her soruyla gider (sunucu okumasını mesaja ekler).
+   * `branch`: okunduğu ekranın şubesi; çipin tutarı o şubenin parasındadır. Aynı sekmede seçici değişince (kabuk yerinde
+   * kalır, durum sıfırlanmaz) fiş çipten kalkar: yeni ekranda yeniden eklenir, o şubenin parasıyla okunur
    */
-  const [receipt, setReceipt] = useState<{ id: number; text: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ id: number; branch: string | undefined; text: string } | null>(null);
+  if (receipt && receipt.branch !== branch) setReceipt(null);
   const receiptRef = useRef(receipt);
   useEffect(() => {
     receiptRef.current = receipt;
@@ -381,7 +384,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
     // Tutar fişi okuyan yüklemenin para birimiyle (yanıtın `paraBirimi`). Alan boş metinse (şube kütüğü okunamadı) ya da
     // tanınmayan bir kodsa tutarın yerine "—" yazılır, Türk lirası varsayılmaz; alan hiç yoksa (okunmamış fiş: çipte tutar
     // zaten yok) receiptChipText'in varsayılanı
-    setReceipt({ id: r.photo.id, text: receiptChipText(reading, r.readError, r.paraBirimi === undefined ? undefined : paraBicimi(r.paraBirimi)) });
+    setReceipt({ id: r.photo.id, branch, text: receiptChipText(reading, r.readError, r.paraBirimi === undefined ? undefined : paraBicimi(r.paraBirimi)) });
     setAnnounce("Fiş fotoğrafı eklendi; gönderince asistan kartı hazırlar");
   };
 

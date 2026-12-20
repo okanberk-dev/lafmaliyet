@@ -221,6 +221,9 @@ test("çip: para birimi okunamadıysa ya da tanınmıyorsa tutarın yerine çizg
   const panel = read("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(panel, /r\.paraBirimi === undefined \? undefined : paraBicimi\(r\.paraBirimi\)/);
   assert.match(panel, /photo\.upload\(file, \{ kind: "fis", day: businessDate\(\), read: true, branch \}\)/);
+  // Çip, okunduğu şubeyle saklanır; ekranın şubesi değişince (seçici, aynı sekme) çip kalkar: eski şubenin parası kalmaz
+  assert.match(panel, /setReceipt\(\{ id: r\.photo\.id, branch, text: /);
+  assert.match(panel, /if \(receipt && receipt\.branch !== branch\) setReceipt\(null\);/);
   assert.match(read("src/components/panel/photo-picker.tsx"), /if \(o\.branch\) form\.append\("sube", o\.branch\);/);
   assert.match(read("src/app/api/foto/route.ts"), /ekranSubesi: sube/);
 });
