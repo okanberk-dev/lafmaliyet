@@ -6,7 +6,8 @@
 //   Kapanıştan sonra düşmüş, karar bekleyen kayıt kilitli değildir. Açık ayda (Tuzla ve Marina hesabı) çıktı bayt bayt aynı.
 // - Alınan miktar (src/server/parasut/sync.ts › recomputePurchaseQuantities): kalem faturanın hesap gününün ayında sayılır;
 //   bekleyen kayıt hiçbir aya girmez, "Bu aya al" denen karar gününün ayına, "Kapalı aya işle" denen kapalı aya girer;
-//   kapalı ayın satırları donar. Kapalı ay yokken sonuç eski kuralla (belgenin tarihi) bayt bayt aynı.
+//   kapalı ayın satırları donar. Kapalı ay yokken sonuç eski kuralla (belgenin tarihi) bayt bayt aynı. Bu kurala geçişte
+//   (eski kuralla yazılmış kapalı ay satırı) aylar bir kez hesap günüyle yeniden hesaplanır, fatura iki kez sayılmaz.
 //
 // Kendi geçici veritabanını açar (PARASUT_KAPALI_AY_TEST_DATABASE_URL'in sunucusunda), sonunda siler. Değişken yoksa atlanır.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/postgres npm run test:db -- tests/parasut-kapali-ay-kalem-db.test.ts
@@ -304,6 +305,61 @@ describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", 
     const r = await periods.reopenPeriod(CLOSED, "Muhasebeci düzeltme istedi");
     assert.ok(r.ok, JSON.stringify(r));
     assert.deepEqual((await quantities())[CLOSED], [2502.5, "Paraşüt faturalarından"], "ay açılınca bugünkü çarpanla yeniden");
+  });
+
+  // ---- hesap günü kuralına geçiş: bu kuraldan önce kapalı ayın satırı da belgenin tarihiyle yazılıyordu
+
+  const MANAGED = "Paraşüt faturalarından";
+  /**
+   * Kuraldan önceki durum (geçiş işareti yok): Ekim kapalı, satırı eski kuralla yazılmış; kapanıştan sonra düşmüş, karar
+   * bekleyen faturanın 1,5 kg'ı da içinde (2 kg + 1,5 kg). Bekleyen faturayı döndürür
+   */
+  const legacy = async () => {
+    await link();
+    await bill({ date: `${CLOSED}-05`, kg: 2 });
+    const late = await bill({ date: `${CLOSED}-28`, kg: 1.5, createdAt: AFTER_CLOSE });
+    await bill({ date: `${OPEN}-02`, kg: 3 });
+    await db.insert(s.purchaseQuantities).values([
+      { month: CLOSED, ingredientId, qty: 3500, note: MANAGED },
+      { month: OPEN, ingredientId, qty: 3000, note: MANAGED },
+    ]);
+    await closeOctober();
+    return late;
+  };
+  const ruleTaken = async () => (await db.select().from(s.integrationState).where(eq(s.integrationState.key, "parasut.purchaseQuantityRule"))).length;
+
+  test("geçiş: eski kuralla yazılmış kapalı ay bir kez hesap günüyle yeniden hesaplanır (karar bekleyen fatura çıkar), sonra donar", async () => {
+    await legacy();
+    assert.equal(await ruleTaken(), 0);
+    await sync.recomputePurchaseQuantities([OPEN]);
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED], [OPEN]: [3000, MANAGED] }, "geçiş bütün ayları yeniden hesaplar, yalnız istenen ayı değil");
+    assert.equal(await ruleTaken(), 1);
+    await link(1001);
+    await sync.recomputePurchaseQuantities();
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED], [OPEN]: [3003, MANAGED] }, "geçiş bir kez: kapalı ay artık donmuş");
+  });
+
+  test("geçiş: ilk iş 'Kapalı aya işle' kararıysa fatura kapalı ayda iki kez sayılmaz; sonraki karar yalnız kendi kalemini ekler", async () => {
+    const late = await legacy();
+    const a = await periods.decideHeldRecord({ kind: "invoice", id: late.id, decision: "accept" });
+    assert.ok(a.ok, JSON.stringify(a));
+    assert.deepEqual(await quantities(), { [CLOSED]: [3500, MANAGED], [OPEN]: [3000, MANAGED] }, "2 kg + 1,5 kg; 5000 değil");
+    assert.equal(await ruleTaken(), 1);
+    const next = await bill({ date: `${CLOSED}-29`, kg: 0.5, createdAt: AFTER_CLOSE });
+    const b = await periods.decideHeldRecord({ kind: "invoice", id: next.id, decision: "accept" });
+    assert.ok(b.ok, JSON.stringify(b));
+    assert.deepEqual((await quantities())[CLOSED], [4000, MANAGED]);
+  });
+
+  test("geçiş: ilk iş 'Bu aya al' kararıysa fatura yalnız karar gününün ayında sayılır, kapalı aydan çıkar", async () => {
+    const late = await legacy();
+    const m = await periods.decideHeldRecord({ kind: "invoice", id: late.id, decision: "move" });
+    assert.ok(m.ok, JSON.stringify(m));
+    const decided = (m as { data: { periodDate: string } }).data.periodDate.slice(0, 7);
+    const q = await quantities();
+    assert.deepEqual(q[CLOSED], [2000, MANAGED]);
+    assert.equal(q[decided]?.[0], decided === OPEN ? 4500 : 1500);
+    assert.equal(Object.values(q).reduce((a, [v]) => a + (v as number), 0), 6500, "her kalem bir kez sayıldı (2 + 1,5 + 3 kg)");
   });
 
   test("bağlantı kalmayınca yönetilen satırlar kalkar, kapalı ayınki kalır", async () => {

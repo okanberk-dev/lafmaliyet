@@ -45,6 +45,12 @@ export const PRODUCT_IGNORE_KEY = "parasut.productIgnore";
 /** İşletme geneli: "hep hammadde değil" kuralı açık tedarikçiler (src/lib/product-ignore.ts IgnoredSupplier) */
 export const SUPPLIER_IGNORE_KEY = "parasut.supplierIgnore";
 
+/**
+ * İşletme geneli: alınan miktar hesap günü kuralıyla bir kez yeniden hesaplandı (sync.ts › takeAccountDateRule; kapalı
+ * aylar ondan sonra donar). Sıfırlanan durum anahtarlarına girmez: yeniden yapılırsa kapalı ayın donmuş satırı değişirdi
+ */
+export const PURCHASE_RULE_KEY = "parasut.purchaseQuantityRule";
+
 /** Eşitlemenin kendi durumu; "Oturumu sıfırla" ve firma değişimi bunları siler (vergi no tamamlaması da baştan başlar) */
 export const PARASUT_STATE_KEYS = [CURSOR_KEY, RESUME_KEY, PENDING_KEY, E_CURSOR_KEY, HISTORY_KEY, LAST_BILL_KEY, TAX_BACKFILL_KEY];
 

@@ -52,7 +52,11 @@ export interface LineReadStats {
   held: number;
   /** Sırada kalan (kapalı ayda bekleyenler hariç) */
   remaining: number;
-  /** Kalemi değişen aylar, kayıtların sayıldığı ay (alınan miktarlar yeniden hesaplanır); kapalı ay girmez */
+  /**
+   * Kalemi değişen aylar, kayıtların sayıldığı ay; kapalı ay girmez, karar bekleyen kaydınki de (hiçbir ayda sayılmaz).
+   * Ürün bağlantılarının uygulanması (applyProductLinks: fiyat önerisi, alınan miktar, E-07 işareti) bununla değil
+   * `read` ile tetiklenir: karar bekleyen kaydın okunan kalemleri de işaretlenmeli
+   */
   months: string[];
   /** Paraşüt yavaş/erişilemez olduğu için yarıda bırakıldıysa nedeni */
   stoppedBy: string | null;
@@ -65,10 +69,12 @@ export interface LineReadStats {
 const pendingWhere = (account: string) => and(isNotNull(s.invoices.eInvoiceId), isNull(s.invoices.externalId), isNull(s.invoices.ublReadAt), invoiceAccountWhere(account));
 
 /**
- * Kapalı ayda bekleyen okumalar (docs/DONEM-KAPANISI.md §2): belgedeki kalemler kayıttan farklı çıktığı için not düşülmüş
- * ("E-fatura belgesindeki kalemler kayıttan farklı …"), kaydın sayıldığı ay hâlâ kapalı. Belge ay açılana dek yeniden
- * istenmez, sıranın önünü tıkamaz, "sırada" sayılmaz. Kapalı ay yoksa sorgu yok; varsa yalnız kapalı aylara tarihli ya
- * da kararı olan, notunda bekleyen değişiklik geçen kayıtlar okunur (küçük bir küme)
+ * Kapalı ayda bekleyen okumalar (docs/DONEM-KAPANISI.md §2): kaydın sayıldığı ay kapalı ve notunda sonuçlanmamış bir
+ * bekleyen değişiklik var: belgedeki kalemler kayıttan farklı çıktığı için okumanın kendi notu ("E-fatura belgesindeki
+ * kalemler kayıttan farklı …") ya da eşitlemenin öbür yolunun notu (tevkifatlı KDV, e-fatura değişikliği; okuma onun
+ * sözünü ezmez, readEInvoiceLines). Belge ay açılana ya da söz sonuçlanana dek yeniden istenmez, sıranın önünü tıkamaz,
+ * "sırada" sayılmaz. Kapalı ay yoksa sorgu yok; varsa yalnız kapalı aylara tarihli ya da kararı olan, notunda bekleyen
+ * değişiklik geçen kayıtlar okunur (küçük bir küme)
  */
 async function parkedLineReads(db: DB, account: string, p: ClosedPeriods): Promise<number[]> {
   const months = Object.keys(p.months).sort();
@@ -86,7 +92,7 @@ async function parkedLineReads(db: DB, account: string, p: ClosedPeriods): Promi
   return rows
     .filter((r) => {
       const month = accountDate(r, p)?.slice(0, 7);
-      return Boolean(month && p.months[month]) && pendingLead(r.note) === CHANGE_LEADS.eInvoiceLines;
+      return Boolean(month && p.months[month]) && changeWaits(r.note);
     })
     .map((r) => r.id);
 }
@@ -247,7 +253,9 @@ type ReadOutcome =
  * belge kaydın kalemlerini, tevkifatla KDV hariç tutarını ya da kategorisini değiştirecekse hiçbiri yazılmaz, kayıt
  * okunmamış kalır (ublReadAt boş). Kayda not düşülür ("E-fatura belgesindeki kalemler kayıttan farklı (…)"), kontrol
  * bekler, işlem geçmişine bir kez yazılır; belge ay açılana dek yeniden istenmez (parkedLineReads). Ay açılınca okuma
- * yazar, not "yazıldı" der. Belge kayıttan farklı değilse ay kapalıyken de okunur (ayın rakamı değişmez). Kapanıştan
+ * yazar, not "yazıldı" der. Notta eşitlemenin öbür yolunun bekleyen değişikliği varsa (tevkifatlı KDV, e-fatura
+ * değişikliği) okuma onun sözünü ezmez, ayrıca not düşmez; kayıt söz sonuçlanana ya da ay açılana dek okunmaz. Belge
+ * kayıttan farklı değilse ay kapalıyken de okunur (ayın rakamı değişmez). Kapanıştan
  * sonra düşmüş, karar bekleyen kayıt hiçbir hesapta olmadığı için kilitli değildir. Kilit sırası: kapalı ay, kategori
  * listesi, kaydın satırı (src/server/invoice-categories.ts)
  */
@@ -335,9 +343,13 @@ export async function readEInvoiceLines(client: ParasutClient, opts: { until: nu
       const waits = changeWaits(rec.note) && pendingLead(rec.note) === CHANGE_LEADS.eInvoiceLines;
       const change = closed || waits ? await readChanges(tx, rec, plan, drafts) : null;
       if (closed && change && figuresDiffer(change)) {
+        const record = `${rec.supplier} · ${rec.invoiceNo ?? rec.date}`;
+        // Eşitlemenin öbür yolunun bekleyen değişikliği notta (tevkifatlı KDV, e-fatura değişikliği; başı elle silinmiş söz
+        // de): kayıt zaten bekliyor ve kontrolde. Okuma onun sözünü ezmez, not, kontrol, işlem geçmişi yazmaz; yoksa iki yol
+        // tek söz yeri için her eşitlemede birbirinin notunu değiştirirdi (bağlanış ile KDV yolundaki gibi ayrıca not düşülmez)
+        if (changeWaits(rec.note) && !waits) return { kind: "held", record, log: null };
         const held = changeWaitsNote(CHANGE_LEADS.eInvoiceLines, { ...change, months: [closed] });
         // Aynı bekleyen değişiklik (notun son bekleyen değişikliği bu): yeniden not, kontrol, işlem geçmişi yok
-        const record = `${rec.supplier} · ${rec.invoiceNo ?? rec.date}`;
         if (sameChangeWaits(rec.note, held.core)) return { kind: "held", record, log: null };
         await tx
           .update(s.invoices)
