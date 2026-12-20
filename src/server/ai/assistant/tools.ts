@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ToolInputError } from "@/lib/mcp/answers/common";
-import { planOp } from "@/server/assistant-ops/plan";
+import { planOp, planSteps } from "@/server/assistant-ops/plan";
 import { assistantReads } from "@/server/assistant-reads";
 import { currentBranchScope } from "@/server/branch-scope";
 import { TOOLS, type ToolDef } from "@/server/mcp/tools";
@@ -23,5 +23,10 @@ export const ASSISTANT_TOOLS = allAssistantTools(TOOLS as unknown as readonly To
   plan: async (name, input, ctx) => {
     if (!ctx.user) throw new ToolInputError("Oturum bulunamadı.");
     return planOp(ctx.user, name, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns });
+  },
+  // Çok adımlı plan (AS1-4): her adım tek kartın önizlemesinden; plan ve adım satırları yazılır, hiçbir eylem çağrılmaz
+  planSteps: async (input, ctx) => {
+    if (!ctx.user) throw new ToolInputError("Oturum bulunamadı.");
+    return planSteps(ctx.user, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns });
   },
 });

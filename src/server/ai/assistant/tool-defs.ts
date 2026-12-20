@@ -14,7 +14,7 @@ import { cleanName, panelUrl, r2 } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
 import type { ToolDef } from "@/server/mcp/tools";
 
-import { islemRehberiFor, opTools, type OpToolDeps } from "./op-tools";
+import { islemRehberiFor, opTools, planTool, type OpToolDeps } from "./op-tools";
 import { readTools, type ReadToolDeps } from "./read-tools";
 import { stockTools, type StockToolDeps } from "./stok-tools";
 import type { AssistantTool } from "./tool-adapter";
@@ -131,9 +131,19 @@ export function assistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps)
 
 /**
  * Bütün liste, sabit sırada: okuma araçları (Claude bağlantısınınkiler, panel rehberi, Paraşüt; sonra AsilPOS ve
- * operasyon: read-tools.ts; sonra sürekli stok: stok-tools.ts), işlem rehberi, sonra işlem araçları (onay kartı).
+ * operasyon: read-tools.ts; sonra sürekli stok: stok-tools.ts), işlem rehberi, sonra işlem araçları (onay kartı) ve çok adımlı
+ * planın aracı (verildiyse).
  * Yapılandırılmış girdinin karmaşıklık sınırına sığan önek strict gider (toolParams): okuma araçları önce.
  */
 export function allAssistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps & OpToolDeps & ReadToolDeps & StockToolDeps): AssistantTool[] {
-  return [...assistantTools(mcp, deps), ...readTools(deps), ...stockTools(deps), islemRehberiFor(deps) as unknown as AssistantTool, ...opTools(deps)];
+  const planSteps = deps.planSteps;
+  return [
+    ...assistantTools(mcp, deps),
+    ...readTools(deps),
+    ...stockTools(deps),
+    islemRehberiFor(deps) as unknown as AssistantTool,
+    ...opTools(deps),
+    // Çok adımlı plan (AS1-4): listenin sonunda (önceki araçların baytları ve önbellek değişmez)
+    ...(planSteps ? [planTool({ planSteps })] : []),
+  ];
 }
