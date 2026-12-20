@@ -253,7 +253,7 @@ type ReadOutcome =
  * belge kaydın kalemlerini, tevkifatla KDV hariç tutarını ya da kategorisini değiştirecekse hiçbiri yazılmaz, kayıt
  * okunmamış kalır (ublReadAt boş). Kayda not düşülür ("E-fatura belgesindeki kalemler kayıttan farklı (…)"), kontrol
  * bekler, işlem geçmişine bir kez yazılır; belge ay açılana dek yeniden istenmez (parkedLineReads). Ay açılınca okuma
- * yazar, not "yazıldı" der. Notta eşitlemenin öbür yolunun bekleyen değişikliği varsa (tevkifatlı KDV, e-fatura
+ * yazar, not "yazıldı" der (sözün başı elle silinmişse de); belge artık alınamazsa (404) "kalmadı" der. Notta eşitlemenin öbür yolunun bekleyen değişikliği varsa (tevkifatlı KDV, e-fatura
  * değişikliği) okuma onun sözünü ezmez, ayrıca not düşmez; kayıt söz sonuçlanana ya da ay açılana dek okunmaz. Belge
  * kayıttan farklı değilse ay kapalıyken de okunur (ayın rakamı değişmez). Kapanıştan
  * sonra düşmüş, karar bekleyen kayıt hiçbir hesapta olmadığı için kilitli değildir. Kilit sırası: kapalı ay, kategori
@@ -318,7 +318,14 @@ export async function readEInvoiceLines(client: ParasutClient, opts: { until: nu
     }
 
     if (!inv) {
-      await db.update(s.invoices).set({ ublReadAt: new Date() }).where(eq(s.invoices.id, row.id));
+      // Okumanın bekleyen sözü (kapalı ayda belge kayıttan farklıydı, ay açıldı) belge alınamayınca "kalmadı" der: kalemler
+      // artık yazılmayacak, not "ayı açın" demeyi sürdürmesin
+      await db.transaction(async (tx) => {
+        const [rec] = await lockedRow(tx, row.id);
+        if (!rec) return;
+        const settle = changeWaits(rec.note) && pendingLead(rec.note) === CHANGE_LEADS.eInvoiceLines ? { note: settleNote(rec.note, CHANGE_SETTLED) } : {};
+        await tx.update(s.invoices).set({ ublReadAt: new Date(), ...settle }).where(eq(s.invoices.id, rec.id));
+      });
       stats.failed++;
       continue;
     }
@@ -340,8 +347,11 @@ export async function readEInvoiceLines(client: ParasutClient, opts: { until: nu
       }
       const counted = accountDate(rec, p)?.slice(0, 7) ?? null;
       const closed = counted && p.months[counted] ? counted : null;
-      const waits = changeWaits(rec.note) && pendingLead(rec.note) === CHANGE_LEADS.eInvoiceLines;
-      const change = closed || waits ? await readChanges(tx, rec, plan, drafts) : null;
+      const from = pendingLead(rec.note);
+      const waits = changeWaits(rec.note) && from === CHANGE_LEADS.eInvoiceLines;
+      // Başı elle silinmiş bekleyen söz de açık ayda okuma yazınca sonuçlanır (KDV yolundaki gibi)
+      const own = waits || (changeWaits(rec.note) && from === null && !closed);
+      const change = closed || own ? await readChanges(tx, rec, plan, drafts) : null;
       if (closed && change && figuresDiffer(change)) {
         const record = `${rec.supplier} · ${rec.invoiceNo ?? rec.date}`;
         // Eşitlemenin öbür yolunun bekleyen değişikliği notta (tevkifatlı KDV, e-fatura değişikliği; başı elle silinmiş söz
@@ -358,7 +368,7 @@ export async function readEInvoiceLines(client: ParasutClient, opts: { until: nu
         return { kind: "held", record, log: held.log };
       }
       // Kapalı ayda bekleyen okuma yazılıyor (ay açıldı) ya da belge artık kayıttan farklı değil
-      if (waits) patch.note = settleNote(patch.note ?? rec.note, change && figuresDiffer(change) ? CHANGE_APPLIED : CHANGE_SETTLED);
+      if (own) patch.note = settleNote(patch.note ?? rec.note, change && figuresDiffer(change) ? CHANGE_APPLIED : CHANGE_SETTLED);
       await tx.delete(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, rec.id));
       if (drafts.length) {
         // Aynı e-fatura başka bir kayda bağlıyken yazılmış kalemler varsa kopya kalmasın

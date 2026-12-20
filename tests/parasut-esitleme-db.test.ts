@@ -1275,6 +1275,55 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.equal((await keptLogs()).length, 1);
   });
 
+  test("kapalı ay: kalem okumasının bekleyen sözü ay açılınca belge alınamazsa (404) \"kalmadı\" der, \"ayı açın\" demeyi sürdürmez", async () => {
+    const day = daysAgo(3);
+    fake.eInvoices.set("861", eInvoice("861", { date: day }));
+    await run();
+    let [r] = await rows();
+    await db.update(s.invoices).set({ ublReadAt: null }).where(eq(s.invoices.id, r.id));
+    await closeMonth(day.slice(0, 7), later());
+    fake.ubls.set("861", signedUbl({ vat: 100, payable: 1100 }));
+    await run();
+    [r] = await rows();
+    assert.match(r.note ?? "", /E-fatura belgesindeki kalemler kayıttan farklı/);
+    await reopen();
+    fake.ubls.delete("861");
+    await run();
+    [r] = await rows();
+    assert.ok(r.ublReadAt, "Paraşüt belgeyi vermedi: okunmuş sayıldı");
+    assert.equal((await billLines(r.id)).length, 0);
+    assert.ok((r.note ?? "").endsWith(SETTLED), r.note ?? "");
+    assert.doesNotMatch(r.note ?? "", /ayı Ayarlar › Dönem kapanışı'ndan açın/);
+    const settled = r.note;
+    await run();
+    [r] = await rows();
+    assert.equal(r.note, settled, "yeniden eşitleme notu değiştirmez");
+  });
+
+  test("kapalı ay: elle kaydın kalem okuması sözünün başı silinmişse ay açılınca kalemler yazılır, söz \"yazıldı\" der", async () => {
+    const day = daysAgo(3);
+    const m = await manual({ invoiceNo: "SUT2026000000863", payable: 1100, date: day, vat: 100, amount: 1000 });
+    fake.eInvoices.set("863", eInvoice("863", { date: day, net: 1100, vat: 100 }));
+    await run();
+    await db.update(s.invoices).set({ ublReadAt: null }).where(eq(s.invoices.id, m.id));
+    await closeMonth(day.slice(0, 7), later());
+    fake.ubls.set("863", signedUbl({ vat: 100, payable: 1100 }));
+    await run();
+    let [r] = await db.select().from(s.invoices).where(eq(s.invoices.id, m.id));
+    assert.match(r.note ?? "", /E-fatura belgesindeki kalemler kayıttan farklı \(/);
+    await db
+      .update(s.invoices)
+      .set({ note: (r.note ?? "").replace("E-fatura belgesindeki kalemler kayıttan farklı ", "") })
+      .where(eq(s.invoices.id, m.id));
+    await reopen();
+    await run();
+    [r] = await db.select().from(s.invoices).where(eq(s.invoices.id, m.id));
+    assert.ok(r.ublReadAt);
+    assert.equal((await billLines(m.id)).length, 1, "ay açılınca kalemler yazıldı");
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+    assert.doesNotMatch(r.note ?? "", /ayı Ayarlar › Dönem kapanışı'ndan açın/);
+  });
+
   test("kapalı ay: e-faturası değişen, kalemleri de okunmamış kayıtta e-fatura değişikliğinin bekleyen sözünü kalem okuması ezmez; art arda eşitlemede yinelenmez", async () => {
     const day = daysAgo(3);
     fake.eInvoices.set("852", eInvoice("852", { date: day }));

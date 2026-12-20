@@ -754,9 +754,11 @@ faturası dışarıda kalır. Tutarlılık bekleyen öneri için malzemeyi "Fiya
 götürür), sapmasını onaydan sonra hesaplar; yalnız reddedilen fatura dışarıda kaldıysa "Reddedilen fatura alınana
 girmedi · miktarı Alınan'a yazın" der (onaya götürmez: bekleyen kart yok). Ayın alımı elle yazılınca (notu eşitlemenin
 ya da "Alım yok (0)"un değil) iki işaret de kalkar, sapma o miktarla hesaplanır. Onay, red, geri alma ve kararın
-geçersiz kalması (bağlantı değişti, daha yeni fatura) alınan miktarı bütün aylar için hemen yeniden hesaplar
-(`recomputePurchaseQuantities`); eşitleme de her çalışmada bütün ayları yeniden yazar: öneri pencere dışındaki eski
-ayların faturalarını da dışladığı için yalnız pencereyi yazmak o ayları alımsız bırakırdı.
+geçersiz kalması (bağlantı değişti, daha yeni fatura) alınan miktarı bütün açık aylar için hemen yeniden hesaplar
+(`recomputePurchaseQuantities`); eşitleme de her çalışmada bütün açık ayları yeniden yazar: öneri pencere dışındaki eski
+ayların faturalarını da dışladığı için yalnız pencereyi yazmak o ayları alımsız bırakırdı. Kapalı ayın alınanı donar;
+karar o hammaddenin kapalı ay satırlarını da yeniden yazar, hammaddenin yine bekleyen önerisi yoksa
+([DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2).
 
 **Veri:** `ingredient_price_holds`: hammadde başına en çok bir bekleyen öneri (kısmi tekil dizin), fatura anındaki
 kalemin kopyası (kalemler her eşitlemede yeniden yazılır), karar, red notu ve geri alma için değiştirilen fiyat.

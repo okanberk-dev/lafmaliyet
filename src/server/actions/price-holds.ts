@@ -11,7 +11,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { newerPriceInvoice, supersedeHolds } from "@/server/data/price-holds";
 import { getDb, schema as s } from "@/server/db";
 import { cafeCategory } from "@/server/invoice-category-where";
-import { recomputePurchaseQuantities } from "@/server/parasut/sync";
+import { recomputePurchaseQuantities, type DecidedHold } from "@/server/parasut/sync";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zOptText } from "./util";
@@ -28,11 +28,13 @@ const NEW_PENDING = "Bu hammadde için yeni bir fiyat önerisi var; önce onu ka
 /**
  * Karardan sonra alınan miktar yeniden hesaplanır: bekleyen fiyatın bağlantısının faturaları alınan miktara ve stok
  * partilerine girmez (onaylanınca girer, reddedilince yalnız o fatura dışarıda kalır, geri alınınca yine dışarıda;
- * src/server/data/purchase-lots-query.ts suspectFactorLine). Hatası kararı bozmaz: sonraki eşitleme yeniden hesaplar
+ * src/server/data/purchase-lots-query.ts suspectFactorLine). Hammaddenin kapalı ay satırları da yeniden yazılır, yine
+ * bekleyen önerisi yoksa (geri almada kapalı ay değişmez; sync.ts thawDecided). Hatası kararı bozmaz: sonraki eşitleme
+ * açık ayları yeniden hesaplar
  */
-async function recountPurchases() {
+async function recountPurchases(hold: DecidedHold) {
   try {
-    await recomputePurchaseQuantities();
+    await recomputePurchaseQuantities(undefined, [{ ingredientId: hold.ingredientId, productKey: hold.productKey }]);
   } catch (err) {
     console.error("[fiyat onayı] alınan miktar yeniden hesaplanamadı", err);
   }
@@ -83,7 +85,7 @@ export async function approvePriceHold(id: number) {
     if (stale) {
       await supersedeHolds([hold.id], stale.note);
       // Geçersiz kalan öneri bağlantının faturalarını artık dışarıda bırakmaz: alınan miktar bütün aylarda yeniden yazılır
-      await recountPurchases();
+      await recountPurchases(hold);
       refresh();
       throw new UserError(stale.message);
     }
@@ -119,7 +121,7 @@ export async function approvePriceHold(id: number) {
         .where(eq(h.id, cur.id));
       return { hold: cur, name: ing.name, unit: ing.unit, before: unitOf(ing.packagePrice, ing.packageSize), after: unitOf(cur.packagePrice, cur.packageSize), wasEstimate: ing.isEstimate };
     });
-    await recountPurchases();
+    await recountPurchases(done.hold);
     await logActivity(
       me,
       "Fiyat onaylandı",
@@ -166,7 +168,7 @@ export async function rejectPriceHold(input: z.input<typeof rejectSchema>) {
         .where(eq(h.id, cur.id));
       return { hold: cur, name: ing?.name ?? cur.productName, unit: ing?.unit ?? "adet", stopped: stopped.length > 0 };
     });
-    await recountPurchases();
+    await recountPurchases(done.hold);
     await logActivity(
       me,
       "Fiyat reddedildi",
@@ -238,7 +240,7 @@ export async function undoPriceHold(id: number) {
         throw isUniqueViolation(e) ? new UserError(NEW_PENDING) : e;
       });
     const { hold, name, unit, reopened } = done;
-    await recountPurchases();
+    await recountPurchases(hold);
     await logActivity(
       me,
       "Fiyat kararı geri alındı",

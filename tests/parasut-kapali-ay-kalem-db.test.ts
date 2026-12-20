@@ -58,6 +58,7 @@ describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", 
   let lines: typeof import("../src/server/parasut/lines");
   let sync: typeof import("../src/server/parasut/sync");
   let periods: typeof import("../src/server/actions/closed-period");
+  let holds: typeof import("../src/server/actions/price-holds");
   let ingredientId = 0;
   /** İstenen belgeler (e-fatura kimliği) ve verilecek XML'leri */
   let asked: string[] = [];
@@ -87,6 +88,7 @@ describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", 
     lines = await import("../src/server/parasut/lines");
     sync = await import("../src/server/parasut/sync");
     periods = await import("../src/server/actions/closed-period");
+    holds = await import("../src/server/actions/price-holds");
   });
 
   after(async () => {
@@ -360,6 +362,49 @@ describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", 
     assert.deepEqual(q[CLOSED], [2000, MANAGED]);
     assert.equal(q[decided]?.[0], decided === OPEN ? 4500 : 1500);
     assert.equal(Object.values(q).reduce((a, [v]) => a + (v as number), 0), 6500, "her kalem bir kez sayıldı (2 + 1,5 + 3 kg)");
+  });
+
+  // ---- fiyat onayı bekleyen bağlantı: kalemleri hiçbir ayda sayılmaz (suspectFactorLine); kapalı ayda da karar onları getirir
+
+  /** Faturada onay bekleyen fiyat önerisi (bağlantının fiyat güncellemesi açık) */
+  const pendingHold = async (invoiceId: number) => {
+    await db.update(s.parasutProductLinks).set({ updatePrice: true });
+    const [h] = await db
+      .insert(s.ingredientPriceHolds)
+      .values({ ingredientId, invoiceId, productKey: KEY, productName: "Espresso çekirdeği", factor: 1000, quantity: 3, unit: "kg", netTotal: 2400, invoiceDate: `${OPEN}-02`, supplier: "Örnek Kahve", packagePrice: 800, packageSize: 1000, prevPackagePrice: 500, prevPackageSize: 1000 })
+      .returning();
+    return h;
+  };
+  const openBill = async () => (await db.select().from(s.invoices).where(eq(s.invoices.date, `${OPEN}-02`)))[0];
+
+  test("geçiş: fiyat onayı bekleyen bağlantının kalemleri kapalı aydan çıkar; onaylanınca kapalı aya da geri gelir", async () => {
+    await legacy();
+    const h = await pendingHold((await openBill()).id);
+    await sync.recomputePurchaseQuantities();
+    assert.equal(await ruleTaken(), 1);
+    assert.deepEqual(await quantities(), {}, "onay bekleyen bağlantının kalemleri hiçbir ayda sayılmaz");
+    const a = await holds.approvePriceHold(h.id);
+    assert.ok(a.ok, JSON.stringify(a));
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED], [OPEN]: [3000, MANAGED] }, "kapalı ayın alınanı geri geldi (karar bekleyen fatura yine dışarıda)");
+  });
+
+  test("öneri beklerken ay kapanır: onay kapalı ayın alınanını geri getirir; geri alma kapalı aydan çıkarmaz; red yalnız kendi faturasını dışarıda bırakır", async () => {
+    await link();
+    await bill({ date: `${CLOSED}-05`, kg: 2 });
+    const o = await bill({ date: `${OPEN}-02`, kg: 3 });
+    await sync.recomputePurchaseQuantities();
+    const h = await pendingHold(o.id);
+    await sync.recomputePurchaseQuantities();
+    assert.deepEqual(await quantities(), {});
+    await closeOctober();
+    await sync.recomputePurchaseQuantities();
+    assert.deepEqual(await quantities(), {}, "eşitleme kapalı ayı yazmaz");
+    assert.ok((await holds.approvePriceHold(h.id)).ok);
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED], [OPEN]: [3000, MANAGED] });
+    assert.ok((await holds.undoPriceHold(h.id)).ok);
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED] }, "yeniden bekleyen öneri donmuş kapalı ayı değiştirmez");
+    assert.ok((await holds.rejectPriceHold({ id: h.id, stopUpdates: false, note: "" })).ok);
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED] }, "reddedilen fiyatın faturası (Kasım) sayılmaz");
   });
 
   test("bağlantı kalmayınca yönetilen satırlar kalkar, kapalı ayınki kalır", async () => {
