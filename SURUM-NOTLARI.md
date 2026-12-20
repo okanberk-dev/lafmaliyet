@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.110.1 (20 Aralık 2026)
+
+- Yurt dışı şubede ve mağazada ekranlar yüklenirken artık kafenin açıklaması ve sekmeleri bir an görünmüyor. Şubede kullanılmayan ekranın kartı şubenin dilinde yazıyor. Toplu şube ataması başka para birimli şubeyi önermiyor. AsilPOS kartı ve bildirimi, küsuratlı tutar yüzünden alınamayan gün sonunu adıyla söylüyor.
+
 ## 0.110.0 (20 Aralık 2026)
 
 - Asistana eklenen fiş, yurt dışı şubede o şubenin para birimiyle okunuyor; yurt dışı şubenin kasadan çıkan ve harcama kartına artık fiş fotoğrafı eklenebiliyor.
