@@ -87,10 +87,8 @@ işi yerelde koşulamadı).
 
 **Sıradaki (taban ana dal):** asistan dalgaları `as1-5-personel-recete` → `as1-6-sayim-ayar-mudur` → `as1-7-oneri-modu` →
 `as1-8-kalici-izin-hafiza` → `as1-9-degerlendirme-seti`; bağımsızlar `parasut-iade-aciklari`, `p4-kirilgan-testler`,
-`parasut-kapali-ay-testleri` (#570'in son doğrulamasında testlerden kaçan üç mutasyon; kod üçünde de doğru, yalnız test
-eksik: (1) öneri kalkınca yalnız o hammaddenin kapalı ay satırı yazılır, ayın öbür hammaddesi donmuş kalır; (2) hesap günü
-kuralına geçiş "Kapalı aya işle" kararıyla yapılınca bekleyen öneriler kümesi yine yazılır; (3) aynı hammaddenin yeni
-faturasının önerisi eskisinin yerini alınca eski önerinin ürünü kümede kalır).
+`parasut-kapali-ay-testleri` (✓ yazıldı, PR #576: #570'in son doğrulamasında testlerden kaçan üç dal için test;
+üç mutasyonun her biri yalnız kendi testini düşürüyor; birleşmeyi bekliyor).
 Ardından 20 Aralık keşfinin süzgeçten "yap" diye geçen 21 dilimi (dalga 4). Panel: `fatura-belgesiz-suzgec`,
 `ay-kapat-on-kontrol`, `mal-girisi-taslak`, `odemeler-odeme-listesi`, `istek-sonucu-bildirimi`,
 `kontrol-hatirlatma-bildirimi`, `karaoke-ters-cakisma`, `islem-gecmisi-tamami`, `magaza-stok-ozeti-indir`,
