@@ -284,7 +284,11 @@ Denetim `wrong_branch`'tan sonra, yazımdan önce yapılır (`src/server/asilpos
    (Z'nin tutarları, ödemeler, satış satırlarının cirosu, kasa hareketleri, yazarkasadan geçmeyen; KDV dökümü hariç,
    `posDayTutarlari`) tam sayı olmalıdır; değilse `400 {"error":"invalid","field":"lines.6.revenue"}` (ilk alanın yolu;
    hepsi günlüğe, değer yazılmaz). Otomatik kasa raporu kasa formundan geçmeden yazılır: küsurat sessizce yuvarlanmaz.
-   Türk lirasında bu denetim hiçbir şey reddetmez.
+   Türk lirasında bu denetim hiçbir şey reddetmez. Kasaya giden gövde sözleşmenin öteki 400'leriyle aynıdır (ayrı neden
+   kodu yok); panel retin durum kaydına nedeni (`reason: "kesir"`) ve şubenin para birimini (`expected`) ayrıca yazar
+   (20 Aralık 2026; `EndpointResult.kayit`, yanıta girmez). Ayarlar › AsilPOS kartı "Gün sonunda küsuratlı tutar var
+   (26 Ekim): ilk alan lines.6.revenue. Şubenin para birimi (Kenya şilini) kesirsiz, tutarlar tam sayı olmalı …", zil
+   "Nairobi gün sonu alınamadı: küsuratlı tutar" der; nedensiz eski kayıt ve sözleşme hatası bugünkü metinle.
 
 **Kapı açıldıktan sonra (P12).** Kasanın kuyruğunda 503 ile bekleyen Kenya günleri kendiliğinden gelir (kasa üstel
 beklemeyle en çok yaklaşık 4 saatte bir dener) ve şubenin geçiş gününden itibaren sayılan gün olur: geçiş günü (Ayarlar ›

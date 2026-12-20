@@ -316,7 +316,9 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   maliyetiyle, şubenin para biriminde (`seciliPara`; KES kuruşsuz; mağaza bileşeni tl ailesine ulaşmaz:
   `tests/kacak-magaza.test.ts`). Yabancı para birimli kafede kapalı kalır (Türk lirası reçete). Rapor tipe bağlı değil;
   bölüm sekmeleri de tipi verir (`sectionTabsFor`): mağazada Raporlar'ın sekmeleri Kaçak raporu ve Kayıp önleme. Türkiye
-  görünümü (Tuzla, Marina, "Tümü") önceki sayfanın çizimiyle bayt bayt aynı (`tests/kacak-magaza-db.test.ts`). Ayrıntı
+  görünümü (Tuzla, Marina, "Tümü") önceki sayfanın çizimiyle bayt bayt aynı (`tests/kacak-magaza-db.test.ts`). Yükleme
+  iskeleti şubeyi bilmez: açıklaması iki ekranın ortak cümlesi ("Şubenin ay sonu sayımıyla beklenen stok arasındaki
+  fark."), "Nasıl çalışır?" yok (20 Aralık 2026; önce mağazada bir an kafenin "TL olarak"ı görünüyordu). Ayrıntı
   [RAPORLAR.md › Mağazada](RAPORLAR.md#mağazada-pn13-17-aralık-2026).
 - **KDV hariç ciro ve kayıtlı giderlerle kâr (P11, 0.92.0).** Genel bakış ve Gelir-gider yabancı para birimli şubede
   ayın KDV hariç cirosunu ve "kayıtlı giderlerle" kârı şubenin para biriminde çizer; Satışlar değişmedi (notu KDV hariç
@@ -392,7 +394,9 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     (`YABANCI_FIS_KDV`) bağımsız incelemede kaldırıldı: Kenya kasasının KDV'li harcaması Aylık harcamalar'da silinince
     "Geri al"ı reddediyordu (`tests/para-kapilari-db.test.ts`).
   - **Toplu atama:** açılış öncesi kayıtlar (işletme geneli, Türk lirası) yabancı para birimli şubeye atanmaz
-    (`applyBackfill`, `backfillForeignTargetText`); önizleme ve hedef listesi değişmedi.
+    (`applyBackfill`, `backfillForeignTargetText`). 20 Aralık 2026'dan beri önizlemenin hedef listesinde ve varsayılan
+    hedefte de yabancı para birimli şube yok (`backfillHedefleri`; ilk açılan şube yabancıysa varsayılan listenin ilki);
+    yabancı şube yokken liste ve varsayılan aynı (`tests/gerekceli-artiklar-db.test.ts`).
   - **Para kaydı kilidi (`paraKaydiVar`):** tutarlı ödeme hatırlatıcısı ve perakende içe aktarmanın ömrü dolmamış taslağı
     da sayılır (`canliTaslakKosulu`, `src/server/perakende/ice-aktarma.ts`: önizlemesi 24 saatten yeni, `bayatKosulu`'nun
     tersi). Sayılmayanlar ve gerekçesi kodun yorumunda: tutarsız hatırlatıcı, ömrü dolmuş taslak (uygulanamaz, yeniden
