@@ -64,7 +64,7 @@ export interface YabanciIade {
 export interface YabanciStokCikisi {
   date: string;
   belge: number;
-  /** Nedenin kodu (hasar, kayip, tedarikciye_iade, ic_kullanim, diger); şubenin dilinde yazılır */
+  /** Nedenin kodu (hasar, kayip, tedarikciye_iade, ic_kullanim, numune, diger); şubenin dilinde yazılır */
   neden: string | null;
   urun: string;
   sku: string | null;
@@ -176,7 +176,7 @@ const TR: Metinler = {
   g: { tarih: "Tarih", zNo: "Z no", fis: "Fiş", brut: "Brüt satış (KDV dahil)", matrah: (e) => `${e} matrah`, vergiS: (e) => `${e} vergi`, matrahT: "Matrah toplamı", vergiT: "Vergi toplamı", not: "Not" },
   i: { tarih: "İadenin günü", belge: "İade belgesi", toplam: "İade toplamı (KDV dahil)", not: "Not", aciklama: "İadeler iadenin yapıldığı günün ve ayın satırındadır (satışın günü değişmez). Brüt satışa girmez; net satış = brüt satış − iade, net matrah = matrah − iade matrahı." },
   s: { tarih: "Tarih", belge: "Belge no", neden: "Neden", urun: "Ürün", sku: "Stok kodu", barkod: "Barkod", adet: "Adet", durum: "Durum", uygulandi: "Kasada uygulandı", kasaya: "Tamamlandı, kasaya gidiyor", aciklama: "Tamamlanmış stok çıkışı belgeleri, tamamlandığı gün; adet (tutar kasanın stok defterindedir). Deneme kipindeki, iptal edilen ve geri çekilen belgeler yok." },
-  neden: { hasar: "Hasar", kayip: "Kayıp", tedarikciye_iade: "Tedarikçiye iade", ic_kullanim: "Mağaza kullanımı ya da numune", diger: "Diğer" },
+  neden: { hasar: "Hasar", kayip: "Kayıp", tedarikciye_iade: "Tedarikçiye iade", ic_kullanim: "Mağaza kullanımı", numune: "Numune", diger: "Diğer" },
   dosyaAdi: "muhasebe",
   yok: "Bu ay kasanın Z raporu yok.",
 };
@@ -212,7 +212,7 @@ const EN: Metinler = {
   g: { tarih: "Date", zNo: "Z no", fis: "Receipts", brut: "Gross sales (VAT incl.)", matrah: (e) => `${e} taxable`, vergiS: (e) => `${e} VAT`, matrahT: "Taxable total", vergiT: "VAT total", not: "Note" },
   i: { tarih: "Refund date", belge: "Refund documents", toplam: "Refund total (VAT incl.)", not: "Note", aciklama: "Refunds are on the day and month they were made (the sale's day does not change). They are not in gross sales; net sales = gross sales − refunds, net taxable = taxable − refund taxable." },
   s: { tarih: "Date", belge: "Document no", neden: "Reason", urun: "Product", sku: "SKU", barkod: "Barcode", adet: "Quantity", durum: "Status", uygulandi: "Applied at the till", kasaya: "Completed, going to the till", aciklama: "Completed stock exit documents, on the day they were completed; quantities (values are in the till's stock ledger). Training-mode, cancelled and withdrawn documents are not included." },
-  neden: { hasar: "Damaged", kayip: "Lost", tedarikciye_iade: "Returned to supplier", ic_kullanim: "Store use or sample", diger: "Other" },
+  neden: { hasar: "Damaged", kayip: "Lost", tedarikciye_iade: "Returned to supplier", ic_kullanim: "Store use", numune: "Sample", diger: "Other" },
   dosyaAdi: "accounts",
   yok: "No Z reports from the till this month.",
 };

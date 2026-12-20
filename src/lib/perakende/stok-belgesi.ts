@@ -56,8 +56,11 @@ export type SayilmayanlarKarari = (typeof SAYILMAYANLAR_KARARLARI)[number];
 export const KAYNAK_TURLERI = ["ithalat", "tedarikci", "duzeltme"] as const;
 export type KaynakTuru = (typeof KAYNAK_TURLERI)[number];
 
-/** Stok çıkışının nedeni (sözleşmenin listesi; kasa bilmediğini `diger` sayar) */
-export const CIKIS_NEDENLERI = ["hasar", "kayip", "tedarikciye_iade", "ic_kullanim", "diger"] as const;
+/**
+ * Stok çıkışının nedeni (sözleşmenin listesi; kasa bilmediği nedenli belgeyi `seviye` ile bekletir). `numune` (S-14) sözleşme
+ * seviyesi 2'den: yalnız seviyesi 2 ve üstü olan kasaya sunulur ve gönderilir (src/lib/perakende/stok-kasa.ts `numuneSeviyede`)
+ */
+export const CIKIS_NEDENLERI = ["hasar", "kayip", "tedarikciye_iade", "ic_kullanim", "numune", "diger"] as const;
 export type CikisNedeni = (typeof CIKIS_NEDENLERI)[number];
 
 /** Kasanın `durum` bildiriminin nedenleri (sözleşme › Bildirimler) */

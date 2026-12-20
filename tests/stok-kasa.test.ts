@@ -26,12 +26,15 @@ import {
   kasaGonderimi,
   kasaStokDurumu,
   kasaStokUyarisi,
+  NUMUNE_SEVIYESI,
+  numuneSeviyede,
   siraKarsilastir,
   sorguSeviyesi,
   STOK_SOZLESME_SEVIYESI,
   stokSeviyesiCoz,
   type OlaylarGovdesi,
 } from "../src/lib/perakende/stok-kasa";
+import { CIKIS_NEDENLERI } from "../src/lib/perakende/stok-belgesi";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -44,11 +47,12 @@ test("bağlantı sorusundaki stok: 0 ya da seviye; yoksa ya da bozuksa null (esk
   for (const x of [null, undefined, "", "01", "-1", "1.0", "abc", "1 ", "9999"]) assert.equal(stokSeviyesiCoz(x), null, String(x));
 });
 
-test("işaret: şubenin en büyük sürümü, belge yokken \"0\"; panelin seviyesi 1", () => {
-  assert.equal(STOK_SOZLESME_SEVIYESI, 1);
-  assert.deepEqual(baglantiStokAlani(null), { isaret: "0", v: 1 });
-  assert.deepEqual(baglantiStokAlani(0), { isaret: "0", v: 1 });
-  assert.deepEqual(baglantiStokAlani(37), { isaret: "37", v: 1 });
+test("işaret: şubenin en büyük sürümü, belge yokken \"0\"; panelin seviyesi 2 (numune, S-14)", () => {
+  assert.equal(STOK_SOZLESME_SEVIYESI, 2);
+  assert.equal(NUMUNE_SEVIYESI, 2);
+  assert.deepEqual(baglantiStokAlani(null), { isaret: "0", v: 2 });
+  assert.deepEqual(baglantiStokAlani(0), { isaret: "0", v: 2 });
+  assert.deepEqual(baglantiStokAlani(37), { isaret: "37", v: 2 });
   assert.match(baglantiStokAlani(2_147_483_647).isaret, /^[0-9A-Za-z_-]{1,32}$/);
 });
 
@@ -75,7 +79,20 @@ test("sayfa imleci: mal kabul ve çıkış önce (onay anına göre), sonra say�
   assert.ok(imlecYaz({ grup: 0, an: 999_999_999_999_999, id: 2_147_483_647 }).length <= 64);
   for (const x of ["", "2.0.1", "0.1", "0.1.0", "x.1.1", "0.1.99999999999", "0.-1.1"]) assert.equal(imlecCoz(x), null, x);
   assert.equal(sorguSeviyesi("1"), 1);
-  for (const x of [null, "0", "2", "1.0", "a"]) assert.equal(sorguSeviyesi(x), null, String(x));
+  assert.equal(sorguSeviyesi("2"), 2);
+  for (const x of [null, "0", "3", "1.0", "a"]) assert.equal(sorguSeviyesi(x), null, String(x));
+});
+
+test("numune (S-14): yalnız seviyesi 2 ve üstü olan kasaya; seviye bilinmiyor, 0 ya da 1 ise hayır", () => {
+  for (const v of [2, 3, 12]) assert.equal(numuneSeviyede(v), true, String(v));
+  for (const v of [null, undefined, 0, 1]) assert.equal(numuneSeviyede(v), false, String(v));
+  // Sözleşmenin kopyası koddakiyle aynı: neden listesi ve bugünkü seviye (kasadaki §4l ile bayt bayt aynı tutulur)
+  const sozlesme = read("docs/MAGAZA-STOK-SOZLESME.md");
+  const satir = sozlesme.split("\n").find((x) => x.startsWith("| `neden` |"));
+  assert.ok(satir, "neden satırı");
+  assert.deepEqual([...satir.split("|")[2].matchAll(/`([a-z_]+)`/g)].map((m) => m[1]), [...CIKIS_NEDENLERI]);
+  assert.match(sozlesme, new RegExp(`Sözleşme seviyesi bugün ${STOK_SOZLESME_SEVIYESI}'dir`));
+  assert.match(sozlesme, new RegExp(`\\*\\*Seviye ${NUMUNE_SEVIYESI}: çıkış nedeni \`numune\`\\*\\*`));
 });
 
 // ---------------------------------------------------------------- Gövdeler
@@ -85,7 +102,8 @@ const ortak = { v: 1, sube: "nairobi", kasa: "KASA-nairobi-01", anahtar: "kayit-
 test("gövde: JSON değil, v, sube ve başka şube sırasıyla; bilinmeyen alanın adı; dizi sınırı 413", () => {
   assert.deepEqual(govdeCoz("sonuc", "{", "nairobi"), { ok: false, hata: "invalid", field: "govde" });
   assert.deepEqual(govdeCoz("sonuc", "[]", "nairobi"), { ok: false, hata: "invalid", field: "govde" });
-  assert.deepEqual(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: 2 }), "nairobi"), { ok: false, hata: "invalid", field: "v" });
+  assert.deepEqual(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: 3 }), "nairobi"), { ok: false, hata: "invalid", field: "v" });
+  assert.equal(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: 2, satirlar: [], sayilmayanlar: [] }), "nairobi").ok, true);
   assert.deepEqual(govdeCoz("sonuc", JSON.stringify({ ...ortak, v: "1" }), "nairobi"), { ok: false, hata: "invalid", field: "v" });
   const { sube: _s, ...subesiz } = ortak;
   void _s;

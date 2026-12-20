@@ -15,7 +15,7 @@ import { LateWastePayload, WasteDeletePayload, wasteEntryMatches, wasteItemText,
 import { listBranches } from "@/server/branches";
 import { asilposSwitchDaysOf } from "@/server/data/asilpos-ikram";
 import { getDb, schema as s } from "@/server/db";
-import { requestBranches } from "@/server/staff-requests/branch";
+import { requestBranches, silinenSubeIstekleri } from "@/server/staff-requests/branch";
 
 /*
  * Geç zayi / ikram ve silme isteklerinin okumaları (docs/ZAYI-IKRAM.md › Geç kayıt ve silme isteği; plan
@@ -167,7 +167,8 @@ export async function wasteDayMarks(date: string): Promise<{
 
 /**
  * Bekleyen zayi istekleri: sayı, en eski, ilk kart ve zil kimliği (en yeni bump); gün ya da ay süzgeciyle. `scope`: tek
- * şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1; geç kaydın yükteki şubesi, silmenin kaydının şubesi)
+ * şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1; geç kaydın yükteki şubesi, silmenin kaydının şubesi).
+ * Silinenler'deki şubenin istekleri sayılmaz (`silinenSubeIstekleri`)
  */
 export async function pendingWasteSummary(
   f: { day?: string; month?: string; scope?: BranchScope } = {},
@@ -179,9 +180,10 @@ export async function pendingWasteSummary(
     f.day ? eq(r.day, f.day) : undefined,
     f.month ? and(gte(r.day, `${f.month}-01`), lte(r.day, addDays(`${shiftMonth(f.month, 1)}-01`, -1))) : undefined,
   );
-  if (f.scope && f.scope !== ALL_BRANCHES) {
+  const gizli = await silinenSubeIstekleri(getDb());
+  if ((f.scope && f.scope !== ALL_BRANCHES) || gizli.size) {
     // Şube yükte ya da kaydın kendisinde: satırlar okunup şubeyle süzülür (bekleyen istek az)
-    const scope = f.scope;
+    const scope = f.scope ?? ALL_BRANCHES;
     const db = getDb();
     const rows = await db
       .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload, createdAt: r.createdAt, bumpedAt: r.bumpedAt })
@@ -189,7 +191,7 @@ export async function pendingWasteSummary(
       .where(where)
       .orderBy(asc(r.createdAt), asc(r.id));
     const branchOf = rows.length ? await requestBranches(db, rows) : new Map<number, string | null>();
-    const kept = rows.filter((x) => requestInScope(branchOf.get(x.id) ?? null, scope));
+    const kept = rows.filter((x) => !gizli.has(x.id) && requestInScope(branchOf.get(x.id) ?? null, scope));
     return {
       count: kept.length,
       oldestAt: kept[0]?.createdAt ?? null,
@@ -425,7 +427,9 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
       },
     ];
   });
-  return cards.filter((c) => requestInScope(c.branchId, scope));
+  // Silinenler'deki şubenin istekleri hiçbir kapsamda yok (geri alınınca döner)
+  const gizli = await silinenSubeIstekleri(db);
+  return cards.filter((c) => !gizli.has(c.id) && requestInScope(c.branchId, scope));
 }
 
 /**

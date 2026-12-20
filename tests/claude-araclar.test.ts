@@ -422,9 +422,9 @@ test("tedarikçi özeti: birden çok eşleşme aday listesi, bilinmeyen ad yakı
 // ---------------------------------------------------------------- odemeler
 
 const reminders: ReminderRow[] = [
-  { id: 1, title: "Kira", kind: "kira", amount: 50_000, dueDate: "2026-10-25", anchorDate: "2026-10-25", repeat: "monthly", remindDaysBefore: 3, note: `IBAN ${IBAN} satis@kaldi.example`, active: true },
-  { id: 2, title: "Elektrik", kind: "fatura", amount: null, dueDate: "2026-11-10", anchorDate: "2026-11-10", repeat: "none", remindDaysBefore: 3, note: "gizli-not", active: true },
-  { id: 3, title: "Gecikmiş SGK", kind: "vergi", amount: 12_000, dueDate: "2026-10-15", anchorDate: "2026-10-15", repeat: "none", remindDaysBefore: 3, note: null, active: true },
+  { id: 1, title: "Kira", kind: "kira", amount: 50_000, dueDate: "2026-10-25", anchorDate: "2026-10-25", repeat: "monthly", remindDaysBefore: 3, note: `IBAN ${IBAN} satis@kaldi.example`, active: true, muhtasarRolu: null },
+  { id: 2, title: "Elektrik", kind: "fatura", amount: null, dueDate: "2026-11-10", anchorDate: "2026-11-10", repeat: "none", remindDaysBefore: 3, note: "gizli-not", active: true, muhtasarRolu: null },
+  { id: 3, title: "Gecikmiş SGK", kind: "vergi", amount: 12_000, dueDate: "2026-10-15", anchorDate: "2026-10-15", repeat: "none", remindDaysBefore: 3, note: null, active: true, muhtasarRolu: null },
 ];
 const unpaid = [{ id: 9, supplier: "Kaldi", invoiceNo: "KLA1", date: "2026-10-01", dueDate: null, payable: 1000, termDays: 30 }];
 

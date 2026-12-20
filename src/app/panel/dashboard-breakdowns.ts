@@ -127,6 +127,8 @@ function salesBuckets(d: DashboardData): SalesBucket[] {
       ? { key: "hizmet", label: "Hizmetler", item: `pos:${l.line.posName}`, name: l.line.posName, href: salesHref(d.month, "hizmet") }
       : l.legacy
         ? { key: "eski", label: "Eski ürünler (tahmini maliyet)", item: `pos:${l.line.posName}`, name: l.line.posName, href: salesHref(d.month, "eski") }
+        : l.perakende
+        ? { key: "magaza", label: "Mağaza ürünleri (tahmini maliyet)", item: `pos:${l.line.posName}`, name: l.line.posName, href: salesHref(d.month, "magaza") }
         : !l.matched || !pc
         ? { key: "eslesmeyen", label: "Menüyle eşleşmeyen", item: `pos:${l.line.posName}`, name: l.line.posName, href: salesHref(d.month, "eslesmeyen") }
         : {
@@ -207,8 +209,8 @@ function grossRows(model: Model, d: DashboardData): BreakdownRow[] {
       key: "malzeme",
       label: "Malzeme + ambalaj",
       sub: `Satılan her ürün × reçete maliyeti${
-        d.sales.unmatched.length || d.sales.noRecipe.length
-          ? `; ${[d.sales.unmatched.length ? "eşleşmeyen satırlar" : "", d.sales.noRecipe.length ? "reçetesi boş ürünler" : ""].filter(Boolean).join(" ve ")} ortalama maliyet oranıyla`
+        d.sales.unmatched.length || d.sales.noRecipe.length || d.sales.perakende.length
+          ? `; ${[d.sales.unmatched.length ? "eşleşmeyen satırlar" : "", d.sales.noRecipe.length ? "reçetesi boş ürünler" : "", d.sales.perakende.length ? "mağaza ürünleri" : ""].filter(Boolean).join(" ve ")} ortalama maliyet oranıyla`
           : ""
       }${
         o

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
 import {
@@ -9,6 +9,7 @@ import {
   imlecYaz,
   kasaStokKey,
   LISTE_EN_COK_BAYT,
+  numuneSeviyede,
   siraKarsilastir,
   type BaglantiStok,
   type OzetGovdesi,
@@ -106,9 +107,10 @@ const ZARF_PAYI = 2048;
  * çekildiği an yazılır; sürüm ve işaret değişmez. Adaylar `for update` ile kilitlenir (kilit sırası şube → belge): aynı anda
  * çeken iki kasadan ikincisi birincinin işlemini bekler, satır yeniden denetlenir ve birincinin aldığı belge ikinciye
  * verilmez ("ilk çeken alır"). Açık sayım ve mal kabullerin yalnız başlığı (kör sayım: adet ve beklenen yok). Tek işlem; şube
- * perakende ve stok açık değilse `perakende_degil`
+ * perakende ve stok açık değilse `perakende_degil`. `v` konuşulan seviye: 2'den küçükse `numune` nedenli çıkış verilmez (kilitlenmez,
+ * kasa kimliği yazılmaz; sözleşme › Sürüm uyumu): kasa seviye 2'ye geçince listeyi yeniden çeker ve alır
  */
-export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnahtari | null, db: DB = getDb()): Promise<BelgeListesi> {
+export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnahtari | null, db: DB = getDb(), v = 1): Promise<BelgeListesi> {
   return db.transaction(async (tx) => {
     const [sube] = await tx
       .select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, businessType: s.branches.businessType, features: s.branches.features })
@@ -122,7 +124,14 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
     const adaylar = await tx
       .select()
       .from(t)
-      .where(and(eq(t.branchId, subeId), or(and(eq(t.tur, "sayim"), eq(t.durum, "kasada")), eq(t.durum, "onaylandi")), or(isNull(t.kasaKimligi), eq(t.kasaKimligi, kasa))))
+      .where(
+        and(
+          eq(t.branchId, subeId),
+          or(and(eq(t.tur, "sayim"), eq(t.durum, "kasada")), eq(t.durum, "onaylandi")),
+          or(isNull(t.kasaKimligi), eq(t.kasaKimligi, kasa)),
+          numuneSeviyede(v) ? undefined : or(isNull(t.neden), ne(t.neden, "numune")),
+        ),
+      )
       .orderBy(asc(t.id))
       .for("update");
     const sirali = adaylar

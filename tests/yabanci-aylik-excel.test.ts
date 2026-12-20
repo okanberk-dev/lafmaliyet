@@ -210,6 +210,22 @@ test("stok çıkışları: satır başına ürün ve adet, neden şubenin dilind
   assert.match(hucreler(wb.getWorksheet("Summary")!).join("\n"), /2 document\(s\), 7 unit\(s\)/);
 });
 
+test("stok çıkışları: numune ayrı satır, mağaza kullanımından ayrı adla (S-14); iki dilde", () => {
+  const satirlar = [
+    { date: "2026-11-10", belge: 9, neden: "numune", urun: "Pillow", sku: "PIL-1", barkod: "6001", adet: 1, uygulandi: true },
+    { date: "2026-11-11", belge: 10, neden: "ic_kullanim", urun: "Towel", sku: null, barkod: null, adet: 2, uygulandi: true },
+  ];
+  const en = hucreler(buildYabanciAylikWorkbook(veri({ stok: { acik: true, satirlar } })).getWorksheet("Stock exits")!).join("\n");
+  assert.match(en, /4:3 Sample\n/);
+  assert.match(en, /5:3 Store use\n/);
+  assert.doesNotMatch(en, /or sample/);
+  const trWb = buildYabanciAylikWorkbook(veri({ branch: { ...veri().branch, locale: "tr" }, stok: { acik: true, satirlar } }));
+  const tr = trWb.worksheets.flatMap(hucreler).join("\n");
+  assert.match(tr, /4:3 Numune\n/);
+  assert.match(tr, /5:3 Mağaza kullanımı\n/);
+  assert.doesNotMatch(tr, /ya da numune/);
+});
+
 test("tanınmayan para biriminde dosya kurulmaz", () => {
   assert.throws(() => buildYabanciAylikWorkbook(veri({ branch: { ...veri().branch, currency: "USD" } })), /para birimi tanınmıyor/);
 });
