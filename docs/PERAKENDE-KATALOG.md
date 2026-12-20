@@ -623,20 +623,20 @@ satırlık taslak girdisi 1,28 MB, fark raporu 1,31 MB JSON. Sürecin en yüksek
 **Tedarikçi dökümü (KP-21b, 20 Aralık 2026).** `OLCUM_SUNUCU_URL=postgres://…/postgres DOKUM_DOSYASI=<döküm.xlsx> npx tsx
 scripts/perakende-dokum-olcum.ts`; aynı makine, Postgres 16. Betik kendi geçici veritabanını kurar ve siler, yalnız sayı yazar
 (ürün adı, fiyat ve dosyadaki başka bilgi yazılmaz). Gerçek döküm depoya konmadı, yalnız yerelde ölçüldü: 176 KB, 2.021 veri
-satırı → **1.403 ürün** (618 birebir aynı satır birleşti, 0 hatalı, 0 uyarılı), 1.393 satırda kategori bulundu (57 kategori), 10
-satır kategorisiz. Önizleme 5 tur (ilki ısınma), uygulama üç boş şubede birer kez:
+satırı → **1.403 ürün** (618 birebir aynı satır birleşti, 0 hatalı, 0 uyarılı), 1.335 satırda kategori bulundu (56 kategori), 68
+satır kategorisiz (tabloya bilerek alınmayan önekler). Önizleme 5 tur (ilki ısınma), uygulama üç boş şubede birer kez:
 
 | Ölçüm | Ortanca (ms) | p95 (ms) |
 | --- | ---: | ---: |
-| Önizleme (okuma + ön geçiş + plan + taslak) | 190,3 | 253,7 |
-| 1.403 yeni ürünün uygulanması | 468,3 | 470,9 |
-| Aynı dosyanın ikinci önizlemesi | 188,4 | 215,5 |
-| Geri alma (bir kez; 1.403 ürün arşivlenir) | 259,0 | – |
+| Önizleme (okuma + ön geçiş + plan + taslak) | 209,2 | 255,6 |
+| 1.403 yeni ürünün uygulanması | 456,0 | 482,6 |
+| Aynı dosyanın ikinci önizlemesi | 175,4 | 197,9 |
+| Geri alma (bir kez; 1.403 ürün arşivlenir) | 238,6 | – |
 
 İkinci önizleme **0 işlem** (0 yeni, 0 güncel, 1.403 değişmeyen).
 
-**Kasaya giden liste (KP-22) gerçek katalogla:** 1.403 kalem, 57 kategori, tek sayfa; JSON 549,9 KB, gzip ile 46,3 KB. Ölçüm
-menü ucunun okumasıyla (`loadPosMenuContent`) yapıldı.
+**Kasaya giden liste (KP-22) gerçek katalogla:** 1.403 kalem, 57 kategori (56 ve kategorisizlerin "Other" grubu), tek
+sayfa; JSON 549,1 KB, gzip ile 46,2 KB. Ölçüm menü ucunun okumasıyla (`loadPosMenuContent`) yapıldı.
 
 ### 10.12 Kafeyi koruyanlar
 
@@ -720,6 +720,8 @@ satışta), var olan ürünün bu alanları değişmez. Personel içe aktaramaz,
 **Kategori.** Madde Kodu'nun önekinden (baştaki rakam ve harfler, ör. "1KNTFM") kütükteki tabloyla, şubenin dilinde ve iki
 seviyede ("Ev tekstili > Nevresim takımı" / "Home textiles > Duvet cover sets"). Tablo kütüğün verisidir ve gerçek dökümün 113
 önekinden kuruldu; tutucudur: anlamı ürün adlarından açıkça çıkmayan önekler tabloda yoktur, o ürünler kategorisiz kalır.
+Bilerek dışarıda bırakılanlar (sahibin kararına): 1KBNYO, 1KRYLS, 1KMGRC, 1KMSRP, 1KSUPL ve içeriği tek alt kategoriye
+sığmayan 1KKASE (kasenin yanında mini tabak, sufle kabı, cam fırın tepsisi) ile 1KALTA (sabun değil).
 Kategori **yalnız yeni ürüne** yazılır; var olan ürünün kategorisi (elle seçilmiş olsun olmasın) hiç değişmez. Dökümde
 kategori sütunu yoktur, bu yüzden "boş hücre değişmez" kuralı (§10.3) korunur ve aynı dosyanın ikinci yüklemesi 0 işlemdir.
 

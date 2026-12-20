@@ -66,7 +66,8 @@ export interface TedarikciBicimi {
 /**
  * Madame Coco'nun önek tablosu (20 Aralık 2026'daki gerçek dökümün 113 önekinden ve ürün adlarından). Tutucu: anlamı ürün
  * adlarından açıkça çıkan önekler; emin olunmayanlar (1KBNYO "banyo seti", 1KRYLS "royal set", 1KMGRC karışık, 1KMSRP
- * "maşrapa", 1KSUPL "supla") bilerek tabloda yok, o ürünler kategorisiz kalır
+ * "maşrapa", 1KSUPL "supla", 1KKASE kase ile birlikte mini tabak, sufle kabı ve cam fırın tepsisi, 1KALTA sabun değil şap
+ * taşı) bilerek tabloda yok, o ürünler kategorisiz kalır; sahibin kararına bırakıldı
  */
 const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
   {
@@ -103,7 +104,7 @@ const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
       { tr: "Tabak", en: "Plates", onekler: ["1KTABA", "1KCAYT"] },
       { tr: "Yemek takımı", en: "Dinner sets", onekler: ["1KYSET"] },
       { tr: "Kahvaltı takımı", en: "Breakfast sets", onekler: ["1KKSET"] },
-      { tr: "Kase", en: "Bowls", onekler: ["1KKASE", "1KCAME"] },
+      { tr: "Kase", en: "Bowls", onekler: ["1KCAME"] },
       { tr: "Kupa", en: "Mugs", onekler: ["1KKUPA", "1KKUPS", "1KSZKP"] },
       { tr: "Bardak", en: "Glasses", onekler: ["1KBARD"] },
       { tr: "Kadeh", en: "Stemware", onekler: ["1KKADE"] },
@@ -172,7 +173,7 @@ const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
       { tr: "Oda kokusu", en: "Home fragrance", onekler: ["1KDFZR", "1KPARF", "1KKOKE"] },
       { tr: "Kokulu mum", en: "Scented candles", onekler: ["1KKMUM"] },
       { tr: "Kolonya ve vücut spreyi", en: "Cologne and body mist", onekler: ["1KKLNY", "1KSPRY"] },
-      { tr: "Sabun ve duş jeli", en: "Soap and shower gel", onekler: ["1KSBUN", "1KDJEL", "1KALTA"] },
+      { tr: "Sabun ve duş jeli", en: "Soap and shower gel", onekler: ["1KSBUN", "1KDJEL"] },
     ],
   },
   {
