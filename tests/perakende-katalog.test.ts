@@ -477,6 +477,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // raporun kafe yolu bugünkü gibi, katalog okunmaz: tests/kacak-magaza-db.test.ts)
     "src/server/perakende/kacak.ts",
     "src/app/panel/raporlar/kacak/magaza.tsx",
+    // Sesli asistanın kaçak okuması mağazada (20 Aralık 2026): aynı raporu (magazaKacakOku) yalnız tek perakende şube seçiliyken
+    // çağırır; araç yönetime açık, tutarlar yalnız yöneticiye okunur (müdüre miktar). Kafede, "Tümü"de ve online kanalda kafenin
+    // kaçak yolu bugünkü gibi, katalog okunmaz (tests/kacak-magaza-db.test.ts, tests/asistan-yabanci-para.test.ts)
+    "src/server/asistan-ses/ek-okuyucular.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
