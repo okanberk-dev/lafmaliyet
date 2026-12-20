@@ -145,7 +145,7 @@ export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, applie
     return `${k}. adım yapılamadı: ${run.error}${/[.!?]$/.test(run.error) ? "" : "."}${back}`;
   }
   const still = run.stillApplied.length ? ` Hâlâ uygulanmış: ${stepList(run.stillApplied)}.` : "";
-  return `${k}. adımda sorun çıktı: ${run.error}${/[.!?)]$/.test(run.error) ? "" : "."}${still} ${k}. adım da yazmış olabilir. Sonucu ilgili ekranlarda denetleyin; kart yeniden onaylanamaz.`;
+  return `${k}. adımda sorun çıktı: ${run.error}${/[.!?]$/.test(run.error) ? "" : "."}${still} ${k}. adım da yazmış olabilir. Sonucu ilgili ekranlarda denetleyin; kart yeniden onaylanamaz.`;
 }
 
 /** Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer */

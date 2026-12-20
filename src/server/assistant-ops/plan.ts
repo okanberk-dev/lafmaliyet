@@ -54,7 +54,8 @@ const previewOf = (name: OpName) => PREVIEWS[name] as unknown as { preview(i: un
 /** Adımın hatası planın hatası olur: hangi adım olduğu öne eklenir (soru seçenekleriyle kalır) */
 function stepError(e: unknown, k: number, name: OpName): unknown {
   if (e instanceof QuestionError) return new QuestionError(`${k}. adım (${name}): ${e.message} Plan kartı açılmadı; kullanıcının yanıtıyla bütün planı yeniden hazırla.`, e.question);
-  if (e instanceof ToolInputError) return new ToolInputError(`${k}. adım (${name}): ${e.message} Plan kartı açılmadı.`);
+  // Tek kartın "kart açılmadı" sonu planınkiyle yer değiştirir (iki kez söylenmez)
+  if (e instanceof ToolInputError) return new ToolInputError(`${k}. adım (${name}): ${e.message.replace(/[,;]?\s*[Kk]art açılmadı\.?\s*$/, ".").replace(/\.\.$/, ".")} Plan kartı açılmadı.`);
   return e;
 }
 

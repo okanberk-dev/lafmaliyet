@@ -136,14 +136,7 @@ export function assistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps)
  * Yapılandırılmış girdinin karmaşıklık sınırına sığan önek strict gider (toolParams): okuma araçları önce.
  */
 export function allAssistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps & OpToolDeps & ReadToolDeps & StockToolDeps): AssistantTool[] {
-  const planSteps = deps.planSteps;
-  return [
-    ...assistantTools(mcp, deps),
-    ...readTools(deps),
-    ...stockTools(deps),
-    islemRehberiFor(deps) as unknown as AssistantTool,
-    ...opTools(deps),
-    // Çok adımlı plan (AS1-4): listenin sonunda (önceki araçların baytları ve önbellek değişmez)
-    ...(planSteps ? [planTool({ planSteps })] : []),
-  ];
+  // Çok adımlı planın aracı (AS1-4) listenin sonunda: önceki araçların baytları ve önbellek değişmez
+  const plan = deps.planSteps ? [planTool({ planSteps: deps.planSteps })] : [];
+  return [...assistantTools(mcp, deps), ...readTools(deps), ...stockTools(deps), islemRehberiFor(deps) as unknown as AssistantTool, ...opTools(deps), ...plan];
 }

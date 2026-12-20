@@ -176,7 +176,7 @@ test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın 
     const src = read(`src/server/ai/assistant/${f}`);
     assert.doesNotMatch(src, /assistant-ops\/(apply|confirm)|actions\/assistant-ops/, f);
   }
-  assert.match(read("src/server/ai/assistant/tools.ts"), /import \{ planOp \} from "@\/server\/assistant-ops\/plan";/);
+  assert.match(read("src/server/ai/assistant/tools.ts"), /import \{ planOp, planSteps \} from "@\/server\/assistant-ops\/plan";/);
   // Onay eylemi bir Server Action; onay, vazgeç ve geri al yalnız orada
   const action = read("src/server/actions/assistant-ops.ts");
   assert.match(action, /^"use server";/);
