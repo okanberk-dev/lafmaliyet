@@ -12,7 +12,7 @@
  */
 
 import { monthLabel } from "./format";
-import type { BranchRow } from "./branches";
+import { anaParaSubesi, type BranchRow } from "./branches";
 import { paraBirimiAdi } from "./yabanci-rapor";
 
 /** Aracın dokunduğu kayıt türleri (fatura yok: faturanın şubesi kendi aracıyla, Faturalar › Şube ata) */
@@ -30,7 +30,7 @@ export const backfillKindLabel = (kind: BackfillKind): string => BACKFILL_KINDS.
 /** Toplu atamanın saklandığı durum anahtarının öneki (integration_state; Geri al buradan okur) */
 export const BACKFILL_KEY_PREFIX = "sube.toplu-atama:";
 
-type BackfillBranch = Pick<BranchRow, "id" | "name" | "kind" | "active" | "openedOn" | "sortOrder">;
+type BackfillBranch = Pick<BranchRow, "id" | "name" | "kind" | "active" | "openedOn" | "sortOrder" | "currency">;
 
 export type BackfillReference =
   | {
@@ -70,6 +70,19 @@ export function backfillReference(branches: readonly BackfillBranch[]): Backfill
 export function backfillForeignTargetText(name: string, birim: string | null | undefined): string {
   return `${name} şubesi ${paraBirimiAdi(birim)} ile çalışıyor; işletme geneli kayıtlar Türk lirasıyla tutulur, o şubeye atanmaz. Türk lirasıyla çalışan bir şube seçin.`;
 }
+
+/**
+ * Önizlemenin hedef listesi ve varsayılan hedefi (P10c artığı): yalnız ana para birimli şubeler (Uygula yabancı hedefi
+ * backfillForeignTargetText ile reddeder; listede görünmesin). Varsayılan ilk açılan şube; o yabancıysa listenin ilki,
+ * liste boşsa null. Yabancı para birimli şube yokken liste ve varsayılan bugünkü gibi (`targets`, `first`)
+ */
+export function backfillHedefleri<T extends { id: string; currency?: string | null }>(targets: readonly T[], first: T): { hedefler: T[]; varsayilan: T | null } {
+  const hedefler = targets.filter((b) => anaParaSubesi(b));
+  return { hedefler, varsayilan: hedefler.find((b) => b.id === first.id) ?? hedefler[0] ?? null };
+}
+
+/** Hedef olabilecek (ana para birimli) şube kalmadı: işletme geneli kayıtlar Türk lirası */
+export const BACKFILL_NO_TARGET = "Türk lirasıyla çalışan etkin şube yok: işletme geneli kayıtlar Türk lirasıyla tutulur, yabancı para birimli şubeye atanmaz.";
 
 /** "YYYY-MM-DD" kesim gününden önce mi */
 export const dayBefore = (day: string, cutoff: string): boolean => day < cutoff;
