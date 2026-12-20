@@ -40,7 +40,7 @@ import { capped } from "@/server/jobs/capped";
 import { loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { loadUpcoming } from "@/server/notify/digest";
-import { activeDigestRecipients } from "@/server/notify/recipients";
+import { activeDigestRecipients, sendableRecipients } from "@/server/notify/recipients";
 
 /*
  * Haftalık özetin kaynakları (docs/HAFTALIK-OZET.md). Her kaynak başka bir ekranın dışa açık yükleyicisini okur ve
@@ -460,7 +460,10 @@ export async function buildWeekly(now: Date, o: { budgetMs: number }): Promise<{
  */
 export async function buildForeignWeekly(now: Date, sube: OzetSubesi & Pick<BranchRow, "openedOn">, o: { budgetMs: number }): Promise<{ summary: WeeklySummary; allFailed: boolean }> {
   const [c, recipients] = await Promise.all([collectForeignWeekly(now, sube, o), activeDigestRecipients()]);
-  const kendiOzetiVar = yabanciOzetGruplari(recipients, [sube]).length > 0;
+  // Kendi özeti: şubeye bağlı ve gidebilen (personel, müdür ya da pasif hesabın olmayan) adres; sabah e-postası öbürlerini
+  // gönderimde düşürür (sendableRecipients), adresleri düşen şubenin e-postası gitmez, şube ekli anahtar yazılmaz
+  const grup = yabanciOzetGruplari(recipients, [sube])[0];
+  const kendiOzetiVar = !!grup && (await sendableRecipients(getDb(), grup.emails)).to.length > 0;
   const items = c.items.map((i) => (i.newsKeys ? { ...i, newsKeys: i.newsKeys.map((k) => haftalikHaberAnahtari(k, sube.id, kendiOzetiVar)) } : i));
   return selectWeekly(now, { ...c, items }, haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id));
 }

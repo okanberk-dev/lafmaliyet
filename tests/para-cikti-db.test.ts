@@ -598,6 +598,24 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       await unut();
       await bildir(sabah.logKeys[0]);
       assert.equal(await kontrolMaddesi(), null, "Nairobi'nin sabah e-postasının bugün bildirdiği liste haftalıkta yinelendi");
+      await unut();
+
+      // (3) Nairobi'ye bağlı tek adres müdür hesabının: sabah e-postası o adrese gitmez (Nairobi'nin e-postası hiç gitmez),
+      // listeyi firmaya giden e-posta eksiz anahtarla bildirir; haftalık da eksiz anahtara bakar
+      await o.db.delete(s.notificationRecipients).where(eq(s.notificationRecipients.email, "haftalik-nairobi@ornek.com"));
+      await o.db.insert(s.notificationRecipients).values({ email: "haftalik-mudur@ornek.com", name: "Haftalık denemesi", branchIds: ["nairobi"] });
+      const [mudur] = await o.db
+        .insert(s.users)
+        .values({ name: "Haftalık Müdürü", email: "haftalik-mudur@ornek.com", role: "manager", branchId: "nairobi", passwordHash: "x" })
+        .returning({ id: s.users.id });
+      try {
+        assert.deepEqual((await kontrolMaddesi())?.newsKeys, [`kontrol:${GUN}`]);
+        await bildir(`kontrol:${GUN}`);
+        assert.equal(await kontrolMaddesi(), null, "gidecek adresi olmayan Nairobi'nin listesi haftalıkta yinelendi");
+      } finally {
+        await o.db.delete(s.notificationRecipients).where(eq(s.notificationRecipients.email, "haftalik-mudur@ornek.com"));
+        await o.db.delete(s.users).where(eq(s.users.id, mudur.id));
+      }
 
       // İşletme geneli haftalık eksiz anahtarla kalır
       mock.timers.setTime(PAZARTESI.getTime());

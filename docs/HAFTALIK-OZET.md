@@ -149,8 +149,9 @@ sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz (para dönüşümü
 bana gönder" işletme geneli özeti gönderir. Ayrıntı: [PARA-BICIMI.md](PARA-BICIMI.md) › PN09.
 
 "Sabah e-postasıyla aynı olgu yinelenmez" kuralı şubenin özetinde şubenin olgusunu taşıyan sabah e-postasının kaydına
-bakar: şubeye bağlı bildirim adresi varsa şubenin kendi sabah özetinin şube ekli kaydına (`kontrol:<gün>:<şube>`), yoksa
-firmaya giden e-postanınkine (`kontrol:<gün>`; şubenin listesini o taşır). Şubenin sabah e-postası gidemediyse madde
+bakar: şubeye bağlı, e-posta alabilen bildirim adresi varsa şubenin kendi sabah özetinin şube ekli kaydına
+(`kontrol:<gün>:<şube>`), yoksa firmaya giden e-postanınkine (`kontrol:<gün>`; şubenin listesini o taşır). Personel,
+müdür ya da pasif hesabın adresi sayılmaz (sabah e-postası ona gitmez). Şubenin sabah e-postası gidemediyse madde
 haftalık özette kalır. İşletme geneli özet `kontrol:<gün>` kaydına bakmayı sürdürür.
 
 ## 5. Zaman bütçesi (işlev 60 sn)

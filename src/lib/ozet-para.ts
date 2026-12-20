@@ -62,9 +62,9 @@ export const yabanciGunlukAnahtari = (anahtar: string, subeId: string) => `${ana
 
 /**
  * Yabancı şubenin haftalık özetinde maddenin "sabah e-postası bunu bugün bildirdi" anahtarı (`newsKeys`; PN09-eksik). Şubenin
- * kendi sabah özeti varsa (şubeye açıkça bağlı etkin adres: yabanciOzetGruplari) olguyu o e-posta bildirir, anahtarı şube
- * eklidir; yoksa olgu firmaya giden e-postada geçer, anahtar eksizdir. Kendi özeti olan şubede firmaya giden e-postanın
- * anahtarı sayılmaz: şubenin e-postası düştüyse madde haftalıkta kalır
+ * kendi sabah özeti varsa (şubeye açıkça bağlı, gidebilen etkin adres: yabanciOzetGruplari, sendableRecipients) olguyu o
+ * e-posta bildirir, anahtarı şube eklidir; yoksa olgu firmaya giden e-postada geçer, anahtar eksizdir. Kendi özeti olan
+ * şubede firmaya giden e-postanın anahtarı sayılmaz: şubenin e-postası düştüyse madde haftalıkta kalır
  */
 export const haftalikHaberAnahtari = (anahtar: string, subeId: string, kendiOzetiVar: boolean) => (kendiOzetiVar ? yabanciGunlukAnahtari(anahtar, subeId) : anahtar);
 

@@ -411,8 +411,9 @@ listesi kutusu da. Sonraki gönderimler yinelemez; firmaya giden e-posta ve Tür
 etkilenmez.
 
 Kenya şubesinin haftalık özeti de aynı kayda bakar: pazartesi sabah e-postası dünkü kontrol listesini bildirdiyse
-haftalık özet o maddeyi yinelemez. Şubeye bağlı adres varsa şubenin kendi e-postasının kaydı, yoksa firmaya giden
-e-postanın kaydı aranır ([HAFTALIK-OZET.md](HAFTALIK-OZET.md) › Başka para birimli şube).
+haftalık özet o maddeyi yinelemez. Şubeye bağlı, e-posta alabilen adres varsa şubenin kendi e-postasının kaydı, yoksa
+firmaya giden e-postanın kaydı aranır ([HAFTALIK-OZET.md](HAFTALIK-OZET.md) › Başka para birimli şube). Personel, müdür
+ya da pasif hesabın adresi sayılmaz: sabah e-postası ona gitmez.
 
 Şubesi Kenya şubesi olan eski bir ödeme kalemi kalmışsa (bugün böyle kalem açılamaz) hiçbir e-postaya girmez: Türk
 lirası e-postasına katılmaz, Ödemeler o şubede kapalı. Ayarlar › Günlük işler ve "Önizle" bunu söyler ("1 ödeme kalemi
