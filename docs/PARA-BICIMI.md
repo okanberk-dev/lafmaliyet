@@ -741,6 +741,14 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   "error"; sonraki gönderim yalnız yabancı şubeye yeniden dener), firmaya giden düşerse yabancı şubeye ikinci kez gitmez.
   Türk lirası e-postalarının anahtarları ve tekil anahtarları değişmedi. Önceden anahtar ortaktı ve ancak kalemi taşıyan
   her e-posta gidince yazılıyordu.
+  Geçiş: önceki sürümün yabancı şube e-postasıyla yazdığı eksiz kayıtlar şube ekli anahtarla eşleşmez; yayından sonraki
+  ilk gönderimde yabancı şubeye bağlı adrese o şubenin hâlâ geçerli belge uyarıları (ve aynı gün yeniden gönderilirse
+  dünkü kontrol kutusu) bir kez daha gider. Göç yazılmadı: tek seferlik, yalnız o şubenin alıcısına ve doğru uyarılar.
+- **Haftalık özetin aynı gün denetimi (PN09-eksik):** yabancı şubenin haftalık özeti "sabah e-postası bunu bugün bildirdi"
+  denetiminde şubenin olgusunu taşıyan e-postanın anahtarına bakar (`haftalikHaberAnahtari`, `buildForeignWeekly`):
+  şubenin kendi sabah özeti varsa (şubeye açıkça bağlı etkin adres) şube ekli anahtar, yoksa firmaya giden e-postanın
+  eksiz anahtarı. Kendi özeti olan şubede firmaya gidenin anahtarı sayılmaz: şubenin e-postası düştüyse madde haftalıkta
+  kalır. İşletme geneli haftalık özet eksiz anahtarla, bugünkü gibi.
 - **Türk lirası haberi (PN09-eksik):** Türk lirası grubu yokken (adreslerin hepsi yabancı şubeye bağlı) "Türk lirası
   şubelerinin haberi var mı" ek kutulardan, kendi e-postası olan yabancı kasaların kendi kayıtları çıkarılarak ölçülür
   (`extrasNewsWithout`; kutunun kaynağı `regroupable`'a kaydı şubeden çıkaran `drop` verir: kontrol listeleri
@@ -754,7 +762,9 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   önizleme ("Tümü"de firmaya giden e-posta, yabancı şube seçiliyken o şubenin e-postası) aynı notu gösterir ve kalemi
   satır olarak göstermez. Ödemeler o şubede açılırsa kalem şubenin özetine girer, not düşer.
 - **Testler:** `tests/ozet-yabanci-eksikler.test.ts` (PN09-eksik: kaydı şubeden çıkaran kutular, şube ekli anahtar,
-  hiçbir e-postaya girmeyen kalemin notu ve Günlük işler notu; veritabanında `tests/para-cikti-db.test.ts` › PN09-eksik),
+  haftalık özetin anahtarı, hiçbir e-postaya girmeyen kalemin notu ve Günlük işler notu; veritabanında
+  `tests/para-cikti-db.test.ts` › PN09-eksik: Türk lirası şubesinin yalnız ek kutudan gelen haberi için uyarının sürmesi ve
+  haftalık özetin iki adres düzeni de),
   `tests/ozet-yabanci-para.test.ts` (bölüm kuralı, alıcı grupları, şablonların biçimi, kayıt),
   `tests/ozet-turkiye-ayni.test.ts`, `tests/para-cikti-db.test.ts` (a) (Nairobi'nin sabah ve haftalık e-postası, ikinci
   koşu, önizleme, hepsi Nairobi'ye bağlı adresler), `tests/cikti-para.test.ts`, `tests/gunluk-isler.test.ts`.

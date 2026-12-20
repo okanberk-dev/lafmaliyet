@@ -148,6 +148,11 @@ da işletme geneli özetin sonucu adımın sınırından önce döner. Adımın 
 sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz (para dönüşümü yok; tabanı para birimine bağlamak ayrı iş). Önizleme o şube seçiliyken şubenin özetini gösterir; "Örneği
 bana gönder" işletme geneli özeti gönderir. Ayrıntı: [PARA-BICIMI.md](PARA-BICIMI.md) › PN09.
 
+"Sabah e-postasıyla aynı olgu yinelenmez" kuralı şubenin özetinde şubenin olgusunu taşıyan sabah e-postasının kaydına
+bakar: şubeye bağlı bildirim adresi varsa şubenin kendi sabah özetinin şube ekli kaydına (`kontrol:<gün>:<şube>`), yoksa
+firmaya giden e-postanınkine (`kontrol:<gün>`; şubenin listesini o taşır). Şubenin sabah e-postası gidemediyse madde
+haftalık özette kalır. İşletme geneli özet `kontrol:<gün>` kaydına bakmayı sürdürür.
+
 ## 5. Zaman bütçesi (işlev 60 sn)
 
 Haftalık adımın kendi son anı `jobStart + 52 sn`; başlamak için en az 9 sn kalmalı (yoksa "süre yetmedi", yarın).

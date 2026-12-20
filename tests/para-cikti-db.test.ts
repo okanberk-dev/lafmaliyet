@@ -11,7 +11,9 @@
 //     şubenin parasıyla (kasa ve kontrol listeleri), haftada bir kez, şubenin kaydıyla. PN09-eksik: adreslerin hepsi
 //     Nairobi'ye bağlıyken Nairobi'nin kendi belge uyarısı "Türk lirası özetine adres yok" doğurmaz; Nairobi'nin e-postası
 //     düşünce firmaya giden e-posta belgeyi yinelemez (Nairobi'nin anahtarı şube ekli); şubesi Nairobi olan eski ödeme
-//     kalemi hiçbir e-postaya girmez, Günlük işler ve önizleme söyler.
+//     kalemi hiçbir e-postaya girmez, Günlük işler ve önizleme söyler. Türk lirası şubesinin yalnız ek kutudan gelen haberi
+//     (Tuzla'nın belgesi) için "adres yok" uyarısı sürer. Nairobi'nin haftalık özeti, sabah e-postasının bugün bildirdiği
+//     kontrol listesini şubenin kendi özeti varsa şube ekli anahtarla, yoksa firmaya giden e-postanın anahtarıyla arar.
 // (b) Nairobi kapsamında (seçili ya da adıyla sorulan) MCP, asistan, işlem kartı, dışa aktarım ve muhasebe paketi kapalı
 //     metni verir: hiçbir tutar, "₺" ve "TL" yok. "Tümü"de Nairobi'nin tutarı yok. PN08'den beri hazır ekranların okuma
 //     araçları (ay özeti, kasa raporları, günlük satışlar, AsilPOS durumu; sesli asistanın gelir-gider, kaçak, zayi,
@@ -542,6 +544,77 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     }
   });
 
+  test("(a) PN09-eksik haftalık: Nairobi'nin haftalık özeti sabah e-postasının bildirdiği kontrol listesini yinelemez; şubenin kendi özeti varsa şube ekli anahtara bakar", async () => {
+    const { buildForeignWeekly, buildWeekly } = await import("../src/server/weekly/collect");
+    const { loadForeignDigestExtras } = await import("../src/server/notify/digest-extras");
+    const { listBranches } = await import("../src/server/branches");
+    const nairobi = (await listBranches()).find((b) => b.id === "nairobi")!;
+    // Nairobi'nin yalnız salı günleri açılan listesi: geçen haftada tek günü var (24 Kasım, kasa raporu olan gün) ve yapılmadı
+    const GUN = o.seed.d1;
+    const eski = new Date("2026-11-01T09:00:00+03:00");
+    const [liste] = await o.db
+      .insert(s.checklistTemplates)
+      .values({ name: "Açılış (haftalık denemesi)", branchId: "nairobi", schedule: "daily", opensAt: "08:00", dueAt: "11:00", weekdays: [2], activeFrom: eski, sortOrder: 950 })
+      .returning({ id: s.checklistTemplates.id });
+    await o.db.insert(s.checklistItems).values({ templateId: liste.id, label: "Kasa açıldı", type: "check", createdAt: eski });
+    const bildirilen: string[] = [];
+    const bildir = async (key: string) => {
+      bildirilen.push(key);
+      await o.db.insert(s.notificationLog).values({ key, subject: "Sabah özeti", recipients: "deneme@ornek.com", ok: true, sentAt: PAZARTESI });
+    };
+    const unut = async () => {
+      if (bildirilen.length) await o.db.delete(s.notificationLog).where(inArray(s.notificationLog.key, bildirilen.splice(0)));
+    };
+    const kontrolMaddesi = async () => {
+      mock.timers.setTime(PAZARTESI.getTime());
+      try {
+        return (await buildForeignWeekly(PAZARTESI, nairobi, { budgetMs: 60_000 })).summary.items.find((i) => i.source === "kontrol") ?? null;
+      } finally {
+        mock.timers.setTime(SIMDI.getTime());
+      }
+    };
+    try {
+      // Sabah e-postasının anahtarı: Nairobi'nin e-postası dünkü listeyi şube ekli anahtarla bildirir (bugün 25 Kasım)
+      const sabah = await loadForeignDigestExtras(BUGUN, nairobi);
+      assert.deepEqual(sabah.logKeys, [`kontrol:${GUN}:nairobi`]);
+
+      // (1) Nairobi'ye bağlı adres yok: şubenin listesini firmaya giden e-posta taşır, anahtarı eksiz (ana daldaki gibi)
+      const firmayla = await kontrolMaddesi();
+      assert.ok(firmayla, "Nairobi'nin haftalık özetinde kontrol maddesi yok");
+      assert.match(firmayla.title, /^Geçen hafta 1 /);
+      assert.deepEqual(firmayla.newsKeys, [`kontrol:${GUN}`]);
+      await bildir(`kontrol:${GUN}`);
+      assert.equal(await kontrolMaddesi(), null, "firmaya giden e-postanın bugün bildirdiği liste haftalıkta yinelendi");
+      await unut();
+
+      // (2) Nairobi'ye bağlı adres var: olguyu şubenin kendi sabah özeti bildirir, haftalık onun anahtarına bakar
+      await o.db.insert(s.notificationRecipients).values({ email: "haftalik-nairobi@ornek.com", name: "Haftalık denemesi", branchIds: ["nairobi"] });
+      const kendi = await kontrolMaddesi();
+      assert.deepEqual(kendi?.newsKeys, sabah.logKeys);
+      // Firmaya giden e-posta gitti, Nairobi'ninki düştü: yalnız eksiz anahtar yazılı, madde haftalıkta kalır
+      await bildir(`kontrol:${GUN}`);
+      assert.ok(await kontrolMaddesi(), "Nairobi'nin e-postası gitmeden madde düştü");
+      // Nairobi'nin e-postası gitti (yalnız şube ekli anahtar yeter): madde düşer
+      await unut();
+      await bildir(sabah.logKeys[0]);
+      assert.equal(await kontrolMaddesi(), null, "Nairobi'nin sabah e-postasının bugün bildirdiği liste haftalıkta yinelendi");
+
+      // İşletme geneli haftalık eksiz anahtarla kalır
+      mock.timers.setTime(PAZARTESI.getTime());
+      try {
+        const firma = (await buildWeekly(PAZARTESI, { budgetMs: 60_000 })).summary.items.find((i) => i.source === "kontrol");
+        assert.ok(firma?.newsKeys?.length, "işletme geneli özetin kontrol maddesi yok");
+        for (const k of firma.newsKeys) assert.match(k, /^kontrol:\d{4}-\d{2}-\d{2}$/);
+      } finally {
+        mock.timers.setTime(SIMDI.getTime());
+      }
+    } finally {
+      await unut();
+      await o.db.delete(s.notificationRecipients).where(eq(s.notificationRecipients.email, "haftalik-nairobi@ornek.com"));
+      await o.db.delete(s.checklistTemplates).where(eq(s.checklistTemplates.id, liste.id));
+    }
+  });
+
   // ---------------------------------------------------------------- (a) Sabah özeti (gönderir: en sonda)
 
   const atlanan = () => o.db.select().from(s.notificationLog).where(like(s.notificationLog.key, "para-atlandi:%")).orderBy(s.notificationLog.id);
@@ -703,6 +776,29 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       // Nairobi'nin günlük anahtarı şube ekli; firmaya giden e-postanınki (eksiz) yazılmadı: firmanın e-postası onu taşıyabilir
       const log = await o.db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(like(s.notificationLog.key, `${anahtar}%`));
       assert.deepEqual(log.map((x) => x.key), [`${anahtar}:nairobi`]);
+
+      // Karşı durum (MANTIKSIZLAR'daki PN16 kararı): Türk lirası şubesinin YALNIZ ek kutudan gelen gerçek haberi (Tuzla'nın
+      // personel belgesi) kimseye gitmez; uyarı susmaz. Nairobi'nin haberi yokken e-posta da yok
+      const { FOREIGN_ONLY_REASON } = await import("../src/server/notify/digest");
+      const [tuzlali] = await o.db.insert(s.staff).values({ name: "Tuzla Belgeli", netSalary: 1, branchId: "tuzla", startMonth: o.seed.month }).returning({ id: s.staff.id });
+      await o.db.insert(s.staffDocuments).values({ staffId: tuzlali.id, kind: "hijyen", validUntil: "2026-12-10" });
+      const tuzlaBas = o.giden.length;
+      const t1 = await runReminderDigest("manual");
+      const adim1 = digestStep(t1);
+      assert.deepEqual(t1, { status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: 1 });
+      assert.equal(adim1.code, "norecipient");
+      assert.equal(o.giden.length, tuzlaBas, "e-posta gitti");
+      // Aynı koşuda Nairobi'nin de yeni belgesi: Nairobi'nin e-postası gider (Tuzla'nın belgesi içinde yok), kutudan
+      // Nairobi'nin kaydı çıkınca Tuzla'nınki kalır, uyarı sürer
+      await nairobiBelgesi("Kiptoo Langat");
+      const t2 = await runReminderDigest("manual");
+      assert.equal(t2.status, "sent", JSON.stringify(t2));
+      assert.equal((t2 as { paraAtlandi?: number }).paraAtlandi, 1, "Tuzla'nın haberine adres yok uyarısı sustu");
+      assert.equal(digestStep(t2).code, "norecipient");
+      const karisik = o.giden.slice(tuzlaBas);
+      assert.equal(karisik.length, 1, karisik.map((g) => g.subject).join(" | "));
+      assert.match(karisik[0].text, /Kiptoo Langat/);
+      assert.doesNotMatch(karisik[0].text, /Tuzla Belgeli/);
     } finally {
       await e.geri();
       if (bekleyen.length) await o.db.update(s.staffRequests).set({ status: "pending" }).where(inArray(s.staffRequests.id, bekleyen.map((x) => x.id)));

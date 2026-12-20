@@ -4,7 +4,8 @@
 // (1) Kaydının şubesi bilinen kutu (kontrol listeleri, personel belgeleri) yabancı kasanın kendi kayıtları çıkarılınca
 //     yeniden kurulabilir (regroupable `drop`, `without`): adreslerin hepsi yabancı şubeye bağlıyken o şubenin kendi uyarısı
 //     Türk lirası haberi sayılmaz. Şubesiz kayıt kalır; `drop` verilmeyen kaynakta `without` yok (olduğu gibi sayılır).
-// (2) Yabancı şubenin özetinin günlük anahtarı şube ekli: firmaya giden e-postanınkiyle ortak değil.
+// (2) Yabancı şubenin özetinin günlük anahtarı şube ekli: firmaya giden e-postanınkiyle ortak değil. Şubenin haftalık özeti
+//     "sabah e-postası bugün bildirdi" denetiminde aynı anahtara bakar (şubenin kendi sabah özeti yoksa eksiz anahtara).
 // (3) Şubesi Ödemeler'i kapalı yabancı kasa olan ödeme kalemi hiçbir e-postaya girmez; not şube ve para birimini söyler.
 //     Günlük işler onu bilgi notu olarak yazar (sonuç değişmez). Türk lirası kasada ya da Ödemeler açıkken sayılmaz.
 //
@@ -18,7 +19,7 @@ import { test } from "node:test";
 
 import { groupKontrolDigestBox, kontrolFactsWithout, type ChecklistLite, type KontrolDigestFacts } from "../src/lib/checklists";
 import { dailyOutcome, digestStep } from "../src/lib/job-health";
-import { epostasizKalemler, epostasizNotu, yabanciGunlukAnahtari } from "../src/lib/ozet-para";
+import { epostasizKalemler, epostasizNotu, haftalikHaberAnahtari, yabanciGunlukAnahtari } from "../src/lib/ozet-para";
 import { docAlertsWithout, groupDocDigestBox, type DocAlert } from "../src/lib/staff-docs";
 import { regroupable } from "../src/server/notify/digest-template";
 
@@ -72,6 +73,11 @@ test("(2) yabancı şubenin günlük anahtarı şube ekli; Türk lirası anahtar
   assert.equal(yabanciGunlukAnahtari("kontrol:2026-11-24", "nairobi"), "kontrol:2026-11-24:nairobi");
   assert.equal(yabanciGunlukAnahtari("belge:7:2026-12-10:30", "nairobi"), "belge:7:2026-12-10:30:nairobi");
   assert.notEqual(yabanciGunlukAnahtari("kontrol:2026-11-24", "nairobi"), yabanciGunlukAnahtari("kontrol:2026-11-24", "kampala"));
+});
+
+test("(2) haftalık özetin 'sabah e-postası bildirdi' anahtarı: şubenin kendi özeti varsa şube ekli, yoksa firmaya giden e-postanınki", () => {
+  assert.equal(haftalikHaberAnahtari("kontrol:2026-11-29", "nairobi", true), yabanciGunlukAnahtari("kontrol:2026-11-29", "nairobi"));
+  assert.equal(haftalikHaberAnahtari("kontrol:2026-11-29", "nairobi", false), "kontrol:2026-11-29");
 });
 
 test("(3) hiçbir e-postaya girmeyen ödeme kalemi: şubesi Ödemeler'i kapalı yabancı kasa; not şubeyi ve para birimini söyler", () => {

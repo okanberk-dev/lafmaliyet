@@ -404,6 +404,16 @@ Firmaya giden e-posta ile Kenya şubesinin e-postası aynı belgeyi ya da kontro
 şube ekli kayıtla): biri gidemezse öbürü kalemi ertesi gün yinelemez, sonraki gönderim yalnız gidemeyen e-postayı
 yeniden dener.
 
+Geçiş (bir kerelik): bu ayrımdan önce iki e-posta aynı kaydı paylaşıyordu. Ayrımın yayına girdiği günden sonraki ilk
+gönderimde Kenya şubesine bağlı adrese o şubenin hâlâ geçerli belge uyarıları (30 gün içinde biten ve bitip yenilenmemiş
+belgeler) bir kez daha gider; yayın sabah gönderiminden sonra aynı gün olur ve "Şimdi gönder"e basılırsa dünkü kontrol
+listesi kutusu da. Sonraki gönderimler yinelemez; firmaya giden e-posta ve Türk lirası şubelerinin e-postaları
+etkilenmez.
+
+Kenya şubesinin haftalık özeti de aynı kayda bakar: pazartesi sabah e-postası dünkü kontrol listesini bildirdiyse
+haftalık özet o maddeyi yinelemez. Şubeye bağlı adres varsa şubenin kendi e-postasının kaydı, yoksa firmaya giden
+e-postanın kaydı aranır ([HAFTALIK-OZET.md](HAFTALIK-OZET.md) › Başka para birimli şube).
+
 Şubesi Kenya şubesi olan eski bir ödeme kalemi kalmışsa (bugün böyle kalem açılamaz) hiçbir e-postaya girmez: Türk
 lirası e-postasına katılmaz, Ödemeler o şubede kapalı. Ayarlar › Günlük işler ve "Önizle" bunu söyler ("1 ödeme kalemi
 hiçbir e-postaya girmiyor: …"); iş sonucu değişmez.
