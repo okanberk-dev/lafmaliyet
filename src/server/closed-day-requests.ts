@@ -21,6 +21,7 @@ import { currentTillBranch } from "@/server/branch-scope";
 import { closedDayEvidence, isClosedDay, lockClosedDay, writeClosedDay } from "@/server/closed-days";
 import { schema as s, type DB } from "@/server/db";
 import type { WriteHooks } from "@/server/closed-period";
+import { silinenSubeKarari } from "@/server/staff-requests/branch";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, type Actor, type StaffRequestRow } from "@/server/staff-requests/core";
 import { UserError } from "@/server/user-error";
 
@@ -98,6 +99,8 @@ export async function reviewClosedDayCore(
 ): Promise<{ status: "approved" | "rejected"; request: StaffRequestRow; payload: ClosedDayPayloadT; specialId: number | null }> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
+    // Önce şube satırı (Silinenler'deki şubenin isteğine karar verilmez), sonra dönem (PN14)
+    await silinenSubeKarari(tx, input.id);
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
     await hooks.beforeWrite?.(tx);
     // Kilit sırası bildirimle ve yöneticinin doğrudan işaretiyle aynı (günün kilidi, sonra istek): onayda önce gün

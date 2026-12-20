@@ -98,6 +98,7 @@ const rem = (over: Partial<ReminderRow>): ReminderRow => ({
   remindDaysBefore: 3,
   note: null,
   active: true,
+  muhtasarRolu: null,
   ...over,
 });
 const invoice = (id: number, dueDate: string, amount = 1_000, title = "Sütaş"): UpcomingItem => ({
@@ -709,6 +710,36 @@ test("muhtasar ve kira stopajı aynı ayda: stopaj muhtasarın satırından dü�
   const other = rem({ title: "Serbest meslek stopajı", kind: "vergi", amount: 2_000, dueDate: "2026-10-26", repeat: "none" });
   const r = buildCashPlan(input({ reminders: [other, { ...rent, id: nextId++, repeat: "none" }] }));
   assert.deepEqual(lineAt(r, `reminder:${other.id}@`).map((l) => l.amount), [2_000]);
+});
+
+test("muhtasar rolü (göç 0145): seçilmemişken (null) plan başlık kuralıyla bayt bayt aynı; seçilen rol başlığın yerine geçer", () => {
+  // Rol boşken bugünkü çıktı: başlığın bulduğu rol seçilmiş olsaydı da aynı (seçim bugünkü tanımayı değiştirmez)
+  const muhtasar = rem({ title: "Muhtasar", kind: "vergi", amount: 30_000, dueDate: "2026-10-26" });
+  const rent = rem({ title: "Kira stopajı", kind: "vergi", amount: 8_000, dueDate: "2026-10-26" });
+  const other = rem({ title: "Serbest meslek stopajı", kind: "vergi", amount: 2_000, dueDate: "2026-10-26", repeat: "none" });
+  const bos = buildCashPlan(input({ reminders: [muhtasar, rent, other] }));
+  const secili = buildCashPlan(input({ reminders: [{ ...muhtasar, muhtasarRolu: "muhtasar" }, { ...rent, muhtasarRolu: "kira_stopaji" }, other] }));
+  assert.equal(JSON.stringify(secili), JSON.stringify(bos));
+  // Başlığı muhtasarı anlatmayan hatırlatıcı: "Stopaj ödemesi" Muhtasar, "İşyeri kirası ödemesi" (kira türü) Kira stopajı
+  // seçilince stopaj muhtasarın satırından düşülür; muhtasarın Kasım'ı tutarsız (tutarı Ekim'indi)
+  const toplam = rem({ title: "Stopaj ödemesi", kind: "vergi", amount: 30_000, dueDate: "2026-10-26", muhtasarRolu: "muhtasar" });
+  const kira = rem({ title: "İşyeri kirası ödemesi", kind: "kira", amount: 8_000, dueDate: "2026-10-26", muhtasarRolu: "kira_stopaji" });
+  const p = buildCashPlan(input({ reminders: [toplam, kira] }));
+  assert.deepEqual(lineAt(p, `reminder:${toplam.id}@`).map((l) => [l.date, l.amount]), [["2026-10-26", 22_000]]);
+  assert.deepEqual(p.unknownAmounts.map((u) => [u.reminderId, u.date]), [[toplam.id, "2026-11-26"]]);
+  // Aynı ikisi rolsüz: başlık tanımaz, ikisi de tam tutarıyla (kira kendi sınıfında, stopaj ödemesi düz hatırlatıcı)
+  const rolsuz = buildCashPlan(input({ reminders: [{ ...toplam, muhtasarRolu: null }, { ...kira, muhtasarRolu: null }] }));
+  assert.deepEqual(lineAt(rolsuz, `reminder:${toplam.id}@`).map((l) => [l.date, l.amount]), [
+    ["2026-10-26", 30_000],
+    ["2026-11-26", 30_000],
+  ]);
+  // "Hiçbiri": başlığı "Muhtasar" olsa da muhtasarın tamamı değil, stopaj düşülmez; tutarı seride kalır
+  const degil = rem({ title: "Muhtasar", kind: "vergi", amount: 30_000, dueDate: "2026-10-26", muhtasarRolu: "degil" });
+  const q = buildCashPlan(input({ reminders: [degil, rent] }));
+  assert.deepEqual(lineAt(q, `reminder:${degil.id}@`).map((l) => [l.date, l.amount]), [
+    ["2026-10-26", 30_000],
+    ["2026-11-26", 30_000],
+  ]);
 });
 
 // ---------------------------------------------------------------- Başlangıç verisinden girdiler ve metinler

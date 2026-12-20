@@ -261,7 +261,7 @@ function SetupDialog({ setup, note, konsol, onClose, onDone }: { setup: Setup; n
       }
     >
       <form id="totp-setup" onSubmit={submit} className="space-y-4 pb-2">
-        <div className="flex flex-col items-center gap-3 rounded-3xl bg-panel p-4 sm:flex-row sm:items-start">
+        <div className="flex flex-col items-center gap-3 rounded-card bg-panel p-4 sm:flex-row sm:items-start">
           {/* eslint-disable-next-line @next/next/no-img-element -- sunucuda üretilen data: URL */}
           <img src={setup.qr} alt="Doğrulama uygulaması için QR kod" width={168} height={168} className="size-42 shrink-0 rounded-2xl bg-white p-1.5" />
           <div className="min-w-0 space-y-2 text-sm">
@@ -359,7 +359,7 @@ export function RecoveryCodesDialog({
         }
       >
         <div className="space-y-4 pb-2">
-          <ul className="grid grid-cols-2 gap-2 rounded-3xl bg-panel p-4 font-mono text-sm tracking-wide text-ink">
+          <ul className="grid grid-cols-2 gap-2 rounded-card bg-panel p-4 font-mono text-sm tracking-wide text-ink">
             {codes.map((c) => (
               <li key={c} className="rounded-xl bg-surface px-3 py-2 text-center select-all">
                 {c}

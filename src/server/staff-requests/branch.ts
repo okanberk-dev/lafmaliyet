@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gt, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, requestInScope } from "@/lib/branches";
 import { cashSubjectBranch } from "@/lib/cash-requests";
@@ -8,6 +8,7 @@ import { closedRequestBranch } from "@/lib/closed-days";
 import { RETIRED_REQUEST_KINDS, type StaffRequestKind } from "@/lib/staff-requests";
 import { karaokeBranchId } from "@/server/branches";
 import { schema as s, type DB } from "@/server/db";
+import { UserError } from "@/server/user-error";
 
 /*
  * Bekleyen personel isteğinin şubesi (docs/SUBE.md › Onaylar; şube kapsamı C P1-1). İsteklerin şube sütunu yok: şube
@@ -20,6 +21,8 @@ import { schema as s, type DB } from "@/server/db";
  * - fotoğraf kaldırma: fotoğrafın raporunun şubesi; zayi silme: silinecek kaydın şubesi (kayıt gitmişse bilinmez);
  * - karaoke sayacı: karaokenin şubesi (şube özelliği; karaoke hiçbir şubede açık değilse bilinmez); mal taslağı: işletme
  *   geneli (null).
+ * Şubesi Silinenler'de olan bekleyen istek hiçbir kuyrukta görünmez ve karara bağlanmaz (`silinenSubeIstekleri`,
+ * `silinenSubeKarari`); şube geri alınınca yeniden görünür.
  */
 
 type Reader = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -102,7 +105,7 @@ function branchOf(
 
 /**
  * Seçili şubenin dışında bekleyen istek sayısı (Onaylar tek şube seçiliyken "Öbür şubelerde N istek daha"): onay bekleyen
- * iş seçici yüzünden gözden kaçmasın. "Tümü"de 0
+ * iş seçici yüzünden gözden kaçmasın. "Tümü"de 0; Silinenler'deki şubenin istekleri sayılmaz (onlar "Tümü"de de yok)
  */
 export async function pendingOutOfScope(db: Reader, scope: BranchScope, now: Date = new Date()): Promise<number> {
   if (scope === ALL_BRANCHES) return 0;
@@ -112,13 +115,13 @@ export async function pendingOutOfScope(db: Reader, scope: BranchScope, now: Dat
     .from(r)
     .where(and(eq(r.status, "pending"), or(isNull(r.expiresAt), gt(r.expiresAt, now)), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])));
   if (!rows.length) return 0;
-  const branchOf = await requestBranches(db, rows);
-  return rows.filter((x) => !requestInScope(branchOf.get(x.id) ?? null, scope)).length;
+  const [branchOf, gizli] = await Promise.all([requestBranches(db, rows), silinenSubeIstekleri(db)]);
+  return rows.filter((x) => !gizli.has(x.id) && !requestInScope(branchOf.get(x.id) ?? null, scope)).length;
 }
 
 /**
  * Türüne göre bekleyen istekler ve en eskisinin anı, seçili kapsamda (şube ayrımı, 27 Kasım 2026; Bugün'ün Onaylar
- * satırı): "Tümü"de `countPendingByKind`'ın aynısı; tek şube seçiliyken yalnız o şubenin ve şubesi bilinmeyen istekler
+ * satırı): "Tümü"de `countPendingByKind`'ın aynısı (Silinenler'deki şubenin istekleri hariç); tek şube seçiliyken yalnız o şubenin ve şubesi bilinmeyen istekler
  * (`requestInScope`). Önceden Bugün'ün satırı Marina seçiliyken Tuzla'nın kasa isteklerini de sayıyordu, Onaylar ise
  * yalnız Marina'nınkini gösteriyordu
  */
@@ -129,9 +132,10 @@ export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: 
     .from(r)
     .where(and(eq(r.status, "pending"), or(isNull(r.expiresAt), gt(r.expiresAt, now)), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])));
   if (!rows.length) return [];
-  const branchOf = scope === ALL_BRANCHES ? null : await requestBranches(db, rows);
+  const [branchOf, gizli] = await Promise.all([scope === ALL_BRANCHES ? null : requestBranches(db, rows), silinenSubeIstekleri(db)]);
   const byKind = new Map<StaffRequestKind, { kind: StaffRequestKind; count: number; oldestAt: Date }>();
   for (const x of rows) {
+    if (gizli.has(x.id)) continue;
     if (branchOf && !requestInScope(branchOf.get(x.id) ?? null, scope)) continue;
     const g = byKind.get(x.kind);
     if (!g) byKind.set(x.kind, { kind: x.kind, count: 1, oldestAt: x.createdAt });
@@ -186,4 +190,52 @@ export async function subeninIstekleri(db: Reader, id: string): Promise<{ id: nu
   const rows = await db.select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload, status: r.status, photoIds: r.photoIds }).from(r).where(ne(r.kind, "karaoke-sil")).orderBy(asc(r.id));
   const subeler = await requestBranches(db, rows);
   return rows.filter((x) => subeler.get(x.id) === id).map((x) => ({ id: x.id, bekleyen: x.status === "pending", photoIds: x.photoIds }));
+}
+
+/** Silinenler'deki şubenin isteğine karar verilmeye çalışılması (onay da ret de) */
+export const SILINEN_SUBE_ISTEGI = "Bu isteğin şubesi Silinenler'de: karar vermek için önce şubeyi geri alın";
+
+/**
+ * Silinenler'deki şubelerin bekleyen istekleri (kimlikler; şube `requestBranches`'tan). Onaylar'ın kuyrukları, yöneticinin
+ * zili, Bugün'ün Onaylar satırı, sabah e-postası ve telefon bildirimi bunları göstermez; şube geri alınınca yeniden
+ * görünürler (istek değişmez, yalnız gizlenir). Karaoke sayacının isteği şubenin değil (`subeninIstekleri` gibi):
+ * gizlenmez. Silinen şube yoksa (çoğu an) istekler okunmaz, boş küme döner.
+ */
+export async function silinenSubeIstekleri(db: Reader): Promise<Set<number>> {
+  const silinen = await db.select({ id: s.branches.id }).from(s.branches).where(isNotNull(s.branches.deletedAt));
+  if (!silinen.length) return new Set();
+  const subeler = new Set(silinen.map((x) => x.id));
+  const r = s.staffRequests;
+  const rows = await db.select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload }).from(r).where(and(eq(r.status, "pending"), ne(r.kind, "karaoke-sil")));
+  if (!rows.length) return new Set();
+  const branchOf = await requestBranches(db, rows);
+  return new Set(
+    rows.filter((x) => {
+      const b = branchOf.get(x.id);
+      return !!b && subeler.has(b);
+    }).map((x) => x.id),
+  );
+}
+
+/** Satırlardan Silinenler'deki şubenin isteklerini düşürür (`silinenSubeIstekleri`); silinen şube yoksa satırlar aynen döner */
+export async function silinenSubeIstekleriniDusur<T extends { id: number }>(db: Reader, rows: T[]): Promise<T[]> {
+  if (!rows.length) return rows;
+  const gizli = await silinenSubeIstekleri(db);
+  return gizli.size ? rows.filter((x) => !gizli.has(x.id)) : rows;
+}
+
+/**
+ * Karar işleminin İLK adımı (onay ve ret; docs/SUBE.md › Silme ve Silinenler): isteğin şubesinin satırı paylaşımlı
+ * kilitlenir (`for key share`, para kaydının kilidi: önce şube satırı, sonra dönem; PN14) ve şube Silinenler'deyse
+ * reddedilir. Silinenler'e taşıma şube satırını `for update` kilitler: karar önce kilitlerse taşıma kararın bitmesini
+ * bekler, taşıma önce bittiyse karar silinmeyi görür. Şubesi bilinmeyen ve karaoke isteği serbest.
+ */
+export async function silinenSubeKarari(tx: Reader, id: number): Promise<void> {
+  const r = s.staffRequests;
+  const [row] = await tx.select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload }).from(r).where(eq(r.id, id)).limit(1);
+  if (!row || row.kind === "karaoke-sil") return;
+  const sube = (await requestBranches(tx, [row])).get(row.id);
+  if (!sube) return;
+  const [b] = await tx.select({ deletedAt: s.branches.deletedAt }).from(s.branches).where(eq(s.branches.id, sube)).for("key share");
+  if (b?.deletedAt) throw new UserError(SILINEN_SUBE_ISTEGI);
 }

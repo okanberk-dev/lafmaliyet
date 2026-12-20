@@ -52,6 +52,10 @@ export interface FisMetinleri {
   kaynakAciklama: Record<KaynakTuru, string>;
   neden: Record<CikisNedeni, string>;
   nedenAciklama: Record<CikisNedeni, string>;
+  /** Kasa `numune`'u bilmiyorken (sözleşme seviyesi 2'den küçük) tamamlanmış numune çıkışının sayfasında */
+  numuneKasaEski: string;
+  /** Kasa `numune`'u bilmiyorken açma formunda: seçilecek çıkış için değil, yalnız numunenin seçilemeyişi için */
+  numuneFormNotu: string;
   // Form
   kaynakSoru: string;
   nedenSoru: string;
@@ -217,14 +221,17 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
       tedarikci: "Yerel tedarikçiden gelen ürün: fatura numarasıyla",
       duzeltme: "Belgesiz giriş: nedeni nota yazılır",
     },
-    neden: { hasar: "Hasar", kayip: "Kayıp", tedarikciye_iade: "Tedarikçiye iade", ic_kullanim: "Mağaza kullanımı ya da numune", diger: "Diğer" },
+    neden: { hasar: "Hasar", kayip: "Kayıp", tedarikciye_iade: "Tedarikçiye iade", ic_kullanim: "Mağaza kullanımı", numune: "Numune", diger: "Diğer" },
     nedenAciklama: {
       hasar: "Kırık, lekeli ya da satılamayacak ürün",
       kayip: "Bulunamayan ürün: ne olduğu nota yazılır",
       tedarikciye_iade: "Tedarikçiye geri gönderilen ürün",
-      ic_kullanim: "Vitrinde, mağazada kullanılan ya da numune verilen ürün",
+      ic_kullanim: "Vitrinde ya da mağazada kullanılan ürün",
+      numune: "Müşteriye ya da iş ortağına numune verilen ürün",
       diger: "Başka bir neden: nota yazılır",
     },
+    numuneKasaEski: "Kasa numuneyi henüz tanımıyor: kasa güncellenince numune seçilebilir ve kasa bu çıkışı alır",
+    numuneFormNotu: "Numune, kasa güncellenince seçilebilir",
     kaynakSoru: "Ürün nereden geldi?",
     nedenSoru: "Ürün neden çıkıyor?",
     belgeNo: { ithalat: "Beyan numarası", tedarikci: "Fatura numarası" },
@@ -261,6 +268,8 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
           return "Kapalı şubede belge açılmaz";
         case "yetki_yok":
           return "Bu belgeyi yalnız yönetici, müdür ve personel açar";
+        case "numune_kasa":
+          return "Kasa numuneyi henüz tanımıyor: kasa güncellenince seçilebilir";
         case "genel":
           return "Belge açılamadı. Yeniden deneyin.";
       }
@@ -459,14 +468,17 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
       tedarikci: "Stock from a local supplier, with the invoice number",
       duzeltme: "Stock without a document: write the reason in the note",
     },
-    neden: { hasar: "Damaged", kayip: "Lost", tedarikciye_iade: "Returned to supplier", ic_kullanim: "Store use or sample", diger: "Other" },
+    neden: { hasar: "Damaged", kayip: "Lost", tedarikciye_iade: "Returned to supplier", ic_kullanim: "Store use", numune: "Sample", diger: "Other" },
     nedenAciklama: {
       hasar: "Broken, stained or otherwise unsellable",
       kayip: "Can't be found: write what is missing in the note",
       tedarikciye_iade: "Sent back to the supplier",
-      ic_kullanim: "Used in the store or on display, or given as a sample",
+      ic_kullanim: "Used in the store or on display",
+      numune: "Given to a customer or business partner as a sample",
       diger: "Another reason: write it in the note",
     },
+    numuneKasaEski: "The till doesn't support samples yet: once the till is updated you can choose Sample and the till takes this removal",
+    numuneFormNotu: "Sample can be chosen once the till is updated",
     kaynakSoru: "Where did the stock come from?",
     nedenSoru: "Why is the stock going out?",
     belgeNo: { ithalat: "Declaration number", tedarikci: "Invoice number" },
@@ -503,6 +515,8 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
           return "Documents can't be started in a closed branch";
         case "yetki_yok":
           return "Only admins, managers and staff can start this";
+        case "numune_kasa":
+          return "The till doesn't support samples yet: update the till to choose it";
         case "genel":
           return "Couldn't start it. Try again.";
       }

@@ -40,6 +40,7 @@ const base: ReminderRow = {
   remindDaysBefore: 3,
   note: null,
   active: true,
+  muhtasarRolu: null,
 };
 
 test("hafta pazar, ay son günü biter", () => {
@@ -128,7 +129,7 @@ test("tekrar eden hatırlatıcıyı ertelemek sıradaki dönemle çakışmasın"
 
 test("takvim: 45 günden sonraki hatırlatıcılar kendi ayında", () => {
   const today = "2026-10-20";
-  const base = { kind: "vergi" as const, amount: 1000, note: null, remindDaysBefore: 3, active: true };
+  const base = { kind: "vergi" as const, amount: 1000, note: null, remindDaysBefore: 3, active: true, muhtasarRolu: null };
   const rows = [
     { ...base, id: 1, title: "Tek seferlik", dueDate: "2026-12-05", anchorDate: "2026-12-05", repeat: "none" as const },
     { ...base, id: 2, title: "Aylık erken ödenmiş", dueDate: "2026-12-28", anchorDate: "2026-01-28", repeat: "monthly" as const },

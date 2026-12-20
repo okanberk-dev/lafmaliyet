@@ -25,6 +25,7 @@ import { currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 import { kayitParasi } from "@/server/para";
 import type { WriteHooks } from "@/server/closed-period";
+import { silinenSubeKarari } from "@/server/staff-requests/branch";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { UserError } from "@/server/user-error";
 
@@ -263,6 +264,8 @@ async function lockSubject(tx: CashTx, row: StaffRequestRow): Promise<void> {
 export async function reviewCashRequestCore(db: DB, me: CashActor, input: ReviewInput, now = new Date(), hooks: WriteHooks = {}): Promise<ReviewOutcome> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
+    // Önce şube satırı (Silinenler'deki şubenin isteğine karar verilmez), sonra dönem (PN14)
+    await silinenSubeKarari(tx, input.id);
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
     await hooks.beforeWrite?.(tx);
     // Kilit sırası isteği açan yolla aynı: önce raporun satırı (düzeltme, silme) ya da günün kilidi (geç rapor), sonra istek

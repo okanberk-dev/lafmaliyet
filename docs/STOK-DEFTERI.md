@@ -308,6 +308,15 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   transferden, eksi bakiye gri "Giriş kaydı yok". **Varsayılan:** şubenin fatura bağlantısı varsa faturalı. Kip hesabı değiştirmez,
   yalnız uyarının dilini; ayrıca mal girişi formunun (panel ve kasa) "faturalı mal burada yeniden girilmez" uyarısı kip seçildiyse
   ondan gelir (faturasız şubede çıkmaz). Faturayla stok girişi ayarı (§9) aynı grupta, değişmeden kalır.
+- **Aynı gün fatura kalemi uyarısı** (ST1-4c (6), 19 Aralık 2026; panelin formu ve asistanın mal girişi kartı): mal girişinde
+  seçili gün ve satırın malzemesi için şubenin defterine girmiş bir fatura kalemi varsa satırın altında uyarı çıkar: "Bu gün bu
+  malzemenin fatura kalemi deftere girdi" ve altında "Faturalı malı yeniden girmeyin, iki kez sayılır." **Engel değil**: kayıt yine yazılır
+  (aynı gün aynı malzemeden faturasız ikinci bir teslimat olabilir). Düzeltmede ve transferde çıkmaz. Kalemler defterin fatura
+  girişiyle aynı okumadan gelir (şubenin kendi faturaları; kafe dışı fatura, çarpanı şüpheli kalem, iade, şubesi seçilmemiş ya da
+  "Stoğa ekle" bekleyen fatura sayılmaz). Gün, kalemin deftere girdiği gündür: "Stoğa ekle" ile kabul edilen fatura kabul
+  gününde uyarı verir, faturanın kendi tarihinde değil; faturalar defter gibi açık dönemin başından okunur. Form yazabildiği
+  günlere (yönetici son 62 gün, personel bugün), kart aynı 62 günlük pencereye bakar; ikisi aynı uyarıyı verir. Formun üstündeki
+  kipe bağlı genel uyarı değişmez; faturası olmayan şubede (Marina) form bugünkü gibidir. Kasanın formunda gösterimi kasa işi.
 - **Tablo:** göç 0119 `stock_entries`'e yalnız ekleme: `transfer_key`, `invoice_id` (fatura silinirse bağ düşer) sütunları,
   `kind`'a `transfer`, iki kısıt (transfer ⇔ `transfer_key`; `invoice_id` yalnız mal girişinde) ve iki dizin. Eski satırlar
   değişmez. Geri almak için iki sütun ve kısıtlar düşürülür (transfer satırları önce silinir). Gelir-gider'in mal maliyeti,

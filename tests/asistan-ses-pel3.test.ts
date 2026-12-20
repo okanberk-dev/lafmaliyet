@@ -118,7 +118,7 @@ test("sekme: karar oturum ucunun kurallarından türer (kod kopyası yok); kapı
   // Pano: sekme yalnız `sesli` doluyken, bileşen yalnız seçilince (next/dynamic), paket yalnız görüşmede (import())
   const pano = kod("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(pano, /const SesliAsistan = dynamic\(\(\) => import\("\.\/sesli-asistan"\)\.then\(\(m\) => m\.SesliAsistan\), \{ ssr: false \}\);/);
-  assert.match(pano, /\{sesli \? \(\s*<div role="tablist"/);
+  assert.match(pano, /\{sesli \? \(\s*<div className="[^"]*">\s*<div role="tablist"/);
   assert.match(pano, /\{sesli && sesliYuklendi \? \(/);
   assert.doesNotMatch(pano, /@elevenlabs|from "\.\/sesli-asistan"/, "pano ElevenLabs'i ve sekmeyi doğrudan içe aktarmaz");
   const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");

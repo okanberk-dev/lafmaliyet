@@ -18,6 +18,18 @@ Ekran: **Finans › Ödemeler & hatırlatıcılar** (`/panel/hatirlaticilar`).
   2. taksit Temmuz sonu); limited ve anonimde kurumlar vergisi (Nisan sonu); tip seçilmemişse kartlar eskisi gibi
   (kurumlar vergisi var, gelir vergisi yok). Vergi ekranının takvimindeki "Ödemeler'e ekle" KDV-2 (takip eden ayın
   25'i) şablonunu da açar; KDV-2 kartlarda yoktur, bağlantı her şirket tipinde çalışır ([VERGI.md](VERGI.md)).
+- **Muhtasar seçimi** (19 Aralık 2026; göç 0145, `reminders.muhtasar_rolu`): hatırlatıcı penceresinde vergi türündeki
+  ya da başlığından muhtasar veya stopaj bulunan hatırlatıcıda **Muhtasar / Kira stopajı / Hiçbiri** sorulur.
+  Muhtasar: muhasebecinin tahakkuk fişindeki toplam (kira stopajı dahil); Kira stopajı: muhtasarın içindeki kira stopajı
+  (aynı ay tutarlı muhtasar da varsa nakit planı onu muhtasardan düşer, [NAKIT-PLANI.md](NAKIT-PLANI.md)); Hiçbiri:
+  muhtasar sayılmaz. Seçilmemişse rol eskisi gibi başlıktan bulunur (başlıkta "muhtasar" ya da "stopaj"; "kira" ve
+  "stopaj" olup "muhtasar" olmayan kira stopajıdır) ve pencere bunu önerir; yalnız dokunulunca saklanır, saklanan seçim
+  başlık değişince değişmez. **Seçimi kaldır, başlıktan bulunsun** seçimi siler. Başlıktan muhtasar olup toplam ya da kira
+  stopajı olmayan ("Serbest meslek stopajı") hiçbir seçenek seçili görünmez, seçilmedikçe böyle sayılır. Göç sütunu boş
+  ekler, doldurmaz: eski hatırlatıcıların nakit planı ve vergi takvimi aynı kalır. Ertelenen dönemin kopyası serinin
+  seçimini taşır; işlem geçmişi yalnız değişen seçimi yazar ("· muhtasar rolü: Kira stopajı", "· muhtasar değil",
+  "· muhtasar rolü başlıktan"). Kod: `src/lib/reminders.ts` (`muhtasarRoluGuess`, `isMuhtasarReminder`,
+  `isRentWithholdingReminder`, `isMuhtasarTotalReminder`, `taxAmountTravels`).
 - **Sabit giderlerden:** Giderler & personel'deki aylık/haftalık/yıllık giderlerden, ilk ödeme tarihi seçilerek;
   gider döneminde tekrar eder.
 - **Faturasız borçlar** (kaynak sekmesi **Faturasız borç**, `?kaynak=cari`): Tedarikçiler › Borç ekle ile girilen,

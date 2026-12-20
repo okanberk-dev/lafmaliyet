@@ -8,6 +8,8 @@
 //    (hatırlatıcı) yabancı şubede kapalı kalır.
 // 3. Yabancı şubenin kitabı (buildYabanciWorkbook): yalnız hazır ekranların sekmeleri, para hücreleri şubenin biçimiyle,
 //    hiçbir hücrede, biçimde ya da notta Türk lirası izi yok; toplamlar tamsayı kuruşta.
+// 4. Vardiya kartının part-time farkı (partTimeMoney): yabancı para birimli şubede Para etkisi satırı çizilmez, kartın
+//    uyarısı nedenini söyler (part-time ücreti Türkiye bordrosuyla hesaplanır, ülkeye göre bordro yok).
 //
 // Çalıştırma: npx tsx --test tests/yabanci-kart-dosya.test.ts
 
@@ -194,4 +196,16 @@ test("3. yabancı şubenin kitabı: hazır ekranların sekmeleri, şubenin para 
   assert.equal(deger("Gelir-Gider 2026", "TOPLAM", 5), 580_000);
   assert.ok(hucreler.some((h) => /Sabit Giderler!B\d+ 777777$/.test(h)), "yatırım tutarı");
   assert.match(hepsi.replace(NBSP, " "), /Tutarlar KES; para dönüşümü yok\./);
+});
+
+test("4. vardiya kartının part-time farkı: yabancı para birimli şubede Para etkisi satırı yok, not var (veritabanına gitmeden)", async () => {
+  const { partTimeMoney, YABANCI_PART_TIME_NOTU } = await import("../src/server/assistant-ops/shift-week");
+  const degisen = [{ ref: "n:wanjiru", name: "Wanjiru", old: [null, null, null, null, null, null, null], next: [{ kind: "work" as const, startMin: 600, endMin: 1080, note: null }, null, null, null, null, null, null] }];
+  // Şubenin profilinden: Kenya şilini, panelin tanımadığı para birimi; Türkiye satırı bu yoldan geçmez (veritabanı ister)
+  for (const sube of [SUBELER[3], B("tanimsiz", { currency: "XYZ" })]) {
+    const r = await partTimeMoney(sube, "2026-11-30", degisen);
+    assert.deepEqual(r, { money: [], note: YABANCI_PART_TIME_NOTU }, sube.id);
+    assert.doesNotMatch(JSON.stringify(r), TL_IZI);
+  }
+  assert.doesNotMatch(YABANCI_PART_TIME_NOTU, /\d/);
 });

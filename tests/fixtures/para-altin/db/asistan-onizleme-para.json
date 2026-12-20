@@ -491,6 +491,7 @@
    "undoable": false,
    "warnings": [
     "Tuzla şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Bu gün bu malzemenin fatura kalemi deftere girdi. Faturalı malı yeniden girmeyin, iki kez sayılır.",
     "Miktar KG biriminde; kontrol edin."
    ]
   },
@@ -532,6 +533,7 @@
    "undoable": false,
    "warnings": [
     "Tuzla şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Bu gün bu malzemenin fatura kalemi deftere girdi. Faturalı malı yeniden girmeyin, iki kez sayılır.",
     "Miktar KG biriminde; kontrol edin."
    ]
   }
@@ -1028,6 +1030,7 @@
    "undoable": false,
    "warnings": [
     "Marina şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Bu gün bu malzemenin fatura kalemi deftere girdi. Faturalı malı yeniden girmeyin, iki kez sayılır.",
     "Miktar KG biriminde; kontrol edin."
    ]
   },
@@ -1069,6 +1072,7 @@
    "undoable": false,
    "warnings": [
     "Tuzla şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Bu gün bu malzemenin fatura kalemi deftere girdi. Faturalı malı yeniden girmeyin, iki kez sayılır.",
     "Miktar KG biriminde; kontrol edin."
    ]
   }
@@ -1503,6 +1507,7 @@
    "undoable": false,
    "warnings": [
     "Tuzla şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Bu gün bu malzemenin fatura kalemi deftere girdi. Faturalı malı yeniden girmeyin, iki kez sayılır.",
     "Miktar KG biriminde; kontrol edin."
    ]
   }

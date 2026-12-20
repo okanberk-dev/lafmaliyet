@@ -88,6 +88,8 @@ var: 13'ü PEL-1'den (`bugun_ozeti`, `gunluk_satislar`, `gun_sonu`, `kasa_raporl
 bu kanala alınmadı: kalemleri maaş ödemelerini taşır, haftalık tutarlar kişi başı ücreti geri hesaplatabilir ve izin
 listesinde değildir. Bu kanalın araçlarında görünüm (şube / firma) girdisi yoktur.
 
+### PEL-4'ün okuma araçları
+
 PEL-4'ün araçları bu kanala özeldir (`src/server/asistan-ses/ek-araclar.ts`, saf; okuyucuları `ek-okuyucular.ts`, panelin
 mevcut okuma işlevleri): panel asistanı ve Claude bağlantısı değişmedi. Kaçak raporu ve reçete yalnız yöneticiye (Kaçak ve
 Kayıp önleme ekranları müdüre kapalı; kişi bazında **kayıp önleme bu kanalda hiç yoktur**). "Tümü" kapsamında (yönetici)
@@ -101,7 +103,7 @@ kuralına uyar: ürün cirosu yalnız Türk lirasıyla çalışan kasalardan, el
 | `gelir_gider` | Maliyet modeli + ayın özeti (Gelir-gider ile aynı hesap) | En çok 12 ay; ay ay ve toplam yalnız ciro, mal maliyeti, toplam gider, kâr; en kârlı ve en zayıf ay. Gider kırılımı yok |
 | `faturalar` | Faturalar (faturanın şube kuralı; şube seçiliyken yalnız şubenin kendi faturaları) | En çok 92 gün; Paraşüt'ten gelen tedarikçi faturaları tarih, tedarikçi, tutar, ödendi, vade; Paraşüt dışındakiler (elle girilenler) yalnız dönemin toplam sayısı (tedarikçiye göre ayrılmaz, adları ne listede ne adaylarda). Açıklama ve not yok; tedarikçi araması ve adaylar yalnız Paraşüt faturalarında |
 | `receteler` | Maliyet modeli (bugünkü fiyatlarla reçete) | Hammadde, miktar, birim, satır maliyeti; birim maliyet, satış fiyatı (şube fiyatı farklıysa o da), maliyet oranı; belirsiz adda adaylar |
-| `kacak_kayip` | Raporlar › Kaçak'ın gövdesi (`leakReportOf`) | Kaçak, fazla ve net TL; en çok kaçan 5 ve fazla çıkan 3 hammadde; sayılmayan kalem ve gün sonu gelmeyen gün sayısı. Kişi bazında kayıp önleme yok. Mağazada (perakende şube) okunmaz: raporun panelde olduğunu söyler (PN13) |
+| `kacak_kayip` | Raporlar › Kaçak'ın gövdesi (kafede `leakReportOf`, mağazada `magazaKacakOku`) | Kafede kaçak, fazla ve net TL; en çok kaçan 5 ve fazla çıkan 3 hammadde; sayılmayan kalem ve gün sonu gelmeyen gün sayısı. Mağazada (perakende şube, PN13) ayın onaylı sayımlarının kasanın beklenen stoğuyla farkı: en çok eksik 5 ve fazla 3 ürün adetle, miktara göre (alış maliyeti olmayan ürün de); sayılmayıp Sıfırla ile onaylanan ürünün beklenen stoğu kaçaktır ve işaretlidir (`sifirlandi`), Değiştirme'de yalnız sayısı (`sayilmayanKalem`); kaçak, fazla ve net tutar ürünün alış maliyetiyle şubenin para biriminde, yalnız yöneticiye (okuyucu öbür rolde tutar vermez); rapora girmeyen satır ve maliyeti girilmemiş ürün sayısı. Sayımı yapan ve onaylayan kişi okunmaz. Kişi bazında kayıp önleme yok |
 | `hammadde_stok` | Stok defteri (eldeki stok) | Şube başına malzeme, grup, miktar (sayım biriminde); defteri başlamamış şubede "başlatılmamış"; belirsiz adda adaylar |
 | `zayi` | Zayi / ikram kayıtları | En çok 31 gün; türüne göre kayıt sayısı ve en çok giden 10 kalem (ad, miktar, birim). Kaydı giren, gerekçe ve not yok |
 | `onaylar_bekleyen` | Bugün'ün Onaylar satırının sayımı, reçete ve fiyat önerileri | Türüne göre sayı ve en eskisinin günü (İstanbul günü); müdüre yalnız şubesinin kasa ve zayi istekleri. İsteyen ve gerekçe yok |
@@ -128,7 +130,8 @@ Bu kanalda `bekleyen_isler` zilin satırlarını okuyamaz (zil panel oturumuna b
 
 gelir_gider, kacak_kayip, zayi ve hatirlaticilar o şubede açık (docs/PARA-BICIMI.md › PN08): gelir-gider o şubenin kayıtlı
 giderlerle kârını verir (mal maliyeti yok; ülkenin KDV oranı bilinmiyorsa KDV hariç ciro ve kâr yok, bilgi bunu söyler),
-kaçak raporu yalnız miktarı (en büyük farktan; bağlantı Kayıp önleme'ye), hatırlatıcılar yalnız şubenin kendi kaydını
+kaçak raporu kafede yalnız miktarı (en büyük farktan; bağlantı Kayıp önleme'ye), mağazada tutarla (alış maliyeti
+şubenin para biriminde; bağlantı Kaçak raporu'na), hatırlatıcılar yalnız şubenin kendi kaydını
 (Ödemeler o şubede kapalı, bağlantı yok). Tutarlar şubenin para biriminde okunur ("Kenya şilini"). ay_ozeti ve
 kasa_raporlari da açık (Claude bağlantısıyla aynı).
 
@@ -507,7 +510,8 @@ Başka yönerge gevşemedi.
 ## Ekran (PEL-3)
 
 Panel asistanının (Claude) sağ panosunda ikinci sekme: **"Sesli asistan"** (EL1 planı §3.6: birlikte, yerine değil). Claude
-sohbeti, geçmişi ve testleri aynen; sekme değişince Claude sohbeti gizlenir ama durur.
+sohbeti, geçmişi ve testleri aynen; sekme değişince Claude sohbeti gizlenir ama durur. Sekmeler kitin bölümlü seçici görünümündedir (gri ray, seçili sekme beyaz hap; docs/TASARIM.md › `Segmented`),
+rolleri sekme kalır (`tablist` / `tab` / `tabpanel`, ok tuşları ve Home / End).
 
 **Kim görür** (`src/server/asistan-ses/gorunum.ts` › `sesliSekmeKarari`; panel düzeninde `assistant-gate.tsx`): oturum
 ucunun kurallarıyla aynı yardımcılardan (`oturum.ts` › `oturumIzni`, bayrağı `asistanSesAyariOku`; `bayrak.ts` ›

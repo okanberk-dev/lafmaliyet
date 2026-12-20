@@ -10,7 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { parseNumberTR } from "@/lib/calc/expr";
-import { ADJUST_REASONS, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, type StockEntryKind } from "@/lib/stok-defteri/mal-girisi";
+import { ADJUST_REASONS, SAME_DAY_INVOICE_TEXT, SAME_DAY_INVOICE_TITLE, sameDayInvoiceLine, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, type StockEntryKind } from "@/lib/stok-defteri/mal-girisi";
 import { addStockEntries, addStockTransfer, voidStockEntry } from "@/server/actions/stok-girisi";
 
 import { groupIngredients, IngredientCombobox } from "../../parasut/ingredient-combobox";
@@ -40,7 +40,8 @@ const blank = (): Line => ({ key: ++seq, ingredientId: "", qty: "", unit: "", am
  * birim (sayım birimi önerilir), yöneticiye isteğe bağlı tutar (KDV hariç). Personel yalnız bugüne mal girişi yazar.
  * Düzeltme yalnız yöneticide: eksi ya da artı miktar ve neden. ST1-4c (yalnız yönetici): mal girişi elle girilmiş kalemsiz
  * faturaya bağlanır (`invoices`; Bekleyen girişler'den `presetInvoice` seçili gelir) ve bu şubeden başka şubeye transfer
- * yazılır (`transferTargets`; tutar yok, mal çıkan şubenin maliyetiyle geçer)
+ * yazılır (`transferTargets`; tutar yok, mal çıkan şubenin maliyetiyle geçer). ST1-4c (6): seçili gün ve satırın malzemesi
+ * için deftere girmiş fatura kalemi varsa (`invoiceLines`, "gün|malzeme") mal girişinde satırın altında uyarı; kayıt engellenmez
  */
 export function StockEntryForm({
   branchId,
@@ -51,6 +52,7 @@ export function StockEntryForm({
   invoices = [],
   presetInvoice = null,
   transferTargets = [],
+  invoiceLines = [],
 }: {
   branchId: string;
   branchName: string;
@@ -60,6 +62,7 @@ export function StockEntryForm({
   invoices?: { id: number; label: string }[];
   presetInvoice?: number | null;
   transferTargets?: { id: string; name: string }[];
+  invoiceLines?: string[];
 }) {
   const [kind, setKind] = useState<StockEntryKind>("giris");
   const [invoiceId, setInvoiceId] = useState<string>(presetInvoice ? String(presetInvoice) : "");
@@ -76,6 +79,7 @@ export function StockEntryForm({
   const [pending, run] = useActionTransition();
   const groups = useMemo(() => groupIngredients(ingredients), [ingredients]);
   const byId = useMemo(() => new Map(ingredients.map((i) => [String(i.id), i])), [ingredients]);
+  const invoiceKeys = useMemo(() => new Set(invoiceLines), [invoiceLines]);
   const unitLabel = (u: string) => u;
 
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -211,6 +215,7 @@ export function StockEntryForm({
                   <Trash2 size={16} aria-hidden="true" />
                 </Button>
               </div>
+              {sameDayInvoiceLine(invoiceKeys, kind, date, l.ingredientId) ? <Notice tone="warn" risk="veri" size="sm" className="mt-2" title={SAME_DAY_INVOICE_TITLE} text={SAME_DAY_INVOICE_TEXT} /> : null}
               {admin && kind === "giris" ? (
                 <Field label="Tutar, KDV hariç (isteğe bağlı)" htmlFor={`giris-tutar-${l.key}`} hint="Boşsa son alış fiyatıyla tahmini" className="mt-2">
                   <NumberInput id={`giris-tutar-${l.key}`} value={l.amount} onChange={(e) => update(l.key, { amount: e.target.value })} className="text-base sm:text-sm" />
