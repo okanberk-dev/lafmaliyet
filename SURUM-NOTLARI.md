@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.109.1 (20 Aralık 2026)
+
+- Banka POS Z raporunun fotoğrafında günün KDV'si yalnız "ÖZET" bölümünde "TOPLAM KDV" olarak basılıysa artık okunur; altındaki kümülatif KDV günün KDV'si sanılmaz.
+
 ## 0.109.0 (20 Aralık 2026)
 
 - Sesli asistan artık mağazanın kaçak raporunu da söylüyor: en çok eksik ve fazla çıkan ürünler adetle, kaçağın tutarı yöneticiye şubenin para biriminde.
