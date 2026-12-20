@@ -76,7 +76,7 @@ export function backfillForeignTargetText(name: string, birim: string | null | u
  * backfillForeignTargetText ile reddeder; listede görünmesin). Varsayılan ilk açılan şube; o yabancıysa listenin ilki,
  * liste boşsa null. Yabancı para birimli şube yokken liste ve varsayılan bugünkü gibi (`targets`, `first`)
  */
-export function backfillHedefleri<T extends { id: string; currency?: string | null }>(targets: readonly T[], first: T): { hedefler: T[]; varsayilan: T | null } {
+export function backfillHedefleri<T extends Pick<BranchRow, "id" | "currency">>(targets: readonly T[], first: T): { hedefler: T[]; varsayilan: T | null } {
   const hedefler = targets.filter((b) => anaParaSubesi(b));
   return { hedefler, varsayilan: hedefler.find((b) => b.id === first.id) ?? hedefler[0] ?? null };
 }
