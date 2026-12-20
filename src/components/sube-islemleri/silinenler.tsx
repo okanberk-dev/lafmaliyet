@@ -56,7 +56,7 @@ export function GeriAlDugmesi({ id, name }: { id: string; name: string }) {
   );
 }
 
-type Onizleme = { engeller: { metin: string; sayi: number }[]; silinecek: { tablo: string; sayi: number }[]; bosaltilacak: { tablo: string; sayi: number }[] };
+type Onizleme = { engeller: { metin: string; sayi: number }[]; silinecek: { tablo: string; sayi: number }[]; bosaltilacak: { tablo: string; sayi: number }[]; birakilacakFoto: number };
 
 const toplam = (rows: { sayi: number }[]) => rows.reduce((a, r) => a + r.sayi, 0);
 
@@ -134,7 +134,7 @@ export function KaliciSilDugmesi({ id, name, sonra }: { id: string; name: string
           ) : null}
           {onizleme && onizleme.engeller.length === 0 ? (
             <>
-              <Notice tone="bad" size="sm" title="Geri alınamaz" text={`Şubenin ${toplam(onizleme.silinecek)} kaydı silinir${toplam(onizleme.bosaltilacak) ? `, ${toplam(onizleme.bosaltilacak)} kayıtta şube bağı boşalır (personel hesabı pasif ve şubesiz olur, tedarikçinin varsayılan şubesi boşalır)` : ""}. Silmeden önce kayıtları yeniden indirebilirsiniz.`}>
+              <Notice tone="bad" size="sm" title="Geri alınamaz" text={`Şubenin ${toplam(onizleme.silinecek)} kaydı silinir${toplam(onizleme.bosaltilacak) ? `, ${toplam(onizleme.bosaltilacak)} kayıtta şube bağı boşalır (personel hesabı pasif ve şubesiz olur, tedarikçinin varsayılan şubesi boşalır)` : ""}.${onizleme.birakilacakFoto ? ` Şubenin kayıtlarındaki ${onizleme.birakilacakFoto} fotoğraf 7 gün sonra dosyasıyla silinir.` : ""} Silmeden önce kayıtları yeniden indirebilirsiniz.`}>
                 <ul className="space-y-0.5 font-mono text-xs">
                   {onizleme.silinecek.map((r) => (
                     <li key={`s-${r.tablo}`}>
@@ -146,6 +146,7 @@ export function KaliciSilDugmesi({ id, name, sonra }: { id: string; name: string
                       {r.tablo}: {r.sayi} boşalır
                     </li>
                   ))}
+                  {onizleme.birakilacakFoto ? <li key="foto">photos: {onizleme.birakilacakFoto} silinir (7 gün sonra, dosyasıyla)</li> : null}
                 </ul>
               </Notice>
               <a href={konsolSubeKayitlariYolu(id)} download className={buttonClass("secondary", "sm", "max-sm:w-full")}>

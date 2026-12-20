@@ -26,6 +26,7 @@ import * as s from "../../src/server/db/schema";
 
 import { kitapDokumu } from "./para-altin";
 import { ortamiSabitle } from "./para-altin-ortam";
+import { sabitSiraliVeritabani } from "./sabit-sira-db";
 import { seedSubeAyrimi, type SubeTohum } from "./sube-ayrimi-tohum";
 
 /** Sabit an: 25 Kasım 2026 Çarşamba 09:30 İstanbul (iş günü 25 Kasım; tohumun dünü 24, ayı Kasım) */
@@ -97,8 +98,9 @@ async function kurIc(serverUrl: string, dbName: string, kenya: KenyaDurumu): Pro
   mock.timers.enable({ apis: ["Date"], now: SIMDI.getTime() });
   const admin = postgres(serverUrl, { max: 1, onnotice: () => {} });
   await admin.unsafe(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-  // Sıralama kuralı sabit (CI'ın Postgres'i en_US, yerelinki C.UTF-8 ile kurulu olabilir): metin sıralaması her yerde aynı
-  await admin.unsafe(`CREATE DATABASE ${dbName} TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C.UTF-8'`);
+  // Sıralama kuralı sabit (CI'ın Postgres'i en_US, yerelinki C.UTF-8, bulut kabınınki ICU ile kurulu olabilir): metin
+  // sıralaması her yerde aynı (sağlayıcı libc; tests/helpers/sabit-sira-db.ts)
+  await sabitSiraliVeritabani(admin, dbName);
   const url = new URL(serverUrl);
   url.pathname = `/${dbName}`;
   // E-posta gönderilebilir görünür; Resend'e giden istek yakalanır (ağ yok)

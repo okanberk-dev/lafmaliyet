@@ -18,6 +18,18 @@ Ekran: **Finans › Ödemeler & hatırlatıcılar** (`/panel/hatirlaticilar`).
   2. taksit Temmuz sonu); limited ve anonimde kurumlar vergisi (Nisan sonu); tip seçilmemişse kartlar eskisi gibi
   (kurumlar vergisi var, gelir vergisi yok). Vergi ekranının takvimindeki "Ödemeler'e ekle" KDV-2 (takip eden ayın
   25'i) şablonunu da açar; KDV-2 kartlarda yoktur, bağlantı her şirket tipinde çalışır ([VERGI.md](VERGI.md)).
+- **Muhtasar seçimi** (19 Aralık 2026; göç 0145, `reminders.muhtasar_rolu`): hatırlatıcı penceresinde vergi türündeki
+  ya da başlığından muhtasar veya stopaj bulunan hatırlatıcıda **Muhtasar / Kira stopajı / Hiçbiri** sorulur.
+  Muhtasar: muhasebecinin tahakkuk fişindeki toplam (kira stopajı dahil); Kira stopajı: muhtasarın içindeki kira stopajı
+  (aynı ay tutarlı muhtasar da varsa nakit planı onu muhtasardan düşer, [NAKIT-PLANI.md](NAKIT-PLANI.md)); Hiçbiri:
+  muhtasar sayılmaz. Seçilmemişse rol eskisi gibi başlıktan bulunur (başlıkta "muhtasar" ya da "stopaj"; "kira" ve
+  "stopaj" olup "muhtasar" olmayan kira stopajıdır) ve pencere bunu önerir; yalnız dokunulunca saklanır, saklanan seçim
+  başlık değişince değişmez. **Seçimi kaldır, başlıktan bulunsun** seçimi siler. Başlıktan muhtasar olup toplam ya da kira
+  stopajı olmayan ("Serbest meslek stopajı") hiçbir seçenek seçili görünmez, seçilmedikçe böyle sayılır. Göç sütunu boş
+  ekler, doldurmaz: eski hatırlatıcıların nakit planı ve vergi takvimi aynı kalır. Ertelenen dönemin kopyası serinin
+  seçimini taşır; işlem geçmişi yalnız değişen seçimi yazar ("· muhtasar rolü: Kira stopajı", "· muhtasar değil",
+  "· muhtasar rolü başlıktan"). Kod: `src/lib/reminders.ts` (`muhtasarRoluGuess`, `isMuhtasarReminder`,
+  `isRentWithholdingReminder`, `isMuhtasarTotalReminder`, `taxAmountTravels`).
 - **Sabit giderlerden:** Giderler & personel'deki aylık/haftalık/yıllık giderlerden, ilk ödeme tarihi seçilerek;
   gider döneminde tekrar eder.
 - **Faturasız borçlar** (kaynak sekmesi **Faturasız borç**, `?kaynak=cari`): Tedarikçiler › Borç ekle ile girilen,
@@ -397,8 +409,27 @@ adıyla başlar ("Nairobi: Sabah özeti: …"); kartın üstünde "Yalnız Nairo
 | --- | --- |
 | Boş (bütün şubeler) | Firmaya giden e-posta; tutarlar yalnız Türk lirası şubelerinin ve işletme genelinin. Kenya şubesinin para dışı kalemleri (personel belgesi, dünkü kontrol listesi) bugünkü gibi girer |
 | Tuzla ve Marina (Türk lirası şubelerinin hepsi) | Firmaya giden e-postada kalır. Kenya şubesi açılınca da ayrı e-postaya düşmez |
-| Yalnız Kenya şubesi | Kenya şubesinin e-postası (haberi olan gün). Adreslerin hepsi böyleyse Türk lirası şubelerinin haberi kimseye gitmez: sonuç "adres yok" değil, "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok."; Ayarlar › Günlük işler bunu yazar ve iş "Kısmen" sayılır (Kenya şubesinin e-postası gitse de) |
+| Yalnız Kenya şubesi | Kenya şubesinin e-postası (haberi olan gün). Adreslerin hepsi böyleyse Türk lirası şubelerinin haberi kimseye gitmez: sonuç "adres yok" değil, "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok."; Ayarlar › Günlük işler bunu yazar ve iş "Kısmen" sayılır (Kenya şubesinin e-postası gitse de). Kenya şubesinin kendi belge ya da kontrol uyarısı bu uyarıyı doğurmaz: o, şubenin kendi e-postasıyla gider |
 | Tuzla ve Kenya şubesi | Tuzla'nın e-postasını ve Kenya şubesinin e-postasını ayrı ayrı alır |
+
+Firmaya giden e-posta ile Kenya şubesinin e-postası aynı belgeyi ya da kontrol listesini ayrı ayrı bildirir (şubeninki
+şube ekli kayıtla): biri gidemezse öbürü kalemi ertesi gün yinelemez, sonraki gönderim yalnız gidemeyen e-postayı
+yeniden dener.
+
+Geçiş (bir kerelik): bu ayrımdan önce iki e-posta aynı kaydı paylaşıyordu. Ayrımın yayına girdiği günden sonraki ilk
+gönderimde Kenya şubesine bağlı adrese o şubenin hâlâ geçerli belge uyarıları (30 gün içinde biten ve bitip yenilenmemiş
+belgeler) bir kez daha gider; yayın sabah gönderiminden sonra aynı gün olur ve "Şimdi gönder"e basılırsa dünkü kontrol
+listesi kutusu da. Sonraki gönderimler yinelemez; firmaya giden e-posta ve Türk lirası şubelerinin e-postaları
+etkilenmez.
+
+Kenya şubesinin haftalık özeti de aynı kayda bakar: pazartesi sabah e-postası dünkü kontrol listesini bildirdiyse
+haftalık özet o maddeyi yinelemez. Şubeye bağlı, e-posta alabilen adres varsa şubenin kendi e-postasının kaydı, yoksa
+firmaya giden e-postanın kaydı aranır ([HAFTALIK-OZET.md](HAFTALIK-OZET.md) › Başka para birimli şube). Personel, müdür
+ya da pasif hesabın adresi sayılmaz: sabah e-postası ona gitmez.
+
+Şubesi Kenya şubesi olan eski bir ödeme kalemi kalmışsa (bugün böyle kalem açılamaz) hiçbir e-postaya girmez: Türk
+lirası e-postasına katılmaz, Ödemeler o şubede kapalı. Ayarlar › Günlük işler ve "Önizle" bunu söyler ("1 ödeme kalemi
+hiçbir e-postaya girmiyor: …"); iş sonucu değişmez.
 
 Hatırlatıcılar › E-posta bildirimleri'nde böyle bir adresin altında "Nairobi (KES) için ayrı sabah özeti gider…" notu
 durur. Kenya şubesi seçiliyken "Önizle" o şubenin e-postasını gösterir (haber yoksa örnek kutuyla). Adresin şubelerini

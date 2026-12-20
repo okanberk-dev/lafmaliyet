@@ -5,11 +5,14 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import type { OpMoney } from "@/lib/assistant/op-contract";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
+import type { BranchRow } from "@/lib/branches";
 import { inRange, isPartTime, staffCost, staffShiftRef } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
+import { subeParasi } from "@/lib/para";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { todayTR } from "@/lib/reminders";
 import { DAY_SHORT, formatShiftCell, hoursLabel, refUserId, rowMinutes, type ShiftCell, weekDays } from "@/lib/vardiya";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
@@ -116,12 +119,22 @@ export function batchDiff(monday: string, targets: readonly ShiftTarget[]): Batc
 }
 
 /**
+ * Yabancı para birimli şubenin vardiya kartındaki uyarı (Para etkisi satırının yerine): part-time ücreti Türkiye'nin
+ * ayarlarıyla (günlük ücret, yemek kartı) hesaplanır, ülkeye göre bordro yok; o rakam şubenin para birimiyle de Türk
+ * lirasıyla da yazılmaz (docs/PARA-BICIMI.md › PN10)
+ */
+export const YABANCI_PART_TIME_NOTU = "Bu şubede part-time ücreti hesaplanmaz (ülkeye göre bordro yok); maaşlar gider olarak girilir.";
+
+/**
  * Part-time ücretinin farkı (Para etkisi; docs/VARDIYA.md › Maaş satırının bağlantısı ve part-time): Vardiya'ya bağlı part-time
  * maaş satırının ayı, o ayın bütün planıyla (vergi bordrosu ve nakit planının sayımı, `planned`), motorun kendi işlevleriyle
  * (calledDaysOf, staffAtMonth, staffCost: günlük ücret ve yemek kartı). Tam zamanlının aylık maaşı vardiyayla değişmez.
+ * Yabancı para birimli şubede (şubenin profilinden, `yabanciParada`) satır çizilmez, yalnız not: hesap Türkiye bordrosu.
  * `note`: kartın uyarısı (etki yoksa neden)
  */
-export async function partTimeMoney(branchId: string, monday: string, changed: readonly ShiftTarget[]): Promise<{ money: OpMoney[]; note: string | null }> {
+export async function partTimeMoney(branch: Pick<BranchRow, "id" | "currency">, monday: string, changed: readonly ShiftTarget[]): Promise<{ money: OpMoney[]; note: string | null }> {
+  if (yabanciParada(subeParasi(branch).birim)) return { money: [], note: YABANCI_PART_TIME_NOTU };
+  const branchId = branch.id;
   const refs = changed.map((t) => t.ref);
   const uids = refs.flatMap((r) => refUserId(r) ?? []);
   const named = refs.filter((r) => r.startsWith("n:"));
@@ -173,22 +186,24 @@ export interface BatchPlan {
  * Toplu vardiya kartının ortak yarısı: fark, sınır (en çok SHIFT_BATCH_MAX hücre), kapalı ay, part-time farkı, uyarılar.
  * Değişiklik yoksa, sınır aşılırsa ya da kapalı aya düşen gün varsa kart açılmaz (ToolInputError)
  */
-export async function batchPlan(branchId: string, monday: string, targets: readonly ShiftTarget[], noChange: string, now: Date, limitHint = "İsteği bölün (ör. kişi kişi ya da gün gün)."): Promise<BatchPlan> {
+export async function batchPlan(branch: Pick<BranchRow, "id" | "currency">, monday: string, targets: readonly ShiftTarget[], noChange: string, now: Date, limitHint = "İsteği bölün (ör. kişi kişi ya da gün gün)."): Promise<BatchPlan> {
   const diff = batchDiff(monday, targets);
   if (!diff.cells) throw new ToolInputError(`${noChange}; değişiklik yok, kart açılmadı.`);
   if (diff.cells > SHIFT_BATCH_MAX) throw new ToolInputError(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. ${limitHint}`);
   const closed = await closedMonthRefusal(diff.dates);
   if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
-  const { money, note } = await partTimeMoney(branchId, monday, diff.changed);
+  const { money, note } = await partTimeMoney(branch, monday, diff.changed);
   const warnings = ["Tek Onayla bütün hücreleri birlikte yazar (biri yazılamazsa hiçbiri yazılmaz); tek Geri al hepsini geri alır.", "Personel planı Vardiya ekranında görür; vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider."];
   if (note) warnings.push(note);
-  if (diff.dates.some((d) => d < todayTR(now))) warnings.unshift("Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.");
+  // Yabancı para birimli şubede part-time ücreti, yemek kartı ve bordro yok (YABANCI_PART_TIME_NOTU): uyarı onları anmaz
+  const gecmis = yabanciParada(subeParasi(branch).birim) ? "Geçmiş günler değişiyor." : "Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.";
+  if (diff.dates.some((d) => d < todayTR(now))) warnings.unshift(gecmis);
   if (diff.clears) warnings.unshift("Kırmızı hücreler plandan çıkar (boşaltılır); Geri al geri yazar.");
   return {
     diff,
     money,
     warnings,
-    args: { branchId, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map(formatShiftCell) })) },
+    args: { branchId: branch.id, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map(formatShiftCell) })) },
     before: { rows: diff.changed.map((t) => ({ ref: t.ref, cells: t.old.map(formatShiftCell) })) },
   };
 }

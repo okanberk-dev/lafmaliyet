@@ -83,19 +83,53 @@ export interface UrunOku {
   kalemler: { hammadde: string; miktar: number; birim: string; maliyet: number }[];
 }
 
-/** Kaçak raporunun bir kalemi: fark kendi sayım biriminde (eksi kaçak), tutar ana para biriminde (fiyatı yoksa ya da okuma tutarsızsa null) */
+/**
+ * Kaçak raporunun bir kalemi: fark kendi sayım biriminde (eksi kaçak; mağazada adet), tutar kafede ana para biriminde,
+ * mağazada şubenin para biriminde (fiyatı ya da alış maliyeti yoksa ya da okuma tutarsızsa null)
+ */
 export interface KacakKalemi {
+  /** Kafede hammaddenin, mağazada ürünün adı */
   malzeme: string;
   fark: number;
   birim: string;
   tutar: number | null;
+  /** Mağaza (PN13): farkın bir parçası sayılmayıp Sıfırla ile onaylanan sayımdan (rafta yok: beklenen stoğu kaçak) */
+  sifirlandi?: true;
 }
 
-/** Kaçak raporu (src/lib/kacak.ts; Marina'nın ay sonu sayımı) */
+/**
+ * Mağazanın kaçak raporu bu kanalın dar biçimiyle (PN13; src/lib/perakende/kacak.ts › magazaKacakRaporu, kural orada:
+ * Sıfırla seçildiyse sayılmayan ürünün beklenen stoğu da kaçak, Değiştirme'de yalnız sayı). Tutarlar şubenin para
+ * biriminde, ana birimde (alt birimden çevrilmiş; ürünün bugünkü alış maliyetiyle); yalnız yöneticide, öbür rolde null
+ */
+export interface MagazaKacakOku {
+  /** Rapora giren onaylı ya da uygulanmış sayım sayısı */
+  sayimSayisi: number;
+  kacakToplam: number | null;
+  fazlaToplam: number | null;
+  net: number | null;
+  /** Bütün ürünlerin farkı adetle, miktara göre seçilir ve sıralanır (miktaraGoreKacak; alış maliyeti olmayan ürün de) */
+  kacanlar: KacakKalemi[];
+  fazlalar: KacakKalemi[];
+  /** Sayılmayıp kaçağa girmeyen satır (Değiştirme ya da beklenen stoğu yok): yalnız sayı */
+  sayilmayan: number;
+  /** Kasada karşılığı olmayan, yetkilinin reddettiği ya da farkı bilinmeyen satır */
+  rapordisi: number;
+  /** Farkı olup alış maliyeti girilmemiş ürün: farkı tutara girmez */
+  maliyetsiz: number;
+}
+
+/** Kaçak raporu (kafede src/lib/kacak.ts, Marina'nın ay sonu sayımı; mağazada src/lib/perakende/kacak.ts) */
 export interface KacakOku {
   ay: string;
-  /** "magaza": seçili şube perakende (PN13); raporu mağazanın sayımlarından, bu kanalda okunmaz (kafenin reçete ve sayım tabloları da) */
-  durum: "ok" | "asilpos-yok" | "sayim-yok" | "ay-bitmedi" | "sube-sec" | "magaza";
+  /** Mağazada (PN13) yalnız "ok", "sayim-yok" (ayda onaylı sayım yok) ve "stok-kapali" */
+  durum: "ok" | "asilpos-yok" | "sayim-yok" | "ay-bitmedi" | "sube-sec" | "stok-kapali";
+  /**
+   * Seçili şube mağaza (perakende; PN13): kafenin yolu (hammadde sayımı, reçete) okunmaz, rapor mağazanın sayımlarından
+   * (`magazaRaporu`; `rapor` null)
+   */
+  magaza?: true;
+  magazaRaporu?: MagazaKacakOku | null;
   /** Raporun şubesi ("sube-sec"te boş) */
   sube: string;
   /** "sube-sec": seçilebilecek şubeler; kullanıcıya hangisi sorulur */
@@ -427,7 +461,11 @@ function receteler(d: EkOkuyucular): SesAraci {
 
 export const kacakKayipInput = z
   .object({
-    ay: zAy.optional().describe("Ay (YYYY-AA). Verilmezse sayılan son bitmiş ay"),
+    // Varsayılan iki yolda ayrı (panelin Kaçak raporuyla aynı): kafede sayılan son bitmiş ay (src/server/data/kacak.ts),
+    // mağazada onaylı sayımı olan son ay, süren ay da olabilir (src/server/perakende/kacak.ts)
+    ay: zAy
+      .optional()
+      .describe("Ay (YYYY-AA). Verilmezse kafede sayılan son bitmiş ay; mağazada onaylı sayımı olan son ay (süren ay olabilir). Mağazada geçen ay soruluyorsa ayı verin"),
     sube: zSesSube,
   })
   .strict();
@@ -438,12 +476,19 @@ const KACAK_DURUM: Record<KacakOku["durum"], string> = {
   "sayim-yok": "Bu ay sayılmamış",
   "ay-bitmedi": "Ay bitmedi; ay sonu sayımı ay bitince",
   "sube-sec": "Kaçak raporu şube şube; hangi şubenin raporu isteniyor, sorun",
-  magaza: "Mağazanın kaçağı mağazanın sayımlarından hesaplanır; rapor bu kanalda yok, panelde",
+  "stok-kapali": "Bu mağazada stok kapalı; sayım ve kaçak raporu yok",
 };
 
-/** Mağaza şubesinde kacak_kayip'in bilgisi (PN13): rapor ekranı mağazada, şubenin para biriminde açık */
+/** Mağazada (PN13) durumların metni: ay sonu sayımı ve AsilPOS tahmini yok, rapor ayın onaylı sayımlarından */
+const MAGAZA_DURUM: Partial<Record<KacakOku["durum"], string>> = {
+  ok: "Rapor var",
+  "sayim-yok": "Bu ay onaylanmış sayım yok",
+  "stok-kapali": KACAK_DURUM["stok-kapali"],
+};
+
+/** Mağaza şubesinde kacak_kayip'in bilgisi (PN13): kuralın kendisi src/lib/perakende/kacak.ts'te */
 const KACAK_MAGAZA_BILGISI =
-  "Mağazada kaçak, onaylanan sayımların kasanın beklenen stoğuyla farkıdır; miktarı ve değeri panelde Raporlar'da Kaçak raporu'nda, bu kanalda verilmez. Kasa farkı, ikram ve indirim Kayıp önleme'de.";
+  "Mağazada kaçak, onaylanan sayımların kasanın beklenen stoğuyla farkıdır (adet). Sayılmayıp Sıfırla ile onaylanan ürünün beklenen stoğu da kaçaktır (sifirlandi); Değiştirme seçildiyse yalnız sayısı yazılır. Tutar ürünün bugünkü alış maliyetiyle, şubenin para biriminde; alış maliyeti girilmemiş ürünün farkı tutara girmez. Kasa farkı, ikram ve indirim Kayıp önleme'de.";
 
 /**
  * Tutarsız okumada (yabancı para birimli şube, PN08) kalemlerin seçimi ve sırası miktara göre: kaçanlar eksi farkı en büyük
@@ -472,12 +517,13 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
     name: "kacak_kayip",
     title: "Ay sonu kaçak raporu",
     description:
-      "Ayın stok kaçağı: tahmini stokla ay sonu sayımının farkı TL olarak (kaçak, fazla, net), en çok kaçan ve en çok fazla çıkan hammaddeler, rapora girmeyen kalem ve gün sonu gelmeyen gün sayısı. Kişi bazında kayıp önleme bu kanalda yok. Örnek: 'Geçen ay kaçak ne kadar?', 'En çok hangi malzeme kaçtı?'" +
+      "Ayın stok kaçağı, şubenin para biriminde (kaçak, fazla, net). Kafede tahmini stokla ay sonu sayımının farkı: en çok kaçan ve en çok fazla çıkan hammaddeler, rapora girmeyen kalem ve gün sonu gelmeyen gün sayısı. Mağazada onaylanan sayımların kasanın beklenen stoğuyla farkı: en çok eksik ve fazla çıkan ürünler adetle; ay verilmezse onaylı sayımı olan son ay okunur (süren ay olabilir), cevaptaki ay söylenir. Kişi bazında kayıp önleme bu kanalda yok. Örnek: 'Geçen ay kaçak ne kadar?', 'En çok hangi malzeme kaçtı?', 'Mağazada en çok hangi ürün eksik çıktı?'" +
       KUYRUK,
     inputSchema: kacakKayipInput,
     run: async (raw, ctx) => {
       const args = raw as z.output<typeof kacakKayipInput>;
       const k = await d.kacak(args.ay, ctx.now);
+      if (k.magaza) return magazaKacakCiktisi(k);
       const kalem = (x: KacakKalemi, alan: "eksikMiktar" | "fazlaMiktar") => ({
         malzeme: ad(x.malzeme),
         [alan]: r2(Math.abs(x.fark) * 1000) / 1000,
@@ -501,14 +547,47 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
               gunSonuGelmeyenGun: k.rapor.eksikGun,
             }
           : {}),
-        bilgi: k.durum === "magaza"
-          ? KACAK_MAGAZA_BILGISI
-          : k.tutarsiz
+        bilgi: k.tutarsiz
           ? "Kaçağın tutarı bu şubede verilmez (hammadde fiyatları şubenin para biriminde değil); yalnız miktarlar, en büyük farktan. Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kaçak raporu ekranı bu şubede açık değil; kasa farkı, ikram ve indirim panelde Kayıp önleme'de."
           : "Gün sonu gelmeyen günlerin satışı düşülmediği için kaçak olduğundan büyük görünebilir. Kişi bazında kayıp önleme panelde Raporlar'da.",
-        panelAdresi: k.tutarsiz && k.durum !== "magaza" ? KAYIP_ONLEME_EKRANI : KACAK_EKRANI,
+        panelAdresi: k.tutarsiz ? KAYIP_ONLEME_EKRANI : KACAK_EKRANI,
       };
     },
+  };
+}
+
+/**
+ * kacak_kayip mağazada (PN13): ürünler adetle (en çok eksik 5, en çok fazla 3; miktara göre), tutarlar şubenin para
+ * biriminde ve yalnız okuyucu verdiyse (yönetici). Bağlantı mağazada açık Kaçak raporu ekranı
+ */
+function magazaKacakCiktisi(k: KacakOku) {
+  const r = k.magazaRaporu ?? null;
+  const tutarli = r !== null && r.kacakToplam !== null;
+  const kalem = (x: KacakKalemi, alan: "eksikMiktar" | "fazlaMiktar") => ({
+    urun: ad(x.malzeme),
+    [alan]: r2(Math.abs(x.fark) * 1000) / 1000,
+    birim: x.birim,
+    ...(tutarli ? { tutar: x.tutar === null ? null : r2(Math.abs(x.tutar)) } : {}),
+    ...(x.sifirlandi ? { sifirlandi: true } : {}),
+  });
+  return {
+    ay: k.ay,
+    ayAdi: monthLabel(k.ay),
+    sube: ad(k.sube),
+    durum: MAGAZA_DURUM[k.durum] ?? KACAK_DURUM[k.durum],
+    ...(r
+      ? {
+          ...(tutarli ? { kacakTutari: r2(Math.abs(r.kacakToplam ?? 0)), fazlaTutari: r2(r.fazlaToplam ?? 0), netTutar: r2(r.net ?? 0) } : {}),
+          sayimSayisi: r.sayimSayisi,
+          enCokKacan: r.kacanlar.slice(0, 5).map((x) => kalem(x, "eksikMiktar")),
+          enCokFazla: r.fazlalar.slice(0, 3).map((x) => kalem(x, "fazlaMiktar")),
+          sayilmayanKalem: r.sayilmayan,
+          rapordisiKalem: r.rapordisi,
+          maliyetsizKalem: r.maliyetsiz,
+        }
+      : {}),
+    bilgi: tutarli || !r ? KACAK_MAGAZA_BILGISI : `${KACAK_MAGAZA_BILGISI} Tutar yalnız yöneticiye verilir.`,
+    panelAdresi: KACAK_EKRANI,
   };
 }
 

@@ -12,6 +12,7 @@ import {
   docFileProblem,
   docInputProblem,
   docKindCountryProblem,
+  docAlertsWithout,
   freshDocAlerts,
   groupDocDigestBox,
   MAX_DOCS_PER_STAFF,
@@ -129,15 +130,19 @@ export async function loadDocAlerts(db: DB, today: string, scope: BranchScope = 
  * Sabah e-postasının kutusu (src/server/notify/digest-extras.ts): yalnız daha önce bildirilmemiş aşamalar (bitişe 30
  * gün kala bir kez, bitince bir kez; anahtar notification_log'da). Yeni haber yoksa null.
  */
-export async function loadDocDigest(db: DB, today: string, scope: BranchScope = ALL_BRANCHES): Promise<DigestExtraLoad | null> {
+export async function loadDocDigest(db: DB, today: string, scope: BranchScope = ALL_BRANCHES, logKey: (key: string) => string = (k) => k): Promise<DigestExtraLoad | null> {
   const alerts = await loadDocAlerts(db, today, scope);
   if (!alerts.length) return null;
-  const keys = alerts.map((a) => a.key);
+  // Günlük anahtarı bu e-postanın adıyla (yabancı para birimli şubenin özeti şube ekiyle; PN09-eksik). Türk lirası
+  // e-postalarında anahtarın kendisi
+  const named = alerts.map((a) => ({ ...a, key: logKey(a.key) }));
+  const keys = named.map((a) => a.key);
   const sent = new Set((await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key));
-  const fresh = freshDocAlerts(alerts, sent);
+  const fresh = freshDocAlerts(named, sent);
   const box = docDigestBox(fresh, today);
-  // Birden çok şubeli grupta kutu bütün şubelerin uyarılarından yeniden kurulur (sayılar toplamın)
-  return box ? { box, logKeys: fresh.map((a) => a.key), regroup: regroupable(fresh, (all) => groupDocDigestBox(all, today)) } : null;
+  // Birden çok şubeli grupta kutu bütün şubelerin uyarılarından yeniden kurulur (sayılar toplamın); yabancı kasaların kendi
+  // uyarıları çıkarılınca da (Türk lirası haberi var mı)
+  return box ? { box, logKeys: fresh.map((a) => a.key), regroup: regroupable(fresh, (all) => groupDocDigestBox(all, today), docAlertsWithout) } : null;
 }
 
 export interface DocFile {

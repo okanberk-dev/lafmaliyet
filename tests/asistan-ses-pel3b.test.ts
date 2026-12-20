@@ -238,8 +238,9 @@ test("okuma hattı: yeni yapay zekâ yolu yok; yükleme /api/foto (tür fis, oku
   assert.match(sekme, /const r = await foto\.upload\(file, \{ kind: "fis", day: businessDate\(\), read: true \}\);/, "panelin yükleme kancası (usePhotoUpload → /api/foto)");
   assert.match(sekme, /\{foto\.phase\.kind !== "idle" \? <PhotoStatus phase=\{foto\.phase\}/, "yüklemenin aşama ve hata metni aynen");
   assert.match(sekme, /const onizleme = r\.readError && !on\.veri\.onizleme\.okundu \? \{ \.\.\.on\.veri\.onizleme, hata: r\.readError \} : on\.veri\.onizleme;/, "okuma hatası (sınır, servis) aynen");
-  // /api/foto ve readPhotoFor değişmedi: tür ve boyut denetimi orada
-  assert.match(read("src/app/api/foto/route.ts"), /out = await readPhotoFor\(kind, \{ photoId: id, bytes, contentType: mime, day: day!, me \}\);/);
+  // /api/foto ve readPhotoFor aynı yol: tür ve boyut denetimi orada. Sesli sekme ekranın şubesini (`sube`) göndermez
+  // (yukarıdaki yükleme satırı): okuması bugünkü gibi; alanı yalnız Panel asistanının sohbeti gönderir
+  assert.match(read("src/app/api/foto/route.ts"), /out = await readPhotoFor\(kind, \{ photoId: id, bytes, contentType: mime, day: day!, me, \.\.\.\(typeof sube === "string" && sube \? \{ ekranSubesi: sube \} : \{\}\) \}\);/);
 });
 
 test("okuma hattı hataları: fiş eklenemiyorsa 409 ve metni aynen; okunamadıysa önizleme nedenle, tutar yazılınca kart; ağ ve 404 metni", async () => {

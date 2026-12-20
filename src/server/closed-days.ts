@@ -35,6 +35,7 @@ import { currentTillBranch } from "@/server/branch-scope";
 import { karaokeBranchId } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadSwitchDays, switchDayOf } from "@/server/pos/tills";
+import { silinenSubeIstekleriniDusur } from "@/server/staff-requests/branch";
 import { currentVia } from "@/server/activity-via";
 import { kurus } from "@/lib/money";
 import { kayitParasi } from "@/server/para";
@@ -663,7 +664,7 @@ export async function closedDayCards(): Promise<ClosedDayCard[]> {
 
 /**
  * Bekleyen kapalı gün bildirimleri (yöneticinin zili; tutar yok). `scope`: tek şube seçiliyken yalnız o şubenin
- * bildirimleri (şube kapsamı C P1-1; `closedRequestBranch`)
+ * bildirimleri (şube kapsamı C P1-1; `closedRequestBranch`). Silinenler'deki şubenin bildirimleri yok
  */
 export async function pendingClosedRows(scope: BranchScope = ALL_BRANCHES): Promise<{ id: number; day: string; requestedByName: string; bumpedAt: Date; createdAt: Date; branchId: string }[]> {
   const rows = await getDb()
@@ -679,9 +680,10 @@ export async function pendingClosedRows(scope: BranchScope = ALL_BRANCHES): Prom
     .from(s.staffRequests)
     .where(and(eq(s.staffRequests.kind, "kapali-gun"), eq(s.staffRequests.status, "pending"), isNotNull(s.staffRequests.day)))
     .orderBy(asc(s.staffRequests.createdAt));
-  return rows
-    .map(({ subject, payload, ...r }) => ({ ...r, day: r.day!, branchId: closedRequestBranch({ subject, payload }) }))
-    .filter((r) => requestInScope(r.branchId, scope));
+  return silinenSubeIstekleriniDusur(
+    getDb(),
+    rows.map(({ subject, payload, ...r }) => ({ ...r, day: r.day!, branchId: closedRequestBranch({ subject, payload }) })).filter((r) => requestInScope(r.branchId, scope)),
+  );
 }
 
 /** Kapalı işaretin kanıtla kalkması, kapalı aralığa gelen rapor ve açılış uyarısı (işlem geçmişinden; yöneticinin zili) */

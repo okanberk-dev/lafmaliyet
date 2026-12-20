@@ -397,6 +397,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // katalogdan; stok, beklenen ve kasa bakiyesi yok); tarayıcı denemesi kendi deneme ürünlerini yazar (npm test'te değil)
     "src/app/panel/magaza/_fis/liste.tsx",
     "src/app/panel/magaza/_fis/belge.tsx",
+    // Açma sayfası yalnız kasanın son bildirdiği stok seviyesini okur ("Numune" seviye 2'den, S-14); ürün ve katalog okumaz
+    "src/app/panel/magaza/_fis/yeni.tsx",
     "scripts/magaza-mal-kabul-e2e.ts",
     // Ürünler ve Ürün bul (KP-23): mağazanın ürün ekranları, eylemleri ve ürün bulmanın veri katmanı (yalnız tek perakende
     // şubesinde, stok açıkken; kafede ve "Tümü"de sayfa boş durum çizer, menüde yok). Alış maliyeti yalnız yöneticinin formunda ve yanıtında.
@@ -475,6 +477,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // raporun kafe yolu bugünkü gibi, katalog okunmaz: tests/kacak-magaza-db.test.ts)
     "src/server/perakende/kacak.ts",
     "src/app/panel/raporlar/kacak/magaza.tsx",
+    // Sesli asistanın kaçak okuması mağazada (20 Aralık 2026): aynı raporu (magazaKacakOku) yalnız tek perakende şube seçiliyken
+    // çağırır; araç yönetime açık, tutarlar yalnız yöneticiye okunur (müdüre miktar). Kafede, "Tümü"de ve online kanalda kafenin
+    // kaçak yolu bugünkü gibi, katalog okunmaz (tests/kacak-magaza-db.test.ts, tests/asistan-yabanci-para.test.ts)
+    "src/server/asistan-ses/ek-okuyucular.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

@@ -42,6 +42,7 @@ import { kuyrukEtiketle, kuyrukOku, reddedilenSatirlari, telefondakiKuyruklar, k
 import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { redMetni } from "../src/lib/perakende/sayim-metin";
 import { BELGE_SATIR_EN_COK, belgeAcmaSemasi, belgeNoAnahtari, CIKIS_NEDENLERI, KAYNAK_TURLERI } from "../src/lib/perakende/stok-belgesi";
+import { NUMUNE_KASA_ESKI } from "../src/lib/perakende/stok-kasa";
 import { ekranTipteAcik, OZELLIK_KATALOGU } from "../src/lib/sube-tipi";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -216,7 +217,9 @@ test("form: istemcinin denetimi şemanın kuralıyla aynı (sıra ve kod)", () =
   assert.equal(fisFormEksigi({ tur: "cikis", neden: null, not: "" }), "neden_sec");
   // Her kod iki dilde
   for (const dil of ["tr", "en"] as const)
-    for (const h of ["kaynak_sec", "neden_sec", "ithalat_no", "fatura_no", "tedarikci", "duzeltme_notu", "kayip_notu", "diger_notu", "sube_kapali", "yetki_yok", "genel"] as const) assert.ok(fisMetinleri(dil).formHatasi(h), `${dil} ${h}`);
+    for (const h of ["kaynak_sec", "neden_sec", "ithalat_no", "fatura_no", "tedarikci", "duzeltme_notu", "kayip_notu", "diger_notu", "numune_kasa", "sube_kapali", "yetki_yok", "genel"] as const) assert.ok(fisMetinleri(dil).formHatasi(h), `${dil} ${h}`);
+  // Sunucunun numune reddi (kasa seviye 2'den düşük) formda kendi cümlesine düşer
+  assert.equal(fisAcmaHatasi(NUMUNE_KASA_ESKI), "numune_kasa");
 });
 
 // ---------------------------------------------------------------- Metinler
@@ -240,9 +243,17 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
   for (const metin of duz(en)) assert.doesNotMatch(metin, /[çğışöüÇĞİŞÖÜ]/, metin);
   for (const k of KAYNAK_TURLERI) assert.ok(tr.kaynak[k] && en.kaynak[k] && tr.kaynakAciklama[k] && en.kaynakAciklama[k], k);
   for (const n of CIKIS_NEDENLERI) assert.ok(tr.neden[n] && en.neden[n] && tr.nedenAciklama[n] && en.nedenAciklama[n], n);
-  // Numune ayrı neden değil: mağaza kullanımıyla birlikte (göç yok; adı söyler)
-  assert.match(tr.neden.ic_kullanim, /numune/);
-  assert.match(en.neden.ic_kullanim, /sample/);
+  // Numune ayrı neden (S-14): mağaza kullanımının adı artık numuneyi söylemez
+  assert.equal(tr.neden.ic_kullanim, "Mağaza kullanımı");
+  assert.equal(en.neden.ic_kullanim, "Store use");
+  assert.equal(tr.neden.numune, "Numune");
+  assert.equal(en.neden.numune, "Sample");
+  for (const m of [tr, en]) assert.doesNotMatch(`${m.neden.ic_kullanim} ${m.nedenAciklama.ic_kullanim}`, /numune|sample/i);
+  assert.ok(tr.numuneKasaEski && en.numuneKasaEski);
+  // Açma formunun notu açılan çıkışı anlatmaz: "bu çıkış" yalnız tamamlanmış numune çıkışının uyarısında
+  assert.ok(tr.numuneFormNotu && en.numuneFormNotu);
+  assert.doesNotMatch(tr.numuneFormNotu, /bu çıkış/);
+  assert.doesNotMatch(en.numuneFormNotu, /this removal/);
   for (const m of [tr, en])
     for (const t of ["mal_kabul", "cikis"] as const) {
       const x = m.tur[t];

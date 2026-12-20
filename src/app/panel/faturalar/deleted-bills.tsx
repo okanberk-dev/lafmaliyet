@@ -48,7 +48,7 @@ export function DeletedBills({ bills }: { bills: IgnoredBill[] }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="silinen-parasut"
-        className="flex w-full cursor-pointer items-center gap-3 rounded-3xl px-5 py-4 text-left hover:bg-surface/40 pointer-coarse:min-h-12"
+        className="flex w-full cursor-pointer items-center gap-3 rounded-card px-5 py-4 text-left hover:bg-surface/40 pointer-coarse:min-h-12"
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">

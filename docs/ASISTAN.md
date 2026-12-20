@@ -328,8 +328,9 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
   ödendi, Marina"). Asistan bir **kasadan çıkan** (nakit, bugünün kasası) ya da **harcama** (kart, havale, eski fiş)
   kartı hazırlar; emin değilse tek soru sorar. Kartta fişin küçük resmi, okunan tarihi ve KDV'si; kartın tutarı
   okunandan farklıysa uyarı. **Kayıt yalnız Onayla'ya basınca yazılır**, fotoğraf o anda kayda bağlanır.
-- Fiş kaldırılana (çipin X'i), kartı yapılana ya da yeni sohbete kadar sohbette kalır. Kart yapılmazsa fotoğraf 2 günde
-  silinir. Ayrıntı ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) › 1.13 Fiş fotoğrafı.
+- Fiş kaldırılana (çipin X'i), kartı yapılana ya da yeni sohbete kadar sohbette kalır. Şube seçici başka para birimli
+  bir şubeye çevrilirse de çipten kalkar (tutar eski şubenin parasıyla kalmasın); o ekranda yeniden eklenir. Aynı para
+  birimli şubeler ve "Tümü" arasında geçişte kalır. Kart yapılmazsa fotoğraf 2 günde silinir. Ayrıntı ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) › 1.13 Fiş fotoğrafı.
 
 ## Derin analiz
 

@@ -22,6 +22,7 @@ import type { ParaBicimi } from "@/lib/format";
 import { subeParasi } from "@/lib/para";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentPhysicalBranch, currentTillBranch } from "@/server/branch-scope";
+import { ekranKapsami } from "@/server/ekran-kapsami";
 import { kayitParasi, seciliPara } from "@/server/para";
 import { cashOutCategories } from "@/server/data/cash-outs";
 import { previousOkc } from "@/server/data/cash-reports";
@@ -38,6 +39,12 @@ export interface ReadOutcome {
   readCode: AiErrorCode | null;
   /** "Yeniden dene" anlamlı mı */
   canRetry: boolean;
+  /**
+   * Fişin okunduğu para birimi (`fotografParasi`; yalnız okunan fişte): Panel asistanının fiş çipi tutarı bununla yazar
+   * (src/components/panel/assistant/panel-assistant.tsx). Tanınmayan para biriminde kod olduğu gibi, okunamayan kütükte
+   * boş metin: çip ikisinde de tutarın yerine "—" yazar (Türk lirası varsayılmaz). Kasa fotoğrafında yok
+   */
+  paraBirimi?: string;
 }
 
 /**
@@ -138,15 +145,20 @@ export async function recentReceipts(day: string, staff: boolean, scope: Receipt
  * - kasa fotoğrafı: kasanın şubesi (`currentPhysicalBranch`; önceki Z ve yazarkasanın şubesi de bu satırdan);
  * - fiş, şubesiz ve işletme genelini görmeyen yönetici düzeyi (muhasebe): tekrar denetiminin kasası, aynı satır;
  * - fiş, öbür kişiler: personelin ve müdürün şubesi (`kayitParasi`), yöneticide seçili şube (`seciliPara`; "Tümü"de ana
- *   para birimi). Kütük isteğin belleğinden (`currentBranches`): istekte okunduysa yeniden okunmaz
+ *   para birimi). Kütük isteğin belleğinden (`currentBranches`): istekte okunduysa yeniden okunmaz;
+ * - fiş, yöneticide ve yükleme açık ekranın şubesini gönderdiyse (`ekranSubesi`; Panel asistanının fiş yüklemesi): o
+ *   şube, sohbetin veri bloğuyla aynı kural (`ekranKapsami`). Çerez sekmeler arasında ortaktır: başka sekmede seçici
+ *   değişse de fiş, eklendiği ekranın şubesinin parasıyla okunur (çip, veri bloğu ve kart ayrışmaz)
  */
-async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", me: CurrentUser): Promise<{ para: ParaBicimi; kasa: BranchRow | null }> {
+async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", me: CurrentUser, ekranSubesi?: string): Promise<{ para: ParaBicimi; kasa: BranchRow | null }> {
   const tekrarKasasi = opsLevel(me.role) === "admin" && !can(me.role, "sube.tumu") && !me.branchId;
   if (kind !== "fis" || tekrarKasasi) {
     const kasa = await currentPhysicalBranch();
     return { para: subeParasi(kasa), kasa };
   }
-  return { para: me.branchId ? await kayitParasi(me.branchId) : await seciliPara(), kasa: null };
+  if (me.branchId) return { para: await kayitParasi(me.branchId), kasa: null };
+  // Ekranın kapsamı seçimin yerine geçer; biçim yine `seciliPara`'dan ("Tümü"de ana para birimi, kütükte olmayan şubede "—")
+  return { para: ekranSubesi ? await seciliPara((await ekranKapsami(ekranSubesi)).scope) : await seciliPara(), kasa: null };
 }
 
 /**
@@ -163,12 +175,12 @@ async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", 
  * ai_calls'a `kasa-okc` yazılır, yanıt eski biçimde (okcToLegacyPos).
  *
  * İstemin para işareti ve okumanın denetim metinleri şubenin para biriminde (systemFor, subeParasi; docs/PARA-BICIMI.md):
- * kasa fotoğrafında kasanın şubesi, fişte seçili fiziksel şube ("Tümü"de varsayılan kasa). Türkiye şubesinde bugünkü istem
- * ve Türk lirası biçimi (aynı nesneler)
+ * kasa fotoğrafında kasanın şubesi, fişte seçili şube ya da yüklemenin gönderdiği ekranın şubesi (`ekranSubesi`; "Tümü"de
+ * ana para birimi). Türkiye şubesinde bugünkü istem ve Türk lirası biçimi (aynı nesneler)
  */
 export async function readPhotoFor(
   kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis",
-  input: { photoId: number; bytes: Uint8Array; contentType: AiImageType; day: string; me: CurrentUser },
+  input: { photoId: number; bytes: Uint8Array; contentType: AiImageType; day: string; me: CurrentUser; ekranSubesi?: string },
 ): Promise<ReadOutcome> {
   const feature = kind === "kasa-pos" ? "kasa-okc" : kind;
   const base = { feature, userId: input.me.id, photoId: input.photoId, image: { bytes: input.bytes, mediaType: input.contentType } } as const;
@@ -176,7 +188,7 @@ export async function readPhotoFor(
   // Önce ucuz model, okunuş eksik ya da tutarsızsa bir kez güçlü model (src/lib/photo-read/cheap-first.ts; sahibin isteği,
   // 25 Kasım 2026). Modeller Ayarlar'dan (ai.settings › photoModels). Okunan şubenin parası ayarlarla birlikte okunur
   // (istem ondan kurulur; okuma beklemez): fotoğrafParasi
-  const [ayarlar, okunan] = await Promise.all([loadAiSettings(), fotografParasi(kind, input.me)]);
+  const [ayarlar, okunan] = await Promise.all([loadAiSettings(), fotografParasi(kind, input.me, input.ekranSubesi)]);
   const { cheap, strong } = ayarlar.photoModels;
   const { para } = okunan;
   const twoStep = async <T,>(o: { system: string; task: string; schema: z.ZodType<T>; problems: (d: T) => string[]; cheapEffort?: AiEffort; maxTokens?: number; stored?: (d: T) => T }) => {
@@ -251,6 +263,6 @@ export async function readPhotoFor(
   const res = run.result;
   logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
   if (!res.ok) return failed(res.code, res.message);
-  return { reading: { kind: "fis", ...normalizeReceipt(res.data, { day: input.day, categories, recent, staff }, para) }, readError: null, readCode: null, canRetry: false };
+  return { reading: { kind: "fis", ...normalizeReceipt(res.data, { day: input.day, categories, recent, staff }, para) }, readError: null, readCode: null, canRetry: false, paraBirimi: para.birim };
 }
 

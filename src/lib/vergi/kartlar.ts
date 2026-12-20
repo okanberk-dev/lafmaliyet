@@ -49,7 +49,7 @@ export interface VergiGirdisi {
   maas: { gv: number; dv: number; sgk: number; kisi: number; stopaj: number } | null;
   /** Bordro kurallarının notu (yılın bordro değerleri girilmediyse) */
   maasNotlari?: readonly string[];
-  hatirlaticilar: readonly Pick<ReminderRow, "kind" | "title" | "dueDate" | "repeat" | "active">[];
+  hatirlaticilar: readonly Pick<ReminderRow, "kind" | "title" | "muhtasarRolu" | "dueDate" | "repeat" | "active">[];
 }
 
 export interface KartSatiri {

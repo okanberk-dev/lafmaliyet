@@ -113,7 +113,7 @@ const line = (key: string, kind: PlanLine["kind"], amount: number, direction: Pl
   ({ key, kind, amount, direction, title: key, date: "2026-12-01", estimated: false }) as unknown as PlanLine;
 
 test("nakit planı şube kipi: İşletme geneli satırı şubesiz hatırlatıcı, işletme geneli fatura ve cariden; vergi ve SGK yok, şubenin kalemi değil", () => {
-  const rem = (id: number, branchId: string | null, title: string, kind: import("../src/lib/reminders").ReminderKind = "odeme") => ({ id, branchId, title, kind });
+  const rem = (id: number, branchId: string | null, title: string, kind: import("../src/lib/reminders").ReminderKind = "odeme") => ({ id, branchId, title, kind, muhtasarRolu: null });
   const ids = sharedPlanIdsOf({
     reminders: [
       rem(10, null, "Muhasebe ücreti"),
@@ -169,7 +169,7 @@ test("nakit planı şube kipi: İşletme geneli satırı şubesiz hatırlatıcı
 });
 
 test("nakit planı şube kipi: vergi ve SGK hatırlatıcısı tanınır; şubenin planında SGK tahmini yok (vergi tahmini hiç yok), tek not", () => {
-  const tax = (title: string, kind: import("../src/lib/reminders").ReminderKind = "odeme") => isTaxPlanReminder({ title, kind });
+  const tax = (title: string, kind: import("../src/lib/reminders").ReminderKind = "odeme") => isTaxPlanReminder({ title, kind, muhtasarRolu: null });
   for (const [title, kind] of [
     ["KDV beyannamesi ve ödemesi", "vergi"],
     ["SGK prim ödemesi", "vergi"],

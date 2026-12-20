@@ -61,6 +61,12 @@ export interface SalesLineCalc {
    * eşleşmeyen satır gibi net ciro × ortalama maliyet oranıyla tahmini kalır
    */
   legacy: boolean;
+  /**
+   * Mağaza ürünü (PN07): satırın bütün günleri perakende kimlikli (SalesLine.perakendeKimlikli, karışık değil); ürünü yok,
+   * HİZMET ve eski ürün değil. Panelin ürününe bağlanamaz, eşleşmeyen sayısına girmez; maliyeti eşleşmeyen satır gibi net
+   * ciro × ortalama maliyet oranıyla tahmini kalır (sınıflandırma; ay toplamı ve kâr aynı). Yalnız doğruyken yazılır
+   */
+  perakende?: true;
   /** Reçeteye göre birim maliyet; eşleşmeyen, HİZMET ve reçetesi boş satırda null (maliyet tahmini ya da yok) */
   unitCost: number | null;
   net: number;
@@ -92,8 +98,13 @@ export interface MonthSales {
    * değişmez (başka aydan oran tahmini yapılmaz); Satışlar, Genel bakış uyarısı ve dışa aktarım bunu söyler
    */
   costIncomplete: boolean;
-  /** Ürüne ve HİZMET'e bağlı olmayan satırlar; "eski ürün" bırakılanlar (legacy) burada yok */
+  /** Ürüne ve HİZMET'e bağlı olmayan satırlar; "eski ürün" bırakılanlar (legacy) ve mağaza ürünleri (perakende) burada yok */
   unmatched: SalesLineCalc[];
+  /**
+   * Mağaza ürünleri (SalesLineCalc.perakende; PN07): bütün günleri perakende kimlikli satırlar. Eşleşmeyen sayısına girmez,
+   * maliyetleri ortalama oranla tahmini. Kafede hep boş
+   */
+  perakende: SalesLineCalc[];
   /** "Eski ürün" bırakılan satırlar (SalesLineCalc.legacy); eşleşmeyen sayısına girmez, maliyetleri ortalama oranla tahmini */
   legacy: SalesLineCalc[];
   /** Ürüne bağlı ama ürünün reçetesi boş satırlar (SalesLineCalc.noRecipe); maliyetleri ortalama oranla tahmini */

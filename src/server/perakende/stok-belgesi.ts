@@ -67,7 +67,7 @@ import {
 } from "@/lib/perakende/sayim-onay";
 import type { SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_DURUMLARI, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
-import { gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
+import { gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, NUMUNE_KASA_ESKI, numuneSeviyede, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import { todayTR } from "@/lib/reminders";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
@@ -364,12 +364,14 @@ export interface AcilanBelge {
 
 /**
  * Yeni belge: sayım (tam ya da bölüm; şubede aynı anda tek açık sayım), mal kabul (kaynağıyla) ya da stok çıkışı (nedeniyle).
- * Şube istemciden gelir ama kişinin şubesiyle denetlenir; "Tümü", kafe şubesi, stok kapalı ve kapalı şube reddedilir
+ * Şube istemciden gelir ama kişinin şubesiyle denetlenir; "Tümü", kafe şubesi, stok kapalı ve kapalı şube reddedilir. `numune`
+ * nedenli çıkış yalnız kasanın son bildirdiği seviye 2 ve üstüyken açılır (`NUMUNE_KASA_ESKI`)
  */
 export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcmaGirdisi, db: DB = getDb()): Promise<AcilanBelge> {
   kisiKapisi(kisi, "stok.say");
   const sube = await subeKapisi(db, kisi, subeId, true);
   const d = girdiOku(belgeAcmaSemasi.safeParse(girdi));
+  if (d.tur === "cikis" && d.neden === "numune" && !numuneSeviyede((await kasaStokDestegi(sube.id, db)).seviye)) throw new UserError(NUMUNE_KASA_ESKI);
   // Açılış sayımı (KP-48a): kasanın stoğunu sıfırdan kurar; yalnız yetkili açar ve yalnız mağazada uygulanmış sayım yokken
   if (d.tur === "sayim" && d.acilis && !beklenenGorur(kisi.role)) throw new UserError(ACILIS_YETKI_YOK);
   try {
@@ -2291,18 +2293,21 @@ export async function kasaSahipliginiBirak(tx: Tx, subeId: string): Promise<numb
 /**
  * Perakende şubenin kasasının stok belgesi desteği: son bağlantı sorusundaki `stok` (integration_state ›
  * `pos_kasa_stok:<şube>` = `{ seviye, at }`; bağlantı ucu yalnız perakende ve stoğu açık şubede yazar). Belge yine açılır,
- * biter ve onaylanır; uyarı ekrana gider (KP-48b). Okunamazsa "bilinmiyor"
+ * biter ve onaylanır; uyarı ekrana gider (KP-48b). `seviye` kasanın son bildirdiği sözleşme seviyesi (yoksa ya da okunamazsa
+ * null; `numune` nedeni buna bakar). Okunamazsa "bilinmiyor"
  */
-export async function kasaStokDestegi(subeId: string, db: Pick<DB, "execute"> = getDb()): Promise<{ durum: KasaStokDurumu; uyari: string | null }> {
+export async function kasaStokDestegi(subeId: string, db: Pick<DB, "execute"> = getDb()): Promise<{ durum: KasaStokDurumu; uyari: string | null; seviye: number | null }> {
   let durum: KasaStokDurumu = "bilinmiyor";
+  let seviye: number | null = null;
   try {
     const rows = (await db.execute(sql`select value from integration_state where key = ${kasaStokKey(subeId)}`)) as unknown as { value: unknown }[];
     const v = rows[0]?.value as { seviye?: unknown } | null | undefined;
-    durum = kasaStokDurumu(v ? { seviye: typeof v.seviye === "number" ? v.seviye : null } : null);
+    seviye = v && typeof v.seviye === "number" ? v.seviye : null;
+    durum = kasaStokDurumu(v ? { seviye } : null);
   } catch (e) {
     console.error("[stok belgesi] kasanın stok desteği okunamadı:", gunlukHatasi(e));
   }
-  return { durum, uyari: kasaStokUyarisi(durum) };
+  return { durum, uyari: kasaStokUyarisi(durum), seviye };
 }
 
 // ---------------------------------------------------------------- Şube kilidi

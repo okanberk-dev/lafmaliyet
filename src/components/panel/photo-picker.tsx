@@ -94,7 +94,7 @@ export function usePhotoUpload() {
 
   async function upload(
     file: File,
-    o: { kind: PhotoKind; day: string; read: boolean; room?: number; onMore?: (res: PhotoUploadResponse) => void },
+    o: { kind: PhotoKind; day: string; read: boolean; room?: number; onMore?: (res: PhotoUploadResponse) => void; branch?: string },
   ): Promise<PhotoUploadResponse | null> {
     let source: Blob = file;
     let scan: ScannedPart | null = null;
@@ -126,7 +126,7 @@ export function usePhotoUpload() {
   }
 
   /** Bir fotoğrafı (taranmışsa asıl hâli ve tarama bilgisiyle) küçültüp yükler */
-  async function send(o: { kind: PhotoKind; day: string; read: boolean }, scan: { scanned: Blob; info: ScanInfo; original: Blob } | null, source: Blob): Promise<PhotoUploadResponse | null> {
+  async function send(o: { kind: PhotoKind; day: string; read: boolean; branch?: string }, scan: { scanned: Blob; info: ScanInfo; original: Blob } | null, source: Blob): Promise<PhotoUploadResponse | null> {
     setPhase({ kind: "compressing" });
     let blob: Blob;
     let original: Blob | null = null;
@@ -148,6 +148,8 @@ export function usePhotoUpload() {
     form.append("tur", o.kind);
     form.append("gun", o.day);
     if (o.read) form.append("oku", "1");
+    // Yüklemenin yapıldığı ekranın şubesi (Panel asistanı): fiş o şubenin parasıyla okunur (POST /api/foto › sube)
+    if (o.branch) form.append("sube", o.branch);
     setPhase({ kind: "uploading", size: blob.size + (original?.size ?? 0) });
     return finish(await post("/api/foto", form, o.read ? () => setPhase({ kind: "reading" }) : undefined));
   }

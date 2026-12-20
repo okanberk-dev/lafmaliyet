@@ -35,8 +35,8 @@ export default function UsersPage() {
       <Suspense
         fallback={
           <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4 lg:space-y-6">
-            <Skeleton className="h-[360px] rounded-3xl" />
-            <Skeleton className="h-[420px] rounded-3xl" />
+            <Skeleton className="h-[360px] rounded-card" />
+            <Skeleton className="h-[420px] rounded-card" />
           </div>
         }
       >

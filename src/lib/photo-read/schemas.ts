@@ -106,7 +106,7 @@ export const KasaOkcRaw = z.object({
       }),
     )
     .describe("VERGİ DÖKÜMÜ, one entry per rate whose total is not 0,00, in printed order"),
-  totalVat: Amount.describe("Daily TOPKDV / MALİ VERİ TOPKDV; not cumulative"),
+  totalVat: Amount.describe("Daily TOPKDV / MALİ VERİ TOPKDV / TOPLAM KDV (ÖZET); not cumulative"),
   payments: z
     .array(
       z.object({
@@ -121,7 +121,7 @@ export const KasaOkcRaw = z.object({
   voids: Amount.describe("FİŞ İPTAL amount; text null if not printed"),
   discounts: Amount.describe("İNDİRİM total; text null if not printed"),
   cumulativeTotal: Amount.describe("KÜM. TOPLAM / KÜMSAT (since the device started)"),
-  cumulativeVat: Amount.describe("KÜM. TOPKDV / KÜMKDV"),
+  cumulativeVat: Amount.describe("KÜM. TOPKDV / KÜMKDV / KÜM. TOPLAM KDV"),
   batches: z.array(BatchSlip).describe("Bank end-of-day slips in the photo (alone, printed after the Z, or the bank section of the Pavo's detailed end-of-day Z); empty if none"),
   issues: z.array(Issue),
 });

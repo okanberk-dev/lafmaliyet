@@ -20,4 +20,6 @@ export interface PhotoUploadResponse {
   readCode: string | null;
   /** "Yeniden dene" anlamlı mı */
   canRetry: boolean;
+  /** Fişin okunduğu para birimi (yalnız okunan fişte; src/server/photo-read/read.ts ReadOutcome) */
+  paraBirimi?: string;
 }

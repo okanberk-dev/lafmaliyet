@@ -248,7 +248,7 @@ describe("takvim (VUK 18)", () => {
     assert.deepEqual(sonBitenCeyrek("2026-04-01"), { yil: 2026, ceyrek: 1 });
   });
 
-  const hat = (title: string, dueDate: string, repeat: "none" | "monthly" | "quarterly" | "yearly", active = true) => ({ kind: "vergi" as const, title, dueDate, repeat, active });
+  const hat = (title: string, dueDate: string, repeat: "none" | "monthly" | "quarterly" | "yearly", active = true) => ({ kind: "vergi" as const, title, dueDate, repeat, active, muhtasarRolu: null });
 
   test("60 günün satırları: aylık beyannameler; şirket tipiyle geçici vergi; Ödemeler'de var ya da şablonla ekle", () => {
     const satirlar = vergiTakvimi({
@@ -313,7 +313,7 @@ describe("takvim (VUK 18)", () => {
       const p = presetByKey(SABLON[tur]);
       assert.ok(p, `${tur}: şablon yok, ekleme formu açılmaz`);
       assert.equal(odemelereEkleHref(tur), `/panel/hatirlaticilar?yeni=${SABLON[tur]}`, tur);
-      assert.ok(hatirlaticiTuru(p, tur), `${tur}: şablonun başlığı (${p.title}) türünü tutmuyor`);
+      assert.ok(hatirlaticiTuru({ ...p, muhtasarRolu: null }, tur), `${tur}: şablonun başlığı (${p.title}) türünü tutmuyor`);
     }
     // Bağlantı şablonları kartlı şablonlara karışmaz (gelir vergisi kartı şirket tipine göre çıkar, presetCardKeys);
     // anahtarlar çakışmaz
@@ -363,7 +363,7 @@ describe("takvim (VUK 18)", () => {
   test("şablondan eklenen hatırlatıcı satırı 'Ödemeler'de var' yapar; başka türün şablonu karşılamaz", () => {
     const hatirlatici = (key: string, today: string) => {
       const d = presetDraft(presetByKey(key)!, today);
-      return { kind: d.kind, title: d.title, dueDate: d.dueDate, repeat: d.repeat, active: true };
+      return { kind: d.kind, title: d.title, dueDate: d.dueDate, repeat: d.repeat, active: true, muhtasarRolu: null };
     };
     const satirlar = (today: string, keys: string[]) =>
       Object.fromEntries(
@@ -593,8 +593,8 @@ describe("kartlar", () => {
 
   test("takvimde KDV-2 yalnız ilgili ayda; öbür satırlar her ayda KDV-2'li takvimle bayt bayt aynı", () => {
     const hatirlaticilar = [
-      { kind: "vergi" as const, title: "KDV beyannamesi ve ödemesi", dueDate: "2027-01-28", repeat: "monthly" as const, active: true },
-      { kind: "vergi" as const, title: "2 No.lu KDV (tevkifat)", dueDate: "2027-01-25", repeat: "monthly" as const, active: true },
+      { kind: "vergi" as const, title: "KDV beyannamesi ve ödemesi", dueDate: "2027-01-28", repeat: "monthly" as const, active: true, muhtasarRolu: null },
+      { kind: "vergi" as const, title: "2 No.lu KDV (tevkifat)", dueDate: "2027-01-25", repeat: "monthly" as const, active: true, muhtasarRolu: null },
     ];
     for (const today of ["2026-12-13", "2026-12-31", "2027-01-10", "2027-02-26"]) {
       const takvim = (kdv2Aylari: string[]) => vergiTakvimi({ today, gun: 60, sirketTipi: "limited", kdv2Aylari, kurallar: K, hatirlaticilar, tutarlar: { "kdv1:2026-12": 40_000 } });

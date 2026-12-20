@@ -120,6 +120,14 @@ function historyReaches(sha: string): boolean {
   return git(["cat-file", "-e", `${sha}^{commit}`]) !== null;
 }
 
+/**
+ * Sığ klon mu? Başlıktaki kayıt klonda olsa da (derinlik ona yetmiş) daha eski dalgalar sınırın ötesinde kalabilir:
+ * `git log` sınırda durur ve "git geçmişinde yok: Dalga 10b" diye yanlış düşer. Geçmişin tamamını isteyen test atlanır.
+ */
+function isShallow(): boolean {
+  return git(["rev-parse", "--is-shallow-repository"])?.trim() === "true";
+}
+
 /** "| B01 | … | E-01, E-02 | …" satırlarından parti → maddeler. */
 function batchItems(text: string): Map<string, string[]> {
   const map = new Map<string, string[]>();
@@ -185,6 +193,7 @@ test("KALAN-ISLER: andığı plan dosyaları ve yollar var", () => {
 
 test("KALAN-ISLER: git geçmişindeki her birleşmiş dalga anılıyor (10b, 13 PR-b, 14, 15 dahil)", (t) => {
   if (!historyReaches(headerSha())) return t.skip("git geçmişi başlıktaki kayda uzanmıyor (sığ klon)");
+  if (isShallow()) return t.skip("sığ klon: geçmiş sınırda kesik, eski dalgalar görünmez");
   const subjects = (git(["log", "--format=%s", "HEAD"]) ?? "").split("\n");
   const waves = mergedWaves(subjects);
   const seen = new Set(waves.map((w) => `${w.waves.join("–")}${w.letter} ${w.part}`.trim()));
