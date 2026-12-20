@@ -925,6 +925,124 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     assert.deepEqual(loglar.map((l) => l.action).sort(), ["Perakende fiyatı değişti", "Perakende içe aktarma geri alındı"], "KRA alanı için güncelleme satırı yok");
   });
 
+  // ---------------------------------------------------------------- 20–21: tedarikçi dökümü (KP-21b; §10.14)
+
+  /** Sentetik Madame Coco dökümü (uydurma adlar, barkodlar ve fiyatlar): SKU ve KASA formül, barkod sayı, fatura tarihi tarih */
+  const DOKUM_BASLIKLARI = ["Fatura\nTarihi", "E-Fatura\nSeri\nNumarası", "Müşteri\nFirma\nAdı", "Madde\nKodu", "Madde\nAçıklaması", "Renk\nKodu", "Renk\nAçıklaması", "Beden", "SKU", "BARKOD", "ETİKET", "KASA"];
+  async function dokum(satirlar: [Date, string, string, string, string, string, string, number, number][]): Promise<Uint8Array> {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Sayfa1");
+    ws.addRow(DOKUM_BASLIKLARI);
+    satirlar.forEach(([tarih, madde, ad, renkKodu, renk, beden, barkod, etiket, kasa], i) => {
+      const n = i + 2;
+      const r = ws.addRow([tarih, "FAT-0001", "Deneme Musteri", madde, ad, renkKodu, renk, beden, null, Number(barkod), etiket, null]);
+      r.getCell(9).value = { formula: `CONCATENATE(D${n},F${n},H${n})`, result: `${madde}${renkKodu}${beden}` };
+      r.getCell(12).value = { formula: `K${n}*0.5`, result: kasa };
+    });
+    return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+  }
+  const dBarkod = (i: number) => ean(`616900${alti(i)}`);
+  const g1 = new Date(Date.UTC(2026, 2, 11));
+  const g2 = new Date(Date.UTC(2026, 3, 14));
+  const g3 = new Date(Date.UTC(2026, 8, 23));
+
+  test("20. Madame Coco dökümü olduğu gibi: önizleme notları, birleşen satır, en yeni fatura; uygulama; aynı dosya 0 işlem; elle kategori korunur; hata dosyası ve geri alma", async () => {
+    await db.insert(s.branches).values({ id: "kisumu", name: "Kisumu", sortOrder: 10, ...MAGAZA });
+    // Kisumu'da (boş mağaza) önceden elle açılmış ürün: döküm onun kategorisine dokunmaz
+    const [var_] = await db
+      .insert(U)
+      .values({ branchId: "kisumu", ad: "Deneme Havlu", sku: "1KHVLU0001015.", barkod: dBarkod(1), grupKodu: "1KHVLU0001", kategoriYolu: "Elle > Secildi", fiyat: 250_00, olusturanId: kisi.ana.id })
+      .returning({ id: U.id, rev: U.rev });
+    const satirlar: [Date, string, string, string, string, string, string, number, number][] = [
+      [g1, "1KHVLU0001", "Deneme Havlu", "015", "Krem", ".", dBarkod(1), 600, 300],
+      [g1, "1KTABA0001", "Deneme Tabak", "106", "Mavi", ".", dBarkod(2), 1000, 500],
+      [g2, "1KTABA0001", "Deneme Tabak", "106", "Mavi", ".", dBarkod(2), 1000, 500],
+      [g3, "1KTABA0001", "Deneme Tabak", "106", "Mavi", ".", dBarkod(2), 1000, 500],
+      [g1, "1KTERL0001", "Deneme Terlik", "001", "Standart", "38", dBarkod(3), 900, 450],
+      [g1, "1KSAAT0001", "Deneme Saat", "200", "Siyah", ".", dBarkod(4), 3000, 1500],
+      [g3, "1KSAAT0001", "Deneme Saat", "200", "Siyah", ".", dBarkod(4), 3200, 1600],
+      [g1, "1KRYLS9001", "Deneme Royal", "015", "Krem", ".", dBarkod(5), 600, 300],
+      [g1, "1KBARD0001", "Deneme Bardak", "001", "Seffaf", ".", dBarkod(6), 300, 400],
+    ];
+    const bayt = await dokum(satirlar);
+    const on = await onizle(kisi.ana, "kisumu", bayt, "madame_coco.xlsx");
+    assert.deepEqual(
+      [on.sayilar.satir, on.sayilar.yeni, on.sayilar.guncel, on.sayilar.hatali, on.sayilar.uyarili],
+      [6, 4, 1, 1, 1],
+      "9 satır → 6 (2 birebir aynı + 1 eski fatura); 4 yeni, havlu güncel, bardak hatalı, saat uyarılı",
+    );
+    assert.deepEqual(
+      on.dosyaNotlari.map((n) => n.kod),
+      ["formul_sonucu", "dokum_tanindi", "dokum_yinelenen", "dokum_kategori", "sayi_hucresi_kod"],
+    );
+    assert.deepEqual(on.dosyaNotlari.find((n) => n.kod === "dokum_yinelenen")?.param, { sayi: 2 });
+    assert.deepEqual(
+      on.uyarilar.map((u) => [u.satir, u.kod]),
+      [[8, "dokum_eski_fatura"]],
+    );
+    assert.deepEqual(
+      on.hatalar.map((h) => [h.satir, h.kod]),
+      [[10, "kural"]],
+    );
+    const u = await uygula(kisi.ana, "kisumu", on);
+    assert.deepEqual([u.sayilar.yeni, u.sayilar.guncel], [4, 1]);
+    const havlu = await urun(var_.id);
+    assert.deepEqual([havlu.fiyat, havlu.listeFiyati, havlu.kategoriYolu], [300_00, 600_00, "Elle > Secildi"], "var olan ürünün kategorisi değişmez");
+    const tabak = await skuIle("kisumu", "1KTABA0001106.");
+    assert.deepEqual([tabak.ad, tabak.grupKodu, tabak.fiyat, tabak.listeFiyati, tabak.kategoriYolu], ["Deneme Tabak", "1KTABA0001", 500_00, 1000_00, "Tableware > Plates"]);
+    assert.deepEqual(tabak.nitelikler, [{ name: "Colour", value: "Mavi" }]);
+    const terlik = await skuIle("kisumu", "1KTERL000100138");
+    assert.ok(terlik, "beden SKU'nun sonunda");
+    assert.deepEqual(terlik.nitelikler, [{ name: "Size", value: "38" }], '"Standart" renk yazılmaz');
+    assert.equal((await skuIle("kisumu", "1KSAAT0001200.")).fiyat, 1600_00, "en yeni faturanın fiyatı");
+    assert.equal((await skuIle("kisumu", "1KRYLS9001015.")).kategoriYolu, null, "tabloda olmayan önek kategorisiz");
+    // Kasaya giden liste: mağaza kalemleri dökümün ürünleriyle
+    const m = await menu.loadPosMenuContent(db, "kisumu", new Date());
+    assert.equal(m.items.length, 5);
+    // Elle kategori değiştirilen yeni ürün: aynı dosya yeniden yüklenince 0 işlem, kategori yerinde
+    await db.update(U).set({ kategoriYolu: "Elle > Tabak", rev: sql`${U.rev} + 1` }).where(eq(U.id, tabak.id));
+    const revOnce = await revler("kisumu");
+    const ikinci = await onizle(kisi.ana, "kisumu", bayt, "madame_coco.xlsx");
+    assert.deepEqual([ikinci.sayilar.yeni, ikinci.sayilar.guncel, ikinci.sayilar.degismeyen, ikinci.sayilar.hatali], [0, 0, 5, 1], "aynı dosya: 0 işlem");
+    assert.ok(ikinci.oncekiUygulama, "aynı dosya daha önce uygulandı");
+    await red(uygula(kisi.ana, "kisumu", ikinci), ice.ICE_UYGULANACAK_YOK);
+    assert.deepEqual(await revler("kisumu"), revOnce);
+    assert.equal((await urun(tabak.id)).kategoriYolu, "Elle > Tabak");
+    // Hatalı satır dosyası dökümün özgün başlıklarıyla; düzeltilip yüklenince yine döküm, yalnız o satır
+    const h = await ice.iceAktarmaDosyasi(kisi.ana, "kisumu", "hatalar", ikinci.aktarmaId, db);
+    const hw = new ExcelJS.Workbook();
+    await hw.xlsx.load(Buffer.from(h.bayt) as unknown as ArrayBuffer);
+    const ws = hw.getWorksheet("Products")!;
+    assert.deepEqual((ws.getRow(1).values as unknown[]).slice(1), ["Error", "Row", "BARKOD", "SKU", "Madde\nKodu", "Madde\nAçıklaması", "Renk\nAçıklaması", "Beden", "KASA", "ETİKET"]);
+    ws.getCell("I2").value = "150";
+    const duz = await onizle(kisi.ana, "kisumu", new Uint8Array((await hw.xlsx.writeBuffer()) as ArrayBuffer), "hatalar.xlsx");
+    assert.deepEqual([duz.sayilar.satir, duz.sayilar.yeni, duz.sayilar.hatali], [1, 1, 0]);
+    assert.ok(duz.dosyaNotlari.some((n) => n.kod === "dokum_tanindi"), "yine döküm");
+    // Tam rapor iner
+    const r = await ice.iceAktarmaDosyasi(kisi.ana, "kisumu", "rapor", u.aktarmaId, db);
+    const rw = new ExcelJS.Workbook();
+    await rw.xlsx.load(Buffer.from(r.bayt) as unknown as ArrayBuffer);
+    assert.ok(rw.getWorksheet("Warnings")!.getCell("D2").value, "uyarı raporda");
+    // Geri alma: havlu eski fiyatına, eklenenler arşive; sonradan elle değiştirilen tabak olduğu gibi kalır
+    const { sonuc } = await geriAl(kisi.ana, "kisumu", u.aktarmaId);
+    assert.deepEqual([sonuc.geriDonen, sonuc.arsivlenen, sonuc.atlanan], [1, 3, 1]);
+    assert.deepEqual([(await urun(var_.id)).fiyat, (await urun(var_.id)).kategoriYolu], [250_00, "Elle > Secildi"]);
+    assert.equal((await urun(tabak.id)).arsivlendiAt, null, "elle değişen tabak arşivlenmez");
+  });
+
+  test("21. Türkiye mağazası (Türkçe): döküm nitelikleri Renk ve Beden, kategori Türkçe, tutar TRY (dönüşüm yok)", async () => {
+    await db.insert(s.branches).values({ id: "kadikoy", name: "Kadıköy", sortOrder: 11, ...MAGAZA, country: "TR", currency: "TRY", locale: "tr" });
+    const on = await onizle(kisi.ana, "kadikoy", await dokum([[g1, "1KTERL0002", "Deneme Terlik", "001", "Lacivert", "40", dBarkod(11), 899.9, 449.95]]), "dokum.xlsx");
+    assert.deepEqual([on.sayilar.yeni, on.sayilar.hatali], [1, 0]);
+    await uygula(kisi.ana, "kadikoy", on);
+    const t = await skuIle("kadikoy", "1KTERL000200140");
+    assert.deepEqual(t.nitelikler, [
+      { name: "Renk", value: "Lacivert" },
+      { name: "Beden", value: "40" },
+    ]);
+    assert.deepEqual([t.fiyat, t.listeFiyati, t.kategoriYolu], [449_95, 899_90, "Giyim ve seyahat > Terlik"]);
+  });
+
   test("18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile kasaya giden menüleri aynı", async () => {
     const o = kafeOnce as Awaited<ReturnType<typeof kafe>>;
     assert.ok(o.tuzlaMenu.items.length > 0, "Tuzla'nın menüsünde kalem var (karşılaştırma boş değil)");

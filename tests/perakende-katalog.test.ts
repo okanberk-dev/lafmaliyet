@@ -431,6 +431,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Ürün ekranlarının ölçümü (kendi geçici veritabanında 3.500 ürün) ve tarayıcı denemesi
     "scripts/perakende-urun-olcum.ts",
     "scripts/magaza-urun-e2e.ts",
+    // Tedarikçi dökümünün ölçümü (KP-21b; npm test'te değil, elle koşulur): kendi geçici veritabanında dökümü içe aktarır,
+    // geri alır ve kasaya giden listenin boyunu ölçer; yalnız sayı yazar (ürün adı ve fiyat yazmaz)
+    "scripts/perakende-dokum-olcum.ts",
     // Mağazanın Bugün kartı (KP-56): stok belgesinin veri katmanından yalnız süren sayım ve taslak belge sayıları (magazaGunu;
     // ürün, fiyat ve katalog okunmaz); kafede, "Tümü"de ve şubesiz kişide veri katmanına inmez (tests/magaza-yetkileri-db.test.ts)
     "src/app/panel/bugun/today-magaza.tsx",
