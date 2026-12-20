@@ -28,6 +28,12 @@ export const metadata: Metadata = { title: "Kaçak raporu" };
 const PATH = "/panel/raporlar/kacak";
 const TITLE = "Kaçak raporu";
 const DESCRIPTION = "Şubenin ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak.";
+/**
+ * Yükleme iskeletinin açıklaması (PN13 artığı): iskelet seçili şubeyi bilmez; kafenin "TL olarak"ı mağazada bir an görünmesin
+ * diye iki ekranın ortak cümlesi, "Nasıl çalışır?" yok. İçerik gelince başlık şubenin tipine göre (kafe DESCRIPTION, mağaza
+ * ./magaza.tsx)
+ */
+const DESCRIPTION_YUKLENIYOR = "Şubenin ay sonu sayımıyla beklenen stok arasındaki fark.";
 const MORE =
   "Tahmini stok: önceki ay sonu sayımı + faturalı alış − satışın reçeteye göre tüketimi × (1 + genel fire) − zayi ve ikram. Sayım bundan azsa fark kaçaktır, fazlaysa çoğu kez şubeye işaretlenmemiş bir faturadır. TL, ay sonu birim maliyetiyle (KDV hariç).";
 
@@ -36,7 +42,7 @@ export default function LeakPage({ searchParams }: PageProps<"/panel/raporlar/ka
     <Suspense
       fallback={
         <>
-          <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={<MonthPickerSkeleton />} role="admin" />
+          <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION_YUKLENIYOR} actions={<MonthPickerSkeleton />} role="admin" />
           <PageSkeleton rows={10} />
         </>
       }
