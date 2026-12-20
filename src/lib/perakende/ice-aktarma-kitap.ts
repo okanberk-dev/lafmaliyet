@@ -173,7 +173,7 @@ const TR_KITAP: KitapMetinleri = {
   },
   alanSayisi: (alan) => `Değişen alan: ${alan}`,
   uyariSayisi: (kod) => `Uyarı: ${kod}`,
-  uyariAdi: { barkod_saglama: "sağlama hanesi tutmuyor", sifir_farki: "baştaki sıfırlar farklı", fiyat_sifir: "fiyat 0", fiyat_sicrama: "fiyat yarıdan fazla değişiyor", barkod_degisti: "barkod değişiyor" },
+  uyariAdi: { barkod_saglama: "sağlama hanesi tutmuyor", sifir_farki: "baştaki sıfırlar farklı", fiyat_sifir: "fiyat 0", fiyat_sicrama: "fiyat yarıdan fazla değişiyor", barkod_degisti: "barkod değişiyor", dokum_eski_fatura: "en yeni faturanın fiyatı alındı" },
   dosyaNotlari: "Dosya hakkında",
   ornek: "Örnek satır",
   talimat: (o) => [
@@ -234,7 +234,7 @@ const EN_KITAP: KitapMetinleri = {
   },
   alanSayisi: (alan) => `Changed field: ${alan}`,
   uyariSayisi: (kod) => `Warning: ${kod}`,
-  uyariAdi: { barkod_saglama: "check digit does not match", sifir_farki: "leading zeros differ", fiyat_sifir: "price is 0", fiyat_sicrama: "price changes by more than half", barkod_degisti: "barcode changes" },
+  uyariAdi: { barkod_saglama: "check digit does not match", sifir_farki: "leading zeros differ", fiyat_sifir: "price is 0", fiyat_sicrama: "price changes by more than half", barkod_degisti: "barcode changes", dokum_eski_fatura: "newest invoice price used" },
   dosyaNotlari: "About the file",
   ornek: "Example row",
   talimat: (o) => [

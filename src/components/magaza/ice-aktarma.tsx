@@ -17,6 +17,7 @@ import type {
   IceSayilar,
   IceSorun,
 } from "@/lib/perakende/ice-aktarma";
+import { TEDARIKCI_BICIMLERI } from "@/lib/perakende/ice-aktarma-dokum";
 import { ICE_DOSYA_EN_COK } from "@/lib/perakende/ice-aktarma-dosya";
 import { alanDegeriMetni, alanEtiketi, alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
 import { MAGAZA_ICE_AKTAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
@@ -362,6 +363,9 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
           </Button>
           <p className="text-sm text-ink-soft">{m.kural}</p>
           <p className="text-sm text-ink-mute">{m.dosyaSecIpucu}</p>
+          <p className="text-sm text-ink-mute" data-ice-tedarikci="">
+            {m.tedarikciDokumleri(TEDARIKCI_BICIMLERI.map((b) => b.ad).join(", "))}
+          </p>
         </div>
         {bekliyor === "indir" ? (
           <p role="status" className="text-sm text-ink-mute">

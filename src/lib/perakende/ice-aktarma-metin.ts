@@ -14,6 +14,7 @@ import { SUTUN, sutunBasligi, type IceAlan, type IceSayilar, type IceSorun, type
 import { SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import { fiyatMetni, hataMetni } from "./urun-metin";
 import { kdvKoduGosterimi, magazaVergisi } from "./vergi";
+import { tedarikciBicimi } from "./ice-aktarma-dokum";
 
 /** Onay penceresinin sayıları */
 export interface OnaySayilari {
@@ -36,6 +37,8 @@ export interface IceAktarmaMetinleri {
   katalogIpucu: string;
   dosyaSec: string;
   dosyaSecIpucu: string;
+  /** Tanınan tedarikçi dökümleri (ice-aktarma-dokum.ts): adlar virgülle */
+  tedarikciDokumleri: (adlar: string) => string;
   cokBuyuk: string;
   kural: string;
   okunuyor: string;
@@ -119,6 +122,9 @@ const TR: IceAktarmaMetinleri = {
     gizli_satir: "{sayi} gizli satır da okundu (süzgeç satırı çıkarmaz)",
     okunan_sayfa: "Okunan sayfa: {ad}",
     sayi_hucresi_kod: "{sayi} barkod ya da SKU dosyada sayıydı: baştaki sıfırları denetleyin",
+    dokum_tanindi: "Dosya {ad} ürün dökümü olarak tanındı: {okunan}",
+    dokum_yinelenen: "Birebir aynı {sayi} satır birleştirildi (aynı ürün birden çok faturada)",
+    dokum_kategori: "Kategori Madde Kodu'nun önekinden yalnız yeni ürüne yazılır, var olan ürünün kategorisi değişmez: {bulunan} satırda bulundu, {bulunmayan} satır kategorisiz",
     sema: "Değer geçersiz",
     kural: "Ürün kuralına uymuyor",
     tarih_hucresi: "Tablo programı bu hücreyi tarihe çevirmiş ({deger}): sütunu Metin yapıp yeniden yazın",
@@ -147,6 +153,7 @@ const TR: IceAktarmaMetinleri = {
     fiyat_sifir: "Fiyat 0",
     fiyat_sicrama: "Fiyat yarıdan fazla değişiyor: {eski} → {yeni}",
     barkod_degisti: "Barkod değişiyor: {eski} → {yeni}",
+    dokum_eski_fatura: "Fiyat faturadan faturaya farklı: en yeni faturanın ({yeniTarih}) fiyatı {yeniFiyat}, liste fiyatı {yeniListe} alındı; {eskiSatir}. satırdaki {eskiTarih} faturasında {eskiFiyat}, liste fiyatı {eskiListe}",
   },
   baslik: "Ürünleri içe aktar",
   aciklama: (sube) => `${sube} kataloğuna tablo dosyasıyla (.xlsx ya da .csv) toplu ürün ekleyin ve güncelleyin`,
@@ -154,6 +161,7 @@ const TR: IceAktarmaMetinleri = {
   katalogIpucu: "Bugünkü ürünler: düzenleyip geri yükleyin",
   dosyaSec: "Dosya seç (.xlsx, .csv)",
   dosyaSecIpucu: "Önce neyin değişeceği gösterilir; onaylamadan hiçbir şey yazılmaz",
+  tedarikciDokumleri: (adlar) => `${adlar} ürün dökümü (barkod listesi) de olduğu gibi yüklenebilir: sütunları tanınır`,
   cokBuyuk: "Dosya 4 MB'tan büyük: bölün",
   kural: "Boş hücre değeri değiştirmez. Silmek için - yazın.",
   okunuyor: "Dosya okunuyor…",
@@ -234,6 +242,9 @@ const EN: IceAktarmaMetinleri = {
     gizli_satir: "{sayi} hidden rows were read too (a filter does not remove rows)",
     okunan_sayfa: "Sheet read: {ad}",
     sayi_hucresi_kod: "{sayi} barcodes or SKUs were numbers in the file: check leading zeros",
+    dokum_tanindi: "The file was recognised as a {ad} product list: {okunan}",
+    dokum_yinelenen: "{sayi} identical rows were merged (the same product on more than one invoice)",
+    dokum_kategori: "The category comes from the item code prefix and is written to new products only; an existing product keeps its category: found for {bulunan} rows, {bulunmayan} rows have none",
     sema: "The value is not valid",
     kural: "The product rules are not met",
     tarih_hucresi: "The spreadsheet app turned this cell into a date ({deger}): format the column as Text and type it again",
@@ -262,6 +273,7 @@ const EN: IceAktarmaMetinleri = {
     fiyat_sifir: "Price is 0",
     fiyat_sicrama: "Price changes by more than half: {eski} → {yeni}",
     barkod_degisti: "Barcode changes: {eski} → {yeni}",
+    dokum_eski_fatura: "The price differs between invoices: the newest invoice ({yeniTarih}) was used, price {yeniFiyat}, list price {yeniListe}; the {eskiTarih} invoice on row {eskiSatir} had {eskiFiyat}, list price {eskiListe}",
   },
   baslik: "Import products",
   aciklama: (sube) => `Add and update ${sube} products in bulk from a spreadsheet file (.xlsx or .csv)`,
@@ -269,6 +281,7 @@ const EN: IceAktarmaMetinleri = {
   katalogIpucu: "Today's products: edit them and upload the file again",
   dosyaSec: "Choose file (.xlsx, .csv)",
   dosyaSecIpucu: "You see what changes first; nothing is written until you confirm",
+  tedarikciDokumleri: (adlar) => `A ${adlar} product list (barcode list) can also be uploaded as it is: its columns are recognised`,
   cokBuyuk: "The file is larger than 4 MB: split it",
   kural: "An empty cell keeps the value. Type - to remove it.",
   okunuyor: "Reading the file…",
@@ -349,15 +362,37 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
   if ((s.kod === "sema" || s.kod === "kural") && s.metin) return hataMetni(s.metin, dil);
   const yerel = dil === "en" ? "en-GB" : "tr-TR";
   const p = s.param ?? {};
+  const para = typeof p.para === "string" ? p.para : null;
   return iceAktarmaMetinleri(dil).sorun[s.kod].replace(/\{(\w+)\}/g, (_, k: string) => {
     const v = p[k];
     if (k === "deger" && v === undefined) return s.deger ?? "";
+    if (s.kod === "dokum_tanindi" && k === "okunan") return dokumAciklamasi(p, dil);
+    if (s.kod === "dokum_eski_fatura") {
+      if (DOKUM_TUTARLARI.has(k)) return typeof v === "number" ? fiyatMetni(v, para, yerel) : iceAktarmaMetinleri(dil).bos;
+      if ((k === "eskiTarih" || k === "yeniTarih") && typeof v === "string") return gunMetni(v, dil);
+    }
     if (v === undefined) return "";
     if (k === "alan") return sutunAdi(String(v), dil, country);
     if (s.kod === "fiyat_sicrama" && (k === "eski" || k === "yeni") && typeof v === "number") return fiyatMetni(v, typeof p.para === "string" ? p.para : null, yerel);
     if (k === "sayi" && typeof v === "number") return v.toLocaleString(yerel);
     return String(v);
   });
+}
+
+const DOKUM_TUTARLARI = new Set(["eskiFiyat", "yeniFiyat", "eskiListe", "yeniListe"]);
+
+/** ISO günün dildeki yazımı: Türkçede 18.05.2026, İngilizcede 18/05/2026 (biçimi tutmazsa olduğu gibi) */
+function gunMetni(iso: string, dil: SubeDili | string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  return dil === "en" ? `${m[3]}/${m[2]}/${m[1]}` : `${m[3]}.${m[2]}.${m[1]}`;
+}
+
+/** Tedarikçi dökümünün okunan-sütun açıklaması (kütükteki kaydın metni, nitelik adları ve para birimiyle) */
+function dokumAciklamasi(p: Record<string, string | number>, dil: SubeDili | string | null | undefined): string {
+  const b = tedarikciBicimi(typeof p.bicim === "string" ? p.bicim : null);
+  if (!b) return "";
+  return b.aciklama[dil === "en" ? "en" : "tr"].replace(/\{(\w+)\}/g, (_, k: string) => String(p[k] ?? ""));
 }
 
 /** Dilin sayı biçimi ("en-GB" / "tr-TR") */
