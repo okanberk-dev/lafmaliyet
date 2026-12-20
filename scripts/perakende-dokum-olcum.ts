@@ -108,14 +108,15 @@ async function main() {
     const now = new Date();
     const icerik = await menu.loadPosMenuContent(db, "olcum1", now);
     const sayfalar: { kalem: number; json: number; gzip: number }[] = [];
-    let after: string | null = null;
+    // Sonraki sayfanın işareti uçta sorgudan okunur (parsePosMenuQuery); burada sayfanın verdiği değer aynen geri verilir
+    let after: Parameters<typeof posMenuPage>[1] = null;
     for (;;) {
       const p = posMenuPage(icerik.items, after);
       const govde = JSON.stringify({ version: 1, now: now.toISOString(), sube: "olcum1", kaynak: "panel", isaret: "1-0", nextPriceAt: null, complete: p.complete, ...(p.nextAfter ? { nextAfter: p.nextAfter } : {}), imageBase: null, categories: icerik.categories, items: p.items });
       const b = Buffer.from(govde);
       sayfalar.push({ kalem: p.items.length, json: b.length, gzip: gzipSync(b).length });
       if (p.complete || !p.nextAfter) break;
-      after = p.nextAfter;
+      after = p.nextAfter as Parameters<typeof posMenuPage>[1];
     }
 
     // Geri alma (bir kez)

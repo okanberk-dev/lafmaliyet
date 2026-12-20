@@ -97,7 +97,7 @@ async function tablo(bayt: Uint8Array): Promise<OkunanTablo> {
 }
 
 /** Sunucunun önizleme yolu (src/server/perakende/ice-aktarma.ts iceAktarmaOnizle + planHesapla), veritabanısız */
-function yol(t: OkunanTablo, katalog: KatalogSatiri[], o: { sube?: { country: string; currency: string }; dil?: string } = {}) {
+function yolHam(t: OkunanTablo, katalog: KatalogSatiri[], o: { sube?: { country: string; currency: string }; dil?: string } = {}) {
   const sube = o.sube ?? KE;
   const d = tedarikciBicimiBul(t.basliklar) ? dokumGirdisi(t, { dil: o.dil ?? "en", currency: sube.currency }) : null;
   let girdi: IceGirdi;
@@ -116,6 +116,13 @@ function yol(t: OkunanTablo, katalog: KatalogSatiri[], o: { sube?: { country: st
   const satirlar = girdiOku(girdi, girdiSutunlari(girdi.sutunlar, sube.country), { ...sube });
   const plan = planKur({ satirlar, katalog, geriArsivlenen: new Set(), sube: { ...sube, vergiVarsayilani: null }, maliyet: true });
   return { tanima, girdi, satirlar, plan };
+}
+
+/** Planı kurulan yol (başlık hatası testi düşürür) */
+function yol(...a: Parameters<typeof yolHam>) {
+  const r = yolHam(...a);
+  assert.ok(r.plan && r.girdi && r.satirlar, `plan kurulur: ${JSON.stringify(r.hata ?? null)}`);
+  return r as typeof r & { plan: Plan; girdi: IceGirdi; satirlar: NonNullable<typeof r.satirlar> };
 }
 
 const kodlar = (p: Plan, satir?: number) => p.sorunlar.filter((s) => satir === undefined || s.satir === satir).map((s) => s.kod);
@@ -201,7 +208,7 @@ test("imza tutmayan dosya: şablon ve bir imza sütunu eksik döküm bugünkü y
     assert.equal(tedarikciBicimiBul(t.basliklar), null, `${ad}: imza tutmaz`);
     assert.equal(dokumGirdisi(t, { dil: "en", currency: "KES" }), null, `${ad}: ön geçiş dokunmaz`);
     for (const sube of [KE, TR]) {
-      const r = yol(t, katalog, { sube });
+      const r = yolHam(t, katalog, { sube });
       assert.ok(!("dokum" in (r.girdi ?? {})), "dökümsüz girdi");
       // Eski yolun çıktısıyla aynı biçim: { tanima, girdi, satirlar, plan } (yeniKategori ve döküm alanları yok)
       const json = JSON.stringify({ tanima: r.tanima, girdi: r.girdi, satirlar: r.satirlar, plan: r.plan });
