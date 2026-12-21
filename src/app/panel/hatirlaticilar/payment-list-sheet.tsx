@@ -79,7 +79,7 @@ export function PaymentListShare({
                   {list.missingIban.map((m) => (
                     <li key={m.key}>
                       {m.href ? (
-                        <Link href={m.href} className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-2 sm:min-h-0">
+                        <Link href={m.href} className="inline-flex items-center justify-center font-medium text-ink underline underline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
                           {m.name}
                         </Link>
                       ) : (
