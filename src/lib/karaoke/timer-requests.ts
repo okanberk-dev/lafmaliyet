@@ -72,6 +72,12 @@ export function sessionWhen(p: { startsAt: string; endsAt: string; extraMinutes:
   return `${dayShortTR(trClock(start).date)} ${timeRange(start, endMs(p))}`;
 }
 
+/** Silme isteğinin sayacının zamanı, yükten ("24 Eki 21:00–23:00"; personelin zili ve telefon bildirimi); yük okunamazsa null */
+export function karaokeRequestWhen(payload: unknown): string | null {
+  const p = KaraokeDeletePayload.safeParse(payload);
+  return p.success ? sessionWhen(p.data) : null;
+}
+
 /** İsteğin başlığı (tutarsız, adsız; zil, sabah e-postası, Son kararlar): "Karaoke sayacı silme · 24 Eki 21:00–23:00" */
 export function karaokeDeleteTitle(p: { startsAt: string; endsAt: string; extraMinutes: number }): string {
   return `Karaoke sayacı silme · ${sessionWhen(p)}`;
@@ -154,6 +160,9 @@ export function reopenRefusal(
 export function deleteRequestRefusal(mode: KaraokeDeleteMode): string | null {
   return mode === "none" ? KARAOKE_REQUEST_TEXT.siteOnly : mode === "direct" ? KARAOKE_REQUEST_TEXT.useDirect : null;
 }
+
+/** Personelin isteğinin sonucundan gidilen yer (zil ve telefon bildirimi): Karaoke ekranı */
+export const STAFF_KARAOKE_HREF = "/panel/karaoke";
 
 /** Personelin zilinde kendi isteğinin sonucu: "Silme onaylandı: karaoke sayacı 24 Eki 21:00–23:00" */
 export function staffKaraokeResult(o: { status: "approved" | "rejected" | "superseded" | "expired"; when: string; note: string | null }): { title: string; body: string } {

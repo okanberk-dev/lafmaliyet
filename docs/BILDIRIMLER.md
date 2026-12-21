@@ -674,6 +674,11 @@ siparişi; [SITE-SIPARIS.md](SITE-SIPARIS.md)), sabah özeti, sesli uyarı, saat
 güvenliği [KARAOKE.md](KARAOKE.md)'de. **Onay bildirimleri** (`approvals`, varsayılan açık; anahtar yalnız
 yöneticide): personel onaya yeni bir istek gönderince yöneticinin telefonuna "Onay isteği · Kasa düzeltmesi" /
 "Mehmet: 22 Ekim kasa düzeltmesi · Tuzla" gider, istek başına bir kez, tutarsız ([ONAYLAR.md](ONAYLAR.md) › Bildirimler).
+Aynı konuyla, 21 Aralık 2026'dan beri isteğin sonucu da isteyen personele gider (kişiye özel, yalnız onay ve ret):
+"22 Ekim kasa düzeltmeniz onaylandı" / "Rapor güncellendi", rette "… reddedildi" / "Nedeni panelde"; başlık zilin
+İsteklerim satırıyla aynı, yöneticinin notu, tutar ve personelin nedeni yazılmaz, dokununca zilin satırının gittiği yere
+iner ([ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu). Personelin ve müdürün cihazında anahtar yok: tercihe
+yalnız yöneticide bakılır, onlarda konu hep açık (cihaz önceden bir yöneticinin olup anahtarı kapatılmış olsa da).
 **Vardiya bildirimleri** (konu `shifts`, cihaz anahtarı yok, kişiye özel): vardiyası değişen kişiye "Vardiyanız değişti"
 (bildirim açık cihazı yoksa e-posta), gelecek haftanın planı yazılmadıysa Cuma–Pazar sabahı yöneticilere
 ([VARDIYA.md](VARDIYA.md) › Bildirimler).
@@ -703,7 +708,8 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
   sayım onaya yeniden düşünce bir kez daha bildirir (telefonda aynı belgenin bildirimi öncekinin yerine geçer). Stok çıkışında
   personel taslak çıkışa ilk okutmayı gönderince (belge listede "Onay bekliyor" olur), belge başına bir kez; sonraki okutmalar,
   yeniden denenen gönderim ve yetkilinin kendi okuttuğu çıkış bildirmez. Bildirim işlem bittikten ve yanıt gittikten sonra
-  gönderilir; gönderilemezse belge etkilenmez. Müdürün cihazında "Onay bildirimleri" anahtarı görünmez, konu varsayılan açık.
+  gönderilir; gönderilemezse belge etkilenmez. Müdürün cihazında "Onay bildirimleri" anahtarı görünmez, konu hep açık
+  (tercihe yalnız yöneticide bakılır).
 
 ## Uyarı sesleri yalnız bu bilgisayardan (22 Kasım 2026)
 

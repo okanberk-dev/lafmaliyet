@@ -188,6 +188,14 @@ export function staffWasteResult(o: {
   return { title, body };
 }
 
+/**
+ * Personelin zayi isteğinin sonucundan ve silinen kaydının bildiriminden gidilen yer (zil ve telefon bildirimi): gün geç
+ * kayıt penceresindeyse o gün, değilse Zayi
+ */
+export function staffWasteHref(day: string | null, now: Date): string {
+  return day && day >= addDays(businessDate(now), -LATE_WINDOW_DAYS) ? `/panel/zayi?gun=${day}` : "/panel/zayi";
+}
+
 /** Kaydın sahibine: başkasının isteğiyle silindi */
 export function wasteDeletedNotice(o: { item: string; day: string; by: string }): string {
   return `Kaydınız silindi: ${o.item} (${dayShort(o.day)}) · ${o.by} istedi`;

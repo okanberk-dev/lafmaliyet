@@ -124,6 +124,8 @@ Personel hiçbir yerde tutar görmez.
   rozeti "Geç kayıt · Mehmet onayladı 24 Eki".
 - Zil ("İsteklerim"): "Geç kayıt onaylandı: 2× Latte M (15 Eki)", "Silme reddedildi: …" (yöneticinin notuyla),
   "İstek kapandı: … · Kayıt silindi". Kaydın sahibine ayrıca: "Kaydınız silindi: Süt 1,5 LT (15 Eki) · Ayşe istedi".
+  Onay ve ret bildirimi açık telefona da gider (aynı başlık; not yerine "Nedeni panelde"; [ONAYLAR.md](ONAYLAR.md) ›
+  Bildirimler › İsteğin sonucu).
 
 **Yönetici:**
 

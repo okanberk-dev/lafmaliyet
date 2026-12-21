@@ -165,7 +165,8 @@ doluluktan ve aylık özetten çıkar: ikisi de iz bırakır.
   ("Sayaç zaten silinmişti"). Yöneticinin doğrudan silmesi ve onay aynı sayacın öteki bekleyen isteklerini "Sayaç
   silindi" diye kapatır.
 - **Zil:** yöneticide "1 karaoke sayacı silme isteği onay bekliyor" (ilk karta), personelde sonuç ("Silme onaylandı:
-  karaoke sayacı 24 Eki 21:00–23:00", Karaoke ekranına). Bugün'ün Onaylar satırı ve sabah e-postasının Onay bekleyenler
+  karaoke sayacı 24 Eki 21:00–23:00", Karaoke ekranına); onay ve ret bildirimi açık telefonuna da gider (aynı başlık, not
+  yazılmaz; [ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu). Bugün'ün Onaylar satırı ve sabah e-postasının Onay bekleyenler
   kutusu da sayar. İstek başlığı ("Karaoke sayacı silme · 24 Eki 21:00–23:00") ve yükü adsızdır: etiket (misafirin adı
   olabilir) oturumdan okunur, 3 × 366 günlük temizlik onu boşaltır, istek tutmaz. Tutar hiçbir yerde yok.
 - **İşlem geçmişi:** "Karaoke sayacı silindi", "Karaoke sayacının silinmesi istendi" (neden), "… onaylandı", "…

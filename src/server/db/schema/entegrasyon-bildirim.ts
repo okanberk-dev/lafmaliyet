@@ -540,8 +540,8 @@ export const pushSubscriptions = pgTable(
      */
     orders: boolean("orders"),
     /**
-     * Onay bildirimleri: yöneticiye personelin yeni açtığı istek (src/server/staff-requests/push.ts; docs/ONAYLAR.md).
-     * Cihazdaki "Onay bildirimleri" anahtarı (yalnız yönetici) bunu yazar
+     * Onay bildirimleri: yöneticiye personelin yeni açtığı istek, personele isteğinin sonucu (src/server/staff-requests/push.ts;
+     * docs/ONAYLAR.md). Cihazdaki "Onay bildirimleri" anahtarı (yalnız yönetici) bunu yazar; personelde açık kalır
      */
     approvals: boolean("approvals").notNull().default(true),
     lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),

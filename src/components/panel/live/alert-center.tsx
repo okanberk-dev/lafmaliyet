@@ -271,7 +271,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       // "Yalnız bu bilgisayar": sistem bildirimi her durumda sessiz (sesi genel hoparlörden çalardı)
       e.ports[0]?.postMessage({ willRing, quiet: onlyComputerActive() });
       if (msg.kind === "approvals" || msg.kind === "shifts") {
-        // Onay bildirimi (yöneticiye personelin yeni isteği; src/server/staff-requests/push.ts) ve vardiya bildirimi
+        // Onay bildirimi (yöneticiye personelin yeni isteği, personele isteğinin sonucu; src/server/staff-requests/push.ts) ve vardiya bildirimi
         // (vardiyası değişen kişiye, planı yazılmamış haftada yöneticiye; src/server/vardiya/notify.ts): canlı veride yok.
         // Sekme öndeyken sistem bildirimi çıkmaz (sw.js): bildirim burada, zil ve açık ekran yenilenir
         refreshScreen(msg.kind);
