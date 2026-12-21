@@ -109,6 +109,7 @@ Muhasebeci rolü de kaldırıldı ([ROLLER.md](ROLLER.md) › Muhasebeci rolü k
 ## 4. Kararlar
 
 - Biçim: çok sekmeli çalışma kitabı (.xlsx; zip değil): tek dosya, muhasebecinin açtığı program; fatura belgelerinin PDF'leri pakete
-  girmez (Paraşüt'te zaten muhasebecide).
+  girmez (Paraşüt'te zaten muhasebecide). Paraşüt'te olmayan ve panele dosyası yüklenmemiş faturalar Faturalar › **Belgesi
+  yok** süzgecinde listelenir ([PARASUT.md](PARASUT.md) § 6a); paket bundan etkilenmez.
 - Faturanın KDV'si ana dışa aktarımla tek kaynaktan (`roundedPurchaseVat`; 1 Aralık 2026, sahibin onayı): yazan KDV doluysa
   o, 0 ya da boşsa ve iadede ödenecek − net (yukarıda › Faturaların KDV'si). Tevkifat sütunu pakete eklenmedi (ayrı iş).

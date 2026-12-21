@@ -1024,6 +1024,14 @@ listesini her eşitlemede okur ve gelen her e-faturayı doğrudan fatura olarak 
   indirilir ve `invoice_documents` tablosunda saklanır; sonraki açılışlar anında gelir. `?indir=1` indirir.
 - Paraşüt'te belgesi olmayan faturaya (elle girilmiş, içe aktarılmış) panelden **PDF ya da fotoğraf** eklenir
   (`POST` aynı adres, form alanı `dosya`, en çok 4 MB; tür içerikten denetlenir; fotoğraflar telefonda küçültülür).
+- **Belgesi yok** süzgeci (Faturalar'ın durum çiplerinde ve telefonun süzgeç sayfasında; adreste `?durum=belgesiz`):
+  Paraşüt'e bağlı olmayan (gider faturası da e-faturası da yok) ve panelden dosya yüklenmemiş faturalar, yani satırında
+  "Belgeyi aç" çıkmayanlar (`canHaveDocument`'in tersi, `rules.ts` `isUndocumented`). Muhasebe paketi belge taşımadığı
+  için ([MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md) § 4) ay sonunda muhasebecinin isteyeceği eksikleri listeler. Sayaç
+  öbür süzgeçlere (ay, kategori, Paraşüt'ten, arama) uyar; çip yalnız böyle fatura varken ya da süzgeç açıkken çıkar.
+  Bu süzgeçte her satırda **Belge ekle** düğmesi aynı belge penceresini açar; yükleme bitince liste yenilenir, satır
+  süzgeçten düşer. Yalnız görünüm: kayıt, toplam, bildirim ve muhasebe paketi değişmez; belge listesi sayfayla zaten
+  yükleniyor, ayrı sorgu yok.
 
 ## 6a-1. Kafe dışı faturalar (karaoke box, ortak hesabı)
 
