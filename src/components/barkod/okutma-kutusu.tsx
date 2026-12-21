@@ -12,7 +12,7 @@ import { OkutmaIsleyici, type IslemSonucu, type Okutma, type OkutmaHatasi, type 
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
-import { kameraSonucunuBildir, sonucuBildir } from "./geri-bildirim";
+import { kameraSonucunuBildir, sonucuBildir, type KameraOkutDonusu } from "./geri-bildirim";
 import { KameraDugmesi } from "./kamera-dugmesi";
 import { kutuyuBosalt } from "./kutu-deger";
 
@@ -45,10 +45,11 @@ export interface OkutmaKutusuProps {
   /** Metinlerin dili (şubenin dili) */
   dil: SubeDili;
   /**
-   * Okutma geldi. Ekran okutmayı reddederse nedenini (şubenin dilinde cümle) döndürebilir: kamera penceresi onu uyarı
-   * olarak gösterir ve hata sesi çalar (KP-47b). Elle ve dize biçimindeki okutmada dönüş kullanılmaz (ekranın uyarısı görünür)
+   * Okutma geldi. Ekran ne yaptığını döndürebilir (src/lib/barkod/yanit.ts): ret cümlesi ya da yanıt (kabul, uyarı, ret);
+   * kamera penceresi uyarıyı ve reti gösterir, hata sesi çalar (KP-47b). Ürünü sunucuda arayan ekran söz döndürebilir.
+   * Elle ve dize biçimindeki okutmada dönüş kullanılmaz, söz beklenmez (ekranın uyarısı görünür; hatasını ekran yakalar)
    */
-  onOkut: (okutma: Okutma) => string | null | void;
+  onOkut: (okutma: Okutma) => KameraOkutDonusu;
   onHata?: (hata: OkutmaHatasi) => void;
   /** Aynı kodun art arda okutulması susturulsun mu (varsayılan true) */
   tekrarSustur?: boolean;
@@ -98,9 +99,9 @@ export function OkutmaKutusu({
   const kutu = useRef<HTMLInputElement>(null);
   const dugme = useRef<HTMLButtonElement>(null);
   const [elle, setElle] = useState(false);
-  const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled });
+  const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled, dil });
   useEffect(() => {
-    geriCagir.current = { onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled };
+    geriCagir.current = { onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled, dil };
   });
   /** Kutunun işleyicisi: elle, dize biçimi ve kamera aynı susturma hafızasını paylaşır */
   const isleyiciRef = useRef<OkutmaIsleyici | null>(null);

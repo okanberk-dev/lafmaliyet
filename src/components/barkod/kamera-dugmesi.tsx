@@ -10,7 +10,7 @@ import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/oku
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
-import { kameraSonucunuBildir, sesiHazirla } from "./geri-bildirim";
+import { kameraSonucunuBildir, sesiHazirla, type KameraOkutDonusu } from "./geri-bildirim";
 import type { KameraOkutmaProps } from "./kamera-okutma";
 
 /**
@@ -88,10 +88,11 @@ export interface KameraDugmesiProps {
   /** Metinlerin dili (şubenin dili) */
   dil: SubeDili;
   /**
-   * Tek başına kullanım: okutma geldi. Ekran okutmayı reddederse nedenini (şubenin dilinde cümle) döndürür; pencere onu
-   * gösterir ve hata sesi çalar. `onKod` verilince kullanılmaz
+   * Tek başına kullanım: okutma geldi. Ekran ne yaptığını döndürür (src/lib/barkod/yanit.ts: ret cümlesi ya da kabul,
+   * uyarı, ret); ürünü sunucuda arayan ekran söz döndürür. Pencere uyarıyı ve reti gösterir, hata sesi çalar. `onKod`
+   * verilince kullanılmaz
    */
-  onOkut?: (okutma: Okutma) => string | null | void;
+  onOkut?: (okutma: Okutma) => KameraOkutDonusu;
   /** Tek başına kullanım: okunamadı (sağlama, simge) */
   onHata?: (hata: OkutmaHatasi) => void;
   /** Aynı kodun art arda okutulması susturulsun mu (varsayılan true) */
@@ -131,9 +132,9 @@ export function KameraDugmesi({
   const dugme = useRef<HTMLButtonElement>(null);
   /** Kamera penceresi açık mı; `yenilendi`: sayfa kamera için yeniden yüklendikten sonra açıldı */
   const [kameraAcik, setKameraAcik] = useState<{ yenilendi: boolean } | null>(null);
-  const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, onKod, onKapandi });
+  const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, onKod, onKapandi, dil });
   useEffect(() => {
-    geriCagir.current = { onOkut, onHata, ses, titresim, tekrarSustur, onKod, onKapandi };
+    geriCagir.current = { onOkut, onHata, ses, titresim, tekrarSustur, onKod, onKapandi, dil };
   });
   /** Tek başına kullanımın işleyicisi (kutunun içindeyken kutununki kullanılır) */
   const isleyiciRef = useRef<OkutmaIsleyici | null>(null);
@@ -147,6 +148,7 @@ export function KameraDugmesi({
       onHata: s.onHata,
       ses: s.ses,
       titresim: s.titresim,
+      dil: s.dil,
     });
   }, []);
 

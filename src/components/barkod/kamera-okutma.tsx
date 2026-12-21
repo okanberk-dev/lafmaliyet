@@ -17,6 +17,7 @@ import {
   yerelBicimleri,
   type KameraAlgilayici,
   type KameraHatasi,
+  type KameraKesinSonuc,
   type KameraSonucu,
 } from "@/lib/barkod/kamera";
 import { KAMERA_YENILE_ANAHTARI } from "@/lib/barkod/kamera-anahtar";
@@ -30,7 +31,7 @@ import { sesiHazirla } from "./geri-bildirim";
 /*
  * Kamerayla okutma penceresi (KP-47b; docs/BARKOD.md › Kamerayla okutma). Okutma kutusunun "Kamerayla okut" düğmesi
  * açar; bu modül yalnız o an yüklenir (React.lazy), çoklu doldurucu ve WebAssembly'si de yalnız gerekirse (dinamik
- * import). Arka kamera (`facingMode: environment`) açılır, görüntüde EAN-13, EAN-8, UPC-A, UPC-E ve Code 128 aranır.
+ * import). Arka kamera (`facingMode: environment`) açılır, görüntüde EAN-13, EAN-8, UPC-A, UPC-E, Code 128 ve ITF aranır.
  * Bulunan kod okutma kutusunun işleyicisine verilir (`onKod`): klavye gibi okuyucunun ve elle girişin okutmasıyla aynı
  * sağlama, susturma, ses, titreşim ve ekran geri çağrısı. Ekranın reti (sayımda metreyle satılan ürün, okutmaya kapanmış
  * belge) pencerede uyarı olarak görünür. Kod görüş alanında kaldıkça bir kez sayılır (kamera.ts › KameraSusturma).
@@ -90,7 +91,7 @@ function ilkBelgeYolu(): string {
 }
 
 type Durum = "dokunus" | "hazirlaniyor" | "aciliyor" | "canli" | "duraklatildi" | "yenileniyor" | "hata";
-type Son = { tur: "okundu" | "okunamadi"; metin: string; kod: string } | null;
+type Son = { tur: "okundu" | "uyari" | "okunamadi"; metin: string; kod: string } | null;
 
 export interface KameraOkutmaProps {
   /** Metinlerin dili (şubenin dili) */
@@ -172,6 +173,14 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
     const tuval = document.createElement("canvas");
     const cizim = tuval.getContext("2d", { willReadFrequently: true });
 
+    /** Okutmanın sonucu pencerenin sonuç satırında (ekranın uyarısı ve reti de) */
+    const sonucuGoster = (r: KameraKesinSonuc) => {
+      if (r.tur === "okundu") setSon({ tur: "okundu", metin: m.kameraOkundu, kod: r.okutma.kod });
+      else if (r.tur === "uyari") setSon({ tur: "uyari", metin: r.metin, kod: r.kod });
+      else if (r.tur === "reddedildi") setSon({ tur: "okunamadi", metin: r.metin, kod: r.kod });
+      else if (r.tur === "okunamadi") setSon({ tur: "okunamadi", metin: okunamadiMetni(r.hata.neden, dil), kod: r.hata.kod });
+    };
+
     const hataVer = (h: KameraHatasi) => {
       if (!canli) return;
       hataVar = true;
@@ -212,12 +221,15 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
       mesgul = false;
       if (!canli || !akis.current) return;
       const simdi = performance.now();
-      const hamlar = bulunan.filter((b) => b.rawValue?.trim()).map((b) => kameraHami(b.format, b.rawValue));
+      // ITF'nin yarım okuması (null) sessizce atlanır
+      const hamlar = bulunan
+        .filter((b) => b.rawValue?.trim())
+        .map((b) => kameraHami(b.format, b.rawValue))
+        .filter((h): h is string => h !== null);
       for (const ham of susturma.gor(hamlar, simdi)) {
         const r = geriCagir.current.onKod(ham);
-        if (r.tur === "okundu") setSon({ tur: "okundu", metin: m.kameraOkundu, kod: r.okutma.kod });
-        else if (r.tur === "reddedildi") setSon({ tur: "okunamadi", metin: r.metin, kod: r.kod });
-        else if (r.tur === "okunamadi") setSon({ tur: "okunamadi", metin: okunamadiMetni(r.hata.neden, dil), kod: r.hata.kod });
+        if (r.tur === "bekliyor") void r.sonuc.then((k) => canli && sonucuGoster(k));
+        else sonucuGoster(r);
       }
       kur(sonrakiBekleme(simdi - bas));
     }
@@ -460,7 +472,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
       </div>
 
       <footer className="flex flex-col items-center gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <p aria-live="polite" data-kamera-son={son?.tur ?? ""} data-kamera-kod={son?.kod ?? ""} className={cn("flex min-h-6 max-w-full items-center gap-2 text-sm", son?.tur === "okunamadi" ? "text-[#ff8a80]" : "text-white/90")}>
+        <p aria-live="polite" data-kamera-son={son?.tur ?? ""} data-kamera-kod={son?.kod ?? ""} className={cn("flex min-h-6 max-w-full items-center gap-2 text-sm", son && son.tur !== "okundu" ? "text-[#ff8a80]" : "text-white/90")}>
           {son ? (
             <>
               {son.tur === "okundu" ? <Check size={16} className="shrink-0 text-[#c0f21e]" aria-hidden="true" /> : <TriangleAlert size={16} className="shrink-0" aria-hidden="true" />}

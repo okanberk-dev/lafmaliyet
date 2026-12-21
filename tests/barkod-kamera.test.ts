@@ -1,5 +1,6 @@
 // Kamerayla barkod okutma (KP-47b; docs/BARKOD.md › Kamerayla okutma): algılayıcı seçimi, yeniden yükleme kararı, simge
-// kimliği ve sağlama, görüş alanındaki susturma, döngünün ölçüsü, hata nedenleri, iki dilli metinler ve panelden sunulan
+// kimliği ve sağlama (ITF dahil), okuma bandı ve bantta kod seçimi, yakınlaştırma ve kısıtlar, görüş alanındaki susturma,
+// döngünün ölçüsü, ekranın yanıtının sesi (uyarı, ret, söz), hata nedenleri, iki dilli metinler ve panelden sunulan
 // WebAssembly dosyası. Tarayıcıda gerçek deneme: scripts/barkod-kamera-e2e.ts (npm run barkod:kamera).
 //
 // Çalıştırma: npx tsx --test tests/barkod-kamera.test.ts
@@ -8,15 +9,26 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
 import {
   algilayiciSec,
+  bantKirpimi,
+  bantSecimi,
+  izKisitlari,
+  KAMERA_ACILIS_MS,
   KAMERA_ARALIK_MS,
+  KAMERA_ARAMA_EN_UZUN_MS,
+  KAMERA_BANT,
+  KAMERA_BANT_PAYI,
   KAMERA_BICIMLERI,
+  KAMERA_BOSTA_MS,
   KAMERA_EN_UZUN_ARALIK_MS,
   KAMERA_KACIS_KARE,
+  KAMERA_KARE_UZUN_KENAR,
+  KAMERA_PARLAMA_MS,
   KAMERA_SUSTURMA_MS,
+  KAMERA_YEREL_UZUN_KENAR,
   kameraHami,
   kameraHatasi,
   kameraOnKosulu,
@@ -24,13 +36,17 @@ import {
   kameraYolu,
   kareOlcusu,
   sonrakiBekleme,
+  yakinlikAdimlari,
   yerelBicimleri,
+  type Dikdortgen,
   type KameraHatasi,
+  type KameraKesinSonuc,
 } from "../src/lib/barkod/kamera";
 import { kameraSonucunuBildir, TITRESIM } from "../src/components/barkod/geri-bildirim";
-import { KAMERA_YENILE_ANAHTARI } from "../src/lib/barkod/kamera-anahtar";
-import { BARKOD_METINLERI, barkodMetinleri, kameraHataMetni } from "../src/lib/barkod/metin";
+import { KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI } from "../src/lib/barkod/kamera-anahtar";
+import { BARKOD_KALIPLARI, BARKOD_METINLERI, barkodMetinleri, kameraHataMetni } from "../src/lib/barkod/metin";
 import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
+import { yanitCoz } from "../src/lib/barkod/yanit";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -44,8 +60,9 @@ test("algılayıcı: tarayıcının kendisi EAN-13'ü tanıyorsa o, yoksa çoklu
   assert.equal(algilayiciSec(undefined), "dolgu");
   assert.equal(algilayiciSec([]), "dolgu", "bazı masaüstü sürümleri boş liste verir");
   assert.equal(algilayiciSec(["qr_code"]), "dolgu", "yalnız QR tanıyan algılayıcı işe yaramaz");
-  assert.deepEqual(yerelBicimleri(["qr_code", "upc_e", "ean_13", "code_128", "aztec"]), ["ean_13", "upc_e", "code_128"]);
-  assert.deepEqual([...KAMERA_BICIMLERI], ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"], "KP-47a'nın bildikleri");
+  assert.deepEqual(yerelBicimleri(["qr_code", "upc_e", "ean_13", "code_128", "aztec"]), ["ean_13", "upc_e", "code_128"], "ITF'siz telefon onu aramaz");
+  assert.deepEqual(yerelBicimleri(["itf", "qr_code", "ean_13", "code_128"]), ["ean_13", "code_128", "itf"]);
+  assert.deepEqual([...KAMERA_BICIMLERI], ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "itf"], "KP-47a'nın bildikleri ve koli kodu (ITF-14)");
 });
 
 test("yeniden yükleme: doldurucu yalnız WebAssembly izinli belgede; izin yoksa bir kez yenile, sonra dene (döngü yok)", () => {
@@ -60,7 +77,11 @@ test("ham metin: simge AIM kimliğiyle; EAN/UPC sağlaması denetlenir, Code 128
   assert.equal(kameraHami("code_128", "AB-123"), "]C0AB-123");
   assert.equal(kameraHami("qr_code", "x"), "x", "aranmayan biçim kimliksiz");
   const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
-  const sonuc = (bicim: string, kod: string) => isleyici.isle(kameraHami(bicim, kod), "kamera", 0);
+  const sonuc = (bicim: string, kod: string) => {
+    const ham = kameraHami(bicim, kod);
+    assert.ok(ham !== null, `${bicim} ${kod}`);
+    return isleyici.isle(ham, "kamera", 0);
+  };
   const ean = sonuc("ean_13", EAN13);
   assert.ok(ean.tur === "okundu" && ean.okutma.kod === EAN13 && ean.okutma.bicim === "ean_13" && ean.okutma.kaynak === "kamera", "kod AIM kimliksiz döner");
   const bozuk = sonuc("ean_13", EAN13_BOZUK);
@@ -74,6 +95,108 @@ test("ham metin: simge AIM kimliğiyle; EAN/UPC sağlaması denetlenir, Code 128
   const upcA = sonuc("upc_a", "036000291452");
   assert.ok(upcA.tur === "okundu" && upcA.okutma.bicim === "upc_a");
   assert.equal(sonuc("ean_13", "12345").tur, "okunamadi", "EAN simgesi 8, 12, 13 hane dışında olamaz");
+});
+
+test("ITF: yalnız sağlaması tutan 14 hane; yarım okuma, bozuk sağlama ve harf sessizce atlanır", () => {
+  const ITF = "04006381333931";
+  assert.equal(kameraHami("itf", ` ${ITF} `), ITF, "AIM kimliksiz: metinden tanınır");
+  assert.equal(kameraHami("itf", "14006381333938"), "14006381333938", "ambalaj hanesi 1: geçerli ama başka GTIN (adede çevrilmez)");
+  assert.equal(kameraHami("itf", "040063813339"), null, "12 hane: ITF'nin kısa yarım okuması");
+  assert.equal(kameraHami("itf", "04006381333932"), null, "sağlama tutmuyor");
+  assert.equal(kameraHami("itf", "0400638133393A"), null, "harf");
+  assert.equal(kameraHami("itf", "040063813339310"), null, "15 hane");
+  assert.equal(kameraHami("itf_14", ITF), ITF, "doldurucunun ITF-14 adı da aynı kuralla");
+  assert.equal(kameraHami("itf_14", "1234"), null);
+  const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+  const r = isleyici.isle(kameraHami("itf", ITF) ?? "", "kamera", 0);
+  assert.ok(r.tur === "okundu" && r.okutma.kod === ITF && r.okutma.bicim === "diger", JSON.stringify(r));
+});
+
+test("okuma bandı: çerçevenin videodaki karşılığı (object-fit: cover), pay ve video kenarında kırpma", () => {
+  const ortadaBant = (kutu: { genislik: number; yukseklik: number }): Dikdortgen => {
+    const genislik = kutu.genislik * KAMERA_BANT.genislik;
+    const yukseklik = kutu.yukseklik * KAMERA_BANT.yukseklik;
+    return { x: (kutu.genislik - genislik) / 2, y: (kutu.yukseklik - yukseklik) / 2, genislik, yukseklik };
+  };
+  const icinde = (k: Dikdortgen, video: { genislik: number; yukseklik: number }) =>
+    [k.x, k.y, k.genislik, k.yukseklik].every(Number.isInteger) && k.x >= 0 && k.y >= 0 && k.genislik > 0 && k.yukseklik > 0 && k.x + k.genislik <= video.genislik && k.y + k.yukseklik <= video.yukseklik;
+  // Elle denetlenen durum: 1280×720 video 320×240 kutuda (ölçek 1/3, yanlardan 160 px kırpılır)
+  assert.deepEqual(bantKirpimi({ kutu: { genislik: 320, yukseklik: 240 }, video: { genislik: 1280, yukseklik: 720 }, bant: { x: 20, y: 60, genislik: 280, yukseklik: 120 }, pay: 0 }), {
+    x: 220,
+    y: 180,
+    genislik: 840,
+    yukseklik: 360,
+  });
+  assert.deepEqual(bantKirpimi({ kutu: { genislik: 320, yukseklik: 240 }, video: { genislik: 1280, yukseklik: 720 }, bant: { x: 20, y: 60, genislik: 280, yukseklik: 120 }, pay: 0.1 }), {
+    x: 184,
+    y: 144,
+    genislik: 912,
+    yukseklik: 432,
+  });
+  // 16:9 video 360×250 kutuda: yanlar kırpılır; bant ortada, ~960×330 px (tüm kare 1280×720 yerine)
+  const kutu = { genislik: 360, yukseklik: 250 };
+  const genis = bantKirpimi({ kutu, video: { genislik: 1280, yukseklik: 720 }, bant: ortadaBant(kutu) });
+  assert.ok(genis && icinde(genis, { genislik: 1280, yukseklik: 720 }), JSON.stringify(genis));
+  assert.ok(Math.abs(genis.x + genis.genislik / 2 - 640) <= 1 && Math.abs(genis.y + genis.yukseklik / 2 - 360) <= 1, "ortada");
+  assert.ok(genis.genislik >= 950 && genis.genislik <= 960 && genis.yukseklik >= 318 && genis.yukseklik <= 326, JSON.stringify(genis));
+  // 4:3 video aynı kutuda: üst ve alt kırpılır
+  const dort = bantKirpimi({ kutu, video: { genislik: 640, yukseklik: 480 }, bant: ortadaBant(kutu) });
+  assert.ok(dort && icinde(dort, { genislik: 640, yukseklik: 480 }), JSON.stringify(dort));
+  assert.ok(Math.abs(dort.x + dort.genislik / 2 - 320) <= 1 && Math.abs(dort.y + dort.yukseklik / 2 - 240) <= 1);
+  // Dikey akış (720×1280): kutu enine, görüntünün ortasındaki şerit
+  const dikey = bantKirpimi({ kutu, video: { genislik: 720, yukseklik: 1280 }, bant: ortadaBant(kutu) });
+  assert.ok(dikey && icinde(dikey, { genislik: 720, yukseklik: 1280 }), JSON.stringify(dikey));
+  assert.ok(Math.abs(dikey.y + dikey.yukseklik / 2 - 640) <= 1 && dikey.yukseklik < 1280 / 4, JSON.stringify(dikey));
+  // Pay video kenarında kırpılır
+  assert.deepEqual(bantKirpimi({ kutu: { genislik: 320, yukseklik: 240 }, video: { genislik: 640, yukseklik: 480 }, bant: { x: 0, y: 0, genislik: 320, yukseklik: 240 } }), {
+    x: 0,
+    y: 0,
+    genislik: 640,
+    yukseklik: 480,
+  });
+  // Ölçü yok ya da bant görüntünün dışında: null (döngü bütün kareye döner)
+  const bant = ortadaBant(kutu);
+  assert.equal(bantKirpimi({ kutu: { genislik: 0, yukseklik: 250 }, video: { genislik: 1280, yukseklik: 720 }, bant }), null);
+  assert.equal(bantKirpimi({ kutu, video: { genislik: 0, yukseklik: 0 }, bant }), null);
+  assert.equal(bantKirpimi({ kutu, video: { genislik: 1280, yukseklik: 720 }, bant: { ...bant, genislik: 0 } }), null);
+  assert.equal(bantKirpimi({ kutu, video: { genislik: 1280, yukseklik: 720 }, bant: { x: 2_000, y: 0, genislik: 100, yukseklik: 50 } }), null);
+  // Rastgele ölçülerde sonuç hep videonun içinde
+  let t = 7;
+  const r = () => ((t = (t * 48271) % 2147483647) / 2147483647);
+  for (let i = 0; i < 500; i++) {
+    const k = { genislik: 1 + Math.round(r() * 1200), yukseklik: 1 + Math.round(r() * 900) };
+    const v = { genislik: 1 + Math.round(r() * 1920), yukseklik: 1 + Math.round(r() * 1920) };
+    const b = { x: r() * k.genislik, y: r() * k.yukseklik, genislik: 1 + r() * k.genislik, yukseklik: 1 + r() * k.yukseklik };
+    const s = bantKirpimi({ kutu: k, video: v, bant: b, pay: r() * 0.5 });
+    assert.ok(s === null || icinde(s, v), JSON.stringify({ k, v, b, s }));
+  }
+});
+
+test("bantta iki kod: ortaya en yakın olan; kutusuz sonuçta ilki", () => {
+  const kirpim = { genislik: 900, yukseklik: 300 };
+  const kenar = { id: "kenar", merkez: { x: 100, y: 150 } };
+  const orta = { id: "orta", merkez: { x: 470, y: 140 } };
+  assert.equal(bantSecimi([kenar, orta], kirpim)?.id, "orta");
+  assert.equal(bantSecimi([orta, kenar], kirpim)?.id, "orta");
+  assert.equal(bantSecimi([kenar], kirpim)?.id, "kenar");
+  assert.equal(bantSecimi([{ id: "a", merkez: null }, { id: "b", merkez: null }], kirpim)?.id, "a", "kutu yoksa ilki");
+  assert.equal(bantSecimi([{ id: "a", merkez: null }, kenar], kirpim)?.id, "kenar", "yeri bilinen kod yeri bilinmeyenden önce");
+  assert.equal(bantSecimi([], kirpim), null);
+});
+
+test("yakınlaştırma ve kısıtlar: adımlar 1×, 2×, 3×'ten cihazın verdikleri; odak, fener ve yakınlık tek kısıt kümesinde", () => {
+  assert.deepEqual(yakinlikAdimlari({ min: 1, max: 1 }), [], "tek adım: düğme yok");
+  assert.deepEqual(yakinlikAdimlari({ min: 0.5, max: 8 }), [1, 2, 3]);
+  assert.deepEqual(yakinlikAdimlari({ min: 1, max: 2.4 }), [1, 2]);
+  assert.deepEqual(yakinlikAdimlari({ min: 1, max: 1.9 }), []);
+  assert.deepEqual(yakinlikAdimlari({ max: 4 }), [1, 2, 3]);
+  assert.deepEqual(yakinlikAdimlari({ min: 1 }), []);
+  assert.deepEqual(yakinlikAdimlari(null), []);
+  assert.deepEqual(yakinlikAdimlari(undefined), []);
+  assert.deepEqual(izKisitlari({ odak: true, fener: true, yakinlik: 2 }), { advanced: [{ focusMode: "continuous", torch: true, zoom: 2 }] });
+  assert.deepEqual(izKisitlari({ odak: true, fener: false, yakinlik: null }), { advanced: [{ focusMode: "continuous", torch: false }] }, "kapalı fener de gönderilir");
+  assert.deepEqual(izKisitlari({ yakinlik: 3 }), { advanced: [{ zoom: 3 }] });
+  assert.deepEqual(izKisitlari({ odak: false }), { advanced: [{}] });
 });
 
 test("aynı kod: görüş alanında kaldıkça bir kez; TEKRAR_SUSTURMA_MS görünmezse yeniden sayılır (sayımda art arda okutma)", () => {
@@ -158,6 +281,100 @@ test("ekranın reti kamera penceresine döner: okundu ama ekran kabul etmedi →
   }
 });
 
+/** navigator.vibrate'in aldığı desenler (test bitince eski hâline döner) */
+function titresimDinle(t: TestContext): unknown[] {
+  const titresim: unknown[] = [];
+  const onceki = Object.getOwnPropertyDescriptor(globalThis.navigator, "vibrate");
+  Object.defineProperty(globalThis.navigator, "vibrate", { value: (d: unknown) => titresim.push(d), configurable: true });
+  t.after(() => {
+    if (onceki) Object.defineProperty(globalThis.navigator, "vibrate", onceki);
+    else delete (globalThis.navigator as { vibrate?: unknown }).vibrate;
+  });
+  return titresim;
+}
+
+test("ekranın yanıtı: metin ret, boş yanıt kabul (bugünkü sözleşme); yanıt nesnesi olduğu gibi", () => {
+  assert.deepEqual(yanitCoz(null), { tur: "kabul" });
+  assert.deepEqual(yanitCoz(undefined), { tur: "kabul" });
+  assert.deepEqual(yanitCoz(""), { tur: "kabul" });
+  assert.deepEqual(yanitCoz("Curtain fabric isn't counted in units"), { tur: "ret", metin: "Curtain fabric isn't counted in units" });
+  const uyari = { tur: "uyari", metin: "x", ad: "y" } as const;
+  assert.equal(yanitCoz(uyari), uyari);
+});
+
+test("kamera: katalogda olmayan uyarı ve ret hata sesiyle; kabul adıyla; eylemler pencereye geçer", (t) => {
+  const titresim = titresimDinle(t);
+  const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+  const oku = (z: number) => isleyici.isle(`]E0${EAN13}`, "kamera", z);
+  const metin = `${EAN13} isn't in the catalogue. It was counted anyway; undo it if it was scanned by mistake`;
+  assert.deepEqual(kameraSonucunuBildir(oku(0), { onOkut: () => ({ tur: "uyari", metin }), ses: false }), { tur: "uyari", kod: EAN13, metin });
+  assert.deepEqual(titresim, [TITRESIM.hata], "yazıldı ama başarı sesi değil");
+  assert.deepEqual(kameraSonucunuBildir(oku(5), { onOkut: () => ({ tur: "uyari", metin: "Towel is archived", ad: "Towel" }), ses: false }), {
+    tur: "uyari",
+    kod: EAN13,
+    metin: "Towel is archived",
+    ad: "Towel",
+  });
+  const eylem = { ad: "Scan again", onSec: () => {} };
+  titresim.length = 0;
+  assert.deepEqual(kameraSonucunuBildir(oku(10), { onOkut: () => ({ tur: "ret", metin: "Not in the catalogue", eylemler: [eylem] }), ses: false }), {
+    tur: "reddedildi",
+    kod: EAN13,
+    metin: "Not in the catalogue",
+    eylemler: [eylem],
+  });
+  assert.deepEqual(titresim, [TITRESIM.hata]);
+  titresim.length = 0;
+  const kabul = kameraSonucunuBildir(oku(20), { onOkut: () => ({ tur: "kabul", ad: "Bath towel", ayrinti: "Grey · 70×140" }), ses: false });
+  assert.ok(kabul.tur === "okundu" && kabul.ad === "Bath towel" && kabul.ayrinti === "Grey · 70×140" && kabul.okutma.kod === EAN13, JSON.stringify(kabul));
+  assert.deepEqual(titresim, [TITRESIM.basari]);
+});
+
+test("kamera: söz verilen yanıt (Ürün bul, Ürünler) bekliyor olur; ses yanıt gelince; reddedilen söz arama hatası", async (t) => {
+  const titresim = titresimDinle(t);
+  const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+  const oku = (z: number) => isleyici.isle(`]E0${EAN13}`, "kamera", z);
+  let coz: (d: { tur: "kabul"; ad: string } | string) => void = () => {};
+  const b = kameraSonucunuBildir(oku(0), { onOkut: () => new Promise((c) => (coz = c)), ses: false });
+  assert.ok(b.tur === "bekliyor" && b.kod === EAN13, JSON.stringify(b));
+  assert.deepEqual(titresim, [], "ses yanıttan sonra");
+  coz({ tur: "kabul", ad: "Bath towel" });
+  const kesin: KameraKesinSonuc = await b.sonuc;
+  assert.ok(kesin.tur === "okundu" && kesin.ad === "Bath towel" && kesin.okutma.kod === EAN13);
+  assert.deepEqual(titresim, [TITRESIM.basari]);
+  // Söz ret cümlesiyle sonuçlandı
+  titresim.length = 0;
+  const yok = kameraSonucunuBildir(oku(10), { onOkut: async () => "Not in the catalogue", ses: false });
+  assert.ok(yok.tur === "bekliyor");
+  assert.deepEqual(await yok.sonuc, { tur: "reddedildi", kod: EAN13, metin: "Not in the catalogue" });
+  assert.deepEqual(titresim, [TITRESIM.hata]);
+  // Söz reddedildi (ağ): şubenin dilinde arama hatası
+  titresim.length = 0;
+  const hata = kameraSonucunuBildir(oku(20), { onOkut: () => Promise.reject(new Error("ağ")), ses: false, dil: "en" });
+  assert.ok(hata.tur === "bekliyor");
+  assert.deepEqual(await hata.sonuc, { tur: "reddedildi", kod: EAN13, metin: "Couldn't look the product up. Check the connection and scan again" });
+  assert.deepEqual(titresim, [TITRESIM.hata]);
+});
+
+test("kamera: KAMERA_ARAMA_EN_UZUN_MS'yi aşan arama arama hatasıyla biter; geç gelen yanıt yok sayılır", async (t) => {
+  const titresim = titresimDinle(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+  let coz: (d: null) => void = () => {};
+  const b = kameraSonucunuBildir(isleyici.isle(`]E0${EAN13}`, "kamera", 0), { onOkut: () => new Promise((c) => (coz = c)), ses: false, dil: "tr" });
+  assert.ok(b.tur === "bekliyor");
+  let bitti = false;
+  void b.sonuc.then(() => (bitti = true));
+  t.mock.timers.tick(KAMERA_ARAMA_EN_UZUN_MS - 1);
+  await Promise.resolve();
+  assert.equal(bitti, false);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await b.sonuc, { tur: "reddedildi", kod: EAN13, metin: barkodMetinleri("tr").kameraAramaHatasi });
+  coz(null);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(titresim, [TITRESIM.hata], "geç gelen yanıtın sesi çalmaz");
+});
+
 test("döngü ölçülü: başlangıçlar arası en az 100 ms, yavaş algılamada ara uzar (en çok 500 ms)", () => {
   assert.equal(KAMERA_ARALIK_MS, 100);
   assert.equal(sonrakiBekleme(0), 100);
@@ -184,7 +401,7 @@ test("hata nedenleri: izin, kamera yok, http, meşgul; şubenin dilinde sade cü
   assert.equal(kameraHatasi("AbortError"), "mesgul");
   assert.equal(kameraHatasi("TypeError"), "desteklenmiyor");
   assert.equal(kameraHatasi(null), "acilmadi");
-  const nedenler: KameraHatasi[] = ["izin", "yok", "guvensiz", "mesgul", "desteklenmiyor", "yuklenemedi", "acilmadi"];
+  const nedenler: KameraHatasi[] = ["izin", "yok", "guvensiz", "mesgul", "desteklenmiyor", "yuklenemedi", "acilmadi", "durdu"];
   const tr = new Set(nedenler.map((n) => kameraHataMetni(n, "tr")));
   const en = new Set(nedenler.map((n) => kameraHataMetni(n, "en")));
   assert.equal(tr.size, nedenler.length, "her nedenin kendi cümlesi");
@@ -200,6 +417,83 @@ test("hata nedenleri: izin, kamera yok, http, meşgul; şubenin dilinde sade cü
   for (const dil of ["tr", "en"] as const) assert.doesNotMatch(kameraHataMetni("izin", dil), /kilit|lock|adres çubu|address bar/i, dil);
   assert.equal(barkodMetinleri("tr").kameraBaslat, "Kamerayı başlat");
   assert.equal(barkodMetinleri("en").kameraBaslat, "Start camera");
+  assert.equal(kameraHataMetni("durdu", "tr"), "Kamera durdu. Yeniden deneyin");
+  assert.equal(kameraHataMetni("durdu", "en"), "The camera stopped. Try again");
+});
+
+test("telefonla okutmanın metinleri iki dilde; sayılar şubenin biçiminde, İngilizcede Türkçe harf yok", () => {
+  const tr = barkodMetinleri("tr");
+  const en = barkodMetinleri("en");
+  const ciftler: [string, string, string][] = [
+    ["kameraDuraklat", tr.kameraDuraklat, en.kameraDuraklat],
+    ["kameraSurdur", tr.kameraSurdur, en.kameraSurdur],
+    ["kameraBekletildi", tr.kameraBekletildi, en.kameraBekletildi],
+    ["kameraBosta", tr.kameraBosta, en.kameraBosta],
+    ["kameraYakinlik", tr.kameraYakinlik(2), en.kameraYakinlik(2)],
+    ["kameraListeBos", tr.kameraListeBos, en.kameraListeBos],
+    ["kameraSonuc", tr.kameraSonuc("Bath towel Grey", 1_200), en.kameraSonuc("Bath towel Grey", 1_200)],
+    ["kameraAzalt", tr.kameraAzalt("Towel"), en.kameraAzalt("Towel")],
+    ["kameraArtir", tr.kameraArtir("Towel"), en.kameraArtir("Towel")],
+    ["kameraAdetDugmesi", tr.kameraAdetDugmesi("Towel", 3), en.kameraAdetDugmesi("Towel", 3)],
+    ["kameraAdet", tr.kameraAdet, en.kameraAdet],
+    ["kameraAdetSifir", tr.kameraAdetSifir, en.kameraAdetSifir],
+    ["kameraAdetCok", tr.kameraAdetCok(100_000), en.kameraAdetCok(100_000)],
+    ["kameraSil", tr.kameraSil, en.kameraSil],
+    ["kameraTamam", tr.kameraTamam, en.kameraTamam],
+    ["kameraVazgec", tr.kameraVazgec, en.kameraVazgec],
+    ["kameraGeriAl", tr.kameraGeriAl, en.kameraGeriAl],
+    ["kameraGeriAlindi", tr.kameraGeriAlindi, en.kameraGeriAlindi],
+    ["kameraBilinmeyen", tr.kameraBilinmeyen, en.kameraBilinmeyen],
+    ["kameraBilinmeyenSayim", tr.kameraBilinmeyenSayim(EAN13), en.kameraBilinmeyenSayim(EAN13)],
+    ["kameraBilinmeyenFis", tr.kameraBilinmeyenFis(EAN13), en.kameraBilinmeyenFis(EAN13)],
+    ["kameraArsivFis", tr.kameraArsivFis("Towel"), en.kameraArsivFis("Towel")],
+    ["kameraAraniyor", tr.kameraAraniyor, en.kameraAraniyor],
+    ["kameraAramaHatasi", tr.kameraAramaHatasi, en.kameraAramaHatasi],
+    ["kameraYenidenOkut", tr.kameraYenidenOkut, en.kameraYenidenOkut],
+    ["kameraListedeAra", tr.kameraListedeAra, en.kameraListedeAra],
+    ["kameraBarkodAlani", tr.kameraBarkodAlani, en.kameraBarkodAlani],
+    ["kameraTercih", tr.kameraTercih, en.kameraTercih],
+    ["kameraTercihAciklama", tr.kameraTercihAciklama, en.kameraTercihAciklama],
+    ["kameraYenilemeOnayi", tr.kameraYenilemeOnayi, en.kameraYenilemeOnayi],
+    ["kameraYenileVeAc", tr.kameraYenileVeAc, en.kameraYenileVeAc],
+    ["kameraHataDurdu", tr.kameraHataDurdu, en.kameraHataDurdu],
+  ];
+  for (const [ad, t, e] of ciftler) {
+    assert.ok(t.trim() && e.trim() && t !== e, ad);
+    assert.doesNotMatch(e, /[çğışöüÇĞİŞÖÜ]/, `en.${ad}`);
+    assert.doesNotMatch(`${t}\n${e}`, /\.$/m, `${ad}: sonda nokta yok`);
+  }
+  // Kalıpların hepsi tabloda; iki dilde aynı anahtarlar
+  assert.deepEqual(Object.keys(BARKOD_KALIPLARI.tr).sort(), Object.keys(BARKOD_KALIPLARI.en).sort());
+  for (const ad of Object.keys(BARKOD_KALIPLARI.en)) assert.ok(ciftler.some(([a]) => a === ad), ad);
+  assert.equal(tr.kameraSonuc("Bath towel Grey", 1_200), "Bath towel Grey, adet 1.200");
+  assert.equal(en.kameraSonuc("Bath towel Grey", 1_200), "Bath towel Grey, quantity 1,200");
+  assert.equal(tr.kameraYakinlik(2), "Yakınlaştırma: 2×");
+  assert.equal(en.kameraAdetCok(100_000), "The most you can enter is 100,000");
+  assert.equal(tr.kameraBilinmeyenSayim(EAN13), `${EAN13} katalogda yok. Yine de sayıldı; yanlış okutulduysa geri alın`);
+  assert.equal(tr.kameraBilinmeyenFis(EAN13), `${EAN13} katalogda yok. Bu satır dururken belge tamamlanamaz: ürünü ekleyin ya da okutmayı geri alın`);
+  assert.equal(en.kameraArsivFis("Towel"), "Towel is archived. The document can't be completed while this line is on it");
+  assert.equal(en.kameraAramaHatasi, "Couldn't look the product up. Check the connection and scan again");
+  assert.equal(tr.kameraTercih, "Bu cihazda kamerayla okut");
+  assert.equal(en.kameraTercih, "Scan with the camera on this device");
+  assert.equal(barkodMetinleri("sw").kameraGeriAl, "Geri al", "tanınmayan dil Türkçe");
+});
+
+test("sabitler: bant, boşta kapanma, arama süresi, parlama, yerel algılayıcının karesi; değişmeyenler yerinde", () => {
+  assert.deepEqual(KAMERA_BANT, { genislik: 0.86, yukseklik: 0.36 });
+  assert.equal(KAMERA_BANT_PAYI, 0.12);
+  assert.equal(KAMERA_YEREL_UZUN_KENAR, 1280);
+  assert.equal(KAMERA_BOSTA_MS, 180_000);
+  assert.equal(KAMERA_ARAMA_EN_UZUN_MS, 10_000);
+  assert.equal(KAMERA_PARLAMA_MS, 250);
+  assert.equal(KAMERA_ARALIK_MS, 100);
+  assert.equal(KAMERA_EN_UZUN_ARALIK_MS, 500);
+  assert.equal(KAMERA_KARE_UZUN_KENAR, 960);
+  assert.equal(KAMERA_SUSTURMA_MS, 1500);
+  assert.equal(KAMERA_KACIS_KARE, 3);
+  assert.equal(KAMERA_ACILIS_MS, 10_000);
+  assert.equal(KAMERA_TERCIH_ANAHTARI, "laf:barkod-kamera:tercih");
+  assert.notEqual(KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI);
 });
 
 test("WebAssembly panelin kendi kökeninden: public/barkod'daki dosya paketin sürümü ve özetiyle aynı; CDN'e gidilmez", async () => {

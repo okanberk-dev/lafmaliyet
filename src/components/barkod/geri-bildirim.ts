@@ -1,8 +1,11 @@
 "use client";
 
 import { audioState, play, unlockAudio } from "@/components/panel/live/sounds";
-import type { KameraSonucu } from "@/lib/barkod/kamera";
+import type { KameraKesinSonuc, KameraSonucu } from "@/lib/barkod/kamera";
+import { KAMERA_ARAMA_EN_UZUN_MS } from "@/lib/barkod/kamera-anahtar";
+import { barkodMetinleri } from "@/lib/barkod/metin";
 import type { IslemSonucu, Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
+import { yanitCoz, type OkutDonusu, type OkutmaYaniti } from "@/lib/barkod/yanit";
 
 /**
  * Okutmanın ses ve titreşim geri bildirimi (KP-47a; docs/BARKOD.md): başarıda kısa tiz bip, okunamayınca pes iki ton.
@@ -58,25 +61,61 @@ export function sonucuBildir(
   else s.onHata?.(sonuc.hata);
 }
 
+/** Ekranın kamera okutmasına dönüşü: yanıt ya da yanıtın sözü (ürünü sunucuda arayan ekran) */
+export type KameraOkutDonusu = OkutDonusu | Promise<OkutDonusu>;
+
+/** Kameranın bildirim seçenekleri: ekran, okunamayan, ses, titreşim ve arama hatasının dili */
+export interface KameraBildirimi {
+  onOkut: (okutma: Okutma) => KameraOkutDonusu;
+  onHata?: (hata: OkutmaHatasi) => void;
+  ses?: boolean;
+  titresim?: boolean;
+  /** Arama hatası cümlesinin dili (şubenin dili; tanınmayan Türkçe) */
+  dil?: string | null;
+}
+
+function sozMu(d: KameraOkutDonusu): d is Promise<OkutDonusu> {
+  return typeof (d as { then?: unknown } | null | undefined)?.then === "function";
+}
+
+/** Ekranın yanıtının sesi ve pencerenin kesin sonucu: kabulde başarı, uyarıda ve retde hata sesi */
+function yanitiBildir(y: OkutmaYaniti, okutma: Okutma, s: KameraBildirimi): KameraKesinSonuc {
+  okutmaGeriBildirimi(y.tur === "kabul" ? "basari" : "hata", s);
+  if (y.tur === "kabul") return { tur: "okundu", okutma, ...(y.ad !== undefined ? { ad: y.ad } : {}), ...(y.ayrinti !== undefined ? { ayrinti: y.ayrinti } : {}) };
+  if (y.tur === "uyari") return { tur: "uyari", kod: okutma.kod, metin: y.metin, ...(y.ad !== undefined ? { ad: y.ad } : {}) };
+  return { tur: "reddedildi", kod: okutma.kod, metin: y.metin, ...(y.eylemler ? { eylemler: y.eylemler } : {}) };
+}
+
 /**
  * Kameranın okutmasının sonucunu bildirir (KP-47b). Okutma kutusunun yolundan tek farkı sıra: önce ekran okutmayı alır,
- * sonra ses çalar. Ekran reddederse (`onOkut` ret cümlesini döndürür: sayımda metreyle satılan ürün, okutmaya kapanmış
- * belge) başarı bipi yerine okunamadının sesi ve titreşimi; sonuç `reddedildi` olur, pencere cümleyi gösterir (ekranın
- * uyarısı tam ekran pencerenin arkasında kalır)
+ * sonra ses çalar; ekranın yanıtı (yanit.ts) sesi seçer. Kabulde başarı bipi; uyarıda (yazıldı ama katalogda yok) ve
+ * retde (sayımda metreyle satılan ürün, okutmaya kapanmış belge, bulunamayan ürün) okunamadının sesi ve titreşimi, pencere
+ * ekranın cümlesini gösterir (ekranın uyarısı tam ekran pencerenin arkasında kalır). Ekran söz döndürürse (ürünü sunucuda
+ * arayan Ürün bul, Ürünler) sonuç `bekliyor` olur, ses söz sonuçlanınca çalar; reddedilen söz ve KAMERA_ARAMA_EN_UZUN_MS'yi
+ * aşan arama arama hatasıdır, geç gelen yanıt yok sayılır
  */
-export function kameraSonucunuBildir(
-  sonuc: IslemSonucu,
-  s: { onOkut: (okutma: Okutma) => string | null | void; onHata?: (hata: OkutmaHatasi) => void; ses?: boolean; titresim?: boolean },
-): KameraSonucu {
+export function kameraSonucunuBildir(sonuc: IslemSonucu, s: KameraBildirimi): KameraSonucu {
   if (sonuc.tur !== "okundu") {
     sonucuBildir(sonuc, s);
     return sonuc;
   }
-  const ret = s.onOkut(sonuc.okutma);
-  if (typeof ret === "string" && ret) {
-    okutmaGeriBildirimi("hata", s);
-    return { tur: "reddedildi", kod: sonuc.okutma.kod, metin: ret };
-  }
-  okutmaGeriBildirimi("basari", s);
-  return sonuc;
+  const { okutma } = sonuc;
+  const d = s.onOkut(okutma);
+  if (!sozMu(d)) return yanitiBildir(yanitCoz(d), okutma, s);
+  const aramaHatasi = (): OkutmaYaniti => ({ tur: "ret", metin: barkodMetinleri(s.dil).kameraAramaHatasi });
+  const kesin = new Promise<KameraKesinSonuc>((coz) => {
+    let bitti = false;
+    const bitir = (y: OkutmaYaniti) => {
+      if (bitti) return;
+      bitti = true;
+      clearTimeout(sure);
+      coz(yanitiBildir(y, okutma, s));
+    };
+    const sure = setTimeout(() => bitir(aramaHatasi()), KAMERA_ARAMA_EN_UZUN_MS);
+    d.then(
+      (y) => bitir(yanitCoz(y)),
+      () => bitir(aramaHatasi()),
+    );
+  });
+  return { tur: "bekliyor", kod: okutma.kod, sonuc: kesin };
 }
