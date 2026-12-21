@@ -54,7 +54,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 17);
+  assert.equal(OP_SPECS.length, 21);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -122,6 +122,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   assert.deepEqual(importedActions("src/server/assistant-ops/apply.ts"), {
     cari: ["saveSupplierPayment"],
     "cash-outs": ["saveCashOut"],
+    // Personel kartları (AS1-5): dar eylemler; saveStaff değil
+    costs: ["endStaff", "hireStaff", "restoreStaffPay", "setStaffPay"],
     expenses: ["saveExpenseEntry"],
     ingredients: ["setIngredientEstimate", "updateIngredientPrice"],
     invoices: ["restoreInvoicePayment", "setInvoicePayment"],
@@ -129,6 +131,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     "menu-status": ["setSoldOut"],
     parasut: ["saveProductLink"],
     products: ["updateProductPrice"],
+    // Reçete satırı (AS1-5): öneri ve geri çekme; reçeteyi doğrudan yazan saveRecipe değil
+    "recipe-requests": ["proposeRecipeChanges", "withdrawRecipeChange"],
     reminders: ["markReminderDone", "restoreReminder", "saveReminder", "setReminderActive"],
     "stok-girisi": ["addStockEntries"],
     vardiya: ["saveShiftWeekAction"],
@@ -180,7 +184,9 @@ test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın 
   // Onay eylemi bir Server Action; onay, vazgeç ve geri al yalnız orada
   const action = read("src/server/actions/assistant-ops.ts");
   assert.match(action, /^"use server";/);
-  for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${fn === "undoAssistantOp" ? ", diffSeen: boolean" : ""}\\)[\\s\\S]*?await requireAdmin\\(\\);`), fn);
+  // Onayla'nın ikinci değişkeni çift onayın yeniden yazılan tutarları (AS1-5); sunucu saklı kartla karşılaştırır
+  const params: Record<string, string> = { confirmAssistantOp: ", typed: readonly string\\[\\] = \\[\\]", undoAssistantOp: ", diffSeen: boolean" };
+  for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${params[fn] ?? ""}\\)[\\s\\S]*?await requireAdmin\\(\\);`), fn);
   // Tüketim tek koşullu UPDATE: sahibi, durumu ve süresi aynı sorguda
   const store = code("src/server/assistant-ops/store.ts");
   assert.match(store, /eq\(s\.assistantOps\.id, id\), eq\(s\.assistantOps\.userId, userId\), eq\(s\.assistantOps\.status, "pending"\), gt\(s\.assistantOps\.expiresAt, now\)/);

@@ -12,7 +12,7 @@
  * - Hiçbir zaman "bütün aylar" ('all') yazılmaz; yemek kartı işareti değişmez (o ayın işareti taşınır).
  */
 
-import { planVersionChange, shiftMonth, versionAt } from "@/lib/calc/engine";
+import { planVersionChange, shiftMonth } from "@/lib/calc/engine";
 
 /** Bir ayın ücreti: net maaş, ek ödeme, yemek kartı işareti ve part-time günlük ücret */
 export interface PayValues {
@@ -45,8 +45,12 @@ export function timelineOf(base: PayValues, versions: readonly PayVersion[]): Pa
   return { base: payOf(base), versions: [...versions].map((v) => ({ fromMonth: v.fromMonth, ...payOf(v) })).sort((a, b) => a.fromMonth.localeCompare(b.fromMonth)) };
 }
 
-/** O ayda geçerli ücret */
-export const payAt = (t: PayTimeline, month: string): PayValues => payOf(versionAt(t.versions, month) ?? t.base);
+/** O ayda geçerli ücret: ayı o aydan önce ya da o ay olan son sürüm, yoksa taban (motorun staffAt kuralı) */
+export function payAt(t: PayTimeline, month: string): PayValues {
+  let found: PayVersion | undefined;
+  for (const v of t.versions) if (v.fromMonth <= month && (!found || v.fromMonth >= found.fromMonth)) found = v;
+  return payOf(found ?? t.base);
+}
 
 /** İki çizelge aynı mı (taban ve bütün sürümler, ayıyla) */
 export function sameTimeline(a: PayTimeline, b: PayTimeline): boolean {
