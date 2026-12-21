@@ -71,7 +71,7 @@ Doğrulanan dayanaklar:
 | İzni verenin "adına" bağlamı (oturumu çerez yerine iznin sahibinden okutur) ve rota işleyicisinde fırlatmayan ekran yenileme | `src/server/kalici-izin-baglami.ts` (+ `src/server/auth/dal.ts` › `standingUser`); `src/server/ekran-yenile.ts` |
 | Kalıcı iznin zil satırları ve Ayarlar kartı | `src/server/bell/asistan-izni.ts`; `src/app/panel/ayarlar/asistan-izinleri-card.tsx`, `asistan-izinleri.tsx`, eylemleri `src/server/actions/asistan-izinleri.ts` |
 | Hafıza (§ 1.21): kuralları ve istemin bloğu (saf), kaydı, sohbetin aracı | `src/lib/assistant/hafiza.ts`; `src/server/asistan-hafiza.ts`; `src/server/ai/assistant/hafiza-tool.ts` |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); kalıcı izin ve hafıza `tests/asistan-kalici-izin.test.ts` (saf: izne açık işler, yüksek risk ve stok reddi, 90 gün, sınır, hafızanın kuralları ve aracı, istemin bloğu, kaynak taraması), `tests/asistan-kalici-izin-db.test.ts` (Postgres; izin yokken yazım yok, sınır içinde uygulama ve 24 saatlik Geri al, sınır aşımında yalnız kart, 90 gün, pasif hesap ve düşen rol, yüksek riskli ve stok izninin reddi, kapalı ay ve rol kapısının asıl eylemden geçmesi, aynı gün bir kez, acil kapatma, hafıza) |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); kalıcı izin ve hafıza `tests/asistan-kalici-izin.test.ts` (saf: izne açık işler, yüksek risk ve stok reddi, 90 gün, sınır, hafızanın kuralları ve aracı, istemin bloğu, kaynak taraması), `tests/asistan-kalici-izin-db.test.ts` (Postgres; izin yokken yazım yok, sınır içinde uygulama ve 24 saatlik Geri al, sınır aşımında yalnız kart, 90 gün, pasif hesap ve düşen rol, yüksek riskli ve stok izninin reddi, kapalı ay ve rol kapısının asıl eylemden geçmesi, aynı gün bir kez, acil kapatma, elle yazılmış vardiya hücresinin korunması, şubesi kapanan izin, önizlemenin sorusu, süre yetmemesi ve yarıda kesilen çalıştırma, hafıza) |
 
 ---
 
@@ -626,19 +626,25 @@ izin vermedikçe sabah işi hiçbir şey yazmaz.** Var olan kartların davranı�
   işlem geçmişine yazılır.
 - **İzne açık işler elle sayılır** (`src/lib/assistant/kalici-izin.ts` › `STANDING_TEMPLATES`): düşük ya da orta riskli,
   sonuç kartının Geri al'ıyla geri alınan, yöneticinin açabildiği ve girdisi tarihten kalıba dökülebilen işler. Bugün üç:
-  `vardiya_hafta_kopyala` (bu hafta geçen haftadan ya da gelecek hafta bu haftadan; şube izinde), `urun_tukendi_yap` ve
-  `urun_satisa_ac` (ürün adıyla). Serbest girdi yok: kalıp çalışma günü sözleşmenin girdisine çevrilir ve sözleşmenin şeması
+  `vardiya_hafta_kopyala` (bu hafta geçen haftadan ya da gelecek hafta bu haftadan; şube izinde; **yalnız hedefte boş olan
+  hücrelere yazar**, Vardiya ekranındaki "Geçen haftayı kopyala" gibi: müdürün elle yazdığı hücre ezilmez; sohbetin kartı
+  ise eskisi gibi, onu bir insan onaylar), `urun_tukendi_yap` ve `urun_satisa_ac` (ürün adıyla). Serbest girdi yok: kalıp çalışma günü sözleşmenin girdisine çevrilir ve sözleşmenin şeması
   yeniden ayrıştırır. **Yüksek riskli sözleşmeye (para hareketi, ücret) izin verilmez** (ret: "Yüksek riskli işleme … kalıcı
   izin verilmez"); kartla geri alınamayan (ekrandan silinen) ve **stok defterine yazan** işler (sayım, mal girişi) de kapalı:
   kalıcı izin mühürlü stok dönemine hiçbir yoldan dokunamaz. Satıra elle yazılmış böyle bir izni koşucu çalıştırmaz, kapatır.
 - **Sabah işi** (`/api/cron/gunluk`, 08:00; adım `asistanIzni`, Ayarlar › Günlük işler; site menüsünün eşitlemesinden sonra,
-  sabah işinin süre sınırı içinde; yetişmeyen izin sıradaki gününde): her açık izin için sırayla
-  1. **kapanış:** süresi dolan, izni veren hesabı pasifleşen ya da kaldırılan, yöneticiliği düşen ya da kalıbı geçersiz izin
-     kapanır (zile "Kalıcı izin kapandı");
+  sabah işinin süre sınırı içinde; son başlama anı geçince günü gelmiş kalan izinlerin sonucu "yapılamadı: süre yetmedi"
+  olur, zile düşer, adımın notunda sayılır; gün üstlenilmez, seçili bir sonraki gününde yeniden denenir): her açık izin için
+  sırayla
+  1. **kapanış:** süresi dolan, izni veren hesabı pasifleşen ya da kaldırılan, yöneticiliği düşen, **şubesi kapanan** (kütükte
+     etkin fiziksel şube değil) ya da kalıbı geçersiz izin kapanır (zile "Kalıcı izin kapandı");
   2. **gün:** seçili gün değilse ya da bugün çalıştıysa geçilir; çalıştırma tek koşullu UPDATE ile üstlenilir (aynı izin aynı
-     gün iki kez çalışmaz);
+     gün iki kez çalışmaz). Üstlenirken sonuç yerine "sonucu belirsiz" yazılır, kart açılınca kartın kimliğiyle; sonuç gelince
+     üzerine yazılır. İşlev yarıda kesilirse zilde ve Ayarlar'da "sonucu belirsiz" kalır (Kartı aç kartı bulur);
   3. **kuru çalıştırma:** sohbetin kart yolu (`planOp`: rol, şema, önizleme, kapalı ay; salt okur, yalnız bekleyen plan
-     satırı yazar). Değişiklik yoksa iş yok; kart açılamazsa (bulunamadı, kapalı ay) "yapılamadı";
+     satırı yazar). Değişiklik yoksa iş yok; kart açılamazsa (bulunamadı, kapalı ay) "yapılamadı". Önizlemenin sorusu (ör.
+     ürünün adı birden çok ürüne uyuyor) modele yazılmıştır; zile onun yerine sabit metin gider ("İzin bugün tek bir kayda
+     çözülemedi …");
   4. **sınır:** değişecek kayıt sayısı (planın saklanan verisinden, çok adımlı planın sayımıyla) ya da para etkisinin mutlak
      toplamı (kartın para etkisi, motorun kendi hesabı) izni aşarsa **yazılmaz, yalnız kart bırakılır**: kart 24 saat
      bekler, zil "Asistan onayınızı bekliyor", Ayarlar'da "Kartı aç" kartı sohbete getirir (Onayla, Vazgeç kartın kendi

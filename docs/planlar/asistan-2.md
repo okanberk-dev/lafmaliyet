@@ -254,13 +254,15 @@ eylemler hiçbir sözleşmede yok.
    **Yapıldı (21 Aralık 2026):** `assistant_standing` (iş, kalıp, şube, haftanın günleri, en çok kayıt, en çok para etkisi,
    en çok 90 gün) ve `assistant_prefs` (göç `0148_asistan_kalici_izin_hafiza`, yalnız ekleme; izin tablosu boş başlar).
    Varsayılan olarak hiç izin yok: yalnız yönetici Ayarlar › Asistan: izinler ve hafıza'dan verir, her yönetici tek
-   dokunuşla kapatır. İzne açık işler üç (`vardiya_hafta_kopyala`, `urun_tukendi_yap`, `urun_satisa_ac`); yüksek riskli,
+   dokunuşla kapatır. İzne açık işler üç (`vardiya_hafta_kopyala`: yalnız hedefte boş hücrelere, elle yazılmış hücre ezilmez;
+   `urun_tukendi_yap`, `urun_satisa_ac`); yüksek riskli,
    kartla geri alınamayan ve stok defterine yazan sözleşmeye izin verilmez. Sabah işi (`asistanIzni` adımı) izni önce kuru
    çalıştırır (`planOp`), sınırı aşan çalıştırma yazmaz yalnız 24 saatlik kart bırakır, sınır içindeyse kartın Onayla yoluyla
    (`confirmOp`: asıl eylemin yetki, kapalı ay ve mühür denetimleri) uygular, zile "Asistan yaptı" yazar; Geri al 24 saat.
    Cron'un oturumsuz isteği için güvenli "adına" bağlamı: `kaliciIzinAdina` (yalnız koşucu) açıkken eylemin kapısı oturumu
-   iznin sahibinin bugünkü satırından okur; pasifleşen ya da yöneticiliği düşen kişinin izni kapanır, kuru çalıştırmadan
-   sonra düşen rol eylemin kapısında durur. Hafıza `hafiza_ekle` ile yalnız kullanıcının açık "hatırla" isteğinde yazılır,
+   iznin sahibinin bugünkü satırından okur; pasifleşen ya da yöneticiliği düşen kişinin ve şubesi kapanan izin kapanır, kuru
+   çalıştırmadan sonra düşen rol eylemin kapısında durur. Süre yetmediği için başlanamayan ya da yarıda kesilen çalıştırma
+   zilde ve Ayarlar'da görünür. Hafıza `hafiza_ekle` ile yalnız kullanıcının açık "hatırla" isteğinde yazılır,
    istemde ayrı üçüncü blok (önbellek bozulmaz), Ayarlar'da listelenir ve silinir. Ses kanalına araç eklenmedi
    ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.21).
 9. **AS1-9 değerlendirme seti CI'da**; EL1 ses kanalına taslak.
