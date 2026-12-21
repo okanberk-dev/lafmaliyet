@@ -101,9 +101,10 @@ test("(c) haftalık özet: kasa maddesi ve kasa cirosu satırı şubenin parası
   assert.match(e.html, /Nairobi/);
 });
 
-test("(c) haftalık taban yabancı şubede şubenin parasıyla aynı sayı: 100 birim (para dönüşümü yok; PARA-BICIMI › PN09)", () => {
-  // Karar (17 Aralık 2026, KALANLAR): taban para birimine göre ayarlanmaz; Nairobi'de 100 KES altı kasa eksiği madde
-  // olmaz, 100 KES ve üstü olur. Tabanı birime bağlamak (şube profilinde birim başına değer) ayrı dilimdir
+test("(c) haftalık taban: girilmemişken yabancı şubede şubenin parasıyla aynı sayı, 100 birim (para dönüşümü yok; PARA-BICIMI › PN09)", () => {
+  // Karar (17 Aralık 2026, KALANLAR): taban para birimine göre çevrilmez; tabanı girilmemiş Nairobi'de 100 KES altı kasa
+  // eksiği madde olmaz, 100 KES ve üstü olur. Şubenin kendi tabanı şube ayarıdır (PN09-taban, `ozet.taban`; Şube
+  // ayarları › Haftalık özetin tabanı): tests/ozet-tabani.test.ts ve tests/ozet-tabani-db.test.ts
   assert.equal(WEEKLY_MIN_TL, 100);
   const W = weekInfo("2026-11-30");
   const para = subeParasi(NAIROBI);
