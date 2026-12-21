@@ -1,4 +1,5 @@
 import { MONTH_NAMES } from "./constants";
+import { kurus } from "./money";
 import type { ParaBirimi } from "./sube-tipi";
 
 const nf = (min: number, max: number) =>
@@ -169,7 +170,7 @@ export function belgeParasi(v: number | null | undefined, kod: string | null | u
   if (v === null || v === undefined || !Number.isFinite(v)) return "–";
   const k = (kod ?? "").trim().toUpperCase();
   if (!k) return PARA_BILINMIYOR;
-  const d = Number.isInteger(Math.round(v * 100) / 100) ? 0 : 2;
+  const d = Number.isInteger(kurus(v)) ? 0 : 2;
   return `${num(v, d, d)}${NBSP}${k}`;
 }
 

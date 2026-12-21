@@ -364,6 +364,16 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["addStockTransfer", "saveStockLedgerKip"],
   },
   {
+    id: "ozet-tabani",
+    kind: "rehber",
+    topic: "Başka para birimli şubenin haftalık özet tabanı",
+    keywords: ["haftalık özet tabanı", "özet tabanı", "en küçük tutar", "haftalık özet eşiği"],
+    why: "Şubenin haftalık özetine hangi tutarın madde olarak gireceğini değiştirir; tutar şubenin parasıyla yazılır, çevrilmez. Yalnız yönetici, yalnız para birimi Türk lirası olmayan şubede.",
+    path: "/panel/subeler",
+    steps: ["Şubeler › şube › Haftalık özetin tabanı › tutarlı madde (ve stok farkı) › Kaydet.", "Boş bırakılırsa bugünkü sayılar geçer (100, stok farkında 500)."],
+    actions: ["saveOzetTabani"],
+  },
+  {
     id: "stok-duzeltme-iptal",
     kind: "rehber",
     topic: "Tutarlı mal girişi, stok düzeltmesi ve stok kaydını iptal etmek",
