@@ -441,6 +441,24 @@ test("rehber: konular gerçek ekranlara gider; silme, toplu ve şifreli işler b
   assert.deepEqual(searchGuides("zzzz"), []);
 });
 
+test("istem ve rehber: her işlem aracı istemin kart listesinde; reçete ve personel rehberi asistanın kartını güvenli yol diye söyler", async () => {
+  // İstemin kart araçları listesi bütün işlem araçlarını sayar (AS1-5'in dördü dahil); reçetede yalnız doğrudan kayıt riskli
+  const list = SYSTEM_PROMPT.split("\n").find((l) => l.startsWith("- Onay kartı hazırlayan işlem araçları:")) ?? "";
+  for (const n of [...OP_NAMES, "cok_adimli_plan"]) assert.match(list, new RegExp(`[:,;] ${n}\\b`), n);
+  assert.match(list, /personel_ucret_degistir \([^)]*'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor, kendin seçme\)/);
+  assert.match(list, /yalnız kartta görünür, sana gelmez: tutarı sohbette yineleme/);
+  const risky = SYSTEM_PROMPT.split("\n").find((l) => l.startsWith("- Yapamadığın ya da riskli bir işlem istenirse")) ?? "";
+  assert.match(risky, /riskli işler \(reçeteyi doğrudan kaydetmek, kasa raporu/);
+  // Rehberin güvenli yolu (islem_rehberi › asistaninYapabildigi) yeni kartları adıyla söyler
+  const ctx = { base: "", now: new Date("2026-12-18T12:00:00+03:00") };
+  const safe = async (konu: string) => ((await islemRehberi.run({ konu }, ctx)).rehberler as { asistaninYapabildigi?: string }[])[0]?.asistaninYapabildigi ?? "";
+  assert.match(await safe("reçeteyi değiştir"), /recete_degisikligi_oner/);
+  for (const konu of ["maaş değiştir", "personel ekle"]) {
+    const text = await safe(konu);
+    for (const n of ["personel_ise_giris", "personel_ucret_degistir", "personel_bitis_ayi"]) assert.match(text, new RegExp(n), `${konu}: ${n}`);
+  }
+});
+
 test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sorusu onu döndürmez; düğmeyi anlatır, asistan mühürlemez", () => {
   const ids = (q: string) => searchGuides(q).map((g) => g.id);
   for (const q of ["dönemi mühürle", "stok dönemini mühürle", "dönem mührü", "yeniden mühürle", "dönemi yeniden mühürle"]) assert.equal(ids(q)[0], "stok-donem-muhru", q);

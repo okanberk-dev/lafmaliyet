@@ -270,6 +270,10 @@ test("sistem istemi: kurallar, araç seçimi, yönetici ekranları ve sözlük; 
     "/panel/parasut#urun-baglantilari",
     "panel_rehberi",
     "parasut_bekleyenler",
+    "personel_ise_giris (tek yeni kişi)",
+    "personel_bitis_ayi (son çalıştığı ay; kişi silinmez)",
+    "personel_ucret_degistir (tek kişinin ücreti;",
+    "recete_degisikligi_oner (tek ürünün tek reçete satırı için öneri; reçete değişmez, Onaylar'a düşer)",
   ]) {
     assert.ok(SYSTEM_PROMPT.includes(must), must);
   }
