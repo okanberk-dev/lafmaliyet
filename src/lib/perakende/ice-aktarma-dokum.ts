@@ -33,6 +33,12 @@ export interface DokumAltKategori {
   tr: string;
   en: string;
   onekler: readonly string[];
+  /**
+   * Karışık önekin ürün adına göre ayrılan kısmı: önek tutar ve ürünün adında sözcüklerden biri geçerse (Türkçe büyük-küçük
+   * harfe duyarsız) ürün bu alt kategoriye girer. Önekin kendi alt kategorisinden (`onekler`) önce denenir; adı tutmayan ürün
+   * önekin alt kategorisine, önek tabloda yoksa kategorisiz kalır
+   */
+  adla?: readonly { onek: string; adlar: readonly string[] }[];
 }
 
 /** Kategori tablosunun üst kategorisi (iki seviye) */
@@ -64,10 +70,12 @@ export interface TedarikciBicimi {
 }
 
 /**
- * Madame Coco'nun önek tablosu (20 Aralık 2026'daki gerçek dökümün 113 önekinden ve ürün adlarından). Tutucu: anlamı ürün
- * adlarından açıkça çıkan önekler; emin olunmayanlar (1KBNYO "banyo seti", 1KRYLS "royal set", 1KMGRC karışık, 1KMSRP
- * "maşrapa", 1KSUPL "supla", 1KKASE kase ile birlikte mini tabak, sufle kabı ve cam fırın tepsisi, 1KALTA sabun değil şap
- * taşı) bilerek tabloda yok, o ürünler kategorisiz kalır; sahibin kararına bırakıldı
+ * Madame Coco'nun önek tablosu (20 Aralık 2026'daki gerçek dökümün 113 önekinden ve ürün adlarından). Anlamı ürün adlarından
+ * açıkça çıkan önekler. 21 Aralık 2026 (sahip: "en profesyonel şekilde hallet"): önceden bırakılan önekler de yerleşti; karışık
+ * önekler ürün adıyla ayrılır (`adla`: 1KKASE kase, adında tabak geçen tabak, fırın tepsisi ve sufle kabı fırın kabı; 1KMGRC'de
+ * sabunluk banyo aksesuarı, şişe sürahi ve şişe, öbürü kategorisiz); 1KSUPL supla amerikan servis, 1KBNYO banyo seti ve 1KMSRP
+ * maşrapa banyo aksesuarı, 1KALTA şap taşı kişisel bakım. Yalnız 1KRYLS ("royal set": ne olduğu adından çıkmıyor) tabloda yok,
+ * o ürünler kategorisiz kalır (ürünün sayfasından elle verilir)
  */
 const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
   {
@@ -84,7 +92,7 @@ const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
       { tr: "Kırlent kılıfı", en: "Cushion covers", onekler: ["1KKIRL"] },
       { tr: "Koltuk şalı", en: "Sofa throws", onekler: ["1KKSAL"] },
       { tr: "Masa örtüsü ve runner", en: "Tablecloths and runners", onekler: ["1KMAOR", "1KRUNR"] },
-      { tr: "Amerikan servis", en: "Placemats", onekler: ["1KASRV"] },
+      { tr: "Amerikan servis", en: "Placemats", onekler: ["1KASRV", "1KSUPL"] },
     ],
   },
   {
@@ -95,16 +103,17 @@ const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
       { tr: "Plaj havlusu", en: "Beach towels", onekler: ["1KPLJH"] },
       { tr: "Bornoz", en: "Bathrobes", onekler: ["1KBORN"] },
       { tr: "Banyo paspası", en: "Bath mats", onekler: ["1KBAPA"] },
+      { tr: "Banyo aksesuarı", en: "Bath accessories", onekler: ["1KBNYO", "1KMSRP"], adla: [{ onek: "1KMGRC", adlar: ["sabunluk"] }] },
     ],
   },
   {
     tr: "Sofra",
     en: "Tableware",
     alt: [
-      { tr: "Tabak", en: "Plates", onekler: ["1KTABA", "1KCAYT"] },
+      { tr: "Tabak", en: "Plates", onekler: ["1KTABA", "1KCAYT"], adla: [{ onek: "1KKASE", adlar: ["tabak"] }] },
       { tr: "Yemek takımı", en: "Dinner sets", onekler: ["1KYSET"] },
       { tr: "Kahvaltı takımı", en: "Breakfast sets", onekler: ["1KKSET"] },
-      { tr: "Kase", en: "Bowls", onekler: ["1KCAME"] },
+      { tr: "Kase", en: "Bowls", onekler: ["1KCAME", "1KKASE"] },
       { tr: "Kupa", en: "Mugs", onekler: ["1KKUPA", "1KKUPS", "1KSZKP"] },
       { tr: "Bardak", en: "Glasses", onekler: ["1KBARD"] },
       { tr: "Kadeh", en: "Stemware", onekler: ["1KKADE"] },
@@ -113,7 +122,7 @@ const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
       { tr: "Sunum tabağı ve tepsi", en: "Serving platters and trays", onekler: ["1KSERV", "1KTEPS"] },
       { tr: "Çerezlik ve sosluk", en: "Snack and sauce dishes", onekler: ["1KCRZL", "1KSOSL"] },
       { tr: "Şekerlik, sütlük ve yumurtalık", en: "Sugar bowls, milk jugs and egg cups", onekler: ["1KSEKR", "1KSTLK", "1KYMRT"] },
-      { tr: "Sürahi, şişe ve karaf", en: "Jugs, bottles and carafes", onekler: ["1KSURH", "1KSISE"] },
+      { tr: "Sürahi, şişe ve karaf", en: "Jugs, bottles and carafes", onekler: ["1KSURH", "1KSISE"], adla: [{ onek: "1KMGRC", adlar: ["şişe"] }] },
       { tr: "Peçetelik", en: "Napkin holders", onekler: ["1KPETU"] },
     ],
   },
@@ -125,7 +134,7 @@ const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
       { tr: "Tava ve sahan", en: "Pans", onekler: ["1KTAVA", "1KSHAN"] },
       { tr: "Saklama kabı ve kavanoz", en: "Storage containers and jars", onekler: ["1KSAKL", "1KKVNZ", "1KBHRT", "1KYGLK"] },
       { tr: "Kesme tahtası", en: "Chopping boards", onekler: ["1KKEST"] },
-      { tr: "Fırın kabı", en: "Bakeware", onekler: ["1KKEKK"] },
+      { tr: "Fırın kabı", en: "Bakeware", onekler: ["1KKEKK"], adla: [{ onek: "1KKASE", adlar: ["tepsi", "sufle"] }] },
       { tr: "Mutfak gereçleri", en: "Kitchen tools", onekler: ["1KSYCK", "1KLMNS"] },
       { tr: "Önlük ve eldiven", en: "Aprons and oven gloves", onekler: ["1KONLK", "1KELDV"] },
     ],
@@ -174,6 +183,7 @@ const MADAME_COCO_KATEGORILERI: readonly DokumKategori[] = [
       { tr: "Kokulu mum", en: "Scented candles", onekler: ["1KKMUM"] },
       { tr: "Kolonya ve vücut spreyi", en: "Cologne and body mist", onekler: ["1KKLNY", "1KSPRY"] },
       { tr: "Sabun ve duş jeli", en: "Soap and shower gel", onekler: ["1KSBUN", "1KDJEL"] },
+      { tr: "Kişisel bakım", en: "Personal care", onekler: ["1KALTA"] },
     ],
   },
   {
@@ -240,12 +250,27 @@ export function dokumNitelikAdlari(dil: string | null | undefined): { renk: stri
   return dil === "en" ? { renk: "Colour", beden: "Size" } : { renk: "Renk", beden: "Beden" };
 }
 
-/** Grup kodunun önekinden kategori yolu şubenin dilinde ("Banyo > Havlu"); tabloda yoksa null */
-export function dokumKategorisi(bicim: TedarikciBicimi, grupKodu: string | null | undefined, dil: string | null | undefined): string | null {
+/**
+ * Grup kodunun önekinden (karışık önekte ürünün adıyla, `adla`) kategori yolu şubenin dilinde ("Banyo > Havlu"); tabloda
+ * yoksa null
+ */
+export function dokumKategorisi(
+  bicim: TedarikciBicimi,
+  grupKodu: string | null | undefined,
+  dil: string | null | undefined,
+  urunAdi?: string | null,
+): string | null {
   const m = bicim.onek.exec((grupKodu ?? "").trim().toUpperCase());
   if (!m) return null;
+  const yol = (k: DokumKategori, a: DokumAltKategori) => (dil === "en" ? `${k.en} > ${a.en}` : `${k.tr} > ${a.tr}`);
+  const ad = (urunAdi ?? "").toLocaleLowerCase("tr-TR");
+  if (ad) {
+    for (const k of bicim.kategoriler) {
+      for (const a of k.alt) if (a.adla?.some((x) => x.onek === m[1] && x.adlar.some((w) => ad.includes(w.toLocaleLowerCase("tr-TR"))))) return yol(k, a);
+    }
+  }
   for (const k of bicim.kategoriler) {
-    for (const a of k.alt) if (a.onekler.includes(m[1])) return dil === "en" ? `${k.en} > ${a.en}` : `${k.tr} > ${a.tr}`;
+    for (const a of k.alt) if (a.onekler.includes(m[1])) return yol(k, a);
   }
   return null;
 }
@@ -448,10 +473,11 @@ export function dokumGirdisi(
 
   // 3. Yeni ürünün kategorisi
   const gi = roller.indexOf("grupKodu");
+  const ai = roller.indexOf("ad");
   const yeniKategoriler: [number, string][] = [];
   if (gi >= 0) {
     for (const s of kalan) {
-      const k = dokumKategorisi(bicim, metinYaz(karsilastir(s.hucreler[gi] ?? null)), o.dil);
+      const k = dokumKategorisi(bicim, metinYaz(karsilastir(s.hucreler[gi] ?? null)), o.dil, ai >= 0 ? metinYaz(karsilastir(s.hucreler[ai] ?? null)) : null);
       if (k) yeniKategoriler.push([s.no, k]);
     }
   }
