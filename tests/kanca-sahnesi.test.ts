@@ -1,5 +1,5 @@
 // Kanca sahnesinin kendisi (tests/helpers/kanca-sahnesi.ts): durum değişince yeniden çizim, etkilerin bağımlılığa göre
-// çalışıp temizlenmesi, geçişin bitmesini bekleme, portal ve sahte tarayıcı nesneleri. Kaynak metnine bakan testlerin
+// çalışıp temizlenmesi, geçişin bitmesini bekleme ve geçişteki güncellemenin ertelenmesi, portal ve sahte tarayıcı nesneleri. Kaynak metnine bakan testlerin
 // yerine geçen davranış testleri buna dayanır (P4).
 // Çalıştırma: npx tsx --test tests/kanca-sahnesi.test.ts
 
@@ -73,6 +73,37 @@ test("geçiş: bekle() söz bitene dek bekler, bekleme durumu çizime yansır; p
   assert.equal(dugme().props.disabled, false);
   assert.equal(s.portallar().length, 1);
   assert.deepEqual(s.bul((e) => turAdi(e) === "Sayac").length, 1);
+});
+
+test("geçiş (React 19): eylemin eşzamanlı bölümündeki durum eylem bitince, await'ten sonraki hemen; dışarıdaki hemen", async () => {
+  let bitir = () => {};
+  const kayit: string[] = [];
+  function Liste(): ReactNode {
+    const [disari, setDisari] = useState("yok");
+    const [ici, setIci] = useState("yok");
+    const [sonra, setSonra] = useState("yok");
+    const [, start] = useTransition();
+    kayit.push(`${disari}/${ici}/${sonra}`);
+    return createElement("button", {
+      onClick: () => {
+        setDisari("var");
+        start(async () => {
+          setIci("var");
+          await new Promise<void>((r) => (bitir = r));
+          setSonra("var");
+          await new Promise((r) => setImmediate(r));
+        });
+      },
+    });
+  }
+  const s = sahne(Liste, {});
+  (s.tek((e) => e.type === "button").props.onClick as () => void)();
+  assert.equal(kayit.at(-1), "var/yok/yok", "geçişin içindeki güncelleme bekler");
+  bitir();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(kayit.at(-1), "var/yok/var", "await'ten sonraki hemen");
+  await s.bekle();
+  assert.equal(kayit.at(-1), "var/var/var", "eylem bitince geçişinki de");
 });
 
 test("sahte ortam: dinleyiciler gerçek EventTarget'ta; açık dinleyici sayısı; eski hâline döner", () => {

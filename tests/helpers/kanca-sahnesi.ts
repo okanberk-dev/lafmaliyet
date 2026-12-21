@@ -17,6 +17,13 @@ const internals = (React as unknown as { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_U
 
 const PORTAL = Symbol.for("react.portal");
 
+/**
+ * Geçişin (useTransition'ın start'ı) eşzamanlı bölümünde istenen durum güncellemeleri: React 19'da bunlar geçiş
+ * güncellemesidir, eylemin sözü bitene dek ekrana çıkmaz (iyimser gizleme geçişin dışında yapılmalı). `await`'ten
+ * sonrakiler hemen uygulanır
+ */
+let gecisKuyrugu: (() => void)[] | null = null;
+
 type Deps = readonly unknown[] | undefined | null;
 const degisti = (a: Deps, b: Deps) => !a || !b || a.length !== b.length || a.some((x, i) => !Object.is(x, b[i]));
 
@@ -102,6 +109,7 @@ export function sahne<P extends object>(Bilesen: (props: P) => ReactNode, ilk: P
       const h = kanca(() => {
         const kutu: { v: S; set: (u: unknown) => void } = { v: typeof baslangic === "function" ? (baslangic as () => S)() : baslangic, set: () => {} };
         kutu.set = (u: unknown) => {
+          if (gecisKuyrugu) return void gecisKuyrugu.push(() => kutu.set(u));
           const yeni = typeof u === "function" ? (u as (s: S) => S)(kutu.v) : (u as S);
           if (Object.is(yeni, kutu.v)) return;
           kutu.v = yeni;
@@ -115,6 +123,7 @@ export function sahne<P extends object>(Bilesen: (props: P) => ReactNode, ilk: P
       const h = kanca(() => {
         const kutu: { v: S; dispatch: (a: A) => void } = { v: init ? init(arg) : arg, dispatch: () => {} };
         kutu.dispatch = (a: A) => {
+          if (gecisKuyrugu) return void gecisKuyrugu.push(() => kutu.dispatch(a));
           const yeni = reducer(kutu.v, a);
           if (Object.is(yeni, kutu.v)) return;
           kutu.v = yeni;
@@ -163,17 +172,29 @@ export function sahne<P extends object>(Bilesen: (props: P) => ReactNode, ilk: P
       const h = kanca(() => {
         const kutu: { bekliyor: boolean; start: (fn: () => unknown) => void } = { bekliyor: false, start: () => {} };
         kutu.start = (fn: () => unknown) => {
-          const r = fn();
+          const dis = gecisKuyrugu;
+          const kuyruk: (() => void)[] = [];
+          gecisKuyrugu = kuyruk;
+          let r: unknown;
+          try {
+            r = fn();
+          } finally {
+            gecisKuyrugu = dis;
+          }
+          const uygula = () => {
+            for (const g of kuyruk.splice(0)) g();
+          };
           if (r && typeof (r as Promise<unknown>).then === "function") {
             kutu.bekliyor = true;
             yenile();
             izle(
               Promise.resolve(r).finally(() => {
+                uygula();
                 kutu.bekliyor = false;
                 yenile();
               }),
             );
-          }
+          } else uygula();
         };
         return kutu;
       });

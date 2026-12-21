@@ -6,21 +6,59 @@
 
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
+import { before, test } from "node:test";
+
+import { Children, createElement, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { splitTasks, type DayTask } from "../src/app/panel/bugun/logic";
 import { navTreeFor } from "../src/components/panel/nav";
-import { numPossessive } from "../src/lib/format";
+import { money, numPossessive } from "../src/lib/format";
 import { sessionName } from "../src/lib/karaoke/timer-requests";
 import { okcChecks, type OkcFigures } from "../src/lib/okc-z";
 import { wordHit } from "../src/lib/word-hit";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
+import type { MyPosMark, StaffPosItem } from "../src/lib/prices/pos";
+import type { UpcomingItem } from "../src/lib/reminders";
+import type { PosChecklistItem } from "../src/server/data/prices";
+
 import { scanActionErrors, scanBusyAfterAwait } from "./helpers/action-guard";
+import { cagrilar, canli, canliKur, canliSifirla, canliVeri, karaokeOturumu, motorOrtami, zamanla } from "./helpers/canli-sahnesi";
+import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const require = createRequire(import.meta.url);
+
+// Uyarı motoru, kasaya işle listesi ve ödemeler kartı kanca sahnesinde (tests/helpers/canli-sahnesi.ts); sunucu eylemleri
+// sahte, çağrıları canli.kayit'ta. Bugün'ün başlığı, Yardım'ın menü metni ve Sayım'ın ay kuralı:
+// tests/arayuz-duzeltmeleri-db.test.ts
+let alertCenter: typeof import("../src/components/panel/live/alert-center");
+let PosChecklist: typeof import("../src/components/panel/pos-checklist").PosChecklist;
+let DashboardPayments: typeof import("../src/app/panel/dashboard-payments").DashboardPayments;
+before(async () => {
+  canliKur();
+  const eylemler = (dosya: string) => {
+    const yol = join(__dirname, "..", "src", "server", "actions", dosya);
+    const kayitli = new Proxy({}, { get: (_, ad) => (typeof ad === "string" ? (...a: unknown[]) => (canli.kayit.push({ tur: ad, arg: a }), canli.eylem[ad] ? canli.eylem[ad](...a) : Promise.resolve({ ok: true, data: {} })) : undefined) });
+    require.cache[yol] = { id: yol, filename: yol, loaded: true, exports: kayitli } as unknown as NodeJS.Module;
+  };
+  for (const f of ["pos-marks.ts", "cari.ts", "invoices.ts", "reminders.ts"]) eylemler(f);
+  alertCenter = await import("../src/components/panel/live/alert-center");
+  ({ PosChecklist } = await import("../src/components/panel/pos-checklist"));
+  ({ DashboardPayments } = await import("../src/app/panel/dashboard-payments"));
+});
+/** Eylemin söz zinciri (await, catch, finally) işlesin */
+const bosalt = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+};
+const OFFLINE = "Kaydedilemedi: bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.";
+const agKesik = async () => {
+  throw new TypeError("Failed to fetch");
+};
 function walk(dir: string): string[] {
   return readdirSync(join(process.cwd(), dir)).flatMap((n) => {
     const p = `${dir}/${n}`;
@@ -179,26 +217,130 @@ test("geçişsiz eylem çağrıları da yakalanır: reçete önerileri, fatura, 
   assert.match(read("src/app/panel/faturalar/invoice-dialog.tsx"), /toastUnreachable\(e\);\s+return;\s+\} finally \{/);
 });
 
-test("karaoke alarmı: bağlantısızken Haber verdim ve +15 dk düğmeleri kilitli kalmaz, bitiş geri alınır", () => {
-  const src = read("src/components/panel/live/alert-center.tsx");
-  assert.match(src, /try \{\s+const res = await endKaraokeSession\(s\.id\);[\s\S]*?\} catch \(e\) \{[\s\S]*?endedAt: s\.endedAt[\s\S]*?toastUnreachable\(e, "karaoke-alarm"\);\s+\} finally \{\s+setBusy\(null\);/);
-  assert.match(src, /res = await extendKaraokeSession\(s\.id, minutes, \{ force \}\);\s+\} catch \(e\) \{\s+toastUnreachable\(e, "karaoke-alarm"\);\s+return;\s+\} finally \{\s+setBusy\(null\);/);
-  // Telefonda metin sütunu daralıp satır satır kırılmaz
-  assert.match(src, /<div className="min-w-0 flex-1 basis-56">/);
-  // Bu cihazın başlattığı sayaçta "Karaoke başladı" ikinci kez çıkmaz
-  assert.match(src, /if \(STARTED_HERE\.has\(s\.id\)\) return;/);
-  assert.match(read("src/app/panel/karaoke/karaoke-board.tsx"), /startedOnThisDevice\(res\.data\.id\);/);
+test("karaoke alarmı: bağlantısızken Haber verdim ve +15 dk düğmeleri kilitli kalmaz, bitiş geri alınır", async () => {
+  // 22:05: 22:00'de süresi dolan oturumun şeridi
+  const now = Date.parse("2026-10-24T19:05:00.000Z");
+  const oturum = karaokeOturumu({ customerName: "Doğum günü" });
+  const ortam = sahteOrtam(motorOrtami(zamanla()));
+  canliSifirla({ now, liveNow: now, data: canliVeri({ karaoke: { configured: true, sessions: [oturum], okAt: null, error: null } }) });
+  const m = sahne(alertCenter.AlertCenter, { role: "staff", userId: 1 });
+  try {
+    const dugme = (ad: string) => m.tek((e) => e.type === "button" && yazi(e).includes(ad), ad);
+    // Telefonda metin sütunu daralıp satır satır kırılmaz: tabanı var, düğmeler alta iner
+    const metin = m.tek(
+      (e) => e.type === "div" && Children.toArray(e.props.children as ReactNode).some((c) => isValidElement(c) && c.type === "p" && yazi(c).startsWith("Karaoke süresi doldu: Doğum günü")),
+      "şeridin metin sütunu",
+    );
+    for (const c of ["min-w-0", "flex-1", "basis-56"]) assert.ok(String(metin.props.className).split(" ").includes(c), c);
+
+    // Haber verdim: bitiş hemen görünür (şerit kalkar); eylem atarsa bitiş geri alınır, düğmeler açık kalır
+    canli.eylem.endKaraokeSession = agKesik;
+    canli.kayit = [];
+    (dugme("Haber verdim").props.onClick as () => void)();
+    assert.ok(canli.data!.karaoke.sessions[0].endedAt, "iyimser bitiş");
+    await bosalt();
+    m.ciz({});
+    assert.equal(canli.data!.karaoke.sessions[0].endedAt, null, "bitirilemedi: geri alındı");
+    assert.deepEqual(cagrilar("toast.error"), [[OFFLINE, { id: "karaoke-alarm" }]]);
+    assert.equal(dugme("Haber verdim").props.disabled, false, "düğme kilitli kalmaz");
+    assert.equal(dugme("15 dk").props.disabled, false);
+
+    // +15 dk: eylem atarsa uzatılmış görünmez, düğmeler açık kalır
+    canli.eylem.extendKaraokeSession = agKesik;
+    canli.kayit = [];
+    (dugme("15 dk").props.onClick as () => void)();
+    assert.equal(dugme("15 dk").props.disabled, true, "eylem sürerken kilitli");
+    await bosalt();
+    m.ciz({});
+    assert.deepEqual(cagrilar("toast.error"), [[OFFLINE, { id: "karaoke-alarm" }]]);
+    assert.deepEqual([...cagrilar("patchLive"), ...cagrilar("toast.success")], [], "uzatılmış sayılmaz");
+    assert.equal(dugme("15 dk").props.disabled, false);
+    assert.equal(dugme("Haber verdim").props.disabled, false);
+  } finally {
+    m.kaldir();
+    ortam.kaldir();
+  }
 });
 
-test("kasaya işle: eylem atarsa gizlenen satır listeye, geri alınan işaret 'Son işaretledikleriniz'e döner (denetim 21 Kasım #34)", () => {
-  const src = read("src/components/panel/pos-checklist.tsx");
-  // İşaretle: satır önce gizlenir; eylem atarsa geri gelir ve hata useActionTransition'a geri atılır (bildirim çıksın)
-  assert.match(src, /setDone\(\(m\) => new Map\(\[\.\.\.m, \.\.\.list\.map[\s\S]*?start\(async \(\) => \{[\s\S]*?try \{\s+r = await markPosDone\([^\n]*\n\s+\} catch \(e\) \{\s+forget\(ids\);\s+throw e;\s+\}\s+if \(!r\.ok\) \{\s+forget\(ids\);/);
-  // Geri al: işaret önce listeden düşer; eylem atarsa ya da reddedilirse geri gelir
-  assert.match(src, /try \{\s+u = await undoPosMarks\([^\n]*\n\s+\} catch \(e\) \{\s+restore\(\);\s+throw e;\s+\}\s+if \(!u\.ok\) \{\s+restore\(\);/);
-  // Eylem çağrısı başka yerde korumasız yapılmıyor
-  assert.equal(src.match(/await markPosDone\(/g)?.length, 1);
-  assert.equal(src.match(/await undoPosMarks\(/g)?.length, 1);
+test("karaoke alarmı: bu cihazın başlattığı sayaçta 'Karaoke başladı' ikinci kez çıkmaz", () => {
+  const now = Date.parse("2026-10-24T16:59:00.000Z");
+  const z = zamanla();
+  const ortam = sahteOrtam(motorOrtami(z));
+  const burada = karaokeOturumu({ id: 41, source: "panel", customerName: "Sayaç", externalId: "panel-41" });
+  const baska = karaokeOturumu({ id: 42, customerName: "Ayşe", externalId: "krk-0042" });
+  canliSifirla({ now, liveNow: now, data: canliVeri({ karaoke: { configured: true, sessions: [burada, baska], okAt: null, error: null } }) });
+  alertCenter.startedOnThisDevice(41);
+  const m = sahne(alertCenter.AlertCenter, { role: "staff", userId: 1 });
+  try {
+    const baslangic = z.acik(60_000).filter((t) => !t.tekrar);
+    assert.equal(baslangic.length, 2, "iki oturumun başlangıç alarmı");
+    for (const t of baslangic) z.isle(t);
+    assert.deepEqual(
+      cagrilar("toast").map((a) => a[0]),
+      ["Karaoke başladı: Ayşe"],
+    );
+  } finally {
+    m.kaldir();
+    ortam.kaldir();
+  }
+});
+
+const fiyat = (productId: number, name: string): StaffPosItem => ({ productId, name, size: "M", category: "Kahveler", categoryOrder: 1, sortOrder: productId, posNames: [name], stalePrice: 100, price: 120, since: "2026-11-21T08:00:00.000Z" });
+
+test("kasaya işle: eylem atarsa gizlenen satır listeye, geri alınan işaret 'Son işaretledikleriniz'e döner (denetim 21 Kasım #34)", async () => {
+  canliSifirla();
+  const satirlar = (s: { bul: (f: (e: { type: unknown }) => boolean) => unknown[] }) => (s.bul((e) => e.type === "input") as { props: { "aria-label": string } }[]).map((e) => e.props["aria-label"]);
+  const isaret: MyPosMark = { markId: 9, productId: 3, name: "Mocha", size: "M", price: 130, markedAt: "2026-11-21T08:30:00.000Z" };
+  const liste = sahne(PosChecklist, { staff: true as const, items: [fiyat(1, "Latte"), fiyat(2, "Flat White")], mine: [isaret], branchId: "tuzla" });
+  try {
+    assert.equal(satirlar(liste).length, 2);
+    const kutu = (ad: string) => liste.tek((e) => e.type === "input" && String(e.props["aria-label"]).startsWith(ad), ad);
+    // İşaretle: satır önce gizlenir; eylem atarsa geri gelir ve hata bildirilir (useActionTransition)
+    canli.eylem.markPosDone = agKesik;
+    (kutu("Latte").props.onChange as () => void)();
+    assert.equal(satirlar(liste).length, 1, "işaretlenen hemen gizlenir");
+    await liste.bekle();
+    assert.equal(satirlar(liste).length, 2, "eylem attı: satır listeye döner");
+    assert.deepEqual(cagrilar("toast.error").at(-1)?.[0], OFFLINE);
+    assert.deepEqual(cagrilar("markPosDone"), [[[{ productId: 1, price: 120 }], "tuzla"]]);
+    // Reddedildi: satır döner, nedeni bildirilir
+    canli.eylem.markPosDone = async () => ({ ok: false, error: "Fiyat bu arada değişti" });
+    (kutu("Flat White").props.onChange as () => void)();
+    await liste.bekle();
+    assert.equal(satirlar(liste).length, 2);
+    assert.deepEqual(cagrilar("toast.error").at(-1), ["Fiyat bu arada değişti"]);
+
+    // Geri al: işaret önce "Son işaretledikleriniz"den düşer; eylem atarsa ya da reddedilirse geri gelir
+    const geriAl = () => liste.bul((e) => turAdi(e) === "Button" && yazi(e) === "Geri al");
+    assert.equal(geriAl().length, 1);
+    canli.eylem.undoPosMarks = agKesik;
+    (geriAl()[0].props.onClick as () => void)();
+    assert.equal(geriAl().length, 0, "geri alınan hemen düşer");
+    await liste.bekle();
+    assert.equal(geriAl().length, 1, "eylem attı: işaret yerinde");
+    assert.deepEqual(cagrilar("toast.error").at(-1)?.[0], OFFLINE);
+    canli.eylem.undoPosMarks = async () => ({ ok: false, error: "30 dakika geçti" });
+    (geriAl()[0].props.onClick as () => void)();
+    await liste.bekle();
+    assert.equal(geriAl().length, 1, "reddedildi: işaret yerinde");
+    assert.deepEqual(cagrilar("toast.error").at(-1), ["30 dakika geçti"]);
+    assert.deepEqual(cagrilar("undoPosMarks"), [[[9]], [[9]]]);
+  } finally {
+    liste.kaldir();
+  }
+  // Yöneticinin "Hepsini işaretle"si de aynı yoldan: eylem atarsa bütün satırlar döner
+  canliSifirla();
+  const yonetici = sahne(PosChecklist, { items: [fiyat(1, "Latte"), fiyat(2, "Flat White")].map((i) => ({ ...i, source: null, changedBy: null, changedAt: null })) as PosChecklistItem[] });
+  try {
+    canli.eylem.markPosDone = agKesik;
+    (yonetici.tek((e) => turAdi(e) === "ConfirmDialog", "onay").props.onConfirm as () => void)();
+    assert.equal(satirlar(yonetici).length, 0);
+    await yonetici.bekle();
+    assert.equal(satirlar(yonetici).length, 2, "eylem attı: hepsi listeye döner");
+    assert.deepEqual(cagrilar("markPosDone"), [[[{ productId: 1, price: 120 }, { productId: 2, price: 120 }], undefined]]);
+  } finally {
+    yonetici.kaldir();
+  }
 });
 
 const task = (key: DayTask["key"], status: DayTask["status"], badge?: string): DayTask => ({ key, title: key, status, badge, detail: "", href: "/panel", action: "" });
@@ -213,16 +355,18 @@ test("sıradaki iş: açık kontrol listesi varken sabahtan geciken liste öne g
   assert.equal(splitTasks([]).next, null);
 });
 
-test("Bugün başlığı gece 05:00'e kadar iş gününün adıyla ('… gecesi')", () => {
-  const src = read("src/app/panel/bugun/page.tsx");
-  assert.match(src, /const day = businessDate\(now\);\s+return day === todayTR\(now\) \? longDateTR\(day\) : `\$\{longDateTR\(day\)\} gecesi`;/);
-  assert.match(src, /description=\{`\$\{dayTitle\(now\)\} · \$\{summary\.headline\}`\}/);
-});
+// Bugün başlığı gece 05:00'e kadar iş gününün adıyla ("… gecesi"): tests/arayuz-duzeltmeleri-db.test.ts
 
 test("ödemeler kartı: gecikenlerin toplamı ayrı, 7 gün içindekiler ayrı", () => {
-  const src = read("src/app/panel/dashboard-payments.tsx");
-  assert.match(src, /`\$\{overdue\.length\} ödeme gecikti · \$\{money\(overdueTotal\)\}\$\{soonTotal > 0 \? ` · 7 gün içinde \$\{money\(soonTotal\)\}` : ""\}`/);
-  assert.doesNotMatch(src, /ödeme gecikti · toplam/);
+  const odeme = (id: number, status: UpcomingItem["status"], amount: number, daysLeft: number) =>
+    ({ ref: `invoice:${id}`, source: "invoice", sourceId: id, kind: "diger", title: `Ödeme ${id}`, detail: null, amount, dueDate: "2026-11-25", daysLeft, status, remindDaysBefore: 3, repeat: "none" }) as UpcomingItem;
+  const aciklama = (items: UpcomingItem[]) => {
+    const html = renderToStaticMarkup(createElement(DashboardPayments, { items }));
+    return html.match(/Yaklaşan ödemeler<\/[^>]+>\s*<p[^>]*>([^<]*)</)?.[1] ?? html;
+  };
+  assert.equal(aciklama([odeme(1, "overdue", 1500, -2), odeme(2, "overdue", 500, -1), odeme(3, "soon", 3000, 3)]), `2 ödeme gecikti · ${money(2000)} · 7 gün içinde ${money(3000)}`);
+  assert.equal(aciklama([odeme(1, "overdue", 1500, -2)]), `1 ödeme gecikti · ${money(1500)}`, "7 gün içinde ödeme yoksa ikinci tutar yok");
+  assert.equal(aciklama([odeme(3, "soon", 3000, 3), odeme(4, "later", 9000, 20)]), `Önümüzdeki 7 gün · ${money(3000)}`);
 });
 
 test("kasa: rapor yokken 'Rapor yok', eksik/fazla alt satırda, fişsiz çıkış kartta söylenir, hatalı alana gidilir", () => {
@@ -241,9 +385,7 @@ test("kasa: rapor yokken 'Rapor yok', eksik/fazla alt satırda, fişsiz çıkı�
 });
 
 test("Yardım'ın menü metni kenar çubuğunun ağacından: yönetici menüsünde Kasa raporu bir kez, personel listesi tekrarsız", () => {
-  const src = read("src/app/panel/yardim/page.tsx");
-  assert.match(src, /const MENU_LAYOUT = navTreeFor\("admin"\)/);
-  assert.match(src, /const STAFF_SCREENS = \[\.\.\.navTreeFor\("staff"\)/);
+  // Yardım sayfasının çizimi ağaçtan yazar: tests/arayuz-duzeltmeleri-db.test.ts
   // Kasa raporu 26 Eki 2026'dan beri yöneticide de üst düzeyde (tek tıkla): ağaçta bir kez, grubun içinde ikinci kopyası yok
   const admin = navTreeFor("admin")
     .flatMap((n): { label: string }[] => n.children ?? [n])
@@ -256,13 +398,7 @@ test("Yardım'ın menü metni kenar çubuğunun ağacından: yönetici menüsün
   assert.equal(staff.filter((l) => /Kasa rapor/.test(l)).length, 1, staff.join(", "));
 });
 
-test("personel sayımda yalnız açabildiği ayı açar; ay adrese yazılır", () => {
-  const src = read("src/app/panel/sayim/page.tsx");
-  assert.match(src, /const allowed = \(m: string\) => isAdmin \|\| staffMonths\.includes\(m\);/);
-  assert.match(src, /if \(!requested \|\| !allowed\(requested\)\) \{/);
-  assert.match(src, /redirect\(`\/panel\/sayim\?\$\{q\}`\);/);
-  assert.match(src, /isAdmin \? \[\.\.\.availableMonths\(model\), model\.currentMonth\] : staffMonths/);
-});
+// Personel sayımda yalnız açabildiği ayı açar; ay adrese yazılır: tests/arayuz-duzeltmeleri-db.test.ts
 
 test("komut paleti: 3 harfe kadar sözcük yalnız sözcük başında, uzun sözcük her yerde", () => {
   assert.equal(wordHit("parasut entegrasyonu", "sut"), false);
