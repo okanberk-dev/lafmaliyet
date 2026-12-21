@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.121.0 (21 Aralık 2026)
+
+- Mağaza › Stok özeti'nde "Listeyi indir": seçili süzgeç (tümü, tükenen, eksiye düşen) ve aramayla bütün liste tek tablo dosyası olarak iniyor; değer ve alış maliyeti yalnız yöneticinin dosyasında.
+
 ## 0.120.0 (21 Aralık 2026)
 
 - Ödemeler'de görünen ödemeler tek dokunuşla ödeme listesine dönüyor: tedarikçi başına IBAN, banka ve tutarla tek metin kopyalanıyor ya da WhatsApp ile paylaşılıyor; IBAN'ı eksik tedarikçiler ayrıca gösteriliyor.
