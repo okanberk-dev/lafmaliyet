@@ -56,7 +56,8 @@ function eanUpc(kod: string): CozumSonucu | null {
   if (kod.length === 13) return gs1Tutar(kod) ? { tamam: true, kod, bicim: "ean_13" } : { tamam: false, kod, neden: "saglama", bicim: "ean_13" };
   if (kod.length === 12) return gs1Tutar(kod) ? { tamam: true, kod, bicim: "upc_a" } : { tamam: false, kod, neden: "saglama", bicim: "upc_a" };
   if (kod.length === 8) {
-    // 8 hane EAN-8 de UPC-E de olabilir; ikisi birden tutarsa EAN-8 sayılır (kod metni aynıdır, bulma ona göre)
+    // 8 hane EAN-8 de UPC-E de olabilir; ikisi birden tutarsa adı EAN-8 (yalnız adlandırma: kod metni aynıdır; ürün bulma iki
+    // okunuşa da bakar, `barkodDenkleri` UPC-A karşılığını da arar)
     if (gs1Tutar(kod)) return { tamam: true, kod, bicim: "ean_8" };
     const upcA = upcETutar(kod) ? upcEGenislet(kod) : null;
     if (upcA) return { tamam: true, kod, bicim: "upc_e", upcA };
