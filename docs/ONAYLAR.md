@@ -125,8 +125,9 @@ sabah e-postası ve Son kararlar bunu yazar.
   ([BUGUN.md](BUGUN.md)).
 - **Sabah e-postası:** "Onay bekleyenler" kutusu: "2 istek onay bekliyor", en eskisinin beklediği ve istek başına
   başlık ile isteyenin adı; karar verilene kadar her sabah.
-- **Telefon bildirimi (push; Dalga 2, 25 Kasım 2026):** sahibin isteği "Onay istekleri yöneticinin telefonuna bildirim
-  olarak gitsin". Personel yeni bir istek açınca bildirimi açık her yönetici cihazına kısa bildirim gider:
+- **Telefon bildirimi, yöneticiye yeni istek (push; Dalga 2, 25 Kasım 2026):** sahibin isteği "Onay istekleri
+  yöneticinin telefonuna bildirim olarak gitsin". Personel yeni bir istek açınca bildirimi açık her yönetici cihazına
+  kısa bildirim gider:
   "Onay isteği · Kasa düzeltmesi" / "Mehmet: 22 Ekim kasa düzeltmesi · Tuzla". Kim (isteyenin adı), ne (türü ve
   tutarsız başlığı) ve şube (yalnız birden çok şube açıkken); personelin yazdığı neden ve tutar yazılmaz. Dokununca
   Onaylar'daki karta iner (`/panel/onaylar#istek-<id>`; seçili şube başkaysa üstte "öbür şubelerde N istek daha").
