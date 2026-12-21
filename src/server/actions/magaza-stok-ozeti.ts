@@ -11,7 +11,7 @@ import { UserError } from "@/server/user-error";
  * Kapı `requireCan("stok.onay")` (yönetici, müdür; personel açmaz), kişi oturumdan (rol ve şube istemciden okunmaz); şube,
  * katalog kapısı ve şubenin stok özelliği veri katmanında (src/server/perakende/stok-ozeti.ts stokOzetiDosyasi). Süzgeç,
  * arama ve deneme sekmesi ekranın adresinden gelir; bilinmeyen süzgeç "tümü", arama 200 karakterde kesilir. Dosya base64
- * döner (içe aktarmanın indirmesi gibi). Yalnız okur: yazmaz, `revalidatePath` çağırmaz.
+ * döner (içe aktarmanın indirmesi gibi). Yalnız okur: yazmaz, sayfayı tazelemez.
  *
  * Ret `kod` ile döner: ekran "cok_buyuk" ve "ozet_yok"u kendi metniyle, ötekini Türkçede veri katmanının cümlesiyle yazar.
  * `UserError` dışındaki hata yukarı fırlar (Next'in hata sınırı).
