@@ -128,6 +128,12 @@ export function stepKeys(name: OpName, args: unknown): string[] {
     // Bir ürünün bekleyen önerisi tek kayıttır: ikinci öneri birincinin yerine geçerdi
     case "recete_degisikligi_oner":
       return [`recete-oneri:${String(a.productId)}`];
+    // Şubenin o ayki tek kaleminin sayımı (AS1-6): ikinci adımın bayatlığı birincinin yazımını görmezdi
+    case "sayim_miktari":
+      return [`sayim:${String(a.branchId)}:${String(a.month)}:${String(a.ingredientId)}`];
+    // Ay bazlı ayarın sürümleri tek kayıttır (AS1-6): iki adım aynı ayarı değiştirmez
+    case "aylik_ayar_degistir":
+      return [`ayar:${String(a.key)}`];
     default:
       return [];
   }

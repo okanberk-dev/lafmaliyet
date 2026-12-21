@@ -100,6 +100,9 @@ export const ASLA_VERILMEYEN = [
   "personel_bitis_ayi",
   "personel_ucret_degistir",
   "recete_degisikligi_oner",
+  // Sayım satırı ve ay bazlı ayar kartları (AS1-6): onay kartlı yazma; ses kanalına yazma aracı eklenmez
+  "sayim_miktari",
+  "aylik_ayar_degistir",
   "islem_rehberi",
   "maas",
   "maaslar",

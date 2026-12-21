@@ -3,8 +3,8 @@
  * tests/panel-asistani.test.ts sahteleriyle sınar). Gerçek bağımlılıklar src/server/ai/assistant/service.ts'te, yol
  * src/app/api/asistan/route.ts'te.
  *
- * Sıra (POST): açık mı (ASISTAN_KAPALI) → aynı köken (tarayıcı POST'ta Origin'i hep yollar) → oturum (401) → yalnız
- * yönetici (403; personel düğmeyi hiç görmez) → gövde (en çok 256 KB, şema: soru ≤ 4000, geçmiş ≤ 20 mesaj, açık ekran; 400) →
+ * Sıra (POST): açık mı (ASISTAN_KAPALI) → aynı köken (tarayıcı POST'ta Origin'i hep yollar) → oturum (401) → yönetici ya
+ * da müdür (403; personel düğmeyi hiç görmez; müdür kendi şubesinde, kendi araçlarıyla: AS1-6) → gövde (en çok 256 KB, şema: soru ≤ 4000, geçmiş ≤ 20 mesaj, açık ekran; 400) →
  * kapı (anahtar, Ayarlar › Fotoğraftan okuma, yönetici başına günlük sınır; 503 / 429) → ai_calls'a "running" satırı →
  * akış. Akış satır satır JSON'dur (src/lib/assistant/protocol.ts); bitince satır maliyetle kapanır. Sorunun ve yanıtın
  * METNİ hiçbir yere yazılmaz; sunucu günlüğüne yalnız hata kodu ve Anthropic'in istek kimliği düşer.
@@ -35,12 +35,16 @@ export interface AssistantStatus {
 
 export interface AssistantUser {
   id: number;
-  role: "admin" | "staff";
+  role: "admin" | "manager" | "staff";
+  /** Müdürün şubesi (oturumdan; AS1-6): okumalar ve kartlar bu şubeye kilitli. Yöneticide yok */
+  branchId?: string | null;
 }
 
 /** Bir isteğin kurulumu: istemci, araçlar, araç bağlamı, değişken bağlam metni ve okumaların şube kapsamı */
 export interface AssistantSetup {
   client: AssistantClient;
+  /** Sistem istemi (önbellekli sabit blok); verilmezse yöneticininki (SYSTEM_PROMPT). Müdürün kendi istemi var (AS1-6) */
+  system?: string;
   tools: readonly AssistantTool[];
   toolCtx: ToolContext;
   context: string;
@@ -61,8 +65,11 @@ export interface AssistantDeps {
   start(userId: number, opts: { deep: boolean }): Promise<number | null>;
   /** Satırı sonuçla kapatır (maliyet, token, süre; metin yok) */
   finish(callId: number, outcome: AssistantOutcome, ms: number): Promise<void>;
-  /** İsteğin kurulumu; `page` açık ekran (şubesi okumaların kapsamıdır: service.ts) */
-  setup(page?: AssistantPage): Promise<AssistantSetup>;
+  /**
+   * İsteğin kurulumu; `page` açık ekran (şubesi okumaların kapsamıdır: service.ts), `me` soran (müdürün araçları, istemi ve
+   * kilitli şubesi: AS1-6)
+   */
+  setup(page?: AssistantPage, me?: AssistantUser): Promise<AssistantSetup>;
   /**
    * Sohbete eklenen fiş fotoğrafının veri bloğu (src/server/assistant-ops/receipt.ts chatReceiptBlock): fotoğraf bu
    * kullanıcının, fiş türünde ve bağlanmamışsa okunan değerler; değilse kullanıcıya gösterilecek metin (soru sayılmaz).
@@ -104,15 +111,15 @@ function deepRefusal(s: AssistantStatus): Response {
   return json(429, { error: `Derin analiz ${ASSISTANT_DEEP.weight} soru sayılır; bugün ${left} soru hakkı kaldı. Derin analizi kapatıp sorun.`, code: "deep_cap", left });
 }
 
-/** Kimlik ve rol: yanıt (hata) ya da yönetici */
+/** Kimlik ve rol: yanıt (hata) ya da yönetici / şubesi olan müdür (AS1-6) */
 async function admin(deps: AssistantDeps): Promise<Response | AssistantUser> {
   const user = await deps.user();
   if (!user) return json(401, { error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." });
-  if (user.role !== "admin") return json(403, { error: "Panel asistanı yalnız yöneticiler içindir." });
+  if (user.role !== "admin" && !(user.role === "manager" && user.branchId)) return json(403, { error: "Panel asistanı yalnız yönetici ve müdür içindir." });
   return user;
 }
 
-/** GET: panelin açılışında asistanın durumu (yalnız yönetici) */
+/** GET: panelin açılışında asistanın durumu (yönetici ve müdür) */
 export async function handleAssistantGet(deps: AssistantDeps): Promise<Response> {
   if (!deps.enabled()) return notFound();
   const me = await admin(deps);
@@ -154,13 +161,15 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
   // Fiş fotoğrafı (docs/ASISTAN-ISLEMLER.md › Fiş fotoğrafı): soru sayılmadan önce denetlenir; okunan değerler mesajın
   // sonuna veri bloğu olarak eklenir (geçmişe gitmez: tarayıcı fotoğrafı sohbette tuttukça her istekte yeniden gelir)
   let attachment = "";
+  // Fiş kartları (kasadan çıkan, harcama) yöneticinin: müdürün asistanında fiş eklenmez (düğmesi de çizilmez)
+  if (parsed.data.photo && me.role !== "admin") return json(400, { error: "Fiş fotoğrafı yalnız yöneticinin asistanında okunur.", code: "photo" });
   if (parsed.data.photo) {
     const r = deps.receipt ? await deps.receipt(me.id, parsed.data.photo.id, parsed.data.page) : { ok: false as const, error: "Fiş fotoğrafı bu kurulumda eklenemiyor." };
     if (!r.ok) return json(400, { error: r.error, code: "photo" });
     attachment = r.text;
   }
 
-  const setup = await deps.setup(parsed.data.page);
+  const setup = await deps.setup(parsed.data.page, me);
   const callId = await deps.start(me.id, { deep });
   // Kapıdan sonra aynı anda gelen başka bir soru sınırı doldurduysa (sayım ve ekleme start'ta atomik)
   if (callId === null) {
@@ -188,11 +197,11 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
         }
       };
       let outcome: AssistantOutcome | null = null;
-      // İşlem araçlarının bağlamı: soran yönetici, kartı ve seçenekli soruyu akışa koyan işlevler, bu yanıtın kart sayacı
+      // İşlem araçlarının bağlamı: soran (yönetici ya da müdür), kartı ve seçenekli soruyu akışa koyan işlevler, bu yanıtın kart sayacı
       // (yanıtta en çok bir kart), konuşma (netleştirme kullanıcının sözüne bakar; hiçbir yere yazılmaz)
       const toolCtx: OpToolContext = {
         ...setup.toolCtx,
-        user: { id: me.id, role: me.role },
+        user: { id: me.id, role: me.role, ...(me.role === "manager" ? { branchId: me.branchId ?? null } : {}) },
         emitCard: (card) => send({ type: "card", card }),
         emitQuestion: (question) => send({ type: "question", question }),
         cards: { count: 0 },
@@ -201,7 +210,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       try {
         outcome = await setup.scoped(() =>
           runAssistant(setup.client, {
-            system: SYSTEM_PROMPT,
+            system: setup.system ?? SYSTEM_PROMPT,
             // Değişken blok (önbellek işaretinden sonra): tarih, şube ve açık ekranın tek satırı
             context: [setup.context, pageContextLine(parsed.data.page)].filter(Boolean).join("\n"),
             tools: setup.tools,

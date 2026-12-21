@@ -624,7 +624,7 @@ satırlık taslak girdisi 1,28 MB, fark raporu 1,31 MB JSON. Sürecin en yüksek
 scripts/perakende-dokum-olcum.ts`; aynı makine, Postgres 16. Betik kendi geçici veritabanını kurar ve siler, yalnız sayı yazar
 (ürün adı, fiyat ve dosyadaki başka bilgi yazılmaz). Gerçek döküm depoya konmadı, yalnız yerelde ölçüldü: 176 KB, 2.021 veri
 satırı → **1.403 ürün** (618 birebir aynı satır birleşti, 0 hatalı, 0 uyarılı), 1.335 satırda kategori bulundu (56 kategori), 68
-satır kategorisiz (tabloya bilerek alınmayan önekler). Önizleme 5 tur (ilki ısınma), uygulama üç boş şubede birer kez:
+satır kategorisiz (tabloya bilerek alınmayan önekler; 21 Aralık'tan beri 2 ürün, 58 kategori: aşağıda "Kategori"). Önizleme 5 tur (ilki ısınma), uygulama üç boş şubede birer kez:
 
 | Ölçüm | Ortanca (ms) | p95 (ms) |
 | --- | ---: | ---: |
@@ -636,7 +636,8 @@ satır kategorisiz (tabloya bilerek alınmayan önekler). Önizleme 5 tur (ilki 
 İkinci önizleme **0 işlem** (0 yeni, 0 güncel, 1.403 değişmeyen).
 
 **Kasaya giden liste (KP-22) gerçek katalogla:** 1.403 kalem, 57 kategori (56 ve kategorisizlerin "Other" grubu), tek
-sayfa; JSON 549,1 KB, gzip ile 46,2 KB. Ölçüm menü ucunun okumasıyla (`loadPosMenuContent`) yapıldı.
+sayfa; JSON 549,1 KB, gzip ile 46,2 KB (21 Aralık, karışık önekler adla ayrıldıktan sonra: 59 kategori, 46,3 KB; 1.403
+barkodun her biri kasanın GTIN denkleriyle tek ürüne düşer). Ölçüm menü ucunun okumasıyla (`loadPosMenuContent`) yapıldı.
 
 ### 10.12 Kafeyi koruyanlar
 
@@ -719,9 +720,13 @@ satışta), var olan ürünün bu alanları değişmez. Personel içe aktaramaz,
 
 **Kategori.** Madde Kodu'nun önekinden (baştaki rakam ve harfler, ör. "1KNTFM") kütükteki tabloyla, şubenin dilinde ve iki
 seviyede ("Ev tekstili > Nevresim takımı" / "Home textiles > Duvet cover sets"). Tablo kütüğün verisidir ve gerçek dökümün 113
-önekinden kuruldu; tutucudur: anlamı ürün adlarından açıkça çıkmayan önekler tabloda yoktur, o ürünler kategorisiz kalır.
-Bilerek dışarıda bırakılanlar (sahibin kararına): 1KBNYO, 1KRYLS, 1KMGRC, 1KMSRP, 1KSUPL ve içeriği tek alt kategoriye
-sığmayan 1KKASE (kasenin yanında mini tabak, sufle kabı, cam fırın tepsisi) ile 1KALTA (sabun değil).
+önekinden kuruldu; anlamı ürün adlarından açıkça çıkmayan önek tabloda yoktur, o ürünler kategorisiz kalır. 21 Aralık 2026'da (sahip: "en
+profesyonel şekilde hallet") önceden bırakılan önekler yerleşti: 1KSUPL (supla) amerikan servis; 1KBNYO (banyo seti) ve 1KMSRP
+(maşrapa) yeni "Banyo aksesuarı / Bath accessories"; 1KALTA (şap taşı) yeni "Kişisel bakım / Personal care". **Karışık önek
+ürünün adıyla ayrılır** (alt kategorinin `adla` kuralı: önek tutar ve adında sözcüklerden biri geçerse, Türkçe büyük-küçük
+harfe duyarsız; önekin kendi alt kategorisinden önce denenir): 1KKASE kase, adında "tabak" geçen tabak, "tepsi" ya da "sufle"
+geçen fırın kabı; 1KMGRC'de "sabunluk" banyo aksesuarı, "şişe" sürahi ve şişe, öbürü kategorisiz. Tabloda olmayan tek önek
+1KRYLS ("royal set": ne olduğu adından çıkmıyor); o ürünlere kategori ürünün sayfasından elle verilir.
 Kategori **yalnız yeni ürüne** yazılır; var olan ürünün kategorisi (elle seçilmiş olsun olmasın) hiç değişmez. Dökümde
 kategori sütunu yoktur, bu yüzden "boş hücre değişmez" kuralı (§10.3) korunur ve aynı dosyanın ikinci yüklemesi 0 işlemdir.
 

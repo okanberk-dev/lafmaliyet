@@ -608,6 +608,26 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       diff: /^Önerilen miktar: okunan 99 gr, beklenen 25 gr$/,
       undo: true,
     },
+    // Sayım satırı ve ay bazlı ayar (AS1-6)
+    sayim_miktari: {
+      // Kalem daha önce sayılmış: Geri al eski miktarı yazar (ilk sayımın kartla geri alması yok)
+      setup: async () => {
+        for (const n of name3("Sayım Sütü")) {
+          const ing = await ingredient(n);
+          await db.insert(s.stockCounts).values({ month: "2026-12", branchId: "tuzla", ingredientId: ing.id, qty: 5, factor: 1000 });
+        }
+      },
+      input: (i) => ({ hammadde: name3("Sayım Sütü")[i], miktar: 12 }),
+      tamper: () => db.execute(sql`update stock_counts set qty = 1.2 where ingredient_id = (select id from ingredients where name = ${name3("Sayım Sütü")[1]})`),
+      diff: /^Aralık 2026 sayımı: okunan 1,2 LT, beklenen 12 LT$/,
+      undo: true,
+    },
+    aylik_ayar_degistir: {
+      input: (i) => ({ ayar: "fire_payi", deger: 3 + i, ay: "2026-12", kapsam: "bu_aydan_itibaren" }),
+      tamper: () => db.update(s.settingVersions).set({ value: 0.05 }).where(and(eq(s.settingVersions.key, "fire"), eq(s.settingVersions.branchId, ""), eq(s.settingVersions.fromMonth, "2026-12"))),
+      diff: /^Aralık 2026: okunan %5, beklenen %4$/,
+      undo: true,
+    },
   };
 
   for (const name of OP_NAMES) {

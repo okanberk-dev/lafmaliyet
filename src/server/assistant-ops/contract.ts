@@ -1,6 +1,6 @@
 import "server-only";
 
-import { OP_META, type OpMeta } from "@/lib/assistant/op-contract";
+import { OP_META, opAllowed, type OpMeta } from "@/lib/assistant/op-contract";
 import { OP_NAMES, type OpName } from "@/lib/assistant/op-specs";
 
 import { APPLIERS } from "./apply";
@@ -33,5 +33,5 @@ export const CONTRACTS: { readonly [N in OpName]: OpContract<N> } = Object.fromE
   OP_NAMES.map((name) => [name, { name, meta: OP_META[name], dryRun: PREVIEWS[name], run: APPLIERS[name] as OpApplier<unknown, unknown>, verify: VERIFIERS[name] as OpVerifier<unknown, unknown> }]),
 ) as { [N in OpName]: OpContract<N> };
 
-/** Rol işlemi açabilir mi (bugün yalnız yönetici; sözleşmenin `roles`'u) */
-export const canUse = (name: OpName, role: string) => (OP_META[name].roles as readonly string[]).includes(role);
+/** Rol işlemi açabilir mi (sözleşmenin `roles`'u: yönetici her işlemde, müdür kendi listesinde; AS1-6) */
+export const canUse = (name: OpName, role: string) => opAllowed(name, role);

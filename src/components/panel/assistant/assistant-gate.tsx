@@ -10,8 +10,10 @@ import { seciliParaDurumu } from "@/server/para";
 import { PanelAssistant } from "./panel-assistant";
 
 /**
- * Panel asistanının kapısı (sunucuda, panel düzeninde bir kez; docs/ASISTAN.md): düğme yalnız yöneticiye çizilir,
- * personelin sayfasına hiç girmez (uç da 403 döner). ASISTAN_KAPALI=1 ise kimseye çizilmez. Anahtar yoksa ya da
+ * Panel asistanının kapısı (sunucuda, panel düzeninde bir kez; docs/ASISTAN.md): düğme yöneticiye ve müdüre çizilir,
+ * personelin sayfasına hiç girmez (uç da 403 döner). ASISTAN_KAPALI=1 ise kimseye çizilmez. Müdürün asistanı (AS1-6,
+ * docs/ASISTAN-ISLEMLER.md § 1.19) kendi şubesinde, kendi araçlarıyla: fiş fotoğrafı ve sesli sekme yok (sesli sekmesi
+ * ayrı adım; docs/ASISTAN-SES.md › Ekran). Anahtar yoksa ya da
  * Ayarlar › Fotoğraftan okuma kapalıysa düğme yine görünür, pencere nedenini söyler (durum açılınca sorulur).
  *
  * Ekranın şubesi (`branch`): kabuk bu çizimde kenar çubuğunun seçicisiyle aynı seçimi okur; asistan her soruda onu
@@ -25,9 +27,10 @@ import { PanelAssistant } from "./panel-assistant";
 export async function PanelAssistantGate() {
   if (!assistantEnabled()) return null;
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return null;
+  if (!user || (user.role !== "admin" && user.role !== "manager")) return null;
   const { scope } = await branchScope();
   const { birim } = await seciliParaDurumu(scope);
+  if (user.role === "manager") return <PanelAssistant userId={user.id} branch={scope} para={birim} rol="manager" />;
   const sesli = await sesliSekmeKarari({ env: process.env, ayar: loadAsistanSesAyari, kullanici, subeler: () => listBranches() }, user.id);
   return <PanelAssistant userId={user.id} branch={scope} para={birim} sesli={sesli} />;
 }

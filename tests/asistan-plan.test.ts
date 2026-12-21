@@ -332,13 +332,14 @@ test("kaynak: plan sohbet ucunda yalnız önizler; onay her adımı tek kartın 
   assert.doesNotMatch(plan, /from "\.\/(apply|confirm|contract|verify)"/);
   assert.doesNotMatch(plan, /from "@\/server\/actions\//);
   const planSteps = plan.slice(plan.indexOf("export async function planSteps("));
-  for (const must of ["OP_META[a.islem].roles", "OP_INPUTS[a.islem].safeParse(json)", "previewOf(st.name).preview(", "checkPlan(", "planClash(", "createStepPlan("]) assert.ok(planSteps.includes(must), must);
+  for (const must of ["opAllowed(a.islem, me.role)", "OP_INPUTS[a.islem].safeParse(json)", "previewOf(st.name).preview(", "checkPlan(", "planClash(", "createStepPlan("]) assert.ok(planSteps.includes(must), must);
   // Onay tarafı
   const confirm = code("src/server/assistant-ops/confirm.ts");
   const body = confirm.slice(confirm.indexOf("async function confirmSteps("));
   for (const must of [
     "stepsOf(row)",
-    "canUse(st.parts.name, me.role)",
+    // Rol sözleşmeden, müdürde şube de (AS1-6; opRefusal → canUse)
+    "opRefusal(me, st.parts.name, st.row.branch)",
     "runPlan(steps, runner)",
     "runViaAssistantPlan(short, i + 1, n,",
     "scoped(st.row,",

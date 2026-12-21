@@ -12,10 +12,10 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 21 işlem aracı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 23 işlem aracı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
 `harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`,
-`personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
+`personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18), `sayim_miktari`, `aylik_ayar_degistir` (§ 1.19). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
 `stok_donemi`, `stok_hareketleri`.
@@ -60,18 +60,21 @@ Doğrulanan dayanaklar:
 | Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`) |
 | Sohbete eklenen fiş fotoğrafı (§ 1.13): veri bloğu, kart uyarıları (saf) | `src/lib/assistant/receipt.ts` |
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres) |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi) |
 
 ---
 
 ## 1) İlkeler (uygulandı)
 
-### 1.1 Yalnız yönetici
-- Asistanın sohbet ucu (`/api/asistan`) yalnız yöneticiye açılır: personel 403 alır, düğme personele hiç çizilmez.
-- İşlem aracı kartı açmadan önce rolü ikinci kez denetler (`op-tools.ts`, `plan.ts`): personel kart açamaz.
-- Kartın düğmeleri (`confirmAssistantOp`, `cancelAssistantOp`, `undoAssistantOp`) oturumu `requireUser()` ile okur ve
-  yönetici değilse hiçbir şey yapmaz ("yalnız yönetici onaylayabilir"). Asıl eylem ayrıca kendi `requireAdmin()`'ini
-  çalıştırır. Yönlendirme (redirect) fırlatıldıysa plan `unknown` yazılır ve hata yukarı bırakılır.
+### 1.1 Yönetici ve şubesinde müdür
+- Asistanın sohbet ucu (`/api/asistan`) yöneticiye ve şubesi olan müdüre açılır (müdür 21 Aralık 2026'dan, AS1-6; § 1.19):
+  personel 403 alır, düğme personele hiç çizilmez. Müdürün asistanı kendi şubesine kilitli, kendi araçları ve istemiyle.
+- İşlem aracı kartı açmadan önce rolü ikinci kez denetler (`op-tools.ts`, `plan.ts`): personel kart açamaz; müdür yalnız
+  sözleşmede `roles`'unda müdür olan işlemin kartını ve yalnız kendi şubesinde açar.
+- Kartın düğmeleri (`confirmAssistantOp`, `cancelAssistantOp`, `readAssistantOp`, `undoAssistantOp`) oturumu
+  `requireRole("admin", "manager")` ile okur (personel kendi ana ekranına döner); `confirm.ts` müdürde işlemin onun
+  listesinde ve kartın şubesinin onun şubesi olduğunu ayrıca denetler. Asıl eylem kendi `requireAdmin()` / `requireCan()`'ini
+  ve şube kilidini çalıştırır. Yönlendirme (redirect) fırlatıldıysa plan `unknown` yazılır ve hata yukarı bırakılır.
 
 ### 1.2 Öneri ile yazım ayrıdır
 - Modelin araç çağrısı hiçbir şey yazmaz. Yalnız **plan** üretir: hangi araç, hangi girdi, sunucunun çözdüğü kimlikler
@@ -308,13 +311,15 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
 
 | Ne zaman | Hangi işlemde | Seçenekler |
 |---|---|---|
-| Panelde "Tümü" seçili, yazım şubeye özgü | hatırlatıcı, kasadan çıkan, harcama, zayi / ikram, mal girişi, vardiyanın dördü | etkin şubeler (hatırlatıcı ve harcamada "İşletme geneli" de) |
+| Panelde "Tümü" seçili, yazım şubeye özgü | hatırlatıcı, kasadan çıkan, harcama, zayi / ikram, mal girişi, sayım, vardiyanın dördü | etkin şubeler (hatırlatıcı ve harcamada "İşletme geneli" de) |
 | Ad birden çok kayda uyuyor | ürün, hammadde, Paraşüt kalemi, tedarikçi, fatura, hatırlatıcı, gider kategorisi, kişi, boy, birim | uyan kayıtlar; aynı adlılar ayırt edilecek bilgiyle (tarih, numara, boy, şube) |
 | Yalın gün adı iki haftaya da uyuyor ("cuma", bugün cuma; geçmiş "salı") | `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_gun_bosalt`; `hatirlatici_ekle`'de yalnız söylenen gün bugünse | "Bu hafta Salı (15 Aralık 2026)", "Gelecek hafta Salı (22 Aralık 2026)" |
 | Her ay ödenen iş (türü kira ya da maaş; ödeme türlerinde adında kira, maaş, SGK, aidat, abonelik) ve tekrarı söylenmemiş | `hatirlatici_ekle` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" |
 | Ücret değişikliğinin kapsamı söylenmemiş ("Ahmet'in net maaşı 40 bin olsun"; AS1-5) | `personel_ucret_degistir` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" ("Yeni ücret hangi aylarda geçerli?") |
+| Ay bazlı ayarın kapsamı söylenmemiş ("fireyi %3 yap"; AS1-6) | `aylik_ayar_degistir` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" ("Yeni değer hangi aylarda geçerli?") |
 
-- Son üç soru **yalnız tanınan sade istekte** çıkar, gerisinde kart açılır (`ambiguity.ts`): kart tarihi ve tekrarı zaten
+- Gün ve hatırlatıcının tekrar sorusu **yalnız tanınan sade istekte** çıkar, gerisinde kart açılır (`ambiguity.ts`; ücretin ve
+  ay bazlı ayarın kapsam sorusu her istekte, aşağıda): kart tarihi ve tekrarı zaten
   gösterir, onay ister. Hafta ve ay için aynı üç koşul, hepsi gerekli (cümleler: `tests/helpers/netlestirme-derlemi.ts`):
   1. İstek sadedir: mesajın her sözcüğü kısa bir listededir (yalın gün adı, saat, tutar, "5 Ocak", "yaz", "için"…) ya da araca
      verilen addır (kişi, şube, başlık). Listede olmayan tek sözcük kart açtırır. Önceki mesaj ancak kendisi de sadeyse ve
@@ -334,7 +339,15 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
 - Ayırt edilemeyen iki fatura (aynı gün, numara, tutar) soruya döndürülmez: asistan Faturalar ekranını gösterir.
 - Sorunun kendisi sonraki isteğin geçmişine "[Seçenekli soru: …]" satırıyla gider; cihazdaki sohbet geçmişine yazılmaz.
 - Ücret kartı (AS1-5) aynı soruyu (`monthAmbiguity`, `topic` ile) kullanır, şube sorusundan önce; asistanın kapsamı kendisi
-  seçmesi araç açıklamasında da yasak. AS1-6'nın ay bazlı ayarı da aynı soruyu kullanacak.
+  seçmesi araç açıklamasında da yasak. AS1-6'nın ay bazlı ayarı (`aylik_ayar_degistir`, § 1.19) aynı yolu kendi soru metniyle
+  kullanır (`topic: SETTING_CHANGE`): kart her zaman bir ayarı değiştirdiği için son karttan sonraki her istek konudur;
+  kapsam açıkça söylenmediyse soru gelir.
+- Ücretin ve ay bazlı ayarın kapsamını yalnız açık sözler söyler (`SCOPE_TALK`, 21 Aralık 2026, AS1-6 incelemesi): süreklilik
+  ("itibaren", "itibarıyla", "başlayarak", "her ay", "sonraki aylar", "ve sonrası", "bundan sonra", "bundan böyle", "artık",
+  "kalıcı") ya da tekillik ("yalnız", "yalnızca", "sadece", "sırf" hemen ardından "bu ay" ya da ay adı; "bu aya özel", "bir
+  seferlik"). Çıplak "bu ay" ya da ay adı (hangi ay, kapsam değil), ayarın ya da ücretin adındaki "ayda" ve "aylık" ("yemek
+  kartı ayda 20 gün olsun", "aylık maaşı"), tek başına "sadece" ("sadece KDV'yi %20 yap") ve "her zamanki gibi" soruyu
+  kaldırmaz. Önceden ücretin yolu bunları kapsam sayıyordu ("Ali'nin maaşı bu ay 40.000 olsun" soru sormadan kart açıyordu).
 
 ### 1.16 Doğrulama (Asistan 2, AS1-3)
 Her işlemin sözleşmesinde `verify` vardır (katalog testi zorunlu kılar). Yazım bitip plan `done` olduktan sonra `verify.ts`
@@ -443,9 +456,9 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
   sonraki ay eski tutarına sabitlenir, o ay kişinin son çalıştığı ay olsa da (son ay sonradan uzar ya da kalkarsa sonraki
   aylar eski tutarla kalır; aralık dışındaki sürüm hesaba girmez). **Hiçbir zaman "bütün aylar"** yazılmaz, önceki aylar
   değişmez (verisi olmayan önceki aylar da: ekrandan tek fark; başladığı ayı boş kişide her zaman sürüm yazılır). Ay en
-  erken geçen ay. Kapsam söylenmediyse (son onay kartından sonraki kullanıcı sözlerinde ay, tekrar, "itibaren", "yalnız",
-  "sadece", "artık", "bundan sonra" yoksa) model kapsamı seçse de kart açılmaz, soru gelir: plan § 4.4'ün zorunlu sorusu;
-  yüksek riskli işte sade istek şartı yok ("maaşını 32 bine çıkar" da sorulur, "maaşı artık 32.000" sorulmaz). Önceki kartın
+  erken geçen ay. Kapsam söylenmediyse (son onay kartından sonraki kullanıcı sözlerinde açık kapsam sözü yoksa: § 1.15;
+  "maaşı bu ay 32.000" ya da "Ocak'ta 32.000" kapsam söylemez) model kapsamı seçse de kart açılmaz, soru gelir: plan § 4.4'ün
+  zorunlu sorusu; yüksek riskli işte sade istek şartı yok ("maaşını 32 bine çıkar" da sorulur, "maaşı artık 32.000" sorulmaz). Önceki kartın
   kapsamı yeni isteğe taşınmaz. Kart kapsamı "Geçerli olduğu aylar" satırında ve başlıkta gösterir. Dar eylem `costs.ts:setStaffPay` kartın gördüğü çizelgeyle (`seen`) yazar, bu arada değiştiyse
   yazmaz; ücreti değişen ay kapalıysa ya da kapanmış sürüm 3 ayının personel rakamı değişiyorsa reddeder. Geri al
   `restoreStaffPay`: çizelge hâlâ kartın yazdığıysa önceki hâline döner, aynı denetimlerle.
@@ -481,6 +494,63 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
 - **Bilerek yapılmayanlar:** personelin vardiya / hesap bağlantısı, adı, şubesi, başladığı ay ve silinmesi (Maaşlar ekranı);
   ücretin "bütün aylar"ı; reçetede satır silme ve toplu değişiklik; personel kartlarının Geri al süresi bugünkü gibi 1 saat
   (ay kapanana dek uzatmak sonraki karar). Ses kanalına araç eklenmedi.
+
+### 1.19 Sayım satırı, ay bazlı ayar ve müdür (Asistan 2, AS1-6)
+Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 9 (6). İki yeni işlem aracı, listenin sonunda (önceki araçların baytları
+değişmez). Var olan kartların davranışı ve yöneticinin kartları değişmedi.
+
+- **`sayim_miktari`** (orta): Stok sayımı ekranında TEK malzemenin o ayki sayılan miktarı, sayım biriminde (KG, LT, ADET…).
+  Ekranın kendi eylemi `stock.ts:saveStockCounts`, tek kalemle ve şubesi açıkça; kartın gördüğü miktar eylemin kendi bayatlık
+  denetimine (`base`) gider. Aday yalnız ekranın o ayki listesindeki malzemeler (sayılabilir: sayım birimi olan aktif ya da
+  aktif bir reçetede geçen; listeye girdiği aydan beri ya da o ay sayılmış). Ay verilmezse bu ay; ileri ay yok, en erken geçen
+  ay. Eylemin reddedeceği sayıma kart açılmaz, kurallar eylemin kendi işlevlerinden (salt okur): kapalı ay (DONEM-KAPANISI.md
+  § 2a), personelin ve müdürün ay kuralı (`staffCountIssue`: bu ay, geçen ayı yalnız ayın ilk 10 gününde) ve mühürlü ay
+  (`staffSealedCountIssue`; yönetici mühürlü ayı da değiştirebilir, kart ekranın "düzeltme deftere kendiliğinden geçmez"
+  uyarısını gösterir). Onayda eylem yetkiyi, şube kilidini, kapalı ayı ve mührü defter kilidinin içinde yeniden denetler.
+  Tutar yok (mal girişi gibi); kart "Sayılan miktar" eski → yeni gösterir. Geri al eski miktarı aynı eylemle yazar (sayım hâlâ
+  kartın yazdığıysa); **ilk sayımın kartla geri alması yok** (silme ekrandan; planda yalnız son adım). Sayım birimi o sayımdan
+  sonra değişen kalemde kart açılmaz (Geri al eski miktarı bugünkü birimle yazardı). Silme, Listede olmayanlar ve toplu sayım
+  ekrandan.
+- **`aylik_ayar_degistir`** (orta, işletme geneli): Ayarlar › Ay bazlı ayarlar'daki TEK genel ayar: satış KDV'si, hizmet satışı
+  KDV'si, POS komisyonu (kasa kartı olmayan ay), kartlı satış oranı, fire payı, yemek kartı günlüğü ve ayda günü, alış KDV'leri
+  (ambalaj, gıda). Ayarlar'ın kendi eylemi `settings.ts:saveSettings` tek alanla ve kartın kapsamıyla (`{ mode, month }`):
+  "şu aydan itibaren" ya da "yalnız bu ay", **hiçbir zaman "bütün aylar"**; ay en erken geçen ay, en çok 12 ay sonrası. Kapsam
+  söylenmediyse kart yerine soru (§ 1.15). Plan (yazılacak ve silinecek sürümler), kapalı ay ve değer sınırı eylemin kendi
+  işlevlerinden (`planChange`, `closedMonthIn`, `versionValueValid`; satış KDV'sinde %0,5'in altı reddedilir). Kart eski → yeni
+  değeri, değeri değişen ayları (sonraki kayıtlı değişikliğe kadar) ve "yalnız bu ay"da ertesi ayın değişmeyen değerini
+  gösterir. Para etkisi ayın net kârı, motorun Gelir-gider hesabıyla (`pnlMonth`, "Tümü": ana para birimindeki şubeler): model
+  bugünkü sürümlerle ve kartın yazacağı sürümlerle kurulur, öteki her şey aynı; hesap yeniden yazılmaz. Geri al Ayarlar'ın
+  kendi "Geri al"ı (`restoreSettingChanges`): sürümler hâlâ kartın yazdığıysa önceki hâline döner, kapalı aya dokunmaz.
+  Şubenin POS oranı, bordro oranları, hesap kuralı sürümü ve öteki ayarlar ekrandan.
+- **Asistan yetki genişletmez:** iki kartın uygulaması asıl eylemin `requireCan("kayit.yaz")` / `requireAdmin()`'ini, ekran ve
+  para birimi kapısını, kapalı ay ve mühür denetimlerini çalıştırır. Sayım kartı yabancı para birimli şubede açılmaz (Stok
+  sayımı ekranı orada kapalı); ayar kartı işletme genelidir (yabancı şube seçiliyken kapalı).
+- **Müdür, kendi şubesinde** (docs/ROLLER.md › Müdür): panel asistanı müdüre de açıldı (masaüstünde düğme, telefonda alt
+  menünün ortasında "Asistan"; sondaki Zayi çekmecede ve Bugün'ün satırında kalır). Müdüre açılan işlemler tek tek seçildi:
+  rolünün ekranda zaten yaptığı, şubeye özgü ve tutar yazmayan işler, sözleşmenin `roles`'unda (`op-contract.ts` › `MANAGER`):
+  `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt` (`vardiya.yaz`), `zayi_ikram_ekle`
+  ve `sayim_miktari` (`kayit.yaz`). Öteki bütün işlemler (fiyat, ödeme, kasadan çıkan, harcama, personel, ayar, reçete,
+  hatırlatıcı, Tükendi…) yalnız yöneticinin: `requireAdmin` isteyen eylem müdürde zaten düşerdi, müdürün listesinde hiç yok.
+  - **Şube kilidi:** önizlemede kapsam ve şube kütüğü müdürün şubesine daralır (`plan.ts` › `roleContext`): başka şubenin
+    adı verilse de bulunamaz, "Tümü" seçiliyken şube sorulmaz (kart kendi şubesinde açılır). Kartın şubesi yine denetlenir;
+    onayda ve Geri al'da `confirm.ts` müdürün işlemini ve şubesini oturumdan yeniden denetler (şubesi arada değiştiyse ya da
+    yöneticiyken açtığı kartı müdür olunca onaylamak isterse ret, hiçbir şey yazılmaz). Asıl eylem kendi şube kilidini de
+    çalıştırır (`staffBranchRefusal`, `formCountBranch`, `wasteBranch`).
+  - **Tutar yok:** maaş, işçilik tutarı ve part-time'ın günlük ücreti müdüre kapalı. Vardiya kartında part-time ücretinin farkı
+    müdürde hiç hesaplanmaz (`shift-week.ts` › `NO_WAGES`; ücreti anan uyarı da yok); plan ayrıca müdürün kartından Para
+    etkisini ve kişiye bağlı satırı düşürür (`forRole`). Sayımda müdür personelin ay kuralıyla (bu ay; geçen ay yalnız ayın
+    ilk 10 günü), mühürlü ayı değiştiremez.
+  - **Araçlar ve istem:** müdürün listesi yalnız `stok_durumu` ve `stok_hareketleri` (oturumdaki rolden süzülen görünüm:
+    `stok_durumu`'nda miktar, asgari seviye ve değer yok, yalnız biten ve azalanın adı ve durumu; `stok_hareketleri`'nde
+    tutar ve transferin karşı şubesi yok, miktar ve birim var, Mal girişi ekranındaki gibi) ve müdüre açık işlem araçları
+    (`tool-defs.ts` › `managerAssistantTools`). Claude bağlantısının araçları (ciro, kâr, maliyet, ödemeler), operasyon
+    okumaları, panel ve işlem rehberi, dönem ve mühür ve çok adımlı plan yok. İstemi ayrı sabit blok (`prompt.ts` ›
+    `MANAGER_PROMPT`; ekran listesi müdürün menüsünden). Yöneticinin isteminde yalnız işlem araçları satırına iki yeni araç
+    (`sayim_miktari`, `aylik_ayar_degistir`) eklendi; başka bayt değişmedi (yayından sonra istem önbelleği bir kez yeniden
+    kurulur).
+  - **Ekran:** müdürün asistanında fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da 400 döner) ve sesli sekme yok
+    (müdüre sesli sekme ayrı adım; ASISTAN-SES.md › Ekran). Karşılama ve öneri düğmeleri müdürün işleri.
+- Ses kanalına araç eklenmedi (`ASLA_VERILMEYEN`).
 
 ---
 
@@ -591,6 +661,7 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `personel_ise_giris` (**var**) | costs.ts:hireStaff | Dar eylem (saveStaff değil; § 1.18): tek yeni satır, şube açıkça, başladığı ay ≥ geçen ay, tam zamanlıda net maaş, part-time'da günlük ücret; bağlantı yok. Yüksek risk: çift onay. | **Kişi, tür, net maaş ya da günlük ücret (yalnız kartta), ek ödeme, yemek kartı, başladığı ay**; para etkisi: o ayın bordro maliyeti (işveren) | Maaşlar › kişi › Sil (kullanıcı) ya da son ay | Maaş hesabı, Gelir-gider, nakit planı |
 | `personel_bitis_ayi` (**var**) | costs.ts:endStaff | (id, lastMonth ≥ geçen ay ya da null). Değişen ilk ay ≥ geçen ay; kapalı ayı değiştirmez. | Kişi, son çalıştığı ay eski → yeni, "sonraki aylar maaş hesabına girmez"; para etkisi: çıkan (ya da yeniden giren) ilk ayın bordro maliyeti | Sonuç kartındaki Geri al: önceki değerle aynı eylem | Vardiya bağlantısı, maaş hesabı |
 | `personel_ucret_degistir` (**var**) | costs.ts:setStaffPay | Dar eylem: (id, ay ≥ geçen ay, yalnız bu ay mı, net maaş / ek ödeme / günlük ücret, kartın gördüğü çizelge). Maaşlar'ın "şu aydan itibaren" kuralı, **asla 'all'**. Yüksek risk: çift onay. Kapsam söylenmediyse soru (§ 1.18). | **Kişi, eski → yeni ücret (yalnız kartta), geçerli olduğu aylar**; para etkisi: o ayın bordro maliyeti farkı | Sonuç kartındaki Geri al: restoreStaffPay (çizelge hâlâ kartın yazdığıysa) | Maaş hesabı, Gelir-gider, nakit planı |
+| `aylik_ayar_degistir` (**var**) | settings.ts:saveSettings | AS1-6 (§ 1.19). Tek ay bazlı genel ayar (kdv, kdvHizmet, komisyon, kartOrani, fire, mealCardDaily, mealCardDays, alisKdvAmbalaj, alisKdvGida), `effective` = { from \| only, ay ≥ geçen ay }, **asla 'all'**. Kapsam söylenmediyse soru. | **Ayar, ayın eski → yeni değeri, değeri değişen aylar**; para etkisi: o ayın net kârı (Tümü) | Sonuç kartındaki Geri al: restoreSettingChanges (sürümler hâlâ kartın yazdığıysa) | Gelir-gider, Satışlar, Sayım (ayın oranları) |
 | `yatirim_kaydi` (henüz yok) | costs.ts:saveInvestment | Tarih YYYY-MM-DD biçimi uyarlayıcıda denetlenir (eylemde serbest metin). Düzenlemede bütün alanlar gönderilir. | Ad, tutar, tarih, not | Eski değerlerle aynı eylem | Yok |
 
 ### 2.7 Zayi, stok, tutarlılık
@@ -599,7 +670,7 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 |---|---|---|---|---|---|
 | `zayi_ikram_ekle` (**var**) | waste.ts:addWasteEntry | clientKey=opId. Şube `withBranchScope(fiziksel şube)` ile verilir. | **Şube, gün, tür (zayi ya da ikram), ürün veya hammadde, miktar ve birim, neden** | Zayi › kayıt › Sil (kullanıcı) | Zayi maliyeti, Marina tahmini stoğu. AsilPOS gününde ikram reddedilebilir (refuseAsilposIkram); ret metni aktarılır. |
 | `mal_girisi_ekle` (**var**) | stok-girisi.ts:addStockEntries | ST1-7. [1] tek malzeme, tür yalnız `giris`, tutar yok (`amount: null`: son alış fiyatıyla değerlenir), faturaya bağlama yok, clientKey=opId. Birim formun önerdikleri (`entryUnits`). Önizleme eylemin reddedeceği güne kart açmaz, eylemin sorduğu işlevlerle: gün kuralı `entryDayIssue` (ileri gün, 62 günden eski) ve dönem `periodsIssue` (mühürlü dönem, açık dönemin başından önce; salt okur modül `src/server/stok-girisi-denetim.ts`); yanlış birimde birimleri sayar; onayda eylem yetkiyi, günü, açık dönemin başını ve mührü kilidin içinde yeniden denetler. Kayıt `source = 'asistan'`. | **Şube, gün, malzeme, miktar ve birim, tedarikçi; "tutar girilmez"; faturalı şubede "faturası gelen malı yazmayın" uyarısı; o gün o malzemenin fatura kalemi deftere girdiyse (kabul edilen fatura kabul gününde) aynı gün uyarısı (engel değil; `invoiceLineDays`, panelin formuyla aynı okuma; STOK-DEFTERI.md §10b)** | Mal girişi › Son kayıtlar › kayıt › İptal (yönetici, nedenle; ekran) | Şubenin Eldeki stok'u ve FIFO değeri. Gelir-gider ve mal maliyeti değişmez. |
-| `sayim_miktari` (henüz yok) | stock.ts:saveStockCounts | (month, [1] {ingredientId, qty ≥ 0, base=önizlemedeki miktar}, branchId açıkça). qty=null yasak. | Şube, ay, kalem, eski → yeni miktar ve sayım birimi | Eski miktarla aynı eylem (ilk sayım ancak silinerek geri alınır, kullanıcı yapar) | Yok |
+| `sayim_miktari` (**var**) | stock.ts:saveStockCounts | AS1-6 (§ 1.19). (month, [1] {ingredientId, qty ≥ 0, base=önizlemedeki miktar}, branchId açıkça). qty=null yasak. Ay ≤ bu ay ve ≥ geçen ay; personelin ve müdürün ay kuralı, kapalı ay ve mühür eylemin kendi işlevleriyle. Sayım birimi değişmiş kalemde kart açılmaz. | **Şube, ay, kalem, eski → yeni miktar ve sayım birimi**; mühürlü ayda (yönetici) "deftere kendiliğinden geçmez" uyarısı | Sonuç kartındaki Geri al: eski miktarla aynı eylem (ilk sayım ancak silinerek geri alınır, kullanıcı yapar) | Ay sonu stoğu, sonraki ayın devri |
 | `kritik_stok_esigi` (henüz yok) | stock-estimate.ts:saveStockThreshold | Boş değer yasak | Kalem, eşik eski → yeni ve birimi | Eski değerle aynı eylem | Yok |
 | `faturanin_geldigi_sube` (henüz yok) | stock-estimate.ts:setStockReceipt | branchId ≠ null | Fatura (tedarikçi, tarih), şube eski → yeni | Önceki şubeyle aynı eylem | Tahmini stok |
 | `alim_yok_isaretle` (henüz yok) | consistency.ts:setNoPurchase | (month, [1]) | Ay, kalem | Aynı eylem, undo=true | Yok |
@@ -693,7 +764,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Stok "Listede olmayanlar" (saveStockExtras), karaoke geçmişini al | Bütün listeyi yazar ve silme içerir; toplu içe aktarma. | /panel/sayim; /panel/karaoke/doluluk | Sayım › Listede olmayanlar › Kaydet. |
 | Sabah e-postasını şimdi gönder (runDigestNow) | Birden çok alıcıya, geri alınamaz. | /panel/hatirlaticilar › E-posta bildirimleri | Şimdi gönder. |
 | Bu cihazın bildirim konuları (setPushTopics) | Cihaza özgü, endpoint tarayıcıda. | /panel/hatirlaticilarim › cihaz bildirim kartı | Anahtarları açın ya da kapatın. |
-| Genel ayarlar, FIFO başlangıcı, bordro ayarları (saveSettings, saveStockValuationStart, savePayrollSettings) | Geçmiş aylar dahil bütün hesapları değiştirir. | /panel/ayarlar#oranlar, #stok, #bordro | "Ayarlar › Oranlar › alan › Kaydet". Sahip ileride tek tek alanları (ör. mealCardDaily) uygula'ya alabilir. |
+| Genel ayarlar, FIFO başlangıcı, bordro ayarları (saveSettings, saveStockValuationStart, savePayrollSettings) | Geçmiş aylar dahil bütün hesapları değiştirir. | /panel/ayarlar#oranlar, #stok, #bordro | "Ayarlar › Oranlar › alan › Kaydet". Ay bazlı tek genel ayar (KDV, POS komisyonu, kartlı oran, fire, yemek kartı, alış KDV'leri) asistanın kartıyla: **aylik_ayar_degistir** (§ 1.19; "şu aydan itibaren" ya da "yalnız bu ay"). Öteki alanlar, FIFO ve bordro ayarları ekrandan. |
 | Şirket tipi (saveCompanyType) | Vergi ekranının kâr ve geçici vergi kartlarını ve vergi takvimini değiştirir; asistan vergi rakamı üretmez, ekrana yönlendirir. | /panel/ayarlar#sirket | Ayarlar › Şirket tipi › tipi seçin (limited ve anonimde ilk kez kuruluş sorusu ve kuruluş yılı) › Kaydet. |
 | İşlem geçmişinde eski kayıt arama ve CSV (eskiIslemKayitlari; 21 Aralık 2026) | Yalnız okur, ama kişi adları ve e-postalarıyla bütün denetim kaydını tarar; asistanın okuma araçlarında işlem geçmişi yok, kişi kayıtlarını sohbete taşımaz. Yalnız yönetici. | /panel/ayarlar#gecmis | Ayarlar › İşlem geçmişi › Daha eski kayıtlar › aralık (en çok 366 gün), tür, kişi ve arama › Ara; Daha fazla; Görünen listeyi CSV indir. |
 | AsilPOS gününü sil (deleteAsilposDay) | Silme ve şifre onayı. | /panel/ayarlar#asilpos › Durum ve onarım | 409 z_conflict'te: "Bu günün AsilPOS kaydını sil" › parola › AsilPOS'ta Kasa › Geçmiş günler › Z raporu › Gönder (`ASILPOS_RESEND_HINT`). |
@@ -831,8 +902,9 @@ işlevden (`stockLedgerAudience`, `staffAlertRows`: `src/lib/stok-defteri/gorunu
 
 Şube kuralı: her yanıt **tek şubenin**, Tuzla ve Marina birleştirilmez. Müdür ve personel yalnız kendi şubesi (kilit;
 kilitsiz personelde ekranda seçili şube); başka şube adı verirse ret. Yönetici `sube` ya da ekrandaki şube; "Tümü" ya da
-online kanal seçiliyse şube sorulur. Panel asistanının ucu bugün yalnız yöneticiye açık (§ 1.1); müdür ve personel
-kuralları araçta yine uygulanır ve sınanır (`tests/asistan-stok.test.ts`), uç açıldığında ayrı bir yol gerekmez.
+online kanal seçiliyse şube sorulur. Panel asistanının ucu yöneticiye ve müdüre açık (§ 1.1; müdür AS1-6, § 1.19: müdürün
+listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yine uygulanır ve sınanır
+(`tests/asistan-stok.test.ts`), uç personele açılırsa ayrı bir yol gerekmez.
 
 ---
 
@@ -896,7 +968,7 @@ kuralları araçta yine uygulanır ve sınanır (`tests/asistan-stok.test.ts`), 
 - **Kişisel hatırlatıcılar** (`user-reminders`) bilerek işlem geçmişine yazmıyor; sahibin "işlem geçmişine yaz" kuralıyla
   çelişiyor. Öneri: asistan yolunda yalnız `assistant_ops` kaydı. Araçlar **henüz yok**.
 - **Personelin istekleri**: asistan ileride personele açılırsa en güvenli "uygula" adayları (hiçbir şey yazmaz, onaya
-  gider). Şimdilik asistan yalnız yönetici.
+  gider). Şimdilik asistan yönetici ve şubesinde müdür (§ 1.19); personele kapalı.
 
 ---
 

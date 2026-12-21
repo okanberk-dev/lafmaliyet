@@ -291,6 +291,18 @@ export async function settingValueAt(tx: Reader, key: VersionKey, month: string,
 }
 
 /**
+ * Genel ayarın sürümleri (ay sırasıyla) ve taban değeri, salt okur (kilitsiz): asistanın ay bazlı ayar kartı önizlemede
+ * ve onaydaki bayatlıkta okur (src/server/assistant-ops/preview.ts). Yazım applySettingChange'te, kilidin içinde
+ */
+export async function settingVersionState(db: Reader, key: VersionKey): Promise<{ sorted: SettingVersion[]; base: number }> {
+  const rows = await db
+    .select()
+    .from(s.settingVersions)
+    .where(and(eq(s.settingVersions.key, key), eq(s.settingVersions.branchId, "")));
+  return { sorted: versionsOf(rows.map(toVersion), key), base: await baseValue(db, key, "") };
+}
+
+/**
  * Sürümü kaldırır ("Geri al"): o aydan sonraki sürüme kadar önceki değer geçer. Başlangıç sürümü (ilk sürüm, göçün
  * yazdığı) kaldırılmaz; değiştirdiği aylardan biri kapalıysa UserError. Dönüş işlem geçmişinin satırı
  */

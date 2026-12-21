@@ -103,7 +103,7 @@ test("çift onay: yüksek riskli dört işlem; önizlemeleri tutarı verir, kart
   const confirm = code("src/server/assistant-ops/confirm.ts");
   assert.ok(confirm.indexOf("retypeRefusal(id, me.id, typed, now)") < confirm.indexOf("consumePlan(id, me.id, now)"));
   assert.match(confirm, /\(row\.preview \?\? \{\}\) as \{ card\?:/);
-  assert.match(code("src/server/actions/assistant-ops.ts"), /confirmOp\(\{ id: me\.id, name: me\.name, role: "admin" as const \}, opId, new Date\(\), Array\.isArray\(typed\)/);
+  assert.match(code("src/server/actions/assistant-ops.ts"), /confirmOp\(me, opId, new Date\(\), Array\.isArray\(typed\)/);
   // Kart: ilk dokunuş alanları açar, Onayla yazılanlar tutunca; aynı işlevle denetlenir
   const ui = code("src/components/panel/assistant/op-card.tsx");
   assert.match(ui, /confirmAssistantOp\(card\.id, retype \?\? \[\]\)/);
@@ -167,6 +167,11 @@ test("ücret: kapsam söylenmediyse 'şu aydan itibaren mi, yalnız bu ay mı' h
     // Sade olmayan istek de: yüksek riskli işte soru sunucuda zorlanır (modelin seçtiği kapsamla kart açılmaz)
     "Ahmet'in maaşını 40 bine çıkar",
     "Ahmet'in maaşı 40 bin olsun çünkü terfi aldı",
+    // Çıplak "bu ay", ay adı, "aylık" (ücretin adı) ve tek başına "sadece" kapsam söylemez (AS1-6 incelemesi; önceden kart açılıyordu)
+    "Ahmet'in maaşı bu ay 40.000 olsun",
+    "Ahmet'in maaşı Ocak'ta 40 bin olsun",
+    "Ahmet'in aylık maaşı 40 bin olsun",
+    "Sadece Ahmet'in maaşı 40 bin olsun",
   ]) {
     const q = payAsk(said(text));
     assert.ok(q, text);
@@ -243,9 +248,10 @@ test("gizlilik: personel kartının ücreti, bordro farkı ve çift onay tutarı
 // ---------------------------------------------------------------- Sözleşme ve kaynak
 
 test("sözleşme: dört yeni araç listenin sonunda; girdileri strict; dar eylemler, saveStaff ve saveRecipe yok", () => {
-  assert.deepEqual(OP_NAMES.slice(-4), ["personel_ise_giris", "personel_bitis_ayi", "personel_ucret_degistir", "recete_degisikligi_oner"]);
+  // AS1-5'in dört aracı, AS1-6'nın ikisinden önce (önceki araçların sırası değişmez)
+  assert.deepEqual(OP_NAMES.slice(-6, -2), ["personel_ise_giris", "personel_bitis_ayi", "personel_ucret_degistir", "recete_degisikligi_oner"]);
   assert.deepEqual(
-    Object.fromEntries(OP_NAMES.slice(-4).map((n) => [n, [OP_META[n].risk, OP_META[n].action, OP_META[n].undo]])),
+    Object.fromEntries(OP_NAMES.slice(-6, -2).map((n) => [n, [OP_META[n].risk, OP_META[n].action, OP_META[n].undo]])),
     {
       personel_ise_giris: ["yuksek", "costs.ts:hireStaff", "ekran"],
       personel_bitis_ayi: ["orta", "costs.ts:endStaff", "kart"],

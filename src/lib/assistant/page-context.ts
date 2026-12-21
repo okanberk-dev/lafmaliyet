@@ -106,8 +106,18 @@ export const PAGE_SUGGESTIONS: readonly { path: string; items: readonly string[]
 /** Ekranın eşleşmediği yerde (ya da sayfa bilinmezken) */
 export const DEFAULT_SUGGESTIONS: readonly string[] = ["Dünkü gün sonu nasıldı?", "Bugün kim çalışıyor?", "Bu ay nasıl gidiyor?", "Bekleyen ne var?"];
 
-/** Açık ekranın önerileri: en uzun eşleşen yol (alt sayfa da: /panel/urunler/12 → Ürünler); "/panel" yalnız tam eşleşir */
-export function suggestionsFor(pathname: string | null | undefined): readonly string[] {
+/**
+ * Müdürün önerileri (AS1-6): ekrandan bağımsız, yalnız asistanının yanıtlayabildiği okuma ve tanıtım soruları (ciro, kâr,
+ * gün sonu, bekleyen işler ona açık araç değil)
+ */
+export const MANAGER_SUGGESTIONS: readonly string[] = ["Ne bitmek üzere?", "Son mal girişleri neler?", "Neler yapabilirsin?"];
+
+/**
+ * Açık ekranın önerileri: en uzun eşleşen yol (alt sayfa da: /panel/urunler/12 → Ürünler); "/panel" yalnız tam eşleşir.
+ * Müdürde her ekranda MANAGER_SUGGESTIONS
+ */
+export function suggestionsFor(pathname: string | null | undefined, rol: "admin" | "manager" = "admin"): readonly string[] {
+  if (rol === "manager") return MANAGER_SUGGESTIONS;
   if (!pathname) return DEFAULT_SUGGESTIONS;
   const path = pathname.length > 1 ? pathname.replace(/[?#].*$/, "").replace(/\/+$/, "") : pathname;
   let best: (typeof PAGE_SUGGESTIONS)[number] | null = null;

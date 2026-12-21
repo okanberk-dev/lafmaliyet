@@ -120,6 +120,8 @@ değişmesin.
   da günün formunda, ayın penceresinde ve Onaylar'da onayladığı düzeltmenin yanıtında sabit metni görür ("E-posta
   gitmedi; yöneticiye haber verin…"; `src/lib/staff-errors.ts` › `emailErrorFor`, okuyanın gerçek rolüyle).
 
+### Müdürün görebildikleri ve yapamadıkları
+
 **Görür ve yapar:** personelin her ekranı; kasa raporlarının rakamları ve geçmişi, onaysız düzeltme ve silme, kilitli
 ya da eski güne yazma, kafe kapalı günü işaretleme; kasadan çıkanı (yöneticinin kategorisindeki satır hariç) ve zayi /
 ikramı doğrudan; Onaylar (şubesinin istekleri); vardiya planını yazma; Teslim defteri; Bugün'de şubesinin günü (ciro,
@@ -132,7 +134,7 @@ Paraşüt, ayarlar (İşlem geçmişi ve "Daha eski kayıtlar" araması dahil; 2
 önleme raporları, Vergi (tahmin; KDV, kâr vergisi, geçici vergi, maaş vergileri, vergi takvimi ve Ayarlar › Şirket tipi;
 14 Aralık 2026, [VERGI.md](VERGI.md)), maliyet / kâr / hammadde fiyatı ekranları, reçeteyi doğrudan düzenleme ve reçete önerisine karar,
 karaoke doluluğu (tutar) ve Kasa raporunun site satırındaki karaoke ön ödemesi (online toplamı görür; `karaoke.tutar`),
-kontrol listelerini düzenleme, panel asistanı (yalnız yönetici), öteki şubeler.
+kontrol listelerini düzenleme, panel asistanında yöneticinin işleri (müdürünki şubesine kilitli, tutarsız), öteki şubeler.
 
 ## Muhasebeci rolü kaldırıldı
 
@@ -400,7 +402,9 @@ oturumları kapanır (oturum sürümü).
   personeli, müdürü ve yönetici görmez.
 - **Saha kitleleri:** vardiya planının kişileri, kontrol listesi ve karaoke uyarılarının personel alıcıları müdür ve
   personel (`SHIFT_ROLES`).
-- **Panel asistanı** yalnız yöneticinin (müdür "staff" düzeyinde reddedilir).
+- **Panel asistanı** yöneticinin ve şubesi olan müdürün (21 Aralık 2026, AS1-6). Müdürün asistanı kendi şubesine kilitli,
+  yalnız rolünün zaten yaptığı altı işlemi (vardiyanın dördü, zayi / ikram, sayım) açar, kartında tutar ve ücret yok; fiş
+  fotoğrafı ve sesli sekme yok ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19). Personel ve şubesiz müdür reddedilir.
 
 ## Veritabanı
 

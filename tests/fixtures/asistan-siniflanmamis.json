@@ -82,7 +82,6 @@
     "sales.ts:openSiteProductForSalesLine",
     "sales.ts:deleteLine",
     "settings.ts:saveCalcRuleVersion",
-    "settings.ts:restoreSettingChanges",
     "settings.ts:removeSettingChange",
     "site-menu.ts:createAllProductsFromSite",
     "site-menu.ts:createProductOnSite",
