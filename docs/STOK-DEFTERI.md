@@ -283,6 +283,19 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   düzeltme #N".
 - **Güvenlik:** aynı formun ikinci basışı ya da yolda kalan isteğin tekrarı ikinci kayıt açmaz (`client_key`). Her kayıt ve iptal
   işlem geçmişine şubesiyle düşer.
+- **Yarım kalan mal girişi** (21 Aralık 2026): telefonda satır satır yazarken telefon kilitlenir, başka uygulamaya geçilir ya da
+  sayfa yenilenirse yazılanlar kaybolmaz. Satırlar (malzeme, miktar, birim), tedarikçi, not, bağlı fatura, seçili gün ve formun
+  gönderim anahtarı yazdıkça bu cihazda taslak olarak durur (`src/lib/stok-defteri/mal-girisi-taslak.ts`); form yeniden açılınca
+  üstte "Yarım kalan mal girişi: 7 kalem" bandı çıkar: **Geri yükle** ya da **Sil**. Taslak **kişi + şube + iş günü** başınadır:
+  ortak telefonda başkasına, öbür şubeye ve ertesi iş gününe (05:00) önerilmez; eski günün taslağı form açılınca silinir.
+  Başarılı kayıtta ve "Sil"de de silinir. Yalnız **mal girişi** taslak tutar (düzeltme ve transfer tutmaz); yöneticinin yazdığı
+  **tutar taslağa hiç yazılmaz** (alış tutarı ortak cihazda kalmaz; geri yüklenince yeniden yazılır). Geri yüklemede malzemesi artık
+  listede olmayan satır gelmez ve kaç satır olduğu söylenir; fatura ve geçmiş gün yalnız yöneticide ve hâlâ seçilebiliyorsa gelir.
+  Gönderim anahtarı korunduğu için yanıtı gelmeyen kayıttan sonra geri yüklenen taslak aynı malı ikinci kez yazmaz ("Bu kayıt zaten
+  yazılmıştı"). Anahtar ilk gönderimin satırlarını tutar: ilk gönderimden sonra eklenen ya da değiştirilen satır o durumda yazılmaz ve
+  uyarı bunu açıkça söyler (Son kayıtlar'dan bakılıp eksik kalan yeni giriş olarak yazılır). Dolu formla sayfadan (menü, sekme, şube seçici) çıkmak önce sorar: mal girişinin taslağı cihazda kalır, düzeltme
+  ve transferde yazılanlar kaybolur. Gizli pencerede ya da dolu depolamada form taslaksız çalışır. Sunucu, kayıt ve doğrulama
+  değişmez.
 - **Tablo:** `stock_entries` (göç 0118, yalnız ekleme; geri almak için tablo düşürülür, yalnız elle girişler kaybolur). Gelir-gider'in
   mal maliyeti, faturalar ve sayım değişmez. Kasadan giriş ST1-4b'de geldi ([ASILPOS.md](ASILPOS.md) › Kasadan
   mal girişi; panelle aynı yazım çekirdeği, tutarsız). Transfer, elle girilmiş faturaya bağlama ve şubenin "faturalı / faturasız"

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.118.0 (21 Aralık 2026)
+
+- Mal girişinde yarım kalan satırlar artık kaybolmuyor: telefon kilitlenir ya da sayfa yenilenirse form açılınca "Geri yükle" çıkıyor (yalnız yazan kişiye, o şubede ve o gün). Tutarlar cihazda saklanmıyor; yanıtı gelmeyen bir kayıttan sonra aynı mal ikinci kez yazılmıyor. Dolu formdan çıkmak önce soruyor.
+
 ## 0.117.1 (21 Aralık 2026)
 
 - Mağaza ürün dosyası içe aktarılırken (Madame Coco) neredeyse bütün ürünler kategorisine yerleşiyor: önceden kategorisiz kalan kase, supla, banyo seti, maşrapa ve şap taşı gibi ürünler artık kategorili; aynı kodu taşıyan karışık ürünler (kaseyle birlikte gelen tabak, fırın tepsisi ve sufle kabı gibi) adından ayrılıyor. Kategorisi belirsiz kalan çok az ürüne kategori ürünün sayfasından verilir.
