@@ -37,8 +37,11 @@ const fold = (s: string) =>
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "");
 
-/** Açıkça hatırlatma isteği: "hatırla", "hatırlar mısın", "aklında tut", "unutma", "aklına yaz", "not al" */
-const REMEMBER = /(?:^|[^a-z0-9])(hatirla|aklinda tut|aklina yaz|unutma|not al|kaydet bunu|bunu kaydet)/;
+/**
+ * Açıkça hatırlatma isteği: "hatırla", "hatırlar mısın", "aklında tut", "unutma", "aklına yaz", "not al". Sözcük tam:
+ * "hatırlatıcı", "hatırladı", "unutmadan" istek değildir
+ */
+const REMEMBER = /(?:^|[^a-z0-9])(hatirla(?:r misin|yin|sana)?|aklinda tut|aklina yaz|unutma(?:yin)?|not al|kaydet bunu|bunu kaydet)(?![a-z0-9])/;
 
 /** Kullanıcının iletisi açık bir "hatırla" isteği içeriyor mu (yalnız kullanıcının kendi yazdığı metin) */
 export function asksToRemember(message: string): boolean {
