@@ -66,12 +66,15 @@ Doğrulanan dayanaklar:
 
 ## 1) İlkeler (uygulandı)
 
-### 1.1 Yalnız yönetici
-- Asistanın sohbet ucu (`/api/asistan`) yalnız yöneticiye açılır: personel 403 alır, düğme personele hiç çizilmez.
-- İşlem aracı kartı açmadan önce rolü ikinci kez denetler (`op-tools.ts`, `plan.ts`): personel kart açamaz.
-- Kartın düğmeleri (`confirmAssistantOp`, `cancelAssistantOp`, `undoAssistantOp`) oturumu `requireUser()` ile okur ve
-  yönetici değilse hiçbir şey yapmaz ("yalnız yönetici onaylayabilir"). Asıl eylem ayrıca kendi `requireAdmin()`'ini
-  çalıştırır. Yönlendirme (redirect) fırlatıldıysa plan `unknown` yazılır ve hata yukarı bırakılır.
+### 1.1 Yönetici ve şubesinde müdür
+- Asistanın sohbet ucu (`/api/asistan`) yöneticiye ve şubesi olan müdüre açılır (müdür 21 Aralık 2026'dan, AS1-6; § 1.19):
+  personel 403 alır, düğme personele hiç çizilmez. Müdürün asistanı kendi şubesine kilitli, kendi araçları ve istemiyle.
+- İşlem aracı kartı açmadan önce rolü ikinci kez denetler (`op-tools.ts`, `plan.ts`): personel kart açamaz; müdür yalnız
+  sözleşmede `roles`'unda müdür olan işlemin kartını ve yalnız kendi şubesinde açar.
+- Kartın düğmeleri (`confirmAssistantOp`, `cancelAssistantOp`, `readAssistantOp`, `undoAssistantOp`) oturumu
+  `requireRole("admin", "manager")` ile okur (personel kendi ana ekranına döner); `confirm.ts` müdürde işlemin onun
+  listesinde ve kartın şubesinin onun şubesi olduğunu ayrıca denetler. Asıl eylem kendi `requireAdmin()` / `requireCan()`'ini
+  ve şube kilidini çalıştırır. Yönlendirme (redirect) fırlatıldıysa plan `unknown` yazılır ve hata yukarı bırakılır.
 
 ### 1.2 Öneri ile yazım ayrıdır
 - Modelin araç çağrısı hiçbir şey yazmaz. Yalnız **plan** üretir: hangi araç, hangi girdi, sunucunun çözdüğü kimlikler
@@ -515,6 +518,27 @@ değişmez). Var olan kartların davranışı ve yöneticinin kartları değişm
 - **Asistan yetki genişletmez:** iki kartın uygulaması asıl eylemin `requireCan("kayit.yaz")` / `requireAdmin()`'ini, ekran ve
   para birimi kapısını, kapalı ay ve mühür denetimlerini çalıştırır. Sayım kartı yabancı para birimli şubede açılmaz (Stok
   sayımı ekranı orada kapalı); ayar kartı işletme genelidir (yabancı şube seçiliyken kapalı).
+- **Müdür, kendi şubesinde** (docs/ROLLER.md › Müdür): panel asistanı müdüre de açıldı (masaüstünde düğme, telefonda alt
+  menünün ortasında "Asistan"; sondaki Zayi çekmecede ve Bugün'ün satırında kalır). Müdüre açılan işlemler tek tek seçildi:
+  rolünün ekranda zaten yaptığı, şubeye özgü ve tutar yazmayan işler, sözleşmenin `roles`'unda (`op-contract.ts` › `MANAGER`):
+  `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt` (`vardiya.yaz`), `zayi_ikram_ekle`
+  ve `sayim_miktari` (`kayit.yaz`). Öteki bütün işlemler (fiyat, ödeme, kasadan çıkan, harcama, personel, ayar, reçete,
+  hatırlatıcı, Tükendi…) yalnız yöneticinin: `requireAdmin` isteyen eylem müdürde zaten düşerdi, müdürün listesinde hiç yok.
+  - **Şube kilidi:** önizlemede kapsam ve şube kütüğü müdürün şubesine daralır (`plan.ts` › `roleContext`): başka şubenin
+    adı verilse de bulunamaz, "Tümü" seçiliyken şube sorulmaz (kart kendi şubesinde açılır). Kartın şubesi yine denetlenir;
+    onayda ve Geri al'da `confirm.ts` müdürün işlemini ve şubesini oturumdan yeniden denetler (şubesi arada değiştiyse ya da
+    yöneticiyken açtığı kartı müdür olunca onaylamak isterse ret, hiçbir şey yazılmaz). Asıl eylem kendi şube kilidini de
+    çalıştırır (`staffBranchRefusal`, `formCountBranch`, `wasteBranch`).
+  - **Tutar yok:** maaş, işçilik tutarı ve part-time'ın günlük ücreti müdüre kapalı. Vardiya kartında part-time ücretinin farkı
+    müdürde hiç hesaplanmaz (`shift-week.ts` › `NO_WAGES`; ücreti anan uyarı da yok); plan ayrıca müdürün kartından Para
+    etkisini ve kişiye bağlı satırı düşürür (`forRole`). Sayımda müdür personelin ay kuralıyla (bu ay; geçen ay yalnız ayın
+    ilk 10 günü), mühürlü ayı değiştiremez.
+  - **Araçlar ve istem:** müdürün listesi yalnız `stok_durumu` ve `stok_hareketleri` (oturumdaki rolden tutarsız görünüm) ve
+    müdüre açık işlem araçları (`tool-defs.ts` › `managerAssistantTools`). Claude bağlantısının araçları (ciro, kâr, maliyet,
+    ödemeler), operasyon okumaları, panel ve işlem rehberi, dönem ve mühür ve çok adımlı plan yok. İstemi ayrı sabit blok
+    (`prompt.ts` › `MANAGER_PROMPT`; ekran listesi müdürün menüsünden); yöneticinin istemi bayt bayt aynı.
+  - **Ekran:** müdürün asistanında fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da 400 döner) ve sesli sekme yok
+    (müdüre sesli sekme ayrı adım; ASISTAN-SES.md › Ekran). Karşılama ve öneri düğmeleri müdürün işleri.
 - Ses kanalına araç eklenmedi (`ASLA_VERILMEYEN`).
 
 ---
@@ -866,8 +890,9 @@ işlevden (`stockLedgerAudience`, `staffAlertRows`: `src/lib/stok-defteri/gorunu
 
 Şube kuralı: her yanıt **tek şubenin**, Tuzla ve Marina birleştirilmez. Müdür ve personel yalnız kendi şubesi (kilit;
 kilitsiz personelde ekranda seçili şube); başka şube adı verirse ret. Yönetici `sube` ya da ekrandaki şube; "Tümü" ya da
-online kanal seçiliyse şube sorulur. Panel asistanının ucu bugün yalnız yöneticiye açık (§ 1.1); müdür ve personel
-kuralları araçta yine uygulanır ve sınanır (`tests/asistan-stok.test.ts`), uç açıldığında ayrı bir yol gerekmez.
+online kanal seçiliyse şube sorulur. Panel asistanının ucu yöneticiye ve müdüre açık (§ 1.1; müdür AS1-6, § 1.19: müdürün
+listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yine uygulanır ve sınanır
+(`tests/asistan-stok.test.ts`), uç personele açılırsa ayrı bir yol gerekmez.
 
 ---
 
@@ -931,7 +956,7 @@ kuralları araçta yine uygulanır ve sınanır (`tests/asistan-stok.test.ts`), 
 - **Kişisel hatırlatıcılar** (`user-reminders`) bilerek işlem geçmişine yazmıyor; sahibin "işlem geçmişine yaz" kuralıyla
   çelişiyor. Öneri: asistan yolunda yalnız `assistant_ops` kaydı. Araçlar **henüz yok**.
 - **Personelin istekleri**: asistan ileride personele açılırsa en güvenli "uygula" adayları (hiçbir şey yazmaz, onaya
-  gider). Şimdilik asistan yalnız yönetici.
+  gider). Şimdilik asistan yönetici ve şubesinde müdür (§ 1.19); personele kapalı.
 
 ---
 
