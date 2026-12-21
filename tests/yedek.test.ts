@@ -180,6 +180,7 @@ const NOT_SECRET: Record<string, string> = {
   "waste_entries.client_key": "zayi kaydının çift gönderime karşı istemcide üretilen kimliği",
   "invoices.client_key": "elle eklenen faturanın çift gönderime karşı istemcide üretilen kimliği",
   "findings.client_key": "bulgunun çift gönderime karşı istemcide üretilen kimliği",
+  "assistant_prefs.key": "asistan hafızasındaki tercihin adı (\"varsayılan şube\"; kişinin \"hatırla\" dediği kısa not, gizli değer değil)",
   "ai_calls.input_tokens": "token sayısı",
   "ai_calls.output_tokens": "token sayısı",
   "ai_calls.cache_read_tokens": "token sayısı",

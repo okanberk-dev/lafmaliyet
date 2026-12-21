@@ -24,7 +24,8 @@ const viaStore = new AsyncLocalStorage<ActivityVia>();
  */
 export function runViaAssistant<T>(fn: () => Promise<T>): Promise<T> {
   const izin = kaliciIzinBaglami();
-  return viaStore.run(izin ? assistantStandingVia(izin.standingId) : "asistan", fn);
+  if (izin) return viaStore.run(assistantStandingVia(izin.standingId), fn);
+  return viaStore.run("asistan", fn);
 }
 
 /**

@@ -238,10 +238,11 @@ test("istem: hafıza sabit istemden ayrı üçüncü blok; hafızası olmayanın
     { type: "text", text: "C" },
   ]);
   assert.deepEqual(assistantParams({ ...base, memory: null }), none);
-  const withMemory = assistantParams({ ...base, memory: "<kullanici_tercihleri>\n- a: b\n</kullanici_tercihleri>" });
-  assert.deepEqual(withMemory.system.slice(0, 2), none.system, "önbellekteki sabit istem değişmez");
-  assert.deepEqual(withMemory.system[2], { type: "text", text: "<kullanici_tercihleri>\n- a: b\n</kullanici_tercihleri>" });
-  assert.equal("cache_control" in withMemory.system[2], false);
+  const withMemory = assistantParams({ ...base, memory: "<kullanici_tercihleri>\n- a: b\n</kullanici_tercihleri>" }).system ?? [];
+  assert.deepEqual(withMemory.slice(0, 2), none.system, "önbellekteki sabit istem değişmez");
+  assert.deepEqual(withMemory[2], { type: "text", text: "<kullanici_tercihleri>\n- a: b\n</kullanici_tercihleri>" });
+  assert.equal(withMemory.length, 3);
+  assert.equal("cache_control" in withMemory[2], false);
 });
 
 // ---------------------------------------------------------------- kaynak taraması

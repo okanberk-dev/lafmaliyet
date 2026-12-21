@@ -287,7 +287,7 @@ export async function GET(request: NextRequest) {
     ));
   const extras = async () => {
     const menuP = syncSiteMenu("cron").catch((e: Error) => ({ status: "error" as const, error: e.message }));
-    const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, ledger, mutabakat, hatalar, anahtar, telaffuz, asistan, izin] = await Promise.all([
+    const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, ledger, mutabakat, hatalar, anahtar, telaffuz, izin, asistan] = await Promise.all([
       pushReminderSummaries().catch((e: Error) => ({ error: e.message })),
       // Karaoke eşitlemesi ve KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (docs/KARAOKE.md › KVKK); ardından
       // karaoke e-postaları (misafirin hatırlatması, personelin sabah listesi), kuyruğun 55 sn'sini aşmadan
@@ -308,8 +308,8 @@ export async function GET(request: NextRequest) {
       errorsTask(),
       anahtarTask(),
       telaffuzTask(),
-      asistanTask(),
       menuP.then(standingTask),
+      asistanTask(),
     ]);
     const vardiyaResult = vardiyaStep(vardiya);
     const countResult = countStep(count);
