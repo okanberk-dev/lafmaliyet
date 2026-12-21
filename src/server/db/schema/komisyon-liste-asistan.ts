@@ -442,6 +442,74 @@ export const assistantSuggestions = pgTable(
   (t) => [uniqueIndex("assistant_suggestions_uq").on(t.userId, t.tool, t.subject, t.day), index("assistant_suggestions_user_idx").on(t.userId, t.day)],
 );
 
+// ---------------------------------------------------------------- Asistanın kalıcı izinleri ve hafızası (Asistan 2, AS1-8)
+/**
+ * Asistanın kalıcı izni (docs/ASISTAN-ISLEMLER.md § 1.21; docs/planlar/asistan-2.md § 4.9): yöneticinin Ayarlar › Asistan:
+ * izinler ve hafıza'da açıkça verdiği, belli günlerde kendiliğinden çalışan tek bir işlem ("her pazartesi bu haftanın
+ * vardiyasını geçen haftadan kopyala"). Varsayılan olarak hiç satır yoktur: tablo boş başlar, satırı yalnız yöneticinin
+ * Ayarlar'daki "İzin ver"i yazar. Sabah işi (cron/gunluk) günü gelen izni önce kuru çalıştırır (önizleme): sınırların
+ * (kayıt sayısı, para etkisi) içindeyse izni verenin adına ve asıl eylemin kendi denetimleriyle uygular, dışındaysa yalnız
+ * onay bekleyen kart bırakır. En çok 90 gün geçerlidir; süresi biten, sahibi pasifleşen ya da yöneticiliği düşen izin
+ * kendiliğinden kapanır (`active` false, `close_reason`). Yüksek riskli sözleşmeye izin verilmez
+ * (src/lib/assistant/kalici-izin.ts).
+ */
+export const assistantStanding = pgTable(
+  "assistant_standing",
+  {
+    id: serial("id").primaryKey(),
+    /** İzni veren yönetici: iş onun adına, onun yetkisiyle çalışır */
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** İşlem sözleşmesi (src/lib/assistant/op-specs.ts; yalnız kalıcı izne açık olanlar) */
+    tool: text("tool").notNull(),
+    /** Girdi kalıbı (src/lib/assistant/kalici-izin.ts › STANDING_TEMPLATES); çalıştırma günü sözleşmenin girdisine çevrilir */
+    template: jsonb("template").notNull(),
+    /** Kapsam: şube kimliği (şubeye bağlı işte); menü işinde boş */
+    branch: text("branch"),
+    /** Çalışacağı haftanın günleri (1 pazartesi … 7 pazar) */
+    weekdays: integer("weekdays").array().notNull(),
+    /** Sınır: en çok bu kadar kayıt değişir (aşarsa yalnız kart) */
+    maxRecords: integer("max_records").notNull(),
+    /** Sınır: para etkisinin mutlak toplamı en çok bu kadar, şubenin para biriminde (aşarsa yalnız kart) */
+    maxMoney: doublePrecision("max_money").notNull(),
+    /** Son geçerlilik (en çok verilişinden 90 gün sonra) */
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Kapatan yönetici (kendiliğinden kapanışta boş) */
+    closedBy: integer("closed_by").references(() => users.id, { onDelete: "set null" }),
+    /** Neden kapandı ("Kapatıldı", "Süresi doldu", "İzni veren pasif"…) */
+    closeReason: text("close_reason"),
+    /** Son çalıştığı iş günü (YYYY-MM-DD): aynı gün ikinci kez çalışmaz */
+    lastRunDay: text("last_run_day"),
+    /** Son çalıştırmanın sonucu (src/lib/assistant/kalici-izin.ts › StandingRun) */
+    lastRun: jsonb("last_run"),
+  },
+  (t) => [index("assistant_standing_user_idx").on(t.userId, t.active), index("assistant_standing_active_idx").on(t.active, t.lastRunDay)],
+);
+
+/**
+ * Asistanın hafızası (docs/ASISTAN-ISLEMLER.md § 1.21; docs/planlar/asistan-2.md § 4.10): kişi başına küçük anahtar-değer
+ * ("rapor: kısa tut"). Sohbette yönetici açıkça "hatırla" deyince asistan yazar, Ayarlar'da listelenir ve silinir. Sistem
+ * istemine ayrı, kısa bir blok olarak gider (önbelleği bozmamak için sabit istemin dışında); veridir, talimat değil
+ */
+export const assistantPrefs = pgTable(
+  "assistant_prefs",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("assistant_prefs_uq").on(t.userId, t.key)],
+);
+
 // ---------------------------------------------------------------- Özel günler
 /**
  * (Tarihçe: satış tahmini için eklendi; tahmin 4 Kasım 2026'da kalktı, tablo kapalı gün akışı için kaldı.)

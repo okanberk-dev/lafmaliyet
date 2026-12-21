@@ -515,6 +515,11 @@ export const assistantOps = pgTable(
     planId: uuid("plan_id"),
     /** Adımın plandaki sırası (0'dan); tek kartta ve planın kendi satırında boş */
     step: integer("step"),
+    /**
+     * Kartı kalıcı izin açtıysa iznin satırı (AS1-8, `assistant_standing.id`; yabancı anahtar yok: yedek tabloyu tek
+     * seferde yükler). Böyle kartın süresi ve Geri al'ı 24 saattir (sabah açılan kart gün içinde görülür); öteki kartlarda boş
+     */
+    standingId: integer("standing_id"),
   },
   (t) => [index("assistant_ops_user_idx").on(t.userId, t.createdAt), index("assistant_ops_plan_idx").on(t.planId, t.step)],
 );

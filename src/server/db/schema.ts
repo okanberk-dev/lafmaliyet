@@ -12,7 +12,7 @@
 //   schema/kasa-raporu-fotograf.ts: Gün sonu kasa raporu, Zayi ve ikram, Mal siparişi ve hızlı sayım (kaldırıldı),
 //    Fotoğraflar ve fotoğraftan okuma
 //   schema/komisyon-liste-asistan.ts: Komisyon ve hakediş, Kontrol listeleri, Claude bağlantısı, Sesli ve yazılı
-//    asistan, Asistanın önerileri, Özel günler, Personel istekleri
+//    asistan, Asistanın önerileri, Asistanın kalıcı izinleri ve hafızası, Özel günler, Personel istekleri
 //   schema/asilpos-vergi-vardiya.ts: AsilPOS (kafenin kasası), ModPOS kasa föyü, Vergi, Vardiya planı, Şube başına
 //    ayarlar, Mutabakat
 //   schema/perakende.ts: Perakende kataloğu, Mağaza stok belgesi
@@ -134,6 +134,8 @@ export {
   asistanGorusmeleri,
   fiyatOnerileri,
   assistantSuggestions,
+  assistantStanding,
+  assistantPrefs,
   specialDays,
   posStale,
   posMarks,
