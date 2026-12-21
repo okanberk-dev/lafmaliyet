@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.122.1 (21 Aralık 2026)
+
+- Mal girişi ve reçete formları sayfa ilk açıldığında tarayıcıda uyumsuzluk uyarısı vermiyor; satır kutularının etiket ve ipucu bağlantıları ilk açılışta da doğru.
+
 ## 0.122.0 (21 Aralık 2026)
 
 - Genel bakış'taki içgörülerde maliyet oranı ya da marjı düşen ürün için "Asistanın önerisi" çıkıyor: "Kartı aç" ürünün önerilen fiyatıyla onay kartını açıyor, fiyat yalnız onaylayınca değişiyor. Günde en çok 3 öneri gelir; kapatılan, onaylanan ya da fiyatı değişen öneri 7 gün gelmez. Yalnız yöneticide.

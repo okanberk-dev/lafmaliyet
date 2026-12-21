@@ -69,8 +69,11 @@ const nextConfig: NextConfig = {
   },
   // tesseract.js worker_threads ile kendi işçi dosyasını açar: paketlenmez, Node'un require'ıyla yüklenir. drizzle-orm da
   // paketlenmez (node_modules'tan tek kopya; iz sürme onu tesseract.js gibi işleve ekler): yerel üretim ölçümünde Genel
-  // bakış 678 → 492 ms, ilk istek ~0,1 sn kısa (docs/planlar/HIZ-OLCUMU.md › 10 Aralık)
-  serverExternalPackages: ["tesseract.js", "tesseract.js-core", "drizzle-orm"],
+  // bakış 678 → 492 ms, ilk istek ~0,1 sn kısa (docs/planlar/HIZ-OLCUMU.md › 10 Aralık). unzipper (exceljs'in akışlı
+  // okuyucusunun zip açıcısı; güvenlik yamasıyla 0.12.5'e zorlandı, docs/DEPLOY.md › Bağımlılık açıkları) da paketlenmez:
+  // 0.12'nin S3'ten okuyan işlevi kurulu olmayan `@aws-sdk/client-s3`'ü işlevin içinde `require` eder, Turbopack onu
+  // çözemeyince derleme düşer. Node o `require`'ı yalnız işlev çağrılınca arar; exceljs de panel de onu çağırmaz
+  serverExternalPackages: ["tesseract.js", "tesseract.js-core", "drizzle-orm", "unzipper"],
   turbopack: {
     rules: {
       "*.css": {
