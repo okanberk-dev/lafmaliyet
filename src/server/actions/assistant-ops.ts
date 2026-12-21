@@ -1,7 +1,7 @@
 "use server";
 
 import { CONFIRM_AMOUNTS_MAX, type OpOutcome } from "@/lib/assistant/ops";
-import { requireUser } from "@/server/auth/dal";
+import { requireRole, type CurrentUser } from "@/server/auth/dal";
 import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assistant-ops/confirm";
 
 /*
@@ -12,9 +12,11 @@ import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assis
  * `requireCan`, şube kilidi) ve refresh()'lerini çalıştırır: ekran onaydan sonra yenilenir.
  */
 
-/** Oturumun kart kullanıcısı: rol oturumdan (yönetici, müdür şubesiyle); öteki roller "staff" düzeyinde reddedilir */
-async function opUser(): Promise<OpUser> {
-  const me = await requireUser();
+/**
+ * Oturumun kart kullanıcısı: kapı yönetici ve müdür (`requireRole`; personel bugünkü gibi kendi ana ekranına döner), rol
+ * oturumdan, müdürde şubesiyle (confirm.ts onun işlemlerine ve şubesine bakar)
+ */
+function opUser(me: CurrentUser): OpUser {
   const role = me.role === "admin" ? "admin" : me.role === "manager" ? "manager" : "staff";
   return { id: me.id, name: me.name, role, branchId: role === "manager" ? (me.branchId ?? null) : null };
 }
@@ -24,19 +26,19 @@ async function opUser(): Promise<OpUser> {
  * kullanıcının Onayla'dan sonra yeniden yazdığı tutarlar (çift onay, AS1-5); sunucu saklı kartla karşılaştırır
  */
 export async function confirmAssistantOp(opId: string, typed: readonly string[] = []): Promise<OpOutcome> {
-  const me = await opUser();
+  const me = opUser(await requireRole("admin", "manager"));
   return confirmOp(me, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : []);
 }
 
 /** Kartın Vazgeç'i: bekleyen plan kapanır, hiçbir şey değişmez */
 export async function cancelAssistantOp(opId: string): Promise<OpOutcome> {
-  const me = await opUser();
+  const me = opUser(await requireRole("admin", "manager"));
   return cancelOp(me, opId);
 }
 
 /** Kartın durumu (salt okur): sayfa işlem sürerken yenilendiyse kart sonucu buradan okur */
 export async function readAssistantOp(opId: string): Promise<OpOutcome> {
-  const me = await opUser();
+  const me = opUser(await requireRole("admin", "manager"));
   return readOp(me, opId);
 }
 
@@ -45,6 +47,6 @@ export async function readAssistantOp(opId: string): Promise<OpOutcome> {
  * farkını gösteriyor; göstermiyorsa fark varken geri alınmaz, fark döner
  */
 export async function undoAssistantOp(opId: string, diffSeen: boolean): Promise<OpOutcome> {
-  const me = await opUser();
+  const me = opUser(await requireRole("admin", "manager"));
   return undoOp(me, opId, new Date(), diffSeen === true);
 }

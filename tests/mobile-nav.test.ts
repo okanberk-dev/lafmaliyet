@@ -73,6 +73,21 @@ test("panel asistanı alt menüde: yalnız yönetici ve asistan açıkken, ortad
   assert.ok(NAV_TREE.some((n) => n.href === "/panel"));
 });
 
+test("panel asistanı müdürün alt menüsünde (AS1-6): ortada, beş öğe kalır; sondaki Zayi çekmecede ve Bugün'de", () => {
+  const m = bottomNavFor("manager", { assistant: true });
+  assert.deepEqual(
+    m.map((i) => i.label),
+    ["Bugün", "Siparişler", "Asistan", "Onaylar", "Kasa"],
+  );
+  assert.equal(m[2], ASSISTANT_TAB);
+  assert.equal(m.length, BOTTOM_NAV.manager.length);
+  // Asistan kapalıysa müdürün çubuğu değişmez
+  assert.deepEqual(bottomNavFor("manager"), BOTTOM_NAV.manager);
+  assert.deepEqual(bottomNavFor("manager", { assistant: false }), BOTTOM_NAV.manager);
+  // Zayi çekmecede kalır
+  assert.ok(NAV_TREE.some((n) => n.href === "/panel/zayi" || (n.children ?? []).some((c) => c.href === "/panel/zayi")));
+});
+
 test("etkin öğe asistanla: açıkken Asistan, kapalıyken adres; Tümü yine çekmece", () => {
   const admin = bottomNavFor("admin", { assistant: true });
   assert.equal(bottomNavActive(admin, "/panel/kasa", false, true), "asistan");

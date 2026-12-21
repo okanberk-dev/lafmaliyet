@@ -600,11 +600,16 @@ const lines = async (res: Response) => {
   return [...r.push(await res.text()), ...r.end()];
 };
 
-test("uç: yalnız yönetici (personel 403, oturum yok 401), aynı köken, kapalıysa 404; GET durumu verir", async () => {
+test("uç: yalnız yönetici ve şubesiyle müdür (personel 403, oturum yok 401), aynı köken, kapalıysa 404; GET durumu verir", async () => {
   const staff = deps({ user: async () => ({ id: 9, role: "staff" }) });
   const s = await handleAssistantPost(post({ message: "Merhaba" }), staff.d);
   assert.equal(s.status, 403);
-  assert.match(((await s.json()) as { error: string }).error, /yalnız yöneticiler/);
+  assert.match(((await s.json()) as { error: string }).error, /yalnız yönetici ve müdür/);
+  // Şubesi okunamayan müdür (AS1-6): reddedilir, sorusu kaydedilmez
+  const subesiz = deps({ user: async () => ({ id: 8, role: "manager", branchId: null }) });
+  assert.equal((await handleAssistantPost(post({ message: "Merhaba" }), subesiz.d)).status, 403);
+  assert.equal((await handleAssistantGet(subesiz.d)).status, 403);
+  assert.deepEqual(subesiz.log, []);
   assert.deepEqual(staff.log, [], "personelin sorusu kaydedilmez, Claude'a gitmez");
   assert.equal((await handleAssistantGet(staff.d)).status, 403);
   assert.equal((await handleAssistantPost(post({ message: "Merhaba" }), deps({ user: async () => null }).d)).status, 401);
@@ -620,6 +625,49 @@ test("uç: yalnız yönetici (personel 403, oturum yok 401), aynı köken, kapal
   assert.deepEqual(await g.json(), { state: "on", left: 57, cap: 60, message: null });
   const off = await handleAssistantGet(deps({ statusValue: { state: "nokey", usedToday: 0, cap: 60 } }).d);
   assert.deepEqual(await off.json(), { state: "nokey", left: 60, cap: 60, message: "Asistan bu ortamda kurulu değil (ANTHROPIC_API_KEY yok)." });
+});
+
+test("uç: müdür (AS1-6) kendi kurulumuyla: kurulum soranı alır, istem ve araçlar kurulumdan; araç bağlamında şubesi; fiş fotoğrafı reddedilir", async () => {
+  const seen: unknown[] = [];
+  const ctxUsers: unknown[] = [];
+  const probe = {
+    name: "yoklama",
+    title: "Yoklama",
+    label: "Yoklama",
+    description: "Yoklama aracı",
+    inputSchema: z.object({}).strict(),
+    run: async (_a: unknown, ctx: unknown) => {
+      ctxUsers.push((ctx as { user?: unknown }).user);
+      return {};
+    },
+  };
+  const { client, calls } = fakeClient((_p, call) =>
+    call === 0 ? scriptedMessage({ content: [toolUse("t1", "yoklama", {})], stop_reason: "tool_use", usage: usage() }) : scriptedMessage({ content: [text("Tamam.")], stop_reason: "end_turn", usage: usage() }),
+  );
+  const m = deps({
+    user: async () => ({ id: 5, role: "manager", branchId: "tuzla" }),
+    setup: async (_page, me) => {
+      seen.push(me);
+      return { client, system: "MÜDÜR İSTEMİ", tools: [probe as unknown as (typeof TOOLS)[number]], toolCtx: { base: "", now: new Date() }, context: "Açık ekranın şubesi: Tuzla.", scoped: (fn) => fn() };
+    },
+  });
+  const res = await handleAssistantPost(post({ message: "Ne bitmek üzere?" }), m.d);
+  assert.equal(res.status, 200);
+  await res.text();
+  assert.deepEqual(seen, [{ id: 5, role: "manager", branchId: "tuzla" }]);
+  const system = calls[0].params.system as { text: string }[];
+  assert.equal(system[0].text, "MÜDÜR İSTEMİ", "yöneticinin istemi müdüre gitmez");
+  assert.deepEqual(
+    calls[0].params.tools?.map((t) => (t as { name: string }).name),
+    ["yoklama"],
+  );
+  assert.deepEqual(ctxUsers, [{ id: 5, role: "manager", branchId: "tuzla" }], "kart planı müdürün şubesini görür");
+  // Fiş fotoğrafı müdürün asistanında yok: soru sayılmadan 400
+  const photo = deps({ user: async () => ({ id: 5, role: "manager", branchId: "tuzla" }) });
+  const r = await handleAssistantPost(post({ message: "Bu fişi kaydet.", photo: { id: 17 } }), photo.d);
+  assert.equal(r.status, 400);
+  assert.match(((await r.json()) as { error: string }).error, /yalnız yöneticinin/);
+  assert.deepEqual(photo.log, [], "soru sayılmaz, Claude'a gitmez");
 });
 
 test("uç: gövde ve geçmiş sınırları (soru ≤ 4000, geçmiş ≤ 20 mesaj, soru-yanıt sırası) → 400; günlük sınır → 429, ayar / anahtar → 503", async () => {
@@ -901,9 +949,10 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
     assert.doesNotMatch(s, /from "@\/server\//, f);
   }
   assert.match(read("src/components/panel/assistant/panel-assistant.tsx"), /^"use client";/);
-  // Düğme sunucuda yalnız yöneticiye; panel düzeninde bir kez, Suspense içinde
+  // Düğme sunucuda yöneticiye ve müdüre (AS1-6: müdürde fiş ve sesli sekme yok); panel düzeninde bir kez, Suspense içinde
   const gate = read("src/components/panel/assistant/assistant-gate.tsx");
-  assert.match(gate, /if \(!user \|\| user\.role !== "admin"\) return null;/);
+  assert.match(gate, /if \(!user \|\| \(user\.role !== "admin" && user\.role !== "manager"\)\) return null;/);
+  assert.match(gate, /if \(user\.role === "manager"\) return <PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} rol="manager" \/>;/);
   const layout = read("src/app/panel/layout.tsx");
   assert.equal((layout.match(/<PanelAssistantGate \/>/g) ?? []).length, 1);
   assert.match(layout, /<Suspense fallback=\{null\}>\s*<PanelAssistantGate \/>\s*<\/Suspense>/);
@@ -917,7 +966,8 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   assert.match(widget, /e\.key === "Escape"/);
   assert.match(widget, /e\.key === "Enter" && !e\.shiftKey/);
   // Boşken çipler açık ekranın önerileri (src/lib/assistant/page-context.ts; tests/asistan-gelismis.test.ts)
-  assert.match(widget, /suggestionsFor\(pathname\)\.map/);
+  // Müdürde öneriler kendi işleri (AS1-6)
+  assert.match(widget, /suggestionsFor\(pathname, rol\)\.map/);
   // Masaüstünün düğmesi köşede; telefonda düğme yok (alt menünün sekmesi), Fab'ın köşesi ona ayrılmaz
   const css = read("src/app/globals.css");
   assert.match(css, /--assistant-bottom: calc\(var\(--mobile-nav-h\) \+ 1\.5rem\);/);

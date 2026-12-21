@@ -219,7 +219,9 @@ test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın 
   assert.match(action, /^"use server";/);
   // Onayla'nın ikinci değişkeni çift onayın yeniden yazılan tutarları (AS1-5); sunucu saklı kartla karşılaştırır
   const params: Record<string, string> = { confirmAssistantOp: ", typed: readonly string\\[\\] = \\[\\]", undoAssistantOp: ", diffSeen: boolean" };
-  for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${params[fn] ?? ""}\\)[\\s\\S]*?await requireAdmin\\(\\);`), fn);
+  // Oturum her düğmede okunur: kapı yönetici ve müdür (AS1-6; personel kendi ana ekranına döner), müdür şubesiyle
+  for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp", "readAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${params[fn] ?? ""}\\)[\\s\\S]*?const me = opUser\\(await requireRole\\("admin", "manager"\\)\\);`), fn);
+  assert.match(action, /const role = me\.role === "admin" \? "admin" : me\.role === "manager" \? "manager" : "staff";/);
   // Tüketim tek koşullu UPDATE: sahibi, durumu ve süresi aynı sorguda
   const store = code("src/server/assistant-ops/store.ts");
   assert.match(store, /eq\(s\.assistantOps\.id, id\), eq\(s\.assistantOps\.userId, userId\), eq\(s\.assistantOps\.status, "pending"\), gt\(s\.assistantOps\.expiresAt, now\)/);

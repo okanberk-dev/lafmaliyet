@@ -882,7 +882,7 @@ test("arayüz (telefon 390 / 360 px): yüzen düğme yok, alt menünün üstünd
   assert.match(c, /grid grid-cols-2 gap-2/);
 });
 
-test("alt menü: Asistan sekmesi yalnız yöneticide ve asistan açıkken; açıp kapatır, açıkken etkin, başka öğe kapatır", () => {
+test("alt menü: Asistan sekmesi yöneticide ve müdürde, asistan açıkken; açıp kapatır, açıkken etkin, başka öğe kapatır", () => {
   const nav = code("src/components/panel/bottom-nav.tsx");
   // Seçili şubenin tipi de verilir (KP-10: perakende ya da yabancı şubede kapalı ekranın öğesi yedeğiyle değişir)
   assert.match(nav, /const items = bottomNavFor\(role, \{ assistant, features(, tip(, para)?)? \}\);/);
@@ -890,7 +890,7 @@ test("alt menü: Asistan sekmesi yalnız yöneticide ve asistan açıkken; açı
   assert.match(nav, /aria-expanded=\{assistantOpen\}/);
   assert.match(nav, /onClick=\{\(e\) => \{\s*setAssistantOpen\(false\);/);
   assert.match(nav, /bottomNavActive\(items, pathname, menuOpen, assistant && assistantOpen\)/);
-  // Kenar çubuğu yalnız yöneticide geçirir; düzen sunucuda asistanın kapısıyla aynı koşulu verir
-  assert.match(code("src/components/panel/sidebar.tsx"), /assistant=\{isAdmin && assistant\}/);
-  assert.match(code("src/app/panel/layout.tsx"), /assistant=\{user\.role === "admin" && assistantEnabled\(\)\}/);
+  // Kenar çubuğu yöneticide ve müdürde (AS1-6) geçirir; düzen sunucuda asistanın kapısıyla aynı koşulu verir
+  assert.match(code("src/components/panel/sidebar.tsx"), /assistant=\{\(isAdmin \|\| user\.role === "manager"\) && assistant\}/);
+  assert.match(code("src/app/panel/layout.tsx"), /assistant=\{\(user\.role === "admin" \|\| user\.role === "manager"\) && assistantEnabled\(\)\}/);
 });

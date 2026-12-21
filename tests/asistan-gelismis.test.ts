@@ -151,7 +151,8 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   assert.equal(screenBranch("yok", branches), null, "tanınmayan: çerez");
   assert.equal(screenBranch(undefined, branches), null);
   // Uç sayfayı kuruluma verir; kurulum ekranın şubesini çerezden önce, "bugün"ü iş günüyle yazar
-  assert.match(code("src/server/ai/assistant/handler.ts"), /deps\.setup\(parsed\.data\.page\)/);
+  // Soran da verilir (müdürün araçları, istemi ve şubesi; AS1-6)
+  assert.match(code("src/server/ai/assistant/handler.ts"), /deps\.setup\(parsed\.data\.page, me\)/);
   const service = code("src/server/ai/assistant/service.ts");
   // Ekranın kapsamı tek yerde çözülür (araçlar, fişin veri bloğu ve asistanın fiş yüklemesi aynı kuralı kullanır)
   assert.match(service, /const branch = await ekranKapsami\(page\?\.branch\);/);
@@ -193,7 +194,8 @@ test("sayfa: bağlam önbellek işaretinden SONRA; sabit istem ve araçlar bayt 
   // Tarayıcı sayfayı adresten yollar; çipler açık ekranın önerileri
   const w = code("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(w, /page: pageFromLocation\(window\.location\.pathname, window\.location\.search, branch\) \?\? undefined/);
-  assert.match(w, /suggestionsFor\(pathname\)\.map/);
+  // Müdürde öneriler kendi işleri (AS1-6; MANAGER_SUGGESTIONS)
+  assert.match(w, /suggestionsFor\(pathname, rol\)\.map/);
 });
 
 // ---------------------------------------------------------------- 2. Takip önerileri

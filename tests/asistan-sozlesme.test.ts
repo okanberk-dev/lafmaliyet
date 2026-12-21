@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { moneyLines, OP_META, signedTL } from "../src/lib/assistant/op-contract";
-import { OP_NAMES } from "../src/lib/assistant/op-specs";
+import { OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
 import { checkPlan, PLAN_MAX_RECORDS, PLAN_MAX_STEPS, runPlan, undoPlan, type StepRunner } from "../src/lib/assistant/plan-steps";
 
 const ROOT = join(__dirname, "..");
@@ -64,6 +64,10 @@ function serverActions(): string[] {
   return out;
 }
 
+
+/** Müdüre açık işlemler (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19): tek tek seçildi; liste değişirse bu test de değişmeli */
+const MANAGER_OPS: readonly OpName[] = ["zayi_ikram_ekle", "vardiya_hucre_yaz", "vardiya_hafta_yaz", "vardiya_hafta_kopyala", "vardiya_gun_bosalt", "sayim_miktari"];
+
 test("katalog: tarama 'use server' dosyasını yorumlu başta, sayfanın yanında ve Türkçe adla da bulur", () => {
   assert.equal(isServerFile('// not\n/* blok */\n"use server";\nexport async function a() {}'), true);
   assert.equal(isServerFile("'use server';"), true);
@@ -83,8 +87,14 @@ test("sözleşme: her işlemin üst bilgisi var; belgedeki 'var' satırları ve 
     const meta = OP_META[n];
     assert.equal(meta.action, doc.get(n), `${n}: Eylem sütunu`);
     assert.ok(actions.has(meta.action), `${n}: ${meta.action} bir sunucu eylemi değil`);
-    // Bugün yalnız yönetici (müdür sonraki dalgada; rol genişletmek bilinçli bir değişiklik olmalı)
-    assert.deepEqual(meta.roles, ["admin"], n);
+    // Yönetici her işlemde; müdür yalnız tek tek seçilmiş işlemlerde (AS1-6; rol genişletmek bilinçli bir değişiklik olmalı)
+    assert.deepEqual(meta.roles, MANAGER_OPS.includes(n) ? ["admin", "manager"] : ["admin"], n);
+  }
+  // Müdürün işlemleri şubeye özgü, tutar yazmayan ve rolünün ekranda yaptığı işler (vardiya.yaz, kayit.yaz)
+  for (const n of MANAGER_OPS) {
+    assert.equal(OP_META[n].scope, "sube", n);
+    assert.notEqual(OP_META[n].risk, "yuksek", n);
+    assert.ok(!OP_META[n].money || OP_META[n].moneyPersonal, `${n}: müdürün kartında tutar yalnız kişiye bağlı (ve müdürde hiç hesaplanmaz)`);
   }
   // Para hareketi yüksek risk (ileride çift onay); işaret ve hatırlatma düşük
   assert.equal(OP_META.tedarikci_odemesi_ekle.risk, "yuksek");
@@ -166,9 +176,11 @@ test("kaynak: sözleşme kaydı (uygulamayı da içerir) yalnız onay tarafında
   };
   walk("src");
   assert.deepEqual(users, ["src/server/assistant-ops/confirm.ts"]);
-  // Sohbet ucu önizlemeyi doğrudan alır; rol sözleşmeden
+  // Sohbet ucu önizlemeyi doğrudan alır; rol sözleşmeden (opAllowed: OP_META[name].roles; AS1-6)
   const plan = read("src/server/assistant-ops/plan.ts");
-  assert.match(plan, /OP_META\[name\]\.roles/);
+  assert.match(plan, /opAllowed\(name, me\.role\)/);
+  assert.match(plan, /opAllowed\(a\.islem, me\.role\)/);
+  assert.match(read("src/lib/assistant/op-contract.ts"), /export const opAllowed = \(name: OpName, role: string\): boolean => \(OP_META\[name\]\.roles as readonly string\[\]\)\.includes\(role\);/);
   assert.doesNotMatch(plan, /from "\.\/(apply|confirm|contract)"/);
 });
 

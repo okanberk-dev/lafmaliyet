@@ -103,7 +103,7 @@ test("çift onay: yüksek riskli dört işlem; önizlemeleri tutarı verir, kart
   const confirm = code("src/server/assistant-ops/confirm.ts");
   assert.ok(confirm.indexOf("retypeRefusal(id, me.id, typed, now)") < confirm.indexOf("consumePlan(id, me.id, now)"));
   assert.match(confirm, /\(row\.preview \?\? \{\}\) as \{ card\?:/);
-  assert.match(code("src/server/actions/assistant-ops.ts"), /confirmOp\(\{ id: me\.id, name: me\.name, role: "admin" as const \}, opId, new Date\(\), Array\.isArray\(typed\)/);
+  assert.match(code("src/server/actions/assistant-ops.ts"), /confirmOp\(me, opId, new Date\(\), Array\.isArray\(typed\)/);
   // Kart: ilk dokunuş alanları açar, Onayla yazılanlar tutunca; aynı işlevle denetlenir
   const ui = code("src/components/panel/assistant/op-card.tsx");
   assert.match(ui, /confirmAssistantOp\(card\.id, retype \?\? \[\]\)/);
