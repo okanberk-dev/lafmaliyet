@@ -441,9 +441,12 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
   bir aydan itibaren ya da yalnız o ay. Kural Maaşlar ekranınınki (motorun `planVersionChange`'i; `src/lib/staff-pay.ts`): o
   aya sürüm, bir önceki ayla aynıysa gereksiz sürüm kalkar, sonraki planlı değişiklikler kalır (kart uyarır); "yalnız bu ay"da
   sonraki ay eski tutarına sabitlenir, o ay kişinin son çalıştığı ay olsa da (son ay sonradan uzar ya da kalkarsa sonraki
-  aylar eski tutarla kalır; aralık dışındaki sürüm hesaba girmez). **Hiçbir zaman "bütün aylar"** yazılmaz, önceki aylar değişmez (verisi olmayan önceki
-  aylar da: ekrandan tek fark; başladığı ayı boş kişide her zaman sürüm yazılır). Ay en erken geçen ay. Kapsam söylenmediyse
-  sade istekte soru (§ 1.15). Dar eylem `costs.ts:setStaffPay` kartın gördüğü çizelgeyle (`seen`) yazar, bu arada değiştiyse
+  aylar eski tutarla kalır; aralık dışındaki sürüm hesaba girmez). **Hiçbir zaman "bütün aylar"** yazılmaz, önceki aylar
+  değişmez (verisi olmayan önceki aylar da: ekrandan tek fark; başladığı ayı boş kişide her zaman sürüm yazılır). Ay en
+  erken geçen ay. Kapsam söylenmediyse **sade istekte** (ad, şube, tutar ve ücret sözlerinden ibaret: "Ahmet'in maaşı 40 bin
+  olsun") model kapsamı seçse de kart açılmaz, soru gelir (§ 1.15). Sade olmayan istekte ("maaşını 32 bine çıkar",
+  "maaşı artık 32.000") soru sunucuda zorlanmaz: aracın tanımı modele "sor, kendin seçme" der, kart açılırsa kapsamı
+  "Geçerli olduğu aylar" satırında ve başlıkta gösterir. Dar eylem `costs.ts:setStaffPay` kartın gördüğü çizelgeyle (`seen`) yazar, bu arada değiştiyse
   yazmaz; ücreti değişen ay kapalıysa ya da kapanmış sürüm 3 ayının personel rakamı değişiyorsa reddeder. Geri al
   `restoreStaffPay`: çizelge hâlâ kartın yazdığıysa önceki hâline döner, aynı denetimlerle.
 - **Personel kartlarının "bu ay"ı** Türkiye saatiyle takvim ayıdır: Maaşlar ekranı ve dar eylemlerle aynı saat (kasanın iş
@@ -587,7 +590,7 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `sabit_gider_bitir` (henüz yok) | costs.ts:endFixedExpense | (id, lastMonth ≥ geçen ay); null (bitişi kaldır) da olur | Kalem, son ay | Önceki değerle aynı eylem | Ödemeler önerileri |
 | `personel_ise_giris` (**var**) | costs.ts:hireStaff | Dar eylem (saveStaff değil; § 1.18): tek yeni satır, şube açıkça, başladığı ay ≥ geçen ay, tam zamanlıda net maaş, part-time'da günlük ücret; bağlantı yok. Yüksek risk: çift onay. | **Kişi, tür, net maaş ya da günlük ücret (yalnız kartta), ek ödeme, yemek kartı, başladığı ay**; para etkisi: o ayın bordro maliyeti (işveren) | Maaşlar › kişi › Sil (kullanıcı) ya da son ay | Maaş hesabı, Gelir-gider, nakit planı |
 | `personel_bitis_ayi` (**var**) | costs.ts:endStaff | (id, lastMonth ≥ geçen ay ya da null). Değişen ilk ay ≥ geçen ay; kapalı ayı değiştirmez. | Kişi, son çalıştığı ay eski → yeni, "sonraki aylar maaş hesabına girmez"; para etkisi: çıkan (ya da yeniden giren) ilk ayın bordro maliyeti | Sonuç kartındaki Geri al: önceki değerle aynı eylem | Vardiya bağlantısı, maaş hesabı |
-| `personel_ucret_degistir` (**var**) | costs.ts:setStaffPay | Dar eylem: (id, ay ≥ geçen ay, yalnız bu ay mı, net maaş / ek ödeme / günlük ücret, kartın gördüğü çizelge). Maaşlar'ın "şu aydan itibaren" kuralı, **asla 'all'**. Yüksek risk: çift onay. Kapsam söylenmediyse soru. | **Kişi, eski → yeni ücret (yalnız kartta), geçerli olduğu aylar**; para etkisi: o ayın bordro maliyeti farkı | Sonuç kartındaki Geri al: restoreStaffPay (çizelge hâlâ kartın yazdığıysa) | Maaş hesabı, Gelir-gider, nakit planı |
+| `personel_ucret_degistir` (**var**) | costs.ts:setStaffPay | Dar eylem: (id, ay ≥ geçen ay, yalnız bu ay mı, net maaş / ek ödeme / günlük ücret, kartın gördüğü çizelge). Maaşlar'ın "şu aydan itibaren" kuralı, **asla 'all'**. Yüksek risk: çift onay. Kapsam söylenmediyse sade istekte soru (§ 1.18). | **Kişi, eski → yeni ücret (yalnız kartta), geçerli olduğu aylar**; para etkisi: o ayın bordro maliyeti farkı | Sonuç kartındaki Geri al: restoreStaffPay (çizelge hâlâ kartın yazdığıysa) | Maaş hesabı, Gelir-gider, nakit planı |
 | `yatirim_kaydi` (henüz yok) | costs.ts:saveInvestment | Tarih YYYY-MM-DD biçimi uyarlayıcıda denetlenir (eylemde serbest metin). Düzenlemede bütün alanlar gönderilir. | Ad, tutar, tarih, not | Eski değerlerle aynı eylem | Yok |
 
 ### 2.7 Zayi, stok, tutarlılık

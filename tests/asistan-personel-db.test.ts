@@ -204,7 +204,7 @@ describe("asistanın personel ve reçete kartları: veritabanında", { skip: !SE
   test("ücret: kapsam söylenmediyse sorulur; 'yalnız bu ay' sonraki ayı eski tutarda tutar; çift onay; Geri al eski çizelgeyi yazar; bordro maliyeti kartınki", async () => {
     const deniz = await hire("Deniz Kaya");
     const input = { kisi: "Deniz Kaya", netMaas: 32_000, kapsam: "yalniz_bu_ay" };
-    // Kullanıcı kapsamı söylemedi: model seçse de kart açılmaz, soru gelir
+    // Sade istekte kullanıcı kapsamı söylemedi: model seçse de kart açılmaz, soru gelir (sade olmayan istekte kart kapsamı gösterir)
     const q = await open("personel_ucret_degistir", input, { turns: said("Tuzla Deniz Kaya maaş 32000") }).then(
       () => assert.fail("soru yerine kart"),
       (e: unknown) => (e instanceof QuestionError ? e.question : assert.fail(String(e))),

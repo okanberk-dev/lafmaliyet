@@ -169,6 +169,9 @@ test("ücret: kapsam söylenmemiş sade istekte 'şu aydan itibaren mi, yalnız 
     "Ahmet'in maaşı her ay 40 bin olsun",
     "Ahmet'in maaşı 40 bin olsun çünkü terfi aldı",
     "Ahmet'in işe girişini yap",
+    // Sade sözlükte olmayan söz: soru sunucuda zorlanmaz; aracın tanımı modele "sor" der, kart kapsamı gösterir (belge § 1.18)
+    "Ahmet'in maaşını 40 bine çıkar",
+    "Ahmet'in maaşı artık 40.000",
   ]) {
     assert.equal(payAsk(said(text)), null, text);
   }
