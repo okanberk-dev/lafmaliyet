@@ -1,7 +1,7 @@
 # Dönem kapanışı ve reçete geçmişi
 
-Son güncelleme: 5 Aralık 2026. Yapılacaklar › Dalga 3: "Dönem kapanışı: beyan edilmiş aya sonradan fatura girmesin.
-Reçete geçmişi tutulsun."
+Son güncelleme: 21 Aralık 2026 (§ 4a: "Ayı kapat" penceresinde ayın açık işleri). Yapılacaklar › Dalga 3: "Dönem
+kapanışı: beyan edilmiş aya sonradan fatura girmesin. Reçete geçmişi tutulsun."
 
 ## 1. Ne işe yarar
 
@@ -246,12 +246,39 @@ kaybolmaz. Faturalar listesi faturayı belgenin tarihiyle gösterir.
 ## 4. Ekranlar
 
 - **Ayarlar › Dönem kapanışı** (`/panel/ayarlar#donem`, yalnız yönetici): kapalı döneme düşenler (Bu aya al, Kapalı aya
-  işle), kapatılacak ay ve "Ayı kapat" (onaylı), kapalı aylar (kim, ne zaman, bugünkü sağlama, değiştiyse uyarı,
-  "Yeniden aç").
+  işle), kapatılacak ay ve "Ayı kapat" (onaylı; pencere o ayın açık işlerini de söyler, § 4a), kapalı aylar (kim, ne
+  zaman, bugünkü sağlama, değiştiyse uyarı, "Yeniden aç").
 - **Zil** (yönetici, Fatura grubu): "Kapalı döneme düşen kayıt var: 2 fatura ve 1 harcama kapalı döneme düştü; hesaplara
   girmedi, kararınızı bekliyor."
 - Kilitli düzeltmenin hatası: "Ekim 2026 dönemi kapalı; bu ayın kayıtları değiştirilemez. Değiştirmek için Ayarlar ›
   Dönem kapanışı'ndan dönemi açın."
+
+## 4a. Ayı kapatmadan önce: ayın açık işleri (21 Aralık 2026; kod `src/lib/kapanis-oncesi.ts`, `src/server/actions/period-precheck.ts`; testler `tests/kapanis-oncesi.test.ts`, `tests/kapanis-oncesi-db.test.ts`)
+
+Ay kapanınca o ayın kayıtları düzeltilemez ve stok sayımı kesinleşir (ay yeniden açılsa da geri alınmaz). Eksik bir
+sayım ya da kontrol bekleyen fatura ay kilitlendikten sonra fark edilmesin diye **Ayı kapat** penceresi seçilen ayın açık
+işlerini de söyler. Kapanışı engellemez.
+
+- **Ne zaman okunur:** "Ayı kapat"a basınca pencere açılır ve yalnız seçilen ay için okuma istenir ("Kontrol ediliyor").
+  Ayarlar sayfası açılırken okunmaz. Okuma sürerken onay düğmesi bekler; Vazgeç her zaman açıktır.
+- **Hangi işler:** Genel bakış'ın "Bu ayın işleri" listesinden ayın rakamını değiştirenler: ay sonu stok sayımı, satış
+  raporu, açık gün ve POS cirosu, faturalar (kontrol bekleyen fatura; Faturalar'da olmayan ya da iki kez sayılan kasa
+  alımları), aylık harcamalar ve su faturası. Yalnız "Yapılacak" ve "Sorun var" durumundakiler gösterilir. Ödemeler bugüne
+  bağlıdır, ayın rakamını değiştirmez: pencereye girmez. Paraşüt'ün son eşitleme durumu da bugüne aittir, pencere onu
+  yazmaz (Paraşüt ekranı ve zil söyler). İşlerin metni ve kuralı Genel bakış'takiyle aynıdır; bu özellikle değişmedi.
+- **Şube şube:** her açık, ana para birimli fiziksel şube (bugün Tuzla ve Marina) ayrı okunur ve kendi adının altında
+  listelenir; satır, Genel bakış'ta o şube seçiliyken görünen satırın aynısıdır. Şubenin içinde sayım en üsttedir. Su
+  faturası işletme genelidir (Gelir-gider'in SU GİDERİ satırı yalnız "Tümü"de yazılır): bir kez, "İşletme geneli"
+  başlığıyla. Başka para birimli şube (Kenya) ve online kanal girmez.
+- **Bağlantı:** her satırın bağlantısı ilgili ekranı o ay ve o şube seçili açar (su satırında "Tümü"); bağlantıya basınca
+  pencere kapanır. Bağlantı dokunmatikte 44 piksel yüksekliğindedir.
+- **Açık iş varsa** pencerenin bugünkü açıklamasının altında "Kapatmadan önce: N açık iş" listesi çıkar ve onay düğmesi
+  **Yine de kapat** olur. **Açık iş yoksa** pencere bugünkü gibidir: aynı açıklama, **Ayı kapat**.
+- **Okunamazsa:** bir şubenin okuması 8 saniyede bitmezse ya da düşerse not o şubeyi adıyla söyler ("Açık işler
+  okunamadı: Marina"), öbür şubenin listesi yine gösterilir. İstek 15 saniyede dönmezse ya da düşerse "Açık işler
+  okunamadı" yazar. İki durumda da ay yine kapatılabilir.
+- **Yalnız okur:** kapanışın kendisi, sağlaması, yazdığı kayıt ve işlem geçmişi satırı değişmedi. Okuma hiçbir şey yazmaz,
+  işlem geçmişine de yazılmaz. Yalnız yönetici; göç yok.
 
 ## 5. Reçete geçmişi
 

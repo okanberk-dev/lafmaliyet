@@ -520,6 +520,20 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["eskiIslemKayitlari"],
   },
   {
+    id: "ay-kapat-on-kontrol",
+    kind: "rehber",
+    topic: "Ayı kapatmadan önce ayın açık işleri (dönem kapanışı)",
+    keywords: ["dönem kapanışı", "dönemi kapat", "ay kapanışı", "ayını kapat", "ayın açık işleri"],
+    why: "Ayı kapatmak o ayın kayıtlarını kilitler ve stok sayımını kesinleştirir (ay yeniden açılsa da geri alınmaz); asistan ayı kapatmaz.",
+    path: "/panel/ayarlar#donem",
+    steps: [
+      "Ayarlar › Dönem kapanışı › Kapatılacak ay › Ayı kapat.",
+      "Pencere ayın açık işlerini şube şube gösterir (sayım en üstte); satırın bağlantısıyla eksiği o şube ve ay seçili tamamlayın.",
+      "Eksik kalmadıysa Ayı kapat; yine de kapatmak isterseniz Yine de kapat. Gerekirse ay Yeniden aç ile gerekçe yazılarak açılır.",
+    ],
+    actions: ["periodPrecheck"],
+  },
+  {
     id: "asilpos-gunu-sil",
     kind: "rehber",
     topic: "AsilPOS gününü silmek (409 / z_conflict onarımı)",
