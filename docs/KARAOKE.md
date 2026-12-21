@@ -449,8 +449,10 @@ kendiliğinden başlar).
   taşır ve 3 × 366 günden sonra da kalır (işlem geçmişinin saklama süresi yok); "Karaoke elle rezervasyon eklendi"
   formdaki ilk adı taşır (panelde oturum henüz yoktur). Sayaç silme isteğinin başlığı ve yükü adı taşımaz.
 - **Ad yerine oturum kimliği** (senkron planı P5 b, 21 Aralık 2026): "Karaoke süresi uzatıldı" ve "Karaoke elle
-  rezervasyonu kaldırıldı" satırları adı yazmaz, oturumun kimliğini yazar: "Oturum #42 · +15 dk" (bitmiş oturum
-  uzatıldıysa "… · Selin bitirmişti (21:30), yeniden açıldı"), "Oturum #42 · 4 kişi · 24 Ara 20:00–22:00". Eylem
+  rezervasyonu kaldırıldı" satırları adı yazmaz, oturumun kimliğini yazar: "Oturum #42 · 24 Ara 21:00–22:00 · +15 dk"
+  (bitmiş oturum uzatıldıysa "… · Selin bitirmişti (21:30), yeniden açıldı"), "Oturum #42 · 4 kişi · 24 Ara
+  20:00–22:00". Kimlik ekranda görünmediği için iki satır da gün ve saat aralığını taşır (uzatmada uzatmadan önceki
+  aralık, önceki uzatmalar dahil): satırın hangi oturuma ait olduğu veritabanına bakmadan okunur. Eylem
   başlıkları ve İşlem geçmişi'nin tür süzgeci aynı. Yalnız yeni satırlar: eski satırlara dokunulmaz, toplu ad
   boşaltma yapılmaz (`extendLogDetail`, `sessionLogRef`: `src/lib/karaoke/timer-requests.ts`; `tests/karaoke.test.ts`).
 - Geçmişten alınan rezervasyonlar (Doluluk › Geçmişi siteden al) ad ve not olmadan saklanır.

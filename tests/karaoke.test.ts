@@ -508,14 +508,27 @@ test("ters çakışma bildirimi (P5 c): adsız tek cümle sona eklenir; çakış
 
 test("işlem geçmişi (P5 b): uzatma ve elle rezervasyonun kaldırılması ad yerine oturumun kimliğini yazar", () => {
   assert.equal(sessionLogRef(42), "Oturum #42");
-  // Misafirin adı (sitenin rezervasyonu) da, sayacın etiketi de yazılmaz; +dk ve yeniden açıldı eki aynı
-  const row = { id: 42, customerName: "Ayşe", endedAt: null, endedBy: null };
-  assert.equal(extendLogDetail(row, 15), "Oturum #42 · +15 dk");
+  // Misafirin adı (sitenin rezervasyonu) da, sayacın etiketi de yazılmaz; +dk ve yeniden açıldı eki aynı. Kimlik ekranda
+  // görünmediği için gün ve saat aralığı da yazılır (uzatmadan önceki, uzatmalar dahil bitiş): hangi oturum, okunur
+  const row = {
+    id: 42,
+    customerName: "Ayşe",
+    startsAt: new Date("2026-10-24T18:00:00Z"),
+    endsAt: new Date("2026-10-24T19:00:00Z"),
+    extraMinutes: 0,
+    endedAt: null,
+    endedBy: null,
+  };
+  assert.equal(extendLogDetail(row, 15), "Oturum #42 · 24 Eki 21:00–22:00 · +15 dk");
+  assert.equal(extendLogDetail({ ...row, extraMinutes: 15 }, 30), "Oturum #42 · 24 Eki 21:00–22:15 · +30 dk");
   assert.equal(
     extendLogDetail({ ...row, endedAt: new Date("2026-10-24T18:30:00Z"), endedBy: "Selin" }, 30),
-    "Oturum #42 · +30 dk · Selin bitirmişti (21:30), yeniden açıldı",
+    "Oturum #42 · 24 Eki 21:00–22:00 · +30 dk · Selin bitirmişti (21:30), yeniden açıldı",
   );
-  assert.equal(extendLogDetail({ ...row, endedAt: new Date("2026-10-24T18:30:00Z") }, 15), "Oturum #42 · +15 dk · Biri bitirmişti (21:30), yeniden açıldı");
+  assert.equal(
+    extendLogDetail({ ...row, endedAt: new Date("2026-10-24T18:30:00Z") }, 15),
+    "Oturum #42 · 24 Eki 21:00–22:00 · +15 dk · Biri bitirmişti (21:30), yeniden açıldı",
+  );
   assert.doesNotMatch(extendLogDetail(row, 15), /Ayşe/);
   // Elle rezervasyonun kaldırılması: "Oturum #42 · 4 kişi · …"; eylem başlığı aynı
   const cancel = deskLogLine("cancel", "booking", { when: "24 Eki 22:00–23:00", name: null, sessionId: 42, guests: 4, note: null });

@@ -91,12 +91,18 @@ export const sessionName = (s: { customerName: string | null; source: "site" | "
 export const sessionLogRef = (id: number) => `Oturum #${id}`;
 
 /**
- * "Karaoke süresi uzatıldı"nın ayrıntısı: "Oturum #42 · +15 dk"; bitmiş oturumu uzatmak onu yeniden açar, kimin ne
- * zaman bitirdiği izde kalır (E-65): "… · Selin bitirmişti (21:30), yeniden açıldı". Misafirin adı yazılmaz
+ * "Karaoke süresi uzatıldı"nın ayrıntısı: "Oturum #42 · 24 Eki 21:00–22:00 · +15 dk". Kimlik ekranda görünmez; gün ve
+ * saat aralığı (uzatmadan önceki, uzatmalar dahil bitiş) satırın hangi oturuma ait olduğunu söyler. Bitmiş oturumu
+ * uzatmak onu yeniden açar, kimin ne zaman bitirdiği izde kalır (E-65): "… · Selin bitirmişti (21:30), yeniden açıldı".
+ * Misafirin adı yazılmaz
  */
-export function extendLogDetail(s: { id: number; endedAt: Date | null; endedBy: string | null }, addMinutes: number): string {
+export function extendLogDetail(
+  s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; endedAt: Date | null; endedBy: string | null },
+  addMinutes: number,
+): string {
+  const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
   const reopened = s.endedAt ? ` · ${s.endedBy ?? "Biri"} bitirmişti (${trClock(s.endedAt.getTime()).time}), yeniden açıldı` : "";
-  return `${sessionLogRef(s.id)} · +${addMinutes} dk${reopened}`;
+  return `${sessionLogRef(s.id)} · ${when} · +${addMinutes} dk${reopened}`;
 }
 
 /**
