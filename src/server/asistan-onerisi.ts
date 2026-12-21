@@ -51,9 +51,13 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Öneri bu rolde ve kurulumda açık mı: yalnız yönetici, asistan açıkken */
 const acik = (role: string) => role === "admin" && assistantEnabled();
 
-/** Kişinin son 8 iş gününün öneri kaydı ve açılan kartların durumu (susturma 7 gün, sınır bugün) */
+/**
+ * Kişinin son 15 iş gününün öneri kaydı ve açılan kartların durumu (susturma 7 gün, sınır bugün). Pencere iki susturma
+ * boyu: öneri gösterildikten sonra fiyat başka yoldan değişince susturma değişiklikten 7 gün sürer; gösterim kaydı
+ * değişiklikten en çok 7 gün önce olabilir, ikisi birlikte 14 gün geriye bakar
+ */
 async function kayitlar(db: DB | Tx, userId: number, now: Date): Promise<OneriKaydi[]> {
-  const since = addDays(businessDate(now), -(ONERI_SINIRI.susturGun + 1));
+  const since = addDays(businessDate(now), -(2 * ONERI_SINIRI.susturGun + 1));
   const rows = await db
     .select({
       tool: s.assistantSuggestions.tool,
