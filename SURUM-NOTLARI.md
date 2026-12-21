@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.115.0 (21 Aralık 2026)
+
+- Faturalar'da yeni "Belgesi yok" süzgeci: Paraşüt'e bağlı olmayan ve dosyası yüklenmemiş faturaları sayısıyla listeliyor; her satırdaki "Belge ekle" ile belge oradan yüklenebiliyor, yüklenen fatura listeden düşüyor. Ay sonunda muhasebeciye eksik belge kalmasın diye.
+
 ## 0.114.0 (21 Aralık 2026)
 
 - Asistan personel işlerini de onay kartıyla hazırlayabiliyor: işe giriş, son çalıştığı ay ve ücret değişikliği (şu aydan itibaren ya da yalnız o ay; hangisi olduğunu söylemezseniz sorar, önceki aylar hiç değişmez). Reçete değişikliğini doğrudan yapmıyor, Onaylar'a öneri olarak bırakıyor. Ücret değişikliği, fatura ödendi ve tedarikçi ödemesi kartları onaylanırken tutarın bir kez daha yazılmasını istiyor. Kişinin ücreti yalnız kartta görünür.
