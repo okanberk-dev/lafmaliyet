@@ -359,6 +359,11 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       ["zayi_ikram_ekle", { tur: "zayi", urun: urun.name, boy: urun.size, miktar: 2, tarih: o.seed.d1 }],
       ["mal_girisi_ekle", { hammadde: ham.name, miktar: 3, tarih: o.seed.d1 }],
       ["fatura_odendi", { tedarikci: "Marina Süt AŞ", durum: "odendi", odemeSekli: "havale" }],
+      // Personel ve reçete kartları (AS1-5): Maaşlar ve reçete maliyeti Türk lirası
+      ["personel_ise_giris", { kisi: "Nairobi Kasiyer", tur: "tam_zamanli", netMaas: 45_000 }],
+      ["personel_bitis_ayi", { kisi: "Nairobi Kasiyer", sonAy: o.ay }],
+      ["personel_ucret_degistir", { kisi: "Nairobi Kasiyer", netMaas: 47_000, kapsam: "bu_aydan_itibaren" }],
+      ["recete_degisikligi_oner", { urun: urun.name, boy: urun.size, hammadde: ham.name, miktar: 12 }],
     ];
     for (const [op, input] of kartlar) {
       const r = await kart("nairobi", op, input);
