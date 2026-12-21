@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.116.0 (21 Aralık 2026)
+
+- Ayarlar › İşlem geçmişi'nde artık son 60 kaydın ötesine bakılabiliyor: "Daha eski kayıtlar" seçilen tarih aralığındaki bütün kayıtları işlem türü, kişi ve aramayla getiriyor; ekrandaki liste CSV olarak indirilebiliyor. Kart eskisi gibi son 60 kayıtla açılıyor.
+
 ## 0.115.0 (21 Aralık 2026)
 
 - Faturalar'da yeni "Belgesi yok" süzgeci: Paraşüt'e bağlı olmayan ve dosyası yüklenmemiş faturaları sayısıyla listeliyor; her satırdaki "Belge ekle" ile belge oradan yüklenebiliyor, yüklenen fatura listeden düşüyor. Ay sonunda muhasebeciye eksik belge kalmasın diye.
