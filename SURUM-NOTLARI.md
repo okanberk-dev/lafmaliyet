@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.113.1 (21 Aralık 2026)
+
+- Paraşüt'ten gelen iadeler daha doğru ayrılıyor (yalnız Türkiye şubeleri): döviz iadesi kendi para birimiyle görünüyor, Türk lirasına çevrilmiyor; bir eksi fatura yalnız bir iadeyi kapatıyor; tedarikçiden gelen iade e-faturası ayrı uyarı olarak görünüyor; iadenin kimden geldiği sonradan değişirse eşitleme özeti bunu söylüyor; satış iadesi yanlışlıkla gider yazılmıyor. Var olan kayıtlar değişmedi.
+
 ## 0.113.0 (21 Aralık 2026)
 
 - Başka para birimiyle çalışan şubede (ör. Kenya mağazası) haftalık özete girecek en küçük tutar artık Şubeler › şube › Haftalık özetin tabanı'ndan şubenin kendi parasıyla girilebiliyor; girilmezse bugünkü gibi kalır (100, stok farkında 500). Tuzla ve Marina'nın özeti değişmedi.
