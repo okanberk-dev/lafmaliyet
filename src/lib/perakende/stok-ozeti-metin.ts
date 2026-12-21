@@ -2,13 +2,14 @@
  * Mağazanın Stok özeti ekranının metinleri, şubenin diline göre (KP-24a; desen src/lib/perakende/urun-metin.ts). Her metin
  * iki dilde; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok (tests/magaza-stok-ozeti.test.ts tarar). Başlıklarda sonda
  * nokta yok. Tutar şubenin para biriminde (fiyatMetni › paraBicimi), an şubenin saat diliminde, sayı şubenin yerel biçimiyle.
+ * İndirilen listenin (Excel; src/lib/perakende/stok-ozeti-kitap.ts) başlıkları da buradan, şubenin dilinde.
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
 import type { SubeDili } from "../sube-tipi";
 
-import type { StokDurumu, StokSuzgeci } from "./stok-ozeti";
+import { STOK_DOSYA_EN_COK, type StokDurumu, type StokSuzgeci } from "./stok-ozeti";
 
 export interface StokOzetiMetinleri {
   baslik: string;
@@ -69,6 +70,20 @@ export interface StokOzetiMetinleri {
   arsiv: string;
   skuKisa: string;
   miktarSutun: string;
+  // İndirme (başlıktaki düğme; dosya src/lib/perakende/stok-ozeti-kitap.ts)
+  indir: string;
+  indiriliyor: string;
+  /** İndirme reddedilince (liste sınırdan uzun, özet yok, öteki ret) */
+  indirHatasi: { cok_buyuk: string; ozet_yok: string; genel: string };
+  dosya: {
+    /** Dosya adının eki ("stok-ozeti"); deneme özetinde ayrıca `denemeEki` */
+    adEki: string;
+    denemeEki: string;
+    /** İlk satır: neyin listesi (ürün sayısı, şube, süzgeç, arama); deneme özetinde başta `deneme` */
+    baslik: (urun: number, sube: string, suzgec: string, arama: string) => string;
+    deneme: string;
+    sutun: { urun: string; nitelik: string; barkod: string; sku: string; miktar: string; birim: string; durum: string; an: string; deger: (para: string) => string; maliyet: (para: string) => string };
+  };
 }
 
 const NEDEN_TR: Record<string, string> = { gun_sonu: "gün sonu", belge: "belge uygulaması", deneme_bitti: "deneme bitti" };
@@ -132,6 +147,31 @@ const TR: StokOzetiMetinleri = {
   arsiv: "Arşivde",
   skuKisa: "Stok kodu",
   miktarSutun: "Miktar",
+  indir: "Listeyi indir",
+  indiriliyor: "Liste hazırlanıyor…",
+  indirHatasi: {
+    cok_buyuk: `Liste ${sayi(STOK_DOSYA_EN_COK, "tr-TR")} satırdan uzun: indirmek için süzgeçle ya da aramayla daraltın.`,
+    ozet_yok: "Kasa henüz stok özeti göndermedi: indirilecek liste yok.",
+    genel: "Liste indirilemedi: sayfayı yenileyip yeniden deneyin.",
+  },
+  dosya: {
+    adEki: "stok-ozeti",
+    denemeEki: "deneme",
+    baslik: (urun, sube, suzgec, arama) => [`Stok özeti: ${sube}`, suzgec, arama ? `arama "${arama}"` : null, `${sayi(urun, "tr-TR")} ürün`].filter(Boolean).join(" · "),
+    deneme: "DENEME KİPİ: kasanın deneme kipindeki özeti, gerçek stok değildir",
+    sutun: {
+      urun: "Ürün",
+      nitelik: "Nitelikler",
+      barkod: "Barkod",
+      sku: "Stok kodu",
+      miktar: "Miktar",
+      birim: "Birim",
+      durum: "Durum",
+      an: "Özetin anı",
+      deger: (para) => `Değer (${para})`,
+      maliyet: (para) => `Alış maliyeti (${para})`,
+    },
+  },
 };
 
 const EN: StokOzetiMetinleri = {
@@ -188,6 +228,31 @@ const EN: StokOzetiMetinleri = {
   arsiv: "Archived",
   skuKisa: "SKU",
   miktarSutun: "Quantity",
+  indir: "Download list",
+  indiriliyor: "Preparing the list…",
+  indirHatasi: {
+    cok_buyuk: `The list is longer than ${sayi(STOK_DOSYA_EN_COK, "en-GB")} rows: narrow it with a filter or a search to download it.`,
+    ozet_yok: "The till has not sent a stock summary yet: there is no list to download.",
+    genel: "The list could not be downloaded: reload the page and try again.",
+  },
+  dosya: {
+    adEki: "stock-summary",
+    denemeEki: "training",
+    baslik: (urun, sube, suzgec, arama) => [`Stock summary: ${sube}`, suzgec, arama ? `search "${arama}"` : null, cogul(urun, "product", "products")].filter(Boolean).join(" · "),
+    deneme: "TRAINING MODE: summary from the till's training mode, not live stock",
+    sutun: {
+      urun: "Product",
+      nitelik: "Attributes",
+      barkod: "Barcode",
+      sku: "SKU",
+      miktar: "Quantity",
+      birim: "Unit",
+      durum: "Status",
+      an: "Summary time",
+      deger: (para) => `Value (${para})`,
+      maliyet: (para) => `Purchase cost (${para})`,
+    },
+  },
 };
 
 const METINLER: Readonly<Record<SubeDili, StokOzetiMetinleri>> = { tr: TR, en: EN };

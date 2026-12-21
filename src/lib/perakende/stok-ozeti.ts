@@ -11,6 +11,8 @@
  *   sayım onayının farkın değeriyle ortak). Maliyeti boş üründe değer yok ve toplamda
  *   "maliyeti girilmemiş N ürün" notu. Eksiye düşen ürün değere katılmaz (stoğun değeri eksi olamaz; ayrı sayılır).
  * - Süzgeç (tümü, tükenen, eksi), arama ve 50'lik sayfa sunucuda; istemciye yalnız sayfanın satırları gider.
+ * - İndirilen liste aynı süzgeç ve aramayla, sayfasız (en çok `STOK_DOSYA_EN_COK` satır; dosya
+ *   src/lib/perakende/stok-ozeti-kitap.ts).
  *
  * Saf: veritabanına ve Next'e bağlı değil.
  */
@@ -30,6 +32,12 @@ export const STOK_SAYFA_BOYU = 50;
 
 /** Aramanın en uzun hali (adresten gelen) */
 export const STOK_ARAMA_EN_COK = 200;
+
+/**
+ * İndirilen listenin (Excel) en çok satırı: süzgeç ve aramadan sonra bundan uzun liste kesilmez, indirme reddedilir
+ * ("süzgeçle daraltın"; veri katmanı src/server/perakende/stok-ozeti.ts stokOzetiDosyasi)
+ */
+export const STOK_DOSYA_EN_COK = 20_000;
 
 export function stokSuzgeciOf(v: unknown): StokSuzgeci {
   return typeof v === "string" && (STOK_SUZGECLERI as readonly string[]).includes(v) ? (v as StokSuzgeci) : "tumu";

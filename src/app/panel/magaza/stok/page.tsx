@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { StokOzetiEkrani } from "@/components/magaza/stok-ozeti-ekrani";
+import { StokOzetiIndir } from "@/components/magaza/stok-ozeti-indir";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
@@ -26,7 +27,9 @@ export async function generateMetadata(): Promise<Metadata> {
  * eksiye düşen ürünler; kasanın özeti en son ne zaman gönderdiği, son sayım ve açılış sayımı. Süzgeç (tümü, tükenen, eksi),
  * arama ve 50'lik sayfa sunucuda. Kapı `stok.onay` (yönetici, müdür; personel kendi ana ekranına döner: kör sayım). Stoğun
  * para değeri yalnız yöneticide (veri katmanı müdüre hiç döndürmez). Deneme kipinin özeti ayrı sekmede (`?ozet=deneme`).
- * Kafede, "Tümü"de, stoğu kapalı mağazada ve şubesiz kişide veri katmanına inmeden tek cümlelik boş durum
+ * Kafede, "Tümü"de, stoğu kapalı mağazada ve şubesiz kişide veri katmanına inmeden tek cümlelik boş durum. Başlıkta "Listeyi
+ * indir" (özet varken ve süzgeçte ürün varken): aynı süzgeç, arama ve sekmeyle bütün satırlar, Excel (eylem
+ * src/server/actions/magaza-stok-ozeti.ts; değer ve maliyet sütunları yalnız yöneticinin dosyasında)
  */
 export default function MagazaStokPage({ searchParams }: PageProps<"/panel/magaza/stok">) {
   return (
@@ -72,7 +75,13 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const b = { dil: k.dil, yerel: k.yerel, currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, saatDilimi: saatDilimiOf(k.sube.country) };
   return (
     <div lang={k.dil}>
-      <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} description={m.aciklama(k.sube.name)} />
+      <PageHeader
+        title={m.baslik}
+        path={MAGAZA_STOK_YOLU}
+        role={k.me.role}
+        description={m.aciklama(k.sube.name)}
+        actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} /> : undefined}
+      />
       <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} />
     </div>
   );
