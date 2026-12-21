@@ -49,17 +49,6 @@ export interface MyWasteRequest {
 }
 
 /**
- * İsteğin kalemi, yükün beyaz listesiyle (geç kayıtta yükün kendisi, silmede silinecek kaydın görüntüsü): personelin zili,
- * zayi sayfasının satırları ve isteğin sonucunun telefon bildirimi (src/server/staff-requests/push.ts). Okunamazsa null
- */
-export function wasteRequestItem(kind: string, payload: unknown): WasteRequestLite | null {
-  const source = (kind === "zayi-sil" ? (payload as { entry?: Record<string, unknown> }).entry : payload) ?? {};
-  const p = source as Record<string, unknown>;
-  const item = Lite.safeParse({ name: p.name, unit: p.unit, qty: p.qty, date: p.date, kind: p.kind, reason: p.reason });
-  return item.success ? item.data : null;
-}
-
-/**
  * Kişinin zayi istekleri: bekleyenler ve son 7 günde sonuçlananlar (zil, zayi sayfasının "Onay bekliyor" satırları),
  * en yeni önce. Yükten yalnız beyaz liste.
  */
@@ -104,6 +93,17 @@ export async function myWasteRequests(userId: number, now: Date = new Date()): P
       updatedAt: r.updatedAt.toISOString(),
     };
   });
+}
+
+/**
+ * İsteğin kalemi, yükün beyaz listesiyle (geç kayıtta yükün kendisi, silmede silinecek kaydın görüntüsü): personelin zili,
+ * zayi sayfasının satırları ve isteğin sonucunun telefon bildirimi (src/server/staff-requests/push.ts). Okunamazsa null
+ */
+export function wasteRequestItem(kind: string, body: unknown): WasteRequestLite | null {
+  const lite = (p: Record<string, unknown>) => ({ name: p.name, unit: p.unit, qty: p.qty, date: p.date, kind: p.kind, reason: p.reason });
+  const source = (kind === "zayi-sil" ? (body as { entry?: Record<string, unknown> }).entry : body) ?? {};
+  const item = Lite.safeParse(lite(source as Record<string, unknown>));
+  return item.success ? item.data : null;
 }
 
 /**

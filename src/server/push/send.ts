@@ -81,8 +81,9 @@ export interface PushResult {
  * müdürün cihazına hiçbir konuda gitmez; src/server/notify/reachable.ts) ve aboneliği alırken geçerli olan oturum sürümü
  * hâlâ geçerliyse (parola, rol ya da erişim değişince eski cihaza gitmez). `topic` aboneliğin tercihine bakar (karaoke /
  * sipariş / hatırlatıcı / onay; sipariş tercihi seçilmemişse personel cihazında açık, yöneticininkinde kapalı); "test"
- * herkese değil yalnız `userIds`'e gider. "approvals" (docs/ONAYLAR.md): yöneticiye personelin yeni açtığı istek
- * (src/server/staff-requests/push.ts); metinde tutar yok, etiket `istek-<id>`. "shifts" (docs/VARDIYA.md › Bildirimler):
+ * herkese değil yalnız `userIds`'e gider. "approvals" (docs/ONAYLAR.md): yöneticiye personelin yeni açtığı istek (etiket
+ * `istek-<id>`) ve personele isteğinin sonucu (kişiye özel, yalnız isteyen; etiket `istek-<id>-sonuc`;
+ * src/server/staff-requests/push.ts); metinde tutar yok. "shifts" (docs/VARDIYA.md › Bildirimler):
  * kişiye özel, yalnız `userIds`'e (vardiyası değişen kişi, planı yazılmamış haftada yöneticiler); cihaz tercihi yok,
  * bildirim açık her cihazına gider. Süresi geçmiş abonelik (404/410) silinir; art arda 10 kez başarısız olan da. Hata
  * fırlatmaz, sonucu sayar.
