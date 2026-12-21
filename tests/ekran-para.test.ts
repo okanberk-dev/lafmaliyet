@@ -374,7 +374,9 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
     // Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b): maliyet modelinden yalnız sabit gider kalemleri,
     // harcamalar, zayi özeti ve malzeme maliyeti okunur (motorun bordro ve komisyon metinleri yazılmaz; Kayıp önleme yabancı
     // şubede modeli yüklemez); kira stopajı oranı bordro kurallarından okunur ve yabancı şubede sıfırdır; KDV ipucunun örnek
-    // tutarı ve Ödemeler'in hatırlatıcı cümlesi Türk lirasıyla, yabancı şubede çizilmez ve yazılmaz
+    // tutarı ve Ödemeler'in hatırlatıcı cümlesi Türk lirasıyla, yabancı şubede çizilmez ve yazılmaz.
+    // Asistanın önerisi (AS1-7): İçgörüler'deki öneri ve kartı yalnız ana para birimli görünümde; kart sözleşmenin Türk
+    // lirası önizlemesiyle açılır (yabancı şube önerisiz döner)
     [
       "src/app/panel/bugun/page.tsx",
       "src/app/panel/gelir-gider/page.tsx",
@@ -394,6 +396,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/app/panel/harcamalar/page.tsx",
       "src/app/panel/kasa/modpos-sheet.tsx",
       "src/app/panel/kasa/page.tsx",
+      "src/app/panel/page.tsx",
       "src/app/panel/page.tsx",
       "src/app/panel/page.tsx",
       "src/app/panel/page.tsx",
