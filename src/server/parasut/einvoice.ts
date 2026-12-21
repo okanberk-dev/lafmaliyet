@@ -127,6 +127,13 @@ export function eInvoiceUpdateNote(prev: { payable: number; date: string }, next
   return `${what} e-faturaya göre güncellendi (önce ${was})`;
 }
 
+/**
+ * E-faturanın para birimi Türk lirası değilse kodu ("USD"); Türk lirasında null. Paraşüt Türk lirasını "TRL" yazar.
+ * Döviz e-faturası gider olarak açılmaz (shouldImportEInvoice); döviz iadesi listede kendi para birimiyle görünür,
+ * Türk lirasına çevrilmez: e-fatura listesi kur vermez (PARASUT-IADE 4)
+ */
+export const foreignCurrency = (d: Pick<EInvoiceDraft, "currency">): string | null => (d.currency !== "TRL" && d.currency !== "TRY" ? d.currency : null);
+
 /** Panele gider olarak girmeli mi; girmemeliyse nedeni (mevcut kaydı kaldırırken nota yazılır) */
 export function shouldImportEInvoice(d: EInvoiceDraft): { ok: true } | { ok: false; reason: string } {
   if (!d.inbound) return { ok: false, reason: "giden fatura" };
@@ -134,7 +141,7 @@ export function shouldImportEInvoice(d: EInvoiceDraft): { ok: true } | { ok: fal
   if (d.refund) return { ok: false, reason: SALES_RETURN };
   if (d.answered) return { ok: false, reason: "reddedildi" };
   if (d.archived) return { ok: false, reason: "arşivlendi" };
-  if (d.currency !== "TRL" && d.currency !== "TRY") return { ok: false, reason: `döviz (${d.currency})` };
+  if (foreignCurrency(d)) return { ok: false, reason: `döviz (${d.currency})` };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return { ok: false, reason: "tarih yok" };
   return { ok: true };
 }

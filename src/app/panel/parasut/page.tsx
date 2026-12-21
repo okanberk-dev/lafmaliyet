@@ -28,7 +28,7 @@ import { parasutConnection } from "@/server/parasut/client";
 import { parasutConnectQuestion } from "@/server/parasut/connect";
 import { configFrom, hasParasutInvoices, loadInvoiceScope, loadParasutSettings, parasutRedirectUri } from "@/server/parasut/config";
 import { CURSOR_KEY, PENDING_KEY } from "@/server/parasut/keys";
-import { fromSupplier, parseReturnLog, RETURNS_KEY, supplierReturnEntered } from "@/server/parasut/returns";
+import { fromSupplier, parseReturnLog, returnTotals, RETURNS_KEY, supplierReturnEntered, type ReturnEntry } from "@/server/parasut/returns";
 import { ignoredProducts, ignoredSuppliers, unlinkedProducts } from "@/server/parasut/sync";
 
 import { invoiceBreakdown, invoiceStats, type InvoiceMix } from "./breakdowns";
@@ -42,6 +42,19 @@ export const maxDuration = 60;
 const invoiceMonth = sql<string>`substr(${s.invoices.date}, 1, 7)`;
 const hasBill = sql<number>`(${s.invoices.externalId} is not null)::int`.mapWith(Number);
 const hasEInvoice = sql<number>`(${s.invoices.eInvoiceId} is not null)::int`.mapWith(Number);
+
+/**
+ * Paraşüt sayfasının iade satırı. Döviz iadesi kendi para birimiyle (ve gider faturası yolunda Paraşüt'ün kuruyla Türk
+ * lirası) gider; Türk lirası satırı eskisiyle aynı (PARASUT-IADE 4)
+ */
+const returnRow = (e: ReturnEntry) => ({
+  id: e.id,
+  date: e.date,
+  amount: e.amount,
+  invoiceNo: e.invoiceNo,
+  supplier: e.supplier ?? "Tedarikçi",
+  ...(e.currency ? { currency: e.currency, ...(e.amountTry !== undefined ? { amountTry: e.amountTry } : {}) } : {}),
+});
 
 export default function ParasutPage() {
   return (
@@ -221,6 +234,9 @@ async function ParasutContent() {
   const returnLog = parseReturnLog(returnsRow[0]?.value);
   // Satış iadesi: satış carisinden (gönderen yoksa eski kayıt, satış carisi) ve tedarikçiden (kartı ya da faturası var; EA-9.4)
   const customerReturns = returnLog.sales.filter((e) => !fromSupplier(e));
+  // Türk lirası toplamı; döviz iadesi kendi para biriminde ayrı (çevrilmez; PARASUT-IADE 4)
+  const salesTotals = returnTotals(customerReturns);
+  const salesSummary = { count: customerReturns.length, total: salesTotals.total, ...(salesTotals.foreign.length ? { foreign: salesTotals.foreign } : {}) };
   const invoiceMix: InvoiceMix[] = invoiceRows.map((r) => ({
     month: r.month,
     origin: r.origin,
@@ -325,16 +341,14 @@ async function ParasutContent() {
         lineReads={{ read: lineReads?.read ?? 0, pending: lineReads?.pending ?? 0 }}
         categories={invoiceCategories}
         returns={{
-          sales: { count: customerReturns.length, total: customerReturns.reduce((a, e) => a + e.amount, 0) },
+          sales: salesSummary,
           // Tedarikçiden gelen iade e-faturası: Faturalar'a eksi tutarla girilince (mal gerçekten tedarikçiye geri verildiyse;
           // tedarikçiye iadeyle aynı kural) ya da yönetici "Kapat" deyince (bir şey yapılmayacak) listede kalmaz
           fromSupplier: returnLog.sales
             .filter((e) => fromSupplier(e) && !e.dismissedAt && !supplierReturnEntered(e, negatives))
-            .map((e) => ({ id: e.id, date: e.date, amount: e.amount, invoiceNo: e.invoiceNo, supplier: e.supplier ?? "Tedarikçi" })),
+            .map(returnRow),
           // Faturalar'a eksi tutarla girilmiş tedarikçi iadesi listede kalmaz
-          supplier: returnLog.supplier
-            .filter((e) => !supplierReturnEntered(e, negatives))
-            .map((e) => ({ id: e.id, date: e.date, amount: e.amount, invoiceNo: e.invoiceNo, supplier: e.supplier ?? "Tedarikçi" })),
+          supplier: returnLog.supplier.filter((e) => !supplierReturnEntered(e, negatives)).map(returnRow),
         }}
       />
     </>

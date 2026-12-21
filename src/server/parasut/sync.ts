@@ -37,7 +37,7 @@ import { DEFAULT_PARASUT_ACCOUNT, accountNs, parasutKey, parseBillKey, qualifyBi
 import { accountInvoiceBranch, invoiceAccountWhere } from "./accounts";
 import { readParasutConfig } from "./config";
 import { str, type ListResponse, type ShowResponse } from "./jsonapi";
-import { categoryNeedsReview, eInvoiceToDraft, eInvoiceUpdateNote, isSupplierReturn, shouldImportEInvoice, withholdingVatFill, type EInvoiceAttrs, type EInvoiceDraft } from "./einvoice";
+import { categoryNeedsReview, eInvoiceToDraft, eInvoiceUpdateNote, foreignCurrency, isSupplierReturn, shouldImportEInvoice, withholdingVatFill, type EInvoiceAttrs, type EInvoiceDraft } from "./einvoice";
 import { parseLateCursor, runLateScan } from "./late-bills";
 import { CHANGE_APPLIED, CHANGE_LEADS, CHANGE_SETTLED, changeWaits, pendingLead, putChange, sameChangeWaits, settleNote } from "./pending-note";
 import { amountChanges, changeWaitsNote, closedMonthsTouched, figuresDiffer, lineChange, storedLines, type ClosedChange, type FigureChange } from "./closed-change";
@@ -289,7 +289,7 @@ function noteReturn(ctx: Ctx, kind: keyof ReturnLog, e: Omit<ReturnEntry, "seenA
  */
 function salesReturnOf(
   ctx: Ctx,
-  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo" | "senderBy" | "eInvoiceId">,
+  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo" | "senderBy" | "eInvoiceId"> & Partial<Pick<ReturnEntry, "currency" | "amountTry">>,
   from: { supplier: string; taxNumber: string | null; siteProducts?: boolean; contactType?: string | null },
   self: { billId?: string | null; eInvoiceId?: string | null },
 ): Omit<ReturnEntry, "seenAt"> {
@@ -638,7 +638,9 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     // faturasının yalnız bağı çözülür (e-faturası duruyorsa kayıt e-faturayla kalır)
     const salesReturn = verdict.reason === SALES_RETURN;
     if (salesReturn) {
-      const base = { id: d.externalId, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo, senderBy: "bill" as const, eInvoiceId: eInvoiceId ?? undefined };
+      // Döviz iadesi kendi para biriminde; Paraşüt'ün kuruyla Türk lirası (kur okunduysa) yanında (PARASUT-IADE 4)
+      const money = d.foreign ? { amount: Math.abs(d.foreign.payable), currency: d.foreign.currency, ...(d.missingRate ? {} : { amountTry: Math.abs(d.payable) }) } : { amount: Math.abs(d.payable) };
+      const base = { id: d.externalId, date: d.date, ...money, invoiceNo: d.invoiceNo, senderBy: "bill" as const, eInvoiceId: eInvoiceId ?? undefined };
       const from = { supplier: d.supplier, taxNumber: cleanTaxNumber(taxRaw), siteProducts: d.siteProducts, contactType: d.contactType };
       noteReturn(ctx, "sales", salesReturnOf(ctx, base, from, { billId: d.externalId, eInvoiceId }));
     }
@@ -1679,6 +1681,8 @@ async function syncEInvoices(client: ParasutClient, ctx: Ctx, opts: { windowStar
           id: `ei:${d.eInvoiceId}`,
           date: d.date,
           amount: Math.abs(d.payable),
+          // Döviz iadesi kendi para biriminde (e-fatura listesi kur vermez; çevrilmez)
+          ...(foreignCurrency(d) ? { currency: d.currency } : {}),
           invoiceNo: d.invoiceNo,
           supplier: d.supplier,
           taxNumber: cleanTaxNumber(d.receiverTaxNo),
@@ -1735,7 +1739,7 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
   const voided = d.answered || (d.archived && !d.importedBillId);
   if (!verdict.ok && verdict.reason === SALES_RETURN && voided && !d.importedBillId) ctx.returnsDrop.add(key);
   if (!verdict.ok && verdict.reason === SALES_RETURN && !voided) {
-    const base = { id: d.importedBillId ?? key, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo, senderBy: "einvoice" as const, eInvoiceId: d.eInvoiceId };
+    const base = { id: d.importedBillId ?? key, date: d.date, amount: Math.abs(d.payable), ...(foreignCurrency(d) ? { currency: d.currency } : {}), invoiceNo: d.invoiceNo, senderBy: "einvoice" as const, eInvoiceId: d.eInvoiceId };
     const from = { supplier: d.supplier, taxNumber: cleanTaxNumber(d.supplierTaxNo) };
     noteReturn(ctx, "sales", salesReturnOf(ctx, base, from, { billId: d.importedBillId, eInvoiceId: d.eInvoiceId }));
   }

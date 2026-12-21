@@ -47,7 +47,7 @@ import { Terim } from "@/components/ui/terim";
 import { SortButton, Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import type { BreakdownGroup } from "@/lib/breakdown";
 import { parseNumberTR } from "@/lib/calc/expr";
-import { dateTimeTR, dateTR, num, tl, tl2 } from "@/lib/format";
+import { belgeParasi, dateTimeTR, dateTR, num, tl, tl2 } from "@/lib/format";
 import { TERIMLER } from "@/lib/terimler";
 import type { ParasutSettingsView } from "@/lib/parasut/settings";
 import type { ReadingState } from "@/lib/photo-rules";
@@ -302,7 +302,8 @@ export function ParasutClient({
    * faturası olan bir firmadan gelen iade e-faturaları (EA-9.4; elle incelensin)
    */
   returns?: {
-    sales: { count: number; total: number };
+    /** `total` Türk lirası; döviz iadesi kendi para biriminde ayrı (`foreign`; çevrilmez) */
+    sales: { count: number; total: number; foreign?: { currency: string; total: number }[] };
     supplier: ReturnRow[];
     /** Eski sürümün verisinde yok */
     fromSupplier?: ReturnRow[];
@@ -663,7 +664,22 @@ export function ParasutClient({
   );
 }
 
-type ReturnRow = { id: string; date: string; amount: number; invoiceNo: string | null; supplier: string };
+/**
+ * Panele girmeyen iade satırı. Döviz iadesi (`currency`) kendi para birimiyle gösterilir, Türk lirasına çevrilmez;
+ * `amountTry` yalnız Paraşüt'ün kendi kuruyla gelen Türk lirası karşılığı (gider faturası yolu)
+ */
+type ReturnRow = { id: string; date: string; amount: number; invoiceNo: string | null; supplier: string; currency?: string; amountTry?: number };
+
+/** İade satırının tutarı: Türk lirası eskisi gibi, döviz kendi koduyla ve varsa Paraşüt kuruyla Türk lirası */
+function returnAmount(r: Pick<ReturnRow, "amount" | "currency" | "amountTry">): ReactNode {
+  if (!r.currency) return <span className="font-medium whitespace-nowrap tabular">{tl(r.amount)}</span>;
+  return (
+    <>
+      <span className="font-medium whitespace-nowrap tabular">{belgeParasi(r.amount, r.currency)}</span>
+      {r.amountTry !== undefined ? <span className="text-ink-mute"> (Paraşüt kuruyla {tl(r.amountTry)})</span> : null}
+    </>
+  );
+}
 
 /** İade satırları (en çok beş, kalanı sayıyla); `onDismiss`: satırda "Kapat" (bir şey yapılmayacak) */
 function ReturnRows({ rows, onDismiss, pending }: { rows: ReturnRow[]; onDismiss?: (r: ReturnRow) => void; pending?: boolean }) {
@@ -673,7 +689,7 @@ function ReturnRows({ rows, onDismiss, pending }: { rows: ReturnRow[]; onDismiss
       {shown.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 break-words">
           <span className="min-w-0 flex-1">
-            {r.supplier} · {dateTR(r.date)} · <span className="font-medium whitespace-nowrap tabular">{tl(r.amount)}</span>
+            {r.supplier} · {dateTR(r.date)} · {returnAmount(r)}
             {r.invoiceNo ? <span className="text-ink-mute"> · {r.invoiceNo}</span> : null}
           </span>
           {onDismiss ? (
@@ -694,6 +710,17 @@ function ReturnRows({ rows, onDismiss, pending }: { rows: ReturnRow[]; onDismiss
       {rows.length > shown.length ? <li>ve {num(rows.length - shown.length)} iade daha</li> : null}
     </ul>
   );
+}
+
+/**
+ * Satış iadelerinin toplamı: Türk lirası, döviz iadesi varsa her para birimi ayrı ("1.200 ₺ ve 250 USD"); yalnız
+ * döviz varsa yalnız o. Döviz Türk lirasına çevrilmez (PARASUT-IADE 4)
+ */
+function salesTotalText(sales: { count: number; total: number; foreign?: { currency: string; total: number }[] }): string {
+  const foreign = (sales.foreign ?? []).map((f) => belgeParasi(f.total, f.currency));
+  if (!foreign.length) return tl(sales.total);
+  const parts = [...(sales.total ? [tl(sales.total)] : []), ...foreign];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} ve ${parts[parts.length - 1]}` : parts[0];
 }
 
 /**
@@ -772,7 +799,7 @@ function ReturnsNotice({ returns, account }: { returns: NonNullable<Parameters<t
           tone="neutral"
           live="polite"
           className="mb-4"
-          title={`Son 4 ayda ${num(returns.sales.count)} satış iadesi gider sayılmadı (toplam ${tl(returns.sales.total)})`}
+          title={`Son 4 ayda ${num(returns.sales.count)} satış iadesi gider sayılmadı (toplam ${salesTotalText(returns.sales)})`}
         >
           Bunlar laffogato.net&apos;in ya da kafenin sattığı malın iadesi (şirket müşterisinin kestiği iade e-faturası ya da Paraşüt&apos;e girilmiş iade). Panel
           bunları gider ve indirilecek KDV saymaz, tutarı ciroya da yazmaz. Site satışıysa siparişin sitede iade edildiğini kontrol edin: ciro ve satış

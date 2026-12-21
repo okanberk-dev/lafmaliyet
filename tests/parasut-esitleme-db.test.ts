@@ -83,6 +83,8 @@ interface FakeEInvoice {
   responseType?: string;
   /** Paraşüt'te arşivlenmiş */
   archived?: boolean;
+  /** Para birimi (verilmezse TL: "TRL") */
+  currency?: string;
 }
 
 class FakeParasut {
@@ -134,7 +136,7 @@ class FakeParasut {
         issue_date: e.date,
         net_total: String(e.net),
         total_vat: String(e.vat),
-        currency: "TRL",
+        currency: e.currency ?? "TRL",
         invoice_type_code: e.type,
         response_type: e.responseType ?? null,
         archived: e.archived ?? false,
@@ -1961,6 +1963,38 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     const sales = (state.value as { sales: { id: string; amount: number }[] }).sales;
     assert.deepEqual(sales.map((e) => [e.id, e.amount]), [["542", 1100]], "tek satır, tutar bir kez");
     assert.deepEqual(await rows(), [], "iade gider olarak açılmadı");
+  });
+
+  // PARASUT-IADE 4: döviz iade e-faturası ham tutarıyla ₺ diye görünüyordu
+  test("PARASUT-IADE 4: döviz iadesi kendi para birimiyle listelenir, Türk lirasına çevrilmez; TL iadesinin kaydı eskisi gibi", async () => {
+    const returnsLog = async () => {
+      const [state] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "parasut.returns"));
+      return state.value as { sales: Record<string, unknown>[]; supplier: Record<string, unknown>[] };
+    };
+    // Gelen döviz iade e-faturası (satış carisi), tedarikçiye döviz iadesi (giden), Türk lirası iade e-faturası
+    fake.eInvoices.set("861", eInvoice("861", { type: "IADE", date: daysAgo(4), contactName: "ÖRNEK GIDA A.Ş.", fromVkn: "1234567891", net: 600, vat: 100, currency: "USD" }));
+    fake.eInvoices.set("862", eInvoice("862", { direction: "outbound", type: "IADE", date: daysAgo(3), contactName: "SÜTAŞ A.Ş.", fromVkn: null, toVkn: SUTAS.taxNumber, net: 2200, vat: 200, currency: "EUR" }));
+    fake.eInvoices.set("863", eInvoice("863", { type: "IADE", date: daysAgo(2), contactName: "ÖRNEK GIDA A.Ş.", fromVkn: "1234567891", net: 1200, vat: 200 }));
+    // Müşteri kartlı döviz iade faturası: Paraşüt'ün kuru 34,5 (120 USD → 4.140 ₺) ve kuru gelmeyen EUR iadesi
+    fake.bills.set("561", bill("561", { itemType: "refund", contact: CUSTOMER, date: daysAgo(5), invoiceNo: null, currency: "USD", exchangeRate: "34.5", amount: 100, vat: 20, unpaid: false }));
+    fake.bills.set("562", bill("562", { itemType: "refund", contact: CUSTOMER, date: daysAgo(6), invoiceNo: null, currency: "EUR", amount: 50, vat: 10, unpaid: false }));
+    const r = await run();
+    assert.deepEqual(await rows(), [], "hiçbiri gider olarak açılmadı");
+    assert.match(r.summary, /4 satış iadesi gider sayılmadı/);
+    assert.match(r.summary, /1 tedarikçiye iade panele girmedi/);
+    const log = await returnsLog();
+    const byId = Object.fromEntries(log.sales.map((e) => [e.id, e]));
+    assert.deepEqual([byId["ei:861"].amount, byId["ei:861"].currency, "amountTry" in byId["ei:861"]], [600, "USD", false], "e-fatura listesi kur vermez: çevrilmez");
+    assert.deepEqual([byId["561"].amount, byId["561"].currency, byId["561"].amountTry], [120, "USD", 4140], "gider faturası yolunda Paraşüt'ün kuruyla Türk lirası yanında");
+    assert.deepEqual([byId["562"].amount, byId["562"].currency, "amountTry" in byId["562"]], [60, "EUR", false], "kur okunamadı: Türk lirası karşılığı yazılmaz");
+    assert.deepEqual(log.supplier.map((e) => [e.id, e.amount, e.currency]), [["ei:862", 2200, "EUR"]]);
+    // Türk lirası iadesinin girdisi eskisiyle bayt bayt aynı: para birimi alanı yok (jsonb anahtarları kendi sırasıyla
+    // saklar; aynı dizgi taban dalın koduyla da çıkar)
+    const { seenAt, ...tlEntry } = byId["ei:863"];
+    assert.ok(typeof seenAt === "string", "ilk görülme anı yazıldı");
+    assert.equal(JSON.stringify(tlEntry), '{"id":"ei:863","date":"' + daysAgo(2) + '","amount":1200,"sender":"customer","senderBy":"einvoice","invoiceNo":"SUT2026000000863","eInvoiceId":"863"}');
+    const again = await run();
+    assert.doesNotMatch(again.summary, /iade/, "ertesi gün yeniden yazılmaz");
   });
 
   test("tarihi pencereden eski, sonradan girilen fatura kimlik sırasıyla alınır", async () => {

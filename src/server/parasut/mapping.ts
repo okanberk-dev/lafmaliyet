@@ -75,6 +75,12 @@ export interface BillDraft {
    * kayıt kontrol bekler (FC-05; missingRateNote). TL faturada ve kur geldiyse null
    */
   missingRate: string | null;
+  /**
+   * Döviz faturası: Paraşüt'teki para birimi ("USD") ve KDV dahil tutarı kendi para biriminde (işaretli, `payable` gibi).
+   * `payable` Paraşüt'ün kuruyla Türk lirasıdır (kur okunamadıysa kur 1: missingRate). Türk lirası faturada null.
+   * Panele gider olarak girmeyen döviz iadesi listede kendi para birimiyle görünür (returns.ts; PARASUT-IADE 4)
+   */
+  foreign: { currency: string; payable: number } | null;
 }
 
 /** Kuru okunamayan döviz faturasının notu (kayıt kontrol bekler) */
@@ -312,6 +318,7 @@ export function billToDraft(bill: Resource, included: Resource[] | undefined, ns
     siteProducts: lines.length > 0 && siteLines === lines.length,
     eDocumentKind: eDocumentKind(eDoc),
     missingRate: foreign && !(fx > 0) ? currency : null,
+    foreign: foreign ? { currency, payable: round2((sign * payable) / rate) } : null,
     description: str(a.description),
     invoiceNo: str(a.invoice_no) ?? str(a.invoice_id),
     // İadede iskonto pozitif kalır (amount − discount = eksi maliyet; fatura formu negatif iskontoyu kabul etmez)

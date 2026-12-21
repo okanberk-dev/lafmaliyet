@@ -322,6 +322,11 @@ iki yol da panelin okuduğu listelere değer:
   listeler (tedarikçi adı `contact_name`, vergi nosu `to_vkn`). Paraşüt sayfası "Tedarikçiye N iade panele girmedi"
   der: Faturalar'da aynı tedarikçiye eksi tutarlı fatura girilince (ad ya da vergi no, ±31 gün, tutar ±1 ₺) listeden
   kalkar. e-Fatura kullanmayan tedarikçiye iade (e-Arşiv, kâğıt) API'den hiç görünmez: elle eksi fatura girin.
+- **Döviz iadesi** (USD, EUR…) kendi para birimiyle saklanır ve gösterilir ("250 USD"), Türk lirasına çevrilmez
+  (girdide `currency`). E-fatura listesi kur vermez; gider faturası yolunda Paraşüt'ün kendi kuruyla (`exchange_rate`)
+  Türk lirası karşılığı yanında durur ("Paraşüt kuruyla 8.625 ₺", `amountTry`), kur okunamadıysa yazılmaz. Satış
+  iadelerinin toplamı Türk lirası ve her döviz ayrı yazılır. Para birimi olmayan (eski ya da Türk lirası) girdi Türk
+  lirasıdır. Döviz iadesi Faturalar'daki eksi faturayla yalnız Paraşüt kuruyla Türk lirası karşılığı varsa eşleşir.
 - Liste `integration_state` › `parasut.returns`'te durur (son 120 gün, türüne göre en çok 60). Satış iadesinde
   müşterinin adı saklanmaz (yalnız tarih, tutar, belge no; site panele yalnız ilk adı verir). Eşitleme özeti yalnız ilk
   kez görülenleri söyler: "N satış iadesi gider sayılmadı", "N tedarikçiye iade panele girmedi (Paraşüt sayfasında)".

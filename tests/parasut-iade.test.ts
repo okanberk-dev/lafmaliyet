@@ -7,13 +7,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { eInvoiceToDraft, isSupplierReturn, shouldImportEInvoice } from "../src/server/parasut/einvoice";
+import { belgeParasi } from "../src/lib/format";
+import { eInvoiceToDraft, foreignCurrency, isSupplierReturn, shouldImportEInvoice } from "../src/server/parasut/einvoice";
 import type { Resource } from "../src/server/parasut/jsonapi";
 import { billToDraft, customerContactBill, invoicedFrom, isSalesReturn, SALES_RETURN, salesReturnSender, shouldImport } from "../src/server/parasut/mapping";
-import { dismissReturn, fromSupplier, mergeReturns, parseReturnLog, preferBillSender, returnKeys, salesReturnEntry, supplierReturnEntered } from "../src/server/parasut/returns";
+import { dismissReturn, fromSupplier, mergeReturns, parseReturnLog, preferBillSender, returnKeys, returnTotals, salesReturnEntry, supplierReturnEntered } from "../src/server/parasut/returns";
 
 /** Sitenin bir siparişinin iadesi: Paraşüt'te satış faturasından "İade oluştur" (gider listesine düşer) */
-function siteRefund(over: { itemType?: string; accountType?: string; code?: string; eDoc?: Record<string, unknown> } = {}) {
+function siteRefund(over: { itemType?: string; accountType?: string; code?: string; eDoc?: Record<string, unknown>; currency?: string; rate?: string } = {}) {
   const bill: Resource = {
     id: "5001",
     type: "purchase_bills",
@@ -21,7 +22,8 @@ function siteRefund(over: { itemType?: string; accountType?: string; code?: stri
       item_type: over.itemType ?? "refund",
       issue_date: "2026-11-15",
       invoice_no: null,
-      currency: "TRL",
+      currency: over.currency ?? "TRL",
+      ...(over.rate !== undefined ? { exchange_rate: over.rate } : {}),
       gross_total: "1000.0",
       total_vat: "200.0",
       net_total: "1200.0",
@@ -398,4 +400,68 @@ test("EA-9.4: Kapat yalnız tedarikçiden gelen iadede; geri alınır, eşitleme
   const undo = dismissReturn(d.log, "ei:851", null)!;
   assert.equal("dismissedAt" in undo.entry, false);
   assert.equal("dismissedBy" in undo.entry, false);
+});
+
+// PARASUT-IADE 4: döviz iadesi ham tutarıyla ₺ diye görünüyordu. Kendi para birimiyle saklanır ve gösterilir, Türk
+// lirasına çevrilmez; gider faturası yolunda Paraşüt'ün kendi kuruyla Türk lirası karşılığı yanında durur
+test("PARASUT-IADE 4: döviz iadesi kendi para biriminde; Türk lirası iadesinin kaydı eskisiyle aynı", () => {
+  // Gelen döviz iade e-faturası: e-fatura listesi kur vermez, tutar kendi para biriminde kalır
+  const usd = eInvoiceToDraft({ ...eBase, attributes: { ...eBase.attributes, currency: "usd" } });
+  assert.equal(foreignCurrency(usd), "USD");
+  assert.equal(foreignCurrency(eInvoiceToDraft(eBase)), null, "TRL");
+  assert.equal(foreignCurrency(eInvoiceToDraft({ ...eBase, attributes: { ...eBase.attributes, currency: "TRY" } })), null);
+  assert.deepEqual(shouldImportEInvoice(usd), { ok: false, reason: SALES_RETURN }, "iade yine satış iadesi (döviz denetiminden önce)");
+  const e = salesReturnEntry({ id: "ei:777", date: "2026-11-10", amount: Math.abs(usd.payable), currency: "USD", invoiceNo: "ABC2026000000777" }, "customer");
+  assert.deepEqual(e, { id: "ei:777", date: "2026-11-10", amount: 600, invoiceNo: "ABC2026000000777", sender: "customer", currency: "USD" });
+  // Türk lirası iadesinin girdisi eskisiyle bayt bayt aynı (para birimi alanı yok)
+  const tl = salesReturnEntry({ id: "ei:778", date: "2026-11-10", amount: 600, invoiceNo: null }, "customer");
+  assert.equal(JSON.stringify(tl), '{"id":"ei:778","date":"2026-11-10","amount":600,"invoiceNo":null,"sender":"customer"}');
+  // Türk lirası karşılığı yalnız döviz girdisinde
+  assert.equal("amountTry" in salesReturnEntry({ id: "x", date: "2026-11-10", amount: 600, amountTry: 600, invoiceNo: null }, "customer"), false);
+
+  // Gider faturası yolu: Paraşüt'ün kuruyla Türk lirası (payable) ve kendi para birimindeki tutar (foreign)
+  const bill = siteRefund({ currency: "USD", rate: "34.5" });
+  assert.deepEqual(bill.foreign, { currency: "USD", payable: -1200 });
+  assert.equal(bill.payable, -41400, "kayıttaki tutar Paraşüt kuruyla Türk lirası (eskisi gibi)");
+  // Kur okunamadı: Türk lirası karşılığı yok (kur 1 sayılmış tutar Türk lirası diye yazılmaz)
+  const noRate = siteRefund({ currency: "EUR" });
+  assert.deepEqual([noRate.foreign, noRate.missingRate], [{ currency: "EUR", payable: -1200 }, "EUR"]);
+  assert.equal(siteRefund().foreign, null, "Türk lirası faturası");
+
+  // Aynı döviz iadesi iki yoldan: e-fatura yolu gider faturası yolunun Türk lirası karşılığını silmez
+  const fromBill = salesReturnEntry({ id: "5001", date: "2026-11-15", amount: 1200, currency: "USD", amountTry: 41400, invoiceNo: null, senderBy: "bill", eInvoiceId: "811" }, "customer");
+  const fromList = salesReturnEntry({ id: "5001", date: "2026-11-15", amount: 1200, currency: "USD", invoiceNo: null, senderBy: "einvoice", eInvoiceId: "811" }, "customer");
+  assert.equal(preferBillSender(fromBill, fromList).amountTry, 41400);
+  assert.equal(preferBillSender(fromList, fromBill).amountTry, 41400);
+  const run = mergeReturns({ sales: [{ ...fromBill, seenAt: "2026-11-16T05:00:00.000Z" }], supplier: [] }, { sales: [fromList], supplier: [] }, { now: "2026-11-17T05:00:00.000Z", cutoff: "2026-07-20" });
+  assert.deepEqual([run.log.sales[0].currency, run.log.sales[0].amount, run.log.sales[0].amountTry], ["USD", 1200, 41400]);
+  // Tutar ya da para birimi değiştiyse eski karşılık taşınmaz
+  assert.equal(preferBillSender(fromBill, { ...fromList, amount: 1300 }).amountTry, undefined);
+  assert.equal(preferBillSender(fromBill, { ...fromList, currency: "EUR" }).amountTry, undefined);
+
+  // Saklanan liste para birimini okur; eski kayıt (para birimi yok) Türk lirası
+  const log = parseReturnLog({ sales: [{ id: "a", date: "2026-11-10", amount: 600, currency: "USD", invoiceNo: null, seenAt: "x" }, { id: "b", date: "2026-11-11", amount: 1200, invoiceNo: null, seenAt: "x" }], supplier: [] });
+  assert.equal(log.sales[0].currency, "USD");
+
+  // Toplam: Türk lirası ayrı, her döviz ayrı; çevrilmez
+  assert.deepEqual(returnTotals(log.sales), { total: 1200, foreign: [{ currency: "USD", total: 600 }] });
+  assert.deepEqual(returnTotals([{ amount: 1200 }, { amount: 300.5 }]), { total: 1500.5, foreign: [] });
+  assert.deepEqual(returnTotals([{ amount: 10, currency: "USD" }, { amount: 5, currency: "EUR" }, { amount: 2.25, currency: "USD" }]), {
+    total: 0,
+    foreign: [
+      { currency: "EUR", total: 5 },
+      { currency: "USD", total: 12.25 },
+    ],
+  });
+  // Faturalar'daki eksi faturayla (Türk lirası) yalnız Paraşüt kuruyla Türk lirası karşılığı varsa eşleşir
+  const neg = [{ date: "2026-11-16", supplier: "Sütaş", payable: -41400, supplierTaxNumber: null }];
+  const who = { supplier: "SÜTAŞ A.Ş.", taxNumber: "7810030532" };
+  assert.equal(supplierReturnEntered({ ...fromBill, ...who }, neg), true, "Paraşüt kuruyla karşılık");
+  assert.equal(supplierReturnEntered({ ...fromList, ...who }, neg), false, "karşılık yok: tutarla eşleşmez");
+  assert.equal(supplierReturnEntered({ ...fromList, ...who }, [{ ...neg[0], payable: -1200 }]), false, "döviz tutarı Türk lirası sayılmaz");
+  // Gösterim: belgenin koduyla, sayı panelin diliyle
+  assert.equal(belgeParasi(1250.5, "USD"), "1.250,50\u00a0USD");
+  assert.equal(belgeParasi(600, "eur"), "600\u00a0EUR");
+  assert.equal(belgeParasi(600, ""), "—");
+  assert.equal(belgeParasi(null, "USD"), "–");
 });
