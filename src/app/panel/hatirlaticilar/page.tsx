@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { requestPayer } from "@/app/panel/tedarikciler/logic";
 import { PRODUCT_NAME } from "@/components/akmanos/lib/brand";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
@@ -29,7 +30,6 @@ import { blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipien
 import { DEFAULT_FROM, isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadWeeklyPanel } from "@/server/weekly/send";
 import { kapsamSubeTipi } from "@/lib/branch-features";
-import { requestPayer } from "@/app/panel/tedarikciler/logic";
 
 import { PaymentsBranchArea } from "./branch-area";
 import { RemindersClient } from "./reminders-client";
