@@ -4,9 +4,11 @@
 // - glob 14.0.6 (GHSA-c6wh-w8c3-cv3g, orta: kökte süslü parantez varken mutlak `ignore` deseni atlanır). archiver-utils
 //   2.x/3.x `^7` ister; `overrides` › `archiver-utils` › `glob` ile zorlanır.
 // Dosya üç şeyi tutar: kilit dosyasında ve kurulu ağaçta açıklı sürüm kalmadı; exceljs zincirinin bu paketleri çağırdığı
-// yollar yeni sürümlerle çalışıyor (akışlı okuyucu = unzipper.Parse, archiver-utils `file.expand` = glob.sync); açık
-// gerçekten kapandı (zip'teki kardeş önekli yol hedef dizinin dışına yazılmaz). exceljs bu paketleri bırakınca ya da
-// kendi aralığı yamalı sürüme çıkınca override satırları silinir, bu dosya da birlikte güncellenir.
+// yollar yeni sürümlerle çalışıyor (akışlı okuyucu = unzipper.Parse, archiver-utils `file.expand` = glob.sync); iki açık
+// gerçekten kapandı (zip'teki kardeş önekli yol hedef dizinin dışına yazılmaz; kökü süslü parantezli dizinde mutlak
+// `ignore` deseni uygulanır; ikisi de tabandaki unzipper 0.10.14 ve glob 7.2.3'te, glob 14.0.5'te de düşer). exceljs
+// bu paketleri bırakınca ya da kendi aralığı yamalı sürüme çıkınca override satırları silinir, bu dosya da birlikte
+// güncellenir.
 // Çalıştırma: npx tsx --test tests/bagimlilik-guvenlik.test.ts
 
 import assert from "node:assert/strict";
@@ -74,7 +76,7 @@ test("exceljs akışlı okuyucusu (unzipper.Parse) exceljs'in yazdığı kitabı
   const bayt = Buffer.from(await wb.xlsx.writeBuffer());
 
   const yuklenen = new ExcelJS.Workbook();
-  await yuklenen.xlsx.load(bayt);
+  await yuklenen.xlsx.load(bayt as unknown as ArrayBuffer);
   const beklenen: unknown[] = [];
   yuklenen.worksheets[0].eachRow((row) => beklenen.push(row.values));
 
@@ -106,6 +108,23 @@ test("archiver-utils file.expand (glob.sync) yeni glob'la eskisi gibi eşler", (
     }
   } finally {
     rmSync(dizin, { recursive: true, force: true });
+  }
+});
+
+test("glob: kök (`root`) süslü parantezli dizindeyken mutlak `ignore` deseni yine uygulanır", () => {
+  const kok = mkdtempSync(join(tmpdir(), "bagimlilik-glob-suslu-"));
+  try {
+    // 14.0.5'te kökün yolu desene kaçışsız girip `{a,b}` açılıyordu: `/gizli.txt` hiçbir dosyaya uymuyor, dosya listede kalıyordu
+    const dizin = join(kok, "kok{a,b}");
+    mkdirSync(dizin);
+    writeFileSync(join(dizin, "acik.txt"), "a");
+    writeFileSync(join(dizin, "gizli.txt"), "g");
+    for (const { ad, iste } of ARCHIVER_UTILS) {
+      const glob = iste("glob") as { sync: (desen: string, opt: object) => string[] };
+      assert.deepEqual(glob.sync("*.txt", { cwd: dizin, root: dizin, ignore: ["/gizli.txt"] }).sort(), ["acik.txt"], ad);
+    }
+  } finally {
+    rmSync(kok, { recursive: true, force: true });
   }
 });
 
