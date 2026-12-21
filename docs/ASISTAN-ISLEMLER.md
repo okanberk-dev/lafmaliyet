@@ -374,12 +374,21 @@ işte ya da tek işlemin toplu hâlinde (vardiya) bugünkü araç kullanılır; 
   50 kayıt (toplu vardiyada değişen hücre sayılır), geri alması yalnız ekrandan olan adım (kasadan çıkan, harcama, zayi,
   mal girişi, tedarikçi ödemesi) yalnız sonda (`checkPlan`), iki adım aynı kayda dokunamaz (aynı ürün, hammadde, fatura,
   hatırlatıcı, Paraşüt kalemi ya da aynı şubenin aynı haftasının vardiyası; dokunsa ikinci adımın farkı birincinin yazımını
-  görmezdi). Planın satırı ve adım satırları tek işlemde yazılır.
+  görmezdi). Paylaşılan kayıt da aynı kayıt sayılır: tedarikçinin hesabında sayılmamış ödeme varken aynı tedarikçinin iki
+  faturası "ödendi" yapılamaz (ikinci adımın kartı birincinin harcayacağı parayı yeniden sayar, "Hesaptan sayılacak … faturanın
+  tamamı" derdi; fatura ise kartın günüyle, hesaptan para sayılmadan kapanırdı ve bayatlık yalnız faturanın kendi durumuna
+  baktığı için yakalanmazdı). Asistana dönen metin birini tek kartla hazırlamasını, ya da kullanıcı biri ayrıca ödendi
+  dediyse onu `ayricaOdendi` ile istemesini söyler. Önizleme bu kaydı kendisi verir (`keys`: "cari:<kart>", tek kart
+  saklamaz). Planın satırı ve adım satırları tek işlemde yazılır.
 - **Kart:** üstte "3 adımlı plan: …", "3 adım · plan #3f2a9c1b", şubeler, günler, bütün dış etkiler, planın geri alma yolu ve
   uyarısı; altında adımlar sırayla, her biri kendi kartının satırları (ilk 20 açık), **para etkisi** ve uyarılarıyla. Para
   etkisi adımın kendi önizlemesinin motorla hesapladığıdır (tek kartınkiyle bayt bayt aynı; adımlar arasında toplanmaz:
   bir adımın gideri ötekinin kasasıyla toplanmaz). Asistana giden özet adım adımdır; kişiye bağlı tutar (part-time) yine
-  gitmez.
+  gitmez. Bir adımın kartının hesabına giren kaydı plandaki başka adım değiştiriyorsa plan açılır, o adımın kartı en üstte
+  uyarır: ürün fiyatı adımının birim maliyeti ve marjı reçetesindeki hammaddelerin şimdiki fiyatıyla hesaplanır, aynı planda
+  o hammaddenin fiyatını değiştiren adım (hammadde fiyatı ya da fiyatı güncelleyen Paraşüt eşleşmesi) varsa, önce ya da
+  sonra gelsin, kart "plandan sonra maliyet ve marj buradakinden farklı olur" der (`reads`; para etkisi satırındaki fark
+  maliyetten bağımsızdır, değişmez). Zayi kartında maliyet yok (zayinin maliyeti raporda bugünkü fiyatla hesaplanır).
 - **Onay** (`confirmOp` → planın satırı tek koşullu UPDATE'le tüketilir): adımların girdisi, kimlikleri ve önceki değerleri
   kendi şemalarıyla, rolleri sözleşmeyle yeniden denetlenir; adım satırı eksik ya da bozuksa "Kartın verisi geçersiz".
   **Bayatlık önce bütün adımlarda** okunur: biri bayatsa (ya da kapalı aya düştüyse) hiçbir adım yazılmaz. Sonra adımlar sırayla
@@ -397,9 +406,12 @@ işte ya da tek işlemin toplu hâlinde (vardiya) bugünkü araç kullanılır; 
   alınamazsa durur (daha öncekiler sonrakine dayanıyor olabilir): plan yapılmış kalır, kart neyin geri alındığını ve neyin
   uygulanmış kaldığını yazar; süresi içinde Geri al kalan adımlarla yeniden denenebilir.
 - **Ekranda** her adımın yanında durumu (Yapıldı, Yapılamadı, Geri alındı, Yapılmadı, Sonucu belirsiz; yapıldı ama tutmadı) ve
-  yapılmamış adımın iletisi. Adımların durumu sekmede saklanır; sayfa yenilenince sunucudan okunur.
+  iletisi; yapılan adımınki de (tek kartın sonucundaki bilgi kaybolmasın: "Fatura hesaptaki ödemeyle kapandı: ödeme günü …").
+  Adımların durumu sekmede saklanır; sayfa yenilenince sunucudan okunur.
 - Bilerek yapılmayanlar: adımlar arasında veri aktarımı (bir adımın açtığı kaydı sonraki adım kullanamaz; her adım kendi
-  önizlemesini bugünkü kayıtlardan kurar), yüksek riskli işlemde çift onay (AS1-5), planı kalıcı izinle zamanlamak (AS1-8).
+  önizlemesini bugünkü kayıtlardan kurar; önceki adımın yazacağı değerle yeniden hesap da yok: maliyet ve marj uyarıyla
+  kalır, motorun hesabı kartta yeniden yazılmaz), yüksek riskli işlemde çift onay (AS1-5), planı kalıcı izinle zamanlamak
+  (AS1-8).
 
 ---
 
