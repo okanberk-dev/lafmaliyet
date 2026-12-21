@@ -95,6 +95,11 @@ export const ASLA_VERILMEYEN = [
   "zayi_ikram_ekle",
   "kasadan_cikan_ekle",
   "parasut_urun_bagla",
+  // Personel ve reçete kartları (AS1-5): onay kartlı yazma, kişiye bağlı ücret
+  "personel_ise_giris",
+  "personel_bitis_ayi",
+  "personel_ucret_degistir",
+  "recete_degisikligi_oner",
   "islem_rehberi",
   "maas",
   "maaslar",

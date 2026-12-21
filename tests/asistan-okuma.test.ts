@@ -876,8 +876,9 @@ test("arayüz (telefon 390 / 360 px): yüzen düğme yok, alt menünün üstünd
   assert.match(c, /max-sm:text-\[14px\]/);
   assert.match(c, /max-lg:ring-line /);
   assert.match(c, /<Badge tone="gray">/);
-  assert.equal((c.match(/min-h-11/g) ?? []).length, 3);
-  assert.equal((c.match(/pointer-coarse:min-h-12/g) ?? []).length, 2);
+  // Vazgeç / Geri, Onayla, Geri al ve çift onayın tutar alanı (AS1-5)
+  assert.equal((c.match(/min-h-11/g) ?? []).length, 4);
+  assert.equal((c.match(/pointer-coarse:min-h-12/g) ?? []).length, 3);
   assert.match(c, /grid grid-cols-2 gap-2/);
 });
 
