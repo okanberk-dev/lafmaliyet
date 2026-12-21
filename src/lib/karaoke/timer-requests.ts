@@ -85,6 +85,21 @@ export const sessionName = (s: { customerName: string | null; source: "site" | "
   s.customerName || (s.source === "panel" ? "Rezervasyonsuz oturum" : "İsimsiz rezervasyon");
 
 /**
+ * İşlem geçmişinde oturumun adı yerine kimliği (senkron planı P5 b, KVKK): işlem geçmişinin saklama süresi yok, misafirin
+ * adı 3 × 366 gün temizliğinden sonra da kalırdı. "Oturum #42"
+ */
+export const sessionLogRef = (id: number) => `Oturum #${id}`;
+
+/**
+ * "Karaoke süresi uzatıldı"nın ayrıntısı: "Oturum #42 · +15 dk"; bitmiş oturumu uzatmak onu yeniden açar, kimin ne
+ * zaman bitirdiği izde kalır (E-65): "… · Selin bitirmişti (21:30), yeniden açıldı". Misafirin adı yazılmaz
+ */
+export function extendLogDetail(s: { id: number; endedAt: Date | null; endedBy: string | null }, addMinutes: number): string {
+  const reopened = s.endedAt ? ` · ${s.endedBy ?? "Biri"} bitirmişti (${trClock(s.endedAt.getTime()).time}), yeniden açıldı` : "";
+  return `${sessionLogRef(s.id)} · +${addMinutes} dk${reopened}`;
+}
+
+/**
  * "Bitti"nin işlem geçmişi ayrıntısı: oturum, planlanan bitiş ve ne olduğu. Erken bitirme kaç dakika erken olduğunu,
  * süre dolduktan sonra "Haber verdim" o anı, başlamadan bitirme bunu söyler.
  */

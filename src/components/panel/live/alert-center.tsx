@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Notice } from "@/components/ui/notice";
 import { osNotificationSilent } from "@/lib/audio-output";
 import type { Role } from "@/lib/constants";
+import { roomBusyUntil } from "@/lib/karaoke/overlap";
 import { alarmPlan, eventMessage, isBlock, isLive, isPlayable, phase, sessionEnd, sessionStart, timeRange, trClock, type KaraokeSessionDTO, type PlannedAlarm } from "@/lib/karaoke/session";
 import { ALERTS_REFRESH_EVENT, LIVE_POLL, listensForAlerts, livePollDue, pushCovers, refreshesScreen, soundRow } from "@/lib/live-poll";
 import { callRingMessage, callsToRing } from "@/lib/site-orders/calls";
@@ -401,7 +402,9 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       // Kapatılan saat rezervasyon değil (sunucu olay yazmaz; savunma); bu cihazdan elle eklenen ya da kaldırılan satırı
       // ekleyen / kaldıran gördü
       if (isBlock(s) || ownDeskEvent(s)) continue;
-      const msg = eventMessage(s.lastEvent, { startsAt: sessionStart(s), endsAt: sessionEnd(s), guests: s.guests, name: s.customerName, status: s.status, paymentStatus: s.paymentStatus }, liveNow());
+      // Yeni ya da saati değişen rezervasyon şu an süren rezervasyonsuz sayaçla kesişiyor: "… · Oda şu an 22:15'e kadar dolu"
+      const busyUntil = s.lastEvent === "created" || s.lastEvent === "changed" ? roomBusyUntil(s, data.karaoke.sessions, liveNow()) : null;
+      const msg = eventMessage(s.lastEvent, { startsAt: sessionStart(s), endsAt: sessionEnd(s), guests: s.guests, name: s.customerName, status: s.status, paymentStatus: s.paymentStatus }, liveNow(), busyUntil);
       if (prefs.sound && (prefs.karaokeAlarms || role === "admin")) play(s.lastEvent === "created" ? "ring" : "warn");
       const show = s.lastEvent === "created" ? toast.success : toast;
       show(msg.title, { description: msg.body, duration: 12_000, action: { label: "Gör", onClick: () => router.push("/panel/karaoke") } });
