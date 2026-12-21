@@ -71,7 +71,7 @@ const DATA: PaymentListData = {
 
 const ITEMS: UpcomingItem[] = [
   inv(11, "Sütaş", 4000, "2026-12-20", { supplierId: 1 }),
-  rem(41, "Kira · Marina", 45000, "2026-12-21"),
+  rem(41, "Kira", 45000, "2026-12-21"),
   // Hesaptaki ödemesi düşülmüş kalem: tutarı ekrandaki gibi (8.450,50 değil 8.350,50)
   inv(12, "SÜTAŞ", 8350.5, "2026-12-22", { supplierId: 1, credited: 100 }),
   inv(13, "Sütaş", -500, "2026-12-23", { supplierId: 1 }),
@@ -125,7 +125,7 @@ test("metin: tedarikçi başına bölüm (kart ve kartsız ad), hatırlatıcıla
       "• 05.12.2026 · Faturasız alım (kahve) · 1.250 ₺",
       "",
       "Diğer ödemeler (2):",
-      "• Kira · Marina · 45.000 ₺ · son gün 21.12.2026",
+      "• Kira · 45.000 ₺ · son gün 21.12.2026",
       "• SGK primi · tutarı girilmemiş · son gün 31.12.2026",
       "",
       "Genel toplam: 59.600,75 ₺ (8 ödeme)",

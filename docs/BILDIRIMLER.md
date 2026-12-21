@@ -174,7 +174,7 @@ Faturalar (2):
 • 01.12.2026 · SUT2026000123 · 8.450,50 ₺ · vade 24.12.2026
 
 Diğer ödemeler (1):
-• Kira · Marina · 45.000 ₺ · son gün 21.12.2026
+• Kira · 45.000 ₺ · son gün 21.12.2026
 
 Genel toplam: 57.450,50 ₺ (3 ödeme)
 ```
@@ -185,8 +185,11 @@ Genel toplam: 57.450,50 ₺ (3 ödeme)
   sayısı yazar ("1 kalem listeye girmedi").
 - IBAN'ı girilmemiş tedarikçi metinde "IBAN: (girilmemiş)" yazar; sayfadaki **IBAN'ı eksik tedarikçiler** uyarısı
   tedarikçinin sayfasına götürür (IBAN Düzenle'den girilir). Bağlantı paylaşılan metne yazılmaz.
-- Şube seçiliyken yalnız ekrandaki kalemler girer (o şubenin ve gösteriliyorsa işletme genelinin); başlıkta şubenin adı
-  yazar. Tutarlar ekranın biçimiyle yazılır, para birimi dönüştürülmez.
+- Şube seçiliyken yalnız şubenin listesindeki kalemler girer: o şubenin kalemleri ve işletme geneli kayıtlar "Tutarla
+  göster" kipindeyse listedeki işletme geneli hatırlatıcı ve faturalar. Firmanın faturasız borçları (sayfadaki ayrı
+  **İşletme geneli** bölümü) girmez; onlar için şube seçicide "Tümü" seçilir. Başlıkta şubenin adı yazar; kalemlerin
+  adına şube eklenmez (yalnız "Tümü"de "Kira · Marina" yazar). Tutarlar ekranın biçimiyle yazılır, para birimi
+  dönüştürülmez.
 - Liste hiçbir kaydı değiştirmez: talep edildi ya da ödendi işaretlenmez, e-posta gitmez. Ödemeler ekranı yalnız
   yöneticinindir; IBAN'lar yalnız bu sayfaya yüklenir.
 - Kod: `src/lib/payment-list.ts` (`paymentListText`; tedarikçi bölümü `src/app/panel/tedarikciler/logic.ts`
