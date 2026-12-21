@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
 
+import { KASA_YAZARI, OTOMATIK_YAZAR } from "@/lib/asilpos/eski-adlar";
 import type { BranchScope } from "@/lib/branches";
 import { IMPORT_ACTIVITY_LABEL, OLD_IMPORT_ACTIVITY } from "@/lib/import-labels";
 import {
@@ -59,10 +60,19 @@ function turIfadesi(): SQL {
 }
 
 /**
+ * Kayıttaki ad, kartın gösterdiği gibi: kasanın eski adla yazılan satırları bugünkü adıyla (sütunun kendi çevirisi,
+ * src/server/db/schema/temel.ts authorText), boş ad "Sistem"
+ */
+const kayittakiAd = sql`(case ${sql.join(
+  [OTOMATIK_YAZAR, KASA_YAZARI].map((eski) => sql`when ${a.userName} = ${eski} then ${a.userName.mapFromDriverValue(eski)}`),
+  sql` `,
+)} else coalesce(nullif(trim(${a.userName}), ''), 'Sistem') end)`;
+
+/**
  * Aramanın baktığı metin: işlem adı, ayrıntı, kayıttaki ad ("Sistem" dahil), aracı ve hesabın bugünkü adı ve e-postası
  * (adını sonradan değiştiren hesabın eski kayıtları bugünkü adıyla da bulunur)
  */
-const samanlik = sql`concat_ws(' ', ${katla(etiket)}, ${katla(sql`coalesce(${a.detail}, '')`)}, ${katla(sql`coalesce(nullif(trim(${a.userName}), ''), 'Sistem')`)}, coalesce(${a.via}, ''), ${katla(sql`coalesce(${u.name}, '')`)}, lower(coalesce(${u.email}, '')))`;
+const samanlik = sql`concat_ws(' ', ${katla(etiket)}, ${katla(sql`coalesce(${a.detail}, '')`)}, ${katla(kayittakiAd)}, coalesce(${a.via}, ''), ${katla(sql`coalesce(${u.name}, '')`)}, lower(coalesce(${u.email}, '')))`;
 
 /** Bir sayfa kayıt ve sonraki sayfanın imleci (yoksa null) */
 export async function eskiIslemSatirlari(db: DB, scope: BranchScope, q: EskiSorgu): Promise<{ satirlar: ActivityRow[]; sonraki: string | null }> {
