@@ -149,6 +149,50 @@ kasasında (KES) yöneticiye "Dünkü kasa raporu girilmedi", kasa farkı ve öb
 seçiliyken **Faturalar** başlığında "Paraşüt eşitlemesi başarısız" ve "N ürün hammaddeye bağlanmayı bekliyor" yok
 ([PARASUT.md](PARASUT.md)). Tuzla, Marina ve "Tümü"de değişen bir şey yok.
 
+### Ödeme listesi (21 Aralık 2026)
+
+Liste görünümündeki **Ödeme listesi** düğmesi, ekranda o an görünen kalemlerden (seçili aralık: Gecikmiş, Bu hafta, Bu
+ay; kaynak sekmesi ve şube) ödemeyi yapacak kişiye (ortak, muhasebe) gidecek tek metni açar: **Listeyi kopyala** ya da **WhatsApp ile paylaş** (kişiyi WhatsApp'ta siz seçersiniz). Fatura ve faturasız
+borç kalemleri tedarikçi başına bir bölümdür (kartı olmayan tedarikçi faturadaki adıyla): alıcı (hesap sahibi, yoksa
+unvan, yoksa ad), IBAN, banka, tutar (bölümün toplamı; iade faturası "faturalar … − iade …" diye düşülür), havale
+açıklaması ve satırlar; biçim tedarikçi sayfasındaki ödeme talebiyle aynıdır ([TEDARIKCILER.md](TEDARIKCILER.md) › Ödeme
+talebi). Kira, vergi, maaş gibi hatırlatıcılar **Diğer ödemeler** bölümünde ad, tutar ve son günüyle; sonda genel toplam:
+
+```
+Ödeme listesi · L'Affogato · Marina
+21.12.2026 · Bu hafta
+
+1. Sütaş
+Alıcı: SÜTAŞ SÜT ÜRÜNLERİ A.Ş.
+IBAN: TR07 0006 2000 0629 8765 4321 01
+Banka: Garanti BBVA
+Tutar: 12.450,50 ₺
+Açıklama: SUT2026000098, SUT2026000123 nolu faturalar
+
+Faturalar (2):
+• 25.11.2026 · SUT2026000098 · 4.000 ₺ · vade 20.12.2026
+• 01.12.2026 · SUT2026000123 · 8.450,50 ₺ · vade 24.12.2026
+
+Diğer ödemeler (1):
+• Kira · Marina · 45.000 ₺ · son gün 21.12.2026
+
+Genel toplam: 57.450,50 ₺ (3 ödeme)
+```
+
+- Tutarlar listedekinin aynısıdır (hesaptaki ödeme düşülmüş), yeniden hesaplanmaz; genel toplam metne giren kalemlerin
+  toplamıdır. Tutarı girilmemiş hatırlatıcı "tutarı girilmemiş" yazar, toplama girmez.
+- Sessiz kalemler (faturasız alımın faturası olabilecek fatura, kasadan ödenmiş olabilecek kalem) metne girmez; sayfada
+  sayısı yazar ("1 kalem listeye girmedi").
+- IBAN'ı girilmemiş tedarikçi metinde "IBAN: (girilmemiş)" yazar; sayfadaki **IBAN'ı eksik tedarikçiler** uyarısı
+  tedarikçinin sayfasına götürür (IBAN Düzenle'den girilir). Bağlantı paylaşılan metne yazılmaz.
+- Şube seçiliyken yalnız ekrandaki kalemler girer (o şubenin ve gösteriliyorsa işletme genelinin); başlıkta şubenin adı
+  yazar. Tutarlar ekranın biçimiyle yazılır, para birimi dönüştürülmez.
+- Liste hiçbir kaydı değiştirmez: talep edildi ya da ödendi işaretlenmez, e-posta gitmez. Ödemeler ekranı yalnız
+  yöneticinindir; IBAN'lar yalnız bu sayfaya yüklenir.
+- Kod: `src/lib/payment-list.ts` (`paymentListText`; tedarikçi bölümü `src/app/panel/tedarikciler/logic.ts`
+  `paymentBlock`), `src/server/data/payment-list.ts`, `src/app/panel/hatirlaticilar/payment-list-sheet.tsx`; test
+  `tests/odeme-listesi.test.ts`.
+
 ## Son ödenenler (geri alma)
 
 "Ödendi" bildirimindeki **Geri al** 8 saniye durur. Kaçırılırsa ya da yanlışlık sonradan fark edilirse, listenin
