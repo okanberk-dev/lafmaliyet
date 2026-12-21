@@ -40,8 +40,9 @@ import { getDb, schema as s, type DB } from "@/server/db";
 /*
  * Asistanın öneri modu, sunucu tarafı (AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20; saf kurallar src/lib/assistant/oneri.ts).
  * Kişinin öneri kaydı `assistant_suggestions`'ta: gösterilen öneri o gün sayılır (günde en çok 3); kapatılan, kartında
- * Vazgeç'e basılan, kartı onaylanan ve gösterildikten sonra ürünün fiyatı değişen (`product_prices`) öneri 7 gün gelmez. Burada hiçbir eylem çağrılmaz ve içe aktarılmaz: kart `planOp`'la açılır (önizleme
- * salt okur, yalnız bekleyen plan satırı yazılır), yazım yalnız kartın Onayla'sında (src/server/actions/assistant-ops.ts).
+ * Vazgeç'e basılan, kartı onaylanan ve gösterildikten sonra ürünün fiyatı değişen (`product_prices`) öneri 7 gün gelmez.
+ * Burada hiçbir eylem çağrılmaz ve içe aktarılmaz: kart `planOp`'la açılır (önizleme salt okur, yalnız bekleyen plan satırı
+ * yazılır), yazım yalnız kartın Onayla'sında (src/server/actions/assistant-ops.ts).
  * Kayıt yalnız yöneticinin (öneriler İçgörüler kartında, kart yöneticinin işlemi); asistan kapalıysa (ASISTAN_KAPALI) öneri yok.
  */
 
