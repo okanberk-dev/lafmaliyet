@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.118.1 (21 Aralık 2026)
+
+- Mağazada el terminaliyle ya da kamerayla okutulan barkod, ürün kataloğa aynı barkodun başka bir yazımıyla kayıtlıysa da bulunuyor (12 haneli UPC, baştaki 0'lı 13 hane, 14 haneli koli kodu, kısa 8 haneli UPC-E). Aynı barkodun iki yazımı iki farklı üründe varsa yanlış ürün seçilmiyor; yeni üründe böyle bir çakışma kaydedilmiyor.
+
 ## 0.118.0 (21 Aralık 2026)
 
 - Mal girişinde yarım kalan satırlar artık kaybolmuyor: telefon kilitlenir ya da sayfa yenilenirse form açılınca "Geri yükle" çıkıyor (yalnız yazan kişiye, o şubede ve o gün). Tutarlar cihazda saklanmıyor; yanıtı gelmeyen bir kayıttan sonra aynı mal ikinci kez yazılmıyor. Dolu formdan çıkmak önce soruyor.

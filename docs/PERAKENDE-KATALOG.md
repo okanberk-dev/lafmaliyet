@@ -87,8 +87,12 @@ karşılaştırın"). Başka biçimler (mağazanın kendi kodu, Code 128) olduğ
 
 Barkod ve stok kodu şubede tekildir; başka mağazada aynı barkod serbesttir (aynı ürün iki mağazada farklı fiyatla satılır).
 Çakışmada cümle çakışan ürünü adıyla söyler: "Bu barkod bu şubede başka bir üründe: Duvet Cover Set", "Bu stok kodu (SKU) bu
-şubede başka bir üründe: …". Yazım önce denetler; iki yazım aynı anda denetimi geçerse veritabanının tekil dizini ikinciyi
-durdurur ve aynı cümle döner (ham veritabanı hatası kullanıcıya gitmez).
+şubede başka bir üründe: …". Barkodun başka yazımı da çakışmadır (kasanın kuralı; [BARKOD.md](BARKOD.md) › Aynı barkodun
+başka yazımı): 12 haneli `036000291452` ile 13 haneli `0036000291452`, 14 haneli koli kodu, UPC-E ile UPC-A karşılığı; cümle
+öbür ürünün barkodunu da söyler ("…: Imported UPC Item (0036000291452)"). Ürün kendi barkodunu başka yazımına çevirebilir.
+Yazım önce denetler; iki yazım aynı anda denetimi geçerse veritabanının tekil dizini (yalnız aynı yazım) ikinciyi durdurur ve
+aynı cümle döner (ham veritabanı hatası kullanıcıya gitmez). Bu denetimden önce yazılmış iki yazımlı eski kayıtlar
+değiştirilmez; okutmada ikisi birden tutarsa ürün bulunamadı sayılır, listede ikisi de görünür.
 
 Ürün silinmez, arşivlenir: stok belgeleri (KP-46a) ve günün satırları (KP-20b; arşivdeki ürünün satırı da) ürüne bağlanır. Arşivdeki ürün
 listede görünmez (süzgeçle görünür), barkodla bulunur, düzenlenemez ("Ürün arşivde: önce arşivden geri alın") ve barkodunu
@@ -118,9 +122,10 @@ Kişi oturumdan gelir; şube kimliği istemciden gelse de kişinin şubesiyle de
 
 ## 5. Veri katmanı
 
-`src/server/perakende/katalog.ts` (yalnız sunucu): `katalogListele` (ad içinde, barkod tam, stok kodu başı, grup kodu tam
-arama; kategori öneki: "Bedroom" kendisini ve "Bedroom > …"yı bulur, "Bedrooms"u bulmaz; durum: açık, satışta, satış dışı,
-arşiv, hepsi; sayfa 50, en çok 200; ada göre sıralı), `barkodlaBul` (okutulan metin kasanın kuralıyla çevrilir), `urunGetir`,
+`src/server/perakende/katalog.ts` (yalnız sunucu): `katalogListele` (ad içinde, barkod tam ya da başka yazımı, stok kodu başı,
+grup kodu tam arama; kategori öneki: "Bedroom" kendisini ve "Bedroom > …"yı bulur, "Bedrooms"u bulmaz; durum: açık, satışta,
+satış dışı, arşiv, hepsi; sayfa 50, en çok 200; ada göre sıralı), `barkodlaBul` (okutulan metin kasanın kuralıyla çevrilir;
+önce tam eşitlik, yoksa başka yazımdan yalnız tek ürün: `denkBul`, `src/lib/gs1.ts`), `urunGetir`,
 `urunOlustur`, `urunGuncelle` (yama: gönderilmeyen alan değişmez, birleşmiş hâlin kuralı denetlenir), `urunArsivle` (arşiv ve
 geri alma). Girdi `src/lib/perakende/katalog.ts`'teki Zod şemasıyla doğrulanır (tanınmayan alan reddedilir; düzenleme şeması
 varsayılan uygulamaz).
@@ -275,8 +280,9 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
 
 ### 9.2 Liste, arama ve ağaç
 
-- **Arama** tek kutu: ad (içinde, büyük küçük harf duyarsız), barkod (tam), stok kodu (başı) ya da grup kodu (tam). Okutulan
-  ya da yazılıp Enter'a basılan kod bir ürünün barkoduyla tam tutarsa ürün doğrudan açılır; tutmazsa liste aranır. Stok kodu
+- **Arama** tek kutu: ad (içinde, büyük küçük harf duyarsız), barkod (tam ya da aynı barkodun başka yazımı: 12 haneli UPC-A
+  13 haneli kaydı da bulur), stok kodu (başı) ya da grup kodu (tam). Okutulan ya da yazılıp Enter'a basılan kod bir ürünün
+  barkoduyla tam tutarsa, tutmazsa başka yazımıyla yalnız tek ürün tutarsa ürün doğrudan açılır; yoksa liste aranır. Stok kodu
   burada doğrudan açmaz, listede başıyla aranır: "MC-01" MC-010 ve MC-011'i de getirir (Ürün bul'da stok kodunun tam eşleşmesi
   de açar). Okuyucunun tuş patlaması kutu odakta değilken de yakalanır (`useBarkodOkuyucu`).
 - **Durum süzgeci:** açık (arşiv dışı), satışta, satış dışı, arşiv, hepsi.
