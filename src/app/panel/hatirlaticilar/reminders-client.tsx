@@ -47,6 +47,7 @@ import { calendarEntries } from "./calendar-entries";
 import { CalendarView, ForecastRow } from "./calendar-view";
 import { useFabBlocked } from "./fab-clear";
 import { NotificationsSection, type EmailStatus, type LogRow, type Recipient } from "./notifications-section";
+import { PaymentListShare, type PaymentListProps } from "./payment-list-sheet";
 import { itemKey, PaymentCard, sourceOf, usePaymentActions, type MenuAction } from "./payment-ui";
 import { RecentPaidList } from "./recent-paid";
 import { DueDateSheet, isPresetKey, PaymentBranchesContext, ReminderSheet, type FixedRow, type PaymentBranches, type Reminder } from "./reminder-sheet";
@@ -87,6 +88,8 @@ const TILES: { key: SummaryRange; label: string; icon: LucideIcon; empty: string
   { key: "45gun", label: `${UPCOMING_HORIZON_DAYS} gün içinde`, icon: Wallet, empty: `${UPCOMING_HORIZON_DAYS} gün içinde yok` },
 ];
 const RANGE_LABEL: Record<SummaryRange, string> = { gecikmis: "Gecikmiş", hafta: "Bu hafta", ay: "Bu ay", "45gun": `${UPCOMING_HORIZON_DAYS} gün içinde` };
+/** Ödeme listesinin süzgeç satırında kaynak (Tümü yazılmaz) */
+const SOURCE_LABEL: Record<Exclude<Source, "tumu">, string> = { hatirlatici: "Hatırlatıcı", fatura: "Fatura", cari: "Faturasız borç" };
 
 const GROUP_DOT: Record<TimelineGroup, string> = { overdue: "bg-bad", today: "bg-brass-500", week: "bg-brass-300", month: "bg-ink-quiet", later: "bg-ink-quiet/50" };
 
@@ -131,9 +134,15 @@ function RemindersView({
   scopeBanner = null,
   tip = null,
   sirketTipi = null,
+  paymentList = null,
 }: {
   /** Seçili şubenin tipi (KP-10): yabancı şubede Nakit planı sekmesi yok */
   tip?: SubeTipi | null;
+  /**
+   * Ödeme listesinin verisi (Liste › Ödeme listesi: tedarikçi kartlarının IBAN'ı, satır alanları, ödeyen); okunamadıysa
+   * null, düğme çıkmaz
+   */
+  paymentList?: PaymentListProps | null;
   /** Şirket tipi (Ayarlar › Şirket tipi): Yeni hatırlatıcı'nın şablon kartlarını süzer; null: seçilmedi */
   sirketTipi?: SirketTipi | null;
   /** Şube kipinin çipi, şubesi seçilmemiş faturalar ve İşletme geneli bölümü (sunucu bileşeni; branch-area.tsx) */
@@ -496,6 +505,15 @@ function RemindersView({
               >
                 {RANGE_LABEL[range]} <X size={14} aria-hidden="true" />
               </button>
+            ) : null}
+            {/* Ödeme listesi: görünen kalemlerden IBAN'lı tek metin (kopyala, WhatsApp); hiçbir kaydı değiştirmez */}
+            {paymentList && view === "liste" && filtered.length ? (
+              <PaymentListShare
+                items={filtered}
+                data={paymentList}
+                scope={[range ? RANGE_LABEL[range] : `Gecikenler ve önümüzdeki ${UPCOMING_HORIZON_DAYS} gün`, source === "tumu" ? null : SOURCE_LABEL[source]].filter(Boolean).join(" · ")}
+                today={today}
+              />
             ) : null}
           </div>
 

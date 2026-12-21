@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { PRODUCT_NAME } from "@/components/akmanos/lib/brand";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -16,6 +17,7 @@ import { fixedReminderAt } from "@/lib/reminders";
 import { BOS_SIRKET_AYARI } from "@/lib/vergi/sirket";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadFixedForReminders } from "@/server/data/fixed-reminders";
+import { loadPaymentListData } from "@/server/data/payment-list";
 import { loadRecentPaid } from "@/server/data/recent-paid";
 import { loadSirketAyari } from "@/server/data/vergi";
 import { areaScope, branchScope, sharedShownFor } from "@/server/branch-scope";
@@ -27,6 +29,7 @@ import { blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipien
 import { DEFAULT_FROM, isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadWeeklyPanel } from "@/server/weekly/send";
 import { kapsamSubeTipi } from "@/lib/branch-features";
+import { requestPayer } from "@/app/panel/tedarikciler/logic";
 
 import { PaymentsBranchArea } from "./branch-area";
 import { RemindersClient } from "./reminders-client";
@@ -92,6 +95,12 @@ async function RemindersContent() {
       return BOS_SIRKET_AYARI;
     }),
   ]);
+  // Ödeme listesi (Liste › Ödeme listesi; yalnız bu yönetici sayfasına): listedeki kalemlerin tedarikçi kartlarının IBAN
+  // ve banka alanı, kartsız tedarikçinin sayfası ve satır alanları. Okunamazsa düğme çıkmaz, sayfa açılır
+  const paymentListP = loadPaymentListData(items).catch((e) => {
+    console.error("[odemeler] ödeme listesi", e);
+    return null;
+  });
   // Son ödenenler: geri alınamayanlar (silinmiş ya da ödendikten sonra değişmiş hatırlatıcı, yeniden ödenmemiş fatura,
   // silinmiş ya da düzenlenmiş cari ödeme) gösterilmez; kayıt durur, ertelemenin geri alınmasıyla yeniden geçerli olabilir
   const paymentIds = recentPaid.filter((e) => e.kind === "cari").map((e) => e.id);
@@ -109,6 +118,9 @@ async function RemindersContent() {
   // "Sabit giderlerden ekle": kalem, sürümleri ve gelecek ayın (varsayılan ilk ödeme) dönemi; sayfa seçilen günün
   // ayındaki tutarı fixedReminderAt ile kendisi hesaplar (eylemin yazacağıyla aynı)
   const firstMonth = shiftMonth(today.slice(0, 7), 1);
+  const paymentList = await paymentListP;
+  // Ödeme listesinin ödeyeni: işletme, şube seçiliyken şubenin adıyla ("L'Affogato · Marina"; ödeme talebiyle aynı)
+  const payer = requestPayer(PRODUCT_NAME, area === ALL_BRANCHES ? null : (allBranches.find((b) => b.id === area)?.name ?? null));
   const versions = fixedData.versions;
   const fixed = fixedData.candidates.map((f) => {
     const own = versions.filter((v) => v.fixedExpenseId === f.id).map((v) => ({ fromMonth: v.fromMonth, period: v.period, amount: v.amount }));
@@ -151,6 +163,7 @@ async function RemindersContent() {
       settings={settings}
       weekly={weekly}
       sirketTipi={sirket.companyType}
+      paymentList={paymentList ? { ...paymentList, payer } : null}
     />
   );
 }

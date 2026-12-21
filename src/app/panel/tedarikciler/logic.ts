@@ -1236,6 +1236,69 @@ export function requestPayer(company: string, branch: string | null | undefined)
   return branch ? `${company} · ${branch}` : company;
 }
 
+/** Ödeme metnindeki faturasız alım (cari borç; kalanı) */
+export interface RequestPurchaseLine {
+  date: string;
+  description: string | null;
+  amount: number;
+}
+
+/**
+ * Bir tedarikçinin ödeme bölümü (satır satır): alıcı (hesap sahibi, unvan ya da ad), IBAN, banka, vergi no, tutar,
+ * havale açıklaması, faturalar, faturasız alımlar, düşülen iadeler ve hesaptaki ödeme. Ödeme talebi (paymentRequestText)
+ * ve Ödemeler'in ödeme listesi (src/lib/payment-list.ts, tedarikçi başına bir bölüm) bunu yazar. `money` tutarların
+ * biçimi: çağıranın ekranında kullanılan biçimleyici (para birimi burada seçilmez)
+ */
+export function paymentBlock(opts: {
+  name: string;
+  card: (Pick<SupplierCard, "legalName" | "iban" | "bankName" | "accountHolder"> & { taxNumber?: string | null }) | null;
+  /** Kartta vergi no yoksa faturalardaki (tek) vergi no; kartsız tedarikçide de yazılır */
+  taxNumber?: string | null;
+  /** Ödenecek faturalar; eksi tutarlılar ödemeden düşülen iade faturaları */
+  lines: readonly RequestLine[];
+  /** Faturasız alımlar (cari borç; kalanları) */
+  purchases?: readonly RequestPurchaseLine[];
+  /** Tedarikçinin hesabında duran, tutardan düşülen ödeme */
+  accountCredit?: number;
+  money: (v: number) => string;
+}): string[] {
+  const { card, lines, money: fmt } = opts;
+  const debts = lines.filter((l) => l.amount > 0);
+  const credits = lines.filter((l) => l.amount < 0);
+  const purchases = opts.purchases ?? [];
+  const accountCredit = kurus(Math.max(0, opts.accountCredit ?? 0));
+  const total = kurus(lines.reduce((a, l) => a + l.amount, 0) + purchases.reduce((a, l) => a + l.amount, 0) - accountCredit);
+  const recipient = card?.accountHolder?.trim() || card?.legalName?.trim() || opts.name;
+  const bank = card?.bankName?.trim() || bankFromIban(card?.iban);
+  const credit = kurus(credits.reduce((a, l) => a - l.amount, 0));
+  const taxNumber = card?.taxNumber || opts.taxNumber;
+  const out = [
+    `Alıcı: ${recipient}`,
+    card?.iban ? `IBAN: ${formatIban(card.iban)}` : "IBAN: (girilmemiş)",
+    bank ? `Banka: ${bank}` : null,
+    taxNumber ? `Vergi no: ${normalizeTaxNumber(taxNumber)}` : null,
+    `Tutar: ${fmt(total)}${credits.length && !purchases.length && !accountCredit ? ` (faturalar ${fmt(kurus(total + credit))} − iade ${fmt(credit)})` : ""}`,
+    debts.length ? `Açıklama: ${transferNote(debts)}` : purchases.length ? `Açıklama: ${purchases.length} faturasız alım` : null,
+  ].filter((x): x is string => Boolean(x));
+  const byDate = (list: readonly RequestLine[]) => [...list].sort((a, b) => a.date.localeCompare(b.date));
+  if (debts.length) {
+    out.push("", `Faturalar (${debts.length}):`);
+    for (const l of byDate(debts)) {
+      out.push(`• ${dateTR(l.date)}${l.invoiceNo ? ` · ${l.invoiceNo}` : ""} · ${fmt(l.amount)}${l.dueDate ? ` · vade ${dateTR(l.dueDate)}` : ""}`);
+    }
+  }
+  if (purchases.length) {
+    out.push("", `Faturasız alımlar (${purchases.length}):`);
+    for (const l of [...purchases].sort((a, b) => a.date.localeCompare(b.date))) out.push(`• ${dateTR(l.date)} · Faturasız alım${l.description ? ` (${l.description})` : ""} · ${fmt(l.amount)}`);
+  }
+  if (credits.length) {
+    out.push("", `Düşülen iadeler (${credits.length}):`);
+    for (const l of byDate(credits)) out.push(`• ${dateTR(l.date)}${l.invoiceNo ? ` · ${l.invoiceNo}` : ""} · −${fmt(-l.amount)}`);
+  }
+  if (accountCredit > 0.005) out.push("", `Hesaptaki ödeme: −${fmt(accountCredit)}`);
+  return out;
+}
+
 /**
  * Ödeme talebi metni (kopyala, WhatsApp, e-posta): alıcı (unvan), IBAN, banka, tutar, açıklama ve faturalar. Ödemeyi
  * yapacak kişiye (muhasebe, ortak) gönderilir ya da bankanın havale ekranına kopyalanır.
@@ -1250,46 +1313,12 @@ export function paymentRequestText(opts: {
   /** Ödenecek faturalar; eksi tutarlılar ödemeden düşülen iade faturaları */
   lines: readonly RequestLine[];
   /** Faturasız alımlar (cari borç; kalanları) */
-  purchases?: readonly { date: string; description: string | null; amount: number }[];
+  purchases?: readonly RequestPurchaseLine[];
   /** Tedarikçinin hesabında duran, tutardan düşülen ödeme */
   accountCredit?: number;
   note?: string | null;
 }): string {
-  const { card, lines } = opts;
-  const debts = lines.filter((l) => l.amount > 0);
-  const credits = lines.filter((l) => l.amount < 0);
-  const purchases = opts.purchases ?? [];
-  const accountCredit = kurus(Math.max(0, opts.accountCredit ?? 0));
-  const total = kurus(lines.reduce((a, l) => a + l.amount, 0) + purchases.reduce((a, l) => a + l.amount, 0) - accountCredit);
-  const recipient = card?.accountHolder?.trim() || card?.legalName?.trim() || opts.name;
-  const bank = card?.bankName?.trim() || bankFromIban(card?.iban);
-  const credit = kurus(credits.reduce((a, l) => a - l.amount, 0));
-  const taxNumber = card?.taxNumber || opts.taxNumber;
-  const out = [
-    opts.payer ? `Ödeme talebi · ${opts.payer}` : "Ödeme talebi",
-    `Alıcı: ${recipient}`,
-    card?.iban ? `IBAN: ${formatIban(card.iban)}` : "IBAN: (girilmemiş)",
-    bank ? `Banka: ${bank}` : null,
-    taxNumber ? `Vergi no: ${normalizeTaxNumber(taxNumber)}` : null,
-    `Tutar: ${money(total)}${credits.length && !purchases.length && !accountCredit ? ` (faturalar ${money(kurus(total + credit))} − iade ${money(credit)})` : ""}`,
-    debts.length ? `Açıklama: ${transferNote(debts)}` : purchases.length ? `Açıklama: ${purchases.length} faturasız alım` : null,
-  ].filter((x): x is string => Boolean(x));
-  const byDate = (list: readonly RequestLine[]) => [...list].sort((a, b) => a.date.localeCompare(b.date));
-  if (debts.length) {
-    out.push("", `Faturalar (${debts.length}):`);
-    for (const l of byDate(debts)) {
-      out.push(`• ${dateTR(l.date)}${l.invoiceNo ? ` · ${l.invoiceNo}` : ""} · ${money(l.amount)}${l.dueDate ? ` · vade ${dateTR(l.dueDate)}` : ""}`);
-    }
-  }
-  if (purchases.length) {
-    out.push("", `Faturasız alımlar (${purchases.length}):`);
-    for (const l of [...purchases].sort((a, b) => a.date.localeCompare(b.date))) out.push(`• ${dateTR(l.date)} · Faturasız alım${l.description ? ` (${l.description})` : ""} · ${money(l.amount)}`);
-  }
-  if (credits.length) {
-    out.push("", `Düşülen iadeler (${credits.length}):`);
-    for (const l of byDate(credits)) out.push(`• ${dateTR(l.date)}${l.invoiceNo ? ` · ${l.invoiceNo}` : ""} · −${money(-l.amount)}`);
-  }
-  if (accountCredit > 0.005) out.push("", `Hesaptaki ödeme: −${money(accountCredit)}`);
+  const out = [opts.payer ? `Ödeme talebi · ${opts.payer}` : "Ödeme talebi", ...paymentBlock({ ...opts, money })];
   const note = opts.note?.trim();
   if (note) out.push("", note);
   // Tutarlardaki bölünmez boşluk (tl) düz metinde de doğru görünür; WhatsApp ve e-posta olduğu gibi gösterir
