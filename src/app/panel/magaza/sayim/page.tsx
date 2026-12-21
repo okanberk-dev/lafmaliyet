@@ -95,9 +95,9 @@ async function Icerik() {
                     <span className="font-medium text-ink">{m.belgeAdi(b.id)}</span>
                     <Badge tone={DURUM_TONU[b.durum]}>{m.durum[b.durum]}</Badge>
                     {b.depo ? (
-                      <Badge tone="gray" data-belge-yeri={b.depo.id}>
-                        {b.depo.ad}
-                      </Badge>
+                      <span data-belge-yeri={b.depo.id}>
+                        <Badge tone="gray">{b.depo.ad}</Badge>
+                      </span>
                     ) : null}
                   </div>
                   <p className="mt-1 text-sm text-ink-mute">

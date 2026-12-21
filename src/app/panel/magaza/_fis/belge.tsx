@@ -88,9 +88,9 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
             {tur !== "transfer" && belge.depo ? (
               <>
                 {" "}
-                <Badge tone="gray" data-belge-yeri={belge.depo.id}>
-                  {belge.depo.ad}
-                </Badge>
+                <span data-belge-yeri={belge.depo.id}>
+                  <Badge tone="gray">{belge.depo.ad}</Badge>
+                </span>
               </>
             ) : null}
           </span>

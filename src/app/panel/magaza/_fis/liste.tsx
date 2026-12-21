@@ -95,9 +95,9 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
             <span className="font-medium text-ink">{fm.tur[tur].belgeAdi(b.id)}</span>
             <Badge tone={DURUM_TONU[d]}>{fm.durum[d]}</Badge>
             {tur !== "transfer" && b.depo ? (
-              <Badge tone="gray" data-belge-yeri={b.depo.id}>
-                {b.depo.ad}
-              </Badge>
+              <span data-belge-yeri={b.depo.id}>
+                <Badge tone="gray">{b.depo.ad}</Badge>
+              </span>
             ) : null}
           </div>
           <p className="mt-1 text-sm text-ink-mute [overflow-wrap:anywhere]">{fisAltSatiri(b, tur, dil)}</p>

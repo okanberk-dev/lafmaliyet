@@ -90,9 +90,9 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
             {yer ? (
               <>
                 {" "}
-                <Badge tone="gray" data-belge-yeri={yer.id}>
-                  {yer.ad}
-                </Badge>
+                <span data-belge-yeri={yer.id}>
+                  <Badge tone="gray">{yer.ad}</Badge>
+                </span>
               </>
             ) : null}
           </>
