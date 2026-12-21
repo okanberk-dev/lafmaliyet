@@ -28,6 +28,7 @@ import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays, todayTR } from "../src/lib/reminders";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
+import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -425,7 +426,15 @@ describe("asistanın çok adımlı planı: veritabanında", { skip: !SERVER_URL 
     assert.deepEqual(card.steps![0].money, single.money);
     assert.deepEqual(card.steps![0].warnings, single.warnings);
     await confirm.cancelOp(users.ali, single.id);
-    const out = await confirm.confirmOp(users.ali, card.id);
+    // Çift onay planda da: yüksek riskli adımların tutarları "k. adım: …" diye kartın sonunda, sırayla yeniden yazılır
+    assert.deepEqual(card.confirmAmounts, [
+      { label: "1. adım: Faturanın tutarı", amount: 400 },
+      { label: "2. adım: Faturanın tutarı", amount: 400 },
+    ]);
+    const half = await confirm.confirmOp(users.ali, card.id, undefined, ["400"]);
+    assert.equal(half.status, "refused", half.message);
+    assert.equal((await opRow(card.id)).status, "pending");
+    const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
     assert.equal(out.status, "done", out.message);
     assert.equal(out.verify, undefined, "iki adımın doğrulaması da tuttu");
     // Yapılan adımın iletisi kartta (tek kartın sonucundaki bilgi: hesaptaki ödemeyle kapandı)
