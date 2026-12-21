@@ -674,6 +674,10 @@ siparişi; [SITE-SIPARIS.md](SITE-SIPARIS.md)), sabah özeti, sesli uyarı, saat
 güvenliği [KARAOKE.md](KARAOKE.md)'de. **Onay bildirimleri** (`approvals`, varsayılan açık; anahtar yalnız
 yöneticide): personel onaya yeni bir istek gönderince yöneticinin telefonuna "Onay isteği · Kasa düzeltmesi" /
 "Mehmet: 22 Ekim kasa düzeltmesi · Tuzla" gider, istek başına bir kez, tutarsız ([ONAYLAR.md](ONAYLAR.md) › Bildirimler).
+Aynı konuyla, 21 Aralık 2026'dan beri isteğin sonucu da isteyen personele gider (kişiye özel, yalnız onay ve ret):
+"22 Ekim kasa düzeltmeniz onaylandı" / "Rapor güncellendi", rette "… reddedildi" / "Nedeni panelde"; başlık zilin
+İsteklerim satırıyla aynı, yöneticinin notu, tutar ve personelin nedeni yazılmaz, dokununca zilin satırının gittiği yere
+iner ([ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu). Personelin cihazında anahtar yok, konu varsayılan açık.
 **Vardiya bildirimleri** (konu `shifts`, cihaz anahtarı yok, kişiye özel): vardiyası değişen kişiye "Vardiyanız değişti"
 (bildirim açık cihazı yoksa e-posta), gelecek haftanın planı yazılmadıysa Cuma–Pazar sabahı yöneticilere
 ([VARDIYA.md](VARDIYA.md) › Bildirimler).
