@@ -812,7 +812,9 @@ bakar; asistan okutmaz, onaylamaz, kör sayımı bozacak beklenen miktarı okuma
 bilgi tabanına ve araçlarına girmez. Bu yüzden `islem_rehberi`'nde `haric` girdisi de yok (girdi kafenin "sayım" sorusunun
 yanıtını değiştirirdi). KP-48a'nın sayım ekranı geldi ama asistan yine kafeye kurulu kaldı (Tuzla, Marina ve "Tümü"nün
 asistan yanıtı değişmesin). KP-49'un mal kabul ve stok çıkışı ekranları da geldi; asistan yine kafeye kurulu: girdi, asistan
-mağazaya açılınca yazılır ve satır tabloya taşınır.
+mağazaya açılınca yazılır ve satır tabloya taşınır. İç depolar (21 Aralık 2026): Depolar ekranının magazaDepolariListele,
+magazaDepoKaydet, magazaDepoArsivle ve magazaDepoGeriAl'ı; depo transferi var olan belge eylemlerini kullanır. Asistan
+bunları da kullanmaz.
 
 **Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri
 magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul ve
