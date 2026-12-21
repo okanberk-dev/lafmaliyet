@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.112.0 (21 Aralık 2026)
+
+- Asistan birbirine bağlı birkaç küçük işi (ör. bir ürünün fiyatını değiştirip Tükendi'yi kaldırmak) tek bir plan kartında hazırlayabiliyor: kart her adımı ayrı ayrı gösteriyor, plan ya bütünüyle yapılıyor ya hiç, gerekirse tek dokunuşla geri alınıyor.
+
 ## 0.111.0 (20 Aralık 2026)
 
 - Mağaza › Ürünler › İçe aktar artık Madame Coco'nun ürün dökümünü (barkod listesi) olduğu gibi tanıyor: barkod, stok kodu, renk, beden, satış ve liste fiyatı ile yeni ürünlerin kategorisi kendiliğinden okunuyor; aynı ürünün yinelenen satırları tek satıra iniyor. Ön izleme neyin nereden okunduğunu yazıyor, yükleme geri alınabiliyor.
