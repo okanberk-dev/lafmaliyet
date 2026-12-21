@@ -130,6 +130,37 @@ test("ayarın kapsamı: söylenmediyse her zaman sorulur ('şu aydan / yalnız b
   );
   assert.equal(ask(said("KDV'yi bu aydan itibaren %20 yap")), null);
   assert.equal(ask(said("Fire payı yalnız bu ay %6 olsun")), null);
+  // Kapsamı yalnız açık söz söyler: ayarın adı ("ayda gün", "aylık"), çıplak "bu ay" ya da ay adı, tek başına "sadece" ve
+  // "her zamanki gibi" kapsam değildir (soru gelir; modelin seçtiği kapsamla kart açılmaz)
+  for (const text of [
+    "Yemek kartı ayda 20 gün olsun",
+    "KDV'yi bu ay %20 yap",
+    "KDV'yi Aralık'ta %20 yap",
+    "Sadece KDV'yi %20 yap",
+    "Kartlı satış oranını %70 yap, her zamanki gibi",
+    "Fire payını aylık %4 yap",
+    "Her ayarı bırak, sadece bu ayarı %20 yap",
+  ]) {
+    assert.equal(ask(said(text))?.text, SETTING_SCOPE_QUESTION, text);
+  }
+  for (const text of [
+    "Yemek kartı her ay 22 gün olsun",
+    "KDV Ocak itibarıyla %20",
+    "KDV'yi kalıcı olarak %20 yap",
+    "Bundan böyle KDV %20",
+    "Sonraki aylarda da KDV %20 olsun",
+    "KDV Aralık ve sonrası %20",
+    "Sadece Aralık'ta KDV %10",
+    "Fire payı yalnızca bu ay için %6",
+    "Bu aya özel fire %6",
+    "Bir seferlik fire %6",
+  ]) {
+    assert.equal(ask(said(text)), null, text);
+  }
+  // Sorunun seçeneğiyle verilen yanıt kapsamı söyler
+  for (const answer of ["Aralık 2026 ve sonraki her ay", "Yalnız Aralık 2026"]) {
+    assert.equal(ask(said("Yemek kartı ayda 20 gün olsun", `${SETTING_SCOPE_QUESTION}\n\n[Seçenekli soru: …]`, answer)), null, answer);
+  }
   assert.equal(ask(undefined), null, "konuşmayı vermeyen kanal (ses; ayar kartı orada yok)");
   // Önceki kartın kapsamı yeni isteğe taşınmaz
   assert.notEqual(ask(said("Fire bu aydan itibaren %4", "[Onay kartı: Fire payı — yapıldı]", "KDV'yi %20 yap")), null);

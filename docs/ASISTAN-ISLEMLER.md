@@ -318,7 +318,8 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
 | Ücret değişikliğinin kapsamı söylenmemiş ("Ahmet'in net maaşı 40 bin olsun"; AS1-5) | `personel_ucret_degistir` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" ("Yeni ücret hangi aylarda geçerli?") |
 | Ay bazlı ayarın kapsamı söylenmemiş ("fireyi %3 yap"; AS1-6) | `aylik_ayar_degistir` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" ("Yeni değer hangi aylarda geçerli?") |
 
-- Son üç soru **yalnız tanınan sade istekte** çıkar, gerisinde kart açılır (`ambiguity.ts`): kart tarihi ve tekrarı zaten
+- Gün ve hatırlatıcının tekrar sorusu **yalnız tanınan sade istekte** çıkar, gerisinde kart açılır (`ambiguity.ts`; ücretin ve
+  ay bazlı ayarın kapsam sorusu her istekte, aşağıda): kart tarihi ve tekrarı zaten
   gösterir, onay ister. Hafta ve ay için aynı üç koşul, hepsi gerekli (cümleler: `tests/helpers/netlestirme-derlemi.ts`):
   1. İstek sadedir: mesajın her sözcüğü kısa bir listededir (yalın gün adı, saat, tutar, "5 Ocak", "yaz", "için"…) ya da araca
      verilen addır (kişi, şube, başlık). Listede olmayan tek sözcük kart açtırır. Önceki mesaj ancak kendisi de sadeyse ve
@@ -340,7 +341,13 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
 - Ücret kartı (AS1-5) aynı soruyu (`monthAmbiguity`, `topic` ile) kullanır, şube sorusundan önce; asistanın kapsamı kendisi
   seçmesi araç açıklamasında da yasak. AS1-6'nın ay bazlı ayarı (`aylik_ayar_degistir`, § 1.19) aynı yolu kendi soru metniyle
   kullanır (`topic: SETTING_CHANGE`): kart her zaman bir ayarı değiştirdiği için son karttan sonraki her istek konudur;
-  kapsam (dönem, tekrar, "itibaren", "yalnız", "artık") söylenmediyse soru gelir.
+  kapsam açıkça söylenmediyse soru gelir.
+- Ücretin ve ay bazlı ayarın kapsamını yalnız açık sözler söyler (`SCOPE_TALK`, 21 Aralık 2026, AS1-6 incelemesi): süreklilik
+  ("itibaren", "itibarıyla", "başlayarak", "her ay", "sonraki aylar", "ve sonrası", "bundan sonra", "bundan böyle", "artık",
+  "kalıcı") ya da tekillik ("yalnız", "yalnızca", "sadece", "sırf" hemen ardından "bu ay" ya da ay adı; "bu aya özel", "bir
+  seferlik"). Çıplak "bu ay" ya da ay adı (hangi ay, kapsam değil), ayarın ya da ücretin adındaki "ayda" ve "aylık" ("yemek
+  kartı ayda 20 gün olsun", "aylık maaşı"), tek başına "sadece" ("sadece KDV'yi %20 yap") ve "her zamanki gibi" soruyu
+  kaldırmaz. Önceden ücretin yolu bunları kapsam sayıyordu ("Ali'nin maaşı bu ay 40.000 olsun" soru sormadan kart açıyordu).
 
 ### 1.16 Doğrulama (Asistan 2, AS1-3)
 Her işlemin sözleşmesinde `verify` vardır (katalog testi zorunlu kılar). Yazım bitip plan `done` olduktan sonra `verify.ts`
@@ -449,9 +456,9 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
   sonraki ay eski tutarına sabitlenir, o ay kişinin son çalıştığı ay olsa da (son ay sonradan uzar ya da kalkarsa sonraki
   aylar eski tutarla kalır; aralık dışındaki sürüm hesaba girmez). **Hiçbir zaman "bütün aylar"** yazılmaz, önceki aylar
   değişmez (verisi olmayan önceki aylar da: ekrandan tek fark; başladığı ayı boş kişide her zaman sürüm yazılır). Ay en
-  erken geçen ay. Kapsam söylenmediyse (son onay kartından sonraki kullanıcı sözlerinde ay, tekrar, "itibaren", "yalnız",
-  "sadece", "artık", "bundan sonra" yoksa) model kapsamı seçse de kart açılmaz, soru gelir: plan § 4.4'ün zorunlu sorusu;
-  yüksek riskli işte sade istek şartı yok ("maaşını 32 bine çıkar" da sorulur, "maaşı artık 32.000" sorulmaz). Önceki kartın
+  erken geçen ay. Kapsam söylenmediyse (son onay kartından sonraki kullanıcı sözlerinde açık kapsam sözü yoksa: § 1.15;
+  "maaşı bu ay 32.000" ya da "Ocak'ta 32.000" kapsam söylemez) model kapsamı seçse de kart açılmaz, soru gelir: plan § 4.4'ün
+  zorunlu sorusu; yüksek riskli işte sade istek şartı yok ("maaşını 32 bine çıkar" da sorulur, "maaşı artık 32.000" sorulmaz). Önceki kartın
   kapsamı yeni isteğe taşınmaz. Kart kapsamı "Geçerli olduğu aylar" satırında ve başlıkta gösterir. Dar eylem `costs.ts:setStaffPay` kartın gördüğü çizelgeyle (`seen`) yazar, bu arada değiştiyse
   yazmaz; ücreti değişen ay kapalıysa ya da kapanmış sürüm 3 ayının personel rakamı değişiyorsa reddeder. Geri al
   `restoreStaffPay`: çizelge hâlâ kartın yazdığıysa önceki hâline döner, aynı denetimlerle.

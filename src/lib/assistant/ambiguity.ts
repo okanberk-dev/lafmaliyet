@@ -139,14 +139,26 @@ export const PAY_CHANGE = /\bmaas|\bucret|\byevmiye|\bzam(?:[imdlt]\w*)?\b/;
 /** Ücret isteğinin sade sözleri (yalnız ücret kartı; hatırlatıcının sözlüğü değişmez): "Ahmet'in net maaşı 40 bin olsun" */
 export const PAY_WORDS: readonly string[] = ["maas", "ucret", "yevmiye", "zam", "net", "gunluk", "ek", "yeni", "artir", "yukselt", "dusur", "indir", "guncelle", "degistir", "olarak"];
 
-/** Ücretin kapsamını söyleyen sözler (REPEAT_TALK'a ek): "ocaktan itibaren", "yalnız bu ay", "artık", "bundan sonra" */
-const PAY_SCOPE_TALK = /\b(?:itibaren|yalniz\w*|sadece|bundan\s+sonra|artik|kalici\w*|gecici\w*|sonraki|gelecek|onumuzdeki|simdiden)\b/;
+/** "bu ay", "bu aya", "bu ayki", "bu aylık"; "bu ayar" değil */
+const THIS_MONTH = String.raw`bu\s+ay(?:a|da|ki|in|lik|ligina|ligine)?\b`;
+/**
+ * Kapsamı AÇIKÇA söyleyen sözler (ücret ve ay bazlı ayar; plan § 4.4). Süreklilik: "itibaren", "itibarıyla", "başlayarak",
+ * "her ay", "sonraki (her) aylar", "ve sonrası", "bundan sonra", "bundan böyle", "artık", "kalıcı". Tekillik: "yalnız",
+ * "yalnızca", "sadece" ya da "sırf"ın hemen ardından "bu ay" ya da ay adı, "bu aya / Ocak'a özel", "bir / tek / bu seferlik".
+ * Çıplak "bu ay" ve ay adı (hangi ay, kapsam değil), "ayda" ve "aylık" (ayarın ya da ücretin adı: "yemek kartı ayda gün"),
+ * tek başına "her" ("her zamanki gibi") ve "sadece" ("sadece KDV'yi") kapsam söylemez: soru gelir
+ */
+const SCOPE_TALK = new RegExp(
+  String.raw`\b(?:itibar(?:en|iyla|i\s+ile)|baslayarak|bundan\s+(?:sonra|boyle)|artik|kalici\w*|her\s+ay(?:in|da|a)?|ve\s+sonrasi|` +
+    String.raw`(?:sonraki|gelecek|onumuzdeki|ileriki)\s+(?:her\s+ay|aylar\w*)|(?:yalniz|yalnizca|sadece|sirf)\s+(?:${THIS_MONTH}|${MONTH}\w*)|` +
+    String.raw`(?:${THIS_MONTH}|${MONTH}\w*)\s+ozel|(?:bir|tek|bu)\s+(?:sefer|kere|defa)lik\w*)\b`,
+);
 
 /**
  * Ücretin kapsamı (AS1-5; docs/planlar/asistan-2.md § 4.4: ay bazlı değişiklikte ZORUNLU soru). Yüksek riskli işte sade istek
- * şartı yoktur: son onay kartından sonraki kullanıcı sözlerinde ücret konuşulmuş ama kapsam (dönem, tekrar, "itibaren",
- * "yalnız", "artık") söylenmemişse soru gelir; modelin seçtiği kapsamla kart açılmaz. Önceki kartın kapsamı yeni isteğe
- * taşınmaz. Konuşmayı vermeyen kanalda (sesli; ücret kartı orada yok) sorulmaz
+ * şartı yoktur: son onay kartından sonraki kullanıcı sözlerinde ücret konuşulmuş ama kapsam açıkça (SCOPE_TALK) söylenmemişse
+ * soru gelir; modelin seçtiği kapsamla kart açılmaz. Önceki kartın kapsamı yeni isteğe taşınmaz. Konuşmayı vermeyen kanalda
+ * (sesli; ücret kartı orada yok) sorulmaz
  */
 function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: string, topic: RegExp, text = "Yeni ücret hangi aylarda geçerli?"): Question | null {
   if (!turns) return null;
@@ -156,7 +168,7 @@ function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: s
     else if (text.includes("[Onay kartı:")) break;
   }
   const said = users.join(" ");
-  if (!topic.test(said) || REPEAT_TALK.test(said) || PAY_SCOPE_TALK.test(said)) return null;
+  if (!topic.test(said) || SCOPE_TALK.test(said)) return null;
   const label = `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
   const options = [`${label} ve sonraki her ay`, `Yalnız ${label}`].map((x) => ({ label: x, value: x }));
   return { field: "kapsam", text, options };
@@ -164,7 +176,7 @@ function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: s
 
 /**
  * Ay bazlı ayarın konusu (AS1-6, aylik_ayar_degistir): kartın kendisi her zaman bir ayarı değiştirir, bu yüzden kullanıcının
- * son karttan sonraki herhangi bir sözü konudur; kapsam (dönem, tekrar, "itibaren", "yalnız", "artık") söylenmediyse soru gelir
+ * son karttan sonraki herhangi bir sözü konudur; kapsam açıkça (SCOPE_TALK) söylenmediyse soru gelir
  */
 export const SETTING_CHANGE = /\S/;
 /** Ay bazlı ayarın kapsam sorusunun metni (seçenekler ücretinkiyle aynı) */

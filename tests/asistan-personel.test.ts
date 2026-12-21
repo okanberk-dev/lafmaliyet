@@ -167,6 +167,11 @@ test("ücret: kapsam söylenmediyse 'şu aydan itibaren mi, yalnız bu ay mı' h
     // Sade olmayan istek de: yüksek riskli işte soru sunucuda zorlanır (modelin seçtiği kapsamla kart açılmaz)
     "Ahmet'in maaşını 40 bine çıkar",
     "Ahmet'in maaşı 40 bin olsun çünkü terfi aldı",
+    // Çıplak "bu ay", ay adı, "aylık" (ücretin adı) ve tek başına "sadece" kapsam söylemez (AS1-6 incelemesi; önceden kart açılıyordu)
+    "Ahmet'in maaşı bu ay 40.000 olsun",
+    "Ahmet'in maaşı Ocak'ta 40 bin olsun",
+    "Ahmet'in aylık maaşı 40 bin olsun",
+    "Sadece Ahmet'in maaşı 40 bin olsun",
   ]) {
     const q = payAsk(said(text));
     assert.ok(q, text);
