@@ -446,6 +446,9 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
   sade istekte soru (§ 1.15). Dar eylem `costs.ts:setStaffPay` kartın gördüğü çizelgeyle (`seen`) yazar, bu arada değiştiyse
   yazmaz; ücreti değişen ay kapalıysa ya da kapanmış sürüm 3 ayının personel rakamı değişiyorsa reddeder. Geri al
   `restoreStaffPay`: çizelge hâlâ kartın yazdığıysa önceki hâline döner, aynı denetimlerle.
+- **Personel kartlarının "bu ay"ı** Türkiye saatiyle takvim ayıdır: Maaşlar ekranı ve dar eylemlerle aynı saat (kasanın iş
+  günü değil). Ayın 1'inde gece yarısından sonra ay verilmeyen kart bir önceki aya yazmaz; geçen ay açıkça istenirse kart
+  "geçmiş ay" uyarısını gösterir.
 - **`recete_degisikligi_oner`** (orta): bir ürünün (boyun) reçetesinde TEK hammaddenin miktarını değiştirme ya da yeni hammadde
   satırı ekleme **önerisi**. Reçete değişmez: `proposeRecipeChanges` bugünkü reçeteden (`currentSnapshot`) kurulan, yalnız o
   satırı değişmiş listeyi Onaylar'a gönderir; model bütün reçeteyi yazmaz. Satır silme, iki satırda geçen hammadde ve 40

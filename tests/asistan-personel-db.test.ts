@@ -265,6 +265,37 @@ describe("asistanın personel ve reçete kartları: veritabanında", { skip: !SE
     assert.deepEqual(await versionsOf(sonay.id), []);
   });
 
+  test("ay sınırı: ayın 1'inde gece yarısından sonra kartların 'bu ay'ı takvim ayı (Maaşlar ve eylemle aynı); geçen ay uyarılır", async () => {
+    // 1 Aralık 2026 00:30 (İstanbul): iş günü hâlâ 30 Kasım, takvim ayı Aralık
+    mock.timers.setTime(new Date("2026-12-01T00:30:00+03:00").getTime());
+    try {
+      const deniz = await hire("Gece Deniz");
+      const pay = await open("personel_ucret_degistir", { kisi: "Gece Deniz", netMaas: 33_000, kapsam: "bu_aydan_itibaren" });
+      assert.equal(pay.day, "Aralık 2026");
+      assert.match(pay.title, /Aralık 2026 itibarıyla/);
+      assert.ok(!pay.warnings.some((w) => /Geçen ayın ücreti/.test(w)), JSON.stringify(pay.warnings));
+      assert.equal((await confirm.confirmOp(users.ali, pay.id, undefined, retype(pay))).status, "done");
+      // Eylem kartın ayına yazar: bitmiş Kasım değişmez
+      assert.deepEqual(await versionsOf(deniz.id), [["2026-12", 33_000, 0, 0]]);
+      // Geçen ay açıkça istenirse kart geçmiş ayı söyler
+      const late = await open("personel_ucret_degistir", { kisi: "Gece Deniz", netMaas: 30_000, kapsam: "yalniz_bu_ay", ay: "2026-11" });
+      assert.ok(late.warnings.some((w) => /Geçen ayın ücreti değişiyor: Kasım 2026/.test(w)), JSON.stringify(late.warnings));
+      await confirm.cancelOp(users.ali, late.id);
+      // İşe giriş: başladığı ay verilmediyse Aralık; Kasım verilirse geçmiş ay uyarısı
+      const hireCard = await open("personel_ise_giris", { kisi: "Gece Selin", tur: "tam_zamanli", netMaas: 30_000 });
+      assert.ok(hireCard.lines.some((l) => l.label === "Başladığı ay" && l.to === "Aralık 2026"), JSON.stringify(hireCard.lines));
+      assert.ok(!hireCard.warnings.some((w) => /geçmiş bir ay/.test(w)), JSON.stringify(hireCard.warnings));
+      await confirm.cancelOp(users.ali, hireCard.id);
+      const past = await open("personel_ise_giris", { kisi: "Gece Selin", tur: "tam_zamanli", netMaas: 30_000, baslangicAyi: "2026-11" });
+      assert.ok(past.warnings.some((w) => /Başladığı ay geçmiş bir ay \(Kasım 2026\)/.test(w)), JSON.stringify(past.warnings));
+      await confirm.cancelOp(users.ali, past.id);
+      // Son ay: en erken geçen ay (Kasım), Ekim değil
+      await assert.rejects(open("personel_bitis_ayi", { kisi: "Gece Deniz", sonAy: "2026-10" }), /en erken Kasım 2026/);
+    } finally {
+      mock.timers.setTime(new Date(NOW).getTime());
+    }
+  });
+
   test("ücret: 'bu aydan itibaren' sonraki aylara da geçer; bayat kart ve kapalı ay yazmaz; aralık dışı ay ve tür uyuşmazlığı kart açmaz", async () => {
     const ece = await hire("Ece Tan");
     const card = await open("personel_ucret_degistir", { kisi: "Ece Tan", netMaas: 33_000, ekOdeme: 2_000, kapsam: "bu_aydan_itibaren" });

@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
-import { inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
+import { currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
 import { anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
@@ -1534,8 +1534,11 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
 
 const STAFF_KIND_LABEL = { full_time: "Tam zamanlı", part_time: "Part-time" } as const;
 const zYm = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
-/** Kartın "bu ay"ı: iş gününün ayı (gece 02:00'de ay başıysa önceki ay) */
-const thisMonth = (ctx: PreviewCtx) => monthOf(today(ctx));
+/**
+ * Personel kartlarının "bu ay"ı: Türkiye saatiyle takvim ayı, Maaşlar ekranı ve dar eylemlerle (hireStaff, setStaffPay,
+ * endStaff: currentMonthTR) aynı saat. İş gününün ayı değil: ayın 1'inde gece yarısından sonra kart bir önceki aya yazmaz
+ */
+const thisMonth = (ctx: PreviewCtx) => currentMonthTR(ctx.now);
 /** Aydan aya (ikisi dahil); `to` önceyse boş */
 function monthSpan(from: string, to: string): string[] {
   const out: string[] = [];
@@ -1675,7 +1678,7 @@ const staffHire: OpPreview<"personel_ise_giris", z.output<typeof hireArgs>, z.ou
   },
   async stale(args, before) {
     if ((await sameNameCount(args.branchId, args.name)) !== before.sameName) return "Bu şubeye bu adla bir kişi bu arada eklendi; Maaşlar ekranında bakın.";
-    return closedMonths(monthSpan(args.startMonth, monthOf(businessDate(new Date()))));
+    return closedMonths(monthSpan(args.startMonth, currentMonthTR()));
   },
 };
 
@@ -1693,7 +1696,7 @@ function leaveMonths(oldEnd: string | null, newEnd: string | null, cur: string):
 }
 
 /** Son ayın değişmesi kapalı ayı değiştiriyorsa reddin metni (yalnız Geri al okur: endStaff kapalı aya bakmaz); yoksa null */
-export const leaveRefusal = (from: string | null, to: string | null) => closedMonths(leaveMonths(from, to, monthOf(businessDate(new Date()))));
+export const leaveRefusal = (from: string | null, to: string | null) => closedMonths(leaveMonths(from, to, currentMonthTR()));
 
 const staffLeave: OpPreview<"personel_bitis_ayi", z.output<typeof leaveArgs>, z.output<typeof leaveBefore>> = {
   args: leaveArgs,
@@ -1853,7 +1856,7 @@ const staffPay: OpPreview<"personel_ucret_degistir", z.output<typeof payArgs>, z
     if (!now) return "Kişi bulunamadı.";
     if (now.row.startMonth !== before.startMonth || now.row.endMonth !== before.endMonth) return "Kişinin başladığı ya da son çalıştığı ay bu arada değişti; Maaşlar ekranında bakın.";
     if (!sameTimeline(now.timeline, before.timeline)) return "Kişinin ücreti bu arada değişti; Maaşlar ekranında bakın.";
-    return closedMonths(payPlan(before.timeline, before, args, monthOf(businessDate(new Date()))).past);
+    return closedMonths(payPlan(before.timeline, before, args, currentMonthTR()).past);
   },
 };
 
