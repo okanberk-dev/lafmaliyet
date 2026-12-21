@@ -62,7 +62,7 @@ test("(c) kart yalnız yabancı para birimli şubede; stok farkı alanı stok ka
   // Sabit yok: başka bir yabancı para birimi aynı kuralla; Türk lirası ve para birimi okunmamış şube kartsız
   assert.equal(ozetTabaniKartiAcik({ currency: "USD" }), true);
   assert.equal(ozetTabaniKartiAcik(TUZLA), false);
-  assert.equal(ozetTabaniKartiAcik({ currency: null }), false);
+  assert.equal(ozetTabaniKartiAcik({}), false);
   for (const sube of [NAIROBI, NAIROBI_KAFE]) assert.equal(stokTabaniAcik(sube), false, sube.businessType);
 });
 

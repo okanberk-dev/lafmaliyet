@@ -69,11 +69,11 @@ export function OzetTabaniCard({
       <CardHeader
         icon={<Funnel />}
         title="Haftalık özetin tabanı"
-        description={`Pazartesi giden ${branchName} özetine bundan az tutarlı madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez.`}
+        description={`Pazartesi giden ${branchName} özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez.`}
       />
       <div className="space-y-3 px-5 pb-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Madde tabanı" htmlFor="ozet-taban-madde" hint={`Boş bırakırsanız ${varsayilan.madde} ${birim}`} error={maddeHata ?? undefined}>
+          <Field label="En küçük tutar" htmlFor="ozet-taban-madde" hint={`Boş bırakırsanız ${varsayilan.madde} ${birim}`} error={maddeHata ?? undefined}>
             <div className="flex items-center gap-2">
               <NumberInput
                 id="ozet-taban-madde"
@@ -91,7 +91,7 @@ export function OzetTabaniCard({
             </div>
           </Field>
           {stokAcik ? (
-            <Field label="Stok farkı tabanı" htmlFor="ozet-taban-stok" hint={`Boş bırakırsanız ${varsayilan.stok} ${birim}`} error={stokHata ?? undefined}>
+            <Field label="Stok farkında en küçük tutar" htmlFor="ozet-taban-stok" hint={`Boş bırakırsanız ${varsayilan.stok} ${birim}`} error={stokHata ?? undefined}>
               <div className="flex items-center gap-2">
                 <NumberInput
                   id="ozet-taban-stok"
