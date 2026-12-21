@@ -151,10 +151,19 @@ async function runOne(row: StandingRow, owner: Owner, day: string, now: Date): P
       }),
     );
   } catch (e) {
+    // Asıl eylemin kapısı (requireUser, requireAdmin, requireCan) yazmadan önce yönlendirir: iznin sahibi kuru
+    // çalıştırmadan sonra pasifleşti ya da rolü düştü. Hiçbir şey yazılmadı (eylem kapıdan geçmedi)
+    if (isRedirect(e)) return run(day, now, "yapilamadi", GATE_REFUSED);
     console.error("[kalıcı izin] çalıştırma", row.id, errorTag(e));
     return run(day, now, "belirsiz", "Beklenmeyen bir hata oldu; iş yapılmış olabilir. İlgili ekranda denetleyin.");
   }
 }
+
+export const GATE_REFUSED = "İzni veren asıl eylemin yetki denetiminden geçmedi (hesabı ya da rolü değişti); hiçbir şey yazılmadı.";
+
+/** Next'in yönlendirmesi (redirect(): ileti "NEXT_REDIRECT", özet "NEXT_REDIRECT;…") */
+const isRedirect = (e: unknown): boolean =>
+  e instanceof Error && (e.message === "NEXT_REDIRECT" || String((e as { digest?: unknown }).digest ?? "").startsWith("NEXT_REDIRECT"));
 
 /**
  * Sabah işinin adımı: bugünün (İstanbul takvim günü) izinlerini çalıştırır. `deadline` (ms, Date.now ölçeğinde) geçince yeni
