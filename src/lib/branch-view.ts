@@ -437,6 +437,12 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
   },
   { id: "dataset.companyMonths", where: "src/server/data/dataset.ts#loadDataset", kind: "ortak-veri", reason: "İşletmenin günü: işletme geneli giderler Tümü'nün açık günüyle oranlanır" },
   { id: "asistan.isletme-geneli", where: "src/server/assistant-ops/resolve.ts#expenseBranch", kind: "yazim", reason: "Okuma değil: asistanın yazdığı gider ve hatırlatıcının işletme geneli hedefi" },
+  {
+    id: "asistan.ayar-etkisi",
+    where: "src/server/assistant-ops/preview.ts#settingProfitDelta",
+    kind: "yalniz-firma",
+    reason: "Asistanın ay bazlı ayar kartı (yalnız yönetici): ayar işletme geneli olduğu için ayın net kârına etkisi seçili şubeden bağımsız Tümü'yle (ana para birimindeki şubeler) hesaplanır",
+  },
   // Alanlar (kişinin tercihi; areaScope): parça 4 Ödemeler, Nakit planı, Tedarikçiler, Komisyon
   {
     id: "alan.odemeler",

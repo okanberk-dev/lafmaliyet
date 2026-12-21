@@ -25,6 +25,11 @@ export interface PreviewCtx {
    * bakılır: "cuma" hafta sınırında mı, ödemenin tekrarı söylendi mi. Verilmezse (sesli kanal) bu iki soru sorulmaz
    */
   turns?: readonly AssistantTurn[];
+  /**
+   * Kartı açanın rolü (AS1-6): müdür kendi şubesinde, eylemin müdüre uyguladığı kuralla (sayımda personelin ay kuralı ve
+   * mühürlü ay). Verilmezse yönetici
+   */
+  role?: "admin" | "manager";
 }
 
 /** Kartın sunucunun yazdığı kısmı (kimlik, süre, araç ve asistanın notu sonra eklenir) */
@@ -38,6 +43,14 @@ export interface Plan<A, B> {
   before: B;
   /** Yazımın şube kapsamı (withBranchScope); şubesiz işte null */
   branch: BranchScope | null;
+  /**
+   * Yalnız çok adımlı plan okur (AS1-4, src/lib/assistant/plan-card.ts › planClash, planReads); tek kart saklamaz. `keys`:
+   * adımın args'tan çıkmayan, değiştireceği paylaşılan kayıt (faturanın sayacağı, tedarikçinin hesabındaki sayılmamış
+   * ödeme: "cari:<kart>"); `reads`: kartın hesabına giren başka kayıtlar (ürün fiyatı kartının maliyeti ve marjı:
+   * reçetesindeki hammaddeler, "hammadde:<id>")
+   */
+  keys?: string[];
+  reads?: string[];
 }
 
 export interface OpPreview<N extends OpName, A, B> {

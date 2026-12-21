@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckCheck, ChevronDown, CircleCheck, FileText, Paperclip, Pencil, Plus, StickyNote, Trash2, X } from "lucide-react";
+import { Check, CheckCheck, ChevronDown, CircleCheck, FilePlus, FileText, Paperclip, Pencil, Plus, StickyNote, Trash2, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useOptimistic, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
@@ -60,6 +60,7 @@ import {
   isEInvoiceOnly,
   isEstimate,
   isParasutLinked,
+  isUndocumented,
   matchesStatus,
   notePreview,
   parseStatus,
@@ -115,6 +116,7 @@ const STATUS_LABEL: Record<InvoiceStatus, string> = {
   tumu: "Tümü",
   kontrol: "Kontrol bekleyen",
   subesiz: UNASSIGNED_LABEL,
+  belgesiz: "Belgesi yok",
   odenmedi: "Ödenmemiş",
   odendi: "Ödendi",
 };
@@ -305,14 +307,22 @@ export function InvoicesClient({
       (!source || i.source === "parasut") &&
       matches(haystack(categories, i), q),
   );
-  const counts = statusCounts(filtered);
+  const docCountOf = (i: InvoiceRow) => docsOf(i.id).length;
+  const counts = statusCounts(filtered, docCountOf);
   const filteredUnpaid = counts.unpaid;
-  const byStatus = filtered.filter((i) => matchesStatus(i, status));
+  const filteredUndocumented = counts.undocumented ?? 0;
+  const byStatus = filtered.filter((i) => matchesStatus(i, status, docCountOf(i)));
   /** "Kontrol bekleyen" çipi: bekleyen varsa en başta; süzgeç açıkken sayı 0'a inse de (kapatılabilsin) */
   const showReviewChip = counts.review > 0 || status === "kontrol";
   /** "Şubesi seçilmemiş" çipi: birden çok kasa açıkken (rozetler varken) ve böyle fatura varsa */
   const showBranchChip = branchOptions.length > 0 && (counts.unassigned > 0 || status === "subesiz");
+  /**
+   * "Belgesi yok" çipi: Paraşüt'e bağlı olmayan ve dosyası yüklenmemiş fatura varsa; süzgeç açıkken sayı 0'a inse de
+   * (son belge yüklenince kapatılabilsin)
+   */
+  const showDocChip = filteredUndocumented > 0 || status === "belgesiz";
   const totalReview = list.filter((i) => i.needsReview).length;
+  const totalUndocumented = status === "belgesiz" ? list.filter((i) => isUndocumented(i, docCountOf(i))).length : 0;
   // Sıralama kararlı: eşit değerlerde sunucunun tarih sırası korunur
   const visible = [...byStatus].sort((a, b) => (sort.dir === "asc" ? 1 : -1) * COMPARE[sort.key](a, b));
   const sum = (f: (i: InvoiceRow) => number) => visible.reduce((a, i) => a + f(i), 0);
@@ -766,11 +776,16 @@ export function InvoicesClient({
       </Badge>
     ) : null;
 
-  /** Satırın belge düğmesi: Paraşüt'e bağlıysa PDF simgesi, yalnız yüklenen dosya varsa ataş */
-  const docButton = (i: InvoiceRow, className?: string) =>
-    canHaveDocument(i, docsOf(i.id).length) ? (
+  /**
+   * Satırın belge düğmesi: Paraşüt'e bağlıysa PDF simgesi, yalnız yüklenen dosya varsa ataş. "Belgesi yok"
+   * süzgecinde belgesiz satır "Belge ekle" düğmesi alır: aynı belge penceresi açılır, yükleme bitince satır süzgeçten düşer
+   */
+  const docButton = (i: InvoiceRow, className?: string) => {
+    const has = canHaveDocument(i, docsOf(i.id).length);
+    if (!has && status !== "belgesiz") return null;
+    return (
       <IconButton
-        label="Belgeyi aç"
+        label={has ? "Belgeyi aç" : "Belge ekle"}
         aria-haspopup="dialog"
         onClick={(e) => {
           // Masaüstünde satıra tıklamak fatura penceresini açar
@@ -779,9 +794,10 @@ export function InvoicesClient({
         }}
         className={className}
       >
-        {isParasutDocument(i) ? <FileText size={15} /> : <Paperclip size={15} />}
+        {!has ? <FilePlus size={15} /> : isParasutDocument(i) ? <FileText size={15} /> : <Paperclip size={15} />}
       </IconButton>
-    ) : null;
+    );
+  };
 
   const categoryPicker = (i: InvoiceRow) => (
     <CategorySelect
@@ -974,6 +990,7 @@ export function InvoicesClient({
                   ]
                 : []),
               ...(showBranchChip ? [{ value: "subesiz" as const, label: STATUS_LABEL.subesiz, count: counts.unassigned }] : []),
+              ...(showDocChip ? [{ value: "belgesiz" as const, label: STATUS_LABEL.belgesiz, count: filteredUndocumented }] : []),
               { value: "odenmedi", label: "Ödenmemiş", count: filteredUnpaid },
               { value: "odendi", label: "Ödendi", count: filtered.length - filteredUnpaid },
             ]}
@@ -1029,6 +1046,11 @@ export function InvoicesClient({
         {showBranchChip ? (
           <FilterChip active={status === "subesiz"} onToggle={() => setStatus(status === "subesiz" ? "tumu" : "subesiz")} count={counts.unassigned}>
             {STATUS_LABEL.subesiz}
+          </FilterChip>
+        ) : null}
+        {showDocChip ? (
+          <FilterChip active={status === "belgesiz"} onToggle={() => setStatus(status === "belgesiz" ? "tumu" : "belgesiz")} count={filteredUndocumented}>
+            {STATUS_LABEL.belgesiz}
           </FilterChip>
         ) : null}
         <FilterChip active={status === "odenmedi"} onToggle={() => setStatus(status === "odenmedi" ? "tumu" : "odenmedi")} count={filteredUnpaid}>
@@ -1405,6 +1427,28 @@ export function InvoicesClient({
                   }}
                 >
                   {totalReview ? "Süzgeci temizle" : "Tüm faturaları göster"}
+                </Button>
+              }
+            />
+          ) : status === "belgesiz" && list.length > 0 && !filteredUndocumented ? (
+            <EmptyState
+              icon={<CheckCheck />}
+              title="Belgesi eksik fatura kalmadı"
+              description={
+                totalUndocumented
+                  ? "Bu süzgeçte belgesi eksik fatura yok; ay, kategori ya da aramayı temizleyince diğerleri görünür."
+                  : "Paraşüt'te olmayan bütün faturaların fotoğrafı ya da PDF'i yüklü."
+              }
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    if (!totalUndocumented) return setStatus("tumu");
+                    setQ("");
+                    clearQuery(["ay", "kategori", "kaynak"]);
+                  }}
+                >
+                  {totalUndocumented ? "Süzgeci temizle" : "Tüm faturaları göster"}
                 </Button>
               }
             />

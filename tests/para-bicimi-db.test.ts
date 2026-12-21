@@ -28,6 +28,7 @@ import { prerenderToNodeStream } from "react-dom/static";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { money, paraBicimi, tl, tl2, tlUnit } from "../src/lib/format";
 import type { ParaDurumu } from "../src/lib/para";
+import { hataOzeti } from "../src/server/db/retry";
 import * as s from "../src/server/db/schema";
 
 import { eq } from "drizzle-orm";
@@ -192,14 +193,28 @@ describe("para biçimi: seçili şubenin para birimi", { skip }, () => {
     assert.ok(!ke.includes("₺"));
     await girisYap(o, o.users.admin, "bozuk");
     assert.equal(await saglayiciylaCiz(seciliParaDurumu()), "<span>— | —</span>");
-    // Kütük okunamazsa: söz reddedilmez, para birimi bilinmiyor (tutar "—"), Türk lirası varsayılmaz
+    // Kütük okunamazsa: söz reddedilmez, para birimi bilinmiyor (tutar "—"), Türk lirası varsayılmaz. Günlük satırı
+    // sebebi de yazar (hataOzeti; 15–16 Ara 2026'da düşürüyordu: CONNECT_TIMEOUT / digest görünmedi), önek günlük
+    // aramaları için aynı; asıl hata ikinci bağımsız değişken
     await girisYap(o, o.users.admin, "nairobi");
     const kutukBozuk = (q: string) => /\bfrom "branches"/.test(q);
-    await sessiz(async () => {
+    const hatalar: unknown[][] = [];
+    const asilHata = console.error;
+    console.error = (...a: unknown[]) => void hatalar.push(a);
+    try {
       const { out } = await sorgulariYakala(o, () => withBranchScope("nairobi", () => seciliParaDurumu()), kutukBozuk);
       assert.deepEqual(out, { birim: null });
       assert.equal(await saglayiciylaCiz(Promise.resolve(out)), "<span>— | —</span>");
-    });
+    } finally {
+      console.error = asilHata;
+    }
+    const para = hatalar.filter((a) => String(a[0]).startsWith("[para]"));
+    assert.equal(para.length, 1, JSON.stringify(hatalar.map((a) => String(a[0]))));
+    const [satir, asil] = para[0];
+    assert.ok(asil instanceof Error, "asıl hata günlükte");
+    assert.equal(satir, `[para] seçili şubenin para birimi okunamadı; tutarlar gösterilmiyor (${hataOzeti(asil)})`);
+    assert.match(String(satir), /\(.*bilerek bozuldu.*\)$/, "sebep satırda");
+    assert.equal(para[0].length, 2);
   });
 
   test("okuma hatası, sayfanın gerçek yolu (withBranchScope yok): seçim 'Tümü'ye düşse de para birimi bilinmiyor, '—'", async () => {

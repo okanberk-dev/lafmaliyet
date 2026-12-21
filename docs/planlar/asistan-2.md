@@ -13,7 +13,7 @@ gelişmiş şekilde yap"). Bu belge yalnız tasarımdır; kod dalga dalga ayrı 
   şube, hangi Mehmet, hangi tarih), (4) uyguladıktan sonra **kendisi kontrol eder** ve söyler, (5) bütün plan **tek Geri al**
   ile geri alınır, (6) içgörülerden **öneri** getirir ama onaysız yazmaz, (7) sizin verdiğiniz sınırlı **kalıcı izinle**
   tekrarlayan işleri (her pazartesi vardiyayı geçen haftadan kopyala) yapar.
-- Değişmeyenler: yalnız yönetici (müdür kendi şubesinde, sonraki dalga); silme, şifre isteyen işler, anahtarlar ve kişi hesabı
+- Değişmeyenler: yalnız yönetici (müdür kendi şubesinde, dalga 6'da açıldı); silme, şifre isteyen işler, anahtarlar ve kişi hesabı
   asistanda yok; asistana gelen metin (fiş, not, ürün adı) talimat sayılmaz.
 - **Sahibin kararı gereken tek nokta (önerilenle yürür):** bugünkü kural "toplu işlem asla" (ASISTAN-ISLEMLER.md §1.7).
   Asistan 2 toplu işi **yalnız tam farkı gösteren tek kartla ve tek Geri al'la** açar (§4.3). Öneri: bu biçimde açılsın.
@@ -79,7 +79,7 @@ interface OpContract<I, D> {
   name: OpName;                    // op-specs.ts'te zod girdi ve açıklama (modelin gördüğü tek yer)
   risk: "dusuk" | "orta" | "yuksek"; // yüksek: çift onay (kartta ikinci dokunuş + kısa açıklama), §4.7
   scope: "sube" | "isletme";       // şubeye özgü yazım "Tümü"de sorar
-  roles: readonly Role[];          // bugün ["admin"]; müdür dalga 6'da kendi şubesiyle
+  roles: readonly Role[];          // ["admin"] ya da ["admin", "manager"]; müdür dalga 6'da kendi şubesiyle
   resolve(input: I, ctx): Promise<Resolved<D> | Question>;  // ad → kimlik; belirsizse seçenekli soru (§4.4)
   dryRun(d: D, ctx): Promise<Diff>;  // veritabanına yazmadan fark ve para etkisi (§4.2)
   apply(d: D, ctx): Promise<ApplyResult>;   // var olan sunucu eylemini düz işlev gibi çağırır (confirm.ts'in bugünkü yolu)
@@ -218,8 +218,29 @@ eylemler hiçbir sözleşmede yok.
    `assistant_ops.result.verify` (göç yok) ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.15, § 1.16). `resolve` ayrı işlev
    yapılmadı: önizleme adı çözerken soruyu kendisi döndürür, 17 işlemin önizlemesi bölünmedi.
 4. **AS1-4 çok adımlı plan** ve telafi.
+   **Yapıldı (20 Aralık 2026):** araç `cok_adimli_plan` (2–8 adım, her adım var olan bir işlem ve onun girdisi), planın satırı ve
+   adım başına `assistant_ops` satırı (`plan_id`, `step`; göç `0146_asistan_cok_adimli_plan`; ayrı `assistant_plans` tablosu
+   açılmadı: tek kullanımlık onay, süre ve Geri al satırın bugünkü geçişleriyle), tek kart adımların farklarının birleşimi
+   (para etkisi adım adım, adımın önizlemesinden), önce bütün adımlarda sonra her adımın öncesinde bayatlık, telafi
+   (`plan-steps.ts` `runPlan`), adım başına doğrulama, tek Geri al ters sırayla, işlem geçmişinde "plan #… · adım k/n"
+   ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.17). Ses kanalına araç eklenmedi.
 5. **AS1-5 personel** (işe giriş/çıkış, ücret "şu aydan"; yüksek risk, çift onay) ve **ürün/reçete satırı**.
+   **Yapıldı (21 Aralık 2026):** dört araç `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`,
+   `recete_degisikligi_oner`. Personel `saveStaff` değil dar eylemlerle (`hireStaff`, `setStaffPay`, `restoreStaffPay`; bitiş ayı
+   ekranın `endStaff`'ı); ücret "şu aydan itibaren" ya da "yalnız bu ay", hiçbir zaman bütün aylar, önceki aylar değişmez,
+   kapsam söylenmediyse her zaman `monthAmbiguity` sorusu (§ 4.4 zorunlu soru); "yalnız bu ay" kişinin
+   son ayında da sonraki ayı eski tutarda tutar; kartın "bu ay"ı Maaşlar'ınki gibi takvim ayı; para etkisi motorun bordrosuyla (`payrollFromModel`), kişiye bağlı tutar
+   yalnız kartta. Reçete satırı `proposeRecipeChanges` ile öneri (reçete değişmez, Onaylar'a düşer; Geri al geri çeker). Çift
+   onay yüksek riskli dört kartta (fatura ödendi ve tedarikçi ödemesi dahil): kart ikinci dokunuşta tutarı yeniden yazdırır,
+   sunucu saklı kartla denetler; planda da. Göç yok ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.18).
 6. **AS1-6 stok sayımı satırı, ay bazlı ayar** (L10 yolu, kapalı ay korumalı), **müdür** kendi şubesinde.
+   **Yapıldı (21 Aralık 2026):** iki araç `sayim_miktari` (ekranın `saveStockCounts`'u, tek kalem, ay en çok geçen ay, kapalı ay
+   ve mühür eylemin kendisiyle; tutar yok) ve `aylik_ayar_degistir` (ekranın `saveSettings`'i, tek ay bazlı alan, "şu aydan" ya
+   da "yalnız bu ay", hiçbir zaman bütün aylar; kapsam söylenmediyse `monthAmbiguity` sorusu; para etkisi motorla o ayın Tümü
+   net kârı farkı; Geri al `restoreSettingChanges`). Müdür: işlemin `roles` alanı, `planOp`/`planSteps` ve onay/geri al rolü
+   sözleşmeden okur, müdür yalnız kendi şubesinde ve yalnız altı işlemde (vardiyanın dördü, zayi / ikram, sayım), kartında
+   tutar ve ücret yok; sohbet ucu müdüre kendi istemi ve araç listesiyle açık (fiş fotoğrafı, sesli sekme, plan aracı yok).
+   Göç yok ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.19).
 7. **AS1-7 öneri modu** (AI1 içgörülerinden).
 8. **AS1-8 kalıcı izinler** (zamanlanmış), **hafıza**.
 9. **AS1-9 değerlendirme seti CI'da**; EL1 ses kanalına taslak.

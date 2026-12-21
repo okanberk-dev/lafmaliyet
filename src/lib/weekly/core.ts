@@ -59,8 +59,33 @@ export interface WeeklySummary {
 export const WEEKLY_MAX_ITEMS = 5;
 /** Lira değeri olmayan madde en çok iki; varsa biri için yer kalır */
 export const WEEKLY_MAX_PLAIN = 2;
+/**
+ * Maddenin taban tutarı: bundan az lira değerli madde gönderilmez. Türk lirası özetinde hep bu; yabancı para birimli şubenin
+ * özetinde tabanı girilmemişse aynı sayı, şubenin kendi parasıyla (para dönüşümü yok; OzetTabani)
+ */
 export const WEEKLY_MIN_TL = 100;
+/** Stok farkı maddesinin tabanı (WEEKLY_MIN_TL gibi) */
 export const WEEKLY_STOCK_MIN_TL = 500;
+
+/**
+ * Özetin iki tabanı, özetin para biriminde (PN09-taban; docs/HAFTALIK-OZET.md › Başka para birimli şube): `madde` lira
+ * değerli her madde (kasa eksiği; Türk lirası özetinde zam, komisyon, kasada eski fiyat da), `stok` stok farkı. Para dönüşümü
+ * yok, ülke ya da para birimi sabiti yok: yabancı para birimli şubenin özetinde yöneticinin Şube ayarları'nda girdiği tabanlar
+ * (şube ayarı `ozet.taban`), girilmemiş taban bugünkü sayı (100 ve 500, şubenin kendi parasıyla). Türk lirası özeti işletme
+ * genelidir (Tuzla ve Marina birlikte): şube başına taban ona uymaz, hep bugünkü sayılarla
+ */
+export interface OzetTabani {
+  madde: number;
+  stok: number;
+}
+
+/** Bugünkü tabanlar: Türk lirası özeti ve tabanı girilmemiş şube */
+export const VARSAYILAN_OZET_TABANI: Readonly<OzetTabani> = { madde: WEEKLY_MIN_TL, stok: WEEKLY_STOCK_MIN_TL };
+
+/** Şube ayarının değeri (girilmemiş alan null) → özetin tabanları: girilmemiş taban bugünkü sayı */
+export function ozetTabaniOf(v: { madde: number | null; stok: number | null }): OzetTabani {
+  return { madde: v.madde ?? WEEKLY_MIN_TL, stok: v.stok ?? WEEKLY_STOCK_MIN_TL };
+}
 /** Geçen haftanın zayi ve ikramı önceki dört haftanın ortalamasının bu katını geçerse */
 export const WEEKLY_WASTE_FACTOR = 1.5;
 /** Pazartesi gidemezse en geç çarşamba (ISO haftanın günü) */
@@ -217,7 +242,7 @@ export function weekInfo(day: string): WeekInfo {
 // ---------------------------------------------------------------- Seçim
 
 /** Maddenin taban tutarı (yapıcılar zaten uygular; burada güvence) */
-const floorOf = (s: WeeklySource) => (s === "stok" ? WEEKLY_STOCK_MIN_TL : WEEKLY_MIN_TL);
+const floorOf = (s: WeeklySource, taban: OzetTabani) => (s === "stok" ? taban.stok : taban.madde);
 const rank = (order: WeeklySource[], s: WeeklySource) => {
   const i = order.indexOf(s);
   return i < 0 ? order.length : i;
@@ -227,14 +252,16 @@ const rank = (order: WeeklySource[], s: WeeklySource) => {
  * Gönderilecek maddeler (en çok 5): taban altı lira değeri düşer; sabah e-postasının bugün ilk kez bildirdiği olgu
  * (`newsKeys` hepsi `sentToday`'de) düşer; bir kez gösterilen (`once`) daha önce gittiyse, lira değeri olmayan geçen
  * hafta gittiyse düşer. Her kaynaktan en büyüğü kalır. Lira değeri olanlar büyükten küçüğe (eşitlikte VALUED_ORDER),
- * olmayanlar PLAIN_ORDER'la sonda: en çok iki, varsa biri için yer kalır (4 + 1). Az madde doldurulmaz.
+ * olmayanlar PLAIN_ORDER'la sonda: en çok iki, varsa biri için yer kalır (4 + 1). Az madde doldurulmaz. Taban
+ * verilmezse bugünkü sayılar (VARSAYILAN_OZET_TABANI); yabancı şubenin özeti şubenin tabanını verir (PN09-taban)
  */
 export function selectItems(
   cands: readonly WeeklyItem[],
-  o: { sentToday: ReadonlySet<string>; seenBefore: ReadonlySet<string>; lastWeek: ReadonlySet<string> },
+  o: { sentToday: ReadonlySet<string>; seenBefore: ReadonlySet<string>; lastWeek: ReadonlySet<string>; taban?: OzetTabani },
 ): WeeklyItem[] {
+  const taban = o.taban ?? VARSAYILAN_OZET_TABANI;
   const kept = cands.filter((c) => {
-    if (c.tl !== null && !(c.tl >= floorOf(c.source))) return false;
+    if (c.tl !== null && !(c.tl >= floorOf(c.source, taban))) return false;
     if (c.newsKeys?.length && c.newsKeys.every((k) => o.sentToday.has(k))) return false;
     if (c.once && o.seenBefore.has(c.key)) return false;
     if (c.tl === null && o.lastWeek.has(c.key)) return false;

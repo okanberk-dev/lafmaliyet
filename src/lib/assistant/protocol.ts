@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 
-import { cardHistoryLine, isOpCard, isOpStatus, isVerifyState, type OpCard, type OpCardState } from "./ops";
+import { cardHistoryLine, isOpCard, isOpStatus, isVerifyState, planStepsOf, restoreSteps, type OpCard, type OpCardState } from "./ops";
 import { assistantPage } from "./page-context";
 import { isQuestion, questionLine, type Question } from "./question";
 
@@ -179,12 +179,16 @@ export function restoreCards(v: unknown): OpCardState[] | undefined {
     const c = x as Partial<OpCardState> | null;
     if (!c || !isOpCard(c.card) || !isOpStatus(c.status)) return [];
     const undoUntil = typeof c.undoUntil === "string" ? { undoUntil: c.undoUntil } : {};
+    // Çok adımlı planın adımlarının durumu (AS1-4): biçimi bozuksa düşer, kart sunucudan yeniden okununca gelir
+    const plan = planStepsOf(c.card);
+    const stepStates = plan.length ? restoreSteps(c.steps, plan.length) : undefined;
+    const steps = stepStates ? { steps: stepStates } : {};
     if (c.status === "running" || c.status === "undoing" || c.recheck === true) {
       const status = c.status === "running" ? "unknown" : c.status === "undoing" ? "done" : c.status;
-      return [{ card: c.card, status, message: RESTORED_RUNNING, ...undoUntil, recheck: true }];
+      return [{ card: c.card, status, message: RESTORED_RUNNING, ...undoUntil, ...steps, recheck: true }];
     }
     const verify = c.status === "done" && isVerifyState(c.verify) ? { verify: c.verify } : {};
-    return [{ card: c.card, status: c.status, ...(typeof c.message === "string" ? { message: c.message } : {}), ...undoUntil, ...verify }];
+    return [{ card: c.card, status: c.status, ...(typeof c.message === "string" ? { message: c.message } : {}), ...undoUntil, ...verify, ...steps }];
   });
   return out.length ? out : undefined;
 }

@@ -1,12 +1,14 @@
 # Panel asistanı
 
-Ekran: **yalnız yöneticide**. Masaüstünde her panel sayfasının sağ altında küçük yuvarlak düğme (parıltı simgesi,
+Ekran: **yöneticide ve şubesi olan müdürde** (müdür 21 Aralık 2026'dan; kendi şubesine kilitli, aşağıda Müdürün asistanı).
+Masaüstünde her panel sayfasının sağ altında küçük yuvarlak düğme (parıltı simgesi,
 "Panel asistanı"); tıklayınca sağ altta 400 × 560'lık bir pencere açılır. **Telefon ve tablette** (lg altı) yüzen düğme
 yoktur: asistan **alt menünün ortasındaki "Asistan" sekmesinden** açılır, alt menünün üstünde biten sade bir tam ekran
 sayfadır (aşağıda Telefonda). Panelin verisine (AsilPOS'un gün sonları ve günlük satışları dahil) bakarak soruları
 yanıtlar ve panelin nasıl kullanılacağını gösterir. **Kendisi hiçbir şeyi değiştirmez:** birkaç risksiz işi (Tükendi, fiyat, ödendi işareti, hatırlatıcı, kasadan çıkan, vardiya…) bir **onay kartıyla** hazırlar;
 siz karttaki **Onayla**'ya basmadan hiçbir şey değişmez (aşağıda İşlemler). Silme, toplu işlem, şifre isteyen ve riskli
-işleri yapmaz; ilgili ekranın bağlantısını ve kısa, numaralı adımları verir (aşağıda Yapmadığı işler).
+işleri yapmaz; ilgili ekranın bağlantısını ve kısa, numaralı adımları verir (aşağıda Yapmadığı işler). Birbirine
+bağlı 2–8 küçük işi tek **plan kartında** da hazırlayabilir; plan ya bütünüyle yapılır ya hiç (aşağıda Çok adımlı plan).
 
 Örnek sorular (pencere boşken açık ekrana özel 3–4 tanesi çip olarak durur; aşağıda Sayfa bağlamı):
 
@@ -156,17 +158,25 @@ Asistanın onay kartıyla hazırlayabildiği işler:
 | Zayi ya da ikram kaydı | "Marina'da 2 cheesecake döküldü" |
 | Faturasız gelen malı stoğa yazmak (mal girişi; tek malzeme, tutarsız, kapanmış stok dönemine değil) | "Marina'ya 2 kg espresso geldi" |
 | Tek kişinin vardiyasını ayarlamak (aynı haftanın günleri) | "Ayşe Cuma 10-18, Pazar izinli" |
+| Tek kişinin işe girişi, ücret değişikliği (bu aydan itibaren ya da yalnız bu ay) ve son çalıştığı ay; ücret ve bordro maliyeti yalnız kartta görünür | "Selin Ak bu ay 31.250 ₺ net maaşla başladı", "Deniz'in maaşı yalnız bu ay 32.000 olsun", "Mert'in son ayı Aralık" |
+| Reçetede tek satırı değiştirme önerisi (reçete hemen değişmez, öneri Onaylar'a düşer) | "Latte M'de süt 180 ml olsun" |
+| Stok sayımında tek kalemin bu ayki ya da geçen ayki miktarı (sayım biriminde; kapanmış ay değişmez) | "Tuzla'da süt sayımı 12 litre" |
+| Ay bazlı tek genel ayar (KDV, POS komisyonu, kartlı satış oranı, fire, yemek kartı, alış KDV'leri); bu aydan itibaren ya da yalnız bu ay, söylenmediyse sorar; kart o ayın net kârına etkisini gösterir | "Fire ocaktan itibaren %3 olsun" |
+
+### Kart, onay ve Geri al
 
 - **Kart:** ne yapılacağı, eski → yeni değerler, şube, gün, kişi / ürün, dış etki rozetleri (Site / QR menü, AsilPOS,
   eski kasa kasası, Kasa raporu, Gelir-gider…), geri alma yolu ve 10 dakikalık süre. Kartı sunucu yazar; asistanın
   açıklaması ayrıca "Asistanın notu" olarak durur. **Onayla** işlemi yapar, **Vazgeç** kartı kapatır; süre dolunca kart
   hiçbir şey yapmaz.
+- **Tutarı yeniden yazma:** para ya da ücret yazan kartta (fatura ödendi, tedarikçi ödemesi, işe giriş, ücret
+  değişikliği) Onayla'dan sonra tutarı karttaki gibi yeniden yazmanız istenir; yazılan tutmazsa hiçbir şey değişmez.
 - **Bir kez:** kart tek kullanımlıktır; ikinci dokunuş, yenilenen sayfa ya da başka bir yöneticinin dokunuşu ikinci
   kayıt açmaz. Onaydan önce değer değiştiyse (ör. fiyat bu arada başka yerde değişti) işlem yapılmaz, kart "Değer
   değişti, yeniden bakın" der.
-- **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, Paraşüt bağlantısı değişikliği ve vardiyada sonuç kartında
-  **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi ve ödeme kaydı silinerek geri alınır: asistan
-  silmez, kart ekranı gösterir.
+- **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, Paraşüt bağlantısı değişikliği, vardiya, ücret değişikliği,
+  son çalıştığı ay, reçete önerisi, sayım miktarı ve ay bazlı ayarda sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı,
+  gider, zayi, ödeme kaydı ve işe giriş silinerek geri alınır: asistan silmez, kart ekranı gösterir.
 - **İşlem geçmişi:** onaylanan iş sizin adınıza yazılır ve Ayarlar › İşlem geçmişi'nde "… (asistan aracılığıyla)" diye
   görünür.
 - **Şube:** kasa, zayi ve vardiya tek şubeye yazılır; açık ekranda "Tümü" seçiliyken asistan şubeyi size sorar. Gider
@@ -178,9 +188,28 @@ Asistanın onay kartıyla hazırlayabildiği işler:
   uyarıda yazar. Bir şubenin kendi fiyatını asistan değiştirmez: "Marina'da Latte 205 olsun" denince Fiyatlar › Şube
   fiyatı'nın adımlarını verir (rehber "Bir şubenin kendi fiyatı").
 - **Bir yanıtta tek kart:** toplu işlem yapılmaz; birden çok kayıt istenirse birer birer, her biri ayrı onayla.
+  Tek istisna aşağıdaki çok adımlı plandır: o da tek karttır.
+- **Çok adımlı plan:** "Latte 95 olsun, Tükendi'yi de kaldır" gibi birbirine bağlı 2–8 işi asistan tek bir **plan
+  kartında** hazırlar. Kart her adımı ayrı satır olarak, kendi eski → yeni değerleri, para etkisi ve uyarılarıyla
+  numaralı gösterir; plan en çok 50 kaydı değiştirir ve aynı kaydı iki adımda değiştiremez. Her adım tek başına
+  kartla yapılabilen işlerdendir ve kendi yetki, kapalı ay ve mühür denetiminden geçer; bir adım hazırlanamazsa plan
+  kartı hiç açılmaz. **Onayla** adımları sırayla yapar; biri yapılamazsa önceki adımlar geri alınır ve hiçbir şey
+  değişmez. Bir adımın sonucu belirsiz kalırsa (ör. bağlantı koptu) kart hangi adımların uygulandığını söyler ve
+  yeniden onaylanamaz. Sonuç kartında her adımın durumu (yapıldı, geri alındı, yapılamadı) ayrı yazar. **Geri al**
+  geri alınabilen adımları sondan başa geri alır; elle silinmesi gereken (yeni kasa satırı, gider gibi) adımları ayrıca
+  söyler. İşlem geçmişinde her adım "… (asistan aracılığıyla · plan #… · adım 2/3)" diye görünür.
 - **Yapmadıkları:** silme, toplu işlem (toplu fiyat, toplu bağlama, çok dönemi birden ödendi), faturayı ödenmedi yapma,
-  fatura ekleme / düzenleme, reçete, kasa raporu, ayarlar, kullanıcılar, yedek, parola ve iki adımlı doğrulama. Bunlarda
+  fatura ekleme / düzenleme, reçeteyi doğrudan kaydetme, kasa raporu, ay bazlı tek ayarın dışındaki ayarlar, kullanıcılar, yedek, parola ve iki adımlı doğrulama. Bunlarda
   ekranın bağlantısını ve adımları verir; şifre isteyen işlerde parolayı sohbette istemez (aşağıda Yapmadığı işler).
+
+### Müdürün asistanı
+
+21 Aralık 2026'dan şube müdürü de panel asistanını kullanır; asistan **yalnız kendi şubesine** bakar ve yazar (şube seçici
+"Tümü"de olsa da). Müdürün asistanı stok durumu ve son mal girişlerini okur, yalnız müdürün ekranda zaten yaptığı işlerin
+kartını hazırlar: vardiya (tek kişi, hafta, kopyalama, günü boşaltma), zayi / ikram ve sayım miktarı. Kartta tutar ve
+ücret yazmaz. Başka şubenin işi istenirse kart açılmaz; onay ve Geri al da yalnız kendi şubesinin kartında çalışır.
+Fiş fotoğrafı, sesli sekme ve çok adımlı plan müdürde yok; ayarlar, fiyat, personel ve ödemeler yöneticinin
+([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19).
 
 ## Yapmadığı işler (rehber)
 
@@ -191,7 +220,7 @@ hazırlayabilir). Rehberin her girdisinde konu, asistanın neden yapmadığı, e
 
 | Tür | Örnekler |
 |---|---|
-| Rehber (riskli; yol gösterir) | Her türlü silme ve bildirimdeki Geri al, toplu fiyat, bir şubenin kendi fiyatı (şube fiyatı), faturayı ödenmedi yapma, çok dönemi birden ödendi, kasadan tedarikçi ödemesi ve elle dağıtım, tedarikçi kartı ve IBAN, fatura ekleme / düzenleme, geçmiş günün kasası, kasa raporu ve onaylar, kapalı gün, reçete, siteye bağlama, satış eşleştirme, personelin isteklerine karar, Paraşüt eşitleme, hammadde birimi, karaoke rezervasyonu, ayarlar, AsilPOS gününü silme (409 onarımı), şube, kullanıcılar, Hesabım |
+| Rehber (riskli; yol gösterir) | Her türlü silme ve bildirimdeki Geri al, toplu fiyat, bir şubenin kendi fiyatı (şube fiyatı), faturayı ödenmedi yapma, çok dönemi birden ödendi, kasadan tedarikçi ödemesi ve elle dağıtım, tedarikçi kartı ve IBAN, fatura ekleme / düzenleme, geçmiş günün kasası, kasa raporu ve onaylar, kapalı gün, reçeteyi doğrudan kaydetme, siteye bağlama, satış eşleştirme, personelin isteklerine karar, Paraşüt eşitleme, hammadde birimi, karaoke rezervasyonu, ayarlar, AsilPOS gününü silme (409 onarımı), şube, kullanıcılar, Hesabım |
 | Hariç (hiç önermez; sorulursa yalnız ekran) | Giriş, çıkış ve parola sıfırlama, iki adımlı doğrulama kurulumu ve sıfırlama, davet bağlantısı, yedek, uygulama bağlama onayı, Paraşüt bağlantı ayarları, kasa e-posta alıcıları, bildirim alıcıları ve testleri, sistem geneli oranlar, cihaz bildirimleri, vardiya taslağı, personelin kendi istekleri |
 
 Şifre isteyen işlerde (AsilPOS gününü silme, kullanıcılar, Hesabım, yedek, davet) parola yalnız ekrandaki alana girilir;
@@ -386,7 +415,7 @@ girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına 
 ## Dosyalar (teknik)
 
 - Uç: `src/app/api/asistan/route.ts` (GET durum, POST soru; satır satır JSON akışı; 60 sn). Kurallar ve sıra
-  `src/server/ai/assistant/handler.ts`: açık mı → aynı köken → oturum → yalnız yönetici (403) → gövde şeması (soru ≤ 4000,
+  `src/server/ai/assistant/handler.ts`: açık mı → aynı köken → oturum → yönetici ya da şubesi olan müdür (değilse 403; müdürün fiş fotoğrafı 400) → gövde şeması (soru ≤ 4000,
   geçmiş ≤ 20 mesaj, soru ve yanıt sırayla) → kapı (anahtar, ayar, günlük sınır) → `ai_calls` "running" (sayım ve
   ekleme atomik; sınır bu arada dolduysa 429) → akış → kayıt.
 - Döngü: `src/server/ai/assistant/loop.ts` (Messages API, akışlı, `claude-sonnet-5-5`, `output_config.effort:
@@ -423,7 +452,7 @@ girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına 
 - Ekran: `src/components/panel/assistant/` (düğme ve pencere, güvenli markdown; panel düzenine bir kez eklenir,
   `src/app/panel/layout.tsx`). Açık / kapalı durumu `assistant-open.ts` (alt menünün sekmesi ile asistan ayrı ağaçlarda;
   ikisi bu küçük depoyu paylaşır). Alt menü: `src/components/panel/nav.ts` › `bottomNavFor`, `ASSISTANT_TAB`;
-  `bottom-nav.tsx`; sekme yalnız yöneticide ve `assistantEnabled()` iken (düzen `Sidebar`'a `assistant` verir).
+  `bottom-nav.tsx`; sekme yöneticide ve müdürde, `assistantEnabled()` iken (düzen `Sidebar`'a `assistant` verir).
   Masaüstü düğmesinin yeri `src/app/globals.css` › `--assistant-bottom`, telefondaki sayfanın alt payı `--assistant-nav`.
 - Bilgi tabanı: `src/lib/assistant/knowledge-build.ts` (derleme), `knowledge-data.ts` (üretilir), `knowledge.ts` (arama).
   TS modülüne gömüldü, çünkü `docs/` klasörü Next'in sunucu işlevinin izine kendiliğinden girmez; gömülü modül pakete

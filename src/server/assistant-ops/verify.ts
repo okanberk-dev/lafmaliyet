@@ -3,17 +3,22 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 
 import type { OpName } from "@/lib/assistant/op-specs";
-import { dateTR, num, tl } from "@/lib/format";
+import { dateTR, monthLabel, num, tl } from "@/lib/format";
 import { cleanName } from "@/lib/mcp/answers/common";
 import { ANA_PARA_BICIMI, subeninParasi } from "@/lib/para";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
+import { shiftMonth } from "@/lib/calc/engine";
+import { valueAt, versionValueText, type VersionKey } from "@/lib/month-settings";
+import { payAt, sameTimeline, type PayTimeline } from "@/lib/staff-pay";
 import { dayLong, formatShiftCell, weekDays } from "@/lib/vardiya";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { settingVersionState } from "@/server/setting-versions";
 import { readSiteSnapshot } from "@/server/site-menu/sync";
 
-import { createdReminderId, currentLink, ingredientPrice, personCells, productPrice, reminderState } from "./preview";
+import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
 import { weekTexts } from "./shift-week";
+import { staffPayOf } from "./staff";
 import type { OpVerifier } from "./types";
 
 /*
@@ -265,6 +270,108 @@ const shiftBatch: OpVerifier<{ branchId: string; monday: string; rows: { ref: st
 // ---------------------------------------------------------------- Liste
 
 /** Her işlemin doğrulaması (katalog testi eksik olanı düşürür) */
+// ---------------------------------------------------------------- Personel (AS1-5)
+
+const kindText = (k: string) => (k === "part_time" ? "Part-time" : "Tam zamanlı");
+const monthText = (m: string | null) => (m ? monthLabel(m) : "yok");
+const yesNoText = (v: boolean) => (v ? "Evet" : "Hayır");
+
+type HireArgs = { branchId: string; name: string; kind: string; netSalary: number; extras: number; mealCard: boolean; dailyWage: number; startMonth: string };
+
+/** İşe giriş: eylemin açtığı satır kartın yazdığı gibi mi (ad, şube, tür, ücret, başladığı ay; ücret geçmişi boş) */
+const staffHire: OpVerifier<HireArgs, unknown> = async (args, _before, ctx) => {
+  const now = ctx.made ? await staffPayOf(ctx.made) : null;
+  if (!now) return missing("Eklenen kişi");
+  const { row, timeline } = now;
+  const pay = timeline.base;
+  return [
+    ...text("Ad", row.name, args.name),
+    ...same("Şube", row.branchId === args.branchId),
+    ...diff("Çalışma türü", kindText(row.kind), kindText(args.kind)),
+    ...diff("Net maaş", tl(pay.netSalary, 2), tl(args.netSalary, 2), near(pay.netSalary, args.netSalary)),
+    ...diff("Günlük ücret", tl(pay.dailyWage, 2), tl(args.dailyWage, 2), near(pay.dailyWage, args.dailyWage)),
+    ...diff("Ek ödeme", tl(pay.extras, 2), tl(args.extras, 2), near(pay.extras, args.extras)),
+    ...diff("Yemek kartı", yesNoText(pay.mealCard), yesNoText(args.mealCard)),
+    ...diff("Başladığı ay", monthText(row.startMonth), monthText(args.startMonth)),
+    ...diff("Son çalıştığı ay", monthText(row.endMonth), monthText(null)),
+    ...same("Ücret geçmişi", timeline.versions.length === 0),
+  ];
+};
+
+/** Son çalıştığı ay; Geri al okunan ayla "bizim mi"ye bakar */
+const staffLeave: OpVerifier<{ id: number; endMonth: string | null }, unknown> = async (args, _before, ctx) => {
+  const now = await staffPayOf(args.id);
+  if (!now) return missing("Kişi");
+  return { diffs: diff("Son çalıştığı ay", monthText(now.row.endMonth), monthText(args.endMonth), now.row.endMonth === args.endMonth), undo: { ...(ctx.undo as object | null), now: now.row.endMonth } };
+};
+
+type PayArgs = { id: number; month: string; netSalary?: number; extras?: number; dailyWage?: number };
+
+/** Ücret: o aydaki değer kartın yazdığı mı, çizelge eylemin döndürdüğü mü (yalnız bu ay: sonraki ay eski tutarında) */
+const staffPay: OpVerifier<PayArgs, unknown> = async (args, _before, ctx) => {
+  const now = await staffPayOf(args.id);
+  if (!now) return missing("Kişi");
+  const at = payAt(now.timeline, args.month);
+  const written = (ctx.undo as { after?: PayTimeline } | null)?.after;
+  const m = monthLabel(args.month);
+  const diffs = [
+    ...(args.netSalary === undefined ? [] : diff(`${m} net maaş`, tl(at.netSalary, 2), tl(args.netSalary, 2), near(at.netSalary, args.netSalary))),
+    ...(args.dailyWage === undefined ? [] : diff(`${m} günlük ücret`, tl(at.dailyWage, 2), tl(args.dailyWage, 2), near(at.dailyWage, args.dailyWage))),
+    ...(args.extras === undefined ? [] : diff(`${m} ek ödeme`, tl(at.extras, 2), tl(args.extras, 2), near(at.extras, args.extras))),
+    ...(written ? same("Ücret geçmişi", sameTimeline(now.timeline, written)) : []),
+  ];
+  return { diffs, undo: { ...(ctx.undo as object | null), now: now.timeline } };
+};
+
+// ---------------------------------------------------------------- Reçete önerisi (AS1-5)
+
+const REQUEST_STATUS: Record<string, string> = { pending: "Onay bekliyor", approved: "Onaylandı", rejected: "Reddedildi", withdrawn: "Geri çekildi" };
+
+/** Açılan öneri: beklemede, bu ürünün, önerilen satır kartın miktarıyla ve reçetenin öteki satırları olduğu gibi */
+const recipeProposal: OpVerifier<{ userId: number; productId: number; ingredientId: number; qty: number; items: unknown[] }, { maxId: number }> = async (args, before, ctx) => {
+  const id = ctx.made ?? (await createdRecipeRequestId(args, before.maxId));
+  const r = id ? await recipeRequestState(id) : null;
+  if (!r) return missing("Açılan öneri");
+  const line = r.after.items.find((i) => i.ingredientId === args.ingredientId);
+  return [
+    ...diff("Önerinin durumu", REQUEST_STATUS[r.status] ?? r.status, REQUEST_STATUS.pending),
+    ...same("Önerinin ürünü", r.productId === args.productId),
+    ...(line ? diff("Önerilen miktar", `${num(line.qty, 3)} ${line.unit}`.trim(), `${num(args.qty, 3)} ${line.unit}`.trim(), near(line.qty, args.qty, 1e-9)) : missing("Önerideki satır")),
+    ...same("Önerinin satır sayısı", r.after.items.length === args.items.length),
+  ];
+};
+
+// ---------------------------------------------------------------- Stok sayımı satırı, ay bazlı ayar (AS1-6)
+
+/** Şubenin o ayki sayımında kalemin miktarı kartın yazdığı; Geri al okunan miktardan döner */
+const stockCount: OpVerifier<{ branchId: string; month: string; ingredientId: number; unit: string; qty: number }, unknown> = async (args) => {
+  const now = await countedQty(args.branchId, args.month, args.ingredientId);
+  const show = (q: number | null) => (q === null ? "sayılmadı" : `${num(q, 3)} ${args.unit}`);
+  return { diffs: diff(`${monthLabel(args.month)} sayımı`, show(now?.qty ?? null), show(args.qty), now !== null && near(now.qty, args.qty, 1e-9)), undo: { qty: now?.qty ?? null } };
+};
+
+/**
+ * Ayarın kartın ayındaki değeri yeni değer; "yalnız bu ay"da ertesi ay eski değerinde. Geri al'ın görüntüsünde sürümlerin
+ * "sonraki hâli" okunan sürümlerle yenilenir (Ayarlar'ın geri alması o listeyi şimdiki kayıtla karşılaştırır; önceki hâl ve
+ * asıl girenlerin mührü değişmez)
+ */
+const monthSetting: OpVerifier<{ key: string; value: number; month: string; onlyMonth: boolean }, { versions: { fromMonth: string; value: number }[]; base: number }> = async (args, before, ctx) => {
+  const key = args.key as VersionKey;
+  const now = await settingVersionState(getDb(), key);
+  const at = (m: string) => valueAt(now.sorted, now.base, m);
+  const next = shiftMonth(args.month, 1);
+  const was = valueAt(before.versions.map((v) => ({ key, branchId: "", ...v })), before.base, next);
+  const read = now.sorted.map((v) => ({ fromMonth: v.fromMonth, value: v.value }));
+  const u = ctx.undo as { snapshots?: { key?: unknown }[] } | null;
+  return {
+    diffs: [
+      ...diff(monthLabel(args.month), versionValueText(key, at(args.month)), versionValueText(key, args.value), at(args.month) === args.value),
+      ...(args.onlyMonth ? diff(monthLabel(next), versionValueText(key, at(next)), versionValueText(key, was), at(next) === was) : []),
+    ],
+    undo: Array.isArray(u?.snapshots) ? { snapshots: u.snapshots.map((sn) => (sn && sn.key === key ? { ...sn, after: read } : sn)) } : ctx.undo,
+  };
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -283,4 +390,10 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   vardiya_hafta_yaz: shiftBatch,
   vardiya_hafta_kopyala: shiftBatch,
   vardiya_gun_bosalt: shiftBatch,
+  personel_ise_giris: staffHire,
+  personel_bitis_ayi: staffLeave,
+  personel_ucret_degistir: staffPay,
+  recete_degisikligi_oner: recipeProposal,
+  sayim_miktari: stockCount,
+  aylik_ayar_degistir: monthSetting,
 };

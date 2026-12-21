@@ -10,6 +10,7 @@ import type { OpName } from "@/lib/assistant/op-specs";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
 import { saveSupplierPayment } from "@/server/actions/cari";
 import { saveCashOut } from "@/server/actions/cash-outs";
+import { endStaff, hireStaff, restoreStaffPay, setStaffPay } from "@/server/actions/costs";
 import { saveExpenseEntry } from "@/server/actions/expenses";
 import { setIngredientEstimate, updateIngredientPrice } from "@/server/actions/ingredients";
 import { restoreInvoicePayment, setInvoicePayment } from "@/server/actions/invoices";
@@ -17,15 +18,19 @@ import { logActivity } from "@/server/actions/log";
 import { setSoldOut } from "@/server/actions/menu-status";
 import { saveProductLink } from "@/server/actions/parasut";
 import { updateProductPrice } from "@/server/actions/products";
+import { proposeRecipeChanges, withdrawRecipeChange } from "@/server/actions/recipe-requests";
 import { markReminderDone, restoreReminder, saveReminder, setReminderActive } from "@/server/actions/reminders";
+import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
+import { saveStockCounts } from "@/server/actions/stock";
 import type { ActionResult } from "@/server/actions/util";
 import { addStockEntries } from "@/server/actions/stok-girisi";
 import { saveShiftWeekAction } from "@/server/actions/vardiya";
 import { addWasteEntry } from "@/server/actions/waste";
 import { getDb, schema as s } from "@/server/db";
 
-import { createdReminderId, ingredientPrice, invoicePaymentState, personCells, productPrice, reminderState } from "./preview";
+import { countedQty, createdRecipeRequestId, createdReminderId, ingredientPrice, invoicePaymentState, leaveRefusal, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
 import { weekTexts } from "./shift-week";
+import { staffPayOf } from "./staff";
 import type { ApplyResult, OpApplier, UndoResult } from "./types";
 
 /*
@@ -479,6 +484,144 @@ const shiftBatch: OpApplier<BatchArgs, BatchBefore> = {
 
 // ---------------------------------------------------------------- Liste
 
+// ---------------------------------------------------------------- Personel (AS1-5)
+
+type HireArgs = { branchId: string; name: string; kind: "full_time" | "part_time"; netSalary: number; extras: number; mealCard: boolean; dailyWage: number; startMonth: string };
+
+/** İşe giriş: tek yeni maaş satırı (dar eylem hireStaff; saveStaff çağrılmaz). Geri alması ekrandan (silme) */
+const staffHire: OpApplier<HireArgs, { sameName: number }> = {
+  async apply(args) {
+    const r = await hireStaff({ name: args.name, kind: args.kind, netSalary: args.netSalary, extras: args.extras, mealCard: args.mealCard, dailyWage: args.dailyWage, startMonth: args.startMonth, branchId: args.branchId });
+    if (notOk(r)) return r;
+    return { ok: true, message: r.data.message, undo: null, made: { id: r.data.id } };
+  },
+};
+
+type LeaveArgs = { id: number; name: string; branchId: string; endMonth: string | null };
+/** `now`: yalnız doğrulama tutmadığında, yazımdan sonra okunan son ay (verify.ts) */
+const leaveUndo = z.object({ now: z.string().nullable().optional() });
+
+/** Son çalıştığı ay: Maaşlar ekranının kendi eylemi (endStaff); Geri al eski son ayı aynı eylemle yazar */
+const staffLeave: OpApplier<LeaveArgs, { startMonth: string | null; endMonth: string | null }> = {
+  async apply(args) {
+    const r = await endStaff(args.id, args.endMonth);
+    if (notOk(r)) return r;
+    return { ok: true, message: r.data.message, undo: {} };
+  },
+  async undo(args, before, data) {
+    const { now: found } = leaveUndo.parse(data);
+    const now = await staffPayOf(args.id);
+    if (!now) return fail("Kişi bulunamadı; Maaşlar ekranında bakın.");
+    if (now.row.endMonth !== (found === undefined ? args.endMonth : found)) return fail("Kişinin son çalıştığı ay bu arada değişmiş; Maaşlar ekranında bakın.");
+    if (now.row.endMonth === before.endMonth) return { ok: true, message: "Son çalıştığı ay zaten eski hâlinde." };
+    // endStaff kapalı aya bakmaz (Maaşlar ekranının kuralı); Geri al kapalı ayı değiştirmez
+    const closed = await leaveRefusal(now.row.endMonth, before.endMonth);
+    if (closed) return fail(closed);
+    const r = await endStaff(args.id, before.endMonth);
+    return notOk(r) ? r : { ok: true, message: "Son çalıştığı ay eski hâline döndü." };
+  },
+};
+
+type PayArgs = { id: number; name: string; branchId: string; month: string; onlyMonth: boolean; netSalary?: number; extras?: number; dailyWage?: number };
+const payValues = z.object({ netSalary: z.number(), extras: z.number(), mealCard: z.boolean(), dailyWage: z.number() });
+const payTimeline = z.object({ base: payValues, versions: z.array(payValues.extend({ fromMonth: z.string() })).max(240) });
+/** Önceki ve yazılan çizelge; `now`: yalnız doğrulama tutmadığında, yazımdan sonra okunan çizelge (verify.ts) */
+const payUndo = z.object({ before: payTimeline, after: payTimeline, now: payTimeline.optional() });
+
+/** Ücret değişikliği: dar eylem setStaffPay (kartın gördüğü çizelgeyle); Geri al restoreStaffPay ile önceki çizelgeyi yazar */
+const staffPay: OpApplier<PayArgs, { timeline: z.output<typeof payTimeline>; startMonth: string | null; endMonth: string | null }> = {
+  async apply(args, before) {
+    const r = await setStaffPay({ id: args.id, month: args.month, onlyMonth: args.onlyMonth, netSalary: args.netSalary, extras: args.extras, dailyWage: args.dailyWage, seen: before.timeline });
+    if (notOk(r)) return r;
+    return { ok: true, message: r.data.message, undo: { before: r.data.before, after: r.data.after } };
+  },
+  async undo(args, _before, data) {
+    const u = payUndo.parse(data);
+    const r = await restoreStaffPay({ id: args.id, expected: u.now ?? u.after, restore: u.before });
+    return notOk(r) ? r : { ok: true, message: r.data.message };
+  },
+};
+
+// ---------------------------------------------------------------- Reçete önerisi (AS1-5)
+
+type RecipeLine = { ingredientId: number; qty: number; qtyExpr: string | null; note: string | null };
+type RecipeArgs = { userId: number; productId: number; label: string; ingredientId: number; qty: number; message: string | null; note: string | null; items: RecipeLine[] };
+const recipeUndo = z.object({ requestId: z.number().int().positive() });
+
+/** Reçete satırı önerisi: tek ürün, tek boy (proposeRecipeChanges); reçete değişmez, Onaylar'a düşer. Geri al öneriyi geri çeker */
+const recipeProposal: OpApplier<RecipeArgs, { items: RecipeLine[]; note: string | null; maxId: number }> = {
+  async apply(args, before) {
+    const r = await proposeRecipeChanges({ message: args.message, changes: [{ productId: args.productId, note: args.note, items: args.items }] });
+    if (notOk(r)) return r;
+    if (!r.data.submitted) return fail("Reçete zaten böyle; öneri açılmadı.");
+    const id = await createdRecipeRequestId(args, before.maxId).catch(() => null);
+    return { ok: true, message: `${args.label} için öneri Onaylar'a düştü; reçete onaylanınca değişir.`, undo: id ? { requestId: id } : null, ...(id ? { made: { id } } : {}) };
+  },
+  async undo(_args, _before, data) {
+    const { requestId } = recipeUndo.parse(data);
+    const now = await recipeRequestState(requestId);
+    if (!now || now.status !== "pending") return fail("Öneri artık beklemede değil (onaylandı, reddedildi ya da geri çekildi); Onaylar'da bakın.");
+    if (now.version !== 1) return fail("Öneri bu arada güncellendi; Onaylar'da bakın.");
+    const r = await withdrawRecipeChange(requestId);
+    return notOk(r) ? r : { ok: true, message: "Öneri geri çekildi; reçete değişmedi." };
+  },
+};
+
+// ---------------------------------------------------------------- Stok sayımı satırı (AS1-6)
+
+type CountArgs = { branchId: string; month: string; ingredientId: number; name: string; unit: string; qty: number };
+/** Yazımdan sonra okunan miktar (yalnız doğrulama tutmadığında; verify.ts) */
+const countUndo = z.object({ qty: z.number().nullable().optional() });
+
+/**
+ * Sayımın tek satırı: ekranın kendi eylemi (saveStockCounts) tek kalemle ve şubesiyle; kartın gördüğü miktar eylemin
+ * bayatlık denetimine (base) gider. Yetki, şube kilidi, personelin (müdürün) ay kuralı, kapalı ay ve mühür eylemde. Geri al
+ * eski miktarı aynı eylemle yazar (base: kartın yazdığı miktar); ilk sayımın kartında Geri al yok (silme ekrandan)
+ */
+const stockCount: OpApplier<CountArgs, { qty: number | null; factor: number | null }> = {
+  async apply(args, before) {
+    const r = await saveStockCounts(args.month, [{ ingredientId: args.ingredientId, qty: args.qty, base: before.qty }], args.branchId);
+    if (notOk(r)) return r;
+    if (!r.data.saved) return fail("Sayım yazılmadı.");
+    return { ok: true, message: `${args.name} sayımı kaydedildi (${args.qty.toLocaleString("tr-TR", { maximumFractionDigits: 3 })} ${args.unit}).`, undo: before.qty === null ? null : {} };
+  },
+  async undo(args, before, data) {
+    const { qty: found } = countUndo.parse(data ?? {});
+    if (before.qty === null) return fail("İlk sayım kartla geri alınmaz; Stok sayımı ekranından silin.");
+    const now = await countedQty(args.branchId, args.month, args.ingredientId);
+    const written = found === undefined ? args.qty : found;
+    if ((now?.qty ?? null) !== written) return fail("Sayım bu arada yeniden değişmiş; Stok sayımı ekranında bakın.");
+    if (now?.qty === before.qty) return { ok: true, message: "Sayım zaten eski miktarında." };
+    const r = await saveStockCounts(args.month, [{ ingredientId: args.ingredientId, qty: before.qty, base: written }], args.branchId);
+    return notOk(r) ? r : { ok: true, message: `${args.name} sayımı eski miktarına döndü.` };
+  },
+};
+
+// ---------------------------------------------------------------- Ay bazlı ayar (AS1-6)
+
+type SettingArgs = { key: string; value: number; month: string; onlyMonth: boolean };
+/** Eylemin verdiği "Geri al" görüntüsü (sürümlerin önceki ve sonraki hâli; restoreSettingChanges denetler) */
+const settingUndo = z.object({ snapshots: z.array(z.unknown()).min(1).max(20) });
+
+/**
+ * Ay bazlı genel ayar: Ayarlar'ın kendi eylemi (saveSettings) tek alanla ve kartın kapsamıyla (şu aydan itibaren ya da
+ * yalnız o ay). Yetki, değer sınırı, kapalı ay ve sürümlerin planı eylemde. Geri al Ayarlar'ın "Geri al"ı
+ * (restoreSettingChanges): sürümler bu arada değiştiyse ya da kapalı aya dokunursa eylem reddeder
+ */
+const monthSetting: OpApplier<SettingArgs, { versions: { fromMonth: string; value: number }[]; base: number }> = {
+  async apply(args) {
+    const r = await saveSettings({ [args.key]: args.value }, { mode: args.onlyMonth ? "only" : "from", month: args.month });
+    if (notOk(r)) return r;
+    if (!r.data.changes.length || !r.data.undo.length) return fail("Ayar zaten bu değerde; değişiklik olmadı.");
+    return { ok: true, message: `Ayar değişti: ${r.data.changes.join(", ")}.`, undo: { snapshots: r.data.undo } };
+  },
+  async undo(_args, _before, data) {
+    const { snapshots } = settingUndo.parse(data);
+    const r = await restoreSettingChanges(snapshots as Parameters<typeof restoreSettingChanges>[0]);
+    return notOk(r) ? r : { ok: true, message: `${r.data.changes.join(", ")}.` };
+  },
+};
+
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   urun_tukendi_yap: soldOut as OpApplier<never, never>,
   urun_satisa_ac: soldOut as OpApplier<never, never>,
@@ -497,6 +640,12 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   vardiya_hafta_yaz: shiftBatch as OpApplier<never, never>,
   vardiya_hafta_kopyala: shiftBatch as OpApplier<never, never>,
   vardiya_gun_bosalt: shiftBatch as OpApplier<never, never>,
+  personel_ise_giris: staffHire as OpApplier<never, never>,
+  personel_bitis_ayi: staffLeave as OpApplier<never, never>,
+  personel_ucret_degistir: staffPay as OpApplier<never, never>,
+  recete_degisikligi_oner: recipeProposal as OpApplier<never, never>,
+  sayim_miktari: stockCount as OpApplier<never, never>,
+  aylik_ayar_degistir: monthSetting as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

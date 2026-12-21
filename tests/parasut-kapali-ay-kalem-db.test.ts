@@ -558,4 +558,76 @@ describe("Paraşüt eşitlemesi: kapalı aya kalem okuması ve alınan miktar", 
     await sync.applyProductLinks();
     assert.deepEqual(await quantities(), { [CLOSED]: [2000, "Paraşüt faturalarından"] });
   });
+
+  // #570'in son doğrulamasında testlerden kaçan üç dal (kod üçünde de doğruydu; bu testler onları sabitler)
+
+  test("öneri kalkınca yalnız o hammaddenin kapalı ayı yazılır: kapanıştan sonra çarpanı değişen öbür hammadde donmuş kalır", async () => {
+    await link();
+    await bill({ date: `${CLOSED}-05`, kg: 2 });
+    const o = await bill({ date: `${OPEN}-02`, kg: 3 });
+    const h = await pendingHold(o.id);
+    const [{ id: milk }] = await db.insert(s.ingredients).values({ name: "Süt", category: "Süt", unit: "ml", packagePrice: 50, packageSize: 1000, countUnit: "LT" }).returning({ id: s.ingredients.id });
+    try {
+      await db.insert(s.parasutProductLinks).values({ productKey: "sut-key", productName: "Süt 1 L", ingredientId: milk, factor: 1000, updatePrice: false });
+      await bill({ date: `${CLOSED}-06`, kg: 4, key: "sut-key" });
+      const all = async () =>
+        (await db.select().from(s.purchaseQuantities).orderBy(asc(s.purchaseQuantities.month), asc(s.purchaseQuantities.ingredientId))).map((r) => [
+          r.month,
+          r.ingredientId === milk ? "süt" : "kahve",
+          r.qty,
+        ]);
+      await sync.recomputePurchaseQuantities();
+      await closeOctober();
+      // Kapanıştan sonra sütün çarpanı değişir: kapalı ayın süt satırı donmuş kalmalı
+      await db.update(s.parasutProductLinks).set({ factor: 500 }).where(eq(s.parasutProductLinks.productKey, "sut-key"));
+      await sync.recomputePurchaseQuantities();
+      assert.deepEqual(await all(), [[CLOSED, "süt", 4000]], "öneri beklerken kahve hiçbir ayda yok; süt donmuş");
+      const a = await holds.approvePriceHold(h.id);
+      assert.ok(a.ok, JSON.stringify(a));
+      assert.deepEqual(
+        await all(),
+        [
+          [CLOSED, "kahve", 2000],
+          [CLOSED, "süt", 4000],
+          [OPEN, "kahve", 3000],
+        ],
+        "kahvenin kapalı ayı geldi, sütünki (yeni çarpanla 2000 olurdu) değişmedi",
+      );
+    } finally {
+      await db.delete(s.purchaseQuantities);
+      await db.delete(s.parasutProductLinks);
+      await db.delete(s.parasutBillLines);
+      await db.delete(s.ingredientPriceHolds);
+      await db.delete(s.ingredients).where(eq(s.ingredients.id, milk));
+    }
+  });
+
+  test("geçiş 'Kapalı aya işle' kararıyla yapılır, öneri bekliyor: bekleyenler listesi yine yazılır, hemen ardından gelen onay kapalı ayı doldurur", async () => {
+    const late = await legacy();
+    const h = await pendingHold((await openBill()).id);
+    const a = await periods.decideHeldRecord({ kind: "invoice", id: late.id, decision: "accept" });
+    assert.ok(a.ok, JSON.stringify(a));
+    assert.equal(await ruleTaken(), 1, "geçişi bu karar yaptı");
+    const b = await holds.approvePriceHold(h.id);
+    assert.ok(b.ok, JSON.stringify(b));
+    assert.deepEqual(await quantities(), { [CLOSED]: [3500, MANAGED], [OPEN]: [3000, MANAGED] }, "2 kg + kabul edilen 1,5 kg; açık ayda 3 kg");
+  });
+
+  test("öneri beklerken ay kapanır, aynı hammaddenin yeni önerisi eskisinin yerini alır, yeninin bağlantısı silinir: eski önerinin kalemleri kapalı aya döner", async () => {
+    const KEY2 = "kahve-ikinci";
+    const { h } = await heldThenClosed();
+    await link(1000, KEY2);
+    const y = await bill({ date: `${OPEN}-10`, kg: 1, key: KEY2 });
+    // Daha yeni faturanın önerisi eskisinin yerini alır (hammadde başına tek bekleyen öneri)
+    await db.update(s.ingredientPriceHolds).set({ status: "superseded" }).where(eq(s.ingredientPriceHolds.id, h.id));
+    await db
+      .insert(s.ingredientPriceHolds)
+      .values({ ingredientId, invoiceId: y.id, productKey: KEY2, productName: "Espresso çekirdeği", factor: 1000, quantity: 1, unit: "kg", netTotal: 800, invoiceDate: `${OPEN}-10`, supplier: "Örnek Kahve", packagePrice: 800, packageSize: 1000, prevPackagePrice: 500, prevPackageSize: 1000 });
+    await sync.recomputePurchaseQuantities();
+    assert.deepEqual(await quantities(), { [OPEN]: [3000, MANAGED] }, "yeni öneri yalnız kendi ürününü dışarıda bırakır; kapalı ay donmuş, boş");
+    await db.delete(s.parasutProductLinks).where(eq(s.parasutProductLinks.productKey, KEY2));
+    await sync.applyProductLinks();
+    assert.equal((await db.select().from(s.ingredientPriceHolds).where(eq(s.ingredientPriceHolds.status, "pending"))).length, 0, "bekleyen öneri kalmadı");
+    assert.deepEqual(await quantities(), { [CLOSED]: [2000, MANAGED], [OPEN]: [3000, MANAGED] }, "ilk önerinin ürünü hâlâ kahveye bağlı: kapalı ay geri geldi");
+  });
 });

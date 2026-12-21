@@ -517,9 +517,10 @@ rolleri sekme kalır (`tablist` / `tab` / `tabpanel`, ok tuşları ve Home / End
 ucunun kurallarıyla aynı yardımcılardan (`oturum.ts` › `oturumIzni`, bayrağı `asistanSesAyariOku`; `bayrak.ts` ›
 `asistanRoluIzinli`, `oturumKapsami`): ortam değişkenleri ve ajan kimliği tam, Ayarlar'da asistan açık, kişi etkin,
 **personel hiçbir koşulda**, rol ayarda izinli (deneme modunda yalnız yönetici) ve kapsam kurulabiliyor (deneme modunda deneme
-şubesi seçili ve etkin). Değilse sekme hiç çizilmez. Sağ pano bugün yalnız yöneticide (alt menünün ve masaüstünün asistan
-düğmesi yöneticiye özel; `ASISTAN_KAPALI=1` ikisini de gizler): deneme kapalıyken izin verilen müdür için sekme
-ayrı bir adımda gelir; oturum ucu onlara zaten açıktır. Deneme modunda sekmenin karşılamasında "Yalnız <deneme
+şubesi seçili ve etkin). Değilse sekme hiç çizilmez. Sağ pano yöneticide ve 21 Aralık 2026'dan şubesi olan müdürde
+(alt menünün ve masaüstünün asistan düğmesi; `ASISTAN_KAPALI=1` ikisini de gizler); müdürün panosunda sesli sekme yok,
+yalnız yazılı asistan ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19): deneme kapalıyken izin verilen müdür için
+sekme ayrı bir adımda gelir; oturum ucu onlara zaten açıktır. Deneme modunda sekmenin karşılamasında "Yalnız <deneme
 şubesi> şubesinin verisine bakar" yazar.
 
 **Yükleme**: sekme bileşeni (`src/components/panel/assistant/sesli-asistan.tsx`) yalnız sekme seçilince yüklenir

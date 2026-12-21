@@ -42,6 +42,18 @@ export interface OpCardLine {
   from?: string | null;
   to: string;
   danger?: boolean;
+  /** Kişiye bağlı tutar (maaş, günlük ücret; AS1-5): yalnız kartta, modele giden özette değeri yazılmaz */
+  personal?: true;
+}
+
+/**
+ * Yüksek riskli kartın çift onayı (AS1-5; docs/planlar/asistan-2.md § 4.7): Onayla'dan sonra kullanıcının yeniden yazacağı
+ * tutar. Sunucu yazılanı aynı işlevle denetler (op-contract.ts › typedAmountMatches); kartın kendisi modele gitmez
+ */
+export interface OpConfirmAmount {
+  /** Ne yazılacak ("Faturanın tutarı", "Yeni net maaş") */
+  label: string;
+  amount: number;
 }
 
 /** Onay kartı (sunucu yazar) */
@@ -78,6 +90,37 @@ export interface OpCard {
   expiresAt: string;
   /** Sohbete eklenen fiş fotoğrafı (kartta küçük resmi; onaylanınca kayda bağlanır; docs/ASISTAN-ISLEMLER.md › Fiş fotoğrafı) */
   photoId?: number | null;
+  /**
+   * Çok adımlı plan (AS1-4, docs/ASISTAN-ISLEMLER.md § 1.17): adımların kendi kartları, uygulanacakları sırayla. Varsa kart
+   * planın kartıdır: üst kısım planın özeti, fark ve para etkisi adım adım. Tek kartta yok
+   */
+  steps?: OpPlanStepCard[];
+  /**
+   * Yüksek riskli işlemde (tek kart ya da planın adımları) yeniden yazılacak tutarlar, sırayla (AS1-5). Varsa Onayla iki
+   * dokunuştur: ikincisinden önce her tutar yeniden yazılır. Eski kartlarda ve düşük, orta riskte yok
+   */
+  confirmAmounts?: OpConfirmAmount[];
+}
+
+/** Çift onayda en çok bu kadar tutar (planın 8 adımının her birinde üçe kadar) */
+export const CONFIRM_AMOUNTS_MAX = 24;
+
+/** Kartın geçerli çift onay tutarları (tarayıcıdan geri yüklenen bozuk kartta boş) */
+export function confirmAmountsOf(card: Pick<OpCard, "confirmAmounts">): OpConfirmAmount[] {
+  const v = card.confirmAmounts;
+  if (!Array.isArray(v)) return [];
+  return v.filter((a): a is OpConfirmAmount => !!a && typeof a === "object" && typeof a.label === "string" && Number.isFinite(a.amount)).slice(0, CONFIRM_AMOUNTS_MAX);
+}
+
+/** Planın bir adımının kartı: tek kartın sunucunun yazdığı kısmı (kimlik, süre ve not planın) */
+export type OpPlanStepCard = Omit<OpCard, "id" | "expiresAt" | "note" | "steps">;
+
+/** Planın bir adımının durumu (kartta adımın yanında): yapıldı, yapılamadı, geri alındı, sırası gelmedi… */
+export interface OpStepState {
+  status: OpStatus;
+  message?: string;
+  /** Yapılmış adımın doğrulaması tutmadıysa ya da okunamadıysa */
+  verify?: OpVerifyState;
 }
 
 /** Planın durumu (assistant_ops.status) */
@@ -144,6 +187,8 @@ export interface OpOutcome {
   verify?: OpVerifyState;
   /** Yalnız `refused`'ta, plan bulunduysa: planın şimdiki durumu ve (yapılmışsa) geri al süresi */
   current?: { status: OpStatus; undoUntil: string | null; verify?: OpVerifyState };
+  /** Çok adımlı planda adımların durumu (sırayla); tek kartta yok */
+  steps?: OpStepState[];
 }
 
 /** Tarayıcıdaki kart: kart + son durum */
@@ -156,15 +201,44 @@ export interface OpCardState {
   verify?: OpVerifyState;
   /** Sekmeden geri yüklenen ve işlem sürerken kalan kart: durumu sunucudan yeniden okunacak */
   recheck?: boolean;
+  /** Çok adımlı planda adımların son bilinen durumu (sırayla); tek kartta ve onaydan önce yok */
+  steps?: OpStepState[];
 }
 
 /**
  * Sunucunun bildirdiği plan durumu → kartın durumu. Başka bir yerde hâlâ işleniyorsa kart beklemede kalmaz, sonucu belirsiz
  * gösterir (yeniden okununca sunucu doğrusunu söyler)
  */
-export function serverCard(state: OpCardState, current: NonNullable<OpOutcome["current"]>, message: string): OpCardState {
+export function serverCard(state: OpCardState, current: NonNullable<OpOutcome["current"]>, message: string, steps?: OpStepState[]): OpCardState {
   const status: OpStatus = current.status === "running" ? "unknown" : current.status;
-  return { card: state.card, status, message, undoUntil: current.undoUntil, ...(status === "done" && current.verify ? { verify: current.verify } : {}) };
+  const shownSteps = steps ?? state.steps;
+  return { card: state.card, status, message, undoUntil: current.undoUntil, ...(status === "done" && current.verify ? { verify: current.verify } : {}), ...(shownSteps ? { steps: shownSteps } : {}) };
+}
+
+/** Tarayıcıdan gelen adım durumları (sessionStorage ya da yanıt): biçimi bozuksa yok; adım sayısı kartınkiyle aynı olmalı */
+export function restoreSteps(v: unknown, count: number): OpStepState[] | undefined {
+  if (!Array.isArray(v) || v.length !== count) return undefined;
+  const out: OpStepState[] = [];
+  for (const x of v) {
+    const st = x as Partial<OpStepState> | null;
+    if (!st || typeof st !== "object" || !isOpStatus(st.status)) return undefined;
+    out.push({
+      status: st.status,
+      ...(typeof st.message === "string" ? { message: st.message.slice(0, 600) } : {}),
+      ...(st.status === "done" && isVerifyState(st.verify) ? { verify: st.verify } : {}),
+    });
+  }
+  return out;
+}
+
+/** Kartın geçerli adımları (bozuk adım düşmez, kart tek kart gibi çizilir); plan değilse boş */
+export function planStepsOf(card: Pick<OpCard, "steps">): OpPlanStepCard[] {
+  const v = card.steps;
+  if (!Array.isArray(v) || v.length < 2) return [];
+  const ok = v.every(
+    (x) => !!x && typeof x === "object" && typeof x.title === "string" && typeof x.tool === "string" && Array.isArray(x.lines) && Array.isArray(x.effects) && Array.isArray(x.warnings) && typeof x.undo === "string",
+  );
+  return ok ? v : [];
 }
 
 /** Sonucu az sonra belli olacak kart (doğrulama ya da geri alma sürüyor): kendisi yeniden okur, en çok OP_REREAD_MAX kez */
@@ -215,6 +289,9 @@ export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "messag
   const tail = s.status === "failed" && s.message ? ` (${s.message.slice(0, 160)})` : "";
   return `[Onay kartı: ${s.card.title} — ${opStateLabel(s)}${tail}]`;
 }
+
+/** Kişiye bağlı satırın modele giden metni (değer yok) */
+export const PERSONAL_LINE_TEXT = "(tutar yalnız kartta)";
 
 /** Kartın satırının metni: "85 ₺ → 90 ₺" ya da yeni kayıtta yalnız "90 ₺" */
 export function lineText(l: OpCardLine): string {

@@ -129,8 +129,8 @@ const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon;
       <>
         Paraşüt&apos;teki faturalar her sabah <Path href="/panel/faturalar" /> ekranına kendiliğinden gelir. Kontrol bekleyen süzgecinde tahminle yazılan
         kategorileri onaylayın; yeni gelen ürünü <Path href="/panel/parasut" /> ekranında bir kez hammaddeye bağlayın, sonraki faturalar miktarı ve fiyatı
-        kendisi günceller. Yalnız Paraşüt&apos;te olmayan faturayı (kâğıt, e-Arşiv) Fatura ekle ile girin. Personelin kasadan yaptığı faturalı alımlar
-        Kasadan faturalı alımlar kartında bekler.
+        kendisi günceller. Yalnız Paraşüt&apos;te olmayan faturayı (kâğıt, e-Arşiv) Fatura ekle ile girin ve fotoğrafını ya da PDF&apos;ini ekleyin; belgesi
+        eksik olanlar Belgesi yok süzgecinde toplanır. Personelin kasadan yaptığı faturalı alımlar Kasadan faturalı alımlar kartında bekler.
       </>
     ),
     href: "/panel/faturalar?durum=kontrol",
@@ -293,12 +293,14 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             eşitle. Fatura “ödenmedi” gelir; ödeyince Tedarikçiler ya da Faturalar&apos;da ödendi işaretleyin. “Mal alışı sayılmıyor” diyorsa kategorisini bir mal
             kategorisi yapın. Yeni bir ürünü Bağlanmayı bekleyenler listesinde hammaddeye bağlayın. Fiyatı %40&apos;tan fazla değişen ya da çarpanı kesin olmayan
             ilk fiyat uygulanmaz, <Path href="/panel/hammaddeler" /> › Onay bekleyen fiyatlar&apos;da bekler. Tedarikçiye iadenizi Faturalar&apos;a aynı
-            tedarikçiye eksi tutarla girin.
+            tedarikçiye eksi tutarla girin. Muhasebe paketi fatura belgelerini taşımaz: Paraşüt&apos;te olmayan, fotoğrafı ya da PDF&apos;i eklenmemiş
+            faturalar Faturalar › Belgesi yok süzgecinde listelenir; satırdaki Belge ekle ile yükleyince listeden düşer.
           </>
         ),
         icon: FileText,
         links: [
           { href: "/panel/faturalar?durum=kontrol", label: "Kontrol bekleyen faturalar" },
+          { href: "/panel/faturalar?durum=belgesiz", label: "Belgesi olmayan faturalar" },
           { href: "/panel/parasut?durum=bekleyen", label: "Bağlanmayı bekleyen ürünler" },
           { href: "/panel/hammaddeler#fiyat-onayi", label: "Onay bekleyen fiyatlar" },
           { href: "/panel/hammaddeler", label: "Hammaddeler" },

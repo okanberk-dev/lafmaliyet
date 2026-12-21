@@ -111,9 +111,12 @@ test("sekme: karar oturum ucunun kurallarından türer (kod kopyası yok); kapı
   assert.match(oturum, /const izin = await oturumIzni\(ayar, await deps\.kullanici\(ben\.id\), deps\.subeler\);/);
   assert.match(oturum, /if \(k\.role === "staff"\) return \{ ok: false, status: 403, metin: OTURUM_METINLERI\.personel/);
   assert.match(oturum, /if \(!asistanRoluIzinli\(ayar, k\.role\)\)/);
-  // Kapı: yönetici, ASISTAN_KAPALI değil; sekme kararı sunucuda
+  // Kapı: yönetici, ASISTAN_KAPALI değil; sekme kararı sunucuda. Müdürün asistanı (AS1-6) sesli sekmesiz döner: karar
+  // yalnız yöneticide okunur (müdüre sekme ayrı adım)
   const kapi = kod("src/components/panel/assistant/assistant-gate.tsx");
-  assert.match(kapi, /if \(!user \|\| user\.role !== "admin"\) return null;/);
+  assert.match(kapi, /if \(!user \|\| \(user\.role !== "admin" && user\.role !== "manager"\)\) return null;/);
+  assert.ok(kapi.indexOf('if (user.role === "manager") return <PanelAssistant') < kapi.indexOf("const sesli = await sesliSekmeKarari("), "müdür sekme kararından önce döner");
+  assert.doesNotMatch(kapi.slice(kapi.indexOf('if (user.role === "manager")'), kapi.indexOf("const sesli")), /sesli=/);
   assert.match(kapi, /const sesli = await sesliSekmeKarari\(/);
   // Pano: sekme yalnız `sesli` doluyken, bileşen yalnız seçilince (next/dynamic), paket yalnız görüşmede (import())
   const pano = kod("src/components/panel/assistant/panel-assistant.tsx");

@@ -1,6 +1,7 @@
 // Kasa raporlarından ay bilgisi (src/lib/cash-month.ts): ayın açık günü, POS cirosu, indirimi, ödenmezi ve kartlı
 // satış oranı Z raporlarından türer; elle yazılan her zaman geçerlidir. Motor (POS komisyonu ayın oranıyla, Gelir-gider
-// ciro hücresi), kapanmış veri ayları ve Kasa sayfasındaki tek satır.
+// ciro hücresi), kapanmış veri ayları ve Kasa sayfasındaki tek satır. Sunucu eylemleri ve yükleyici (gerçek Postgres):
+// tests/kasa-ay-bilgisi-db.test.ts.
 // Çalıştırma: npx tsx --test tests/kasa-ay-bilgisi.test.ts
 
 import assert from "node:assert/strict";
@@ -228,11 +229,8 @@ test("boş ay satırı: elle yazılmış bir şey yoksa silinir; kasa raporu ola
   assert.equal(monthRowEmpty({ ...blank, cardShare: 0 }, false), false);
   assert.equal(monthRowEmpty({ ...blank, openDays: 0 }, false), false);
   assert.equal(monthRowEmpty({ ...blank, note: "deneme" }, false), false);
-  // Satışlar ve sayım aynı kuralı kullanır; kasa raporu yalnız sıfır varken sorulur
-  for (const file of ["src/server/actions/sales.ts", "src/server/actions/stock.ts"]) {
-    const src = readFileSync(join(root, file), "utf8");
-    assert.match(src, /const zeros = row\.discounts === 0 \|\| row\.offRevenue === 0;\s*if \(!monthRowEmpty\(row, zeros && \(await hasTillRowsIn\(month, (db|tx)\)\)\)\) return/, file);
-  }
+  // Satışlar ve sayımın aynı kuralı kullandığı (kasa raporu yalnız sıfır varken sorulur) veritabanında:
+  // tests/kasa-ay-bilgisi-db.test.ts › boş ay satırı
 });
 
 // ---------------------------------------------------------------- Metinler
@@ -347,32 +345,17 @@ test("kapanmış veri ayları: açık günü kasa raporlarından gelen ay da say
   const [till] = tillMonths(november(), "2026-12-01");
   const months = [...ds.months, resolveMonth("2026-11", undefined, till)];
   assert.deepEqual(closedDataMonths({ months, pnlEntries: [] }, "2026-12"), ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
-  // Sunucu kuralı (costs.ts dataMonths) aynı etkin değeri kullanır
-  const src = readFileSync(join(root, "src/server/actions/costs.ts"), "utf8");
-  assert.match(src, /async function dataMonths[\s\S]*?resolveMonths\(rows, tillMonths\(till, addDays\(businessDate\(\), -1\)\)\)[\s\S]*?m\.openDays \?\? 0\) > 0/);
+  // Sunucu kuralının (costs.ts dataMonths) aynı etkin değeri kullandığı veritabanında: tests/kasa-ay-bilgisi-db.test.ts ›
+  // kapanmış veri ayları
 });
 
-test("yükleyici: etkin ay bilgisi kasa raporlarıyla birleşir; saat okumalardan sonra", () => {
+// Yükleyicinin davranışı (eksik günler düne kadar; onay bekleyen geç rapor ve kapalı gün şubenin, Tümü'de hepsi ve şube
+// şube; onaylanmış istek ve kapalı olmayan özel gün sayılmaz; AsilPOS'un indirimi; yabancı şubenin kasası gün gün; Tümü
+// şube şube çözülür) veritabanında: tests/kasa-ay-bilgisi-db.test.ts › yükleyici, yabancı şube
+test("yükleyici: saat veritabanı okumalarından sonra okunur", () => {
   const src = readFileSync(join(root, "src/server/data/dataset.ts"), "utf8");
-  // Kasa raporları ve onay bekleyen geç raporların günleri okumaların sonunda (dalga 10: eksik gün "onay bekliyor")
-  // (ardından yalnız kapalı dönemler: docs/DONEM-KAPANISI.md)
-  assert.match(src, /tillRows\(\),[\s\S]{0,800}?eq\(s\.staffRequests\.kind, "kasa-gec"\), eq\(s\.staffRequests\.status, "pending"\)\)\)[\s\S]{0,300}?requestBranches\(db, rows\)[\s\S]{0,200}?\}\),\s*\/\/ Kapalı işaretli günler[\s\S]{0,400}?branchId: s\.specialDays\.branchId \}\)[\s\S]{0,80}?eq\(s\.specialDays\.kind, "kapali"\)\),\s*(\/\/[^\n]*\n\s*)?resolveBranchSetting\(CALENDAR_GROUP, scope, db\),\s*(\/\/[^\n]*\n\s*)*loadClosedPeriods\(db\)[^\n]*\n\s*\]\);/);
-  // cacheComponents: saat (businessDate) veritabanı okumalarından sonra okunur
+  // cacheComponents: saat (businessDate) veritabanı okumalarından sonra okunur (Next'in kuralı; davranışla sınanamaz)
   assert.ok(src.indexOf("const today = businessDate()") > src.indexOf("tillRows(),"));
-  assert.match(src, /const through = addDays\(today, -1\)/);
-  // Tek şube seçiliyken o şubenin satırları (açılış günüyle); "Tümü"de şube şube çözülüp toplanır (denetim 13 Kasım HM-02)
-  // Onay bekleyen geç rapor yalnız kendi şubesinin ayında (şube ayrımı, 27 Kasım 2026; pendingLateDays)
-  assert.match(src, /const lateDays = pendingLateDays\(lateWaiting, branch\?\.id \?\? null\);/);
-  assert.match(src, /const lateDaysOf = \(id: string\) => pendingLateDays\(lateWaiting, id\);/);
-  // AsilPOS satışlarının ilk günüyle: AsilPOS günlerinin indirimi ayrı (TillMonth.asilposDiscounts; −90 ₺, 23 Kasım 2026)
-  assert.match(src, /tillMonths\(rows, through, undefined, late, closed, undefined, undefined, openedOn, posFroms\)/);
-  // Yabancı para birimli şube seçiliyken o şubenin kasası da gün gün (P11: dökümsüz gün ülkenin oranıyla); Türkiye ve
-  // "Tümü"de kasalar posTills.ids
-  assert.match(src, /const posFroms = \{ froms: sales\.asilposSales\?\.froms \?\? null, tills: yabanci && branch && !posTills\.ids\.includes\(branch\.id\) \? \[\.\.\.posTills\.ids, branch\.id\] : posTills\.ids \};/);
-  // "Tümü"nün çözümü allBranchMonths'ta (Faz 5: şube seçiliyken işletme geneli giderin günü için de, companyMonths)
-  assert.match(src, /branch !== null \? resolveMonths\(entriesOf\(months\), monthsOf\(till, opened\)\) : allBranchMonths\(months, till, closedPast\)/);
-  assert.match(src, /const allBranchMonths = \([\s\S]{0,400}?return resolveBranchMonths\(/);
-  assert.match(src, /months: monthInfo,/);
 });
 
 test("geç rapor: onay bekleyen gün eksik sayılmaya devam eder, yanına 'onay bekliyor' yazılır", () => {

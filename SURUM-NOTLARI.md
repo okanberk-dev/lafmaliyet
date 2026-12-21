@@ -4,6 +4,42 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.118.0 (21 Aralık 2026)
+
+- Mal girişinde yarım kalan satırlar artık kaybolmuyor: telefon kilitlenir ya da sayfa yenilenirse form açılınca "Geri yükle" çıkıyor (yalnız yazan kişiye, o şubede ve o gün). Tutarlar cihazda saklanmıyor; yanıtı gelmeyen bir kayıttan sonra aynı mal ikinci kez yazılmıyor. Dolu formdan çıkmak önce soruyor.
+
+## 0.117.1 (21 Aralık 2026)
+
+- Mağaza ürün dosyası içe aktarılırken (Madame Coco) neredeyse bütün ürünler kategorisine yerleşiyor: önceden kategorisiz kalan kase, supla, banyo seti, maşrapa ve şap taşı gibi ürünler artık kategorili; aynı kodu taşıyan karışık ürünler (kaseyle birlikte gelen tabak, fırın tepsisi ve sufle kabı gibi) adından ayrılıyor. Kategorisi belirsiz kalan çok az ürüne kategori ürünün sayfasından verilir.
+
+## 0.117.0 (21 Aralık 2026)
+
+- Asistan stok sayımı satırını ve ay bazlı bir ayarı da onay kartıyla hazırlayabiliyor; ayar değişikliği "bu aydan itibaren" ya da "yalnız bu ay" olur ve kart o ayın net kârına etkisini gösteriyor. Ücret ve ayar değişikliğinde kapsamı açıkça söylemezseniz ("bu aydan itibaren", "yalnız bu ay") asistan her zaman soruyor. Şube müdürü de asistanı kendi şubesinde vardiya, zayi / ikram ve sayım işleri için kullanabiliyor; müdürün kartlarında tutar görünmüyor.
+
+## 0.116.0 (21 Aralık 2026)
+
+- Ayarlar › İşlem geçmişi'nde artık son 60 kaydın ötesine bakılabiliyor: "Daha eski kayıtlar" seçilen tarih aralığındaki bütün kayıtları işlem türü, kişi ve aramayla getiriyor; ekrandaki liste CSV olarak indirilebiliyor. Kart eskisi gibi son 60 kayıtla açılıyor.
+
+## 0.115.0 (21 Aralık 2026)
+
+- Faturalar'da yeni "Belgesi yok" süzgeci: Paraşüt'e bağlı olmayan ve dosyası yüklenmemiş faturaları sayısıyla listeliyor; her satırdaki "Belge ekle" ile belge oradan yüklenebiliyor, yüklenen fatura listeden düşüyor. Ay sonunda muhasebeciye eksik belge kalmasın diye.
+
+## 0.114.0 (21 Aralık 2026)
+
+- Asistan personel işlerini de onay kartıyla hazırlayabiliyor: işe giriş, son çalıştığı ay ve ücret değişikliği (şu aydan itibaren ya da yalnız o ay; hangisi olduğunu söylemezseniz sorar, önceki aylar hiç değişmez). Reçete değişikliğini doğrudan yapmıyor, Onaylar'a öneri olarak bırakıyor. Ücret değişikliği, fatura ödendi ve tedarikçi ödemesi kartları onaylanırken tutarın bir kez daha yazılmasını istiyor. Kişinin ücreti yalnız kartta görünür.
+
+## 0.113.1 (21 Aralık 2026)
+
+- Paraşüt'ten gelen iadeler daha doğru ayrılıyor (yalnız Türkiye şubeleri): döviz iadesi kendi para birimiyle görünüyor, Türk lirasına çevrilmiyor; bir eksi fatura yalnız bir iadeyi kapatıyor; tedarikçiden gelen iade e-faturası ayrı uyarı olarak görünüyor; iadenin kimden geldiği sonradan değişirse eşitleme özeti bunu söylüyor; satış iadesi yanlışlıkla gider yazılmıyor. Var olan kayıtlar değişmedi.
+
+## 0.113.0 (21 Aralık 2026)
+
+- Başka para birimiyle çalışan şubede (ör. Kenya mağazası) haftalık özete girecek en küçük tutar artık Şubeler › şube › Haftalık özetin tabanı'ndan şubenin kendi parasıyla girilebiliyor; girilmezse bugünkü gibi kalır (100, stok farkında 500). Tuzla ve Marina'nın özeti değişmedi.
+
+## 0.112.0 (21 Aralık 2026)
+
+- Asistan birbirine bağlı birkaç küçük işi (ör. bir ürünün fiyatını değiştirip Tükendi'yi kaldırmak) tek bir plan kartında hazırlayabiliyor: kart her adımı ayrı ayrı gösteriyor, plan ya bütünüyle yapılıyor ya hiç, gerekirse tek dokunuşla geri alınıyor.
+
 ## 0.111.0 (20 Aralık 2026)
 
 - Mağaza › Ürünler › İçe aktar artık Madame Coco'nun ürün dökümünü (barkod listesi) olduğu gibi tanıyor: barkod, stok kodu, renk, beden, satış ve liste fiyatı ile yeni ürünlerin kategorisi kendiliğinden okunuyor; aynı ürünün yinelenen satırları tek satıra iniyor. Ön izleme neyin nereden okunduğunu yazıyor, yükleme geri alınabiliyor.

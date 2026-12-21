@@ -134,15 +134,68 @@ const PAYMENT = /\bkira((s|y|n|d|m|lar)\w*)?\b|\bmaas|\bsgk|\baidat|\baboneli[kg
 /** Hatırlatıcı aylık ödeme mi: kira ve maaş türü, ödeme türlerinde adında kira, maaş, SGK, aidat ya da abonelik geçen */
 export const paidMonthly = (tur: string, baslik: string): boolean => tur === "kira" || tur === "maas" || (tur !== "diger" && PAYMENT.test(fold(baslik)));
 
+/** Ücret değişikliği (AS1-5): maaş, ücret, yevmiye ya da zam söylenmiş */
+export const PAY_CHANGE = /\bmaas|\bucret|\byevmiye|\bzam(?:[imdlt]\w*)?\b/;
+/** Ücret isteğinin sade sözleri (yalnız ücret kartı; hatırlatıcının sözlüğü değişmez): "Ahmet'in net maaşı 40 bin olsun" */
+export const PAY_WORDS: readonly string[] = ["maas", "ucret", "yevmiye", "zam", "net", "gunluk", "ek", "yeni", "artir", "yukselt", "dusur", "indir", "guncelle", "degistir", "olarak"];
+
+/** "bu ay", "bu aya", "bu ayki", "bu aylık"; "bu ayar" değil */
+const THIS_MONTH = String.raw`bu\s+ay(?:a|da|ki|in|lik|ligina|ligine)?\b`;
 /**
- * Ay bazlı değişiklik: şu aydan itibaren mi, yalnız bu ay mı. Bugünkü işlemlerde tek karşılığı aylık ödemenin
- * hatırlatıcısıdır (paidMonthly); ay bazlı ayar ve ücret işlemleri gelince aynı soruyu kullanır. `month`: ilk dönem (YYYY-AA).
- * `names` yalnız şubelerdir: başlığı asistan kullanıcının sözünden yazar, "kira depozitosu" ve "gecikmiş kira" sade görünürdü
+ * Kapsamı AÇIKÇA söyleyen sözler (ücret ve ay bazlı ayar; plan § 4.4). Süreklilik: "itibaren", "itibarıyla", "başlayarak",
+ * "her ay", "sonraki (her) aylar", "ve sonrası", "bundan sonra", "bundan böyle", "artık", "kalıcı". Tekillik: "yalnız",
+ * "yalnızca", "sadece" ya da "sırf"ın hemen ardından "bu ay" ya da ay adı, "bu aya / Ocak'a özel", "bir / tek / bu seferlik".
+ * Çıplak "bu ay" ve ay adı (hangi ay, kapsam değil), "ayda" ve "aylık" (ayarın ya da ücretin adı: "yemek kartı ayda gün"),
+ * tek başına "her" ("her zamanki gibi") ve "sadece" ("sadece KDV'yi") kapsam söylemez: soru gelir
  */
-export function monthAmbiguity(o: { turns: readonly AssistantTurn[] | undefined; month: string; names: readonly string[] }): Question | null {
+const SCOPE_TALK = new RegExp(
+  String.raw`\b(?:itibar(?:en|iyla|i\s+ile)|baslayarak|bundan\s+(?:sonra|boyle)|artik|kalici\w*|her\s+ay(?:in|da|a)?|ve\s+sonrasi|` +
+    String.raw`(?:sonraki|gelecek|onumuzdeki|ileriki)\s+(?:her\s+ay|aylar\w*)|(?:yalniz|yalnizca|sadece|sirf)\s+(?:${THIS_MONTH}|${MONTH}\w*)|` +
+    String.raw`(?:${THIS_MONTH}|${MONTH}\w*)\s+ozel|(?:bir|tek|bu)\s+(?:sefer|kere|defa)lik\w*)\b`,
+);
+
+/**
+ * Ücretin kapsamı (AS1-5; docs/planlar/asistan-2.md § 4.4: ay bazlı değişiklikte ZORUNLU soru). Yüksek riskli işte sade istek
+ * şartı yoktur: son onay kartından sonraki kullanıcı sözlerinde ücret konuşulmuş ama kapsam açıkça (SCOPE_TALK) söylenmemişse
+ * soru gelir; modelin seçtiği kapsamla kart açılmaz. Önceki kartın kapsamı yeni isteğe taşınmaz. Konuşmayı vermeyen kanalda
+ * (sesli; ücret kartı orada yok) sorulmaz
+ */
+function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: string, topic: RegExp, text = "Yeni ücret hangi aylarda geçerli?"): Question | null {
+  if (!turns) return null;
+  const users: string[] = [];
+  for (const { role, text } of [...turns].reverse()) {
+    if (role === "user") users.push(fold(text));
+    else if (text.includes("[Onay kartı:")) break;
+  }
+  const said = users.join(" ");
+  if (!topic.test(said) || SCOPE_TALK.test(said)) return null;
+  const label = `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+  const options = [`${label} ve sonraki her ay`, `Yalnız ${label}`].map((x) => ({ label: x, value: x }));
+  return { field: "kapsam", text, options };
+}
+
+/**
+ * Ay bazlı ayarın konusu (AS1-6, aylik_ayar_degistir): kartın kendisi her zaman bir ayarı değiştirir, bu yüzden kullanıcının
+ * son karttan sonraki herhangi bir sözü konudur; kapsam açıkça (SCOPE_TALK) söylenmediyse soru gelir
+ */
+export const SETTING_CHANGE = /\S/;
+/** Ay bazlı ayarın kapsam sorusunun metni (seçenekler ücretinkiyle aynı) */
+export const SETTING_SCOPE_QUESTION = "Yeni değer hangi aylarda geçerli?";
+
+/**
+ * Ay bazlı değişiklik: şu aydan itibaren mi, yalnız bu ay mı. Aylık ödemenin hatırlatıcısı (paidMonthly) ve ücret
+ * değişikliği (AS1-5, personel_ucret_degistir) kullanır. `month`: ilk dönem (YYYY-AA). Hatırlatıcıda `names` yalnız
+ * şubelerdir: başlığı asistan kullanıcının sözünden yazar, "kira depozitosu" ve "gecikmiş kira" sade görünürdü. Ücrette
+ * kişinin kayıttaki adı ve PAY_WORDS da verilir; `topic` ücretin sözü (PAY_CHANGE). Verilmezse hatırlatıcının kuralı (PAYMENT).
+ * Ay bazlı ayar (AS1-6, aylik_ayar_degistir) ücretin yolunu `topic` SETTING_CHANGE ve kendi soru metniyle (`question`) kullanır
+ */
+export function monthAmbiguity(o: { turns: readonly AssistantTurn[] | undefined; month: string; names: readonly string[]; topic?: RegExp; question?: string }): Question | null {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(o.month)) return null;
+  if (o.topic) return payScopeAmbiguity(o.turns, o.month, o.topic, o.question);
   const request = plainRequest(o.turns, o.names, [PAY_DAY, AMOUNT], REPEAT_TALK, () => false);
-  if (!request || !PAYMENT.test(request)) return null;
+  if (!request || !(o.topic ?? PAYMENT).test(request)) return null;
   const label = `${MONTHS[Number(o.month.slice(5)) - 1]} ${o.month.slice(0, 4)}`;
-  return { field: "tekrar", text: "Her ay mı, yalnız bir kez mi?", options: [`${label} ve sonraki her ay`, `Yalnız ${label}`].map((x) => ({ label: x, value: x })) };
+  const options = [`${label} ve sonraki her ay`, `Yalnız ${label}`].map((x) => ({ label: x, value: x }));
+  // Ücrette soru kapsamı sorar (seçenekler aynı); hatırlatıcınınki değişmez
+  return o.topic ? { field: "kapsam", text: "Yeni ücret hangi aylarda geçerli?", options } : { field: "tekrar", text: "Her ay mı, yalnız bir kez mi?", options };
 }

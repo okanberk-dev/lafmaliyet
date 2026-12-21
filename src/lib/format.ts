@@ -1,4 +1,5 @@
 import { MONTH_NAMES } from "./constants";
+import { kurus } from "./money";
 import type { ParaBirimi } from "./sube-tipi";
 
 const nf = (min: number, max: number) =>
@@ -158,6 +159,19 @@ export function paraBicimi(birim: string | null | undefined): ParaBicimi {
   const b = koduSondaBicim(k as ParaBirimi);
   BICIMLER.set(k, b);
   return b;
+}
+
+/**
+ * Bir belgenin kendi para birimindeki tutarı, belgenin koduyla: "250,50 USD" (Paraşüt'ün döviz iadesi). Çevirmez ve
+ * para birimi tablosuna bakmaz: kod belgeden gelir, sayı panelin diliyle (tr-TR), küsuratlıysa iki ondalık (`money`
+ * gibi). Kod boşsa tutar gösterilmez ("—"); eksik değer "–"
+ */
+export function belgeParasi(v: number | null | undefined, kod: string | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "–";
+  const k = (kod ?? "").trim().toUpperCase();
+  if (!k) return PARA_BILINMIYOR;
+  const d = Number.isInteger(kurus(v)) ? 0 : 2;
+  return `${num(v, d, d)}${NBSP}${k}`;
 }
 
 /** %25,4 */

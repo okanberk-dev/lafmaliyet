@@ -136,6 +136,12 @@ export const CIKTI_PARA_SINIFI = {
   "islem:vardiya_hafta_yaz": parasiz("haftalık vardiya kartı", "islem"),
   "islem:vardiya_hafta_kopyala": parasiz("vardiya kopyalama kartı", "islem"),
   "islem:vardiya_gun_bosalt": parasiz("vardiya boşaltma kartı", "islem"),
+  "islem:personel_ise_giris": para("işe giriş kartı", "islem", "Maaşlar ekranı yabancı şubede kapalı; yazım da reddeder (hireStaff › paraAcikOlmali)"),
+  "islem:personel_bitis_ayi": para("işten çıkış kartı", "islem", "Bordro maliyeti; Maaşlar ekranı yabancı şubede kapalı (endStaff › paraAcikOlmali)"),
+  "islem:personel_ucret_degistir": para("ücret kartı", "islem", "Maaşlar ekranı yabancı şubede kapalı; yazım da reddeder (setStaffPay › paraAcikOlmali)"),
+  "islem:recete_degisikligi_oner": para("reçete önerisi kartı", "islem", "Birim maliyet ve kâr: ürün ve hammadde kataloğu Türkiye'nin (Türk lirası reçete maliyeti)"),
+  "islem:sayim_miktari": para("sayım kartı", "islem", "Tutar yok ama Stok sayımı ekranı yabancı şubede kapalı; yazım da reddeder (saveStockCounts › ekranAcikOlmali)"),
+  "islem:aylik_ayar_degistir": para("ay bazlı ayar kartı", "islem", "Ayın net kârı (Türk lirası, Tümü); ayarlar işletme geneli", true),
 
   // ---- Belge döndüren uçlar (src/app/api)
   "dosya:/api/export": hazir(

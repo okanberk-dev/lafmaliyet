@@ -21,7 +21,7 @@ import { closedPeriodsLocked, loadClosedPeriods } from "@/server/closed-period";
 import { supersedeHolds } from "@/server/data/price-holds";
 import { suspectFactorLine } from "@/server/data/purchase-lots-query";
 import { flagStockOnlyInvoices } from "@/server/data/stock-only-invoices";
-import { applyCreditOnArrival, arrivalLedgerBase, cardResolver, releaseInvoiceLinks, resettleAfterSync, trackedCardResolver, type TrackedCard, type Tx } from "@/server/cari/settle";
+import { applyCreditOnArrival, arrivalLedgerBase, releaseInvoiceLinks, resettleAfterSync, syncCardResolvers, trackedCardResolver, type TrackedCard, type Tx } from "@/server/cari/settle";
 import { loadPaidOnDelivery, loadPaymentsSince, type PaidOnDelivery } from "@/server/data/suppliers";
 import { sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -37,7 +37,7 @@ import { DEFAULT_PARASUT_ACCOUNT, accountNs, parasutKey, parseBillKey, qualifyBi
 import { accountInvoiceBranch, invoiceAccountWhere } from "./accounts";
 import { readParasutConfig } from "./config";
 import { str, type ListResponse, type ShowResponse } from "./jsonapi";
-import { categoryNeedsReview, eInvoiceToDraft, eInvoiceUpdateNote, isSupplierReturn, shouldImportEInvoice, withholdingVatFill, type EInvoiceAttrs, type EInvoiceDraft } from "./einvoice";
+import { categoryNeedsReview, eInvoiceToDraft, eInvoiceUpdateNote, foreignCurrency, isSupplierReturn, shouldImportEInvoice, withholdingVatFill, type EInvoiceAttrs, type EInvoiceDraft } from "./einvoice";
 import { parseLateCursor, runLateScan } from "./late-bills";
 import { CHANGE_APPLIED, CHANGE_LEADS, CHANGE_SETTLED, changeWaits, pendingLead, putChange, sameChangeWaits, settleNote } from "./pending-note";
 import { amountChanges, changeWaitsNote, closedMonthsTouched, figuresDiffer, lineChange, storedLines, type ClosedChange, type FigureChange } from "./closed-change";
@@ -46,6 +46,7 @@ import {
   billToDraft,
   CUSTOMER_CONTACT_NOTE,
   customerContactBill,
+  eDocumentOf,
   eInvoiceDeleted,
   feedsSupplierHistory,
   findByEInvoiceNo,
@@ -57,6 +58,7 @@ import {
   nextTaxNumber,
   pickCategory,
   invoicedFrom,
+  refundKindUnknown,
   SALES_RETURN,
   salesReturnSender,
   shouldImport,
@@ -116,6 +118,10 @@ const LATE_PAGES = 4;
 const INCLUDES = ["supplier,category,details,details.product,active_e_document", "supplier,category,details,details.product", "category,details,details.product", "category,details"];
 /** Tek fatura okumasında (yeniden denetim) belgelenmiş include'lar */
 const SHOW_INCLUDE = "category,details,details.product";
+/** E-belge bağı include edildi mi (yoksa iade faturasının e-fatura türü bilinmez: refundKindUnknown; PARASUT-IADE 1) */
+const readsEDocs = (include: string) => include.split(",").includes("active_e_document");
+/** Bir çalışmada türü tek okumayla tamamlanacak en fazla iade faturası; kalanı sonraki çalışmaya (yazılmaz) */
+const REFUND_KIND_LIMIT = 8;
 
 type SyncOk = { ok: true; summary: string; runId: number; fetched: number; created: number; updated: number; removed: number; partial: boolean };
 /** `busy`: başka bir eşitleme sürdüğü için başlamadı (hata sayılmaz) */
@@ -257,6 +263,11 @@ interface Ctx {
    * elle girilmiş "Ahmet Usta" ile Paraşüt'teki "AHMET YILMAZ" aynı karttaysa aynı ustadır
    */
   cardOf: CardOf;
+  /**
+   * Paraşüt iadesinin göndericisinin kartı (salesReturnOf): cardOf gibi, ama adla bulunan kartın geçerli vergi nosu
+   * gönderenin geçerli ve farklı vergi nosuyla çelişirse kart yok (aynı adlı başka firma; PARASUT-IADE 2)
+   */
+  returnCardOf: CardOf;
   /** Tutarı değişen faturalar: çalışmanın sonunda dağıtımları yeniden dengelenir (resettleAfterSync) */
   payableChanged: { id: number; from: number; to: number }[];
   /**
@@ -272,6 +283,19 @@ interface Ctx {
    * değişikliğiyle bekletilirdi)
    */
   noProducts: boolean;
+  /**
+   * Yazılan faturanın okuması (liste ya da tek okuma) e-belge bağını (`active_e_document`) içerdi mi. İçermediyse panelde
+   * kaydı olmayan iade faturasının e-fatura türü bilinmez: tür tek okumayla tamamlanır (refundEDoc), okunamazsa fatura
+   * yazılmaz (refundKindUnknown; PARASUT-IADE 1)
+   */
+  eDocsRead: boolean;
+  /**
+   * İade faturasının e-belge bağı ve türü (tek okuma, include=active_e_document; çalışmada en çok REFUND_KIND_LIMIT).
+   * Okunamazsa null
+   */
+  refundEDoc: (externalId: string) => Promise<Pick<BillDraft, "eDocument" | "eDocumentKind" | "eDocumentTaxNo"> | null>;
+  /** Türü okunamadığı için bu çalışmada yazılmayan iade faturaları (özet söyler; sonraki eşitleme yeniden dener) */
+  refundsWaiting: Set<string>;
 }
 
 /**
@@ -289,29 +313,32 @@ function noteReturn(ctx: Ctx, kind: keyof ReturnLog, e: Omit<ReturnEntry, "seenA
  */
 function salesReturnOf(
   ctx: Ctx,
-  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo" | "senderBy" | "eInvoiceId">,
+  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo" | "senderBy" | "eInvoiceId"> & Partial<Pick<ReturnEntry, "currency" | "amountTry">>,
   from: { supplier: string; taxNumber: string | null; siteProducts?: boolean; contactType?: string | null },
   self: { billId?: string | null; eInvoiceId?: string | null },
 ): Omit<ReturnEntry, "seenAt"> {
-  const knownSupplier = ctx.cardOf(from.supplier, from.taxNumber) !== null || invoicedFrom(from, ctx.existing, self);
+  // Kart adla bulunduysa ve vergi nosu gönderenin geçerli ve farklı vergi nosuyla çelişiyorsa sayılmaz (invoicedFrom'daki
+  // kural; PARASUT-IADE 2)
+  const knownSupplier = ctx.returnCardOf(from.supplier, from.taxNumber) !== null || invoicedFrom(from, ctx.existing, self);
   const sender = salesReturnSender({ siteProducts: from.siteProducts, contactType: from.contactType, knownSupplier });
   return salesReturnEntry(base, sender, { supplier: from.supplier, taxNumber: from.taxNumber });
 }
 
 /**
  * Bu çalışmanın iadelerini saklanan listeye katar (eskiler RETURN_KEEP_DAYS günde düşer); yeni görülenlerin sayısını
- * döner (eşitleme özeti yalnız yenileri söyler, aynı iade her sabah yeniden yazılmasın)
+ * döner (eşitleme özeti yalnız yenileri söyler, aynı iade her sabah yeniden yazılmasın). `toSupplier` / `toCustomer`:
+ * daha önce görülmüş satış iadesinin göndereni değişti (PARASUT-IADE 5; özet ayrıca söyler)
  */
-async function saveReturns(ctx: Ctx, today: string): Promise<Record<keyof ReturnLog, number> & { fromSupplier: number }> {
-  let out = { sales: 0, supplier: 0, fromSupplier: 0 };
+async function saveReturns(ctx: Ctx, today: string): Promise<Record<keyof ReturnLog, number> & { fromSupplier: number; toSupplier: number; toCustomer: number }> {
+  let out = { sales: 0, supplier: 0, fromSupplier: 0, toSupplier: 0, toCustomer: 0 };
   if (!ctx.returns.sales.size && !ctx.returns.supplier.size && !ctx.returnsDrop.size) return out;
   await updateReturnLog(ctx.account, (stored) => {
-    const { log, fresh, freshFromSupplier } = mergeReturns(
+    const { log, fresh, freshFromSupplier, relabeled } = mergeReturns(
       stored,
       { sales: ctx.returns.sales.values(), supplier: ctx.returns.supplier.values() },
       { now: new Date().toISOString(), cutoff: addDays(today, -RETURN_KEEP_DAYS), drop: ctx.returnsDrop },
     );
-    out = { ...fresh, fromSupplier: freshFromSupplier };
+    out = { ...fresh, fromSupplier: freshFromSupplier, ...relabeled };
     return log;
   });
   return out;
@@ -595,10 +622,26 @@ async function retire(match: Existing, reason: string, ctx: Ctx, billOnly = fals
  * Tek bir Paraşüt faturasını panele yazar (yeni / güncelle / kaldır). "deferred": bu çalışmada yazılamadı (yeniden
  * içeri alınan e-faturanın eski gider faturası Paraşüt'e sorulamadı), sonraki çalışma yeniden dener
  */
-async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefined> {
+async function applyDraft(draft: BillDraft, ctx: Ctx): Promise<"deferred" | undefined> {
   const db = getDb();
+  let d = draft;
   if (ctx.ignored.has(d.externalId) || ctx.applied.has(d.externalId)) return;
   ctx.applied.add(d.externalId);
+  // İade faturasının e-fatura türü okunmadı (liste e-belge bağını içermedi): içeri alınmış gelen iade e-faturası (satış
+  // iadesi) eksi gider yazılmasın. Tür tek okumayla tamamlanır; okunamazsa fatura bu çalışmada yazılmaz, özet söyler,
+  // sonraki eşitleme yeniden dener (PARASUT-IADE 1). Panelde kaydı olan fatura için tür okunmaz, kayıt eskisi gibi
+  // eşitlenir: var olan kayda düzeltme yazılmaz; yeniden denetim (yalnız kayıtlı faturalar) ve her gün yeniden okunan
+  // pencere okuma hakkını harcamaz
+  if (refundKindUnknown(d, ctx.eDocsRead) && !ctx.existing.some((e) => e.externalId === d.externalId)) {
+    const doc = await ctx.refundEDoc(d.externalId);
+    if (!doc) {
+      ctx.applied.delete(d.externalId);
+      ctx.refundsWaiting.add(d.externalId);
+      return "deferred";
+    }
+    d = { ...d, ...doc };
+    ctx.refundsWaiting.delete(d.externalId);
+  }
   // Aynı fatura e-fatura eşitlemesiyle (içeri alınmadan) zaten açılmış olabilir: e-belge kimliği önce bakılır
   const eInvoiceId = d.eDocument?.type === "e_invoices" ? d.eDocument.id : null;
   const byExt = ctx.existing.find((e) => e.externalId === d.externalId) ?? null;
@@ -638,7 +681,9 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     // faturasının yalnız bağı çözülür (e-faturası duruyorsa kayıt e-faturayla kalır)
     const salesReturn = verdict.reason === SALES_RETURN;
     if (salesReturn) {
-      const base = { id: d.externalId, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo, senderBy: "bill" as const, eInvoiceId: eInvoiceId ?? undefined };
+      // Döviz iadesi kendi para biriminde; Paraşüt'ün kuruyla Türk lirası (kur okunduysa) yanında (PARASUT-IADE 4)
+      const money = d.foreign ? { amount: Math.abs(d.foreign.payable), currency: d.foreign.currency, ...(d.missingRate ? {} : { amountTry: Math.abs(d.payable) }) } : { amount: Math.abs(d.payable) };
+      const base = { id: d.externalId, date: d.date, ...money, invoiceNo: d.invoiceNo, senderBy: "bill" as const, eInvoiceId: eInvoiceId ?? undefined };
       const from = { supplier: d.supplier, taxNumber: cleanTaxNumber(taxRaw), siteProducts: d.siteProducts, contactType: d.contactType };
       noteReturn(ctx, "sales", salesReturnOf(ctx, base, from, { billId: d.externalId, eInvoiceId }));
     }
@@ -887,7 +932,7 @@ async function openRun(trigger: "cron" | "manual" | "history", started: number, 
  */
 async function loadCtx(account: string, listed: Iterable<string> = [], client: ParasutClient | null = null): Promise<Ctx> {
   const db = getDb();
-  const [existingRows, rules, ignoredList, dueSeen, ublRows, paidOnDelivery, paymentsSince, trackedCard, cardOf, accountBranch, cardDefaults, closed, branches, categories] = await Promise.all([
+  const [existingRows, rules, ignoredList, dueSeen, ublRows, paidOnDelivery, paymentsSince, trackedCard, { cardOf, returnCardOf }, accountBranch, cardDefaults, closed, branches, categories] = await Promise.all([
     db
       .select({
         id: s.invoices.id,
@@ -928,7 +973,7 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     loadPaidOnDelivery(),
     loadPaymentsSince(account),
     trackedCardResolver(),
-    cardResolver(db),
+    syncCardResolvers(db),
     accountInvoiceBranch(account),
     db.select({ id: s.suppliers.id, defaultBranchId: s.suppliers.defaultBranchId, defaultCompanyWide: s.suppliers.defaultCompanyWide }).from(s.suppliers),
     loadClosedPeriods(db),
@@ -975,10 +1020,14 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     returnsDrop: new Set(),
     trackedCard,
     cardOf,
+    returnCardOf,
     payableChanged: [],
     pesinTracked: [],
     closed,
     noProducts: false,
+    eDocsRead: true,
+    refundEDoc: client ? refundEDocReader(client) : async () => null,
+    refundsWaiting: new Set(),
   };
 }
 
@@ -1013,6 +1062,32 @@ async function billState(client: ParasutClient, externalId: string): Promise<Bil
   } catch (e) {
     return e instanceof ParasutError && !(e instanceof ParasutAuthError) && e.status === 404 ? "gone" : "unknown";
   }
+}
+
+/**
+ * İade faturasının e-belge bağını ve türünü tek okumayla tamamlar (include=active_e_document, belgelenmiş include;
+ * PARASUT-IADE 1). Çalışmada en çok REFUND_KIND_LIMIT fatura okunur; okunamazsa (sınır, ağ, süre, reddedilen istek,
+ * bağ gelmedi) null: fatura bu çalışmada yazılmaz. Paraşüt include'u reddederse (400/422) o çalışmada yeniden sorulmaz
+ */
+function refundEDocReader(client: ParasutClient) {
+  let reads = 0;
+  const known = new Map<string, Pick<BillDraft, "eDocument" | "eDocumentKind" | "eDocumentTaxNo">>();
+  return async (externalId: string) => {
+    const hit = known.get(externalId);
+    if (hit) return hit;
+    if (reads >= REFUND_KIND_LIMIT) return null;
+    reads++;
+    try {
+      const res = await client.show<Record<string, unknown>>(`purchase_bills/${encodeURIComponent(externalId)}`, { include: "active_e_document" });
+      const doc = eDocumentOf(res.data, (res as ShowResponse).included);
+      if (doc) known.set(externalId, doc);
+      return doc;
+    } catch (e) {
+      if (e instanceof ParasutError && (e.status === 400 || e.status === 422)) reads = REFUND_KIND_LIMIT;
+      if (!(e instanceof ParasutDeadlineError)) console.warn("Paraşüt: iade faturasının e-fatura türü okunamadı", { bill: externalId, error: e instanceof Error ? e.message : String(e) });
+      return null;
+    }
+  };
 }
 
 /**
@@ -1114,6 +1189,7 @@ export async function syncParasut(
     );
     const listNoProducts = !include.includes("details.product");
     ctx.noProducts = listNoProducts;
+    ctx.eDocsRead = readsEDocs(include);
 
     let maxDate = resume?.maxDate ?? "";
     let processedUntilPage = startPage - 1;
@@ -1153,8 +1229,10 @@ export async function syncParasut(
           const res = await client.show<Record<string, unknown>>(`purchase_bills/${encodeURIComponent(externalId)}`, { include: SHOW_INCLUDE });
           const d = billToDraft(res.data, (res as ShowResponse).included, ctx.ns);
           applyContacts([d], contacts);
-          // Tek fatura okuması ürün bilgisiyle gelir
+          // Tek fatura okuması ürün bilgisiyle gelir; e-belge bağı yok (yeniden denetlenen fatura panelde kayıtlı: iade
+          // faturasının türü okunmaz, kayıt eskisi gibi eşitlenir)
           ctx.noProducts = false;
+          ctx.eDocsRead = readsEDocs(SHOW_INCLUDE);
           await applyDraft(d, ctx);
         } catch (err) {
           if (err instanceof ParasutDeadlineError) break;
@@ -1177,6 +1255,7 @@ export async function syncParasut(
     let late: { created: number; done: boolean } | null = null;
     if (reachedEnd && !partial && Date.now() - started < deadline - 14_000) {
       ctx.noProducts = listNoProducts;
+      ctx.eDocsRead = readsEDocs(include);
       try {
         late = await catchLateBills(client, ctx, { include, contacts, until: started + deadline * CONTACTS_SHARE });
       } catch (err) {
@@ -1261,6 +1340,11 @@ export async function syncParasut(
       returns.sales > returns.fromSupplier ? `${returns.sales - returns.fromSupplier} satış iadesi gider sayılmadı` : "",
       returns.fromSupplier ? `${returns.fromSupplier} tedarikçiden iade e-faturası gider sayılmadı, kontrol edin (Paraşüt sayfasında)` : "",
       returns.supplier ? `${returns.supplier} tedarikçiye iade panele girmedi (Paraşüt sayfasında)` : "",
+      // Türü okunamayan iade faturası eksi gider yazılmadı (PARASUT-IADE 1)
+      ctx.refundsWaiting.size ? `${ctx.refundsWaiting.size} iade faturasının e-fatura türü okunamadı, gider yazılmadı (sonraki eşitleme yeniden dener)` : "",
+      // Daha önce görülmüş iadenin göndereni değişti: uyarı listesine girdi ya da çıktı (PARASUT-IADE 5)
+      returns.toSupplier ? `${returns.toSupplier} satış iadesi artık tedarikçiden iade e-faturası sayıldı, kontrol edin (Paraşüt sayfasında)` : "",
+      returns.toCustomer ? `${returns.toCustomer} tedarikçiden iade e-faturası artık satış iadesi sayıldı (Paraşüt sayfasında)` : "",
       linked?.held ? `${linked.held} fiyat onaya düştü (%40'tan fazla fark ya da ilk fiyat)` : "",
       linked?.flagged ? `${linked.flagged} fatura mal alışı sayılmıyor (kalemi hammaddeye bağlı), kontrolde` : "",
       cari,
@@ -1457,7 +1541,8 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
     // Bütün kişileri bitmişse baştan; yoksa bitenler atlanır, kalanlar kaldığı sayfadan sürer
     if (contacts.every((c) => progress[c.id] === HISTORY_DONE)) for (const c of contacts) delete progress[c.id];
     const resumed = contacts.some((c) => (progress[c.id] ?? 1) !== 1);
-    const drafts: (BillDraft & { contactId: string; page: number })[] = [];
+    /** `eDocs`: faturanın okunduğu include e-belge bağını içerdi mi (include kişi kişi geri düşer; PARASUT-IADE 1) */
+    const drafts: (BillDraft & { contactId: string; page: number; eDocs: boolean })[] = [];
     /** Bu basışta her kişinin okumaya başladığı sayfa */
     const startPages = new Map<string, number>();
     let partial = false;
@@ -1468,14 +1553,14 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
       startPages.set(contact.id, startPage);
       let next = startPage;
       for (let i = INCLUDES.indexOf(include); ; i++) {
-        const got: (BillDraft & { contactId: string; page: number })[] = [];
+        const got: (BillDraft & { contactId: string; page: number; eDocs: boolean })[] = [];
         next = startPage;
         try {
           for await (const res of client.pages<Record<string, unknown>>("purchase_bills", { "filter[supplier_id]": contact.id, sort: "id", include }, 400, startPage)) {
             for (const bill of res.data) {
               const d = billToDraft(bill, res.included, accountNs(account));
               if (d.supplierId !== contact.id) throw new FilterIgnoredError();
-              got.push({ ...d, contactId: contact.id, page: res.page });
+              got.push({ ...d, contactId: contact.id, page: res.page, eDocs: readsEDocs(include) });
             }
             next = res.page + 1;
             const total = res.meta?.total_pages;
@@ -1517,9 +1602,10 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
     // denenir (geç girilenlerin LATE_HOLD_RUNS'ı gibi). Para etkilenmez: e-faturanın kaydı yerinde kalır, çift kayıt açılmaz
     let deferred = 0;
     let held = false;
-    for (const d of drafts) {
+    for (const { eDocs, ...d } of drafts) {
+      ctx.eDocsRead = eDocs;
       if ((await applyDraft(d, ctx)) !== "deferred") continue;
-      deferred++;
+      if (!ctx.refundsWaiting.has(d.externalId)) deferred++;
       const at = progress[d.contactId];
       if (d.page > (startPages.get(d.contactId) ?? 1) && (at === HISTORY_DONE || d.page < at)) {
         progress[d.contactId] = d.page;
@@ -1549,7 +1635,9 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
       linked?.flagged ? `${linked.flagged} fatura mal alışı sayılmıyor (kalemi hammaddeye bağlı), kontrolde` : "",
       cari,
       deferred ? `${deferred} fatura yazılamadı (yeniden içeri alınan e-faturanın eski faturası Paraşüt'e sorulamadı)` : "",
-      partial ? "süre doldu, kalanı için yeniden basın" : held ? "yeniden basınca denenir" : deferred ? "sonraki tam okumada denenir" : "",
+      // Türü okunamayan iade faturası eksi gider yazılmadı (PARASUT-IADE 1)
+      ctx.refundsWaiting.size ? `${ctx.refundsWaiting.size} iade faturasının e-fatura türü okunamadı, gider yazılmadı` : "",
+      partial ? "süre doldu, kalanı için yeniden basın" : held ? "yeniden basınca denenir" : deferred || ctx.refundsWaiting.size ? "sonraki tam okumada denenir" : "",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -1679,6 +1767,8 @@ async function syncEInvoices(client: ParasutClient, ctx: Ctx, opts: { windowStar
           id: `ei:${d.eInvoiceId}`,
           date: d.date,
           amount: Math.abs(d.payable),
+          // Döviz iadesi kendi para biriminde (e-fatura listesi kur vermez; çevrilmez)
+          ...(foreignCurrency(d) ? { currency: d.currency } : {}),
           invoiceNo: d.invoiceNo,
           supplier: d.supplier,
           taxNumber: cleanTaxNumber(d.receiverTaxNo),
@@ -1735,7 +1825,7 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
   const voided = d.answered || (d.archived && !d.importedBillId);
   if (!verdict.ok && verdict.reason === SALES_RETURN && voided && !d.importedBillId) ctx.returnsDrop.add(key);
   if (!verdict.ok && verdict.reason === SALES_RETURN && !voided) {
-    const base = { id: d.importedBillId ?? key, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo, senderBy: "einvoice" as const, eInvoiceId: d.eInvoiceId };
+    const base = { id: d.importedBillId ?? key, date: d.date, amount: Math.abs(d.payable), ...(foreignCurrency(d) ? { currency: d.currency } : {}), invoiceNo: d.invoiceNo, senderBy: "einvoice" as const, eInvoiceId: d.eInvoiceId };
     const from = { supplier: d.supplier, taxNumber: cleanTaxNumber(d.supplierTaxNo) };
     noteReturn(ctx, "sales", salesReturnOf(ctx, base, from, { billId: d.importedBillId, eInvoiceId: d.eInvoiceId }));
   }

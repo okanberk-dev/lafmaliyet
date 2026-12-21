@@ -16,8 +16,10 @@
  *   e-faturası hiç listelenmez (eşitleme `drop` ile çıkarır).
  * - **Tedarikçiye iade:** kafenin tedarikçiye iadesi (giden iade e-faturası). Paraşüt bunu satış faturası olarak tutar,
  *   panel satış faturalarını okumaz: tutar panele girmez. Paraşüt sayfası listeler; Faturalar'a aynı tedarikçiye eksi
- *   tutarlı fatura girilince (±31 gün, tutar ±1 ₺) listeden düşer.
+ *   tutarlı fatura girilince (±31 gün, tutar ±1 ₺; her eksi fatura tek iadeyi kapatır: enteredReturns) listeden düşer.
  */
+
+import { sumKurus } from "@/lib/money";
 
 import { sameSupplier, type ReturnSender } from "./mapping";
 
@@ -25,8 +27,18 @@ export interface ReturnEntry {
   /** Gider faturası ya da e-fatura kimliği ("ei:<kimlik>") */
   id: string;
   date: string;
-  /** KDV dahil, artı */
+  /** KDV dahil, artı; döviz iadesinde kendi para biriminde (`currency`) */
   amount: number;
+  /**
+   * Döviz iadesi: Paraşüt'teki para birimi ("USD"); Türk lirasında yok (eski kayıtta da: tutar Türk lirası sayılır).
+   * Tutar Türk lirasına çevrilmez (PARASUT-IADE 4)
+   */
+  currency?: string;
+  /**
+   * Döviz iadesinin Paraşüt'ün kendi kuruyla Türk lirası karşılığı (artı): yalnız gider faturası yolunda ve kur okunduysa
+   * (`exchange_rate`). E-fatura listesi kur vermez: orada yok. Panel kendisi çevirmez
+   */
+  amountTry?: number;
   invoiceNo: string | null;
   /** Yalnız tedarikçiye iadede ve tedarikçiden gelen satış iadesinde: tedarikçinin adı ve vergi nosu */
   supplier?: string;
@@ -81,14 +93,16 @@ export function parseReturnLog(v: unknown): ReturnLog {
 
 /**
  * Satış iadesinin kaydı. Müşterinin adı yazılmaz (KVKK); yalnız tedarikçiden gelende gönderenin adı ve vergi nosu
- * (Faturalar'a eksi tutarla girilince listeden düşsün: supplierReturnEntered)
+ * (Faturalar'a eksi tutarla girilince listeden düşsün: enteredReturns)
  */
 export function salesReturnEntry(
-  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo"> & Partial<Pick<ReturnEntry, "senderBy" | "eInvoiceId">>,
+  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo"> & Partial<Pick<ReturnEntry, "senderBy" | "eInvoiceId" | "currency" | "amountTry">>,
   sender: ReturnSender,
   who?: { supplier: string; taxNumber: string | null },
 ): Omit<ReturnEntry, "seenAt"> {
   const e: Omit<ReturnEntry, "seenAt"> = { id: base.id, date: base.date, amount: base.amount, invoiceNo: base.invoiceNo, sender };
+  if (base.currency) e.currency = base.currency;
+  if (base.currency && base.amountTry !== undefined) e.amountTry = base.amountTry;
   if (base.senderBy) e.senderBy = base.senderBy;
   if (base.eInvoiceId) e.eInvoiceId = base.eInvoiceId;
   if (sender === "supplier" && who) {
@@ -105,7 +119,13 @@ export function salesReturnEntry(
  */
 export function preferBillSender(prev: Omit<ReturnEntry, "seenAt"> | undefined, next: Omit<ReturnEntry, "seenAt">): Omit<ReturnEntry, "seenAt"> {
   const eInvoiceId = next.eInvoiceId ?? prev?.eInvoiceId;
-  const withId = (e: Omit<ReturnEntry, "seenAt">) => (eInvoiceId && e.eInvoiceId !== eInvoiceId ? { ...e, eInvoiceId } : e);
+  // Döviz iadesinin Paraşüt kuruyla Türk lirası karşılığı yalnız gider faturası yolundan gelir: e-fatura yolu (kur yok)
+  // onu silmez, aynı para birimi ve tutarda kalır
+  const amountTry = next.amountTry ?? (next.currency && prev?.currency === next.currency && prev.amount === next.amount ? prev.amountTry : undefined);
+  const withId = (x: Omit<ReturnEntry, "seenAt">) => {
+    const e = eInvoiceId && x.eInvoiceId !== eInvoiceId ? { ...x, eInvoiceId } : x;
+    return amountTry !== undefined && e.amountTry === undefined ? { ...e, amountTry } : e;
+  };
   if (!prev?.sender || prev.senderBy !== "bill" || next.senderBy === "bill") return withId(next);
   const who = prev.supplier ? { supplier: prev.supplier, taxNumber: prev.taxNumber ?? null } : undefined;
   return withId(salesReturnEntry({ ...next, senderBy: "bill" }, prev.sender, who));
@@ -142,14 +162,20 @@ export function returnKeys(e: Pick<ReturnEntry, "id" | "eInvoiceId" | "invoiceNo
  * - Satış iadesinde gider faturası yolunun göndereni kalır (preferBillSender).
  * - `drop`: bu çalışmada reddedildiği ya da içeri alınmadan arşivlendiği görülen iade e-faturaları ("ei:<kimlik>"):
  *   saklanandan da çıkar.
+ * - `relabeled`: daha önce görülmüş satış iadesinin göndereni bu çalışmada değişti (PARASUT-IADE 5): satış carisinden
+ *   tedarikçiye (`toSupplier`; Paraşüt sayfasının "Tedarikçiden … iade e-faturası" uyarısına girdi) ya da tersine
+ *   (`toCustomer`; uyarıdan çıktı). Örnek: gönderenin kartı Tedarikçiler'de sonradan açıldı, ya da iade içeri alınınca
+ *   gider faturası yolu kişi kartının türünü gördü. Yeni sayılmaz; eşitleme özeti ayrıca söyler. "Kapat" denmiş girdi
+ *   uyarıda görünmediği için sayılmaz.
  */
 export function mergeReturns(
   stored: ReturnLog,
   seen: Record<keyof ReturnLog, Iterable<Omit<ReturnEntry, "seenAt">>>,
   opts: { now: string; cutoff: string; drop?: Iterable<string> },
-): { log: ReturnLog; fresh: Record<keyof ReturnLog, number>; freshFromSupplier: number } {
+): { log: ReturnLog; fresh: Record<keyof ReturnLog, number>; freshFromSupplier: number; relabeled: { toSupplier: number; toCustomer: number } } {
   const fresh = { sales: 0, supplier: 0 };
   let freshFromSupplier = 0;
+  const relabeled = { toSupplier: 0, toCustomer: 0 };
   const drop = new Set(opts.drop ?? []);
   const log: ReturnLog = { sales: [], supplier: [] };
   for (const kind of ["sales", "supplier"] as const) {
@@ -157,6 +183,8 @@ export function mergeReturns(
     for (const e of stored[kind]) if (!drop.has(e.id)) out.set(e.id, e);
     // Saklanandan gelen (yeni sayılmaz) ve bu çalışmada yazılan girdilerin kimlikleri
     const known = new Set(out.keys());
+    // Bilinen girdinin saklanan göndereni (tedarikçiden mi): bu çalışmada aynı belgenin yeni kimliğine de taşınır
+    const wasSupplier = new Map([...out.values()].map((e) => [e.id, fromSupplier(e)] as const));
     const thisRun = new Set<string>();
     for (const e of seen[kind]) {
       if (drop.has(e.id)) continue;
@@ -177,20 +205,29 @@ export function mergeReturns(
       const entry: ReturnEntry = { ...merged, seenAt };
       if (dismissed && !entry.dismissedAt) Object.assign(entry, { dismissedAt: dismissed.dismissedAt, dismissedBy: dismissed.dismissedBy });
       if (prior.some((p) => known.has(p.id))) known.add(e.id);
+      if (!wasSupplier.has(e.id)) {
+        const before = prior.find((p) => wasSupplier.has(p.id));
+        if (before) wasSupplier.set(e.id, wasSupplier.get(before.id)!);
+      }
       out.set(e.id, entry);
       thisRun.add(e.id);
     }
     for (const id of thisRun) {
-      if (known.has(id)) continue;
+      const e = out.get(id)!;
+      if (known.has(id)) {
+        const was = wasSupplier.get(id);
+        if (kind === "sales" && was !== undefined && was !== fromSupplier(e) && !e.dismissedAt) relabeled[was ? "toCustomer" : "toSupplier"]++;
+        continue;
+      }
       fresh[kind]++;
-      if (kind === "sales" && fromSupplier(out.get(id)!)) freshFromSupplier++;
+      if (kind === "sales" && fromSupplier(e)) freshFromSupplier++;
     }
     log[kind] = [...out.values()]
       .filter((e) => e.date >= opts.cutoff)
       .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
       .slice(0, RETURN_KEEP);
   }
-  return { log, fresh, freshFromSupplier };
+  return { log, fresh, freshFromSupplier, relabeled };
 }
 
 /**
@@ -210,18 +247,88 @@ export function dismissReturn(log: ReturnLog, id: string, by: { name: string; at
 const dayDiff = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 
 /**
- * Tedarikçiye iade panele elle girilmiş mi: aynı tedarikçinin (ad ya da vergi no) eksi tutarlı faturası, ±31 gün,
- * tutar ±1 ₺. Girilmişse Paraşüt sayfası onu artık göstermez.
+ * İadenin Türk lirası tutarı (Faturalar'daki eksi faturayla karşılaştırmak için): Türk lirası iadede tutarın kendisi,
+ * döviz iadesinde yalnız Paraşüt'ün kuruyla gelen karşılık; yoksa null (panel çevirmez, tutarla eşleşmez)
  */
-export function supplierReturnEntered(
-  r: Pick<ReturnEntry, "date" | "amount" | "supplier" | "taxNumber">,
-  invoices: readonly { date: string; supplier: string; payable: number; supplierTaxNumber: string | null }[],
-): boolean {
-  return invoices.some(
-    (i) =>
-      i.payable < 0 &&
-      Math.abs(Math.abs(i.payable) - r.amount) <= 1 &&
-      dayDiff(i.date, r.date) <= 31 &&
-      ((r.taxNumber && i.supplierTaxNumber === r.taxNumber) || (r.supplier ? sameSupplier(i.supplier, r.supplier) : false)),
+export const returnAmountTry = (r: Pick<ReturnEntry, "amount" | "currency" | "amountTry">): number | null => (r.currency ? (r.amountTry ?? null) : r.amount);
+
+/** Faturalar'daki kayıt (eksi tutarlıysa tedarikçiye iadenin elle girilmiş karşılığı olabilir) */
+export interface EnteredInvoice {
+  date: string;
+  supplier: string;
+  payable: number;
+  supplierTaxNumber: string | null;
+}
+
+/**
+ * Bu eksi tutarlı fatura bu iadenin panele elle girilmiş karşılığı olabilir mi: aynı tedarikçi (vergi no ya da ad),
+ * ±31 gün, tutar ±1 ₺. Döviz iadesi Türk lirası karşılığı yoksa eşleşmez (returnAmountTry)
+ */
+export function returnMatchesInvoice(r: Pick<ReturnEntry, "date" | "amount" | "supplier" | "taxNumber" | "currency" | "amountTry">, i: EnteredInvoice): boolean {
+  const amount = returnAmountTry(r);
+  if (amount === null) return false;
+  return (
+    i.payable < 0 &&
+    Math.abs(Math.abs(i.payable) - amount) <= 1 &&
+    dayDiff(i.date, r.date) <= 31 &&
+    Boolean((r.taxNumber && i.supplierTaxNumber === r.taxNumber) || (r.supplier ? sameSupplier(i.supplier, r.supplier) : false))
   );
+}
+
+/**
+ * Faturalar'a eksi tutarla girilmiş iadeler (Paraşüt sayfası bunları artık göstermez): tedarikçiye iade ve tedarikçiden
+ * gelen iade e-faturası. Her eksi fatura tek bir iadeyi kapatır (PARASUT-IADE 3; eskiden tek eksi fatura kurala uyan
+ * bütün iadeleri kapatıyordu): liste topluca eşlenir, en çok iade kapanacak biçimde, her iade önce tutarı ve tarihi en
+ * yakın faturayı alır. Dönen küme eşleşen girdilerin kendisi (iki listenin kimlikleri çakışsa da karışmaz)
+ */
+export function enteredReturns<R extends Pick<ReturnEntry, "date" | "amount" | "supplier" | "taxNumber" | "currency" | "amountTry">>(
+  returns: readonly R[],
+  invoices: readonly EnteredInvoice[],
+): Set<R> {
+  // Her iadenin aday faturaları: tutar farkı, sonra gün farkı küçük olan önce (eşitlikte faturanın sırası)
+  const cands = returns.map((r) => {
+    const amount = returnAmountTry(r) ?? 0;
+    return invoices
+      .flatMap((inv, i) => (returnMatchesInvoice(r, inv) ? [{ i, gap: Math.abs(Math.abs(inv.payable) - amount), days: dayDiff(inv.date, r.date) }] : []))
+      .sort((a, b) => a.gap - b.gap || a.days - b.days || a.i - b.i);
+  });
+  // En yakın adayı en yakın olan iade önce yerleşir; yer açmak için öbürü bir sonraki adayına kayar (artan yol): en çok iade
+  // kapanır, hiçbir fatura iki kez sayılmaz
+  const order = returns
+    .map((_, ri) => ri)
+    .filter((ri) => cands[ri].length > 0)
+    .sort((a, b) => cands[a][0].gap - cands[b][0].gap || cands[a][0].days - cands[b][0].days || returns[a].date.localeCompare(returns[b].date) || a - b);
+  const owner = new Map<number, number>();
+  const place = (ri: number, seen: Set<number>): boolean => {
+    for (const { i } of cands[ri]) {
+      if (seen.has(i)) continue;
+      seen.add(i);
+      const cur = owner.get(i);
+      if (cur === undefined || place(cur, seen)) {
+        owner.set(i, ri);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const ri of order) place(ri, new Set());
+  return new Set([...owner.values()].map((ri) => returns[ri]));
+}
+
+/**
+ * İadelerin toplamı para birimine göre (Paraşüt sayfasının satış iadesi bilgisi): Türk lirası (para birimi yok) ve her
+ * döviz ayrı, koda göre sıralı. Döviz Türk lirasına çevrilmez, Türk lirası toplamına girmez (PARASUT-IADE 4)
+ */
+export function returnTotals(entries: Iterable<Pick<ReturnEntry, "amount" | "currency">>): { total: number; foreign: { currency: string; total: number }[] } {
+  let total = 0;
+  const foreign = new Map<string, number[]>();
+  for (const e of entries) {
+    if (e.currency) foreign.set(e.currency, [...(foreign.get(e.currency) ?? []), e.amount]);
+    else total += e.amount;
+  }
+  return {
+    total,
+    // Para yuvarlaması tek yerde (src/lib/money.ts): her döviz kendi içinde kuruşta toplanır, çevrilmez
+    foreign: [...foreign].sort(([a], [b]) => a.localeCompare(b)).map(([currency, list]) => ({ currency, total: sumKurus(list) })),
+  };
 }

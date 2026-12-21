@@ -316,3 +316,32 @@ reddi, kaydın dönen listesi, ad temizliği, silme ile yazımın sıraya girmes
   yazımla duruyorsa önce birebir yazılan, yoksa yalnız boşluğu farklı olan, yoksa sıralamada ilk gelen üstlenilir. Sayım grubuna "DİĞER" adı verilemez: grubu boş
   kalemlerin başlığıdır.
 - Mağaza sayımı bu listeleri kullanmaz: orada başlık ürün kataloğunun kategorisidir ([MAGAZA-STOK.md](MAGAZA-STOK.md)).
+
+## 11. İşlem geçmişi (21 Aralık 2026; kod `src/lib/islem-gecmisi.ts`, `src/server/data/islem-gecmisi.ts`, `src/server/actions/islem-gecmisi.ts`, `src/app/panel/ayarlar/older-activity.tsx`; testler `tests/islem-gecmisi.test.ts`, `tests/islem-gecmisi-db.test.ts`)
+
+Ayarlar › İşlem geçmişi kartı (`#gecmis`) kim, ne zaman, neyi değiştirdi gösterir. Yalnız yönetici görür (Ayarlar
+yöneticinindir; [ROLLER.md](ROLLER.md)). Kart açılışta sayfayla birlikte son 60 kaydı okur; arama, tür, kişi ve "Yalnız
+asistanla" süzgeçleri bu 60 kayıt içinde, tarayıcıda çalışır. Kartın ilk açılışı (sorgu, satır, süzgeçler) bu bölümle
+değişmedi.
+
+- **Daha eski kayıtlar.** Kartın başlığındaki "Daha eski kayıtlar" düğmesi (ya da eşleşen işlem bulunamayınca "Daha eski
+  kayıtlarda ara") kartı arşiv görünümüne geçirir; kartın arama metni ve türü yanında gelir. "Son işlemler" düğmesi kartın
+  ilk hâline döner. Arşivde süzgeçler sunucuda çalışır ve seçilen aralıktaki BÜTÜN kayıtlara bakar:
+  - **Aralık:** bu hafta (pazartesiden bugüne), bu ay, geçen ay ya da özel (iki gün seçilir; en çok 366 gün, iki uç dahil).
+    Günler kartın saat dilimindedir (Türkiye saati): günün ilk ve son anı dahil.
+  - **Tür:** kartın tür listesiyle ve kartın kuralıyla (işlem adı küçük harfe çevrilir, türler sırayla denenir, ilk eşleşen
+    kazanır, hiçbiri değilse "Diğer"). Liste tek yerdedir (`ACTIVITY_KINDS`): kart, süzgeç ve sunucu aynı listeyi okur.
+  - **Kişi:** hesap seçilir; hesabın bütün kayıtları gelir, adını sonradan değiştirdiyse eski adla yazılanlar da. "Hesabı
+    olmayan kayıtlar" sistemin ve hesap bağı tutulmadan önceki kayıtlardır.
+  - **Ara:** işlem adında, ayrıntıda, kayıttaki adda ("Sistem" dahil), aracıda ("asistan") ve hesabın bugünkü adında ve
+    e-postasında aranır. Büyük/küçük harf ve Türkçe harf duyarsızdır ("sut" "Süt"ü bulur); birden çok sözcükte hepsi geçmeli.
+    `%` ve `_` harf olarak aranır. Kasanın eski adla yazılan satırları kartta göründüğü adla bulunur.
+- **Sayfa ve sıra:** kayıtlar yeniden eskiye, 50'şer gelir; "Daha fazla" sonrakini ekler. Sıra (an, kimlik) azalan ve
+  sayfalar son kaydın anı (mikrosaniyesiyle) ve kimliğiyle ilerler: aynı anda yazılan kayıtlar atlanmaz, iki kez gelmez.
+- **Şube:** kartın kuralı. Şube seçiliyken yalnız o şubenin kayıtları; şubesiz kayıtlar (sistemin ve işletme geneli
+  işlemler) yalnız "Tümü"de. Ayarlar'ın kapalı olduğu şubede (para birimi ya da şube tipi) eylem de reddeder.
+- **CSV:** "Görünen listeyi CSV indir" yalnız o an yüklenmiş satırları indirir (aralığın hepsini değil; daha fazlası için
+  "Daha fazla"). Sütunlar: Tarih, Kişi, Şube, İşlem, Ayrıntı. Şubesiz kaydın şubesi "İşletme geneli" yazılır. Dosya adı
+  aralığın iki ucunu taşır.
+- **Yalnız okur.** Kayıt silinmez, değiştirilmez; arama işlem geçmişine yazılmaz. Saklama süresi yoktur; yeni tablo, göç
+  ya da dizin eklenmedi (sorgu `activity_log_at_idx` ile aralığı daraltır).

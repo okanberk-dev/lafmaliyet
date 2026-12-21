@@ -54,7 +54,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 17);
+  assert.equal(OP_SPECS.length, 23);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -97,6 +97,22 @@ test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür
   assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", hammadde: "Süt", miktar: 12, tur: "duzeltme" }).success, false);
   assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", hammadde: ["Süt", "Un"], miktar: 12 }).success, false);
   assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", miktar: 12 }).success, false);
+  // Sayım satırı (AS1-6): tek malzeme, miktar ≥ 0 (0: hiç kalmadı), silme (miktarsız) ve toplu sayım yok
+  assert.equal(OP_INPUTS.sayim_miktari.safeParse({ sube: "Tuzla", hammadde: "Süt", miktar: 12, ay: "2026-12" }).success, true);
+  assert.equal(OP_INPUTS.sayim_miktari.safeParse({ hammadde: "Süt", miktar: 0 }).success, true);
+  assert.equal(OP_INPUTS.sayim_miktari.safeParse({ hammadde: "Süt", miktar: -1 }).success, false);
+  assert.equal(OP_INPUTS.sayim_miktari.safeParse({ hammadde: "Süt", miktar: null }).success, false);
+  assert.equal(OP_INPUTS.sayim_miktari.safeParse({ hammadde: "Süt" }).success, false);
+  assert.equal(OP_INPUTS.sayim_miktari.safeParse({ hammadde: ["Süt", "Un"], miktar: 1 }).success, false);
+  assert.equal(OP_INPUTS.sayim_miktari.safeParse({ hammadde: "Süt", miktar: 1, ay: "2026-13" }).success, false);
+  // Ay bazlı ayar (AS1-6): tek alan, kapsam zorunlu ("her ay" yok), şubenin POS oranı ve bordro oranları yok
+  assert.equal(OP_INPUTS.aylik_ayar_degistir.safeParse({ ayar: "fire_payi", deger: 3, kapsam: "bu_aydan_itibaren" }).success, true);
+  assert.equal(OP_INPUTS.aylik_ayar_degistir.safeParse({ ayar: "satis_kdv", deger: 10, ay: "2027-01", kapsam: "yalniz_bu_ay" }).success, true);
+  assert.equal(OP_INPUTS.aylik_ayar_degistir.safeParse({ ayar: "fire_payi", deger: 3 }).success, false);
+  assert.equal(OP_INPUTS.aylik_ayar_degistir.safeParse({ ayar: "fire_payi", deger: 3, kapsam: "hepsi" }).success, false);
+  for (const ayar of ["pos_orani", "isveren_sgk", "hesap_surumu", "kdv"]) assert.equal(OP_INPUTS.aylik_ayar_degistir.safeParse({ ayar, deger: 3, kapsam: "bu_aydan_itibaren" }).success, false, ayar);
+  assert.equal(OP_INPUTS.aylik_ayar_degistir.safeParse({ ayar: "fire_payi", deger: -1, kapsam: "bu_aydan_itibaren" }).success, false);
+  assert.equal(OP_INPUTS.aylik_ayar_degistir.safeParse({ ayar: "fire_payi", deger: 3, kapsam: "bu_aydan_itibaren", digerAyar: 1 }).success, false);
 });
 
 // ---------------------------------------------------------------- Kaynak taraması: silme, toplu, şifre yok
@@ -122,6 +138,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   assert.deepEqual(importedActions("src/server/assistant-ops/apply.ts"), {
     cari: ["saveSupplierPayment"],
     "cash-outs": ["saveCashOut"],
+    // Personel kartları (AS1-5): dar eylemler; saveStaff değil
+    costs: ["endStaff", "hireStaff", "restoreStaffPay", "setStaffPay"],
     expenses: ["saveExpenseEntry"],
     ingredients: ["setIngredientEstimate", "updateIngredientPrice"],
     invoices: ["restoreInvoicePayment", "setInvoicePayment"],
@@ -129,7 +147,13 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     "menu-status": ["setSoldOut"],
     parasut: ["saveProductLink"],
     products: ["updateProductPrice"],
+    // Reçete satırı (AS1-5): öneri ve geri çekme; reçeteyi doğrudan yazan saveRecipe değil
+    "recipe-requests": ["proposeRecipeChanges", "withdrawRecipeChange"],
     reminders: ["markReminderDone", "restoreReminder", "saveReminder", "setReminderActive"],
+    // Ay bazlı ayar (AS1-6): Ayarlar'ın kaydı tek alanla ve kendi Geri al'ı
+    settings: ["restoreSettingChanges", "saveSettings"],
+    // Sayım satırı (AS1-6): ekranın kaydı tek kalemle
+    stock: ["saveStockCounts"],
     "stok-girisi": ["addStockEntries"],
     vardiya: ["saveShiftWeekAction"],
     waste: ["addWasteEntry"],
@@ -149,15 +173,28 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   assert.match(apply, /lines: \[\{ ingredientId: args\.ingredientId, qty: args\.qty, unit: args\.unit, factor: args\.factor, amount: null \}\]/);
   // Hatırlatıcı: tek dönem (through yok); geri al hiçbir kaydı silmez (removeId yok)
   assert.match(apply, /markReminderDone\(args\.reminderId\);/);
+  // Sayım tek kalem, şubesi açıkça ve kartın gördüğü miktarla (eylemin bayatlığı); miktarsız (silen) satır yok
+  assert.match(apply, /saveStockCounts\(args\.month, \[\{ ingredientId: args\.ingredientId, qty: args\.qty, base: before\.qty \}\], args\.branchId\)/);
+  assert.match(apply, /saveStockCounts\(args\.month, \[\{ ingredientId: args\.ingredientId, qty: before\.qty, base: written \}\], args\.branchId\)/);
+  assert.doesNotMatch(apply, /qty: null/);
+  // Ayar tek alanla ve kartın kapsamıyla
+  assert.match(apply, /saveSettings\(\{ \[args\.key\]: args\.value \}, \{ mode: args\.onlyMonth \? "only" : "from", month: args\.month \}\)/);
   assert.match(apply, /restoreReminder\(args\.reminderId, prev as Parameters<typeof restoreReminder>\[1\]\)/);
   // Tedarikçi ödemesinde kasadan ödeme, kasa satırı ve fotoğraf yok (fiş fotoğrafı yalnız kasadan çıkan ve harcamada,
   // sunucunun denetlediği plandan: tests/asistan-fis.test.ts)
   assert.match(apply, /cashOut: null,/);
   assert.match(apply, /photoId: null,/);
-  // Kişisel sırlar ve ayarlar araç listesinde yok
-  for (const bad of ["saveSettings", "saveParasutSettings", "createAccessLink", "prepareBackupDownload", "changePasswordAction", "saveStaff", "saveRecipe", "saveInvoice("]) {
+  // Kişisel sırlar ve öteki ayarlar araç listesinde yok
+  for (const bad of ["saveParasutSettings", "savePayrollSettings", "saveStockValuationStart", "saveCalcRuleVersion", "createAccessLink", "prepareBackupDownload", "changePasswordAction", "saveStaff", "saveRecipe", "saveInvoice("]) {
     for (const f of readdirSync(join(ROOT, dir))) assert.equal(code(`${dir}/${f}`).includes(bad), false, `${f}: ${bad}`);
   }
+  // Genel ayarlar (AS1-6): yalnız uygulayıcıda, tek çağrı, tek ay bazlı alan (önizlemenin listesinden; bordro oranları,
+  // hesap sürümü ve ay bazlı olmayan ayar yok) ve kapsamla ("bütün aylar" yok)
+  for (const f of readdirSync(join(ROOT, dir)).filter((x) => x !== "apply.ts")) assert.equal(/\bsaveSettings\b/.test(code(`${dir}/${f}`)), false, f);
+  assert.equal((apply.match(/\bsaveSettings\(/g) ?? []).length, 1);
+  const keys = /export const SETTING_KEYS = \{([^}]*)\}/.exec(code(`${dir}/preview.ts`))?.[1] ?? "";
+  assert.deepEqual([...keys.matchAll(/: "(\w+)"/g)].map((m) => m[1]).sort(), ["alisKdvAmbalaj", "alisKdvGida", "fire", "kartOrani", "kdv", "kdvHizmet", "komisyon", "mealCardDaily", "mealCardDays"]);
+  assert.match(code(`${dir}/preview.ts`), /const settingArgs = z\.object\(\{ key: z\.enum\(SETTING_KEY_LIST\)/);
 });
 
 test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın sunucu eyleminde", () => {
@@ -176,11 +213,15 @@ test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın 
     const src = read(`src/server/ai/assistant/${f}`);
     assert.doesNotMatch(src, /assistant-ops\/(apply|confirm)|actions\/assistant-ops/, f);
   }
-  assert.match(read("src/server/ai/assistant/tools.ts"), /import \{ planOp \} from "@\/server\/assistant-ops\/plan";/);
+  assert.match(read("src/server/ai/assistant/tools.ts"), /import \{ planOp, planSteps \} from "@\/server\/assistant-ops\/plan";/);
   // Onay eylemi bir Server Action; onay, vazgeç ve geri al yalnız orada
   const action = read("src/server/actions/assistant-ops.ts");
   assert.match(action, /^"use server";/);
-  for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${fn === "undoAssistantOp" ? ", diffSeen: boolean" : ""}\\)[\\s\\S]*?await requireAdmin\\(\\);`), fn);
+  // Onayla'nın ikinci değişkeni çift onayın yeniden yazılan tutarları (AS1-5); sunucu saklı kartla karşılaştırır
+  const params: Record<string, string> = { confirmAssistantOp: ", typed: readonly string\\[\\] = \\[\\]", undoAssistantOp: ", diffSeen: boolean" };
+  // Oturum her düğmede okunur: kapı yönetici ve müdür (AS1-6; personel kendi ana ekranına döner), müdür şubesiyle
+  for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp", "readAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${params[fn] ?? ""}\\)[\\s\\S]*?const me = opUser\\(await requireRole\\("admin", "manager"\\)\\);`), fn);
+  assert.match(action, /const role = me\.role === "admin" \? "admin" : me\.role === "manager" \? "manager" : "staff";/);
   // Tüketim tek koşullu UPDATE: sahibi, durumu ve süresi aynı sorguda
   const store = code("src/server/assistant-ops/store.ts");
   assert.match(store, /eq\(s\.assistantOps\.id, id\), eq\(s\.assistantOps\.userId, userId\), eq\(s\.assistantOps\.status, "pending"\), gt\(s\.assistantOps\.expiresAt, now\)/);
@@ -433,6 +474,24 @@ test("rehber: konular gerçek ekranlara gider; silme, toplu ve şifreli işler b
   assert.match(searchGuides("faturayı ödenmedi yap")[0].topic, /ödenmedi/);
   assert.ok(searchGuides("yedek indir").some((g) => g.password));
   assert.deepEqual(searchGuides("zzzz"), []);
+});
+
+test("istem ve rehber: her işlem aracı istemin kart listesinde; reçete ve personel rehberi asistanın kartını güvenli yol diye söyler", async () => {
+  // İstemin kart araçları listesi bütün işlem araçlarını sayar (AS1-5'in dördü dahil); reçetede yalnız doğrudan kayıt riskli
+  const list = SYSTEM_PROMPT.split("\n").find((l) => l.startsWith("- Onay kartı hazırlayan işlem araçları:")) ?? "";
+  for (const n of [...OP_NAMES, "cok_adimli_plan"]) assert.match(list, new RegExp(`[:,;] ${n}\\b`), n);
+  assert.match(list, /personel_ucret_degistir \([^)]*'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor, kendin seçme\)/);
+  assert.match(list, /yalnız kartta görünür, sana gelmez: tutarı sohbette yineleme/);
+  const risky = SYSTEM_PROMPT.split("\n").find((l) => l.startsWith("- Yapamadığın ya da riskli bir işlem istenirse")) ?? "";
+  assert.match(risky, /riskli işler \(reçeteyi doğrudan kaydetmek, kasa raporu/);
+  // Rehberin güvenli yolu (islem_rehberi › asistaninYapabildigi) yeni kartları adıyla söyler
+  const ctx = { base: "", now: new Date("2026-12-18T12:00:00+03:00") };
+  const safe = async (konu: string) => ((await islemRehberi.run({ konu }, ctx)).rehberler as { asistaninYapabildigi?: string }[])[0]?.asistaninYapabildigi ?? "";
+  assert.match(await safe("reçeteyi değiştir"), /recete_degisikligi_oner/);
+  for (const konu of ["maaş değiştir", "personel ekle"]) {
+    const text = await safe(konu);
+    for (const n of ["personel_ise_giris", "personel_ucret_degistir", "personel_bitis_ayi"]) assert.match(text, new RegExp(n), `${konu}: ${n}`);
+  }
 });
 
 test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sorusu onu döndürmez; düğmeyi anlatır, asistan mühürlemez", () => {

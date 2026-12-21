@@ -75,6 +75,12 @@ export interface BillDraft {
    * kayıt kontrol bekler (FC-05; missingRateNote). TL faturada ve kur geldiyse null
    */
   missingRate: string | null;
+  /**
+   * Döviz faturası: Paraşüt'teki para birimi ("USD") ve KDV dahil tutarı kendi para biriminde (işaretli, `payable` gibi).
+   * `payable` Paraşüt'ün kuruyla Türk lirasıdır (kur okunamadıysa kur 1: missingRate). Türk lirası faturada null.
+   * Panele gider olarak girmeyen döviz iadesi listede kendi para birimiyle görünür (returns.ts; PARASUT-IADE 4)
+   */
+  foreign: { currency: string; payable: number } | null;
 }
 
 /** Kuru okunamayan döviz faturasının notu (kayıt kontrol bekler) */
@@ -101,6 +107,28 @@ export function isSalesReturn(d: Pick<BillDraft, "itemType" | "contactType" | "s
   if (d.siteProducts) return true;
   if (d.eDocumentKind && RETURN_DOC_TYPES.includes(d.eDocumentKind)) return true;
   return d.itemType === "refund" && d.contactType === "customer";
+}
+
+/**
+ * İade faturasının e-fatura türü bilinmeden yazılamaz mı (PARASUT-IADE 1). Liste ya da tek okuma `active_e_document`'ı
+ * içermediyse (`eDocsRead` false: Paraşüt ilk include'u reddetti, eşitleme geri düşen seçenekle okudu; yeniden denetimin
+ * tek okuması) faturanın bağlı e-belgesi ve türü gelmez: içeri alınmış gelen iade e-faturası (satış iadesi) tedarikçi
+ * kartlı iade faturası gibi eksi gider yazılırdı. Öbür işaretlerden (sitenin ürünü, müşteri kartı) satış iadesi olduğu
+ * zaten belliyse ya da fatura iade değilse tür gerekmez
+ */
+export const refundKindUnknown = (d: Pick<BillDraft, "itemType" | "contactType" | "siteProducts" | "eDocumentKind">, eDocsRead: boolean) =>
+  !eDocsRead && d.itemType === "refund" && !isSalesReturn(d);
+
+/**
+ * Tek gider faturası okumasından (include=active_e_document) e-belge bağı, türü ve satıcının vergi nosu. Bağ hiç gelmediyse
+ * ya da bağlı e-fatura `included`da yoksa null: tür bilinmiyor (refundKindUnknown). Bağ boşsa (`data: null`) e-belge yok
+ */
+export function eDocumentOf(bill: Resource, included: Resource[] | undefined): Pick<BillDraft, "eDocument" | "eDocumentKind" | "eDocumentTaxNo"> | null {
+  const link = bill.relationships?.active_e_document;
+  if (!link || !("data" in link) || Array.isArray(link.data)) return null;
+  if (link.data?.type === "e_invoices" && !indexIncluded(included).has(`e_invoices:${link.data.id}`)) return null;
+  const d = billToDraft(bill, included);
+  return { eDocument: d.eDocument, eDocumentKind: d.eDocumentKind, eDocumentTaxNo: d.eDocumentTaxNo };
 }
 
 /**
@@ -312,6 +340,7 @@ export function billToDraft(bill: Resource, included: Resource[] | undefined, ns
     siteProducts: lines.length > 0 && siteLines === lines.length,
     eDocumentKind: eDocumentKind(eDoc),
     missingRate: foreign && !(fx > 0) ? currency : null,
+    foreign: foreign ? { currency, payable: round2((sign * payable) / rate) } : null,
     description: str(a.description),
     invoiceNo: str(a.invoice_no) ?? str(a.invoice_id),
     // İadede iskonto pozitif kalır (amount − discount = eksi maliyet; fatura formu negatif iskontoyu kabul etmez)

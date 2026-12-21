@@ -315,17 +315,50 @@ iki yol da panelin okuduğu listelere değer:
   düşerdi, müşterinin tam adı tedarikçi olur, faturaların KDV toplamı kayardı.
 - Müşteri kartıyla girilmiş **normal** (iade türünde olmayan) gider faturası sessizce atılmaz: gerçek bir alış da
   olabilir. Kayıt kontrol bekleyen açılır, notunda "Paraşüt'te müşteri kartıyla girilmiş: satış iadesiyse silin" yazar.
+### Tedarikçiden gelen iade e-faturası ve iade faturasının türü
+
+- **Tedarikçiden gelen iade e-faturası:** göndereni Tedarikçiler'de bir kart (ad, diğer ad ya da vergi no) ya da
+  panelde artı tutarlı faturası olan bir firmaysa iade yine gider sayılmaz, ama Paraşüt sayfasında ayrı uyarıdır
+  ("Tedarikçiden N iade e-faturası geldi"; adı ve vergi nosu saklanır). Faturalar'a eksi tutarla girilince ya da satırdaki
+  "Kapat"la listeden düşer. Ad aynı ama iki yanda da geçerli ve farklı vergi no varsa (kartta ya da faturada) aynı adlı
+  başka firmadır, satış carisi sayılır. Gönderenin vergi nosu kartın artı tutarlı bir faturasında o adla geçmişse çelişki
+  yoktur. Bu kural yalnız iadede: Faturalar'ın ve carinin tedarikçi kuralı (ad önce) değişmez.
 - Tedarikçi kartlı iade faturası (işaretlerden hiçbiri yok) eskisi gibi **eksi gider** yazılır, kalemleri alınan
   miktardan düşer.
+- **İade faturasının türü:** fatura listesi e-belge bağını (`active_e_document`) içermediyse (Paraşüt ilk include'u
+  reddetti, eşitleme geri düşen seçenekle okudu; yeniden denetimin tek okuması) bağlı e-faturanın türü bilinmez. Panelde
+  kaydı olmayan ve öbür işaretlerden satış iadesi olduğu belli olmayan iade faturasının türü tek okumayla tamamlanır
+  (`GET purchase_bills/{id}?include=active_e_document`, bir eşitlemede en çok 8 fatura; Paraşüt bu include'u reddederse o
+  eşitlemede yeniden sorulmaz). Gelen iade e-faturası çıkarsa satış iadesidir, gider yazılmaz; e-belgesi yoksa eskisi
+  gibi eksi gider. Tür okunamazsa fatura o eşitlemede yazılmaz, özet "N iade faturasının e-fatura türü okunamadı, gider
+  yazılmadı (sonraki eşitleme yeniden dener)" der. Panelde kaydı olan iade faturası için tür sorulmaz, kayıt eskisi gibi
+  eşitlenir (var olan kayda düzeltme yazılmaz; yeniden denetim de yalnız kayıtlı faturaları okur): bir fatura en çok
+  yazılana kadar sorulur, gider yazılmayan satış iadesi pencerede kaldıkça. Tedarikçi geçmişinde include kişi kişi geri
+  düşer; tür yalnız e-belge bağı gelmeyen kişinin faturaları için sorulur. Paraşüt ilk include'u kabul ettiğinde (olağan
+  durum) ayrıca istek atılmaz.
+### Tedarikçiye iade, döviz iadesi ve eşitleme özeti
+
 - **Tedarikçiye iade panele girmez:** Paraşüt bunu satış faturası olarak tutar, panel satış faturalarını okumaz.
   Tedarikçi e-Fatura kullanıcısıysa iade giden bir iade e-faturasıdır (`direction: outbound`, `IADE`); eşitleme bunları
   listeler (tedarikçi adı `contact_name`, vergi nosu `to_vkn`). Paraşüt sayfası "Tedarikçiye N iade panele girmedi"
   der: Faturalar'da aynı tedarikçiye eksi tutarlı fatura girilince (ad ya da vergi no, ±31 gün, tutar ±1 ₺) listeden
-  kalkar. e-Fatura kullanmayan tedarikçiye iade (e-Arşiv, kâğıt) API'den hiç görünmez: elle eksi fatura girin.
+  kalkar. Her eksi fatura tek bir iadeyi kapatır: aynı tedarikçinin aynı tutarda iki iadesi için iki eksi fatura gerekir.
+  Tedarikçiye iadeler ve tedarikçiden gelen iade e-faturaları birlikte eşlenir; en çok iade kapanacak biçimde, her iade
+  tutarı ve tarihi en yakın faturayı alır. e-Fatura kullanmayan tedarikçiye iade (e-Arşiv, kâğıt) API'den hiç görünmez:
+  elle eksi fatura girin.
+- **Döviz iadesi** (USD, EUR…) kendi para birimiyle saklanır ve gösterilir ("250 USD"), Türk lirasına çevrilmez
+  (girdide `currency`). E-fatura listesi kur vermez; gider faturası yolunda Paraşüt'ün kendi kuruyla (`exchange_rate`)
+  Türk lirası karşılığı yanında durur ("Paraşüt kuruyla 8.625 ₺", `amountTry`), kur okunamadıysa yazılmaz. Satış
+  iadelerinin toplamı Türk lirası ve her döviz ayrı yazılır. Para birimi olmayan (eski ya da Türk lirası) girdi Türk
+  lirasıdır. Döviz iadesi Faturalar'daki eksi faturayla yalnız Paraşüt kuruyla Türk lirası karşılığı varsa eşleşir.
 - Liste `integration_state` › `parasut.returns`'te durur (son 120 gün, türüne göre en çok 60). Satış iadesinde
   müşterinin adı saklanmaz (yalnız tarih, tutar, belge no; site panele yalnız ilk adı verir). Eşitleme özeti yalnız ilk
-  kez görülenleri söyler: "N satış iadesi gider sayılmadı", "N tedarikçiye iade panele girmedi (Paraşüt sayfasında)".
-  Paraşüt sayfasında satış iadeleri bilgi olarak sayıyla görünür.
+  kez görülenleri söyler: "N satış iadesi gider sayılmadı", "N tedarikçiden iade e-faturası gider sayılmadı, kontrol
+  edin", "N tedarikçiye iade panele girmedi (Paraşüt sayfasında)". Daha önce görülmüş bir iadenin göndereni sonraki
+  eşitlemede değişirse (ör. gönderenin kartı Tedarikçiler'de sonradan açıldı, ya da iade içeri alınınca gider faturası
+  yolu kişi kartının türünü gördü) yeni sayılmaz, özet bunu bir kez ayrıca söyler: "N satış iadesi artık tedarikçiden
+  iade e-faturası sayıldı, kontrol edin" ya da "N tedarikçiden iade e-faturası artık satış iadesi sayıldı". "Kapat"
+  denmiş iade uyarıda görünmediği için söylenmez. Paraşüt sayfasında satış iadeleri bilgi olarak sayıyla görünür.
 
 ## 2b. Site (laffogato.net) erişimi panelden alır
 
@@ -991,6 +1024,14 @@ listesini her eşitlemede okur ve gelen her e-faturayı doğrudan fatura olarak 
   indirilir ve `invoice_documents` tablosunda saklanır; sonraki açılışlar anında gelir. `?indir=1` indirir.
 - Paraşüt'te belgesi olmayan faturaya (elle girilmiş, içe aktarılmış) panelden **PDF ya da fotoğraf** eklenir
   (`POST` aynı adres, form alanı `dosya`, en çok 4 MB; tür içerikten denetlenir; fotoğraflar telefonda küçültülür).
+- **Belgesi yok** süzgeci (Faturalar'ın durum çiplerinde ve telefonun süzgeç sayfasında; adreste `?durum=belgesiz`):
+  Paraşüt'e bağlı olmayan (gider faturası da e-faturası da yok) ve panelden dosya yüklenmemiş faturalar, yani satırında
+  "Belgeyi aç" çıkmayanlar (`canHaveDocument`'in tersi, `rules.ts` `isUndocumented`). Muhasebe paketi belge taşımadığı
+  için ([MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md) § 4) ay sonunda muhasebecinin isteyeceği eksikleri listeler. Sayaç
+  öbür süzgeçlere (ay, kategori, Paraşüt'ten, arama) uyar; çip yalnız böyle fatura varken ya da süzgeç açıkken çıkar.
+  Bu süzgeçte her satırda **Belge ekle** düğmesi aynı belge penceresini açar; yükleme bitince liste yenilenir, satır
+  süzgeçten düşer. Yalnız görünüm: kayıt, toplam, bildirim ve muhasebe paketi değişmez; belge listesi sayfayla zaten
+  yükleniyor, ayrı sorgu yok.
 
 ## 6a-1. Kafe dışı faturalar (karaoke box, ortak hesabı)
 
@@ -1064,7 +1105,8 @@ o kararların ("Kalsın") yerini kalem kalem sayma aldı (`tests/fatura-stok-db.
 Paraşüt'ün belgeleri bazı ayrıntıları söylemiyor; ilk gerçek eşitlemede kontrol edin:
 
 - `include=supplier` belgelenen listede yok ama topluluk istemcilerinde çalışıyor; reddedilirse istemci tedarikçisiz
-  ister ve adları `/contacts/{id}`'den okur.
+  ister ve adları `/contacts/{id}`'den okur. Geri düşülen seçeneklerde `active_e_document` yok: iade faturasının
+  e-fatura türü tek okumayla tamamlanır (bkz. 2a, "İade faturasının türü").
 - `gross_total` / `net_total` anlamı her faturada hesapla doğrulanır; eşitleme geçmişinde ve faturalarda tutarlara
   bir kez göz atın.
 - Test (sandbox) ortamı için Paraşüt'ten ayrı bilgiler gerekirse `PARASUT_BASE_URL` ile adres verilebilir.

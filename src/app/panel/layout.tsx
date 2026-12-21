@@ -63,8 +63,8 @@ async function SidebarWithUser() {
       user={{ id: user.id, name: user.name, email: user.email, role: user.role }}
       index={index}
       branch={{ scope: branch.scope, branches, locked: branch.locked, companyWide, subesiz }}
-      // Telefonda alt menünün "Asistan" sekmesi: asistanın kapısıyla aynı koşul (yönetici, ASISTAN_KAPALI değil)
-      assistant={user.role === "admin" && assistantEnabled()}
+      // Telefonda alt menünün "Asistan" sekmesi: asistanın kapısıyla aynı koşul (yönetici ya da müdür, ASISTAN_KAPALI değil)
+      assistant={(user.role === "admin" || user.role === "manager") && assistantEnabled()}
     />
   );
 }

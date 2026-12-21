@@ -417,8 +417,43 @@ test("kategori: önek tablosu iki seviyeli, iki dilli, önekler tekil; her yol k
   assert.ok(sayi >= 100, `gerçek dökümün 113 önekinin büyük çoğunluğu tabloda (${sayi})`);
   assert.equal(dokumKategorisi(MC, "1KHVLU0042", "tr"), "Banyo > Havlu");
   assert.equal(dokumKategorisi(MC, "1khvlu0042", "en"), "Bathroom > Towels", "küçük harfli kod da");
-  for (const belirsiz of ["1KBNYO0001", "1KRYLS9001", "1KMGRC0001", "1KMSRP0001", "1KSUPL0001", "1KZZZZ0001", "ABC", ""]) {
+  for (const belirsiz of ["1KRYLS9001", "1KMGRC0001", "1KZZZZ0001", "ABC", ""]) {
     assert.equal(dokumKategorisi(MC, belirsiz, "tr"), null, `${belirsiz} kategorisiz`);
+    assert.equal(dokumKategorisi(MC, belirsiz, "tr", "Örnek Ürün"), null, `${belirsiz} adla da kategorisiz`);
+  }
+});
+
+test("kategori: karışık önek ürünün adıyla ayrılır (Türkçe harfe duyarsız); adı tutmayan önekin kendi kategorisine ya da kategorisiz", () => {
+  const MC = TEDARIKCI_BICIMLERI.find((b) => b.kod === "madame-coco")!;
+  const durumlar: [string, string | null, string | null, string | null][] = [
+    // [grup kodu, ürün adı, tr, en]
+    ["1KKASE0001", "Örnek Kase 12 cm", "Sofra > Kase", "Tableware > Bowls"],
+    ["1KKASE0002", null, "Sofra > Kase", "Tableware > Bowls"],
+    ["1KKASE0003", "Örnek Mini Tabak", "Sofra > Tabak", "Tableware > Plates"],
+    ["1KKASE0004", "ÖRNEK CAM FIRIN TEPSİSİ", "Mutfak > Fırın kabı", "Kitchen > Bakeware"],
+    ["1KKASE0005", "Örnek Sufle Kabı", "Mutfak > Fırın kabı", "Kitchen > Bakeware"],
+    ["1KMGRC0001", "Örnek Sıvı Sabunluk", "Banyo > Banyo aksesuarı", "Bathroom > Bath accessories"],
+    ["1KMGRC0002", "Örnek Sos ŞİŞESİ 400ml", "Sofra > Sürahi, şişe ve karaf", "Tableware > Jugs, bottles and carafes"],
+    ["1KMGRC0003", "Örnek Peçete Halkası", null, null],
+    ["1KSUPL0001", "Örnek Supla", "Ev tekstili > Amerikan servis", "Home textiles > Placemats"],
+    ["1KBNYO0001", "Örnek 2'li Banyo Seti", "Banyo > Banyo aksesuarı", "Bathroom > Bath accessories"],
+    ["1KMSRP0001", "Örnek Maşrapa", "Banyo > Banyo aksesuarı", "Bathroom > Bath accessories"],
+    ["1KALTA0001", "Örnek Şap Taşı", "Koku ve bakım > Kişisel bakım", "Fragrance and care > Personal care"],
+    // Adla kural yalnız kendi önekinde: başka önekte adında "tabak" geçen ürün önekinin kategorisinde kalır
+    ["1KHVLU0001", "Tabak desenli havlu", "Banyo > Havlu", "Bathroom > Towels"],
+  ];
+  for (const [kod, ad, tr, en] of durumlar) {
+    assert.equal(dokumKategorisi(MC, kod, "tr", ad), tr, `${kod} ${ad ?? "(adsız)"} tr`);
+    assert.equal(dokumKategorisi(MC, kod, "en", ad), en, `${kod} ${ad ?? "(adsız)"} en`);
+  }
+  // Adla kuralı olan her önek tabloda tanımlı önek biçiminde; kuralların sözcükleri boş değil
+  for (const k of MC.kategoriler) {
+    for (const a of k.alt) {
+      for (const x of a.adla ?? []) {
+        assert.equal(MC.onek.exec(x.onek)?.[1], x.onek, `${x.onek} önek biçiminde`);
+        assert.ok(x.adlar.length && x.adlar.every((w) => w.trim()), `${x.onek} sözcükleri dolu`);
+      }
+    }
   }
 });
 

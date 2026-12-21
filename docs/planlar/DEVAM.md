@@ -8,7 +8,43 @@
 
 ### P4 artığı: kırılgan testler
 
-Kaynak metnine bakan testler (`assert.match(src, /…/)`) yeni işlerde davranış testleriyle değiştirilir.
+Kaynak metnine bakan testler (`assert.match(src, /…/)`) yeni işlerde davranış testleriyle değiştirilir. İlk on dosya çevrildi
+(21 Aralık 2026): `grep -rn "assert.match(src" tests` 94 dosyada 353 eşleşmeden 85 dosyada 227'ye indi. Çevrilen her
+denetimin eski testin yakaladığı hatayı yakaladığı kodu bozarak (mutasyon; bozma geri alındı) gösterildi. Sahne
+yardımcıları: `tests/helpers/kanca-sahnesi.ts` (istemci bileşenini kancalarıyla tarayıcısız çizer; sahte pencere / belge /
+dokunma, React 19 geçiş ertelemesi), `tests/helpers/canli-sahnesi.ts` (uyarı motorunun sahteleri). Bilinçli mimari kaynak
+denetimleri kalır (aşağıda "kalır").
+
+| Dosya | Önce → kalan | Davranış testi | Kalır (bilinçli) |
+| --- | --- | --- | --- |
+| terimler | 18 → 1 | Terim bileşeni ve menü kartı kanca sahnesinde | ekranlardaki kullanım taraması (`at`), FACTOR_TIP tek kaynak |
+| hatirlaticilarim | 16 → 0 | çapa/atama eylemleri `hatirlaticilarim-db`; uyarı merkezi sahnede | göç SQL'i, CSS (başka değişkende) |
+| canli-yoklama | 16 → 0 | uyarı merkezi sahne + sahte saat; sağlık ucu; hata sayfaları; tercihler | `"use client"` (Next kuralı), kabukta `awaiting` yok |
+| arayuz-duzeltmeleri | 15 → 0 | karaoke alarmı ve kasaya işle sahnede; Bugün / Yardım / Sayım `arayuz-duzeltmeleri-db` | — |
+| uygulama-modu | 12 → 0 | düzen metadata'sı, AppMode dokunma sahnesi, kurulum kartı; Hesap kartı `uygulama-modu-db` | standalone CSS |
+| sube-rapor | 11 → 0 | ızgara sahnede; eylemler, Gelir-gider, Bugün ve zil `sube-rapor-db` | ModPOS föy karşılaştırmasının geri gelmemesi |
+| stok-kasa | 11 → 0 | altı imzalı uç yol işleyicisiyle; hammadde uçları `stok-kasa-db` | makine ucu oturum kullanmaz, içe aktarma yasağı |
+| kasa-ay-bilgisi | 11 → 0 | boş ay satırı, veri ayları, yükleyici `kasa-ay-bilgisi-db` | saat okumalardan sonra (Next cacheComponents) |
+| veritabani-baglanti | 10 → 0 | havuz ayarları createDb'den; $client ve süre satırı `veritabani-baglanti-db`; para günlüğü `para-bicimi-db` | — |
+| recete-onay | 7 → 0 | öneri, geri çekme, karar `recete-onay-db` (gerçek oturum, eşzamanlı karar) | — |
+
+Davranışla yakalanamayan üç bozma: kasanın özel gün süzgeci (`kind = 'kapali'`; `closedDaysIn` yeniden süzer, eşdeğer),
+dünkü kasa devrinin kasa şubesi (`kasaSubesi` zaten kasanın şubesi, eşdeğer), reçete önerisinin bekleyen araması
+(durum koşulu kalksa Postgres yine bekleyeni önce verdi; bekleyenlere tekil dizin ve güncellemenin koşulu zaten korur).
+
+Kalan dosyalar (eşleşme sayısına göre; ad `tests/<ad>.test.ts`). Bir kısmı bilinçli mimari denetimdir ve çevrilirken kalır
+(ör. yonetici-guvenlik'te "başka yerde kullanılmaz", sohbet ucunun uygulama / geri alma eylemlerini içe aktarmaması,
+içe aktarma ağacı taramaları):
+
+| Eşleşme | Dosya | Dosyalar |
+| --- | --- | --- |
+| 7 | 2 | bugun, giris-cihaz |
+| 6 | 5 | bordro-ayarlari, magaza-mal-kabul, site-urun-ekle, uyari, yonetici-guvenlik |
+| 5 | 7 | pompa, satis-eslestirme-ue2, sayim-sube, sihirbaz-cift-dokunus, sube-gorunumu, sube-okuma, sube-yayini |
+| 4 | 13 | foto-ucuz-once, kacak, konsol-sihirbazlari, kontrol-listeleri, odenmez-ciro, onay-kuyrugu, perakende-katalog, perakende-vergi, stok-defteri-fatura-db, sube-ayrimi-alanlar-6, tukendi, uyari-sesi-saatleri, zil-odemeler |
+| 3 | 9 | asistan-ses-pel5, bildirim-alicilari, karaoke-doluluk, kenar-cubugu, migrations, mk4c-yukleme-kalkti, panel-hiz, satis-kaynagi, sube-secici |
+| 2 | 20 | asil-yonetici, asilpos-baglanti-kimlik, asilpos-metin, cari-sayfa, claude-guvenlik, fatura-sube, hizli-siparis-kaldirildi, kasa-guncelleme, kasa-raporu, modpos-kasa, para-kapsami, parola-kurtarma, reminders, sayfa-basligi, sayim-hiz, stok-belgesi, stok-defteri-paket-db, sube-ayrimi-alanlar, veritabani-canli-tut, zil-bildirim-sifre |
+| 1 | 29 | ai-istemci, asilpos, asilpos-tokenkablo, cari-ay, cari-kasa-sube, donem-kapanisi-genis-db, fiyatlar, gelir-gider-baglanti, gerekceli-artiklar, hatirlaticilar-digest, iade-karti-metni, kacak-magaza, karaoke-istek, kasa-duzeltme-istegi, kasa-istek, kullanicilar-erisim, magaza-urun, paket-kitap-yuvarlama, predeploy, roller, satis-sube-form-db, sayim-ekle, site-ping-isi, stok-defteri-satis, sube-ayarlari-2, terimler, whatsapp-tek-kaynak, yonetici-onayi, zayi-ikram |
 
 ### P8. Fotoğraf okuma doğruluğu (orta)
 
@@ -36,11 +72,12 @@ olduğu iş başlamadan koddan bakılır.
   Bilinen, hata değil: süren ayda "Tümü" ile şube personel hücrelerinin toplamı hücre başına en çok 1 kuruş, personel
   bölümü ve kâr 2 kuruş ayrılabilir; ay bitince fark yok (tek kuruş politikası;
   `tests/personel-bordro-surum3.test.ts`).
-- **Paraşüt'ten gelen İADE e-faturası:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış
-  İADE eksi gider yazılır (eski davranış). `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli
-  ve farklı vergi nosuyla çelişse de tedarikçi sayar (kural yalnız `invoicedFrom`'da). Tek eksi fatura eşleşen bütün kayıtları
-  kapatır (aynı tedarikçi, ±31 gün, ±1 ₺); döviz iade e-faturası ham tutarıyla ₺ diye görünür; iadenin etiketi sonraki
-  eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz.
+- **Paraşüt'ten gelen İADE e-faturası:** bilinen beş açığın beşi de kapandı (PARASUT-IADE 1–5; docs/PARASUT.md §2a).
+  Kalan: geçmişte yanlış yazılmış kayıtlara toplu düzeltme yapılmadı (yalnız bundan sonraki eşitleme doğru davranır;
+  pencerede yeniden görülen fatura eşitlemenin olağan kuralıyla düzelir); döviz tedarikçiye iadesi (e-fatura listesi kur
+  vermez) Faturalar'daki eksi faturayla kendiliğinden eşleşmez; ilk include reddedilip iade faturasının türü tek okumayla
+  da hiç okunamazsa (Paraşüt `active_e_document`'ı tek okumada da reddeder ya da bağlı e-faturayı vermezse) yeni iade
+  faturası eksi gider yazılmaz, özet her eşitlemede söyler; panelde kaydı olan iade faturası eskisi gibi eşitlenir.
 - **Sesli asistan (EL1):** canlı ElevenLabs'te telaffuz sözlüğünün yüklenmesi ve ajana bağlanması, Türkçe sesin alias'ları
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı

@@ -183,20 +183,35 @@ export interface BatchPlan {
 }
 
 /**
- * Toplu vardiya kartının ortak yarısı: fark, sınır (en çok SHIFT_BATCH_MAX hücre), kapalı ay, part-time farkı, uyarılar.
- * Değişiklik yoksa, sınır aşılırsa ya da kapalı aya düşen gün varsa kart açılmaz (ToolInputError)
+ * Müdürün kartı (AS1-6): part-time ücretinin farkı hiç hesaplanmaz, kartta ne satırı ne notu olur (Maaşlar, işçilik tutarı
+ * ve günlük ücret müdüre kapalı; docs/ROLLER.md › Müdür). Hangi kişinin part-time olduğu da söylenmez
  */
-export async function batchPlan(branch: Pick<BranchRow, "id" | "currency">, monday: string, targets: readonly ShiftTarget[], noChange: string, now: Date, limitHint = "İsteği bölün (ör. kişi kişi ya da gün gün)."): Promise<BatchPlan> {
+export const NO_WAGES: { money: OpMoney[]; note: string | null } = { money: [], note: null };
+
+/**
+ * Toplu vardiya kartının ortak yarısı: fark, sınır (en çok SHIFT_BATCH_MAX hücre), kapalı ay, part-time farkı, uyarılar.
+ * Değişiklik yoksa, sınır aşılırsa ya da kapalı aya düşen gün varsa kart açılmaz (ToolInputError). `wages` false ise
+ * (müdürün kartı) ücret farkı ve ücreti anan uyarı yok (NO_WAGES)
+ */
+export async function batchPlan(
+  branch: Pick<BranchRow, "id" | "currency">,
+  monday: string,
+  targets: readonly ShiftTarget[],
+  noChange: string,
+  now: Date,
+  limitHint = "İsteği bölün (ör. kişi kişi ya da gün gün).",
+  wages = true,
+): Promise<BatchPlan> {
   const diff = batchDiff(monday, targets);
   if (!diff.cells) throw new ToolInputError(`${noChange}; değişiklik yok, kart açılmadı.`);
   if (diff.cells > SHIFT_BATCH_MAX) throw new ToolInputError(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. ${limitHint}`);
   const closed = await closedMonthRefusal(diff.dates);
   if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
-  const { money, note } = await partTimeMoney(branch, monday, diff.changed);
+  const { money, note } = wages ? await partTimeMoney(branch, monday, diff.changed) : NO_WAGES;
   const warnings = ["Tek Onayla bütün hücreleri birlikte yazar (biri yazılamazsa hiçbiri yazılmaz); tek Geri al hepsini geri alır.", "Personel planı Vardiya ekranında görür; vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider."];
   if (note) warnings.push(note);
   // Yabancı para birimli şubede part-time ücreti, yemek kartı ve bordro yok (YABANCI_PART_TIME_NOTU): uyarı onları anmaz
-  const gecmis = yabanciParada(subeParasi(branch).birim) ? "Geçmiş günler değişiyor." : "Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.";
+  const gecmis = !wages || yabanciParada(subeParasi(branch).birim) ? "Geçmiş günler değişiyor." : "Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.";
   if (diff.dates.some((d) => d < todayTR(now))) warnings.unshift(gecmis);
   if (diff.clears) warnings.unshift("Kırmızı hücreler plandan çıkar (boşaltılır); Geri al geri yazar.");
   return {

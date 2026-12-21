@@ -232,6 +232,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/urunler",
     steps: ["Ürünler › ürünü açın › Reçete.", "Satırın miktarını değiştirin › Kaydet; çakışma çıkarsa hangisinin kalacağını seçin."],
     actions: ["saveRecipe"],
+    instead: "Tek satırlık değişikliği (bir hammaddenin miktarı ya da yeni hammadde satırı) asistan öneri kartıyla açabilir (recete_degisikligi_oner); reçete hemen değişmez, öneri Onaylar'a düşer.",
   },
   {
     id: "site-bagla",
@@ -363,6 +364,16 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["addStockTransfer", "saveStockLedgerKip"],
   },
   {
+    id: "ozet-tabani",
+    kind: "rehber",
+    topic: "Başka para birimli şubenin haftalık özet tabanı",
+    keywords: ["haftalık özet tabanı", "özet tabanı", "en küçük tutar", "haftalık özet eşiği"],
+    why: "Şubenin haftalık özetine hangi tutarın madde olarak gireceğini değiştirir; tutar şubenin parasıyla yazılır, çevrilmez. Yalnız yönetici, yalnız para birimi Türk lirası olmayan şubede.",
+    path: "/panel/subeler",
+    steps: ["Şubeler › şube › Haftalık özetin tabanı › tutarlı madde (ve stok farkı) › Kaydet.", "Boş bırakılırsa bugünkü sayılar geçer (100, stok farkında 500)."],
+    actions: ["saveOzetTabani"],
+  },
+  {
     id: "stok-duzeltme-iptal",
     kind: "rehber",
     topic: "Tutarlı mal girişi, stok düzeltmesi ve stok kaydını iptal etmek",
@@ -389,6 +400,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
       "Kategoriler için Aylık harcamalar › Kategoriler ya da Ayarlar › Ürün kategorileri.",
     ],
     actions: ["saveStaff", "saveExpenseCategory", "saveCategories", "convertFixedToMonthly"],
+    instead: "Tek kişinin işe girişini, ücret değişikliğini (bu aydan itibaren ya da yalnız bu ay) ve son çalıştığı ayı asistan onay kartıyla hazırlayabilir (personel_ise_giris, personel_ucret_degistir, personel_bitis_ayi); kategoriler ve sabit gider ekrandan.",
   },
   {
     id: "gider-duzelt",
@@ -452,6 +464,8 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/ayarlar#oranlar",
     steps: ["Ayarlar › ilgili bölüm (Oranlar, Stok değerleme, Personel bordrosu (#bordro)).", "Alanı değiştirin › Kaydet."],
     actions: ["saveSettings", "saveStockValuationStart", "savePayrollSettings"],
+    instead:
+      "Ay bazlı tek bir genel ayarı (satış KDV'si, POS komisyonu, kartlı satış oranı, fire payı, yemek kartı, alış KDV'leri) asistan onay kartıyla bir aydan itibaren ya da yalnız o ay için değiştirebilir (aylik_ayar_degistir); kapsam söylenmediyse sorar.",
   },
   {
     id: "fatura-kategorileri",
@@ -490,6 +504,20 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/ayarlar#sirket",
     steps: ["Ayarlar › Şirket tipi.", "Tipi seçin; limited ve anonimde ilk kez kuruluş sorusunu ve kuruluş yılını yanıtlayın › Kaydet."],
     actions: ["saveCompanyType"],
+  },
+  {
+    id: "islem-gecmisi",
+    kind: "rehber",
+    topic: "İşlem geçmişinde eski kayıtları aramak ve CSV indirmek",
+    keywords: ["işlem geçmişi", "eski kayıtlar", "kim değiştirdi", "kim sildi", "değişiklik geçmişi", "işlem geçmişi csv"],
+    why: "Kişi adları ve e-postalarıyla bütün denetim kaydını tarar; asistan işlem geçmişini okumaz, kişi kayıtlarını sohbete taşımaz.",
+    path: "/panel/ayarlar#gecmis",
+    steps: [
+      "Ayarlar › İşlem geçmişi: son 60 kayıt; arama, tür ve kişi süzgeçleri bunların içinde çalışır.",
+      "Daha eskisi için Daha eski kayıtlar › aralığı seçin (bu hafta, bu ay, geçen ay ya da en çok 366 günlük özel aralık), tür, kişi ve aranacak sözcük › Ara.",
+      "Kayıtlar 50'şer gelir; Daha fazla sonrakini ekler. Görünen listeyi CSV indir yalnız yüklenen satırları indirir.",
+    ],
+    actions: ["eskiIslemKayitlari"],
   },
   {
     id: "asilpos-gunu-sil",

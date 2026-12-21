@@ -10,12 +10,13 @@
  */
 
 import { paraBicimi, PARA_BILINMIYOR } from "@/lib/format";
+import { parseNumberTR } from "@/lib/calc/expr";
 import { kurus } from "@/lib/money";
 
 import type { OpName } from "./op-specs";
 
 /**
- * Risk (tasarım § 4.7): `yuksek` para hareketi ya da ücret değişikliği (ileride çift onay ister), `orta` maliyet, fiyat ve
+ * Risk (tasarım § 4.7): `yuksek` para hareketi ya da ücret yazımı (çift onay: kart tutarı yeniden yazdırır, AS1-5), `orta` maliyet, fiyat ve
  * plan gibi hesabı değiştiren yazım, `dusuk` işaret ve hatırlatma. Silme, şifre isteyen iş, anahtar ve kişi hesabı
  * sözleşmeye hiç girmez (hariç).
  */
@@ -24,11 +25,17 @@ export type OpRisk = "dusuk" | "orta" | "yuksek";
 /** Yazımın kapsamı: `sube` şubeye özgü (panelde "Tümü" seçiliyken asistan şubeyi sorar), `isletme` işletme geneli, `menu` bütün şubelerin ortak menüsü */
 export type OpScope = "sube" | "isletme" | "menu";
 
+/** Asistanın işlem kartını açabilen roller (personel hiçbir kartı açamaz) */
+export type OpRole = "admin" | "manager";
+
 export interface OpMeta {
   risk: OpRisk;
   scope: OpScope;
-  /** Kartı kimler açıp onaylayabilir; bugün yalnız yönetici (müdür kendi şubesinde sonraki dalgada) */
-  roles: readonly "admin"[];
+  /**
+   * Kartı kimler açıp onaylayabilir (AS1-6): yönetici her işlemde; müdür yalnız `MANAGER` listesindekilerde, yalnız kendi şubesinde
+   * ve rolünün ekranda zaten yaptığı işte (asıl eylem kendi yetki denetimini yine çalıştırır). Personel hiçbirinde
+   */
+  roles: readonly OpRole[];
   /** Çağrılan sunucu eylemi, docs/ASISTAN-ISLEMLER.md § 2'deki gibi `dosya.ts:işlev` (src/server/actions altında) */
   action: `${string}.ts:${string}`;
   /** Geri alma: `kart` sonuç kartının Geri al'ı (1 saat), `ekran` yalnız ilgili ekrandan */
@@ -43,6 +50,12 @@ export interface OpMeta {
 }
 
 const ADMIN = ["admin"] as const;
+/**
+ * Müdüre de açık işlemler (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19): rolünün ekranda yaptığı, şubeye özgü ve tutar
+ * yazmayan işler (vardiya planı `vardiya.yaz`, zayi ve ikram ile stok sayımı `kayit.yaz`). Kart yalnız kendi şubesinde
+ * açılır ve onaylanır; part-time ücretinin farkı müdürün kartına hiç hesaplanmaz (Maaşlar ona kapalı)
+ */
+const MANAGER = ["admin", "manager"] as const;
 
 export const OP_META: { readonly [N in OpName]: OpMeta } = {
   urun_tukendi_yap: { risk: "dusuk", scope: "menu", roles: ADMIN, action: "menu-status.ts:setSoldOut", undo: "kart", money: false },
@@ -56,15 +69,48 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   urun_fiyati_degistir: { risk: "orta", scope: "menu", roles: ADMIN, action: "products.ts:updateProductPrice", undo: "kart", money: true },
   kasadan_cikan_ekle: { risk: "orta", scope: "sube", roles: ADMIN, action: "cash-outs.ts:saveCashOut", undo: "ekran", money: true },
   harcama_ekle: { risk: "orta", scope: "sube", roles: ADMIN, action: "expenses.ts:saveExpenseEntry", undo: "ekran", money: true },
-  zayi_ikram_ekle: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "waste.ts:addWasteEntry", undo: "ekran", money: false },
+  zayi_ikram_ekle: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "waste.ts:addWasteEntry", undo: "ekran", money: false },
   // Sürekli stok (ST1-7): faturasız malın girişi; tutarsız (son alış fiyatıyla), tek malzeme; iptal yalnız ekrandan
   mal_girisi_ekle: { risk: "orta", scope: "sube", roles: ADMIN, action: "stok-girisi.ts:addStockEntries", undo: "ekran", money: false },
-  vardiya_hucre_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
+  vardiya_hucre_yaz: { risk: "orta", scope: "sube", roles: MANAGER, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
   // Toplu vardiya (AS1-2): tek kart, tam fark, tek Geri al; part-time ücretinin farkı kartta
-  vardiya_hafta_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
-  vardiya_hafta_kopyala: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
-  vardiya_gun_bosalt: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
+  vardiya_hafta_yaz: { risk: "orta", scope: "sube", roles: MANAGER, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
+  vardiya_hafta_kopyala: { risk: "orta", scope: "sube", roles: MANAGER, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
+  vardiya_gun_bosalt: { risk: "orta", scope: "sube", roles: MANAGER, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
+  // Personel (AS1-5): kişi başına maaş tutarı yalnız kartta (moneyPersonal). Ücret yazan iki kart yüksek risk (çift onay);
+  // işe giriş yeni kayıt açar, geri alması (silme) yalnız ekrandan. Bitiş ayı tutar yazmaz, kartla geri alınır
+  personel_ise_giris: { risk: "yuksek", scope: "sube", roles: ADMIN, action: "costs.ts:hireStaff", undo: "ekran", money: true, moneyPersonal: true },
+  personel_bitis_ayi: { risk: "orta", scope: "sube", roles: ADMIN, action: "costs.ts:endStaff", undo: "kart", money: true, moneyPersonal: true },
+  personel_ucret_degistir: { risk: "yuksek", scope: "sube", roles: ADMIN, action: "costs.ts:setStaffPay", undo: "kart", money: true, moneyPersonal: true },
+  // Reçete satırı (AS1-5): reçete değişmez, öneri Onaylar'a düşer (proposeRecipeChanges); Geri al öneriyi geri çeker
+  recete_degisikligi_oner: { risk: "orta", scope: "menu", roles: ADMIN, action: "recipe-requests.ts:proposeRecipeChanges", undo: "kart", money: true },
+  // AS1-6: sayımın tek satırı (miktar; tutar yok, mal girişi gibi). Geri al eski miktarla aynı eylem; ilk sayım kartla geri alınmaz
+  sayim_miktari: { risk: "orta", scope: "sube", roles: MANAGER, action: "stock.ts:saveStockCounts", undo: "kart", money: false },
+  // AS1-6: ay bazlı genel ayar (işletme geneli); para etkisi ayın net kârı, motorun Gelir-gider hesabıyla. Geri al eski sürümleri yazar
+  aylik_ayar_degistir: { risk: "orta", scope: "isletme", roles: ADMIN, action: "settings.ts:saveSettings", undo: "kart", money: true },
 };
+
+/** Rol bu işlemin kartını açıp onaylayabilir mi (sözleşmenin `roles`'u; personel ve tanınmayan rol hiçbirinde) */
+export const opAllowed = (name: OpName, role: string): boolean => (OP_META[name].roles as readonly string[]).includes(role);
+
+/**
+ * Kişiye bağlı para etkisinin modele giden tek satırı (tutarsız): vardiyada part-time ücreti (AS1-2, metni değişmez),
+ * personel kartlarında maaş (AS1-5)
+ */
+export function personalMoneyNote(name: OpName): string {
+  return name.startsWith("personel_") ? "Bordro maliyeti farkı kartta gösterildi (tutar yalnız kartta)" : "Part-time ücret farkı kartta gösterildi (tutar yalnız kartta)";
+}
+
+/**
+ * Yüksek riskli kartın çift onayı (docs/planlar/asistan-2.md § 4.7): kullanıcı Onayla'dan sonra tutarı yeniden yazar. Yazılan
+ * metin Türkçe ya da İngilizce sayı ("12.500", "12500", "12.500,50", "12500.5", "₺", "TL" olabilir); kuruşu kuruşuna aynı
+ * olmalı. Yüzde, boş ve okunamayan metin tutmaz. Tarayıcı ve sunucu aynı işlevle denetler
+ */
+export function typedAmountMatches(typed: unknown, amount: number): boolean {
+  if (typeof typed !== "string" || typed.includes("%") || typed.length > 40 || !Number.isFinite(amount)) return false;
+  const v = parseNumberTR(typed);
+  return v !== null && kurus(v) === kurus(amount);
+}
 
 /** Para etkisinin bir satırı: ne, ne kadar (₺; artı artış, eksi azalış), hangi ay (YYYY-AA, varsa) */
 export interface OpMoney {
