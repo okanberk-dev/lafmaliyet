@@ -37,7 +37,7 @@ import { addExtraMinutes, MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
 import { cancelKaraokeReminder, findDeskExternalId, scheduleKaraokeReminder } from "@/server/karaoke/reminders";
 import { ensureKaraokeFresh, syncKaraoke } from "@/server/karaoke/sync";
 import { endKaraokeCore, proposeKaraokeDelete, removeKaraokeTimerCore, reopenKaraokeCore, reviewKaraokeDeleteCore } from "@/server/karaoke/timer";
-import { pushNewRequest } from "@/server/staff-requests/push";
+import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zOptText, type ActionResult } from "./util";
@@ -300,6 +300,7 @@ export async function reviewKaraokeDeleteRequest(input: z.input<typeof reviewSch
     const me = adminActor(await requireAdmin());
     const data = reviewSchema.parse(input);
     const out = await reviewKaraokeDeleteCore(getDb(), me, data);
+    pushDecision(out.request);
     refresh();
     return { status: out.status };
   });

@@ -20,7 +20,7 @@ import { formTillBranch, withBranchScope } from "@/server/branch-scope";
 import { attachCashOutReceiptCore, proposeCashOutChange, proposePhotoRemoval, reviewCashOutRequestCore, reviewPhotoRemovalCore } from "@/server/cash-outs/requests";
 import { getDb, schema as s } from "@/server/db";
 import { kayitParasi } from "@/server/para";
-import { pushNewRequest } from "@/server/staff-requests/push";
+import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zAmount, zDate, zOptText } from "./util";
@@ -147,6 +147,7 @@ export async function reviewCashOutRequest(input: z.input<typeof reviewSchema>) 
     const branchRefusal = await reviewBranchRefusal(getDb(), me, data.id);
     if (branchRefusal) throw new UserError(branchRefusal);
     const out = await reviewCashOutRequestCore(getDb(), asActor(me, opsLevel(me.role)), { ...data, note: data.note });
+    pushDecision(out.request);
     const who = `${genitive(out.request.requestedByName)} isteği`;
     const note = out.request.reviewNote ? ` · not: ${out.request.reviewNote}` : "";
     if (out.status === "rejected") {
@@ -182,6 +183,7 @@ export async function reviewPhotoRemoval(input: z.input<typeof photoReviewSchema
     const branchRefusal = await reviewBranchRefusal(getDb(), me, data.id);
     if (branchRefusal) throw new UserError(branchRefusal);
     const out = await reviewPhotoRemovalCore(getDb(), asActor(me, opsLevel(me.role)), data);
+    pushDecision(out.request);
     const note = out.request.reviewNote ? ` · not: ${out.request.reviewNote}` : "";
     const head = `${PHOTO_KIND_LABEL[out.payload.photoKind]} · ${longDateTR(out.payload.day)} · ${out.request.requestedByName} istedi`;
     if (out.status === "approved") {

@@ -1,10 +1,13 @@
 import "server-only";
 
-import { and, eq, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
 import { after } from "next/server";
 
+import { decisionPushText, DECISION_PUSH_STATUSES, isDecisionPushStatus } from "@/lib/istek-sonucu";
+import { karaokeRequestWhen } from "@/lib/karaoke/timer-requests";
 import { RETIRED_REQUEST_KINDS, requestPushText, type StaffRequestKind } from "@/lib/staff-requests";
 import { listBranches } from "@/server/branches";
+import { wasteRequestItem } from "@/server/data/waste-requests";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { sendPush, type PushResult } from "@/server/push/send";
 
@@ -12,10 +15,13 @@ import { requestBranches, silinenSubeIstekleri } from "./branch";
 import type { StaffRequestRow } from "./core";
 
 /*
- * Onay isteğinin telefon bildirimi (docs/ONAYLAR.md › Bildirimler): personel yeni bir istek açınca, push aboneliği olan
- * ve "Onay bildirimleri" açık yöneticilere kısa bildirim (kim, ne istedi, şube; dokununca Onaylar'daki kart). Yalnız
- * istek ilk açıldığında: aynı isteğin güncellemesi (sürüm artar) ve çift dokunuş (aynı istemci anahtarı) yeniden
- * göndermez. Metinde tutar yok (başlık tutarsızdır, personelin nedeni yazılmaz).
+ * Onay isteklerinin telefon bildirimleri (docs/ONAYLAR.md › Bildirimler), ikisi de konu "approvals":
+ * - Yöneticiye yeni istek (pushNewRequest): personel yeni bir istek açınca, push aboneliği olan ve "Onay bildirimleri"
+ *   açık yöneticilere kısa bildirim (kim, ne istedi, şube; dokununca Onaylar'daki kart). Yalnız istek ilk açıldığında:
+ *   aynı isteğin güncellemesi (sürüm artar) ve çift dokunuş (aynı istemci anahtarı) yeniden göndermez. Metinde tutar yok
+ *   (başlık tutarsızdır, personelin nedeni yazılmaz).
+ * - Personele isteğinin sonucu (pushDecision): yönetici ya da müdür isteği onaylayınca ya da reddedince yalnız isteyen
+ *   kişiye; metin src/lib/istek-sonucu.ts (zilin başlığı, sabit gövde; not, tutar ve neden yok).
  */
 
 /**
@@ -60,4 +66,66 @@ export async function sendRequestPush(db: DB, id: number): Promise<PushResult | 
   const branchName = open.length > 1 && branchId ? (branches.find((b) => b.id === branchId)?.name ?? null) : null;
   const text = requestPushText({ id: row.id, kind: row.kind as StaffRequestKind, title: row.title, requestedByName: row.requestedByName, branchName });
   return sendPush("approvals", { kind: "approvals", ...text }, { userIds: admins.map((a) => a.id), ttl: 24 * 3600, urgency: "normal" });
+}
+
+/**
+ * Karar eylemi çekirdekten (işlem bitti, karar yazıldı) hemen sonra çağırır: kararın sonucu isteyen kişiye yanıttan
+ * sonra gider (`after`; yöneticinin "Onaylandı"sı beklemez, bildirim servisi düşse de karar etkilenmez). Yalnız onay ve
+ * ret: kapanan (superseded), süresi dolan, kaldırılan ve geri çekilen istek bildirmez. Hata fırlatmaz.
+ */
+export function pushDecision(row: Pick<StaffRequestRow, "id" | "status">): void {
+  if (!isDecisionPushStatus(row.status)) return;
+  const id = row.id;
+  try {
+    after(() =>
+      sendDecisionPush(getDb(), id).catch((e: unknown) => {
+        console.error("[push] istek sonucu", (e as Error).message);
+      }),
+    );
+  } catch {
+    // İstek dışında (betik, test) bildirim gönderilmez
+  }
+}
+
+/**
+ * İsteğin sonucunu isteyen kişiye gönderir. İstek yeniden okunur: gönderim anında hâlâ onaylı ya da reddedilmişse
+ * (arada kaldırılmadıysa) gider. Alıcı yalnız isteyen (kişiye özel; sendPush etkin hesaba ve aboneliğin "approvals"
+ * tercihine bakar, personelin cihazında anahtar yok, varsayılan açık); kararı veren kendisiyse, isteyenin hesabı
+ * silindiyse ya da isteğin şubesi Silinenler'deyse gönderilmez. Gönderilecek yoksa null.
+ */
+export async function sendDecisionPush(db: DB, id: number, now = new Date()): Promise<PushResult | null> {
+  const r = s.staffRequests;
+  const [row] = await db
+    .select({ id: r.id, kind: r.kind, subject: r.subject, day: r.day, title: r.title, payload: r.payload, status: r.status, requestedBy: r.requestedBy, reviewedBy: r.reviewedBy, reviewNote: r.reviewNote })
+    .from(r)
+    .where(and(eq(r.id, id), inArray(r.status, [...DECISION_PUSH_STATUSES]), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])))
+    .limit(1);
+  if (!row?.requestedBy || row.requestedBy === row.reviewedBy) return null;
+  // Şubesi Silinenler'de olan istek (karaoke sayacının isteği şubenin değil; branch.ts › silinenSubeIstekleri gibi)
+  const branchId = (await requestBranches(db, [row])).get(row.id) ?? null;
+  if (row.kind !== "karaoke-sil" && branchId) {
+    const [b] = await db.select({ deletedAt: s.branches.deletedAt }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    if (b?.deletedAt) return null;
+  }
+  // Reddedilen kapalı gün: o güne rapor girildiyse raporun yolu personelde (zildeki gibi)
+  const reported =
+    row.kind === "kapali-gun" && row.status === "rejected" && row.day && branchId
+      ? (await db.select({ id: s.cashReports.id }).from(s.cashReports).where(and(eq(s.cashReports.date, row.day), eq(s.cashReports.branchId, branchId))).limit(1)).length > 0
+      : false;
+  const text = decisionPushText(
+    {
+      id: row.id,
+      kind: row.kind as StaffRequestKind,
+      status: row.status,
+      title: row.title,
+      day: row.day,
+      noted: Boolean(row.reviewNote?.trim()),
+      item: row.kind === "zayi-gec" || row.kind === "zayi-sil" ? wasteRequestItem(row.kind, row.payload) : null,
+      when: row.kind === "karaoke-sil" ? karaokeRequestWhen(row.payload) : null,
+      reported,
+    },
+    now,
+  );
+  if (!text) return null;
+  return sendPush("approvals", { kind: "approvals", ...text }, { userIds: [row.requestedBy], ttl: 24 * 3600, urgency: "normal" });
 }

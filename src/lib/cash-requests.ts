@@ -450,6 +450,15 @@ export function staffResultBell(o: {
   return { title, body: o.note ? `Yönetici: ${o.note}` : RESULT_BODY[o.kind][o.status] };
 }
 
+/**
+ * Personelin kasa isteğinin sonucundan gidilen yer (zil ve telefon bildirimi; `follow` closedFollowUp'tan, kapalı gün
+ * dışında "staff"): sonuç çoğu zaman sabah gelir; gün hâlâ personele açıksa (ya da geç rapor girilecekse) o güne, değilse
+ * Kasa'nın altındaki İsteklerim'e
+ */
+export function staffResultHref(day: string, now: Date, follow: "staff" | "late" | "admin"): string {
+  return follow === "late" || staffCanReport(day, now) ? `/panel/kasa?gun=${day}` : "/panel/kasa#isteklerim";
+}
+
 /** Reddedilen ya da kaldırılan kapalı gün bildiriminden sonra raporun yolu, gün personelde değilse (personelin zili) */
 export const CLOSED_FOLLOW_UP_TEXT = {
   late: "Kafe açıktıysa raporu Z fotoğrafıyla geç rapor olarak girin; yönetici onaylar.",
