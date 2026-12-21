@@ -5,7 +5,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { before, test } from "node:test";
+
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { alarmRinging, startAlarm, stopAlarm } from "../src/components/panel/live/sounds";
 import {
@@ -30,7 +33,11 @@ import {
   userRepeatLabel,
   whenLabel,
 } from "../src/lib/user-reminders";
-import { semaKaynagi } from "./helpers/bolunmus-kaynak";
+import type { UserReminderDTO } from "../src/server/data/user-reminders";
+import type { KaraokeSessionDTO } from "../src/lib/karaoke/session";
+import type { LiveResponse } from "../src/lib/live";
+import { cagrilar, canli, canliKur, canliSifirla, canliVeri, karaokeOturumu, motorOrtami, zamanla } from "./helpers/canli-sahnesi";
+import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
 
 /** Türkiye saatiyle an: "2026-10-21 15:30" → Date */
 const tr = (s: string) => new Date(`${s.replace(" ", "T")}:00+03:00`);
@@ -126,24 +133,8 @@ test("düzenlemede serinin saati: elle değişen saat yeni saat, değişmeyen (e
   assert.equal(anchorTimeOnEdit({ dueTime: null, anchorTime: null }, "08:30"), "08:30", "saat eklendi");
   assert.equal(anchorTimeOnEdit({ dueTime: "09:00", anchorTime: null }, "09:00"), "09:00", "çapasız eski satır");
 
-  const src = readFileSync(join(process.cwd(), "src/server/actions/user-reminders.ts"), "utf8");
-  // Ekleme ve düzenleme çapayı yazar
-  assert.match(src, /anchorDate: data\.dueDate,\s+anchorTime: data\.dueTime,/);
-  assert.match(src, /const anchorTime = anchorTimeOnEdit\(prev, data\.dueTime\);/);
-  assert.match(src, /\.set\(\{ \.\.\.data, anchorDate, anchorTime, active: true, updatedAt: new Date\(\) \}\)/);
-  // Yaptım serinin saatiyle ilerler
-  const tamam = src.slice(src.indexOf("export async function completeUserReminder"), src.indexOf("const snapshotSchema"));
-  assert.match(tamam, /completeTarget\(\{ dueDate: r\.dueDate, dueTime: r\.dueTime, anchorDate: r\.anchorDate, anchorTime: r\.anchorTime, repeat: r\.repeat as UserRepeat \}, todayTR\(\)\)/);
-  assert.match(tamam, /\.set\(target \? \{ \.\.\.target, doneAt: new Date\(\), updatedAt: new Date\(\) \}/);
-  // Erteleme ve geri al çapalara dokunmaz
-  for (const name of ["postponeUserReminder", "restoreUserReminder"]) {
-    const start = src.indexOf(`export async function ${name}`);
-    const next = src.indexOf("\nexport ", start + 1);
-    assert.doesNotMatch(src.slice(start, next < 0 ? undefined : next), /anchor/, name);
-  }
-  // Şema ve göç: eski satırların saati bugünkü saatleri
-  const sema = semaKaynagi();
-  assert.match(sema, /anchorTime: text\("anchor_time"\),/);
+  // Eylemlerin çapayı yazması, ertelemenin ve geri almanın dokunmaması: tests/hatirlaticilarim-db.test.ts
+  // Göç: eski satırların saati bugünkü saatleri (göç dosyası değişmez; sütun ve eylemler veritabanı testinde)
   const goc = readFileSync(join(process.cwd(), "drizzle/0060_hatirlatici_saat_capasi.sql"), "utf8");
   assert.match(goc, /ALTER TABLE "user_reminders" ADD COLUMN "anchor_time" text;/);
   assert.match(goc, /UPDATE "user_reminders" SET "anchor_time" = "due_time" WHERE "anchor_time" IS NULL;/);
@@ -181,49 +172,162 @@ test("ses seçenekleri: üçü de tanımlı, varsayılan bugünkü davranış", 
     ["tek", "surekli", "yok"],
   );
   for (const s of USER_SOUNDS) assert.ok(s.label && s.hint, s.value);
-  // Şemanın varsayılanı "tek": eski kayıtlar ve yeni hatırlatıcılar bugünkü gibi bir kez çalar
-  const sema = semaKaynagi();
-  assert.match(sema, /sound: text\("sound", \{ enum: \["tek", "surekli", "yok"\] \}\)\.notNull\(\)\.default\("tek"\)/);
+  // Şemanın varsayılanı "tek" (eski kayıtlar ve yeni hatırlatıcılar bir kez çalar): tests/hatirlaticilarim-db.test.ts
   const goc = readFileSync(join(process.cwd(), "drizzle/0055_hatirlatici_ses_atama.sql"), "utf8");
   assert.match(goc, /ADD COLUMN "sound" text DEFAULT 'tek' NOT NULL/);
 });
 
-test("atama kuralı eylemde: başkasına yalnız yönetici kurar, sahip sonradan devredilmez", () => {
-  const src = readFileSync(join(process.cwd(), "src/server/actions/user-reminders.ts"), "utf8");
-  // Personel başkasına kuramaz
-  assert.match(src, /if \(me\.role !== "admin"\) throw new UserError\("Hatırlatıcıyı yalnız kendinize kurabilirsiniz"\)/);
-  // Hedef etkin bir kullanıcı olmalı
-  assert.match(src, /eq\(s\.users\.active, true\)/);
-  // `forUserId` yalnız eklemede okunur: güncelleme hedefi sorguyla kendi kayıtlarına kısıtlı
-  const guncelle = src.slice(src.indexOf("if (id) {"), src.indexOf("} else {"));
-  assert.doesNotMatch(guncelle, /forUserId|userId:/);
-  assert.match(guncelle, /\.where\(mine\(id, me\.id\)\)/);
-  // Kendine kurduğunda "kim kurdu" yazılmaz
-  assert.match(src, /createdBy: hedef === me\.id \? null : me\.id/);
+// Atama kuralı (başkasına yalnız yönetici, yalnız etkin kişiye; sahip sonradan değişmez): tests/hatirlaticilarim-db.test.ts
+
+// Uyarı motoru ve hatırlatma penceresi kanca sahnesinde (tests/helpers/canli-sahnesi.ts): ses, sunucu eylemleri ve canlı
+// veri sahte; zamanlayıcılar elle işletilir
+let AlertCenter: typeof import("../src/components/panel/live/alert-center").AlertCenter;
+let ReminderAlerts: typeof import("../src/components/panel/live/reminder-alerts").ReminderAlerts;
+let MyReminders: typeof import("../src/app/panel/hatirlaticilarim/my-reminders").MyReminders;
+let Sidebar: typeof import("../src/components/panel/sidebar").Sidebar;
+before(async () => {
+  canliKur();
+  ({ ReminderAlerts } = await import("../src/components/panel/live/reminder-alerts"));
+  ({ AlertCenter } = await import("../src/components/panel/live/alert-center"));
+  ({ MyReminders } = await import("../src/app/panel/hatirlaticilarim/my-reminders"));
+  ({ Sidebar } = await import("../src/components/panel/sidebar"));
 });
 
-test("sürekli ses uyarıyı kapatmaz: alarm Yaptım ya da Sesi kes'e kadar çalar; pencerede ve köşe kartında Sesi kes var", () => {
-  const src = readFileSync(join(process.cwd(), "src/components/panel/live/alert-center.tsx"), "utf8");
-  assert.match(src, /const surekli = r\.sound === "surekli"/);
-  // Sessizde hiç çalmaz, tekte bir zil, süreklide alarm (hatırlatmanın kendi sahibiyle: karaoke alarmından ayrı susar)
-  assert.match(src, /if \(prefs\.sound && r\.sound !== "yok"\)/);
-  assert.match(src, /if \(surekli\) startAlarm\(reminderAlarm\(r\.id\)\);\s*\n\s*else play\("reminder"\);/);
-  // Saatinde toast değil, ekranın ortasında pencere
-  assert.match(src, /showReminder\(r\);\s*\n\s*void notify\(`Hatırlatma: \$\{r\.title\}`/);
-  assert.doesNotMatch(src, /toast\(r\.title/);
-  // Karaoke alarmının etkisi yalnız kendi alarmını keser (ses açılınca hatırlatmanın alarmı susmaz)
-  assert.match(src, /startAlarm\("karaoke"\);\s*\n\s*return \(\) => stopAlarm\("karaoke"\);/);
-  assert.doesNotMatch(src, /stopAlarm\(\)/);
-  // Cihazın ses anahtarı kapanınca çalan sürekli hatırlatmalar da susar (karaoke kendi etkisinde)
-  assert.match(src, /if \(!prefs\.sound\) for \(const id of ringingReminders\(alarmOwnersNow\(\)\)\) stopAlarm\(reminderAlarm\(id\)\);\s*\n\s*\}, \[prefs\.sound\]\);/);
-  const ui = readFileSync(join(process.cwd(), "src/components/panel/live/reminder-alerts.tsx"), "utf8");
-  // Pencereyi kapatmak sesi kesmez (yalnız sıradan çıkarır); Yaptım, erteleme ve Sesi kes keser
-  const onClose = ui.slice(ui.indexOf("onClose={() => {"), ui.indexOf("size=\"sm\""));
-  assert.match(onClose, /dropPopup\(popup\.id\)/);
-  assert.doesNotMatch(onClose, /stopAlarm|silence/);
-  assert.match(ui, /async function done\(r: LiveReminder\) \{\s*\n\s*setBusy\(r\.id\);\s*\n\s*stopAlarm\(reminderAlarm\(r\.id\)\);/);
-  assert.match(ui, /async function snooze\(r: LiveReminder\) \{\s*\n\s*setBusy\(r\.id\);\s*\n\s*stopAlarm\(reminderAlarm\(r\.id\)\);/);
-  assert.equal(ui.match(/> Sesi kes\n/g)?.length, 2, "pencerede ve köşe kartında");
+type Canli = LiveResponse["reminders"][number];
+const hat = (id: number, dueTime: string | null, o: Partial<Canli> = {}): Canli => ({
+  id,
+  title: `Hatırlatma ${id}`,
+  note: null,
+  dueDate: "2026-11-16",
+  dueTime,
+  anchorDate: "2026-11-16",
+  repeat: "none",
+  sound: "tek",
+  createdByName: null,
+  active: true,
+  doneAt: null,
+  ...o,
+});
+
+/** Uyarı motorunu ve pencereyi aynı canlı veriyle kurar */
+function motor(o: { reminders: Canli[]; now?: string; owners?: string[]; sound?: boolean; sessions?: KaraokeSessionDTO[] }) {
+  const z = zamanla();
+  const ortam = sahteOrtam(motorOrtami(z));
+  const now = tr(o.now ?? "2026-11-16 15:42").getTime();
+  canliSifirla({ now, liveNow: now, owners: new Set(o.owners ?? []), data: canliVeri({ reminders: o.reminders, karaoke: { configured: true, sessions: o.sessions ?? [], error: null } }) });
+  canli.prefs.sound = o.sound ?? true;
+  const merkez = sahne(AlertCenter, { role: "staff", userId: 1 });
+  const pencere = sahne(ReminderAlerts, { userId: 1, enabled: true, now, onChanged: () => {} });
+  return { z, ortam, merkez, pencere, kapat: () => (merkez.kaldir(), pencere.kaldir(), ortam.kaldir()) };
+}
+const pencereBasligi = (m: ReturnType<typeof motor>) => {
+  m.pencere.ciz({});
+  const d = m.pencere.tek((e) => turAdi(e) === "Dialog", "pencere").props;
+  return d.open ? d.title : null;
+};
+
+test("saatinde: 'surekli' kendi sahibiyle alarm başlatır, 'tek' bir zil, 'yok' ve sesi kapalı cihaz çalmaz; toast değil ekranın ortasında pencere", () => {
+  const m = motor({ reminders: [hat(1, "16:00", { sound: "surekli" }), hat(2, "16:00", { sound: "tek" }), hat(3, "16:00", { sound: "yok" })] });
+  try {
+    const saatinde = m.z.acik(18 * 60_000);
+    assert.equal(saatinde.length, 3, "her saatli hatırlatmaya zamanlayıcı");
+    assert.equal(pencereBasligi(m), null, "saati gelmeden pencere yok");
+    for (const t of saatinde) m.z.isle(t);
+    assert.deepEqual(cagrilar("startAlarm"), [["hatirlatici:1"]], "sürekli ses kendi sahibiyle (karaoke alarmından ayrı susar)");
+    assert.deepEqual(cagrilar("play"), [["reminder"]], "tek seste bir zil; sessizde hiç");
+    assert.deepEqual([...cagrilar("toast"), ...cagrilar("toast.success"), ...cagrilar("toast.info")], [], "toast çıkmaz");
+    assert.equal(pencereBasligi(m), "Hatırlatma 1", "ekranın ortasında pencere");
+  } finally {
+    m.kapat();
+  }
+  // Cihazın sesi kapalı: hiçbiri çalmaz, pencere yine açılır
+  const sessiz = motor({ reminders: [hat(4, "16:00", { sound: "surekli" }), hat(5, "16:00")], sound: false });
+  try {
+    for (const t of sessiz.z.acik(18 * 60_000)) sessiz.z.isle(t);
+    assert.deepEqual([...cagrilar("startAlarm"), ...cagrilar("play")], []);
+    assert.equal(pencereBasligi(sessiz), "Hatırlatma 4");
+  } finally {
+    sessiz.kapat();
+  }
+});
+
+test("karaoke alarmı yalnız kendi sahibini susturur; cihazın sesi kapanınca çalan sürekli hatırlatmalar da susar", () => {
+  const now = tr("2026-10-24 22:05").getTime();
+  // Süresi 22:00'de dolmuş oturum (5 dk geçti): şerit ve karaoke alarmı
+  const oturum = karaokeOturumu({ startsAt: "2026-10-24T17:00:00.000Z", endsAt: "2026-10-24T19:00:00.000Z" });
+  // Sürekli sesli hatırlatma (22:00) da çalıyor
+  const yedi = hat(7, "22:00", { dueDate: "2026-10-24", anchorDate: "2026-10-24", sound: "surekli" });
+  const m = motor({ reminders: [yedi], now: "2026-10-24 22:05", owners: ["hatirlatici:7"], sessions: [oturum] });
+  try {
+    assert.equal(m.merkez.bul((e) => e.props.role === "alert").length, 1, "süre doldu şeridi");
+    assert.deepEqual(cagrilar("startAlarm"), [["karaoke"]]);
+    // Oturum bitti (Haber verdim başka cihazda): karaoke alarmı susar, çalan hatırlatma sürer
+    canli.data = { ...canli.data!, karaoke: { ...canli.data!.karaoke, sessions: [{ ...oturum, endedAt: new Date(now).toISOString() }] } };
+    m.merkez.ciz({});
+    assert.ok(cagrilar("stopAlarm").length > 0);
+    assert.ok(cagrilar("stopAlarm").every((a) => a.length === 1 && a[0] === "karaoke"), "yalnız karaoke susturulur");
+    assert.deepEqual([...canli.owners], ["hatirlatici:7"]);
+    // Ses anahtarı kapandı: sürekli hatırlatma da susar
+    canli.prefs = { ...canli.prefs, sound: false };
+    m.merkez.ciz({});
+    assert.deepEqual(cagrilar("stopAlarm").at(-1), ["hatirlatici:7"]);
+    assert.deepEqual([...canli.owners], []);
+    assert.ok(cagrilar("stopAlarm").every((a) => a.length === 1), "hiçbir yerde sahipsiz stopAlarm() yok");
+  } finally {
+    m.kapat();
+  }
+});
+
+test("pencere: kapatmak sesi kesmez (köşeye küçülür); Yaptım ve erteleme önce kendi alarmını keser; Sesi kes pencerede ve köşe kartında", async () => {
+  // 12 ve 11 dakika önce kaçan iki hatırlatma (sessiz pencere sırasında); ikisinin sürekli sesi başka sekmede başlamış
+  const m = motor({ reminders: [hat(8, "15:30", { sound: "surekli" }), hat(9, "15:31", { sound: "surekli" })], owners: ["hatirlatici:8", "hatirlatici:9"] });
+  const prev = { dueDate: "2026-11-16", dueTime: "15:31", active: true, doneAt: null };
+  canli.eylem.postponeUserReminder = async () => ({ ok: true, data: { dueDate: "2026-11-16", dueTime: "16:45", prev } });
+  canli.eylem.completeUserReminder = async () => ({ ok: true, data: { next: null, nextLabel: null, prev } });
+  try {
+    canli.kayit = [];
+    // Kaçan (sessiz) iki hatırlatma pencere sırasında
+    assert.equal(pencereBasligi(m), "Hatırlatma 8");
+    const dialog = () => m.pencere.tek((e) => turAdi(e) === "Dialog").props;
+    // Pencerede Sesi kes: yalnız bu hatırlatmanın sesi
+    const sesiKes = m.pencere.bul((e) => turAdi(e) === "Button" && yazi(e).includes("Sesi kes"));
+    assert.equal(sesiKes.length, 1, "pencerede Sesi kes");
+    (sesiKes[0].props.onClick as () => void)();
+    assert.deepEqual(cagrilar("stopAlarm"), [["hatirlatici:8"]]);
+    // Kapat (✕, Esc): sıradakine geçer, ses kesilmez
+    (dialog().onClose as () => void)();
+    assert.equal(pencereBasligi(m), "Hatırlatma 9");
+    assert.equal(cagrilar("stopAlarm").length, 1, "kapatmak sesi kesmez");
+    // Köşe kartı: başlıkta Sesi kes, her satırda Yaptım (kapatma düğmesi yok)
+    const dockEl = m.pencere.tek((e) => turAdi(e) === "ReminderDock", "köşe kartı");
+    const dock = sahne(dockEl.type as (p: object) => ReactNode, dockEl.props);
+    const dockDugmeler = dock.bul((e) => e.type === "button" || turAdi(e) === "Button");
+    assert.deepEqual(dockDugmeler.filter((e) => yazi(e).includes("Sesi kes")).length, 1, "köşe kartında Sesi kes");
+    assert.ok(!dockDugmeler.some((e) => /Kapat/.test(String(e.props["aria-label"] ?? "")) || yazi(e) === "Kapat"), "kapatma düğmesi yok");
+    // Pencerede Yaptım ve 1 saat sonra: önce alarm kesilir, sonra eylem
+    canli.kayit = [];
+    const btn = (ad: string) => m.pencere.bul((e) => turAdi(e) === "Button" && yazi(e).includes(ad))[0]!;
+    (btn("1 saat sonra hatırlat").props.onClick as () => void)();
+    await m.pencere.bekle();
+    assert.deepEqual(canli.kayit.filter((k) => ["stopAlarm", "postponeUserReminder"].includes(k.tur)).map((k) => [k.tur, ...k.arg]), [
+      ["stopAlarm", "hatirlatici:9"],
+      ["postponeUserReminder", 9, "hour"],
+    ]);
+    // Kapatılan pencere köşe kartının başlığından yeniden açılır; Yaptım da önce kendi alarmını keser
+    assert.equal(pencereBasligi(m), null);
+    (dockEl.props.onOpen as (r: Canli) => void)(canli.data!.reminders[0]);
+    assert.equal(pencereBasligi(m), "Hatırlatma 8");
+    canli.kayit = [];
+    (btn("Yaptım").props.onClick as () => void)();
+    await m.pencere.bekle();
+    assert.deepEqual(canli.kayit.filter((k) => ["stopAlarm", "completeUserReminder"].includes(k.tur)).map((k) => [k.tur, ...k.arg]), [
+      ["stopAlarm", "hatirlatici:8"],
+      ["completeUserReminder", 8],
+    ]);
+    assert.deepEqual([...canli.owners], [], "iki hatırlatmanın sesi de kendi düğmesiyle kesildi");
+  } finally {
+    m.kapat();
+  }
 });
 
 // ------------------------------------------------- açılır pencere ve köşe kartı (16 Kasım 2026)
@@ -316,51 +420,110 @@ test("alarm sahipleri: her uyarı yalnız kendini susturur, son sahip susunca al
   assert.equal(reminderAlarm(12), "hatirlatici:12");
 });
 
-test("köşe kartı ve pencere: kabukta, her ekranda; kapatılamaz, hareket azaltılınca durur, ekran okuyucuya duyurulur", () => {
-  const ui = readFileSync(join(process.cwd(), "src/components/panel/live/reminder-alerts.tsx"), "utf8");
-  // Liste sunucunun verisinden (canlı uç) türer: sayfa yenilense de yerinde
-  assert.match(ui, /const pending = enabled && at \? pendingReminders\(list, at\) : NO_REMINDERS;/);
-  // Kartta kapatma düğmesi yok: yalnız Yaptım (ve başlıktan ayrıntı / erteleme)
-  const dock = ui.slice(ui.indexOf("function ReminderDock("), ui.indexOf("function BellTile("));
-  assert.doesNotMatch(dock, /aria-label="Kapat"|<X\b/);
-  assert.match(dock, /aria-label=\{`Yaptım: \$\{r\.title\}`\}/);
-  assert.match(dock, /data-reminder-dock/);
-  assert.match(dock, /bottom-\[calc\(var\(--mobile-nav-space,0px\)\+0\.75rem\)\]/);
-  assert.match(ui, /motion-safe:animate-ping/);
-  assert.match(ui, /<p role="status" className="sr-only">/);
-  // Pencerede odak düğmede başlamaz (yazarken Enter yanlışlıkla "Yaptım" demesin)
-  assert.match(ui, /<div data-autofocus tabIndex=\{-1\}/);
-  assert.match(ui, /1 saat sonra hatırlat/);
-  assert.match(ui, /postponeUserReminder\(r\.id, "hour"\)/);
-  assert.match(ui, /completeUserReminder\(r\.id\)/);
+test("köşe kartı ve pencere: liste canlı veriden; kart kapatılamaz, telefonda alt menünün üstünde, zil hareket azaltılınca durur; ekran okuyucuya duyurulur; pencerede odak düğmede başlamaz", () => {
+  // Ayrı bir gün: pencerenin gösterim anı (modül durumu) önceki testlerden ileri kalmasın
+  const g = { dueDate: "2026-11-20", anchorDate: "2026-11-20" };
+  const m = motor({ now: "2026-11-20 15:42", reminders: [hat(1, "15:30", g), hat(2, "16:00", g), hat(3, null, g), hat(4, "15:35", { ...g, title: "Kira", createdByName: "Ali" })] });
+  try {
+    // Köşe kartı: saati gelmiş saatli hatırlatmalar (en son gelen önce), saati gelmeyen ve saatsiz yok
+    const dockEl = m.pencere.tek((e) => turAdi(e) === "ReminderDock", "köşe kartı");
+    assert.deepEqual((dockEl.props.items as Canli[]).map((r) => r.id), [4, 1]);
+    const durum = m.pencere.tek((e) => e.props.role === "status");
+    assert.equal(durum.props.className, "sr-only");
+    assert.equal(yazi(durum), "2 yapılmamış hatırlatma: Kira, Hatırlatma 1");
+    // Kartın çizimi: kapatma yok, her satırda adıyla Yaptım, alt menünün üstünde, zil yalnız hareket serbestken yayılır
+    const kart = renderToStaticMarkup(createElement(dockEl.type as (p: object) => ReactNode, dockEl.props));
+    assert.match(kart, /<section[^>]*data-reminder-dock="(true)?"[^>]*aria-label="Yapılmamış hatırlatmalar"/);
+    assert.match(kart, /class="[^"]*bottom-\[calc\(var\(--mobile-nav-space,0px\)\+0\.75rem\)\]/);
+    assert.equal(kart.match(/aria-label="Yaptım: (Kira|Hatırlatma 1)"/g)?.length, 2);
+    assert.doesNotMatch(kart, /aria-label="Kapat"/);
+    assert.match(kart, /motion-safe:animate-ping/);
+    assert.match(kart, /· Ali kurdu/);
+    // Pencere: içerik odak alır, düğmeler değil (yazarken Enter yanlışlıkla "Yaptım" demesin)
+    const icerik = m.pencere.tek((e) => e.props["data-autofocus"] === true, "odak noktası");
+    assert.equal(icerik.props.tabIndex, -1);
+    // Uyarı motoru kartı kabuğun kullanıcısıyla ve cihazın tercihiyle çizer
+    const kartEl = m.merkez.tek((e) => turAdi(e) === "ReminderAlerts").props;
+    assert.deepEqual([kartEl.userId, kartEl.enabled, kartEl.now], [1, true, canli.now]);
+    canli.prefs = { ...canli.prefs, reminderAlerts: false };
+    m.merkez.ciz({});
+    assert.equal(m.merkez.tek((e) => turAdi(e) === "ReminderAlerts").props.enabled, false, "cihazda hatırlatma kapalı");
+  } finally {
+    m.kapat();
+  }
+  // Başka kullanıcının canlı verisi (ortak tablet): kart da pencere de boş
+  const baska = motor({ reminders: [hat(1, "15:30")] });
+  try {
+    baska.pencere.ciz({ userId: 2 });
+    assert.equal(baska.pencere.bul((e) => turAdi(e) === "ReminderDock").length, 0);
+  } finally {
+    baska.kapat();
+  }
+  // Kabuk uyarı motorunu oturumdaki kişiyle ve şubesiyle bir kez kurar (her ekranda)
+  const ortam = sahteOrtam(motorOrtami(zamanla()));
+  try {
+    const kabuk = sahne(Sidebar, { user: { id: 7, name: "Ayşe", email: "ayse@laffogato.net", role: "staff" }, branch: { scope: "marina", branches: [] } });
+    assert.deepEqual(kabuk.tek((e) => turAdi(e) === "AlertCenter", "uyarı motoru").props, { role: "staff", userId: 7, branchScope: "marina" });
+    kabuk.kaldir();
+  } finally {
+    ortam.kaldir();
+  }
+  // Kartın telefondaki boşluğu ve titreşimi CSS'te (çizilmez): kaynak denetimi kalır
   const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
   assert.match(css, /\[data-component="app-shell"\]:has\(\[data-reminder-dock\]\) \{\s*--mobile-nav-h: calc\(var\(--mobile-nav-space\) \+ var\(--reminder-dock-h, 0px\)\);/);
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.reminder-nudge \{/);
-  // Uyarı motoru kabukta bir kez (sidebar.tsx) ve kartı çizer
-  const center = readFileSync(join(process.cwd(), "src/components/panel/live/alert-center.tsx"), "utf8");
-  // Kart kabuğun kullanıcısının hatırlatıcılarını çizer (ortak cihaz, denetim KA-01; tests/paylasilan-cihaz.test.ts)
-  assert.match(center, /<ReminderAlerts userId=\{userId\} enabled=\{prefs\.reminderAlerts\} now=\{now\}/);
-  assert.match(readFileSync(join(process.cwd(), "src/components/panel/sidebar.tsx"), "utf8"), /<AlertCenter role=\{user\.role\} userId=\{user\.id\} branchScope=\{branch\?\.scope \?\? null\} \/>/);
 });
 
-test("Kime: yönetici için formun başında, saat verilmeden başkasına kurulunca uyarır", () => {
-  const src = readFileSync(join(process.cwd(), "src/app/panel/hatirlaticilarim/my-reminders.tsx"), "utf8");
-  const form = src.slice(src.indexOf('<form id="hatirlatici-form"'));
-  assert.ok(form.indexOf('htmlFor="ht-kime"') < form.indexOf('htmlFor="ht-tarih"'), "Kime tarihin ve saatin üstünde");
-  assert.match(form, /forUserId && !withTime\s*\?\s*"Saat verin:/);
+const dto = (o: Partial<UserReminderDTO> = {}): UserReminderDTO => ({ id: 1, title: "Süt siparişi", note: null, dueDate: "2026-11-24", dueTime: "15:00", anchorDate: "2026-11-24", repeat: "none", sound: "tek", createdByName: null, active: true, doneAt: null, ...o });
+
+test("Kime: yalnız yöneticide ve yalnız eklemede, formun başında (tarihin üstünde); saat verilmeden başkasına kurulunca uyarır", () => {
+  const ortam = sahteOrtam(motorOrtami(zamanla()));
+  try {
+    const formu = (people: { id: number; name: string }[], initial: UserReminderDTO | null = null) => {
+      const liste = sahne(MyReminders, { role: people.length ? "admin" : "staff", open: initial ? [initial] : [], done: [], people });
+      const ekle = liste.bul((e) => turAdi(e) === "Fab")[0];
+      assert.ok(ekle, "ekle düğmesi");
+      (ekle.props.onClick as () => void)();
+      const el = liste.tek((e) => turAdi(e) === "ReminderDialog", "form");
+      return sahne(el.type as (p: object) => ReactNode, { ...el.props, initial });
+    };
+    const form = formu([{ id: 2, name: "Ayşe" }]);
+    const alanlar = () => form.bul((e) => turAdi(e) === "Field").map((e) => e.props.htmlFor);
+    assert.ok(alanlar().indexOf("ht-kime") >= 0 && alanlar().indexOf("ht-kime") < alanlar().indexOf("ht-tarih"), `Kime tarihin üstünde: ${alanlar().join(", ")}`);
+    const kime = () => form.tek((e) => turAdi(e) === "Field" && e.props.htmlFor === "ht-kime").props.hint as string;
+    assert.doesNotMatch(kime(), /^Saat verin/);
+    (form.tek((e) => e.props.id === "ht-kime").props.onChange as (e: unknown) => void)({ target: { value: "2" } });
+    assert.match(kime(), /^Saat verin: o saatte onun ekranında/, "saatsiz başkasına kurulunca uyarı");
+    (form.bul((e) => turAdi(e) === "Button" && yazi(e) === "Saat ekle")[0]!.props.onClick as () => void)();
+    assert.doesNotMatch(kime(), /^Saat verin/, "saat verilince uyarı kalkar");
+    // Personelde (kişi listesi boş) ve düzenlemede Kime yok
+    assert.ok(!formu([]).bul((e) => e.props.htmlFor === "ht-kime").length, "personelde yok");
+    assert.ok(!formu([{ id: 2, name: "Ayşe" }], dto()).bul((e) => e.props.htmlFor === "ht-kime").length, "düzenlemede yok");
+  } finally {
+    ortam.kaldir();
+  }
 });
 
-test("ekran: sürekli ses ve kimin kurduğu listede rozetle görünür", () => {
-  const src = readFileSync(join(process.cwd(), "src/app/panel/hatirlaticilarim/my-reminders.tsx"), "utf8");
-  assert.match(src, /r\.sound === "surekli" \?/);
-  assert.match(src, /Sürekli ses/);
-  assert.match(src, /r\.createdByName \? <Badge tone="blue">\{r\.createdByName\} kurdu<\/Badge> : null/);
-  // "Kime" yalnız eklemede ve yalnız kişi listesi doluyken (yönetici)
-  assert.match(src, /\{!initial && people\.length \?/);
-  // Sayfa listeyi yalnız yöneticide yükler
-  const page = readFileSync(join(process.cwd(), "src/app/panel/hatirlaticilarim/page.tsx"), "utf8");
-  // Kişiler seçili şubenin ve şubesi olmayanlar (şube ayrımı, 27 Kasım 2026)
-  assert.match(page, /user\.role === "admin" \? currentBranchScope\(\)\.then\(\(scope\) => assignablePeople\(user\.id, scope\)\) : Promise\.resolve\(\[\]\)/);
+test("ekran: sürekli ses, sessiz ve kimin kurduğu listede rozetle görünür; kendi kurduğunda ad yazmaz", () => {
+  const out = renderToStaticMarkup(
+    createElement(MyReminders, {
+      role: "staff",
+      open: [dto({ id: 1, sound: "surekli", createdByName: "Ali" }), dto({ id: 2, title: "Kendi notum", sound: "yok" }), dto({ id: 3, title: "Bir kez", sound: "tek" })],
+      done: [],
+      people: [],
+    }),
+  );
+  const satir = (baslik: string) => {
+    const i = out.indexOf(`>${baslik}<`);
+    assert.ok(i > 0, baslik);
+    return out.slice(i, out.indexOf("</li>", i));
+  };
+  assert.match(satir("Süt siparişi"), /Sürekli ses/);
+  assert.match(satir("Süt siparişi"), /Ali kurdu/);
+  assert.match(satir("Kendi notum"), /Sessiz/);
+  assert.doesNotMatch(satir("Kendi notum"), /kurdu|Sürekli ses/);
+  assert.doesNotMatch(satir("Bir kez"), /kurdu|Sürekli ses|Sessiz/);
+  // Sayfanın kişi listesini yalnız yöneticide yüklemesi: tests/hatirlaticilarim-db.test.ts
 });
 
 test("sabah bildirimi: gecikmiş 'bugün' sayılmaz; başlık ayırır, gövdede önce bugünküler", () => {
