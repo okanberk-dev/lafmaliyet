@@ -2,9 +2,10 @@
 // saf: kalıcı izne açık sözleşmeler (yüksek riskli, kartla geri alınamayan ve stok defterine yazan işler kapalı), 90 gün
 // sınırı, kayıt ve para sınırı, haftanın günü, çalışma gününün girdisi, işlem geçmişinin aracısı, hafızanın kuralları ve
 // aracı (yalnız kullanıcının açık "hatırla" isteğiyle), istemin hafıza bloğu (hafızası olmayanın isteği aynı), kart
-// geçmişinin satırı. Kaynak taraması: "adına" bağlamını yalnız koşucu açar, uygulama yalnız kartın Onayla yoluyla (asıl
-// eylem), kalıcı izne açık işlemlerin eylemleri ekranı sarmalayıcıyla yeniler, ses kanalına yazma aracı eklenmez, yedek ve
-// şube kuralları. Veritabanı yok; uçtan uca tests/asistan-kalici-izin-db.test.ts.
+// geçmişinin satırı, sabah işinin adımının notu (süre yetmeyen izin dahil). Kaynak taraması: "adına" bağlamını yalnız koşucu
+// açar, uygulama yalnız kartın Onayla yoluyla (asıl eylem), vardiya kopyası kalıcı izinde yalnız boş hücreye yazar, koşucu
+// önizlemenin sorusunu zile yazmaz, kalıcı izne açık işlemlerin eylemleri ekranı sarmalayıcıyla yeniler, ses kanalına yazma
+// aracı eklenmez, yedek ve şube kuralları. Veritabanı yok; uçtan uca tests/asistan-kalici-izin-db.test.ts.
 // Çalıştırma: npx tsx --test tests/asistan-kalici-izin.test.ts
 
 import assert from "node:assert/strict";

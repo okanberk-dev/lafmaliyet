@@ -119,7 +119,7 @@ export const STANDING_AMBIGUOUS = "İzin bugün tek bir kayda çözülemedi (ör
 export const STANDING_INTERRUPTED = "Çalıştırma yarıda kesildi, sonucu yazılamadı; iş yapılmış olabilir. İlgili ekranda ya da Kartı aç ile denetleyin.";
 
 /** Sabah işinin süresi yetmediği için başlanamayan iznin sonucu (gün üstlenilmez: aynı gün yeniden çalıştırılan sabah işi dener) */
-export const STANDING_LATE = "Sabah işinin süresi yetmediği için bugün çalışmadı; hiçbir şey yazılmadı. Seçili bir sonraki gün yeniden denenir.";
+export const STANDING_LATE = "Sabah işinin süresi yetmediği için bugün çalışmadı; hiçbir şey yazılmadı. İzin, seçili bir sonraki gününde yeniden denenir.";
 
 const run = (day: string, now: Date, status: StandingRunStatus, message: string, opId?: string): StandingRun => ({ day, at: now.toISOString(), status, message, ...(opId ? { opId } : {}) });
 
@@ -162,8 +162,8 @@ async function runOne(row: StandingRow, owner: Owner, day: string, now: Date): P
           if (e instanceof ToolInputError) return run(day, now, /değişiklik yok/.test(e.message) ? "degisiklik-yok" : "yapilamadi", e.message.slice(0, 300));
           throw e;
         }
-        // Kart açıldı: yarıda kesilirse "Kartı aç" bu kartı bulsun
-        await saveStandingRun(row.id, run(day, now, "belirsiz", STANDING_INTERRUPTED, cardId));
+        // Kart açıldı: yarıda kesilirse "Kartı aç" bu kartı bulsun (yazılamazsa üstlenirken yazılan sonuç kalır; iş sürer)
+        await saveStandingRun(row.id, run(day, now, "belirsiz", STANDING_INTERRUPTED, cardId)).catch((e: unknown) => console.error("[kalıcı izin] ara sonuç", row.id, errorTag(e)));
         const breach = standingBreach(row, await recordsOf(tool, cardId, owner.id), money);
         if (breach) {
           const branch = row.branch ? ((await listBranches()).find((b) => b.id === row.branch) ?? null) : null;
