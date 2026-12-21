@@ -1,8 +1,9 @@
 /**
- * GS1 sağlama hanesi ve UPC-E genişletmesi: tek kopya (docs/BARKOD.md › Biçim ve sağlama hanesi). Okuyucu katmanının biçim
- * tanıması (src/lib/barkod/bicim.ts) ve perakende kataloğunun barkod denetimi (src/lib/perakende/katalog.ts) buradan alır.
- * Okuyucu katmanının dışında durur: katalog her şubenin sunucu kodunca okunur, okuyucu modülleri ise yalnız mağaza
- * ekranlarına girer (tests/barkod-kapsam.test.ts).
+ * GS1 sağlama hanesi, UPC-E genişletmesi ve barkodun denk biçimleri: tek kopya (docs/BARKOD.md › Biçim ve sağlama hanesi).
+ * Okuyucu katmanının biçim tanıması (src/lib/barkod/bicim.ts), perakende kataloğunun barkod denetimi ve okutulan kodla ürün
+ * bulma (src/lib/perakende/katalog.ts, src/server/perakende/*, telefonun sayım sözlüğü) buradan alır. Okuyucu katmanının
+ * dışında durur: katalog her şubenin sunucu kodunca okunur, okuyucu modülleri ise yalnız mağaza ekranlarına girer
+ * (tests/barkod-kapsam.test.ts); okuyucu katmanı bunları src/lib/barkod/bicim.ts'ten yeniden verir.
  *
  * Saf: DOM'a, Next'e ve başka modüle bağlı değil.
  */
@@ -44,4 +45,82 @@ export function upcEGenislet(kod: string): string | null {
   else if (son === 4) govde = `${d[0]}${d[1]}${d[2]}${d[3]}00000${d[4]}`;
   else govde = `${d[0]}${d[1]}${d[2]}${d[3]}${d[4]}0000${d[5]}`;
   return `${ns}${govde}${c}`;
+}
+
+// ---------------------------------------------------------------- Denk biçimler (aynı barkodun başka yazımı)
+
+/** GTIN boyları (EAN-8, UPC-A, EAN-13, GTIN-14): soldan sıfırla tamamlanınca aynı 14 haneli GTIN aynı üründür */
+export const GTIN_BOYLARI = [8, 12, 13, 14] as const;
+
+/**
+ * Kasanın GTIN denkleri (AsilPOS shared/urun-alanlari.ts › barkodDenkleri; birebir aynı kural, tests/barkod-denkleri.test.ts
+ * kasanın kopyasıyla karşılaştırır): yalnız rakamdan oluşan 8, 12, 13 ve 14 haneli kod GS1 kuralıyla soldan sıfırla GTIN-14'e
+ * tamamlanır; aynı GTIN'in her GTIN boyundaki biçimi denktir (UPC-A `036000291452`, EAN-13 olarak okunan `0036000291452`,
+ * koli kodu `00036000291452`). Kodun kendisi her zaman listededir; başka biçimdeki kod yalnız kendisidir. En çok dört değer,
+ * kısadan uzuna
+ */
+export function gtinDenkleri(v: string): string[] {
+  if (!/^\d+$/.test(v) || !(GTIN_BOYLARI as readonly number[]).includes(v.length)) return [v];
+  const oz = v.replace(/^0+/, "");
+  return GTIN_BOYLARI.filter((n) => n >= oz.length).map((n) => oz.padStart(n, "0"));
+}
+
+/**
+ * Yalnız UPC-E olarak okunabilen 8 haneli kod: 0 ya da 1 ile başlar, EAN-8 sağlaması tutmaz, UPC-E sağlaması (genişletilmiş
+ * UPC-A'nınki) tutar. Okuyucunun biçim tanımasıyla aynı ayrım (src/lib/barkod/bicim.ts: ikisi birden tutarsa EAN-8 sayılır)
+ */
+export function yalnizUpcE(kod: string): boolean {
+  if (!/^[01]\d{7}$/.test(kod) || gs1Tutar(kod)) return false;
+  const a = upcEGenislet(kod);
+  return a !== null && gs1Tutar(a);
+}
+
+/**
+ * 12 haneli UPC-A'nın UPC-E yazımları (genişletmenin tersi; `upcEGenislet`'in dört kuralı geriye işletilir). Sıkıştırılamayan
+ * UPC-A'da boş; bir UPC-A'nın birden çok UPC-E yazımı olabilir (0–2 ile 3 kuralı aynı UPC-A'ya açılabilir), hepsi döner
+ */
+export function upcEDaralt(a: string): string[] {
+  if (!/^[01]\d{11}$/.test(a)) return [];
+  const ns = a[0];
+  const c = a[11];
+  const out = new Set<string>();
+  if ("012".includes(a[3]) && a.slice(4, 8) === "0000") out.add(`${ns}${a[1]}${a[2]}${a[8]}${a[9]}${a[10]}${a[3]}${c}`);
+  if (a.slice(4, 9) === "00000") out.add(`${ns}${a[1]}${a[2]}${a[3]}${a[9]}${a[10]}3${c}`);
+  if (a.slice(5, 10) === "00000") out.add(`${ns}${a.slice(1, 5)}${a[10]}4${c}`);
+  if (a.slice(6, 10) === "0000" && a[10] >= "5") out.add(`${ns}${a.slice(1, 6)}${a[10]}${c}`);
+  return [...out].filter((u) => upcEGenislet(u) === a);
+}
+
+/**
+ * Barkodun panelde denk sayılan biçimleri (docs/BARKOD.md › Biçim ve sağlama hanesi): kasanın GTIN denkleri (`gtinDenkleri`:
+ * 12 haneli UPC-A ↔ başına 0 eklenmiş 13 hane ↔ 14 haneli koli kodu) ve UPC-E ile 12 haneli UPC-A karşılığı (okuyucu UPC-E'yi
+ * 8 hane, "Convert UPCE0 To UPCA" açıksa 12 hane gönderir): yalnız UPC-E olarak okunabilen kodun (`yalnizUpcE`) genişletilmiş
+ * UPC-A'sı ve onun GTIN biçimleri; listedeki 12 haneli UPC-A'nın UPC-E yazımları. Kodun kendisi ilk sıradadır, sonra kasanın
+ * sırası; UPC-E işin içinde değilse liste kasanınkiyle aynıdır. Bağıntı simetriktir (b, a'nın denkiyse a da b'nin denkidir):
+ * tekillik iki yönde de aynı çakışmayı görür. En çok on bir değer: sorgu dizinli `IN (…)` ile arar
+ */
+export function barkodDenkleri(v: string): string[] {
+  const out = new Set<string>(gtinDenkleri(v));
+  if (yalnizUpcE(v)) for (const x of gtinDenkleri(upcEGenislet(v)!)) out.add(x);
+  for (const x of [...out]) if (x.length === 12) for (const u of upcEDaralt(x)) if (yalnizUpcE(u)) out.add(u);
+  return [...out];
+}
+
+/**
+ * Okutulan ya da yazılan kodun kaydı (ürün): önce tam eşitlik; yoksa denk biçimlerden (`barkodDenkleri`) YALNIZ biri bir
+ * kayıtta varsa o kayıt. Birden çok kayıt denk çıkarsa bulunamadı sayılır (null): yanlış ürüne sayım ya da mal kabul yazılmaz.
+ * `bul`: saklanan barkoddan kayıt (şubede barkod tekil: bir barkod en çok bir kayıt)
+ */
+export function denkBul<T>(kod: string, bul: (barkod: string) => T | null | undefined): T | null {
+  const tam = bul(kod);
+  if (tam != null) return tam;
+  let tek: T | null = null;
+  for (const x of barkodDenkleri(kod)) {
+    if (x === kod) continue;
+    const r = bul(x);
+    if (r == null) continue;
+    if (tek !== null) return null;
+    tek = r;
+  }
+  return tek;
 }

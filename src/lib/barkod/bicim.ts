@@ -11,10 +11,14 @@
  * Saf: DOM'a ve Next'e bağlı değil; tests/barkod-okuyucu.test.ts doğrudan çalıştırır.
  */
 
-import { gs1SaglamaHanesi, gs1Tutar, upcEGenislet } from "../gs1";
+import { barkodDenkleri, denkBul, gs1SaglamaHanesi, gs1Tutar, gtinDenkleri, upcEDaralt, upcEGenislet, yalnizUpcE } from "../gs1";
 
-/** GS1 sağlama hanesi ve UPC-E genişletmesi okuyucu katmanının dışında tek kopya (src/lib/gs1.ts); burada yeniden verilir */
-export { gs1SaglamaHanesi, gs1Tutar, upcEGenislet };
+/**
+ * GS1 sağlama hanesi, UPC-E genişletmesi ve barkodun denk biçimleri (okutulan kodla ürün bulmanın kuralı) okuyucu katmanının
+ * dışında tek kopya (src/lib/gs1.ts: sunucunun ürün bulması da onu kullanır, okuyucu katmanını içe aktaramaz); burada
+ * yeniden verilir
+ */
+export { barkodDenkleri, denkBul, gs1SaglamaHanesi, gs1Tutar, gtinDenkleri, upcEDaralt, upcEGenislet, yalnizUpcE };
 
 /** Tanınan biçimler. `diger`: Code 128 ya da başka bir simge (AIM kimliği yoksa ayırt edilemez) */
 export type BarkodBicimi = "ean_13" | "ean_8" | "upc_a" | "upc_e" | "code_128" | "diger";
