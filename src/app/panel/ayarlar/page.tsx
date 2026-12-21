@@ -46,6 +46,7 @@ import { readSalesState, syncSiteSales } from "@/server/site-sales/sync";
 
 import { AppearanceCard } from "./appearance-card";
 import { AsistanCard } from "./asistan-card";
+import { AsistanIzinleriCard } from "./asistan-izinleri-card";
 import { CalcVersionCard } from "./calc-version-card";
 import { BackupDownload, StoredBackupList } from "./backup-client";
 import { BackfillCard } from "./backfill-card";
@@ -605,6 +606,7 @@ async function SettingsContent() {
       />
       <PhotoReadingCard />
       <AsistanCard />
+      <AsistanIzinleriCard />
       <CardSlot>
         <DatabaseCard />
         <BackupCard />

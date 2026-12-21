@@ -140,6 +140,9 @@ export const TABLE_RULES: Record<string, TableRule> = {
   // Panel asistanının onay kartları (docs/ASISTAN-ISLEMLER.md): sonuçlanmış kartlar denetim kaydıdır, yedeğe girer.
   // Bekleyen ve işlenen kart geçicidir (10 dakika): geri yüklenen bir yedekten onaylanabilir bir kart dönmesin
   assistant_ops: { where: `status NOT IN ('pending', 'running')` },
+  // Asistanın kalıcı izinleri (AS1-8): geri yüklenen panel kendiliğinden hiçbir şey yazmasın; izin Ayarlar'dan yeniden
+  // verilir (verilişi ve kapanışı işlem geçmişinde kalır). Hafıza (assistant_prefs) yedeğe girer
+  assistant_standing: { skip: "asistanın kalıcı izinleri; geri yüklemeden sonra Ayarlar › Asistan: izinler ve hafıza'dan yeniden verilir" },
   // Fatura kalemine yapay zekâ önerisi (ST1-AI): sonuçlanmış öneri yedeğe girer (aynı kalem yeniden ücretlendirilmesin);
   // soruluyor satırı geçicidir
   invoice_line_suggestions: { where: `status <> 'running'` },

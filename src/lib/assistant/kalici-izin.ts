@@ -99,7 +99,7 @@ export const STANDING_TEMPLATES = {
     describe: (t) => `${t.urun} yeniden satışa açılır`,
     input: (t) => ({ urun: t.urun }),
   }),
-} satisfies Partial<Record<OpName, TemplateSpec<never>>>;
+} satisfies Partial<Record<OpName, { label: string; branch: boolean }>>;
 
 export type StandingTool = keyof typeof STANDING_TEMPLATES;
 export const STANDING_TOOLS = Object.keys(STANDING_TEMPLATES) as StandingTool[];

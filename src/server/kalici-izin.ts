@@ -21,6 +21,7 @@ import {
 } from "@/lib/assistant/kalici-izin";
 import { moneyLines } from "@/lib/assistant/op-contract";
 import { isOpStatus, type OpCard, type OpCardState } from "@/lib/assistant/ops";
+import { assistantEnabled } from "@/lib/assistant/protocol";
 import { OP_INPUTS } from "@/lib/assistant/op-specs";
 import { stepRecords } from "@/lib/assistant/plan-card";
 import { ALL_BRANCHES } from "@/lib/branches";
@@ -57,7 +58,7 @@ import { claimStanding, closeStanding, openStanding, saveStandingRun, type Stand
  *    (kaliciIzinAdina: eylemin kapısı oturumu iznin sahibinden okur; rol bugünkü satırdan) ve işlem geçmişine "asistan
  *    aracılığıyla · kalıcı izin #…" düşer. Geri al 24 saat (zil ve Ayarlar).
  *
- * Hiçbir hata öteki izinleri ve sabah işinin geri kalanını durdurmaz: her iznin sonucu kendi satırına (`last_run`) yazılır.
+ * Asistanın acil kapatması (ASISTAN_KAPALI=1) açıkken adım hiçbir şey yapmaz. Hiçbir hata öteki izinleri ve sabah işinin geri kalanını durdurmaz: her iznin sonucu kendi satırına (`last_run`) yazılır.
  */
 
 export interface StandingSummary {
@@ -162,6 +163,8 @@ async function runOne(row: StandingRow, owner: Owner, day: string, now: Date): P
 export async function runStandingPermissions(now: Date = new Date(), opts: { deadline?: number } = {}): Promise<StandingSummary> {
   const day = todayTR(now);
   const summary: StandingSummary = { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0 };
+  // Asistanın acil kapatması (ASISTAN_KAPALI=1) kalıcı izinleri de durdurur: hiçbir izin çalışmaz, hiçbiri kapanmaz
+  if (!assistantEnabled()) return summary;
   const rows = await openStanding(day);
   for (const row of rows) {
     if (opts.deadline !== undefined && Date.now() > opts.deadline) break;
