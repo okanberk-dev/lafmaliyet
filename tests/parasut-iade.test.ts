@@ -497,6 +497,10 @@ test("PARASUT-IADE 2: adla bulunan kartın vergi nosu gönderenin geçerli ve fa
   assert.equal(returnSenderCard(withRef, "ÖRNEK GIDA A.Ş.", OTHER_VKN)?.id, 1);
   // Numara yalnız eksi tutarlı bir faturada (iadenin kendisi ya da başka bir iade) geçiyorsa karta bağlamaz
   assert.equal(returnSenderCard(withRef, "ÖRNEK GIDA A.Ş.", OTHER_VKN, resolve), null);
+  // Çelişkide gönderenin vergi nosu başka bir kartta yazılıysa gönderen o karttır (adı başka kartla eşleşse de)
+  const two = supplierResolver([...cards, { id: 2, name: "Başka Firma", aliases: [], taxNumber: OTHER_VKN }], []).resolve;
+  assert.equal(returnSenderCard(two, "ÖRNEK GIDA A.Ş.", OTHER_VKN)?.id, 2);
+  assert.equal(returnSenderCard(two, "ÖRNEK GIDA A.Ş.", SUTAS_VKN)?.id, 1);
   // Satış carisi (kart yok ve panelde faturası yok) → GİB kuralı
   assert.equal(salesReturnSender({ knownSupplier: returnSenderCard(resolve, "ÖRNEK GIDA A.Ş.", OTHER_VKN) !== null }), "customer");
 });

@@ -318,7 +318,8 @@ export function supplierResolver<C extends CardNames & { taxNumber?: string | nu
 /**
  * Paraşüt'ten gelen iadenin göndereni Tedarikçiler'de bir kart mı (EA-9.4; docs/PARASUT.md §2a). Kart supplierResolver'ın
  * kuralıyla bulunur (ad önce, sonra vergi no). Bir fark: kartın geçerli vergi nosu gönderenin geçerli ve farklı vergi
- * nosuyla çelişiyorsa kart sayılmaz, aynı adlı başka firmadır (eşitlemedeki invoicedFrom'un kuralı). Gönderenin vergi nosu
+ * nosuyla çelişiyorsa o kart sayılmaz, aynı adlı başka firmadır (eşitlemedeki invoicedFrom'un kuralı): gönderen vergi
+ * nosunun gittiği karttır, öyle bir kart yoksa kart yok. Gönderenin vergi nosu
  * tek başına (adsız) aynı karta gidiyorsa çelişki yoktur: kartın faturalarında o adla birlikte geçmiştir. Bu bakış için
  * `taxResolve` verilir (eşitlemede eksi tutarlı faturalar dışarıda: iadenin kendisi ya da başka bir iade numarayı karta
  * bağlamasın). Kuralı yalnız iade yolu kullanır; Faturalar'ın, carinin ve eşitlemenin öbür kuralları değişmez
@@ -335,8 +336,9 @@ export function returnSenderCard<C extends { taxNumber?: string | null }>(
   const tax = taxKey(taxNumber);
   const own = taxKey(card.taxNumber);
   if (tax === null || own === null || tax === own) return card;
-  // Paraşüt'ün geçici adı kimseyle adından eşleşmez: sonuç yalnız vergi nosunun gittiği kart
-  return taxResolve(PLACEHOLDER_SUPPLIER_NAME, taxNumber).card === card ? card : null;
+  // Paraşüt'ün geçici adı kimseyle adından eşleşmez: sonuç yalnız vergi nosunun gittiği kart. O başka bir kartsa gönderen
+  // odur (aynı vergi no); hiçbir karta gitmiyorsa kart yok
+  return taxResolve(PLACEHOLDER_SUPPLIER_NAME, taxNumber).card ?? null;
 }
 
 /**

@@ -315,6 +315,8 @@ iki yol da panelin okuduğu listelere değer:
   düşerdi, müşterinin tam adı tedarikçi olur, faturaların KDV toplamı kayardı.
 - Müşteri kartıyla girilmiş **normal** (iade türünde olmayan) gider faturası sessizce atılmaz: gerçek bir alış da
   olabilir. Kayıt kontrol bekleyen açılır, notunda "Paraşüt'te müşteri kartıyla girilmiş: satış iadesiyse silin" yazar.
+### Tedarikçiden gelen iade e-faturası ve iade faturasının türü
+
 - **Tedarikçiden gelen iade e-faturası:** göndereni Tedarikçiler'de bir kart (ad, diğer ad ya da vergi no) ya da
   panelde artı tutarlı faturası olan bir firmaysa iade yine gider sayılmaz, ama Paraşüt sayfasında ayrı uyarıdır
   ("Tedarikçiden N iade e-faturası geldi"; adı ve vergi nosu saklanır). Faturalar'a eksi tutarla girilince ya da satırdaki
@@ -334,6 +336,8 @@ iki yol da panelin okuduğu listelere değer:
   yazılana kadar sorulur, gider yazılmayan satış iadesi pencerede kaldıkça. Tedarikçi geçmişinde include kişi kişi geri
   düşer; tür yalnız e-belge bağı gelmeyen kişinin faturaları için sorulur. Paraşüt ilk include'u kabul ettiğinde (olağan
   durum) ayrıca istek atılmaz.
+### Tedarikçiye iade, döviz iadesi ve eşitleme özeti
+
 - **Tedarikçiye iade panele girmez:** Paraşüt bunu satış faturası olarak tutar, panel satış faturalarını okumaz.
   Tedarikçi e-Fatura kullanıcısıysa iade giden bir iade e-faturasıdır (`direction: outbound`, `IADE`); eşitleme bunları
   listeler (tedarikçi adı `contact_name`, vergi nosu `to_vkn`). Paraşüt sayfası "Tedarikçiye N iade panele girmedi"
