@@ -2324,7 +2324,8 @@ export async function kasaDurumuYaz(
 /**
  * Kasanın "uygulandı" bildirimi (sözleşme › `uygulandi`): her zaman yazılır (kasanın defteri değişmiştir), belge `uygulandi`
  * olur; bu arada geri çekilmişse de ve işlem geçmişine "geri çekme geç kaldı" düşer. Uygulanmayan satırlar (`urun_yok`,
- * `hizmet`) işaretlenir. Yalnız başka kasa kimliği ve başka şube reddedilir
+ * `hizmet`) işaretlenir. Bakiyeler ve (seviye 3) depo bakiyeleri aynı kipin stok özetine işlenir. Yalnız başka kasa kimliği ve
+ * başka şube reddedilir
  */
 export async function kasaUygulandiYaz(
   subeId: string,
@@ -2338,6 +2339,8 @@ export async function kasaUygulandiYaz(
     uygulanmayan: [number, string][];
     /** Etkilenen ürünlerin yeni bakiyesi: aynı kipin stok özetine işlenir (boşsa özet değişmez) */
     bakiyeler?: [number, number][];
+    /** Seviye 3: belgenin dokunduğu (depo, ürün) çiftlerinin yeni bakiyesi, sıfır dahil: özetin depo dağılımına (boşsa değişmez) */
+    depoBakiyeleri?: [number, number, number][];
     anahtar?: string | null;
   },
   db: DB = getDb(),
@@ -2361,6 +2364,7 @@ export async function kasaUygulandiYaz(
       .set({ durum: gc.hedef, egitim: g.egitim, uygulandiAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "uygulandi", g), updatedAt: new Date() })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     if (g.bakiyeler?.length) await ozeteBakiyeIsle(tx, subeId, g.egitim, g.bakiyeler);
+    if (g.depoBakiyeleri?.length) await ozeteDepoBakiyeIsle(tx, subeId, g.egitim, g.depoBakiyeleri);
     await gecmiseYaz(tx, KASA, subeId, g.egitim ? "Kasa stok belgesini eğitimde uyguladı" : "Kasa stok belgesini uyguladı", `${belgeEtiketi(b)}, sürüm ${g.surum}: ${g.uygulanan.length} satır uygulandı, ${g.uygulanmayan.length} uygulanmadı`);
     if (b.durum === "geri_cekildi") await gecmiseYaz(tx, KASA, subeId, "Geri çekme geç kaldı", `${belgeEtiketi(b)}: kasa geri çekmeden önce uygulamıştı; düzeltme yeni sayımla ya da stok çıkışıyla yapılır`);
     return { tekrar: false };
@@ -2397,6 +2401,54 @@ async function ozeteBakiyeIsle(tx: Tx, subeId: string, egitim: boolean, bakiyele
   await tx
     .update(o)
     .set({ bakiyeler: [...m].sort((a, b) => a[0] - b[0]), updatedAt: new Date() })
+    .where(and(eq(o.branchId, subeId), eq(o.egitim, egitim)));
+}
+
+/** Verilen depo kimliklerinden şubenin olanlar (arşivdekiler dahil): kasanın depo bakiyelerine yalnız şubenin depoları girer */
+async function subeninDepolari(tx: Exec, subeId: string, ids: readonly number[]): Promise<Set<number>> {
+  const gecerli = [...new Set(ids.filter(kimlikGecerli))];
+  if (!gecerli.length) return new Set();
+  const d = s.magazaDepolari;
+  const rows = await tx
+    .select({ id: d.id })
+    .from(d)
+    .where(and(eq(d.branchId, subeId), sql`${d.id} = any(${`{${gecerli.join(",")}}`}::int[])`));
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * Kasanın depo bakiyelerinden (`[depoId, perakendeId, miktar]`, seviye 3) şubenin deposuna ve şubenin ürününe düşenler, depo
+ * sonra ürün sırasıyla; aynı çift birden çok gelirse sonuncusu (özetin `bakiyeler`'inin kuralı). Başka şubenin ya da var
+ * olmayan depo ve ürün, bozuk üçlü sessizce atılır (sözleşme › `ozet`)
+ */
+export async function subeninDepoBakiyeleri(tx: Exec, subeId: string, liste: readonly (readonly [number, number, number])[]): Promise<[number, number, number][]> {
+  const gecerli = liste.filter(([d, u, q]) => kimlikGecerli(d) && kimlikGecerli(u) && typeof q === "number" && Number.isFinite(q));
+  if (!gecerli.length) return [];
+  const depolar = await subeninDepolari(tx, subeId, gecerli.map(([d]) => d));
+  const urunler = await subeninUrunleri(tx, subeId, gecerli.map(([, u]) => u));
+  const m = new Map<string, [number, number, number]>();
+  for (const [d, u, q] of gecerli) if (depolar.has(d) && urunler.has(u)) m.set(`${d}:${u}`, [d, u, q]);
+  return [...m.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+/**
+ * Kasanın "uygulandı" bildirimindeki depo bakiyeleri aynı kipin özetinin depo dağılımına işlenir (sözleşme › `uygulandi`
+ * `depoBakiyeleri`): dağılım bilinmiyorsa (NULL; özet yok, seviye 2 özeti ya da deneme özeti silinmiş) dokunulmaz, bir sonraki
+ * özet getirir; değilse çift miktarı 0 ise silinir, değilse yazılır. Özetin anı değişmez. Kilit sırası şube → belge → özet
+ */
+async function ozeteDepoBakiyeIsle(tx: Tx, subeId: string, egitim: boolean, depoBakiyeleri: [number, number, number][]): Promise<void> {
+  const o = s.magazaStokOzetleri;
+  const [oz] = await tx.select({ depoBakiyeleri: o.depoBakiyeleri }).from(o).where(and(eq(o.branchId, subeId), eq(o.egitim, egitim))).for("update");
+  const eski = depoBakiyeleriOku(oz?.depoBakiyeleri);
+  if (!eski) return;
+  const m = new Map(eski.map((x) => [`${x[0]}:${x[1]}`, x] as const));
+  for (const [d, u, q] of await subeninDepoBakiyeleri(tx, subeId, depoBakiyeleri)) {
+    if (q === 0) m.delete(`${d}:${u}`);
+    else m.set(`${d}:${u}`, [d, u, q]);
+  }
+  await tx
+    .update(o)
+    .set({ depoBakiyeleri: [...m.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]), updatedAt: new Date() })
     .where(and(eq(o.branchId, subeId), eq(o.egitim, egitim)));
 }
 

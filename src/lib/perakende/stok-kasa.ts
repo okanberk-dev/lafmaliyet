@@ -16,8 +16,12 @@ import { anMakul, anSaklanabilir, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI
 
 // ---------------------------------------------------------------- Seviye ve sınırlar (sözleşme › Sınırlar, Sürüm uyumu)
 
-/** Panelin bildiği en yüksek sözleşme seviyesi (bağlantı yanıtındaki `stok.v`). 2: çıkış nedeni `numune` (S-14) */
-export const STOK_SOZLESME_SEVIYESI = 2;
+/**
+ * Panelin bildiği en yüksek sözleşme seviyesi (bağlantı yanıtındaki `stok.v`). 2: çıkış nedeni `numune` (S-14); 3: iç depolar
+ * ve depo transferi (liste yanıtında `depolar`, belgede `depo` ve `hedefDepo`, `uygulandi` ve `ozet` gövdesinde
+ * `depoBakiyeleri`, bekleme nedeni `depo_yok`)
+ */
+export const STOK_SOZLESME_SEVIYESI = 3;
 
 /** Çıkış nedeni `numune`'un sözleşme seviyesi (sözleşme › Sürüm uyumu) */
 export const NUMUNE_SEVIYESI = 2;
@@ -59,6 +63,11 @@ export const STOK_OLAY_HIZI = { limit: 60, windowMs: 60_000 } as const;
 export const STOK_RETRY_AFTER_S = 60;
 /** Özetteki bakiye sayısı (10.000 ürünlük özet yaklaşık 150 KB; gövde sınırı ayrıca 1 MB) */
 export const OZET_BAKIYE_EN_COK = 100_000;
+/** Seviye 3: `uygulandi`'nın depo bakiyeleri (belgenin dokunduğu depo ve ürün çiftleri) ve özetin depo bakiyeleri (tam liste) */
+export const UYGULANDI_DEPO_BAKIYE_EN_COK = 24_000;
+export const OZET_DEPO_BAKIYE_EN_COK = 100_000;
+/** Liste yanıtındaki `depolar`'ın üst sınırı (panel bir mağazada 50'den fazla depo açtırmaz) */
+export const LISTE_DEPO_EN_COK = 100;
 /**
  * Tek belgenin kasaya giden biçimindeki üst sınır: listenin 1 MB'ından zarf (v, sube, simdi, isaret, devam) ve açık belgelerin
  * başlıkları için pay bırakılır. Bitir, tamamla ve onay belgeyi bu sınırla denetler: en büyük belge de tek sayfaya sığar
@@ -133,9 +142,9 @@ export function kasaStokUyarisi(durum: KasaStokDurumu): string | null {
 // ---------------------------------------------------------------- Belge listesinin imleci (sözleşme › Belge listesi `devam`)
 
 /**
- * Listenin sırası: önce mal kabul ve çıkış (onay anına göre), sonra sayım; her grupta eskisi önce, eşitlikte kimlik. İmleç son
- * verilen belgenin sıra anahtarıdır (`<grup>.<an ms>.<kimlik>`, en çok 64): sonraki sayfa ondan sonrakilerle başlar, sıra aynı
- * kalır
+ * Listenin sırası: önce mal kabul, çıkış ve transfer (onay anına göre), sonra sayım; her grupta eskisi önce, eşitlikte
+ * kimlik. İmleç son verilen belgenin sıra anahtarıdır (`<grup>.<an ms>.<kimlik>`, en çok 64): sonraki sayfa ondan
+ * sonrakilerle başlar, sıra aynı kalır
  */
 export interface SiraAnahtari {
   grup: 0 | 1;
@@ -169,6 +178,8 @@ const isoAn = z.iso
   .transform((v) => new Date(v))
   .refine(anMakul);
 const kasaKimligi = z.string().regex(KASA_KIMLIGI);
+/** `[depoId, perakendeId, miktar]` (seviye 3) */
+const depoBakiyesi = z.tuple([kimlik, kimlik, z.number().finite()]);
 const anahtar = z.string().regex(TEKRAR_ANAHTARI);
 const egitim = z.boolean();
 
@@ -211,6 +222,8 @@ export const uygulandiSemasi = z
     uygulanan: z.array(z.tuple([kimlik, tamSayi32])).max(2 * BELGE_SATIR_EN_COK),
     uygulanmayan: z.array(z.tuple([kimlik, z.enum(UYGULANMAMA_NEDENLERI)])).max(2 * BELGE_SATIR_EN_COK).optional().default([]),
     bakiyeler: z.array(z.tuple([kimlik, z.number().finite()])).max(2 * BELGE_SATIR_EN_COK).optional().default([]),
+    /** Seviye 3: belgenin dokunduğu her (depo, ürün) çiftinin yeni bakiyesi, sıfır dahil; yokken özetin dağılımı değişmez */
+    depoBakiyeleri: z.array(depoBakiyesi).max(UYGULANDI_DEPO_BAKIYE_EN_COK).optional().default([]),
   })
   .strict();
 export type UygulandiGovdesi = z.output<typeof uygulandiSemasi>;
@@ -229,6 +242,8 @@ export const ozetSemasi = z
     neden: z.enum(OZET_NEDENLERI),
     gun: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().transform((v) => v ?? null),
     bakiyeler: z.array(z.tuple([kimlik, z.number().finite()])).max(OZET_BAKIYE_EN_COK),
+    /** Seviye 3: sıfırdan farklı bütün depo bakiyeleri (tam liste); yokken panel dağılımı "bilinmiyor" (NULL) yazar */
+    depoBakiyeleri: z.array(depoBakiyesi).max(OZET_DEPO_BAKIYE_EN_COK).optional(),
     disarida: z.number().int().min(0).max(2_147_483_647).optional().default(0),
   })
   .strict();
@@ -269,10 +284,13 @@ export const BILDIRIM_SEMALARI = { sonuc: sonucSemasi, durum: durumSemasi, uygul
 /** Gövdenin çözümü: veri, ilk sorunlu alan (400), sınır aşımı (413) ya da başka şube (409) */
 export type GovdeSonucu<T> = { ok: true; data: T } | { ok: false; hata: "invalid"; field: string } | { ok: false; hata: "too_large" } | { ok: false; hata: "wrong_branch"; sube: string };
 
+/** Yalnız konuşulan seviye 3 ve üstündeki gövdede bulunan alanlar: altındaki gövdede bilinmeyen alandır (400, alanın adı) */
+const DEPO_ALANLARI: Partial<Record<BildirimTuru, readonly string[]>> = { uygulandi: ["depoBakiyeleri"], ozet: ["depoBakiyeleri"] };
+
 /**
  * Bildirimin gövdesi (sözleşme › Bildirimler): JSON değilse ya da nesne değilse `govde`; `v` panelin bilmediği seviyedeyse
- * `v`; `sube` yoksa `sube`, anahtarın şubesi değilse başka şube; bilinmeyen alanda o alanın adı; dizinin sınırı aşılırsa
- * 413; öbür sorunda ilk sorunlu üst alan
+ * `v`; `sube` yoksa `sube`, anahtarın şubesi değilse başka şube; seviye 3'ün alanı (`depoBakiyeleri`) daha düşük seviyedeki
+ * gövdede o alanın adı; bilinmeyen alanda o alanın adı; dizinin sınırı aşılırsa 413; öbür sorunda ilk sorunlu üst alan
  */
 export function govdeCoz<T extends BildirimTuru>(tur: T, metin: string, subeId: string): GovdeSonucu<z.output<(typeof BILDIRIM_SEMALARI)[T]>> {
   let raw: unknown;
@@ -286,6 +304,7 @@ export function govdeCoz<T extends BildirimTuru>(tur: T, metin: string, subeId: 
   if (!seviyeGecerli(g.v)) return { ok: false, hata: "invalid", field: "v" };
   if (typeof g.sube !== "string" || !g.sube) return { ok: false, hata: "invalid", field: "sube" };
   if (g.sube !== subeId) return { ok: false, hata: "wrong_branch", sube: g.sube.slice(0, 64) };
+  if (!depoSeviyede(g.v)) for (const alan of DEPO_ALANLARI[tur] ?? []) if (alan in g) return { ok: false, hata: "invalid", field: alan };
   const p = BILDIRIM_SEMALARI[tur].safeParse(raw);
   if (p.success) return { ok: true, data: p.data as z.output<(typeof BILDIRIM_SEMALARI)[T]> };
   const i = p.error.issues[0];
