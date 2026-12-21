@@ -813,7 +813,13 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     denetimden geçip dışarı yazılabiliyordu (GHSA-2756-j7rr-9464, yüksek: Zip Slip). exceljs unzipper'dan yalnız akışlı
     okuyucuda (`stream.xlsx.WorkbookReader`) `Parse`'ı kullanır ve hiçbir şeyi diske açmaz; panel o okuyucuyu da
     çağırmaz (içe aktarma `xlsx.load` ile, JSZip), yani açık panele ulaşmıyordu. Yine de düzeltmenin geldiği sürüme
-    zorlanır: `Parse` aynı, unzipper'ın `fstream`/`rimraf` zinciri yerine `fs-extra` gelir.
+    zorlanır: `Parse` aynı, unzipper'ın `fstream`/`rimraf` zinciri yerine `fs-extra` gelir. 0.12'nin S3'ten okuyan
+    işlevi (`Open.s3_v3`) kurulu olmayan `@aws-sdk/client-s3`'ü işlevin içinde `require` eder: paketlenince Turbopack onu
+    çözemiyor, `next build` "Module not found" ile düşüyordu. Bu yüzden unzipper paketlenmez (`next.config.ts` ›
+    `serverExternalPackages`): Node'un require'ıyla yüklenir, iz sürme onu ve alt paketlerini işleve ekler (drizzle-orm
+    gibi; `.next/server/app/api/export/route.js.nft.json` içinde `node_modules/unzipper/` geçer). O `require` yalnız işlev
+    çağrılınca çalışır; exceljs de panel de çağırmaz. Derlenmiş panelde (`next start`) dışa aktarım indirildi, Ürünleri
+    içe aktar sayfası açıldı.
   - `overrides` › `archiver-utils` › `glob` `14.0.6`: archiver-utils 2.1.0 (archiver 5) ve 3.0.4 (zip-stream 4) glob
     `^7` ister. 14.0.5 ve öncesinde kök ya da `cwd` yolunda süslü parantez varken mutlak `ignore` deseni sessizce
     atlanıyordu (GHSA-c6wh-w8c3-cv3g, orta). archiver-utils glob'dan yalnız `glob.sync`'i (`file.expand`) kullanır; glob
@@ -830,8 +836,9 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     (glob'un kendi kopyası 1.1.9). Deneme: `tests/bagimlilik-guvenlik.test.ts` (kilit ve kurulu sürümler, akışlı okuyucu,
     iki archiver-utils'in `file.expand`'i ve iki açığın kendisi: kardeş önekli yol hedef dizinin dışına yazılmaz, kökü
     süslü parantezli dizinde mutlak `ignore` deseni uygulanır; ikisi de tabandaki sürümlerde düşer), içe aktarma
-    (`tests/perakende-ice-aktarma*.test.ts`) ve dışa aktarım testleri. exceljs bu paketleri yamalı sürüme bağlayınca ya da
-    bırakınca satırlar ve test birlikte silinir.
+    (`tests/perakende-ice-aktarma*.test.ts`) ve dışa aktarım testleri, `npx next build`. exceljs bu paketleri yamalı
+    sürüme bağlayınca ya da bırakınca override satırları, unzipper'ın `serverExternalPackages` girdisi ve test birlikte
+    silinir.
 
   Yeni bir açık bilerek bırakılırsa gerekçesiyle buraya yazılır.
 - Veri yedeği: Neon'un otomatik nokta-zaman geri yüklemesi (point-in-time restore) küçük planlarda yalnız birkaç saat

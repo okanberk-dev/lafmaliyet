@@ -3,12 +3,12 @@
 //   `overrides` › `exceljs` › `unzipper` ile zorlanır.
 // - glob 14.0.6 (GHSA-c6wh-w8c3-cv3g, orta: kökte süslü parantez varken mutlak `ignore` deseni atlanır). archiver-utils
 //   2.x/3.x `^7` ister; `overrides` › `archiver-utils` › `glob` ile zorlanır.
-// Dosya üç şeyi tutar: kilit dosyasında ve kurulu ağaçta açıklı sürüm kalmadı; exceljs zincirinin bu paketleri çağırdığı
-// yollar yeni sürümlerle çalışıyor (akışlı okuyucu = unzipper.Parse, archiver-utils `file.expand` = glob.sync); iki açık
-// gerçekten kapandı (zip'teki kardeş önekli yol hedef dizinin dışına yazılmaz; kökü süslü parantezli dizinde mutlak
-// `ignore` deseni uygulanır; ikisi de tabandaki unzipper 0.10.14 ve glob 7.2.3'te, glob 14.0.5'te de düşer). exceljs
-// bu paketleri bırakınca ya da kendi aralığı yamalı sürüme çıkınca override satırları silinir, bu dosya da birlikte
-// güncellenir.
+// Dosya dört şeyi tutar: kilit dosyasında ve kurulu ağaçta açıklı sürüm kalmadı; exceljs zincirinin bu paketleri çağırdığı
+// yollar yeni sürümlerle çalışıyor (akışlı okuyucu = unzipper.Parse, archiver-utils `file.expand` = glob.sync); unzipper
+// derlemede paketlenmiyor (next.config.ts, gerekçe orada); iki açık gerçekten kapandı (zip'teki kardeş önekli yol hedef
+// dizinin dışına yazılmaz; kökü süslü parantezli dizinde mutlak `ignore` deseni uygulanır; ikisi de tabandaki unzipper
+// 0.10.14 ve glob 7.2.3'te, glob 14.0.5'te de düşer). exceljs bu paketleri bırakınca ya da kendi aralığı yamalı sürüme
+// çıkınca override satırları (ve unzipper'ın serverExternalPackages girdisi) silinir, bu dosya da birlikte güncellenir.
 // Çalıştırma: npx tsx --test tests/bagimlilik-guvenlik.test.ts
 
 import assert from "node:assert/strict";
@@ -126,6 +126,15 @@ test("glob: kök (`root`) süslü parantezli dizindeyken mutlak `ignore` deseni 
   } finally {
     rmSync(kok, { recursive: true, force: true });
   }
+});
+
+test("derleme: unzipper paketlenmez (next.config serverExternalPackages)", () => {
+  // 0.12'nin S3'ten okuyan işlevi kurulu olmayan `@aws-sdk/client-s3`'ü işlevin içinde `require` eder; paketlenirse
+  // Turbopack onu çözemez ve `next build` "Module not found" ile düşer (Vercel'de yayın da)
+  const cfg = readFileSync(join(root, "next.config.ts"), "utf8");
+  const m = /serverExternalPackages:\s*\[([^\]]*)\]/.exec(cfg);
+  assert.ok(m, "serverExternalPackages var");
+  assert.match(m[1], /"unzipper"/, "unzipper paketlenmez");
 });
 
 /** Sıkıştırmasız elle kurulmuş zip (CRC'li: unzipper girdiyi doğrular) */
