@@ -117,6 +117,19 @@ export interface FisMetinleri {
   gecKalanOnay: string;
   /** Eğitimde uygulanan belgenin notu (durum kartı) */
   egitimNotu: string;
+  // İç depolar (yer seçimi yalnız İç depolar açık, kasa depoları biliyor ve en az bir depo varken)
+  /** Mal kabulde giriş yeri, çıkışta çıkış yeri; transferde Nereden ve Nereye */
+  yerSoru: { mal_kabul: string; cikis: string; nereden: string; nereye: string };
+  /** Varsayılan yer (satış alanı) */
+  magaza: string;
+  /** Transferin yerleri: "Kaynak → Hedef" */
+  kaynakHedef: (kaynak: string, hedef: string) => string;
+  /** Transfer açılırken etkin depo yokken */
+  depoYok: string;
+  depolaraGit: string;
+  /** Tamamla penceresi (yalnız yetkili): kaynakta kasanın son bildirdiğinden fazlası aktarılıyor; engel değil */
+  kaynakUyarisi: (n: number, an: string) => string;
+  kaynakUyarisiSatiri: (aktarilan: number, bilinen: number) => string;
   // Hatalar
   hata: (h: FisEylemHatasi, tur: FisTuru) => string;
 }
@@ -364,6 +377,13 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     gecKalanNotu: "Tamamlarsanız henüz gönderilmemiş okutmalar bu belgeye yazılmaz: önce okutanların bitirmesini bekleyin.",
     gecKalanOnay: "Gönderilmemiş okutmaların yazılmayacağını biliyorum",
     egitimNotu: "Kasa deneme kipindeydi: deneme bitince bu belgenin etkisi silinir. Gerçek stok için kasa gerçek kullanıma geçince yeni belgeyle kaydedin.",
+    yerSoru: { mal_kabul: "Giriş yeri", cikis: "Çıkış yeri", nereden: "Nereden", nereye: "Nereye" },
+    magaza: "Mağaza",
+    kaynakHedef: (k, h) => `${k} → ${h}`,
+    depoYok: "Önce Depolar'dan bir depo açın",
+    depolaraGit: "Depolar'a git",
+    kaynakUyarisi: (n, an) => `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine göre; transfer yine de tamamlanabilir`,
+    kaynakUyarisiSatiri: (a, b) => `aktarılan ${tr(a)} · bilinen ${tr(b)}`,
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.tr[tur];
       switch (h.kod) {
@@ -644,6 +664,14 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     gecKalanNotu: "If you complete now, scans that haven't been sent yet won't be added to this document: wait for everyone to finish first.",
     gecKalanOnay: "I understand unsent scans won't be added",
     egitimNotu: "The till was in training mode: this document's effect is cleared when training ends. Record it again with a new document once the till is in real use.",
+    yerSoru: { mal_kabul: "Receive into", cikis: "Take from", nereden: "From", nereye: "To" },
+    magaza: "Shop floor",
+    kaynakHedef: (k, h) => `${k} → ${h}`,
+    depoYok: "Open a stockroom in Stockrooms first",
+    depolaraGit: "Go to Stockrooms",
+    kaynakUyarisi: (n, an) =>
+      `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}; you can still complete the transfer`,
+    kaynakUyarisiSatiri: (a, b) => `moving ${en(a)} · known ${en(b)}`,
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.en[tur];
       switch (h.kod) {

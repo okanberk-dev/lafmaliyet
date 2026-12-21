@@ -21,7 +21,7 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, fisBasligi, kasaStokDestegi, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 
-import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
+import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 import { DURUM_TONU, fisAltSatiri } from "./ortak";
 
 /** Belgenin ekranında en çok bu kadar ürün satırı çizilir (kalanın sayısı yazılır; uygulanmayanlar ayrıca hepsi) */
@@ -32,7 +32,9 @@ const SATIR_EN_COK = 300;
  * adet, son okutmayı geri alma, bekleyen kuyruk) ve Tamamla (mal kabulde sayan, çıkışta yalnız yetkili); bilinmeyen barkod ve
  * arşivdeki ürün Tamamla'yı neden durdurduğuyla işaretli. Sonra durum kartı (kasaya gidiyor ve kasanın bekleme nedeni,
  * uygulandı ve uygulanmayan satırlar, iptal, geri çekildi), okutulan ürünler (ürün, nitelik, adet) ve yetkiliye eylemler.
- * Stok, beklenen ve kasa bakiyesi yok. Başka şubenin ya da başka türün belgesi "bulunamadı"
+ * Stok, beklenen ve kasa bakiyesi yok. Başka şubenin ya da başka türün belgesi "bulunamadı". Depo transferi aynı ekranla
+ * (başlıkta "Kaynak → Hedef"; kaynak uyarısı Tamamla penceresinde yalnız yetkiliye) ve yalnız İç depolar açıkken; mal kabulün ve
+ * çıkışın yeri depoysa adı rozette
  */
 export function FisBelgeSayfasi({ tur, params }: { tur: FisTuru; params: Promise<{ id: string }> }) {
   return (
@@ -43,7 +45,8 @@ export function FisBelgeSayfasi({ tur, params }: { tur: FisTuru; params: Promise
 }
 
 async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: string }> }) {
-  const [k, { id }] = await Promise.all([magazaKapisi(), params]);
+  const [kapi, { id }] = await Promise.all([magazaKapisi(), params]);
+  const k = tur === "transfer" ? depoKapisi(kapi) : kapi;
   const fm = fisMetinleri(k.dil);
   const tm = fm.tur[tur];
   const yol = fisYolu(tur);
@@ -82,6 +85,14 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
         meta={
           <span data-fis-durumu={d}>
             {fm.durum[d]} · {fm.acildi} <Zaman iso={belge.acildi} yerel={k.yerel} />
+            {tur !== "transfer" && belge.depo ? (
+              <>
+                {" "}
+                <Badge tone="gray" data-belge-yeri={belge.depo.id}>
+                  {belge.depo.ad}
+                </Badge>
+              </>
+            ) : null}
           </span>
         }
       />
@@ -117,8 +128,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
           dil={k.dil}
           okuyucu={k.okuyucu}
           yetkili={yetkili}
-          // Okutma ekranının tür listesi depo transferini henüz saymıyor; metinleri ve kuyruğu türün kaydından okur
-          tur={tur as "mal_kabul" | "cikis"}
+          tur={tur}
           tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
           belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
         />

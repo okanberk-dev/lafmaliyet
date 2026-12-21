@@ -84,6 +84,32 @@ export function depoHataKodu(metin: string | null | undefined): DepoHataKodu | n
 
 export interface IcDepoMetinleri {
   hata: Record<DepoHataKodu, string>;
+  // Depolar ekranı
+  baslik: string;
+  aciklama: string;
+  yeni: string;
+  bos: string;
+  bosAciklama: string;
+  ad: string;
+  kod: string;
+  not: string;
+  adYerTutucu: string;
+  kaydet: string;
+  kaydediliyor: string;
+  vazgec: string;
+  duzenle: string;
+  arsivle: string;
+  geriAl: string;
+  arsivde: string;
+  /** Yetkiliye: kasanın son özetinde depodaki ürün ve adet */
+  urunAdet: (urun: number, adet: number) => string;
+  bosDepo: string;
+  dagilimYok: string;
+  sinir: (n: number) => string;
+  kaydedildi: (ad: string) => string;
+  arsivlendi: (ad: string) => string;
+  geriAlindi: (ad: string) => string;
+  genelHata: string;
 }
 
 export const IC_DEPO_METINLERI: Readonly<Record<SubeDili, IcDepoMetinleri>> = {
@@ -108,6 +134,30 @@ export const IC_DEPO_METINLERI: Readonly<Record<SubeDili, IcDepoMetinleri>> = {
       not_uzun: DEPO_NOT_UZUN,
       yazdirilamaz: DEPO_YAZDIRILAMAZ,
     },
+    baslik: "Depolar",
+    aciklama: "Mağazanın arka deposu gibi ayrı izlenen yerler. Satış her zaman Mağaza'dan düşer; ürün depolar arasında depo transferiyle taşınır.",
+    yeni: "Yeni depo",
+    bos: "Henüz depo yok",
+    bosAciklama: "Arka depo ya da üst kat gibi ayrı izlemek istediğiniz yeri ekleyin.",
+    ad: "Depo adı",
+    kod: "Kod (isteğe bağlı)",
+    not: "Not (isteğe bağlı)",
+    adYerTutucu: "Örn. Arka depo",
+    kaydet: "Kaydet",
+    kaydediliyor: "Kaydediliyor…",
+    vazgec: "Vazgeç",
+    duzenle: "Düzenle",
+    arsivle: "Arşivle",
+    geriAl: "Arşivden çıkar",
+    arsivde: "Arşivde",
+    urunAdet: (urun, adet) => `${urun.toLocaleString("tr-TR")} ürün · ${adet.toLocaleString("tr-TR")} adet`,
+    bosDepo: "Stok yok",
+    dagilimYok: "Kasadan henüz gelmedi",
+    sinir: (n) => `${n.toLocaleString("tr-TR")} / ${DEPO_EN_COK} depo`,
+    kaydedildi: (ad) => `${ad} kaydedildi`,
+    arsivlendi: (ad) => `${ad} arşivlendi`,
+    geriAlindi: (ad) => `${ad} arşivden çıkarıldı`,
+    genelHata: "Kaydedilemedi. Yeniden deneyin.",
   },
   en: {
     hata: {
@@ -130,6 +180,30 @@ export const IC_DEPO_METINLERI: Readonly<Record<SubeDili, IcDepoMetinleri>> = {
       not_uzun: `The note can be at most ${DEPO_NOT_EN_COK} characters`,
       yazdirilamaz: "The stockroom details contain a non-printable character",
     },
+    baslik: "Stockrooms",
+    aciklama: "Places such as the back room that are tracked separately. Sales always come off the shop floor; stock moves between locations with a stock transfer.",
+    yeni: "New stockroom",
+    bos: "No stockrooms yet",
+    bosAciklama: "Add a place you want to track separately, such as the back room or the upper floor.",
+    ad: "Stockroom name",
+    kod: "Code (optional)",
+    not: "Note (optional)",
+    adYerTutucu: "e.g. Back room",
+    kaydet: "Save",
+    kaydediliyor: "Saving…",
+    vazgec: "Cancel",
+    duzenle: "Edit",
+    arsivle: "Archive",
+    geriAl: "Restore",
+    arsivde: "Archived",
+    urunAdet: (urun, adet) => `${urun.toLocaleString("en-GB")} ${urun === 1 ? "product" : "products"} · ${adet.toLocaleString("en-GB")} ${adet === 1 ? "unit" : "units"}`,
+    bosDepo: "No stock",
+    dagilimYok: "Not reported by the till yet",
+    sinir: (n) => `${n.toLocaleString("en-GB")} / ${DEPO_EN_COK} stockrooms`,
+    kaydedildi: (ad) => `${ad} saved`,
+    arsivlendi: (ad) => `${ad} archived`,
+    geriAlindi: (ad) => `${ad} restored`,
+    genelHata: "Couldn't save. Try again.",
   },
 };
 

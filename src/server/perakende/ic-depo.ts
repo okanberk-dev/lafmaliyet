@@ -120,6 +120,24 @@ export async function depoAdlari(db: Exec, subeId: string): Promise<Map<number, 
 }
 
 /**
+ * Sayım belgesinin sayılan yeri (sayımın ekranındaki rozet; null: Mağaza): `stok.say`, şube kapısı. Başka şubenin belgesi ya da
+ * bulunmayan belge null (sayfanın kendi başlık okuması "bulunamadı" der). Miktar yok
+ */
+export async function sayimYeri(kisi: StokKisisi, subeId: string, belgeId: number, db: DB = getDb()): Promise<{ id: number; ad: string } | null> {
+  kisiKapisi(kisi, "stok.say");
+  const sube = await subeKapisi(db, kisi, subeId, false);
+  const b = s.magazaStokBelgeleri;
+  const t = s.magazaDepolari;
+  const [r] = await db
+    .select({ id: t.id, ad: t.ad })
+    .from(b)
+    .innerJoin(t, eq(t.id, b.depoId))
+    .where(and(eq(b.id, belgeId), eq(b.branchId, sube.id), eq(t.branchId, sube.id)))
+    .limit(1);
+  return r ?? null;
+}
+
+/**
  * Belgenin depolarını işlemin içinde paylaşımlı kilitler (`for share`; kilit sırası şube → belge → depo → danışma kilidi):
  * şubenin deposu değilse `DEPO_YOK`, arşivdeyse `DEPO_ARSIVDE`. Arşivle yarışta ya belge arşivi görür ya arşiv açık belgeyi.
  * Adları döner (kimliğe göre)

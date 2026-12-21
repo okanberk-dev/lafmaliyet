@@ -142,7 +142,7 @@ export function SayimEkrani({
   yetkili?: boolean;
   kapsamUrun?: number | null;
   /** Belgenin türü (KP-49): mal kabul ve stok çıkışı aynı ekranla okutulur */
-  tur?: "sayim" | "mal_kabul" | "cikis";
+  tur?: "sayim" | "mal_kabul" | "cikis" | "transfer";
   /** Fişte Tamamla'yı görür mü (mal kabulde `stok.say`, çıkışta `stok.onay`; sunucu da denetler) */
   tamamlayabilir?: boolean;
   /**

@@ -821,10 +821,12 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Dosyadan açılış sayımı | ✓ | ✓ | ✗ | ✗ |  |
 | E Mal kabul: liste, aç, belge | ✓ | ✓ | ✓ | ✗ |  |
 | E Stok çıkışı: liste, aç, belge | ✓ | ✓ | ✓ tamamlayamaz | ✗ |  |
+| E Depo transferi: liste, aç, belge | ✓ | ✓ | ✓ | ✗ |  |
 | E Ürünler: liste, yeni ürün, ürün ve geçmişi | ✓ alış maliyetiyle | ✓ alış maliyetsiz | ✗ | ✗ | S13: müdür kendi mağazasının ürününü yönetsin mi (bugün evet) |
 | E Ürünleri içe aktar | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ | S13: müdür maliyetsiz içe aktarsın mı (bugün evet) |
 | E Ürün bul | ✓ | ✓ | ✓ | ✗ |  |
 | E Stok özeti: kalan, tükenen, eksiye düşen, son sayım | ✓ değerle | ✓ değersiz | ✗ | ✗ |  |
+| E Depolar: liste, yeni depo, arşiv | ✓ | ✓ | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
 | A Sayım aç (tam, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
 | A Açılış sayımı aç | ✓ | ✓ | ✗ | ✗ |  |
@@ -834,11 +836,15 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Mal kabul aç, okut, tamamla | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışı aç, okut | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışını tamamla | ✓ | ✓ | ✗ | ✗ |  |
+| A Depo transferi aç, okut, tamamla | ✓ | ✓ | ✓ kaynak uyarısını görmez | ✗ |  |
+| A Mal kabulde, çıkışta ve sayımda yer seçmek | ✓ | ✓ | ✓ | ✗ |  |
+| A Depo ekle, düzenle, arşivle, arşivden çıkar | ✓ | ✓ | ✗ | ✗ |  |
 | A Ürün ekle, düzenle, arşivle; kategori, vergi kodu ve mağazanın KDV'si | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
 | A Satış ve liste fiyatı, indirim, toplu fiyat | ✓ | ✓ kendi mağazasının (kafede fiyat yalnız yöneticinin) | ✗ | ✗ | S13: müdür fiyat yazsın mı, yalnız önersin mi |
 | A Ürünleri dosyadan içe aktar, aktarmayı geri al | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ |  |
 | A Alış maliyetini görmek ve yazmak | ✓ | ✗ | ✗ | ✗ |  |
 | A Son bilinen stok adedi (Ürün bul, Ürünler) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ | S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık) |
+| A Stoğun yerlere dağılımı (Stok özeti, Ürün bul) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ |  |
 | A Farkın ve stoğun para değeri | ✓ alış maliyetiyle; stoğunki Stok özeti'nde, farkınki sayım onayında | ✗ | ✗ | ✗ |  |
 | A Kasiyerin satış ekranında stok adedi (S16) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) |  |
 | K Mağaza ya da yurt dışı şubenin hesabını şubesiz kaydetmek, şubesini boşaltmak | ✗ eylem reddeder | ✗ | ✗ | ✗ |  |

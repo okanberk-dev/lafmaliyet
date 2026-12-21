@@ -56,6 +56,7 @@ export const WASM_YOLLARI: readonly { source: string; desen: RegExp }[] = [
   { source: "/panel/magaza/sayim/:id(\\d+)", desen: /^\/panel\/magaza\/sayim\/\d+\/?$/ },
   { source: "/panel/magaza/mal-kabul/:id(\\d+)", desen: /^\/panel\/magaza\/mal-kabul\/\d+\/?$/ },
   { source: "/panel/magaza/stok-cikisi/:id(\\d+)", desen: /^\/panel\/magaza\/stok-cikisi\/\d+\/?$/ },
+  { source: "/panel/magaza/depo-transferi/:id(\\d+)", desen: /^\/panel\/magaza\/depo-transferi\/\d+\/?$/ },
   { source: "/panel/magaza/urun-bul", desen: /^\/panel\/magaza\/urun-bul\/?$/ },
 ];
 

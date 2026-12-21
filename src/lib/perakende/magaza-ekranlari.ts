@@ -74,3 +74,14 @@ export function magazaEkraniMi(href: string): boolean {
 export function magazaEkraniAcik(features: readonly BranchFeature[] | null | undefined, tip: SubeTipi | null | undefined): boolean {
   return !!tip && isTuruOf(tip.businessType) === "perakende" && !!features?.includes("stok");
 }
+
+/** Depo ekranı mı: Depolar ya da Depo transferi (ve altları) */
+export function depoEkraniMi(href: string): boolean {
+  const path = href.split(/[?#]/)[0];
+  return [MAGAZA_DEPOLAR_YOLU, MAGAZA_DEPO_TRANSFERI_YOLU].some((y) => path === y || path.startsWith(`${y}/`));
+}
+
+/** Depo ekranı seçili kapsamda açık mı: mağaza ekranı açık ve İç depolar özelliği açık */
+export function depoEkraniAcik(features: readonly BranchFeature[] | null | undefined, tip: SubeTipi | null | undefined): boolean {
+  return magazaEkraniAcik(features, tip) && !!features?.includes("icdepo");
+}

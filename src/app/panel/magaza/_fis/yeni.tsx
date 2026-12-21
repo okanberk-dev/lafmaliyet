@@ -1,23 +1,30 @@
 import "server-only";
 
+import { ArrowLeftRight, Warehouse } from "lucide-react";
 import { Suspense } from "react";
 
 import { FisAcFormu } from "@/components/magaza/fis-ac-formu";
 import { PageHeader } from "@/components/panel/page-header";
-import { PageSkeleton } from "@/components/ui/misc";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
-import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
-import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
+import { fisYolu, MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { depoSeviyede, numuneSeviyede } from "@/lib/perakende/stok-kasa";
+import { can } from "@/lib/roles";
 import { ulkeOf } from "@/lib/sube-tipi";
+import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { kasaStokDestegi } from "@/server/perakende/stok-belgesi";
 
-import { MagazaKapali, magazaKapisi } from "../sayim/kapi";
+import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 
 /**
  * Mal kabul ya da stok çıkışı aç (KP-49): mal kabulde kaynak, belge numarası, tedarikçi ve not; çıkışta neden ve not. Açmak
  * `stok.say` (personel de açar); çıkışı yalnız yetkili tamamlar. Aynı anda birden çok açık fiş olabilir (sayımdan farklı).
- * Çıkışta "Numune" yalnız kasanın son bildirdiği sözleşme seviyesi 2 ve üstüyse sunulur (S-14)
+ * Çıkışta "Numune" yalnız kasanın son bildirdiği sözleşme seviyesi 2 ve üstüyse sunulur (S-14). Yer seçimi (giriş ya da çıkış
+ * yeri) yalnız İç depolar açık, kasa depoları biliyor (seviye 3) ve etkin depo varken çizilir; yoksa form bugünkü gibi. Depo
+ * transferi (Nereden, Nereye) ayrıca İç depolar açıkken; kasa eskiyse form yerine kasanın cümlesi, depo yoksa "önce depo açın"
  */
 export function FisAcSayfasi({ tur }: { tur: FisTuru }) {
   return (
@@ -28,7 +35,8 @@ export function FisAcSayfasi({ tur }: { tur: FisTuru }) {
 }
 
 async function Icerik({ tur }: { tur: FisTuru }) {
-  const k = await magazaKapisi();
+  const kapi = await magazaKapisi();
+  const k = tur === "transfer" ? depoKapisi(kapi) : kapi;
   const tm = fisMetinleri(k.dil).tur[tur];
   const yol = fisYolu(tur);
   if (!k.acik)
@@ -38,10 +46,33 @@ async function Icerik({ tur }: { tur: FisTuru }) {
         <MagazaKapali dil={k.dil} neden={k.neden} tur={tur} />
       </>
     );
+  const [kasa, depolar] = await Promise.all([kasaStokDestegi(k.sube.id), depoSecenekleri(stokKisisiOf(k.me), k.sube.id)]);
+  const baslik = <PageHeader title={tm.yeni} path={yol} role={k.me.role} description={k.sube.name} />;
+  if (tur === "transfer" && (!depoSeviyede(kasa.seviye) || !depolar.length)) {
+    const kasaEski = !depoSeviyede(kasa.seviye);
+    const fm = fisMetinleri(k.dil);
+    return (
+      <div lang={k.dil}>
+        {baslik}
+        <EmptyState
+          icon={kasaEski ? <ArrowLeftRight size={22} aria-hidden="true" /> : <Warehouse size={22} aria-hidden="true" />}
+          title={tm.baslik}
+          description={<span data-transfer-kapali={kasaEski ? "kasa_eski" : "depo_yok"}>{kasaEski ? icDepoMetinleri(k.dil).hata.kasa_eski : fm.depoYok}</span>}
+          action={
+            !kasaEski && can(k.me.role, "stok.onay") ? (
+              <ButtonLink href={MAGAZA_DEPOLAR_YOLU} variant="secondary" size="lg">
+                {fm.depolaraGit}
+              </ButtonLink>
+            ) : undefined
+          }
+        />
+      </div>
+    );
+  }
   return (
     <div lang={k.dil}>
-      <PageHeader title={tm.yeni} path={yol} role={k.me.role} description={k.sube.name} />
-      <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede((await kasaStokDestegi(k.sube.id)).seviye)} />
+      {baslik}
+      <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} />
     </div>
   );
 }

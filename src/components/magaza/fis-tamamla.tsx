@@ -27,12 +27,20 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * onay düğmesi kapalı), okutan cihazları (Bitir'in kalıbı: başka telefonda bekleyen okutma varsa "hâlâ okutuyor olabilir"),
  * gönderilmemiş okutma varsa "tamamlarsanız yazılmaz" uyarısı ve ek onay (sayımdan farklı: kapanan belgeye geç okutma
  * yazılmaz, `belge_kapali` ile reddedilir; onay kutusu işaretlenmeden düğme kapalı), kasanın stok desteğini ve "kasaya gider; kasa uygulamadan önce yetkili geri çekebilir" notunu gösterir. Eylem belgenin
- * sürümüyle gider: belge değiştiyse "Belge değişti, yeniden yükleyin". Stok, beklenen ve kasa bakiyesi yok
+ * sürümüyle gider: belge değiştiyse "Belge değişti, yeniden yükleyin". Stok, beklenen ve kasa bakiyesi yok. Depo transferinde
+ * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarılan ürünleri görür: uyarı, engel değil
  */
 
 interface Veri extends CihazVerisi {
   ozet: { urun: number; adet: number };
   engeller: TamamlamaEngeli[];
+  kaynakUyarisi: { satirlar: { ad: string; aktarilan: number; bilinen: number }[]; toplam: number; an: string } | null;
+}
+
+/** Kasanın bildiriminin anı (pencerede kısa biçim; şubenin dilinde) */
+function anMetni(iso: string, dil: SubeDili): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(dil === "en" ? "en-GB" : "tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 export function FisTamamla({
@@ -89,7 +97,7 @@ export function FisTamamla({
         return;
       }
       const d = r.data;
-      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller });
+      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, kaynakUyarisi: d.kaynakUyarisi ?? null });
       if (d.belge.surum !== surum || d.belge.durum !== "taslak") setHata({ kod: "belge_degisti" });
     } catch {
       setYukHatasi({ kod: "genel", metin: "" });
@@ -187,6 +195,19 @@ export function FisTamamla({
                     {veri.engeller.map((e) => (
                       <li key={e.kod} data-engel={e.kod}>
                         {fm.engel(e)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {veri.kaynakUyarisi ? (
+                <div className="flex flex-col gap-1.5 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="status" data-kaynak-uyarisi="">
+                  <p className="font-medium">{fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil))}</p>
+                  <ul className="flex flex-col gap-1">
+                    {veri.kaynakUyarisi.satirlar.map((x, i) => (
+                      <li key={i} className="flex flex-wrap justify-between gap-x-3">
+                        <span className="min-w-0 truncate">{x.ad}</span>
+                        <span className="shrink-0 text-ink-mute tabular-nums">{fm.kaynakUyarisiSatiri(x.aktarilan, x.bilinen)}</span>
                       </li>
                     ))}
                   </ul>

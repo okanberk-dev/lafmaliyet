@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  ArrowLeftRight,
   Banknote,
   BarChart3,
   BellRing,
@@ -45,6 +46,7 @@ import {
   UserRound,
   Users,
   Wallet,
+  Warehouse,
   ScanBarcode,
   ScanSearch,
 } from "lucide-react";
@@ -53,6 +55,10 @@ import type { BranchFeature } from "@/lib/branch-features";
 import type { Role } from "@/lib/constants";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import {
+  depoEkraniAcik,
+  depoEkraniMi,
+  MAGAZA_DEPO_TRANSFERI_YOLU,
+  MAGAZA_DEPOLAR_YOLU,
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_SAYIM_YOLU,
   MAGAZA_STOK_CIKISI_YOLU,
@@ -436,8 +442,11 @@ export const NAV_TREE: NavNode[] = [
       // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bunlar ve Stok özeti
       { id: "magaza-mal-kabul", label: "Mal kabul", href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
       { id: "magaza-stok-cikisi", label: "Stok çıkışı", href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
+      // Depo transferi ve Depolar: ayrıca İç depolar özelliği açıkken (depoEkraniAcik); Depolar yalnız stok.onay
+      { id: "magaza-depo-transferi", label: "Depo transferi", href: MAGAZA_DEPO_TRANSFERI_YOLU, roles: ["admin", "manager", "staff"] },
       // Stok özeti (KP-24a): kasanın son bildirdiği stok; stok.onay (yönetici, müdür), personel açmaz (kör sayım)
       { id: "magaza-stok", label: "Stok özeti", href: MAGAZA_STOK_YOLU, roles: ["admin", "manager"] },
+      { id: "magaza-depolar", label: "Depolar", href: MAGAZA_DEPOLAR_YOLU, roles: ["admin", "manager"] },
     ],
   },
   {
@@ -586,8 +595,8 @@ export const FEATURE_SCREENS: readonly { href: string; any: readonly BranchFeatu
  */
 export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null): boolean {
   // Mağaza ekranları (KP-48a) yalnız tek perakende şubesinde, stok açıkken; tip ya da özellik verilmezse (Tümü, Yardım,
-  // asistanın listesi) yok
-  if (magazaEkraniMi(href)) return magazaEkraniAcik(on, tip) && ekranParadaAcik(href, para, tip);
+  // asistanın listesi) yok. Depolar ve Depo transferi ayrıca İç depolar özelliğini ister
+  if (magazaEkraniMi(href)) return (depoEkraniMi(href) ? depoEkraniAcik(on, tip) : magazaEkraniAcik(on, tip)) && ekranParadaAcik(href, para, tip);
   if (!ekranTipteAcik(href, tip)) return false;
   // Tip para biriminin sınıfına da girer (KP-56): Bugün yabancı para birimli mağazada parasız, açık
   if (!ekranParadaAcik(href, para, tip)) return false;
@@ -811,8 +820,11 @@ export const MAGAZA_PALETI: readonly NavItem[] = [
   { href: MAGAZA_SAYIM_YOLU, label: "Sayım", icon: ScanBarcode, roles: ["admin", "manager", "staff"], keywords: "mağaza stok sayımı barkod okut say" },
   { href: MAGAZA_MAL_KABUL_YOLU, label: "Mal kabul", icon: PackagePlus, roles: ["admin", "manager", "staff"], keywords: "mağaza mal kabul gelen ürün ithalat tedarikçi fatura koli barkod okut" },
   { href: MAGAZA_STOK_CIKISI_YOLU, label: "Stok çıkışı", icon: PackageMinus, roles: ["admin", "manager", "staff"], keywords: "mağaza stok çıkışı hasar kayıp iade numune barkod okut" },
+  // Depo transferi ve Depolar: yalnız İç depolar özelliği açıkken (screenFeatureOn › depoEkraniAcik)
+  { href: MAGAZA_DEPO_TRANSFERI_YOLU, label: "Depo transferi", icon: ArrowLeftRight, roles: ["admin", "manager", "staff"], keywords: "mağaza depo transferi aktar taşı arka depo raf" },
   // Stok özeti (KP-24a): yalnız stok.onay
   { href: MAGAZA_STOK_YOLU, label: "Stok özeti", icon: Boxes, roles: ["admin", "manager"], keywords: "mağaza stok özeti kalan tükenen eksi bakiye son sayım değer" },
+  { href: MAGAZA_DEPOLAR_YOLU, label: "Depolar", icon: Warehouse, roles: ["admin", "manager"], keywords: "mağaza depolar iç depo arka depo yer arşiv" },
   // Ürünler ve Ürün bul (KP-23)
   { href: MAGAZA_URUNLER_YOLU, label: "Ürünler", icon: Tags, roles: ["admin", "manager"], keywords: "mağaza katalog ürün fiyat indirim barkod kategori vergi kodu toplu" },
   { href: MAGAZA_URUN_BUL_YOLU, label: "Ürün bul", icon: ScanSearch, roles: ["admin", "manager", "staff"], keywords: "mağaza ürün bul fiyat stok renk ebat çeşit barkod okut raf" },
@@ -936,6 +948,9 @@ const SHORT_TITLES: Record<string, string> = {
   [MAGAZA_MAL_KABUL_YOLU]: "Mal kabul",
   [MAGAZA_STOK_CIKISI_YOLU]: "Stok çıkışı",
   [MAGAZA_STOK_YOLU]: "Stok özeti",
+  // İç depolar ve depo transferi
+  [MAGAZA_DEPOLAR_YOLU]: "Depolar",
+  [MAGAZA_DEPO_TRANSFERI_YOLU]: "Depo transferi",
   // Mağazanın Ürünler ve Ürün bul ekranları (KP-23)
   [MAGAZA_URUNLER_YOLU]: "Ürünler",
   [MAGAZA_URUN_BUL_YOLU]: "Ürün bul",
