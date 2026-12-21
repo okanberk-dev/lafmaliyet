@@ -110,6 +110,28 @@ export function isSalesReturn(d: Pick<BillDraft, "itemType" | "contactType" | "s
 }
 
 /**
+ * İade faturasının e-fatura türü bilinmeden yazılamaz mı (PARASUT-IADE 1). Liste ya da tek okuma `active_e_document`'ı
+ * içermediyse (`eDocsRead` false: Paraşüt ilk include'u reddetti, eşitleme geri düşen seçenekle okudu; yeniden denetimin
+ * tek okuması) faturanın bağlı e-belgesi ve türü gelmez: içeri alınmış gelen iade e-faturası (satış iadesi) tedarikçi
+ * kartlı iade faturası gibi eksi gider yazılırdı. Öbür işaretlerden (sitenin ürünü, müşteri kartı) satış iadesi olduğu
+ * zaten belliyse ya da fatura iade değilse tür gerekmez
+ */
+export const refundKindUnknown = (d: Pick<BillDraft, "itemType" | "contactType" | "siteProducts" | "eDocumentKind">, eDocsRead: boolean) =>
+  !eDocsRead && d.itemType === "refund" && !isSalesReturn(d);
+
+/**
+ * Tek gider faturası okumasından (include=active_e_document) e-belge bağı, türü ve satıcının vergi nosu. Bağ hiç gelmediyse
+ * ya da bağlı e-fatura `included`da yoksa null: tür bilinmiyor (refundKindUnknown). Bağ boşsa (`data: null`) e-belge yok
+ */
+export function eDocumentOf(bill: Resource, included: Resource[] | undefined): Pick<BillDraft, "eDocument" | "eDocumentKind" | "eDocumentTaxNo"> | null {
+  const link = bill.relationships?.active_e_document;
+  if (!link || !("data" in link) || Array.isArray(link.data)) return null;
+  if (link.data?.type === "e_invoices" && !indexIncluded(included).has(`e_invoices:${link.data.id}`)) return null;
+  const d = billToDraft(bill, included);
+  return { eDocument: d.eDocument, eDocumentKind: d.eDocumentKind, eDocumentTaxNo: d.eDocumentTaxNo };
+}
+
+/**
  * Satış iadesini kim kesti (EA-9.4): satış carisi mi, panelin tanıdığı bir tedarikçi mi. Satış carisi: Paraşüt'te müşteri
  * kartı (sitenin laffogato.net e-Arşiv / e-Fatura için açtığı her cari müşteri kartıdır) ya da kalemleri sitenin ürünü.
  * Tedarikçi: göndereni (vergi no ya da ad) Tedarikçiler'de bir kart ya da panelde faturası olan firma (invoicedFrom);

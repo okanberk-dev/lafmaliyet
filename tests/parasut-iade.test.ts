@@ -11,7 +11,7 @@ import { returnSenderCard, supplierResolver } from "../src/app/panel/tedarikcile
 import { belgeParasi } from "../src/lib/format";
 import { eInvoiceToDraft, foreignCurrency, isSupplierReturn, shouldImportEInvoice } from "../src/server/parasut/einvoice";
 import type { Resource } from "../src/server/parasut/jsonapi";
-import { billToDraft, customerContactBill, invoicedFrom, isSalesReturn, SALES_RETURN, salesReturnSender, shouldImport } from "../src/server/parasut/mapping";
+import { billToDraft, customerContactBill, eDocumentOf, invoicedFrom, isSalesReturn, refundKindUnknown, SALES_RETURN, salesReturnSender, shouldImport } from "../src/server/parasut/mapping";
 import { dismissReturn, enteredReturns, fromSupplier, mergeReturns, parseReturnLog, preferBillSender, returnKeys, returnMatchesInvoice, returnTotals, salesReturnEntry, type EnteredInvoice } from "../src/server/parasut/returns";
 
 /** Tek iade Faturalar'a eksi tutarla girilmiş mi (topluca eşlemenin tek girdili hâli) */
@@ -570,4 +570,42 @@ test("PARASUT-IADE 5: bilinen iadenin göndereni değişince ayrı sayılır (ye
   const out = { id: "ei:900", date: "2026-11-15", amount: 50, invoiceNo: null, ...who };
   const s1 = mergeReturns({ sales: [], supplier: [] }, { sales: [], supplier: [out] }, opts1);
   assert.deepEqual(mergeReturns(s1.log, { sales: [], supplier: [out] }, opts2).relabeled, { toSupplier: 0, toCustomer: 0 });
+});
+
+// PARASUT-IADE 1: ilk include reddedilince (active_e_document yok) tedarikçi kartlı içeri alınmış İADE eksi gider yazılıyordu
+test("PARASUT-IADE 1: e-belge bağı okunmadıysa iade faturasının türü tamamlanmadan yazılmaz; tek okuma türü verir", () => {
+  // Liste e-belge bağını içermedi: tedarikçi kartlı iade faturası tür bilinmeden eksi gider sayılırdı
+  const listed = siteRefund({ accountType: "supplier", code: "SUT1" });
+  assert.equal(listed.eDocumentKind, null);
+  assert.equal(refundKindUnknown(listed, false), true);
+  assert.equal(refundKindUnknown(listed, true), false, "liste bağı içerdiyse tür biliniyor (eskisi gibi)");
+  // Satış iadesi olduğu öbür işaretlerden belli ya da fatura iade değil: tür gerekmez
+  assert.equal(refundKindUnknown(siteRefund(), false), false, "müşteri kartı ve sitenin ürünü");
+  assert.equal(refundKindUnknown(siteRefund({ accountType: "supplier", code: "LAF-KAFE-10" }), false), false, "sitenin ürünü");
+  assert.equal(refundKindUnknown(siteRefund({ itemType: "purchase_bill", accountType: "supplier", code: "SUT1" }), false), false, "alış faturası");
+
+  // Tek okuma (include=active_e_document): bağlı gelen iade e-faturası → satış iadesi, gider değil
+  const withDoc = (eDoc: Record<string, unknown> | null, include = true) => {
+    const bill: Resource = {
+      id: "5001",
+      type: "purchase_bills",
+      attributes: { item_type: "refund", issue_date: "2026-11-15", currency: "TRL", net_total: "1200.0", total_vat: "200.0" },
+      relationships: include ? { active_e_document: { data: eDoc ? { id: "e9", type: "e_invoices" } : null } } : {},
+    };
+    return eDocumentOf(bill, eDoc ? [{ id: "e9", type: "e_invoices", attributes: eDoc }] : []);
+  };
+  const doc = withDoc({ direction: "inbound", invoice_type_code: "IADE", from_vkn: "7810030532" })!;
+  assert.deepEqual(doc, { eDocument: { type: "e_invoices", id: "e9" }, eDocumentKind: "IADE", eDocumentTaxNo: "7810030532" });
+  const completed = { ...listed, ...doc };
+  assert.equal(refundKindUnknown(completed, false), false);
+  assert.deepEqual(shouldImport(completed), { ok: false, reason: SALES_RETURN });
+  // E-belgesiz iade faturası (bağ boş): tedarikçinin iade faturası, eskisi gibi eksi gider
+  const none = withDoc(null)!;
+  assert.deepEqual(none, { eDocument: null, eDocumentKind: null, eDocumentTaxNo: null });
+  assert.deepEqual(shouldImport({ ...listed, ...none }), { ok: true });
+  // Bağ hiç gelmedi ya da bağlı e-fatura included'da yok: tür bilinmiyor
+  assert.equal(withDoc(null, false), null);
+  assert.equal(eDocumentOf({ id: "5001", type: "purchase_bills", attributes: {}, relationships: { active_e_document: { data: { id: "e9", type: "e_invoices" } } } }, []), null);
+  // Giden e-belge (e-arşiv) türü sayılmaz: bağ var, tür yok
+  assert.deepEqual(eDocumentOf({ id: "5001", type: "purchase_bills", attributes: {}, relationships: { active_e_document: { data: { id: "a1", type: "e_archives" } } } }, [])?.eDocumentKind, null);
 });

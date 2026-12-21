@@ -36,11 +36,11 @@ olduğu iş başlamadan koddan bakılır.
   Bilinen, hata değil: süren ayda "Tümü" ile şube personel hücrelerinin toplamı hücre başına en çok 1 kuruş, personel
   bölümü ve kâr 2 kuruş ayrılabilir; ay bitince fark yok (tek kuruş politikası;
   `tests/personel-bordro-surum3.test.ts`).
-- **Paraşüt'ten gelen İADE e-faturası:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış
-  İADE eksi gider yazılır (eski davranış). (Kapananlar, docs/PARASUT.md §2a: döviz iadesi kendi para birimiyle görünür,
-  PARASUT-IADE 4; adla bulunan kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla çelişirse iade tedarikçiden
-  sayılmaz, PARASUT-IADE 2; her eksi fatura tek iadeyi kapatır, PARASUT-IADE 3; iadenin göndereni sonraki eşitlemede
-  değişirse özet söyler, PARASUT-IADE 5.)
+- **Paraşüt'ten gelen İADE e-faturası:** bilinen beş açığın beşi de kapandı (PARASUT-IADE 1–5; docs/PARASUT.md §2a).
+  Kalan: geçmişte yanlış yazılmış kayıtlara toplu düzeltme yapılmadı (yalnız bundan sonraki eşitleme doğru davranır;
+  pencerede yeniden görülen fatura eşitlemenin olağan kuralıyla düzelir); döviz tedarikçiye iadesi (e-fatura listesi kur
+  vermez) Faturalar'daki eksi faturayla kendiliğinden eşleşmez; iade faturasının türü hiç okunamazsa fatura eksi gider
+  yazılmaz, özet her eşitlemede söyler.
 - **Sesli asistan (EL1):** canlı ElevenLabs'te telaffuz sözlüğünün yüklenmesi ve ajana bağlanması, Türkçe sesin alias'ları
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı

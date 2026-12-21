@@ -323,6 +323,13 @@ iki yol da panelin okuduğu listelere değer:
   yoktur. Bu kural yalnız iadede: Faturalar'ın ve carinin tedarikçi kuralı (ad önce) değişmez.
 - Tedarikçi kartlı iade faturası (işaretlerden hiçbiri yok) eskisi gibi **eksi gider** yazılır, kalemleri alınan
   miktardan düşer.
+- **İade faturasının türü:** fatura listesi e-belge bağını (`active_e_document`) içermediyse (Paraşüt ilk include'u
+  reddetti, eşitleme geri düşen seçenekle okudu; yeniden denetimin tek okuması) bağlı e-faturanın türü bilinmez. Öbür
+  işaretlerden satış iadesi olduğu belli olmayan iade faturasının türü tek okumayla tamamlanır
+  (`GET purchase_bills/{id}?include=active_e_document`, bir eşitlemede en çok 8 fatura). Gelen iade e-faturası çıkarsa
+  satış iadesidir, gider yazılmaz; e-belgesi yoksa eskisi gibi eksi gider. Tür okunamazsa fatura o eşitlemede yazılmaz
+  (var olan kaydı değişmez), özet "N iade faturasının e-fatura türü okunamadı, gider yazılmadı (sonraki eşitleme yeniden
+  dener)" der. Paraşüt ilk include'u kabul ettiğinde (olağan durum) ayrıca istek atılmaz.
 - **Tedarikçiye iade panele girmez:** Paraşüt bunu satış faturası olarak tutar, panel satış faturalarını okumaz.
   Tedarikçi e-Fatura kullanıcısıysa iade giden bir iade e-faturasıdır (`direction: outbound`, `IADE`); eşitleme bunları
   listeler (tedarikçi adı `contact_name`, vergi nosu `to_vkn`). Paraşüt sayfası "Tedarikçiye N iade panele girmedi"
@@ -1082,7 +1089,8 @@ o kararların ("Kalsın") yerini kalem kalem sayma aldı (`tests/fatura-stok-db.
 Paraşüt'ün belgeleri bazı ayrıntıları söylemiyor; ilk gerçek eşitlemede kontrol edin:
 
 - `include=supplier` belgelenen listede yok ama topluluk istemcilerinde çalışıyor; reddedilirse istemci tedarikçisiz
-  ister ve adları `/contacts/{id}`'den okur.
+  ister ve adları `/contacts/{id}`'den okur. Geri düşülen seçeneklerde `active_e_document` yok: iade faturasının
+  e-fatura türü tek okumayla tamamlanır (bkz. 2a, "İade faturasının türü").
 - `gross_total` / `net_total` anlamı her faturada hesapla doğrulanır; eşitleme geçmişinde ve faturalarda tutarlara
   bir kez göz atın.
 - Test (sandbox) ortamı için Paraşüt'ten ayrı bilgiler gerekirse `PARASUT_BASE_URL` ile adres verilebilir.
