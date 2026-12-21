@@ -459,6 +459,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // veri katmanını çağırır (yalnız stok.onay; kafede, "Tümü"de ve şubesiz kişide mağaza kapısı veri katmanına inmez)
     "src/server/perakende/stok-ozeti.ts",
     "src/app/panel/magaza/stok/page.tsx",
+    // Stok özetini indirme (Listeyi indir): eylem aynı veri katmanının stokOzetiDosyasi'sını çağırır (yalnız okur; kapı stok.onay,
+    // kafede, "Tümü"de ve stok özelliği kapalı şubede inmez; alış maliyeti ve değer yalnız yöneticinin dosyasında, müdürün
+    // sorgusu maliyeti okumaz: tests/magaza-stok-ozeti-db.test.ts)
+    "src/server/actions/magaza-stok-ozeti.ts",
     // Gün alımında mağaza satırı (KP-20b): kasanın gönderdiği perakende kimliklerinden şubenin kendi kataloğunda olanlar
     // (yalnız kimlik okunur) ve gün alımının çekirdeği. Çekirdek okumayı yalnız iş türü perakende olan şubede ve kimlikli satır
     // gelince çağırır; kafe günü katalog ve iş türü okumaz, sorguları bugünkü gibi (tests/asilpos-perakende-kimligi-db.test.ts

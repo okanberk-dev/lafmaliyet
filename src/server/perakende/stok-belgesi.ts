@@ -6,6 +6,7 @@ import type { ZodError } from "zod";
 import { hasFeature } from "@/lib/branch-features";
 import { ALL_BRANCHES } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
+import { barkodDenkleri, denkBul } from "@/lib/gs1";
 import { denetimKarakteriVar, kategoriOnekiTutar, KATEGORI_AYRACI, likeKacis, niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import {
   ADETLI_BIRIMLER,
@@ -454,7 +455,8 @@ export interface OlayYazari {
  * taslak) normal yazılır; bitirilmiş ama onaylanmamış sayımda (kasada, incelemede) olay ATILMAZ: "geç gelen" diye yazılır,
  * belge yeni sürümle kasaya döner ve kasanın farkı silinir. Onaydan sonra (onaylandı, uygulandı, iptal, geri çekildi) yeni
  * olay reddedilir: işlem geçmişine düşer, kişiye doğal cümle gider. Barkod şubenin kataloğuyla eşlenir (arşivdeki ürün dahil;
- * bulunmazsa ürünsüz "bilinmeyen barkod" olarak yazılır); kesirli birimli ürün ve tutmayan geri alma olay başına reddedilir
+ * önce tam eşitlik, yoksa denk biçim yalnız tek ürün çıkarsa: `denkBul`; bulunmazsa ürünsüz "bilinmeyen barkod" olarak
+ * yazılır); kesirli birimli ürün ve tutmayan geri alma olay başına reddedilir
  */
 export async function okutmalariYaz(
   kisi: StokKisisi,
@@ -570,6 +572,33 @@ export async function olaylariYazIslemde(
     : [];
   const byId = new Map(urunler.map((r) => [r.id, r]));
   const byBarkod = new Map(urunler.filter((r) => r.barkod).map((r) => [r.barkod!, r]));
+  // Denk biçimler (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E): ürüne kimlikle bağlanmayan ve barkodu tam tutmayan
+  // okutmalar için tek sorgu (gönderim en çok 200 olay; dosyadan sayımın olayları ürün kimliğiyle gelir, buraya düşmez).
+  // Yalnız tek ürün çıkarsa o ürün (`denkBul`); bulunan ürün toplamlara da girer
+  const denkAranan = [
+    ...new Set(
+      yeni
+        .filter((o) => !o.geriAlinan && (o.urunId == null || !byId.has(o.urunId)))
+        .map((o) => okutmaBarkodu(o.barkod))
+        .filter((x): x is string => !!x && x.length <= BARKOD_EN_COK && !byBarkod.has(x)),
+    ),
+  ];
+  const denkUrun = new Map<string, (typeof urunler)[number]>();
+  if (denkAranan.length) {
+    const degerler = [...new Set(denkAranan.flatMap(barkodDenkleri))];
+    const adaylar = new Map(
+      (await tx.select({ id: u.id, barkod: u.barkod, satisBirimi: u.satisBirimi }).from(u).where(and(eq(u.branchId, subeId), inArray(u.barkod, degerler)))).map((r) => [r.barkod!, r]),
+    );
+    for (const k of denkAranan) {
+      const r = denkBul(k, (x) => adaylar.get(x));
+      if (!r) continue;
+      denkUrun.set(k, r);
+      if (!byId.has(r.id)) {
+        byId.set(r.id, r);
+        urunler.push(r);
+      }
+    }
+  }
   // Belgedeki toplamlar: ürün başına, ürüne bağlanmamış olayda barkod başına (okumadaki bilinmeyen barkod gruplamasıyla aynı)
   const anahtar = (urunId: number | null, barkod: string | null) => (urunId != null ? `u${urunId}` : `b${barkod ?? ""}`);
   const bilinmeyenKodlar = [...new Set(yeni.map((o) => okutmaBarkodu(o.barkod) ?? o.barkod).filter((x): x is string => !!x))];
@@ -639,7 +668,7 @@ export async function olaylariYazIslemde(
       red(o.id, "barkod_uzun");
       continue;
     }
-    const urun = (o.urunId != null ? byId.get(o.urunId) : undefined) ?? (norm ? byBarkod.get(norm) : undefined) ?? null;
+    const urun = (o.urunId != null ? byId.get(o.urunId) : undefined) ?? (norm ? (byBarkod.get(norm) ?? denkUrun.get(norm)) : undefined) ?? null;
     if (urun && !adetleSayilir(urun.satisBirimi)) {
       red(o.id, "adetle_sayilmiyor");
       continue;

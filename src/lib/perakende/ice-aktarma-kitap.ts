@@ -31,7 +31,8 @@ export const KITAP_NITELIK_SUTUNU = 30;
 /** Hücre metninin üst sınırı (tablo programının hücre sınırı 32.767) */
 const HUCRE_METNI_EN_COK = 32_000;
 const GENISLIK_EN_COK = 50;
-const BASLIK_ZEMINI: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4E4E7" } };
+/** Başlık satırının zemini (Stok özeti listesi de kullanır: src/lib/perakende/stok-ozeti-kitap.ts) */
+export const BASLIK_ZEMINI: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4E4E7" } };
 const PANEL_NO_ZEMINI: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFBDBDC2" } };
 
 /** Kod sütunları: Metin biçimi ("@") ve metin değeri */
@@ -44,7 +45,7 @@ const KOD_ALANLARI: ReadonlySet<string> = new Set(["panelNo", "sku", "barkod", "
 const XML_DISI = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 /** Hücreye yazılan metin: XML'e girmeyen karakter atılır, hücre sınırında kesilir */
-function metin(s: string): string {
+export function metin(s: string): string {
   const t = s.replace(XML_DISI, "�");
   return t.length > HUCRE_METNI_EN_COK ? t.slice(0, HUCRE_METNI_EN_COK) : t;
 }
@@ -80,7 +81,7 @@ function hucreGenisligi(c: ExcelJS.Cell): number {
 }
 
 /** Sütunları içeriğe göre genişletir (en çok 50 karakter) */
-function genislikleriAyarla(ws: ExcelJS.Worksheet, sutunSayisi: number): void {
+export function genislikleriAyarla(ws: ExcelJS.Worksheet, sutunSayisi: number): void {
   for (let i = 1; i <= sutunSayisi; i++) {
     const col = ws.getColumn(i);
     let gerek = 8;
@@ -97,7 +98,7 @@ export async function kitapBaytlari(wb: ExcelJS.Workbook): Promise<Uint8Array> {
 }
 
 /** Çalışma kitabı: yazar ve tarih sabit değil, dosya adı yok */
-function yeniKitap(): ExcelJS.Workbook {
+export function yeniKitap(): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Asil";
   wb.created = new Date();
