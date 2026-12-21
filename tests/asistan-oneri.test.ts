@@ -1,7 +1,7 @@
 // Asistanın önerisi (Asistan 2, AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20, docs/planlar/asistan-2.md § 4.8), saf: içgörünün
 // taslağı (fiyat motorun önerdiği, yalnız ürün fiyatı kartına; zayi içgörüsüne öneri yok), fiyat verilmeyen okumada
-// içgörülerin bayt bayt aynı kalması, günde en çok 3 öneri, kapatılan, kartında vazgeçilen ya da kartı onaylanan önerinin
-// 7 gün gelmemesi, sohbete düşen mesajlar ve geçmiş satırı ("[Onay kartı:" ile başlar: netleştirmenin kapsam sorusu öneri
+// içgörülerin bayt bayt aynı kalması, günde en çok 3 öneri, kapatılan, kartında vazgeçilen, kartı onaylanan ya da
+// gösterildikten sonra ürünün fiyatı (hangi yoldan olursa olsun) değişen önerinin 7 gün gelmemesi, sohbete düşen mesajlar ve geçmiş satırı ("[Onay kartı:" ile başlar: netleştirmenin kapsam sorusu öneri
 // kartından sonra da gelir). Kaynak taraması: öneri yolu hiçbir yazma eylemini ve modeli çağırmaz, ses
 // kanalına araç eklenmez, düğmeler 44 px. Veritabanı yok; uçtan uca tests/asistan-oneri-db.test.ts.
 // Çalıştırma: npx tsx --test tests/asistan-oneri.test.ts
@@ -14,8 +14,10 @@ import { test } from "node:test";
 import { OP_META } from "../src/lib/assistant/op-contract";
 import { OP_INPUTS } from "../src/lib/assistant/op-specs";
 import {
+  fiyatDegisimi,
   isOneriIslemi,
   ONERI_BASLIGI,
+  ONERI_FIYAT_DEGISTI,
   ONERI_ISLEMLERI,
   ONERI_SINIR_DOLDU,
   ONERI_SINIRI,
@@ -110,7 +112,15 @@ const icgoru = (id: string, o?: IcgoruOnerisi): Icgoru => ({
 const GUN = "2026-12-21";
 const NOW = new Date("2026-12-21T09:00:00Z");
 const gunOnce = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
-const kayit = (o: IcgoruOnerisi, r: Partial<OneriKaydi> = {}): OneriKaydi => ({ ...oneriKimligi(o), gun: GUN, kapatildi: null, acildi: null, kartDurumu: null, ...r });
+const kayit = (o: IcgoruOnerisi, r: Partial<OneriKaydi> = {}): OneriKaydi => ({
+  ...oneriKimligi(o),
+  gun: GUN,
+  gosterildi: gunOnce(0.2),
+  kapatildi: null,
+  acildi: null,
+  kartDurumu: null,
+  ...r,
+});
 
 // ---------------------------------------------------------------- içgörünün taslağı
 
@@ -283,6 +293,39 @@ test("kartı onaylanan öneri de 7 gün gelmez (zammın payı yeni fiyattan yeni
   assert.equal(susturmaNedeni([kayit(o, { acildi: gunOnce(2), kartDurumu: "done" }), kayit(o, { gun: "2026-12-20", kapatildi: gunOnce(1) })], k, NOW), "kapatildi");
   assert.equal(oneriAcilisi([kayit(o, { acildi: gunOnce(1), kartDurumu: "done" })], k, GUN, NOW), ONERI_UYGULANDI);
   assert.match(ONERI_UYGULANDI, /7 gün/);
+});
+
+test("gösterildikten sonra ürünün fiyatı (sohbette açılan başka kart, eski kart, Ürünler) değişen öneri 7 gün gelmez", () => {
+  const o = oneri("Latte", "L", 155);
+  const k = oneriKimligi(o);
+  // Öneri bu sabah gösterildi (kartı açıldı, bekliyor ya da süresi doldu); fiyat başka yoldan 160 oldu
+  const r = kayit(o, { gosterildi: gunOnce(0.2), acildi: gunOnce(0.19), kartDurumu: "expired" });
+  const sonra = fiyatDegisimi({ urun: "latte", boy: "L", at: gunOnce(0.1) });
+  assert.deepEqual(sonra, { islem: "urun_fiyati_degistir", konu: "latte|L", at: gunOnce(0.1) }, "kimlik ürünün adı ve boyu (katlanmış)");
+  assert.equal(susturmaNedeni([r], k, NOW, [sonra]), "degisti");
+  assert.equal(oneriAcilisi([r], k, GUN, NOW, [sonra]), ONERI_FIYAT_DEGISTI);
+  assert.match(ONERI_FIYAT_DEGISTI, /7 gün/);
+  // Yeni fiyattan yukarı kaymış öneri de gelmez (tutar kimliğe girmez)
+  const yukari = oneri("Latte", "L", 165);
+  const sec = oneriSecimi([icgoru("a", yukari)], [r], GUN, NOW, [sonra]);
+  assert.equal(sec.items[0].oneri, undefined);
+  assert.deepEqual(sec.yeni, []);
+  // Fiyat değişikliği öneri gösterilmeden önceyse susturmaz (öneri yeni fiyattan kuruldu)
+  assert.equal(susturmaNedeni([r], k, NOW, [{ ...sonra, at: gunOnce(0.3) }]), null);
+  assert.equal(oneriSecimi([icgoru("a", yukari)], [r], GUN, NOW, [{ ...sonra, at: gunOnce(0.3) }]).items[0].oneri, yukari);
+  // 7 günden eski değişiklik, başka ürün ya da başka boy susturmaz; kayıt yoksa (gösterilmemiş öneri) susturmaz
+  const eski = kayit(o, { gun: "2026-12-13", gosterildi: gunOnce(8) });
+  assert.equal(susturmaNedeni([eski], k, NOW, [{ ...sonra, at: gunOnce(7.01) }]), null);
+  assert.equal(susturmaNedeni([eski], k, NOW, [{ ...sonra, at: gunOnce(6.9) }]), "degisti", "önceki gösterimden sonra, son 7 günde");
+  assert.equal(susturmaNedeni([r], k, NOW, [fiyatDegisimi({ urun: "Mocha", boy: "L", at: gunOnce(0.1) })]), null);
+  assert.equal(susturmaNedeni([r], k, NOW, [fiyatDegisimi({ urun: "Latte", boy: "M", at: gunOnce(0.1) })]), null);
+  assert.equal(susturmaNedeni([], k, NOW, [sonra]), null);
+  assert.equal(susturmaNedeni([kayit(oneri("Mocha", "L"), { gosterildi: gunOnce(0.2) })], k, NOW, [sonra]), null, "başka önerinin kaydı");
+  // Kapatma ve onay önce gelir (metinleri onların)
+  assert.equal(susturmaNedeni([{ ...r, kapatildi: gunOnce(0.05) }], k, NOW, [sonra]), "kapatildi");
+  assert.equal(susturmaNedeni([{ ...r, kartDurumu: "done" }], k, NOW, [sonra]), "uygulandi");
+  // Fiyat değişikliği verilmeyen çağrı önceki gibi
+  assert.equal(susturmaNedeni([r], k, NOW), null);
 });
 
 test("sözleşmesi olmayan işlemin önerisi düşer", () => {

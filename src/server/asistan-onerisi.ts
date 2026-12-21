@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gt, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { assistantEnabled } from "@/lib/assistant/protocol";
@@ -9,6 +9,7 @@ import { OP_INPUTS } from "@/lib/assistant/op-specs";
 import type { OpCard, OpStatus } from "@/lib/assistant/ops";
 import {
   ayniOneri,
+  fiyatDegisimi,
   isOneriIslemi,
   ONERI_ACILAMADI,
   ONERI_GUNCEL_DEGIL,
@@ -19,6 +20,7 @@ import {
   oneriKimligi,
   oneriSecimi,
   onerisiz,
+  type FiyatDegisimi,
   type OneriKaydi,
   type OneriKimligi,
   type OneriSonucu,
@@ -37,8 +39,8 @@ import { getDb, schema as s, type DB } from "@/server/db";
 
 /*
  * Asistanın öneri modu, sunucu tarafı (AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20; saf kurallar src/lib/assistant/oneri.ts).
- * Kişinin öneri kaydı `assistant_suggestions`'ta: gösterilen öneri o gün sayılır (günde en çok 3), kapatılan ya da kartında
- * Vazgeç'e basılan öneri 7 gün gelmez. Burada hiçbir eylem çağrılmaz ve içe aktarılmaz: kart `planOp`'la açılır (önizleme
+ * Kişinin öneri kaydı `assistant_suggestions`'ta: gösterilen öneri o gün sayılır (günde en çok 3); kapatılan, kartında
+ * Vazgeç'e basılan, kartı onaylanan ve gösterildikten sonra ürünün fiyatı değişen (`product_prices`) öneri 7 gün gelmez. Burada hiçbir eylem çağrılmaz ve içe aktarılmaz: kart `planOp`'la açılır (önizleme
  * salt okur, yalnız bekleyen plan satırı yazılır), yazım yalnız kartın Onayla'sında (src/server/actions/assistant-ops.ts).
  * Kayıt yalnız yöneticinin (öneriler İçgörüler kartında, kart yöneticinin işlemi); asistan kapalıysa (ASISTAN_KAPALI) öneri yok.
  */
@@ -58,20 +60,51 @@ async function kayitlar(db: DB | Tx, userId: number, now: Date): Promise<OneriKa
       day: s.assistantSuggestions.day,
       dismissedAt: s.assistantSuggestions.dismissedAt,
       openedAt: s.assistantSuggestions.openedAt,
+      createdAt: s.assistantSuggestions.createdAt,
       opStatus: s.assistantOps.status,
     })
     .from(s.assistantSuggestions)
     .leftJoin(s.assistantOps, eq(s.assistantOps.id, s.assistantSuggestions.opId))
     .where(and(eq(s.assistantSuggestions.userId, userId), gte(s.assistantSuggestions.day, since)));
-  return rows.map((r) => ({ islem: r.tool, konu: r.subject, gun: r.day, kapatildi: r.dismissedAt, acildi: r.openedAt, kartDurumu: (r.opStatus ?? null) as OpStatus | null }));
+  return rows.map((r) => ({
+    islem: r.tool,
+    konu: r.subject,
+    gun: r.day,
+    gosterildi: r.createdAt,
+    kapatildi: r.dismissedAt,
+    acildi: r.openedAt,
+    kartDurumu: (r.opStatus ?? null) as OpStatus | null,
+  }));
+}
+
+/**
+ * Son 7 günde satış fiyatı değişen ürünler (`product_prices`: fiyatı yazan her yol satır düşer, src/server/prices/record.ts;
+ * öneri kartı, sohbette açılan başka kart, Ürünler, Fiyatlar, site), önerinin kimliğiyle. Kişinin kaydı boşsa okunmaz
+ * (gösterilmiş öneri yoksa susturacak bir şey yok)
+ */
+async function fiyatDegisimleri(db: DB | Tx, kayit: readonly OneriKaydi[], now: Date): Promise<FiyatDegisimi[]> {
+  if (!kayit.length) return [];
+  const since = new Date(now.getTime() - ONERI_SINIRI.susturGun * 86_400_000);
+  const rows = await db
+    .select({ urun: s.products.name, boy: s.products.size, at: s.productPrices.changedAt })
+    .from(s.productPrices)
+    .innerJoin(s.products, eq(s.products.id, s.productPrices.productId))
+    .where(gt(s.productPrices.changedAt, since));
+  return rows.map(fiyatDegisimi);
+}
+
+/** Kişinin kaydı ve kayıttaki önerilerin konusunun fiyat değişiklikleri (susturma ikisine bakar) */
+async function durum(db: DB | Tx, userId: number, now: Date): Promise<{ kayit: OneriKaydi[]; fiyatlar: FiyatDegisimi[] }> {
+  const kayit = await kayitlar(db, userId, now);
+  return { kayit, fiyatlar: await fiyatDegisimleri(db, kayit, now) };
 }
 
 /** Kişinin öneri kaydı tek tek yazılır: sınır denetimi ile yazım aynı kilidin altında (iki sekme sınırı aşmasın) */
 const kilit = (tx: Tx, userId: number) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`assistant_suggestions:${userId}`}))`);
 
-/** Bugünün satırı (yoksa açılır): gösterildi sayılır */
-async function bugununSatiri(tx: Tx, userId: number, k: OneriKimligi, gun: string): Promise<void> {
-  await tx.insert(s.assistantSuggestions).values({ userId, source: ONERI_KAYNAGI, tool: k.islem, subject: k.konu, day: gun }).onConflictDoNothing();
+/** Bugünün satırı (yoksa açılır): gösterildi sayılır; açıldığı an gösterildiği an (sonraki fiyat değişikliği susturur) */
+async function bugununSatiri(tx: Tx, userId: number, k: OneriKimligi, gun: string, now: Date): Promise<void> {
+  await tx.insert(s.assistantSuggestions).values({ userId, source: ONERI_KAYNAGI, tool: k.islem, subject: k.konu, day: gun, createdAt: now }).onConflictDoNothing();
 }
 
 /**
@@ -86,8 +119,9 @@ export async function onerileriSec(me: { id: number; role: string }, items: read
     const gun = businessDate(now);
     return await getDb().transaction(async (tx) => {
       await kilit(tx, me.id);
-      const secim = oneriSecimi(items, await kayitlar(tx, me.id, now), gun, now);
-      for (const k of secim.yeni) await bugununSatiri(tx, me.id, k, gun);
+      const d = await durum(tx, me.id, now);
+      const secim = oneriSecimi(items, d.kayit, gun, now, d.fiyatlar);
+      for (const k of secim.yeni) await bugununSatiri(tx, me.id, k, gun, now);
       return secim.items;
     });
   } catch (e) {
@@ -146,8 +180,9 @@ export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, 
   const db = getDb();
   const ret = await db.transaction(async (tx) => {
     await kilit(tx, me.id);
-    const neden = oneriAcilisi(await kayitlar(tx, me.id, now), o.k, gun, now);
-    if (!neden) await bugununSatiri(tx, me.id, o.k, gun);
+    const d = await durum(tx, me.id, now);
+    const neden = oneriAcilisi(d.kayit, o.k, gun, now, d.fiyatlar);
+    if (!neden) await bugununSatiri(tx, me.id, o.k, gun, now);
     return neden;
   });
   if (ret) return { ok: false, message: ret };
@@ -182,7 +217,7 @@ export async function oneriyiKapat(me: { id: number; role: string }, raw: unknow
   const gun = businessDate(now);
   await getDb()
     .insert(s.assistantSuggestions)
-    .values({ userId: me.id, source: ONERI_KAYNAGI, tool: o.k.islem, subject: o.k.konu, day: gun, dismissedAt: now })
+    .values({ userId: me.id, source: ONERI_KAYNAGI, tool: o.k.islem, subject: o.k.konu, day: gun, dismissedAt: now, createdAt: now })
     .onConflictDoUpdate({ target: [s.assistantSuggestions.userId, s.assistantSuggestions.tool, s.assistantSuggestions.subject, s.assistantSuggestions.day], set: { dismissedAt: now } });
   return { ok: true };
 }
