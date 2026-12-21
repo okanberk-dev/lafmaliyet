@@ -58,7 +58,8 @@ import { claimStanding, closeStanding, openStanding, saveStandingRun, type Stand
  *    (kaliciIzinAdina: eylemin kapısı oturumu iznin sahibinden okur; rol bugünkü satırdan) ve işlem geçmişine "asistan
  *    aracılığıyla · kalıcı izin #…" düşer. Geri al 24 saat (zil ve Ayarlar).
  *
- * Asistanın acil kapatması (ASISTAN_KAPALI=1) açıkken adım hiçbir şey yapmaz. Hiçbir hata öteki izinleri ve sabah işinin geri kalanını durdurmaz: her iznin sonucu kendi satırına (`last_run`) yazılır.
+ * Asistanın acil kapatması (ASISTAN_KAPALI=1) açıkken adım hiçbir şey yapmaz. Hiçbir hata öteki izinleri ve sabah işinin
+ * geri kalanını durdurmaz: her iznin sonucu kendi satırına (`last_run`) yazılır.
  */
 
 export interface StandingSummary {
@@ -187,8 +188,10 @@ export async function runStandingPermissions(now: Date = new Date(), opts: { dea
       if (!row.weekdays.includes(isoWeekday(day))) continue;
       // İki adımlıyı kurmamış yönetici (zorunluluk açıkken) paneli kullanamaz; izni de çalışmaz (kapanmaz: kurunca sürer)
       if (needsTwoFactorSetup(owner!)) {
-        if (await claimStanding(row.id, day)) await saveStandingRun(row.id, run(day, now, "yapilamadi", "İki adımlı doğrulamayı kurmadan kalıcı izin çalışmaz; hiçbir şey yazılmadı."));
-        summary.failed++;
+        if (await claimStanding(row.id, day)) {
+          await saveStandingRun(row.id, run(day, now, "yapilamadi", "İki adımlı doğrulamayı kurmadan kalıcı izin çalışmaz; hiçbir şey yazılmadı."));
+          summary.failed++;
+        }
         continue;
       }
       const claimed = await claimStanding(row.id, day);
