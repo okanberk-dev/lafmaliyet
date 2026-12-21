@@ -101,6 +101,10 @@ class FakeParasut {
   rejectProducts = false;
   /** Fatura listesi tedarikçi (supplier, belgelenmemiş include) istenince 400 verir: eşitleme tedarikçisiz include'a düşer */
   rejectSupplierInclude = false;
+  /** Yalnız bu kişinin faturaları istenirken (filter[supplier_id]) tedarikçi include'u 400 verir: include kişi kişi düşer */
+  rejectSupplierIncludeFor: string | null = null;
+  /** Kişi araması (contacts, filter[tax_number]) faturalardaki kişileri bulur; kapalıyken eski testlerdeki gibi boş döner */
+  searchContacts = false;
   /**
    * E-belge bağı (active_e_document) yalnız include edilince gelir (canlıdaki gibi; bağ `{ meta: {} }`, e-fatura
    * included'da yok). Kapalıyken eski testlerin sahtesi gibi her zaman gelir
@@ -124,6 +128,8 @@ class FakeParasut {
     this.rejectRefresh = false;
     this.rejectProducts = false;
     this.rejectSupplierInclude = false;
+    this.rejectSupplierIncludeFor = null;
+    this.searchContacts = false;
     this.strictEDocs = false;
     this.rejectEDocShow = false;
     this.bearers = [];
@@ -245,9 +251,10 @@ class FakeParasut {
       const include = url.searchParams.get("include") ?? "";
       const withProducts = include.includes("details.product");
       if (withProducts && this.rejectProducts) return this.json({ errors: [{ detail: "include desteklenmiyor" }] }, 400);
-      if (include.split(",").includes("supplier") && this.rejectSupplierInclude) return this.json({ errors: [{ detail: "include desteklenmiyor" }] }, 400);
-      const sort = url.searchParams.get("sort") ?? "id";
       const supplierId = url.searchParams.get("filter[supplier_id]");
+      if (include.split(",").includes("supplier") && (this.rejectSupplierInclude || (supplierId !== null && supplierId === this.rejectSupplierIncludeFor)))
+        return this.json({ errors: [{ detail: "include desteklenmiyor" }] }, 400);
+      const sort = url.searchParams.get("sort") ?? "id";
       let list = [...this.bills.values()].filter((b) => !supplierId || b.contact.id === supplierId);
       const key = sort.replace(/^-/, "");
       list.sort((a, b) => (key === "issue_date" ? a.date.localeCompare(b.date) || Number(a.id) - Number(b.id) : Number(a.id) - Number(b.id)));
@@ -279,7 +286,11 @@ class FakeParasut {
       const c = [...this.bills.values()].map((b) => b.contact).find((x) => x.id === contact[1]);
       return c ? this.json({ data: { id: c.id, type: "contacts", attributes: { name: c.name, account_type: c.accountType, tax_number: c.taxNumber } } }) : this.json({}, 404);
     }
-    if (path === "contacts") return this.json({ data: [], meta: { total_pages: 1 } });
+    if (path === "contacts") {
+      const tax = url.searchParams.get("filter[tax_number]");
+      const found = this.searchContacts && tax ? [...new Map([...this.bills.values()].map((b) => [b.contact.id, b.contact])).values()].filter((c) => c.taxNumber === tax) : [];
+      return this.json({ data: found.map((c) => ({ id: c.id, type: "contacts", attributes: { name: c.name, account_type: c.accountType, tax_number: c.taxNumber } })), meta: { total_pages: 1 } });
+    }
     throw new Error(`Sahte Paraşüt bu isteği bilmiyor: ${path}`);
   };
 }
@@ -2088,30 +2099,40 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.doesNotMatch(r.summary, /türü okunamadı/);
     // Yalnız iade faturaları tek tek okundu (normal fatura için istek yok)
     assert.deepEqual(fake.requests.filter((x) => /^purchase_bills\/\d+\?/.test(x)).sort(), ["purchase_bills/591?", "purchase_bills/592?"]);
-    // Ertesi gün aynı: yeniden yazılmaz, iade yeniden sayılmaz
+    // Ertesi gün aynı: yeniden yazılmaz, iade yeniden sayılmaz. Panelde kaydı olan iade faturası (592) yeniden okunmaz;
+    // gider yazılmayan satış iadesi (591) pencerede kaldıkça okunur
+    fake.requests = [];
     const again = await run();
     assert.doesNotMatch(again.summary, /iade/);
+    assert.deepEqual(fake.requests.filter((x) => /^purchase_bills\/\d+\?/.test(x)), ["purchase_bills/591?"]);
     assert.deepEqual(
       (await rows()).sort((a, b) => a.externalId!.localeCompare(b.externalId!)).map((x) => [x.externalId, x.payable]),
       list.map((x) => [x.externalId, x.payable]),
     );
   });
 
-  test("PARASUT-IADE 1: iade faturasının türü okunamazsa yazılmaz, var olan kayda dokunulmaz; sonraki eşitleme yazar", async () => {
+  test("PARASUT-IADE 1: iade faturasının türü okunamazsa yazılmaz; panelde kaydı olan iade faturası eskisi gibi eşitlenir; sonraki eşitleme yazar", async () => {
     fake.rejectSupplierInclude = true;
     fake.strictEDocs = true;
     fake.rejectEDocShow = true;
     fake.bills.set("594", bill("594", { itemType: "refund", date: daysAgo(3), amount: 200, vat: 20, unpaid: false }));
     fake.bills.set("595", bill("595", { date: daysAgo(2), amount: 500, vat: 50 }));
-    // Daha önce yazılmış iade faturası (eski çalışma): türü okunamayınca olduğu gibi kalır
+    // Daha önce yazılmış iade faturası (eski çalışma): türü sorulmaz, kayıt eskisi gibi eşitlenir (düzeltme yazılmaz)
     fake.bills.set("596", bill("596", { itemType: "refund", date: daysAgo(5), amount: 300, vat: 30, unpaid: false }));
     await db.insert(s.invoices).values({ date: daysAgo(5), supplier: SUTAS.name, category: "Diğer", amount: -300, vat: -30, payable: -330, source: "parasut", origin: "parasut", externalId: "596", note: "Eski not" });
-    const [kept] = await rows();
     const first = await run();
-    assert.match(first.summary, /2 iade faturasının e-fatura türü okunamadı, gider yazılmadı \(sonraki eşitleme yeniden dener\)/);
+    assert.match(first.summary, /1 iade faturasının e-fatura türü okunamadı, gider yazılmadı \(sonraki eşitleme yeniden dener\)/);
     const after = await rows();
-    assert.deepEqual(after.map((x) => x.externalId), ["596", "595"], "türü okunamayan yeni iade faturası yazılmadı");
-    assert.deepEqual(after[0], kept, "var olan kayıt değişmedi");
+    assert.deepEqual(
+      after.map((x) => [x.externalId, x.payable]),
+      [
+        ["596", -330],
+        ["595", 550],
+      ],
+      "türü okunamayan yeni iade faturası yazılmadı; kayıtlı olan yerinde",
+    );
+    assert.equal(after[0].note, "Eski not", "kayıtlı iade faturasının notu korunur");
+    assert.deepEqual(fake.requests.filter((x) => /^purchase_bills\/\d+\?/.test(x)), ["purchase_bills/594?"], "yalnız kaydı olmayan iade faturası soruldu");
     // Tek okuma düzeldi: iade faturası eskisi gibi eksi gider yazılır
     fake.rejectEDocShow = false;
     const second = await run();
@@ -2140,6 +2161,33 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     );
     assert.deepEqual(fake.requests.filter((x) => /^purchase_bills\/\d+\?/.test(x)), [], "tek fatura okuması yok");
     assert.doesNotMatch(r.summary, /iade/);
+  });
+
+  test("PARASUT-IADE 1: tedarikçi geçmişinde include kişi kişi düşer: e-belge bağıyla okunan kişinin iade faturası yeniden sorulmaz", async () => {
+    fake.strictEDocs = true;
+    fake.searchContacts = true;
+    const USTA_A: FakeContact = { id: "c5", name: "MEHMET TESİSAT", accountType: "supplier", taxNumber: "12345678950" };
+    const USTA_B: FakeContact = { id: "c6", name: "AHMET USTA TESİSAT", accountType: "supplier", taxNumber: "12345678950" };
+    // İlk kişi tam include'la okunur; ikincisinin listesi tedarikçi include'unu reddeder (geri düşen seçenekte e-belge bağı yok)
+    fake.rejectSupplierIncludeFor = "c6";
+    fake.bills.set("611", bill("611", { contact: USTA_A, date: daysAgo(300), amount: 400, vat: 80, lines: [] }));
+    fake.bills.set("612", bill("612", { contact: USTA_A, itemType: "refund", date: daysAgo(299), amount: 100, vat: 20, unpaid: false, lines: [] }));
+    fake.bills.set("613", bill("613", { contact: USTA_B, date: daysAgo(298), amount: 500, vat: 100, lines: [] }));
+    fake.bills.set("614", bill("614", { contact: USTA_B, itemType: "refund", date: daysAgo(297), amount: 50, vat: 10, unpaid: false, lines: [] }));
+    const h = await sync.syncSupplierHistory({ label: "Usta", billIds: [], taxNumber: "12345678950", names: [], match: () => null });
+    assert.ok(h.ok, JSON.stringify(h));
+    assert.deepEqual(
+      (await rows()).map((x) => [x.externalId, x.payable]).sort(),
+      [
+        ["611", 480],
+        ["612", -120],
+        ["613", 600],
+        ["614", -60],
+      ],
+    );
+    // Yalnız e-belge bağı gelmeyen kişinin iade faturası tek tek okundu
+    assert.deepEqual(fake.requests.filter((x) => /^purchase_bills\/\d+\?/.test(x)), ["purchase_bills/614?"]);
+    assert.doesNotMatch(h.summary, /türü okunamadı|yazılamadı/);
   });
 
   test("tarihi pencereden eski, sonradan girilen fatura kimlik sırasıyla alınır", async () => {

@@ -284,9 +284,9 @@ interface Ctx {
    */
   noProducts: boolean;
   /**
-   * Bu çalışmanın fatura listesi (ya da tek okuması) e-belge bağını (`active_e_document`) içerdi mi. İçermediyse iade
-   * faturasının e-fatura türü bilinmez: tür tek okumayla tamamlanır (refundEDoc), okunamazsa fatura yazılmaz
-   * (refundKindUnknown; PARASUT-IADE 1)
+   * Yazılan faturanın okuması (liste ya da tek okuma) e-belge bağını (`active_e_document`) içerdi mi. İçermediyse panelde
+   * kaydı olmayan iade faturasının e-fatura türü bilinmez: tür tek okumayla tamamlanır (refundEDoc), okunamazsa fatura
+   * yazılmaz (refundKindUnknown; PARASUT-IADE 1)
    */
   eDocsRead: boolean;
   /**
@@ -628,9 +628,11 @@ async function applyDraft(draft: BillDraft, ctx: Ctx): Promise<"deferred" | unde
   if (ctx.ignored.has(d.externalId) || ctx.applied.has(d.externalId)) return;
   ctx.applied.add(d.externalId);
   // İade faturasının e-fatura türü okunmadı (liste e-belge bağını içermedi): içeri alınmış gelen iade e-faturası (satış
-  // iadesi) eksi gider yazılmasın. Tür tek okumayla tamamlanır; okunamazsa fatura bu çalışmada yazılmaz (var olan kayda
-  // dokunulmaz), özet söyler, sonraki eşitleme yeniden dener (PARASUT-IADE 1)
-  if (refundKindUnknown(d, ctx.eDocsRead)) {
+  // iadesi) eksi gider yazılmasın. Tür tek okumayla tamamlanır; okunamazsa fatura bu çalışmada yazılmaz, özet söyler,
+  // sonraki eşitleme yeniden dener (PARASUT-IADE 1). Panelde kaydı olan fatura için tür okunmaz, kayıt eskisi gibi
+  // eşitlenir: var olan kayda düzeltme yazılmaz; yeniden denetim (yalnız kayıtlı faturalar) ve her gün yeniden okunan
+  // pencere okuma hakkını harcamaz
+  if (refundKindUnknown(d, ctx.eDocsRead) && !ctx.existing.some((e) => e.externalId === d.externalId)) {
     const doc = await ctx.refundEDoc(d.externalId);
     if (!doc) {
       ctx.applied.delete(d.externalId);
@@ -1065,7 +1067,7 @@ async function billState(client: ParasutClient, externalId: string): Promise<Bil
 /**
  * İade faturasının e-belge bağını ve türünü tek okumayla tamamlar (include=active_e_document, belgelenmiş include;
  * PARASUT-IADE 1). Çalışmada en çok REFUND_KIND_LIMIT fatura okunur; okunamazsa (sınır, ağ, süre, reddedilen istek,
- * bağ gelmedi) null: fatura bu çalışmada yazılmaz
+ * bağ gelmedi) null: fatura bu çalışmada yazılmaz. Paraşüt include'u reddederse (400/422) o çalışmada yeniden sorulmaz
  */
 function refundEDocReader(client: ParasutClient) {
   let reads = 0;
@@ -1081,6 +1083,7 @@ function refundEDocReader(client: ParasutClient) {
       if (doc) known.set(externalId, doc);
       return doc;
     } catch (e) {
+      if (e instanceof ParasutError && (e.status === 400 || e.status === 422)) reads = REFUND_KIND_LIMIT;
       if (!(e instanceof ParasutDeadlineError)) console.warn("Paraşüt: iade faturasının e-fatura türü okunamadı", { bill: externalId, error: e instanceof Error ? e.message : String(e) });
       return null;
     }
@@ -1226,7 +1229,8 @@ export async function syncParasut(
           const res = await client.show<Record<string, unknown>>(`purchase_bills/${encodeURIComponent(externalId)}`, { include: SHOW_INCLUDE });
           const d = billToDraft(res.data, (res as ShowResponse).included, ctx.ns);
           applyContacts([d], contacts);
-          // Tek fatura okuması ürün bilgisiyle gelir; e-belge bağı yok (iade faturasının türü ayrıca okunur)
+          // Tek fatura okuması ürün bilgisiyle gelir; e-belge bağı yok (yeniden denetlenen fatura panelde kayıtlı: iade
+          // faturasının türü okunmaz, kayıt eskisi gibi eşitlenir)
           ctx.noProducts = false;
           ctx.eDocsRead = readsEDocs(SHOW_INCLUDE);
           await applyDraft(d, ctx);
@@ -1537,7 +1541,8 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
     // Bütün kişileri bitmişse baştan; yoksa bitenler atlanır, kalanlar kaldığı sayfadan sürer
     if (contacts.every((c) => progress[c.id] === HISTORY_DONE)) for (const c of contacts) delete progress[c.id];
     const resumed = contacts.some((c) => (progress[c.id] ?? 1) !== 1);
-    const drafts: (BillDraft & { contactId: string; page: number })[] = [];
+    /** `eDocs`: faturanın okunduğu include e-belge bağını içerdi mi (include kişi kişi geri düşer; PARASUT-IADE 1) */
+    const drafts: (BillDraft & { contactId: string; page: number; eDocs: boolean })[] = [];
     /** Bu basışta her kişinin okumaya başladığı sayfa */
     const startPages = new Map<string, number>();
     let partial = false;
@@ -1548,14 +1553,14 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
       startPages.set(contact.id, startPage);
       let next = startPage;
       for (let i = INCLUDES.indexOf(include); ; i++) {
-        const got: (BillDraft & { contactId: string; page: number })[] = [];
+        const got: (BillDraft & { contactId: string; page: number; eDocs: boolean })[] = [];
         next = startPage;
         try {
           for await (const res of client.pages<Record<string, unknown>>("purchase_bills", { "filter[supplier_id]": contact.id, sort: "id", include }, 400, startPage)) {
             for (const bill of res.data) {
               const d = billToDraft(bill, res.included, accountNs(account));
               if (d.supplierId !== contact.id) throw new FilterIgnoredError();
-              got.push({ ...d, contactId: contact.id, page: res.page });
+              got.push({ ...d, contactId: contact.id, page: res.page, eDocs: readsEDocs(include) });
             }
             next = res.page + 1;
             const total = res.meta?.total_pages;
@@ -1591,16 +1596,16 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
       client,
     );
     ctx.noProducts = !include.includes("details.product");
-    ctx.eDocsRead = readsEDocs(include);
     // Yazılamayan fatura (yeniden içeri alınan e-faturanın eski faturası Paraşüt'e sorulamadı): kalınan yer o faturanın
     // sayfasına geri alınır, yeniden basınca oradan denenir. Yalnız bu basışın başladığı sayfadan sonrasına: kalınan
     // yer her basışta ilerler, okuma hep biter. Başladığı sayfada yine yazılamayan fatura geçilir, sonraki tam okumada
     // denenir (geç girilenlerin LATE_HOLD_RUNS'ı gibi). Para etkilenmez: e-faturanın kaydı yerinde kalır, çift kayıt açılmaz
     let deferred = 0;
     let held = false;
-    for (const d of drafts) {
+    for (const { eDocs, ...d } of drafts) {
+      ctx.eDocsRead = eDocs;
       if ((await applyDraft(d, ctx)) !== "deferred") continue;
-      deferred++;
+      if (!ctx.refundsWaiting.has(d.externalId)) deferred++;
       const at = progress[d.contactId];
       if (d.page > (startPages.get(d.contactId) ?? 1) && (at === HISTORY_DONE || d.page < at)) {
         progress[d.contactId] = d.page;
@@ -1630,7 +1635,9 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
       linked?.flagged ? `${linked.flagged} fatura mal alışı sayılmıyor (kalemi hammaddeye bağlı), kontrolde` : "",
       cari,
       deferred ? `${deferred} fatura yazılamadı (yeniden içeri alınan e-faturanın eski faturası Paraşüt'e sorulamadı)` : "",
-      partial ? "süre doldu, kalanı için yeniden basın" : held ? "yeniden basınca denenir" : deferred ? "sonraki tam okumada denenir" : "",
+      // Türü okunamayan iade faturası eksi gider yazılmadı (PARASUT-IADE 1)
+      ctx.refundsWaiting.size ? `${ctx.refundsWaiting.size} iade faturasının e-fatura türü okunamadı, gider yazılmadı` : "",
+      partial ? "süre doldu, kalanı için yeniden basın" : held ? "yeniden basınca denenir" : deferred || ctx.refundsWaiting.size ? "sonraki tam okumada denenir" : "",
     ]
       .filter(Boolean)
       .join(" · ");

@@ -324,12 +324,16 @@ iki yol da panelin okuduğu listelere değer:
 - Tedarikçi kartlı iade faturası (işaretlerden hiçbiri yok) eskisi gibi **eksi gider** yazılır, kalemleri alınan
   miktardan düşer.
 - **İade faturasının türü:** fatura listesi e-belge bağını (`active_e_document`) içermediyse (Paraşüt ilk include'u
-  reddetti, eşitleme geri düşen seçenekle okudu; yeniden denetimin tek okuması) bağlı e-faturanın türü bilinmez. Öbür
-  işaretlerden satış iadesi olduğu belli olmayan iade faturasının türü tek okumayla tamamlanır
-  (`GET purchase_bills/{id}?include=active_e_document`, bir eşitlemede en çok 8 fatura). Gelen iade e-faturası çıkarsa
-  satış iadesidir, gider yazılmaz; e-belgesi yoksa eskisi gibi eksi gider. Tür okunamazsa fatura o eşitlemede yazılmaz
-  (var olan kaydı değişmez), özet "N iade faturasının e-fatura türü okunamadı, gider yazılmadı (sonraki eşitleme yeniden
-  dener)" der. Paraşüt ilk include'u kabul ettiğinde (olağan durum) ayrıca istek atılmaz.
+  reddetti, eşitleme geri düşen seçenekle okudu; yeniden denetimin tek okuması) bağlı e-faturanın türü bilinmez. Panelde
+  kaydı olmayan ve öbür işaretlerden satış iadesi olduğu belli olmayan iade faturasının türü tek okumayla tamamlanır
+  (`GET purchase_bills/{id}?include=active_e_document`, bir eşitlemede en çok 8 fatura; Paraşüt bu include'u reddederse o
+  eşitlemede yeniden sorulmaz). Gelen iade e-faturası çıkarsa satış iadesidir, gider yazılmaz; e-belgesi yoksa eskisi
+  gibi eksi gider. Tür okunamazsa fatura o eşitlemede yazılmaz, özet "N iade faturasının e-fatura türü okunamadı, gider
+  yazılmadı (sonraki eşitleme yeniden dener)" der. Panelde kaydı olan iade faturası için tür sorulmaz, kayıt eskisi gibi
+  eşitlenir (var olan kayda düzeltme yazılmaz; yeniden denetim de yalnız kayıtlı faturaları okur): bir fatura en çok
+  yazılana kadar sorulur, gider yazılmayan satış iadesi pencerede kaldıkça. Tedarikçi geçmişinde include kişi kişi geri
+  düşer; tür yalnız e-belge bağı gelmeyen kişinin faturaları için sorulur. Paraşüt ilk include'u kabul ettiğinde (olağan
+  durum) ayrıca istek atılmaz.
 - **Tedarikçiye iade panele girmez:** Paraşüt bunu satış faturası olarak tutar, panel satış faturalarını okumaz.
   Tedarikçi e-Fatura kullanıcısıysa iade giden bir iade e-faturasıdır (`direction: outbound`, `IADE`); eşitleme bunları
   listeler (tedarikçi adı `contact_name`, vergi nosu `to_vkn`). Paraşüt sayfası "Tedarikçiye N iade panele girmedi"
