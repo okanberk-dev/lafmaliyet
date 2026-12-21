@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.117.0 (21 Aralık 2026)
+
+- Asistan stok sayımı satırını ve ay bazlı bir ayarı da onay kartıyla hazırlayabiliyor; ayar değişikliği "bu aydan itibaren" ya da "yalnız bu ay" olur ve kart o ayın net kârına etkisini gösteriyor. Ücret ve ayar değişikliğinde kapsamı açıkça söylemezseniz ("bu aydan itibaren", "yalnız bu ay") asistan her zaman soruyor. Şube müdürü de asistanı kendi şubesinde vardiya, zayi / ikram ve sayım işleri için kullanabiliyor; müdürün kartlarında tutar görünmüyor.
+
 ## 0.116.0 (21 Aralık 2026)
 
 - Ayarlar › İşlem geçmişi'nde artık son 60 kaydın ötesine bakılabiliyor: "Daha eski kayıtlar" seçilen tarih aralığındaki bütün kayıtları işlem türü, kişi ve aramayla getiriyor; ekrandaki liste CSV olarak indirilebiliyor. Kart eskisi gibi son 60 kayıtla açılıyor.
