@@ -203,7 +203,7 @@ export async function extendKaraokeSession(
     }
     await bumpKaraokeVersion();
     // Bitmiş oturumu uzatmak onu yeniden açar (bitti işareti silinir): kimin ne zaman bitirdiği izde kalsın (E-65). Ad
-    // yerine oturumun kimliği (P5 b): işlem geçmişi temizlenmez, misafirin adı ona yazılmaz
+    // yerine oturumun kimliği ve gün-saat aralığı (P5 b): işlem geçmişi temizlenmez, misafirin adı ona yazılmaz
     await logActivity(me, "Karaoke süresi uzatıldı", extendLogDetail(row, add));
     refresh();
     return { extraMinutes: done.extraMinutes };
