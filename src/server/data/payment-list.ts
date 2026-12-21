@@ -13,9 +13,14 @@ import { loadPayees } from "./suppliers";
  * Ödemeler'in ödeme listesinin verisi (yalnız yöneticinin Ödemeler sayfası, src/app/panel/hatirlaticilar/page.tsx;
  * metin src/lib/payment-list.ts): listedeki kalemlerin tedarikçi kartlarının IBAN ve banka alanları, kartsız tedarikçinin
  * sayfası ve satır alanları (faturanın günü ve numarası, faturasız borcun alım günü ve açıklaması). Kalemler loadUpcoming'in
- * şube kapsamıyla zaten süzülmüştür; burada kimlikleriyle okunur, tutar okunmaz (tutar kalemin `amount`'u).
+ * şube kapsamıyla zaten süzülmüştür. Faturaların günü ve numarası sayfanın kapsamla okuduğu ödenmemiş faturalardan gelir
+ * (`invoices`; fatura burada yeniden okunmaz), faturasız borçlarınki kimlikleriyle okunur; tutar okunmaz (tutar kalemin
+ * `amount`'u).
  */
-export async function loadPaymentListData(items: readonly UpcomingItem[]): Promise<PaymentListData> {
+export async function loadPaymentListData(
+  items: readonly UpcomingItem[],
+  invoices: readonly { id: number; date: string; invoiceNo: string | null }[],
+): Promise<PaymentListData> {
   const invoiceIds: number[] = [];
   const debtIds: number[] = [];
   const cardIds = new Set<number>();
@@ -38,11 +43,8 @@ export async function loadPaymentListData(items: readonly UpcomingItem[]): Promi
     }
   }
   const db = getDb();
-  const [payees, invoices, debts] = await Promise.all([
+  const [payees, debts] = await Promise.all([
     loadPayees([...cardIds], [...names]),
-    invoiceIds.length
-      ? db.select({ id: s.invoices.id, date: s.invoices.date, invoiceNo: s.invoices.invoiceNo }).from(s.invoices).where(inArray(s.invoices.id, invoiceIds))
-      : Promise.resolve([]),
     debtIds.length
       ? db
           .select({ id: s.supplierEntries.id, date: s.supplierEntries.date, description: s.supplierEntries.description })
@@ -51,7 +53,8 @@ export async function loadPaymentListData(items: readonly UpcomingItem[]): Promi
       : Promise.resolve([]),
   ]);
   const refs: Record<string, PayLineRef> = {};
-  for (const r of invoices) refs[`invoice:${r.id}`] = { date: r.date, invoiceNo: r.invoiceNo };
+  const listed = new Set(invoiceIds);
+  for (const r of invoices) if (listed.has(r.id)) refs[`invoice:${r.id}`] = { date: r.date, invoiceNo: r.invoiceNo };
   for (const r of debts) refs[`cari:${r.id}`] = { date: r.date, description: r.description };
   return { cards: payees.cards, nameHrefs: payees.nameHrefs, refs };
 }

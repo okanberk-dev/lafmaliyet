@@ -74,10 +74,10 @@ async function RemindersContent() {
     // Şube seçiliyken adaylar o şubenin ve işletme genelinin kalemleri (şube kapsamı C P1-3)
     loadFixedForReminders(db, currentMonthTR(now), scope.scope, undefined, allBranches),
     // Kaynak etiketi için ("Paraşüt faturası"): yalnız ödenmemiş faturaların kimliği ve kaynağı; şube kipinde şubenin ve
-    // işletme genelinin
+    // işletme genelinin. Günü ve numarası ödeme listesinin satırları için
     sharedShownFor(area).then((sharedOn) =>
       db
-        .select({ id: s.invoices.id, source: s.invoices.source })
+        .select({ id: s.invoices.id, source: s.invoices.source, date: s.invoices.date, invoiceNo: s.invoices.invoiceNo })
         .from(s.invoices)
         .where(and(eq(s.invoices.unpaid, true), invoiceScopeWhere(area, sharedOn))),
     ),
@@ -97,7 +97,7 @@ async function RemindersContent() {
   ]);
   // Ödeme listesi (Liste › Ödeme listesi; yalnız bu yönetici sayfasına): listedeki kalemlerin tedarikçi kartlarının IBAN
   // ve banka alanı, kartsız tedarikçinin sayfası ve satır alanları. Okunamazsa düğme çıkmaz, sayfa açılır
-  const paymentListP = loadPaymentListData(items).catch((e) => {
+  const paymentListP = loadPaymentListData(items, unpaid).catch((e) => {
     console.error("[odemeler] ödeme listesi", e);
     return null;
   });
