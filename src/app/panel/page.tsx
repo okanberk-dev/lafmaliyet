@@ -1752,13 +1752,15 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
         .catch((e: unknown) => console.error("[icgoru-ozeti]", e)),
     );
   }
+  // para-ağacı: öneri yalnız ana para birimli görünümde (yabancı şube yukarıda önerisiz döner); kart sözleşmenin Türk lirası önizlemesiyle açılır
+  const oneriEylemleri = gosterilen.some((x) => x.oneri) ? { ac: asistanOnerisiniAc, kapat: asistanOnerisiniKapat } : undefined;
   return (
     <IcgoruKarti
       items={gosterilen}
       veri={icgoruler.veri}
       birim={birim}
       ozet={ozet?.text ?? null}
-      oneriEylemleri={gosterilen.some((x) => x.oneri) ? { ac: asistanOnerisiniAc, kapat: asistanOnerisiniKapat } : undefined}
+      oneriEylemleri={oneriEylemleri}
     />
   );
 }
