@@ -4,6 +4,8 @@
 //   birimli şube (Nairobi, KES) ve online kanal girmez;
 // - açıklamalar Genel bakış'ın o şube seçiliyken gösterdiği "Bu ayın işleri" satırının aynısı;
 // - bir şubede eksik tamamlanınca yalnız o şubenin satırı kalkar, öbürününki durur;
+// - hiçbir şubenin görünümüne girmeyen faturalar (şubesi seçilmemiş; "Yalnız not" kipinde işletme geneli) "İşletme geneli"
+//   satırında bir kez: kontrol bekleyenler ve şubesi seçilmemişler; ayda şubesiz fatura varken şubelere "fatura yok" yazılmaz;
 // - yalnız okur: işlem geçmişine ve kapalı aylara bir şey yazılmaz; ardından ay her zamanki gibi kapanır;
 // - yönetici dışı çağrı reddedilir, geçersiz ay reddedilir.
 //
@@ -27,6 +29,7 @@ import { businessDate } from "../src/lib/cash-report";
 import { monthTitle } from "../src/lib/closed-period";
 import { ISLETME_GENELI_AD } from "../src/lib/kapanis-oncesi";
 import * as s from "../src/server/db/schema";
+import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const SERVER_URL = process.env.KAPANIS_ONCESI_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_kapanis_oncesi_${process.pid}`;
@@ -39,6 +42,7 @@ describe("ayı kapat ön kontrolü: veritabanında", { skip: !SERVER_URL && "KAP
   let precheck: typeof import("../src/server/actions/period-precheck");
   let period: typeof import("../src/server/actions/closed-period");
   let dataset: typeof import("../src/server/data/dataset");
+  let branchScope: typeof import("../src/server/branch-scope");
   /** Taklit requireAdmin: false iken yönetici olmayan gibi ana ekranına yönlendirir */
   let adminMi = true;
 
@@ -70,6 +74,7 @@ describe("ayı kapat ön kontrolü: veritabanında", { skip: !SERVER_URL && "KAP
     precheck = await import("../src/server/actions/period-precheck");
     period = await import("../src/server/actions/closed-period");
     dataset = await import("../src/server/data/dataset");
+    branchScope = await import("../src/server/branch-scope");
   });
 
   after(async () => {
@@ -81,7 +86,7 @@ describe("ayı kapat ön kontrolü: veritabanında", { skip: !SERVER_URL && "KAP
   /** Ayın verisi: yalnız Tuzla'nın açık günü ve cirosu girili; sayım, satış listesi, fatura ve su yok */
   beforeEach(async () => {
     adminMi = true;
-    await db.execute(sql`TRUNCATE months, pnl_entries, activity_log RESTART IDENTITY CASCADE`);
+    await db.execute(sql`TRUNCATE months, pnl_entries, invoices, activity_log RESTART IDENTITY CASCADE`);
     await db.execute(sql`DELETE FROM integration_state WHERE key = 'donem.kapali'`);
     await db.insert(s.months).values({ month: AY, branchId: "tuzla", openDays: 30, posRevenue: 100_000 });
   });
@@ -142,6 +147,61 @@ describe("ayı kapat ön kontrolü: veritabanında", { skip: !SERVER_URL && "KAP
     assert.ok(!r.satirlar.some((x) => x.key === "gun"), "iki şubenin açık günü girili");
     assert.ok(!r.satirlar.some((x) => x.key === "su"), "su girili");
     assert.ok(r.satirlar.some((x) => x.subeId === "tuzla" && x.key === "sayim") && r.satirlar.some((x) => x.subeId === "marina" && x.key === "sayim"), "sayımlar hâlâ eksik");
+  });
+
+  /** Ayın bir faturası (mal alımı); şubesi, işletme geneli ve kontrol durumu verilir */
+  const fatura = (x: { branchId?: string | null; companyWide?: boolean; needsReview?: boolean; supplier?: string; date?: string }) =>
+    db.insert(s.invoices).values({ date: `${AY}-10`, supplier: "Sütaş", category: GOODS_CATEGORIES[0], amount: 100, payable: 118, unpaid: false, ...x });
+
+  test("şubesi seçilmemiş ve işletme geneli faturalar: kontrol bekleyenler 'İşletme geneli' satırında bir kez, şubelerin satırı değişmez", async () => {
+    await fatura({ branchId: "tuzla", supplier: "Tuzla Gıda" });
+    await fatura({ branchId: "marina", supplier: "Marina Gıda" });
+    // Şubesi seçilmemiş, kontrol bekleyen Paraşüt faturası ve kontrol bekleyen işletme geneli fatura: hiçbir şubenin
+    // görünümüne girmez ("Yalnız not" kipi, varsayılan); Genel bakış'ın "Tümü"sü ikisini de sayar
+    await fatura({ branchId: null, needsReview: true, supplier: "Şubesiz Ltd" });
+    await fatura({ branchId: null, companyWide: true, needsReview: true, supplier: "Muhasebe Ltd" });
+    // Başka ayın şubesiz faturası sayılmaz
+    await fatura({ branchId: null, needsReview: true, date: `${shiftMonth(AY, -1)}-15` });
+    const r = await oku();
+    assert.ok(!r.satirlar.some((x) => x.subeId !== null && x.key === "fatura"), "şubelerin kendi faturaları tamam: şube satırı yok");
+    const genel = r.satirlar.filter((x) => x.subeId === null);
+    assert.deepEqual(genel.map((x) => x.key), ["fatura", "su"], "işletme geneli: fatura, sonra su");
+    const [f] = genel;
+    assert.equal(f.subeAdi, ISLETME_GENELI_AD);
+    assert.equal(f.baslik, "Faturalar");
+    assert.equal(f.href, `/panel/faturalar?ay=${AY}&durum=kontrol&sube=hepsi`);
+    assert.equal(f.eylem, "Kontrol et");
+    assert.equal(f.sorun, false);
+    assert.match(f.aciklama, /^2 fatura kontrol bekliyor/);
+    assert.match(f.aciklama, /1 faturanın şubesi seçilmemiş/);
+    // Aynı ayda Genel bakış "Tümü": iki fatura kontrol bekliyor (pencere de ikisini söyler)
+    const tumu = await dataset.loadModel({ scope: "hepsi" });
+    const d = dashboard(tumu, AY);
+    const genelBakis = monthTasks(monthTaskFacts(tumu, AY, d.monthState, d.refMonth, { payments: null, parasut: null, cashOuts: null })).find((t) => t.key === "fatura");
+    assert.match(genelBakis?.detail ?? "", /^2 fatura kontrol bekliyor/);
+
+    // "Tutarla göster" kipinde işletme geneli fatura şubelerin görünümündedir: şube satırları onu söyler (Genel bakış'taki
+    // gibi), işletme geneli satırı yalnız şubesi seçilmemiş olanı sayar (iki kez sayılmaz)
+    const firma = await branchScope.withBranchView({ ortak_gider: "firma" }, () => oku());
+    for (const sube of ["tuzla", "marina"]) assert.match(firma.satirlar.find((x) => x.subeId === sube && x.key === "fatura")?.aciklama ?? "", /^1 fatura kontrol bekliyor/, sube);
+    assert.match(firma.satirlar.find((x) => x.subeId === null && x.key === "fatura")?.aciklama ?? "", /^1 fatura kontrol bekliyor/);
+  });
+
+  test("ayda yalnız şubesi seçilmemiş fatura varsa şubelere 'fatura yok' yazılmaz; işletme geneli satırı şubesini seçtirir", async () => {
+    await fatura({ branchId: null });
+    const r = await oku();
+    assert.ok(!r.satirlar.some((x) => x.subeId !== null && x.key === "fatura"), "fatura var: şubelere 'fatura yok' yazılmaz");
+    const f = r.satirlar.find((x) => x.subeId === null && x.key === "fatura");
+    assert.ok(f, "işletme geneli fatura satırı yok");
+    assert.equal(f.aciklama, "1 faturanın şubesi seçilmemiş: şube seçiliyken maliyete ve kâra girmiyor. Şubesini seçin.");
+    assert.equal(f.href, `/panel/faturalar?ay=${AY}&durum=subesiz&sube=hepsi`);
+    assert.equal(f.eylem, "Şubesini seç");
+    // Şubesi seçilince işletme geneli satırı kalkar; faturası olmayan şubeye yine "fatura yok" yazılır (Genel bakış'taki gibi)
+    await db.update(s.invoices).set({ branchId: "tuzla" });
+    const sonra = await oku();
+    assert.ok(!sonra.satirlar.some((x) => x.subeId === null && x.key === "fatura"), "şubesi seçildi: işletme geneli satırı kalkar");
+    assert.ok(!sonra.satirlar.some((x) => x.subeId === "tuzla" && x.key === "fatura"), "Tuzla'nın faturası var");
+    assert.match(sonra.satirlar.find((x) => x.subeId === "marina" && x.key === "fatura")?.aciklama ?? "", /için fatura yok/);
   });
 
   test("yalnız okur: işlem geçmişine ve kapalı aylara yazmaz; ardından ay her zamanki gibi kapanır", async () => {

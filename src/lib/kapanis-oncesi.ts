@@ -7,6 +7,7 @@
  */
 
 import { ALL_BRANCHES, BRANCH_PARAM } from "./branches";
+import { num } from "./format";
 
 /**
  * "Ayı kapat" penceresinin sabit açıklaması (bugünkü metin, aynen): kapanınca ne kilitlenir, kapalı aya sonradan düşen
@@ -58,6 +59,41 @@ export interface KapanisSatiri {
   sorun: boolean;
 }
 
+/**
+ * Seçilen ayın hiçbir şubenin görünümüne girmeyen faturaları (şube modeli yalnız şubenin kendi faturalarını okur,
+ * src/server/invoice-scope.ts): `subesiz` şubesi seçilmemiş faturalar; `kontrol` bunlardan ve (İşletme geneli kayıtlar
+ * "Yalnız not" kipindeyse) işletme geneli faturalardan kontrol bekleyenler. Genel bakış'ın "Tümü"sü bunları da sayar
+ */
+export interface IsletmeFaturalari {
+  kontrol: number;
+  subesiz: number;
+}
+
+/** İşletme geneli faturaların okunamadığını söyleyen ad (`okunamayan`) */
+export const ISLETME_FATURALARI_AD = "İşletme geneli faturalar";
+
+/**
+ * Şubelerin görünümüne girmeyen faturaların işi, "İşletme geneli" başlığında bir kez ve "Tümü" seçili bağlantıyla:
+ * kontrol bekleyen varsa Faturalar'ın kontrol süzgecine, yoksa şubesi seçilmemişlerin süzgecine. Yoksa null
+ */
+export function isletmeFaturaSatiri(month: string, f: IsletmeFaturalari): KapanisSatiri | null {
+  if (!f.kontrol && !f.subesiz) return null;
+  const parts = [
+    f.kontrol ? `${num(f.kontrol)} fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli); doğruysa tek dokunuşla onaylayın.` : "",
+    f.subesiz ? `${num(f.subesiz)} faturanın şubesi seçilmemiş: şube seçiliyken maliyete ve kâra girmiyor. Şubesini seçin.` : "",
+  ].filter(Boolean);
+  return {
+    subeId: null,
+    subeAdi: ISLETME_GENELI_AD,
+    key: "fatura",
+    baslik: "Faturalar",
+    aciklama: parts.join(" "),
+    href: subeliAdres(`/panel/faturalar?ay=${month}&durum=${f.kontrol ? "kontrol" : "subesiz"}`, ALL_BRANCHES),
+    eylem: f.kontrol ? "Kontrol et" : "Şubesini seç",
+    sorun: false,
+  };
+}
+
 /** Sunucunun döndürdüğü ön kontrol */
 export interface AyKapanisOnKontrolu {
   month: string;
@@ -86,20 +122,32 @@ export function subeliAdres(href: string, subeId: string): string {
 /**
  * Şubelerin ayın işlerinden kapanışı ilgilendirenleri: yalnız sayım, satış, açık gün ve ciro, faturalar, aylık
  * harcamalar ve su; yalnız "yapılacak" (todo) ve "sorun var" (warn) olanlar. Şube şube, verilen sırayla (ekranın
- * şube sırası); şubenin içinde sayım en üstte (KAPANIS_ISLERI). İşletme geneli iş (su) bir kez, en sonda. `isler`
- * null: o şube okunamadı (`okunamayan`)
+ * şube sırası); şubenin içinde sayım en üstte (KAPANIS_ISLERI). İşletme geneli işler (şubelerin görünümüne girmeyen
+ * faturalar, su) bir kez, en sonda. `isler` null: o şube okunamadı (`okunamayan`).
+ *
+ * `isletme`: şubelerin görünümüne girmeyen faturalar (null: okunamadı, `okunamayan`'a "İşletme geneli faturalar";
+ * verilmezse bakılmaz). Ayda şubesi seçilmemiş fatura varken şubenin "fatura yok" satırı (`faturaYok`: şubenin
+ * görünümünde ayın faturası, kontrol bekleyeni ve kasa alımı yok) yazılmaz: fatura vardır, açık iş şubesini seçmektir
  */
-export function kapanisOnKontrolu(month: string, subeler: readonly { sube: { id: string; name: string }; isler: readonly AyIsi[] | null }[]): AyKapanisOnKontrolu {
+export function kapanisOnKontrolu(
+  month: string,
+  subeler: readonly { sube: { id: string; name: string }; isler: readonly AyIsi[] | null; faturaYok?: boolean }[],
+  isletme?: IsletmeFaturalari | null,
+): AyKapanisOnKontrolu {
   const satirlar: KapanisSatiri[] = [];
   const genel = new Map<string, KapanisSatiri>();
   const okunamayan: string[] = [];
-  for (const { sube, isler } of subeler) {
+  const faturalar = isletme ? isletmeFaturaSatiri(month, isletme) : null;
+  if (faturalar) genel.set(faturalar.key, faturalar);
+  for (const { sube, isler, faturaYok } of subeler) {
     if (!isler) {
       okunamayan.push(sube.name);
       continue;
     }
     const acik = isler
       .filter((t): t is AyIsi & { key: KapanisIsi } => kapanisIsiMi(t.key) && (t.status === "todo" || t.status === "warn"))
+      // Ayda şubesi seçilmemiş fatura var: şubeye "fatura yok" denmez, işletme geneli satırı şubesini seçtirir
+      .filter((t) => !(t.key === "fatura" && faturaYok && isletme?.subesiz))
       .sort((a, b) => ORDER.get(a.key)! - ORDER.get(b.key)!);
     for (const t of acik) {
       const ortak = ISLETME_GENELI.has(t.key);
@@ -118,6 +166,7 @@ export function kapanisOnKontrolu(month: string, subeler: readonly { sube: { id:
       else satirlar.push(satir);
     }
   }
+  if (isletme === null) okunamayan.push(ISLETME_FATURALARI_AD);
   return { month, satirlar: [...satirlar, ...[...genel.values()].sort((a, b) => ORDER.get(a.key)! - ORDER.get(b.key)!)], okunamayan };
 }
 
