@@ -245,7 +245,7 @@ yalnız kendi oranı seçilmemiş ürünlere geçer; ayrık ürün formdan, topl
 
 ## 8. Sıradakiler
 
-KP-20b (gün alımında perakende satırını bu kataloğa bağlamak; geldi, §1 ve [ASILPOS.md](ASILPOS.md) › Mağaza satırı), KP-21 (toplu içe aktarma; geldi, §10), KP-22 (menü ucunda perakende
+KP-20b (gün alımında perakende satırını bu kataloğa bağlamak; geldi, §1 ve [ASILPOS.md](ASILPOS.md) › Mağaza satırı), KP-21 (toplu içe aktarma; geldi, §10; KP-21b tedarikçi dökümü geldi, §10.14), KP-22 (menü ucunda perakende
 kalemi; panel payı geldi, §7; alanların kasada ürüne yazılması kasa deposunda), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
 kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](MAGAZA-STOK.md) §14).
 
@@ -420,6 +420,9 @@ menüye ve palete girmez). Akış:
    anlatır; okurken yok sayılır.
 2. **Düzenle.** Satır eklenir, hücre değiştirilir; sütun silmek ya da sırasını değiştirmek serbesttir (sütun başlığından
    tanınır). Site ya da tedarikçi dosyası da yüklenebilir: tanınan sütunlar okunur, öbürleri adıyla listelenip yok sayılır.
+   Kütükte kaydı olan tedarikçinin ürün dökümü (bugün Madame Coco'nun barkod listesi) **olduğu gibi** yüklenir: biçimi
+   başlıklarından tanınır ve sütunları kaydın eşlemesiyle okunur (§10.14). Sayfa bunu dosya seçiminin altında bir satırla
+   söyler.
 3. **Yükle.** .xlsx ya da .csv (en çok 4 MB). Dosya sunucuda okunur; hiçbir şey yazılmadan **önizleme** gelir: sayaçlar (yeni,
    değişen, değişmeyen, arşivden alınacak, uygulanmayacak, uyarılı, dosyada olmayan), dosya notları, ilk 100 hata, ilk 50 uyarı
    ve ilk 50 değişiklik (alan alan eski → yeni). "Hatalı satırları indir" ve "Tam raporu indir" önizlemede de çalışır.
@@ -461,6 +464,8 @@ WooCommerce'in "Attribute 1 name/value" çiftleri) okunmaz ve önizlemenin notun
 ve "Row" sütunları sessizce yok sayılır. Türkiye dosyasında "Vergi kodu" (ya da eş adı) ile "KDV oranı" / "VAT rate"
 birlikte varsa vergi kodu sütunu okunur, KDV oranı sütunu "Yok sayılan sütunlar" notuna düşer. Aynı alana iki sütun, hiç tanınan sütun olmaması ya da Panel ID, SKU ve barkodun
 üçünün de olmaması dosya hatasıdır.
+
+Başlıkları bir tedarikçi dökümünün imzasını taşıyan dosya bu tablodan değil, kaydın kendi eşlemesinden okunur (§10.14).
 
 **Türkiye ve Kenya ayrı** (15 Aralık 2026; koşul şubenin ülkesinden, dilinden değil): Türkiye mağazasının katalog dosyasında
 KRA sütunları yok (örnek satırda da), vergi sütununun başlığı "KDV oranı" / "VAT rate". Eski "Vergi kodu" / "Tax code"
@@ -615,6 +620,24 @@ Boyutlar: 10.000 ürünün katalog dosyası 0,68 MB (base64 0,90 MB), raporu 0,4
 satırlık taslak girdisi 1,28 MB, fark raporu 1,31 MB JSON. Sürecin en yüksek belleği (rss) 499 MB. Aynı koşuda §9.7'nin
 ölçümleri değişmedi (toplu uygulama 3.464 ürün 615 / 636 ms). Yeni dizin gerekmedi.
 
+**Tedarikçi dökümü (KP-21b, 20 Aralık 2026).** `OLCUM_SUNUCU_URL=postgres://…/postgres DOKUM_DOSYASI=<döküm.xlsx> npx tsx
+scripts/perakende-dokum-olcum.ts`; aynı makine, Postgres 16. Betik kendi geçici veritabanını kurar ve siler, yalnız sayı yazar
+(ürün adı, fiyat ve dosyadaki başka bilgi yazılmaz). Gerçek döküm depoya konmadı, yalnız yerelde ölçüldü: 176 KB, 2.021 veri
+satırı → **1.403 ürün** (618 birebir aynı satır birleşti, 0 hatalı, 0 uyarılı), 1.335 satırda kategori bulundu (56 kategori), 68
+satır kategorisiz (tabloya bilerek alınmayan önekler). Önizleme 5 tur (ilki ısınma), uygulama üç boş şubede birer kez:
+
+| Ölçüm | Ortanca (ms) | p95 (ms) |
+| --- | ---: | ---: |
+| Önizleme (okuma + ön geçiş + plan + taslak) | 209,2 | 255,6 |
+| 1.403 yeni ürünün uygulanması | 456,0 | 482,6 |
+| Aynı dosyanın ikinci önizlemesi | 175,4 | 197,9 |
+| Geri alma (bir kez; 1.403 ürün arşivlenir) | 238,6 | – |
+
+İkinci önizleme **0 işlem** (0 yeni, 0 güncel, 1.403 değişmeyen).
+
+**Kasaya giden liste (KP-22) gerçek katalogla:** 1.403 kalem, 57 kategori (56 ve kategorisizlerin "Other" grubu), tek
+sayfa; JSON 549,1 KB, gzip ile 46,2 KB. Ölçüm menü ucunun okumasıyla (`loadPosMenuContent`) yapıldı.
+
 ### 10.12 Kafeyi koruyanlar
 
 - Kafenin dizinleri (menü, veri, fiyatlar, MCP, asistan, dışa aktarım, muhasebe paketi) içe aktarmanın dosyalarını ve yeni
@@ -627,8 +650,10 @@ satırlık taslak girdisi 1,28 MB, fark raporu 1,31 MB JSON. Sürecin en yüksek
 - Dosya kullanıcıdan gelir, dışarıya istek yoktur (site yokken de çalışır).
 - Veritabanı testi Tuzla ve Marina'nın verisini önce ve sonra karşılaştırır; `tests/perakende-katalog-sabit-db.test.ts`
   değişmeden geçer.
-- Denemeler: saf kurallar `tests/perakende-ice-aktarma.test.ts` (ayrıştırma, eşleme, plan, kitaplar), veritabanıyla akış
-  `tests/perakende-ice-aktarma-db.test.ts` (18 senaryo: önizleme = uygulama, yarışlar, geri alma, maliyet, indirmeler, kafe),
+- Denemeler: saf kurallar `tests/perakende-ice-aktarma.test.ts` (ayrıştırma, eşleme, plan, kitaplar) ve
+  `tests/perakende-ice-aktarma-dokum.test.ts` (tedarikçi dökümü, §10.14), veritabanıyla akış
+  `tests/perakende-ice-aktarma-db.test.ts` (önizleme = uygulama, yarışlar, geri alma, maliyet, indirmeler, tedarikçi dökümü
+  Kenya ve Türkiye şubesinde, kafe),
   tarayıcıda `scripts/magaza-urun-e2e.ts`'in 10. adımı (320, 768 ve 1280 px; 3.500 satırlık dosyayla uygula ve geri al).
 
 ### 10.13 Açık sorular (sahibe)
@@ -636,7 +661,9 @@ satırlık taslak girdisi 1,28 MB, fark raporu 1,31 MB JSON. Sürecin en yüksek
 Uygulama varsayımla ilerledi; yanıtlar yalnız sabit ve metin değiştirir.
 
 1. madamecoco.co.ke'nin gerçek ürün dışa aktarımı ve platformu nedir; kasanın fiyatı "Sale" mi "Regular" mı? *Varsayım:*
-   ilk sürüm şablon ve tartışmasız eş adlarla çıktı; site profili örnek gelince KP-21b'de eklenir.
+   ilk sürüm şablon ve tartışmasız eş adlarla çıktı; site profili örnek gelince KP-21b'de eklenir. *20 Aralık 2026:* gelen
+   örnek sitenin değil tedarikçinin ürün dökümü; kasanın fiyatı KASA, liste fiyatı ETİKET sütunudur (§10.14). Site profili
+   hâlâ açık.
 2. Hatalı satırlar atlanıp geçerliler yazılsın mı? *Varsayım:* evet, sayı onay penceresinde.
 3. "Boş = değiştirme, - = kaldır" uygun mu? *Varsayım:* evet.
 4. Geri alma 7 gün ve yalnız son içe aktarma; eklenen ürün silinmez, arşivlenir. *Varsayım:* evet.
@@ -648,3 +675,72 @@ Uygulama varsayımla ilerledi; yanıtlar yalnız sabit ve metin değiştirir.
 Kapsam dışı: sütun eşleme ekranı, site dışa aktarımının platform profili, dosyada olmayanı arşivlemek, stok miktarı ("Stock"
 yok sayılır), görsel ve açıklama, çok şubeli dosya, URL'den çekme ve zamanlanmış eşitleme, KRA kod listesiyle doğrulama
 (eTIMS dalgası), .xls/.ods/Numbers, barkod takası, sıfır onarımı, CSV indirme, açılır listeler.
+
+### 10.14 Tedarikçi dökümü (KP-21b, 20 Aralık 2026)
+
+Sahibin kararı (20 Aralık 2026): Madame Coco'nun kendi ürün dökümü (barkod listesi; fatura satırlarından çıkan .xlsx) İçe
+aktar sayfasına **olduğu gibi** yüklenir, sütunları elle değiştirilmez. Tasarım bir **tedarikçi biçimleri kütüğü**dür
+(`TEDARIKCI_BICIMLERI`, `src/lib/perakende/ice-aktarma-dokum.ts`); bugün tek kaydı var. Yeni tedarikçi kütüğe bir kayıt
+(sütun rolleri, imza, boş sayılan değerler, kategori tablosu, notun açıklaması) ekler; plan, uygulama ve geri alma değişmez.
+
+**İmza.** Başlıklar §10.2'deki gibi normalleştirilir (büyük/küçük harf, Türkçe harf, boşluk, satır sonu, noktalama fark etmez).
+Madde Kodu, Madde Açıklaması, SKU, BARKOD, ETİKET ve KASA'nın **hepsi** varsa dosya Madame Coco dökümüdür. İmza tutmayan dosya
+bugünkü yoldan okunur ve **bayt bayt aynı** sonucu verir (şablon ve şablona yakın dosyaların taslak, plan ve karması değişmeden
+önceki koddaki gibi; testte sabit karmalarla).
+
+**Eşleme.**
+
+| Döküm sütunu | Alan | Kural |
+| --- | --- | --- |
+| BARKOD | Barkod | Olduğu gibi (§10.5'in kod kuralları) |
+| SKU | SKU | Olduğu gibi, sondaki "." dahil |
+| Madde Kodu | Grup kodu | Çeşitleri bir araya toplar; kategorinin de kaynağı |
+| Madde Açıklaması | Ad | |
+| Renk Açıklaması | Nitelik "Colour" (İngilizce şube) / "Renk" (Türkçe şube) | "Standart" yazılmaz |
+| Beden | Nitelik "Size" / "Beden" | "." ya da boş yazılmaz |
+| KASA | Fiyat (kasanın satış fiyatı) | Şubenin para biriminde |
+| ETİKET | Liste fiyatı | KASA'ya eşitse liste fiyatı yok: yeni üründe boş kalır, var olan ürünün eski liste fiyatı silinir (şablondaki "-" gibi); KASA'dan küçükse bugünkü kural (satır hatalı) |
+| Renk Kodu | okunmaz | Renk kodu SKU'nun içinde |
+| Fatura Tarihi | okunmaz (yalnız yinelenen satırın en yenisini seçmek için) | Tarih hücresi satırı hataya düşürmez |
+| E-Fatura Seri Numarası, Müşteri Firma Adı | okunmaz | Tarih hücresi de olsa satırı hataya düşürmez |
+
+Tutarlar şubenin para biriminde okunur: para dönüşümü, ölçekleme, ülke ya da para sabiti yok; KES'in tam şilin kuralı aynı.
+Dökümde vergi, satış birimi, satışta ve maliyet sütunu yok: yeni ürün bunların varsayılanını alır (mağazanın KDV'si, adet,
+satışta), var olan ürünün bu alanları değişmez. Personel içe aktaramaz, maliyet okunmaz.
+
+**Yinelenen satırlar.** Döküm fatura satırlarından çıktığından aynı ürün birden çok kez geçer.
+
+- Okunan alanları birebir aynı satırlar tek satıra iner (ilk satır kalır); sayısı dosya notunda yazar.
+- Aynı barkodun (barkodsuzda SKU'nun) satırları **yalnız fiyatta** ayrışıyor ve fatura tarihleri farklıysa en yeni faturanın
+  satırı alınır; o satıra uyarı yazılır (eski ve yeni tutarlar, iki faturanın tarihi, eski satırın numarası). Tutarlar şubenin
+  para biriminde, tarihler şubenin dilinde yazar.
+- Başka her farkta (ad, renk, beden ayrı; tarih aynı ya da okunamıyor; tutar okunamıyor) satırlar olduğu gibi kalır ve bugünkü
+  kural işler: aynı anahtarı gösteren iki satırın ikisi de hatalıdır (§10.4).
+
+**Kategori.** Madde Kodu'nun önekinden (baştaki rakam ve harfler, ör. "1KNTFM") kütükteki tabloyla, şubenin dilinde ve iki
+seviyede ("Ev tekstili > Nevresim takımı" / "Home textiles > Duvet cover sets"). Tablo kütüğün verisidir ve gerçek dökümün 113
+önekinden kuruldu; tutucudur: anlamı ürün adlarından açıkça çıkmayan önekler tabloda yoktur, o ürünler kategorisiz kalır.
+Bilerek dışarıda bırakılanlar (sahibin kararına): 1KBNYO, 1KRYLS, 1KMGRC, 1KMSRP, 1KSUPL ve içeriği tek alt kategoriye
+sığmayan 1KKASE (kasenin yanında mini tabak, sufle kabı, cam fırın tepsisi) ile 1KALTA (sabun değil).
+Kategori **yalnız yeni ürüne** yazılır; var olan ürünün kategorisi (elle seçilmiş olsun olmasın) hiç değişmez. Dökümde
+kategori sütunu yoktur, bu yüzden "boş hücre değişmez" kuralı (§10.3) korunur ve aynı dosyanın ikinci yüklemesi 0 işlemdir.
+
+**Notlar ve akış.** Önizlemenin dosya notu biçimin tanındığını ve neyin nereden okunduğunu sade dille söyler; birleşen satırların
+ve kategorisi bulunan / bulunmayan satırların sayısı da notta yazar. Ön geçiş dosya okunurken çalışır: taslak dökümün kendisini
+değil kanonik hücreleri saklar (`girdi.dokum` biçimin kodu, `yeniKategoriler` satır başına yeni ürünün kategorisi), bu yüzden
+önizleme = uygulama (plan karması), geri alma, "aynı dosya yeniden = 0 işlem" ve tam rapor şablon dosyasındaki gibi çalışır.
+**Hatalı satır dosyası** dökümün okunan sütunlarını **dökümün kendi başlıklarıyla** taşır (Error ve Row ile Madde Kodu, Madde
+Açıklaması, Renk Açıklaması, Beden, SKU, BARKOD, ETİKET, KASA; okunmayan sütunlar dosyada yok, "Standart" renk ve "." beden boş
+hücre, ETİKET'i KASA'ya eşit satırda ETİKET "-"): düzeltilip yüklenince yine döküm olarak tanınır. Kararın izin verdiği şablon
+başlıklarına gerek kalmadı.
+
+**Gizlilik.** Gerçek döküm yalnız yerelde ölçüm ve doğrulama için kullanıldı; depoya konmaz. Testler, belgeler ve kayıtlar
+dosyadaki müşteri adını, fatura numaralarını ve gerçek fiyatları taşımaz. Testler aynı biçimde **sentetik** çalışma kitabı
+kurar (uydurma barkodlar, sağlama haneleri geçerli).
+
+**Kafe.** Tuzla ve Marina'nın hiçbir ekranı, tablosu ve dosyası değişmedi; göç yok. Kural `src/lib/perakende/ice-aktarma-dokum.ts`
+(saf), okuma `src/server/perakende/ice-aktarma.ts` (`iceAktarmaOnizle`, şubenin dili ve para birimiyle), metinler
+`src/lib/perakende/ice-aktarma-metin.ts`. Denemeler: `tests/perakende-ice-aktarma-dokum.test.ts` (imza, imzasız dosyanın
+değişmeyen karmaları, eşleme, birleşme, en yeni fatura, kategori, notlar, hata dosyasının gidiş-dönüşü) ve
+`tests/perakende-ice-aktarma-db.test.ts`'in döküm senaryoları (Kenya ve Türkiye şubesi; uygula, ikinci yükleme 0 işlem, elle
+değişen kategori korunur, hata dosyası, rapor, geri alma). Ölçüm §10.11.

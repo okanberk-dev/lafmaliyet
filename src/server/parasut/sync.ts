@@ -1,14 +1,12 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, isNotNull, like, lt, notInArray, notLike, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, like, lt, notInArray, notLike, or, sql, type SQL } from "drizzle-orm";
 
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
 import { cleanTaxNumber } from "@/app/panel/tedarikciler/logic";
 import { takesCreditOnArrival } from "@/lib/cari/balance";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
-import { dateTR, num, tl2 } from "@/lib/format";
 import { isKnownCategory, OTHER_INVOICE_CATEGORY, type InvoiceCategories } from "@/lib/invoice-categories";
-import { purchaseVat } from "@/lib/kdv";
 import { ayniTutar } from "@/lib/money";
 import { appliedKeyOf, firstPriceCertain, holdLogText, livePct, previousInvoicePrice, priceStep, reopenApplied, repeatCount, staleHolds } from "@/lib/price-hold";
 import { packEvidence } from "@/lib/product-match";
@@ -18,7 +16,7 @@ import { parseIgnored, parseIgnoredSuppliers, type IgnoredProduct, type IgnoredS
 import { addDays, syncedDueDate, todayTR } from "@/lib/reminders";
 import { bulkPrice } from "@/lib/supplier-prices";
 import { accountDate, monthTitle, type ClosedPeriods } from "@/lib/closed-period";
-import { ACTIVITY_DETAIL_MAX, logActivity } from "@/server/actions/log";
+import { logActivity } from "@/server/actions/log";
 import { closedPeriodsLocked, loadClosedPeriods } from "@/server/closed-period";
 import { supersedeHolds } from "@/server/data/price-holds";
 import { suspectFactorLine } from "@/server/data/purchase-lots-query";
@@ -41,7 +39,8 @@ import { readParasutConfig } from "./config";
 import { str, type ListResponse, type ShowResponse } from "./jsonapi";
 import { categoryNeedsReview, eInvoiceToDraft, eInvoiceUpdateNote, isSupplierReturn, shouldImportEInvoice, withholdingVatFill, type EInvoiceAttrs, type EInvoiceDraft } from "./einvoice";
 import { parseLateCursor, runLateScan } from "./late-bills";
-import { CHANGE_APPLIED, CHANGE_LEADS, CHANGE_SETTLED, CHANGE_TAIL, changeWaits, pendingLead, pendingPeriod, putChange, sameChangeWaits, settleNote } from "./pending-note";
+import { CHANGE_APPLIED, CHANGE_LEADS, CHANGE_SETTLED, changeWaits, pendingLead, putChange, sameChangeWaits, settleNote } from "./pending-note";
+import { amountChanges, changeWaitsNote, closedMonthsTouched, figuresDiffer, lineChange, storedLines, type ClosedChange, type FigureChange } from "./closed-change";
 import { readEInvoiceLines, type LineReadStats } from "./lines";
 import {
   billToDraft,
@@ -66,7 +65,6 @@ import {
   type BillDraft,
   type CardOf,
   type ExistingInvoice,
-  type LineDraft,
 } from "./mapping";
 import { mergeReturns, parseReturnLog, preferBillSender, RETURN_KEEP_DAYS, salesReturnEntry, type ReturnEntry, type ReturnLog } from "./returns";
 import { backfillSupplierTaxNumbers } from "./tax-backfill";
@@ -81,6 +79,8 @@ import {
   PENDING_KEY,
   PRICE_KEY,
   PRODUCT_IGNORE_KEY,
+  PURCHASE_HELD_KEY,
+  PURCHASE_RULE_KEY,
   RESUME_KEY,
   SUPPLIER_IGNORE_KEY,
   RETURNS_KEY,
@@ -470,74 +470,6 @@ async function keepInClosedMonth(match: Existing, what: string, month: string, c
   await noteInClosedMonth(match, marker, add, month, ctx, true);
 }
 
-type LineFigures = Pick<LineDraft, "productKey" | "productName" | "unit" | "quantity" | "unitPrice" | "discount" | "vatRate" | "netTotal">;
-
-/** Kalemin hesaba giren yanı (ürün, birim, miktar, fiyat, iskonto, KDV oranı, tutar) */
-const lineKey = (l: LineFigures) => [l.productKey, l.unit ?? "", ...[l.quantity, l.unitPrice, l.discount, l.vatRate, l.netTotal].map((n) => Number(n.toFixed(6)))].join("|");
-/** Kalemin yazısı; notta (`short`) ürün adı kısaltılır */
-const lineText = (l: LineFigures, short = false) =>
-  `${short && l.productName.length > 40 ? `${l.productName.slice(0, 39)}…` : l.productName} ${num(l.quantity, 3)}${l.unit ? ` ${l.unit}` : ""} × ${tl2(l.unitPrice)}${l.discount ? ` −${num(l.discount, 2)} iskonto` : ""} %${num(l.vatRate, 2)} KDV`;
-
-/**
- * Kalemlerin farkı: `removed` çıkan, `added` giren kalem sayısı; `text(n, short)` ilk n çıkan ve ilk n giren kalemin
- * yazısı, değerleriyle ("kalemler: çıkan …, giren …"; kalanı "ve N kalem daha"; `short`: ürün adı kısaltılır)
- */
-type LineChange = { removed: number; added: number; text: (n: number, short: boolean) => string };
-
-/**
- * Kalemlerin farkı (sırası önemsiz); aynıysa null. Notta ilk çıkan ve ilk giren kalem yazılır (`text(1, true)`), işlem
- * geçmişinde sığdığı kadarı (heldLog). Yazısı aynı kalan (yalnız ürün kartı ya da kalem tutarı değişmiş) kalemde neyin
- * değiştiği ayrıca yazılır
- */
-function lineChange(stored: readonly LineFigures[], next: readonly LineFigures[]): LineChange | null {
-  const pool = new Map<string, LineFigures[]>();
-  for (const l of stored) pool.set(lineKey(l), [...(pool.get(lineKey(l)) ?? []), l]);
-  const added: LineFigures[] = [];
-  for (const l of next) {
-    const same = pool.get(lineKey(l));
-    if (same?.length) same.pop();
-    else added.push(l);
-  }
-  const removed = [...pool.values()].flat();
-  if (!added.length && !removed.length) return null;
-  const twin = (l: LineFigures, others: LineFigures[]) => others.find((o) => lineText(o) === lineText(l));
-  const text = (l: LineFigures, others: LineFigures[], short: boolean) => {
-    const o = twin(l, others);
-    if (!o) return lineText(l, short);
-    return `${lineText(l, short)} (${l.productKey !== o.productKey ? "başka ürün kartı" : `kalem tutarı ${tl2(l.netTotal)}`})`;
-  };
-  const list = (ls: LineFigures[], others: LineFigures[], n: number, short: boolean) =>
-    `${ls.slice(0, n).map((l) => text(l, others, short)).join("; ")}${ls.length > n ? ` ve ${ls.length - n} kalem daha` : ""}`;
-  const build = (n: number, short: boolean) =>
-    `kalemler: ${[removed.length ? `çıkan ${list(removed, added, n, short)}` : "", added.length ? `giren ${list(added, removed, n, short)}` : ""].filter(Boolean).join(", ")}`;
-  return { removed: removed.length, added: added.length, text: build };
-}
-
-type Figures = { date: string; amount: number; discount: number; vat: number | null; payable: number };
-
-/**
- * Tarih ve tutarların ayın rakamına giren farkları, değerleriyle: tarih, tutar (ödenecek), KDV, iskonto (KDV hariç tutar
- * yalnız ödenecek ve KDV aynıyken ayrıca söylenir). KDV iki yanda da faturanın KDV'si olarak okunur (purchaseVat: `vat`
- * yoksa ödenecek − net; elle girilmiş ve içe aktarılmış kayıtta `vat` 0'dır), ham sütun karşılaştırılmaz
- */
-function amountChanges(was: Figures, next: Figures): string[] {
-  const vatWas = purchaseVat(was);
-  const vatNext = purchaseVat(next);
-  return [
-    was.date !== next.date ? `tarih ${dateTR(was.date)} → ${dateTR(next.date)}` : "",
-    !ayniTutar(was.payable, next.payable) ? `tutar ${tl2(was.payable)} → ${tl2(next.payable)}` : "",
-    !ayniTutar(vatWas, vatNext) ? `KDV ${tl2(vatWas)} → ${tl2(vatNext)}` : "",
-    ayniTutar(was.payable, next.payable) && ayniTutar(vatWas, vatNext) && !ayniTutar(was.amount, next.amount) ? `KDV hariç ${tl2(was.amount)} → ${tl2(next.amount)}` : "",
-    !ayniTutar(was.discount, next.discount) ? `iskonto ${tl2(was.discount)} → ${tl2(next.discount)}` : "",
-  ].filter(Boolean);
-}
-
-/** Ayın rakamına giren farklar: `amounts` tarih ve tutarlar (amountChanges), `lines` kalemler (aynıysa ya da bakılmadıysa null) */
-type FigureChange = { amounts: string[]; lines: LineChange | null };
-
-/** Ayın rakamına giren bir fark var mı */
-const figuresDiffer = (f: FigureChange) => f.amounts.length > 0 || f.lines !== null;
-
 /**
  * Kayıtla Paraşüt'teki faturanın ayın rakamına giren farkları (amountChanges ve kalemler). `lines` false ise kalemler
  * karşılaştırılmaz: kalemleri e-fatura belgesinden okunmuş kayıtta kalemler eşitlemeyle zaten değişmez; ürün bilgisi
@@ -546,69 +478,10 @@ const figuresDiffer = (f: FigureChange) => f.amounts.length > 0 || f.lines !== n
 async function figureChanges(tx: Tx, match: Existing, d: BillDraft, lines: boolean): Promise<FigureChange> {
   const amounts = amountChanges(match, d);
   if (lines) {
-    const stored = await tx
-      .select({
-        productKey: s.parasutBillLines.productKey,
-        productName: s.parasutBillLines.productName,
-        unit: s.parasutBillLines.unit,
-        quantity: s.parasutBillLines.quantity,
-        unitPrice: s.parasutBillLines.unitPrice,
-        discount: s.parasutBillLines.discount,
-        vatRate: s.parasutBillLines.vatRate,
-        netTotal: s.parasutBillLines.netTotal,
-      })
-      .from(s.parasutBillLines)
-      .where(eq(s.parasutBillLines.invoiceId, match.id))
-      .orderBy(s.parasutBillLines.id);
+    const stored = await storedLines(tx, match.id);
     return { amounts, lines: lineChange(stored, d.lines) };
   }
   return { amounts, lines: null };
-}
-
-/**
- * Kaydın bugün sayıldığı ay ve `nextDate` ile sayılacağı aydan kapalı olanlar (accountDate: kapanıştan sonra düşmüş, karar
- * bekleyen kayıt hiçbir ayda sayılmaz, kilitli değildir)
- */
-function closedMonthsTouched(match: Existing, nextDate: string, closed: ClosedPeriods): string[] {
-  if (!Object.keys(closed.months).length) return [];
-  const now = accountDate(match, closed)?.slice(0, 7);
-  const next = accountDate({ date: nextDate, createdAt: match.createdAt, periodDate: match.periodDate }, closed)?.slice(0, 7);
-  return [...new Set([now, next])].filter((m): m is string => Boolean(m && closed.months[m])).sort();
-}
-
-type ClosedChange = FigureChange & { months: string[] };
-
-/**
- * Bekleyen değişikliğin işlem geçmişi satırı (`record`: tedarikçi ve fatura numarası). Satır ACTIVITY_DETAIL_MAX
- * karakterde kesildiği için önce nereden geldiği, tarih ve tutarlar ve kapalı dönem yazılır, kalemler sonra ve sığdığı
- * kadar (ilk n çıkan ve giren, kalanı "ve N kalem daha"; ürün adı tam sığmazsa kısaltılır, hiç sığmazsa yalnız sayıları)
- */
-function heldLog(record: string, lead: string, change: ClosedChange, period: string): string {
-  const head = `${record} · ${lead}${change.amounts.length ? ` (${change.amounts.join(", ")})` : ""}; ${period}, kayıt ve ayın rakamı değişmedi`;
-  const lines = change.lines;
-  if (!lines) return head;
-  // Bir kalemin yazısı en az 20 karakter: satıra her listeden 20'den fazla kalem sığmaz
-  const most = Math.min(Math.max(lines.removed, lines.added), 20);
-  for (const short of [false, true]) {
-    for (let n = most; n >= 1; n--) {
-      const text = `${head}; ${lines.text(n, short)}`;
-      if (text.length <= ACTIVITY_DETAIL_MAX) return text;
-    }
-  }
-  return `${head}; kalemler: ${[lines.removed ? `${lines.removed} kalem çıktı` : "", lines.added ? `${lines.added} kalem girdi` : ""].filter(Boolean).join(", ")}`;
-}
-
-/**
- * Kapalı ayda bekleyen değişikliğin notu. `core`: değişenler (değerleriyle) ve kapalı dönem; aynı değişiklik her eşitlemede
- * yeniden yazılmasın diye buna bakılır (sameChangeWaits). `lead`: değişikliğin nereden geldiği (CHANGE_LEADS). `add` nota
- * yazılır (putChange; kalemlerden ilk çıkan ve ilk giren), `log(record)` işlem geçmişine (heldLog)
- */
-function changeWaitsNote(lead: string, change: ClosedChange): { core: string; add: string; log: (record: string) => string } {
-  const titles = change.months.map(monthTitle);
-  const period = pendingPeriod(titles);
-  const parts = [...change.amounts, ...(change.lines ? [change.lines.text(1, true)] : [])];
-  const core = `(${parts.join(", ")}); ${period}`;
-  return { core, add: `${lead} ${core}${CHANGE_TAIL}`, log: (record) => heldLog(record, lead, change, period) };
 }
 
 /**
@@ -1354,7 +1227,8 @@ export async function syncParasut(
 
     if (ctx.dueDirty) await setState(ak(ctx.account, DUE_KEY), ctx.dueSeen);
     const returns = await saveReturns(ctx, today);
-    const linked = ctx.touchedMonths.size ? await applyProductLinks() : null;
+    // Okunan e-fatura kalemi (karar bekleyen kaydınki de; onun ayı lineStats.months'a girmez) bağlantıları da uygulatır
+    const linked = ctx.touchedMonths.size || lineStats?.read ? await applyProductLinks() : null;
     // Cari: tutarı değişen faturaların dağıtımı ve peşin kartın yeni faturası (docs/TEDARIKCILER.md)
     const cari = await cariFinalSteps(ctx);
     if (partial && !reachedEnd) {
@@ -1983,11 +1857,14 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     }
     if (!firstLink && !(fromThis && differs)) {
       // E-faturadan açılmış kaydın kapalı ayda bekleyen değişikliği Paraşüt'te geri alındı (e-fatura yine kayıttaki gibi):
-      // not bekleyen değişiklik kalmadığını söyler (gider faturası yolundaki gibi)
-      if (fromThis && changeWaits(match.note)) {
+      // not bekleyen değişiklik kalmadığını söyler (gider faturası yolundaki gibi). Bekleyen söz kalem okumasınınsa
+      // (belgedeki kalemler kayıttan farklı; e-fatura listesi onu göremez) dokunulmaz, onu okuma sonuçlandırır
+      // (lines.ts › readEInvoiceLines): yoksa söz her eşitlemede "kalmadı" olur, okuma da yeniden not düşerdi
+      const waitsHere = (note: string | null) => changeWaits(note) && pendingLead(note) !== CHANGE_LEADS.eInvoiceLines;
+      if (fromThis && waitsHere(match.note)) {
         const settled = await db.transaction(async (tx) => {
           if (!(await refreshForUpdate(tx, match))) return null;
-          if (!changeWaits(match.note)) return match.note;
+          if (!waitsHere(match.note)) return match.note;
           const note = settleNote(match.note, CHANGE_SETTLED);
           await tx.update(s.invoices).set({ note, syncedAt: now }).where(eq(s.invoices.id, match.id));
           return note;
@@ -2151,9 +2028,9 @@ export async function applyProductLinks() {
   const db = getDb();
   const links = await db.select().from(s.parasutProductLinks);
   if (!links.length) {
-    // Bağlantı kalmadıysa yönetilen (Paraşüt kaynaklı) alınan miktar satırları da kalkar, bekleyen fiyat önerileri de
-    // geçersiz olur
-    await db.delete(s.purchaseQuantities).where(eq(s.purchaseQuantities.note, MANAGED_QTY_NOTE));
+    // Bağlantı kalmadıysa yönetilen (Paraşüt kaynaklı) alınan miktar satırları da kalkar (yeniden hesap kalem bulamaz;
+    // kapalı ayınki donar), bekleyen fiyat önerileri de geçersiz olur
+    await recomputePurchaseQuantities();
     await supersedeHolds(null, "Bağlantı kaldırıldı");
     return { quantities: 0, prices: 0, held: 0, flagged: 0 };
   }
@@ -2234,7 +2111,9 @@ export async function applyProductLinks() {
     const step = priceStep({ before, after, exempt: ing.priceSource === "water", firstCertain });
     const pending = pendingBy.get(ingredientId) ?? null;
     if (step === "same") {
-      if (pending) await supersedeHolds([pending.id], "Daha yeni faturada fiyat aynı");
+      if (pending) {
+        await supersedeHolds([pending.id], "Daha yeni faturada fiyat aynı");
+      }
       continue;
     }
     if (step === "apply") {
@@ -2320,59 +2199,222 @@ async function flagStockOnly(): Promise<number> {
 /** Alınan miktarın yeniden hesabı tek seferde (eşitleme, bağlama, fiyat kararı aynı anda çalışınca satırlar çakışmasın) */
 const PURCHASE_LOCK = 7_340_213;
 
+/** Alınan miktara giren kalemler: hammaddeye bağlı kafe kalemleri, faturanın hesap günüyle (`where`: ek koşul) */
+const purchaseLineRows = (tx: Tx, where?: SQL) => {
+  const bl = s.parasutBillLines;
+  const ln = s.parasutProductLinks;
+  return tx
+    .select({
+      date: s.invoices.date,
+      createdAt: s.invoices.createdAt,
+      periodDate: s.invoices.periodDate,
+      ingredientId: ln.ingredientId,
+      quantity: bl.quantity,
+      factor: ln.factor,
+      held: suspectFactorLine(bl),
+    })
+    .from(bl)
+    .innerJoin(s.invoices, eq(s.invoices.id, bl.invoiceId))
+    .innerJoin(ln, eq(ln.productKey, bl.productKey))
+    .where(and(cafeCategory(s.invoices.category), where));
+};
+
 /**
  * Alınan miktar (Tutarlılık'ın "alınan"ı): hammaddeye bağlı kafe kalemlerinden ay ve hammadde başına miktar × çarpan.
  * Çarpanı şüpheli kalem sayılmaz (suspectFactorLine: fiyatı bugünkü çarpanla onay bekleyen bağlantının bütün kalemleri,
  * reddedilen fiyatın kendi faturası); stok partileriyle aynı yüklem, Tutarlılık onları "Fiyat onayı bekliyor" diye
  * işaretler (denetim 26 Eki, E-27). Fiyat kararı (onay, red, geri alma) da bunu çağırır.
  *
+ * Kalem faturanın hesap gününün ayında sayılır (docs/DONEM-KAPANISI.md: accountDate): kapanıştan sonra kapalı aya
+ * düşmüş, karar bekleyen faturanınki hiçbir aya girmez, "Bu aya al" denenin karar gününün ayına girer. Kapalı ayın
+ * satırları donar (sahibin kararı "kapalı ay kilitlenir"): silinmez, yeniden yazılmaz; ay açılınca yeniden hesaplanır.
+ * Bu kurala geçişte kapalı aylar donmadan önce bir kez yeni kuralla yeniden hesaplanır (takeAccountDateRule). "Kapalı aya işle" kararı kapalı aya yalnız o faturanın kalemlerini ekler (addAcceptedPurchases).
+ * Fiyat önerisi kalkan hammaddenin kapalı ay satırları da yeniden yazılır (releaseHeld).
+ *
  * Yönetilen satırlar (notu MANAGED_QTY_NOTE): önce bu ayların (ay verilmediyse bütün ayların) satırları silinir, sonra
  * hesaplananlar yazılır. Kullanıcının elle düzelttiği satırın notu değişir ve artık eşitlemeye ait olmaz. Tutarlılık'ın
  * "Alım yok (0)" satırı (NO_PURCHASE_NOTE) elle girilmiş sayılmaz: o ay için faturası sonradan gelirse yerini faturadaki
- * miktar alır. Ayın toplamı 0 ise (alış ve iadesi) 0 yazılır; eksi toplam (iadesi fazla) yazılmaz.
+ * miktar alır. Ayın toplamı 0 ise (alış ve iadesi) 0 yazılır; eksi toplam (iadesi fazla) yazılmaz. Kilit sırası: kapalı
+ * ay kilidi (ay bu sırada kapanamaz), sonra alınan miktarın kilidi.
  */
 export async function recomputePurchaseQuantities(months?: string[]): Promise<number> {
-  const db = getDb();
-  const bl = s.parasutBillLines;
-  const ln = s.parasutProductLinks;
-  const pq = s.purchaseQuantities;
-  return db.transaction(async (tx) => {
+  return getDb().transaction(async (tx) => {
+    const p = await closedPeriodsLocked(tx);
     await tx.execute(sql`select pg_advisory_xact_lock(${PURCHASE_LOCK})`);
-    const rows = await tx
-      .select({ date: s.invoices.date, ingredientId: ln.ingredientId, quantity: bl.quantity, factor: ln.factor, held: suspectFactorLine(bl) })
-      .from(bl)
-      .innerJoin(s.invoices, eq(s.invoices.id, bl.invoiceId))
-      .innerJoin(ln, eq(ln.productKey, bl.productKey))
-      .where(cafeCategory(s.invoices.category));
-    const wanted = months ? new Set(months) : null;
-    const qty = new Map<string, number>(); // month|ingredientId → miktar
-    for (const r of rows) {
-      if (r.held) continue;
-      const m = r.date.slice(0, 7);
-      if (wanted && !wanted.has(m)) continue;
-      const k = `${m}|${r.ingredientId}`;
-      qty.set(k, (qty.get(k) ?? 0) + r.quantity * r.factor);
-    }
-    const managedMonths = months ? [] : (await tx.select({ month: pq.month }).from(pq).where(eq(pq.note, MANAGED_QTY_NOTE))).map((r) => r.month);
-    const monthList = months ?? [...new Set([...rows.map((r) => r.date.slice(0, 7)), ...managedMonths])];
-    if (!monthList.length) return 0;
-    await tx.delete(pq).where(and(inArray(pq.month, monthList), eq(pq.note, MANAGED_QTY_NOTE)));
-    const kept = await tx.select({ id: pq.id, month: pq.month, ingredientId: pq.ingredientId, note: pq.note }).from(pq).where(inArray(pq.month, monthList));
-    const keyOf = (r: { month: string; ingredientId: number }) => `${r.month}|${r.ingredientId}`;
-    const manualKeys = new Set(kept.filter((r) => r.note !== NO_PURCHASE_NOTE).map(keyOf));
-    const values = [...qty]
-      .map(([k, v]) => [k, Math.round(v * 1000) / 1000] as const)
-      .filter(([k, v]) => v >= 0 && !manualKeys.has(k))
-      .map(([k, v]) => {
-        const [month, ing] = k.split("|");
-        return { month, ingredientId: Number(ing), qty: v, note: MANAGED_QTY_NOTE };
-      });
-    // Faturası sonradan gelen ayın "Alım yok (0)" satırının yerine faturadaki miktar
-    const replaced = kept.filter((r) => r.note === NO_PURCHASE_NOTE && values.some((v) => keyOf(v) === keyOf(r))).map((r) => r.id);
-    if (replaced.length) await tx.delete(pq).where(inArray(pq.id, replaced));
-    if (values.length) await tx.insert(pq).values(values);
-    return values.length;
+    // Kurala geçiş bütün ayları yeniden hesaplar (yalnız istenen aylar değil): işaret bir kez yazılır
+    const first = await takeAccountDateRule(tx);
+    const n = await writePurchaseQuantities(tx, p, first ? undefined : months, first);
+    await releaseHeld(tx, first ? null : p);
+    return n;
   });
+}
+
+/** PURCHASE_HELD_KEY'in değeri: hammadde kimliği → bekleyen önerilerinin ürün anahtarları */
+type HeldIngredients = Map<number, string[]>;
+
+function parseHeld(value: unknown): HeldIngredients {
+  const out: HeldIngredients = new Map();
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  for (const [id, keys] of Object.entries(value)) {
+    if (Number.isInteger(Number(id)) && Array.isArray(keys)) out.set(Number(id), keys.filter((k): k is string => typeof k === "string"));
+  }
+  return out;
+}
+
+/**
+ * Fiyat önerisi kalkınca kapalı ayda da (docs/DONEM-KAPANISI.md §2 "Fiyat kararı ve kapalı ay"): öneri beklerken
+ * bağlantının bütün kalemleri her ayda dışarıda kalır (suspectFactorLine). Ay öneri beklerken kapandıysa (ya da hesap günü
+ * kuralına geçiş o sırada yapıldıysa) kapalı ayın donmuş satırında o kalemler yoktur; öneri kalkınca yalnız açık aylar
+ * yazılsaydı kapalı ayın alınanı eksik kalırdı. Öneri nasıl kalkarsa kalksın (onay, red, geçersiz kalma, faturasının
+ * silinmesi; karardan sonraki hesap düşse de sonraki hesap) aynı kural: hesabın sonunda bekleyen önerisi olan hammaddeler
+ * PURCHASE_HELD_KEY'de tutulur; önceki hesapta orada olup artık bekleyen önerisi kalmayan hammaddenin kapalı ay satırları
+ * bugünkü bağlantılarla yeniden yazılır (o hammadde için ayı yeniden açmaya eş). Önerinin ürünü artık o hammaddeye bağlı
+ * değilse (bağlantı silinmiş, başka hammaddeye taşınmış) kapalı ay değişmez. Liste ancak yazım başarıyla biterse, aynı
+ * işlemde güncellenir: hesap yarıda düşerse sonraki hesap yeniden dener. Alınan miktarın kilidi altında çağrılır; `p`
+ * null ise (hesap günü kuralına geçiş bütün ayları zaten yazdı) yalnız liste güncellenir
+ */
+async function releaseHeld(tx: Tx, p: ClosedPeriods | null): Promise<void> {
+  const hs = s.ingredientPriceHolds;
+  const st = s.integrationState;
+  const [pending, [row]] = await Promise.all([
+    tx.selectDistinct({ ingredientId: hs.ingredientId, productKey: hs.productKey }).from(hs).where(eq(hs.status, "pending")),
+    tx.select({ value: st.value }).from(st).where(eq(st.key, PURCHASE_HELD_KEY)).limit(1),
+  ]);
+  const before = parseHeld(row?.value);
+  // Hâlâ bekleyen hammaddenin önceki önerilerinin ürünleri de tutulur (daha yeni faturanın önerisi eskisinin yerini alınca)
+  const now: HeldIngredients = new Map();
+  for (const r of pending) now.set(r.ingredientId, [...new Set([...(now.get(r.ingredientId) ?? before.get(r.ingredientId) ?? []), r.productKey])].sort());
+  const released = [...before].filter(([id]) => !now.has(id));
+  const closed = p ? Object.keys(p.months) : [];
+  if (p && closed.length && released.length) {
+    const ln = s.parasutProductLinks;
+    const links = await tx.select({ productKey: ln.productKey, ingredientId: ln.ingredientId }).from(ln).where(inArray(ln.ingredientId, released.map(([id]) => id)));
+    const thaw = released.filter(([id, keys]) => links.some((l) => l.ingredientId === id && keys.includes(l.productKey))).map(([id]) => id);
+    if (thaw.length) {
+      const qty = new Map<string, number>(); // month|ingredientId → miktar
+      for (const r of await purchaseLineRows(tx, inArray(ln.ingredientId, thaw))) {
+        const m = accountDate(r, p)?.slice(0, 7);
+        if (r.held || !m || !p.months[m]) continue;
+        const k = `${m}|${r.ingredientId}`;
+        qty.set(k, (qty.get(k) ?? 0) + r.quantity * r.factor);
+      }
+      await writeMonths(tx, closed, qty, thaw);
+    }
+  }
+  const value = Object.fromEntries([...now].sort(([a], [b]) => a - b));
+  if (JSON.stringify(value) === JSON.stringify(Object.fromEntries([...before].sort(([a], [b]) => a - b)))) return;
+  await tx
+    .insert(st)
+    .values({ key: PURCHASE_HELD_KEY, value })
+    .onConflictDoUpdate({ target: st.key, set: { value, updatedAt: new Date() } });
+}
+
+/**
+ * Hesap günü kuralına geçiş, bir kez (docs/DONEM-KAPANISI.md §2 "Alınan miktar"): bu kuraldan önce kapalı ayların
+ * satırları da her hesapta belgenin tarihiyle yeniden yazılıyordu; kapanıştan sonra düşmüş, karar bekleyen (ya da "Bu aya
+ * al" denmiş) faturanın kalemleri kapalı ayın satırında duruyor olabilir. Donmadan önce kapalı aylar bir kez yeni kuralla
+ * yeniden hesaplanır, yoksa "Kapalı aya işle" o kalemleri ikinci kez ekler, "Bu aya al" iki ayda sayardı. İlk çağrıda
+ * true döner ve işareti (PURCHASE_RULE_KEY) yazar; alınan miktarın kilidi altında çağrılır
+ */
+async function takeAccountDateRule(tx: Tx): Promise<boolean> {
+  const [done] = await tx.select({ key: s.integrationState.key }).from(s.integrationState).where(eq(s.integrationState.key, PURCHASE_RULE_KEY)).limit(1);
+  if (done) return false;
+  await tx
+    .insert(s.integrationState)
+    .values({ key: PURCHASE_RULE_KEY, value: { at: new Date().toISOString() } })
+    .onConflictDoNothing();
+  return true;
+}
+
+/**
+ * Alınan miktarın yazımı (recomputePurchaseQuantities; kilitler alınmış). `refreeze`: kapalı aylar da yeniden hesaplanır
+ * (hesap günü kuralına geçiş, takeAccountDateRule); yoksa kapalı ayın satırları donar
+ */
+async function writePurchaseQuantities(tx: Tx, p: ClosedPeriods, months: string[] | undefined, refreeze: boolean): Promise<number> {
+  const pq = s.purchaseQuantities;
+  const open = (m: string) => refreeze || !p.months[m];
+  const rows = (await purchaseLineRows(tx)).map((r) => ({ ...r, month: accountDate(r, p)?.slice(0, 7) ?? null }));
+  const wanted = months ? new Set(months) : null;
+  const qty = new Map<string, number>(); // month|ingredientId → miktar
+  for (const r of rows) {
+    if (r.held || r.month === null || !open(r.month)) continue;
+    const m = r.month;
+    if (wanted && !wanted.has(m)) continue;
+    const k = `${m}|${r.ingredientId}`;
+    qty.set(k, (qty.get(k) ?? 0) + r.quantity * r.factor);
+  }
+  const managedMonths = months ? [] : (await tx.select({ month: pq.month }).from(pq).where(eq(pq.note, MANAGED_QTY_NOTE))).map((r) => r.month);
+  const monthList = (months ?? [...new Set([...rows.flatMap((r) => (r.month === null ? [] : [r.month])), ...managedMonths])]).filter(open);
+  if (!monthList.length) return 0;
+  return writeMonths(tx, monthList, qty);
+}
+
+/**
+ * Ayların (`ingredients` verilirse yalnız o hammaddelerin) yönetilen satırlarını siler, `qty`'dekileri (month|ingredientId
+ * → miktar) yazar: elle yazılmış satıra dokunulmaz, "Alım yok (0)" satırının yerine faturadaki miktar yazılır, eksi yazılmaz
+ */
+async function writeMonths(tx: Tx, monthList: string[], qty: Map<string, number>, ingredients?: number[]): Promise<number> {
+  const pq = s.purchaseQuantities;
+  const only = ingredients ? inArray(pq.ingredientId, ingredients) : undefined;
+  await tx.delete(pq).where(and(inArray(pq.month, monthList), eq(pq.note, MANAGED_QTY_NOTE), only));
+  const kept = await tx.select({ id: pq.id, month: pq.month, ingredientId: pq.ingredientId, note: pq.note }).from(pq).where(and(inArray(pq.month, monthList), only));
+  const keyOf = (r: { month: string; ingredientId: number }) => `${r.month}|${r.ingredientId}`;
+  const manualKeys = new Set(kept.filter((r) => r.note !== NO_PURCHASE_NOTE).map(keyOf));
+  const values = [...qty]
+    .map(([k, v]) => [k, Math.round(v * 1000) / 1000] as const)
+    .filter(([k, v]) => v >= 0 && !manualKeys.has(k))
+    .map(([k, v]) => {
+      const [month, ing] = k.split("|");
+      return { month, ingredientId: Number(ing), qty: v, note: MANAGED_QTY_NOTE };
+    });
+  // Faturası sonradan gelen ayın "Alım yok (0)" satırının yerine faturadaki miktar
+  const replaced = kept.filter((r) => r.note === NO_PURCHASE_NOTE && values.some((v) => keyOf(v) === keyOf(r))).map((r) => r.id);
+  if (replaced.length) await tx.delete(pq).where(inArray(pq.id, replaced));
+  if (values.length) await tx.insert(pq).values(values);
+  return values.length;
+}
+
+/**
+ * "Kapalı aya işle" kararı (src/server/actions/closed-period.ts › decideHeldRecord): kapalı ayın donmuş alınan miktarına
+ * (recomputePurchaseQuantities) yalnız bu faturanın kalemleri eklenir; ayın öbür satırları değişmez. Kararın işleminde,
+ * kapalı ay kilidinden sonra çağrılır. Elle yazılmış satıra dokunulmaz; "Alım yok (0)" satırının yerine faturadaki miktar
+ * yazılır; toplam eksiye düşerse (iade) satır kalkar (yeniden hesaptaki gibi eksi yazılmaz)
+ */
+export async function addAcceptedPurchases(tx: Tx, invoiceId: number, month: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${PURCHASE_LOCK})`);
+  // Hesap günü kuralına geçiş henüz yapılmadıysa (takeAccountDateRule) aylar yeni kuralla yeniden hesaplanır: kararla
+  // (periodDate yazıldı) bu faturanın kalemleri kapalı aya zaten girer, ayrıca eklenmez
+  if (await takeAccountDateRule(tx)) {
+    await writePurchaseQuantities(tx, await loadClosedPeriods(tx), undefined, true);
+    await releaseHeld(tx, null);
+    return;
+  }
+  const pq = s.purchaseQuantities;
+  const add = new Map<number, number>();
+  for (const r of await purchaseLineRows(tx, eq(s.invoices.id, invoiceId))) {
+    if (r.held) continue;
+    add.set(r.ingredientId, (add.get(r.ingredientId) ?? 0) + r.quantity * r.factor);
+  }
+  if (!add.size) return;
+  const kept = await tx
+    .select({ id: pq.id, ingredientId: pq.ingredientId, qty: pq.qty, note: pq.note })
+    .from(pq)
+    .where(and(eq(pq.month, month), inArray(pq.ingredientId, [...add.keys()])));
+  for (const [ingredientId, v] of add) {
+    const rows = kept.filter((r) => r.ingredientId === ingredientId);
+    if (rows.some((r) => r.note !== MANAGED_QTY_NOTE && r.note !== NO_PURCHASE_NOTE)) continue;
+    const managed = rows.find((r) => r.note === MANAGED_QTY_NOTE);
+    const total = Math.round(((managed?.qty ?? 0) + v) * 1000) / 1000;
+    if (managed) {
+      if (total >= 0) await tx.update(pq).set({ qty: total }).where(eq(pq.id, managed.id));
+      else await tx.delete(pq).where(eq(pq.id, managed.id));
+      continue;
+    }
+    if (total < 0) continue;
+    const zero = rows.filter((r) => r.note === NO_PURCHASE_NOTE).map((r) => r.id);
+    if (zero.length) await tx.delete(pq).where(inArray(pq.id, zero));
+    await tx.insert(pq).values({ month, ingredientId, qty: total, note: MANAGED_QTY_NOTE });
+  }
 }
 
 /** "Hammadde değil" denen ürünler (kargo, hizmet, ekipman): bekleyenler listesine ve zil sayısına girmez */

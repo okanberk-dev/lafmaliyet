@@ -137,7 +137,7 @@ test("kaynak: eşitleme durumu hesap adıyla; sync.ts'te düz 'parasut.' anahtar
   assert.equal(sync.match(/newInvoiceBranch\(\{ accountBranch: ctx\.invoiceBranch,/g)?.length, 2, "gider faturası ve e-fatura");
   assert.match(sync, /insert\(s\.parasutSyncRuns\)\.values\(\{ trigger, account \}\)/);
   // Kalemleri okuma ve vergi no tamamlama da istemcinin hesabıyla
-  assert.match(read("src/server/parasut/lines.ts"), /pendingWhere\(client\.account\)/);
+  assert.match(read("src/server/parasut/lines.ts"), /readableWhere\(client\.account, parked\)/);
   assert.match(read("src/server/parasut/tax-backfill.ts"), /invoiceAccountWhere\(account\)/);
   // Cron işleri her farklı hesabı bir kez eşitler
   for (const f of ["src/app/api/cron/parasut/route.ts", "src/app/api/cron/gunluk/route.ts"]) {

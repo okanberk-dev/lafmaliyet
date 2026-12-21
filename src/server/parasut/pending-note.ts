@@ -17,7 +17,10 @@ export const CHANGE_TAIL =
 export const CHANGE_APPLIED = "Paraşüt'te bekleyen değişiklik yazıldı";
 /** Bekleyen değişiklik yazılmadan ortadan kalktığında (Paraşüt'te geri alındı) nota eklenen söz */
 export const CHANGE_SETTLED = "kayıt Paraşüt'teki ile aynı, bekleyen değişiklik kalmadı";
-/** Bekleyen değişikliğin nereden geldiği (notun başı): gider faturası yolu (applyDraft) ve e-fatura yolu (applyEInvoice) */
+/**
+ * Bekleyen değişikliğin nereden geldiği (notun başı): gider faturası yolu (applyDraft), e-fatura yolu (applyEInvoice) ve
+ * e-fatura belgesinden kalem okuması (lines.ts › readEInvoiceLines)
+ */
 export const CHANGE_LEADS = {
   changed: "Paraşüt'te değişti",
   relinked: "Paraşüt'te yeniden içeri alınan faturası kayıttan farklı",
@@ -25,6 +28,7 @@ export const CHANGE_LEADS = {
   eInvoice: "Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı",
   eInvoiceChanged: "Paraşüt'te e-faturası değişti",
   vatFill: "Tevkifatlı e-faturasındaki KDV kayda yazılacak",
+  eInvoiceLines: "E-fatura belgesindeki kalemler kayıttan farklı",
 } as const;
 
 /** Kapalı dönem sözü: "Ekim 2026 dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor" (birden çok ay "… ve … dönemleri") */
@@ -84,10 +88,10 @@ const TITLES = new RegExp(`^${MONTH}(?: ve ${MONTH})*$`);
 /** İlk ay adından sonrakiler (boş olabilir): " ve Kasım 2026" */
 const MORE_TITLES = new RegExp(`^(?: ve ${MONTH})*$`);
 /**
- * Bekleyen sözün parantezli değişenlerinin ilk sözcüğü: tarih ve tutarlar (sync.ts amountChanges: tarih, tutar, KDV, KDV
- * hariç, iskonto) ya da kalemler (sync.ts lineChange)
+ * Bekleyen sözün parantezli değişenlerinin ilk sözcüğü: tarih ve tutarlar (closed-change.ts amountChanges: tarih, tutar,
+ * KDV, KDV hariç, iskonto), kategori (lines.ts: kalemlerden seçilen kategori) ya da kalemler (closed-change.ts lineChange)
  */
-const CHANGE_ITEMS = ["tarih ", "tutar ", "KDV ", "iskonto ", "kalemler: "];
+const CHANGE_ITEMS = ["tarih ", "tutar ", "KDV ", "iskonto ", "kategori ", "kalemler: "];
 /** Kapalı dönem sözünün ay adlarından sonrası (pendingPeriod) */
 const PERIOD_ENDS = [" dönemi", " dönemleri"].map((w) => `${w} kapalı olduğu için ${CHANGE_WAITS}`);
 

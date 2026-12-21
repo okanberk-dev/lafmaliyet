@@ -6,13 +6,17 @@
 // Çalıştırma: npx tsx --test tests/tarama-birlestirme.test.ts
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpus, loadavg, tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { createEngine } from "../src/components/panel/scan/engine";
 import { scanDocument } from "../src/lib/scan";
 import { resizeRgba, toGray, type RgbaImage } from "../src/lib/scan/image";
 import { inkMap } from "../src/lib/scan/metin";
-import { findOverlap, probeOverlap, stitchParts, STITCH_MIN_CONFIDENCE, type StitchResult } from "../src/lib/scan/stitch";
+import { findOverlap, probeOverlap, stitchParts, STITCH_MIN_CONFIDENCE, type StitchOptions, type StitchResult } from "../src/lib/scan/stitch";
 import { MAX_PHOTO_EDGE } from "../src/lib/photo-rules";
 import { dikdortgen, dilim, dondur, fisSatirlari, kagitRgba, sahne, yaziCiz, zSatirlari, type Kagit, type SahneAyari } from "./helpers/tarama-yazi";
 
@@ -87,9 +91,17 @@ function satirKoyulugu(img: RgbaImage, y: number): number {
 const GERCEK = kagitRgba(Z, { blur: 0.7 });
 
 // ---------------------------------------------------------------- tanı (yalnız düşüşte yazılır)
-// CI'da ara sıra (400 koşuda 2) "üç parça" testinde stitchParts null döndü; yerelde üretilemedi. Bir sonraki düşüşte
-// nedeni günlükten okumak için: ortam, parçaların boyu ve piksel özeti (yeniden üretilen parçalarla karşılaştırmalı),
-// her parça çiftinin örtüşme yoklaması (sayısal olmayan alanlar ayrıca) ve aynı girdiyle ikinci bir birleştirme denemesi.
+// CI'da ara sıra (400 koşuda 2) "üç parça" testinde stitchParts null döndü. 17 Aralık'taki düşüşte piksel özetleri
+// aynıydı ve aynı girdiyle ikinci birleştirme başarılıydı: aynı süreçte aynı girdiye iki ayrı yanıt. Yerelde testin ilk iki
+// adımını taze süreçte tekrarlayan betikle, yüklü 4 çekirdekte Node 24 ile ~1000 koşuda bir kez üretildi (iki parça
+// birleşti, üç parça null): test sırasına ya da önceki testin bıraktığı duruma bağlı değil, sürecin o anına bağlı.
+// Algoritmada rastgelelik, saat ya da modül düzeyinde durum yok (stitch.ts'in kullandığı modüllerde; detect.ts'in ortak
+// tamponlarını birleştirme çağırmaz); Node 22 ve 24'te yorumlayıcı (--jitless), yalnız Sparkplug, hep TurboFan ve zorlanmış
+// Maglev/OSR ile çıktı bit bit aynı (20 Ara 2026). Sürenin uzaması (8,7 sn) tanının kendi işidir (altı yoklama ve ikinci
+// birleştirme ~3 kat), yük göstermez. Bir sonraki düşüşte nedeni günlükten okumak için: ortam (V8, işlemci, yük), düşen
+// çağrının süresi, parçaların boyu ve piksel özeti (yeniden üretilen parçalarla karşılaştırmalı), her parça çiftinin
+// örtüşme yoklaması (sayısal olmayan alanlar ayrıca), aynı girdiyle ikinci bir birleştirme ve aynı piksellerle taze
+// süreçte (bayraksız ve --jitless) yeniden oynatma.
 
 /** Baytların FNV-1a özeti (aynı girdinin aynı piksellerle üretildiğini görmek için) */
 function ozet(data: ArrayLike<number>): string {
@@ -114,8 +126,37 @@ function sonsuzAlanlar(o: object | null): string[] {
     .map(([k, v]) => `${k}=${v}`);
 }
 
-function birlesmeTanisi(baslik: string, parts: readonly RgbaImage[], r: StitchResult | null, yeniden?: () => RgbaImage[]): string {
-  const satirlar: string[] = [baslik, `ortam: node ${process.version} ${process.platform}/${process.arch}`];
+/** Aynı pikselleri taze süreçte birleştirir (tests/helpers/tarama-yeniden-cocuk.ts); bayrak yoksa bayraksız */
+function tazeSurecte(parts: readonly RgbaImage[], opts: StitchOptions, bayraklar: string[]): string {
+  const dir = mkdtempSync(join(tmpdir(), "tarama-tani-"));
+  try {
+    const meta = {
+      parts: parts.map((p, i) => {
+        writeFileSync(join(dir, `parca-${i}.rgba`), p.data);
+        return { width: p.width, height: p.height, file: `parca-${i}.rgba` };
+      }),
+      opts: { maxEdge: opts.maxEdge },
+    };
+    writeFileSync(join(dir, "meta.json"), JSON.stringify(meta));
+    const cocuk = join(import.meta.dirname, "helpers", "tarama-yeniden-cocuk.ts");
+    const r = spawnSync(process.execPath, [...bayraklar, "--import", "tsx", cocuk, dir], { encoding: "utf8", timeout: 180_000 });
+    if (r.error) return `çalışmadı: ${r.error.message}`;
+    return r.status === 0 ? r.stdout.trim() : `çıkış ${r.status ?? r.signal}: ${(r.stderr || r.stdout).trim().slice(-400)}`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function birlesmeTanisi(baslik: string, parts: readonly RgbaImage[], r: StitchResult | null, ms: number, opts: StitchOptions, yeniden?: () => RgbaImage[]): string {
+  const c = cpus();
+  const satirlar: string[] = [
+    baslik,
+    `ortam: node ${process.version} (V8 ${process.versions.v8}) ${process.platform}/${process.arch}; bayraklar [${process.execArgv.join(" ")}]`,
+    `işlemci: ${c.length} × ${c[0]?.model ?? "?"}; yük ${loadavg()
+      .map((v) => v.toFixed(2))
+      .join(" ")}; bellek ${Math.round(process.memoryUsage().rss / 2 ** 20)} MB`,
+    `düşen birleştirme ${ms} ms sürdü`,
+  ];
   satirlar.push(`kâğıt Z: ${Z.width}×${Z.height} mürekkep özeti ${ozetF32(Z.ink)}; yeniden çizilen ${ozetF32(yaziCiz(zSatirlari(2, 20), { width: 576, size: 22 }).ink)}`);
   const tekrar = yeniden?.();
   parts.forEach((p, i) => {
@@ -145,19 +186,26 @@ function birlesmeTanisi(baslik: string, parts: readonly RgbaImage[], r: StitchRe
     }
   }
   try {
-    const r2 = stitchParts(parts);
-    satirlar.push(`aynı girdiyle ikinci birleştirme: ${r2 ? `sıra [${r2.order.join(",")}], güven ${r2.confidence}` : "null"}`);
+    const t0 = performance.now();
+    const r2 = stitchParts(parts, opts);
+    const ms2 = Math.round(performance.now() - t0);
+    satirlar.push(`aynı girdiyle ikinci birleştirme (${ms2} ms): ${r2 ? `sıra [${r2.order.join(",")}], güven ${r2.confidence}` : "null"}`);
   } catch (e) {
     satirlar.push(`ikinci birleştirme hata verdi: ${e instanceof Error ? e.message : String(e)}`);
   }
+  satirlar.push(`taze süreçte (bayraksız): ${tazeSurecte(parts, opts, [])}`);
+  satirlar.push(`taze süreçte (--jitless): ${tazeSurecte(parts, opts, ["--jitless"])}`);
   return satirlar.join("\n");
 }
 
-/** Birleşmeli (ve sıra verilirse o sırada): tutmazsa tanıyla düşer; geçen koşuda hiçbir şey hesaplanmaz */
-function birlesmeli(parts: readonly RgbaImage[], r: StitchResult | null, sira?: number[], yeniden?: () => RgbaImage[]): StitchResult {
-  if (!r) assert.fail(birlesmeTanisi("birleşmeli", parts, r, yeniden));
+/** Birleştirir; birleşmeli (ve sıra verilirse o sırada): tutmazsa tanıyla düşer; geçen koşuda tanı hesaplanmaz */
+function birlesmeli(parts: readonly RgbaImage[], sira?: number[], yeniden?: () => RgbaImage[], opts: StitchOptions = {}): StitchResult {
+  const t0 = performance.now();
+  const r = stitchParts(parts, opts);
+  const ms = Math.round(performance.now() - t0);
+  if (!r) assert.fail(birlesmeTanisi("birleşmeli", parts, r, ms, opts, yeniden));
   if (sira && (r.order.length !== sira.length || r.order.some((v, i) => v !== sira[i]))) {
-    assert.fail(birlesmeTanisi(`sıra [${r.order.join(",")}], beklenen [${sira.join(",")}]`, parts, r, yeniden));
+    assert.fail(birlesmeTanisi(`sıra [${r.order.join(",")}], beklenen [${sira.join(",")}]`, parts, r, ms, opts, yeniden));
   }
   return r;
 }
@@ -169,7 +217,7 @@ test("iki parça: gölge, ışık, kayma ve ölçek farkıyla birleşir; dikiş 
     parca(Z, 850, Z.height, { noise: 4, blur: 1, warm: 0.1, light: 0.88, seed: 2 }, 0.93, 0.95, 14),
   ];
   const [ust, alt] = uret();
-  const r = birlesmeli([ust, alt], stitchParts([ust, alt]), [0, 1], uret);
+  const r = birlesmeli([ust, alt], [0, 1], uret);
   const m = r.matches[0];
   assert.ok(Math.abs(m.offsetY - 850) <= 1.5, `dikey yer ${m.offsetY}`);
   assert.ok(Math.abs(m.scaleY - 1 / 0.95) <= 0.006, `dikey ölçek ${m.scaleY}`);
@@ -198,7 +246,7 @@ test("üç parça karışık sırayla verilse de doğru sırada birleşir; kısa
     parca(Z, 1270, Z.height, { noise: 5, blur: 1.1, light: 0.8, seed: 5 }, 0.97, 0.97, 6),
   ];
   const [p0, p1, p2] = uret();
-  const r = birlesmeli([p1, p0, p2], stitchParts([p1, p0, p2]), [1, 0, 2], () => {
+  const r = birlesmeli([p1, p0, p2], [1, 0, 2], () => {
     const [q0, q1, q2] = uret();
     return [q1, q0, q2];
   });
@@ -255,7 +303,7 @@ test("uzun kenar sınırı: aşan birleşme küçültülür (varsayılan MAX_PHO
   assert.equal(MAX_PHOTO_EDGE, 4096);
   const uret = () => [parca(Z, 0, 1150, { noise: 3, blur: 0.7, seed: 14 }), parca(Z, 850, Z.height, { noise: 3, blur: 0.8, seed: 15 })];
   const [ust, alt] = uret();
-  const r = birlesmeli([ust, alt], stitchParts([ust, alt], { maxEdge: 1500 }), undefined, uret);
+  const r = birlesmeli([ust, alt], undefined, uret, { maxEdge: 1500 });
   assert.ok(Math.max(r.image.width, r.image.height) <= 1500, `${r.image.width}×${r.image.height}`);
   assert.ok(Math.abs(r.scale - 1500 / Z.height) < 0.01, `ölçek ${r.scale}`);
   assert.ok(Math.abs(r.seams[0] - r.matches[0].seam * r.scale) <= 2, "dikiş küçültülmüş ölçüde");
@@ -273,7 +321,7 @@ test("fotoğraftan: kadraja sığmayan Z iki fotoğrafta çekilir, taranır, bir
   const alt = sahne(Z, { width: 820, height: 1150, corners: dondur(dikdortgen((820 - pw) / 2 + 12, -760, pw, ph), -1), noise: 3.5, blur: 1, warm: 0.1, light: 0.9, seed: 22 });
   const s1 = scanDocument(ust).image;
   const s2 = scanDocument(alt).image;
-  const r = birlesmeli([s2, s1], stitchParts([s2, s1]), [1, 0], () => [scanDocument(alt).image, scanDocument(ust).image]);
+  const r = birlesmeli([s2, s1], [1, 0], () => [scanDocument(alt).image, scanDocument(ust).image]);
   assert.ok(Math.abs(r.image.height - ph) <= 0.01 * ph, `boy ${r.image.height} / ${ph.toFixed(0)}`);
   assert.ok(r.confidence >= 0.8, `güven ${r.confidence}`);
 });
