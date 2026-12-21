@@ -593,7 +593,11 @@ Asistanın önerisi). Yeni araç yok; var olan kartların davranışı, asistan�
   görünür). "Kapat"a ya da kartında Vazgeç'e basılan öneri 7 gün gelmez; önerinin kimliği işlem ve konudur (ürün ve boy),
   tutar değişse de susturma sürer. Kartı onaylanan öneri de 7 gün gelmez: zammı fiyata yansıtan fiyat (motorun "zammın
   payı", `price-impact.ts` › `keepPrice`) ürünün bugünkü fiyatından kurulur; fiyat önerilene çıkınca motor aynı zam için
-  5 ₺ yukarısını önerir, öneri aynı dayanakla geri gelirdi. Süresi dolan ya da yazılamayan (yapılamadı) kart susturmaz.
+  5 ₺ yukarısını önerir, öneri aynı dayanakla geri gelirdi. Aynı nedenle öneri gösterildikten sonra ürünün fiyatı başka
+  yoldan değişirse de (sohbette istenen başka fiyatın kartı, aynı gün açılan eski öneri kartı, Ürünler, Fiyatlar, site) öneri
+  değişiklikten sonra 7 gün gelmez ("Bu ürünün fiyatı öneriden sonra değişti"): değişiklik satış fiyatı geçmişinden
+  (`product_prices`; fiyatı yazan her yol satır düşer) okunur, yeni hesap ve göç yok. Öneri gösterilmeden önceki fiyat
+  değişikliği susturmaz (öneri yeni fiyattan kurulmuştur). Süresi dolan ya da yazılamayan (yapılamadı) kart susturmaz.
   Kayıt `assistant_suggestions` (göç `0147_asistan_oneri_kaydi`, yalnız ekleme): kişiye bağlı, şube sütunu yok (şubenin dışa
   aktarması ve kalıcı silmesi dokunmaz), kişi silinince satırları da silinir, yedekte bütün tablolar gibi dosyaya girer.
   Kişinin kaydı kilitle yazılır (iki sekme sınırı aşmasın). Kayıt okunamazsa öneriler düşer, içgörüler kalır.

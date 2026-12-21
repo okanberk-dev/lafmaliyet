@@ -411,7 +411,8 @@ export const fiyatOnerileri = pgTable(
  * Asistan önerisi kaydı (docs/ASISTAN-ISLEMLER.md § 1.20; docs/planlar/asistan-2.md § 4.8): asistanın kişiye getirdiği
  * öneriler (bugün İçgörüler kartından, bir işlem sözleşmesine bağlı girdi taslağı: "Latte M fiyatı 85 ₺ → 95 ₺"). Kişi,
  * öneri (sözleşme + konu) ve iş günü başına tek satır: öneri o gün ilk gösterildiğinde yazılır. Günde en çok 3 öneri buradan
- * sayılır; kapatılan (Kapat ya da açılan kartın Vazgeç'i) öneri 7 gün gelmez. Öneri hiçbir şey yazmaz: kart açılınca yalnız
+ * sayılır; kapatılan (Kapat ya da açılan kartın Vazgeç'i), kartı onaylanan ve gösterildikten (`created_at`) sonra ürünün
+ * fiyatı değişen (satış fiyatı geçmişi `product_prices`) öneri 7 gün gelmez. Öneri hiçbir şey yazmaz: kart açılınca yalnız
  * `assistant_ops`'a bekleyen plan düşer, yazım kartın Onayla'sında. Genel adlı: kalıcı izin ve hafıza (AS1-8) da aynı
  * kaydı kullanabilir (`source`)
  */
@@ -435,6 +436,7 @@ export const assistantSuggestions = pgTable(
     openedAt: timestamp("opened_at", { withTimezone: true }),
     /** Kişi öneriyi kapattı: 7 gün gelmez */
     dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    /** Öneri o gün ilk gösterildiği an (sonraki fiyat değişikliği öneriyi susturur) */
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("assistant_suggestions_uq").on(t.userId, t.tool, t.subject, t.day), index("assistant_suggestions_user_idx").on(t.userId, t.day)],
