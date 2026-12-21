@@ -99,6 +99,7 @@ const icgoru = (id: string, o?: IcgoruOnerisi): Icgoru => ({
   rakam: "",
   neden: "",
   href: "/panel/urunler",
+  bak: "Ürünler",
   ...(o ? { oneri: o } : {}),
 });
 
@@ -357,14 +358,42 @@ test("kaynak: düğmelerin eylemleri yalnız yöneticinin; asistanın araçları
   }
 });
 
-test("kaynak: şerit yalnız kartın tam hâlinde; düğmeler en az 44 px; sayfa öneriyi sunucunun seçimiyle verir", () => {
+test("kaynak: şerit yalnız kartın tam hâlinde; düğmeler en az 44 px; sayfa öneriyi sunucunun seçimiyle ve eylemleri prop olarak verir", () => {
   const kart = read("src/app/panel/icgoruler-card.tsx");
-  assert.match(kart, /footer=\{!kisa && x\.oneri \? <OneriSeridi oneri=\{x\.oneri\} \/> : undefined\}/);
+  assert.match(kart, /footer=\{!kisa && x\.oneri && eylemler \? <OneriSeridi oneri=\{x\.oneri\} eylemler=\{eylemler\} \/> : undefined\}/);
+  // Kart ve şerit sunucu modülü içe aktarmaz (eylemler sayfadan prop)
+  for (const p of ["src/app/panel/icgoruler-card.tsx", "src/components/panel/assistant/oneri-seridi.tsx"]) assert.doesNotMatch(read(p), /from "@\/server\//, p);
   const serit = read("src/components/panel/assistant/oneri-seridi.tsx");
   const dugmeler = serit.split("<button").slice(1).map((d) => d.slice(0, d.indexOf("className=") + 200));
   assert.equal(dugmeler.length, 2, "Kartı aç ve Kapat");
   for (const d of dugmeler) assert.match(d, /className="[^"]*\bmin-h-11\b/, d);
   const sayfa = read("src/app/panel/page.tsx");
   assert.match(sayfa, /const gosterilen = await onerileriSec\(me, icgoruler\.items\);/);
-  assert.match(sayfa, /<IcgoruKarti items=\{gosterilen\}/);
+  assert.match(sayfa, /items=\{gosterilen\}/);
+  assert.match(sayfa, /oneriEylemleri=\{gosterilen\.some\(\(x\) => x\.oneri\) \? \{ ac: asistanOnerisiniAc, kapat: asistanOnerisiniKapat \} : undefined\}/);
+});
+
+// ---------------------------------------------------------------- kart (sunucuda çizilir)
+
+async function render(props: { items: Icgoru[]; kisa?: boolean; oneriEylemleri?: import("../src/lib/assistant/oneri").OneriEylemleri }): Promise<string> {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { createElement } = await import("react");
+  const { IcgoruKarti } = await import("../src/app/panel/icgoruler-card");
+  return renderToStaticMarkup(createElement(IcgoruKarti, { birim: "TRY", veri: true, ...props }));
+}
+
+test("kart: öneri şeridi yalnız eylemler verilince ve tam hâlde; önerisiz satır ve kısa hâl aynı", async () => {
+  const eylemler = { ac: async () => ({ ok: false as const, message: "" }), kapat: async () => ({ ok: true as const }) };
+  const items = [icgoru("Latte içgörüsü", oneri("Latte")), icgoru("öteki")];
+  const ile = await render({ items, oneriEylemleri: eylemler });
+  assert.match(ile, /data-component="asistan-onerisi"/);
+  assert.equal((ile.match(/data-component="asistan-onerisi"/g) ?? []).length, 1);
+  assert.match(ile, /Asistanın önerisi/);
+  assert.match(ile, /Kartı aç/);
+  assert.match(ile, /aria-label="Öneriyi kapat \(7 gün gelmez\)"/);
+  // Eylem verilmezse ya da kısa hâlde şerit yok; kart önerisiz hâliyle bayt bayt aynı
+  const onerisizKart = await render({ items: items.map(onerisiz) });
+  assert.equal(await render({ items }), onerisizKart);
+  assert.equal(await render({ items, kisa: true, oneriEylemleri: eylemler }), await render({ items: items.map(onerisiz), kisa: true }));
+  assert.equal(await render({ items: items.map(onerisiz), oneriEylemleri: eylemler }), onerisizKart);
 });

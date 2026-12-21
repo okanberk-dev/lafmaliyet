@@ -149,6 +149,7 @@ describe("asistanın önerisi: veritabanında", { skip: !SERVER_URL && "ASISTAN_
     rakam: "",
     neden: "",
     href: "/panel/urunler",
+    bak: "Ürünler",
     ...(o ? { oneri: o } : {}),
   });
   const shownOf = (items: readonly Icgoru[]) => items.map((x) => x.oneri?.girdi.urun ?? null);

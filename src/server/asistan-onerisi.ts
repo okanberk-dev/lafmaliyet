@@ -19,6 +19,7 @@ import {
   onerisiz,
   type OneriKaydi,
   type OneriKimligi,
+  type OneriSonucu,
 } from "@/lib/assistant/oneri";
 import type { BranchScope } from "@/lib/branches";
 import type { Icgoru } from "@/lib/calc/icgoruler";
@@ -103,8 +104,6 @@ function coz(raw: unknown): Cozulen | null {
   if (!p.success) return null;
   return { islem: o.data.islem, girdi: p.data, k: oneriKimligi({ islem: o.data.islem, girdi: p.data }) };
 }
-
-export type OneriSonucu = { ok: true; card: OpCard } | { ok: false; message: string };
 
 /**
  * "Kartı aç": öneriyi yeniden denetler (sözleşme ve girdi şeması, susturma, günün sınırı), kartı sözleşmenin kendi yoluyla

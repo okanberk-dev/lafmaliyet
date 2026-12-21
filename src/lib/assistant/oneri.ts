@@ -33,6 +33,18 @@ export const isOneriIslemi = (v: unknown): v is OneriIslemi => typeof v === "str
 /** Kaydın kaynağı: İçgörüler kartı (kalıcı izin ve hafıza, AS1-8, kendi kaynağıyla yazar) */
 export const ONERI_KAYNAGI = "icgoru";
 
+/** "Kartı aç"ın sonucu: açılan kart ya da ret metni (hiçbir şey yazılmadı) */
+export type OneriSonucu = { ok: true; card: OpCard } | { ok: false; message: string };
+
+/**
+ * Şeridin düğmelerinin sunucu eylemleri (src/server/actions/asistan-onerisi.ts). Sayfa (sunucu) kartın içine prop olarak
+ * verir: İçgörüler kartı sunucu modülü içe aktarmaz, eylem verilmeyen yerde (Bugün'ün kısa hâli) şerit çizilmez
+ */
+export interface OneriEylemleri {
+  ac(oneri: unknown): Promise<OneriSonucu>;
+  kapat(oneri: unknown): Promise<{ ok: true } | { ok: false; message: string }>;
+}
+
 /** Kartın ve sohbetin başlığı */
 export const ONERI_BASLIGI = "Asistanın önerisi";
 

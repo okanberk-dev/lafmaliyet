@@ -83,6 +83,7 @@ import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/d
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { tillRows } from "@/server/data/cash-reports";
+import { asistanOnerisiniAc, asistanOnerisiniKapat } from "@/server/actions/asistan-onerisi";
 import { onerileriSec } from "@/server/asistan-onerisi";
 import { loadIcgoruler } from "@/server/data/icgoruler";
 import { ensureInsightSummary, insightSummaryOn, loadInsightSummary } from "@/server/icgoru-ozeti";
@@ -1751,5 +1752,13 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
         .catch((e: unknown) => console.error("[icgoru-ozeti]", e)),
     );
   }
-  return <IcgoruKarti items={gosterilen} veri={icgoruler.veri} birim={birim} ozet={ozet?.text ?? null} />;
+  return (
+    <IcgoruKarti
+      items={gosterilen}
+      veri={icgoruler.veri}
+      birim={birim}
+      ozet={ozet?.text ?? null}
+      oneriEylemleri={gosterilen.some((x) => x.oneri) ? { ac: asistanOnerisiniAc, kapat: asistanOnerisiniKapat } : undefined}
+    />
+  );
 }

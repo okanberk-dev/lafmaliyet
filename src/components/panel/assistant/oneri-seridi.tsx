@@ -3,9 +3,8 @@
 import { Check, LoaderCircle, Sparkles } from "lucide-react";
 import { useState } from "react";
 
-import { ONERI_BASLIGI, ONERI_SINIRI, oneriMesajlari } from "@/lib/assistant/oneri";
+import { ONERI_BASLIGI, ONERI_SINIRI, oneriMesajlari, type OneriEylemleri } from "@/lib/assistant/oneri";
 import type { IcgoruOnerisi } from "@/lib/calc/icgoruler";
-import { asistanOnerisiniAc, asistanOnerisiniKapat } from "@/server/actions/asistan-onerisi";
 
 import { sendToAssistant } from "./assistant-inbox";
 import { setAssistantOpen } from "./assistant-open";
@@ -16,9 +15,10 @@ const YANIT_YOK = "Sunucudan yanıt alınamadı. Yeniden deneyin; hiçbir şey d
  * İçgörünün altındaki "Asistanın önerisi" (AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20): taslak tek satır ("Latte M fiyatı
  * 85 ₺ → 95 ₺"), dayanağı ve iki düğme. "Kartı aç" onay kartını sunucuda açar (model çağrısı yok, hiçbir şey yazılmaz) ve
  * asistanın sohbetine bırakır: kullanıcı kartı orada onaylar, Vazgeç'e basar ya da fiyatı yazarak düzeltir. "Kapat" öneriyi
- * 7 gün kapatır. Düğmeler en az 44 px; ileti ekran okuyucuya okunur.
+ * 7 gün kapatır. Düğmeler en az 44 px; ileti ekran okuyucuya okunur. `eylemler`: sunucu eylemleri, sayfadan prop olarak
+ * (src/server/actions/asistan-onerisi.ts)
  */
-export function OneriSeridi({ oneri }: { oneri: IcgoruOnerisi }) {
+export function OneriSeridi({ oneri, eylemler }: { oneri: IcgoruOnerisi; eylemler: OneriEylemleri }) {
   const [durum, setDurum] = useState<"hazir" | "aciliyor" | "kapaniyor" | "acildi" | "kapandi">("hazir");
   const [ileti, setIleti] = useState<string | null>(null);
   const mesgul = durum === "aciliyor" || durum === "kapaniyor";
@@ -30,7 +30,7 @@ export function OneriSeridi({ oneri }: { oneri: IcgoruOnerisi }) {
     setDurum("aciliyor");
     setIleti(null);
     try {
-      const r = await asistanOnerisiniAc({ islem: oneri.islem, girdi: oneri.girdi });
+      const r = await eylemler.ac({ islem: oneri.islem, girdi: oneri.girdi });
       if (!r.ok) {
         setDurum("hazir");
         setIleti(r.message);
@@ -49,7 +49,7 @@ export function OneriSeridi({ oneri }: { oneri: IcgoruOnerisi }) {
     setDurum("kapaniyor");
     setIleti(null);
     try {
-      const r = await asistanOnerisiniKapat({ islem: oneri.islem, girdi: oneri.girdi });
+      const r = await eylemler.kapat({ islem: oneri.islem, girdi: oneri.girdi });
       if (!r.ok) {
         setDurum("hazir");
         setIleti(r.message);
