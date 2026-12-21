@@ -19,6 +19,8 @@
  *   tutarlı fatura girilince (±31 gün, tutar ±1 ₺; her eksi fatura tek iadeyi kapatır: enteredReturns) listeden düşer.
  */
 
+import { sumKurus } from "@/lib/money";
+
 import { sameSupplier, type ReturnSender } from "./mapping";
 
 export interface ReturnEntry {
@@ -319,13 +321,14 @@ export function enteredReturns<R extends Pick<ReturnEntry, "date" | "amount" | "
  */
 export function returnTotals(entries: Iterable<Pick<ReturnEntry, "amount" | "currency">>): { total: number; foreign: { currency: string; total: number }[] } {
   let total = 0;
-  const foreign = new Map<string, number>();
+  const foreign = new Map<string, number[]>();
   for (const e of entries) {
-    if (e.currency) foreign.set(e.currency, (foreign.get(e.currency) ?? 0) + e.amount);
+    if (e.currency) foreign.set(e.currency, [...(foreign.get(e.currency) ?? []), e.amount]);
     else total += e.amount;
   }
   return {
     total,
-    foreign: [...foreign].sort(([a], [b]) => a.localeCompare(b)).map(([currency, t]) => ({ currency, total: Math.round(t * 100) / 100 })),
+    // Para yuvarlaması tek yerde (src/lib/money.ts): her döviz kendi içinde kuruşta toplanır, çevrilmez
+    foreign: [...foreign].sort(([a], [b]) => a.localeCompare(b)).map(([currency, list]) => ({ currency, total: sumKurus(list) })),
   };
 }
