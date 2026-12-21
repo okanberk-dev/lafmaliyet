@@ -1,16 +1,33 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
+import { BRANCH_LEAVE, useLeaveGuard } from "@/components/ui/leave-guard";
 import { Notice } from "@/components/ui/notice";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { ADJUST_REASONS, SAME_DAY_INVOICE_TEXT, SAME_DAY_INVOICE_TITLE, sameDayInvoiceLine, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, type StockEntryKind } from "@/lib/stok-defteri/mal-girisi";
+import {
+  droppedEntryLinesText,
+  ENTRY_DRAFT_NO_AMOUNTS,
+  entryDraftJson,
+  entryDraftKey,
+  entryDraftOf,
+  entryDraftTitle,
+  entryLeaveText,
+  parseEntryDraft,
+  REPEATED_ENTRY_TEXT,
+  restoreEntryDraft,
+  staleEntryDraftKeys,
+  type EntryDraft,
+} from "@/lib/stok-defteri/mal-girisi-taslak";
 import { addStockEntries, addStockTransfer, voidStockEntry } from "@/server/actions/stok-girisi";
 
 import { groupIngredients, IngredientCombobox } from "../../parasut/ingredient-combobox";
@@ -35,18 +52,37 @@ interface Line {
 let seq = 0;
 const blank = (): Line => ({ key: ++seq, ingredientId: "", qty: "", unit: "", amount: "" });
 
+/** Taslağın okunuşu (useSyncExternalStore: sunucuda ve hidrasyonda null, sonra bu cihazdaki taslak) */
+const noopSubscribe = () => () => {};
+function readDraft(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Taslağın son yazılış saati, cihazın saatiyle (cihaz şubede; taslak bugünün iş günü) */
+function draftClock(at: string): string | null {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? null : new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(d);
+}
+
 /**
  * Mal girişi ve düzeltme formu (ST1-4; docs/STOK-DEFTERI.md › Mal girişi): telefona uygun, satır satır malzeme, miktar ve
  * birim (sayım birimi önerilir), yöneticiye isteğe bağlı tutar (KDV hariç). Personel yalnız bugüne mal girişi yazar.
  * Düzeltme yalnız yöneticide: eksi ya da artı miktar ve neden. ST1-4c (yalnız yönetici): mal girişi elle girilmiş kalemsiz
  * faturaya bağlanır (`invoices`; Bekleyen girişler'den `presetInvoice` seçili gelir) ve bu şubeden başka şubeye transfer
  * yazılır (`transferTargets`; tutar yok, mal çıkan şubenin maliyetiyle geçer). ST1-4c (6): seçili gün ve satırın malzemesi
- * için deftere girmiş fatura kalemi varsa (`invoiceLines`, "gün|malzeme") mal girişinde satırın altında uyarı; kayıt engellenmez
+ * için deftere girmiş fatura kalemi varsa (`invoiceLines`, "gün|malzeme") mal girişinde satırın altında uyarı; kayıt engellenmez.
+ * Yarım kalan mal girişi bu cihazda taslak olarak durur (kişi `userId` + şube + iş günü `today`; tutarsız) ve dolu formdan
+ * çıkış önce sorar (docs/STOK-DEFTERI.md › Mal girişi › Yarım kalan mal girişi)
  */
 export function StockEntryForm({
   branchId,
   branchName,
   today,
+  userId,
   admin,
   ingredients,
   invoices = [],
@@ -57,6 +93,8 @@ export function StockEntryForm({
   branchId: string;
   branchName: string;
   today: string;
+  /** Formu dolduran (taslağın sahibi: ortak telefonda başkasına önerilmez) */
+  userId: number;
   admin: boolean;
   ingredients: EntryIngredient[];
   invoices?: { id: number; label: string }[];
@@ -84,6 +122,80 @@ export function StockEntryForm({
 
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
+  // ---------------------------------------------------------------- Taslak ve ayrılma uyarısı
+  // Yarım kalan mal girişi bu cihazda taslak olarak durur (src/lib/stok-defteri/mal-girisi-taslak.ts): telefon kilitlense,
+  // başka uygulamaya geçilse ya da sayfa yenilense de satırlar kaybolmaz; form yeniden açılınca "Geri yükle" önerilir.
+  // Taslak kişi + şube + iş günü başına (ortak telefonda başkasına, öbür şubeye, ertesi güne önerilmez); yalnız mal girişi,
+  // tutarsız (alış tutarı cihazda kalmaz); gönderim anahtarıyla (yanıtı gelmeyen kayıt ikinci kez yazılmaz). Başarılı
+  // kayıtta, "Sil"de ve iş günü değişince silinir. Dolu formdan çıkmak önce sorar (useLeaveGuard)
+  const draftKey = entryDraftKey({ userId, branch: branchId, day: today });
+  const dirty = supplier.trim() !== "" || note.trim() !== "" || lines.some((l) => l.ingredientId !== "" || l.qty.trim() !== "" || l.amount.trim() !== "");
+  const body = entryDraftOf({ kind, userId, branch: branchId, day: today, date, lines, supplier, note, invoiceId, clientKey });
+  const draftBody = body ? JSON.stringify(body) : "";
+  const wroteDraft = useRef(false);
+  useEffect(() => {
+    try {
+      if (draftBody) {
+        window.localStorage.setItem(draftKey, entryDraftJson({ ...(JSON.parse(draftBody) as Omit<EntryDraft, "at">), at: new Date().toISOString() }));
+        wroteDraft.current = true;
+      } else if (wroteDraft.current) {
+        window.localStorage.removeItem(draftKey);
+        wroteDraft.current = false;
+      }
+    } catch {
+      // Gizli pencere ya da dolu depolama: taslaksız devam
+    }
+  }, [draftBody, draftKey]);
+  // Bugünden eski iş günlerinin taslakları (artık önerilmez) bir kez temizlenir
+  useEffect(() => {
+    try {
+      const keys = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i) ?? "");
+      for (const k of staleEntryDraftKeys(keys, today)) window.localStorage.removeItem(k);
+    } catch {
+      // yok sayılır
+    }
+  }, [today]);
+  // Bant yalnız açılışta var olan taslak için; bu açılışta yazmaya başlanınca o taslağın üstüne yazılır, bant geri gelmez
+  const openingDraft = useRef<{ key: string; json: string | null } | null>(null);
+  const storedDraft = useSyncExternalStore(
+    noopSubscribe,
+    () => {
+      if (openingDraft.current?.key !== draftKey) openingDraft.current = { key: draftKey, json: readDraft(draftKey) };
+      return openingDraft.current.json;
+    },
+    () => null,
+  );
+  const [draftGone, setDraftGone] = useState(false);
+  if (draftBody && !draftGone) setDraftGone(true);
+  const draft = !dirty && !draftGone ? parseEntryDraft(storedDraft, { userId, branch: branchId, day: today }) : null;
+  const back = draft ? restoreEntryDraft(draft, { ingredients: byId, invoices: invoices.map((i) => i.id), admin, today }) : null;
+  function forgetDraft() {
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      // yok sayılır
+    }
+    wroteDraft.current = false;
+    setDraftGone(true);
+  }
+  /** Taslağı forma geri yükler: satırlar (malzemesi listede olmayan düşer), tedarikçi, not, fatura, gün, gönderim anahtarı */
+  function restoreDraft() {
+    if (!back) return;
+    setKind("giris");
+    setLines(back.lines.length ? back.lines.map((l) => ({ ...blank(), ...l })) : [blank()]);
+    setSupplier(back.supplier);
+    setNote(back.note);
+    if (back.invoiceId !== null) setInvoiceId(String(back.invoiceId));
+    if (back.date) setDate(back.date);
+    if (back.clientKey) setClientKey(back.clientKey);
+    setError(null);
+    toast.success("Mal girişi geri yüklendi", {
+      description: [back.dropped ? droppedEntryLinesText(back.dropped) : null, admin ? ENTRY_DRAFT_NO_AMOUNTS : null, "Kontrol edip kaydedin."].filter(Boolean).join(" "),
+    });
+  }
+  const router = useRouter();
+  const [leaveHref, setLeaveHref] = useLeaveGuard(dirty, BRANCH_LEAVE);
+
   const submit = () => {
     setError(null);
     const parsed: { ingredientId: number; qty: number; unit: string; factor: number; amount: number | null }[] = [];
@@ -109,7 +221,11 @@ export function StockEntryForm({
           ? await addStockTransfer({ fromBranchId: branchId, toBranchId: toBranch, date, lines: parsed, note: why || null, clientKey })
           : await addStockEntries({ kind, date, lines: parsed, supplier: supplier.trim() || null, note: why || null, clientKey, branchId, invoiceId: kind === "giris" && invoiceId ? Number(invoiceId) : null });
       if (!r.ok) return void setError(r.error);
-      toast.success(r.data.repeated ? "Bu kayıt zaten yazılmıştı" : `${STOCK_ENTRY_LABEL[kind]} kaydedildi · ${r.data.count} kalem`);
+      forgetDraft();
+      // Aynı gönderim anahtarı ikinci kez yazılmaz; anahtar ilk gönderimin satırlarını tutar. Yanıtı gelmeyen gönderimden ya da
+      // geri yüklenen taslaktan sonra satır eklendiyse ya da değiştirildiyse o satırlar yazılmamıştır: kullanıcıya açıkça söylenir
+      if (r.data.repeated) toast.warning("Bu kayıt zaten yazılmıştı", { description: REPEATED_ENTRY_TEXT, duration: 12_000 });
+      else toast.success(`${STOCK_ENTRY_LABEL[kind]} kaydedildi · ${r.data.count} kalem`);
       setInvoiceId("");
       setLines([blank()]);
       setSupplier("");
@@ -118,8 +234,29 @@ export function StockEntryForm({
     });
   };
 
+  const draftTime = draft?.at ? draftClock(draft.at) : null;
+  const leave = entryLeaveText(leaveHref !== null && draftBody !== "" && readDraft(draftKey) !== null, admin && kind === "giris" && lines.some((l) => l.amount.trim() !== ""));
+
   return (
     <div className="space-y-4">
+      {back ? (
+        <Notice
+          tone="neutral"
+          live="polite"
+          title={entryDraftTitle(back.lines.filter((l) => l.ingredientId !== "").length)}
+          text={`${draftTime ? `Bu cihazda son yazılış ${draftTime}. ` : ""}Kaydedilmedi; sayfa kapanmış ya da bağlantı gitmiş olabilir.${back.dropped ? ` ${droppedEntryLinesText(back.dropped)}` : ""}`}
+          action={
+            <span className="flex flex-wrap gap-1.5">
+              <Button size="xs" onClick={restoreDraft}>
+                Geri yükle
+              </Button>
+              <Button size="xs" variant="ghost" onClick={forgetDraft}>
+                Sil
+              </Button>
+            </span>
+          }
+        />
+      ) : null}
       {admin ? (
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kayıt türü">
           {(transferTargets.length ? (["giris", "duzeltme", "transfer"] as const) : (["giris", "duzeltme"] as const)).map((k) => (
@@ -238,6 +375,21 @@ export function StockEntryForm({
           Kaydet
         </Button>
       </div>
+      {/* Kaydedilmemiş formdan çıkış (menü, sekmeler, şube seçici): önce sorulur. Mal girişinin taslağı bu cihazda kalır;
+          düzeltme ve transfer taslak tutmaz, kaybolur */}
+      {leaveHref !== null ? (
+        <ConfirmDialog
+          open
+          onClose={() => setLeaveHref(null)}
+          onConfirm={() => {
+            const href = leaveHref;
+            setLeaveHref(null);
+            router.push(href);
+          }}
+          title={`Kaydedilmemiş ${STOCK_ENTRY_LABEL[kind].toLocaleLowerCase("tr")} var`}
+          {...leave}
+        />
+      ) : null}
     </div>
   );
 }

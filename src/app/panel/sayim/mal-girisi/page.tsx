@@ -127,10 +127,14 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
                 text={`Faturası gelen malı burada yazmayın: fatura stoğa zaten girer, iki kez sayılır. Burası faturasız mal için.${admin ? " Elle girilmiş, kalemi olmayan faturanın malını yazıyorsanız formda o faturaya bağlayın: kalemleri sonradan gelirse bu giriş kendiliğinden düşer." : ""}`}
               />
             ) : null}
+            {/* Şube ya da iş günü değişince form baştan kurulur: bir şubenin yazılanları öbürüne geçmez, taslağı kendi anahtarıyla
+                okunur (src/lib/stok-defteri/mal-girisi-taslak.ts) */}
             <StockEntryForm
+              key={`${branch.id}:${today}`}
               branchId={branch.id}
               branchName={branch.name}
               today={today}
+              userId={user.id}
               admin={admin}
               ingredients={ingredients}
               invoices={linkable.map((i) => ({ id: i.id, label: `${dateTR(i.date)} · ${i.supplier}${i.invoiceNo ? ` · ${i.invoiceNo}` : ""}${i.linked ? ` · ${i.linked} kalem girildi` : ""}` }))}
