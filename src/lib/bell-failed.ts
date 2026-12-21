@@ -21,6 +21,8 @@ const PARTS = {
   karaoke: { group: "onay", what: { admin: "karaoke istekleri", staff: "karaoke isteklerinizin sonucu" }, href: { admin: "/panel/onaylar", staff: "/panel/karaoke" } },
   // Mağaza belgeleri (KP-53; src/server/bell/magaza.ts): yalnız yönetici ve mağazanın müdürü görür
   magaza: { group: "onay", what: "onay bekleyen mağaza belgeleri", href: "/panel/magaza/sayim" },
+  // Asistanın kalıcı izinleri (AS1-8; src/server/bell/asistan-izni.ts): yalnız izni veren yönetici
+  asistan: { group: "onay", what: "asistanın kalıcı izinleri", href: "/panel/ayarlar#asistan-izinleri" },
   kasa: { group: "kasa", what: "kasa raporları", href: "/panel/kasa" },
   kontrol: { group: "kontrol", what: "kontrol listeleri", href: "/panel/kontrol" },
   fatura: { group: "fatura", what: "faturalar", href: "/panel/faturalar" },

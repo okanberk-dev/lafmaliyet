@@ -48,6 +48,11 @@ export interface AssistantSetup {
   tools: readonly AssistantTool[];
   toolCtx: ToolContext;
   context: string;
+  /**
+   * Kişinin hafızasının sistem bloğu (AS1-8; src/lib/assistant/hafiza.ts memoryBlock): yalnız yöneticide ve kayıt varken;
+   * yoksa istek bayt bayt aynı
+   */
+  memory?: string | null;
   /** Araçların okuması bu sarmalayıcının içinde çalışır (seçili şube; withBranchScope) */
   scoped<T>(fn: () => Promise<T>): Promise<T>;
 }
@@ -218,6 +223,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
             history: parsed.data.history,
             message: attachment ? `${parsed.data.message}\n\n${attachment}` : parsed.data.message,
             deep,
+            ...(setup.memory ? { memory: setup.memory } : {}),
             emit: send,
             signal: stop.signal,
             timing: deps.timing,

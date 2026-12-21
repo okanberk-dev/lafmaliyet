@@ -9,8 +9,8 @@
  * düşünme uyarlamalı ve varsayılan; `{type: "disabled"}` 400), temperature / top_p / top_k (400), asistan ön
  * doldurması (400), zorunlu araç (`tool_choice` "any" / "tool" 400; araç turu bitince yalnız "none").
  *
- * Önbellek: araçlar → sabit sistem istemi (cache_control) → değişken bağlam (tarih, şube; işaretsiz) → mesajlar
- * (üst düzey otomatik önbellek: araç turlarında konuşmanın öncesi önbellekten okunur).
+ * Önbellek: araçlar → sabit sistem istemi (cache_control) → değişken bağlam (tarih, şube; işaretsiz) → kişinin hafızası
+ * (AS1-8; yalnız kayıt varken) → mesajlar (üst düzey otomatik önbellek: araç turlarında konuşmanın öncesi önbellekten okunur).
  *
  * Döngü elle yazıldı (SDK'nın toolRunner'ı yerine): araç turu sınırı, süre sınırı, araç başına durum olayı, her turun
  * maliyeti ve sahte istemciyle sınama bu sürümde elle daha açık. Bir istekte en çok ASSISTANT_TIMING.maxToolRounds araç
@@ -98,7 +98,16 @@ export interface AssistantClient {
  * İsteğin kendisi (testte biçimi sınanır). `final`: araç turu bitti, yalnız yanıt (`tool_choice: none`). `deep`: derin
  * analiz (efor high, çıktı sınırı yüksek; ASSISTANT_DEEP)
  */
-export function assistantParams(opts: { system: string; context: string; tools: Anthropic.Beta.Messages.BetaTool[]; messages: BetaMessageParam[]; final?: boolean; deep?: boolean }): AssistantParams {
+export function assistantParams(opts: {
+  system: string;
+  context: string;
+  tools: Anthropic.Beta.Messages.BetaTool[];
+  messages: BetaMessageParam[];
+  final?: boolean;
+  deep?: boolean;
+  /** Kişinin hafızası (AS1-8; src/lib/assistant/hafiza.ts memoryBlock): yalnız kayıt varken üçüncü blok */
+  memory?: string | null;
+}): AssistantParams {
   return {
     model: ASSISTANT_MODEL,
     max_tokens: opts.deep ? ASSISTANT_DEEP.maxTokens : ASSISTANT_MAX_TOKENS,
@@ -109,9 +118,11 @@ export function assistantParams(opts: { system: string; context: string; tools: 
     cache_control: { type: "ephemeral" },
     tools: opts.tools,
     ...(opts.final ? { tool_choice: { type: "none" as const } } : {}),
+    // Hafıza (AS1-8) sabit istemin önbellek işaretinden sonra, ayrı blok: önbellek bozulmaz; hafızası olmayanın isteği aynı
     system: [
       { type: "text", text: opts.system, cache_control: { type: "ephemeral" } },
       { type: "text", text: opts.context },
+      ...(opts.memory ? [{ type: "text" as const, text: opts.memory }] : []),
     ],
     // Kopya: döngü sonraki turu bu diziye ekler (istek o zamana gönderilmiş olur; testte yakalanan istek de değişmesin)
     messages: [...opts.messages],
@@ -163,6 +174,8 @@ export interface AssistantRun {
   message: string;
   /** Derin analiz (ASSISTANT_DEEP): efor high, araç turu sınırı 12, süre 42 / 55 sn */
   deep?: boolean;
+  /** Kişinin hafızasının sistem bloğu (AS1-8); kayıt yoksa yok */
+  memory?: string | null;
   emit: (e: AssistantEvent) => void;
   /** Kullanıcı durdurdu (tarayıcı isteği kesti) */
   signal?: AbortSignal;
@@ -240,7 +253,7 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
     let rounds = 0;
     for (;;) {
       const final = rounds >= timing.maxToolRounds || clock() - t0 > timing.softMs;
-      const params = assistantParams({ system: run.system, context: run.context, tools, messages, final, deep: run.deep });
+      const params = assistantParams({ system: run.system, context: run.context, tools, messages, final, deep: run.deep, memory: run.memory });
       out.apiCalls++;
       let usage: UsageLike | null = null;
       let model: string | null = null;

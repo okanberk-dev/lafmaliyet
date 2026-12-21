@@ -22,7 +22,9 @@ import { addDays } from "@/lib/reminders";
 
 import { OP_META, type OpMoney } from "./op-contract";
 import { isOpName, type OpName } from "./op-specs";
+import type { OpCardState } from "./ops";
 import { PLAN_MAX_RECORDS } from "./plan-steps";
+import type { ChatMessage } from "./protocol";
 
 /** İznin en uzun geçerliliği (gün) */
 export const STANDING_MAX_DAYS = 90;
@@ -273,3 +275,20 @@ export const STANDING_RUN_LABEL: Record<StandingRunStatus, string> = {
   belirsiz: "Sonucu belirsiz",
   kapandi: "İzin kapandı",
 };
+
+/**
+ * Ayarlar'daki "Kartı aç": iznin kartı sohbete iki mesajla düşer (AS1-7'nin önerisi gibi; model çağrılmaz, kartı sunucu
+ * yazdı). Bekleyen kartta Onayla / Vazgeç, yapılmışta Geri al (24 saat) kartın kendi düğmeleridir
+ */
+export function izinMesajlari(label: string, state: OpCardState): ChatMessage[] {
+  const tail =
+    state.status === "pending"
+      ? "Sınırı aştığı için uygulanmadı; kartı kontrol edin, Onayla'ya basmadıkça hiçbir şey değişmez."
+      : state.status === "done"
+        ? "Kalıcı izninizle bu sabah yapıldı; gerekirse kartın Geri al'ıyla geri alın."
+        : "Kartın son durumu aşağıda.";
+  return [
+    { role: "user", text: `Kalıcı iznin kartını aç: ${label}` },
+    { role: "assistant", text: `Kalıcı izin: ${label}. ${tail}`, cards: [state] },
+  ];
+}

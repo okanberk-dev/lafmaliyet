@@ -7,6 +7,8 @@ import { errorTag } from "@/lib/assistant/error-tag";
 import {
   describeStanding,
   isoWeekday,
+  standingLabel,
+  standingRunOf,
   standingBreach,
   standingEnd,
   standingInput,
@@ -18,6 +20,7 @@ import {
   type StandingTool,
 } from "@/lib/assistant/kalici-izin";
 import { moneyLines } from "@/lib/assistant/op-contract";
+import { isOpStatus, type OpCard, type OpCardState } from "@/lib/assistant/ops";
 import { OP_INPUTS } from "@/lib/assistant/op-specs";
 import { stepRecords } from "@/lib/assistant/plan-card";
 import { ALL_BRANCHES } from "@/lib/branches";
@@ -25,7 +28,7 @@ import { ToolInputError } from "@/lib/mcp/answers/common";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { todayTR } from "@/lib/reminders";
 import { isRetiredRole } from "@/lib/roles";
-import { confirmOp } from "@/server/assistant-ops/confirm";
+import { confirmOp, readOp } from "@/server/assistant-ops/confirm";
 import { planOp } from "@/server/assistant-ops/plan";
 import { getPlan } from "@/server/assistant-ops/store";
 import { withBranchScope } from "@/server/branch-scope";
@@ -191,4 +194,31 @@ export async function runStandingPermissions(now: Date = new Date(), opts: { dea
     }
   }
   return summary;
+}
+
+/**
+ * Ayarlar'daki "Kartı aç" (yalnız izni veren yönetici): iznin son çalıştırmasının kartı ve bugünkü durumu (readOp: salt
+ * okur). Kart sohbete düşer; Onayla, Vazgeç ve Geri al kartın kendi düğmeleridir (confirmOp, undoOp), burada hiçbir şey
+ * yazılmaz
+ */
+export async function standingCardFor(me: { id: number; name: string }, standingId: number, now: Date = new Date()): Promise<{ ok: true; label: string; state: OpCardState } | { ok: false; message: string }> {
+  const [row] = await getDb().select().from(s.assistantStanding).where(eq(s.assistantStanding.id, standingId)).limit(1);
+  if (!row || row.userId !== me.id) return { ok: false, message: "Bu iznin kartını yalnız izni veren açar." };
+  const opId = standingRunOf(row.lastRun)?.opId;
+  if (!opId) return { ok: false, message: "Bu iznin açılacak bir kartı yok." };
+  const plan = await getPlan(opId, me.id);
+  const stored = ((plan?.preview ?? {}) as { card?: Omit<OpCard, "id" | "tool" | "expiresAt" | "note"> }).card;
+  if (!plan || !stored) return { ok: false, message: "Kart bulunamadı." };
+  const card: OpCard = { ...stored, id: plan.id, tool: plan.tool, note: null, expiresAt: plan.expiresAt.toISOString() };
+  const out = await readOp({ id: me.id, name: me.name, role: "admin" }, opId, now);
+  const current = out.current;
+  if (!current || !isOpStatus(current.status)) return { ok: false, message: out.message };
+  const state: OpCardState = {
+    card,
+    status: current.status,
+    ...(current.status === "pending" ? {} : { message: out.message }),
+    undoUntil: current.undoUntil,
+    ...(current.status === "done" && current.verify ? { verify: current.verify } : {}),
+  };
+  return { ok: true, label: standingLabel(row.tool), state };
 }

@@ -6,6 +6,7 @@ import { businessDate } from "@/lib/cash-report";
 import { todayTR } from "@/lib/reminders";
 import { adminLevel } from "@/lib/roles";
 import { getCurrentUser } from "@/server/auth/dal";
+import { memoryBlockFor } from "@/server/asistan-hafiza";
 import { chatReceiptBlock } from "@/server/assistant-ops/receipt";
 import { withBranchScope } from "@/server/branch-scope";
 import { ekranKapsami } from "@/server/ekran-kapsami";
@@ -49,6 +50,8 @@ export const liveAssistantDeps: AssistantDeps = {
     const branch = await ekranKapsami(page?.branch);
     const manager = me?.role === "manager";
     const now = new Date();
+    // Hafıza (AS1-8): yalnız yöneticinin (Ayarlar'ı o görür ve siler); kayıt yoksa blok yok
+    const memory = me?.role === "admin" ? await memoryBlockFor(me.id) : null;
     return {
       client: assistantClient(),
       ...(manager ? { system: MANAGER_PROMPT } : {}),
@@ -56,6 +59,7 @@ export const liveAssistantDeps: AssistantDeps = {
       toolCtx: { base: "", now },
       context: contextBlock({ today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.label }),
       scoped: (fn) => withBranchScope(branch.scope, fn),
+      ...(memory ? { memory } : {}),
     };
   },
 };

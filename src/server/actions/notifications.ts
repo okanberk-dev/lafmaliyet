@@ -34,6 +34,7 @@ import { kasaBell } from "@/server/bell/kasa";
 import { magazaBell } from "@/server/bell/magaza";
 import { kasaSurumBell } from "@/server/asilpos/kasa-surum";
 import { asilposAnahtarBell, asilposRejectionBell } from "@/server/bell/asilpos";
+import { standingBell } from "@/server/bell/asistan-izni";
 import { opsBell } from "@/server/bell/ops";
 import { vardiyaBell } from "@/server/bell/vardiya";
 import { newDeviceBellRows } from "@/server/auth/new-device";
@@ -632,7 +633,7 @@ async function bellRows(): Promise<PanelNotification[]> {
   // Maliyet modeli zilin en ağır okuması: düşerse (E-49) öbür maddeler yine gelir, modelNotifications kendi satırını
   // koyar. Ödemeler de öyle: okunamazsa "Ödemeler yüklenemedi" satırı (upcomingFailed). AsilPOS'un gün sonu reddedildiyse
   // ve Uzaktan ya da site kasanın anahtarını reddediyorsa Sistem başlığında (src/server/bell/asilpos.ts)
-  const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, vardiya, staffDocs] = await Promise.all([
+  const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, vardiya, staffDocs, izin] = await Promise.all([
     // para-ağacı: maliyet modelinin satırları yalnız ana para biriminde kurulur; yabancı şubede model hiç okunmaz
     modelNotifications().catch(modelFailed),
     // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri (docs/SUBE.md › Ödemeler)
@@ -654,6 +655,8 @@ async function bellRows(): Promise<PanelNotification[]> {
     // Gelecek haftanın vardiyası yazılmadıysa (Perşembe 18:00'den Pazar'a; docs/VARDIYA.md › Bildirimler)
     safe("vardiya", currentBranchScope().then((scope) => vardiyaBell(scope))),
     safe("belge", staffDocNotifications()),
+    // Asistanın kalıcı izinleri (AS1-8): izni veren yöneticinin, Onaylar başlığında (izin yoksa satır yok)
+    safe("asistan", standingBell(user)),
   ]);
   const lost = failedBellRows(failed, user.role, todayTR());
 
@@ -699,5 +702,5 @@ async function bellRows(): Promise<PanelNotification[]> {
 
   // Sistem başlığında AsilPOS'un reddi ve anahtar uyarısı, yeni cihazdan girişler ondan sonra; vardiya hatırlatması Uyarılar başlığının
   // ilk satırı, personel belgeleri (süresi dolan / yaklaşan) hemen ardından
-  return [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...vardiya, ...staffDocs, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
+  return [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...izin, ...holds, ...vardiya, ...staffDocs, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
 }
