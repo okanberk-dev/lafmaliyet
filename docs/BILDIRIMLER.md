@@ -190,8 +190,8 @@ Genel toplam: 57.450,50 ₺ (3 ödeme)
 - Liste hiçbir kaydı değiştirmez: talep edildi ya da ödendi işaretlenmez, e-posta gitmez. Ödemeler ekranı yalnız
   yöneticinindir; IBAN'lar yalnız bu sayfaya yüklenir.
 - Kod: `src/lib/payment-list.ts` (`paymentListText`; tedarikçi bölümü `src/app/panel/tedarikciler/logic.ts`
-  `paymentBlock`), `src/server/data/payment-list.ts`, `src/app/panel/hatirlaticilar/payment-list-sheet.tsx`; test
-  `tests/odeme-listesi.test.ts`.
+  `paymentBlock`), `src/server/data/payment-list.ts`, `src/app/panel/hatirlaticilar/payment-list-sheet.tsx`; testler
+  `tests/odeme-listesi.test.ts` (ödeme talebinin metninin bayt bayt aynı kaldığı da) ve `tests/odeme-listesi-db.test.ts`.
 
 ## Son ödenenler (geri alma)
 
