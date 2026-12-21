@@ -585,6 +585,38 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     assert.deepEqual([g.durum, g.govde], [409, { error: "perakende_sube" }]);
     assert.deepEqual(await gecmisSonra(once), []);
     assert.equal((await iste("malzemeler", "tuzla")).durum, 200);
+
+    // Şube denetimi önce: başka şubenin sorusu perakende şubeden de `wrong_branch`
+    const yanlis = { error: "wrong_branch", sube: "tuzla", expected: "nairobi" };
+    const wm = await iste("malzemeler", "nairobi", { sorgu: { sube: "tuzla" } });
+    assert.deepEqual([wm.durum, wm.govde], [409, yanlis]);
+    const wg = await iste("giris", "nairobi", { sorgu: { sube: "tuzla" }, govde: { sube: "nairobi", gun: new Date().toISOString().slice(0, 10), anahtar: anahtar(), kalemler: [] } });
+    assert.deepEqual([wg.durum, wg.govde], [409, yanlis]);
+    // Perakende denetimi şube denetiminden hemen sonra: gövdeye ve hız sınırına bakılmaz; iş türü yalnız şubenin satırından
+    // (mağaza stok tablosu okunmaz; sorgu günlüğü)
+    const bozuk = await iste("giris", "nairobi", { ham: "{" });
+    assert.deepEqual([bozuk.durum, bozuk.govde], [409, { error: "perakende_sube" }]);
+    const sorgular: string[] = [];
+    const istemci = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {}, debug: (_c, q) => void sorgular.push(q) });
+    try {
+      const { drizzle } = await import("drizzle-orm/postgres-js");
+      const gdb = drizzle(istemci, { schema: s }) as unknown as DB;
+      const girisi = await import("../src/server/asilpos/stok-girisi");
+      const murl = new URL(`${BASE}${ADRES.malzemeler}?sube=nairobi`);
+      const mh = signedHeaders(ANAHTAR.nairobi, "GET", murl, "", Date.now());
+      const mr = await sessiz(() => girisi.servePosStockIngredients(gdb, { secret: ANAHTAR.nairobi, branchId: "nairobi", url: murl, timestamp: mh[TIMESTAMP_HEADER], signature: mh[SIGNATURE_HEADER] }));
+      assert.deepEqual([mr.status, mr.body], [409, { error: "perakende_sube" }]);
+      const gurl = new URL(`${BASE}${ADRES.giris}?sube=nairobi`);
+      const gh = signedHeaders(ANAHTAR.nairobi, "POST", gurl, "{", Date.now());
+      const dolu = { hit: () => false };
+      const gr = await sessiz(() => girisi.receivePosStockEntry({ secret: ANAHTAR.nairobi, branchId: "nairobi", url: gurl, body: "{", timestamp: gh[TIMESTAMP_HEADER], signature: gh[SIGNATURE_HEADER] }, { db: gdb, limiter: dolu }));
+      assert.deepEqual([gr.status, gr.body], [409, { error: "perakende_sube" }], "sınır dolu, gövde bozuk: yine perakende_sube");
+    } finally {
+      await istemci.end();
+    }
+    // Bağlantının kendi tür sorgusu (pg_catalog) dışında yalnız şubenin satırı
+    const uygulamanin = sorgular.filter((q) => !/pg_catalog/.test(q));
+    assert.deepEqual(uygulamanin, Array(2).fill('select "business_type" from "branches" where "branches"."id" = $1 limit $2'));
   });
 
   test("liste yarışı: aynı anda çeken iki kasadan yalnız biri belgeyi alır (ilk çeken alır), öbürü görmez", async () => {

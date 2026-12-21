@@ -3,13 +3,16 @@
 // - saf kurallar (src/lib/perakende/stok-kasa.ts): bağlantı sorusundaki `stok`'un çözümü, işaret, kasanın stok desteği ve
 //   uyarısı, sayfa imleci, gövdelerin ilk sorunlu alanı (v, sube, bilinmeyen alan, dizi sınırı 413, başka şube), kasanın okutma
 //   gönderiminin çevrilmesi;
-// - uçların kaynağı: altı imzalı uç sözleşmedeki yollarda, imza ve şube imzadan, önbelleksiz; bağlantı ucu `stok`'u şubenin
-//   satırından karar vererek ve en sonda ekler; hammadde uçları perakende şubeden 409 `perakende_sube`;
+// - altı imzalı uç sözleşmedeki yollarda; yol işleyicileri (bağlantı, imzalı arayan ve veri katmanı sahte): önce bağlantı,
+//   gövde sınırı okumadan önce 413, şube imzadan, yanıt önbelleksiz, hata günlüğü parametresiz; bağlantı ucu `stok`'u
+//   şubenin satırından karar vererek ve en sonda ekler (kaynak); hammadde uçlarının 409 `perakende_sube`'si ve sırası
+//   tests/stok-kasa-db.test.ts'te;
 // - göç 0131 yalnız ekleme; tasarım notu ve sözleşme asistanın bilgi tabanında yok; yeni zamanlayıcı ya da itme yok.
 // Çalıştırma: npx tsx --test tests/stok-kasa.test.ts
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -35,8 +38,10 @@ import {
   type OlaylarGovdesi,
 } from "../src/lib/perakende/stok-kasa";
 import { CIKIS_NEDENLERI } from "../src/lib/perakende/stok-belgesi";
+import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
 
 const read = (p: string) => readFileSync(p, "utf8");
+const require = createRequire(import.meta.url);
 
 // ---------------------------------------------------------------- Bağlantı sorusu ve kasanın desteği
 
@@ -215,26 +220,78 @@ const UCLAR = {
   "src/app/api/panel/pos/stok/belge/olaylar/route.ts": "olaylar",
 } as const;
 
-test("altı imzalı uç sözleşmedeki yollarda: şube imzadan, önbelleksiz, oturumsuz; gövde sınırı okumadan önce", () => {
+/** Yol işleyicilerinin çevresi: bağlantı, imzalı arayan ve veri katmanı sahte; çağrılar sırayla `cagri`ya */
+const cagri: unknown[][] = [];
+let veri: () => Promise<{ status: number; body: Record<string, unknown>; headers?: Record<string, string> }> = async () => ({ status: 200, body: {} });
+let cevreKuruldu = false;
+function ucCevresi() {
+  if (cevreKuruldu) return;
+  cevreKuruldu = true;
+  const stub = (yol: string, exports: unknown) => {
+    require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module;
+  };
+  stub(require.resolve("next/server"), { ...(require("next/server") as object), connection: async () => void cagri.push(["connection"]) });
+  stub(require.resolve("../src/server/asilpos/ingest"), {
+    posRequestCaller: async (_r: Request, body = "") => (cagri.push(["arayan", body]), { secret: "anahtar", branchId: "nairobi" }),
+  });
+  stub(require.resolve("../src/server/asilpos/stok-belgesi"), {
+    receivePosStokBildirimi: (tur: string, girdi: unknown) => (cagri.push(["bildirim", tur, girdi]), veri()),
+    servePosStokBelgeleri: (girdi: unknown) => (cagri.push(["liste", girdi]), veri()),
+  });
+}
+
+test("altı imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz), gövde sınırı okumadan önce 413, şube imzadan, yanıt önbelleksiz, hata günlüğü parametresiz", async () => {
+  ucCevresi();
   const sozlesme = read("docs/MAGAZA-STOK-SOZLESME.md");
   for (const [f, tur] of Object.entries(UCLAR)) {
     assert.ok(existsSync(f), f);
     const yol = f.replace(/^src\/app/, "").replace(/\/route\.ts$/, "");
     assert.ok(sozlesme.includes(`${tur === "GET" ? "GET" : "POST"} ${yol}?`), `${f}: sözleşmede ${yol}`);
-    const src = read(f);
-    assert.match(src, /await connection\(\);/, f);
-    assert.match(src, /console\.error\("\[asilpos stok \w+\] (yazılamadı|okunamadı):", gunlukHatasi\(e\)\);/, `${f}: hata günlüğü parametresiz`);
-    assert.doesNotMatch(src, /e\.message/, f);
-    assert.match(src, /headers: \{ \.\.\.NO_STORE, \.\.\.r\.headers \}/, f);
-    assert.doesNotMatch(src, /requireCan|requireUser|getSession|cookies\(/, `${f}: oturumla açılmaz`);
-    if (tur === "GET") {
-      assert.match(src, /export async function GET\(request: NextRequest\)/);
-      assert.match(src, /\.\.\.\(await posRequestCaller\(request\)\)/);
-    } else {
-      assert.match(src, /export async function POST\(request: NextRequest\)/);
-      assert.match(src, new RegExp(`> GOVDE_EN_COK\\.${tur}\\) return Response\\.json\\(\\{ error: "too_large" \\}, \\{ status: 413`), f);
-      assert.match(src, new RegExp(`receivePosStokBildirimi\\("${tur}", \\{\\s*\\.\\.\\.\\(await posRequestCaller\\(request, body\\)\\)`), f);
+    // Makine ucu oturumla açılmaz
+    assert.doesNotMatch(read(f), /requireCan|requireUser|getSession|cookies\(/, `${f}: oturumla açılmaz`);
+    const uc = (await import(`../${f}`)) as { GET?: (r: Request) => Promise<Response>; POST?: (r: Request) => Promise<Response> };
+    const adres = new URL(`https://ladmin.laffogato.net${yol}?sube=nairobi`);
+    const imza = { [TIMESTAMP_HEADER]: "1765443600", [SIGNATURE_HEADER]: "imza" };
+    const ac = async (r: Request) => {
+      const res = await (tur === "GET" ? uc.GET! : uc.POST!)(r);
+      return { durum: res.status, govde: (await res.json()) as unknown, onbellek: res.headers.get("cache-control"), ek: res.headers.get("x-ek") };
+    };
+
+    // Kabul: önce bağlantı, arayan imzadan (gövdeyle), veri katmanına imzanın şubesi ve isteğin alanları
+    cagri.length = 0;
+    veri = async () => ({ status: 200, body: { tamam: true }, headers: { "X-Ek": "1" } });
+    const govde = tur === "GET" ? "" : JSON.stringify({ v: 1, sube: "nairobi" });
+    const kabul = await ac(new Request(adres, tur === "GET" ? { headers: imza } : { method: "POST", headers: { ...imza, "content-length": String(GOVDE_EN_COK[tur]) }, body: govde }));
+    assert.deepEqual(kabul, { durum: 200, govde: { tamam: true }, onbellek: "no-store", ek: "1" }, f);
+    const girdi = { secret: "anahtar", branchId: "nairobi", url: adres, timestamp: "1765443600", signature: "imza" };
+    assert.deepEqual(cagri, [["connection"], ["arayan", govde], tur === "GET" ? ["liste", girdi] : ["bildirim", tur, { ...girdi, body: govde }]], f);
+
+    if (tur !== "GET") {
+      // Sınırı aşan gövde okunmadan 413: arayan ve veri katmanı çağrılmaz
+      cagri.length = 0;
+      const buyuk = new Request(adres, { method: "POST", headers: { ...imza, "content-length": String(GOVDE_EN_COK[tur] + 1) }, body: govde });
+      assert.deepEqual(await ac(buyuk), { durum: 413, govde: { error: "too_large" }, onbellek: "no-store", ek: null }, f);
+      assert.equal(buyuk.bodyUsed, false, `${f}: gövde okunmadı`);
+      assert.deepEqual(cagri, [["connection"]], f);
     }
+
+    // Hata: 500, önbelleksiz; günlükte sorgunun parametreleri (kişi adı, barkod) yok
+    veri = async () => {
+      throw Object.assign(new Error('Failed query: insert into "magaza_stok_okutmalari" values ($1)\nparams: Wanjiru Kamau'), { query: 'insert into "magaza_stok_okutmalari" values ($1)', params: ["Wanjiru Kamau"] });
+    };
+    const gunluk: unknown[][] = [];
+    const eski = console.error;
+    console.error = (...a: unknown[]) => void gunluk.push(a);
+    try {
+      const hata = await ac(new Request(adres, tur === "GET" ? { headers: imza } : { method: "POST", headers: imza, body: govde }));
+      assert.deepEqual(hata, { durum: 500, govde: { error: "server_error" }, onbellek: "no-store", ek: null }, f);
+    } finally {
+      console.error = eski;
+    }
+    const ad = tur === "GET" ? "belgeler" : tur;
+    assert.deepEqual(gunluk.map((a) => String(a[0])), [`[asilpos stok ${ad}] ${tur === "GET" ? "okunamadı" : "yazılamadı"}:`], f);
+    assert.doesNotMatch(gunluk.flat().map(String).join(" "), /Wanjiru|params/, f);
+    assert.match(String(gunluk[0][1]), /Failed query: insert into "magaza_stok_okutmalari"/, f);
   }
   // Şube yalnız imzadan: veri katmanına giden şube her yerde `branchId` (imzanın tuttuğu anahtarın şubesi); gövdenin `sube`'si
   // yalnız denetim (govdeCoz), sorgununki wrongBranchBody
@@ -265,12 +322,10 @@ test("bağlantı ucu: stok alanı şubenin satırından karar verilerek ve en so
   assert.match(core, /return b !== null && isTuruOf\(b\.businessType\) === "perakende" && hasFeature\(b, "stok"\);/);
 });
 
-test("hammadde uçları perakende şubeden 409 perakende_sube; şube denetiminden hemen sonra, iş türü şubenin satırından", () => {
+test("hammadde uçları perakende şubeden 409 perakende_sube: mağaza stok tablolarını ve veri katmanını içe aktarmaz; sözleşmede", () => {
+  // Sıra (şube denetimi, hemen ardından perakende; gövdeden ve hız sınırından önce) ve iş türünün yalnız şubenin satırından
+  // okunması: tests/stok-kasa-db.test.ts (sorgu günlüğüyle)
   const src = read("src/server/asilpos/stok-girisi.ts");
-  assert.match(src, /if \(wrong\) return \{ status: 409, body: wrong \};\n {2}if \(await perakendeSube\(db, input\.branchId\)\) return \{ status: 409, body: \{ error: "perakende_sube" \} \};/);
-  assert.match(src, /if \(wrong\) return fail\(409, wrong, branchId\);\n {2}const db = deps\.db \?\? getDb\(\);\n {2}if \(await perakendeSube\(db, branchId\)\) return fail\(409, \{ error: "perakende_sube" \}, branchId\);/);
-  assert.match(src, /select\(\{ businessType: s\.branches\.businessType \}\)\.from\(s\.branches\)/);
-  // Mağaza stok tablolarına ve veri katmanına dokunmaz
   assert.doesNotMatch(src, /magazaStok|magaza_stok|perakende\/stok-|asilpos\/stok-belgesi/);
   assert.match(read("docs/MAGAZA-STOK-SOZLESME.md"), /perakende şubeden 409\s+`perakende_sube`/);
 });
