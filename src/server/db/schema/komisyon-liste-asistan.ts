@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 
 // Yalnız tip (derlemede silinir): drizzle-kit'in okuduğu şemaya uygulama kodu girmez
@@ -403,6 +404,40 @@ export const fiyatOnerileri = pgTable(
     index("fiyat_onerileri_durum_idx").on(t.status, t.updatedAt),
     index("fiyat_onerileri_kisi_idx").on(t.requestedBy, t.updatedAt),
   ],
+);
+
+// ---------------------------------------------------------------- Asistanın önerileri (Asistan 2, AS1-7)
+/**
+ * Asistan önerisi kaydı (docs/ASISTAN-ISLEMLER.md § 1.20; docs/planlar/asistan-2.md § 4.8): asistanın kişiye getirdiği
+ * öneriler (bugün İçgörüler kartından, bir işlem sözleşmesine bağlı girdi taslağı: "Latte M fiyatı 85 ₺ → 95 ₺"). Kişi,
+ * öneri (sözleşme + konu) ve iş günü başına tek satır: öneri o gün ilk gösterildiğinde yazılır. Günde en çok 3 öneri buradan
+ * sayılır; kapatılan (Kapat ya da açılan kartın Vazgeç'i) öneri 7 gün gelmez. Öneri hiçbir şey yazmaz: kart açılınca yalnız
+ * `assistant_ops`'a bekleyen plan düşer, yazım kartın Onayla'sında. Genel adlı: kalıcı izin ve hafıza (AS1-8) da aynı
+ * kaydı kullanabilir (`source`)
+ */
+export const assistantSuggestions = pgTable(
+  "assistant_suggestions",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Önerinin kaynağı: "icgoru" (İçgörüler kartı) */
+    source: text("source").notNull(),
+    /** Bağlandığı işlem sözleşmesi (src/lib/assistant/op-specs.ts; ör. "urun_fiyati_degistir") */
+    tool: text("tool").notNull(),
+    /** Önerinin konusu (sözleşme içinde tekil: ürünün adı ve boyu); kimlik ya da tutar değil */
+    subject: text("subject").notNull(),
+    /** Önerinin gösterildiği iş günü (YYYY-MM-DD, 05:00 kuralı) */
+    day: text("day").notNull(),
+    /** Önerinin kartı açıldıysa planın kimliği (`assistant_ops.id`; yabancı anahtar yok: yedek tabloyu tek seferde yükler) */
+    opId: uuid("op_id"),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    /** Kişi öneriyi kapattı: 7 gün gelmez */
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("assistant_suggestions_uq").on(t.userId, t.tool, t.subject, t.day), index("assistant_suggestions_user_idx").on(t.userId, t.day)],
 );
 
 // ---------------------------------------------------------------- Özel günler
