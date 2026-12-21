@@ -157,17 +157,21 @@ Asistanın onay kartıyla hazırlayabildiği işler:
 | Zayi ya da ikram kaydı | "Marina'da 2 cheesecake döküldü" |
 | Faturasız gelen malı stoğa yazmak (mal girişi; tek malzeme, tutarsız, kapanmış stok dönemine değil) | "Marina'ya 2 kg espresso geldi" |
 | Tek kişinin vardiyasını ayarlamak (aynı haftanın günleri) | "Ayşe Cuma 10-18, Pazar izinli" |
+| Tek kişinin işe girişi, ücret değişikliği (bu aydan itibaren ya da yalnız bu ay) ve son çalıştığı ay; ücret ve bordro maliyeti yalnız kartta görünür | "Selin Ak bu ay 31.250 ₺ net maaşla başladı", "Deniz'in maaşı yalnız bu ay 32.000 olsun", "Mert'in son ayı Aralık" |
+| Reçetede tek satırı değiştirme önerisi (reçete hemen değişmez, öneri Onaylar'a düşer) | "Latte M'de süt 180 ml olsun" |
 
 - **Kart:** ne yapılacağı, eski → yeni değerler, şube, gün, kişi / ürün, dış etki rozetleri (Site / QR menü, AsilPOS,
   eski kasa kasası, Kasa raporu, Gelir-gider…), geri alma yolu ve 10 dakikalık süre. Kartı sunucu yazar; asistanın
   açıklaması ayrıca "Asistanın notu" olarak durur. **Onayla** işlemi yapar, **Vazgeç** kartı kapatır; süre dolunca kart
   hiçbir şey yapmaz.
+- **Tutarı yeniden yazma:** para ya da ücret yazan kartta (fatura ödendi, tedarikçi ödemesi, işe giriş, ücret
+  değişikliği) Onayla'dan sonra tutarı karttaki gibi yeniden yazmanız istenir; yazılan tutmazsa hiçbir şey değişmez.
 - **Bir kez:** kart tek kullanımlıktır; ikinci dokunuş, yenilenen sayfa ya da başka bir yöneticinin dokunuşu ikinci
   kayıt açmaz. Onaydan önce değer değiştiyse (ör. fiyat bu arada başka yerde değişti) işlem yapılmaz, kart "Değer
   değişti, yeniden bakın" der.
-- **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, Paraşüt bağlantısı değişikliği ve vardiyada sonuç kartında
-  **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi ve ödeme kaydı silinerek geri alınır: asistan
-  silmez, kart ekranı gösterir.
+- **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, Paraşüt bağlantısı değişikliği, vardiya, ücret değişikliği,
+  son çalıştığı ay ve reçete önerisinde sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı,
+  gider, zayi, ödeme kaydı ve işe giriş silinerek geri alınır: asistan silmez, kart ekranı gösterir.
 - **İşlem geçmişi:** onaylanan iş sizin adınıza yazılır ve Ayarlar › İşlem geçmişi'nde "… (asistan aracılığıyla)" diye
   görünür.
 - **Şube:** kasa, zayi ve vardiya tek şubeye yazılır; açık ekranda "Tümü" seçiliyken asistan şubeyi size sorar. Gider
@@ -190,7 +194,7 @@ Asistanın onay kartıyla hazırlayabildiği işler:
   geri alınabilen adımları sondan başa geri alır; elle silinmesi gereken (yeni kasa satırı, gider gibi) adımları ayrıca
   söyler. İşlem geçmişinde her adım "… (asistan aracılığıyla · plan #… · adım 2/3)" diye görünür.
 - **Yapmadıkları:** silme, toplu işlem (toplu fiyat, toplu bağlama, çok dönemi birden ödendi), faturayı ödenmedi yapma,
-  fatura ekleme / düzenleme, reçete, kasa raporu, ayarlar, kullanıcılar, yedek, parola ve iki adımlı doğrulama. Bunlarda
+  fatura ekleme / düzenleme, reçeteyi doğrudan kaydetme, kasa raporu, ayarlar, kullanıcılar, yedek, parola ve iki adımlı doğrulama. Bunlarda
   ekranın bağlantısını ve adımları verir; şifre isteyen işlerde parolayı sohbette istemez (aşağıda Yapmadığı işler).
 
 ## Yapmadığı işler (rehber)
@@ -202,7 +206,7 @@ hazırlayabilir). Rehberin her girdisinde konu, asistanın neden yapmadığı, e
 
 | Tür | Örnekler |
 |---|---|
-| Rehber (riskli; yol gösterir) | Her türlü silme ve bildirimdeki Geri al, toplu fiyat, bir şubenin kendi fiyatı (şube fiyatı), faturayı ödenmedi yapma, çok dönemi birden ödendi, kasadan tedarikçi ödemesi ve elle dağıtım, tedarikçi kartı ve IBAN, fatura ekleme / düzenleme, geçmiş günün kasası, kasa raporu ve onaylar, kapalı gün, reçete, siteye bağlama, satış eşleştirme, personelin isteklerine karar, Paraşüt eşitleme, hammadde birimi, karaoke rezervasyonu, ayarlar, AsilPOS gününü silme (409 onarımı), şube, kullanıcılar, Hesabım |
+| Rehber (riskli; yol gösterir) | Her türlü silme ve bildirimdeki Geri al, toplu fiyat, bir şubenin kendi fiyatı (şube fiyatı), faturayı ödenmedi yapma, çok dönemi birden ödendi, kasadan tedarikçi ödemesi ve elle dağıtım, tedarikçi kartı ve IBAN, fatura ekleme / düzenleme, geçmiş günün kasası, kasa raporu ve onaylar, kapalı gün, reçeteyi doğrudan kaydetme, siteye bağlama, satış eşleştirme, personelin isteklerine karar, Paraşüt eşitleme, hammadde birimi, karaoke rezervasyonu, ayarlar, AsilPOS gününü silme (409 onarımı), şube, kullanıcılar, Hesabım |
 | Hariç (hiç önermez; sorulursa yalnız ekran) | Giriş, çıkış ve parola sıfırlama, iki adımlı doğrulama kurulumu ve sıfırlama, davet bağlantısı, yedek, uygulama bağlama onayı, Paraşüt bağlantı ayarları, kasa e-posta alıcıları, bildirim alıcıları ve testleri, sistem geneli oranlar, cihaz bildirimleri, vardiya taslağı, personelin kendi istekleri |
 
 Şifre isteyen işlerde (AsilPOS gününü silme, kullanıcılar, Hesabım, yedek, davet) parola yalnız ekrandaki alana girilir;
