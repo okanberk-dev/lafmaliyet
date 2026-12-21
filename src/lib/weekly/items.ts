@@ -158,7 +158,8 @@ function byDay(rs: readonly { date: string; cashDiff: number }[]): { date: strin
 
 /**
  * Geçen haftanın kasa eksikleri (CASH_TOLERANCE'tan büyük): toplam en az taban (100 ₺; yabancı şubede şubenin tabanı) ise
- * lira değerli madde; değilse bütünlük işareti varsa "Geçen hafta kasa: 2 gün açılış devirle tutmuyor". Bağlantı en çok eksik günün ayına.
+ * lira değerli madde; değilse bütünlük işareti varsa "Geçen hafta kasa: 2 gün açılış devirle tutmuyor". Bağlantı en çok
+ * eksik günün ayına.
  * "N gün" gündür, rapor değil: iki şubenin aynı günkü eksiği tek gün (tutarı ikisinin toplamı); önceden Tuzla ve
  * Marina'nın 20 Ekim'deki eksikleri "2 gün eksik" diye yazılıyordu (denetim 21 Kasım #30).
  */
