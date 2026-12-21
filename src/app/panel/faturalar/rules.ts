@@ -95,12 +95,9 @@ export function isEInvoiceOnly(i: { eInvoiceId?: string | null; externalId?: str
 /**
  * Adresteki ?durum= değerleri. "kontrol": eşitlemenin kategorisini tahminle yazdığı, sahibinin onayını bekleyen
  * faturalar ve kalemi hammaddeye bağlı ama mal alışı sayılmayanlar (needsReview). Bildirimlerdeki bağlantılar
- * ?durum=odenmedi ve ?durum=kontrol kullanır.
- */
-/**
- * `subesiz`: şubesi seçilmemiş faturalar (docs/SUBE.md › Faturanın şubesi; "Tümü"de, birden çok kasa açıkken).
- * `belgesiz`: belgesi yok, yani Paraşüt'e bağlı değil ve panelden dosya yüklenmemiş (docs/PARASUT.md § 6a; muhasebe
- * paketi belge taşımaz, ay sonunda muhasebeciye gidecek eksikler)
+ * ?durum=odenmedi ve ?durum=kontrol kullanır. "subesiz": şubesi seçilmemiş faturalar (docs/SUBE.md › Faturanın
+ * şubesi; "Tümü"de, birden çok kasa açıkken). "belgesiz": belgesi yok, yani Paraşüt'e bağlı değil ve panelden dosya
+ * yüklenmemiş (docs/PARASUT.md § 6a; muhasebe paketi belge taşımaz, ay sonunda muhasebeciye gidecek eksikler)
  */
 export type InvoiceStatus = "tumu" | "kontrol" | "subesiz" | "belgesiz" | "odenmedi" | "odendi";
 const STATUSES: readonly InvoiceStatus[] = ["tumu", "kontrol", "subesiz", "belgesiz", "odenmedi", "odendi"];
