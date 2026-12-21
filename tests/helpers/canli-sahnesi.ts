@@ -1,6 +1,7 @@
-// Panelin uyarı motoru (src/components/panel/live/alert-center.tsx) ve hatırlatma penceresi (reminder-alerts.tsx) için kanca
-// sahnesi düzeni (tests/helpers/kanca-sahnesi.ts): canlı veri deposu, cihaz tercihleri, ses, bildirim ve saat modülleri
-// denetlenebilir sahtelerle değiştirilir, sunucu eylemleri kaydedilir. Bileşenler `canliKur()` çağrıldıktan SONRA
+// Panelin uyarı motoru (src/components/panel/live/alert-center.tsx), hatırlatma penceresi (reminder-alerts.tsx), cihaz kartı
+// (device-alerts.tsx) ve sipariş ekranının verisi (orders-board.tsx › useOrdersFeed) için kanca sahnesi düzeni
+// (tests/helpers/kanca-sahnesi.ts): canlı veri deposu, cihaz tercihleri, ses, bildirim ve saat modülleri denetlenebilir
+// sahtelerle değiştirilir, sunucu eylemleri kaydedilir. Bileşenler `canliKur()` çağrıldıktan SONRA
 // yüklenmeli (require önbelleğindeki sahteleri görsünler). Tarayıcı nesneleri sahteOrtam'dan; window'un zamanlayıcıları
 // elle işletilir (`zamanla`).
 
@@ -70,6 +71,9 @@ export const cagrilar = (tur: string) => canli.kayit.filter((k) => k.tur === tur
 
 let kuruldu = false;
 
+/** canliKur'un sahtelerle değiştirdiği modüllerin gerçeği (sahteler önbelleğe girmeden yüklenir) */
+export const gercek = {} as { pushClient: typeof import("../../src/components/panel/live/push-client") };
+
 /** Modül sahtelerini require önbelleğine koyar (bir kez) */
 export function canliKur(): void {
   if (kuruldu) return;
@@ -135,8 +139,20 @@ export function canliKur(): void {
       canli.kayit.push({ tur: "patchLive", arg: [canli.data] });
     },
   });
+  const eylem = (ad: string, varsayilan: () => unknown = () => ({ ok: true, data: {} })) => (...a: unknown[]) => {
+    canli.kayit.push({ tur: ad, arg: a });
+    return canli.eylem[ad] ? canli.eylem[ad](...a) : Promise.resolve(varsayilan());
+  };
   const prefs = require(src("components/panel/live/prefs.ts")) as Record<string, unknown>;
   stub(src("components/panel/live/prefs.ts"), { ...prefs, usePrefs: () => canli.prefs, updatePrefs: yaz("updatePrefs"), setBranchScope: yaz("setBranchScope") });
+  stub(src("server/actions/push.ts"), {
+    savePushSubscription: eylem("savePushSubscription"),
+    deletePushSubscription: eylem("deletePushSubscription"),
+    setPushTopics: eylem("setPushTopics"),
+    sendTestPush: eylem("sendTestPush", () => ({ ok: true, data: { sent: 1 } })),
+  });
+  // Gerçek modül (yukarıdaki sahte eylemlerle): abonelik ve konu kaydı tests/canli-yoklama.test.ts'te sınanır
+  gercek.pushClient = require(src("components/panel/live/push-client.ts")) as typeof import("../../src/components/panel/live/push-client");
   stub(src("components/panel/live/push-client.ts"), {
     pushSupport: () => canli.push,
     registerServiceWorker: async () => {
@@ -145,18 +161,16 @@ export function canliKur(): void {
     },
     useDeviceTopics: () => canli.topics,
     noteDeviceTopics: yaz("noteDeviceTopics"),
-    subscribeDevice: async () => null,
+    subscribeDevice: eylem("subscribeDevice", () => ({ ok: false, error: "Bildirim izni verilmedi" })),
     deviceLabel: () => "Deneme",
-    currentEndpoint: async () => null,
-    unsubscribeDevice: async () => {},
+    currentEndpoint: () => (canli.eylem.currentEndpoint ? canli.eylem.currentEndpoint() : Promise.resolve(null)),
+    unsubscribeDevice: eylem("unsubscribeDevice", () => undefined),
     forgetDeviceOnSignOut: async () => {},
   });
   stub(src("components/panel/live/clock.ts"), { useClock: () => canli.now });
   stub(src("components/panel/live/output-client.ts"), { applyOutput: async () => "ok", syncQuietFlag: async () => {}, QUIET_CACHE: "", QUIET_KEY: "" });
-  const eylem = (ad: string) => (...a: unknown[]) => {
-    canli.kayit.push({ tur: ad, arg: a });
-    return canli.eylem[ad] ? canli.eylem[ad](...a) : Promise.resolve({ ok: true, data: {} });
-  };
+  stub(src("server/actions/site-orders.ts"), { advanceSiteOrder: eylem("advanceSiteOrder") });
+  stub(src("server/actions/table-calls.ts"), { ackTableCall: eylem("ackTableCall") });
   stub(src("server/actions/karaoke.ts"), new Proxy({}, { get: (_, k) => (typeof k === "string" ? eylem(k) : undefined) }));
   stub(src("server/actions/notifications.ts"), { loadPanelNotifications: async () => [] });
   stub(src("server/actions/user-reminders.ts"), {

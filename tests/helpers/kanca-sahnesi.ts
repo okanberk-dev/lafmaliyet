@@ -354,11 +354,15 @@ export interface SahteOrtam {
 
 /**
  * Etkilerin dokunduğu tarayıcı nesnelerinin sahtesi: `window` ve `document` Node'un EventTarget'ı (dinleyici ekleme,
- * kaldırma ve olay gönderme gerçek), üstüne verilen alanlar. `matchMedia` verilmezse hiçbir sorgu tutmaz.
+ * kaldırma ve olay gönderme gerçek), üstüne verilen alanlar. `matchMedia` verilmezse hiçbir sorgu tutmaz. `navigator`
+ * verilirse Node'un kendi navigator'ının yerine o konur (kaldırınca geri gelir).
  */
-export function sahteOrtam(alanlar: { window?: Record<string, unknown>; document?: Record<string, unknown> } = {}): SahteOrtam {
+export function sahteOrtam(
+  alanlar: { window?: Record<string, unknown>; document?: Record<string, unknown>; navigator?: Record<string, unknown> } = {},
+): SahteOrtam {
   const g = globalThis as Record<string, unknown>;
   const eski = { window: g.window, document: g.document };
+  const eskiNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const dinleyiciler: SahteOrtam["dinleyiciler"] = [];
   const acik = new Set<string>();
   const kur = (hedef: "window" | "document", ek: Record<string, unknown>) => {
@@ -391,6 +395,10 @@ export function sahteOrtam(alanlar: { window?: Record<string, unknown>; document
   window.document = document;
   g.window = window;
   g.document = document;
+  if (alanlar.navigator) {
+    Object.defineProperty(globalThis, "navigator", { value: alanlar.navigator, configurable: true, writable: true });
+    window.navigator = alanlar.navigator;
+  }
   return {
     window,
     document,
@@ -399,6 +407,7 @@ export function sahteOrtam(alanlar: { window?: Record<string, unknown>; document
     kaldir() {
       g.window = eski.window;
       g.document = eski.document;
+      if (alanlar.navigator && eskiNavigator) Object.defineProperty(globalThis, "navigator", eskiNavigator);
     },
   };
 }
