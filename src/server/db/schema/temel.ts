@@ -85,6 +85,12 @@ export const users = pgTable(
      * düşer (`parseBranchView`). Yalnız kişinin kendisi yazar (Hesabım ve ekranın çipi, `saveBranchView`)
      */
     branchView: jsonb("branch_view").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+    /**
+     * Yalnız yöneticide: true ise yönetici user_branch_scopes'taki şubelerle sınırlıdır (docs/ROLLER.md › Şubelerle sınırlı
+     * yönetici; src/lib/yonetici-kapsami.ts). Boş küme hiçbir şube demektir. Asıl yönetici bayraktan bağımsız olarak
+     * kapsamsızdır. Bayrağı kapatan yalnız iki yazım var: asıl yöneticinin "Bütün şubeler" seçimi ve yöneticiliğin alınması
+     */
+    branchScoped: boolean("branch_scoped").notNull().default(false),
   },
   (t) => [
     // Tanınmayan rol yazılamaz (oturum da tanımaz: src/server/auth/session.ts)
@@ -93,6 +99,8 @@ export const users = pgTable(
     check("users_manager_branch_ck", sql`${t.role} <> 'manager' or ${t.branchId} is not null`),
     // Şube görünümü nesne olmalı ("||" ile anahtar anahtar yazılır)
     check("users_branch_view_ck", sql`jsonb_typeof(${t.branchView}) = 'object'`),
+    // Şube kapsamı yalnız yöneticide (müdür ve personelin şubesi branch_id'de)
+    check("users_branch_scoped_ck", sql`not ${t.branchScoped} or ${t.role} = 'admin'`),
   ],
 );
 
@@ -312,6 +320,29 @@ export const branches = pgTable(
       sql`(${t.kind} = 'online' and ${t.posSource} = 'yok') or (${t.kind} = 'fiziksel' and ${t.posSource} <> 'yok')`,
     ),
   ],
+);
+
+// ---------------------------------------------------------------- Yöneticinin şube kapsamı
+/**
+ * Şubelerle sınırlı yöneticinin şubeleri (docs/ROLLER.md › Şubelerle sınırlı yönetici; src/lib/yonetici-kapsami.ts). Yalnız
+ * `users.branch_scoped` açıkken okunur; bayrak kapalıyken satır bulunmaz. Yalnız asıl yönetici Yönetim konsolunda yazar.
+ * Şube kalıcı silinince satır gider ve yöneticinin oturumu kapanır (src/server/sube-kalici-silme.ts): küme boşalsa da
+ * "bütün şubeler" olmaz, bayrak kalır. Yedeğe girer (yetki verisi, kimlik bilgisi değil)
+ */
+export const userBranchScopes = pgTable(
+  "user_branch_scopes",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+    /** Kapsamı yazan (asıl yönetici); hesap silinirse boşalır */
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.branchId] }), index("user_branch_scopes_branch_idx").on(t.branchId)],
 );
 
 // ---------------------------------------------------------------- AsilPOS şube kurulumu

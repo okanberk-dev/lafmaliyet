@@ -1030,6 +1030,13 @@
       "when": 1797737874033,
       "tag": "0146_asistan_cok_adimli_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1797885537300,
+      "tag": "0148_yonetici_sube_kapsami",
+      "breakpoints": true
     }
   ]
 }

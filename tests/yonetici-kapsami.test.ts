@@ -1,0 +1,378 @@
+// Yöneticinin şube kapsamı, saf kurallar (src/lib/yonetici-kapsami.ts; docs/ROLLER.md › Şubelerle sınırlı yönetici):
+// yüzey sınıfları, kayıt görünürlüğü, işletme geneli (anaIsletme), küme belirteci, daraltma ve kıskaç, seçimin çekirdeği,
+// konsol seçiminin kuralları, hesap kuralı, panel metinleri, kontrol listesi kaydı, bütün şubelere uygulanan kayıt (G).
+// Ayrıca: göç 0148 yalnız ekler, kapsam yedeğe girer, asıl yöneticinin yeni işi, şube dışa aktarması tabloyu taşır.
+// Çalıştırma: npx tsx --test tests/yonetici-kapsami.test.ts
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { ASIL_YONETICI_ISLERI, yalnizAsilYonetici } from "../src/lib/asil-yonetici";
+import { TABLE_RULES, USER_CREDENTIAL_COLUMNS } from "../src/lib/backup/format";
+import { ALL_BRANCHES, BRANCH_ID_PATTERN, branchIdError, DEFAULT_BRANCH_ID, parseBranchScope, type BranchRow } from "../src/lib/branches";
+import { DISA_AKTARMA_TABLOLARI } from "../src/lib/sube-disa-aktarma";
+import {
+  acikKapsamSubeleri,
+  adListesi,
+  anaIsletmeyiKapsar,
+  daralt,
+  eksikAnaIsletmeSubeleri,
+  genelYazimRet,
+  hesapKapsamRet,
+  isKume,
+  KAPSAM_METINLERI,
+  kapsamKiskaci,
+  kapsamliMi,
+  kapsamliSubeSecimi,
+  kapsamMetni,
+  kapsamParmakIzi,
+  kapsamSecimiDogrula,
+  kapsamVarsayilani,
+  kisiKumesi,
+  KONSOL_METINLERI,
+  kontrolKaydiAcik,
+  KUME_ONEKI,
+  kumeIdleri,
+  kumeKapsami,
+  kumeOrtak,
+  SUBESIZ_SINIF,
+  subesizSinifi,
+  tumuMu,
+  yoneticiSubeyiGorur,
+  yuzeyAcik,
+  type KapsamKisisi,
+  type YuzeySinifi,
+} from "../src/lib/yonetici-kapsami";
+
+// Kütük: üç Türk lirası kaydı (online kanal para birimi okunmamış: ana para birimi sayılır), kapalı bir Türk lirası şubesi,
+// Silinenler'de bir Türk lirası şubesi, iki Kenya mağazası
+const sube = (id: string, sortOrder: number, o: Partial<BranchRow> = {}): BranchRow => ({
+  id,
+  name: id[0].toUpperCase() + id.slice(1),
+  kind: "fiziksel",
+  posSource: "asilpos",
+  active: true,
+  openedOn: null,
+  sortOrder,
+  currency: "TRY",
+  ...o,
+});
+const KUTUK: BranchRow[] = [
+  sube("tuzla", 1),
+  sube("marina", 2),
+  sube("online", 3, { kind: "online", posSource: "yok", currency: undefined }),
+  sube("eski", 4, { active: false }),
+  sube("silinen", 5, { active: false, deletedAt: new Date("2026-12-01T00:00:00Z") }),
+  sube("links-road", 6, { currency: "KES", country: "KE" }),
+  sube("westlands", 7, { currency: "KES", country: "KE" }),
+];
+
+const G: KapsamKisisi = { role: "admin", subeKapsami: null, anaIsletme: false };
+/** nextgenlab benzeri: bütün Türk lirası şubeleri (kapalı olan dahil) */
+const N: KapsamKisisi = { role: "admin", subeKapsami: ["tuzla", "marina", "online", "eski"], anaIsletme: true };
+/** İki kafe, işletme geneli yok */
+const IKI: KapsamKisisi = { role: "admin", subeKapsami: ["tuzla", "marina"], anaIsletme: false };
+/** Links Road yöneticisi */
+const L: KapsamKisisi = { role: "admin", subeKapsami: ["links-road"], anaIsletme: false };
+const M: KapsamKisisi = { role: "manager", subeKapsami: null, anaIsletme: false };
+const P: KapsamKisisi = { role: "staff", subeKapsami: null, anaIsletme: false };
+
+test("U1: yüzey sınıfları: kapsamsız herkese hepsi açık; kapsamlıda sube, kendi, genel açık, isletme yalnız anaIsletme ile, sınıfsız kapalı", () => {
+  const siniflar: (YuzeySinifi | undefined)[] = ["sube", "isletme", "kendi", "genel", undefined];
+  for (const k of [G, M, P]) for (const c of siniflar) assert.equal(yuzeyAcik(k, c), true, `${k.role} ${c}`);
+  const beklenen = (k: KapsamKisisi, c: YuzeySinifi | undefined) => (c === undefined ? false : c === "isletme" ? k.anaIsletme : true);
+  for (const k of [N, IKI, L]) for (const c of siniflar) assert.equal(yuzeyAcik(k, c), beklenen(k, c), `${k.subeKapsami} ${c}`);
+  assert.equal(yuzeyAcik(N, "isletme"), true);
+  assert.equal(yuzeyAcik(L, "isletme"), false);
+  // Kapsamlı yalnız yöneticide: personelin ya da müdürün kapsam alanı dolu olsa da kural onu kapsamlı saymaz
+  assert.equal(kapsamliMi({ role: "staff", subeKapsami: ["tuzla"], anaIsletme: false }), false);
+  assert.equal(kapsamliMi({ role: "admin", subeKapsami: [], anaIsletme: false }), true, "boş küme hiçbir şube demek, bütün şubeler değil");
+  assert.equal(yuzeyAcik({ role: "admin", subeKapsami: [], anaIsletme: false }), false);
+});
+
+test("U2: kaydın şubesi: kapsamsız hep görür; kapsamlı S içini görür, dışını görmez; şubesiz kayıt yalnız anaIsletme ile", () => {
+  for (const k of [G, M, P]) for (const id of ["tuzla", "links-road", null, undefined]) assert.equal(yoneticiSubeyiGorur(k, id), true);
+  assert.equal(yoneticiSubeyiGorur(N, "tuzla"), true);
+  assert.equal(yoneticiSubeyiGorur(N, "eski"), true, "kapalı şube S'de");
+  assert.equal(yoneticiSubeyiGorur(N, "links-road"), false);
+  assert.equal(yoneticiSubeyiGorur(N, null), true, "şubesiz: anaIsletme");
+  assert.equal(yoneticiSubeyiGorur(IKI, null), false, "şubesiz: anaIsletme yok");
+  assert.equal(yoneticiSubeyiGorur(IKI, undefined), false);
+  assert.equal(yoneticiSubeyiGorur(L, "links-road"), true);
+  assert.equal(yoneticiSubeyiGorur(L, "westlands"), false);
+  assert.equal(yoneticiSubeyiGorur(L, "tuzla"), false);
+  assert.equal(yoneticiSubeyiGorur(L, null), false);
+});
+
+test("U3: anaIsletme: silinmemiş her Türk lirası şubesi (kapalı ve online dahil) kümede; silinen ve Kenya sayılmaz", () => {
+  assert.equal(anaIsletmeyiKapsar(["tuzla", "marina", "online", "eski"], KUTUK), true);
+  assert.equal(anaIsletmeyiKapsar(["tuzla", "marina", "online"], KUTUK), false, "kapalı Türk lirası şubesi de sayılır");
+  assert.equal(anaIsletmeyiKapsar(["tuzla", "marina", "eski"], KUTUK), false, "online kanal sayılır");
+  assert.equal(anaIsletmeyiKapsar(["tuzla", "marina", "online", "eski", "links-road"], KUTUK), true, "Kenya ek olarak durabilir (K8 ayrıca)");
+  assert.equal(anaIsletmeyiKapsar(["links-road", "westlands"], KUTUK), false);
+  assert.equal(anaIsletmeyiKapsar([], KUTUK), false);
+  // Kütükte Türk lirası şubesi yoksa kapalı kalır (boş "hepsi" doğru sayılmaz)
+  assert.equal(anaIsletmeyiKapsar(["links-road"], KUTUK.filter((b) => b.currency === "KES")), false);
+  assert.deepEqual(
+    eksikAnaIsletmeSubeleri(["tuzla", "links-road"], KUTUK).map((b) => b.id),
+    ["marina", "online", "eski"],
+    "konsolun kapsama satırı: eksik Türk lirası şubeleri, sırayla; silinen yok",
+  );
+  assert.deepEqual(eksikAnaIsletmeSubeleri(N.subeKapsami!, KUTUK), []);
+  assert.deepEqual(acikKapsamSubeleri(["eski", "marina", "silinen", "tuzla"], KUTUK).map((b) => b.id), ["tuzla", "marina"], "S⁺: açık ve silinmemiş, sırayla");
+});
+
+test("U4: küme belirteci: şube kimliği olamaz, 'hepsi' değil; gidiş dönüş, ortak işareti ve boş küme", () => {
+  for (const [ids, ortak] of [[["tuzla", "marina"], true], [["links-road"], false], [[], false], [[], true]] as const) {
+    const k = kumeKapsami(ids, ortak);
+    assert.ok(!BRANCH_ID_PATTERN.test(k), k);
+    assert.notEqual(k, ALL_BRANCHES);
+    assert.ok(branchIdError(k), "bu kimlikle şube açılamaz");
+    assert.ok(isKume(k) && tumuMu(k));
+    assert.deepEqual(kumeIdleri(k), [...ids]);
+    assert.equal(kumeOrtak(k), ortak);
+  }
+  assert.equal(kumeKapsami([], false), KUME_ONEKI);
+  assert.deepEqual(kumeIdleri(KUME_ONEKI), [], "boş küme");
+  assert.deepEqual(kumeKapsami(["tuzla", "tuzla", "marina"], false), "kume:tuzla,marina", "tekrar düşer, sıra korunur");
+  assert.equal(isKume("tuzla"), false);
+  assert.equal(isKume(ALL_BRANCHES), false);
+  assert.deepEqual(kumeIdleri("tuzla"), []);
+  assert.equal(tumuMu(ALL_BRANCHES), true);
+  assert.equal(tumuMu("tuzla"), false);
+  // Dönüştürülmemiş bir eşitlik karşılaştırması belirteçte hiçbir şubeyi bulmaz
+  assert.ok(!KUTUK.some((b) => b.id === kumeKapsami(["tuzla"], false)));
+  // Kişinin kümesi: kapsamsızda hepsi; tek şubede o şube (kilit); daha çoğunda küme; boşta boş küme
+  assert.equal(kisiKumesi(G), ALL_BRANCHES);
+  assert.equal(kisiKumesi(L), "links-road");
+  assert.equal(kisiKumesi(N), "kume:*tuzla,marina,online,eski");
+  assert.equal(kisiKumesi(IKI), "kume:tuzla,marina");
+  assert.equal(kisiKumesi({ role: "admin", subeKapsami: [], anaIsletme: true }), KUME_ONEKI);
+});
+
+/** daralt ve kıskacın ortak tablosu (U5, U11) */
+const DARALTMA: [KapsamKisisi, string, string][] = [
+  [N, ALL_BRANCHES, "kume:*tuzla,marina,online,eski"],
+  [N, "marina", "marina"],
+  [N, "eski", "eski"],
+  [N, "links-road", KUME_ONEKI],
+  [N, "yok-boyle", KUME_ONEKI],
+  [N, "", KUME_ONEKI],
+  [N, "kume:*tuzla,links-road", "kume:*tuzla"],
+  [N, "kume:links-road,westlands", KUME_ONEKI],
+  [N, "kume:tuzla,marina", "kume:tuzla,marina"],
+  [IKI, "kume:*tuzla,marina", "kume:tuzla,marina"],
+  [IKI, ALL_BRANCHES, "kume:tuzla,marina"],
+  [L, ALL_BRANCHES, "links-road"],
+  [L, "links-road", "links-road"],
+  [L, "tuzla", KUME_ONEKI],
+  [L, "westlands", KUME_ONEKI],
+  [L, "kume:*tuzla,marina,online", KUME_ONEKI],
+  [L, KUME_ONEKI, KUME_ONEKI],
+];
+
+test("U5: daralt: hepsi kişinin kümesi, S içi kendisi, S dışı boş küme, kümede kesişim (ortak yalnız anaIsletme ile)", () => {
+  for (const [k, girdi, cikti] of DARALTMA) assert.equal(daralt(girdi, k), cikti, `${k.subeKapsami} ${girdi}`);
+  for (const girdi of [ALL_BRANCHES, "tuzla", "links-road", "kume:tuzla"]) {
+    for (const k of [G, M, P]) assert.equal(daralt(girdi, k), girdi, "kapsamsızda değişmez");
+  }
+});
+
+test("U6: seçimin saf çekirdeği: tek şubede kilit, çoklu kapsamda hepsi ve dışarısı kümeye düşer, 'kume:' ham değeri kabul edilmez", () => {
+  // Tek şubeli kapsam kilitli: çerez ne olursa olsun
+  for (const raw of ["tuzla", ALL_BRANCHES, "links-road", "westlands", "kume:*tuzla", "", undefined, 42]) assert.equal(kapsamliSubeSecimi(raw, L, KUTUK), "links-road", String(raw));
+  const kume = kisiKumesi(N);
+  assert.equal(kapsamliSubeSecimi(ALL_BRANCHES, N, KUTUK), kume);
+  assert.equal(kapsamliSubeSecimi(undefined, N, KUTUK), kume);
+  assert.equal(kapsamliSubeSecimi("", N, KUTUK), kume);
+  assert.equal(kapsamliSubeSecimi("marina", N, KUTUK), "marina");
+  assert.equal(kapsamliSubeSecimi("online", N, KUTUK), "online");
+  assert.equal(kapsamliSubeSecimi("links-road", N, KUTUK), kume, "kümenin dışı");
+  assert.equal(kapsamliSubeSecimi("eski", N, KUTUK), kume, "kapalı şube seçilmez");
+  assert.equal(kapsamliSubeSecimi("silinen", N, KUTUK), kume);
+  assert.equal(kapsamliSubeSecimi("yok-boyle", N, KUTUK), kume);
+  // Belirteç yalnız sunucuda kurulur: istemciden gelen küme (başka işletmeyle) reddedilir
+  for (const raw of ["kume:*links-road", "kume:tuzla", KUME_ONEKI, kume]) assert.equal(kapsamliSubeSecimi(raw, N, KUTUK), kume, raw);
+  // Kapsamsızda bugünkü kural aynen
+  for (const raw of ["tuzla", "links-road", ALL_BRANCHES, "eski", "kume:tuzla", "", undefined]) {
+    for (const k of [G, M, P]) assert.equal(kapsamliSubeSecimi(raw, k, KUTUK), parseBranchScope(raw, KUTUK), `${k.role} ${raw}`);
+  }
+  // Yazımın varsayılanı: kapsamsızda bugünkü; kapsamlıda S⁺'nın ilki; açık şubesi yoksa hiçbir şube
+  assert.equal(kapsamVarsayilani(G, KUTUK), DEFAULT_BRANCH_ID);
+  assert.equal(kapsamVarsayilani(L, KUTUK), "links-road");
+  assert.equal(kapsamVarsayilani({ role: "admin", subeKapsami: ["eski", "marina"], anaIsletme: false }, KUTUK), "marina");
+  assert.equal(kapsamVarsayilani({ role: "admin", subeKapsami: ["eski"], anaIsletme: false }, KUTUK), KUME_ONEKI);
+});
+
+test("U7: konsol seçimi: bütün kurallar sırasıyla ve metinleriyle; Kenya yalnız tek başına (K8)", () => {
+  assert.deepEqual(kapsamSecimiDogrula({ tur: "tum" }, KUTUK), { ok: true, subeler: [] });
+  const ret = (subeler: string[]) => kapsamSecimiDogrula({ tur: "secili", subeler }, KUTUK);
+  assert.deepEqual(ret([]), { ok: false, hata: "En az bir şube seçin" });
+  assert.deepEqual(ret(["tuzla", "tuzla"]), { ok: false, hata: KONSOL_METINLERI.SUBE_YOK });
+  assert.deepEqual(ret(["tuzla", "yok-boyle"]), { ok: false, hata: KONSOL_METINLERI.SUBE_YOK });
+  assert.deepEqual(ret(["tuzla", "silinen"]), { ok: false, hata: "Silinen şube seçilemez" });
+  assert.deepEqual(ret(["eski"]), { ok: false, hata: "En az bir açık şube seçin" });
+  assert.deepEqual(ret(["tuzla", "links-road"]), {
+    ok: false,
+    hata: "Yurt dışı şubesi (Türk lirası dışı para birimi) yalnız tek başına seçilebilir: birden çok şube verilecekse hepsi Türk lirası şubesi olmalı",
+  });
+  assert.deepEqual(ret(["links-road", "westlands"]), { ok: false, hata: KONSOL_METINLERI.YABANCI_TEK }, "iki yabancı şube de birlikte verilmez (v1)");
+  assert.deepEqual(ret(["links-road"]), { ok: true, subeler: ["links-road"] });
+  assert.deepEqual(ret(["online", "eski", "marina", "tuzla"]), { ok: true, subeler: ["tuzla", "marina", "online", "eski"] }, "kütüğün sırasıyla");
+  // Parmak izi: sıradan bağımsız
+  assert.equal(kapsamParmakIzi({ tur: "tum" }), "tum");
+  assert.equal(kapsamParmakIzi({ tur: "secili", subeler: ["marina", "tuzla"] }), kapsamParmakIzi({ tur: "secili", subeler: ["tuzla", "marina"] }));
+  assert.notEqual(kapsamParmakIzi({ tur: "secili", subeler: ["tuzla"] }), kapsamParmakIzi({ tur: "secili", subeler: ["tuzla", "marina"] }));
+  // Konsolun öbür metinleri (belirtimdeki gibi)
+  assert.equal(KONSOL_METINLERI.ASIL_SINIRLANMAZ, "Asıl yönetici her şubeyi görür; şubeleri sınırlanmaz");
+  assert.equal(KONSOL_METINLERI.SON_SUBE, "Bu, yöneticinin tek şubesi: çıkarmak yerine erişimini kapatın");
+  assert.equal(KONSOL_METINLERI.SEEN_DEGISTI, "Bu yöneticinin şubeleri siz bakarken değişti; sayfa yenilendi, yeniden deneyin");
+  assert.equal(KONSOL_METINLERI.SECIM_YOK, "Yöneticinin göreceği şubeleri seçin");
+  for (const m of Object.values(KONSOL_METINLERI)) assert.doesNotMatch(m, /[.–—]$/, m);
+});
+
+test("U8: hesap kuralı: kapsamlı yönetici yönetici hesabına ve S dışındaki hesaba dokunamaz; şubesiz personel yalnız anaIsletme ile", () => {
+  const T = KAPSAM_METINLERI.tr;
+  assert.equal(hesapKapsamRet(N, { role: "admin", branchId: null }), T.HESAP, "başka yönetici");
+  assert.equal(hesapKapsamRet(L, { role: "admin", branchId: "links-road" }), T.HESAP);
+  assert.equal(hesapKapsamRet(N, { role: "staff", branchId: "tuzla" }), null);
+  assert.equal(hesapKapsamRet(N, { role: "manager", branchId: "marina" }), null);
+  assert.equal(hesapKapsamRet(N, { role: "manager", branchId: "links-road" }), T.HESAP);
+  assert.equal(hesapKapsamRet(L, { role: "staff", branchId: "tuzla" }), T.HESAP);
+  assert.equal(hesapKapsamRet(L, { role: "staff", branchId: "westlands" }), T.HESAP);
+  // Şubesiz personel: iki anaIsletme hâli
+  assert.equal(hesapKapsamRet(N, { role: "staff", branchId: null }), null);
+  assert.equal(hesapKapsamRet(IKI, { role: "staff", branchId: null }), T.HESAP);
+  assert.equal(hesapKapsamRet(L, { role: "staff", branchId: null }), T.HESAP);
+  // Yeni şube S dışında: yazım reddi; şubesize çevirmek yalnız anaIsletme ile
+  assert.equal(hesapKapsamRet(N, { role: "staff", branchId: "tuzla" }, "links-road"), T.YAZIM);
+  assert.equal(hesapKapsamRet(N, { role: "staff", branchId: "tuzla" }, "marina"), null);
+  assert.equal(hesapKapsamRet(N, { role: "staff", branchId: "tuzla" }, null), null);
+  assert.equal(hesapKapsamRet(IKI, { role: "staff", branchId: "tuzla" }, null), T.YAZIM);
+  assert.equal(hesapKapsamRet(L, { role: "staff", branchId: "links-road" }, "westlands"), T.YAZIM);
+  assert.equal(hesapKapsamRet(L, { role: "staff", branchId: "links-road" }, "links-road"), null);
+  assert.equal(hesapKapsamRet(L, { role: "staff", branchId: "links-road" }, undefined, "en"), null);
+  assert.equal(hesapKapsamRet(L, { role: "admin", branchId: null }, undefined, "en"), KAPSAM_METINLERI.en.HESAP);
+  // Kapsamsız: bugünkü kurallar (bu kural hiçbir şey reddetmez)
+  for (const me of [G, M, P]) {
+    assert.equal(hesapKapsamRet(me, { role: "admin", branchId: null }, "links-road"), null);
+    assert.equal(hesapKapsamRet(me, { role: "staff", branchId: "links-road" }, null), null);
+  }
+});
+
+test("U10: panel metinleri: tr ve en aynı anahtarlar; kayıt, yazım, seçim, uç ve G metninde şube adı ya da yer tutucu yok", () => {
+  assert.deepEqual(Object.keys(KAPSAM_METINLERI.en).sort(), Object.keys(KAPSAM_METINLERI.tr).sort());
+  for (const dil of ["tr", "en"] as const) {
+    const m = KAPSAM_METINLERI[dil];
+    for (const k of ["KAYIT", "YAZIM", "SECIM", "API", "GENEL", "HESAP", "GIRIS"] as const) {
+      assert.doesNotMatch(m[k], /[{}]/, `${dil} ${k}`);
+      for (const b of KUTUK) assert.ok(!m[k].toLowerCase().includes(b.id), `${dil} ${k}: ${b.id}`);
+    }
+    for (const k of ["EKRAN_BASLIK", "EKRAN_DUGME", "TUMU_IPUCU"] as const) assert.doesNotMatch(m[k], /\.$/, `${dil} ${k}: başlıkta nokta yok`);
+    for (const v of Object.values(m)) assert.doesNotMatch(v, /[–—]/, v);
+  }
+  assert.equal(KAPSAM_METINLERI.tr.EKRAN_BASLIK, "Bu ekran hesabınıza kapalı");
+  assert.equal(KAPSAM_METINLERI.tr.KAYIT, "Bu kayıt hesabınızın şubelerinde değil.");
+  assert.equal(KAPSAM_METINLERI.en.API, "This data is outside your branches.");
+  // Yer tutucu: şubelerin adları dilin bağlacıyla
+  assert.equal(adListesi(["Tuzla Köşk", "Tuzla Marina", "laffogato.net"], "tr"), "Tuzla Köşk, Tuzla Marina ve laffogato.net");
+  assert.equal(adListesi(["Links Road"], "en"), "Links Road");
+  assert.equal(adListesi(["A", "B"], "en"), "A and B");
+  assert.equal(kapsamMetni("tr", "HESABIM", ["Tuzla Köşk", "Tuzla Marina"]), "Gördüğünüz şubeler: Tuzla Köşk ve Tuzla Marina. Değişiklik için asıl yöneticiye başvurun.");
+  assert.match(kapsamMetni("en", "EKRAN_GOVDE", ["Links Road"]), /^Your account is limited to Links Road\. /);
+  assert.equal(kapsamMetni("tr", "KAYIT"), KAPSAM_METINLERI.tr.KAYIT);
+});
+
+test("U11: kıskaç: kişi yoksa ya da kapsamsızsa girdi aynen; kapsamlıda daralt ile aynı tablo", () => {
+  for (const girdi of [ALL_BRANCHES, "tuzla", "links-road", "kume:*tuzla", KUME_ONEKI, ""]) {
+    assert.equal(kapsamKiskaci(girdi, undefined), girdi);
+    assert.equal(kapsamKiskaci(girdi, null), girdi);
+    for (const k of [G, M, P]) assert.equal(kapsamKiskaci(girdi, k), girdi);
+  }
+  for (const [k, girdi, cikti] of DARALTMA) assert.equal(kapsamKiskaci(girdi, k), cikti, `${k.subeKapsami} ${girdi}`);
+  // Boş kapsamlı yönetici hiçbir şeyi görmez
+  const bos: KapsamKisisi = { role: "admin", subeKapsami: [], anaIsletme: false };
+  for (const girdi of [ALL_BRANCHES, "tuzla", "kume:*tuzla"]) assert.equal(kapsamKiskaci(girdi, bos), KUME_ONEKI, girdi);
+});
+
+test("U12: kontrol listesi kaydı: şablon ortak ya da S'de ve kaydın şubesi S'de; kapsamsızda hep açık", () => {
+  // [şablonun şubesi, kaydın şubesi, N için beklenen]
+  const tablo: [string | null, string | null, boolean][] = [
+    ["tuzla", "tuzla", true],
+    ["tuzla", "links-road", false],
+    ["tuzla", null, false],
+    ["links-road", "links-road", false],
+    ["links-road", "tuzla", false],
+    ["links-road", null, false],
+    [null, "marina", true],
+    [null, "links-road", false],
+    [null, null, false],
+  ];
+  for (const [sablon, kayit, beklenen] of tablo) {
+    assert.equal(kontrolKaydiAcik(N, sablon, kayit), beklenen, `${sablon} ${kayit}`);
+    for (const k of [G, M, P]) assert.equal(kontrolKaydiAcik(k, sablon, kayit), true);
+  }
+  // Links Road yöneticisi kendi şubesindeki ortak liste kaydını doldurur (anaIsletme olmadan)
+  assert.equal(kontrolKaydiAcik(L, null, "links-road"), true);
+  assert.equal(kontrolKaydiAcik(L, "links-road", "links-road"), true);
+  assert.equal(kontrolKaydiAcik(L, null, "tuzla"), false);
+});
+
+test("U13: bütün şubelere uygulanan kayıt (G): her kapsamlı yöneticiye kapalı (anaIsletme olsa da); öbürlerine açık", () => {
+  assert.equal(genelYazimRet(N), KAPSAM_METINLERI.tr.GENEL);
+  assert.equal(genelYazimRet(IKI), KAPSAM_METINLERI.tr.GENEL);
+  assert.equal(genelYazimRet(L, "en"), KAPSAM_METINLERI.en.GENEL);
+  for (const k of [G, M, P]) assert.equal(genelYazimRet(k), null);
+  // Kayıt: her T satırının kanıtı, her G satırının gerekçesi var; belirtimin satırları doğru sınıfta
+  for (const [anahtar, v] of Object.entries(SUBESIZ_SINIF)) {
+    if (v.sinif === "T") assert.ok(v.kanit.trim().length > 10, `${anahtar}: kanıt`);
+    else assert.ok(v.neden.trim().length > 10, `${anahtar}: neden`);
+  }
+  const G_ACIK = ["special_days.branch_id", "checklist_templates.branch_id", "expense_categories", "ayar:bildirim", "ayar:haftalik"];
+  const G_KAPALI = ["notification_recipients.branch_ids", "ayar:foto-okuma", "ayar:icgoru", "ayar:fatura-kalemi", "findings"];
+  const T = ["reminders.branch_id", "fixed_expenses.branch_id", "investments.branch_id", "pnl_entries", "users.branch_id"];
+  for (const a of G_ACIK) assert.deepEqual([SUBESIZ_SINIF[a]?.sinif, (SUBESIZ_SINIF[a] as { okuma?: string })?.okuma], ["G", "acik"], a);
+  for (const a of G_KAPALI) assert.deepEqual([SUBESIZ_SINIF[a]?.sinif, (SUBESIZ_SINIF[a] as { okuma?: string })?.okuma], ["G", "kapali"], a);
+  for (const a of T) assert.equal(SUBESIZ_SINIF[a]?.sinif, "T", a);
+  // Kayıtsız anahtar G sayılır, okuması kapalı (kapalı varsayılan)
+  assert.deepEqual([subesizSinifi("yeni_tablo.branch_id").sinif, (subesizSinifi("yeni_tablo.branch_id") as { okuma?: string }).okuma], ["G", "kapali"]);
+});
+
+test("veri modeli: göç 0148 yalnız ekler (sütun, tablo, bağlar, denetim); günlükte 0148; şema ile aynı", () => {
+  const ifadeler = readFileSync("drizzle/0148_yonetici_sube_kapsami.sql", "utf8")
+    .split("--> statement-breakpoint")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  // Yalnız ekleme: her ifade tablo, dizin, sütun ya da bağ ekler; veri yazmaz, silmez, adlandırmaz
+  for (const x of ifadeler) assert.match(x, /^(CREATE TABLE "|CREATE INDEX "|ALTER TABLE "[a-z_]+" ADD (COLUMN|CONSTRAINT) ")/, x);
+  assert.doesNotMatch(ifadeler.join("\n"), /\b(DROP|TRUNCATE|RENAME|INSERT INTO|UPDATE "|DELETE FROM)\b/i, "yalnız ekleme");
+  const birlesik = ifadeler.join("\n");
+  assert.match(birlesik, /ALTER TABLE "users" ADD COLUMN "branch_scoped" boolean DEFAULT false NOT NULL;/);
+  assert.match(birlesik, /CREATE TABLE "user_branch_scopes" \(/);
+  assert.match(birlesik, /PRIMARY KEY\("user_id","branch_id"\)/);
+  assert.match(birlesik, /FOREIGN KEY \("user_id"\) REFERENCES "public"\."users"\("id"\) ON DELETE cascade/);
+  assert.match(birlesik, /FOREIGN KEY \("branch_id"\) REFERENCES "public"\."branches"\("id"\) ON DELETE cascade/);
+  assert.match(birlesik, /FOREIGN KEY \("created_by"\) REFERENCES "public"\."users"\("id"\) ON DELETE set null/);
+  assert.match(birlesik, /CREATE INDEX "user_branch_scopes_branch_idx" ON "user_branch_scopes" USING btree \("branch_id"\);/);
+  assert.match(birlesik, /ADD CONSTRAINT "users_branch_scoped_ck" CHECK \(not "users"\."branch_scoped" or "users"\."role" = 'admin'\);/);
+  const gunluk = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: { idx: number; tag: string }[] };
+  const e = gunluk.entries.find((x) => x.tag === "0148_yonetici_sube_kapsami");
+  assert.ok(e, "günlükte 0148");
+  assert.equal(e.idx, 148);
+  // Tohum kapsam yazmaz
+  assert.ok(!readFileSync("scripts/seed.ts", "utf8").includes("user_branch_scopes") && !readFileSync("scripts/seed.ts", "utf8").includes("userBranchScopes"));
+});
+
+test("yedek: kapsam tablosu atlanmaz, bayrak giriş bilgisi sayılmaz (yetki verisi yedeğe girer)", () => {
+  assert.equal(TABLE_RULES.user_branch_scopes, undefined);
+  assert.ok(!(USER_CREDENTIAL_COLUMNS as readonly string[]).includes("branch_scoped"));
+  assert.deepEqual(TABLE_RULES.users.dropColumns, USER_CREDENTIAL_COLUMNS);
+});
+
+test("asıl yöneticinin yeni işi ve şube dışa aktarması", () => {
+  assert.equal(ASIL_YONETICI_ISLERI.yoneticiKapsami, "bir yöneticinin şubelerini değiştirmek");
+  assert.equal(yalnizAsilYonetici("yoneticiKapsami"), "Bu işlemi yalnız asıl yönetici yapar: bir yöneticinin şubelerini değiştirmek");
+  const t = DISA_AKTARMA_TABLOLARI.find((x) => x.tablo === "user_branch_scopes");
+  assert.deepEqual(t?.kosul, { tur: "sutun", sutunlar: ["branch_id"] });
+});

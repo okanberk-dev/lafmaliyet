@@ -54,6 +54,8 @@ export const ASIL_YONETICI_ISLERI = {
   yoneticiKilidi: "bir yöneticinin hesap kilidini açmak",
   yoneticiOturumlari: "bir yöneticinin oturumlarını kapatmak",
   yoneticiBaglantisi: "bir yöneticiye giriş ya da parola sıfırlama bağlantısı oluşturmak",
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md; src/lib/yonetici-kapsami.ts): kapsamı yalnız asıl yönetici konsolda yazar
+  yoneticiKapsami: "bir yöneticinin şubelerini değiştirmek",
 } as const;
 
 export type AsilYoneticiIsi = keyof typeof ASIL_YONETICI_ISLERI;

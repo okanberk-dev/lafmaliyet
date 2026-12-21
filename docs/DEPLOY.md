@@ -594,14 +594,16 @@ sıfırlayamaz, iki adımlısını kapatamaz. Sırayla:
    ```bash
    # Önce kuru çalışma: ne yapılacağını yazar, veritabanına dokunmaz
    DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts
-   # Doğruysa uygula
-   DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --uygula
+   # Doğruysa uygula (--uygula her kipte LADMIN_ANA_ADMIN ister)
+   LADMIN_ANA_ADMIN='<bugünkü adres>' DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --uygula
    # Parola kurtarma kodu yok ve e-posta kapalıysa: 2 saatlik tek kullanımlık sıfırlama bağlantısı (yalnız terminale)
-   DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --sifirlama-baglantisi --uygula
+   LADMIN_ANA_ADMIN='<bugünkü adres>' DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --sifirlama-baglantisi --uygula
    ```
 
-   - Adres `LADMIN_ANA_ADMIN`'dir (yoksa `info@nextgenlab.com.tr`); canlıda tanımlıysa aynı değeri komut satırında da
-     verin (`LADMIN_ANA_ADMIN=… DATABASE_URL=… npx tsx …`). Betik `.env.local`'ı okumaz; hedef yalnız komut satırından.
+   - Adres `LADMIN_ANA_ADMIN`'dir (yoksa `info@nextgenlab.com.tr`). `--uygula` her kipte değişkeni komut satırında ister
+     (canlıdaki değer; `LADMIN_ANA_ADMIN=… DATABASE_URL=… npx tsx …`): asıl yönetici başka hesaba devredildiyse kodun
+     varsayılan adresi artık asıl yönetici değildir, değişkensiz `--uygula` yanlış hesaba yazardı. Değişken yoksa betik
+     hiçbir şey yazmadan durur; kuru çalışma değişkensiz de olur. Betik `.env.local`'ı okumaz; hedef yalnız komut satırından.
    - Ekrana yalnız hedefin sunucu ve veritabanı adı, hesabın adı ve adresi yazılır; parola, anahtar ve kod yazılmaz.
    - `--sifirlama-baglantisi`: kuru çalışmada bağlantı üretilmez. `--uygula` ile panelin "Parolamı unuttum"
      bağlantısıyla aynı türde 2 saatlik, tek kullanımlık bağlantı üretir (önceki bağlantıların süresi biter), bağlantıyı
@@ -612,7 +614,7 @@ sıfırlayamaz, iki adımlısını kapatamaz. Sırayla:
      Yönetim konsolu › Yöneticiler'den yeni parola kurtarma kodları oluşturun.
    - `ADMIN_2FA_OPTIONAL=1` bunun yerine geçmez: iki adımlısı açık hesabın girişindeki kod adımını kaldırmaz.
    - Betiğin testi `tests/asil-yonetici-kurtar-db.test.ts` (kuru çalışma yazmaz, `--uygula` yazar, yanlış hesapta durur,
-     bağlantı ve e-posta seçenekleri).
+     değişkensiz `--uygula` yazmaz, bağlantı ve e-posta seçenekleri).
 
 ### Asıl yöneticinin e-postasını değiştirmek
 

@@ -98,6 +98,8 @@ export const DISA_AKTARMA_TABLOLARI: readonly DisaAktarmaTablosu[] = [
   sutun("stock_ledger_reseals", "branch_id"),
   sutun("stock_thresholds", "branch_id"),
   sutun("suppliers", "default_branch_id"),
+  // Yöneticinin şube kapsamı: bu şubeyle sınırlı yöneticilerin satırları (docs/ROLLER.md › Şubelerle sınırlı yönetici)
+  sutun("user_branch_scopes", "branch_id"),
   sutun("users", "branch_id"),
   sutun("waste_entries", "branch_id"),
   // Çocuklar: kasa raporunun fotoğraf ve düzeltme satırları, kontrol listesinin cevapları ve maddeleri, sabit giderin
