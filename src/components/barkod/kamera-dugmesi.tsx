@@ -3,6 +3,7 @@
 import { Camera, LoaderCircle, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { audioState } from "@/components/panel/live/sounds";
 import type { KameraSonucu } from "@/lib/barkod/kamera";
 import { KAMERA_YENILE_ANAHTARI } from "@/lib/barkod/kamera-anahtar";
 import { barkodMetinleri, kameraHataMetni } from "@/lib/barkod/metin";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { kameraSonucunuBildir, sesiHazirla, type KameraOkutDonusu } from "./geri-bildirim";
 import type { KameraGorunumu, KameraOkutmaProps } from "./kamera-okutma";
+import { kameraTercihi } from "./kamera-tercihi";
 
 /**
  * Kamera penceresi yalnız düğmeye basılınca yüklenir: mağaza ekranlarının ilk yükü büyümez (KP-47b). Parça inemezse
@@ -85,6 +87,12 @@ function KameraYuklenemedi({ dil, onKapat }: KameraOkutmaProps) {
  * Düğme kapanınca (`disabled`: ör. belge başka telefonda bitti) pencere de kapanır. Pencere WebAssembly'ye izin vermeyen
  * bir belgede sayfayı yeniden yüklediyse yüklenince kendiliğinden yeniden açılır (anahtarın değeri sayfanın yolu: başka
  * sayfadaki düğme açmaz). Pencere kapanınca odak `onKapandi`'ya (okutma kutusu kendi kutusuna alır), yoksa düğmeye döner.
+ *
+ * Okutma ekranı (`otomatik`: belgeler, Ürün bul) cihazın "Bu cihazda kamerayla okut" seçeneği açıksa (kamera-tercihi.ts)
+ * pencereyi sayfa açılınca kendisi açar; seçenek kutusu da yalnız bu ekranların penceresinde görünür. Dokunuşsuz açılan
+ * pencerede ses kilitliyse (tarayıcı sesi ancak dokunuşla açar; düşük güç kipi görüntüyü de oynatmaz) "Kamerayı başlat"
+ * dokunuşu beklenir. Kendiliğinden açılış ziyarette bir kez: elle kapatılan pencere aynı ziyarette yeniden açılmaz,
+ * sayfaya yeniden gelinince (Next gizlediği sayfayı yeniden gösterir) açılır.
  */
 
 export interface KameraDugmesiProps {
@@ -111,7 +119,10 @@ export interface KameraDugmesiProps {
    * kutunun içinde verilmezse bugünkü gibi sürekli ve listesiz
    */
   gorunum?: KameraGorunumu;
-  /** Okutma ekranı: cihazın "Bu cihazda kamerayla okut" seçeneğine uyulur, pencere sayfa açılınca açılır (varsayılan false) */
+  /**
+   * Okutma ekranı: cihazın "Bu cihazda kamerayla okut" seçeneğine uyulur, seçenek açıksa pencere sayfa açılınca açılır;
+   * seçenek kutusu pencerede görünür (varsayılan false)
+   */
   otomatik?: boolean;
   /** Kamera için sayfa yenilenecekse önce sorulsun; `once` yenilemeden hemen önce (ekran yazılanları saklar) */
   yenileme?: { onay: boolean; once?: () => void };
@@ -134,6 +145,7 @@ export function KameraDugmesi({
   titresim = true,
   onKod,
   gorunum,
+  otomatik = false,
   yenileme,
   ad,
   etiketli = false,
@@ -144,8 +156,13 @@ export function KameraDugmesi({
   const m = barkodMetinleri(dil);
   const etiket = ad ?? m.kameraAc;
   const dugme = useRef<HTMLButtonElement>(null);
-  /** Kamera penceresi açık mı; `yenilendi`: sayfa kamera için yeniden yüklendikten sonra açıldı */
-  const [kameraAcik, setKameraAcik] = useState<{ yenilendi: boolean } | null>(null);
+  /**
+   * Kamera penceresi açık mı; `yenilendi`: sayfa kamera için yeniden yüklendikten sonra açıldı; `dokunusla`: cihazın
+   * seçeneğiyle dokunuşsuz açıldı, ses kilitli
+   */
+  const [kameraAcik, setKameraAcik] = useState<{ yenilendi: boolean; dokunusla?: boolean } | null>(null);
+  /** Cihazın seçeneğiyle kendiliğinden açılış bu ziyarette denendi mi (elle kapatılan pencere yeniden açılmaz) */
+  const otomatikDenendi = useRef(false);
   const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, onKod, onKapandi, dil });
   useEffect(() => {
     geriCagir.current = { onOkut, onHata, ses, titresim, tekrarSustur, onKod, onKapandi, dil };
@@ -166,20 +183,36 @@ export function KameraDugmesi({
     });
   }, []);
 
-  // Sayfa kamera için yeniden yüklendiyse (belgenin güvenlik başlığı; kamera-okutma.tsx) pencere kendiliğinden açılır
+  // Pencere kendiliğinden açılır: sayfa kamera için yeniden yüklendiyse (belgenin güvenlik başlığı; kamera-okutma.tsx),
+  // değilse okutma ekranında cihazın seçeneği açıksa (ziyarette bir kez; ses kilitliyse dokunuş beklenir)
   useEffect(() => {
     if (disabled) return;
     const t = setTimeout(() => {
+      let yenilendi = false;
       try {
-        if (sessionStorage.getItem(KAMERA_YENILE_ANAHTARI) !== location.pathname) return;
-        sessionStorage.removeItem(KAMERA_YENILE_ANAHTARI);
+        yenilendi = sessionStorage.getItem(KAMERA_YENILE_ANAHTARI) === location.pathname;
+        if (yenilendi) sessionStorage.removeItem(KAMERA_YENILE_ANAHTARI);
       } catch {
+        // depo kapalı: sayfa kamera için yenilenmiş sayılmaz
+      }
+      if (yenilendi) {
+        otomatikDenendi.current = true;
+        setKameraAcik({ yenilendi: true });
         return;
       }
-      setKameraAcik({ yenilendi: true });
+      if (!otomatik || otomatikDenendi.current) return;
+      otomatikDenendi.current = true;
+      if (kameraTercihi()) setKameraAcik({ yenilendi: false, dokunusla: audioState() !== "ready" });
     }, 0);
     return () => clearTimeout(t);
-  }, [disabled]);
+  }, [disabled, otomatik]);
+  // Sayfadan çıkılınca (bileşen kalkar ya da Next sayfayı gizler) ziyaret biter: yeniden gelinince seçenek yeniden açar
+  useEffect(
+    () => () => {
+      otomatikDenendi.current = false;
+    },
+    [],
+  );
 
   const kameraKapat = useCallback(() => {
     setKameraAcik(null);
@@ -234,6 +267,8 @@ export function KameraDugmesi({
             onKod={kameradan}
             onKapat={kameraKapat}
             yenilendi={kameraAcik.yenilendi}
+            dokunusla={kameraAcik.dokunusla}
+            tercih={otomatik}
             yenileme={yenileme}
             gorunum={gorunum ?? (onKod ? undefined : TEK_SEFERLIK)}
           />

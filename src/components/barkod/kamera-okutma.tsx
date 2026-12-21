@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 
 import { sesiHazirla } from "./geri-bildirim";
 import { KameraListesi } from "./kamera-listesi";
+import { kameraTercihi, kameraTercihiniYaz } from "./kamera-tercihi";
 import { KameraTuslari } from "./kamera-tuslari";
 
 /*
@@ -69,7 +70,9 @@ import { KameraTuslari } from "./kamera-tuslari";
  * yerinden geçildiyse belgenin başlığı ilk yüklenen sayfanınkidir: sayfa yeniden yüklenir, pencere kendiliğinden açılır
  * (kamera-dugmesi.tsx, KAMERA_YENILE_ANAHTARI); `yenileme.onay` verilmişse (ürün formu) önce sorulur. Yeniden yüklenen
  * sayfada ses kilitlidir (tarayıcı sesi ancak dokunuşla açar; iPhone'da titreşim de yok): pencere "Kamerayı başlat"
- * dokunuşunu bekler, dokunuş sesi ve kamerayı birlikte açar.
+ * dokunuşunu bekler, dokunuş sesi ve kamerayı birlikte açar. Cihazın "Bu cihazda kamerayla okut" seçeneğiyle dokunuşsuz
+ * açılan pencere de ses kilitliyse (`dokunusla`) aynı dokunuşu bekler. Seçenek kutusu (kamera-tercihi.ts) yalnız seçeneğe
+ * uyan okutma ekranlarının penceresinde (`tercih`), listenin sonunda; listesiz pencerede alt çubuğun üstünde.
  *
  * Pil ve ısı: aynı anda tek algılama, saniyede en çok ~10 kare (yavaş cihazda daha seyrek); kare bantla kesilip küçültülerek
  * tek bir tuvalden verilir. Kamera akışı kapanınca, boşta kalınca, sekme gizlenince (dönünce yeniden açılır) ve bileşen
@@ -172,6 +175,10 @@ export interface KameraOkutmaProps {
   onKapat: () => void;
   /** Pencere sayfa yeniden yüklendikten sonra açıldı: bir daha yeniden yüklenmez */
   yenilendi: boolean;
+  /** Cihazın seçeneğiyle kullanıcı hareketi olmadan açıldı ve ses kilitli: kamera bir dokunuşla başlar */
+  dokunusla?: boolean;
+  /** "Bu cihazda kamerayla okut" kutusu görünsün (seçeneğe uyan okutma ekranları) */
+  tercih?: boolean;
   /** Yeniden yükleme gerekirse önce sorulsun (`onay`); `once` yüklemeden hemen önce (ekran taslağını saklar) */
   yenileme?: { onay: boolean; once?: () => void };
   /** Varsayılan: sürekli, listesiz */
@@ -184,7 +191,7 @@ function bostaSuresi(): number {
   return typeof t === "number" && t > 0 ? t : KAMERA_BOSTA_MS;
 }
 
-export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, yenileme, gorunum }: KameraOkutmaProps) {
+export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla = false, tercih = false, yenileme, gorunum }: KameraOkutmaProps) {
   const m = barkodMetinleri(dil);
   const baslikId = useId();
   const pencere = useRef<HTMLDialogElement>(null);
@@ -197,9 +204,14 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, yenileme,
     geriCagir.current = { onKod, onKapat, gorunum, yenileme };
   });
 
-  /** Sayfa kamera için yeniden yüklendi: ses kilitli, kamera bir dokunuşla başlar (dokunuş sesi de açar) */
-  const [dokunusBekleniyor, setDokunusBekleniyor] = useState(yenilendi);
-  const [durum, setDurum] = useState<Durum>(yenilendi ? "dokunus" : "hazirlaniyor");
+  /**
+   * Sayfa kamera için yeniden yüklendi ya da pencere cihazın seçeneğiyle dokunuşsuz açıldı: ses kilitli, kamera bir
+   * dokunuşla başlar (dokunuş sesi de açar)
+   */
+  const [dokunusBekleniyor, setDokunusBekleniyor] = useState(yenilendi || dokunusla);
+  const [durum, setDurum] = useState<Durum>(yenilendi || dokunusla ? "dokunus" : "hazirlaniyor");
+  /** "Bu cihazda kamerayla okut": kutu depodaki değeri gösterir (depo yazmazsa kapalı kalır) */
+  const [tercihAcik, setTercihAcik] = useState(kameraTercihi);
   const [hata, setHata] = useState<KameraHatasi | null>(null);
   const [algilayici, setAlgilayici] = useState<KameraAlgilayici | null>(null);
   const [son, setSon] = useState<Son>(null);
@@ -685,9 +697,11 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, yenileme,
   const yenidenGorunur = kip === "tek" && bekle.ret && durum === "canli";
   const ekranEylemleri = son?.eylemler ?? [];
 
+  /** Dokunuş beklenirken: yenilenen sayfada "Sayfa yenilendi…", seçenekle açılan pencerede yalnız istek */
+  const dokunusMetni = yenilendi ? m.kameraDokunun : m.kameraBaslatDokunun;
   const durumMetni =
     gorunen === "dokunus"
-      ? m.kameraDokunun
+      ? dokunusMetni
       : gorunen === "hata" && hata
         ? kameraHataMetni(hata, dil)
         : gorunen === "yenileniyor"
@@ -753,6 +767,26 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, yenileme,
       ) : null}
     </div>
   );
+
+  /** "Bu cihazda kamerayla okut" (kamera-tercihi.ts): listenin sonunda, listesiz pencerede alt çubuğun üstünde */
+  const tercihKutusu = tercih ? (
+    <label className={cn("flex min-h-12 cursor-pointer items-center gap-3 text-left", listeVar ? "px-4 py-3" : "px-1 py-1")}>
+      <input
+        type="checkbox"
+        data-kamera-tercih=""
+        checked={tercihAcik}
+        onChange={(e) => {
+          kameraTercihiniYaz(e.target.checked);
+          setTercihAcik(kameraTercihi());
+        }}
+        className="size-5 shrink-0 cursor-pointer accent-[#c0f21e]"
+      />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-[14px] leading-5 font-medium text-white/90">{m.kameraTercih}</span>
+        <span className="text-[12px] leading-4 text-white/60">{m.kameraTercihAciklama}</span>
+      </span>
+    </label>
+  ) : null;
 
   return (
     <dialog
@@ -894,6 +928,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, yenileme,
             {sonucBlogu}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-white/10">
               <KameraListesi dil={dil} satirlar={satirlar} adetEnCok={gorunum?.adetEnCok ?? 100_000} onAdet={gorunum?.onAdet ? adetDegistir : undefined} onTuslar={tuslariAc} />
+              {tercihKutusu}
             </div>
           </div>
         ) : null}
@@ -907,6 +942,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, yenileme,
             {gorunum.uyariSatiri ? <p className="text-[#ffb020]">{gorunum.uyariSatiri}</p> : null}
           </div>
         ) : null}
+        {listeVar ? null : tercihKutusu}
         <div className="mx-auto flex w-full max-w-md items-center gap-2">
           {durum === "canli" || durum === "bosta" ? (
             <button

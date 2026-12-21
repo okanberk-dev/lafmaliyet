@@ -43,6 +43,7 @@ import {
   type KameraKesinSonuc,
 } from "../src/lib/barkod/kamera";
 import { kameraSonucunuBildir, TITRESIM } from "../src/components/barkod/geri-bildirim";
+import { kameraTercihi, kameraTercihiniYaz } from "../src/components/barkod/kamera-tercihi";
 import { KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI } from "../src/lib/barkod/kamera-anahtar";
 import { KAMERA_TASLAK_ANAHTARI, KAMERA_TASLAK_EN_ESKI_MS, kameraTaslagiOku, kameraTaslagiYaz } from "../src/lib/barkod/kamera-taslak";
 import { BARKOD_KALIPLARI, BARKOD_METINLERI, barkodMetinleri, kameraHataMetni } from "../src/lib/barkod/metin";
@@ -459,6 +460,7 @@ test("telefonla okutmanın metinleri iki dilde; sayılar şubenin biçiminde, İ
     ["kameraYenilemeOnayi", tr.kameraYenilemeOnayi, en.kameraYenilemeOnayi],
     ["kameraYenileVeAc", tr.kameraYenileVeAc, en.kameraYenileVeAc],
     ["kameraHataDurdu", tr.kameraHataDurdu, en.kameraHataDurdu],
+    ["kameraBaslatDokunun", tr.kameraBaslatDokunun, en.kameraBaslatDokunun],
   ];
   for (const [ad, t, e] of ciftler) {
     assert.ok(t.trim() && e.trim() && t !== e, ad);
@@ -478,6 +480,10 @@ test("telefonla okutmanın metinleri iki dilde; sayılar şubenin biçiminde, İ
   assert.equal(en.kameraAramaHatasi, "Couldn't look the product up. Check the connection and scan again");
   assert.equal(tr.kameraTercih, "Bu cihazda kamerayla okut");
   assert.equal(en.kameraTercih, "Scan with the camera on this device");
+  // Kendiliğinden açılan pencerenin dokunuş cümlesi: sayfa yenilenmedi, "Sayfa yenilendi" denmez
+  assert.equal(tr.kameraBaslatDokunun, "Kamerayı ve okutma sesini açmak için dokunun");
+  assert.equal(en.kameraBaslatDokunun, "Tap to start the camera and the scan sound");
+  assert.ok(tr.kameraDokunun.endsWith(tr.kameraBaslatDokunun) && en.kameraDokunun.endsWith(en.kameraBaslatDokunun), "yenilenen sayfanın cümlesiyle aynı istek");
   assert.equal(barkodMetinleri("sw").kameraGeriAl, "Geri al", "tanınmayan dil Türkçe");
 });
 
@@ -539,9 +545,81 @@ test("kamera penceresi: kapanınca, sekme gizlenince ve bileşen kalkınca izler
   // İzin istemi açıkken hata çıktıysa (okuyucu yüklenemedi) sonradan gelen akış bırakılır, pencere hatada kalır
   assert.match(kamera, /if \(!canli \|\| hataVar \|\| document\.hidden \|\| akis\.current\) \{\s*for \(const t of s\.getTracks\(\)\) t\.stop\(\);/);
   assert.match(kamera, /const hazir = \(\) => \{\s*if \(!canli \|\| hataVar \|\| akis\.current !== s\) return;/);
-  // Yeniden yüklenen sayfada ses kilitli: kamera dokunuşla başlar
-  assert.match(kamera, /useState<Durum>\(yenilendi \? "dokunus" : "hazirlaniyor"\)/);
+  // Yeniden yüklenen sayfada ve cihazın seçeneğiyle dokunuşsuz açılan pencerede ses kilitli: kamera dokunuşla başlar
+  assert.match(kamera, /useState<Durum>\(yenilendi \|\| dokunusla \? "dokunus" : "hazirlaniyor"\)/);
+  assert.match(kamera, /const \[dokunusBekleniyor, setDokunusBekleniyor\] = useState\(yenilendi \|\| dokunusla\);/);
   assert.match(kamera, /useEffect\(\(\) => \{\s*if \(dokunusBekleniyor\) return;/);
+});
+
+test("bu cihazda kamerayla okut: seçenek cihazın deposunda; depo yoksa ya da hata verirse kapalı, yazılamazsa false", (t) => {
+  const onceki = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    if (onceki) Object.defineProperty(globalThis, "localStorage", onceki);
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+  const depo = new Map<string, string>();
+  const sahte = {
+    getItem: (a: string) => depo.get(a) ?? null,
+    setItem: (a: string, d: string) => void depo.set(a, String(d)),
+    removeItem: (a: string) => void depo.delete(a),
+  };
+  Object.defineProperty(globalThis, "localStorage", { value: sahte, configurable: true, writable: true });
+  assert.equal(kameraTercihi(), false, "varsayılan kapalı");
+  assert.equal(kameraTercihiniYaz(true), true);
+  assert.deepEqual([...depo.keys()], [KAMERA_TERCIH_ANAHTARI]);
+  assert.equal(kameraTercihi(), true);
+  assert.equal(kameraTercihiniYaz(false), true);
+  assert.deepEqual([...depo.keys()], [], "kapatınca anahtar silinir");
+  assert.equal(kameraTercihi(), false);
+  // Depo yazmayı reddediyor (doluluk, Safari'nin eski gizli gezinmesi): seçenek açılmadı
+  Object.defineProperty(globalThis, "localStorage", {
+    value: { ...sahte, setItem: () => { throw new Error("QuotaExceededError"); } },
+    configurable: true,
+    writable: true,
+  });
+  assert.equal(kameraTercihiniYaz(true), false);
+  assert.equal(kameraTercihi(), false);
+  // Depoya erişim yasak (çerez engeli): okuma da yazma da hatasız, kapalı
+  Object.defineProperty(globalThis, "localStorage", {
+    get() {
+      throw new Error("SecurityError");
+    },
+    configurable: true,
+  });
+  assert.equal(kameraTercihi(), false);
+  assert.equal(kameraTercihiniYaz(true), false);
+  // Depo hiç yok (sunucu)
+  Object.defineProperty(globalThis, "localStorage", { value: undefined, configurable: true, writable: true });
+  assert.equal(kameraTercihi(), false);
+  assert.equal(kameraTercihiniYaz(true), false);
+});
+
+test("bu cihazda kamerayla okut: okutma ekranında pencere sayfa açılınca bir kez açılır; ses kilitliyse dokunuş bekler", () => {
+  const dugme = read("src/components/barkod/kamera-dugmesi.tsx");
+  const kamera = read("src/components/barkod/kamera-okutma.tsx");
+  // Önce yeniden yükleme anahtarı (kamera için yenilenen sayfa), yoksa okutma ekranında cihazın seçeneği; ziyarette bir kez
+  const etki = dugme.slice(dugme.indexOf("sessionStorage.getItem(KAMERA_YENILE_ANAHTARI)"), dugme.indexOf("}, [disabled, otomatik]);"));
+  assert.ok(etki.length > 0, "yeniden yükleme ve seçenek aynı etkide");
+  assert.match(etki, /if \(yenilendi\) \{\s*otomatikDenendi\.current = true;\s*setKameraAcik\(\{ yenilendi: true \}\);\s*return;\s*\}/);
+  assert.match(etki, /if \(!otomatik \|\| otomatikDenendi\.current\) return;\s*otomatikDenendi\.current = true;/);
+  // Dokunuşsuz açılış: ses açık değilse (tarayıcı sesi yalnız dokunuşla açar; düşük güç kipi de oynatmayı durdurur) dokunuş
+  assert.match(etki, /if \(kameraTercihi\(\)\) setKameraAcik\(\{ yenilendi: false, dokunusla: audioState\(\) !== "ready" \}\);/);
+  assert.ok(etki.indexOf("if (yenilendi) {") < etki.indexOf("if (!otomatik"), "yenilenen sayfa önce");
+  // Elle kapatılan pencere bu ziyarette yeniden açılmaz; sayfaya yeniden gelinince (Next gizli sayfayı yeniden gösterir) açılır
+  assert.match(dugme, /useEffect\(\s*\(\) => \(\) => \{\s*otomatikDenendi\.current = false;\s*\},\s*\[\],\s*\);/);
+  assert.match(dugme, /import \{ audioState \} from "@\/components\/panel\/live\/sounds";/);
+  assert.match(dugme, /import \{ kameraTercihi \} from "\.\/kamera-tercihi";/);
+  assert.match(dugme, /dokunusla=\{kameraAcik\.dokunusla\}/);
+  assert.match(dugme, /tercih=\{otomatik\}/, "seçenek yalnız ona uyan ekranların penceresinde");
+  // Pencere: dokunuş cümlesi yenilenen sayfadan ayrı; seçenek kutusu depoya yazar, depodan okunan değeri gösterir
+  assert.match(kamera, /yenilendi \? m\.kameraDokunun : m\.kameraBaslatDokunun/);
+  assert.match(kamera, /data-kamera-tercih=""/);
+  assert.match(kamera, /kameraTercihiniYaz\(e\.target\.checked\);\s*setTercihAcik\(kameraTercihi\(\)\);/);
+  assert.match(kamera, /const \[tercihAcik, setTercihAcik\] = useState\(kameraTercihi\);/);
+  // Seçenek dosyası mağaza ekranlarının ilk yükünde: kameranın kurallarını (kamera.ts) içe aktarmaz
+  const tercih = read("src/components/barkod/kamera-tercihi.ts");
+  assert.doesNotMatch(tercih, /from "@\/lib\/barkod\/kamera";/);
+  assert.match(tercih, /import \{ KAMERA_TERCIH_ANAHTARI \} from "@\/lib\/barkod\/kamera-anahtar";/);
 });
 
 test("kamera görünümü: liste kamerayı yeniden başlatmaz; bant kesilir; ekran açık kalır; kendiliğinden kapanan kamera hata olur", () => {

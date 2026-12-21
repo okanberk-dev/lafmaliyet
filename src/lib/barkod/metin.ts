@@ -97,6 +97,8 @@ export interface BarkodMetinleri {
   /** Cihaz seçeneği: okutma ekranlarında kamera kendiliğinden açılır */
   kameraTercih: string;
   kameraTercihAciklama: string;
+  /** Cihaz seçeneğiyle dokunuşsuz açılan pencere: ses kilitli, kamera ve ses bir dokunuşla açılır (sayfa yenilenmedi) */
+  kameraBaslatDokunun: string;
   /** Ürün formu: kamera için sayfanın yenilenmesine onay */
   kameraYenilemeOnayi: string;
   kameraYenileVeAc: string;
@@ -171,6 +173,7 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     kameraBarkodAlani: "Barkodu kamerayla okut",
     kameraTercih: "Bu cihazda kamerayla okut",
     kameraTercihAciklama: "Okutma ekranları açılınca kamera kendiliğinden açılır",
+    kameraBaslatDokunun: "Kamerayı ve okutma sesini açmak için dokunun",
     kameraYenilemeOnayi: "Kamerayı açmak için sayfa bir kez yenilenecek. Yazdıklarınız korunur; fiyatları yeniden yazarsınız",
     kameraYenileVeAc: "Yenile ve aç",
   },
@@ -223,6 +226,7 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     kameraBarkodAlani: "Scan the barcode with the camera",
     kameraTercih: "Scan with the camera on this device",
     kameraTercihAciklama: "The camera opens by itself on scanning screens",
+    kameraBaslatDokunun: "Tap to start the camera and the scan sound",
     kameraYenilemeOnayi: "The page will reload once to start the camera. What you typed is kept, except prices",
     kameraYenileVeAc: "Reload and start",
   },
