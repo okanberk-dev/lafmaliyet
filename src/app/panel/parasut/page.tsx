@@ -28,7 +28,7 @@ import { parasutConnection } from "@/server/parasut/client";
 import { parasutConnectQuestion } from "@/server/parasut/connect";
 import { configFrom, hasParasutInvoices, loadInvoiceScope, loadParasutSettings, parasutRedirectUri } from "@/server/parasut/config";
 import { CURSOR_KEY, PENDING_KEY } from "@/server/parasut/keys";
-import { fromSupplier, parseReturnLog, returnTotals, RETURNS_KEY, supplierReturnEntered, type ReturnEntry } from "@/server/parasut/returns";
+import { enteredReturns, fromSupplier, parseReturnLog, returnTotals, RETURNS_KEY, type ReturnEntry } from "@/server/parasut/returns";
 import { ignoredProducts, ignoredSuppliers, unlinkedProducts } from "@/server/parasut/sync";
 
 import { invoiceBreakdown, invoiceStats, type InvoiceMix } from "./breakdowns";
@@ -237,6 +237,12 @@ async function ParasutContent() {
   // Türk lirası toplamı; döviz iadesi kendi para biriminde ayrı (çevrilmez; PARASUT-IADE 4)
   const salesTotals = returnTotals(customerReturns);
   const salesSummary = { count: customerReturns.length, total: salesTotals.total, ...(salesTotals.foreign.length ? { foreign: salesTotals.foreign } : {}) };
+  // Faturalar'a eksi tutarla girilen iade listede kalmaz: tedarikçiye iade ve tedarikçiden gelen iade e-faturası (mal
+  // gerçekten tedarikçiye geri verildiyse; "Kapat" denmiş olan zaten görünmez). İki liste birlikte eşlenir, her eksi fatura
+  // tek iadeyi kapatır (PARASUT-IADE 3)
+  const supplierPending = returnLog.supplier;
+  const fromSupplierPending = returnLog.sales.filter((e) => fromSupplier(e) && !e.dismissedAt);
+  const entered = enteredReturns([...supplierPending, ...fromSupplierPending], negatives);
   const invoiceMix: InvoiceMix[] = invoiceRows.map((r) => ({
     month: r.month,
     origin: r.origin,
@@ -342,13 +348,11 @@ async function ParasutContent() {
         categories={invoiceCategories}
         returns={{
           sales: salesSummary,
-          // Tedarikçiden gelen iade e-faturası: Faturalar'a eksi tutarla girilince (mal gerçekten tedarikçiye geri verildiyse;
-          // tedarikçiye iadeyle aynı kural) ya da yönetici "Kapat" deyince (bir şey yapılmayacak) listede kalmaz
-          fromSupplier: returnLog.sales
-            .filter((e) => fromSupplier(e) && !e.dismissedAt && !supplierReturnEntered(e, negatives))
-            .map(returnRow),
+          // Tedarikçiden gelen iade e-faturası: Faturalar'a eksi tutarla girilince ya da yönetici "Kapat" deyince (bir şey
+          // yapılmayacak) listede kalmaz
+          fromSupplier: fromSupplierPending.filter((e) => !entered.has(e)).map(returnRow),
           // Faturalar'a eksi tutarla girilmiş tedarikçi iadesi listede kalmaz
-          supplier: returnLog.supplier.filter((e) => !supplierReturnEntered(e, negatives)).map(returnRow),
+          supplier: supplierPending.filter((e) => !entered.has(e)).map(returnRow),
         }}
       />
     </>

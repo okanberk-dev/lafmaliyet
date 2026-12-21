@@ -16,7 +16,7 @@
  *   e-faturası hiç listelenmez (eşitleme `drop` ile çıkarır).
  * - **Tedarikçiye iade:** kafenin tedarikçiye iadesi (giden iade e-faturası). Paraşüt bunu satış faturası olarak tutar,
  *   panel satış faturalarını okumaz: tutar panele girmez. Paraşüt sayfası listeler; Faturalar'a aynı tedarikçiye eksi
- *   tutarlı fatura girilince (±31 gün, tutar ±1 ₺) listeden düşer.
+ *   tutarlı fatura girilince (±31 gün, tutar ±1 ₺; her eksi fatura tek iadeyi kapatır: enteredReturns) listeden düşer.
  */
 
 import { sameSupplier, type ReturnSender } from "./mapping";
@@ -91,7 +91,7 @@ export function parseReturnLog(v: unknown): ReturnLog {
 
 /**
  * Satış iadesinin kaydı. Müşterinin adı yazılmaz (KVKK); yalnız tedarikçiden gelende gönderenin adı ve vergi nosu
- * (Faturalar'a eksi tutarla girilince listeden düşsün: supplierReturnEntered)
+ * (Faturalar'a eksi tutarla girilince listeden düşsün: enteredReturns)
  */
 export function salesReturnEntry(
   base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo"> & Partial<Pick<ReturnEntry, "senderBy" | "eInvoiceId" | "currency" | "amountTry">>,
@@ -233,24 +233,67 @@ const dayDiff = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) 
  */
 export const returnAmountTry = (r: Pick<ReturnEntry, "amount" | "currency" | "amountTry">): number | null => (r.currency ? (r.amountTry ?? null) : r.amount);
 
+/** Faturalar'daki kayıt (eksi tutarlıysa tedarikçiye iadenin elle girilmiş karşılığı olabilir) */
+export interface EnteredInvoice {
+  date: string;
+  supplier: string;
+  payable: number;
+  supplierTaxNumber: string | null;
+}
+
 /**
- * Tedarikçiye iade panele elle girilmiş mi: aynı tedarikçinin (ad ya da vergi no) eksi tutarlı faturası, ±31 gün,
- * tutar ±1 ₺. Girilmişse Paraşüt sayfası onu artık göstermez. Döviz iadesi Türk lirası karşılığı yoksa eşleşmez
- * (returnAmountTry).
+ * Bu eksi tutarlı fatura bu iadenin panele elle girilmiş karşılığı olabilir mi: aynı tedarikçi (vergi no ya da ad),
+ * ±31 gün, tutar ±1 ₺. Döviz iadesi Türk lirası karşılığı yoksa eşleşmez (returnAmountTry)
  */
-export function supplierReturnEntered(
-  r: Pick<ReturnEntry, "date" | "amount" | "supplier" | "taxNumber" | "currency" | "amountTry">,
-  invoices: readonly { date: string; supplier: string; payable: number; supplierTaxNumber: string | null }[],
-): boolean {
+export function returnMatchesInvoice(r: Pick<ReturnEntry, "date" | "amount" | "supplier" | "taxNumber" | "currency" | "amountTry">, i: EnteredInvoice): boolean {
   const amount = returnAmountTry(r);
   if (amount === null) return false;
-  return invoices.some(
-    (i) =>
-      i.payable < 0 &&
-      Math.abs(Math.abs(i.payable) - amount) <= 1 &&
-      dayDiff(i.date, r.date) <= 31 &&
-      ((r.taxNumber && i.supplierTaxNumber === r.taxNumber) || (r.supplier ? sameSupplier(i.supplier, r.supplier) : false)),
+  return (
+    i.payable < 0 &&
+    Math.abs(Math.abs(i.payable) - amount) <= 1 &&
+    dayDiff(i.date, r.date) <= 31 &&
+    Boolean((r.taxNumber && i.supplierTaxNumber === r.taxNumber) || (r.supplier ? sameSupplier(i.supplier, r.supplier) : false))
   );
+}
+
+/**
+ * Faturalar'a eksi tutarla girilmiş iadeler (Paraşüt sayfası bunları artık göstermez): tedarikçiye iade ve tedarikçiden
+ * gelen iade e-faturası. Her eksi fatura tek bir iadeyi kapatır (PARASUT-IADE 3; eskiden tek eksi fatura kurala uyan
+ * bütün iadeleri kapatıyordu): liste topluca eşlenir, en çok iade kapanacak biçimde, her iade önce tutarı ve tarihi en
+ * yakın faturayı alır. Dönen küme eşleşen girdilerin kendisi (iki listenin kimlikleri çakışsa da karışmaz)
+ */
+export function enteredReturns<R extends Pick<ReturnEntry, "date" | "amount" | "supplier" | "taxNumber" | "currency" | "amountTry">>(
+  returns: readonly R[],
+  invoices: readonly EnteredInvoice[],
+): Set<R> {
+  // Her iadenin aday faturaları: tutar farkı, sonra gün farkı küçük olan önce (eşitlikte faturanın sırası)
+  const cands = returns.map((r) => {
+    const amount = returnAmountTry(r) ?? 0;
+    return invoices
+      .flatMap((inv, i) => (returnMatchesInvoice(r, inv) ? [{ i, gap: Math.abs(Math.abs(inv.payable) - amount), days: dayDiff(inv.date, r.date) }] : []))
+      .sort((a, b) => a.gap - b.gap || a.days - b.days || a.i - b.i);
+  });
+  // En yakın adayı en yakın olan iade önce yerleşir; yer açmak için öbürü bir sonraki adayına kayar (artan yol): en çok iade
+  // kapanır, hiçbir fatura iki kez sayılmaz
+  const order = returns
+    .map((_, ri) => ri)
+    .filter((ri) => cands[ri].length > 0)
+    .sort((a, b) => cands[a][0].gap - cands[b][0].gap || cands[a][0].days - cands[b][0].days || returns[a].date.localeCompare(returns[b].date) || a - b);
+  const owner = new Map<number, number>();
+  const place = (ri: number, seen: Set<number>): boolean => {
+    for (const { i } of cands[ri]) {
+      if (seen.has(i)) continue;
+      seen.add(i);
+      const cur = owner.get(i);
+      if (cur === undefined || place(cur, seen)) {
+        owner.set(i, ri);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const ri of order) place(ri, new Set());
+  return new Set([...owner.values()].map((ri) => returns[ri]));
 }
 
 /**

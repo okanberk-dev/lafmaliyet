@@ -327,7 +327,10 @@ iki yol da panelin okuduğu listelere değer:
   Tedarikçi e-Fatura kullanıcısıysa iade giden bir iade e-faturasıdır (`direction: outbound`, `IADE`); eşitleme bunları
   listeler (tedarikçi adı `contact_name`, vergi nosu `to_vkn`). Paraşüt sayfası "Tedarikçiye N iade panele girmedi"
   der: Faturalar'da aynı tedarikçiye eksi tutarlı fatura girilince (ad ya da vergi no, ±31 gün, tutar ±1 ₺) listeden
-  kalkar. e-Fatura kullanmayan tedarikçiye iade (e-Arşiv, kâğıt) API'den hiç görünmez: elle eksi fatura girin.
+  kalkar. Her eksi fatura tek bir iadeyi kapatır: aynı tedarikçinin aynı tutarda iki iadesi için iki eksi fatura gerekir.
+  Tedarikçiye iadeler ve tedarikçiden gelen iade e-faturaları birlikte eşlenir; en çok iade kapanacak biçimde, her iade
+  tutarı ve tarihi en yakın faturayı alır. e-Fatura kullanmayan tedarikçiye iade (e-Arşiv, kâğıt) API'den hiç görünmez:
+  elle eksi fatura girin.
 - **Döviz iadesi** (USD, EUR…) kendi para birimiyle saklanır ve gösterilir ("250 USD"), Türk lirasına çevrilmez
   (girdide `currency`). E-fatura listesi kur vermez; gider faturası yolunda Paraşüt'ün kendi kuruyla (`exchange_rate`)
   Türk lirası karşılığı yanında durur ("Paraşüt kuruyla 8.625 ₺", `amountTry`), kur okunamadıysa yazılmaz. Satış

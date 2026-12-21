@@ -12,7 +12,10 @@ import { belgeParasi } from "../src/lib/format";
 import { eInvoiceToDraft, foreignCurrency, isSupplierReturn, shouldImportEInvoice } from "../src/server/parasut/einvoice";
 import type { Resource } from "../src/server/parasut/jsonapi";
 import { billToDraft, customerContactBill, invoicedFrom, isSalesReturn, SALES_RETURN, salesReturnSender, shouldImport } from "../src/server/parasut/mapping";
-import { dismissReturn, fromSupplier, mergeReturns, parseReturnLog, preferBillSender, returnKeys, returnTotals, salesReturnEntry, supplierReturnEntered } from "../src/server/parasut/returns";
+import { dismissReturn, enteredReturns, fromSupplier, mergeReturns, parseReturnLog, preferBillSender, returnKeys, returnMatchesInvoice, returnTotals, salesReturnEntry, type EnteredInvoice } from "../src/server/parasut/returns";
+
+/** Tek iade Faturalar'a eksi tutarla girilmiş mi (topluca eşlemenin tek girdili hâli) */
+const supplierReturnEntered = <R extends Parameters<typeof enteredReturns>[0][number]>(r: R, invoices: EnteredInvoice[]) => enteredReturns([r], invoices).has(r);
 
 /** Sitenin bir siparişinin iadesi: Paraşüt'te satış faturasından "İade oluştur" (gider listesine düşer) */
 function siteRefund(over: { itemType?: string; accountType?: string; code?: string; eDoc?: Record<string, unknown>; currency?: string; rate?: string } = {}) {
@@ -496,4 +499,35 @@ test("PARASUT-IADE 2: adla bulunan kartın vergi nosu gönderenin geçerli ve fa
   assert.equal(returnSenderCard(withRef, "ÖRNEK GIDA A.Ş.", OTHER_VKN, resolve), null);
   // Satış carisi (kart yok ve panelde faturası yok) → GİB kuralı
   assert.equal(salesReturnSender({ knownSupplier: returnSenderCard(resolve, "ÖRNEK GIDA A.Ş.", OTHER_VKN) !== null }), "customer");
+});
+
+// PARASUT-IADE 3: tek eksi fatura kurala uyan bütün iadeleri kapatıyordu (aynı tedarikçi, ±31 gün, ±1 ₺)
+test("PARASUT-IADE 3: her eksi fatura tek iadeyi kapatır; liste topluca, en yakın tutar ve tarihle eşlenir", () => {
+  const who = { supplier: "SÜTAŞ SÜT ÜRÜNLERİ A.Ş.", taxNumber: "7810030532" };
+  const a = { id: "ei:1", date: "2026-11-10", amount: 2200, invoiceNo: null, ...who };
+  const b = { id: "ei:2", date: "2026-11-20", amount: 2200, invoiceNo: null, ...who };
+  const inv = (date: string, payable = -2200): EnteredInvoice => ({ date, supplier: "Sütaş", payable, supplierTaxNumber: null });
+  // Tek eksi fatura iki iadeye de uyuyor: yalnız biri (tarihi en yakın) kapanır
+  assert.deepEqual([...enteredReturns([a, b], [inv("2026-11-18")])].map((e) => e.id), ["ei:2"]);
+  assert.equal(returnMatchesInvoice(a, inv("2026-11-18")), true, "kural tek başına ikisine de uyar");
+  // İki eksi fatura: ikisi de kapanır, her biri kendine en yakını alır
+  assert.deepEqual([...enteredReturns([a, b], [inv("2026-11-18"), inv("2026-11-11")])].map((e) => e.id).sort(), ["ei:1", "ei:2"]);
+  // Tutarı en yakın olan önce: 2.199,50 ₺ 2.200'e, 2.100 ₺'lik iade 2.100,40'a
+  const c = { ...a, id: "ei:3", amount: 2100 };
+  const close = enteredReturns([a, c], [inv("2026-11-10", -2100.4), inv("2026-11-10", -2199.5)]);
+  assert.deepEqual([...close].map((e) => e.id).sort(), ["ei:1", "ei:3"]);
+  // En çok iade kapanacak biçimde: ilk fatura ikisine, ikinci yalnız birine uyuyorsa ikisi de kapanır
+  const near = { ...a, id: "ei:4", date: "2026-11-15" };
+  const far = { ...a, id: "ei:5", date: "2026-12-10" };
+  const both = enteredReturns([near, far], [inv("2026-11-20"), inv("2026-10-20")]);
+  assert.deepEqual([...both].map((e) => e.id).sort(), ["ei:4", "ei:5"], "ei:5 yalnız 20 Kasım'a uyar, ei:4 20 Ekim'e kayar");
+  // Tedarikçiye iade ve tedarikçiden gelen iade aynı faturayı iki kez kullanmaz; kimlikleri çakışsa da karışmaz
+  const out = { ...a, id: "ei:9" };
+  const inc = { ...a, id: "ei:9", sender: "supplier" as const };
+  const once = enteredReturns([out, inc], [inv("2026-11-10")]);
+  assert.equal(once.size, 1);
+  assert.equal(once.has(out) !== once.has(inc), true);
+  // Eksi fatura yok, artı tutar ya da başka tedarikçi: kapanmaz
+  assert.equal(enteredReturns([a, b], []).size, 0);
+  assert.equal(enteredReturns([a], [inv("2026-11-10", 2200), { ...inv("2026-11-10"), supplier: "Kaldi" }]).size, 0);
 });
