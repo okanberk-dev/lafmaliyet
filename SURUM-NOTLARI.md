@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.113.0 (21 Aralık 2026)
+
+- Başka para birimiyle çalışan şubede (ör. Kenya mağazası) haftalık özete girecek en küçük tutar artık Şubeler › şube › Haftalık özetin tabanı'ndan şubenin kendi parasıyla girilebiliyor; girilmezse bugünkü gibi kalır (100, stok farkında 500). Tuzla ve Marina'nın özeti değişmedi.
+
 ## 0.112.0 (21 Aralık 2026)
 
 - Asistan birbirine bağlı birkaç küçük işi (ör. bir ürünün fiyatını değiştirip Tükendi'yi kaldırmak) tek bir plan kartında hazırlayabiliyor: kart her adımı ayrı ayrı gösteriyor, plan ya bütünüyle yapılıyor ya hiç, gerekirse tek dokunuşla geri alınıyor.
