@@ -72,6 +72,29 @@ Okuyucu yalnız metni gönderir; biçim metinden tanınır:
   okuyucuda "AIM kimliği" açılır: okuyucu kodun önüne simgeyi yazar, panel onu atar ve Code 128 kodunu denetlemeden alır.
 - Boş, 80 karakterden uzun ya da yazdırılamayan karakterli metin barkod sayılmaz.
 
+### Aynı barkodun başka yazımı (denk biçimler)
+
+Okuyucu aynı barkodu ayarına göre farklı uzunlukta gönderir: TC21 (DataWedge) baştaki 0'lı EAN-13'ü, yani UPC-A simgesini
+varsayılan olarak 12 hane gönderir; koli kodu 14 hane gelir; UPC-E 8 hane gelir ("Convert UPCE0 To UPCA" açıksa 12 haneli
+UPC-A olarak). Ürün kataloğa başka uzunlukta yazılmışsa (ör. 13 hane) panel yine bulur. Kural kasanınkiyle aynıdır:
+
+- Yalnız rakamdan oluşan 8, 12, 13 ve 14 haneli kod soldan sıfırla 14 haneye tamamlanınca aynıysa aynı barkoddur:
+  `036000291452` (12 haneli UPC-A) = `0036000291452` (13 hane) = `00036000291452` (14 haneli koli kodu). 11 haneli
+  `36000291452` aynı barkod sayılmaz.
+- UPC-E, 12 haneli UPC-A karşılığıyla ve onun 13 ve 14 hanesiyle aynı barkoddur (iki yönde): `04252614` =
+  `042100005264` = `0042100005264`. Sağlaması EAN-8 olarak da tutan 8 haneli kod EAN-8 sayılır (okutmanın biçim tanımasıyla
+  aynı), UPC-A karşılığına bakılmaz. Kasa bugün UPC-E'yi UPC-A'ya açmaz; panel açar.
+- Bulma önce tam eşitliğe bakar (barkod; Ürün bul'da sonra stok kodu); hiçbiri tam tutmazsa aynı barkodun başka yazımına bakar
+  ve **yalnız tek ürün** çıkarsa onu bulur. İki ürün aynı barkodun iki yazımını taşıyorsa (eski kayıt) bulunamadı sayılır:
+  sayım ve mal kabul okutması ürünsüz ("bilinmeyen barkod") yazılır, yanlış ürüne sayım yazılmaz. Ürünler listesinin ve
+  Stok özeti'nin araması ikisini birden listeler; kişi seçer.
+- Bu kural sayımda, mal kabul ve stok çıkışı fişinde (telefonun sözlüğü ve sunucu aynı kuralla eşler), dosyadan açılış
+  sayımında, Ürün bul'da, Ürünler'in arama kutusunda ve listesinde, Stok özeti'nin aramasında geçerlidir. Stok kodu araması
+  değişmez: stok kodu yalnız kendisiyle aranır.
+- Ürün formunda aynı barkodun başka yazımı da çakışmadır (kasanın kuralı: aynı barkod iki ürüne yazılamaz): "Bu barkod bu
+  şubede başka bir üründe: Imported UPC Item (0036000291452)". Ürün kendi barkodunu başka yazımına çevirebilir. Okunan kod
+  olduğu gibi saklanır (okutma satırında 12 hane 12 hane kalır); katalogdaki barkod değişmez.
+
 ## Aynı kod, ses ve titreşim
 
 Aynı kod 1,5 saniye içinde ikinci kez gelirse susturulur (okuyucunun çift okuması, tetiğe iki kez basmak); araya başka kod
@@ -315,6 +338,11 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
   da `numeric`, `decimal` kipi. `kutudaMetinOkutmasi(inputType, data, nitelik)`: okutma kutusu dışındaki kutuda dize
   okutması mı (`barkodDisiKutu` hiç; sayı kutusu `siki` olmadan, öbürü `siki`).
 - `bicim.ts`: `barkodCoz(ham)` → `{tamam, kod, bicim, upcA?}` ya da `{tamam: false, neden: "saglama" | "gecersiz"}`;
+  denk biçimlerin kuralını (`barkodDenkleri`, `gtinDenkleri`, `denkBul`, `yalnizUpcE`, `upcEDaralt`) `src/lib/gs1.ts`'ten
+  yeniden verir: sunucunun ürün bulması ve telefonun sayım sözlüğü okuyucu katmanını içe aktaramaz (tests/barkod-kapsam), tek
+  kopya orada; tests/barkod-denkleri.test.ts kasanın `barkodDenkleri`'sinin kopyasıyla karşılaştırır, veritabanında
+  tests/barkod-denkleri-db.test.ts (`BARKOD_DENK_TEST_DATABASE_URL`: Ürün bul, Ürünler, tekillik, sayım, mal kabul, dosyadan
+  sayım, iki ürün çakışınca bulunamadı, başka şube, kafe);
   `gs1SaglamaHanesi`, `upcEGenislet` (tek kopyası okuyucu katmanının dışında, `src/lib/gs1.ts`: perakende kataloğu da
   oradan alır, okuyucu modüllerini içe aktarmaz); AIM kimliği (`]C0`, `]E0`, `]E4`). `BARKOD_EN_UZUN = 80`.
 - `okutma.ts`: `OkutmaIsleyici.isle(ham, kaynak, zaman)` → okundu / okunamadi / susturuldu; `TEKRAR_SUSTURMA_MS = 1500`

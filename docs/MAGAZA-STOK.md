@@ -104,7 +104,9 @@ yeteneklerin özeti:
 
 - Toplu gönderim en çok 200 olay; aynı kimlik gönderimde iki kez olamaz; daha önce yazılmış kimlik "yinelenen" sayılır.
 - Barkod okutulan metinden kasanın kuralıyla normalleştirilir ve **belgenin şubesinin** kataloğuyla eşlenir (başka şubenin aynı
-  barkodlu ürünü eşlenmez). Bulunmazsa olay ürünsüz yazılır (bilinmeyen barkod); sayımda bitişi durdurmaz (belgede listelenir),
+  barkodlu ürünü eşlenmez): önce tam eşitlik, yoksa aynı barkodun başka yazımı (12 haneli UPC-A ↔ 13 hane, 14 haneli koli
+  kodu, UPC-E ↔ UPC-A; [BARKOD.md](BARKOD.md) › Aynı barkodun başka yazımı) yalnız tek ürün çıkarsa. İki ürün çıkarsa ya da
+  hiçbiri bulunmazsa olay ürünsüz yazılır (bilinmeyen barkod); okunan ham kod olduğu gibi saklanır; sayımda bitişi durdurmaz (belgede listelenir),
   mal kabulde ve çıkışta tamamlamayı durdurur (o adet stoğa giremezdi): ürün kataloğa eklenip yeniden okutulur ya da okutma geri
   alınır.
 - **Arşivdeki ürün** (kasada satılmayan) sayımda eşlenir ve sayılır (rafta durduğu bilgidir; kasa karşılığı yoksa satırı "kasada
@@ -401,7 +403,9 @@ eşleşmeyen barkod "bilinmeyen" görünür ve yine olay olarak gönderilir. Sö
 Sayım sürerken sözlük eskiyebilir (müdür bilinmeyen barkodu yeni ürüne bağlar): yanıt telefonun sözlüğünde olmayan bir `urunId`
 söylerse, "bilinmeyen" diye çizilen kod ürünle yazılırsa ya da tanınan kod sunucuda bilinmeyen kalırsa (`sozlukEskidiMi`) sözlük
 ETag ile yeniden istenir (en sık 30 sn'de bir); satır ve sayılanlar ürünün adıyla görünür.
-UPC-A / UPC-E ve EAN-13'ün birbirine çevrilmesi yapılmaz: barkod katalogdaki haliyle eşlenir (sunucunun kuralı, `okutmaBarkodu`).
+Sözlük sunucunun kuralıyla eşler (`okutmaBarkodu`, sonra `denkBul`): önce tam eşitlik, yoksa aynı barkodun başka yazımı
+(12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E ↔ UPC-A) yalnız tek ürün çıkarsa; iki ürün çıkarsa "bilinmeyen".
+Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
 
 ### Ölçüm
 
@@ -720,7 +724,8 @@ açılışından önceki an kırpılmaz (kâğıtta sayılıp sonra girilen say�
 Önizleme ve yükleme aynı saf planı kurar (`sayimDosyaPlani`, `src/lib/perakende/sayim-dosya.ts`). Satır geçerli, uyarılı ya da
 sorunlu; nedeni kodla, metni şubenin dilinde, satır başına en çok 5 neden.
 
-- Barkod sayım ekranıyla aynı normalleştirmeyle eşlenir (arşivdeki ürün de). Katalogda yoksa sorun: "Unknown barcode: not in
+- Barkod sayım ekranıyla aynı normalleştirmeyle ve aynı kuralla eşlenir (arşivdeki ürün de; tam tutmazsa aynı barkodun başka
+  yazımı yalnız tek ürün çıkarsa). Katalogda yoksa sorun: "Unknown barcode: not in
   this shop's catalogue" (stok kodunda "Unknown SKU…"). Tablo programının sayıya çevirdiği kod (bilimsel gösterim) ve 80
   karakterden uzun barkod sorun.
 - Adetle sayılmayan ürün (metre, kilo) sorun.
@@ -958,7 +963,8 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 ### Süzgeç, arama, sayfa
 
 Süzgeç (tümü, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır, yanıtta
-yalnız sayfanın satırları. Arama adda geçen (büyük küçük harf ve ı/İ ayırmaz), barkodda tam, stok kodunda baştan eşleşir;
+yalnız sayfanın satırları. Arama adda geçen (büyük küçük harf ve ı/İ ayırmaz), barkodda tam ya da aynı barkodun başka yazımıyla
+(12 haneli UPC-A 13 haneli kaydı bulur), stok kodunda baştan eşleşir;
 bilinmeyen ürün kimliğiyle (`#123`) bulunur. Sıra: ada göre (şubenin dili), bilinmeyen ürünler sonda. Telefonda (320 px) satırlar
 kart, sayaçlar iki sütun; 768 px ve üstünde dört sütun. Metinler iki dilde (`src/lib/perakende/stok-ozeti-metin.ts`).
 
@@ -989,4 +995,5 @@ son sayım ve açılış, 10.000 ürünlük ölçüm). Yetki tablosu, menü ve p
 - Eksi bakiye değere katılmaz, ayrıca sayılır; tükenen ürünün değeri 0.
 - Son sayım ve açılış: onaylanmış ya da uygulanmış, deneme kipinde uygulanmamış sayım.
 - Kasanın stok yarısı (özet gönderimi) henüz canlıda değilse ekran boş durumu gösterir.
-- Ekran yalnız okur; barkod okuyucuyla arama ayrıca bağlanmadı (okuyucu klavye gibi yazar, barkod tam eşleşir).
+- Ekran yalnız okur; barkod okuyucuyla arama ayrıca bağlanmadı (okuyucu klavye gibi yazar; barkod tam ya da aynı barkodun
+  başka yazımıyla eşleşir).
