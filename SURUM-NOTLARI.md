@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.120.0 (21 Aralık 2026)
+
+- Ödemeler'de görünen ödemeler tek dokunuşla ödeme listesine dönüyor: tedarikçi başına IBAN, banka ve tutarla tek metin kopyalanıyor ya da WhatsApp ile paylaşılıyor; IBAN'ı eksik tedarikçiler ayrıca gösteriliyor.
+
 ## 0.119.0 (21 Aralık 2026)
 
 - Ayı kapatırken pencere o ayın eksik işlerini (sayım, satış raporu, açık günler, faturalar, harcamalar, su faturası) şube şube ve ilgili ekranın bağlantısıyla gösteriyor; şubesi seçilmemiş ya da işletme geneli faturalar ayrı satırda. Ay yine de kapatılabiliyor.
