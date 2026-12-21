@@ -471,7 +471,8 @@ test("kaynak: şerit yalnız kartın tam hâlinde; düğmeler en az 44 px; sayfa
   const sayfa = read("src/app/panel/page.tsx");
   assert.match(sayfa, /const gosterilen = await onerileriSec\(me, icgoruler\.items\);/);
   assert.match(sayfa, /items=\{gosterilen\}/);
-  assert.match(sayfa, /oneriEylemleri=\{gosterilen\.some\(\(x\) => x\.oneri\) \? \{ ac: asistanOnerisiniAc, kapat: asistanOnerisiniKapat \} : undefined\}/);
+  assert.match(sayfa, /const oneriEylemleri = gosterilen\.some\(\(x\) => x\.oneri\) \? \{ ac: asistanOnerisiniAc, kapat: asistanOnerisiniKapat \} : undefined;/);
+  assert.match(sayfa, /oneriEylemleri=\{oneriEylemleri\}/);
 });
 
 // ---------------------------------------------------------------- kart (sunucuda çizilir)
