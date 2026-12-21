@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * arama ve 50'lik sayfa sunucuda. Kapı `stok.onay` (yönetici, müdür; personel kendi ana ekranına döner: kör sayım). Stoğun
  * para değeri yalnız yöneticide (veri katmanı müdüre hiç döndürmez). Deneme kipinin özeti ayrı sekmede (`?ozet=deneme`).
  * Kafede, "Tümü"de, stoğu kapalı mağazada ve şubesiz kişide veri katmanına inmeden tek cümlelik boş durum. Başlıkta "Listeyi
- * indir" (özet varken ve süzgeçte ürün varken): aynı süzgeç, arama ve sekmeyle bütün satırlar, Excel (eylem
+ * indir" (özet varken ve süzgeçte ürün varken): aynı süzgeç, arama ve sekmeyle bütün satırlar, .xlsx (eylem
  * src/server/actions/magaza-stok-ozeti.ts; değer ve maliyet sütunları yalnız yöneticinin dosyasında)
  */
 export default function MagazaStokPage({ searchParams }: PageProps<"/panel/magaza/stok">) {

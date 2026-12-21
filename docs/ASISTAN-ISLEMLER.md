@@ -821,7 +821,9 @@ işlem geçmişine adıyla); asistan kafeye kurulu kaldığı için mağazanın 
 ve "Tümü"nün asistan yanıtı değişmez; `npm run asistan:bilgi` bilgi tabanını aynı üretir). Girdi asistan mağazaya açılınca
 yazılır. İçe aktarmanın (KP-21) eylemleri magazaIceAktarmaOnizle, magazaIceAktarmaYenidenOnizle, magazaIceAktarmaUygula,
 magazaIceAktarmaGeriAlOnizle, magazaIceAktarmaGeriAl, magazaIceAktarmaDosyasi; asistan bunları da kullanmaz. Mağazanın
-KDV'si (14 Aralık 2026; Ürünler ekranı ve Şube ayarları) magazaKdvKaydet ile seçilir; asistan bunu da yapmaz.
+KDV'si (14 Aralık 2026; Ürünler ekranı ve Şube ayarları) magazaKdvKaydet ile seçilir; asistan bunu da yapmaz. Stok özeti
+ekranının listeyi tablo dosyası (.xlsx) olarak indiren magazaStokOzetiDosyasi'sı (yalnız okur, yöneticinin dosyasında değer ve alış maliyeti
+var) da aynı nedenle asistana girmez: `islem_rehberi`'nde girdisi yok.
 
 ---
 

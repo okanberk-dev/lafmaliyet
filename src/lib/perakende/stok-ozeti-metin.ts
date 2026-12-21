@@ -2,7 +2,7 @@
  * Mağazanın Stok özeti ekranının metinleri, şubenin diline göre (KP-24a; desen src/lib/perakende/urun-metin.ts). Her metin
  * iki dilde; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok (tests/magaza-stok-ozeti.test.ts tarar). Başlıklarda sonda
  * nokta yok. Tutar şubenin para biriminde (fiyatMetni › paraBicimi), an şubenin saat diliminde, sayı şubenin yerel biçimiyle.
- * İndirilen listenin (Excel; src/lib/perakende/stok-ozeti-kitap.ts) başlıkları da buradan, şubenin dilinde.
+ * İndirilen listenin (.xlsx; src/lib/perakende/stok-ozeti-kitap.ts) başlıkları da buradan, şubenin dilinde.
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */

@@ -14,7 +14,7 @@ import { genelMetin } from "./sayim-bitir";
 
 /*
  * Stok özeti başlığındaki "Listeyi indir" düğmesi (docs/MAGAZA-STOK.md › Stok özeti ekranı › Listeyi indir): ekranın
- * süzgeci, araması ve sekmesiyle (gerçek ya da deneme) bütün satırlar, Excel. Dosyayı sunucu yazar, eylemden base64 gelir
+ * süzgeci, araması ve sekmesiyle (gerçek ya da deneme) bütün satırlar, .xlsx. Dosyayı sunucu yazar, eylemden base64 gelir
  * (src/components/magaza/ice-aktarma.tsx indir kalıbı; bu bileşen dosya yazıcısını istemciye taşımaz). Ret şubenin
  * dilinde düğmenin altında yazar. Düğme 44 px (size="lg").
  */

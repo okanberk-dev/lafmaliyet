@@ -135,7 +135,7 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
 }
 
 /**
- * Listeyi indir (Excel): ekranın süzgeci ve aramasıyla bütün satırlar, sayfasız. Kapı ve okuma ekranla aynı
+ * Listeyi indir (.xlsx): ekranın süzgeci ve aramasıyla bütün satırlar, sayfasız. Kapı ve okuma ekranla aynı
  * (`stokOzetiOku`). Özet yoksa ve liste `STOK_DOSYA_EN_COK` satırdan uzunsa reddedilir (kesilmez). Değer ve alış maliyeti
  * sütunları yalnız yöneticide (`maliyetGorur`); müdürün sorgusu alış maliyetini okumaz, dosyasında bu sütunlar hiç yoktur.
  * Dosya adı şube ve bugünün tarihi (şubenin saat diliminde); deneme özetinde adda ve ilk satırda "deneme"

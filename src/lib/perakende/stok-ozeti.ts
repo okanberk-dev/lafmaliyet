@@ -34,7 +34,7 @@ export const STOK_SAYFA_BOYU = 50;
 export const STOK_ARAMA_EN_COK = 200;
 
 /**
- * İndirilen listenin (Excel) en çok satırı: süzgeç ve aramadan sonra bundan uzun liste kesilmez, indirme reddedilir
+ * İndirilen listenin (.xlsx) en çok satırı: süzgeç ve aramadan sonra bundan uzun liste kesilmez, indirme reddedilir
  * ("süzgeçle daraltın"; veri katmanı src/server/perakende/stok-ozeti.ts stokOzetiDosyasi)
  */
 export const STOK_DOSYA_EN_COK = 20_000;

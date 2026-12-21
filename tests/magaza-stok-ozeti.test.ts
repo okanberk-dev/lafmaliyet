@@ -7,7 +7,7 @@
 // metin     İki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlıklarda sonda nokta yok.
 // kaynak    Sayfa kapısı stok.onay; ekran bileşeni veri katmanını içe aktarmaz, değeri yalnız `veri.deger` varken çizer; menü
 //           yalnız mağazada, yalnız yönetici ve müdürde; para sınıfı "hazir" (şubenin para birimi).
-// indirme   Listeyi indir (Excel): sütunlar ve başlıklar şubenin dilinde; değer ve alış maliyeti yalnız maliyetler verilince
+// indirme   Listeyi indir (.xlsx): sütunlar ve başlıklar şubenin dilinde; değer ve alış maliyeti yalnız maliyetler verilince
 //           (müdürün dosyasında başlık da hücre de yok); satırlar verilen sırayla, süzgeçli listenin kendisi; 20.000 satır
 //           sınırı (aşan liste kesilmez, atılır); deneme özetinde dosya adı ve ilk satır "deneme"; tutar şubenin parasında.
 // Veri katmanının karşılığı tests/magaza-stok-ozeti-db.test.ts'te.
@@ -272,7 +272,7 @@ test("menü: Stok özeti yalnız mağazada, yalnız yönetici ve müdürde; Yard
   assert.equal(ekranParadaAcik(`${MAGAZA_STOK_YOLU}?durum=eksi`, "KES"), true);
 });
 
-// ---------------------------------------------------------------- Listeyi indir (Excel)
+// ---------------------------------------------------------------- Listeyi indir (.xlsx)
 
 const KE: StokOzetiKitabiSecenekleri = {
   dil: "en",
@@ -319,7 +319,7 @@ test("indirme: yöneticinin dosyası; sütunlar ve başlıklar şubenin dilinde,
   assert.equal(ws.getCell("D4").numFmt, "@");
   assert.equal(ws.getCell("I4").numFmt, "#,##0");
   assert.equal(ws.getCell("J4").numFmt, "#,##0");
-  assert.equal(ws.views[0]?.ySplit, 2);
+  assert.deepEqual(ws.views[0] as { state?: string; ySplit?: number }, { ...ws.views[0], state: "frozen", ySplit: 2 }, "ilk iki satır dondurulmuş");
   assert.deepEqual(ws.autoFilter, "A2:J9");
   // Türkiye mağazası: Türkçe başlıklar, TRY ve kuruşlu biçim; ₺ işareti hücreye yazılmaz (sayı hücresi)
   const tr = await oku(h.satirlar, { ...TR, maliyetler: MALIYETLER });

@@ -1,5 +1,5 @@
 /**
- * Mağazanın Stok özeti listesinin indirilen dosyası (Excel; docs/MAGAZA-STOK.md › Stok özeti ekranı › Listeyi indir).
+ * Mağazanın Stok özeti listesinin indirilen dosyası (.xlsx; docs/MAGAZA-STOK.md › Stok özeti ekranı › Listeyi indir).
  * Satırlar ekranın satırlarıdır: veri katmanı (src/server/perakende/stok-ozeti.ts stokOzetiDosyasi) ekranla aynı hesap ve
  * süzgeçten geçirir, yalnız sayfaya bölmez. Bu dosya yalnız yazar: süzmez, sıralamaz, değer hesaplamaz.
  *
