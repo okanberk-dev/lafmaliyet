@@ -168,7 +168,8 @@ test("taslak: tutar taslağa hiç yazılmaz (satırda dursa da); boş form ve d�
   assert.deepEqual(Object.keys(JSON.parse(json) as object).sort(), ["d", "f", "g", "k", "l", "not", "s", "t", "ted", "u"]);
   assert.equal(entryDraftOf({ ...form, kind: "duzeltme" }), null, "düzeltme taslak tutmaz");
   assert.equal(entryDraftOf({ ...form, kind: "transfer" }), null, "transfer taslak tutmaz");
-  assert.equal(entryDraftOf({ ...form, lines: [{ ingredientId: "", qty: " ", unit: "", amount: "50" }], supplier: " ", note: "" }), null, "yalnız tutar yazılmış satır taslak açmaz");
+  const amountOnly = [{ ingredientId: "", qty: " ", unit: "", amount: "50" }];
+  assert.equal(entryDraftOf({ ...form, lines: amountOnly, supplier: " ", note: "" }), null, "yalnız tutar yazılmış satır taslak açmaz");
   assert.equal(entryDraftOf({ ...form, lines: [], supplier: "", note: "", invoiceId: "4" }), null, "fatura seçimi tek başına taslak açmaz");
   assert.equal(entryDraftOf({ ...form, invoiceId: "4" })?.invoiceId, 4, "bağlı fatura seçimi taslakta");
 });
@@ -272,6 +273,8 @@ test("taslak: çıkış penceresi taslak duruyorsa kalır der, durmuyorsa (düze
   assert.match(entryLeaveText(true).description, /Bu cihazda kalır/);
   assert.deepEqual([entryLeaveText(false).tone, entryLeaveText(false).confirmLabel], ["danger", "Kaydetmeden çık"]);
   assert.match(entryLeaveText(false).description, /kaybolur/);
+  assert.doesNotMatch(entryLeaveText(true).description, /Tutar/);
+  assert.match(entryLeaveText(true, true).description, /Tutarlar taslakta tutulmaz/, "yöneticinin yazdığı tutar kalmaz, söylenir");
 });
 
 test("taslak: form kişi, şube ve iş günüyle kurulu; kayıtta ve Sil'de silinir, gönderim gövdesine dokunulmaz", () => {

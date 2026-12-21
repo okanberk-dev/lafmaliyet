@@ -197,9 +197,19 @@ export function entryDraftTitle(lines: number): string {
   return lines ? `Yarım kalan mal girişi: ${lines} kalem` : "Yarım kalan mal girişi";
 }
 
-/** Kayıt yapılmadan çıkış penceresinin metni: taslak bu cihazda duruyorsa kalır, durmuyorsa kaybolur */
-export function entryLeaveText(kept: boolean): { description: string; confirmLabel: string; tone: "danger" | "primary" } {
+/** Taslağın tutmadığı tutarların cümlesi (yöneticiye; sonda nokta) */
+export const ENTRY_DRAFT_NO_AMOUNTS = "Tutarlar taslakta tutulmaz; gerekirse yeniden yazın.";
+
+/**
+ * Kayıt yapılmadan çıkış penceresinin metni: taslak bu cihazda duruyorsa kalır (yöneticinin yazdığı tutarlar hariç),
+ * durmuyorsa (düzeltme, transfer, gizli pencere, dolu depolama) kaybolur
+ */
+export function entryLeaveText(kept: boolean, amounts = false): { description: string; confirmLabel: string; tone: "danger" | "primary" } {
   return kept
-    ? { description: "Yazdığınız satırlar henüz kaydedilmedi. Bu cihazda kalır; bugün Mal girişi'ne dönünce geri yükleyebilirsiniz.", confirmLabel: "Sayfadan çık", tone: "primary" }
+    ? {
+        description: `Yazdığınız satırlar henüz kaydedilmedi. Bu cihazda kalır; bugün Mal girişi'ne dönünce geri yükleyebilirsiniz.${amounts ? ` ${ENTRY_DRAFT_NO_AMOUNTS}` : ""}`,
+        confirmLabel: "Sayfadan çık",
+        tone: "primary",
+      }
     : { description: "Yazdığınız satırlar henüz kaydedilmedi; sayfadan çıkarsanız kaybolur.", confirmLabel: "Kaydetmeden çık", tone: "danger" };
 }
