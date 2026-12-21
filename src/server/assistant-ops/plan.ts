@@ -2,12 +2,12 @@ import "server-only";
 
 import { QuestionError } from "@/lib/assistant/ask";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
-import { OP_META } from "@/lib/assistant/op-contract";
+import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
 import { OP_INPUTS, PLAN_INPUT, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
 import { clashMessage, planCardBody, planClash, planReads, planShortId, readsWarning, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan } from "@/lib/assistant/plan-steps";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
-import type { BranchScope } from "@/lib/branches";
+import type { BranchRow, BranchScope } from "@/lib/branches";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { listBranches } from "@/server/branches";
 
@@ -30,7 +30,43 @@ function doubleConfirm(name: OpName, card: Pick<OpCard, "confirmAmounts">): void
 
 export interface PlanUser {
   id: number;
-  role: "admin" | "staff";
+  role: "admin" | "manager" | "staff";
+  /** Müdürün şubesi (oturumdan; müdürde hep dolu). Yöneticide yok sayılır */
+  branchId?: string | null;
+}
+
+/** Personelin (ve şubesi okunamayan müdürün) ret metni: hiçbir kart açılmaz */
+export const ROLE_REFUSAL = "İşlem kartını yalnız yönetici ve şubesinde müdür açabilir.";
+
+/** Müdürün kartı başka şubeye düştüyse (kütük kendi şubesine daraldığı için olmamalı; ikinci denetim) */
+export const OWN_BRANCH_ONLY = "Müdür yalnız kendi şubesinin kartını açar; hiçbir şey değişmedi.";
+
+/**
+ * Rolün önizleme bağlamı (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19). Yönetici: seçili kapsam ve bütün şubeler. Müdür: kapsam
+ * ve şube kütüğü kendi şubesine daralır (başka şubenin adı verilse de bulunamaz; "Tümü" sorusu da çıkmaz), önizleme müdürün
+ * kurallarıyla çalışır (`role`: sayımda personelin ay kuralı, vardiyada ücretsiz kart). Personel ve şubesi etkin olmayan
+ * müdür: ret
+ */
+async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: BranchScope; branches: BranchRow[]; role: OpRole }> {
+  const branches = await listBranches();
+  if (me.role === "admin") return { scope, branches, role: "admin" };
+  const own = me.role === "manager" && me.branchId ? branches.filter((b) => b.id === me.branchId && b.active) : [];
+  if (!own.length) throw new ToolInputError(ROLE_REFUSAL);
+  return { scope: own[0].id, branches: own, role: "manager" };
+}
+
+/**
+ * Müdürün kartında tutar yok (AS1-6; docs/ROLLER.md › Müdür: maaş, işçilik tutarı ve part-time'ın günlük ücreti ona
+ * kapalı): Para etkisi ve kişiye bağlı satır düşer. Önizleme müdürde zaten hesaplamaz (NO_WAGES); bu ikinci kat. Yöneticinin
+ * kartı aynı nesne (bayt bayt değişmez)
+ */
+function forRole<C extends Pick<OpCard, "money" | "lines">>(role: OpRole, card: C): C {
+  return role === "admin" ? card : { ...card, money: [], lines: card.lines.filter((l) => !l.personal) };
+}
+
+/** Müdürün kartı yalnız kendi şubesinin: önizlemenin şubesi başka (ya da işletme geneli) ise ret */
+function ownBranch(me: PlanUser, branch: string | null): void {
+  if (me.role !== "admin" && branch !== me.branchId) throw new ToolInputError(OWN_BRANCH_ONLY);
 }
 
 /**
@@ -39,15 +75,19 @@ export interface PlanUser {
  * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için
  */
 export async function planOp(me: PlanUser, name: OpName, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[] }): Promise<OpCard> {
-  // Rol araç listesi kurulurken de denetlenir (uç yalnız yöneticiye açılır); burada ikinci kez
-  if (me.role !== "admin") throw new ToolInputError("İşlem kartını yalnız yönetici açabilir.");
-  if (!(OP_META[name].roles as readonly string[]).includes(me.role)) throw new ToolInputError("Bu işlemin kartını bu rol açamaz.");
+  // Rol araç listesi kurulurken de denetlenir (uç personele kapalı, müdüre yalnız kendi araçları); burada ikinci kez,
+  // sözleşmenin roles'uyla (AS1-6)
+  if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
+  if (!opAllowed(name, me.role)) throw new ToolInputError("Bu işlemin kartını bu rol açamaz.");
   const parsed = OP_INPUTS[name].safeParse(raw);
   if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
   const input = parsed.data;
   const now = ctx.now ?? new Date();
+  const rc = await roleContext(me, ctx.scope);
   const preview = PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<{ card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null }> };
-  const plan = await preview.preview(input, { userId: me.id, scope: ctx.scope, branches: await listBranches(), now, turns: ctx.turns });
+  const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role });
+  ownBranch(me, previewed.branch);
+  const plan = { ...previewed, card: forRole(rc.role, previewed.card) };
   doubleConfirm(name, plan.card);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
@@ -78,13 +118,13 @@ function stepError(e: unknown, k: number, name: OpName): unknown {
  * Burada da hiçbir eylem çağrılmaz.
  */
 export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[] }): Promise<OpCard> {
-  if (me.role !== "admin") throw new ToolInputError("İşlem kartını yalnız yönetici açabilir.");
+  if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   const parsed = PLAN_INPUT.safeParse(raw);
   if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
   const steps: { name: OpName; input: unknown }[] = [];
   for (const [i, a] of parsed.data.adimlar.entries()) {
     const k = i + 1;
-    if (!(OP_META[a.islem].roles as readonly string[]).includes(me.role)) throw new ToolInputError(`${k}. adım (${a.islem}): bu işlemin kartını bu rol açamaz.`);
+    if (!opAllowed(a.islem, me.role)) throw new ToolInputError(`${k}. adım (${a.islem}): bu işlemin kartını bu rol açamaz.`);
     let json: unknown;
     try {
       json = JSON.parse(a.girdi);
@@ -99,12 +139,14 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     steps.push({ name: a.islem, input: input.data });
   }
   const now = ctx.now ?? new Date();
-  const branches = await listBranches();
+  const rc = await roleContext(me, ctx.scope);
   const built: Built[] = [];
   // Sırayla: soru ilk belirsiz adımdan gelir, kullanıcı tek tek yanıtlar
   for (const [i, st] of steps.entries()) {
     try {
-      built.push(await previewOf(st.name).preview(st.input, { userId: me.id, scope: ctx.scope, branches, now, turns: ctx.turns }));
+      const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role });
+      ownBranch(me, b.branch);
+      built.push({ ...b, card: forRole(rc.role, b.card) });
       doubleConfirm(st.name, built[i].card);
     } catch (e) {
       throw stepError(e, i + 1, st.name);

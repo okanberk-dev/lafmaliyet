@@ -140,3 +140,16 @@ export function allAssistantTools(mcp: readonly ToolDef[], deps: AssistantToolDe
   const plan = deps.planSteps ? [planTool({ planSteps: deps.planSteps })] : [];
   return [...assistantTools(mcp, deps), ...readTools(deps), ...stockTools(deps), islemRehberiFor(deps) as unknown as AssistantTool, ...opTools(deps), ...plan];
 }
+
+/**
+ * Müdürün listesi (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19), sabit sırada: yalnız stok okumaları (stok_durumu ve
+ * stok_hareketleri; ne gördüğünü araç oturumdaki rolden süzer: miktar, değer ve tutar yok) ve müdüre açık işlem araçları
+ * (sözleşmenin `roles`'u: vardiya, zayi / ikram, sayım). Claude bağlantısının araçları (ciro, kâr, maliyet, ödemeler),
+ * operasyon okumaları, panel ve işlem rehberi, dönem ve mühür (yalnız yöneticinin) ve çok adımlı plan yok
+ */
+export function managerAssistantTools(deps: OpToolDeps & StockToolDeps): AssistantTool[] {
+  return [...stockTools(deps).filter((t) => MANAGER_READS.includes(t.name)), ...opTools(deps, "manager")];
+}
+
+/** Müdürün okuma araçları (yalnız stok; ikisi de müdüre tutarsız görünüm verir) */
+export const MANAGER_READS: readonly string[] = ["stok_durumu", "stok_hareketleri"];

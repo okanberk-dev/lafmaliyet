@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import { QuestionError } from "@/lib/assistant/ask";
 import { guideLink, guidesFor, searchGuides } from "@/lib/assistant/guides";
-import { moneyLines, OP_META, personalMoneyNote, signedPara } from "@/lib/assistant/op-contract";
+import { moneyLines, OP_META, opAllowed, personalMoneyNote, signedPara, type OpRole } from "@/lib/assistant/op-contract";
 import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
@@ -29,7 +29,8 @@ import type { AssistantTool, ToolContext } from "./tool-adapter";
  * bu yanıtta açılan kart sayısı ve konuşma (yalnız netleştirme okur: kullanıcının kendi sözü)
  */
 export interface OpToolContext extends ToolContext {
-  user?: { id: number; role: "admin" | "staff" };
+  /** Soran; müdürde şubesiyle (AS1-6: kart yalnız onun şubesinde ve onun işlemlerinde açılır, plan.ts) */
+  user?: { id: number; role: "admin" | "manager" | "staff"; branchId?: string | null };
   emitCard?: (card: OpCard) => void;
   emitQuestion?: (question: Question) => void;
   turns?: readonly AssistantTurn[];
@@ -110,7 +111,8 @@ async function withCardSlot(c: OpToolContext, open: () => Promise<OpCard>): Prom
   };
   c.signal?.addEventListener("abort", release, { once: true });
   try {
-    if (c.user?.role !== "admin") throw new ToolInputError("İşlem kartını yalnız yönetici açabilir.");
+    // Personel hiçbir kart açamaz; müdürün hangi işlemi açabileceği sözleşmeden (plan.ts › opAllowed)
+    if (c.user?.role !== "admin" && c.user?.role !== "manager") throw new ToolInputError("İşlem kartını yalnız yönetici ve şubesinde müdür açabilir.");
     const card = await open();
     // Süre doldu ya da durduruldu: model başarısız saydı, kart ekrana konmaz (plan satırı açıldıysa süresi dolar)
     if (c.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
@@ -143,8 +145,12 @@ export function planTool(deps: Required<Pick<OpToolDeps, "planSteps">>): Assista
   };
 }
 
-export function opTools(deps: OpToolDeps): AssistantTool[] {
-  return OP_SPECS.map((spec) => ({
+/**
+ * İşlem araçları, katalog sırasıyla. `role` verilirse yalnız o rolün açabildikleri (müdürün listesi, AS1-6: sözleşmenin
+ * `roles`'u; yöneticide bütün liste, bayt bayt aynı)
+ */
+export function opTools(deps: OpToolDeps, role: OpRole = "admin"): AssistantTool[] {
+  return OP_SPECS.filter((spec) => opAllowed(spec.name, role)).map((spec) => ({
     name: spec.name,
     title: spec.title,
     label: spec.label,

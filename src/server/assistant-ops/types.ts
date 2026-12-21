@@ -25,6 +25,11 @@ export interface PreviewCtx {
    * bakılır: "cuma" hafta sınırında mı, ödemenin tekrarı söylendi mi. Verilmezse (sesli kanal) bu iki soru sorulmaz
    */
   turns?: readonly AssistantTurn[];
+  /**
+   * Kartı açanın rolü (AS1-6): müdür kendi şubesinde, eylemin müdüre uyguladığı kuralla (sayımda personelin ay kuralı ve
+   * mühürlü ay). Verilmezse yönetici
+   */
+  role?: "admin" | "manager";
 }
 
 /** Kartın sunucunun yazdığı kısmı (kimlik, süre, araç ve asistanın notu sonra eklenir) */

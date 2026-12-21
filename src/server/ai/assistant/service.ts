@@ -13,8 +13,8 @@ import { sameOrigin } from "@/server/same-origin";
 
 import { assistantClient, assistantStatus, finishAssistantCall, startAssistantCall } from "../claude";
 import type { AssistantDeps } from "./handler";
-import { contextBlock } from "./prompt";
-import { ASSISTANT_TOOLS } from "./tools";
+import { contextBlock, MANAGER_PROMPT } from "./prompt";
+import { ASSISTANT_TOOLS, MANAGER_TOOLS } from "./tools";
 
 /*
  * Panel asistanının gerçek bağımlılıkları (uç: src/app/api/asistan/route.ts; kurallar handler.ts'te). Araçlar AÇIK
@@ -32,8 +32,10 @@ export const liveAssistantDeps: AssistantDeps = {
   sameOrigin,
   user: async () => {
     const u = await getCurrentUser();
-    // Asistan yalnız yöneticinin (handler "admin" ister); öteki roller "staff" düzeyinde reddedilir
-    return u ? { id: u.id, role: adminLevel(u.role) } : null;
+    if (!u) return null;
+    // Müdür kendi şubesiyle (AS1-6; handler şubesiz müdürü reddeder); öteki roller "staff" düzeyinde reddedilir
+    if (u.role === "manager") return { id: u.id, role: "manager", branchId: u.branchId ?? null };
+    return { id: u.id, role: adminLevel(u.role) };
   },
   status: (userId) => assistantStatus(userId),
   start: (userId, opts) => startAssistantCall(userId, undefined, undefined, opts),
@@ -42,12 +44,15 @@ export const liveAssistantDeps: AssistantDeps = {
     const { scope, branches } = await ekranKapsami(page?.branch);
     return chatReceiptBlock(userId, photoId, scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null));
   },
-  setup: async (page) => {
+  setup: async (page, me) => {
+    // Müdürün kapsamı kilitli şubesi (branchScope ve withBranchScope müdürün kilidini uygular); araçları ve istemi kendi (AS1-6)
     const branch = await ekranKapsami(page?.branch);
+    const manager = me?.role === "manager";
     const now = new Date();
     return {
       client: assistantClient(),
-      tools: ASSISTANT_TOOLS,
+      ...(manager ? { system: MANAGER_PROMPT } : {}),
+      tools: manager ? MANAGER_TOOLS : ASSISTANT_TOOLS,
       toolCtx: { base: "", now },
       context: contextBlock({ today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.label }),
       scoped: (fn) => withBranchScope(branch.scope, fn),
