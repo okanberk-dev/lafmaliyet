@@ -574,6 +574,8 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         undo: "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
         undoable: true,
         warnings,
+        // Yüksek risk (§ 4.7, AS1-5): Onayla'dan sonra faturanın tutarı yeniden yazılır
+        confirmAmounts: [{ label: "Faturanın tutarı", amount: inv.payable }],
       },
       args: { invoiceId: inv.id, status, date, via: status === "paid" ? (input.odemeSekli ?? null) : null, separately: Boolean(input.ayricaOdendi) },
       before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt },
@@ -653,6 +655,8 @@ const supplierPayment: OpPreview<"tedarikci_odemesi_ekle", z.output<typeof suppl
         undo: "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
         undoable: false,
         warnings,
+        // Yüksek risk (§ 4.7, AS1-5): Onayla'dan sonra ödemenin tutarı yeniden yazılır
+        confirmAmounts: [{ label: "Ödemenin tutarı", amount: input.tutar }],
       },
       args: { cardId: card.id, amount: input.tutar, date: input.tarih, method: input.odemeSekli, mode: input.dagitim === "otomatik" ? "auto" : "none", note },
       before: {},

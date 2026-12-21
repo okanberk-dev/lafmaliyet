@@ -40,6 +40,8 @@ const zReceiptPhoto = z
   .positive()
   .optional()
   .describe("Kullanıcının sohbete eklediği fiş fotoğrafının kimliği: yalnız mesajdaki <fis_fotografi fisFotografi=N> bloğundaki N; fotoğraf yoksa verme, uydurma");
+/** Ay (YYYY-AA) */
+const zMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Ay YYYY-AA olmalı");
 const zMoney = (what: string) => z.number({ message: `${what} sayı olmalı` }).finite().max(100_000_000, `${what} çok büyük`);
 
 /** Vardiya hücresinin metni (tek kişi ve toplu vardiya kartı aynı kural) */
@@ -237,6 +239,52 @@ export const OP_INPUTS = {
       not: zNote,
     })
     .strict(),
+  personel_ise_giris: z
+    .object({
+      sube: zSube,
+      kisi: zName("Kişinin adı").describe("İşe giren kişinin adı soyadı (Maaşlar'da görünecek ad)"),
+      tur: z.enum(["tam_zamanli", "part_time"]).describe("Çalışma türü; kullanıcı söylemediyse sor"),
+      netMaas: zMoney("Net maaş").positive("Net maaş sıfırdan büyük olmalı").optional().describe("Tam zamanlıda aylık net maaş (₺); part-time'da verme"),
+      gunlukUcret: zMoney("Günlük ücret").positive("Günlük ücret sıfırdan büyük olmalı").max(100_000, "Günlük ücret çok büyük").optional().describe("Part-time'da günlük ücret (₺); tam zamanlıda verme"),
+      ekOdeme: zMoney("Ek ödeme").min(0, "Ek ödeme negatif olamaz").optional().describe("Aylık ek ödeme (yol, prim; ₺). Söylenmediyse verme"),
+      yemekKarti: z.boolean().optional().describe("Yemek kartı verilecek mi; kullanıcı açıkça söylemedikçe verme (varsayılan hayır)"),
+      baslangicAyi: zMonth.optional().describe("İşe başladığı ay (YYYY-AA); verilmezse bu ay"),
+      not: zNote,
+    })
+    .strict(),
+  personel_bitis_ayi: z
+    .object({
+      sube: zSube,
+      kisi: zName("Kişinin adı").describe("Maaşlar'daki kişinin adı"),
+      sonAy: zMonth.nullable().describe("Son çalıştığı ay (YYYY-AA; o aydan sonra maaş hesabına girmez). null: bitiş ayını kaldır (yeniden çalışıyor)"),
+      not: zNote,
+    })
+    .strict(),
+  personel_ucret_degistir: z
+    .object({
+      sube: zSube,
+      kisi: zName("Kişinin adı").describe("Maaşlar'daki kişinin adı"),
+      netMaas: zMoney("Net maaş").positive("Net maaş sıfırdan büyük olmalı").optional().describe("Tam zamanlının yeni aylık net maaşı (₺)"),
+      gunlukUcret: zMoney("Günlük ücret").positive("Günlük ücret sıfırdan büyük olmalı").max(100_000, "Günlük ücret çok büyük").optional().describe("Part-time'ın yeni günlük ücreti (₺)"),
+      ekOdeme: zMoney("Ek ödeme").min(0, "Ek ödeme negatif olamaz").optional().describe("Yeni aylık ek ödeme (yol, prim; ₺); yalnız kullanıcı söylediyse"),
+      ay: zMonth.optional().describe("Değişikliğin ayı (YYYY-AA); verilmezse bu ay"),
+      kapsam: z
+        .enum(["bu_aydan_itibaren", "yalniz_bu_ay"])
+        .describe("bu_aydan_itibaren: o ay ve sonrası (önceki aylar eski tutarla kalır); yalniz_bu_ay: yalnız o ay, sonraki ay eski tutarına döner. Kullanıcı söylemediyse sor, kendin seçme"),
+      not: zNote,
+    })
+    .strict()
+    .refine((v) => v.netMaas !== undefined || v.gunlukUcret !== undefined || v.ekOdeme !== undefined, "Değişecek tutarı verin (net maaş, günlük ücret ya da ek ödeme)"),
+  recete_degisikligi_oner: z
+    .object({
+      urun: zName("Ürün adı").describe("Menüdeki ürünün adı (ör. 'Latte')"),
+      boy: zSize.optional().describe("M, L ya da Tek; ürünün birden çok boyu varsa zorunlu"),
+      hammadde: zName("Hammadde adı").describe("Reçetedeki ya da eklenecek hammaddenin paneldeki adı"),
+      miktar: z.number({ message: "Miktar sayı olmalı" }).finite().positive("Miktar sıfırdan büyük olmalı").max(1_000_000, "Miktar çok büyük").describe("Bir porsiyondaki yeni miktar, hammaddenin reçete biriminde (ör. ml, g, adet)"),
+      aciklama: z.string().trim().max(300, "Açıklama en çok 300 karakter").optional().describe("Onaylayacak yöneticiye not (neden); isteğe bağlı"),
+      not: zNote,
+    })
+    .strict(),
 } as const;
 
 export type OpName = keyof typeof OP_INPUTS;
@@ -367,6 +415,34 @@ export const OP_SPECS: readonly OpSpec[] = [
     description:
       "Vardiya planında TEK bir günün bütün hücrelerini (çalışma ve izin) boşaltmak için onay kartı hazırlar (ör. kafe o gün kapalı). Yalnız kullanıcı açıkça 'o günü boşalt / temizle' derse. Kart boşalacak her hücreyi kırmızı gösterir; tek Geri al hepsini geri yazar. Kapalı aya düşen gün boşaltılmaz. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
   },
+  {
+    name: "personel_ise_giris",
+    label: "İşe giriş kartı",
+    title: "Yeni personeli maaş listesine ekle (işe giriş)",
+    description:
+      "İşe giren TEK bir kişiyi Maaşlar'a eklemek için onay kartı hazırlar: şube, tam zamanlı ya da part-time, net maaş ya da günlük ücret, başladığı ay. Kart aylık bordro maliyetini gösterir; maaş tutarı yalnız kartta görünür, sana gelmez. Yüksek riskli: kullanıcı kartta tutarı yeniden yazarak onaylar. Vardiya / hesap bağlantısı kurmaz (Maaşlar ekranından). Kapalı aya yazılmaz. Geri alması yalnız ekrandan. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
+  },
+  {
+    name: "personel_bitis_ayi",
+    label: "İşten çıkış kartı",
+    title: "Personelin son çalıştığı ayı gir (işten çıkış)",
+    description:
+      "Maaşlar'daki TEK bir kişinin son çalıştığı ayı girmek (o aydan sonra maaş hesabına girmez) ya da bitiş ayını kaldırmak (sonAy null) için onay kartı hazırlar. Kişi silinmez; önceki aylar değişmez. Kart aylık bordro maliyetine etkisini gösterir (tutar yalnız kartta). Kapalı ayı değiştiren bitiş ayı yazılmaz.",
+  },
+  {
+    name: "personel_ucret_degistir",
+    label: "Ücret kartı",
+    title: "Personelin net maaşını ya da günlük ücretini değiştir",
+    description:
+      "Maaşlar'daki TEK bir kişinin net maaşını (tam zamanlı), günlük ücretini (part-time) ya da ek ödemesini bir aydan itibaren ya da yalnız o ay için değiştirmek için onay kartı hazırlar; önceki aylar hiçbir zaman değişmez. Kullanıcı 'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor (kapsam). Kart eski → yeni ücreti ve bordro maliyetinin farkını gösterir; tutarlar yalnız kartta görünür, sana gelmez. Yüksek riskli: kullanıcı kartta tutarı yeniden yazarak onaylar. Kapalı aya yazılmaz.",
+  },
+  {
+    name: "recete_degisikligi_oner",
+    label: "Reçete önerisi kartı",
+    title: "Reçetede tek satırı değiştirme önerisi aç",
+    description:
+      "Bir ürünün (bir boyun) reçetesinde TEK bir hammaddenin miktarını değiştirmek ya da reçeteye yeni hammadde satırı eklemek için ÖNERİ kartı hazırlar. Reçete hemen değişmez: öneri Onaylar'a düşer, yönetici orada karşılaştırıp onaylar. Kart satırın eski → yeni miktarını ve onaylanırsa birim maliyet ile kâr farkını gösterir. Satır silme, bütün reçeteyi yazma ve toplu değişiklik bu araçla olmaz (Reçeteler ekranından).",
+  },
 ];
 
 export const OP_NAMES = OP_SPECS.map((s) => s.name);
@@ -415,5 +491,5 @@ export const PLAN_SPEC = {
   label: "Çok adımlı plan kartı",
   title: "Birden çok işlemi tek kartta sırayla yap",
   description:
-    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; tek Onayla adımları sırayla uygular, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
+    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; tek Onayla adımları sırayla uygular, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, personel_ise_giris) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
 } as const;

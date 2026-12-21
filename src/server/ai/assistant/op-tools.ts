@@ -12,12 +12,12 @@ import { z } from "zod";
 
 import { QuestionError } from "@/lib/assistant/ask";
 import { guideLink, guidesFor, searchGuides } from "@/lib/assistant/guides";
-import { moneyLines, OP_META, signedPara } from "@/lib/assistant/op-contract";
+import { moneyLines, OP_META, personalMoneyNote, signedPara } from "@/lib/assistant/op-contract";
 import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
 import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, PLAN_INPUT, PLAN_SPEC, type OpName } from "@/lib/assistant/op-specs";
-import { lineText, planStepsOf, type OpPlanStepCard } from "@/lib/assistant/ops";
+import { lineText, PERSONAL_LINE_TEXT, planStepsOf, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { BranchRow } from "@/lib/branches";
 import { modposNames } from "@/lib/modpos/kapsam";
@@ -72,9 +72,10 @@ function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">): Record<string
   // Kişiye bağlı tutar (vardiyada part-time ücreti) modele gitmez: kişi başına ücret yalnız kartta (docs/CLAUDE-BAGLANTISI.md)
   const personal = isOpName(card.tool) && OP_META[card.tool].moneyPersonal === true;
   return {
-    satirlar: card.lines.map((l) => `${l.label}: ${lineText(l)}`),
+    // Kişiye bağlı satır (maaş, günlük ücret; AS1-5) değersiz: yalnız kartta
+    satirlar: card.lines.map((l) => `${l.label}: ${l.personal ? PERSONAL_LINE_TEXT : lineText(l)}`),
     // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
-    ...(money.length ? { paraEtkisi: personal ? ["Part-time ücret farkı kartta gösterildi (tutar yalnız kartta)"] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim)}`) } : {}),
+    ...(money.length ? { paraEtkisi: personal && isOpName(card.tool) ? [personalMoneyNote(card.tool)] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim)}`) } : {}),
   };
 }
 

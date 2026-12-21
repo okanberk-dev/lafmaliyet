@@ -134,15 +134,21 @@ const PAYMENT = /\bkira((s|y|n|d|m|lar)\w*)?\b|\bmaas|\bsgk|\baidat|\baboneli[kg
 /** Hatırlatıcı aylık ödeme mi: kira ve maaş türü, ödeme türlerinde adında kira, maaş, SGK, aidat ya da abonelik geçen */
 export const paidMonthly = (tur: string, baslik: string): boolean => tur === "kira" || tur === "maas" || (tur !== "diger" && PAYMENT.test(fold(baslik)));
 
+/** Ücret değişikliği (AS1-5): maaş, ücret, yevmiye ya da zam söylenmiş */
+export const PAY_CHANGE = /\bmaas|\bucret|\byevmiye|\bzam(?:[imdlt]\w*)?\b/;
+/** Ücret isteğinin sade sözleri (yalnız ücret kartı; hatırlatıcının sözlüğü değişmez): "Ahmet'in net maaşı 40 bin olsun" */
+export const PAY_WORDS: readonly string[] = ["maas", "ucret", "yevmiye", "zam", "net", "gunluk"];
+
 /**
- * Ay bazlı değişiklik: şu aydan itibaren mi, yalnız bu ay mı. Bugünkü işlemlerde tek karşılığı aylık ödemenin
- * hatırlatıcısıdır (paidMonthly); ay bazlı ayar ve ücret işlemleri gelince aynı soruyu kullanır. `month`: ilk dönem (YYYY-AA).
- * `names` yalnız şubelerdir: başlığı asistan kullanıcının sözünden yazar, "kira depozitosu" ve "gecikmiş kira" sade görünürdü
+ * Ay bazlı değişiklik: şu aydan itibaren mi, yalnız bu ay mı. Aylık ödemenin hatırlatıcısı (paidMonthly) ve ücret
+ * değişikliği (AS1-5, personel_ucret_degistir) kullanır. `month`: ilk dönem (YYYY-AA). Hatırlatıcıda `names` yalnız
+ * şubelerdir: başlığı asistan kullanıcının sözünden yazar, "kira depozitosu" ve "gecikmiş kira" sade görünürdü. Ücrette
+ * kişinin kayıttaki adı ve PAY_WORDS da verilir; `topic` ücretin sözü (PAY_CHANGE). Verilmezse hatırlatıcının kuralı (PAYMENT)
  */
-export function monthAmbiguity(o: { turns: readonly AssistantTurn[] | undefined; month: string; names: readonly string[] }): Question | null {
+export function monthAmbiguity(o: { turns: readonly AssistantTurn[] | undefined; month: string; names: readonly string[]; topic?: RegExp }): Question | null {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(o.month)) return null;
   const request = plainRequest(o.turns, o.names, [PAY_DAY, AMOUNT], REPEAT_TALK, () => false);
-  if (!request || !PAYMENT.test(request)) return null;
+  if (!request || !(o.topic ?? PAYMENT).test(request)) return null;
   const label = `${MONTHS[Number(o.month.slice(5)) - 1]} ${o.month.slice(0, 4)}`;
   return { field: "tekrar", text: "Her ay mı, yalnız bir kez mi?", options: [`${label} ve sonraki her ay`, `Yalnız ${label}`].map((x) => ({ label: x, value: x })) };
 }

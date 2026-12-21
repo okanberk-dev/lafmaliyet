@@ -10,12 +10,13 @@
  */
 
 import { paraBicimi, PARA_BILINMIYOR } from "@/lib/format";
+import { parseNumberTR } from "@/lib/calc/expr";
 import { kurus } from "@/lib/money";
 
 import type { OpName } from "./op-specs";
 
 /**
- * Risk (tasarım § 4.7): `yuksek` para hareketi ya da ücret değişikliği (ileride çift onay ister), `orta` maliyet, fiyat ve
+ * Risk (tasarım § 4.7): `yuksek` para hareketi ya da ücret yazımı (çift onay: kart tutarı yeniden yazdırır, AS1-5), `orta` maliyet, fiyat ve
  * plan gibi hesabı değiştiren yazım, `dusuk` işaret ve hatırlatma. Silme, şifre isteyen iş, anahtar ve kişi hesabı
  * sözleşmeye hiç girmez (hariç).
  */
@@ -64,7 +65,33 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   vardiya_hafta_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
   vardiya_hafta_kopyala: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
   vardiya_gun_bosalt: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
+  // Personel (AS1-5): kişi başına maaş tutarı yalnız kartta (moneyPersonal). Ücret yazan iki kart yüksek risk (çift onay);
+  // işe giriş yeni kayıt açar, geri alması (silme) yalnız ekrandan. Bitiş ayı tutar yazmaz, kartla geri alınır
+  personel_ise_giris: { risk: "yuksek", scope: "sube", roles: ADMIN, action: "costs.ts:hireStaff", undo: "ekran", money: true, moneyPersonal: true },
+  personel_bitis_ayi: { risk: "orta", scope: "sube", roles: ADMIN, action: "costs.ts:endStaff", undo: "kart", money: true, moneyPersonal: true },
+  personel_ucret_degistir: { risk: "yuksek", scope: "sube", roles: ADMIN, action: "costs.ts:setStaffPay", undo: "kart", money: true, moneyPersonal: true },
+  // Reçete satırı (AS1-5): reçete değişmez, öneri Onaylar'a düşer (proposeRecipeChanges); Geri al öneriyi geri çeker
+  recete_degisikligi_oner: { risk: "orta", scope: "menu", roles: ADMIN, action: "recipe-requests.ts:proposeRecipeChanges", undo: "kart", money: true },
 };
+
+/**
+ * Kişiye bağlı para etkisinin modele giden tek satırı (tutarsız): vardiyada part-time ücreti (AS1-2, metni değişmez),
+ * personel kartlarında maaş (AS1-5)
+ */
+export function personalMoneyNote(name: OpName): string {
+  return name.startsWith("personel_") ? "Bordro maliyeti farkı kartta gösterildi (tutar yalnız kartta)" : "Part-time ücret farkı kartta gösterildi (tutar yalnız kartta)";
+}
+
+/**
+ * Yüksek riskli kartın çift onayı (docs/planlar/asistan-2.md § 4.7): kullanıcı Onayla'dan sonra tutarı yeniden yazar. Yazılan
+ * metin Türkçe ya da İngilizce sayı ("12.500", "12500", "12.500,50", "12500.5", "₺", "TL" olabilir); kuruşu kuruşuna aynı
+ * olmalı. Yüzde, boş ve okunamayan metin tutmaz. Tarayıcı ve sunucu aynı işlevle denetler
+ */
+export function typedAmountMatches(typed: unknown, amount: number): boolean {
+  if (typeof typed !== "string" || typed.includes("%") || typed.length > 40 || !Number.isFinite(amount)) return false;
+  const v = parseNumberTR(typed);
+  return v !== null && kurus(v) === kurus(amount);
+}
 
 /** Para etkisinin bir satırı: ne, ne kadar (₺; artı artış, eksi azalış), hangi ay (YYYY-AA, varsa) */
 export interface OpMoney {

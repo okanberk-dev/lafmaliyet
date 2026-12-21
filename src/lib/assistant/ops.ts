@@ -42,6 +42,18 @@ export interface OpCardLine {
   from?: string | null;
   to: string;
   danger?: boolean;
+  /** Kişiye bağlı tutar (maaş, günlük ücret; AS1-5): yalnız kartta, modele giden özette değeri yazılmaz */
+  personal?: true;
+}
+
+/**
+ * Yüksek riskli kartın çift onayı (AS1-5; docs/planlar/asistan-2.md § 4.7): Onayla'dan sonra kullanıcının yeniden yazacağı
+ * tutar. Sunucu yazılanı aynı işlevle denetler (op-contract.ts › typedAmountMatches); kartın kendisi modele gitmez
+ */
+export interface OpConfirmAmount {
+  /** Ne yazılacak ("Faturanın tutarı", "Yeni net maaş") */
+  label: string;
+  amount: number;
 }
 
 /** Onay kartı (sunucu yazar) */
@@ -83,6 +95,18 @@ export interface OpCard {
    * planın kartıdır: üst kısım planın özeti, fark ve para etkisi adım adım. Tek kartta yok
    */
   steps?: OpPlanStepCard[];
+  /**
+   * Yüksek riskli işlemde (tek kart ya da planın adımları) yeniden yazılacak tutarlar, sırayla (AS1-5). Varsa Onayla iki
+   * dokunuştur: ikincisinden önce her tutar yeniden yazılır. Eski kartlarda ve düşük, orta riskte yok
+   */
+  confirmAmounts?: OpConfirmAmount[];
+}
+
+/** Kartın geçerli çift onay tutarları (tarayıcıdan geri yüklenen bozuk kartta boş) */
+export function confirmAmountsOf(card: Pick<OpCard, "confirmAmounts">): OpConfirmAmount[] {
+  const v = card.confirmAmounts;
+  if (!Array.isArray(v)) return [];
+  return v.filter((a): a is OpConfirmAmount => !!a && typeof a === "object" && typeof a.label === "string" && Number.isFinite(a.amount)).slice(0, 8);
 }
 
 /** Planın bir adımının kartı: tek kartın sunucunun yazdığı kısmı (kimlik, süre ve not planın) */
@@ -262,6 +286,9 @@ export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "messag
   const tail = s.status === "failed" && s.message ? ` (${s.message.slice(0, 160)})` : "";
   return `[Onay kartı: ${s.card.title} — ${opStateLabel(s)}${tail}]`;
 }
+
+/** Kişiye bağlı satırın modele giden metni (değer yok) */
+export const PERSONAL_LINE_TEXT = "(tutar yalnız kartta)";
 
 /** Kartın satırının metni: "85 ₺ → 90 ₺" ya da yeni kayıtta yalnız "90 ₺" */
 export function lineText(l: OpCardLine): string {
