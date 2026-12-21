@@ -95,9 +95,10 @@ export function upcEDaralt(a: string): string[] {
  * Barkodun panelde denk sayılan biçimleri (docs/BARKOD.md › Biçim ve sağlama hanesi): kasanın GTIN denkleri (`gtinDenkleri`:
  * 12 haneli UPC-A ↔ başına 0 eklenmiş 13 hane ↔ 14 haneli koli kodu) ve UPC-E ile 12 haneli UPC-A karşılığı (okuyucu UPC-E'yi
  * 8 hane, "Convert UPCE0 To UPCA" açıksa 12 hane gönderir): yalnız UPC-E olarak okunabilen kodun (`yalnizUpcE`) genişletilmiş
- * UPC-A'sı ve onun GTIN biçimleri; listedeki 12 haneli UPC-A'nın UPC-E yazımları. Kodun kendisi ilk sıradadır, sonra kasanın
- * sırası; UPC-E işin içinde değilse liste kasanınkiyle aynıdır. Bağıntı simetriktir (b, a'nın denkiyse a da b'nin denkidir):
- * tekillik iki yönde de aynı çakışmayı görür. En çok on bir değer: sorgu dizinli `IN (…)` ile arar
+ * UPC-A'sı ve onun GTIN biçimleri; listedeki 12 haneli UPC-A'nın UPC-E yazımları. Kodun kendisi her zaman listededir; önce
+ * kasanın listesi (aynı sırayla), sonra UPC-E'den gelenler: UPC-E işin içinde değilse liste kasanınkiyle aynıdır. Bağıntı
+ * simetriktir (b, a'nın denkiyse a da b'nin denkidir): tekillik iki yönde de aynı çakışmayı görür. En çok on altı değer: sorgu
+ * dizinli `IN (…)` ile arar
  */
 export function barkodDenkleri(v: string): string[] {
   const out = new Set<string>(gtinDenkleri(v));

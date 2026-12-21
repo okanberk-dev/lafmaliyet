@@ -335,7 +335,7 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
 }
 
 /**
- * Barkodun ve denk biçimlerinin şubedeki ürünleri (`barkodDenkleri`: en çok on bir değer, `(branch_id, barkod)` tekil
+ * Barkodun ve denk biçimlerinin şubedeki ürünleri (`barkodDenkleri`: en çok on altı değer, `(branch_id, barkod)` tekil
  * dizininden tek sorgu); saklanan barkoddan satır. Arşivlenmiş dahil
  */
 async function denkSatirlari(db: Exec, subeId: string, kod: string): Promise<Map<string, typeof s.perakendeUrunler.$inferSelect>> {
