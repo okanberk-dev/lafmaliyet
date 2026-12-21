@@ -228,7 +228,8 @@ eylemler hiçbir sözleşmede yok.
    **Yapıldı (21 Aralık 2026):** dört araç `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`,
    `recete_degisikligi_oner`. Personel `saveStaff` değil dar eylemlerle (`hireStaff`, `setStaffPay`, `restoreStaffPay`; bitiş ayı
    ekranın `endStaff`'ı); ücret "şu aydan itibaren" ya da "yalnız bu ay", hiçbir zaman bütün aylar, önceki aylar değişmez,
-   kapsam söylenmediyse `monthAmbiguity` sorusu; para etkisi motorun bordrosuyla (`payrollFromModel`), kişiye bağlı tutar
+   kapsam söylenmediyse sade istekte `monthAmbiguity` sorusu (sade olmayanda kart kapsamı gösterir); "yalnız bu ay" kişinin
+   son ayında da sonraki ayı eski tutarda tutar; kartın "bu ay"ı Maaşlar'ınki gibi takvim ayı; para etkisi motorun bordrosuyla (`payrollFromModel`), kişiye bağlı tutar
    yalnız kartta. Reçete satırı `proposeRecipeChanges` ile öneri (reçete değişmez, Onaylar'a düşer; Geri al geri çeker). Çift
    onay yüksek riskli dört kartta (fatura ödendi ve tedarikçi ödemesi dahil): kart ikinci dokunuşta tutarı yeniden yazdırır,
    sunucu saklı kartla denetler; planda da. Göç yok ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.18).
