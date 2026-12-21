@@ -1620,6 +1620,16 @@ etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" say
 çağrıda okur (eski davranış): üçü PN16'da. Yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre
 bordro şimdi değil, S-09).
 
+**Madame Coco bitirme planı (21 Aralık), dal `mc-acilis-panel`, 0.125.0 (birleşirken yeniden numaralanır; göç yok):** M-P1
+ve M-P3 yapıldı.
+
+- M-P1: her mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır. Kural, sahibin adımları ve anahtar
+  değişiminin sırası docs/ASILPOS.md › Şubenin Uzaktan anahtarı'nda.
+- M-P3: o şubelerin kişilerine giden e-postada ve şubenin kendi raporlarında (gün sonu, kasa raporu, fotoğraf, sabah ve
+  haftalık özet; alıcı yönetici olsa da) L'Affogato markası yok; yeni İngilizce şubenin hesabı yalnız şubenin adıyla. Gönderen
+  adresi ve bağlantıların alan adı değişmedi (ayrı alan adı sahibin kararı). Var olan hesapların adı Kullanıcılar'dan değişir.
+- Kalan panel dilimleri: M-P2 ve M-P4 … M-P11.
+
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
 
 - Sahibin 16 Aralık isteği yapıldı; okanberk-dev/lafmaliyet#501 sahibin onayıyla 17 Ara 06:43'te 0.94.1 ile birlikte yayına
