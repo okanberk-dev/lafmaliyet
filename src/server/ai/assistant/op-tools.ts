@@ -16,8 +16,8 @@ import { moneyLines, OP_META, signedPara } from "@/lib/assistant/op-contract";
 import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
-import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, type OpName } from "@/lib/assistant/op-specs";
-import { lineText } from "@/lib/assistant/ops";
+import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, PLAN_INPUT, PLAN_SPEC, type OpName } from "@/lib/assistant/op-specs";
+import { lineText, planStepsOf, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { BranchRow } from "@/lib/branches";
 import { modposNames } from "@/lib/modpos/kapsam";
@@ -42,6 +42,11 @@ export const CARDS_PER_REPLY = 1;
 export interface OpToolDeps {
   /** Önizle, planı sakla, kartı döndür (yalnız okur; plan satırı yazar). Kart açılamıyorsa ToolInputError, belirsizse QuestionError */
   plan(name: OpName, input: unknown, ctx: OpToolContext): Promise<OpCard>;
+  /**
+   * Çok adımlı plan (AS1-4): adımları önizle, planı ve adımlarını sakla, tek kartı döndür (yalnız okur). Bir adımda kart
+   * açılamıyorsa ToolInputError, belirsizse QuestionError. Verilmezse araç listede yok
+   */
+  planSteps?(input: unknown, ctx: OpToolContext): Promise<OpCard>;
 }
 
 /**
@@ -49,18 +54,91 @@ export interface OpToolDeps {
  * çıktısında değil, sistem isteminde ve aracın açıklamasında (OP_TAIL): araç çıktısı veridir, talimat taşımaz.
  */
 export function cardResult(card: OpCard): Record<string, unknown> {
-  const money = moneyLines(card.money);
-  // Kişiye bağlı tutar (vardiyada part-time ücreti) modele gitmez: kişi başına ücret yalnız kartta (docs/CLAUDE-BAGLANTISI.md)
-  const personal = isOpName(card.tool) && OP_META[card.tool].moneyPersonal === true;
+  const steps = planStepsOf(card);
+  if (steps.length) return planCardResult(card, steps);
   return {
     kart: "gösterildi",
     durum: "onay bekliyor; henüz hiçbir şey değişmedi",
     ozet: card.title,
+    ...cardBits(card),
+    sube: card.branch,
+    gecerlilik: "10 dakika",
+  };
+}
+
+/** Kartın satırları ve para etkisi (tek kartta ve planın her adımında aynı kural) */
+function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">): Record<string, unknown> {
+  const money = moneyLines(card.money);
+  // Kişiye bağlı tutar (vardiyada part-time ücreti) modele gitmez: kişi başına ücret yalnız kartta (docs/CLAUDE-BAGLANTISI.md)
+  const personal = isOpName(card.tool) && OP_META[card.tool].moneyPersonal === true;
+  return {
     satirlar: card.lines.map((l) => `${l.label}: ${lineText(l)}`),
     // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
     ...(money.length ? { paraEtkisi: personal ? ["Part-time ücret farkı kartta gösterildi (tutar yalnız kartta)"] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim)}`) } : {}),
+  };
+}
+
+/** Planın kartının özeti (AS1-4): adım adım satırlar ve para etkisi; geri almanın yolu */
+function planCardResult(card: OpCard, steps: readonly OpPlanStepCard[]): Record<string, unknown> {
+  return {
+    kart: "gösterildi",
+    durum: "onay bekliyor; henüz hiçbir şey değişmedi",
+    ozet: card.title,
+    adimlar: steps.map((st, i) => ({ adim: i + 1, islem: st.tool, ozet: st.title, ...cardBits(st), sube: st.branch })),
+    geriAlma: card.undo,
     sube: card.branch,
     gecerlilik: "10 dakika",
+  };
+}
+
+/**
+ * Bir yanıtta tek kart: işlem aracı da plan aracı da aynı sayacı kullanır (paralel çağrıda da; sayaç beklemeden artar).
+ * Hak bir kez geri verilir: hata, süre sınırı ya da Durdur. Belirsizlikte soru ekrana, metni Claude'a
+ */
+async function withCardSlot(c: OpToolContext, open: () => Promise<OpCard>): Promise<Record<string, unknown>> {
+  const cards = c.cards ?? { count: 0 };
+  if (cards.count >= CARDS_PER_REPLY) {
+    throw new ToolInputError("Bu yanıtta zaten bir onay kartı açıldı; toplu işlem yapılmaz. Kullanıcı onu onaylayınca ya da vazgeçince sıradakini öner.");
+  }
+  cards.count++;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    cards.count--;
+  };
+  c.signal?.addEventListener("abort", release, { once: true });
+  try {
+    if (c.user?.role !== "admin") throw new ToolInputError("İşlem kartını yalnız yönetici açabilir.");
+    const card = await open();
+    // Süre doldu ya da durduruldu: model başarısız saydı, kart ekrana konmaz (plan satırı açıldıysa süresi dolar)
+    if (c.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
+    c.emitCard?.(card);
+    return cardResult(card);
+  } catch (e) {
+    release();
+    if (e instanceof QuestionError && !c.signal?.aborted) c.emitQuestion?.(e.question);
+    throw e;
+  } finally {
+    c.signal?.removeEventListener("abort", release);
+  }
+}
+
+/**
+ * Çok adımlı planın aracı (AS1-4, docs/ASISTAN-ISLEMLER.md § 1.17): işlem araçlarının en çok 8 tanesi tek kartta. Bu da
+ * yazmaz: plan kartı hazırlar; tek kart sayacını işlem araçlarıyla paylaşır
+ */
+export function planTool(deps: Required<Pick<OpToolDeps, "planSteps">>): AssistantTool {
+  return {
+    name: PLAN_SPEC.name,
+    title: PLAN_SPEC.title,
+    label: PLAN_SPEC.label,
+    description: PLAN_SPEC.description + OP_TAIL,
+    inputSchema: PLAN_INPUT as z.ZodType,
+    run: (args: unknown, ctx: ToolContext) => {
+      const c = ctx as OpToolContext;
+      return withCardSlot(c, () => deps.planSteps(args, c));
+    },
   };
 }
 
@@ -72,37 +150,10 @@ export function opTools(deps: OpToolDeps): AssistantTool[] {
     strictFirst: true,
     description: spec.description + OP_TAIL,
     inputSchema: OP_INPUTS[spec.name] as z.ZodType,
-    run: async (args: unknown, ctx: ToolContext) => {
+    run: (args: unknown, ctx: ToolContext) => {
       const c = ctx as OpToolContext;
-      const cards = c.cards ?? { count: 0 };
-      // Paralel araç çağrılarında da tek kart: sayaç beklemeden (eşzamanlı) artar
-      if (cards.count >= CARDS_PER_REPLY) {
-        throw new ToolInputError("Bu yanıtta zaten bir onay kartı açıldı; toplu işlem yapılmaz. Kullanıcı onu onaylayınca ya da vazgeçince sıradakini öner.");
-      }
-      cards.count++;
-      // Hak bir kez geri verilir: hata, süre sınırı ya da Durdur (süre dolunca model aynı yanıtta yeniden deneyebilsin)
-      let released = false;
-      const release = () => {
-        if (released) return;
-        released = true;
-        cards.count--;
-      };
-      c.signal?.addEventListener("abort", release, { once: true });
-      try {
-        if (c.user?.role !== "admin") throw new ToolInputError("İşlem kartını yalnız yönetici açabilir.");
-        const card = await deps.plan(spec.name, args, c);
-        // Süre doldu ya da durduruldu: model başarısız saydı, kart ekrana konmaz (plan satırı açıldıysa süresi dolar)
-        if (c.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
-        c.emitCard?.(card);
-        return cardResult(card);
-      } catch (e) {
-        release();
-        // Belirsizlik: seçenekler ekrana, metni (aşağıdaki hata olarak) Claude'a. Durdurulan yanıtta soru çıkmaz
-        if (e instanceof QuestionError && !c.signal?.aborted) c.emitQuestion?.(e.question);
-        throw e;
-      } finally {
-        c.signal?.removeEventListener("abort", release);
-      }
+      // Paralel araç çağrılarında da tek kart; hak hata, süre sınırı ya da Durdur'da bir kez geri verilir (withCardSlot)
+      return withCardSlot(c, () => deps.plan(spec.name, args, c));
     },
   }));
 }

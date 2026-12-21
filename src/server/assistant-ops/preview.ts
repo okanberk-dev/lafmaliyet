@@ -456,9 +456,12 @@ export async function invoicePaymentState(id: number) {
 /**
  * Önce hesaptaki para (settle.ts creditFirst'ün salt okunur tahmini): faturanın kartının hesabında sayılmamış ödeme
  * varsa en eski ödemeden başlayarak faturanın kalanına kadar sayılır. Fatura tamamen karşılanırsa defterle kapanır:
- * ödeme günü ve şekli son sayılan ödemeninki olur (kartın gösterdiği bugün ve seçilen şekil değil).
+ * ödeme günü ve şekli son sayılan ödemeninki olur (kartın gösterdiği bugün ve seçilen şekil değil). `cardId`: paranın
+ * hesabı (çok adımlı planda aynı hesabın parasına dayanan iki adım olamaz: plan-card.ts › planClash)
  */
-async function creditEstimate(inv: BalanceInvoice & { supplier: string; supplierTaxNumber: string | null }): Promise<{ used: number; closes: boolean; last: { date: string; method: CariMethod } } | null> {
+async function creditEstimate(
+  inv: BalanceInvoice & { supplier: string; supplierTaxNumber: string | null },
+): Promise<{ used: number; closes: boolean; last: { date: string; method: CariMethod }; cardId: number } | null> {
   if (inv.payable <= 0) return null;
   const cardId = (await cardResolver(db()))(inv.supplier, inv.supplierTaxNumber);
   if (cardId === null) return null;
@@ -476,7 +479,7 @@ async function creditEstimate(inv: BalanceInvoice & { supplier: string; supplier
     room = round2(room - take);
     last = { date: p.date, method: p.method };
   }
-  return used > EPS && last ? { used, closes: room <= EPS, last } : null;
+  return used > EPS && last ? { used, closes: room <= EPS, last, cardId } : null;
 }
 
 const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.output<typeof invoiceState>> = {
@@ -575,6 +578,8 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       args: { invoiceId: inv.id, status, date, via: status === "paid" ? (input.odemeSekli ?? null) : null, separately: Boolean(input.ayricaOdendi) },
       before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt },
       branch: null,
+      // Hesaptaki parayı harcar: aynı plandaki ikinci adımın kartı bu parayı yeniden sayardı (planda çakışma)
+      ...(credit ? { keys: [`cari:${credit.cardId}`] } : {}),
     };
   },
   async stale(args, before) {
@@ -834,6 +839,8 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
       args: { productId: p.id, price: input.yeniFiyat },
       before: { price: p.price },
       branch: null,
+      // Birim maliyet ve marj reçetedeki hammaddelerin şimdiki fiyatıyla: planda onları değiştiren adım varsa kart uyarır
+      reads: [...new Set((calc?.lines ?? []).map((l) => `hammadde:${l.item.ingredientId}`))],
     };
   },
   async stale(args, before) {
