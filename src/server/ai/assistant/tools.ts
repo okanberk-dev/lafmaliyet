@@ -7,7 +7,14 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { TOOLS, type ToolDef } from "@/server/mcp/tools";
 import { unlinkedProducts } from "@/server/parasut/sync";
 
-import { allAssistantTools } from "./tool-defs";
+import type { OpToolDeps } from "./op-tools";
+import { allAssistantTools, managerAssistantTools } from "./tool-defs";
+
+/** Kart planı: seçili şubeyle (müdürde kilitli şubesi; plan.ts kütüğü de ona daraltır) */
+const plan: OpToolDeps["plan"] = async (name, input, ctx) => {
+  if (!ctx.user) throw new ToolInputError("Oturum bulunamadı.");
+  return planOp(ctx.user, name, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns });
+};
 
 /*
  * Panel asistanının araçları gerçek okuyucularla (liste ve kurallar src/server/ai/assistant/tool-defs.ts, read-tools.ts
@@ -20,13 +27,16 @@ export const ASSISTANT_TOOLS = allAssistantTools(TOOLS as unknown as readonly To
   // Bekleyen ürünler seçili şubenin ve işletme genelinin faturalarından (Paraşüt ekranıyla aynı; şube ayrımı)
   unlinked: async (limit) => unlinkedProducts(limit, await currentBranchScope()),
   ...assistantReads,
-  plan: async (name, input, ctx) => {
-    if (!ctx.user) throw new ToolInputError("Oturum bulunamadı.");
-    return planOp(ctx.user, name, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns });
-  },
+  plan,
   // Çok adımlı plan (AS1-4): her adım tek kartın önizlemesinden; plan ve adım satırları yazılır, hiçbir eylem çağrılmaz
   planSteps: async (input, ctx) => {
     if (!ctx.user) throw new ToolInputError("Oturum bulunamadı.");
     return planSteps(ctx.user, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns });
   },
 });
+
+/**
+ * Müdürün araçları (AS1-6): stok okumaları (stockAccess oturumdaki gerçek rolden) ve müdüre açık işlem araçları. Plan aynı
+ * işlevle; müdürün kartı yalnız kendi şubesinde (plan.ts)
+ */
+export const MANAGER_TOOLS = managerAssistantTools({ ...assistantReads, plan });

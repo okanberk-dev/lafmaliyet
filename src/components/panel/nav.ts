@@ -854,8 +854,8 @@ function magazaninSayimi(role: Role, items: BottomNavItem[], opts: { features?: 
 
 /**
  * Panel asistanının alt menü sekmesi (docs/ASISTAN.md › Telefonda). Telefonda sağ alttaki yüzen düğme yoktur; asistan
- * alt menünün ortasındaki bu sekmeden açılır. Yalnız yöneticide ve asistan bu kurulumda açıkken (ASISTAN_KAPALI değil):
- * bottomNavFor.
+ * alt menünün ortasındaki bu sekmeden açılır. Yöneticide ve müdürde (AS1-6), asistan bu kurulumda açıkken (ASISTAN_KAPALI
+ * değil): bottomNavFor.
  */
 export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", icon: Sparkles, action: "assistant" };
 
@@ -864,10 +864,12 @@ export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", i
  * 360 px'te "Genel bakış"ı keser, 60 px hücre): Asistan ortaya girer, Genel bakış çubuktan çıkar. Neden Genel bakış:
  * öğelerden yalnız onun her ekranda tek dokunuşluk ikinci yolu var (üst çubuktaki L'Af karosu ana sayfaya, yani Genel
  * bakış'a gider; çekmecede de durur); Bugün, Kasa ve Ödemeler'in (gecikmiş rozeti) başka tek dokunuşluk yolu yok.
- * Giriş de zaten Genel bakış'ta açılır. Personelin alt menüsü değişmez.
+ * Giriş de zaten Genel bakış'ta açılır. Müdürde (AS1-6) Asistan yine ortaya girer, sondaki öğe çıkar (öntanımlı Zayi: çekmecede
+ * ve Bugün'ün satırında da var); beş öğe kalır. Personelin alt menüsü değişmez.
  */
 export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null } = {}): BottomNavItem[] {
   const items = magazaninSayimi(role, withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para), opts);
+  if (role === "manager" && opts.assistant) return [...items.slice(0, 2), ASSISTANT_TAB, ...items.slice(2)].slice(0, BOTTOM_NAV.manager.length);
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
   const out = [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];

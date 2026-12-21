@@ -51,12 +51,29 @@ import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
 export interface OpUser {
   id: number;
   name: string;
-  role: "admin" | "staff";
+  role: "admin" | "manager" | "staff";
+  /** Müdürün şubesi (oturumdan; AS1-6). Yöneticide yok sayılır */
+  branchId?: string | null;
 }
 
 const refused = (message: string): OpOutcome => ({ status: "refused", message, undoUntil: null });
 const NOT_FOUND = "Kart bulunamadı (başka bir kullanıcının ya da silinmiş olabilir); hiçbir şey değişmedi.";
-const ADMIN_ONLY = "Asistanın kartlarını yalnız yönetici onaylayabilir; hiçbir şey değişmedi.";
+const ADMIN_ONLY = "Asistanın kartlarını yalnız yönetici ve şubesinde müdür onaylayabilir; hiçbir şey değişmedi.";
+const MANAGER_OP = "Bu işlemi asistanla yalnız yönetici yapar; hiçbir şey değişmedi.";
+const MANAGER_BRANCH = "Müdür yalnız kendi şubesinin kartını onaylar ve geri alır; hiçbir şey değişmedi.";
+
+/** Kart düğmelerine kimler basabilir: yönetici ve şubesi olan müdür (AS1-6); personel hiçbir karta */
+const mayUse = (me: OpUser | null): me is OpUser => !!me && (me.role === "admin" || (me.role === "manager" && !!me.branchId));
+
+/**
+ * Satırın işlemi bu rolün mü (sözleşmenin `roles`'u) ve müdürde satırın şubesi onun şubesi mi (AS1-6, docs/ASISTAN-ISLEMLER.md
+ * § 1.19). Asıl eylem kendi yetki ve şube kilidini yine çalıştırır; bu ilk kat. Yöneticide her zaman null
+ */
+function opRefusal(me: OpUser, name: OpName, branch: string | null): string | null {
+  if (!canUse(name, me.role)) return me.role === "manager" ? MANAGER_OP : ADMIN_ONLY;
+  if (me.role !== "admin" && branch !== me.branchId) return MANAGER_BRANCH;
+  return null;
+}
 const UNDOING = "Geri alınıyor; sonucu birazdan burada yazar.";
 const UNKNOWN = "Beklenmeyen bir hata oldu; işlem yapılmış olabilir. Sonucu ilgili ekranda denetleyin, kart yeniden onaylanamaz.";
 
@@ -160,7 +177,7 @@ async function retypeRefusal(id: string, userId: number, typed: readonly unknown
 
 /** `typed`: yüksek riskli kartta kullanıcının yeniden yazdığı tutarlar, kartın sırasıyla (öteki kartlarda boş) */
 export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), typed: readonly unknown[] = []): Promise<OpOutcome> {
-  if (!me || me.role !== "admin") return refused(ADMIN_ONLY);
+  if (!mayUse(me)) return refused(ADMIN_ONLY);
   const id = parseOpId(rawId);
   if (!id) return refused(NOT_FOUND);
   const retype = await retypeRefusal(id, me.id, typed, now);
@@ -178,9 +195,10 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
   }
   if (row.tool === PLAN_TOOL) return confirmSteps(me, row, now);
   const parts = partsOf(row);
-  if (parts && !canUse(parts.name, me.role)) {
-    await finishPlan(id, "failed", { message: ADMIN_ONLY });
-    return { status: "failed", message: ADMIN_ONLY, undoUntil: null };
+  const roleNo = parts ? opRefusal(me, parts.name, row.branch) : null;
+  if (roleNo) {
+    await finishPlan(id, "failed", { message: roleNo });
+    return { status: "failed", message: roleNo, undoUntil: null };
   }
   if (!parts) {
     await finishPlan(id, "failed", { message: "Kartın verisi geçersiz" });
@@ -218,7 +236,7 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
 
 /** Vazgeç: bekleyen plan "cancelled" olur; başka durumda hiçbir şey yapılmaz */
 export async function cancelOp(me: OpUser | null, rawId: unknown, now: Date = new Date()): Promise<OpOutcome> {
-  if (!me || me.role !== "admin") return refused(ADMIN_ONLY);
+  if (!mayUse(me)) return refused(ADMIN_ONLY);
   const id = parseOpId(rawId);
   if (!id) return refused(NOT_FOUND);
   if (await cancelPlan(id, me.id)) {
@@ -235,7 +253,7 @@ export async function cancelOp(me: OpUser | null, rawId: unknown, now: Date = ne
  * olur (settleStuck). Dönen `current` planın gerçek durumudur; iletisi sonuç iletisidir (doğrulama notu yalnız "done"da).
  */
 export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new Date()): Promise<OpOutcome> {
-  if (!me || me.role !== "admin") return refused(ADMIN_ONLY);
+  if (!mayUse(me)) return refused(ADMIN_ONLY);
   const id = parseOpId(rawId);
   if (!id) return refused(NOT_FOUND);
   await settleStuck(id, me.id, now);
@@ -261,7 +279,7 @@ export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new 
  * tutmayan doğrulamanın farkını gösteriyor; göstermiyorsa geri alınmaz, fark döner (başkasının yazdığı değer görülmeden ezilmesin)
  */
 export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), diffSeen = true): Promise<OpOutcome> {
-  if (!me || me.role !== "admin") return refused(ADMIN_ONLY);
+  if (!mayUse(me)) return refused(ADMIN_ONLY);
   const id = parseOpId(rawId);
   if (!id) return refused(NOT_FOUND);
   const row = await claimUndo(id, me.id, new Date(now.getTime() - OP_UNDO_MS), diffSeen);
@@ -276,6 +294,12 @@ export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new 
   }
   if (row.tool === PLAN_TOOL) return undoSteps(me, row, now);
   const parts = partsOf(row);
+  // Rolü ya da şubesi değişen müdür (AS1-6): Geri al da yalnız kendi işleminde ve şubesinde
+  const roleNo = parts ? opRefusal(me, parts.name, row.branch) : null;
+  if (roleNo) {
+    await finishUndo(id, "done", roleNo);
+    return refused(roleNo);
+  }
   if (!parts?.applier.undo) {
     await finishUndo(id, "done", "Geri alma tanımlı değil");
     return refused("Bu işlemin kartla geri alması yok.");
@@ -363,7 +387,8 @@ async function confirmSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcom
   };
   const steps = await stepsOf(row);
   if (!steps) return fail("failed", "Kartın verisi geçersiz", "Kartın verisi geçersiz; hiçbir şey değişmedi. Asistandan yeniden isteyin.");
-  if (steps.some((st) => !canUse(st.parts.name, me.role))) return fail("failed", ADMIN_ONLY);
+  const roleNo = steps.map((st) => opRefusal(me, st.parts.name, st.row.branch)).find((m) => m !== null);
+  if (roleNo) return fail("failed", roleNo);
   const n = steps.length;
   const short = planShortId(id);
   const who = { id: me.id, name: me.name };
@@ -462,6 +487,11 @@ async function undoSteps(me: OpUser, row: OpRow, now: Date): Promise<OpOutcome> 
   if (!steps) {
     await finishUndo(id, "done", "Kartın verisi geçersiz");
     return refused("Kartın verisi geçersiz; geri alınamadı. İlgili ekranlarda düzeltin.");
+  }
+  const roleNo = steps.map((st) => opRefusal(me, st.parts.name, st.row.branch)).find((m) => m !== null);
+  if (roleNo) {
+    await finishUndo(id, "done", roleNo);
+    return refused(roleNo);
   }
   const n = steps.length;
   const short = planShortId(id);

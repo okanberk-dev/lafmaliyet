@@ -83,7 +83,7 @@ import { sealedClosingsOf, staffSealedCountIssue } from "@/server/stok-defteri-m
 
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
 import { expenseBranch, optionTexts, paraKartiKapisi, physicalBranch, pickByName, plainKey } from "./resolve";
-import { batchPlan, changedDates, closedMonthRefusal, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
+import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
 import type { OpPreview, PreviewCtx } from "./types";
 
@@ -1332,7 +1332,8 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
     if (!changed.length) throw NO_CHANGE(`${cleanName(person.name)} için bu günler zaten böyle`);
     const closed = await closedMonthRefusal(changed.map((i) => days[i]));
     if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
-    const { money, note } = await partTimeMoney(b, monday, [{ ref: person.ref, name: person.name, old, next }]);
+    // Müdürün kartında ücret farkı yok (AS1-6; NO_WAGES)
+    const { money, note } = ctx.role === "manager" ? NO_WAGES : await partTimeMoney(b, monday, [{ ref: person.ref, name: person.name, old, next }]);
     const lines: OpCardLine[] = changed.map((i) => ({
       label: dayLong(days[i], i),
       from: formatShiftCell(old[i]) || "Planlanmadı",
@@ -1440,7 +1441,7 @@ const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
       }
       targets.push({ ref: person.ref, name: fresh.get(person.ref)?.name ?? person.name, old, next });
     }
-    const plan = await batchPlan(b, monday, targets, "Bu kişilerin bu günleri zaten böyle", ctx.now);
+    const plan = await batchPlan(b, monday, targets, "Bu kişilerin bu günleri zaten böyle", ctx.now, undefined, ctx.role !== "manager");
     const n = plan.diff.changed.length;
     return {
       card: {
@@ -1492,7 +1493,7 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
       const next = row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
       targets.push({ ref, name: uid !== null ? (current.get(ref) ?? row.name) : row.name, old, next });
     }
-    const plan = await batchPlan(b, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.");
+    const plan = await batchPlan(b, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.", ctx.role !== "manager");
     if (skipped.length) plan.warnings.unshift(`Kopyalanmayan (hesabı bu şubede vardiyaya yazılamıyor): ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ` ve ${skipped.length - 5} kişi daha` : ""}.`);
     if (!input.bosOlanlarBosaltilsin) plan.warnings.push("Kaynakta boş olan günler hedefte olduğu gibi kalır; kaynakta olmayan kişilere dokunulmaz.");
     const n = plan.diff.changed.length;
@@ -1527,7 +1528,7 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
     const i = weekDays(monday).indexOf(input.gun);
     const fresh = await weekCellsByRef(b.id, monday);
     const targets: ShiftTarget[] = [...fresh].flatMap(([ref, row]) => (row.cells[i] ? [{ ref, name: row.name, old: row.cells, next: row.cells.map((c, k) => (k === i ? null : c)) }] : []));
-    const plan = await batchPlan(b, monday, targets, `${dayLong(input.gun, i)} planda kimse yok`, ctx.now);
+    const plan = await batchPlan(b, monday, targets, `${dayLong(input.gun, i)} planda kimse yok`, ctx.now, undefined, ctx.role !== "manager");
     const gun = { date: input.gun, refs: plan.diff.changed.map((t) => t.ref) };
     const n = plan.diff.changed.length;
     return {

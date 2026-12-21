@@ -61,8 +61,8 @@ interface BranchPick {
 }
 
 /**
- * `assistant`: alt menüde panel asistanının sekmesi (yalnız yönetici ve asistan açıkken; panel düzeni sunucuda verir,
- * docs/ASISTAN.md)
+ * `assistant`: alt menüde panel asistanının sekmesi (yönetici ya da müdür ve asistan açıkken; panel düzeni sunucuda verir,
+ * docs/ASISTAN.md; müdür AS1-6)
  */
 export function Sidebar({
   user,
@@ -415,7 +415,7 @@ export function Sidebar({
         menuOpen={mobileOpen}
         onMenu={openDrawer}
         menuButtonRef={navMenuRef}
-        assistant={isAdmin && assistant}
+        assistant={(isAdmin || user.role === "manager") && assistant}
         features={features}
         tip={tip}
         para={para}

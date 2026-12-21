@@ -137,7 +137,23 @@ function localStore(): KeyValueStore | null {
 /** Günün sınırı dolunca kapının metni (sunucudaki aiErrorText("cap", …, "asistan") ile aynı) */
 const capText = (cap: number) => `Bugünkü soru sınırı doldu (${cap || ASSISTANT_DAILY_CAP}); yarın yeniden açılır.`;
 
-export function PanelAssistant({ userId, branch, para = null, sesli = null }: { userId: number; branch?: string; para?: string | null; sesli?: SesliSekme | null }) {
+/**
+ * `rol`: müdürün asistanı (AS1-6; assistant-gate.tsx) kendi şubesinde, kendi araçlarıyla: karşılama ve öneriler onun
+ * işleri, fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da reddeder), sesli sekme yok
+ */
+export function PanelAssistant({
+  userId,
+  branch,
+  para = null,
+  sesli = null,
+  rol = "admin",
+}: {
+  userId: number;
+  branch?: string;
+  para?: string | null;
+  sesli?: SesliSekme | null;
+  rol?: "admin" | "manager";
+}) {
   const open = useAssistantOpen();
   /** Seçilen sekme: Panel asistanı (Claude) ya da Sesli asistan */
   const [secilenSekme, setSekme] = useState<"claude" | "sesli">("claude");
@@ -740,18 +756,25 @@ export function PanelAssistant({ userId, branch, para = null, sesli = null }: { 
               <>
                 {!messages.length ? (
                   <div className="space-y-4 max-lg:space-y-5">
-                    {/* Telefonda kısa (göz yormasın): iki cümle; ayrıntı masaüstünde ve bilgi tabanında */}
-                    <p className="text-[14px] leading-6 text-ink-soft max-lg:hidden">
-                      Merhaba! AsilPOS gün sonları ve günlük satışlar, kasa, vardiya, Tükendi, bekleyen işler, ciro, kâr, tedarikçi borçları, ödemeler ve panelin
-                      nasıl kullanıldığı hakkında sorabilirsiniz. Tükendi, fiyat, ödendi işareti, hatırlatıcı, vardiya gibi küçük işleri onay kartıyla hazırlarım:
-                      siz Onayla&apos;ya basmadan hiçbir şey değişmez. Silme, toplu ve riskli işleri yapmam; onlarda ekranın bağlantısını ve adımları veririm.
-                    </p>
+                    {/* Telefonda kısa (göz yormasın): iki cümle; ayrıntı masaüstünde ve bilgi tabanında. Müdürün metni kendi işleri */}
+                    {rol === "manager" ? (
+                      <p className="text-[14px] leading-6 text-ink-soft max-lg:hidden">
+                        Merhaba! Şubenizde biten ve azalan malzemelere, son mal girişlerine bakarım. Vardiya, zayi / ikram ve stok sayımı işlerini onay kartıyla
+                        hazırlarım: siz Onayla&apos;ya basmadan hiçbir şey değişmez. Maaş, maliyet, kâr ve öteki şubeler bu asistanda yok.
+                      </p>
+                    ) : (
+                      <p className="text-[14px] leading-6 text-ink-soft max-lg:hidden">
+                        Merhaba! AsilPOS gün sonları ve günlük satışlar, kasa, vardiya, Tükendi, bekleyen işler, ciro, kâr, tedarikçi borçları, ödemeler ve panelin
+                        nasıl kullanıldığı hakkında sorabilirsiniz. Tükendi, fiyat, ödendi işareti, hatırlatıcı, vardiya gibi küçük işleri onay kartıyla hazırlarım:
+                        siz Onayla&apos;ya basmadan hiçbir şey değişmez. Silme, toplu ve riskli işleri yapmam; onlarda ekranın bağlantısını ve adımları veririm.
+                      </p>
+                    )}
                     <p className="text-[16px] leading-7 text-ink-soft lg:hidden" data-welcome-short>
                       Panelin verisine bakarım. Küçük işleri onay kartıyla hazırlarım; siz Onayla&apos;ya basmadan hiçbir şey değişmez.
                     </p>
                     {!blocked ? (
                       <div className="flex flex-wrap gap-2">
-                        {suggestionsFor(pathname).map((s) => (
+                        {suggestionsFor(pathname, rol).map((s) => (
                           <button
                             key={s}
                             type="button"
@@ -921,19 +944,23 @@ export function PanelAssistant({ userId, branch, para = null, sesli = null }: { 
                 void send(input);
               }}
             >
-              {/* Fiş ya da fatura fotoğrafı: telefonda kamera ya da galeri (tarayıcının seçicisi); okunup kart hazırlanır */}
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                aria-label="Fiş fotoğrafı ekle"
-                title="Fiş fotoğrafı ekle: okunur, asistan harcama ya da kasadan çıkan kartı hazırlar"
-                disabled={blocked || busy || photo.busy}
-                data-receipt-button
-                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-              >
-                {photo.busy ? <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Camera className="size-5" aria-hidden="true" />}
-              </button>
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pickReceipt(e)} />
+              {/* Fiş ya da fatura fotoğrafı: telefonda kamera ya da galeri (tarayıcının seçicisi); okunup kart hazırlanır. Müdürde yok */}
+              {rol === "manager" ? null : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    aria-label="Fiş fotoğrafı ekle"
+                    title="Fiş fotoğrafı ekle: okunur, asistan harcama ya da kasadan çıkan kartı hazırlar"
+                    disabled={blocked || busy || photo.busy}
+                    data-receipt-button
+                    className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                  >
+                    {photo.busy ? <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Camera className="size-5" aria-hidden="true" />}
+                  </button>
+                  <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pickReceipt(e)} />
+                </>
+              )}
               <label htmlFor={`${titleId}-soru`} className="sr-only">
                 Sorunuz
               </label>

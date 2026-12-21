@@ -136,7 +136,7 @@ function PendingPill() {
  * öğeden öğeye yaylı kayar. Etkin öğeye yeniden dokunmak (aynı ekranda) sayfanın başına kaydırır, adresi ve süzgeçleri
  * bozmaz. Yönetici için son öğe "Tümü": çekmeceyi açar. "Ödemeler" öğesinde gecikmiş ödeme sayısı kırmızı rozetle görünür.
  *
- * Panel asistanı (`assistant`: yönetici ve asistan açık; docs/ASISTAN.md): ortadaki "Asistan" sekmesi asistanı açıp
+ * Panel asistanı (`assistant`: yönetici ya da müdür ve asistan açık; docs/ASISTAN.md): ortadaki "Asistan" sekmesi asistanı açıp
  * kapatır (nav.ts › bottomNavFor). Asistan açıkken alt menü görünür kalır, sekme etkin görünür; asistanın tam ekran
  * sayfası alt menünün üstünde biter. Başka bir öğeye dokununca asistan kapanır (bağlantı o ekrana gider, "Tümü"
  * çekmeceyi açar).
