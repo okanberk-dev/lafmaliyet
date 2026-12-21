@@ -80,8 +80,12 @@ export type KameraKesinSonuc =
   | { tur: "reddedildi"; kod: string; metin: string; eylemler?: readonly OkutmaEylemi[] }
   | { tur: "uyari"; kod: string; metin: string; ad?: string };
 
-/** Pencereye dönen sonuç: kesin ya da ekran ürünü ararken `bekliyor` (ses ve sonuç arama bitince) */
-export type KameraSonucu = KameraKesinSonuc | { tur: "bekliyor"; kod: string; sonuc: Promise<KameraKesinSonuc> };
+/**
+ * Pencereye dönen sonuç: kesin ya da ekran ürünü ararken `bekliyor` (ses ve sonuç arama bitince). `vazgec`: pencere
+ * kapandı, arama artık beklenmiyor; ekranın sinyali iptal edilir (geç gelen yanıt sayfayı değiştirmez), ses çalmaz,
+ * `sonuc` susturuldu olur
+ */
+export type KameraSonucu = KameraKesinSonuc | { tur: "bekliyor"; kod: string; sonuc: Promise<KameraKesinSonuc>; vazgec: () => void };
 
 /**
  * Hangi algılayıcı: `yerelBicimler` tarayıcının kendi BarcodeDetector'ının desteklediği biçimler (yoksa null). Yerel
@@ -205,11 +209,16 @@ export function izKisitlari(o: { odak?: boolean; fener?: boolean; yakinlik?: num
 }
 
 /**
- * Aynı kodun görüş alanındaki susturması. `gor(kodlar, zaman)` taranan bir karede görülen kodları alır (kod yoksa boş
- * liste: o kare de sayılır), yeni sayılacakları döndürür: görüş alanına ilk kez giren ya da son görülüşünden bu yana hem
- * `susturmaMs` geçmiş hem art arda en az `kacisKare` taranan karede görünmemiş kod. Görülen her kodun son görülüşü
- * yenilenir (kod karede kaldıkça sayılmaz; birkaç karede görülmese de, ör. bulanık kare, yeniden sayılmaz; kareler
- * seyrek gelen yavaş cihazda da)
+ * Aynı kodun görüş alanındaki susturması. `gor(kodlar, zaman, karedekiler)` taranan bir karede sayılabilecek kodları alır
+ * (kod yoksa boş liste: o kare de sayılır), yeni sayılacakları döndürür: görüş alanına ilk kez giren ya da son
+ * görülüşünden bu yana hem `susturmaMs` geçmiş hem art arda en az `kacisKare` taranan karede görünmemiş kod. Görülen her
+ * kodun son görülüşü yenilenir (kod karede kaldıkça sayılmaz; birkaç karede görülmese de, ör. bulanık kare, yeniden
+ * sayılmaz; kareler seyrek gelen yavaş cihazda da).
+ *
+ * `karedekiler`: karede görülen ama bu karede sayılmayacak kodlar (bantta birden çok kod varken ortaya en yakın olmayan).
+ * Daha önce sayılmış ve henüz ayrılmamışsa son görülüşü yenilenir, susturması sürer; yeni kod kaydedilmez (ortaya
+ * geldiğinde ilk kez sayılır). Bantta iki etiket dururken el kayıp öbürü bir süre ortaya en yakın olsa da ilk etiket
+ * yeniden sayılmaz
  */
 export class KameraSusturma {
   readonly susturmaMs: number;
@@ -228,7 +237,7 @@ export class KameraSusturma {
     return zaman - son.zaman >= this.susturmaMs && this.kare - son.kare - 1 >= this.kacisKare;
   }
 
-  gor(kodlar: readonly string[], zaman: number): string[] {
+  gor(kodlar: readonly string[], zaman: number, karedekiler: readonly string[] = []): string[] {
     this.kare += 1;
     const yeni: string[] = [];
     for (const kod of new Set(kodlar)) {
@@ -236,14 +245,23 @@ export class KameraSusturma {
       if (son === undefined || this.ayrildi(son, zaman)) yeni.push(kod);
       this.sonGorulus.set(kod, { zaman, kare: this.kare });
     }
+    // Karede duran ama sayılmayan kod: sayılmışsa ve ayrılmadıysa susturması sürer; yeni kod kaydedilmez
+    for (const kod of karedekiler) {
+      const son = this.sonGorulus.get(kod);
+      if (son !== undefined && !this.ayrildi(son, zaman)) this.sonGorulus.set(kod, { zaman, kare: this.kare });
+    }
     // Ayrılanlar unutulur (bellek büyümesin)
     for (const [kod, son] of this.sonGorulus) if (this.ayrildi(son, zaman)) this.sonGorulus.delete(kod);
     return yeni;
   }
 
-  /** Hafızayı siler (pencere yeniden açıldı) */
-  unut(): void {
-    this.sonGorulus.clear();
+  /**
+   * Hafızayı siler: `kod` verilirse yalnız onu ("Yeniden okut": çerçevede duran etiket hemen yeniden okunur), verilmezse
+   * hepsini (pencere yeniden açıldı)
+   */
+  unut(kod?: string): void {
+    if (kod === undefined) this.sonGorulus.clear();
+    else this.sonGorulus.delete(kod);
   }
 }
 

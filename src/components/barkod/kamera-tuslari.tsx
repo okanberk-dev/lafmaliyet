@@ -4,7 +4,7 @@ import { Delete } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { barkodMetinleri } from "@/lib/barkod/metin";
-import { adetTusu } from "@/lib/barkod/okutma-listesi";
+import { adetTusu, klavyeTusu, type KlavyeDizisi } from "@/lib/barkod/okutma-listesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +13,9 @@ import { cn } from "@/lib/utils";
  * dokununca açılır, pencerenin altını kaplar. 1-9, 0, Sil, Tamam ve Vazgeç; ilk rakam gösterilen adedin yerine geçer, 0
  * okutmayı geri alır, sınırı aşan rakam yazılmaz (okutma-listesi.ts › adetTusu). Açıkken okutma durur (pencere döngüyü
  * bekletir); Esc ve Android'in geri hareketi önce tuş takımını kapatır (pencerenin onCancel'ı). Masaüstünde rakamlar,
- * Backspace ve Enter de çalışır. Yalnız pencerenin parçasında yüklenir (kamera-okutma.tsx içe aktarır).
+ * Backspace ve Enter de çalışır; okuyucu hızında gelen rakamlar (el terminalinin ya da Bluetooth okuyucunun okutması)
+ * yazılmaz, tuş takımı dizinin başındaki hâline döner (okutma-listesi.ts › klavyeTusu). Yalnız pencerenin parçasında
+ * yüklenir (kamera-okutma.tsx içe aktarır).
  */
 
 export interface KameraTuslariProps {
@@ -40,6 +42,8 @@ export function KameraTuslari({ dil, ad, adet, enCok, onTamam, onVazgec }: Kamer
   const [deger, setDeger] = useState(String(adet));
   const [ilk, setIlk] = useState(true);
   const [cok, setCok] = useState(false);
+  /** Klavyeden gelen tuşların dizisi ve dizi başlamadan önceki hâl (okuyucunun okutması yazılmasın) */
+  const dizi = useRef<{ d: KlavyeDizisi | null; once: { deger: string; ilk: boolean; cok: boolean } }>({ d: null, once: { deger: String(adet), ilk: true, cok: false } });
   const yerel = dil === "en" ? "en-GB" : "tr-TR";
 
   // Açılınca odak ilk tuşa (kapanınca pencere odağı adedin düğmesine geri verir)
@@ -60,12 +64,22 @@ export function KameraTuslari({ dil, ad, adet, enCok, onTamam, onVazgec }: Kamer
 
   const klavye = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    if (/^\d$/.test(e.key)) bas(e.key);
-    else if (e.key === "Backspace") bas("sil");
     // Enter odaktaki tuşa basmasın: Tamam
-    else if (e.key === "Enter") bas("tamam");
-    else return;
+    const tus = /^\d$/.test(e.key) ? e.key : e.key === "Backspace" ? "sil" : e.key === "Enter" ? "tamam" : null;
+    if (tus === null) return;
     e.preventDefault();
+    const r = klavyeTusu(dizi.current.d, tus, e.timeStamp);
+    if (r.karar === "yeni") dizi.current.once = { deger, ilk, cok };
+    dizi.current.d = r.dizi;
+    if (r.karar === "geri") {
+      // Okuyucunun okutması: ilk rakamları geri alınır, okutmayı sayfanın okuyucu kancası işler
+      const o = dizi.current.once;
+      setDeger(o.deger);
+      setIlk(o.ilk);
+      setCok(o.cok);
+      return;
+    }
+    if (r.karar !== "atla") bas(tus);
   };
 
   const gosterilen = deger === "" ? "" : Number(deger).toLocaleString(yerel);

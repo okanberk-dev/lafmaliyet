@@ -14,6 +14,8 @@
  * Saf: DOM'a ve Next'e bağlı değil; tests/barkod-okutma-listesi.test.ts doğrudan çalıştırır.
  */
 
+import { ARALIK_UST_MS, KOPMA_MS } from "./algilayici";
+
 /** Listedeki bir okutma */
 export interface ListeOlayi {
   id: string;
@@ -140,4 +142,31 @@ export function adetTusu(deger: string, tus: string, enCok: number, ilk = false)
   const yeni = taban + tus;
   if (Number(yeni) > enCok) return { deger, cok: true };
   return { deger: yeni, cok: false };
+}
+
+/** Tuş takımına klavyeden gelen tuşların dizisi (okuyucu süzgeci; `klavyeTusu`) */
+export interface KlavyeDizisi {
+  /** Dizinin son tuşunun damgası (ms, KeyboardEvent.timeStamp) */
+  zaman: number;
+  /** Dizi okuyucu hızında geldi: kalanı yazılmaz */
+  okuyucu: boolean;
+}
+
+/**
+ * Tuş takımı açıkken klavyeden gelen tuş: el terminalinin ya da telefona bağlı Bluetooth okuyucunun okutması da tuş olarak
+ * gelir, sayfanın okuyucu kancası (algilayici.ts) patlamayı ancak birkaç karakterden sonra tanıyıp yutar; ilk rakamlar
+ * tuş takımına düşerdi. Ardışık iki tuş arası KOPMA_MS'yi geçmedikçe tuşlar bir dizidir. Dizide iki rakam arası
+ * ARALIK_UST_MS ya da daha kısaysa dizi okuyucunundur (insan yazımı, hızlı daktilo da, bundan yavaştır): tuş takımı
+ * dizinin başındaki hâline döner (`geri`), dizinin kalan tuşları (Sil ve Enter de) yazılmaz (`atla`). `yeni`: yeni dizinin
+ * ilk rakamı (çağıran tuş takımının o anki hâlini saklar, sonra yazar); `yaz`: insan yazımı, tuş işlenir. Rakam dışı tuş
+ * (`sil`, `tamam`) diziyi başlatmaz
+ */
+export function klavyeTusu(dizi: KlavyeDizisi | null, tus: string, zaman: number): { dizi: KlavyeDizisi | null; karar: "yeni" | "yaz" | "geri" | "atla" } {
+  const ara = dizi ? zaman - dizi.zaman : Number.NaN;
+  const surer = ara >= 0 && ara <= KOPMA_MS;
+  if (!/^\d$/.test(tus)) return dizi?.okuyucu && surer ? { dizi: { zaman, okuyucu: true }, karar: "atla" } : { dizi, karar: "yaz" };
+  if (!dizi || !surer) return { dizi: { zaman, okuyucu: false }, karar: "yeni" };
+  if (dizi.okuyucu) return { dizi: { zaman, okuyucu: true }, karar: "atla" };
+  if (ara <= ARALIK_UST_MS) return { dizi: { zaman, okuyucu: true }, karar: "geri" };
+  return { dizi: { zaman, okuyucu: false }, karar: "yaz" };
 }

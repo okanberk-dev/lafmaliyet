@@ -100,10 +100,11 @@ export interface KameraDugmesiProps {
   dil: SubeDili;
   /**
    * Tek başına kullanım: okutma geldi. Ekran ne yaptığını döndürür (src/lib/barkod/yanit.ts: ret cümlesi ya da kabul,
-   * uyarı, ret); ürünü sunucuda arayan ekran söz döndürür. Pencere uyarıyı ve reti gösterir, hata sesi çalar. `onKod`
-   * verilince kullanılmaz
+   * uyarı, ret); ürünü sunucuda arayan ekran söz döndürür. Pencere uyarıyı ve reti gösterir, hata sesi çalar. `sinyal`
+   * pencere aramadan vazgeçince iptal edilir (geri-bildirim.ts › kameraSonucunuBildir): geç gelen yanıt sayfayı
+   * değiştirmez. `onKod` verilince kullanılmaz
    */
-  onOkut?: (okutma: Okutma) => KameraOkutDonusu;
+  onOkut?: (okutma: Okutma, sinyal: AbortSignal) => KameraOkutDonusu;
   /** Tek başına kullanım: okunamadı (sağlama, simge) */
   onHata?: (hata: OkutmaHatasi) => void;
   /** Aynı kodun art arda okutulması susturulsun mu (varsayılan true) */

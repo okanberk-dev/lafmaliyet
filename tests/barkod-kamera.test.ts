@@ -48,7 +48,7 @@ import { KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI } from "../src/lib/barko
 import { KAMERA_TASLAK_ANAHTARI, KAMERA_TASLAK_EN_ESKI_MS, kameraTaslagiOku, kameraTaslagiYaz } from "../src/lib/barkod/kamera-taslak";
 import { BARKOD_KALIPLARI, BARKOD_METINLERI, barkodMetinleri, kameraHataMetni } from "../src/lib/barkod/metin";
 import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
-import { yanitCoz } from "../src/lib/barkod/yanit";
+import { yanitCoz, type OkutmaYaniti } from "../src/lib/barkod/yanit";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -253,6 +253,43 @@ test("aynı kod, yavaş cihaz: kareler seyrek gelince tek bulanık kare yeniden 
   assert.deepEqual(h.gor([EAN13], 1_000), [], "1 sn: süre dolmadı");
 });
 
+test("bantta iki etiket: el kayıp öbürü bir süre ortaya geçse de karede duran sayılmış etiket yeniden sayılmaz", () => {
+  // Döngünün yaptığı: her karede ortaya en yakın kod sayılabilir, bantta görülen bütün kodlar susturmayı yeniler
+  const kirpim = { genislik: 960, yukseklik: 330 };
+  const kare = (s: KameraSusturma, t: number, bantta: { ham: string; y: number }[]) => {
+    const adaylar = bantta.map((b) => ({ ham: b.ham, merkez: { x: 480, y: b.y } }));
+    const secilen = bantSecimi(adaylar, kirpim);
+    return s.gor(secilen ? [secilen.ham] : [], t, adaylar.map((a) => a.ham));
+  };
+  const s = new KameraSusturma();
+  const sayilan: string[] = [];
+  // Askı etiketinde iki barkod (ya da koli: EAN ve ITF-14) bantta 6 sn duruyor; el kaydıkça ortaya en yakın olan değişiyor
+  for (let t = 0; t <= 6_000; t += 100) {
+    const ortada = t < 1_000 || (t >= 3_000 && t < 5_000) ? "A" : "B";
+    for (const k of kare(s, t, [
+      { ham: "A", y: ortada === "A" ? 165 : 100 },
+      { ham: "B", y: ortada === "B" ? 165 : 230 },
+    ]))
+      sayilan.push(`${k}@${t}`);
+  }
+  assert.deepEqual(sayilan, ["A@0", "B@1000"], "her etiket bir kez; A 2 sn ortada olmasa da karede kaldı");
+  // A çekildi (yalnız B bantta) ve 2 sn sonra yeniden kondu: önce kenarda (kaydedilmez), ortaya gelince yeniden sayılır
+  for (let t = 6_100; t <= 8_100; t += 100) assert.deepEqual(kare(s, t, [{ ham: "B", y: 165 }]), []);
+  assert.deepEqual(kare(s, 8_200, [{ ham: "A", y: 100 }, { ham: "B", y: 165 }]), [], "kenardaki A sayılmaz");
+  assert.deepEqual(kare(s, 8_300, [{ ham: "A", y: 165 }, { ham: "B", y: 230 }]), ["A"], "çıkıp gelen A ortada yeniden sayılır");
+  // Kenarda duran ama hiç sayılmamış kod susturulmaz: ortaya ilk geldiğinde sayılır
+  const y = new KameraSusturma();
+  assert.deepEqual(y.gor(["A"], 0, ["A", "C"]), ["A"]);
+  for (let t = 100; t <= 3_000; t += 100) assert.deepEqual(y.gor(["A"], t, ["A", "C"]), []);
+  assert.deepEqual(y.gor(["C"], 3_100, ["A", "C"]), ["C"]);
+  // Hafızadan tek kod silinir ("Yeniden okut"): yalnız o yeniden sayılır
+  const u = new KameraSusturma();
+  assert.deepEqual(u.gor([EAN13, "B"], 0), [EAN13, "B"]);
+  u.unut(EAN13);
+  assert.deepEqual(u.gor([EAN13, "B"], 100), [EAN13], "reddedilen kod hemen yeniden okunur, öbürü susturulu");
+  assert.deepEqual(u.gor([EAN13, "B"], 200), []);
+});
+
 test("ekranın reti kamera penceresine döner: okundu ama ekran kabul etmedi → hata sesi ve titreşimi, pencerede ekranın cümlesi", () => {
   const titresim: unknown[] = [];
   const onceki = Object.getOwnPropertyDescriptor(globalThis.navigator, "vibrate");
@@ -375,6 +412,63 @@ test("kamera: KAMERA_ARAMA_EN_UZUN_MS'yi aşan arama arama hatasıyla biter; ge�
   coz(null);
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(titresim, [TITRESIM.hata], "geç gelen yanıtın sesi çalmaz");
+});
+
+test("kamera: vazgeçilen arama ekranın sinyalini iptal eder (süre doldu ya da pencere kapandı); geç yanıt sayfayı değiştirmez", async (t) => {
+  const titresim = titresimDinle(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+  const oku = (z: number) => isleyici.isle(`]E0${EAN13}`, "kamera", z);
+  /** Ürünler gibi ekran: yanıt gelince, sinyal iptal edilmediyse ürünü açar */
+  const acilan: string[] = [];
+  const ekran = () => {
+    let coz: () => void = () => {};
+    let sinyal: AbortSignal | null = null;
+    const onOkut = (o: { kod: string }, s: AbortSignal) => {
+      sinyal = s;
+      return new Promise<OkutmaYaniti>((c) => {
+        coz = () => {
+          if (!s.aborted) acilan.push(o.kod);
+          c({ tur: "kabul" });
+        };
+      });
+    };
+    return { onOkut, coz: () => coz(), sinyal: () => sinyal };
+  };
+  // Zamanında gelen yanıt: sinyal iptal edilmez, ürün açılır
+  const e1 = ekran();
+  const b1 = kameraSonucunuBildir(oku(0), { onOkut: e1.onOkut, ses: false });
+  assert.ok(b1.tur === "bekliyor");
+  e1.coz();
+  assert.equal((await b1.sonuc).tur, "okundu");
+  assert.equal(e1.sinyal()?.aborted, false);
+  assert.deepEqual(acilan, [EAN13]);
+  // Süre doldu: pencere arama hatasını gösterdi; sinyal iptal, geç gelen yanıt ürünü açmaz
+  const e2 = ekran();
+  const b2 = kameraSonucunuBildir(oku(10), { onOkut: e2.onOkut, ses: false, dil: "tr" });
+  assert.ok(b2.tur === "bekliyor");
+  t.mock.timers.tick(KAMERA_ARAMA_EN_UZUN_MS);
+  assert.equal((await b2.sonuc).tur, "reddedildi");
+  assert.equal(e2.sinyal()?.aborted, true);
+  e2.coz();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(acilan, [EAN13], "geç yanıt ürünü açmadı");
+  // Pencere kapandı: vazgeçilir; sinyal iptal, ses ve titreşim yok, sonuç susturuldu, geç yanıt ürünü açmaz
+  titresim.length = 0;
+  const e3 = ekran();
+  const b3 = kameraSonucunuBildir(oku(20), { onOkut: e3.onOkut, ses: false });
+  assert.ok(b3.tur === "bekliyor");
+  b3.vazgec();
+  assert.deepEqual(await b3.sonuc, { tur: "susturuldu", kod: EAN13 });
+  assert.equal(e3.sinyal()?.aborted, true);
+  e3.coz();
+  t.mock.timers.tick(KAMERA_ARAMA_EN_UZUN_MS);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([acilan, titresim], [[EAN13], []], "kapanan pencerenin araması ses çalmaz, ürün açmaz");
+  b3.vazgec();
+  // Yanıt geldikten sonra vazgeçmek bir şey değiştirmez
+  b1.vazgec();
+  assert.equal(e1.sinyal()?.aborted, false);
 });
 
 test("döngü ölçülü: başlangıçlar arası en az 100 ms, yavaş algılamada ara uzar (en çok 500 ms)", () => {
@@ -631,12 +725,19 @@ test("kamera görünümü: liste kamerayı yeniden başlatmaz; bant kesilir; ekr
   assert.match(kamera, /useEffect\(\(\) => \{\s*geriCagir\.current = \{ onKod, onKapat, gorunum, yenileme \};/);
   assert.match(kamera, /const kip = geriCagir\.current\.gorunum\?\.kip \?\? "surekli";/, "döngü görünümü ref'ten okur");
   // Bant: ekrandaki çerçevenin videodaki karşılığı her karede ölçülür ve yalnız o alan algılayıcıya verilir
-  assert.match(kamera, /const vk = v\.getBoundingClientRect\(\);\s*const bk = bant\.current\?\.getBoundingClientRect\(\);/);
+  assert.match(kamera, /const vk = v\.getBoundingClientRect\(\);\s*const bk = b\.getBoundingClientRect\(\);/);
+  // Bant çizilmeden (pencere canlıya geçmeden; algılayıcı görüntüden önce hazır olabilir) bütün kare okunmaz: beklenir
+  assert.match(kamera, /const b = bant\.current;/);
+  assert.match(kamera, /if \(!v \|\| v\.readyState < 2 \|\| !v\.videoWidth \|\| !b\) return kur\(100\);/);
   assert.match(kamera, /cizim\.drawImage\(v, kirpim\.x, kirpim\.y, kirpim\.genislik, kirpim\.yukseklik, 0, 0, o\.genislik, o\.yukseklik\);/);
   assert.match(kamera, /tur === "yerel" \? KAMERA_YEREL_UZUN_KENAR : KAMERA_KARE_UZUN_KENAR/);
   assert.match(kamera, /bantSecimi\(/);
-  // Boş kare de sayılır (susturmanın kare sayısı); algılama sürerken duraklatıldıysa kod görülmüş sayılır, okutulmaz
-  assert.match(kamera, /const yeniler = susturma\.gor\(secilen \? \[secilen\.ham\] : \[\], simdi\);\s*if \(bekleme\.current\) return;\s*for \(const ham of yeniler\) \{/);
+  // Algılama sürerken bekletildiyse (Duraklat, tuş takımı) kare susturmaya girmeden atılır: hiç sayılmamış kod sürünce
+  // okunur. Boş kare de sayılır (susturmanın kare sayısı); ortaya en yakın kod sayılabilir, bantta görülen bütün kodlar
+  // susturmayı yeniler (sayılmış kod ortadan kayınca yeniden sayılmaz)
+  assert.match(kamera, /mesgul = false;\s*if \(!canli \|\| !akis\.current\) return;\s*(?:\/\/[^\n]*\n\s*)*if \(bekleme\.current\) return;\s*const simdi = performance\.now\(\);/);
+  assert.match(kamera, /const yeniler = susturma\.gor\(\s*secilen \? \[secilen\.ham\] : \[\],\s*simdi,\s*adaylar\.map\(\(a\) => a\.ham\),?\s*\);\s*for \(const ham of yeniler\) \{/);
+  assert.equal([...kamera.matchAll(/susturma\.gor\(/g)].length, 1);
   // Ekran açık kalır (canlı, duraklatılmış, aranıyor); boşta ve sekme gizliyken kilit bırakılır
   assert.match(kamera, /useWakeLock\(gorunen === "canli" \|\| gorunen === "bekletildi" \|\| gorunen === "araniyor"\);/);
   assert.match(kamera, /import \{ useWakeLock \} from "@\/components\/panel\/live\/wake-lock";/);
@@ -647,13 +748,33 @@ test("kamera görünümü: liste kamerayı yeniden başlatmaz; bant kesilir; ekr
   assert.equal([...kamera.matchAll(/applyConstraints\(izKisitlari\(/g)].length, 2, "hep bütün küme");
   // Boşta kapanma: süre dolunca akış durur; Sürdür kamerayı yeniden açar
   assert.match(kamera, /const bostaOl = \(\) => \{[\s\S]*?akisiDurdur\(\);\s*bosta = true;\s*setDurum\("bosta"\);/);
-  // Duraklatılan döngü yeniden başlarken susturma silinmez: çerçevede duran etiket yeniden sayılmaz
+  // Duraklatılan döngü yeniden başlarken susturma silinmez: çerçevede duran etiket yeniden sayılmaz. Yalnız tek seferlikteki
+  // "Yeniden okut" reddedilen kodu çıkarır (bağlantı hatasından sonra çerçevedeki etiket hemen yeniden okunur)
   assert.doesNotMatch(kamera, /susturma\.unut\(\)/);
+  assert.equal([...kamera.matchAll(/susturma\.unut\(/g)].length, 1);
+  assert.match(kamera, /yeniden: \(\) => \{\s*if \(retHam !== null\) susturma\.unut\(retHam\);\s*retHam = null;\s*\},/);
+  assert.match(kamera, /if \(dur\) retHam = ham;/);
+  const surdur = kamera.slice(kamera.indexOf("surdur: () => {"), kamera.indexOf("ac: () => {"));
+  assert.ok(surdur.length > 0 && !surdur.includes("unut") && !surdur.includes("yeniden"), "Sürdür susturmaya dokunmaz");
+  assert.match(kamera, /const yenidenOkut = \(\) => \{\s*setSon\(null\);\s*denetim\.current\?\.yeniden\(\);\s*bekletmeyiDegistir\(\{ ret: false \}\);/);
+  const duraklat = kamera.slice(kamera.indexOf("const duraklatDegistir = () => {"), kamera.indexOf("/** Adet (eksi, artı"));
+  assert.ok(duraklat.length > 0 && !duraklat.includes("yeniden"), "Duraklat / Sürdür reddedileni unutturmaz");
+  // Pencere kapanınca ekranın sürmekte olan aramasından vazgeçilir (Ürünler geç yanıtla ürünü açmaz)
+  assert.match(kamera, /bekleyen = r;\s*bekletmeyiDegistir\(\{ arama: true \}\);/);
+  assert.match(kamera, /return \(\) => \{\s*canli = false;\s*denetim\.current = null;\s*(?:\/\/[^\n]*\n\s*)*bekleyen\?\.vazgec\(\);/);
+  // Tarayıcının kapattığı pencere: olay sıraya girdikten sonra pencere yeniden açıldıysa (React'in geliştirmedeki çift
+  // çalıştırması) yok sayılır, yoksa next dev'de pencere açılır açılmaz kapanırdı
+  assert.match(kamera, /onClose=\{\(\) => \{\s*if \(!kapandi\.current && !pencere\.current\?\.open\) kapat\(\);\s*\}\}/);
   // Liste ve tuş takımı pencerenin parçasında, liste görünüm değişmedikçe yeniden çizilmez
   const liste = read("src/components/barkod/kamera-listesi.tsx");
   assert.match(liste, /export const KameraListesi = memo\(/);
   assert.match(kamera, /import \{ KameraListesi \} from "\.\/kamera-listesi";/);
   assert.match(kamera, /import \{ KameraTuslari \} from "\.\/kamera-tuslari";/);
+  // Tuş takımı açıkken el terminalinin ya da Bluetooth okuyucunun okutması adede yazılmaz (okutma-listesi.ts › klavyeTusu)
+  const tuslar = read("src/components/barkod/kamera-tuslari.tsx");
+  assert.match(tuslar, /const r = klavyeTusu\(dizi\.current\.d, tus, e\.timeStamp\);\s*if \(r\.karar === "yeni"\) dizi\.current\.once = \{ deger, ilk, cok \};/);
+  assert.match(tuslar, /if \(r\.karar !== "atla"\) bas\(tus\);/);
+  assert.equal([...tuslar.matchAll(/\bbas\(e\.key\)|bas\("sil"\)|bas\("tamam"\)/g)].length, 0, "klavye tuşu süzgeçten geçmeden basılmaz");
   // Sayfanın satır işareti kullanılmaz (dört betik sayfadaki satırları onunla sayar)
   for (const [ad, metin] of [["kamera-okutma", kamera], ["kamera-listesi", liste], ["kamera-tuslari", read("src/components/barkod/kamera-tuslari.tsx")]]) {
     assert.doesNotMatch(metin, /data-okutma-satiri/, ad);
@@ -724,7 +845,9 @@ test("tek seferlik ekranlar: Ürün bul, Ürünler araması ve ürün formu kame
   const arama = read("src/components/magaza/urun-arama.tsx");
   assert.match(arama, /\{okuyucu \? <KameraDugmesi dil=\{dil\} tekrarSustur=\{false\} onOkut=\{kameradan\} className="h-11 min-w-11" \/> : null\}\s*<Button type="submit"/);
   assert.match(arama, /return \{ tur: "ret", metin: r\.ok \? m\.bulunamadi : hataMetni\(r\.metin, dil\), eylemler: \[listedeAra\] \};/);
-  assert.match(arama, /if \(r\.ok && r\.id != null\) \{\s*router\.push\(urunYolu\(r\.id\)\);\s*return \{ tur: "kabul" \};/);
+  // Pencere aramadan vazgeçtiyse (süre doldu, pencere kapandı) geç gelen yanıt ürünü açmaz
+  assert.match(arama, /const kameradan = async \(o: Okutma, sinyal: AbortSignal\): Promise<OkutmaYaniti> => \{/);
+  assert.match(arama, /if \(r\.ok && r\.id != null\) \{\s*if \(sinyal\.aborted\) return \{ tur: "ret", metin: bm\.kameraAramaHatasi \};\s*router\.push\(urunYolu\(r\.id\)\);\s*return \{ tur: "kabul" \};/);
   // Ürün formu: okutulan kod Barkod alanına (okuyucuyla aynı yol), kayıt yok; sayfa yenilenecekse önce sorulur, yazılanlar saklanır
   const form = read("src/components/magaza/urun-formu.tsx");
   assert.match(form, /<KameraDugmesi dil=\{dil\} ad=\{bm\.kameraBarkodAlani\} tekrarSustur=\{false\} onOkut=\{kameradan\} onHata=\{okunamadi\} yenileme=\{\{ onay: true, once: taslagiSakla \}\} className="h-11 min-w-11" \/>/);

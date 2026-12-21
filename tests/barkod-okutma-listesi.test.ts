@@ -8,7 +8,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { adetPlani, adetTusu, okutmaTurlari, satiraYerlestir, type AdetPlani, type ListeOlayi, type OkutmaTuru } from "../src/lib/barkod/okutma-listesi";
+import { ARALIK_UST_MS, KOPMA_MS } from "../src/lib/barkod/algilayici";
+import { adetPlani, adetTusu, klavyeTusu, okutmaTurlari, satiraYerlestir, type AdetPlani, type KlavyeDizisi, type ListeOlayi, type OkutmaTuru } from "../src/lib/barkod/okutma-listesi";
 import { bekleyenEtkisi, bosKuyruk, kuyrugaEkle, siradakiParti, type KuyrukOgesi } from "../src/lib/perakende/sayim-kuyruk";
 import { OLAY_ADET_EN_COK } from "../src/lib/perakende/stok-belgesi";
 import type { SayimOlayi } from "../src/lib/perakende/sayim-ucu";
@@ -148,6 +149,50 @@ test("tuş takımı: ilk rakam gösterilen adedin yerine geçer; baştaki sıfı
   assert.deepEqual(adetTusu("100000", "0", S, true), { deger: "0", cok: false });
   assert.deepEqual(adetTusu("12", "x", S), { deger: "12", cok: false }, "bilinmeyen tuş");
   assert.deepEqual(adetTusu("9", "9", 50), { deger: "9", cok: true });
+});
+
+/** Tuş takımının klavyesi, kamera-tuslari.tsx'in yaptığı gibi: önce okuyucu süzgeci (klavyeTusu), sonra adetTusu */
+function klavyeyleYaz(baslangic: string, tuslar: readonly (readonly [string, number])[]): { deger: string; tamam: string[] } {
+  let hal = { deger: baslangic, ilk: true, cok: false };
+  let once = hal;
+  let dizi: KlavyeDizisi | null = null;
+  const tamam: string[] = [];
+  for (const [tus, zaman] of tuslar) {
+    const r = klavyeTusu(dizi, tus, zaman);
+    if (r.karar === "yeni") once = hal;
+    dizi = r.dizi;
+    if (r.karar === "geri") hal = once;
+    if (r.karar === "geri" || r.karar === "atla") continue;
+    if (tus === "tamam") tamam.push(hal.deger);
+    else {
+      const a = adetTusu(hal.deger, tus, OLAY_ADET_EN_COK, hal.ilk);
+      hal = { deger: a.deger, ilk: false, cok: a.cok };
+    }
+  }
+  return { deger: hal.deger, tamam };
+}
+const patlama = (kod: string, bas: number, ara: number) => [...kod].map((c, i) => [c, bas + i * ara] as const);
+
+test("tuş takımı açıkken okuyucuyla okutma: rakamları adede yazılmaz, tuş takımı eski hâlinde; insan yazımı yazılır", () => {
+  assert.ok(ARALIK_UST_MS < 40 && KOPMA_MS >= 100, "hızlı daktilo (40-60 ms) okuyucu sanılmaz");
+  // El terminali: sayfanın kancası patlamayı üçüncü karakterde tanıyıp yutar, ilk iki rakam tuş takımına düşer
+  assert.deepEqual(klavyeyleYaz("3", patlama("86", 1_000, 10)), { deger: "3", tamam: [] }, "gösterilen adet değişmez");
+  // Kanca tanımasa da (takılmalı okuyucu) bütün kod ve Enter son eki gelir: yazılmaz, Tamam'a basılmaz
+  assert.deepEqual(klavyeyleYaz("3", [...patlama("8690000000016", 1_000, 8), ["tamam", 1_110]]), { deger: "3", tamam: [] });
+  // Okutmadan sonra insan yazımı: yeni dizi, ilk rakam gösterilen adedin yerine geçer
+  assert.deepEqual(klavyeyleYaz("3", [...patlama("86", 1_000, 10), ["5", 1_400], ["tamam", 1_700]]), { deger: "5", tamam: ["5"] });
+  // İnsan yazımı: yavaş ve hızlı daktilo, Sil ve Enter
+  assert.deepEqual(klavyeyleYaz("3", [["1", 0], ["2", 150], ["tamam", 400]]), { deger: "12", tamam: ["12"] });
+  assert.deepEqual(klavyeyleYaz("3", [["1", 0], ["2", 45], ["4", 90], ["sil", 140], ["tamam", 190]]), { deger: "12", tamam: ["12"] });
+  // Elle yazılan rakamın hemen ardından okutma: dizi okuyucunun sayılır, tuş takımı dizinin başındaki hâline döner
+  assert.deepEqual(klavyeyleYaz("3", [["1", 0], ...patlama("86", 60, 10)]), { deger: "3", tamam: [] });
+  // Okuyucu dizisinin ardından KOPMA_MS'den uzun ara: yeni dizi
+  assert.equal(klavyeTusu({ zaman: 0, okuyucu: true }, "7", KOPMA_MS + 1).karar, "yeni");
+  assert.equal(klavyeTusu({ zaman: 0, okuyucu: true }, "7", KOPMA_MS).karar, "atla");
+  assert.equal(klavyeTusu({ zaman: 0, okuyucu: false }, "7", ARALIK_UST_MS).karar, "geri");
+  assert.equal(klavyeTusu({ zaman: 0, okuyucu: false }, "7", ARALIK_UST_MS + 1).karar, "yaz");
+  assert.deepEqual(klavyeTusu(null, "sil", 0), { dizi: null, karar: "yaz" }, "rakam dışı tuş diziyi başlatmaz");
+  assert.equal(klavyeTusu({ zaman: 100, okuyucu: false }, "3", 50).karar, "yeni", "saat geri gittiyse yeni dizi");
 });
 
 // ── Sözleşme: sunucunun olay kuralları (src/server/perakende/stok-belgesi.ts, src/lib/perakende/sayim-ucu.ts) ────────

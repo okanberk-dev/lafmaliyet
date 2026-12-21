@@ -31,6 +31,8 @@
  * 9. Katalogda olmayan barkod: `data-kamera-son="uyari"`, İngilizce cümle, hata titreşimi (başarınınki değil), satır
  *    işaretli; Undo satırı sıfırlar. Arşivdeki ürün sayımda düz okutmadır.
  * 10. Okuma bandı: çerçevenin dışındaki (üstteki) kod 3 sn'de okunmaz; ortadaki okunur; ikisi birlikteyken yalnız ortadaki.
+ *     Bandın içinde iki kod: yalnız ortaya yakın olan okunur; ikisi üç kez yer değiştirse de (her seferinde 2,5 sn) her
+ *     biri bir kez sayılır.
  * 11. Duraklat: ortadaki yeni kod 3 sn'de okunmaz, Sürdür'le okunur; karedeki kodla Duraklat ve Sürdür yeniden saymaz.
  *     Bütün bu okutma ve adet değişikliklerinde kamera akışı tek (liste kamerayı yeniden başlatmaz); yeteneksiz kamerada
  *     fener ve yakınlaştırma düğmesi yok.
@@ -42,9 +44,11 @@
  *     yeniden açılmaz; işaret kaldırılınca açılmaz. Dokunulmamış sekmede (ses kilitli) pencere dokunuş bekler, kamerayı
  *     istemez; dokunuşla açılır.
  * 15. Ürün bul (tek seferlik, 768 px): bilinen kodda pencere kendiliğinden kapanır, kart görünür alanda; bilinmeyen kodda
- *     pencere açık, bulunamadı cümlesi, hata titreşimi, "Scan again" okutmayı sürdürür; personelde "Ürün ekle" yok.
+ *     pencere açık, bulunamadı cümlesi, hata titreşimi; kod çerçevede dururken "Scan again" onu hemen yeniden okur;
+ *     "Scan again" okutmayı sürdürür; personelde "Ürün ekle" yok.
  * 16. Ürünler (müdür): başlıkta WebAssembly izni, kamera düğmesi; bilinen kod ürünün sayfasını açar; bilinmeyen kodda
- *     "Search the list" kodu arama kutusuna yazıp listeyi arar.
+ *     "Search the list" kodu arama kutusuna yazıp listeyi arar. Arama 10 sn'yi aşınca pencerede arama hatası, geç gelen
+ *     yanıt ürünü açmaz; arama sürerken pencere kapatılınca da açmaz.
  * 17. Ürün formu: kamera Barkod alanını doldurur, kayıt yapılmaz. Panelin başka yerinden yumuşak geçişle gelinince önce
  *     sorar ("Reload and start"); yenilenen formda ad geri gelir, fiyat boş, pencere dokunuş bekler.
  * 18. Tuzla (müdür; personeli Ürünler'den ana ekranına götürür): Ürünler, yeni ürün ve ürün sayfası adreslerinde başlıkta
@@ -70,6 +74,8 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import postgres from "postgres";
+
+import { KAMERA_ARAMA_EN_UZUN_MS } from "../src/lib/barkod/kamera-anahtar";
 import { isLocalDbUrl } from "./test-db";
 
 const root = process.cwd();
@@ -127,7 +133,8 @@ interface Sayfa {
   waitForURL(re: RegExp, o?: Record<string, unknown>): Promise<void>;
   waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
   waitForEvent(olay: "load", o?: Record<string, unknown>): Promise<unknown>;
-  route(desen: string | RegExp, f: (r: { abort(): Promise<void>; continue(): Promise<void> }) => unknown): Promise<void>;
+  route(desen: string | RegExp, f: (r: { abort(): Promise<void>; continue(): Promise<void>; request(): { method(): string; headers(): Record<string, string> } }) => unknown): Promise<void>;
+  unroute(desen: string | RegExp): Promise<void>;
   click(s: string): Promise<void>;
   fill(s: string, deger: string): Promise<void>;
   keyboard: { press(k: string): Promise<void> };
@@ -151,8 +158,11 @@ interface Tarayici {
   version(): string;
 }
 
-/** Tuvaldeki kodun yeri: ortada (okuma bandının içinde) ya da üst / alt kenarda (bandın dışında) */
-type KodYeri = "orta" | "ust" | "alt";
+/**
+ * Tuvaldeki kodun yeri: ortada (okuma bandının içinde), üst / alt kenarda (bandın dışında) ya da ikisi birlikte bandın
+ * içinde (`bantOrta` bandın ortasına yakın, `bantAlt` bandın içinde ama ortadan uzak; 320 × 640 telefonda)
+ */
+type KodYeri = "orta" | "ust" | "alt" | "bantOrta" | "bantAlt";
 
 interface KameraDurumu {
   /** Ortada tek kod (kısa yol; `kodlar` boşsa) */
@@ -237,8 +247,11 @@ function sahteKamera(): void {
   tuval.height = 480;
   const c = tuval.getContext("2d")!;
   let sayac = 0;
-  /** Yerin dikey aralığı (y, yükseklik): ortadaki bandın içinde; üst ve alt karenin %15'inde */
-  const YER: Record<KodYeri, [number, number]> = { orta: [120, 220], ust: [4, 62], alt: [414, 62] };
+  /**
+   * Yerin dikey aralığı (y, yükseklik): ortadaki bandın içinde; üst ve alt karenin %15'inde. 320 × 640 telefonda bandın
+   * videodaki karşılığı (pay dahil) y 142-337: `bantOrta` ile `bantAlt` ikisi de içinde, ortaya yakın olan `bantOrta`
+   */
+  const YER: Record<KodYeri, [number, number]> = { orta: [120, 220], ust: [4, 62], alt: [414, 62], bantOrta: [190, 60], bantAlt: [258, 70] };
   const ciz = () => {
     c.fillStyle = "#fff";
     c.fillRect(0, 0, 640, 480);
@@ -922,6 +935,34 @@ async function main() {
       await uyu(1_500);
       denetle((await satirSayisi(a.sayfa, BANT)) === 2 && (await satirSayisi(a.sayfa, KENAR)) === 0, "ortadaki ve kenardaki kod birlikte: yalnız ortadaki okundu");
       await goster(a.sayfa, null);
+      // Bantta iki kod (askı etiketinde iki barkod; koli: EAN ve ITF-14): el kaydıkça ortaya en yakın olan değişir. Yalnız
+      // ortadaki okunur; karede duran sayılmış kod öbürü 1,5 sn'den uzun ortada kalsa da yeniden sayılmaz
+      await uyu(2_000);
+      const bant0 = await satirSayisi(a.sayfa, BANT);
+      const kenar0 = await satirSayisi(a.sayfa, KENAR);
+      const ikili = (orta: string, alt: string) =>
+        kodlariGoster(a.sayfa, [
+          { kod: orta, yer: "bantOrta" },
+          { kod: alt, yer: "bantAlt" },
+        ]);
+      const satirBekle = (kod: string, n: number) =>
+        a.sayfa.waitForFunction(([k, s]) => document.querySelectorAll(`[data-okutma-satiri="${k}"]`).length === s, [kod, n] as const, { timeout: 10_000 }).catch(() => {});
+      const fark = async () => [(await satirSayisi(a.sayfa, BANT)) - bant0, (await satirSayisi(a.sayfa, KENAR)) - kenar0];
+      await ikili(BANT, KENAR);
+      await satirBekle(BANT, bant0 + 1);
+      await uyu(1_500);
+      const ilk = await fark();
+      denetle(ilk.join(" ") === "1 0", `bantta iki kod: yalnız ortaya yakın olan okundu (${ilk.join(", ")})`);
+      await ikili(KENAR, BANT);
+      await satirBekle(KENAR, kenar0 + 1);
+      await uyu(2_500);
+      await ikili(BANT, KENAR);
+      await uyu(2_500);
+      await ikili(KENAR, BANT);
+      await uyu(2_500);
+      const son = await fark();
+      denetle(son.join(" ") === "1 1", `iki kod bantta yer değiştirdi (her seferinde 2,5 sn): her biri bir kez sayıldı (${son.join(", ")})`);
+      await goster(a.sayfa, null);
     });
 
     await bolum("11. Duraklat ve Sürdür", async () => {
@@ -1058,6 +1099,17 @@ async function main() {
       denetle(e.yeniden && !e.ekle && e.durum === "bekletildi", `"Scan again" var, okutma durdu, personelde "Ürün ekle" yok (${JSON.stringify(e)})`);
       await duzen(u.sayfa, "Ürün bul bulunamadı 768 px");
       await ekran(u.sayfa, "urun-bul-yok-768");
+      // "Scan again" etiket çerçevede dururken: aynı kod hemen yeniden okunur (ör. bağlantı hatasından sonra "yeniden
+      // okutun"); etiketi çerçeveden çekmek gerekmez
+      const once2 = (await titresimler(u.sayfa)).length;
+      await u.sayfa.click("[data-kamera-eylem='yeniden']");
+      const yeniden = await u.sayfa.waitForFunction((n) => window.__kamera!.titresim.length > n, once2, { timeout: 10_000 }).then(
+        () => true,
+        () => false,
+      );
+      await u.sayfa.waitForSelector("[data-kamera-penceresi][data-durum='bekletildi']", { timeout: 5_000 }).catch(() => {});
+      const r2 = await sonuc(u.sayfa);
+      denetle(yeniden && r2.tur === "okunamadi" && r2.metin.includes(BILINMEYEN) && (await pencereDurumu(u.sayfa)) === "bekletildi", `"Scan again" çerçevede duran kodu yeniden okudu, yine bulunamadı (${r2.tur}: ${r2.metin})`);
       await goster(u.sayfa, null);
       await u.sayfa.click("[data-kamera-eylem='yeniden']");
       await u.sayfa.waitForSelector("[data-kamera-penceresi][data-durum='canli']", { timeout: 5_000 });
@@ -1090,6 +1142,39 @@ async function main() {
       await r.sayfa.waitForURL(new RegExp(`q=${BILINMEYEN}`), { timeout: 15_000 });
       const kutu = await r.sayfa.evaluate(() => (document.querySelector("input[data-urun-ara]") as HTMLInputElement | null)?.value ?? "");
       denetle(kutu === BILINMEYEN && (await pencereDurumu(r.sayfa)) === null, `pencere kapandı, kod arama kutusunda, liste arandı (${kutu})`);
+      // Pencere aramadan vazgeçti (arama çok uzun sürdü ya da pencere kapatıldı): geç gelen yanıt ürünü açmaz
+      const liste = /\/panel\/magaza\/urunler(\?[^/]*)?$/;
+      let gecikme = 0;
+      await r.sayfa.route(liste, async (y) => {
+        const q = y.request();
+        if (q.method() === "POST" && q.headers()["next-action"] && gecikme) await uyu(gecikme);
+        await y.continue().catch(() => {});
+      });
+      try {
+        await r.sayfa.goto(`${BASE}${URUNLER_YOLU}`, { waitUntil: "networkidle" });
+        gecikme = KAMERA_ARAMA_EN_UZUN_MS + 2_000;
+        await pencereyiAc(r.sayfa);
+        await kodlariGoster(r.sayfa, [{ kod: URUNLER[0], yer: "orta" }]);
+        await r.sayfa.waitForSelector("[data-kamera-penceresi][data-durum='araniyor']", { timeout: 15_000 });
+        await r.sayfa.waitForSelector("[data-kamera-penceresi] [data-kamera-son='okunamadi']", { timeout: KAMERA_ARAMA_EN_UZUN_MS + 5_000 });
+        const g = await sonuc(r.sayfa);
+        denetle(g.metin.includes("Couldn't look the product up"), `arama uzun sürdü: pencerede arama hatası (${g.metin})`);
+        await goster(r.sayfa, null);
+        await uyu(4_000);
+        denetle(new URL(r.sayfa.url()).pathname === URUNLER_YOLU && (await pencereDurumu(r.sayfa)) === "bekletildi", `geç gelen yanıt ürünü açmadı (${new URL(r.sayfa.url()).pathname})`);
+        await kapat(r.sayfa);
+        gecikme = 3_000;
+        await pencereyiAc(r.sayfa);
+        await kodlariGoster(r.sayfa, [{ kod: URUNLER[0], yer: "orta" }]);
+        await r.sayfa.waitForSelector("[data-kamera-penceresi][data-durum='araniyor']", { timeout: 15_000 });
+        await goster(r.sayfa, null);
+        await kapat(r.sayfa);
+        await uyu(gecikme + 2_000);
+        denetle(new URL(r.sayfa.url()).pathname === URUNLER_YOLU, `arama sürerken pencere kapatıldı: geç gelen yanıt ürünü açmadı (${new URL(r.sayfa.url()).pathname})`);
+      } finally {
+        gecikme = 0;
+        await r.sayfa.unroute(liste);
+      }
     });
 
     await bolum("17. Ürün formu: Barkod alanı kamerayla; yumuşak geçişte önce sorar", async () => {

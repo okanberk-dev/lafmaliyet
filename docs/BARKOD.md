@@ -59,8 +59,10 @@ sayım korunur: pencere yalnız sayfanın zaten gösterdiğini (sayılan ve "Top
 
 Aynı ürünü çok kez saymak için etiketi çekip yeniden göstermeye gerek yok: etkin satırda **+** bir artırır, **−** bir
 azaltır, sayıya dokununca **tuş takımı** açılır (1-9, 0, Sil, Tamam, Vazgeç; "0 yazarsanız okutma geri alınır"; en çok
-100 000). Tuş takımı açıkken okutma durur. **Geri al** satırın adedini sıfırlar; satır üstü çizili ve "Geri alındı"
-olarak listede kalır, **+** ile yeniden eklenir.
+100 000). Tuş takımı açıkken okutma durur. Tuş takımı açıkken el terminaliyle ya da telefona bağlı okuyucuyla okutulursa
+barkodun rakamları adede yazılmaz (okuyucu hızında gelen rakamlar atlanır, gösterilen adet değişmez); okutmayı sayfa
+her zamanki gibi sayar. **Geri al** satırın adedini sıfırlar; satır üstü çizili ve "Geri alındı" olarak listede kalır,
+**+** ile yeniden eklenir.
 
 Her değişiklik sayımın bugünkü okutma olaylarıyla yazılır; yeni bir sunucu işlemi yoktur:
 
@@ -93,10 +95,13 @@ sesi yalnız kamerada: el terminalinin ve okuyucunun sesi değişmedi (bilinmeye
 ### Çerçeve, duraklatma, yakınlaştırma
 
 - **Çerçeve:** yalnız parlak çerçevenin içindeki barkod okunur, çevresi karartılmıştır; yandaki raf etiketi sayılmaz.
-  Çerçevede iki barkod birden varsa ortaya en yakın olan okunur. Çerçeve kamera alanının %86'sı genişliğinde ve %36'sı
+  Çerçevede iki barkod birden varsa ortaya en yakın olan okunur; öbürü çerçevede kaldıkça, el kayıp bir süre o ortaya
+  geçse de, sayılmış olan yeniden sayılmaz (askı etiketinde iki barkod, kolide EAN ve koli kodu, yan yana raf
+  etiketleri). Çerçeve kamera alanının %86'sı genişliğinde ve %36'sı
   yüksekliğindedir; okuyucuya yalnız bu bant (çevresinde küçük bir payla) verilir, okuma bu yüzden hem hızlı hem keskin.
 - **Duraklat / Sürdür:** okutmayı durdurur, görüntü açık kalır, çerçeve soluklaşır ve "Okutma duraklatıldı. Sürdür'e
-  dokunun" yazar. Sürdür'e basılınca o an çerçevede duran etiket yeniden sayılmaz.
+  dokunun" yazar. Sürdür'e basılınca o an çerçevede duran etiket yeniden sayılmaz; duraklatmadan önce sayılmamış etiket
+  okunur.
 - **Fener:** yalnız cihaz destekliyorsa görünür.
 - **Yakınlaştırma:** "1×", "2×", kamera izin verirse "3×"; düğme sıradaki adıma geçer (küçük ya da uzaktaki etiket için).
   Yalnız kamera destekliyorsa görünür. Odak, fener ve yakınlaştırma kameraya hep birlikte verilir (biri ötekini
@@ -108,11 +113,13 @@ sesi yalnız kamerada: el terminalinin ve okuyucunun sesi değişmedi (bilinmeye
   kapanır, ürünün kartı görünür alanda. Bulunamazsa hata sesi, pencere açık kalır ("Bu barkod kataloğda yok" ve
   açıklaması), altında **Yeniden okut** ve kataloğu yönetebilen kişide **Ürün ekle** (barkodu dolu yeni ürün formu).
   Bağlantı hatasında ekranın hata cümlesi ve **Yeniden okut**; yanıt 10 saniyede gelmezse "Ürün aranamadı: bağlantıyı
-  denetleyip yeniden okutun". Kameranın okuyamadığı kod (sağlaması tutmayan EAN) stok kodu diye aranmaz: kamera simgeyi
+  denetleyip yeniden okutun". **Yeniden okut** çerçevede duran etiketi hemen yeniden okur (etiketi çekip yeniden
+  göstermeye gerek yok). Kameranın okuyamadığı kod (sağlaması tutmayan EAN) stok kodu diye aranmaz: kamera simgeyi
   bilir, bu bir yanlış okumadır.
 - **Ürünler:** arama kutusunun yanında kamera düğmesi. Okutulan kod bir ürünün barkoduysa pencere kapanır, ürünün sayfası
   açılır. Değilse hata sesi, "Bu barkod kataloğda yok", **Yeniden okut** ve **Listede ara** (pencere kapanır, kod arama
-  kutusuna yazılır ve liste aranır: stok kodu eşleşmesi için).
+  kutusuna yazılır ve liste aranır: stok kodu eşleşmesi için). Arama 10 saniyede bitmezse ya da pencere arama sürerken
+  kapatılırsa sonradan gelen yanıt ürünün sayfasını açmaz.
 - **Ürün formu** (yeni ürün ve düzenleme): Barkod alanının yanında "Barkodu kamerayla okut". Okutulan kod Barkod alanına
   yazılır, pencere kapanır, alanın altında "Okutulan {kod} Barkod alanına yazıldı. Kaydetmeden önce denetleyin." Kayıt
   yapılmaz; Kaydet'e kullanıcı basar. Kamera için sayfa yenilenecekse (aşağıda Kameranın güvenlik başlığı) pencere önce
@@ -271,7 +278,7 @@ kodu). Sonuçlar PR'a yazılır.
 
 1. Düğme "Kamerayla okut" yazılı. Basınca web kamerası açılır; etiketi kameraya tutun. Beklenen: okunur (çoklu doldurucu).
 2. Tuş takımı klavyeyle: rakamlar, Backspace, Enter (Tamam), Esc (önce tuş takımını kapatır). Esc yeniden: pencere
-   kapanır, kameranın ışığı söner.
+   kapanır, kameranın ışığı söner. Tuş takımı açıkken USB okuyucuyla okutun. Beklenen: adet değişmez, okutma sayılır.
 3. Kamerası olmayan bilgisayarda düğme. Beklenen: "Bu cihazda kamera bulunamadı…".
 4. Panel yerel ağda `http://` ile açılmışsa (geliştirme). Beklenen: "Kamera yalnız güvenli (https) adreste açılır".
 5. Okuyucu (USB) bugünkü gibi çalışır; kamera penceresi açıkken okutulan kod da listeye düşer.
@@ -574,19 +581,28 @@ React katmanı `src/components/barkod/` altında (istemci):
   { ideal: "environment" }, 1280 × 720 } })`; odak, fener ve yakınlık tek kısıt kümesinde (`izKisitlari`), akış yeniden
   açılınca yeniden uygulanır, kamera reddederse düğmesi kalkar. Döngü `setTimeout` ile, `mesgul` bayrağıyla tek
   algılama; her karede videonun ve bandın (`data-kamera-bant`) kutusu ölçülür, `bantKirpimi`'nin dikdörtgeni tek tuvale
-  çizilir (yerelde `detect(tuval)`, doldurucuda `ImageData`); ölçü yoksa bütün kare. Bulunanlardan `bantSecimi`,
-  `kameraHami`, `KameraSusturma`, sonra `onKod(ham)`; pencere sonucu (okundu / uyarı / okunamadı, ekranın eylemleri)
-  gösterir. Döngü bekletmesi (`bekleme` ref'i): Duraklat, tuş takımı, ekranın araması (`bekliyor`, en çok
-  `KAMERA_ARAMA_EN_UZUN_MS`), tek seferlikte ret. Durumlar (`data-durum`): `hazirlaniyor`, `aciliyor`, `canli`,
+  çizilir (yerelde `detect(tuval)`, doldurucuda `ImageData`); bant henüz çizilmediyse (pencere canlıya geçmedi)
+  algılama beklenir, bandın ölçüsü alınamazsa bütün kare. Bulunanlardan `kameraHami`, `bantSecimi`, sonra
+  `KameraSusturma.gor([ortadaki], zaman, bantta görülen hepsi)` (bantta duran sayılmış kod susturulmuş kalır) ve
+  `onKod(ham)`; pencere sonucu (okundu / uyarı / okunamadı, ekranın eylemleri) gösterir. Döngü bekletmesi (`bekleme`
+  ref'i): Duraklat, tuş takımı, ekranın araması (`bekliyor`, en çok `KAMERA_ARAMA_EN_UZUN_MS`), tek seferlikte ret;
+  bekletme sürerken biten algılamanın karesi susturmaya girmeden atılır. "Yeniden okut" yalnız reddedilen kodu
+  susturmadan çıkarır (`unut(kod)`); Sürdür susturmaya dokunmaz. Ekranın araması sürerken pencere kapanırsa
+  `bekliyor.vazgec()`: `onOkut`un `AbortSignal`'i iptal edilir (süre dolunca da), Ürünler geç gelen yanıtla ürünü
+  açmaz. Durumlar (`data-durum`): `hazirlaniyor`, `aciliyor`, `canli`,
   `bekletildi`, `araniyor`, `bosta`, `duraklatildi` (sekme gizli), `dokunus`, `onay`, `yenileniyor`, `hata`.
   `useWakeLock` (`src/components/panel/live/wake-lock.ts`) canlı, bekletilmiş ve ararken; `KAMERA_BOSTA_MS` okutma ve
   dokunuş olmazsa akış bırakılır (`bosta`, Sürdür açar). Kameranın izi kendiliğinden biterse (`ended`) `durdu`. `visibilitychange`'te akış durur
   ve yeniden açılır; etki temizlenince izler `stop()`. Görünüm ve geri çağrılar ref'ten okunur, algılama etkisinin
   bağımlılıkları yalnız `[deneme, dokunusBekleniyor]`: yeni liste kamerayı yeniden başlatmaz. Next'in `<Activity>`'si
   önceki sayfayı gizli saklarken etkiler temizlenir ama DOM kalır: pencere yerleşim etkisinin temizliğinde `close()`
-  edilir, ardından `onKapat`. `onCancel` (Esc, geri hareketi) önce tuş takımını kapatır.
+  edilir, ardından `onKapat`. `onCancel` (Esc, geri hareketi) önce tuş takımını kapatır. Tarayıcının kendi kapattığı
+  pencerede (`close` olayı) kamera durur; olay geldiğinde pencere yeniden açıksa (React'in geliştirmedeki çift
+  çalıştırması) yok sayılır.
 - `kamera-listesi.tsx` (`memo`) ve `kamera-tuslari.tsx`: pencerenin listesi (etkin satır, artı, eksi, adet, Geri al) ve
-  tuş takımı; yalnız `kamera-okutma.tsx` içe aktarır (kamera parçasıyla birlikte iner). Satırın adedi ekrana
+  tuş takımı; yalnız `kamera-okutma.tsx` içe aktarır (kamera parçasıyla birlikte iner). Tuş takımının klavyesi
+  `klavyeTusu`'ndan geçer (okutma-listesi.ts): iki rakam arası `ARALIK_UST_MS` ya da daha kısaysa dizi okuyucunundur,
+  tuş takımı dizinin başındaki hâline döner, kalan tuşlar yazılmaz. Satırın adedi ekrana
   `gorunum.onAdet(anahtar, hedef)` ile verilir; ekran `adetPlani`'yla olaylara çevirir.
 - Denemeler için işaretler: `data-kamera-penceresi`, `data-durum`, `data-algilayici`, `data-hata`, `data-kamera-son`
   (`okundu` | `uyari` | `okunamadi`), `data-kamera-kod`, `data-kamera-baslat`, `data-kamera-bant`, `data-kamera-kapat`,

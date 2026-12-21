@@ -57,12 +57,15 @@ import { KameraTuslari } from "./kamera-tuslari";
  * verir (`onAdet`). Görünüm algılama etkisinin bağımlılığı değildir (ref'le okunur): yeni satır kamerayı yeniden açmaz.
  *
  * Okuma bandı: yalnız ekrandaki parlak çerçevenin içi algılayıcıya verilir (kamera.ts › bantKirpimi; her karede ölçülür,
- * yerleşim ve dönüş değişebilir); karede birden çok kod varsa ortaya en yakını. Ölçü alınamazsa bütün kare.
- * Duraklat (görüntü açık, okutma durur), tuş takımı ve ekranın araması döngüyü bekletir; sürünce susturma silinmez, o an
- * çerçevede duran etiket yeniden sayılmaz. Fener ve yakınlaştırma yalnız kamera destekliyorsa; odakla birlikte tek kısıt
- * kümesinde (kamera.ts › izKisitlari), akış yeniden açılınca yeniden uygulanır. Kamera açıkken ekran kararmaz (Screen Wake
- * Lock); KAMERA_BOSTA_MS okutma ve dokunuş olmazsa kamera kapanır, kilit bırakılır, Sürdür yeniden açar. Kamera
- * kendiliğinden kapanırsa (telefon araması) "durdu" hatası, yeniden denenir.
+ * yerleşim ve dönüş değişebilir); karede birden çok kod varsa ortaya en yakını, bantta duran öbürleri sayıldılarsa
+ * susturulmuş kalır. Bant henüz çizilmediyse (pencere canlıya geçmedi) algılama beklenir; ölçü alınamazsa bütün kare.
+ * Duraklat (görüntü açık, okutma durur), tuş takımı ve ekranın araması döngüyü bekletir; bekletme sürerken biten
+ * algılamanın karesi atılır. Sürünce susturma silinmez, o an çerçevede duran etiket yeniden sayılmaz; yalnız tek
+ * seferlikteki "Yeniden okut" reddedilen kodu susturmadan çıkarır (çerçevede duruyorsa hemen yeniden okunur). Pencere
+ * kapanınca ekranın sürmekte olan aramasından vazgeçilir. Fener ve yakınlaştırma yalnız kamera destekliyorsa; odakla
+ * birlikte tek kısıt kümesinde (kamera.ts › izKisitlari), akış yeniden açılınca yeniden uygulanır. Kamera açıkken ekran
+ * kararmaz (Screen Wake Lock); KAMERA_BOSTA_MS okutma ve dokunuş olmazsa kamera kapanır, kilit bırakılır, Sürdür yeniden
+ * açar. Kamera kendiliğinden kapanırsa (telefon araması) "durdu" hatası, yeniden denenir.
  *
  * Algılayıcı: tarayıcının kendi BarcodeDetector'ı (Android Chrome, macOS) varsa o; yoksa `barcode-detector` paketi
  * (zxing-wasm). WebAssembly panelin kendi kökeninden (public/barkod/, sürümlü ad; CDN yok) iner ve yalnız mağazanın kamera
@@ -232,8 +235,11 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
   const bekleme = useRef(false);
   const beklemeNedeni = useRef<Bekleme>(BEKLEMESIZ);
   const [bekle, setBekle] = useState<Bekleme>(BEKLEMESIZ);
-  /** Algılama etkisinin içinden verilenler: döngüyü sürdür, kamerayı yeniden aç (boştan), boşta süresini yenile */
-  const denetim = useRef<{ surdur: () => void; ac: () => void; etkinlik: () => void } | null>(null);
+  /**
+   * Algılama etkisinin içinden verilenler: döngüyü sürdür, kamerayı yeniden aç (boştan), boşta süresini yenile, "Yeniden
+   * okut"ta reddedilen kodu susturmadan çıkar
+   */
+  const denetim = useRef<{ surdur: () => void; ac: () => void; etkinlik: () => void; yeniden: () => void } | null>(null);
   const parlamaZamani = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const bekletmeyiDegistir = useCallback((d: Partial<Bekleme>) => {
@@ -337,6 +343,10 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
     let bosta = false;
     let hataVar = false;
     const susturma = new KameraSusturma();
+    /** Ekranın sürmekte olan araması (pencere kapanınca vazgeçilir: geç gelen yanıt sayfayı değiştirmez) */
+    let bekleyen: { vazgec: () => void } | null = null;
+    /** Tek seferlikte reddedilen kodun ham metni: "Yeniden okut" onu susturmadan çıkarır (çerçevede duruyorsa yeniden okunur) */
+    let retHam: string | null = null;
     const tuval = document.createElement("canvas");
     const cizim = tuval.getContext("2d", { willReadFrequently: true });
 
@@ -370,7 +380,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
      * Okutmanın sonucu pencerenin sonuç satırında (ekranın uyarısı ve reti de). Tek seferlikte kabul ve uyarı pencereyi
      * kapatır (yazıldı ya da bulundu), ret ve okunamayan okutmayı "Yeniden okut"a kadar durdurur
      */
-    const sonucuIsle = (r: KameraKesinSonuc, aramadan: boolean) => {
+    const sonucuIsle = (r: KameraKesinSonuc, aramadan: boolean, ham: string) => {
       const kip = geriCagir.current.gorunum?.kip ?? "surekli";
       let dur = false;
       if (r.tur === "okundu") {
@@ -388,6 +398,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
         parla("hata");
         dur = kip === "tek";
       }
+      if (dur) retHam = ham;
       if (r.tur !== "susturuldu") {
         setDuyuru(null);
         bostaKur();
@@ -415,8 +426,11 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
     async function tara() {
       zamanlayici = null;
       const v = video.current;
+      const b = bant.current;
       if (!canli || !tespit || mesgul || bekleme.current || document.hidden || !akis.current) return;
-      if (!v || v.readyState < 2 || !v.videoWidth) return kur(100);
+      // Görüntü ya da okuma bandı henüz yok (pencere canlıya geçmedi; algılayıcı görüntüden önce hazır olabilir):
+      // bütün kare okunmaz, beklenir
+      if (!v || v.readyState < 2 || !v.videoWidth || !b) return kur(100);
       mesgul = true;
       const bas = performance.now();
       let bulunan: BulunanKod[] = [];
@@ -425,14 +439,12 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
       try {
         // Okuma bandı: ekrandaki çerçevenin videodaki karşılığı her karede (yerleşim ve dönüş değişebilir)
         const vk = v.getBoundingClientRect();
-        const bk = bant.current?.getBoundingClientRect();
-        const kirpim = bk
-          ? bantKirpimi({
-              kutu: { genislik: vk.width, yukseklik: vk.height },
-              video: { genislik: v.videoWidth, yukseklik: v.videoHeight },
-              bant: { x: bk.left - vk.left, y: bk.top - vk.top, genislik: bk.width, yukseklik: bk.height },
-            })
-          : null;
+        const bk = b.getBoundingClientRect();
+        const kirpim = bantKirpimi({
+          kutu: { genislik: vk.width, yukseklik: vk.height },
+          video: { genislik: v.videoWidth, yukseklik: v.videoHeight },
+          bant: { x: bk.left - vk.left, y: bk.top - vk.top, genislik: bk.width, yukseklik: bk.height },
+        });
         if (cizim && kirpim) {
           const o = kareOlcusu(kirpim.genislik, kirpim.yukseklik, tur === "yerel" ? KAMERA_YEREL_UZUN_KENAR : KAMERA_KARE_UZUN_KENAR);
           tuvaliOlcule(o);
@@ -455,6 +467,9 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
       }
       mesgul = false;
       if (!canli || !akis.current) return;
+      // Algılama sürerken döngü bekletildi (Duraklat, tuş takımı): kare atılır, kod görülmüş sayılmaz (sürünce okunur;
+      // sayılmış etiket bekletmede kare taranmadığı için yine susturulur)
+      if (bekleme.current) return;
       const simdi = performance.now();
       // ITF'nin yarım okuması (null) sessizce atlanır; karede birden çok kod varsa bandın ortasına en yakını
       const adaylar: { ham: string; merkez: { x: number; y: number } | null }[] = [];
@@ -464,16 +479,20 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
         if (ham !== null) adaylar.push({ ham, merkez: k ? { x: k.x + k.width / 2, y: k.y + k.height / 2 } : null });
       }
       const secilen = bantSecimi(adaylar, olcu);
-      // Boş kare de sayılır (susturmanın kare sayısı); algılama sürerken duraklatıldıysa kod görülmüş sayılır, okutulmaz
-      const yeniler = susturma.gor(secilen ? [secilen.ham] : [], simdi);
-      if (bekleme.current) return;
+      // Boş kare de sayılır (susturmanın kare sayısı). Yalnız ortaya en yakın kod okunur; bantta duran öbür kodların
+      // susturması sürer (sayıldılarsa: el kayıp öbürü bir süre ortaya geçince yeniden sayılmasınlar)
+      const yeniler = susturma.gor(secilen ? [secilen.ham] : [], simdi, adaylar.map((a) => a.ham));
       for (const ham of yeniler) {
         const r = geriCagir.current.onKod(ham);
         if (r.tur === "bekliyor") {
           // Ekran ürünü arıyor: okutma yanıt gelene kadar durur
+          bekleyen = r;
           bekletmeyiDegistir({ arama: true });
-          void r.sonuc.then((k) => canli && sonucuIsle(k, true));
-        } else sonucuIsle(r, false);
+          void r.sonuc.then((k) => {
+            if (bekleyen === r) bekleyen = null;
+            if (canli) sonucuIsle(k, true, ham);
+          });
+        } else sonucuIsle(r, false, ham);
       }
       kur(sonrakiBekleme(simdi - bas));
     }
@@ -588,12 +607,19 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
       etkinlik: () => {
         if (canli && akis.current) bostaKur();
       },
+      yeniden: () => {
+        if (retHam !== null) susturma.unut(retHam);
+        retHam = null;
+      },
     };
     document.addEventListener("visibilitychange", gorunurluk);
     void basla();
     return () => {
       canli = false;
       denetim.current = null;
+      // Ekran hâlâ arıyorsa vazgeçilir: geç gelen yanıt ürünü açmaz, ses çalmaz
+      bekleyen?.vazgec();
+      bekleyen = null;
       document.removeEventListener("visibilitychange", gorunurluk);
       if (zamanlayici) clearTimeout(zamanlayici);
       bostaDur();
@@ -682,8 +708,10 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
     });
   };
 
+  /** Tek seferlikte retten sonra: reddedilen etiket çerçevede duruyorsa hemen yeniden okunur (ör. bağlantı hatası) */
   const yenidenOkut = () => {
     setSon(null);
+    denetim.current?.yeniden();
     bekletmeyiDegistir({ ret: false });
   };
 
@@ -804,9 +832,10 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
         else kapat();
       }}
       // Tarayıcı pencereyi kendisi kapattı (art arda iki Esc ya da geri hareketinde ikincisi kullanıcı hareketi olmadan
-      // iptal edilemez): kamera durur, sahibinin durumu sıfırlanır
+      // iptal edilemez): kamera durur, sahibinin durumu sıfırlanır. Olay sıraya girdikten sonra pencere yeniden açıldıysa
+      // (React'in geliştirmedeki çift çalıştırması: kapat, hemen aç) yok sayılır
       onClose={() => {
-        if (!kapandi.current) kapat();
+        if (!kapandi.current && !pencere.current?.open) kapat();
       }}
       onPointerDown={() => {
         sesiHazirla();
