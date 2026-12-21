@@ -81,6 +81,12 @@ const BEKLENEN: Record<string, { hedef: BelgeDurumu; surum: boolean }> = {
   "kasa_uyguladi mal_kabul geri_cekildi": { hedef: "uygulandi", surum: false },
   "kasa_uyguladi cikis onaylandi": { hedef: "uygulandi", surum: false },
   "kasa_uyguladi cikis geri_cekildi": { hedef: "uygulandi", surum: false },
+  // Depo transferi (iç depolar, sözleşme seviyesi 3): mal kabulün yaşam döngüsü; sayıma özel eylemler yok
+  "tamamla transfer taslak": { hedef: "onaylandi", surum: true },
+  "iptal transfer taslak": { hedef: "iptal", surum: true },
+  "geri_cek transfer onaylandi": { hedef: "geri_cekildi", surum: true },
+  "kasa_uyguladi transfer onaylandi": { hedef: "uygulandi", surum: false },
+  "kasa_uyguladi transfer geri_cekildi": { hedef: "uygulandi", surum: false },
 };
 
 test("durum makinesi: her eylem × tür × durum açık tabloyla; tabloda olmayan her geçiş doğal cümleyle reddedilir", () => {
@@ -98,7 +104,7 @@ test("durum makinesi: her eylem × tür × durum açık tabloyla; tabloda olmaya
           assert.equal(g.ok, false, `${eylem} ${tur} ${durum} izinli olmamalı`);
           if (!g.ok) {
             assert.ok(g.hata.length >= 10, `${eylem} ${tur} ${durum}: ${g.hata}`);
-            assert.doesNotMatch(g.hata, /undefined|null|\b(sayim|mal_kabul|cikis|geri_cek|kasa_\w+)\b/, `${eylem} ${tur} ${durum}: ${g.hata}`);
+            assert.doesNotMatch(g.hata, /undefined|null|\b(sayim|mal_kabul|cikis|transfer|geri_cek|kasa_\w+)\b/, `${eylem} ${tur} ${durum}: ${g.hata}`);
             assert.doesNotMatch(g.hata, /\.$/, "cümle noktasız");
           }
         }
@@ -124,6 +130,13 @@ test("durum makinesi: doğal cümleler (onaydan sonra iptal yok, uygulanmış be
   assert.equal(hata("bitir", "cikis", "taslak"), "Stok çıkışı belgesi sayım gibi bitirilmez: Tamamla ile kapanır");
   assert.equal(hata("devam", "sayim", "onaylandi"), "Sayım onaylandı: saymaya devam edilemez");
   assert.equal(hata("iptal", "sayim", "iptal"), "Sayım iptal edilmiş");
+  // Depo transferi Tamamla ile kapanır; sayıma özel eylemler transferde yok
+  assert.equal(hata("bitir", "transfer", "taslak"), "Depo transferi belgesi sayım gibi bitirilmez: Tamamla ile kapanır");
+  assert.equal(hata("onayla", "transfer", "taslak"), "Depo transferi belgesi sayım gibi bitirilmez: Tamamla ile kapanır");
+  assert.equal(hata("devam", "transfer", "onaylandi"), "Depo transferi belgesi sayım gibi bitirilmez: Tamamla ile kapanır");
+  assert.equal(hata("kasa_sonucu", "transfer", "onaylandi"), "Depo transferi belgesinde bu işlem yok");
+  assert.equal(hata("kasa_yeniden", "transfer", "onaylandi"), "Depo transferi belgesinde bu işlem yok");
+  assert.equal(hata("iptal", "transfer", "onaylandi"), "Depo transferi onaylandı: iptal edilmez, kasada uygulanmadıysa geri çekin");
 });
 
 test("sürüm: kasanın işini başlatan ve kaldıran geçişte değişir; incelemede ve uygulandı geçişinde değişmez", () => {
@@ -135,12 +148,17 @@ test("sürüm: kasanın işini başlatan ve kaldıran geçişte değişir; incel
   assert.equal(ilkDurum("sayim"), "sayiliyor");
   assert.equal(ilkDurum("mal_kabul"), "taslak");
   assert.equal(ilkDurum("cikis"), "taslak");
+  assert.equal(ilkDurum("transfer"), "taslak");
+  assert.deepEqual(turunDurumlari("transfer"), turunDurumlari("mal_kabul"));
+  assert.deepEqual([...BELGE_TURLERI], ["sayim", "mal_kabul", "cikis", "transfer"]);
 });
 
 test("eylemin yetkisi: sayan bitirir ve mal kabulü tamamlar; onay, devam, iptal, geri çekme ve çıkışın tamamlanması yetkilide", () => {
   assert.equal(eylemYetkisi("bitir", "sayim"), "stok.say");
   assert.equal(eylemYetkisi("tamamla", "mal_kabul"), "stok.say");
   assert.equal(eylemYetkisi("tamamla", "cikis"), "stok.onay");
+  // Transfer toplam stoğu değiştirmez: sayan tamamlar (mal kabulün kuralı)
+  assert.equal(eylemYetkisi("tamamla", "transfer"), "stok.say");
   for (const e of ["devam", "onayla", "iptal", "geri_cek"] as const) for (const t of BELGE_TURLERI) assert.equal(eylemYetkisi(e, t), "stok.onay", `${e} ${t}`);
   for (const e of ["kasa_sonucu", "kasa_yeniden", "kasa_uyguladi"] as const) assert.equal(eylemYetkisi(e, "sayim"), null);
 });
@@ -197,9 +215,9 @@ test("satır özeti: ürün başına toplam; t* geri alınmamış en eski olay (
 const hataOf = (r: { success: boolean; error?: unknown }) => (r.success ? null : belgeSemaHatasi(r.error as never));
 
 test("belge açma şeması: sayımın kapsamı, bölümün kategorisi, mal kabulün kaynağı, çıkışın nedeni", () => {
-  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "tam" }), { tur: "sayim", kapsam: "tam", not: null });
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "tam" }), { tur: "sayim", kapsam: "tam", depo: null, not: null });
   // Bölümün kategori yolları katalogdaki gibi yazılır, tekrar düşer
-  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "bolum", kategoriler: [" Bedroom >  Bed Linen ", "Bedroom > Bed Linen", "Kitchen"] }), { tur: "sayim", kapsam: "bolum", kategoriler: ["Bedroom > Bed Linen", "Kitchen"], not: null });
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "bolum", kategoriler: [" Bedroom >  Bed Linen ", "Bedroom > Bed Linen", "Kitchen"] }), { tur: "sayim", kapsam: "bolum", kategoriler: ["Bedroom > Bed Linen", "Kitchen"], depo: null, not: null });
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "bolum" })), "Bölüm sayımı için en az bir kategori seçin");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "tam", kategoriler: ["A"] })), "Tam sayımda kategori seçilmez");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "bolum", kategoriler: ["A"], acilis: true })), "Açılış sayımı tam sayımdır");
@@ -207,13 +225,29 @@ test("belge açma şeması: sayımın kapsamı, bölümün kategorisi, mal kabul
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "ithalat" })), "İthalat beyanının numarasını yazın");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "tedarikci" })), "Tedarikçi faturasının numarasını yazın");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "duzeltme" })), "Düzeltmenin nedenini nota yazın");
-  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: " INV-12 ", tedarikciAdi: "Acme" }), { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-12", tedarikciAdi: "Acme", not: null });
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: " INV-12 ", tedarikciAdi: "Acme" }), { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-12", tedarikciAdi: "Acme", depo: null, not: null });
   // Numune ayrı neden (S-14; kasanın seviyesine belgeAc bakar), bilinmeyen neden seçilmemiş sayılır
-  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "cikis", neden: "numune" }), { tur: "cikis", neden: "numune", not: null });
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "cikis", neden: "numune" }), { tur: "cikis", neden: "numune", depo: null, not: null });
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "cikis", neden: "hediye" })), "Stok çıkışının nedenini seçin");
   assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "cikis", neden: "diger" })), "Çıkışın nedenini nota yazın");
   assert.deepEqual([...CIKIS_NEDENLERI], ["hasar", "kayip", "tedarikciye_iade", "ic_kullanim", "numune", "diger"]);
-  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "zayi" })), "Belge türünü seçin: sayım, mal kabul ya da stok çıkışı");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "zayi" })), "Belge türünü seçin: sayım, mal kabul, stok çıkışı ya da depo transferi");
+  // Yer (iç depo): mal kabulde giriş yeri, çıkışta çıkış yeri, sayımda sayılan yer; yoksa ya da null ise Mağaza
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "mal_kabul", kaynakTur: "duzeltme", not: "Raf", depo: 4 }), { tur: "mal_kabul", kaynakTur: "duzeltme", kaynakNo: null, tedarikciAdi: null, depo: 4, not: "Raf" });
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "cikis", neden: "hasar", depo: null }), { tur: "cikis", neden: "hasar", depo: null, not: null });
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "tam", depo: 2 }), { tur: "sayim", kapsam: "tam", depo: 2, not: null });
+  for (const depo of [0, -1, 1.5, "3", 2_147_483_648]) assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "cikis", neden: "hasar", depo })), "Depo bulunamadı", String(depo));
+  // Açılış sayımı yalnız Mağaza'da; hedef yalnız transferde
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "tam", acilis: true, depo: 2 })), "Açılış sayımı yalnız Mağaza'da yapılır");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "duzeltme", not: "x", hedefDepo: 2 })), "Tanınmayan alan: hedefDepo");
+  // Depo transferi: Nereden ve Nereye (biri Mağaza olabilir, ikisi aynı olamaz; ikisi de Mağaza da olamaz)
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "transfer", depo: 1 }), { tur: "transfer", depo: 1, hedefDepo: null, not: null });
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "transfer", hedefDepo: 1, not: " arka " }), { tur: "transfer", depo: null, hedefDepo: 1, not: "arka" });
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "transfer", depo: 1, hedefDepo: 2 }), { tur: "transfer", depo: 1, hedefDepo: 2, not: null });
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "transfer", depo: 1, hedefDepo: 1 })), "Nereden ve Nereye aynı olamaz");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "transfer" })), "Nereden ve Nereye aynı olamaz");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "transfer", depo: null, hedefDepo: null })), "Nereden ve Nereye aynı olamaz");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "transfer", depo: 1, neden: "hasar" })), "Tanınmayan alan: neden");
   assert.equal(hataOf(nedenSemasi.safeParse("  a ")), "Nedenini yazın (en az 3 karakter)");
   assert.equal(nedenSemasi.parse("  Yanlış şube  "), "Yanlış şube");
 });
@@ -340,6 +374,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/lib/sube-disa-aktarma.ts",
     // Kalıcı silme (yalnız Silinenler'deki şubenin satırları; kurallar tablo adıyla, docs/SUBE.md › Kalıcı silme)
     "src/server/sube-kalici-silme.ts",
+    // İç depoların veri katmanı: arşiv kuralı için deponun açık belgesi ve gerçek özetin depo dağılımı (yalnız okur; belgeye
+    // yazmaz), Depolar listesinin ürün ve adet sayısı (yalnız stok.onay; kafede ve "Tümü"de mağaza kapısı inmez)
+    "src/server/perakende/ic-depo.ts",
     // Silinen şubenin durum kayıtları: tabloyu okumaz; `kapsam` sütununun şube kimliği olmadığını adıyla yazar (kapsam kilidi)
     "src/server/sube-durumu.ts",
     // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç
@@ -475,9 +512,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
   assert.doesNotMatch(read("src/lib/perakende/stok-belgesi.ts"), /server-only|@\/server\/|drizzle-orm/);
 });
 
-test("yedek: üç tablo tam yedeğe girer (kural yok); dışa aktarım ve muhasebe paketi tablo adı saymaz", () => {
-  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari", "magaza_stok_cihazlari"]) assert.equal(TABLE_RULES[t], undefined, t);
-  for (const f of ["src/app/api/export/route.ts", "src/server/muhasebe/paket.ts"]) assert.doesNotMatch(read(f), /magaza_stok|magazaStok/, f);
+test("yedek: üç tablo ve iç depolar tam yedeğe girer (kural yok); dışa aktarım ve muhasebe paketi tablo adı saymaz", () => {
+  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari", "magaza_stok_cihazlari", "magaza_depolari"]) assert.equal(TABLE_RULES[t], undefined, t);
+  for (const f of ["src/app/api/export/route.ts", "src/server/muhasebe/paket.ts"]) assert.doesNotMatch(read(f), /magaza_stok|magazaStok|magaza_depo|magazaDepo/, f);
 });
 
 // ---------------------------------------------------------------- Göç ve kilit
@@ -514,6 +551,8 @@ test("şube profili kilidi stok belgesini kataloğun kilidinden sonra sorar; iş
   assert.match(src, /const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";/);
   const sayim = read("src/server/branches.ts");
   assert.ok(sayim.slice(sayim.indexOf("export async function branchUsageCount")).includes("s.magazaStokBelgeleri,"));
+  // Mağazanın iç depoları: deposu olan şube silinmez
+  assert.ok(sayim.slice(sayim.indexOf("export async function branchUsageCount")).includes("s.magazaDepolari,"));
 });
 
 test("tasarım notu asistanın bilgi tabanında yok (geliştirici belgesi)", () => {

@@ -33,6 +33,20 @@ export function numuneSeviyede(seviye: number | null | undefined): boolean {
 /** `belgeAc`'ın reddi: kasanın sürümü `numune`'u bilmiyor (formda `numune_kasa`, src/lib/perakende/mal-kabul.ts) */
 export const NUMUNE_KASA_ESKI = "Kasanın sürümü numune nedenini bilmiyor: kasa güncellenince seçilebilir";
 
+/** İç depoların ve depo transferinin sözleşme seviyesi (sözleşme › Sürüm uyumu, seviye 3) */
+export const DEPO_SEVIYESI = 3;
+
+/**
+ * Yer seçimi (depo) ve depo transferi bu seviyedeki kasaya sunulur ve kabul edilir: açılış kapısı kasanın SON bağlantı
+ * sorusundaki seviyeye, belge listesi konuşulan seviyeye (`v`) bakar. Seviye bilinmiyorsa (null) ya da 0 ise hayır
+ */
+export function depoSeviyede(seviye: number | null | undefined): boolean {
+  return typeof seviye === "number" && seviye >= DEPO_SEVIYESI;
+}
+
+/** `belgeAc`'ın ve depo seçimlerinin reddi: kasanın sürümü depoları bilmiyor */
+export const DEPO_KASA_ESKI = "Kasanın sürümü depoları bilmiyor: kasa güncellenince depo seçilebilir ve depo transferi açılabilir";
+
 /** Liste yanıtının üst sınırı (sıkıştırmasız): aşan belge sonraki sayfaya kalır (`devam`) */
 export const LISTE_EN_COK_BAYT = 1024 * 1024;
 /** Gövde sınırları: sonuç, uygulandı ve özet 1 MB, durum 4 KB, olaylar 64 KB */

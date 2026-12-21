@@ -15,7 +15,7 @@
 //    asistan, Özel günler, Personel istekleri
 //   schema/asilpos-vergi-vardiya.ts: AsilPOS (kafenin kasası), ModPOS kasa föyü, Vergi, Vardiya planı, Şube başına
 //    ayarlar, Mutabakat
-//   schema/perakende.ts: Perakende kataloğu, Mağaza stok belgesi
+//   schema/perakende.ts: Perakende kataloğu, Mağazanın iç depoları, Mağaza stok belgesi
 //
 // Dışa açılanlar adlarıyla sayılır (`export *` yok), iki nedenle. Sıra: şemayı ad alanı olarak okuyanlar (drizzle-kit,
 // `import * as s`) adları bölünmeden önceki sırayla görür; `export *` modül modül eklerdi. Gizlilik: modüller arası
@@ -159,6 +159,7 @@ export {
   perakendeUrunGecmisi,
   perakendeIceAktarmalar,
   perakendeIceAktarmaUrunleri,
+  magazaDepolari,
   magazaStokBelgeleri,
   magazaStokOkutmalari,
   magazaStokCihazlari,

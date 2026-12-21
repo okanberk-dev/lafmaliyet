@@ -13,8 +13,8 @@ import { can } from "../roles";
 import { sayimEylemHatasi, type SayimEylemHatasi } from "./sayim-onay";
 import { BELGE_SATIR_EN_COK, belgeNoAnahtari, eylemYetkisi, gecis, type BelgeDurumu, type BelgeTuru, type CikisNedeni, type KaynakTuru } from "./stok-belgesi";
 
-/** Mal kabul ve stok çıkışı (fiş): Tamamla ile kapanan belgeler */
-export const FIS_TURLERI = ["mal_kabul", "cikis"] as const satisfies readonly BelgeTuru[];
+/** Mal kabul, stok çıkışı ve depo transferi (fiş): Tamamla ile kapanan belgeler */
+export const FIS_TURLERI = ["mal_kabul", "cikis", "transfer"] as const satisfies readonly BelgeTuru[];
 export type FisTuru = (typeof FIS_TURLERI)[number];
 
 export function fisTuruMu(tur: unknown): tur is FisTuru {

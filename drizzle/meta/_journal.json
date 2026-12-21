@@ -1030,6 +1030,13 @@
       "when": 1797737874033,
       "tag": "0146_asistan_cok_adimli_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1797865701744,
+      "tag": "0147_magaza_ic_depo",
+      "breakpoints": true
     }
   ]
 }

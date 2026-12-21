@@ -7,7 +7,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
-import type { FisAcmaHatasi, FisDurumu, FisEylemHatasi, FisTuru, TamamlamaEngeli } from "./mal-kabul";
+import { fisTuruMu, type FisAcmaHatasi, type FisDurumu, type FisEylemHatasi, type FisTuru, type TamamlamaEngeli } from "./mal-kabul";
 import { redMetni, type SayimMetinleri } from "./sayim-metin";
 import type { CikisNedeni, KaynakTuru } from "./stok-belgesi";
 import type { SubeDili, Ulke } from "../sube-tipi";
@@ -121,6 +121,12 @@ export interface FisMetinleri {
   hata: (h: FisEylemHatasi, tur: FisTuru) => string;
 }
 
+/** Hata cümlelerinde belgenin adı (cümle başı) */
+const FIS_TURU_ADI: Readonly<Record<SubeDili, Record<FisTuru, string>>> = {
+  tr: { mal_kabul: "Mal kabul", cikis: "Stok çıkışı", transfer: "Depo transferi" },
+  en: { mal_kabul: "The goods receipt", cikis: "The stock removal", transfer: "The stock transfer" },
+};
+
 const tr = (n: number) => n.toLocaleString("tr-TR");
 const en = (n: number) => n.toLocaleString("en-GB");
 const cogul = (n: number, tek: string, cok: string) => `${en(n)} ${n === 1 ? tek : cok}`;
@@ -192,6 +198,39 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
           sayilanlar: "Okutulan ürünler",
           kesirli: (ad) => `${ad} adetle sayılmıyor (metre ya da kilo): stok çıkışına okutulmaz.`,
           telefondaAc: "Stok çıkışını aç",
+        },
+      },
+      transfer: {
+        baslik: "Depo transferi",
+        listeAciklama: "Ürünü Mağaza ile depolar arasında okutarak taşıyın; tamamlanınca kasaya gider, toplam stok değişmez.",
+        belgeAdi: (id) => `Depo transferi #${id}`,
+        yeni: "Transfer aç",
+        ac: "Transferi aç",
+        aciliyor: "Açılıyor…",
+        bos: "Henüz depo transferi yok",
+        bosAciklama: "Nereden ve Nereye'yi seçip taşınan ürünü okutun.",
+        belgeYok: "Depo transferi bulunamadı",
+        tumuSecili: "Depo transferi tek mağazada yapılır: üstten mağazayı seçin.",
+        kafeSubesi: "Bu şube mağaza değil: depo transferi yalnız mağaza şubesinde barkodla yapılır.",
+        tamamlaBaslik: "Transfer tamamlansın mı?",
+        tamamlaAciklama: "Tamamlanan transfer kasaya gider; kasa uygulamadan önce yetkili geri çekebilir.",
+        tamamlaOnay: "Transferi tamamla",
+        iptal: "Transferi iptal et",
+        iptalBaslik: "Depo transferi iptal edilsin mi?",
+        iptalAciklama: "Stok değişmez, okutmalar kayıtta kalır. İptal geri alınmaz.",
+        geriCekBaslik: "Depo transferi geri çekilsin mi?",
+        geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır.",
+        hazirNedenler: { iptal: ["Yanlış açıldı", "Ürün taşınmadı", "Yeniden okutulacak"], geriCek: ["Adet hatalı", "Yanlış yer", "Yeniden okutulacak"] },
+        telefondaAc: "Transferi aç",
+        belgeKapali: "Depo transferi kapandı (tamamlandı ya da iptal edildi): okutma belgeye yazılmadı",
+        okutma: {
+          okutmayaKapali: "Bu depo transferi okutmaya kapalı: yeni okutma yazılmaz.",
+          bosOkutma: "Taşınan ürünü okutmaya başlayın: her okutma bir adet ekler.",
+          bilinmeyenAciklama: "Katalogda yok: Tamamla'yı durdurur",
+          sayildi: (ad) => `${ad} eklendi`,
+          sayilanlar: "Okutulan ürünler",
+          kesirli: (ad) => `${ad} adetle sayılmıyor (metre ya da kilo): depo transferine okutulmaz.`,
+          telefondaAc: "Transferi aç",
         },
       },
     },
@@ -326,7 +365,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     gecKalanOnay: "Gönderilmemiş okutmaların yazılmayacağını biliyorum",
     egitimNotu: "Kasa deneme kipindeydi: deneme bitince bu belgenin etkisi silinir. Gerçek stok için kasa gerçek kullanıma geçince yeni belgeyle kaydedin.",
     hata: (h, tur) => {
-      const ad = tur === "mal_kabul" ? "Mal kabul" : "Stok çıkışı";
+      const ad = FIS_TURU_ADI.tr[tur];
       switch (h.kod) {
         case "belge_degisti":
           return "Belge değişti, yeniden yükleyin";
@@ -363,7 +402,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
         case "yetki_yok":
           return "Bu işlemi yalnız yönetici ve müdür yapar";
         case "belge_yok":
-          return tur === "mal_kabul" ? "Mal kabul bulunamadı" : "Stok çıkışı bulunamadı";
+          return FIS_METINLERI.tr.tur[tur].belgeYok;
         case "sube_kapali":
           return "Kapalı şubede belge değişmez";
         case "karar_yok":
@@ -439,6 +478,39 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
           sayilanlar: "Scanned products",
           kesirli: (ad) => `${ad} isn't counted in units (metres or kilos), so it can't be scanned into a removal.`,
           telefondaAc: "Open removal",
+        },
+      },
+      transfer: {
+        baslik: "Stock transfer",
+        listeAciklama: "Move stock between the shop floor and stockrooms by scanning it. Once completed it goes to the till; total stock doesn't change.",
+        belgeAdi: (id) => `Transfer #${id}`,
+        yeni: "Start transfer",
+        ac: "Start transfer",
+        aciliyor: "Starting…",
+        bos: "No stock transfers yet",
+        bosAciklama: "Choose From and To, then scan the stock you move.",
+        belgeYok: "Stock transfer not found",
+        tumuSecili: "Stock transfers are done one store at a time: choose the store at the top.",
+        kafeSubesi: "This branch isn't a store: stock transfers are only for store branches.",
+        tamamlaBaslik: "Complete this transfer?",
+        tamamlaAciklama: "A completed transfer goes to the till. A manager can withdraw it until the till applies it.",
+        tamamlaOnay: "Complete transfer",
+        iptal: "Cancel transfer",
+        iptalBaslik: "Cancel this stock transfer?",
+        iptalAciklama: "Stock doesn't change and the scans stay on record. A cancellation can't be undone.",
+        geriCekBaslik: "Withdraw this stock transfer?",
+        geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied.",
+        hazirNedenler: { iptal: ["Opened by mistake", "Stock wasn't moved", "Will rescan"], geriCek: ["Wrong quantity", "Wrong location", "Will rescan"] },
+        telefondaAc: "Open transfer",
+        belgeKapali: "The stock transfer is closed (completed or cancelled): the scan wasn't added",
+        okutma: {
+          okutmayaKapali: "This stock transfer is closed: new scans aren't recorded.",
+          bosOkutma: "Start scanning the stock you move: each scan adds one unit.",
+          bilinmeyenAciklama: "Not in the catalogue: blocks Complete",
+          sayildi: (ad) => `${ad} added`,
+          sayilanlar: "Scanned products",
+          kesirli: (ad) => `${ad} isn't counted in units (metres or kilos), so it can't be scanned into a transfer.`,
+          telefondaAc: "Open transfer",
         },
       },
     },
@@ -573,7 +645,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     gecKalanOnay: "I understand unsent scans won't be added",
     egitimNotu: "The till was in training mode: this document's effect is cleared when training ends. Record it again with a new document once the till is in real use.",
     hata: (h, tur) => {
-      const ad = tur === "mal_kabul" ? "The goods receipt" : "The stock removal";
+      const ad = FIS_TURU_ADI.en[tur];
       switch (h.kod) {
         case "belge_degisti":
           return "The document has changed: reload the page";
@@ -610,7 +682,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
         case "yetki_yok":
           return "Only admins and managers can do this";
         case "belge_yok":
-          return tur === "mal_kabul" ? "Goods receipt not found" : "Stock removal not found";
+          return FIS_METINLERI.en.tur[tur].belgeYok;
         case "sube_kapali":
           return "Documents can't be changed in a closed branch";
         case "karar_yok":
@@ -643,6 +715,6 @@ export function fisSayfaBasligi(sube: { locale?: string | null } | null | undefi
  * (sayımın cümlesi "sayım kapandı" der); öbür kodlar sayımınkiyle aynı
  */
 export function kuyrukRedMetni(kod: string | null | undefined, dil: string | null | undefined, tur: "sayim" | FisTuru | null | undefined): string {
-  if (kod === "belge_kapali" && (tur === "mal_kabul" || tur === "cikis")) return fisMetinleri(dil).tur[tur].belgeKapali;
+  if (kod === "belge_kapali" && fisTuruMu(tur)) return fisMetinleri(dil).tur[tur].belgeKapali;
   return redMetni(kod, dil);
 }

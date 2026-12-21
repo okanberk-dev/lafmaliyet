@@ -46,7 +46,8 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune }: { tur: FisTuru; sub
       : { tur, neden, not: not.trim() || null };
 
   const ac = async (uyariGecildi: boolean) => {
-    const eksik = tur === "mal_kabul" ? fisFormEksigi({ tur, kaynakTur: kaynak, kaynakNo: no, tedarikciAdi: tedarikci, not }) : fisFormEksigi({ tur, neden, not });
+    const eksik =
+      tur === "mal_kabul" ? fisFormEksigi({ tur, kaynakTur: kaynak, kaynakNo: no, tedarikciAdi: tedarikci, not }) : tur === "cikis" ? fisFormEksigi({ tur, neden, not }) : null;
     if (eksik) {
       setHata(eksik);
       return;

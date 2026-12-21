@@ -7,6 +7,7 @@ import { hasFeature } from "@/lib/branch-features";
 import type { BranchRow } from "@/lib/branches";
 import { okuyucuEtkin } from "@/lib/barkod/etkin";
 import { magazadaSubesiz } from "@/lib/perakende/magaza-yetkileri";
+import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { isTuruOf, ulkeOf, type SubeDili } from "@/lib/sube-tipi";
@@ -39,8 +40,8 @@ export async function magazaKapisi(yetenek: Extract<Capability, "stok.say" | "st
   return { acik: true, me, sube, dil, yerel: ulkeOf(sube.country).yerel, okuyucu: okuyucuEtkin(sube) };
 }
 
-/** Kapalı kapının tek cümlesi (şubenin dilinde); mal kabul ve stok çıkışı (KP-49) kendi adıyla */
-export function MagazaKapali({ dil, neden, tur }: { dil: SubeDili; neden: MagazaKapaliNeden; tur?: "mal_kabul" | "cikis" }) {
+/** Kapalı kapının tek cümlesi (şubenin dilinde); mal kabul, stok çıkışı (KP-49) ve depo transferi kendi adıyla */
+export function MagazaKapali({ dil, neden, tur }: { dil: SubeDili; neden: MagazaKapaliNeden; tur?: FisTuru }) {
   const m = sayimMetinleri(dil);
   const f = tur ? fisMetinleri(dil).tur[tur] : null;
   const baslik = f?.baslik ?? m.baslik;

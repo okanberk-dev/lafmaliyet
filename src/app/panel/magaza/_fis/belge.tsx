@@ -117,7 +117,8 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
           dil={k.dil}
           okuyucu={k.okuyucu}
           yetkili={yetkili}
-          tur={tur}
+          // Okutma ekranının tür listesi depo transferini henüz saymıyor; metinleri ve kuyruğu türün kaydından okur
+          tur={tur as "mal_kabul" | "cikis"}
           tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
           belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
         />
