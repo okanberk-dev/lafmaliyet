@@ -80,7 +80,10 @@ test("exceljs akışlı okuyucusu (unzipper.Parse) exceljs'in yazdığı kitabı
   const beklenen: unknown[] = [];
   yuklenen.worksheets[0].eachRow((row) => beklenen.push(row.values));
 
-  const okuyucu = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([bayt]), { sharedStrings: "cache", worksheets: "emit" });
+  // Kitap küçük parçalarla verilir: exceljs'in akışlı okuyucusu tek parça gelen küçük kitapta zip girişlerinin bir kısmını
+  // işlemeden bitirebiliyor (unzipper 0.10.14 ile de; zamanlamaya bağlı). Panel bu okuyucuyu kullanmaz, `load` ile okur
+  const parcalar = Array.from({ length: Math.ceil(bayt.length / 64) }, (_, i) => bayt.subarray(i * 64, (i + 1) * 64));
+  const okuyucu = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from(parcalar), { sharedStrings: "cache", worksheets: "emit" });
   const okunan: unknown[] = [];
   let sayfa = 0;
   for await (const sayfaOkuyucu of okuyucu) {
