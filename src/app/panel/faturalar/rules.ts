@@ -6,6 +6,7 @@ import { normalizeSupplier } from "../../../lib/calc/engine";
 import type { Invoice } from "../../../lib/calc/types";
 import { categoryName, DEFAULT_INVOICE_CATEGORY, type InvoiceCategories } from "@/lib/invoice-categories";
 import { kurus } from "@/lib/money";
+import { canHaveDocument } from "./document-rules";
 
 /**
  * Kalan borç alanıyla fatura (çekirdek Invoice tipine `outstanding` eklenene kadar sayfa bunu doldurur). Tedarikçinin
@@ -96,36 +97,63 @@ export function isEInvoiceOnly(i: { eInvoiceId?: string | null; externalId?: str
  * faturalar ve kalemi hammaddeye bağlı ama mal alışı sayılmayanlar (needsReview). Bildirimlerdeki bağlantılar
  * ?durum=odenmedi ve ?durum=kontrol kullanır.
  */
-/** `subesiz`: şubesi seçilmemiş faturalar (docs/SUBE.md › Faturanın şubesi; "Tümü"de, birden çok kasa açıkken) */
-export type InvoiceStatus = "tumu" | "kontrol" | "subesiz" | "odenmedi" | "odendi";
-const STATUSES: readonly InvoiceStatus[] = ["tumu", "kontrol", "subesiz", "odenmedi", "odendi"];
+/**
+ * `subesiz`: şubesi seçilmemiş faturalar (docs/SUBE.md › Faturanın şubesi; "Tümü"de, birden çok kasa açıkken).
+ * `belgesiz`: belgesi yok, yani Paraşüt'e bağlı değil ve panelden dosya yüklenmemiş (docs/PARASUT.md § 6a; muhasebe
+ * paketi belge taşımaz, ay sonunda muhasebeciye gidecek eksikler)
+ */
+export type InvoiceStatus = "tumu" | "kontrol" | "subesiz" | "belgesiz" | "odenmedi" | "odendi";
+const STATUSES: readonly InvoiceStatus[] = ["tumu", "kontrol", "subesiz", "belgesiz", "odenmedi", "odendi"];
 
 /** Elle yazılmış ya da eskimiş değer "tumu" olur: bozuk bağlantı listeyi boşaltmasın */
 export function parseStatus(raw: string | null | undefined): InvoiceStatus {
   return STATUSES.includes(raw as InvoiceStatus) ? (raw as InvoiceStatus) : "tumu";
 }
 
-type StatusFields = { unpaid: boolean; needsReview?: boolean | null; branchId?: string | null; companyWide?: boolean | null };
+type StatusFields = {
+  unpaid: boolean;
+  needsReview?: boolean | null;
+  branchId?: string | null;
+  companyWide?: boolean | null;
+  eInvoiceId?: string | null;
+  externalId?: string | null;
+};
 
-export function matchesStatus(i: StatusFields, status: InvoiceStatus): boolean {
+/**
+ * Belgesi yok: satırda "Belgeyi aç" çıkmayan fatura (document-rules.ts canHaveDocument'in tersi). `docCount`
+ * faturanın panelde saklanan dosya sayısıdır (sayfanın yüklediği belge listesi)
+ */
+export function isUndocumented(i: Pick<StatusFields, "eInvoiceId" | "externalId">, docCount: number): boolean {
+  return !canHaveDocument(i, docCount);
+}
+
+/** `docCount` yalnız "belgesiz" için okunur (verilmezse dosyası yok sayılır); öteki durumlar ona bakmaz */
+export function matchesStatus(i: StatusFields, status: InvoiceStatus, docCount = 0): boolean {
   if (status === "kontrol") return Boolean(i.needsReview);
   if (status === "subesiz") return !i.branchId && !i.companyWide;
+  if (status === "belgesiz") return isUndocumented(i, docCount);
   if (status === "odenmedi") return i.unpaid;
   if (status === "odendi") return !i.unpaid;
   return true;
 }
 
-/** Durum çiplerinin sayaçları; liste durum dışındaki süzgeçlerden (ay, kategori, arama) geçmiş olmalı */
-export function statusCounts(list: StatusFields[]) {
+/**
+ * Durum çiplerinin sayaçları; liste durum dışındaki süzgeçlerden (ay, kategori, arama) geçmiş olmalı. `docCountOf`
+ * verilirse "Belgesi yok" sayacı (`undocumented`) da döner; verilmezse sonuç eskisiyle aynıdır
+ */
+export function statusCounts<T extends StatusFields>(list: T[], docCountOf?: (i: T) => number) {
   let review = 0;
   let unpaid = 0;
   let unassigned = 0;
+  let undocumented = 0;
   for (const i of list) {
     if (i.needsReview) review++;
     if (i.unpaid) unpaid++;
     if (!i.branchId && !i.companyWide) unassigned++;
+    if (docCountOf && isUndocumented(i, docCountOf(i))) undocumented++;
   }
-  return { all: list.length, review, unpaid, paid: list.length - unpaid, unassigned };
+  const base = { all: list.length, review, unpaid, paid: list.length - unpaid, unassigned };
+  return docCountOf ? { ...base, undocumented } : (base as typeof base & { undocumented?: number });
 }
 
 /** Onay bildirimi: tek faturada tedarikçi ve kategori, çoğunda sayı */
