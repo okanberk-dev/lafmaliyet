@@ -76,7 +76,8 @@ function ownBranch(me: PlanUser, branch: string | null): void {
  * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için.
  * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle.
  * `standing`: kartı kalıcı izin açıyor (AS1-8; src/server/kalici-izin.ts): kart aynı yoldan, üstünde iznin kimliği, süresi
- * 24 saat (sabah açılan kart gün içinde görülür); plan satırı izne bağlanır (`standing_id`)
+ * 24 saat (sabah açılan kart gün içinde görülür); plan satırı izne bağlanır (`standing_id`); önizleme bunu bilir
+ * (`PreviewCtx.standing`: vardiya kopyası yalnız boş hücrelere)
  */
 export async function planOp(
   me: PlanUser,
@@ -94,7 +95,7 @@ export async function planOp(
   const now = ctx.now ?? new Date();
   const rc = await roleContext(me, ctx.scope);
   const preview = PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<{ card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null }> };
-  const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role });
+  const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, ...(ctx.standing ? { standing: true as const } : {}) });
   ownBranch(me, previewed.branch);
   const shown = forRole(rc.role, previewed.card);
   const marked = ctx.oneri ? { ...shown, oneri: true as const } : shown;

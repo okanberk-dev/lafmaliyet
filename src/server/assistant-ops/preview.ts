@@ -1490,12 +1490,15 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
         continue;
       }
       const old = target.get(ref)?.cells ?? Array<ShiftCell | null>(7).fill(null);
-      const next = row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
+      // Kalıcı izin (başında onaylayan yok): yalnız hedefte boş hücreye yazar, elle yazılmış hücre kalır
+      const next = row.cells.map((c, i) => (ctx.standing ? (old[i] ?? c) : (c ?? (input.bosOlanlarBosaltilsin ? null : old[i]))));
       targets.push({ ref, name: uid !== null ? (current.get(ref) ?? row.name) : row.name, old, next });
     }
-    const plan = await batchPlan(b, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.", ctx.role !== "manager");
+    const noChange = ctx.standing ? `${weekLabel(monday)} haftasında ${weekLabel(from)} planından doldurulacak boş hücre yok` : `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`;
+    const plan = await batchPlan(b, monday, targets, noChange, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.", ctx.role !== "manager");
     if (skipped.length) plan.warnings.unshift(`Kopyalanmayan (hesabı bu şubede vardiyaya yazılamıyor): ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ` ve ${skipped.length - 5} kişi daha` : ""}.`);
-    if (!input.bosOlanlarBosaltilsin) plan.warnings.push("Kaynakta boş olan günler hedefte olduğu gibi kalır; kaynakta olmayan kişilere dokunulmaz.");
+    if (ctx.standing) plan.warnings.push("Kalıcı izin yalnız hedefte boş olan hücrelere yazar: hedefte yazılmış hücre, kaynakta boş olan günler ve kaynakta olmayan kişiler olduğu gibi kalır.");
+    else if (!input.bosOlanlarBosaltilsin) plan.warnings.push("Kaynakta boş olan günler hedefte olduğu gibi kalır; kaynakta olmayan kişilere dokunulmaz.");
     const n = plan.diff.changed.length;
     return {
       card: {

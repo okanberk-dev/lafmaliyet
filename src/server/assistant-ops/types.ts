@@ -30,6 +30,12 @@ export interface PreviewCtx {
    * mühürlü ay). Verilmezse yönetici
    */
   role?: "admin" | "manager";
+  /**
+   * Kartı yöneticinin kalıcı izni açıyor (AS1-8, src/server/kalici-izin.ts): başında onaylayan bir insan yok. Vardiya
+   * kopyası yalnız hedefte BOŞ olan hücrelere yazar (Vardiya ekranındaki "Geçen haftayı kopyala" gibi; yazılmış hücreye
+   * dokunmaz). Verilmezse sohbetin kartı (bayt bayt aynı)
+   */
+  standing?: true;
 }
 
 /** Kartın sunucunun yazdığı kısmı (kimlik, süre, araç ve asistanın notu sonra eklenir) */

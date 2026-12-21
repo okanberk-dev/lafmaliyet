@@ -34,7 +34,7 @@ export interface StandingView {
   tool: string;
   /** Sözleşmenin Ayarlar'daki adı */
   label: string;
-  /** İznin okunuşu ("Bu haftanın vardiyası geçen haftadan kopyalanır …") */
+  /** İznin okunuşu ("Bu haftanın boş vardiya hücreleri geçen haftadan doldurulur …") */
   text: string;
   /** Şubenin adı (menü işinde null) */
   branch: string | null;

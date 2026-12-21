@@ -260,7 +260,7 @@ function YeniIzin({ araclar, subeler, anaSimge, onDone }: { araclar: Arac[]; sub
         </Select>
       </Field>
       {tool === "vardiya_hafta_kopyala" ? (
-        <Field label="Hangi hafta" htmlFor="izin-hafta">
+        <Field label="Hangi hafta" htmlFor="izin-hafta" hint="Yalnız boş hücreler doldurulur; elle yazılmış hücreye dokunulmaz.">
           <Select id="izin-hafta" value={hedef} onChange={(e) => setHedef(e.target.value === "bu_hafta" ? "bu_hafta" : "gelecek_hafta")}>
             <option value="gelecek_hafta">Gelecek hafta, bu haftadan kopyalanır</option>
             <option value="bu_hafta">Bu hafta, geçen haftadan kopyalanır</option>

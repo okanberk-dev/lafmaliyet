@@ -155,7 +155,7 @@ test("çalışma gününün girdisi: kalıptan; serbest girdi yok", () => {
   assert.deepEqual(standingInput("vardiya_hafta_kopyala", { hedef: "gelecek_hafta" }, "2026-12-27"), { kaynakHafta: "2026-12-27", hedefHafta: "2027-01-03" });
   assert.deepEqual(standingInput("vardiya_hafta_kopyala", { hedef: "bu_hafta" }, "2026-12-21"), { kaynakHafta: "2026-12-14", hedefHafta: "2026-12-21" });
   assert.deepEqual(standingInput("urun_tukendi_yap", { urun: "Latte" }, "2026-12-21"), { urun: "Latte" });
-  assert.match(describeStanding("vardiya_hafta_kopyala", { hedef: "gelecek_hafta" }), /Gelecek haftanın vardiyası bu haftadan kopyalanır/);
+  assert.match(describeStanding("vardiya_hafta_kopyala", { hedef: "gelecek_hafta" }), /Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur \(yazılmış hücreye dokunulmaz;/);
   assert.equal(describeStanding("vardiya_hafta_kopyala", { hedef: "x" }), "vardiya_hafta_kopyala", "bozuk kalıp");
   for (const t of STANDING_TOOLS) assert.ok(STANDING_TEMPLATES[t].label.length > 3, t);
 });

@@ -62,7 +62,7 @@ interface TemplateSpec<T> {
   /** Şubeye bağlı iş: izin bir şube için verilir (menü işinde şube yok) */
   branch: boolean;
   schema: z.ZodType<T>;
-  /** İznin bir cümlelik okunuşu ("Bu haftanın vardiyası geçen haftadan kopyalanır") */
+  /** İznin bir cümlelik okunuşu ("Bu haftanın boş vardiya hücreleri geçen haftadan doldurulur …") */
   describe(t: T): string;
   /** Çalışma günü (YYYY-MM-DD, iş günü) sözleşmenin girdisi; şube kapsamdan gelir, girdide yok */
   input(t: T, day: string): Record<string, unknown>;
@@ -81,8 +81,8 @@ export const STANDING_TEMPLATES = {
     schema: z.object({ hedef: z.enum(["bu_hafta", "gelecek_hafta"]) }).strict(),
     describe: (t) =>
       t.hedef === "bu_hafta"
-        ? "Bu haftanın vardiyası geçen haftadan kopyalanır (geçen hafta boş olan günler olduğu gibi kalır)"
-        : "Gelecek haftanın vardiyası bu haftadan kopyalanır (bu hafta boş olan günler olduğu gibi kalır)",
+        ? "Bu haftanın boş vardiya hücreleri geçen haftadan doldurulur (yazılmış hücreye dokunulmaz; geçen hafta boş olan günler olduğu gibi kalır)"
+        : "Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur (yazılmış hücreye dokunulmaz; bu hafta boş olan günler olduğu gibi kalır)",
     input: (t, day) => (t.hedef === "bu_hafta" ? { kaynakHafta: addDays(day, -7), hedefHafta: day } : { kaynakHafta: day, hedefHafta: addDays(day, 7) }),
   }),
   urun_tukendi_yap: spec<{ urun: string }>({
