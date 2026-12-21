@@ -1,7 +1,8 @@
 // Asistanın önerisi (Asistan 2, AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20, docs/planlar/asistan-2.md § 4.8), saf: içgörünün
 // taslağı (fiyat motorun önerdiği, yalnız ürün fiyatı kartına; zayi içgörüsüne öneri yok), fiyat verilmeyen okumada
-// içgörülerin bayt bayt aynı kalması, günde en çok 3 öneri, kapatılan ve kartında vazgeçilen önerinin 7 gün gelmemesi,
-// sohbete düşen mesajlar ve geçmiş satırı. Kaynak taraması: öneri yolu hiçbir yazma eylemini ve modeli çağırmaz, ses
+// içgörülerin bayt bayt aynı kalması, günde en çok 3 öneri, kapatılan, kartında vazgeçilen ya da kartı onaylanan önerinin
+// 7 gün gelmemesi, sohbete düşen mesajlar ve geçmiş satırı ("[Onay kartı:" ile başlar: netleştirmenin kapsam sorusu öneri
+// kartından sonra da gelir). Kaynak taraması: öneri yolu hiçbir yazma eylemini ve modeli çağırmaz, ses
 // kanalına araç eklenmez, düğmeler 44 px. Veritabanı yok; uçtan uca tests/asistan-oneri-db.test.ts.
 // Çalıştırma: npx tsx --test tests/asistan-oneri.test.ts
 

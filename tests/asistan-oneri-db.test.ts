@@ -1,8 +1,9 @@
 // Asistanın önerisi gerçek Postgres'te (Asistan 2, AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20). Zamdan sonra ürün maliyeti
 // içgörüsü motorun önerdiği fiyatla ürün fiyatı kartının taslağını taşır; kişiye gösterilen öneri kayda yazılır (günde en
-// çok 3); "Kartı aç" kartı sözleşmenin kendi önizlemesiyle açar ve HİÇBİR ŞEY yazmaz (yalnız bekleyen plan ve öneri
-// kaydı); fiyat yalnız kartın Onayla'sında, asıl eylemle değişir. Kapat ve kartın Vazgeç'i öneriyi 7 gün susturur. Müdür,
-// personel ve asistan kapalıyken öneri yok. Modele ve ağa istek gitmez (fetch her isteği reddeder); oturum ve next/cache
+// çok 3); "Kartı aç" taslağın motorun bugünkü önerisi olduğunu denetler (bayat taslakla kart açılmaz), kartı sözleşmenin
+// kendi önizlemesiyle açar ve HİÇBİR ŞEY yazmaz (yalnız bekleyen plan ve öneri kaydı); fiyat yalnız kartın Onayla'sında,
+// asıl eylemle değişir. Kapat, kartın Vazgeç'i ve Onayla'sı öneriyi 7 gün susturur (zammın payı onaylanınca öneri yukarı
+// kayıp geri gelmez). Müdür, personel ve asistan kapalıyken öneri yok. Modele ve ağa istek gitmez (fetch her isteği reddeder); oturum ve next/cache
 // taklit edilir. Saf kurallar tests/asistan-oneri.test.ts.
 //
 // ASISTAN_TEST_DATABASE_URL verilmezse atlanır (npm run test:db bağlar). Test o sunucuda kendi geçici veritabanını
