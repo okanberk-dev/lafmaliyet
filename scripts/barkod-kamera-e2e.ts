@@ -471,7 +471,7 @@ async function main() {
     denetle((await pencereDurumu(p.sayfa)) === null && (await akislarDurdu(p.sayfa)), "Esc pencereyi kapattı, kamera akışı durdu");
     denetle(await p.sayfa.evaluate(() => document.activeElement?.hasAttribute("data-barkod-kutusu") ?? false), "odak okutma kutusuna döndü");
     await pencereyiAc(p.sayfa);
-    await p.sayfa.click("[data-kamera-penceresi] footer button");
+    await p.sayfa.click("[data-kamera-kapat]");
     await p.sayfa.waitForFunction(() => !document.querySelector("[data-kamera-penceresi]"), undefined, { timeout: 5_000 }).catch(() => {});
     denetle((await pencereDurumu(p.sayfa)) === null && (await akislarDurdu(p.sayfa)), "Kapat pencereyi kapattı, kamera akışı durdu");
     await pencereyiAc(p.sayfa);

@@ -11,7 +11,7 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
 import { kameraSonucunuBildir, sesiHazirla, type KameraOkutDonusu } from "./geri-bildirim";
-import type { KameraOkutmaProps } from "./kamera-okutma";
+import type { KameraGorunumu, KameraOkutmaProps } from "./kamera-okutma";
 
 /**
  * Kamera penceresi yalnız düğmeye basılınca yüklenir: mağaza ekranlarının ilk yükü büyümez (KP-47b). Parça inemezse
@@ -27,6 +27,9 @@ const kameraParcasi = () =>
     }),
   );
 let KameraOkutma = kameraParcasi();
+
+/** Tek başına düğmenin varsayılan görünümü: tek seferlik okutma (kabulde pencere kapanır) */
+const TEK_SEFERLIK: KameraGorunumu = { kip: "tek" };
 
 /** Kamera penceresinin parçası inmedi: aynı yerde kısa uyarı ve Kapat (Esc de kapatır) */
 function KameraYuklenemedi({ dil, onKapat }: KameraOkutmaProps) {
@@ -103,6 +106,13 @@ export interface KameraDugmesiProps {
   titresim?: boolean;
   /** Okutma kutusunun içinde: kutunun işleyicisi (ortak susturma hafızası); `onOkut`un yerini alır */
   onKod?: (ham: string) => KameraSonucu;
+  /**
+   * Pencerenin görünümü (sürekli ya da tek seferlik; liste ve adetler ekrandan). Tek başına varsayılan tek seferlik;
+   * kutunun içinde verilmezse bugünkü gibi sürekli ve listesiz
+   */
+  gorunum?: KameraGorunumu;
+  /** Kamera için sayfa yenilenecekse önce sorulsun; `once` yenilemeden hemen önce (ekran yazılanları saklar) */
+  yenileme?: { onay: boolean; once?: () => void };
   /** Erişilebilir ad ve başlık (varsayılan "Kamerayla okut") */
   ad?: string;
   /** Simgenin yanında yazı da görünsün (`sm` ve üstü; okutma kutusundaki düğme) */
@@ -121,6 +131,8 @@ export function KameraDugmesi({
   ses = true,
   titresim = true,
   onKod,
+  gorunum,
+  yenileme,
   ad,
   etiketli = false,
   disabled = false,
@@ -215,7 +227,14 @@ export function KameraDugmesi({
             </div>
           }
         >
-          <KameraOkutma dil={dil} onKod={kameradan} onKapat={kameraKapat} yenilendi={kameraAcik.yenilendi} />
+          <KameraOkutma
+            dil={dil}
+            onKod={kameradan}
+            onKapat={kameraKapat}
+            yenilendi={kameraAcik.yenilendi}
+            yenileme={yenileme}
+            gorunum={gorunum ?? (onKod ? undefined : TEK_SEFERLIK)}
+          />
         </Suspense>
       ) : null}
     </>

@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { adetPlani, okutmaTurlari, type AdetPlani, type ListeOlayi, type OkutmaTuru } from "../src/lib/barkod/okutma-listesi";
+import { adetPlani, adetTusu, okutmaTurlari, type AdetPlani, type ListeOlayi, type OkutmaTuru } from "../src/lib/barkod/okutma-listesi";
 import { bekleyenEtkisi, bosKuyruk, kuyrugaEkle, siradakiParti, type KuyrukOgesi } from "../src/lib/perakende/sayim-kuyruk";
 import { OLAY_ADET_EN_COK } from "../src/lib/perakende/stok-belgesi";
 import type { SayimOlayi } from "../src/lib/perakende/sayim-ucu";
@@ -95,6 +95,23 @@ test("adet planı: tam sayı olmayan, eksi ve sınırı aşan hedef null", () =>
   for (const h of [1.5, -1, OLAY_ADET_EN_COK + 1, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(adetPlani(t, h, OLAY_ADET_EN_COK), null, String(h));
   assert.equal(adetPlani(t, 13, 12), null, "enCok");
   assert.deepEqual(adetPlani(t, OLAY_ADET_EN_COK, OLAY_ADET_EN_COK), { geriAl: [], ekle: OLAY_ADET_EN_COK - 1 });
+});
+
+test("tuş takımı: ilk rakam gösterilen adedin yerine geçer; baştaki sıfır düşer; sınırı aşan rakam yazılmaz", () => {
+  const S = OLAY_ADET_EN_COK;
+  assert.deepEqual(adetTusu("3", "1", S, true), { deger: "1", cok: false }, "açılınca gösterilen adet, ilk rakamla değişir");
+  assert.deepEqual(adetTusu("1", "2", S), { deger: "12", cok: false });
+  assert.deepEqual(adetTusu("0", "5", S), { deger: "5", cok: false }, "baştaki sıfır");
+  assert.deepEqual(adetTusu("0", "0", S), { deger: "0", cok: false });
+  assert.deepEqual(adetTusu("", "0", S), { deger: "0", cok: false }, "0: okutma geri alınır");
+  assert.deepEqual(adetTusu("12", "sil", S), { deger: "1", cok: false });
+  assert.deepEqual(adetTusu("12", "sil", S, true), { deger: "1", cok: false }, "Sil ilk tuş da olsa son rakamı siler");
+  assert.deepEqual(adetTusu("", "sil", S), { deger: "", cok: false });
+  assert.deepEqual(adetTusu("10000", "0", S), { deger: "100000", cok: false }, "sınırın kendisi yazılır");
+  assert.deepEqual(adetTusu("10000", "1", S), { deger: "10000", cok: true }, "sınırı aşan rakam yazılmaz, uyarı");
+  assert.deepEqual(adetTusu("100000", "0", S, true), { deger: "0", cok: false });
+  assert.deepEqual(adetTusu("12", "x", S), { deger: "12", cok: false }, "bilinmeyen tuş");
+  assert.deepEqual(adetTusu("9", "9", 50), { deger: "9", cok: true });
 });
 
 // ── Sözleşme: sunucunun olay kuralları (src/server/perakende/stok-belgesi.ts, src/lib/perakende/sayim-ucu.ts) ────────

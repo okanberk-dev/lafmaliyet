@@ -90,3 +90,17 @@ export function adetPlani(tur: OkutmaTuru, hedef: number, enCok: number): AdetPl
   }
   return { geriAl, ekle: hedef - kalan };
 }
+
+/**
+ * Kamera penceresinin tuş takımı: yazılan adedin yeni hâli. `ilk`: tuş takımı açıldığından beri ilk tuş; gösterilen adet
+ * ilk rakamla silinir (yeni sayı yazılır). Baştaki sıfır düşer; `enCok`u aşacak rakam yazılmaz (`cok`: uyarı gösterilir).
+ * Tuşlar: "0"-"9" ve "sil" (son rakamı siler); başkası değiştirmez
+ */
+export function adetTusu(deger: string, tus: string, enCok: number, ilk = false): { deger: string; cok: boolean } {
+  if (tus === "sil") return { deger: deger.slice(0, -1), cok: false };
+  if (!/^\d$/.test(tus)) return { deger, cok: false };
+  const taban = ilk || deger === "0" ? "" : deger;
+  const yeni = taban + tus;
+  if (Number(yeni) > enCok) return { deger, cok: true };
+  return { deger: yeni, cok: false };
+}

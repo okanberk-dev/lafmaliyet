@@ -72,6 +72,8 @@ export interface BarkodMetinleri {
   kameraBosta: string;
   /** Pencerenin listesi boş */
   kameraListeBos: string;
+  /** Pencerenin listesinin erişilebilir adı */
+  kameraListe: string;
   /** Tuş takımının başlığı */
   kameraAdet: string;
   kameraAdetSifir: string;
@@ -153,6 +155,7 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     kameraBekletildi: "Okutma duraklatıldı. Sürdür'e dokunun",
     kameraBosta: "Bir süredir okutma yok, kamera kapatıldı. Sürdür'e dokunun",
     kameraListeBos: "Okuttuğunuz ürünler burada görünür",
+    kameraListe: "Son okutmalar",
     kameraAdet: "Adet",
     kameraAdetSifir: "0 yazarsanız okutma geri alınır",
     kameraSil: "Sil",
@@ -204,6 +207,7 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     kameraBekletildi: "Scanning is paused. Tap Resume",
     kameraBosta: "No scans for a while, so the camera was turned off. Tap Resume",
     kameraListeBos: "Items you scan appear here",
+    kameraListe: "Recent scans",
     kameraAdet: "Quantity",
     kameraAdetSifir: "Enter 0 to undo the scan",
     kameraSil: "Delete",

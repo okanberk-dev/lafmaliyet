@@ -431,6 +431,7 @@ test("telefonla okutmanın metinleri iki dilde; sayılar şubenin biçiminde, İ
     ["kameraBosta", tr.kameraBosta, en.kameraBosta],
     ["kameraYakinlik", tr.kameraYakinlik(2), en.kameraYakinlik(2)],
     ["kameraListeBos", tr.kameraListeBos, en.kameraListeBos],
+    ["kameraListe", tr.kameraListe, en.kameraListe],
     ["kameraSonuc", tr.kameraSonuc("Bath towel Grey", 1_200), en.kameraSonuc("Bath towel Grey", 1_200)],
     ["kameraAzalt", tr.kameraAzalt("Towel"), en.kameraAzalt("Towel")],
     ["kameraArtir", tr.kameraArtir("Towel"), en.kameraArtir("Towel")],
@@ -519,9 +520,10 @@ test("kamera penceresi: kapanınca, sekme gizlenince ve bileşen kalkınca izler
   assert.match(kamera, /const kapat = \(\) => \{\s*akisiDurdur\(\);/);
   assert.match(kamera, /if \(document\.hidden\) \{[^}]*akisiDurdur\(\);/);
   assert.match(kamera, /return \(\) => \{\s*canli = false;[\s\S]*?akisiDurdur\(\);/, "bileşen kalkınca");
-  assert.match(kamera, /onCancel=\{\(e\) => \{\s*e\.preventDefault\(\);\s*kapat\(\);/, "Esc");
-  // Aynı anda tek algılama
-  assert.match(kamera, /if \(!canli \|\| !tespit \|\| mesgul \|\| document\.hidden \|\| !akis\.current\) return;/);
+  // Esc ve Android'in geri hareketi: tuş takımı açıksa önce onu kapatır
+  assert.match(kamera, /onCancel=\{\(e\) => \{\s*e\.preventDefault\(\);\s*if \(tuslar\) tuslariKapat\(\);\s*else kapat\(\);/, "Esc");
+  // Aynı anda tek algılama; duraklatılınca, tuş takımı açıkken ve ekran ararken döngü durur
+  assert.match(kamera, /if \(!canli \|\| !tespit \|\| mesgul \|\| bekleme\.current \|\| document\.hidden \|\| !akis\.current\) return;/);
   const kutu = read("src/components/barkod/okutma-kutusu.tsx");
   const dugme = read("src/components/barkod/kamera-dugmesi.tsx");
   assert.match(dugme, /lazy\(\(\) =>\s*import\("\.\/kamera-okutma"\)\.catch\(\(\) => \{[\s\S]*?return \{ default: KameraYuklenemedi \};/, "pencere yalnız düğmeye basılınca yüklenir; parça inmezse sayfa yaşar (hata sınırına çıkmaz)");
@@ -539,4 +541,42 @@ test("kamera penceresi: kapanınca, sekme gizlenince ve bileşen kalkınca izler
   // Yeniden yüklenen sayfada ses kilitli: kamera dokunuşla başlar
   assert.match(kamera, /useState<Durum>\(yenilendi \? "dokunus" : "hazirlaniyor"\)/);
   assert.match(kamera, /useEffect\(\(\) => \{\s*if \(dokunusBekleniyor\) return;/);
+});
+
+test("kamera görünümü: liste kamerayı yeniden başlatmaz; bant kesilir; ekran açık kalır; kendiliğinden kapanan kamera hata olur", () => {
+  const kamera = read("src/components/barkod/kamera-okutma.tsx");
+  // Algılama etkisi yalnız açılışta, dokunuştan sonra ve "Yeniden dene"de çalışır: görünüm (liste, adetler) bağımlılık değil,
+  // ref'le okunur; yeni satır kamerayı yeniden açmaz
+  assert.equal([...kamera.matchAll(/\}, \[deneme, dokunusBekleniyor\]\);/g)].length, 1, "algılama etkisinin bağımlılıkları");
+  assert.doesNotMatch(kamera, /\[[^\]\n]*\bgorunum\b[^\]\n]*\]\)/, "görünüm hiçbir etkinin bağımlılığı değil");
+  assert.match(kamera, /useEffect\(\(\) => \{\s*geriCagir\.current = \{ onKod, onKapat, gorunum, yenileme \};/);
+  assert.match(kamera, /const kip = geriCagir\.current\.gorunum\?\.kip \?\? "surekli";/, "döngü görünümü ref'ten okur");
+  // Bant: ekrandaki çerçevenin videodaki karşılığı her karede ölçülür ve yalnız o alan algılayıcıya verilir
+  assert.match(kamera, /const vk = v\.getBoundingClientRect\(\);\s*const bk = bant\.current\?\.getBoundingClientRect\(\);/);
+  assert.match(kamera, /cizim\.drawImage\(v, kirpim\.x, kirpim\.y, kirpim\.genislik, kirpim\.yukseklik, 0, 0, o\.genislik, o\.yukseklik\);/);
+  assert.match(kamera, /tur === "yerel" \? KAMERA_YEREL_UZUN_KENAR : KAMERA_KARE_UZUN_KENAR/);
+  assert.match(kamera, /bantSecimi\(/);
+  // Boş kare de sayılır (susturmanın kare sayısı); algılama sürerken duraklatıldıysa kod görülmüş sayılır, okutulmaz
+  assert.match(kamera, /const yeniler = susturma\.gor\(secilen \? \[secilen\.ham\] : \[\], simdi\);\s*if \(bekleme\.current\) return;\s*for \(const ham of yeniler\) \{/);
+  // Ekran açık kalır (canlı, duraklatılmış, aranıyor); boşta ve sekme gizliyken kilit bırakılır
+  assert.match(kamera, /useWakeLock\(gorunen === "canli" \|\| gorunen === "bekletildi" \|\| gorunen === "araniyor"\);/);
+  assert.match(kamera, /import \{ useWakeLock \} from "@\/components\/panel\/live\/wake-lock";/);
+  // Kamera kendiliğinden kapandı (telefon araması, başka uygulama): "durdu", yeniden denenebilir
+  assert.match(kamera, /iz\.addEventListener\("ended", \(\) => \{\s*if \(akis\.current === s\) hataVer\("durdu"\);/);
+  // Fener, yakınlık ve odak tek kısıt kümesinde (kamera.ts › izKisitlari)
+  assert.equal([...kamera.matchAll(/applyConstraints\(/g)].length, 2, "açılışta ve değişiklikte");
+  assert.equal([...kamera.matchAll(/applyConstraints\(izKisitlari\(/g)].length, 2, "hep bütün küme");
+  // Boşta kapanma: süre dolunca akış durur; Sürdür kamerayı yeniden açar
+  assert.match(kamera, /const bostaOl = \(\) => \{[\s\S]*?akisiDurdur\(\);\s*bosta = true;\s*setDurum\("bosta"\);/);
+  // Duraklatılan döngü yeniden başlarken susturma silinmez: çerçevede duran etiket yeniden sayılmaz
+  assert.doesNotMatch(kamera, /susturma\.unut\(\)/);
+  // Liste ve tuş takımı pencerenin parçasında, liste görünüm değişmedikçe yeniden çizilmez
+  const liste = read("src/components/barkod/kamera-listesi.tsx");
+  assert.match(liste, /export const KameraListesi = memo\(/);
+  assert.match(kamera, /import \{ KameraListesi \} from "\.\/kamera-listesi";/);
+  assert.match(kamera, /import \{ KameraTuslari \} from "\.\/kamera-tuslari";/);
+  // Sayfanın satır işareti kullanılmaz (dört betik sayfadaki satırları onunla sayar)
+  for (const [ad, metin] of [["kamera-okutma", kamera], ["kamera-listesi", liste], ["kamera-tuslari", read("src/components/barkod/kamera-tuslari.tsx")]]) {
+    assert.doesNotMatch(metin, /data-okutma-satiri/, ad);
+  }
 });
