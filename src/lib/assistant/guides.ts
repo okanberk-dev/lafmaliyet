@@ -506,6 +506,20 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["saveCompanyType"],
   },
   {
+    id: "islem-gecmisi",
+    kind: "rehber",
+    topic: "İşlem geçmişinde eski kayıtları aramak ve CSV indirmek",
+    keywords: ["işlem geçmişi", "eski kayıtlar", "kim değiştirdi", "kim sildi", "değişiklik geçmişi", "işlem geçmişi csv"],
+    why: "Kişi adları ve e-postalarıyla bütün denetim kaydını tarar; asistan işlem geçmişini okumaz, kişi kayıtlarını sohbete taşımaz.",
+    path: "/panel/ayarlar#gecmis",
+    steps: [
+      "Ayarlar › İşlem geçmişi: son 60 kayıt; arama, tür ve kişi süzgeçleri bunların içinde çalışır.",
+      "Daha eskisi için Daha eski kayıtlar › aralığı seçin (bu hafta, bu ay, geçen ay ya da en çok 366 günlük özel aralık), tür, kişi ve aranacak sözcük › Ara.",
+      "Kayıtlar 50'şer gelir; Daha fazla sonrakini ekler. Görünen listeyi CSV indir yalnız yüklenen satırları indirir.",
+    ],
+    actions: ["eskiIslemKayitlari"],
+  },
+  {
     id: "asilpos-gunu-sil",
     kind: "rehber",
     topic: "AsilPOS gününü silmek (409 / z_conflict onarımı)",

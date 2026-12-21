@@ -449,8 +449,9 @@ export const activityLog = pgTable(
     via: text("via"),
     /**
      * Kaydın şubesi (şube ayrımı, migration 0101): yazımın şubesi (formun şubesi ya da seçili şube); boş: "Tümü"de,
-     * sistemin ve işletme geneli kayıtlar ile 0101'den önceki kayıtlar. İşlem geçmişi ve zilin bilgi satırları tek şube
-     * seçiliyken o şubenin ve şubesiz kayıtları gösterir. Şube silinirse boşalır (kayıt şubeyi silmeye engel değil)
+     * sistemin ve işletme geneli kayıtlar ile 0101'den önceki kayıtlar. İşlem geçmişi (son 60 kayıt ve "Daha eski
+     * kayıtlar", docs/AYARLAR.md § 11) tek şube seçiliyken yalnız o şubenin kayıtlarını gösterir, şubesizler "Tümü"de;
+     * zilin bilgi satırları o şubenin ve şubesiz kayıtları. Şube silinirse boşalır (kayıt şubeyi silmeye engel değil)
      */
     branchId: text("branch_id").references(() => branches.id, { onDelete: "set null" }),
   },

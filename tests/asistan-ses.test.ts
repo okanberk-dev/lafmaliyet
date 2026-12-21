@@ -704,7 +704,8 @@ test("işlem geçmişi: eski 'asistan' aynen görünür; sesli ve yazılı 'Asis
   const via = readFileSync("src/server/activity-via.ts", "utf8");
   assert.match(via, /viaStore\.run\("asistan", fn\)/, "panel asistanının değeri değişmedi");
   assert.match(semaKaynagi(), /via: text\("via"\)/, "via metin sütunu: göç gerekmez");
-  const sayfa = readFileSync("src/app/panel/ayarlar/page.tsx", "utf8");
+  // Kartın satırı ortak modülde (son 60 kayıt ve Daha eski kayıtlar aynı satırı çizer)
+  const sayfa = readFileSync("src/lib/islem-gecmisi.ts", "utf8");
   assert.match(sayfa, /viaAssistant: activityViaView\(l\.via\) !== null/);
 });
 
