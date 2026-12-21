@@ -157,8 +157,17 @@ test("plan: aynı kişinin ücreti ve son ayı, aynı ürünün iki reçete öne
 const said = (...texts: string[]): AssistantTurn[] => texts.map((text, i) => ({ role: i % 2 ? "assistant" : "user", text }));
 const payAsk = (turns: AssistantTurn[] | undefined, kisi = "Ahmet") => monthAmbiguity({ turns, month: "2027-01", names: [kisi, "Tuzla", "Marina", ...PAY_WORDS], topic: PAY_CHANGE });
 
-test("ücret: kapsam söylenmemiş sade istekte 'şu aydan itibaren mi, yalnız bu ay mı' sorulur; söylendiyse ya da sade değilse kart", () => {
-  for (const text of ["Ahmet'in maaşı 40 bin olsun", "Ahmet'in net maaşını 40.000 yap", "Ahmet'in günlük ücreti 1500 TL olsun", "Ahmet'e zam yap 45 bin", "Tuzla Ahmet maaş 40000"]) {
+test("ücret: kapsam söylenmediyse 'şu aydan itibaren mi, yalnız bu ay mı' her zaman sorulur (plan § 4.4 zorunlu soru); söylendiyse kart", () => {
+  for (const text of [
+    "Ahmet'in maaşı 40 bin olsun",
+    "Ahmet'in net maaşını 40.000 yap",
+    "Ahmet'in günlük ücreti 1500 TL olsun",
+    "Ahmet'e zam yap 45 bin",
+    "Tuzla Ahmet maaş 40000",
+    // Sade olmayan istek de: yüksek riskli işte soru sunucuda zorlanır (modelin seçtiği kapsamla kart açılmaz)
+    "Ahmet'in maaşını 40 bine çıkar",
+    "Ahmet'in maaşı 40 bin olsun çünkü terfi aldı",
+  ]) {
     const q = payAsk(said(text));
     assert.ok(q, text);
     assert.deepEqual([q.field, q.text, q.options.map((o) => o.value)], ["kapsam", "Yeni ücret hangi aylarda geçerli?", ["Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027"]], text);
@@ -166,18 +175,20 @@ test("ücret: kapsam söylenmemiş sade istekte 'şu aydan itibaren mi, yalnız 
   for (const text of [
     "Ahmet'in maaşı ocaktan itibaren 40 bin olsun",
     "Ahmet'in maaşı yalnız bu ay 40 bin olsun",
+    "Ahmet'in maaşı sadece ocakta 40 bin",
     "Ahmet'in maaşı her ay 40 bin olsun",
-    "Ahmet'in maaşı 40 bin olsun çünkü terfi aldı",
-    "Ahmet'in işe girişini yap",
-    // Sade sözlükte olmayan söz: soru sunucuda zorlanmaz; aracın tanımı modele "sor" der, kart kapsamı gösterir (belge § 1.18)
-    "Ahmet'in maaşını 40 bine çıkar",
     "Ahmet'in maaşı artık 40.000",
+    "Bundan sonra Ahmet'in maaşı 40 bin",
+    "Ahmet'in işe girişini yap",
   ]) {
     assert.equal(payAsk(said(text)), null, text);
   }
   // Sorudan sonra yeniden sorulmaz; konuşmayı vermeyen kanalda (sesli) sorulmaz
   assert.equal(payAsk(said("Ahmet'in maaşı 40 bin olsun", "Yeni ücret hangi aylarda geçerli?\n\n[Seçenekli soru: …]", "Yalnız Ocak 2027")), null);
   assert.equal(payAsk(undefined), null);
+  // Başka bir soru (şube) kapsamı söylemez; önceki kartın kapsamı yeni isteğe taşınmaz
+  assert.ok(payAsk(said("Ahmet'in maaşı 40 bin olsun", "Hangi şube?\n\n[Seçenekli soru: …]", "Tuzla")));
+  assert.ok(payAsk(said("Ayşe'nin maaşı yalnız bu ay 30 bin olsun", "[Onay kartı: …]", "Ahmet'in maaşı da 40 bin olsun")));
   // Hatırlatıcının sorusu değişmedi
   const rem = monthAmbiguity({ turns: said("5 Ocak'ta depo kirası 12.000 hatırlat"), month: "2027-01", names: ["Tuzla", "Marina"] });
   assert.deepEqual([rem?.field, rem?.text], ["tekrar", "Her ay mı, yalnız bir kez mi?"]);
