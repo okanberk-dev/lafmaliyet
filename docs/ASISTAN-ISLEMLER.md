@@ -440,7 +440,8 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
 - **`personel_ucret_degistir`** (yüksek risk): TEK kişinin net maaşı (tam zamanlı), günlük ücreti (part-time) ya da ek ödemesi,
   bir aydan itibaren ya da yalnız o ay. Kural Maaşlar ekranınınki (motorun `planVersionChange`'i; `src/lib/staff-pay.ts`): o
   aya sürüm, bir önceki ayla aynıysa gereksiz sürüm kalkar, sonraki planlı değişiklikler kalır (kart uyarır); "yalnız bu ay"da
-  sonraki ay eski tutarına sabitlenir. **Hiçbir zaman "bütün aylar"** yazılmaz, önceki aylar değişmez (verisi olmayan önceki
+  sonraki ay eski tutarına sabitlenir, o ay kişinin son çalıştığı ay olsa da (son ay sonradan uzar ya da kalkarsa sonraki
+  aylar eski tutarla kalır; aralık dışındaki sürüm hesaba girmez). **Hiçbir zaman "bütün aylar"** yazılmaz, önceki aylar değişmez (verisi olmayan önceki
   aylar da: ekrandan tek fark; başladığı ayı boş kişide her zaman sürüm yazılır). Ay en erken geçen ay. Kapsam söylenmediyse
   sade istekte soru (§ 1.15). Dar eylem `costs.ts:setStaffPay` kartın gördüğü çizelgeyle (`seen`) yazar, bu arada değiştiyse
   yazmaz; ücreti değişen ay kapalıysa ya da kapanmış sürüm 3 ayının personel rakamı değişiyorsa reddeder. Geri al

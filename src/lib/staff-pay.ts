@@ -8,7 +8,8 @@
  *   ayınkine eşitse o aydaki sürüm gereksizdir, kalkar. Sonraki sürümler (planlı zam) olduğu gibi kalır. Ekrandan tek farkı:
  *   verisi olmayan önceki aylar da değişmez (NO_DATA_BEFORE).
  * - "Yalnız bu ay": aynı yazım, ardından sonraki ay eski değerine sabitlenir (o ayda sürüm yoksa eski değerle sürüm).
- *   Kişinin son ayıysa sonraki ay yazılmaz.
+ *   Kişinin son ayı olsa da: son ay sonradan uzar ya da kalkarsa sonraki aylar "yalnız o ay" denen tutarı almaz (aralık
+ *   dışındaki sürüm hesaba girmez, zararsızdır).
  * - Hiçbir zaman "bütün aylar" ('all') yazılmaz; yemek kartı işareti değişmez (o ayın işareti taşınır).
  */
 
@@ -74,7 +75,6 @@ export interface PayChange {
   /** Değişen alanlar (verilmeyen o ayın değerinde kalır; yemek kartı değişmez) */
   pay: Partial<Pick<PayValues, "netSalary" | "extras" | "dailyWage">>;
   startMonth: string | null;
-  endMonth: string | null;
 }
 
 /**
@@ -100,7 +100,6 @@ export function payTimelineChange(t: PayTimeline, c: PayChange): PayTimeline {
   else if (plan.action === "delete") out = timelineOf(t.base, t.versions.filter((v) => v.fromMonth !== plan.fromMonth));
   if (!c.onlyMonth) return out;
   const after = shiftMonth(c.month, 1);
-  if (c.endMonth && c.endMonth < after) return out;
   const was = payAt(t, after);
   return samePay(payAt(out, after), was) ? out : upsert(out, after, was);
 }

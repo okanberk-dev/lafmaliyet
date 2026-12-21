@@ -243,6 +243,28 @@ describe("asistanın personel ve reçete kartları: veritabanında", { skip: !SE
     assert.equal(await costIn("2026-12", deniz.id), costBefore);
   });
 
+  test("ücret: son çalıştığı ayda 'yalnız bu ay' da sonraki ayı eski tutarda tutar; son ay sonradan uzayınca sonraki ay eski tutarla", async () => {
+    const sonay = await hire("Sonay Er", "tuzla", { endMonth: "2026-12" });
+    const card = await open("personel_ucret_degistir", { kisi: "Sonay Er", netMaas: 35_000, kapsam: "yalniz_bu_ay" }, { turns: said("Sonay Er'in maaşı yalnız bu ay 35.000 olsun") });
+    assert.ok(card.lines.some((l) => l.label === "Geçerli olduğu aylar" && l.to === "Yalnız Aralık 2026 (son çalıştığı ay)"), JSON.stringify(card.lines));
+    const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+    assert.equal(out.status, "done", out.message);
+    assert.equal(out.verify, undefined, "doğrulama tuttu");
+    // Ocak'ın eski tutarı kayıtta: iletinin "Ocak 2027 ve sonrası eski tutarla kaldı"sı doğru
+    assert.match(out.message, /yalnız Aralık 2026 için değişti; Ocak 2027 ve sonrası eski tutarla kaldı/);
+    assert.deepEqual(await versionsOf(sonay.id), [["2026-12", 35_000, 0, 0], ["2027-01", 28_000, 0, 0]]);
+    // Son ay sonradan uzadı (asistanın kartıyla): Ocak ve sonrası "yalnız Aralık" denen tutarı almaz
+    const longer = await open("personel_bitis_ayi", { kisi: "Sonay Er", sonAy: "2027-02" });
+    assert.equal((await confirm.confirmOp(users.ali, longer.id, undefined, retype(longer))).status, "done");
+    const { staffPayOf } = await import("../src/server/assistant-ops/staff");
+    const t = (await staffPayOf(sonay.id))!.timeline;
+    assert.deepEqual(["2026-11", "2026-12", "2027-01", "2027-02"].map((m) => payAt(t, m).netSalary), [28_000, 35_000, 28_000, 28_000]);
+    // Geri al (ücret kartı): bu arada son ay değişti ama çizelge kartın yazdığı; eski çizelge geri gelir
+    const undo = await confirm.undoOp(users.ali, card.id);
+    assert.equal(undo.status, "undone", undo.message);
+    assert.deepEqual(await versionsOf(sonay.id), []);
+  });
+
   test("ücret: 'bu aydan itibaren' sonraki aylara da geçer; bayat kart ve kapalı ay yazmaz; aralık dışı ay ve tür uyuşmazlığı kart açmaz", async () => {
     const ece = await hire("Ece Tan");
     const card = await open("personel_ucret_degistir", { kisi: "Ece Tan", netMaas: 33_000, ekOdeme: 2_000, kapsam: "bu_aydan_itibaren" });

@@ -28,7 +28,7 @@ const code = (p: string) =>
     .join("\n");
 
 const pay = (netSalary: number, extras = 0, dailyWage = 0, mealCard = false) => ({ netSalary, extras, mealCard, dailyWage });
-const change = (over: Partial<PayChange> & Pick<PayChange, "month" | "pay">): PayChange => ({ onlyMonth: false, startMonth: null, endMonth: null, ...over });
+const change = (over: Partial<PayChange> & Pick<PayChange, "month" | "pay">): PayChange => ({ onlyMonth: false, startMonth: null, ...over });
 const months = (from: string, n: number) => Array.from({ length: n }, (_, i) => {
   const [y, m] = from.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 + i, 1));
@@ -64,18 +64,18 @@ test("ücret: sonraki planlı değişiklik kalır, gereksiz sürüm kalkar, ayn�
   assert.ok(sameTimeline(payTimelineChange(t, change({ month: "2027-01", pay: { netSalary: 30_000 } })), t));
 });
 
-test("ücret: 'yalnız bu ay' sonraki ayı eski tutarına sabitler; kişinin son ayıysa sonraki ay yazılmaz", () => {
+test("ücret: 'yalnız bu ay' sonraki ayı eski tutarına sabitler; kişinin son ayı olsa da (son ay sonradan uzayabilir)", () => {
   const t = timelineOf(pay(30_000), []);
   const only = payTimelineChange(t, change({ month: "2027-01", onlyMonth: true, pay: { netSalary: 45_000 } }));
   assert.deepEqual(only.versions.map((v) => [v.fromMonth, v.netSalary]), [["2027-01", 45_000], ["2027-02", 30_000]]);
   assert.deepEqual(changedPayMonths(t, only, months("2026-06", 18)), ["2027-01"]);
+  // Kişinin son ayına bakmaz: son ayında da sonraki ay eski tutarında yazılır (son ay sonradan uzar ya da kalkarsa
+  // "yalnız o ay" sonraki aylara geçmez; aralık dışındaki sürüm hesaba girmez). Veritabanında: asistan-personel-db
+  assert.doesNotMatch(code("src/lib/staff-pay.ts"), /endMonth/);
   // Sonraki ayda zaten sürüm varsa ona dokunulmaz
   const planned = timelineOf(pay(30_000), [{ fromMonth: "2027-02", ...pay(33_000) }]);
   const keep = payTimelineChange(planned, change({ month: "2027-01", onlyMonth: true, pay: { netSalary: 45_000 } }));
   assert.deepEqual(keep.versions.map((v) => [v.fromMonth, v.netSalary]), [["2027-01", 45_000], ["2027-02", 33_000]]);
-  // Son ayında: yalnız o ay
-  const last = payTimelineChange(t, change({ month: "2027-01", onlyMonth: true, endMonth: "2027-01", pay: { netSalary: 45_000 } }));
-  assert.deepEqual(last.versions.map((v) => v.fromMonth), ["2027-01"]);
   // Part-time: günlük ücret
   const pt = timelineOf(pay(0, 0, 1_200), []);
   const daily = payTimelineChange(pt, change({ month: "2027-01", onlyMonth: true, pay: { dailyWage: 1_500 } }));

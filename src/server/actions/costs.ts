@@ -720,7 +720,6 @@ export async function setStaffPay(input: z.input<typeof payChangeSchema>) {
         onlyMonth: data.onlyMonth,
         pay: { netSalary: data.netSalary, extras: data.extras, dailyWage: data.dailyWage },
         startMonth: row.startMonth,
-        endMonth: row.endMonth,
       });
       if (sameTimeline(timeline, next)) throw new UserError(`${row.name}: ücret zaten bu; değişiklik yok`);
       await assertPayMonthsOpen(tx, payChangedMonths(row, timeline, next, cur));

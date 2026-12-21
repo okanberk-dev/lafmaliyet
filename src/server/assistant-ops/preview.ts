@@ -1769,8 +1769,8 @@ const payArgs = z.object({
 const payBefore = z.object({ timeline: payTimelineArgs, startMonth: zYm.nullable(), endMonth: zYm.nullable() });
 
 /** Değişiklikten sonraki çizelge ve bugüne dek ücreti değişen aylar (kapalı ay denetimi) */
-function payPlan(t: PayTimeline, row: { startMonth: string | null; endMonth: string | null }, a: z.output<typeof payArgs>, cur: string) {
-  const next = payTimelineChange(t, { month: a.month, onlyMonth: a.onlyMonth, pay: { netSalary: a.netSalary, extras: a.extras, dailyWage: a.dailyWage }, startMonth: row.startMonth, endMonth: row.endMonth });
+function payPlan(t: PayTimeline, row: { startMonth: string | null }, a: z.output<typeof payArgs>, cur: string) {
+  const next = payTimelineChange(t, { month: a.month, onlyMonth: a.onlyMonth, pay: { netSalary: a.netSalary, extras: a.extras, dailyWage: a.dailyWage }, startMonth: row.startMonth });
   return { next, past: changedPayMonths(t, next, monthSpan(a.month, cur)) };
 }
 
