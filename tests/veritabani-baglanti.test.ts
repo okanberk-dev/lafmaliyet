@@ -15,7 +15,7 @@ import { integer, pgTable, text } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 
 import { KNOWN_ORPHANS, migrationReport, type JournalEntry } from "../scripts/migration-check";
-import { sslOption } from "../src/server/db";
+import { createDb, sslOption } from "../src/server/db";
 import { AUTH_TIMEOUT, connectionErrorCode, hataOzeti, isReadOnlyStatement, okumayiYinele, shouldRetry, withConnectionRetry, type DenemeSuresi, type RetryClient } from "../src/server/db/retry";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
@@ -614,15 +614,29 @@ test("TLS: Neon'da sertifika doğrulanır; yerelde ve sslmode=disable'da yok; ac
   assert.equal(sslOption("postgres://u@db.example.com/x?sslmode=disable", {}), false);
 });
 
-test("havuzun ayarları ve canlı derlemenin bağlantı denetimi", () => {
-  const src = read("src/server/db/index.ts");
-  assert.match(src, /idle_timeout: 5,/);
-  assert.match(src, /max_lifetime: 5 \* 60,/);
-  assert.match(src, /connect_timeout: 10,/);
-  assert.match(src, /ssl: sslOption\(url\),/);
-  assert.match(src, /drizzle\(\s*withConnectionRetry\(client,/);
-  // Komut satırının doğrudan kullandığı istemci sarılmaz (yedek reserve() ve işlemler)
-  assert.match(src, /Object\.assign\(db, \{ \$client: client \}\)/);
+test("havuzun ayarları: boşta 5 sn, en çok 5 dk, açılış 10 sn; TLS adrese göre (createDb, bağlantı açmadan)", () => {
+  const ayar = (db: ReturnType<typeof createDb>) => {
+    const o = db.$client.options as unknown as Record<string, unknown>;
+    return { idle_timeout: o.idle_timeout, max_lifetime: o.max_lifetime, connect_timeout: o.connect_timeout, ssl: o.ssl, prepare: o.prepare, max: o.max };
+  };
+  const havuz = { idle_timeout: 5, max_lifetime: 5 * 60, connect_timeout: 10, prepare: false, max: 2 };
+  const neon = "postgres://u:p@ep-ornek-pooler.c-7.eu-central-1.aws.neon.tech/neondb?sslmode=require";
+  // postgres.js ilk sorguya kadar bağlanmaz: ayarlar okunur, ağa çıkılmaz
+  assert.deepEqual(ayar(createDb(neon, 2)), { ...havuz, ssl: "verify-full" });
+  assert.deepEqual(ayar(createDb("postgres://postgres:postgres@localhost:5432/laffogato", 2)), { ...havuz, ssl: false });
+  const onceki = process.env.DATABASE_SSL;
+  process.env.DATABASE_SSL = "require";
+  try {
+    assert.equal(ayar(createDb(neon, 2)).ssl, "require", "acil geri dönüş");
+  } finally {
+    if (onceki === undefined) delete process.env.DATABASE_SSL;
+    else process.env.DATABASE_SSL = onceki;
+  }
+  // Drizzle'ın sorgularının sarılı istemciden gittiği, $client'ın sarılmadığı, sorguların isteğin ömrüne eklendiği ve
+  // denemenin süresinin ayrı bilgi satırında yazıldığı gerçek postgres.js'le: tests/veritabani-baglanti-db.test.ts
+});
+
+test("canlı derlemenin bağlantı denetimi", () => {
   const pre = read("scripts/predeploy.ts");
   // Havuzlu bağlantı migration'dan önce: açılmazsa derleme şemayı değiştirmeden durur (eski sürüm yeni şemayla kalmasın)
   assert.match(pre, /await checkRuntimeConnection\(url\);\s*await runMigrations\(url\);[\s\S]{0,400}?await runSeed\(\{ url, emptySkip: /);
@@ -840,17 +854,6 @@ test("hataOzeti: bağlantı kodu, sebep zincirindeki digest, en içteki sebebin 
   }
 });
 
-test("havuz: sorgular isteğin ömrüne eklenir (izle: canliTut); denemenin süresi ayrı bilgi satırında", () => {
-  const src = read("src/server/db/index.ts");
-  assert.match(src, /izle: canliTut/);
-  assert.match(src, /console\.info\(`\[db\] düşen deneme/);
-  // Uyarı satırı birebir aynı kalır (DEPLOY.md testi de bakar); ardından ikinci bir uyarı yazılmaz
-  assert.equal(src.match(/console\.warn\(/g)?.length, 1, "createDb'de tek uyarı satırı");
-});
-
-test("para: şubenin para birimi okunamayınca günlük satırı sebebi de yazar (hataOzeti)", () => {
-  // 15–16 Ara 2026'da satır sebebi düşürüyordu (CONNECT_TIMEOUT / digest görünmedi); önek günlük aramaları için aynı kalır
-  const src = read("src/server/para.ts");
-  assert.match(src, /import \{[^}]*\bhataOzeti\b[^}]*\} from "\.\/db\/retry"/);
-  assert.match(src, /console\.error\(`\[para\] seçili şubenin para birimi okunamadı; tutarlar gösterilmiyor \(\$\{hataOzeti\(e\)\}\)`, e\)/);
-});
+// createDb'nin sorguları isteğin ömrüne eklediği (izle: canliTut), düşen denemenin süresini uyarıdan ayrı bir bilgi
+// satırında yazdığı ve tek uyarı satırı: tests/veritabani-baglanti-db.test.ts (createDb, işlevin ömrü). Şubenin para
+// birimi okunamayınca '[para] …' satırının sebebi (hataOzeti) ve asıl hatası: tests/para-bicimi-db.test.ts.

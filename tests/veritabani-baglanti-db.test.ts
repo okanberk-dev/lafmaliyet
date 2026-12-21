@@ -256,6 +256,50 @@ describe("Neon'un kimlik doğrulama zaman aşımı: gerçek postgres.js, drizzle
     }
   });
 
+  test("createDb: düşen denemenin süresi ayrı bilgi satırında (ömür tutuluyor muydu); $client sarılmaz, yeniden denemez", async () => {
+    // Uyarı satırı birebir aynı kalır (DEPLOY.md testi de bakar), süre ondan sonra ayrı bir bilgi satırında (P4: eski
+    // tests/veritabani-baglanti.test.ts'in kaynak denetimi yerine)
+    const bilgiler: string[] = [];
+    const realInfo = console.info;
+    console.info = (...args: unknown[]) => void bilgiler.push(args.map(String).join(" "));
+    const deneme = () => bilgiler.filter((b) => b.startsWith("[db] düşen deneme"));
+    const g = globalThis as unknown as Record<symbol, unknown>;
+    const sembol = Symbol.for("@vercel/request-context");
+    try {
+      for (const omur of [false, true]) {
+        warnings.length = 0;
+        bilgiler.length = 0;
+        const kayitlar: Promise<unknown>[] = [];
+        // Son an yakın: bekleme 100 ms'de biter
+        if (omur) g[sembol] = { get: () => ({ waitUntil: (p: Promise<unknown>) => void kayitlar.push(p), deadline: Date.now() + 1_200 }) };
+        proxy.fail(1);
+        const rows = await viaNeon((db) => db.select({ n: count() }).from(s.jobRuns));
+        delete g[sembol];
+        await Promise.all(kayitlar);
+        assert.equal(rows.length, 1);
+        assert.equal(warnings.length, 1, warnings.join("\n"));
+        assert.match(warnings[0], /^\[db\] bağlantı yenilendi \(AUTH_TIMEOUT\), sorgu yeniden gönderildi: select count\(\*\) from "job_runs"$/);
+        assert.equal(deneme().length, 1, bilgiler.join("\n"));
+        assert.match(deneme()[0], new RegExp(`^\\[db\\] düşen deneme \\d+ ms sürdü; işlevin ömrü ${omur ? "tutuluyordu" : "tutulmuyordu"}$`));
+        // Sorgu gönderildiği anda bir kez eklenir; söz yeniden denemenin sonucuyla sonuçlanır
+        assert.equal(kayitlar.length, omur ? 1 : 0);
+      }
+      // Komut satırının doğrudan kullandığı istemci (yedek reserve(), işlemler) sarılmamış: düşen açılış çağırana gider
+      warnings.length = 0;
+      bilgiler.length = 0;
+      proxy.fail(1);
+      await viaNeon(async (db) => {
+        await assert.rejects(db.$client.unsafe("select 1"), (e: unknown) => connectionErrorCode(e) === AUTH_TIMEOUT);
+        assert.deepEqual(proxy.stats, { connections: 1, refused: 1 }, "ikinci deneme yok");
+      });
+      assert.deepEqual(warnings, []);
+      assert.deepEqual(deneme(), []);
+    } finally {
+      delete g[sembol];
+      console.info = realInfo;
+    }
+  });
+
   /** Süreç düzeyinde yakalanmamış hatalar (Next'in sunucusu da yalnız günlüğe yazar, süreç düşmez) */
   function catchUncaught() {
     const seen: unknown[] = [];
