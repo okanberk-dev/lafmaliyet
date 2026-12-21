@@ -1,9 +1,10 @@
 "use client";
 
-import { Building2, ChevronDown, CircleCheck, CircleDashed, Clock3, Copy, MonitorDown, Settings2, Unlink, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { Building2, ChevronDown, CircleCheck, CircleDashed, Clock3, Copy, KeyRound, MonitorDown, Settings2, Unlink, UsersRound, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { UzaktanAnahtariNotu } from "@/components/sube-islemleri/uzaktan-anahtari";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
   type IlkPersonelRolu,
 } from "@/lib/asilpos/kasa-acilis";
 import { gunMetni, kasaDurumMetni, YENI_KURULUM_ONEKI, yeniKurulumOnayi, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
+import { UZAKTAN_BEKLENIYOR, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import {
   BRANCH_ID_MAX,
   BRANCH_KIND_LABEL,
@@ -100,6 +102,7 @@ export function SubeEkleme({
   durum,
   personel,
   serbest,
+  uzaktan,
   girisHesabi,
   createAction,
   installAction,
@@ -116,6 +119,8 @@ export function SubeEkleme({
   personel: Record<string, IlkPersonelDurumu>;
   /** Kasası kurulu şubelerin serbest bırakma bilgisi */
   serbest: Record<string, SerbestBilgisi>;
+  /** Fiziksel şubelerin Uzaktan anahtarının durumu (değeri değil): mağaza ve yurt dışı şubesinde beklenen anahtar satırda */
+  uzaktan: Record<string, UzaktanDurumu>;
   /** Kasada ladmin girişinde kullanılacak hesap: asıl yöneticinin e-postası */
   girisHesabi: string;
   createAction: CreateAction;
@@ -201,6 +206,12 @@ export function SubeEkleme({
                         <PersonelSimgesi className="size-3.5" aria-hidden="true" />
                         {ILK_PERSONEL_ETIKET[p]}
                       </Badge>
+                      {b.active && uzaktan[b.id]?.durum === "bekliyor" ? (
+                        <Badge tone="amber" className="max-w-full whitespace-normal">
+                          <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
+                          {UZAKTAN_BEKLENIYOR}
+                        </Badge>
+                      ) : null}
                     </p>
                     <p className="mt-1.5 text-[13px] text-ink-mute">
                       Kasa programı: {BRANCH_POS_SOURCE_LABEL[b.posSource]}
@@ -626,7 +637,7 @@ function KurDialog({ branch, email: kayitli, bekliyor, onClose, onSend }: { bran
 
 /**
  * Kurulumun sonucu: şube adı ve kimliği, şubenin e-postası, kasada girişte kullanılacak hesap, indirme bağlantısı ve son
- * geçerliliği, dört adım, e-postanın gidip gitmediği
+ * geçerliliği, dört adım, e-postanın gidip gitmediği; mağaza ve yurt dışı şubesinde beklenen Uzaktan anahtarı
  */
 export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: KurulumSonucu; girisHesabi: string; onClose: () => void }) {
   const giris = sonuc.girisHesabi || girisHesabi;
@@ -644,6 +655,7 @@ export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: Kur
         ) : (
           <Notice tone="good" size="sm" title={`Kurulum bağlantısı ${sonuc.email} adresine gönderildi`} />
         )}
+        <UzaktanAnahtariNotu uzaktan={sonuc.uzaktan} ekran="kurulum" />
         <dl className="grid gap-x-4 gap-y-2 rounded-card bg-surface px-4 py-3 ring-1 ring-line sm:grid-cols-[auto_1fr]">
           {satirlar.map(([k, v]) => (
             <div key={k} className="contents">

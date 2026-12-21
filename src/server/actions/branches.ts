@@ -51,6 +51,7 @@ import {
 import { ESKI_KASA_KAYNAGI } from "@/lib/asilpos/eski-adlar";
 import { ILK_PERSONEL_ROLLERI, ilkPersonelHatasi, rolEtiketi, type IlkPersonel, type IlkPersonelRolu } from "@/lib/asilpos/kasa-acilis";
 import { YENI_KURULUM_ONEKI, yeniKurulumOnayi } from "@/lib/asilpos/kasa-durumu";
+import { uzaktanDurumu, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { POS_RATE_KEY } from "@/lib/month-settings";
 import { posOffConfirmText } from "@/lib/pos/tills";
@@ -382,6 +383,8 @@ export interface KurulumSonucu {
   email: string;
   /** Kasada ladmin girişinde kullanılacak hesap: asıl yöneticinin e-postası */
   girisHesabi: string;
+  /** Kasaya giden AsilPOS Uzaktan anahtarının durumu (değeri değil): mağaza ve yurt dışı şubesinde şubeninki beklenebilir */
+  uzaktan: UzaktanDurumu;
 }
 
 /**
@@ -395,9 +398,11 @@ export interface KurulumSonucu {
 async function onboard(me: { id: number; name: string }, b: { id: string; name: string; email: string }): Promise<KurulumSonucu> {
   const db = getDb();
   const [existing] = await db.select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(eq(s.users.email, b.email)).limit(1);
+  const [tip] = await db.select({ country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, b.id)).limit(1);
+  if (!tip) throw new UserError("Şube bulunamadı");
+  const sube = { id: b.id, country: tip.country, businessType: tip.businessType };
   if (existing) {
-    const [tip] = await db.select({ country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, b.id)).limit(1);
-    if (tip && kurulumHesabiBaglanir(existing, tip)) {
+    if (kurulumHesabiBaglanir(existing, tip)) {
       // Yalnız hâlâ şubesizse (arada başka sekmede şubesi seçildiyse dokunulmaz)
       const [bagli] = await db
         .update(s.users)
@@ -418,7 +423,7 @@ async function onboard(me: { id: number; name: string }, b: { id: string; name: 
   const code = await issueInstallCode(db, { branchId: b.id, email: b.email, by: me.id });
   // Şube kasa kurulumu için hazırlandı: kasa açılışında seçilebilir (kasa programı ModPOS kalsa da; çekim durmaz)
   await writeHazirlik(db, b.id, me.name);
-  const mail = await sendInstallMail({ to: b.email, branchName: b.name, link: code.link, expiresAt: code.expiresAt, inviteRaw });
+  const mail = await sendInstallMail({ to: b.email, branchName: b.name, sube, link: code.link, expiresAt: code.expiresAt, inviteRaw });
   return {
     link: code.link,
     expiresAt: code.expiresAt.toISOString(),
@@ -427,6 +432,7 @@ async function onboard(me: { id: number; name: string }, b: { id: string; name: 
     branch: { id: b.id, name: b.name },
     email: b.email,
     girisHesabi: anaAdminEmail(),
+    uzaktan: uzaktanDurumu(sube),
   };
 }
 

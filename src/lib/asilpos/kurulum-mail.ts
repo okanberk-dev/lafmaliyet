@@ -13,6 +13,8 @@ export interface KurulumMail {
   loginUrl: string;
   /** Bağlantının son günü (gösterim metni) */
   until: string;
+  /** Şubenin Uzaktan anahtarı bekleniyor (src/lib/asilpos/uzaktan-anahtari.ts): e-posta uzaktan yönetimi vaat etmez */
+  uzaktanBekliyor?: boolean;
 }
 
 export function kurulumMail(m: KurulumMail): { subject: string; html: string; text: string } {
@@ -24,7 +26,7 @@ export function kurulumMail(m: KurulumMail): { subject: string; html: string; te
     brandSubHtml: "Şube kurulumu",
     cardHtml: `${heading(`${m.branchName} şubesi`, { sub: lead })}
 ${button(m.downloadUrl, "AsilPOS'u indir", { top: 24 })}
-${para(`Bağlantı kasa bilgisayarında açılmalı. İnen dosyaya (AsilPOS-Kur) çift tıklayın, Windows izin sorunca Evet deyin. Kurulum bitince kasa şubesini, gün sonu bağlantısını ve uzaktan yönetimi kendiliğinden alır. Bağlantı tek kurulumluktur, son geçerlilik: ${m.until}.`, { top: 16, muted: true, size: 14 })}
+${para(`Bağlantı kasa bilgisayarında açılmalı. İnen dosyaya (AsilPOS-Kur) çift tıklayın, Windows izin sorunca Evet deyin. Kurulum bitince kasa ${m.uzaktanBekliyor ? "şubesini ve gün sonu bağlantısını" : "şubesini, gün sonu bağlantısını ve uzaktan yönetimi"} kendiliğinden alır. Bağlantı tek kurulumluktur, son geçerlilik: ${m.until}.`, { top: 16, muted: true, size: 14 })}
 ${m.inviteUrl ? `${divider(28)}
 ${para("Şubenin yönetim paneli hesabı da açıldı. Parolanızı belirleyin; AsilPOS indirme bağlantısı Hesabım sayfasında da durur.", { top: 20 })}
 ${button(m.inviteUrl, "Parolamı belirle", { top: 16, secondary: true })}` : `${divider(28)}
