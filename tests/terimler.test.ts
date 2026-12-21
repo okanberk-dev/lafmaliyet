@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { before, test } from "node:test";
 
+import { hasReducedMotionListener, prefersReducedMotion } from "motion-dom";
 import { createElement, type FunctionComponent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -17,6 +18,8 @@ import { compileKnowledge } from "../src/lib/assistant/knowledge-build";
 import { GECIS_SATIR_ADI, GECIS_SAYI_ADI, GECIS_SAYI_ALANLARI, panelKipiEngeli, type MenuGecisView, type SaklananGecisRaporu } from "../src/lib/menu/gecis-raporu";
 import { MENU_KAYNAKLARI, menuKaynagiMetni, menuKaynagiSecenekleri } from "../src/lib/menu/pos-menu";
 import { TERIM_BOLUMLERI, TERIMLER, terimlerBelgesi, terimTanimi, type TerimAdi } from "../src/lib/terimler";
+
+import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
@@ -35,6 +38,14 @@ stub("next/navigation", {
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
+// Menü kartının sunucu eylemi: kartın gönderdiği değer kaydedilir
+const menuEylemi: { branchId: string; kaynak: string }[] = [];
+stub(join(root, "src/server/actions/menu-kaynagi.ts"), {
+  setMenuKaynagi: async (x: { branchId: string; kaynak: string }) => {
+    menuEylemi.push(x);
+    return { ok: true };
+  },
+});
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(join(root, dir))) {
@@ -153,31 +164,175 @@ test("Terim: geçiş işlevi olay dizileriyle: masaüstünde üzerine gelince, t
   assert.deepEqual(dizi({ tur: "giris", pointer: fare }, { tur: "odak", gorunurOdak: false }), [true, true]);
 });
 
-test("Terim: bileşen her olayı geçiş işlevinden geçirir ve erişilebilir, taşmaz, her temada okunur", () => {
-  const src = read("src/components/ui/terim.tsx");
-  // Bağlantılar: bileşen kararı kendisi vermez; her olay terimAcikMi'den geçer
-  for (const tur of ["giris", "cikis", "odak", "odak-kaybi", "tikla", "tus", "disari-dokunma", "kaydirma", "boyutlandirma"]) {
-    assert.match(src, new RegExp(`tur: "${tur}"`), `olay bağlı değil: ${tur}`);
+// Bileşen kanca sahnesinde (tests/helpers/kanca-sahnesi.ts) çizilir: olay işleyicileri gerçek olaylarla çağrılır, açıkken
+// kurulan dinleyiciler sahte window / document'a (EventTarget) gerçekten eklenir.
+type Olay = Record<string, unknown> & { onlendi?: boolean; durdu?: boolean };
+const olay = (o: Record<string, unknown> = {}): Olay => {
+  const e: Olay = { ...o };
+  e.preventDefault = () => void (e.onlendi = true);
+  e.stopPropagation = () => void (e.durdu = true);
+  return e;
+};
+const KUTU = { left: 150, top: 400, width: 60, bottom: 420 };
+
+function terimSahnesi(o: { genislik?: number; pencere?: object | null; azalt?: boolean } = {}) {
+  const ortam = sahteOrtam({ window: { innerWidth: o.genislik ?? 375 } });
+  // Hareket azaltma tercihi motion'ın cihaz durumundan okunur (tarayıcıda matchMedia'dan dolar)
+  prefersReducedMotion.current = o.azalt ?? false;
+  hasReducedMotionListener.current = true;
+  const s = sahne(Terim, { ad: "geçiş dönemi" });
+  const icteki = { nodeType: 1 };
+  const kok = () => s.tek((e) => e.type === "span" && e.props["data-terim"] === "geçiş dönemi", "terim");
+  (kok().props.ref as { current: unknown }).current = {
+    getClientRects: () => [KUTU],
+    getBoundingClientRect: () => KUTU,
+    closest: (sel: string) => (sel === "dialog[open]" ? (o.pencere ?? null) : null),
+    contains: (t: unknown) => t === icteki,
+  };
+  const balon = () => s.bul((e) => e.props.role === "tooltip");
+  const portal = () => s.portallar()[0];
+  const acik = () => kok().props["aria-expanded"] as boolean;
+  const cagir = (ad: string, e: Olay = olay()) => {
+    (kok().props[ad] as (e: unknown) => void)(e);
+    return e;
+  };
+  return { s, ortam, kok, balon, portal, acik, cagir, icteki, kapat: () => (s.kaldir(), ortam.kaldir()) };
+}
+
+test("Terim: masaüstünde üzerine gelince açılır; balon role=tooltip, aria-describedby ona bağlı, gövdeye çizilir, temanın belirteçleriyle, telefonda taşmaz", () => {
+  const t = terimSahnesi();
+  try {
+    assert.equal(t.acik(), false);
+    assert.equal(t.kok().props["aria-describedby"], undefined);
+    assert.equal(t.kok().props.tabIndex, 0);
+    t.cagir("onPointerEnter", olay({ pointerType: "mouse" }));
+    assert.equal(t.acik(), true);
+    const [b] = t.balon();
+    assert.ok(b, "balon açık");
+    assert.equal(t.kok().props["aria-describedby"], b.props.id, "açıklama balona bağlı");
+    assert.equal(yazi(b), TERIMLER["geçiş dönemi"].aciklama);
+    assert.equal(t.portal()?.containerInfo, (globalThis as unknown as { document: { body: unknown } }).document.body, "balon gövdeye çizilir");
+    const cls = String(b.props.className);
+    for (const c of ["bg-ink", "text-on-solid", "max-w-[80vw]", "fixed"]) assert.ok(cls.split(" ").includes(c), c);
+    // Yerleşim saf işlevden: 375 px'lik ekranda sözcüğün üstüne, kenardan taşmadan
+    const k = balonKonumu(KUTU, 375);
+    assert.deepEqual(b.props.style, { left: k.x, top: k.y });
+    assert.ok(cls.includes("-translate-y-full"), "üste açılır");
+    assert.doesNotMatch(yazi(b), /lafmaliyet|ladmin/i);
+    // Fareyle çıkınca kapanır, bağlantı da kalkar
+    t.cagir("onPointerLeave", olay({ pointerType: "mouse" }));
+    assert.equal(t.acik(), false);
+    assert.equal(t.balon().length, 0);
+    assert.equal(t.kok().props["aria-describedby"], undefined);
+    // Dokunmatik işaretçi üzerine gelmekle açmaz
+    t.cagir("onPointerEnter", olay({ pointerType: "touch" }));
+    assert.equal(t.acik(), false);
+  } finally {
+    t.kapat();
   }
-  assert.match(src, /e\.pointerType/, "işaretçi türü olaya taşınır");
-  assert.match(src, /pointer\.current = e\.pointerType/, "tıklamanın işaretçisi pointerdown'dan alınır");
-  assert.match(src, /matches\(":focus-visible"\)/);
-  assert.match(src, /tabIndex=\{0\}/);
-  assert.match(src, /addEventListener\("scroll", onScroll, \{ capture: true/);
-  assert.match(src, /addEventListener\("resize", onResize\)/);
-  assert.match(src, /addEventListener\("pointerdown", onDown, true\)/);
-  // Erişilebilirlik: açıkken aria-describedby balona, balon tooltip rolünde; düğme aria-expanded
-  assert.match(src, /aria-describedby=\{open \? id : undefined\}/);
-  assert.match(src, /role="tooltip"/);
-  assert.match(src, /aria-expanded=\{open\}/);
-  // Balon gövdeye (ya da açık dialog'a) çizilir; tema belirteçleri; telefonda taşmaz; dokunma alanı büyür
-  assert.match(src, /createPortal\(/);
-  assert.match(src, /closest<HTMLElement>\("dialog\[open\]"\) \?\? document\.body/);
-  assert.match(src, /bg-ink[^"]*text-on-solid/);
-  assert.match(src, /max-w-\[80vw\]/);
-  assert.match(src, /pointer-coarse:after:-inset-2/);
-  assert.match(src, /useReducedMotion/);
-  assert.doesNotMatch(src, /lafmaliyet|ladmin/i);
+  // Dokunma alanı dokunmatikte büyür (sunucu çizimindeki sınıf)
+  assert.match(html(Terim, { ad: "geçiş dönemi" }), /pointer-coarse:after:-inset-2/);
+});
+
+test("Terim: tıklamanın işaretçisi pointerdown'dan alınır (dokununca aç/kapa, fareyle tıklama kapatmaz); klavyede görünür odak, Enter ve boşluk", () => {
+  const t = terimSahnesi();
+  try {
+    t.cagir("onPointerDown", olay({ pointerType: "touch" }));
+    const tik = t.cagir("onClick");
+    assert.equal(t.acik(), true, "dokununca açılır");
+    assert.ok(tik.onlendi && tik.durdu, "tıklama sayfaya ve üstteki satıra geçmez");
+    t.cagir("onPointerDown", olay({ pointerType: "touch" }));
+    t.cagir("onClick");
+    assert.equal(t.acik(), false, "yine dokununca kapanır");
+    t.cagir("onPointerDown", olay({ pointerType: "mouse" }));
+    t.cagir("onClick");
+    t.cagir("onPointerDown", olay({ pointerType: "mouse" }));
+    t.cagir("onClick");
+    assert.equal(t.acik(), true, "fareyle tıklama açık balonu kapatmaz");
+    t.cagir("onBlur");
+    assert.equal(t.acik(), false, "odak kaybı kapatır");
+    // Odak: yalnız görünür odak (klavye) açar
+    const odak = (gorunur: boolean) => olay({ currentTarget: { matches: (q: string) => q === ":focus-visible" && gorunur } });
+    t.cagir("onFocus", odak(false));
+    assert.equal(t.acik(), false, "dokunma odağı açmaz");
+    t.cagir("onFocus", odak(true));
+    assert.equal(t.acik(), true, "klavye odağı açar");
+    t.cagir("onBlur");
+    // Enter ve boşluk aç/kapa (varsayılan davranış engellenir), başka tuş dokunmaz
+    const enter = t.cagir("onKeyDown", olay({ key: "Enter" }));
+    assert.equal(t.acik(), true);
+    assert.ok(enter.onlendi, "Enter formu göndermez");
+    const a = t.cagir("onKeyDown", olay({ key: "a" }));
+    assert.equal(t.acik(), true);
+    assert.ok(!a.onlendi, "başka tuşa karışılmaz");
+    t.cagir("onKeyDown", olay({ key: " " }));
+    assert.equal(t.acik(), false);
+  } finally {
+    t.kapat();
+  }
+});
+
+test("Terim: açıkken Esc, kaydırma (her kapta: yakalama evresinde), boyutlandırma ve dışarı dokunma kapatır; içeri dokunma kapatmaz; kapanınca dinleyiciler kalkar", () => {
+  const t = terimSahnesi();
+  try {
+    const ac = () => {
+      t.cagir("onPointerEnter", olay({ pointerType: "mouse" }));
+      assert.equal(t.acik(), true);
+    };
+    assert.equal(t.ortam.acik(), 0, "kapalıyken dinleyici yok");
+    ac();
+    assert.equal(t.ortam.acik(), 4);
+    const kayd = t.ortam.dinleyiciler.find((d) => d.hedef === "window" && d.tur === "scroll");
+    assert.equal((kayd?.secenek as { capture?: boolean })?.capture, true, "tablonun kaydırma kabındaki kaydırma da yakalanır");
+    const dokun = t.ortam.dinleyiciler.find((d) => d.hedef === "document" && d.tur === "pointerdown");
+    assert.equal(dokun?.secenek, true, "dışarı dokunma yakalama evresinde (açılır pencereden önce)");
+    t.ortam.window.dispatchEvent(new Event("scroll"));
+    assert.equal(t.acik(), false, "kaydırma");
+    assert.equal(t.ortam.acik(), 0, "kapanınca dinleyiciler kalkar");
+    ac();
+    t.ortam.window.dispatchEvent(new Event("resize"));
+    assert.equal(t.acik(), false, "boyutlandırma");
+    ac();
+    t.ortam.document.dispatchEvent(Object.assign(new Event("keydown"), { key: "a" }));
+    assert.equal(t.acik(), true, "başka tuş");
+    t.ortam.document.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" }));
+    assert.equal(t.acik(), false, "Esc");
+    ac();
+    const dokunma = (target: unknown) => {
+      const e = new Event("pointerdown");
+      Object.defineProperty(e, "target", { value: target });
+      t.ortam.document.dispatchEvent(e);
+    };
+    dokunma(t.icteki);
+    assert.equal(t.acik(), true, "terimin kendisine dokunma kapatmaz (tıklama aç/kapa eder)");
+    dokunma({ nodeType: 1 });
+    assert.equal(t.acik(), false, "dışarı dokunma");
+    assert.equal(t.ortam.acik(), 0);
+  } finally {
+    t.kapat();
+  }
+});
+
+test("Terim: açık bir pencerenin (dialog) içindeyse balon o pencereye çizilir; hareket azaltılınca kaymadan açılır", () => {
+  const pencere = { nodeType: 1, tagName: "DIALOG" };
+  const t = terimSahnesi({ pencere });
+  try {
+    t.cagir("onPointerEnter", olay({ pointerType: "mouse" }));
+    assert.equal(t.portal()?.containerInfo, pencere, "modal pencere dışına çizilen balon görünmez");
+    assert.deepEqual(t.balon()[0].props.initial, { opacity: 0, y: 4, scale: 0.97 }, "hareketle açılır");
+  } finally {
+    t.kapat();
+  }
+  const az = terimSahnesi({ azalt: true });
+  try {
+    az.cagir("onPointerEnter", olay({ pointerType: "mouse" }));
+    assert.equal(az.balon()[0].props.initial, false, "hareket azaltılınca kaymaz");
+    assert.equal(az.balon()[0].props.exit, undefined);
+  } finally {
+    az.kapat();
+    prefersReducedMotion.current = null;
+    hasReducedMotionListener.current = false;
+  }
 });
 
 test("Terim yerleşimi: üstte yer varsa üste, yoksa alta; telefonda kenardan 12 px içeride kalır", () => {
@@ -247,7 +402,7 @@ test("menü kartı: 'Karma' gibi iç adlar görünmez; düğmeler ve durum sade 
   assert.match(sitesiz, /Menüyü tamamen panelden al/);
 });
 
-test("iç değerler değişmedi: kip değerleri, kasa sözleşmesinin sayı ve satır türleri, eylemin gönderdiği kip", () => {
+test("iç değerler değişmedi: kip değerleri, kasa sözleşmesinin sayı ve satır türleri, engel metni", () => {
   assert.deepEqual([...MENU_KAYNAKLARI], ["site", "karma", "panel"]);
   assert.deepEqual([...GECIS_SAYI_ALANLARI], ["eslesen", "alanFarki", "kasadaVar", "eskiSite", "paneldeVar", "cakisan", "yerel", "zatenPanel"]);
   assert.deepEqual(Object.keys(GECIS_SAYI_ADI).sort(), [...GECIS_SAYI_ALANLARI].sort());
@@ -257,20 +412,56 @@ test("iç değerler değişmedi: kip değerleri, kasa sözleşmesinin sayı ve s
   assert.equal(menuKaynagiMetni("karma", false), "Kasa ve Asil yönetim paneli (geçiş dönemi)");
   assert.equal(menuKaynagiMetni("site", true), "laffogato.net (bugünkü gibi)");
   assert.deepEqual(menuKaynagiSecenekleri(true).map((o) => o.kaynak), ["site", "karma", "panel"]);
-  // Kart: düğme sırası ve eyleme giden değer iç ad (sunucu eylemi, kasa ve veritabanı aynı kalır)
-  const card = read("src/app/panel/subeler/[id]/menu-kaynagi-card.tsx");
-  assert.match(card, /const sira: MenuKaynagi\[\] = \["karma", "panel", "site"\];/);
-  assert.match(card, /setMenuKaynagi\(\{ branchId: view\.branchId, kaynak: hedef \}\)/);
   // Sunucudan gelen engel metni de sade: iç ad ve eski düğme adı yok
   const eskiRapor = rapor({ alindi: "2026-11-01T10:00:00.000Z" });
   for (const mevcut of ["site", "karma", "panel"] as const) assert.doesNotMatch(panelKipiEngeli({ mevcut, rapor: null, now: new Date(NOW) }) ?? "", /Karma'ya al|\(Karma\)/);
   assert.match(panelKipiEngeli({ mevcut: "site", rapor: null, now: new Date(NOW) }) ?? "", /Önce geçiş dönemine alın \("Geçiş dönemine al" düğmesi\)/);
   assert.match(panelKipiEngeli({ mevcut: "karma", rapor: eskiRapor, now: new Date(NOW) }) ?? "", /çok eski/);
-  // Kasada yazan adlar kartta tırnak içinde anılır; eski kasa sürümünün adı ("Panele geç", "Panele geçişi dene") parantezde
-  assert.match(card, /\\"Menüyü yine siteden al\\" \(eski kasada \\"Menüyü yeniden siteden al\\"\)/);
-  assert.match(card, /eski kasada \\"Panele geçişi dene\\"/);
-  assert.match(card, /&quot;Panele geçişi dene&quot;/);
-  assert.match(card, /kendiliğinden geçer/);
+});
+
+test("menü kartı: düğmeler geçiş dönemi, panel, site sırasında; onaylanınca eyleme iç değer gider; kasadaki düğme adları tırnakta, eski kasanınki parantezde", async () => {
+  const kasa = { uygulanan: "41.1796436000", kip: "karma" as const, at: NOW };
+  const kart = (v: Partial<MenuGecisView>) => sahne(MenuKaynagiCard, { view: view({ kasa, ...v }), branchName: "Marina", site: true });
+  const dugmeler = (s: ReturnType<typeof kart>) => s.bul((e) => turAdi(e) === "Button");
+  const onay = (s: ReturnType<typeof kart>) => s.tek((e) => turAdi(e) === "ConfirmDialog", "onay penceresi").props;
+  const sec = async (s: ReturnType<typeof kart>, label: string) => {
+    const d = dugmeler(s).find((b) => yazi(b).startsWith(label));
+    assert.ok(d, label);
+    assert.equal(d.props.disabled, false, `${label} açık`);
+    (d.props.onClick as () => void)();
+    const o = onay(s);
+    assert.equal(o.open, true);
+    assert.equal(o.confirmLabel, label);
+    return o;
+  };
+  menuEylemi.length = 0;
+  // Siteden: sıra karma, panel, site; şu anki kip kapalı
+  const site = kart({ kaynak: "site" });
+  assert.deepEqual(dugmeler(site).map(yazi), ["Geçiş dönemine al", "Menüyü tamamen panelden al", "Menüyü yine siteden al(şu an)"]);
+  assert.equal(dugmeler(site)[2].props.disabled, true);
+  const gecis = await sec(site, "Geçiş dönemine al");
+  assert.match(String(gecis.description), /\(eski kasada "Panele geçişi dene" ile\)/);
+  (gecis.onConfirm as () => void)();
+  await site.bekle();
+  assert.deepEqual(menuEylemi, [{ branchId: "marina", kaynak: "karma" }], "kartın adı değil iç değer gider");
+  assert.equal(onay(site).open, false, "onaydan sonra pencere kapanır");
+  // Geçiş döneminden: taze ve engelsiz raporla panel düğmesi açık; kasa engel yoksa kendiliğinden geçer
+  const karma = kart({ kaynak: "karma", rapor: rapor() });
+  const panel = await sec(karma, "Menüyü tamamen panelden al");
+  assert.match(String(panel.description), /kendiliğinden geçer/);
+  assert.match(String(panel.description), /eski kasada yetkili kullanıcı Yönetim › Site ve Asil paneli › "Panele geç"e basar/);
+  (panel.onConfirm as () => void)();
+  await karma.bekle();
+  const geri = await sec(kart({ kaynak: "karma", rapor: rapor() }), "Menüyü yine siteden al");
+  (geri.onConfirm as () => void)();
+  // Panelden geçiş dönemine dönüş: acil dönüş kasanın bugünkü düğme adıyla, eskisi parantezde
+  const donus = await sec(kart({ kaynak: "panel", rapor: rapor() }), "Geçiş dönemine al");
+  assert.match(String(donus.description), /"Menüyü yine siteden al" \(eski kasada "Menüyü yeniden siteden al"\) hemen döner/);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(menuEylemi.map((x) => x.kaynak), ["karma", "panel", "site"]);
+  // Rapor gelmeden: eski kasada elle çıkarılan raporun düğmesi tırnakta
+  const raporsuz = ekran(renderToStaticMarkup(createElement(MenuKaynagiCard, { view: view({ kaynak: "karma" }), branchName: "Marina", site: true })));
+  assert.match(raporsuz, /eski kasada Yönetim › Site ve Asil paneli › "Panele geçişi dene"ye basılır/);
 });
 
 test("sade ad listesi: sayı ve satır adları iç alan adı taşımaz, kasaya ve eski adlara dokunulmadı", () => {
@@ -313,7 +504,11 @@ test("bir ekranda terimin yalnız ilk geçişi balonlu (docs/TASARIM.md): devir 
   for (const f of ["src/app/panel/kasa/report-sheet.tsx", "src/app/panel/kasa/cash-summary.tsx"]) {
     assert.equal((read(f).match(/<Terim ad="devir"/g) ?? []).length, 1, f);
   }
-  const kart = read("src/app/panel/subeler/[id]/menu-kaynagi-card.tsx");
-  assert.match(kart, /kaynakAdi\(kaynak, site\)/, "panelin satırı balonlu");
-  assert.match(kart, /kaynakAdi\(kasa\.kip, site, false\)/, "kasa satırı düz metin");
+  // Menü kartı: panelin satırı balonlu, kasanın satırı (ikinci geçiş) düz metin
+  const kasa = { uygulanan: "41.1796436000", kip: "karma" as const, at: NOW };
+  const out = renderToStaticMarkup(createElement(MenuKaynagiCard, { view: view({ kaynak: "karma", kasa }), branchName: "Marina", site: true }));
+  assert.equal(out.match(/data-terim="geçiş dönemi"/g)?.length, 1, "geçiş dönemi bir kez balonlu");
+  const metin = ekran(out);
+  assert.match(metin, /Panelde seçili olan laffogato\.net ve Asil yönetim paneli \(\s*geçiş dönemi\s*\)/);
+  assert.match(metin, /Kasada şu an geçerli olan laffogato\.net ve Asil yönetim paneli \(geçiş dönemi\) · son bildirim/);
 });
