@@ -288,7 +288,9 @@ test("push: onay bildirimleri ayrı konu (varsayılan açık, yalnız açık abo
   const send = read("src/server/push/send.ts");
   assert.match(send, /kind: "karaoke" \| "orders" \| "reminders" \| "approvals" \| "shifts" \| "test";/);
   assert.match(send, /topic: "karaoke" \| "orders" \| "reminders" \| "approvals" \| "shifts" \| "test",/);
-  assert.match(send, /if \(topic === "approvals"\) conditions\.push\(eq\(s\.pushSubscriptions\.approvals, true\)\);/);
+  // Tercihe yalnız yöneticide bakılır: anahtar yalnız onda görünür, müdür ve personelin cihazında kalmış "kapalı" (yöneticiyken
+  // kapatılıp rolü değişen cihaz) onların seçimi değildir (isteğin sonucu ve mağaza belgesi onlara da gider)
+  assert.match(send, /if \(topic === "approvals"\) conditions\.push\(sql`\(\$\{s\.pushSubscriptions\.approvals\} or \$\{s\.users\.role\} <> 'admin'\)`\);/);
   const actions = read("src/server/actions/push.ts");
   assert.match(actions, /approvals: z\.boolean\(\)\.optional\(\)/);
   assert.match(actions, /approvals: row\.approvals \}/);

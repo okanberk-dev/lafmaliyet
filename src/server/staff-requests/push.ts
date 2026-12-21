@@ -89,9 +89,9 @@ export function pushDecision(row: Pick<StaffRequestRow, "id" | "status">): void 
 
 /**
  * İsteğin sonucunu isteyen kişiye gönderir. İstek yeniden okunur: gönderim anında hâlâ onaylı ya da reddedilmişse
- * (arada kaldırılmadıysa) gider. Alıcı yalnız isteyen (kişiye özel; sendPush etkin hesaba ve aboneliğin "approvals"
- * tercihine bakar, personelin cihazında anahtar yok, varsayılan açık); kararı veren kendisiyse, isteyenin hesabı
- * silindiyse ya da isteğin şubesi Silinenler'deyse gönderilmez. Gönderilecek yoksa null.
+ * (arada kaldırılmadıysa) gider. Alıcı yalnız isteyen (kişiye özel; sendPush etkin hesaba bakar, aboneliğin "approvals"
+ * tercihine yalnız yöneticide: müdür ve personelin cihazında anahtar yok, yöneticiyken kapatılmış cihaz da alır); kararı
+ * veren kendisiyse, isteyenin hesabı silindiyse ya da isteğin şubesi Silinenler'deyse gönderilmez. Gönderilecek yoksa null.
  */
 export async function sendDecisionPush(db: DB, id: number, now = new Date()): Promise<PushResult | null> {
   const r = s.staffRequests;

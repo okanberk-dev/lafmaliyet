@@ -169,8 +169,9 @@ reddedince isteyen kişinin bildirimi açık cihazlarına kısa bildirim gider.
 - **Yalnız onay ve ret:** kapanan (başka bir yol aynı işi yaptı), süresi dolan, kaldırılan (onaylı kapalı gün işareti
   kalktı) ve geri çekilen istek bildirim göndermez; bunlar zilde kalır.
 - **Kime:** yalnız isteği açan kişiye (kişiye özel, konu `approvals`). Kararı veren kendisiyse, hesabı pasifse ya da
-  silindiyse ve isteğin şubesi Silinenler'deyse gitmez. Personelin cihazında **Onay bildirimleri** anahtarı yok; konu
-  varsayılan açık, bildirimi açık her cihazına gider. Bildirimi açık cihazı olmayan personel sonucu zilde görür.
+  silindiyse ve isteğin şubesi Silinenler'deyse gitmez. Personelin ve müdürün cihazında **Onay bildirimleri** anahtarı
+  yok; tercihe yalnız yöneticide bakılır, onlarda konu hep açıktır ve bildirimi açık her cihazına gider (cihaz önceden bir
+  yöneticinin olup anahtarı kapatılmış olsa da). Bildirimi açık cihazı olmayan personel sonucu zilde görür.
 - **Hangi kararlar:** Onaylar'daki bütün karar düğmeleri (kasa düzeltmesi, kasa raporu silme, geç kasa raporu, kasadan
   çıkan, fotoğraf kaldırma, kapalı gün, geç zayi / ikram ve zayi silme, karaoke sayacı silme) ve yöneticinin günü Kasa'da
   doğrudan **Kafe kapalıydı** işaretlemesi (o günün bekleyen bildirimleri onaylanır). Asistan, Claude bağlantısı ve
@@ -182,7 +183,8 @@ reddedince isteyen kişinin bildirimi açık cihazlarına kısa bildirim gider.
   `staffKaraokeResult`; adresler `staffResultHref`, `staffWasteHref`, `STAFF_KARAOKE_HREF`), gönderim
   `src/server/staff-requests/push.ts` (`pushDecision`; karar veren her eylem çekirdeğin hemen ardından çağırır), test
   `tests/onay-bildirimi.test.ts` (karar yollarının listesi kilitli; metinde not ve tutar yok; zilin satırları aynı);
-  veritabanında (yalnız isteyene, pasif hesaba ve başkasına gitmez, kapanan ve süresi dolan göndermez)
+  veritabanında (yalnız isteyene, pasif hesaba ve başkasına gitmez, kapanan ve süresi dolan göndermez; personelin
+  cihazında kapalı kalmış onay tercihi engellemez, yöneticininki geçerli)
   `tests/bildirim-gonderim-db.test.ts`. Yeni bir karar yolu eklenince eylemi de `pushDecision` çağırır.
 
 ## db:reset

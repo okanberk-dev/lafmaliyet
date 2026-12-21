@@ -246,6 +246,19 @@ describe("Dalga 2 bildirimleri: veritabanında", { skip: !SERVER_URL && "BILDIRI
     const rejected = await insert({ status: "rejected", note: "Z fotoğrafı okunmuyor; 2.400 ₺ yazan fişi yeniden çekin" });
     assert.deepEqual(await send(rejected), { out: { sent: 1, removed: 0, failed: 0 }, pushed: ["ayse"] }, "ret de (not bildirime girmez: tests/onay-bildirimi.test.ts)");
 
+    // Onay tercihine yalnız yöneticide bakılır: personelin cihazında saklanan "kapalı" (yöneticiyken kapatılmış, sonra rolü
+    // değişen ya da aynı tarayıcıda başkasına geçen cihaz; personelde anahtar yok, düzeltemez) sonucu engellemez
+    await db.update(s.pushSubscriptions).set({ approvals: false });
+    assert.deepEqual(await send(approved), { out: { sent: 1, removed: 0, failed: 0 }, pushed: ["ayse"] }, "personelin kapalı görünen tercihi");
+    // Yöneticinin tercihi geçerli (onun bildirimi bayt aynı): kapalıyken yeni istek bildirimi gitmez, açınca gider
+    const bekleyen = await insert({ status: "pending", subject: "gun:2026-11-24:tuzla", day: "2026-11-24" });
+    pushed = [];
+    assert.deepEqual(await requestPush.sendRequestPush(db, bekleyen), { sent: 0, removed: 0, failed: 0 }, "yöneticinin kapattığı cihaz");
+    assert.deepEqual(pushed, []);
+    await db.update(s.pushSubscriptions).set({ approvals: true });
+    assert.deepEqual(await requestPush.sendRequestPush(db, bekleyen), { sent: 1, removed: 0, failed: 0 });
+    assert.deepEqual(pushed, ["admin"], "yalnız yönetici (isteyen ve öbür personel almaz)");
+
     // Yalnız onay ve ret: kapanan, süresi dolan, kaldırılan, geri çekilen ve bekleyen istek bildirmez
     for (const status of ["superseded", "expired", "revoked", "withdrawn", "pending"]) assert.deepEqual(await send(await insert({ status })), { out: null, pushed: [] }, status);
     assert.deepEqual(await send(await insert({ kind: "mal-taslak", status: "approved", subject: "tedarikci:x" })), { out: null, pushed: [] }, "kaldırılan tür");
