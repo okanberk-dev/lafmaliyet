@@ -316,6 +316,32 @@ export function supplierResolver<C extends CardNames & { taxNumber?: string | nu
 }
 
 /**
+ * Paraşüt'ten gelen iadenin göndereni Tedarikçiler'de bir kart mı (EA-9.4; docs/PARASUT.md §2a). Kart supplierResolver'ın
+ * kuralıyla bulunur (ad önce, sonra vergi no). Bir fark: kartın geçerli vergi nosu gönderenin geçerli ve farklı vergi
+ * nosuyla çelişiyorsa o kart sayılmaz, aynı adlı başka firmadır (eşitlemedeki invoicedFrom'un kuralı): gönderen vergi
+ * nosunun gittiği karttır, öyle bir kart yoksa kart yok. Gönderenin vergi nosu
+ * tek başına (adsız) aynı karta gidiyorsa çelişki yoktur: kartın faturalarında o adla birlikte geçmiştir. Bu bakış için
+ * `taxResolve` verilir (eşitlemede eksi tutarlı faturalar dışarıda: iadenin kendisi ya da başka bir iade numarayı karta
+ * bağlamasın). Kuralı yalnız iade yolu kullanır; Faturalar'ın, carinin ve eşitlemenin öbür kuralları değişmez
+ * (PARASUT-IADE 2)
+ */
+export function returnSenderCard<C extends { taxNumber?: string | null }>(
+  resolve: (supplier: string, taxNumber?: string | null) => SupplierMatch<C>,
+  supplier: string,
+  taxNumber: string | null | undefined,
+  taxResolve: (supplier: string, taxNumber?: string | null) => SupplierMatch<C> = resolve,
+): C | null {
+  const card = resolve(supplier, taxNumber).card;
+  if (!card) return null;
+  const tax = taxKey(taxNumber);
+  const own = taxKey(card.taxNumber);
+  if (tax === null || own === null || tax === own) return card;
+  // Paraşüt'ün geçici adı kimseyle adından eşleşmez: sonuç yalnız vergi nosunun gittiği kart. O başka bir kartsa gönderen
+  // odur (aynı vergi no); hiçbir karta gitmiyorsa kart yok
+  return taxResolve(PLACEHOLDER_SUPPLIER_NAME, taxNumber).card ?? null;
+}
+
+/**
  * Faturadaki ad (ve vergi no) → komisyon kanalının aranacağı adlar (channelOf): faturadaki ad, sonra tedarikçi
  * kartının adı ve diğer adları (supplierResolver: ad önce, sonra vergi no). Komisyon & hakediş
  * (src/server/data/commission.ts) ve Gelir-gider'in POS komisyonu uyarısı (src/server/data/dataset.ts) aynı kuralla:

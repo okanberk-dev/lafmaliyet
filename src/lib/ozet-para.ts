@@ -14,7 +14,7 @@
  * (ekranParadaAcik işletme geneli ekranı yabancı şubede kapalı sayar), ayrı karar ister.
  */
 
-import type { BranchRow } from "./branches";
+import { anaParaSubesi, type BranchRow } from "./branches";
 import { ekranParadaAcik } from "./ekran-para";
 import { HOLDS_HREF } from "./price-hold";
 import type { SubeTipi } from "./sube-tipi";
@@ -116,6 +116,23 @@ export const HAFTALIK_KAYNAK_EKRANI: Readonly<Record<WeeklySource, string | null
 export function haftalikKaynakAcik(source: WeeklySource, sube: Pick<BranchRow, "currency"> & SubeTipi): boolean {
   const ekran = HAFTALIK_KAYNAK_EKRANI[source];
   return ekran !== null && ozetBolumuAcik(ekran, sube);
+}
+
+/**
+ * Şube ayarları'nda "Haftalık özetin tabanı" kartı ve yazımı (PN09-taban; şube ayarı `ozet.taban`): yalnız kendi haftalık
+ * özeti olan şubede, yani para birimi ana para birimi olmayan şubede (özeti yabanciKasalar'la kurulur). Türk lirası şubeleri
+ * işletme geneli özete girer; orada taban bugünkü sayılardır, kart yoktur (Tuzla ve Marina'nın sayfası değişmez)
+ */
+export function ozetTabaniKartiAcik(sube: Pick<BranchRow, "currency">): boolean {
+  return !anaParaSubesi(sube);
+}
+
+/**
+ * Kartta stok farkı tabanının alanı: stok kaynağı şubenin özetinde okunuyorsa (Tutarlılık ekranı o para biriminde
+ * açıksa; haftalikKaynakAcik). Bugün yabancı şubede kapalı: alan çizilmez, kayıtlı değer saklanır, ekran açılınca geçer
+ */
+export function stokTabaniAcik(sube: Pick<BranchRow, "currency"> & SubeTipi): boolean {
+  return haftalikKaynakAcik("stok", sube);
 }
 
 /** Yabancı şubenin haftalık özetinin geçmişi ayrı tutulur (Türk lirası özetinin geçmişi ve sınırı değişmez) */

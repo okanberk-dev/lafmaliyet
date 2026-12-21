@@ -29,7 +29,8 @@ yapıcıları), `text.ts` (metinler); e-posta `src/server/notify/weekly-template
 ## 2. Maddeler
 
 Her kaynaktan en çok bir madde (en büyüğü). Tutarlar tam lira; "≈" tahmin demek. Lira değeri olan maddeler **bu ayın
-parası**: süren kayıp ayda tutarıyla (₺/ay), tek seferlik olgu kendi tutarıyla. Taban 100 ₺ (stok farkında 500 ₺).
+parası**: süren kayıp ayda tutarıyla (₺/ay), tek seferlik olgu kendi tutarıyla. Taban 100 ₺ (stok farkında 500 ₺); başka
+para birimli şubenin ayrı özetinde şubenin tabanı (aşağıda, Başka para birimli şube).
 
 | Kaynak | Ne zaman | Başlık | Bağlantı |
 |---|---|---|---|
@@ -144,9 +145,19 @@ o şubede kapalı ekranların; ay sonu tahmini ve zayi maliyeti Türk lirasıdı
 özetin `haftalik:` kaydıyla karışmaz), geçmiş `haftalik.gecmis:<şube>`; reddedilen ertesi uygun gün yeniden denenir,
 belirsiz asla. Süre yetmezse kalan şube yarına kalır; şube özetleri kendi süre sınırıyla beklenir, veritabanı yavaşlasa
 da işletme geneli özetin sonucu adımın sınırından önce döner. Adımın sonucu (Günlük işler) işletme geneli özetindir;
-şubenin özetinin hatası Son gönderimler'de ve sunucu günlüğünde. Tabanlar (100 ve stokta 500) şubenin parasıyla aynı
-sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz (para dönüşümü yok; tabanı para birimine bağlamak ayrı iş). Önizleme o şube seçiliyken şubenin özetini gösterir; "Örneği
-bana gönder" işletme geneli özeti gönderir. Ayrıntı: [PARA-BICIMI.md](PARA-BICIMI.md) › PN09.
+şubenin özetinin hatası Son gönderimler'de ve sunucu günlüğünde. Önizleme o şube seçiliyken şubenin özetini gösterir;
+"Örneği bana gönder" işletme geneli özeti gönderir. Ayrıntı: [PARA-BICIMI.md](PARA-BICIMI.md) › PN09.
+
+**Taban (PN09-taban, 21 Aralık 2026):** şubenin özetinin iki tabanı (tutarlı madde ve stok farkı) **şube ayarıdır**
+(`ozet.taban`; Ayarlar › Şubeler › şube › **Haftalık özetin tabanı**, yalnız yönetici). Tutar şubenin parasıyla yazılır,
+çevrilmez; alanın yanında şubenin para birimi (profilinden) yazar. Ülke ya da para birimi tablosunda taban yok: sahip
+yabancı para birimi için sayı vermedi, para dönüşümü yasak. Girilmemişken bugünkü sayılar geçer, şubenin parasıyla (100 ve
+stokta 500: Nairobi'de 100 KES altı kasa eksiği madde olmaz), özet bugünkü gibi. Tabanın altında kalan eksik, Türk lirası
+özetindeki 100 ₺ kuralı gibi düşer; bütünlük işareti varsa değersiz `Geçen hafta kasa: …` maddesi kalır. Kart yalnız para
+birimi Türk lirası olmayan şubede: Türk lirası özeti işletme genelidir (Tuzla ve Marina birlikte), şube başına taban ona
+uymaz; tabanı 100 ve 500 ₺ kalır, Tuzla ve Marina'nın sayfasında kart yok. Stok farkı alanı yalnız stok kaynağı o şubenin
+özetinde açıkken çizilir (Tutarlılık o para biriminde açılınca; bugün kapalı); kayıtlı değer saklanır. Taban özetin
+kaynaklarından önce okunur. Kayıt işlem geçmişine şubenin parasıyla eski → yeni yazılır.
 
 "Sabah e-postasıyla aynı olgu yinelenmez" kuralı şubenin özetinde şubenin olgusunu taşıyan sabah e-postasının kaydına
 bakar: şubeye bağlı, e-posta alabilen bildirim adresi varsa şubenin kendi sabah özetinin şube ekli kaydına

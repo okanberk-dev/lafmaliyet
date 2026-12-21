@@ -160,6 +160,19 @@ export function paraBicimi(birim: string | null | undefined): ParaBicimi {
   return b;
 }
 
+/**
+ * Bir belgenin kendi para birimindeki tutarı, belgenin koduyla: "250,50 USD" (Paraşüt'ün döviz iadesi). Çevirmez ve
+ * para birimi tablosuna bakmaz: kod belgeden gelir, sayı panelin diliyle (tr-TR), küsuratlıysa iki ondalık (`money`
+ * gibi). Kod boşsa tutar gösterilmez ("—"); eksik değer "–"
+ */
+export function belgeParasi(v: number | null | undefined, kod: string | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "–";
+  const k = (kod ?? "").trim().toUpperCase();
+  if (!k) return PARA_BILINMIYOR;
+  const d = Number.isInteger(Math.round(v * 100) / 100) ? 0 : 2;
+  return `${num(v, d, d)}${NBSP}${k}`;
+}
+
 /** %25,4 */
 export function pct(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "–";
