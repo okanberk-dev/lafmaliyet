@@ -355,7 +355,8 @@ function PlanStep({ index, step, state }: { index: number; step: OpPlanStepCard;
           ))}
         </ul>
       ) : null}
-      {state?.message && state.status !== "done" ? <p className="mt-2 text-[12.5px] leading-[18px] break-words text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">{state.message}</p> : null}
+      {/* Yapılan adımın da iletisi: tek kartın sonucundaki bilgi (hesaptaki ödemeyle kapandı, ödeme günü) planda kaybolmaz */}
+      {state?.message ? <p className="mt-2 text-[12.5px] leading-[18px] break-words text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">{state.message}</p> : null}
     </li>
   );
 }

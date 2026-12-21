@@ -14,7 +14,21 @@ import { activityViaLine, activityViaView, assistantPlanVia, isActivityVia, isPa
 import { QuestionError } from "../src/lib/assistant/ask";
 import { OP_NAMES, OP_TAIL, PLAN_INPUT, PLAN_SPEC, PLAN_TOOL } from "../src/lib/assistant/op-specs";
 import { planStepsOf, restoreSteps, serverCard, type OpCard, type OpCardState, type OpPlanStepCard } from "../src/lib/assistant/ops";
-import { planCardBody, planClash, planDoneMessage, planRunMessage, planShortId, planUndoMessage, planVerify, stepKeys, stepList, stepRecords } from "../src/lib/assistant/plan-card";
+import {
+  clashMessage,
+  planCardBody,
+  planClash,
+  planDoneMessage,
+  planReads,
+  planRunMessage,
+  planShortId,
+  planUndoMessage,
+  planVerify,
+  readsWarning,
+  stepKeys,
+  stepList,
+  stepRecords,
+} from "../src/lib/assistant/plan-card";
 import { PLAN_MAX_STEPS } from "../src/lib/assistant/plan-steps";
 import { restoreCards } from "../src/lib/assistant/protocol";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
@@ -114,7 +128,7 @@ test("kayıt sayısı ve çakışma: toplu vardiyada değişen hücre; aynı ür
       { name: "hammadde_fiyati_degistir", args: { ingredientId: 2 } },
       { name: "parasut_urun_bagla", args: { productKey: "x", ingredientId: 1, updatePrice: true } },
     ]),
-    [0, 2],
+    { at: [0, 2], key: "hammadde:1" },
   );
   assert.deepEqual(
     planClash([
@@ -122,9 +136,39 @@ test("kayıt sayısı ve çakışma: toplu vardiyada değişen hücre; aynı ür
       { name: "vardiya_gun_bosalt", args: { branchId: "marina", monday: "2026-12-21" } },
       { name: "vardiya_hucre_yaz", args: { branchId: "tuzla", monday: "2026-12-21" } },
     ]),
-    [0, 2],
+    { at: [0, 2], key: "vardiya:tuzla:2026-12-21" },
   );
   assert.equal(planClash([{ name: "harcama_ekle", args: {} }, { name: "harcama_ekle", args: {} }]), null);
+  assert.match(clashMessage({ at: [0, 2], key: "hammadde:1" }), /^1\. ve 3\. adım aynı kaydı değiştiriyor; .*Plan kartı açılmadı\.$/);
+});
+
+test("paylaşılan kayıt: aynı tedarikçinin hesabındaki paraya dayanan iki fatura adımı çakışır; ayrıca ödenen ya da başka hesap çakışmaz", () => {
+  const paid = (invoiceId: number, cari?: number) => ({ name: "fatura_odendi" as const, args: { invoiceId }, ...(cari ? { keys: [`cari:${cari}`] } : {}) });
+  // Önizleme hesaptaki parayı sayacağını söyledi (keys): iki fatura, aynı hesap
+  const c = planClash([paid(1, 7), paid(2, 7)]);
+  assert.deepEqual(c, { at: [0, 1], key: "cari:7" });
+  assert.match(clashMessage(c!), /^1\. ve 2\. adım aynı tedarikçinin hesabındaki sayılmamış ödemeden sayılacak; 2\. adımın kartı 1\. adımın harcayacağı parayı yeniden sayardı\. Plan kartı açılmadı: .*ayricaOdendi/);
+  // Biri ayrıca ödendi (hesaptaki para sayılmaz: keys yok) ya da başka tedarikçi: çakışmaz
+  assert.equal(planClash([paid(1, 7), paid(2)]), null);
+  assert.equal(planClash([paid(1, 7), paid(2, 8)]), null);
+});
+
+test("kartın hesabına giren kayıt: ürünün fiyatı ve reçetesindeki hammaddenin fiyatı aynı planda; sıra fark etmez, uyarı adımın kartında", () => {
+  const ing = (ingredientId: number) => ({ name: "hammadde_fiyati_degistir" as const, args: { ingredientId } });
+  const prod = (productId: number, ...ids: number[]) => ({ name: "urun_fiyati_degistir" as const, args: { productId }, reads: ids.map((i) => `hammadde:${i}`) });
+  assert.deepEqual(planReads([ing(1), prod(4, 1, 2)]), [[], [0]]);
+  assert.deepEqual(planReads([prod(4, 1, 2), ing(3), ing(2)]), [[2], [], []]);
+  // Paraşüt eşleşmesi fiyatı da güncelliyorsa o da hammaddenin fiyatını değiştirir
+  assert.deepEqual(planReads([{ name: "parasut_urun_bagla", args: { productKey: "k", ingredientId: 1, updatePrice: true } }, prod(4, 1)]), [[], [0]]);
+  assert.deepEqual(planReads([{ name: "parasut_urun_bagla", args: { productKey: "k", ingredientId: 1, updatePrice: false } }, prod(4, 1)]), [[], []]);
+  // Reçetede olmayan hammadde ya da reçetesiz ürün: uyarı yok
+  assert.deepEqual(planReads([ing(9), prod(4, 1)]), [[], []]);
+  assert.deepEqual(planReads([ing(1), prod(4)]), [[], []]);
+  assert.equal(
+    readsWarning("urun_fiyati_degistir", [0]),
+    "Birim maliyet ve marj hammaddelerin şimdiki fiyatıyla hesaplandı; bu plandaki 1. adım bu ürünün reçetesindeki bir hammaddenin fiyatını değiştiriyor: plandan sonra maliyet ve marj buradakinden farklı olur.",
+  );
+  assert.match(readsWarning("urun_fiyati_degistir", [2, 0]), /bu plandaki 1\. ve 3\. adım bu ürünün/);
 });
 
 // ---------------------------------------------------------------- İletiler

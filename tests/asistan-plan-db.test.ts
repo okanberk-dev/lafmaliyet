@@ -23,11 +23,13 @@ import type { OpCard } from "../src/lib/assistant/ops";
 import type { OpName } from "../src/lib/assistant/op-specs";
 import { planShortId } from "../src/lib/assistant/plan-card";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { businessDate } from "../src/lib/cash-report";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays, todayTR } from "../src/lib/reminders";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
+import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const SERVER_URL = process.env.ASISTAN_PLAN_TEST_DATABASE_URL;
 const DB_NAME = `lm_asistan_plan_${process.pid}`;
@@ -390,6 +392,80 @@ describe("asistanın çok adımlı planı: veritabanında", { skip: !SERVER_URL 
     assert.equal(outBad.status, "failed");
     assert.match(outBad.message, /verisi geçersiz/);
     assert.equal(await priceOf(a.id), 40);
+  });
+
+  test("aynı tedarikçinin hesabındaki para iki fatura adımında: plan açılmaz; biri ayrıca ödendiyse açılır, ilki hesaptaki parayla, ikincisi kartın günü ve şekliyle kapanır", async () => {
+    const { saveSupplierPayment } = await import("../src/server/actions/cari");
+    const [sut] = await db.insert(s.suppliers).values({ name: "Plan Sütçüsü", key: "plan-sutcusu" }).returning();
+    const payDay = addDays(todayTR(), -5);
+    const pay = await saveSupplierPayment({ target: { cardId: sut.id }, id: null, date: payDay, amount: 400, method: "elden", cashOut: null, allocation: { mode: "none", lines: [] }, note: null, photoId: null });
+    assert.equal(pay.ok, true, JSON.stringify(pay));
+    const bill = async (invoiceNo: string, back: number) =>
+      (
+        await db
+          .insert(s.invoices)
+          .values({ date: addDays(todayTR(), -back), supplier: "Plan Sütçüsü", invoiceNo, category: GOODS_CATEGORIES[0], amount: 400, payable: 400, unpaid: true })
+          .returning()
+      )[0];
+    const i1 = await bill("PSUT1", 3);
+    const i2 = await bill("PSUT2", 2);
+    const paid = (faturaNo: string, extra: Record<string, unknown> = {}): Step => ({ islem: "fatura_odendi", girdi: { tedarikci: "Plan Sütçüsü", faturaNo, durum: "odendi", ...extra } });
+    // İkisi de hesaptaki 400 ₺'yi sayardı (ikinci kart birincinin harcayacağı parayı yeniden): plan satırı yazılmaz
+    const rows = (await db.select().from(s.assistantOps)).length;
+    await assert.rejects(openPlan(steps(paid("PSUT1"), paid("PSUT2"))), /1\. ve 2\. adım aynı tedarikçinin hesabındaki sayılmamış ödemeden sayılacak; 2\. adımın kartı 1\. adımın harcayacağı parayı yeniden sayardı\. Plan kartı açılmadı/);
+    assert.equal((await db.select().from(s.assistantOps)).length, rows);
+
+    // İkincisi ayrıca ödendi: hesaptaki para yalnız birinciye sayılır, plan açılır
+    const card = await openPlan(steps(paid("PSUT1"), paid("PSUT2", { ayricaOdendi: true, odemeSekli: "havale" })));
+    assert.ok(card.steps![0].lines.some((l) => l.label === "Hesaptan sayılacak" && /^400,00\s₺ \(faturanın tamamı\)$/.test(l.to)), JSON.stringify(card.steps![0].lines));
+    assert.equal(card.steps![1].lines.some((l) => l.label === "Hesaptan sayılacak"), false);
+    // Adımın kartı tek kartınkiyle aynı (çıpa)
+    const single = await plan.planOp(users.ali, "fatura_odendi", paid("PSUT1").girdi, { scope: "tuzla" });
+    assert.deepEqual(card.steps![0].lines, single.lines);
+    assert.deepEqual(card.steps![0].money, single.money);
+    assert.deepEqual(card.steps![0].warnings, single.warnings);
+    await confirm.cancelOp(users.ali, single.id);
+    const out = await confirm.confirmOp(users.ali, card.id);
+    assert.equal(out.status, "done", out.message);
+    assert.equal(out.verify, undefined, "iki adımın doğrulaması da tuttu");
+    // Yapılan adımın iletisi kartta (tek kartın sonucundaki bilgi: hesaptaki ödemeyle kapandı)
+    assert.match(out.steps?.[0].message ?? "", /hesaptaki ödemeyle kapandı: ödeme günü/);
+    const inv = async (id: number) => (await db.select().from(s.invoices).where(eq(s.invoices.id, id)))[0];
+    const [a, b] = [await inv(i1.id), await inv(i2.id)];
+    assert.deepEqual([a.unpaid, a.paidAt, a.paidByLedger, a.allocated], [false, payDay, true, 400]);
+    assert.deepEqual([b.unpaid, b.paidAt, b.paidVia, b.paidByLedger, b.allocated], [false, businessDate(), "havale", false, 0]);
+    // Tek Geri al: ikisi de ödenmemişe döner, para hesaba
+    const undo = await confirm.undoOp(users.ali, card.id);
+    assert.equal(undo.status, "undone", undo.message);
+    assert.deepEqual([(await inv(i1.id)).unpaid, (await inv(i1.id)).allocated, (await inv(i2.id)).unpaid], [true, 0, true]);
+  });
+
+  test("ürünün fiyatı ve reçetesindeki hammaddenin fiyatı aynı planda: plan açılır, ürün adımının kartı maliyetin şimdiki fiyatla hesaplandığını uyarır; satırları ve para etkisi tek kartınki", async () => {
+    const milk = await ingredient("Reçete Sütü", 40);
+    await ingredient("Reçetesiz Kakao", 200);
+    const [c] = await db.insert(s.categories).values({ name: "Plan Kahveleri" }).returning();
+    const [latte] = await db.insert(s.products).values({ categoryId: c.id, name: "Plan Lattesi", size: "Tek", price: 100 }).returning();
+    await db.insert(s.recipeItems).values({ productId: latte.id, ingredientId: milk.id, qty: 200 });
+    const zam: Step = { islem: "urun_fiyati_degistir", girdi: { urun: "Plan Lattesi", yeniFiyat: 110 } };
+    const single = await plan.planOp(users.ali, "urun_fiyati_degistir", zam.girdi, { scope: "tuzla" });
+    await confirm.cancelOp(users.ali, single.id);
+    assert.ok(single.lines.some((l) => l.label === "Birim maliyet" && l.to !== "Reçete yok"), JSON.stringify(single.lines));
+    const warn = "Birim maliyet ve marj hammaddelerin şimdiki fiyatıyla hesaplandı; bu plandaki 1. adım bu ürünün reçetesindeki bir hammaddenin fiyatını değiştiriyor: plandan sonra maliyet ve marj buradakinden farklı olur.";
+    const card = await openPlan(steps(price("Reçete Sütü", 80), zam));
+    assert.deepEqual(card.steps![1].warnings, [warn, ...single.warnings]);
+    assert.deepEqual(card.steps![1].lines, single.lines);
+    assert.deepEqual(card.steps![1].money, single.money);
+    assert.equal(card.steps![0].warnings.some((w) => w.includes("bu plandaki")), false);
+    await confirm.cancelOp(users.ali, card.id);
+    // Sıra ters: yine ürünün kartında (planın sonunda maliyet kartınkinden farklı)
+    const rev = await openPlan(steps(zam, price("Reçete Sütü", 80)));
+    assert.match(rev.steps![0].warnings[0], /^Birim maliyet ve marj .* bu plandaki 2\. adım bu ürünün/);
+    await confirm.cancelOp(users.ali, rev.id);
+    // Reçetede olmayan hammadde: uyarı yok, kart tek kartınkiyle aynı
+    const other = await openPlan(steps(price("Reçetesiz Kakao", 210), zam));
+    assert.deepEqual(other.steps![1].warnings, single.warnings);
+    await confirm.cancelOp(users.ali, other.id);
+    assert.equal(await priceOf(milk.id), 40);
   });
 
   test("kapalı ay: kapalı aya düşen adım planı açmaz; açıkken kurulan plan onayda hiçbir adımı yazmaz", async () => {

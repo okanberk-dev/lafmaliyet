@@ -4,7 +4,7 @@ import { QuestionError } from "@/lib/assistant/ask";
 import { OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META } from "@/lib/assistant/op-contract";
 import { OP_INPUTS, PLAN_INPUT, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
-import { planCardBody, planClash, planShortId, stepRecords } from "@/lib/assistant/plan-card";
+import { clashMessage, planCardBody, planClash, planReads, planShortId, readsWarning, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan } from "@/lib/assistant/plan-steps";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { BranchScope } from "@/lib/branches";
@@ -48,7 +48,7 @@ export async function planOp(me: PlanUser, name: OpName, raw: unknown, ctx: { sc
   return { ...plan.card, id, tool: name, note: note ? cleanName(note, 200) : null, expiresAt: expiresAt.toISOString() };
 }
 
-type Built = { card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null };
+type Built = { card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null; keys?: string[]; reads?: string[] };
 const previewOf = (name: OpName) => PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<Built> };
 
 /** Adımın hatası planın hatası olur: hangi adım olduğu öne eklenir (soru seçenekleriyle kalır) */
@@ -63,8 +63,10 @@ function stepError(e: unknown, k: number, name: OpName): unknown {
  * Çok adımlı plan (AS1-4, docs/ASISTAN-ISLEMLER.md § 1.17): modelin adımlarından TEK plan kartı. Her adım tek kartın
  * yolundan geçer: rol (sözleşmeden), girdi aracın kendi zod şemasıyla, önizleme (salt okur; belirsizlikte soru, değişiklik
  * yoksa ya da kapalı aya düşüyorsa hata). Bir adımda soru ya da hata çıkarsa plan açılmaz (satır yazılmaz). Sonra planın
- * biçimi: en çok 8 adım ve 50 kayıt, geri alması olmayan adım yalnız sonda (checkPlan), iki adım aynı kayda dokunmaz.
- * Planın satırı ve adımlarınınki tek işlemde yazılır. Burada da hiçbir eylem çağrılmaz.
+ * biçimi: en çok 8 adım ve 50 kayıt, geri alması olmayan adım yalnız sonda (checkPlan), iki adım aynı kayda (tedarikçinin
+ * hesabındaki sayılmamış ödeme dahil) dokunmaz. Kartının hesabına giren kaydı başka adım değiştiren adımın kartı bunu en
+ * üstte uyarır (ürün fiyatı ve reçetesindeki hammaddenin fiyatı). Planın satırı ve adımlarınınki tek işlemde yazılır.
+ * Burada da hiçbir eylem çağrılmaz.
  */
 export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[] }): Promise<OpCard> {
   if (me.role !== "admin") throw new ToolInputError("İşlem kartını yalnız yönetici açabilir.");
@@ -102,10 +104,16 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
   const records = built.reduce((n, b, i) => n + stepRecords(steps[i].name, b.args, b.before), 0);
   const shape = checkPlan(built, { undoable: (b) => b.card.undoable }, records);
   if (shape) throw new ToolInputError(`${shape} Plan kartı açılmadı: sırayı değiştir ya da o işi ayrı kartla iste.`);
-  const clash = planClash(steps.map((st, i) => ({ name: st.name, args: built[i].args })));
-  if (clash) throw new ToolInputError(`${clash[0] + 1}. ve ${clash[1] + 1}. adım aynı kaydı değiştiriyor; ikisini tek adımda birleştir (aynı haftanın vardiyası tek vardiya_hafta_yaz). Plan kartı açılmadı.`);
+  const keyed = steps.map((st, i) => ({ name: st.name, args: built[i].args, keys: built[i].keys, reads: built[i].reads }));
+  const clash = planClash(keyed);
+  if (clash) throw new ToolInputError(clashMessage(clash));
   if (ctx.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
-  const stepCards: OpPlanStepCard[] = built.map((b, i) => ({ ...b.card, tool: steps[i].name }));
+  const reads = planReads(keyed);
+  const stepCards: OpPlanStepCard[] = built.map((b, i) => ({
+    ...b.card,
+    ...(reads[i].length ? { warnings: [readsWarning(steps[i].name, reads[i]), ...b.card.warnings] } : {}),
+    tool: steps[i].name,
+  }));
   const body = planCardBody(stepCards);
   const expiresAt = new Date(now.getTime() + OP_TTL_MS);
   const common = new Set(built.map((b) => b.branch));

@@ -38,6 +38,14 @@ export interface Plan<A, B> {
   before: B;
   /** Yazımın şube kapsamı (withBranchScope); şubesiz işte null */
   branch: BranchScope | null;
+  /**
+   * Yalnız çok adımlı plan okur (AS1-4, src/lib/assistant/plan-card.ts › planClash, planReads); tek kart saklamaz. `keys`:
+   * adımın args'tan çıkmayan, değiştireceği paylaşılan kayıt (faturanın sayacağı, tedarikçinin hesabındaki sayılmamış
+   * ödeme: "cari:<kart>"); `reads`: kartın hesabına giren başka kayıtlar (ürün fiyatı kartının maliyeti ve marjı:
+   * reçetesindeki hammaddeler, "hammadde:<id>")
+   */
+  keys?: string[];
+  reads?: string[];
 }
 
 export interface OpPreview<N extends OpName, A, B> {

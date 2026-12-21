@@ -7,7 +7,11 @@
  *   etkisi adım adım kalır: para etkisi her adımın kendi önizlemesinin motorla hesapladığıdır, burada toplanmaz ya da
  *   yeniden hesaplanmaz (bir adımın gideri ötekinin kasasıyla toplanmaz).
  * - Adımın kaç kayıt değiştirdiği (planın 50 kayıt sınırı) ve iki adımın aynı kayda dokunup dokunmadığı (dokunursa ikinci
- *   adımın önizlemesi birincinin yazımını görmez; onayda bayat düşerdi: plan hiç açılmaz).
+ *   adımın önizlemesi birincinin yazımını görmez; onayda bayat düşerdi: plan hiç açılmaz). Paylaşılan kayıt da sayılır:
+ *   aynı tedarikçinin hesabındaki sayılmamış ödemeye dayanan iki "fatura ödendi" adımı (ikincinin kartı birincinin
+ *   harcayacağı parayı yeniden sayardı; bayatlık yalnız faturanın kendi durumuna bakar, yakalamazdı).
+ * - Bir adımın kartının hesabına giren kaydı plandaki başka adım değiştiriyorsa (ürünün fiyatı ve reçetesindeki
+ *   hammaddenin fiyatı) plan açılır, o adımın kartı uyarır: maliyet ve marj şimdiki fiyatla hesaplandı (planReads).
  * - Sonuç ve geri alma iletileri.
  */
 
@@ -119,17 +123,50 @@ export function stepKeys(name: OpName, args: unknown): string[] {
   }
 }
 
-/** Aynı kayda dokunan ilk iki adım (sıra numarası 0'dan); yoksa null */
-export function planClash(steps: readonly { name: OpName; args: unknown }[]): [number, number] | null {
+/** Planın adımı: işlem, çözülmüş bağımsız değişkenler ve önizlemenin verdiği paylaşılan kayıtlar (types.ts › Plan) */
+export type PlanStepKeys = { name: OpName; args: unknown; keys?: readonly string[]; reads?: readonly string[] };
+
+/** Adımın değiştirdiği bütün kayıtlar: args'tan çıkanlar ve önizlemenin verdikleri (tedarikçinin hesabı) */
+const writesOf = (s: PlanStepKeys) => [...new Set([...stepKeys(s.name, s.args), ...(s.keys ?? [])])];
+
+/** Aynı kayda dokunan ilk iki adım (sıra numarası 0'dan) ve kayıt; yoksa null */
+export function planClash(steps: readonly PlanStepKeys[]): { at: [number, number]; key: string } | null {
   const seen = new Map<string, number>();
   for (const [i, s] of steps.entries()) {
-    for (const k of stepKeys(s.name, s.args)) {
+    for (const k of writesOf(s)) {
       const j = seen.get(k);
-      if (j !== undefined && j !== i) return [j, i];
+      if (j !== undefined && j !== i) return { at: [j, i], key: k };
       seen.set(k, i);
     }
   }
   return null;
+}
+
+/** Çakışmanın modele dönen metni (plan açılmaz) */
+export function clashMessage(c: { at: [number, number]; key: string }): string {
+  const [a, b] = c.at.map((i) => i + 1);
+  if (c.key.startsWith("cari:"))
+    return `${a}. ve ${b}. adım aynı tedarikçinin hesabındaki sayılmamış ödemeden sayılacak; ${b}. adımın kartı ${a}. adımın harcayacağı parayı yeniden sayardı. Plan kartı açılmadı: önce birini tek kartla hazırla, onaylanınca ötekini; ya da kullanıcı biri ayrıca ödendi dediyse onu ayricaOdendi ile iste.`;
+  return `${a}. ve ${b}. adım aynı kaydı değiştiriyor; ikisini tek adımda birleştir (aynı haftanın vardiyası tek vardiya_hafta_yaz). Plan kartı açılmadı.`;
+}
+
+/**
+ * Her adım için kartının hesabına giren kaydı değiştiren öteki adımlar (sıra numarası 0'dan; yoksa boş): önce ya da sonra
+ * gelmesi fark etmez, planın sonunda o kayıt kartın hesapladığı değerde olmaz
+ */
+export function planReads(steps: readonly PlanStepKeys[]): number[][] {
+  const writes = steps.map(writesOf);
+  return steps.map((s, i) => {
+    const reads = new Set(s.reads ?? []);
+    return reads.size ? writes.flatMap((w, j) => (j !== i && w.some((k) => reads.has(k)) ? [j] : [])) : [];
+  });
+}
+
+/** Kartın hesabına giren kaydı başka adım değiştiriyor: adımın kartının en üstteki uyarısı */
+export function readsWarning(name: OpName, others: readonly number[]): string {
+  if (name === "urun_fiyati_degistir")
+    return `Birim maliyet ve marj hammaddelerin şimdiki fiyatıyla hesaplandı; bu plandaki ${stepList(others)} bu ürünün reçetesindeki bir hammaddenin fiyatını değiştiriyor: plandan sonra maliyet ve marj buradakinden farklı olur.`;
+  return `Bu adımın kartı şimdiki değerlerle hesaplandı; bu plandaki ${stepList(others)} onun hesabına giren bir kaydı değiştiriyor: plandan sonra sonuç buradakinden farklı olabilir.`;
 }
 
 // ---------------------------------------------------------------- Sonuç iletileri
