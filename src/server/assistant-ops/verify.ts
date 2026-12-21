@@ -7,13 +7,16 @@ import { dateTR, monthLabel, num, tl } from "@/lib/format";
 import { cleanName } from "@/lib/mcp/answers/common";
 import { ANA_PARA_BICIMI, subeninParasi } from "@/lib/para";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
+import { shiftMonth } from "@/lib/calc/engine";
+import { valueAt, versionValueText, type VersionKey } from "@/lib/month-settings";
 import { payAt, sameTimeline, type PayTimeline } from "@/lib/staff-pay";
 import { dayLong, formatShiftCell, weekDays } from "@/lib/vardiya";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { settingVersionState } from "@/server/setting-versions";
 import { readSiteSnapshot } from "@/server/site-menu/sync";
 
-import { createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
+import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import type { OpVerifier } from "./types";
@@ -338,6 +341,37 @@ const recipeProposal: OpVerifier<{ userId: number; productId: number; ingredient
   ];
 };
 
+// ---------------------------------------------------------------- Stok sayımı satırı, ay bazlı ayar (AS1-6)
+
+/** Şubenin o ayki sayımında kalemin miktarı kartın yazdığı; Geri al okunan miktardan döner */
+const stockCount: OpVerifier<{ branchId: string; month: string; ingredientId: number; unit: string; qty: number }, unknown> = async (args) => {
+  const now = await countedQty(args.branchId, args.month, args.ingredientId);
+  const show = (q: number | null) => (q === null ? "sayılmadı" : `${num(q, 3)} ${args.unit}`);
+  return { diffs: diff(`${monthLabel(args.month)} sayımı`, show(now?.qty ?? null), show(args.qty), now !== null && near(now.qty, args.qty, 1e-9)), undo: { qty: now?.qty ?? null } };
+};
+
+/**
+ * Ayarın kartın ayındaki değeri yeni değer; "yalnız bu ay"da ertesi ay eski değerinde. Geri al'ın görüntüsünde sürümlerin
+ * "sonraki hâli" okunan sürümlerle yenilenir (Ayarlar'ın geri alması o listeyi şimdiki kayıtla karşılaştırır; önceki hâl ve
+ * asıl girenlerin mührü değişmez)
+ */
+const monthSetting: OpVerifier<{ key: string; value: number; month: string; onlyMonth: boolean }, { versions: { fromMonth: string; value: number }[]; base: number }> = async (args, before, ctx) => {
+  const key = args.key as VersionKey;
+  const now = await settingVersionState(getDb(), key);
+  const at = (m: string) => valueAt(now.sorted, now.base, m);
+  const next = shiftMonth(args.month, 1);
+  const was = valueAt(before.versions.map((v) => ({ key, branchId: "", ...v })), before.base, next);
+  const read = now.sorted.map((v) => ({ fromMonth: v.fromMonth, value: v.value }));
+  const u = ctx.undo as { snapshots?: { key?: unknown }[] } | null;
+  return {
+    diffs: [
+      ...diff(monthLabel(args.month), versionValueText(key, at(args.month)), versionValueText(key, args.value), at(args.month) === args.value),
+      ...(args.onlyMonth ? diff(monthLabel(next), versionValueText(key, at(next)), versionValueText(key, was), at(next) === was) : []),
+    ],
+    undo: Array.isArray(u?.snapshots) ? { snapshots: u.snapshots.map((sn) => (sn && sn.key === key ? { ...sn, after: read } : sn)) } : ctx.undo,
+  };
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -360,4 +394,6 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   personel_bitis_ayi: staffLeave,
   personel_ucret_degistir: staffPay,
   recete_degisikligi_oner: recipeProposal,
+  sayim_miktari: stockCount,
+  aylik_ayar_degistir: monthSetting,
 };

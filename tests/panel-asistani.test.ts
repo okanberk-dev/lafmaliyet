@@ -274,6 +274,8 @@ test("sistem istemi: kurallar, araç seçimi, yönetici ekranları ve sözlük; 
     "personel_bitis_ayi (son çalıştığı ay; kişi silinmez)",
     "personel_ucret_degistir (tek kişinin ücreti;",
     "recete_degisikligi_oner (tek ürünün tek reçete satırı için öneri; reçete değişmez, Onaylar'a düşer)",
+    "sayim_miktari (stok sayımında tek kalemin o ayki miktarı, sayım biriminde)",
+    "aylik_ayar_degistir (ay bazlı tek genel ayar:",
   ]) {
     assert.ok(SYSTEM_PROMPT.includes(must), must);
   }

@@ -285,6 +285,42 @@ export const OP_INPUTS = {
       not: zNote,
     })
     .strict(),
+  // AS1-6: stok sayımının tek satırı (Stok sayımı ekranının kaydı; müdür kendi şubesinde de açar)
+  sayim_miktari: z
+    .object({
+      sube: zSube,
+      hammadde: zName("Malzeme adı").describe("Sayılan malzemenin paneldeki adı (Stok sayımı listesindeki gibi, ör. 'Süt', 'Espresso çekirdeği')"),
+      miktar: z
+        .number({ message: "Miktar sayı olmalı" })
+        .finite()
+        .min(0, "Miktar negatif olamaz")
+        .max(1_000_000, "Miktar çok büyük")
+        .describe("Sayılan miktar, malzemenin Stok sayımı ekranındaki sayım biriminde (KG, LT, ADET…); 0: hiç kalmadı"),
+      ay: zMonth.optional().describe("Sayımın ayı (YYYY-AA); verilmezse bu ay. Ay sonu sayımı ertesi ayın ilk günlerinde giriliyorsa o ayı ver"),
+      not: zNote,
+    })
+    .strict(),
+  // AS1-6: ay bazlı genel ayar (Ayarlar › Ay bazlı ayarlar), tek alan; "şu aydan itibaren mi, yalnız bu ay mı" her zaman sorulur
+  aylik_ayar_degistir: z
+    .object({
+      ayar: z
+        .enum(["satis_kdv", "hizmet_kdv", "pos_komisyonu", "kartli_satis_orani", "fire_payi", "yemek_karti_gunluk", "yemek_karti_gun", "ambalaj_alis_kdv", "gida_alis_kdv"])
+        .describe(
+          "Değişecek ayar: satis_kdv (Satış KDV), hizmet_kdv (Hizmet satışı KDV), pos_komisyonu (kasa kartı olmayan ayın POS komisyonu), kartli_satis_orani, fire_payi, yemek_karti_gunluk (₺), yemek_karti_gun (ayda kaç gün), ambalaj_alis_kdv, gida_alis_kdv",
+        ),
+      deger: z
+        .number({ message: "Değer sayı olmalı" })
+        .finite()
+        .min(0, "Değer negatif olamaz")
+        .max(100_000, "Değer çok büyük")
+        .describe("Yeni değer: oranlarda yüzde olarak (%10 için 10), yemek kartı günlükte ₺, ayda gün sayısında gün"),
+      ay: zMonth.optional().describe("Değişikliğin ayı (YYYY-AA); verilmezse bu ay"),
+      kapsam: z
+        .enum(["bu_aydan_itibaren", "yalniz_bu_ay"])
+        .describe("bu_aydan_itibaren: o ay ve sonrası (önceki aylar eski değerle kalır); yalniz_bu_ay: yalnız o ay, sonraki ay eski değerine döner. Kullanıcı söylemediyse sor, kendin seçme"),
+      not: zNote,
+    })
+    .strict(),
 } as const;
 
 export type OpName = keyof typeof OP_INPUTS;
@@ -442,6 +478,20 @@ export const OP_SPECS: readonly OpSpec[] = [
     title: "Reçetede tek satırı değiştirme önerisi aç",
     description:
       "Bir ürünün (bir boyun) reçetesinde TEK bir hammaddenin miktarını değiştirmek ya da reçeteye yeni hammadde satırı eklemek için ÖNERİ kartı hazırlar. Reçete hemen değişmez: öneri Onaylar'a düşer, yönetici orada karşılaştırıp onaylar. Kart satırın eski → yeni miktarını ve onaylanırsa birim maliyet ile kâr farkını gösterir. Satır silme, bütün reçeteyi yazma ve toplu değişiklik bu araçla olmaz (Reçeteler ekranından).",
+  },
+  {
+    name: "sayim_miktari",
+    label: "Sayım kartı",
+    title: "Stok sayımında tek kalemin miktarını yaz",
+    description:
+      "Stok sayımı ekranında TEK bir malzemenin o ayki sayılan miktarını yazmak ya da düzeltmek için onay kartı hazırlar (ör. 'sayımda süt 12 litre çıktı'). Kart eski → yeni miktarı sayım birimiyle gösterir; Geri al eski miktarı geri yazar (ilk sayım kartla geri alınmaz). Miktar sayım biriminde. Kapalı aya ve mühürlü stok dönemine yazılmaz. Sayımı silme, listeye kalem ekleme ve toplu sayım bu araçla olmaz (Stok sayımı ekranından). Birden çok kalem sayıldıysa her biri ayrı kart. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
+  },
+  {
+    name: "aylik_ayar_degistir",
+    label: "Ay bazlı ayar kartı",
+    title: "Ay bazlı bir ayarı bir aydan itibaren ya da yalnız o ay değiştir",
+    description:
+      "Ayarlar'daki ay bazlı TEK bir genel ayarı (satış KDV'si, POS komisyonu, kartlı satış oranı, fire payı, yemek kartı, alış KDV'leri) bir aydan itibaren ya da yalnız o ay için değiştirmek için onay kartı hazırlar; önceki aylar değişmez. Kullanıcı 'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor (kapsam). Kart eski → yeni değeri, değeri değişen ayları ve o ayın net kârına etkisini gösterir. Kapalı ayı değiştiren değişiklik yazılmaz. Şubenin POS oranı, bordro oranları ve öteki ayarlar bu araçla olmaz (Ayarlar ekranından).",
   },
 ];
 

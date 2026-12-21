@@ -20,13 +20,15 @@ import { saveProductLink } from "@/server/actions/parasut";
 import { updateProductPrice } from "@/server/actions/products";
 import { proposeRecipeChanges, withdrawRecipeChange } from "@/server/actions/recipe-requests";
 import { markReminderDone, restoreReminder, saveReminder, setReminderActive } from "@/server/actions/reminders";
+import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
+import { saveStockCounts } from "@/server/actions/stock";
 import type { ActionResult } from "@/server/actions/util";
 import { addStockEntries } from "@/server/actions/stok-girisi";
 import { saveShiftWeekAction } from "@/server/actions/vardiya";
 import { addWasteEntry } from "@/server/actions/waste";
 import { getDb, schema as s } from "@/server/db";
 
-import { createdRecipeRequestId, createdReminderId, ingredientPrice, invoicePaymentState, leaveRefusal, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
+import { countedQty, createdRecipeRequestId, createdReminderId, ingredientPrice, invoicePaymentState, leaveRefusal, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import type { ApplyResult, OpApplier, UndoResult } from "./types";
@@ -565,6 +567,61 @@ const recipeProposal: OpApplier<RecipeArgs, { items: RecipeLine[]; note: string 
   },
 };
 
+// ---------------------------------------------------------------- Stok sayımı satırı (AS1-6)
+
+type CountArgs = { branchId: string; month: string; ingredientId: number; name: string; unit: string; qty: number };
+/** Yazımdan sonra okunan miktar (yalnız doğrulama tutmadığında; verify.ts) */
+const countUndo = z.object({ qty: z.number().nullable().optional() });
+
+/**
+ * Sayımın tek satırı: ekranın kendi eylemi (saveStockCounts) tek kalemle ve şubesiyle; kartın gördüğü miktar eylemin
+ * bayatlık denetimine (base) gider. Yetki, şube kilidi, personelin (müdürün) ay kuralı, kapalı ay ve mühür eylemde. Geri al
+ * eski miktarı aynı eylemle yazar (base: kartın yazdığı miktar); ilk sayımın kartında Geri al yok (silme ekrandan)
+ */
+const stockCount: OpApplier<CountArgs, { qty: number | null; factor: number | null }> = {
+  async apply(args, before) {
+    const r = await saveStockCounts(args.month, [{ ingredientId: args.ingredientId, qty: args.qty, base: before.qty }], args.branchId);
+    if (notOk(r)) return r;
+    if (!r.data.saved) return fail("Sayım yazılmadı.");
+    return { ok: true, message: `${args.name} sayımı kaydedildi (${args.qty.toLocaleString("tr-TR", { maximumFractionDigits: 3 })} ${args.unit}).`, undo: before.qty === null ? null : {} };
+  },
+  async undo(args, before, data) {
+    const { qty: found } = countUndo.parse(data ?? {});
+    if (before.qty === null) return fail("İlk sayım kartla geri alınmaz; Stok sayımı ekranından silin.");
+    const now = await countedQty(args.branchId, args.month, args.ingredientId);
+    const written = found === undefined ? args.qty : found;
+    if ((now?.qty ?? null) !== written) return fail("Sayım bu arada yeniden değişmiş; Stok sayımı ekranında bakın.");
+    if (now?.qty === before.qty) return { ok: true, message: "Sayım zaten eski miktarında." };
+    const r = await saveStockCounts(args.month, [{ ingredientId: args.ingredientId, qty: before.qty, base: written }], args.branchId);
+    return notOk(r) ? r : { ok: true, message: `${args.name} sayımı eski miktarına döndü.` };
+  },
+};
+
+// ---------------------------------------------------------------- Ay bazlı ayar (AS1-6)
+
+type SettingArgs = { key: string; value: number; month: string; onlyMonth: boolean };
+/** Eylemin verdiği "Geri al" görüntüsü (sürümlerin önceki ve sonraki hâli; restoreSettingChanges denetler) */
+const settingUndo = z.object({ snapshots: z.array(z.unknown()).min(1).max(20) });
+
+/**
+ * Ay bazlı genel ayar: Ayarlar'ın kendi eylemi (saveSettings) tek alanla ve kartın kapsamıyla (şu aydan itibaren ya da
+ * yalnız o ay). Yetki, değer sınırı, kapalı ay ve sürümlerin planı eylemde. Geri al Ayarlar'ın "Geri al"ı
+ * (restoreSettingChanges): sürümler bu arada değiştiyse ya da kapalı aya dokunursa eylem reddeder
+ */
+const monthSetting: OpApplier<SettingArgs, { versions: { fromMonth: string; value: number }[]; base: number }> = {
+  async apply(args) {
+    const r = await saveSettings({ [args.key]: args.value }, { mode: args.onlyMonth ? "only" : "from", month: args.month });
+    if (notOk(r)) return r;
+    if (!r.data.changes.length || !r.data.undo.length) return fail("Ayar zaten bu değerde; değişiklik olmadı.");
+    return { ok: true, message: `Ayar değişti: ${r.data.changes.join(", ")}.`, undo: { snapshots: r.data.undo } };
+  },
+  async undo(_args, _before, data) {
+    const { snapshots } = settingUndo.parse(data);
+    const r = await restoreSettingChanges(snapshots as Parameters<typeof restoreSettingChanges>[0]);
+    return notOk(r) ? r : { ok: true, message: `${r.data.changes.join(", ")}.` };
+  },
+};
+
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   urun_tukendi_yap: soldOut as OpApplier<never, never>,
   urun_satisa_ac: soldOut as OpApplier<never, never>,
@@ -587,6 +644,8 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   personel_bitis_ayi: staffLeave as OpApplier<never, never>,
   personel_ucret_degistir: staffPay as OpApplier<never, never>,
   recete_degisikligi_oner: recipeProposal as OpApplier<never, never>,
+  sayim_miktari: stockCount as OpApplier<never, never>,
+  aylik_ayar_degistir: monthSetting as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

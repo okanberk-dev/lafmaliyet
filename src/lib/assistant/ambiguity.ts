@@ -148,7 +148,7 @@ const PAY_SCOPE_TALK = /\b(?:itibaren|yalniz\w*|sadece|bundan\s+sonra|artik|kali
  * "yalnız", "artık") söylenmemişse soru gelir; modelin seçtiği kapsamla kart açılmaz. Önceki kartın kapsamı yeni isteğe
  * taşınmaz. Konuşmayı vermeyen kanalda (sesli; ücret kartı orada yok) sorulmaz
  */
-function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: string, topic: RegExp): Question | null {
+function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: string, topic: RegExp, text = "Yeni ücret hangi aylarda geçerli?"): Question | null {
   if (!turns) return null;
   const users: string[] = [];
   for (const { role, text } of [...turns].reverse()) {
@@ -159,18 +159,27 @@ function payScopeAmbiguity(turns: readonly AssistantTurn[] | undefined, month: s
   if (!topic.test(said) || REPEAT_TALK.test(said) || PAY_SCOPE_TALK.test(said)) return null;
   const label = `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
   const options = [`${label} ve sonraki her ay`, `Yalnız ${label}`].map((x) => ({ label: x, value: x }));
-  return { field: "kapsam", text: "Yeni ücret hangi aylarda geçerli?", options };
+  return { field: "kapsam", text, options };
 }
+
+/**
+ * Ay bazlı ayarın konusu (AS1-6, aylik_ayar_degistir): kartın kendisi her zaman bir ayarı değiştirir, bu yüzden kullanıcının
+ * son karttan sonraki herhangi bir sözü konudur; kapsam (dönem, tekrar, "itibaren", "yalnız", "artık") söylenmediyse soru gelir
+ */
+export const SETTING_CHANGE = /\S/;
+/** Ay bazlı ayarın kapsam sorusunun metni (seçenekler ücretinkiyle aynı) */
+export const SETTING_SCOPE_QUESTION = "Yeni değer hangi aylarda geçerli?";
 
 /**
  * Ay bazlı değişiklik: şu aydan itibaren mi, yalnız bu ay mı. Aylık ödemenin hatırlatıcısı (paidMonthly) ve ücret
  * değişikliği (AS1-5, personel_ucret_degistir) kullanır. `month`: ilk dönem (YYYY-AA). Hatırlatıcıda `names` yalnız
  * şubelerdir: başlığı asistan kullanıcının sözünden yazar, "kira depozitosu" ve "gecikmiş kira" sade görünürdü. Ücrette
- * kişinin kayıttaki adı ve PAY_WORDS da verilir; `topic` ücretin sözü (PAY_CHANGE). Verilmezse hatırlatıcının kuralı (PAYMENT)
+ * kişinin kayıttaki adı ve PAY_WORDS da verilir; `topic` ücretin sözü (PAY_CHANGE). Verilmezse hatırlatıcının kuralı (PAYMENT).
+ * Ay bazlı ayar (AS1-6, aylik_ayar_degistir) ücretin yolunu `topic` SETTING_CHANGE ve kendi soru metniyle (`question`) kullanır
  */
-export function monthAmbiguity(o: { turns: readonly AssistantTurn[] | undefined; month: string; names: readonly string[]; topic?: RegExp }): Question | null {
+export function monthAmbiguity(o: { turns: readonly AssistantTurn[] | undefined; month: string; names: readonly string[]; topic?: RegExp; question?: string }): Question | null {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(o.month)) return null;
-  if (o.topic) return payScopeAmbiguity(o.turns, o.month, o.topic);
+  if (o.topic) return payScopeAmbiguity(o.turns, o.month, o.topic, o.question);
   const request = plainRequest(o.turns, o.names, [PAY_DAY, AMOUNT], REPEAT_TALK, () => false);
   if (!request || !(o.topic ?? PAYMENT).test(request)) return null;
   const label = `${MONTHS[Number(o.month.slice(5)) - 1]} ${o.month.slice(0, 4)}`;

@@ -243,9 +243,10 @@ test("gizlilik: personel kartının ücreti, bordro farkı ve çift onay tutarı
 // ---------------------------------------------------------------- Sözleşme ve kaynak
 
 test("sözleşme: dört yeni araç listenin sonunda; girdileri strict; dar eylemler, saveStaff ve saveRecipe yok", () => {
-  assert.deepEqual(OP_NAMES.slice(-4), ["personel_ise_giris", "personel_bitis_ayi", "personel_ucret_degistir", "recete_degisikligi_oner"]);
+  // AS1-5'in dört aracı, AS1-6'nın ikisinden önce (önceki araçların sırası değişmez)
+  assert.deepEqual(OP_NAMES.slice(-6, -2), ["personel_ise_giris", "personel_bitis_ayi", "personel_ucret_degistir", "recete_degisikligi_oner"]);
   assert.deepEqual(
-    Object.fromEntries(OP_NAMES.slice(-4).map((n) => [n, [OP_META[n].risk, OP_META[n].action, OP_META[n].undo]])),
+    Object.fromEntries(OP_NAMES.slice(-6, -2).map((n) => [n, [OP_META[n].risk, OP_META[n].action, OP_META[n].undo]])),
     {
       personel_ise_giris: ["yuksek", "costs.ts:hireStaff", "ekran"],
       personel_bitis_ayi: ["orta", "costs.ts:endStaff", "kart"],

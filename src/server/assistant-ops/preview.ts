@@ -4,10 +4,10 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
-import { currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
+import { countFactor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
-import { anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, KESIRSIZ_TUTAR, kesirAsar, subeninParasi, subeParasi } from "@/lib/para";
@@ -18,12 +18,30 @@ import type { CiktiAdi } from "@/lib/cikti-para";
 import { changedPayMonths, payAt, payTimelineChange, sameTimeline, timelineOf, type PayTimeline } from "@/lib/staff-pay";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
-import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, weekAmbiguity } from "@/lib/assistant/ambiguity";
+import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, SETTING_SCOPE_QUESTION, weekAmbiguity } from "@/lib/assistant/ambiguity";
 import { ask, option, question, QuestionError } from "@/lib/assistant/ask";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
-import type { OpName } from "@/lib/assistant/op-specs";
+import type { OpInput, OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
+import { isCountable } from "@/lib/ingredient-usage";
+import {
+  affectedText,
+  closedMonthIn,
+  fromMonthText,
+  planChange,
+  settingsAt,
+  valueAt,
+  versionValueText,
+  versionValueValid,
+  VERSION_KEY_INFO,
+  type ChangePlan,
+  type MonthSettingKey,
+  type SettingVersion,
+} from "@/lib/month-settings";
+import { adminLevel } from "@/lib/roles";
+import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
+import { staffCountIssue } from "@/app/panel/sayim/logic";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { addDays, longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
@@ -59,6 +77,9 @@ import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek } from "@/server/vardiya/store";
 // Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
 import { entryInvoiceWarning, invoiceLineDays, periodsIssue } from "@/server/stok-girisi-denetim";
+import { loadClosedPeriods } from "@/server/closed-period";
+import { settingVersionState } from "@/server/setting-versions";
+import { sealedClosingsOf, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
 import { expenseBranch, optionTexts, paraKartiKapisi, physicalBranch, pickByName, plainKey } from "./resolve";
@@ -2009,6 +2030,256 @@ const recipeProposal: OpPreview<"recete_degisikligi_oner", z.output<typeof recip
   },
 };
 
+// ---------------------------------------------------------------- Stok sayımı satırı (AS1-6)
+
+const countArgs = z.object({
+  branchId: z.string().min(1).max(24),
+  month: zYm,
+  ingredientId: z.number().int().positive(),
+  name: z.string().max(160),
+  unit: z.string().min(1).max(12),
+  qty: z.number().finite().min(0).max(1_000_000),
+});
+/** Kartın gördüğü sayım (sayılmamışsa null): miktar ve çarpanı */
+const countBefore = z.object({ qty: z.number().nullable(), factor: z.number().nullable() });
+
+/** Şubenin o ayki tek kaleminin sayımı (miktar ve sayıldığı andaki çarpan); sayılmamışsa null */
+export async function countedQty(branchId: string, month: string, ingredientId: number): Promise<{ qty: number; factor: number | null } | null> {
+  const [r] = await db()
+    .select({ qty: s.stockCounts.qty, factor: s.stockCounts.factor })
+    .from(s.stockCounts)
+    .where(and(eq(s.stockCounts.branchId, branchId), eq(s.stockCounts.month, month), eq(s.stockCounts.ingredientId, ingredientId)))
+    .limit(1);
+  return r ?? null;
+}
+
+/**
+ * Stok sayımının tek satırı (Stok sayımı ekranının kaydı, saveStockCounts): şube, ay, malzeme, eski → yeni miktar sayım
+ * birimiyle. Tutar yok (mal girişi gibi). Eylemin reddedeceği sayıma kart açılmaz, kurallar eylemin kendi işlevlerinden
+ * (salt okur): personelin ve müdürün ay kuralı (staffCountIssue; müdür eylemde personel düzeyindedir, adminActor), kapalı ay
+ * (assertMonthOpen'ın okuması), müdürün mühürlü ayı (staffSealedCountIssue). Onayda eylem yetkiyi, şubeyi, kapalı ayı ve
+ * mührü kilidin içinde yeniden denetler; kartın gördüğü miktar eylemin kendi bayatlık denetimine (base) gider. Aday yalnız
+ * ekranın o ayki listesi (sayılabilir ve listeye girmiş ya da o ay sayılmış). Sayım birimi o sayımdan sonra değişen kalemde
+ * kart açılmaz: Geri al eski miktarı bugünkü birimle yazardı
+ */
+const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.output<typeof countBefore>> = {
+  args: countArgs,
+  before: countBefore,
+  async preview(input, ctx) {
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:sayim_miktari");
+    const cur = thisMonth(ctx);
+    const prevMonth = shiftMonth(cur, -1);
+    const month = input.ay ?? cur;
+    const level = adminLevel(ctx.role ?? "admin");
+    if (month > cur) throw new ToolInputError("İleri bir ayın sayımı girilmez. Kart açılmadı.");
+    const monthIssue = staffCountIssue(level, month, ctx.now);
+    if (monthIssue) throw new ToolInputError(`${sentence(monthIssue)} Kart açılmadı.`);
+    if (month < prevMonth) throw new ToolInputError(`Sayım asistanla en erken ${monthLabel(prevMonth)} için yazılır: daha eski ay Stok sayımı ekranından. Kart açılmadı.`);
+    const closed = await closedMonths([month]);
+    if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
+    const sealed = await staffSealedCountIssue(db(), level, month, b.id);
+    if (sealed) throw new ToolInputError(`${sentence(sealed)} Kart açılmadı.`);
+    const [rows, counts] = await Promise.all([
+      db()
+        .select({ id: s.ingredients.id, name: s.ingredients.name, countUnit: s.ingredients.countUnit, active: s.ingredients.active, countFrom: s.ingredients.countFrom })
+        .from(s.ingredients),
+      db()
+        .select({ id: s.stockCounts.ingredientId, qty: s.stockCounts.qty, factor: s.stockCounts.factor })
+        .from(s.stockCounts)
+        .where(and(eq(s.stockCounts.branchId, b.id), eq(s.stockCounts.month, month))),
+    ]);
+    const counted = new Map(counts.map((c) => [c.id, c]));
+    // Pasif ama aktif bir ürünün reçetesinde geçen malzeme listede kalır (eylemin ve ekranın kuralı: isCountable)
+    const inUse = await activeProductsUsing(
+      db(),
+      rows.filter((i) => !i.active && i.countUnit).map((i) => i.id),
+    );
+    const listed = rows.filter((i) => isCountable(i, inUse.has(i.id)) && (!i.countFrom || i.countFrom <= month || counted.has(i.id)));
+    const ing = pickByName(listed, input.hammadde, (r) => r.name, "Malzeme", "Stok sayımı listesindeki adıyla yazın; listede olmayan malzeme bu kartla sayılmaz.", {
+      field: "hammadde",
+      text: "Hangi malzeme?",
+    });
+    const name = cleanName(ing.name, 80);
+    const unit = ing.countUnit!;
+    const prev = counted.get(ing.id) ?? null;
+    if (prev && (prev.factor ?? countFactor(unit)) !== countFactor(unit)) {
+      throw new ToolInputError(`${name} malzemesinin sayım birimi bu sayımdan sonra değişti; miktarı Stok sayımı ekranından düzeltin. Kart açılmadı.`);
+    }
+    const qtyText = (q: number) => `${num(q, 3)} ${unit}`;
+    if (prev && Math.abs(prev.qty - input.miktar) < 1e-9) throw NO_CHANGE(`${name} ${monthLabel(month)} sayımında zaten ${qtyText(prev.qty)}`);
+    const warnings = [`Miktar sayım biriminde (${unit}); kontrol edin.`];
+    if (month < cur) warnings.unshift(`Geçen ayın (${monthLabel(month)}) sayımı değişiyor: o ayın ay sonu stoğu ve sonraki ayın devri yeniden hesaplanır.`);
+    // Yönetici mühürlü ayı değiştirebilir (eylemin kuralı); ekranın uyarısı kartta da: düzeltme deftere kendiliğinden geçmez
+    if (level === "admin") {
+      const seal = (await sealedClosingsOf(db(), month)).find((x) => x.branchId === b.id);
+      if (seal) warnings.unshift(sealedCountNotice(b.name, seal.span).text);
+    }
+    const lines: OpCardLine[] = [
+      { label: "Şube", to: b.name },
+      { label: "Ay", to: monthLabel(month) },
+      { label: "Malzeme", to: name },
+      { label: "Sayılan miktar", from: prev ? qtyText(prev.qty) : "Sayılmadı", to: qtyText(input.miktar) },
+    ];
+    return {
+      card: {
+        title: `${monthLabel(month)} sayımı yazılacak: ${name} ${qtyText(input.miktar)} (${b.name})`,
+        subject: name,
+        branch: b.name,
+        day: monthLabel(month),
+        lines,
+        effects: ["stok"],
+        undo: prev ? "Sonuç kartındaki Geri al eski miktarı geri yazar (bu arada değişmediyse)." : "Asistan geri almaz (ilk sayım): Stok sayımı › kalemin miktarını silip kaydedin.",
+        // İlk sayımın geri alması silmedir: kartla değil, ekrandan (docs/ASISTAN-ISLEMLER.md § 2.7)
+        undoable: prev !== null,
+        warnings,
+      },
+      args: { branchId: b.id, month, ingredientId: ing.id, name, unit, qty: input.miktar },
+      before: { qty: prev?.qty ?? null, factor: prev?.factor ?? null },
+      branch: b.id,
+    };
+  },
+  async stale(args, before) {
+    const now = await countedQty(args.branchId, args.month, args.ingredientId);
+    if ((now?.qty ?? null) !== before.qty || (now?.factor ?? null) !== before.factor) return `${args.name} sayımı bu arada değişti; Stok sayımı ekranında bakın.`;
+    return closedMonths([args.month]);
+  },
+};
+
+// ---------------------------------------------------------------- Ay bazlı ayar (AS1-6)
+
+/** Kartın ayar adı → Ayarlar'ın ay bazlı anahtarı (saveSettings'in yazdığı genel ayarlar; bordro oranları ve hesap sürümü değil) */
+export const SETTING_KEYS = {
+  satis_kdv: "kdv",
+  hizmet_kdv: "kdvHizmet",
+  pos_komisyonu: "komisyon",
+  kartli_satis_orani: "kartOrani",
+  fire_payi: "fire",
+  yemek_karti_gunluk: "mealCardDaily",
+  yemek_karti_gun: "mealCardDays",
+  ambalaj_alis_kdv: "alisKdvAmbalaj",
+  gida_alis_kdv: "alisKdvGida",
+} as const satisfies Record<OpInput<"aylik_ayar_degistir">["ayar"], MonthSettingKey>;
+
+type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
+const SETTING_KEY_LIST = Object.values(SETTING_KEYS) as [SettingKey, ...SettingKey[]];
+/** Eylemin (saveSettings › PCT_SANITY) %0,5'in altını (0 hariç) reddettiği oranlar */
+const SETTING_PCT_SANITY: readonly SettingKey[] = ["kdv", "kdvHizmet", "komisyon"];
+
+const zVersionList = z.array(z.object({ fromMonth: z.string().max(7), value: z.number().finite() })).max(400);
+const settingArgs = z.object({ key: z.enum(SETTING_KEY_LIST), value: z.number().finite().min(0), month: zYm, onlyMonth: z.boolean() });
+/** Kartın gördüğü sürümler ve taban değer (onayda aynısı okunur) */
+const settingBefore = z.object({ versions: zVersionList, base: z.number().finite() });
+
+const versionPairs = (list: readonly { fromMonth: string; value: number }[]) => list.map((v) => ({ fromMonth: v.fromMonth, value: v.value }));
+const sameVersions = (a: readonly { fromMonth: string; value: number }[], b: readonly { fromMonth: string; value: number }[]) =>
+  a.length === b.length && a.every((v, i) => v.fromMonth === b[i].fromMonth && v.value === b[i].value);
+
+/** Ayarın değişiklikten sonraki sürümleri (applySettingChange'in planı: yazılan ve silinen sürümler) */
+function versionsAfter(key: SettingKey, sorted: readonly SettingVersion[], plan: ChangePlan): SettingVersion[] {
+  const merged = new Map(sorted.map((v) => [v.fromMonth, v.value]));
+  for (const u of plan.upserts) merged.set(u.fromMonth, u.value);
+  const gone = new Set(plan.deletes);
+  return [...merged.entries()]
+    .filter(([m]) => !gone.has(m))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([fromMonth, value]) => ({ key, branchId: "", fromMonth, value }));
+}
+
+/**
+ * Para etkisi (docs/planlar/asistan-2.md § 4.2): ayın net kârı motorun Gelir-gider hesabıyla (pnlMonth), önce bugünkü
+ * sürümlerle, sonra kartın yazacağı sürümlerle ("Tümü": ana para birimindeki şubeler). Öteki her şey aynı veri; hiçbir hesap
+ * burada yeniden yazılmaz. Okunamazsa boş (kart uyarır)
+ */
+async function settingProfitDelta(key: SettingKey, after: readonly SettingVersion[], month: string): Promise<number | null> {
+  try {
+    const model = await loadModel({ scope: ALL_BRANCHES });
+    const ds = model.ds;
+    const versions = [...(ds.settingVersions ?? []).filter((v) => !(v.key === key && (v.branchId ?? "") === "")), ...after];
+    const base = ds.settingsBase ?? ds.settings;
+    const next = createModel({ ...ds, settingVersions: versions, settings: settingsAt(base, versions, ds.currentMonth ?? currentMonthTR()) });
+    const delta = next.pnlMonth(month).profit - model.pnlMonth(month).profit;
+    return Number.isFinite(delta) ? delta : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ay bazlı genel ayar (Ayarlar › Ay bazlı ayarlar; saveSettings tek alanla): eski → yeni değer, değeri değişen aylar ve
+ * ayın net kârına etkisi. "Şu aydan itibaren mi, yalnız bu ay mı" ücretin yolundan sorulur (monthAmbiguity; sade istekte
+ * kapsam söylenmediyse kart yerine soru). Planı (yazılacak ve silinecek sürümler), kapalı ay ve değer sınırı eylemin kendi
+ * işlevlerinden (planChange, closedMonthIn, versionValueValid; salt okur); onayda eylem hepsini kilidin içinde yeniden denetler
+ */
+const monthSetting: OpPreview<"aylik_ayar_degistir", z.output<typeof settingArgs>, z.output<typeof settingBefore>> = {
+  args: settingArgs,
+  before: settingBefore,
+  async preview(input, ctx) {
+    const cur = thisMonth(ctx);
+    const month = input.ay ?? cur;
+    ask(
+      monthAmbiguity({ turns: ctx.turns, month, names: branchNames(ctx), topic: SETTING_CHANGE, question: SETTING_SCOPE_QUESTION }),
+      (options) => `Kullanıcı ayar değişikliğinin kapsamını söylemedi. Kullanıcıya sor (${options}); kendin seçme.`,
+    );
+    const prev = shiftMonth(cur, -1);
+    if (month < prev) throw new ToolInputError(`Ayar asistanla en erken ${monthLabel(prev)} için değişir: önceki aylar Ayarlar ekranından. Kart açılmadı.`);
+    if (month > shiftMonth(cur, 12)) throw new ToolInputError("Değişikliğin ayı en çok 12 ay sonrası olabilir. Kart açılmadı.");
+    const key = SETTING_KEYS[input.ayar];
+    const info = VERSION_KEY_INFO[key];
+    const value = info.kind === "pct" ? Math.round(input.deger * 10_000) / 1_000_000 : input.deger;
+    if (!versionValueValid(key, value)) {
+      const range = info.kind === "pct" ? "yüzde 0 ile 100 arası" : info.kind === "int" ? `${info.min ?? 0} ile ${info.max} arası tam sayı` : `0 ile ${num(info.max)} ₺ arası`;
+      throw new ToolInputError(`${info.label} için değer ${range} olmalı. Kart açılmadı.`);
+    }
+    if (SETTING_PCT_SANITY.includes(key) && value > 0 && value < 0.005) throw new ToolInputError(`${info.label} ${versionValueText(key, value)} olamaz; yüzde olarak yazın (ör. %10 için 10). Kart açılmadı.`);
+    const { sorted, base } = await settingVersionState(db(), key);
+    const mode = input.kapsam === "yalniz_bu_ay" ? "only" : "from";
+    const plan = planChange(sorted, base, value, month, mode);
+    if (!plan) throw NO_CHANGE(`${info.label} ${monthLabel(month)} için zaten ${versionValueText(key, value)}`);
+    const closed = closedMonthIn(plan.affected, Object.keys((await loadClosedPeriods(db())).months));
+    if (closed) throw new ToolInputError(`${fromMonthText(closed)} kapalı: bu değişiklik kapalı ayın rakamını değiştirirdi. Kart açılmadı.`);
+    const after = versionsAfter(key, sorted, plan);
+    const delta = await settingProfitDelta(key, after, month);
+    const money: OpMoney[] = delta === null ? [] : [{ label: `${monthLabel(month)} net kâr (Gelir-gider, Tümü)`, delta, month }];
+    const nextMonth = shiftMonth(month, 1);
+    const lines: OpCardLine[] = [
+      { label: "Ayar", to: info.label },
+      { label: monthLabel(month), from: versionValueText(key, plan.before), to: versionValueText(key, value) },
+      { label: "Değeri değişen aylar", to: affectedText(plan.affected) },
+    ];
+    if (mode === "only") lines.push({ label: monthLabel(nextMonth), to: `${versionValueText(key, valueAt(after, base, nextMonth))} (değişmez)` });
+    const warnings = ["Ayarlar › Ay bazlı ayarlar'a yazılır; önceki aylar değişmez."];
+    if (mode === "from" && plan.affected.through !== null) warnings.push(`${fromMonthText(shiftMonth(plan.affected.through, 1))} için girilmiş bir değişiklik daha var: o ay ve sonrası o değerle kalır.`);
+    if (month < cur) warnings.push(`Geçen ayın (${monthLabel(month)}) ayarı değişiyor: o ayın Gelir-gider'i de yeniden hesaplanır.`);
+    if (delta === null) warnings.push("Ayın net kârına etkisi hesaplanamadı; Gelir-gider ekranında bakın.");
+    else if (mode === "from") warnings.push("Para etkisi yalnız ilk ayın; sonraki aylar da aynı ayarla hesaplanır.");
+    return {
+      card: {
+        title: `${info.label} ${versionValueText(key, value)} olacak (${mode === "only" ? `yalnız ${monthLabel(month)}` : `${monthLabel(month)} itibarıyla`})`,
+        subject: info.label,
+        branch: "İşletme geneli (ayar ortak)",
+        day: monthLabel(month),
+        lines,
+        effects: ["gelirGider"],
+        money,
+        undo: "Sonuç kartındaki Geri al ayarın eski sürümlerini geri yazar (bu arada değişmediyse).",
+        undoable: true,
+        warnings,
+      },
+      args: { key, value, month, onlyMonth: mode === "only" },
+      before: { versions: versionPairs(sorted), base },
+      branch: null,
+    };
+  },
+  async stale(args, before) {
+    const now = await settingVersionState(db(), args.key);
+    if (!sameVersions(versionPairs(now.sorted), before.versions) || now.base !== before.base) return `${VERSION_KEY_INFO[args.key].label} bu arada değişti; Ayarlar ekranında bakın.`;
+    const plan = planChange(now.sorted, now.base, args.value, args.month, args.onlyMonth ? "only" : "from");
+    if (!plan) return null;
+    const closed = closedMonthIn(plan.affected, Object.keys((await loadClosedPeriods(db())).months));
+    return closed ? `${fromMonthText(closed)} kapalı: bu değişiklik kapalı ayın rakamını değiştirirdi.` : null;
+  },
+};
+
 // ---------------------------------------------------------------- Liste
 
 /**
@@ -2048,6 +2319,8 @@ const ONIZLEMELER: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   personel_bitis_ayi: staffLeave as OpPreview<"personel_bitis_ayi", unknown, unknown>,
   personel_ucret_degistir: staffPay as OpPreview<"personel_ucret_degistir", unknown, unknown>,
   recete_degisikligi_oner: recipeProposal as OpPreview<"recete_degisikligi_oner", unknown, unknown>,
+  sayim_miktari: stockCount as OpPreview<"sayim_miktari", unknown, unknown>,
+  aylik_ayar_degistir: monthSetting as OpPreview<"aylik_ayar_degistir", unknown, unknown>,
 };
 
 /** İşlem adı → önizleme (her işlem: kendi bağımsız değişken ve önceki değer şemasıyla), para kapısından geçerek */

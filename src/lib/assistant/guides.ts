@@ -464,6 +464,8 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/ayarlar#oranlar",
     steps: ["Ayarlar › ilgili bölüm (Oranlar, Stok değerleme, Personel bordrosu (#bordro)).", "Alanı değiştirin › Kaydet."],
     actions: ["saveSettings", "saveStockValuationStart", "savePayrollSettings"],
+    instead:
+      "Ay bazlı tek bir genel ayarı (satış KDV'si, POS komisyonu, kartlı satış oranı, fire payı, yemek kartı, alış KDV'leri) asistan onay kartıyla bir aydan itibaren ya da yalnız o ay için değiştirebilir (aylik_ayar_degistir); kapsam söylenmediyse sorar.",
   },
   {
     id: "fatura-kategorileri",

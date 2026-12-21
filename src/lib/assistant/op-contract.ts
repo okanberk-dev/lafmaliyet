@@ -72,6 +72,10 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   personel_ucret_degistir: { risk: "yuksek", scope: "sube", roles: ADMIN, action: "costs.ts:setStaffPay", undo: "kart", money: true, moneyPersonal: true },
   // Reçete satırı (AS1-5): reçete değişmez, öneri Onaylar'a düşer (proposeRecipeChanges); Geri al öneriyi geri çeker
   recete_degisikligi_oner: { risk: "orta", scope: "menu", roles: ADMIN, action: "recipe-requests.ts:proposeRecipeChanges", undo: "kart", money: true },
+  // AS1-6: sayımın tek satırı (miktar; tutar yok, mal girişi gibi). Geri al eski miktarla aynı eylem; ilk sayım kartla geri alınmaz
+  sayim_miktari: { risk: "orta", scope: "sube", roles: ADMIN, action: "stock.ts:saveStockCounts", undo: "kart", money: false },
+  // AS1-6: ay bazlı genel ayar (işletme geneli); para etkisi ayın net kârı, motorun Gelir-gider hesabıyla. Geri al eski sürümleri yazar
+  aylik_ayar_degistir: { risk: "orta", scope: "isletme", roles: ADMIN, action: "settings.ts:saveSettings", undo: "kart", money: true },
 };
 
 /**
