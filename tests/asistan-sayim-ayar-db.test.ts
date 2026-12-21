@@ -334,4 +334,69 @@ describe("asistanın sayım, ay bazlı ayar ve müdür kartları: veritabanında
     assert.ok(!batch.warnings.some((x) => /ücret|part-time|maaş|bordro/i.test(x)), JSON.stringify(batch.warnings));
     await confirm.cancelOp(users.mehmet, batch.id);
   });
+
+  test("müdür: sayımda personelin ay kuralı (18 Aralık'ta geçen ay yok); yönetici aynı ayı açar", async () => {
+    await ingredient("Hindistan Cevizi Sütü");
+    const rows = await planRows();
+    await assert.rejects(
+      open("sayim_miktari", { hammadde: "Hindistan Cevizi Sütü", miktar: 2, ay: "2026-11" }, { who: users.mehmet }),
+      /Geçen ayın sayımı ayın 10'undan sonra yalnız yönetici tarafından düzeltilebilir.*Kart açılmadı/,
+    );
+    assert.equal(await planRows(), rows, "kart satırı yazılmadı");
+    const card = await open("sayim_miktari", { sube: "Tuzla", hammadde: "Hindistan Cevizi Sütü", miktar: 2, ay: "2026-11" });
+    assert.equal(card.day, "Kasım 2026");
+    await confirm.cancelOp(users.ali, card.id);
+  });
+
+  test("müdür: Geri al rolü ve şubeyi oturumdan yeniden denetler (şubesi değişen müdürün Geri al'ı reddedilir, sayım değişmez)", async () => {
+    const ing = await ingredient("Pirinç Sütü");
+    const first = await open("sayim_miktari", { sube: "Tuzla", hammadde: "Pirinç Sütü", miktar: 5 });
+    assert.equal((await confirm.confirmOp(users.ali, first.id)).status, "done");
+    const card = await open("sayim_miktari", { hammadde: "Pirinç Sütü", miktar: 6 }, { who: users.mehmet });
+    assert.equal(card.undoable, true);
+    me = users.mehmet;
+    assert.equal((await confirm.confirmOp(users.mehmet, card.id)).status, "done");
+    assert.equal((await countOf(ing.id))?.qty, 6);
+    const moved = { ...users.mehmet, branchId: "marina" };
+    me = moved;
+    const no = await confirm.undoOp(moved, card.id);
+    assert.equal(no.status, "refused", no.message);
+    assert.match(no.message, /kendi şubesinin/);
+    assert.equal((await countOf(ing.id))?.qty, 6, "Geri al yazmadı");
+    // Ret kalıcı değil: şubesindeki müdür geri alabilir
+    me = users.mehmet;
+    const yes = await confirm.undoOp(users.mehmet, card.id);
+    assert.equal(yes.status, "undone", yes.message);
+    assert.equal((await countOf(ing.id))?.qty, 5);
+  });
+
+  // Tuzla'nın Aralık sayımını mühürler (mühürlü dönem silinmez): dosyanın son testi kalmalı
+  test("mühürlü ay: müdürde kart açılmaz ve açık kartın onayı yazmaz; yöneticide mühür uyarısıyla açılır ve yazılır", async () => {
+    const ing = await ingredient("Soya Sütü");
+    const before = await open("sayim_miktari", { hammadde: "Soya Sütü", miktar: 3 }, { who: users.mehmet });
+    await db.insert(s.stockLedgerPeriods).values({
+      branchId: "tuzla",
+      openingCountMonth: "2026-11",
+      startsOn: "2026-12-01",
+      closingCountMonth: "2026-12",
+      status: "muhurlu",
+      sealInputs: { version: 1, walk: [], sheet: [], movedUntracked: [] } as never,
+      sealedAt: new Date(),
+      sealedBy: "test",
+      createdBy: "test",
+    });
+    await assert.rejects(open("sayim_miktari", { hammadde: "Soya Sütü", miktar: 4 }, { who: users.mehmet }), /mühürlendi.*Kart açılmadı/);
+    // Kart mühürden önce açıldı: onayda eylem mührü kilidin içinde yeniden denetler, yazmaz
+    me = users.mehmet;
+    const out = await confirm.confirmOp(users.mehmet, before.id);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /mühürlendi/);
+    assert.equal(await countOf(ing.id), null, "mühürlü aya yazılmadı");
+    // Yönetici mühürlü ayı değiştirebilir (eylemin kuralı): kart ekranın uyarısını gösterir
+    me = users.ali;
+    const card = await open("sayim_miktari", { sube: "Tuzla", hammadde: "Soya Sütü", miktar: 4 });
+    assert.ok(card.warnings.some((w) => /mühürlenmiş stok dönemini/.test(w) && /kendiliğinden geçmez/.test(w)), JSON.stringify(card.warnings));
+    assert.equal((await confirm.confirmOp(users.ali, card.id)).status, "done");
+    assert.equal((await countOf(ing.id))?.qty, 4);
+  });
 });
