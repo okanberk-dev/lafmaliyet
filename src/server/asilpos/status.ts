@@ -255,6 +255,8 @@ export async function handlePosDay(db: DB, input: PosDayInput, now: Date = new D
   if (error === "wrong_branch") Object.assign(e, { sube: typeof r.body.sube === "string" ? r.body.sube : null, expected: typeof r.body.expected === "string" ? r.body.expected : null });
   // Para birimi uyuşmuyor (KP-8): kasanın gönderdiği ve şubenin para birimi kartta yazılsın
   if (error === "currency_mismatch") Object.assign(e, { currency: typeof r.body.currency === "string" ? r.body.currency : null, expected: typeof r.body.expected === "string" ? r.body.expected : null });
+  // Kesirsiz para biriminde küsurat (P12 artığı): kasaya gitmeyen neden ve şubenin para birimi kartta yazılsın
+  if (r.kayit) Object.assign(e, { reason: r.kayit.reason, expected: r.kayit.expected });
   if (isDayRejection(e)) await noteDayRejection(db, branchId, e);
   else await patchState(db, branchId, { lastError: e });
   return r;

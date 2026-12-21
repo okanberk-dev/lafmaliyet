@@ -5,9 +5,11 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 
 import {
   BACKFILL_KEY_PREFIX,
+  BACKFILL_NO_TARGET,
   backfillBatchKey,
   type BackfillBatch,
   backfillForeignTargetText,
+  backfillHedefleri,
   backfillKindLabel,
   type BackfillItem,
   type BackfillKind,
@@ -127,12 +129,15 @@ export async function previewBackfill(targetId?: string | null, db: Reader = get
   const [branches, recent] = await Promise.all([listBranches(), recentBatches(db)]);
   const ref = backfillReference(branches);
   if (!ref.ok) return { ok: false, reason: ref.reason, recent };
-  const target = ref.targets.find((b) => b.id === targetId) ?? ref.first;
+  // Hedef listesi yalnız ana para birimli şubeler (P10c artığı; Uygula yabancıyı zaten reddeder)
+  const { hedefler, varsayilan } = backfillHedefleri(ref.targets, ref.first);
+  if (!varsayilan) return { ok: false, reason: BACKFILL_NO_TARGET, recent };
+  const target = hedefler.find((b) => b.id === targetId) ?? varsayilan;
   const closed = await loadClosedPeriods(db);
   return {
     ok: true,
     target: { id: target.id, name: target.name },
-    targets: ref.targets.map((b) => ({ id: b.id, name: b.name })),
+    targets: hedefler.map((b) => ({ id: b.id, name: b.name })),
     cutoff: ref.cutoff,
     laterName: ref.later.name,
     items: await candidates(db, ref.cutoff, closed),

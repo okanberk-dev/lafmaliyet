@@ -726,6 +726,12 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     bağlı olmayan elle girilmiş / içe aktarılmış faturanın kaynağını (`source`) bir kez eskisine döndürür; şema değişmez, eski kod da
     çalışır. Bu sürümden geriye Instant Rollback yapılırsa eski eşitleme e-faturası reddedilen kaydı yine Paraşüt'e bağlı
     bırakır (tutarı kilitli); migration yeniden çalışmaz, o kayıtlar ileri yayınla gelen eşitlemede de düzelmez.
+  - **Paraşüt alınan miktarı hesap gününe geçti** (yalnız veri, migration yok; [DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2
+    "Kurala geçiş"): yayından sonraki ilk hesap kapalı ayları bir kez yeniden yazar ve `integration_state`'e
+    `parasut.purchaseQuantityRule` işaretini koyar. Yayını Paraşüt eşitlemesi sürmüyorken yapın. Bu sürümden geriye
+    Instant Rollback yapılırsa eski kod kapalı ayları yine belgenin tarihiyle yazar; yeniden ileri almadan önce işareti
+    silin (`delete from integration_state where key = 'parasut.purchaseQuantityRule'`), sonraki ilk hesap geçişi yineler.
+    Silinmezse kapalı ayların alınanı eski kuralla donar.
   - **cikista_oturum_kapanir** (`revoked_sessions`, § 6a Çıkış): yalnız yeni tablo, eklemeli. Bu sürümden geriye
     Instant Rollback yapılırsa eski kod tabloya bakmaz: çıkışta kapatılmış oturumların kopyaları yeniden geçer (yalnız
     çerezi kopyalanmış oturumlar için önemli).

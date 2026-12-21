@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/dal";
 import { monthParam } from "@/server/data/dataset";
 import { loadLeakReport, type LeakData } from "@/server/data/kacak";
-import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { ReportHeader } from "../header";
 import { MagazaKacak } from "./magaza";
@@ -28,6 +28,12 @@ export const metadata: Metadata = { title: "Kaçak raporu" };
 const PATH = "/panel/raporlar/kacak";
 const TITLE = "Kaçak raporu";
 const DESCRIPTION = "Şubenin ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak.";
+/**
+ * Yükleme iskeletinin açıklaması (PN13 artığı): iskelet seçili şubeyi bilmez; kafenin "TL olarak"ı mağazada bir an görünmesin
+ * diye iki ekranın ortak cümlesi, "Nasıl çalışır?" yok, sekmelerin yerinde iskelet (mağazanın sekmeleri kafeninkinden az).
+ * İçerik gelince başlık şubenin tipine göre (kafe DESCRIPTION, mağaza ./magaza.tsx)
+ */
+const DESCRIPTION_YUKLENIYOR = "Şubenin ay sonu sayımıyla beklenen stok arasındaki fark.";
 const MORE =
   "Tahmini stok: önceki ay sonu sayımı + faturalı alış − satışın reçeteye göre tüketimi × (1 + genel fire) − zayi ve ikram. Sayım bundan azsa fark kaçaktır, fazlaysa çoğu kez şubeye işaretlenmemiş bir faturadır. TL, ay sonu birim maliyetiyle (KDV hariç).";
 
@@ -36,7 +42,7 @@ export default function LeakPage({ searchParams }: PageProps<"/panel/raporlar/ka
     <Suspense
       fallback={
         <>
-          <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={<MonthPickerSkeleton />} role="admin" />
+          <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION_YUKLENIYOR} actions={<MonthPickerSkeleton />} role="admin" yukleniyor />
           <PageSkeleton rows={10} />
         </>
       }
@@ -51,9 +57,11 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/raporlar/kacak", { admin: true });
   if (kapali) {
+    // Kapalı kart yalnız Türk lirası olmayan kafede çıkar (Tuzla, Marina ve "Tümü"de bu dal çalışmaz): açıklamada kafenin
+    // "TL"si yok (iskeletin ortak cümlesi) ve sekmeler şubenin tipine ve para birimine göre süzülür
     return (
       <>
-        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} role="admin" />
+        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION_YUKLENIYOR} role="admin" tip={await seciliSubeTipi()} para={await seciliParaBirimi()} />
         {kapali}
       </>
     );

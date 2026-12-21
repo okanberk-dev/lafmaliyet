@@ -28,7 +28,9 @@ const NEW_PENDING = "Bu hammadde için yeni bir fiyat önerisi var; önce onu ka
 /**
  * Karardan sonra alınan miktar yeniden hesaplanır: bekleyen fiyatın bağlantısının faturaları alınan miktara ve stok
  * partilerine girmez (onaylanınca girer, reddedilince yalnız o fatura dışarıda kalır, geri alınınca yine dışarıda;
- * src/server/data/purchase-lots-query.ts suspectFactorLine). Hatası kararı bozmaz: sonraki eşitleme yeniden hesaplar
+ * src/server/data/purchase-lots-query.ts suspectFactorLine). Önerisi kalkan hammaddenin kapalı ay satırları da yeniden
+ * yazılır (geri almada öneri yine beklediği için kapalı ay değişmez; sync.ts › releaseHeld). Hatası kararı bozmaz:
+ * sonraki hesap (eşitleme) aynısını yapar
  */
 async function recountPurchases() {
   try {

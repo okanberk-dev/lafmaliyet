@@ -5,7 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
-import { SectionTabs } from "@/components/panel/section-tabs";
+import { SectionTabs, SectionTabsSkeleton } from "@/components/panel/section-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -52,10 +52,25 @@ export const metadata: Metadata = { title: "Tahmini stok" };
 const DESCRIPTION = "Son sayımdan beri gelen mal, AsilPOS ve online satış, zayi ve ikramla hesaplanan stok.";
 
 /**
- * Başlık ve Stok sekmeleri (ekran Stok sayımı'nın alt ekranı: sekmede Sayım seçili). Rol bilinmeden (yükleniyor)
- * personelin sekmeleri çizilir; yöneticinin Tutarlılık'ı içerik gelince eklenir.
+ * Başlık ve Stok sekmeleri (ekran Stok sayımı'nın alt ekranı: sekmede Sayım seçili). Yüklenirken (`yukleniyor`) rol,
+ * şubenin tipi ve para birimi bilinmez: sekme yerine aynı boyda iskelet (SectionTabsSkeleton; tipsiz çizilen sekmeler
+ * Kenya şubesinde bir an kapalı ekranları gösteriyordu); sekmeler içerik gelince.
  */
-function Header({ role, meta, branch, tip, para }: { role: "admin" | "staff"; meta?: ReactNode; branch?: string; tip?: SubeTipi | null; para?: string | null }) {
+function Header({
+  role,
+  meta,
+  branch,
+  tip,
+  para,
+  yukleniyor = false,
+}: {
+  role: "admin" | "staff";
+  meta?: ReactNode;
+  branch?: string;
+  tip?: SubeTipi | null;
+  para?: string | null;
+  yukleniyor?: boolean;
+}) {
   return (
     <PageHeader
       path={STOCK_ESTIMATE_PATH}
@@ -65,7 +80,7 @@ function Header({ role, meta, branch, tip, para }: { role: "admin" | "staff"; me
       meta={meta}
       // Seçili şubenin tipinde ya da para biriminde kapalı sekme yok (KP-10, P3): Kenya'da Sayım, Zayi & ikram ve Tutarlılık
       // kapalı, sekme kalmayınca çubuk çizilmez
-      tabs={<SectionTabs section="stok" current="/panel/sayim" role={role} tip={tip} para={para} />}
+      tabs={yukleniyor ? <SectionTabsSkeleton /> : <SectionTabs section="stok" current="/panel/sayim" role={role} tip={tip} para={para} />}
     />
   );
 }
@@ -81,7 +96,7 @@ export default function StockEstimatePage({ searchParams }: PageProps<"/panel/sa
     <Suspense
       fallback={
         <>
-          <Header role="staff" />
+          <Header role="staff" yukleniyor />
           <PageSkeleton rows={10} />
         </>
       }

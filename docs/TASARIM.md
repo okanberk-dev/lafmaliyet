@@ -186,7 +186,9 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
   Raporlar → Şubeler, İşçilik, Kaçak, Kayıp önleme (ağaçtan, kısaltılmış adla); Stok → Sayım, Zayi & ikram, Tutarlılık: kenar çubuğunun Stok grubundan türer
   (aynı sıra, aynı roller; denetim E-56), üç sayfada da çizilir, personel Sayım ve Zayi & ikram'ı görür (`sectionTabsFor`,
   tek sekme kalırsa çubuk çizilmez; sayfa yüklenirken iki rolün ortak sekmeleri, yükleme başlığı yüklenen başlıkla aynı
-  boyda: açıklama ve ay seçicinin yeri iskeletle tutulur, sekme satırı içerik gelince kaymaz). Kaldırılan ekranların eski adresleri
+  boyda: açıklama ve ay seçicinin yeri iskeletle tutulur, sekme satırı içerik gelince kaymaz; Zayi & ikram, Tahmini stok ve Kaçak raporu
+  yüklenirken sekme yerine aynı boyda gri hap çizer, `SectionTabsSkeleton`: üç ekran Kenya şubesinde de açık, tipsiz
+  sekmeler orada bir an kapalı ekranları gösteriyordu). Kaldırılan ekranların eski adresleri
   (`/panel/hizli-sayim/**`, `/panel/mal-siparisi/**`) Stok sayımı'na yönlenir (`src/lib/roles.ts` › `retiredRedirect`,
   proxy); eski Vergi bölümünün alt sayfaları (`/panel/vergi/gelir-gider`, `/demirbas`, `/kurallar` ve altları; bölüm
   27 Kasım 2026'da kalktı) sade Vergi ekranına (`/panel/vergi`) gider, 404 vermez. Kontrol listeleri bölüm

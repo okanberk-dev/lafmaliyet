@@ -503,6 +503,11 @@ export interface TipliEkran {
   href: string;
   /** Kapalı ekranın başlığındaki ad ("Hammaddeler bu şubede kullanılmıyor") */
   ad: string;
+  /**
+   * Adın İngilizcesi: kapalı kart şubenin dilinde (KP-49 artığı; src/components/panel/tip-kapisi.tsx). İngilizce şubede
+   * kafenin Stok sayımı mağazanın "Stock count"ıyla karışmasın diye "Ingredient stock count". Eylemlerin reddi Türkçe kalır
+   */
+  en: string;
   /** Yalnız bu adres (alt adresleri değil): Maaşlar kapalıyken Personel belgeleri ve avanslar açık kalır */
   tam?: true;
   kosul: TipKosulu;
@@ -524,20 +529,20 @@ export interface TipliEkran {
  * Siparişler ve Karaoke ayrıca şube özelliğine de bağlıdır (src/components/panel/nav.ts FEATURE_SCREENS)
  */
 export const TIPLI_EKRANLAR: readonly TipliEkran[] = [
-  { href: "/panel/siparisler", ad: "Siparişler", kosul: KAFEDE },
-  { href: "/panel/karaoke", ad: "Karaoke", kosul: KAFEDE },
-  { href: "/panel/urunler/site", ad: "Site menüsü", kosul: KAFEDE },
-  { href: "/panel/hammaddeler", ad: "Hammaddeler", kosul: KAFEDE },
-  { href: "/panel/receteler", ad: "Reçete defteri", kosul: KAFEDE },
-  { href: "/panel/sayim", ad: "Stok sayımı", kosul: KAFEDE },
+  { href: "/panel/siparisler", ad: "Siparişler", en: "Orders", kosul: KAFEDE },
+  { href: "/panel/karaoke", ad: "Karaoke", en: "Karaoke", kosul: KAFEDE },
+  { href: "/panel/urunler/site", ad: "Site menüsü", en: "Website menu", kosul: KAFEDE },
+  { href: "/panel/hammaddeler", ad: "Hammaddeler", en: "Ingredients", kosul: KAFEDE },
+  { href: "/panel/receteler", ad: "Reçete defteri", en: "Recipe book", kosul: KAFEDE },
+  { href: "/panel/sayim", ad: "Stok sayımı", en: "Ingredient stock count", kosul: KAFEDE },
   // Zayi & ikram kafenin hammadde ve reçete tüketimidir (KP-49): mağazada satış dışı çıkış Stok çıkışı'yla okutulur
-  { href: "/panel/zayi", ad: "Zayi & ikram", kosul: KAFEDE },
-  { href: "/panel/tutarlilik", ad: "Tutarlılık", kosul: KAFEDE },
-  { href: "/panel/komisyonlar", ad: "Komisyon & hakediş", kosul: KAFEDE_TURKIYEDE },
-  { href: "/panel/parasut", ad: "Paraşüt", kosul: TURKIYEDE },
-  { href: "/panel/personel", ad: "Maaşlar", tam: true, kosul: TURKIYEDE },
-  { href: "/panel/hatirlaticilar/nakit", ad: "Nakit planı", kosul: TURKIYEDE },
-  { href: "/panel/vergi", ad: "Vergi", kosul: TURKIYEDE },
+  { href: "/panel/zayi", ad: "Zayi & ikram", en: "Waste & comps", kosul: KAFEDE },
+  { href: "/panel/tutarlilik", ad: "Tutarlılık", en: "Consistency", kosul: KAFEDE },
+  { href: "/panel/komisyonlar", ad: "Komisyon & hakediş", en: "Commissions & payouts", kosul: KAFEDE_TURKIYEDE },
+  { href: "/panel/parasut", ad: "Paraşüt", en: "Paraşüt", kosul: TURKIYEDE },
+  { href: "/panel/personel", ad: "Maaşlar", en: "Payroll", tam: true, kosul: TURKIYEDE },
+  { href: "/panel/hatirlaticilar/nakit", ad: "Nakit planı", en: "Cash plan", kosul: TURKIYEDE },
+  { href: "/panel/vergi", ad: "Vergi", en: "Tax", kosul: TURKIYEDE },
 ];
 
 /** Koşul şubenin tipinde tutuyor mu; tip yoksa (Tümü, online kanal, kütükte olmayan kapsam) her zaman */
@@ -552,6 +557,25 @@ export function tipKosuluTutar(kosul: TipKosulu, tip: SubeTipi | null | undefine
 export function tipliEkran(href: string): TipliEkran | undefined {
   const path = href.split(/[?#]/)[0].replace(/(.)\/+$/, "$1");
   return TIPLI_EKRANLAR.filter((e) => path === e.href || (!e.tam && path.startsWith(`${e.href}/`))).sort((a, b) => b.href.length - a.href.length)[0];
+}
+
+/**
+ * Tipte kapalı ekranın kartı (src/components/panel/tip-kapisi.tsx), şubenin dilinde (KP-49 artığı: mağaza ekranları gibi;
+ * `locale`): başlık ("Zayi & ikram bu şubede kullanılmıyor" / "Waste & comps is not used in this branch") ve ekranın
+ * hiçbir şubede açık olmadığı durumda koşulun cümlesi. Türkçe şubede metin bugünküyle aynı
+ */
+export function tipKapaliMetni(e: Pick<TipliEkran, "ad" | "en" | "kosul">, dil: SubeDili): { baslik: string; neden: string } {
+  const { isTurleri, ulkeler } = e.kosul;
+  if (dil === "en") {
+    return {
+      baslik: `${e.en} is not used in this branch`,
+      neden: isTurleri && ulkeler ? "Used in café branches in Turkey." : isTurleri ? "Used in café branches." : "Used in branches in Turkey.",
+    };
+  }
+  return {
+    baslik: `${e.ad} bu şubede kullanılmıyor`,
+    neden: isTurleri && ulkeler ? "Kafe şubelerinde ve Türkiye'de kullanılır." : isTurleri ? "Kafe şubelerinde kullanılır." : "Türkiye'deki şubelerde kullanılır.",
+  };
 }
 
 /** Ekran seçili şubenin tipinde açık mı; tip yoksa (Tümü, online kanal) ya da ekran tipe bağlı değilse açık */

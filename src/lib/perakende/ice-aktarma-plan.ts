@@ -239,7 +239,8 @@ export function planKur(g: PlanGirdisi): Plan {
   const durumlar: Durum[] = g.satirlar.map((s) => ({
     s,
     hatalar: s.sorunlar.filter((x) => x.seviye === "hata"),
-    uyarilar: [],
+    // Okumanın uyarıları (yalnız tedarikçi dökümünün ön geçişi yazar; şablon dosyasında hiç yok)
+    uyarilar: s.sorunlar.filter((x) => x.seviye === "uyari"),
     hedef: null,
     belirli: false,
     arsivdenAl: false,
@@ -410,6 +411,8 @@ export function planKur(g: PlanGirdisi): Plan {
       if (k === "alisMaliyeti" && !maliyet) continue;
       if (k in a) girdi[k] = a[k];
     }
+    // Tedarikçi dökümünün önerdiği kategori yalnız yeni üründe ve dosyada kategori sütunu yoksa
+    if (!("kategoriYolu" in a) && d.s.yeniKategori !== undefined) girdi.kategoriYolu = d.s.yeniKategori;
     const r = urunOlusturmaSemasi.safeParse(girdi);
     if (!r.success) {
       hataEkle(d, "sema", { metin: semaHatasi(r.error) });

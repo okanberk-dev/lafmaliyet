@@ -275,5 +275,10 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     const yazi = metin(await ciz1(yeni, { ay: o.ay }));
     assert.ok(yazi.includes(PARA_KAPALI_BASLIK), "Kenya kafesinde kapalı");
     assert.doesNotMatch(yazi, /Towel|KES/);
+    // Başlık şubeyi bilir: kafenin "TL olarak" açıklaması ve TL'li uzun metni yok, para biriminde kapalı sekmeler (Şube
+    // karşılaştırma, İşçilik / ciro) çizilmez
+    assert.doesNotMatch(yazi, TL_IZI, "Kenya kafesinin kapalı kartında TL izi yok");
+    assert.doesNotMatch(yazi, /Şube karşılaştırma|İşçilik \/ ciro/, "para biriminde kapalı sekmeler yok");
+    assert.ok(yazi.includes("Şubenin ay sonu sayımıyla beklenen stok arasındaki fark."));
   });
 });
