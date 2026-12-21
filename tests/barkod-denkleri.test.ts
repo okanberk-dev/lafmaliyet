@@ -3,7 +3,8 @@
 // - kasanın kuralıyla aynı sonuç: AsilPOS shared/urun-alanlari.ts › barkodDenkleri aşağıda birebir kopyadır; panelin
 //   `gtinDenkleri`'si her girdide onunla aynı listeyi verir, panelin `barkodDenkleri`'si kasanın listesiyle başlar ve UPC-E
 //   işin içinde değilse tam aynıdır. Kasanın test vakaları (tests/buyuk-katalog, panel-magaza-alanlari, stok-belgesi) birebir;
-// - UPC-E ↔ 12 haneli UPC-A karşılığı ve onun 13/14 hanesi, iki yönde; EAN-8 sağlaması tutan 8 hane EAN-8 kalır;
+// - UPC-E ↔ 12 haneli UPC-A karşılığı ve onun 13/14 hanesi, iki yönde, kural hanesi 0–9'un her birinde; EAN-8 sağlaması da
+//   tutan 8 hanede (son hanesi 5–9 olan her UPC-E) iki okunuş birden: EAN-8 olarak GTIN biçimleri ve UPC-A karşılığı;
 // - bağıntı simetrik (tekillik iki yönde aynı çakışmayı görür);
 // - bulma: önce tam eşitlik, yoksa denk biçimden yalnız tek kayıt; birden çoğu bulunamadı;
 // - telefonun sayım sözlüğü ve Stok özeti'nin araması aynı kuralla.
@@ -16,7 +17,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import * as bicim from "../src/lib/barkod/bicim";
-import { barkodDenkleri, denkBul, gs1SaglamaHanesi, gs1Tutar, GTIN_BOYLARI, gtinDenkleri, upcEDaralt, upcEGenislet, yalnizUpcE } from "../src/lib/gs1";
+import { barkodDenkleri, denkBul, gs1SaglamaHanesi, gs1Tutar, GTIN_BOYLARI, gtinDenkleri, upcEDaralt, upcEGenislet, upcEKarsiligi } from "../src/lib/gs1";
 import { SayimSozlugu, type SozlukSatiri } from "../src/lib/perakende/sayim-sozluk";
 import { stokOzetiSuz, type StokOzetiSatiri } from "../src/lib/perakende/stok-ozeti";
 
@@ -72,7 +73,7 @@ test("kasanın kuralıyla aynı: gtinDenkleri her girdide kasanın listesi; bark
     assert.equal(new Set(panel).size, panel.length, `${JSON.stringify(v)}: tekrar yok`);
     assert.ok(panel.length <= 16, `${JSON.stringify(v)}: en çok 16 değer (${panel.length})`);
     // UPC-E işin içinde değilse kasanınkiyle tam aynı
-    const upcEVar = yalnizUpcE(v) || kasa.some((x) => x.length === 12 && upcEDaralt(x).some(yalnizUpcE));
+    const upcEVar = upcEKarsiligi(v) !== null || kasa.some((x) => x.length === 12 && gs1Tutar(x) && upcEDaralt(x).length > 0);
     if (!upcEVar) assert.deepEqual(panel, kasa, `${JSON.stringify(v)}: UPC-E yokken kasanınki`);
   }
 });
@@ -94,11 +95,15 @@ test("kasanın vakaları birebir: EAN-13 ve GTIN-14 olarak okunan UPC-A, 12 hane
   for (const kod of KASA_VAKALARI) assert.deepEqual(barkodDenkleri(kod), kasaBarkodDenkleri(kod), kod);
 });
 
-test("UPC-E ↔ 12 haneli UPC-A karşılığı ve onun 13/14 hanesi, iki yönde; EAN-8 sağlaması tutan 8 hane EAN-8 kalır", () => {
+/** UPC-E'nin UPC-A karşılığından 13 ve 14 hanesine (sayı sistemi 1 olanın 13 hanesi başına 0 eklenmiş) */
+const upcABicimleri = (a: string) => [a, `0${a}`, `00${a}`];
+
+test("UPC-E ↔ 12 haneli UPC-A karşılığı ve onun 13/14 hanesi, iki yönde; EAN-8 sağlaması da tutan 8 hanede iki okunuş birden", () => {
   // Okuyucu UPC-E'yi 8 hane gönderir (docs/BARKOD.md › DataWedge kurulumu 2. adım) ya da "Convert UPCE0 To UPCA" ile 12 hane
-  assert.equal(yalnizUpcE("04252614"), true);
+  assert.equal(gs1Tutar("04252614"), false, "EAN-8 sağlaması tutmaz: yalnız UPC-E");
+  assert.equal(upcEKarsiligi("04252614"), "042100005264");
   assert.equal(upcEGenislet("04252614"), "042100005264");
-  for (const x of ["042100005264", "0042100005264", "00042100005264"]) {
+  for (const x of upcABicimleri("042100005264")) {
     assert.ok(barkodDenkleri("04252614").includes(x), x);
     assert.ok(barkodDenkleri(x).includes("04252614"), `${x} → UPC-E`);
   }
@@ -107,29 +112,57 @@ test("UPC-E ↔ 12 haneli UPC-A karşılığı ve onun 13/14 hanesi, iki yönde;
   const c = bicim.barkodCoz("04252614");
   assert.ok(c.tamam && c.bicim === "upc_e" && c.upcA === "042100005264");
   assert.ok(barkodDenkleri(c.kod).includes(c.upcA!));
-  // EAN-8 olarak da tutan 8 hane EAN-8'dir (biçim tanımasıyla aynı): UPC-A karşılığı denk sayılmaz
-  assert.equal(gs1Tutar("01234565"), true);
-  assert.equal(yalnizUpcE("01234565"), false);
-  assert.equal(bicim.barkodCoz("01234565").tamam && (bicim.barkodCoz("01234565") as { bicim: string }).bicim, "ean_8");
-  assert.ok(!barkodDenkleri("01234565").includes("012345000065"));
-  assert.ok(!barkodDenkleri("012345000065").includes("01234565"));
-  // Sıkıştırılamayan UPC-A'nın UPC-E'si yok; 0 ya da 1 ile başlamayan 12 hane UPC-E olmaz
+  // EAN-8 sağlaması da tutan UPC-E (son hanesi 5–9 olan her UPC-E'de iki sağlamanın ağırlıkları aynı düşer): okuyucunun biçim
+  // adı EAN-8 olsa da UPC-A karşılığı denktir; EAN-8 olarak GTIN biçimleri de listede kalır
+  assert.equal(gs1Tutar("01234558"), true);
+  assert.equal(upcEKarsiligi("01234558"), "012345000058");
+  assert.equal(bicim.barkodCoz("01234558").tamam && (bicim.barkodCoz("01234558") as { bicim: string }).bicim, "ean_8");
+  assert.deepEqual(barkodDenkleri("01234558"), ["01234558", "000001234558", "0000001234558", "00000001234558", "012345000058", "0012345000058", "00012345000058"]);
+  for (const x of upcABicimleri("012345000058")) assert.ok(barkodDenkleri(x).includes("01234558"), `${x} → UPC-E`);
+  assert.deepEqual(upcEDaralt("012345000058"), ["01234558"]);
+  assert.ok(barkodDenkleri("01234565").includes("012345000065") && barkodDenkleri("012345000065").includes("01234565"));
+  // EAN-8 okunuşunun 12 hanesi UPC-A karşılığının denki değil (başka GTIN): 8 hane iki ürüne çıkarsa denkBul bulamaz
+  assert.ok(!barkodDenkleri("000001234558").includes("012345000058"));
+  assert.ok(!barkodDenkleri("012345000058").includes("000001234558"));
+  // Kural hanesi 0–9'un her biri, sayı sistemi 0 ve 1: iki yönde denk; 5–9'da EAN-8 sağlaması da tutar
+  for (let kural = 0; kural <= 9; kural++) {
+    for (const ns of ["0", "1"]) {
+      const yer = upcEGenislet(`${ns}12345${kural}0`)!;
+      const a = yer.slice(0, 11) + gs1SaglamaHanesi(yer.slice(0, 11));
+      const u = `${ns}12345${kural}${a[11]}`;
+      assert.equal(upcEKarsiligi(u), a, u);
+      if (kural >= 5) assert.equal(gs1Tutar(u), true, `${u}: kural ${kural}, EAN-8 sağlaması da tutar`);
+      for (const x of upcABicimleri(a)) {
+        assert.ok(barkodDenkleri(u).includes(x), `${u} → ${x}`);
+        assert.ok(barkodDenkleri(x).includes(u), `${x} → ${u}`);
+      }
+    }
+  }
+  // Sıkıştırılamayan UPC-A'nın UPC-E'si yok; 0 ya da 1 ile başlamayan 12 hane UPC-E olmaz; sağlaması tutmayan UPC-A açılmaz
   assert.deepEqual(upcEDaralt("036000291452"), []);
   assert.deepEqual(upcEDaralt("242100005264"), []);
-  // Genişletmenin tersi: her UPC-E, UPC-A'sının yazımları arasında; her yazım aynı UPC-A'ya açılır
+  assert.equal(upcEKarsiligi("04252615"), null);
+  assert.ok(!barkodDenkleri("042100005265").includes("04252615"));
+  assert.ok(!barkodDenkleri("04252615").includes("042100005265"));
+  // Genişletmenin tersi: her UPC-E, UPC-A'sının yazımları arasında; her yazım aynı UPC-A'ya açılır; sağlaması tutan her UPC-E
+  // (EAN-8 sağlaması da tutsa) UPC-A karşılığıyla iki yönde denk
   const r = rastgele(11);
   let upcE = 0;
+  let ikiOkunus = 0;
   for (let i = 0; i < 20000; i++) {
     const u = (r() < 0.5 ? "0" : "1") + rakamlar(r, 7);
     const a = upcEGenislet(u)!;
     assert.ok(upcEDaralt(a).includes(u), `${u} → ${a}`);
     for (const w of upcEDaralt(a)) assert.equal(upcEGenislet(w), a, `${w} → ${a}`);
-    if (yalnizUpcE(u)) {
+    if (gs1Tutar(a)) {
       upcE++;
-      assert.ok(barkodDenkleri(u).includes(a) && barkodDenkleri(a).includes(u), u);
-    }
+      if (gs1Tutar(u)) ikiOkunus++;
+      assert.equal(upcEKarsiligi(u), a);
+      for (const x of upcABicimleri(a)) assert.ok(barkodDenkleri(u).includes(x) && barkodDenkleri(x).includes(u), `${u} ~ ${x}`);
+    } else assert.equal(upcEKarsiligi(u), null);
   }
-  assert.ok(upcE > 500, `yalnız UPC-E olarak okunan ${upcE}`);
+  assert.ok(upcE > 1500, `sağlaması tutan UPC-E ${upcE}`);
+  assert.ok(ikiOkunus > upcE / 3, `EAN-8 sağlaması da tutan ${ikiOkunus} / ${upcE}`);
 });
 
 test("bağıntı simetrik: b, a'nın denkiyse a da b'nin denki (tekillik iki yönde aynı çakışmayı görür)", () => {
@@ -143,6 +176,8 @@ test("bağıntı simetrik: b, a'nın denkiyse a da b'nin denki (tekillik iki yö
   }
   // Sıkıştırılabilen UPC-A'lar (UPC-E'nin dört kuralı)
   for (const a of ["042100005264", "012000000045", "012300000064", "012340000058", "012345000058", "000000000000", "100000000007"]) tohumlar.add(a);
+  // İki okunuşlu 8 hane ve EAN-8 okunuşunun 12 hanesi
+  for (const a of ["01234558", "01234565", "000001234558", "00000147", "000000000147"]) tohumlar.add(a);
   let cift = 0;
   for (const a of tohumlar) {
     for (const b of barkodDenkleri(a)) {
@@ -160,6 +195,11 @@ test("bulma: önce tam eşitlik; yoksa denk biçimden yalnız tek kayıt; birden
   assert.equal(denkBul("00036000291452", kayit({ "0036000291452": "upc" })), "upc");
   assert.equal(denkBul("04252614", kayit({ "0042100005264": "upcE" })), "upcE");
   assert.equal(denkBul("042100005264", kayit({ "04252614": "upcE" })), "upcE");
+  // EAN-8 sağlaması da tutan UPC-E: 13 haneli UPC-A kaydı bulunur; EAN-8 okunuşu da bir kayıtta varsa iki ürün, bulunamadı
+  assert.equal(denkBul("01234558", kayit({ "0012345000058": "upcA" })), "upcA");
+  assert.equal(denkBul("01234558", kayit({ "0000001234558": "ean8" })), "ean8");
+  assert.equal(denkBul("01234558", kayit({ "0012345000058": "upcA", "000001234558": "ean8" })), null);
+  assert.equal(denkBul("01234558", kayit({ "01234558": "tam", "0012345000058": "upcA" })), "tam");
   // Tam eşitlik önce: denk başka kayıt olsa da tam tutan döner
   assert.equal(denkBul("036000291452", kayit({ "036000291452": "tam", "0036000291452": "denk" })), "tam");
   // İki kayıt denk çıkınca bulunamadı (yanlış ürüne yazılmaz)
@@ -180,6 +220,7 @@ test("telefonun sayım sözlüğü sunucunun kuralıyla eşler: 12 hane 13 hanel
     [3, "042100005264", "Imported UPC-E item", "adet", "", 1],
     [4, "6001234567906", "Bath Towel", "adet", "", 0],
     [5, "06001234567906", "Bath Towel (old copy)", "adet", "", 0],
+    [6, "0012345000058", "Imported short UPC item", "adet", "", 0],
   ];
   const s = new SayimSozlugu(satirlar);
   assert.equal(s.bul("036000291452")?.id, 1);
@@ -187,6 +228,7 @@ test("telefonun sayım sözlüğü sunucunun kuralıyla eşler: 12 hane 13 hanel
   assert.equal(s.bul("00036000291452")?.id, 1);
   assert.equal(s.bul("08680000000013")?.id, 2);
   assert.equal(s.bul("04252614")?.id, 3);
+  assert.equal(s.bul("01234558")?.id, 6, "EAN-8 sağlaması da tutan UPC-E");
   // Tam eşitlik önce (kafe döneminden kalan, iki biçimde yazılmış aynı barkod)
   assert.equal(s.bul("6001234567906")?.id, 4);
   assert.equal(s.bul("06001234567906")?.id, 5);

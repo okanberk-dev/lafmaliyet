@@ -66,16 +66,6 @@ export function gtinDenkleri(v: string): string[] {
 }
 
 /**
- * Yalnız UPC-E olarak okunabilen 8 haneli kod: 0 ya da 1 ile başlar, EAN-8 sağlaması tutmaz, UPC-E sağlaması (genişletilmiş
- * UPC-A'nınki) tutar. Okuyucunun biçim tanımasıyla aynı ayrım (src/lib/barkod/bicim.ts: ikisi birden tutarsa EAN-8 sayılır)
- */
-export function yalnizUpcE(kod: string): boolean {
-  if (!/^[01]\d{7}$/.test(kod) || gs1Tutar(kod)) return false;
-  const a = upcEGenislet(kod);
-  return a !== null && gs1Tutar(a);
-}
-
-/**
  * 12 haneli UPC-A'nın UPC-E yazımları (genişletmenin tersi; `upcEGenislet`'in dört kuralı geriye işletilir). Sıkıştırılamayan
  * UPC-A'da boş; bir UPC-A'nın birden çok UPC-E yazımı olabilir (0–2 ile 3 kuralı aynı UPC-A'ya açılabilir), hepsi döner
  */
@@ -92,18 +82,30 @@ export function upcEDaralt(a: string): string[] {
 }
 
 /**
+ * 8 haneli kodun UPC-E olarak okunuşu: 0 ya da 1 ile başlar ve genişletilmiş UPC-A'nın GS1 sağlaması tutarsa o 12 haneli UPC-A,
+ * yoksa null. EAN-8 sağlamasına bakmaz: iki sağlama birlikte de tutabilir (son hanesi 5–9 olan her UPC-E'de ağırlıklar aynı
+ * düşer, 0–2 ve 4'te kodların beşte biri; yalnız 3 kuralında hiç), okuyucu simgeyi söylemezse 8 hane ikisi de olabilir
+ */
+export function upcEKarsiligi(kod: string): string | null {
+  const a = upcEGenislet(kod);
+  return a !== null && gs1Tutar(a) ? a : null;
+}
+
+/**
  * Barkodun panelde denk sayılan biçimleri (docs/BARKOD.md › Biçim ve sağlama hanesi): kasanın GTIN denkleri (`gtinDenkleri`:
  * 12 haneli UPC-A ↔ başına 0 eklenmiş 13 hane ↔ 14 haneli koli kodu) ve UPC-E ile 12 haneli UPC-A karşılığı (okuyucu UPC-E'yi
- * 8 hane, "Convert UPCE0 To UPCA" açıksa 12 hane gönderir): yalnız UPC-E olarak okunabilen kodun (`yalnizUpcE`) genişletilmiş
- * UPC-A'sı ve onun GTIN biçimleri; listedeki 12 haneli UPC-A'nın UPC-E yazımları. Kodun kendisi her zaman listededir; önce
- * kasanın listesi (aynı sırayla), sonra UPC-E'den gelenler: UPC-E işin içinde değilse liste kasanınkiyle aynıdır. Bağıntı
- * simetriktir (b, a'nın denkiyse a da b'nin denkidir): tekillik iki yönde de aynı çakışmayı görür. En çok on altı değer: sorgu
- * dizinli `IN (…)` ile arar
+ * 8 hane, "Convert UPCE0 To UPCA" açıksa 12 hane gönderir): 8 haneli kodun UPC-E olarak okunuşu (`upcEKarsiligi`) ve onun GTIN
+ * biçimleri; listedeki sağlaması tutan 12 haneli UPC-A'nın UPC-E yazımları. EAN-8 sağlaması da tutan 8 haneli kodda iki okunuş
+ * birden listededir (EAN-8 olarak GTIN biçimleri ve UPC-E olarak UPC-A karşılığı): ikisi iki ürüne çıkarsa `denkBul` bulamaz,
+ * yanlış ürün seçilmez. Kodun kendisi her zaman listededir; önce kasanın listesi (aynı sırayla), sonra UPC-E'den gelenler:
+ * UPC-E işin içinde değilse liste kasanınkiyle aynıdır. Bağıntı simetriktir (b, a'nın denkiyse a da b'nin denkidir): tekillik
+ * iki yönde de aynı çakışmayı görür. En çok on altı değer: sorgu dizinli `IN (…)` ile arar
  */
 export function barkodDenkleri(v: string): string[] {
   const out = new Set<string>(gtinDenkleri(v));
-  if (yalnizUpcE(v)) for (const x of gtinDenkleri(upcEGenislet(v)!)) out.add(x);
-  for (const x of [...out]) if (x.length === 12) for (const u of upcEDaralt(x)) if (yalnizUpcE(u)) out.add(u);
+  const a = upcEKarsiligi(v);
+  if (a !== null) for (const x of gtinDenkleri(a)) out.add(x);
+  for (const x of [...out]) if (x.length === 12 && gs1Tutar(x)) for (const u of upcEDaralt(x)) out.add(u);
   return [...out];
 }
 

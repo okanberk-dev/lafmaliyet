@@ -82,8 +82,10 @@ UPC-A olarak). Ürün kataloğa başka uzunlukta yazılmışsa (ör. 13 hane) pa
   `036000291452` (12 haneli UPC-A) = `0036000291452` (13 hane) = `00036000291452` (14 haneli koli kodu). 11 haneli
   `36000291452` aynı barkod sayılmaz.
 - UPC-E, 12 haneli UPC-A karşılığıyla ve onun 13 ve 14 hanesiyle aynı barkoddur (iki yönde): `04252614` =
-  `042100005264` = `0042100005264`. Sağlaması EAN-8 olarak da tutan 8 haneli kod EAN-8 sayılır (okutmanın biçim tanımasıyla
-  aynı), UPC-A karşılığına bakılmaz. Kasa bugün UPC-E'yi UPC-A'ya açmaz; panel açar.
+  `042100005264` = `0042100005264`. Okuyucu simgeyi söylemediği için 8 haneli kodun sağlaması hem EAN-8 hem UPC-E olarak
+  tutabilir (son hanesi 5–9 olan her UPC-E böyledir, ör. `01234558` = `012345000058`): o zaman iki okunuş birden aranır,
+  EAN-8 olarak (`000001234558`, …) ve UPC-E olarak UPC-A karşılığı. Yalnız biri bir üründe varsa o ürün bulunur; ikisi iki
+  ayrı üründeyse bulunamadı sayılır (aşağıdaki kural). Kasa bugün UPC-E'yi UPC-A'ya açmaz; panel açar.
 - Bulma önce tam eşitliğe bakar (barkod; Ürün bul'da sonra stok kodu); hiçbiri tam tutmazsa aynı barkodun başka yazımına bakar
   ve **yalnız tek ürün** çıkarsa onu bulur. İki ürün aynı barkodun iki yazımını taşıyorsa (eski kayıt) bulunamadı sayılır:
   sayım ve mal kabul okutması ürünsüz ("bilinmeyen barkod") yazılır, yanlış ürüne sayım yazılmaz. Ürünler listesinin ve
@@ -338,7 +340,7 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
   da `numeric`, `decimal` kipi. `kutudaMetinOkutmasi(inputType, data, nitelik)`: okutma kutusu dışındaki kutuda dize
   okutması mı (`barkodDisiKutu` hiç; sayı kutusu `siki` olmadan, öbürü `siki`).
 - `bicim.ts`: `barkodCoz(ham)` → `{tamam, kod, bicim, upcA?}` ya da `{tamam: false, neden: "saglama" | "gecersiz"}`;
-  denk biçimlerin kuralını (`barkodDenkleri`, `gtinDenkleri`, `denkBul`, `yalnizUpcE`, `upcEDaralt`) `src/lib/gs1.ts`'ten
+  denk biçimlerin kuralını (`barkodDenkleri`, `gtinDenkleri`, `denkBul`, `upcEKarsiligi`, `upcEDaralt`) `src/lib/gs1.ts`'ten
   yeniden verir: sunucunun ürün bulması ve telefonun sayım sözlüğü okuyucu katmanını içe aktaramaz (tests/barkod-kapsam), tek
   kopya orada; tests/barkod-denkleri.test.ts kasanın `barkodDenkleri`'sinin kopyasıyla karşılaştırır, veritabanında
   tests/barkod-denkleri-db.test.ts (`BARKOD_DENK_TEST_DATABASE_URL`: Ürün bul, Ürünler, tekillik, sayım, mal kabul, dosyadan

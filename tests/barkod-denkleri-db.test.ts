@@ -8,7 +8,8 @@
 // - tekillik (ürün formu): denk biçim de aynı barkoddur (kasanın kuralı), cümle öbür ürünün saklanan barkodunu söyler; tam
 //   eşitliğin cümlesi değişmedi; ürün kendi barkodunu denk biçimine çevirebilir; başka mağazada serbest;
 // - sayım ve mal kabul okutmaları (telefon): denk biçimle okutulan ürüne yazılır, çakışmada ve 11 hanede bilinmeyen; telefonun
-//   sözlüğü aynı eşlemeyi yapar; dosyadan açılış sayımı da aynı kuralla eşler.
+//   sözlüğü aynı eşlemeyi yapar; dosyadan açılış sayımı da aynı kuralla eşler;
+// - EAN-8 sağlaması da tutan UPC-E (01234558): UPC-A karşılığının kaydı bulunur; EAN-8 okunuşu da başka üründeyse bulunamadı.
 // Saf kural ve kasanın kuralıyla aynı sonuç tests/barkod-denkleri.test.ts'te; kafenin çıktısının bayt bayt aynı kaldığı
 // tests/perakende-katalog-sabit-db.test.ts ve tests/stok-belgesi-sabit-db.test.ts'te (değişmedi).
 //
@@ -282,5 +283,35 @@ describe("barkodun denk biçimleri, veritabanında", { skip: !SERVER_URL && "BAR
     const sozluk = new SayimSozlugu(await b.sayimSozlugu(kisi.personel, "nairobi", db));
     assert.equal(sozluk.bul("00036000291452"), null);
     assert.equal(sozluk.bul("036000291452")?.id, eski.id);
+  });
+
+  test("EAN-8 sağlaması da tutan UPC-E (son hanesi 5–9): UPC-A karşılığının kaydını bulur; iki okunuş iki ürüne çıkarsa bulunamadı", async () => {
+    // 01234558: UPC-E olarak 012345000058'e açılır, EAN-8 sağlaması da tutar; ürün 13 hane yazılmış
+    const kisa = (await k.urunOlustur(kisi.ana, "nairobi", { ad: "Imported Short UPC Item", barkod: "0012345000058", kategoriYolu: "Kitchen", fiyat: 200_00 })).urun.id;
+    for (const kod of ["01234558", "012345000058", "00012345000058"]) {
+      assert.equal(await kodla(kod), kisa, `Ürün bul ${kod}`);
+      assert.equal(await kutudan(kod), kisa, `Ürünler'in kutusu ${kod}`);
+      assert.equal(await barkodla(kod), kisa, `barkodla ${kod}`);
+    }
+    const liste = await k.katalogListele(kisi.mudur, "nairobi", { arama: "01234558" }, db);
+    assert.deepEqual(liste.urunler.map((x) => x.id), [kisa]);
+    // Tekillik: UPC-E yazımı aynı barkod
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Copy", barkod: "01234558", fiyat: 100_00 }), "Bu barkod bu şubede başka bir üründe: Imported Short UPC Item (0012345000058)");
+    // Sayım okutması ve telefonun sözlüğü aynı ürüne eşler
+    const [sayim] = await db.select({ id: s.magazaStokBelgeleri.id }).from(s.magazaStokBelgeleri).where(and(eq(s.magazaStokBelgeleri.branchId, "nairobi"), eq(s.magazaStokBelgeleri.tur, "sayim")));
+    const okut = async (barkod: string) =>
+      (await b.okutmalariYaz(kisi.personel, sayim.id, { cihaz: "telefon-otieno-1", cihazAdi: "Zebra 1", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: new Date().toISOString(), adet: 1, barkod }] }, db)).sonuclar.map((x) => x.urunId);
+    assert.deepEqual(await okut("01234558"), [kisa]);
+    assert.equal(new SayimSozlugu(await b.sayimSozlugu(kisi.personel, "nairobi", db)).bul("01234558")?.id, kisa);
+    // EAN-8 okunuşunun 12 hanesi başka GTIN (UPC-A karşılığının denki değil): yazılabilir; 8 hane artık iki ürüne denk, bulunamadı
+    const ean8 = (await k.urunOlustur(kisi.ana, "nairobi", { ad: "Short EAN-8 Item", barkod: "000001234558", kategoriYolu: "Kitchen", fiyat: 100_00 })).urun.id;
+    assert.equal(await kodla("01234558"), null, "iki okunuş iki ürün: bulunamadı");
+    assert.equal(await barkodla("01234558"), null);
+    assert.deepEqual(await okut("01234558"), [null]);
+    assert.equal(new SayimSozlugu(await b.sayimSozlugu(kisi.personel, "nairobi", db)).bul("01234558"), null);
+    // Her ürün kendi yazımıyla ve kendi GTIN biçimleriyle bulunur
+    assert.equal(await kodla("000001234558"), ean8);
+    assert.equal(await kodla("0000001234558"), ean8);
+    assert.equal(await kodla("012345000058"), kisa);
   });
 });
