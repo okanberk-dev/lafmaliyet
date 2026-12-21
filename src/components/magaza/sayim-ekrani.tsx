@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import type { Okutma } from "@/lib/barkod/okutma";
+import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri, kuyrukRedMetni } from "@/lib/perakende/mal-kabul-metin";
 import { sayimDosyaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
@@ -142,7 +143,7 @@ export function SayimEkrani({
   yetkili?: boolean;
   kapsamUrun?: number | null;
   /** Belgenin türü (KP-49): mal kabul ve stok çıkışı aynı ekranla okutulur */
-  tur?: "sayim" | "mal_kabul" | "cikis";
+  tur?: "sayim" | FisTuru;
   /** Fişte Tamamla'yı görür mü (mal kabulde `stok.say`, çıkışta `stok.onay`; sunucu da denetler) */
   tamamlayabilir?: boolean;
   /**
@@ -151,7 +152,7 @@ export function SayimEkrani({
    */
   dosyadan?: boolean;
 }) {
-  const fis = tur !== "sayim" ? tur : null;
+  const fis: FisTuru | null = tur !== "sayim" ? tur : null;
   const m: SayimMetinleri = useMemo(() => (fis ? { ...sayimMetinleri(dil), ...fisMetinleri(dil).tur[fis].okutma } : sayimMetinleri(dil)), [dil, fis]);
   const fm = fisMetinleri(dil);
   const router = useRouter();

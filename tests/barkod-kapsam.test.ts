@@ -2,8 +2,8 @@
 // (src/lib/barkod, src/components/barkod) yalnız izin listesindeki dosyalar içe aktarabilir. Listede yalnız mağaza sayımı
 // (KP-48a) var: Tuzla, Marina ve "Tümü"nün hiçbir ekranı okuyucuyu taşımaz (sayım ekranı yalnız perakende şubede açılır).
 // Mal kabul (KP-49) kendi sayfalarını ekler; o sayfalar okuyucuyu yalnız okuyucuEtkin(şube) doğruyken açar.
-// Kamerayla okutma (KP-47b) okutma kutusunun `kamera` düğmesiyle açılır; kamera penceresi ve çoklu doldurucusu yalnız
-// düğmeye basılınca (dinamik import) yüklenir. İçerik güvenliği politikasının WebAssembly izni (src/lib/csp.ts ›
+// Kamerayla okutma (KP-47b) kamera düğmesiyle (KameraDugmesi; okutma kutusunun `kamera` seçeneği de onu çizer) açılır;
+// kamera penceresi ve çoklu doldurucusu yalnız düğmeye basılınca (dinamik import) yüklenir. İçerik güvenliği politikasının WebAssembly izni (src/lib/csp.ts ›
 // WASM_YOLLARI) tam olarak kamerayı açabilen sayfaların yollarındadır: bu test sayfaların içe aktarmalarından çıkarır.
 //
 // Çalıştırma: npx tsx --test tests/barkod-kapsam.test.ts
@@ -129,11 +129,18 @@ function dosyaOf(yol: string): string | null {
   return null;
 }
 
-/** Kamerayı açabilen bileşenler: okutma kutusunu `kamera` düğmesiyle çizen dosyalar */
+/**
+ * Kamerayı açabilen ekranlar: okutma kutusunu `kamera` düğmesiyle ya da kamera düğmesini (KameraDugmesi) kendisi çizen
+ * dosyalar. Okuyucu klasörlerindeki bileşenler (kutunun kendisi düğmeyi çizer) yol değildir, ekranlar sayılır
+ */
 function kameraAcanlar(): string[] {
   return dosyalar(src)
     .map(kok)
-    .filter((f) => [...readFileSync(join(root, f), "utf8").matchAll(/<OkutmaKutusu\b[\s\S]*?\/>/g)].some((m) => /\skamera=/.test(m[0])));
+    .filter((f) => !okuyucuMu(f))
+    .filter((f) => {
+      const metin = readFileSync(join(root, f), "utf8");
+      return /<KameraDugmesi\b/.test(metin) || [...metin.matchAll(/<OkutmaKutusu\b[\s\S]*?\/>/g)].some((m) => /\skamera=/.test(m[0]));
+    });
 }
 
 test("kamera yalnız izin listesindeki mağaza ekranlarında; WebAssembly izni tam olarak onları çizen sayfaların yollarında", () => {
@@ -186,7 +193,12 @@ test("kamera penceresi ve çoklu doldurucu yalnız düğmeye basılınca yüklen
     }
     for (const m of metin.matchAll(/import\s*\(\s*["']([^"']+)["']\s*\)/g)) {
       if (m[1].startsWith("barcode-detector") && ad !== "src/components/barkod/kamera-okutma.tsx") bulgu.push(`${ad}: ${m[1]}`);
-      if (/kamera-okutma$/.test(m[1]) && ad !== "src/components/barkod/okutma-kutusu.tsx") bulgu.push(`${ad}: ${m[1]}`);
+      // Pencereyi yalnız kamera düğmesi yükler (okutma kutusu da onu çizer)
+      if (/kamera-okutma$/.test(m[1]) && ad !== "src/components/barkod/kamera-dugmesi.tsx") bulgu.push(`${ad}: ${m[1]}`);
+    }
+    // Pencerenin listesi ve tuş takımı yalnız pencerenin parçasında (değer içe aktarması yalnız pencereden)
+    for (const yol of degerAktarmalari(metin)) {
+      if (/kamera-(?:listesi|tuslari)$/.test(yol) && ad !== "src/components/barkod/kamera-okutma.tsx") bulgu.push(`${ad}: ${yol}`);
     }
   }
   assert.deepEqual(bulgu, []);

@@ -229,11 +229,15 @@ test("kamera penceresi: kapanınca, sekme gizlenince ve bileşen kalkınca izler
   // Aynı anda tek algılama
   assert.match(kamera, /if \(!canli \|\| !tespit \|\| mesgul \|\| document\.hidden \|\| !akis\.current\) return;/);
   const kutu = read("src/components/barkod/okutma-kutusu.tsx");
-  assert.match(kutu, /lazy\(\(\) =>\s*import\("\.\/kamera-okutma"\)\.catch\(\(\) => \{[\s\S]*?return \{ default: KameraYuklenemedi \};/, "pencere yalnız düğmeye basılınca yüklenir; parça inmezse sayfa yaşar (hata sınırına çıkmaz)");
+  const dugme = read("src/components/barkod/kamera-dugmesi.tsx");
+  assert.match(dugme, /lazy\(\(\) =>\s*import\("\.\/kamera-okutma"\)\.catch\(\(\) => \{[\s\S]*?return \{ default: KameraYuklenemedi \};/, "pencere yalnız düğmeye basılınca yüklenir; parça inmezse sayfa yaşar (hata sınırına çıkmaz)");
   assert.match(kutu, /const isleyici = \(isleyiciRef\.current \?\?= new OkutmaIsleyici\(\)\);\s*isleyici\.tekrarSustur = s\.tekrarSustur;\s*return kameraSonucunuBildir\(isleyici\.isle\(ham, "kamera", performance\.now\(\)\), s\);/, "okutmayla aynı işleyici");
-  assert.match(kutu, /\{kameraAcik && !disabled \? \(/, "kutu kapanınca (belge bitti) pencere de kapanır");
-  // Okutma kutusu bütün mağaza ekranlarının ilk yükünde: kameranın kurallarını (kamera.ts) durağan içe aktarmaz
-  assert.doesNotMatch(kutu, /^import \{[^}]*\} from "@\/lib\/barkod\/kamera";/m, "kamera.ts yalnız tip olarak");
+  assert.match(kutu, /<KameraDugmesi\b[^>]*?\sonKod=\{kameradan\}[^>]*?\sdisabled=\{disabled\}/, "kutunun düğmesi kutunun işleyicisini ve kapanışını kullanır");
+  assert.match(dugme, /\{kameraAcik && !disabled \? \(/, "kutu kapanınca (belge bitti) pencere de kapanır");
+  // Okutma kutusu ve kamera düğmesi bütün mağaza ekranlarının ilk yükünde: kameranın kurallarını (kamera.ts) durağan içe aktarmaz
+  for (const [ad, metin] of [["okutma-kutusu", kutu], ["kamera-dugmesi", dugme]]) {
+    assert.doesNotMatch(metin, /^import \{[^}]*\} from "@\/lib\/barkod\/kamera";/m, `${ad}: kamera.ts yalnız tip olarak`);
+  }
   assert.equal(KAMERA_YENILE_ANAHTARI, "laf:barkod-kamera:ac");
   // İzin istemi açıkken hata çıktıysa (okuyucu yüklenemedi) sonradan gelen akış bırakılır, pencere hatada kalır
   assert.match(kamera, /if \(!canli \|\| hataVar \|\| document\.hidden \|\| akis\.current\) \{\s*for \(const t of s\.getTracks\(\)\) t\.stop\(\);/);
