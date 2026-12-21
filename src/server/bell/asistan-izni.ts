@@ -18,7 +18,7 @@ export const STANDING_HREF = "/panel/ayarlar#asistan-izinleri";
  * - yapıldı: "Asistan yaptı: …" (Geri al Ayarlar'da, 24 saat; geri alındıysa satır düşer);
  * - kart bıraktı: "Asistan onayınızı bekliyor: …" (sınır aşıldı; kart onaylanınca, vazgeçilince ya da süresi dolunca düşer);
  * - yapılamadı ya da sonucu belirsiz: nedeniyle;
- * - izin kendiliğinden kapandı: nedeniyle (süresi doldu, hesap pasif, rol değişti).
+ * - izin kendiliğinden kapandı: nedeniyle (süresi doldu, hesap pasif, rol değişti, şubesi kapalı).
  * Yapılacak iş yoksa satır yok. İzin tablosu boşken sorgu tek ve boş döner (zil bayt bayt aynı)
  */
 export async function standingBell(user: Pick<CurrentUser, "id" | "role">, now: Date = new Date()): Promise<PanelNotification[]> {

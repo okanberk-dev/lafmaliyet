@@ -3,6 +3,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { needsTwoFactorSetup } from "@/lib/admin-security";
+import { QuestionError } from "@/lib/assistant/ask";
 import { errorTag } from "@/lib/assistant/error-tag";
 import {
   describeStanding,
@@ -24,7 +25,7 @@ import { isOpStatus, type OpCard, type OpCardState } from "@/lib/assistant/ops";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import { OP_INPUTS } from "@/lib/assistant/op-specs";
 import { stepRecords } from "@/lib/assistant/plan-card";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { todayTR } from "@/lib/reminders";
@@ -37,7 +38,7 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { kaliciIzinAdina } from "@/server/kalici-izin-baglami";
 
-import { claimStanding, closeStanding, openStanding, saveStandingRun, type StandingRow } from "./kalici-izin-kayit";
+import { claimStanding, closeStanding, markStandingLate, openStanding, saveStandingRun, type StandingRow } from "./kalici-izin-kayit";
 
 /*
  * Kalıcı iznin sabah işi (Asistan 2, AS1-8; docs/ASISTAN-ISLEMLER.md § 1.21; tasarım docs/planlar/asistan-2.md § 4.9).
@@ -45,10 +46,11 @@ import { claimStanding, closeStanding, openStanding, saveStandingRun, type Stand
  * yazılmaz (tests/asistan-kalici-izin-db.test.ts).
  *
  * Her açık izin için sırayla:
- * 1. Kapanış: süresi (en çok 90 gün) dolan, izni veren hesabı pasifleşen ya da kaldırılan, yöneticiliği düşen ya da kalıbı
- *    bozuk izin kapanır (günü gelmese de). Kapanış zile düşer.
+ * 1. Kapanış: süresi (en çok 90 gün) dolan, izni veren hesabı pasifleşen ya da kaldırılan, yöneticiliği düşen, şubesi
+ *    kapanan ya da kalıbı bozuk izin kapanır (günü gelmese de). Kapanış zile düşer.
  * 2. Gün: haftanın günü seçili değilse ya da bugün çalıştıysa geçilir. Çalıştırma tek koşullu UPDATE ile üstlenilir: aynı
- *    izin aynı gün iki kez çalışmaz.
+ *    izin aynı gün iki kez çalışmaz. Üstlenirken sonuç yerine "sonucu belirsiz" yazılır (çalıştırma yarıda kesilirse zilde ve
+ *    Ayarlar'da öyle görünür); sonuç gelince üzerine yazılır.
  * 3. Kuru çalıştırma: kalıbın bugünkü girdisiyle sohbetin kart yolu (planOp: rol, girdinin şeması, önizleme; salt okur, yalnız
  *    bekleyen plan satırı yazar). Değişiklik yoksa ya da kart açılamıyorsa (bulunamadı, kapalı ay, soru) iş yok.
  * 4. Sınır: değişecek kayıt sayısı ve para etkisi iznin sınırını aşarsa YAZILMAZ: kart onay bekler (24 saat; zil "onayınızı
@@ -59,7 +61,8 @@ import { claimStanding, closeStanding, openStanding, saveStandingRun, type Stand
  *    aracılığıyla · kalıcı izin #…" düşer. Geri al 24 saat (zil ve Ayarlar).
  *
  * Asistanın acil kapatması (ASISTAN_KAPALI=1) açıkken adım hiçbir şey yapmaz. Hiçbir hata öteki izinleri ve sabah işinin
- * geri kalanını durdurmaz: her iznin sonucu kendi satırına (`last_run`) yazılır.
+ * geri kalanını durdurmaz: her iznin sonucu kendi satırına (`last_run`) yazılır. Sabah işinin süresi yetmediği için bugün
+ * başlanamayan izin de iz bırakır: "yapılamadı" sonucu (zil, Ayarlar) ve adımın notunda sayısı (`skipped`).
  */
 
 export interface StandingSummary {
@@ -71,6 +74,8 @@ export interface StandingSummary {
   idle: number;
   failed: number;
   closed: number;
+  /** Günü gelmişti ama sabah işinin süresi yetmediği için başlanamadı (sonucu "yapılamadı" yazıldı) */
+  skipped: number;
 }
 
 interface Owner {
@@ -91,14 +96,30 @@ async function ownerOf(userId: number): Promise<Owner | null> {
   return u ?? null;
 }
 
-/** İzin kapanmalı mı: nedeni ya da null */
-export function closeReasonOf(row: Pick<StandingRow, "tool" | "template" | "createdAt" | "expiresAt">, owner: Owner | null, now: Date): string | null {
+/**
+ * İzin kapanmalı mı: nedeni ya da null. `tills`: kütükte etkin fiziksel şubelerin kimlikleri; şubeli iznin şubesi aralarında
+ * değilse (pasife alındı, fiziksel değil) izin kapanır: önizleme şubeyi bulamaz, her seçili sabah yapılamazdı
+ */
+export function closeReasonOf(row: Pick<StandingRow, "tool" | "template" | "branch" | "createdAt" | "expiresAt">, owner: Owner | null, now: Date, tills: ReadonlySet<string>): string | null {
   if (standingEnd(row).getTime() <= now.getTime()) return "Süresi doldu";
   if (!owner || !owner.active || isRetiredRole(owner.role)) return "İzni veren hesap pasif";
   if (owner.role !== "admin") return "İzni verenin rolü değişti (artık yönetici değil)";
   if (standingToolRefusal(row.tool) || !standingTemplateOf(row.tool, row.template).ok) return "İzin artık geçerli değil";
+  if (row.branch && !tills.has(row.branch)) return "Şubesi kapalı";
   return null;
 }
+
+/**
+ * Önizlemenin sorusu (QuestionError: birden çok ürün eşleşti …) modele yazılmıştır ("Kullanıcıya sor"); sabah işinde
+ * soracak kimse yok. Zile ve Ayarlar'a bu sabit metin yazılır
+ */
+export const STANDING_AMBIGUOUS = "İzin bugün tek bir kayda çözülemedi (ör. ürünün adı birden çok ürüne uyuyor); hiçbir şey yazılmadı. İzni kapatıp daha açık bir adla yeniden verin.";
+
+/** Üstlenilen çalıştırmanın sonuç gelene dek yazılan hâli: işlev yarıda kesilirse zilde ve Ayarlar'da bu görünür */
+export const STANDING_INTERRUPTED = "Çalıştırma yarıda kesildi, sonucu yazılamadı; iş yapılmış olabilir. İlgili ekranda ya da Kartı aç ile denetleyin.";
+
+/** Sabah işinin süresi yetmediği için başlanamayan iznin sonucu (gün üstlenilmez: aynı gün yeniden çalıştırılan sabah işi dener) */
+export const STANDING_LATE = "Sabah işinin süresi yetmediği için bugün çalışmadı; hiçbir şey yazılmadı. Seçili bir sonraki gün yeniden denenir.";
 
 const run = (day: string, now: Date, status: StandingRunStatus, message: string, opId?: string): StandingRun => ({ day, at: now.toISOString(), status, message, ...(opId ? { opId } : {}) });
 
@@ -136,10 +157,13 @@ async function runOne(row: StandingRow, owner: Owner, day: string, now: Date): P
           cardId = card.id;
           money = moneyLines(card.money);
         } catch (e) {
-          // Kart açılmadı (değişiklik yok, bulunamadı, kapalı ay, soru): hiçbir şey yazılmadı
+          // Kart açılmadı (değişiklik yok, bulunamadı, kapalı ay, soru): hiçbir şey yazılmadı. Sorunun metni modele yazılmıştır
+          if (e instanceof QuestionError) return run(day, now, "yapilamadi", STANDING_AMBIGUOUS);
           if (e instanceof ToolInputError) return run(day, now, /değişiklik yok/.test(e.message) ? "degisiklik-yok" : "yapilamadi", e.message.slice(0, 300));
           throw e;
         }
+        // Kart açıldı: yarıda kesilirse "Kartı aç" bu kartı bulsun
+        await saveStandingRun(row.id, run(day, now, "belirsiz", STANDING_INTERRUPTED, cardId));
         const breach = standingBreach(row, await recordsOf(tool, cardId, owner.id), money);
         if (breach) {
           const branch = row.branch ? ((await listBranches()).find((b) => b.id === row.branch) ?? null) : null;
@@ -168,19 +192,35 @@ const isRedirect = (e: unknown): boolean =>
 
 /**
  * Sabah işinin adımı: bugünün (İstanbul takvim günü) izinlerini çalıştırır. `deadline` (ms, Date.now ölçeğinde) geçince yeni
- * izne başlanmaz (kalanlar yarın; başlamış olan biter)
+ * izne başlanmaz (başlamış olan biter): günü gelmiş kalanların sonucu "yapılamadı" yazılır (zil, Ayarlar), sayısı `skipped`
  */
 export async function runStandingPermissions(now: Date = new Date(), opts: { deadline?: number } = {}): Promise<StandingSummary> {
   const day = todayTR(now);
-  const summary: StandingSummary = { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0 };
+  const summary: StandingSummary = { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0 };
   // Asistanın acil kapatması (ASISTAN_KAPALI=1) kalıcı izinleri de durdurur: hiçbir izin çalışmaz, hiçbiri kapanmaz
   if (!assistantEnabled()) return summary;
   const rows = await openStanding(day);
-  for (const row of rows) {
-    if (opts.deadline !== undefined && Date.now() > opts.deadline) break;
+  if (!rows.length) return summary;
+  const tills = new Set(tillBranches(await listBranches()).map((b) => b.id));
+  for (const [i, row] of rows.entries()) {
+    if (opts.deadline !== undefined && Date.now() > opts.deadline) {
+      // Süre yetmedi: günü gelmiş kalanlar iz bıraksın (tek UPDATE; gün üstlenilmez, bugün başka bir koşu alabilir)
+      const late = rows.slice(i).filter((r) => r.weekdays.includes(isoWeekday(day)));
+      try {
+        summary.skipped += await markStandingLate(
+          late.map((r) => r.id),
+          day,
+          run(day, now, "yapilamadi", STANDING_LATE),
+        );
+      } catch (e) {
+        console.error("[kalıcı izin] süre", errorTag(e));
+        summary.skipped += late.length;
+      }
+      break;
+    }
     try {
       const owner = await ownerOf(row.userId);
-      const reason = closeReasonOf(row, owner, now);
+      const reason = closeReasonOf(row, owner, now, tills);
       if (reason) {
         if (await closeStanding(row.id, reason, null, now, run(day, now, "kapandi", `Kalıcı izin kapandı: ${reason.toLocaleLowerCase("tr-TR")}. ${describeStanding(row.tool, row.template)}.`))) summary.closed++;
         continue;
@@ -188,13 +228,13 @@ export async function runStandingPermissions(now: Date = new Date(), opts: { dea
       if (!row.weekdays.includes(isoWeekday(day))) continue;
       // İki adımlıyı kurmamış yönetici (zorunluluk açıkken) paneli kullanamaz; izni de çalışmaz (kapanmaz: kurunca sürer)
       if (needsTwoFactorSetup(owner!)) {
-        if (await claimStanding(row.id, day)) {
+        if (await claimStanding(row.id, day, run(day, now, "belirsiz", STANDING_INTERRUPTED))) {
           await saveStandingRun(row.id, run(day, now, "yapilamadi", "İki adımlı doğrulamayı kurmadan kalıcı izin çalışmaz; hiçbir şey yazılmadı."));
           summary.failed++;
         }
         continue;
       }
-      const claimed = await claimStanding(row.id, day);
+      const claimed = await claimStanding(row.id, day, run(day, now, "belirsiz", STANDING_INTERRUPTED));
       if (!claimed) continue;
       summary.ran++;
       const r = await runOne(claimed, owner!, day, now);

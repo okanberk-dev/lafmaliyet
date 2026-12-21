@@ -76,7 +76,8 @@ const LEDGER_START_DEADLINE_MS = 40_000;
 /**
  * Asistanın kalıcı izinlerinin son başlama anı (jobStart'tan sonra; AS1-8, docs/ASISTAN-ISLEMLER.md § 1.21): bundan sonra
  * yeni izne başlanmaz (bir izin önizleme, asıl eylem ve en çok 8 sn doğrulama; kuyruğun 55 sn'sine pay kalır). Başlanamayan
- * izin bugün çalışmamış sayılır, ertesi günü gelince yeniden denenir
+ * izin bugün çalışmamış sayılır: sonucu "yapılamadı" (izni verenin zili, Ayarlar), adımın notunda sayısı; seçili bir sonraki
+ * gününde yeniden denenir
  */
 const STANDING_START_DEADLINE_MS = 40_000;
 

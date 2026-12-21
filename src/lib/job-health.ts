@@ -478,12 +478,23 @@ export function vardiyaStep(r: { status: "skip" | "sent"; tried: number; sent: n
  * Asistanın kalıcı izinlerinin adımı (Asistan 2, AS1-8; src/server/kalici-izin.ts runStandingPermissions; docs/ASISTAN-ISLEMLER.md
  * § 1.21): yalnız bugün bir izin çalıştıysa ya da kapandıysa yazılır (izin yoksa ya da günü gelmediyse adım yok). Tek tek
  * izinlerin sonucu (yapıldı, kart bekliyor, yapılamadı) işin hatası değildir: izni verenin zilinde ve Ayarlar'da görünür;
- * not olarak sayıları. Koşucunun kendisi düştüyse hata
+ * not olarak sayıları. Sabah işinin süresi yetmediği için başlanamayan izin de notta sayılır ("süre yetmediği için
+ * çalışmadı"). Koşucunun kendisi düştüyse hata
  */
-export function asistanIzniStep(r: { ran: number; applied: number; cards: number; idle: number; failed: number; closed: number } | { error: string }): StepResult | undefined {
+export function asistanIzniStep(
+  r: { ran: number; applied: number; cards: number; idle: number; failed: number; closed: number; skipped?: number } | { error: string },
+): StepResult | undefined {
   if ("error" in r) return { code: "error", error: r.error };
-  if (!r.ran && !r.closed) return undefined;
-  const parts = [r.applied ? `${r.applied} yapıldı` : "", r.cards ? `${r.cards} kart onay bekliyor` : "", r.idle ? `${r.idle} yapılacak iş yoktu` : "", r.failed ? `${r.failed} yapılamadı` : "", r.closed ? `${r.closed} izin kapandı` : ""].filter(Boolean);
+  const skipped = r.skipped ?? 0;
+  if (!r.ran && !r.closed && !r.failed && !skipped) return undefined;
+  const parts = [
+    r.applied ? `${r.applied} yapıldı` : "",
+    r.cards ? `${r.cards} kart onay bekliyor` : "",
+    r.idle ? `${r.idle} yapılacak iş yoktu` : "",
+    r.failed ? `${r.failed} yapılamadı` : "",
+    r.closed ? `${r.closed} izin kapandı` : "",
+    skipped ? `${skipped} izin süre yetmediği için çalışmadı` : "",
+  ].filter(Boolean);
   return { code: "ok", note: parts.join(", ") || null };
 }
 

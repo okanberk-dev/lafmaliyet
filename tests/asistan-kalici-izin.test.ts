@@ -42,6 +42,7 @@ import {
 import { OP_META } from "../src/lib/assistant/op-contract";
 import { OP_NAMES } from "../src/lib/assistant/op-specs";
 import { cardHistoryLine, cardStanding, IZIN_HISTORY_TAIL, OP_TTL_MS, OP_UNDO_MS, type OpCard } from "../src/lib/assistant/ops";
+import { asistanIzniStep } from "../src/lib/job-health";
 import { DISA_AKTARMA_TABLOLARI } from "../src/lib/sube-disa-aktarma";
 
 const ROOT = join(__dirname, "..");
@@ -191,6 +192,27 @@ test("kart: kalıcı iznin kartı 24 saat bekler ve geçmişte öyle anılır; �
 });
 
 // ---------------------------------------------------------------- hafıza
+
+test("sabah işinin adımı: izin çalışmadıysa yok; süre yetmeyen ve yalnız yapılamayan izin de notta sayılır", () => {
+  const zero = { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0 };
+  assert.equal(asistanIzniStep(zero), undefined, "izin yok ya da günü gelmedi: adım yazılmaz");
+  assert.deepEqual(asistanIzniStep({ ...zero, ran: 2, applied: 1, cards: 1 }), { code: "ok", note: "1 yapıldı, 1 kart onay bekliyor" });
+  assert.deepEqual(asistanIzniStep({ ...zero, skipped: 2 }), { code: "ok", note: "2 izin süre yetmediği için çalışmadı" });
+  assert.deepEqual(asistanIzniStep({ ...zero, ran: 1, applied: 1, skipped: 1 }), { code: "ok", note: "1 yapıldı, 1 izin süre yetmediği için çalışmadı" });
+  // İki adımlıyı kurmamış yöneticinin izni çalışmaz ama "yapılamadı" sayılır: adım görünür
+  assert.deepEqual(asistanIzniStep({ ...zero, failed: 1 }), { code: "ok", note: "1 yapılamadı" });
+  assert.deepEqual(asistanIzniStep({ error: "süre doldu" }), { code: "error", error: "süre doldu" });
+});
+
+test("kaynak: kalıcı izin vardiya kopyasında yalnız boş hücreye yazar; sohbetin kartı aynı kural", () => {
+  const p = kod("src/server/assistant-ops/preview.ts");
+  assert.match(p, /const next = row\.cells\.map\(\(c, i\) => \(ctx\.standing \? \(old\[i\] \?\? c\) : \(c \?\? \(input\.bosOlanlarBosaltilsin \? null : old\[i\]\)\)\)\);/);
+  assert.match(kod("src/server/assistant-ops/plan.ts"), /\.\.\.\(ctx\.standing \? \{ standing: true as const \} : \{\}\)/);
+  // Koşucu önizlemenin sorusunu (modele yazılmış metin) zile yazmaz; üstlenirken "sonucu belirsiz" bırakır
+  const kosucu = kod("src/server/kalici-izin.ts");
+  assert.match(kosucu, /if \(e instanceof QuestionError\) return run\(day, now, "yapilamadi", STANDING_AMBIGUOUS\);\n\s*if \(e instanceof ToolInputError\)/);
+  assert.equal((kosucu.match(/claimStanding\(row\.id, day, run\(day, now, "belirsiz", STANDING_INTERRUPTED\)\)/g) ?? []).length, 2);
+});
 
 test("hafıza: yalnız açık 'hatırla' isteği; metin tek satır, ayraçsız; blok veridir, kayıt yoksa yok", () => {
   for (const m of ["Bunu hatırla: varsayılan şube Tuzla", "HATIRLA bunu", "aklında tut, Mehmet = Mehmet Y.", "unutma raporlar kısa olsun", "bunu kaydet lütfen", "Hatırlar mısın: Tuzla"]) assert.ok(asksToRemember(m), m);

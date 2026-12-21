@@ -6,7 +6,9 @@
 // (satırda daha uzun yazılmış olsa da) dolunca, izni veren pasifleşince ya da yöneticiliği düşünce izin kapanır; yüksek
 // riskli ve stok defterine yazan sözleşmeye izin verilmez (eylem reddeder, satıra elle yazılmışsa koşucu kapatır); kapalı ay
 // denetimi ve rol kapısı ASIL EYLEMDEN geçer (kuru çalıştırmadan sonra kapanan ay ve düşen rol yazımı durdurur); aynı gün iki
-// kez çalışmaz; acil kapatma; hafızanın kaydı. Claude'a istek gitmez (model çağrılmaz).
+// kez çalışmaz; acil kapatma; hafızanın kaydı. İnceleme düzeltmeleri: vardiya kopyası elle yazılmış hücreyi ezmez (yalnız boş
+// hücreler; sohbetin kartı değişmedi), şubesi pasife alınan izin kapanır, önizlemenin modele yazılmış sorusu zile gitmez,
+// süre yetmeyince başlanamayan izin ve yarıda kesilen çalıştırma iz bırakır. Claude'a istek gitmez (model çağrılmaz).
 //
 // ASISTAN_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_asistan_kalici_izin_<pid>)
 // açar, migration'ları uygular, sonunda siler.
@@ -65,6 +67,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
   let bell: typeof import("../src/server/bell/asistan-izni");
   let hafiza: typeof import("../src/server/asistan-hafiza");
   let actions: typeof import("../src/server/actions/asistan-izinleri");
+  let plan: typeof import("../src/server/assistant-ops/plan");
   let dal: typeof import("../src/server/auth/dal");
   let jar = new Jar();
   /** Sabah işinin rota işleyicisi: Next'in refresh()'i sunucu eylemi dışında fırlatır */
@@ -129,6 +132,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
     bell = await import("../src/server/bell/asistan-izni");
     hafiza = await import("../src/server/asistan-hafiza");
     actions = await import("../src/server/actions/asistan-izinleri");
+    plan = await import("../src/server/assistant-ops/plan");
   });
 
   after(async () => {
@@ -209,13 +213,13 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
   test("izin yokken hiçbir şey yazılmaz: tablo boş başlar, sabah işi hiçbir eylemi çağırmaz; kapalı izin de çalışmaz", async () => {
     assert.equal((await db.select().from(s.assistantStanding)).length, 0, "izin tablosu boş başlar (göç satır eklemez)");
     const before = await counts();
-    assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0 });
+    assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0 });
     assert.deepEqual(await counts(), before);
     assert.deepEqual(await bell.standingBell({ id: ids.ali, role: "admin" }), []);
     // Kapatılmış izin de çalışmaz
     const row = await kayit.createStanding(ids.ali, grant());
     await kayit.closeStanding(row.id, "Kapatıldı", ids.ali);
-    assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0 });
+    assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0 });
     assert.deepEqual(await counts(), before);
     assert.equal((await standing(row.id)).lastRunDay, null);
     // Haftanın günü seçili değilse de
@@ -229,7 +233,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
   test("sınır içinde: kuru çalıştırma, asıl eylemle yazım (izni verenin adına, çerezsiz), 'kalıcı izin #N', zil, Geri al 24 saat; aynı gün bir kez", async () => {
     const row = await kayit.createStanding(ids.ali, grant());
     const r = await morning();
-    assert.deepEqual(r, { ran: 1, applied: 1, cards: 0, idle: 0, failed: 0, closed: 0 });
+    assert.deepEqual(r, { ran: 1, applied: 1, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0 });
     assert.deepEqual(await target(), expected(), "Ayşe pazartesi, Zeynep salı gelecek haftaya kopyalandı");
     const run = (await lastRun(row.id))!;
     assert.equal(run.status, "yapildi", run.message);
@@ -279,7 +283,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
   test("kayıt sınırı aşılınca yalnız kart: hiçbir vardiya yazılmaz; kart 24 saat bekler, sahibi onaylarsa yazılır", async () => {
     const row = await kayit.createStanding(ids.ali, grant({ maxRecords: 1 }));
     const before = await counts();
-    assert.deepEqual(await morning(), { ran: 1, applied: 0, cards: 1, idle: 0, failed: 0, closed: 0 });
+    assert.deepEqual(await morning(), { ran: 1, applied: 0, cards: 1, idle: 0, failed: 0, closed: 0, skipped: 0 });
     assert.deepEqual(await target(), [], "sınır aşıldı: yazılmadı");
     const run = (await lastRun(row.id))!;
     assert.equal(run.status, "kart");
@@ -308,7 +312,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
 
   test("para sınırı aşılınca yalnız kart; süresi dolan kart hiçbir şey yazmaz", async () => {
     const row = await kayit.createStanding(ids.ali, grant({ maxRecords: 50, maxMoney: 1000 }));
-    assert.deepEqual(await morning(), { ran: 1, applied: 0, cards: 1, idle: 0, failed: 0, closed: 0 });
+    assert.deepEqual(await morning(), { ran: 1, applied: 0, cards: 1, idle: 0, failed: 0, closed: 0, skipped: 0 });
     const run = (await lastRun(row.id))!;
     assert.equal(run.status, "kart");
     assert.match(run.message, /^Para etkisi .*1\.500.*izninizin sınırı .*1\.000.*: yazılmadı, kart onayınızı bekliyor\.$/);
@@ -334,7 +338,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
       .values({ userId: ids.ali, tool: "vardiya_hafta_kopyala", template: { hedef: "gelecek_hafta" }, branch: "tuzla", weekdays: [1], maxRecords: 5, maxMoney: 2000, createdAt: created, expiresAt: new Date(created.getTime() + 400 * DAY) })
       .returning();
     const before = await counts();
-    assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 2 });
+    assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 2, skipped: 0 });
     assert.deepEqual(await counts(), before, "kapanan izin hiçbir şey yazmaz");
     for (const r of [a, b]) {
       const row = await standing(r.id);
@@ -392,7 +396,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
     for (const tool of ["fatura_odendi", "sayim_miktari"]) {
       await db.insert(s.assistantStanding).values({ userId: ids.ali, tool, template: {}, branch: "tuzla", weekdays: [1], maxRecords: 50, maxMoney: 1e9, expiresAt: new Date(Date.now() + 30 * DAY) });
     }
-    assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 2 });
+    assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 2, skipped: 0 });
     assert.deepEqual(await counts(), before);
     assert.ok((await db.select().from(s.assistantStanding)).every((r) => !r.active && r.closeReason === "İzin artık geçerli değil"));
   });
@@ -419,7 +423,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
         await tx`insert into integration_state (key, value) values ('donem.kapali', ${tx.json({ months: { "2026-12": { at: new Date().toISOString(), by: "Veli" } } })})`;
       });
       const r = await result!;
-      assert.deepEqual(r, { ran: 1, applied: 0, cards: 0, idle: 0, failed: 1, closed: 0 });
+      assert.deepEqual(r, { ran: 1, applied: 0, cards: 0, idle: 0, failed: 1, closed: 0, skipped: 0 });
     } finally {
       await other.end();
     }
@@ -496,7 +500,7 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
     process.env.ASISTAN_KAPALI = "1";
     try {
       const before = await counts();
-      assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0 });
+      assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0 });
       assert.deepEqual(await counts(), before);
       assert.equal((await standing(row.id)).lastRunDay, null);
     } finally {
@@ -513,10 +517,148 @@ describe("asistanın kalıcı izni ve hafızası: veritabanında", { skip: !SERV
     mock.timers.setTime(later.getTime());
     await db.insert(s.shifts).values(expected().map(([ref, d, kind, a, b]) => ({ branchId: "tuzla", date: addDays7(d as string), personRef: ref as string, userId: ref === `u:${ids.ayse}` ? ids.ayse : null, personName: ref === "n:zeynep" ? "Zeynep" : "Ayşe", kind: kind as "work", startMin: a as number, endMin: b as number, updatedByName: "Ali" })));
     const before = await counts();
-    assert.deepEqual(await morning(later), { ran: 1, applied: 0, cards: 0, idle: 1, failed: 0, closed: 0 });
+    assert.deepEqual(await morning(later), { ran: 1, applied: 0, cards: 0, idle: 1, failed: 0, closed: 0, skipped: 0 });
     assert.deepEqual(await counts(), before);
     assert.equal((await lastRun(row.id))!.status, "degisiklik-yok");
     assert.deepEqual(await bell.standingBell({ id: ids.ali, role: "admin" }, later), [], "yapılacak iş yoksa zil satırı yok");
+  });
+
+  // ------------------------------------------------ inceleme düzeltmeleri
+
+  test("vardiya kopyası elle yazılmış hücreyi ezmez: yalnız boş hücreler dolar; hepsi doluysa hiçbir şey yazılmaz; sohbetin kartı aynı", async () => {
+    // Müdür gelecek haftanın pazartesisine Ayşe için 12:00–15:00 yazmış (bu haftaki hücre 09:00–18:00)
+    await db.insert(s.shifts).values({ branchId: "tuzla", date: DST[0], personRef: `u:${ids.ayse}`, userId: ids.ayse, personName: "Ayşe", kind: "work", startMin: 720, endMin: 900, updatedByName: "Mehmet" });
+    // Sohbetin kartı (insan onaylar) değişmedi: kaynakta dolu hücre hedeftekini değiştirir
+    const chat = await plan.planOp({ id: ids.ali, role: "admin" }, "vardiya_hafta_kopyala", { sube: "tuzla", kaynakHafta: SRC(0), hedefHafta: DST[0] }, { scope: "tuzla", now: new Date() });
+    assert.equal(chat.subject, "2 kişi · 2 hücre");
+    assert.ok(chat.warnings.includes("Kaynakta boş olan günler hedefte olduğu gibi kalır; kaynakta olmayan kişilere dokunulmaz."));
+    await db.execute(sql`delete from assistant_ops`);
+    // Kalıcı izin: yalnız boş hücre (Zeynep salı) yazılır, Ayşe'nin hücresi kalır
+    const row = await kayit.createStanding(ids.ali, grant());
+    assert.deepEqual(await morning(), { ran: 1, applied: 1, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0 });
+    assert.deepEqual(await target(), [
+      [`u:${ids.ayse}`, DST[0], "work", 720, 900],
+      ["n:zeynep", DST[1], "work", 600, 1080],
+    ]);
+    const run = (await lastRun(row.id))!;
+    assert.equal(run.status, "yapildi", run.message);
+    const card = (await opRow(run.opId!)).preview as { card: { subject: string; warnings: string[] } };
+    assert.equal(card.card.subject, "1 kişi · 1 hücre");
+    assert.ok(card.card.warnings.some((w) => /yalnız hedefte boş olan hücrelere yazar/.test(w)), JSON.stringify(card.card.warnings));
+    // Ertesi pazartesi: hedefin (4 Ocak haftası) bütün hücreleri elle farklı yazılmış: hiçbir şey yazılmaz
+    const later = new Date(Date.now() + 7 * DAY);
+    mock.timers.setTime(later.getTime());
+    await db.insert(s.shifts).values([
+      { branchId: "tuzla", date: addDays7(DST[0]), personRef: `u:${ids.ayse}`, userId: ids.ayse, personName: "Ayşe", kind: "off", startMin: null, endMin: null, updatedByName: "Mehmet" },
+      { branchId: "tuzla", date: addDays7(DST[1]), personRef: "n:zeynep", userId: null, personName: "Zeynep", kind: "work", startMin: 780, endMin: 960, updatedByName: "Mehmet" },
+    ]);
+    const before = await counts();
+    assert.deepEqual(await morning(later), { ran: 1, applied: 0, cards: 0, idle: 1, failed: 0, closed: 0, skipped: 0 });
+    assert.deepEqual(await counts(), before);
+    const run2 = (await lastRun(row.id))!;
+    assert.equal(run2.status, "degisiklik-yok");
+    assert.match(run2.message, /doldurulacak boş hücre yok/);
+  });
+
+  test("şubesi pasife alınan izin kapanır ('Şubesi kapalı'), hiçbir şey yazılmaz; zile modele yazılmış soru gitmez", async () => {
+    const row = await kayit.createStanding(ids.ali, grant());
+    await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, "tuzla"));
+    try {
+      const before = await counts();
+      assert.deepEqual(await morning(), { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 1, skipped: 0 });
+      assert.deepEqual(await counts(), before);
+      const st = await standing(row.id);
+      assert.equal(st.active, false);
+      assert.equal(st.closeReason, "Şubesi kapalı");
+      const rows = await bell.standingBell({ id: ids.ali, role: "admin" });
+      assert.equal(rows.length, 1);
+      assert.match(rows[0].title, /^Kalıcı izin kapandı: /);
+      assert.match(rows[0].body, /^Kalıcı izin kapandı: şubesi kapalı\./);
+      assert.doesNotMatch(rows[0].body, /Kullanıcıya|Tümü/);
+    } finally {
+      await db.update(s.branches).set({ active: true }).where(eq(s.branches.id, "tuzla"));
+    }
+  });
+
+  test("önizlemenin sorusu (birden çok ürün eşleşti) zile sabit metinle düşer: 'yapılamadı', hiçbir şey yazılmaz, izin açık kalır", async () => {
+    const secret = process.env.KARAOKE_SYNC_SECRET;
+    process.env.KARAOKE_SYNC_SECRET = "kalici-izin-testi-site-baglantisi-anahtari-32+";
+    const [c] = await db.insert(s.categories).values({ name: "Kalıcı izin deneme", sortOrder: 99 }).returning({ id: s.categories.id });
+    await db.insert(s.products).values([
+      { categoryId: c.id, name: "Latte Sıcak", size: "M", price: 100, siteMenuId: "latte-sicak", siteMenuSlot: "M" },
+      { categoryId: c.id, name: "Latte Soğuk", size: "M", price: 110, siteMenuId: "latte-soguk", siteMenuSlot: "M" },
+    ]);
+    try {
+      const row = await kayit.createStanding(ids.ali, grant({ tool: "urun_tukendi_yap", template: { urun: "Latte" }, branch: null }));
+      const before = await counts();
+      assert.deepEqual(await morning(), { ran: 1, applied: 0, cards: 0, idle: 0, failed: 1, closed: 0, skipped: 0 });
+      assert.deepEqual(await counts(), before, "kart bile açılmadı");
+      const run = (await lastRun(row.id))!;
+      assert.equal(run.status, "yapilamadi");
+      assert.equal(run.message, runner.STANDING_AMBIGUOUS);
+      assert.equal((await standing(row.id)).active, true);
+      const rows = await bell.standingBell({ id: ids.ali, role: "admin" });
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].body, runner.STANDING_AMBIGUOUS);
+      assert.doesNotMatch(rows[0].body, /Kullanıcıya|sor\b/);
+    } finally {
+      await db.delete(s.products).where(eq(s.products.categoryId, c.id));
+      await db.delete(s.categories).where(eq(s.categories.id, c.id));
+      if (secret === undefined) delete process.env.KARAOKE_SYNC_SECRET;
+      else process.env.KARAOKE_SYNC_SECRET = secret;
+    }
+  });
+
+  test("süre yetmeyince başlanamayan izin iz bırakır (yapılamadı, zil, sayı); gün üstlenilmez, aynı gün yeniden koşan sabah işi uygular", async () => {
+    const a = await kayit.createStanding(ids.ali, grant());
+    const b = await kayit.createStanding(ids.ali, grant({ weekdays: [2] }));
+    const before = await counts();
+    // Sabah işinin son başlama anı geçmiş (Date sahte saatte: Date.now() de sahte)
+    cron = true;
+    jar = new Jar();
+    const r = await runner.runStandingPermissions(new Date(), { deadline: Date.now() - 1 }).finally(() => {
+      cron = false;
+    });
+    assert.deepEqual(r, { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 1 }, "yalnız günü gelen sayılır");
+    assert.deepEqual(await counts(), before);
+    const late = (await lastRun(a.id))!;
+    assert.equal(late.status, "yapilamadi");
+    assert.equal(late.message, runner.STANDING_LATE);
+    assert.equal((await standing(a.id)).lastRunDay, null, "gün üstlenilmedi");
+    assert.equal(await lastRun(b.id), null, "günü gelmeyen izne dokunulmadı");
+    const rows = await bell.standingBell({ id: ids.ali, role: "admin" });
+    assert.equal(rows.length, 1);
+    assert.match(rows[0].title, /^Asistan yapamadı: /);
+    const { asistanIzniStep } = await import("../src/lib/job-health");
+    assert.deepEqual(asistanIzniStep(r), { code: "ok", note: "1 izin süre yetmediği için çalışmadı" });
+    // Aynı gün yeniden koşan sabah işi uygular
+    assert.equal((await morning()).applied, 1);
+    assert.deepEqual(await target(), expected());
+    assert.equal((await lastRun(a.id))!.status, "yapildi");
+  });
+
+  test("üstlenilen çalıştırma sonuç gelene dek 'sonucu belirsiz' görünür (yarıda kesilirse zilde); sonuç gelince üzerine yazılır", async () => {
+    // Bu haftanın izni: ertesi pazartesi (28 Aralık) bu haftayı (21 Aralık) kopyalar
+    const row = await kayit.createStanding(ids.ali, grant({ template: { hedef: "bu_hafta" } }));
+    // İşlevin yarıda kesilmesi: gün üstlenildi, sonuç hiç yazılmadı
+    const day = "2026-12-21";
+    assert.ok(await kayit.claimStanding(row.id, day, { day, at: new Date().toISOString(), status: "belirsiz", message: runner.STANDING_INTERRUPTED }));
+    const st = await standing(row.id);
+    assert.equal(st.lastRunDay, day);
+    assert.equal((st.lastRun as StandingRun).status, "belirsiz");
+    const rows = await bell.standingBell({ id: ids.ali, role: "admin" });
+    assert.equal(rows.length, 1);
+    assert.match(rows[0].title, /^Asistanın işinin sonucu belirsiz: /);
+    assert.equal(rows[0].body, runner.STANDING_INTERRUPTED);
+    // O gün yeniden çalışmaz (iş yapılmış olabilir); ertesi seçili gün olağan sonucunu yazar
+    assert.equal((await morning()).ran, 0);
+    const later = new Date(Date.now() + 7 * DAY);
+    mock.timers.setTime(later.getTime());
+    assert.equal((await morning(later)).applied, 1);
+    const run = (await lastRun(row.id))!;
+    assert.equal(run.status, "yapildi", run.message);
+    assert.ok(run.opId);
+    assert.deepEqual(await target(), expected());
   });
 
   // ------------------------------------------------ hafıza

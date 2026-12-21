@@ -147,17 +147,35 @@ export async function openStanding(day: string): Promise<StandingRow[]> {
     .orderBy(asc(s.assistantStanding.id));
 }
 
+/** Açık ve bugün üstlenilmemiş satır */
+const notClaimed = (day: string) => and(eq(s.assistantStanding.active, true), or(isNull(s.assistantStanding.lastRunDay), ne(s.assistantStanding.lastRunDay, day)));
+
 /**
  * Bugünün çalıştırmasını üstlenir: açık ve bugün çalışmamış satır tek koşullu UPDATE ile bugüne yazılır. Satır dönmezse
- * (başka bir sabah işi aldı, izin kapandı) hiçbir şey yapılmaz: aynı izin aynı gün iki kez çalışmaz
+ * (başka bir sabah işi aldı, izin kapandı) hiçbir şey yapılmaz: aynı izin aynı gün iki kez çalışmaz. `pending`: sonuç gelene
+ * dek satırda duran sonuç ("sonucu belirsiz"; işlev yarıda kesilirse zil ve Ayarlar bunu gösterir)
  */
-export async function claimStanding(id: number, day: string): Promise<StandingRow | null> {
+export async function claimStanding(id: number, day: string, pending: StandingRun): Promise<StandingRow | null> {
   const [row] = await getDb()
     .update(s.assistantStanding)
-    .set({ lastRunDay: day })
-    .where(and(eq(s.assistantStanding.id, id), eq(s.assistantStanding.active, true), or(isNull(s.assistantStanding.lastRunDay), ne(s.assistantStanding.lastRunDay, day))))
+    .set({ lastRunDay: day, lastRun: pending })
+    .where(and(eq(s.assistantStanding.id, id), notClaimed(day)))
     .returning();
   return row ?? null;
+}
+
+/**
+ * Sabah işinin süresi yetmediği için başlanamayan izinlerin sonucu (tek UPDATE). Gün üstlenilmez; bu arada başka bir koşunun
+ * üstlendiği satırın sonucu ezilmez. Yazılan satır sayısı
+ */
+export async function markStandingLate(ids: readonly number[], day: string, result: StandingRun): Promise<number> {
+  if (!ids.length) return 0;
+  const rows = await getDb()
+    .update(s.assistantStanding)
+    .set({ lastRun: result })
+    .where(and(inArray(s.assistantStanding.id, [...ids]), notClaimed(day)))
+    .returning({ id: s.assistantStanding.id });
+  return rows.length;
 }
 
 /** Çalıştırmanın sonucu */
