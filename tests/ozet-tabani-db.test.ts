@@ -36,7 +36,7 @@ const DB_NAME = `laffogato_ozet_tabani_${process.pid}`;
 const NAIROBI_OZETI_SHA = "66f4cdd23c029b494dfdff7682c200c85c0d796e0307150d2fa31194fb87d541";
 
 const sha = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
-const bosluksuz = (v: string) => v.replace(/[\u00a0\u202f]/g, " ");
+const bosluksuz = (v: string | null) => (v ?? "").replace(/[\u00a0\u202f]/g, " ");
 
 describe("Haftalık özetin tabanı şube ayarından (PN09-taban), veritabanında", { skip: !SERVER_URL && "OZET_TABANI_TEST_DATABASE_URL yok" }, () => {
   let o: Ortam;
@@ -159,14 +159,14 @@ describe("Haftalık özetin tabanı şube ayarından (PN09-taban), veritabanınd
     const html = await sayfa(KENYA.id);
     const ke = bosluksuz(metin(html));
     assert.ok(ke.includes("Haftalık özetin tabanı"), "kart var");
-    assert.ok(ke.includes("Madde tabanı"), "madde alanı");
+    assert.ok(ke.includes("En küçük tutar"), "tutar alanı");
     assert.ok(ke.includes("Boş bırakırsanız 100 KES"), "varsayılan şubenin parasıyla");
     assert.match(html, /id="ozet-taban-birim"[^>]*>KES</, "alanın yanında para birimi");
-    assert.ok(!ke.includes("Stok farkı tabanı"), "stok farkı alanı yok (stok kaynağı kapalı)");
+    assert.ok(!ke.includes("Stok farkında en küçük tutar"), "stok farkı alanı yok (stok kaynağı kapalı)");
     for (const id of ["tuzla", "marina"]) {
       const tr = metin(await sayfa(id));
       assert.ok(!tr.includes("Haftalık özetin tabanı"), `${id}: kart yok`);
-      assert.ok(!tr.includes("Madde tabanı"), `${id}: alan yok`);
+      assert.ok(!tr.includes("En küçük tutar"), `${id}: alan yok`);
     }
   });
 });
