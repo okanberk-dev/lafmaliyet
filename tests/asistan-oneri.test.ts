@@ -1,0 +1,370 @@
+// Asistanın önerisi (Asistan 2, AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20, docs/planlar/asistan-2.md § 4.8), saf: içgörünün
+// taslağı (fiyat motorun önerdiği, yalnız ürün fiyatı kartına; zayi içgörüsüne öneri yok), fiyat verilmeyen okumada
+// içgörülerin bayt bayt aynı kalması, günde en çok 3 öneri, kapatılan ve kartında vazgeçilen önerinin 7 gün gelmemesi,
+// sohbete düşen mesajlar ve geçmiş satırı. Kaynak taraması: öneri yolu hiçbir yazma eylemini ve modeli çağırmaz, ses
+// kanalına araç eklenmez, düğmeler 44 px. Veritabanı yok; uçtan uca tests/asistan-oneri-db.test.ts.
+// Çalıştırma: npx tsx --test tests/asistan-oneri.test.ts
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { OP_META } from "../src/lib/assistant/op-contract";
+import { OP_INPUTS } from "../src/lib/assistant/op-specs";
+import {
+  isOneriIslemi,
+  ONERI_BASLIGI,
+  ONERI_ISLEMLERI,
+  ONERI_SINIR_DOLDU,
+  ONERI_SINIRI,
+  ONERI_SUSTURULDU,
+  oneriAcilisi,
+  oneriKimligi,
+  oneriMesajlari,
+  oneriSecimi,
+  onerisiz,
+  susturuldu,
+  type OneriKaydi,
+} from "../src/lib/assistant/oneri";
+import { cardHistoryLine, type OpCard } from "../src/lib/assistant/ops";
+import { historyForRequest, replyText } from "../src/lib/assistant/protocol";
+import {
+  fiyatOnerisi,
+  icgoruBirlestir,
+  maliyetOraniIcgorusu,
+  marjDusenIcgorusu,
+  subeIcgoruleri,
+  urunEtkisiOf,
+  type Icgoru,
+  type IcgoruOnerisi,
+  type SubeGirdisi,
+  type UrunEtkisi,
+} from "../src/lib/calc/icgoruler";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
+
+const ROOT = join(import.meta.dirname, "..");
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const nb = (v: string) => v.replace(/\u00a0/g, " ");
+
+const TUZLA = { id: "tuzla", name: "Tuzla" };
+
+/** price-impact.ts ProductImpact'in içgörüye giden alanları */
+const etki = (o: Partial<Parameters<typeof urunEtkisiOf>[0]> = {}): Parameters<typeof urunEtkisiOf>[0] => ({
+  key: "Latte|Medium",
+  name: "Latte",
+  size: "M",
+  ratioBefore: 0.24,
+  ratioAfter: 0.31,
+  marginBefore: 0.76,
+  marginAfter: 0.69,
+  statusBefore: "İyi",
+  statusAfter: "Dikkat",
+  price: 85,
+  suggestedPrice: 95,
+  basis: "target",
+  needsPrice: true,
+  ...o,
+});
+
+const urun = (o: Partial<UrunEtkisi> = {}, f: Partial<NonNullable<UrunEtkisi["fiyat"]>> | null = {}): UrunEtkisi => ({
+  ad: "Latte Medium",
+  oncekiOran: 0.24,
+  sonrakiOran: 0.31,
+  oncekiMarj: 0.76,
+  sonrakiMarj: 0.69,
+  oncekiDurum: "İyi",
+  sonrakiDurum: "Dikkat",
+  kapali: false,
+  ...(f === null ? {} : { fiyat: { urun: "Latte", boy: "M", fiyat: 85, onerilen: 95, dayanak: "target", gerekli: true, ...f } }),
+  ...o,
+});
+
+const oneri = (urunAdi: string, boy: "M" | "L" | "Tek" = "M", yeniFiyat = 95): IcgoruOnerisi => ({
+  islem: "urun_fiyati_degistir",
+  girdi: { urun: urunAdi, boy, yeniFiyat },
+  metin: `${urunAdi} fiyatı 85 ₺ → ${yeniFiyat} ₺`,
+  neden: "Önerilen fiyat hedef maliyet oranını tutturan fiyattır (ürün kartındaki önerilen fiyat).",
+});
+
+const icgoru = (id: string, o?: IcgoruOnerisi): Icgoru => ({
+  id,
+  tur: "maliyet-orani",
+  sube: TUZLA,
+  onem: "orta",
+  ton: "kotu",
+  siddet: 1,
+  baslik: id,
+  konu: id,
+  rakam: "",
+  neden: "",
+  href: "/panel/urunler",
+  ...(o ? { oneri: o } : {}),
+});
+
+const GUN = "2026-12-21";
+const NOW = new Date("2026-12-21T09:00:00Z");
+const gunOnce = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
+const kayit = (o: IcgoruOnerisi, r: Partial<OneriKaydi> = {}): OneriKaydi => ({ ...oneriKimligi(o), gun: GUN, kapatildi: null, acildi: null, kartDurumu: null, ...r });
+
+// ---------------------------------------------------------------- içgörünün taslağı
+
+test("urunEtkisiOf: fiyat yalnız istenince alınır; istenmeyince (ve eski girdide) alan yok, çıktı bayt bayt aynı", () => {
+  const eski = { key: "Latte|Medium", ratioBefore: 0.24, ratioAfter: 0.31, marginBefore: 0.76, marginAfter: 0.69, statusBefore: "İyi" as const, statusAfter: "Dikkat" as const };
+  // Tuzla ve Marina'nın bugünkü çıktısı: fiyat alanları gelse de fiyat istenmeyen okumada aynı JSON
+  assert.equal(JSON.stringify(urunEtkisiOf(etki())), JSON.stringify(urunEtkisiOf(eski)));
+  assert.equal("fiyat" in urunEtkisiOf(etki()), false);
+  assert.deepEqual(urunEtkisiOf(etki(), true).fiyat, { urun: "Latte", boy: "M", fiyat: 85, onerilen: 95, dayanak: "target", gerekli: true });
+  assert.equal(urunEtkisiOf(etki({ basis: "keep" }), true).fiyat?.dayanak, "keep");
+  // Bilinmeyen boy, eksik fiyat: fiyat yok (öneri çıkmaz)
+  assert.equal(urunEtkisiOf(etki({ size: "XL" }), true).fiyat, undefined);
+  assert.equal(urunEtkisiOf(etki({ price: undefined }), true).fiyat, undefined);
+  assert.equal(urunEtkisiOf(eski, true).fiyat, undefined);
+});
+
+test("fiyatOnerisi: motorun önerdiği fiyatla ürün fiyatı kartının taslağı; böyle kalsın, gerekmeyen ya da zaten yüksek fiyatta yok", () => {
+  const o = fiyatOnerisi(urun(), ANA_PARA_BICIMI);
+  assert.ok(o);
+  assert.equal(o.islem, "urun_fiyati_degistir");
+  assert.deepEqual(o.girdi, { urun: "Latte", boy: "M", yeniFiyat: 95 });
+  assert.equal(nb(o.metin), "Latte Medium fiyatı 85 ₺ → 95 ₺");
+  assert.match(o.neden, /hedef maliyet oranını/);
+  assert.match(fiyatOnerisi(urun({}, { dayanak: "keep" }), ANA_PARA_BICIMI)!.neden, /zammı fiyata yansıtır/);
+  // Taslak sözleşmenin kendi şemasından geçer (kart açılırken yeniden ayrıştırılır)
+  assert.ok(OP_INPUTS.urun_fiyati_degistir.safeParse(o.girdi).success);
+  assert.equal(fiyatOnerisi(urun({}, null), ANA_PARA_BICIMI), null, "fiyat bilgisi yok");
+  assert.equal(fiyatOnerisi(urun({ kapali: true }), ANA_PARA_BICIMI), null, "böyle kalsın");
+  assert.equal(fiyatOnerisi(urun({}, { gerekli: false }), ANA_PARA_BICIMI), null, "maliyet oranı hedefte");
+  assert.equal(fiyatOnerisi(urun({}, { onerilen: 85 }), ANA_PARA_BICIMI), null, "fiyat zaten önerilen");
+  assert.equal(fiyatOnerisi(urun({}, { onerilen: 80 }), ANA_PARA_BICIMI), null, "fiyat önerilenin üstünde");
+});
+
+test("maliyet ve marj içgörüsü: para verilirse listenin sırasıyla ilk uygun ürünün önerisi; öteki alanlar önerisizle aynı", () => {
+  const g = { sube: TUZLA, onek: false };
+  // En çok artan önce: B (9 puan) böyle kalsın denmiş değil ama fiyatı gerekmiyor; A (7 puan) önerilir
+  const list = [urun({ ad: "A M", sonrakiOran: 0.31 }, { urun: "A" }), urun({ ad: "B M", sonrakiOran: 0.33 }, { urun: "B", gerekli: false })];
+  const ile = maliyetOraniIcgorusu(g, list, ANA_PARA_BICIMI)!;
+  assert.equal(ile.oneri?.girdi.urun, "A");
+  assert.deepEqual(onerisiz(ile), maliyetOraniIcgorusu(g, list), "metin, sıra ve önem aynı");
+  assert.equal(JSON.stringify(maliyetOraniIcgorusu(g, list)), JSON.stringify(maliyetOraniIcgorusu(g, list.map((u) => urun({ ...u }, null)))));
+  // Hiçbir ürün uygun değilse alan yok
+  assert.equal("oneri" in maliyetOraniIcgorusu(g, [urun({}, { gerekli: false })], ANA_PARA_BICIMI)!, false);
+  const marj = marjDusenIcgorusu(g, [urun({ ad: "Mocha L", sonrakiMarj: 0.6 }, { urun: "Mocha", boy: "L", fiyat: 110, onerilen: 125 })], ANA_PARA_BICIMI)!;
+  assert.deepEqual(marj.oneri?.girdi, { urun: "Mocha", boy: "L", yeniFiyat: 125 });
+  assert.deepEqual(onerisiz(marj), marjDusenIcgorusu(g, [urun({ ad: "Mocha L", sonrakiMarj: 0.6 }, null)]));
+});
+
+test("şubenin içgörüleri: öneri yalnız ürün maliyeti ve marjda; zayi (fire) içgörüsü bilgi olarak kalır, önerisiz", () => {
+  const g: SubeGirdisi = {
+    sube: { ...TUZLA, openedOn: null },
+    today: GUN,
+    rows: [],
+    switchDays: {},
+    model: { ay: "2026-12", netCiro: 100_000, zayiMaliyeti: 9_000, personelOrani: null, urunler: [urun()] },
+  };
+  const list = subeIcgoruleri(g, false, ANA_PARA_BICIMI);
+  const turler = new Set(list.filter((x) => x.oneri).map((x) => x.tur));
+  assert.deepEqual([...turler].sort(), ["maliyet-orani", "marj-dusen"]);
+  const fire = list.find((x) => x.tur === "fire");
+  assert.ok(fire, "zayi içgörüsü çıkar");
+  assert.equal("oneri" in fire, false);
+  for (const x of list) if (x.oneri) assert.ok(isOneriIslemi(x.oneri.islem));
+});
+
+test("birleştirme: aynı öneriyi taşıyan ortak içgörü tek olur (öneriyle); taslak farklıysa her şubenin kendisi kalır", () => {
+  const model = (u: UrunEtkisi[]) => ({ ay: "2026-12", netCiro: null, zayiMaliyeti: 0, personelOrani: null, urunler: u });
+  const g = (id: string, u: UrunEtkisi[]): SubeGirdisi => ({ sube: { id, name: id, openedOn: null }, today: GUN, rows: [], switchDays: {}, model: model(u) });
+  const ayni = icgoruBirlestir([subeIcgoruleri(g("tuzla", [urun()]), true, ANA_PARA_BICIMI), subeIcgoruleri(g("marina", [urun()]), true, ANA_PARA_BICIMI)]);
+  const ortak = ayni.filter((x) => x.tur === "maliyet-orani");
+  assert.equal(ortak.length, 1);
+  assert.equal(ortak[0].sube, null);
+  assert.equal(ortak[0].oneri?.girdi.yeniFiyat, 95);
+  const farkli = icgoruBirlestir([subeIcgoruleri(g("tuzla", [urun()]), true, ANA_PARA_BICIMI), subeIcgoruleri(g("marina", [urun({}, { onerilen: 100 })]), true, ANA_PARA_BICIMI)]);
+  assert.equal(farkli.filter((x) => x.tur === "maliyet-orani").length, 2);
+});
+
+// ---------------------------------------------------------------- sözleşme
+
+test("öneri yalnız sözleşmesi olan işleme bağlanır: liste sözleşmelerde ve şemada var; başka ad öneri sayılmaz", () => {
+  for (const name of ONERI_ISLEMLERI) {
+    assert.ok(OP_META[name], `${name}: sözleşme yok`);
+    assert.ok(OP_INPUTS[name], `${name}: girdi şeması yok`);
+  }
+  assert.equal(isOneriIslemi("urun_fiyati_degistir"), true);
+  assert.equal(isOneriIslemi("zayi_ikram_ekle"), false);
+  assert.equal(isOneriIslemi("bilinmeyen"), false);
+  assert.equal(isOneriIslemi(undefined), false);
+  assert.deepEqual(ONERI_SINIRI, { gunluk: 3, susturGun: 7 });
+});
+
+test("önerinin kimliği: işlem, ürünün katlanmış adı ve boyu; tutar kimliğe girmez", () => {
+  assert.deepEqual(oneriKimligi(oneri("Latte", "M", 95)), oneriKimligi(oneri("  LATTE ", "M", 120)));
+  assert.deepEqual(oneriKimligi(oneri("Işıklı Çay")), oneriKimligi(oneri("ışıklı çay")));
+  assert.notDeepEqual(oneriKimligi(oneri("Latte", "M")), oneriKimligi(oneri("Latte", "L")));
+});
+
+// ---------------------------------------------------------------- sınır ve susturma
+
+test("günde en çok 3 öneri: dördüncü ve sonrası önerisiz; önerisiz içgörüler dokunulmadan kalır", () => {
+  const items = [icgoru("a", oneri("A")), icgoru("bos"), icgoru("b", oneri("B")), icgoru("c", oneri("C")), icgoru("d", oneri("D")), icgoru("e", oneri("E"))];
+  const r = oneriSecimi(items, [], GUN, NOW);
+  assert.deepEqual(
+    r.items.map((x) => x.oneri?.girdi.urun ?? null),
+    ["A", null, "B", "C", null, null],
+  );
+  assert.equal(r.yeni.length, 3);
+  assert.equal(r.items[1], items[1], "önerisiz içgörü aynı nesne");
+  // Öneri kaldırılınca öteki alanlar aynı
+  assert.deepEqual(r.items[4], onerisiz(items[4]));
+  assert.equal("oneri" in r.items[4], false);
+});
+
+test("bugün gösterilen öneri yine görünür, yeniden sayılmaz; sınır dolmuşsa yeni öneri gelmez", () => {
+  const bugun = [kayit(oneri("A")), kayit(oneri("B"))];
+  const r = oneriSecimi([icgoru("a", oneri("A")), icgoru("c", oneri("C")), icgoru("d", oneri("D"))], bugun, GUN, NOW);
+  assert.deepEqual(r.items.map((x) => x.oneri?.girdi.urun ?? null), ["A", "C", null]);
+  assert.deepEqual(r.yeni, [oneriKimligi(oneri("C"))]);
+  const dolu = [kayit(oneri("A")), kayit(oneri("B")), kayit(oneri("C"))];
+  const r2 = oneriSecimi([icgoru("d", oneri("D")), icgoru("b", oneri("B", "M", 110))], dolu, GUN, NOW);
+  assert.deepEqual(r2.items.map((x) => x.oneri?.girdi.urun ?? null), [null, "B"], "tutarı değişen B bugünkü öneri sayılır");
+  assert.deepEqual(r2.yeni, []);
+  // Dünün kaydı bugünün sınırına girmez
+  const dun = ["A", "B", "C"].map((u) => kayit(oneri(u), { gun: "2026-12-20" }));
+  assert.equal(oneriSecimi([icgoru("d", oneri("D"))], dun, GUN, NOW).yeni.length, 1);
+});
+
+test("aynı öneri iki içgörüde (maliyet ve marj aynı ürün): yalnız ilki taşır", () => {
+  const r = oneriSecimi([icgoru("m", oneri("Latte")), { ...icgoru("j", oneri("latte")), tur: "marj-dusen" }], [], GUN, NOW);
+  assert.equal(r.items[0].oneri?.girdi.urun, "Latte");
+  assert.equal(r.items[1].oneri, undefined);
+  assert.equal(r.yeni.length, 1);
+});
+
+test("kapatılan öneri 7 gün gelmez; 7 günden eskisi susturmaz", () => {
+  const o = oneri("Latte");
+  assert.equal(susturuldu([kayit(o, { gun: "2026-12-18", kapatildi: gunOnce(3) })], oneriKimligi(o), NOW), true);
+  assert.equal(susturuldu([kayit(o, { gun: "2026-12-14", kapatildi: gunOnce(7.01) })], oneriKimligi(o), NOW), false);
+  assert.equal(susturuldu([kayit(oneri("Mocha"), { kapatildi: gunOnce(1) })], oneriKimligi(o), NOW), false, "başka öneri");
+  const r = oneriSecimi([icgoru("a", o)], [kayit(o, { gun: "2026-12-18", kapatildi: gunOnce(3) })], GUN, NOW);
+  assert.equal(r.items[0].oneri, undefined);
+  assert.deepEqual(r.yeni, []);
+});
+
+test("kartında Vazgeç'e basılan öneri de 7 gün gelmez; süresi dolan ya da yapılan kart susturmaz", () => {
+  const o = oneri("Latte");
+  const k = oneriKimligi(o);
+  assert.equal(susturuldu([kayit(o, { acildi: gunOnce(2), kartDurumu: "cancelled" })], k, NOW), true);
+  assert.equal(susturuldu([kayit(o, { acildi: gunOnce(8), kartDurumu: "cancelled" })], k, NOW), false);
+  assert.equal(susturuldu([kayit(o, { acildi: gunOnce(1), kartDurumu: "expired" })], k, NOW), false);
+  assert.equal(susturuldu([kayit(o, { acildi: gunOnce(1), kartDurumu: "done" })], k, NOW), false);
+  assert.equal(susturuldu([kayit(o, { acildi: gunOnce(1), kartDurumu: "pending" })], k, NOW), false);
+});
+
+test("sözleşmesi olmayan işlemin önerisi düşer", () => {
+  const yabanci = { ...oneri("Latte"), islem: "zayi_ikram_ekle" } as unknown as IcgoruOnerisi;
+  const r = oneriSecimi([icgoru("a", yabanci)], [], GUN, NOW);
+  assert.equal(r.items[0].oneri, undefined);
+  assert.deepEqual(r.yeni, []);
+});
+
+test("kartı açma: susturulmuşsa ya da bugün gösterilmemiş öneride sınır dolduysa ret; bugün gösterilen açılır", () => {
+  const o = oneri("Latte");
+  const k = oneriKimligi(o);
+  assert.equal(oneriAcilisi([], k, GUN, NOW), null);
+  assert.equal(oneriAcilisi([kayit(o, { kapatildi: gunOnce(1) })], k, GUN, NOW), ONERI_SUSTURULDU);
+  const dolu = ["A", "B", "C"].map((u) => kayit(oneri(u)));
+  assert.equal(oneriAcilisi(dolu, k, GUN, NOW), ONERI_SINIR_DOLDU);
+  assert.equal(oneriAcilisi([...dolu.slice(0, 2), kayit(o)], k, GUN, NOW), null);
+  assert.match(ONERI_SUSTURULDU, /7 gün/);
+  assert.match(ONERI_SINIR_DOLDU, /3 öneri/);
+});
+
+// ---------------------------------------------------------------- sohbet
+
+const KART: OpCard = {
+  id: "00000000-0000-4000-8000-000000000001",
+  tool: "urun_fiyati_degistir",
+  title: "Latte (M) fiyatı 95 ₺ olsun",
+  subject: "Latte",
+  branch: "Bütün şubeler (menü ortak)",
+  day: "21 Aralık 2026 Pazartesi",
+  lines: [{ label: "Fiyat", from: "85 ₺", to: "95 ₺" }],
+  effects: [],
+  undo: "Kartın Geri al'ı",
+  undoable: true,
+  warnings: [],
+  note: null,
+  expiresAt: "2026-12-21T09:10:00.000Z",
+};
+
+test("sohbete düşen mesajlar: kullanıcının dokunuşu ve asistanın önerisi kartıyla (bekliyor); geçmişte öyle anılır", () => {
+  const o = oneri("Latte");
+  const msgs = oneriMesajlari(o, { ...KART, oneri: true });
+  assert.equal(msgs.length, 2);
+  assert.deepEqual(msgs[0], { role: "user", text: `Asistanın önerisini aç: ${o.metin}` });
+  assert.equal(msgs[1].role, "assistant");
+  assert.ok(msgs[1].text.startsWith(`${ONERI_BASLIGI}: ${o.metin}.`));
+  assert.match(msgs[1].text, /Onayla'ya basmadıkça hiçbir şey değişmez/);
+  assert.match(msgs[1].text, /7 gün gelmez/);
+  assert.equal(msgs[1].cards?.[0].status, "pending");
+  assert.equal(msgs[1].cards?.[0].card.oneri, true);
+  // Asistan sonraki turda kartı bilir: geçmişe kartın satırı gider
+  const history = historyForRequest(msgs);
+  assert.equal(history.length, 2);
+  assert.match(history[1].text, /\[Asistanın önerisi, onay kartı: Latte \(M\) fiyatı 95 ₺ olsun — /);
+  assert.equal(replyText(msgs[1]).includes("Asistanın önerisi, onay kartı"), true);
+});
+
+test("geçmiş satırı: öteki kartlarınki bayt bayt aynı", () => {
+  assert.equal(cardHistoryLine({ card: KART, status: "pending" }).startsWith("[Onay kartı: Latte (M) fiyatı 95 ₺ olsun — "), true);
+  assert.equal(cardHistoryLine({ card: { ...KART, oneri: true }, status: "pending" }).replace("Asistanın önerisi, onay kartı", "Onay kartı"), cardHistoryLine({ card: KART, status: "pending" }));
+});
+
+// ---------------------------------------------------------------- kaynak taraması
+
+const kod = (p: string) =>
+  read(p)
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+
+test("kaynak: öneri yolu yazma eylemi, uygulama, onay ya da model çağırmaz; yalnız planOp ile kart açar", () => {
+  for (const p of ["src/server/asistan-onerisi.ts", "src/server/actions/asistan-onerisi.ts", "src/lib/assistant/oneri.ts", "src/components/panel/assistant/oneri-seridi.tsx", "src/components/panel/assistant/assistant-inbox.ts"]) {
+    const src = kod(p);
+    const imports = [...src.matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]);
+    for (const i of imports) {
+      assert.doesNotMatch(i, /^@\/server\/actions\/(?!asistan-onerisi$)/, `${p}: yazma eylemi içe aktarılmış (${i})`);
+      assert.doesNotMatch(i, /assistant-ops\/(apply|confirm|contract|verify)$/, `${p}: uygulama ya da onay (${i})`);
+      assert.doesNotMatch(i, /@anthropic-ai|@\/server\/ai\/|asistan-ses|elevenlabs/i, `${p}: model ya da ses (${i})`);
+    }
+  }
+  const sunucu = kod("src/server/asistan-onerisi.ts");
+  assert.match(sunucu, /planOp\(\{ id: me\.id, role: "admin" \}, o\.islem, o\.girdi, \{ scope: ctx\.scope, now, oneri: true \}\)/);
+  // Yazılan tek tablo öneri kaydı
+  const yazilan = [...sunucu.matchAll(/\.(insert|update|delete)\(s\.(\w+)\)/g)].map((m) => m[2]);
+  assert.deepEqual([...new Set(yazilan)], ["assistantSuggestions"]);
+  // Sınır denetimi ile yazım aynı kilidin altında
+  assert.match(sunucu, /pg_advisory_xact_lock/);
+});
+
+test("kaynak: düğmelerin eylemleri yalnız yöneticinin; asistanın araçlarında ve ses kanalında yok", () => {
+  const eylem = kod("src/server/actions/asistan-onerisi.ts");
+  assert.equal([...eylem.matchAll(/^export async function (\w+)/gm)].length, 2);
+  assert.equal((eylem.match(/await requireAdmin\(\)/g) ?? []).length, 2);
+  const walk = (dir: string): string[] =>
+    readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
+  for (const p of [...walk("src/server/ai"), ...walk("src/server/asistan-ses"), ...walk("src/lib/asistan-ses")]) {
+    assert.doesNotMatch(read(p), /asistanOnerisini|asistan-onerisi|assistant\/oneri"/, `${p}: öneri yolu modele ya da sese açılmış`);
+  }
+});
+
+test("kaynak: şerit yalnız kartın tam hâlinde; düğmeler en az 44 px; sayfa öneriyi sunucunun seçimiyle verir", () => {
+  const kart = read("src/app/panel/icgoruler-card.tsx");
+  assert.match(kart, /footer=\{!kisa && x\.oneri \? <OneriSeridi oneri=\{x\.oneri\} \/> : undefined\}/);
+  const serit = read("src/components/panel/assistant/oneri-seridi.tsx");
+  const dugmeler = serit.split("<button").slice(1).map((d) => d.slice(0, d.indexOf("className=") + 200));
+  assert.equal(dugmeler.length, 2, "Kartı aç ve Kapat");
+  for (const d of dugmeler) assert.match(d, /className="[^"]*\bmin-h-11\b/, d);
+  const sayfa = read("src/app/panel/page.tsx");
+  assert.match(sayfa, /const gosterilen = await onerileriSec\(me, icgoruler\.items\);/);
+  assert.match(sayfa, /<IcgoruKarti items=\{gosterilen\}/);
+});

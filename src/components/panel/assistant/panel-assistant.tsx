@@ -78,6 +78,8 @@ const SesliAsistan = dynamic(() => import("./sesli-asistan").then((m) => m.Sesli
  * - İşlemler (docs/ASISTAN-ISLEMLER.md): asistan risksiz bir işi onay kartıyla önerir (`card` olayı; op-card.tsx).
  *   Kart yanıtın altında durur; Onayla'ya basılmadıkça hiçbir şey değişmez. Kartların son durumu da sekmede saklanır ve
  *   sonraki sorunun geçmişine kısa bir satır olarak gider.
+ * - Asistanın önerisi (AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20): İçgörüler kartındaki "Kartı aç"ın kartı gelen kutusundan
+ *   (assistant-inbox.ts) sohbetin sonuna düşer, yanıt akarken bitmesini bekler; model çağrılmaz.
  * - Sesli asistan (docs/ASISTAN-SES.md › Ekran): sunucu izin verdiyse (`sesli`) başlığın altında iki sekme: "Panel
  *   asistanı" (bu sohbet) ve "Sesli asistan" (ElevenLabs ajanı; sesli-asistan.tsx). Sekme değişince Claude sohbeti
  *   gizlenir ama durur; sesli görüşme pano kapanınca kapanır. Telefonda sesli asistan bir ekran açınca pano açık kalır.

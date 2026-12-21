@@ -14,6 +14,10 @@
  *
  * Ciro kuralı ay rakamınınki (src/lib/cash-revenue.ts dayRevenue: KDV dahil, ödenmez ve ikram hariç); gün durumları
  * Kıyas'ınki (src/lib/kiyas.ts: veri yok sıfır sayılmaz, benzerle benzer eşlenir).
+ *
+ * **Asistanın önerisi** (Asistan 2, AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20): ürün maliyeti içgörüleri, ürünün fiyatı verilmişse,
+ * `oneri` alanında ürün fiyatı kartının taslağını taşır (`fiyatOnerisi`; fiyat motorun önerdiği). Fiyat verilmeyen okumada
+ * (yabancı para birimli şube, testler) alan yoktur, öteki alanlar aynıdır.
  */
 
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
