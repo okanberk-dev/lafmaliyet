@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.123.0 (21 Aralık 2026)
+
+- Personelin isteği onaylanınca ya da reddedilince sonucu telefonuna bildirim olarak gidiyor; yöneticinin notu bildirimde yazmaz, panelde okunur.
+
 ## 0.122.1 (21 Aralık 2026)
 
 - Mal girişi ve reçete formları sayfa ilk açıldığında tarayıcıda uyumsuzluk uyarısı vermiyor; satır kutularının etiket ve ipucu bağlantıları ilk açılışta da doğru.
