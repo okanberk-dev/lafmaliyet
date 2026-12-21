@@ -21,7 +21,7 @@ import { closedPeriodsLocked, loadClosedPeriods } from "@/server/closed-period";
 import { supersedeHolds } from "@/server/data/price-holds";
 import { suspectFactorLine } from "@/server/data/purchase-lots-query";
 import { flagStockOnlyInvoices } from "@/server/data/stock-only-invoices";
-import { applyCreditOnArrival, arrivalLedgerBase, cardResolver, releaseInvoiceLinks, resettleAfterSync, trackedCardResolver, type TrackedCard, type Tx } from "@/server/cari/settle";
+import { applyCreditOnArrival, arrivalLedgerBase, releaseInvoiceLinks, resettleAfterSync, syncCardResolvers, trackedCardResolver, type TrackedCard, type Tx } from "@/server/cari/settle";
 import { loadPaidOnDelivery, loadPaymentsSince, type PaidOnDelivery } from "@/server/data/suppliers";
 import { sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -257,6 +257,11 @@ interface Ctx {
    * elle girilmiş "Ahmet Usta" ile Paraşüt'teki "AHMET YILMAZ" aynı karttaysa aynı ustadır
    */
   cardOf: CardOf;
+  /**
+   * Paraşüt iadesinin göndericisinin kartı (salesReturnOf): cardOf gibi, ama adla bulunan kartın geçerli vergi nosu
+   * gönderenin geçerli ve farklı vergi nosuyla çelişirse kart yok (aynı adlı başka firma; PARASUT-IADE 2)
+   */
+  returnCardOf: CardOf;
   /** Tutarı değişen faturalar: çalışmanın sonunda dağıtımları yeniden dengelenir (resettleAfterSync) */
   payableChanged: { id: number; from: number; to: number }[];
   /**
@@ -293,7 +298,9 @@ function salesReturnOf(
   from: { supplier: string; taxNumber: string | null; siteProducts?: boolean; contactType?: string | null },
   self: { billId?: string | null; eInvoiceId?: string | null },
 ): Omit<ReturnEntry, "seenAt"> {
-  const knownSupplier = ctx.cardOf(from.supplier, from.taxNumber) !== null || invoicedFrom(from, ctx.existing, self);
+  // Kart adla bulunduysa ve vergi nosu gönderenin geçerli ve farklı vergi nosuyla çelişiyorsa sayılmaz (invoicedFrom'daki
+  // kural; PARASUT-IADE 2)
+  const knownSupplier = ctx.returnCardOf(from.supplier, from.taxNumber) !== null || invoicedFrom(from, ctx.existing, self);
   const sender = salesReturnSender({ siteProducts: from.siteProducts, contactType: from.contactType, knownSupplier });
   return salesReturnEntry(base, sender, { supplier: from.supplier, taxNumber: from.taxNumber });
 }
@@ -889,7 +896,7 @@ async function openRun(trigger: "cron" | "manual" | "history", started: number, 
  */
 async function loadCtx(account: string, listed: Iterable<string> = [], client: ParasutClient | null = null): Promise<Ctx> {
   const db = getDb();
-  const [existingRows, rules, ignoredList, dueSeen, ublRows, paidOnDelivery, paymentsSince, trackedCard, cardOf, accountBranch, cardDefaults, closed, branches, categories] = await Promise.all([
+  const [existingRows, rules, ignoredList, dueSeen, ublRows, paidOnDelivery, paymentsSince, trackedCard, { cardOf, returnCardOf }, accountBranch, cardDefaults, closed, branches, categories] = await Promise.all([
     db
       .select({
         id: s.invoices.id,
@@ -930,7 +937,7 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     loadPaidOnDelivery(),
     loadPaymentsSince(account),
     trackedCardResolver(),
-    cardResolver(db),
+    syncCardResolvers(db),
     accountInvoiceBranch(account),
     db.select({ id: s.suppliers.id, defaultBranchId: s.suppliers.defaultBranchId, defaultCompanyWide: s.suppliers.defaultCompanyWide }).from(s.suppliers),
     loadClosedPeriods(db),
@@ -977,6 +984,7 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     returnsDrop: new Set(),
     trackedCard,
     cardOf,
+    returnCardOf,
     payableChanged: [],
     pesinTracked: [],
     closed,

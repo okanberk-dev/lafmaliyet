@@ -1997,6 +1997,31 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.doesNotMatch(again.summary, /iade/, "ertesi gün yeniden yazılmaz");
   });
 
+  // PARASUT-IADE 2: kart adla eşleşince vergi nosu çelişse de tedarikçi sayılıyordu
+  test("PARASUT-IADE 2: adla bulunan kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla çelişirse iade satış iadesi kalır", async () => {
+    const OTHER_VKN = "4000000004"; // geçerli, başka firma
+    const [card] = await db.insert(s.suppliers).values({ name: "Örnek Gıda", key: "örnek gıda", aliases: ["ÖRNEK GIDA A.Ş."], taxNumber: SUTAS.taxNumber }).returning();
+    try {
+      // Kartın adı, başka firmanın vergi nosu: aynı adlı başka firma (satış carisi); kartın vergi nosuyla gelen: tedarikçi
+      fake.eInvoices.set("871", eInvoice("871", { type: "IADE", date: daysAgo(4), contactName: "ÖRNEK GIDA A.Ş.", fromVkn: OTHER_VKN, net: 600 }));
+      fake.eInvoices.set("872", eInvoice("872", { type: "IADE", date: daysAgo(3), contactName: "ÖRNEK GIDA A.Ş.", fromVkn: SUTAS.taxNumber, net: 700 }));
+      // Vergi nosu olmayan gönderen: ad yeter (invoicedFrom gibi)
+      fake.eInvoices.set("873", eInvoice("873", { type: "IADE", date: daysAgo(2), contactName: "ÖRNEK GIDA A.Ş.", fromVkn: null, net: 800 }));
+      const r = await run();
+      assert.match(r.summary, /1 satış iadesi gider sayılmadı/);
+      assert.match(r.summary, /2 tedarikçiden iade e-faturası gider sayılmadı, kontrol edin/);
+      const [state] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "parasut.returns"));
+      const sales = (state.value as { sales: { id: string; sender?: string; supplier?: string }[] }).sales;
+      const byId = Object.fromEntries(sales.map((e) => [e.id, e]));
+      assert.equal(byId["ei:871"].sender, "customer", "vergi nosu kartınkiyle çelişiyor: kart sayılmadı");
+      assert.equal("supplier" in byId["ei:871"], false, "satış carisinin adı saklanmaz");
+      assert.deepEqual([byId["ei:872"].sender, byId["ei:873"].sender], ["supplier", "supplier"]);
+      assert.deepEqual(await rows(), [], "hiçbiri gider olarak açılmadı");
+    } finally {
+      await db.delete(s.suppliers).where(eq(s.suppliers.id, card.id));
+    }
+  });
+
   test("tarihi pencereden eski, sonradan girilen fatura kimlik sırasıyla alınır", async () => {
     fake.bills.set("301", bill("301", { date: daysAgo(3) }));
     await run();

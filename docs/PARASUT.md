@@ -315,6 +315,12 @@ iki yol da panelin okuduğu listelere değer:
   düşerdi, müşterinin tam adı tedarikçi olur, faturaların KDV toplamı kayardı.
 - Müşteri kartıyla girilmiş **normal** (iade türünde olmayan) gider faturası sessizce atılmaz: gerçek bir alış da
   olabilir. Kayıt kontrol bekleyen açılır, notunda "Paraşüt'te müşteri kartıyla girilmiş: satış iadesiyse silin" yazar.
+- **Tedarikçiden gelen iade e-faturası:** göndereni Tedarikçiler'de bir kart (ad, diğer ad ya da vergi no) ya da
+  panelde artı tutarlı faturası olan bir firmaysa iade yine gider sayılmaz, ama Paraşüt sayfasında ayrı uyarıdır
+  ("Tedarikçiden N iade e-faturası geldi"; adı ve vergi nosu saklanır). Faturalar'a eksi tutarla girilince ya da satırdaki
+  "Kapat"la listeden düşer. Ad aynı ama iki yanda da geçerli ve farklı vergi no varsa (kartta ya da faturada) aynı adlı
+  başka firmadır, satış carisi sayılır. Gönderenin vergi nosu kartın artı tutarlı bir faturasında o adla geçmişse çelişki
+  yoktur. Bu kural yalnız iadede: Faturalar'ın ve carinin tedarikçi kuralı (ad önce) değişmez.
 - Tedarikçi kartlı iade faturası (işaretlerden hiçbiri yok) eskisi gibi **eksi gider** yazılır, kalemleri alınan
   miktardan düşer.
 - **Tedarikçiye iade panele girmez:** Paraşüt bunu satış faturası olarak tutar, panel satış faturalarını okumaz.

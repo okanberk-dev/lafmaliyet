@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { returnSenderCard, supplierResolver } from "../src/app/panel/tedarikciler/logic";
 import { belgeParasi } from "../src/lib/format";
 import { eInvoiceToDraft, foreignCurrency, isSupplierReturn, shouldImportEInvoice } from "../src/server/parasut/einvoice";
 import type { Resource } from "../src/server/parasut/jsonapi";
@@ -464,4 +465,35 @@ test("PARASUT-IADE 4: döviz iadesi kendi para biriminde; Türk lirası iadesini
   assert.equal(belgeParasi(600, "eur"), "600\u00a0EUR");
   assert.equal(belgeParasi(600, ""), "—");
   assert.equal(belgeParasi(null, "USD"), "–");
+});
+
+// PARASUT-IADE 2: Tedarikçiler kartı adla eşleşince kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla çelişse
+// de tedarikçi sayılıyordu (kural yalnız invoicedFrom'daydı). Kural yalnız iade yolunda değişir
+test("PARASUT-IADE 2: adla bulunan kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla çelişirse kart sayılmaz", () => {
+  const SUTAS_VKN = "7810030532";
+  const OTHER_VKN = "4000000004"; // geçerli, başka firma
+  const cards = [{ id: 1, name: "Örnek Gıda", aliases: ["ÖRNEK GIDA A.Ş."], taxNumber: SUTAS_VKN }];
+  const { resolve } = supplierResolver(cards, []);
+  // Cari ve Faturalar'ın kuralı (ad önce) değişmez: kart adla bulunur
+  assert.equal(resolve("ÖRNEK GIDA A.Ş.", OTHER_VKN).card?.id, 1);
+  // İade yolunda: aynı ad, iki yanda da geçerli ve farklı vergi no → aynı adlı başka firma
+  assert.equal(returnSenderCard(resolve, "ÖRNEK GIDA A.Ş.", OTHER_VKN), null);
+  assert.equal(returnSenderCard(resolve, "Örnek Gıda", OTHER_VKN), null, "kartın adıyla da");
+  // Aynı vergi no, gönderenin vergi nosu yok ya da geçersiz, kartın vergi nosu yok: ad yeter (invoicedFrom gibi)
+  assert.equal(returnSenderCard(resolve, "ÖRNEK GIDA A.Ş.", SUTAS_VKN)?.id, 1);
+  assert.equal(returnSenderCard(resolve, "ÖRNEK GIDA A.Ş.", null)?.id, 1);
+  assert.equal(returnSenderCard(resolve, "ÖRNEK GIDA A.Ş.", "1234567891")?.id, 1, "kontrol hanesi tutmayan no ayırmaz");
+  const noTax = supplierResolver([{ ...cards[0], taxNumber: null }], []).resolve;
+  assert.equal(returnSenderCard(noTax, "ÖRNEK GIDA A.Ş.", OTHER_VKN)?.id, 1);
+  // Vergi noyla bulunan kart (ad farklı) çelişmez
+  assert.equal(returnSenderCard(resolve, "Başka Ad Ltd.", SUTAS_VKN)?.id, 1);
+  assert.equal(returnSenderCard(resolve, "Başka Ad Ltd.", OTHER_VKN), null, "kartsız");
+  // Gönderenin vergi nosu kartın bir alış faturasında o adla geçmiş: aynı tedarikçinin ikinci numarası, çelişki yok
+  const refs = [{ supplier: "ÖRNEK GIDA A.Ş.", supplierTaxNumber: OTHER_VKN }];
+  const withRef = supplierResolver(cards, refs).resolve;
+  assert.equal(returnSenderCard(withRef, "ÖRNEK GIDA A.Ş.", OTHER_VKN)?.id, 1);
+  // Numara yalnız eksi tutarlı bir faturada (iadenin kendisi ya da başka bir iade) geçiyorsa karta bağlamaz
+  assert.equal(returnSenderCard(withRef, "ÖRNEK GIDA A.Ş.", OTHER_VKN, resolve), null);
+  // Satış carisi (kart yok ve panelde faturası yok) → GİB kuralı
+  assert.equal(salesReturnSender({ knownSupplier: returnSenderCard(resolve, "ÖRNEK GIDA A.Ş.", OTHER_VKN) !== null }), "customer");
 });
