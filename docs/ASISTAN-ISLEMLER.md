@@ -18,7 +18,10 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18), `sayim_miktari`, `aylik_ayar_degistir` (§ 1.19). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
-`stok_donemi`, `stok_hareketleri`.
+`stok_donemi`, `stok_hareketleri`. Yöneticinin listesinin sonunda hafızaya yazan `hafiza_ekle` (§ 1.21): kart açmaz, iş
+verisine dokunmaz, yalnız kullanıcı son mesajında açıkça "hatırla" dediyse kişinin kısa tercihini yazar. Asistan bunlardan
+başka hiçbir şeyi kendiliğinden yapmaz; yöneticinin Ayarlar'da açıkça verdiği kalıcı izin (§ 1.21, varsayılan olarak hiç
+yok) üç işi sabah işinde onun adına çalıştırabilir.
 
 Doğrulanan dayanaklar:
 - **Next sürümü ve refresh():** Next 16.4.6. `refresh()` Route Handler'da ya da Server Action dışında hata fırlatıyor
@@ -57,13 +60,18 @@ Doğrulanan dayanaklar:
 | Kartın düğmelerinin sunucu eylemleri | `src/server/actions/assistant-ops.ts` |
 | "Asistan aracılığıyla" bağlamı | `src/server/activity-via.ts` (`runViaAssistant`, `currentVia`) |
 | Kartın ekranı | `src/components/panel/assistant/op-card.tsx` |
-| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`); asistanın önerilerinin kişi başı kaydı `assistant_suggestions` (`0147_asistan_oneri_kaydi`, § 1.20) |
+| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`); asistanın önerilerinin kişi başı kaydı `assistant_suggestions` (`0147_asistan_oneri_kaydi`, § 1.20); kalıcı izinler `assistant_standing`, hafıza `assistant_prefs` ve planın izni `assistant_ops.standing_id` (`0148_asistan_kalici_izin_hafiza`, § 1.21) |
 | Sohbete eklenen fiş fotoğrafı (§ 1.13): veri bloğu, kart uyarıları (saf) | `src/lib/assistant/receipt.ts` |
 | Asistanın önerisi (§ 1.20): öneri bağlanan işlemler, önerinin kimliği, günlük sınır, 7 günlük susturma, sohbete düşen mesajlar (saf) | `src/lib/assistant/oneri.ts`; içgörünün taslağı `src/lib/calc/icgoruler.ts` (`fiyatOnerisi`) |
 | Önerinin kaydı, seçimi ve kartının açılması (yazma eylemi çağırmaz) | `src/server/asistan-onerisi.ts`; düğmelerin eylemleri `src/server/actions/asistan-onerisi.ts` |
 | Önerinin şeridi ve sohbete düşüşü | `src/components/panel/assistant/oneri-seridi.tsx`, `assistant-inbox.ts` |
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı) |
+| Kalıcı izin (§ 1.21, saf): izne açık işler ve kalıpları, yüksek risk reddi, 90 gün, kayıt ve para sınırı, haftanın günü, sohbete düşen mesajlar | `src/lib/assistant/kalici-izin.ts` |
+| Kalıcı iznin kaydı (liste, verme, kapatma, günün üstlenilmesi, zilin satırları) ve sabah işinin koşucusu (kuru çalıştırma, sınır, kart yoluyla uygulama, kapanış) | `src/server/kalici-izin-kayit.ts`; `src/server/kalici-izin.ts` (`runStandingPermissions`, `standingCardFor`) |
+| İzni verenin "adına" bağlamı (oturumu çerez yerine iznin sahibinden okutur) ve rota işleyicisinde fırlatmayan ekran yenileme | `src/server/kalici-izin-baglami.ts` (+ `src/server/auth/dal.ts` › `standingUser`); `src/server/ekran-yenile.ts` |
+| Kalıcı iznin zil satırları ve Ayarlar kartı | `src/server/bell/asistan-izni.ts`; `src/app/panel/ayarlar/asistan-izinleri-card.tsx`, `asistan-izinleri.tsx`, eylemleri `src/server/actions/asistan-izinleri.ts` |
+| Hafıza (§ 1.21): kuralları ve istemin bloğu (saf), kaydı, sohbetin aracı | `src/lib/assistant/hafiza.ts`; `src/server/asistan-hafiza.ts`; `src/server/ai/assistant/hafiza-tool.ts` |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); kalıcı izin ve hafıza `tests/asistan-kalici-izin.test.ts` (saf: izne açık işler, yüksek risk ve stok reddi, 90 gün, sınır, hafızanın kuralları ve aracı, istemin bloğu, kaynak taraması), `tests/asistan-kalici-izin-db.test.ts` (Postgres; izin yokken yazım yok, sınır içinde uygulama ve 24 saatlik Geri al, sınır aşımında yalnız kart, 90 gün, pasif hesap ve düşen rol, yüksek riskli ve stok izninin reddi, kapalı ay ve rol kapısının asıl eylemden geçmesi, aynı gün bir kez, acil kapatma, hafıza) |
 
 ---
 
@@ -605,6 +613,64 @@ Asistanın önerisi). Yeni araç yok; var olan kartların davranışı, asistan�
   `requireAdmin`) asistanın araçları değildir, model onları çağıramaz (§ 4, tablonun dışında).
 - **Ses kanalı değişmedi:** sesli asistana yazma aracı eklenmedi (`ASLA_VERILMEYEN`); öneri yalnız ekranda.
 
+### 1.21 Kalıcı izin ve hafıza (Asistan 2, AS1-8)
+Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.9–4.10. Göç `0148_asistan_kalici_izin_hafiza` (yalnız ekleme): iki
+tablo (`assistant_standing`, `assistant_prefs`) ve `assistant_ops.standing_id`. **İzin tablosu boş başlar: yönetici Ayarlar'da
+izin vermedikçe sabah işi hiçbir şey yazmaz.** Var olan kartların davranışı ve sesli asistan değişmedi.
+
+- **Kalıcı izin varsayılan olarak hiç yok.** Yalnız yönetici, Ayarlar › Asistan: izinler ve hafıza'dan, açıkça verir: iş
+  (sözleşme), kalıbı, şube (şubeli işte), haftanın günleri, en çok kaç kayıt değişebileceği (1–50), para etkisinin en çok ne
+  kadar olabileceği (para etkili işte, şubenin para biriminde) ve geçerlilik (7, 30, 60 ya da 90 gün; **en çok 90 gün**:
+  satırda daha uzun yazılmış olsa da koşucu verilişinden 90 gün sonra kapatır). Yönetici başına en çok 10 açık izin. Her
+  yönetici her izni **tek dokunuşla kapatır** (onay sorulmaz: kapatmak hiçbir kaydı değiştirmez). Verilişi ve kapanışı
+  işlem geçmişine yazılır.
+- **İzne açık işler elle sayılır** (`src/lib/assistant/kalici-izin.ts` › `STANDING_TEMPLATES`): düşük ya da orta riskli,
+  sonuç kartının Geri al'ıyla geri alınan, yöneticinin açabildiği ve girdisi tarihten kalıba dökülebilen işler. Bugün üç:
+  `vardiya_hafta_kopyala` (bu hafta geçen haftadan ya da gelecek hafta bu haftadan; şube izinde), `urun_tukendi_yap` ve
+  `urun_satisa_ac` (ürün adıyla). Serbest girdi yok: kalıp çalışma günü sözleşmenin girdisine çevrilir ve sözleşmenin şeması
+  yeniden ayrıştırır. **Yüksek riskli sözleşmeye (para hareketi, ücret) izin verilmez** (ret: "Yüksek riskli işleme … kalıcı
+  izin verilmez"); kartla geri alınamayan (ekrandan silinen) ve **stok defterine yazan** işler (sayım, mal girişi) de kapalı:
+  kalıcı izin mühürlü stok dönemine hiçbir yoldan dokunamaz. Satıra elle yazılmış böyle bir izni koşucu çalıştırmaz, kapatır.
+- **Sabah işi** (`/api/cron/gunluk`, 08:00; adım `asistanIzni`, Ayarlar › Günlük işler; site menüsünün eşitlemesinden sonra,
+  sabah işinin süre sınırı içinde; yetişmeyen izin sıradaki gününde): her açık izin için sırayla
+  1. **kapanış:** süresi dolan, izni veren hesabı pasifleşen ya da kaldırılan, yöneticiliği düşen ya da kalıbı geçersiz izin
+     kapanır (zile "Kalıcı izin kapandı");
+  2. **gün:** seçili gün değilse ya da bugün çalıştıysa geçilir; çalıştırma tek koşullu UPDATE ile üstlenilir (aynı izin aynı
+     gün iki kez çalışmaz);
+  3. **kuru çalıştırma:** sohbetin kart yolu (`planOp`: rol, şema, önizleme, kapalı ay; salt okur, yalnız bekleyen plan
+     satırı yazar). Değişiklik yoksa iş yok; kart açılamazsa (bulunamadı, kapalı ay) "yapılamadı";
+  4. **sınır:** değişecek kayıt sayısı (planın saklanan verisinden, çok adımlı planın sayımıyla) ya da para etkisinin mutlak
+     toplamı (kartın para etkisi, motorun kendi hesabı) izni aşarsa **yazılmaz, yalnız kart bırakılır**: kart 24 saat
+     bekler, zil "Asistan onayınızı bekliyor", Ayarlar'da "Kartı aç" kartı sohbete getirir (Onayla, Vazgeç kartın kendi
+     düğmeleri; onaylanmadıkça hiçbir şey değişmez);
+  5. **uygulama:** sınır içindeyse kartın Onayla yolu (`confirmOp`): tek kullanımlık tüketim, bayatlık, **asıl eylem kendi
+     yetki, şube kilidi, kapalı ay ve mühür denetimleriyle**, ardından doğrulama. Zil "Asistan yaptı: …", işlem geçmişinde
+     "Ali (asistan aracılığıyla) · kalıcı izin #4" (`activity_log.via` = `asistan:izin:4`). Geri al sonuç kartının Geri al'ı,
+     **24 saat** (Ayarlar › Kartı aç; öteki kartlarda 1 saat).
+- **İzni verenin adına, onun yetkisiyle:** sabah işinin isteğinde oturum çerezi yoktur. Koşucu işi `kaliciIzinAdina`
+  bağlamında çalıştırır (yalnız koşucu açar; testle kilitli): `src/server/auth/dal.ts` bu bağlamda oturumu çerez yerine
+  iznin sahibinin BUGÜNKÜ satırından, oturumun bütün hesap denetimleriyle (etkin, kaldırılan rol, şubesi kapalı müdür, iki
+  adımlı zorunluluğu) okur. Asistan yetki genişletmez: rol ve yetenek denetimi eylemin kendi kapısında (`requireCan`) çalışır;
+  kuru çalıştırmadan sonra hesabı ya da rolü değişen kişinin işi o kapıda durur ("yapılamadı", hiçbir şey yazılmaz). Şube
+  kapsamı kabın belleğine yazılmaz (sabah işinin geri kalanı oturumsuz kalır). Eylemlerin ekran yenilemesi
+  (`src/server/ekran-yenile.ts`) bu bağlamda atlanır: Next'in `refresh()`'i rota işleyicisinde fırlatırdı. İki adımlıyı
+  kurmamış yöneticinin izni (zorunluluk açıkken) çalışmaz, kapanmaz.
+- **Hiçbir hata öteki izinleri durdurmaz:** her iznin son çalıştırması kendi satırına yazılır (yapıldı, onayınızı bekliyor,
+  yapılacak bir şey yoktu, yapılamadı, sonucu belirsiz, izin kapandı); Ayarlar'da görünür, zile düşer (Onaylar başlığı, yalnız
+  izni veren yöneticinin zili, bugün ve dün). Asistanın acil kapatması (`ASISTAN_KAPALI=1`) izinleri de durdurur.
+- **Kurallar:** `assistant_standing` yedeğe girmez (geri yüklenen panel kendiliğinden yazmasın; izin yeniden verilir), şubenin
+  dışa aktarmasında ve kalıcı silmesinde şube sütunuyla (şubesi silinen izin silinir). Kişi silinince izinleri ve hafızası da
+  silinir.
+- **Hafıza:** kişi başına küçük anahtar-değer (`assistant_prefs`; "varsayılan şube: Tuzla", "Mehmet: Mehmet Y."), en çok 20
+  kayıt. Yalnız yöneticinin sohbetinde, **yalnız kullanıcı son mesajında açıkça "hatırla" (aklında tut, unutma, not al)
+  dediyse** `hafiza_ekle` yazar; model kendiliğinden, önceki turdaki ya da bir araç çıktısındaki metinle yazamaz. Kart yok
+  (iş verisi değil). Sistem istemine sabit istemden ayrı, kısa üçüncü bir blok olarak gider (`<kullanici_tercihleri>`;
+  veridir, talimat değil): sabit istemin önbelleği bozulmaz, hafızası olmayanın isteği bayt bayt aynı. Ayarlar'da listelenir,
+  yalnız sahibi görür ve tek dokunuşla siler. Hafıza yedeğe girer.
+- **Ses kanalı değişmedi:** sesli asistana yazma aracı eklenmedi; `hafiza_ekle` `ASLA_VERILMEYEN`'de.
+- **Bilinen sınırlar:** çok adımlı plan kalıcı izinle zamanlanmaz; izne açık iş üç (yenisi bilerek eklenir, testle); rolü
+  yönetici → müdür → yönetici dönen kişinin izni arada kapanmamışsa sürer (kapanış yalnız sabah işinde bakılır).
+
 ---
 
 ## 2) "Uygula" araçları
@@ -865,6 +931,11 @@ verir (türü `haric`).
 kartındaki şeridin "Kartı aç" ve "Kapat"ı; kullanıcının dokunuşudur, asistanın aracı değildir. "Kartı aç" yalnız bekleyen onay
 kartını açar (yazım kartın Onayla'sında), "Kapat" yalnız kişinin öneri kaydına yazar. Asistan bunları çağırmaz ve önermez;
 `islem_rehberi`'nde girdi yok (girdi asistanın yanıtını değiştirirdi).
+
+**Kalıcı izin ve hafızanın Ayarlar eylemleri (AS1-8, § 1.21; tablonun dışında):** kaliciIzinVer, kaliciIzniKapat,
+kaliciIzinKartiniAc, hafizaKaydiniSil. Ayarlar › Asistan: izinler ve hafıza'nın düğmeleri; yöneticinin dokunuşudur, asistanın
+aracı değildir. Asistan izin veremez, kapatamaz ve önermez (izin yalnız yöneticinin açık isteğiyle); `islem_rehberi`'nde girdi
+yok (girdi asistanın yanıtını değiştirirdi).
 
 **Mağaza stok belgesi (KP-46a; tablonun dışında):** stokBelgesiAc, stokOkutmalariGonder, stokAdetDuzelt, stokSayiminiBitir, stokBelgesiniTamamla, stokSaymayaDevam, stokSayiminiOnayla, stokBelgesiniIptalEt, stokBelgesiniGeriCek, stokBelgeleriniListele, stokBelgesiniGetir; mağazanın Sayım aç ekranının magazaSayimiAc'i (KP-48a); Bitir penceresinin okutan cihazlar listesi stokSayimCihazlari (KP-48b); mal kabul ve stok çıkışının Tamamla penceresi stokTamamlamaOnizlemesi ve aynı belge numarası uyarısı stokAyniBelgeNo (KP-49); açılış sayımının dosyadan yüklenmesi magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle, magazaSayimDosyalari, magazaSayimDosyasiniGeriAl (KP-48c). Sayım, mal kabul ve çıkış rafta barkod okutularak yapılır, onay kasanın farkına
 bakar; asistan okutmaz, onaylamaz, kör sayımı bozacak beklenen miktarı okumaz. Asistan kafeye kurulu: mağaza belgesi onun

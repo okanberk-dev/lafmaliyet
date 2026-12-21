@@ -211,6 +211,26 @@ kartını hazırlar: vardiya (tek kişi, hafta, kopyalama, günü boşaltma), za
 Fiş fotoğrafı, sesli sekme ve çok adımlı plan müdürde yok; ayarlar, fiyat, personel ve ödemeler yöneticinin
 ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19).
 
+### Kalıcı izin ve hafıza
+
+21 Aralık 2026'dan yönetici, asistana belirli bir işi her sabah kendisi adına yapma izni verebilir: **Ayarlar › Asistan:
+izinler ve hafıza › Yeni izin**. Varsayılan olarak hiç izin yoktur; asistan izin vermez, istemez, önermez. Bugün üç iş
+seçilebilir: haftanın vardiyasını önceki haftadan kopyalamak (şube seçilir), bir ürünü Tükendi yapmak ve satışa açmak.
+İzinde günler, en çok kaç kaydın değişebileceği, para etkisinin en çok ne kadar olabileceği ve geçerlilik (en çok 90 gün)
+seçilir. Para hareketi ve ücret gibi yüksek riskli işlere izin verilmez.
+
+Seçili günün sabahı (08:00) asistan işi önce dener: değişecek kayıt sayısı ya da para etkisi sınırı aşarsa **hiçbir şey
+yazmaz**, onayınıza bir kart bırakır (zilde "Asistan onayınızı bekliyor"; kart 24 saat bekler, Ayarlar'daki **Kartı aç**
+sohbete getirir). Sınır içindeyse işi sizin adınıza ve sizin yetkinizle yapar; kapalı ay ve şube kilidi her zamanki gibi
+uygulanır. Zilde "Asistan yaptı: …", İşlem geçmişinde "… (asistan aracılığıyla) · kalıcı izin #4" görünür; **Geri al**
+24 saat Ayarlar'daki Kartı aç'tan. İzin Ayarlar'dan tek dokunuşla kapanır (her yönetici her izni kapatabilir); süresi
+dolunca, izni veren hesap pasifleşince ya da yöneticiliği kalkınca kendiliğinden kapanır.
+
+**Hafıza:** sohbette "bunu hatırla: varsayılan şube Tuzla" ya da "aklında tut, Mehmet = Mehmet Y." derseniz asistan bu kısa
+tercihi hafızasına yazar ve sonraki sorularda bilir (kişi başına en çok 20 kayıt). Siz açıkça "hatırla" demedikçe hiçbir şey
+yazmaz. Hafızayı yalnız siz görürsünüz; Ayarlar › Asistan: izinler ve hafıza'da listelenir ve tek dokunuşla silinir.
+Ayrıntı [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.21.
+
 ## Yapmadığı işler (rehber)
 
 Riskli ya da yapamadığı bir iş istenince asistan işi kendisi yapmaya çalışmaz: **İşlem rehberi**'ne bakar, ekranın
@@ -283,7 +303,8 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 - **Tarayıcıda:** etkin konuşma bu sekmenin oturum belleğinde (sessionStorage, kullanıcıya özel anahtar), en çok son
   40 mesaj; son 10 sohbetin görünen metni cihazın kalıcı deposunda (localStorage, kullanıcıya özel; yukarıda Sohbet
   geçmişi). Çıkışta ikisi de silinir.
-- **Sunucuda:** hiçbir mesaj saklanmaz; yalnız onay kartlarının planı (`assistant_ops`: araç, girdi, kartın içeriği,
+- **Sunucuda:** hiçbir mesaj saklanmaz; "hatırla" dediğiniz kısa tercihler (hafıza, kişi başına en çok 20; Ayarlar'dan
+  silinir) ve verdiğiniz kalıcı izinler saklanır; bir de onay kartlarının planı (`assistant_ops`: araç, girdi, kartın içeriği,
   durum, sonuç; denetim kaydıdır ve yedeğe girer, bekleyen kartlar girmez). Her soru `ai_calls` tablosuna tek satır yazar (tür `asistan`): kim sordu, ne
   zaman, model, süre, token sayıları, tutar (dolar), bitiş nedeni, kaç çağrı ve kaç araç çalıştığı. **Sorunun, yanıtın ve
   araç sonuçlarının metni yazılmaz.** Sunucu günlüğüne yalnız hata kodu ve Anthropic'in istek kimliği düşer; araç ve
@@ -388,7 +409,8 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 - **Ayarlar › Fotoğraftan okuma'yı kapatmak** Claude'a giden her isteği durdurur: asistan da kapanır (düğme görünür,
   pencere "kapalı" der). Okuma da kapanır.
 - **Yalnız asistanı kapatmak:** Vercel'de ortam değişkeni `ASISTAN_KAPALI=1` (yeniden yayın gerekir). Düğme kimseye
-  çizilmez, uç 404 döner; fotoğraftan okuma açık kalır.
+  çizilmez, uç 404 döner; kalıcı izinler de çalışmaz; fotoğraftan okuma açık kalır.
+- **Bir kalıcı izni kapatmak:** Ayarlar › Asistan: izinler ve hafıza › Kapat (tek dokunuş).
 - `ANTHROPIC_API_KEY` yoksa (yerel, önizleme) pencere "Asistan bu ortamda kurulu değil" der.
 
 ## Bilgi tabanı

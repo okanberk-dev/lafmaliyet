@@ -251,6 +251,18 @@ eylemler hiçbir sözleşmede yok.
    gelmez; "Kartı aç" taslağın motorun bugünkü önerisi olduğunu denetler; kayıt `assistant_suggestions` (göç
    `0147_asistan_oneri_kaydi`, genel adlı küçük tablo: AS1-8 kendi kaynağıyla yazabilir). Ses kanalına araç eklenmedi ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.20).
 8. **AS1-8 kalıcı izinler** (zamanlanmış), **hafıza**.
+   **Yapıldı (21 Aralık 2026):** `assistant_standing` (iş, kalıp, şube, haftanın günleri, en çok kayıt, en çok para etkisi,
+   en çok 90 gün) ve `assistant_prefs` (göç `0148_asistan_kalici_izin_hafiza`, yalnız ekleme; izin tablosu boş başlar).
+   Varsayılan olarak hiç izin yok: yalnız yönetici Ayarlar › Asistan: izinler ve hafıza'dan verir, her yönetici tek
+   dokunuşla kapatır. İzne açık işler üç (`vardiya_hafta_kopyala`, `urun_tukendi_yap`, `urun_satisa_ac`); yüksek riskli,
+   kartla geri alınamayan ve stok defterine yazan sözleşmeye izin verilmez. Sabah işi (`asistanIzni` adımı) izni önce kuru
+   çalıştırır (`planOp`), sınırı aşan çalıştırma yazmaz yalnız 24 saatlik kart bırakır, sınır içindeyse kartın Onayla yoluyla
+   (`confirmOp`: asıl eylemin yetki, kapalı ay ve mühür denetimleri) uygular, zile "Asistan yaptı" yazar; Geri al 24 saat.
+   Cron'un oturumsuz isteği için güvenli "adına" bağlamı: `kaliciIzinAdina` (yalnız koşucu) açıkken eylemin kapısı oturumu
+   iznin sahibinin bugünkü satırından okur; pasifleşen ya da yöneticiliği düşen kişinin izni kapanır, kuru çalıştırmadan
+   sonra düşen rol eylemin kapısında durur. Hafıza `hafiza_ekle` ile yalnız kullanıcının açık "hatırla" isteğinde yazılır,
+   istemde ayrı üçüncü blok (önbellek bozulmaz), Ayarlar'da listelenir ve silinir. Ses kanalına araç eklenmedi
+   ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.21).
 9. **AS1-9 değerlendirme seti CI'da**; EL1 ses kanalına taslak.
 
 Her dalga: kullanıcıya dönük → sürüm artar; para/personel dalgaları bağımsız incelemeden geçer.
