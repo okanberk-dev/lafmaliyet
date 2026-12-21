@@ -805,6 +805,27 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     tüketimi; 5.12.0'da kapandı; Paraşüt e-faturası ve eski kasa kaydı okuması, `tests/ubl.test.ts`, `tests/modpos-*.test.ts`)
     yükseltildi. Geliştirme araçlarında `typescript-eslint` 8.71.2 → 8.74.0 (içindeki `minimatch` 10.2.6 → 11.0.9;
     GHSA-g3hv-75wg-m249, orta) yalnız kilit dosyasında yükseltildi (`eslint-config-next`'in aralığı içinde).
+- **Bağımlılık açıkları (21 Aralık 2026): `npm audit` geliştirme araçları dahil yine 0 açık.** 18 Aralık'ta kilit
+  dosyasıyla kapanmayıp bilerek bırakılan exceljs zincirinin iki açığı (üst paketlerin aralığı yamalı sürüme izin
+  vermiyor) override ile kapandı; üst paketlerin kullandığı API'nin yeni sürümlerde aynı kaldığı denendi:
+  - `overrides` › `exceljs` › `unzipper` `0.12.5`: exceljs 4.4.0 `^0.10.11` ister (kendi 4.4.1 ön sürümü `^0.11.2`).
+    0.12.4 ve öncesinde zip diske açılırken hedef dizinle aynı önekli kardeş yol (`hedef` için `../hedef-kotu/…`)
+    denetimden geçip dışarı yazılabiliyordu (GHSA-2756-j7rr-9464, yüksek: Zip Slip). exceljs unzipper'dan yalnız akışlı
+    okuyucuda (`stream.xlsx.WorkbookReader`) `Parse`'ı kullanır ve hiçbir şeyi diske açmaz; panel o okuyucuyu da
+    çağırmaz (içe aktarma `xlsx.load` ile, JSZip), yani açık panele ulaşmıyordu. Yine de düzeltmenin geldiği sürüme
+    zorlanır: `Parse` aynı, unzipper'ın `fstream`/`rimraf` zinciri yerine `fs-extra` gelir.
+  - `overrides` › `archiver-utils` › `glob` `14.0.6`: archiver-utils 2.1.0 (archiver 5) ve 3.0.4 (zip-stream 4) glob
+    `^7` ister. 14.0.5 ve öncesinde kök ya da `cwd` yolunda süslü parantez varken mutlak `ignore` deseni sessizce
+    atlanıyordu (GHSA-c6wh-w8c3-cv3g, orta). archiver-utils glob'dan yalnız `glob.sync`'i (`file.expand`) kullanır; glob
+    9'dan beri geri çağırmalı `glob()` yok ama `sync` duruyor ve CommonJS'le yüklenir. exceljs `file.expand`'i hiç
+    çağırmaz (yazmada modül yalnız yüklenir). Geri çağırmalı API'yi kullanan `rimraf` 2 yalnız unzipper 0.10'un
+    `fstream`'i içindi; unzipper 0.12'yle ağaçtan çıktı. Kural `exceljs`'in değil `archiver-utils`'in altında: npm 10.9
+    `exceljs` altındaki kuralı kökte duran archiver-utils 2.1.0'ın glob'una uygulamıyor (7.2.3'te kalıyordu).
+  - İki sürüm de bilerek tam sabit (en küçük yamalı sürüm). Kilit dosyasında bu iki paket ve alt bağımlılıkları dışında
+    sürüm değişmedi; geliştirme araçlarının `@isaacs/nonrecursive-glob-match`'i 1.1.0'da kaldı (glob'un kendi kopyası
+    1.1.9). Deneme: `tests/bagimlilik-guvenlik.test.ts` (kilit ve kurulu sürümler, akışlı okuyucu, iki archiver-utils'in
+    `file.expand`'i, kardeş önekli yolun dışarı yazılmaması), içe aktarma (`tests/perakende-ice-aktarma*.test.ts`) ve
+    dışa aktarım testleri. exceljs bu paketleri yamalı sürüme bağlayınca ya da bırakınca satırlar ve test birlikte silinir.
 
   Yeni bir açık bilerek bırakılırsa gerekçesiyle buraya yazılır.
 - Veri yedeği: Neon'un otomatik nokta-zaman geri yüklemesi (point-in-time restore) küçük planlarda yalnız birkaç saat
