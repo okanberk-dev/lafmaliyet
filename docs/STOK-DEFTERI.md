@@ -292,7 +292,8 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   **tutar taslağa hiç yazılmaz** (alış tutarı ortak cihazda kalmaz; geri yüklenince yeniden yazılır). Geri yüklemede malzemesi artık
   listede olmayan satır gelmez ve kaç satır olduğu söylenir; fatura ve geçmiş gün yalnız yöneticide ve hâlâ seçilebiliyorsa gelir.
   Gönderim anahtarı korunduğu için yanıtı gelmeyen kayıttan sonra geri yüklenen taslak aynı malı ikinci kez yazmaz ("Bu kayıt zaten
-  yazılmıştı"). Dolu formla sayfadan (menü, sekme, şube seçici) çıkmak önce sorar: mal girişinin taslağı cihazda kalır, düzeltme
+  yazılmıştı"). Anahtar ilk gönderimin satırlarını tutar: ilk gönderimden sonra eklenen ya da değiştirilen satır o durumda yazılmaz ve
+  uyarı bunu açıkça söyler (Son kayıtlar'dan bakılıp eksik kalan yeni giriş olarak yazılır). Dolu formla sayfadan (menü, sekme, şube seçici) çıkmak önce sorar: mal girişinin taslağı cihazda kalır, düzeltme
   ve transferde yazılanlar kaybolur. Gizli pencerede ya da dolu depolamada form taslaksız çalışır. Sunucu, kayıt ve doğrulama
   değişmez.
 - **Tablo:** `stock_entries` (göç 0118, yalnız ekleme; geri almak için tablo düşürülür, yalnız elle girişler kaybolur). Gelir-gider'in

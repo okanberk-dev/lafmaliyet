@@ -23,6 +23,7 @@ import {
   entryDraftTitle,
   entryLeaveText,
   parseEntryDraft,
+  REPEATED_ENTRY_TEXT,
   restoreEntryDraft,
   staleEntryDraftKeys,
   type EntryDraft,
@@ -221,7 +222,10 @@ export function StockEntryForm({
           : await addStockEntries({ kind, date, lines: parsed, supplier: supplier.trim() || null, note: why || null, clientKey, branchId, invoiceId: kind === "giris" && invoiceId ? Number(invoiceId) : null });
       if (!r.ok) return void setError(r.error);
       forgetDraft();
-      toast.success(r.data.repeated ? "Bu kayıt zaten yazılmıştı" : `${STOCK_ENTRY_LABEL[kind]} kaydedildi · ${r.data.count} kalem`);
+      // Aynı gönderim anahtarı ikinci kez yazılmaz; anahtar ilk gönderimin satırlarını tutar. Yanıtı gelmeyen gönderimden ya da
+      // geri yüklenen taslaktan sonra satır eklendiyse ya da değiştirildiyse o satırlar yazılmamıştır: kullanıcıya açıkça söylenir
+      if (r.data.repeated) toast.warning("Bu kayıt zaten yazılmıştı", { description: REPEATED_ENTRY_TEXT, duration: 12_000 });
+      else toast.success(`${STOCK_ENTRY_LABEL[kind]} kaydedildi · ${r.data.count} kalem`);
       setInvoiceId("");
       setLines([blank()]);
       setSupplier("");

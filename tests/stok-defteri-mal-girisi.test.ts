@@ -18,6 +18,7 @@ import {
   entryDraftTitle,
   entryLeaveText,
   parseEntryDraft,
+  REPEATED_ENTRY_TEXT,
   restoreEntryDraft,
   staleEntryDraftKeys,
   type EntryDraft,
@@ -293,4 +294,12 @@ test("taslak: form kişi, şube ve iş günüyle kurulu; kayıtta ve Sil'de sili
   const page = readFileSync(new URL("../src/app/panel/sayim/mal-girisi/page.tsx", import.meta.url), "utf8");
   assert.match(page, /key=\{`\$\{branch\.id\}:\$\{today\}`\}/, "şube ya da gün değişince form baştan kurulur");
   assert.match(page, /userId=\{user\.id\}/);
+});
+
+test("taslak: aynı gönderimin ikinci kez gelişi kullanıcıya sonradan eklenen satırların yazılmadığını açıkça söyler", () => {
+  assert.match(REPEATED_ENTRY_TEXT, /ikinci kez yazmamak/);
+  assert.match(REPEATED_ENTRY_TEXT, /eklediyseniz ya da değiştirdiyseniz onlar kaydedilmedi/);
+  assert.match(REPEATED_ENTRY_TEXT, /Son kayıtlar/);
+  const form = readFileSync("src/app/panel/sayim/mal-girisi/entry-form.tsx", "utf8");
+  assert.match(form, /toast\.warning\("Bu kayıt zaten yazılmıştı", \{ description: REPEATED_ENTRY_TEXT/);
 });

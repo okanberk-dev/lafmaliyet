@@ -213,3 +213,10 @@ export function entryLeaveText(kept: boolean, amounts = false): { description: s
       }
     : { description: "Yazdığınız satırlar henüz kaydedilmedi; sayfadan çıkarsanız kaybolur.", confirmLabel: "Kaydetmeden çık", tone: "danger" };
 }
+
+/**
+ * Aynı gönderim anahtarıyla ikinci gönderimin bildirimi: sunucu ilk gönderimin satırlarını tutar, yenisini yazmaz. İlk
+ * gönderimden sonra eklenen ya da değiştirilen satır varsa yazılmamıştır; kullanıcı listeden bakıp eksiği yeni giriş yazar
+ */
+export const REPEATED_ENTRY_TEXT =
+  "Aynı malı ikinci kez yazmamak için bu gönderim yeniden yazılmadı. İlk gönderimden sonra satır eklediyseniz ya da değiştirdiyseniz onlar kaydedilmedi: Son kayıtlar'dan bakıp eksik kalanı yeni giriş olarak yazın.";
