@@ -69,20 +69,26 @@ kapalı ayları bugünkü bağlantı ve çarpanla yeniden yazılır). Geri dön�
 `docs/DEPLOY.md`'deki anahtar silme adımı uygulanır. Başlığın tarihi sürümün çıktığı gündür: birleştirme başka güne kalırsa `SURUM-NOTLARI.md`'de bu zincirin
 başlıkları o güne çevrilir. Panelde kod ve göç 22:00–03:00 birleşmez.
 
-**Dalda bekleyen (ana dala girmedi; haftalık yenilenmeden sonra sürer):**
-- `as1-4-cok-adimli-plan` (asistanda çok adımlı plan; yazıldı, göçü `0146`): bağımsız incelemesi yarım kaldı. Paraya
-  dokunduğu için inceleme ve düzeltme bitmeden zincire girmez; ana dalda göç numarası ilerlediyse dalın göçü yeniden üretilir.
-- `ozet-tabani-sube-ayari`: yalnız ara kayıt var (uygulama yarım); baştan ele alınır.
-- Kasa: `s08-uzaktan-dil-altyapi` (yazıldı, incelendi, düzeltildi), `s08-uzaktan-dil-ekranlar` (yazıldı, incelemesi
-  yarım), `pos-gerekceli-artiklar` (yazıldı, farkı okundu). Zincir sırası: altyapı → ekranlar → gerekçeli artıklar →
-  `kasa-kalanlar-belge` (başlanmadı); sürüm, `CHANGELOG.md` ve `DEMO_SURUM` zincir kurulurken yazılır, tek squash.
+**Panel zinciri ana dalda (20 Aralık, 17:31):** #572 merge commit'le girdi, sürüm **0.111.0**, Vercel dağıtımı hazır,
+sağlık denetimi temiz.
+
+**Kasa ana dalda (20 Aralık, 18:36):** #417 (squash) S-08'in 1. dilimini (`s08-uzaktan-dil-altyapi`: Uzaktan'ın ekran dili
+seçili mağaza şubesinden) ve `pos-gerekceli-artiklar`'ı (başka para birimli kasada eşleşmeyen ürünler satırı sakin bilgi)
+getirdi, sürüm **0.80.0**; güncelleme kanalı 0.80.0 veriyor. Denetim adımları yerelde yeşildi (Actions kilitli; "windows"
+işi yerelde koşulamadı).
+
+**Dalda bekleyen (taslak PR; inceleme bitmeden birleşmez, önce ana dal dala alınır):**
+- Panel #573 `as1-4-cok-adimli-plan` (asistanda çok adımlı plan; yazıldı, göçü `0146`): bağımsız incelemesi yarım kaldı.
+  Paraya dokunduğu için inceleme ve düzeltme bitmeden birleşmez; ana dalda göç numarası ilerlediyse dalın göçü yeniden
+  üretilir.
+- Panel #574 `ozet-tabani-sube-ayari`: yalnız ara kayıt var (uygulama yarım); baştan ele alınır.
+- Kasa #418 `s08-uzaktan-dil-ekranlar` (S-08'in 2. dilimi: Uzaktan'a özgü ekranlar): yazıldı, incelemesi yarım. Sonra
+  `kasa-kalanlar-belge` (başlanmadı). Sürüm, `CHANGELOG.md` ve `DEMO_SURUM` birleştirmede yazılır, tek squash.
 
 **Sıradaki (taban ana dal):** asistan dalgaları `as1-5-personel-recete` → `as1-6-sayim-ayar-mudur` → `as1-7-oneri-modu` →
 `as1-8-kalici-izin-hafiza` → `as1-9-degerlendirme-seti`; bağımsızlar `parasut-iade-aciklari`, `p4-kirilgan-testler`,
-`parasut-kapali-ay-testleri` (#570'in son doğrulamasında testlerden kaçan üç mutasyon; kod üçünde de doğru, yalnız test
-eksik: (1) öneri kalkınca yalnız o hammaddenin kapalı ay satırı yazılır, ayın öbür hammaddesi donmuş kalır; (2) hesap günü
-kuralına geçiş "Kapalı aya işle" kararıyla yapılınca bekleyen öneriler kümesi yine yazılır; (3) aynı hammaddenin yeni
-faturasının önerisi eskisinin yerini alınca eski önerinin ürünü kümede kalır).
+`parasut-kapali-ay-testleri` (✓ yazıldı, PR #576: #570'in son doğrulamasında testlerden kaçan üç dal için test;
+üç mutasyonun her biri yalnız kendi testini düşürüyor; birleşmeyi bekliyor).
 Ardından 20 Aralık keşfinin süzgeçten "yap" diye geçen 21 dilimi (dalga 4). Panel: `fatura-belgesiz-suzgec`,
 `ay-kapat-on-kontrol`, `mal-girisi-taslak`, `odemeler-odeme-listesi`, `istek-sonucu-bildirimi`,
 `kontrol-hatirlatma-bildirimi`, `karaoke-ters-cakisma`, `islem-gecmisi-tamami`, `magaza-stok-ozeti-indir`,
@@ -1827,10 +1833,11 @@ cirosu (Uzaktan › Raporlar).
 ## 5. Sahipte
 
 **20 Aralık'tan sorular**
-- Tedarikçi dökümündeki iki tutar sütunu (ETİKET ve KASA) hangi para biriminde? Dosya yazmıyor. İçe aktarma tutarı
-  çevirmeden şubenin parası sayar; KASA'yı satış fiyatı, ETİKET'i liste fiyatı yazar (her satırda KASA, ETİKET'in yarısı).
-  Mağaza gerçekten KASA fiyatından mı satıyor? Yanıt farklıysa yükleme yapılmaz, eşleme düzeltilir. Dosyayı sahip yükler:
-  Mağaza › Ürünler › İçe aktar; ön izleme ne yazılacağını gösterir, yükleme geri alınabilir.
+- ~~Tedarikçi dökümündeki ETİKET ve KASA hangi para biriminde?~~ **Yanıtlandı (sahip, 20 Aralık akşamı): "Madame Coco
+  Kenya'da, ona göre; önerdiğin gibi devam et."** Tutarlar Kenya şubesinin parasıdır (şilin), çevrim yok; eşleme önerildiği
+  gibi kalır: KASA satış fiyatı, ETİKET liste fiyatı. Kodda değişiklik gerekmedi (0.111.0 böyle çalışıyor). Dosyayı sahip
+  yükler: Kenya mağazası seçiliyken Mağaza › Ürünler › İçe aktar; ön izleme ne yazılacağını gösterir, yükleme geri
+  alınabilir. Kenya'da Paraşüt yok (yalnız Türkiye şubeleri), döküm Paraşüt'e dokunmaz.
 - Zayi kaydı düzeltilebilsin mi? Bugün yalnız eklenir ve silinir; düzeltme geçmiş ayın maliyetini değiştirir.
 - Raf etiketi çıktısı (KP-52) ve fiyatsız hediye fişi (KP-36) kasa planında sahibe bağlı duruyor; istenirse dilim olur.
 - Tedarikçi dökümünde kategorisi bilerek boş bırakılan yedi madde kodu öneki var (banyo seti, "royal set", karışık bir
