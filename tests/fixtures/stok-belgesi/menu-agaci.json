@@ -462,9 +462,9 @@
    [
     "bugun|/panel/bugun",
     "siparisler|/panel/siparisler",
+    "asistan|",
     "onaylar|/panel/onaylar",
-    "kasa|/panel/kasa",
-    "zayi|/panel/zayi"
+    "kasa|/panel/kasa"
    ]
   ],
   "tabs": {
@@ -1044,9 +1044,9 @@
    [
     "bugun|/panel/bugun",
     "siparisler|/panel/siparisler",
+    "asistan|",
     "onaylar|/panel/onaylar",
-    "kasa|/panel/kasa",
-    "zayi|/panel/zayi"
+    "kasa|/panel/kasa"
    ]
   ],
   "tabs": {
@@ -1644,9 +1644,9 @@
    [
     "bugun|/panel/bugun",
     "siparisler|/panel/siparisler",
+    "asistan|",
     "onaylar|/panel/onaylar",
-    "kasa|/panel/kasa",
-    "zayi|/panel/zayi"
+    "kasa|/panel/kasa"
    ]
   ],
   "tabs": {
