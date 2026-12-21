@@ -2,6 +2,7 @@
 // AsilPOS kurucusunun indirme bağlantısı tek e-postada. Saf (tests/asilpos-kurulum.test.ts).
 
 import { button, divider, emailShell, heading, para } from "@/lib/email-kit";
+import { MARKA_YONETIM_PANELI, type EpostaMarkasi } from "@/lib/eposta-marka";
 
 export interface KurulumMail {
   branchName: string;
@@ -13,13 +14,16 @@ export interface KurulumMail {
   loginUrl: string;
   /** Bağlantının son günü (gösterim metni) */
   until: string;
+  /** Şubenin markası (src/lib/eposta-marka.ts): mağaza ve yurt dışı şubesinde "asil"; verilmezse L'Affogato */
+  marka?: EpostaMarkasi;
   /** Şubenin Uzaktan anahtarı bekleniyor (src/lib/asilpos/uzaktan-anahtari.ts): e-posta uzaktan yönetimi vaat etmez */
   uzaktanBekliyor?: boolean;
 }
 
 export function kurulumMail(m: KurulumMail): { subject: string; html: string; text: string } {
   const subject = `${m.branchName} şubesi: AsilPOS kurulumu`;
-  const lead = `${m.branchName} şubesi L'Affogato'ya eklendi. Kasa bilgisayarına AsilPOS'u aşağıdaki bağlantıyla kurun; kasa şubeye kendiliğinden bağlanır.`;
+  const asil = m.marka === "asil";
+  const lead = `${m.branchName} şubesi ${asil ? `${MARKA_YONETIM_PANELI.asil}ine` : "L'Affogato'ya"} eklendi. Kasa bilgisayarına AsilPOS'u aşağıdaki bağlantıyla kurun; kasa şubeye kendiliğinden bağlanır.`;
   const html = emailShell({
     subject,
     preheader: lead,
@@ -31,7 +35,8 @@ ${m.inviteUrl ? `${divider(28)}
 ${para("Şubenin yönetim paneli hesabı da açıldı. Parolanızı belirleyin; AsilPOS indirme bağlantısı Hesabım sayfasında da durur.", { top: 20 })}
 ${button(m.inviteUrl, "Parolamı belirle", { top: 16, secondary: true })}` : `${divider(28)}
 ${para(`İndirme bağlantısı panelde Hesabım sayfasında da durur: ${m.loginUrl}`, { top: 20, muted: true, size: 14 })}`}`,
-    footer: "Bu e-posta L'Affogato yönetim panelinden gönderildi. Bağlantıyı kimseyle paylaşmayın.",
+    footer: `Bu e-posta ${MARKA_YONETIM_PANELI[m.marka ?? "laffogato"]}inden gönderildi. Bağlantıyı kimseyle paylaşmayın.`,
+    marka: m.marka,
   });
   const text = [
     `${m.branchName} şubesi: AsilPOS kurulumu`,

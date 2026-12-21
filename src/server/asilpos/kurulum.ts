@@ -12,6 +12,7 @@ import { isBranchAccount, kurulumBaglantilari, kurulumDurumu, kurulumLink, KURUL
 import { kurulumMail } from "@/lib/asilpos/kurulum-mail";
 import { uzaktanDurumu, type UzaktanSubesi } from "@/lib/asilpos/uzaktan-anahtari";
 import { siteBagli } from "@/lib/branch-features";
+import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { appUrl } from "@/server/auth/tokens";
 import { KASA_PROFILI_SUTUNLARI } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -80,14 +81,16 @@ export async function revokePendingInstalls(tx: Pick<DB, "update">, branchId: st
 
 /**
  * Kurulum e-postası: indirme bağlantısı ve (varsa) şube hesabının davet bağlantısı. E-posta kurulu değilse gönderilmez.
- * `sube` (ülkesi ve iş türüyle): şubenin Uzaktan anahtarı beklenirken e-posta uzaktan yönetimi vaat etmez
+ * `sube` (ülkesi ve iş türüyle): mağaza ve yurt dışı şubesinde e-posta L'Affogato markası taşımaz (src/lib/eposta-marka.ts)
+ * ve şubenin Uzaktan anahtarı beklenirken uzaktan yönetimi vaat etmez
  */
 export async function sendInstallMail(o: { to: string; branchName: string; sube: UzaktanSubesi; link: string; expiresAt: Date; inviteRaw: string | null }): Promise<{ ok: boolean; error?: string }> {
   if (!isEmailConfigured()) return { ok: false, error: "E-posta gönderimi kurulu değil (RESEND_API_KEY)" };
   const base = appUrl();
-  const mail = kurulumMail({ branchName: o.branchName, downloadUrl: o.link, inviteUrl: o.inviteRaw ? accessLink(base, o.inviteRaw) : null, loginUrl: `${base}/giris`, until: formatExpiry(o.expiresAt.toISOString()), uzaktanBekliyor: uzaktanDurumu(o.sube).durum === "bekliyor" });
+  const marka = epostaMarkasi(o.sube);
+  const mail = kurulumMail({ branchName: o.branchName, downloadUrl: o.link, inviteUrl: o.inviteRaw ? accessLink(base, o.inviteRaw) : null, loginUrl: `${base}/giris`, until: formatExpiry(o.expiresAt.toISOString()), marka, uzaktanBekliyor: uzaktanDurumu(o.sube).durum === "bekliyor" });
   const notify = await loadNotifySettings();
-  const res = await sendEmail({ from: resolveFrom(notify.from), to: [o.to], subject: mail.subject, html: mail.html, text: mail.text });
+  const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: [o.to], subject: mail.subject, html: mail.html, text: mail.text });
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
 

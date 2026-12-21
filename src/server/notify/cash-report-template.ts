@@ -26,6 +26,7 @@ import {
 } from "@/lib/cash-report";
 import { cashSectionsHtml, cashSectionsText } from "@/lib/cash-text-email";
 import { button, C, callout, emailShell, esc, FONT, section, type Row } from "@/lib/email-kit";
+import type { EpostaMarkasi } from "@/lib/eposta-marka";
 import type { ParaBicimi } from "@/lib/format";
 import { kasaHal } from "@/lib/asilpos/kasa-adi";
 import { asilposIkramCheck, type AsilposZKinds } from "@/lib/asilpos/ikram";
@@ -103,6 +104,8 @@ export function renderCashReport(
      * ("Sayım kilitlendikten sonra değişti: 6.400 ₺ → 6.450 ₺"). Yoksa yazılmaz
      */
     blindCount?: string | null;
+    /** Raporun şubesinin markası (src/lib/eposta-marka.ts): başlık satırı, logo; verilmezse L'Affogato */
+    marka?: EpostaMarkasi;
   } & CashReportExtras &
     CashReportIntegrity,
 ) {
@@ -189,6 +192,7 @@ export function renderCashReport(
 ${extras.join("\n")}
 ${button(link, "Panelde aç")}`,
     footer: "Bu e-posta kasa raporu alıcılarına gönderildi. Adresleri panelde Kasa raporu sayfasından değiştirebilirsiniz.",
+    marka: meta.marka,
   });
 
   // Düz metin: WhatsApp metni (yöneticinin satırlarıyla, yıldızsız), sonra WhatsApp'ta olmayanlar

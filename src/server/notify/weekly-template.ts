@@ -6,6 +6,7 @@
  */
 
 import { button, C, callout, emailShell, esc, FONT, heading, para, TABLE } from "@/lib/email-kit";
+import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { longDateTR } from "@/lib/reminders";
 import type { WeeklyItem, WeeklySummary } from "@/lib/weekly/core";
 import { failedText, headlineOf, subjectOf, weekRangeText } from "@/lib/weekly/text";
@@ -45,7 +46,7 @@ function itemRow(item: WeeklyItem, i: number): string {
 </tr>`;
 }
 
-export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: boolean; sube?: string }): { subject: string; html: string; text: string } {
+export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: boolean; sube?: string; marka?: EpostaMarkasi }): { subject: string; html: string; text: string } {
   const sample = Boolean(o.sample);
   const range = weekRangeText(s.week.lastFrom, s.week.lastTo);
   // Yabancı para birimli şubenin ayrı özeti (PN09): konu ve üst satır şubenin adıyla başlar (Türk lirası özeti değişmez)
@@ -82,10 +83,11 @@ export function renderWeekly(s: WeeklySummary, o: { today: string; sample?: bool
     dateLabel: longDateTR(o.today),
     cardHtml,
     footer: WEEKLY_FOOTER,
+    marka: o.marka,
   });
 
   const text = [
-    `L'Affogato · ${eyebrow}`,
+    `${MARKA_ADI[o.marka ?? "laffogato"]} · ${eyebrow}`,
     subject,
     ...(sample ? [SAMPLE_LINE] : []),
     ...(n ? [] : [QUIET_LINE]),

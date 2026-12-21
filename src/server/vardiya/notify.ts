@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { and, count, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { after } from "next/server";
 
+import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
 import { addDays, todayTR } from "@/lib/reminders";
 import { missingPlans, planReminderText, planReminderWeek, shiftChangeNotice, type ShiftChange } from "@/lib/vardiya-bildirim";
 import { listBranches } from "@/server/branches";
@@ -61,7 +62,7 @@ export async function sendShiftChangeNotices(db: DB, changes: readonly ShiftChan
   if (!byUser.size) return run;
   const [users, branches] = await Promise.all([
     db
-      .select({ id: s.users.id, name: s.users.name, email: s.users.email })
+      .select({ id: s.users.id, name: s.users.name, email: s.users.email, branchId: s.users.branchId })
       .from(s.users)
       .where(and(inArray(s.users.id, [...byUser.keys()]), reachableUser(), ne(s.users.role, "accountant"))),
     listBranches(db),
@@ -84,9 +85,11 @@ export async function sendShiftChangeNotices(db: DB, changes: readonly ShiftChan
       run.skipped++;
       continue;
     }
-    const msg = renderShiftChange({ name: u.name, title: notice.title, branchName: branch.name, week: notice.week, lines: notice.lines, url: notice.url }, todayTR());
+    // Kişinin kilitli olduğu şubenin markası: mağaza personelinin e-postasında L'Affogato yok
+    const marka = epostaMarkasiOf(branches, u.branchId);
+    const msg = renderShiftChange({ name: u.name, title: notice.title, branchName: branch.name, week: notice.week, lines: notice.lines, url: notice.url, marka }, todayTR());
     const idem = createHash("sha256").update(`vardiya:${u.id}:${branch.id}:${notice.lines.join("|")}`).digest("hex");
-    const res = await sendEmail({ from: mail.from, to: [u.email], ...msg, idempotencyKey: `vardiya-${idem}` }, { attempts: 2 });
+    const res = await sendEmail({ from: markaliGonderen(mail.from, marka), to: [u.email], ...msg, idempotencyKey: `vardiya-${idem}` }, { attempts: 2 });
     if (res.ok) run.emailed++;
     else {
       run.failed++;
