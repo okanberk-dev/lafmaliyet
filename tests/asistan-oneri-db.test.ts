@@ -3,7 +3,8 @@
 // çok 3); "Kartı aç" taslağın motorun bugünkü önerisi olduğunu denetler (bayat taslakla kart açılmaz), kartı sözleşmenin
 // kendi önizlemesiyle açar ve HİÇBİR ŞEY yazmaz (yalnız bekleyen plan ve öneri kaydı); fiyat yalnız kartın Onayla'sında,
 // asıl eylemle değişir. Kapat, kartın Vazgeç'i ve Onayla'sı öneriyi 7 gün susturur (zammın payı onaylanınca öneri yukarı
-// kayıp geri gelmez). Müdür, personel ve asistan kapalıyken öneri yok. Modele ve ağa istek gitmez (fetch her isteği reddeder); oturum ve next/cache
+// kayıp geri gelmez); öneri gösterildikten sonra ürünün fiyatı başka yoldan (sohbette açılan kart, eski kart, Ürünler)
+// değişince de öyle. Müdür, personel ve asistan kapalıyken öneri yok. Modele ve ağa istek gitmez (fetch her isteği reddeder); oturum ve next/cache
 // taklit edilir. Saf kurallar tests/asistan-oneri.test.ts.
 //
 // ASISTAN_TEST_DATABASE_URL verilmezse atlanır (npm run test:db bağlar). Test o sunucuda kendi geçici veritabanını
@@ -18,7 +19,15 @@ import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { ONERI_ACILAMADI, ONERI_GUNCEL_DEGIL, ONERI_SINIR_DOLDU, ONERI_SUSTURULDU, ONERI_UYGULANDI, oneriMesajlari } from "../src/lib/assistant/oneri";
+import {
+  ONERI_ACILAMADI,
+  ONERI_FIYAT_DEGISTI,
+  ONERI_GUNCEL_DEGIL,
+  ONERI_SINIR_DOLDU,
+  ONERI_SUSTURULDU,
+  ONERI_UYGULANDI,
+  oneriMesajlari,
+} from "../src/lib/assistant/oneri";
 import type { OpCard } from "../src/lib/assistant/ops";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { fiyatOnerisi, urunEtkisiOf, type Icgoru, type IcgoruOnerisi } from "../src/lib/calc/icgoruler";
@@ -43,6 +52,7 @@ describe("asistanın önerisi: veritabanında", { skip: !SERVER_URL && "ASISTAN_
   let actions: typeof import("../src/server/actions/asistan-onerisi");
   let plan: typeof import("../src/server/assistant-ops/plan");
   let confirm: typeof import("../src/server/assistant-ops/confirm");
+  let urunler: typeof import("../src/server/actions/products");
   let scope: typeof import("../src/server/branch-scope");
   let loadIcgoruler: typeof import("../src/server/data/icgoruler").loadIcgoruler;
   let loadModel: typeof import("../src/server/data/dataset").loadModel;
@@ -103,6 +113,7 @@ describe("asistanın önerisi: veritabanında", { skip: !SERVER_URL && "ASISTAN_
     actions = await import("../src/server/actions/asistan-onerisi");
     plan = await import("../src/server/assistant-ops/plan");
     confirm = await import("../src/server/assistant-ops/confirm");
+    urunler = await import("../src/server/actions/products");
     scope = await import("../src/server/branch-scope");
     loadIcgoruler = (await import("../src/server/data/icgoruler")).loadIcgoruler;
     loadModel = (await import("../src/server/data/dataset")).loadModel;
@@ -284,7 +295,68 @@ describe("asistanın önerisi: veritabanında", { skip: !SERVER_URL && "ASISTAN_
     assert.deepEqual(shownOf(await oneri.onerileriSec(ali(), [icgoru("f", yine.oneri)], later(8))), ["Filtre Kahve"]);
   });
 
+  test("sohbette başka fiyat, eski kart ya da Ürünler: öneri gösterildikten sonra fiyat değişince öneri yeni fiyattan yukarı kayıp geri gelmez, 7 gün susar", async () => {
+    // (1) Bulgunun yolu: öneri kartı açılır, kullanıcı sohbette başka fiyat ister, asistanın yeni kartı onaylanır; öneri kartı
+    // bekleyip süresi dolar (kayda bağlı kart onaylanmadı)
+    const cik = await zamliUrun("Sıcak Çikolata", "L", 50, { once: 200, sonra: 240, qty: 100 });
+    const ilk = await motor(cik.id);
+    assert.equal(ilk.impact.basis, "keep", JSON.stringify(ilk.impact));
+    assert.ok(ilk.oneri, "öneri yok");
+    const o = ilk.oneri;
+    assert.deepEqual(shownOf(await oneri.onerileriSec(ali(), [icgoru("c", o)], now)), ["Sıcak Çikolata"]);
+    const opened = await oneri.oneriyiAc(ali(), raw(o), { scope: "tuzla", now });
+    assert.ok(opened.ok, opened.ok ? "" : opened.message);
+    const sohbet = await plan.planOp(users.ali, "urun_fiyati_degistir", { urun: "Sıcak Çikolata", boy: "L", yeniFiyat: o.girdi.yeniFiyat + 5 }, { scope: "tuzla", now });
+    assert.equal(sohbet.oneri, undefined, "sohbette açılan kart öneri kaydına bağlı değil");
+    const out = await confirm.confirmOp(users.ali, sohbet.id, undefined, retype(sohbet));
+    assert.equal(out.status, "done", out.message);
+    await db.update(s.assistantOps).set({ status: "expired" }).where(eq(s.assistantOps.id, opened.card.id));
+    assert.equal(await priceOf(cik.id), o.girdi.yeniFiyat + 5);
+    // Motor yeni fiyattan yine yukarısını önerir (kök price-impact.ts keepPrice); öneri gelmez ve kartı açılmaz
+    const yine = await motor(cik.id);
+    assert.ok(yine.oneri && yine.oneri.girdi.yeniFiyat > o.girdi.yeniFiyat + 5, JSON.stringify(yine.oneri));
+    assert.deepEqual(shownOf(await oneri.onerileriSec(ali(), [icgoru("c", yine.oneri)], later(1))), [null]);
+    const ops = await count("assistant_ops");
+    assert.deepEqual(await oneri.oneriyiAc(ali(), raw(yine.oneri), { scope: "tuzla", now: later(1) }), { ok: false, message: ONERI_FIYAT_DEGISTI });
+    assert.equal(await count("assistant_ops"), ops, "kart açılmadı");
+    assert.deepEqual(shownOf(await oneri.onerileriSec(ali(), [icgoru("c", yine.oneri)], later(8))), ["Sıcak Çikolata"]);
+
+    // (2) Aynı gün iki kez "Kartı aç": kayıt ikinci karta bağlı, ESKİ kart onaylanır
+    const chai = await zamliUrun("Chai Latte", "M", 50, { once: 200, sonra: 240, qty: 100 });
+    const o2 = (await motor(chai.id)).oneri;
+    assert.ok(o2, "öneri yok");
+    assert.deepEqual(shownOf(await oneri.onerileriSec(ali(), [icgoru("h", o2)], now)), ["Chai Latte"]);
+    const a = await oneri.oneriyiAc(ali(), raw(o2), { scope: "tuzla", now });
+    const b = await oneri.oneriyiAc(ali(), raw(o2), { scope: "tuzla", now });
+    assert.ok(a.ok && b.ok);
+    const [kayitB] = await db.select().from(s.assistantSuggestions).where(eq(s.assistantSuggestions.subject, "chai latte|M"));
+    assert.equal(kayitB.opId, b.card.id, "kayıt ikinci karta bağlı");
+    const outA = await confirm.confirmOp(users.ali, a.card.id, undefined, retype(a.card));
+    assert.equal(outA.status, "done", outA.message);
+    await db.update(s.assistantOps).set({ status: "expired" }).where(eq(s.assistantOps.id, b.card.id));
+    const yine2 = (await motor(chai.id)).oneri;
+    assert.ok(yine2 && yine2.girdi.yeniFiyat > o2.girdi.yeniFiyat, JSON.stringify(yine2));
+    assert.deepEqual(shownOf(await oneri.onerileriSec(ali(), [icgoru("h", yine2)], later(1))), [null]);
+    assert.deepEqual(await oneri.oneriyiAc(ali(), raw(yine2), { scope: "tuzla", now: later(1) }), { ok: false, message: ONERI_FIYAT_DEGISTI });
+
+    // (3) Ürünler ekranından elle (öneriden düşük): öneri susar; fiyat değiştikten SONRA ilk kez gösterilen kişiye gelir
+    const kakao = await zamliUrun("Kakao", "Tek", 50, { once: 200, sonra: 240, qty: 100 });
+    const o3 = (await motor(kakao.id)).oneri;
+    assert.ok(o3, "öneri yok");
+    assert.deepEqual(shownOf(await oneri.onerileriSec(ali(), [icgoru("k", o3)], now)), ["Kakao"]);
+    const r = await urunler.updateProductPrice(kakao.id, 52);
+    assert.ok(r.ok, JSON.stringify(r));
+    const yine3 = (await motor(kakao.id)).oneri;
+    assert.ok(yine3, "öneri yok");
+    assert.deepEqual(shownOf(await oneri.onerileriSec(ali(), [icgoru("k", yine3)], later(1))), [null]);
+    const [selin] = await db.insert(s.users).values({ email: "selin@test.local", name: "Selin", passwordHash: "x", role: "admin" }).returning({ id: s.users.id });
+    assert.deepEqual(shownOf(await oneri.onerileriSec({ id: selin.id, role: "admin" }, [icgoru("k", yine3)], later(0.01))), ["Kakao"]);
+    assert.deepEqual(network, [], "modele ya da ağa istek gitmez");
+  });
+
   test("bayat öneri: sayfa açıkken fiyat değiştiyse ve motor bu tutarı artık önermiyorsa kart açılmaz; aynı tutarsa güncel fiyatla açılır", async () => {
+    // Fiyat burada doğrudan veritabanında değişir (fiyat geçmişi satırı yok): yalnız motorun denetimi sınanır. Fiyatı yazan
+    // her yol geçmişe satır düşer; gösterilen önerinin fiyatı öyle değişince öneri ayrıca susar (yukarıdaki test)
     const cay = await zamliUrun("Demlik Çay", "Tek", 50, { once: 100, sonra: 200, qty: 100 });
     const ilk = await motor(cay.id);
     assert.equal(ilk.impact.basis, "target", JSON.stringify(ilk.impact));
