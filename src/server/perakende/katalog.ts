@@ -79,8 +79,8 @@ import { UserError } from "@/server/user-error";
  * yeniden denetler (`subeKilitle`; şube profilinin kilidiyle yarışmasın). Barkod ve stok kodu şubede tekildir (arşivlenmiş dahil;
  * barkodun denk biçimleri de aynı barkod sayılır, kasanın kuralı: `barkodDenkleri`): yazım önce denetler, yarışta
  * veritabanının tekil dizini (23505, yalnız tam eşitlik) aynı cümleye çevrilir. Okutulan ya da yazılan kodla bulma önce tam
- * eşitlikle, yoksa denk biçimlerle ve yalnız tek ürün çıkarsa bulur (`denkBul`; docs/BARKOD.md › Biçim ve sağlama hanesi). Sunucu eylemi ve ekran yok (KP-23);
- * içe aktarma KP-21'de.
+ * eşitlikle, yoksa denk biçimlerle ve yalnız tek ürün çıkarsa bulur (`denkBul`; docs/BARKOD.md › Biçim ve sağlama hanesi).
+ * Sunucu eylemi ve ekran yok (KP-23); içe aktarma KP-21'de.
  */
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
