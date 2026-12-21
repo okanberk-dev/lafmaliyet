@@ -433,6 +433,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/components/magaza/fis-tamamla.tsx",
     "src/components/magaza/fis-eylemleri.tsx",
     "scripts/magaza-mal-kabul-e2e.ts",
+    // Depolar (İç depolar): yalnız kasanın son bildirdiği seviyeyi okur (3'ün altında kasanın cümlesi); kapı stok.onay ve İç
+    // depolar, kafede ve "Tümü"de veriye inmez. Depo transferi sayfaları yukarıdaki _fis dosyalarını kullanır
+    "src/app/panel/magaza/depolar/page.tsx",
     // Ürün bul ve Ürünler'in son bilinen stoğu (KP-23): kasanın gerçek stok özeti ve açık sayımın KAPSAMI (kör sayım: adet
     // yetkisiz kişinin yanıtına girmez); belgeye yazmaz
     "src/server/perakende/urun-bul.ts",

@@ -209,7 +209,7 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
 });
 
 test("perakende: İç depolar açıkken Stok grubunda Depo transferi (herkes) ve Depolar (yetkili); kapalıyken ikisi de yok", () => {
-  const depolu: BranchRow = { ...nairobi, features: [...nairobi.features, "icdepo"] };
+  const depolu: BranchRow = { ...nairobi, features: [...(nairobi.features ?? []), "icdepo"] };
   const branches = [...[tuzla, marina, online].map(profilli), depolu];
   const tip = kapsamSubeTipi("nairobi", branches);
   const f = menuOf("nairobi", branches, "admin").features;

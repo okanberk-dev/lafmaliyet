@@ -99,7 +99,7 @@ export function kuyrukOku(ham: unknown, kisi: number, belge: number): KuyrukKayd
     belge,
     ...(typeof k.sube === "string" && k.sube ? { sube: k.sube } : {}),
     ...(k.dil === "en" || k.dil === "tr" ? { dil: k.dil } : {}),
-    ...(k.tur === "mal_kabul" || k.tur === "cikis" || k.tur === "sayim" ? { tur: k.tur } : {}),
+    ...(k.tur === "mal_kabul" || k.tur === "cikis" || k.tur === "transfer" || k.tur === "sayim" ? { tur: k.tur } : {}),
     bekleyen: k.bekleyen,
     reddedilen: k.reddedilen,
   };
@@ -117,8 +117,8 @@ export function kuyrukEtiketle(k: KuyrukKaydi, sube: string, dil: "tr" | "en", t
   return { ...kalan, sube, dil, ...(t ? { tur: t } : {}) };
 }
 
-/** Kuyruğun belgesinin türü */
-export type KuyrukBelgeTuru = "sayim" | "mal_kabul" | "cikis";
+/** Kuyruğun belgesinin türü (depo transferi de mal kabul gibi okutulur) */
+export type KuyrukBelgeTuru = "sayim" | "mal_kabul" | "cikis" | "transfer";
 
 // ---------------------------------------------------------------- Telefondaki bütün kuyruklar
 

@@ -349,7 +349,11 @@ test("kuyruk: belgenin türü kayıtta; sayımın kaydı eskisi gibi; eski kayı
   // Okuma türü korur; bozuk tür düşer
   assert.equal(kuyrukOku(JSON.parse(JSON.stringify(mk)), 5, 12).tur, "mal_kabul");
   assert.equal(kuyrukOku({ ...mk, tur: "zayi" }, 5, 12).tur, undefined);
-  const oge = { tur: "okutma", olay: { id: "a", barkod: "1", adet: 1, geriAlinan: null, bolum: null, zaman: new Date().toISOString() } };
+  // Depo transferi de mal kabul gibi okutulur: türü kayıtta kalır (başka ekranda adı ve bağlantısı transferin)
+  const tr = kuyrukEtiketle(bos, "nairobi", "en", "transfer");
+  assert.equal(kuyrukOku(JSON.parse(JSON.stringify(tr)), 5, 12).tur, "transfer");
+  assert.equal(belgeYolu(kuyrukOku(tr, 5, 12).tur, 12), "/panel/magaza/depo-transferi/12");
+  const oge ={ tur: "okutma", olay: { id: "a", barkod: "1", adet: 1, geriAlinan: null, bolum: null, zaman: new Date().toISOString() } };
   const liste = telefondakiKuyruklar([
     { anahtar: kuyrukAnahtari(5, 12), deger: { ...mk, bekleyen: [oge] } },
     { anahtar: kuyrukAnahtari(5, 3), deger: { ...kuyrukEtiketle(kuyrukOku(null, 5, 3), "nairobi", "en"), bekleyen: [oge] } },
