@@ -117,6 +117,11 @@ export function cashItem(i: CashIn): WeeklyItem | null {
 export interface KasaIn {
   /** Kasaların biçimi (PN09): Türk lirası özetinde ana para birimi, yabancı şubenin özetinde şubenin (subeParasi); varsayılanı yok */
   para: ParaBicimi;
+  /**
+   * Eksik maddesinin tabanı, `para`nın biriminde (PN09-taban; OzetTabani.madde): yabancı şubenin özetinde şubenin tabanı.
+   * Verilmezse bugünkü sayı (WEEKLY_MIN_TL): Türk lirası özeti hep böyle
+   */
+  taban?: number;
   week: WeekInfo;
   /**
    * Son beş haftanın raporları (geçen hafta ve önceki dört): Z toplamı, günün cirosu (ödenmez / ikram hariç;
@@ -152,8 +157,8 @@ function byDay(rs: readonly { date: string; cashDiff: number }[]): { date: strin
 }
 
 /**
- * Geçen haftanın kasa eksikleri (CASH_TOLERANCE'tan büyük): toplam en az 100 ₺ ise lira değerli madde; değilse
- * bütünlük işareti varsa "Geçen hafta kasa: 2 gün açılış devirle tutmuyor". Bağlantı en çok eksik günün ayına.
+ * Geçen haftanın kasa eksikleri (CASH_TOLERANCE'tan büyük): toplam en az taban (100 ₺; yabancı şubede şubenin tabanı) ise
+ * lira değerli madde; değilse bütünlük işareti varsa "Geçen hafta kasa: 2 gün açılış devirle tutmuyor". Bağlantı en çok eksik günün ayına.
  * "N gün" gündür, rapor değil: iki şubenin aynı günkü eksiği tek gün (tutarı ikisinin toplamı); önceden Tuzla ve
  * Marina'nın 20 Ekim'deki eksikleri "2 gün eksik" diye yazılıyordu (denetim 21 Kasım #30).
  */
@@ -171,7 +176,7 @@ export function kasaItemPara(i: KasaIn): WeeklyItem | null {
   const total = sum(short.map((r) => -r.cashDiff));
   const flags = kasaFlags(i);
   const action = "Kasa raporlarına bak";
-  if (short.length && total >= WEEKLY_MIN_TL) {
+  if (short.length && total >= (i.taban ?? WEEKLY_MIN_TL)) {
     const worst = short[0];
     // Birden çok kasa açıkken (raporda şube var): eksik tek şubedeyse başlıkta şubesi, iki şubedeyse ayrıntıda şube
     // şube toplam; bağlantı en çok eksik günün en çok eksik şubesine (&sube=: kasa sayfası tarayıcının seçimine düşmez)
@@ -452,11 +457,13 @@ export interface StockIn {
   /** Kayıtlı zayi ve ikram düşüldükten sonra açıklanamayan fark (TL, KDV hariç) */
   unexplained: number;
   top: { name: string; amount: number } | null;
+  /** Tabanı (OzetTabani.stok); verilmezse bugünkü sayı (WEEKLY_STOCK_MIN_TL) */
+  taban?: number;
 }
 
-/** "Ekim sayımında 6.200 ₺ açıklanamayan stok farkı": en az 500 ₺, ay başına bir kez */
+/** "Ekim sayımında 6.200 ₺ açıklanamayan stok farkı": en az 500 ₺ (taban), ay başına bir kez */
 export function stockItem(i: StockIn): WeeklyItem | null {
-  if (!i.comparable || !(i.unexplained >= WEEKLY_STOCK_MIN_TL)) return null;
+  if (!i.comparable || !(i.unexplained >= (i.taban ?? WEEKLY_STOCK_MIN_TL))) return null;
   return {
     key: `stok:${i.month}`,
     source: "stok",

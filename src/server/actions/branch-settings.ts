@@ -16,6 +16,9 @@ import {
   EVENING_HOUR_MAX,
   EVENING_HOUR_MIN,
   ASILPOS_GROUP,
+  OZET_TABANI_GROUP,
+  OZET_TABANI_MAX,
+  OZET_TABANI_MIN,
   PARASUT_GROUP,
   SHIFT_PRESET_GROUP,
   STOCK_LEDGER_GROUP,
@@ -31,8 +34,11 @@ import { invoiceToStockText, planInvoiceToStock } from "@/lib/stok-defteri/kabul
 import { effectiveKip, STOCK_LEDGER_KIP_LABEL, STOCK_LEDGER_KIPS } from "@/lib/stok-defteri/mal-girisi";
 import { ASILPOS_SECRET_MIN } from "@/lib/asilpos/request";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
+import { ozetTabaniKartiAcik } from "@/lib/ozet-para";
+import { subeParasi } from "@/lib/para";
 import type { StepUpConfirm } from "@/lib/step-up";
 import { PRESET_KEYS, PRESET_LABELS, presetHours, presetText, shiftPresetsError, shiftPresetsOf, type SavedShiftPreset } from "@/lib/vardiya";
+import { VARSAYILAN_OZET_TABANI } from "@/lib/weekly/core";
 import { requireAdmin, requireAnaAdmin } from "@/server/auth/dal";
 import { requireStepUp } from "@/server/auth/step-up";
 import { setBranchFeatureTx } from "@/server/branch-features";
@@ -246,6 +252,53 @@ export async function saveBlindCount(input: z.input<typeof blindInput>) {
     });
     refresh();
     return value;
+  });
+}
+
+/** Taban alanı: tam sayı, şubenin parasıyla; null girilmemiş (bugünkü sayı) */
+const tabanAlani = (ad: string) =>
+  z
+    .number({ message: `${ad} tutarını yazın` })
+    .int(`${ad} tam sayı olmalı`)
+    .min(OZET_TABANI_MIN, `${ad} en az ${OZET_TABANI_MIN}`)
+    .max(OZET_TABANI_MAX, `${ad} çok büyük`)
+    .nullable();
+const ozetTabaniInput = z.object({
+  branchId: zBranch,
+  madde: tabanAlani("Madde tabanı"),
+  /** Verilmezse kayıtlı değer kalır (kartta stok alanı yalnız stok kaynağı açıkken çizilir) */
+  stok: tabanAlani("Stok farkı tabanı").optional(),
+});
+
+/**
+ * Şubenin haftalık özet tabanı (şube ayarı ozet.taban; PN09-taban, docs/HAFTALIK-OZET.md › Başka para birimli şube): para
+ * birimi Türk lirası olmayan şubenin ayrı haftalık özetinde bundan az tutarlı madde yer almaz. Değer şubenin parasıyladır,
+ * çevrilmez; null bugünkü sayıya döner (100 ve 500). Yalnız yönetici ve yalnız yabancı para birimli şubede (Türk lirası
+ * özeti işletme genelidir; ozetTabaniKartiAcik). Tek işlem, işlem geçmişine eski → yeni (şubenin parasıyla)
+ */
+export async function saveOzetTabani(input: z.input<typeof ozetTabaniInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = ozetTabaniInput.parse(input);
+    const branch = (await listBranches()).find((b) => b.id === d.branchId);
+    if (!branch) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
+    if (!ozetTabaniKartiAcik(branch)) throw new UserError(`${branch.name} Türk lirasıyla çalışıyor: haftalık özeti işletme geneli özettir, tabanı şubeye göre değişmez`);
+    const para = subeParasi(branch);
+    const text = (v: number | null, varsayilan: number) => (v === null ? `varsayılan (${para.tl(varsayilan)})` : para.tl(v));
+    const changed = await getDb().transaction(async (tx) => {
+      await lockGroup(tx, OZET_TABANI_GROUP.id);
+      const prev = (await resolveBranchSetting(OZET_TABANI_GROUP, d.branchId, tx)).value;
+      const parts = [
+        prev.madde !== d.madde ? `madde ${text(prev.madde, VARSAYILAN_OZET_TABANI.madde)} → ${text(d.madde, VARSAYILAN_OZET_TABANI.madde)}` : null,
+        d.stok !== undefined && prev.stok !== d.stok ? `stok farkı ${text(prev.stok, VARSAYILAN_OZET_TABANI.stok)} → ${text(d.stok, VARSAYILAN_OZET_TABANI.stok)}` : null,
+      ].filter((x): x is string => x !== null);
+      if (!parts.length) return 0;
+      await putBranchSetting(tx, OZET_TABANI_GROUP, d.branchId, { madde: d.madde, ...(d.stok !== undefined ? { stok: d.stok } : {}) }, me.name);
+      await logSetting(tx, me, "Şube ayarı", `${branch.name} · ${OZET_TABANI_GROUP.label}: ${parts.join(", ")}`, d.branchId);
+      return parts.length;
+    });
+    if (changed) refresh();
+    return { changed };
   });
 }
 

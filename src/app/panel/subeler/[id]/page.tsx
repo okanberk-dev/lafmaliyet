@@ -12,7 +12,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { BRANCH_FEATURES, type BranchFeature, branchFeatures, featureBranches, featureListFor, hasFeature } from "@/lib/branch-features";
-import { BLIND_COUNT_GROUP, BRANCH_IDENTITY_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, STORE_VAT_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
+import { BLIND_COUNT_GROUP, BRANCH_IDENTITY_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, OZET_TABANI_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, STORE_VAT_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate } from "@/lib/cash-report";
 import { BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
 import { effectiveSettings } from "@/lib/commission/report";
@@ -20,9 +20,12 @@ import { blindCountSettingOn } from "@/lib/kor-sayim";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
+import { ozetTabaniKartiAcik, stokTabaniAcik } from "@/lib/ozet-para";
+import { subeParasi } from "@/lib/para";
 import { kdvGorunumu } from "@/lib/perakende/vergi";
 import { ayarKartiTipteAcik, isTuruOf, type TipliAyarKarti } from "@/lib/sube-tipi";
 import { shiftPresetsOf } from "@/lib/vardiya";
+import { VARSAYILAN_OZET_TABANI } from "@/lib/weekly/core";
 import { requireAdmin } from "@/server/auth/dal";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { branchSettingView } from "@/server/branch-settings-view";
@@ -50,6 +53,7 @@ import { BranchIdentityCard } from "./kimlik-card";
 import { BranchFeaturesCard } from "./features-card";
 import { MenuKaynagiCard } from "./menu-kaynagi-card";
 import { MuhasebeBaglantisiCard } from "./muhasebe-baglantisi-card";
+import { OzetTabaniCard } from "./ozet-tabani-card";
 import { PaketServisCard } from "./paket-servis-card";
 import { ParasutLinkCard } from "./parasut-card";
 import { ShiftPresetsCard } from "./shift-presets-card";
@@ -127,7 +131,10 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   const paketServisHere = tillHere && branch.posSource === "asilpos" && kartAcik("paketServis");
   // Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026): yalnız mağaza şubesinde okunur ve çizilir; kafede okuma da kart da yok
   const magazaHere = isTuruOf(branch.businessType) === "perakende";
-  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity, kasaSurum, storeVat] = await Promise.all([
+  // Haftalık özetin tabanı (PN09-taban): yalnız para birimi Türk lirası olmayan şubede (kendi haftalık özeti olan); Türk lirası
+  // şubesinde okuma da kart da yok, Tuzla ve Marina'nın sayfası değişmez
+  const ozetTabaniHere = ozetTabaniKartiAcik(branch);
+  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity, kasaSurum, storeVat, ozetTabani] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
     branchSettingView(COMMISSION_GROUP, branch.id),
@@ -147,6 +154,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     // Kasanın bildirdiği sürüm: 0.14.0'dan eski kasa kimliği almaz, kart bunu söyler
     asilposHere ? readKasaSurumu(branch.id) : Promise.resolve(null),
     magazaHere ? resolveBranchSetting(STORE_VAT_GROUP, branch.id) : Promise.resolve(null),
+    ozetTabaniHere ? resolveBranchSetting(OZET_TABANI_GROUP, branch.id) : Promise.resolve(null),
   ]);
   // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu, Kasanın geçiş raporu): AsilPOS kartının altında ayrı kart;
   // panelin istediği ve kasanın uyguladığı kip, kasanın son geçiş raporu, yöneticinin eylemleri (P3 karma, P6 panel)
@@ -230,6 +238,17 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
           presets={shiftPresetsOf(branch.id, shiftPresets.value.presets)}
           isDefault={shiftPresets.value.presets === null}
         />
+        {/* Alanın yanındaki para birimi şubenin profilinden (simgesi; tanınmayan birimde kodu) */}
+        {ozetTabani ? (
+          <OzetTabaniCard
+            branchId={branch.id}
+            branchName={branch.name}
+            birim={subeParasi(branch).simge || branch.currency || ""}
+            value={ozetTabani.value}
+            varsayilan={VARSAYILAN_OZET_TABANI}
+            stokAcik={stokTabaniAcik(branch)}
+          />
+        ) : null}
         <Card>
           <CardHeader icon={<Layers />} title="Şimdilik bütün şubelerde ortak" description="Bu ayarlar şubeye göre değişmez; tek yerden düzenlenir." />
           <ul className="flex flex-wrap gap-2 px-5 pb-5">

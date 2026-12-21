@@ -59,16 +59,20 @@ export interface WeeklySummary {
 export const WEEKLY_MAX_ITEMS = 5;
 /** Lira değeri olmayan madde en çok iki; varsa biri için yer kalır */
 export const WEEKLY_MAX_PLAIN = 2;
-/** Maddenin taban tutarı: bundan az lira değerli madde gönderilmez (ayar girilmemiş şubede, şubenin kendi parasıyla) */
+/**
+ * Maddenin taban tutarı: bundan az lira değerli madde gönderilmez. Türk lirası özetinde hep bu; yabancı para birimli şubenin
+ * özetinde tabanı girilmemişse aynı sayı, şubenin kendi parasıyla (para dönüşümü yok; OzetTabani)
+ */
 export const WEEKLY_MIN_TL = 100;
-/** Stok farkı maddesinin tabanı */
+/** Stok farkı maddesinin tabanı (WEEKLY_MIN_TL gibi) */
 export const WEEKLY_STOCK_MIN_TL = 500;
 
 /**
- * Özetin iki tabanı, özetin para biriminde (PN09-taban; docs/HAFTALIK-OZET.md › Taban): `madde` lira değerli her madde
- * (kasa eksiği, zam, komisyon, kasada eski fiyat), `stok` stok farkı. Para dönüşümü yok, para birimi sabiti yok: yabancı
- * para birimli şubenin özetinde yöneticinin Şube ayarları'nda girdiği tabanlar (şube ayarı ozet.taban), girilmemişse bugünkü
- * sayılar (100 ve 500, şubenin kendi parasıyla). Türk lirası özeti hep varsayılanla
+ * Özetin iki tabanı, özetin para biriminde (PN09-taban; docs/HAFTALIK-OZET.md › Başka para birimli şube): `madde` lira
+ * değerli her madde (kasa eksiği; Türk lirası özetinde zam, komisyon, kasada eski fiyat da), `stok` stok farkı. Para dönüşümü
+ * yok, ülke ya da para birimi sabiti yok: yabancı para birimli şubenin özetinde yöneticinin Şube ayarları'nda girdiği tabanlar
+ * (şube ayarı `ozet.taban`), girilmemiş taban bugünkü sayı (100 ve 500, şubenin kendi parasıyla). Türk lirası özeti işletme
+ * genelidir (Tuzla ve Marina birlikte): şube başına taban ona uymaz, hep bugünkü sayılarla
  */
 export interface OzetTabani {
   madde: number;
