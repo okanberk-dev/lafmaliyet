@@ -105,6 +105,12 @@ export interface OpCard {
    * yok. Kartın üstünde "Asistanın önerisi" yazar; içeriği ve onayı her kartınki gibi. Öteki kartlarda yok
    */
   oneri?: true;
+  /**
+   * Kartı kalıcı izin açtı (AS1-8, docs/ASISTAN-ISLEMLER.md § 1.21): sabah işi izni kuru çalıştırdı. Sınır içindeyse kart
+   * izni verenin adına uygulanmıştır (Geri al 24 saat), sınırı aştıysa onay bekler (süresi 24 saat). Değer iznin kimliği;
+   * kartın üstünde "Kalıcı izin #…" yazar. Öteki kartlarda yok
+   */
+  izin?: number;
 }
 
 /** Çift onayda en çok bu kadar tutar (planın 8 adımının her birinde üçe kadar) */
@@ -287,6 +293,11 @@ export const cardExpired = (card: Pick<OpCard, "expiresAt">, now: number = Date.
 
 /** Asistanın önerisinin kartının (AS1-7) geçmiş satırının sonu */
 export const ONERI_HISTORY_TAIL = "; asistanın önerisi";
+/** Kalıcı iznin kartının (AS1-8) geçmiş satırının sonu */
+export const IZIN_HISTORY_TAIL = "; kalıcı izin";
+
+/** Kartı kalıcı izin açtıysa iznin kimliği (tarayıcıdan geri yüklenen bozuk kartta yok) */
+export const cardStanding = (card: Pick<OpCard, "izin">): number | null => (Number.isInteger(card.izin) && (card.izin as number) > 0 ? (card.izin as number) : null);
 
 /**
  * Sonraki sorunun geçmişine giden kısa satır: asistan bir sonraki turda kartın ne olduğunu bilsin ("Onay kartı:
@@ -297,7 +308,7 @@ export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "messag
   const tail = s.status === "failed" && s.message ? ` (${s.message.slice(0, 160)})` : "";
   // Asistanın önerisinin kartı (AS1-7) sonunda öyle anılır; satır yine "[Onay kartı:" ile başlar: netleştirme kuralları
   // (ambiguity.ts) kartı bu sözle tanır ("son onay kartından sonraki sözler"). Öteki kartların satırı aynı
-  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s)}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}]`;
+  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s)}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}${cardStanding(s.card) !== null ? IZIN_HISTORY_TAIL : ""}]`;
 }
 
 /** Kişiye bağlı satırın modele giden metni (değer yok) */

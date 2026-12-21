@@ -15,6 +15,7 @@ import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranc
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
 import { getDb, schema as s } from "@/server/db";
 import { istekAni } from "@/server/istek-ani";
+import { kaliciIzinBaglami } from "@/server/kalici-izin-baglami";
 import { UserError } from "@/server/user-error";
 
 import {
@@ -113,6 +114,41 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   return { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled };
 });
 
+/**
+ * Kalıcı iznin sahibi (Asistan 2, AS1-8; src/server/kalici-izin-baglami.ts): sabah işinin isteğinde çerez yoktur, iş izni
+ * verenin adına çalışır. Çerezin yerini iznin kimliği tutar; hesabın denetimleri oturumunkiyle aynı (etkin, kaldırılan rol,
+ * şubesi kapalı müdür ya da personel, iki adımlı zorunluluğu). Rolü bugünkü satırdan: rolü düşen kişinin eylem kapısı onu
+ * reddeder. Bellek yok: her çağrı yeniden okur
+ */
+async function standingUser(userId: number): Promise<SessionUser | null> {
+  const [u] = await getDb()
+    .select({
+      id: s.users.id,
+      name: s.users.name,
+      email: s.users.email,
+      role: s.users.role,
+      branchId: s.users.branchId,
+      active: s.users.active,
+      totpEnabled: s.users.totpEnabled,
+      branchActive: s.branches.active,
+      branchCountry: s.branches.country,
+      branchBusinessType: s.branches.businessType,
+    })
+    .from(s.users)
+    .leftJoin(s.branches, eq(s.branches.id, s.users.branchId))
+    .where(eq(s.users.id, userId))
+    .limit(1);
+  if (!u || !u.active || managerWithoutBranch(u) || personelSubesiKapali(u) || isRetiredRole(u.role)) return null;
+  const branchId = (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null;
+  return { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled };
+}
+
+/** Oturumun kullanıcısı: kalıcı iznin bağlamında iznin sahibi, değilse çerezin oturumu */
+async function sessionUser(): Promise<SessionUser | null> {
+  const izin = kaliciIzinBaglami();
+  return izin ? standingUser(izin.userId) : readSessionUser();
+}
+
 // Şubesi kapalı müdürün kuralı saf dosyada (src/lib/roles.ts): oturum, giriş ve bildirim aynı kuralı okur
 export { managerWithoutBranch };
 
@@ -124,7 +160,7 @@ const toCurrent = ({ id, name, email, role, branchId }: SessionUser): CurrentUse
  * ile kurulum ekranına gönderir.
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
-  const u = await readSessionUser();
+  const u = await sessionUser();
   return u && !u.needsTwoFactor ? toCurrent(u) : null;
 }
 
@@ -134,11 +170,13 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
  * (proxy geçerli oturumunu silerdi), kurulum ekranına gider.
  */
 export async function awaitingTwoFactorSetup(): Promise<boolean> {
-  return (await readSessionUser())?.needsTwoFactor === true;
+  return (await sessionUser())?.needsTwoFactor === true;
 }
 
 /** Oturum yoksa ya da geçersizse giriş sayfası (requireUser ve requireSignedIn ortak) */
 async function toLogin(): Promise<never> {
+  // Kalıcı izin (AS1-8): çerez yok; iznin sahibi artık geçmiyor (pasif, rolü kalktı). Eylemin kapısı yazmadan durur
+  if (kaliciIzinBaglami()) redirect("/giris");
   const token = readCookie(await cookies(), SESSION_COOKIE, LEGACY_COOKIES.session.name);
   redirect(token ? `/giris?${await expiredLoginQuery(token)}` : "/giris");
 }
@@ -150,7 +188,7 @@ async function toLogin(): Promise<never> {
  * yönetici ya da müdür (zorunluluk açıkken) panel yerine kurulum ekranına gider: kurmadan hiçbir ekranı ve eylemi kullanamaz.
  */
 export async function requireUser(): Promise<CurrentUser> {
-  const user = await readSessionUser();
+  const user = await sessionUser();
   if (!user) return toLogin();
   if (user.needsTwoFactor) redirect(TWO_FACTOR_SETUP_PATH);
   return toCurrent(user);
@@ -161,7 +199,7 @@ export async function requireUser(): Promise<CurrentUser> {
  * adımlıyı henüz kurmamış yönetici ya da müdür de. Başka hiçbir yerde kullanılmaz (tests/yonetici-guvenlik.test.ts tutar).
  */
 export async function requireSignedIn(): Promise<SessionUser> {
-  const user = await readSessionUser();
+  const user = await sessionUser();
   if (!user) return toLogin();
   return user;
 }

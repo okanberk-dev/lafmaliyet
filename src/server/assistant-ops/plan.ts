@@ -1,6 +1,7 @@
 import "server-only";
 
 import { QuestionError } from "@/lib/assistant/ask";
+import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
 import { OP_INPUTS, PLAN_INPUT, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
@@ -73,13 +74,15 @@ function ownBranch(me: PlanUser, branch: string | null): void {
  * Modelin girdisinden onay kartı: rol, şema (yeniden), önizleme, plan satırı. Kart açılamıyorsa (bulunamadı, değişiklik
  * yok) ToolInputError: metni asistana döner. Belirsizlikte (birden çok aday, şube, hafta sınırında gün, tekrar) onun alt
  * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için.
- * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle
+ * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle.
+ * `standing`: kartı kalıcı izin açıyor (AS1-8; src/server/kalici-izin.ts): kart aynı yoldan, üstünde iznin kimliği, süresi
+ * 24 saat (sabah açılan kart gün içinde görülür); plan satırı izne bağlanır (`standing_id`)
  */
 export async function planOp(
   me: PlanUser,
   name: OpName,
   raw: unknown,
-  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; oneri?: true },
+  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; oneri?: true; standing?: { id: number } },
 ): Promise<OpCard> {
   // Rol araç listesi kurulurken de denetlenir (uç personele kapalı, müdüre yalnız kendi araçları); burada ikinci kez,
   // sözleşmenin roles'uyla (AS1-6)
@@ -94,12 +97,21 @@ export async function planOp(
   const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role });
   ownBranch(me, previewed.branch);
   const shown = forRole(rc.role, previewed.card);
-  const plan = { ...previewed, card: ctx.oneri ? { ...shown, oneri: true as const } : shown };
+  const marked = ctx.oneri ? { ...shown, oneri: true as const } : shown;
+  const plan = { ...previewed, card: ctx.standing ? { ...marked, izin: ctx.standing.id } : marked };
   doubleConfirm(name, plan.card);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
-  const expiresAt = new Date(now.getTime() + OP_TTL_MS);
-  const { id } = await createPlan({ userId: me.id, tool: name, input, preview: { card: plan.card, args: plan.args, before: plan.before }, branch: plan.branch, expiresAt });
+  const expiresAt = new Date(now.getTime() + (ctx.standing ? STANDING_CARD_MS : OP_TTL_MS));
+  const { id } = await createPlan({
+    userId: me.id,
+    tool: name,
+    input,
+    preview: { card: plan.card, args: plan.args, before: plan.before },
+    branch: plan.branch,
+    expiresAt,
+    ...(ctx.standing ? { standingId: ctx.standing.id } : {}),
+  });
   const note = (input as { not?: string }).not;
   return { ...plan.card, id, tool: name, note: note ? cleanName(note, 200) : null, expiresAt: expiresAt.toISOString() };
 }

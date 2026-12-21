@@ -1,11 +1,11 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
+import { refresh } from "@/server/ekran-yenile";
 import { holdSoldOutCore, setSoldOutCore } from "@/server/site-menu/sold-out-core";
 
 import { attempt } from "./util";

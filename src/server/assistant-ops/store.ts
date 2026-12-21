@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
 import { OP_UNDO_MS, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
 import { getDb, schema as s } from "@/server/db";
 
@@ -76,13 +77,16 @@ export async function closeSteps(planId: string, status: Extract<OpStatus, "canc
     .where(and(eq(s.assistantOps.planId, planId), inArray(s.assistantOps.status, [...from])));
 }
 
-export async function createPlan(p: { userId: number; tool: string; input: unknown; preview: unknown; branch: string | null; expiresAt: Date }): Promise<{ id: string }> {
+export async function createPlan(p: { userId: number; tool: string; input: unknown; preview: unknown; branch: string | null; expiresAt: Date; standingId?: number }): Promise<{ id: string }> {
   const [row] = await getDb()
     .insert(s.assistantOps)
-    .values({ userId: p.userId, tool: p.tool, input: p.input, preview: p.preview, branch: p.branch, expiresAt: p.expiresAt })
+    .values({ userId: p.userId, tool: p.tool, input: p.input, preview: p.preview, branch: p.branch, expiresAt: p.expiresAt, ...(p.standingId ? { standingId: p.standingId } : {}) })
     .returning({ id: s.assistantOps.id });
   return row;
 }
+
+/** Planın Geri al penceresi: kalıcı iznin kartında 24 saat (AS1-8), öteki kartlarda 1 saat */
+export const undoMsOf = (row: Pick<OpRow, "standingId">): number => (row.standingId !== null && row.standingId !== undefined ? STANDING_CARD_MS : OP_UNDO_MS);
 
 /** Onay: bekleyen, süresi geçmemiş ve bu kullanıcının planı "running" olur ve döner; yoksa null (hiçbir şey yapılmaz) */
 export async function consumePlan(id: string, userId: number, now: Date = new Date()): Promise<OpRow | null> {
@@ -145,7 +149,7 @@ export async function cancelPlan(id: string, userId: number): Promise<boolean> {
  * Geri al: yapılmış, geri alma görüntüsü olan, süresi geçmemiş planı "undoing" yapar (tek kullanımlık). Doğrulaması tutmayan
  * plan yalnız farkı gören karttan alınır (`diffSeen`)
  */
-export async function claimUndo(id: string, userId: number, since: Date, diffSeen: boolean): Promise<OpRow | null> {
+export async function claimUndo(id: string, userId: number, since: Date, diffSeen: boolean, standingSince: Date = since): Promise<OpRow | null> {
   const [row] = await getDb()
     .update(s.assistantOps)
     .set({ status: "undoing" })
@@ -157,7 +161,8 @@ export async function claimUndo(id: string, userId: number, since: Date, diffSee
         eq(s.assistantOps.status, "done"),
         isNotNull(s.assistantOps.undo),
         sql`${s.assistantOps.undo} <> 'null'::jsonb`,
-        gt(s.assistantOps.doneAt, since),
+        // Kalıcı iznin kartında pencere 24 saat (`standingSince`; AS1-8); öteki kartlarda `since`
+        or(gt(s.assistantOps.doneAt, since), and(isNotNull(s.assistantOps.standingId), gt(s.assistantOps.doneAt, standingSince))),
         diffSeen ? undefined : sql`${s.assistantOps.result} #>> '{verify,state}' is distinct from 'mismatch'`,
       ),
     )
@@ -176,6 +181,8 @@ export const STUCK_AFTER_MS = 15 * 60_000;
 export async function settleStuck(id: string, userId: number, now: Date = new Date()): Promise<void> {
   const runningSince = new Date(now.getTime() - STUCK_AFTER_MS);
   const undoingSince = new Date(now.getTime() - OP_UNDO_MS - STUCK_AFTER_MS);
+  // Kalıcı iznin kartının Geri al penceresi 24 saat (AS1-8): pencere içinde süren geri alma yarıda sayılmaz
+  const standingUndoingSince = new Date(now.getTime() - STANDING_CARD_MS - STUCK_AFTER_MS);
   await getDb()
     .update(s.assistantOps)
     .set({ status: "unknown" })
@@ -186,7 +193,7 @@ export async function settleStuck(id: string, userId: number, now: Date = new Da
         isNull(s.assistantOps.planId),
         or(
           and(eq(s.assistantOps.status, "running"), lt(s.assistantOps.expiresAt, runningSince)),
-          and(eq(s.assistantOps.status, "undoing"), lt(s.assistantOps.doneAt, undoingSince)),
+          and(eq(s.assistantOps.status, "undoing"), lt(s.assistantOps.doneAt, undoingSince), or(isNull(s.assistantOps.standingId), lt(s.assistantOps.doneAt, standingUndoingSince))),
         ),
       ),
     );

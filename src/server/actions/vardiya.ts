@@ -1,12 +1,11 @@
 "use server";
 
-import { refresh } from "next/cache";
-
 import { pdfHref, type SaveWeekInput } from "@/lib/vardiya";
 import type { DraftResult, DraftWeekInput } from "@/lib/vardiya-taslak";
 import { requireCan } from "@/server/auth/dal";
 import { staffBranchRefusal } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
+import { refresh } from "@/server/ekran-yenile";
 import { draftShiftWeek } from "@/server/vardiya/draft";
 import { notifyShiftChanges } from "@/server/vardiya/notify";
 import { saveShiftWeek, shiftLogDetail } from "@/server/vardiya/store";

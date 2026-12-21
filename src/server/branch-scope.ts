@@ -36,6 +36,7 @@ import { LEGACY_COOKIES, readCookie, SESSION_COOKIE } from "./auth/session";
 import { listBranches } from "./branches";
 import { getDb, schema as s, type DB } from "./db";
 import { istekAni, onGetirmeBitti } from "./istek-ani";
+import { kaliciIzinBaglami } from "./kalici-izin-baglami";
 import { UserError } from "./user-error";
 
 /**
@@ -80,6 +81,9 @@ const oturumBellegi = new WeakMap<object, { anahtar: string; okuma: Promise<Curr
  * gelen yeniden çizim yeni kapla baştan okur (sayfa çizimindeki `cache` ile aynı)
  */
 const requestUser = cache(async (): Promise<CurrentUser | null> => {
+  // Kalıcı iznin sahibi (AS1-8; src/server/kalici-izin-baglami.ts) kabın belleğine yazılmaz ve oradan okunmaz: sabah işinin
+  // geri kalanı oturumsuz kalır, izin de işten önce bellekte kalan "oturumsuz"u görmez
+  if (kaliciIzinBaglami()) return oturumOku().catch(() => null);
   const kap = await istekKabi();
   if (!kap) return oturumOku().catch(() => null);
   const anahtar = readCookie(kap as { get(name: string): { value: string } | undefined }, SESSION_COOKIE, LEGACY_COOKIES.session.name) ?? "";
