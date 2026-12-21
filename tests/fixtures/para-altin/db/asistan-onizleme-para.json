@@ -42,6 +42,12 @@
    "warnings": [
     "Tedarikçinin hesabında sayılmamış ödeme yok: fatura bu gün ve şekille işaretlenir.",
     "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Faturanın tutarı",
+     "amount": 1430
+    }
    ]
   },
   "faturaOdendiTuzla": {
@@ -72,6 +78,12 @@
    "undoable": true,
    "warnings": [
     "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Faturanın tutarı",
+     "amount": 91990
+    }
    ]
   },
   "hatirlaticiEkle": {
@@ -267,6 +279,12 @@
    "undoable": false,
    "warnings": [
     "Yalnız kayıt: banka ödemesi yapmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Ödemenin tutarı",
+     "amount": 1430
+    }
    ]
   },
   "tedarikciOdemesiTuzla": {
@@ -310,6 +328,12 @@
    "undoable": false,
    "warnings": [
     "Yalnız kayıt: banka ödemesi yapmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Ödemenin tutarı",
+     "amount": 1234.56
+    }
    ]
   },
   "hammaddeFiyati": {
@@ -581,6 +605,12 @@
    "warnings": [
     "Tedarikçinin hesabında sayılmamış ödeme yok: fatura bu gün ve şekille işaretlenir.",
     "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Faturanın tutarı",
+     "amount": 1430
+    }
    ]
   },
   "faturaOdendiTuzla": {
@@ -611,6 +641,12 @@
    "undoable": true,
    "warnings": [
     "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Faturanın tutarı",
+     "amount": 91990
+    }
    ]
   },
   "hatirlaticiEkle": {
@@ -806,6 +842,12 @@
    "undoable": false,
    "warnings": [
     "Yalnız kayıt: banka ödemesi yapmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Ödemenin tutarı",
+     "amount": 1430
+    }
    ]
   },
   "tedarikciOdemesiTuzla": {
@@ -849,6 +891,12 @@
    "undoable": false,
    "warnings": [
     "Yalnız kayıt: banka ödemesi yapmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Ödemenin tutarı",
+     "amount": 1234.56
+    }
    ]
   },
   "hammaddeFiyati": {
@@ -1120,6 +1168,12 @@
    "warnings": [
     "Tedarikçinin hesabında sayılmamış ödeme yok: fatura bu gün ve şekille işaretlenir.",
     "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Faturanın tutarı",
+     "amount": 1430
+    }
    ]
   },
   "faturaOdendiTuzla": {
@@ -1150,6 +1204,12 @@
    "undoable": true,
    "warnings": [
     "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Faturanın tutarı",
+     "amount": 91990
+    }
    ]
   },
   "hatirlaticiEkle": {
@@ -1307,6 +1367,12 @@
    "undoable": false,
    "warnings": [
     "Yalnız kayıt: banka ödemesi yapmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Ödemenin tutarı",
+     "amount": 1430
+    }
    ]
   },
   "tedarikciOdemesiTuzla": {
@@ -1350,6 +1416,12 @@
    "undoable": false,
    "warnings": [
     "Yalnız kayıt: banka ödemesi yapmaz."
+   ],
+   "confirmAmounts": [
+    {
+     "label": "Ödemenin tutarı",
+     "amount": 1234.56
+    }
    ]
   },
   "hammaddeFiyati": {
