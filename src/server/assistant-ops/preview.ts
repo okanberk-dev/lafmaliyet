@@ -7,7 +7,7 @@ import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMeth
 import { inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
-import { anaParaSubesi, tillBranches, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, KESIRSIZ_TUTAR, kesirAsar, subeninParasi, subeParasi } from "@/lib/para";
@@ -1561,8 +1561,9 @@ function staffHint(r: StaffRow, branches: readonly BranchRow[]): string {
  * eski kaydı aday olmaz). Kişinin şubesinin para kapısı da burada
  */
 async function pickStaff(input: { sube?: string; kisi: string }, ctx: PreviewCtx, cikti: CiktiAdi, keep: (r: StaffRow) => boolean, hint: string): Promise<{ row: StaffRow; branch: BranchRow }> {
-  const scoped = !!input.sube || tillBranches(ctx.branches).some((b) => b.id === ctx.scope);
-  const pool = scoped ? [physicalBranch(input.sube, ctx.scope, ctx.branches, cikti)] : toplamaSubeleri(ctx.branches);
+  const all = toplamaSubeleri(ctx.branches);
+  const scoped = !!input.sube || all.some((b) => b.id === ctx.scope);
+  const pool = scoped ? [physicalBranch(input.sube, ctx.scope, ctx.branches, cikti)] : all;
   const rows = (await staffOfBranches(pool.map((b) => b.id))).filter(keep);
   const row = pickByName(rows, input.kisi, (r) => r.name, "Kişi", hint, { field: "kisi", text: `“${cleanName(input.kisi, 40)}” kim?`, detail: (r) => staffHint(r, ctx.branches) });
   const branch = ctx.branches.find((b) => b.id === row.branchId);

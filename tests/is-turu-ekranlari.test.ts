@@ -301,7 +301,8 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     ["src/server/actions/invoice-readings.ts", "/panel/parasut", 2],
     ["src/server/actions/cash-plan.ts", "/panel/hatirlaticilar/nakit", 2],
     ["src/server/actions/commission.ts", "/panel/komisyonlar", 2],
-    ["src/server/actions/costs.ts", "/panel/personel", 4],
+    // Asistanın dar personel yolları (AS1-5): işe giriş, ücret değişikliği ve geri alması
+    ["src/server/actions/costs.ts", "/panel/personel", 7],
     // Zayi (KP-49): perakende şubede tipte kapalı; ekranAcikOlmali para birimine de bakar (eski paraAcikOlmali'nin yerine)
     ["src/server/actions/waste.ts", "/panel/zayi", 1],
     ["src/server/actions/waste-requests.ts", "/panel/zayi", 1],
