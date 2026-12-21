@@ -3,12 +3,13 @@
 // - kapı: depoları yalnız yönetici ve müdür düzenler ve tam listeyi görür; İç depolar kapalıysa yazım durur, seçenekler boş;
 //   kasa seviye 3'ü bildirmediyse seçenekler boş ve depolu belge açılmaz; kafe, "Tümü" ve başka şube reddedilir;
 // - ekleme ve düzenleme: ad büyük-küçük harf ayrımsız tekil (arşiv dahil), kod tekil, "Mağaza" ayrılmış, en çok 50 depo;
-//   işlem geçmişi;
+//   işlem geçmişi; iki depo aynı anda yalnız harf büyüklüğüyle ayrılan adlara çevrilirse ikincisi durur;
 // - belge açma: depolu mal kabul, çıkış ve sayım; transfer (Mağaza → depo, depo → depo); başka şubenin deposu ve arşivdeki
 //   depo reddedilir; Mağaza'daki belge bugünkü gibi (kasa seviyesi ve özellik sorulmaz, işlem geçmişi aynı);
 // - transfer: sayan tamamlar; işlem geçmişi yönüyle; Tamamla penceresinde kaynakta bilinenden fazlası yalnız yetkilide
 //   (personelin yanıtında anahtar yok); İç depolar kapatılınca depolu belge tamamlanmaz, iptal edilir;
-// - arşiv: açık belgesi olan ya da stoğu olan depo arşivlenmez; arşivdeki depo seçilmez; arşivden çıkarılır;
+// - arşiv: açık belgesi olan ya da stoğu olan depo arşivlenmez; arşivdeki depo seçilmez; arşivden çıkarılır; arşiv ile
+//   belge açma ya da Tamamla yarışında ya belge arşivi görür ya arşiv açık belgeyi (arşivdeki depoda açık belge kalmaz);
 // - başlıklar: belgenin yeri ve transferin hedefi adıyla; Mağaza'daki belgede boş.
 //
 // IC_DEPO_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi geçici
@@ -20,7 +21,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -303,5 +304,119 @@ describe("mağazanın iç depoları, veritabanında", { skip: !SERVER_URL && "IC
     assert.equal(g.arsiv, false);
     assert.equal(await gecmis("Depo arşivden çıkarıldı"), "Üst Raf");
     assert.deepEqual((await d.depoSecenekleri(kisi.personel, "nairobi", db)).map((x) => x.ad), ["Arka depo", "Üst Raf"]);
+  });
+
+  // ---------------------------------------------------------------- Yarışlar
+
+  /**
+   * İki yazımı belirli bir sırayla yarıştırır: ayrı bir bağlantı işlem geçmişi tablosunu SHARE kipinde tutar (her yazım son
+   * adımında oraya yazar ve orada bekler). `ilk` başlar ve kilit beklemeye düşer, sonra `ikinci` başlar ve o da bekler
+   * (ilkinin satır ya da danışma kilidinde ya da işlem geçmişinde); kilit bırakılınca ikisi biter. Bekleyen sayısı
+   * pg_stat_activity'den; `sira` iki beklemenin de kurulduğunu söyler (yarış gerçekten oldu)
+   */
+  const sirayla = async (ilk: () => Promise<unknown>, ikinci: () => Promise<unknown>) => {
+    const tutan = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    const gozcu = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    const bekleyen = async (n: number) => {
+      for (let i = 0; i < 500; i++) {
+        const [{ sayi }] = await gozcu<{ sayi: number }[]>`select count(*)::int as sayi from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+        if (sayi >= n) return true;
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      return false;
+    };
+    let birak!: () => void;
+    const birakildi = new Promise<void>((r) => (birak = r));
+    let tutuldu!: () => void;
+    const kilitli = new Promise<void>((r) => (tutuldu = r));
+    const islem = tutan.begin(async (t) => {
+      await t`lock table activity_log in share mode`;
+      tutuldu();
+      await birakildi;
+    });
+    try {
+      await Promise.race([kilitli, islem]);
+      const x = Promise.allSettled([ilk()]);
+      const birinci = await bekleyen(1);
+      const y = Promise.allSettled([ikinci()]);
+      const ikisi = await bekleyen(2);
+      birak();
+      await islem;
+      const [[a], [b2]] = await Promise.all([x, y]);
+      return { ilk: a, ikinci: b2, sira: birinci && ikisi };
+    } finally {
+      birak();
+      await islem.catch(() => {});
+      await Promise.all([tutan.end(), gozcu.end()]);
+    }
+  };
+  const mesaj = (r: PromiseSettledResult<unknown>) => (r.status === "fulfilled" ? "ok" : (r.reason as Error).message);
+  const yeniDepo = async (ad: string) => (await d.depoKaydet(kisi.mudur, "nairobi", { ad }, db)).id;
+  /** Depo arşivde ve onu kaynak ya da hedef olarak kullanan açık belge var mı (olmamalı) */
+  const arsivdeAcikBelge = async (depo: number) => {
+    const t = s.magazaStokBelgeleri;
+    const [r] = await db.select({ arsiv: s.magazaDepolari.arsivlendiAt }).from(s.magazaDepolari).where(eq(s.magazaDepolari.id, depo));
+    const acik = await db
+      .select({ id: t.id })
+      .from(t)
+      .where(and(or(eq(t.depoId, depo), eq(t.hedefDepoId, depo)), inArray(t.durum, ["sayiliyor", "kasada", "incelemede", "taslak", "onaylandi"])));
+    return r.arsiv !== null && acik.length > 0;
+  };
+
+  test("yarış: iki depo aynı anda yalnız büyük-küçük harfle ayrılan adlara çevrilirse ikincisi durur", async () => {
+    // Veritabanının lower(ad) dizini Türkçe I/ı'yı hiçbir yerel ayarda eşlemez: yalnız uygulamanın sıralı denetimi durdurur
+    const x = await yeniDepo("Ad yarışı 1");
+    const y = await yeniDepo("Ad yarışı 2");
+    const r = await sirayla(
+      () => d.depoKaydet(kisi.mudur, "nairobi", { id: x, ad: "KIRMIZI RAF" }, db),
+      () => d.depoKaydet(kisi.ana, "nairobi", { id: y, ad: "kırmızı raf" }, db),
+    );
+    assert.ok(r.sira, "iki yazım da kilit bekledi");
+    assert.deepEqual([mesaj(r.ilk), mesaj(r.ikinci)], ["ok", DEPO_AD_VAR]);
+    const adlar = new Map((await d.depolariListele(kisi.mudur, "nairobi", db)).map((z) => [z.id, z.ad]));
+    assert.deepEqual([adlar.get(x), adlar.get(y)], ["KIRMIZI RAF", "Ad yarışı 2"]);
+    // Adını değiştirmeden kaydetmek (yalnız not) ikisinde de geçer: ikiz ad kalmadı
+    assert.equal((await d.depoKaydet(kisi.mudur, "nairobi", { id: x, ad: "KIRMIZI RAF", not: "Kat 3" }, db)).not, "Kat 3");
+    assert.equal((await d.depoKaydet(kisi.mudur, "nairobi", { id: y, ad: "Ad yarışı 2", not: "Kat 3" }, db)).not, "Kat 3");
+  });
+
+  test("yarış: arşiv ile depolu belge açma aynı anda; ya belge arşivi görür ya arşiv açık belgeyi, arşivdeki depoda açık belge kalmaz", async () => {
+    await seviye("nairobi", 3);
+    // Arşiv önce: belge depo satırında bekler, sonra arşivi görür
+    const once = await yeniDepo("Yarış deposu 1");
+    const r1 = await sirayla(
+      () => d.depoArsivle(kisi.mudur, "nairobi", once, db),
+      () => b.belgeAc(kisi.personel, "nairobi", { tur: "transfer", hedefDepo: once }, db),
+    );
+    assert.ok(r1.sira, "iki yazım da kilit bekledi");
+    assert.deepEqual([mesaj(r1.ilk), mesaj(r1.ikinci)], ["ok", DEPO_ARSIVDE]);
+    assert.equal(await arsivdeAcikBelge(once), false);
+    // Belge önce (depo kaynak): arşiv depo satırında bekler, sonra açık belgeyi görür
+    const sonra = await yeniDepo("Yarış deposu 2");
+    const r2 = await sirayla(
+      () => b.belgeAc(kisi.mudur, "nairobi", { tur: "transfer", depo: sonra }, db),
+      () => d.depoArsivle(kisi.mudur, "nairobi", sonra, db),
+    );
+    assert.ok(r2.sira, "iki yazım da kilit bekledi");
+    assert.deepEqual([mesaj(r2.ilk), mesaj(r2.ikinci)], ["ok", DEPO_ACIK_BELGE]);
+    assert.equal(await arsivdeAcikBelge(sonra), false);
+    // Belge iptal edilince arşivlenir
+    const acilan = (r2.ilk as PromiseFulfilledResult<{ id: number }>).value.id;
+    await b.belgeyiIptalEt(kisi.mudur, acilan, "Yanlış açıldı", db);
+    assert.equal((await d.depoArsivle(kisi.mudur, "nairobi", sonra, db)).arsiv, true);
+  });
+
+  test("yarış: Tamamla ile arşiv aynı anda; belge tamamlanır, arşiv açık belgeyi görür", async () => {
+    const depo = await yeniDepo("Yarış deposu 3");
+    const tr = await b.belgeAc(kisi.personel, "nairobi", { tur: "transfer", hedefDepo: depo }, db);
+    await okut(kisi.personel, tr.id, urun.bej, 1);
+    const r = await sirayla(
+      () => b.belgeyiTamamla(kisi.personel, tr.id, db),
+      () => d.depoArsivle(kisi.mudur, "nairobi", depo, db),
+    );
+    assert.ok(r.sira, "iki yazım da kilit bekledi");
+    assert.deepEqual([mesaj(r.ilk), mesaj(r.ikinci)], ["ok", DEPO_ACIK_BELGE]);
+    assert.equal((await b.belgeGetir(kisi.mudur, tr.id, db)).belge.durum, "onaylandi");
+    assert.equal(await arsivdeAcikBelge(depo), false);
   });
 });

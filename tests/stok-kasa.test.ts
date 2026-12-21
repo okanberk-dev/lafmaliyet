@@ -105,6 +105,11 @@ test("numune (S-14): yalnız seviyesi 2 ve üstü olan kasaya; seviye bilinmiyor
   assert.match(sozlesme, new RegExp(`Sözleşme seviyesi bugün ${STOK_SOZLESME_SEVIYESI}'tür`));
   assert.match(sozlesme, new RegExp(`\\*\\*Seviye ${NUMUNE_SEVIYESI}: çıkış nedeni \`numune\`\\*\\*`));
   assert.match(sozlesme, new RegExp(`\\*\\*Seviye ${DEPO_SEVIYESI}: depolar ve depo transferi\\.\\*\\*`));
+  // Gövdedeki `v`'nin aralığı da bugünkü seviyeye kadar (kasadaki §4l ile aynı yazım)
+  assert.ok(
+    sozlesme.includes(`\`v\` (konuşulan sözleşme seviyesi: 1 … ${STOK_SOZLESME_SEVIYESI})`),
+    "gövde seviyesi aralığı",
+  );
 });
 
 // ---------------------------------------------------------------- Gövdeler

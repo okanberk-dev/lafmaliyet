@@ -219,6 +219,16 @@ async function subeyiKilitle(tx: Tx, subeId: string, kilit: "share" | "update" =
   if (!hasFeature(sube, "icdepo")) throw new UserError(DEPO_KAPALI);
 }
 
+/**
+ * Şubenin depo adı kilidi (danışma kilidi, işlem sonuna dek; kilit sırasında en sonda): ad denetimi ve yazımı şubede sırayla
+ * işler. Ekleme şube satırının yazım kilidiyle zaten sıradadır ama iki deponun eşzamanlı yeniden adlandırılması yalnız
+ * paylaşımlı şube kilidi alır; veritabanının `lower(ad)` dizini de Türkçe I/ı'yı ve (yerel ayar C ise) ASCII dışı harfleri
+ * yakalamaz. Kilit olmasa ikisi de öbürünün eski adını okur, adları yalnız büyük-küçük harfle ayrılan iki depo kalır
+ */
+async function adKilidi(tx: Tx, subeId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(4602, hashtext(${subeId}))`);
+}
+
 /** Depo satırı kilitli (`for update`); şubenin değilse `DEPO_YOK` */
 async function depoKilitle(tx: Tx, subeId: string, id: unknown) {
   if (!kimlikGecerli(id)) throw new UserError(DEPO_YOK);
@@ -239,7 +249,8 @@ export interface KaydedilenDepo {
 /**
  * Depo ekle (`id` yok) ya da adını, kodunu, notunu güncelle. Ad şubede büyük-küçük harf ayrımsız tekil (arşivdekiler dahil),
  * "Mağaza" ayrılmış; kod tekil; bir mağazada en çok 50 depo (arşiv dahil; sınır şube satırının yazım kilidi altında sayılır).
- * Yarışta veritabanının tekil dizini ikinciyi durdurur: aynı cümleye çevrilir
+ * Ad ve kod denetimi şubenin ad kilidi (`adKilidi`) altında sırayla işler; veritabanının tekil dizinleri yedektir: ihlal aynı
+ * cümleye çevrilir
  */
 export async function depoKaydet(kisi: StokKisisi, subeId: string, girdi: unknown, db: DB = getDb()): Promise<KaydedilenDepo> {
   const sube = await yazimKapisi(db, kisi, subeId);
@@ -264,6 +275,7 @@ export async function depoKaydet(kisi: StokKisisi, subeId: string, girdi: unknow
         await subeyiKilitle(tx, sube.id, "update");
         const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(t).where(eq(t.branchId, sube.id));
         if (Number(n) >= DEPO_EN_COK) throw new UserError(DEPO_COK);
+        await adKilidi(tx, sube.id);
         if ((await ayniAd()).length) throw new UserError(DEPO_AD_VAR);
         if ((await ayniKod()).length) throw new UserError(DEPO_KOD_VAR);
         const [r] = await tx.insert(t).values({ branchId: sube.id, ad: d.ad, kod: d.kod, not: d.not, olusturanId: kisi.id, guncelleyenId: kisi.id }).returning();
@@ -272,6 +284,7 @@ export async function depoKaydet(kisi: StokKisisi, subeId: string, girdi: unknow
       }
       await subeyiKilitle(tx, sube.id);
       const eski = await depoKilitle(tx, sube.id, d.id);
+      await adKilidi(tx, sube.id);
       if ((await ayniAd(eski.id)).length) throw new UserError(DEPO_AD_VAR);
       if ((await ayniKod(eski.id)).length) throw new UserError(DEPO_KOD_VAR);
       const degisen = [eski.ad !== d.ad ? "ad" : null, eski.kod !== d.kod ? "kod" : null, eski.not !== d.not ? "not" : null].filter((x): x is string => !!x);

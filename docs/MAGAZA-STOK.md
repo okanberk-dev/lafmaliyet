@@ -1026,7 +1026,9 @@ ayarlarında **İç depolar** ile açılır (varsayılan kapalı) ve kasanın g�
   (büyük harf, rakam, tire, alt çizgi; en çok 20; şubede tekil), isteğe bağlı not (en çok 500), arşiv anı, açan ve son
   düzenleyen. Bir mağazada en çok 50 depo (arşiv dahil). Satır silinmez, kimlik yeniden kullanılmaz; kimlik kasada
   `stock_locations.id` olur. Ad tekilliği uygulamada da denetlenir: veritabanının `lower(ad)` dizini sunucunun yerel ayarı C
-  iken ASCII dışı harfleri küçültmez ("ÜST RAF" ile "üst raf").
+  iken ASCII dışı harfleri küçültmez ("ÜST RAF" ile "üst raf"), Türkçe I/ı'yı hiçbir yerel ayarda eşlemez. Bu denetim şube
+  başına bir danışma kilidi altında sırayla işler: iki deponun aynı anda yeniden adlandırılması adları yalnız büyük-küçük
+  harfle ayrılan iki depo bırakmaz.
 - **`magaza_stok_belgeleri`**: `depo_id` (belgenin yeri: mal kabulde giriş, çıkışta çıkış, sayımda sayılan yer, transferde
   kaynak; boşsa Mağaza) ve `hedef_depo_id` (yalnız transferde hedef). Tür listesine `transfer`, kasanın bekleme nedenlerine
   `depo_yok` eklendi. Kısıt: transferde kaynak ile hedef farklı, öbür türde hedef boş, açılış sayımı yalnız Mağaza'da.
@@ -1099,7 +1101,8 @@ tel seviye 3 `src/lib/perakende/stok-kasa.ts`, `src/server/perakende/stok-kasa.t
 
 `tests/ic-depo.test.ts` (veritabanısız: şema, ayrılmış ad, ad karşılaştırması, dağılım ve yerin bakiyeleri, kaynakta fazlası,
 seviye kapısı, hata cümlelerinin iki dili, yer sorgusu ve adres, Ürün bul'un dağılımı ve metni); `tests/ic-depo-db.test.ts`
-(kapı, ekleme ve tekillik, 50 sınırı, depolu belgeler, transfer ve uyarısı, arşiv kuralı ve yarışı, başlıklar);
+(kapı, ekleme ve tekillik, eşzamanlı yeniden adlandırma, 50 sınırı, depolu belgeler, transfer ve uyarısı, arşiv kuralı ve
+yarışı, başlıklar);
 `tests/ic-depo-ekran-db.test.ts` (Stok özeti'nin yer süzgeci, Ürün bul'un dağılımı, kör sayımda gizli, özellik kapalıyken ve
 dağılım bilinmezken seçim yok); `tests/magaza-ic-depo-goc-db.test.ts` (göçün izinli deyimleri, eski satırlar aynen, kısıtlar);
 `tests/stok-kasa-depo-db.test.ts` (tel seviye 3); `stok-belgesi`, `stok-kasa`, `magaza-mal-kabul*`, `magaza-sayim*`,
