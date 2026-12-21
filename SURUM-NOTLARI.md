@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.117.1 (21 Aralık 2026)
+
+- Mağaza ürün dosyası içe aktarılırken (Madame Coco) neredeyse bütün ürünler kategorisine yerleşiyor: önceden kategorisiz kalan kase, supla, banyo seti, maşrapa ve şap taşı gibi ürünler artık kategorili; aynı kodu taşıyan karışık ürünler (kaseyle birlikte gelen tabak, fırın tepsisi ve sufle kabı gibi) adından ayrılıyor. Kategorisi belirsiz kalan çok az ürüne kategori ürünün sayfasından verilir.
+
 ## 0.117.0 (21 Aralık 2026)
 
 - Asistan stok sayımı satırını ve ay bazlı bir ayarı da onay kartıyla hazırlayabiliyor; ayar değişikliği "bu aydan itibaren" ya da "yalnız bu ay" olur ve kart o ayın net kârına etkisini gösteriyor. Ücret ve ayar değişikliğinde kapsamı açıkça söylemezseniz ("bu aydan itibaren", "yalnız bu ay") asistan her zaman soruyor. Şube müdürü de asistanı kendi şubesinde vardiya, zayi / ikram ve sayım işleri için kullanabiliyor; müdürün kartlarında tutar görünmüyor.
