@@ -1,5 +1,5 @@
 // Reçete değişiklik önerisi: yöneticinin gördüğü "önce / sonra" farkı, işlem geçmişi özeti ve reçetenin öneriden
-// sonra değişip değişmediği (src/lib/recipe-change.ts).
+// sonra değişip değişmediği (src/lib/recipe-change.ts). Eylemler gerçek veritabanında: tests/recete-onay-db.test.ts.
 // Çalıştırma: npx tsx --test tests/recete-onay.test.ts
 
 import assert from "node:assert/strict";
@@ -94,20 +94,11 @@ test("özet uzunsa kısaltılır", () => {
   assert.ok(s.endsWith("…"));
 });
 
-test("onay eylemi: reçete öneriden sonra değiştiyse önce bugünkü hâl döner, onaylayan yönetici", () => {
-  const src = readFileSync(join(process.cwd(), "src/server/actions/recipe-requests.ts"), "utf8");
-  assert.match(src, /export async function reviewRecipeChange[\s\S]*requireAdmin\(\)/);
-  assert.match(src, /if \(!data\.force && !sameRecipe\(current, req\.before\)\) return \{ kind: "conflict"/);
-  // Personel önerir (requireUser), kendi önerisini geri çeker
-  assert.match(src, /export async function proposeRecipeChanges[\s\S]*?requireCan\("kayit\.yaz"\)/);
-  assert.match(src, /eq\(s\.recipeChangeRequests\.requestedBy, me\.id\), eq\(s\.recipeChangeRequests\.status, "pending"\)/);
-  // Onay fiyat, ad, fire gibi alanlara dokunmaz: products'ta yalnız not yazılır
-  assert.match(src, /tx\.update\(s\.products\)\.set\(\{ note: req\.after\.note, updatedAt: new Date\(\) \}\)/);
-  // Dalga 10: yönetici yalnız ekranda gördüğü sürümü onaylar; personelin güncellemesi sürümü artırır, karara
-  // bağlanmış öneriyi güncellemez (yenisi açılır)
-  assert.match(src, /if \(req\.version !== data\.seenVersion\) throw new UserError\("Öneri siz bakarken değişti; yeniden bakın"\)/);
-  assert.match(src, /\.where\(and\(eq\(s\.recipeChangeRequests\.id, pending\.id\), eq\(s\.recipeChangeRequests\.status, "pending"\)\)\)/);
-  // Onay sayfasının adı ve reçete bölümünün son kararları
+// Eylemler (öneren kayıt yazabilen her rol, kendi bekleyen önerisi güncellenir ve sürümü artar, karara bağlanmış öneri
+// güncellenmez; yalnız kendi önerisini geri çeker; kararı yalnız yönetici verir, yalnız gördüğü sürüme; reçete öneriden
+// sonra değiştiyse önce bugünkü hâl; onay ürünün yalnız reçetesini ve notunu yazar) gerçek veritabanında:
+// tests/recete-onay-db.test.ts
+test("Onaylar sayfasının adı ve reçete bölümünün son kararları", () => {
   assert.match(readFileSync(join(process.cwd(), "src/app/panel/onaylar/page.tsx"), "utf8"), /title="Onaylar"/);
   assert.match(readFileSync(join(process.cwd(), "src/app/panel/onaylar/review-list.tsx"), "utf8"), /title="Reçete: son kararlar"/);
 });
