@@ -1,13 +1,27 @@
-# Kalanlar (20 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (21 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §0'ın başındaki "Güncel durum
-(20 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
+(21 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
 (§2). Tarihçe burada tutulmaz: git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir
 (çelişkide günlüğün en yeni satırı geçerli).
 
 ## 0. Nasıl devam edilir
 
-### Güncel durum (20 Aralık 2026)
+### Güncel durum (21 Aralık 2026)
+
+**Sahibin 21 Aralık sözleri (bağlayıcı):**
+- "Her şeyi maine gönder ve kalanları güncelle" (21 Aralık öğle). 20 Aralık'ın "haftalık limit biterken birleştir" kuralının
+  bu seferlik istisnası: hazır iki zincir (panel #573, #575–#585; kasa #418–#422) bu güncellemeyle ana dala alındı. Yarım
+  dilimler (aşağıda "Dalda bekleyen") zincirde kalır ve sonraki toplu birleştirmeye girer; kural yine "parça parça değil,
+  depo başına tek birleştirme".
+- "Madame Coco mağazası açtık; barkodu tanımla, el terminaliyle okutunca hemen anlasın." Karşılığı: el terminali (ZEBRA
+  TC21 DataWedge, USB/Bluetooth okuyucu) panelde (KP-47a, `docs/BARKOD.md`: sayım, mal kabul ve stok çıkışı belgesi, Ürün
+  bul, Ürünler araması, ürün formu; kamera yedeği) ve kasada zaten çalışıyor; arama önce barkod, sonra stok kodu. Gönderilen
+  dökümün 1403 barkodunun hepsi geçerli 13 haneli EAN-13 (0 ile başlayan yok, çakışma yok). Ürünleri sahip yükler (Mağaza ›
+  Ürünler › İçe aktar; ajan canlıya yazmaz). #584 kategorisiz kalanı 68'den 2'ye indirdi (yalnız `1KRYLS`, ürün sayfasından).
+  Panelin GTIN eşdeğeri bakmaması (12/13/14 hane, UPC-E; kasa bakıyor) `panel-barkod-denkleri` dilimiyle kapanıyor (yarım).
+- "Kenya'da Paraşüt yok, yalnız Türkiye'de." Madame Coco ve öbür yabancı şubelerde Paraşüt yolu çalışmaz (bu zaten koddaki
+  kural: Paraşüt lirası olmayan şubede çalışmaz).
 
 **Sahibin 19–20 Aralık sözleri (bağlayıcı, §2'ye de işlendi):**
 - "Tüm kalanları bitir, kasa deposuyla paralel git, tam yetki, hep önerdiğin gibi ilerle."
@@ -27,76 +41,60 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
   tedarikçinin ürün dökümü). Karşılığı: Mağaza › Ürünler › İçe aktar tedarikçinin dökümünü olduğu gibi tanır
   (`tedarikci-dokumu`, #571, aşağıda). Yeni tedarikçi için kütüğe (`TEDARIKCI_BICIMLERI`) bir kayıt eklemek yeter. Dosyanın kendisi depoya girmez; içindeki firma adı, fatura numarası ve gerçek
   fiyat teste, belgeye, commit iletisine yazılmaz. Canlıya ürünü sahip kendi yükler (ajan canlı veri yazmaz).
-- Ana oturum Fable 5.2 (denetler, farkı okur, zinciri kurar); uygulayan ve düzelten alt ajanlar Opus 5.5, bağımsız
-  inceleme Fable. Yalnız test ve belge değiştiren dilimde ajan incelemesi yerine ana oturum farkı okur.
+- Ana oturum denetler, farkı okur ve zinciri kurar; uygulayan ve düzelten alt ajanlar Opus 5.5, bağımsız inceleme
+  Fable 5.2. Yalnız test ve belge değiştiren dilimde ajan incelemesi yerine ana oturum farkı okur.
 
-**Panel zinciri (20 Aralık toplu birleştirmesi):** her halkanın tabanı bir önceki halkadır; Actions kilitli olduğu için
-CI'ın adımları uçta yerelde koşuldu.
+**Panel zinciri (21 Aralık toplu birleştirmesi):** her halkanın tabanı bir önceki halka; Actions kilitli olduğu için CI'ın
+adımları uçta yerelde koşuldu (tür üretimi, tsc, lint, şema, asistan bilgisi, birim, veritabanı, derleme, personel sızıntı).
 
 | PR | Dal | Sürüm | Ne |
 | --- | --- | --- | --- |
-| #549 | `cn-golge` | yok | `cn` kitin gölge adlarını gölge ölçüsü olarak tanır (39 çağrıda çıktı aynı) |
-| #550 | `ks38-sozlesme-kopyasi` | yok | Kasanın KS38'inin sözleşme kopyası (belge ve yorum) |
-| #551 | `kose-3xl-giris` | 0.105.12 | Köşe 3xl, Köşelerin kalanı (giriş), online satış kutusu kararı, iskelet köşeleri |
-| #552 | `asistan-sekmeleri` | 0.105.13 | Asistan sekmeleri kitin seçicisiyle aynı görünümde |
-| #553 | `calisma-kitabi-kafe-disi` | 0.105.14 | DP5-b: "Aylık Alımlar"da kafe dışı satırın ölçütü etiketten ayrı |
-| #554 | `vardiya-karti-yabanci` | 0.105.15 | Vardiya kartı yabancı şubede ₺ ücret farkı yazmaz |
-| #555 | `asistan-tumu-asilpos` | 0.105.16 | Asistan "Tümü"de kasa bağlantısını şube şube anlatır |
-| #556 | `sube-silme-artiklari` | 0.105.17 | Kalıcı silinen şubenin fotoğrafları bırakılır; Silinenler'deki şubenin istekleri gizli |
-| #557 | `mal-girisi-fatura-uyarisi` | 0.105.18 | Mal girişinde aynı gün faturası girmiş malzemeye uyarı (ST1-4c (6)) |
-| #558 | `numune-cikis-nedeni` | 0.106.0 | Mağaza stok çıkışında ayrı "Numune" nedeni (S-14; göç 0144, sözleşme seviyesi 2) |
-| #559 | `satislar-magaza-urunu` | 0.107.0 | Satışlar'da mağaza ürünleri ayrı görünür, eşleşmeyene girmez |
-| #560 | `hatirlatici-muhtasar-rolu` | 0.108.0 | Hatırlatıcıda muhtasar rolü pencerede seçilir (göç 0145) |
-| #561 | `sube-kutugu-istek-ani` | 0.108.1 | Ön getirme çizimi şube kütüğünü okumaz; şube seçimi "Tümü"ye düşmez |
-| #562 | `sesli-kacak-magaza` | 0.109.0 | Sesli asistan mağazada kaçağı okur (tek perakende şube seçiliyken) |
-| #563 | `belge-p6-g2` | yok | P6 ve G2 belgeleri güncel duruma çekildi |
-| #564 | `okc-toplam-kdv-istemi` | 0.109.1 | Yazarkasa Z'sinde ÖZET'teki toplam KDV okunur |
-| #565 | `ozet-yabanci-eksikler` | 0.109.2 | Başka para birimli şubenin sabah özetinde üç düzeltme |
-| #566 | `asistan-fis-sube-parasi` | 0.110.0 | Asistan fişi yurt dışı şubede o şubenin parasıyla okunur |
-| #567 | `gerekceli-artiklar` | 0.110.1 | Gerekçeli artıklar (yükleniyor iskeleti, kapalı tip metni, kesir nedeni) |
-| #568 | `test-icu-flaky` | yok | Sıraya ve ICU'ya duyarlı testler sabitlendi |
-| #569 | `sizinti-kapisi-sesli-kacak` | yok | Katalog sızıntı kapısına sesli kaçak okuyucusu gerekçesiyle eklendi (#562'nin kırdığı test) |
-| #570 | `parasut-kapali-ay-yollari` | 0.110.2 | Paraşüt eşitlemesi kapalı ayın kalemlerini ve alınan miktarını değiştirmez; fark onaya düşer (üç tur bağımsız inceleme) |
-| #571 | `tedarikci-dokumu` | 0.111.0 | Mağaza içe aktarması Madame Coco'nun ürün dökümünü olduğu gibi tanır (sahibin 20 Aralık isteği; KP-21b, `docs/PERAKENDE-KATALOG.md` §10.14) |
+| #575 | `kalanlar-20-aralik-aksam` | yok | Kalanlar: 20 Aralık birleştirmesi sonrası durum |
+| #576 | `parasut-kapali-ay-testleri` | yok | #570'in son doğrulamasında testlerden kaçan üç dal için test |
+| #573 | `as1-4-cok-adimli-plan` | 0.112.0 | Asistanda çok adımlı plan (göç 0146; paraya dokunur, bağımsız inceleme) |
+| #577 | `ozet-tabani-sube` | 0.113.0 | Haftalık özetin tabanı şube ayarı (#574'ün yerine; #574 kapandı) |
+| #578 | `parasut-iade-aciklari` | 0.113.1 | Paraşüt iadelerinin beş açığı (geçmiş kayıtlar toplu düzeltilmez) |
+| #579 | `as1-5-personel-recete` | 0.114.0 | Asistanda personel ve reçete kartları, yüksek riskte çift onay |
+| #580 | `p4-kirilgan-testler` | yok | Kırılgan kaynak metni testlerinin ilk on dosyası davranış testine |
+| #581 | `fatura-belgesiz-suzgec` | 0.115.0 | Faturalar'da "Belgesi yok" süzgeci |
+| #582 | `islem-gecmisi-tamami` | 0.116.0 | İşlem geçmişinde daha eski kayıtlar (aralık, tür, kişi, arama, CSV; yalnız yönetici) |
+| #583 | `as1-6-sayim-ayar-mudur` | 0.117.0 | Asistan: sayım satırı, ay bazlı ayar, müdürün kendi şubesindeki asistanı (müdürün telefon çubuğunda Asistan, Zayi çekmecede) |
+| #584 | `madame-coco-kategoriler` | 0.117.1 | Mağaza dökümünde kategorisiz kalan ürünler kategorisine (68 → 2) |
+| #585 | `mal-girisi-taslak` | 0.118.0 | Mal girişinde yarım kalan satırlar cihazda taslak (tutarsız; tekrar gönderimde eklenen satır uyarısı) |
 
-Canlıya etkiler (birleştirme sonrası ilk gün bakılır): #565 dağıtımdan sonraki ilk sabah gönderiminde geçerli belge
-uyarılarını Nairobi adresine bir kez yeniden yollar; #566 ile Nairobi'de asistan fiş kartı açar; `OKC_PREFILL_ENABLED`
-kapalı kalır. #570 (yalnız Türkiye şubeleri; Paraşüt lirası olmayan şubede çalışmaz): yayından sonraki ilk hesapta bütün
-ayların eşitleme kaynaklı "alınan miktar" satırları hesap günü kuralıyla bir kez yeniden yazılır, Tutarlılık'ta kapalı
-ayların sapması bir kez oynayabilir; elle yazılmış satıra dokunulmaz. Sonrasında kapalı ayın alınanı donar; onu yalnız ayın
-yeniden açılması, "Kapalı aya işle" ve o hammaddenin fiyat önerisinin kalkması değiştirir (öneri kalkınca hammaddenin
-kapalı ayları bugünkü bağlantı ve çarpanla yeniden yazılır). Geri dönüş yapılırsa yeniden ileri almadan önce
-`docs/DEPLOY.md`'deki anahtar silme adımı uygulanır. Başlığın tarihi sürümün çıktığı gündür: birleştirme başka güne kalırsa `SURUM-NOTLARI.md`'de bu zincirin
-başlıkları o güne çevrilir. Panelde kod ve göç 22:00–03:00 birleşmez.
+Canlıya etkiler (birleştirme sonrası ilk gün bakılır): ücret ve ay bazlı ayar kartlarında kapsam ("bu aydan itibaren" /
+"yalnız bu ay") açıkça söylenmezse asistan her zaman sorar (önceden çıplak "bu ay" ya da ay adı yeterli sayılıyordu); fatura
+ödendi ve tedarikçi ödemesi kartı çift onaylı. #578 Paraşüt'ün geçmiş iade kayıtlarını toplu düzeltmez (yalnız yeni
+eşitlemeler). Madame Coco'nun geçiş günü boş: AsilPOS'tan gelen günler sahip geçiş gününü girene dek "deneme" sayılır.
+Başlığın tarihi sürümün çıktığı gündür. Panelde kod ve göç 22:00–03:00 (Türkiye saati) birleşmez. Önceki zincir
+(#549–#572, 20 Aralık, 0.111.0) ana dalda; tablosu git geçmişinde.
 
-**Panel zinciri ana dalda (20 Aralık, 17:31):** #572 merge commit'le girdi, sürüm **0.111.0**, Vercel dağıtımı hazır,
-sağlık denetimi temiz.
+**Panel zinciri ana dalda (21 Aralık):** #585 merge commit'le girdi, sürüm **0.118.0**, göç 0146 (yalnız ekleme). Vercel
+dağıtımı ve sağlık denetimi birleştirmeden hemen sonra bakılır (sonuç saatli günlükte).
 
-**Kasa ana dalda (20 Aralık, 18:36):** #417 (squash) S-08'in 1. dilimini (`s08-uzaktan-dil-altyapi`: Uzaktan'ın ekran dili
-seçili mağaza şubesinden) ve `pos-gerekceli-artiklar`'ı (başka para birimli kasada eşleşmeyen ürünler satırı sakin bilgi)
-getirdi, sürüm **0.80.0**; güncelleme kanalı 0.80.0 veriyor. Denetim adımları yerelde yeşildi (Actions kilitli; "windows"
-işi yerelde koşulamadı).
+**Kasa ana dalda (21 Aralık):** #418–#422 tek squash'la (#422'nin başlığıyla) girdi, sürüm **0.84.0**: Uzaktan'ın mağaza
+ekranları şubenin dilinde (S-08 2. dilim), denetim kaydında gün seçimi ve CSV, kapanan adisyonlarda günler arası ve tutarla
+arama, mağaza stokunda biten/eksi/az kalan süzgeci ve CSV. Ayrıntı kasa deposunun `docs/KALANLAR.md`'sinde.
 
-**Dalda bekleyen (taslak PR; inceleme bitmeden birleşmez, önce ana dal dala alınır):**
-- Panel #573 `as1-4-cok-adimli-plan` (asistanda çok adımlı plan; yazıldı, göçü `0146`): bağımsız incelemesi yarım kaldı.
-  Paraya dokunduğu için inceleme ve düzeltme bitmeden birleşmez; ana dalda göç numarası ilerlediyse dalın göçü yeniden
-  üretilir.
-- Panel #574 `ozet-tabani-sube-ayari`: yalnız ara kayıt var (uygulama yarım); baştan ele alınır.
-- Kasa #418 `s08-uzaktan-dil-ekranlar` (S-08'in 2. dilimi: Uzaktan'a özgü ekranlar): yazıldı, incelemesi yarım. Sonra
-  `kasa-kalanlar-belge` (başlanmadı). Sürüm, `CHANGELOG.md` ve `DEMO_SURUM` birleştirmede yazılır, tek squash.
+**Dalda bekleyen (yarım; PR yok, sonraki toplu birleştirmeye):** taban panelde `zincir-ucu` (bu birleştirmeden sonra ana
+dalla aynı), kasada `stok-suzgec-ve-disa-aktar`. Ajanlar 21 Aralık 09:38 UTC'de beş saatlik sayaç %89 olunca durduruldu;
+iş dallarda ARA KAYIT commit'leriyle duruyor, ağaç varsa ajan oradan devam eder.
+- `as1-7-oneri-modu` (panel; içgörüden "Asistanın önerisi" kartı, günde en çok 3, kapanan 7 gün susar; paraya dokunur):
+  uygulama yarıda; bitince Fable incelemesi.
+- `ay-kapat-on-kontrol`, `borclu-musteriler` (kasa): uygulama bitti, bağımsız inceleme yarıda.
+- `odemeler-odeme-listesi`, `magaza-stok-ozeti-indir`: uygulama yarıda.
+- `panel-barkod-denkleri` (düzeltme): uygulama bitti, Fable incelemesi bitti (bulguları düzeltme yarıda).
+- `panel-bagimlilik-guvenlik` (unzipper Zip Slip, yüksek; glob, orta) ve `kasa-bagimlilik-guvenlik` (vite, kritik,
+  geliştirme; semver, orta): GitHub Dependabot uyarıları; uygulama yarıda, sürüm artmaz. Ajan kendi `node_modules`'unu
+  `npm ci` ile kurar (paylaşılanı bozmamak için).
+- Küçük: mal girişi formunun hidrasyon uyarısı (satır anahtarı modül düzeyi sayaçtan; tabanda da var).
 
-**Sıradaki (taban ana dal):** asistan dalgaları `as1-5-personel-recete` → `as1-6-sayim-ayar-mudur` → `as1-7-oneri-modu` →
-`as1-8-kalici-izin-hafiza` → `as1-9-degerlendirme-seti`; bağımsızlar `parasut-iade-aciklari`, `p4-kirilgan-testler`,
-`parasut-kapali-ay-testleri` (✓ yazıldı, PR #576: #570'in son doğrulamasında testlerden kaçan üç dal için test;
-üç mutasyonun her biri yalnız kendi testini düşürüyor; birleşmeyi bekliyor).
-Ardından 20 Aralık keşfinin süzgeçten "yap" diye geçen 21 dilimi (dalga 4). Panel: `fatura-belgesiz-suzgec`,
-`ay-kapat-on-kontrol`, `mal-girisi-taslak`, `odemeler-odeme-listesi`, `istek-sonucu-bildirimi`,
-`kontrol-hatirlatma-bildirimi`, `karaoke-ters-cakisma`, `islem-gecmisi-tamami`, `magaza-stok-ozeti-indir`,
-`raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri`, `icgoru-gider-sicramasi`, `karaoke-gelmedi`,
-`mudur-ekibe-hatirlatici`. Kasa: `denetim-kaydi-tarih`, `borclu-musteriler`, `fiyat-sor`, `kapanan-gunler-arasi-arama`,
-`stok-suzgec-ve-disa-aktar`, `tahsilat-fisi-ve-ekstre`. Her dilim başlamadan önce kodla yeniden doğrulanır (keşif 20
-Aralık kodunu gördü). En sona, açık PR kalmayınca: L9-d (`createModel`'in bölünmesi). Bir dal uzakta varsa işi oradadır;
-yoksa başlanmamıştır.
+**Sıradaki:** yarımlar bitince dalga 4'ün kalanları. Panel: `istek-sonucu-bildirimi`, `kontrol-hatirlatma-bildirimi`,
+`karaoke-ters-cakisma`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
+`icgoru-gider-sicramasi`, `karaoke-gelmedi` (para), `mudur-ekibe-hatirlatici`; asistan `as1-8-kalici-izin-hafiza`,
+`as1-9-degerlendirme-seti`; `fatura-odendi-hesap-bayatligi` (para, asistan zincirinden sonra). Kasa: `fiyat-sor` (para),
+`tahsilat-fisi-ve-ekstre`. Her dilim başlamadan önce kodla yeniden doğrulanır (keşif 20 Aralık kodunu gördü). En sona, açık
+PR kalmayınca: L9-d (`createModel`'in bölünmesi).
 
 **Keşfin elediği öneriler (yapılmaz, yeniden önerilmez):** tedarikçi birleştirme (belge "birleştirme düğmesi yok" diyor,
 kayıtlar geri alınamaz biçimde taşınırdı), işletme belgeleri (ruhsat, poliçe; kayıt yeri yok, sahibin tasarım kararı),
@@ -113,11 +111,11 @@ personel sızıntı taraması. Derleme için `node_modules` sembolik bağ olamaz
 çakışırsa dalın göçü silinip zincirin ucunda yeniden üretilir. Bir halka yeni bir dosyadan kataloğu ya da maliyeti
 okuyorsa sızıntı kapılarının izin listesi aynı halkada güncellenir (#562 bunu atladı, #569 kapattı).
 
-**Bilinenler:** uzakta `izin-deneme-19ara` dalı duruyor (itme izni denemesi, ana dalla aynı; oturumun silme izni yok,
-sahip silebilir). `magaza-tedarikci-dokumu` dalı da silinmeli: #571'in ara kayıtlarını taşıyor ve o kayıtların testlerinde
-gerçek dökümden bir satır (madde kodu, fiyat çifti, fatura günleri) var; ana dala giren `tedarikci-dokumu` tek commit'tir
-ve o değerleri taşımaz. Kasanın `e2e --only=perakende` taraması makine yük altındayken bir kez zamanlamadan düştü, tek başına
-koşunca temiz.
+**Bilinenler:** uzakta `izin-deneme-19ara` (ana dalla aynı) ve `magaza-tedarikci-dokumu` (#571'in ara kayıtları; testlerinde
+gerçek dökümden bir satır var) dalları silinmeli; oturumun silme izni yok, sahip siler. Kasanın `e2e --only=perakende`
+taraması makine yük altındayken bir kez zamanlamadan düştü, tek başına koşunca temiz. `tests/fixtures/stok-belgesi/
+menu-agaci.json` kafe menü ağacını bayt bayt tutar: rolün menüsünü bilerek değiştiren dal bu fikstürü
+`STOK_BELGESI_SABIT_YAZ=1` ile yeniden üretir (#583 unutmuştu, zincirde düzeltildi).
 
 ### Sıradaki (16 Aralık planı)
 
