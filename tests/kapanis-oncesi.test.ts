@@ -1,6 +1,7 @@
 // Ayarlar › Dönem kapanışı › "Ayı kapat" penceresinin ön kontrolü (docs/DONEM-KAPANISI.md § 4a; src/lib/kapanis-oncesi.ts):
 // hangi işler kapanışı ilgilendirir ve sırası (sayım en üstte), Tuzla ve Marina ayrı satırlar, işletme geneli su bir kez,
-// şubeli bağlantılar; pencerenin metni ve düğmesi (açık iş var, yok, okunuyor, okunamadı, bir şube okunamadı). Açıklamalar
+// şubeli bağlantılar, şubelerin görünümüne girmeyen faturalar (şubesi seçilmemiş, işletme geneli) "İşletme geneli"nde bir kez;
+// pencerenin metni ve düğmesi (açık iş var, yok, okunuyor, okunamadı, bir şube okunamadı). Açıklamalar
 // Genel bakış'ın "Bu ayın işleri" kuralından aynen gelir (başlangıç verisiyle, src/app/panel/dashboard-tasks.tsx).
 // Çalıştırma: npx tsx --test tests/kapanis-oncesi.test.ts
 
@@ -14,6 +15,9 @@ import { createModel } from "../src/lib/calc/engine";
 import { dashboard, referenceSalesMonth, resolveCurrentMonth, type MonthState } from "../src/lib/calc/insights";
 import type { Dataset } from "../src/lib/calc/types";
 import {
+  ISLETME_FATURALARI_AD,
+  ISLETME_GENELI_AD,
+  isletmeFaturaSatiri,
   KAPANIS_ACIKLAMASI,
   KAPANIS_ISLERI,
   KAPATMADAN_ONCE,
@@ -108,6 +112,75 @@ test("seçim: okunamayan şube adıyla döner, öbürünün işleri yine listele
   // Açık işi olmayan şube satır vermez
   const bos = kapanisOnKontrolu("2026-11", [{ sube: MARINA, isler: marina.map((t) => ({ ...t, status: t.key === "odeme" ? "warn" : "done" })) }]);
   assert.deepEqual(bos, { month: "2026-11", satirlar: [], okunamayan: [] });
+});
+
+test("şubelerin görünümüne girmeyen faturalar: 'İşletme geneli'nde bir kez, Tümü seçili bağlantıyla; su'dan önce", () => {
+  // Yalnız kontrol bekleyen: Faturalar'ın kontrol süzgeci
+  assert.deepEqual(isletmeFaturaSatiri("2026-11", { kontrol: 2, subesiz: 0 }), {
+    subeId: null,
+    subeAdi: ISLETME_GENELI_AD,
+    key: "fatura",
+    baslik: "Faturalar",
+    aciklama: "2 fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli); doğruysa tek dokunuşla onaylayın.",
+    href: "/panel/faturalar?ay=2026-11&durum=kontrol&sube=hepsi",
+    eylem: "Kontrol et",
+    sorun: false,
+  });
+  // Yalnız şubesi seçilmemiş: şubesi seçilmemişlerin süzgeci
+  const subesiz = isletmeFaturaSatiri("2026-11", { kontrol: 0, subesiz: 3 })!;
+  assert.equal(subesiz.aciklama, "3 faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.");
+  assert.equal(subesiz.href, "/panel/faturalar?ay=2026-11&durum=subesiz&sube=hepsi");
+  assert.equal(subesiz.eylem, "Şubesini seç");
+  // İkisi birden: önce kontrol, bağlantı kontrol süzgecine
+  const ikisi = isletmeFaturaSatiri("2026-11", { kontrol: 1, subesiz: 1 })!;
+  assert.match(ikisi.aciklama, /^1 fatura kontrol bekliyor .* 1 faturanın şubesi seçilmemiş/);
+  assert.equal(ikisi.href, "/panel/faturalar?ay=2026-11&durum=kontrol&sube=hepsi");
+  assert.equal(isletmeFaturaSatiri("2026-11", { kontrol: 0, subesiz: 0 }), null);
+
+  const r = kapanisOnKontrolu(
+    "2026-11",
+    [
+      { sube: TUZLA, isler: tuzla, faturaYok: false },
+      { sube: MARINA, isler: marina, faturaYok: false },
+    ],
+    { kontrol: 1, subesiz: 0 },
+  );
+  assert.deepEqual(
+    r.satirlar.map((s) => `${s.subeAdi}:${s.key}`),
+    ["Tuzla:sayim", "Tuzla:gun", "Tuzla:fatura", "Marina:satis", "İşletme geneli:fatura", "İşletme geneli:su"],
+  );
+  const v = kapanisPenceresi({ durum: "okundu", sonuc: r });
+  assert.equal(v.baslik, `${KAPATMADAN_ONCE}: 6 açık iş`);
+  assert.deepEqual(v.gruplar.at(-1)!.satirlar.map((s) => s.key), ["fatura", "su"], "işletme geneli tek grupta");
+  // Şubesiz ve kontrol bekleyen fatura yokken satır yok, öbür satırlar aynen
+  const yok = kapanisOnKontrolu("2026-11", [{ sube: TUZLA, isler: tuzla }, { sube: MARINA, isler: marina }], { kontrol: 0, subesiz: 0 });
+  assert.deepEqual(yok, kapanisOnKontrolu("2026-11", [{ sube: TUZLA, isler: tuzla }, { sube: MARINA, isler: marina }]));
+});
+
+test("ayda şubesi seçilmemiş fatura varken şubeye 'fatura yok' yazılmaz; şubenin öbür fatura işi (kontrol, kasa alımı) yine yazılır", () => {
+  const faturaYok = (status: string) => [task("fatura", status, "/panel/faturalar?ay=2026-11"), task("sayim", "done")];
+  const r = kapanisOnKontrolu(
+    "2026-11",
+    [
+      { sube: TUZLA, isler: faturaYok("todo"), faturaYok: true },
+      { sube: MARINA, isler: faturaYok("todo"), faturaYok: false },
+    ],
+    { kontrol: 0, subesiz: 1 },
+  );
+  assert.deepEqual(r.satirlar.map((s) => `${s.subeAdi}:${s.key}`), ["Marina:fatura", "İşletme geneli:fatura"]);
+  // Şubesiz fatura yokken "fatura yok" yine yazılır (Genel bakış'taki gibi)
+  const bos = kapanisOnKontrolu("2026-11", [{ sube: TUZLA, isler: faturaYok("todo"), faturaYok: true }], { kontrol: 2, subesiz: 0 });
+  assert.deepEqual(bos.satirlar.map((s) => `${s.subeAdi}:${s.key}`), ["Tuzla:fatura", "İşletme geneli:fatura"]);
+});
+
+test("işletme geneli faturalar okunamadıysa not adıyla söyler, şubelerin listesi yine gösterilir; okunmadıysa (verilmedi) bakılmaz", () => {
+  const r = kapanisOnKontrolu("2026-11", [{ sube: TUZLA, isler: tuzla, faturaYok: false }], null);
+  assert.deepEqual(r.okunamayan, [ISLETME_FATURALARI_AD]);
+  assert.ok(r.satirlar.some((s) => s.subeId === "tuzla"));
+  const v = kapanisPenceresi({ durum: "okundu", sonuc: r });
+  assert.equal(v.okunamadi, "Açık işler okunamadı: İşletme geneli faturalar");
+  assert.equal(v.onay, "Yine de kapat");
+  assert.deepEqual(kapanisOnKontrolu("2026-11", [{ sube: TUZLA, isler: tuzla }]).okunamayan, []);
 });
 
 test("pencere: açık iş yoksa bugünkü gibi (sabit açıklama, 'Ayı kapat', ek metin yok)", () => {
@@ -217,6 +290,9 @@ test("kaynak: pencere ön kontrolü bağlar; okuma yalnız yöneticinin, yalnız
   assert.match(action, /import \{ monthCashOuts, monthTaskFacts, monthTasks, type MonthTask \} from "@\/app\/panel\/dashboard-tasks";/);
   assert.match(action, /toplamaSubeleri\(await listBranches\(db\)\)/);
   assert.match(action, /capped\(branchTasks\(b, m, cash\), MODEL_WAIT_MS, null\)/);
+  // Şubelerin görünümüne girmeyen faturalar bir kez, kipe göre (iki kez sayılmasın) ve süre sınırıyla; yalnız sayı okunur
+  assert.match(action, /sharedShownFor\(branches\[0\]\.id\)[\s\S]*?isletmeFaturalari\(db, m, shown\)[\s\S]*?MODEL_WAIT_MS,\s*null,?\s*\)/);
+  assert.doesNotMatch(action.slice(action.indexOf("async function isletmeFaturalari"), action.indexOf("export async function periodPrecheck")), /amount|payable|sum\(/);
   // Yalnız okur: yazım, işlem geçmişi ve yenileme yok
   const code = action.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   for (const bad of [/\.(insert|update|delete|transaction|execute)\(/, /logActivity/, /refresh\(/, /closePeriod/]) assert.doesNotMatch(code, bad);

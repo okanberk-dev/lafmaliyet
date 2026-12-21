@@ -270,12 +270,27 @@ işlerini de söyler. Kapanışı engellemez.
   listelenir; satır, Genel bakış'ta o şube seçiliyken görünen satırın aynısıdır. Şubenin içinde sayım en üsttedir. Su
   faturası işletme genelidir (Gelir-gider'in SU GİDERİ satırı yalnız "Tümü"de yazılır): bir kez, "İşletme geneli"
   başlığıyla. Başka para birimli şube (Kenya) ve online kanal girmez.
+- **Hiçbir şubenin görünümüne girmeyen faturalar:** şubesi seçilmemiş faturalar tek şube seçiliyken görünmez; işletme
+  geneli faturalar da İşletme geneli kayıtlar "Yalnız not" kipindeyken (varsayılan) şubenin görünümüne girmez
+  ([SUBE.md](SUBE.md) › Faturanın şubesi). Bunlar ayrıca, hafif bir sayımla okunur ve "İşletme geneli" başlığında bir
+  **Faturalar** satırı olur: "N fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli)" ve "N faturanın şubesi
+  seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor". Bağlantı "Tümü" seçili Faturalar'ı o ayın kontrol süzgeciyle (kontrol bekleyen
+  yoksa şubesi seçilmemişler süzgeciyle) açar. "Tutarla göster" kipinde işletme geneli fatura şubelerin görünümündedir,
+  kontrol bekleyeni şube satırlarında söylenir (Genel bakış'taki gibi); işletme geneli satırı onu bir daha saymaz. Ay,
+  faturanın hesaplarda sayıldığı gündür (kapalı dönem kararı varsa o gün). Ayda şubesi seçilmemiş fatura varken şubeye
+  "fatura yok" satırı yazılmaz (fatura vardır, açık iş şubesini seçmektir); şubesi seçilince işletme geneli satırı
+  kalkar, faturası olmayan şubede "fatura yok" yine yazılır.
+- **Aylık harcamalar şube başınadır:** her ay girilmesi beklenen kategori, Genel bakış'ta o şube seçiliyken olduğu gibi,
+  şubenin kendi kaydıyla ya da işletme geneli (şubesiz) kayıtla girilmiş sayılır. Bir şubeye yazılan kayıt öbür şubenin
+  satırını kapatmaz; işletmenin tek gideriyse (ör. iki şubenin ortak reklamı) "İşletme geneli" olarak girilir, iki satır
+  da kalkar. Kategorinin şubeye bakmadan tek satırla sayılması sahibin kararına bırakıldı (21 Aralık 2026).
 - **Bağlantı:** her satırın bağlantısı ilgili ekranı o ay ve o şube seçili açar (su satırında "Tümü"); bağlantıya basınca
   pencere kapanır. Bağlantı dokunmatikte 44 piksel yüksekliğindedir.
 - **Açık iş varsa** pencerenin bugünkü açıklamasının altında "Kapatmadan önce: N açık iş" listesi çıkar ve onay düğmesi
   **Yine de kapat** olur. **Açık iş yoksa** pencere bugünkü gibidir: aynı açıklama, **Ayı kapat**.
 - **Okunamazsa:** bir şubenin okuması 8 saniyede bitmezse ya da düşerse not o şubeyi adıyla söyler ("Açık işler
-  okunamadı: Marina"), öbür şubenin listesi yine gösterilir. İstek 15 saniyede dönmezse ya da düşerse "Açık işler
+  okunamadı: Marina"), öbür şubenin listesi yine gösterilir; işletme geneli faturaların sayımı okunamazsa not "İşletme
+  geneli faturalar" der. İstek 15 saniyede dönmezse ya da düşerse "Açık işler
   okunamadı" yazar. İki durumda da ay yine kapatılabilir.
 - **Yalnız okur:** kapanışın kendisi, sağlaması, yazdığı kayıt ve işlem geçmişi satırı değişmedi. Okuma hiçbir şey yazmaz,
   işlem geçmişine de yazılmaz. Yalnız yönetici; göç yok.

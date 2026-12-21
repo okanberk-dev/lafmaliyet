@@ -351,6 +351,8 @@ değişmedi.
 Ayarlar › Dönem kapanışı kartında (`#donem`) **Ayı kapat**'a basınca açılan pencere, seçilen ayın açık işlerini şube şube
 gösterir: ay sonu stok sayımı (en üstte), satış raporu, açık gün ve POS cirosu, faturalar, aylık harcamalar ve su faturası
 (işletme geneli, bir kez). Satırlar Genel bakış'ın "Bu ayın işleri" listesinin o şube seçiliyken görünen satırlarıdır,
-her biri ilgili ekrana o ay ve şube seçili gider. Açık iş varsa onay düğmesi **Yine de kapat** olur; yoksa pencere eskisi
+her biri ilgili ekrana o ay ve şube seçili gider. Hiçbir şubenin görünümüne girmeyen faturalar (şubesi seçilmemiş ya da
+"Yalnız not" kipinde işletme geneli; kontrol bekleyenler ve şubesi seçilmemişler) "İşletme geneli" başlığında bir kez,
+"Tümü" seçili Faturalar bağlantısıyla. Açık iş varsa onay düğmesi **Yine de kapat** olur; yoksa pencere eskisi
 gibidir. Okuma pencere açılınca ve yalnız seçilen ay için yapılır (sayfanın açılışı ağırlaşmaz); okunamazsa "Açık işler
 okunamadı" notu çıkar, ay yine kapatılabilir. Kapanışın kuralları değişmedi; ayrıntı [DONEM-KAPANISI.md](DONEM-KAPANISI.md) § 4a.

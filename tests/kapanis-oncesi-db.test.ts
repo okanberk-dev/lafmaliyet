@@ -6,6 +6,8 @@
 // - bir şubede eksik tamamlanınca yalnız o şubenin satırı kalkar, öbürününki durur;
 // - hiçbir şubenin görünümüne girmeyen faturalar (şubesi seçilmemiş; "Yalnız not" kipinde işletme geneli) "İşletme geneli"
 //   satırında bir kez: kontrol bekleyenler ve şubesi seçilmemişler; ayda şubesiz fatura varken şubelere "fatura yok" yazılmaz;
+// - her ay beklenen harcama şube başına (Genel bakış'ta o şube seçiliyken olduğu gibi): bir şubeye yazılan kayıt yalnız o
+//   şubenin satırını kapatır, işletme geneli (şubesiz) kayıt ikisini de (docs/DONEM-KAPANISI.md § 4a);
 // - yalnız okur: işlem geçmişine ve kapalı aylara bir şey yazılmaz; ardından ay her zamanki gibi kapanır;
 // - yönetici dışı çağrı reddedilir, geçersiz ay reddedilir.
 //
@@ -86,7 +88,7 @@ describe("ayı kapat ön kontrolü: veritabanında", { skip: !SERVER_URL && "KAP
   /** Ayın verisi: yalnız Tuzla'nın açık günü ve cirosu girili; sayım, satış listesi, fatura ve su yok */
   beforeEach(async () => {
     adminMi = true;
-    await db.execute(sql`TRUNCATE months, pnl_entries, invoices, activity_log RESTART IDENTITY CASCADE`);
+    await db.execute(sql`TRUNCATE months, pnl_entries, invoices, expense_entries, expense_categories, activity_log RESTART IDENTITY CASCADE`);
     await db.execute(sql`DELETE FROM integration_state WHERE key = 'donem.kapali'`);
     await db.insert(s.months).values({ month: AY, branchId: "tuzla", openDays: 30, posRevenue: 100_000 });
   });
@@ -193,7 +195,7 @@ describe("ayı kapat ön kontrolü: veritabanında", { skip: !SERVER_URL && "KAP
     assert.ok(!r.satirlar.some((x) => x.subeId !== null && x.key === "fatura"), "fatura var: şubelere 'fatura yok' yazılmaz");
     const f = r.satirlar.find((x) => x.subeId === null && x.key === "fatura");
     assert.ok(f, "işletme geneli fatura satırı yok");
-    assert.equal(f.aciklama, "1 faturanın şubesi seçilmemiş: şube seçiliyken maliyete ve kâra girmiyor. Şubesini seçin.");
+    assert.equal(f.aciklama, "1 faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.");
     assert.equal(f.href, `/panel/faturalar?ay=${AY}&durum=subesiz&sube=hepsi`);
     assert.equal(f.eylem, "Şubesini seç");
     // Şubesi seçilince işletme geneli satırı kalkar; faturası olmayan şubeye yine "fatura yok" yazılır (Genel bakış'taki gibi)
@@ -202,6 +204,18 @@ describe("ayı kapat ön kontrolü: veritabanında", { skip: !SERVER_URL && "KAP
     assert.ok(!sonra.satirlar.some((x) => x.subeId === null && x.key === "fatura"), "şubesi seçildi: işletme geneli satırı kalkar");
     assert.ok(!sonra.satirlar.some((x) => x.subeId === "tuzla" && x.key === "fatura"), "Tuzla'nın faturası var");
     assert.match(sonra.satirlar.find((x) => x.subeId === "marina" && x.key === "fatura")?.aciklama ?? "", /için fatura yok/);
+  });
+
+  test("her ay beklenen harcama şube başına: şubeye yazılan kayıt yalnız o şubenin satırını, işletme geneli kayıt ikisini de kapatır", async () => {
+    const [reklam] = await db.insert(s.expenseCategories).values({ name: "Reklam", section: "genel", monthly: true }).returning();
+    // Önceki ayın işletme geneli kaydı: iki şubede de bu aydan beklenir
+    await db.insert(s.expenseEntries).values({ date: `${shiftMonth(AY, -1)}-05`, categoryId: reklam.id, amount: 1_000, branchId: null });
+    const harcama = async () => (await oku()).satirlar.filter((x) => x.key === "harcama").map((x) => x.subeId);
+    assert.deepEqual(await harcama(), ["tuzla", "marina"], "girilmedi: iki şubede de");
+    const [tuzlaKaydi] = await db.insert(s.expenseEntries).values({ date: `${AY}-05`, categoryId: reklam.id, amount: 1_200, branchId: "tuzla" }).returning();
+    assert.deepEqual(await harcama(), ["marina"], "Tuzla'ya yazılan kayıt Marina'nın satırını kapatmaz");
+    await db.update(s.expenseEntries).set({ branchId: null }).where(sql`${s.expenseEntries.id} = ${tuzlaKaydi.id}`);
+    assert.deepEqual(await harcama(), [], "işletme geneli kayıt iki şubenin satırını da kapatır");
   });
 
   test("yalnız okur: işlem geçmişine ve kapalı aylara yazmaz; ardından ay her zamanki gibi kapanır", async () => {

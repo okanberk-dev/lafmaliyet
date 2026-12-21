@@ -80,7 +80,7 @@ export function isletmeFaturaSatiri(month: string, f: IsletmeFaturalari): Kapani
   if (!f.kontrol && !f.subesiz) return null;
   const parts = [
     f.kontrol ? `${num(f.kontrol)} fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli); doğruysa tek dokunuşla onaylayın.` : "",
-    f.subesiz ? `${num(f.subesiz)} faturanın şubesi seçilmemiş: şube seçiliyken maliyete ve kâra girmiyor. Şubesini seçin.` : "",
+    f.subesiz ? `${num(f.subesiz)} faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.` : "",
   ].filter(Boolean);
   return {
     subeId: null,
