@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { ulkeOf } from "../sube-tipi";
 
+import type { UrunDagilimi } from "./ic-depo";
 import { ALT_BIRIM, kategoriOnekiTutar, KATEGORI_AYRACI, kodYaz, SINIFLANDIRMA_KODU_BICIMI, TUTAR_EN_COK, urunKuraliHatasi, VERGI_KODU_BICIMI } from "./katalog";
 import { kdvKisaAdi, kraAlanlariVar, magazaVergisi } from "./vergi";
 
@@ -318,9 +319,12 @@ export function stokGizli(stokOnay: boolean, sayimlar: readonly AcikSayimKapsami
   return !stokOnay && sayimlar.some((s) => sayimKapsar(s, urun));
 }
 
-/** Ürünün son bilinen stoğu (yanıt): adet ve kasanın bildirdiği an; sayım sürüyor (adet yok); kasa bildirmedi; özette yok */
+/**
+ * Ürünün son bilinen stoğu (yanıt): adet ve kasanın bildirdiği an; sayım sürüyor (adet yok); kasa bildirmedi; özette yok.
+ * İç depolar (yalnız Ürün bul): adedin yerlere dağılımı, ürünün depo kaydı varken (`dagilim`; src/lib/perakende/ic-depo.ts)
+ */
 export type StokGorunumu =
-  | { durum: "adet"; miktar: number; an: string }
+  | { durum: "adet"; miktar: number; an: string; dagilim?: UrunDagilimi }
   | { durum: "gizli" }
   | { durum: "bildirilmedi" }
   | { durum: "ozette_yok"; an: string }

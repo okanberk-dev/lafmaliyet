@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
+import type { YerSecimi } from "@/lib/perakende/ic-depo";
 import {
   bakiyeleriOku,
   STOK_ARAMA_EN_COK,
@@ -18,6 +19,7 @@ import { ulkeOf } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
+import { ozetYeri } from "./ic-depo";
 import { kapi, maliyetGorur, type KatalogKisisi } from "./katalog";
 import { stokOzeti } from "./stok-kasa";
 
@@ -42,6 +44,8 @@ export interface StokOzetiSecenekleri {
   sayfa?: number;
   /** Kasanın deneme kipindeki özeti (yoksa boş özet döner; gerçek özete hiç bakılmaz) */
   deneme?: boolean;
+  /** İç depolar: Tümü (varsayılan), Mağaza (null) ya da depo; yer seçimi yoksa ya da depo şubenin değilse Tümü */
+  yer?: "tumu" | YerSecimi;
 }
 
 /** Gerçek stoğu değiştiren sayım durumları (deneme kipinde uygulanan hariç) */
@@ -89,7 +93,9 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     arsiv: u.arsivlendiAt !== null,
     ...(deger ? { alisMaliyeti: (u as { alisMaliyeti?: number | null }).alisMaliyeti ?? null } : {}),
   }));
-  const hesap = stokOzetiHesapla(gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], katalog, { deger, yerel: ulkeOf(sube.country).yerel });
+  // İç depolar: seçilen yerin bakiyeleri (Tümü toplam, Mağaza toplam − Σ depolar, depo kendi kaydı; ic-depo.ts › ozetYeri)
+  const yer = await ozetYeri(db, f, gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], gosterilen ? gosterilen.depoBakiyeleri : undefined, secenek.yer);
+  const hesap = stokOzetiHesapla(yer.bakiyeler, katalog, { deger, yerel: ulkeOf(sube.country).yerel });
   const suzulmus = stokOzetiSuz(hesap.satirlar, { suzgec: secenek.suzgec, arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK) });
   const sayfa = stokSayfasi(suzulmus, secenek.sayfa ?? 1);
   const sonAn = son ? (son.bitti ?? son.onay) : null;
@@ -99,14 +105,16 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     gercekVar: ozetler.gercek !== null,
     denemeVar: ozetler.deneme !== null,
     sayaclar: hesap.sayaclar,
-    // Özet yokken "özette olmayan" sayılmaz (ekran boş durum çizer)
-    ozetteOlmayan: gosterilen ? hesap.ozetteOlmayan : 0,
+    // Özet yokken "özette olmayan" sayılmaz (ekran boş durum çizer); depoda olmayan ürün de sayılmaz
+    ozetteOlmayan: gosterilen && typeof yer.yer !== "number" ? hesap.ozetteOlmayan : 0,
     toplam: sayfa.toplam,
     sayfa: sayfa.sayfa,
     sayfaSayisi: sayfa.sayfaSayisi,
     satirlar: sayfa.satirlar,
     sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" } : null,
     acilisYapildi: !!acilis,
+    yer: yer.yer,
+    yerler: yer.yerler,
   };
   if (deger && hesap.deger) out.deger = hesap.deger;
   return out;

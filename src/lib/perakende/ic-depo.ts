@@ -7,7 +7,7 @@
  * ürünün TOPLAMIdır; Mağaza'nın miktarı toplam − Σ o ürünün depo miktarları.
  *
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır. Veri katmanı src/server/perakende/ic-depo.ts bu
- * kurallarla yazar; tests/ic-depo.test.ts sınar. Hata cümleleri Türkçedir (veri katmanı fırlatır); ekran şubenin dilinde
+ * kurallarla yazar; tests/ic-depo.test.ts sınar. Stok özetinin yer süzgecinin adresi ve Ürün bul'un dağılımı da burada. Hata cümleleri Türkçedir (veri katmanı fırlatır); ekran şubenin dilinde
  * src/lib/perakende/ic-depo-metin.ts'ten yazar.
  */
 
@@ -172,6 +172,55 @@ export function yerBakiyeleri(
   const m = new Map<number, number>();
   for (const [depo, urun, q] of depoBakiyeleri) if (depo === yer) m.set(urun, (m.get(urun) ?? 0) + q);
   return sirali([...m]);
+}
+
+/**
+ * Stok özetinin adres sorgusundaki yer (`?yer=`): yok ya da tanınmayan → "tumu" (bütün yerlerin toplamı); "magaza" → null
+ * (Mağaza); pozitif tam sayı → depo kimliği (şubenin deposu olduğunu veri katmanı denetler, değilse Tümü)
+ */
+export function yerSorgusuOku(v: unknown): "tumu" | YerSecimi {
+  if (v === "magaza") return null;
+  if (typeof v !== "string" || !/^[1-9]\d{0,9}$/.test(v)) return "tumu";
+  const n = Number(v);
+  return pozitifTam(n) ? n : "tumu";
+}
+
+/** Adrese yazılan yer: Tümü yazılmaz (null), Mağaza "magaza", depo kimliği */
+export function yerSorgusu(yer: "tumu" | YerSecimi): string | null {
+  return yer === "tumu" ? null : yer === null ? "magaza" : String(yer);
+}
+
+/** Ürünün yerlere dağılımı (Ürün bul): Mağaza ve kaydı olan depolar (miktarı sıfırdan farklı) */
+export interface UrunDagilimi {
+  magaza: number;
+  depolar: { id: number; ad: string; miktar: number }[];
+}
+
+/**
+ * Bir ürünün yerlere dağılımı: Mağaza = toplam − Σ depolar; depolar verilen listenin sırasıyla (listede olmayan depo sayılmaz).
+ * Dağılım bilinmiyorsa (null) ya da ürünün hiçbir depoda sıfırdan farklı kaydı yoksa null: ekran yalnız toplamı yazar
+ */
+export function urunDagilimi(
+  urunId: number,
+  toplam: number,
+  depoBakiyeleri: readonly (readonly [number, number, number])[] | null,
+  depolar: readonly { id: number; ad: string }[],
+): UrunDagilimi | null {
+  if (!depoBakiyeleri) return null;
+  const miktar = new Map<number, number>();
+  for (const [depo, urun, q] of depoBakiyeleri) if (urun === urunId) miktar.set(depo, (miktar.get(depo) ?? 0) + q);
+  const out: UrunDagilimi["depolar"] = [];
+  for (const d of depolar) {
+    const q = miktar.get(d.id);
+    if (q !== undefined && q !== 0) out.push({ id: d.id, ad: d.ad, miktar: q });
+  }
+  if (!out.length) return null;
+  return { magaza: out.reduce((m, d) => m - d.miktar, toplam), depolar: out };
+}
+
+/** Dağılımın tek satırı: "Mağaza 4 · Arka depo 12" (Mağaza'nın adı ve sayı biçimi şubenin dilinde) */
+export function dagilimMetni(d: UrunDagilimi, magazaAdi: string, sayi: (n: number) => string): string {
+  return [`${magazaAdi} ${sayi(d.magaza)}`, ...d.depolar.map((x) => `${x.ad} ${sayi(x.miktar)}`)].join(" · ");
 }
 
 /**

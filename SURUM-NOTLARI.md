@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.119.0 (21 Aralık 2026)
+
+- Mağazada iç depo açılabiliyor (Stok › Depolar): mal kabulde giriş yeri, stok çıkışında çıkış yeri, sayımda sayılan yer seçiliyor; sayım yalnız seçilen yeri sayıyor. Yeni Depo transferi belgesiyle ürün Mağaza ile depolar arasında barkod okutarak (telefon kamerasıyla da) taşınıyor; toplam stok değişmiyor. Stok özeti yere göre süzülüyor, Ürün bul ürünün yerlere dağılımını gösteriyor. Özellik şube ayarlarında "İç depolar" ile açılır ve kasanın güncel sürümünü ister.
+
 ## 0.118.1 (21 Aralık 2026)
 
 - Mağazada el terminaliyle ya da kamerayla okutulan barkod, ürün kataloğa aynı barkodun başka bir yazımıyla kayıtlıysa da bulunuyor (12 haneli UPC, baştaki 0'lı 13 hane, 14 haneli koli kodu, kısa 8 haneli UPC-E). Aynı barkodun iki yazımı iki farklı üründe varsa yanlış ürün seçilmiyor; yeni üründe böyle bir çakışma kaydedilmiyor.

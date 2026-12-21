@@ -110,6 +110,16 @@ export interface IcDepoMetinleri {
   arsivlendi: (ad: string) => string;
   geriAlindi: (ad: string) => string;
   genelHata: string;
+  /** Stok özetinin yer süzgeci ve Ürün bul'un dağılımı */
+  yer: {
+    etiket: string;
+    tumu: string;
+    magaza: string;
+    /** Süzgecin altındaki tek cümle: seçilen yerin miktarları */
+    aciklama: (yer: string) => string;
+    /** Ürün bul: dağılımın erişilebilir adı */
+    dagilim: string;
+  };
 }
 
 export const IC_DEPO_METINLERI: Readonly<Record<SubeDili, IcDepoMetinleri>> = {
@@ -158,6 +168,13 @@ export const IC_DEPO_METINLERI: Readonly<Record<SubeDili, IcDepoMetinleri>> = {
     arsivlendi: (ad) => `${ad} arşivlendi`,
     geriAlindi: (ad) => `${ad} arşivden çıkarıldı`,
     genelHata: "Kaydedilemedi. Yeniden deneyin.",
+    yer: {
+      etiket: "Yer",
+      tumu: "Tümü",
+      magaza: "Mağaza",
+      aciklama: (yer) => `Miktarlar yalnız ${yer} için: sayaçlar, süzgeç ve değer bu yerin stoğuyla`,
+      dagilim: "Yerlere dağılım",
+    },
   },
   en: {
     hata: {
@@ -204,6 +221,13 @@ export const IC_DEPO_METINLERI: Readonly<Record<SubeDili, IcDepoMetinleri>> = {
     arsivlendi: (ad) => `${ad} archived`,
     geriAlindi: (ad) => `${ad} restored`,
     genelHata: "Couldn't save. Try again.",
+    yer: {
+      etiket: "Location",
+      tumu: "All locations",
+      magaza: "Shop floor",
+      aciklama: (yer) => `Quantities for ${yer} only: the counters, filters and value use this location's stock`,
+      dagilim: "Stock by location",
+    },
   },
 };
 

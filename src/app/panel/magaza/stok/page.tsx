@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { StokOzetiEkrani } from "@/components/magaza/stok-ozeti-ekrani";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { yerSorgusuOku } from "@/lib/perakende/ic-depo";
 import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { stokOzetiMetinleri, stokOzetiSayfaBasligi } from "@/lib/perakende/stok-ozeti-metin";
 import { STOK_ARAMA_EN_COK, stokSuzgeciOf } from "@/lib/perakende/stok-ozeti";
@@ -56,7 +57,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   let veri: Awaited<ReturnType<typeof stokOzetiEkrani>> | null = null;
   let hata: string | null = null;
   try {
-    veri = await stokOzetiEkrani(stokKisisiOf(k.me), k.sube.id, { suzgec, arama: q, sayfa: sayfaOf(ilk(sp.sayfa)), deneme });
+    veri = await stokOzetiEkrani(stokKisisiOf(k.me), k.sube.id, { suzgec, arama: q, sayfa: sayfaOf(ilk(sp.sayfa)), deneme, yer: yerSorgusuOku(ilk(sp.yer)) });
   } catch (e) {
     // Veri katmanının kapısı (başka şube, kapalı stok): sayfanın kapısı bunları zaten süzer; yine de hata sayfası yerine cümle
     if (!(e instanceof UserError)) throw e;

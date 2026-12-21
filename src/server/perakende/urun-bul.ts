@@ -3,10 +3,12 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
+import { depoBakiyeleriOku, urunDagilimi } from "@/lib/perakende/ic-depo";
 import { stokGizli, type StokGorunumu } from "@/lib/perakende/urun-ekrani";
 import { can, type Capability } from "@/lib/roles";
 import { getDb, schema as s, type DB } from "@/server/db";
 
+import { ozetDepolari } from "./ic-depo";
 import { bulmaKapisi, grupCesitleri, koduylaBul, urunGetirMaliyetsiz, type KatalogKisisi, type PerakendeUrunu } from "./katalog";
 import { korSayimKapsamlari } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
@@ -19,6 +21,10 @@ import { stokOzeti } from "./stok-kasa";
  * sunucuda uygulanır: şubede açık bir sayım (sayılıyor, kasada, incelemede) ürünü kapsıyorsa `stok.onay`'ı olmayan kişinin
  * yanıtında adet HİÇ yoktur ("gizli"); yetkili adedi görür. Kapı katalogdaki gibi (bulmaKapisi: katalog.yonet ya da stok.say,
  * kişinin şubesi, "Tümü" ve kafe reddedilir).
+ *
+ * İç depolar (docs/MAGAZA-STOK.md › İç depolar ve depo transferi): Ürün bul'un kartında adedin yanında yerlere dağılım
+ * ("Mağaza 4 · Arka depo 12"); yalnız İç depolar açık, kasanın gerçek özeti dağılımı biliyor ve ürünün depo kaydı varken. Kör
+ * sayımın "gizli" yanıtında dağılım da yoktur. Ürünler listesi dağılım istemez.
  */
 
 export interface UrunKarti {
@@ -32,13 +38,14 @@ const BULMA: readonly Capability[] = ["katalog.yonet", "stok.say"];
 /**
  * Ürünlerin son bilinen stoğu (aynı kişinin aynı şubedeki görünümü): şubenin stok özelliği kapalıysa "kapali" (stok tablosuna
  * gidilmez); gerçek özet yoksa "bildirilmedi"; ürün özette yoksa "ozette_yok"; kör sayım kapsıyorsa ve kişi yetkili değilse
- * "gizli" (adet yanıta girmez); değilse adet ve an
+ * "gizli" (adet yanıta girmez); değilse adet ve an. `dagilim` istenirse (Ürün bul) adedin yerlere dağılımı da (iç depolar)
  */
 export async function stokGorunumleri(
   kisi: KatalogKisisi,
   subeId: string,
   urunler: readonly Pick<PerakendeUrunu, "id" | "kategoriYolu">[],
   db: DB = getDb(),
+  secenek: { dagilim?: boolean } = {},
 ): Promise<Map<number, StokGorunumu>> {
   const sube = await bulmaKapisi(kisi, subeId, db);
   const out = new Map<number, StokGorunumu>();
@@ -55,13 +62,17 @@ export async function stokGorunumleri(
   if (gercek && Array.isArray(gercek.bakiyeler)) {
     for (const x of gercek.bakiyeler) if (Array.isArray(x) && typeof x[0] === "number" && typeof x[1] === "number") bakiye.set(x[0], x[1]);
   }
+  // İç depolar: dağılım yalnız istenince, özellik açık ve özet dağılımı biliyorken (depo adları; miktar özetten)
+  const dagilim = secenek.dagilim && gercek ? depoBakiyeleriOku(gercek.depoBakiyeleri) : null;
+  const depolar = dagilim ? await ozetDepolari(db, b, dagilim) : null;
   for (const u of urunler) {
     if (stokGizli(stokOnay, sayimlar, u)) out.set(u.id, { durum: "gizli" });
     else if (!gercek) out.set(u.id, { durum: "bildirilmedi" });
     else {
       const miktar = bakiye.get(u.id);
       const an = gercek.an.toISOString();
-      out.set(u.id, miktar === undefined ? { durum: "ozette_yok", an } : { durum: "adet", miktar, an });
+      const yerler = miktar !== undefined && depolar ? urunDagilimi(u.id, miktar, dagilim, depolar) : null;
+      out.set(u.id, miktar === undefined ? { durum: "ozette_yok", an } : yerler ? { durum: "adet", miktar, an, dagilim: yerler } : { durum: "adet", miktar, an });
     }
   }
   return out;
@@ -69,7 +80,7 @@ export async function stokGorunumleri(
 
 async function kartKur(kisi: KatalogKisisi, subeId: string, urun: PerakendeUrunu, db: DB): Promise<UrunKarti> {
   const cesitler = await grupCesitleri(kisi, subeId, urun.grupKodu, urun.id, db, BULMA);
-  const stok = await stokGorunumleri(kisi, subeId, [urun, ...cesitler], db);
+  const stok = await stokGorunumleri(kisi, subeId, [urun, ...cesitler], db, { dagilim: true });
   return {
     urun,
     stok: stok.get(urun.id) ?? { durum: "bildirilmedi" },

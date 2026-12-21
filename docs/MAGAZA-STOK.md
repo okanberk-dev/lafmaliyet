@@ -5,7 +5,7 @@ okutulur, fark kasada hesaplanır, müdür onaylar), **mal kabul** (gelen koli o
 çıkışı** (hasarlı, kayıp, tedarikçiye iade ya da mağaza kullanımı). Bu adımda belgenin tabloları, kuralları ve panelin işlemleri
 yazıldı; kasanın imzalı uçları KP-46b'de eklendi (§9); telefonla okutma ekranı ve ucu KP-48a'da (§10); bitirme ve onay ekranı
 KP-48b'de (§11); mal kabul ve stok çıkışı ekranları KP-49'da (§12); dosyadan açılış sayımı KP-48c'de (§13); kimin ne gördüğü
-ve yaptığı KP-56'da (§14). Tuzla'nın ve
+ve yaptığı KP-56'da (§14); iç depolar ve depo transferi 21 Aralık 2026'da (§16). Tuzla'nın ve
 Marina'nın stok sayımı, hammadde stoğu, Zayi, menüsü ve raporları hiç değişmez. Planın bütünü kasa deposunda
 `docs/09-KENYA-PERAKENDE.md` (KP-46a satırı); panel ile kasa arasındaki sözleşme `docs/MAGAZA-STOK-SOZLESME.md` (KP-45; o
 belge bu notun üstündedir, ayrıldığı yerde o geçerlidir).
@@ -1003,3 +1003,111 @@ son sayım ve açılış, 10.000 ürünlük ölçüm). Yetki tablosu, menü ve p
 - Kasanın stok yarısı (özet gönderimi) henüz canlıda değilse ekran boş durumu gösterir.
 - Ekran yalnız okur; barkod okuyucuyla arama ayrıca bağlanmadı (okuyucu klavye gibi yazar; barkod tam ya da aynı barkodun
   başka yazımıyla eşleşir).
+
+## 16. İç depolar ve depo transferi (21 Aralık 2026)
+
+**Sahibe kısa özet.** Mağazada arka depo, üst kat gibi ayrı izlenen yerler açılabilir (Stok › **Depolar**). Mal kabulde "Giriş
+yeri", stok çıkışında "Çıkış yeri", sayımda "Sayılan yer" seçilir; sayım yalnız seçilen yeri sayar. Yeni **Depo transferi**
+belgesiyle ürün Mağaza ile depolar (ya da iki depo) arasında barkod okutarak (telefon kamerasıyla ya da okuyucuyla) taşınır;
+ürünün toplam stoğu değişmez. Stok özeti yere göre süzülür (Tümü, Mağaza, depolar), Ürün bul ürünün yerlere dağılımını
+gösterir ("Mağaza 4 · Arka depo 12"). Satış, iade ve iptal her zaman Mağaza'dan düşer; kasiyerin ekranı değişmez. Özellik şube
+ayarlarında **İç depolar** ile açılır (varsayılan kapalı) ve kasanın güncel sürümünü ister. Tuzla ve Marina hiç değişmez.
+
+### Terimler
+
+"Mağaza" (Shop floor) satış alanıdır: her mağazada kendiliğinden vardır, açılmaz, silinmez; telde ve kasada boş yer
+(`null`). "Depo" (Stockroom) yöneticinin açtığı adlı yerdir. "Tümü" (All locations) bütün yerlerin toplamıdır. Transferde
+"Nereden" (From) ve "Nereye" (To). Ham kimlikler (`icdepo`, `transfer`, `depo_yok`) hiçbir ekranda ve cümlede görünmez.
+
+### Model ve göç
+
+- **`magaza_depolari`** (göç `drizzle/*_magaza_ic_depo.sql`; yalnız ekleme): şube (`restrict`), ad (1–60 karakter, kırpılmış;
+  şubede büyük-küçük harf ayrımsız tekil, arşivdekiler dahil; "Mağaza", "Magaza" ve "Shop floor" ayrılmış), isteğe bağlı kod
+  (büyük harf, rakam, tire, alt çizgi; en çok 20; şubede tekil), isteğe bağlı not (en çok 500), arşiv anı, açan ve son
+  düzenleyen. Bir mağazada en çok 50 depo (arşiv dahil). Satır silinmez, kimlik yeniden kullanılmaz; kimlik kasada
+  `stock_locations.id` olur. Ad tekilliği uygulamada da denetlenir: veritabanının `lower(ad)` dizini sunucunun yerel ayarı C
+  iken ASCII dışı harfleri küçültmez ("ÜST RAF" ile "üst raf").
+- **`magaza_stok_belgeleri`**: `depo_id` (belgenin yeri: mal kabulde giriş, çıkışta çıkış, sayımda sayılan yer, transferde
+  kaynak; boşsa Mağaza) ve `hedef_depo_id` (yalnız transferde hedef). Tür listesine `transfer`, kasanın bekleme nedenlerine
+  `depo_yok` eklendi. Kısıt: transferde kaynak ile hedef farklı, öbür türde hedef boş, açılış sayımı yalnız Mağaza'da.
+  Göçten önceki belgeler aynen kalır (yeni sütunlar boş).
+- **`magaza_stok_ozetleri.depo_bakiyeleri`**: kasanın bildirdiği `[depo, ürün, miktar]` listesi (sıfırsız); boşsa (NULL)
+  dağılım bilinmiyor (kasa seviye 3'ten eski ya da deneme özeti silindi). `bakiyeler` ürünün toplamı kalır; Mağaza'nın miktarı
+  toplam eksi o ürünün depo miktarları.
+- **Şube kayıtları:** dışa aktarma `magaza_depolari`'nı yazar; kalıcı silme depoları stok belgelerinden sonra siler ve başka
+  şubenin belgesi bu şubenin deposuna bağlıysa durur; deposu olan şube silinmez (`branchUsageCount`).
+
+### Kurallar
+
+- **Özellik:** `icdepo` ("İç depolar", Stok grubunda, seçimli, varsayılan kapalı). Depo ekranları ve yer seçimleri `stok` ve
+  `icdepo` açıkken. Kapatılırsa ekranlar menüden düşer, yeni depolu belge açılmaz ve depolu belge tamamlanmaz ("Bu mağazada
+  iç depolar kapalı…"); iptal ve geri çekme açık kalır. Panel kasaya depo listesini göndermeye devam eder.
+- **Kasa eskiyse:** yer seçimi ve transfer yalnız kasanın son bağlantı sorusundaki sözleşme seviyesi 3 ve üstüyken açılır;
+  değilse "Kasanın sürümü depoları bilmiyor: kasa güncellenince depo seçilebilir ve depo transferi açılabilir". Depolar yine
+  açılıp adlandırılır. Seviye 3'ün altındaki kasanın listesinde transfer ve depolu belge geri tutulur
+  ([MAGAZA-STOK-SOZLESME.md](MAGAZA-STOK-SOZLESME.md) › Sürüm uyumu).
+- **Transfer:** `taslak` → Tamamla (`stok.say`; mal kabulün kuralı, toplam stok değişmez) → `onaylandi` → kasa uygulayınca
+  `uygulandi`. İptal (taslakta) ve geri çekme (kasa uygulamadan önce) `stok.onay`, nedenli. Tamamla engelleri mal kabulünkiyle
+  aynı. Kasa transferi tek işlemde uygular: kaynaktan düşer, hedefe ekler; yolda mal yoktur.
+- **Kaynakta bilinenden fazlası:** yetkili (yönetici, müdür) Tamamla penceresinde, kasanın son gerçek özetine göre kaynağın
+  bildiği adedi aşan ürünleri ve özetin anını görür ("Kaynakta bilinen adetten fazlası aktarılıyor (N ürün)…"); engel değildir.
+  Personelin yanıtında bu anahtar hiç yoktur (kör sayım). Kaynak depo ve dağılım bilinmiyorsa uyarı hesaplanmaz.
+- **Sayım:** yalnız seçilen yeri sayar (beklenen o yerin miktarı, fark o yere yazılır, "Sıfırla" yalnız o yerde). Mağazada
+  yine tek açık sayım olur. Açılış sayımı yalnız Mağaza'da.
+- **Arşiv:** içinde stok olan (kasanın son gerçek özetine göre) ya da açık belgesi olan (sayılıyor, kasada, incelemede, taslak,
+  onaylandı) depo arşivlenmez. Arşivdeki depo yeni belgede seçilmez, geçmiş belgelerde adıyla görünür, "Arşivden çıkar" ile
+  geri gelir. Arşivle belge açma ve tamamlama yarışında ya belge arşivi görür ya arşiv açık belgeyi. Özet bayat olabilir:
+  arşiv yalnız panelin yeni belge kapısıdır, kasa hareketleri kabul etmeye devam eder.
+- **Kilit sırası:** şube satırı → belge satırı → depo satırı → danışma kilidi. İşlem geçmişi: "Depo eklendi", "Depo
+  güncellendi", "Depo arşivlendi", "Depo arşivden çıkarıldı"; depolu belgede "; yer <ad>", transferde "<kaynak> → <hedef>".
+
+### Ekranlar
+
+| Adres | Ne | Kim |
+|---|---|---|
+| `/panel/magaza/depolar` | Depo listesi (ad, kod, not, "Arşivde"; kasanın son özetine göre ürün ve adet, dağılım bilinmiyorsa "Kasadan henüz gelmedi"), "Yeni depo", düzenle, arşivle, arşivden çıkar; kasa eskiyse üstte uyarı şeridi | yönetici, müdür |
+| `/panel/magaza/depo-transferi` | Transfer listesi ("Kaynak → Hedef", durum, kalem ve adet, açan) | yönetici, müdür, personel |
+| `/panel/magaza/depo-transferi/yeni` | "Nereden", "Nereye" (Mağaza ve arşivde olmayan depolar), not; depo yoksa "Önce Depolar'dan bir depo açın" | yönetici, müdür, personel |
+| `/panel/magaza/depo-transferi/[id]` | Mal kabulün belge ekranı: kamerayla ya da okuyucuyla okutma, satırlar, Tamamla, durum kartı; yetkiliye iptal ve geri çekme | yönetici, müdür, personel |
+
+- **Yer seçimleri:** mal kabul, stok çıkışı ve sayım açma formlarında seçim yalnız depo seçenekleri varken çizilir (özellik
+  açık, kasa seviye 3, en az bir etkin depo); yoksa form bugünküyle aynı. İlk seçenek "Mağaza". Sayımda "Açılış sayımı"
+  işaretliyken yer Mağaza'ya kilitlenir. Listelerde ve belge ekranlarında depodaki belgenin yeri rozetle yazılır.
+- **Stok özeti** (§15): "Yer" süzgeci (Tümü, Mağaza, depolar; adreste `?yer=magaza` ya da `?yer=<depo kimliği>`). Yalnız İç
+  depolar açık, şubede depo var ve gösterilen özet dağılımı biliyorken çizilir; değilse ekran bugünkü gibi. Sayaçlar, durum
+  süzgeci, arama, sayfa ve yöneticinin değeri seçilen yerin miktarlarıyla hesaplanır (Mağaza = toplam − depolar; depo yalnız
+  kendi kayıtları). Depo seçiliyken "özette olmayan ürün" notu yazılmaz. Arşivdeki depo yalnız özette stoğu kalmışsa
+  "(Arşivde)" işaretiyle listelenir. Başka şubenin deposu ya da bilinmeyen kimlik Tümü'ye düşer. Deneme sekmesi kendi
+  özetinin dağılımıyla. Listeyi indirmenin yer süzgeci bu işte yok.
+- **Ürün bul:** adedi görebilen kişiye (kör sayımın dışında) adedin altında yerlere dağılım; yalnız İç depolar açık, kasanın
+  gerçek özeti dağılımı biliyor ve ürünün en az bir depo kaydı varken. Kör sayımda personelin yanıtında adet de dağılım da
+  yoktur. Ürünler listesi dağılım istemez.
+- **Menü:** Stok grubunda Stok çıkışı'ndan sonra "Depo transferi" (yönetici, müdür, personel), Stok özeti'nden sonra "Depolar"
+  (yönetici, müdür); komut paletinde ikisi. Telefonun alt menüsü değişmez. Kafenin ve "Tümü"nün menüsü aynı. Kamera yeni
+  okutma ekranında da açılır (içerik güvenliği politikasının WebAssembly yolları listesinde).
+- **Metinler** iki dilde: `src/lib/perakende/ic-depo-metin.ts` (Depolar, hata cümleleri, yer süzgeci ve dağılım),
+  `mal-kabul-metin.ts` (transfer), `sayim-metin.ts` ("Sayılan yer").
+
+### Kod
+
+Saf kurallar `src/lib/perakende/ic-depo.ts` (şema, ayrılmış ad, dağılım, yerin bakiyeleri, kaynakta fazlası, yer sorgusu);
+veri katmanı `src/server/perakende/ic-depo.ts` (depo tablosuna yazan tek yer; belgenin depolarını kilitler, Stok özeti'nin ve
+Ürün bul'un depolarını okur); eylemler `src/server/actions/magaza-depo.ts`; belge kuralları `src/server/perakende/stok-belgesi.ts`;
+tel seviye 3 `src/lib/perakende/stok-kasa.ts`, `src/server/perakende/stok-kasa.ts`, `stok-kasa-cikti.ts`.
+
+### Testler
+
+`tests/ic-depo.test.ts` (veritabanısız: şema, ayrılmış ad, ad karşılaştırması, dağılım ve yerin bakiyeleri, kaynakta fazlası,
+seviye kapısı, hata cümlelerinin iki dili, yer sorgusu ve adres, Ürün bul'un dağılımı ve metni); `tests/ic-depo-db.test.ts`
+(kapı, ekleme ve tekillik, 50 sınırı, depolu belgeler, transfer ve uyarısı, arşiv kuralı ve yarışı, başlıklar);
+`tests/ic-depo-ekran-db.test.ts` (Stok özeti'nin yer süzgeci, Ürün bul'un dağılımı, kör sayımda gizli, özellik kapalıyken ve
+dağılım bilinmezken seçim yok); `tests/magaza-ic-depo-goc-db.test.ts` (göçün izinli deyimleri, eski satırlar aynen, kısıtlar);
+`tests/stok-kasa-depo-db.test.ts` (tel seviye 3); `stok-belgesi`, `stok-kasa`, `magaza-mal-kabul*`, `magaza-sayim*`,
+`magaza-yetkileri*`, `ekran-para`, `is-turu-ekranlari`, `sube-tipi` testlerinin yeni satırları. Kafe sabitleri
+(`stok-belgesi-sabit-db`, `menu-agaci.json`, `stok-sayimi.json`) yeniden üretilmeden yeşil.
+
+### Bilerek dışarıda kalanlar
+
+Şubeler arası aktarım (KP-38; özellik kimliği `transfer` ayrılmış kalır), yolda mal, depodan satış ve depoya iade, depoda
+açılış sayımı, iki yerin aynı anda sayımı, kasadan transfere okutma. Kaynakta yetersiz stok engellenmez (depo eksiye
+düşebilir). İki kasalı mağazada depolar da tek kasanın defterindedir.

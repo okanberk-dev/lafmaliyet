@@ -2,7 +2,8 @@
 // veritabanısız:
 // - kayıt şeması (ad, kod, not; ayrılmış ad, kodun yazımı, bilinmeyen alan) ve sınırlar;
 // - özetin depo dağılımının okunması, yerin miktarları (Mağaza = toplam − Σ depolar), transferde kaynakta bilinenden fazlası;
-// - kasanın seviye kapısı (seviye 3) ve hata cümlelerinin iki dili (anahtar eşliği, cümle → kod, nokta yok, ham kimlik yok).
+// - kasanın seviye kapısı (seviye 3) ve hata cümlelerinin iki dili (anahtar eşliği, cümle → kod, nokta yok, ham kimlik yok);
+// - Stok özetinin yer süzgecinin adresi (Tümü, Mağaza, depo) ve Ürün bul'un dağılımı ("Mağaza 4 · Arka depo 12").
 // Çalıştırma: npx tsx --test tests/ic-depo.test.ts
 
 import assert from "node:assert/strict";
@@ -33,14 +34,20 @@ import {
   depoBakiyeleriOku,
   depoKaydetSemasi,
   depoKoduYaz,
+  dagilimMetni,
   kaynakFazlalari,
   TRANSFER_AYNI_YER,
+  urunDagilimi,
   yerBakiyeleri,
   yerDagilimi,
+  yerSorgusu,
+  yerSorgusuOku,
 } from "../src/lib/perakende/ic-depo";
 import { DEPO_HATA_KODLARI, depoHataKodu, IC_DEPO_METINLERI, icDepoMetinleri } from "../src/lib/perakende/ic-depo-metin";
+import { MAGAZA_STOK_YOLU } from "../src/lib/perakende/magaza-ekranlari";
 import { belgeSemaHatasi } from "../src/lib/perakende/stok-belgesi";
 import { DEPO_KASA_ESKI, DEPO_SEVIYESI, depoSeviyede, NUMUNE_SEVIYESI, STOK_SOZLESME_SEVIYESI } from "../src/lib/perakende/stok-kasa";
+import { stokOzetiAdresi } from "../src/lib/perakende/stok-ozeti";
 
 const hataOf = (r: { success: boolean; error?: unknown }) => (r.success ? null : belgeSemaHatasi(r.error as never));
 
@@ -211,4 +218,59 @@ test("hata cümleleri: tablo metni, iki dilde aynı anahtarlar, cümle → kod, 
   assert.equal(icDepoMetinleri("en"), IC_DEPO_METINLERI.en);
   assert.equal(icDepoMetinleri("xx"), IC_DEPO_METINLERI.tr);
   assert.equal(icDepoMetinleri(null), IC_DEPO_METINLERI.tr);
+});
+
+test("Stok özetinin yer süzgeci: adres sorgusu yok (Tümü), magaza (Mağaza) ya da depo kimliği; bozuk sorgu Tümü", () => {
+  assert.equal(yerSorgusuOku(undefined), "tumu");
+  assert.equal(yerSorgusuOku(""), "tumu");
+  assert.equal(yerSorgusuOku("tumu"), "tumu");
+  assert.equal(yerSorgusuOku("magaza"), null);
+  assert.equal(yerSorgusuOku("12"), 12);
+  for (const bozuk of ["0", "-3", "1.5", "12a", " 12", "2147483648", "abc", "MAGAZA", 12, null, ["12"]]) assert.equal(yerSorgusuOku(bozuk), "tumu", String(bozuk));
+  assert.equal(yerSorgusu("tumu"), null);
+  assert.equal(yerSorgusu(null), "magaza");
+  assert.equal(yerSorgusu(7), "7");
+  for (const yer of ["tumu", null, 7] as const) assert.equal(yerSorgusuOku(yerSorgusu(yer) ?? undefined), yer);
+  // Ekranın adresi: yer yalnız seçiliyse yazılır; öbür sorgular bugünkü sırada
+  assert.equal(stokOzetiAdresi(MAGAZA_STOK_YOLU, { yer: "tumu" }), "/panel/magaza/stok");
+  assert.equal(stokOzetiAdresi(MAGAZA_STOK_YOLU, { yer: null }), "/panel/magaza/stok?yer=magaza");
+  assert.equal(stokOzetiAdresi(MAGAZA_STOK_YOLU, { q: "towel", suzgec: "eksi", sayfa: 2, deneme: true, yer: 4 }), "/panel/magaza/stok?ozet=deneme&q=towel&durum=eksi&sayfa=2&yer=4");
+  assert.equal(stokOzetiAdresi(MAGAZA_STOK_YOLU, { q: "towel", suzgec: "eksi", sayfa: 2, deneme: true }), "/panel/magaza/stok?ozet=deneme&q=towel&durum=eksi&sayfa=2");
+});
+
+test("Ürün bul'un dağılımı: yalnız dağılım biliniyor ve ürünün depo kaydı varken; depolar verilen sırayla, Mağaza = toplam − Σ depolar", () => {
+  const depolar = [
+    { id: 4, ad: "Arka depo" },
+    { id: 2, ad: "Üst kat" },
+  ];
+  const dagilim: [number, number, number][] = [
+    [2, 10, 1],
+    [4, 10, 12],
+    [4, 11, 3],
+  ];
+  assert.deepEqual(urunDagilimi(10, 17, dagilim, depolar), { magaza: 4, depolar: [{ id: 4, ad: "Arka depo", miktar: 12 }, { id: 2, ad: "Üst kat", miktar: 1 }] });
+  // Toplamı özette olmayan ürün: Mağaza eksiye düşer (satış Mağaza'dan düştü)
+  assert.deepEqual(urunDagilimi(11, 0, dagilim, depolar), { magaza: -3, depolar: [{ id: 4, ad: "Arka depo", miktar: 3 }] });
+  // Depo kaydı yok, dağılım bilinmiyor ya da depo listesi boş: dağılım yok
+  assert.equal(urunDagilimi(12, 5, dagilim, depolar), null);
+  assert.equal(urunDagilimi(10, 17, null, depolar), null);
+  assert.equal(urunDagilimi(10, 17, [], depolar), null);
+  // Listede olmayan depo (başka şubenin; kasa yazarken zaten atılır) sayılmaz
+  assert.deepEqual(urunDagilimi(10, 17, [...dagilim, [9, 10, 5]], depolar), { magaza: 4, depolar: [{ id: 4, ad: "Arka depo", miktar: 12 }, { id: 2, ad: "Üst kat", miktar: 1 }] });
+  // Sıfır kayıt yazılmaz; yalnız sıfır kaydı olan ürünün dağılımı yok
+  assert.equal(urunDagilimi(13, 2, [[4, 13, 0]], depolar), null);
+
+  const tr = IC_DEPO_METINLERI.tr.yer;
+  const en = IC_DEPO_METINLERI.en.yer;
+  const sayi = (n: number) => n.toLocaleString("tr-TR");
+  assert.equal(dagilimMetni({ magaza: 4, depolar: [{ id: 4, ad: "Arka depo", miktar: 12 }] }, tr.magaza, sayi), "Mağaza 4 · Arka depo 12");
+  assert.equal(dagilimMetni({ magaza: -1, depolar: [{ id: 4, ad: "Back room", miktar: 2.5 }, { id: 2, ad: "Upstairs", miktar: 1 }] }, en.magaza, (n) => n.toLocaleString("en-GB")), "Shop floor -1 · Back room 2.5 · Upstairs 1");
+});
+
+test("yer metinleri: iki dilde aynı anahtarlar, terim tablosunun yazımı, İngilizcede Türkçe harf yok", () => {
+  assert.deepEqual(Object.keys(IC_DEPO_METINLERI.tr.yer).sort(), Object.keys(IC_DEPO_METINLERI.en.yer).sort());
+  assert.deepEqual([IC_DEPO_METINLERI.tr.yer.etiket, IC_DEPO_METINLERI.tr.yer.tumu, IC_DEPO_METINLERI.tr.yer.magaza], ["Yer", "Tümü", "Mağaza"]);
+  assert.deepEqual([IC_DEPO_METINLERI.en.yer.etiket, IC_DEPO_METINLERI.en.yer.tumu, IC_DEPO_METINLERI.en.yer.magaza], ["Location", "All locations", "Shop floor"]);
+  for (const v of Object.values(IC_DEPO_METINLERI.en.yer)) if (typeof v === "string") assert.doesNotMatch(v, /[çğıöşüÇĞİÖŞÜ]/, v);
+  for (const dil of ["tr", "en"] as const) for (const v of Object.values(IC_DEPO_METINLERI[dil].yer)) if (typeof v === "string") assert.doesNotMatch(v, /\.$|\bicdepo\b/, v);
 });

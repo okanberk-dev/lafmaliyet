@@ -17,6 +17,8 @@ import {
   depoAdlariAyni,
   depoBakiyeleriOku,
   depoKaydetSemasi,
+  yerBakiyeleri,
+  type YerSecimi,
 } from "@/lib/perakende/ic-depo";
 import { belgeSemaHatasi, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { depoSeviyede } from "@/lib/perakende/stok-kasa";
@@ -117,6 +119,47 @@ export async function depoSecenekleri(kisi: StokKisisi, subeId: string, db: DB =
 export async function depoAdlari(db: Exec, subeId: string): Promise<Map<number, string>> {
   const t = s.magazaDepolari;
   return new Map((await db.select({ id: t.id, ad: t.ad }).from(t).where(eq(t.branchId, subeId))).map((r) => [r.id, r.ad]));
+}
+
+/** Stok özetinin ve Ürün bul'un depoları (ada göre); miktar yok */
+export type OzetDeposu = { id: number; ad: string; arsiv: boolean };
+
+/**
+ * Stok özetinin yer seçimi ve Ürün bul'un dağılımı için şubenin depoları, ada göre: yalnız İç depolar açık ve özet depo
+ * dağılımını biliyorken (`depo_bakiyeleri` NULL değil). Arşivdeki depo yalnız özette sıfırdan farklı kaydı varsa (özet bayat
+ * olabilir: arşiv boş depoyu ister). Değilse ya da gösterilecek depo yoksa null. Kapısız, sunucu içi: çağıranın kapısı geçilmiştir
+ */
+export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>[0], depoBakiyeleri: readonly (readonly [number, number, number])[] | null): Promise<OzetDeposu[] | null> {
+  if (!depoBakiyeleri || !hasFeature(sube, "icdepo")) return null;
+  const kayitli = new Set(depoBakiyeleri.filter(([, , q]) => q !== 0).map(([depo]) => depo));
+  const t = s.magazaDepolari;
+  const rows = await db
+    .select({ id: t.id, ad: t.ad, arsivlendiAt: t.arsivlendiAt })
+    .from(t)
+    .where(eq(t.branchId, sube.id))
+    .orderBy(asc(sql`lower(${t.ad})`), asc(t.id));
+  const out = rows.filter((r) => r.arsivlendiAt === null || kayitli.has(r.id)).map((r) => ({ id: r.id, ad: r.ad, arsiv: r.arsivlendiAt !== null }));
+  return out.length ? out : null;
+}
+
+/**
+ * Stok özetinin gösterilen yeri ve o yerin bakiyeleri (docs/MAGAZA-STOK.md › İç depolar ve depo transferi). Girdi gösterilen
+ * özetin toplamları (`bakiyeleriOku`) ve ham depo dağılımı (özet yoksa `undefined`). İstenen yer (Tümü, Mağaza ya da depo) yalnız
+ * yer seçimi varken (`ozetDepolari`) ve depo listedeyse geçerli; değilse Tümü. Bakiyeler `yerBakiyeleri` ile: Tümü toplam,
+ * Mağaza toplam − Σ depolar, depo yalnız kendi kaydı. `yerler` Mağaza (`id: null`) ve depolar; seçim yoksa boş
+ */
+export async function ozetYeri(
+  db: Exec,
+  sube: Parameters<typeof hasFeature>[0],
+  toplam: [number, number][],
+  depoBakiyeleri: unknown,
+  istenen: "tumu" | YerSecimi = "tumu",
+): Promise<{ yer: "tumu" | YerSecimi; yerler: { id: number | null; ad: string; arsiv: boolean }[]; bakiyeler: [number, number][] }> {
+  const dagilim = depoBakiyeleriOku(depoBakiyeleri);
+  const depolar = await ozetDepolari(db, sube, dagilim);
+  if (!depolar) return { yer: "tumu", yerler: [], bakiyeler: toplam };
+  const yer = istenen === null || (typeof istenen === "number" && depolar.some((d) => d.id === istenen)) ? istenen : "tumu";
+  return { yer, yerler: [{ id: null, ad: "Mağaza", arsiv: false }, ...depolar], bakiyeler: yerBakiyeleri(toplam, dagilim, yer) };
 }
 
 /**
