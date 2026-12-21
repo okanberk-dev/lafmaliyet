@@ -2193,6 +2193,7 @@ function versionsAfter(key: SettingKey, sorted: readonly SettingVersion[], plan:
  */
 async function settingProfitDelta(key: SettingKey, after: readonly SettingVersion[], month: string): Promise<number | null> {
   try {
+    // şube-ayrımı: asistan.ayar-etkisi
     const model = await loadModel({ scope: ALL_BRANCHES });
     const ds = model.ds;
     const versions = [...(ds.settingVersions ?? []).filter((v) => !(v.key === key && (v.branchId ?? "") === "")), ...after];
