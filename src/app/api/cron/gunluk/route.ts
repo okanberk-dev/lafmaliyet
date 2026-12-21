@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { backupStep, countStep, dailyOutcome, digestStep, gunSonuStep, photosStep, quotaStep, reminderStep, requestsStep, stokDefteriStep, vardiyaStep, type CoreStep, type JobOutcome, type OptionalStep, type StepResult } from "@/lib/job-health";
+import { asistanIzniStep, backupStep, countStep, dailyOutcome, digestStep, gunSonuStep, photosStep, quotaStep, reminderStep, requestsStep, stokDefteriStep, vardiyaStep, type CoreStep, type JobOutcome, type OptionalStep, type StepResult } from "@/lib/job-health";
 import { todayTR } from "@/lib/reminders";
 import { weeklyStep, WEEKLY_DEADLINE_MS, type WeeklyRunResult } from "@/lib/weekly/core";
 import { capped, JOB_SEND_DEADLINE_MS, JOB_TAIL_DEADLINE_MS, tailStepDeadline } from "@/server/jobs/capped";
@@ -12,6 +12,7 @@ import { runQuotaCheck } from "@/server/db-quota/check";
 import { getDb } from "@/server/db";
 import { pruneErrorLog } from "@/server/errors/store";
 import { finishJobRun, parasutSyncedToday, startJobRun } from "@/server/jobs/runs";
+import { runStandingPermissions, type StandingSummary } from "@/server/kalici-izin";
 import { dailyKaraoke } from "@/server/karaoke/history";
 import { sinaAnahtarlar } from "@/server/asilpos/anahtar-uyumu";
 import { asistanKayitlariniTemizle } from "@/server/asistan-ses/kayit";
@@ -50,7 +51,9 @@ import { runWeeklyStep } from "@/server/weekly/send";
 // e-posta gider (docs/YEDEK.md › Veritabanı kotası). AsilPOS Uzaktan ve site panelin kasalara dağıttığı anahtarı
 // kabul ediyor mu, sınanır (docs/ASILPOS.md › Anahtar değişimi; reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur).
 // Sürekli stok defterinde açılış sayımı kesinleşen şubenin açılışı dondurulur, dönemi kapatan sayımı kesinleşen (ertesi ayın
-// 11'i ya da Dönem kapanışı) şubenin dönemi kendiliğinden mühürlenir (docs/STOK-DEFTERI.md › Dönem mührü).
+// 11'i ya da Dönem kapanışı) şubenin dönemi kendiliğinden mühürlenir (docs/STOK-DEFTERI.md › Dönem mührü). Yöneticinin
+// Ayarlar'da verdiği asistan kalıcı izinleri günü gelince kuru çalıştırılır; sınır içindeyse uygulanır, değilse kart bırakılır
+// (docs/ASISTAN-ISLEMLER.md § 1.21; izin yoksa hiçbir şey yazılmaz).
 // Her çalışma ve adımlarının sonucu job_runs'a yazılır (Ayarlar › Günlük işler); e-posta gidemezse ya da iş hiç
 // çalışmazsa ertesi sabah Paraşüt işinin bekçisi söyler. Zaman bütçesi jobStart'tan: sabah e-postasının gönderimi en
 // geç 48 sn'de kesilir (takılan Resend işlevi bitirmesin), kuyruk en geç 55 sn'de biter (src/server/jobs/capped.ts).
@@ -70,6 +73,12 @@ const BACKUP_CAP_MS = 50_000;
  * yetmedi, sonraki koşuda" notunu alır (hata değil); işi olmayan şube hiçbir şey yazmaz
  */
 const LEDGER_START_DEADLINE_MS = 40_000;
+/**
+ * Asistanın kalıcı izinlerinin son başlama anı (jobStart'tan sonra; AS1-8, docs/ASISTAN-ISLEMLER.md § 1.21): bundan sonra
+ * yeni izne başlanmaz (bir izin önizleme, asıl eylem ve en çok 8 sn doğrulama; kuyruğun 55 sn'sine pay kalır). Başlanamayan
+ * izin bugün çalışmamış sayılır, ertesi günü gelince yeniden denenir
+ */
+const STANDING_START_DEADLINE_MS = 40_000;
 
 /** Site eşitlemelerinin sonucu adım koduna (hata metniyle) */
 function siteStep(r: { status: string; error?: string; results?: { month: string; status: string; error?: string }[] }): StepResult {
@@ -266,13 +275,24 @@ export async function GET(request: NextRequest) {
       Math.min(5_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
     );
+  // Asistanın kalıcı izinleri (AS1-8; src/server/kalici-izin.ts): menü eşitlemesinden SONRA başlar (izin ürünü Tükendi
+  // yapabilir; sitenin menüsünün çekimi onun üstüne eski durumu yazmasın) ve yalnız bir kez (extras() iki kez çalışabilir).
+  // İzin tablosu boşsa hiçbir şey yazmaz. Her iznin sonucu kendi satırında; koşucu hata fırlatmaz, kuyruğun sınırında beklenmez
+  let standingP: Promise<StandingSummary | { error: string }> | null = null;
+  const standingTask = () =>
+    (standingP ??= capped<StandingSummary | { error: string }>(
+      runStandingPermissions(new Date(), { deadline: jobStart + STANDING_START_DEADLINE_MS }).catch((e: Error) => ({ error: e.message })),
+      jobStart + JOB_TAIL_DEADLINE_MS - Date.now(),
+      { error: "süre doldu" },
+    ));
   const extras = async () => {
-    const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, ledger, mutabakat, hatalar, anahtar, telaffuz, asistan] = await Promise.all([
+    const menuP = syncSiteMenu("cron").catch((e: Error) => ({ status: "error" as const, error: e.message }));
+    const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, ledger, mutabakat, hatalar, anahtar, telaffuz, asistan, izin] = await Promise.all([
       pushReminderSummaries().catch((e: Error) => ({ error: e.message })),
       // Karaoke eşitlemesi ve KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (docs/KARAOKE.md › KVKK); ardından
       // karaoke e-postaları (misafirin hatırlatması, personelin sabah listesi), kuyruğun 55 sn'sini aşmadan
       dailyKaraoke({ mailDeadlineAt: jobStart + JOB_TAIL_DEADLINE_MS - 1_000 }).catch((e: Error) => ({ status: "error" as const, error: e.message })),
-      syncSiteMenu("cron").catch((e: Error) => ({ status: "error" as const, error: e.message })),
+      menuP,
       syncSiteSales().catch((e: Error) => ({ status: "error" as const, error: e.message })),
       photosTask(),
       mcpTask(),
@@ -289,6 +309,7 @@ export async function GET(request: NextRequest) {
       anahtarTask(),
       telaffuzTask(),
       asistanTask(),
+      menuP.then(standingTask),
     ]);
     const vardiyaResult = vardiyaStep(vardiya);
     const countResult = countStep(count);
@@ -298,6 +319,7 @@ export async function GET(request: NextRequest) {
     const backupResult = backupStep(backup);
     const quotaResult = quotaStep(quota);
     const ledgerResult = stokDefteriStep(ledger);
+    const izinResult = asistanIzniStep(izin);
     const steps: Record<Exclude<CoreStep, "sync" | "digest">, StepResult> & Partial<Record<OptionalStep, StepResult>> = {
       reminders: reminderStep(reminders),
       karaoke: siteStep(karaoke),
@@ -312,8 +334,9 @@ export async function GET(request: NextRequest) {
       ...(backupResult ? { backup: backupResult } : {}),
       ...(quotaResult ? { quota: quotaResult } : {}),
       ...(ledgerResult ? { stokDefteri: ledgerResult } : {}),
+      ...(izinResult ? { asistanIzni: izinResult } : {}),
     };
-    return { body: { reminders, karaoke: karaoke.status, menu: menu.status, sales: sales.status, photos, mcp, requests, backup: backup.status, quota: quota.status === "ok" ? { pct: Math.floor(quota.pct), level: quota.level } : "error", stokDefteri: ledger, hatalar, anahtar, asistan, telaffuz, mutabakat }, steps, weekly: weekly.status };
+    return { body: { reminders, karaoke: karaoke.status, menu: menu.status, sales: sales.status, photos, mcp, requests, backup: backup.status, quota: quota.status === "ok" ? { pct: Math.floor(quota.pct), level: quota.level } : "error", stokDefteri: ledger, hatalar, anahtar, asistan, telaffuz, mutabakat, asistanIzni: izin }, steps, weekly: weekly.status };
   };
   let outcome: JobOutcome = { status: "error", steps: {}, message: "İş yarıda kaldı" };
   try {
