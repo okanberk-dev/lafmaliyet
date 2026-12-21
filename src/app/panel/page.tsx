@@ -83,6 +83,7 @@ import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/d
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { tillRows } from "@/server/data/cash-reports";
+import { onerileriSec } from "@/server/asistan-onerisi";
 import { loadIcgoruler } from "@/server/data/icgoruler";
 import { ensureInsightSummary, insightSummaryOn, loadInsightSummary } from "@/server/icgoru-ozeti";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
@@ -1734,6 +1735,8 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
   // Günlük yapay zekâ özeti (AI1 Katman 2, docs/ICGORULER.md › Günlük özet): bugünkü kayıt varsa kartta; yoksa sayfa
   // gönderildikten sonra bir kez yazılır (ayar, anahtar ve aylık tutar sınırı izin verirse), sonraki açılışta görünür
   const [me, scope, on] = await Promise.all([requireAdmin(), currentBranchScope(), insightSummaryOn()]);
+  // Asistanın önerileri (AS1-7, docs/ASISTAN-ISLEMLER.md § 1.20): kişiye günde en çok 3, kapatılan 7 gün gelmez; okunamazsa düşer
+  const gosterilen = await onerileriSec(me, icgoruler.items);
   const day = businessDate();
   // Ayar kapatılınca bugünkü kayıtlı özet de gizlenir (yalnız kurallı içgörüler)
   const ozet = on ? await loadInsightSummary(scope, day).catch(() => null) : null;
@@ -1748,5 +1751,5 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
         .catch((e: unknown) => console.error("[icgoru-ozeti]", e)),
     );
   }
-  return <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={birim} ozet={ozet?.text ?? null} />;
+  return <IcgoruKarti items={gosterilen} veri={icgoruler.veri} birim={birim} ozet={ozet?.text ?? null} />;
 }

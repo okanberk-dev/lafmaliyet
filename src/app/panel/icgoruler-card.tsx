@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronRight, Lightbulb, TrendingDown, TrendingUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { OneriSeridi } from "@/components/panel/assistant/oneri-seridi";
 import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -53,6 +54,8 @@ function Satir({ x, kisa, simge }: { x: Icgoru; kisa: boolean; simge: string }) 
       href={x.href}
       dot={x.onem === "yuksek" ? "danger" : undefined}
       aside={<ChevronRight size={16} className="text-ink-quiet" aria-hidden="true" />}
+      // Asistanın önerisi (AS1-7): yalnız kartın tam hâlinde, sunucunun bu kişiye seçtiği öneride (günde en çok 3)
+      footer={!kisa && x.oneri ? <OneriSeridi oneri={x.oneri} /> : undefined}
     />
   );
 }
@@ -62,7 +65,8 @@ function Satir({ x, kisa, simge }: { x: Icgoru; kisa: boolean; simge: string }) 
  * `ICGORU_ESIK.kartta` tanesi görünür, kalanı "tümü" ile açılır. `kisa` (Bugün): yalnız en önemli `ICGORU_ESIK.bugun` başlık ve
  * rakamı, neden ve bağlantı satırı olmadan, altında Genel bakış'a bağlantı. Veri yoksa kart boş durum metniyle çizilir
  * (`veri`: kasa satırı var mı); hiçbir durumda hata vermez. `birim`: notların para birimi, içgörüleri okuyan kapsamınki
- * (sunucudan metin olarak; biçimleyici işlevi sunucudan istemciye geçmez).
+ * (sunucudan metin olarak; biçimleyici işlevi sunucudan istemciye geçmez). Önerisi olan içgörünün altında "Asistanın
+ * önerisi" (AS1-7, oneri-seridi.tsx): yalnız tam hâlde; hangi önerinin görüneceğini sunucu seçer (src/server/asistan-onerisi.ts).
  */
 export function IcgoruKarti({
   items,

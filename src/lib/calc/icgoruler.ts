@@ -98,6 +98,25 @@ export interface Icgoru {
   siddet: number;
   /** Ortak ürün içgörüsünün şubeler arası eşlik anahtarı (içerik imzası); öteki türlerde yok */
   anahtar?: string;
+  /**
+   * Asistanın önerisi (Asistan 2, AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20): içgörüden bir işlem sözleşmesine bağlı girdi taslağı.
+   * Yalnız sözleşmesi olan işleme bağlanır (bugün ürün maliyeti ve marj içgörülerinde `urun_fiyati_degistir`); yoksa alan yok
+   */
+  oneri?: IcgoruOnerisi;
+}
+
+/**
+ * İçgörünün asistan önerisi: hangi sözleşme (src/lib/assistant/op-specs.ts) ve onun girdi taslağı. Öneri hiçbir şey yazmaz:
+ * kullanıcı "Kartı aç"a basınca kart sözleşmenin kendi önizlemesiyle açılır (para etkisi motorla), yazım kartın Onayla'sında
+ */
+export interface IcgoruOnerisi {
+  islem: "urun_fiyati_degistir";
+  /** Sözleşmenin girdisi (aracın zod şeması; kart açılırken yeniden ayrıştırılır) */
+  girdi: { urun: string; boy: "M" | "L" | "Tek"; yeniFiyat: number };
+  /** Tek satır: "Latte M fiyatı 85 ₺ → 95 ₺" */
+  metin: string;
+  /** Taslağın dayanağı, tek cümle (motorun önerilen fiyatının hangi kuralla kurulduğu) */
+  neden: string;
 }
 
 // ============================================================================
@@ -423,19 +442,57 @@ export interface UrunEtkisi {
   sonrakiDurum: ProductStatus;
   /** "Şimdilik böyle kalsın" denmiş: içgörüye girmez */
   kapali: boolean;
+  /**
+   * Ürünün fiyatı ve motorun önerdiği fiyat (price-impact.ts productImpacts; AS1-7 öneri modu). Yalnız menüsü panelin ana
+   * para biriminde olan şubenin okumasında verilir (ürün fiyatı kartı Türkiye'nin menüsünü değiştirir); yoksa öneri çıkmaz
+   */
+  fiyat?: UrunFiyati;
 }
 
-/** price-impact.ts ProductImpact (+ onay) → dar hâl; reçete adı "Latte|Medium" → "Latte Medium" */
-export function urunEtkisiOf(i: {
-  key: string;
-  ratioBefore: number;
-  ratioAfter: number;
-  marginBefore: number;
-  marginAfter: number;
-  statusBefore: ProductStatus;
-  statusAfter: ProductStatus;
-  acknowledged?: boolean;
-}): UrunEtkisi {
+/** Ürünün bugünkü (taban) fiyatı ve motorun önerdiği fiyat */
+export interface UrunFiyati {
+  /** Ürünün adı ve boyu (kartın girdisi: menüdeki ad) */
+  urun: string;
+  boy: "M" | "L" | "Tek";
+  /** Bugünkü satış fiyatı (KDV dahil) */
+  fiyat: number;
+  /** Motorun önerdiği fiyat (hedef fiyat ile zammı yansıtan fiyatın küçüğü, 5'e yukarı) */
+  onerilen: number;
+  /** Önerinin dayanağı: hedef maliyet oranı ya da zammın fiyata yansıması */
+  dayanak: "target" | "keep";
+  /** Maliyet oranı hedefin üstünde ve fiyat önerilenin altında (zam uyarısının "fiyata bakın"ı) */
+  gerekli: boolean;
+}
+
+const BOYLAR = new Set<string>(["M", "L", "Tek"]);
+
+/**
+ * price-impact.ts ProductImpact (+ onay) → dar hâl; reçete adı "Latte|Medium" → "Latte Medium". `fiyatli`: ürünün fiyatı ve
+ * motorun önerdiği fiyat da alınır (asistanın önerisi için; yalnız ana para birimindeki şubenin okumasında)
+ */
+export function urunEtkisiOf(
+  i: {
+    key: string;
+    ratioBefore: number;
+    ratioAfter: number;
+    marginBefore: number;
+    marginAfter: number;
+    statusBefore: ProductStatus;
+    statusAfter: ProductStatus;
+    acknowledged?: boolean;
+    name?: string;
+    size?: string;
+    price?: number;
+    suggestedPrice?: number;
+    basis?: "target" | "keep";
+    needsPrice?: boolean;
+  },
+  fiyatli = false,
+): UrunEtkisi {
+  const fiyat =
+    fiyatli && typeof i.name === "string" && typeof i.size === "string" && BOYLAR.has(i.size) && Number.isFinite(i.price) && Number.isFinite(i.suggestedPrice)
+      ? { urun: i.name, boy: i.size as UrunFiyati["boy"], fiyat: i.price!, onerilen: i.suggestedPrice!, dayanak: i.basis === "keep" ? ("keep" as const) : ("target" as const), gerekli: i.needsPrice === true }
+      : null;
   return {
     ad: i.key.replace("|", " "),
     oncekiOran: i.ratioBefore,
@@ -445,7 +502,37 @@ export function urunEtkisiOf(i: {
     oncekiDurum: i.statusBefore,
     sonrakiDurum: i.statusAfter,
     kapali: i.acknowledged === true,
+    ...(fiyat ? { fiyat } : {}),
   };
+}
+
+/**
+ * Ürünün fiyat önerisi (AS1-7): fiyatı motorun önerdiğinin altında kalan ürün için ürün fiyatı kartının taslağı. Fiyat
+ * motorun kendisinin (`suggestedPrice`; reçete kartındaki önerilen fiyat ya da zammın payı); burada hesap yok. Fiyat bilgisi
+ * yoksa, "böyle kalsın" denmişse ya da fiyat zaten önerilenin üstündeyse null
+ */
+export function fiyatOnerisi(u: UrunEtkisi, para: ParaBicimi): IcgoruOnerisi | null {
+  const f = u.fiyat;
+  if (!f || u.kapali || !f.gerekli || !(f.onerilen > f.fiyat)) return null;
+  return {
+    islem: "urun_fiyati_degistir",
+    girdi: { urun: f.urun, boy: f.boy, yeniFiyat: f.onerilen },
+    metin: `${u.ad} fiyatı ${para.money(f.fiyat)} → ${para.money(f.onerilen)}`,
+    neden:
+      f.dayanak === "keep"
+        ? "Önerilen fiyat zammı fiyata yansıtır: zamdan önceki maliyet oranını korur."
+        : "Önerilen fiyat hedef maliyet oranını tutturan fiyattır (ürün kartındaki önerilen fiyat).",
+  };
+}
+
+/** Listedeki ilk önerisi olan ürünün önerisi (listenin kendi sırasıyla: en çok etkilenen önce) */
+function ilkOneri(urunler: readonly UrunEtkisi[], para: ParaBicimi | undefined): { oneri: IcgoruOnerisi } | Record<string, never> {
+  if (!para) return {};
+  for (const u of urunler) {
+    const o = fiyatOnerisi(u, para);
+    if (o) return { oneri: o };
+  }
+  return {};
 }
 
 /** Bir şubenin hesap motorundan çıkan olguları (modelOlgulari) */
@@ -526,8 +613,11 @@ export function personelCiroIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: 
 
 const ratioText = (v: number) => pct(v, 0);
 
-/** Maliyet oranı artan ürünler (zam penceresinde; "böyle kalsın" denenler hariç) */
-export function maliyetOraniIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[]): Icgoru | null {
+/**
+ * Maliyet oranı artan ürünler (zam penceresinde; "böyle kalsın" denenler hariç). `para` verilirse ve ürünlerden birinin
+ * fiyatı motorun önerdiğinin altındaysa asistanın önerisi de (AS1-7; öteki alanlar aynı)
+ */
+export function maliyetOraniIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[], para?: ParaBicimi): Icgoru | null {
   const e = ICGORU_ESIK.maliyetOrani;
   const artan = urunler.filter((u) => !u.kapali && u.sonrakiOran - u.oncekiOran >= e.enAzPuan).sort((a, b) => b.sonrakiOran - b.oncekiOran - (a.sonrakiOran - a.oncekiOran));
   if (!artan.length) return null;
@@ -551,11 +641,15 @@ export function maliyetOraniIcgorusu(g: { sube: IcgoruSube; onek: boolean }, uru
     ton: "kotu",
     siddet: puan / e.ortaPuan,
     anahtar: `maliyet-orani|${konu}|${rakam}`,
+    ...ilkOneri(artan, para),
   };
 }
 
-/** Marjı hedefin altına inen ürünler: zamdan önce "İyi" olup şimdi "Dikkat" ya da "Düşük kâr" olanlar */
-export function marjDusenIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[]): Icgoru | null {
+/**
+ * Marjı hedefin altına inen ürünler: zamdan önce "İyi" olup şimdi "Dikkat" ya da "Düşük kâr" olanlar. `para` verilirse
+ * asistanın önerisi de (maliyetOraniIcgorusu gibi)
+ */
+export function marjDusenIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[], para?: ParaBicimi): Icgoru | null {
   const dusen = urunler
     .filter((u) => !u.kapali && u.oncekiDurum === "İyi" && (u.sonrakiDurum === "Dikkat" || u.sonrakiDurum === "Düşük kâr"))
     .sort((a, b) => b.oncekiMarj - b.sonrakiMarj - (a.oncekiMarj - a.sonrakiMarj));
@@ -579,6 +673,7 @@ export function marjDusenIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunle
     // düşüşü maliyet oranının artışıdır). Sayı şiddet olsaydı 12 ürünlük küçük bir düşüş aynı önemdeki kasa farkının önüne geçerdi
     siddet: (top.oncekiMarj - top.sonrakiMarj) / ICGORU_ESIK.maliyetOrani.ortaPuan,
     anahtar: `marj-dusen|${konu}|${rakam}`,
+    ...ilkOneri(dusen, para),
   };
 }
 
@@ -601,8 +696,8 @@ export function subeIcgoruleri(g: SubeGirdisi, onek: boolean, para: ParaBicimi):
   if (g.model) {
     out.push(fireIcgorusu({ sube, onek }, g.model, para));
     out.push(personelCiroIcgorusu({ sube, onek }, g.model));
-    out.push(maliyetOraniIcgorusu({ sube, onek }, g.model.urunler));
-    out.push(marjDusenIcgorusu({ sube, onek }, g.model.urunler));
+    out.push(maliyetOraniIcgorusu({ sube, onek }, g.model.urunler, para));
+    out.push(marjDusenIcgorusu({ sube, onek }, g.model.urunler, para));
   }
   return out.filter((x): x is Icgoru => x !== null);
 }
@@ -632,7 +727,9 @@ export function icgoruBirlestir(perSube: readonly (readonly Icgoru[])[]): Icgoru
   const subeSayisi = perSube.length;
   if (subeSayisi < 2) return icgoruSirala(hepsi);
   const gruplar = new Map<string, Icgoru[]>();
-  for (const x of hepsi) if (x.anahtar) gruplar.set(x.anahtar, [...(gruplar.get(x.anahtar) ?? []), x]);
+  // Asistanın önerisi de eşlikte (AS1-7): aynı metinli içgörü farklı taslak taşıyorsa her şubenin kendisi kalır
+  const eslik = (x: Icgoru) => (x.oneri ? `${x.anahtar}|${JSON.stringify(x.oneri)}` : x.anahtar!);
+  for (const x of hepsi) if (x.anahtar) gruplar.set(eslik(x), [...(gruplar.get(eslik(x)) ?? []), x]);
   const birlesen = new Set<Icgoru>();
   const ortak: Icgoru[] = [];
   for (const [, grup] of gruplar) {

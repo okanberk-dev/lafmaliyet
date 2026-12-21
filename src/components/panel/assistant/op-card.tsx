@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, LoaderCircle, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { Check, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
+import { ONERI_BASLIGI } from "@/lib/assistant/oneri";
 import { moneyLines, signedPara, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
   afterReread,
@@ -155,10 +156,17 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   const doubt = status === "done" ? state.verify : undefined;
 
   return (
-    <section aria-label={`Onay kartı: ${card.title}`} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
+    <section aria-label={`${card.oneri === true ? `${ONERI_BASLIGI}, onay kartı` : "Onay kartı"}: ${card.title}`} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
       <div className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1">
+          {card.oneri === true ? (
+            // Kartı asistanın önerisi açtı (AS1-7): içeriği ve onayı her kartınki gibi
+            <p className="mb-0.5 flex items-center gap-1 text-[12px] leading-4 font-medium text-accent-ink max-sm:text-[13px] max-sm:leading-[18px]">
+              <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+              {ONERI_BASLIGI}
+            </p>
+          ) : null}
           <h3 className="text-[14px] leading-5 font-semibold break-words text-ink max-sm:text-[15px] max-sm:leading-[22px]">{card.title}</h3>
           <p className="mt-0.5 text-[12px] leading-4 break-words text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">
             {[card.subject, card.branch, card.day].filter(Boolean).join(" · ")}
