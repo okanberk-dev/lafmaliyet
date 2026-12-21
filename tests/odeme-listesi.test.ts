@@ -5,6 +5,7 @@
 // Çalıştırma: npx tsx --test tests/odeme-listesi.test.ts
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -248,4 +249,49 @@ test("ödeme talebinin metni değişmedi (bölüm ödeme listesiyle ortak)", () 
       "Cuma'ya kadar",
     ].join("\n"),
   );
+});
+
+/** Ödeme talebinin rastgele (tohumlu, her koşuda aynı) girdileri: kartlı/kartsız, iadeli, faturasız alımlı, hesaptaki ödemeli, notlu */
+function requestInputs(count: number): Parameters<typeof paymentRequestText>[0][] {
+  let seed = 20261221;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = <T,>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)];
+  const day = () => `2026-${String(1 + Math.floor(rnd() * 12)).padStart(2, "0")}-${String(1 + Math.floor(rnd() * 28)).padStart(2, "0")}`;
+  const amount = () => pick([0, 1, 99.9, 250, 1000.5, 12345.67, 8450.5, 0.01, 100000, 3.333]);
+  return Array.from({ length: count }, () => ({
+    payer: pick([undefined, "L'Affogato", "L'Affogato · Tuzla", "L'Affogato · Marina"]),
+    name: pick(["Sütaş", "Metro Toptan"]),
+    card:
+      rnd() < 0.2
+        ? null
+        : {
+            legalName: pick([null, "SÜTAŞ SÜT A.Ş.", " "]),
+            iban: pick([null, "TR070006200006298765432101", "TR330006100519786457841326"]),
+            bankName: pick([null, "Ziraat", " "]),
+            accountHolder: pick([null, "Ahmet Yılmaz", ""]),
+            taxNumber: pick([null, "7810030530", "12345678901"]),
+          },
+    taxNumber: pick([undefined, null, "1234567890"]),
+    lines: Array.from({ length: Math.floor(rnd() * 6) }, () => ({
+      date: day(),
+      invoiceNo: pick([null, "A1", "SUT2026000123", " ", "IADE-1"]),
+      amount: pick([1, 1, 1, -1]) * amount(),
+      dueDate: pick([null, day()]),
+    })),
+    purchases: rnd() < 0.5 ? undefined : Array.from({ length: Math.floor(rnd() * 3) }, () => ({ date: day(), description: pick([null, "süt", ""]), amount: amount() })),
+    accountCredit: pick([undefined, 0, 50, -3, 0.004, 1000]),
+    note: pick([undefined, null, "", " Cuma'ya kadar "]),
+  }));
+}
+
+test("ödeme talebinin metni bayt bayt aynı: 3.000 tohumlu girdinin SHA-256'sı tabandaki (bölüm ayrılmadan önceki) koddan", () => {
+  // Özet, paymentBlock ayrılmadan önceki paymentRequestText'le (taban origin/zincir-ucu 3dd14ed8) aynı girdilerden alındı
+  const outs = requestInputs(3000).map((o) => paymentRequestText(o));
+  assert.equal(new Set(outs).size, 2911, "girdiler çeşitli");
+  assert.equal(createHash("sha256").update(outs.join("\u0000")).digest("hex"), "9169cd64604bee22dc7136cc724cc00724215a4d45971d6b0a4b691c860c32ba");
 });
