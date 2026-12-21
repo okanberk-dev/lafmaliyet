@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { adetPlani, adetTusu, okutmaTurlari, type AdetPlani, type ListeOlayi, type OkutmaTuru } from "../src/lib/barkod/okutma-listesi";
+import { adetPlani, adetTusu, okutmaTurlari, satiraYerlestir, type AdetPlani, type ListeOlayi, type OkutmaTuru } from "../src/lib/barkod/okutma-listesi";
 import { bekleyenEtkisi, bosKuyruk, kuyrugaEkle, siradakiParti, type KuyrukOgesi } from "../src/lib/perakende/sayim-kuyruk";
 import { OLAY_ADET_EN_COK } from "../src/lib/perakende/stok-belgesi";
 import type { SayimOlayi } from "../src/lib/perakende/sayim-ucu";
@@ -95,6 +95,42 @@ test("adet planı: tam sayı olmayan, eksi ve sınırı aşan hedef null", () =>
   for (const h of [1.5, -1, OLAY_ADET_EN_COK + 1, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(adetPlani(t, h, OLAY_ADET_EN_COK), null, String(h));
   assert.equal(adetPlani(t, 13, 12), null, "enCok");
   assert.deepEqual(adetPlani(t, OLAY_ADET_EN_COK, OLAY_ADET_EN_COK), { geriAl: [], ekle: OLAY_ADET_EN_COK - 1 });
+});
+
+test("eski satıra eklenen okutma o satırda kalır: en eski üyesinin hemen önüne yerleşir, satırın anahtarı değişmez", () => {
+  const C = "u3\u0000";
+  // A, B, A: en alttaki A satırına (anahtarı a1) artı; yeni olay listenin başına düştü
+  const liste = [olay("y", A), olay("a3", A), olay("b1", B), olay("a2", A), olay("a1", A)];
+  const bag = new Map([["y", "a1"]]);
+  assert.deepEqual(satiraYerlestir(liste, bag).map((o) => o.id), ["a3", "b1", "a2", "y", "a1"]);
+  assert.deepEqual(ozet(okutmaTurlari(satiraYerlestir(liste, bag))).map((x) => [x.anahtar, x.adet]), [
+    ["a3", 1],
+    ["b1", 1],
+    ["a1", 3],
+  ]);
+  // Bağsız liste olduğu gibi (kopya)
+  const bagsiz = satiraYerlestir(liste, new Map());
+  assert.deepEqual(bagsiz, liste);
+  assert.notEqual(bagsiz, liste);
+  // Aynı satıra iki ekleme: sıraları korunur (en yeni önde)
+  const iki = [olay("y2", A), olay("y1", A), olay("b1", B), olay("a1", A)];
+  assert.deepEqual(
+    satiraYerlestir(iki, new Map([["y1", "a1"], ["y2", "a1"]])).map((o) => o.id),
+    ["b1", "y2", "y1", "a1"],
+  );
+  // Satır listeden çıktıysa (40 okutmalık pencere) ya da kendine bağlıysa olay yerinde kalır
+  assert.deepEqual(satiraYerlestir([olay("y", A), olay("b1", B)], new Map([["y", "a1"]])).map((o) => o.id), ["y", "b1"]);
+  assert.deepEqual(satiraYerlestir([olay("y", A), olay("b1", B)], new Map([["y", "y"]])).map((o) => o.id), ["y", "b1"]);
+  // Bağ zinciri: hedefi kendisi taşınan olaysa yerinde kalır (döngü yok)
+  assert.deepEqual(
+    satiraYerlestir([olay("z", C), olay("y", A), olay("b1", B), olay("a1", A)], new Map([["y", "a1"], ["z", "y"]])).map((o) => o.id),
+    ["z", "b1", "y", "a1"],
+  );
+  // Reddedilen eklemenin de yeri satırda (sayılmaz)
+  assert.deepEqual(okutmaTurlari(satiraYerlestir([olay("y", A, 1, { reddedildi: true }), olay("b1", B), olay("a1", A)], bag)).map((x) => [x.anahtar, x.adet]), [
+    ["b1", 1],
+    ["a1", 1],
+  ]);
 });
 
 test("tuş takımı: ilk rakam gösterilen adedin yerine geçer; baştaki sıfır düşer; sınırı aşan rakam yazılmaz", () => {
@@ -205,6 +241,62 @@ test("sözleşme: 2 000 rastgele satırda her plan sunucunun kurallarından geç
     }
   }
   assert.ok(denenen > 5_000, String(denenen));
+});
+
+test("sözleşme: herhangi bir satırda (ilk olmayanda da) değişiklik o satırı hedefe getirir, öteki satırlar değişmez", () => {
+  const r = rastgele(4_791);
+  const tam = (n: number) => Math.floor(r() * n);
+  const anahtarlar = [A, B, "u3\u0000"];
+  let no = 0;
+  const kimlik = () => `o${++no}`;
+  let ilkOlmayan = 0;
+  for (let deneme = 0; deneme < 1_000; deneme++) {
+    const belge = new Belge();
+    let liste: ListeOlayi[] = [];
+    for (let i = 1 + tam(10); i > 0; i--) {
+      const id = kimlik();
+      const adet = r() < 0.7 ? 1 : 1 + tam(20);
+      const anahtar = anahtarlar[tam(anahtarlar.length)];
+      if (r() < 0.1) {
+        liste = [olay(id, anahtar, adet, { reddedildi: true }), ...liste];
+        continue;
+      }
+      assert.equal(belge.yaz({ id, adet, geriAlinan: null }), null);
+      liste = [olay(id, anahtar, adet), ...liste];
+    }
+    // Ekranın tuttuğu bağlar (eski satıra eklenen olay → satırın anahtarı)
+    const bag = new Map<string, string>();
+    for (let adim = 0; adim < 4; adim++) {
+      const turlar = okutmaTurlari(satiraYerlestir(liste, bag));
+      if (!turlar.length) break;
+      const sira = tam(turlar.length);
+      const tur = turlar[sira];
+      const hedef = tam(r() < 0.5 ? 5 : 40);
+      const plan = adetPlani(tur, hedef, OLAY_ADET_EN_COK)!;
+      const hedefler = new Map(tur.olaylar.map((o) => [o.id, o]));
+      for (const id of plan.geriAl) assert.equal(belge.yaz({ id: kimlik(), adet: -hedefler.get(id)!.adet, geriAlinan: id }), null);
+      const yeni = plan.ekle > 0 ? kimlik() : null;
+      if (yeni) {
+        assert.equal(belge.yaz({ id: yeni, adet: plan.ekle, geriAlinan: null }), null);
+        // Ekran: yalnız ilk olmayan satıra eklenen olay bağlanır (ilk satıra kendiliğinden katılır)
+        if (sira > 0) {
+          bag.set(yeni, tur.anahtar);
+          ilkOlmayan++;
+        }
+      }
+      const geri = new Set(plan.geriAl);
+      const anahtar = tur.olaylar[0].anahtar;
+      liste = [...(yeni ? [olay(yeni, anahtar, plan.ekle)] : []), ...liste.map((o) => (geri.has(o.id) ? { ...o, geriAlindi: true } : o))];
+      const sonra = okutmaTurlari(satiraYerlestir(liste, bag));
+      assert.deepEqual(
+        sonra.map((x) => x.anahtar),
+        turlar.map((x) => x.anahtar),
+        "satırlar ve sıraları aynı (yeni satır açılmadı)",
+      );
+      for (const [i, x] of sonra.entries()) assert.equal(x.adet, i === sira ? hedef : turlar[i].adet, `satır ${i}`);
+    }
+  }
+  assert.ok(ilkOlmayan > 500, String(ilkOlmayan));
 });
 
 test("kuyruk: iki geri alma ve bir ekleme sırayla tek okutma partisinde gider; bekleyen etkisi hedef eksi adet", () => {

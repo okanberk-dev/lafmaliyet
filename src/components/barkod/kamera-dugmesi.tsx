@@ -111,6 +111,8 @@ export interface KameraDugmesiProps {
    * kutunun içinde verilmezse bugünkü gibi sürekli ve listesiz
    */
   gorunum?: KameraGorunumu;
+  /** Okutma ekranı: cihazın "Bu cihazda kamerayla okut" seçeneğine uyulur, pencere sayfa açılınca açılır (varsayılan false) */
+  otomatik?: boolean;
   /** Kamera için sayfa yenilenecekse önce sorulsun; `once` yenilemeden hemen önce (ekran yazılanları saklar) */
   yenileme?: { onay: boolean; once?: () => void };
   /** Erişilebilir ad ve başlık (varsayılan "Kamerayla okut") */

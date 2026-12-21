@@ -9,6 +9,7 @@
  *   eskiye); gerekirse ardından kalan farkı ekleyen bir okutma. Böylece her geri alma canlı bir hedefin tam eksisidir ve
  *   her hedef bir kez geri alınır: sunucunun geri alma retleri (geri alınan yok, tutmuyor, zaten geri alındı, geri alma
  *   geri alınmaz) plandan çıkmaz; çıplak eksi okutma da hiç üretilmez.
+ * - Eski satıra eklenen okutma: olay listenin başına düşer; pencerede o satırın yerinde gösterilir (satiraYerlestir).
  *
  * Saf: DOM'a ve Next'e bağlı değil; tests/barkod-okutma-listesi.test.ts doğrudan çalıştırır.
  */
@@ -62,6 +63,42 @@ export function okutmaTurlari(olaylar: readonly ListeOlayi[], enCok: number = Nu
     olaylar: t.olaylar,
     adet: t.olaylar.reduce((n, o) => (canli(o) ? n + o.adet : n), 0),
   }));
+}
+
+/**
+ * Eski bir satıra (ilk olmayan) eklenen okutma o satırda kalır. Olay listenin başına düşer (en yeni) ve orada yeni bir satır
+ * açardı: kullanıcı tuş takımına 5 yazıp başta 3'lük ikinci bir satır görürdü. Ekran eklediği olayı satırın anahtarına
+ * bağlar (`baglar`: olay kimliği → satırın anahtarı, yani en eski üyesinin kimliği); burada olay o üyenin hemen önüne
+ * (daha yeni tarafına) taşınır, satır bütün kalır, anahtarı değişmez. Yalnız pencerenin listesi içindir: olayların kendisi
+ * ve sayfanın zaman sıralı listesi değişmez. Satır listede yoksa (son okutmaların penceresinden çıktı), olay kendine ya da
+ * kendisi taşınan bir olaya bağlıysa yerinde kalır
+ */
+export function satiraYerlestir<T extends { id: string }>(olaylar: readonly T[], baglar: ReadonlyMap<string, string>): T[] {
+  if (!baglar.size) return olaylar.slice();
+  const kimlikler = new Set(olaylar.map((o) => o.id));
+  const tasinir = (id: string) => {
+    const hedef = baglar.get(id);
+    return hedef !== undefined && hedef !== id && kimlikler.has(hedef) ? hedef : null;
+  };
+  /** Hedefin önüne gelecekler (en yeni önde) */
+  const gruplar = new Map<string, T[]>();
+  for (const o of olaylar) {
+    const hedef = tasinir(o.id);
+    // Hedefi kendisi taşınan olay: zincir kurulmaz, olay yerinde
+    if (hedef === null || tasinir(hedef) !== null) continue;
+    const g = gruplar.get(hedef);
+    if (g) g.push(o);
+    else gruplar.set(hedef, [o]);
+  }
+  const tasinan = new Set([...gruplar.values()].flat().map((o) => o.id));
+  const out: T[] = [];
+  for (const o of olaylar) {
+    if (tasinan.has(o.id)) continue;
+    const g = gruplar.get(o.id);
+    if (g) out.push(...g);
+    out.push(o);
+  }
+  return out;
 }
 
 /** Satırın adedini hedefe getirmenin olayları: önce `geriAl` (kimlikler, en yeniden), sonra `ekle` adetli tek okutma (0: yok) */

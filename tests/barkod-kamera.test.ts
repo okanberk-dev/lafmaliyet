@@ -580,3 +580,29 @@ test("kamera görünümü: liste kamerayı yeniden başlatmaz; bant kesilir; ekr
     assert.doesNotMatch(metin, /data-okutma-satiri/, ad);
   }
 });
+
+test("sayım ve fiş ekranı: kamera sürekli ve listeli; katalogda olmayan uyarı; adet düz olaylarla tek kuyruk yazımında", () => {
+  const ekran = read("src/components/magaza/sayim-ekrani.tsx");
+  // Okutma kutusu pencereye ekranın görünümünü ve cihaz seçeneğini verir; görünüm hafızalı (liste her çizimde değişmez)
+  assert.match(ekran, /<OkutmaKutusu dil=\{dil\} onOkut=\{okut\} tekrarSustur=\{false\} disabled=\{!acik\} kamera=\{okuyucu\} kameraOtomatik kameraGorunumu=\{kameraGorunumu\} \/>/);
+  assert.match(ekran, /const kameraGorunumu = useMemo\(\s*\(\): KameraGorunumu => \(\{\s*kip: "surekli",\s*satirlar: kameraSatirlari,/);
+  assert.match(ekran, /onAdet: adetAyarla,\s*adetEnCok: OLAY_ADET_EN_COK,/);
+  // Yanıt: iki ret bugünkü cümle; katalogda olmayan ve fişte arşivdeki ürün yazılır ama uyarıdır; sözlük yoksa barkodla kabul
+  assert.match(ekran, /\(o: Okutma\): OkutmaYaniti \| string => \{/);
+  assert.match(ekran, /if \(!sozlukNesnesi\) return \{ tur: "kabul", ad: o\.kod \};/);
+  assert.match(ekran, /if \(!u\) return \{ tur: "uyari", metin: fis \? bm\.kameraBilinmeyenFis\(o\.kod\) : bm\.kameraBilinmeyenSayim\(o\.kod\) \};/);
+  assert.match(ekran, /if \(fis && u\.arsiv\) return \{ tur: "uyari", metin: bm\.kameraArsivFis\(u\.ad\), ad: u\.ad \};/);
+  // Olay her yanıtta önce yazılır (dönüşten önce kuyruğa)
+  const okut = ekran.slice(ekran.indexOf("const okut = useCallback("), ekran.indexOf("// Ölçüm: satırın DOM'a girdiği an"));
+  assert.ok(okut.indexOf('void ekle({ tur: "okutma", olay, eklendi: Date.now() });') < okut.indexOf('return { tur: "kabul", ad: o.kod };'));
+  // Adet: plan düz okutma olaylarına çevrilir, hepsi tek kuyruk yazımında (önce geri almalar), sonra gönderim
+  assert.match(ekran, /adetPlani\(tur, hedef, OLAY_ADET_EN_COK\)/);
+  assert.match(ekran, /await kuyrukDegistir\(\(k\) => ogeler\.reduce\(kuyrugaEkle, k\)\);\s*void bosalt\(\);/);
+  assert.match(ekran, /adet: -x\.adet, geriAlinan: x\.id/);
+  // Eski satıra eklenen olay o satıra bağlanır (listenin başında yeni satır açmaz)
+  assert.match(ekran, /if \(yeni && sira > 0\) setBaglar\(\(b\) => new Map\(b\)\.set\(yeni\.id, tur\.anahtar\)\);/);
+  assert.match(ekran, /okutmaTurlari\(\s*satiraYerlestir\(son, baglar\)/);
+  // Sayfanın kendisi değişmez: "Adedi düzelt" ve son okutmalar yerinde
+  assert.match(ekran, /duzeltmeOgesi\(x, yeniAdet\)/);
+  assert.match(ekran, /data-okutma-satiri=\{x\.barkod \?\? ""\}/);
+});

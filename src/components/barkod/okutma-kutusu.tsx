@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 
 import { kameraSonucunuBildir, sonucuBildir, type KameraOkutDonusu } from "./geri-bildirim";
 import { KameraDugmesi } from "./kamera-dugmesi";
+import type { KameraGorunumu } from "./kamera-okutma";
 import { kutuyuBosalt } from "./kutu-deger";
 
 /*
@@ -38,7 +39,9 @@ import { kutuyuBosalt } from "./kutu-deger";
  * Tek fark: ekran okutmayı reddederse (`onOkut` ret cümlesini döndürür) pencere o cümleyi gösterir ve hata sesi çalar
  * (geri-bildirim.ts › kameraSonucunuBildir); ekranın kendi uyarısı tam ekran pencerenin arkasında kalırdı. Kutu
  * kapanınca (`disabled`: ör. belge başka telefonda bitti) pencere de kapanır. Pencere WebAssembly'ye izin vermeyen bir
- * belgede sayfayı yeniden yüklediyse (kamera-okutma.tsx) yüklenince kendiliğinden yeniden açılır.
+ * belgede sayfayı yeniden yüklediyse (kamera-okutma.tsx) yüklenince kendiliğinden yeniden açılır. Ekran pencereye
+ * görünümünü verir (`kameraGorunumu`: sayım ve fişlerde okutulanların listesi, adetleri ve durum satırı; pencere yalnız
+ * çizer) ve okutma ekranıysa cihazın kamera seçeneğine uyulmasını ister (`kameraOtomatik`).
  */
 
 export interface OkutmaKutusuProps {
@@ -65,6 +68,13 @@ export interface OkutmaKutusuProps {
   autoFocus?: boolean;
   /** "Kamerayla okut" düğmesi (KP-47b; varsayılan false): yalnız okuyucunun etkin olduğu mağaza ekranlarında */
   kamera?: boolean;
+  /**
+   * Kamera penceresinin görünümü (sürekli ya da tek seferlik; liste, adetler ve durum satırı ekrandan). Verilmezse bugünkü
+   * gibi sürekli ve listesiz
+   */
+  kameraGorunumu?: KameraGorunumu;
+  /** Okutma ekranı: cihazın "Bu cihazda kamerayla okut" seçeneği açıksa pencere sayfa açılınca kendiliğinden açılır */
+  kameraOtomatik?: boolean;
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -91,6 +101,8 @@ export function OkutmaKutusu({
   odakta = true,
   autoFocus = true,
   kamera = false,
+  kameraGorunumu,
+  kameraOtomatik = false,
   disabled = false,
   id,
   className,
@@ -264,7 +276,7 @@ export function OkutmaKutusu({
   return (
     <div className={cn("flex items-center gap-2", className)}>
       {kutuOgesi}
-      <KameraDugmesi dil={dil} onKod={kameradan} disabled={disabled} onKapandi={kameraKapandi} etiketli />
+      <KameraDugmesi dil={dil} onKod={kameradan} gorunum={kameraGorunumu} otomatik={kameraOtomatik} disabled={disabled} onKapandi={kameraKapandi} etiketli />
     </div>
   );
 }
