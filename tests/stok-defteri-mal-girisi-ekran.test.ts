@@ -1,5 +1,6 @@
 // Mal girişi formunun taslak yokken çıktısı (docs/STOK-DEFTERI.md › Mal girişi › Yarım kalan mal girişi): sunucuda (ve
-// hidrasyonda) taslak okunmaz, bant ve çıkış penceresi çizilmez; formu dolduranın kimliği çıktıya girmez. Taslağın saf
+// hidrasyonda) taslak okunmaz, bant ve çıkış penceresi çizilmez; formu dolduranın kimliği çıktıya girmez; iki ardışık
+// çizim aynı (kutuların kimliği satır sırasından). Taslağın saf
 // kuralları: tests/stok-defteri-mal-girisi.test.ts.
 // Çalıştırma: npx tsx --test tests/stok-defteri-mal-girisi-ekran.test.ts
 
@@ -32,8 +33,7 @@ const ingredients: Props["ingredients"] = [
 ];
 const STAFF: Props = { branchId: "marina", branchName: "Marina", today: "2026-12-21", userId: 7, admin: false, ingredients };
 const ADMIN: Props = { ...STAFF, branchId: "tuzla", branchName: "Tuzla", admin: true, invoices: [{ id: 4, label: "19.12.2026 · Toptancı" }], transferTargets: [{ id: "marina", name: "Marina" }] };
-/** Satırın kimliği modül düzeyindeki sayaçtan (her çizimde artar): karşılaştırmada sayı yerine N */
-const html = (p: Props) => renderToStaticMarkup(createElement(StockEntryForm, p)).replace(/giris-(miktar|birim|tutar)-\d+"/g, 'giris-$1-N"');
+const html = (p: Props) => renderToStaticMarkup(createElement(StockEntryForm, p));
 
 test("taslak yokken: bant ve çıkış penceresi yok; personelde ve yöneticide form tabandaki gibi", () => {
   for (const p of [STAFF, ADMIN]) {
@@ -43,10 +43,20 @@ test("taslak yokken: bant ve çıkış penceresi yok; personelde ve yöneticide 
   }
   // Personelde tutar alanı yok (taslak da tutmaz)
   assert.doesNotMatch(html(STAFF), /giris-tutar/);
-  assert.match(html(ADMIN), /giris-tutar-N/);
+  assert.match(html(ADMIN), /giris-tutar-0/);
 });
 
 test("formu dolduranın kimliği çıktıya girmez: iki kişide aynı", () => {
   assert.equal(html({ ...STAFF, userId: 8 }), html(STAFF));
   assert.equal(html({ ...ADMIN, userId: 1 }), html(ADMIN));
+});
+
+test("iki ardışık sunucu çizimi aynı (hidrasyon): kutuların kimliği satırın sırasından, sayaçtan değil", () => {
+  // Satırın anahtarı modül düzeyindeki sayaçtan gelir ve sunucuda her istekte artar; HTML'e yazılmaz
+  const ilk = html(ADMIN);
+  assert.equal(html(ADMIN), ilk);
+  for (const kutu of ["miktar", "birim", "tutar"]) {
+    assert.match(ilk, new RegExp(`id="giris-${kutu}-0"`));
+    assert.match(ilk, new RegExp(`for="giris-${kutu}-0"`));
+  }
 });
