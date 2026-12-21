@@ -1,7 +1,7 @@
 import "server-only";
 
 import { QuestionError } from "@/lib/assistant/ask";
-import { OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
+import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META } from "@/lib/assistant/op-contract";
 import { OP_INPUTS, PLAN_INPUT, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
 import { clashMessage, planCardBody, planClash, planReads, planShortId, readsWarning, stepRecords } from "@/lib/assistant/plan-card";
@@ -19,6 +19,14 @@ import { createPlan, createStepPlan } from "./store";
  * çağrılmaz ve içe aktarılmaz (kaynak testi): önizleme salt okur, yalnız plan satırı yazılır. Yazım yalnız kartın
  * Onayla düğmesinin sunucu eyleminde (src/server/actions/assistant-ops.ts → confirm.ts).
  */
+
+/**
+ * Yüksek riskli işlemin kartı çift onaysız açılmaz (docs/planlar/asistan-2.md § 4.7; AS1-5): önizleme yeniden yazılacak
+ * tutarı vermeliydi. Onay (confirm.ts) da tutarsız yüksek riskli kartı reddeder
+ */
+function doubleConfirm(name: OpName, card: Pick<OpCard, "confirmAmounts">): void {
+  if (OP_META[name].risk === "yuksek" && !confirmAmountsOf(card).length) throw new ToolInputError("Bu işlemin kartı çift onaysız açılmaz; hiçbir şey değişmedi.");
+}
 
 export interface PlanUser {
   id: number;
@@ -40,6 +48,7 @@ export async function planOp(me: PlanUser, name: OpName, raw: unknown, ctx: { sc
   const now = ctx.now ?? new Date();
   const preview = PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<{ card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null }> };
   const plan = await preview.preview(input, { userId: me.id, scope: ctx.scope, branches: await listBranches(), now, turns: ctx.turns });
+  doubleConfirm(name, plan.card);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");
   const expiresAt = new Date(now.getTime() + OP_TTL_MS);
@@ -96,6 +105,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
   for (const [i, st] of steps.entries()) {
     try {
       built.push(await previewOf(st.name).preview(st.input, { userId: me.id, scope: ctx.scope, branches, now, turns: ctx.turns }));
+      doubleConfirm(st.name, built[i].card);
     } catch (e) {
       throw stepError(e, i + 1, st.name);
     }

@@ -3,10 +3,11 @@ import "server-only";
 import { asc, eq, inArray } from "drizzle-orm";
 
 import { payrollFromModel } from "@/lib/bordro/payroll";
-import { DEFAULT_PAYROLL_SETTINGS } from "@/lib/bordro/settings";
-import { createModel, type Model } from "@/lib/calc/engine";
+import type { PayrollSettings } from "@/lib/bordro/settings";
+import { activeFromRange, createModel, type Model } from "@/lib/calc/engine";
 import type { Dataset, Staff } from "@/lib/calc/types";
 import { timelineOf, type PayTimeline } from "@/lib/staff-pay";
+import { loadPayrollSettings } from "@/server/data/bordro";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
 
@@ -37,8 +38,12 @@ export async function staffOfBranches(branchIds: readonly string[]): Promise<Sta
 }
 
 /** Kişinin o ayki bordro maliyeti (işveren); bordronun hesap döneminden önceki ay ya da kişi o ay yoksa null */
-function costIn(model: Pick<Model, "ds" | "monthInfo" | "staffAtMonth" | "settingsAt" | "calledDaysOf" | "asilposMealDaysOf">, staffId: number, months: readonly string[]): Map<string, number | null> {
-  const settings = { ...DEFAULT_PAYROLL_SETTINGS, ...(model.ds.payrollSettings ?? {}) };
+function costIn(
+  model: Pick<Model, "ds" | "monthInfo" | "staffAtMonth" | "settingsAt" | "calledDaysOf" | "asilposMealDaysOf">,
+  settings: PayrollSettings,
+  staffId: number,
+  months: readonly string[],
+): Map<string, number | null> {
   const out = new Map<string, number | null>();
   for (const year of [...new Set(months.map((m) => Number(m.slice(0, 4))))]) {
     const payroll = payrollFromModel(model, year, settings);
@@ -48,6 +53,22 @@ function costIn(model: Pick<Model, "ds" | "monthInfo" | "staffAtMonth" | "settin
     }
   }
   return out;
+}
+
+/** Kayıttaki satır modelin kişisi olarak (src/server/data/dataset.ts'in eşlemesiyle aynı alanlar; ücret çizelgeden) */
+export function staffAsModel(row: Pick<StaffRow, "id" | "name" | "kind" | "userId" | "personRef" | "startMonth" | "endMonth" | "branchId">, timeline: PayTimeline, currentMonth: string): Staff {
+  return {
+    id: row.id,
+    name: row.name,
+    ...timeline.base,
+    kind: row.kind,
+    userId: row.userId,
+    personRef: row.personRef,
+    active: activeFromRange(row.endMonth, currentMonth),
+    startMonth: row.startMonth,
+    endMonth: row.endMonth,
+    branchId: row.branchId,
+  };
 }
 
 /** Kartın yazacağı kişi: satırı (yeni kişide uydurma kimlikle) ve ücret çizelgesi */
@@ -62,7 +83,7 @@ export interface StaffEdit {
  * bordro o ayı hesaplamaz)
  */
 export async function payrollCosts(branchId: string, staffId: number, edit: StaffEdit, months: readonly string[], exists = true): Promise<{ month: string; before: number | null; after: number | null }[]> {
-  const model = await loadModel({ scope: branchId });
+  const [model, settings] = await Promise.all([loadModel({ scope: branchId }), loadPayrollSettings()]);
   const ds: Dataset = {
     ...model.ds,
     staff: [...model.ds.staff.filter((x) => x.id !== staffId), { ...edit.staff, ...edit.timeline.base }],
@@ -71,7 +92,7 @@ export async function payrollCosts(branchId: string, staffId: number, edit: Staf
       ...edit.timeline.versions.map((v, i) => ({ id: -1 - i, staffId, ...v })),
     ],
   };
-  const after = costIn(createModel(ds), staffId, months);
-  const before = exists ? costIn(model, staffId, months) : new Map<string, number | null>(months.map((m) => [m, 0]));
+  const after = costIn(createModel(ds), settings, staffId, months);
+  const before = exists ? costIn(model, settings, staffId, months) : new Map<string, number | null>(months.map((m) => [m, 0]));
   return months.map((m) => ({ month: m, before: before.get(m) ?? null, after: after.get(m) ?? null }));
 }

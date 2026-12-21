@@ -3,12 +3,16 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 
 import { errorTag } from "@/lib/assistant/error-tag";
+import { OP_META, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
+  confirmAmountsOf,
   isVerifyState,
   OP_STATUS_LABEL,
   OP_UNDO_MS,
   repeatMessage,
   verifiedMessage,
+  planStepsOf,
+  type OpCard,
   type OpOutcome,
   type OpPlanStepCard,
   type OpStatus,
@@ -133,10 +137,34 @@ function already(row: OpRow, tail: string, now: Date): OpOutcome {
 /** Planın şubesiyle (şubesiz işte isteğin seçimi) */
 const scoped = <T>(row: OpRow, fn: () => Promise<T>) => (row.branch ? withBranchScope(row.branch, fn) : fn());
 
-export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = new Date()): Promise<OpOutcome> {
+const RETYPE_MISMATCH = "Yazdığınız tutar kartınkiyle aynı değil; hiçbir şey değişmedi. Tutarı karttaki gibi yeniden yazın.";
+const RETYPE_OLD = "Bu kart çift onaydan önce açılmış; hiçbir şey değişmedi. Asistandan yeniden isteyin.";
+
+/**
+ * Çift onay (docs/planlar/asistan-2.md § 4.7; AS1-5): yüksek riskli kartta (tek kart ya da planın bir adımı) kullanıcının
+ * Onayla'dan sonra yeniden yazdığı tutarlar kartınkiyle kuruşu kuruşuna aynı olmalı; değilse reddin metni (plan tüketilmez,
+ * kart yeniden denenebilir). Tutarları sunucu saklı karttan okur: tarayıcının gönderdiği kart değil. Yüksek riskli olup
+ * tutarı olmayan (çift onaydan önce açılmış) kart reddedilir. Kart beklemiyorsa (süresi doldu, işlendi) null: tüketim kendi
+ * yanıtını verir
+ */
+async function retypeRefusal(id: string, userId: number, typed: readonly unknown[], now: Date): Promise<string | null> {
+  const row = await getPlan(id, userId);
+  if (!row || row.status !== "pending" || row.expiresAt <= now) return null;
+  const card: Pick<OpCard, "confirmAmounts" | "steps"> = ((row.preview ?? {}) as { card?: Pick<OpCard, "confirmAmounts" | "steps"> }).card ?? {};
+  const amounts = confirmAmountsOf(card);
+  const tools = row.tool === PLAN_TOOL ? planStepsOf(card).map((st) => st.tool) : [row.tool];
+  const high = tools.some((t) => isOpName(t) && OP_META[t].risk === "yuksek");
+  if (!amounts.length) return high ? RETYPE_OLD : null;
+  return amounts.every((a, i) => typedAmountMatches(typed[i], a.amount)) ? null : RETYPE_MISMATCH;
+}
+
+/** `typed`: yüksek riskli kartta kullanıcının yeniden yazdığı tutarlar, kartın sırasıyla (öteki kartlarda boş) */
+export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), typed: readonly unknown[] = []): Promise<OpOutcome> {
   if (!me || me.role !== "admin") return refused(ADMIN_ONLY);
   const id = parseOpId(rawId);
   if (!id) return refused(NOT_FOUND);
+  const retype = await retypeRefusal(id, me.id, typed, now);
+  if (retype) return refused(retype);
   const row = await consumePlan(id, me.id, now);
   if (!row) {
     const existing = await getPlan(id, me.id);

@@ -137,7 +137,7 @@ export const paidMonthly = (tur: string, baslik: string): boolean => tur === "ki
 /** Ücret değişikliği (AS1-5): maaş, ücret, yevmiye ya da zam söylenmiş */
 export const PAY_CHANGE = /\bmaas|\bucret|\byevmiye|\bzam(?:[imdlt]\w*)?\b/;
 /** Ücret isteğinin sade sözleri (yalnız ücret kartı; hatırlatıcının sözlüğü değişmez): "Ahmet'in net maaşı 40 bin olsun" */
-export const PAY_WORDS: readonly string[] = ["maas", "ucret", "yevmiye", "zam", "net", "gunluk"];
+export const PAY_WORDS: readonly string[] = ["maas", "ucret", "yevmiye", "zam", "net", "gunluk", "ek", "yeni", "artir", "yukselt", "dusur", "indir", "guncelle", "degistir", "olarak"];
 
 /**
  * Ay bazlı değişiklik: şu aydan itibaren mi, yalnız bu ay mı. Aylık ödemenin hatırlatıcısı (paidMonthly) ve ücret
@@ -150,5 +150,7 @@ export function monthAmbiguity(o: { turns: readonly AssistantTurn[] | undefined;
   const request = plainRequest(o.turns, o.names, [PAY_DAY, AMOUNT], REPEAT_TALK, () => false);
   if (!request || !(o.topic ?? PAYMENT).test(request)) return null;
   const label = `${MONTHS[Number(o.month.slice(5)) - 1]} ${o.month.slice(0, 4)}`;
-  return { field: "tekrar", text: "Her ay mı, yalnız bir kez mi?", options: [`${label} ve sonraki her ay`, `Yalnız ${label}`].map((x) => ({ label: x, value: x })) };
+  const options = [`${label} ve sonraki her ay`, `Yalnız ${label}`].map((x) => ({ label: x, value: x }));
+  // Ücrette soru kapsamı sorar (seçenekler aynı); hatırlatıcınınki değişmez
+  return o.topic ? { field: "kapsam", text: "Yeni ücret hangi aylarda geçerli?", options } : { field: "tekrar", text: "Her ay mı, yalnız bir kez mi?", options };
 }

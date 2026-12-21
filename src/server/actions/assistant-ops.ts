@@ -1,6 +1,6 @@
 "use server";
 
-import type { OpOutcome } from "@/lib/assistant/ops";
+import { CONFIRM_AMOUNTS_MAX, type OpOutcome } from "@/lib/assistant/ops";
 import { requireAdmin } from "@/server/auth/dal";
 import { cancelOp, confirmOp, readOp, undoOp } from "@/server/assistant-ops/confirm";
 
@@ -11,10 +11,13 @@ import { cancelOp, confirmOp, readOp, undoOp } from "@/server/assistant-ops/conf
  * kendi `requireAdmin`'lerini ve refresh()'lerini çalıştırır: ekran onaydan sonra yenilenir.
  */
 
-/** Kartın Onayla'sı: planı tek kullanımlık tüketir, yeniden doğrular, asıl eylemi çağırır */
-export async function confirmAssistantOp(opId: string): Promise<OpOutcome> {
+/**
+ * Kartın Onayla'sı: planı tek kullanımlık tüketir, yeniden doğrular, asıl eylemi çağırır. `typed`: yüksek riskli kartta
+ * kullanıcının Onayla'dan sonra yeniden yazdığı tutarlar (çift onay, AS1-5); sunucu saklı kartla karşılaştırır
+ */
+export async function confirmAssistantOp(opId: string, typed: readonly string[] = []): Promise<OpOutcome> {
   const me = await requireAdmin();
-  return confirmOp({ id: me.id, name: me.name, role: "admin" as const }, opId);
+  return confirmOp({ id: me.id, name: me.name, role: "admin" as const }, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : []);
 }
 
 /** Kartın Vazgeç'i: bekleyen plan kapanır, hiçbir şey değişmez */

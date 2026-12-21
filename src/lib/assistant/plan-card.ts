@@ -17,7 +17,7 @@
 
 import type { OpMoney } from "./op-contract";
 import type { OpName } from "./op-specs";
-import type { OpCard, OpEffect, OpPlanStepCard, OpVerify } from "./ops";
+import { CONFIRM_AMOUNTS_MAX, confirmAmountsOf, type OpCard, type OpEffect, type OpPlanStepCard, type OpVerify } from "./ops";
 import type { PlanRun, PlanUndo } from "./plan-steps";
 
 /** Planın kartının sunucunun yazdığı kısmı (kimlik, süre, araç ve not sonra eklenir) */
@@ -48,6 +48,7 @@ export function planCardBody(steps: readonly OpPlanStepCard[]): PlanCardBody {
     ? `Sonuç kartındaki tek Geri al ${n === 2 ? "1. adımı" : `1–${n - 1}. adımları ters sırayla`} geri alır (1 saat, bu arada değişmediyse). ${n}. adım (${clip(last.title, 80)}) kartla geri alınmaz: ${last.undo}`
     : "Sonuç kartındaki tek Geri al bütün adımları ters sırayla geri alır (1 saat, bu arada değişmediyse).";
   const photo = steps.find((s) => typeof s.photoId === "number" && s.photoId > 0)?.photoId ?? null;
+  const amounts = steps.flatMap((s, i) => confirmAmountsOf(s).map((a) => ({ label: `${i + 1}. adım: ${a.label}`, amount: a.amount }))).slice(0, CONFIRM_AMOUNTS_MAX);
   return {
     title: clip(`${n} adımlı plan: ${steps.map((s) => s.title).join("; ")}`, 300),
     subject: `${n} adım`,
@@ -62,6 +63,8 @@ export function planCardBody(steps: readonly OpPlanStepCard[]): PlanCardBody {
     ],
     ...(photo ? { photoId: photo } : {}),
     steps: steps.map((s) => ({ ...s })),
+    // Yüksek riskli adımların yeniden yazılacak tutarları, adımın sırasıyla (AS1-5, § 4.7); yoksa alan hiç yazılmaz
+    ...(amounts.length ? { confirmAmounts: amounts } : {}),
   };
 }
 
@@ -118,6 +121,13 @@ export function stepKeys(name: OpName, args: unknown): string[] {
     case "vardiya_hafta_kopyala":
     case "vardiya_gun_bosalt":
       return [`vardiya:${String(a.branchId)}:${String(a.monday)}`];
+    // Kişinin maaş satırı tek kayıttır: aynı kişinin ücreti ve son ayı iki adımda değişmez (ikincinin bordro farkı birincinin yazımını görmezdi)
+    case "personel_bitis_ayi":
+    case "personel_ucret_degistir":
+      return [`personel:${String(a.id)}`];
+    // Bir ürünün bekleyen önerisi tek kayıttır: ikinci öneri birincinin yerine geçerdi
+    case "recete_degisikligi_oner":
+      return [`recete-oneri:${String(a.productId)}`];
     default:
       return [];
   }
@@ -164,6 +174,8 @@ export function planReads(steps: readonly PlanStepKeys[]): number[][] {
 
 /** Kartın hesabına giren kaydı başka adım değiştiriyor: adımın kartının en üstteki uyarısı */
 export function readsWarning(name: OpName, others: readonly number[]): string {
+  if (name === "recete_degisikligi_oner")
+    return `Birim maliyet ve kâr farkı hammaddelerin şimdiki fiyatıyla hesaplandı; bu plandaki ${stepList(others)} önerinin reçetesindeki bir hammaddenin fiyatını değiştiriyor: plandan sonra fark buradakinden farklı olur.`;
   if (name === "urun_fiyati_degistir")
     return `Birim maliyet ve marj hammaddelerin şimdiki fiyatıyla hesaplandı; bu plandaki ${stepList(others)} bu ürünün reçetesindeki bir hammaddenin fiyatını değiştiriyor: plandan sonra maliyet ve marj buradakinden farklı olur.`;
   return `Bu adımın kartı şimdiki değerlerle hesaplandı; bu plandaki ${stepList(others)} onun hesabına giren bir kaydı değiştiriyor: plandan sonra sonuç buradakinden farklı olabilir.`;

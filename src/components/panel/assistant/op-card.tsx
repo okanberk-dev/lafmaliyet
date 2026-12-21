@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
-import { moneyLines, signedPara } from "@/lib/assistant/op-contract";
+import { moneyLines, signedPara, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
   afterReread,
   awaitsResult,
   cardExpired,
+  confirmAmountsOf,
   isSettled,
   OP_EFFECTS,
   OP_STATUS_LABEL,
@@ -57,6 +58,10 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   const steps = planStepsOf(card);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<"confirm" | "cancel" | "undo" | null>(null);
+  // Çift onay (yüksek risk, AS1-5): ilk Onayla tutar alanlarını açar; ikincisi yazılanlarla gider. null: alanlar kapalı
+  const amounts = confirmAmountsOf(card);
+  const [retype, setRetype] = useState<string[] | null>(null);
+  const retyped = retype !== null && amounts.every((a, i) => typedAmountMatches(retype[i] ?? "", a.amount));
 
   // Süre ve geri al penceresi: kart açıkken dakikada birkaç kez bakılır (düğmeler zamanında kapansın)
   useEffect(() => {
@@ -117,7 +122,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     if (kind === "undo") onChange({ ...state, status: "undoing" });
     let out: OpOutcome;
     try {
-      out = await (kind === "confirm" ? confirmAssistantOp(card.id) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id, state.verify === "mismatch"));
+      out = await (kind === "confirm" ? confirmAssistantOp(card.id, retype ?? []) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id, state.verify === "mismatch"));
     } catch {
       // Yanıt gelmedi: plan tek kullanımlık olduğu için yeniden denemek güvenli (yapıldıysa sunucu "zaten" der)
       onChange({ ...state, status: kind === "undo" ? "done" : "pending", message: "Sunucudan yanıt alınamadı. Yeniden deneyin; işlem yapıldıysa kart bunu söyler." });
@@ -221,19 +226,28 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       {pending || status === "running" ? (
         <>
           <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">Onaylamadıkça hiçbir şey değişmez · son geçerlilik {time(card.expiresAt)} (10 dk)</p>
+          {retype !== null ? <Retype amounts={amounts} values={retype} onChange={setRetype} disabled={busy !== null || status === "running"} /> : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => void run("cancel")}
+              // Tutar alanları açıkken sol düğme geri döner (Vazgeç ilk adımda)
+              onClick={() => (retype !== null ? setRetype(null) : void run("cancel"))}
               disabled={busy !== null || status === "running"}
               className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-panel px-3 text-[14px] font-medium text-ink pointer-coarse:min-h-12 ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
             >
-              <X className="size-4" aria-hidden="true" /> Vazgeç
+              {retype !== null ? (
+                "Geri"
+              ) : (
+                <>
+                  <X className="size-4" aria-hidden="true" /> Vazgeç
+                </>
+              )}
             </button>
             <button
               type="button"
-              onClick={() => void run("confirm")}
-              disabled={busy !== null || status === "running"}
+              // Yüksek riskli kartta ilk dokunuş tutar alanlarını açar; Onayla yazılan tutarlar kartınkiyle aynıyken gider
+              onClick={() => (amounts.length && retype === null ? setRetype(amounts.map(() => "")) : void run("confirm"))}
+              disabled={busy !== null || status === "running" || (retype !== null && !retyped)}
               className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-3 pointer-coarse:min-h-12 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
             >
               {status === "running" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
@@ -278,6 +292,40 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
         </p>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Çift onayın tutar alanları (AS1-5; docs/planlar/asistan-2.md § 4.7): para ya da ücret yazan kartta Onayla'dan sonra
+ * her tutar yeniden yazılır ("12.500", "12500" ya da "12.500,50"). Tutmayan alan kırmızı çizgiyle; Onayla hepsi tutunca açılır.
+ * Sunucu da aynı işlevle denetler (op-contract.ts › typedAmountMatches)
+ */
+function Retype({ amounts, values, onChange, disabled }: { amounts: ReturnType<typeof confirmAmountsOf>; values: string[]; onChange: (next: string[]) => void; disabled: boolean }) {
+  return (
+    <fieldset className="mt-3 space-y-2 rounded-lg bg-panel p-2.5" disabled={disabled}>
+      <legend className="sr-only">Tutarı yeniden yazın</legend>
+      <p className="text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">Bu kart para ya da ücret yazar. Onaylamak için tutarı karttaki gibi yeniden yazın.</p>
+      {amounts.map((a, i) => {
+        const v = values[i] ?? "";
+        const wrong = v.trim() !== "" && !typedAmountMatches(v, a.amount);
+        return (
+          <label key={i} className="block">
+            <span className="block text-[12px] leading-4 font-medium text-ink-soft max-sm:text-[13px] max-sm:leading-[18px]">{a.label}</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              autoFocus={i === 0}
+              value={v}
+              aria-invalid={wrong || undefined}
+              onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))}
+              className="mt-1 block min-h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink tabular-nums ring-1 ring-line-strong pointer-coarse:min-h-12 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none aria-[invalid]:ring-bad"
+            />
+            {wrong ? <span className="mt-1 block text-[12px] leading-4 text-bad-ink max-sm:text-[13px]">Karttaki tutarla aynı değil.</span> : null}
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }
 

@@ -102,11 +102,14 @@ export interface OpCard {
   confirmAmounts?: OpConfirmAmount[];
 }
 
+/** Çift onayda en çok bu kadar tutar (planın 8 adımının her birinde üçe kadar) */
+export const CONFIRM_AMOUNTS_MAX = 24;
+
 /** Kartın geçerli çift onay tutarları (tarayıcıdan geri yüklenen bozuk kartta boş) */
 export function confirmAmountsOf(card: Pick<OpCard, "confirmAmounts">): OpConfirmAmount[] {
   const v = card.confirmAmounts;
   if (!Array.isArray(v)) return [];
-  return v.filter((a): a is OpConfirmAmount => !!a && typeof a === "object" && typeof a.label === "string" && Number.isFinite(a.amount)).slice(0, 8);
+  return v.filter((a): a is OpConfirmAmount => !!a && typeof a === "object" && typeof a.label === "string" && Number.isFinite(a.amount)).slice(0, CONFIRM_AMOUNTS_MAX);
 }
 
 /** Planın bir adımının kartı: tek kartın sunucunun yazdığı kısmı (kimlik, süre ve not planın) */
