@@ -11,10 +11,14 @@
  * Saf: DOM'a ve Next'e bağlı değil; tests/barkod-okuyucu.test.ts doğrudan çalıştırır.
  */
 
-import { gs1SaglamaHanesi, gs1Tutar, upcEGenislet } from "../gs1";
+import { barkodDenkleri, denkBul, gs1SaglamaHanesi, gs1Tutar, gtinDenkleri, upcEDaralt, upcEGenislet, upcEKarsiligi } from "../gs1";
 
-/** GS1 sağlama hanesi ve UPC-E genişletmesi okuyucu katmanının dışında tek kopya (src/lib/gs1.ts); burada yeniden verilir */
-export { gs1SaglamaHanesi, gs1Tutar, upcEGenislet };
+/**
+ * GS1 sağlama hanesi, UPC-E genişletmesi ve barkodun denk biçimleri (okutulan kodla ürün bulmanın kuralı) okuyucu katmanının
+ * dışında tek kopya (src/lib/gs1.ts: sunucunun ürün bulması da onu kullanır, okuyucu katmanını içe aktaramaz); burada
+ * yeniden verilir
+ */
+export { barkodDenkleri, denkBul, gs1SaglamaHanesi, gs1Tutar, gtinDenkleri, upcEDaralt, upcEGenislet, upcEKarsiligi };
 
 /** Tanınan biçimler. `diger`: Code 128 ya da başka bir simge (AIM kimliği yoksa ayırt edilemez) */
 export type BarkodBicimi = "ean_13" | "ean_8" | "upc_a" | "upc_e" | "code_128" | "diger";
@@ -52,7 +56,8 @@ function eanUpc(kod: string): CozumSonucu | null {
   if (kod.length === 13) return gs1Tutar(kod) ? { tamam: true, kod, bicim: "ean_13" } : { tamam: false, kod, neden: "saglama", bicim: "ean_13" };
   if (kod.length === 12) return gs1Tutar(kod) ? { tamam: true, kod, bicim: "upc_a" } : { tamam: false, kod, neden: "saglama", bicim: "upc_a" };
   if (kod.length === 8) {
-    // 8 hane EAN-8 de UPC-E de olabilir; ikisi birden tutarsa EAN-8 sayılır (kod metni aynıdır, bulma ona göre)
+    // 8 hane EAN-8 de UPC-E de olabilir; ikisi birden tutarsa adı EAN-8 (yalnız adlandırma: kod metni aynıdır; ürün bulma iki
+    // okunuşa da bakar, `barkodDenkleri` UPC-A karşılığını da arar)
     if (gs1Tutar(kod)) return { tamam: true, kod, bicim: "ean_8" };
     const upcA = upcETutar(kod) ? upcEGenislet(kod) : null;
     if (upcA) return { tamam: true, kod, bicim: "upc_e", upcA };
