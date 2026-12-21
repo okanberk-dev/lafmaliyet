@@ -484,7 +484,7 @@ export const OP_SPECS: readonly OpSpec[] = [
     label: "Sayım kartı",
     title: "Stok sayımında tek kalemin miktarını yaz",
     description:
-      "Stok sayımı ekranında TEK bir malzemenin o ayki sayılan miktarını yazmak ya da düzeltmek için onay kartı hazırlar (ör. 'sayımda süt 12 litre çıktı'). Kart eski → yeni miktarı sayım birimiyle gösterir; Geri al eski miktarı geri yazar (ilk sayım kartla geri alınmaz). Miktar sayım biriminde. Kapalı aya ve mühürlü stok dönemine yazılmaz. Sayımı silme, listeye kalem ekleme ve toplu sayım bu araçla olmaz (Stok sayımı ekranından). Birden çok kalem sayıldıysa her biri ayrı kart. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
+      "Stok sayımı ekranında TEK bir malzemenin o ayki sayılan miktarını yazmak ya da düzeltmek için onay kartı hazırlar (ör. 'sayımda süt 12 litre çıktı'). Kart eski → yeni miktarı sayım birimiyle gösterir; Geri al eski miktarı geri yazar (ilk sayım kartla geri alınmaz). Miktar sayım biriminde. Kapalı aya yazılmaz; mühürlü stok dönemini kapatan ayın sayımını yalnız yönetici değiştirir (kart uyarır), müdür değiştiremez. Sayımı silme, listeye kalem ekleme ve toplu sayım bu araçla olmaz (Stok sayımı ekranından). Birden çok kalem sayıldıysa her biri ayrı kart. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
   },
   {
     name: "aylik_ayar_degistir",

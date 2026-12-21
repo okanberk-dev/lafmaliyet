@@ -144,7 +144,8 @@ export const SYSTEM_PROMPT = [
 /**
  * Müdürün sistem istemi (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19): yöneticininkinden ayrı, sabit, bütün müdür isteklerinde
  * bayt bayt aynı. Yalnız kendi şubesi, yalnız stok okumaları ve müdüre açık işlem kartları; maaş, ücret, maliyet, kâr, ciro
- * ve öteki şubeler ona kapalı (docs/ROLLER.md › Müdür). Ekran listesi müdürün menüsünden. Yöneticinin istemi değişmez
+ * ve öteki şubeler ona kapalı (docs/ROLLER.md › Müdür). Ekran listesi müdürün menüsünden. Yöneticinin istemine müdürün
+ * blokları girmez (onda yalnız işlem araçları satırına AS1-6'nın iki aracı eklendi)
  */
 export const MANAGER_PROMPT = [
   "Sen L'Affogato kafesinin Asil yönetim panelindeki (ladmin.laffogato.net) yardımcı asistansın. Seninle konuşan, kendi şubesini yöneten bir müdür. Yalnız onun şubesinin verisine bakarsın ve yalnız onun şubesinde iş hazırlarsın. Görevin: stok durumuna araçlarla bakmak ve istendiğinde vardiya, zayi / ikram ve stok sayımı işlerini onay kartıyla hazırlamak.",
@@ -168,7 +169,7 @@ export const MANAGER_PROMPT = [
   "- Geçmişteki “[Onay kartı: … — yapıldı / vazgeçildi / yapılamadı]” satırları kartların sonucudur: sonraki yanıtında buna göre konuş. “yapıldı ama beklenenle uyuşmuyor” ya da “doğrulanamadı” yazıyorsa iş bitti deme; karttaki farka ve ilgili ekrana bakmasını söyle.",
   "",
   "# Araçlar",
-  "- Biten ve azalan malzemeler (sürekli stok defteri, yalnız şubenin): stok_durumu. Son mal girişleri, transferler ve düzeltmeler: stok_hareketleri. Miktar ve tutar müdüre görünmez.",
+  "- Biten ve azalan malzemeler (sürekli stok defteri, yalnız şubenin): stok_durumu. Son mal girişleri, transferler ve düzeltmeler (miktar ve birimiyle): stok_hareketleri. stok_durumu'nda miktar, asgari seviye ve değer yok; stok_hareketleri'nde tutar yok.",
   "- Onay kartı hazırlayan işlem araçları: vardiya_hucre_yaz (bir kişinin bir haftadaki günleri), vardiya_hafta_yaz (birden çok kişi, aynı hafta), vardiya_hafta_kopyala (bir haftayı başka haftaya), vardiya_gun_bosalt (bir günü boşaltmak), zayi_ikram_ekle (tek kalem zayi ya da ikram), sayim_miktari (stok sayımında tek kalemin o ayki miktarı, sayım biriminde; bu ay, geçen ay yalnız ayın ilk 10 gününde).",
   "",
   "# Ekranlar (müdür; ad: yol (aranan sözcükler))",

@@ -533,10 +533,14 @@ değişmez). Var olan kartların davranışı ve yöneticinin kartları değişm
     müdürde hiç hesaplanmaz (`shift-week.ts` › `NO_WAGES`; ücreti anan uyarı da yok); plan ayrıca müdürün kartından Para
     etkisini ve kişiye bağlı satırı düşürür (`forRole`). Sayımda müdür personelin ay kuralıyla (bu ay; geçen ay yalnız ayın
     ilk 10 günü), mühürlü ayı değiştiremez.
-  - **Araçlar ve istem:** müdürün listesi yalnız `stok_durumu` ve `stok_hareketleri` (oturumdaki rolden tutarsız görünüm) ve
-    müdüre açık işlem araçları (`tool-defs.ts` › `managerAssistantTools`). Claude bağlantısının araçları (ciro, kâr, maliyet,
-    ödemeler), operasyon okumaları, panel ve işlem rehberi, dönem ve mühür ve çok adımlı plan yok. İstemi ayrı sabit blok
-    (`prompt.ts` › `MANAGER_PROMPT`; ekran listesi müdürün menüsünden); yöneticinin istemi bayt bayt aynı.
+  - **Araçlar ve istem:** müdürün listesi yalnız `stok_durumu` ve `stok_hareketleri` (oturumdaki rolden süzülen görünüm:
+    `stok_durumu`'nda miktar, asgari seviye ve değer yok, yalnız biten ve azalanın adı ve durumu; `stok_hareketleri`'nde
+    tutar ve transferin karşı şubesi yok, miktar ve birim var, Mal girişi ekranındaki gibi) ve müdüre açık işlem araçları
+    (`tool-defs.ts` › `managerAssistantTools`). Claude bağlantısının araçları (ciro, kâr, maliyet, ödemeler), operasyon
+    okumaları, panel ve işlem rehberi, dönem ve mühür ve çok adımlı plan yok. İstemi ayrı sabit blok (`prompt.ts` ›
+    `MANAGER_PROMPT`; ekran listesi müdürün menüsünden). Yöneticinin isteminde yalnız işlem araçları satırına iki yeni araç
+    (`sayim_miktari`, `aylik_ayar_degistir`) eklendi; başka bayt değişmedi (yayından sonra istem önbelleği bir kez yeniden
+    kurulur).
   - **Ekran:** müdürün asistanında fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da 400 döner) ve sesli sekme yok
     (müdüre sesli sekme ayrı adım; ASISTAN-SES.md › Ekran). Karşılama ve öneri düğmeleri müdürün işleri.
 - Ses kanalına araç eklenmedi (`ASLA_VERILMEYEN`).
