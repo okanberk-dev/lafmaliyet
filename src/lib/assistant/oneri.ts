@@ -4,12 +4,12 @@
  * günlük sınır ve 7 günlük susturma, sohbete düşen mesajlar.
  *
  * Akış: İçgörüler kartındaki içgörü (src/lib/calc/icgoruler.ts) bir işlem sözleşmesine bağlı girdi taslağı taşır ("Latte M
- * fiyatı 85 ₺ → 95 ₺"; fiyat motorun önerdiği). Sunucu kişinin öneri kaydını okur (assistant_suggestions): kapatılan öneri 7
- * gün gelmez, kişiye günde en çok 3 farklı öneri gösterilir (gösterildiği gün sayılır). Kullanıcı "Kartı aç"a basınca kart
- * sözleşmenin kendi önizlemesiyle açılır (plan.ts planOp; model çağrısı yok) ve asistanın sohbetine "Asistanın önerisi"
- * diye düşer. Asistan onaysız yazmaz: yazım yalnız kartın Onayla'sında, asıl eylemin kendi yetki, kapalı ay ve mühür
- * denetimleriyle. Kullanıcı fiyatı sohbette düzeltebilir (asistan yeni kart hazırlar) ya da Vazgeç'e basar (öneri 7 gün
- * gelmez).
+ * fiyatı 85 ₺ → 95 ₺"; fiyat motorun önerdiği). Sunucu kişinin öneri kaydını okur (assistant_suggestions): kapatılan ya da
+ * onaylanan öneri 7 gün gelmez, kişiye günde en çok 3 farklı öneri gösterilir (gösterildiği gün sayılır). Kullanıcı "Kartı
+ * aç"a basınca sunucu taslağın motorun bugünkü önerisi olduğunu denetler ve kart sözleşmenin kendi önizlemesiyle açılır
+ * (plan.ts planOp; model çağrısı yok), asistanın sohbetine "Asistanın önerisi" diye düşer. Asistan onaysız yazmaz: yazım
+ * yalnız kartın Onayla'sında, asıl eylemin kendi yetki, kapalı ay ve mühür denetimleriyle. Kullanıcı fiyatı sohbette
+ * düzeltebilir (asistan yeni kart hazırlar) ya da Vazgeç'e basar (öneri 7 gün gelmez).
  */
 
 import type { Icgoru, IcgoruOnerisi } from "@/lib/calc/icgoruler";
@@ -33,8 +33,11 @@ export const isOneriIslemi = (v: unknown): v is OneriIslemi => typeof v === "str
 /** Kaydın kaynağı: İçgörüler kartı (kalıcı izin ve hafıza, AS1-8, kendi kaynağıyla yazar) */
 export const ONERI_KAYNAGI = "icgoru";
 
-/** "Kartı aç"ın sonucu: açılan kart ya da ret metni (hiçbir şey yazılmadı) */
-export type OneriSonucu = { ok: true; card: OpCard } | { ok: false; message: string };
+/**
+ * "Kartı aç"ın sonucu: açılan kart ve motorun BUGÜNKÜ önerisi (sunucu yeniden kurdu; sohbete düşen metin onun) ya da ret
+ * metni (hiçbir şey yazılmadı)
+ */
+export type OneriSonucu = { ok: true; card: OpCard; oneri: IcgoruOnerisi } | { ok: false; message: string };
 
 /**
  * Şeridin düğmelerinin sunucu eylemleri (src/server/actions/asistan-onerisi.ts). Sayfa (sunucu) kartın içine prop olarak
@@ -49,8 +52,11 @@ export interface OneriEylemleri {
 export const ONERI_BASLIGI = "Asistanın önerisi";
 
 export const ONERI_SUSTURULDU = `Bu öneriyi kapattınız; ${ONERI_SINIRI.susturGun} gün içinde yeniden gelmez. Fiyatı Ürünler ekranından ya da asistana yazarak değiştirebilirsiniz.`;
+export const ONERI_UYGULANDI = `Bu öneriyi onayladınız; ${ONERI_SINIRI.susturGun} gün içinde yeniden gelmez. Fiyatı Ürünler ekranından ya da asistana yazarak değiştirebilirsiniz.`;
 export const ONERI_SINIR_DOLDU = `Bugünkü öneri sınırı doldu (${ONERI_SINIRI.gunluk} öneri); yarın yeniden gelir.`;
 export const ONERI_ACILAMADI = "Öneri açılamadı; hiçbir şey değişmedi. Yeniden deneyin.";
+/** Motor bugün bu taslağı önermiyor (fiyat ya da maliyet sayfa açıkken değişti): kart açılmaz */
+export const ONERI_GUNCEL_DEGIL = "Öneri güncel değil: ürünün fiyatı ya da maliyeti bu arada değişti. Sayfayı yenileyin; hiçbir şey değişmedi.";
 
 /**
  * Önerinin kimliği: sözleşme ve konu (ürünün adı, Türkçe harf ve büyük-küçük farkı gözetilmeden, ve boyu). Tutar kimliğe
@@ -77,6 +83,9 @@ export function oneriKimligi(o: { islem: string; girdi: { urun: string; boy?: st
 
 const metin = (k: OneriKimligi) => `${k.islem}\u0000${k.konu}`;
 
+/** İki kimlik aynı öneri mi */
+export const ayniOneri = (a: OneriKimligi, b: OneriKimligi): boolean => metin(a) === metin(b);
+
 /** Kişinin öneri kaydının bir satırı (sunucu okur: assistant_suggestions + açılan kartın durumu) */
 export interface OneriKaydi extends OneriKimligi {
   /** Gösterildiği iş günü */
@@ -89,16 +98,32 @@ export interface OneriKaydi extends OneriKimligi {
 }
 
 /**
- * Öneri susturulmuş mu: son 7 günde kapatıldı ya da açılan kartında Vazgeç'e basıldı. Süresi dolan ya da yapılan kart
- * susturmaz (yapılan kartta öneri zaten kalkar: fiyat önerilene çıktı)
+ * Onaylanan kartın durumları (Onayla'ya basıldı: yazılıyor, yapıldı, sonucu bilinmiyor, geri alınıyor, geri alındı). Yazım
+ * yapılamayan (failed) ve süresi dolan kart onaylanmış sayılmaz
  */
-export function susturuldu(kayitlar: readonly OneriKaydi[], k: OneriKimligi, now: Date): boolean {
+const ONAYLANAN: ReadonlySet<OpStatus> = new Set<OpStatus>(["running", "done", "unknown", "undoing", "undone"]);
+
+/**
+ * Öneri neden susturulmuş: son 7 günde kapatıldı ya da açılan kartında Vazgeç'e basıldı ("kapatildi"), ya da açılan kartı
+ * onaylandı ("uygulandi"). Onaylanan öneri de 7 gün gelmez: zammı fiyata yansıtan fiyat (motorun "zammın payı",
+ * price-impact.ts keepPrice) ürünün BUGÜNKÜ fiyatından kurulur, fiyat önerilene çıkınca öneri 5 ₺ yukarı kayıp aynı
+ * dayanakla geri gelirdi. Süresi dolan ya da yazılamayan kart susturmaz. Susturulmamışsa null
+ */
+export function susturmaNedeni(kayitlar: readonly OneriKaydi[], k: OneriKimligi, now: Date): "kapatildi" | "uygulandi" | null {
   const sinir = now.getTime() - ONERI_SINIRI.susturGun * 86_400_000;
   const m = metin(k);
-  return kayitlar.some(
-    (r) => metin(r) === m && ((r.kapatildi !== null && r.kapatildi.getTime() > sinir) || (r.kartDurumu === "cancelled" && r.acildi !== null && r.acildi.getTime() > sinir)),
-  );
+  let neden: "kapatildi" | "uygulandi" | null = null;
+  for (const r of kayitlar) {
+    if (metin(r) !== m) continue;
+    const acik = r.acildi !== null && r.acildi.getTime() > sinir;
+    if ((r.kapatildi !== null && r.kapatildi.getTime() > sinir) || (acik && r.kartDurumu === "cancelled")) return "kapatildi";
+    if (acik && r.kartDurumu !== null && ONAYLANAN.has(r.kartDurumu)) neden = "uygulandi";
+  }
+  return neden;
 }
+
+/** Öneri susturulmuş mu (susturmaNedeni) */
+export const susturuldu = (kayitlar: readonly OneriKaydi[], k: OneriKimligi, now: Date): boolean => susturmaNedeni(kayitlar, k, now) !== null;
 
 /** Bugün gösterilen farklı öneriler */
 const bugunku = (kayitlar: readonly OneriKaydi[], gun: string) => new Set(kayitlar.filter((r) => r.gun === gun).map(metin));
@@ -140,7 +165,8 @@ export function oneriSecimi(items: readonly Icgoru[], kayitlar: readonly OneriKa
 
 /** Kartı açılabilir mi: susturulmuşsa ya da bugün gösterilmemiş öneride günün sınırı dolduysa ret metni, değilse null */
 export function oneriAcilisi(kayitlar: readonly OneriKaydi[], k: OneriKimligi, gun: string, now: Date): string | null {
-  if (susturuldu(kayitlar, k, now)) return ONERI_SUSTURULDU;
+  const neden = susturmaNedeni(kayitlar, k, now);
+  if (neden) return neden === "uygulandi" ? ONERI_UYGULANDI : ONERI_SUSTURULDU;
   const bugun = bugunku(kayitlar, gun);
   if (!bugun.has(metin(k)) && bugun.size >= ONERI_SINIRI.gunluk) return ONERI_SINIR_DOLDU;
   return null;

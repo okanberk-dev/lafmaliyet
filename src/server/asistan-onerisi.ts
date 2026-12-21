@@ -8,8 +8,10 @@ import { QuestionError } from "@/lib/assistant/ask";
 import { OP_INPUTS } from "@/lib/assistant/op-specs";
 import type { OpCard, OpStatus } from "@/lib/assistant/ops";
 import {
+  ayniOneri,
   isOneriIslemi,
   ONERI_ACILAMADI,
+  ONERI_GUNCEL_DEGIL,
   ONERI_ISLEMLERI,
   ONERI_KAYNAGI,
   ONERI_SINIRI,
@@ -21,12 +23,16 @@ import {
   type OneriKimligi,
   type OneriSonucu,
 } from "@/lib/assistant/oneri";
-import type { BranchScope } from "@/lib/branches";
-import type { Icgoru } from "@/lib/calc/icgoruler";
+import { anaParaSubesi, kapsamKasalari, type BranchScope } from "@/lib/branches";
+import { fiyatOnerisi, urunEtkisiOf, type Icgoru, type IcgoruOnerisi } from "@/lib/calc/icgoruler";
 import { businessDate } from "@/lib/cash-report";
 import { ToolInputError } from "@/lib/mcp/answers/common";
+import { subeParasi } from "@/lib/para";
 import { addDays } from "@/lib/reminders";
 import { planOp } from "@/server/assistant-ops/plan";
+import { listBranches } from "@/server/branches";
+import { loadModel } from "@/server/data/dataset";
+import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /*
@@ -106,10 +112,30 @@ function coz(raw: unknown): Cozulen | null {
 }
 
 /**
- * "Kartı aç": öneriyi yeniden denetler (sözleşme ve girdi şeması, susturma, günün sınırı), kartı sözleşmenin kendi yoluyla
- * açar (planOp; rol sözleşmeden, önizleme salt okur, para etkisi motorla; model çağrısı yok) ve kayda kartın kimliğini yazar.
- * Hiçbir şey yazılmaz: yalnız bekleyen plan satırı ve öneri kaydı. Kart açılamıyorsa (fiyat zaten o, ürün bulunamadı)
- * önizlemenin kendi metni döner
+ * Motorun bugünkü önerisi, İçgörüler'in kurduğu yolla (src/server/data/icgoruler.ts modelOlgulariOf: şubenin modeli, zam
+ * etkisi, urunEtkisiOf, fiyatOnerisi; hesap yok): kapsamdaki ana para birimli şubelerden birinin modeli bu ürün ve boy için
+ * bugün AYNI tutarı öneriyorsa o taslak (metni ve dayanağı güncel fiyatla), değilse null. Sayfa açıkken fiyat ya da maliyet
+ * değiştiyse ("böyle kalsın" denmiş, fiyat önerilenin üstüne çıkmış, motor başka tutar öneriyor) tarayıcının bayat taslağıyla
+ * kart açılmaz
+ */
+async function motorunOnerisi(scope: BranchScope, o: Cozulen): Promise<IcgoruOnerisi | null> {
+  for (const b of kapsamKasalari(scope, await listBranches(getDb())).filter(anaParaSubesi)) {
+    const alerts = await loadPriceAlerts(await loadModel({ scope: b.id }));
+    for (const i of alerts.impacts) {
+      const t = fiyatOnerisi(urunEtkisiOf(i, true), subeParasi(b));
+      if (!t) continue;
+      if (ayniOneri(oneriKimligi(t), o.k) && Math.abs(t.girdi.yeniFiyat - o.girdi.yeniFiyat) < 0.005) return t;
+    }
+  }
+  return null;
+}
+
+/**
+ * "Kartı aç": öneriyi yeniden denetler (sözleşme ve girdi şeması, susturma, günün sınırı, motorun bugünkü önerisi), kartı
+ * sözleşmenin kendi yoluyla açar (planOp; rol sözleşmeden, önizleme salt okur, para etkisi motorla; model çağrısı yok) ve
+ * kayda kartın kimliğini yazar. Hiçbir şey yazılmaz: yalnız bekleyen plan satırı ve öneri kaydı. Motor bugün bu taslağı
+ * önermiyorsa ONERI_GUNCEL_DEGIL; kart açılamıyorsa (fiyat zaten o, ürün bulunamadı) önizlemenin kendi metni döner. Sohbete
+ * düşen metin motorun bugünkü taslağınındır (dönen `oneri`), tarayıcınınki değil
  */
 export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, ctx: { scope: BranchScope; now?: Date }): Promise<OneriSonucu> {
   if (!acik(me.role)) return { ok: false, message: "Asistanın önerilerini yalnız yönetici açar." };
@@ -125,9 +151,17 @@ export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, 
     return neden;
   });
   if (ret) return { ok: false, message: ret };
+  let guncel: IcgoruOnerisi | null;
+  try {
+    guncel = await motorunOnerisi(ctx.scope, o);
+  } catch (e) {
+    console.error("[asistan-onerisi] motor", e);
+    return { ok: false, message: ONERI_ACILAMADI };
+  }
+  if (!guncel) return { ok: false, message: ONERI_GUNCEL_DEGIL };
   let card: OpCard;
   try {
-    card = await planOp({ id: me.id, role: "admin" }, o.islem, o.girdi, { scope: ctx.scope, now, oneri: true });
+    card = await planOp({ id: me.id, role: "admin" }, guncel.islem, guncel.girdi, { scope: ctx.scope, now, oneri: true });
   } catch (e) {
     if (e instanceof QuestionError || e instanceof ToolInputError) return { ok: false, message: e.message };
     console.error("[asistan-onerisi] kart", e);
@@ -137,7 +171,7 @@ export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, 
     .update(s.assistantSuggestions)
     .set({ opId: card.id, openedAt: now })
     .where(and(eq(s.assistantSuggestions.userId, me.id), eq(s.assistantSuggestions.tool, o.k.islem), eq(s.assistantSuggestions.subject, o.k.konu), eq(s.assistantSuggestions.day, gun)));
-  return { ok: true, card };
+  return { ok: true, card, oneri: guncel };
 }
 
 /** "Kapat": öneri 7 gün gelmez (bugünün satırına yazılır; satır yoksa açılır). Hiçbir kayıt değişmez */

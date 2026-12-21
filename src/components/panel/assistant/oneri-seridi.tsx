@@ -36,7 +36,8 @@ export function OneriSeridi({ oneri, eylemler }: { oneri: IcgoruOnerisi; eylemle
         setIleti(r.message);
         return;
       }
-      sendToAssistant(oneriMesajlari(oneri, r.card));
+      // Sohbetin metni motorun bugünkü taslağınındır (sunucu yeniden kurdu; sayfa açıkken fiyat değişmiş olabilir)
+      sendToAssistant(oneriMesajlari(r.oneri, r.card));
       setDurum("acildi");
     } catch {
       setDurum("hazir");

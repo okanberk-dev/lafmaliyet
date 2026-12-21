@@ -19,16 +19,19 @@ import {
   ONERI_SINIR_DOLDU,
   ONERI_SINIRI,
   ONERI_SUSTURULDU,
+  ONERI_UYGULANDI,
   oneriAcilisi,
   oneriKimligi,
   oneriMesajlari,
   oneriSecimi,
   onerisiz,
+  susturmaNedeni,
   susturuldu,
   type OneriKaydi,
 } from "../src/lib/assistant/oneri";
-import { cardHistoryLine, type OpCard } from "../src/lib/assistant/ops";
-import { historyForRequest, replyText } from "../src/lib/assistant/protocol";
+import { monthAmbiguity, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, SETTING_SCOPE_QUESTION } from "../src/lib/assistant/ambiguity";
+import { cardHistoryLine, ONERI_HISTORY_TAIL, type OpCard } from "../src/lib/assistant/ops";
+import { historyForRequest, replyText, type ChatMessage } from "../src/lib/assistant/protocol";
 import {
   fiyatOnerisi,
   icgoruBirlestir,
@@ -251,14 +254,34 @@ test("kapatılan öneri 7 gün gelmez; 7 günden eskisi susturmaz", () => {
   assert.deepEqual(r.yeni, []);
 });
 
-test("kartında Vazgeç'e basılan öneri de 7 gün gelmez; süresi dolan ya da yapılan kart susturmaz", () => {
+test("kartında Vazgeç'e basılan öneri de 7 gün gelmez; süresi dolan, bekleyen ya da yazılamayan kart susturmaz", () => {
   const o = oneri("Latte");
   const k = oneriKimligi(o);
   assert.equal(susturuldu([kayit(o, { acildi: gunOnce(2), kartDurumu: "cancelled" })], k, NOW), true);
+  assert.equal(susturmaNedeni([kayit(o, { acildi: gunOnce(2), kartDurumu: "cancelled" })], k, NOW), "kapatildi");
   assert.equal(susturuldu([kayit(o, { acildi: gunOnce(8), kartDurumu: "cancelled" })], k, NOW), false);
   assert.equal(susturuldu([kayit(o, { acildi: gunOnce(1), kartDurumu: "expired" })], k, NOW), false);
-  assert.equal(susturuldu([kayit(o, { acildi: gunOnce(1), kartDurumu: "done" })], k, NOW), false);
+  assert.equal(susturuldu([kayit(o, { acildi: gunOnce(1), kartDurumu: "failed" })], k, NOW), false);
   assert.equal(susturuldu([kayit(o, { acildi: gunOnce(1), kartDurumu: "pending" })], k, NOW), false);
+});
+
+test("kartı onaylanan öneri de 7 gün gelmez (zammın payı yeni fiyattan yeniden kurulur, öneri yukarı kayıp geri gelirdi)", () => {
+  const o = oneri("Latte");
+  const k = oneriKimligi(o);
+  for (const durum of ["running", "done", "unknown", "undoing", "undone"] as const) {
+    assert.equal(susturmaNedeni([kayit(o, { acildi: gunOnce(1), kartDurumu: durum })], k, NOW), "uygulandi", durum);
+  }
+  assert.equal(susturuldu([kayit(o, { acildi: gunOnce(7.01), kartDurumu: "done" })], k, NOW), false, "7 günden eskisi");
+  assert.equal(susturuldu([kayit(oneri("Mocha"), { acildi: gunOnce(1), kartDurumu: "done" })], k, NOW), false, "başka öneri");
+  // Aynı ürünün yeni tutarlı önerisi de gelmez (kimlik tutarsız)
+  const yukari = { ...o, girdi: { ...o.girdi, yeniFiyat: o.girdi.yeniFiyat + 5 } };
+  const r = oneriSecimi([icgoru("a", yukari)], [kayit(o, { acildi: gunOnce(0.1), kartDurumu: "done" })], GUN, NOW);
+  assert.equal(r.items[0].oneri, undefined);
+  assert.deepEqual(r.yeni, []);
+  // Kapatma ile onay birlikteyse kapatma sayılır
+  assert.equal(susturmaNedeni([kayit(o, { acildi: gunOnce(2), kartDurumu: "done" }), kayit(o, { gun: "2026-12-20", kapatildi: gunOnce(1) })], k, NOW), "kapatildi");
+  assert.equal(oneriAcilisi([kayit(o, { acildi: gunOnce(1), kartDurumu: "done" })], k, GUN, NOW), ONERI_UYGULANDI);
+  assert.match(ONERI_UYGULANDI, /7 gün/);
 });
 
 test("sözleşmesi olmayan işlemin önerisi düşer", () => {
@@ -312,13 +335,43 @@ test("sohbete düşen mesajlar: kullanıcının dokunuşu ve asistanın önerisi
   // Asistan sonraki turda kartı bilir: geçmişe kartın satırı gider
   const history = historyForRequest(msgs);
   assert.equal(history.length, 2);
-  assert.match(history[1].text, /\[Asistanın önerisi, onay kartı: Latte \(M\) fiyatı 95 ₺ olsun — /);
-  assert.equal(replyText(msgs[1]).includes("Asistanın önerisi, onay kartı"), true);
+  assert.match(history[1].text, /\[Onay kartı: Latte \(M\) fiyatı 95 ₺ olsun — [^\]]*; asistanın önerisi\]/);
+  assert.equal(replyText(msgs[1]).includes("; asistanın önerisi]"), true);
 });
 
-test("geçmiş satırı: öteki kartlarınki bayt bayt aynı", () => {
-  assert.equal(cardHistoryLine({ card: KART, status: "pending" }).startsWith("[Onay kartı: Latte (M) fiyatı 95 ₺ olsun — "), true);
-  assert.equal(cardHistoryLine({ card: { ...KART, oneri: true }, status: "pending" }).replace("Asistanın önerisi, onay kartı", "Onay kartı"), cardHistoryLine({ card: KART, status: "pending" }));
+test("geçmiş satırı: öneri kartınınki de \"[Onay kartı:\" ile başlar, sonunda asistanın önerisi; öteki kartlarınki bayt bayt aynı", () => {
+  assert.equal(cardHistoryLine({ card: KART, status: "pending" }), "[Onay kartı: Latte (M) fiyatı 95 ₺ olsun — onay bekliyor]");
+  for (const status of ["pending", "done", "cancelled", "expired", "failed"] as const) {
+    const duz = cardHistoryLine({ card: KART, status, message: "Fiyat bu arada değişti" });
+    const oneriSatiri = cardHistoryLine({ card: { ...KART, oneri: true }, status, message: "Fiyat bu arada değişti" });
+    assert.ok(oneriSatiri.startsWith("[Onay kartı: "), oneriSatiri);
+    assert.equal(oneriSatiri, `${duz.slice(0, -1)}${ONERI_HISTORY_TAIL}]`);
+  }
+});
+
+test("netleştirme: öneri kartı da konuşmada kart sayılır; ücret ve ay bazlı ayarın kapsam sorusu düz karttaki gibi gelir", () => {
+  const konusma = (card: OpCard, istek: string): ChatMessage[] => [
+    { role: "user", text: "Latte artık zarar mı ediyor?" },
+    { role: "assistant", text: "Marjı hedefin altında." },
+    ...oneriMesajlari(oneri("Latte"), card),
+    { role: "user", text: istek },
+    { role: "assistant", text: "" },
+  ];
+  const sorulari = (card: OpCard) => {
+    // Yeni soru konuşmanın sonunda (geçmiş yanıtla biter; yeni soru ayrıca eklenir: handler.ts gibi)
+    const ucret = konusma(card, "Deniz'in maaşını 32.000 yap");
+    const ayar = konusma(card, "KDV'yi yüzde 10 yap");
+    const turns = (m: ChatMessage[]) => [...historyForRequest(m.slice(0, -2)), { role: "user" as const, text: m.at(-2)!.text }];
+    return [
+      monthAmbiguity({ turns: turns(ucret), month: "2026-12", names: ["Deniz", ...PAY_WORDS], topic: PAY_CHANGE }),
+      monthAmbiguity({ turns: turns(ayar), month: "2026-12", names: [], topic: SETTING_CHANGE, question: SETTING_SCOPE_QUESTION }),
+    ];
+  };
+  const duz = sorulari(KART);
+  assert.equal(duz[0]?.field, "kapsam", "düz kartla soru gelir");
+  assert.equal(duz[1]?.field, "kapsam");
+  // Öneri kartından önceki "artık" kapsam sayılmaz: soru öneri kartında da gelir
+  assert.deepEqual(sorulari({ ...KART, oneri: true }), duz);
 });
 
 // ---------------------------------------------------------------- kaynak taraması
@@ -339,7 +392,11 @@ test("kaynak: öneri yolu yazma eylemi, uygulama, onay ya da model çağırmaz; 
     }
   }
   const sunucu = kod("src/server/asistan-onerisi.ts");
-  assert.match(sunucu, /planOp\(\{ id: me\.id, role: "admin" \}, o\.islem, o\.girdi, \{ scope: ctx\.scope, now, oneri: true \}\)/);
+  // Kart motorun bugünkü taslağıyla açılır (tarayıcının taslağı yalnız onunla eşleşirse)
+  assert.match(sunucu, /planOp\(\{ id: me\.id, role: "admin" \}, guncel\.islem, guncel\.girdi, \{ scope: ctx\.scope, now, oneri: true \}\)/);
+  assert.match(sunucu, /if \(!guncel\) return \{ ok: false, message: ONERI_GUNCEL_DEGIL \};/);
+  // Motorun önerisi İçgörüler'in yoluyla (hesap yok)
+  assert.match(sunucu, /fiyatOnerisi\(urunEtkisiOf\(i, true\), subeParasi\(b\)\)/);
   // Yazılan tek tablo öneri kaydı
   const yazilan = [...sunucu.matchAll(/\.(insert|update|delete)\(s\.(\w+)\)/g)].map((m) => m[2]);
   assert.deepEqual([...new Set(yazilan)], ["assistantSuggestions"]);

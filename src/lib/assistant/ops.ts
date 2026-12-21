@@ -285,6 +285,9 @@ export const isSettled = (s: OpStatus) => s !== "pending" && s !== "running" && 
 /** Kart süresi doldu mu (tarayıcı düğmeleri kapatır; sunucu ayrıca denetler) */
 export const cardExpired = (card: Pick<OpCard, "expiresAt">, now: number = Date.now()) => Date.parse(card.expiresAt) <= now;
 
+/** Asistanın önerisinin kartının (AS1-7) geçmiş satırının sonu */
+export const ONERI_HISTORY_TAIL = "; asistanın önerisi";
+
 /**
  * Sonraki sorunun geçmişine giden kısa satır: asistan bir sonraki turda kartın ne olduğunu bilsin ("Onay kartı:
  * Latte M fiyatı 85 ₺ → 90 ₺ — yapıldı"). Kartın satırları gitmez; başlık sunucunun yazdığıdır. Doğrulaması tutmayan
@@ -292,8 +295,9 @@ export const cardExpired = (card: Pick<OpCard, "expiresAt">, now: number = Date.
  */
 export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "message" | "verify">): string {
   const tail = s.status === "failed" && s.message ? ` (${s.message.slice(0, 160)})` : "";
-  // Asistanın önerisinin kartı (AS1-7) öyle anılır; öteki kartların satırı aynı
-  return `[${s.card.oneri === true ? "Asistanın önerisi, onay kartı" : "Onay kartı"}: ${s.card.title} — ${opStateLabel(s)}${tail}]`;
+  // Asistanın önerisinin kartı (AS1-7) sonunda öyle anılır; satır yine "[Onay kartı:" ile başlar: netleştirme kuralları
+  // (ambiguity.ts) kartı bu sözle tanır ("son onay kartından sonraki sözler"). Öteki kartların satırı aynı
+  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s)}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}]`;
 }
 
 /** Kişiye bağlı satırın modele giden metni (değer yok) */
