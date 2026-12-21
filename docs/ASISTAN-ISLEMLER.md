@@ -572,22 +572,31 @@ Asistanın önerisi). Yeni araç yok; var olan kartların davranışı, asistan�
   şubede ürün maliyeti içgörüsü zaten yok.
 - **Ekran:** içgörünün altında "Asistanın önerisi" şeridi: tek satır taslak, "Kartı aç" ve "Kapat" (dokunma alanı 44 px).
   Bugün'ün kısa hâlinde şerit yok. Yalnız yönetici görür ve yalnız asistan açıkken (`ASISTAN_KAPALI` iken şerit çizilmez).
-- **Kartı aç:** model çağrılmaz. Sunucu öneriyi yeniden denetler (sözleşmenin girdi şeması, susturma, günün sınırı) ve kartı
-  sözleşmenin kendi yoluyla açar (`plan.ts` › `planOp`: önizleme salt okur, para etkisi motorla, rol sözleşmeden). Kart
-  asistanın sohbetine düşer: kullanıcının dokunuşu bir soru satırı olarak, asistanın önerisi kartıyla; kartın üstünde
-  "Asistanın önerisi" etiketi (ekran okuyucuya "Asistanın önerisi, onay kartı"). Sohbetin geçmişinde de böyle anılır: asistan
-  sonraki turda kartı bilir. Kullanıcı kartı onaylar, vazgeçer ya da sohbette başka bir fiyat yazar (asistan yeni kart
-  hazırlar). Kart açılamıyorsa (fiyat arada değişti, ürün bulunamadı) önizlemenin kendi metni şeritte görünür.
+- **Kartı aç:** model çağrılmaz. Sunucu öneriyi yeniden denetler (sözleşmenin girdi şeması, susturma, günün sınırı) ve
+  taslağın motorun BUGÜNKÜ önerisi olduğuna bakar: kapsamdaki ana para birimli şubelerin modelinde, İçgörüler'in yoluyla
+  (zam etkisi › `urunEtkisiOf` › `fiyatOnerisi`; hesap yok), aynı ürün ve boy için aynı tutar önerilmeli. Sayfa açıkken
+  fiyat ya da maliyet değiştiyse (başka biri fiyatı önerinin üstüne çıkardı, "böyle kalsın" dendi, motor başka tutar
+  öneriyor) kart açılmaz: "Öneri güncel değil … Sayfayı yenileyin". Kart sözleşmenin kendi yoluyla açılır (`plan.ts` ›
+  `planOp`: önizleme salt okur, para etkisi motorla, rol sözleşmeden). Kart asistanın sohbetine düşer: kullanıcının dokunuşu
+  bir soru satırı olarak, asistanın önerisi kartıyla; sohbetin metni sunucunun yeniden kurduğu taslağındır (güncel fiyatla),
+  tarayıcınınki değil. Kartın üstünde "Asistanın önerisi" etiketi (ekran okuyucuya "Asistanın önerisi, onay kartı").
+  Sohbetin geçmişinde kartın satırı öteki kartlarınki gibi "[Onay kartı: … — durum" ile başlar, sonunda "; asistanın
+  önerisi]" yazar: asistan sonraki turda kartı bilir, netleştirme kuralları (`ambiguity.ts`: ücretin ve ay bazlı ayarın
+  ZORUNLU kapsam sorusu "son onay kartından sonraki sözlere" bakar) onu da kart sayar. Kullanıcı kartı onaylar, vazgeçer ya
+  da sohbette başka bir fiyat yazar (asistan yeni kart hazırlar). Kart açılamıyorsa (fiyat zaten o, ürün bulunamadı)
+  önizlemenin kendi metni şeritte görünür.
 - **Asistan onaysız yazmaz:** "Kartı aç" yalnız bekleyen plan satırını (`assistant_ops`, 10 dakika) ve kişinin öneri kaydını
   yazar. Ürünün fiyatı yalnız kartın Onayla'sında değişir, asıl eylemin (`products.ts:updateProductPrice`) kendi yetki, görülen
   fiyat ve site denetimleriyle, işlem geçmişine "asistan aracılığıyla" (§ 1.4–1.6). Asistan yetki genişletmez: öneri yalnız
   yöneticinin, kart yöneticinin işlemi.
 - **Sınır ve susturma:** kişi başına günde en çok 3 farklı öneri (gösterildiği iş günü sayılır; aynı öneri gün içinde yine
   görünür). "Kapat"a ya da kartında Vazgeç'e basılan öneri 7 gün gelmez; önerinin kimliği işlem ve konudur (ürün ve boy),
-  tutar değişse de susturma sürer. Süresi dolan ya da onaylanan kart susturmaz. Kayıt `assistant_suggestions` (göç
-  `0147_asistan_oneri_kaydi`, yalnız ekleme): kişiye bağlı, şube sütunu yok (şubenin dışa aktarması ve kalıcı silmesi
-  dokunmaz), kişi silinince satırları da silinir, yedekte bütün tablolar gibi dosyaya girer. Kişinin kaydı kilitle yazılır
-  (iki sekme sınırı aşmasın). Kayıt okunamazsa öneriler düşer, içgörüler kalır.
+  tutar değişse de susturma sürer. Kartı onaylanan öneri de 7 gün gelmez: zammı fiyata yansıtan fiyat (motorun "zammın
+  payı", `price-impact.ts` › `keepPrice`) ürünün bugünkü fiyatından kurulur; fiyat önerilene çıkınca motor aynı zam için
+  5 ₺ yukarısını önerir, öneri aynı dayanakla geri gelirdi. Süresi dolan ya da yazılamayan (yapılamadı) kart susturmaz.
+  Kayıt `assistant_suggestions` (göç `0147_asistan_oneri_kaydi`, yalnız ekleme): kişiye bağlı, şube sütunu yok (şubenin dışa
+  aktarması ve kalıcı silmesi dokunmaz), kişi silinince satırları da silinir, yedekte bütün tablolar gibi dosyaya girer.
+  Kişinin kaydı kilitle yazılır (iki sekme sınırı aşmasın). Kayıt okunamazsa öneriler düşer, içgörüler kalır.
 - **Düğmelerin eylemleri** `asistanOnerisiniAc`, `asistanOnerisiniKapat` (`src/server/actions/asistan-onerisi.ts`,
   `requireAdmin`) asistanın araçları değildir, model onları çağıramaz (§ 4, tablonun dışında).
 - **Ses kanalı değişmedi:** sesli asistana yazma aracı eklenmedi (`ASLA_VERILMEYEN`); öneri yalnız ekranda.

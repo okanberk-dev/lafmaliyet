@@ -247,9 +247,9 @@ eylemler hiçbir sözleşmede yok.
    hesap yok), yalnız ana para birimindeki şubede; zayi (fire) içgörüsü bilgi olarak kalır (yazım önermez). İçgörüler kartında
    "Asistanın önerisi" şeridi: "Kartı aç" kartı model çağırmadan `planOp`'la açar ve asistanın sohbetine "Asistanın önerisi"
    diye düşürür (kullanıcı onaylar, vazgeçer ya da sohbette başka fiyat yazar); "Kapat". Kişi başına günde en çok 3 öneri,
-   kapatılan ya da kartında vazgeçilen öneri 7 gün gelmez; kayıt `assistant_suggestions` (göç `0147_asistan_oneri_kaydi`, genel
-   adlı küçük tablo: AS1-8 kendi kaynağıyla yazabilir). Ses kanalına araç eklenmedi
-   ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.20).
+   kapatılan, kartında vazgeçilen ya da kartı onaylanan öneri 7 gün gelmez; "Kartı aç" taslağın motorun bugünkü önerisi
+   olduğunu denetler; kayıt `assistant_suggestions` (göç `0147_asistan_oneri_kaydi`, genel adlı küçük tablo: AS1-8 kendi
+   kaynağıyla yazabilir). Ses kanalına araç eklenmedi ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.20).
 8. **AS1-8 kalıcı izinler** (zamanlanmış), **hafıza**.
 9. **AS1-9 değerlendirme seti CI'da**; EL1 ses kanalına taslak.
 

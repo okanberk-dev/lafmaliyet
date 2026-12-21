@@ -61,9 +61,9 @@ düşüşü maliyet oranının artışıdır): öbür içgörülerle aynı ölç
 Ürün maliyeti içgörüleri (maliyet oranı artışı, marjı düşen ürün) bir **öneri** taşıyabilir: listenin sırasıyla fiyatı motorun
 önerdiğinin altında kalan ilk ürün için ürün fiyatı kartının taslağı ("Latte M fiyatı 85 ₺ → 95 ₺"; önerilen fiyat Ürünler'deki
 zam uyarısının önerdiği, burada hesaplanmaz). İçgörünün altında "Asistanın önerisi" şeridi çıkar: "Kartı aç" onay kartını asistanın
-sohbetinde açar (yapay zekâ çağrılmaz; Onayla'ya basılmadıkça hiçbir şey değişmez), "Kapat" öneriyi 7 gün susturur. Kişi başına
-günde en çok 3 öneri. Yalnız yönetici, yalnız asistan açıkken ve yalnız ana para birimindeki şubede; Bugün'ün kısa hâlinde şerit
-yok. Zayi içgörüsüne öneri bağlanmaz (bilgi). Öneri yokken içgörülerin metni ve sırası aynıdır. Kurallar ve kayıt
+sohbetinde açar (yapay zekâ çağrılmaz; Onayla'ya basılmadıkça hiçbir şey değişmez; sayfa açıkken fiyat ya da maliyet değiştiyse
+"Sayfayı yenileyin" der), "Kapat" öneriyi 7 gün susturur; kartı onaylanan öneri de 7 gün gelmez. Kişi başına günde en çok 3
+öneri. Yalnız yönetici, yalnız asistan açıkken ve yalnız ana para birimindeki şubede; Bugün'ün kısa hâlinde şerit yok. Zayi içgörüsüne öneri bağlanmaz (bilgi). Öneri yokken içgörülerin metni ve sırası aynıdır. Kurallar ve kayıt
 [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.20.
 
 ## Kaynaklar ve maliyet
