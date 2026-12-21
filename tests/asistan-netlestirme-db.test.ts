@@ -29,6 +29,7 @@ import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import * as s from "../src/server/db/schema";
+import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -570,6 +571,43 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       diff: /^Vera, 3 Şubat Çarşamba: okunan 09:00–18:00, beklenen boş$/,
       undo: true,
     },
+    // Personel ve reçete kartları (AS1-5)
+    personel_ise_giris: {
+      input: (i) => ({ kisi: name3("Kasiyer")[i], tur: "tam_zamanli", netMaas: 30_000, baslangicAyi: "2026-12" }),
+      tamper: () => db.update(s.staff).set({ netSalary: 3_000 }).where(eq(s.staff.name, name3("Kasiyer")[1])),
+      diff: /^Net maaş: okunan 3\.000,00\s₺, beklenen 30\.000,00\s₺$/,
+      // Yeni kişinin kartla geri alması yok (silme)
+      undo: false,
+    },
+    personel_bitis_ayi: {
+      setup: () => db.insert(s.staff).values(name3("Barista").map((name, i) => ({ branchId: "tuzla", name, netSalary: 30_000, startMonth: "2026-01", sortOrder: 100 + i }))),
+      input: (i) => ({ kisi: name3("Barista")[i], sonAy: "2026-12" }),
+      tamper: () => db.update(s.staff).set({ endMonth: "2027-01" }).where(eq(s.staff.name, name3("Barista")[1])),
+      diff: /^Son çalıştığı ay: okunan Ocak 2027, beklenen Aralık 2026$/,
+      undo: true,
+    },
+    personel_ucret_degistir: {
+      setup: () => db.insert(s.staff).values(name3("Garson").map((name, i) => ({ branchId: "tuzla", name, netSalary: 28_000, startMonth: "2026-01", sortOrder: 200 + i }))),
+      input: (i) => ({ kisi: name3("Garson")[i], netMaas: 32_000, ay: "2026-12", kapsam: "bu_aydan_itibaren" }),
+      // Taban (önceki aylar) değişti: o ayın tutarı tutar, çizelge kartınkinden farklı
+      tamper: () => db.update(s.staff).set({ netSalary: 27_000 }).where(eq(s.staff.name, name3("Garson")[1])),
+      diff: /^Ücret geçmişi karttakinden farklı$/,
+      undo: true,
+    },
+    recete_degisikligi_oner: {
+      setup: async () => {
+        const cocoa = await ingredient("Reçete Kakaosu", { category: "Kuru", unit: "gr", packageDesc: "1 kg", countUnit: "KG", countGroup: "KURU" });
+        for (const n of name3("Sıcak Çikolata")) {
+          const p = await product(n, "Tek", 140);
+          await db.insert(s.recipeItems).values({ productId: p.id, ingredientId: cocoa.id, qty: 20 });
+        }
+      },
+      input: (i) => ({ urun: name3("Sıcak Çikolata")[i], hammadde: "Reçete Kakaosu", miktar: 25 }),
+      tamper: () =>
+        db.execute(sql`update recipe_change_requests set after = jsonb_set(after, '{items,0,qty}', '99') where product_id = (select id from products where name = ${name3("Sıcak Çikolata")[1]})`),
+      diff: /^Önerilen miktar: okunan 99 gr, beklenen 25 gr$/,
+      undo: true,
+    },
   };
 
   for (const name of OP_NAMES) {
@@ -580,7 +618,7 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
         const card = await open(name, c.input(i));
         afterApply = hook;
         try {
-          return { card, out: await confirm.confirmOp(me, card.id) };
+          return { card, out: await confirm.confirmOp(me, card.id, undefined, retype(card)) };
         } finally {
           afterApply = null;
           readsOff = false;

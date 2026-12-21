@@ -72,11 +72,12 @@ olduğu iş başlamadan koddan bakılır.
   Bilinen, hata değil: süren ayda "Tümü" ile şube personel hücrelerinin toplamı hücre başına en çok 1 kuruş, personel
   bölümü ve kâr 2 kuruş ayrılabilir; ay bitince fark yok (tek kuruş politikası;
   `tests/personel-bordro-surum3.test.ts`).
-- **Paraşüt'ten gelen İADE e-faturası:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış
-  İADE eksi gider yazılır (eski davranış). `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli
-  ve farklı vergi nosuyla çelişse de tedarikçi sayar (kural yalnız `invoicedFrom`'da). Tek eksi fatura eşleşen bütün kayıtları
-  kapatır (aynı tedarikçi, ±31 gün, ±1 ₺); döviz iade e-faturası ham tutarıyla ₺ diye görünür; iadenin etiketi sonraki
-  eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz.
+- **Paraşüt'ten gelen İADE e-faturası:** bilinen beş açığın beşi de kapandı (PARASUT-IADE 1–5; docs/PARASUT.md §2a).
+  Kalan: geçmişte yanlış yazılmış kayıtlara toplu düzeltme yapılmadı (yalnız bundan sonraki eşitleme doğru davranır;
+  pencerede yeniden görülen fatura eşitlemenin olağan kuralıyla düzelir); döviz tedarikçiye iadesi (e-fatura listesi kur
+  vermez) Faturalar'daki eksi faturayla kendiliğinden eşleşmez; ilk include reddedilip iade faturasının türü tek okumayla
+  da hiç okunamazsa (Paraşüt `active_e_document`'ı tek okumada da reddeder ya da bağlı e-faturayı vermezse) yeni iade
+  faturası eksi gider yazılmaz, özet her eşitlemede söyler; panelde kaydı olan iade faturası eskisi gibi eşitlenir.
 - **Sesli asistan (EL1):** canlı ElevenLabs'te telaffuz sözlüğünün yüklenmesi ve ajana bağlanması, Türkçe sesin alias'ları
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı

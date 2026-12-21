@@ -232,6 +232,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/urunler",
     steps: ["Ürünler › ürünü açın › Reçete.", "Satırın miktarını değiştirin › Kaydet; çakışma çıkarsa hangisinin kalacağını seçin."],
     actions: ["saveRecipe"],
+    instead: "Tek satırlık değişikliği (bir hammaddenin miktarı ya da yeni hammadde satırı) asistan öneri kartıyla açabilir (recete_degisikligi_oner); reçete hemen değişmez, öneri Onaylar'a düşer.",
   },
   {
     id: "site-bagla",
@@ -389,6 +390,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
       "Kategoriler için Aylık harcamalar › Kategoriler ya da Ayarlar › Ürün kategorileri.",
     ],
     actions: ["saveStaff", "saveExpenseCategory", "saveCategories", "convertFixedToMonthly"],
+    instead: "Tek kişinin işe girişini, ücret değişikliğini (bu aydan itibaren ya da yalnız bu ay) ve son çalıştığı ayı asistan onay kartıyla hazırlayabilir (personel_ise_giris, personel_ucret_degistir, personel_bitis_ayi); kategoriler ve sabit gider ekrandan.",
   },
   {
     id: "gider-duzelt",

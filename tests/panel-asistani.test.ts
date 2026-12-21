@@ -270,6 +270,10 @@ test("sistem istemi: kurallar, araç seçimi, yönetici ekranları ve sözlük; 
     "/panel/parasut#urun-baglantilari",
     "panel_rehberi",
     "parasut_bekleyenler",
+    "personel_ise_giris (tek yeni kişi)",
+    "personel_bitis_ayi (son çalıştığı ay; kişi silinmez)",
+    "personel_ucret_degistir (tek kişinin ücreti;",
+    "recete_degisikligi_oner (tek ürünün tek reçete satırı için öneri; reçete değişmez, Onaylar'a düşer)",
   ]) {
     assert.ok(SYSTEM_PROMPT.includes(must), must);
   }
@@ -861,7 +865,7 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   const tools = read("src/server/ai/assistant/tools.ts");
   const imports = [...tools.matchAll(/import\s+\{([^}]*)\}\s+from\s+"(@\/server\/[^"]+)"/g)].map((m) => [m[2], m[1].split(",").map((x) => x.trim().replace(/^type\s+/, "")).filter(Boolean).sort()]);
   assert.deepEqual(Object.fromEntries(imports), {
-    "@/server/assistant-ops/plan": ["planOp"],
+    "@/server/assistant-ops/plan": ["planOp", "planSteps"],
     "@/server/assistant-reads": ["assistantReads"],
     "@/server/branch-scope": ["currentBranchScope"],
     "@/server/mcp/tools": ["TOOLS", "ToolDef"],

@@ -218,7 +218,21 @@ eylemler hiçbir sözleşmede yok.
    `assistant_ops.result.verify` (göç yok) ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.15, § 1.16). `resolve` ayrı işlev
    yapılmadı: önizleme adı çözerken soruyu kendisi döndürür, 17 işlemin önizlemesi bölünmedi.
 4. **AS1-4 çok adımlı plan** ve telafi.
+   **Yapıldı (20 Aralık 2026):** araç `cok_adimli_plan` (2–8 adım, her adım var olan bir işlem ve onun girdisi), planın satırı ve
+   adım başına `assistant_ops` satırı (`plan_id`, `step`; göç `0146_asistan_cok_adimli_plan`; ayrı `assistant_plans` tablosu
+   açılmadı: tek kullanımlık onay, süre ve Geri al satırın bugünkü geçişleriyle), tek kart adımların farklarının birleşimi
+   (para etkisi adım adım, adımın önizlemesinden), önce bütün adımlarda sonra her adımın öncesinde bayatlık, telafi
+   (`plan-steps.ts` `runPlan`), adım başına doğrulama, tek Geri al ters sırayla, işlem geçmişinde "plan #… · adım k/n"
+   ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.17). Ses kanalına araç eklenmedi.
 5. **AS1-5 personel** (işe giriş/çıkış, ücret "şu aydan"; yüksek risk, çift onay) ve **ürün/reçete satırı**.
+   **Yapıldı (21 Aralık 2026):** dört araç `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`,
+   `recete_degisikligi_oner`. Personel `saveStaff` değil dar eylemlerle (`hireStaff`, `setStaffPay`, `restoreStaffPay`; bitiş ayı
+   ekranın `endStaff`'ı); ücret "şu aydan itibaren" ya da "yalnız bu ay", hiçbir zaman bütün aylar, önceki aylar değişmez,
+   kapsam söylenmediyse her zaman `monthAmbiguity` sorusu (§ 4.4 zorunlu soru); "yalnız bu ay" kişinin
+   son ayında da sonraki ayı eski tutarda tutar; kartın "bu ay"ı Maaşlar'ınki gibi takvim ayı; para etkisi motorun bordrosuyla (`payrollFromModel`), kişiye bağlı tutar
+   yalnız kartta. Reçete satırı `proposeRecipeChanges` ile öneri (reçete değişmez, Onaylar'a düşer; Geri al geri çeker). Çift
+   onay yüksek riskli dört kartta (fatura ödendi ve tedarikçi ödemesi dahil): kart ikinci dokunuşta tutarı yeniden yazdırır,
+   sunucu saklı kartla denetler; planda da. Göç yok ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.18).
 6. **AS1-6 stok sayımı satırı, ay bazlı ayar** (L10 yolu, kapalı ay korumalı), **müdür** kendi şubesinde.
 7. **AS1-7 öneri modu** (AI1 içgörülerinden).
 8. **AS1-8 kalıcı izinler** (zamanlanmış), **hafıza**.

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, gt, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -16,7 +16,9 @@ import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { YABANCI_GIDER_ALANI, yabanciParada } from "@/lib/yabanci-rapor";
 import { addDays } from "@/lib/reminders";
 import { linkConflict, PERSON_REF_PATTERN, type LinkRow } from "@/lib/staff-link";
+import { changedPayMonths, payAt, payOf, payTimelineChange, samePay, sameTimeline, timelineOf, type PayTimeline } from "@/lib/staff-pay";
 import { requireAdmin } from "@/server/auth/dal";
+import { assertPeriodOpen, closedMonthsLocked } from "@/server/closed-period";
 import { tillRows } from "@/server/data/cash-reports";
 import { fixedReminderMessage, followFixedReminders, type FollowResult } from "@/server/data/fixed-follow";
 import { lockStaffLinks } from "@/server/data/staff-links";
@@ -559,6 +561,215 @@ export async function endStaff(id: number, lastMonth: string | null) {
     await logActivity(me, last ? "Personel bitiş ayı" : "Personel yeniden aktif", `${row.name}${last ? `: son ay ${monthLabel(last)}` : ""}`);
     refresh();
     return { endMonth: last, message };
+  });
+}
+
+// ---------------------------------------------------------------- Asistanın dar personel yolları (AS1-5)
+//
+// Asistanın personel kartları (docs/ASISTAN-ISLEMLER.md § 2.6) saveStaff'ı çağırmaz: o bütün listeyi yazar (sıra, bağlantı,
+// silme) ve 'all' geçmişi değiştirir. Bu üç eylem TEK kişiye dokunur, öteki satırlara ve kişinin adına, şubesine,
+// bağlantısına, başlangıç ve bitiş ayına dokunmaz. Yetki, ekran, para, kilit ve sürüm 3 koruması saveStaff'ınkiyle aynı;
+// ayrıca dokunduğu ay kapalıysa (dönem kapanışı) yazılmaz. Ekranın kendisi bunları kullanmaz.
+
+/** Yazımın ücretini değiştirdiği kapalı aylar varsa kapalı ay reddi (kapanışla sıraya girerek okunur) */
+async function assertPayMonthsOpen(tx: Tx, months: readonly string[]): Promise<void> {
+  if (!months.length) return;
+  const closed = new Set(await closedMonthsLocked(tx));
+  const hit = months.filter((m) => closed.has(m));
+  if (hit.length) await assertPeriodOpen(tx, null, hit.map((m) => `${m}-01`));
+}
+
+/** Aydan bu aya kadar (en çok son 10 yıl): kapalı ay denetiminin aralığı (kapanan ay geçmiştedir) */
+function monthsUntilNow(from: string, cur: string): string[] {
+  const out: string[] = [];
+  const floor = shiftMonth(cur, -119);
+  for (let m = from > floor ? from : floor; m <= cur; m = shiftMonth(m, 1)) out.push(m);
+  return out;
+}
+
+const hireSchema = z.object({
+  name: zText("Personel adı", 80),
+  kind: z.enum(["full_time", "part_time"]),
+  netSalary: z.number().finite().min(0).max(10_000_000),
+  extras: z.number().finite().min(0).max(10_000_000),
+  mealCard: z.boolean(),
+  dailyWage: z.number().finite().min(0).max(100_000),
+  startMonth: zMonth,
+  branchId: z.string().min(1).max(24),
+});
+
+/**
+ * İşe giriş (asistanın kartı, AS1-5): tek yeni maaş satırı, verilen şubede ve başlangıç ayından itibaren; listenin sonuna
+ * eklenir (öteki satırların sırası değişmez). Vardiya / hesap bağlantısı kurulmaz (Maaşlar ekranından). Başlangıç ayından bu
+ * aya kadar kapalı ay varsa yazılmaz. Geri alması ekrandan (Maaşlar › kişi › Sil): asistan silmez
+ */
+export async function hireStaff(input: z.input<typeof hireSchema>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/personel");
+    const data = hireSchema.parse(input);
+    const branch = await checkedBranch(data.branchId, true);
+    if (!branch) throw new UserError(BRANCH_REQUIRED);
+    await paraYazilir("/panel/personel", branch);
+    const cur = currentMonthTR();
+    const created = await getDb().transaction(async (tx) => {
+      await lockStaffLinks(tx);
+      // Maaş şubenin para kaydıdır: şube satırı kilitli (K-05; Maaşlar yalnız Türk lirası şubede açık)
+      await paraKaydiKilidi(tx, ANA_PARA_BIRIMI, branch);
+      await assertPayMonthsOpen(tx, monthsUntilNow(data.startMonth, cur));
+      const [last] = await tx.select({ n: s.staff.sortOrder }).from(s.staff).orderBy(desc(s.staff.sortOrder)).limit(1);
+      const [row] = await tx
+        .insert(s.staff)
+        .values({
+          name: data.name,
+          netSalary: data.kind === "full_time" ? data.netSalary : 0,
+          extras: data.extras,
+          mealCard: data.mealCard,
+          kind: data.kind,
+          dailyWage: data.kind === "part_time" ? data.dailyWage : 0,
+          userId: null,
+          personRef: null,
+          sortOrder: (last?.n ?? 0) + 1,
+          startMonth: data.startMonth,
+          endMonth: null,
+          active: true,
+          branchId: branch,
+        })
+        .returning({ id: s.staff.id });
+      return row;
+    });
+    const pay = data.kind === "part_time" ? `günlük ${tl(data.dailyWage)}` : tl(data.netSalary);
+    await logActivity(me, "Personel eklendi", `${data.name} ${pay}${data.mealCard ? " + yemek kartı" : ""} · ${monthLabel(data.startMonth)} itibarıyla`);
+    refresh();
+    return { id: created.id, message: `${data.name} ${monthLabel(data.startMonth)} itibarıyla maaş hesabına girer.` };
+  });
+}
+
+const payValues = z.object({ netSalary: z.number().finite().min(0), extras: z.number().finite().min(0), mealCard: z.boolean(), dailyWage: z.number().finite().min(0).max(100_000) });
+const payTimelineSchema = z.object({ base: payValues, versions: z.array(payValues.extend({ fromMonth: zMonth })).max(240) });
+
+const payChangeSchema = z.object({
+  id: z.number().int().positive(),
+  month: zMonth,
+  onlyMonth: z.boolean(),
+  netSalary: z.number().finite().min(0).max(10_000_000).optional(),
+  extras: z.number().finite().min(0).max(10_000_000).optional(),
+  dailyWage: z.number().finite().min(0).max(100_000).optional(),
+  /** Kartın gördüğü çizelge: şimdiki farklıysa yazılmaz (bayat) */
+  seen: payTimelineSchema,
+});
+
+/** Kişinin şimdiki ücret çizelgesi (işlemin içinden) */
+async function storedPay(tx: Tx, id: number) {
+  const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, id));
+  if (!row) throw new UserError("Personel bulunamadı (sayfayı yenileyin)");
+  const versions = await tx.select().from(s.staffVersions).where(eq(s.staffVersions.staffId, id));
+  return { row, timeline: timelineOf(row, versions) };
+}
+
+/** Çizelgeyi yazar: taban ve sürümler hedefteki gibi olur (yalnız bu kişinin satırı ve sürümleri) */
+async function writePay(tx: Tx, id: number, from: PayTimeline, to: PayTimeline): Promise<void> {
+  if (!samePay(from.base, to.base)) await tx.update(s.staff).set(payOf(to.base)).where(eq(s.staff.id, id));
+  const keep = new Set(to.versions.map((v) => v.fromMonth));
+  const gone = from.versions.filter((v) => !keep.has(v.fromMonth)).map((v) => v.fromMonth);
+  if (gone.length) await tx.delete(s.staffVersions).where(and(eq(s.staffVersions.staffId, id), inArray(s.staffVersions.fromMonth, gone)));
+  for (const v of to.versions) {
+    const old = from.versions.find((x) => x.fromMonth === v.fromMonth);
+    if (old && samePay(old, v)) continue;
+    await tx
+      .insert(s.staffVersions)
+      .values({ staffId: id, fromMonth: v.fromMonth, ...payOf(v) })
+      .onConflictDoUpdate({ target: [s.staffVersions.staffId, s.staffVersions.fromMonth], set: payOf(v) });
+  }
+}
+
+/**
+ * Kişinin aralığındaki aylardan ücreti değişenler (kapalı ay denetimi). Taban yalnız başlangıç ayı olan kişide değişir
+ * (src/lib/staff-pay.ts); başlangıç ayı boşsa fark ilk sürümün ayından önce olamaz (taban yine de farklıysa son 10 yıl)
+ */
+function payChangedMonths(row: { startMonth: string | null; endMonth: string | null }, a: PayTimeline, b: PayTimeline, cur: string): string[] {
+  const firstVersion = [...a.versions, ...b.versions].map((v) => v.fromMonth).sort()[0];
+  const from = row.startMonth ?? (samePay(a.base, b.base) ? (firstVersion ?? cur) : shiftMonth(cur, -119));
+  return changedPayMonths(a, b, monthsUntilNow(from, cur).filter((m) => inRange(row, m)));
+}
+
+/**
+ * Ücret değişikliği (asistanın kartı, AS1-5): TEK kişinin net maaşı, günlük ücreti ya da ek ödemesi bir aydan itibaren ya
+ * da yalnız o ay (src/lib/staff-pay.ts › payTimelineChange; Maaşlar ekranının "şu aydan itibaren" kuralı, hiçbir zaman
+ * "bütün aylar"). Kartın gördüğü çizelge değiştiyse yazılmaz. Döner: önceki ve sonraki çizelge (kartın Geri al'ı)
+ */
+export async function setStaffPay(input: z.input<typeof payChangeSchema>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/personel");
+    const data = payChangeSchema.parse(input);
+    if (data.netSalary === undefined && data.extras === undefined && data.dailyWage === undefined) throw new UserError("Değişecek tutar yok");
+    const cur = currentMonthTR();
+    const out = await getDb().transaction(async (tx) => {
+      await lockStaffLinks(tx);
+      const lock = await legalLockBefore(tx, [data.id]);
+      const { row, timeline } = await storedPay(tx, data.id);
+      await paraYazilir("/panel/personel", row.branchId);
+      if (!sameTimeline(timeline, data.seen)) throw new UserError(`${row.name}: maaşı bu arada değişti; Maaşlar ekranında bakın.`);
+      if (!inRange(row, data.month)) throw new UserError(`${row.name} ${monthLabel(data.month)} ayında çalışmıyor (başlangıç ya da bitiş ayı)`);
+      if ((row.kind === "part_time" && data.netSalary !== undefined) || (row.kind !== "part_time" && data.dailyWage !== undefined)) {
+        throw new UserError(`${row.name}: ${row.kind === "part_time" ? "part-time çalışıyor, net maaşı yok" : "tam zamanlı çalışıyor, günlük ücreti yok"}`);
+      }
+      const next = payTimelineChange(timeline, {
+        month: data.month,
+        onlyMonth: data.onlyMonth,
+        pay: { netSalary: data.netSalary, extras: data.extras, dailyWage: data.dailyWage },
+        startMonth: row.startMonth,
+      });
+      if (sameTimeline(timeline, next)) throw new UserError(`${row.name}: ücret zaten bu; değişiklik yok`);
+      await assertPayMonthsOpen(tx, payChangedMonths(row, timeline, next, cur));
+      await writePay(tx, data.id, timeline, next);
+      // Yazılanlar kapanmış bir sürüm 3 ayının personel rakamını değiştiriyorsa işlem geri alınır
+      await assertLegalClosedKept(tx, lock, [data.id]);
+      return { name: row.name, before: timeline, after: next };
+    });
+    const span = data.onlyMonth ? `yalnız ${monthLabel(data.month)}` : `${monthLabel(data.month)} itibarıyla`;
+    const now = payAt(out.after, data.month);
+    await logActivity(me, "Maaş değişikliği", `${out.name}: ${span} · ${data.dailyWage !== undefined ? `günlük ${tl(now.dailyWage)}` : tl(now.netSalary)}${data.extras !== undefined ? ` + ek ${tl(now.extras)}` : ""}`);
+    refresh();
+    return {
+      before: out.before,
+      after: out.after,
+      message: data.onlyMonth
+        ? `${out.name}: ücret yalnız ${monthLabel(data.month)} için değişti; ${monthLabel(shiftMonth(data.month, 1))} ve sonrası eski tutarla kaldı.`
+        : `${out.name}: ücret ${monthLabel(data.month)} itibarıyla değişti; önceki aylar eski tutarla kaldı.`,
+    };
+  });
+}
+
+const payRestoreSchema = z.object({ id: z.number().int().positive(), expected: payTimelineSchema, restore: payTimelineSchema });
+
+/**
+ * Asistanın ücret kartının Geri al'ı (AS1-5): kişinin çizelgesi kartın yazdığıysa (`expected`) önceki hâline (`restore`) döner;
+ * bu arada değiştiyse dokunulmaz. setStaffPay'in denetimleriyle (kapalı ay, sürüm 3, para)
+ */
+export async function restoreStaffPay(input: z.input<typeof payRestoreSchema>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/personel");
+    const data = payRestoreSchema.parse(input);
+    const cur = currentMonthTR();
+    const name = await getDb().transaction(async (tx) => {
+      await lockStaffLinks(tx);
+      const lock = await legalLockBefore(tx, [data.id]);
+      const { row, timeline } = await storedPay(tx, data.id);
+      await paraYazilir("/panel/personel", row.branchId);
+      if (!sameTimeline(timeline, data.expected)) throw new UserError(`${row.name}: maaşı bu arada yeniden değişmiş; Maaşlar ekranında bakın.`);
+      const target = timelineOf(data.restore.base, data.restore.versions);
+      if (sameTimeline(timeline, target)) return row.name;
+      await assertPayMonthsOpen(tx, payChangedMonths(row, timeline, target, cur));
+      await writePay(tx, data.id, timeline, target);
+      await assertLegalClosedKept(tx, lock, [data.id]);
+      return row.name;
+    });
+    await logActivity(me, "Maaş değişikliği geri alındı", name);
+    refresh();
+    return { message: `${name}: ücret değişikliği geri alındı; önceki tutarlar geçerli.` };
   });
 }
 

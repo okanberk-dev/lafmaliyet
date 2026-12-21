@@ -5,15 +5,17 @@ yapar, hangisinde yol gösterir, hangisine hiç girmez, burada yazıyor. Sahibin
 her seferinde ne değişeceğini gösteren onay kartı çıkar, kullanıcı Onayla'ya basmadan hiçbir şey değişmez, işlem
 geçmişine kim adına yapıldığıyla (asistan aracılığıyla) yazılır. Riskli olanlarda yapmasın, "şuraya git, şunu şöyle
 yap" diye yol göstersin. Silme ve toplu işlem asla; şifre onayı isteyen işlemlerde ilgili ekranın bağlantısını
-versin.** Toplu işin tek istisnası vardiyadır (AS1-2, § 1.7): tek kartta tam farkla, tek Onayla ve tek Geri al'la.
+versin.** Toplu işin iki istisnası var, ikisi de tek kartta tam farkla, tek Onayla ve tek Geri al'la: vardiya (AS1-2, § 1.7)
+ve aynı istekteki birden çok işlemi sıralayan çok adımlı plan (AS1-4, § 1.17).
 
 Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem kodda yeniden okundu, şüpheli olanlar
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 17 işlem aracı: `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 21 işlem aracı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
-`harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`. Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
+`harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`,
+`personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
 `stok_donemi`, `stok_hareketleri`.
@@ -34,6 +36,10 @@ Doğrulanan dayanaklar:
 | Araçların adı, açıklaması, girdi şeması (zod) | `src/lib/assistant/op-specs.ts` |
 | İşlem sözleşmesinin üst bilgisi (risk, kapsam, roller, eylem, geri alma, para etkisi) ve para etkisinin yazımı (§ 1.14) | `src/lib/assistant/op-contract.ts` |
 | Tek Geri al çekirdeği: çok adımlı planın sırası, telafisi ve ters sırayla geri alınması (§ 1.14) | `src/lib/assistant/plan-steps.ts` |
+| Çok adımlı planın kartı, kayıt sayısı, çakışma, sonuç ve geri alma iletileri (§ 1.17, saf) | `src/lib/assistant/plan-card.ts` |
+| Personel kartlarının ücret çizelgesi: "şu aydan itibaren" ve "yalnız bu ay" (§ 1.18, saf) | `src/lib/staff-pay.ts` |
+| Personel kartlarının okuyucuları: kişi, ücret çizelgesi, bordro maliyetinin farkı (§ 1.18, salt okur) | `src/server/assistant-ops/staff.ts` |
+| Personel kartlarının dar eylemleri (§ 1.18; Maaşlar ekranı kullanmaz) | `src/server/actions/costs.ts` (`hireStaff`, `setStaffPay`, `restoreStaffPay`) |
 | Sözleşme kaydı (kuru çalıştırma + uygulama + üst bilgi; yalnız onay tarafı) | `src/server/assistant-ops/contract.ts` |
 | Onay kartının biçimi, durumlar, süreler, rozetler | `src/lib/assistant/ops.ts` |
 | Rehber konuları (`islem_rehberi`): yapılandırılmış girdiler (konu, tür, neden, yol, adımlar, eylemler) | `src/lib/assistant/guides.ts` |
@@ -45,16 +51,16 @@ Doğrulanan dayanaklar:
 | Son yanıtın durumu (saf): akan olaylar, Durdur, sekmeden geri yükleme, bitiş duyurusu | `src/lib/assistant/reply.ts` |
 | Seçenek düğmeleri | `src/components/panel/assistant/followup-chips.tsx` (`QuestionChips`) |
 | Doğrulama (§ 1.16): yazılanı kodla yeniden okur (salt okur) | `src/server/assistant-ops/verify.ts` |
-| Plan satırı (kart açma) | `src/server/assistant-ops/plan.ts`, `store.ts` |
+| Plan satırı (kart açma; çok adımlı planda `planSteps`) | `src/server/assistant-ops/plan.ts`, `store.ts` |
 | Uygulama: mevcut eylemi çağıran ince uyarlayıcılar ve geri al | `src/server/assistant-ops/apply.ts` |
 | Onay, vazgeç, geri al kuralları | `src/server/assistant-ops/confirm.ts` |
 | Kartın düğmelerinin sunucu eylemleri | `src/server/actions/assistant-ops.ts` |
 | "Asistan aracılığıyla" bağlamı | `src/server/activity-via.ts` (`runViaAssistant`, `currentVia`) |
 | Kartın ekranı | `src/components/panel/assistant/op-card.tsx` |
-| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`) |
+| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`) |
 | Sohbete eklenen fiş fotoğrafı (§ 1.13): veri bloğu, kart uyarıları (saf) | `src/lib/assistant/receipt.ts` |
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan) |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres) |
 
 ---
 
@@ -85,7 +91,8 @@ Doğrulanan dayanaklar:
   **geri alma yolu**, **son geçerlilik** (10 dakika) ve sunucunun uyarıları.
 - Kullanıcı Onayla'ya basmadan hiçbir şey değişmez. Vazgeç planı `cancelled` yapar.
 - Değişiklik yoksa (ör. fiyat zaten o, ürün zaten Tükendi, hücre zaten öyle) kart açılmaz; asistan bunu söyler.
-- Bir yanıtta en çok **bir** kart açılır (toplu işlem yok). Paralel araç çağrısında da: sayaç beklemeden artar.
+- Bir yanıtta en çok **bir** kart açılır (toplu işlem yok). Paralel araç çağrısında da: sayaç beklemeden artar. Çok adımlı
+  planın kartı da tek karttır (§ 1.17): sayacı işlem araçlarıyla ortaktır.
 
 ### 1.4 Onayda sunucuda yeniden doğrulama
 `confirmOp` (`confirm.ts`) sırayla:
@@ -102,7 +109,9 @@ Doğrulanan dayanaklar:
 ### 1.5 Tek kullanımlık onay
 - Tablo `assistant_ops`: `id uuid`, `user_id`, `tool`, `input jsonb`, `preview jsonb` (kart, kimlikler, önceki değerler),
   `branch`, `status` (pending, running, done, failed, unknown, cancelled, expired, undoing, undone), `expires_at`,
-  `result jsonb`, `undo jsonb`, `created_at`, `done_at`, `undone_at`.
+  `result jsonb`, `undo jsonb`, `created_at`, `done_at`, `undone_at`; çok adımlı planın adım satırında `plan_id` (planın
+  satırı) ve `step` (sırası, 0'dan). Kartın düğmelerinin bütün geçişleri `plan_id` boş satırda: adım kendi başına
+  onaylanamaz, vazgeçilemez, okunamaz, geri alınamaz (§ 1.17).
 - Onay: `UPDATE … SET status='running' WHERE id=$1 AND user_id=$2 AND status='pending' AND expires_at>now() RETURNING *`.
   Satır dönmezse hiçbir şey yapılmaz: ikinci dokunuş "Bu kart zaten yapıldı; ikinci kez uygulanmaz", başkasının kartı
   "bulunamadı" (plan beklemede kalır), süresi geçen kart `expired`. "Zaten" yanıtı planın gerçek durumunu da taşır
@@ -120,6 +129,10 @@ Doğrulanan dayanaklar:
   `via = 'asistan'` yazar. Kayıt yine onaylayan yöneticinin adına ve hesabına düşer.
 - İşlem geçmişi ekranı (Ayarlar › İşlem geçmişi) satırı "Ali (asistan aracılığıyla) · …" diye gösterir; aramada
   "asistan" sözcüğü bu satırları bulur.
+- Çok adımlı planın adımında (§ 1.17) `via` "asistan:plan:<planın kısa kimliği>:<adım>/<adım sayısı>"dır
+  (`runViaAssistantPlan`); ekran "Ali (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3" diye gösterir, aramada "plan #3f2a9c1b"
+  planın bütün satırlarını bulur. Planın Geri al'ının kayıtları da aynı adımın iziyle yazılır. Mal girişinin kaynağı
+  ("asistan") tek kartta ve planın adımında aynıdır.
 - `detail`'e not eklenmez (500 karakterde kesilir).
 - İşlem geçmişine yazmayan eylemde uyarlayıcı kendi satırını yazar: hatırlatıcıyı kapatan geri al
   ("Asistan: hatırlatıcı kapatıldı").
@@ -134,7 +147,8 @@ Doğrulanan dayanaklar:
   haftada birden çok kişinin hücresini TEK kartta değiştirir. Koşullar: kart değişen her hücreyi eski → yeni gösterir (ilk 20
   satır açık, kalanı "N değişiklik daha"), en çok 50 hücre ve 20 kişi, hepsi tek `saveShiftWeekAction` çağrısıyla tek
   veritabanı işleminde yazılır (biri yazılamazsa hiçbiri), tek Geri al hepsini geri yazar, kapalı aya düşen gün kartı açmaz.
-  Silme yine yok: boşaltma hücre değişikliğidir, eski hâli Geri al'da.
+  Silme yine yok: boşaltma hücre değişikliğidir, eski hâli Geri al'da. **İkinci istisna çok adımlı plan (AS1-4, § 1.17):**
+  aynı istekteki en çok 8 işlem (50 kayıt) TEK kartta, her biri kendi farkıyla; tek Onayla sırayla, tek Geri al ters sırayla.
 - **Şifre onayı isteyen işlemler yalnız rehberdir.** Asistan sohbette parola istemez, taşımaz, görmez.
 - **Sır döndüren eylemler** (TOTP, kurtarma kodu, davet ve yedek bağlantısı) ve **ayar, güvenlik, yedek, davet,
   entegrasyon ayarları** hariçtir (§ 4).
@@ -283,8 +297,8 @@ Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.1–4.6. Bugünkü 13
 - **Tek Geri al çekirdeği:** `plan-steps.ts` adımları sırayla uygular; biri düşerse uygulanmışları ters sırayla geri alır
   (telafi). Geri alması olmayan adım yalnız sonda olabilir; bir planda en çok 8 adım ve 50 kayıt. Beklenmeyen hata ya da
   yarım kalan telafi planı "sonucu belirsiz" yapar ve hâlâ uygulanmış adımları söyler. Planın tek Geri al'ı adımları ters
-  sırayla geri alır (sondaki geri alması olmayan adımı atlayıp "ekrandan geri alın" der), biri geri alınamazsa durur. Çekirdek bugün tek adımlı kartta kullanılmıyor: toplu vardiya (AS1-2) tek adımdır (tek eylem çağrısı, tek işlem), telafiye gerek
-  yok; çok adımlı plan (AS1-4) bunun üstüne kurulur.
+  sırayla geri alır (sondaki geri alması olmayan adımı atlayıp "ekrandan geri alın" der), biri geri alınamazsa durur. Toplu vardiya (AS1-2) tek adımdır (tek eylem çağrısı, tek işlem), telafiye gerek yok; çekirdeği
+  çok adımlı plan (AS1-4, § 1.17) kullanır.
 
 ### 1.15 Netleştirme (Asistan 2, AS1-3)
 Belirsizlikte kart açılmaz; her işlem aynı biçimde soru döndürür: `Question = { field, text, options: [{ label, value }], free? }`
@@ -298,15 +312,18 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
 | Ad birden çok kayda uyuyor | ürün, hammadde, Paraşüt kalemi, tedarikçi, fatura, hatırlatıcı, gider kategorisi, kişi, boy, birim | uyan kayıtlar; aynı adlılar ayırt edilecek bilgiyle (tarih, numara, boy, şube) |
 | Yalın gün adı iki haftaya da uyuyor ("cuma", bugün cuma; geçmiş "salı") | `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_gun_bosalt`; `hatirlatici_ekle`'de yalnız söylenen gün bugünse | "Bu hafta Salı (15 Aralık 2026)", "Gelecek hafta Salı (22 Aralık 2026)" |
 | Her ay ödenen iş (türü kira ya da maaş; ödeme türlerinde adında kira, maaş, SGK, aidat, abonelik) ve tekrarı söylenmemiş | `hatirlatici_ekle` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" |
+| Ücret değişikliğinin kapsamı söylenmemiş ("Ahmet'in net maaşı 40 bin olsun"; AS1-5) | `personel_ucret_degistir` | "Ocak 2027 ve sonraki her ay", "Yalnız Ocak 2027" ("Yeni ücret hangi aylarda geçerli?") |
 
-- Son iki soru **yalnız tanınan sade istekte** çıkar, gerisinde kart açılır (`ambiguity.ts`): kart tarihi ve tekrarı zaten
+- Son üç soru **yalnız tanınan sade istekte** çıkar, gerisinde kart açılır (`ambiguity.ts`): kart tarihi ve tekrarı zaten
   gösterir, onay ister. Hafta ve ay için aynı üç koşul, hepsi gerekli (cümleler: `tests/helpers/netlestirme-derlemi.ts`):
   1. İstek sadedir: mesajın her sözcüğü kısa bir listededir (yalın gün adı, saat, tutar, "5 Ocak", "yaz", "için"…) ya da araca
      verilen addır (kişi, şube, başlık). Listede olmayan tek sözcük kart açtırır. Önceki mesaj ancak kendisi de sadeyse ve
      araya kart ya da soru girmediyse eklenir ("Deniz'i cuma yaz", ardından "12-20").
   2. Konuşmanın daha öncesinde zaman konuşulmamıştır (asistanın yanıtı, sorusu ve kartı dahil): hafta için gün, hafta ya da
      tarih, ay için tekrar ya da dönem.
-  3. Günler tek bir haftanındır ve o gün iki haftaya da uyar; ödeme her ay ödenen iştir. Yinelenen hatırlatıcıda gün sorulmaz.
+  3. Günler tek bir haftanındır ve o gün iki haftaya da uyar; ödeme her ay ödenen iştir; ücrette maaş, ücret, yevmiye ya da zam
+     söylenmiştir (ücretin sade sözleri ayrıca: "net", "günlük", "artır", "değiştir"…; hatırlatıcının listesi değişmedi). Yinelenen
+     hatırlatıcıda gün sorulmaz.
 - Liste bilerek kısadır: yeni söz eklemek yeni soru demektir, eksik söz yalnız kart açtırır. Konuşmayı vermeyen kanalda (sesli) bu
   iki soru yoktur. Ayda başlık adlardan sayılmaz: başlığı asistan kullanıcının sözünden yazar ("Gecikmiş kira").
 - Seçenekler yalnız yöneticinin panelde gördüğü kayıtlardan gelir. Kişi başına ücret, hatırlatıcının tutarı, e-posta ve vergi
@@ -316,7 +333,8 @@ olarak gider, asistan aynı aracı onunla yeniden çağırır. Seçeneğin metni
   (`src/lib/assistant/reply.ts`): hata düğmeleri kaldırır, kart açılınca soru kalkar, sekmeden dönen soru düğmeleriyle gelir.
 - Ayırt edilemeyen iki fatura (aynı gün, numara, tutar) soruya döndürülmez: asistan Faturalar ekranını gösterir.
 - Sorunun kendisi sonraki isteğin geçmişine "[Seçenekli soru: …]" satırıyla gider; cihazdaki sohbet geçmişine yazılmaz.
-- Bugün ay bazlı bir ayarı değiştiren işlem yok; AS1-5 ve AS1-6'nınkiler aynı soruyu (`monthAmbiguity`) kullanır.
+- Ücret kartı (AS1-5) aynı soruyu (`monthAmbiguity`, `topic` ile) kullanır, şube sorusundan önce; asistanın kapsamı kendisi
+  seçmesi araç açıklamasında da yasak. AS1-6'nın ay bazlı ayarı da aynı soruyu kullanacak.
 
 ### 1.16 Doğrulama (Asistan 2, AS1-3)
 Her işlemin sözleşmesinde `verify` vardır (katalog testi zorunlu kılar). Yazım bitip plan `done` olduktan sonra `verify.ts`
@@ -347,6 +365,122 @@ kaydı kodla yeniden okur (model çağrısı ve yazım yok) ve kartın gösterdi
 - Bilerek karşılaştırılmayanlar: tedarikçinin hesabındaki parayla kapanan faturanın ödeme günü ve şekli (ödemeninkidir),
   hatırlatıcının yeni döneminin tutarı (eylem hesaplar). Fişli kasadan çıkanda giderin günü fişin günüyle karşılaştırılır (yazımın
   kuralı: fiş en çok 3 gün önceyse). Site ürünü yazdı ama yanıtı okunamadıysa "doğrulanamadı" denir.
+
+### 1.17 Çok adımlı plan ve telafi (Asistan 2, AS1-4)
+Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.3, § 4.6 ve § 8. Kullanıcı aynı istekte birden çok işi açıkça isterse
+("Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle") asistan hepsini tek **plan kartıyla** hazırlar. Tek
+işte ya da tek işlemin toplu hâlinde (vardiya) bugünkü araç kullanılır; tek kartların davranışı ve kartı değişmedi.
+
+- **Araç:** `cok_adimli_plan` (`src/lib/assistant/op-specs.ts` `PLAN_INPUT`): `adimlar` = 2–8 adım, her adım `islem` (21 işlem
+  aracından biri) ve `girdi` (o aracın kendi şemasıyla JSON metni; araç şeması her işlemin şemasını tekrar taşımasın diye).
+  Araç da hiçbir şey yazmaz: plan kartı hazırlar. Listede en sondadır (önceki araçların baytları ve önbellek değişmez).
+  Sesli kanalda yoktur (sahibin kuralı: ses kanalına yazma aracı eklenmez).
+- **Kart açılırken** (`planSteps`, sohbet ucu; hiçbir eylem içe aktarılmaz): her adımın rolü sözleşmeden, girdisi aracın zod
+  şemasıyla, önizlemesi tek kartınkiyle (salt okur). Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) ya da kart
+  açılamıyorsa (bulunamadı, değişiklik yok, kapalı ay) **plan açılmaz**: metin "2. adım (zayi_ikram_ekle): …" diye asistana
+  döner, soru seçenekleriyle ekrana çıkar; asistan yanıtla bütün planı yeniden kurar. Sonra planın biçimi: en çok 8 adım ve
+  50 kayıt (toplu vardiyada değişen hücre sayılır), geri alması yalnız ekrandan olan adım (kasadan çıkan, harcama, zayi,
+  mal girişi, tedarikçi ödemesi, işe giriş) yalnız sonda (`checkPlan`), iki adım aynı kayda dokunamaz (aynı ürün, hammadde, fatura,
+  hatırlatıcı, Paraşüt kalemi, aynı kişinin maaş satırı, aynı ürünün reçete önerisi ya da aynı şubenin aynı haftasının vardiyası; dokunsa ikinci adımın farkı birincinin yazımını
+  görmezdi). Paylaşılan kayıt da aynı kayıt sayılır: tedarikçinin hesabında sayılmamış ödeme varken aynı tedarikçinin iki
+  faturası "ödendi" yapılamaz (ikinci adımın kartı birincinin harcayacağı parayı yeniden sayar, "Hesaptan sayılacak … faturanın
+  tamamı" derdi; fatura ise kartın günüyle, hesaptan para sayılmadan kapanırdı ve bayatlık yalnız faturanın kendi durumuna
+  baktığı için yakalanmazdı). Asistana dönen metin birini tek kartla hazırlamasını, ya da kullanıcı biri ayrıca ödendi
+  dediyse onu `ayricaOdendi` ile istemesini söyler. Önizleme bu kaydı kendisi verir (`keys`: "cari:<kart>", tek kart
+  saklamaz). Planın satırı ve adım satırları tek işlemde yazılır.
+- **Kart:** üstte "3 adımlı plan: …", "3 adım · plan #3f2a9c1b", şubeler, günler, bütün dış etkiler, planın geri alma yolu ve
+  uyarısı; altında adımlar sırayla, her biri kendi kartının satırları (ilk 20 açık), **para etkisi** ve uyarılarıyla. Para
+  etkisi adımın kendi önizlemesinin motorla hesapladığıdır (tek kartınkiyle bayt bayt aynı; adımlar arasında toplanmaz:
+  bir adımın gideri ötekinin kasasıyla toplanmaz). Asistana giden özet adım adımdır; kişiye bağlı tutar (part-time) yine
+  gitmez. Bir adımın kartının hesabına giren kaydı plandaki başka adım değiştiriyorsa plan açılır, o adımın kartı en üstte
+  uyarır: ürün fiyatı adımının birim maliyeti ve marjı reçetesindeki hammaddelerin şimdiki fiyatıyla hesaplanır, aynı planda
+  o hammaddenin fiyatını değiştiren adım (hammadde fiyatı ya da fiyatı güncelleyen Paraşüt eşleşmesi) varsa, önce ya da
+  sonra gelsin, kart "plandan sonra maliyet ve marj buradakinden farklı olur" der (`reads`; para etkisi satırındaki fark
+  maliyetten bağımsızdır, değişmez). Zayi kartında maliyet yok (zayinin maliyeti raporda bugünkü fiyatla hesaplanır).
+- **Onay** (`confirmOp` → planın satırı tek koşullu UPDATE'le tüketilir): adımların girdisi, kimlikleri ve önceki değerleri
+  kendi şemalarıyla, rolleri sözleşmeyle yeniden denetlenir; adım satırı eksik ya da bozuksa "Kartın verisi geçersiz".
+  **Bayatlık önce bütün adımlarda** okunur: biri bayatsa (ya da kapalı aya düştüyse) hiçbir adım yazılmaz. Sonra adımlar sırayla
+  (`runPlan`), her birinin hemen öncesinde bayatlık yeniden, asıl eylem adımın şubesiyle ve "plan #… · adım k/n" bağlamında;
+  eylemin kendi yetki, kapalı ay ve mühür denetimleri çalışır (asistan yetki genişletmez).
+- **Telafi:** adım `ok:false` dönerse yapılmış adımlar ters sırayla geri alınır, plan `failed`: "2. adım yapılamadı: …
+  Önceki adım geri alındı; hiçbir şey değişmedi." Adım beklenmeyen hatayla düşerse (yazmış olabilir) telafi yine yapılır ama
+  plan `unknown`. Telafi de tamamlanamazsa plan `unknown` ve kart **hâlâ uygulanmış adımları** yazar ("Hâlâ uygulanmış:
+  1. adım"). Sırası gelmeyen adım "Yapılmadı". Hatanın iç ayrıntısı kullanıcıya ve asistana gitmez.
+- **Doğrulama:** plan yapılınca her adım kendi `verify`'ıyla yeniden okunur (yan yana, her biri en çok 8 sn); adımın sonucu
+  kendi satırına, birleşimi planınkine ("2. adım: Paket fiyatı: okunan …"). Tutmayan adım varsa kart uyarı tonunda, Geri al
+  ana düğmedir.
+- **Tek Geri al** (1 saat, bir kez): yapılmış adımlar ters sırayla, her biri kendi geri almasının bayatlık denetimiyle.
+  Sondaki ekrandan geri alınan adım atlanır ve kart yolunu söyler ("2. adım kartla geri alınmaz: …"). Bir adım geri
+  alınamazsa durur (daha öncekiler sonrakine dayanıyor olabilir): plan yapılmış kalır, kart neyin geri alındığını ve neyin
+  uygulanmış kaldığını yazar; süresi içinde Geri al kalan adımlarla yeniden denenebilir.
+- **Ekranda** her adımın yanında durumu (Yapıldı, Yapılamadı, Geri alındı, Yapılmadı, Sonucu belirsiz; yapıldı ama tutmadı) ve
+  iletisi; yapılan adımınki de (tek kartın sonucundaki bilgi kaybolmasın: "Fatura hesaptaki ödemeyle kapandı: ödeme günü …").
+  Adımların durumu sekmede saklanır; sayfa yenilenince sunucudan okunur.
+- Bilerek yapılmayanlar: adımlar arasında veri aktarımı (bir adımın açtığı kaydı sonraki adım kullanamaz; her adım kendi
+  önizlemesini bugünkü kayıtlardan kurar; önceki adımın yazacağı değerle yeniden hesap da yok: maliyet ve marj uyarıyla
+  kalır, motorun hesabı kartta yeniden yazılmaz), planı kalıcı izinle zamanlamak (AS1-8). Yüksek riskli adımın çift onayı
+  planda da var (§ 1.18).
+
+### 1.18 Personel, reçete satırı ve çift onay (Asistan 2, AS1-5)
+Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.7 ve § 9 (5). Dört yeni işlem aracı, listenin sonunda (önceki araçların
+baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi; yalnız iki yüksek riskli kart (fatura ödendi, tedarikçi
+ödemesi) çift onay ister.
+
+- **`personel_ise_giris`** (yüksek risk): Maaşlar'a TEK yeni kişi: şube, tam zamanlı ya da part-time, net maaş ya da günlük
+  ücret, ek ödeme, yemek kartı, başladığı ay (verilmezse bu ay; en erken geçen ay, en çok 12 ay sonrası). Tutar söylenmediyse
+  kart yerine soru (serbest yanıt). Dar eylem `costs.ts:hireStaff`: listenin sonuna tek satır; öteki satırlara, sıraya ve
+  vardiya / hesap bağlantısına dokunmaz (bağlantı Maaşlar ekranından). Başladığı aydan bu aya kadar kapalı ay varsa yazılmaz.
+  Aynı şubede aynı adlı kişi varsa kart uyarır; onaya dek o adla biri eklendiyse bayattır. Geri alması yalnız ekrandan
+  (Maaşlar › kişi › Sil ya da son ay): planda yalnız son adım.
+- **`personel_bitis_ayi`** (orta): son çalıştığı ayı girer ya da kaldırır; Maaşlar ekranının kendi eylemi `endStaff`. Önceki
+  aylar değişmez: değişen en erken ay geçen aydır (geçmişte ayrılmış kişinin eski kaydı aday olmaz; yeniden başlayan için işe
+  giriş kartı ya da Maaşlar). `endStaff` kapalı aya bakmadığı için (ekranın bugünkü kuralı) kapalı ayı değiştiren bitiş ayı
+  önizlemede, onaydaki bayatlıkta ve Geri al'da reddedilir. Geri al eski son ayı aynı eylemle yazar (son ay hâlâ kartın
+  yazdığıysa).
+- **`personel_ucret_degistir`** (yüksek risk): TEK kişinin net maaşı (tam zamanlı), günlük ücreti (part-time) ya da ek ödemesi,
+  bir aydan itibaren ya da yalnız o ay. Kural Maaşlar ekranınınki (motorun `planVersionChange`'i; `src/lib/staff-pay.ts`): o
+  aya sürüm, bir önceki ayla aynıysa gereksiz sürüm kalkar, sonraki planlı değişiklikler kalır (kart uyarır); "yalnız bu ay"da
+  sonraki ay eski tutarına sabitlenir, o ay kişinin son çalıştığı ay olsa da (son ay sonradan uzar ya da kalkarsa sonraki
+  aylar eski tutarla kalır; aralık dışındaki sürüm hesaba girmez). **Hiçbir zaman "bütün aylar"** yazılmaz, önceki aylar
+  değişmez (verisi olmayan önceki aylar da: ekrandan tek fark; başladığı ayı boş kişide her zaman sürüm yazılır). Ay en
+  erken geçen ay. Kapsam söylenmediyse (son onay kartından sonraki kullanıcı sözlerinde ay, tekrar, "itibaren", "yalnız",
+  "sadece", "artık", "bundan sonra" yoksa) model kapsamı seçse de kart açılmaz, soru gelir: plan § 4.4'ün zorunlu sorusu;
+  yüksek riskli işte sade istek şartı yok ("maaşını 32 bine çıkar" da sorulur, "maaşı artık 32.000" sorulmaz). Önceki kartın
+  kapsamı yeni isteğe taşınmaz. Kart kapsamı "Geçerli olduğu aylar" satırında ve başlıkta gösterir. Dar eylem `costs.ts:setStaffPay` kartın gördüğü çizelgeyle (`seen`) yazar, bu arada değiştiyse
+  yazmaz; ücreti değişen ay kapalıysa ya da kapanmış sürüm 3 ayının personel rakamı değişiyorsa reddeder. Geri al
+  `restoreStaffPay`: çizelge hâlâ kartın yazdığıysa önceki hâline döner, aynı denetimlerle.
+- **Personel kartlarının "bu ay"ı** Türkiye saatiyle takvim ayıdır: Maaşlar ekranı ve dar eylemlerle aynı saat (kasanın iş
+  günü değil). Ayın 1'inde gece yarısından sonra ay verilmeyen kart bir önceki aya yazmaz; geçen ay açıkça istenirse kart
+  "geçmiş ay" uyarısını gösterir.
+- **`recete_degisikligi_oner`** (orta): bir ürünün (boyun) reçetesinde TEK hammaddenin miktarını değiştirme ya da yeni hammadde
+  satırı ekleme **önerisi**. Reçete değişmez: `proposeRecipeChanges` bugünkü reçeteden (`currentSnapshot`) kurulan, yalnız o
+  satırı değişmiş listeyi Onaylar'a gönderir; model bütün reçeteyi yazmaz. Satır silme, iki satırda geçen hammadde ve 40
+  satırı aşan reçete yok; formüllü satırda formül sabit miktara döner (kart uyarır). Kullanıcının o ürün için bekleyen
+  önerisi varsa kart açılmaz (yeni öneri onun yerine geçerdi). Kart: satırın eski → yeni miktarı, onaylanırsa birim maliyet
+  (motorun `priceProduct`'ı, bugünkü hammadde fiyatlarıyla) ve satış başına net kâr farkı (`priceEconomics`). Geri al öneriyi
+  geri çeker (`withdrawRecipeChange`; yalnız beklerken ve güncellenmemişken).
+- **Para etkisi** personel kartlarında motorun bordrosuyla (`payrollFromModel`, `src/server/assistant-ops/staff.ts`): şubenin
+  modeli bugünkü veriyle ve kartın yazacağı satırla kurulur, kişinin o ayki işveren maliyeti (brüt, SGK işveren payı, ek ödeme,
+  yemek kartı; part-time'da Vardiya'da çağrıldığı günle) iki bordroda okunur. Hesap yeniden yazılmaz. Bordronun hesaplamadığı
+  ayda (hesap döneminden önce) kart bunu söyler.
+- **Kişiye bağlı tutar yalnız kartta:** maaş, günlük ücret ve ek ödeme satırları (`OpCardLine.personal`) modele giden özette
+  "(tutar yalnız kartta)" olur; para etkisi "Bordro maliyeti farkı kartta gösterildi (tutar yalnız kartta)". Kartın başlığı,
+  seçenekleri, hata, bayatlık ve sonuç iletileri tutar taşımaz; doğrulamanın farkı yine yalnız kartta. (Kullanıcının sohbette
+  yazdığı tutarı model zaten görür; sunucunun hesapladığı bordro maliyeti ve kayıttaki eski ücret gitmez.)
+- **Çift onay** (yüksek risk: `fatura_odendi`, `tedarikci_odemesi_ekle`, `personel_ise_giris`, `personel_ucret_degistir`): kart
+  yeniden yazılacak tutarları taşır (`confirmAmounts`: faturanın tutarı, ödemenin tutarı, net maaş ya da günlük ücret, yeni
+  ek ödeme). İlk Onayla tutar alanlarını açar ("Bu kart para ya da ücret yazar. Onaylamak için tutarı karttaki gibi yeniden
+  yazın."; sol düğme Geri olur); ikinci Onayla yazılanlar kuruşu kuruşuna tutunca açılır ("12.500", "12500" ve "12.500,00"
+  aynı; `op-contract.ts › typedAmountMatches`). Sunucu (`confirmOp`) planı tüketmeden önce yazılanları **saklı kartın**
+  tutarlarıyla yeniden denetler: tutmazsa ya da yüksek riskli kartta tutar yoksa (çift onaydan önce açılmış kart) hiçbir şey
+  olmaz, kart beklemede kalır. Planda yüksek riskli adımların tutarları "2. adım: …" diye planın kartında sırayla toplanır.
+  Kart açılırken de (`plan.ts`) yüksek riskli işlemin önizlemesi tutar vermediyse kart açılmaz.
+- **Asistan yetki genişletmez:** dar eylemler `saveStaff`'ın yetki, ekran, para birimi ve sürüm 3 korumasıyla çalışır, ayrıca
+  kapalı aya yazmaz; `saveStaff` ve `saveRecipe` asistanda çağrılmaz (kaynak testi). Kenya'nın (şilin) şubesinde personel
+  kartları açılmaz (Maaşlar yalnız Türk lirası şubede; para kapısı).
+- **Bilerek yapılmayanlar:** personelin vardiya / hesap bağlantısı, adı, şubesi, başladığı ay ve silinmesi (Maaşlar ekranı);
+  ücretin "bütün aylar"ı; reçetede satır silme ve toplu değişiklik; personel kartlarının Geri al süresi bugünkü gibi 1 saat
+  (ay kapanana dek uzatmak sonraki karar). Ses kanalına araç eklenmedi.
 
 ---
 
@@ -380,7 +514,7 @@ Bütün araçlarda geçerli olanlar: yönetici, tek kayıt, şifre onayı yok, s
 | `zam_uyarisini_kapat` (henüz yok) | products.ts:acknowledgePriceAlert | (productId, false) | Ürün, bugünkü maliyet ve fiyat | Aynı eylem, undo=true | Yok |
 | `urun_ac` (henüz yok) | products.ts:createProduct | productSchema {name, size, categoryId, price}, copyFromId isteğe bağlı | Kategori, boy, fiyat, kopyalanacak reçete | Ürün kartında Aktif'i kapatmak (rehber). Geçmişi yoksa silme (rehber). | Yok (siteye bağlanmaz) |
 | `kasaya_islendi` (henüz yok) | pos-marks.ts:markPosDone | [1] {productId, price=önizlemedeki fiyat} | "Kasada (eski kasa) fiyatı X ₺ yaptınız mı?" Asistan bunu doğrulayamaz, beyandır. | kasaya_islendi_geri_al: undoPosMarks [1], `undo.markId` ile | Kasaya yazmaz |
-| `recete_degisikligi_oner` (henüz yok) | recipe-requests.ts:proposeRecipeChanges | changes [1]. items, `currentSnapshot`'tan kurulur ve yalnız istenen satır değiştirilir. LLM bütün reçeteyi yazmaz. | Satır farkı (summarizeDiff), birim maliyet eski → yeni | oneri_geri_cek: withdrawRecipeChange | Reçete değişmez. Öneri Onaylar'a düşer, yönetici orada karşılaştırıp onaylar. Riskli reçete düzenlemesinin güvenli yolu budur. |
+| `recete_degisikligi_oner` (**var**) | recipe-requests.ts:proposeRecipeChanges | changes [1]. items, `currentSnapshot`'tan kurulur ve yalnız istenen satır değiştirilir (miktar ya da yeni satır; § 1.18). LLM bütün reçeteyi yazmaz. Bekleyen önerisi varsa kart açılmaz. | Ürün, satırın eski → yeni miktarı, birim maliyet eski → yeni; para etkisi: onaylanırsa birim maliyet ve net kâr farkı | Sonuç kartındaki Geri al: withdrawRecipeChange (beklerken ve güncellenmemişken) | Reçete değişmez. Öneri Onaylar'a düşer, yönetici orada karşılaştırıp onaylar. Riskli reçete düzenlemesinin güvenli yolu budur. |
 
 ### 2.2 Hammadde, fiyat önerileri, Paraşüt ürün bağlama
 
@@ -454,7 +588,9 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `ay_notu` (henüz yok) | pnl.ts:setMonthNote | (month, note), null kullanılmaz. Şube `withBranchScope` ile verilir. | Ay, şube, not eski → yeni | Önceki notla aynı eylem | Yok |
 | `sabit_gider_kaydet` (henüz yok) | costs.ts:saveFixedExpense | Yeni ya da düzenleme. Kayıt okunup **bütün alanlar** gönderilir. `effectiveFrom` bu ay ya da ilerisi, **asla 'all'**. `active` gönderilmez. | **Ad, bölüm, tutar eski → yeni, dönem, hangi aydan geçerli, şube**, etkilenecek hatırlatıcılar | Aynı ay için önceki tutarla yeniden kaydetmek. Ya da Giderler › değişiklik geçmişi › Geri al (kullanıcı). | Ödemeler'deki hatırlatıcı tutarları |
 | `sabit_gider_bitir` (henüz yok) | costs.ts:endFixedExpense | (id, lastMonth ≥ geçen ay); null (bitişi kaldır) da olur | Kalem, son ay | Önceki değerle aynı eylem | Ödemeler önerileri |
-| `personel_bitis_ayi` (henüz yok) | costs.ts:endStaff | (id, lastMonth ≥ geçen ay ya da null) | Kişi, son çalıştığı ay eski → yeni, "sonraki aylar maaş hesabına girmez" | Önceki değerle aynı eylem | Vardiya bağlantısı, maaş hesabı |
+| `personel_ise_giris` (**var**) | costs.ts:hireStaff | Dar eylem (saveStaff değil; § 1.18): tek yeni satır, şube açıkça, başladığı ay ≥ geçen ay, tam zamanlıda net maaş, part-time'da günlük ücret; bağlantı yok. Yüksek risk: çift onay. | **Kişi, tür, net maaş ya da günlük ücret (yalnız kartta), ek ödeme, yemek kartı, başladığı ay**; para etkisi: o ayın bordro maliyeti (işveren) | Maaşlar › kişi › Sil (kullanıcı) ya da son ay | Maaş hesabı, Gelir-gider, nakit planı |
+| `personel_bitis_ayi` (**var**) | costs.ts:endStaff | (id, lastMonth ≥ geçen ay ya da null). Değişen ilk ay ≥ geçen ay; kapalı ayı değiştirmez. | Kişi, son çalıştığı ay eski → yeni, "sonraki aylar maaş hesabına girmez"; para etkisi: çıkan (ya da yeniden giren) ilk ayın bordro maliyeti | Sonuç kartındaki Geri al: önceki değerle aynı eylem | Vardiya bağlantısı, maaş hesabı |
+| `personel_ucret_degistir` (**var**) | costs.ts:setStaffPay | Dar eylem: (id, ay ≥ geçen ay, yalnız bu ay mı, net maaş / ek ödeme / günlük ücret, kartın gördüğü çizelge). Maaşlar'ın "şu aydan itibaren" kuralı, **asla 'all'**. Yüksek risk: çift onay. Kapsam söylenmediyse soru (§ 1.18). | **Kişi, eski → yeni ücret (yalnız kartta), geçerli olduğu aylar**; para etkisi: o ayın bordro maliyeti farkı | Sonuç kartındaki Geri al: restoreStaffPay (çizelge hâlâ kartın yazdığıysa) | Maaş hesabı, Gelir-gider, nakit planı |
 | `yatirim_kaydi` (henüz yok) | costs.ts:saveInvestment | Tarih YYYY-MM-DD biçimi uyarlayıcıda denetlenir (eylemde serbest metin). Düzenlemede bütün alanlar gönderilir. | Ad, tutar, tarih, not | Eski değerlerle aynı eylem | Yok |
 
 ### 2.7 Zayi, stok, tutarlılık
@@ -541,7 +677,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Cari dağıtım ve bağlama (applySupplierCredit, setPaymentAllocation, removeAllocations, fixAllocatedDrift, linkDebtsToInvoice, unlinkDebts, convertCashOutToPayment) | Çoklu kalem, gider kaydı silme, geçmiş ay onayı, karşı eylemi olmayan onarım. | /panel/tedarikciler/[cari] | "Borçlara say", "Neye sayıldı", "Faturası geldi", "Bağı kaldır", "Kasadan › Ödemeye çevir" düğmeleri; pencerede kalemleri kontrol edin. |
 | Tedarikçi kartı (saveSupplier), geçmiş faturaları al (importSupplierHistory) | IBAN değişikliği dolandırıcılık yoludur. Ad ve diğer ad faturaları taşır. Toplu içe aktarma. | /panel/tedarikciler › tedarikçi › Kart | Alanı değiştirin › Kaydet. IBAN'ı tedarikçiyi arayarak doğrulayın. `supplierInfoFromParasut` okuduğu IBAN'ı asistan yalnız gösterir. |
 | Fatura ekle/düzenle (saveInvoice) | Borç, KDV, cari dağıtım, aynı numara denetimi, Paraşüt kilitli alanları. | /panel/faturalar | Fatura ekle / satır › Düzenle. |
-| Personel ve maaş listesi (saveStaff) | Bütün listeyi yazar, silme içerir, 'all' geçmişi değiştirir. | /panel/personel | Maaşlar › kişi › net maaş › "şu aydan itibaren" › Kaydet. |
+| Personel ve maaş listesi (saveStaff) | Bütün listeyi yazar, silme içerir, 'all' geçmişi değiştirir. | /panel/personel | Maaşlar › kişi › net maaş › "şu aydan itibaren" › Kaydet. Asistanın güvenli yolu dar eylemler: **personel_ise_giris**, **personel_ucret_degistir**, **personel_bitis_ayi** (§ 1.18). |
 | Kategoriler (saveExpenseCategory, saveCategories), sabit gideri aylığa çevir (convertFixedToMonthly) | Muhasebe yapısı, bütün aylar. Hücre siler, geri alınamaz. | /panel/harcamalar › Kategoriler; /panel/ayarlar#kategoriler | Kategoriler › Ekle/Düzenle. |
 | Fatura kategorileri (saveInvoiceCategories, deleteInvoiceCategory) | Bütün faturaların listesini ve raporların satır adlarını değiştirir. | /panel/ayarlar#fatura-kategorileri | Ayarlar › Fatura kategorileri › ad, sıra, aktif › Kaydet. |
 | Hammadde kategorileri ve sayım grupları (saveIngredientList, deleteIngredientListItem) | Bütün hammaddelerin ve sayım listesinin başlıklarını değiştirir. | /panel/ayarlar#hammadde-kategorileri | Ayarlar › Hammadde kategorileri ya da Sayım grupları › ad, sıra, aktif › Kaydet. |
@@ -553,6 +689,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Karaoke rezervasyonu ve köşk bloğu (addDeskKaraoke, removeDeskKaraoke), karaoke silme isteği kararı | Halka açık site takvimine yazar, misafirin kişisel verisi, misafire e-posta gider, zaman aşımında çift kayıt riski. | /panel/karaoke; /panel/onaylar › Karaoke | Karaoke › Elle ekle › bilgileri girin. |
 | Şubeler arası stok transferi, şubenin stok kipi (addStockTransfer, saveStockLedgerKip; ST1-4c, 4 Aralık 2026) | Transfer iki şubenin stok defterini birden değiştirir (her satır iki kayıt; iptali iki şubedeki satırı birlikte kapatır); kip şubenin eksi stok uyarısının dilini ve mal girişi formunun "faturalı mal" uyarısını değiştirir. | /panel/sayim/mal-girisi; /panel/subeler/[id] | Mal girişi › tür Transfer › giren şube › satırlar › Kaydet. Şubeler › şube › Stok kipi › Faturalı / Faturasız / Varsayılan. |
 | Tutarlı mal girişi, düzeltme, birden çok malzeme, stok kaydı iptali (voidStockEntry; ST1-7, 5 Aralık 2026) | Tutar FIFO değerini, düzeltme eldeki miktarı değiştirir; iptal nedenle yapılır, mühürlü dönemde yapılamaz. Asistanın kartı yalnız tek malzemenin tutarsız girişini yazar (`mal_girisi_ekle`). | /panel/sayim/mal-girisi | Mal girişi › tür › gün › satırlar › Kaydet. Son kayıtlar › kayıt › İptal › neden (yönetici). |
+| Başka para birimli şubenin haftalık özet tabanı (saveOzetTabani; PN09-taban, 21 Aralık 2026) | Şubenin haftalık özetine hangi tutarın madde olarak gireceğini değiştirir; tutar şubenin parasıyla yazılır, çevrilmez. Yalnız yönetici, yalnız para birimi Türk lirası olmayan şubede. | /panel/subeler/[id] | Şubeler › şube › Haftalık özetin tabanı › tutarlı madde (ve stok farkı) › Kaydet; boş bırakılırsa bugünkü 100 ve 500. |
 | Stok "Listede olmayanlar" (saveStockExtras), karaoke geçmişini al | Bütün listeyi yazar ve silme içerir; toplu içe aktarma. | /panel/sayim; /panel/karaoke/doluluk | Sayım › Listede olmayanlar › Kaydet. |
 | Sabah e-postasını şimdi gönder (runDigestNow) | Birden çok alıcıya, geri alınamaz. | /panel/hatirlaticilar › E-posta bildirimleri | Şimdi gönder. |
 | Bu cihazın bildirim konuları (setPushTopics) | Cihaza özgü, endpoint tarayıcıda. | /panel/hatirlaticilarim › cihaz bildirim kartı | Anahtarları açın ya da kapatın. |
@@ -745,6 +882,13 @@ kuralları araçta yine uygulanır ve sınanır (`tests/asistan-stok.test.ts`), 
     sekmeden geri yüklenirken "işleniyor" → sonucu belirsiz, "geri alınıyor" → yapıldı olur ve kart planın durumunu
     sunucudan bir kez okur (`readAssistantOp`, salt okur). Yarıda kalan plan (süresinden ya da Geri al penceresinden
     15 dakika sonra hâlâ "running" / "undoing") okunurken `unknown` olur.
+13. **Personel.** Kişi kartın şubesinin Maaşlar satırlarından adla; "Tümü"de şube verilmediyse Türk lirası şubelerinin hepsinde
+    (aynı adlı iki kişi şube, tür ve başladığı ayla ayrılır; tutar seçeneğe yazılmaz). Bitiş ayında geçmişte ayrılmış kişinin
+    eski kaydı, ücrette o ayda çalışmayan kişi aday değildir. Ücret kartı önizlemede okunan çizelgeyi saklar ve eyleme
+    `seen` olarak verir; eylem farklıysa yazmaz. `hireStaff` kimliği döndürür, doğrulama onu okur.
+14. **Reçete önerisi.** `proposeRecipeChanges` kimlik döndürmez: önizlemede okunan en büyük öneri kimliğinden sonra bu kullanıcının
+    bu ürün için açtığı öneri bulunur (hatırlatıcıdaki gibi). Önerinin `message`'ı kartın açıklaması, reçetenin notu
+    değişmez. Doğrulama önerinin beklemede olduğunu, önerilen miktarı ve satır sayısını okur.
 
 ## 7) Karar bekleyenler
 

@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
-import { groupSuppliers, nameMoveBlock, nameMoves, PLACEHOLDER_SUPPLIER_NAME, supplierResolver, taxNameIndex } from "@/app/panel/tedarikciler/logic";
+import { groupSuppliers, nameMoveBlock, nameMoves, PLACEHOLDER_SUPPLIER_NAME, returnSenderCard, supplierResolver, taxNameIndex } from "@/app/panel/tedarikciler/logic";
 import {
   debtLabel,
   dueOf,
@@ -111,6 +111,28 @@ export async function cardResolver(db: DB | Tx) {
   ]);
   const { resolve } = supplierResolver(cards, refs);
   return (supplier: string, taxNumber?: string | null) => resolve(supplier, taxNumber).card?.id ?? null;
+}
+
+/**
+ * Eşitlemenin kart çözücüleri (tek okuma): `cardOf` cardResolver'ın kendisi; `returnCardOf` Paraşüt iadesinin
+ * göndericisi için (returnSenderCard: adla bulunan kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla
+ * çelişirse kart yok; vergi nosunun karta gidişine eksi tutarlı faturalar katılmaz). PARASUT-IADE 2
+ */
+export async function syncCardResolvers(db: DB | Tx) {
+  const [cards, refs] = await Promise.all([
+    db.select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases, taxNumber: s.suppliers.taxNumber }).from(s.suppliers),
+    db.selectDistinct({ supplier: s.invoices.supplier, supplierTaxNumber: s.invoices.supplierTaxNumber, refund: sql<boolean>`(${s.invoices.payable} < 0)` }).from(s.invoices),
+  ]);
+  // Aynı çift iki kez gelebilir (artı ve eksi tutarlı): birleşim-bul bunu tek sayar, sonuç cardResolver'la aynı
+  const { resolve } = supplierResolver(cards, refs);
+  const { resolve: taxResolve } = supplierResolver(
+    cards,
+    refs.filter((r) => !r.refund),
+  );
+  return {
+    cardOf: (supplier: string, taxNumber?: string | null) => resolve(supplier, taxNumber).card?.id ?? null,
+    returnCardOf: (supplier: string, taxNumber?: string | null) => returnSenderCard(resolve, supplier, taxNumber, taxResolve)?.id ?? null,
+  };
 }
 
 /** Kartın grubundaki faturaların kimlikleri (adı, diğer adları ve vergi noyla) */

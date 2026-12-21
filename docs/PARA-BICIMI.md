@@ -746,9 +746,19 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   böyleydi). Kapsamı Türk lirası kasalarına daraltmak, yabancı şubenin verisi olduğu gün Türkiye çıktısını değiştirir:
   bu dilimde yapılmadı (karar KALANLAR'da). `tests/para-cikti-db.test.ts` (a) firmaya giden e-postada adı açıkça bekler,
   Tuzla'nın e-postasında beklemez.
-- **Haftalık taban:** `WEEKLY_MIN_TL` (100) ve stok tabanı (500) yabancı şubenin özetinde şubenin parasıyla aynı
-  sayıdır: Nairobi'de 100 KES altı kasa eksiği madde olmaz, 100 KES ve üstü olur. Para dönüşümü yok; tabanı para birimine
-  bağlamak (şube profilinde birim başına değer) ayrı dilim. Test: `tests/ozet-yabanci-para.test.ts` (c) haftalık taban.
+- **Haftalık taban (PN09-taban, 21 Aralık 2026):** yabancı şubenin özetinin iki tabanı şube ayarıdır (`ozet.taban`,
+  `OZET_TABANI_GROUP`; Şube ayarları › Haftalık özetin tabanı, yalnız yönetici, `saveOzetTabani`). Sahip yabancı para
+  birimi için taban vermedi ve para dönüşümü yasak: ülke ya da para birimi tablosuna (`ULKELER`, `PARA_GOSTERIMI`) taban
+  sabiti **yazılmadı**. Girilmemişken bugünkü sayılar (`WEEKLY_MIN_TL` 100, stok 500), şubenin parasıyla: Nairobi'de 100 KES
+  altı kasa eksiği madde olmaz, 100 KES ve üstü olur. Yönetici şubenin tabanını girince `buildForeignWeekly` onu kaynaklardan
+  önce okur (`subeOzetTabani`) ve kasa eksiği (`kasaItemPara` `taban`), stok farkı (`stockItem` `taban`) ve seçim
+  (`selectItems` `taban`) onunla kurulur; tutar ve başlık değişmez. Kart ve yazım yalnız para birimi ana para birimi
+  olmayan şubede (`ozetTabaniKartiAcik`); stok farkı alanı yalnız stok kaynağı açıkken (`stokTabaniAcik`, bugün kapalı).
+  Türk lirası özeti işletme genelidir, tabanı okumaz (`VARSAYILAN_OZET_TABANI`); Tuzla ve Marina'nın Şube ayarları
+  sayfası taban dalla bayt bayt aynı. Göç yok (`branch_settings` satırı). Testler: `tests/ozet-tabani.test.ts` (saf),
+  `tests/ozet-tabani-db.test.ts` (ayar girilmemişken Nairobi'nin özeti taban dalla SHA-256 ile aynı; 1.000 KES ve 150 KES
+  tabanla kasa maddesi; Türk lirası özeti Nairobi'nin tabanından etkilenmez; sayfa), `tests/ozet-yabanci-para.test.ts` (c)
+  girilmemiş taban.
 - **Günlük anahtarları (PN09-eksik, 19 Aralık 2026):** yabancı şubenin e-postası ek kutuların anahtarını şube ekiyle
   okur ve yazar (`yabanciGunlukAnahtari`: `kontrol:<gün>:<şube>`, `belge:<id>:<bitiş>:30:<şube>`; kaynağa
   `DigestExtraCtx.logKey` ile verilir). Firmaya giden e-posta aynı kalemi eksiz anahtarla bildirir. İki e-posta birbirinin

@@ -25,6 +25,7 @@ import { addDays, todayTR } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
+import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -128,7 +129,8 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     plan.planOp(opts.who ?? users.ali, name, input, { scope: opts.scope ?? "tuzla", now: opts.now });
   const ok = async (name: OpName, input: unknown, opts: { scope?: string } = {}) => {
     const card = await open(name, input, opts);
-    const out = await confirm.confirmOp(users.ali, card.id);
+    // Yüksek riskli kartta çift onay: tutar yeniden yazılır (öteki kartlarda boş)
+    const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
     assert.equal(out.status, "done", out.message);
     return { card, out };
   };
@@ -394,7 +396,16 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.ok(card.lines.some((l) => l.label === "Hesaptan sayılacak" && /^400,00\s₺ \(faturanın tamamı\)$/.test(l.to)), JSON.stringify(card.lines));
     assert.ok(card.lines.some((l) => l.label === "Ödeme günü ve şekli" && l.to.includes("Nakit")), JSON.stringify(card.lines));
     assert.equal(card.lines.some((l) => l.label === "Ödeme günü" || l.label === "Ödeme şekli"), false);
-    const out = await confirm.confirmOp(users.ali, card.id);
+    // Çift onay (AS1-5): tutar yeniden yazılmadan ya da yanlış yazılınca hiçbir şey değişmez, kart beklemede kalır
+    assert.deepEqual(card.confirmAmounts, [{ label: "Faturanın tutarı", amount: 400 }]);
+    for (const typed of [[], ["40"], ["400,01"]]) {
+      const no = await confirm.confirmOp(users.ali, card.id, undefined, typed);
+      assert.equal(no.status, "refused", no.message);
+      assert.match(no.message, /yeniden yazın/);
+    }
+    assert.equal((await opRow(card.id)).status, "pending");
+    assert.equal((await db.select().from(s.invoices).where(eq(s.invoices.id, inv.id)))[0].unpaid, true);
+    const out = await confirm.confirmOp(users.ali, card.id, undefined, ["400"]);
     assert.equal(out.status, "done", out.message);
     assert.match(out.message, /hesaptaki ödemeyle kapandı/);
     assert.ok(out.undoUntil);

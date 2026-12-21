@@ -475,7 +475,8 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
     // Kasadan çıkan faturalı satırın harcamaya yazılması Faturalar'ın eylemi (P10b'ye kadar Aylık harcamalar'ın kapısıyla)
     ["src/server/actions/cash-out-invoices.ts", "/panel/faturalar", 1],
     // Kaydın şubesi (inceleme, 2. tur): seçili kapsamdan bağımsız, kişinin / satırın / defterin şubesi
-    ["src/server/actions/costs.ts", "/panel/personel", 5],
+    // Asistanın dar personel yolları (AS1-5): işe giriş, ücret değişikliği ve geri alması da kişinin şubesiyle
+    ["src/server/actions/costs.ts", "/panel/personel", 8],
     ["src/server/actions/stok-girisi.ts", "/panel/sayim/mal-girisi", 4],
     ["src/server/actions/stok-defteri.ts", "/panel/sayim/eldeki", 9],
     ["src/server/actions/stock.ts", "/panel/sayim", 1],

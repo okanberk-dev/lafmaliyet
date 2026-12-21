@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { isPanelAssistantVia } from "@/lib/activity-via";
 import { BRANCH_ID_MAX, tillBranches, zFormBranch } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { num } from "@/lib/format";
@@ -74,7 +75,7 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
       note: d.note,
       clientKey: d.clientKey,
       // Panel asistanının onay kartından gelen çağrı (ST1-7) kaydı "asistan" kaynağıyla yazar; geri kalan her şey aynı
-      source: currentVia() === "asistan" ? "asistan" : "panel",
+      source: isPanelAssistantVia(currentVia()) ? "asistan" : "panel",
       createdBy: typeof me.id === "number" ? me.id : null,
       createdByName: me.name,
       invoiceId: d.invoiceId ?? null,

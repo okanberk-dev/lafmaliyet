@@ -570,6 +570,59 @@ export const STORE_VAT_GROUP: BranchSettingGroup<StoreVatSetting> = {
   summary: (v) => (v.varsayilan ? `varsayılan ${v.varsayilan}` : "seçilmedi"),
 };
 
+/** Haftalık özetin tabanları, şubenin parasıyla (tam sayı); null: girilmedi, bugünkü sayı geçer */
+export interface OzetTabaniSetting extends Record<string, unknown> {
+  /** Tutarlı maddenin (kasa eksiği) tabanı; girilmemişse WEEKLY_MIN_TL (100) */
+  madde: number | null;
+  /** Stok farkı maddesinin tabanı; girilmemişse WEEKLY_STOCK_MIN_TL (500) */
+  stok: number | null;
+}
+
+/** Tabanın sınırları: tam sayı, şubenin parasıyla. Para birimine göre sınır yok (para birimi sabiti yazılmaz) */
+export const OZET_TABANI_MIN = 1;
+export const OZET_TABANI_MAX = 1_000_000_000;
+
+/** Kayıttaki taban: sınırlar içinde tam sayı; değilse null (girilmemiş sayılır) */
+function readOzetTabani(v: unknown): number | null {
+  return typeof v === "number" && Number.isInteger(v) && v >= OZET_TABANI_MIN && v <= OZET_TABANI_MAX ? v : null;
+}
+
+/**
+ * Kartta yazılan taban: boş → null (bugünkü sayı), değilse sınırlar içinde tam sayı ("1.000" ve "1000" aynı). Yalnız rakam
+ * ve binlik nokta okunur: genel okuyucu (parseNumberTR) "1,000"ı 1, "500%"ü 5 okurdu; yanlış yazım sessizce başka tabana
+ * dönmez, hata verir. Sunucu aynı sınırı ayrıca denetler (saveOzetTabani)
+ */
+export function ozetTabaniGirdisi(text: string): { value: number | null } | { error: string } {
+  const t = text.replace(/[\s\u00a0\u202f]/g, "");
+  if (!t) return { value: null };
+  const m = /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)$/.exec(t);
+  if (!m) return { error: "Tam sayı yazın" };
+  const v = Number(m[2].replaceAll(".", "")) * (m[1] ? -1 : 1);
+  if (v < OZET_TABANI_MIN) return { error: `En az ${OZET_TABANI_MIN}` };
+  if (v > OZET_TABANI_MAX) return { error: "Çok büyük" };
+  return { value: v };
+}
+
+/**
+ * Haftalık özetin tabanı (PN09-taban; docs/HAFTALIK-OZET.md › Başka para birimli şube): para birimi Türk lirası olmayan
+ * şubenin ayrı haftalık özetinde bundan az tutarlı madde yer almaz. Değer şubenin parasıyladır, çevrilmez; ülke ya da
+ * para birimi tablosunda taban yok (sahip yabancı para birimi için sayı vermedi, para dönüşümü yasak). Kart ve yazım
+ * yalnız yabancı para birimli şubede (src/lib/ozet-para.ts ozetTabaniKartiAcik): Türk lirası özeti işletme genelidir,
+ * tabanı bugünkü sayılar. Şubenin kendisinin, "aynı" sunulmaz (iki şubenin parası ayrı olabilir). Eski kayıt yok:
+ * girilmemişken bugünkü sayılar (100 ve 500, şubenin parasıyla), özet bugünkü gibi
+ */
+export const OZET_TABANI_GROUP: BranchSettingGroup<OzetTabaniSetting> = {
+  id: "ozet.taban",
+  label: "Haftalık özetin tabanı",
+  description: "Haftalık özete bundan az tutarlı madde girmez; tutar şubenin parasıyla, çevrilmez.",
+  linkable: false,
+  legacy: "default",
+  legacyKey: null,
+  secretFields: [],
+  read: (raw) => ({ madde: readOzetTabani(raw.madde), stok: readOzetTabani(raw.stok) }),
+  summary: (v) => [v.madde !== null ? `madde ${v.madde}` : null, v.stok !== null ? `stok farkı ${v.stok}` : null].filter(Boolean).join(" · ") || "varsayılan",
+};
+
 /** Şube başına tutulan gruplar (sıra Şube ayarları ekranının sırası) */
 export const BRANCH_SETTING_GROUPS = [
   CASH_REPORT_GROUP,
@@ -586,6 +639,7 @@ export const BRANCH_SETTING_GROUPS = [
   STOCK_LEDGER_GROUP,
   BRANCH_IDENTITY_GROUP,
   STORE_VAT_GROUP,
+  OZET_TABANI_GROUP,
 ] as const;
 
 export type BranchSettingGroupId = (typeof BRANCH_SETTING_GROUPS)[number]["id"];
