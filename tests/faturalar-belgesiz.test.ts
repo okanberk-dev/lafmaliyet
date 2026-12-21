@@ -4,6 +4,8 @@
 // Çalıştırma: npx tsx --test tests/faturalar-belgesiz.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { canHaveDocument } from "../src/app/panel/faturalar/document-rules";
@@ -126,4 +128,17 @@ test("Sayaç öbür süzgeçlere uyar: liste önce ayla, aramayla süzülür", (
   assert.equal(statusCounts(unpaidOnly, docCountOf).undocumented, 1);
   // Hiçbiri belgesiz değilse sayaç 0
   assert.equal(statusCounts(rows.slice(0, 3), docCountOf).undocumented, 0);
+});
+
+test("Faturalar ekranı sayaca ve süzgece belge sayısını verir; Belge ekle yalnız bu süzgeçte (kaynak)", () => {
+  const src = readFileSync(join(process.cwd(), "src/app/panel/faturalar/invoices-client.tsx"), "utf8");
+  // Sayaç durum dışındaki süzgeçlerden geçmiş listeden, belge sayısıyla
+  assert.match(src, /statusCounts\(filtered, docCountOf\)/);
+  assert.match(src, /filtered\.filter\(\(i\) => matchesStatus\(i, status, docCountOf\(i\)\)\)/);
+  // Masaüstü çipi ve telefonun süzgeç sayfası aynı sayıyı gösterir
+  assert.match(src, /value: "belgesiz" as const, label: STATUS_LABEL\.belgesiz, count: filteredUndocumented/);
+  assert.match(src, /<FilterChip active=\{status === "belgesiz"\}[^\n]*count=\{filteredUndocumented\}>/);
+  assert.match(src, /belgesiz: "Belgesi yok"/);
+  // Belgesiz satırda düğme yalnız "Belgesi yok" süzgecinde; öteki görünümler eskisi gibi
+  assert.match(src, /if \(!has && status !== "belgesiz"\) return null;/);
 });
