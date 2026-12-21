@@ -49,6 +49,7 @@ interface Line {
   amount: string;
 }
 
+/** Satırın anahtarı (React key ve iç durum); HTML kimliği satır sırasından gelir: sayaç sunucuda her istekte artar */
 let seq = 0;
 const blank = (): Line => ({ key: ++seq, ingredientId: "", qty: "", unit: "", amount: "" });
 
@@ -336,11 +337,11 @@ export function StockEntryForm({
             <li key={l.key} className="rounded-card border border-line p-3">
               <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                 <IngredientCombobox value={l.ingredientId} onChange={(id) => update(l.key, { ingredientId: id, unit: "" })} groups={groups} unitLabel={unitLabel} label={`${i + 1}. satırın malzemesi`} />
-                <Field label="Miktar" htmlFor={`giris-miktar-${l.key}`}>
-                  <NumberInput id={`giris-miktar-${l.key}`} value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} className="text-base sm:text-sm" placeholder="Ör. 2" />
+                <Field label="Miktar" htmlFor={`giris-miktar-${i}`}>
+                  <NumberInput id={`giris-miktar-${i}`} value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} className="text-base sm:text-sm" placeholder="Ör. 2" />
                 </Field>
-                <Field label="Birim" htmlFor={`giris-birim-${l.key}`}>
-                  <Select id={`giris-birim-${l.key}`} value={l.unit || ing?.units[0]?.unit || ""} disabled={!ing} onChange={(e) => update(l.key, { unit: e.target.value })}>
+                <Field label="Birim" htmlFor={`giris-birim-${i}`}>
+                  <Select id={`giris-birim-${i}`} value={l.unit || ing?.units[0]?.unit || ""} disabled={!ing} onChange={(e) => update(l.key, { unit: e.target.value })}>
                     {(ing?.units ?? []).map((u) => (
                       <option key={u.unit} value={u.unit}>
                         {u.unit}
@@ -354,8 +355,8 @@ export function StockEntryForm({
               </div>
               {sameDayInvoiceLine(invoiceKeys, kind, date, l.ingredientId) ? <Notice tone="warn" risk="veri" size="sm" className="mt-2" title={SAME_DAY_INVOICE_TITLE} text={SAME_DAY_INVOICE_TEXT} /> : null}
               {admin && kind === "giris" ? (
-                <Field label="Tutar, KDV hariç (isteğe bağlı)" htmlFor={`giris-tutar-${l.key}`} hint="Boşsa son alış fiyatıyla tahmini" className="mt-2">
-                  <NumberInput id={`giris-tutar-${l.key}`} value={l.amount} onChange={(e) => update(l.key, { amount: e.target.value })} className="text-base sm:text-sm" />
+                <Field label="Tutar, KDV hariç (isteğe bağlı)" htmlFor={`giris-tutar-${i}`} hint="Boşsa son alış fiyatıyla tahmini" className="mt-2">
+                  <NumberInput id={`giris-tutar-${i}`} value={l.amount} onChange={(e) => update(l.key, { amount: e.target.value })} className="text-base sm:text-sm" />
                 </Field>
               ) : null}
             </li>

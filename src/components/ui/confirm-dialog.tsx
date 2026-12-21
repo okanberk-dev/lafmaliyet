@@ -17,6 +17,7 @@ export function ConfirmDialog({
   description,
   confirmLabel = "Sil",
   pending,
+  confirmDisabled,
   tone = "danger",
 }: {
   open: boolean;
@@ -26,6 +27,8 @@ export function ConfirmDialog({
   description?: ReactNode;
   confirmLabel?: string;
   pending?: boolean;
+  /** Onay düğmesi geçici olarak beklesin (ör. pencerenin ön kontrolü okunurken); Vazgeç her zaman açık */
+  confirmDisabled?: boolean;
   tone?: "danger" | "primary";
 }) {
   return (
@@ -39,7 +42,7 @@ export function ConfirmDialog({
           <Button variant="ghost" onClick={onClose} disabled={pending} data-autofocus className="max-sm:bg-panel">
             Vazgeç
           </Button>
-          <Button variant={tone} onClick={onConfirm} disabled={pending}>
+          <Button variant={tone} onClick={onConfirm} disabled={pending || confirmDisabled}>
             {pending ? "Bekleyin…" : confirmLabel}
           </Button>
         </>
