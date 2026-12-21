@@ -7,6 +7,7 @@ import { STORE_VAT_GROUP } from "@/lib/branch-settings/groups";
 import { ALL_BRANCHES } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { paraBicimi } from "@/lib/format";
+import { barkodDenkleri, denkBul } from "@/lib/gs1";
 import {
   ALT_BIRIM,
   aramaMetni,
@@ -75,9 +76,11 @@ import { UserError } from "@/server/user-error";
  * öbür alanların değişikliği, arşiv, geri alma) birlikte yazılır. Satır yazan her yol aynı işlemde şubenin menü işaretini
  * oynatır (`touchBranchMenu`, KP-22: kasa değişikliği menü ucundan öğrenir); yazım yoksa (değişiklik yok, zaten arşivde)
  * işaret oynamaz. İşlem şubenin satırını kilitleyip iş türünü ve açıklığını
- * yeniden denetler (`subeKilitle`; şube profilinin kilidiyle yarışmasın). Barkod ve stok kodu şubede tekildir (arşivlenmiş dahil):
- * yazım önce denetler, yarışta veritabanının tekil dizini (23505) aynı cümleye çevrilir. Sunucu eylemi ve ekran yok (KP-23);
- * içe aktarma KP-21'de.
+ * yeniden denetler (`subeKilitle`; şube profilinin kilidiyle yarışmasın). Barkod ve stok kodu şubede tekildir (arşivlenmiş dahil;
+ * barkodun denk biçimleri de aynı barkod sayılır, kasanın kuralı: `barkodDenkleri`): yazım önce denetler, yarışta
+ * veritabanının tekil dizini (23505, yalnız tam eşitlik) aynı cümleye çevrilir. Okutulan ya da yazılan kodla bulma önce tam
+ * eşitlikle, yoksa denk biçimlerle ve yalnız tek ürün çıkarsa bulur (`denkBul`; docs/BARKOD.md › Biçim ve sağlama hanesi).
+ * Sunucu eylemi ve ekran yok (KP-23); içe aktarma KP-21'de.
  */
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -130,7 +133,7 @@ export interface YazimSonucu {
 export type KatalogDurumu = "acik" | "satista" | "satis_disi" | "arsiv" | "hepsi";
 
 export interface ListeSecenekleri {
-  /** Ad (içinde), barkod (tam), stok kodu (başı) ya da grup kodu (tam) */
+  /** Ad (içinde), barkod (tam ya da denk biçimi), stok kodu (başı) ya da grup kodu (tam) */
   arama?: string;
   /** Kategori yolunun öneki: kendisi ve altındaki seviyeler ("Bedroom" → "Bedroom > Sheets", "Bedrooms" değil) */
   kategori?: string;
@@ -293,8 +296,9 @@ function listeKosulu(subeId: string, secenek: Pick<ListeSecenekleri, "arama" | "
   const q = aramaMetni(secenek.arama);
   if (q) {
     const ara: (SQL | undefined)[] = [sql`${t.ad} ilike ${`%${likeKacis(q)}%`} escape '\\'`];
+    // Barkod tam ya da denk biçimiyle (12 haneli UPC-A 13 haneli kaydı da listeler; birden çoğu tutarsa hepsi listede)
     const barkod = barkodYaz(q);
-    if (barkod) ara.push(eq(t.barkod, barkod));
+    if (barkod) ara.push(inArray(t.barkod, barkodDenkleri(barkod)));
     const kod = urunKoduYaz(q);
     if (kod) ara.push(sql`${t.sku} like ${`${likeKacis(kod)}%`} escape '\\'`, eq(t.grupKodu, kod));
     kosullar.push(or(...ara));
@@ -331,17 +335,29 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
 }
 
 /**
- * Barkodla ürün (okutulan metin kasanın kuralıyla çevrilir: boşluklar atılır, büyük harf; görünmeyen karakterler de atılır);
- * arşivlenmiş dahil; yoksa null
+ * Barkodun ve denk biçimlerinin şubedeki ürünleri (`barkodDenkleri`: en çok on altı değer, `(branch_id, barkod)` tekil
+ * dizininden tek sorgu); saklanan barkoddan satır. Arşivlenmiş dahil
+ */
+async function denkSatirlari(db: Exec, subeId: string, kod: string): Promise<Map<string, typeof s.perakendeUrunler.$inferSelect>> {
+  const t = s.perakendeUrunler;
+  const rows = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.branchId, subeId), inArray(t.barkod, barkodDenkleri(kod))));
+  return new Map(rows.map((r) => [r.barkod!, r]));
+}
+
+/**
+ * Barkodla ürün (okutulan metin kasanın kuralıyla çevrilir: boşluklar atılır, büyük harf; görünmeyen karakterler de atılır):
+ * önce tam eşitlik; yoksa denk biçimlerden (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E) yalnız tek ürün varsa o
+ * (`denkBul`; birden çoğu varsa null). Arşivlenmiş dahil; yoksa null
  */
 export async function barkodlaBul(kisi: KatalogKisisi, subeId: string, barkod: string, db: DB = getDb()): Promise<PerakendeUrunu | null> {
   await kapi(db, kisi, subeId, false);
   const kod = barkodYaz(aramaMetni(typeof barkod === "string" ? barkod : ""));
   if (!kod) return null;
-  const [r] = await db
-    .select()
-    .from(s.perakendeUrunler)
-    .where(and(eq(s.perakendeUrunler.branchId, subeId), eq(s.perakendeUrunler.barkod, kod)));
+  const satirlar = await denkSatirlari(db, subeId, kod);
+  const r = denkBul(kod, (x) => satirlar.get(x));
   return r ? yanit(r, maliyetGorur(kisi.role)) : null;
 }
 
@@ -368,21 +384,27 @@ function revDegisti(rev: number, beklenen: number | null | undefined): boolean {
   return beklenen != null && rev !== beklenen;
 }
 
-/** Barkodun ve stok kodunun tekillik cümleleri */
-const barkodCakisti = (ad: string) => `Bu barkod bu şubede başka bir üründe: ${ad}`;
+/** Barkodun ve stok kodunun tekillik cümleleri (denk biçimle çakışmada öbür ürünün saklanan barkodu da yazılır) */
+const barkodCakisti = (ad: string, denk?: string) => `Bu barkod bu şubede başka bir üründe: ${denk ? `${ad} (${denk})` : ad}`;
 const skuCakisti = (ad: string) => `Bu stok kodu (SKU) bu şubede başka bir üründe: ${ad}`;
 
-/** Şubede aynı barkodu ya da stok kodunu taşıyan başka ürün varsa cümlesi (arşivlenmiş dahil) */
+/**
+ * Şubede aynı barkodu ya da stok kodunu taşıyan başka ürün varsa cümlesi (arşivlenmiş dahil). Barkodun denk biçimi de
+ * çakışmadır (kasanın kuralı: aynı GTIN iki ürüne yazılamaz; UPC-E ile UPC-A karşılığı da): okutma ikisini ayıramaz. Önce tam
+ * eşitlik söylenir; denk çakışmada öbür ürünün saklanan barkodu cümlededir. Veritabanının tekil dizini yalnız tam eşitliği
+ * tutar: denk biçimin yarışını bu denetim yakalar
+ */
 async function tekillikHatasi(db: Exec, subeId: string, u: { barkod: string | null; sku: string | null }, haric: number | null): Promise<string | null> {
   const t = s.perakendeUrunler;
   const baska = haric === null ? undefined : ne(t.id, haric);
   if (u.barkod) {
-    const [r] = await db
-      .select({ ad: t.ad })
+    const rows = await db
+      .select({ ad: t.ad, barkod: t.barkod })
       .from(t)
-      .where(and(eq(t.branchId, subeId), eq(t.barkod, u.barkod), baska))
-      .limit(1);
-    if (r) return barkodCakisti(r.ad);
+      .where(and(eq(t.branchId, subeId), inArray(t.barkod, barkodDenkleri(u.barkod)), baska))
+      .orderBy(asc(t.id));
+    const r = rows.find((x) => x.barkod === u.barkod) ?? rows[0];
+    if (r) return r.barkod === u.barkod ? barkodCakisti(r.ad) : barkodCakisti(r.ad, r.barkod!);
   }
   if (u.sku) {
     const [r] = await db
@@ -760,9 +782,11 @@ export async function bulmaKapisi(kisi: KatalogKisisi, subeId: string, db: DB = 
 
 /**
  * Okutulan ya da yazılan kodla ürün (ürün bulma ve Ürünler'in okutması): önce barkod tam (kasanın kuralıyla çevrilir), yoksa
- * stok kodu tam. Arşivdeki dahil; yoksa null. Alış maliyeti hiçbir rolün yanıtında yok (ürün bulmada maliyet gösterilmez).
- * `yalnizBarkod`: stok koduna bakılmaz (Ürünler'in arama kutusu: stok kodu orada başıyla aranır, "MC-01" MC-010'u da listeler;
- * yalnız barkodun tam eşleşmesi ürünü doğrudan açar)
+ * stok kodu tam, yoksa barkodun denk biçimi (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E; `denkBul`: yalnız tek ürün
+ * çıkarsa, birden çoğunda bulunamadı). Tam eşitlik (barkod ya da stok kodu) bugünkü gibi önce gelir: denk biçim yalnız hiçbir
+ * şeyin tam tutmadığı kodda bakılır. Arşivdeki dahil; yoksa null. Alış maliyeti hiçbir rolün yanıtında yok (ürün bulmada
+ * maliyet gösterilmez). `yalnizBarkod`: stok koduna bakılmaz (Ürünler'in arama kutusu: stok kodu orada başıyla aranır, "MC-01"
+ * MC-010'u da listeler; yalnız barkodun tam ya da denk eşleşmesi ürünü doğrudan açar)
  */
 export async function koduylaBul(
   kisi: KatalogKisisi,
@@ -778,15 +802,15 @@ export async function koduylaBul(
   const sku = urunKoduYaz(metin);
   if (!barkod && !sku) return null;
   const t = s.perakendeUrunler;
-  if (barkod && barkod.length <= 80) {
-    const [r] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.barkod, barkod)));
-    if (r) return yanit(r, false);
-  }
+  const barkodlu = barkod && barkod.length <= 80 ? await denkSatirlari(db, subeId, barkod) : null;
+  const tam = barkodlu?.get(barkod!);
+  if (tam) return yanit(tam, false);
   if (sku && sku.length <= 80 && !secenek.yalnizBarkod) {
     const [r] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.sku, sku)));
     if (r) return yanit(r, false);
   }
-  return null;
+  const denk = barkodlu ? denkBul(barkod!, (x) => barkodlu.get(x)) : null;
+  return denk ? yanit(denk, false) : null;
 }
 
 /** Kimlikle ürün, ürün bulmanın kapısıyla (personel de; çeşide dokunmak): alış maliyeti hiçbir rolün yanıtında yok */
