@@ -1,11 +1,13 @@
 "use client";
 
 import { AlertTriangle, History, Loader2, Pencil, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { ButtonLink } from "@/components/ui/button";
+import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { SON_OKUTULANLAR_EN_COK } from "@/lib/perakende/urun-ekrani";
@@ -23,7 +25,12 @@ import { DurumRozeti, Fiyat, Nitelikler, StokBilgisi, type Bicim } from "./urun-
  * DataWedge dize biçimi; klavye gibi okuyucunun tuş patlaması sayfa kancasıyla); kod elle yazılıp Enter'la da aranır. Arşivdeki
  * ürün "Arşivde" uyarısıyla; bilinmeyen kod "Bu barkod kataloğda yok" (katalog.yonet'i olana "Ürün ekle", barkod dolu).
  * Personel düzenleyemez; alış maliyeti hiç kimseye gösterilmez (yanıtta yok). Kör sayımda adet sunucudan hiç gelmez. Son
- * okutulanlar yalnız bu oturumda (sekmenin sessionStorage'ı), en çok 10
+ * okutulanlar yalnız bu oturumda (sekmenin sessionStorage'ı), en çok 10.
+ *
+ * Kamerayla (KP-47b; docs/BARKOD.md › Kamerayla okutma) tek seferlik: pencere kodu okuyunca okutmayı durdurur ve ekranın
+ * aramasını bekler. Bulunursa pencere kendiliğinden kapanır, kart görünür alana gelir; bulunamazsa ya da bağlantı
+ * yoksa pencere açık kalır, cümleyi ve "Yeniden okut"u (kataloğu yönetende "Ürün ekle"yi de) gösterir. Kameranın
+ * okuyamadığı kod (sağlaması tutmayan EAN) stok kodu diye aranmaz: kamera simgeyi bilir, bu bir yanlış okumadır
  */
 
 interface SonOkutulan {
@@ -35,12 +42,29 @@ interface SonOkutulan {
 
 type Durum = { tur: "bos" } | { tur: "kart"; kart: UrunKarti } | { tur: "yok"; kod: string } | { tur: "hata"; metin: string };
 
+/** Bilinmeyen kodla yeni ürün formu (barkod dolu) */
+const yeniUrunAdresi = (kod: string) => `${MAGAZA_URUNLER_YOLU}/yeni?barkod=${encodeURIComponent(kod)}`;
+
 export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKodlu }: { subeId: string; kisiId: number; b: Bicim; katalogYonet: boolean; okuyucu: boolean; kdvKodlu: boolean }) {
   const m = urunMetinleri(b.dil);
+  const router = useRouter();
   const anahtar = `asilpos.urunbul.son:${subeId}:${kisiId}`;
   const [durum, setDurum] = useState<Durum>({ tur: "bos" });
   const [bekliyor, setBekliyor] = useState(false);
   const [son, setSon] = useState<SonOkutulan[]>([]);
+  /** Kameranın bulduğu ürünün kartı, pencere kapanınca görünür alana kaydırılacak */
+  const kartaKaydir = useRef(false);
+
+  // Kamera penceresi kart çizilirken kapanır (aynı çizim); kaydırma ondan sonra
+  useEffect(() => {
+    if (durum.tur !== "kart" || !kartaKaydir.current) return;
+    const id = durum.kart.urun.id;
+    const t = setTimeout(() => {
+      kartaKaydir.current = false;
+      document.querySelector(`[data-urun-karti="${id}"]`)?.scrollIntoView({ block: "nearest" });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [durum]);
 
   // Oturumun son okutulanları sayfa açılınca okunur (sunucu çiziminde depo yok: ilk çizim boş liste)
   useEffect(() => {
@@ -67,35 +91,56 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
     });
   };
 
-  const goster = async (f: () => ReturnType<typeof magazaUrunBul>, kod: string) => {
+  /**
+   * Ürünü arar, sonucu ekrana yazar ve kamera penceresine yanıtını döndürür (src/lib/barkod/yanit.ts): bulunduysa kabul
+   * (pencere kapanır), bulunamadıysa ya da hata olduysa ret (pencere cümleyi gösterir). `kamera`: kart görünür alana gelsin
+   */
+  const goster = async (f: () => ReturnType<typeof magazaUrunBul>, kod: string, kamera = false): Promise<OkutmaYaniti> => {
     setBekliyor(true);
     try {
       const r = await f();
-      if (!r.ok) setDurum({ tur: "hata", metin: hataMetni(r.metin, b.dil) });
-      else if (!r.kart) setDurum({ tur: "yok", kod });
-      else {
-        setDurum({ tur: "kart", kart: r.kart });
-        sonaEkle(r.kart, kod || r.kart.urun.barkod || r.kart.urun.sku || "");
+      if (!r.ok) {
+        const metin = hataMetni(r.metin, b.dil);
+        setDurum({ tur: "hata", metin });
+        return { tur: "ret", metin };
       }
+      if (!r.kart) {
+        setDurum({ tur: "yok", kod });
+        // Pencerede "Yeniden okut" kendiliğinden; kataloğu yönetene "Ürün ekle" (pencere kapanır, barkod dolu form)
+        const urunEkle = { ad: m.urunEkle, onSec: () => router.push(yeniUrunAdresi(kod)) };
+        return { tur: "ret", metin: `${m.bulunamadi}. ${m.bulunamadiAciklama(kod)}`, ...(katalogYonet ? { eylemler: [urunEkle] } : {}) };
+      }
+      kartaKaydir.current = kamera;
+      setDurum({ tur: "kart", kart: r.kart });
+      sonaEkle(r.kart, kod || r.kart.urun.barkod || r.kart.urun.sku || "");
+      return { tur: "kabul", ad: r.kart.urun.ad };
     } catch {
       setDurum({ tur: "hata", metin: m.bulHatasi });
+      return { tur: "ret", metin: m.bulHatasi };
     } finally {
       setBekliyor(false);
     }
   };
 
-  const okut = (kod: string) => {
-    if (kod.trim()) void goster(() => magazaUrunBul(subeId, kod), kod.trim());
-  };
+  const okut = (kod: string, kamera = false): Promise<OkutmaYaniti> | undefined => (kod.trim() ? goster(() => magazaUrunBul(subeId, kod), kod.trim(), kamera) : undefined);
   const ac = (id: number) => void goster(() => magazaUrunKarti(subeId, id), "");
 
-  useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => okut(o.kod), onHata: (h) => okut(h.kod), tekrarSustur: false });
+  useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => void okut(o.kod), onHata: (h) => void okut(h.kod), tekrarSustur: false });
 
   return (
     <div className="flex flex-col gap-4" lang={b.dil} data-urun-bul="">
       <div className="flex flex-col gap-1">
         <span className="text-[13px] font-medium text-ink-soft">{m.okutEtiket}</span>
-        <OkutmaKutusu dil={b.dil} onOkut={(o) => okut(o.kod)} onHata={(h) => (h.kod.trim() ? okut(h.kod) : undefined)} tekrarSustur={false} id="urun-bul-kutu" kamera={okuyucu} />
+        <OkutmaKutusu
+          dil={b.dil}
+          onOkut={(o) => (o.kaynak === "kamera" ? okut(o.kod, true) : void okut(o.kod))}
+          onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? void okut(h.kod) : undefined)}
+          tekrarSustur={false}
+          id="urun-bul-kutu"
+          kamera={okuyucu}
+          kameraOtomatik
+          kameraGorunumu={{ kip: "tek" }}
+        />
       </div>
       <div aria-live="polite" className="flex flex-col gap-4">
         {bekliyor ? (
@@ -118,7 +163,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
             <p className="text-sm break-all text-ink-soft">{m.bulunamadiAciklama(durum.kod)}</p>
             {katalogYonet ? (
               <div>
-                <ButtonLink href={`${MAGAZA_URUNLER_YOLU}/yeni?barkod=${encodeURIComponent(durum.kod)}`} variant="primary" size="lg" data-urun-ekle="">
+                <ButtonLink href={yeniUrunAdresi(durum.kod)} variant="primary" size="lg" data-urun-ekle="">
                   <Plus size={18} aria-hidden="true" />
                   {m.urunEkle}
                 </ButtonLink>

@@ -321,10 +321,11 @@ yanıtları kendi başlığını taşır: fotoğrafın `default-src 'none'; sand
 - **Tek sayfa eki: kamerayla barkod okutma** (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): tarayıcının kendi
   barkod algılayıcısı olmayan telefon ve bilgisayarda (iPhone Safari, masaüstü Linux ve Windows Chrome) okuyucu
   WebAssembly'dir; panelin kendi kökeninden iner (`public/barkod/`, CDN yok) ve derlenmesi `script-src`'de
-  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen mağaza sayfalarının başlığındadır (sayım, mal kabul ve
-  stok çıkışı belgesi, Ürün bul; `src/lib/csp.ts` › `WASM_YOLLARI`); başka hiçbir yönerge değişmez (`'unsafe-eval'`,
-  `blob:`, başka köken yok). Öbür bütün adreslerin başlığı önceki gibidir; iki kipte de `tests/csp.test.ts` bütün sayfa
-  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu dört adres
+  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen yedi mağaza sayfasının başlığındadır (sayım, mal kabul
+  ve stok çıkışı belgesi, Ürün bul, Ürünler, yeni ürün ve ürün sayfası; içe aktarma sayfası değil; `src/lib/csp.ts` ›
+  `WASM_YOLLARI`); başka hiçbir yönerge değişmez (`'unsafe-eval'`, `blob:`, başka köken yok). Öbür bütün adreslerin
+  başlığı önceki gibidir; iki kipte de `tests/csp.test.ts` bütün sayfa
+  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu yedi adres
   kafe (Tuzla, Marina) ya da "Tümü" seçiliyken de izinli başlığı alır, orada yalnız kapıyı gösterir ve kod yüklemez.
   İzin **belgeye** de bağlıdır (başlık belgeyle gelir, Next'in yumuşak geçişi belgeyi değiştirmez): mağaza sayfasında
   açılan belgede, oradan yumuşak geçişle gidilen öbür ekranlarda da (kafelerinkiler dahil) sekme yenilenene dek sürer;

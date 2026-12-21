@@ -44,6 +44,7 @@ import {
 } from "../src/lib/barkod/kamera";
 import { kameraSonucunuBildir, TITRESIM } from "../src/components/barkod/geri-bildirim";
 import { KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI } from "../src/lib/barkod/kamera-anahtar";
+import { KAMERA_TASLAK_ANAHTARI, KAMERA_TASLAK_EN_ESKI_MS, kameraTaslagiOku, kameraTaslagiYaz } from "../src/lib/barkod/kamera-taslak";
 import { BARKOD_KALIPLARI, BARKOD_METINLERI, barkodMetinleri, kameraHataMetni } from "../src/lib/barkod/metin";
 import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
 import { yanitCoz } from "../src/lib/barkod/yanit";
@@ -605,4 +606,54 @@ test("sayım ve fiş ekranı: kamera sürekli ve listeli; katalogda olmayan uyar
   // Sayfanın kendisi değişmez: "Adedi düzelt" ve son okutmalar yerinde
   assert.match(ekran, /duzeltmeOgesi\(x, yeniAdet\)/);
   assert.match(ekran, /data-okutma-satiri=\{x\.barkod \?\? ""\}/);
+});
+
+test("ürün formunun kamera taslağı: aynı sayfa, iki dakikadan genç, tutarsız; okununca bir kez", () => {
+  assert.equal(KAMERA_TASLAK_ANAHTARI, "asilpos.urun-formu.kamera-taslak");
+  assert.equal(KAMERA_TASLAK_EN_ESKI_MS, 120_000);
+  assert.notEqual(KAMERA_TASLAK_ANAHTARI, KAMERA_YENILE_ANAHTARI);
+  const yol = "/panel/magaza/urunler/yeni";
+  const ham = kameraTaslagiYaz(yol, 1_000, { ad: "Towel", barkod: EAN13, aktif: false });
+  assert.deepEqual(JSON.parse(ham), { yol, an: 1_000, alanlar: { ad: "Towel", barkod: EAN13, aktif: false } });
+  assert.deepEqual(kameraTaslagiOku(ham, yol, 1_000), { ad: "Towel", barkod: EAN13, aktif: false });
+  assert.deepEqual(kameraTaslagiOku(ham, yol, 1_000 + 119_999), { ad: "Towel", barkod: EAN13, aktif: false });
+  assert.equal(kameraTaslagiOku(ham, yol, 1_000 + 120_000), null, "iki dakika ve üstü eskidir");
+  assert.equal(kameraTaslagiOku(ham, yol, 999), null, "saat geri gittiyse yok");
+  assert.equal(kameraTaslagiOku(ham, "/panel/magaza/urunler/7", 1_500), null, "başka sayfanın taslağı");
+  for (const bozuk of [null, "", "{", "null", "[]", "7", JSON.stringify({ yol }), JSON.stringify({ yol, an: "1000", alanlar: {} }), JSON.stringify({ yol, an: 1_000, alanlar: [] }), JSON.stringify({ yol, an: 1_000, alanlar: null })]) {
+    assert.equal(kameraTaslagiOku(bozuk, yol, 1_500), null, String(bozuk));
+  }
+  // Tutarlar (fiyat, liste fiyatı, alış maliyeti) cihazda saklanmaz: yazılmaz, depoda olsa da okunmaz
+  const tutarli = kameraTaslagiYaz(yol, 1_000, { ad: "Towel", fiyat: "1990", liste: "2490", alis: "900", listeFiyati: 2490, alisMaliyeti: 900 });
+  assert.deepEqual(JSON.parse(tutarli).alanlar, { ad: "Towel" });
+  const elle = JSON.stringify({ yol, an: 1_000, alanlar: { ad: "Towel", fiyat: "1990", alis: "900" } });
+  assert.deepEqual(kameraTaslagiOku(elle, yol, 1_500), { ad: "Towel" });
+});
+
+test("tek seferlik ekranlar: Ürün bul, Ürünler araması ve ürün formu kamerayla; yanıt pencereye döner", () => {
+  // Ürün bul: kameranın okutması aramanın sözünü döndürür (pencere "Aranıyor…" der); elle ve okuyucuyla okutma bugünkü gibi
+  const bul = read("src/components/magaza/urun-bul-ekrani.tsx");
+  assert.match(bul, /onOkut=\{\(o\) => \(o\.kaynak === "kamera" \? okut\(o\.kod, true\) : void okut\(o\.kod\)\)\}/);
+  assert.match(bul, /kamera=\{okuyucu\}\s+kameraOtomatik\s+kameraGorunumu=\{\{ kip: "tek" \}\}/);
+  // Kameranın okuyamadığı kod (sağlaması tutmayan EAN) stok kodu diye aranmaz
+  assert.match(bul, /onHata=\{\(h\) => \(h\.kaynak !== "kamera" && h\.kod\.trim\(\) \? void okut\(h\.kod\) : undefined\)\}/);
+  assert.match(bul, /return \{ tur: "kabul", ad: r\.kart\.urun\.ad \};/);
+  assert.match(bul, /const urunEkle = \{ ad: m\.urunEkle, onSec: \(\) => router\.push\(yeniUrunAdresi\(kod\)\) \};/);
+  assert.match(bul, /\.\.\.\(katalogYonet \? \{ eylemler: \[urunEkle\] \} : \{\}\)/, "Ürün ekle yalnız kataloğu yönetene");
+  assert.match(bul, /return \{ tur: "ret", metin: m\.bulHatasi \};/, "bağlantı hatası");
+  assert.match(bul, /scrollIntoView\(\{ block: "nearest" \}\)/, "kameranın bulduğu kart görünür alanda");
+  // Ürünler: kamera düğmesi arama kutusuyla Ara arasında, yalnız okuyucu etkinken; bulunmazsa "Listede ara"
+  const arama = read("src/components/magaza/urun-arama.tsx");
+  assert.match(arama, /\{okuyucu \? <KameraDugmesi dil=\{dil\} tekrarSustur=\{false\} onOkut=\{kameradan\} className="h-11 min-w-11" \/> : null\}\s*<Button type="submit"/);
+  assert.match(arama, /return \{ tur: "ret", metin: r\.ok \? m\.bulunamadi : hataMetni\(r\.metin, dil\), eylemler: \[listedeAra\] \};/);
+  assert.match(arama, /if \(r\.ok && r\.id != null\) \{\s*router\.push\(urunYolu\(r\.id\)\);\s*return \{ tur: "kabul" \};/);
+  // Ürün formu: okutulan kod Barkod alanına (okuyucuyla aynı yol), kayıt yok; sayfa yenilenecekse önce sorulur, yazılanlar saklanır
+  const form = read("src/components/magaza/urun-formu.tsx");
+  assert.match(form, /<KameraDugmesi dil=\{dil\} ad=\{bm\.kameraBarkodAlani\} tekrarSustur=\{false\} onOkut=\{kameradan\} onHata=\{okunamadi\} yenileme=\{\{ onay: true, once: taslagiSakla \}\} className="h-11 min-w-11" \/>/);
+  assert.match(form, /useBarkodOkuyucu\(\{ etkin: okuyucu, onOkut: \(o\) => barkodaYaz\(o\.kod\), onHata: okunamadi, tekrarSustur: false \}\);/);
+  assert.match(form, /const kameradan = \(o: Okutma\): OkutmaYaniti => \{\s*barkodaYaz\(o\.kod\);\s*return \{ tur: "kabul" \};/);
+  const sakla = form.slice(form.indexOf("const taslagiSakla = () => {"), form.indexOf("\n  };", form.indexOf("const taslagiSakla = () => {")));
+  assert.ok(sakla.includes("kameraTaslagiYaz(location.pathname, Date.now(), {"), "taslak sayfanın yoluyla");
+  assert.doesNotMatch(sakla, /\b(?:fiyat|liste|alis)\b/, "tutarlar taslağa girmez");
+  assert.match(form, /kameraTaslagiOku\(sessionStorage\.getItem\(KAMERA_TASLAK_ANAHTARI\), location\.pathname, Date\.now\(\)\);\s*sessionStorage\.removeItem\(KAMERA_TASLAK_ANAHTARI\);/, "okununca silinir");
 });

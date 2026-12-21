@@ -214,6 +214,8 @@ test("asistan ekranı (PEL-3): script-src gevşemez (blob:, data:, uzak köken, 
   // Mikrofon panelde kendi kökenine açık (bas-konuş); panel dışında kapalı
   const config = read("next.config.ts");
   assert.match(config, /const PANEL_PERMISSIONS = \{ key: "Permissions-Policy", value: "camera=\(self\), microphone=\(self\)/);
+  // Kamera penceresi açıkken ekran kararmaz (Screen Wake Lock): başlık bu özelliği hiç kapatmaz, varsayılanı (self) geçer
+  assert.doesNotMatch(config, /screen-wake-lock=\(\)/, "ekranın açık kalması kapatılmamış");
 });
 
 test("img-src'teki site kökü LAFFOGATO_URL'den; https değilse eklenmez", () => {
@@ -294,7 +296,11 @@ test("WebAssembly izni olmayan sayfaların başlığı KP-47b'den önceyle bayt 
       }
       assert.deepEqual(h, ONCEKI[kip], `${kip} ${yol}: kafelerin, "Tümü"nün ve mağazanın öbür sayfalarının başlığı değişmez`);
     }
-    assert.deepEqual(wasmli, ["/panel/magaza/mal-kabul/7", "/panel/magaza/sayim/7", "/panel/magaza/stok-cikisi/7", "/panel/magaza/urun-bul"], "yalnız kamerayı açabilen mağaza sayfaları");
+    assert.deepEqual(
+      wasmli,
+      ["/panel/magaza/mal-kabul/7", "/panel/magaza/sayim/7", "/panel/magaza/stok-cikisi/7", "/panel/magaza/urun-bul", "/panel/magaza/urunler", "/panel/magaza/urunler/7", "/panel/magaza/urunler/yeni"],
+      "yalnız kamerayı açabilen mağaza sayfaları",
+    );
   }
 });
 
@@ -305,7 +311,7 @@ test("kamera sayfalarında tek fark script-src'deki 'wasm-unsafe-eval'; 'unsafe-
     assert.notDeepEqual(beklenen, ONCEKI[kip]);
     assert.deepEqual(cspHeaders({ enforce, dev: false, env: {}, wasm: true }), beklenen, kip);
     const kurallar = sayfaCspKurallari({ enforce, dev: false, env: {} });
-    for (const yol of ["/panel/magaza/sayim/12", "/panel/magaza/mal-kabul/3", "/panel/magaza/stok-cikisi/45", "/panel/magaza/urun-bul"]) {
+    for (const yol of ["/panel/magaza/sayim/12", "/panel/magaza/mal-kabul/3", "/panel/magaza/stok-cikisi/45", "/panel/magaza/urun-bul", "/panel/magaza/urunler", "/panel/magaza/urunler/7", "/panel/magaza/urunler/yeni"]) {
       const h = yolunBasliklari(kurallar, yol);
       assert.deepEqual(h, beklenen, `${kip} ${yol}: başlık adları aynı, hiçbiri iki kez gitmez`);
       const politika = directives(header(h, enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only")!);
@@ -318,7 +324,7 @@ test("kamera sayfalarında tek fark script-src'deki 'wasm-unsafe-eval'; 'unsafe-
   assert.equal(tek.filter((h) => h.key === "Content-Security-Policy").length, 1);
 });
 
-test("WebAssembly yolları: next.config kalıbı ile tarayıcıdaki desen aynı yolları tanır; yalnız belge ve Ürün bul", () => {
+test("WebAssembly yolları: next.config kalıbı ile tarayıcıdaki desen aynı yolları tanır; yalnız belge, Ürün bul ve ürün ekranları", () => {
   const ornek = [
     "/panel/magaza/sayim/7",
     "/panel/magaza/sayim/1234567890",
@@ -335,6 +341,9 @@ test("WebAssembly yolları: next.config kalıbı ile tarayıcıdaki desen aynı 
     "/panel/magaza/urun-bul/x",
     "/panel/magaza/urunler",
     "/panel/magaza/urunler/7",
+    "/panel/magaza/urunler/yeni",
+    "/panel/magaza/urunler/ice-aktar",
+    "/panel/magaza/urunler/7/x",
     "/panel",
     "/panel/kasa",
     "/giris",
@@ -344,9 +353,16 @@ test("WebAssembly yolları: next.config kalıbı ile tarayıcıdaki desen aynı 
     const config = WASM_YOLLARI.some((y) => yolEsle(y.source, { strict: true })(yol.replace(/\/$/, "")) !== false);
     assert.equal(wasmYoluMu(yol), config, yol);
   }
-  assert.deepEqual(
-    ornek.filter(wasmYoluMu),
-    ["/panel/magaza/sayim/7", "/panel/magaza/sayim/1234567890", "/panel/magaza/sayim/7/", "/panel/magaza/mal-kabul/3", "/panel/magaza/stok-cikisi/4", "/panel/magaza/urun-bul"],
-  );
+  assert.deepEqual(ornek.filter(wasmYoluMu), [
+    "/panel/magaza/sayim/7",
+    "/panel/magaza/sayim/1234567890",
+    "/panel/magaza/sayim/7/",
+    "/panel/magaza/mal-kabul/3",
+    "/panel/magaza/stok-cikisi/4",
+    "/panel/magaza/urun-bul",
+    "/panel/magaza/urunler",
+    "/panel/magaza/urunler/7",
+    "/panel/magaza/urunler/yeni",
+  ]);
   assert.ok(!fullDirectives({ dev: false, env: {} })["script-src"].includes("'wasm-unsafe-eval'"), "öntanımlı politika WebAssembly'ye izin vermez");
 });

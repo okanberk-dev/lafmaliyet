@@ -145,7 +145,12 @@ function kameraAcanlar(): string[] {
 
 test("kamera yalnız izin listesindeki mağaza ekranlarında; WebAssembly izni tam olarak onları çizen sayfaların yollarında", () => {
   const acanlar = kameraAcanlar();
-  assert.deepEqual(acanlar.sort(), ["src/components/magaza/sayim-ekrani.tsx", "src/components/magaza/urun-bul-ekrani.tsx"]);
+  assert.deepEqual(acanlar.sort(), [
+    "src/components/magaza/sayim-ekrani.tsx",
+    "src/components/magaza/urun-arama.tsx",
+    "src/components/magaza/urun-bul-ekrani.tsx",
+    "src/components/magaza/urun-formu.tsx",
+  ]);
   for (const f of acanlar) assert.ok(IZIN_LISTESI.includes(f), `${f} izin listesinde değil`);
   // Her sayfanın (ve üstündeki yerleşimlerin) içe aktarma kapanışı
   const kapanis = new Map<string, boolean>();

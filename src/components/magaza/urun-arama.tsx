@@ -4,9 +4,13 @@ import { Loader2, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { KameraDugmesi } from "@/components/barkod/kamera-dugmesi";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Button } from "@/components/ui/button";
 import { fieldControl, Select } from "@/components/ui/form";
+import { barkodMetinleri } from "@/lib/barkod/metin";
+import type { Okutma } from "@/lib/barkod/okutma";
+import type { OkutmaEylemi, OkutmaYaniti } from "@/lib/barkod/yanit";
 import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { listeAdresi, type ListeDurumu } from "@/lib/perakende/urun-ekrani";
 import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
@@ -19,10 +23,14 @@ import { magazaUrununuAc } from "@/server/actions/magaza-urun";
  * Enter'a basılan kod bir ürünün barkoduyla TAM tutarsa ürün doğrudan açılır; tutmazsa liste aranır (stok kodu da listede:
  * "MC-01" MC-010'u da getirir).
  * Klavye gibi okuyucunun (Zebra DataWedge, KP-47a) tuş patlaması sayfa kancasıyla yakalanır (kutu odakta olmasa da); dize
- * biçimi kutuya yazar ve Enter gönderir: ikisi aynı yola düşer
+ * biçimi kutuya yazar ve Enter gönderir: ikisi aynı yola düşer.
+ * Kamerayla (KP-47b; docs/BARKOD.md › Kamerayla okutma; yalnız okuyucu etkinken) tek seferlik: okutulan kod bir ürünün
+ * barkoduysa pencere kapanır, ürün açılır; değilse pencere açık kalır, "Yeniden okut" ve "Listede ara"yı (pencere kapanır,
+ * kod kutuya yazılır, liste aranır: stok kodu eşleşmesi için) sunar
  */
 export function UrunArama({ subeId, dil, okuyucu, q, durum, kategori }: { subeId: string; dil: SubeDili; okuyucu: boolean; q: string; durum: ListeDurumu; kategori: string | null }) {
   const m = urunMetinleri(dil);
+  const bm = barkodMetinleri(dil);
   const router = useRouter();
   const [metin, setMetin] = useState(q);
   const [bekliyor, setBekliyor] = useState(false);
@@ -50,6 +58,24 @@ export function UrunArama({ subeId, dil, okuyucu, q, durum, kategori }: { subeId
     } finally {
       setBekliyor(false);
     }
+  };
+
+  /** Kameranın okuttuğu kod: pencere yanıt gelene kadar bekler (bağlantı hatası: pencerenin arama hatası) */
+  const kameradan = async (o: Okutma): Promise<OkutmaYaniti> => {
+    const r = await magazaUrununuAc(subeId, o.kod);
+    if (r.ok && r.id != null) {
+      router.push(urunYolu(r.id));
+      return { tur: "kabul" };
+    }
+    const listedeAra: OkutmaEylemi = {
+      ad: bm.kameraListedeAra,
+      onSec: () => {
+        setMetin(o.kod);
+        setHata(null);
+        router.push(listeAdresi(MAGAZA_URUNLER_YOLU, { q: o.kod, durum, kategori }));
+      },
+    };
+    return { tur: "ret", metin: r.ok ? m.bulunamadi : hataMetni(r.metin, dil), eylemler: [listedeAra] };
   };
 
   useBarkodOkuyucu({
@@ -104,6 +130,7 @@ export function UrunArama({ subeId, dil, okuyucu, q, durum, kategori }: { subeId
             </button>
           ) : null}
         </div>
+        {okuyucu ? <KameraDugmesi dil={dil} tekrarSustur={false} onOkut={kameradan} className="h-11 min-w-11" /> : null}
         <Button type="submit" variant="dark" size="lg" disabled={bekliyor} data-urun-ara-dugme="">
           {bekliyor ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
           {m.ara}
