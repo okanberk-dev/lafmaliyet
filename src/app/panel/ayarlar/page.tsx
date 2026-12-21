@@ -13,8 +13,6 @@ import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { InfoTip, Skeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { logPerson } from "@/lib/activity-person";
-import { activityViaView } from "@/lib/activity-via";
 import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
@@ -25,7 +23,7 @@ import { todayTR } from "@/lib/reminders";
 import { currentMonthTR, shiftMonth, type Model } from "@/lib/calc/engine";
 import { dateTimeTR } from "@/lib/format";
 import { missedPingShown } from "@/lib/site-orders/follow";
-import { activityActionLabel } from "@/lib/import-labels";
+import { dayLabeler, logBranchLabeler, logEntryOf } from "@/lib/islem-gecmisi";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { formatPanelVersion, PANEL_VERSION, panelCommit } from "@/lib/version";
 import { requireAdmin } from "@/server/auth/dal";
@@ -440,22 +438,6 @@ async function SiteLinksCard() {
   );
 }
 
-const TZ = "Europe/Istanbul";
-/** Kafenin saatine göre gün anahtarı (YYYY-MM-DD) */
-const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
-
-/** İşlem geçmişi gün başlıkları: "Bugün", "Dün", "17 Ekim 2026 Cumartesi" */
-function dayLabeler(now: Date) {
-  const today = dayKey(now);
-  const yesterday = dayKey(new Date(now.getTime() - 86_400_000));
-  return (d: Date) => {
-    const k = dayKey(d);
-    if (k === today) return "Bugün";
-    if (k === yesterday) return "Dün";
-    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
-  };
-}
-
 /**
  * Değerleme önizlemesinin satırları: sayımı olan her ay için ay sonu fiyatıyla tutar ve o aya kadarki her başlangıç
  * seçeneğiyle FIFO tutarı (başlangıçtan önceki sayım ay sonu fiyatıyla taşındığı için FIFO tutarı başlangıca bağlı)
@@ -506,12 +488,7 @@ async function SettingsContent() {
   ]);
   // Birden çok şube açıkken kaydın şubesi satırda ("Tümü"de şube adı; şube seçiliyken yalnız işletme geneli kayıtlarda)
   const branchNames = new Map(branches.map((b) => [b.id, b.name]));
-  const manyBranches = branches.filter((b) => b.active).length > 1;
-  const logBranch = (id: string | null): string | null => {
-    if (!manyBranches) return null;
-    if (scope === ALL_BRANCHES) return id ? (branchNames.get(id) ?? id) : null;
-    return id ? null : "İşletme geneli";
-  };
+  const logBranch = logBranchLabeler(branches, scope);
   const accountById = new Map(accounts.map((a) => [a.id, a]));
   const productCount = new Map<number, number>();
   for (const p of model.ds.products) productCount.set(p.categoryId, (productCount.get(p.categoryId) ?? 0) + 1);
@@ -599,23 +576,7 @@ async function SettingsContent() {
       <div className="grid gap-4 lg:gap-6 @5xl:grid-cols-2">
         <CategoriesEditor categories={model.categories.map((c) => ({ id: c.id, name: c.name, count: productCount.get(c.id) ?? 0 }))} />
         <div className="space-y-2">
-        <ActivityLog
-          entries={log.map((l) => ({
-            id: l.id,
-            at: dateTimeTR(l.at),
-            iso: l.at.toISOString(),
-            day: dayKey(l.at),
-            dayLabel: dayLabel(l.at),
-            time: l.at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }),
-            userName: l.userName,
-            person: logPerson(l.userName, (l.userId !== null && accountById.get(l.userId)) || null, accounts),
-            viaAssistant: activityViaView(l.via) !== null,
-            via: activityViaView(l.via),
-            action: activityActionLabel(l.action),
-            detail: l.detail,
-            branch: logBranch(l.branchId),
-          }))}
-        />
+        <ActivityLog entries={log.map((l) => logEntryOf(l, { accounts, accountById, dayLabel, branch: logBranch }))} />
         {noBranchLogs?.n ? <p className="px-1 text-xs text-ink-mute">{noBranchLogs.n} şubesiz kayıt · Tümü&apos;de; bu şubenin geçmişinde değil.</p> : null}
         </div>
       </div>

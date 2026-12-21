@@ -4,35 +4,22 @@ import {
   Activity,
   ArrowDown,
   ArrowUp,
-  Bell,
-  ClipboardList,
-  Coffee,
   ExternalLink,
-  FileText,
   History,
-  MicVocal,
-  Package,
   Percent,
   Plus,
-  PlugZap,
   QrCode,
-  Receipt,
   Ruler,
   Save,
-  Settings as SettingsIcon,
   Tags,
   Trash2,
   Undo2,
-  UserRound,
   Utensils,
-  Wallet,
-  type LucideIcon,
 } from "lucide-react";
 import { useDeferredValue, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { tryAction } from "@/components/ui/action-error";
-import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -40,7 +27,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { clearQuery, FilterBar, fold, matches, SearchField, useQueryState, useQueryText } from "@/components/ui/filters";
 import { FloatingBar } from "@/components/ui/floating-bar";
 import { Field, Input, NumberInput, Select } from "@/components/ui/form";
-import { type PastelTone } from "@/components/ui/icon-tile";
 import { EmptyState, InfoTip } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Pagination, usePaged } from "@/components/ui/pagination";
@@ -48,6 +34,7 @@ import { Terim } from "@/components/ui/terim";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import type { Settings } from "@/lib/calc/types";
+import type { LogEntry } from "@/lib/islem-gecmisi";
 import { monthLabel, num, pct, tl } from "@/lib/format";
 import { isMonthSettingKey, sgkOffLegal, sgkOffLegalText, sgkRateMonths, unionClosedMonths } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
@@ -57,6 +44,8 @@ import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
 import { ALL_FIELDS, isClean, MEASURE_FIELDS, parseField, PERSONNEL_FIELDS, problemOf, RATE_FIELDS, shown, textsOf, toText, type FieldDef, type NumericKey } from "./fields";
 import { defaultEffective, EffectivePicker, type Effective, type EffectiveMonths } from "./effective-picker";
 import { changed, impactModel, settingsImpact, type Change, type ImpactData, type SettingsImpact } from "./impact";
+import { groupByDay, kindOf, LOG_KINDS, LogDays, OTHER_KIND } from "./activity-days";
+import { OlderActivity } from "./older-activity";
 import { revealSettingsField, SectionCard } from "./section-card";
 import { categoriesSummary, logSummary, mealCardSummary, measuresSummary, ratesSummary } from "./summaries";
 
@@ -776,67 +765,17 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
 
 // ---------------------------------------------------------------- İşlem geçmişi
 
-export type LogEntry = {
-  id: number;
-  /** "19.10.2026 21:56" (ipucu) */
-  at: string;
-  iso: string;
-  /** Gün anahtarı (YYYY-MM-DD) ve başlığı ("Bugün", "Dün", "17 Ekim 2026 Cumartesi") */
-  day: string;
-  dayLabel: string;
-  time: string;
-  userName: string | null;
-  /** Kayıttaki ad; ad tek başına yanıltabiliyorsa hesabın e-postası (src/lib/activity-person.ts) */
-  person: { name: string; email: string | null; label: string };
-  /** Panel asistanının onay kartından yapıldı (docs/ASISTAN-ISLEMLER.md › İşlem geçmişi) */
-  viaAssistant?: boolean;
-  /**
-   * Aracının görünüşü (src/lib/activity-via.ts): parantez içindeki metin ("asistan aracılığıyla", "sesli", "yazılı") ve
-   * kişi adına asistan mı ("Asistan (adına: <kişi>)"). Çok adımlı planın adımında `step` ("plan #3f2a9c1b · adım 2/3"). Yoksa
-   * eski görünüş
-   */
-  via?: { text: string; onBehalf: boolean; step?: string } | null;
-  action: string;
-  detail: string | null;
-  /** Kaydın şubesi (şube ayrımı): "Tümü"de şubenin adı, şube seçiliyken şubesiz kayıtta "İşletme geneli"; yoksa null */
-  branch?: string | null;
-};
-
-type LogKind = { kind: string; label: string; keys: string[]; Icon: LucideIcon; tone: PastelTone };
-
-/**
- * İşlem adına göre tür (ikon, renk, süzgeç); ilk eşleşen kazanır, bu yüzden "silindi" en başta. Karaoke kullanıcıdan
- * önce: "Karaoke oturumu bitirildi" hesabın oturumu değildir (denetim E-65)
- */
-const LOG_KINDS: LogKind[] = [
-  { kind: "silme", label: "Silinenler", keys: ["silindi"], Icon: Trash2, tone: 3 },
-  { kind: "karaoke", label: "Karaoke", keys: ["karaoke"], Icon: MicVocal, tone: 2 },
-  { kind: "kullanici", label: "Kullanıcı ve parola", keys: ["kullanıcı", "parola", "oturum", "iki adımlı"], Icon: UserRound, tone: 4 },
-  { kind: "ayar", label: "Ayarlar", keys: ["ayarlar", "sgk"], Icon: SettingsIcon, tone: 5 },
-  { kind: "parasut", label: "Paraşüt", keys: ["paraşüt"], Icon: PlugZap, tone: 2 },
-  { kind: "odeme", label: "Ödeme ve hatırlatıcı", keys: ["hatırlatıcı", "ödeme", "bildirim"], Icon: Bell, tone: 1 },
-  { kind: "urun", label: "Ürün ve reçete", keys: ["satış fiyatı", "reçete", "ürün", "kategori"], Icon: Coffee, tone: 1 },
-  { kind: "fatura", label: "Fatura", keys: ["fatura"], Icon: FileText, tone: 2 },
-  { kind: "hammadde", label: "Hammadde", keys: ["hammadde"], Icon: Package, tone: 1 },
-  { kind: "satis", label: "Satış", keys: ["satış", "pos", "ciro", "açık gün", "ay bilgisi"], Icon: Receipt, tone: 0 },
-  { kind: "sayim", label: "Stok sayımı", keys: ["sayım", "alınan miktar", "bulgu"], Icon: ClipboardList, tone: 2 },
-  { kind: "gider", label: "Gider ve personel", keys: ["gelir-gider", "sabit gider", "personel", "yatırım"], Icon: Wallet, tone: 0 },
-];
-const OTHER_KIND: LogKind = { kind: "diger", label: "Diğer", keys: [], Icon: Activity, tone: 5 };
-
-function kindOf(action: string): LogKind {
-  const a = action.toLocaleLowerCase("tr-TR");
-  return LOG_KINDS.find((k) => k.keys.some((key) => a.includes(key))) ?? OTHER_KIND;
-}
-
 /**
  * Son işlemler gün gün: arama (işlem, ayrıntı, kişi), türe ve kişiye göre süzgeç. Süzgeçler adreste durur
- * (?ara=latte&tur=urun), sayfa yenilenince korunur.
+ * (?ara=latte&tur=urun), sayfa yenilenince korunur. "Daha eski kayıtlar" son 60 kaydın ötesini sunucuda arar
+ * (older-activity.tsx); kartın ilk açılışı ve bu süzgeçler ona dokunmaz.
  */
 export function ActivityLog({ entries }: { entries: LogEntry[] }) {
   const [q, setQ] = useQueryText("ara");
   const [kindRaw, setKind] = useQueryState<string>("tur", "");
   const [personRaw, setPerson] = useQueryState<string>("kisi", "");
+  // "Daha eski kayıtlar" açık mı; açılınca kartın araması ve türü oraya taşınır
+  const [older, setOlder] = useState<{ ara: string; tur: string } | null>(null);
 
   const withKind = entries.map((l) => ({ ...l, meta: kindOf(l.action), who: l.person.label }));
   const kinds = [...LOG_KINDS, OTHER_KIND]
@@ -856,14 +795,10 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
     setQ("");
     clearQuery(["ara", "tur", "kisi"]);
   };
+  const openOlder = () => setOlder({ ara: q.trim(), tur: kindRaw });
 
   // Sayfadaki kayıtlar gün başlıklarıyla gruplanır
-  const days: { day: string; label: string; items: typeof shown }[] = [];
-  for (const l of paged.slice) {
-    const last = days.at(-1);
-    if (last?.day === l.day) last.items.push(l);
-    else days.push({ day: l.day, label: l.dayLabel, items: [l] });
-  }
+  const days = groupByDay(paged.slice);
 
   return (
     <SectionCard
@@ -871,13 +806,30 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
       icon={<History />}
       title="İşlem geçmişi"
       description={
-        <>
-          Kim, ne zaman, neyi değiştirdi. Son 60 işlem listelenir; arama ve süzgeçler bunların içinde çalışır. Kişinin adının yanında <Terim ad="asistan aracılığıyla">asistan aracılığıyla</Terim> yazıyorsa işlemi panel asistanından yaptı.
-        </>
+        older ? (
+          <>Kim, ne zaman, neyi değiştirdi. Seçilen aralıktaki bütün kayıtlar aranır; 50&apos;şer yüklenir.</>
+        ) : (
+          <>
+            Kim, ne zaman, neyi değiştirdi. Son 60 işlem listelenir; arama ve süzgeçler bunların içinde çalışır. Kişinin adının yanında <Terim ad="asistan aracılığıyla">asistan aracılığıyla</Terim> yazıyorsa işlemi panel asistanından yaptı.
+          </>
+        )
+      }
+      actions={
+        older ? (
+          <Button variant="secondary" size="sm" onClick={() => setOlder(null)}>
+            <Undo2 size={15} aria-hidden="true" /> Son işlemler
+          </Button>
+        ) : (
+          <Button variant="secondary" size="sm" onClick={openOlder}>
+            <History size={15} aria-hidden="true" /> Daha eski kayıtlar
+          </Button>
+        )
       }
       summary={logSummary(entries)}
     >
-      {entries.length ? (
+      {older ? (
+        <OlderActivity initial={older} />
+      ) : entries.length ? (
         <>
           <FilterBar active={filterActive} onClear={clear} shown={shown.length} total={entries.length} unit="işlem" className="px-5 pb-3">
             <SearchField value={q} onChange={setQ} placeholder="İşlem ya da kişi ara" label="İşlem geçmişinde ara" className="w-full @md:w-64" />
@@ -910,38 +862,7 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
           {shown.length ? (
             <>
               <CardContent className="space-y-3 pt-0 pb-2">
-                {days.map((g) => (
-                  <section key={`${g.day}-${g.items[0].id}`} aria-label={g.label}>
-                    <h3 className="px-1 pb-0.5 text-[13px] font-medium text-ink-mute">{g.label}</h3>
-                    <ActivityList>
-                      {g.items.map((l) => (
-                        <ActivityItem
-                          key={l.id}
-                          icon={<l.meta.Icon />}
-                          tone={l.meta.tone}
-                          title={<span title={l.action}>{l.action}</span>}
-                          aside={
-                            <time dateTime={l.iso} title={l.at}>
-                              {l.time}
-                            </time>
-                          }
-                          description={
-                            <span title={l.detail ?? undefined}>
-                              {l.via?.onBehalf ? <span className="text-ink-mute">Asistan (adına: </span> : null}
-                              <span className="font-medium text-ink-soft">{l.person.name}</span>
-                              {l.via?.onBehalf ? <span className="text-ink-mute">)</span> : null}
-                              {l.person.email ? <span className="break-all text-ink-mute"> ({l.person.email})</span> : null}
-                              {l.viaAssistant ? <span className="text-ink-mute"> ({l.via?.text ?? "asistan aracılığıyla"})</span> : null}
-                              {l.via?.step ? <span className="text-ink-mute"> · {l.via.step}</span> : null}
-                              {l.branch ? <span className="text-ink-mute"> · {l.branch}</span> : null}
-                              {l.detail ? ` · ${l.detail}` : null}
-                            </span>
-                          }
-                        />
-                      ))}
-                    </ActivityList>
-                  </section>
-                ))}
+                <LogDays days={days} />
               </CardContent>
               <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} total={paged.total} unit="işlem" className="mt-auto border-t border-line" />
             </>
@@ -951,9 +872,14 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
               title="Eşleşen işlem yok"
               description="Aramayı ya da süzgeçleri değiştirin. Daha eski işlemler bu listede yer almaz."
               action={
-                <Button variant="secondary" onClick={clear}>
-                  Süzgeci temizle
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button variant="secondary" onClick={clear}>
+                    Süzgeci temizle
+                  </Button>
+                  <Button variant="secondary" onClick={openOlder}>
+                    <History size={16} aria-hidden="true" /> Daha eski kayıtlarda ara
+                  </Button>
+                </div>
               }
             />
           )}

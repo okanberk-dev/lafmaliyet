@@ -44,8 +44,8 @@ export function importedPriceRow<T extends { changedBy: string | null; note: str
   return { ...row, changedBy: by ? IMPORT_AUTHOR_LABEL : row.changedBy, note: note ? IMPORTED_LABEL : row.note };
 }
 
-/** İşlem geçmişinde ilk aktarımın eylem adı (kayıtlı "Excel'den aktarım") */
-const OLD_IMPORT_ACTIVITY = "Excel'den aktarım";
+/** İşlem geçmişinde ilk aktarımın eylem adı (kayıtlı "Excel'den aktarım"; "Daha eski kayıtlar"ın sunucu süzgeci de çevirir) */
+export const OLD_IMPORT_ACTIVITY = "Excel'den aktarım";
 export const IMPORT_ACTIVITY_LABEL = "İlk veri aktarımı";
 
 /** İşlem geçmişi satırının eylem adı: ilk aktarım "İlk veri aktarımı", öteki eylemler olduğu gibi */
