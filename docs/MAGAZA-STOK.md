@@ -993,8 +993,9 @@ deneme) alır; sayfalara bölünmez, bütün satırlar tek dosyada.
 - **Dil ve ad:** başlıklar şubenin dilinde (`src/lib/perakende/stok-ozeti-metin.ts`). Dosya adı şube ve bugünün tarihi
   (şubenin saat diliminde): `<şube>-stok-ozeti-YYYY-AA-GG.xlsx` (İngilizce `-stock-summary-`); deneme sekmesinde
   `-stok-ozeti-deneme-` (`-stock-summary-training-`).
-- **Ölçüm** (yerel Postgres, 21 Ara): 20.001 ürünlü mağazada eksi süzgecinin 4.617 satırlık dosyası (yönetici, değerle)
-  ~0,75 sn, ~200 KB.
+- **Ölçüm** (yerel Postgres, paylaşılan makine, 21 Ara): 20.001 ürünlü mağazada eksi süzgecinin 4.617 satırlık dosyası
+  (yönetici, değerle) okuma dahil ~0,75 sn, ~200 KB. Sınırdaki 20.000 satırlık dosyanın yazımı ~3,4 sn, ~1 MB (eylemin
+  yanıtı base64 ile ~1,4 MB; Vercel'in 4,5 MB yanıt sınırının altında).
 
 ### Menü
 
