@@ -861,7 +861,7 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   const tools = read("src/server/ai/assistant/tools.ts");
   const imports = [...tools.matchAll(/import\s+\{([^}]*)\}\s+from\s+"(@\/server\/[^"]+)"/g)].map((m) => [m[2], m[1].split(",").map((x) => x.trim().replace(/^type\s+/, "")).filter(Boolean).sort()]);
   assert.deepEqual(Object.fromEntries(imports), {
-    "@/server/assistant-ops/plan": ["planOp"],
+    "@/server/assistant-ops/plan": ["planOp", "planSteps"],
     "@/server/assistant-reads": ["assistantReads"],
     "@/server/branch-scope": ["currentBranchScope"],
     "@/server/mcp/tools": ["TOOLS", "ToolDef"],

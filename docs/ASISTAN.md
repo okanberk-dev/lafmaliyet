@@ -6,7 +6,8 @@ yoktur: asistan **alt menünün ortasındaki "Asistan" sekmesinden** açılır, 
 sayfadır (aşağıda Telefonda). Panelin verisine (AsilPOS'un gün sonları ve günlük satışları dahil) bakarak soruları
 yanıtlar ve panelin nasıl kullanılacağını gösterir. **Kendisi hiçbir şeyi değiştirmez:** birkaç risksiz işi (Tükendi, fiyat, ödendi işareti, hatırlatıcı, kasadan çıkan, vardiya…) bir **onay kartıyla** hazırlar;
 siz karttaki **Onayla**'ya basmadan hiçbir şey değişmez (aşağıda İşlemler). Silme, toplu işlem, şifre isteyen ve riskli
-işleri yapmaz; ilgili ekranın bağlantısını ve kısa, numaralı adımları verir (aşağıda Yapmadığı işler).
+işleri yapmaz; ilgili ekranın bağlantısını ve kısa, numaralı adımları verir (aşağıda Yapmadığı işler). Birbirine
+bağlı 2–8 küçük işi tek **plan kartında** da hazırlayabilir; plan ya bütünüyle yapılır ya hiç (aşağıda Çok adımlı plan).
 
 Örnek sorular (pencere boşken açık ekrana özel 3–4 tanesi çip olarak durur; aşağıda Sayfa bağlamı):
 
@@ -178,6 +179,16 @@ Asistanın onay kartıyla hazırlayabildiği işler:
   uyarıda yazar. Bir şubenin kendi fiyatını asistan değiştirmez: "Marina'da Latte 205 olsun" denince Fiyatlar › Şube
   fiyatı'nın adımlarını verir (rehber "Bir şubenin kendi fiyatı").
 - **Bir yanıtta tek kart:** toplu işlem yapılmaz; birden çok kayıt istenirse birer birer, her biri ayrı onayla.
+  Tek istisna aşağıdaki çok adımlı plandır: o da tek karttır.
+- **Çok adımlı plan:** "Latte 95 olsun, Tükendi'yi de kaldır" gibi birbirine bağlı 2–8 işi asistan tek bir **plan
+  kartında** hazırlar. Kart her adımı ayrı satır olarak, kendi eski → yeni değerleri, para etkisi ve uyarılarıyla
+  numaralı gösterir; plan en çok 50 kaydı değiştirir ve aynı kaydı iki adımda değiştiremez. Her adım tek başına
+  kartla yapılabilen işlerdendir ve kendi yetki, kapalı ay ve mühür denetiminden geçer; bir adım hazırlanamazsa plan
+  kartı hiç açılmaz. **Onayla** adımları sırayla yapar; biri yapılamazsa önceki adımlar geri alınır ve hiçbir şey
+  değişmez. Bir adımın sonucu belirsiz kalırsa (ör. bağlantı koptu) kart hangi adımların uygulandığını söyler ve
+  yeniden onaylanamaz. Sonuç kartında her adımın durumu (yapıldı, geri alındı, yapılamadı) ayrı yazar. **Geri al**
+  geri alınabilen adımları sondan başa geri alır; elle silinmesi gereken (yeni kasa satırı, gider gibi) adımları ayrıca
+  söyler. İşlem geçmişinde her adım "… (asistan aracılığıyla · plan #… · adım 2/3)" diye görünür.
 - **Yapmadıkları:** silme, toplu işlem (toplu fiyat, toplu bağlama, çok dönemi birden ödendi), faturayı ödenmedi yapma,
   fatura ekleme / düzenleme, reçete, kasa raporu, ayarlar, kullanıcılar, yedek, parola ve iki adımlı doğrulama. Bunlarda
   ekranın bağlantısını ve adımları verir; şifre isteyen işlerde parolayı sohbette istemez (aşağıda Yapmadığı işler).

@@ -5,13 +5,14 @@ yapar, hangisinde yol gösterir, hangisine hiç girmez, burada yazıyor. Sahibin
 her seferinde ne değişeceğini gösteren onay kartı çıkar, kullanıcı Onayla'ya basmadan hiçbir şey değişmez, işlem
 geçmişine kim adına yapıldığıyla (asistan aracılığıyla) yazılır. Riskli olanlarda yapmasın, "şuraya git, şunu şöyle
 yap" diye yol göstersin. Silme ve toplu işlem asla; şifre onayı isteyen işlemlerde ilgili ekranın bağlantısını
-versin.** Toplu işin tek istisnası vardiyadır (AS1-2, § 1.7): tek kartta tam farkla, tek Onayla ve tek Geri al'la.
+versin.** Toplu işin iki istisnası var, ikisi de tek kartta tam farkla, tek Onayla ve tek Geri al'la: vardiya (AS1-2, § 1.7)
+ve aynı istekteki birden çok işlemi sıralayan çok adımlı plan (AS1-4, § 1.17).
 
 Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem kodda yeniden okundu, şüpheli olanlar
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 17 işlem aracı: `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 17 işlem aracı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
 `harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`. Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
@@ -34,6 +35,7 @@ Doğrulanan dayanaklar:
 | Araçların adı, açıklaması, girdi şeması (zod) | `src/lib/assistant/op-specs.ts` |
 | İşlem sözleşmesinin üst bilgisi (risk, kapsam, roller, eylem, geri alma, para etkisi) ve para etkisinin yazımı (§ 1.14) | `src/lib/assistant/op-contract.ts` |
 | Tek Geri al çekirdeği: çok adımlı planın sırası, telafisi ve ters sırayla geri alınması (§ 1.14) | `src/lib/assistant/plan-steps.ts` |
+| Çok adımlı planın kartı, kayıt sayısı, çakışma, sonuç ve geri alma iletileri (§ 1.17, saf) | `src/lib/assistant/plan-card.ts` |
 | Sözleşme kaydı (kuru çalıştırma + uygulama + üst bilgi; yalnız onay tarafı) | `src/server/assistant-ops/contract.ts` |
 | Onay kartının biçimi, durumlar, süreler, rozetler | `src/lib/assistant/ops.ts` |
 | Rehber konuları (`islem_rehberi`): yapılandırılmış girdiler (konu, tür, neden, yol, adımlar, eylemler) | `src/lib/assistant/guides.ts` |
@@ -45,16 +47,16 @@ Doğrulanan dayanaklar:
 | Son yanıtın durumu (saf): akan olaylar, Durdur, sekmeden geri yükleme, bitiş duyurusu | `src/lib/assistant/reply.ts` |
 | Seçenek düğmeleri | `src/components/panel/assistant/followup-chips.tsx` (`QuestionChips`) |
 | Doğrulama (§ 1.16): yazılanı kodla yeniden okur (salt okur) | `src/server/assistant-ops/verify.ts` |
-| Plan satırı (kart açma) | `src/server/assistant-ops/plan.ts`, `store.ts` |
+| Plan satırı (kart açma; çok adımlı planda `planSteps`) | `src/server/assistant-ops/plan.ts`, `store.ts` |
 | Uygulama: mevcut eylemi çağıran ince uyarlayıcılar ve geri al | `src/server/assistant-ops/apply.ts` |
 | Onay, vazgeç, geri al kuralları | `src/server/assistant-ops/confirm.ts` |
 | Kartın düğmelerinin sunucu eylemleri | `src/server/actions/assistant-ops.ts` |
 | "Asistan aracılığıyla" bağlamı | `src/server/activity-via.ts` (`runViaAssistant`, `currentVia`) |
 | Kartın ekranı | `src/components/panel/assistant/op-card.tsx` |
-| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`) |
+| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`) |
 | Sohbete eklenen fiş fotoğrafı (§ 1.13): veri bloğu, kart uyarıları (saf) | `src/lib/assistant/receipt.ts` |
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan) |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru) |
 
 ---
 
@@ -85,7 +87,8 @@ Doğrulanan dayanaklar:
   **geri alma yolu**, **son geçerlilik** (10 dakika) ve sunucunun uyarıları.
 - Kullanıcı Onayla'ya basmadan hiçbir şey değişmez. Vazgeç planı `cancelled` yapar.
 - Değişiklik yoksa (ör. fiyat zaten o, ürün zaten Tükendi, hücre zaten öyle) kart açılmaz; asistan bunu söyler.
-- Bir yanıtta en çok **bir** kart açılır (toplu işlem yok). Paralel araç çağrısında da: sayaç beklemeden artar.
+- Bir yanıtta en çok **bir** kart açılır (toplu işlem yok). Paralel araç çağrısında da: sayaç beklemeden artar. Çok adımlı
+  planın kartı da tek karttır (§ 1.17): sayacı işlem araçlarıyla ortaktır.
 
 ### 1.4 Onayda sunucuda yeniden doğrulama
 `confirmOp` (`confirm.ts`) sırayla:
@@ -102,7 +105,9 @@ Doğrulanan dayanaklar:
 ### 1.5 Tek kullanımlık onay
 - Tablo `assistant_ops`: `id uuid`, `user_id`, `tool`, `input jsonb`, `preview jsonb` (kart, kimlikler, önceki değerler),
   `branch`, `status` (pending, running, done, failed, unknown, cancelled, expired, undoing, undone), `expires_at`,
-  `result jsonb`, `undo jsonb`, `created_at`, `done_at`, `undone_at`.
+  `result jsonb`, `undo jsonb`, `created_at`, `done_at`, `undone_at`; çok adımlı planın adım satırında `plan_id` (planın
+  satırı) ve `step` (sırası, 0'dan). Kartın düğmelerinin bütün geçişleri `plan_id` boş satırda: adım kendi başına
+  onaylanamaz, vazgeçilemez, okunamaz, geri alınamaz (§ 1.17).
 - Onay: `UPDATE … SET status='running' WHERE id=$1 AND user_id=$2 AND status='pending' AND expires_at>now() RETURNING *`.
   Satır dönmezse hiçbir şey yapılmaz: ikinci dokunuş "Bu kart zaten yapıldı; ikinci kez uygulanmaz", başkasının kartı
   "bulunamadı" (plan beklemede kalır), süresi geçen kart `expired`. "Zaten" yanıtı planın gerçek durumunu da taşır
@@ -120,6 +125,10 @@ Doğrulanan dayanaklar:
   `via = 'asistan'` yazar. Kayıt yine onaylayan yöneticinin adına ve hesabına düşer.
 - İşlem geçmişi ekranı (Ayarlar › İşlem geçmişi) satırı "Ali (asistan aracılığıyla) · …" diye gösterir; aramada
   "asistan" sözcüğü bu satırları bulur.
+- Çok adımlı planın adımında (§ 1.17) `via` "asistan:plan:<planın kısa kimliği>:<adım>/<adım sayısı>"dır
+  (`runViaAssistantPlan`); ekran "Ali (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3" diye gösterir, aramada "plan #3f2a9c1b"
+  planın bütün satırlarını bulur. Planın Geri al'ının kayıtları da aynı adımın iziyle yazılır. Mal girişinin kaynağı
+  ("asistan") tek kartta ve planın adımında aynıdır.
 - `detail`'e not eklenmez (500 karakterde kesilir).
 - İşlem geçmişine yazmayan eylemde uyarlayıcı kendi satırını yazar: hatırlatıcıyı kapatan geri al
   ("Asistan: hatırlatıcı kapatıldı").
@@ -134,7 +143,8 @@ Doğrulanan dayanaklar:
   haftada birden çok kişinin hücresini TEK kartta değiştirir. Koşullar: kart değişen her hücreyi eski → yeni gösterir (ilk 20
   satır açık, kalanı "N değişiklik daha"), en çok 50 hücre ve 20 kişi, hepsi tek `saveShiftWeekAction` çağrısıyla tek
   veritabanı işleminde yazılır (biri yazılamazsa hiçbiri), tek Geri al hepsini geri yazar, kapalı aya düşen gün kartı açmaz.
-  Silme yine yok: boşaltma hücre değişikliğidir, eski hâli Geri al'da.
+  Silme yine yok: boşaltma hücre değişikliğidir, eski hâli Geri al'da. **İkinci istisna çok adımlı plan (AS1-4, § 1.17):**
+  aynı istekteki en çok 8 işlem (50 kayıt) TEK kartta, her biri kendi farkıyla; tek Onayla sırayla, tek Geri al ters sırayla.
 - **Şifre onayı isteyen işlemler yalnız rehberdir.** Asistan sohbette parola istemez, taşımaz, görmez.
 - **Sır döndüren eylemler** (TOTP, kurtarma kodu, davet ve yedek bağlantısı) ve **ayar, güvenlik, yedek, davet,
   entegrasyon ayarları** hariçtir (§ 4).
@@ -283,8 +293,8 @@ Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.1–4.6. Bugünkü 13
 - **Tek Geri al çekirdeği:** `plan-steps.ts` adımları sırayla uygular; biri düşerse uygulanmışları ters sırayla geri alır
   (telafi). Geri alması olmayan adım yalnız sonda olabilir; bir planda en çok 8 adım ve 50 kayıt. Beklenmeyen hata ya da
   yarım kalan telafi planı "sonucu belirsiz" yapar ve hâlâ uygulanmış adımları söyler. Planın tek Geri al'ı adımları ters
-  sırayla geri alır (sondaki geri alması olmayan adımı atlayıp "ekrandan geri alın" der), biri geri alınamazsa durur. Çekirdek bugün tek adımlı kartta kullanılmıyor: toplu vardiya (AS1-2) tek adımdır (tek eylem çağrısı, tek işlem), telafiye gerek
-  yok; çok adımlı plan (AS1-4) bunun üstüne kurulur.
+  sırayla geri alır (sondaki geri alması olmayan adımı atlayıp "ekrandan geri alın" der), biri geri alınamazsa durur. Toplu vardiya (AS1-2) tek adımdır (tek eylem çağrısı, tek işlem), telafiye gerek yok; çekirdeği
+  çok adımlı plan (AS1-4, § 1.17) kullanır.
 
 ### 1.15 Netleştirme (Asistan 2, AS1-3)
 Belirsizlikte kart açılmaz; her işlem aynı biçimde soru döndürür: `Question = { field, text, options: [{ label, value }], free? }`
@@ -347,6 +357,61 @@ kaydı kodla yeniden okur (model çağrısı ve yazım yok) ve kartın gösterdi
 - Bilerek karşılaştırılmayanlar: tedarikçinin hesabındaki parayla kapanan faturanın ödeme günü ve şekli (ödemeninkidir),
   hatırlatıcının yeni döneminin tutarı (eylem hesaplar). Fişli kasadan çıkanda giderin günü fişin günüyle karşılaştırılır (yazımın
   kuralı: fiş en çok 3 gün önceyse). Site ürünü yazdı ama yanıtı okunamadıysa "doğrulanamadı" denir.
+
+### 1.17 Çok adımlı plan ve telafi (Asistan 2, AS1-4)
+Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.3, § 4.6 ve § 8. Kullanıcı aynı istekte birden çok işi açıkça isterse
+("Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle") asistan hepsini tek **plan kartıyla** hazırlar. Tek
+işte ya da tek işlemin toplu hâlinde (vardiya) bugünkü araç kullanılır; tek kartların davranışı ve kartı değişmedi.
+
+- **Araç:** `cok_adimli_plan` (`src/lib/assistant/op-specs.ts` `PLAN_INPUT`): `adimlar` = 2–8 adım, her adım `islem` (17 işlem
+  aracından biri) ve `girdi` (o aracın kendi şemasıyla JSON metni; araç şeması her işlemin şemasını tekrar taşımasın diye).
+  Araç da hiçbir şey yazmaz: plan kartı hazırlar. Listede en sondadır (önceki araçların baytları ve önbellek değişmez).
+  Sesli kanalda yoktur (sahibin kuralı: ses kanalına yazma aracı eklenmez).
+- **Kart açılırken** (`planSteps`, sohbet ucu; hiçbir eylem içe aktarılmaz): her adımın rolü sözleşmeden, girdisi aracın zod
+  şemasıyla, önizlemesi tek kartınkiyle (salt okur). Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) ya da kart
+  açılamıyorsa (bulunamadı, değişiklik yok, kapalı ay) **plan açılmaz**: metin "2. adım (zayi_ikram_ekle): …" diye asistana
+  döner, soru seçenekleriyle ekrana çıkar; asistan yanıtla bütün planı yeniden kurar. Sonra planın biçimi: en çok 8 adım ve
+  50 kayıt (toplu vardiyada değişen hücre sayılır), geri alması yalnız ekrandan olan adım (kasadan çıkan, harcama, zayi,
+  mal girişi, tedarikçi ödemesi) yalnız sonda (`checkPlan`), iki adım aynı kayda dokunamaz (aynı ürün, hammadde, fatura,
+  hatırlatıcı, Paraşüt kalemi ya da aynı şubenin aynı haftasının vardiyası; dokunsa ikinci adımın farkı birincinin yazımını
+  görmezdi). Paylaşılan kayıt da aynı kayıt sayılır: tedarikçinin hesabında sayılmamış ödeme varken aynı tedarikçinin iki
+  faturası "ödendi" yapılamaz (ikinci adımın kartı birincinin harcayacağı parayı yeniden sayar, "Hesaptan sayılacak … faturanın
+  tamamı" derdi; fatura ise kartın günüyle, hesaptan para sayılmadan kapanırdı ve bayatlık yalnız faturanın kendi durumuna
+  baktığı için yakalanmazdı). Asistana dönen metin birini tek kartla hazırlamasını, ya da kullanıcı biri ayrıca ödendi
+  dediyse onu `ayricaOdendi` ile istemesini söyler. Önizleme bu kaydı kendisi verir (`keys`: "cari:<kart>", tek kart
+  saklamaz). Planın satırı ve adım satırları tek işlemde yazılır.
+- **Kart:** üstte "3 adımlı plan: …", "3 adım · plan #3f2a9c1b", şubeler, günler, bütün dış etkiler, planın geri alma yolu ve
+  uyarısı; altında adımlar sırayla, her biri kendi kartının satırları (ilk 20 açık), **para etkisi** ve uyarılarıyla. Para
+  etkisi adımın kendi önizlemesinin motorla hesapladığıdır (tek kartınkiyle bayt bayt aynı; adımlar arasında toplanmaz:
+  bir adımın gideri ötekinin kasasıyla toplanmaz). Asistana giden özet adım adımdır; kişiye bağlı tutar (part-time) yine
+  gitmez. Bir adımın kartının hesabına giren kaydı plandaki başka adım değiştiriyorsa plan açılır, o adımın kartı en üstte
+  uyarır: ürün fiyatı adımının birim maliyeti ve marjı reçetesindeki hammaddelerin şimdiki fiyatıyla hesaplanır, aynı planda
+  o hammaddenin fiyatını değiştiren adım (hammadde fiyatı ya da fiyatı güncelleyen Paraşüt eşleşmesi) varsa, önce ya da
+  sonra gelsin, kart "plandan sonra maliyet ve marj buradakinden farklı olur" der (`reads`; para etkisi satırındaki fark
+  maliyetten bağımsızdır, değişmez). Zayi kartında maliyet yok (zayinin maliyeti raporda bugünkü fiyatla hesaplanır).
+- **Onay** (`confirmOp` → planın satırı tek koşullu UPDATE'le tüketilir): adımların girdisi, kimlikleri ve önceki değerleri
+  kendi şemalarıyla, rolleri sözleşmeyle yeniden denetlenir; adım satırı eksik ya da bozuksa "Kartın verisi geçersiz".
+  **Bayatlık önce bütün adımlarda** okunur: biri bayatsa (ya da kapalı aya düştüyse) hiçbir adım yazılmaz. Sonra adımlar sırayla
+  (`runPlan`), her birinin hemen öncesinde bayatlık yeniden, asıl eylem adımın şubesiyle ve "plan #… · adım k/n" bağlamında;
+  eylemin kendi yetki, kapalı ay ve mühür denetimleri çalışır (asistan yetki genişletmez).
+- **Telafi:** adım `ok:false` dönerse yapılmış adımlar ters sırayla geri alınır, plan `failed`: "2. adım yapılamadı: …
+  Önceki adım geri alındı; hiçbir şey değişmedi." Adım beklenmeyen hatayla düşerse (yazmış olabilir) telafi yine yapılır ama
+  plan `unknown`. Telafi de tamamlanamazsa plan `unknown` ve kart **hâlâ uygulanmış adımları** yazar ("Hâlâ uygulanmış:
+  1. adım"). Sırası gelmeyen adım "Yapılmadı". Hatanın iç ayrıntısı kullanıcıya ve asistana gitmez.
+- **Doğrulama:** plan yapılınca her adım kendi `verify`'ıyla yeniden okunur (yan yana, her biri en çok 8 sn); adımın sonucu
+  kendi satırına, birleşimi planınkine ("2. adım: Paket fiyatı: okunan …"). Tutmayan adım varsa kart uyarı tonunda, Geri al
+  ana düğmedir.
+- **Tek Geri al** (1 saat, bir kez): yapılmış adımlar ters sırayla, her biri kendi geri almasının bayatlık denetimiyle.
+  Sondaki ekrandan geri alınan adım atlanır ve kart yolunu söyler ("2. adım kartla geri alınmaz: …"). Bir adım geri
+  alınamazsa durur (daha öncekiler sonrakine dayanıyor olabilir): plan yapılmış kalır, kart neyin geri alındığını ve neyin
+  uygulanmış kaldığını yazar; süresi içinde Geri al kalan adımlarla yeniden denenebilir.
+- **Ekranda** her adımın yanında durumu (Yapıldı, Yapılamadı, Geri alındı, Yapılmadı, Sonucu belirsiz; yapıldı ama tutmadı) ve
+  iletisi; yapılan adımınki de (tek kartın sonucundaki bilgi kaybolmasın: "Fatura hesaptaki ödemeyle kapandı: ödeme günü …").
+  Adımların durumu sekmede saklanır; sayfa yenilenince sunucudan okunur.
+- Bilerek yapılmayanlar: adımlar arasında veri aktarımı (bir adımın açtığı kaydı sonraki adım kullanamaz; her adım kendi
+  önizlemesini bugünkü kayıtlardan kurar; önceki adımın yazacağı değerle yeniden hesap da yok: maliyet ve marj uyarıyla
+  kalır, motorun hesabı kartta yeniden yazılmaz), yüksek riskli işlemde çift onay (AS1-5), planı kalıcı izinle zamanlamak
+  (AS1-8).
 
 ---
 

@@ -6,7 +6,25 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
 import { moneyLines, signedPara } from "@/lib/assistant/op-contract";
-import { afterReread, awaitsResult, cardExpired, isSettled, OP_EFFECTS, OP_STATUS_LABEL, OP_VERIFY_TITLE, serverCard, shownMessage, type OpCard, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
+import {
+  afterReread,
+  awaitsResult,
+  cardExpired,
+  isSettled,
+  OP_EFFECTS,
+  OP_STATUS_LABEL,
+  OP_VERIFY_LABEL,
+  OP_VERIFY_TITLE,
+  planStepsOf,
+  serverCard,
+  shownMessage,
+  type OpCard,
+  type OpCardState,
+  type OpOutcome,
+  type OpPlanStepCard,
+  type OpStatus,
+  type OpStepState,
+} from "@/lib/assistant/ops";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
@@ -20,6 +38,9 @@ import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp
  * Doğrulama (AS1-3): yazılan kodla yeniden okununca tutmadıysa ya da okunamadıysa sonuç uyarı tonunda; tutmadıysa Geri al
  * ana düğme olur. Tuttuğunda kart değişmez. Doğrulama ya da geri alma sürerken okunan kart bunu söyler ve sonucu kendisi okur.
  * Sakin: telefonda kenar çizgisi bir ton açık, dış etki rozetleri renksiz (gri); renk yalnız uyarıda ve sonuçta.
+ * Çok adımlı plan (AS1-4, docs/ASISTAN-ISLEMLER.md § 1.17): üstte planın özeti, altında adımlar sırayla (her birinin eski →
+ * yeni satırları, para etkisi ve uyarıları); onaydan sonra her adımın yanında durumu (yapıldı, yapılamadı, geri alındı,
+ * sırası gelmedi, sonucu belirsiz) ve iletisi. Onayla, Vazgeç ve Geri al planın tekidir.
  */
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
@@ -33,6 +54,7 @@ const TONE: Partial<Record<OpStatus, NoticeTone>> = { done: "good", failed: "bad
 export function OpCardView({ state, onChange }: { state: OpCardState; onChange: (next: OpCardState) => void }) {
   const { card, status } = state;
   const money = moneyLines(card.money);
+  const steps = planStepsOf(card);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<"confirm" | "cancel" | "undo" | null>(null);
 
@@ -49,7 +71,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     let live = true;
     readAssistantOp(card.id)
       .then((out) => {
-        if (live) onChange(out.current ? serverCard(state, out.current, out.message) : { ...state, recheck: undefined, message: out.message });
+        if (live) onChange(out.current ? serverCard(state, out.current, out.message, out.steps) : { ...state, recheck: undefined, message: out.message });
       })
       .catch(() => {
         // Okunamadı: kart "sonucu belirsiz" iletisiyle kalır (ekranda denetlenir)
@@ -106,7 +128,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     if (out.status === "refused") {
       // Hiçbir şey yapılmadı. Plan zaten işlenmişse (ağ hatasından sonra yeniden deneme, başka sekme) sunucu gerçek
       // durumunu verir: kart onu gösterir (yapıldıysa Geri al da gelir); yoksa önceki durumunda kalır, ileti görünür
-      if (out.current) onChange(serverCard(state, out.current, out.message));
+      if (out.current) onChange(serverCard(state, out.current, out.message, out.steps));
       else onChange({ ...state, status: kind === "undo" ? "done" : state.status === "running" ? "pending" : state.status, message: out.message });
       return;
     }
@@ -117,6 +139,8 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       undoUntil: out.undoUntil ?? (out.status === "done" ? state.undoUntil : null),
       // Geri alma düşerse kart yapılmış kalır: önceki doğrulama uyarısı da
       verify: out.status === "done" ? (out.verify ?? state.verify) : undefined,
+      // Çok adımlı planda adımların durumu (yanıtta yoksa öncekiler)
+      ...(out.steps ? { steps: out.steps } : {}),
     });
   };
 
@@ -153,31 +177,18 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
         ) : null}
       </div>
 
-      <CardLines lines={card.lines.slice(0, CARD_LINES_SHOWN)} />
-      {card.lines.length > CARD_LINES_SHOWN ? (
-        // Toplu kart (AS1-2): ilk satırlar açık, kalanı tek dokunuşla; onaydan önce hepsi okunabilir
-        <details className="mt-1.5">
-          <summary className="cursor-pointer text-[12.5px] text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50 max-sm:text-[13.5px]">
-            {card.lines.length - CARD_LINES_SHOWN} değişiklik daha
-          </summary>
-          <CardLines lines={card.lines.slice(CARD_LINES_SHOWN)} />
-        </details>
-      ) : null}
-
-      {money.length ? (
-        <div className="mt-3 rounded-lg bg-panel px-2.5 py-1.5">
-          <p className="text-[12.5px] font-medium leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">Para etkisi</p>
-          <dl className="mt-1 space-y-1">
-            {money.map((m, i) => (
-              <div key={i} className="flex items-baseline justify-between gap-3">
-                <dt className="min-w-0 break-words text-ink-mute">{m.label}</dt>
-                {/* Renk yok: eksi her zaman kötü değil (borç azalır), artı her zaman iyi değil (gider artar) */}
-                <dd className="shrink-0 font-medium text-ink tabular-nums">{signedPara(m.delta, m.birim)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ) : null}
+      {steps.length ? (
+        <ol className="mt-3 space-y-2" aria-label="Planın adımları">
+          {steps.map((st, i) => (
+            <PlanStep key={i} index={i} step={st} state={state.steps?.[i]} />
+          ))}
+        </ol>
+      ) : (
+        <>
+          <AllLines lines={card.lines} />
+          <MoneyBox money={money} />
+        </>
+      )}
 
       {card.effects.length ? (
         <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Dış etkiler">
@@ -272,6 +283,83 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
 
 /** Kartta açık duran satır sayısı; fazlası "N değişiklik daha" altında (toplu vardiya kartı en çok 50 hücre) */
 const CARD_LINES_SHOWN = 20;
+
+/** Satırların hepsi: ilk CARD_LINES_SHOWN açık, kalanı tek dokunuşla (toplu kart, AS1-2; onaydan önce hepsi okunabilir) */
+function AllLines({ lines }: { lines: OpCard["lines"] }) {
+  return (
+    <>
+      <CardLines lines={lines.slice(0, CARD_LINES_SHOWN)} />
+      {lines.length > CARD_LINES_SHOWN ? (
+        <details className="mt-1.5">
+          <summary className="cursor-pointer text-[12.5px] text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50 max-sm:text-[13.5px]">
+            {lines.length - CARD_LINES_SHOWN} değişiklik daha
+          </summary>
+          <CardLines lines={lines.slice(CARD_LINES_SHOWN)} />
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+/** Para etkisi bölümü (sunucunun motorla hesapladığı; tek kartta ve planın her adımında) */
+function MoneyBox({ money }: { money: ReturnType<typeof moneyLines> }) {
+  if (!money.length) return null;
+  return (
+    <div className="mt-3 rounded-lg bg-panel px-2.5 py-1.5">
+      <p className="text-[12.5px] font-medium leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">Para etkisi</p>
+      <dl className="mt-1 space-y-1">
+        {money.map((m, i) => (
+          <div key={i} className="flex items-baseline justify-between gap-3">
+            <dt className="min-w-0 break-words text-ink-mute">{m.label}</dt>
+            {/* Renk yok: eksi her zaman kötü değil (borç azalır), artı her zaman iyi değil (gider artar) */}
+            <dd className="shrink-0 font-medium text-ink tabular-nums">{signedPara(m.delta, m.birim)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** Adımın durum yazısı: sırası gelmeyen "Yapılmadı"; doğrulaması tutmayan ya da okunamayan yapılmış adımda o */
+const STEP_LABEL: Partial<Record<OpStatus, string>> = { pending: "Onay bekliyor", cancelled: "Yapılmadı", expired: "Yapılmadı" };
+const STEP_TONE: Partial<Record<OpStatus, string>> = {
+  done: "text-good-ink",
+  failed: "text-bad-ink",
+  unknown: "text-warn-ink dark:text-brass-300",
+};
+const stepLabel = (s: OpStepState) =>
+  s.status === "done" && s.verify ? OP_VERIFY_LABEL[s.verify].replace(/^./, (c) => c.toLocaleUpperCase("tr-TR")) : (STEP_LABEL[s.status] ?? OP_STATUS_LABEL[s.status].replace(/^./, (c) => c.toLocaleUpperCase("tr-TR")));
+
+/** Planın bir adımı: sırası, kendi kartının başlığı, satırları, para etkisi ve uyarıları; onaydan sonra durumu */
+function PlanStep({ index, step, state }: { index: number; step: OpPlanStepCard; state?: OpStepState }) {
+  const money = moneyLines(step.money);
+  const doubt = state?.status === "done" && state.verify ? "text-warn-ink dark:text-brass-300" : undefined;
+  return (
+    <li className="rounded-lg px-2.5 py-2 ring-1 ring-line" data-plan-adim={index + 1}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-[13px] leading-[18px] font-medium break-words text-ink max-sm:text-[14px] max-sm:leading-5">
+          <span className="text-ink-mute tabular-nums">{index + 1}. </span>
+          {step.title}
+        </p>
+        {state && state.status !== "pending" ? (
+          <span className={cn("shrink-0 text-[12px] leading-[18px] font-medium max-sm:text-[13px]", doubt ?? STEP_TONE[state.status] ?? "text-ink-mute")}>{stepLabel(state)}</span>
+        ) : null}
+      </div>
+      <p className="mt-0.5 text-[12px] leading-4 break-words text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">{[step.subject, step.branch, step.day].filter(Boolean).join(" · ")}</p>
+      <AllLines lines={step.lines} />
+      <MoneyBox money={money} />
+      {step.warnings.length ? (
+        <ul className="mt-2 space-y-1 text-[12.5px] leading-[18px] text-warn-ink max-sm:text-[13.5px] max-sm:leading-5 dark:text-brass-300">
+          {step.warnings.map((w, i) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ul>
+      ) : null}
+      {/* Yapılan adımın da iletisi: tek kartın sonucundaki bilgi (hesaptaki ödemeyle kapandı, ödeme günü) planda kaybolmaz */}
+      {state?.message ? <p className="mt-2 text-[12.5px] leading-[18px] break-words text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">{state.message}</p> : null}
+    </li>
+  );
+}
 
 function CardLines({ lines }: { lines: OpCard["lines"] }) {
   return (

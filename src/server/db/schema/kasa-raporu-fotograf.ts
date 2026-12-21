@@ -480,6 +480,10 @@ export const aiCalls = pgTable(
  * sunucu eyleminde çalışır. Onay tek kullanımlıktır: `pending` → `running` geçişi tek koşullu UPDATE'tir (sahibi,
  * süresi ve durumu birlikte denetlenir), ikinci dokunuş satır bulamaz ve hiçbir şey yazmaz. Kim, ne zaman, hangi kartı
  * onayladı: kaydın kendisi de denetim kaydıdır.
+ *
+ * Çok adımlı plan (AS1-4, docs/ASISTAN-ISLEMLER.md § 1.17): planın kendisi bir satırdır (`tool` "cok_adimli_plan", tek
+ * kart, tek onay, tek Geri al); her adımı ayrı bir satırdır, `plan_id` planın satırını, `step` sırasını (0'dan) taşır.
+ * Adım satırı kendi başına onaylanamaz, vazgeçilemez, geri alınamaz (store.ts yalnız `plan_id` boş satırı tüketir).
  */
 export const assistantOps = pgTable(
   "assistant_ops",
@@ -507,8 +511,12 @@ export const assistantOps = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     doneAt: timestamp("done_at", { withTimezone: true }),
     undoneAt: timestamp("undone_at", { withTimezone: true }),
+    /** Çok adımlı planın adımıysa planın satırı (yabancı anahtar yok: yedek tabloyu tek seferde yükler); tek kartta boş */
+    planId: uuid("plan_id"),
+    /** Adımın plandaki sırası (0'dan); tek kartta ve planın kendi satırında boş */
+    step: integer("step"),
   },
-  (t) => [index("assistant_ops_user_idx").on(t.userId, t.createdAt)],
+  (t) => [index("assistant_ops_user_idx").on(t.userId, t.createdAt), index("assistant_ops_plan_idx").on(t.planId, t.step)],
 );
 
 /**

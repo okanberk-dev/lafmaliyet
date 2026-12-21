@@ -11,11 +11,26 @@
  */
 
 export const ACTIVITY_VIA_VALUES = ["asistan", "asistan-sesli", "asistan-yazili"] as const;
-export type ActivityVia = (typeof ACTIVITY_VIA_VALUES)[number];
+/**
+ * Çok adımlı planın adımı (AS1-4, docs/ASISTAN-ISLEMLER.md § 1.17): "asistan:plan:<planın kısa kimliği>:<adım>/<adım sayısı>",
+ * ör. "asistan:plan:3f2a9c1b:2/3". Görünüşü "Ali (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3"
+ */
+export type AssistantPlanVia = `asistan:plan:${string}`;
+export type ActivityVia = (typeof ACTIVITY_VIA_VALUES)[number] | AssistantPlanVia;
+
+const PLAN_VIA = /^asistan:plan:([0-9a-f]{8}):([1-9])\/([1-9])$/;
+
+/** Planın k. adımının aracısı (k 1'den; kısa kimlik planın kimliğinin ilk 8 onaltılık hanesi) */
+export function assistantPlanVia(planShortId: string, step: number, total: number): AssistantPlanVia {
+  return `asistan:plan:${planShortId}:${step}/${total}`;
+}
 
 export function isActivityVia(v: unknown): v is ActivityVia {
-  return typeof v === "string" && (ACTIVITY_VIA_VALUES as readonly string[]).includes(v);
+  return typeof v === "string" && ((ACTIVITY_VIA_VALUES as readonly string[]).includes(v) || PLAN_VIA.test(v));
 }
+
+/** Panel asistanının onay kartından mı (tek kart ya da planın adımı; sesli asistan değil) */
+export const isPanelAssistantVia = (v: unknown): boolean => v === "asistan" || (typeof v === "string" && PLAN_VIA.test(v));
 
 export interface ActivityViaView {
   /** Asistanla mı yapıldı (eski "asistan" dahil) */
@@ -24,10 +39,14 @@ export interface ActivityViaView {
   onBehalf: boolean;
   /** Parantez içindeki metin: "asistan aracılığıyla", "sesli", "yazılı" */
   text: string;
+  /** Çok adımlı planın adımıysa parantezin ardından: "plan #3f2a9c1b · adım 2/3" */
+  step?: string;
 }
 
 /** Aracının görünüşü; boş ya da tanınmayan değerde null */
 export function activityViaView(via: string | null | undefined): ActivityViaView | null {
+  const plan = typeof via === "string" ? PLAN_VIA.exec(via) : null;
+  if (plan) return { assistant: true, onBehalf: false, text: "asistan aracılığıyla", step: `plan #${plan[1]} · adım ${plan[2]}/${plan[3]}` };
   switch (via) {
     case "asistan":
       return { assistant: true, onBehalf: false, text: "asistan aracılığıyla" };
@@ -44,5 +63,5 @@ export function activityViaView(via: string | null | undefined): ActivityViaView
 export function activityViaLine(via: string | null | undefined, person: string): string {
   const v = activityViaView(via);
   if (!v) return person;
-  return v.onBehalf ? `Asistan (adına: ${person}) (${v.text})` : `${person} (${v.text})`;
+  return v.onBehalf ? `Asistan (adına: ${person}) (${v.text})` : `${person} (${v.text})${v.step ? ` · ${v.step}` : ""}`;
 }
