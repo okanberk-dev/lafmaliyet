@@ -14,7 +14,6 @@
  */
 
 import { DEFAULT_BRANCH_ID, DEFAULT_BRANCHES } from "@/lib/branches";
-import { parseNumberTR } from "@/lib/calc/expr";
 import { CASH_EVENING_HOUR, defaultCashRecipients } from "@/lib/cash-report";
 import type { ChannelKey } from "@/lib/commission/channels";
 import { effectiveSettings, parseCommissionSettings, type ChannelSettings } from "@/lib/commission/report";
@@ -589,13 +588,16 @@ function readOzetTabani(v: unknown): number | null {
 }
 
 /**
- * Kartta yazılan taban: boş → null (bugünkü sayı), değilse sınırlar içinde tam sayı ("1.000" ve "1000" aynı). Sunucu aynı
- * sınırı ayrıca denetler (saveOzetTabani)
+ * Kartta yazılan taban: boş → null (bugünkü sayı), değilse sınırlar içinde tam sayı ("1.000" ve "1000" aynı). Yalnız rakam
+ * ve binlik nokta okunur: genel okuyucu (parseNumberTR) "1,000"ı 1, "500%"ü 5 okurdu; yanlış yazım sessizce başka tabana
+ * dönmez, hata verir. Sunucu aynı sınırı ayrıca denetler (saveOzetTabani)
  */
 export function ozetTabaniGirdisi(text: string): { value: number | null } | { error: string } {
-  if (!text.trim()) return { value: null };
-  const v = parseNumberTR(text);
-  if (v === null || !Number.isInteger(v)) return { error: "Tam sayı yazın" };
+  const t = text.replace(/[\s\u00a0\u202f]/g, "");
+  if (!t) return { value: null };
+  const m = /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)$/.exec(t);
+  if (!m) return { error: "Tam sayı yazın" };
+  const v = Number(m[2].replaceAll(".", "")) * (m[1] ? -1 : 1);
   if (v < OZET_TABANI_MIN) return { error: `En az ${OZET_TABANI_MIN}` };
   if (v > OZET_TABANI_MAX) return { error: "Çok büyük" };
   return { value: v };

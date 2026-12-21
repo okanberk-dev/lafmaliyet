@@ -51,6 +51,9 @@ test("(b) kartın girdisi: boş bugünkü sayı, binlik ayırıcı serbest, kesi
   assert.deepEqual(ozetTabaniGirdisi("2.500.000"), { value: 2_500_000 });
   assert.deepEqual(ozetTabaniGirdisi("12,5"), { error: "Tam sayı yazın" });
   assert.deepEqual(ozetTabaniGirdisi("abc"), { error: "Tam sayı yazın" });
+  // Yalnız rakam ve binlik nokta: başka yazım sessizce başka sayıya dönmez (genel okuyucu "1,000"ı 1, "500%"ü 5 okurdu)
+  for (const v of ["1,000", "500%", "₺250", "250 KES", "1.00", "1..000", "1e3"]) assert.deepEqual(ozetTabaniGirdisi(v), { error: "Tam sayı yazın" }, v);
+  assert.deepEqual(ozetTabaniGirdisi(" 1 000 "), { value: 1_000 });
   assert.deepEqual(ozetTabaniGirdisi("0"), { error: "En az 1" });
   assert.deepEqual(ozetTabaniGirdisi("-100"), { error: "En az 1" });
   assert.deepEqual(ozetTabaniGirdisi(String(OZET_TABANI_MAX + 1)), { error: "Çok büyük" });
