@@ -307,18 +307,19 @@ function salesReturnOf(
 
 /**
  * Bu çalışmanın iadelerini saklanan listeye katar (eskiler RETURN_KEEP_DAYS günde düşer); yeni görülenlerin sayısını
- * döner (eşitleme özeti yalnız yenileri söyler, aynı iade her sabah yeniden yazılmasın)
+ * döner (eşitleme özeti yalnız yenileri söyler, aynı iade her sabah yeniden yazılmasın). `toSupplier` / `toCustomer`:
+ * daha önce görülmüş satış iadesinin göndereni değişti (PARASUT-IADE 5; özet ayrıca söyler)
  */
-async function saveReturns(ctx: Ctx, today: string): Promise<Record<keyof ReturnLog, number> & { fromSupplier: number }> {
-  let out = { sales: 0, supplier: 0, fromSupplier: 0 };
+async function saveReturns(ctx: Ctx, today: string): Promise<Record<keyof ReturnLog, number> & { fromSupplier: number; toSupplier: number; toCustomer: number }> {
+  let out = { sales: 0, supplier: 0, fromSupplier: 0, toSupplier: 0, toCustomer: 0 };
   if (!ctx.returns.sales.size && !ctx.returns.supplier.size && !ctx.returnsDrop.size) return out;
   await updateReturnLog(ctx.account, (stored) => {
-    const { log, fresh, freshFromSupplier } = mergeReturns(
+    const { log, fresh, freshFromSupplier, relabeled } = mergeReturns(
       stored,
       { sales: ctx.returns.sales.values(), supplier: ctx.returns.supplier.values() },
       { now: new Date().toISOString(), cutoff: addDays(today, -RETURN_KEEP_DAYS), drop: ctx.returnsDrop },
     );
-    out = { ...fresh, fromSupplier: freshFromSupplier };
+    out = { ...fresh, fromSupplier: freshFromSupplier, ...relabeled };
     return log;
   });
   return out;
@@ -1271,6 +1272,9 @@ export async function syncParasut(
       returns.sales > returns.fromSupplier ? `${returns.sales - returns.fromSupplier} satış iadesi gider sayılmadı` : "",
       returns.fromSupplier ? `${returns.fromSupplier} tedarikçiden iade e-faturası gider sayılmadı, kontrol edin (Paraşüt sayfasında)` : "",
       returns.supplier ? `${returns.supplier} tedarikçiye iade panele girmedi (Paraşüt sayfasında)` : "",
+      // Daha önce görülmüş iadenin göndereni değişti: uyarı listesine girdi ya da çıktı (PARASUT-IADE 5)
+      returns.toSupplier ? `${returns.toSupplier} satış iadesi artık tedarikçiden iade e-faturası sayıldı, kontrol edin (Paraşüt sayfasında)` : "",
+      returns.toCustomer ? `${returns.toCustomer} tedarikçiden iade e-faturası artık satış iadesi sayıldı (Paraşüt sayfasında)` : "",
       linked?.held ? `${linked.held} fiyat onaya düştü (%40'tan fazla fark ya da ilk fiyat)` : "",
       linked?.flagged ? `${linked.flagged} fatura mal alışı sayılmıyor (kalemi hammaddeye bağlı), kontrolde` : "",
       cari,

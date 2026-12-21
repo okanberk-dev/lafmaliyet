@@ -2022,6 +2022,31 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     }
   });
 
+  // PARASUT-IADE 5: iadenin etiketi sonraki eşitlemede değişiyor, özette duyurulmuyordu
+  test("PARASUT-IADE 5: bilinen iadenin göndereni değişince özet söyler (satış carisi ↔ tedarikçi), bir kez", async () => {
+    fake.eInvoices.set("881", eInvoice("881", { type: "IADE", date: daysAgo(4), net: 1200, vat: 200 }));
+    const first = await run();
+    assert.match(first.summary, /1 satış iadesi gider sayılmadı/, "gönderen panelde tanınmıyor: satış carisi");
+    // Gönderenin kartı Tedarikçiler'de sonradan açıldı: aynı iade artık tedarikçiden
+    const [card] = await db.insert(s.suppliers).values({ name: "Sütaş", key: "sütaş", taxNumber: SUTAS.taxNumber }).returning();
+    try {
+      const second = await run();
+      assert.match(second.summary, /1 satış iadesi artık tedarikçiden iade e-faturası sayıldı, kontrol edin \(Paraşüt sayfasında\)/);
+      assert.doesNotMatch(second.summary, /gider sayılmadı/, "yeni sayılmaz");
+      const third = await run();
+      assert.doesNotMatch(third.summary, /iade/, "ertesi gün yeniden söylenmez");
+    } finally {
+      await db.delete(s.suppliers).where(eq(s.suppliers.id, card.id));
+    }
+    // Kart silindi: iade yine satış carisinin, uyarıdan çıktı
+    const fourth = await run();
+    assert.match(fourth.summary, /1 tedarikçiden iade e-faturası artık satış iadesi sayıldı \(Paraşüt sayfasında\)/);
+    const [state] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "parasut.returns"));
+    const sales = (state.value as { sales: { id: string; sender?: string; supplier?: string }[] }).sales;
+    assert.deepEqual(sales.map((e) => [e.id, e.sender]), [["ei:881", "customer"]]);
+    assert.equal("supplier" in sales[0], false, "satış carisinin adı saklanmaz");
+  });
+
   test("tarihi pencereden eski, sonradan girilen fatura kimlik sırasıyla alınır", async () => {
     fake.bills.set("301", bill("301", { date: daysAgo(3) }));
     await run();

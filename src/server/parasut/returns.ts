@@ -160,14 +160,20 @@ export function returnKeys(e: Pick<ReturnEntry, "id" | "eInvoiceId" | "invoiceNo
  * - Satış iadesinde gider faturası yolunun göndereni kalır (preferBillSender).
  * - `drop`: bu çalışmada reddedildiği ya da içeri alınmadan arşivlendiği görülen iade e-faturaları ("ei:<kimlik>"):
  *   saklanandan da çıkar.
+ * - `relabeled`: daha önce görülmüş satış iadesinin göndereni bu çalışmada değişti (PARASUT-IADE 5): satış carisinden
+ *   tedarikçiye (`toSupplier`; Paraşüt sayfasının "Tedarikçiden … iade e-faturası" uyarısına girdi) ya da tersine
+ *   (`toCustomer`; uyarıdan çıktı). Örnek: gönderenin kartı Tedarikçiler'de sonradan açıldı, ya da iade içeri alınınca
+ *   gider faturası yolu kişi kartının türünü gördü. Yeni sayılmaz; eşitleme özeti ayrıca söyler. "Kapat" denmiş girdi
+ *   uyarıda görünmediği için sayılmaz.
  */
 export function mergeReturns(
   stored: ReturnLog,
   seen: Record<keyof ReturnLog, Iterable<Omit<ReturnEntry, "seenAt">>>,
   opts: { now: string; cutoff: string; drop?: Iterable<string> },
-): { log: ReturnLog; fresh: Record<keyof ReturnLog, number>; freshFromSupplier: number } {
+): { log: ReturnLog; fresh: Record<keyof ReturnLog, number>; freshFromSupplier: number; relabeled: { toSupplier: number; toCustomer: number } } {
   const fresh = { sales: 0, supplier: 0 };
   let freshFromSupplier = 0;
+  const relabeled = { toSupplier: 0, toCustomer: 0 };
   const drop = new Set(opts.drop ?? []);
   const log: ReturnLog = { sales: [], supplier: [] };
   for (const kind of ["sales", "supplier"] as const) {
@@ -175,6 +181,8 @@ export function mergeReturns(
     for (const e of stored[kind]) if (!drop.has(e.id)) out.set(e.id, e);
     // Saklanandan gelen (yeni sayılmaz) ve bu çalışmada yazılan girdilerin kimlikleri
     const known = new Set(out.keys());
+    // Bilinen girdinin saklanan göndereni (tedarikçiden mi): bu çalışmada aynı belgenin yeni kimliğine de taşınır
+    const wasSupplier = new Map([...out.values()].map((e) => [e.id, fromSupplier(e)] as const));
     const thisRun = new Set<string>();
     for (const e of seen[kind]) {
       if (drop.has(e.id)) continue;
@@ -195,20 +203,29 @@ export function mergeReturns(
       const entry: ReturnEntry = { ...merged, seenAt };
       if (dismissed && !entry.dismissedAt) Object.assign(entry, { dismissedAt: dismissed.dismissedAt, dismissedBy: dismissed.dismissedBy });
       if (prior.some((p) => known.has(p.id))) known.add(e.id);
+      if (!wasSupplier.has(e.id)) {
+        const before = prior.find((p) => wasSupplier.has(p.id));
+        if (before) wasSupplier.set(e.id, wasSupplier.get(before.id)!);
+      }
       out.set(e.id, entry);
       thisRun.add(e.id);
     }
     for (const id of thisRun) {
-      if (known.has(id)) continue;
+      const e = out.get(id)!;
+      if (known.has(id)) {
+        const was = wasSupplier.get(id);
+        if (kind === "sales" && was !== undefined && was !== fromSupplier(e) && !e.dismissedAt) relabeled[was ? "toCustomer" : "toSupplier"]++;
+        continue;
+      }
       fresh[kind]++;
-      if (kind === "sales" && fromSupplier(out.get(id)!)) freshFromSupplier++;
+      if (kind === "sales" && fromSupplier(e)) freshFromSupplier++;
     }
     log[kind] = [...out.values()]
       .filter((e) => e.date >= opts.cutoff)
       .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
       .slice(0, RETURN_KEEP);
   }
-  return { log, fresh, freshFromSupplier };
+  return { log, fresh, freshFromSupplier, relabeled };
 }
 
 /**

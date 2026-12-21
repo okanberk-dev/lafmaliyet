@@ -338,8 +338,12 @@ iki yol da panelin okuduğu listelere değer:
   lirasıdır. Döviz iadesi Faturalar'daki eksi faturayla yalnız Paraşüt kuruyla Türk lirası karşılığı varsa eşleşir.
 - Liste `integration_state` › `parasut.returns`'te durur (son 120 gün, türüne göre en çok 60). Satış iadesinde
   müşterinin adı saklanmaz (yalnız tarih, tutar, belge no; site panele yalnız ilk adı verir). Eşitleme özeti yalnız ilk
-  kez görülenleri söyler: "N satış iadesi gider sayılmadı", "N tedarikçiye iade panele girmedi (Paraşüt sayfasında)".
-  Paraşüt sayfasında satış iadeleri bilgi olarak sayıyla görünür.
+  kez görülenleri söyler: "N satış iadesi gider sayılmadı", "N tedarikçiden iade e-faturası gider sayılmadı, kontrol
+  edin", "N tedarikçiye iade panele girmedi (Paraşüt sayfasında)". Daha önce görülmüş bir iadenin göndereni sonraki
+  eşitlemede değişirse (ör. gönderenin kartı Tedarikçiler'de sonradan açıldı, ya da iade içeri alınınca gider faturası
+  yolu kişi kartının türünü gördü) yeni sayılmaz, özet bunu bir kez ayrıca söyler: "N satış iadesi artık tedarikçiden
+  iade e-faturası sayıldı, kontrol edin" ya da "N tedarikçiden iade e-faturası artık satış iadesi sayıldı". "Kapat"
+  denmiş iade uyarıda görünmediği için söylenmez. Paraşüt sayfasında satış iadeleri bilgi olarak sayıyla görünür.
 
 ## 2b. Site (laffogato.net) erişimi panelden alır
 

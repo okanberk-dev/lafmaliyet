@@ -531,3 +531,43 @@ test("PARASUT-IADE 3: her eksi fatura tek iadeyi kapatır; liste topluca, en yak
   assert.equal(enteredReturns([a, b], []).size, 0);
   assert.equal(enteredReturns([a], [inv("2026-11-10", 2200), { ...inv("2026-11-10"), supplier: "Kaldi" }]).size, 0);
 });
+
+// PARASUT-IADE 5: iadenin etiketi sonraki eşitlemede değişebiliyordu (müşteri → tedarikçi), özette duyurulmuyordu
+test("PARASUT-IADE 5: bilinen iadenin göndereni değişince ayrı sayılır (yeni sayılmaz); Kapat denmiş olan sayılmaz", () => {
+  const opts1 = { now: "2026-11-16T05:00:00.000Z", cutoff: "2026-07-20" };
+  const opts2 = { now: "2026-11-17T05:00:00.000Z", cutoff: "2026-07-20" };
+  const who = { supplier: "SÜTAŞ A.Ş.", taxNumber: "7810030532" };
+  const base = { id: "ei:811", date: "2026-11-15", amount: 1200, invoiceNo: null, senderBy: "einvoice" as const, eInvoiceId: "811" };
+  const asCustomer = salesReturnEntry(base, "customer");
+  const asSupplier = salesReturnEntry(base, "supplier", who);
+  const run1 = mergeReturns({ sales: [], supplier: [] }, { sales: [asCustomer], supplier: [] }, opts1);
+  assert.deepEqual(run1.relabeled, { toSupplier: 0, toCustomer: 0 }, "ilk görülen yeni sayılır, değişmiş değil");
+  // Ertesi gün gönderenin kartı Tedarikçiler'de açıldı: aynı belge tedarikçiden
+  const run2 = mergeReturns(run1.log, { sales: [asSupplier], supplier: [] }, opts2);
+  assert.deepEqual([run2.fresh.sales, run2.freshFromSupplier], [0, 0], "yeni değil");
+  assert.deepEqual(run2.relabeled, { toSupplier: 1, toCustomer: 0 });
+  // Aynı gönderenle yeniden görülünce sayılmaz
+  assert.deepEqual(mergeReturns(run2.log, { sales: [asSupplier], supplier: [] }, opts2).relabeled, { toSupplier: 0, toCustomer: 0 });
+  // Tersi: tedarikçiden → satış carisi (uyarıdan çıktı)
+  assert.deepEqual(mergeReturns(run2.log, { sales: [asCustomer], supplier: [] }, opts2).relabeled, { toSupplier: 0, toCustomer: 1 });
+  // İçeri alınınca yeni kimlik (gider faturası yolu): saklanan "ei:" girdisinin göndereni ona taşınır
+  const imported = salesReturnEntry({ ...base, id: "5001", senderBy: "bill" }, "supplier", who);
+  const run3 = mergeReturns(run1.log, { sales: [imported], supplier: [] }, opts2);
+  assert.deepEqual(run3.log.sales.map((e) => [e.id, e.sender]), [["5001", "supplier"]]);
+  assert.deepEqual([run3.fresh.sales, run3.relabeled.toSupplier], [0, 1]);
+  // Aynı çalışmada iki yol birden (e-fatura yolu müşteri, gider faturası yolu tedarikçi): bir kez sayılır
+  const run4 = mergeReturns(run1.log, { sales: [asCustomer, imported], supplier: [] }, opts2);
+  assert.deepEqual([run4.log.sales.length, run4.relabeled.toSupplier, run4.relabeled.toCustomer], [1, 1, 0]);
+  // Eski kayıt (gönderen yok: satış carisi sayılır) tedarikçiden gelirse değişmiş sayılır
+  const legacy = parseReturnLog({ sales: [{ id: "ei:811", date: "2026-11-15", amount: 1200, invoiceNo: null, seenAt: "2026-11-10T05:00:00.000Z" }], supplier: [] });
+  assert.equal(mergeReturns(legacy, { sales: [asSupplier], supplier: [] }, opts2).relabeled.toSupplier, 1);
+  // Kapat denmiş tedarikçi iadesi uyarıda görünmez: göndereni değişse de duyurulmaz
+  const dismissed = dismissReturn(run2.log, "ei:811", { name: "Okan", at: "2026-11-17T09:00:00.000Z" })!.log;
+  const back = mergeReturns(dismissed, { sales: [asCustomer], supplier: [] }, opts2);
+  assert.deepEqual(back.relabeled, { toSupplier: 0, toCustomer: 0 });
+  assert.equal(mergeReturns(back.log, { sales: [asSupplier], supplier: [] }, opts2).relabeled.toSupplier, 0);
+  // Tedarikçiye iade listesinde gönderen yok: sayılmaz
+  const out = { id: "ei:900", date: "2026-11-15", amount: 50, invoiceNo: null, ...who };
+  const s1 = mergeReturns({ sales: [], supplier: [] }, { sales: [], supplier: [out] }, opts1);
+  assert.deepEqual(mergeReturns(s1.log, { sales: [], supplier: [out] }, opts2).relabeled, { toSupplier: 0, toCustomer: 0 });
+});
