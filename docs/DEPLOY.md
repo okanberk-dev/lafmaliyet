@@ -818,14 +818,20 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     `^7` ister. 14.0.5 ve öncesinde kök ya da `cwd` yolunda süslü parantez varken mutlak `ignore` deseni sessizce
     atlanıyordu (GHSA-c6wh-w8c3-cv3g, orta). archiver-utils glob'dan yalnız `glob.sync`'i (`file.expand`) kullanır; glob
     9'dan beri geri çağırmalı `glob()` yok ama `sync` duruyor ve CommonJS'le yüklenir. exceljs `file.expand`'i hiç
-    çağırmaz (yazmada modül yalnız yüklenir). Geri çağırmalı API'yi kullanan `rimraf` 2 yalnız unzipper 0.10'un
-    `fstream`'i içindi; unzipper 0.12'yle ağaçtan çıktı. Kural `exceljs`'in değil `archiver-utils`'in altında: npm 10.9
-    `exceljs` altındaki kuralı kökte duran archiver-utils 2.1.0'ın glob'una uygulamıyor (7.2.3'te kalıyordu).
+    çağırmaz: archiver'ı yalnız akışlı yazıcıda (`stream.xlsx.WorkbookWriter`) kullanır, panel o yazıcıyı da çağırmaz
+    (`xlsx.writeBuffer`, JSZip); modüller exceljs yüklenince yalnız yüklenir. Geri çağırmalı API'yi kullanan `rimraf` 2
+    yalnız unzipper 0.10'un `fstream`'i içindi; unzipper 0.12'yle ağaçtan çıktı. Kural `exceljs`'in değil
+    `archiver-utils`'in altında: npm 10.9 `exceljs` altındaki kuralı kökte duran archiver-utils 2.1.0'ın glob'una
+    uygulamıyor (7.2.3'te kalıyordu).
   - İki sürüm de bilerek tam sabit (en küçük yamalı sürüm). Kilit dosyasında bu iki paket ve alt bağımlılıkları dışında
-    sürüm değişmedi; geliştirme araçlarının `@isaacs/nonrecursive-glob-match`'i 1.1.0'da kaldı (glob'un kendi kopyası
-    1.1.9). Deneme: `tests/bagimlilik-guvenlik.test.ts` (kilit ve kurulu sürümler, akışlı okuyucu, iki archiver-utils'in
-    `file.expand`'i, kardeş önekli yolun dışarı yazılmaması), içe aktarma (`tests/perakende-ice-aktarma*.test.ts`) ve
-    dışa aktarım testleri. exceljs bu paketleri yamalı sürüme bağlayınca ya da bırakınca satırlar ve test birlikte silinir.
+    sürüm değişmedi (unzipper'ın kendi `bluebird`'ü 3.4.7 → 3.7.2). Eski zincirle (unzipper 0.10'un
+    `typedarray.prototype.slice`'ı, glob 7'nin `minimatch` 3'ü) çalışma zamanına sayılan 95 paket artık yalnız geliştirme
+    aracı olarak işaretli, sürümleri aynı; geliştirme araçlarının `@isaacs/nonrecursive-glob-match`'i 1.1.0'da kaldı
+    (glob'un kendi kopyası 1.1.9). Deneme: `tests/bagimlilik-guvenlik.test.ts` (kilit ve kurulu sürümler, akışlı okuyucu,
+    iki archiver-utils'in `file.expand`'i ve iki açığın kendisi: kardeş önekli yol hedef dizinin dışına yazılmaz, kökü
+    süslü parantezli dizinde mutlak `ignore` deseni uygulanır; ikisi de tabandaki sürümlerde düşer), içe aktarma
+    (`tests/perakende-ice-aktarma*.test.ts`) ve dışa aktarım testleri. exceljs bu paketleri yamalı sürüme bağlayınca ya da
+    bırakınca satırlar ve test birlikte silinir.
 
   Yeni bir açık bilerek bırakılırsa gerekçesiyle buraya yazılır.
 - Veri yedeği: Neon'un otomatik nokta-zaman geri yüklemesi (point-in-time restore) küçük planlarda yalnız birkaç saat
