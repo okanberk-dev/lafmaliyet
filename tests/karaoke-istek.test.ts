@@ -148,8 +148,10 @@ test("eylemler: her dışa açık işlev önce oturumu, karar yöneticiyi denetl
   for (const call of ["endKaraokeCore(getDb(), me, sid)", "reopenKaraokeCore(getDb(), me, sid)", "removeKaraokeTimerCore(getDb(), me, sid)", "proposeKaraokeDelete(getDb(), me, data)", "reviewKaraokeDeleteCore(getDb(), me, data)"])
     assert.ok(src.includes(call), call);
   assert.doesNotMatch(src, /\.delete\(s\.karaokeSessions\)/, "sayaç eylemde doğrudan silinmez");
-  // Bitmiş oturumu uzatmak onu yeniden açar: kim bitirmişti uzatmanın izine yazılır
-  assert.match(src, /bitirmişti \(\$\{trClock\(row\.endedAt\.getTime\(\)\)\.time\}\), yeniden açıldı/);
+  // Bitmiş oturumu uzatmak onu yeniden açar: kim bitirmişti uzatmanın izine yazılır (metin saf yardımcıda, ad yerine
+  // oturumun kimliğiyle: timer-requests.ts › extendLogDetail; tests/karaoke.test.ts)
+  assert.match(src, /await logActivity\(me, "Karaoke süresi uzatıldı", extendLogDetail\(row, add\)\);/);
+  assert.match(read("src/lib/karaoke/timer-requests.ts"), /bitirmişti \(\$\{trClock\(s\.endedAt\.getTime\(\)\)\.time\}\), yeniden açıldı/);
 });
 
 test("çekirdek: sayaç kilitlenir, sonra istek; her yazım işlem geçmişine aynı işlemde ve karaoke sayacını artırır", () => {

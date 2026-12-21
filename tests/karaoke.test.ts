@@ -24,7 +24,9 @@ import {
   type KaraokeSessionDTO,
   type SiteReservation,
 } from "../src/lib/karaoke/session";
+import { deskLogLine } from "../src/lib/karaoke/desk";
 import { canonicalQuery, sign, signedHeaders, verifySignature } from "../src/lib/karaoke/signature";
+import { extendLogDetail, sessionLogRef } from "../src/lib/karaoke/timer-requests";
 import { cancelledAtFor, goneSiteRows, parseSiteResponse, siteTime } from "../src/lib/karaoke/site";
 
 const SECRET = "test-secret-0123456789-abcdefghijklmnop";
@@ -455,4 +457,88 @@ test("service worker yalnız bildirim işi yapar: istek yakalamaz, önbellekleme
   assert.doesNotMatch(sw, /\.put\(/);
   // Bildirimin açtığı adres yalnız panel içi
   assert.match(sw, /msg\.url\.startsWith\("\/panel"\)/);
+});
+
+test("ters çakışma bildirimi (P5 c): adsız tek cümle sona eklenir; çakışma yoksa metin bayt bayt eskisi", () => {
+  const now = at("2026-10-24T18:10:00Z"); // 21:10
+  const r: SiteReservation = {
+    id: "kr-ters",
+    date: "2026-10-24",
+    startHour: 22,
+    hours: 1,
+    startsAt: "2026-10-24T19:00:00.000Z",
+    endsAt: "2026-10-24T20:00:00.000Z",
+    guests: 4,
+    status: "requested",
+    paymentStatus: "none",
+    firstName: "Ayşe",
+    note: "Doğum günü",
+    totalMinor: 120_000,
+    channel: "web",
+    createdAt: "2026-10-24T18:09:00.000Z",
+    updatedAt: "2026-10-24T18:09:00.000Z",
+  };
+  const plain = { title: "Yeni karaoke rezervasyonu", body: "Bugün 22:00–23:00 · 4 kişi · onay bekliyor" };
+  // Çakışma yokken (alan yok, null ya da tanımsız) eski metin
+  assert.deepEqual(pushMessages([{ event: "created", r }], now), [{ event: "created", ...plain }]);
+  assert.deepEqual(pushMessages([{ event: "created", r, busyUntil: null }], now), [{ event: "created", ...plain }]);
+  assert.deepEqual(pushMessages([{ event: "created", r, busyUntil: undefined }], now), [{ event: "created", ...plain }]);
+  // Oda 22:30'a kadar dolu: tek cümle sona; ad, not, etiket yok
+  const busy = pushMessages([{ event: "created", r, busyUntil: at("2026-10-24T19:30:00Z") }], now);
+  assert.deepEqual(busy, [{ event: "created", title: plain.title, body: `${plain.body} · Oda şu an 22:30'a kadar dolu` }]);
+  assert.doesNotMatch(JSON.stringify(busy), /Ayşe|Doğum günü/);
+  const changed = pushMessages([{ event: "changed", r: { ...r, status: "confirmed", paymentStatus: "paid" }, busyUntil: at("2026-10-24T19:15:00Z") }], now);
+  assert.equal(changed[0].body, "Bugün 22:00–23:00 · 4 kişi · Oda şu an 22:15'e kadar dolu");
+  // Üçten fazla olayın özetinde de ad yok, cümle olayın satırında kalır
+  const many = pushMessages(
+    [0, 1, 2, 3].map((i) => ({ event: "created" as const, r: { ...r, id: `kr-${i}`, firstName: `Misafir${i}` }, busyUntil: i === 0 ? at("2026-10-24T19:30:00Z") : null })),
+    now,
+  );
+  assert.equal(many.length, 1);
+  assert.match(many[0].body, /^Yeni karaoke rezervasyonu: Bugün 22:00–23:00 · 4 kişi · onay bekliyor · Oda şu an 22:30'a kadar dolu · Yeni karaoke rezervasyonu: Bugün 22:00–23:00 · 4 kişi · onay bekliyor$/);
+  assert.doesNotMatch(JSON.stringify(many), /Misafir|Doğum günü/);
+  // Ekrandaki zil satırı: ad yine görünür (açık panel), cümle sonda
+  const ring = eventMessage("created", { startsAt: at("2026-10-24T19:00:00Z"), endsAt: at("2026-10-24T20:00:00Z"), guests: 4, name: "Ayşe", status: "requested", paymentStatus: "none" }, now, at("2026-10-24T19:30:00Z"));
+  assert.equal(ring.body, "Bugün 22:00–23:00 · 4 kişi · Ayşe · onay bekliyor · Oda şu an 22:30'a kadar dolu");
+  assert.deepEqual(
+    eventMessage("created", { startsAt: at("2026-10-24T19:00:00Z"), endsAt: at("2026-10-24T20:00:00Z"), guests: 4, name: "Ayşe", status: "requested", paymentStatus: "none" }, now, null),
+    eventMessage("created", { startsAt: at("2026-10-24T19:00:00Z"), endsAt: at("2026-10-24T20:00:00Z"), guests: 4, name: "Ayşe", status: "requested", paymentStatus: "none" }, now),
+  );
+});
+
+test("işlem geçmişi (P5 b): uzatma ve elle rezervasyonun kaldırılması ad yerine oturumun kimliğini yazar", () => {
+  assert.equal(sessionLogRef(42), "Oturum #42");
+  // Misafirin adı (sitenin rezervasyonu) da, sayacın etiketi de yazılmaz; +dk ve yeniden açıldı eki aynı
+  const row = { id: 42, customerName: "Ayşe", endedAt: null, endedBy: null };
+  assert.equal(extendLogDetail(row, 15), "Oturum #42 · +15 dk");
+  assert.equal(
+    extendLogDetail({ ...row, endedAt: new Date("2026-10-24T18:30:00Z"), endedBy: "Selin" }, 30),
+    "Oturum #42 · +30 dk · Selin bitirmişti (21:30), yeniden açıldı",
+  );
+  assert.equal(extendLogDetail({ ...row, endedAt: new Date("2026-10-24T18:30:00Z") }, 15), "Oturum #42 · +15 dk · Biri bitirmişti (21:30), yeniden açıldı");
+  assert.doesNotMatch(extendLogDetail(row, 15), /Ayşe/);
+  // Elle rezervasyonun kaldırılması: "Oturum #42 · 4 kişi · …"; eylem başlığı aynı
+  const cancel = deskLogLine("cancel", "booking", { when: "24 Eki 22:00–23:00", name: null, sessionId: 42, guests: 4, note: null });
+  assert.deepEqual(cancel, { action: "Karaoke elle rezervasyonu kaldırıldı", detail: "Oturum #42 · 4 kişi · 24 Eki 22:00–23:00" });
+  // Eklemenin satırı (panelde oturum henüz yok) ve kapatılan saat aynı kalır
+  assert.equal(deskLogLine("create", "booking", { when: "x", name: "Ayşe Nur", guests: 2, note: null }).detail, "Ayşe · 2 kişi · x");
+  assert.deepEqual(deskLogLine("cancel", "block", { when: "24 Eki 14:00–17:00", name: null, sessionId: 9, guests: 1, note: "Kapalı: özel etkinlik" }), {
+    action: "Kapatılan karaoke saatleri açıldı",
+    detail: "24 Eki 14:00–17:00 · özel etkinlik",
+  });
+
+  // Sunucu eylemi: misafirin adını (customerName) işlem geçmişine yazan çağrı kalmadı; eylem başlıkları aynı
+  const actions = readFileSync(join(process.cwd(), "src/server/actions/karaoke.ts"), "utf8");
+  assert.match(actions, /await logActivity\(me, "Karaoke süresi uzatıldı", extendLogDetail\(row, add\)\);/);
+  assert.match(actions, /deskLogLine\("cancel", dto\.desk, \{ when, name: null, sessionId: row\.id, guests: row\.guests, note: row\.note \}\)/);
+  assert.doesNotMatch(actions, /customerName \?\? "Oturum"/);
+  for (let i = actions.indexOf("logActivity("); i !== -1; i = actions.indexOf("logActivity(", i + 1)) {
+    const call = actions.slice(i, actions.indexOf(";", i));
+    assert.doesNotMatch(call, /customerName/, call);
+  }
+  const lines = [...actions.matchAll(/deskLogLine\([^;]*\);/g)].map((m) => m[0]);
+  assert.equal(lines.length, 2);
+  for (const l of lines) assert.doesNotMatch(l, /customerName/, l);
+  // Personelin yazdığı sayaç etiketi (başlatma satırı) değişmez
+  assert.match(actions, /await logActivity\(\n\s+me,\n\s+"Karaoke sayacı başlatıldı",\n\s+`\$\{data\.label \?\? "Rezervasyonsuz"\}/);
 });
