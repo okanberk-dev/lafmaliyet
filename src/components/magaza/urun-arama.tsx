@@ -62,7 +62,12 @@ export function UrunArama({ subeId, dil, okuyucu, q, durum, kategori }: { subeId
 
   /** Kameranın okuttuğu kod: pencere yanıt gelene kadar bekler (bağlantı hatası: pencerenin arama hatası) */
   const kameradan = async (o: Okutma): Promise<OkutmaYaniti> => {
-    const r = await magazaUrununuAc(subeId, o.kod);
+    let r: Awaited<ReturnType<typeof magazaUrununuAc>>;
+    try {
+      r = await magazaUrununuAc(subeId, o.kod);
+    } catch {
+      return { tur: "ret", metin: bm.kameraAramaHatasi };
+    }
     if (r.ok && r.id != null) {
       router.push(urunYolu(r.id));
       return { tur: "kabul" };
