@@ -318,6 +318,7 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   assert.match(form, /const yerAlani = \(\) => \(depolar\.length && yerOf\(yer\) != null \? \{ depo: yerOf\(yer\) \} : \{\}\);/);
   // Personelin önizleme yanıtında kaynak uyarısı yok (veri katmanı); pencere yalnız gelirse çizer
   assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynakUyarisi \? \(/);
+  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /stokBelgesiniTamamla\(belgeId, surum, veri\?\.dosyaOlayi\)/, "pencerenin gördüğü dosyalarla gider");
   assert.match(read("src/server/perakende/stok-belgesi.ts"), /if \(tur === "transfer" && beklenenGorur\(kisi\.role\)\) onizleme\.kaynakUyarisi = /);
 });
 

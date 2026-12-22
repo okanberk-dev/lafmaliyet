@@ -26,6 +26,7 @@ import {
   uuidBicimi,
   type DosyaBelgesi,
   type OkunanSayimSatiri,
+  type OncekiOlay,
   type PlanUrunu,
   type SayimDosyaGeriAlma,
   type SayimDosyaOnizlemeSonucu,
@@ -187,7 +188,7 @@ async function dosyaOku(is: DosyaIsi, dosya: SayimDosyaGirdisi | null | undefine
   if ("hata" in tur) return hata(iceSorunundan(tur.hata));
   let tablo: OkunanTablo;
   if (tur.tur === "xlsx") {
-    const x = await xlsxOku(bayt, { satirEnCok: SAYIM_DOSYA_SATIR_EN_COK, sayfaAdlari: SAYIM_SAYFA_ADLARI, tarihSaat: true });
+    const x = await xlsxOku(bayt, { satirEnCok: SAYIM_DOSYA_SATIR_EN_COK, sayfaAdlari: SAYIM_SAYFA_ADLARI, tarihSaat: true, birlesik: true });
     if ("hata" in x) return hata(iceSorunundan(x.hata));
     tablo = x;
   } else {
@@ -288,6 +289,13 @@ async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly Okun
     if (m) m.baska += a.adet;
   }
   const urun = (r: (typeof barkodlu)[number]): PlanUrunu => ({ id: r.id, ad: r.ad, satisBirimi: r.satisBirimi, kategoriYolu: r.kategoriYolu, arsivde: !!r.arsiv });
+  // Yazılmış satırlar bugünkü eşlemeyle değil belgedeki ürünüyle anlatılır
+  const yazilanlar = await partili([...new Set(onceki.asillar.flatMap((a) => (a.urunId === null ? [] : [a.urunId])))], (p) => ex.select(alanlar).from(u).where(inArray(u.id, p)));
+  const yazilanUrunler = new Map(yazilanlar.map((r) => [r.id, urun(r)]));
+  const oncekiOlay = (a: (typeof onceki.asillar)[number]): OncekiOlay => {
+    const elle = onceki.elle.has(a.id);
+    return { geriAlindi: onceki.geriAlinmis.has(a.id) && !elle, elle, urun: a.urunId === null ? null : (yazilanUrunler.get(a.urunId) ?? null), barkod: a.barkod };
+  };
   const barkodla = new Map(barkodlu.filter((r) => r.barkod).map((r) => [r.barkod!, urun(r)]));
   for (const k of denkAranan) {
     const r = denkBul(k, (x) => denkler.get(x));
@@ -298,8 +306,7 @@ async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly Okun
     skuyla: new Map([...skuyla].map(([kod, r]) => [kod, urun(r)])),
     mevcut,
     kapsam: b.kapsam === "bolum" ? (b.kapsamKategoriler ?? []) : null,
-    oncekiler: new Map(onceki.asillar.map((a) => [a.id, onceki.geriAlinmis.has(a.id) && !onceki.elle.has(a.id)])),
-    duzeltilenler: onceki.elle,
+    oncekiler: new Map(onceki.asillar.map((a) => [a.id, oncekiOlay(a)])),
     kimlik: (satir, kusak) => uuidBicimi(sha256(olayKimligiTohumu(b.id, dosyaOzeti, satir, kusak))),
     simdi,
     ...(bekleyen ? { bekleyenler: bekleyen } : {}),
@@ -345,12 +352,13 @@ function planOzeti(p: SayimPlani, b: Belge, dosyaOzeti: string, baskaBelgeler: n
   return sha256(sayimPlanOzu(p, { belgeId: b.id, surum: b.surum, dosyaOzeti, baskaBelgeler }));
 }
 
-/** Önizlemenin satırı: yazımın alanları (kimlik, ürün kimliği, olayın barkodu) istemciye gitmez */
+/** Önizlemenin satırı: yazımın alanları (kimlik, ürün kimliği, olayın barkodu, özün adedi) istemciye gitmez */
 function istemciSatiri(x: SayimPlani["satirlar"][number]): SayimDosyaSatiri {
-  const { id: _i, urunId: _u, barkod: _b, ...satir } = x;
+  const { id: _i, urunId: _u, barkod: _b, ustune: _s, ...satir } = x;
   void _i;
   void _u;
   void _b;
+  void _s;
   return satir;
 }
 

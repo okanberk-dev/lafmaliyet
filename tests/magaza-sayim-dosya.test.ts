@@ -52,6 +52,7 @@ import {
   sayimZamaniOku,
   uuidBicimi,
   type OkunanSayimSatiri,
+  type OncekiOlay,
   type PlanUrunu,
   type SayimDosyaSorunKodu,
   type SayimPlanBaglami,
@@ -396,6 +397,8 @@ function baglam(o: Partial<SayimPlanBaglami> = {}): SayimPlanBaglami {
 }
 
 const AN = "2026-12-13 09:30";
+/** Dosyanın önceden yazılmış olayı (belgede saklanan ürünü ve barkoduyla) */
+const yazili = (urun: PlanUrunu | null, barkod: string | null, ek: Partial<OncekiOlay> = {}): OncekiOlay => ({ geriAlindi: false, elle: false, urun, barkod, ...ek });
 
 test("plan: bilinmeyen barkod yazılmaz, nedeni kabul ölçütünün cümlesi; arşivdeki ürün de katalogda sayılır", () => {
   const p = sayimDosyaPlani(oku([["8690000009999", null, "3", AN, null]]), baglam());
@@ -634,8 +637,8 @@ test("plan: aynı dosyanın önceden yazılmış satırı yeniden yazılmaz; ger
     satirlar,
     baglam({
       oncekiler: new Map([
-        [k(2, 0), false],
-        [k(3, 0), true],
+        [k(2, 0), yazili(URUNLER.a, "8690000000001")],
+        [k(3, 0), yazili(URUNLER.d, "8690000000004", { geriAlindi: true })],
       ]),
     }),
   );
@@ -651,8 +654,8 @@ test("plan: aynı dosyanın önceden yazılmış satırı yeniden yazılmaz; ger
     satirlar,
     baglam({
       oncekiler: new Map([
-        [k(3, 0), true],
-        [k(3, 1), false],
+        [k(3, 0), yazili(URUNLER.d, "8690000000004", { geriAlindi: true })],
+        [k(3, 1), yazili(URUNLER.d, "8690000000004")],
       ]),
     }),
   );
@@ -1119,11 +1122,96 @@ test("mal kabul dosyası: birden çok satırdaki bekleyen barkod da 'birden çok
 
 test("plan: yüklendikten sonra elle değiştirilen satır yeniden yazılmaz ve uyarır; dosya geri alınınca yalnız geri alınan satırlar yazılır", () => {
   const k = baglam().kimlik;
-  const ek = { oncekiler: new Map([[k(2, 0), false], [k(3, 0), true]]), duzeltilenler: new Set([k(2, 0)]) };
+  const ek = { oncekiler: new Map([[k(2, 0), yazili(URUNLER.a, "8690000000001", { elle: true })], [k(3, 0), yazili(URUNLER.a, "8690000000001", { geriAlindi: true })]]) };
   for (const p of [mkPlan([["8690000000001", null, "10"], ["8690000000001", null, "1"]], ek), sayimDosyaPlani(oku([["8690000000001", null, "10", AN, null], ["8690000000001", null, "1", AN, null]]), baglam(ek))]) {
     assert.deepEqual([p.satirlar[0].onceden, p.satirlar[0].yazilir, kodlari(p.satirlar[0])], [true, false, ["elle_degisti"]]);
     assert.deepEqual([p.satirlar[1].onceden, p.satirlar[1].yazilir], [false, true]);
   }
+});
+
+test("plan: önceden yazılmış satır bugünkü katalogla değil belgedeki olayıyla anlatılır", () => {
+  const k = baglam().kimlik;
+  const bilinmeyen = "8680000008880";
+  const bekleyenler = new Map([[bilinmeyen, { toplam: 6, baska: 0 }]]);
+  const bir = (satir: HamHucre[], olay: OncekiOlay, ek: Partial<SayimPlanBaglami> = {}) => mkPlan([satir], { oncekiler: new Map([[k(2, 0), olay]]), bekleyenler, ...ek });
+  // Barkodu tanınmadan yazıldı; ürün sonradan yalnız stok koduyla eklendi: okutma hâlâ ürününü bekler
+  const skulu = bir([bilinmeyen, "KUPA-1", "6"], yazili(null, bilinmeyen));
+  assert.deepEqual([skulu.satirlar[0].onceden, skulu.satirlar[0].yazilir, skulu.satirlar[0].ad, skulu.satirlar[0].kodTuru, kodlari(skulu.satirlar[0])], [true, false, null, "barkod", ["bekliyor_onceden"]]);
+  assert.deepEqual([skulu.sayilar.onceden, skulu.sayilar.bekleyen, skulu.sayilar.hata], [1, 1, 0]);
+  // Barkod sonradan metreyle satılan ürüne verildi: satır belgede durur, sorunlu ve "yazılmaz" görünmez
+  const metre = bir([bilinmeyen, null, "6"], yazili(null, bilinmeyen), { barkodla: new Map([[bilinmeyen, URUNLER.b]]) });
+  assert.deepEqual([metre.satirlar[0].onceden, metre.satirlar[0].durum, kodlari(metre.satirlar[0])], [true, "uyari", ["onceden_adetle_degil"]]);
+  assert.deepEqual([metre.sayilar.onceden, metre.sayilar.bekleyen, metre.sayilar.hata, metre.sayilar.atlanan], [1, 1, 0, 0]);
+  // Ürününe yazıldı; barkod sonradan üründen kalktı: ürün belgedeki, bekleyen yok
+  const bagli = bir(["8690000000001", null, "2"], yazili(URUNLER.a, "8690000000001"), { barkodla: new Map() });
+  assert.deepEqual([bagli.satirlar[0].ad, bagli.satirlar[0].durum, bagli.sayilar.bekleyen], ["Tişört", "gecerli", 0]);
+  // Ürünün birimi ya da arşivi sonradan değişti: Tamamla'yı durduran neden görünür
+  assert.deepEqual(kodlari(bir(["8690000000001", null, "2"], yazili({ ...URUNLER.a, satisBirimi: "kg" }, "8690000000001")).satirlar[0]), ["onceden_adetle_degil"]);
+  assert.deepEqual(kodlari(bir(["8690000000001", null, "2"], yazili({ ...URUNLER.a, arsivde: true }, "8690000000001")).satirlar[0]), ["arsivdeki_urun"]);
+  // Stok koduyla eşlenmiş satırın uyarısı yeniden önizlemede de durur
+  assert.deepEqual(kodlari(bir([bilinmeyen, "KUPA-1", "6"], yazili(URUNLER.c, null)).satirlar[0]), ["sku_ile_eslesti"]);
+  // Elle tamamen geri alınmış bekleyen satır artık beklemez
+  const elle = bir([bilinmeyen, null, "6"], yazili(null, bilinmeyen, { elle: true }), { bekleyenler: new Map([[bilinmeyen, { toplam: 0, baska: 0 }]]) });
+  assert.deepEqual([kodlari(elle.satirlar[0]), elle.sayilar.bekleyen], [["elle_degisti"], 0]);
+  // Açılış sayımında da: barkod üründen kalkınca yüklenmiş satır "bilinmeyen" olmaz
+  const sayim = sayimDosyaPlani(oku([["8690000000001", null, "2", AN, null]]), baglam({ barkodla: new Map(), oncekiler: new Map([[k(2, 0), yazili(URUNLER.a, "8690000000001")]]) }));
+  assert.deepEqual([sayim.satirlar[0].onceden, sayim.satirlar[0].durum, sayim.satirlar[0].ad], [true, "gecerli", "Tişört"]);
+  for (const kod of ["bekliyor_onceden", "onceden_adetle_degil"] as const) assert.match(sayimDosyaSorunMetni({ kod, seviye: "uyari", deger: bilinmeyen }, "en", "mal_kabul"), /undo the file/i);
+});
+
+test("öz: mal kabulde satırın üstüne ekleneceği adet öze girer (önizlemede görülmeyen ekleme yazılmaz); sayımda girmez", () => {
+  const k = { belgeId: BELGE, surum: 1, dosyaOzeti: DOSYA };
+  const oz = (mevcut: [number, { toplam: number; baska: number }][], bekleyenler: [string, { toplam: number; baska: number }][] = []) =>
+    sayimPlanOzu(mkPlan([["8690000000001", null, "2"], ["8680000008880", null, "2"]], { mevcut: new Map(mevcut), bekleyenler: new Map(bekleyenler) }), k);
+  const temel = oz([]);
+  assert.notEqual(oz([[1, { toplam: 10, baska: 10 }]]), temel, "ürün");
+  assert.notEqual(oz([], [["8680000008880", { toplam: 3, baska: 3 }]]), temel, "bekleyen barkod");
+  assert.notEqual(oz([[1, { toplam: 12, baska: 12 }]]), oz([[1, { toplam: 2, baska: 2 }]]), "uyarıda görülen adet değişti");
+  assert.equal(oz([[3, { toplam: 10, baska: 10 }]]), temel, "dosyada olmayan ürünün okutması önizlemeyi bayatlatmaz");
+  // Barkodu tanınmadan eklenmiş ürün sonradan stok koduyla tanındı: bekleyen adet yeni dosyada da "zaten var"dır
+  const skulu = mkPlan([["8680000008880", "KUPA-1", "2"]], { bekleyenler: new Map([["8680000008880", { toplam: 6, baska: 6 }]]) }).satirlar[0];
+  assert.deepEqual([skulu.urunId, skulu.ustune, kodlari(skulu)], [3, 6, ["sku_ile_eslesti", "zaten_sayilmis"]]);
+  const sayim = (baska: number) => sayimPlanOzu(sayimDosyaPlani(oku([["8690000000001", null, "2", AN, null]]), baglam({ mevcut: new Map([[1, { toplam: baska, baska }]]) })), k);
+  assert.equal(sayim(5), sayim(0), "açılış sayımı değişmez");
+});
+
+test("XLSX: birleştirilmiş adet hücresi satır satır yinelenmez; mal kabulde ve açılış sayımında sorunlu satır", async () => {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Packing list");
+  ws.addRow(["Barcode", "Qty", "Counted at", "Carton"]);
+  const an = "2026-12-13 09:30";
+  // 2-3: aynı ürün iki kolide, barkod ve adet birleşik. 4-5: ayrı ürünler, adet birleşik. 6-7: yalnız barkod birleşik.
+  // 8-9: ürünün altında kodsuz açıklama satırı, adet birleşik
+  for (const x of [["8690000000001", 10, an, "C1"], [null, null, an, "C2"], ["8690000000001", 4, an, "C3"], ["8690000000004", null, an, "C4"], ["8690000000004", 3, an, "C5"], [null, 5, an, "C6"], ["8690000000001", 1, an, "C7"], [null, null, null, "with lid"]]) ws.addRow(x);
+  for (const x of ["A2:A3", "B2:B3", "B4:B5", "A6:A7", "B8:B9"]) ws.mergeCells(x);
+  const bayt = new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+  for (const belge of ["mal_kabul", "sayim"] as const) {
+    const x = await xlsxOku(bayt, { sayfaAdlari: SAYIM_SAYFA_ADLARI, tarihSaat: true, birlesik: true });
+    assert.ok(!("hata" in x), "okunur");
+    if ("hata" in x) return;
+    const o = sayimSatirlariOku(x, sayimBasliklariTani(x.basliklar, belge).sutunlar, NAIROBI, belge);
+    assert.ok(!("hata" in o), "satırlar");
+    if ("hata" in o) return;
+    const p = sayimDosyaPlani(o.satirlar, baglam(belge === "mal_kabul" ? { bekleyenler: new Map() } : {}));
+    assert.deepEqual(
+      p.satirlar.map((s) => [s.satir, s.yazilir, s.adet, kodlari(s)]),
+      [
+        [2, true, 10, []],
+        [3, false, null, ["adet_birlesik"]],
+        [4, false, 4, ["adet_birlesik"]],
+        [5, false, null, ["adet_birlesik"]],
+        [6, true, 3, []],
+        [7, true, 5, []],
+        [8, true, 1, []],
+        [9, false, null, belge === "sayim" ? ["kod_yok", "adet_birlesik", "zaman_yok"] : ["kod_yok", "adet_birlesik"]],
+      ],
+      belge,
+    );
+    assert.equal(p.sayilar.adet, 19, "birleşik adet bir kez");
+  }
+  // Seçeneksiz okuma (ürün içe aktarma) değişmez: birleşik hücrenin değeri her satırda, ek alan yok
+  const urunler = await xlsxOku(bayt);
+  assert.ok(!("hata" in urunler) && !("birlesik" in urunler) && JSON.stringify(urunler.satirlar[1][1][1]) === JSON.stringify(urunler.satirlar[0][1][1]), "seçeneksiz okuma aynı");
 });
 
 test("öz: dosyanın başka mal kabulde olması özü değiştirir (bayat önizleme yazmaz); sayımın özü aynı", () => {

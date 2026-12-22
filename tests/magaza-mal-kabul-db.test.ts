@@ -13,7 +13,8 @@
 //   seviye 3 listesinde yerleriyle; depo cümleleri ekranın koduna çevrilir;
 // - mal kabule dosyadan ekleme: satırlar okutma olayı olur (personel de ekler), bilinmeyen barkod okutmadaki gibi ürününü
 //   bekler, bilinmeyen stok kodu listelenir ve yazılmaz, küsuratlı adet reddedilir, aynı dosya ikinci kez uyarır ve yazmaz,
-//   başka mal kabule eklenmiş dosya uyarır, geri alınır; başka tür, başka şube ve kafe reddedilir;
+//   başka mal kabule eklenmiş dosya uyarır, geri alınır; başka tür, başka şube ve kafe reddedilir; önizlemeden sonra giren
+//   adet görülmeden üstüne eklenmez; Tamamla penceresi açıkken eklenen ya da geri alınan dosya "belge değişti" der;
 // - yanıtı kaybolan okutma ve adet düzeltmesi dört belge türünde de iki kez sayılmaz (belge kapandıktan sonra da).
 // Kafenin çıktısının (Tuzla, Marina, Tümü) aynı kaldığı tests/stok-belgesi-sabit-db.test.ts'te.
 //
@@ -26,6 +27,7 @@ import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
 import { eq, sql } from "drizzle-orm";
+import ExcelJS from "exceljs";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -760,6 +762,118 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     assert.deepEqual(await netOf(mk.id), { [tepsi]: 6, [urun.bej]: 2 });
     const pencere = await eylem.stokTamamlamaOnizlemesi(mk.id, "nairobi");
     assert.ok(pencere.ok && pencere.data.engeller.length === 0, JSON.stringify(pencere));
+    await oturum(kisi.mudur);
+    assert.ok((await eylem.stokBelgesiniIptalEt(mk.id, "Deneme belgesi")).ok, "iptal");
+  });
+
+  test("mal kabule dosyadan ekleme: önizlemeden sonra aynı mal kabule giren adet görülmeden üstüne eklenmez", async () => {
+    await oturum(kisi.personel);
+    const mk = await malKabulAc("INV-0260");
+    // Aynı liste iki kez kaydedilmiş: baytları ayrı, satırları aynı. İki önizlemede de uyarı yok
+    const [a, c] = [csv([["8680000000013", null, 10], ["8680000000884", null, 6]]), csv([["8680000000013", null, 10], ["8680000000884", null, 6], [null, null, null]])];
+    const [onA, onC] = [await onizle(mk.id, a), await onizle(mk.id, c)];
+    assert.deepEqual(onC.satirlar.flatMap((x) => x.sorunlar.map((p) => p.kod)), ["bekleyen_barkod"]);
+    await yukle(mk.id, a, onA.ozet);
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", mk.id, form(c, { ozet: onC.ozet }))), "degisti");
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 10, "8680000000884": 6 });
+    // Yeni önizleme üstüne ekleneceğini söyler (ürün ve bekleyen barkod); gören yine ekleyebilir
+    const uyarili = await onizle(mk.id, c);
+    assert.deepEqual(uyarili.satirlar.map((x) => x.sorunlar.find((p) => p.kod === "zaten_sayilmis")?.param?.sayilan).sort(), [10, 6]);
+    await yukle(mk.id, c, uyarili.ozet);
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 20, "8680000000884": 12 });
+
+    // Telefon aynı ürünü okuttu: bayat önizleme yazmaz; dosyada olmayan ürünün okutması önizlemeyi bayatlatmaz
+    const iki = await malKabulAc("INV-0261");
+    const on = await onizle(iki.id, a);
+    assert.equal((await gonder(kisi.personel, iki.id, TELEFON_A, [olay("8680000000020", 3)])).durum, 200);
+    assert.equal((await onizle(iki.id, a)).ozet, on.ozet);
+    assert.equal((await gonder(kisi.personel, iki.id, TELEFON_A, [olay("8680000000013", 10)])).durum, 200);
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", iki.id, form(a, { ozet: on.ozet }))), "degisti");
+    assert.deepEqual(await netOf(iki.id), { [urun.gri]: 3, [urun.bej]: 10 });
+    await oturum(kisi.mudur);
+    for (const x of [mk, iki]) assert.ok((await eylem.stokBelgesiniIptalEt(x.id, "Deneme belgesi")).ok, "iptal");
+  });
+
+  test("Tamamla: pencere açıldıktan sonra dosya eklenir ya da geri alınırsa belge değişti; telefonun okutması eskisi gibi", async () => {
+    await oturum(kisi.personel);
+    const mk = await malKabulAc("INV-0270");
+    const pencere = async () => {
+      const r = await eylem.stokTamamlamaOnizlemesi(mk.id, "nairobi");
+      assert.ok(r.ok, !r.ok ? r.error : "");
+      return r.data;
+    };
+    const tamamla = async (p: { dosyaOlayi?: number }) => {
+      const r = await eylem.stokBelgesiniTamamla(mk.id, mk.surum, p.dosyaOlayi);
+      return r.ok ? "ok" : r.error;
+    };
+    assert.equal((await gonder(kisi.personel, mk.id, TELEFON_A, [olay("8680000000013", 2)])).durum, 200);
+    const once = await pencere();
+    assert.deepEqual([once.ozet, once.dosyaOlayi], [{ urun: 1, adet: 2 }, 0]);
+    const dosya = csv([["8680000000020", null, 5000]]);
+    await yukle(mk.id, dosya, (await onizle(mk.id, dosya)).ozet);
+    assert.equal(await tamamla(once), BELGE_DEGISTI);
+    assert.equal((await belgeOku(mk.id)).durum, "taslak");
+    // Tersi: dosya düzeltilmek için geri alındı, pencere hâlâ eski toplamı gösteriyor
+    const dolu = await pencere();
+    assert.deepEqual(dolu.ozet, { urun: 2, adet: 5002 });
+    await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", mk.id, cihazOf(dosya));
+    assert.equal(await tamamla(dolu), BELGE_DEGISTI);
+    // Toplamı aynı kalan düzeltme de değişikliktir
+    const bos = await pencere();
+    assert.deepEqual(bos.ozet, once.ozet);
+    assert.equal(await tamamla(once), BELGE_DEGISTI);
+    // Telefonun okutması sayıya girmez: davranış aynı
+    assert.equal((await gonder(kisi.personel, mk.id, TELEFON_A, [olay("8680000000013")])).durum, 200);
+    assert.equal(await tamamla(bos), "ok");
+    // Stok çıkışında alan yok
+    const ck = await eylem.stokBelgesiAc("nairobi", { tur: "cikis", neden: "hasar" });
+    assert.ok(ck.ok, !ck.ok ? ck.error : "");
+    const cp = await eylem.stokTamamlamaOnizlemesi(ck.data.id, "nairobi");
+    assert.ok(cp.ok && !("dosyaOlayi" in cp.data), "çıkışta alan yok");
+    await oturum(kisi.mudur);
+    assert.ok((await eylem.stokBelgesiniIptalEt(ck.data.id, "Deneme belgesi")).ok, "iptal");
+  });
+
+  test("mal kabule dosyadan ekleme: aynı dosyanın önizlemesi eklenmiş satırı belgedeki hâliyle anlatır", async () => {
+    await oturum(kisi.personel);
+    const mk = await malKabulAc("INV-0280");
+    const dosya = csv([["8680000000846", "LAMP-1", 6], ["8680000000853", null, 4]]);
+    await yukle(mk.id, dosya, (await onizle(mk.id, dosya)).ozet);
+    // Birincisi yalnız stok koduyla kataloğa girdi, ikincisinin barkodu metreyle satılan ürüne verildi: ikisi de bekler
+    await k.urunOlustur(kisi.ana, "nairobi", { ad: "Lamp", sku: "LAMP-1", kategoriYolu: "Home > Lighting", fiyat: 900_00 });
+    await k.urunOlustur(kisi.ana, "nairobi", { ad: "Ribbon", barkod: "8680000000853", satisBirimi: "metre", kategoriYolu: "Home > Trim", fiyat: 50_00 });
+    const on = await onizle(mk.id, dosya);
+    assert.deepEqual(
+      on.satirlar.map((x) => [x.satir, x.onceden, x.ad, x.sorunlar.map((p) => p.kod)]).sort((x, y) => Number(x[0]) - Number(y[0])),
+      [
+        [2, true, null, ["bekliyor_onceden"]],
+        [3, true, null, ["onceden_adetle_degil"]],
+      ],
+    );
+    assert.deepEqual([on.sayilar.onceden, on.sayilar.bekleyen, on.sayilar.hata], [2, 2, 0]);
+    assert.ok(on.notlar.some((x) => x.kod === "dosya_onceden"), "aynı dosya uyarısı");
+    const pencere = await eylem.stokTamamlamaOnizlemesi(mk.id, "nairobi");
+    assert.ok(pencere.ok && pencere.data.engeller.some((x) => x.kod === "bilinmeyen" && x.sayi === 2), "önizleme Tamamla'nın engeliyle aynı şeyi söyler");
+    // Söylenen yol: dosya geri alınıp yeniden eklenince satır stok koduyla ürününe yazılır
+    await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", mk.id, cihazOf(dosya));
+    const yeni = await onizle(mk.id, dosya);
+    assert.deepEqual(yeni.satirlar.find((x) => x.satir === 2)?.sorunlar.map((p) => p.kod), ["sku_ile_eslesti"]);
+    await oturum(kisi.mudur);
+    assert.ok((await eylem.stokBelgesiniIptalEt(mk.id, "Deneme belgesi")).ok, "iptal");
+  });
+
+  test("mal kabule dosyadan ekleme: Excel'de birleştirilmiş adet hücresi iki kez alınmaz", async () => {
+    await oturum(kisi.personel);
+    const mk = await malKabulAc("INV-0290");
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Packing list");
+    for (const x of [["Barcode", "Qty", "Carton"], ["8680000000013", 10, "C1"], [null, null, "C2"]]) ws.addRow(x);
+    ws.mergeCells("A2:A3");
+    ws.mergeCells("B2:B3");
+    const dosya = new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+    const r = await dosyaEylem.magazaMalKabulDosyasiOnizle("nairobi", mk.id, form(dosya, {}, "packing-list.xlsx"));
+    assert.ok(r.ok && r.deger.tur === "onizleme", JSON.stringify(r));
+    assert.deepEqual([r.deger.sayilar.adet, r.deger.sayilar.hata, r.deger.satirlar[0].sorunlar.map((x) => x.kod)], [10, 1, ["adet_birlesik"]]);
     await oturum(kisi.mudur);
     assert.ok((await eylem.stokBelgesiniIptalEt(mk.id, "Deneme belgesi")).ok, "iptal");
   });

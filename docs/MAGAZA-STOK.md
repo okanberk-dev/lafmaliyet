@@ -719,10 +719,19 @@ burada yalnız ayrılanlar yazılıdır. Binlerce satırlık belge için göç 0
 - **Dosyadaki adet alınmış sayılır:** satırlar okutma olayıdır, sonradan okutulan üstüne eklenir. Bunu dosya sayfası, sonuç
   kartı ve dosyadan satırı olan mal kabulün okutma ekranı yazar (belge yanıtında `dosyadan`, yalnız mal kabulde). Eksik gelen
   mal ya da yanlış satır dosyadan düzeltilir: geri al, düzelt, yeniden ekle.
+- **Üstüne ekleme görülmeden olmaz:** dosyadaki ürünün ya da bekleyen barkodun bu mal kabulde başka kaynaktan (telefon, başka
+  dosya) duran adedi önizlemede uyarıdır ve planın özetine girer (`ustune`): önizlemeden sonra değiştiyse dosya yazılmaz, yeniden
+  önizletilir. Dosyada olmayan ürünün okutması önizlemeyi bayatlatmaz. Açılış sayımında öze girmez (§13).
+- **Tamamla penceresi ve dosya:** pencere belgedeki dosya olaylarının sayısını da taşır (`dosyaOlayi`; ekleme ve geri alma
+  artırır, telefonun okutması girmez). Pencere açıkken dosya eklenir ya da geri alınırsa Tamamla "Belge değişti, yeniden yükleyin"
+  der: kapanan belge pencerede görülen dosyalarla kapanır.
 - **Arşivdeki ürün** uyarıyla yazılır; Tamamla okutmadaki gibi durur.
 - **Aynı dosya:** bu mal kabule ikinci kez eklenirse uyarır ve yazılmış satırları yazmaz. Aynı içerik şubenin başka mal kabulüne
   (iptal ve geri çekilmiş hariç, geri alınmamış) eklenmişse belge numaralarıyla uyarır, engellemez. Öbür belgeler planın özetine girer ve aynı dosyanın yüklemeleri şube içinde
   sıraya girer: önizlemeden sonra (ya da aynı anda) başka belgeye eklenen dosya yazılmaz, yeniden önizletilir ve uyarı görülür.
+- **Eklenmiş satır belgedeki hâliyle anlatılır** (`oncedenYazilmis`; açılış sayımında da): aynı dosyanın önizlemesi yazılmış satırı
+  bugünkü katalogla yeniden eşlemez, okutma olayının ürününü ve barkodunu gösterir. Hâlâ ürününü bekleyen satır (ürün yalnız stok
+  koduyla eklenmiş olsa da) ve ürünü artık adetle sayılmayan satır nedeniyle uyarır; bekleyen barkod sayısı Tamamla'nınkiyle aynıdır.
 - **Elle değişen satır:** dosyanın bir satırı tek başına geri alınmış ya da adedi düzeltilmişse aynı dosya onu yeniden yazmaz ve
   bunu satırında söyler; yeni kuşak kimlik yalnız dosyayla birlikte geri alınan satıra verilir (açılış sayımında da).
 - **Geri alma** §13'teki gibi: dosyanın her satırının geri alma olayı; telefonların okuttuğu değişmez.
@@ -851,7 +860,9 @@ sorunlu; nedeni kodla, metni şubenin dilinde, satır başına en çok 5 neden.
   karakterden uzun barkod sorun.
 - Adetle sayılmayan ürün (metre, kilo) sorun.
 - Adet tam sayı: kesirli ("2.5", "2,5"), eksi, binlik ayırıcılı ("1,200": belirsiz) ve metin sorun; `0` uyarı ve yazılmaz
-  (sayılmayan ürün onayda karara bağlanır).
+  (sayılmayan ürün onayda karara bağlanır). .xlsx'te birleştirilmiş adet hücresi bir kez yazılmış adettir: birleşimin öbür
+  satırları sorunlu ("Quantity is in a merged cell…"), ayrı kodları örtüyorsa ilk satır da; birleştirilmiş barkod satır satır
+  yinelenir. Mal kabul dosyasında da böyle; ürün içe aktarmanın okuması değişmez (`xlsxOku` › `birlesik` seçeneği).
 - Aynı ürün birden çok satırda olabilir (bölüm bölüm sayılmış): toplanır. Ürünün belgedeki toplamı 1.000.000'u aşarsa aşan satır
   sorun. Başka kaynaktan (telefon, kasa, başka dosya) zaten sayılmış ürün uyarı: "Already counted in this count: N. The file
   adds to it".

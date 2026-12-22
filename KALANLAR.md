@@ -142,7 +142,7 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
   yönetici Kontrol listeleri › Listeler'de şube olarak mağazayı seçerek yazar.
 - `magaza-mal-kabul-dosyadan` (0.138.0, göç 0152: geri alma dizini): bitti, birleşmeyi bekliyor. Açık mal kabule çeki listesi dosyadan eklenir
   (barkod ya da stok kodu, adet; okutma olayı olarak, geri alınır); bilinmeyen barkod okutmadaki gibi ürününü bekler, barkod
-  olmayan metin yazılmaz; aynı dosya iki belgeye uyarısız eklenmez. Yanıtı
+  olmayan metin yazılmaz; aynı dosya iki belgeye, belgede duran adedin üstüne de uyarısız eklenmez. Yanıtı
   kaybolan okutmanın dört belge türünde de bir kez sayıldığı testle bağlandı, kod değişmedi (`docs/MAGAZA-STOK.md` §12).
   Kalan: ekranın gerçek tarayıcıda denemesi (`scripts/` denemesi yazılmadı).
 - Sonra: kalan mağaza dilimleri ve kişiye bağlı dil.
