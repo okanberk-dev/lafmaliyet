@@ -9,7 +9,7 @@ import { REQUEST_TEXT } from "@/lib/staff-requests";
 import { handedToName, type HandedToInput } from "@/lib/teslim";
 import { currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
-import { kayitParasi } from "@/server/para";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 import type { WriteHooks } from "@/server/closed-period";
 import { isClosedDay } from "@/server/closed-days";
 import { kasaEvidence } from "@/server/data/asilpos-day";
@@ -20,7 +20,7 @@ import { UserError } from "@/server/user-error";
 import { genelYoneticiMi, kasaKisisiYazilir, magazaKasasi } from "@/server/yonetici-kapsami";
 
 import { chainNeighbours } from "./late-chain";
-import { assertStaffOutNote, lockCashReport, lockLateDay, tamTutarOlmali, writeCashReport, type CashActor, type CashReportRow, type CashTx, type WriteResult } from "./report-store";
+import { assertStaffOutNote, istekMobili, lockCashReport, lockLateDay, mobilParaSubede, tamTutarOlmali, writeCashReport, type CashActor, type CashReportRow, type CashTx, type WriteResult } from "./report-store";
 
 /*
  * Geç kasa raporu (docs/KASA-RAPORU.md › Geç rapor; plan docs/planlar/personel-yetki.md §2.6): personel dünden eski, son
@@ -55,7 +55,7 @@ export interface LateInput {
 export async function proposeLateReport(db: DB, me: CashActor, input: LateInput, now = new Date(), hooks: WriteHooks = {}): Promise<{ row: StaffRequestRow; created: boolean; cashDiff: number }> {
   // yönetici-kapsamı: muaf personelin isteği; yönetici doğrudan yazar
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
-  const { fields } = input;
+  let fields = input.fields;
   const date = fields.date;
   if (!staffLateDay(date, now)) throw new UserError(CASH_REQUEST_TEXT.lateWindow);
   if (!fields.zNo?.trim()) throw new UserError("Z no gerekli");
@@ -65,8 +65,13 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
   if (ids.length > MAX_REPORT_PHOTOS) throw new UserError(`Bir rapora en çok ${MAX_REPORT_PHOTOS} fotoğraf eklenir`);
   // Formun kasası: requestLateCashReport formun gönderdiği kasayı doğrulayıp kapsamı ona çevirir (formTillBranch)
   const branchId = await currentTillBranch();
-  tamTutarOlmali(fields, await kayitParasi(branchId));
+  const para = await kayitParasi(branchId);
+  tamTutarOlmali(fields, para);
+  // Mobil para (Diğer'in içindeki pay) doğrudan kayıttaki kuralla istekte denetlenir
+  fields = istekMobili(fields, null, await mobilParaSubede(branchId));
   return db.transaction(async (tx) => {
+    // Bekleyen isteğin tutarları şubenin para birimindedir: şube satırı kilitli, para birimi bu arada değişemez (K-05)
+    await paraKaydiKilidi(tx, para.birim, branchId);
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
     await hooks.beforeWrite?.(tx);
     await lockLateDay(tx, date, branchId);
@@ -220,8 +225,9 @@ export async function reviewLate(tx: CashTx, me: CashActor, row: StaffRequestRow
   if (older?.day) throw new UserError(olderFirstText(older.day));
   const requested = lateFields(payload);
   const finalFields: CashReportFields = input.fields ? { ...input.fields, discounts: input.fields.discounts ?? null, date } : requested;
-  // "Düzeltip onayla": yöneticinin değerleri de isteğin şubesinin para biriminde
-  if (input.fields) tamTutarOlmali(finalFields, await kayitParasi(branchId));
+  // İsteyenin ve ("Düzeltip onayla"da) yöneticinin değerleri isteğin şubesinin bugünkü para biriminde
+  const para = await kayitParasi(branchId);
+  for (const f of [requested, finalFields]) tamTutarOlmali(f, para);
   if (finalFields.handedOver > finalFields.countedCash) throw new UserError("Teslim edilen, sayılan nakitten fazla olamaz");
   if ((requested.handedOver > 0 || finalFields.handedOver > 0) && !input.handoverSeen) throw new UserError(CASH_REQUEST_TEXT.lateHandover);
   // Fotoğraflar: hâlâ bağlanabilenler bağlanır (bu istek tuttuğu için başka bir yere bağlanmamış olmalı)

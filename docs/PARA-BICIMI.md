@@ -484,8 +484,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     ("120,40 ₺ eksik", kuruşla, "tutuyor") ve asistanın `diffWord`'ü ("eksik 120,4 ₺", 1 birimin altı "tuttu") ayrı kalır:
     eşikleri ve söz dizimi bilerek farklı, ikisi de testle sabit. (4) "AsilPOS'tan doldur" mobil paralı şubede mobil parayı
     otomatik raporun kuralıyla (`autoMobileOf`, artık `src/lib/asilpos/prefill.ts`'te; gün sonu ondan alır) doldurur
-    ([KASA-RAPORU.md › Mobil para](KASA-RAPORU.md#mobil-para)). Mobil para alanını çizmeyen form (geç rapor, Onaylar'ın
-    "Düzeltip onayla"sı) onu ne doldurur ne farklı sayar (`cizilenAlanlar`, `src/lib/photo-read/kasa.ts`). Testler
+    ([KASA-RAPORU.md › Mobil para](KASA-RAPORU.md#mobil-para)). Mobil para alanını çizmeyen form (özelliği kapalı
+    şube) onu ne doldurur ne farklı sayar (`cizilenAlanlar`, `src/lib/photo-read/kasa.ts`). Testler
     `tests/para-artiklari.test.ts`, `tests/asilpos-doldur-mobil-db.test.ts`, `tests/foto-sube-parasi-db.test.ts`.
 - **Yabancı şubenin dört küçük gösterim açığı (PN04).** Kural şubenin profilinden (vergi kodu, para birimi, ülke), Kenya
   sabiti yok; Türkiye şubelerinde ve "Tümü"de çizim değişmez.

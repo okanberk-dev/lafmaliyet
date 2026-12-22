@@ -9,6 +9,7 @@ import { asilposDiffs, type AsilposDiff } from "@/lib/asilpos/diffs";
 import { formAsilposDay, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
+import type { OdemeAlanlari } from "@/lib/kasa-alanlari";
 import { okcLateChain, zNoNumber, type OkcLateChain } from "@/lib/okc-z";
 import { photoDiffs, savedFields, type CashReading, type PhotoDiff } from "@/lib/photo-read/kasa";
 import { okcReadFigures } from "@/lib/photo-read/okc";
@@ -240,6 +241,9 @@ export interface LateCard {
   branch?: { id: string; name: string } | null;
   /** İsteğin şubesinin para birimi (kasa bileşenleri bununla çizer); şube kütükte yoksa null: sayfanınki */
   birim?: string | null;
+  /** "Düzeltip onayla" formunun şubeye bağlı alanları (loadCashRequestQueue doldurur; Türkiye'de yok) */
+  mobilPara?: boolean;
+  odemeler?: OdemeAlanlari;
   requestedByName: string;
   createdAt: string;
   waited: string;

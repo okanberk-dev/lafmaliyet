@@ -34,7 +34,7 @@ import { photoReadingOf } from "@/server/data/cash-photos";
 import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { currentTillBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
-import { kayitParasi } from "@/server/para";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 import { silinenSubeKarari } from "@/server/staff-requests/branch";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { getPhoto, holdPhoto, linkable, releasePhoto } from "@/server/storage/photos";
@@ -117,6 +117,12 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
   const message = input.message?.trim() || null;
   if (message && message.length > 200) throw new UserError("Not en çok 200 karakter");
   return db.transaction(async (tx) => {
+    // Eklemenin tutarı şubenin para birimindedir: şube satırı kilitli, para birimi bu arada değişemez (K-05; ilk sorgu).
+    // Düzeltme ve silmede satırın kendisi zaten şubenin para kaydıdır
+    if (input.op === "ekle") {
+      const kasa = await currentTillBranch();
+      await paraKaydiKilidi(tx, (await kayitParasi(kasa)).birim, kasa);
+    }
     let payload: CashOutRequestPayloadT;
     let subject: string;
     let photoIds: number[] = [];
@@ -343,6 +349,8 @@ export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: 
       const toExpenses = line.kind === "harcama" && (input.toExpenses ?? staffToExpenses(line.kind, line.docType));
       // Eski isteklerde şube yok: seçili kasa (writeCashOut'un varsayılanı)
       const branchId = payload.branchId ?? (await currentTillBranch());
+      // İstekteki kural onayda yeniden: tutar şubenin bugünkü para biriminde yazılabilir olmalı
+      await tamTutar(line, branchId);
       const out = await writeCashOut(
         tx,
         me,
@@ -368,6 +376,7 @@ export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: 
     }
     const line = payload.line!;
     if (line.docType === "fis" && !cur.photoId) throw new UserError(CASH_OUT_REQUEST_TEXT.receiptMissing);
+    await tamTutar(line, cur.branchId);
     const [expense] = await tx.select({ categoryId: s.expenseEntries.categoryId }).from(s.expenseEntries).where(eq(s.expenseEntries.cashOutId, cur.id)).limit(1);
     const toExpenses = line.kind === "harcama" && (input.toExpenses ?? Boolean(expense));
     const out = await writeCashOut(

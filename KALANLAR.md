@@ -29,7 +29,8 @@ seçilmiş bildirim adresi, yurt dışı şubesinin belgesini ve isteğini artı
 şubesinin para biriminde yazar, farklı para birimleri hiçbir yerde toplanmaz (Teslim defteri "Tümü"de para birimi başına ayrı
 toplam). Personelin kasa, kasadan çıkan, kapalı gün ve zayi istekleri yabancı şubede de gönderilir; mağazanın sabah
 e-postasına kendi "Onay bekleyenler"i eklendi. Kural `docs/ONAYLAR.md` ve `docs/PARA-BICIMI.md` › Dönüşen ekranlar; test
-`tests/onaylar-para-db.test.ts`. Bıraktığı: iki sayfanın ve isteklerin Türkçe metinlerinin mağazanın dilinde yazılması (DIL P4;
+`tests/onaylar-para-db.test.ts`. Kasa düzeltmesi ve geç rapor isteği mobil parayı (M-Pesa) da taşır; karar bekleyen tutarlı istek
+şubenin para birimini kilitler (`tests/kasa-mobil-istek-db.test.ts`, `tests/para-kaydi-kilidi-db.test.ts`). Bıraktığı: iki sayfanın ve isteklerin Türkçe metinlerinin mağazanın dilinde yazılması (DIL P4;
 yalnız yeni boş durum iki dilli). Paraya dokunur: birleşmeden önce bağımsız inceleme ve uçta tam takım.
 
 `yonetici-sube-kapsami` diliminin bıraktıkları (her biri ayrı iş):

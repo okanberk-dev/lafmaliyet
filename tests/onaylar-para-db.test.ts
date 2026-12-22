@@ -184,6 +184,44 @@ describe("Onaylar ve Teslim defteri şubenin para biriminde", { skip: !URL_ && "
     }
   });
 
+  test("Son kararlar mağaza seçiliyken yalnız onun kararları: silinen zayi kaydının şubesi bilinmeyen isteği kafelerde kalır", async () => {
+    const [kayit] = await o.db
+      .insert(s.wasteEntries)
+      .values({ date: BUGUN, branchId: "tuzla", kind: "zayi", name: "Kafe Latte M", qty: 2, unit: "adet", reason: "Döküldü", createdBy: o.users.admin, createdByName: "Yönetici" })
+      .returning({ id: s.wasteEntries.id });
+    await girisYap(o, kisi.tuzlali, "tuzla");
+    const { requestWasteDelete, reviewWasteRequest } = await import("../src/server/actions/waste-requests");
+    const r = await requestWasteDelete({ id: kayit.id, message: "Yanlış girildi", clientKey: "onaylar-para-zayi" });
+    assert.ok(r.ok, `istek açılmadı: ${JSON.stringify(r)}`);
+    await girisYap(o, o.users.admin, "tuzla");
+    const k = await reviewWasteRequest({ id: r.data.id, seenVersion: r.data.version, decision: "approve", note: "" });
+    assert.ok(k.ok, `onaylanmadı: ${JSON.stringify(k)}`);
+    await girisYap(o, o.users.admin, KENYA.id);
+    const magaza = duz(await onaylar());
+    assert.match(magaza, /Son kararlar/);
+    assert.match(magaza, /Kasadan çıkan/, "mağazanın kendi kararı");
+    assert.doesNotMatch(magaza, KAFE);
+    for (const kapsam of ["tuzla", "marina", ALL_BRANCHES]) {
+      await girisYap(o, o.users.admin, kapsam);
+      assert.match(duz(await onaylar()), /Zayi silme: .*Kafe Latte M/, `${kapsam}: kafelerin listesi aynı`);
+    }
+  });
+
+  test("bekleyen ekleme isteği onayda şubenin bugünkü para birimine göre denetlenir", async () => {
+    await girisYap(o, kisi.personel, KENYA.id);
+    const r = await cikanIste(kisi.personel, KENYA.id, 700, "Mombasa Duka", "onaylar-para-kusurat");
+    assert.ok(r.ok, `gönderilmedi: ${JSON.stringify(r)}`);
+    const [row] = await o.db.select().from(s.staffRequests).where(eq(s.staffRequests.id, r.data.id));
+    const yuk = row.payload as { line: object };
+    await o.db.update(s.staffRequests).set({ payload: { ...yuk, line: { ...yuk.line, amount: 412.5 } } as never }).where(eq(s.staffRequests.id, row.id));
+    await girisYap(o, o.users.admin, KENYA.id);
+    const { reviewCashOutRequest } = await import("../src/server/actions/cash-out-requests");
+    const k = await reviewCashOutRequest({ id: row.id, seenVersion: row.version, decision: "approve", note: "", toExpenses: false });
+    assert.equal(k.ok ? null : k.error, KESIRSIZ_TUTAR);
+    assert.equal((await o.db.select().from(s.cashOuts).where(eq(s.cashOuts.store, "Mombasa Duka"))).length, 0);
+    await o.db.delete(s.staffRequests).where(eq(s.staffRequests.id, row.id));
+  });
+
   test("Kasa düzeltme isteğinin küsuratlı şilini reddedilir (rapora bakmadan)", async () => {
     await girisYap(o, kisi.personel, KENYA.id);
     const { requestCashCorrection } = await import("../src/server/actions/cash-requests");

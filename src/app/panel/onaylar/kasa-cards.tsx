@@ -422,6 +422,8 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
           asilpos={card.asilpos.day}
           asilposMode={card.asilpos.asilpos}
           birim={card.birim}
+          odemeler={card.odemeler}
+          mobilPara={card.mobilPara}
           reviewPending={pending}
           onCancel={() => {
             setCorrecting(false);

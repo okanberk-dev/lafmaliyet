@@ -5,6 +5,7 @@ import {
   changesText,
   computeCash,
   diffText,
+  mobileMoneyOf,
   revisionChanges,
   staffCanReport,
   staffLateDay,
@@ -50,8 +51,9 @@ export const OkcVatSchema = z
   .refine((ls) => new Set(ls.map((l) => l.rate)).size === ls.length, "Aynı KDV oranı iki kez yazılmış") satisfies z.ZodType<OkcVatLine[], unknown>;
 
 /**
- * Raporun formu (gün hariç); bilinmeyen anahtarlar düşer. Yazarkasa alanları isteğe bağlı (`optional`): veritabanında
- * bekleyen eski istekler ve kopyalar bu anahtarları taşımaz; eksik anahtar "önerilmedi" demektir (mergeProposal)
+ * Raporun formu (gün hariç); bilinmeyen anahtarlar düşer. Yazarkasa alanları ve mobil para isteğe bağlı (`optional`):
+ * veritabanında bekleyen eski istekler, kopyalar ve mobil parası olmayan şubenin istekleri bu anahtarları taşımaz; eksik
+ * anahtar "önerilmedi" demektir (mergeProposal)
  */
 const CashFieldsSchema = z.object({
   zNo: z.string().max(30).nullable(),
@@ -62,6 +64,8 @@ const CashFieldsSchema = z.object({
   mealCard: amount,
   online: amount,
   other: amount,
+  /** Mobil para (Diğer'in içindeki pay; docs/KASA-RAPORU.md › Mobil para): yalnız özelliği açık şubenin isteğinde */
+  mobileMoney: amount.nullable().optional(),
   openingCash: amount,
   /** Sonradan geldi: önceki yüklerde yok, 0 sayılır */
   cashIn: amount.default(0),
@@ -257,7 +261,7 @@ export function proposedData(date: string, p: ProposedFields): CashRevisionData 
  * Önerinin rapora uygulanması: yalnız önerinin tabandan değiştirdiği alanlar raporun şimdiki hâline yazılır; arada
  * yöneticinin düzelttiği öteki alanlar korunur. Sayan da aynı kurala bağlıdır (`base.countedBy` ile): önerinin sayanı
  * tabanla aynıysa şimdiki sayan kalır. Öneride hiç olmayan yazarkasa alanı (yazarkasa bölümünden önceki istek)
- * önerilmemiş sayılır: şimdiki değer kalır.
+ * önerilmemiş sayılır: şimdiki değer kalır. Mobil para da öyle; hiç yoksa anahtarı da yok (Türkiye raporları).
  */
 export function mergeProposal(
   current: { data: CashRevisionData; countedBy: number | null },
@@ -265,7 +269,7 @@ export function mergeProposal(
   proposed: ProposedFields,
 ): { fields: CashReportFields; countedBy: number | null; countedByName: string | null } {
   const picked = Object.fromEntries(FIELD_KEYS.map((k) => [k, proposed[k] === undefined || same(k, base.data[k], proposed[k]) ? (current.data[k] ?? null) : (proposed[k] ?? null)]));
-  const fields = { ...(picked as Omit<CashReportFields, "date">), date: current.data.date };
+  const fields = { ...(picked as Omit<CashReportFields, "date">), ...mergedMobile(current.data, base.data, proposed), date: current.data.date };
   const counterChanged = base.countedBy !== proposed.countedBy;
   return {
     fields,
@@ -274,9 +278,18 @@ export function mergeProposal(
   };
 }
 
+/** Birleşen mobil para: önerilmediyse ya da tabandan farkı yoksa raporun şimdiki değeri; 0 ve boş aynıdır (mobileMoneyOf) */
+function mergedMobile(current: CashRevisionData, base: CashRevisionData, proposed: ProposedFields): Pick<CashReportFields, "mobileMoney"> {
+  if (proposed.mobileMoney !== undefined && Math.abs(mobileMoneyOf(proposed) - mobileMoneyOf(base)) >= 0.005) return { mobileMoney: mobileMoneyOf(proposed) || null };
+  return mobileMoneyOf(current) ? { mobileMoney: mobileMoneyOf(current) } : {};
+}
+
+/** Karşılaştırmada önerilmeyen mobil para tabanın değeridir ("Mobil para … → —" görünmesin) */
+const withBaseMobile = (base: CashRevisionData, p: ProposedFields): ProposedFields => (p.mobileMoney === undefined && mobileMoneyOf(base) ? { ...p, mobileMoney: base.mobileMoney } : p);
+
 /** Önerinin tabana göre değişiklikleri (yoksa boş: eylem reddeder) */
 export function proposalChanges(base: CashRevisionData, proposed: ProposedFields, para: ParaBicimi): FieldChange[] {
-  return revisionChanges(base, proposedData(base.date, proposed), para);
+  return revisionChanges(base, proposedData(base.date, withBaseMobile(base, proposed)), para);
 }
 
 /** Ertesi güne devir */
@@ -291,7 +304,7 @@ export function proposalSummary(
   proposed: ProposedFields,
   para: ParaBicimi,
 ): { changes: FieldChange[]; lines: string[]; result: string | null; carry: string | null } {
-  const after = proposedData(before.date, proposed);
+  const after = proposedData(before.date, withBaseMobile(before, proposed));
   const changes = revisionChanges(before, after, para);
   return { changes, lines: changes.map((c) => changeLine(c)), ...resultLines(before, after, para) };
 }

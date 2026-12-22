@@ -10,6 +10,7 @@
 //   para kaydını bekletmez;
 // - gerçek eşzamanlılık: para birimi değişikliği ile ilk kayıt birlikte koşunca ölü kilit yok, tam biri geçer, şube ya
 //   kayıtsız yeni para biriminde ya da kayıtlı eski para biriminde kalır;
+// - bekleyen tutarlı istek (geç rapor, kasadan çıkan ekleme) para kaydı gibi kilitler; karardan sonra kilit kalkar;
 // - Tuzla ve Marina: tutarlı mal girişi bugünkü gibi yazılır, satırları değişmez.
 //
 // PARA_KAYDI_KILIDI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -299,6 +300,27 @@ describe("para kaydının şube kilidi, veritabanında", { skip: !SERVER_URL && 
       const r = await branchRow(id);
       assert.deepEqual([r.currency, await girisSayisi(id)], duzenlendi ? ["KES", 0] : ["TRY", 1], id);
     }
+  });
+
+  test("bekleyen tutarlı istek de para kaydıdır: karara bağlanana ya da süresi dolana kadar şubenin ülkesi değişmez", async () => {
+    const istek = (kind: "kasa-gec" | "kasa-cikan" | "zayi-gec", branchId: string, ek: Record<string, unknown> = {}, expiresAt: Date | null = null) =>
+      db.insert(s.staffRequests).values({ kind, subject: `${kind}:${branchId}`, title: "Örnek istek", payload: { branchId, ...ek } as never, requestedByName: "Örnek", message: "", expiresAt }).returning({ id: s.staffRequests.id });
+    for (const [id, kind, ek] of [["ist1", "kasa-cikan", { op: "ekle" }], ["ist2", "kasa-gec", {}]] as const) {
+      await yeniSube(id);
+      const [r] = await istek(kind, id, ek);
+      assert.deepEqual(await branches.updateBranch({ id, ulke: "KE" }), KILIT, kind);
+      assert.equal((await branchRow(id)).currency, "TRY");
+      await db.update(s.staffRequests).set({ status: "rejected" }).where(eq(s.staffRequests.id, r.id));
+      const sonra = await branches.updateBranch({ id, ulke: "KE" });
+      assert.equal(sonra.ok, true, JSON.stringify(sonra));
+    }
+    // Başka şubenin, süresi dolmuş ve tutarsız istek kilitlemez
+    await yeniSube("ist3");
+    await istek("kasa-cikan", "ist4", { op: "ekle" });
+    await istek("kasa-cikan", "ist3", { op: "ekle" }, new Date(Date.now() - 1_000));
+    await istek("zayi-gec", "ist3");
+    const serbest = await branches.updateBranch({ id: "ist3", ulke: "KE" });
+    assert.equal(serbest.ok, true, JSON.stringify(serbest));
   });
 
   test("Tuzla ve Marina: tutarlı mal girişi bugünkü gibi yazılır, şube satırları değişmez", async () => {

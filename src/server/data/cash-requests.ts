@@ -2,7 +2,8 @@ import "server-only";
 
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, tillBranches } from "@/lib/branches";
+import { mobilParaAcik } from "@/lib/branch-features";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
 import { businessDate, carryCheck, CHANGE_LABELS, computeCash, diffText, revisionChanges, type CashRevisionData, type FieldChange } from "@/lib/cash-report";
 import {
   cashDaySubject,
@@ -20,6 +21,7 @@ import {
   type ProposedFields,
 } from "@/lib/cash-requests";
 import { type ParaBicimi } from "@/lib/format";
+import { odemeAlanlari, TUM_ODEME_ALANLARI } from "@/lib/kasa-alanlari";
 import { unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { dayMonthTR, monthTitleTR } from "@/lib/reminders";
 import { waitedText, type StaffRequestKind, type StaffRequestStatus } from "@/lib/staff-requests";
@@ -135,7 +137,7 @@ const MERGE_COLUMNS = {
   mealCard: s.cashReports.mealCard,
   online: s.cashReports.online,
   other: s.cashReports.other,
-  // Mobil para (Kenya; Diğer'in içindeki pay): öneri bu alanı taşımaz, yazımda raporun kayıtlı değeri kalır (withMobileOf)
+  // Mobil para (Kenya; Diğer'in içindeki pay): önerilmediyse raporun şimdiki değeri
   mobileMoney: s.cashReports.mobileMoney,
   openingCash: s.cashReports.openingCash,
   cashIn: s.cashReports.cashIn,
@@ -294,6 +296,16 @@ export interface DeleteCard extends CardBase {
 export type CashRequestCard = CorrectionCard | DeleteCard | LateCard | CashOutCard | PhotoRemovalCard | ClosedDayCard;
 
 /**
+ * "Düzeltip onayla" formunun şubeye bağlı alanları (Kasa sayfasınınkiyle aynı kural): mobil para ve ülkenin ödeme alanları.
+ * Türkiye'nin formunda anahtar yok
+ */
+export function formAlanlari(b: BranchRow | undefined): Pick<LateCard, "mobilPara" | "odemeler"> {
+  if (!b) return {};
+  const odemeler = odemeAlanlari(b);
+  return { ...(mobilParaAcik(b) ? { mobilPara: true } : {}), ...(odemeler === TUM_ODEME_ALANLARI ? {} : { odemeler }) };
+}
+
+/**
  * Bekleyen kasa isteklerinin kartları (düzeltme, silme, geç rapor, kasadan çıkan, fotoğraf kaldırma), en eski gün önce
  * (yönetici ve müdür). `allCategories` false (müdür; docs/ROLLER.md): kasadan çıkan kartı yöneticinin kategorisinin adını
  * ve öteki şubenin, yöneticinin kategorisinin kayıtlarını taşımaz (`cashOutCards`)
@@ -310,7 +322,7 @@ export async function loadCashRequestQueue(now = new Date(), scope: BranchScope 
   };
   // Tek şube seçiliyken yalnız o şubenin kartları (şube kapsamı C P1-1); "Tümü"de hepsi, şube adıyla. Silinenler'deki
   // şubenin istekleri hiçbir kapsamda yok (silinenSubeIstekleri; geri alınınca döner)
-  return [...day.map(named), ...late.map(named), ...outs.map(named), ...closed.map(named)]
+  return [...day.map(named), ...late.map((c) => ({ ...named(c), ...formAlanlari(branches.find((b) => b.id === c.branchId)) })), ...outs.map(named), ...closed.map(named)]
     // `strict` (müdür, docs/ROLLER.md): şubesi bilinmeyen kart da düşer, yalnız kapsamın şubesininkiler
     .filter((c) => !gizli.has(c.id) && istekKapsamda(c.branchId, scope) && (!strict || c.branchId === scope))
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));

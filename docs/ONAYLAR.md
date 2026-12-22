@@ -49,11 +49,12 @@ işlemlerinde). Maliyet modeli istek başına bir kez kurulur (`loadModelOnce`).
 
 **Şubenin para birimi (0.136.0).** Her kart isteğin şubesinin para biriminde yazar; "Tümü"de farklı para birimli
 şubelerin kartları yan yana durur, tutarlar hiçbir yerde toplanmaz. Küsuratsız para biriminde (KES) küsuratlı tutar
-istekte de reddedilir. Onaylanan isteğin işlem geçmişi aynı para birimindedir.
+istekte de, onayda da reddedilir. Onaylanan isteğin işlem geçmişi aynı para birimindedir. Karar bekleyen geç rapor ve kasadan
+çıkan ekleme isteği varken şubenin ülkesi ve para birimi değişmez ([SUBE.md](SUBE.md)).
 
 **Mağaza ve yurt dışı şubesi seçiliyken** yalnız o şubenin istekleri çizilir. Kafenin menüsüne ait bölümler (Karaoke,
-Fiyat önerileri, Reçete önerileri) Reçete defteri'nin kapalı olduğu şubede yoktur, Son kararlar o şubeninkilerdir; reçete önerileri orada
-zilde, Bugün'de ve sayıda da görünmez. Bekleyen istek yoksa sayfa bunu şubenin dilinde söyler. Müdür yalnız kendi
+Fiyat önerileri, Reçete önerileri) Reçete defteri'nin kapalı olduğu şubede yoktur. Son kararlar yalnız o şubeninkilerdir: kaydı silindiği için şubesi
+bilinmeyen karar orada listelenmez (kafelerin listesinde ve "Tümü"de kalır). Reçete önerileri orada zilde, Bugün'de ve sayıda da görünmez. Bekleyen istek yoksa sayfa bunu şubenin dilinde söyler. Müdür yalnız kendi
 mağazasının isteğini görür. Mağazanın sabah e-postasındaki "Onay bekleyenler" yalnız o mağazanın istekleridir: şubesi
 bilinmeyen istek ve kafelerin "Tükendi" satırı girmez.
 

@@ -232,6 +232,15 @@ export function withMobileOf(data: CashReportFields, prev: Pick<CashReportRow, "
 }
 
 /**
+ * İsteğe (düzeltme önerisi, geç rapor) yazılan mobil para: kuralları doğrudan kaydınki (withMobileOf), böylece onaylanamayacak
+ * istek açılmaz. Gönderilmemiş ve kayıtlı değeri de olmayan alanın anahtarı yüke yazılmaz (Türkiye'nin istekleri bugünkü gibi)
+ */
+export function istekMobili(data: CashReportFields, prev: Pick<CashReportRow, "mobileMoney"> | null, acik: boolean): CashReportFields {
+  const { mobileMoney, ...rest } = withMobileOf(data, prev, acik);
+  return data.mobileMoney !== undefined || mobileMoney ? { ...rest, mobileMoney } : rest;
+}
+
+/**
  * Günün kilidi (danışma kilidi, işlemin sonuna kadar): aynı günün geç rapor isteği (late.ts), onayı ve yöneticinin
  * doğrudan girişi (saveCashReport) sıraya girer. Raporun satırından ve istek satırından önce alınır: raporu henüz olmayan
  * günde satır kilidi yoktur, onay ile doğrudan giriş aynı günü yazarken birbirini ters sırayla beklemesin.

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, count, eq } from "drizzle-orm";
 
-import { carryCheck, computeCash, mobileMoneyOf, openingNeedsNote, revisionChanges, revisionDataOf, staffCanReport, staffCashGate, type CashReportFields, type FieldChange } from "@/lib/cash-report";
+import { carryCheck, computeCash, openingNeedsNote, revisionChanges, revisionDataOf, staffCanReport, staffCashGate, type CashReportFields, type FieldChange } from "@/lib/cash-report";
 import {
   CASH_REQUEST_TEXT,
   cashDaySubject,
@@ -35,8 +35,10 @@ import {
   carryBefore,
   hasLaterReport,
   isAsilposTillDay,
+  istekMobili,
   lockCashReport,
   lockLateDay,
+  mobilParaSubede,
   ownDeletePending,
   removeCashReport,
   resolveCounter,
@@ -100,8 +102,9 @@ export async function proposeCashCorrection(db: DB, me: CashActor, input: Correc
     // Açılış devirle tutmuyor ve not boşsa önerinin nedeni nota da yazılır (iki kez yazılmaz)
     const check = carryCheck(date, data.openingCash, await carryBefore(tx, date, branchId));
     const note = check && openingNeedsNote({ check, openingCash: data.openingCash, prevOpening: report.openingCash, note: data.note }) ? input.message.trim() : data.note;
-    // Gönderilmeyen yazarkasa alanı (yazarkasa bölümü olmayan sayfa) raporun kayıtlı değeridir: önerilmemiş sayılır
-    const { date: _date, ...sent } = withOkcOf(data, report);
+    // Gönderilmeyen yazarkasa alanı (yazarkasa bölümü olmayan sayfa) ve mobil para raporun kayıtlı değeridir: önerilmemiş
+    // sayılır. Mobil para Diğer'i aşamaz (doğrudan kayıttaki kural)
+    const { date: _date, ...sent } = istekMobili(withOkcOf(data, report), report, await mobilParaSubede(branchId));
     void _date;
     const proposed: ProposedFields = { ...sent, note, discounts: input.fields.discounts ?? null, countedBy: counter.id, countedByName: counter.name };
     // Fişsiz çıkış (bulgu 2): çıkış ya da açıklaması değişiyorsa ve satırlardan fazlaysa neye çıktığı zorunlu
@@ -200,9 +203,7 @@ export type MergeBase = Pick<CashReportRow, keyof CashReportFields | "cashDiff" 
 
 export function mergedOf(report: MergeBase, p: CorrectionPayloadT, para: ParaBicimi) {
   const current = { data: revisionDataOf(report), countedBy: report.countedBy ?? report.submittedBy };
-  const proposal = mergeProposal(current, { data: p.base, countedBy: p.baseCountedBy }, p.proposed);
-  // Mobil para (Kenya) öneriye girmez: raporun kayıtlı değeri kalır (yazım da korur, withMobileOf); değişiklik sayılmaz
-  const merged = mobileMoneyOf(report) ? { ...proposal, fields: { ...proposal.fields, mobileMoney: report.mobileMoney } } : proposal;
+  const merged = mergeProposal(current, { data: p.base, countedBy: p.baseCountedBy }, p.proposed);
   const mergedData = { ...merged.fields, cashDiff: computeCash(merged.fields).cashDiff, countedByName: merged.countedByName };
   return { current, merged, changes: revisionChanges(current.data, mergedData, para) };
 }
@@ -221,8 +222,11 @@ async function reviewCorrection(tx: CashTx, me: CashActor, row: StaffRequestRow,
     return { kind: "kasa-duzeltme", status: "superseded", request: await decide(tx, row, me, "superseded", { note: input.note ?? "Rapor zaten bu hâlde" }, now) };
   }
   if (!changes.length) throw new UserError(CASH_REQUEST_TEXT.nothingToApply);
+  // Değişmeyen mobil para yazıma gönderilmez: kayıtlı değer kalır (withMobileOf; özelliği sonradan kapatılan şubede de)
+  const { mobileMoney, ...rest } = merged.fields;
+  const fields: CashReportFields = changes.some((c) => c.key === "mobileMoney") ? { ...rest, mobileMoney } : rest;
   // Yöneticinin kendi düzeltmesi gibi yeni sürüm: devir, açılış notu, teslim ve sayan denetimleri yeniden
-  const out = await writeCashReport(tx, me, merged.fields, { revision: report.revision, countedBy: merged.countedBy, prev: report, branchId: report.branchId });
+  const out = await writeCashReport(tx, me, fields, { revision: report.revision, countedBy: merged.countedBy, prev: report, branchId: report.branchId });
   const superseded = await supersede(tx, { kinds: ["kasa-duzeltme"], subject: row.subject, exceptId: row.id }, "Rapor başka bir istekle düzeltildi", now);
   const request = await decide(tx, row, me, "approved", { note: input.note, resultId: out.row.id, result: { revision: out.row.revision } }, now);
   return { kind: "kasa-duzeltme", status: "approved", request, payload, report: out.row, changes: out.changes, prevCarry: out.prevCarry, superseded };

@@ -1130,6 +1130,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         carry={chain.prev && !prevBlind ? { date: chain.prev.date, amount: chain.prev.carry } : null}
         counters={counters}
         elleTeslim={view.elleTeslim === true}
+        mobilPara={view.mobilPara === true}
         photoUi={{ storage: storage.available, reading: ai.state, admin: false, me: user.name }}
         prevOkcZ={prevOkc.z}
         asilpos={formAsilposDay(asilposState.day)}

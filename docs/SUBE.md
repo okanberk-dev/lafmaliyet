@@ -176,7 +176,7 @@ Kenya kafesinin kasa menüsü bugün boş gelir. Mağazanın (perakende) kasa me
 Var olan şubenin ülkesi (para birimi ondan gelir) yalnız Yönetim konsolunda, asıl yönetici değiştirir ve şu durumlarda
 değişmez (`src/server/actions/branches.ts` `profilDegisimi`, ilk tutan ret döner, hiçbir şey yazılmaz): şube siteye bağlıysa (Tuzla ve Marina: "Siteye bağlı şubenin ülkesi ve iş türü
 değişmez"); kasa kullanımdaysa (geçiş günü ya da kasadan gelmiş gün); şubede para kaydı varsa (kasa raporu, gider, kira,
-maaş, fatura, tutarlı mal girişi, tutarlı ödeme hatırlatıcısı, 24 saatlik süresi dolmamış içe aktarma taslağı…; KP-8, P10c); perakende kataloğunda ürün ya da şubenin stok belgesi varsa; kasası kuruluysa
+maaş, fatura, tutarlı mal girişi, tutarlı ödeme hatırlatıcısı, 24 saatlik süresi dolmamış içe aktarma taslağı, karar bekleyen geç kasa raporu ya da kasadan çıkan ekleme isteği…; KP-8, P10c); perakende kataloğunda ürün ya da şubenin stok belgesi varsa; kasası kuruluysa
 (kasadan henüz gün gelmemiş olsa da; P9): "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest
 bırakın)". Kasa profili kurulumda uygular ve gerçek kullanımdan sonra ülke değişikliğini kendisi de reddeder; panelde
 ülke değişip kasada değişmeseydi günler para birimi uyuşmazlığıyla beklerdi. Kaydı ve kasası olmayan şubenin ülkesi

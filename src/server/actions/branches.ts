@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNull, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -17,6 +17,7 @@ import {
   branchIdError,
   branchSourceError,
   BRANCH_COOKIE,
+  DEFAULT_BRANCH_ID,
   epostaGecerli,
   ALL_BRANCHES,
   parseBranchScope,
@@ -699,7 +700,9 @@ const KASA_KURULU_TIP_KILIDI = "Şubede kurulu kasa var: iş türü değişmez (
  * - P10c: tutarlı ödeme hatırlatıcısı (Ödemeler; tutarsız hatırlatıcı sayılmaz) ve perakende içe aktarmanın ömrü dolmamış
  *   taslağı (dosyanın fiyatları; `canliTaslakKosulu`: ömrü dolmuş taslak uygulanamaz ve atılacak yolu yok, sayılsaydı
  *   önizlenip uygulanmamış dosyası olan kayıtsız şubenin ülkesi hiç düzeltilemezdi; uygulanmış aktarmanın yazdığı
- *   ürünleri katalog kilidi tutar).
+ *   ürünleri katalog kilidi tutar);
+ * - bekleyen istek: süresi dolmamış geç kasa raporu ve kasadan çıkan ekleme isteği (tutarı istendiği para biriminde, onayda
+ *   yazılır). Öteki kasa istekleri kayıtlı bir raporun ya da satırın isteğidir, onu yukarıdakiler tutar.
  * Tutarlar şubenin para biriminin ana biriminde saklanır, ayrı para birimi sütunu yoktur (branches.currency'den
  * türetilir): kayıt varken para birimi değişirse eski tutarlar yeni birimde okunurdu. Ayarların sürümlü değerleri
  * (setting_versions) kayıt değil ayardır, sayılmaz: şubeye bağlı tek sürümlü ayar POS oranıdır (oran, tutar değil); şube
@@ -707,6 +710,7 @@ const KASA_KURULU_TIP_KILIDI = "Şubede kurulu kasa var: iş türü değişmez (
  * fiyatını taşır, şubenin para birimini değil: sayılmaz. Tek sorgu, yalnız exists
  */
 async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>, "execute">): Promise<boolean> {
+  const r = s.staffRequests;
   const varMi = (t: Table & { branchId: AnyColumn }, kosul?: SQL) =>
     sql`exists (select 1 from ${t} where ${t.branchId} = ${branchId}${kosul ? sql` and (${kosul})` : sql``})`;
   const kosullar = [
@@ -734,6 +738,13 @@ async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>,
     varMi(s.saleItemBranchPrices, sql`${s.saleItemBranchPrices.priceMinor} is not null or ${s.saleItemBranchPrices.priceMinorL} > 0`),
     varMi(s.reminders, sql`${s.reminders.amount} is not null`),
     varMi(s.perakendeIceAktarmalar, canliTaslakKosulu()),
+    // İsteğin şubesi yükte (src/server/staff-requests/branch.ts); şubelerden önceki istekte yok, varsayılan şubenindir
+    sql`exists (select 1 from ${r} where ${and(
+      eq(r.status, "pending"),
+      or(isNull(r.expiresAt), gt(r.expiresAt, new Date())),
+      or(eq(r.kind, "kasa-gec"), and(eq(r.kind, "kasa-cikan"), sql`${r.payload}->>'op' = 'ekle'`)),
+      sql`coalesce(${r.payload}->>'branchId', ${DEFAULT_BRANCH_ID}) = ${branchId}`,
+    )})`,
   ];
   const [row] = await db.execute<{ var: boolean }>(sql`select (${sql.join(kosullar, sql` or `)}) as "var"`);
   return row?.var === true;

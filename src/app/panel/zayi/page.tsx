@@ -259,7 +259,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
     <div className="space-y-6">
       {header}
       {strip}
-      {/* Onaylar Türk lirasıyla (para birimine bağlı ekran): yabancı para birimli şubede bağlantı çizilmez */}
+      {/* Bağlantı her şubede: Onaylar isteği kendi şubesinin para biriminde gösterir */}
       {waiting?.count ? (
         <Notice tone="warn" title={`Bu gün ${num(waiting.count)} istek onay bekliyor`} action={<NoticeLink href={`/panel/onaylar#istek-${waiting.firstId}`}>Onaylar</NoticeLink>} />
       ) : null}
