@@ -41,4 +41,4 @@ export function oturumDiliCereziMetni(cerezler: string, dil: Dil, https: boolean
  * önceden çizilidir, `lang` CSS'in büyük harfini ve ekran okuyucuyu belirler. İki adımlı kod adımı girişin parçasıdır,
  * kurulum adımı oturumludur; ikisinde de sayfanın kendisi doğrusunu yazar. QR menüsü (/menu) müşterinindir, dokunulmaz
  */
-export const DIL_SCRIPT = `(function(){var p=location.pathname;if(/^\\/menu(\\/|$)/.test(p))return;var c=${JSON.stringify(GIRIS_YOLLARI)}.some(function(y){return p===y||p.indexOf(y+"/")===0})?${JSON.stringify(DIL_CEREZI)}:${JSON.stringify(OTURUM_DILI_CEREZI)};var m=document.cookie.match(new RegExp("(?:^|; )"+c+"=(${DILLER.join("|")})(?:;|$)"));if(m)document.documentElement.lang=m[1]})()`;
+export const DIL_SCRIPT = `(function(){var p=location.pathname;if(/^\\/menu(\\/|$)/.test(p))return;var c=[${GIRIS_YOLLARI.map((y) => `"${y}"`).join(",")}].some(function(y){return p===y||p.indexOf(y+"/")===0})?"${DIL_CEREZI}":"${OTURUM_DILI_CEREZI}";var m=document.cookie.match(new RegExp("(?:^|; )"+c+"=(${DILLER.join("|")})(?:;|$)"));if(m)document.documentElement.lang=m[1]})()`;

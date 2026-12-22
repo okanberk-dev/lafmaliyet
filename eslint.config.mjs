@@ -15,7 +15,7 @@ const eslintConfig = defineConfig([
   ...(CEVRILEN.length
     ? [
         {
-          files: CEVRILEN.flatMap((o) => (/\.tsx?$/.test(o) ? [o] : [`${o}/**/*.{ts,tsx}`])).map((o) => o.replace(/([()[\]])/g, "\\$1")),
+          files: CEVRILEN.flatMap((o) => (/\.tsx?$/.test(o) ? [o] : [`${o}/**/*.{ts,tsx}`])).map((o) => o.replace(/([\\()[\]])/g, "\\$1")),
           ignores: ["**/*metin.ts"],
           rules: {
             "no-restricted-syntax": [

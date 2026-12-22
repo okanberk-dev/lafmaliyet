@@ -112,7 +112,7 @@ export function turkceKaynak(dosya: string): string {
     if (ts.isJsxSelfClosingElement(n) && n.getText(sf) === "<KitSozu k={TONE_SOZU[tone]} />") return "{TONE_LABEL[tone]}";
     if (ts.isPropertyAccessExpression(n)) {
       const v = deger(n);
-      if (typeof v === "string") return JSON.stringify(v).replace(/\\n/g, "\\n");
+      if (typeof v === "string") return JSON.stringify(v);
     }
     if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
       const f = deger(n.expression);

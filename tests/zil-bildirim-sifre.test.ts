@@ -216,7 +216,7 @@ test("geçiş katmanı HTML'i: gizlerken yalnız noktalar (karakter yok), göste
   const hide = await html(load, { to: "hide", glyphs: morphGlyphs(SECRET, "hide"), box });
   assert.equal(hide.match(/data-slot="password-morph-dot"/g)?.length, SECRET.length);
   assert.doesNotMatch(hide, /password-morph-char/);
-  for (const c of new Set(SECRET.replace(/-/g, ""))) assert.ok(!hide.replace(/<[^>]*>/g, "").includes(c), c);
+  for (const c of new Set(SECRET.replace(/-/g, ""))) assert.ok(!hide.split(/<[^>]*>/).join("").includes(c), c);
   assert.match(hide, /^<span aria-hidden="true" data-slot="password-morph"/);
   const show = await html(load, { to: "show", glyphs: morphGlyphs("Ab", "show"), box });
   assert.equal(show.match(/data-slot="password-morph-char"/g)?.length, 2);
