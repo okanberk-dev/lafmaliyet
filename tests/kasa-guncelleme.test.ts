@@ -56,6 +56,22 @@ test("liste: bozuk satır atlanır, bilinmeyen alan zarar vermez, ok olmayan gö
   assert.equal(l.surumler.length, 1);
 });
 
+test("eşleme: kasa kendini kısa şube koduyla tanıtır (tiresiz, en çok 12 karakter)", () => {
+  // Uzun ve tireli kimlikte kısa kod şubenin kimliğiyle birebir aynı olmaz; kasa "eşleşmemiş" görünür, güncelleme gönderilemezdi
+  const subeler = [{ id: "tuzla" }, { id: "marina" }, { id: "magaza-nairobi-merkez" }, { id: "cadde-2" }];
+  assert.equal(kurulumSubesi({ sube: "magazanairob" }, subeler), "magaza-nairobi-merkez");
+  assert.equal(kurulumSubesi({ sube: "MAGAZANAIROB" }, subeler), "magaza-nairobi-merkez");
+  assert.equal(kurulumSubesi({ sube: "cadde2" }, subeler), "cadde-2");
+  // Kısaltma ve yarım kod şubenin sayılmaz
+  assert.equal(kurulumSubesi({ sube: "mag" }, subeler), null);
+  assert.equal(kurulumSubesi({ sube: "tzl" }, subeler), null);
+  assert.equal(kurulumSubesi({ sube: "---" }, subeler), null);
+  // Aynı kısa kodu veren iki şube: hangisi olduğu bilinmez, işlem yapılmaz; kimliği birebir yazan yine bulunur
+  const ikiz = [{ id: "magaza-nairobi-merkez" }, { id: "magaza-nairobi-bati" }, { id: "magazanairob" }];
+  assert.equal(kurulumSubesi({ sube: "magazanairob" }, ikiz), "magazanairob");
+  assert.equal(kurulumSubesi({ sube: "magazanairob" }, ikiz.slice(0, 2)), null);
+});
+
 test("eşleme, lisans, geride", () => {
   const subeler = [{ id: "tuzla" }, { id: "marina" }];
   assert.equal(kurulumSubesi({ sube: "marina" }, subeler), "marina");

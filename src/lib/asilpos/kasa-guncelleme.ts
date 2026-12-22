@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { merkezKoduMu } from "./sube-etiketi";
+
 /*
  * Yönetim konsolundan kasa güncellemesi (O1; sözleşme lafmaliyet-ekler/o1-kasa-sozlesmesi.md, kasa ucu (kasa deposu)
  * api/_panel-kasa.ts, kasa belgesi docs/07-UZAKTAN-ERISIM.md › "Panelin kasa ucu"). Saf yarı: ucun yolu, yanıtların
@@ -77,10 +79,17 @@ export function kasaListesiOku(v: unknown): KasaListesi | null {
   return { kurulumlar, enYeni: e.success ? e.data : null, surumler };
 }
 
-/** Kurulumun panel şubesi (`sube`, küçük harfli şube kodu); kodu boş ya da panelde olmayan kurulum null ("eşleşmemiş kasa") */
+/**
+ * Kurulumun panel şubesi. Önce kod şubenin kimliğiyle birebir; değilse kasanın kendini tanıttığı kısa kodla ("MAGAZANAIROB":
+ * tiresiz, en çok 12 karakter), yalnız tek şubeye uyuyorsa: iki şubenin kısa kodu aynıysa yanlış kasaya işlem gitmesin.
+ * Kodu boş ya da panelde olmayan kurulum null ("eşleşmemiş kasa")
+ */
 export function kurulumSubesi(k: Pick<KasaKurulumu, "sube">, subeler: readonly { id: string }[]): string | null {
   const id = k.sube?.trim().toLowerCase() ?? "";
-  return id && subeler.some((b) => b.id === id) ? id : null;
+  if (!id) return null;
+  if (subeler.some((b) => b.id === id)) return id;
+  const adaylar = subeler.filter((b) => merkezKoduMu(id, b.id));
+  return adaylar.length === 1 ? adaylar[0].id : null;
 }
 
 /** İşlem düğmeleri yalnız lisansı aktif kurulumda (kasa ucu da reddeder: 409 license_inactive) */
