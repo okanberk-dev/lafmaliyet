@@ -19,12 +19,36 @@ export const DURUM_TONU: Record<FisDurumu, Tone> = {
 const kaynakMi = (v: string | null): v is KaynakTuru => !!v && (KAYNAK_TURLERI as readonly string[]).includes(v);
 const nedenMi = (v: string | null): v is CikisNedeni => !!v && (CIKIS_NEDENLERI as readonly string[]).includes(v);
 
-/** Listenin ve belgenin alt satırı: kaynak ya da neden, belge numarası, tedarikçi, açan (şubenin dilinde) */
-export function fisAltSatiri(b: { kaynakTur: string | null; kaynakNo: string | null; tedarikciAdi: string | null; neden: string | null; acan: string | null }, tur: FisTuru, dil: SubeDili): string {
+type Yer = { id: number; ad: string } | null | undefined;
+
+/** Transferin yerleri: "Kaynak → Hedef" (Mağaza şubenin dilinde) */
+export function transferYonu(b: { depo?: Yer; hedefDepo?: Yer }, dil: SubeDili): string {
   const fm = fisMetinleri(dil);
-  const parca =
-    tur === "mal_kabul"
-      ? [kaynakMi(b.kaynakTur) ? fm.kaynak[b.kaynakTur] : null, b.kaynakNo ? fm.belgeNoSatiri(b.kaynakNo) : null, b.tedarikciAdi ? fm.tedarikciSatiri(b.tedarikciAdi) : null]
-      : [nedenMi(b.neden) ? fm.neden[b.neden] : null];
+  return fm.kaynakHedef(b.depo?.ad ?? fm.magaza, b.hedefDepo?.ad ?? fm.magaza);
+}
+
+/** Listenin ve belgenin alt satırı: kaynak ya da neden (transferde yerler), belge numarası, tedarikçi, açan (şubenin dilinde) */
+export function fisAltSatiri(
+  b: { kaynakTur: string | null; kaynakNo: string | null; tedarikciAdi: string | null; neden: string | null; acan: string | null; depo?: Yer; hedefDepo?: Yer },
+  tur: FisTuru,
+  dil: SubeDili,
+): string {
+  const fm = fisMetinleri(dil);
+  let parca: (string | null)[];
+  switch (tur) {
+    case "mal_kabul":
+      parca = [kaynakMi(b.kaynakTur) ? fm.kaynak[b.kaynakTur] : null, b.kaynakNo ? fm.belgeNoSatiri(b.kaynakNo) : null, b.tedarikciAdi ? fm.tedarikciSatiri(b.tedarikciAdi) : null];
+      break;
+    case "cikis":
+      parca = [nedenMi(b.neden) ? fm.neden[b.neden] : null];
+      break;
+    case "transfer":
+      parca = [transferYonu(b, dil)];
+      break;
+    default: {
+      const yok: never = tur;
+      return yok;
+    }
+  }
   return [...parca, b.acan ? fm.acan(b.acan) : null].filter(Boolean).join(" · ");
 }

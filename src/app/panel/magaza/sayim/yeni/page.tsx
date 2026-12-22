@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
 import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
+import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { acikSayim, acilisSecilebilir, sayimKategorileri } from "@/server/perakende/stok-belgesi";
 import { selectedBranchRow } from "@/server/branch-scope";
 
@@ -20,7 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Sayım aç (KP-48a): tam ya da bölüm (KP-20 kataloğunun kategori yollarından ağaç). Açılış sayımı yalnız yetkiliye
- * (`stok.onay`) ve şubede uygulanmış sayım yokken görünür; veri katmanı ayrıca denetler. Açık sayım varsa ona gider
+ * (`stok.onay`) ve şubede uygulanmış sayım yokken görünür; veri katmanı ayrıca denetler. Açık sayım varsa ona gider. Sayılan
+ * yer yalnız İç depolar açık, kasa depoları biliyor ve etkin depo varken (depoSecenekleri boşsa form bugünkü gibi)
  */
 export default function SayimAcPage() {
   return (
@@ -43,11 +45,11 @@ async function Icerik() {
   const kisi = stokKisisiOf(k.me);
   const acik = await acikSayim(kisi, k.sube.id);
   if (acik) redirect(`${MAGAZA_SAYIM_YOLU}/${acik}`);
-  const [yollar, acilis] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id)]);
+  const [yollar, acilis, depolar] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id), depoSecenekleri(kisi, k.sube.id)]);
   return (
     <div lang={k.dil}>
       <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={k.sube.name} />
-      <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} />
+      <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} depolar={depolar} />
     </div>
   );
 }

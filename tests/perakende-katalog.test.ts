@@ -366,6 +366,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // (tests/stok-belgesi.test.ts kendi sızıntı kapısıyla denetler)
     "src/server/perakende/stok-belgesi.ts",
     "src/server/actions/stok-belgesi.ts",
+    // Mağazanın iç depoları: stok belgesinin kapısını ve işlem geçmişini kullanır; ürün ve katalog okumaz (yalnız depo adı,
+    // kodu ve özetin depo dağılımının sayısı); Depolar sayfası ve eylemleri yalnız bu veri katmanını çağırır
+    "src/server/perakende/ic-depo.ts",
+    "src/server/actions/magaza-depo.ts",
+    "src/app/panel/magaza/depolar/page.tsx",
     // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri
     // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında magaza_stok_
     // ve perakende_ tablolarına sorgu yok: tests/stok-kasa-sabit-db.test.ts sorgu günlüğüyle); "Kasayı serbest bırak" belgenin kasa sahipliğini bırakır (yalnız mağaza)

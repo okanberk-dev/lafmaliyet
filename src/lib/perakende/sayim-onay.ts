@@ -427,4 +427,4 @@ export function kasaUyarisiDurumu(uyari: string | null | undefined, metinler: Re
 }
 
 /** Bekletmeyen durum: kasanın son "bekliyor" bildiriminin nedenleri (sözleşme › Bildirimler) */
-export const KASA_BEKLEME_NEDENLERI = ["urun_yok", "onceki_belge", "seviye", "bicim", "yeniden_hesap", "egitim_degisti"] as const;
+export const KASA_BEKLEME_NEDENLERI = ["urun_yok", "depo_yok", "onceki_belge", "seviye", "bicim", "yeniden_hesap", "egitim_degisti"] as const;

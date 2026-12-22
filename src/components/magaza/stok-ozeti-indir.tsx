@@ -14,14 +14,14 @@ import { genelMetin } from "./sayim-bitir";
 
 /*
  * Stok özeti başlığındaki "Listeyi indir" düğmesi (docs/MAGAZA-STOK.md › Stok özeti ekranı › Listeyi indir): ekranın
- * süzgeci, araması ve sekmesiyle (gerçek ya da deneme) bütün satırlar, .xlsx. Dosyayı sunucu yazar, eylemden base64 gelir
+ * süzgeci, araması, yeri (İç depolar) ve sekmesiyle (gerçek ya da deneme) bütün satırlar, .xlsx. Dosyayı sunucu yazar, eylemden base64 gelir
  * (src/components/magaza/ice-aktarma.tsx indir kalıbı; bu bileşen dosya yazıcısını istemciye taşımaz). Ret şubenin
  * dilinde düğmenin altında yazar. Düğme 44 px (size="lg").
  */
 
 const XLSX_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-export function StokOzetiIndir({ subeId, dil, suzgec, q, deneme }: { subeId: string; dil: SubeDili; suzgec: StokSuzgeci; q: string; deneme: boolean }) {
+export function StokOzetiIndir({ subeId, dil, suzgec, q, deneme, yer }: { subeId: string; dil: SubeDili; suzgec: StokSuzgeci; q: string; deneme: boolean; yer: string | null }) {
   const m = stokOzetiMetinleri(dil);
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function StokOzetiIndir({ subeId, dil, suzgec, q, deneme }: { subeId: str
     setBekliyor(true);
     setHata(null);
     try {
-      const r = await magazaStokOzetiDosyasi(subeId, { suzgec, arama: q, deneme });
+      const r = await magazaStokOzetiDosyasi(subeId, { suzgec, arama: q, deneme, yer });
       if (!r.ok) {
         setHata(r.kod !== "genel" ? m.indirHatasi[r.kod] : dil === "en" ? m.indirHatasi.genel : r.metin);
         return;

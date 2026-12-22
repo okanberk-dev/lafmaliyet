@@ -19,8 +19,10 @@ import { test } from "node:test";
 import { NAV_FOOTER, NAV_GROUPS, paletSayfalari, screenFeatureOn } from "../src/components/panel/nav";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { fisAltSatiri, transferYonu } from "../src/app/panel/magaza/_fis/ortak";
 import {
   ayniBelgeNolar,
+  FIS_TURLERI,
   fisAcmaHatasi,
   fisDurumu,
   fisEylemHatasi,
@@ -37,7 +39,7 @@ import {
   type TamamlamaEngeli,
 } from "../src/lib/perakende/mal-kabul";
 import { fisMetinleri, fisSayfaBasligi, kuyrukRedMetni } from "../src/lib/perakende/mal-kabul-metin";
-import { belgeYolu, fisYolu, MAGAZA_MAL_KABUL_YOLU, MAGAZA_STOK_CIKISI_YOLU, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
+import { belgeYolu, fisYolu, MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_STOK_CIKISI_YOLU, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import { kuyrukEtiketle, kuyrukOku, reddedilenSatirlari, telefondakiKuyruklar, kuyrukAnahtari } from "../src/lib/perakende/sayim-kuyruk";
 import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { redMetni } from "../src/lib/perakende/sayim-metin";
@@ -177,6 +179,15 @@ test("eylem: mal kabulü sayan tamamlar, çıkışı yalnız yetkili; iptal ve g
   assert.equal(tamamlayamaz("mal_kabul", "staff"), false);
   assert.equal(fisTuruMu("mal_kabul"), true);
   assert.equal(fisTuruMu("sayim"), false);
+  // Depo transferi (İç depolar): toplam değişmez, mal kabul gibi sayan tamamlar; iptal ve geri çekme yetkilide
+  assert.deepEqual(FIS_TURLERI, ["mal_kabul", "cikis", "transfer"]);
+  assert.equal(fisTuruMu("transfer"), true);
+  assert.deepEqual(fisEylemleriOf("transfer", "taslak", "staff"), ["tamamla"]);
+  assert.deepEqual(fisEylemleriOf("transfer", "taslak", "manager"), ["tamamla", "iptal"]);
+  assert.deepEqual(fisEylemleriOf("transfer", "onaylandi", "staff"), []);
+  assert.deepEqual(fisEylemleriOf("transfer", "onaylandi", "admin"), ["geri_cek"]);
+  assert.equal(tamamlayamaz("transfer", "staff"), false);
+  assert.deepEqual(fisEylemleriOf("transfer", "uygulandi", "admin"), []);
 });
 
 test("hata: veri katmanının cümleleri ekranın koduna; iki dilde metni var", () => {
@@ -255,7 +266,7 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
   assert.doesNotMatch(tr.numuneFormNotu, /bu çıkış/);
   assert.doesNotMatch(en.numuneFormNotu, /this removal/);
   for (const m of [tr, en])
-    for (const t of ["mal_kabul", "cikis"] as const) {
+    for (const t of FIS_TURLERI) {
       const x = m.tur[t];
       for (const b of [x.baslik, x.yeni, x.ac, x.tamamlaBaslik, x.iptalBaslik, x.geriCekBaslik, x.belgeAdi(7), m.engelBaslik, m.urunler, m.bilinmeyenler, m.uygulanmayanlar, m.durumBaslik]) assert.doesNotMatch(b, /\.$/, b);
     }
@@ -276,6 +287,38 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
   assert.equal(fisSayfaBasligi({ locale: "en" }, "cikis", "12"), "Removal #12");
   assert.equal(fisSayfaBasligi(null, "cikis", "yeni"), "Stok çıkışı aç");
   assert.equal(fisSayfaBasligi({ locale: "tr" }, "mal_kabul", "abc"), "Mal kabul");
+});
+
+test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kaynak uyarısının metni; yer seçimi yalnız depo varken", () => {
+  assert.equal(fisYolu("transfer"), MAGAZA_DEPO_TRANSFERI_YOLU);
+  assert.equal(belgeYolu("transfer", 9), "/panel/magaza/depo-transferi/9");
+  const b = { kaynakTur: null, kaynakNo: null, tedarikciAdi: null, neden: null, acan: "Asha" };
+  assert.equal(fisAltSatiri({ ...b, depo: { id: 1, ad: "Arka depo" }, hedefDepo: null }, "transfer", "tr"), "Arka depo → Mağaza · Açan: Asha".replace("Açan: Asha", fisMetinleri("tr").acan("Asha")));
+  assert.equal(transferYonu({ depo: null, hedefDepo: { id: 2, ad: "Üst kat" } }, "en"), "Shop floor → Üst kat");
+  // Mal kabulün ve çıkışın alt satırı yerden bağımsız (yer rozette)
+  assert.equal(fisAltSatiri({ ...b, neden: "hasar", depo: { id: 1, ad: "Arka depo" } }, "cikis", "tr"), fisAltSatiri({ ...b, neden: "hasar" }, "cikis", "tr"));
+  const tr = fisMetinleri("tr");
+  const en = fisMetinleri("en");
+  assert.equal(tr.kaynakUyarisi(2, "21 Ara 10:00"), "Kaynakta bilinen adetten fazlası aktarılıyor (2 ürün). Kasanın 21 Ara 10:00 tarihli bildirimine göre; transfer yine de tamamlanabilir");
+  assert.equal(en.kaynakUyarisi(2, "21 Dec 10:00"), "More than the last known quantity at the source is being moved (2 products). Based on the till's report from 21 Dec 10:00; you can still complete the transfer");
+  assert.deepEqual([tr.yerSoru, en.yerSoru], [
+    { mal_kabul: "Giriş yeri", cikis: "Çıkış yeri", nereden: "Nereden", nereye: "Nereye" },
+    { mal_kabul: "Receive into", cikis: "Take from", nereden: "From", nereye: "To" },
+  ]);
+  assert.deepEqual([tr.tur.transfer.yeni, tr.tur.transfer.tamamlaOnay, en.tur.transfer.yeni, en.tur.transfer.tamamlaOnay], ["Transfer aç", "Transferi tamamla", "Start transfer", "Complete transfer"]);
+  // Bekleme nedeni depo_yok iki dilde; ham kimlik görünmez
+  for (const d of ["tr", "en"] as const) {
+    const x = onayMetinleri(d).kasaBekliyor.depo_yok;
+    assert.ok(x && !/depo_yok/.test(x), d);
+  }
+  // Form: yer seçimi yalnız sunucunun verdiği depolarla (boşsa hiç çizilmez); deposuz belge alanı taşımaz
+  const form = read("src/components/magaza/fis-ac-formu.tsx");
+  assert.match(form, /depolar = \[\]/);
+  assert.match(form, /\{tur !== "transfer" && depolar\.length \? /);
+  assert.match(form, /const yerAlani = \(\) => \(depolar\.length && yerOf\(yer\) != null \? \{ depo: yerOf\(yer\) \} : \{\}\);/);
+  // Personelin önizleme yanıtında kaynak uyarısı yok (veri katmanı); pencere yalnız gelirse çizer
+  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynakUyarisi \? \(/);
+  assert.match(read("src/server/perakende/stok-belgesi.ts"), /if \(tur === "transfer" && beklenenGorur\(kisi\.role\)\) onizleme\.kaynakUyarisi = /);
 });
 
 // ---------------------------------------------------------------- Telefondaki kuyruk
@@ -306,7 +349,11 @@ test("kuyruk: belgenin türü kayıtta; sayımın kaydı eskisi gibi; eski kayı
   // Okuma türü korur; bozuk tür düşer
   assert.equal(kuyrukOku(JSON.parse(JSON.stringify(mk)), 5, 12).tur, "mal_kabul");
   assert.equal(kuyrukOku({ ...mk, tur: "zayi" }, 5, 12).tur, undefined);
-  const oge = { tur: "okutma", olay: { id: "a", barkod: "1", adet: 1, geriAlinan: null, bolum: null, zaman: new Date().toISOString() } };
+  // Depo transferi de mal kabul gibi okutulur: türü kayıtta kalır (başka ekranda adı ve bağlantısı transferin)
+  const tr = kuyrukEtiketle(bos, "nairobi", "en", "transfer");
+  assert.equal(kuyrukOku(JSON.parse(JSON.stringify(tr)), 5, 12).tur, "transfer");
+  assert.equal(belgeYolu(kuyrukOku(tr, 5, 12).tur, 12), "/panel/magaza/depo-transferi/12");
+  const oge ={ tur: "okutma", olay: { id: "a", barkod: "1", adet: 1, geriAlinan: null, bolum: null, zaman: new Date().toISOString() } };
   const liste = telefondakiKuyruklar([
     { anahtar: kuyrukAnahtari(5, 12), deger: { ...mk, bekleyen: [oge] } },
     { anahtar: kuyrukAnahtari(5, 3), deger: { ...kuyrukEtiketle(kuyrukOku(null, 5, 3), "nairobi", "en"), bekleyen: [oge] } },
@@ -441,6 +488,7 @@ test("sayfa: başlık şubenin dilinde; kutular okutma saymaz; ekranlar stok ve 
   for (const [klasor, tur] of [
     ["mal-kabul", "mal_kabul"],
     ["stok-cikisi", "cikis"],
+    ["depo-transferi", "transfer"],
   ] as const) {
     for (const alt of ["page.tsx", "yeni/page.tsx", "[id]/page.tsx"]) {
       const yol = `src/app/panel/magaza/${klasor}/${alt}`;
@@ -451,8 +499,9 @@ test("sayfa: başlık şubenin dilinde; kutular okutma saymaz; ekranlar stok ve 
     }
   }
   const form = read("src/components/magaza/fis-ac-formu.tsx");
-  assert.equal((form.match(/data-barkod-yok=""/g) ?? []).length, 2, "belge no ve tedarikçi kutularının sarmalı ile not kutusunun sarmalı işaretli");
-  assert.match(form, /data-barkod-yok=""[\s\S]*id="fis-belge-no"[\s\S]*id="fis-tedarikci"[\s\S]*data-barkod-yok=""[\s\S]*id="fis-not"/);
+  // Belge no ve tedarikçi, transferin yerleri, mal kabulün ve çıkışın yeri ve not kutusunun sarmalı işaretli
+  assert.equal((form.match(/data-barkod-yok=""/g) ?? []).length, 4, "kutuların dört sarmalı işaretli");
+  assert.match(form, /data-barkod-yok=""[\s\S]*fis-nereden[\s\S]*fis-nereye[\s\S]*data-barkod-yok=""[\s\S]*id="fis-belge-no"[\s\S]*id="fis-tedarikci"[\s\S]*data-barkod-yok=""[\s\S]*fis-yer[\s\S]*data-barkod-yok=""[\s\S]*id="fis-not"/);
   for (const f of ["src/app/panel/magaza/_fis/liste.tsx", "src/app/panel/magaza/_fis/belge.tsx", "src/components/magaza/fis-tamamla.tsx", "src/components/magaza/fis-ac-formu.tsx"]) {
     // Yorumlar dışında (yorum "stok ve beklenen yok" diyebilir)
     const src = read(f)
@@ -460,10 +509,11 @@ test("sayfa: başlık şubenin dilinde; kutular okutma saymaz; ekranlar stok ve 
       .replace(/^\s*\/\/.*$/gm, "");
     for (const yasak of [/\.beklenen\b/, /\.fark\b/, /farkListesi/, /stokOzeti/, /bakiye/i]) assert.doesNotMatch(src, yasak, `${f}: ${yasak}`);
   }
-  // Kapı sayımınki: kafe şubesinde ve Tümü'de belgeye inilmez
+  // Kapı sayımınki: kafe şubesinde ve Tümü'de belgeye inilmez; depo transferinde ayrıca İç depolar açık olmalı (depoKapisi)
   for (const f of ["src/app/panel/magaza/_fis/liste.tsx", "src/app/panel/magaza/_fis/yeni.tsx", "src/app/panel/magaza/_fis/belge.tsx"]) {
     const src = read(f);
-    assert.match(src, /const k = await magazaKapisi\(\)|\[k, \{ id \}\] = await Promise\.all\(\[magazaKapisi\(\)/, f);
+    assert.match(src, /const kapi = await magazaKapisi\(\)|\[kapi, \{ id \}\] = await Promise\.all\(\[magazaKapisi\(\)/, f);
+    assert.match(src, /const k = tur === "transfer" \? depoKapisi\(kapi\) : kapi;/, f);
     assert.match(src, /if \(!k\.acik\)/, f);
   }
 });

@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.127.0 (22 Aralık 2026)
+
+- Mağazada telefon artık el terminali gibi kullanılıyor. Kamera açıkken okuttuğunuz ürünler adı ve adediyle hemen altında listeleniyor; adedi artı, eksi ya da sayı yazarak kamerayı kapatmadan değiştiriyor, yanlış okutmayı geri alıyorsunuz. Yalnız çerçevenin içindeki barkod okunuyor, yandaki raf etiketi sayılmıyor; okutmayı duraklatabilir, küçük etikette yakınlaştırabilirsiniz. Katalogda olmayan barkod başarı sesi yerine uyarı sesi veriyor ve ne yapacağınızı yazıyor. Ürün bul, bulduğu ürünün kartını kendiliğinden açıyor; Ürünler aramasında ve ürün formunda da kamerayla okutabiliyorsunuz (barkodu telefonla tanımlamak için). "Bu cihazda kamerayla okut" seçeneğiyle okutma ekranlarında kamera kendiliğinden açılıyor; kamera açıkken ekran kararmıyor. El terminali ve okuyucu eskisi gibi çalışıyor.
+- Mağazada panelde açılan stok çıkışı da sayım ve mal kabul gibi kasaya bildiriliyor; belge bir depodaysa kasa deponun adını da alıyor. Kasa güncellenince sayıma ve stok çıkışına kasanın okuyucusuyla da ürün okutulabiliyor; güncellenene kadar kasada bir şey değişmez. Belge yine panelde tamamlanır.
+
+## 0.126.0 (22 Aralık 2026)
+
+- Mağazada iç depo açılabiliyor (Stok › Depolar): mal kabulde giriş yeri, stok çıkışında çıkış yeri, sayımda sayılan yer seçiliyor; sayım yalnız seçilen yeri sayıyor. Yeni Depo transferi belgesiyle ürün Mağaza ile depolar arasında barkod okutarak (telefon kamerasıyla da) taşınıyor; toplam stok değişmiyor. Stok özeti yere göre süzülüyor (indirilen liste de seçili yerin), Ürün bul ürünün yerlere dağılımını gösteriyor. Özellik şube ayarlarında "İç depolar" ile açılır ve kasanın güncel sürümünü ister.
+
 ## 0.125.0 (22 Aralık 2026)
 
 - Her mağaza ve yurt dışı şubesi AsilPOS Uzaktan'a kendi anahtarıyla bağlanıyor. Anahtar henüz tanımlı değilse Yönetim konsolu ve kurulum penceresi "Uzaktan için şube anahtarı bekleniyor" diyor; kasa yine kurulur, satış ve gün sonu çalışır. Tuzla ve Marina'da hiçbir şey değişmedi.

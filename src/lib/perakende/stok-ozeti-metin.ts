@@ -79,8 +79,8 @@ export interface StokOzetiMetinleri {
     /** Dosya adının eki ("stok-ozeti"); deneme özetinde ayrıca `denemeEki` */
     adEki: string;
     denemeEki: string;
-    /** İlk satır: neyin listesi (ürün sayısı, şube, süzgeç, arama); deneme özetinde başta `deneme` */
-    baslik: (urun: number, sube: string, suzgec: string, arama: string) => string;
+    /** İlk satır: neyin listesi (ürün sayısı, şube, süzgeç, arama, seçiliyse yer); deneme özetinde başta `deneme` */
+    baslik: (urun: number, sube: string, suzgec: string, arama: string, yer?: string | null) => string;
     deneme: string;
     sutun: { urun: string; nitelik: string; barkod: string; sku: string; miktar: string; birim: string; durum: string; an: string; deger: (para: string) => string; maliyet: (para: string) => string };
   };
@@ -157,7 +157,7 @@ const TR: StokOzetiMetinleri = {
   dosya: {
     adEki: "stok-ozeti",
     denemeEki: "deneme",
-    baslik: (urun, sube, suzgec, arama) => [`Stok özeti: ${sube}`, suzgec, arama ? `arama "${arama}"` : null, `${sayi(urun, "tr-TR")} ürün`].filter(Boolean).join(" · "),
+    baslik: (urun, sube, suzgec, arama, yer) => [`Stok özeti: ${sube}`, yer, suzgec, arama ? `arama "${arama}"` : null, `${sayi(urun, "tr-TR")} ürün`].filter(Boolean).join(" · "),
     deneme: "DENEME KİPİ: kasanın deneme kipindeki özeti, gerçek stok değildir",
     sutun: {
       urun: "Ürün",
@@ -238,7 +238,7 @@ const EN: StokOzetiMetinleri = {
   dosya: {
     adEki: "stock-summary",
     denemeEki: "training",
-    baslik: (urun, sube, suzgec, arama) => [`Stock summary: ${sube}`, suzgec, arama ? `search "${arama}"` : null, cogul(urun, "product", "products")].filter(Boolean).join(" · "),
+    baslik: (urun, sube, suzgec, arama, yer) => [`Stock summary: ${sube}`, yer, suzgec, arama ? `search "${arama}"` : null, cogul(urun, "product", "products")].filter(Boolean).join(" · "),
     deneme: "TRAINING MODE: summary from the till's training mode, not live stock",
     sutun: {
       urun: "Product",

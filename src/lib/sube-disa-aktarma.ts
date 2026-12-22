@@ -59,6 +59,7 @@ export const DISA_AKTARMA_TABLOLARI: readonly DisaAktarmaTablosu[] = [
   sutun("fixed_expenses", "branch_id"),
   sutun("investments", "branch_id"),
   sutun("invoices", "branch_id", "parasut_account"),
+  sutun("magaza_depolari", "branch_id"),
   sutun("magaza_stok_belgeleri", "branch_id"),
   sutun("magaza_stok_ozetleri", "branch_id"),
   sutun("modpos_cash_sheets", "branch_id"),

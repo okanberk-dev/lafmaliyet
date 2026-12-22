@@ -1,5 +1,6 @@
 "use server";
 
+import { yerSorgusuOku } from "@/lib/perakende/ic-depo";
 import { STOK_ARAMA_EN_COK, stokSuzgeciOf } from "@/lib/perakende/stok-ozeti";
 import { requireCan } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
@@ -10,8 +11,8 @@ import { UserError } from "@/server/user-error";
  * Mağazanın Stok özeti listesini indirme eylemi (docs/MAGAZA-STOK.md › Stok özeti ekranı › Listeyi indir): ince sarmalayıcı.
  * Kapı `requireCan("stok.onay")` (yönetici, müdür; personel açmaz), kişi oturumdan (rol ve şube istemciden okunmaz); şube,
  * katalog kapısı ve şubenin stok özelliği veri katmanında (src/server/perakende/stok-ozeti.ts stokOzetiDosyasi). Süzgeç,
- * arama ve deneme sekmesi ekranın adresinden gelir; bilinmeyen süzgeç "tümü", arama 200 karakterde kesilir. Dosya base64
- * döner (içe aktarmanın indirmesi gibi). Yalnız okur: yazmaz, sayfayı tazelemez.
+ * arama, deneme sekmesi ve yer (İç depolar; `?yer=` ile aynı yazım) ekranın adresinden gelir; bilinmeyen süzgeç ve yer "tümü",
+ * arama 200 karakterde kesilir. Dosya base64 döner (içe aktarmanın indirmesi gibi). Yalnız okur: yazmaz, sayfayı tazelemez.
  *
  * Ret `kod` ile döner: ekran "cok_buyuk" ve "ozet_yok"u kendi metniyle, ötekini Türkçede veri katmanının cümlesiyle yazar.
  * `UserError` dışındaki hata yukarı fırlar (Next'in hata sınırı).
@@ -21,7 +22,7 @@ export type StokDosyasiHatasi = { ok: false; kod: "cok_buyuk" | "ozet_yok" | "ge
 
 export async function magazaStokOzetiDosyasi(
   subeId: string,
-  secenek: { suzgec?: unknown; arama?: unknown; deneme?: unknown },
+  secenek: { suzgec?: unknown; arama?: unknown; deneme?: unknown; yer?: unknown },
 ): Promise<{ ok: true; deger: { ad: string; base64: string } } | StokDosyasiHatasi> {
   const me = await requireCan("stok.onay");
   if (typeof subeId !== "string") return { ok: false, kod: "genel", metin: "Şube bulunamadı" };
@@ -30,7 +31,7 @@ export async function magazaStokOzetiDosyasi(
     const d = await stokOzetiDosyasi(
       { id: me.id, name: me.name, role: me.role, branchId: me.branchId ?? null },
       subeId,
-      { suzgec: stokSuzgeciOf(s.suzgec), arama: typeof s.arama === "string" ? s.arama.slice(0, STOK_ARAMA_EN_COK) : "", deneme: s.deneme === true },
+      { suzgec: stokSuzgeciOf(s.suzgec), arama: typeof s.arama === "string" ? s.arama.slice(0, STOK_ARAMA_EN_COK) : "", deneme: s.deneme === true, yer: yerSorgusuOku(s.yer) },
       getDb(),
     );
     return { ok: true, deger: { ad: d.ad, base64: Buffer.from(d.bayt).toString("base64") } };

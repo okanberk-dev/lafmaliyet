@@ -208,6 +208,41 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
   });
 });
 
+test("perakende: İç depolar açıkken Stok grubunda Depo transferi (herkes) ve Depolar (yetkili); kapalıyken ikisi de yok", () => {
+  const depolu: BranchRow = { ...nairobi, features: [...(nairobi.features ?? []), "icdepo"] };
+  const branches = [...[tuzla, marina, online].map(profilli), depolu];
+  const tip = kapsamSubeTipi("nairobi", branches);
+  const f = menuOf("nairobi", branches, "admin").features;
+  const stok = (role: (typeof ROLES)[number]) => short(navTreeFor(role, f, tip)).find((x) => x.startsWith("stok:"));
+  assert.equal(stok("admin"), "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-depo-transferi,magaza-stok,magaza-depolar]");
+  assert.equal(stok("manager"), "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-depo-transferi,magaza-stok,magaza-depolar]");
+  assert.equal(stok("staff"), "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-depo-transferi]");
+  // Palet: mağaza ekranlarının arasında, menünün sırasıyla
+  assert.deepEqual(menuOf("nairobi", branches, "admin").palette.slice(-8), [
+    "/panel/magaza/sayim",
+    "/panel/magaza/mal-kabul",
+    "/panel/magaza/stok-cikisi",
+    "/panel/magaza/depo-transferi",
+    "/panel/magaza/stok",
+    "/panel/magaza/depolar",
+    "/panel/magaza/urunler",
+    "/panel/magaza/urun-bul",
+  ]);
+  assert.equal(menuOf("nairobi", branches, "staff").palette.includes("/panel/magaza/depolar"), false, "personelde Depolar yok");
+  // Alt menü değişmez
+  for (const role of ROLES) assert.deepEqual(menuOf("nairobi", branches, role).bottom, menuOf("nairobi", [...[tuzla, marina, online].map(profilli), nairobi], role).bottom, role);
+  // Özellik kapalıyken (ya da kafede, Tümü'de) iki ekran kapalı; stok kapalıyken icdepo tek başına açmaz
+  for (const href of ["/panel/magaza/depolar", "/panel/magaza/depo-transferi", "/panel/magaza/depo-transferi/12"]) {
+    assert.equal(screenFeatureOn(href, ["stok", "icdepo"], tip), true, href);
+    assert.equal(screenFeatureOn(href, ["stok"], tip), false, `${href}: icdepo kapalı`);
+    assert.equal(screenFeatureOn(href, ["icdepo"], tip), false, `${href}: stok kapalı`);
+    assert.equal(screenFeatureOn(href, ["stok", "icdepo"], { businessType: "kafe", country: "TR" }), false, `${href}: kafe`);
+    assert.equal(screenFeatureOn(href, ["stok", "icdepo"], null), false, `${href}: Tümü`);
+  }
+  // Öbür mağaza ekranları icdepo'ya bağlı değil
+  for (const href of ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/urun-bul"]) assert.equal(screenFeatureOn(href, ["stok"], tip), true, href);
+});
+
 test("birleşim: kafe TR dışı yalnız Türkiye ekranlarını, perakende TR yalnız kafe ekranlarını kapatır", () => {
   const branches = [...[tuzla, marina].map(profilli), mombasa, izmir];
   const turkiye = ["/panel/parasut", "/panel/personel", "/panel/hatirlaticilar/nakit", "/panel/komisyonlar", "/panel/vergi"];

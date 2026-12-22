@@ -11,6 +11,7 @@ import { SayimOnayPaneli } from "@/components/magaza/sayim-onay-paneli";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
 import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
+import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
@@ -18,6 +19,7 @@ import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perak
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
+import { sayimYeri } from "@/server/perakende/ic-depo";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
 
@@ -71,6 +73,8 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
       </div>
     );
   }
+  // Sayılan yer (iç depo; yoksa Mağaza ve rozet yok)
+  const yer = await sayimYeri(kisi, k.sube.id, belge.id);
   const alt = [belge.kapsam === "bolum" ? `${m.bolum}: ${belge.kategoriler.join(", ")}` : m.tam, belge.acilis ? m.acilis : null, belge.acan ? m.acan(belge.acan) : null].filter(Boolean).join(" · ");
   const baslik = (
     <>
@@ -83,6 +87,14 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         meta={
           <>
             {m.durum[belge.durum]} · {m.acildi} <Zaman iso={belge.acildi} yerel={k.yerel} />
+            {yer ? (
+              <>
+                {" "}
+                <span data-belge-yeri={yer.id}>
+                  <Badge tone="gray">{yer.ad}</Badge>
+                </span>
+              </>
+            ) : null}
           </>
         }
       />

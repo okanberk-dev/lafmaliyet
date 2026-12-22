@@ -5,12 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import type { KameraGorunumu, KameraSatiri } from "@/components/barkod/kamera-okutma";
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
+import { barkodMetinleri } from "@/lib/barkod/metin";
 import type { Okutma } from "@/lib/barkod/okutma";
+import { adetPlani, okutmaTurlari, satiraYerlestir } from "@/lib/barkod/okutma-listesi";
+import type { OkutmaYaniti } from "@/lib/barkod/yanit";
+import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri, kuyrukRedMetni } from "@/lib/perakende/mal-kabul-metin";
 import { sayimDosyaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
@@ -39,7 +44,7 @@ import {
 } from "@/lib/perakende/sayim-kuyruk";
 import { SayimSozlugu, sozlukEskidiMi, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { SAYIM_BELGE_UCU, SAYIM_OLAY_UCU, SAYIM_SOZLESME_SURUMU, SAYIM_SOZLUK_UCU, type SayimOlayi, type SayimOlayYaniti, type SayimOzeti } from "@/lib/perakende/sayim-ucu";
-import { BOLUM_EN_COK, okutmaBarkodu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
+import { BOLUM_EN_COK, OLAY_ADET_EN_COK, okutmaBarkodu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +66,12 @@ import { TelefondakiKuyruklar } from "./telefondaki-kuyruklar";
  * Mal kabul ve stok çıkışı (KP-49) aynı ekranla okutulur (`tur`): bölüm etiketi yok; Bitir yerine Tamamla (mal kabulde
  * sayan, çıkışta yalnız yetkili), yetkiliye İptal. Bilinmeyen barkod ve arşivdeki ürün ayrı işaretlenir ve Tamamla'yı neden
  * durdurduğu yazılır (sunucu da aynı kuralla durdurur).
+ *
+ * Telefonla okutma (docs/BARKOD.md › Kamerayla okutma): kamera penceresi sürekli okutur, altında bu telefonun son
+ * okutmalarını satır satır gösterir (art arda aynı ürün bir satır; src/lib/barkod/okutma-listesi.ts). Liste ve adetler bu
+ * ekranın durumu; pencere yalnız çizer. Adedin artısı, eksisi ve tuş takımı düz okutma olaylarıdır (artı adetli yeni olay,
+ * geri alınanın tam eksisi), tek kuyruk yazımında ve bugünkü sözleşmeyle gider. Ekran okutmaya yanıtını döndürür:
+ * katalogda olmayan barkod ve fişte arşivdeki ürün yazılır ama pencerede uyarı sesiyle ve ne yapılacağıyla görünür.
  */
 
 export interface SayimEkraniBelgesi {
@@ -142,7 +153,7 @@ export function SayimEkrani({
   yetkili?: boolean;
   kapsamUrun?: number | null;
   /** Belgenin türü (KP-49): mal kabul ve stok çıkışı aynı ekranla okutulur */
-  tur?: "sayim" | "mal_kabul" | "cikis";
+  tur?: "sayim" | FisTuru;
   /** Fişte Tamamla'yı görür mü (mal kabulde `stok.say`, çıkışta `stok.onay`; sunucu da denetler) */
   tamamlayabilir?: boolean;
   /**
@@ -151,9 +162,10 @@ export function SayimEkrani({
    */
   dosyadan?: boolean;
 }) {
-  const fis = tur !== "sayim" ? tur : null;
+  const fis: FisTuru | null = tur !== "sayim" ? tur : null;
   const m: SayimMetinleri = useMemo(() => (fis ? { ...sayimMetinleri(dil), ...fisMetinleri(dil).tur[fis].okutma } : sayimMetinleri(dil)), [dil, fis]);
   const fm = fisMetinleri(dil);
+  const bm = barkodMetinleri(dil);
   const router = useRouter();
   const [belge, setBelge] = useState(ilkBelge);
   const [sozluk, setSozluk] = useState<SayimSozlugu | null>(null);
@@ -171,6 +183,8 @@ export function SayimEkrani({
   const [duyuru, setDuyuru] = useState("");
   const [duzeltilen, setDuzeltilen] = useState<string | null>(null);
   const [tumListe, setTumListe] = useState(false);
+  /** Kamera listesinde eski satıra eklenen okutma → satırın anahtarı (okutma-listesi.ts › satiraYerlestir; yalnız görünüm) */
+  const [baglar, setBaglar] = useState<ReadonlyMap<string, string>>(() => new Map());
 
   const depoRef = useRef<Depo | null>(null);
   const cihaz = useRef<string>("");
@@ -465,14 +479,17 @@ export function SayimEkrani({
     if (belge.durum !== ilkBelge.durum && belge.durum !== "sayiliyor" && belge.durum !== "taslak") router.refresh();
   }, [belge.durum, ilkBelge.durum, router]);
 
-  // Ret cümlesi döner: kamera penceresi onu gösterir (ekranın uyarısı pencerenin arkasında kalır; KP-47b)
+  // Yanıt döner (src/lib/barkod/yanit.ts): kamera penceresi onu gösterir (ekranın uyarısı pencerenin arkasında kalır; KP-47b).
+  // Ret cümlesi: yazılmadı. Katalogda olmayan barkod ve fişte arşivdeki ürün bugünkü gibi yazılır, pencerede uyarı sesiyle
+  // görünür. El terminali ve okuyucu yolu dönüşü kullanmaz
   const okut = useCallback(
-    (o: Okutma): string | null => {
+    (o: Okutma): OkutmaYaniti | string => {
       if (!acik) {
         setUyari(m.okutmayaKapali);
         return m.okutmayaKapali;
       }
-      const u = sozlukRef.current?.bul(o.kod) ?? null;
+      const sozlukNesnesi = sozlukRef.current;
+      const u = sozlukNesnesi?.bul(o.kod) ?? null;
       if (u && !u.adetli) {
         const uyari = m.kesirli(u.ad);
         setUyari(uyari);
@@ -484,9 +501,13 @@ export function SayimEkrani({
       setSon((s) => [satirOf(olay, "bekliyor"), ...s].slice(0, SON_EN_COK));
       setDuyuru(m.sayildi(u?.ad ?? o.kod));
       void ekle({ tur: "okutma", olay, eklendi: Date.now() });
-      return null;
+      // Sözlük henüz inmedi: ürün bilinmiyor, barkodla kabul (sözlük gelince satırda ad)
+      if (!sozlukNesnesi) return { tur: "kabul", ad: o.kod };
+      if (!u) return { tur: "uyari", metin: fis ? bm.kameraBilinmeyenFis(o.kod) : bm.kameraBilinmeyenSayim(o.kod) };
+      if (fis && u.arsiv) return { tur: "uyari", metin: bm.kameraArsivFis(u.ad), ad: u.ad };
+      return { tur: "kabul", ad: u.ad, ...(u.nitelik ? { ayrinti: u.nitelik } : {}) };
     },
-    [acik, ekle, m],
+    [acik, ekle, m, bm, fis],
   );
 
   // Ölçüm: satırın DOM'a girdiği an (çizimden hemen önce)
@@ -555,6 +576,101 @@ export function SayimEkrani({
   const hataMetni = gonderim.hata ? redMetni(gonderim.hata, dil) : null;
   const sonGeriAlinabilir = son.find((x) => !x.geriAlindi && x.durum !== "reddedildi");
 
+  // ---------------------------------------------------------------- Kamera penceresinin listesi (telefonla okutma)
+
+  /** Satırlar: art arda aynı ürünün (aynı bölümde) okutmaları; eski satıra kameradan eklenen okutma o satırda */
+  const turlar = useMemo(
+    () =>
+      okutmaTurlari(
+        satiraYerlestir(son, baglar).map((x) => ({
+          id: x.id,
+          anahtar: `${anahtarOf(x.barkod)}\u0000${x.bolum ?? ""}`,
+          adet: x.adet,
+          geriAlindi: x.geriAlindi,
+          reddedildi: x.durum === "reddedildi",
+        })),
+      ),
+    [son, baglar, anahtarOf],
+  );
+
+  const kameraSatirlari = useMemo((): KameraSatiri[] => {
+    const satirlar = new Map(son.map((x) => [x.id, x]));
+    return turlar.flatMap((t) => {
+      // Satırın barkodu ve bölümü en yeni yazılan üyesinden (reddedilen okutma satır açmaz, yazılan üye hep var)
+      const x = satirlar.get((t.olaylar.find((o) => !o.reddedildi) ?? t.olaylar[0]).id);
+      if (!x) return [];
+      const u = sozluk?.bul(x.barkod) ?? null;
+      const bekliyor = t.olaylar.some((o) => !o.geriAlindi && !o.reddedildi && satirlar.get(o.id)?.durum === "bekliyor");
+      // Tek işaret: Tamamla'yı durduran (bilinmeyen, arşivde) bekleyenden önce
+      const isaret: Pick<KameraSatiri, "isaret" | "isaretMetni"> =
+        !u && sozlukDurumu === "hazir" ? { isaret: "bilinmeyen" } : fis && u?.arsiv ? { isaret: "arsiv", isaretMetni: fm.arsivde } : bekliyor ? { isaret: "bekliyor", isaretMetni: m.bekliyor } : {};
+      const ayrinti = [u?.nitelik, x.bolum].filter(Boolean).join(" · ");
+      return [
+        {
+          anahtar: t.anahtar,
+          ad: u?.ad ?? x.barkod ?? "",
+          ...(ayrinti ? { ayrinti } : {}),
+          adet: t.adet,
+          toplam: m.toplam(Math.max(0, birlesik.get(anahtarOf(x.barkod)) ?? 0)),
+          ...isaret,
+          duzenlenebilir: acik,
+        },
+      ];
+    });
+  }, [turlar, son, sozluk, sozlukDurumu, fis, fm, m, birlesik, anahtarOf, acik]);
+
+  /**
+   * Pencerede adet değişti (artı, eksi, tuş takımı, Geri al): satırın planı (okutma-listesi.ts › adetPlani) düz okutma
+   * olaylarına çevrilir, tek kuyruk yazımında önce geri almalar, sonra ekleme; ekran bugünkü gibi hemen güncellenir. Eski
+   * satıra eklenen olay o satıra bağlanır (listenin başında yeni satır açmaz)
+   */
+  const adetAyarla = useCallback(
+    (anahtar: string, hedef: number) => {
+      if (!acik) return;
+      const sira = turlar.findIndex((t) => t.anahtar === anahtar);
+      const tur = turlar[sira];
+      const plan = tur ? adetPlani(tur, hedef, OLAY_ADET_EN_COK) : null;
+      if (!tur || !plan || (!plan.geriAl.length && !plan.ekle)) return;
+      const satirlar = new Map(son.map((x) => [x.id, x]));
+      const enYeni = satirlar.get((tur.olaylar.find((o) => !o.reddedildi) ?? tur.olaylar[0]).id);
+      if (!enYeni) return;
+      const zaman = new Date().toISOString();
+      const olaylar: SayimOlayi[] = plan.geriAl.flatMap((id) => {
+        const x = satirlar.get(id);
+        return x ? [{ id: crypto.randomUUID(), barkod: x.barkod, adet: -x.adet, geriAlinan: x.id, bolum: x.bolum, zaman }] : [];
+      });
+      const yeni: SayimOlayi | null = plan.ekle > 0 ? { id: crypto.randomUUID(), barkod: enYeni.barkod, adet: plan.ekle, geriAlinan: null, bolum: enYeni.bolum, zaman } : null;
+      if (yeni) olaylar.push(yeni);
+      const geri = new Set(plan.geriAl);
+      if (yeni && sira > 0) setBaglar((b) => new Map(b).set(yeni.id, tur.anahtar));
+      setSon((s) => [...(yeni ? [satirOf(yeni, "bekliyor")] : []), ...s.map((y) => (geri.has(y.id) ? { ...y, geriAlindi: true } : y))].slice(0, SON_EN_COK));
+      setUyari(null);
+      setDuyuru(bm.kameraSonuc(sozluk?.bul(enYeni.barkod)?.ad ?? enYeni.barkod ?? "", hedef));
+      const eklendi = Date.now();
+      const ogeler: KuyrukOgesi[] = olaylar.map((olay) => ({ tur: "okutma", olay, eklendi }));
+      void (async () => {
+        await kuyrukDegistir((k) => ogeler.reduce(kuyrugaEkle, k));
+        void bosalt();
+      })();
+    },
+    [acik, turlar, son, sozluk, bm, kuyrukDegistir, bosalt],
+  );
+
+  const yerel = dil === "en" ? "en-GB" : "tr-TR";
+  const durumSatiri = `${ilerleme.urun.toLocaleString(yerel)} ${m.farkliUrun} · ${ilerleme.adet.toLocaleString(yerel)} ${m.adet}`;
+  const uyariSatiri = [bekleyenSayi ? m.bekleyen(bekleyenSayi) : null, !cevrimici ? m.cevrimdisi : gonderim.hata === "oturum_yok" ? m.oturumKapandi : null].filter(Boolean).join(" · ");
+  const kameraGorunumu = useMemo(
+    (): KameraGorunumu => ({
+      kip: "surekli",
+      satirlar: kameraSatirlari,
+      durumSatiri,
+      ...(uyariSatiri ? { uyariSatiri } : {}),
+      onAdet: adetAyarla,
+      adetEnCok: OLAY_ADET_EN_COK,
+    }),
+    [kameraSatirlari, durumSatiri, uyariSatiri, adetAyarla],
+  );
+
   return (
     <div lang={dil} className="flex flex-col gap-4" data-sayim-ekrani="" data-sozluk={sozlukDurumu}>
       <TelefondakiKuyruklar kisiId={kisiId} sube={sube} dil={dil} haric={ilkBelge.id} />
@@ -566,7 +682,7 @@ export function SayimEkrani({
       ) : null}
 
       <section className="flex flex-col gap-3 rounded-card bg-surface p-3 ring-1 ring-line sm:p-4">
-        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} />
+        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} kameraOtomatik kameraGorunumu={kameraGorunumu} />
         {!okuyucu ? <p className="text-xs text-ink-mute">{m.okuyucuKapali}</p> : null}
         <div className={cn("flex flex-wrap items-end gap-3", fis && "justify-end")}>
           {fis ? null : (

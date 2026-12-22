@@ -315,8 +315,8 @@ test("src/app/panel altındaki her ekran menüden ya da bir menü öğesinin alt
   const ESKI_ADRESLER = new Set(["/panel/sube-ekleme", "/panel/ozel-gunler"]);
   for (const route of routes.filter((r) => !ESKI_ADRESLER.has(r))) {
     // Dört rolün ağacı (docs/ROLLER.md): muhasebecinin ana ekranı (/panel/muhasebe) yalnız onun ağacında
-    // Mağaza ekranları (KP-48a) yalnız perakende şubesinin ağacında (stok açık)
-    const magaza = magazaEkraniMi(route) && ROLE_ORDER.some((r) => reaches(navTreeFor(r, ["stok"], { businessType: "perakende" }), route));
+    // Mağaza ekranları (KP-48a) yalnız perakende şubesinin ağacında (stok açık); Depolar ve Depo transferi ayrıca İç depolar açıkken
+    const magaza = magazaEkraniMi(route) && ROLE_ORDER.some((r) => reaches(navTreeFor(r, ["stok", "icdepo"], { businessType: "perakende" }), route));
     const ok = magaza || ROLE_ORDER.some((r) => reaches(navTreeFor(r), route)) || NAV_FOOTER.some((i) => pathMatches(route, i.href, i.match));
     assert.ok(ok, `${route} menüde yok`);
   }

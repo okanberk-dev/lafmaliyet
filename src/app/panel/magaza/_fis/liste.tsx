@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ChevronRight, PackageMinus, PackagePlus } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, PackageMinus, PackagePlus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -20,14 +20,15 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import type { CurrentUser } from "@/server/auth/dal";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
 
-import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
+import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 import { DURUM_TONU, fisAltSatiri } from "./ortak";
 
 /**
- * Mağazanın mal kabulleri ya da stok çıkışları (KP-49): durum rozeti, kaynak ya da neden, belge numarası, tedarikçi, açan, an,
- * ürün ve adet; onaylanmış belgede kasa bekliyorsa nedeni. "Mal kabul aç" / "Stok çıkışı aç". Satırın eylemleri duruma ve
- * yetkiye göre: Tamamla (mal kabulde `stok.say`, çıkışta `stok.onay`), yetkiliye İptal ve Geri çek. Stok, beklenen ve kasa
- * bakiyesi yok. Sunucu her eylemi yeniden denetler
+ * Mağazanın mal kabulleri, stok çıkışları ya da depo transferleri (KP-49; İç depolar): durum rozeti, kaynak ya da neden
+ * (transferde "Kaynak → Hedef"), belge numarası, tedarikçi, açan, an, ürün ve adet; belgenin yeri depoysa adı rozette;
+ * onaylanmış belgede kasa bekliyorsa nedeni. "Mal kabul aç" / "Stok çıkışı aç" / "Transfer aç". Satırın eylemleri duruma ve
+ * yetkiye göre: Tamamla (mal kabulde ve transferde `stok.say`, çıkışta `stok.onay`), yetkiliye İptal ve Geri çek. Stok,
+ * beklenen ve kasa bakiyesi yok. Depo transferi ayrıca İç depolar özelliği açıkken (depoKapisi). Sunucu her eylemi yeniden denetler
  */
 export function FisListesiSayfasi({ tur }: { tur: FisTuru }) {
   return (
@@ -37,8 +38,12 @@ export function FisListesiSayfasi({ tur }: { tur: FisTuru }) {
   );
 }
 
+/** Türün simgesi */
+const IKON: Record<FisTuru, LucideIcon> = { mal_kabul: PackagePlus, cikis: PackageMinus, transfer: ArrowLeftRight };
+
 async function Icerik({ tur }: { tur: FisTuru }) {
-  const k = await magazaKapisi();
+  const kapi = await magazaKapisi();
+  const k = tur === "transfer" ? depoKapisi(kapi) : kapi;
   const tm = fisMetinleri(k.dil).tur[tur];
   const yol = fisYolu(tur);
   if (!k.acik)
@@ -49,7 +54,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
       </>
     );
   const { belgeler } = await belgeleriListele(stokKisisiOf(k.me), k.sube.id, { tur, sayfaBoyu: 50 });
-  const Ikon = tur === "mal_kabul" ? PackagePlus : PackageMinus;
+  const Ikon = IKON[tur];
   const eylem = (
     <ButtonLink href={`${yol}/yeni`} variant="primary" size="lg" data-fis-yeni="">
       <Ikon size={18} aria-hidden="true" />
@@ -89,6 +94,11 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-medium text-ink">{fm.tur[tur].belgeAdi(b.id)}</span>
             <Badge tone={DURUM_TONU[d]}>{fm.durum[d]}</Badge>
+            {tur !== "transfer" && b.depo ? (
+              <span data-belge-yeri={b.depo.id}>
+                <Badge tone="gray">{b.depo.ad}</Badge>
+              </span>
+            ) : null}
           </div>
           <p className="mt-1 text-sm text-ink-mute [overflow-wrap:anywhere]">{fisAltSatiri(b, tur, dil)}</p>
           <p className="mt-0.5 text-xs text-ink-mute">

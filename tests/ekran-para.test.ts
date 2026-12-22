@@ -229,6 +229,11 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
     "/panel/kullanicilar",
     // Mağazanın sayımı (KP-48a): kör sayım, yalnız sayılan adet
     // Mal kabul ve stok çıkışı (KP-49): yalnız okutulan adet
+    // İç depolar ve depo transferi: depo adları ve okutulan adet
+    "/panel/magaza/depo-transferi",
+    "/panel/magaza/depo-transferi/[id]",
+    "/panel/magaza/depo-transferi/yeni",
+    "/panel/magaza/depolar",
     "/panel/magaza/mal-kabul",
     "/panel/magaza/mal-kabul/[id]",
     "/panel/magaza/mal-kabul/yeni",

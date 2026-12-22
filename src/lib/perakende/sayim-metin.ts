@@ -43,6 +43,10 @@ export interface SayimMetinleri {
   aciliyor: string;
   kategoriSecin: string;
   acmaHatasi: Record<string, string>;
+  /** İç depolar: sayılan yer (yalnız depo seçilebilirken çizilir), varsayılan yerin adı, açılış sayımında kilit notu */
+  sayilanYer: string;
+  magaza: string;
+  acilisMagazada: string;
   // Sayım ekranı
   okutmayaKapali: string;
   bolumEtiket: string;
@@ -145,6 +149,9 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
       sube_kapali: "Kapalı şubede sayım açılmaz.",
       genel: "Sayım açılamadı. Yeniden deneyin.",
     },
+    sayilanYer: "Sayılan yer",
+    magaza: "Mağaza",
+    acilisMagazada: "Açılış sayımı yalnız Mağaza'da yapılır",
     okutmayaKapali: "Bu sayım okutmaya kapalı: yeni okutma yazılmaz.",
     bolumEtiket: "Bölüm (raf, reyon)",
     bolumYerTutucu: "Örn. Raf 3",
@@ -271,6 +278,9 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
       sube_kapali: "Counts can't be started in a closed branch.",
       genel: "Couldn't start the count. Try again.",
     },
+    sayilanYer: "Location to count",
+    magaza: "Shop floor",
+    acilisMagazada: "An opening count is only done on the shop floor",
     okutmayaKapali: "This count is closed: new scans aren't recorded.",
     bolumEtiket: "Section (shelf, aisle)",
     bolumYerTutucu: "e.g. Shelf 3",

@@ -43,9 +43,12 @@ describe("numune çıkış nedeninin göçü, veritabanında", { skip: !SERVER_U
     const gunluk = JSON.parse(readFileSync(join(eskiGoc, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
     const sira = gunluk.entries.findIndex((e) => e.tag === ETIKET);
     assert.ok(sira > 0, "göç 0144 günlükte");
-    gunluk.entries.splice(sira);
-    writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify(gunluk));
+    const girdiler = gunluk.entries;
+    writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify({ ...gunluk, entries: girdiler.slice(0, sira) }));
     await migrate(db, { migrationsFolder: eskiGoc });
+    // Sonra yalnız 0144'e kadar göçülür: sonraki göçler bu testin konusu değil (tabloya boş sütun ekleyebilirler; kendi
+    // testleri denetler)
+    writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify({ ...gunluk, entries: girdiler.slice(0, sira + 1) }));
   });
 
   after(async () => {
@@ -86,7 +89,7 @@ describe("numune çıkış nedeninin göçü, veritabanında", { skip: !SERVER_U
     const once = await anlik();
     assert.equal(once.length, 8);
 
-    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrate(db, { migrationsFolder: eskiGoc });
     assert.deepEqual(await anlik(), once, "göç kayıtlara dokunmaz (bayt bayt)");
     assert.deepEqual(
       (await pg.unsafe(`SELECT neden FROM magaza_stok_belgeleri WHERE neden IS NOT NULL ORDER BY id`)).map((r) => r.neden),
@@ -101,7 +104,7 @@ describe("numune çıkış nedeninin göçü, veritabanında", { skip: !SERVER_U
 
     // İkinci göç bir şey yapmaz
     const sonra = await anlik();
-    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrate(db, { migrationsFolder: eskiGoc });
     assert.deepEqual(await anlik(), sonra);
   });
 });
