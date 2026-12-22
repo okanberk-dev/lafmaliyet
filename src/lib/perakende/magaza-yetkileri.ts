@@ -236,6 +236,8 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { mudur: "kendi mağazasının (kafede fiyat yalnız yöneticinin)" },
     soru: "S13: müdür fiyat yazsın mı, yalnız önersin mi",
   },
+  // KP-52: PDF ucu (src/app/api/magaza/etiket/route.ts) aynı yeteneği ister
+  { id: "etiket", tur: "eylem", ad: "Etiket bas, barkodsuz ürüne mağaza içi kod ver", yetenek: ["katalog.yonet"], eylemler: ["magazaEtiketOzeti", "magazaIciKodlariVer"] },
   {
     id: "ice-aktarma",
     tur: "eylem",

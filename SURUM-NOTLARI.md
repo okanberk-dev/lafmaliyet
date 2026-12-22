@@ -4,6 +4,16 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.139.0 (22 Aralık 2026)
+
+- Mağazada raf ve ürün etiketi basılıyor: Ürünler'de ürünleri seçip (seçmezseniz listedeki bütün ürünler) "Etiket bas"a dokunun, A4 etiket kâğıdına basılacak PDF iniyor. Etikette ürünün adı, rengi ve ebadı, satış fiyatı ve barkodu var; fiyat mağazanın para biriminde.
+- Üç etiket boyu var: sayfada 65, 21 ya da 14 etiket. Ürün başına kopyayı ve yarım kalan kâğıtta ilk boş etiketi seçiyorsunuz; kaç etiket ve kaç sayfa çıkacağı basmadan önce yazıyor.
+- Tamamlanmış bir mal kabulden de etiket basılıyor, isterseniz her üründen kabul edilen adet kadar.
+- Barkodu olmayan ürüne aynı pencereden mağaza içi kod veriliyor; kod mağazada tek, kasada ve telefonda okunuyor. Barkodu olan ürüne dokunulmuyor.
+- Barkodu hatalı olan ya da seçilen etikete sığmayan ürünler pencerede nedeniyle yazıyor; bu ürünlerin etiketinde çizgi yerine kodun kendisi basılıyor.
+- Şubenin özelliklerinde "Raf ve ürün etiketi" ile "Hediye fişi" artık bugün çalışanlar arasında.
+- Kafelerde değişiklik yok.
+
 ## 0.134.0 (22 Aralık 2026)
 
 - Kasa raporu'nda şubenin açılışından önceki günler artık "Rapor girilmedi" diye görünmüyor ve "Rapor girilen gün" sayısına katılmıyor. Kasası AsilPOS'a sonradan geçen mağazada günler geçiş gününden başlıyor. Personelin "Girilmemiş günler"i, Bugün, zil, sabah e-postası, ay bilgisi ve asistan da aynı güne bakıyor. Daha önce girilmiş raporlar ve gün sonu gelmiş günler listede kalıyor.

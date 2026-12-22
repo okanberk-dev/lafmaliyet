@@ -135,6 +135,10 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
 - Telefonla okutma, iç depolar, mağazanın bağlantı ve e-posta ayarları ana dalda (#596, #597). İç depolar kasanın sözleşme
   seviyesi 3'ünü ister: kasa güncellenmeden panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi
   `docs/BARKOD.md`'de.
+- `magaza-etiket` (0.139.0, göç yok): raf ve ürün etiketi (KP-52) bitti, birleşmeyi bekliyor. Ürünler'den ya da mal
+  kabulden A4 PDF, üç boy; barkodsuz ürüne mağaza içi kod (`docs/PERAKENDE-KATALOG.md` §9.10). Özellik kütüğünde `etiket` ve
+  `hediyefisi` "bugün çalışıyor" oldu; kasaya giden profil yalnız kimlikleri taşıdığından aynı. Kalan: mağazanın kendi
+  yazıcısı ve etiket kâğıdıyla deneme baskısı (üç boy, kasadaki okuyucuyla okutma); rulo etiket yazıcısı istenirse ayrı iş.
 - `magaza-gorunurluk` (0.132.0, göç yok): mağaza hesaplarının görünürlük taraması bitti, birleşmeyi bekliyor. Mağazanın
   hesapları kafeleri, kafelerin şubesiz personeli mağazayı görmez; "Bütün şubeler"in kontrol listesi kafelerindir, mağazanın
   vardiyasına ve kasa raporunun kişilerine yalnız mağazanın hesapları yazılır (`docs/ROLLER.md` › Mağaza ile kafelerin ayrılığı). Bilinçli fark: yöneticinin
@@ -151,7 +155,7 @@ PR kalmayınca: L9-d (`createModel`'in bölünmesi).
 kayıtlar geri alınamaz biçimde taşınırdı), işletme belgeleri (ruhsat, poliçe; kayıt yeri yok, sahibin tasarım kararı),
 faturalar listesinin sunucu sayfalaması (ölçülmüş bir yavaşlık yok), kontrol listesinde bağlantısız kuyruk (belge
 "bağlantı yoksa işaret geri döner" diyor), uyarı sesi saatlerinin şubeye ayrılması (ayar bilerek ortak). Sahibe sorulanlar
-§5'te: zayi kaydını düzeltme, raf etiketi (KP-52), fiyatsız hediye fişi (KP-36).
+§5'te: zayi kaydını düzeltme (raf etiketi KP-52 0.139.0'da, fiyatsız hediye fişi KP-36 kasanın 0.95.0'ında geldi).
 
 **Zincire dal ekleme (ana oturumun işi):** dal zincirin ucuna merge edilir (çakışmada `package.json`, `package-lock.json`,
 `SURUM-NOTLARI.md` uçtan alınır, asistan bilgisi `npm run asistan:bilgi` ile yeniden üretilir), sürüm ve sürüm notu
@@ -1918,7 +1922,8 @@ cirosu (Uzaktan › Raporlar).
   yükler: Kenya mağazası seçiliyken Mağaza › Ürünler › İçe aktar; ön izleme ne yazılacağını gösterir, yükleme geri
   alınabilir. Kenya'da Paraşüt yok (yalnız Türkiye şubeleri), döküm Paraşüt'e dokunmaz.
 - Zayi kaydı düzeltilebilsin mi? Bugün yalnız eklenir ve silinir; düzeltme geçmiş ayın maliyetini değiştirir.
-- Raf etiketi çıktısı (KP-52) ve fiyatsız hediye fişi (KP-36) kasa planında sahibe bağlı duruyor; istenirse dilim olur.
+- ~~Raf etiketi çıktısı (KP-52) ve fiyatsız hediye fişi (KP-36)~~ **Yanıtlandı (sahip: evet).** Hediye fişi kasanın
+  0.95.0'ında, raf ve ürün etiketi panelin 0.139.0'ında (`docs/PERAKENDE-KATALOG.md` §9.10).
 - Tedarikçi dökümünde kategorisi bilerek boş bırakılan yedi madde kodu öneki var (banyo seti, "royal set", karışık bir
   grup, maşrapa, supla, kase önekinin içindeki mini tabak ile fırın kabı, şap taşı; gerçek dökümde 1.403 ürünün 68'i):
   hangi kategoriye girsinler? Yanıt gelince kütüğe eklenir; o zamana dek bu ürünler kategorisiz gelir, ekrandan elle seçilir.

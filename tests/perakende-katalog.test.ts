@@ -411,6 +411,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // şubesinde, stok açıkken; kafede ve "Tümü"de sayfa boş durum çizer, menüde yok). Alış maliyeti yalnız yöneticinin formunda ve yanıtında.
     "src/server/perakende/urun-bul.ts",
     "src/server/actions/magaza-urun.ts",
+    // Etiket (KP-52): veri katmanı, PDF ucu ve penceresi; kapısı ürün ekranınınki (katalog.yonet, perakende şubesi, özellik)
+    "src/server/perakende/etiket.ts",
+    "src/app/api/magaza/etiket/route.ts",
+    "src/components/magaza/etiket-penceresi.tsx",
     "src/app/panel/magaza/urunler/ortak.tsx",
     "src/app/panel/magaza/urunler/page.tsx",
     "src/app/panel/magaza/urunler/yeni/page.tsx",

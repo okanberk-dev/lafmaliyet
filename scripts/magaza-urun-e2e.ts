@@ -26,6 +26,8 @@
  *    ürün geçmişinde içe aktarma rozeti. 320 px'te katalog önizlemeden sonra değişince hata ve "Preview again" görünür alanda,
  *    odak düğmede. `?aktarma=` görünümünde "Choose another file" ile seçilen dosya önizlenir, adres yeni taslağı gösterir.
  *    Türkçe şubede "Son içe aktarmalar"ın "Aç"ı da 44 px.
+ * 12. Etiket (KP-52; §9.10): süzgecin tamamı ve seçilenler; sayfa sayısı boy, kopya ve başlangıçla değişir; barkodsuz ürüne
+ *    mağaza içi kod verilir, sağlaması tutmayan kod nedeniyle yazar; PDF iner. Tuzla'nın hesabına uç kapalı.
  * 11. Düzen: 320, 768 ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
  *
  *   createdb lm_urun_e2e
@@ -165,7 +167,7 @@ async function hazirla(sql: postgres.Sql): Promise<{ yonetici: Kisi; mudur: Kisi
   await sql`DELETE FROM users WHERE email IN ${sql(EPOSTALAR)}`;
   await sql`DELETE FROM branches WHERE id = ${SUBE}`;
   await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, sector, locale, features)
-            VALUES (${SUBE}, 'Westlands E2E', 'fiziksel', 'asilpos', true, 43, 'KE', 'KES', 'perakende', 'ev_yasam', 'en', ${sql.array(["barkod", "varyant", "stok", "malkabul", "sayim"])})`;
+            VALUES (${SUBE}, 'Westlands E2E', 'fiziksel', 'asilpos', true, 43, 'KE', 'KES', 'perakende', 'ev_yasam', 'en', ${sql.array(["barkod", "varyant", "stok", "malkabul", "sayim", "etiket"])})`;
   // Tuzla (kafe): başlangıç verisinde yoksa eklenir (yalnız bu yerel veritabanı)
   await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, locale, features)
             VALUES ('tuzla', 'Tuzla', 'fiziksel', 'asilpos', true, 0, 'TR', 'TRY', 'kafe', 'tr', ${sql.array(["siparis", "garson"])}) ON CONFLICT (id) DO NOTHING`;
@@ -942,6 +944,37 @@ async function main() {
     await duzen(trTel.sayfa, "İçe aktarma Türkçe 320 px");
     await trTel.baglam.close();
     await sql`UPDATE branches SET locale = 'en' WHERE id = ${SUBE}`;
+
+    // 12. Etiket (KP-52)
+    console.log("12. Etiket (müdür, 1280 px)");
+    await sql`INSERT INTO perakende_urunler ${sql(
+      [null, null, "6290000008885"].map((barkod, i) => ({ branch_id: SUBE, ad: `Zigon Label ${i + 1}`, barkod, nitelikler: sql.json([]), satis_birimi: "adet", fiyat: 1_250_00 })),
+    )}`;
+    const ETIKETLI = `${LISTE}?q=Zigon`;
+    await m.sayfa.goto(`${BASE}${ETIKETLI}`, { waitUntil: "networkidle" });
+    await m.sayfa.click("[data-etiket-ac]");
+    await m.sayfa.waitForSelector("[data-etiket-sayisi='3']", { timeout: 20_000 });
+    denetle(/3 labels on 1 page/.test(await metinOf(m.sayfa, "[data-etiket-sayisi]")), "süzgecin tamamı: 3 etiket, 1 sayfa");
+    denetle((await ozellik(m.sayfa, "[data-etiket-barkodsuz]", "data-etiket-barkodsuz")) === "2", "barkodsuz 2 ürün yazıyor");
+    denetle(/last digit doesn't match/.test(await metinOf(m.sayfa, "[data-etiket-cizgisiz]")), "sağlaması tutmayan kod nedeniyle yazıyor");
+    await m.sayfa.fill("[data-etiket-kopya]", "7");
+    await m.sayfa.fill("[data-etiket-baslangic]", "2");
+    denetle(/21 labels on 2 pages/.test(await metinOf(m.sayfa, "[data-etiket-sayisi]")), `kopya ve başlangıç sayfaya yansıyor ("${await metinOf(m.sayfa, "[data-etiket-sayisi]")}")`);
+    await m.sayfa.click("[data-kod-ver]");
+    await m.sayfa.waitForSelector("[data-kod-verilen='2']", { timeout: 30_000 });
+    const verilen = await sql<{ barkod: string }[]>`SELECT barkod FROM perakende_urunler WHERE branch_id = ${SUBE} AND ad LIKE 'Zigon%' ORDER BY id`;
+    denetle(verilen.slice(0, 2).every((x) => /^20\d{11}$/.test(x.barkod) && ean13(x.barkod.slice(0, 12)) === x.barkod) && verilen[2].barkod === "6290000008885", `mağaza içi kod yazıldı, var olan barkod aynı (${verilen.map((x) => x.barkod).join(", ")})`);
+    await bekle(async () => !(await varMi(m.sayfa, "[data-etiket-barkodsuz]")), 10_000, "barkodsuz listesi boşalmadı");
+    const [pdf] = await Promise.all([m.sayfa.waitForEvent("download", { timeout: 30_000 }), m.sayfa.click("[data-etiket-indir]")]);
+    const pdfBayt = readFileSync((await pdf.path())!);
+    denetle(/^labels-\d{4}-\d\d-\d\d\.pdf$/.test(pdf.suggestedFilename()) && pdfBayt.subarray(0, 5).toString() === "%PDF-", `PDF indi (${pdf.suggestedFilename()}, ${pdfBayt.length} bayt)`);
+    await ucGenislik(mudur, ETIKETLI, "Etiket penceresi", async (s) => {
+      await s.click("[data-sayfayi-sec]");
+      await s.click("[data-etiket-ac]");
+      await s.waitForSelector("[data-etiket-sayisi='3']", { timeout: 20_000 });
+    });
+    const tuzlaUcu = await tz.sayfa.evaluate(async (sube) => (await fetch("/api/magaza/etiket", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sube, hedef: { suzgec: {} }, boy: "orta", kopya: 1, baslangic: 1 }) })).status, SUBE);
+    denetle(tuzlaUcu === 400, `kafenin müdürüne etiket verilmez (${tuzlaUcu})`);
 
     for (const x of [y, m, mt, p, tz, ty]) await x.baglam.close();
   } finally {

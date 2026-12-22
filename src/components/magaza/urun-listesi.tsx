@@ -12,6 +12,7 @@ import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { kdvKoduGosterimi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { PerakendeUrunu } from "@/server/perakende/katalog";
 
+import { EtiketDugmesi } from "./etiket-penceresi";
 import { TopluIslem, type TopluHedef } from "./toplu-islem";
 import { DurumRozeti, Fiyat, Nitelikler, StokBilgisi, type Bicim } from "./urun-parcalari";
 
@@ -36,9 +37,11 @@ export interface UrunListesiProps {
   kategori: { yol: string; sayi: number } | null;
   /** Ülkenin KDV tablosu ve mağazanın oranı (toplu işlem ve satırdaki kod; Türkiye'de "KDV %20") */
   vergi: KdvGorunumu;
+  /** Şubede "Raf ve ürün etiketi" açık: "Etiket bas" (seçilenler, seçim yoksa süzgecin tamamı) */
+  etiket: boolean;
 }
 
-export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategori, vergi }: UrunListesiProps) {
+export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategori, vergi, etiket }: UrunListesiProps) {
   const m = urunMetinleri(b.dil);
   const [secili, setSecili] = useState<Set<number>>(new Set());
   const [pencere, setPencere] = useState<{ hedef: TopluHedef; tur: "indirim" | "siniflandirma" } | null>(null);
@@ -78,6 +81,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
           </>
         ) : null}
         <div className="ml-auto flex flex-wrap gap-2">
+          {etiket && (secili.size > 0 || toplam > 0) ? <EtiketDugmesi subeId={subeId} dil={b.dil} yerel={b.yerel} hedef={secili.size > 0 ? { ids: [...secili] } : { suzgec }} /> : null}
           {secili.size > 0 ? (
             <Button variant="secondary" size="lg" onClick={() => setPencere({ hedef: { tur: "secim", ids: [...secili] }, tur: "indirim" })} data-toplu-ac="secim">
               <ListChecks size={18} aria-hidden="true" />

@@ -446,6 +446,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Ürün katalogu: yeni ürün ile barkod ya da birim değişikliği, ürününü bekleyen okutmaları aynı işlemde bağlar (Bekleyen
     // barkod; yalnız veri katmanının iki işlevi, tabloya dokunmaz)
     "src/server/perakende/katalog.ts",
+    // Etiket (KP-52): mal kabulün ürünleri ve bekleyen okutmaların mağaza içi kodları (kod onlarla çakışmasın); kapısı katalog.yonet
+    "src/server/perakende/etiket.ts",
     // Ürün ekranlarının ölçümü: stok özeti kendi geçici veritabanına kasanın yazımıyla
     "scripts/perakende-urun-olcum.ts",
     "scripts/magaza-urun-e2e.ts",

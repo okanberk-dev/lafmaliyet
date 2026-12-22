@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
@@ -13,6 +14,7 @@ import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { hasFeature } from "@/lib/branch-features";
 import { fisDurumu, fisEylemleriOf, fisUygulandi, tamamlayamaz, type FisDurumu, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
@@ -154,6 +156,11 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
         numuneKasaEski={!!kasa && kasa.durum === "destekliyor" && belge.neden === "numune" && !numuneSeviyede(kasa.seviye)}
       />
       {ust}
+      {tur === "mal_kabul" && belge.durum !== "iptal" && belge.durum !== "geri_cekildi" && detay.satirlar.length > 0 && can(k.me.role, "katalog.yonet") && hasFeature(k.sube, "etiket") ? (
+        <div>
+          <EtiketDugmesi subeId={k.sube.id} dil={k.dil} yerel={k.yerel} hedef={{ belge: belge.id }} />
+        </div>
+      ) : null}
       {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
       <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} urunEkle={can(k.me.role, "katalog.yonet")} />
     </div>
