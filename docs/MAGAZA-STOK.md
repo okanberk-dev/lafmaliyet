@@ -162,7 +162,9 @@ birimi, arşivden alma, içe aktarma) okutma **aynı işlemde** ona bağlanır; 
   her belgede, içe aktarma hiç yapılmamış gibi. Aynı kodun eski okutması da yenisi de, adet düzeltmesi de bekler; bir kod aynı
   belgede arşivdeki ürünle bekleyen okutma arasında bölünmez ve ürün stoğa sessizce girmez. Telefonun sözlüğünde yoktur, dosyadan
   açılış sayımında satırı bilinmeyen sayılır. Ürün yeniden içe aktarılınca ya da elle arşivden alınınca bekleyenlerin hepsi
-  birlikte bağlanır. Elle arşivlenen ürünün okutması ürüne yazılır (§4 › Arşivdeki ürün).
+  birlikte bağlanır. Kasanın ürün kimliğiyle ama stok koduyla ya da barkodsuz gönderdiği okutma beklemez, arşivdeki ürününde
+  kalır (barkodla yeniden bağlanamazdı; mal kabulde "arşivde" engeli görünür). Elle arşivlenen ürünün okutması ürüne yazılır
+  (§4 › Arşivdeki ürün).
 - **Son eşleme:** Bitir ve Tamamla kendi belgesinin bekleyenlerini denetimlerinden önce aynı kuralla bir kez daha eşler
   (Tamamla'nın önizlemesi de aynı sonucu gösterir).
 - **Sonuç:** ürünün sayfasında (kayıttan ve arşivden almadan sonra) ve içe aktarmanın sonucunda "Bekleyen 12 okutma 2 belgede bu

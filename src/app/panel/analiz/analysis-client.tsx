@@ -505,7 +505,7 @@ export function MenuEngineering({
         <CardHeader
           icon={<ListOrdered />}
           title="Ürünler"
-          description="Başlığa tıklayınca sıralanır; ürün adı ürün kartını açar."
+          description={`Başlığa tıklayınca sıralanır${urunlerAcik ? "; ürün adı ürün kartını açar" : ""}.`}
           meta={
             <>
               <span>{catName}</span>

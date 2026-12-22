@@ -408,6 +408,23 @@ describe("bekleyen barkod, veritabanında", { skip: !SERVER_URL && "BEKLEYEN_BAR
     assert.deepEqual(await satirlar(sy2), [[a.urun.id, 3]]);
   });
 
+  test("geri alınan içe aktarmanın ürünü kasadan stok koduyla ya da barkodsuz gelirse okutma ürününde kalır: barkodla yeniden bağlanamazdı", async () => {
+    const sube = await magaza();
+    const mk = await malKabul(sube);
+    await geriAl(sube, (await iceri(sube, PERDE)).aktarmaId);
+    const perde = await urunOku(sube, "8680000000013");
+    const kasadan = (barkod: string | null, adet: number) => ({ ...olay("x", adet), barkod, urunId: perde.id }) as unknown as ReturnType<typeof olay>;
+    const r = await okut(mk, kasadan("S-1", 4), kasadan(null, 2), kasadan("8680000000013", 3));
+    assert.deepEqual(r.reddedilen, []);
+    assert.deepEqual(r.sonuclar.map((x) => x.urunId), [perde.id, perde.id, null], "barkoduyla gelen bekler");
+    assert.deepEqual((await b.tamamlamaOnizlemesi(ana, mk, sube, db)).engeller.map((x) => x.kod).sort(), ["arsiv", "bilinmeyen"]);
+    // Arşivden alınınca bekleyen de bağlanır, belge bölünmez
+    assert.equal((await k.urunArsivle(ana, sube, perde.id, false, db)).eslesme?.okutma, 1);
+    await okut(mk, kasadan("S-1", 1));
+    assert.ok((await urunleri(mk)).every((x) => x === perde.id));
+    assert.deepEqual((await b.tamamlamaOnizlemesi(ana, mk, sube, db)).engeller, []);
+  });
+
   test("dosyadan açılış sayımı geri alınan içe aktarmanın ürününü tanımaz: satırı bilinmeyen görünür, stoğa sessizce girmez", async () => {
     const dosya = await import("../src/server/perakende/sayim-dosya");
     const sube = await magaza();
