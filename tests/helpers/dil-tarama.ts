@@ -48,7 +48,7 @@ const BICIMLEYICI: Record<string, ReadonlySet<string>> = {
 };
 
 const harfli = (s: string) => /\p{L}/u.test(s.replace(/&\w+;/g, ""));
-const yalnizMarka = (s: string) => sozcukler(s).every((w) => w.length === 1 || MARKA.has(w.toLowerCase()));
+const yalnizMarka = (s: string) => sozcukler(s.replace(/&\w+;/g, " ")).every((w) => w.length === 1 || MARKA.has(w.toLowerCase()));
 
 export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
   const sf = ts.createSourceFile(dosya, kaynak, ts.ScriptTarget.Latest, true, /x$/.test(dosya) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -62,6 +62,7 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
   const metinDenetle = (n: ts.Node, s: string, gorunur: boolean) => {
     if (!harfli(s)) return;
     if (TURKCE_HARF.test(s) && !yalnizMarka(s)) return ekle(n, "harf", s);
+    if (!gorunur && s.includes("var(--")) return;
     if (gorunur && !yalnizMarka(s)) return ekle(n, "gorunur", s);
     if ((/\p{L}\s+\p{L}/u.test(s) || /^\s*[A-Z]/.test(s)) && sozcukler(s).some((w) => TURKCE_ASCII.has(w.toLowerCase()) && !MARKA.has(w.toLowerCase()))) ekle(n, "sozcuk", s);
   };
@@ -111,6 +112,8 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
       const ad = n.expression.getText(sf);
       if (/^console\.|\.localeCompare$/.test(ad)) return;
     }
+    // Arama sözcükleri görünmez ve bilerek iki dillidir (nav.ts, paletDilde)
+    if (ts.isPropertyAssignment(n) && n.name.getText(sf) === "keywords") return;
     if (ts.isPropertyAssignment(n)) return gez(n.initializer);
     if (ts.isJsxText(n)) {
       if (harfli(n.text) && !yalnizMarka(n.text)) ekle(n, TURKCE_HARF.test(n.text) ? "harf" : "gorunur", n.text);

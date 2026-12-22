@@ -66,10 +66,17 @@ export const useMetin = <T,>(k: Katalog<T>): T => k(useDil());
 export const useBicim = (): Bicim => bicim(useDil());
 
 function dinle(bildir: () => void): () => void {
+  if (typeof MutationObserver === "undefined") return () => {};
   const g = new MutationObserver(bildir);
   g.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   return () => g.disconnect();
 }
+
+/** Sayfanın dili, bileşen dışında (eylem hatasının bildirimi); sunucuda Türkçe */
+export const sayfaDili = (): Dil => {
+  const v = typeof document === "undefined" ? null : document.documentElement?.lang;
+  return gecerliDil(v) ? v : VARSAYILAN_DIL;
+};
 
 /**
  * Sayfanın dili (`<html lang>`): kökte duran ve sağlayıcının içinde çizilmeyen parçalar (bildirim balonları, hata
@@ -78,6 +85,6 @@ function dinle(bildir: () => void): () => void {
 export const useSayfaDili = (): Dil =>
   useSyncExternalStore(
     dinle,
-    () => (gecerliDil(document.documentElement.lang) ? (document.documentElement.lang as Dil) : VARSAYILAN_DIL),
+    sayfaDili,
     () => VARSAYILAN_DIL,
   );

@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 import { markUrlWritten } from "./keep-scroll";
@@ -115,7 +116,7 @@ export function matches(haystack: string, query: string): boolean {
 export function SearchField({
   value,
   onChange,
-  placeholder = "Ara",
+  placeholder: placeholderVer,
   label,
   className,
   inputClassName,
@@ -132,6 +133,8 @@ export function SearchField({
   /** "/" kısayolu (sayfada tek arama kutusu varken) */
   shortcut?: boolean;
 }) {
+  const m = useKitMetni();
+  const placeholder = placeholderVer ?? m.ara;
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!shortcut) return;
@@ -181,7 +184,7 @@ export function SearchField({
             }}
             // Dokunmatikte alanın yüksekliği kadar (44px) dokunma alanı
             className="flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-quiet hover:bg-sunken hover:text-ink pointer-coarse:size-11"
-            aria-label="Aramayı temizle"
+            aria-label={m.aramayiTemizle}
           >
             <X size={14} />
           </button>
@@ -237,7 +240,7 @@ export function FilterBar({
   onClear,
   shown,
   total,
-  unit = "kayıt",
+  unit: unitVer,
   className,
 }: {
   children: ReactNode;
@@ -249,6 +252,8 @@ export function FilterBar({
   unit?: string;
   className?: string;
 }) {
+  const m = useKitMetni();
+  const unit = unitVer ?? m.kayit;
   return (
     <div role="search" className={cn("flex flex-wrap items-center gap-2", className)}>
       {children}
@@ -258,7 +263,7 @@ export function FilterBar({
           onClick={onClear}
           className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-medium text-ink-mute hover:bg-sunken hover:text-ink pointer-coarse:h-11"
         >
-          <X size={14} aria-hidden /> Temizle
+          <X size={14} aria-hidden /> {m.temizle}
         </button>
       ) : null}
       {total !== undefined ? (

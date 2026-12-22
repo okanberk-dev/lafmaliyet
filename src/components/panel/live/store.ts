@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { sayfaDili } from "@/components/dil/dil-saglayici";
+import { canliMetin } from "@/components/panel/live/canli-metin";
 import type { LiveResponse } from "@/lib/live";
 
 /**
@@ -109,7 +111,7 @@ export function refreshLive(): Promise<void> {
       const offset = Date.parse(data.serverNow) - (sent + (received - sent) / 2);
       set({ data, offset: Number.isFinite(offset) ? offset : 0, error: null, checkedAt: received, changedAt: received });
     } catch (e) {
-      if (gen === generation) set({ error: e instanceof Error ? e.message : "Bağlantı yok" });
+      if (gen === generation) set({ error: e instanceof Error ? e.message : canliMetin(sayfaDili()).baglantiYok });
     } finally {
       if (gen === generation) inflight = null;
     }

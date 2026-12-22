@@ -687,6 +687,15 @@ export function contextLineOf(pathname: string, role: Role, title: string): stri
   return group === title ? undefined : group;
 }
 
+/** `contextLineOf`, ekranın dilinde: grubun çevrilmiş adı başlıkla aynıysa satır çizilmez */
+export const baglamSatiri =
+  (dil: Dil = "tr") =>
+  (pathname: string, role: Role, title: string): string | undefined => {
+    const satir = contextLineOf(pathname, role, title);
+    const ad = satir && navAdi(satir, dil);
+    return ad === title ? undefined : ad;
+  };
+
 /**
  * Kenar çubuğunun kaydırma kutusunda etkin sayfanın satırı görünmüyorsa kutunun ne kadar kaydırılacağı (artı: aşağı),
  * görünüyorsa 0 (sidebar-nav.tsx). Satır kenara yapışmasın diye `pad` kadar pay kalır; kutudan uzun satırda üst kenar

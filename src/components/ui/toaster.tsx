@@ -4,6 +4,9 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { Toaster } from "sonner";
 
+import { useSayfaDili } from "@/components/dil/dil-saglayici";
+import { kitMetin } from "@/components/ui/kit-metin";
+
 import { TOAST_ICONS } from "./toast-icon";
 import { toastLayout, type ToastLayout, type ToastScene } from "./toast-layout";
 
@@ -38,6 +41,7 @@ function openModals(order: HTMLDialogElement[]): HTMLDialogElement[] {
  *   gelince görünür (dokunmatikte hep görünür). Biçim globals.css › "Bildirim kartı". `toast.*` API'si aynı.
  */
 export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
+  const m = kitMetin(useSayfaDili());
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [scene, setScene] = useState<ToastScene>({ phone: false, belowLg: false, shell: false, modal: false, keyboard: false, bottomBar: false });
 
@@ -138,9 +142,9 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
       position={layout.position}
       offset={layout.offset}
       mobileOffset={layout.offset}
-      containerAriaLabel="Bildirimler"
+      containerAriaLabel={m.bildirimler}
       icons={TOAST_ICONS}
-      toastOptions={{ closeButtonAriaLabel: "Bildirimi kapat", ...toastOptions }}
+      toastOptions={{ closeButtonAriaLabel: m.bildirimiKapat, ...toastOptions }}
     />,
     host,
   );

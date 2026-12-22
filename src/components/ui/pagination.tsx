@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { useKitBicimi, useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 import { useQueryState } from "./filters";
@@ -93,7 +94,7 @@ export function Pagination({
   pageCount,
   onChange,
   total,
-  unit = "kayıt",
+  unit: unitVer,
   className,
 }: {
   page: number;
@@ -103,6 +104,9 @@ export function Pagination({
   unit?: string;
   className?: string;
 }) {
+  const m = useKitMetni();
+  const { num } = useKitBicimi();
+  const unit = unitVer ?? m.kayit;
   const nav = useRef<HTMLElement>(null);
   if (pageCount <= 1 && total === undefined) return null;
   const go = (p: number) => {
@@ -112,14 +116,14 @@ export function Pagination({
   const btn =
     "flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-full px-2 text-sm font-medium tabular transition-colors disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:min-w-11";
   return (
-    <nav ref={nav} className={cn("flex flex-wrap items-center justify-between gap-3 px-5 py-4", className)} aria-label="Sayfalama">
+    <nav ref={nav} className={cn("flex flex-wrap items-center justify-between gap-3 px-5 py-4", className)} aria-label={m.sayfa.ad}>
       <p className="text-sm text-ink-mute">
-        Sayfa {page} / {pageCount}
-        {total !== undefined ? <span className="text-ink-quiet"> · {total.toLocaleString("tr-TR")} {unit}</span> : null}
+        {m.sayfa.sayfa} {page} / {pageCount}
+        {total !== undefined ? <span className="text-ink-quiet"> · {num(total)} {unit}</span> : null}
       </p>
       {pageCount > 1 ? (
         <div className="flex items-center gap-1.5">
-          <button type="button" className={cn(btn, "bg-surface text-ink-mute ring-1 ring-line hover:text-ink")} disabled={page <= 1} onClick={() => go(page - 1)} aria-label="Önceki sayfa">
+          <button type="button" className={cn(btn, "bg-surface text-ink-mute ring-1 ring-line hover:text-ink")} disabled={page <= 1} onClick={() => go(page - 1)} aria-label={m.sayfa.onceki}>
             <ChevronLeft size={16} />
           </button>
           {pagesToShow(page, pageCount).map((p, i) =>
@@ -140,7 +144,7 @@ export function Pagination({
               </button>
             ),
           )}
-          <button type="button" className={cn(btn, "bg-surface text-ink-mute ring-1 ring-line hover:text-ink")} disabled={page >= pageCount} onClick={() => go(page + 1)} aria-label="Sonraki sayfa">
+          <button type="button" className={cn(btn, "bg-surface text-ink-mute ring-1 ring-line hover:text-ink")} disabled={page >= pageCount} onClick={() => go(page + 1)} aria-label={m.sayfa.sonraki}>
             <ChevronRight size={16} />
           </button>
         </div>

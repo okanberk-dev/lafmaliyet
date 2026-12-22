@@ -5,7 +5,7 @@ import type { Dil } from "@/lib/dil";
 import { InfoTip } from "@/components/ui/info-tip";
 
 import { kabukMetin } from "./kabuk-metin";
-import { contextLineOf, navAdi } from "./nav";
+import { baglamSatiri } from "./nav";
 
 /**
  * Sayfa başlığı: üstte küçük bağlam satırı (kenar çubuğunda bu ekranı açan grubun adı), başlık, tek cümlelik açıklama,
@@ -41,8 +41,8 @@ export function PageHeader({
   /** Sayfanın dili: yalnız çevrilmiş sayfa verir (docs/DIL.md); bağlam satırı ve ⓘ o dilde */
   dil?: Dil;
 }) {
-  const satir = path ? contextLineOf(path, role, title) : undefined;
-  const group = satir && navAdi(satir, dil) !== title ? navAdi(satir, dil) : undefined;
+  const contextLineOf = baglamSatiri(dil);
+  const group = path ? contextLineOf(path, role, title) : undefined;
   return (
     <header className="mb-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">

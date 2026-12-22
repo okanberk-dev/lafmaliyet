@@ -12,6 +12,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function PageSkeleton({ rows = 6 }: { rows?: number }) {
   return (
+    // dil-sabit: iskelet önceden çizilir, kişiyi bilmez
     <div className="space-y-4" aria-busy="true" aria-label="Yükleniyor">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (

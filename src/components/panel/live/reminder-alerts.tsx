@@ -4,6 +4,8 @@ import { BellRing, Check, Clock, Repeat, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { canliMetin } from "@/components/panel/live/canli-metin";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,6 +86,7 @@ function dropPopup(id: number) {
 const NO_REMINDERS: LiveReminder[] = [];
 
 export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: number; enabled: boolean; now: number; onChanged: () => void }) {
+  const m = useMetin(canliMetin);
   const live = useLive();
   const state = useSyncExternalStore(subscribePopups, () => popups, () => SERVER_POPUPS);
   const owners = useAlarmOwners();
@@ -148,8 +151,8 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
       if (res) toast.error(res.error);
     } else {
       const prev = res.data.prev;
-      toast.success(res.data.next ? `${r.title}: sıradaki ${res.data.nextLabel}` : `${r.title} tamamlandı`, {
-        action: { label: "Geri al", onClick: () => undo(r.id, prev) },
+      toast.success(res.data.next ? m.hatirlatma.siradaki(r.title, res.data.nextLabel) : m.hatirlatma.tamam(r.title), {
+        action: { label: m.geriAl, onClick: () => undo(r.id, prev) },
       });
     }
     changed();
@@ -169,9 +172,9 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
       if (res) toast.error(res.error);
     } else {
       const prev = res.data.prev;
-      toast.success(`${r.title} ertelendi`, {
-        description: `${whenLabel(res.data, new Date(liveNow()))} hatırlatılacak`,
-        action: { label: "Geri al", onClick: () => undo(r.id, prev) },
+      toast.success(m.hatirlatma.ertelendi(r.title), {
+        description: m.hatirlatma.neZaman(whenLabel(res.data, new Date(liveNow()))),
+        action: { label: m.geriAl, onClick: () => undo(r.id, prev) },
       });
     }
     changed();
@@ -191,7 +194,7 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
     <>
       {/* Ekran okuyucuya: köşedeki kartın özeti (sayı ya da başlık değişince okunur) */}
       <p role="status" className="sr-only">
-        {pending.length ? `${pending.length === 1 ? "Yapılmamış hatırlatma" : `${pending.length} yapılmamış hatırlatma`}: ${pending.map((r) => r.title).join(", ")}` : ""}
+        {pending.length ? `${pending.length === 1 ? m.hatirlatma.yapilmamis : m.hatirlatma.yapilmamisN(pending.length)}: ${pending.map((r) => r.title).join(", ")}` : ""}
       </p>
       {pending.length ? (
         <ReminderDock
@@ -211,15 +214,15 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
         }}
         size="sm"
         title={popup?.title ?? ""}
-        description={popup ? `Hatırlatma · ${whenLabel(popup, new Date(popupNow))} · ${sinceLabel(popupAt, popupNow)}` : undefined}
+        description={popup ? m.hatirlatma.pencere(whenLabel(popup, new Date(popupNow)), sinceLabel(popupAt, popupNow)) : undefined}
         footer={
           popup ? (
             <>
               <Button variant="secondary" disabled={busy === popup.id} onClick={() => void snooze(popup)}>
-                <Clock size={15} aria-hidden="true" /> 1 saat sonra hatırlat
+                <Clock size={15} aria-hidden="true" /> {m.hatirlatma.birSaat}
               </Button>
               <Button variant="accent" disabled={busy === popup.id} onClick={() => void done(popup)}>
-                <Check size={16} aria-hidden="true" /> Yaptım
+                <Check size={16} aria-hidden="true" /> {m.hatirlatma.yaptim}
               </Button>
             </>
           ) : null
@@ -231,7 +234,7 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
             {popup.note ? <p className="text-[15px] leading-6 break-words whitespace-pre-line text-ink">{popup.note}</p> : null}
             {popup.createdByName || repeat ? (
               <p className="flex flex-wrap items-center gap-1.5">
-                {popup.createdByName ? <Badge tone="blue">{popup.createdByName} kurdu</Badge> : null}
+                {popup.createdByName ? <Badge tone="blue">{m.hatirlatma.kurdu(popup.createdByName)}</Badge> : null}
                 {repeat ? (
                   <Badge tone="gray">
                     <Repeat size={11} aria-hidden="true" /> {repeat}
@@ -242,15 +245,15 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
             {ringing.has(popup.id) ? (
               <div className="flex items-center gap-3 rounded-card bg-surface px-3.5 py-2.5 ring-1 ring-line-strong">
                 <BellRing size={18} className="shrink-0 text-warn motion-safe:animate-bounce" aria-hidden="true" />
-                <p className="min-w-0 flex-1 text-sm font-medium text-ink">Ses çalıyor</p>
+                <p className="min-w-0 flex-1 text-sm font-medium text-ink">{m.ses.caliyor}</p>
                 <Button size="sm" variant="secondary" onClick={() => silence([popup.id])}>
-                  <VolumeX size={14} aria-hidden="true" /> Sesi kes
+                  <VolumeX size={14} aria-hidden="true" /> {m.ses.kes}
                 </Button>
               </div>
             ) : null}
             <p className="text-[13px] text-pretty text-ink-mute">
-              Kapatırsanız köşede durur; “Yaptım” deyince kalkar.
-              {waitingAfter ? ` Sırada ${waitingAfter} hatırlatma daha var.` : ""}
+              {m.hatirlatma.kapatirsaniz}
+              {waitingAfter ? m.hatirlatma.sirada(waitingAfter) : ""}
             </p>
           </div>
         ) : null}
@@ -277,6 +280,7 @@ function ReminderDock({
   onOpen: (r: LiveReminder) => void;
   onSilence: () => void;
 }) {
+  const m = useMetin(canliMetin);
   const ref = useRef<HTMLElement>(null);
   // Kartın yüksekliği (ve üstündeki boşluk): telefonda yüzen düğme ve kaydetme çubuğu kartın üstüne çıkar, içeriğin
   // altına o kadar boşluk (globals.css, [data-reminder-dock])
@@ -302,21 +306,21 @@ function ReminderDock({
     <section
       ref={ref}
       data-reminder-dock
-      aria-label="Yapılmamış hatırlatmalar"
+      aria-label={m.hatirlatma.yapilmamislar}
       className="no-print fixed right-3 bottom-[calc(var(--mobile-nav-space,0px)+0.75rem)] left-3 z-[35] in-data-[assistant=sheet]:hidden in-data-[keyboard=open]:hidden sm:left-auto sm:w-[23rem] lg:right-6 lg:bottom-6"
     >
       <div className="reminder-nudge overflow-hidden rounded-card bg-ink text-on-solid shadow-[0_12px_40px_rgba(0,0,0,0.3)] ring-2 ring-warn">
         {!single || anyRinging ? (
           <div className="flex items-center gap-2.5 border-b border-on-solid/10 px-3.5 py-2.5">
             <BellTile />
-            <p className="min-w-0 flex-1 text-[13px] font-semibold">{single ? "Hatırlatma bekliyor" : `${items.length} hatırlatma bekliyor`}</p>
+            <p className="min-w-0 flex-1 text-[13px] font-semibold">{single ? m.hatirlatma.bekliyor : m.hatirlatma.bekliyorN(items.length)}</p>
             {anyRinging ? (
               <button
                 type="button"
                 onClick={onSilence}
                 className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-on-solid/15 px-3 text-[13px] font-medium hover:bg-on-solid/25 focus-visible:ring-2 focus-visible:ring-on-solid/60 focus-visible:outline-none pointer-coarse:h-11"
               >
-                <VolumeX size={14} aria-hidden="true" /> Sesi kes
+                <VolumeX size={14} aria-hidden="true" /> {m.ses.kes}
               </button>
             ) : null}
           </div>
@@ -330,17 +334,17 @@ function ReminderDock({
                 <button
                   type="button"
                   onClick={() => onOpen(r)}
-                  title="Ayrıntı ve erteleme"
+                  title={m.hatirlatma.ayrinti}
                   className="min-w-0 flex-1 cursor-pointer rounded-lg text-left focus-visible:ring-2 focus-visible:ring-on-solid/60 focus-visible:outline-none"
                 >
                   <span className="block truncate text-[15px] font-semibold">{r.title}</span>
                   <span className="block truncate text-[12px] text-on-solid/70 tabular">
                     {whenLabel(r, date)} · {sinceLabel(due, now)}
-                    {r.createdByName ? ` · ${r.createdByName} kurdu` : ""}
+                    {r.createdByName ? m.hatirlatma.kuran(r.createdByName) : ""}
                   </span>
                 </button>
-                <Button size="sm" variant="accent" disabled={busy === r.id} onClick={() => onDone(r)} aria-label={`Yaptım: ${r.title}`}>
-                  <Check size={15} aria-hidden="true" /> Yaptım
+                <Button size="sm" variant="accent" disabled={busy === r.id} onClick={() => onDone(r)} aria-label={m.hatirlatma.yaptimAd(r.title)}>
+                  <Check size={15} aria-hidden="true" /> {m.hatirlatma.yaptim}
                 </Button>
               </li>
             );

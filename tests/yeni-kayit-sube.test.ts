@@ -5,7 +5,6 @@
 // tests/yeni-kayit-sube-db.test.ts. Bütün adlar uydurmadır. Çalıştırma: npx tsx --test tests/yeni-kayit-sube.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -13,6 +12,7 @@ import { test } from "node:test";
 import { ALL_BRANCHES, BRANCH_REQUIRED, costBranchDefault, costBranchFormDefault, DEFAULT_BRANCHES, EXPENSE_SHARED, type BranchRow } from "../src/lib/branches";
 import { editorKey } from "../src/lib/editor-key";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 // Asistanın çözücüsü "server-only" içe aktarır (istemciden çağrılmasın); testte boş modülle değiştirilir
 const requireModule = createRequire(import.meta.url);
@@ -21,8 +21,7 @@ const requireModule = createRequire(import.meta.url);
   requireModule.cache[p] = { id: p, filename: p, loaded: true, exports: {} } as unknown as NodeJS.Module;
 }
 
-const root = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
+const read = turkceKaynak;
 
 const TWO: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
 const ONE: BranchRow[] = TWO.map((b) => (b.id === "marina" ? { ...b, active: false } : b));

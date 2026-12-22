@@ -5,14 +5,13 @@
 // Çalıştırma: npx tsx --test tests/karaoke-cakisma.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { extensionWindow, holdsRoom, overlapConflict, overlapMessage, overlapText, roomBusyUntil, siteOverlaps, type OverlapSession } from "../src/lib/karaoke/overlap";
 import { clockDative, roomBusyText } from "../src/lib/karaoke/session";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+const read = turkceKaynak;
 const at = (iso: string) => Date.parse(iso);
 
 /** Sitedeki onaylı bir rezervasyon (saatler UTC; İstanbul = UTC+3) */

@@ -4,7 +4,7 @@
 // Çalıştırma: npx tsx --test tests/zil-bildirim-sifre.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -15,8 +15,9 @@ import { morphGlyphs, passwordLevel, STRENGTH_LEVELS, toggleLabel } from "../src
 import { TONE_LABEL, TONE_TILE } from "../src/components/ui/notice";
 import { TOAST_PREFIX, TOAST_TILE } from "../src/components/ui/toast-icon";
 import { passwordProblem } from "../src/lib/password-rules";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 
 async function html(load: () => Promise<unknown>, props: Record<string, unknown>): Promise<string> {
   const { renderToStaticMarkup } = await import("react-dom/server");

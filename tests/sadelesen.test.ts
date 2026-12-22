@@ -4,14 +4,12 @@
 // Çalıştırma: npx tsx --test tests/sadelesen.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { STAFF_HIDDEN_NOTE, staffRecipeNote } from "../src/app/panel/receteler/staff-note";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const root = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+const read = turkceKaynak;
 
 test("§9 #23 (H6): personelin kartında fiyat / maliyet / ModPOS anan not çizilmez, hazırlama notu kalır", () => {
   const hidden = [

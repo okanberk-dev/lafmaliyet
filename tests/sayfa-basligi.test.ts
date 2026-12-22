@@ -5,14 +5,15 @@
 // Çalıştırma: npx tsx --test tests/sayfa-basligi.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor } from "../src/components/panel/nav";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = process.cwd();
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 
 /** src/app/panel altındaki bütün .tsx dosyaları */
 function panelFiles(): string[] {

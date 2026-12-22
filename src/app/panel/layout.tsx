@@ -30,6 +30,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   // Kökteki ayarlar (src/app/layout.tsx) ve iPhone / iPad açılış ekranları (src/lib/app-splash.ts): ana ekrandan
   // açılınca beyaz boş kare yerine AsilPOS karosu. Next alt düzende appleWebApp'i bütün olarak değiştirir: üçü tekrar
+  // dil-sabit: ana ekrandaki uygulamanın adı
   appleWebApp: { capable: true, title: "Asil panel", statusBarStyle: "default", startupImage: SPLASH_IMAGES },
 };
 

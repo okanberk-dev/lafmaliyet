@@ -6,7 +6,7 @@
 // Çalıştırma: npx tsx --test tests/onay-kuyrugu.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -34,8 +34,9 @@ import {
   waitedText,
   WITHDRAW_LOG,
 } from "../src/lib/staff-requests";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = turkceKaynak;
 /** Türkiye saatiyle an */
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 const NOW = tr("2026-10-24T10:00");

@@ -4,6 +4,7 @@ import { Flashlight, FlashlightOff, ImagePlus, LoaderCircle, ScanLine, X } from 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { createRoot } from "react-dom/client";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { fitSize, type Quad } from "@/lib/scan/image";
 import { AutoCapture, LIVE_EDGE, LIVE_HINT_TEXT, LIVE_MIN_INTERVAL, nextLiveEdge, QuadSmoother, type LiveHint } from "@/lib/scan/live";
 import { cn } from "@/lib/utils";
@@ -65,6 +66,7 @@ function containBox(sw: number, sh: number, vw: number, vh: number) {
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
+    // dil-sabit: ekrana çıkmaz
     const t = setTimeout(() => reject(new Error("zaman aşımı")), ms);
     p.then(
       (v) => {
@@ -136,6 +138,7 @@ async function grabPhoto(video: HTMLVideoElement, track: MediaStreamTrack | null
 type Phase = "aciliyor" | "canli" | "cekiliyor" | "duraklatildi";
 
 export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: (r: LiveCameraResult) => void }) {
+  const m = useKitMetni();
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -418,7 +421,7 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
       finish({ kind: "photo", file: new File([blob], "kamera.jpg", { type: blob.type || "image/jpeg" }) });
     } catch {
       capturingRef.current = false;
-      setError("Çekilemedi; yeniden deneyin.");
+      setError(m.kamera.cekilemedi);
       setTimeout(() => setError(null), 3000);
       setPhase("canli");
       resumeRef.current();
@@ -456,15 +459,15 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
   const text = error
     ? error
     : phase === "aciliyor"
-      ? "Kamera açılıyor…"
+      ? m.kamera.aciliyor
       : phase === "duraklatildi"
-        ? "Kamera duraklatıldı"
+        ? m.kamera.durdu
         : phase === "cekiliyor"
           ? LIVE_HINT_TEXT.cekiliyor
           : !detecting
-            ? "Kâğıdı çerçeveye alıp deklanşöre basın"
+            ? m.kamera.cerceve
             : hint === "karanlik" && torch.supported && !torch.on
-              ? "Işık az; feneri açın ya da ışıklı bir yere geçin"
+              ? m.kamera.isikAz
               : hint === "hazir" || (ready && !auto)
                 ? LIVE_HINT_TEXT.hazir
                 : LIVE_HINT_TEXT[hint];
@@ -481,12 +484,12 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
       className="fixed inset-0 m-0 hidden h-dvh max-h-none w-screen max-w-none flex-col overflow-hidden bg-black p-0 text-white outline-none backdrop:bg-black open:flex"
     >
       <header className="flex items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-        <button type="button" onClick={() => finish(null)} aria-label="Kapat (fotoğraf çekilmez)" className="grid size-11 shrink-0 place-items-center rounded-full text-white/90 hover:bg-white/10">
+        <button type="button" onClick={() => finish(null)} aria-label={m.kamera.kapat} className="grid size-11 shrink-0 place-items-center rounded-full text-white/90 hover:bg-white/10">
           <X size={22} aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1 text-center">
           <h2 id={titleId} className="truncate text-[15px] font-semibold tracking-tight">
-            {opts.title ?? "Belgeyi çek"}
+            {opts.title ?? m.kamera.belge}
           </h2>
           {opts.note ? <p className="truncate text-[12px] leading-4 text-white/70">{opts.note}</p> : null}
         </div>
@@ -495,7 +498,7 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
             type="button"
             onClick={() => void toggleTorch()}
             aria-pressed={torch.on}
-            aria-label={torch.on ? "Feneri kapat" : "Feneri aç"}
+            aria-label={torch.on ? m.kamera.fenerKapat : m.kamera.fenerAc}
             className={cn("grid size-11 shrink-0 place-items-center rounded-full", torch.on ? "bg-[#c0f21e] text-black" : "text-white/90 hover:bg-white/10")}
           >
             {torch.on ? <Flashlight size={20} aria-hidden="true" /> : <FlashlightOff size={20} aria-hidden="true" />}
@@ -506,7 +509,7 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
       </header>
 
       <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden">
-        <video ref={videoRef} playsInline muted autoPlay aria-label="Kameranın görüntüsü" className="absolute inset-0 size-full object-contain" />
+        <video ref={videoRef} playsInline muted autoPlay aria-label={m.kamera.goruntu} className="absolute inset-0 size-full object-contain" />
         {box && video ? (
           <svg
             aria-hidden="true"
@@ -530,7 +533,7 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
           <div className="absolute inset-0 grid place-items-center text-sm text-white/75">
             <span className="flex items-center gap-2">
               {phase === "aciliyor" ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : null}
-              {phase === "aciliyor" ? "Kamera açılıyor…" : "Kamera duraklatıldı"}
+              {phase === "aciliyor" ? m.kamera.aciliyor : m.kamera.durdu}
             </span>
           </div>
         ) : null}
@@ -548,13 +551,13 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
 
       <footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button type="button" onClick={() => galleryRef.current?.click()} disabled={phase === "cekiliyor"} className="flex min-h-12 flex-col items-center justify-center gap-0.5 justify-self-start rounded-xl px-2 text-[12px] text-white/85 hover:bg-white/10 disabled:opacity-40">
-          <ImagePlus size={22} aria-hidden="true" /> Galeriden
+          <ImagePlus size={22} aria-hidden="true" /> {m.kamera.galeriden}
         </button>
         <button
           type="button"
           onClick={() => void capture("elle")}
           disabled={!live}
-          aria-label="Çek"
+          aria-label={m.kamera.cek}
           className="relative grid size-[84px] place-items-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-white/50 disabled:opacity-50"
         >
           <svg aria-hidden="true" viewBox="0 0 92 92" className="absolute inset-0 size-full -rotate-90">
@@ -576,12 +579,12 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
           type="button"
           role="switch"
           aria-checked={auto}
-          aria-label="Otomatik çekim"
+          aria-label={m.kamera.otomatikCekim}
           onClick={toggleAuto}
           disabled={!detecting}
           className={cn("flex min-h-12 flex-col items-center justify-center gap-0.5 justify-self-end rounded-xl px-2 text-[12px] hover:bg-white/10 disabled:opacity-40", auto ? "text-[#c0f21e]" : "text-white/70")}
         >
-          <ScanLine size={22} aria-hidden="true" /> {auto ? "Otomatik" : "Otomatik kapalı"}
+          <ScanLine size={22} aria-hidden="true" /> {auto ? m.kamera.otomatik : m.kamera.otomatikKapali}
         </button>
       </footer>
       <input ref={galleryRef} type="file" accept="image/*" hidden onChange={onGallery} />

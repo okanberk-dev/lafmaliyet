@@ -14,6 +14,7 @@ import {
   type Ref,
 } from "react";
 
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 import { fieldControl } from "./form";
@@ -27,7 +28,6 @@ import {
   passwordLevel,
   STRENGTH_LEVELS,
   toggleLabel,
-  TOGGLE_LABELS,
   type StrengthLevel,
 } from "./password-input-core";
 
@@ -167,6 +167,7 @@ function Eye({ open, calm }: { open: boolean; calm: boolean }) {
 }
 
 function StrengthMeter({ id, level, calm }: { id: string; level: StrengthLevel; calm: boolean }) {
+  const m = useKitMetni();
   const entry = level > 0 ? STRENGTH_LEVELS[level - 1] : null;
   return (
     <div id={id} data-slot="password-strength" data-level={level} className="flex flex-col gap-1.5 pt-1">
@@ -184,7 +185,7 @@ function StrengthMeter({ id, level, calm }: { id: string; level: StrengthLevel; 
       </div>
       <div className="flex items-center justify-between text-xs leading-4">
         <span className="text-ink-mute" aria-hidden="true">
-          Parola gücü
+          {m.parola.guc}
         </span>
         <span aria-live="polite" className="relative flex h-4 justify-end overflow-hidden font-medium text-ink-soft">
           <AnimatePresence initial={false} mode="popLayout">
@@ -196,8 +197,8 @@ function StrengthMeter({ id, level, calm }: { id: string; level: StrengthLevel; 
                 exit={calm ? { opacity: 0, transition: INSTANT } : { y: "-100%", opacity: 0 }}
                 transition={calm ? INSTANT : ROLL}
               >
-                <span className="sr-only">Parola gücü: </span>
-                {entry.label}
+                <span className="sr-only">{m.parola.gucu} </span>
+                {m.parola.duzey[level - 1]}
               </motion.span>
             ) : null}
           </AnimatePresence>
@@ -235,7 +236,7 @@ export function PasswordInput({
   defaultVisible = false,
   onVisibleChange,
   toggle = true,
-  toggleLabels = TOGGLE_LABELS,
+  toggleLabels: toggleLabelsVer,
   toggleClassName,
   strength = false,
   plain = false,
@@ -248,6 +249,8 @@ export function PasswordInput({
   "aria-describedby": describedBy,
   ...props
 }: PasswordInputProps) {
+  const m = useKitMetni();
+  const toggleLabels = toggleLabelsVer ?? { show: m.parola.goster, hide: m.parola.gizle };
   const calm = useCalmMotion();
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current as HTMLInputElement, []);

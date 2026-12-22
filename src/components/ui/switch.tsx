@@ -3,6 +3,7 @@
 import { motion, useReducedMotion } from "motion/react";
 
 import { SPRING_PRESS } from "@/components/akmanos/lib/motion-ease";
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,8 +16,8 @@ export function Switch({
   label,
   disabled,
   showText,
-  onText = "Aktif",
-  offText = "Pasif",
+  onText: onTextVer,
+  offText: offTextVer,
   className,
 }: {
   checked: boolean;
@@ -30,6 +31,9 @@ export function Switch({
   offText?: string;
   className?: string;
 }) {
+  const m = useKitMetni();
+  const offText = offTextVer ?? m.pasif;
+  const onText = onTextVer ?? m.aktif;
   const reduce = useReducedMotion();
   return (
     <button

@@ -4,8 +4,8 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { useKitBicimi, useKitMetni } from "@/components/ui/kit-dili";
 import { prepareBreakdown, shareLabel, type BreakdownGroup, type PreparedGroup, type PreparedRow } from "@/lib/breakdown";
-import { num, paraBicimi, pct } from "@/lib/format";
 import { ANA_PARA_BICIMI } from "@/lib/para";
 import { cn } from "@/lib/utils";
 
@@ -72,19 +72,23 @@ function StatBreakdownView({
   description,
   groups,
   total,
-  totalLabel = "Toplam",
+  totalLabel: totalLabelVer,
   order,
   shares = true,
   exact = false,
   unit = "money",
   totalDisplay,
   hideTotal = false,
-  empty = "Bu dönemde kalem yok.",
+  empty: emptyVer,
   className,
 }: StatBreakdownProps & { birim: string }) {
+  const m = useKitMetni();
+  const empty = emptyVer ?? m.dokum.bos;
+  const totalLabel = totalLabelVer ?? m.dokum.toplam;
   const [open, setOpen] = useState(false);
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   const close = () => setOpen(false);
+  const { num, paraBicimi, pct } = useKitBicimi();
   const para = paraBicimi(birim);
   const amount = (v: number) => (unit === "count" ? num(v) : unit === "pct" ? pct(v, 1) : exact ? para.money(v) : para.tl(v));
   const toneClass = (tone: PreparedRow["tone"], v: number) =>
@@ -134,7 +138,7 @@ function StatBreakdownView({
             <h3 className="min-w-0 text-sm font-semibold break-words text-ink">
               {g.label}
               {/* Ara toplamı olan ayrı bölüm (ör. kafe dışı) toplama girmediğini söyler; bilgi bölümünde (karşılaştırma) gereksiz */}
-              {g.apart && !g.noSubtotal ? <span className="ml-1.5 text-xs font-normal text-ink-mute">· toplama girmez</span> : null}
+              {g.apart && !g.noSubtotal ? <span className="ml-1.5 text-xs font-normal text-ink-mute">{m.dokum.girmez}</span> : null}
             </h3>
             {g.noSubtotal ? null : (
               <p className="shrink-0 text-right text-sm font-semibold text-ink tabular">
@@ -160,7 +164,7 @@ function StatBreakdownView({
             aria-expanded={!folded}
             className="flex min-h-9 w-full cursor-pointer items-center border-t border-line text-xs font-medium text-ink-soft hover:text-ink pointer-coarse:min-h-11"
           >
-            {folded ? `${num(g.rows.length - FOLD_SHOW)} kalem daha göster` : "Daha az göster"}
+            {folded ? m.dokum.dahaFazla(num(g.rows.length - FOLD_SHOW)) : m.dokum.dahaAz}
           </button>
         ) : null}
       </section>
@@ -174,7 +178,7 @@ function StatBreakdownView({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${title}: dökümü aç`}
+        aria-label={m.dokum.ac(title)}
         onClick={() => setOpen(true)}
         className="peer absolute inset-0 cursor-pointer rounded-card transition-[background-color,box-shadow] hover:bg-ink/[0.025] hover:ring-1 hover:ring-ink/10 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none active:bg-ink/[0.04] has-[+[data-accent]]:hover:bg-white/[0.06] has-[+[data-accent]]:hover:ring-white/25"
       />
@@ -183,7 +187,7 @@ function StatBreakdownView({
         aria-hidden="true"
         className="pointer-events-none absolute top-5 right-3.5 flex items-center gap-0.5 text-xs leading-4 font-medium text-ink-mute transition-colors peer-hover:text-ink peer-focus-visible:text-ink in-has-[[data-accent]]:text-white/85 in-has-[[data-accent]]:peer-hover:text-white"
       >
-        Döküm
+        {m.dokum.ad}
         <ChevronRight size={14} className="-mr-1" />
       </span>
       <Dialog
@@ -193,7 +197,7 @@ function StatBreakdownView({
         description={description}
         footer={
           <Button variant="secondary" onClick={close}>
-            Kapat
+            {m.kapat}
           </Button>
         }
       >

@@ -8,7 +8,7 @@
 // Çalıştırma: npx tsx --test tests/onay-bildirimi.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -19,8 +19,9 @@ import { KaraokeDeletePayload, karaokeRequestWhen, sessionWhen, STAFF_KARAOKE_HR
 import { addDays } from "../src/lib/reminders";
 import { KIND_LABEL, requestPushText, RETIRED_REQUEST_KINDS, STAFF_REQUEST_KINDS, STAFF_REQUEST_STATUSES, type StaffRequestKind } from "../src/lib/staff-requests";
 import { LATE_WINDOW_DAYS, staffWasteHref, staffWasteResult, wasteItemText } from "../src/lib/waste-requests";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = turkceKaynak;
 const walk = (dir: string): string[] =>
   readdirSync(join(process.cwd(), dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
 

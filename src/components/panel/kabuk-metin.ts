@@ -4,6 +4,7 @@ import { katalog } from "@/lib/dil/katalog";
 
 export const kabukMetin = katalog("kabuk", {
   tr: {
+    acikSiparis: (n: number) => `${n} açık`,
     icerigeGec: "İçeriğe geç",
     profil: {
       hesabim: "Hesabım",
@@ -29,6 +30,8 @@ export const kabukMetin = katalog("kabuk", {
     menuyuKapat: "Menüyü kapat",
     menuyuAc: "Menüyü aç",
     menu: "Menü",
+    gunlukIsler: "Günlük işler",
+    sistemUyarilari: "Sistem uyarıları",
     sayfalar: "Sayfalar",
     nasilCalisir: "Nasıl çalışır?",
     bolumSekmeleri: "Bölüm sekmeleri",
@@ -62,6 +65,7 @@ export const kabukMetin = katalog("kabuk", {
     kapat: "Kapat",
   },
   en: {
+    acikSiparis: (n) => `${n} open`,
     icerigeGec: "Skip to content",
     profil: {
       hesabim: "My account",
@@ -86,6 +90,8 @@ export const kabukMetin = katalog("kabuk", {
     menuyuKapat: "Close menu",
     menuyuAc: "Open menu",
     menu: "Menu",
+    gunlukIsler: "Daily jobs",
+    sistemUyarilari: "System alerts",
     sayfalar: "Pages",
     nasilCalisir: "How does it work?",
     bolumSekmeleri: "Section tabs",

@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 
 import { AnimatedCounter } from "./animated-counter";
 import { useCalmMotion } from "./motion";
+import { useIstekDili } from "@/components/dil/dil-saglayici";
+
 import { badgeOf, bellLabel, ringVelocity } from "./notification-bell-core";
 
 /**
@@ -94,12 +96,13 @@ export function NotificationBell({ count, badgeClassName, className, type = "but
   const calm = useCalmMotion();
   const { swing, clapper } = useBellRing(count, calm);
   const badge = badgeOf(count);
+  const dil = useIstekDili();
 
   return (
     <button
       type={type}
       data-slot="notification-bell"
-      aria-label={bellLabel(count)}
+      aria-label={bellLabel(count, dil)}
       {...props}
       className={cn(
         "relative inline-flex size-11 cursor-pointer items-center justify-center text-foreground outline-none transition-[background-color,transform] focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-95 motion-reduce:active:scale-100",

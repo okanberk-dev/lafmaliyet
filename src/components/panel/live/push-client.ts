@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { sayfaDili } from "@/components/dil/dil-saglayici";
+import { canliMetin } from "@/components/panel/live/canli-metin";
 import { deletePushSubscription, savePushSubscription } from "@/server/actions/push";
 
 /**
@@ -77,7 +79,7 @@ export function useDeviceTopics(): DeviceTopics | null {
 /** "Chrome · Windows", "Safari · iPhone" */
 export function deviceLabel(): string {
   const ua = navigator.userAgent;
-  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Tarayıcı";
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : canliMetin(sayfaDili()).tarayici;
   const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
   return os ? `${browser} · ${os}` : browser;
 }
@@ -100,13 +102,13 @@ async function subscribeOnce(
   publicKey: string,
   ask: boolean,
 ): Promise<({ ok: true } & DeviceTopics) | { ok: false; error: string }> {
-  if (pushSupport() === "unsupported") return { ok: false, error: "Bu tarayıcı bildirim desteklemiyor" };
+  if (pushSupport() === "unsupported") return { ok: false, error: canliMetin(sayfaDili()).abone.desteksiz };
   let permission = Notification.permission;
   if (permission === "default" && ask) permission = await Notification.requestPermission();
-  if (permission !== "granted") return { ok: false, error: permission === "denied" ? "Bildirim izni kapalı: tarayıcının site ayarlarından izin verin" : "Bildirim izni verilmedi" };
+  if (permission !== "granted") return { ok: false, error: permission === "denied" ? canliMetin(sayfaDili()).abone.izinKapali : canliMetin(sayfaDili()).abone.izinVerilmedi };
   const reg = await registerServiceWorker();
-  if (!reg) return { ok: false, error: "Bildirim servisi başlatılamadı" };
-  if (!reg.pushManager) return { ok: false, error: "Bu tarayıcı bildirim desteklemiyor (iPhone'da önce Ana Ekrana Ekle)" };
+  if (!reg) return { ok: false, error: canliMetin(sayfaDili()).abone.servisYok };
+  if (!reg.pushManager) return { ok: false, error: canliMetin(sayfaDili()).abone.anaEkran };
   try {
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
@@ -116,12 +118,12 @@ async function subscribeOnce(
     }
     sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
     const json = sub.toJSON();
-    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return { ok: false, error: "Abonelik bilgisi eksik" };
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return { ok: false, error: canliMetin(sayfaDili()).abone.eksik };
     const res = await savePushSubscription({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth }, label: deviceLabel() });
     return res.ok ? { ok: true, ...res.data } : { ok: false, error: res.error };
   } catch {
     // Gizli pencere, tarayıcının push servisini engelleyen ağ ya da kesilen bağlantı: düğme takılı kalmasın
-    return { ok: false, error: "Tarayıcının bildirim servisine ulaşılamadı (gizli pencere ya da ağ engeli olabilir); normal pencerede yeniden deneyin" };
+    return { ok: false, error: canliMetin(sayfaDili()).abone.ulasilamadi };
   }
 }
 

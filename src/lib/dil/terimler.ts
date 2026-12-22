@@ -16,7 +16,7 @@ export const KORUNAN_TERIMLER: readonly string[] = [
 export const MARKALAR: readonly string[] = [
   "AsilPOS", "Asil", "ModPOS", "Paraşüt", "Trendyol", "Yemeksepeti", "Getir", "Pavo", "Sodexo", "Multinet", "Ticket", "Edenred", "eTIMS", "KRA", "Claude", "PDF",
   "CSV", "QR", "WhatsApp", "iPhone", "iPad", "Safari", "Chrome", "Android", "Windows", "POS", "Türkçe", "English", "TR", "EN", "USB", "HEIC", "JPG", "PNG", "Enter", "Esc", "Ctrl", "K",
-  "KB", "MB", "sha256", "KES", "USD", "Google", "Authenticator", "Tuzla", "Marina",
+  "KB", "MB", "sha256", "KES", "USD", "Google", "Authenticator", "Tuzla", "Marina", "Affogato", "laffogato", "laffogato.net", "net", "Bluetooth", "Edge", "Opera", "Firefox",
 ];
 
 /**
@@ -25,8 +25,8 @@ export const MARKALAR: readonly string[] = [
  */
 export const INGILIZCEDE_DE_VAR: readonly string[] = `
 ad affogato alarm an art attributes authenticator bar barista beko card checklist connect cup dark dashboard demo disk eats fa false fire go google
-haccp happy hello her home hour http https iban in influencer karaoke kenya kg kilo kilogram latte log mac mar market may metre metropol microsoft
-migros mm mode net netplwiz no not null online panel param password pay per pesa pin plan platform pluxee port post program redis ref salon salt say
+haccp happy hello her home hour http https iban in influencer internet karaoke kenya kg kilo kilogram latte log mac mar market may metre metropol microsoft
+migros mm mode net netplwiz no normal not null online panel param password pay per pesa pin plan platform pluxee port post program redis ref salon salt say
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
 `

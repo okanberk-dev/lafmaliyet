@@ -10,7 +10,7 @@
 import { fisTuruMu, type FisAcmaHatasi, type FisDurumu, type FisEylemHatasi, type FisTuru, type TamamlamaEngeli } from "./mal-kabul";
 import { redMetni, type SayimMetinleri } from "./sayim-metin";
 import type { CikisNedeni, KaynakTuru } from "./stok-belgesi";
-import { katalog } from "../dil/katalog";
+import { katalog, type Katalog } from "../dil/katalog";
 import type { SubeDili, Ulke } from "../sube-tipi";
 
 type Sayi = (n: number) => string;
@@ -147,7 +147,7 @@ const tr = (n: number) => n.toLocaleString("tr-TR");
 const en = (n: number) => n.toLocaleString("en-GB");
 const cogul = (n: number, tek: string, cok: string) => `${en(n)} ${n === 1 ? tek : cok}`;
 
-export const FIS_METINLERI = katalog<FisMetinleri>("mal kabul", {
+export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal kabul", {
   tr: {
     tur: {
       mal_kabul: {
