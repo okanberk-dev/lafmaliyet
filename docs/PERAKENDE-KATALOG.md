@@ -491,8 +491,8 @@ yalnız bu şubede geçerlidir: başka mağaza aynı kodu başka ürüne verebil
 **PDF ucu** `POST /api/magaza/etiket` (`{ sube, hedef, boy, kopya, baslangic }`): oturum, `katalog.yonet`, panelin kendi sayfası
 (Origin = Host); ret `{ metin }`.
 
-**Ölçüm (geliştirme bilgisayarı, 22 Aralık 2026):** 5.000 ayrı ürünün etiketi 2,5-3,6 saniyede çizilir, dosya 0,9-1,0 MB
-(tek yanıtın sınırı 4,5 MB); kataloğun tamamı (1.400 ürün) 22 sayfa, bir saniye kadar.
+**Ölçüm (geliştirme bilgisayarı, 22 Aralık 2026):** 5.000 ayrı ürünün etiketi boşta 2,5-3,6, yük altında 4-7 saniyede çizilir,
+dosya 0,9-1,0 MB (tek yanıtın sınırı 4,5 MB, ucun süresi 60 saniye); kataloğun tamamı (1.400 ürün) küçük etikette 22 sayfa.
 
 **Yapılmadı:** etiket yazıcısı (rulo) ve ZPL, eski fiyatı üstü çizili indirim etiketi, kendi ölçüsünü yazma.
 
