@@ -4,6 +4,7 @@
  */
 
 import { button, C, divider, emailShell, esc, FONT, heading, para, TABLE } from "@/lib/email-kit";
+import { MARKA_PANELI, MARKA_YONETIM_PANELI, type EpostaMarkasi } from "@/lib/eposta-marka";
 
 export type AccessKind = "password" | "invite" | "reset";
 
@@ -36,6 +37,11 @@ export interface AccessInfo {
   expiresAt?: string;
   /** Yeni hesap e-posta almıyor (personel ya da pasif) ve adresi bir bildirim listesinde (E-53): yöneticiye uyarı */
   notice?: string;
+  /**
+   * Kişinin markası (src/lib/eposta-marka.ts; sunucu yazar): mağazaya ya da yurt dışı şubesine kilitli kişide "asil",
+   * mesajda ve e-postada L'Affogato geçmez. Kafede ve şubesiz hesapta alan yok
+   */
+  marka?: EpostaMarkasi;
 }
 
 /** Tek kullanımlık bağlantının adresi: https://ladmin.laffogato.net/davet?t=… */
@@ -50,10 +56,14 @@ export function linkAccessInfo(
   kind: "invite" | "reset",
   raw: string,
   expiresAt: Date,
+  marka: EpostaMarkasi = "laffogato",
 ): AccessInfo {
   const base = baseUrl.replace(/\/+$/, "");
-  return { kind, userId: user.id, name: user.name, email: user.email, loginUrl: `${base}/giris`, link: accessLink(base, raw), token: raw, expiresAt: expiresAt.toISOString() };
+  return { kind, userId: user.id, name: user.name, email: user.email, loginUrl: `${base}/giris`, link: accessLink(base, raw), token: raw, expiresAt: expiresAt.toISOString(), ...markaAlani(marka) };
 }
+
+/** `AccessInfo.marka`: yalnız varsayılandan farklıysa (kafe hesabının verisi bugünkü gibi) */
+export const markaAlani = (marka: EpostaMarkasi): Pick<AccessInfo, "marka"> => (marka === "laffogato" ? {} : { marka });
 
 const TZ = "Europe/Istanbul";
 
@@ -72,9 +82,10 @@ export function credentialsText(info: AccessInfo): string {
   const hi = `Merhaba ${firstName(info.name)},`;
   const until = info.expiresAt ? formatExpiry(info.expiresAt) : null;
   const renewed = info.reason === "renewed";
+  const panel = MARKA_YONETIM_PANELI[info.marka ?? "laffogato"];
   if (info.kind === "password") {
     return [
-      info.reason === "changed" ? `${hi} L'Affogato yönetim paneli parolanız değiştirildi. Yeni giriş bilgileriniz:` : `${hi} L'Affogato yönetim paneline hesabınız açıldı.`,
+      info.reason === "changed" ? `${hi} ${panel}i parolanız değiştirildi. Yeni giriş bilgileriniz:` : `${hi} ${panel}ine hesabınız açıldı.`,
       "",
       `Panel: ${info.loginUrl}`,
       `E-posta: ${info.email}`,
@@ -86,8 +97,8 @@ export function credentialsText(info: AccessInfo): string {
   if (info.kind === "invite") {
     return [
       renewed
-        ? `${hi} L'Affogato yönetim paneli için yeni davet bağlantınız aşağıda. Daha önce gönderilen bağlantı artık çalışmaz.`
-        : `${hi} L'Affogato yönetim paneline davet edildiniz.`,
+        ? `${hi} ${panel}i için yeni davet bağlantınız aşağıda. Daha önce gönderilen bağlantı artık çalışmaz.`
+        : `${hi} ${panel}ine davet edildiniz.`,
       "",
       "Parolanızı belirlemek için bu bağlantıyı açın:",
       info.link ?? "",
@@ -100,8 +111,8 @@ export function credentialsText(info: AccessInfo): string {
   }
   return [
     renewed
-      ? `${hi} L'Affogato yönetim paneli için yeni parola sıfırlama bağlantınız (daha önce gönderilen bağlantı artık çalışmaz):`
-      : `${hi} L'Affogato yönetim paneli için parola sıfırlama bağlantınız:`,
+      ? `${hi} ${panel}i için yeni parola sıfırlama bağlantınız (daha önce gönderilen bağlantı artık çalışmaz):`
+      : `${hi} ${panel}i için parola sıfırlama bağlantınız:`,
     "",
     info.link ?? "",
     until ? `(Tek kullanımlık. Son geçerlilik: ${until})` : "(Tek kullanımlık.)",
@@ -118,16 +129,15 @@ export function whatsappUrl(text: string): string {
 
 // ---------------------------------------------------------------- E-posta
 
-const SUBJECT: Record<AccessKind, string> = {
-  password: "L'Affogato paneline hoş geldiniz",
-  invite: "L'Affogato paneline davetlisiniz",
-  reset: "L'Affogato paneli: parola sıfırlama",
+const SUBJECT: Record<AccessKind | "changed", string> = {
+  password: "ine hoş geldiniz",
+  invite: "ine davetlisiniz",
+  reset: "i: parola sıfırlama",
+  changed: "i: yeni parolanız",
 };
 
-const CHANGED_SUBJECT = "L'Affogato paneli: yeni parolanız";
-
-export function accessSubject(info: Pick<AccessInfo, "kind" | "reason">): string {
-  return info.kind === "password" && info.reason === "changed" ? CHANGED_SUBJECT : SUBJECT[info.kind];
+export function accessSubject(info: Pick<AccessInfo, "kind" | "reason" | "marka">): string {
+  return `${MARKA_PANELI[info.marka ?? "laffogato"]}${SUBJECT[info.kind === "password" && info.reason === "changed" ? "changed" : info.kind]}`;
 }
 
 /** "Giriş bilgileri" penceresinin başlığı ve açıklaması */
@@ -224,13 +234,14 @@ function linkBox(link: string, top: number): string {
  * kaçışlıdır; parola ön izleme satırına girmez (telefonun kilit ekranında görünür).
  */
 export function accessEmail(info: AccessInfo): { subject: string; html: string; text: string } {
+  const panel = MARKA_YONETIM_PANELI[info.marka ?? "laffogato"];
   const until = info.expiresAt ? esc(formatExpiry(info.expiresAt)) : null;
   const panelLink = `<a href="${esc(info.loginUrl)}" style="color:${C.ink};text-decoration:underline">${esc(info.loginUrl)}</a>`;
 
   let lead: string;
   let body: string;
   if (info.kind === "password") {
-    lead = info.reason === "changed" ? "L'Affogato yönetim paneli parolanız değiştirildi. Yeni giriş bilgileriniz:" : "L'Affogato yönetim paneline hesabınız açıldı. Giriş bilgileriniz:";
+    lead = info.reason === "changed" ? `${panel}i parolanız değiştirildi. Yeni giriş bilgileriniz:` : `${panel}ine hesabınız açıldı. Giriş bilgileriniz:`;
     body = `${fieldsBox(
       [
         { label: "Panel", valueHtml: panelLink },
@@ -247,8 +258,8 @@ ${para("Giriş yaptıktan sonra Hesabım'dan parolanızı değiştirebilir, iki 
     lead =
       info.kind === "invite"
         ? info.reason === "renewed"
-          ? `L'Affogato yönetim paneli için yeni davet bağlantınız hazır.${again} Aşağıdaki düğmeyle parolanızı kendiniz belirleyin.`
-          : "L'Affogato yönetim paneline davet edildiniz. Aşağıdaki düğmeyle parolanızı kendiniz belirleyin."
+          ? `${panel}i için yeni davet bağlantınız hazır.${again} Aşağıdaki düğmeyle parolanızı kendiniz belirleyin.`
+          : `${panel}ine davet edildiniz. Aşağıdaki düğmeyle parolanızı kendiniz belirleyin.`
         : `Panel parolanızı sıfırlamak için bir bağlantı istendi.${again} Aşağıdaki düğmeyle yeni parolanızı belirleyin.`;
     body = `${button(link, info.kind === "invite" ? "Parolamı belirle" : "Yeni parola belirle", { top: 24 })}
 ${noteHtml(`Bağlantı tek kullanımlıktır${until ? `; son geçerlilik: <strong style="color:${C.soft};font-weight:600;white-space:nowrap">${until}</strong>` : ""}.`, { top: 12, center: true })}
@@ -271,7 +282,8 @@ ${linkBox(link, 10)}`;
     brandSubHtml: "Yönetim paneli",
     cardHtml: `${heading(`Merhaba ${firstName(info.name)}`, { sub: lead })}
 ${body}`,
-    footer: "Bu e-posta L'Affogato yönetim panelinden gönderildi. Bilgileri kimseyle paylaşmayın.",
+    footer: `Bu e-posta ${panel}inden gönderildi. Bilgileri kimseyle paylaşmayın.`,
+    marka: info.marka,
   });
 
   return { subject, html, text: credentialsText(info) };

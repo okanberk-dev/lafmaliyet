@@ -486,6 +486,14 @@ export function kimlikZorunlu(sube: { country?: string | null; businessType?: st
   return (sube.country ?? VARSAYILAN_ULKE) !== VARSAYILAN_ULKE || (sube.businessType ?? VARSAYILAN_IS_TURU) !== "kafe";
 }
 
+/**
+ * Kurulumda açılan şube hesabının adı: Türkçe şubede "Moda şubesi", İngilizce şubede yalnız şubenin adı (hesabın adı
+ * İngilizce ekranlarda görünür). Var olan hesabın adı değişmez (Kullanıcılar'dan değiştirilir)
+ */
+export function subeHesapAdi(ad: string, dil: string | null | undefined): string {
+  return dil === "en" ? ad : `${ad} şubesi`;
+}
+
 // ---------------------------------------------------------------- Şube tipine göre ekranlar (KP-10)
 
 /**

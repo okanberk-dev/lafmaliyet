@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { AsilposSwitchDayForm } from "@/components/sube-islemleri/gecis-gunu";
 import { AsilposBranchCard, AsilposOldSecretCard } from "@/components/sube-islemleri/kasa-anahtari";
+import { UzaktanAnahtariNotu } from "@/components/sube-islemleri/uzaktan-anahtari";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -112,6 +113,8 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
           ) : v.eskiAnahtar ? (
             <AsilposOldSecretCard branchId={branch.id} yer="konsol" />
           ) : null}
+          {/* Mağaza ve yurt dışı şubesi: şubenin kendi Uzaktan anahtarı bekleniyor ya da gidiyor */}
+          <UzaktanAnahtariNotu uzaktan={v.uzaktan} ekran="sube" />
         </div>
       </div>
       {/* Kapatma ve silme ayrı bölümde, sayfanın sonunda: ikisi de onay ister (canlı şubede pencerede kırmızı uyarı) */}

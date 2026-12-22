@@ -3,6 +3,7 @@ import "server-only";
 import { desc, isNotNull } from "drizzle-orm";
 
 import { anaAdminEmail } from "@/lib/asil-yonetici";
+import { uzaktanDurumu, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import { silinmemisler } from "@/lib/branches";
 import { ilkPersonelDurumlari } from "@/server/asilpos/ilk-personel";
 import { loadKasaDurumlari, loadSerbestBilgileri } from "@/server/asilpos/kasa-durumu";
@@ -12,7 +13,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 /**
  * Şube ekleme ekranının verisi (docs/SUBE.md › Şube ekleme): Yönetim konsolu › "Şubeler ve kasalar" (/yonetim; bileşen
  * src/components/sube-ekleme). Şubeler, kayıtlı e-postaları, fiziksel şubelerin kasa durumu, ilk personel durumu
- * (PIN'siz) ve kurulu kasaların serbest bırakma bilgisi. Yetki denetimi burada değil: çağıran sayfa requireYonetim ister
+ * (PIN'siz), kurulu kasaların serbest bırakma bilgisi ve fiziksel şubelerin Uzaktan anahtarının durumu (değeri değil). Yetki denetimi burada değil: çağıran sayfa requireYonetim ister
  */
 export async function subeEklemeVerisi(db: DB = getDb()) {
   const [kutuk, emailRows] = await Promise.all([listBranches(db), db.select({ id: s.branches.id, email: s.branches.email }).from(s.branches)]);
@@ -33,6 +34,9 @@ export async function subeEklemeVerisi(db: DB = getDb()) {
     durum,
     personel,
     serbest,
+    uzaktan: Object.fromEntries(
+      rows.filter((b) => b.kind === "fiziksel").map((b) => [b.id, uzaktanDurumu({ id: b.id, country: b.country, businessType: b.businessType })]),
+    ) as Record<string, UzaktanDurumu>,
     girisHesabi: anaAdminEmail(),
   };
 }

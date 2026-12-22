@@ -12,7 +12,7 @@ import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { addDays, todayTR } from "@/lib/reminders";
 import type { PanelNotification } from "@/server/actions/notifications";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { readAnahtarUyumu } from "@/server/asilpos/anahtar-uyumu";
+import { kendiAnahtarliSubeler, readAnahtarUyumu } from "@/server/asilpos/anahtar-uyumu";
 import { readAsilposState } from "@/server/asilpos/status";
 import { currentBranchScope } from "@/server/branch-scope";
 import { loadPosTills } from "@/server/pos/tills";
@@ -60,8 +60,9 @@ function dayLabel(at: string, now: Date): string {
 export async function asilposAnahtarBell(db: DB = getDb(), now = new Date(), env: Record<string, string | undefined> = process.env): Promise<PanelNotification[]> {
   const { surum } = dagitilanBaglantilar(env);
   if (!surum) return [];
-  const uyarilar = anahtarUyarilari({ state: await readAnahtarUyumu(db), surum, now, env });
-  if (!uyarilar.length) return [];
+  const state = await readAnahtarUyumu(db);
+  if (!anahtarUyarilari({ state, surum, now, env }).length) return [];
+  const uyarilar = anahtarUyarilari({ state, surum, now, env, kendiAnahtarli: (await kendiAnahtarliSubeler(db)).map((b) => b.name) });
   const { active } = await loadPosTills(db);
   const href = asilposSettingsHref(active[0] ?? LEGACY_POS_BRANCH_ID);
   return uyarilar.map((u) => ({

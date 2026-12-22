@@ -4,18 +4,23 @@
 import { createHash } from "node:crypto";
 
 import { kurulumBaglantilari } from "./kurulum";
+import { PANEL_GENELI, type UzaktanKapsami } from "./uzaktan-anahtari";
 
 /**
  * Kurulumdakinin aynısı, lafmaliyet'inki hariç (kasa zaten onunla soruyor). `surum`: değerlerin kısa özeti; kasa yalnız
  * değişince saklar, uyguladığını sorguda söyler. Hiçbiri tanımlı değilse boş. `site`: şubede site bağı açık mı
  * (src/lib/branch-features.ts siteBagli); verilmezse açık sayılır: Tuzla ve Marina'nın yanıtı ve anahtar sınamasının
- * sürümü (Uzaktan ve site birlikte) 0102'den önceki gibi. Site bağı olmayan şubenin yanıtında site çifti yok, özeti ayrı
+ * sürümü (Uzaktan ve site birlikte) 0102'den önceki gibi. Site bağı olmayan şubenin yanıtında site çifti yok, özeti ayrı.
+ *
+ * `sube`: soran kasanın şubesi (kütükte yoksa null). Mağaza ve yurt dışı şubesi Uzaktan'a
+ * kendi anahtarıyla bağlanır; o yoksa yanıt boş ve `surum` "" (uzaktan-anahtari.ts uzaktanCifti). Verilmezse panelin kafelere
+ * dağıttığı ortak değerler: yalnız anahtar sınamasının sürümü için, kasanın yanıtında HER ZAMAN verilir
  */
 export function dagitilanBaglantilar(
   env: Record<string, string | undefined> = process.env,
-  o: { site?: boolean } = {},
+  o: { site?: boolean; sube?: UzaktanKapsami } = {},
 ): { surum: string; baglanti: Record<string, string> } {
-  const all = kurulumBaglantilari({ panelUrl: "https://ladmin.invalid", syncSecret: null, site: o.site ?? true, env });
+  const all = kurulumBaglantilari({ panelUrl: "https://ladmin.invalid", syncSecret: null, site: o.site ?? true, sube: o.sube === undefined ? PANEL_GENELI : o.sube, env });
   delete all.LAFMALIYET_URL;
   const baglanti = Object.fromEntries(Object.entries(all).sort(([a], [b]) => a.localeCompare(b)));
   const surum = Object.keys(baglanti).length ? createHash("sha256").update(JSON.stringify(baglanti)).digest("hex").slice(0, 16) : "";

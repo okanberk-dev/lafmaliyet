@@ -1,6 +1,7 @@
 import { ALERT_MISSING_MAX, alertSubject, alertText, alertTitle, type ChecklistAlert } from "@/lib/checklist-alerts";
 import { checklistHref, listTitle } from "@/lib/checklists";
 import { button, C, divider, emailShell, esc, FONT, heading, para, pill, TABLE, type Tone } from "@/lib/email-kit";
+import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { dateTR } from "@/lib/format";
 import { longDateTR } from "@/lib/reminders";
 
@@ -64,9 +65,10 @@ function alertBlock(a: ChecklistAlert, n: number): string {
 /**
  * Personele kontrol listesi hatırlatması (saatlik iş): bir ya da birkaç uyarı (gecikmeler önce), her biri rozet,
  * başlık, son saat, eksik maddeler (en çok ALERT_MISSING_MAX) ve "Listeyi aç" düğmesi. E-postaların ortak tasarımı
- * (src/lib/email-kit.ts); ödeme ya da maliyet taşımaz.
+ * (src/lib/email-kit.ts); ödeme ya da maliyet taşımaz. `marka`: kişinin kilitli olduğu şubenin markası
+ * (src/lib/eposta-marka.ts).
  */
-export function renderChecklistAlert(alerts: ChecklistAlert[], today: string) {
+export function renderChecklistAlert(alerts: ChecklistAlert[], today: string, marka: EpostaMarkasi = "laffogato") {
   const subject = alertSubject(alerts, listTitle);
   const late = alerts.some((a) => a.kind === "late");
   const html = emailShell({
@@ -76,9 +78,10 @@ export function renderChecklistAlert(alerts: ChecklistAlert[], today: string) {
     dateLabel: longDateTR(today),
     cardHtml: alerts.map(alertBlock).join("\n"),
     footer: ALERT_FOOTER,
+    marka,
   });
   const text = [
-    `L'Affogato · ${dateTR(today)}`,
+    `${MARKA_ADI[marka]} · ${dateTR(today)}`,
     subject,
     ...alerts.flatMap((a) => [
       "",

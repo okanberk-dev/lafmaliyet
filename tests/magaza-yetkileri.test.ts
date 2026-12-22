@@ -597,5 +597,5 @@ test("kural d: şube kurulumu şubesiz personel hesabını mağaza ve yurt dış
   assert.equal(kurulumHesabiBaglanir({ role: "staff", branchId: "nairobi" }, nairobi), false, "zaten bağlı");
   assert.equal(kurulumHesabiBaglanir({ role: "admin", branchId: null }, nairobi), false);
   assert.equal(kurulumHesabiBaglanir(null, nairobi), false);
-  assert.match(read("src/server/actions/branches.ts"), /if \(tip && kurulumHesabiBaglanir\(existing, tip\)\) \{/);
+  assert.match(read("src/server/actions/branches.ts"), /if \(kurulumHesabiBaglanir\(existing, tip\)\) \{/);
 });

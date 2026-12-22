@@ -102,9 +102,9 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
 
 **Süren (dallarda, PR yok):**
 - `telefonla-okutma` (panel; `magaza-ic-depo` bunun içinde): iç depolar ve depo transferi (0.126.0, göç 0148) ile telefonla
-  okutma (0.127.0) bitti, bağımsız incelemelerin bulguları kapandı, ana dal (0.124.0) içinde. Depo transferi de öbür belgeler
-  gibi kamerayla ve okuyucuyla okutulur; stok özetinin indirilen listesi seçili yeri izler. Zincire girişi 0.125.0'dan sonra;
-  uçta tam takım koşulur. İç depolar kasanın sözleşme seviyesi 3'ünü ister (kasada `magaza-ic-depo`): kasa güncellenmeden
+  okutma (0.127.0) bitti, bağımsız incelemelerin bulguları kapandı, ana dal (0.125.0) içinde. Depo transferi de öbür belgeler
+  gibi kamerayla ve okuyucuyla okutulur; stok özetinin indirilen listesi seçili yeri izler. Tür denetimi, dokunulan testler,
+  derleme ve kamera denemesi (`npm run barkod:kamera`) yeşil; birleşmeden önce uçta tam takım koşulur. İç depolar kasanın sözleşme seviyesi 3'ünü ister (kasada `magaza-ic-depo`): kasa güncellenmeden
   panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi `docs/BARKOD.md`'de.
 - `yonetici-sube-kapsami`: yöneticiye şube kapsamı ve konsolda şubenin içinden yönetici atama; tasarım bitti.
 - `mc-acilis-panel` ve kasada `mc-acilis-kasa`: mağazanın bağlantı ayarları, e-posta markası, gün sonu ve müşteri ekranı.
@@ -1639,6 +1639,16 @@ giderlerle kâr (§0a "Kenya P11"). P10c (#497, 0.92.3) ve P12 (#499, 0.93.0) 16
 etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" sayılır; zil eyleminde şube seçimi kütüğü her
 çağrıda okur (eski davranış): üçü PN16'da. Yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre
 bordro şimdi değil, S-09).
+
+**Madame Coco bitirme planı (21 Aralık), dal `mc-acilis-panel`, 0.125.0 (birleşirken yeniden numaralanır; göç yok):** M-P1
+ve M-P3 yapıldı.
+
+- M-P1: her mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır. Kural, sahibin adımları ve anahtar
+  değişiminin sırası docs/ASILPOS.md › Şubenin Uzaktan anahtarı'nda.
+- M-P3: o şubelerin kişilerine giden e-postada ve şubenin kendi raporlarında (gün sonu, kasa raporu, fotoğraf, sabah ve
+  haftalık özet; alıcı yönetici olsa da) L'Affogato markası yok; yeni İngilizce şubenin hesabı yalnız şubenin adıyla. Gönderen
+  adresi ve bağlantıların alan adı değişmedi (ayrı alan adı sahibin kararı). Var olan hesapların adı Kullanıcılar'dan değişir.
+- Kalan panel dilimleri: M-P2 ve M-P4 … M-P11.
 
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
 

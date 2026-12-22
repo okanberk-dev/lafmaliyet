@@ -4,8 +4,9 @@
 // şubesini ve bağlantı bilgilerini alır (POST /api/asilpos/kurulum; kurulu eski kasalar eski yolu çağırır, ikisi aynı
 // işleyici). Bu dosya saf (tests/asilpos-kurulum.test.ts).
 
-import { posEnv, type PosEnvKey } from "./env";
-import { ESKI_WEB_KURUCU, KANAL_ALANI, TEL_UZAK_ADRES_ENV, TEL_UZAK_ANAHTAR_ENV } from "./eski-adlar";
+import { posEnv } from "./env";
+import { ESKI_WEB_KURUCU, KANAL_ALANI } from "./eski-adlar";
+import { uzaktanCifti, type UzaktanKapsami } from "./uzaktan-anahtari";
 
 /**
  * Asıl yöneticinin adresi (sahibin kararı, 26 ve 28 Kasım 2026; docs/ROLLER.md › Asıl yönetici): şube açan, kapatan ve
@@ -108,31 +109,31 @@ export const KURULUM_DURUM_ETIKET: Record<KurulumDurumu, string> = {
 /**
  * Kasaya verilecek bağlantılar (AsilPOS'un ayarlar dosyasındaki adlarıyla); yalnız tanımlı ve yeterince uzun olanlar. Site
  * çifti (`LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET`) yalnız `site` doğruysa: şubede site bağı açık mı
- * (src/lib/branch-features.ts siteBagli; yalnız Tuzla ve Marina). Uzaktan çifti her kasaya
+ * (src/lib/branch-features.ts siteBagli; yalnız Tuzla ve Marina). Uzaktan çifti `sube`'ye göre (uzaktan-anahtari.ts
+ * uzaktanCifti): kafeye ortak anahtar, mağaza ve yurt dışı şubesine yalnız kendi anahtarı, o yoksa hiçbiri
  */
 export function kurulumBaglantilari(o: {
   panelUrl: string;
   syncSecret: string | null;
   /** Şubenin kasasına site (laffogato.net, mobil uygulama) adresi ve anahtarı gider mi (siteBagli) */
   site: boolean;
+  /** Kasanın şubesi (ülkesi ve iş türüyle): Uzaktan'ın hangi anahtarı gider */
+  sube: UzaktanKapsami;
   env?: Record<string, string | undefined>;
 }): Record<string, string> {
   const env = o.env ?? process.env;
   const out: Record<string, string> = { LAFMALIYET_URL: new URL(o.panelUrl).origin };
   if (o.syncSecret && o.syncSecret.length >= 32) out.LAFMALIYET_SYNC_SECRET = o.syncSecret;
-  const pair = (urlKey: PosEnvKey, secretKey: PosEnvKey, toUrl: string, toSecret: string) => {
-    const url = posEnv(urlKey, env)?.trim();
-    const secret = posEnv(secretKey, env)?.trim();
-    if (url && secret && secret.length >= 32) {
-      out[toUrl] = url;
-      out[toSecret] = secret;
-    }
-  };
   // AsilPOS Uzaktan (Merkez, uzaktan yönetim) ve site: panelin ortamında tanımlıysa (ASILPOS_* ya da eski adı). Kasaya
   // giden anahtar adları kasanın ayarlar dosyasınınkiler: Uzaktan'ınki eski adla gider (kurulu kasanın beyaz listesi;
   // `surum` özeti adları da kapsar, ad değişirse her kasa ayarını yeniden yazıp yeniden başlar)
-  pair("CLOUD_URL", "CLOUD_SECRET", TEL_UZAK_ADRES_ENV, TEL_UZAK_ANAHTAR_ENV);
-  if (o.site) pair("SITE_URL", "SITE_SECRET", "LAFFOGATO_URL", "LAFFOGATO_SYNC_SECRET");
+  Object.assign(out, uzaktanCifti(o.sube, env));
+  const siteUrl = posEnv("SITE_URL", env)?.trim();
+  const siteSecret = posEnv("SITE_SECRET", env)?.trim();
+  if (o.site && siteUrl && siteSecret && siteSecret.length >= 32) {
+    out.LAFFOGATO_URL = siteUrl;
+    out.LAFFOGATO_SYNC_SECRET = siteSecret;
+  }
   return out;
 }
 

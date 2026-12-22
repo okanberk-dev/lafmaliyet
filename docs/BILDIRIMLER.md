@@ -748,6 +748,27 @@ Seçim bu bilgisayarda saklanır (`localStorage`, `laf:cihaz-uyarilari:<rol>`); 
 (gerekirse) › "Bu bilgisayarın hoparlörü"nü seçin › **Deneme sesi**. Bu bilgisayarda soldan "Tümü" seçiliyse **Yalnız
 bu bilgisayardan çalsın**'ı da bir kez açın (varsayılan yalnız Tuzla seçiliyken açık).
 
+## E-postanın markası (21 Aralık 2026)
+
+Mağaza ya da yurt dışı şubesinin (`kimlikZorunlu`) e-postasında L'Affogato'nun adı, logosu ve gönderen adı yoktur; logonun
+yerinde "Asil yönetim paneli" yazar, gönderen adı "Asil Panel" olur (`src/lib/eposta-marka.ts`). Hangi şubenin markası:
+
+| E-posta | Marka kimden | Hangileri |
+| --- | --- | --- |
+| Bir şubeyi anlatan | **anlattığı şubeden**, alıcı kim olursa olsun (yönetici, hesabı olmayan adres) | gün sonu, gün sonu fotoğrafı, Pavo karşılaştırması, kasa raporu ve denemesi, çalışanların gün sonu, şube kurulumu, şubenin kendi sabah ve haftalık özeti |
+| Kişiye giden | **kişinin kilitli olduğu şubeden** | davet, yenilenen bağlantı, hoş geldin, yeni parola, "Parolamı unuttum", vardiya değişikliği, kontrol listesi hatırlatması, müdürün yeni cihaz uyarısı ("Giriş bilgileri"nin WhatsApp mesajı da) |
+| Birden çok şubeyi kapsayan | kafelerin (L'Affogato); yalnız kapsamdaki şubelerin **hepsi** mağaza ya da yurt dışıysa markasız | işletme geneli sabah ve haftalık özet, sistem uyarısı, birkaç şubeye bağlı adresin özeti |
+
+**Birden çok şubenin raporunu alan kişi:** her şubenin raporu ayrı e-postadır ve kendi şubesinin markasını taşır. Aynı yönetici
+Marina'nın gün sonunu L'Affogato markasıyla, mağazanınkini markasız alır; adres hangi listelerde olursa olsun değişmez.
+
+- **Kafeler değişmedi:** Tuzla'nın, Marina'nın, şubesiz personelin, yöneticilerin ve işletme genelinin e-postaları bayt bayt aynı.
+- **Değişmeyen:** gönderen adresi (doğrulanmış alan adı tektir) ve bağlantıların adresi panelin bugünkü alan adıdır; dil Türkçe
+  kalır. Var olan hesapların adı değişmez; yeni İngilizce şubenin hesabı yalnız şubenin adını alır (`subeHesapAdi`). Kasa
+  raporunun ekrandaki WhatsApp metni yurt dışı şubesinde hiç çizilmez.
+- **Testler:** `tests/eposta-marka.test.ts`, `tests/eposta-marka-db.test.ts`, `tests/para-cikti-db.test.ts` (mağazanın gün sonu,
+  kasa raporu, sabah ve haftalık e-postaları gerçek gönderim yoluyla).
+
 ## Resend kurulumu
 
 laffogato.net sitesiyle **aynı Resend hesabı** ve doğrulanmış `laffogato.net` alan adı kullanılır (laffogato

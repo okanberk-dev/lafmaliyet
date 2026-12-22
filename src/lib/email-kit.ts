@@ -12,6 +12,8 @@
  *   hazır HTML'dir, çağıran kaçışlar.
  */
 
+import { MARKA_ADI, type EpostaMarkasi } from "./eposta-marka";
+
 /** HTML'e giden her kullanıcı metni buradan geçer */
 export const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -81,6 +83,12 @@ const SERIF = "Georgia,'Times New Roman',Times,serif";
 /** Logonun etiketi: kabuk her e-postaya bir kez koyar; testler "logo dışında görsel yok" denetiminde bunu ayıklar */
 export const EMAIL_LOGO_HTML = `<img src="${EMAIL_LOGO_URL}" width="${LOGO_W}" height="${LOGO_H}" alt="L'Affogato" style="display:block;margin:0 auto;width:${LOGO_W}px;height:${LOGO_H}px;border:0;outline:none;text-decoration:none;font-family:${SERIF};font-size:24px;line-height:${LOGO_H}px;color:${C.ink};text-align:center">`;
 
+/**
+ * Logonun yerine panelin adı (yazı; görsel yok): mağazaya ya da yurt dışı şubesine kilitli kişinin e-postasında
+ * (src/lib/eposta-marka.ts). Logoyla aynı yükseklikte
+ */
+export const EMAIL_ASIL_HTML = `<div style="font-family:${FONT};font-size:20px;line-height:${LOGO_H}px;font-weight:700;letter-spacing:-0.02em;color:${C.ink};text-align:center">${MARKA_ADI.asil}</div>`;
+
 export interface ShellOptions {
   /** <title> ve istemcinin sekme adı (düz metin) */
   subject: string;
@@ -96,10 +104,12 @@ export interface ShellOptions {
   footer?: string | null;
   /** Kartın altında, notun üstünde ikinci bir satır (düz metin; ör. "Panelde aç: adres") */
   footerExtra?: string | null;
+  /** Alıcının markası (src/lib/eposta-marka.ts); verilmezse L'Affogato: kafelerin e-postası bugünkü gibi */
+  marka?: EpostaMarkasi;
 }
 
 /**
- * E-postanın kabuğu (sade): açık zeminde ortada şirketin logosu ve altında tek satır (ne e-postası · tarih), ince
+ * E-postanın kabuğu (sade): açık zeminde ortada şirketin logosu (markasız şubenin kişisine panelin adı) ve altında tek satır (ne e-postası · tarih), ince
  * çerçeveli beyaz kart (en çok 600 px; telefonda kenara yakın, iç boşluk daralır), altta ortalı küçük alıcı notu
  */
 export function emailShell(o: ShellOptions): string {
@@ -113,7 +123,7 @@ ${MOBILE_CSS}</style></head>
 <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
 <table ${TABLE} style="max-width:600px">
   <tr><td align="center" class="em-head" style="padding:0 16px 26px;text-align:center">
-    ${EMAIL_LOGO_HTML}
+    ${o.marka === "asil" ? EMAIL_ASIL_HTML : EMAIL_LOGO_HTML}
     <div style="margin-top:14px;font-family:${FONT};font-size:13px;line-height:19px;color:${C.mute}">${o.brandSubHtml}${date ? `<span style="color:${C.quiet}"> &middot; </span><span style="white-space:nowrap">${date}</span>` : ""}</div>
   </td></tr>
   <tr><td class="em-card" style="background:${C.card};border:1px solid ${C.line};border-radius:20px;padding:40px 40px 36px">

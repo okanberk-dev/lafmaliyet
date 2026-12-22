@@ -224,6 +224,14 @@ export function kasalarinDurumu(state: AnahtarUyumu, guncel: string, now: Date):
 }
 
 /**
+ * Durum, kendi anahtarıyla bağlanan şubelerin (mağaza, yurt dışı; uzaktan-anahtari.ts kendiUzaktanAnahtari) raporları
+ * olmadan: kasaları ortak değerleri uygulamaz, "gün kapanınca uygulayacak" denmesin (GET /api/panel/pos/baglanti da yazmaz)
+ */
+export function ortakKasalar(state: AnahtarUyumu, kendiAnahtarli: readonly string[]): AnahtarUyumu {
+  return { ...state, kasalar: Object.fromEntries(Object.entries(state.kasalar).filter(([id]) => !kendiAnahtarli.includes(id))) };
+}
+
+/**
  * Kasanın bu sorgusu yazılmalı mı: rapor yoksa, uygulanan ya da güncel sürüm değiştiyse (`degisti`) ya da son yazım
  * KASA_RAPORU_TAZELEME_MS'den eskiyse (kasanın canlı olduğu görünsün)
  */
@@ -351,7 +359,7 @@ function adlar(hedef: Hedef, env: Env) {
  * tanıyorsa (`destek`) değiştirilir; tanıdığı görülmediyse panel eskiye döner (uçtaki değeri değiştirmek bekleyen kasayı
  * hemen keserdi; inceleme 27 Kasım). Kırmızıda kasa zaten yeni değerde: uçtaki değer panelinkine geçer
  */
-function adimlar(hedef: Hedef, durum: UyariDurumu, kind: AnahtarUyarisi["kind"], destek: boolean | undefined, env: Env): string[] {
+function adimlar(hedef: Hedef, durum: UyariDurumu, kind: AnahtarUyarisi["kind"], destek: boolean | undefined, env: Env, kendiAnahtarli: readonly string[]): string[] {
   const a = adlar(hedef, env);
   const degisken = a.ucYeni ? `${a.uc} (${a.ucYeni} eklediyseniz onu)` : a.uc;
   const ucVercel = `Vercel › ${a.proje} projesi › Settings › Environment Variables`;
@@ -375,7 +383,17 @@ function adimlar(hedef: Hedef, durum: UyariDurumu, kind: AnahtarUyarisi["kind"],
         sina,
       ];
     case "oncekiKaldi":
-      return [`${ucVercel}'ta ${a.onceki}'yi${a.oncekiYeni ? ` (varsa ${a.oncekiYeni}'yi de)` : ""} silin.`, yayinla, sina];
+      return [
+        // Kendi anahtarıyla bağlanan kasa (mağaza, yurt dışı) bu kartta görünmez: durumuna kasanın ekranından bakılır
+        ...(hedef === "uzaktan" && kendiAnahtarli.length
+          ? [
+              `Önce ${kendiAnahtarli.join(" ve ")} kasasına bakın: Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan "Şube anahtarı kullanılıyor" demeli. Demiyorsa kasa eski ortak anahtarla çalışıyordur; silinince Uzaktan'dan kopar (satış sürer, bulut yedeği durur).`,
+            ]
+          : []),
+        `${ucVercel}'ta ${a.onceki}'yi${a.oncekiYeni ? ` (varsa ${a.oncekiYeni}'yi de)` : ""} silin.`,
+        yayinla,
+        sina,
+      ];
     case "red":
       if (kind === "warning" && destek !== true) {
         return [
@@ -404,9 +422,10 @@ function adimlar(hedef: Hedef, durum: UyariDurumu, kind: AnahtarUyarisi["kind"],
  * - panelin anahtarını yalnız önceki değer (`_ONCEKI`) olarak kabul eden uç: turuncu, panel güncellenmeli, `_ONCEKI`
  *   silinmemeli (silinirse kasalar kesilir);
  * - bütün kasalar güncel değerleri uyguladığı hâlde önceki anahtarı tanımlı uç: bilgi, silinmeli.
- * Sınanmamış, sınanamamış (ağ, beklenmeyen yanıt) ya da değerler sonradan değiştiyse uyarı yok
+ * Sınanmamış, sınanamamış (ağ, beklenmeyen yanıt) ya da değerler sonradan değiştiyse uyarı yok. `kendiAnahtarli`: kendi
+ * anahtarıyla bağlanan şubelerin adları (mağaza, yurt dışı); önceki anahtarı silmeden önce onların kasasına bakılır
  */
-export function anahtarUyarilari(o: { state: AnahtarUyumu; surum: string; now: Date; env?: Env }): AnahtarUyarisi[] {
+export function anahtarUyarilari(o: { state: AnahtarUyumu; surum: string; now: Date; env?: Env; kendiAnahtarli?: readonly string[] }): AnahtarUyarisi[] {
   const env = o.env ?? process.env;
   const s = gecerliSinama(o.state, o.surum);
   if (!s) return [];
@@ -419,7 +438,7 @@ export function anahtarUyarilari(o: { state: AnahtarUyumu; surum: string; now: D
     if (!r) continue;
     const a = adlar(hedef, env);
     const uyari = (durum: UyariDurumu, kind: AnahtarUyarisi["kind"], title: string, text: string) =>
-      out.push({ hedef, durum, kind, title, text, steps: adimlar(hedef, durum, kind, o.state.destek[hedef], env), at: s.at });
+      out.push({ hedef, durum, kind, title, text, steps: adimlar(hedef, durum, kind, o.state.destek[hedef], env, o.kendiAnahtarli ?? []), at: s.at });
     if (r.durum === "red" || r.durum === "kapali") {
       const kind = kirmizi ? "danger" : "warning";
       const title = r.durum === "kapali" ? `${a.YerDe} kasa anahtarı tanımlı değil` : kind === "danger" ? `${a.YerDeki} anahtar eski` : `${a.Yer} yeni anahtarı kabul etmiyor`;

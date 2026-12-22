@@ -25,7 +25,8 @@ import {
 } from "@/lib/branch-view";
 import { ROLES } from "@/lib/constants";
 import { KURULUM_DURUM_ETIKET } from "@/lib/asilpos/kurulum";
-import { installForAccount } from "@/server/asilpos/kurulum";
+import { UZAKTAN_BEKLENIYOR } from "@/lib/asilpos/uzaktan-anahtari";
+import { installForAccount, uzaktanAnahtariBekliyor } from "@/server/asilpos/kurulum";
 import { type CurrentUser, requireUser } from "@/server/auth/dal";
 import { staffBranchLock, userBranchView } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -98,6 +99,8 @@ async function Account() {
   // gittiği adres, şubeye kilitli personel). Şubenin öbür personeli, müdür ve yönetici görmez: bağlantıdaki
   // kod kasanın eşitleme anahtarını verir (installForAccount)
   const install = await installForAccount(getDb(), user).catch(() => null);
+  // Mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır: o tanımlanana dek uzaktan yönetim vaat edilmez
+  const uzaktanBekliyor = install ? await uzaktanAnahtariBekliyor(getDb(), install.branchId).catch(() => false) : false;
   // Şube görünümü okunamazsa kart çizilmez; sayfanın geri kalanı açılır
   const branchView = await loadBranchView(user).catch((e) => {
     console.error("Şube görünümü okunamadı", e);
@@ -146,10 +149,11 @@ async function Account() {
           <CardHeader
             icon={<MonitorDown />}
             title="AsilPOS kurulumu"
-            description="Şubenizin kasa bilgisayarına AsilPOS'u bu bağlantıyla kurun; kasa şubeye, gün sonuna ve uzaktan yönetime kendiliğinden bağlanır."
+            description={`Şubenizin kasa bilgisayarına AsilPOS'u bu bağlantıyla kurun; kasa ${uzaktanBekliyor ? "şubeye ve gün sonuna" : "şubeye, gün sonuna ve uzaktan yönetime"} kendiliğinden bağlanır.`}
           />
           <CardContent className="space-y-3 text-sm">
             <Badge tone={install.durum === "kuruldu" ? "green" : install.durum === "bekliyor" ? "blue" : "gray"}>{KURULUM_DURUM_ETIKET[install.durum]}</Badge>
+            {uzaktanBekliyor ? <p className="text-ink-soft">{UZAKTAN_BEKLENIYOR}; satış ve gün sonu etkilenmez. Anahtarı asıl yönetici tanımlar.</p> : null}
             {install.link ? (
               <>
                 <p className="text-ink-soft">Bağlantıyı kasa bilgisayarında açın, inen dosyaya (AsilPOS-Kur) çift tıklayın ve Windows izin sorunca Evet deyin. Tek kurulumluktur.</p>

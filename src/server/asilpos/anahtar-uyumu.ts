@@ -16,6 +16,7 @@ import {
   kasaRaporuYazilsin,
   ONCEKI_BAYRAGI_YOLU,
   oncekiBayragi,
+  ortakKasalar,
   otomatikSinamaGerekli,
   parseAnahtarUyumu,
   SINAMA_ZAMAN_ASIMI_MS,
@@ -30,7 +31,9 @@ import {
   type SinamaTetigi,
 } from "@/lib/asilpos/anahtar-uyumu";
 import { dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
+import { kendiUzaktanAnahtari } from "@/lib/asilpos/uzaktan-anahtari";
 import { signedRequest } from "@/lib/karaoke/signature";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
@@ -168,12 +171,22 @@ export interface AnahtarUyumuKarti {
   uyarilar: AnahtarUyarisi[];
 }
 
+/**
+ * Kasası Uzaktan'a şubenin kendi anahtarıyla bağlanan açık şubeler (mağaza, yurt dışı; src/lib/asilpos/uzaktan-anahtari.ts)
+ */
+export async function kendiAnahtarliSubeler(db: DB = getDb()): Promise<{ id: string; name: string }[]> {
+  return (await listBranches(db))
+    .filter((b) => b.kind === "fiziksel" && b.active && kendiUzaktanAnahtari({ country: b.country, businessType: b.businessType }))
+    .map((b) => ({ id: b.id, name: b.name }));
+}
+
 /** Kartın verisi; panel Uzaktan ya da site bağlantısı dağıtmıyorsa null (bölüm görünmez) */
 export async function loadAnahtarUyumuKarti(db: DB = getDb(), now: Date = new Date(), env: Env = process.env): Promise<AnahtarUyumuKarti | null> {
   const hedefler = dagitilanHedefler(env);
   const { surum } = dagitilanBaglantilar(env);
   if (!hedefler.length || !surum) return null;
-  const state = await readAnahtarUyumu(db);
+  const [kayit, kendi] = await Promise.all([readAnahtarUyumu(db), kendiAnahtarliSubeler(db)]);
+  const state = ortakKasalar(kayit, kendi.map((b) => b.id));
   const sinama = gecerliSinama(state, surum);
   return {
     hedefler: hedefler.map(({ hedef }) => {
@@ -183,6 +196,6 @@ export async function loadAnahtarUyumuKarti(db: DB = getDb(), now: Date = new Da
     sinama,
     eskiDegerlerle: state.sinama !== null && sinama === null,
     kasalar: kasalarinDurumu(state, surum, now),
-    uyarilar: anahtarUyarilari({ state, surum, now, env }),
+    uyarilar: anahtarUyarilari({ state, surum, now, env, kendiAnahtarli: kendi.map((b) => b.name) }),
   };
 }

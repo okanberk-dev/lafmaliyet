@@ -29,6 +29,7 @@ import {
 } from "@/lib/weekly/core";
 import { yabanciKasalar, type BranchRow } from "@/lib/branches";
 import { haftalikGecmisAnahtari, haftalikKayitAnahtari } from "@/lib/ozet-para";
+import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { addDays } from "@/lib/reminders";
 import { weeklyStatusText } from "@/lib/weekly/text";
 import { logActivity } from "@/server/actions/log";
@@ -228,7 +229,9 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
   if (allFailed) return void console.error("[haftalik]", sube.id, "hiçbir bilgi okunamadı");
   const [recipients, notify] = await Promise.all([weeklyRecipients(), loadNotifySettings()]);
   if (!recipients.length || deadlineAt - Date.now() < 1_500) return;
-  const { subject, html, text } = renderWeekly(summary, { today: week.day, sube: sube.name });
+  // Yalnız bu şubeyi anlatır: şubenin markasıyla (işletme geneli özet kafelerin markasıyla kalır)
+  const marka = epostaMarkasi(sube);
+  const { subject, html, text } = renderWeekly(summary, { today: week.day, sube: sube.name, marka });
   const to = recipients.map((r) => r.email);
   const db = getDb();
   const claimed =
@@ -246,7 +249,7 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
   const id = claimed[0]?.id;
   if (id === undefined) return;
   const res = await sendEmail(
-    { from: resolveFrom(notify.from), to, subject, html, text, idempotencyKey: `haftalik-${week.id}-${sube.id}-${week.weekday}` },
+    { from: markaliGonderen(resolveFrom(notify.from), marka), to, subject, html, text, idempotencyKey: `haftalik-${week.id}-${sube.id}-${week.weekday}` },
     { timeoutMs: Math.max(1, Math.min(WEEKLY_SEND_MS, deadlineAt - Date.now() - 300)), attempts: 1, deadlineAt: deadlineAt - 300 },
   );
   if (!res.ok) {

@@ -2,6 +2,7 @@ import { kasaHal, kasaIc } from "./asilpos/kasa-adi";
 import { DEFAULT_BRANCH_ID } from "./branches";
 import { CASH_OUT_LINES_SHOWN, cashOutShortLine, type CashOutLine } from "./cash-outs";
 import { dayRevenue } from "./cash-revenue";
+import { MARKA_ADI, type EpostaMarkasi } from "./eposta-marka";
 import type { ParaBicimi } from "./format";
 import { moreLess, okcFromDevice, okcHasFigures, okcReconcile, sameVat, type OkcReconcileLine, type OkcReportFields, type OkcVatLine } from "./okc-z";
 import { asilposDiffsLine, type AsilposDiff } from "./asilpos/diffs";
@@ -1015,6 +1016,8 @@ export function okcTextBlock(
  */
 export interface CashTextBranch {
   branchName?: string | null;
+  /** Raporun şubesinin markası (src/lib/eposta-marka.ts): başlık satırının adı. Verilmezse L'Affogato (kafeler bugünkü gibi) */
+  marka?: EpostaMarkasi;
 }
 
 /**
@@ -1118,7 +1121,7 @@ export function cashReportSections(
   f = withCardExtra(f, meta.cardExtra, meta.offDevice, meta.kasa);
   const c = computeCash(f);
   const head = [
-    `*L'Affogato · Gün sonu kasa raporu ${reportNo(f.date)}${branchPart(meta.branchName)}*${meta.revision && meta.revision > 1 ? " (güncellendi)" : ""}`,
+    `*${MARKA_ADI[meta.marka ?? "laffogato"]} · Gün sonu kasa raporu ${reportNo(f.date)}${branchPart(meta.branchName)}*${meta.revision && meta.revision > 1 ? " (güncellendi)" : ""}`,
     `${longDateTR(f.date)} · ${byLine(meta.by, meta.countedBy)}`,
   ];
   const zMeta = [f.zNo ? `Z no: ${f.zNo}` : null, f.receipts ? `${f.receipts} fiş` : null].filter(Boolean).join(" · ");
