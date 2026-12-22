@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.128.0 (22 Aralık 2026)
 
-- Yurt dışı mağazasının Satışlar sayfası artık satırların AsilPOS'tan geldiğini söylüyor ve ayı ürüne göre topluyor: rengi ya da bedeni farklı ürünler ayrı satırda, özellikleri ve stok koduyla görünüyor. Hangi ürün olduğu bilinmeyen eski birleşik satırlar "Bağsız satırlar" bölümünde duruyor, ay toplamı değişmiyor. Sayfa mağazanın dilinde. Geçiş günü girilmemişse elle satır yazmak yerine sayfanın ne zaman dolacağı ve nereye bakılacağı yazıyor; mağazaya yeni elle satır eklenemiyor, önceden yazılmış satır silinebiliyor. Kafelerde ve Türkiye'deki mağazalarda hiçbir şey değişmedi.
+- Yurt dışı mağazasının Satışlar sayfası artık satırların AsilPOS'tan geldiğini söylüyor ve ayı ürüne göre topluyor: rengi ya da bedeni farklı ürünler ayrı satırda, özellikleri ve stok koduyla görünüyor. Hangi ürün olduğu bilinmeyen eski birleşik satırlar "Bağsız satırlar" bölümünde duruyor, ay toplamı değişmiyor. Sayfa mağazanın dilinde. Geçiş günü girilmemişse elle satır yazmak yerine sayfanın ne zaman dolacağı ve nereye bakılacağı yazıyor; mağazaya yeni elle satır eklenemiyor, önceden yazılmış satır sayılmaya devam ediyor ve silinebiliyor. Geçiş günü ay ortasında girilirse o ayda elle yazılmış satırlarla kasanın geçişten sonraki günleri birlikte sayılıyor. Kasa raporlarından gelen kart komisyonu ve ay bilgisi geçiş günü girilmeden de görünüyor. Kafelerde ve Türkiye'deki mağazalarda hiçbir şey değişmedi.
 
 ## 0.127.0 (22 Aralık 2026)
 

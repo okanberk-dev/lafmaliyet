@@ -727,8 +727,9 @@ export async function saveLine(input: { id: number | null; month: string; posNam
     // küsurat reddedilir. Türkiye ürününe bağlanma ve ad hafızası yabancı şubede aşağıda (P7) reddedilir
     const para = lineBranch ? await kayitParasi(lineBranch) : null;
     if (para && kesirAsar(data.revenue, para)) throw new UserError(KESIRSIZ_TUTAR);
-    // Yurt dışı mağazasına yeni elle satır yazılmaz, geçiş günü boşken de: satışlar kasanın gün sonlarından gelir, iki kez
-    // sayılırdı (ekran satır eklemeyi sunmaz; açık kalmış eski sekme burada durur)
+    // Yurt dışı mağazasına yeni elle satır yazılmaz, geçiş günü boşken ve ondan önceki ayda da: satışların kaynağı kasanın gün
+    // sonlarıdır, ekran satır eklemeyi sunmaz (açık kalmış eski sekme burada durur). Önceden yazılmış satır
+    // sayılmaya devam eder: geçiş gününden önceki ayda tek kaynaktır, iki kez sayılma yalnız geçiş ayında (elleSatirNotu)
     if (!input.id && lineBranch && para && yabanciParada(para.birim)) {
       const sube = await getBranch(getDb(), lineBranch);
       if (isTuruOf(sube?.businessType) === "perakende") throw new UserError(magazaSatisMetinleri(sube?.locale).elleEklenmez);

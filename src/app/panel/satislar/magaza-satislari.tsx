@@ -9,7 +9,7 @@ import { EmptyState, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import type { SalesLine } from "@/lib/calc/types";
 import { magazaSatisDurumu, magazaSatisGruplari } from "@/lib/perakende/satis-gruplari";
-import { magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
+import { elleSatirNotu, magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
 import { ALT_BIRIM } from "@/lib/perakende/katalog";
 import { miktarMetni } from "@/lib/perakende/urun-ekrani";
 import { fiyatMetni } from "@/lib/perakende/urun-metin";
@@ -22,9 +22,10 @@ import { MagazaSatisTablosu } from "./magaza-satis-tablosu";
 /**
  * Yurt dışı mağazasının Satışlar'ı (docs/PARA-BICIMI.md › Mağazanın Satışlar'ı): satırlar AsilPOS'un gün sonlarından, perakende
  * ürün kimliğine göre toplanır (src/lib/perakende/satis-gruplari.ts); kimliksiz kalan "Bağsız satırlar" bölümünde. Elle satır
- * eklenmez: geçiş günü boşken satır yerine kurulumu söyleyen boş durum. Ay bilgisi formu (`ayBilgisi`) o zaman yalnız elle
- * yazılmış değeri varsa çizilir. Önceden elle yazılmış satır bağsız bölümde durur ve silinebilir. Metinler ve sayı biçimi
- * şubenin dilinde; form Satışlar'ın ortak bileşenidir (Türkçe)
+ * eklenmez: geçiş günü boşken satır yerine kurulumu söyleyen boş durum. O zaman kasa raporlarından gelenler yine çizilir: kart
+ * komisyonu ve, elle ya da raporlardan değeri varsa, ay bilgisi formu (`ayBilgisi`). Önceden elle yazılmış satır bağsız
+ * bölümde durur ve silinebilir; notu ayın durumuna göre (elleSatirNotu). Metinler ve sayı biçimi şubenin dilinde; form
+ * Satışlar'ın ortak bileşenidir (Türkçe)
  */
 export async function MagazaSatislari({
   sube,
@@ -36,7 +37,7 @@ export async function MagazaSatislari({
   komisyon,
   oranBiliniyor,
   ayBilgisi,
-  ayBilgisiElle,
+  ayBilgisiVar,
 }: {
   sube: { id: string; name: string; country?: string | null; currency?: string | null; locale?: string | null };
   aylar: string[];
@@ -48,7 +49,8 @@ export async function MagazaSatislari({
   /** Ülkenin KDV oranı biliniyor: KDV hariç ciro ve kâr Genel bakış'ta ve Gelir-gider'de var */
   oranBiliniyor: boolean;
   ayBilgisi: ReactNode;
-  ayBilgisiElle: boolean;
+  /** Ayın elle ya da kasa raporlarından gelen bir değeri var */
+  ayBilgisiVar: boolean;
 }) {
   const dil = sube.locale === "en" ? "en" : "tr";
   const m = magazaSatisMetinleri(dil);
@@ -59,6 +61,9 @@ export async function MagazaSatislari({
   const durum = magazaSatisDurumu(month, gecisGunu);
   const { cesitler, bagsiz } = magazaSatisGruplari(satirlar, await satisUrunleri(sube.id, satirlar));
   const satirVar = satirlar.length > 0;
+  const sayac = durum !== "gecis-yok" || satirVar;
+  const gecisMetni = gecisGunu === null ? null : tarih(gecisGunu, { day: "numeric", month: "long", year: "numeric" });
+  const elleNotu = bagsiz.some((b) => b.elle) ? elleSatirNotu(m, durum, gecisMetni) : null;
 
   const bos =
     durum === "gecis-yok" ? (
@@ -73,7 +78,7 @@ export async function MagazaSatislari({
         }
       />
     ) : durum === "once" ? (
-      <EmptyState icon={<CalendarClock />} title={m.once} description={m.onceAciklama(tarih(gecisGunu!, { day: "numeric", month: "long", year: "numeric" }))} />
+      <EmptyState icon={<CalendarClock />} title={m.once} description={m.onceAciklama(gecisMetni!)} />
     ) : (
       <EmptyState icon={<ListChecks />} title={m.satirYok} description={m.satirYokAciklama} />
     );
@@ -82,19 +87,23 @@ export async function MagazaSatislari({
     <div lang={dil}>
       <PageHeader title={m.baslik} path="/panel/satislar" description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
 
-      {bagsiz.some((b) => b.elle) ? <Notice tone="warn" size="sm" className="mb-4" title={m.elleBaslik} text={m.elleAciklama} /> : null}
+      {elleNotu ? <Notice tone={elleNotu.tone} size="sm" className="mb-4" title={m.elleBaslik} text={elleNotu.text} /> : null}
 
-      {durum !== "gecis-yok" || satirVar ? (
+      {sayac || komisyon ? (
         <>
-          <Notice tone="neutral" size="sm" className="mb-4" title={m.notBaslik} text={oranBiliniyor ? m.notOranli : m.not} />
+          {sayac ? <Notice tone="neutral" size="sm" className="mb-4" title={m.notBaslik} text={oranBiliniyor ? m.notOranli : m.not} /> : null}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6">
-            <Stat
-              icon={<Banknote />}
-              label={m.ciro}
-              value={tutar(toplam.revenue)}
-              sub={m.ciroAlt(tarih(`${month}-01`, { month: "long", year: "numeric" }), cesitler.length + bagsiz.length)}
-            />
-            <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet} sub={m.satilanAlt(cesitler.length)} />
+            {sayac ? (
+              <>
+                <Stat
+                  icon={<Banknote />}
+                  label={m.ciro}
+                  value={tutar(toplam.revenue)}
+                  sub={m.ciroAlt(tarih(`${month}-01`, { month: "long", year: "numeric" }), cesitler.length + bagsiz.length)}
+                />
+                <Stat icon={<ShoppingBag />} label={m.satilan} value={miktarMetni(toplam.qty, yerel)} suffix={m.adet} sub={m.satilanAlt(cesitler.length)} />
+              </>
+            ) : null}
             <Stat
               icon={<CreditCard />}
               label={m.komisyon}
@@ -109,7 +118,7 @@ export async function MagazaSatislari({
         </>
       ) : null}
 
-      {durum !== "gecis-yok" || ayBilgisiElle ? (
+      {durum !== "gecis-yok" || ayBilgisiVar ? (
         <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12" lang="tr">
           {ayBilgisi}
         </div>

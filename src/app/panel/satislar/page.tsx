@@ -564,7 +564,7 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
         komisyon={komisyon}
         oranBiliniyor={oran !== null}
         ayBilgisi={ayBilgisi}
-        ayBilgisiElle={Object.values(infoValues).some((v) => v !== null)}
+        ayBilgisiVar={[...Object.values(infoValues), ...Object.values(formInfo?.kasa?.values ?? {})].some((v) => v !== null)}
       />
     );
   }

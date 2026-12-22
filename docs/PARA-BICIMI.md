@@ -578,8 +578,14 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     satır, hizmet, katalogda olmayan kimlik, elle yazılmış eski satır) "Bağsız satırlar"da; iki bölümün toplamı ayın toplamı.
     Okuma sorgusu ve veri kümesi değişmedi.
   - **Elle satır yok:** geçiş günü boşken "kasa kurulup geçiş günü girilince dolar" boş durumu (Ayarlar › AsilPOS
-    bağlantısıyla); `saveLine` da mağazanın yeni elle satırını reddeder. Önceden yazılmış satır uyarıyla gösterilir, silinir.
-    Ay bilgisi formu geçiş günü boşken yalnız elle yazılmış değeri varsa çizilir.
+    bağlantısıyla); `saveLine` da mağazanın yeni elle satırını reddeder. Önceden yazılmış satır sayılır, silinebilir (silinen
+    yeniden yazılamaz). Geçiş günü boşken kart komisyonu ve ay bilgisi formu, kasa raporlarından (form elle de) değeri varsa
+    yine çizilir; sıfır ciro ve adet sayacı çizilmez.
+  - **Elle satırın notu** ayın durumuna göre (`elleSatirNotu`): geçiş günü yokken ve ondan önceki ayda "ayın cirosu yalnız bu
+    satırlardan", silmek önerilmez; geçiş ayında iki kaynak birlikte sayılır, yalnız geçiş gününden sonraki satış iki kez
+    sayılabilir. Geçiş ayında elle satırların son günü kayda bakılmadan geçiş gününden önceki gündür (`magazaKapsami`,
+    `src/lib/sales-coverage.ts`): geçiş günü sonradan girilse de kasanın o günden sonraki günleri sayılır. Kafelerin ve
+    Türkiye'deki mağazaların kapsamı değişmedi.
   - **Metin:** `src/lib/perakende/satislar-metin.ts`, şubenin dilinde; sayı ve tutar şubenin yerel biçimiyle. Ay bilgisi formu ve
     ay seçici ortak bileşendir, Türkçe kalır (kişiye bağlı dil işi).
   - **Testler:** `tests/satislar-magaza-cesit.test.ts`, `tests/satislar-magaza-urunu-db.test.ts`, `tests/yabanci-rapor-db.test.ts`.

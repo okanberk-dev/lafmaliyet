@@ -89,6 +89,17 @@ describe("yabancı şubede Satışlar'ın kart komisyonu (PN06), veritabanında"
     assert.match(yazi, /Card 70,000\s+KES × POS rate 1\.5% \(Branches\)/);
   });
 
+  test("geçiş günü ve satış satırı yokken de komisyon ve ay bilgisi çizilir: ikisi kasa raporlarından", async () => {
+    const satirlar = await o.db.delete(s.salesLines).where(eq(s.salesLines.branchId, KENYA.id)).returning();
+    assert.ok(satirlar.length > 0);
+    const yazi = await nairobi();
+    assert.match(yazi, /Fills in once the till is set up and the switch-over day is entered/, "boş durum yerinde");
+    assert.equal(komisyonu(yazi), "1,050 KES");
+    assert.doesNotMatch(yazi, /Revenue \(incl\. VAT\)|Items sold/, "satır yokken sıfır ciro ve adet sayacı yok");
+    assert.match(yazi, /\d{4} bilgileri/, "ay bilgisi formu kasa raporlarının değerleriyle");
+    await o.db.insert(s.salesLines).values(satirlar);
+  });
+
   test("Tuzla ve Tümü: Nairobi'nin komisyonu yazılınca Satışlar bayt bayt aynı", async () => {
     const sonra = await turkiye();
     assert.equal(sonra.size, 2);

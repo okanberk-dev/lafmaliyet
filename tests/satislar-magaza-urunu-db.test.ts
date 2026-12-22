@@ -172,4 +172,51 @@ describe("Satışlar'da mağaza ürünü (PN07), veritabanında", { skip: !SERVE
     const onceki = (await import("../src/lib/reminders")).shiftMonth(o.ay, -1);
     assert.match(await sayfa({ ay: onceki }), /This month is before the switch-over day[\s\S]*?AsilPOS sales count from 1 /);
   });
+
+  test("Kenya mağazasının elle satırları: not ayın durumuna göre; geçiş günü sonradan girilince kasanın günleri de sayılır", async () => {
+    const b = KENYA.id;
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const gecis = async (switchDay: string | null) => {
+      await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay }, "Mağazanın elle satırları testi"));
+      await girisYap(o, o.users.admin, b);
+    };
+    const { d1, d2 } = o.seed;
+    const onceki = (await import("../src/lib/reminders")).shiftMonth(o.ay, -1);
+    await o.db.delete(s.salesLines).where(eq(s.salesLines.branchId, b));
+    await o.db.delete(s.posDailySales).where(eq(s.posDailySales.branchId, b));
+    await o.db.insert(s.months).values({ month: onceki, branchId: b }).onConflictDoNothing();
+    await o.db.insert(s.salesLines).values([
+      { month: o.ay, branchId: b, posName: "Elle Tabak", qty: 5, revenue: 3_000, sortOrder: 1 },
+      { month: onceki, branchId: b, posName: "Elle Kase", qty: 2, revenue: 800, sortOrder: 1 },
+    ]);
+    // d2 = geçişten önceki gün, d1 = geçiş günü
+    await o.db.insert(s.posDailySales).values([
+      { date: d2, branchId: b, posName: "Deneme Bardak", qty: 1, revenue: 100 },
+      { date: d1, branchId: b, posName: "Deneme Bardak", qty: 4, revenue: 400 },
+    ]);
+    const IKI_KEZ = /counted twice|Delete only/;
+    const TEK = /This month's revenue comes only from these lines/;
+
+    // Geçiş günü yok: kasanın günleri deneme, ay yalnız elle satırlardan; silmek önerilmez
+    await gecis(null);
+    const yok = await sayfa({ ay: o.ay });
+    assert.match(yok, TEK);
+    assert.doesNotMatch(yok, IKI_KEZ);
+    assert.match(yok, /Month total\s*5\s*3,000\s+KES/);
+
+    // Geçişten önceki ay: aynı not, geçiş gününü de söyler
+    await gecis(d1);
+    const once = await sayfa({ ay: onceki });
+    assert.match(once, TEK);
+    assert.match(once, /AsilPOS sales count from 24 /);
+    assert.doesNotMatch(once, IKI_KEZ);
+    assert.match(once, /Month total\s*2\s*800\s+KES/);
+
+    // Geçiş ayı, satırlar geçiş gününden önce yazılmış (kapsam kaydı yok): elle satır + geçiş gününden sonraki günler
+    const ay = await sayfa({ ay: o.ay });
+    assert.match(ay, /Month total\s*9\s*3,400\s+KES/, "kasanın geçiş gününden sonraki günü de toplamda");
+    assert.match(ay, IKI_KEZ);
+    assert.doesNotMatch(ay, TEK);
+  });
 });

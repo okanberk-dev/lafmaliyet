@@ -8,6 +8,8 @@
 
 import type { SubeDili } from "../sube-tipi";
 
+import type { MagazaSatisDurumu } from "./satis-gruplari";
+
 export interface MagazaSatisMetinleri {
   baslik: string;
   aciklama: string;
@@ -47,7 +49,10 @@ export interface MagazaSatisMetinleri {
   satirYokAciklama: string;
   // Elle girilmiş eski satır
   elleBaslik: string;
-  elleAciklama: string;
+  /** Geçiş günü yok ya da ay geçişten önce: satırlar ayın tek sayılan kaynağı */
+  elleTekKaynak: string;
+  /** Geçiş ayı: elle satırlar ve kasanın geçiş gününden itibaren günleri birlikte sayılır */
+  elleGecisAyi: (gun: string) => string;
   elle: string;
   /** Sunucu yeni elle satırı reddeder (src/server/actions/sales.ts saveLine) */
   elleEklenmez: string;
@@ -94,12 +99,13 @@ const TR: MagazaSatisMetinleri = {
   satirYok: "Bu ay için satış satırı yok",
   satirYokAciklama: "Kasanın gün sonları geldikçe dolar. Süren ayda gün, kasa raporu girilince sayılır.",
   elleBaslik: "Elle yazılmış satır var",
-  elleAciklama: "Bu ayda elle yazılmış satırlar kasanın günleriyle birlikte iki kez sayılabilir; aynı satış kasadan da geliyorsa satırı silin.",
+  elleTekKaynak: "Bu ayın cirosu yalnız bu satırlardan; kasanın bu aydaki günleri sayılmaz. Silinen satır ay toplamından düşer ve yeniden yazılamaz.",
+  elleGecisAyi: (gun) => `Kasanın günleri ${gun} gününden itibaren sayılır, bu satırlar ondan önceki satışlar içindir. O günden sonraki satış elle de yazıldıysa iki kez sayılır; yalnız o satırı silin.`,
   elle: "Elle",
   elleEklenmez: "Mağazanın satışları AsilPOS'un gün sonlarından gelir; elle satır eklenmez.",
   sil: (ad) => `Sil: ${ad}`,
   silBaslik: "Satır silinsin mi?",
-  silAciklama: (ad) => `${ad} bu aydan silinir.`,
+  silAciklama: (ad) => `${ad} bu aydan silinir, yeniden yazılamaz.`,
   silOnay: "Satırı sil",
   silindi: "Satır silindi",
   vazgec: "Vazgeç",
@@ -144,12 +150,13 @@ const EN: MagazaSatisMetinleri = {
   satirYok: "No sales lines for this month",
   satirYokAciklama: "It fills in as the till's end-of-day figures arrive. In the current month a day counts once its cash report is in.",
   elleBaslik: "Some lines were typed in",
-  elleAciklama: "Lines typed in for this month can be counted twice next to the till's days. Delete a line if the till also sends that sale.",
+  elleTekKaynak: "This month's revenue comes only from these lines; the till's days in this month are not counted. A deleted line leaves the month total and cannot be typed in again.",
+  elleGecisAyi: (gun) => `The till's days count from ${gun}; these lines are for sales before it. A sale from that day on that was also typed in is counted twice. Delete only that line.`,
   elle: "Typed in",
   elleEklenmez: "The store's sales come from the end of day on the AsilPOS till; lines are not typed in.",
   sil: (ad) => `Delete: ${ad}`,
   silBaslik: "Delete this line?",
-  silAciklama: (ad) => `${ad} will be removed from this month.`,
+  silAciklama: (ad) => `${ad} will be removed from this month and cannot be typed in again.`,
   silOnay: "Delete line",
   silindi: "Line deleted",
   vazgec: "Cancel",
@@ -161,4 +168,13 @@ const METINLER: Readonly<Record<SubeDili, MagazaSatisMetinleri>> = { tr: TR, en:
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function magazaSatisMetinleri(dil: string | null | undefined): MagazaSatisMetinleri {
   return dil === "en" ? METINLER.en : METINLER.tr;
+}
+
+/**
+ * Elle yazılmış satırların notu, ayın durumuna göre: geçiş günü yokken ve ondan önceki ayda satırlar tek kaynaktır, silmek
+ * önerilmez (yeniden yazılamaz); iki kez sayılma yalnız geçiş ayında olabilir. `gun`: geçiş gününün yazılışı
+ */
+export function elleSatirNotu(m: MagazaSatisMetinleri, durum: MagazaSatisDurumu, gun: string | null): { tone: "neutral" | "warn"; text: string } {
+  if (durum === "sayilir" && gun) return { tone: "warn", text: m.elleGecisAyi(gun) };
+  return { tone: "neutral", text: durum === "once" && gun ? `${m.elleTekKaynak} ${m.onceAciklama(gun)}` : m.elleTekKaynak };
 }

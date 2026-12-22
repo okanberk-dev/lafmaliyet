@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { magazaSatisDurumu, magazaSatisGruplari, type SatisUrunu } from "../src/lib/perakende/satis-gruplari";
-import { magazaSatisMetinleri } from "../src/lib/perakende/satislar-metin";
+import { elleSatirNotu, magazaSatisMetinleri } from "../src/lib/perakende/satislar-metin";
+import { asilposSalesCountFrom } from "../src/lib/asilpos/sales";
+import { magazaKapsami } from "../src/lib/sales-coverage";
 import type { SalesLine } from "../src/lib/calc/types";
 
 const M = "2026-12";
@@ -109,6 +111,44 @@ test("ayın durumu geçiş gününden: boşsa kurulum bekler, ay geçişten önc
   assert.equal(magazaSatisDurumu("2026-11", "2026-12-15"), "once");
   assert.equal(magazaSatisDurumu(M, "2026-12-15"), "sayilir");
   assert.equal(magazaSatisDurumu("2027-01", "2026-12-15"), "sayilir");
+});
+
+test("elle satırın notu ayın durumuna göre: silme ve iki kez sayılma yalnız geçiş ayında", () => {
+  const GUN = "15 Aralık 2026";
+  for (const dil of ["tr", "en"]) {
+    const m = magazaSatisMetinleri(dil);
+    const sil = /silin\.|\bdelete (a|only|that)\b/i;
+    const ikiKez = /iki kez|twice/;
+    // Geçiş günü yok, ay geçişten önce: satırlar ayın tek kaynağı, silinen geri yazılamaz
+    for (const durum of ["gecis-yok", "once"] as const) {
+      const n = elleSatirNotu(m, durum, durum === "once" ? GUN : null);
+      assert.equal(n.tone, "neutral", durum);
+      assert.match(n.text, /yalnız bu satırlardan|only from these lines/, durum);
+      assert.match(n.text, /yeniden yazılamaz|cannot be typed in again/, durum);
+      assert.doesNotMatch(n.text, sil, durum);
+      assert.doesNotMatch(n.text, ikiKez, durum);
+      assert.equal(n.text.includes(m.onceAciklama(GUN)), durum === "once", "geçiş günü yalnız ondan önceki ayda söylenir");
+    }
+    // Geçiş ayı: iki kaynak da sayılır, yalnız geçişten sonraki satış iki kez sayılabilir
+    const n = elleSatirNotu(m, "sayilir", GUN);
+    assert.equal(n.tone, "warn");
+    assert.match(n.text, ikiKez);
+    assert.match(n.text, sil);
+    assert.ok(n.text.includes(GUN));
+    assert.match(m.silAciklama("Ada"), /yeniden yazılamaz|cannot be typed in again/, "silme penceresi geri dönüşü olmadığını söyler");
+  }
+});
+
+test("mağazanın elle satırları geçiş ayında geçiş gününden önceki güne kadar: kasanın günleri kayda bakılmadan geçiş gününden sayılır", () => {
+  const satirlari = [{ month: M, branchId: "magaza" }];
+  const ilk = (kapsam: Record<string, string>) => asilposSalesCountFrom("2026-12-15", satirlari, magazaKapsami(kapsam, "2026-12-15"), "magaza");
+  assert.equal(ilk({}), "2026-12-15", "satırlar geçiş gününden önce yazılmış: kayıt yok");
+  assert.equal(ilk({ [M]: "2026-12-19" }), "2026-12-15", "geçiş günü sonradan öne alınmış");
+  assert.deepEqual(magazaKapsami({ "2026-11": "2026-11-20" }, "2026-12-15"), { "2026-11": "2026-11-20", [M]: "2026-12-14" }, "öteki aylar aynı");
+  // Geçiş günü yokken ve ayın 1'indeyken (liste o ay sayılmaz) kapsam değişmez
+  const kapsam = { [M]: "2026-12-19" };
+  assert.equal(magazaKapsami(kapsam, null), kapsam);
+  assert.equal(magazaKapsami(kapsam, "2026-12-01"), kapsam);
 });
 
 test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; satırların AsilPOS'tan geldiğini söyler, uymayan cümleler yok", () => {
