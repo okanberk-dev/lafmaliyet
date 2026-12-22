@@ -8,7 +8,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, tillBranches, tumuMu } from "@/lib/branches";
 import { priceProduct } from "@/lib/calc/engine";
 import { evaluateExpression } from "@/lib/calc/expr";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
@@ -134,8 +134,8 @@ async function OtherBranchRequests() {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const [requests, recipesAll, recipesHere] = await Promise.all([
     pendingOutOfScope(getDb(), scope),
-    scope === ALL_BRANCHES ? 0 : countPendingRequests(),
-    scope === ALL_BRANCHES ? 0 : countPendingRequests(scope),
+    tumuMu(scope) ? 0 : countPendingRequests(),
+    tumuMu(scope) ? 0 : countPendingRequests(scope),
   ]);
   const n = requests + Math.max(0, recipesAll - recipesHere);
   if (!n) return null;

@@ -13,7 +13,7 @@ import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { InfoTip, Skeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM, tumuMu } from "@/lib/branches";
 import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
 import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
@@ -480,7 +480,7 @@ async function SettingsContent() {
     db
       .select({ n: sql<number>`count(*) filter (where ${s.activityLog.branchId} is null)`.mapWith(Number) })
       .from(s.activityLog)
-      .where(scope === ALL_BRANCHES ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
+      .where(tumuMu(scope) ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
     // Bordronun saklı ayarları (işletme geneli; Personel bordrosu kartı): asgari ücret desteği modelde yok, kayıttan okunur
     loadPayrollSettings(),
     // Şirket tipi (aynı kayıt; Şirket tipi kartı)
@@ -501,10 +501,10 @@ async function SettingsContent() {
   const valuationScope = model.ds.branchView ? await areaScope("stok_degeri") : ALL_BRANCHES;
   // Firmanın modeli (şube kipinde, alan firmanınsa) ve ay listesi birbirini beklemez (G1-3)
   const [company, effectiveMonths] = await Promise.all([
-    model.ds.branchView && valuationScope === ALL_BRANCHES ? loadModel({ scope: valuationScope }) : model,
+    model.ds.branchView && tumuMu(valuationScope) ? loadModel({ scope: valuationScope }) : model,
     loadEffectiveMonths(model.firstDataMonth ?? null),
   ]);
-  const valuationBranch = valuationScope === ALL_BRANCHES ? null : (model.ds.branchView?.name ?? null);
+  const valuationBranch = tumuMu(valuationScope) ? null : (model.ds.branchView?.name ?? null);
   // Ay bazlı ayarların seçicisi ve bordro kurallarının uyarısı (docs/AYARLAR.md, src/lib/bordro/rules.ts)
   const nowMonth = model.ds.currentMonth ?? currentMonthTR();
   const legalSgk = rulesFor(Number(nowMonth.slice(0, 4))).rules.sgk.isverenOran;

@@ -1,5 +1,7 @@
 import "server-only";
 
+// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+
 import { QuestionError } from "@/lib/assistant/ask";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";

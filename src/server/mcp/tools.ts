@@ -1,5 +1,7 @@
 import "server-only";
 
+// yönetici-kapsamı: kapali dosya: Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12)
+
 import type { z } from "zod";
 
 import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";

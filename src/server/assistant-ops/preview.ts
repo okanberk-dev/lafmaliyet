@@ -1,5 +1,7 @@
 import "server-only";
 
+// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+
 import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 

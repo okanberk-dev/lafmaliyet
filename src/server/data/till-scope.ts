@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, exists, gte, isNull, type SQL } from "drizzle-orm";
 
-import { ALL_BRANCHES, namedTill, selectedChannel, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { namedTill, selectedChannel, toplamaSubeleri, type BranchRow, tumuMu } from "@/lib/branches";
 import { businessDate, DAY_TURN_HOUR } from "@/lib/cash-report";
 import { tillScope, type TillScope } from "@/lib/asilpos/kasa";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
@@ -54,7 +54,7 @@ export async function loadTillScopes(db: Pick<DB, "select"> = getDb(), now: Date
   // "Tümü"nün kasaları ana para birimindekiler (P4, P6): menü ve fiyat Türkiye'nindir, yabancı para birimli şubenin kasası
   // "Tümü"nün listesinde (zil, Bugün, haftalık özetin kasa fiyatı maddesi) yer almaz; o şube seçiliyken kendi kasası
   const tills = toplamaSubeleri(branches);
-  if (scope !== ALL_BRANCHES || tills.length < 2) return [await loadTillScope(db, now)];
+  if (!tumuMu(scope) || tills.length < 2) return [await loadTillScope(db, now)];
   const switchDays = await loadSwitchDays(db);
   return tills.map((b) => branchTill(switchDays, b.id, now, branches));
 }

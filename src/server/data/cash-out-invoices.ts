@@ -2,7 +2,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, notExists, notInAr
 import { z } from "zod";
 
 import { supplierResolver } from "@/app/panel/tedarikciler/logic";
-import { ALL_BRANCHES, type BranchRow, type BranchScope, tumuDisindakiSubeIdleri } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, tumuDisindakiSubeIdleri, kapsamIcerir } from "@/lib/branches";
 import { CASH_OUT_INVOICE_WINDOW, cashOutInvoiceDay, matchCashOutInvoices, nameKey, sameStoreName, type CashOutDocType } from "@/lib/cash-outs";
 import { addDays, todayTR } from "@/lib/reminders";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -114,12 +114,13 @@ export function scopeCashOutInvoiceState<S extends { pending: readonly { branchI
   /** Şube kütüğü ("Tümü"de yabancı para birimli şubeleri ayırmak için; verilmezse süzülmez: eski çağrı, test) */
   branches: readonly Pick<BranchRow, "id" | "currency" | "sortOrder" | "name" | "deletedAt">[] = [],
 ): S {
+  // yönetici-kapsamı: sube genel "Tümü"; kapsamlı yöneticinin kümesi aşağıda satır satır süzülür
   if (scope === ALL_BRANCHES) {
     const yabanci = new Set(tumuDisindakiSubeIdleri(branches));
     if (!yabanci.size) return state;
     return { ...state, pending: state.pending.filter((r) => !yabanci.has(r.branchId)), duplicates: state.duplicates.filter((r) => !yabanci.has(r.branchId)) };
   }
-  return { ...state, pending: state.pending.filter((r) => r.branchId === scope), duplicates: state.duplicates.filter((r) => r.branchId === scope) };
+  return { ...state, pending: state.pending.filter((r) => kapsamIcerir(scope, r.branchId)), duplicates: state.duplicates.filter((r) => kapsamIcerir(scope, r.branchId)) };
 }
 
 /**

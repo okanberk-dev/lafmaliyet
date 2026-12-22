@@ -22,7 +22,7 @@ import { EPS, METHOD_LABEL, round2 } from "@/lib/cari/balance";
 import { branchPayments } from "@/lib/cari/branch-account";
 import type { ForeignCredit } from "@/lib/cari/statement";
 import { tl } from "@/lib/format";
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
 import { invoiceInScope } from "@/lib/invoice-branch";
 import type { InvoiceCategory } from "@/lib/invoice-categories";
 import { candidateOf, KASA_LOOKBACK_DAYS, kasaMatches, linkCandidates, type KasaLine, type LinkCandidate } from "@/lib/cari/match";
@@ -532,7 +532,7 @@ export async function loadCariExport(scope: BranchScope = ALL_BRANCHES, shared?:
   const entries = await loadCardEntries();
   if (!entries.debts.length && !entries.payments.length) return [];
   const db = getDb();
-  const branchMode = scope !== ALL_BRANCHES;
+  const branchMode = !tumuMu(scope);
   const sharedOn = !branchMode || (shared ?? (await sharedShownFor(scope)));
   const cardIds = [...new Set([...entries.debts, ...entries.payments].map((e) => e.supplierId))];
   const invoiceIds = [...new Set([...entries.allocations.flatMap((a) => (a.invoiceId !== null ? [a.invoiceId] : [])), ...entries.debts.flatMap((d) => (d.invoiceId !== null ? [d.invoiceId] : []))])];

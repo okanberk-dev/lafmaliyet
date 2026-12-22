@@ -18,6 +18,7 @@ import {
   branchSourceError,
   BRANCH_COOKIE,
   epostaGecerli,
+  ALL_BRANCHES,
   parseBranchScope,
   posRateError,
   type BranchKind,
@@ -26,6 +27,7 @@ import {
 import { anaAdminEmail } from "@/lib/asil-yonetici";
 import { AD_TUTMUYOR, adOnayiTutar, FATURA_ENGELI, geriAlmaHatasi, KAPALI_AY_ENGELI, kaliciSilmeHatasi, SILINENLERDE_CAKISMA, silmeYolu, tasimaHatasi } from "@/lib/sube-silme";
 import { kurulumHesabiBaglanir, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
+import { KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
 import {
   IS_TURLERI,
@@ -64,7 +66,7 @@ import { saveIlkPersonel } from "@/server/asilpos/ilk-personel";
 import { loadKasaDurumu, writeHazirlik } from "@/server/asilpos/kasa-durumu";
 import { issueInstallCode, revokePendingInstalls, sendInstallMail } from "@/server/asilpos/kurulum";
 import { yeniSubeKipiniYaz } from "@/server/asilpos/menu";
-import { kutukDegisti, staffBranchLock } from "@/server/branch-scope";
+import { gorunurSubeler, kutukDegisti, staffBranchLock } from "@/server/branch-scope";
 import { branchSettingsCloseError, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
 import { closedMonthsLocked } from "@/server/closed-period";
@@ -1119,16 +1121,21 @@ export async function purgeBranch(input: z.input<typeof purgeInput>) {
  * Panelin şube seçimini çereze yazar (docs/SUBE.md › Seçici). Yalnız görünümü süzer, YETKİ VERMEZ: her uç ayrıca
  * `requireAdmin`/`requireUser` ile korunur, bu yüzden personel de kendi ekranlarında şube değiştirebilir.
  * Tanınmayan ya da pasif kimlik "hepsi"ye düşer (`parseBranchScope`), yani çerezde hiçbir zaman çöp durmaz.
+ * Şubelerle sınırlı yönetici yalnız kendi açık şubelerini ve "Tümü"yü (şubelerinin toplamı) seçer; başka kimlik
+ * reddedilir, "Tümü"ye düşürülmez (docs/ROLLER.md › Şubelerle sınırlı yönetici)
  */
 export async function chooseBranchScope(input: unknown) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("sube");
     const { scope } = scopeInput.parse(input);
     // Şubesi seçilmiş personel başka şubeye geçemez (seçim zaten kişinin şubesinde kilitli, src/server/branch-scope.ts).
     // Kilitsiz personel mağaza ve yurt dışı şubesini seçemez: seçim "Tümü"ye düşer (KP-56 kural b, seciciSubeleri)
     const kilit = await staffBranchLock();
+    const g = kapsamliMi(me) ? await gorunurSubeler() : null;
+    // yönetici-kapsamı: sube "Tümü" ya da kişinin açık şubesi; başka kimlik reddedilir
+    if (g && scope !== ALL_BRANCHES && !g.subeler.some((b) => b.id === scope)) throw new UserError(KAPSAM_METINLERI[g.kapsamli!.dil].SECIM);
     const secim = parseBranchScope(scope, seciciSubeleri(await listBranches(), me, kilit));
-    if (kilit && secim !== kilit) throw new UserError("Şubeniz yönetici tarafından belirlendi; başka şubeye geçemezsiniz");
+    if (!g && kilit && secim !== kilit) throw new UserError("Şubeniz yönetici tarafından belirlendi; başka şubeye geçemezsiniz");
     (await cookies()).set(BRANCH_COOKIE, secim, {
       httpOnly: true,
       sameSite: "lax",

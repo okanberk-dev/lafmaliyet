@@ -92,7 +92,7 @@ test("şube görünümünde işletmenin toplamı olan hücreler yazılamaz (devi
   assert.equal(tek.get("shared:total"), false, "bilgi satırı yazılmaz");
   // Sunucu da reddeder: şube seçiliyken işletmenin hücresi yazılmaz
   const eylem = oku("src/server/actions/pnl.ts");
-  assert.match(eylem, /companyPnlKey\(key\) && \(await currentBranchScope\(\)\) !== ALL_BRANCHES\) throw new UserError/);
+  assert.match(eylem, /companyPnlKey\(key\) && !kapsamIcerir\(await currentBranchScope\(\), null\)\) throw new UserError/);
 });
 
 test("Tümü: aynı ayın aynı malzemesi her şubeden bir satır; işletmenin stoğu toplamdır (birim farkı çevrilir)", () => {
@@ -123,13 +123,13 @@ test("veri yükleyici: şube süzgeci her tabloda, giderde işletme geneli de; o
   // Yabancı para birimli şubede sharedHidden hep açık (işletme geneli kalem gelmez; P4)
   assert.match(d, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\) \|\| yabanci;/);
   assert.match(d, /branch === null \? f\.branchId === null \|\| !yabanciIds\.has\(f\.branchId\) : f\.branchId === null \? !sharedHidden : f\.branchId === branch\.id/);
-  assert.match(d, /scope === ALL_BRANCHES \|\| branch\?\.kind === "online" \? loadSiteSales\(\) : Promise\.resolve\(\[\]\)/);
+  assert.match(d, /kapsamIcerir\(scope, ONLINE_BRANCH_ID\) \|\| branch\?\.kind === "online" \? loadSiteSales\(\) : Promise\.resolve\(\[\]\)/);
   assert.match(d, /branchView: branch \? \{ id: branch\.id, name: branch\.name, kind: branch\.kind \} : null/);
   assert.match(d, /opts\.scope === undefined \? readDataset\(\) : withBranchScope\(opts\.scope, readDataset\)/);
   // AsilPOS gün sonları da şubeye göre (kasa raporu, satış, ikram)
   assert.match(oku("src/server/data/asilpos-sales.ts"), /currentParaBranchWhere\(d\.branchId\)/);
   // İkram okuması para koşulunu şubelerin para biriminin okunduğu kütükle kurar (P7: çağıranın verdiği ya da isteğinki)
-  assert.match(oku("src/server/data/asilpos-ikram.ts"), /paraBranchWhere\(s\.posDayReports\.branchId, scope, scope === ALL_BRANCHES \? subeler : \[\]\)/);
+  assert.match(oku("src/server/data/asilpos-ikram.ts"), /paraBranchWhere\(s\.posDayReports\.branchId, scope, tumuMu\(scope\) \? subeler : \[\]\)/);
   assert.match(oku("src/server/data/cash-reports.ts"), /lte\(s\.posDayReports\.date, to\) : undefined, await currentParaBranchWhere\(s\.posDayReports\.branchId\)/);
 });
 

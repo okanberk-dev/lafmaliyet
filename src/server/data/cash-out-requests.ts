@@ -481,6 +481,7 @@ export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_
     .from(r)
     .where(and(eq(r.status, "pending"), inArray(r.kind, ["kasa-cikan", "foto-kaldir"]), or(isNull(r.expiresAt), gt(r.expiresAt, now))))
     .orderBy(asc(r.createdAt));
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi requestInScope ile süzülür
   const branchOf = scope === ALL_BRANCHES || !rows.length ? null : await requestBranches(db, rows);
   const live = await silinenSubeIstekleriniDusur(db, branchOf ? rows.filter((x) => requestInScope(branchOf.get(x.id) ?? null, scope)) : rows);
   if (!live.length) return null;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import { tl } from "@/lib/format";
 
 /**
@@ -44,7 +44,7 @@ export function withProfitTarget(value: unknown, scope: string, amount: number |
 
 /** Kapsamın ekrandaki adı: "Tümü" ya da şubenin adı */
 export function profitTargetScopeName(scope: string, branches: readonly { id: string; name: string }[]): string {
-  if (scope === ALL_BRANCHES) return "Tümü";
+  if (tumuMu(scope)) return "Tümü";
   return branches.find((b) => b.id === scope)?.name ?? scope;
 }
 

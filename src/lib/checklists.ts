@@ -8,7 +8,7 @@
 
 import type { DigestBox } from "@/server/notify/digest-template";
 
-import { ALL_BRANCHES, type BranchScope } from "./branches";
+import { type BranchScope, kapsamIcerir } from "./branches";
 import { businessDate, DAY_TURN_HOUR } from "./cash-report";
 import { num } from "./format";
 import { KEEP_DAYS } from "./photo-rules";
@@ -144,8 +144,7 @@ export interface ChecklistLite {
  * kurala girmez: kaydı hep listenin şubesindedir.
  */
 export function sharedRunBranches(scope: BranchScope, physical: readonly string[]): string[] {
-  if (scope === ALL_BRANCHES) return [...physical];
-  return physical.includes(scope) ? [scope] : [];
+  return physical.filter((id) => kapsamIcerir(scope, id));
 }
 
 /**

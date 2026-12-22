@@ -21,6 +21,7 @@ import {
   type DocAlert,
   type DocInput,
 } from "@/lib/staff-docs";
+import { branchWhere } from "@/server/branch-scope";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 import { regroupable, type DigestExtraLoad } from "@/server/notify/digest-template";
@@ -64,7 +65,7 @@ export interface StaffDocRow {
   superseded: boolean;
 }
 
-const scopeWhere = (scope: BranchScope) => (scope === ALL_BRANCHES ? undefined : eq(s.staff.branchId, scope));
+const scopeWhere = (scope: BranchScope) => branchWhere(s.staff.branchId, scope);
 
 /** Kapsamdaki kişiler (Maaşlar'daki sırayla): belge ve avans ekranlarının kişi listesi */
 export async function listScopeStaff(db: DB, scope: BranchScope = ALL_BRANCHES) {

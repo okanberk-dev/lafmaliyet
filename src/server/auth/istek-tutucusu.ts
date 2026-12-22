@@ -1,5 +1,3 @@
-import "server-only";
-
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cache } from "react";
 
@@ -16,10 +14,18 @@ import type { KapsamKisisi } from "@/lib/yonetici-kapsami";
  * - sayfa çiziminde React `cache` (çizimin bütün bileşenleri aynı nesneyi görür).
  *
  * İkisi de yoksa (sarılmamış eylem ya da rota) tutucu null'dur: kapsamlı yöneticinin oturumu açılmaz (`KapsamTutucusuYok`),
- * kapsam okunamadan "Tümü"ye düşülmez (kapalı kalır)
+ * kapsam okunamadan "Tümü"ye düşülmez (kapalı kalır).
+ *
+ * "server-only" değildir: kıskaç (src/server/kapsam-kosulu.ts) betiklerin de yüklediği çekirdeklerde çalışır. İstemciye
+ * giremez (node:async_hooks)
  */
 export interface IstekTutucusu {
   kisi?: KapsamKisisi;
+  /**
+   * Bu istekte kapsamsız bir hesabın oturumu (ya da konsol oturumu) okundu. Şube kütüğünün süzgeci (src/server/branches.ts ›
+   * listBranches) oturumu ikinci kez okumadan buna bakar
+   */
+  okundu?: true;
 }
 
 /** Eylemin ve rota işleyicisinin tutucusu */

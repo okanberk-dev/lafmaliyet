@@ -6,7 +6,7 @@
  * Saf: DOM'a ve Next'e bağlı değil; tests/barkod-okuyucu.test.ts doğrudan çalıştırır.
  */
 
-import { ALL_BRANCHES, type BranchScope } from "../branches";
+import { tumuMu, type BranchScope } from "../branches";
 import { type BranchFeature, hasFeature } from "../branch-features";
 import { isTuruOf } from "../sube-tipi";
 
@@ -24,6 +24,6 @@ export function okuyucuEtkin(sube: OkuyucuSubesi | null | undefined): boolean {
 
 /** Seçili kapsamda okuyucu etkin mi: yalnız tek şube seçiliyken o şubeye göre; "Tümü"de false */
 export function okuyucuKapsamdaEtkin(kapsam: BranchScope, subeler: readonly OkuyucuSubesi[]): boolean {
-  if (kapsam === ALL_BRANCHES) return false;
+  if (tumuMu(kapsam)) return false;
   return okuyucuEtkin(subeler.find((b) => b.id === kapsam));
 }

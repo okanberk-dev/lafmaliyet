@@ -3,7 +3,7 @@ import "server-only";
 import { asc, desc, eq, sql } from "drizzle-orm";
 
 import { groupSuppliers, summarize, supplierResolver, type PaymentMethod, type SupplierCard, type SupplierGroup, type SupplierRef } from "@/app/panel/tedarikciler/logic";
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
 import { addDays, todayTR } from "@/lib/reminders";
 import { accountOf, type CariAccount } from "@/lib/cari/account";
 import type { CariMethod } from "@/lib/cari/balance";
@@ -221,7 +221,7 @@ export type LedgerGroup = SupplierGroup<LedgerRow, SupplierCard> & {
 export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts: { keepAll?: boolean; shared?: boolean } = {}) {
   const [cards, invoices, notify, entries, cats] = await Promise.all([loadSupplierCards(), loadLedgerInvoices(), loadNotifySettings(), loadCardEntries(), loadInvoiceCategories(getDb())]);
   const today = todayTR();
-  const single = scope === ALL_BRANCHES ? null : scope;
+  const single = tumuMu(scope) ? null : scope;
   // İşletme geneli kayıtlar (işletme geneli fatura, faturasız borç, hesaptaki para) şube kipinde yalnız İşletme geneli kayıtlar
   // alanı "Tutarla göster" kipindeyse bakiyede ve İşletme geneli satırında; "Yalnız not" kipinde (varsayılan) yalnız sayıda
   // (`sharedHidden`; şube ayrımı 2, 2 Aralık 2026). `opts.shared` verilmezse kişinin tercihi (sharedShownFor)

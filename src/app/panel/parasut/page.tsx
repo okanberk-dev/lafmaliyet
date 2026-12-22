@@ -7,7 +7,7 @@ import { HashScroll } from "@/components/panel/hash-scroll";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { ALL_BRANCHES, BRANCH_PARAM, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM, tillBranches, tumuMu } from "@/lib/branches";
 import { parasutKey, type ParasutAccountInfo } from "@/lib/parasut/accounts";
 import { taxConfirmCopy } from "@/lib/parasut/company";
 import { missingSettings, settingsView } from "@/lib/parasut/settings";
@@ -270,7 +270,7 @@ async function ParasutContent() {
   const info = accounts.find((a) => a.id === account) ?? { id: account, name: account, users: [] };
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
   const accountView = many ? { ...info, usersNames: info.users.map(nameOf) } : null;
-  const scopeName = scope === ALL_BRANCHES ? null : nameOf(scope);
+  const scopeName = tumuMu(scope) ? null : nameOf(scope);
   // Ayrı hesabın (yalnız sahibi şube kullanıyor) faturalarının şubesi: Bağlantı kartındaki seçim
   const ownAccount = many && info.users.length === 1 && info.users[0] === info.id;
   // Onay penceresinin metni (işlem geçmişine düşen not sunucuda kalır)
@@ -293,7 +293,7 @@ async function ParasutContent() {
         scopeNotice={
           accountView ? (
             <>
-              <AccountNotice account={accountView} accounts={accounts} all={scope === ALL_BRANCHES} scopeName={scopeName} />
+              <AccountNotice account={accountView} accounts={accounts} all={tumuMu(scope)} scopeName={scopeName} />
               {unassigned.count ? (
                 <Notice
                   tone="warn"
@@ -318,7 +318,7 @@ async function ParasutContent() {
         accountName={many ? info.name : null}
         // Seçili şube hesabı başka şubeden kullanıyor ("Tuzla ile aynı"): bağlantı kartı salt okunur, düzenleme sahibinde
         linkedFrom={
-          many && scope !== ALL_BRANCHES && scope !== account
+          many && !tumuMu(scope) && scope !== account
             ? { branchName: nameOf(scope), ownerName: info.name, href: `/panel/parasut?${BRANCH_PARAM}=${encodeURIComponent(account)}` }
             : null
         }

@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql, typ
 import type { ZodError } from "zod";
 
 import { STORE_VAT_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { paraBicimi } from "@/lib/format";
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
@@ -234,7 +234,7 @@ export async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi
 export async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolean, yetenekler: readonly Capability[] = ["katalog.yonet"]): Promise<KatalogSubesi> {
   if (!yetenekler.some((y) => can(kisi.role, y))) throw new UserError(yetenekler.includes("stok.say") ? URUN_BULMA_YETKI_YOK : KATALOG_YETKI_YOK);
   if (magazadaSubesiz(kisi)) throw new UserError(KATALOG_SUBESIZ);
-  if (!subeId || subeId === ALL_BRANCHES) throw new UserError(KATALOG_TUMU);
+  if (!subeId || tumuMu(subeId)) throw new UserError(KATALOG_TUMU);
   // İstemciden gelen kimlik: metin değilse ya da denetim karakteri (NUL) taşıyorsa şube yoktur (veritabanına gitmez)
   if (typeof subeId !== "string" || denetimKarakteriVar(subeId)) throw new UserError("Şube bulunamadı");
   const sube = await subeOku(db, subeId);

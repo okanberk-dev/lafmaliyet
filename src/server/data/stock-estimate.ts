@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import { ALL_BRANCHES, defaultTill, kapsamKasalari, tillBranches, toplamaSubeleri, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, defaultTill, kapsamKasalari, tillBranches, toplamaSubeleri, type BranchScope, tumuMu } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
@@ -389,6 +389,6 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
     }),
     total: list.length,
     unassigned: open.length,
-    ...(scope === ALL_BRANCHES ? {} : { elsewhere }),
+    ...(tumuMu(scope) ? {} : { elsewhere }),
   };
 }

@@ -1,8 +1,9 @@
 import { eq, or, type SQL } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, isKume } from "@/lib/branches";
 
 import { schema as s } from "./db";
+import { kiskac, kumeKosulu, ortakGorunur } from "./kapsam-kosulu";
 
 /**
  * Faturanın şube koşulu (docs/SUBE.md › Faturanın şubesi; kural src/lib/invoice-branch.ts invoiceInScope): "Tümü"de
@@ -15,6 +16,12 @@ import { schema as s } from "./db";
  * Varsayılan true (eşitleme, betikler ve eski çağrılar bugünkü kuralla); ekranların yükleyicileri kipi kendileri verir
  */
 export function invoiceScopeWhere(scope: BranchScope, shared = true): SQL | undefined {
-  if (scope === ALL_BRANCHES) return undefined;
-  return shared ? or(eq(s.invoices.branchId, scope), eq(s.invoices.companyWide, true)) : eq(s.invoices.branchId, scope);
+  // Kıskaç (K20): kapsamlı yöneticinin isteğinde kapsam onun şubeleriyle kesişir; şubesiz fatura (işletme geneli, şubesi
+  // seçilmemiş) yalnız bütün Türk lirası şubeleri onunsa
+  const k = kiskac(scope);
+  if (isKume(k)) return kumeKosulu(s.invoices.branchId, k, true);
+  // yönetici-kapsamı: sube kıskaçtan geçmiş kapsam
+  if (k === ALL_BRANCHES) return undefined;
+  const ortak = shared && ortakGorunur();
+  return ortak ? or(eq(s.invoices.branchId, k), eq(s.invoices.companyWide, true)) : eq(s.invoices.branchId, k);
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, gte, inArray, lte } from "drizzle-orm";
 
-import { ALL_BRANCHES, kapsamKasalari } from "@/lib/branches";
+import { kapsamKasalari, tumuMu } from "@/lib/branches";
 import type { Model } from "@/lib/calc/engine";
 import {
   icgoruBirlestir,
@@ -121,7 +121,7 @@ async function modelOlgulariOf(
     }
   };
   // Tek şube seçiliyken verilen model o şubenin görünümüdür (şube kimliği tutuyorsa); değilse şubenin modeli ayrıca okunur
-  if (scope !== ALL_BRANCHES && branches.length === 1 && model.ds.branchView?.id === branches[0].id) {
+  if (!tumuMu(scope) && branches.length === 1 && model.ds.branchView?.id === branches[0].id) {
     await one(branches[0].id, model, priceAlerts);
     return out;
   }

@@ -18,7 +18,7 @@ import {
 import { featureInScope, kapsamParaBirimi, karaokeBranchOf } from "@/lib/branch-features";
 import { adminLevel, cashAudience } from "@/lib/roles";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, requestInScope, selectedChannel, toplamaSubeleri } from "@/lib/branches";
+import { requestInScope, selectedChannel, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { shiftMonth } from "@/lib/calc/engine";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { branchDayKey, businessDate } from "@/lib/cash-report";
@@ -168,7 +168,7 @@ async function cashView(admin: boolean): Promise<CashView> {
   const [scope, branches, till] = await Promise.all([currentBranchScope(), listBranches(), currentTillBranch()]);
   // "Tümü"nün kasaları ana para birimindekiler (P4: yabancı para birimli şubenin kasası Tümü'de sayılmaz)
   const tills = toplamaSubeleri(branches);
-  const many = scope === ALL_BRANCHES && tills.length > 1;
+  const many = tumuMu(scope) && tills.length > 1;
   return { till: many ? null : till, tills: many ? tills.map(({ id, name }) => ({ id, name })) : null };
 }
 

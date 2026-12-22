@@ -1,4 +1,4 @@
-import { ALL_BRANCHES, anaParaSubesi, type BranchRow, type BranchScope } from "@/lib/branches";
+import { anaParaSubesi, tumuMu, type BranchRow, type BranchScope } from "@/lib/branches";
 import { branchPriceAt, BRANCH_PRICE_MAX_AHEAD_MS, BRANCH_PRICE_PAST_SLACK_MS, type BranchPriceRule, type BranchPriceSet, type SlotPrices } from "@/lib/prices/branch";
 import { SITE_MONEY_MAX_MINOR } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
@@ -102,7 +102,7 @@ export function productListScope(
   scope: BranchScope,
   branches: readonly { id: string; kind: string; active: boolean; site: boolean }[],
 ): ProductListScope {
-  if (scope === ALL_BRANCHES) return { kind: "all" };
+  if (tumuMu(scope)) return { kind: "all" };
   const b = branches.find((x) => x.id === scope && x.kind === "fiziksel" && x.active);
   return b ? { kind: "branch", id: b.id, site: b.site } : { kind: "all" };
 }
@@ -126,7 +126,7 @@ export function canFilterUnassigned(role: string | null | undefined): boolean {
 
 /** Yeni ürün penceresinin varsayılan seçimi: seçili şube satılabilen şubelerdense o, değilse ("Tümü") boş */
 export function defaultNewProductBranches(scope: BranchScope, branches: readonly { id: string }[]): string[] {
-  return scope !== ALL_BRANCHES && branches.some((b) => b.id === scope) ? [scope] : [];
+  return !tumuMu(scope) && branches.some((b) => b.id === scope) ? [scope] : [];
 }
 
 /**

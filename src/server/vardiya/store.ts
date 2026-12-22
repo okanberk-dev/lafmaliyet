@@ -32,7 +32,7 @@ import {
   type ShiftRow,
 } from "@/lib/vardiya";
 import { shiftChanges, type ShiftChange } from "@/lib/vardiya-bildirim";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, branchWhere } from "@/server/branch-scope";
 import { assertMonthOpen } from "@/server/closed-period";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -138,7 +138,7 @@ export async function shiftsOn(db: DB, branchId: string | null, date: string): P
     .select({ name: s.shifts.personName, userName: s.users.name, startMin: s.shifts.startMin, endMin: s.shifts.endMin, branchId: s.shifts.branchId })
     .from(s.shifts)
     .leftJoin(s.users, eq(s.users.id, s.shifts.userId))
-    .where(and(eq(s.shifts.date, date), eq(s.shifts.kind, "work"), branchId ? eq(s.shifts.branchId, branchId) : undefined))
+    .where(and(eq(s.shifts.date, date), eq(s.shifts.kind, "work"), branchId ? branchWhere(s.shifts.branchId, branchId) : undefined))
     .orderBy(asc(s.shifts.startMin), asc(s.shifts.personName));
   return rows.flatMap((r) => (r.startMin === null || r.endMin === null ? [] : [{ name: r.userName ?? r.name, startMin: r.startMin, endMin: r.endMin, branchId: r.branchId }]));
 }
@@ -149,6 +149,7 @@ export async function shiftsOn(db: DB, branchId: string | null, date: string): P
  */
 export async function todayShifts(now: Date = new Date()): Promise<{ name: string; startMin: number; endMin: number }[]> {
   const scope = await currentBranchScope();
+  // yönetici-kapsamı: sube kapsamlı yöneticinin kümesi shiftsOn'da kimlik listesine döner (branchWhere)
   return shiftsOn(getDb(), scope === ALL_BRANCHES ? null : scope, businessDate(now));
 }
 

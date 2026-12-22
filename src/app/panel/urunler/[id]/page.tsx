@@ -9,7 +9,7 @@ import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, tillBranches, tumuMu } from "@/lib/branches";
 import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
 import { datasetIngredientCategories } from "@/lib/ingredient-lists";
@@ -141,7 +141,7 @@ async function RecipeContent({
   const link = siteLinks.links.find((l) => l.productId === product.id) ?? null;
   // Şube seçiliyken şubenin kendi fiyatı (şube ayrımı parça 5): kartta kutudaki fiyat "Taban fiyat", şubenin fiyatı ve
   // o fiyatla birim kâr ayrıca; okunamazsa yok. Menü kartının şube fiyatı satırları da (bağlı üründe) şimdi başlar
-  const branchPricesP = link && scope !== ALL_BRANCHES ? loadBranchPrices(scope).catch(() => null) : null;
+  const branchPricesP = link && !tumuMu(scope) ? loadBranchPrices(scope).catch(() => null) : null;
   const branchPriceRowsP = link ? readBranchPrices().catch(() => null) : null;
   const branchPrices = await branchPricesP;
   const branchPriceValue = branchPrices?.branch?.id === scope ? productBranchPrice(link, branchPrices.items, product.price) : null;

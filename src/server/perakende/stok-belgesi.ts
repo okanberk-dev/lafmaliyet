@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql
 import type { ZodError } from "zod";
 
 import { hasFeature } from "@/lib/branch-features";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
 import { denetimKarakteriVar, kategoriOnekiTutar, KATEGORI_AYRACI, likeKacis, niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
@@ -178,7 +178,7 @@ async function subeOku(db: Exec, id: string): Promise<StokSubesi | null> {
 
 /** Şube kapısı (açma ve liste): "Tümü" ve geçersiz kimlik red, müdür ve personel yalnız kendi şubesi */
 export async function subeKapisi(db: Exec, kisi: StokKisisi, subeId: unknown, yazim: boolean): Promise<StokSubesi> {
-  if (!subeId || subeId === ALL_BRANCHES) throw new UserError(STOK_TUMU);
+  if (!subeId || (typeof subeId === "string" && tumuMu(subeId))) throw new UserError(STOK_TUMU);
   if (typeof subeId !== "string" || denetimKarakteriVar(subeId) || subeId.length > 64) throw new UserError(SUBE_YOK);
   if (!isAdmin(kisi.role) && kisi.branchId !== subeId) throw new UserError(STOK_BASKA_SUBE);
   const sube = await subeOku(db, subeId);

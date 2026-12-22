@@ -84,7 +84,7 @@ test("kaynak: Bugün ve zilin sayıları seçimle okunur", () => {
   const kasa = read("src/server/bell/kasa.ts");
   assert.match(kasa, /if \(selectedChannel\(selected, known\)\) return \[\];/);
   assert.doesNotMatch(kasa, /withBranchScope\(ALL_BRANCHES/);
-  assert.match(read("src/server/bell/vardiya.ts"), /scope === ALL_BRANCHES \? branches : branches\.filter\(\(b\) => b\.id === scope\)/);
+  assert.match(read("src/server/bell/vardiya.ts"), /branches\.filter\(\(b\) => kapsamIcerir\(scope, b\.id\)\)/);
   assert.match(read("src/server/data/till-scope.ts"), /if \(selectedChannel\(scope, branches\)\) return \[\];/);
 });
 

@@ -5,7 +5,7 @@
 // satılacağı için öbür işletmelerin e-ticareti yoktur. Site cümleleri yalnız siteye bağlı şubede eklenir.
 
 import { siteBagli } from "@/lib/branch-features";
-import { ALL_BRANCHES, tillBranches, type BranchRow } from "@/lib/branches";
+import { tillBranches, type BranchRow, tumuMu } from "@/lib/branches";
 
 /** Açıklamanın bölümleri: başlık ve her biri tek fikir taşıyan kısa cümleler */
 export interface MatchInfo {
@@ -37,6 +37,6 @@ export const MATCH_INFO_LABEL = "Eşleştirme nasıl çalışır";
  * şubesinde (site bağı yok) hiç çıkmaz
  */
 export function salesSiteBound(scope: string, branches: readonly Pick<BranchRow, "id" | "kind" | "active" | "sortOrder" | "name" | "features">[]): boolean {
-  const view = scope === ALL_BRANCHES ? tillBranches(branches) : branches.filter((b) => b.id === scope && b.kind === "fiziksel");
+  const view = tumuMu(scope) ? tillBranches(branches) : branches.filter((b) => b.id === scope && b.kind === "fiziksel");
   return view.some((b) => siteBagli(b));
 }

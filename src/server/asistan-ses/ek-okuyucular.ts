@@ -1,5 +1,7 @@
 import "server-only";
 
+// yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
+
 import { and, gte, lte } from "drizzle-orm";
 
 import { isAsilposDay } from "@/lib/asilpos/switch";

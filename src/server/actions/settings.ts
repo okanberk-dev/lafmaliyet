@@ -22,7 +22,7 @@ import { getYonetimUser, kapsamSatirlari, requireAdmin, requireAnaAdmin, startSe
 import { requireStepUp } from "@/server/auth/step-up";
 import { appUrl, INVITE_PASSWORD_HASH, TOKEN_HOURS } from "@/server/auth/tokens";
 import { expireUserTokens, issueUserToken } from "@/server/auth/user-tokens";
-import { listBranches } from "@/server/branches";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
 import { listsWithEmail } from "@/server/notify/recipients";
@@ -428,7 +428,8 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
     const branch = await userBranch(data.role, data.branchId, before.branchId);
     const yoneticiOluyor = !yoneticiHesabi(before.role) && yoneticiHesabi(data.role);
     const yoneticilikAlinir = yoneticiHesabi(before.role) && !yoneticiHesabi(data.role);
-    const kutuk = yoneticiOluyor ? await listBranches() : [];
+    // yönetici-kapsamı: tam-kutuk yöneticilik verilirken kapsam seçimi (yalnız asıl yönetici)
+    const kutuk = yoneticiOluyor ? await listBranchesTam() : [];
     const kapsam = yoneticiOluyor ? gecerliKapsam(data.kapsam, kutuk) : null;
     if (yoneticiHesabi(data.role) && data.active && !before.active && !yoneticiOluyor) await acikSubesiOlmali(before);
     // Bütün denetimlerden sonra, ilk yazımdan önce: başarısız olacak işlem için parola sorulmaz
@@ -580,7 +581,8 @@ export async function createUser(input: z.input<typeof createSchema>, confirm?: 
     if (address) throw new UserError(address);
     if (dup > 0) throw new UserError("Bu e-posta başka bir kullanıcıda kayıtlı");
     const branch = await userBranch(data.role, data.branchId ?? null);
-    const kutuk = yoneticiHesabi(data.role) ? await listBranches() : [];
+    // yönetici-kapsamı: tam-kutuk yeni yöneticinin kapsam seçimi (yalnız asıl yönetici)
+    const kutuk = yoneticiHesabi(data.role) ? await listBranchesTam() : [];
     const kapsam = yoneticiHesabi(data.role) ? gecerliKapsam(data.kapsam, kutuk) : null;
     const change: StepUpCase = { kind: "create", role: data.role };
     if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${data.email}`);

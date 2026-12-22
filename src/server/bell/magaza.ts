@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 
 import { branchFeatures } from "@/lib/branch-features";
-import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
+import { type BranchRow, kapsamIcerir } from "@/lib/branches";
 import { magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { magazaZilSatirlari, type MagazaBekleyenleri } from "@/lib/perakende/magaza-bildirim";
 import { can, isAdmin } from "@/lib/roles";
@@ -47,7 +47,7 @@ export async function magazaBell(
   const magazalar = kutuk.filter((b) => b.active && magazaEkraniAcik(branchFeatures(b), b));
   if (!magazalar.length) return [];
   const scope = admin ? await currentBranchScope() : user.branchId;
-  const gorunen = scope === ALL_BRANCHES ? magazalar : magazalar.filter((b) => b.id === scope);
+  const gorunen = scope ? magazalar.filter((b) => kapsamIcerir(scope, b.id)) : [];
   if (!gorunen.length) return [];
   return magazaZilSatirlari(await bekleyenler(db, gorunen));
 }

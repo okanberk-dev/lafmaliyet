@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import {
   olayDenetle,
   SAYIM_GOVDE_EN_COK,
@@ -118,7 +118,7 @@ async function kapi(sube: unknown, yazim: boolean): Promise<Kapi> {
   if (kapsamliMi(me)) throw new KapiHatasi("yetki_yok", KAPSAM_METINLERI.tr.API);
   if (!can(me.role, "stok.say")) throw new KapiHatasi("yetki_yok");
   if (!isAdmin(me.role) && !me.branchId) throw new KapiHatasi("yetki_yok", STOK_SUBESIZ);
-  if (typeof sube !== "string" || !sube || sube === ALL_BRANCHES || sube.length > 64) throw new KapiHatasi("sube_yok");
+  if (typeof sube !== "string" || !sube || tumuMu(sube) || sube.length > 64) throw new KapiHatasi("sube_yok");
   if (!isAdmin(me.role) && me.branchId !== sube) throw new KapiHatasi("belge_yok");
   const [b] = await getDb()
     .select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, businessType: s.branches.businessType, features: s.branches.features })

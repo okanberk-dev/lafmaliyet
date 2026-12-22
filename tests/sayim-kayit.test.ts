@@ -250,9 +250,9 @@ test("geçen ayın sayımı sabah e-postasında şube şube: yarım her şubenin
   assert.match(byBranch, /return \{ named: tills\.length > 1, open: tills\.map\(\(b\) => b\.id\), counts \};/);
   const ops = read("src/server/bell/ops.ts");
   const lines = ops.slice(ops.indexOf("export async function pastCountDigestLines"));
-  assert.match(lines, /const prev = await countProgressByBranch\(month, \{ yabanci: scope !== ALL_BRANCHES \}\)\.catch\(\(\) => null\);/);
+  assert.match(lines, /const prev = await countProgressByBranch\(month, \{ yabanci: !tumuMu\(scope\) \}\)\.catch\(\(\) => null\);/);
   // Şubeye bağlı alıcının e-postası yalnız o şubenin sayımı (şube kapsamı C P1-11); "Tümü"de hepsi, satır adıyla
-  assert.match(lines, /const counts = prev \? pastCountReminders\(day, scope === ALL_BRANCHES \? prev\.counts : prev\.counts\.filter\(\(c\) => c\.id === scope\), prev\.named\) : \[\];/);
+  assert.match(lines, /const counts = prev \? pastCountReminders\(day, prev\.counts\.filter\(\(c\) => kapsamIcerir\(scope, c\.id\)\), prev\.named\) : \[\];/);
   // Tek yarım şubede o şubenin sayımı, birden çoğunda ayın sayımı
   assert.match(lines, /href: counts\.length === 1 \? counts\[0\]\.href : `\/panel\/sayim\?ay=\$\{month\}`/);
 });
@@ -274,7 +274,7 @@ test("geçen ayın sayımı yarım: yöneticinin zil ve sabah e-postası satır�
   // Zil: tek şube seçiliyken Stok sayımı ekranının şubesi; "Tümü"de e-posta gibi açık her fiziksel şube (denetim ST-04:
   // önceden "Tümü"de yalnız Tuzla'ya bakıyordu, Marina'nın eksik sayımı zilde hiç çıkmıyordu)
   const bell = ops.slice(ops.indexOf("async function pastCountNotifications"), ops.indexOf("export async function pastCountDigestLines"));
-  assert.match(bell, /\(await currentBranchScope\(\)\) === ALL_BRANCHES\s+\? await countProgressByBranch\(month\)\.then\(\(p\) => pastCountReminders\(day, p\.counts, p\.named\)\)/);
+  assert.match(bell, /tumuMu\(await currentBranchScope\(\)\)\s+\? await countProgressByBranch\(month\)\.then\(\(p\) => pastCountReminders\(day, p\.counts, p\.named\)\)/);
   assert.match(bell, /: \[pastCountReminder\(day, await countProgress\(month\)\)\]\.filter\(\(r\) => r !== null\);/);
   assert.match(bell, /const month = shiftMonth\(day\.slice\(0, 7\), -1\);/);
   // Sabah e-postası: personelden gelmeyen satır "Personelden" başlığıyla açılmaz (inceleme notu)

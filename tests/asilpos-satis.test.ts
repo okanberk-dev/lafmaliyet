@@ -463,7 +463,7 @@ test("kaynak: veri kümesi geçiş günü yokken AsilPOS'u hiç okumaz; Satışl
   assert.match(merged, /const froms = posCountFroms\(input\.switchDays, input\.salesLines, input\.coverageOf\);/);
   assert.match(merged, /const through = modposThroughOf\(m, ownCoverage\);/);
   assert.doesNotMatch(merged, /asilposSalesCountFrom\(S, input\.salesLines, input\.coverage\)|modposThroughOf\(m, input\.coverage\)/);
-  assert.match(dataset, /const coverage = coverageOf\(scope === ALL_BRANCHES \? null : scope\);/);
+  assert.match(dataset, /const coverage = coverageOf\(tumuMu\(scope\) \? null : scope\);/);
   assert.match(dataset, /const tillCoverage = \(branchId: string\) => coverageOf\(branchId\);/);
   assert.match(dataset, /loadPosTills\(db\)/, "AsilPOS kasaları kütükten");
   assert.match(dataset, /readCoverage\(storedCoverage\(SALES_COVERAGE_KEY\), storedCoverage\(SALES_COVERAGE_BRANCH_KEY\), branchId\)/);
@@ -485,7 +485,7 @@ test("kaynak: veri kümesi geçiş günü yokken AsilPOS'u hiç okumaz; Satışl
   // Görünümün geçiş günü: ModPOS'ta kalan şube seçiliyken yok (denetim 21 Kasım #5)
   assert.match(dataset, /const settings = \{ \.\.\.storedSettings, asilposGecisGunu: scopeSwitchDay\(allSwitchDays, scope\), acikGun: calendar\.value\.openDays \};/);
   // "Tümü"nün kasaları ana para birimindekiler (P4): yabancı para birimli şubenin geçiş günü Tümü'de sayılmaz
-  assert.match(dataset, /const viewSwitchDays: SwitchDays =\s+scope === ALL_BRANCHES && yabanciIds\.size \? Object\.fromEntries\(Object\.entries\(allSwitchDays\)\.filter\(\(\[id\]\) => !yabanciIds\.has\(id\)\)\) : scopeSwitchDays\(allSwitchDays, scope\);/);
+  assert.match(dataset, /const viewSwitchDays: SwitchDays =\s+(?:\/\/[^\n]*\n\s+)?scope === ALL_BRANCHES && yabanciIds\.size \? Object\.fromEntries\(Object\.entries\(allSwitchDays\)\.filter\(\(\[id\]\) => !yabanciIds\.has\(id\)\)\) : scopeSwitchDays\(allSwitchDays, scope\);/);
   // Tahmin: kullanılmayan günlük satır okunmaz, istek başına uyarı yazılmaz (denetim E-08 hız kısmı)
   for (const f of ["src/server/data/dataset.ts"]) {
     const src = read(f);

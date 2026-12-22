@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 
-import { ALL_BRANCHES, BRANCH_PARAM, parseBranchScope } from "@/lib/branches";
+import { BRANCH_PARAM, tumuMu, kapsamAdi } from "@/lib/branches";
 import { buildMonthReport, monthPdfName } from "@/lib/checklist-month";
 import { checklistDay } from "@/lib/checklists";
 import { isMonthKey, monthLastDay } from "@/lib/closed-period";
 import { closedDaysIn, closedRowApplies } from "@/lib/closed-days";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
-import { currentBranchScope, withBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, withBranchScope, adresKapsami } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { renderChecklistMonthPdf } from "@/server/checklists/month-pdf";
 import { loadChecklistHistory } from "@/server/data/checklists";
@@ -33,8 +33,8 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const month = raw && isMonthKey(raw) && raw <= today.slice(0, 7) ? raw : today.slice(0, 7);
   const branches = await listBranches();
   const wanted = params.get(BRANCH_PARAM);
-  const scope = wanted ? parseBranchScope(wanted, branches) : await currentBranchScope();
-  const branchName = scope === ALL_BRANCHES ? "Bütün şubeler" : (branches.find((b) => b.id === scope)?.name ?? scope);
+  const scope = wanted ? await adresKapsami(wanted, branches) : await currentBranchScope();
+  const branchName = kapsamAdi(scope, branches);
   const from = `${month}-01`;
   const last = monthLastDay(month);
   const to = last < today ? last : today;
@@ -48,7 +48,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     ]);
     // Kapalı gün şubenin (docs/SUBE.md › Kapalı gün): bütün şubelerde yalnız işletme geneli kapalı günler
     const closedDays = closedDaysIn(
-      closedRows.filter((r) => (scope === ALL_BRANCHES ? r.branchId == null : closedRowApplies(r, scope))),
+      closedRows.filter((r) => (tumuMu(scope) ? r.branchId == null : closedRowApplies(r, scope))),
       from,
       to,
     );
@@ -57,7 +57,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     return new Response(bytes as Uint8Array<ArrayBuffer>, {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${monthPdfName(month, scope === ALL_BRANCHES ? null : scope)}"`,
+        "Content-Disposition": `inline; filename="${monthPdfName(month, tumuMu(scope) ? null : scope)}"`,
         "Cache-Control": "private, no-store",
       },
     });

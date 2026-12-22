@@ -421,7 +421,7 @@ test("menü: layout şubesizliği ve seçicinin şubelerini kenar çubuğuna ver
   const layout = read("src/app/panel/layout.tsx");
   assert.match(layout, /const subesiz = magazadaSubesiz\(user\);/);
   assert.match(layout, /const branches = seciciSubeleri\(branch\.branches, user, branch\.locked \? branch\.scope : null\)(\.filter\(\(b\) => yoneticiSubeyiGorur\(user, b\.id\)\))?;/);
-  assert.match(layout, /branch=\{\{ scope: branch\.scope, branches, locked: branch\.locked, companyWide, subesiz \}\}/);
+  assert.match(layout, /branch=\{\{ scope: istemciSecimi\(branch\.scope\), branches, locked: branch\.locked, companyWide, subesiz, kapsamIpucu: [^\n]* \}\}/);
   const sidebar = read("src/components/panel/sidebar.tsx");
   assert.match(sidebar, /const features = branch \? menuOzellikleri\(BRANCH_FEATURE_IDS\.filter\(\(f\) => featureInScope\(f, branch\.scope, branch\.branches\)\), branch\.subesiz \?\? false\) : undefined;/);
   // Ağaç, palet, kayıt araması ve alt menü aynı `features`'ı kullanır (başka özellik listesi yok)

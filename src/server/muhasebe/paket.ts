@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, eq, gte, isNotNull, lte, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, branchScopeLabel, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, tumuMu, kapsamIcerir, kapsamAdi } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { fixedMonthly } from "@/lib/calc/engine";
 import { accountDate, monthLastDay, monthTitle, periodStateOf } from "@/lib/closed-period";
@@ -51,7 +51,8 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
   const to = monthLastDay(month);
   // Şubenin paketinde modelin veri kümesi İşletme geneli giderler alanının kipini taşır (sharedCostsHidden)
   const model = await loadModel({ scope });
-  const sharedShown = scope === ALL_BRANCHES || !model.ds.sharedCostsHidden;
+  // İşletme geneli kayıt: "Tümü"de; kapsamlı yöneticinin kümesinde yalnız ortak kümede
+  const sharedShown = kapsamIcerir(scope, null) || !model.ds.sharedCostsHidden;
   // Para birimi (P6): "Tümü" paketi ana para birimindeki şubelerin ve işletme geneli kayıtların (paraBranchWhere); yabancı para
   // birimli şubenin paketi henüz yok (uç 409 döner, burası da fırlatır). Kütük sorgulardan önce, aynı sırada okunur
   const periodsP = loadClosedPeriods(db);
@@ -122,8 +123,8 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
   });
   return {
     month,
-    scope: scope === ALL_BRANCHES ? "Bütün şubeler" : branchScopeLabel(scope, branches),
-    ...(scope === ALL_BRANCHES ? {} : { branchFile: true }),
+    scope: kapsamAdi(scope, branches),
+    ...(tumuMu(scope) ? {} : { branchFile: true }),
     createdAt: now,
     closed: closed ? { at: closed.at, by: closed.by } : null,
     // Ayın yuvarlama kuralı (EX1 PR 11c): tek kuruş ayında toplamlar tamsayı kuruşta, sürüm 1 ayında bugünkü gibi
@@ -202,5 +203,5 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
 export async function packageFile(month: string, now = new Date(), scope: BranchScope = ALL_BRANCHES): Promise<{ data: PackageData; bytes: Uint8Array; filename: string }> {
   const data = await loadPackageData(month, now, scope);
   const buffer = await buildPackageWorkbook(data).xlsx.writeBuffer();
-  return { data, bytes: new Uint8Array(buffer as ArrayBuffer), filename: packageFileName(month, scope === ALL_BRANCHES ? null : scope) };
+  return { data, bytes: new Uint8Array(buffer as ArrayBuffer), filename: packageFileName(month, tumuMu(scope) ? null : scope) };
 }

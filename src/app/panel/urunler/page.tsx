@@ -15,7 +15,7 @@ import { Notice } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
-import { ALL_BRANCHES, anaParaSubesi, kapsamKasalari, tillBranches } from "@/lib/branches";
+import { anaParaSubesi, kapsamKasalari, tillBranches, tumuMu } from "@/lib/branches";
 import { canFilterUnassigned, defaultNewProductBranches, inBranchList, isUnassigned, menuBranchIds, productListScope, type ItemMembership } from "@/lib/menu/branches";
 import { soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel, num, pct } from "@/lib/format";
@@ -91,7 +91,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
     // Şube seçiliyken şubenin fiyatı (şube ayrımı parça 5; sitenin şube satırları, docs/FIYATLAR.md › Şube fiyatı):
     // birim kâr ve maliyet oranı şubede geçerli fiyatla, panelin fiyatı "Taban fiyat"
     currentBranchScope().then((scope) =>
-      scope === ALL_BRANCHES
+      tumuMu(scope)
         ? null
         : loadBranchPrices(scope)
             .then((r) => (r.branch?.id === scope ? { name: r.branch.name, items: r.items } : null))
@@ -109,7 +109,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   // birlikte başlar, düğmeye gelince beklenir (okunamazsa 0; reddetmez)
   // "Tümü"de ana para birimindeki kasalar (P7: yabancı para birimli şubenin kasa ürünü panele alınmaz)
   const kasadaVarSayaci = kasadaVarSayisi(kapsamKasalari(scope, branchList).map((b) => b.id));
-  const panelPrices = scope === ALL_BRANCHES ? new Map<number, number>() : await loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>());
+  const panelPrices = tumuMu(scope) ? new Map<number, number>() : await loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>());
   const month = resolveMonth(sp.ay, model);
   // Ş-E9 (DS-1): sitesiz şube seçiliyken site öğeleri yok (Site menüsü düğmesi, site işaretleri, Yeni ürün'ün "Müşteri
   // menüsünde de göster"i, site sözü geçen metinler). Tuzla, Marina, "Tümü" ve online kanalda bugünkü gibi
@@ -144,7 +144,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       active: p.product.active,
       // Düzenlenen fiyat panelin (taban) fiyatı; şubenin fiyatı ayrıca (kâr ve oran onunla)
       price: pc.price,
-      branchPrice: branchPrice !== null && scope !== ALL_BRANCHES ? { value: branchPrice, label: branchPrices?.name ?? branchName.get(scope) ?? scope } : null,
+      branchPrice: branchPrice !== null && !tumuMu(scope) ? { value: branchPrice, label: branchPrices?.name ?? branchName.get(scope) ?? scope } : null,
       net: p.net,
       commission: p.commission,
       cost: p.cost,

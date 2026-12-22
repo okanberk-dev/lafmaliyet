@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, companyPnlKey, monthWriteLock, yabanciParaKapsami, zFormBranch } from "@/lib/branches";
+import { companyPnlKey, monthWriteLock, yabanciParaKapsami, zFormBranch, kapsamIcerir } from "@/lib/branches";
 import { daysInMonth } from "@/lib/calc/engine";
 import { fixedCellRefusal, fixedIdOfKey } from "@/lib/fixed-expense-rules";
 import { monthLabel, tl } from "@/lib/format";
@@ -43,7 +43,7 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     if (yabanciParaKapsami(await currentBranchScope(), await listBranches())) throw new UserError(YABANCI_PNL_HUCRESI);
     // Devir, personel ve POS komisyonu işletmenin toplamıdır (pnl_entries şubesiz): şube seçiliyken yazılan tutar
     // "Tümü"ye girerdi, şubede görünmezdi (docs/SUBE.md › Şube görünümünde maliyet)
-    if (companyPnlKey(key) && (await currentBranchScope()) !== ALL_BRANCHES) throw new UserError("Bu satır işletmenin toplamıdır: yazmak için şube seçiciden Tümü'yü seçin");
+    if (companyPnlKey(key) && !kapsamIcerir(await currentBranchScope(), null)) throw new UserError("Bu satır işletmenin toplamıdır: yazmak için şube seçiciden Tümü'yü seçin");
     const n = note === undefined ? undefined : zNote.parse(note);
     const db = getDb();
     const fixedId = fixedIdOfKey(key);

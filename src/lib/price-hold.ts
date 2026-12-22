@@ -8,7 +8,7 @@
  * sessizce uygulanır. Onay bekleyen fiyat ingredient_prices'a yazılmaz: onaylanana kadar zam da sayılmaz.
  */
 
-import { ALL_BRANCHES, type BranchScope } from "./branches";
+import { type BranchScope, isKume, kapsamIcerir } from "./branches";
 import { priceProduct, type Model } from "./calc/engine";
 import { dateTR, num, tl2, tlUnit, type ParaBicimi } from "./format";
 import { sameFactor, type PackEvidence } from "./product-match";
@@ -35,7 +35,8 @@ export const HOLDS_HREF = `/panel/hammaddeler#${HOLDS_ANCHOR}`;
  * hammaddenin ortak fiyatını değiştirir: eylem seçime bakmaz
  */
 export function holdInScope(invoiceBranch: string | null | undefined, scope: BranchScope): boolean {
-  return scope === ALL_BRANCHES || invoiceBranch === null || invoiceBranch === undefined || invoiceBranch === scope;
+  // Kapsamlı yöneticinin kümesinde şubesiz öneri yalnız işletme geneli de onunsa (kumeOrtak)
+  return (invoiceBranch == null && !isKume(scope)) || kapsamIcerir(scope, invoiceBranch);
 }
 
 /** "Öbür şubelerde 2 öneri daha: Tümü'de görünür." (yoksa null) */

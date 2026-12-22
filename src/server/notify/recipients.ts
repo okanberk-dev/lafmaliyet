@@ -1,10 +1,12 @@
 import "server-only";
 
-import { arrayContains, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, arrayContained, arrayContains, arrayOverlaps, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import { blockReasonOf, emailKey, splitByBlocked, type BlockReason, type DroppedRecipient, type RecipientList } from "@/lib/notify-recipients";
 import { CASH_REPORT_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri } from "@/lib/branches";
+import { kapsamKiskaci, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { istekTutucusu } from "@/server/auth/istek-tutucusu";
 import { resolveForTills } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 
@@ -48,8 +50,18 @@ export async function sendableRecipients(db: Reader, emails: readonly string[]):
  * bağlı ve bütün şubelerin (`branch_ids` boş) adresleri; öbür şubeye bağlı adres yok. "Tümü"de koşul yok
  */
 export function recipientScopeWhere(scope: BranchScope): SQL | undefined {
-  if (scope === ALL_BRANCHES) return undefined;
-  return or(sql`cardinality(${s.notificationRecipients.branchIds}) = 0`, arrayContains(s.notificationRecipients.branchIds, [scope]));
+  // Şubelerle sınırlı yönetici (kıskaç, K20): yalnız şubelerinin hepsi onun kümesinde olan adres. Şubesi yazılmamış (firmaya
+  // giden) adres ve başka şubeye de bağlı adres ona görünmez
+  const kisi = istekTutucusu()?.kisi;
+  const k = kapsamKiskaci(scope, kisi);
+  const adres = s.notificationRecipients.branchIds;
+  if (kisi && kapsamliMi(kisi)) {
+    const ids = isKume(k) ? kumeIdleri(k) : [k];
+    return ids.length ? and(sql`cardinality(${adres}) > 0`, arrayContained(adres, [...kisi.subeKapsami!]), arrayOverlaps(adres, ids)) : sql`false`;
+  }
+  // yönetici-kapsamı: sube kıskaçtan geçmiş kapsam
+  if (k === ALL_BRANCHES) return undefined;
+  return or(sql`cardinality(${adres}) = 0`, arrayContains(adres, [k]));
 }
 
 /** Ödemeler › Bildirim adresleri: kapsamın adresleri (recipientScopeWhere), eklenme sırasıyla */

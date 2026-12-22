@@ -119,15 +119,20 @@ export const SERBEST_DEYIMLER = [
 /** T3: "Tümü" karşılaştırmaları */
 export const TUMU_DEYIMLERI = [/[!=]== ALL_BRANCHES\b/];
 
-/** Dosya başına işaretsiz geçiş sayısı (işaret aynı ya da önceki satırda) */
+/** Dosyanın tamamı kapsamlı yöneticiye kapalı: `// yönetici-kapsamı: kapali dosya: <neden>` (T2 ve T3 satır satır aramaz) */
+export const DOSYA_ISARETI = /^\/\/ yönetici-kapsamı: kapali dosya: \S/m;
+
+/** Dosya başına işaretsiz geçiş sayısı (işaret aynı ya da önceki satırda; dosyası kapalı işaretliyse sayılmaz) */
 export function isaretsizSayim(root: string, kokler: readonly string[], deyimler: readonly RegExp[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const kok of kokler)
     for (const f of dosyalar(root, kok)) {
-      const satirlar = readFileSync(join(root, f), "utf8").split("\n");
+      const metin = readFileSync(join(root, f), "utf8");
+      if (DOSYA_ISARETI.test(metin)) continue;
+      const satirlar = metin.split("\n");
       let n = 0;
       satirlar.forEach((satir, i) => {
-        if (/^\s*(\/\/|\*|\/\*)/.test(satir)) return;
+        if (/^\s*(\/\/|\*|\/\*|import\b)/.test(satir)) return;
         const kac = deyimler.reduce((t, d) => t + (satir.match(new RegExp(d.source, "g"))?.length ?? 0), 0);
         if (!kac) return;
         if (ISARET.test(satir) || ISARET.test(satirlar[i - 1] ?? "")) return;

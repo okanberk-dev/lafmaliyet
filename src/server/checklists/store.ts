@@ -5,7 +5,7 @@
 
 import { and, asc, eq, gte, inArray, isNull, lte, min, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, BRANCH_REQUIRED, type BranchScope, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_REQUIRED, type BranchScope, tillBranches, tumuMu } from "@/lib/branches";
 import type { AlertList } from "@/lib/checklist-alerts";
 import { businessDate } from "@/lib/cash-report";
 import {
@@ -40,6 +40,7 @@ import { keepUntil } from "@/lib/photo-rules";
 import { addDays } from "@/lib/reminders";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
+import { kapsamKosulu } from "@/server/kapsam-kosulu";
 
 /*
  * Kontrol listelerinin veritabanı tarafı (docs/KONTROL-LISTELERI.md): şablonlar, günün listeleri, doldurma ekranı,
@@ -148,7 +149,9 @@ export function answerLite(a: AnswerRow): AnswerLite {
  */
 export async function loadTemplates(db: Db, o: { ids?: number[]; runs?: boolean; branch?: BranchScope } = {}): Promise<TemplateDTO[]> {
   const t = s.checklistTemplates;
-  const branch = o.branch && o.branch !== ALL_BRANCHES ? or(eq(t.branchId, o.branch), isNull(t.branchId)) : undefined;
+  // Bütün şubelerin listesi (şubesiz) kapsamlı yöneticiye de açık: kendi şubelerinin kaydını doldurur
+  const sube = o.branch ? kapsamKosulu(t.branchId, o.branch) : undefined;
+  const branch = sube && or(sube, isNull(t.branchId));
   const rows = await db
     .select()
     .from(t)
@@ -216,7 +219,7 @@ async function physicalOf(db: Db, ctx: Pick<DayCtx, "physical">): Promise<{ id: 
 
 function copiesOf(t: Pick<TemplateDTO, "branchId">, scope: BranchScope, physical: readonly { id: string; name: string }[]): ListCopy[] {
   if (t.branchId) return [{ branchId: t.branchId, shared: false, label: null }];
-  const side = scope === ALL_BRANCHES && physical.length > 1;
+  const side = tumuMu(scope) && physical.length > 1;
   return sharedRunBranches(
     scope,
     physical.map((b) => b.id),
@@ -295,7 +298,7 @@ export async function loadChecklistDays(db: Db, days: string[], role: "admin" | 
   const runs = await db
     .select()
     .from(r)
-    .where(and(inArray(r.date, days), eq(r.seq, 1), inArray(r.templateId, visible.map((t) => t.id)), scope === ALL_BRANCHES ? undefined : eq(r.branchId, scope)));
+    .where(and(inArray(r.date, days), eq(r.seq, 1), inArray(r.templateId, visible.map((t) => t.id)), kapsamKosulu(r.branchId, scope)));
   const answers = runs.length ? (await db.select().from(s.checklistAnswers).where(inArray(s.checklistAnswers.runId, runs.map((x) => x.id)))).map((a) => ({ runId: a.runId, a: answerLite(a) })) : [];
   for (const day of out.keys()) {
     // Personel: liste personele açılmadan önceki günler (dünkü kayıt, Bugün'ün dünkü listeler satırı) görünmez
@@ -433,7 +436,7 @@ export async function loadHistory(db: Db, from: string, to: string, role: "admin
         .select()
         .from(r)
         .where(
-          and(gte(r.date, from), lte(r.date, to), eq(r.seq, 1), inArray(r.templateId, visible.map((t) => t.id)), scope === ALL_BRANCHES ? undefined : eq(r.branchId, scope)),
+          and(gte(r.date, from), lte(r.date, to), eq(r.seq, 1), inArray(r.templateId, visible.map((t) => t.id)), kapsamKosulu(r.branchId, scope)),
         )
     : [];
   const shown = runs.filter((x) => role === "admin" || staffSeesRun(visible.find((t) => t.id === x.templateId)!, x.date));
@@ -469,16 +472,16 @@ export async function loadHistory(db: Db, from: string, to: string, role: "admin
  * şube seçiliyken o şubenin ilk kaydı ve o şubenin ya da bütün şubelerin ilk listesi (şube ayrımı; "Tümü"de hepsi)
  */
 export async function firstChecklistDay(db: Db, branch: BranchScope = ALL_BRANCHES): Promise<string | null> {
-  const one = branch !== ALL_BRANCHES;
+  const sablonSubesi = kapsamKosulu(s.checklistTemplates.branchId, branch);
   const [[run], [tpl]] = await Promise.all([
     db
       .select({ d: min(s.checklistRuns.date) })
       .from(s.checklistRuns)
-      .where(one ? eq(s.checklistRuns.branchId, branch) : undefined),
+      .where(kapsamKosulu(s.checklistRuns.branchId, branch)),
     db
       .select({ at: min(s.checklistTemplates.createdAt) })
       .from(s.checklistTemplates)
-      .where(one ? or(eq(s.checklistTemplates.branchId, branch), isNull(s.checklistTemplates.branchId)) : undefined),
+      .where(sablonSubesi && or(sablonSubesi, isNull(s.checklistTemplates.branchId))),
   ]);
   const days = [run?.d ?? null, tpl?.at ? businessDate(new Date(tpl.at)) : null].filter((d): d is string => Boolean(d)).sort();
   return days[0] ?? null;

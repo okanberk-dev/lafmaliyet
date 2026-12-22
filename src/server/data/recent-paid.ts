@@ -53,6 +53,7 @@ export async function loadRecentPaid(scope: BranchScope = ALL_BRANCHES, shared?:
   const db = getDb();
   const [row] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, RECENT_PAID_KEY)).limit(1);
   const list = pruneRecentPaid(parseRecentPaid(row?.value), new Date().toISOString());
+  // yönetici-kapsamı: isletme genel "Tümü"; kapsamlı yöneticinin kümesi aşağıda süzülür
   if (scope === ALL_BRANCHES) return list;
   const withShared = shared ?? (await sharedShownFor(scope));
   const ids = list.filter((e) => e.kind === "invoice").map((e) => e.id);

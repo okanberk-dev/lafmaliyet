@@ -65,7 +65,7 @@ import { formAsilposDay } from "@/lib/asilpos/prefill";
 import { LEGACY_POS_BRANCH_ID, posTillIds } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, isCalendarDate, longDateTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { ALL_BRANCHES, branchScopeLabel, kapsamKasalari, toplamaSubeleri } from "@/lib/branches";
+import { branchScopeLabel, kapsamKasalari, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { closedEvidenceText } from "@/lib/closed-days";
 import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
@@ -173,10 +173,10 @@ async function CashDescription({ searchParams }: { searchParams: PageProps<"/pan
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   // "Tümü"nün kasaları ana para birimindekiler (P4)
   const tills = toplamaSubeleri(branches);
-  const read = scope === ALL_BRANCHES && tills.length > 1 ? tills.map((b) => b.id) : [await currentTillBranch()];
+  const read = tumuMu(scope) && tills.length > 1 ? tills.map((b) => b.id) : [await currentTillBranch()];
   const mailTo = Math.max(0, ...(await Promise.all(read.map(async (id) => cashMailTo(await loadCashSettings(id))))));
   // Tek şubede o şubenin cihazları ("Tümü"nün kasaları Türkiye'nin: bugünkü metin)
-  const tek = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === read[0]);
+  const tek = tumuMu(scope) ? undefined : branches.find((b) => b.id === read[0]);
   const cihazsiz = tek !== undefined && !turkiyeCihaziOf(tek.country);
   return (
     <>
@@ -288,7 +288,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   const tills = toplamaSubeleri(g.subeler);
   const many = tills.length > 1;
   // "Tümü"de şube şube görünüm: bütün şubeleri gören ve rakam gören rol (yönetici); müdür şubesine kilitli
-  if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && scope === ALL_BRANCHES && many && !isDay(pick(sp.gun))) {
+  if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && tumuMu(scope) && many && !isDay(pick(sp.gun))) {
     const parts = await Promise.all(
       tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }))),
     );

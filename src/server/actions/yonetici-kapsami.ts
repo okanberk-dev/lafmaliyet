@@ -22,7 +22,7 @@ import {
 } from "@/lib/yonetici-kapsami";
 import { requireAnaAdmin } from "@/server/auth/dal";
 import { requireStepUp } from "@/server/auth/step-up";
-import { listBranches } from "@/server/branches";
+import { listBranchesTam } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { gecerliKapsam, kapsamDisiBaglantilariKapat, kapsamSatirlariniYaz, zKapsamSecimi } from "@/server/yonetici-kapsami";
 
@@ -87,7 +87,8 @@ async function kapsamiDegistir(o: {
   const userId = zId.parse(o.userId);
   const seen = zSeen.parse(o.seen);
   const db = getDb();
-  const kutuk = await listBranches();
+  // yönetici-kapsamı: tam-kutuk konsol: kapsam seçimi bütün kütükle doğrulanır
+  const kutuk = await listBranchesTam();
   const sube = o.subeId === undefined ? null : sayfaninSubesi(o.subeId, kutuk);
   const { u, secim: once } = await hedefiOku(db, userId, kutuk, false);
   const sonra = gecerliKapsam(o.yeni(once, kutuk), kutuk);
@@ -190,7 +191,8 @@ export async function yoneticiyiSubeyleSinirla(subeId: string, userId: number, s
 export async function subeyeYoneticiDavetEt(subeId: string, kisi: { name: string; email: string }, confirm?: StepUpConfirm) {
   return attempt(async () => {
     await requireAnaAdmin("yoneticiKapsami");
-    const sube = sayfaninSubesi(z.string().max(64).parse(subeId), await listBranches());
+    // yönetici-kapsamı: tam-kutuk konsol: şubenin sayfası
+    const sube = sayfaninSubesi(z.string().max(64).parse(subeId), await listBranchesTam());
     if (!sube.active) throw new UserError(SUBENIN_YONETICILERI.KAPALI);
     const r = await createUser({ mode: "invite", name: kisi.name, email: kisi.email, role: "admin", active: true, branchId: null, kapsam: { tur: "secili", subeler: [sube.id] } }, confirm);
     if (!r.ok) throw new UserError(r.error);

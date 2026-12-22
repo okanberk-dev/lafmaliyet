@@ -181,6 +181,7 @@ export async function pendingWasteSummary(
     f.month ? and(gte(r.day, `${f.month}-01`), lte(r.day, addDays(`${shiftMonth(f.month, 1)}-01`, -1))) : undefined,
   );
   const gizli = await silinenSubeIstekleri(getDb());
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi requestInScope ile süzülür
   if ((f.scope && f.scope !== ALL_BRANCHES) || gizli.size) {
     // Şube yükte ya da kaydın kendisinde: satırlar okunup şubeyle süzülür (bekleyen istek az)
     const scope = f.scope ?? ALL_BRANCHES;

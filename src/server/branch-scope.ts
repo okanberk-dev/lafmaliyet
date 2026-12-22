@@ -17,12 +17,16 @@ import {
   costBranchDefault,
   DEFAULT_BRANCH_ID,
   DEFAULT_BRANCHES,
+  EXPENSE_SHARED,
   type FormBranchKind,
+  isKume,
+  kumeOrtak,
   otherBranchError,
   parseBranchScope,
   pickFormBranch,
   shownScopeError,
   tillBranches,
+  tumuMu,
   yabanciParaKapsami,
   tumuDisindakiSubeIdleri,
 } from "@/lib/branches";
@@ -30,12 +34,26 @@ import {
 import { type BranchViewPrefs, effectiveView, parseBranchView, sharedRecordsShown, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
 import { gorunmeyenSubeler, gorunmeyenSubeninKaydiMetni, gorunmeyenSubeyeYazilmazMetni, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES } from "@/lib/roles";
+import { isSubeDili, type SubeDili, VARSAYILAN_DIL } from "@/lib/sube-tipi";
+import {
+  acikKapsamSubeleri,
+  daralt,
+  KAPSAM_METINLERI,
+  kapsamliMi,
+  kapsamliSubeSecimi,
+  kapsamVarsayilani,
+  kisiKumesi,
+  yoneticiSubeyiGorur,
+  type KapsamKisisi,
+} from "@/lib/yonetici-kapsami";
 
-import { getCurrentUser, type CurrentUser } from "./auth/dal";
-import { LEGACY_COOKIES, readCookie, SESSION_COOKIE } from "./auth/session";
-import { listBranches } from "./branches";
+import type { CurrentUser } from "./auth/dal";
+import { istekKabi, requestUser } from "./auth/istek-kullanicisi";
+import { istekTutucusu } from "./auth/istek-tutucusu";
+import { listBranches, listBranchesTam } from "./branches";
 import { getDb, schema as s, type DB } from "./db";
 import { istekAni, onGetirmeBitti } from "./istek-ani";
+import { kapsamKosulu, kiskac, kumeKosulu, ortakGorunur } from "./kapsam-kosulu";
 import { UserError } from "./user-error";
 
 /**
@@ -46,9 +64,12 @@ import { UserError } from "./user-error";
  * verilen değer çerezden önce gelir; tanınmayan ya da pasif değer "hepsi"ye düşer (`parseBranchScope`). Panelin
  * sayfaları adresteki `?sube=`'yi okumaz: seçici onu her bağlantıda bir kez çereze benimsetir ve adresten düşürür
  * (src/components/panel/branch-picker.tsx › `branchLinkStep`).
+ *
+ * Şubelerle sınırlı yönetici (docs/ROLLER.md): kütük yalnız onun şubeleridir, "Tümü" şubelerinin toplamıdır (`kume:` belirteci,
+ * src/lib/branches.ts), kümenin dışındaki seçim kümeye düşer; tek şubeli kapsam müdür gibi kilitlidir
  */
 export interface BranchScopeState {
-  /** Seçili şube kimliği ya da "hepsi" */
+  /** Seçili şube kimliği, "hepsi" ya da kapsamlı yöneticinin kümesi (`tumuMu`) */
   scope: BranchScope;
   /** Kütükteki bütün şubeler (pasifler dahil; seçici yalnız etkinleri gösterir) */
   branches: BranchRow[];
@@ -63,52 +84,15 @@ export interface BranchScopeState {
   locked: boolean;
 }
 
-/** Oturumun okunması; her hata (eşzamanlı olanlar dahil: test dublörü) reddedilen söz olur, çağıran null'a çevirir */
-async function oturumOku(): Promise<CurrentUser | null> {
-  // yönetici-kapsamı: muaf seçimin okuması: kapı her yüzeyde ayrıca çalışır; kapsamlı yöneticinin okuması tutucusuz bağlamda hata verir
-  return getCurrentUser();
-}
-
-/** Çerez kabına bağlı oturum okuması; oturum çerezi değişince (giriş, çıkış) yeniden okunur */
-const oturumBellegi = new WeakMap<object, { anahtar: string; okuma: Promise<CurrentUser | null> }>();
-
-/**
- * İstekteki kullanıcı (istek dışında null). Sayfa çiziminde React `cache` tekilleştirir; sunucu eyleminde ve rota
- * işleyicisinde (zil) `cache` çalışmaz, orada okuma isteğin çerez kabına bağlı bellektedir (`currentBranches` gibi): şube
- * seçimi, müdürün kilidi ve para biçimi (src/server/para.ts) her çağrıda oturumu yeniden okumaz. Bellek oturum çerezinin
- * değerine de bağlıdır: eylem içinde giriş ya da çıkış olursa yeniden okunur. Okunamazsa bellekte kalmaz (sonraki çağrı
- * yeniden dener). Eylemin içinde kişinin kendi satırı değişirse (rol, şube) eylemin geri kalanı eski satırı görür; ardından
- * gelen yeniden çizim yeni kapla baştan okur (sayfa çizimindeki `cache` ile aynı)
- */
-const requestUser = cache(async (): Promise<CurrentUser | null> => {
-  const kap = await istekKabi();
-  if (!kap) return oturumOku().catch(() => null);
-  const anahtar = readCookie(kap as { get(name: string): { value: string } | undefined }, SESSION_COOKIE, LEGACY_COOKIES.session.name) ?? "";
-  const bellek = oturumBellegi.get(kap);
-  if (bellek && bellek.anahtar === anahtar) return kapaliDus(bellek.okuma, anahtar);
-  const kayit = { anahtar, okuma: oturumOku() };
-  oturumBellegi.set(kap, kayit);
-  kayit.okuma.catch(() => {
-    if (oturumBellegi.get(kap) === kayit) oturumBellegi.delete(kap);
-  });
-  return kapaliDus(kayit.okuma, anahtar);
-});
-
-/**
- * Kapalı düşüş (K20; docs/ROLLER.md › Şubelerle sınırlı yönetici): istekte oturum çerezi doluyken okuma hatası yeniden
- * fırlatılır, "oturum yok"a (seçimde "Tümü"ye) çevrilmez. Kapı aynı oturumu okuyup geçtiyse buradaki hata da isteği bitirir;
- * şubelerle sınırlı yöneticinin kapsamı okunamadan bütün şubelere açılmaz. Çerezsiz istekte bugünkü gibi null
- */
-function kapaliDus(okuma: Promise<CurrentUser | null>, cerez: string): Promise<CurrentUser | null> {
-  return cerez ? okuma : okuma.catch(() => null);
-}
-
 /**
  * Personel hesabının şubesi (docs/SUBE.md › Personel hesabının şubesi): şubesi seçilmiş personelin bütün okuma ve
  * yazmaları o şubededir; çerez ve `?sube=` yok sayılır. Şube pasife alındıysa ya da kişide şube yoksa null (serbest).
  */
 async function lockedBranch(branches: readonly BranchRow[]): Promise<string | null> {
   const user = await requestUser();
+  // Tek şubeli kapsam müdür gibi kilitli; şubesi etkindir (değilse oturumu açılmaz: kapsamliYoneticiSubesiz)
+  if (user && kapsamliMi(user)) return user.subeKapsami!.length === 1 ? user.subeKapsami![0] : null;
+  // yönetici-kapsamı: muaf müdür ve personelin kilidi; kapsamlı yönetici yukarıda
   if (!user || !(BRANCH_ROLES as readonly string[]).includes(user.role) || !user.branchId) return null;
   // Müdürün şubesi hep etkindir (değilse oturumu açılmaz: src/server/auth/dal.ts › managerWithoutBranch)
   return branches.some((b) => b.id === user.branchId && b.active) ? user.branchId : null;
@@ -123,6 +107,18 @@ const managerLock = cache(async (): Promise<string | null> => {
   const user = await requestUser();
   return user?.role === "manager" && user.branchId ? user.branchId : null;
 });
+
+/** İstekteki kapsamlı yönetici; başka hesapta ve istek dışında null (davranış bugünkü gibi) */
+export async function kapsamliKisi(): Promise<CurrentUser | null> {
+  const user = await requestUser();
+  return user && kapsamliMi(user) ? user : null;
+}
+
+/** Ret metninin dili: tek şubeli kapsamda o şubenin dili, çok şubelide (hepsi Türk lirası şubesi) Türkçe */
+function kapsamDili(kisi: KapsamKisisi, kutuk: readonly BranchRow[]): SubeDili {
+  const dil = kisi.subeKapsami?.length === 1 ? kutuk.find((b) => b.id === kisi.subeKapsami![0])?.locale : null;
+  return isSubeDili(dil) ? dil : VARSAYILAN_DIL;
+}
 
 /** Şubesi seçilmiş personelin kilitli şubesi (seçim ucu bununla başka şubeye geçişi reddeder); yoksa null */
 export async function staffBranchLock(): Promise<string | null> {
@@ -148,6 +144,11 @@ export interface GorunurSubeler {
   gizli: readonly string[];
   /** Şubesine kilitli personelin ve müdürün şubesi (`staffBranchLock`); yoksa null */
   kilit: string | null;
+  /**
+   * Kapsamlı yönetici: kütük ve görünür şubeler yalnız onun şubeleri, `gizli` öbür şubelerin hepsi (izin listesinin
+   * tümleyeni; yalnız sunucuda karşılaştırılır, istemciye verilmez). Ret metni şube adı ya da kimliği taşımaz
+   */
+  kapsamli?: { kisi: CurrentUser; dil: SubeDili };
 }
 
 /**
@@ -160,6 +161,12 @@ export async function gorunurSubeler(): Promise<GorunurSubeler> {
   const kutuk = await listBranches();
   const kilit = await lockedBranch(kutuk);
   const kisi = await requestUser();
+  if (kisi && kapsamliMi(kisi)) {
+    // yönetici-kapsamı: tam-kutuk izin listesinin tümleyeni: süzülmüş kütükten kurulsaydı ret listesi boş kalır, her şubeyi geçirirdi
+    const tam = await listBranchesTam();
+    const S = kisi.subeKapsami!;
+    return { kutuk, subeler: acikKapsamSubeleri(S, kutuk), gizli: tam.filter((b) => !S.includes(b.id)).map((b) => b.id), kilit, kapsamli: { kisi, dil: kapsamDili(kisi, kutuk) } };
+  }
   return { kutuk, subeler: seciciSubeleri(kutuk, kisi, kilit), gizli: gorunmeyenSubeler(kutuk, kisi, kilit), kilit };
 }
 
@@ -176,8 +183,10 @@ export async function gorunurKutuk(branches: readonly BranchRow[]): Promise<read
  * Kural b'nin yazım ve kayıt kapısı: kimlik kişinin göremediği şubeninse kullanıcının göreceği metin (`tur` "yazim": formun
  * şubesi; "kayit": kimliğiyle açılan kaydın şubesi), değilse null
  */
-export function gorunmeyenSubeRet(g: Pick<GorunurSubeler, "kutuk" | "gizli">, branchId: string | null | undefined, tur: "yazim" | "kayit"): string | null {
+export function gorunmeyenSubeRet(g: Pick<GorunurSubeler, "kutuk" | "gizli" | "kapsamli">, branchId: string | null | undefined, tur: "yazim" | "kayit"): string | null {
   if (!branchId || !g.gizli.includes(branchId)) return null;
+  // Kapsamlı yöneticiye kümesinin dışındaki şubenin adı da kimliği de söylenmez
+  if (g.kapsamli) return KAPSAM_METINLERI[g.kapsamli.dil][tur === "yazim" ? "YAZIM" : "KAYIT"];
   const ad = g.kutuk.find((b) => b.id === branchId)?.name ?? branchId;
   return tur === "yazim" ? gorunmeyenSubeyeYazilmazMetni(ad) : gorunmeyenSubeninKaydiMetni(ad);
 }
@@ -188,12 +197,15 @@ export function gorunmeyenSubeRet(g: Pick<GorunurSubeler, "kutuk" | "gizli">, br
  * raporu ve fotoğraf kimliğiyle açılınca kimse satırın şubesini kişinin şubesiyle karşılaştırmıyordu. Kaydı kimliğiyle
  * açan her personel yolu buna sorar: başka şubenin kaydında metin (eylem UserError atar, fotoğraf kuralı görmez der),
  * yoksa null. Yönetici serbest; şubesiz personel ve şubesi pasif personel kafe şubelerinde serbest, mağaza ve yurt dışı
- * şubesinin kaydını açamaz (KP-56 kural b, `gorunurSubeler`; `otherBranchError`).
+ * şubesinin kaydını açamaz (KP-56 kural b, `gorunurSubeler`; `otherBranchError`). Şubelerle sınırlı yönetici yalnız kendi
+ * şubelerinin kaydını açar (docs/ROLLER.md › Şubelerle sınırlı yönetici).
  */
 export async function staffBranchRefusal(_me: { role: string }, branchId: string | null | undefined): Promise<string | null> {
   // Kilit eyleme gelen role değil OTURUMA bakar: müdür çekirdeğe "admin" düzeyinde girer (src/lib/roles.ts › opsLevel),
   // şubesi yine kilitlidir. Yöneticinin ve şubesiz personelin kilidi yok (null)
   const g = await gorunurSubeler();
+  // Kapsamlı yönetici: önce kümesi (şubesiz kayıt yalnız işletme geneli de onunsa); metin şube adı ya da kimliği taşımaz
+  if (g.kapsamli) return yoneticiSubeyiGorur(g.kapsamli.kisi, branchId) ? null : KAPSAM_METINLERI[g.kapsamli.dil].KAYIT;
   return otherBranchError(branchId, g.kutuk, g.kilit) ?? gorunmeyenSubeRet(g, branchId, "kayit");
 }
 
@@ -206,12 +218,13 @@ export async function branchScope(raw?: unknown, db?: DB): Promise<BranchScopeSt
   const locked = await lockedBranch(branches);
   const fromUrl = typeof raw === "string" && raw ? raw : null;
   const chosen = locked ?? fromUrl ?? (await cookies()).get(BRANCH_COOKIE)?.value ?? null;
-  const scope = parseBranchScope(chosen, await secilebilirSubeler(branches, locked));
+  const kisi = await kapsamliKisi();
+  const scope = kisi ? kapsamliSubeSecimi(chosen, kisi, branches) : parseBranchScope(chosen, await secilebilirSubeler(branches, locked));
   return {
     scope,
     branches,
     label: branchScopeLabel(scope, branches),
-    writeId: scope === ALL_BRANCHES ? DEFAULT_BRANCH_ID : scope,
+    writeId: tumuMu(scope) ? (kisi ? kapsamVarsayilani(kisi, branches) : DEFAULT_BRANCH_ID) : scope,
     locked: locked !== null,
   };
 }
@@ -234,7 +247,9 @@ const requestBranchScope = cache(async (): Promise<BranchScope> => {
     return await istekSecimiOkumasi();
   } catch (e) {
     if (onGetirmeBitti(e)) throw e;
-    return ALL_BRANCHES;
+    // Kapsamlı yönetici: kütük okunamasa da seçim "hepsi"ye düşmez, kümesinde kalır (K20)
+    const kisi = istekTutucusu()?.kisi;
+    return kisi ? kisiKumesi(kisi) : ALL_BRANCHES;
   }
 });
 
@@ -252,6 +267,8 @@ const istekSecimiOkumasi = cache(async (): Promise<BranchScope> => {
   const jar = await cookies();
   const branches = await currentBranches();
   const locked = await lockedBranch(branches);
+  const kisi = await kapsamliKisi();
+  if (kisi) return kapsamliSubeSecimi(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, kisi, branches);
   return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, await secilebilirSubeler(branches, locked));
 });
 
@@ -267,12 +284,26 @@ export interface KapsamDurumu {
   hata?: unknown;
 }
 
+/**
+ * Rota ucunun `?sube=` kapsamı (dosya indirmeleri): şube verilmediyse "Tümü", tanınmayan ya da pasif şube "Tümü"ne düşer
+ * (`parseBranchScope`). Kapsamlı yöneticide "Tümü" şubelerinin toplamıdır (`kisiKumesi`), kümenin dışındaki şube de oraya düşer.
+ * `branches` yalnız şube verildiğinde gerekir
+ */
+export async function adresKapsami(raw: string | null, branches: readonly BranchRow[]): Promise<BranchScope> {
+  const kisi = await kapsamliKisi();
+  if (kisi) return raw ? kapsamliSubeSecimi(raw, kisi, branches) : kisiKumesi(kisi);
+  return raw ? parseBranchScope(raw, branches) : ALL_BRANCHES;
+}
+
 /** `withBranchScope` ile verilen kapsam (yoksa isteğin seçimi) */
 const scopeOverride = new AsyncLocalStorage<BranchScope>();
 
 export async function currentBranchScope(): Promise<BranchScope> {
   const override = scopeOverride.getStore();
   if (override !== undefined) {
+    // Kapsamlı yönetici: "hepsi" kümesidir, kümenin dışındaki şube boş kümedir (hiçbir satır okunmaz)
+    const kisi = await kapsamliKisi();
+    if (kisi) return daralt(override, kisi);
     // Müdür: işletme geneli ya da başka şubenin okuması kendi şubesine daralır (öteki şube hiç okunmaz)
     const lock = await managerLock();
     return lock ?? override;
@@ -331,7 +362,7 @@ export const userBranchView = cache(async (): Promise<BranchViewPrefs> => {
 const viewOverride = new AsyncLocalStorage<BranchViewPrefs>();
 
 /**
- * Hesap şubesine kilitli mi (müdür; şubesi seçilmiş ve etkin personel): kilitli hesapta her alan "sube", tercih okunmaz.
+ * Hesap şubesine kilitli mi (müdür; şubesi seçilmiş ve etkin personel; tek şubeli kapsamlı yönetici): kilitli hesapta her alan "sube", tercih okunmaz.
  * İstek başına bir kez
  */
 const requestViewLock = cache(async (): Promise<boolean> => {
@@ -354,15 +385,17 @@ export async function currentBranchView(area: ViewArea): Promise<ViewMode> {
  * Alanın okuma kapsamı: firma kipinde "Tümü", şube kipinde seçim (`currentBranchScope`). Alanın yükleyicisi bugünkü
  * `withBranchScope(ALL_BRANCHES, …)` yerine `withBranchScope(await areaScope("tutarlilik"), …)` ile okur; çağrının üstünde
  * kaydın işareti durur (`// şube-ayrımı: …`, tests/sube-ayrimi.test.ts). Müdürün kilidi okumanın kendisinde kalır:
- * "Tümü" dönse de `currentBranchScope` onu şubesine daraltır
+ * "Tümü" dönse de `currentBranchScope` onu şubesine daraltır. Kapsamlı yöneticinin firma kipi kümesidir
  */
 export async function areaScope(area: ViewArea): Promise<BranchScope> {
   const scope = await currentBranchScope();
-  if (scope === ALL_BRANCHES) return scope;
+  if (tumuMu(scope)) return scope;
   const branches = await listBranches();
   // Yabancı para birimli şube (P4): firma kipi yok, okuma hep o şubenin ("Tümü" ana para biriminin toplamıdır; şilin
   // görünümünden lira verisine geçilmez)
   if (yabanciParaKapsami(scope, branches)) return scope;
+  const kisi = await kapsamliKisi();
+  if (kisi) return daralt(viewScope(scope, await currentBranchView(area)), kisi);
   // Tek şube açıkken kip anlamsız (kart ve çip yok, seçici çizilmez): firmanın tamamı o şubedir. Yazdığı şubeyle açılan
   // ekran (stok sayımı: withBranchScope(şube)) şubesi seçilmemiş faturayı da görmeye devam eder (şube ayrımı parça 5)
   if (branches.filter((b) => b.active).length < 2) return ALL_BRANCHES;
@@ -379,6 +412,11 @@ export async function areaScope(area: ViewArea): Promise<BranchScope> {
  * değil, çünkü okumanın kapsamını çağıran seçer (alanın kendi kipi `areaScope(alan)` ile ayrıca uygulanır)
  */
 export async function sharedShownFor(scope: BranchScope): Promise<boolean> {
+  // Kapsamlı yönetici: işletme geneli kayıt yalnız bütün Türk lirası şubeleri onunsa (kumeOrtak, anaIsletme) görünür
+  const kisi = await kapsamliKisi();
+  if (kisi && !kisi.anaIsletme) return false;
+  if (kisi && tumuMu(scope)) return isKume(scope) ? kumeOrtak(scope) : true;
+  // yönetici-kapsamı: isletme genel "Tümü"; kapsamlı yönetici yukarıda
   if (scope === ALL_BRANCHES) return true;
   const branches = await listBranches();
   // Yabancı para birimli şube (P4): işletme geneli kayıt Türk lirasıdır, o şubenin görünümüne hiçbir kipte girmez
@@ -426,7 +464,16 @@ export async function withAreaView<T>(area: ViewArea, mode: ViewMode | undefined
  */
 export async function selectedBranchRow(): Promise<BranchRow | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  return scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null);
+  return tumuMu(scope) ? null : (branches.find((b) => b.id === scope) ?? null);
+}
+
+/**
+ * "Tümü" seçiliyken yazımın indiği şube: Tuzla; kapsamlı yöneticide kümenin ilk açık şubesi (`kapsamVarsayilani`): kümenin
+ * dışındaki şubeye hiçbir yazım inmez
+ */
+async function varsayilanYazimSubesi(): Promise<string> {
+  const kisi = await kapsamliKisi();
+  return kisi ? kapsamVarsayilani(kisi, await listBranches()) : DEFAULT_BRANCH_ID;
 }
 
 /**
@@ -435,7 +482,7 @@ export async function selectedBranchRow(): Promise<BranchRow | null> {
  */
 export async function currentWriteBranch(): Promise<string> {
   const scope = await currentBranchScope();
-  return scope === ALL_BRANCHES ? DEFAULT_BRANCH_ID : scope;
+  return tumuMu(scope) ? varsayilanYazimSubesi() : scope;
 }
 
 /**
@@ -448,6 +495,8 @@ export async function currentExpenseBranch(): Promise<string | null> {
   const [scope, known] = await Promise.all([currentBranchScope(), listBranches()]);
   const d = costBranchDefault(scope, known);
   if ("ask" in d) throw new UserError(BRANCH_REQUIRED);
+  const kisi = await kapsamliKisi();
+  if (kisi && !yoneticiSubeyiGorur(kisi, d.id)) throw new UserError(KAPSAM_METINLERI[kapsamDili(kisi, known)].YAZIM);
   return d.id;
 }
 
@@ -458,6 +507,14 @@ export async function currentExpenseBranch(): Promise<string | null> {
 export async function currentPhysicalBranch(): Promise<BranchRow> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const chosen = branches.find((b) => b.id === scope && b.kind === "fiziksel");
+  // Kapsamlı yönetici: kümenin ilk açık fiziksel şubesi (yoksa ilk açık şubesi); kütüğünde olmayan Tuzla'ya düşülmez
+  const kisi = await kapsamliKisi();
+  if (kisi) {
+    const acik = acikKapsamSubeleri(kisi.subeKapsami!, branches);
+    const secilen = chosen ?? acik.find((b) => b.kind === "fiziksel") ?? acik[0];
+    if (!secilen) throw new UserError(KAPSAM_METINLERI[kapsamDili(kisi, branches)].YAZIM);
+    return secilen;
+  }
   const fallback = DEFAULT_BRANCHES.find((b) => b.id === DEFAULT_BRANCH_ID)!;
   return chosen ?? branches.find((b) => b.id === DEFAULT_BRANCH_ID) ?? { ...fallback, active: true };
 }
@@ -492,8 +549,15 @@ export async function formBranch(raw: string | null | undefined, kind: FormBranc
   const gizli = gorunmeyenSubeRet(g, raw, "yazim");
   if (gizli) throw new UserError(gizli);
   const { subeler: known, kilit: lock } = g;
-  const picked = pickFormBranch({ raw, kind, scope, known, lock, requireExplicit: opts?.requireExplicit });
+  // Kapsamlı yönetici: gövdedeki şube kümenin açık şubesi olmalı; şubesiz (işletme geneli) gider yalnız bütün Türk lirası
+  // şubeleri onunsa. Metin şube adı ya da kimliği taşımaz (kütükte olmayan kimlik de aynı metni alır)
+  const kume = g.kapsamli;
+  const yazimRet = () => new UserError(KAPSAM_METINLERI[kume!.dil].YAZIM);
+  if (kume && raw && !(kind === "expense" && raw === EXPENSE_SHARED) && !known.some((b) => b.id === raw)) throw yazimRet();
+  if (kume && raw === EXPENSE_SHARED && !kume.kisi.anaIsletme) throw yazimRet();
+  const picked = pickFormBranch({ raw, kind, scope, known, lock, requireExplicit: opts?.requireExplicit, ...(kume ? { varsayilan: kapsamVarsayilani(kume.kisi, known) } : {}) });
   if ("error" in picked) throw new UserError(picked.error);
+  if (kume && !yoneticiSubeyiGorur(kume.kisi, picked.id)) throw yazimRet();
   // Şube göndermeyen yazım (eski sekme) "Tümü"de birden çok kasa açıkken varsayılan şubeye iner: bugün izin verilir
   // (kasa, sayım, kasadan çıkan; sayfalar artık şubeyi sorar), ama izi kalsın. Eski sekmeler bitince requireExplicit
   // açılabilir (docs/SUBE.md › Yazarken hangi şube)
@@ -542,10 +606,10 @@ export async function currentBranchWhere(col: PgColumn): Promise<SQL | undefined
 /**
  * Sorguya eklenecek şube koşulu. "Tümü" seçiliyken KOŞUL YOKTUR (`undefined`): pasife alınmış bir şubenin
  * geçmiş cirosu da toplama girsin diye kimlik listesiyle süzmüyoruz — pasif şube kapanmıştır, parası
- * işletmenin parasıdır.
+ * işletmenin parasıdır. Kapsamlı yöneticide yalnız kümenin şubeleri; şubesiz satır girmez (onu okuyan yükleyici ayrıca sorar)
  */
 export function branchWhere(col: PgColumn, scope: BranchScope): SQL | undefined {
-  return scope === ALL_BRANCHES ? undefined : eq(col, scope);
+  return kapsamKosulu(col, scope);
 }
 
 /**
@@ -554,7 +618,11 @@ export function branchWhere(col: PgColumn, scope: BranchScope): SQL | undefined 
  * hiçbir şubede görünmez ve kâr olduğundan yüksek çıkar.
  */
 export function branchWhereWithShared(col: PgColumn, scope: BranchScope): SQL | undefined {
-  return scope === ALL_BRANCHES ? undefined : or(eq(col, scope), isNull(col));
+  const k = kiskac(scope);
+  if (isKume(k)) return kumeKosulu(col, k, true);
+  // yönetici-kapsamı: sube kıskaçtan geçmiş kapsam
+  if (k === ALL_BRANCHES) return undefined;
+  return ortakGorunur() ? or(eq(col, k), isNull(col)) : eq(col, k);
 }
 
 // ---------------------------------------------------------------- Para tabloları: "Tümü" yalnız ana para birimi (P4)
@@ -574,7 +642,12 @@ export function branchWhereWithShared(col: PgColumn, scope: BranchScope): SQL | 
  * vardiya, özel ve kapalı günler) `branchWhere` ile okunmaya devam eder: "Tümü"de Kenya'yı da gösterirler
  */
 export function paraBranchWhere(col: PgColumn, scope: BranchScope, branches: readonly BranchRow[]): SQL | undefined {
-  if (scope !== ALL_BRANCHES) return eq(col, scope);
+  const k = kiskac(scope);
+  // Kapsamlı yöneticinin kümesi hep ana para birimindedir (K8): para birimi dışlaması gerekmez. Şubesiz kayıt "Tümü"deki
+  // gibi toplama girer, ama yalnız ortak kümede
+  if (isKume(k)) return kumeKosulu(col, k, true);
+  // yönetici-kapsamı: sube kıskaçtan geçmiş kapsam
+  if (k !== ALL_BRANCHES) return eq(col, k);
   // Yabancı para birimli şubeler ve Silinenler'deki şubeler (tumuDisindakiSubeIdleri); ikisi de yokken koşul yok
   const disarida = tumuDisindakiSubeIdleri(branches);
   if (!disarida.length) return undefined;
@@ -588,25 +661,13 @@ export function paraBranchWhere(col: PgColumn, scope: BranchScope, branches: rea
  * lirasıdır, o şubeye girmez); "Tümü"de `paraBranchWhere`
  */
 export function paraBranchWhereWithShared(col: PgColumn, scope: BranchScope, branches: readonly BranchRow[]): SQL | undefined {
-  if (scope === ALL_BRANCHES) return paraBranchWhere(col, scope, branches);
-  return yabanciParaKapsami(scope, branches) ? eq(col, scope) : or(eq(col, scope), isNull(col));
+  const k = kiskac(scope);
+  if (tumuMu(k)) return paraBranchWhere(col, k, branches);
+  return yabanciParaKapsami(k, branches) || !ortakGorunur() ? eq(col, k) : or(eq(col, k), isNull(col));
 }
 
 /** Çerez kabına bağlı kütük (çizim geçişi ya da eylem bitince kapla birlikte düşer) */
 const kutukBellegi = new WeakMap<object, Promise<BranchRow[]>>();
-
-/**
- * İsteğin çerez kabı; istek dışında (betik, arka plan işi, çerezsiz test) yok. Önbellekli kapsamdan ("use cache",
- * unstable_cache) ÇAĞRILMAZ: Next orada `cookies()` hatasını fırlatmadan önce kaydeder, buradaki yakalama onu gizleyemez
- * ve sayfa hata verir (bugün `src` altında öyle bir kapsam yok; eklenirse kütük oraya çağıranın listesiyle verilir)
- */
-async function istekKabi(): Promise<object | null> {
-  try {
-    return await cookies();
-  } catch {
-    return null;
-  }
-}
 
 /**
  * İstekteki şube kütüğü: çizim geçişi (ya da eylem, rota işleyicisi) başına bir kez okunur, istek dışında her çağrıda.
@@ -650,7 +711,7 @@ export async function kutukDegisti(): Promise<void> {
  */
 export async function paraKutugu(scope: BranchScope, given?: readonly BranchRow[]): Promise<readonly BranchRow[]> {
   if (given) return given;
-  return scope === ALL_BRANCHES ? currentBranches() : [];
+  return tumuMu(scope) ? currentBranches() : [];
 }
 
 /** `currentBranchWhere`'in para karşılığı: isteğin kapsamıyla `paraBranchWhere` (kütük yalnız "Tümü"de okunur) */

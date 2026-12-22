@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
+import { BRANCH_PARAM, tumuMu } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { isMonthKey, prevMonth } from "@/lib/closed-period";
@@ -26,7 +26,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   if (!user || !can(user.role, "muhasebe.oku")) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const params = request.nextUrl.searchParams;
   const subeler = params.getAll(BRANCH_PARAM);
-  if (subeler.length !== 1 || !subeler[0] || subeler[0] === ALL_BRANCHES) {
+  if (subeler.length !== 1 || !subeler[0] || tumuMu(subeler[0])) {
     return metin("Aylık muhasebe dosyası tek şube içindir: şubeyi seçin. Birden çok şube ya da Tümü tek dosyada birleşmez (her şubenin para birimi ayrı).", 400);
   }
   const rawMonth = params.get("ay");

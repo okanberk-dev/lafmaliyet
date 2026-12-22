@@ -1273,6 +1273,7 @@ export async function fixedExpenseDeleteBlockers(ids: number[]) {
       const pastOf = new Map<string, string[]>();
       const pastFor = async (branchId: string | null) => {
         const key = branchId !== null && yabanciParaKapsami(branchId, branches) ? branchId : ALL_BRANCHES;
+        // yönetici-kapsamı: muaf haritanın anahtarı (kapsam değil)
         if (!pastOf.has(key)) pastOf.set(key, await dataMonths(tx, cur, key === ALL_BRANCHES ? null : key));
         return pastOf.get(key)!;
       };

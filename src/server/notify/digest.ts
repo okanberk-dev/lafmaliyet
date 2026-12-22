@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { and, asc, desc, eq, gt, inArray, isNull, like, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope, silinmis, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, silinmis, toplamaSubeleri, yabanciKasalar, tumuMu } from "@/lib/branches";
 import { latestSalesMonth } from "@/lib/calc/insights";
 import { priceLoss } from "@/lib/calc/price-loss";
 import { cariHints, upcomingWithCari } from "@/lib/cari/upcoming";
@@ -66,7 +66,7 @@ export { APP_URL, invoiceNewsOf, renderDigest } from "./digest-template";
  */
 export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchScope; shared?: boolean } = {}) {
   const db = getDb();
-  const single = scope.branch && scope.branch !== ALL_BRANCHES ? scope.branch : null;
+  const single = scope.branch && !tumuMu(scope.branch) ? scope.branch : null;
   // İşletme geneli kayıtlar (şubesiz hatırlatıcı, "İşletme geneli" fatura, faturasız borç) şube kipinde yalnız İşletme geneli
   // kayıtlar alanı "Tutarla göster" kipindeyse listede; "Yalnız not" kipinde (varsayılan) listede değil, `sharedHidden` sayısında
   // (şube ayrımı 2, 2 Aralık 2026). `scope.shared` verilmezse kişinin tercihi (sharedShownFor); "Tümü"de hepsi

@@ -36,7 +36,7 @@ import { EmptyState, GrowthPill, InfoTip, KeyValue, PageSkeleton, Progress, prog
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
-import { ALL_BRANCHES, BRANCH_PARAM, branchViewNote, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM, branchViewNote, type BranchScope, tumuMu } from "@/lib/branches";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import type { AySonu } from "@/lib/calc/ay-sonu";
 import { approx, AY_SONU_STAT_INFO, aySonuBreakdown, aySonuNotes, aySonuTitle, BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE, roundTl } from "@/lib/calc/ay-sonu-text";
@@ -242,7 +242,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // (Bugün, zil ve Ödemeler gibi; denetim 21 Kasım #27, şube ayrımı parça 4): şube kipinde o şubenin ve işletme genelinin
   // ödemeleri ve faturaları, firma kipinde ve "Tümü"de bütün şubelerin
   // şube-ayrımı: alan.odemeler
-  const paymentsArea = scope === ALL_BRANCHES ? ALL_BRANCHES : await areaScope("odemeler");
+  const paymentsArea = tumuMu(scope) ? scope : await areaScope("odemeler");
   // Modele bağlı olmayan okumalar baştan başlar (G1: önceden modelden sonra sırayla bekleniyordu): kritik stok ve onay
   // bekleyen fiyatlar
   const stockAlertP = loadStockAlert().catch((e: unknown) => {
@@ -254,7 +254,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     // para-ağacı: Türkiye görünümü; motorun bilgi metinleri (bordro, yemek kartı, komisyon, işletme geneli) Türk lirasıyla yazılır, yabancı şube YabanciGenelBakis'e gider
     loadModel(),
     loadPayments(),
-    paymentsArea === ALL_BRANCHES ? Promise.resolve(null) : loadPayments(paymentsArea),
+    tumuMu(paymentsArea) ? Promise.resolve(null) : loadPayments(paymentsArea),
     loadParasut(),
     // Kasadan faturalı alımlar (E-42): ayın işlerinde Faturalar'ı açık tutar; seçili şubenin kasasından çıkanlar
     // (docs/SUBE.md › Ödemeler). Okunamazsa liste onsuz
@@ -269,7 +269,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede bağlantı yerine metin
   const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows);
   // Ekrandaki ödeme listesi (kart, gecikme satırı, ayın işleri): alanın kapsamının (şube kipinde şubenin)
-  const shownPayments = paymentsArea === ALL_BRANCHES ? upcoming : branchPayments;
+  const shownPayments = tumuMu(paymentsArea) ? upcoming : branchPayments;
   const month = resolveMonth(sp.ay, model);
   const months = availableMonths(model);
   const d = dashboard(model, month);
@@ -296,7 +296,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             loadAreaCashPlan(area, {
               model: firmModel ?? undefined,
               upcoming,
-              own: scope !== ALL_BRANCHES && area === scope ? { scope, model, upcoming: paymentsArea === area ? (branchPayments ?? undefined) : undefined } : undefined,
+              own: !tumuMu(scope) && area === scope ? { scope, model, upcoming: paymentsArea === area ? (branchPayments ?? undefined) : undefined } : undefined,
             }),
           )
           .catch(() => null)
@@ -317,7 +317,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // Cari hesap: faturası 45 gündür gelmeyen alımlar ve faturası gelmiş olabilecek faturasız alımlar (§6.7). Faturasız
   // borç firmanın ("İşletme geneli"): Ödemeler alanının şube kipinde uyarı yok, firma kipinde ve "Tümü"de var
   // para-ağacı: cari işletme geneli Türk lirası kayıt; uyarı yabancı şubede çizilmez
-  const cari = upcoming && paymentsArea === ALL_BRANCHES ? cariAlerts(upcoming.cari) : [];
+  const cari = upcoming && tumuMu(paymentsArea) ? cariAlerts(upcoming.cari) : [];
   // para-ağacı: uyarılar Türkiye'nin ürün, reçete, hammadde, fatura ve bordro kayıtlarından; yabancı şubede çizilmez
   const alertItems = [...(hold ? [hold] : []), ...(zam ? [zam] : []), ...cari, ...alerts(model, month).filter((a) => !a.href || !/durum=(eslesmeyen|odenmedi)/.test(a.href))];
   const year = Number(month.slice(0, 4));

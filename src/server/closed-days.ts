@@ -31,7 +31,7 @@ import { countedTillIds, switchDayFor } from "@/lib/pos/tills";
 import { addDays, longDateTR } from "@/lib/reminders";
 import type { StaffRequestStatus } from "@/lib/staff-requests";
 import type { CurrentUser } from "@/server/auth/dal";
-import { currentTillBranch } from "@/server/branch-scope";
+import { currentTillBranch, branchWhere } from "@/server/branch-scope";
 import { karaokeBranchId } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadSwitchDays, switchDayOf } from "@/server/pos/tills";
@@ -703,7 +703,7 @@ export async function closedInfoRows(since: Date, scope: BranchScope = ALL_BRANC
       and(
         gte(s.activityLog.at, since),
         sql`(${s.activityLog.action} in (${sql.join(CLOSED_BELL_ACTIONS.map((a) => sql`${a}`), sql`, `)}) or (${s.activityLog.action} like 'Özel gün%' and ${s.users.role} = 'staff'))`,
-        scope === ALL_BRANCHES ? undefined : eq(s.activityLog.branchId, scope),
+        branchWhere(s.activityLog.branchId, scope),
       ),
     )
     .orderBy(desc(s.activityLog.at))

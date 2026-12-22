@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri, kumeOrtak } from "@/lib/branches";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 
@@ -90,10 +90,21 @@ export interface BekleyenFiyatOnerisi {
   updatedAt: Date;
 }
 
+/**
+ * Önerinin kapsam koşulu: "Tümü"de yok; tek şubede o şubenin ve "hepsi" kapsamlı öneriler. Kapsamlı yöneticinin kümesinde
+ * şubelerininkiler; bütün şubelerin önerisi yalnız işletme geneli de onunsa (kumeOrtak)
+ */
+function oneriKosulu(scope: BranchScope) {
+  // yönetici-kapsamı: sube genel "Tümü"; küme aşağıda
+  if (scope === ALL_BRANCHES) return undefined;
+  const ortak = !isKume(scope) || kumeOrtak(scope) ? [ALL_BRANCHES] : [];
+  return inArray(s.fiyatOnerileri.kapsam, [...(isKume(scope) ? kumeIdleri(scope) : [scope]), ...ortak]);
+}
+
 /** Kapsamın bekleyen önerileri: "Tümü"de hepsi, tek şubede o şubenin ve "hepsi" kapsamlılar; en yeni önce */
 export async function bekleyenFiyatOnerileri(db: DB, scope: BranchScope, limit = 50): Promise<BekleyenFiyatOnerisi[]> {
   const t = s.fiyatOnerileri;
-  const kapsamlar = scope === ALL_BRANCHES ? undefined : inArray(t.kapsam, [scope, ALL_BRANCHES]);
+  const kapsamlar = oneriKosulu(scope);
   return db
     .select({
       id: t.id,
@@ -123,7 +134,7 @@ export async function bekleyenFiyatOnerisiSayisi(db: DB, scope: BranchScope): Pr
   const [r] = await db
     .select({ n: count() })
     .from(t)
-    .where(and(eq(t.status, "bekliyor"), scope === ALL_BRANCHES ? undefined : inArray(t.kapsam, [scope, ALL_BRANCHES])));
+    .where(and(eq(t.status, "bekliyor"), oneriKosulu(scope)));
   return Number(r?.n ?? 0);
 }
 

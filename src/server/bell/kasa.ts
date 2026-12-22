@@ -4,7 +4,7 @@ import { inArray } from "drizzle-orm";
 
 import { logBellFailed, type BellFailed } from "@/lib/bell-failed";
 import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, tillDeviceGenitive, type TillDevice } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri } from "@/lib/branches";
+import { DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import {
   branchDayKey,
   businessDate,
@@ -89,7 +89,7 @@ async function bellTills(): Promise<BellTills> {
       const b = branches.find((x) => x.id === id);
       return b ? subeParasi(b) : paraBicimi(null);
     },
-    many: scope === ALL_BRANCHES && named ? tills.map(({ id, name }) => ({ id, name })) : null,
+    many: tumuMu(scope) && named ? tills.map(({ id, name }) => ({ id, name })) : null,
     till,
   };
 }
@@ -532,7 +532,7 @@ async function staffTillsWaiting(day: string, now: Date, evening: Awaited<Return
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   // Ana para birimindeki kasalar (P4)
   const tills = toplamaSubeleri(branches);
-  if (scope !== ALL_BRANCHES || tills.length < 2) return null;
+  if (!tumuMu(scope) || tills.length < 2) return null;
   // Seçim "Tümü": okuma süzülmez, her kasanın raporu gelir
   const [reports, switchDays] = await Promise.all([cashReportsBetween(day, day), loadSwitchDays().catch(() => ({}))]);
   const waiting = tills

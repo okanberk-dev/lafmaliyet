@@ -11,7 +11,7 @@ import { dateTimeTR } from "@/lib/format";
 import { hesapKapsami, kapsamSecimiDogrula, KONSOL_METINLERI, SUBENIN_YONETICILERI, SUBESIZ_ANAHTAR, type KutukSatiri } from "@/lib/yonetici-kapsami";
 import { parolaKoduListesi } from "@/server/auth/parola-kurtarma-kodu";
 import { isPendingInvite, MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
-import { listBranches } from "@/server/branches";
+import { listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { hasEmailFromEnv, isEmailConfigured } from "@/server/notify/resend";
 import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
@@ -79,7 +79,8 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
       .where(and(isNull(s.userTokens.usedAt), gt(s.userTokens.expiresAt, now), lt(s.userTokens.attempts, MAX_TOKEN_ATTEMPTS)))
       .orderBy(asc(s.userTokens.expiresAt)),
     db.selectDistinct({ userId: s.loginDeviceLocks.userId }).from(s.loginDeviceLocks).where(gt(s.loginDeviceLocks.lockedUntil, now)),
-    listBranches(db),
+    // yönetici-kapsamı: tam-kutuk konsol: yöneticinin göreceği şubeler bütün kütükten seçilir
+    listBranchesTam(db),
   ]);
   const live = new Map(links.map((l) => [l.userId, { kind: l.kind, until: dateTimeTR(l.until) }]));
   const deviceLocked = new Set(deviceLocks.map((l) => l.userId));

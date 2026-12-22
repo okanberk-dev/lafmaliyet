@@ -10,7 +10,7 @@
  * göster" kipindeyse (rozetle ayrılır), "Yalnız not" kipinde (varsayılan; şube ayrımı 2) tek satır notta sayılır. Saf: veritabanına bağlı değil (tests/fatura-sube.test.ts).
  */
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
+import { type BranchRow, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
 import { anaParaBiriminde, paraKapaliHatasiMetni } from "./ekran-para";
 
 /** Formun ve eylemin "İşletme geneli" değeri (giderlerdeki `EXPENSE_SHARED` ile aynı söz) */
@@ -49,7 +49,8 @@ export function isUnassigned(row: { branchId?: string | null; companyWide?: bool
  * seçilmemiş fatura tek şubede görünmez (uyarı sayar), öbür şubenin faturası hiç.
  */
 export function invoiceInScope(row: { branchId?: string | null; companyWide?: boolean | null }, scope: BranchScope, shared = true): boolean {
-  if (scope === ALL_BRANCHES) return true;
+  // Kapsamlı yöneticinin kümesinde şubesiz fatura (işletme geneli, seçilmemiş) yalnız ortak kümede
+  if (tumuMu(scope)) return kapsamIcerir(scope, row.branchId || null);
   return row.branchId === scope || (shared && Boolean(row.companyWide && !row.branchId));
 }
 

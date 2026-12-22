@@ -5,7 +5,7 @@ import { and, asc, eq, gte, inArray, min, or } from "drizzle-orm";
 import { channelNameResolver, type SupplierRef } from "@/app/panel/tedarikciler/logic";
 import { COMMISSION_GROUP } from "@/lib/branch-settings/groups";
 import { featureBranches } from "@/lib/branch-features";
-import { ALL_BRANCHES, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID, tumuMu } from "@/lib/branches";
 import type { ViewMode } from "@/lib/branch-view";
 import { tillOpenedOn } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
@@ -90,7 +90,7 @@ export async function loadCommissionInput(opts: { resolveNames: boolean; today?:
   const { fromMonth, fromDay } = reportWindow(today);
   // Seçili şube: satış (kasa raporları, AsilPOS) onun; "Tümü"de ana para birimindeki şubeler (P4)
   const scope = await currentBranchScope();
-  const branchOnly = scope === ALL_BRANCHES ? null : scope;
+  const branchOnly = tumuMu(scope) ? null : scope;
   // Kasa raporu ve AsilPOS günü para kaydıdır: "Tümü" ana para birimindeki şubeleri toplar (P4). Kütük yalnız "Tümü"de,
   // istekte bir kez okunan (paraKutugu); tek şubede okunmaz
   const known = await paraKutugu(scope);
@@ -310,7 +310,7 @@ export async function loadCommissionReport(): Promise<CommissionReport> {
 async function loadLightReport(scope: BranchScope, today?: string): Promise<CommissionReport> {
   // şube-ayrımı: komisyon.oran
   const all = await withBranchScope(ALL_BRANCHES, async () => buildCommissionReport(await loadCommissionInput({ resolveNames: false, today })));
-  if (scope === ALL_BRANCHES) return all;
+  if (tumuMu(scope)) return all;
   const branch = await withBranchScope(scope, async () => buildCommissionReport(await loadCommissionInput({ resolveNames: false, today: all.today })));
   return scopeCommissionReport(all, branch);
 }
@@ -323,7 +323,7 @@ async function loadLightReport(scope: BranchScope, today?: string): Promise<Comm
  */
 export async function loadCommissionReports(): Promise<{ all: CommissionReport; branch: CommissionReport | null; scope: string; mode: ViewMode }> {
   const scope = await currentBranchScope();
-  if (scope === ALL_BRANCHES) return { all: await loadCommissionReport(), branch: null, scope, mode: "firma" };
+  if (tumuMu(scope)) return { all: await loadCommissionReport(), branch: null, scope, mode: "firma" };
   // Ödeme süreleri her iki raporda işletmenin (businessPayDays): son gün ve gecikme seçiciye göre değişmez, zille aynı.
   // Oran işletmenin: şubenin payı onunla hesaplanır, şube kipinde de okunur
   const [all, branch, area] = await Promise.all([
@@ -333,7 +333,7 @@ export async function loadCommissionReports(): Promise<{ all: CommissionReport; 
     // şube-ayrımı: alan.komisyon
     areaScope("komisyon"),
   ]);
-  return { all, branch, scope, mode: area === ALL_BRANCHES ? "firma" : "sube" };
+  return { all, branch, scope, mode: tumuMu(area) ? "firma" : "sube" };
 }
 
 /** Zilin uyarıları (Faturalar başlığı, yalnız yönetici): geciken hakediş, %6 aşımı, komisyon dışı ücret; en çok beş */

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
-import { ALL_BRANCHES, costBranchFormDefault, silinenAdi, tillBranches, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
+import { costBranchFormDefault, silinenAdi, tillBranches, toplamaSubeleri, yabanciKasalar, tumuMu } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
 import { fixedReminderDrifts, reminderDriftText } from "@/lib/cash-plan";
 import { branchesClosed, emailKey, foreignBranchNote } from "@/lib/notify-recipients";
@@ -113,7 +113,7 @@ async function RemindersContent() {
   const fixed = fixedData.candidates.map((f) => {
     const own = versions.filter((v) => v.fixedExpenseId === f.id).map((v) => ({ fromMonth: v.fromMonth, period: v.period, amount: v.amount }));
     // "Tümü"de birden çok kasa açıkken kalemin şubesi adıyla ("Marina", "İşletme geneli"); hatırlatıcı kalemin şubesini alır
-    const branchName = scope.scope === ALL_BRANCHES && tillBranches(allBranches).length > 1 ? (f.branchId ? (allBranches.find((b) => b.id === f.branchId)?.name ?? f.branchId) : "İşletme geneli") : null;
+    const branchName = tumuMu(scope.scope) && tillBranches(allBranches).length > 1 ? (f.branchId ? (allBranches.find((b) => b.id === f.branchId)?.name ?? f.branchId) : "İşletme geneli") : null;
     return { id: f.id, name: f.name, amount: f.amount, basePeriod: f.period, period: fixedReminderAt(f, own, firstMonth).period, section: f.section, vatRate: f.vatRate, withholdingRate: f.withholdingRate, versions: own, endMonth: f.endMonth, branchName };
   });
 

@@ -6,7 +6,7 @@ import { acikIsler } from "@/app/panel/bugun/logic";
 import { failedBellRows, logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
 import { paymentBellRows } from "@/lib/bell-payments";
 import { featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
-import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM, tumuMu } from "@/lib/branches";
 import { aySonuOf } from "@/lib/calc/ay-sonu";
 import { aySonuBell } from "@/lib/calc/ay-sonu-text";
 import { alerts, latestSalesMonth } from "@/lib/calc/insights";
@@ -309,11 +309,11 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const scope = await currentBranchScope();
   // İşletme geneli faturalar yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse sayılır (şube ayrımı 2)
-  const [shared, branches] = await Promise.all([sharedShownFor(scope), scope === ALL_BRANCHES ? null : listBranches()]);
+  const [shared, branches] = await Promise.all([sharedShownFor(scope), tumuMu(scope) ? null : listBranches()]);
   // "Tümü", online kanal ve Türkiye şubeleri (Tuzla, Marina) bugünkü gibi
   const selected = branches?.find((b) => b.id === scope);
   const parasutHere = !selected || ayarKartiTipteAcik("parasut", selected);
-  const account = scope === ALL_BRANCHES || !parasutHere ? null : await parasutAccountInfoOf(scope).catch(() => null);
+  const account = tumuMu(scope) || !parasutHere ? null : await parasutAccountInfoOf(scope).catch(() => null);
   const [[review], [fresh], [lastRun], unlinked, stockOnly, cashState, held] = await Promise.all([
     db
       .select({ n: count() })

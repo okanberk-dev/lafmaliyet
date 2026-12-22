@@ -9,7 +9,7 @@
  * "—" (fail-closed; Türk lirası varsayılmaz).
  */
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
+import { type BranchRow, type BranchScope, tumuMu } from "./branches";
 import { paraBicimi, type ParaBicimi } from "./format";
 import { ANA_PARA_BIRIMI } from "./sube-tipi";
 
@@ -53,7 +53,8 @@ export function kutukParasi(branches: readonly Pick<BranchRow, "id" | "currency"
  * yalnız tek şube seçiliyken okunur
  */
 export function kapsamParaBirimiKodu(scope: BranchScope, branches: readonly Pick<BranchRow, "id" | "currency">[]): string | null {
-  if (scope === ALL_BRANCHES) return ANA_PARA_BIRIMI;
+  // Kapsamlı yöneticinin kümesi hep ana para birimindedir (yabancı para birimli şube yalnız tek başına kapsam olur; K8)
+  if (tumuMu(scope)) return ANA_PARA_BIRIMI;
   const b = branches.find((x) => x.id === scope);
   return b ? subeParaBirimi(b) : null;
 }

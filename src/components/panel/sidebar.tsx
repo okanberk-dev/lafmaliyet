@@ -59,6 +59,8 @@ interface BranchPick {
   subesiz?: boolean;
   /** Şube seçiliyken firma kipindeki ekranların işareti ("3 ekran firma geneli · Hesabım"); yoksa null (src/lib/branch-view.ts) */
   companyWide?: string | null;
+  /** Şubelerle sınırlı yönetici: "Tümü"nün altındaki satır ("Şubelerinizin toplamı"); öbür hesaplarda null */
+  kapsamIpucu?: string | null;
 }
 
 /**
@@ -250,7 +252,7 @@ export function Sidebar({
         </div>
       ) : null}
 
-      {branch ? <BranchPicker scope={branch.scope} branches={branch.branches} locked={branch.locked} companyWide={branch.companyWide ?? null} /> : null}
+      {branch ? <BranchPicker scope={branch.scope} branches={branch.branches} locked={branch.locked} companyWide={branch.companyWide ?? null} kapsamIpucu={branch.kapsamIpucu ?? null} /> : null}
 
       <SidebarNav items={agac} pathname={pathname} />
 

@@ -16,7 +16,22 @@
  * bağlı değil; tests/yonetici-kapsami.test.ts doğrudan çalıştırır.
  */
 
-import { ALL_BRANCHES, anaParaSubesi, DEFAULT_BRANCH_ID, parseBranchScope, silinmis, sortBranches, type BranchRow, type BranchScope } from "./branches";
+import {
+  ALL_BRANCHES,
+  anaParaSubesi,
+  DEFAULT_BRANCH_ID,
+  isKume,
+  KUME_ONEKI,
+  kumeIdleri,
+  kumeKapsami,
+  kumeOrtak,
+  parseBranchScope,
+  silinmis,
+  sortBranches,
+  tumuMu,
+  type BranchRow,
+  type BranchScope,
+} from "./branches";
 import type { Role } from "./constants";
 import { canOpen } from "./roles";
 import type { SubeDili } from "./sube-tipi";
@@ -151,6 +166,8 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/push.ts#deletePushSubscription": "kendi",
   "src/server/actions/push.ts#setPushTopics": "kendi",
   "src/server/actions/push.ts#sendTestPush": "kendi",
+  // Şube seçici: yalnız kişinin açık şubeleri ve "Tümü" (şubelerinin toplamı)
+  "src/server/actions/branches.ts#chooseBranchScope": "sube",
 };
 
 /** Yolun kayıttaki sınıfı (yolun kendisi ya da üst yolu; en uzun eşleşme), kayıtsızsa undefined */
@@ -174,36 +191,8 @@ export function canOpenFor(user: KapsamKisisi, pathname: string): boolean {
 
 // ---------------------------------------------------------------- Küme belirteci
 
-/** Kapsamlı yöneticinin "Tümü"sünün öneki; yalnız sunucuda kurulur, istemciden gelen değer olarak hiç kabul edilmez */
-export const KUME_ONEKI = "kume:";
-/** Kümede şubesiz (işletme geneli) satırların da göründüğünün işareti */
-const ORTAK_ISARETI = "*";
-
-/** Küme belirteci: `kume:` + (`ortak` ise `*`) + kimlikler virgülle (tekrar düşer, sıra korunur) */
-export function kumeKapsami(ids: readonly string[], ortak: boolean): BranchScope {
-  return `${KUME_ONEKI}${ortak ? ORTAK_ISARETI : ""}${[...new Set(ids)].join(",")}`;
-}
-
-export function isKume(scope: BranchScope): boolean {
-  return typeof scope === "string" && scope.startsWith(KUME_ONEKI);
-}
-
-/** Kümenin şube kimlikleri; küme değilse boş */
-export function kumeIdleri(scope: BranchScope): string[] {
-  if (!isKume(scope)) return [];
-  const govde = scope.slice(KUME_ONEKI.length);
-  return (govde.startsWith(ORTAK_ISARETI) ? govde.slice(1) : govde).split(",").filter(Boolean);
-}
-
-/** Kümede şubesiz (işletme geneli) satırlar görünür mü (= kişinin `anaIsletme`'si) */
-export function kumeOrtak(scope: BranchScope): boolean {
-  return isKume(scope) && scope.slice(KUME_ONEKI.length).startsWith(ORTAK_ISARETI);
-}
-
-/** "Tümü" mü: genel "hepsi" ya da kapsamlı yöneticinin kümesi */
-export function tumuMu(scope: BranchScope): boolean {
-  return scope === ALL_BRANCHES || isKume(scope);
-}
+// Belirtecin kendisi (kume:…) şube kurallarının dosyasında: seçim ve metin kuralları da onu tanır (src/lib/branches.ts)
+export { isKume, KUME_ONEKI, kumeIdleri, kumeKapsami, kumeOrtak, tumuMu };
 
 /** Kişinin "Tümü"sü: kapsamsızda `hepsi`; tek şubeli kapsamda o şube (kilitli); daha çoğunda küme; boş kapsamda boş küme */
 export function kisiKumesi(k: KapsamKisisi): BranchScope {
@@ -221,6 +210,7 @@ export function kisiKumesi(k: KapsamKisisi): BranchScope {
 export function kapsamKiskaci(scope: BranchScope, k: KapsamKisisi | null | undefined): BranchScope {
   if (!k || !kapsamliMi(k)) return scope;
   const S = k.subeKapsami!;
+  // yönetici-kapsamı: sube kıskacın kendisi: "hepsi" kişinin kümesine iner
   if (scope === ALL_BRANCHES) return kisiKumesi(k);
   if (isKume(scope)) {
     const ids = kumeIdleri(scope).filter((id) => S.includes(id));

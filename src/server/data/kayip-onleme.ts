@@ -119,6 +119,7 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
       return db
         .select({ id: s.staff.id, name: s.staff.name, userId: s.staff.userId, personRef: s.staff.personRef })
         .from(s.staff)
+        // yönetici-kapsamı: sube genel "Tümü"; kapsamlı yöneticinin kümesi currentBranchWhere ile
         .where(scope === ALL_BRANCHES ? undefined : or(await currentBranchWhere(s.staff.branchId), worked.length ? inArray(s.staff.id, worked) : undefined));
     }),
     db.select({ id: s.users.id, name: s.users.name }).from(s.users),

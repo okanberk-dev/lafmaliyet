@@ -44,7 +44,20 @@ const paraGrubuAdi = (para: string) => PARA_BIRIMI_GRUP_ADI[para as ParaBirimi] 
  * arka plandaysa öne gelince) sayfayı sunucudan yeniler, seçici ve içerik yeni çerezle çizilir. Kaydedilmemiş form o sekmede
  * seçicideki değişiklik gibi önce sorar (`BRANCH_LEAVE`).
  */
-export function BranchPicker({ scope, branches, locked = false, companyWide = null }: { scope: BranchScope; branches: readonly BranchRow[]; locked?: boolean; companyWide?: string | null }) {
+export function BranchPicker({
+  scope,
+  branches,
+  locked = false,
+  companyWide = null,
+  kapsamIpucu = null,
+}: {
+  scope: BranchScope;
+  branches: readonly BranchRow[];
+  locked?: boolean;
+  companyWide?: string | null;
+  /** Şubelerle sınırlı yönetici: "Tümü"nün altındaki satır ("Şubelerinizin toplamı"); öbür hesaplarda null */
+  kapsamIpucu?: string | null;
+}) {
   const [pending, run] = useActionTransition();
   const router = useRouter();
   const pathname = usePathname();
@@ -114,7 +127,8 @@ export function BranchPicker({ scope, branches, locked = false, companyWide = nu
   }, [scope, locked, pathname, search, router]);
 
   const acik = sortBranches(branches.filter((b) => b.active));
-  if (acik.length < 2) return null;
+  // Tek şubeli kapsamlı yönetici: seçici yok ama şubesinin adı yazar (kilitli hesap gibi)
+  if (acik.length < 2 && !(locked && kapsamIpucu)) return null;
   // Para birimi grupları (P4): yabancı para birimli açık şube yokken düz liste, bugünkü çizim
   const gruplar = seciciGruplari(acik);
 
@@ -183,6 +197,9 @@ export function BranchPicker({ scope, branches, locked = false, companyWide = nu
           </>
         )}
       </Select>
+      {/* Şubelerle sınırlı yöneticide "Tümü" firmanın değil, kendi şubelerinin toplamı.
+          // yönetici-kapsamı: sube istemciye küme "hepsi" olarak gelir (istemciSecimi) */}
+      {kapsamIpucu && scope === ALL_BRANCHES ? <p className="mt-1.5 px-1 text-xs text-ink-mute">{kapsamIpucu}</p> : null}
       {/* Şube seçiliyken firma geneline alınmış ekranlar (şube ayrımı 3): çipteki düğme tercihi hesaba kalıcı yazıyor, bu
           işaret görünür izi; bağlantı Hesabım › Şube görünümü */}
       {companyWide ? (

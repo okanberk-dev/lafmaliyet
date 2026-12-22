@@ -10,10 +10,10 @@ import { TopActions } from "@/components/panel/top-actions";
 import { SPLASH_IMAGES } from "@/lib/app-splash";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import { kapsamParaBirimi } from "@/lib/branch-features";
-import { yabanciParaKapsami } from "@/lib/branches";
+import { istemciSecimi, yabanciParaKapsami } from "@/lib/branches";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import { magazadaSubesiz, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
-import { kapsamliMi, yoneticiSubeyiGorur, yuzeyAcik } from "@/lib/yonetici-kapsami";
+import { canOpenFor, KAPSAM_METINLERI, kapsamliMi, yuzeyAcik } from "@/lib/yonetici-kapsami";
 import { requireUser } from "@/server/auth/dal";
 import { companyWideMarkText, companyWideScreens } from "@/lib/branch-view";
 import { branchScope, userBranchView } from "@/server/branch-scope";
@@ -53,22 +53,21 @@ async function SidebarWithUser() {
       locked: branch.locked || user.role === "manager",
       prefs,
       yabanci: yabanciParaKapsami(branch.scope, branch.branches),
-    }).filter((p) =>
-      ekranParadaAcik(p, para),
-    ).length,
+    }).filter((p) => ekranParadaAcik(p, para) && canOpenFor(user, p)).length,
   );
   // Mağaza ekranlarında şubesiz kişi (KP-56): menüde mağaza öğesi yok; kilitsiz personelin seçicisi mağaza ve yurt dışı
   // şubesini göstermez (seçim de onları kabul etmez: src/server/branch-scope.ts). Yöneticide, müdürde ve kafe şubesine
   // kilitli personelde liste aynı
   const subesiz = magazadaSubesiz(user);
-  // Şubelerle sınırlı yöneticinin seçicisi yalnız kendi şubeleri (seçimin kendisi docs/SUBE.md › Kapsamlı yönetici)
-  const branches = seciciSubeleri(branch.branches, user, branch.locked ? branch.scope : null).filter((b) => yoneticiSubeyiGorur(user, b.id));
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): seçici yalnız kendi şubeleri; "Tümü" şubelerinin toplamıdır (ipucu), tek
+  // şubeli kapsamda seçici yerine şubenin adı. İstemciye küme belirteci değil "hepsi" gider
+  const branches = seciciSubeleri(branch.branches, user, branch.locked ? branch.scope : null);
   return (
     <Sidebar
       user={{ id: user.id, name: user.name, email: user.email, role: user.role }}
       kapsam={kapsamli ? { subeKapsami: user.subeKapsami, anaIsletme: user.anaIsletme } : null}
       index={index}
-      branch={{ scope: branch.scope, branches, locked: branch.locked, companyWide, subesiz }}
+      branch={{ scope: istemciSecimi(branch.scope), branches, locked: branch.locked, companyWide, subesiz, kapsamIpucu: kapsamli ? KAPSAM_METINLERI.tr.TUMU_IPUCU : null }}
       // Telefonda alt menünün "Asistan" sekmesi: asistanın kapısıyla aynı koşul (yönetici ya da müdür, ASISTAN_KAPALI değil)
       // Şubelerle sınırlı yöneticiye asistan kapalı (K12)
       assistant={(user.role === "admin" || user.role === "manager") && !kapsamli && assistantEnabled()}

@@ -127,8 +127,12 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   // yok ve davranış bugünküyle aynı (K2). Açık şubesi yoksa oturum yok (I4). Kişi isteğin tutucusuna yazılır; tutucusu
   // kurulmamış bağlamda (sarılmamış eylem ya da rota) oturum verilmez, kapsam okunamadan "Tümü"ye düşülmez (K20)
   const hesap = { role: u.role, branchScoped: u.branchScoped, asil: isAnaAdmin(u) };
-  if (!kapsamliHesapMi(hesap)) return { ...temel, subeKapsami: null, anaIsletme: false };
   const tutucu = istekTutucusu();
+  if (!kapsamliHesapMi(hesap)) {
+    // Kapsamsız hesap: şube kütüğünün süzgeci oturumu yeniden sormaz (src/server/branches.ts › suzulecekKisi)
+    if (tutucu) tutucu.okundu = true;
+    return { ...temel, subeKapsami: null, anaIsletme: false };
+  }
   if (!tutucu) throw new KapsamTutucusuYok();
   const satirlar = await kapsamSatirlari(u.id);
   if (kapsamliYoneticiSubesiz(hesap, satirlar)) return null;
@@ -320,6 +324,9 @@ export async function getYonetimUser(): Promise<CurrentUser | null> {
     .limit(1);
   if (!u || !u.active || session.sv !== u.sessionVersion || u.revoked) return null;
   if (u.role !== "admin" || !isAnaAdmin(u) || needsTwoFactorSetup(u)) return null;
+  // Konsolun isteğinde kişi asıl yöneticidir: şube kütüğü süzülmez (aynı tarayıcıda açık bir panel oturumuna bakılmaz)
+  const tutucu = istekTutucusu();
+  if (tutucu && !tutucu.kisi) tutucu.okundu = true;
   return { id: u.id, name: u.name, email: u.email, role: u.role, branchId: null, subeKapsami: null, anaIsletme: false };
 }
 

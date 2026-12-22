@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, gte, inArray, like, max } from "drizzle-orm";
 
 import { countLogBranch, loggedItems, type StaffLateEdit, type UnpricedExtras } from "@/app/panel/sayim/logic";
-import { ALL_BRANCHES, type BranchScope, namedTill } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, namedTill, isKume, kapsamIcerir, kumeIdleri } from "@/lib/branches";
 import { shiftMonth } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
 import { branchWhereWithShared, currentBranchScope } from "@/server/branch-scope";
@@ -31,7 +31,8 @@ export async function loadUnpricedExtras(months: string[], scope?: BranchScope):
     inArray(s.stockExtras.month, months),
     gt(s.stockExtras.qty, 0),
     eq(s.stockExtras.unitPrice, 0),
-    sc === ALL_BRANCHES ? undefined : eq(s.stockExtras.branchId, sc),
+    // yönetici-kapsamı: sube genel "Tümü" süzülmez (sayı okunur, tutar yok: yabancı para birimli şube de sayılır); kümede kimlik listesi
+    sc === ALL_BRANCHES ? undefined : isKume(sc) ? inArray(s.stockExtras.branchId, kumeIdleri(sc)) : eq(s.stockExtras.branchId, sc),
   );
   const [totals, rows, branches] = await Promise.all([
     db
@@ -72,6 +73,7 @@ const COUNT_ACTIONS = ["Stok sayımı", "Sayım ek kalemleri"];
 export async function loadStaffLateEdits(month: string, scope?: BranchScope): Promise<StaffLateEdit[]> {
   const since = new Date(`${shiftMonth(month, 1)}-01T05:00:00+03:00`);
   const sc = scope ?? (await currentBranchScope());
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez
   const branches = sc === ALL_BRANCHES ? [] : await listBranches();
   const rows = await getDb()
     .select({ id: s.activityLog.id, at: s.activityLog.at, name: s.activityLog.userName, userId: s.activityLog.userId, detail: s.activityLog.detail, branchId: s.activityLog.branchId })
@@ -91,10 +93,12 @@ export async function loadStaffLateEdits(month: string, scope?: BranchScope): Pr
     .limit(200);
   const byUser = new Map<number, StaffLateEdit>();
   for (const r of rows) {
-    if (sc !== ALL_BRANCHES && r.branchId !== sc) {
+    // yönetici-kapsamı: sube genel "Tümü" süzülmez; kümede kaydın şubesi kümede olmalı
+    if (sc !== ALL_BRANCHES && !(r.branchId && kapsamIcerir(sc, r.branchId))) {
       // Şubesiz eski kayıt (migration 0101'den önceki) yalnız ayrıntısı bu şubeyi söylüyorsa şubenin; şubesi anlaşılmayan
       // kayıt hiçbir şubenin sayım uyarısında değil, Tümü'de (şube ayrımı 3, 2 Aralık 2026)
-      if (countLogBranch(r.detail, branches) !== sc) continue;
+      const ayrintidaki = countLogBranch(r.detail, branches);
+      if (!ayrintidaki || !kapsamIcerir(sc, ayrintidaki)) continue;
     }
     const key = r.userId!;
     const e = byUser.get(key) ?? { name: r.name ?? "Personel", saves: 0, items: 0, lastAt: r.at.toISOString(), lastId: r.id };

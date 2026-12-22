@@ -1,3 +1,4 @@
+// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının AsilPOS ve operasyon okuma araçları (saf; veri okuyucuları dışarıdan verilir:
  * tests/asistan-okuma.test.ts; gerçekleri src/server/assistant-reads/index.ts; docs/ASISTAN.md › AsilPOS ve operasyon).

@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { tillBranches, tumuMu } from "@/lib/branches";
 import { shiftMonth } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import { money, monthLabel } from "@/lib/format";
@@ -60,9 +60,9 @@ async function HandoverLedgerContent({ searchParams }: { searchParams: PageProps
   const months: string[] = [];
   for (let m = first ? first.slice(0, 7) : current; m <= current && months.length < 60; m = shiftMonth(m, 1)) months.push(m);
   // "Tümü"de (ya da kasası birden çok şubenin satırı varken) şube sütunu; tek şube seçiliyken gereksiz
-  const many = scope === ALL_BRANCHES && tillBranches(branches).length > 1;
+  const many = tumuMu(scope) && tillBranches(branches).length > 1;
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
-  const scopeName = scope === ALL_BRANCHES ? null : nameOf(scope);
+  const scopeName = tumuMu(scope) ? null : nameOf(scope);
   const total = ledgerTotal(rows);
   const byRecipient = ledgerByRecipient(rows);
   return (

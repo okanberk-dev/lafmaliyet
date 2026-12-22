@@ -1,4 +1,4 @@
-import { ALL_BRANCHES, sortBranches, type BranchRow, type BranchScope } from "@/lib/branches";
+import { kapsamIcerir, sortBranches, type BranchRow, type BranchScope } from "@/lib/branches";
 import { isCountedPosDay, type SwitchDays } from "@/lib/pos/tills";
 
 /**
@@ -52,8 +52,7 @@ export function modposForText(names: readonly string[]): string | null {
  * şube, tek şube seçiliyken o şube. Bilinmeyen kapsam (online kanal, kapalı şube) ModPOS'suzdur
  */
 export function modposInScope(branches: readonly Row[], scope: BranchScope): boolean {
-  if (scope === ALL_BRANCHES) return branches.some(hasModpos);
-  return hasModpos(branches.find((b) => b.id === scope));
+  return branches.some((b) => kapsamIcerir(scope, b.id) && hasModpos(b));
 }
 
 /**

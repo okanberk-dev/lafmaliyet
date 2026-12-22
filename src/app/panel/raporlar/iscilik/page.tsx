@@ -160,6 +160,7 @@ function MonthSummary({ data, list, running }: { data: LaborReport; list: LaborB
           <tbody>
             {list.map((b) => (
               <TR key={b.id}>
+                {/* // yönetici-kapsamı: muaf raporun toplam satırının kimliği (seçim değil) */}
                 <TD sticky className={cn(b.id === ALL_BRANCHES && "font-semibold")}>
                   {b.name}
                 </TD>

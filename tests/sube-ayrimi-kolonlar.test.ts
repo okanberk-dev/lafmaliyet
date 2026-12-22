@@ -120,7 +120,7 @@ test("kaynak: doldurma ekranı ve yazım kaydın şubesini taşır; eski kayıt 
   assert.match(store, /function runWhere\(templateId: number, date: string, branchId: string\)/);
   assert.match(store, /\.values\(\{ templateId: tpl\.id, date: input\.date, branchId, seq: 1,/);
   // Tek şube seçiliyken öbür şubenin kaydı okunmaz
-  assert.equal((store.match(/scope === ALL_BRANCHES \? undefined : eq\(r\.branchId, scope\)/g) ?? []).length, 2, "günün listeleri ve geçmiş");
+  assert.equal((store.match(/kapsamKosulu\(r\.branchId, scope\)/g) ?? []).length, 2, "günün listeleri ve geçmiş");
   const page = read("src/app/panel/kontrol/[id]/page.tsx");
   assert.match(page, /RUN_BRANCH_QUESTION/);
   assert.match(page, /branch=\{shared \? chosen : null\}/);
@@ -151,14 +151,14 @@ test("kaynak: işlem geçmişine her yazım şubeyi yazar; okuyanlar şubenin ve
   assert.deepEqual(missing, [], "işlem geçmişinin şubesi yazılmalı (boşsa işletme geneli; logActivity seçimden alır)");
   const log = read("src/server/actions/log.ts");
   assert.match(log, /export async function activityBranch\(given\?: string \| null\): Promise<string \| null>/);
-  assert.match(log, /return scope === ALL_BRANCHES \? null : scope;/);
+  assert.match(log, /return tumuMu\(scope\) \? null : scope;/);
   // Okuyanlar: İşlem geçmişi, zilin bilgi satırları, sayım uyarıları
   // Şube ayrımı 3 (2 Aralık 2026): şube kipinde yalnız şubenin kaydı; şubesizler Tümü'de ("N şubesiz kayıt" notu)
   assert.match(read("src/app/panel/ayarlar/page.tsx"), /\.from\(s\.activityLog\)\.where\(branchWhere\(s\.activityLog\.branchId, scope\)\)/);
-  assert.match(read("src/server/closed-days.ts"), /scope === ALL_BRANCHES \? undefined : eq\(s\.activityLog\.branchId, scope\)/);
+  assert.match(read("src/server/closed-days.ts"), /branchWhere\(s\.activityLog\.branchId, scope\)/);
   assert.match(read("src/server/bell/kasa.ts"), /closedInfoRows\(new Date\(now\.getTime\(\) - 3 \* 86_400_000\), scope\)/);
   assert.match(read("src/server/data/count-alerts.ts"), /branchWhereWithShared\(s\.activityLog\.branchId, sc\)/);
-  assert.match(read("src/server/data/count-alerts.ts"), /if \(countLogBranch\(r\.detail, branches\) !== sc\) continue;/);
+  assert.match(read("src/server/data/count-alerts.ts"), /const ayrintidaki = countLogBranch\(r\.detail, branches\);\n\s+if \(!ayrintidaki \|\| !kapsamIcerir\(sc, ayrintidaki\)\) continue;/);
 });
 
 test("kaynak: şubenin gönderimleri günlüğe şubesiyle yazılır; Son gönderimler seçimle okur", () => {

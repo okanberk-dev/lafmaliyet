@@ -13,7 +13,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID, toplamaSubeleri } from "@/lib/branches";
+import { DEFAULT_BRANCH_ID, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { IADE_NET_KEY } from "@/lib/calc/engine";
 import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
 import { asilposListPart, manualOf } from "@/lib/cash-month";
@@ -210,7 +210,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   // Elle satırın yazılabileceği şubeler (docs/SUBE.md › Yazarken hangi şube): tek şubede o şube; "Tümü"de açık kasalar,
   // ayı AsilPOS'tan gelen şube hariç. Birden çoksa form şubeyi sorar, varsayılan yok
   // "Tümü"de ana para birimindeki kasalar (P4)
-  const tills = channel ? [] : scope === ALL_BRANCHES ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
+  const tills = channel ? [] : tumuMu(scope) ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
   // Ayı AsilPOS'tan gelen şube (çok şube: her kasa kendi geçiş günüyle) yazılamaz
   const writable = tills
     .filter((b) => monthSource(month, switchDayFor(model.ds.posSwitchDays ?? {}, b.id)) !== "asilpos")

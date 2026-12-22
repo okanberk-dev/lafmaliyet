@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { adminTwoFactorRequired, TWO_FACTOR_RULE_TEXT } from "@/lib/admin-security";
 import { isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
-import { ALL_BRANCHES, silinenAdi, silinmis, tillBranches } from "@/lib/branches";
+import { silinenAdi, silinmis, tillBranches, tumuMu } from "@/lib/branches";
 import { dateTimeTR, num } from "@/lib/format";
 import { subesizKalamaz } from "@/lib/perakende/magaza-yetkileri";
 import { hesapKapsami } from "@/lib/yonetici-kapsami";
@@ -85,7 +85,7 @@ async function UsersContent() {
   // Birden çok kasa açıkken şubesi seçilmemiş etkin personel (şube kapsamı C P2-10): bütün şubeleri görür, kasa ve sayım
   // formu "Tümü"de şubeyi sorar, akşam zili her kasa için ayrı satır verir
   const unbound = tillBranches(all).length > 1 ? rows.filter((u) => u.role === "staff" && u.active && !u.branchId) : [];
-  const scopeName = scope === ALL_BRANCHES ? null : (all.find((b) => b.id === scope)?.name ?? null);
+  const scopeName = tumuMu(scope) ? null : (all.find((b) => b.id === scope)?.name ?? null);
   return (
     <div className="space-y-4 lg:space-y-6">
       {scopeName ? (

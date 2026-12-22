@@ -17,7 +17,7 @@
  */
 
 import type { Role } from "./constants";
-import { ALL_BRANCHES, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID } from "./branches";
+import { type BranchRow, type BranchScope, DEFAULT_BRANCH_ID, tumuMu } from "./branches";
 import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, type SubeTipi, subeninKatalogu } from "./sube-tipi";
 
 export type BranchFeature = (typeof BRANCH_FEATURE_IDS)[number];
@@ -155,7 +155,7 @@ export function siteBagli(b: FeatureBranch): boolean {
  * hiçbir şey değişmez
  */
 export function siteScopeVisible(scope: BranchScope, branches: readonly FeatureBranch[]): boolean {
-  if (scope === ALL_BRANCHES) return true;
+  if (tumuMu(scope)) return true;
   const b = branches.find((x) => x.id === scope);
   if (!b || b.kind !== "fiziksel") return true;
   return siteBagli(b);
@@ -196,7 +196,7 @@ const CHANNEL_FEATURES: readonly BranchFeature[] = ["siparis", "garson"];
  * (herhangi bir şubede açıksa; CHANNEL_FEATURES)
  */
 export function featureInScope(feature: BranchFeature, scope: BranchScope, branches: readonly FeatureBranch[]): boolean {
-  if (scope === ALL_BRANCHES) return featureBranches(branches, feature).length > 0;
+  if (tumuMu(scope)) return featureBranches(branches, feature).length > 0;
   const b = branches.find((x) => x.id === scope);
   if (b && b.kind !== "fiziksel") return CHANNEL_FEATURES.includes(feature) && featureBranches(branches, feature).length > 0;
   return Boolean(b?.active && hasFeature(b, feature));
@@ -208,7 +208,7 @@ export function featureInScope(feature: BranchFeature, scope: BranchScope, branc
  * tipe göre süzülmez (bugünkü gibi)
  */
 export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBranch[]): SubeTipi | null {
-  if (scope === ALL_BRANCHES) return null;
+  if (tumuMu(scope)) return null;
   const b = branches.find((x) => x.id === scope);
   if (!b || b.kind !== "fiziksel") return null;
   return { businessType: b.businessType ?? null, sector: b.sector ?? null, country: b.country ?? null };
@@ -221,7 +221,7 @@ export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBra
  * şubenin parasıyla gösterilip gösterilemediğini söyler; veri süzgeçleri (sayım hatırlatması, hakediş) yalnız tipe bakar
  */
 export function kapsamParaBirimi(scope: BranchScope, branches: readonly FeatureBranch[]): string | null {
-  if (scope === ALL_BRANCHES) return null;
+  if (tumuMu(scope)) return null;
   const b = branches.find((x) => x.id === scope);
   if (!b || b.kind !== "fiziksel") return null;
   return b.currency ?? null;

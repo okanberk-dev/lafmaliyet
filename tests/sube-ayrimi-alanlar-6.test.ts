@@ -110,7 +110,7 @@ test("muhasebe paketi: şubenin paketinin adı ve indirme adresi; e-postayla gö
   assert.match(paket, /paraBranchWhere\(s\.cashReports\.branchId, scope, branches\)/);
   assert.match(paket, /invoiceScopeWhere\(scope, sharedShown\)/);
   assert.match(paket, /sharedShown \? paraBranchWhereWithShared\(s\.expenseEntries\.branchId, scope, branches\) : paraBranchWhere\(s\.expenseEntries\.branchId, scope, branches\)/);
-  assert.match(read("src/app/api/muhasebe/paket/route.ts"), /const branches = rawBranch \? await listBranches\(\) : \[\];\n\s+const scope = rawBranch \? parseBranchScope\(rawBranch, branches\) : ALL_BRANCHES;/);
+  assert.match(read("src/app/api/muhasebe/paket/route.ts"), /const branches = rawBranch \? await listBranches\(\) : \[\];\n[^\n]*\n\s+const scope = await adresKapsami\(rawBranch, branches\);/);
 });
 
 // ---------------------------------------------------------------- Motor: "Yalnız not"

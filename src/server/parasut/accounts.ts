@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import { PARASUT_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import { accountOfBranch, DEFAULT_PARASUT_ACCOUNT, invoiceBranchOf, parasutAccounts, type ParasutAccountInfo } from "@/lib/parasut/accounts";
 import { missingSettings } from "@/lib/parasut/settings";
 import { UserError } from "@/server/actions/util";
@@ -48,7 +48,7 @@ export async function parasutAccountInfoOf(branchId: string | null, db: Reader =
 /** Panelin seçili şubesinin hesabı ("Tümü": varsayılan hesap) */
 export async function parasutAccountForScope(): Promise<string> {
   const scope = await currentBranchScope();
-  return parasutAccountOf(scope === ALL_BRANCHES ? null : scope);
+  return parasutAccountOf(tumuMu(scope) ? null : scope);
 }
 
 /** Hesap geçerli mi (açık şubelerin kullandığı hesaplardan biri ya da varsayılan) */

@@ -18,7 +18,7 @@ import { EmptyState, InfoTip, KeyValue, PageSkeleton, Stat } from "@/components/
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import { createModel } from "@/lib/calc/engine";
 import { alerts, consistency, listDaysText, type Alert } from "@/lib/calc/insights";
 import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
@@ -97,7 +97,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
   // değil, sayısı söylenir). Firma kipinde ve "Tümü"de bütün şubeler ve bütün faturalar (bugünkü gibi)
   // şube-ayrımı: alan.tutarlilik
   const scope = await areaScope("tutarlilik");
-  const branchMode = scope !== ALL_BRANCHES;
+  const branchMode = !tumuMu(scope);
   const [data, findings, linkedRows, own, branches] = await Promise.all([
     loadDataset({ scope }),
     // Bulgular firmanın (şube sütunu yok): her kipte hepsi, şube kipinde "Firma geneli" rozetiyle

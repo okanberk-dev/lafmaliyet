@@ -1,3 +1,4 @@
+// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının stok araçları (ST1-7; tasarım docs/planlar/surekli-stok.md §11, §18 ST1-7; saf: okuyucular dışarıdan
  * verilir, gerçekleri src/server/assistant-reads/index.ts; tests/asistan-stok.test.ts). Üç SALT OKUR araç:

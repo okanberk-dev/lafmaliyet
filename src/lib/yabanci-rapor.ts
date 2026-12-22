@@ -26,7 +26,7 @@
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
+import { type BranchRow, type BranchScope, tumuMu } from "./branches";
 import { anaParaBiriminde } from "./ekran-para";
 import { pct } from "./format";
 import type { PosCommission } from "./calc/engine";
@@ -46,13 +46,13 @@ export function paraBirimiAdi(birim: string | null | undefined): string {
 
 /** Notların yeri: "Kenya şubesinde" (şubenin ülkesi); şube kütükte yoksa ya da "Tümü"yse "Bu şubede" */
 export function subeYeri(scope: BranchScope, branches: readonly Pick<BranchRow, "id" | "country">[]): string {
-  const b = scope === ALL_BRANCHES ? undefined : branches.find((x) => x.id === scope);
+  const b = tumuMu(scope) ? undefined : branches.find((x) => x.id === scope);
   return b?.country ? `${ulkeOf(b.country).ad.tr} şubesinde` : "Bu şubede";
 }
 
 /** Seçili şubenin Genel bakış ve Gelir-gider'i brüt marjı çizer mi (PN12; iş türü perakende): ekran dışındaki cevabın notu bunu sorar */
 export function brutMarjEkranda(scope: BranchScope, branches: readonly Pick<BranchRow, "id" | "country" | "businessType">[]): boolean {
-  const b = scope === ALL_BRANCHES ? undefined : branches.find((x) => x.id === scope);
+  const b = tumuMu(scope) ? undefined : branches.find((x) => x.id === scope);
   return b !== undefined && bolumTipteAcik("brutMarj", b);
 }
 

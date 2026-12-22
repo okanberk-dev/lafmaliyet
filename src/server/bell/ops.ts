@@ -4,7 +4,7 @@ import { pastCountReminder, pastCountReminders, staffLateEditNotice, unpricedExt
 import { adminLevel } from "@/lib/roles";
 import { logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
 import { featureInScope } from "@/lib/branch-features";
-import { ALL_BRANCHES, BRANCH_PARAM, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM, type BranchScope, tumuMu, kapsamIcerir } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { shiftMonth } from "@/lib/calc/engine";
 import { dateTR, num } from "@/lib/format";
@@ -198,7 +198,7 @@ async function pastCountNotifications(user: CurrentUser, now: Date): Promise<Pan
   // Seçili şubenin tipinde Stok sayımı kapalıysa (perakende; KP-10) uyarı yok: yerine getirilemez, kapalı ekrana götürür
   if (!ekranTipteAcik("/panel/sayim", await seciliSubeTipi())) return [];
   const rows =
-    (await currentBranchScope()) === ALL_BRANCHES
+    tumuMu(await currentBranchScope())
       ? await countProgressByBranch(month).then((p) => pastCountReminders(day, p.counts, p.named))
       : [pastCountReminder(day, await countProgress(month))].filter((r) => r !== null);
   return rows.map((prev) => ({ ...prev, kind: "warning", timeLabel: "", unread: true, group: "uyari" }));
@@ -275,9 +275,9 @@ export async function pastCountDigestLines(now: Date, scope: BranchScope = ALL_B
   if (Number(day.slice(8, 10)) > 10) return { lines: [], href: null };
   const month = shiftMonth(day.slice(0, 7), -1);
   // Şubeye bağlı alıcı bütün kasalardan kendi şubesininkini alır (yabancı para birimli şube de); "Tümü" ana para birimininki (P4)
-  const prev = await countProgressByBranch(month, { yabanci: scope !== ALL_BRANCHES }).catch(() => null);
+  const prev = await countProgressByBranch(month, { yabanci: !tumuMu(scope) }).catch(() => null);
   // Şubeye bağlı alıcının e-postası (şube kapsamı C P1-11): yalnız o şubenin sayımı (satır yine şubenin adıyla)
-  const counts = prev ? pastCountReminders(day, scope === ALL_BRANCHES ? prev.counts : prev.counts.filter((c) => c.id === scope), prev.named) : [];
+  const counts = prev ? pastCountReminders(day, prev.counts.filter((c) => kapsamIcerir(scope, c.id)), prev.named) : [];
   if (!counts.length) return { lines: [], href: null };
   return {
     lines: counts.map((c) => ({ text: `${c.title}. ${c.body}`, tone: "warn" as const })),

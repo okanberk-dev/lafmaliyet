@@ -24,10 +24,12 @@ export async function FiyatOnerileri() {
     surum: r.surum,
     productId: r.productId,
     urun: r.boy === "Tek" ? r.urun : `${r.urun} ${r.boy}`,
+    // yönetici-kapsamı: muaf önerinin kendi kapsamı (seçim değil)
     kapsam: r.kapsam === ALL_BRANCHES ? "Bütün şubeler" : (adOf.get(r.kapsam) ?? r.kapsam),
     oneri: r.oneri,
     mevcutFiyat: r.mevcutFiyat,
     bugunkuFiyat: r.bugunkuFiyat,
+    // yönetici-kapsamı: muaf önerinin kendi kapsamı (seçim değil)
     tabanDegisti: r.kapsam === ALL_BRANCHES && Math.abs(r.bugunkuFiyat - r.mevcutFiyat) >= 0.005,
     gerekce: r.gerekce,
     kanal: r.kanal,

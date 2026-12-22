@@ -336,10 +336,14 @@ test("(c) branchWhere, branchWhereWithShared ve currentBranchWhere para tablosun
   assert.match(read("src/server/notify/digest.ts"), /branchWhere\(s\.notificationLog\.branchId, scope\)/);
 });
 
-test("(c) branchWhere ve branchWhereWithShared değişmedi: \"Tümü\"de koşul yok", () => {
+test("(c) branchWhere ve branchWhereWithShared: \"Tümü\"de koşul yok (kıskaçtan geçmiş kapsam; kapsamlı yönetici dışında kapsamın kendisi)", () => {
   const src = read("src/server/branch-scope.ts");
-  assert.match(src, /export function branchWhere\(col: PgColumn, scope: BranchScope\): SQL \| undefined \{\n {2}return scope === ALL_BRANCHES \? undefined : eq\(col, scope\);\n\}/);
-  assert.match(src, /export function branchWhereWithShared\(col: PgColumn, scope: BranchScope\): SQL \| undefined \{\n {2}return scope === ALL_BRANCHES \? undefined : or\(eq\(col, scope\), isNull\(col\)\);\n\}/);
+  assert.match(src, /export function branchWhere\(col: PgColumn, scope: BranchScope\): SQL \| undefined \{\n {2}return kapsamKosulu\(col, scope\);\n\}/);
+  const kosul = read("src/server/kapsam-kosulu.ts");
+  assert.match(kosul, /export function kapsamKosulu\(col: PgColumn, scope: BranchScope\): SQL \| undefined \{\n {2}const k = kiskac\(scope\);\n[\s\S]{0,200}?\n {2}return k === ALL_BRANCHES \? undefined : eq\(col, k\);\n\}/);
+  assert.match(src, /export function branchWhereWithShared\(col: PgColumn, scope: BranchScope\): SQL \| undefined \{\n {2}const k = kiskac\(scope\);\n[\s\S]{0,200}?\n {2}if \(k === ALL_BRANCHES\) return undefined;\n {2}return ortakGorunur\(\) \? or\(eq\(col, k\), isNull\(col\)\) : eq\(col, k\);\n\}/);
+  // Kıskaç yalnız isteğin tutucusundaki kapsamlı yöneticide daraltır
+  assert.match(kosul, /function kiskac\(scope: BranchScope\): BranchScope \{\n {2}return kapsamKiskaci\(scope, istekTutucusu\(\)\?\.kisi\);\n\}/);
 });
 
 test("tarama atlatma desenlerini de yakalar: Tümü'de boş kollu tek şube, şube listesi, takma adlı branchWhere", () => {

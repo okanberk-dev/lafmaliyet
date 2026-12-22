@@ -555,3 +555,97 @@ test("asıl yöneticinin adresi nereden okunuyor: değişken varsa ortam, yoksa 
   for (const env of [{}, { LADMIN_ANA_ADMIN: " " }, { LADMIN_ANA_ADMIN: "adres-degil" }]) assert.equal(asilAdresKaynagi(env), "varsayilan");
   assert.doesNotMatch(Object.values(ASIL_ADRES_KAYNAGI_METNI).join(" "), /@/, "adresin kendisi yazılmaz");
 });
+
+// ---------------------------------------------------------------- Seçim ve okuma çekirdeği (S5): şube kuralları kümeyi tanır
+
+import * as BR from "../src/lib/branches";
+import { COMPANY_WIDE_READS, compareBranchesIn, modeOfScope, showViewChip } from "../src/lib/branch-view";
+import { featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
+import { invoiceInScope } from "../src/lib/invoice-branch";
+import { sharedRunBranches } from "../src/lib/checklists";
+import { scopeSwitchDay, scopeSwitchDays } from "../src/lib/pos/tills";
+import { gorunmeyenSubeler, seciciSubeleri } from "../src/lib/perakende/magaza-yetkileri";
+import { holdInScope } from "../src/lib/price-hold";
+import { receiptsInScope } from "../src/lib/stock-estimate";
+import { upcomingPlace } from "../src/lib/upcoming-scope";
+
+const KUME = BR.kumeKapsami(["tuzla", "marina"], false);
+const ORTAK = BR.kumeKapsami(["tuzla", "marina"], true);
+/** Süzülmüş kütük: kapsamlı yöneticinin isteğinde listBranches yalnız kümeyi verir */
+const DAR = KUTUK.filter((b) => ["tuzla", "marina"].includes(b.id));
+
+test("S5: satırın şubesi kapsamda mı; hepsi, küme (ortak ya da değil), tek şube", () => {
+  for (const id of ["tuzla", "links-road", null, undefined]) assert.equal(BR.kapsamIcerir(ALL_BRANCHES, id), true);
+  assert.deepEqual(["tuzla", "marina", "links-road", null].map((id) => BR.kapsamIcerir(KUME, id)), [true, true, false, false]);
+  assert.deepEqual(["tuzla", "links-road", null].map((id) => BR.kapsamIcerir(ORTAK, id)), [true, false, true]);
+  assert.deepEqual(["tuzla", "marina", null].map((id) => BR.kapsamIcerir("tuzla", id)), [true, false, false]);
+  assert.equal(BR.kapsamIcerir(BR.KUME_ONEKI, "tuzla"), false, "boş küme hiçbir satır");
+});
+
+test("S5: \"Tümü\" kuralları kümede kümenin toplamı; küme dışındaki şube listeye ve ada girmez", () => {
+  assert.equal(BR.branchScopeLabel(KUME, DAR), "Tümü");
+  assert.equal(BR.istemciSecimi(KUME), ALL_BRANCHES, "belirteç istemciye gitmez");
+  assert.equal(BR.istemciSecimi("marina"), "marina");
+  // Kütük süzülmemiş olsa da liste kümeyle sınırlı
+  assert.deepEqual(BR.kapsamKasalari(KUME, KUTUK).map((b) => b.id), ["tuzla", "marina"]);
+  assert.deepEqual(BR.branchScopeIds(KUME, KUTUK), ["tuzla", "marina"]);
+  assert.deepEqual(compareBranchesIn(KUTUK, KUME).map((b) => b.id).sort(), ["marina", "tuzla"]);
+  assert.deepEqual(sharedRunBranches(KUME, ["tuzla", "marina", "links-road"]), ["tuzla", "marina"]);
+  assert.equal(BR.kapsamAdi(KUME, KUTUK), `${KUTUK.find((b) => b.id === "tuzla")!.name}, ${KUTUK.find((b) => b.id === "marina")!.name}`);
+  assert.equal(BR.kapsamAdi(ALL_BRANCHES, KUTUK), "Bütün şubeler");
+  assert.equal(BR.yabanciParaKapsami(KUME, KUTUK), false);
+  assert.equal(BR.selectedChannel(KUME, KUTUK), null);
+  assert.equal(modeOfScope(KUME), "firma");
+  assert.equal(showViewChip({ scope: KUME, activeBranches: 2, role: "admin", locked: false }), false);
+  assert.equal(kapsamParaBirimi(KUME, KUTUK), null);
+  assert.equal(kapsamSubeTipi(KUME, KUTUK), null);
+  assert.equal(featureInScope("yemek_karti", KUME, DAR), featureInScope("yemek_karti", ALL_BRANCHES, DAR));
+  assert.deepEqual(scopeSwitchDays({ tuzla: null, marina: "2026-11-01", "links-road": "2026-10-01" }, KUME), { tuzla: null, marina: "2026-11-01" });
+  assert.equal(scopeSwitchDay({ marina: "2026-11-01", "links-road": "2026-10-01" }, KUME), "2026-11-01", "küme dışındaki kasanın günü sızmaz");
+});
+
+test("S5: şubesiz kayıt (işletme geneli, şubesi seçilmemiş, bilinmeyen) yalnız ortak kümede", () => {
+  const fatura = (branchId: string | null, companyWide = false) => ({ branchId, companyWide });
+  for (const [scope, bekle] of [[KUME, false], [ORTAK, true]] as const) {
+    assert.equal(BR.requestInScope(null, scope), bekle);
+    assert.equal(holdInScope(null, scope), bekle);
+    assert.equal(invoiceInScope(fatura(null, true), scope), bekle);
+    assert.equal(invoiceInScope(fatura(null), scope), bekle);
+    assert.equal(invoiceInScope(fatura("links-road"), scope), false);
+    assert.equal(invoiceInScope(fatura("marina"), scope), true);
+    const r = receiptsInScope([fatura("tuzla"), fatura("links-road"), fatura(null)], scope);
+    assert.equal(r.shown.length, bekle ? 2 : 1);
+    assert.deepEqual(r.elsewhere, { branches: 0, shared: 0 }, "öbür şubenin sayısı da verilmez");
+    const yer = (source: "cari" | "invoice", id: number) => upcomingPlace({ source, sourceId: id }, scope, (x) => (x === 1 ? { branchId: "links-road", companyWide: false } : undefined));
+    assert.equal(yer("cari", 9), bekle ? "liste" : "yok");
+    assert.equal(yer("invoice", 1), "yok");
+    assert.equal(upcomingPlace({ source: "reminder", sourceId: 1 }, scope, () => undefined, { reminderBranch: () => "links-road" }), "yok");
+  }
+  // Kapsamsızda bugünkü gibi
+  for (const scope of [ALL_BRANCHES, "tuzla"]) assert.equal(BR.requestInScope(null, scope), true);
+  assert.equal(holdInScope(undefined, "tuzla"), true);
+});
+
+test("S5: yazımın varsayılanı kümenin dışına inmez", () => {
+  const yaz = (o: Partial<Parameters<typeof BR.pickFormBranch>[0]>) => BR.pickFormBranch({ raw: null, kind: "sales", scope: KUME, known: DAR, lock: null, ...o });
+  assert.deepEqual(yaz({ varsayilan: "marina" }), { id: "marina" });
+  assert.deepEqual(yaz({ kind: "till", varsayilan: "marina" }), { id: "marina" });
+  assert.deepEqual(yaz({ scope: ALL_BRANCHES, known: KUTUK }), { id: DEFAULT_BRANCH_ID }, "kapsamsızda bugünkü varsayılan");
+  assert.equal("error" in yaz({ kind: "expense" }), true, "iki şubede şubeyi sorar");
+  // Kütüğünde Tuzla olmayan küme: kasa yoksa Tuzla'ya düşülmez
+  const kanal = KUTUK.filter((b) => b.id === "online");
+  assert.equal(BR.defaultTill(ALL_BRANCHES, kanal), null);
+  assert.equal(BR.defaultTill(ALL_BRANCHES, []), DEFAULT_BRANCH_ID, "kütüksüz eski çağrı aynı");
+});
+
+test("S5: seçicinin şubeleri ve göremediği şubeler kapsamı tanır (süzülmemiş kütükte de)", () => {
+  assert.deepEqual(seciciSubeleri(KUTUK, IKI, null).map((b) => b.id), KUTUK.filter((b) => ["tuzla", "marina"].includes(b.id)).map((b) => b.id));
+  assert.deepEqual(gorunmeyenSubeler(KUTUK, IKI, null), KUTUK.filter((b) => !["tuzla", "marina"].includes(b.id)).map((b) => b.id));
+  assert.equal(seciciSubeleri(KUTUK, G, null), KUTUK, "kapsamsız yöneticide liste aynı dizi");
+});
+
+test("S5: seçimi aşan her okumanın kapsamlı yöneticideki karşılığı yazılı (T6)", () => {
+  for (const r of COMPANY_WIDE_READS) assert.ok(["sube", "isletme", "kapali"].includes(r.kapsamli), r.id);
+  // Asistan, Claude bağlantısı ve firmaya giden e-posta kapalı
+  for (const id of ["eposta.firma", "asistan.isletme-geneli", "asistan.ayar-etkisi"]) assert.equal(COMPANY_WIDE_READS.find((r) => r.id === id)!.kapsamli, "kapali", id);
+});

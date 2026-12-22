@@ -362,9 +362,14 @@ export function subesizHesapRet(o: {
 /**
  * Kural b: şube seçicinin (ve seçimin) şubeleri. Şubesine kilitli olmayan personel (şubesiz ya da kafe şubesi pasif) mağaza ve
  * yurt dışı şubesini görmez, seçemez: o şubelerin personeli hep kendi şubesine kilitlidir. Yönetici, müdür ve kilitli
- * personelde liste olduğu gibi döner (aynı dizi)
+ * personelde liste olduğu gibi döner (aynı dizi). Şubelerle sınırlı yöneticide (`subeKapsami` dolu; docs/ROLLER.md) yalnız
+ * onun şubeleri
  */
-export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: { role: Role } | null | undefined, kilit: string | null): readonly T[] {
+export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: { role: Role; subeKapsami?: readonly string[] | null } | null | undefined, kilit: string | null): readonly T[] {
+  if (kisi?.subeKapsami) {
+    const S = kisi.subeKapsami;
+    return subeler.filter((b) => S.includes((b as { id?: string }).id ?? ""));
+  }
   if (!kisi || kisi.role !== "staff" || kilit) return subeler;
   return subeler.filter((b) => !subesizKalamaz(b));
 }
@@ -375,7 +380,7 @@ export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: 
  * "Tümü"de de görünmez (kontrol listesinin satırı, şubenin kendi listesi, şube sorusunun düğmesi) ve bu şubelere yazamaz,
  * kayıtlarını açamaz (src/server/branch-scope.ts › gorunurSubeler, formBranch, staffBranchRefusal)
  */
-export function gorunmeyenSubeler<T extends SubeTipi & { id: string }>(subeler: readonly T[], kisi: { role: Role } | null | undefined, kilit: string | null): string[] {
+export function gorunmeyenSubeler<T extends SubeTipi & { id: string }>(subeler: readonly T[], kisi: { role: Role; subeKapsami?: readonly string[] | null } | null | undefined, kilit: string | null): string[] {
   const gorunur = seciciSubeleri(subeler, kisi, kilit);
   return gorunur === subeler ? [] : subeler.filter((b) => !gorunur.includes(b)).map((b) => b.id);
 }

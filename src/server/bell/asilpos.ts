@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { ALL_BRANCHES } from "@/lib/branches";
+import { kapsamIcerir } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { dateTR } from "@/lib/format";
 import { anahtarUyarilari, uyariGovdesi } from "@/lib/asilpos/anahtar-uyumu";
@@ -36,7 +36,7 @@ export const asilposSettingsHref = (branchId: string) => `/panel/ayarlar?sube=${
  */
 export async function asilposRejectionBell(db: DB = getDb(), now = new Date(), scope?: string): Promise<PanelNotification[]> {
   const [{ active, switchDays }, sel] = await Promise.all([loadPosTills(db), scope !== undefined ? Promise.resolve(scope) : currentBranchScope()]);
-  const tills = active.filter((id) => sel === ALL_BRANCHES || id === sel);
+  const tills = active.filter((id) => kapsamIcerir(sel, id));
   const out = await Promise.all(tills.map((id) => tillRejectionBell(db, id, switchDays[id] ?? null, now, active.length > 1)));
   return out.flat();
 }

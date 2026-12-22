@@ -1,5 +1,5 @@
 import { FEATURE_ELSEWHERE } from "./branch-features";
-import { ALL_BRANCHES, type BranchRow, type BranchScope, tillBranches } from "./branches";
+import { type BranchRow, type BranchScope, tillBranches, tumuMu } from "./branches";
 import { activePosTillIds } from "./pos/tills";
 
 /**
@@ -25,7 +25,7 @@ export const POS_ELSEWHERE = FEATURE_ELSEWHERE;
 
 /** Birden çok kasa açıkken "Tümü"de bölümler şube adıyla */
 function namedAll(scope: BranchScope, branches: readonly CardBranch[]): boolean {
-  return scope === ALL_BRANCHES && tillBranches(branches).length > 1;
+  return tumuMu(scope) && tillBranches(branches).length > 1;
 }
 
 /**
@@ -37,7 +37,7 @@ function cardView(scope: BranchScope, branches: readonly CardBranch[], used: rea
   const tills = tillBranches(branches);
   const users = tills.filter((b) => used.includes(b.id)).map((b) => ({ id: b.id, name: b.name }));
   const known = branches.some((b) => b.id === scope && b.active);
-  if (scope === ALL_BRANCHES || !known || !users.length) return { kind: "show", ids: [...used], named: namedAll(scope, branches) && users.length > 0 };
+  if (tumuMu(scope) || !known || !users.length) return { kind: "show", ids: [...used], named: namedAll(scope, branches) && users.length > 0 };
   if (used.includes(scope)) return { kind: "show", ids: [scope], named: false };
   return { kind: "elsewhere", users };
 }

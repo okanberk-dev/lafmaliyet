@@ -108,6 +108,7 @@ function branchOf(
  * iş seçici yüzünden gözden kaçmasın. "Tümü"de 0; Silinenler'deki şubenin istekleri sayılmaz (onlar "Tümü"de de yok)
  */
 export async function pendingOutOfScope(db: Reader, scope: BranchScope, now: Date = new Date()): Promise<number> {
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi requestInScope ile süzülür
   if (scope === ALL_BRANCHES) return 0;
   const r = s.staffRequests;
   const rows = await db
@@ -132,6 +133,7 @@ export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: 
     .from(r)
     .where(and(eq(r.status, "pending"), or(isNull(r.expiresAt), gt(r.expiresAt, now)), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])));
   if (!rows.length) return [];
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi requestInScope ile süzülür
   const [branchOf, gizli] = await Promise.all([scope === ALL_BRANCHES ? null : requestBranches(db, rows), silinenSubeIstekleri(db)]);
   const byKind = new Map<StaffRequestKind, { kind: StaffRequestKind; count: number; oldestAt: Date }>();
   for (const x of rows) {
@@ -152,6 +154,7 @@ export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: 
  * yük yalnız şube için okunur; çağıranın satırları (başlık, ad) olduğu gibi döner
  */
 export async function requestsInScope<T extends { id: number }>(db: Reader, rows: T[], scope: BranchScope): Promise<T[]> {
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi requestInScope ile süzülür
   if (scope === ALL_BRANCHES || !rows.length) return rows;
   const r = s.staffRequests;
   const full = await db

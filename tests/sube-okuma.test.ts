@@ -148,7 +148,7 @@ test("karaoke: kilitli personelin eylemleri, canlı uç, Bugün ve bildirim kara
 
 test("personelin özel günleri: liste ve çakışma kişinin şubesinin günleriyle (her tür; şube kapsamı C P1-10)", () => {
   const src = read("src/server/staff-special.ts");
-  assert.match(src, /or\(isNull\(s\.specialDays\.branchId\), eq\(s\.specialDays\.branchId, scope\)\)/);
+  assert.match(src, /const sube = branchWhere\(s\.specialDays\.branchId, scope\);\n\s+return sube && or\(isNull\(s\.specialDays\.branchId\), sube\);/);
   assert.equal((src.match(/specialScopeWhere\(scope\)/g) ?? []).length, 2, "liste ve çakışma");
   assert.match(read("src/server/actions/special-days-staff.ts"), /await currentBranchScope\(\),/);
   // Personelin Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): liste çekirdekte kalır, sayfa yalnız yönlenir

@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 import { branchPurchaseNote } from "@/app/panel/tutarlilik/branch-note";
 import { modeOfScope } from "@/lib/branch-view";
-import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, parseBranchScope, type BranchRow, type BranchScope } from "@/lib/branches";
+import { anaParaSubesi, BRANCH_PARAM, branchScopeLabel, type BranchRow, type BranchScope, tumuMu } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { createModel, fixedMonthly } from "@/lib/calc/engine";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
@@ -12,7 +12,7 @@ import { subeParasi } from "@/lib/para";
 import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
-import { areaScope, withBranchScope } from "@/server/branch-scope";
+import { areaScope, withBranchScope, adresKapsami } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadCariExport } from "@/server/data/cari";
 import { loadModel, resolveMonth } from "@/server/data/dataset";
@@ -45,7 +45,8 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
 
   const raw = request.nextUrl.searchParams.get(BRANCH_PARAM);
   const branches = raw ? await listBranches() : [];
-  const scope = raw ? parseBranchScope(raw, branches) : ALL_BRANCHES;
+  // Şube verilmezse "Tümü"; kapsamlı yöneticide şubelerinin toplamı
+  const scope = await adresKapsami(raw, branches);
   // Kapı (P6; src/lib/cikti-para.ts): kapalıysa 409 ve düz metin açıklama (uçun öteki hatası da düz metin). Paneldeki
   // `download` bağlantısında tarayıcı bu metni göstermez: bağlantıyı çizen ekran aynı kapıyı sorar, bağlantı yerine metni
   // çizer (KapaliDosya). PN10'dan beri dosya yabancı para birimli şubede açık (kayıt hazır); kapı yine tek denetim yeri.
@@ -54,7 +55,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   if (kapali) return new Response(kapali, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   // Para birimi ana para birimi olmayan şube (PN10): ayrı kitap, yalnız o şubede hazır ekranların rakamları, şubenin para
   // biriminde. Türkiye'nin kitabı (exportWorkbook) bu yoldan geçmez
-  const sube = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === scope);
+  const sube = tumuMu(scope) ? undefined : branches.find((b) => b.id === scope);
   if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches));
   return withBranchScope(scope, () => exportWorkbook(request, scope));
 });
@@ -148,7 +149,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise
   try {
     const db = getDb();
     const branches = await listBranches();
-    const whole = scope === ALL_BRANCHES;
+    const whole = tumuMu(scope);
     // Alanların kapsamı (şube ayrımı parça 6): dosyanın kapsamı içinde kişinin Şube görünümüyle; "Tümü" dosyasında hepsi "Tümü"
     // şube-ayrımı: alan.tedarikciler
     const cariScope = await areaScope("tedarikciler");
@@ -204,7 +205,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise
  * modeli ve şubeye seçilmiş faturaların alımı (okunamazsa şubenin modeli, notuyla)
  */
 async function consistencyOf(read: BranchScope, model: Awaited<ReturnType<typeof loadModel>>, month: string, branches: Awaited<ReturnType<typeof listBranches>>): Promise<ExportExtras["consistency"]> {
-  if (read === ALL_BRANCHES) return { model: await loadModel({ scope: read }), label: "Firma geneli", note: "Tutarlılık firma geneli: bütün şubelerin satışı, sayımı ve bütün faturaların alımı." };
+  if (tumuMu(read)) return { model: await loadModel({ scope: read }), label: "Firma geneli", note: "Tutarlılık firma geneli: bütün şubelerin satışı, sayımı ve bütün faturaların alımı." };
   const name = branchScopeLabel(read, branches);
   const own = await loadBranchPurchases(read).catch(() => null);
   if (!own) return { model, label: name, note: "Şubeye seçilmiş faturaların alımı okunamadı; alınan firmanın alım miktarlarından." };

@@ -4,7 +4,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { dateTimeTR } from "@/lib/format";
 import { KIND_LABEL, STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
@@ -34,7 +34,7 @@ export async function RecentDecisions() {
   await requireAdmin();
   const db = getDb();
   const scope = await currentBranchScope();
-  const read = await recentDecisions(db, 30, new Date(), scope === ALL_BRANCHES ? 40 : 200);
+  const read = await recentDecisions(db, 30, new Date(), tumuMu(scope) ? 40 : 200);
   const rows = (await requestsInScope(db, read, scope)).slice(0, 40);
   if (!rows.length) return null;
   return (

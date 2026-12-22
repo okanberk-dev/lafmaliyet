@@ -88,7 +88,7 @@ test("kaynak: okuyucular bir şubenin kasasına bakar (pos_stale ve şube), işa
   const till = read("src/server/data/till-scope.ts");
   assert.match(till, /return and\(eq\(s\.posStale\.productId, s\.products\.id\), eq\(s\.posStale\.branchId, till\.branchId\)\)!;/);
   // "Tümü"de birden çok kasa açıkken her kasa ayrı; tek şubede (kilitli personelde) onunki
-  assert.match(till, /if \(scope !== ALL_BRANCHES \|\| tills\.length < 2\) return \[await loadTillScope\(db, now\)\];/);
+  assert.match(till, /if \(!tumuMu\(scope\) \|\| tills\.length < 2\) return \[await loadTillScope\(db, now\)\];/);
   // İşaret eylemi formun kasasını alır; "Tümü"de birden çok kasada kasa sorulur
   const action = read("src/server/actions/pos-marks.ts");
   assert.match(action, /const till = await formBranch\(zFormBranch\.parse\(branchId\), "till", \{ requireExplicit: true \}\);/);

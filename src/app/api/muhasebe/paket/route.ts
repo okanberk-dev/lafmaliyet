@@ -1,13 +1,13 @@
 import type { NextRequest } from "next/server";
 
-import { ALL_BRANCHES, BRANCH_PARAM, parseBranchScope } from "@/lib/branches";
+import { BRANCH_PARAM } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { isMonthKey, prevMonth } from "@/lib/closed-period";
 import { can } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
-import { withBranchScope } from "@/server/branch-scope";
+import { withBranchScope, adresKapsami } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { PaketKapali, packageFile } from "@/server/muhasebe/paket";
 
@@ -29,7 +29,8 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const rawBranch = request.nextUrl.searchParams.get(BRANCH_PARAM);
   // Tanınmayan ya da pasif şube "Tümü"ne düşer (parseBranchScope); müdür bu uca giremez (muhasebe.oku)
   const branches = rawBranch ? await listBranches() : [];
-  const scope = rawBranch ? parseBranchScope(rawBranch, branches) : ALL_BRANCHES;
+  // Şube verilmezse "Tümü"; kapsamlı yöneticide şubelerinin toplamı
+  const scope = await adresKapsami(rawBranch, branches);
   // Para birimi Türk lirası olmayan şubenin paketi henüz yok (P6; src/lib/cikti-para.ts): 409 ve açıklama, dosya yok
   const kapali = yabanciKapsamKapali("dosya:/api/muhasebe/paket", scope, branches);
   if (kapali) return kapaliDosya(kapali);

@@ -10,7 +10,7 @@ import { datasetCategories } from "@/lib/invoice-categories";
 import { addDays, type UpcomingItem } from "@/lib/reminders";
 import { unreachable } from "@/lib/unreachable";
 import { loadExpectedDebtsByCard } from "@/server/data/cari";
-import { ALL_BRANCHES, kapsamKasalari, type BranchRow, type BranchScope, yabanciParaKapsami } from "@/lib/branches";
+import { ALL_BRANCHES, kapsamKasalari, type BranchRow, type BranchScope, yabanciParaKapsami, tumuMu } from "@/lib/branches";
 import { currentBranches, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { loadPayrollSettings } from "@/server/data/bordro";
 import { loadModel } from "@/server/data/dataset";
@@ -196,7 +196,7 @@ export async function loadAreaCashPlan(
 ): Promise<AreaCashPlan> {
   // Yabancı para birimli şube (P4): firmanın (Türk lirası) planına hiç bakılmaz; yalnız şubenin akışı, İşletme geneli satırı yok.
   // Kütük yalnız şube seçiliyken gerekir (yabancı mı, adı ne), istekte bir kez okunur
-  const known = area === ALL_BRANCHES ? [] : await currentBranches();
+  const known = tumuMu(area) ? [] : await currentBranches();
   if (yabanciParaKapsami(area, known)) {
     const own = await withBranchScope(area, async () => {
       const [model, upcoming] = await Promise.all([company.own?.scope === area && company.own.model ? company.own.model : loadModel(), loadUpcoming(undefined, { branch: area })]);
@@ -210,7 +210,7 @@ export async function loadAreaCashPlan(
     const [model, upcoming] = await Promise.all([company.model ?? loadModel(), company.upcoming ?? loadUpcoming()]);
     return { model, upcoming, view: await loadCashPlan(model, upcoming) };
   });
-  if (area === ALL_BRANCHES) return { model: firm.model, view: firm.view, flow: null };
+  if (tumuMu(area)) return { model: firm.model, view: firm.view, flow: null };
   const reuse = company.own?.scope === area ? company.own : undefined;
   const own = await withBranchScope(area, async () => {
     const [model, upcoming] = await Promise.all([reuse?.model ?? loadModel(), reuse?.upcoming ?? loadUpcoming(undefined, { branch: area })]);

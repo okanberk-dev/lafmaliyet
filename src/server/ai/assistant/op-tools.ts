@@ -1,3 +1,4 @@
+// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının işlem araçları ve rehberi (saf; plan işlevi dışarıdan verilir: tests/asistan-islemleri.test.ts;
  * gerçeği src/server/ai/assistant/tools.ts → src/server/assistant-ops/plan.ts; docs/ASISTAN-ISLEMLER.md).
