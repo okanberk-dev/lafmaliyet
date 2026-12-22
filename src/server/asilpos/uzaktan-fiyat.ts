@@ -494,6 +494,21 @@ async function tabaniIzleyenler(
   return { others, followers: homeFollowers({ base: k.base, others, slots, at: t, next }) };
 }
 
+/**
+ * Şubelerle sınırlı yönetici (docs/ROLLER.md): Tuzla'nın fiyatı (yazım, sabitleme, bekleyen satırın iptali) onun olmayan bir
+ * şubeyi de etkiliyorsa yazılmaz, seçimi ve Uzaktan'daki rolü ne olursa olsun; etkilenen şube söylenmez. Kod `not_admin`,
+ * kasanın ve Uzaktan'ın bildiği kod. Bütün şubeleri gören yöneticide null, bugünkü kural sürer
+ */
+async function kapsamDisiIzleyen(db: DB, kisi: { id: number }, izleyen: { followers: readonly { id: string }[] }, sube: { name: string }): Promise<UzaktanYaniti | null> {
+  if (!izleyen.followers.length) return null;
+  const [r] = await db
+    .select({ hepsi: sql`${and(...izleyen.followers.map((f) => yoneticiKitlesi(f.id)))}`.mapWith(Boolean) })
+    .from(s.users)
+    .where(eq(s.users.id, kisi.id));
+  if (r?.hepsi) return null;
+  return yanit(hata(403, `${sube.name} fiyatı bu üründe bu yöneticinin şubeleri dışındaki bir şubeyi de etkiler; hiçbir şey değişmedi. Asıl yöneticiye başvurun`, "not_admin"));
+}
+
 const subeAdlari = (subeler: readonly { ad: string }[]) => subeler.map((b) => b.ad).join(", ");
 
 /**
@@ -591,6 +606,8 @@ async function tabanYaz(
   const kip = takipciKipi(istek);
 
   const izleyen = await tabaniIzleyenler(db, k, degisecek, next, Date.now());
+  const kapali = await kapsamDisiIzleyen(db, kisi, izleyen, sube);
+  if (kapali) return { yanit: kapali };
   if (izleyen.followers.length) {
     const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
     const adlar = subeAdlari(etkilenen);
@@ -687,6 +704,8 @@ async function tabanZamanliYaz(
   const next = { priceMinor: want.M, priceMinorL: want.L };
   const kip = takipciKipi(istek);
   const izleyen = await tabaniIzleyenler(db, k, degisecek, next, at);
+  const kapali = await kapsamDisiIzleyen(db, kisi, izleyen, sube);
+  if (kapali) return { yanit: kapali };
   if (izleyen.followers.length) {
     const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
     const adlar = subeAdlari(etkilenen);
@@ -771,6 +790,8 @@ async function iptal(db: DB, istek: UzaktanIptal, branch: { id: string; name: st
     const olmadan = branchPriceAt(k.base, k.rows.filter((r) => r !== satir), t);
     const boylar = degisenBoylar(olmadan, { M: ile.priceMinor, L: ile.priceMinorL });
     const izleyen = await tabaniIzleyenler(db, k, boylar, olmadan, t);
+    const kapali = await kapsamDisiIzleyen(db, kisi, izleyen, branch);
+    if (kapali) return kapali;
     if (izleyen.followers.length && istek.actor.role !== UZAKTAN_BIRLIKTE_ROLU) {
       const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
       const adlar = subeAdlari(etkilenen);
