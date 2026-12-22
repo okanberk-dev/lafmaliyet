@@ -109,7 +109,7 @@ test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarıla
   // Sayfa içe aktarılanları ayrı verir: özet aynı günlerden, içe aktarılanların hiçbiri rapor sayılmaz
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /totals=\{monthTotals\(days\)\}/);
-  assert.match(page, /const days = monthDays\(month, today, monthReports\);/);
+  assert.match(page, /const days = beklenenGunler\(monthDays\(month, today, monthReports\), baslangic, /);
   assert.match(page, /imported=\{Object\.fromEntries\(importedDays\.map\(\(d\) => \[d\.date, importedDayView\(d, para\)\]\)\)\}/);
   assert.match(page, /importedLine=\{importedMonthLine\(importedDays, para\)\}/);
   assert.doesNotMatch(page, /monthImported[^\n]*(monthReports|tillMonths|resolveMonth)/);

@@ -1000,6 +1000,40 @@ düzeltilmesi istenir. Kural üç kaynakta da aynıdır: elle girilen kasa rapor
 onu okur); değişen yalnız ciroya girmemesidir. **Kartlı satış oranı** da ciroya göre hesaplanır: POS komisyonu tahmini
 (ciro × oran × pay) yine kart tutarını verir.
 
+## Mağazanın Kasa raporu sayfası
+
+22 Aralık 2026 (0.133.0). Kafelerin (Tuzla, Marina) listesi, formu ve metinleri aynı kaldı.
+
+### Raporun beklendiği ilk gün
+
+Şubenin açılış gününden önceki gün "Rapor girilmedi" sayılmaz. İlk gün kütükteki açılış günüdür
+(Yönetim konsolu › Şube › açılış günü); kasası AsilPOS olan şubede geçiş günü daha sonraysa odur. İkisi de boşsa sınır yok.
+Kural `src/lib/kasa-gunden-gune.ts` › `raporBaslangici`, sunucuda `src/server/cash/rapor-baslangici.ts`.
+
+- **Günden güne** listesi ve "Rapor girilen gün" sayacı bu günden başlar. Daha önceki gün yalnız kaydı varsa kalır (raporu,
+  onay bekleyen geç raporu ya da eski kasa kaydı).
+- **Girilmemiş günler** (personel), **Bugün**'ün dünkü rapor satırı ve zilin "Dünkü kasa raporu girilmedi"si aynı güne bakar.
+- Mağazanın ve yurt dışı şubesinin geçişten önce girilmiş raporu denemedir, sınırı öne çekmez. Kafede geçişten önce rapor ya
+  da eski kasa kaydı varsa o günlerde eski kasayla çalışılmıştır: geçiş gününe bakılmaz, yalnız açılış günü sınırdır.
+
+### Ülkeye bağlı alanlar
+
+Yemek kartı ve yemek platformları Türkiye'dedir. Ülkesi TR olmayan şubenin formunda (`src/lib/kasa-alanlari.ts`):
+
+- **Yemek kartı** sorulmaz (Yazarkasa Z'sinin Ayrıntılar'ında da).
+- **Online** yalnız şubede online satış kanalı açıksa (Pazaryeri, Mağazadan teslim; kafede Uygulama siparişleri) ve platform
+  adı yazılmadan sorulur.
+- Katlı bölümlerin kapalıyken görünen özeti yalnız çizilen alanları sayar.
+
+Tutarı olan alan her zaman çizilir (kayıtlı rapor, isteğin değerleri, AsilPOS'un gün sonu, taslak) ve değeri kaydedilir;
+kural hiçbir tutarı gizlemez ya da silmez. Geç rapor da aynı kuralla; Onaylar'ın "Düzeltip onayla" formu bütün alanları çizer.
+
+### Kapalı günün metinleri
+
+"Kafe kapalıydı", "Kafenin kapalı olacağı günler" ve aynı işin öteki metinleri mağazada "Mağaza kapalıydı", "Mağazanın kapalı
+olacağı günler" olur (`src/lib/sube-tipi.ts` › `isYeriMetni`); Bugün'ün dünkü rapor satırı ve kapalı güne kayıt reddi de. Kişinin
+yazdığı not değişmez. Onaylar kartı, zil ve Yardım bugünkü metindedir.
+
 ## Mobil para
 
 P8a-3 (15 Aralık 2026). Kenya mağazasında M-Pesa ile alınan tutar Kasa raporunda ayrıca yazılır. Alan yalnız şubede
@@ -1189,7 +1223,8 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
 
 ## Yönetici
 
-- **Günden güne:** ayın her günü bir satır, rapor girilmeyen günler dahil. Satırda Z toplamı, nakit / kart, kasa
+- **Günden güne:** ayın her günü bir satır, rapor girilmeyen günler dahil ([raporun beklendiği ilk günden](#raporun-beklendiği-ilk-gün)
+  itibaren). Satırda Z toplamı, nakit / kart, kasa
   farkı rozeti, kart farkı ve "Z tutmuyor" işaretleri var. Fotoğraflı raporda fotoğraf simgesi; net okunmuş bir
   rakamdan farklı yazılan alan varsa **Fotoğraftan farklı** rozeti (turuncu bir alanın ya da başka güne ait fişin
   düzeltilmesi sayılmaz), yanında **Açılış devirden farklı** ve **Ertesi gün düzeltildi**. Satırda gönderen, başkaysa sayan

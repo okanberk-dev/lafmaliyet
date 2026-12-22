@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.133.0 (22 Aralık 2026)
+
+- Kasa raporu'nda şubenin açılışından önceki günler artık "Rapor girilmedi" diye görünmüyor ve "Rapor girilen gün" sayısına katılmıyor. Kasası AsilPOS'a sonradan geçen mağazada günler geçiş gününden başlıyor. Personelin "Girilmemiş günler"i, Bugün ve zil de aynı güne bakıyor. Daha önce girilmiş raporlar listede kalıyor.
+- Yurt dışındaki şubenin kasa raporunda "Yemek kartı" alanı yok; "Online" yalnız şubede online satış açıksa ve platform adı yazılmadan soruluyor. Kayıtlı raporda bu alanlarda tutar varsa alan görünmeye devam ediyor, düzeltirken tutar kaybolmuyor.
+- Mağazanın Kasa raporu'nda kapalı gün metinleri artık "mağaza" diyor: "Mağaza kapalıydı", "Mağazanın kapalı olacağı günler".
+- Kafelerin kasa raporu aynı.
+
 ## 0.131.0 (22 Aralık 2026)
 
 - Mağazada katalogda olmayan bir barkodu okuttuğunuzda okutma artık ürününü bekliyor. Ürünü sonradan eklediğinizde, barkodunu ürüne yazdığınızda ya da Excel ile yüklediğinizde okutma kendiliğinden o ürüne eşleşiyor; yeniden okutmanız gerekmiyor. Kaç okutmanın eşleştiği ürünün sayfasında ve yükleme sonucunda yazıyor.

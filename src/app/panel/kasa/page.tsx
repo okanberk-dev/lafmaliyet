@@ -42,7 +42,8 @@ import type { ParaBicimi } from "@/lib/format";
 import { shortDayTR } from "@/lib/cash-requests";
 import type { KasaName, MonthKasa } from "@/lib/asilpos/kasa";
 import { kasaHal } from "@/lib/asilpos/kasa-adi";
-import { importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
+import { odemeAlanlari, type OdemeAlanlari } from "@/lib/kasa-alanlari";
+import { beklenenGunler, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
 import { genitive } from "@/lib/recipe-change";
 import { cumulativeRejectedText, okcCumulativeToStore, okcHasFigures, okcMonth, type OkcPrev } from "@/lib/okc-z";
 import { photoDiffs, savedFields, suspiciousDiffs, type CashReading } from "@/lib/photo-read/kasa";
@@ -80,6 +81,7 @@ import { chainNeighbours } from "@/server/cash/late-chain";
 import { blindCountState } from "@/server/cash/blind-count";
 import { cashEmailRecipients } from "@/server/cash/report-store";
 import { cashSettingsCardData } from "@/server/cash/settings-card";
+import { kasaRaporBaslangici } from "@/server/cash/rapor-baslangici";
 import { closedDayEvidence, isClosedDay, ownClosedRequests, staffClosedState } from "@/server/closed-days";
 import { loadKasaCariHints, loadLinkedCashOuts, loadSupplierNames } from "@/server/data/cari";
 import { lateRequestFor, lateRequestsByReport, pendingLateByDay, staffLateDays } from "@/server/data/cash-late";
@@ -248,6 +250,10 @@ interface KasaView {
   till: string;
   /** Birden çok şube açıkken kasanın şubesi (başlıkta adı, bağlantılarda `?sube=`); tek şubede null */
   branch: { id: string; name: string } | null;
+  /** Kasanın iş türü: kapalı gün metinleri kafede "kafe", mağazada "mağaza" der (src/lib/sube-tipi.ts isYeriMetni) */
+  isTuru?: string;
+  /** Şubenin ülkesine bağlı ödeme alanları (src/lib/kasa-alanlari.ts); verilmezse Türkiye'nin formu */
+  odemeler?: OdemeAlanlari;
   /**
    * Kasa raporunun WhatsApp metni ("WhatsApp ile gönder", "Metni kopyala") bu kasada var mı (KP-10; src/lib/sube-tipi.ts
    * TIPLI_BOLUMLER): ülkesi TR olmayan şubede yok. Verilmezse var (bugünkü gibi)
@@ -292,7 +298,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   // yönetici-kapsamı: sube `tills` kişinin görebildiği kasalar (gorunurSubeler)
   if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && tumuMu(scope) && many && !isDay(pick(sp.gun))) {
     const parts = await Promise.all(
-      tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }))),
+      tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, isTuru: b.businessType, scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }))),
     );
     return (
       <div className="space-y-8">
@@ -332,6 +338,8 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   const view: KasaView = {
     till,
     branch: many && own ? { id: own.id, name: own.name } : null,
+    isTuru: own?.businessType,
+    odemeler: own ? odemeAlanlari(own) : undefined,
     whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
     mobilPara: own ? mobilParaAcik(own) : false,
     scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches) : null,
@@ -623,6 +631,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       asilposPhotoLabel={asilposPhoto ? asilposPhotoLabel(asilposPhoto.need) : undefined}
       // Gün sonu geldiyse yazarkasanın fişi "Gün sonu fotoğrafı" kartından (formda ikinci seçici yok)
       dayPhotoCard={photoCard !== null}
+      odemeler={view.odemeler}
       blindCount={!admin && countState?.on ? { lock: lockOf(countState.rows) } : null}
       handoverAdmins={kimeAdmins}
       mobilPara={view.mobilPara === true}
@@ -748,7 +757,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           </>
         )}
         {siteRow}
-        <LateDaysCard days={lateDays} storage={storage.available} />
+        <LateDaysCard days={lateDays} storage={storage.available} isTuru={view.isTuru} />
         <Card>
           <CardHeader icon={<ReceiptText />} title="Son 7 gün" description="Gönderilen raporlar" />
           <ul className="divide-y divide-line border-t border-line">
@@ -780,7 +789,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         <MyCashRequests requests={myRequests} />
         {/* Kapalı gün bildirimlerim: yalnız bildirim varken (boş kart günlük ekranı kalabalıklaştırmasın). Bildirim yokken de
             çapa yerinde: eski Özel günler adresi, yardım ve asistan /panel/kasa#kapali-gunler'e gönderir */}
-        {closedMine.length ? <ClosedRequestsCard closed={closedMine} /> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" />}
+        {closedMine.length ? <ClosedRequestsCard closed={closedMine} isTuru={view.isTuru} /> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" />}
       </div>
     );
   }
@@ -809,7 +818,6 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   ]);
   // Kasanın rapor ayarları kartı (yalnız yönetici; düşen adresler E-53 kartta söylenir, "aynı" durumu şube başına)
   const settingsCard = owner ? await cashSettingsCardData(view.till) : null;
-  const days = monthDays(month, today, monthReports);
   const revised = monthReports.filter((r) => r.revision > 1).map((r) => r.id);
   const [monthRevisions, monthProposed, lateApproved, latePending, modposDay, modposOf, bankPos, asilposDetail] = await Promise.all([
     cashRevisionsFor(revised),
@@ -856,6 +864,10 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     showForm ? Promise.resolve(null) : loadKasaFirstDay(getDb(), view.till).catch(() => undefined),
     closedAhead ? loadClosedDaysAhead(view.till, today) : Promise.resolve([]),
   ]);
+  // Raporun beklendiği ilk günden önceki günler "Rapor girilmedi" olmaz ve sayılmaz (docs/KASA-RAPORU.md › Raporun
+  // beklendiği ilk gün); kaydı olan gün kalır. Gün açıkken liste çizilmez: okunmaz
+  const baslangic = showForm ? null : await kasaRaporBaslangici(view.till, firstDay).catch(() => null);
+  const days = beklenenGunler(monthDays(month, today, monthReports), baslangic, new Set([...Object.keys(latePending), ...monthModpos.map((x) => x.date), ...monthImported.map((x) => x.date)]));
   const firstRow = firstModpos !== null && (firstEver === null || firstModpos < firstEver) ? firstModpos : firstEver;
   const opened = tillOpenedOn(branchList.find((b) => b.id === tillScope));
   const monthLine = kasaMonthLine(
@@ -1029,6 +1041,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
               maxDate={addDays(today, SPECIAL_MAX_AHEAD_DAYS)}
               maxSpan={SPECIAL_MAX_SPAN_DAYS}
               canDeleteShared={owner && !kapsamliMi(user)}
+              isTuru={view.isTuru}
             />
           ) : null}
           {settingsCard ? <CashSettingsCard {...settingsCard} anchor={view.settings} emailConfigured={isEmailConfigured()} /> : null}
@@ -1109,6 +1122,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         date={date}
         branchId={view.till}
         own={request.own}
+        odemeler={view.odemeler}
         closedCount={request.closedCount}
         others={request.others}
         carry={chain.prev && !prevBlind ? { date: chain.prev.date, amount: chain.prev.carry } : null}
@@ -1230,13 +1244,13 @@ async function closedBarFor(date: string, admin: boolean, user: { id: number }, 
   if (admin) {
     const evidence = marked ? null : await closedDayEvidence(getDb(), date, view.till);
     const lines = evidence ? closedEvidenceText(evidence) : { red: [], warn: [], info: [] };
-    return <ClosedDayBar role="admin" date={date} till={till} marked={marked} warnings={[...lines.red, ...lines.warn]} />;
+    return <ClosedDayBar role="admin" isTuru={view.isTuru} date={date} till={till} marked={marked} warnings={[...lines.red, ...lines.warn]} />;
   }
   // Bildirim Onaylar'a gider: Onaylar şubenin para biriminde kapalıysa (P8a) personel bildiremez, yalnız işareti görür
   // (sunucu da reddeder: requestClosedDay)
-  if (!istekAcik) return marked ? <ClosedDayBar role="staff" date={date} till={till} marked pending={null} rejected={null} ended={null} canAsk={false} /> : null;
+  if (!istekAcik) return marked ? <ClosedDayBar role="staff" isTuru={view.isTuru} date={date} till={till} marked pending={null} rejected={null} ended={null} canAsk={false} /> : null;
   const state = await staffClosedState(date, user);
-  return <ClosedDayBar role="staff" date={date} till={till} marked={marked} pending={state.pending} rejected={state.rejected} ended={state.ended} canAsk={state.canAsk} />;
+  return <ClosedDayBar role="staff" isTuru={view.isTuru} date={date} till={till} marked={marked} pending={state.pending} rejected={state.rejected} ended={state.ended} canAsk={state.canAsk} />;
 }
 
 /**

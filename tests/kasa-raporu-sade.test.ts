@@ -8,6 +8,7 @@ import { test } from "node:test";
 
 import { reportNo, reportSubject, whatsappText, type CashReportFields } from "../src/lib/cash-report";
 import { reportChecks } from "../src/lib/cash-report-checks";
+import { gizliOdemeler, odemeAlanlari, onlineEtiketi, zKatiOzeti } from "../src/lib/kasa-alanlari";
 import { STAFF_EMAIL_ERROR } from "../src/lib/staff-errors";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
@@ -81,4 +82,15 @@ test("pencere sade: üç rakam, tek Kontrol, döküm, kapalı Ayrıntılar; sat�
   assert.ok(!history.includes("modposDiffs"), "farklı yazılan alan uyarısı için prop yok");
   assert.doesNotMatch(history, /Eski kasa kaydından farklı|ModPOS API/);
   for (const t of ["<ModposDiffList", "<AsilposDiffList", "<CashBreakdown", "<DiffHeadline"]) assert.ok(!history.includes(t), `pencerede yok: ${t}`);
+});
+
+test("ülkeye bağlı alanlar: yurt dışı şubesinde yemek kartı ve platform adı yok; Türkiye'de aynı (ayrıntısı tests/kasa-alanlari.test.ts)", () => {
+  const sube = (country: string, businessType: string) => ({ id: "ornek", kind: "fiziksel" as const, active: true, features: [], country, businessType });
+  const ke = odemeAlanlari(sube("KE", "perakende"));
+  assert.deepEqual(gizliOdemeler(ke, []), ["mealCard", "online", "okcMealCard"]);
+  assert.doesNotMatch(zKatiOzeti(gizliOdemeler(ke, []), true), /yemek|online/);
+  const tr = odemeAlanlari(sube("TR", "kafe"));
+  assert.deepEqual(gizliOdemeler(tr, []), []);
+  assert.equal(onlineEtiketi(tr), "Online (Yemeksepeti, Getir…)");
+  assert.equal(zKatiOzeti([], false), "yemek kartı, online, indirim, fiş sayısı");
 });

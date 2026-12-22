@@ -13,6 +13,8 @@ import { diffKind, diffText, stampTR } from "@/lib/cash-report";
 import type { AsilposDay } from "@/lib/asilpos/prefill";
 import type { ReadingState } from "@/lib/photo-rules";
 import { shortDayTR } from "@/lib/cash-requests";
+import type { OdemeAlanlari } from "@/lib/kasa-alanlari";
+import { isYeriMetni } from "@/lib/sube-tipi";
 import { dayLocativeTR, longDateTR, todayTR } from "@/lib/reminders";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 import type { OwnLate } from "@/server/data/cash-late";
@@ -40,6 +42,7 @@ export function LateReport({
   carry,
   counters,
   photoUi,
+  odemeler,
   prevOkcZ = null,
   asilpos = null,
   asilposMode = false,
@@ -55,6 +58,8 @@ export function LateReport({
   carry: { date: string; amount: number } | null;
   counters: { id: number; name: string }[];
   photoUi: { storage: boolean; reading: ReadingState; admin: boolean; me: string };
+  /** Şubenin ülkesine bağlı ödeme alanları (src/lib/kasa-alanlari.ts); verilmezse Türkiye'ninki */
+  odemeler?: OdemeAlanlari;
   /** Önceki yazarkasa Z'si (yalnız gün ve numara; formun Z no denetimi) */
   prevOkcZ?: { date: string; zNo: string } | null;
   /** AsilPOS'un bu günün sonu (yalnız geçiş gününden sonra): form ondan dolar, fotoğraf gerekmez */
@@ -195,6 +200,7 @@ export function LateReport({
         late={late}
         onCancel={pendingOwn ? () => setEditing(false) : undefined}
         onSent={() => setEditing(false)}
+        odemeler={odemeler}
         prevOkcZ={prevOkcZ}
         asilpos={asilpos}
         asilposMode={asilposMode}
@@ -208,7 +214,7 @@ export function LateReport({
  * Telefonda 4'ten fazla gün tek çipte toplanır, dokununca açılır. Kanıt günün kasasına göre (G8): AsilPOS'un gün sonu
  * gelen günde (`asilpos`) fotoğraf gerekmez, çip fotoğraf deposu yokken de görünür; öteki günlerin çipi depo yoksa yok.
  */
-export function LateDaysCard({ days, storage }: { days: { date: string; state: "missing" | "pending" | "rejected"; asilpos?: boolean }[]; storage: boolean }) {
+export function LateDaysCard({ days, storage, isTuru }: { days: { date: string; state: "missing" | "pending" | "rejected"; asilpos?: boolean }[]; storage: boolean; isTuru?: string | null }) {
   const [open, setOpen] = useState(false);
   if (!days.length) return null;
   // Girilebilen günler: depo varsa hepsi, yoksa yalnız AsilPOS gün sonu gelenler
@@ -224,7 +230,7 @@ export function LateDaysCard({ days, storage }: { days: { date: string; state: "
       : "Kafe açıktıysa girin; AsilPOS'un gün sonu gelen günlerde fotoğraf gerekmez, ötekilerde Z raporunun fotoğrafıyla. Yöneticinin onayıyla kayda geçer.";
   return (
     <Card>
-      <CardHeader icon={<CalendarClock />} title="Girilmemiş günler" description={description} />
+      <CardHeader icon={<CalendarClock />} title="Girilmemiş günler" description={isYeriMetni(description, isTuru)} />
       <div className="space-y-2 px-5 pb-5">
         {shown.length ? (
           <>

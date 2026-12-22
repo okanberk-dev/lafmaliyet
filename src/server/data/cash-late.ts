@@ -17,6 +17,7 @@ import { waitedText, type StaffRequestStatus } from "@/lib/staff-requests";
 import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { chainNeighbours, type ChainLink } from "@/server/cash/late-chain";
+import { kasaRaporBaslangici } from "@/server/cash/rapor-baslangici";
 import { closedDaysBetween } from "@/server/closed-days";
 import { cashOutsOn } from "@/server/data/cash-outs";
 import { heldPhotoInfo, type CashPhotoDTO } from "@/server/data/cash-photos";
@@ -75,12 +76,15 @@ export async function staffLateDays(me: { id: number }, now = new Date()): Promi
       else state.delete(q.day);
     }
   }
+  // Şubenin açılışından (AsilPOS kasasında geçiş gününden) önceki gün eksik sayılmaz
+  const start = first ? await kasaRaporBaslangici(branchId, first.date) : null;
   return lateMissingDays(
     reports.map((x) => x.date),
     first?.date ?? null,
     closed,
     state,
     now,
+    start,
   ).map((d) => (asilposDays.has(d.date) ? { ...d, asilpos: true as const } : d));
 }
 

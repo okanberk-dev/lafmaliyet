@@ -46,6 +46,7 @@ import {
   type CashRevisionData,
 } from "../src/lib/cash-report";
 import { TONE } from "../src/lib/email-kit";
+import { beklenenGunler, monthDays, monthTotals, raporBaslangici } from "../src/lib/kasa-gunden-gune";
 import { okcReconcile } from "../src/lib/okc-z";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
@@ -856,4 +857,60 @@ test("geç rapor kartı: düzeltirken teslim işareti de görünür (personel 0,
   assert.match(item, /if \(\(handover \|\| fields\.handedOver > 0\) && !seen\) return void toast\.error/);
   const late = readFileSync(join(process.cwd(), "src/server/cash/late.ts"), "utf8");
   assert.match(late, /if \(\(requested\.handedOver > 0 \|\| finalFields\.handedOver > 0\) && !input\.handoverSeen\) throw new UserError\(CASH_REQUEST_TEXT\.lateHandover\)/);
+});
+
+const MAGAZA = { openedOn: "2026-12-10", country: "KE", businessType: "perakende" };
+
+test("raporun beklendiği ilk gün: açılış günü, AsilPOS kasasında geçiş günü daha sonraysa o", () => {
+  assert.equal(raporBaslangici(MAGAZA, null), "2026-12-10");
+  assert.equal(raporBaslangici(MAGAZA, "2026-12-15"), "2026-12-15");
+  assert.equal(raporBaslangici(MAGAZA, "2026-12-05"), "2026-12-10", "geçiş açılıştan önceyse açılış");
+  assert.equal(raporBaslangici({ ...MAGAZA, openedOn: null }, "2026-12-15"), "2026-12-15");
+  assert.equal(raporBaslangici({ ...MAGAZA, openedOn: null }, null), null, "ikisi de boş: sınır yok");
+  assert.equal(raporBaslangici(undefined, "2026-12-15"), null);
+  // Mağazanın geçişten önceki kaydı deneme: sınırı oynatmaz
+  assert.equal(raporBaslangici(MAGAZA, "2026-12-15", "2026-12-01"), "2026-12-15");
+});
+
+test("kafe: eski kasayla çalıştığı günlerin eksiği geçiş gününe bakmadan aranır; geçişten önce kaydı olmayan kafede geçiş günü", () => {
+  const kafe = { openedOn: null, country: "TR", businessType: "kafe" };
+  assert.equal(raporBaslangici(kafe, "2026-11-22", "2026-07-09"), null, "Tuzla: eski kasa dönemi");
+  assert.equal(raporBaslangici({ ...kafe, openedOn: "2026-11-13" }, "2026-11-22", "2026-11-13"), "2026-11-13", "Marina: açılıştan geçişe eski kasa");
+  assert.equal(raporBaslangici(kafe, "2026-11-22", undefined), null, "ilk kayıt okunamadı: bugünkü gibi");
+  assert.equal(raporBaslangici(kafe, "2026-11-22", null), "2026-11-22");
+  assert.equal(raporBaslangici(kafe, "2026-11-22", "2026-11-22"), "2026-11-22");
+});
+
+test("günden güne: açılıştan önceki gün eksik değil ve sayılmaz; kaydı olan gün kalır; başlangıcı pencerenin dışında olan kafede liste aynı", () => {
+  const rapor = (date: string) => ({ date, zTotal: 100, cash: 100, card: 0, cashDiff: 0 });
+  const gunler = monthDays("2026-12", "2026-12-14", [rapor("2026-12-02"), rapor("2026-12-12")]);
+  const bas = raporBaslangici(MAGAZA, null);
+  const liste = beklenenGunler(gunler, bas, new Set(["2026-12-05"]));
+  assert.deepEqual(
+    liste.map((d) => [d.date, d.report !== null]),
+    [
+      ["2026-12-13", false],
+      ["2026-12-12", true],
+      ["2026-12-11", false],
+      ["2026-12-10", false],
+      ["2026-12-05", false],
+      ["2026-12-02", true],
+    ],
+  );
+  const t = monthTotals(liste);
+  assert.deepEqual([t.reported, t.days], [2, 6]);
+  // Tuzla ve Marina: aralıkta ikisinin de başlangıcı aydan önce, liste ve sayaç bugünkü gibi
+  for (const b of [raporBaslangici({ openedOn: null, country: "TR", businessType: "kafe" }, "2026-11-22", "2026-07-09"), raporBaslangici({ openedOn: "2026-11-13", country: "TR", businessType: "kafe" }, "2026-11-22", "2026-11-13")]) {
+    assert.deepEqual(beklenenGunler(gunler, b), gunler);
+  }
+});
+
+test("personelin girilmemiş günleri: başlangıçtan önceki gün listelenmez; onay bekleyen isteği olan gün kalır", () => {
+  const now = new Date("2026-12-14T12:00:00+03:00");
+  const istek = new Map([["2026-12-08", "pending"], ["2026-12-07", "rejected"]] as const);
+  const gunler = (bas?: string | null) => lateMissingDays(["2026-12-01"], "2026-12-01", [], istek, now, bas).map((d) => d.date);
+  assert.deepEqual(gunler("2026-12-10"), ["2026-12-12", "2026-12-11", "2026-12-10", "2026-12-08"]);
+  assert.deepEqual(gunler(null), gunler());
+  assert.deepEqual(gunler("2026-11-13"), gunler());
+  assert.equal(gunler().length, 11);
 });

@@ -185,6 +185,19 @@ export const IS_TURU_BILGISI: Readonly<Record<IsTuru, IsTuruBilgisi>> = {
   },
 };
 
+/** "Kafe" sözcüğü ve ekleri; mağazadaki karşılığının eki */
+const KAFE_SOZU = /(?<!\p{L})([Kk])afe(nin|den|de|yi|ye)?(?!\p{L})/gu;
+const MAGAZA_EKI: Readonly<Record<string, string>> = { nin: "nın", den: "dan", de: "da", yi: "yı", ye: "ya" };
+
+/**
+ * Kafe için yazılmış sabit metin, şubenin iş türünün sözcüğüyle (Kasa raporunun kapalı gün metinleri: "Kafenin kapalı
+ * olacağı günler" → "Mağazanın kapalı olacağı günler"). Kafede metin aynen döner. Kişinin yazdığı metne uygulanmaz
+ */
+export function isYeriMetni(metin: string, isTuru: string | null | undefined): string {
+  if (isTuruOf(isTuru) === "kafe") return metin;
+  return metin.replace(KAFE_SOZU, (_, k: string, ek?: string) => `${k === "K" ? "M" : "m"}ağaza${ek ? MAGAZA_EKI[ek] : ""}`);
+}
+
 export type Sektor = (typeof SEKTORLER)[number];
 /** Perakendenin sektörleri (kafede sektör yok). Liste kodda: yeni sektör göç istemez */
 export const SEKTORLER = ["ev_yasam", "market", "giyim"] as const;
@@ -624,13 +637,15 @@ export function ayarKartiTipteAcik(kart: TipliAyarKarti, tip: SubeTipi): boolean
 
 /**
  * Var olan ekranın içinde tipe bağlı bölüm (KP-10): kasa raporunun WhatsApp metni (Türkçe kasa metni; Türkiye) ve yabancı
- * şubenin Genel bakış ve Gelir-gider'indeki brüt marj (PN12; mağazanın perakende kataloğunun alış fiyatıyla: perakende)
+ * şubenin Genel bakış ve Gelir-gider'indeki brüt marj (PN12; mağazanın perakende kataloğunun alış fiyatıyla: perakende);
+ * kasa raporu formunun yemek kartı ve yemek platformu alanları (Türkiye; src/lib/kasa-alanlari.ts)
  */
-export type TipliBolum = "kasaWhatsapp" | "brutMarj";
+export type TipliBolum = "kasaWhatsapp" | "brutMarj" | "yemekKartiPlatform";
 
 export const TIPLI_BOLUMLER: Readonly<Record<TipliBolum, TipKosulu>> = {
   kasaWhatsapp: TURKIYEDE,
   brutMarj: MAGAZADA,
+  yemekKartiPlatform: TURKIYEDE,
 };
 
 /** Bölüm şubenin tipinde görünür mü */
