@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import { ALL_BRANCHES } from "../../src/lib/branches";
 import type { Kisi } from "./panel-supurmesi";
+import { yorumsuz } from "./yorumsuz";
 
 const DOSYA = join(process.cwd(), "tests/fixtures/yardim-kafe.golden.json");
 export const YARDIM_SABIT_YAZ = process.env.YARDIM_SABIT_YAZ === "1";
@@ -35,9 +36,7 @@ export const YARDIM_GORUNUMLERI: readonly (readonly [string, Kisi, string, strin
 
 /** Ekrana yazılan her şey, görünüm atılmış: sınıflar, simgelerin çizimi ve React'in ürettiği kimlikler dışarıda */
 function icerik({ agac, html }: { agac: string; html: string }): string {
-  const duzHtml = html
-    .replace(/<svg[\s\S]*?<\/svg>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
+  const duzHtml = yorumsuz(html.replace(/<svg[\s\S]*?<\/svg>/g, ""))
     .replace(/ (?:class|style)="[^"]*"/g, "")
     .replace(/ (?:id|for|name|aria-controls|aria-labelledby|aria-describedby)="[^"]*(?:_[rR]_|:[rR]|«)[^"]*"/g, "");
   const duzAgac = agac.replace(/"(?:className|strokeWidth|size|tone)":(?:"(?:[^"\\]|\\.)*"|[\d.]+),?/g, "");
