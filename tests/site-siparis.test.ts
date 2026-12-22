@@ -532,9 +532,9 @@ test("aşama eylemi: oturum gerekir (personel de); önce doğrulama, ortak imzal
   const exported = [...action.matchAll(/^export (?:async )?function (\w+)/gm)].map((m) => m[1]);
   assert.deepEqual(exported, ["advanceSiteOrder"]);
   const body = action.slice(action.indexOf("export async function advanceSiteOrder"));
-  assert.match(body.slice(0, 300), /const me = adminActor\(await requireCan\("kayit.yaz"\)\)/, "personel, müdür ve yönetici: barista bu ekranı kullanır (muhasebeci yazamaz)");
+  assert.match(body.slice(0, 300), /const me = adminActor\(await requireCan\("kayit.yaz"(?:, "\w+")?\)\)/, "personel, müdür ve yönetici: barista bu ekranı kullanır (muhasebeci yazamaz)");
   assert.doesNotMatch(action, /requireAdmin/);
-  const order = ['requireCan("kayit.yaz")', "zStage.parse(input)", "siteLinkSecret()", "callSite("].map((s) => body.indexOf(s));
+  const order = ['requireCan("kayit.yaz", "sube")', "zStage.parse(input)", "siteLinkSecret()", "callSite("].map((s) => body.indexOf(s));
   assert.ok(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), `sıra: oturum → doğrulama → anahtar → site (${order})`);
   assert.match(action, /\.refine\(\(d\) => canAdvance\(d\.action, d\.from\)/, "olmayan işlem / aşama çifti siteye gitmeden reddedilir");
   assert.match(action, /id: z\.string\(\)\.regex\(SITE_ORDER_ID/);
@@ -578,7 +578,7 @@ test("Ayarlar › laffogato.net: 'Bağlantıları sına' dördünü hemen çeker
   const action = read("src/server/actions/site-links.ts");
   assert.match(action, /^"use server";/);
   // Yalnız yönetici; anahtar yoksa hiçbir şey çekilmez
-  assert.match(action, /const me = await requireAdmin\(\);/);
+  assert.match(action, /const me = await requireAdmin\((?:"\w+")?\);/);
   assert.match(action, /if \(!siteLinkSecret\(\)\) throw new UserError\(/);
   // Dört bağlantı birbirini beklemeden, biri düşse de öbürleri sonuç verir
   assert.match(action, /Promise\.allSettled\(\[/);
@@ -743,7 +743,7 @@ test("ping kaçtı: pingle olmayan çekmenin getirdiği, bir dakikadan önce öd
   assert.match(page, /missedPingAt: orders\.missedPingAt/);
   assert.match(page, /\{configured && r\.missedPingAt && missedPingShown\(r\.missedPingAt, nowMs\) \? \(/);
   assert.match(page, /Ping kaçtı \{dateTimeTR\(r\.missedPingAt\)\}: ödenmiş bir sipariş sitenin pingiyle değil ekranın kontrolüyle geldi\./);
-  assert.match(page, /await requireAdmin\(\);/);
+  assert.match(page, /await requireAdmin\((?:"\w+")?\);/);
   // Öneri doğru yere bakar: ping ve çekme aynı anahtarla imzalanır, çekme başarılıyken anahtar sorun olamaz
   const missedLine = page.slice(page.indexOf("Ping kaçtı {"), page.indexOf("</p>", page.indexOf("Ping kaçtı {")));
   assert.doesNotMatch(missedLine, /anahtar/);

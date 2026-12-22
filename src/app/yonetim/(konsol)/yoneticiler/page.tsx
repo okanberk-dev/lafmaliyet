@@ -18,7 +18,8 @@ export const metadata: Metadata = { title: "Yöneticiler" };
  * Yönetim konsolu › Yöneticiler (docs/ROLLER.md › Yönetici hesapları; docs/planlar/yonetim-konsolu.md › K-B): yönetici
  * hesaplarını yalnız asıl yönetici yönetir. Liste ve işlemler var olan sunucu eylemleriyle (createUser, saveUser,
  * setUserActive, deleteUser, resetUserTwoFactor, unlockUser, signOutUserEverywhere, createAccessLink); hepsi konsol
- * oturumunu kabul eder, yönetici hesabına dokunan işte requireAnaAdmin ister. Üstte asıl yöneticinin kendi hesabı
+ * oturumunu kabul eder, yönetici hesabına dokunan işte requireAnaAdmin ister. Yöneticinin gördüğü şubeler
+ * (docs/ROLLER.md › Şubelerle sınırlı yönetici) listede rozet, değiştirmek yoneticiKapsaminiKaydet. Üstte asıl yöneticinin kendi hesabı
  * (src/server/actions/yonetim-hesap.ts): giriş e-postası (kilitli, nedeni ve yolu), Parolamı değiştir, parola kurtarma
  * kodları, iki adımlı doğrulama (isteğe bağlı; aç, kapat, kurtarma kodları, kalan kod uyarısı). Altta E-posta gönderimi
  * (açık mı, kapalıyken ne çalışmaz, nasıl açılır). Oturumları ladmin › Hesabım'da. Sayfa requireYonetim ister
@@ -54,6 +55,9 @@ async function Icerik() {
         yoneticiler={v.yoneticiler}
         adaylar={v.adaylar}
         subeler={v.subeler}
+        kapsamSubeleri={v.kapsamSubeleri}
+        bekleyenBaglantilar={v.bekleyenBaglantilar}
+        asilAdres={v.asilAdres}
         emailConfigured={v.emailConfigured}
         twoFactorRequired={v.twoFactorRequired}
         hesabim={panelBaglantilari().hesabim}

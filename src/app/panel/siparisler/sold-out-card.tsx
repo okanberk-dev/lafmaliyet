@@ -50,6 +50,7 @@ export function SoldOutCard({
   /** Tek şube seçiliyken "Bütün şubeler" rozeti (site şubeyi göndermiyor; şube ayrımı parça 6, siteWideBadge) */
   siteWide?: string | null;
 }) {
+  // yönetici-kapsamı: isletme düzey sayfadan (isletmeDuzeyi)
   const admin = role === "admin";
   const allText = soldOutAllBranchesText(branches);
   const [confirming, setConfirming] = useState<Pick<SoldOutEntry, "id" | "name"> | null>(null);

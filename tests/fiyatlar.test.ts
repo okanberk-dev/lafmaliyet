@@ -802,7 +802,7 @@ test("eylemler: toplu fiyat ve şube fiyatı yöneticinin; kasaya işle iki rold
   assert.deepEqual(exported.sort(), ["applyBranchPrices", "applyBulkPrices", "cancelBranchPriceRow", "pinBranch", "setBranchPrice", "undoBranchPin", "undoPriceBatch"]);
   for (const name of exported) {
     const body = actions.slice(actions.indexOf(`export async function ${name}`));
-    assert.match(body.slice(0, 300), /return attempt\(async \(\) => \{\s+const me = await requireAdmin\(\);/, name);
+    assert.match(body.slice(0, 300), /return attempt\(async \(\) => \{\s+const me = await requireAdmin\((?:"\w+")?\);/, name);
   }
   // Kasaya işle (dalga 10 §2.2): ayrı eylem dosyası, yalnız iki eylem, ikisi de oturumu kendisi denetler
   const marks = read("src/server/actions/pos-marks.ts");
@@ -811,7 +811,7 @@ test("eylemler: toplu fiyat ve şube fiyatı yöneticinin; kasaya işle iki rold
   assert.deepEqual(markExports.map((m) => `${m[1]} ${m[2]}`).sort(), ["async function markPosDone", "async function undoPosMarks"]);
   for (const [, , name] of markExports) {
     const body = marks.slice(marks.indexOf(`export async function ${name}`));
-    assert.match(body.slice(0, 300), /return attempt\(async \(\) => \{\s+const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/, name);
+    assert.match(body.slice(0, 300), /return attempt\(async \(\) => \{\s+const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/, name);
   }
   // Geri alma istemciden fiyat almaz: yalnız işaretin kimliği
   const undoSchema = marks.slice(marks.indexOf("const zUndo"), marks.indexOf(";", marks.indexOf("const zUndo")));
@@ -872,7 +872,7 @@ test("kaynak: personelin kasaya işle yükleyicisi sabit sütunlu (beyaz liste),
   const page = read("src/app/panel/kasa/fiyatlar/page.tsx");
   // Personel sayfası yönetici okuyucularından ve Ürünler'den değer almaz
   assert.doesNotMatch(page, /from "@\/server\/data\/prices"|from "@\/app\/panel\/urunler/);
-  assert.match(page, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/);
+  assert.match(page, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
   assert.match(page, /if \(me\.role === "admin"\) redirect\("\/panel\/urunler\/fiyatlar\?sekme=kasa"\);/);
   // Ortak bileşen yönetici yükleyicisinden yalnız tip alır
   const comp = read("src/components/panel/pos-checklist.tsx");

@@ -22,6 +22,7 @@ import { lockGroup, logSetting, putBranchSetting, resolveBranchSetting } from "@
 import { listBranches } from "@/server/branches";
 import { ensureCommissionSince } from "@/server/data/commission";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zOptText, type ActionResult } from "./util";
@@ -57,7 +58,7 @@ export type ChannelMonthInput = z.input<typeof monthInput>;
  */
 export async function saveChannelMonth(input: ChannelMonthInput): Promise<ActionResult<{ previous: ChannelMonthInput; change: ChannelMonthChange }>> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/komisyonlar");
     const data = monthInput.parse(input);
     const today = todayTR();
@@ -115,8 +116,10 @@ const settingsInput = z.object({
  */
 export async function saveCommissionSettings(input: z.input<typeof settingsInput>): Promise<ActionResult<{ changed: number }>> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = settingsInput.parse(input);
+    // Komisyon Türk lirası şubelerinin: şubelerle sınırlı yönetici hepsi onunsa ve yalnız onların süresini yazar
+    kapsamKaydiKapisi(data.branchId ?? DEFAULT_BRANCH_ID, me);
     await ekranAcikOlmali("/panel/komisyonlar", data.branchId ?? null);
     for (const [key, v] of Object.entries(data.channels)) {
       if (v && channelDef(key as (typeof CHANNEL_KEYS)[number]).kind === "meal" && v.payDays > MEAL_MAX_PAY_DAYS) {

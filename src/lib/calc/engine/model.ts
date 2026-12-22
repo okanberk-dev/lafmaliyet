@@ -1550,6 +1550,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       const invoicesByBranch = new Map<string, number>();
       let invoicesOwn = 0;
       for (const { i, part } of linked) {
+        // yönetici-kapsamı: muaf faturalar veri kümesinde kapsamla okundu
         if (!i.branchId) continue;
         invoicesOwn += part;
         invoicesByBranch.set(i.branchId, (invoicesByBranch.get(i.branchId) ?? 0) + part);

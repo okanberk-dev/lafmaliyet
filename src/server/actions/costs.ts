@@ -17,21 +17,23 @@ import { YABANCI_GIDER_ALANI, yabanciParada } from "@/lib/yabanci-rapor";
 import { addDays } from "@/lib/reminders";
 import { linkConflict, PERSON_REF_PATTERN, type LinkRow } from "@/lib/staff-link";
 import { changedPayMonths, payAt, payOf, payTimelineChange, samePay, sameTimeline, timelineOf, type PayTimeline } from "@/lib/staff-pay";
-import { requireAdmin } from "@/server/auth/dal";
+import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { assertPeriodOpen, closedMonthsLocked } from "@/server/closed-period";
 import { tillRows } from "@/server/data/cash-reports";
 import { fixedReminderMessage, followFixedReminders, type FollowResult } from "@/server/data/fixed-follow";
 import { lockStaffLinks } from "@/server/data/staff-links";
 import { ALL_BRANCHES } from "@/lib/branches";
-import { currentBranchScope, currentPhysicalBranch, paraBranchWhere, paraKutugu, withBranchScope } from "@/server/branch-scope";
+import { branchWhere, currentBranchScope, currentPhysicalBranch, paraBranchWhere, paraKutugu, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
+import { kapsamKaydiKapisi, kapsamKayitlariKapisi, kapsamliKisiOf, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { ayniParaKaydi, paraKaydiKilidi } from "@/server/para";
 import { applySettingChange } from "@/server/setting-versions";
 import { advanceCounts } from "@/server/staff-advances";
 import { dropStaffDocFiles, staffDocKeys } from "@/server/staff-docs";
 import { assertLegalClosedKept, legalLockBefore } from "@/server/staff-legal-lock";
+import { secilebilirHesap } from "@/server/yonetici-kapsami";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zOptText, zRate, zSettingEffective, zText } from "./util";
@@ -184,6 +186,11 @@ async function checkedBranch(raw: string | null | undefined, physical: boolean, 
   return b.id;
 }
 
+/** Formdaki şube değerinin sütunu: "isletme" şubesiz (null); boş ve gönderilmemiş değer henüz seçilmemiş (undefined, checkedBranch sorar) */
+function giderSubesi(raw: string | null | undefined): string | null | undefined {
+  return raw === EXPENSE_SHARED ? null : raw || undefined;
+}
+
 /** Şubenin kendi sabit giderlerinin Gelir-gider hücre anahtarları (`fixed:<id>`, `stopaj:<id>`; dataMonths'un yabancı şubesi) */
 async function ownFixedCellKeys(tx: Tx, sube: string): Promise<string[]> {
   const rows = await tx.select({ id: s.fixedExpenses.id }).from(s.fixedExpenses).where(eq(s.fixedExpenses.branchId, sube));
@@ -230,6 +237,15 @@ const staffRowSchema = z.object({
 });
 const staffSchema = z.array(staffRowSchema).max(200);
 
+/**
+ * Şubelerle sınırlı yönetici: verilen kişilerin hepsi onun şubelerinde mi (docs/ROLLER.md); değilse ret, metin kişiyi ve
+ * şubesini söylemez. Öbür hesaplarda sorgu açmaz
+ */
+async function kisilerKapsamda(tx: Tx, ids: readonly number[], me: CurrentUser): Promise<void> {
+  if (!kapsamliKisiOf(me) || !ids.length) return;
+  for (const row of await tx.select({ branchId: s.staff.branchId }).from(s.staff).where(inArray(s.staff.id, [...ids]))) kapsamKaydiKapisi(row.branchId, me);
+}
+
 interface StaffChange {
   id: number;
   name: string;
@@ -242,6 +258,8 @@ interface StaffChange {
  * (geçmiş aylar eski maaşla kalır); `effectiveFrom: "all"` bütün ayları düzeltir. Geçmiş bir ayın maaş
  * hesabına girmiş kişi silinemez: bitiş ayı (endStaff) verilmelidir. Kapanmış bir hesap kuralı sürümü 3 ayının personel
  * rakamını değiştirecek kayıt reddedilir (src/server/staff-legal-lock.ts; sürüm 1 ve 2 aylarında bugünkü gibi).
+ * Şubelerle sınırlı yönetici (docs/ROLLER.md) yalnız kendi şubelerinin kişilerini yazar ve siler, kişiyi yalnız kendi
+ * şubelerinden birine alır.
  */
 export async function saveStaff(
   rows: z.input<typeof staffSchema>,
@@ -249,7 +267,7 @@ export async function saveStaff(
   opts: { effectiveFrom?: Effective } = {},
 ) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const data = staffSchema.parse(rows);
     const removed = z.array(z.number().int().positive()).max(200).parse(removedIds);
@@ -264,6 +282,7 @@ export async function saveStaff(
     // Şubeler işlemden önce doğrulanır; yeni kişinin şubesi verilmezse seçili fiziksel şube
     const branchOf = new Map<number, string>();
     for (const [i, r] of data.entries()) {
+      if (r.branchId) kapsamYazimKapisi(r.branchId, me);
       const b = await checkedBranch(r.branchId, true);
       if (b) branchOf.set(i, b);
     }
@@ -276,6 +295,7 @@ export async function saveStaff(
       await lockStaffLinks(tx);
       // Sürüm 3 kapalı ay koruması: kişilerin kayıttan önceki hâli (kapalı ay yoksa null, denetim yok)
       const touched = [...new Set([...data.flatMap((r) => (r.id ? [r.id] : [])), ...removed])];
+      await kisilerKapsamda(tx, touched, me);
       const lock = await legalLockBefore(tx, touched);
       const past = await dataMonths(tx, cur);
       const firstData = (await dataMonths(tx))[0] ?? null;
@@ -462,7 +482,7 @@ async function checkStaffLinks(
 ): Promise<void> {
   if (!data.some((r) => r.userId || r.personRef)) return;
   const userIds = [...new Set(data.flatMap((r) => (r.userId ? [r.userId] : [])))];
-  const users = userIds.length ? await tx.select({ id: s.users.id, name: s.users.name, branchId: s.users.branchId }).from(s.users).where(inArray(s.users.id, userIds)) : [];
+  const users = userIds.length ? await tx.select({ id: s.users.id, name: s.users.name, branchId: s.users.branchId, secilebilir: secilebilirHesap() }).from(s.users).where(inArray(s.users.id, userIds)) : [];
   const userById = new Map(users.map((u) => [u.id, u]));
   const stored = await tx.select().from(s.staff);
   const byId = new Map(stored.map((x) => [x.id, x]));
@@ -477,7 +497,8 @@ async function checkStaffLinks(
     const personRef = keep ? (before?.personRef ?? null) : (r.personRef ?? null);
     if (userId !== null && !keep) {
       const u = userById.get(userId);
-      if (!u) throw new UserError(`${r.name}: seçilen panel hesabı bulunamadı (sayfayı yenileyin)`);
+      // Şubelerle sınırlı yönetici yeni bağlantıyı yalnız listesindeki hesaba kurar (loadStaffLinkOptions ile aynı koşul)
+      if (!u || (!u.secilebilir && userId !== (before?.userId ?? null))) throw new UserError(`${r.name}: seçilen panel hesabı bulunamadı (sayfayı yenileyin)`);
       if (u.branchId && u.branchId !== branch) throw new UserError(`${r.name}: ${u.name} hesabı başka bir şubeye kilitli; bu maaş satırının şubesiyle aynı olmalı`);
     }
     const startMonth = r.startMonth !== undefined ? r.startMonth : before ? before.startMonth : (r.effectiveFrom ?? cur) === "all" ? null : (r.effectiveFrom ?? cur);
@@ -503,13 +524,14 @@ function staffUsedMonths(row: { startMonth: string | null; endMonth: string | nu
 /** Verilen personelden silinemeyecek olanlar ve nedeni (silme düğmesi pencere açılmadan "Durdur" önerebilsin) */
 export async function staffDeleteBlockers(ids: number[]) {
   return attempt(async () => {
-    await requireAdmin();
+    await requireAdmin("sube");
     const list = z.array(z.number().int().positive()).max(500).parse(ids);
     if (!list.length) return {} as Record<number, string>;
     const cur = currentMonthTR();
     const db = getDb();
     return db.transaction(async (tx) => {
-      const rows = await tx.select().from(s.staff).where(inArray(s.staff.id, list));
+      // Şubelerle sınırlı yöneticide yalnız kendi şubelerinin kişileri; öbür hesaplarda koşul yok
+      const rows = await tx.select().from(s.staff).where(and(inArray(s.staff.id, list), branchWhere(s.staff.branchId, ALL_BRANCHES)));
       const past = await dataMonths(tx, cur);
       const out: Record<number, string> = {};
       const advances = await advanceCounts(tx, list);
@@ -528,7 +550,7 @@ export async function staffDeleteBlockers(ids: number[]) {
  */
 export async function endStaff(id: number, lastMonth: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const sid = z.number().int().positive().parse(id);
     const last = lastMonth === null ? null : zMonth.parse(lastMonth);
@@ -537,6 +559,7 @@ export async function endStaff(id: number, lastMonth: string | null) {
     const row = await db.transaction(async (tx) => {
       // Bağlantı denetimi ve yazım saveStaff'la aynı kilit altında (lockStaffLinks, inceleme bulgusu 6)
       await lockStaffLinks(tx);
+      await kisilerKapsamda(tx, [sid], me);
       const lock = await legalLockBefore(tx, [sid]);
       const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, sid));
       if (!row) throw new UserError("Personel bulunamadı");
@@ -605,9 +628,10 @@ const hireSchema = z.object({
  */
 export async function hireStaff(input: z.input<typeof hireSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const data = hireSchema.parse(input);
+    kapsamYazimKapisi(data.branchId, me);
     const branch = await checkedBranch(data.branchId, true);
     if (!branch) throw new UserError(BRANCH_REQUIRED);
     await paraYazilir("/panel/personel", branch);
@@ -663,6 +687,7 @@ const payChangeSchema = z.object({
 async function storedPay(tx: Tx, id: number) {
   const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, id));
   if (!row) throw new UserError("Personel bulunamadı (sayfayı yenileyin)");
+  kapsamKaydiKapisi(row.branchId);
   const versions = await tx.select().from(s.staffVersions).where(eq(s.staffVersions.staffId, id));
   return { row, timeline: timelineOf(row, versions) };
 }
@@ -700,7 +725,7 @@ function payChangedMonths(row: { startMonth: string | null; endMonth: string | n
  */
 export async function setStaffPay(input: z.input<typeof payChangeSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const data = payChangeSchema.parse(input);
     if (data.netSalary === undefined && data.extras === undefined && data.dailyWage === undefined) throw new UserError("Değişecek tutar yok");
@@ -750,7 +775,7 @@ const payRestoreSchema = z.object({ id: z.number().int().positive(), expected: p
  */
 export async function restoreStaffPay(input: z.input<typeof payRestoreSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const data = payRestoreSchema.parse(input);
     const cur = currentMonthTR();
@@ -780,7 +805,7 @@ export async function restoreStaffPay(input: z.input<typeof payRestoreSchema>) {
  */
 export async function deleteStaffVersion(versionId: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/personel");
     const vid = z.number().int().positive().parse(versionId);
     const db = getDb();
@@ -789,6 +814,7 @@ export async function deleteStaffVersion(versionId: number) {
       if (!v) throw new UserError("Değişiklik bulunamadı (sayfayı yenileyin)");
       const lock = await legalLockBefore(tx, [v.staffId]);
       const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, v.staffId));
+      kapsamKaydiKapisi(row?.branchId, me);
       await paraYazilir("/panel/personel", row?.branchId);
       const others = (await tx.select().from(s.staffVersions).where(eq(s.staffVersions.staffId, v.staffId))).filter((x) => x.id !== vid);
       const prev = latestBefore(others, v.fromMonth) ?? row;
@@ -824,7 +850,7 @@ const rateSchema = z
  */
 export async function saveStaffRates(input: z.input<typeof rateSchema>, effective?: z.input<typeof zSettingEffective>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/personel");
     const data = rateSchema.parse(input);
     const eff = zSettingEffective.parse(effective ?? { mode: "from", month: currentMonthTR() });
@@ -914,9 +940,14 @@ function withholdingLog(w: z.infer<typeof fixedSchema>["taxWithholding"]): strin
  */
 export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, active, effectiveFrom, startMonth: startInput, officialAmount, officialBasis, landlordType, prorate, branchId: branchInput, ...data } = fixedSchema.parse(input);
+    // Şubelerle sınırlı yönetici: kalem onun şubelerinden birinin; yazılacağı şube de (işletme geneli yalnız bütün Türk lirası
+    // şubeleri onunsa)
+    await kapsamKayitlariKapisi(getDb(), s.fixedExpenses, [id], me);
+    kapsamYazimKapisi(giderSubesi(branchInput), me);
     const branchId = await checkedBranch(branchInput, false, !id);
+    kapsamYazimKapisi(branchId, me);
     const branchSet = branchId !== undefined ? { branchId } : {};
     const [onceki] = id ? await getDb().select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id)).limit(1) : [];
     // Sabit giderler P10b'den beri yabancı para birimli şubede de açık ("hazir"; P3'ün para kapısı reddetmez): kalemin
@@ -1099,11 +1130,12 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
  */
 export async function endFixedExpense(id: number, lastMonth: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const fid = z.number().int().positive().parse(id);
     const last = lastMonth === null ? null : zMonth.parse(lastMonth);
     const cur = currentMonthTR();
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, [fid], me);
     const [row] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fid));
     if (!row) throw new UserError("Gider bulunamadı");
     // Bitiş ayı kalemin hangi aylarda tutar yazdığını değiştirir: kalemin şubesi seçimin para biriminde olmalı
@@ -1134,11 +1166,12 @@ export async function endFixedExpense(id: number, lastMonth: string | null) {
 /** Bir tutar değişikliğini geri alır (o aydan itibaren bir önceki tutar geçerli olur) */
 export async function deleteFixedExpenseVersion(versionId: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const vid = z.number().int().positive().parse(versionId);
     const db = getDb();
     const [v] = await db.select().from(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.id, vid));
     if (!v) throw new UserError("Değişiklik bulunamadı (sayfayı yenileyin)");
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, [v.fixedExpenseId], me);
     const [row] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, v.fixedExpenseId));
     // Geri alma kalemin tutarını değiştirir: kalemin şubesi seçimin para biriminde olmalı (saveFixedExpense gibi; P10b)
     const para = await ayniParaKaydi(row?.branchId ?? null);
@@ -1160,13 +1193,14 @@ export async function deleteFixedExpenseVersion(versionId: number) {
  */
 export async function deleteFixedExpense(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const fid = z.number().int().positive().parse(id);
     const cur = currentMonthTR();
     const db = getDb();
     // Silme kalemin bütün aylarındaki tutarını kaldırır: kalemin şubesi seçimin para biriminde olmalı (P10c). Kapı
     // işlemden önce (kütük okuması işlemin bağlantısını beklemesin). Arada kalemin para birimi değişmez: kalem yalnız aynı
     // para birimli şubeye taşınır (saveFixedExpense iki şubeyi de denetler), kalemi olan şubenin para birimi kilitli
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, [fid], me);
     const [once] = await db.select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fid));
     if (once) await ayniParaKaydi(once.branchId);
     const deleted = await db.transaction(async (tx) => {
@@ -1215,11 +1249,14 @@ const investmentSchema = z.object({
 
 export async function saveInvestment(input: z.input<typeof investmentSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, branchId: branchInput, ...data } = investmentSchema.parse(input);
-    const branchId = await checkedBranch(branchInput, false, !id);
-    const branchSet = branchId !== undefined ? { branchId } : {};
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.investments, [id], me);
+    kapsamYazimKapisi(giderSubesi(branchInput), me);
+    const branchId = await checkedBranch(branchInput, false, !id);
+    kapsamYazimKapisi(branchId, me);
+    const branchSet = branchId !== undefined ? { branchId } : {};
     const [onceki] = id ? await db.select({ branchId: s.investments.branchId }).from(s.investments).where(eq(s.investments.id, id)).limit(1) : [];
     // Yatırım tutarı yatırımın şubesinin para biriminde (saveFixedExpense'in kapısı; P10b): seçimle aynı para birimi,
     // kuruşsuz para biriminde küsurat yok
@@ -1245,10 +1282,11 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
 
 export async function deleteInvestment(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const db = getDb();
     // Silme yatırımın tutarını kaldırır: yatırımın şubesi seçimin para biriminde olmalı (saveInvestment gibi; P10c).
     // Bulunamayan kimlik bugünkü gibi boş yanıt
+    await kapsamKayitlariKapisi(db, s.investments, [id], me);
     const [once] = await db.select({ branchId: s.investments.branchId }).from(s.investments).where(eq(s.investments.id, id));
     if (once) await ayniParaKaydi(once.branchId);
     const [d] = await db.delete(s.investments).where(eq(s.investments.id, id)).returning();
@@ -1261,11 +1299,12 @@ export async function deleteInvestment(id: number) {
 /** Verilen sabit giderlerden silinemeyecek olanlar ve nedeni (silme penceresi açılmadan gösterilebilir) */
 export async function fixedExpenseDeleteBlockers(ids: number[]) {
   return attempt(async () => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     const list = z.array(z.number().int().positive()).max(500).parse(ids);
     if (!list.length) return {} as Record<number, string>;
     const cur = currentMonthTR();
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, list, me);
     return db.transaction(async (tx) => {
       const rows = await tx.select().from(s.fixedExpenses).where(inArray(s.fixedExpenses.id, list));
       // Yabancı para birimli şubenin kalemi kendi aylarıyla (dataMonths); Türkiye kalemleri bugünkü gibi işletmenin aylarıyla
@@ -1273,6 +1312,7 @@ export async function fixedExpenseDeleteBlockers(ids: number[]) {
       const pastOf = new Map<string, string[]>();
       const pastFor = async (branchId: string | null) => {
         const key = branchId !== null && yabanciParaKapsami(branchId, branches) ? branchId : ALL_BRANCHES;
+        // yönetici-kapsamı: muaf haritanın anahtarı (kapsam değil)
         if (!pastOf.has(key)) pastOf.set(key, await dataMonths(tx, cur, key === ALL_BRANCHES ? null : key));
         return pastOf.get(key)!;
       };

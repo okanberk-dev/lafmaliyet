@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { IADE_NET_ALT, IADE_NET_ETIKETI, kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada, yabanciPnlSatiriMi } from "@/lib/yabanci-rapor";
 import { YABANCI_BRUT_ETIKETI, yabanciBrutMarjToplami, yabanciBrutNotu, type YabanciBrutMarj } from "@/lib/yabanci-brut-marj";
 import { salesMonthsToPull, siteGross } from "@/lib/site-sales/calc";
+import { acikAdres, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -86,9 +87,12 @@ export default function PnlPage({ searchParams }: PageProps<"/panel/gelir-gider"
 
 async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/gelir-gider">["searchParams"] }) {
   // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (openableHref)
-  const viewer = await requireCan("muhasebe.oku");
+  const viewer = await requireCan("muhasebe.oku", "sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): cari ve elle yazılan satırlar işletme genelinindir, yalnız bütün Türk lirası şubeleri onunsa
+  const ortak = yoneticiSubeyiGorur(viewer, null);
   // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts). P10a'dan beri yabancı para birimli şubede de açık ("hazir"):
   // orada sade, salt okunur görünüm (YabanciGelirGider); kapı tanınmayan tipte ya da kayıtsız adreste kapatır
+  // yönetici-kapsamı: muaf kapının metni
   const kapali = await tipKapisi("/panel/gelir-gider", { admin: viewer.role === "admin" });
   if (kapali) {
     return (
@@ -168,14 +172,14 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
   // Faturası beklenen cari alımlar (bilgi satırı; gidere girmez, fatura gelince fatura gider olur). Okunamazsa satır yok.
   // Şube seçiliyken satır yok (şube ayrımı, 27 Kasım 2026): cari kaydının şubesi yok (supplier_entries.branch_id
   // gelene kadar), önceden Marina'nın Gelir-gider'inde Tuzla'nın beklenen alımları da görünüyordu
-  const expected = model.ds.branchView
+  const expected = model.ds.branchView || !ortak
     ? {}
     : await loadExpectedDebtsInYear(year).catch((e) => {
         console.error("[gelir-gider] faturası beklenen alımlar", e);
         return {};
       });
   // Tutar herkese; tedarikçinin sayfasına bağlantı yalnız orayı açabilene
-  const expectedShown = Object.fromEntries(Object.entries(expected).map(([m, e]) => [m, { ...e, href: e.href ? openableHref(viewer.role, e.href) : null }]));
+  const expectedShown = Object.fromEntries(Object.entries(expected).map(([m, e]) => [m, { ...e, href: e.href ? acikAdres(viewer, e.href) : null }]));
   // Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili yıl bu ayı içeriyorsa yıl kartlarının altında; online
   // kanalda yok. Model rolün kişi seçeneğiyle; hesaplanamazsa kart çizilmez, sayfa açılır
   const aySonu = months.includes(current)
@@ -184,6 +188,8 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
         return null;
       })
     : null;
+  // yönetici-kapsamı: isletme "Tümü"nün hedefi yalnız işletme geneli onunsa (saveProfitTarget de denetler)
+  const hedefYazar = viewer.role === "admin" && (ortak || Boolean(model.ds.branchView));
   const defs = model.pnlRowDefs(months);
   const years = [...new Set([...known.map((k) => Number(k.slice(0, 4))), year])].sort();
 
@@ -427,7 +433,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       {/* Süren ayın ay sonu tahmini: "Bugüne kadar net" bu tablonun aynı ayki KÂR / ZARAR hücresidir (aynı model) */}
       {aySonu ? (
         // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); yabancı şubede çizilmez
-        <AySonuCard data={aySonu} role={viewer.role} place="gelir-gider" actions={viewer.role === "admin" ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : null} className="mb-6" />
+        <AySonuCard data={aySonu} role={viewer.role} place="gelir-gider" actions={hedefYazar ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : null} className="mb-6" />
       ) : null}
       {/* "Tümü": şube kırılımı, işletme geneli ayrı sütunda bir kez (Faz 5) */}
       {branchSplit ? <BranchSplitCard year={year} months={yt.counted.length} split={branchSplit} para={para} /> : null}

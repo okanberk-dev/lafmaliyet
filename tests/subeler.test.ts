@@ -254,13 +254,13 @@ test("gider şubesi boş kalabilir: işletme geneli gider tek şube seçiliyken 
   assert.match(gider.slice(0, 2000), /branchIdNullable\(\)/, "gider şubesi zorunlu olmamalı (işletme geneli: kira, muhasebe, abonelik)");
   const kapsam = oku("src/server/branch-scope.ts");
   // Boş şubeli gideri de getiren koşul var ve isNull kullanıyor
-  assert.match(kapsam, /branchWhereWithShared[\s\S]*?or\(eq\(col, scope\), isNull\(col\)\)/);
+  assert.match(kapsam, /branchWhereWithShared[\s\S]*?or\(eq\(col, k\), isNull\(col\)\)/);
 });
 
 test("seçim yetki vermez: şube çerezi yalnız görünümü süzer", () => {
   const eylem = oku("src/server/actions/branches.ts");
   const govde = eylem.slice(eylem.indexOf("export async function chooseBranchScope"));
-  assert.match(govde, /requireUser\(\)/, "seçim ucu oturum ister");
+  assert.match(govde, /requireUser\("sube"\)/, "seçim ucu oturum ister");
   // Çerezdeki değer kütüğe karşı doğrulanır: tanınmayan ya da pasif kimlik "hepsi"ye düşer. Kilitsiz personelde kütük
   // mağaza ve yurt dışı şubesi olmadan (KP-56 kural b, seciciSubeleri): o şubeler de "hepsi"ye düşer
   assert.match(govde, /parseBranchScope\(scope, (?:seciciSubeleri\()?await listBranches\(\)/);
@@ -272,7 +272,7 @@ test("istek dışında süzme yok: betik ve arka plan işi bütün şubeleri gö
   const govde = kapsam.slice(kapsam.indexOf("const requestBranchScope"));
   // cookies() istek dışında fırlar; yakalanmazsa göç betiği ve zil düşerdi. Yalnız Next'in ön getirme çiziminin bitişi
   // yeniden fırlatılır (onGetirmeBitti, tests/sube-kutugu-istek-ani-db.test.ts); gerisi yine "Tümü"ye düşer
-  assert.match(govde.slice(0, 500), /catch \((\w+)\) \{\s*if \(onGetirmeBitti\(\1\)\) throw \1;\s*return ALL_BRANCHES;/);
+  assert.match(govde.slice(0, 700), /catch \((\w+)\) \{\s*if \(onGetirmeBitti\(\1\)\) throw \1;[\s\S]*?return kisi \? kisiKumesi\(kisi\) : ALL_BRANCHES;/);
 });
 
 test("gider süzgeci işletme genelini düşürmez: expenseEntries'te currentBranchWhere değil branchWhereWithShared", () => {

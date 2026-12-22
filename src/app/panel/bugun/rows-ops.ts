@@ -44,6 +44,7 @@ export const posRow: DayRow = (f) => {
   // "Tümü"de birden çok kasa açıkken kasa başına sayı: " (Tuzla 3, Marina 1)" (şube kapsamı A3)
   const counts = tillPosCounts(pending?.byBranch);
   const per = counts ? ` (${counts})` : "";
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   if (f.role !== "admin") {
     if (!pending || asilpos) return null;
     return {
@@ -85,6 +86,7 @@ export const posRow: DayRow = (f) => {
 export const checklistYesterday: DayRow = (f, c) => {
   const y = f.checklistsYesterday;
   if (!y) return null;
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   const admin = f.role === "admin";
   // Dün kafe kapalıydı (dalga 10 §2.9; kasa grubunun olgusu): onaylıysa açılmamış listeler eksik sayılmaz
   const closed = f.closed?.yesterday ?? null;

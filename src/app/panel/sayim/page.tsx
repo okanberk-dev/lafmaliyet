@@ -12,7 +12,7 @@ import { SectionTabs } from "@/components/panel/section-tabs";
 import { ButtonLink } from "@/components/ui/button";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { PageSkeleton } from "@/components/ui/misc";
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, tillBranches, tumuMu } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { countFactor, shiftMonth } from "@/lib/calc/engine";
 import { stockVatSummary } from "@/lib/calc/insights";
@@ -83,8 +83,9 @@ export default function StockPage({ searchParams }: PageProps<"/panel/sayim">) {
 }
 
 async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/sayim">["searchParams"] }) {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  // yönetici-kapsamı: sube görünüm düzeyi; şube currentPhysicalBranch
   const kapali = await tipKapisi("/panel/sayim", { admin: user.role === "admin" });
   if (kapali) {
     return (
@@ -122,6 +123,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
       </>
     );
   }
+  // yönetici-kapsamı: sube görünüm düzeyi; şube currentPhysicalBranch
   const isAdmin = user.role === "admin";
   // Stok değeri alanının kipi (şube ayrımı parça 5): şube kipinde FIFO havuzu şubenin ve işletme genelinin faturaları,
   // devir kartı şubenin kendi sayımı (Gelir-gider'e elle yazılan işletme geneli devir gösterilmez); firma kipinde bütün
@@ -131,7 +133,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
     // şube-ayrımı: alan.stok_degeri
     isAdmin && branchLabel !== null ? withBranchScope(branch.id, () => areaScope("stok_degeri")) : Promise.resolve(ALL_BRANCHES),
   ]);
-  const branchValue = valueScope !== ALL_BRANCHES;
+  const branchValue = !tumuMu(valueScope);
   const ay = Array.isArray(sp.ay) ? sp.ay[0] : sp.ay;
   const requested = ay && /^\d{4}-(0[1-9]|1[0-2])$/.test(ay) ? ay : null;
   // Personel bu ayın sayımını, ayın ilk 10 gününde geçen ayınkini de değiştirebilir (sunucu da reddeder): başka ay

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { readHold } from "@/server/invoice-reading/hold";
 import { sameOrigin } from "@/server/same-origin";
 
@@ -12,10 +13,14 @@ import { sameOrigin } from "@/server/same-origin";
  */
 export const maxDuration = 60;
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = kapsamliRota(async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
+  // yönetici-kapsamı: isletme hammadde ve fatura kalemi bütün Türk lirası şubelerinin
+  const kapsamKapali = kapsamKapisi(me, "isletme");
+  if (kapsamKapali) return kapsamKapali;
+  // yönetici-kapsamı: isletme kapsam yukarıdaki kapıda
   if (!me || me.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return Response.json({ error: "Geçersiz istek" }, { status: 400 });
@@ -26,4 +31,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     console.error("[fatura] kendiliğinden okuma", id, e instanceof Error ? e.message : e);
     return Response.json({ error: "Fatura okunamadı" }, { status: 500 });
   }
-}
+});

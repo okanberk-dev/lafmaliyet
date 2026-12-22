@@ -59,6 +59,7 @@ export function parsePrefs(raw: unknown, role: Role): DevicePrefs {
   const prefs = defaultPrefs(role);
   if (!raw || typeof raw !== "object") return prefs;
   const p = raw as Partial<DevicePrefs> & { v?: unknown };
+  // yönetici-kapsamı: kendi cihazın ses tercihi
   const legacyAdminOff = p.v !== PREFS_VERSION && role === "admin" && p.karaokeAlarms === false;
   return {
     sound: typeof p.sound === "boolean" ? p.sound : prefs.sound,

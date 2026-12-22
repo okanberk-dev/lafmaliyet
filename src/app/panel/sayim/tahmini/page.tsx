@@ -107,8 +107,9 @@ export default function StockEstimatePage({ searchParams }: PageProps<"/panel/sa
 }
 
 async function StockEstimateContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/tahmini">["searchParams"] }) {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi("/panel/sayim/tahmini", { admin: user.role === "admin" });
   if (kapali) {
     return (
@@ -120,6 +121,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
   }
   const [tip, para] = await Promise.all([seciliSubeTipi(), seciliParaBirimi()]);
   const leadDays = parseLeadDays((await searchParams).tedarik);
+  // yönetici-kapsamı: sube görünüm düzeyi
   const admin = user.role === "admin";
   // Şube: seçili şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sorulur. Şubesine kilitli personelin
   // seçimi zaten kendi şubesidir (docs/SUBE.md › Personel hesabının şubesi): başka şubenin stoğunu görmez

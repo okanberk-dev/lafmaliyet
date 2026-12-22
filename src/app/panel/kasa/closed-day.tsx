@@ -115,6 +115,7 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
           <p className="text-sm text-ink-mute">
             {p.role === "staff" ? closedDialogText(p.date) : `${longDateTR(p.date)} için eksik kasa raporu ve kontrol listesi uyarıları kalkar; tahmin o günü kapalı sayar.`}
           </p>
+          {/* // yönetici-kapsamı: sube görünüm düzeyi */}
           {p.role === "admin" && p.warnings.length ? (
             <Notice
               tone="warn"

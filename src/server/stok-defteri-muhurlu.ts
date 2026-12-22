@@ -183,6 +183,7 @@ export async function frozenOpeningsOf(db: Reader, month: string): Promise<{ bra
 export async function sealedListCheck(db: Reader, role: string, month: string, branchId: string): Promise<{ issue: string | null; note: string | null }> {
   const sealed = await sealedClosingsOf(db, month);
   const names = sealed.map((x) => x.name);
+  // yönetici-kapsamı: sube düzey; şube çağıranın denetlediği şube
   if (role === "admin") {
     const frozen = await frozenOpeningsOf(db, month);
     const notes = [sealed.length ? adminSealedListNote(month, names) : null, frozen.length ? frozenOpeningListNote(frozen.map((x) => x.name)) : null].filter(
@@ -201,6 +202,7 @@ export async function sealedListCheck(db: Reader, role: string, month: string, b
  * null (mühürden sonra yöneticinin değişikliği dilim 6-3'ün işi)
  */
 export async function staffSealedCountIssue(db: Reader, role: string, month: string, branchId: string): Promise<string | null> {
+  // yönetici-kapsamı: sube düzey; şube çağıranın denetlediği şube
   if (role === "admin") return null;
   return (await sealedCountMonths(branchId, db)).includes(month) ? STAFF_SEALED_COUNT_MESSAGE : null;
 }

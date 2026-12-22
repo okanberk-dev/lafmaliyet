@@ -184,12 +184,12 @@ test("kaynak: okuma sabah işinde çalışmaz, yalnız yönetici çağırır; ke
   const actions = readFileSync(join(ROOT, "src/server/actions/invoice-readings.ts"), "utf8");
   assert.match(actions, /^"use server";/);
   assert.equal((actions.match(/export async function/g) ?? []).length, 2);
-  assert.equal((actions.match(/const me = await requireAdmin\(\);/g) ?? []).length, 2);
+  assert.equal((actions.match(/const me = await requireAdmin\((?:"\w+")?\);/g) ?? []).length, 2);
   // Eylem kendiliğinden okumayı almaz: Next eylemleri tek tek yollar, 55 sn'lik okuma sayfadaki Onayla'yı bekletirdi
   assert.match(actions, /const holdSchema = z\.object\(\{ id: z\.number\(\)\.int\(\)\.positive\(\), mode: z\.enum\(\["manual", "force"\]\)/);
   const route = readFileSync(join(ROOT, "src/app/api/fiyat-onerileri/[id]/oku/route.ts"), "utf8");
-  assert.equal((route.match(/export async function/g) ?? []).length, 1);
-  assert.match(route, /export async function POST\(/);
+  assert.equal((route.match(/export (?:async function|const \w+ = kapsamliRota\()/g) ?? []).length, 1);
+  assert.match(route, /export const POST = kapsamliRota\(async function POST\(/);
   assert.match(route, /if \(!sameOrigin\(request\)\) return/);
   assert.match(route, /if \(!me \|\| me\.role !== "admin"\) return/);
   assert.match(route, /await readHold\(me, id, "auto"\)/);

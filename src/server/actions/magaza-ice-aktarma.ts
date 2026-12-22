@@ -6,7 +6,8 @@ import type { GeriAlmaOnizleme, GeriAlmaSonucu, IceOnizlemeSonucu, IceUygulama }
 import { iceSorun } from "@/lib/perakende/ice-aktarma";
 import { ICE_DOSYA_EN_COK, iceDosyaAdi } from "@/lib/perakende/ice-aktarma-dosya";
 import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { requireCan, type CurrentUser } from "@/server/auth/dal";
+import { requireCan } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
 import {
   ICE_DEGISTI,
@@ -23,7 +24,7 @@ import {
   iceAktarmaYenidenOnizle,
   type IceDosyaTuru,
 } from "@/server/perakende/ice-aktarma";
-import type { KatalogKisisi } from "@/server/perakende/katalog";
+import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
 import { UserError } from "@/server/user-error";
 
 /**
@@ -37,10 +38,6 @@ import { UserError } from "@/server/user-error";
  */
 
 export type IceEylemHatasi = { ok: false; kod: "genel" | "degisti" | "suresi_doldu"; metin: string };
-
-function kisiOf(me: CurrentUser): KatalogKisisi {
-  return { id: me.id, name: me.name, role: me.role, branchId: me.branchId ?? null };
-}
 
 async function sarmala<T>(f: () => Promise<T>): Promise<{ ok: true; deger: T } | IceEylemHatasi> {
   try {
@@ -69,47 +66,57 @@ const hata = (kod: IceEylemHatasi["kod"], metin: string): IceEylemHatasi => ({ o
  * hatası yanıtın içinde döner (`tur: "dosya_hatasi"`), taslak yazılmaz
  */
 export async function magazaIceAktarmaOnizle(subeId: string, form: FormData): Promise<{ ok: true; deger: IceOnizlemeSonucu } | IceEylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  if (typeof subeId !== "string" || !(form instanceof FormData)) return hata("genel", ICE_DOSYA_SECIN);
-  const f = form.get("dosya");
-  if (!(f instanceof File) || f.size <= 0) return hata("genel", ICE_DOSYA_SECIN);
-  if (f.size > ICE_DOSYA_EN_COK) return { ok: true, deger: { tur: "dosya_hatasi", hatalar: [iceSorun("dosya_cok_buyuk")] } };
-  const bayt = new Uint8Array(await f.arrayBuffer());
-  return sarmala(() => iceAktarmaOnizle(kisiOf(me), subeId, { ad: iceDosyaAdi(f.name), bayt }, getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    if (typeof subeId !== "string" || !(form instanceof FormData)) return hata("genel", ICE_DOSYA_SECIN);
+    const f = form.get("dosya");
+    if (!(f instanceof File) || f.size <= 0) return hata("genel", ICE_DOSYA_SECIN);
+    if (f.size > ICE_DOSYA_EN_COK) return { ok: true, deger: { tur: "dosya_hatasi", hatalar: [iceSorun("dosya_cok_buyuk")] } };
+    const bayt = new Uint8Array(await f.arrayBuffer());
+    return sarmala(() => iceAktarmaOnizle(kisiOf(me), subeId, { ad: iceDosyaAdi(f.name), bayt }, getDb()));
+  });
 }
 
 /** Taslağın yeniden önizlemesi ("Yeniden önizle"): dosya yeniden seçilmez, saklı hücreler güncel katalogla planlanır */
 export async function magazaIceAktarmaYenidenOnizle(subeId: string, aktarmaId: number): Promise<{ ok: true; deger: IceOnizlemeSonucu } | IceEylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  if (typeof subeId !== "string" || !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
-  return sarmala(() => iceAktarmaYenidenOnizle(kisiOf(me), subeId, aktarmaId, getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    if (typeof subeId !== "string" || !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
+    return sarmala(() => iceAktarmaYenidenOnizle(kisiOf(me), subeId, aktarmaId, getDb()));
+  });
 }
 
 /** Taslağı uygular (önizlemenin plan özetiyle; katalog arada değiştiyse hiçbir şey yazılmaz) */
 export async function magazaIceAktarmaUygula(subeId: string, aktarmaId: number, planOzeti: string): Promise<{ ok: true; deger: IceUygulama } | IceEylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  if (typeof subeId !== "string" || !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
-  if (!ozetMi(planOzeti)) return hata("degisti", ICE_DEGISTI);
-  const r = await sarmala(() => iceAktarmaUygula(kisiOf(me), subeId, aktarmaId, planOzeti, getDb()));
-  if (r.ok) yenile();
-  return r;
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    if (typeof subeId !== "string" || !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
+    if (!ozetMi(planOzeti)) return hata("degisti", ICE_DEGISTI);
+    const r = await sarmala(() => iceAktarmaUygula(kisiOf(me), subeId, aktarmaId, planOzeti, getDb()));
+    if (r.ok) yenile();
+    return r;
+  });
 }
 
 /** Geri almanın önizlemesi (yazım yok): kaç ürün döner, kaçı arşivlenir, kaçı neden atlanır */
 export async function magazaIceAktarmaGeriAlOnizle(subeId: string, aktarmaId: number): Promise<{ ok: true; deger: GeriAlmaOnizleme } | IceEylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  if (typeof subeId !== "string" || !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
-  return sarmala(() => iceAktarmaGeriAlOnizle(kisiOf(me), subeId, aktarmaId, getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    if (typeof subeId !== "string" || !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
+    return sarmala(() => iceAktarmaGeriAlOnizle(kisiOf(me), subeId, aktarmaId, getDb()));
+  });
 }
 
 /** Son içe aktarmayı geri alır (önizlemenin özetiyle; arada değiştiyse hiçbir şey yazılmaz) */
 export async function magazaIceAktarmaGeriAl(subeId: string, aktarmaId: number, planOzeti: string): Promise<{ ok: true; deger: GeriAlmaSonucu } | IceEylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  if (typeof subeId !== "string" || !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
-  if (!ozetMi(planOzeti)) return hata("degisti", ICE_DEGISTI);
-  const r = await sarmala(() => iceAktarmaGeriAl(kisiOf(me), subeId, aktarmaId, planOzeti, getDb()));
-  if (r.ok) yenile();
-  return r;
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    if (typeof subeId !== "string" || !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
+    if (!ozetMi(planOzeti)) return hata("degisti", ICE_DEGISTI);
+    const r = await sarmala(() => iceAktarmaGeriAl(kisiOf(me), subeId, aktarmaId, planOzeti, getDb()));
+    if (r.ok) yenile();
+    return r;
+  });
 }
 
 const DOSYA_TURLERI: ReadonlySet<unknown> = new Set<IceDosyaTuru>(["katalog", "hatalar", "rapor"]);
@@ -119,11 +126,13 @@ const DOSYA_TURLERI: ReadonlySet<unknown> = new Set<IceDosyaTuru>(["katalog", "h
  * sınırının altında: 10.000 ürünün kataloğu ve raporu docs/PERAKENDE-KATALOG.md §10'da ölçülü). Yazım yok
  */
 export async function magazaIceAktarmaDosyasi(subeId: string, tur: IceDosyaTuru, aktarmaId: number | null): Promise<{ ok: true; deger: { ad: string; base64: string } } | IceEylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  if (typeof subeId !== "string" || !DOSYA_TURLERI.has(tur)) return hata("genel", ICE_RAPOR_YOK);
-  if (tur !== "katalog" && !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
-  return sarmala(async () => {
-    const d = await iceAktarmaDosyasi(kisiOf(me), subeId, tur, tur === "katalog" ? null : aktarmaId, getDb());
-    return { ad: d.ad, base64: Buffer.from(d.bayt).toString("base64") };
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    if (typeof subeId !== "string" || !DOSYA_TURLERI.has(tur)) return hata("genel", ICE_RAPOR_YOK);
+    if (tur !== "katalog" && !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
+    return sarmala(async () => {
+      const d = await iceAktarmaDosyasi(kisiOf(me), subeId, tur, tur === "katalog" ? null : aktarmaId, getDb());
+      return { ad: d.ad, base64: Buffer.from(d.bayt).toString("base64") };
+    });
   });
 }

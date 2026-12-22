@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import {
   olayDenetle,
   SAYIM_GOVDE_EN_COK,
@@ -22,12 +22,14 @@ import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
 import { BELGE_KAPALI, BELGE_TURLERI, OKUTMA_RED_NEDENLERI, okutmaBarkodu, type OkutmaGirdisi, type OkutmaRedNedeni } from "@/lib/perakende/stok-belgesi";
 import { can, isAdmin } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
-import { getCurrentUser } from "@/server/auth/dal";
+import { KAPSAM_METINLERI } from "@/lib/yonetici-kapsami";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import { sameOrigin } from "@/server/same-origin";
 import { UserError } from "@/server/user-error";
 
+import { magazaKisisiOf, magazayiGorur } from "./kisi";
 import {
   adetDuzelt,
   BELGE_YOK,
@@ -106,15 +108,18 @@ interface Kapi {
 
 /**
  * Oturum, yetki ve şube. Müdür ve personel yalnız kendi şubesi (başka şube istenirse belge yok sayılır); yönetici seçtiği
- * şube. Şubenin satırı yalnız şubeler tablosundan okunur: kafe şubesi burada durur
+ * şube, şubelerle sınırlı yönetici yalnız kendi şubeleri. Şubenin satırı yalnız şubeler tablosundan okunur: kafe şubesi burada durur
  */
 async function kapi(sube: unknown, yazim: boolean): Promise<Kapi> {
   const me = await getCurrentUser();
   if (!me) throw new KapiHatasi("oturum_yok");
+  if (kapsamKapisi(me, "sube")) throw new KapiHatasi("yetki_yok", KAPSAM_METINLERI.tr.API);
   if (!can(me.role, "stok.say")) throw new KapiHatasi("yetki_yok");
+  // yönetici-kapsamı: muaf şubesiz personelin kuralı; sınırlı yöneticinin hep açık şubesi var (oturum)
   if (!isAdmin(me.role) && !me.branchId) throw new KapiHatasi("yetki_yok", STOK_SUBESIZ);
-  if (typeof sube !== "string" || !sube || sube === ALL_BRANCHES || sube.length > 64) throw new KapiHatasi("sube_yok");
-  if (!isAdmin(me.role) && me.branchId !== sube) throw new KapiHatasi("belge_yok");
+  if (typeof sube !== "string" || !sube || tumuMu(sube) || sube.length > 64) throw new KapiHatasi("sube_yok");
+  const kisi = magazaKisisiOf(me);
+  if (!magazayiGorur(kisi, sube)) throw new KapiHatasi("belge_yok");
   const [b] = await getDb()
     .select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, businessType: s.branches.businessType, features: s.branches.features })
     .from(s.branches)
@@ -123,7 +128,7 @@ async function kapi(sube: unknown, yazim: boolean): Promise<Kapi> {
   if (isTuruOf(b.businessType) !== "perakende") throw new KapiHatasi("perakende_degil");
   if (!hasFeature(b, "stok")) throw new KapiHatasi("stok_kapali");
   if (yazim && !b.active) throw new KapiHatasi("sube_kapali");
-  return { kisi: { id: me.id, name: me.name, role: me.role, branchId: me.branchId ?? null }, subeId: b.id };
+  return { kisi, subeId: b.id };
 }
 
 async function kapiyla(fn: () => Promise<Response>): Promise<Response> {

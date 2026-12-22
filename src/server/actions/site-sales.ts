@@ -19,7 +19,7 @@ import { attempt, UserError, zMonth } from "./util";
  */
 export async function refreshSiteSales(months: string[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const list = [...new Set(z.array(zMonth).min(1).max(3).parse(months))];
     const current = currentMonthTR();
     if (list.some((m) => m > current)) throw new UserError("İleri bir ayın satışı çekilemez");

@@ -29,7 +29,7 @@
  * eklenemez). Saf: veritabanına ve Next'e bağlı değil.
  */
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope, anaParaSubesi } from "./branches";
+import { type BranchRow, type BranchScope, anaParaSubesi, tumuMu } from "./branches";
 
 export type CiktiParaSinifi = "parasiz" | "para" | "hazir";
 
@@ -206,7 +206,7 @@ export function paraKapaliMetni(cikti: CiktiAdi, sube: Pick<BranchRow, "name" | 
  * birimli şubede yalnız "parasiz" ve "hazir" çıktı açık. P8 ve P10 bir çıktıyı açarken yalnız kaydını "hazir" yapar
  */
 export function yabanciKapsamKapali(cikti: CiktiAdi, kapsam: BranchScope | null | undefined, branches: readonly Pick<BranchRow, "id" | "name" | "currency">[]): string | null {
-  if (!kapsam || kapsam === ALL_BRANCHES) return null;
+  if (!kapsam || tumuMu(kapsam)) return null;
   const sube = branches.find((b) => b.id === kapsam);
   if (!sube || anaParaSubesi(sube)) return null;
   const k: CiktiParaKaydi = CIKTI_PARA_SINIFI[cikti];

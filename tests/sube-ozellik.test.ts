@@ -152,8 +152,8 @@ test("eylem: özelliği kapalı şubeye kilitli personel reddedilir; yönetici s
   assert.equal(staffFeatureError(staff, null, nowhere, "siparis"), "Uygulama siparişleri bu şubede kullanılmıyor");
   assert.equal(staffFeatureError({ role: "admin" }, null, nowhere, "siparis"), null);
   // Uçlar sorar (eylem kimliği istemci paketinde)
-  assert.match(read("src/server/actions/site-orders.ts"), /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;\n.*\n\s+await assertStaffFeature\(me, "siparis"\);/);
-  assert.match(read("src/server/actions/table-calls.ts"), /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;\n.*\n\s+await assertStaffFeature\(me, "garson"\);/);
+  assert.match(read("src/server/actions/site-orders.ts"), /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;\n.*\n\s+await assertStaffFeature\(me, "siparis"\);/);
+  assert.match(read("src/server/actions/table-calls.ts"), /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;\n.*\n\s+await assertStaffFeature\(me, "garson"\);/);
 });
 
 test("çip: kapalı özelliklerin adları; karaoke ve online kanal sayılmaz", () => {
@@ -177,24 +177,24 @@ function sources(dir = join(root, "src")): string[] {
 test("kaynak: KARAOKE_BRANCH_ID sabiti kalktı; canlı uç, push, Bugün ve sayfalar özelliğe göre", () => {
   for (const f of sources()) assert.doesNotMatch(readFileSync(f, "utf8"), /KARAOKE_BRANCH_ID/, f);
   const live = read("src/app/api/canli/route.ts");
-  assert.match(live, /const ordersHere = canOpen\(me\.role, "\/panel\/siparisler"\) && featureInScope\("siparis", scope, branchRows\);/);
-  assert.match(live, /const callsHere = canOpen\(me\.role, "\/panel\/siparisler"\) && featureInScope\("garson", scope, branchRows\);/);
+  assert.match(live, /const ordersHere = canOpenFor\(me, "\/panel\/siparisler"\) && featureInScope\("siparis", scope, branchRows\);/);
+  assert.match(live, /const callsHere = canOpenFor\(me, "\/panel\/siparisler"\) && featureInScope\("garson", scope, branchRows\);/);
   assert.match(live, /list: linked && ordersHere \? snapshot\.orders : \[\],/);
   assert.match(live, /calls: linked && callsHere \? snapshot\.calls : \[\],/);
   const orders = read("src/server/site-orders/sync.ts");
   assert.match(orders, /\{ userIds: await featureAudienceIds\("siparis"\) \}/);
   assert.match(orders, /\{ userIds: await featureAudienceIds\("garson"\) \}/);
   const today = read("src/server/data/today.ts");
-  assert.match(today, /const karaokeHere = karaokeAt !== null && requestInScope\(karaokeAt, karaokeScope\);/);
+  assert.match(today, /const karaokeHere = karaokeAt !== null && istekKapsamda\(karaokeAt, karaokeScope\);/);
   assert.match(today, /configured && ordersHere \? safe\(/);
   assert.match(today, /\.then\(\(\[scope, branches\]\) => featureInScope\("yemek_karti", scope, branches\)\)/);
-  assert.match(today, /commissionHere\.then\(\(on\) => \(on \? safe\(loadOverduePayouts\(\)\) : null\)\),/);
+  assert.match(today, /commissionHere\.then\(\(on\) => \(on && isletme \? safe\(loadOverduePayouts\(\)\) : null\)\),/);
   assert.match(read("src/server/actions/notifications.ts"), /if \(!featureInScope\("yemek_karti", await currentBranchScope\(\), await listBranches\(\)\)\) return \[\];/);
   assert.match(read("src/app/panel/siparisler/page.tsx"), /ordersHere \|\| callsHere \?/);
   assert.match(read("src/app/panel/komisyonlar/page.tsx"), /if \(!featureInScope\("yemek_karti", view\.scope, view\.branches\)\) \{/);
   // Kenar çubuğu ve alt menü seçili kapsamın özellikleriyle
   const sidebar = read("src/components/panel/sidebar.tsx");
-  assert.match(sidebar, /const tree = navTreeFor\(user\.role, features(, anaAdmin)?(, tip)?\);/);
+  assert.match(sidebar, /const tree = (?:kapsamAgaci\()?navTreeFor\(user\.role, features(, anaAdmin)?(, tip)?\)(?:, kisi\))?;/);
   assert.match(sidebar, /features=\{features\}/);
   // Şube seçimi değişince canlı veri yeniden istenir
   assert.match(read("src/components/panel/live/alert-center.tsx"), /shownScope\.current = branchScope;\n\s+void refreshLive\(\);/);

@@ -1,5 +1,7 @@
 import "server-only";
 
+// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+
 import { acikIsler, bugunKartlari, cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { ALL_BRANCHES, branchScopeLabel } from "@/lib/branches";
@@ -15,6 +17,7 @@ import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { currentBranches, currentBranchScope, staffBranchLock } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
@@ -164,12 +167,14 @@ export const assistantReads: ReadToolDeps & StockToolDeps = {
   },
   today: async () => {
     const user = await getCurrentUser();
-    if (!user || user.role !== "admin") throw new Error("Bugün özeti yalnız yöneticiye");
+    // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
+    if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("Bugün özeti yalnız yöneticiye");
     return todayFor(user);
   },
   pending: async () => {
     const user = await getCurrentUser();
-    if (!user || user.role !== "admin") throw new Error("Bekleyen işler yalnız yöneticiye");
+    // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
+    if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("Bekleyen işler yalnız yöneticiye");
     return pendingFor(user, loadPanelNotifications);
   },
   stock: (branchId) => loadStockEstimate(branchId),
@@ -177,7 +182,8 @@ export const assistantReads: ReadToolDeps & StockToolDeps = {
   // stockLedgerAudience: Eldeki stok ve Mal girişi sayfalarının kuralı); veri sayfaların okuyucularından
   stockAccess: async () => {
     const [user, scope, branches, lock] = await Promise.all([getCurrentUser(), currentBranchScope(), listBranches(), staffBranchLock()]);
-    if (!user) throw new Error("Stok okuması oturum ister");
+    // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
+    if (!user || kapsamliMi(user)) throw new Error("Stok okuması oturum ister");
     return { audience: stockLedgerAudience(user.role), lock, scope, branches };
   },
   // Eldeki stok'un okuyucusu; mühür durumu yalnız yöneticinin dönem sorusunda (sayfanın kendisi gibi)

@@ -57,7 +57,7 @@ export default function KasadaVarPage() {
 }
 
 async function KasadaVarContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   const db = getDb();
   const [scope, subeler] = await Promise.all([currentBranchScope(), listBranches()]);
   // Kasası olan şubeler (fiziksel, açık); şube seçiliyse yalnız o. "Tümü"de ana para birimindekiler: yabancı para birimli

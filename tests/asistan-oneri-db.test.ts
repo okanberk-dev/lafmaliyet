@@ -221,6 +221,10 @@ describe("asistanın önerisi: veritabanında", { skip: !SERVER_URL && "ASISTAN_
     // Zayi içgörüsüne öneri bağlanmaz
     assert.equal(r.items.some((x) => x.tur === "fire" && x.oneri), false);
 
+    // Şubelerle sınırlı yönetici: asistan kapalı, içgörüler önerisiz ve kayıtsız
+    assert.equal((await oneri.onerileriSec({ ...ali(), subeKapsami: ["tuzla", "marina"], anaIsletme: true }, r.items, now)).some((x) => x.oneri), false);
+    assert.equal((await suggestions()).length, 0);
+
     // Kişiye seçilen öneri: aynı ürün iki içgörüde (maliyet ve marj) yalnız birinde; gösterilen kayda yazılır
     const shown = await oneri.onerileriSec(ali(), r.items, now);
     assert.equal(shown.filter((x) => x.oneri).length, 1);

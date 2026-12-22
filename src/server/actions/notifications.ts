@@ -5,8 +5,8 @@ import { and, count, eq, gt } from "drizzle-orm";
 import { acikIsler } from "@/app/panel/bugun/logic";
 import { failedBellRows, logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
 import { paymentBellRows } from "@/lib/bell-payments";
-import { featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
-import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
+import { featureInScope } from "@/lib/branch-features";
+import { ALL_BRANCHES, BRANCH_PARAM, tumuMu } from "@/lib/branches";
 import { aySonuOf } from "@/lib/calc/ay-sonu";
 import { aySonuBell } from "@/lib/calc/ay-sonu-text";
 import { alerts, latestSalesMonth } from "@/lib/calc/insights";
@@ -29,7 +29,9 @@ import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { dueGroup, whenLabel } from "@/lib/user-reminders";
 import { adminLevel } from "@/lib/roles";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
+import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { kasaBell } from "@/server/bell/kasa";
 import { magazaBell } from "@/server/bell/magaza";
 import { kasaSurumBell } from "@/server/asilpos/kasa-surum";
@@ -53,6 +55,8 @@ import { loadUnpricedIngredients } from "@/server/data/unpriced";
 import { loadDueReminders } from "@/server/data/user-reminders";
 import { loadDocAlerts } from "@/server/staff-docs";
 import { getDb, schema as s } from "@/server/db";
+import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
+import { ortakGorunur } from "@/server/kapsam-kosulu";
 import { latestParasutRun } from "@/server/jobs/runs";
 import { loadSystemAlerts } from "@/server/jobs/alerts";
 import { loadUpcoming } from "@/server/notify/digest";
@@ -121,12 +125,15 @@ async function checklistNotifications(user: CurrentUser): Promise<PanelNotificat
   const now = new Date();
   const day = businessDate(now);
   const yesterday = addDays(day, -1);
+  // yönetici-kapsamı: sube listeler kişinin şubelerinin (listCtxOf)
   const admin = user.role === "admin";
+  // yönetici-kapsamı: sube görünüm düzeyi
   const [lists, marks] = await Promise.all([loadChecklistDays(admin ? [day, yesterday] : [day], adminLevel(user.role), now), admin ? closedMarksOn(yesterday) : null]);
   // Dün onaylı kapalıysa (dalga 10 §2.9) hiç açılmamış listeler eksik sayılmaz; şube şube: listenin şubesi kapalıysa
   // (bütün şubelerin listesinde işletme kapalıysa). Marina'nın kapalı günü Tuzla'nın eksik listesini susturmaz
   const yLists = marks ? closedDayBellLists(lists.get(yesterday) ?? [], marks) : [];
   return checklistBell({
+    // yönetici-kapsamı: sube görünüm düzeyi
     role: adminLevel(user.role),
     now,
     today: { day, lists: lists.get(day) ?? [] },
@@ -177,6 +184,7 @@ async function reminderNotifications(user: CurrentUser): Promise<PanelNotificati
  * personel: son bir haftada sonuçlanan önerileri
  */
 async function recipeNotifications(user: CurrentUser): Promise<PanelNotification[]> {
+  // yönetici-kapsamı: isletme yalnız işletme geneli onunsa çağrılır (bellRows)
   if (user.role === "admin") {
     // Tek şube seçiliyken yalnız o şubenin personelinin ve şubesi bilinmeyenlerin önerileri (şube ayrımı; proposerScopeWhere)
     const scope = await currentBranchScope();
@@ -302,16 +310,19 @@ async function holdNotifications(): Promise<PanelNotification[]> {
  * seçiliyken (Türkiye dışı; Şube ayarları'ndaki Paraşüt kartının koşulu) Paraşüt satırları (başarısız eşitleme, bağlanmayı
  * bekleyen ürünler) yok: Kenya mağazasının hesabı yok, satır Tuzla'nın hesabını gösterir ve kapalı ekrana götürürdü
  */
-async function invoiceNotifications(): Promise<PanelNotification[]> {
+async function invoiceNotifications(user: CurrentUser): Promise<PanelNotification[]> {
   const db = getDb();
+  // Paraşüt hesabı ve ürün bağları işletme genelinin (docs/ROLLER.md): şubelerle sınırlı yöneticide yalnız o da onunsa
+  const isletme = isletmeDuzeyi(user) === "admin";
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const scope = await currentBranchScope();
   // İşletme geneli faturalar yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse sayılır (şube ayrımı 2)
-  const [shared, branches] = await Promise.all([sharedShownFor(scope), scope === ALL_BRANCHES ? null : listBranches()]);
+  const [shared, branches] = await Promise.all([sharedShownFor(scope), tumuMu(scope) ? null : listBranches()]);
   // "Tümü", online kanal ve Türkiye şubeleri (Tuzla, Marina) bugünkü gibi
   const selected = branches?.find((b) => b.id === scope);
-  const parasutHere = !selected || ayarKartiTipteAcik("parasut", selected);
-  const account = scope === ALL_BRANCHES || !parasutHere ? null : await parasutAccountInfoOf(scope).catch(() => null);
+  const tipteAcik = !selected || ayarKartiTipteAcik("parasut", selected);
+  const parasutHere = isletme && tipteAcik;
+  const account = tumuMu(scope) || !parasutHere ? null : await parasutAccountInfoOf(scope).catch(() => null);
   const [[review], [fresh], [lastRun], unlinked, stockOnly, cashState, held] = await Promise.all([
     db
       .select({ n: count() })
@@ -334,7 +345,8 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
       .catch(() => ({ pending: [], duplicates: [] })),
     // Kapalı döneme düşen, kararı bekleyen fatura ve harcamalar (docs/DONEM-KAPANISI.md); kapalı ay yoksa sorgu yok
     // Kapalı aya düşen kayıtlar seçili şubenin ve işletme genelinin (şube ayrımı parça 4)
-    heldCounts(db, scope, shared).catch(() => ({ invoices: 0, expenses: 0 })),
+    // Dönem kapanışı şubelerle sınırlı yöneticiye kapalı: satırı da yok
+    kapsamliMi(user) ? { invoices: 0, expenses: 0 } : heldCounts(db, scope, shared).catch(() => ({ invoices: 0, expenses: 0 })),
   ]);
   const cashOuts = cashState.pending;
   const twice = cashState.duplicates;
@@ -518,7 +530,9 @@ const paymentsFailedRow = (): PanelNotification => ({
  * okunmaz, satır kurulmaz (P8).
  */
 async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; warnings: PanelNotification[] }> {
-  if (!anaParaBiriminde(kapsamParaBirimi(await currentBranchScope(), await currentBranches()))) return { priceNote: [], warnings: [] };
+  // Maliyet modeli ve hammadde zammı işletme genelinin: şubelerle sınırlı yöneticide yalnız o da onunsa (bellRows)
+  if (!ortakGorunur()) return { priceNote: [], warnings: [] };
+  if (!anaParaBiriminde(kisininKapsamParasi(await currentBranchScope(), await currentBranches()))) return { priceNote: [], warnings: [] };
   const model = await loadModel();
   const month = latestSalesMonth(model);
   const warnings: PanelNotification[] = month
@@ -595,16 +609,18 @@ async function staffDocNotifications(): Promise<PanelNotification[]> {
  * acikIsler).
  */
 export async function loadPanelNotifications(): Promise<PanelNotification[]> {
-  // Zil yalnız okur: bütün bölümler şube kütüğünü tek okumadan alır (tekKutukle; PN16)
-  return tekKutukle(async () => {
+  // Zil yalnız okur: bütün bölümler şube kütüğünü tek okumadan alır (tekKutukle; PN16). İsteğin tutucusu kurulur
+  // (src/server/auth/istek-tutucusu.ts): şubelerle sınırlı yöneticinin oturumu yalnız onunla açılır
+  return tutucuyla(() => tekKutukle(async () => {
     // Seçili şubenin tipi ve para birimi; "Tümü", online kanal ve Türkiye şubelerinde null ya da TRY: süzgeç bir şey düşürmez
     const [rows, scope, kutuk] = await Promise.all([bellRows(), currentBranchScope(), currentBranches()]);
-    return acikIsler(rows, kapsamSubeTipi(scope, kutuk), kapsamParaBirimi(scope, kutuk));
-  });
+    return acikIsler(rows, kisininKapsamTipi(scope, kutuk), kisininKapsamParasi(scope, kutuk));
+  }));
 }
 
 /** Zilin satırları, kapalı ekran süzgecinden önce (loadPanelNotifications) */
 async function bellRows(): Promise<PanelNotification[]> {
+  // yönetici-kapsamı: sube bölümler kişinin şubeleriyle okunur; işletme geneli ve sistem bölümleri aşağıda ayrılır
   const user = await getCurrentUser();
   if (!user) return [];
   // Bir bölüm okunamazsa (Neon uyanırken zaman aşımı) sessizce boş görünmez: günlüğe yazılır ve kendi grubunda
@@ -615,24 +631,31 @@ async function bellRows(): Promise<PanelNotification[]> {
     failed.push(part);
   };
   const safe = (part: BellPart, p: Promise<PanelNotification[]>) => p.catch((e: unknown) => (onFailed(part, e), [] as PanelNotification[]));
+  // Şubelerle sınırlı yönetici (docs/BILDIRIMLER.md › Şubelerle sınırlı yönetici): kasa, onay, kontrol, operasyon, vardiya, belge,
+  // ödeme, fatura ve mağaza satırları kendi şubelerinin. İşletme geneli bölümler (reçete önerisi, hammadde, komisyon, Paraşüt,
+  // maliyet uyarısı) yalnız bütün Türk lirası şubeleri onunsa; günlük işlerin sorunu, anahtar ve kasa sürümü hiç
+  const sinirli = kapsamliMi(user);
+  const isletme = isletmeDuzeyi(user) === "admin";
+  const yok = Promise.resolve<PanelNotification[]>([]);
   // Kişinin kendi hesabına yeni cihazdan giriş (son 7 gün; docs/DEPLOY.md › 6a): yönetici ve müdürde (personele
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında
   // Mağaza belgelerinin onayı (KP-53; src/server/bell/magaza.ts): yönetici ve mağazanın müdürü; personelde ve kapsamda mağaza
   // yokken (Tuzla, Marina) sorgusuz boş, Onaylar başlığında reçete önerilerinin ardından
   const [mine, recipes, cash, kontrol, ops, devices, magaza] = await Promise.all([
     safe("hatirlatici", reminderNotifications(user)),
-    safe("recete", recipeNotifications(user)),
+    // yönetici-kapsamı: isletme reçete önerileri
+    safe("recete", user.role !== "admin" || isletme ? recipeNotifications(user) : yok),
     safe("kasa", kasaBell(user, onFailed)),
     safe("kontrol", checklistNotifications(user)),
     safe("operasyon", opsBell(user, onFailed)),
     safe("guvenlik", newDeviceBellRows(user)),
     safe("magaza", magazaBell(user)),
   ]);
-  if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR()), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...ops];
+  if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR()), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...ops]; // yönetici-kapsamı: sube sınırlı yönetici aşağıda devam eder
   // Maliyet modeli zilin en ağır okuması: düşerse (E-49) öbür maddeler yine gelir, modelNotifications kendi satırını
   // koyar. Ödemeler de öyle: okunamazsa "Ödemeler yüklenemedi" satırı (upcomingFailed). AsilPOS'un gün sonu reddedildiyse
   // ve Uzaktan ya da site kasanın anahtarını reddediyorsa Sistem başlığında (src/server/bell/asilpos.ts)
-  const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, vardiya, staffDocs] = await Promise.all([
+  const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, kasaSurum, vardiya, staffDocs] = await Promise.all([
     // para-ağacı: maliyet modelinin satırları yalnız ana para biriminde kurulur; yabancı şubede model hiç okunmaz
     modelNotifications().catch(modelFailed),
     // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri (docs/SUBE.md › Ödemeler)
@@ -641,16 +664,16 @@ async function bellRows(): Promise<PanelNotification[]> {
     areaScope("odemeler")
       .then((branch) => loadUpcoming(undefined, { branch }))
       .catch(upcomingFailed),
-    safe("fatura", invoiceNotifications()),
-    safe("sistem", systemNotifications()),
-    safe("fiyatsiz", unpricedNotifications()),
-    safe("bekletme", holdNotifications()),
-    safe("komisyon", commissionNotifications()),
+    safe("fatura", invoiceNotifications(user)),
+    safe("sistem", sinirli ? yok : systemNotifications()),
+    safe("fiyatsiz", isletme ? unpricedNotifications() : yok),
+    safe("bekletme", isletme ? holdNotifications() : yok),
+    safe("komisyon", isletme ? commissionNotifications() : yok),
     safe("alici", recipientNotifications()),
     safe("asilpos", asilposRejectionBell()),
-    safe("asilpos", asilposAnahtarBell()),
+    safe("asilpos", sinirli ? yok : asilposAnahtarBell()),
     // Geride kalan kasa sürümü (TUT-1 PR-6): kanalın son sürümünden bir günden uzun geride kalan kasa
-    safe("asilpos", kasaSurumBell()),
+    safe("asilpos", sinirli ? yok : kasaSurumBell()),
     // Gelecek haftanın vardiyası yazılmadıysa (Perşembe 18:00'den Pazar'a; docs/VARDIYA.md › Bildirimler)
     safe("vardiya", currentBranchScope().then((scope) => vardiyaBell(scope))),
     safe("belge", staffDocNotifications()),
@@ -697,7 +720,12 @@ async function bellRows(): Promise<PanelNotification[]> {
     });
   }
 
+  // Personel belgesinin satırı bütün şubeleri gören yöneticinin zilinde 0.20.0'dan beri çıkmıyor (kasa sürümü satırı eklenirken
+  // sıra kaydı); onun zili bu işte değişmez, düzeltmesi ayrı iştir. Şubelerle sınırlı yönetici kendi şubelerininkini görür
+  const belgeler = sinirli ? staffDocs : [];
   // Sistem başlığında AsilPOS'un reddi ve anahtar uyarısı, yeni cihazdan girişler ondan sonra; vardiya hatırlatması Uyarılar başlığının
   // ilk satırı, personel belgeleri (süresi dolan / yaklaşan) hemen ardından
-  return [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...vardiya, ...staffDocs, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
+  const satirlar = [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...kasaSurum, ...vardiya, ...belgeler, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
+  // Ekranı ona kapalı satır gelmez (dönem kapanışı, işletme geneli ekranlar): dokununca kapalı sayfaya götürürdü
+  return sinirli ? satirlar.filter((r) => acikAdres(user, r.href) !== null) : satirlar;
 }

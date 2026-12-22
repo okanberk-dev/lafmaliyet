@@ -46,7 +46,7 @@ async function gorselAciliyor(url: string): Promise<boolean> {
 
 export async function setProductImage(raw: z.input<typeof input>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const d = input.parse(raw);
     const site = siteUrl();
     let url: string | null = null;

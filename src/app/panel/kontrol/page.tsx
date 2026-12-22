@@ -43,7 +43,8 @@ export default function ChecklistsPage() {
 }
 
 async function ChecklistsContent() {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
+  // yönetici-kapsamı: sube listeler kapsamla okundu
   const admin = user.role === "admin";
   const now = new Date();
   const day = checklistDay(now);

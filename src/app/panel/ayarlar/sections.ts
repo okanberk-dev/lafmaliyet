@@ -1,5 +1,7 @@
 import { ArrowRightLeft, AudioLines, Bug, Building2, Calculator, CalendarRange, ClipboardList, Database, FileArchive, FileText, Globe, HardDriveDownload, History, Landmark, Layers, LockKeyhole, Package, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
+import { AYARLAR_ISLETME_BOLUMLERI, AYARLAR_KAPALI_BOLUMLER } from "@/lib/yonetici-kapsami";
+
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
  * Sunucu bileşeni (kartlar) ve istemci gezinmesi aynı listeyi okusun diye ayrı, düz bir modülde.
@@ -60,6 +62,10 @@ export const SETTINGS_SECTIONS = [
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
+
+/** Şubelerle sınırlı yöneticiye kapalı bölümler ve yalnız işletme geneli onunsa açık olanlar (src/lib/yonetici-kapsami.ts) */
+export const SINIRLIYA_KAPALI_BOLUMLER: readonly SettingsSectionId[] = AYARLAR_KAPALI_BOLUMLER;
+export const ISLETME_BOLUMLERI: readonly SettingsSectionId[] = AYARLAR_ISLETME_BOLUMLERI;
 
 /**
  * Bölüm kartlarının kaydırma payı: telefonda yalnızca üst çubuk (bölüm şeridi yok, bölümler akordeon), tablette

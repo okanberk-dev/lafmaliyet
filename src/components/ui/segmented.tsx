@@ -103,6 +103,8 @@ export function Segmented<T extends string>({
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   const fade = useScrollTrack(ref, value);
+  // Hiçbiri seçili değilse (zorunlu seçim) ilk seçenek sekmeyle odaklanır
+  const secimsiz = !options.some((o) => o.value === value);
   // Ok tuşlarıyla seçenekler arasında gezinme (radiogroup davranışı)
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const i = options.findIndex((o) => o.value === value);
@@ -116,7 +118,7 @@ export function Segmented<T extends string>({
   return (
     <LayoutGroup id={id}>
       <div ref={ref} role="radiogroup" aria-label={label} onKeyDown={onKeyDown} style={fade} className={cn(track, stretch && "flex w-full", className)}>
-        {options.map((o) => {
+        {options.map((o, i) => {
           const on = o.value === value;
           return (
             <button
@@ -124,7 +126,7 @@ export function Segmented<T extends string>({
               type="button"
               role="radio"
               aria-checked={on}
-              tabIndex={on ? 0 : -1}
+              tabIndex={on || (secimsiz && i === 0) ? 0 : -1}
               data-value={o.value}
               onClick={() => onChange(o.value)}
               className={cn(item, stretch && "flex-1 justify-center", on ? "text-ink" : "text-ink-mute hover:text-ink")}

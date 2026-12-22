@@ -196,6 +196,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/yardim": { ad: "Yardım", sinif: "parasiz" },
   "/panel/yardim/personel": { ad: "Yardım", sinif: "parasiz" },
   "/panel/hesap": { ad: "Hesabım", sinif: "parasiz" },
+  "/panel/kapsam-disi": { ad: "Ekran kapalı", sinif: "parasiz" },
 };
 
 /**

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, gte, inArray, lte } from "drizzle-orm";
 
-import { ALL_BRANCHES, anaParaSubesi, kapsamKasalari } from "@/lib/branches";
+import { anaParaSubesi, kapsamKasalari, tumuMu } from "@/lib/branches";
 import type { Model } from "@/lib/calc/engine";
 import {
   icgoruBirlestir,
@@ -56,7 +56,7 @@ export interface IcgoruSonucu {
  * `till` verilirse (Genel bakış kasa satırlarını zaten okudu) yeniden okunmaz. Okunamayan her şey o içgörüyü düşürür, sayfayı değil.
  */
 export async function loadIcgoruler(o: { model?: Model | null; till?: readonly TillRow[] | null; priceAlerts?: PriceAlerts | null | Promise<PriceAlerts | null>; now?: Date } = {}): Promise<IcgoruSonucu | null> {
-  await requireAdmin();
+  await requireAdmin("sube");
   const db = getDb();
   const today = businessDate(o.now ?? new Date());
   const from = addDays(today, -LOOKBACK_DAYS);
@@ -124,7 +124,7 @@ async function modelOlgulariOf(
     }
   };
   // Tek şube seçiliyken verilen model o şubenin görünümüdür (şube kimliği tutuyorsa); değilse şubenin modeli ayrıca okunur
-  if (scope !== ALL_BRANCHES && branches.length === 1 && model.ds.branchView?.id === branches[0].id) {
+  if (!tumuMu(scope) && branches.length === 1 && model.ds.branchView?.id === branches[0].id) {
     await one(branches[0].id, model, priceAlerts);
     return out;
   }

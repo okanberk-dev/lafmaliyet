@@ -2,7 +2,8 @@
 // drizzle-kit (`drizzle.config.ts`) ve şemayı kullanan her yer buradan (`@/server/db/schema`) okur; modüller birbirini
 // doğrudan içe aktarır. Buradan dışa açılmayan tabloyu drizzle-kit görmez: yeni tablo aşağıdaki listeye de yazılır.
 //
-//   schema/temel.ts: Ortak kolon yardımcıları, Kullanıcılar, Ayarlar, Şubeler ve kanallar, AsilPOS şube kurulumu
+//   schema/temel.ts: Ortak kolon yardımcıları, Kullanıcılar, Ayarlar, Şubeler ve kanallar, Yöneticinin şube kapsamı,
+//    AsilPOS şube kurulumu
 //   schema/urun-satis-fatura.ts: Hammaddeler, Ürünler & reçeteler, Aylar & satışlar, Faturalar
 //   schema/cari-personel-gider.ts: Tedarikçiler (cari kartları), Personel & giderler, Fatura kategorileri, Hammadde
 //    kategorileri ve sayım grupları, Aylık harcamalar
@@ -30,6 +31,7 @@ export {
   settings,
   settingVersions,
   branches,
+  userBranchScopes,
   asilposInstalls,
   posPlatformKeys,
   posPlatformState,

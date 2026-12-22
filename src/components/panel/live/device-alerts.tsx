@@ -158,6 +158,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
           </div>
         ) : (
           <>
+            {/* // yönetici-kapsamı: kendi cihazın bildirim tercihi */}
             {karaoke || role === "admin" ? (
               <ToggleRow
                 title="Karaoke bildirimleri"
@@ -178,6 +179,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
             ) : null}
             {/* Onay bildirimleri (yalnız yönetici): personel onaya yeni bir istek gönderince (src/server/staff-requests/push.ts;
                 docs/ONAYLAR.md). Gönderen yokken anahtar görünmezdi (tests/onay-kuyrugu.test.ts) */}
+            {/* // yönetici-kapsamı: kendi cihazın bildirim tercihi */}
             {role === "admin" ? (
               <ToggleRow
                 title="Onay bildirimleri"

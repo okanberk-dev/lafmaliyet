@@ -1,5 +1,7 @@
 import "server-only";
 
+// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+
 import { unstable_rethrow } from "next/navigation";
 
 import { errorTag } from "@/lib/assistant/error-tag";

@@ -51,7 +51,7 @@ export default function VergiPage() {
 }
 
 async function VergiContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   const kapali = await tipKapisi("/panel/vergi", { admin: true });
   if (kapali) {
     return (

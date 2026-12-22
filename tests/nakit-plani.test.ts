@@ -850,17 +850,17 @@ test("ekran: yalnız yönetici; menüde (⌘K) Para grubunda, telefonda başlı�
   assert.ok(item);
   assert.deepEqual(item.roles, ["admin"]);
   const page = read("src/app/panel/hatirlaticilar/nakit/page.tsx");
-  assert.match(page, /await requireAdmin\(\)/);
+  assert.match(page, /await requireAdmin\((?:"\w+")?\)/);
   const actions = read("src/server/actions/cash-plan.ts");
   for (const fn of ["saveCashBalance", "saveCashPlanExcluded"]) {
     const body = actions.slice(actions.indexOf(`export async function ${fn}`));
-    assert.match(body.slice(0, body.indexOf("\n}\n")), /const me = await requireAdmin\(\);/, fn);
+    assert.match(body.slice(0, body.indexOf("\n}\n")), /const me = await requireAdmin\((?:"\w+")?\);/, fn);
   }
   const dash = read("src/app/panel/page.tsx");
   // Nakit planı alanı (şube ayrımı parça 4, docs/SUBE.md › Şube ayrımı): Genel bakış'ın kartı ve ekran aynı yükleyiciyle;
   // firma kipinde ve "Tümü"de firmanın planı (şube seçiliyken model "Tümü" ile yeniden okunur), şube kipinde şubenin akışı
   // Yükleyicinin üstünde Türkiye'ye özgü kartın para-ağacı istisnası olabilir (P10a: kart yabancı şubede çizilmez)
-  assert.match(dash, /areaScope\("nakit"\),\s*model\.ds\.branchView \? null : model,\s*\]\)[\s\S]*?\.then\(\(\[area, firmModel\]\) =>\s*(?:\/\/ para-ağacı: [^\n]+\n\s*)?loadAreaCashPlan\(area, \{\s*model: firmModel \?\? undefined,\s*upcoming,\s*own: scope !== ALL_BRANCHES && area === scope \? \{ scope, model, upcoming: paymentsArea === area \? \(branchPayments \?\? undefined\) : undefined \} : undefined,\s*\}\),\s*\)\s*\.catch\(\(\) => null\)/);
+  assert.match(dash, /areaScope\("nakit"\),\s*model\.ds\.branchView \? null : model,\s*\]\)[\s\S]*?\.then\(\(\[area, firmModel\]\) =>\s*(?:\/\/ para-ağacı: [^\n]+\n\s*)?loadAreaCashPlan\(area, \{\s*model: firmModel \?\? undefined,\s*upcoming,\s*own: !tumuMu\(scope\) && area === scope \? \{ scope, model, upcoming: paymentsArea === area \? \(branchPayments \?\? undefined\) : undefined \} : undefined,\s*\}\),\s*\)\s*\.catch\(\(\) => null\)/);
   // Şubenin modeli ve ödemeleri yalnız aynı kapsamdaysa yeniden kullanılır (G1)
   assert.match(read("src/server/data/cash-plan.ts"), /const reuse = company\.own\?\.scope === area \? company\.own : undefined;/);
   assert.match(page, /const area = await areaScope\("nakit"\);\s*const \{ model, view, flow \} = await loadAreaCashPlan\(area\);/);

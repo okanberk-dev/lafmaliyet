@@ -719,9 +719,15 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     assert.equal((r as { partialError?: string }).partialError, undefined);
     const giden = o.giden.slice(bas);
     const aldigi = (e: string) => giden.filter((g) => g.to.includes(e));
-    // Firmaya giden e-posta: işletme geneli ve [tuzla, marina] birlikte (bütün şubeler = ana para birimindeki kasalar)
+    // Firmaya giden e-posta yalnız şubesi yazılmamış adrese. Şubeleri açıkça yazılmış [tuzla, marina] adresi yurt dışı kasa varken
+    // "Türk lirası şubeleri" grubunda (şubelerle sınırlı yönetici işinin tek bilinçli değişikliği; docs/BILDIRIMLER.md): işletme
+    // geneli kayıtları alır, Nairobi'nin personel belgesini almaz. Yurt dışı kasa yokken ikisi yine tek e-posta (para-altin-db)
     assert.equal(aldigi("isletme@ornek.com").length, 1);
-    assert.deepEqual([...aldigi("isletme@ornek.com")[0].to].sort(), ["iki-sube@ornek.com", "isletme@ornek.com"]);
+    assert.deepEqual([...aldigi("isletme@ornek.com")[0].to], ["isletme@ornek.com"]);
+    assert.equal(aldigi("iki-sube@ornek.com").length, 1);
+    assert.deepEqual([...aldigi("iki-sube@ornek.com")[0].to], ["iki-sube@ornek.com"]);
+    assert.match(aldigi("iki-sube@ornek.com")[0].text, /yurt dışı şubelerin kayıtları burada yok/);
+    assert.doesNotMatch(aldigi("iki-sube@ornek.com")[0].text, /Wanjiru Kamau/);
     // Tuzla'nın grubu: Tuzla'ya bağlı adresler (tohumun Tuzla alıcısı dahil) ve [tuzla, nairobi] birlikte; yalnız
     // Nairobi'ye bağlı adres ve firmaya giden adresler yok
     const tuzla = aldigi("yalniz-tuzla@ornek.com");

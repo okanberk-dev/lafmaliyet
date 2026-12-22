@@ -47,7 +47,7 @@ const wasteBranch = (raw: string | null | undefined) => formBranch(raw, "waste",
 
 export async function addWasteEntry(input: z.input<typeof entrySchema>) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     const { branchId, ...data } = entrySchema.parse(input);
     const sube = await wasteBranch(branchId);
     // Zayi perakende şubede yok (KP-49; tipte kapalı). Para birimi boyutu P10b'den beri açık ("hazir"): kayıt yalnız adet,
@@ -65,7 +65,7 @@ export async function addWasteEntry(input: z.input<typeof entrySchema>) {
 
 export async function deleteWasteEntry(id: number) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     const row = await removeWaste(getDb(), asActor(me, opsLevel(me.role)), z.number().int().positive().parse(id));
     await logActivity(me, `${WASTE_KIND_LABEL[row.kind as "zayi" | "ikram"]} kaydı silindi`, `${row.name} ${qtyText(row.qty, row.unit)} (${row.date})`, { branchId: row.branchId });
     refresh();

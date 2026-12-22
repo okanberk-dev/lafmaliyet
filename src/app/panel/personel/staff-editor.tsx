@@ -198,6 +198,7 @@ export function StaffEditor({
   legalMonths = {},
   legalRates = null,
   legalNew = null,
+  oranlarKilitli = false,
 }: {
   staff: StaffRow[];
   rates: Rates;
@@ -232,11 +233,17 @@ export function StaffEditor({
   legalRates?: Rates | null;
   /** Bu ay sürüm 3'teyse yeni tam zamanlı kişinin bordro bağlamı (yıl içi matrah 0); değilse null */
   legalNew?: LegalSlipInput | null;
+  /**
+   * SGK oranları salt okunur: oranlar bütün Türk lirası şubelerinin, şubelerle sınırlı yönetici hepsini görmüyorsa
+   * değiştiremez (docs/ROLLER.md; saveStaffRates de reddeder)
+   */
+  oranlarKilitli?: boolean;
 }) {
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   const reduce = useCalmMotion();
   const ratesId = useId();
-  const [ratesOpen, setRatesOpen] = useState(false);
+  const [ratesAcik, setRatesOpen] = useState(false);
+  const ratesOpen = ratesAcik && !oranlarKilitli;
   const savedRates = ratesByMonth[eff.month] ?? rates;
   // Ekranın kapalı ayları: hesabı oturmuş aylar (`closed`) ∪ dönem kapanışı (docs/AYARLAR.md §5). Açıklama satırı ve uyarı aynı listeyi okur
   const closedAll = unionClosedMonths(sgkSettled, effectiveMonths.closed);
@@ -877,6 +884,7 @@ export function StaffEditor({
             type="button"
             aria-expanded={ratesOpen}
             aria-controls={ratesId}
+            disabled={oranlarKilitli}
             onClick={() => setRatesOpen((o) => !o)}
             className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left"
           >
@@ -886,8 +894,9 @@ export function StaffEditor({
                 {rateSummary}
                 {ratesDirty ? <span className="ml-1.5 font-medium text-warn">· kaydedilmedi</span> : null}
               </span>
+              {oranlarKilitli ? <span className="block text-[13px] text-ink-mute">Bütün şubelerde aynı; yalnız bütün şubeleri gören yönetici değiştirir.</span> : null}
             </span>
-            <span className={buttonClass("secondary", "sm", "pointer-events-none")}>
+            <span hidden={oranlarKilitli} className={buttonClass("secondary", "sm", oranlarKilitli ? "hidden" : "pointer-events-none")}>
               {ratesOpen ? "Gizle" : "Düzenle"}
               <motion.span
                 className="inline-flex"
@@ -1223,6 +1232,7 @@ function StaffDialog({
 
   // Bağlantı seçicisi: satırın şubesindeki hesaplar (şubesi boş olanlar da) ve Vardiya adları; kayıtlı değer listede yoksa da
   const branchName = (id: string | null) => (id ? (branches.options.find((b) => b.id === id)?.name ?? id) : null);
+  // yönetici-kapsamı: sube seçenekler kişinin listesinden (loadStaffLinkOptions)
   const userOptions = links.users.filter((u) => u.branchId === null || u.branchId === branch || `u:${u.id}` === link);
   const nameOptions = links.names.filter((n) => n.branchId === branch || n.ref === link);
   const linkKnown = link === "" || userOptions.some((u) => `u:${u.id}` === link) || nameOptions.some((n) => n.ref === link);

@@ -198,6 +198,13 @@ Hedef: localhost/laffogato_prova (bu bilgisayar)
 - Hedef boşsa (yeni bir canlı veritabanı) eski veritabanında açılmış oturumlar bilinmez: aynı `AUTH_SECRET`'la imzalı
   eski bir çerez burada da geçebilir. Bu yüzden canlıya yeni veritabanı kurulunca `AUTH_SECRET` da yenilenir (§ 8);
   komut bu bilgisayarda olmayan boş bir hedefte bunu hatırlatır.
+- **Şubelerle sınırlı yöneticiler** (docs/ROLLER.md › Şubelerle sınırlı yönetici): yöneticinin şubeleri yetki verisidir,
+  yedeğe girer ve olduğu gibi geri yüklenir. Yönetici şube kapsamından (0.130.0) önce alınmış bir yedek dolu bir hedefe
+  yüklenirse hedefte şubelerle sınırlı olan yöneticiler yedekte sınırsızdır; geri yüklemeden sonra bütün şubeleri
+  görürlerdi. Komut bunu önler: aynı adresli yönetici (asıl yönetici değilse) yine sınırlanır, şubelerinden hâlâ var
+  olanlar geri yüklemeden önceki hâlinden yazılır ve komut uyarır: "Yedek yönetici şube kapsamından önce alınmış: {n}
+  yöneticinin şubeleri geri yüklemeden önceki hâlinden korundu." Şubelerinin hiçbiri kalmadıysa yönetici sınırlı kalır ve
+  giriş yapamaz; asıl yönetici Yönetim konsolundan açık bir şube ekler.
 
 ## 6. Geri yüklemeden sonra
 

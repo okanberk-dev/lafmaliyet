@@ -46,7 +46,11 @@ export interface TableRule {
   documents?: true;
 }
 
-/** Giriş bilgileri: dosyaya yazılmaz; geri yüklemede hedefteki aynı e-postanın bilgisi korunur (mergeUserRows) */
+/**
+ * Giriş bilgileri: dosyaya yazılmaz; geri yüklemede hedefteki aynı e-postanın bilgisi korunur (mergeUserRows). Yöneticinin
+ * şube kapsamı (`branch_scoped`, `user_branch_scopes`) bilerek burada değil: kimlik bilgisi değil, yetki verisidir, yedeğe
+ * girer (src/server/backup/restore.ts › kapsamlarıKoru: 0149'den önce alınmış yedek kapsamı geri yüklemeden önceki hâlinden alır)
+ */
 export const USER_CREDENTIAL_COLUMNS = [
   "password_hash",
   "totp_secret",
@@ -390,6 +394,7 @@ export function mergeUserRows(
 
   const adminEmail = opts.admin?.email.trim().toLowerCase() || null;
   // Korunan parolasıyla girebilecek aktif bir yönetici varsa "lockout" kipinde ADMIN_* kullanılmaz
+  // yönetici-kapsamı: muaf geri yükleme betiği, oturumu yok
   const adminCanLogIn = out.some((u) => u.hasPassword && u.row.role === "admin" && u.row.active !== false);
   const useAdmin = Boolean(adminEmail) && (opts.mode !== "lockout" || !adminCanLogIn);
   let adminFound = false;

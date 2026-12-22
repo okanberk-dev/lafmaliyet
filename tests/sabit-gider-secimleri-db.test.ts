@@ -65,8 +65,9 @@ describe("sabit gider seçimleri: veritabanında", { skip: !SERVER_URL && "SABIT
     gunluk.entries.splice(sira);
     writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify(gunluk));
     await migrate(db, { migrationsFolder: eskiGoc });
-    const [u] = await db.insert(s.users).values({ email: "yonetici@laffogato.net", name: "Yönetici", passwordHash: "x", role: "admin" }).returning();
-    const me = async () => ({ ...u, role: "admin" as const });
+    // Eski göçteki tabloda sonradan eklenen sütunlar yok: hesap yalnız o günün sütunlarıyla yazılır
+    const [u] = [...((await db.execute(sql`insert into users (email, name, password_hash, role) values (${"yonetici@laffogato.net"}, 'Yönetici', 'x', 'admin') returning id, email, name`)) as unknown as { id: number; email: string; name: string }[])];
+    const me = async () => ({ ...u, role: "admin" as const, branchId: null, subeKapsami: null, anaIsletme: false });
     stub(require.resolve("../src/server/auth/dal"), { getCurrentUser: me, requireUser: me, requireAdmin: me });
     costs = await import("../src/server/actions/costs");
     loadModel = (await import("../src/server/data/dataset")).loadModel;

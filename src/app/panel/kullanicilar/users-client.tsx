@@ -22,6 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
+import { KapsamRozetleri } from "@/components/yonetici-kapsami/rozetler";
 import { twoFactorRequiredFor, twoFactorResetTextFor } from "@/lib/admin-security";
 import { ASIL_EPOSTA_SABIT, ASIL_YONETICI, YONETICI_KONSOLDA, YONETICI_ROLU_KAPALI } from "@/lib/asil-yonetici";
 import { seciliKalanlar } from "@/lib/branches";
@@ -31,6 +32,7 @@ import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
 import { ADMIN_ROLE_HINT, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, MANAGER_ROLE_HINT, RETIRED_ROLE_REFUSAL, ROLE_PERMISSIONS, STAFF_ROLE_HINT, type AssignableRole } from "@/lib/roles";
 import { isStepUpError, needsStepUp, STEP_UP_REQUIRED, stepUpChanges, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import { cn } from "@/lib/utils";
+import type { HesapKapsami } from "@/lib/yonetici-kapsami";
 import { createAccessLink } from "@/server/actions/invites";
 import { createUser, deleteUser, resetUserTwoFactor, saveUser, setUserActive, signOutUserEverywhere, unlockUser } from "@/server/actions/settings";
 
@@ -58,6 +60,14 @@ export interface UserBranchOption {
 
 /** Şube seçenekleri pencerelere bağlamla iner (UsersEditor sağlar) */
 const BranchesContext = createContext<readonly UserBranchOption[]>([]);
+/** Personelin şubesi de zorunlu (şubelerle sınırlı yönetici, bütün Türk lirası şubelerini görmüyorsa; UsersEditor sağlar) */
+const SubeZorunluContext = createContext(false);
+
+/** Rolün hesabında şube zorunlu mu: müdürde hep, personelde yalnız şubelerle sınırlı yöneticide */
+function useBranchRequired(): (role: Role) => boolean {
+  const zorunlu = useContext(SubeZorunluContext);
+  return (role) => branchRequired(role) || (zorunlu && hasBranch(role));
+}
 
 /** Personelin şubesinin adı (bütün şubelerse ya da tek şube varsa null) */
 function useBranchName(id: string | null): string | null {
@@ -70,7 +80,8 @@ function useBranchName(id: string | null): string | null {
  * Personelin şubesi (docs/SUBE.md › Personel hesabının şubesi). Şube seçilirse kişinin paneli o şubede kilitli açılır:
  * kasa raporu, kontrol listeleri o şubenin. Yönetici için gösterilmez; tek şube açıkken de gösterilmez.
  */
-function UserBranchField({ id, value, onChange, required = false }: { id: string; value: string; onChange: (v: string) => void; required?: boolean }) {
+function UserBranchField({ id, value, onChange, role }: { id: string; value: string; onChange: (v: string) => void; role: Role }) {
+  const required = useBranchRequired()(role);
   const hepsi = useContext(BranchesContext);
   // Silinenler'deki şube yalnız hesabın pencere açıldığındaki şubesiyse seçenekte (başka hesaba seçilemez)
   const [bugunku] = useState(value);
@@ -84,9 +95,11 @@ function UserBranchField({ id, value, onChange, required = false }: { id: string
       label="Şube"
       htmlFor={id}
       hint={
-        required
+        branchRequired(role)
           ? "Müdür yalnız bu şubeyi görür ve yönetir; öteki şubeler ona kapalıdır. Zorunlu."
-          : `Personel paneli bu şubede açar; kasa raporu ve kontrol listeleri bu şubenin olur. Bütün şubeler: kişi şubeyi kendisi seçer.${
+          : required
+            ? "Personel paneli bu şubede açar; kasa raporu ve kontrol listeleri bu şubenin olur. Zorunlu."
+            : `Personel paneli bu şubede açar; kasa raporu ve kontrol listeleri bu şubenin olur. Bütün şubeler: kişi şubeyi kendisi seçer.${
               magaza ? " Mağaza ve yurt dışı şubeleri Bütün şubeler'e girmez: o şubelerin personeline şubesini seçin, sonra şubesiz yapılamaz." : ""
             }`
       }
@@ -195,12 +208,15 @@ export type UserRow = {
   liveLink: { kind: "invite" | "reset"; until: string } | null;
   /** Asıl yöneticinin hesabı (adresi LADMIN_ANA_ADMIN; sunucuda hesaplanır): satırda "Asıl yönetici" etiketi */
   anaAdmin?: boolean;
+  /** Yöneticinin gördüğü şubeler (salt okunur rozet; konsolda değişir); asıl yöneticide ve öbür rollerde yok */
+  kapsam?: HesapKapsami | null;
 };
 
 type RoleFilter = "all" | Role;
 const ROLE_FILTERS: readonly RoleFilter[] = ["all", ...ROLE_ORDER];
 
 /** Rolün hesabı şubeye bağlanır mı (personel isteğe bağlı, müdür zorunlu) */
+// yönetici-kapsamı: muaf rolün şube alanı, kişinin yetkisi değil
 const hasBranch = (role: Role) => BRANCH_ROLES.includes(role);
 const branchRequired = (role: Role) => BRANCH_REQUIRED_ROLES.includes(role);
 
@@ -211,6 +227,7 @@ const branchRequired = (role: Role) => BRANCH_REQUIRED_ROLES.includes(role);
  */
 export function UsersEditor({
   branches = [],
+  subeZorunlu = false,
   ...props
 }: {
   users: UserRow[];
@@ -218,6 +235,8 @@ export function UsersEditor({
   emailConfigured: boolean;
   loginUrl: string;
   branches?: readonly UserBranchOption[];
+  /** Personel de şubesiz açılamaz (şubelerle sınırlı yönetici; docs/ROLLER.md) */
+  subeZorunlu?: boolean;
   /** Zorunluluk açık (ADMIN_2FA_REQUIRED=1; src/lib/admin-security.ts): hedef yönetici ya da müdürse sıfırlama penceresi kurulum ekranını söyler */
   twoFactorRequired?: boolean;
   /**
@@ -227,9 +246,11 @@ export function UsersEditor({
   konsolUrl?: string | null;
 }) {
   return (
-    <BranchesContext.Provider value={branches}>
-      <UsersList {...props} />
-    </BranchesContext.Provider>
+    <SubeZorunluContext.Provider value={subeZorunlu}>
+      <BranchesContext.Provider value={branches}>
+        <UsersList {...props} />
+      </BranchesContext.Provider>
+    </SubeZorunluContext.Provider>
   );
 }
 
@@ -277,6 +298,7 @@ function UsersList({
    * konsolunda yönetir (docs/ROLLER.md › Yönetici hesapları; sunucu aynı kuralı denetler). Müdür ve personel satırları
    * bugünkü gibi
    */
+  // yönetici-kapsamı: muaf yönetici satırı salt okunur; şubelerle sınırlı yöneticiye hiç gelmez
   const guardedRow = (u: UserRow) => u.role === "admin";
   const [editing, setEditing] = useState<UserRow | "new" | null>(null);
   const [access, setAccess] = useState<AccessInfo | null>(null);
@@ -431,9 +453,11 @@ function UsersList({
                       </span>
                       <span className="block text-[13px] wrap-anywhere text-ink-mute">{u.email}</span>
                       <span className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                        {/* // yönetici-kapsamı: muaf rozetin rengi */}
                         <Badge tone={u.role === "admin" ? "solid" : "gray"}>{roleLabel(u.role)}</Badge>
                         {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
                         <BranchBadge user={u} />
+                        <KapsamRozetleri kapsam={u.kapsam} />
                         <StatusBadge user={u} />
                         {u.invite === "none" ? <TwoFactorMark on={u.twoFactor} /> : null}
                       </span>
@@ -490,9 +514,11 @@ function UsersList({
                         </TD>
                         <TD>
                           <div className="flex flex-wrap items-center gap-1.5">
+                            {/* // yönetici-kapsamı: muaf rozetin rengi */}
                             <Badge tone={u.role === "admin" ? "solid" : "gray"}>{roleLabel(u.role)}</Badge>
                             {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
                             <BranchBadge user={u} />
+                            <KapsamRozetleri kapsam={u.kapsam} />
                           </div>
                           {guardedRow(u) ? (
                             <p className="mt-1 max-w-[16rem]">
@@ -896,11 +922,12 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
   const stepUp = useStepUp();
   const wizard = useWizard(NEW_STEPS);
   const branches = useContext(BranchesContext);
+  const subeGerekli = useBranchRequired();
   // Özetin sayacı: yalnız zorunlu alanlar (müdürün şubesi, kendi belirlenen parola)
   const required = [
     Boolean(name.trim()),
     EMAIL_RE.test(email.trim()),
-    ...(branchRequired(role) ? [Boolean(branchId)] : []),
+    ...(subeGerekli(role) ? [Boolean(branchId)] : []),
     ...(mode === "password" ? [password.length >= PASSWORD_MIN] : []),
   ];
 
@@ -913,8 +940,8 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
       if (first) wizard.reveal(first);
       return !first;
     }
-    if (step === "rol" && branchRequired(role) && !branchId) {
-      toast.error("Müdürün şubesini seçin");
+    if (step === "rol" && subeGerekli(role) && !branchId) {
+      toast.error(branchRequired(role) ? "Müdürün şubesini seçin" : "Personelin şubesini seçin");
       wizard.reveal("nu-branch");
       return false;
     }
@@ -1010,8 +1037,8 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
                   { label: "Ad", value: name.trim() },
                   { label: "E-posta", value: email.trim() },
                   { label: "Rol", value: ROLES[role] },
-                  ...(hasBranch(role) && (branches.length > 1 || branchRequired(role))
-                    ? [{ label: "Şube", value: branchId ? branches.find((b) => b.id === branchId)?.name : branchRequired(role) ? "" : "Bütün şubeler" }]
+                  ...(hasBranch(role) && (branches.length > 1 || subeGerekli(role))
+                    ? [{ label: "Şube", value: branchId ? branches.find((b) => b.id === branchId)?.name : subeGerekli(role) ? "" : "Bütün şubeler" }]
                     : []),
                   { label: "Parola", value: mode === "password" ? "Siz belirlersiniz" : "Davet bağlantısı" },
                   ...(mode === "password" ? [{ label: "Durum", value: active ? "Aktif" : "Pasif" }] : []),
@@ -1045,7 +1072,7 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
               </p>
               {hasBranch(role) ? (
                 <div className="mt-3">
-                  <UserBranchField id="nu-branch" value={branchId} onChange={setBranchId} required={branchRequired(role)} />
+                  <UserBranchField id="nu-branch" value={branchId} onChange={setBranchId} role={role} />
                 </div>
               ) : null}
             </WizardPanel>
@@ -1361,7 +1388,7 @@ function UserDialog({
             </p>
             {hasBranch(role) ? (
               <div className="mt-3">
-                <UserBranchField id="u-branch" value={branchId} onChange={setBranchId} required={branchRequired(role)} />
+                <UserBranchField id="u-branch" value={branchId} onChange={setBranchId} role={role} />
               </div>
             ) : null}
           </fieldset>

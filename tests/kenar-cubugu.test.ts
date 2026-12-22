@@ -313,7 +313,9 @@ test("src/app/panel altındaki her ekran menüden ya da bir menü öğesinin alt
   // taşındı; asıl yönetici oraya yönlenir, öteki yönetici tek cümle görür). Özel günler 4 Ara 2026'da kaldırıldı (L5):
   // sayfa Kasa raporu'nun kapalı günlerine yönlendirir
   const ESKI_ADRESLER = new Set(["/panel/sube-ekleme", "/panel/ozel-gunler"]);
-  for (const route of routes.filter((r) => !ESKI_ADRESLER.has(r))) {
+  // Kapsam dışı sayfası menüde yok: şubelerle sınırlı yönetici kapalı bir ekrana gidince oraya yönlenir (src/server/auth/dal.ts)
+  const MENUSUZ = new Set(["/panel/kapsam-disi"]);
+  for (const route of routes.filter((r) => !ESKI_ADRESLER.has(r) && !MENUSUZ.has(r))) {
     // Dört rolün ağacı (docs/ROLLER.md): muhasebecinin ana ekranı (/panel/muhasebe) yalnız onun ağacında
     // Mağaza ekranları (KP-48a) yalnız perakende şubesinin ağacında (stok açık); Depolar ve Depo transferi ayrıca İç depolar açıkken
     const magaza = magazaEkraniMi(route) && ROLE_ORDER.some((r) => reaches(navTreeFor(r, ["stok", "icdepo"], { businessType: "perakende" }), route));
@@ -395,7 +397,7 @@ test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol say
   // Yüklenirken rol ve şubenin tipi bilinmez: sekme yerine iskelet (P3 artığı; tests/gerekceli-artiklar.test.ts)
   assert.match(page("zayi"), /<WasteHeader role="staff" yukleniyor \/>/);
   // Tutarlılık yalnız yönetici
-  assert.match(page("tutarlilik"), /requireAdmin\(\)/);
+  assert.match(page("tutarlilik"), /requireAdmin\((?:"\w+")?\)/);
   assert.match(page("tutarlilik"), /<SectionTabs section="stok" current="\/panel\/tutarlilik" role="admin" \/>/);
   // Ortak sekmeler (yükleniyor) yöneticiye özel ekran içermez
   assert.ok(sectionTabsFor("stok", "staff").every((t) => t.roles.includes("admin") && t.roles.includes("staff")));

@@ -71,7 +71,7 @@ const reviewInput = z.object({
 export async function reviewClosedDay(input: z.input<typeof reviewInput>) {
   return attempt(async () => {
     // Yönetici ve müdür (yalnız şubesinin bildirimi)
-    const me = await requireCan("onay");
+    const me = await requireCan("onay", "sube");
     const d = reviewInput.parse(input);
     const branchRefusal = await reviewBranchRefusal(getDb(), me, d.id);
     if (branchRefusal) throw new UserError(branchRefusal);
@@ -114,7 +114,7 @@ const markInput = z.object({ date: zDate, note: zOptText(CLOSED_REASON_MAX), bra
  */
 export async function markClosedDay(input: z.input<typeof markInput>) {
   return attempt(async () => {
-    const me = await requireCan("isletme.yonet");
+    const me = await requireCan("isletme.yonet", "sube");
     const { branchId, ...d } = markInput.parse(input);
     const till = await formTillBranch(branchId);
     const out = await withBranchScope(till, () => markClosedDayCore(getDb(), asActor(me, opsLevel(me.role)), d, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, d.date) }));

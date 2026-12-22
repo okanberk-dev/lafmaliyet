@@ -155,6 +155,7 @@ function useManualPull(role: Role) {
     const r = await pullOrders(0);
     setPulling(false);
     if (r === null) toast.error("Panele ulaşılamadı; bağlantıyı kontrol edip tekrar deneyin.");
+    // yönetici-kapsamı: muaf yalnız metin
     else if (r.status === "error") toast.error("laffogato.net'e ulaşılamadı", { description: role === "admin" ? r.error : "Sorun sürerse yöneticiye haber verin." });
     else if (r.status === "off") toast.error("laffogato.net bağlantısı kurulmamış; yönetici Ayarlar'dan bakabilir");
   }, [role]);
@@ -285,6 +286,7 @@ function StatusLines({ data, now, role }: { data: LiveOrders | null; now: number
     const since = Number.isFinite(ok) ? ` (son başarılı çekme ${trClock(ok).date === trClock(now).date ? trClock(ok).time : dateTimeTR(data.okAt)})` : "";
     // Hatanın ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personel yöneticiye haber verir
     lines.push(
+      // yönetici-kapsamı: muaf yalnız metin
       role === "admin"
         ? `Son kontrol başarısız: ${data.error}${since}. Siparişleri sitenin panelinde de kontrol edin.`
         : `Siparişler şu an siteden alınamıyor${since}. Yeni sipariş burada görünmeyebilir; sorun sürerse yöneticiye haber verin.`,

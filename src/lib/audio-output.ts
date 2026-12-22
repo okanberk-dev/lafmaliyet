@@ -7,7 +7,7 @@
  * hoparlöre düşmez, susar. Tuzla Köyiçi'nde (Tuzla seçiliyken) varsayılan açık (docs/BILDIRIMLER.md › Uyarı sesleri).
  */
 
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID } from "./branches";
+import { DEFAULT_BRANCH_ID, tumuMu } from "./branches";
 
 export interface OutputDevice {
   id: string;
@@ -83,7 +83,7 @@ export const ONLY_COMPUTER_BRANCHES: readonly string[] = [DEFAULT_BRANCH_ID];
  * alarm susuyordu (sahibin kuralı, 22 Kasım 2026: yalnız açıkça Tuzla seçiliyken Tuzla'nın varsayılanı).
  */
 export function deviceBranch(scope: string | null | undefined): string | null {
-  if (!scope || scope === ALL_BRANCHES) return null;
+  if (!scope || tumuMu(scope)) return null;
   return scope;
 }
 

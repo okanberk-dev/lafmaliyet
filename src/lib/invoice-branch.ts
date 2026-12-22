@@ -10,7 +10,7 @@
  * göster" kipindeyse (rozetle ayrılır), "Yalnız not" kipinde (varsayılan; şube ayrımı 2) tek satır notta sayılır. Saf: veritabanına bağlı değil (tests/fatura-sube.test.ts).
  */
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
+import { type BranchRow, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
 import { anaParaBiriminde, paraKapaliHatasiMetni } from "./ekran-para";
 
 /** Formun ve eylemin "İşletme geneli" değeri (giderlerdeki `EXPENSE_SHARED` ile aynı söz) */
@@ -41,6 +41,7 @@ export function invoiceBranchCols(value: InvoiceBranchValue): InvoiceBranchCols 
 
 /** Şubesi seçilmemiş mi (ne şube ne işletme geneli) */
 export function isUnassigned(row: { branchId?: string | null; companyWide?: boolean | null }): boolean {
+  // yönetici-kapsamı: muaf faturanın hâli, yetki kararı değil
   return !row.branchId && !row.companyWide;
 }
 
@@ -49,7 +50,9 @@ export function isUnassigned(row: { branchId?: string | null; companyWide?: bool
  * seçilmemiş fatura tek şubede görünmez (uyarı sayar), öbür şubenin faturası hiç.
  */
 export function invoiceInScope(row: { branchId?: string | null; companyWide?: boolean | null }, scope: BranchScope, shared = true): boolean {
-  if (scope === ALL_BRANCHES) return true;
+  // Kapsamlı yöneticinin kümesinde şubesiz fatura (işletme geneli, seçilmemiş) yalnız ortak kümede
+  if (tumuMu(scope)) return kapsamIcerir(scope, row.branchId || null);
+  // yönetici-kapsamı: isletme küme yukarıda; işletme geneli fatura sharedShownFor ile
   return row.branchId === scope || (shared && Boolean(row.companyWide && !row.branchId));
 }
 
@@ -58,6 +61,7 @@ export function invoiceInScope(row: { branchId?: string | null; companyWide?: bo
  * şubenin ekranlarında yalnız sayıya girer (`sharedRecordsNote`, src/lib/branch-view.ts)
  */
 export function isCompanyWide(row: { branchId?: string | null; companyWide?: boolean | null }): boolean {
+  // yönetici-kapsamı: muaf faturanın hâli, yetki kararı değil
   return !row.branchId && Boolean(row.companyWide);
 }
 

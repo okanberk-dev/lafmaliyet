@@ -13,6 +13,7 @@ import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireAnaAdmin } from "@/server/auth/dal";
 import { requireStepUp } from "@/server/auth/step-up";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { removeAsilposDay, writeAsilposSwitchDay } from "@/server/asilpos/admin";
 import { readAnahtarUyumu, sinaAnahtarlar } from "@/server/asilpos/anahtar-uyumu";
 
@@ -56,8 +57,9 @@ const deleteSchema = z.object({ branchId: z.string().min(1).max(24), date: zDate
  */
 export async function deleteAsilposDay(input: z.input<typeof deleteSchema>, confirm?: StepUpConfirm) {
   return attempt(async () => {
-    const me = adminActor(await requireAdmin());
+    const me = adminActor(await requireAdmin("sube"));
     const data = deleteSchema.parse(input);
+    kapsamKaydiKapisi(data.branchId, me);
     const db = getDb();
     const [rep] = await db
       .select({ z: s.posDayReports.z })
@@ -84,7 +86,8 @@ function sinamaOzeti(sinama: Sinama): string {
  * Ayarlar › AsilPOS › Anahtarları sına (docs/ASILPOS.md › Anahtar değişimi): Uzaktan ve site panelin kasalara dağıttığı
  * anahtarı şimdi kabul ediyor mu (src/server/asilpos/anahtar-uyumu.ts sinaAnahtarlar). Anahtar değişiminden sonra (önce
  * Uzaktan ve site, sonra panel) ve uyarıyı düzelttikten sonra basılır. Aynı değerler ELLE_SINAMA_ARALIGI_MS içinde
- * sınandıysa yeniden istek atılmaz, son sonuç döner. İşlem geçmişine yalnız durumlar düşer (anahtar yok)
+ * sınandıysa yeniden istek atılmaz, son sonuç döner. İşlem geçmişine yalnız durumlar düşer (anahtar yok). Anahtar bütün
+ * kasaların: şubelerle sınırlı yöneticiye kapalı (sınıfsız kapı; kartında bölümü de yok, docs/ROLLER.md)
  */
 export async function testAsilposKeys() {
   return attempt(async () => {

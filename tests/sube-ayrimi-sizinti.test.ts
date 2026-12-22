@@ -84,7 +84,7 @@ test("kaynak: Bugün ve zilin sayıları seçimle okunur", () => {
   const kasa = read("src/server/bell/kasa.ts");
   assert.match(kasa, /if \(selectedChannel\(selected, known\)\) return \[\];/);
   assert.doesNotMatch(kasa, /withBranchScope\(ALL_BRANCHES/);
-  assert.match(read("src/server/bell/vardiya.ts"), /scope === ALL_BRANCHES \? branches : branches\.filter\(\(b\) => b\.id === scope\)/);
+  assert.match(read("src/server/bell/vardiya.ts"), /branches\.filter\(\(b\) => kapsamIcerir\(scope, b\.id\)\)/);
   assert.match(read("src/server/data/till-scope.ts"), /if \(selectedChannel\(scope, branches\)\) return \[\];/);
 });
 
@@ -109,6 +109,6 @@ test("kaynak: onaylar, kişi seçicileri, Paraşüt, asistan ve raporlar seçiml
   assert.match(read("src/server/data/kacak.ts"), /state: "sube-sec"/);
   // Gelir-gider: şube seçiliyken faturası beklenen cari alım satırı yok; Giderler: yatırımlar parça 3'ten beri şubenin ve
   // işletme genelinin (investments.branch_id; tests/sube-ayrimi-kolonlar.test.ts)
-  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /const expected = model\.ds\.branchView\s*\? \{\}/);
+  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /const expected = model\.ds\.branchView \|\| !ortak\s*\? \{\}/);
   assert.match(read("src/app/panel/giderler/page.tsx"), /loadInvestments\(scope\)/);
 });

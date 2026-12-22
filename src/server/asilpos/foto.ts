@@ -273,6 +273,7 @@ async function refreshServerColumns(tx: CashTx, row: CashReportRow): Promise<Cas
  */
 export async function asilposPhotoDayOpen(db: Reader, date: string, branchId: string, role: "admin" | "staff", now = new Date()): Promise<boolean> {
   const today = businessDate(now);
+  // yönetici-kapsamı: sube yazım düzeyi; günün şubesi eylemde denetlenir
   if (date > today || (role !== "admin" && date < addDays(today, -LATE_REPORT_DAYS))) return false;
   if (!isAsilposDay(date, await switchDayOf(branchId, db))) return false;
   const [day] = await db
@@ -321,6 +322,7 @@ export async function attachAsilposDayPhotoCore(db: Reader, actor: CashActor | K
   const me = kasa ? null : (actor as CashActor);
   const role = me ? me.role : "staff";
   if (!(await asilposPhotoDayOpen(db, date, branchId, role, now))) {
+    // yönetici-kapsamı: sube yazım düzeyi; günün şubesi eylemde denetlenir
     throw new UserError(role === "admin" ? "Bu gün AsilPOS'un gün sonu gelmiş bir AsilPOS günü değil" : "Bu güne gün sonu fotoğrafı eklenemez (AsilPOS'un gün sonu yok ya da 14 günden eski)");
   }
   return db.transaction(async (tx) => {
@@ -337,6 +339,7 @@ export async function attachAsilposDayPhotoCore(db: Reader, actor: CashActor | K
     const p = await getPhoto(photoId, tx);
     // Başkasının fotoğrafı yalnız yöneticide ("admin" düzeyindeki müdür de yalnız kendi yüklediğini; linksAnyPhoto)
     // Kasanın ekleyeni yalnız yükleyeni boş olan fotoğrafı (kasanın kendi yüklediği) bağlar
+    // yönetici-kapsamı: sube yazım düzeyi; günün şubesi eylemde denetlenir
     if (!p || (p.kind !== "kasa-okc" && p.kind !== "kasa-pos") || (me ? (!linksAnyPhoto(me) && p.createdBy !== me.id) : p.createdBy !== null)) throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
     const report = await lockCashReport(tx, date, branchId);
     if (report && (state.reportId !== report.id || !state.autoValues)) throw new UserError("Bu günün raporu elle girildi; fotoğrafı raporun Düzenle'sinden ekleyin");
@@ -451,6 +454,7 @@ export async function asilposPhotoState(db: DB, date: string, branchId: string, 
   const attached = report ? (await dayPhotoIds(db, report.id)).length : pending;
   const check = state?.photoCheck ?? null;
   const done = asilposPhotoDone(need, attached, check);
+  // yönetici-kapsamı: sube yazım düzeyi; günün şubesi eylemde denetlenir
   return { auto, need, attached, pending, line: staffPhotoLine(need, attached, check), done, check: role === "admin" ? check : null };
 }
 
@@ -460,6 +464,7 @@ export async function asilposPhotoState(db: DB, date: string, branchId: string, 
  * alan: sonraki otomatik değer ezmez). Sayan değişmez. Karşılaştırma ve eksikler yenilenir
  */
 export async function setAsilposBankPosCore(db: DB, me: CashActor, input: { date: string; branchId: string; amount: number }, now = new Date(), hooks: WriteHooks = {}): Promise<void> {
+  // yönetici-kapsamı: sube yazım düzeyi; günün şubesi eylemde denetlenir
   if (me.role !== "admin") throw new UserError("Banka POS'u yalnız yönetici yazar");
   const { date, branchId, amount } = input;
   await db.transaction(async (tx) => {

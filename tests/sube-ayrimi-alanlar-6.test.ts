@@ -110,7 +110,7 @@ test("muhasebe paketi: şubenin paketinin adı ve indirme adresi; e-postayla gö
   assert.match(paket, /paraBranchWhere\(s\.cashReports\.branchId, scope, branches\)/);
   assert.match(paket, /invoiceScopeWhere\(scope, sharedShown\)/);
   assert.match(paket, /sharedShown \? paraBranchWhereWithShared\(s\.expenseEntries\.branchId, scope, branches\) : paraBranchWhere\(s\.expenseEntries\.branchId, scope, branches\)/);
-  assert.match(read("src/app/api/muhasebe/paket/route.ts"), /const branches = rawBranch \? await listBranches\(\) : \[\];\n\s+const scope = rawBranch \? parseBranchScope\(rawBranch, branches\) : ALL_BRANCHES;/);
+  assert.match(read("src/app/api/muhasebe/paket/route.ts"), /const branches = rawBranch \|\| kapsamliMi\(user\) \? await listBranches\(\) : \[\];\n[^\n]*\n\s+const scope = await adresKapsami\(rawBranch, branches\);/);
 });
 
 // ---------------------------------------------------------------- Motor: "Yalnız not"
@@ -313,7 +313,7 @@ test("kaynak: İşletme geneli giderler veri kümesinin bayrağı; ekranları ç
   const ds = read("src/server/data/dataset.ts");
   assert.match(ds, /currentBranchView\("ortak_gider"\)/);
   // Yabancı para birimli şubede kip ne olursa olsun tutarsız (P4: işletme geneli Türk lirası şilin ekranına gelmez)
-  assert.match(ds, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\) \|\| yabanci;/);
+  assert.match(ds, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\) \|\| yabanci \|\| \(branch !== null && !ortak\);/);
   assert.match(ds, /\.\.\.\(sharedHidden \? \{ sharedCostsHidden: true \} : \{\}\)/);
   for (const f of ["src/app/panel/gelir-gider/page.tsx", "src/app/panel/harcamalar/page.tsx", "src/app/panel/giderler/page.tsx"]) assert.match(read(f), /<BranchViewChip area="ortak_gider"/, f);
   const harcama = read("src/app/panel/harcamalar/page.tsx");

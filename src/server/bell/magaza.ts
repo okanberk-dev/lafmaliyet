@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 
 import { branchFeatures } from "@/lib/branch-features";
-import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
+import { type BranchRow, kapsamIcerir } from "@/lib/branches";
 import { magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { magazaZilSatirlari, type MagazaBekleyenleri } from "@/lib/perakende/magaza-bildirim";
 import { can, isAdmin } from "@/lib/roles";
@@ -19,6 +19,7 @@ import { okutmasiVar } from "@/server/perakende/stok-belgesi";
  * src/lib/perakende/magaza-bildirim.ts, şubenin dilinde). Kimin zilinde:
  * - yönetici: seçili kapsamın mağazaları ("Tümü"de bütün açık mağazalar, tek mağaza seçiliyken yalnız o; kafe şubesi ya da
  *   online kanal seçiliyken hiçbiri);
+ * - şubelerle sınırlı yönetici: aynı kural kendi şubelerinde ("Tümü" onun kümesi; kütük zaten yalnız onun şubeleri);
  * - müdür: yalnız kilitli olduğu kendi mağazası;
  * - personel: hiçbiri (sayımı onaylayamaz, çıkışı tamamlayamaz; kör sayım). Şubesiz personel ve `gorunurSubeler`'in gizlediği
  *   mağaza da böylece hiç çıkmaz.
@@ -33,7 +34,9 @@ export async function magazaBell(
   kutukOku: () => Promise<BranchRow[]> = currentBranches,
 ): Promise<PanelNotification[]> {
   if (!can(user.role, "stok.onay")) return [];
+  // yönetici-kapsamı: sube yönetici isteğin kapsamını okur (sınırlıda kendi kümesi), müdür kendi şubesini
   const admin = isAdmin(user.role);
+  // yönetici-kapsamı: muaf şubesiz personelin kuralı
   if (!admin && !user.branchId) return [];
   // Kütük isteğin belleğinden (`currentBranches`; kapsam seçimi ve para biçimi aynı okumayı paylaşır, ayrı sorgu yok).
   // Okunamazsa (Neon uyanırken zaman aşımı) mağaza satırları atlanır ve günlüğe yazılır, "yüklenemedi" satırı konmaz:
@@ -49,7 +52,7 @@ export async function magazaBell(
   const magazalar = kutuk.filter((b) => b.active && magazaEkraniAcik(branchFeatures(b), b));
   if (!magazalar.length) return [];
   const scope = admin ? await currentBranchScope() : user.branchId;
-  const gorunen = scope === ALL_BRANCHES ? magazalar : magazalar.filter((b) => b.id === scope);
+  const gorunen = scope ? magazalar.filter((b) => kapsamIcerir(scope, b.id)) : [];
   if (!gorunen.length) return [];
   return magazaZilSatirlari(await bekleyenler(db, gorunen));
 }

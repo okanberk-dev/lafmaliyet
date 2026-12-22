@@ -1,3 +1,4 @@
+// yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import { z } from "zod";
 
 import { errorTag } from "@/lib/assistant/error-tag";

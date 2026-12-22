@@ -4,7 +4,7 @@ import { pastCountReminder, pastCountReminders, staffLateEditNotice, unpricedExt
 import { adminLevel } from "@/lib/roles";
 import { logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
 import { featureInScope } from "@/lib/branch-features";
-import { ALL_BRANCHES, BRANCH_PARAM, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM, type BranchScope, tumuMu, kapsamIcerir } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { shiftMonth } from "@/lib/calc/engine";
 import { dateTR, num } from "@/lib/format";
@@ -14,6 +14,7 @@ import { soldOutBell, soldOutDigestLine } from "@/lib/site-menu/sold-out";
 import { addDays, todayTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
 import { staffWasteHref, staffWasteResult, wasteDeletedNotice, wasteItemText } from "@/lib/waste-requests";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
@@ -52,8 +53,11 @@ async function posNotifications(user: CurrentUser, now: Date): Promise<PanelNoti
   const out: PanelNotification[] = [];
   for (const scope of tills) {
     // AsilPOS gününde personele fiyat görevi yok (AsilPOS'ta ürün fiyatını kasiyer değiştiremez; posBell)
+    // yönetici-kapsamı: sube kasalar kişinin şubelerinin (loadTillScopes)
     if (user.role !== "admin" && scope.asilpos) continue;
+    // yönetici-kapsamı: sube şubenin kasası
     const summary = user.role === "admin" ? await posPendingSummary(scope) : await staffPosSummary(scope);
+    // yönetici-kapsamı: sube görünüm düzeyi
     const item = posBell(adminLevel(user.role), summary, now, scope.kasa);
     if (!item) continue;
     out.push(scope.name ? { ...item, id: `${item.id}-${scope.branchId}`, title: `${scope.name}: ${item.title}`, href: withBranchParam(item.href, scope.branchId) } : item);
@@ -73,6 +77,7 @@ function withBranchParam(href: string, branchId: string): string {
  * ("Geç kayıt onaylandı: 2× Latte M (15 Eki)") ve başkasının isteğiyle silinen kendi kayıtları. Tutar yok.
  */
 async function wasteRequestNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
+  // yönetici-kapsamı: sube istekler kapsamla süzülür (pendingWasteSummary)
   if (user.role === "admin") {
     // Tek şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1)
     const w = await pendingWasteSummary({ scope: await currentBranchScope() });
@@ -130,7 +135,9 @@ async function wasteRequestNotifications(user: CurrentUser, now: Date): Promise<
  * istekleri ("Silme onaylandı: karaoke sayacı 24 Eki 21:00–23:00"), Karaoke ekranına. Ad, etiket ve tutar yok.
  */
 async function karaokeRequestNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
+  // yönetici-kapsamı: isletme karaoke isteğini işletme düzeyindeki yönetici onaylar (karaoke.ts › reviewKaraokeDeleteRequest)
   if (user.role === "admin") {
+    if (isletmeDuzeyi(user) !== "admin") return [];
     // Karaoke yalnız kendi şubesinde: başka şube seçiliyken ya da karaoke hiçbir şubede açık değilken satır yok (şube
     // kapsamı C P1-1, şube özelliği B6)
     if (!featureInScope("karaoke", await currentBranchScope(), await listBranches())) return [];
@@ -175,7 +182,8 @@ async function karaokeRequestNotifications(user: CurrentUser, now: Date): Promis
  * daha çok ürün kapattıysa uyarı. Ürün satışa açılınca satır kalkar; push yok. Fiyat yok.
  */
 async function soldOutNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
-  if (user.role !== "admin") return [];
+  if (user.role !== "admin") return []; // yönetici-kapsamı: isletme sitenin menüsü bütün Türk lirası şubelerinin
+  if (isletmeDuzeyi(user) !== "admin") return [];
   const facts = await soldOutFacts();
   const bell = soldOutBell(facts?.items ?? [], now);
   if (!bell) return [];
@@ -191,6 +199,7 @@ async function soldOutNotifications(user: CurrentUser, now: Date): Promise<Panel
  * sayımı kapalı tipteki şube (perakende; KP-10) ne seçiliyken ne "Tümü"de satır verir (countProgressByBranch onu saymaz).
  */
 async function pastCountNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
+  // yönetici-kapsamı: sube sayım kişinin şubelerinin
   if (user.role !== "admin") return [];
   const day = businessDate(now);
   if (Number(day.slice(8, 10)) > 10) return [];
@@ -198,7 +207,7 @@ async function pastCountNotifications(user: CurrentUser, now: Date): Promise<Pan
   // Seçili şubenin tipinde Stok sayımı kapalıysa (perakende; KP-10) uyarı yok: yerine getirilemez, kapalı ekrana götürür
   if (!ekranTipteAcik("/panel/sayim", await seciliSubeTipi())) return [];
   const rows =
-    (await currentBranchScope()) === ALL_BRANCHES
+    tumuMu(await currentBranchScope())
       ? await countProgressByBranch(month).then((p) => pastCountReminders(day, p.counts, p.named))
       : [pastCountReminder(day, await countProgress(month))].filter((r) => r !== null);
   return rows.map((prev) => ({ ...prev, kind: "warning", timeLabel: "", unread: true, group: "uyari" }));
@@ -210,6 +219,7 @@ async function pastCountNotifications(user: CurrentUser, now: Date): Promise<Pan
  * yaptığı kayıtlar (kimlik en son kayıttan). Ay kasanın iş gününden (05:00'te döner). Personelde hiç okunmaz.
  */
 async function countAlertNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
+  // yönetici-kapsamı: sube sayım kişinin şubelerinin
   if (user.role !== "admin") return [];
   const month = businessDate(now).slice(0, 7);
   const prev = shiftMonth(month, -1);
@@ -275,9 +285,9 @@ export async function pastCountDigestLines(now: Date, scope: BranchScope = ALL_B
   if (Number(day.slice(8, 10)) > 10) return { lines: [], href: null };
   const month = shiftMonth(day.slice(0, 7), -1);
   // Şubeye bağlı alıcı bütün kasalardan kendi şubesininkini alır (yabancı para birimli şube de); "Tümü" ana para birimininki (P4)
-  const prev = await countProgressByBranch(month, { yabanci: scope !== ALL_BRANCHES }).catch(() => null);
+  const prev = await countProgressByBranch(month, { yabanci: !tumuMu(scope) }).catch(() => null);
   // Şubeye bağlı alıcının e-postası (şube kapsamı C P1-11): yalnız o şubenin sayımı (satır yine şubenin adıyla)
-  const counts = prev ? pastCountReminders(day, scope === ALL_BRANCHES ? prev.counts : prev.counts.filter((c) => c.id === scope), prev.named) : [];
+  const counts = prev ? pastCountReminders(day, prev.counts.filter((c) => kapsamIcerir(scope, c.id)), prev.named) : [];
   if (!counts.length) return { lines: [], href: null };
   return {
     lines: counts.map((c) => ({ text: `${c.title}. ${c.body}`, tone: "warn" as const })),

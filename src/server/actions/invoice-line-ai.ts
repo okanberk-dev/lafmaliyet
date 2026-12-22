@@ -30,7 +30,7 @@ export type SuggestLineOutcome = { ok: true; cached: boolean; dismissed: boolean
  */
 export async function suggestInvoiceLineAi(productKey: string) {
   return attempt(async (): Promise<SuggestLineOutcome> => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const key = keySchema.parse(productKey);
     const r = await suggestInvoiceLine({ productKey: key, userId: me.id });
     if (!r.ok) return r;
@@ -45,7 +45,7 @@ export async function suggestInvoiceLineAi(productKey: string) {
 /** "Uygula": saklı önerinin hammaddesi ve çarpanıyla var olan bağlama eylemi (onay penceresi ekranda) */
 export async function applyInvoiceLineSuggestion(productKey: string) {
   return attempt(async () => {
-    await requireAdmin();
+    await requireAdmin("isletme");
     const key = keySchema.parse(productKey);
     const input = await applicableLink(key);
     const r = await saveProductLink(input);
@@ -57,7 +57,7 @@ export async function applyInvoiceLineSuggestion(productKey: string) {
 /** "Yok say": kart kalkar; öneri silinmez (aynı kalem yeniden ücretlenmesin) */
 export async function dismissInvoiceLineSuggestion(productKey: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const key = keySchema.parse(productKey);
     if (await dismissInvoiceLine(key)) await logActivity(me, "Fatura kalemi önerisi yok sayıldı", key.slice(0, 200));
     refresh();

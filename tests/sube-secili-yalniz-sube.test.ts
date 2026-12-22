@@ -278,13 +278,13 @@ test("kaynak: işaret seçicinin altında ve telefon üst çubuğunda; Hesabım'
 test("kaynak: ödemeler, faturalar, tedarikçiler, nakit planı, stok değeri, komisyon, kapalı dönem ve dışa aktarım aynı kipi okur", () => {
   assert.match(read("src/server/branch-scope.ts"), /export async function sharedShownFor\(scope: BranchScope\): Promise<boolean>/);
   assert.match(read("src/server/notify/digest.ts"), /scope\.shared \?\? \(await sharedShownFor\(single\)\)/);
-  assert.match(read("src/server/notify/digest.ts"), /sharedHidden: scoped\.hidden,/);
+  assert.match(read("src/server/notify/digest.ts"), /sharedHidden: ortak \? scoped\.hidden : 0,/);
   assert.match(read("src/server/data/suppliers.ts"), /sharedCariHidden\(full, /);
   assert.match(read("src/server/data/cash-plan.ts"), /hideSharedFlow\(flow\)/);
   assert.match(read("src/server/data/purchase-lots.ts"), /queryPurchaseLots\(getDb\(\), scope, await sharedShownFor\(scope\)\)/);
   assert.match(read("src/server/closed-period.ts"), /invoiceScopeWhere\(scope, shared\)/);
   assert.match(read("src/server/actions/notifications.ts"), /heldCounts\(db, scope, shared\)/);
-  assert.match(read("src/server/data/fixed-reminders.ts"), /\(withShared && r\.branchId === null\)/);
+  assert.match(read("src/server/data/fixed-reminders.ts"), /r\.branchId === null \? withShared : kapsamIcerir\(scope, r\.branchId\)/);
   assert.match(read("src/server/data/investments.ts"), /paraBranchWhere\(s\.investments\.branchId, scope, branches\)/);
   assert.match(read("src/server/data/cari.ts"), /invoiceInScope\(i, scope, sharedOn\)/);
   assert.match(read("src/app/panel/komisyonlar/page.tsx"), /const companyShown = !branchMode \|\| \(await sharedShownFor\(scope\)\);/);
@@ -294,5 +294,5 @@ test("kaynak: ödemeler, faturalar, tedarikçiler, nakit planı, stok değeri, k
   assert.match(read("src/server/data/dataset.ts"), /invoiceScopeWhere\(scope, !yabanci && \(!sharedHidden \|\|/);
   // Kayıt defterleri (şube ayrımı 3)
   assert.match(read("src/server/notify/digest.ts"), /\.from\(s\.notificationLog\)\.where\(branchWhere\(s\.notificationLog\.branchId, scope\)\)/);
-  assert.match(read("src/server/closed-days.ts"), /scope === ALL_BRANCHES \? undefined : eq\(s\.activityLog\.branchId, scope\)/);
+  assert.match(read("src/server/closed-days.ts"), /branchWhere\(s\.activityLog\.branchId, scope\)/);
 });

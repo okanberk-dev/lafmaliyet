@@ -34,6 +34,7 @@ import { fromMinor } from "@/lib/site-menu/slot";
 import { productAliases } from "@/lib/product-aliases";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 import { siteLinkSecret } from "@/server/site-link";
 import { loadPanelBranchItems, loadPanelBranchPriceHistory } from "@/server/menu/sale-items";
 import { loadProductAliases } from "@/server/data/product-aliases";
@@ -377,7 +378,8 @@ export async function loadBranchPriceHistory(wanted: string, limit = 100, now: D
   const only = ctx.branches.some((b) => b.id === wanted) ? wanted : null;
   const nameOf = new Map(items.map((i) => [i.id, i.name]));
   const site = rows
-    .filter((r) => only === null || r.branch === only)
+    // Şubelerle sınırlı yönetici yalnız kendi şubelerininkini görür
+    .filter((r) => (only === null || r.branch === only) && satirGorunur(r.branch))
     .map((r) => ({
       key: `${r.branch}|${r.id}|${r.effectiveFrom}|${r.createdAt}`,
       branch: branchName.get(r.branch) ?? r.branch,

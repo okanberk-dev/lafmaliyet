@@ -194,7 +194,10 @@ export function MonthlyExpenses({
   branchName: viewBranch = null,
   sharedHidden = false,
   cardMissing = [],
+  kategoriNotu = null,
 }: {
+  /** Kategoriler değiştirilemiyorsa nedeni (şubelerle sınırlı yönetici): düğmeler çizilmez, not yazılır */
+  kategoriNotu?: string | null;
   month: string;
   isCurrent: boolean;
   /** Seçili şube (şube görünümü); "Tümü"de null. Toplam şubenin kendi kayıtları, işletme geneli ayrı (expenseSplit) */
@@ -253,6 +256,7 @@ export function MonthlyExpenses({
     // Kuruşsuz para biriminde (KES) küsurat yazılmaz (eylem de reddeder); Türk lirasında hep false
     if (kesirAsar(amount, para)) return void toast.error(KESIRSIZ_TUTAR);
     if (!d.date) return void toast.error("Tarih seçin");
+    // yönetici-kapsamı: muaf form denetimi (sunucu kapsamı denetler)
     if (branches.ask && !d.branchId) return void toast.error(BRANCH_REQUIRED);
     if (!d.date.startsWith(month) && !d.id) toast.message(`Tarih ${monthLabel(d.date.slice(0, 7))} ayında; o ayın harcamalarına yazılır`);
     start(async () => {
@@ -497,9 +501,11 @@ export function MonthlyExpenses({
                 title="Önce bir kategori ekleyin"
                 description="ör. Reklam, Influencer, Nakit malzeme alımı"
                 action={
-                  <Button onClick={() => setCatEdit("new")}>
-                    <Plus size={16} /> Kategori ekle
-                  </Button>
+                  kategoriNotu ? undefined : (
+                    <Button onClick={() => setCatEdit("new")}>
+                      <Plus size={16} /> Kategori ekle
+                    </Button>
+                  )
                 }
               />
             )}
@@ -660,12 +666,15 @@ export function MonthlyExpenses({
               : "Her kategori Gelir-gider'de kendi satırında, seçtiğiniz bölümde sayılır. İsterseniz Faturalar'daki bir kategorinin faturaları da buraya eklenir (ör. Reklam & Tabela)."
           }
           meta={
-            <Button size="sm" variant="secondary" onClick={() => setCatEdit("new")}>
-              <Plus size={14} /> Kategori ekle
-            </Button>
+            kategoriNotu ? undefined : (
+              <Button size="sm" variant="secondary" onClick={() => setCatEdit("new")}>
+                <Plus size={14} /> Kategori ekle
+              </Button>
+            )
           }
         />
         <CardContent>
+          {kategoriNotu ? <Notice tone="neutral" size="sm" className="mb-3" title="Kategoriler ortak" text={kategoriNotu} /> : null}
           <ul className="divide-y divide-ink/[0.06] rounded-card bg-surface px-3">
             {categories.map((c) => (
               <li key={c.id} className={cn("flex flex-wrap items-center justify-between gap-2 py-2.5", !c.active && "opacity-60")}>
@@ -680,9 +689,11 @@ export function MonthlyExpenses({
                     {c.invoiceCategory && !yabanci ? ` · + “${c.invoiceCategoryName ?? c.invoiceCategory}” faturaları` : ""}
                   </span>
                 </span>
-                <IconButton label={`${c.name} kategorisini düzenle`} onClick={() => setCatEdit(c)}>
-                  <Pencil size={15} />
-                </IconButton>
+                {kategoriNotu ? null : (
+                  <IconButton label={`${c.name} kategorisini düzenle`} onClick={() => setCatEdit(c)}>
+                    <Pencil size={15} />
+                  </IconButton>
+                )}
               </li>
             ))}
           </ul>

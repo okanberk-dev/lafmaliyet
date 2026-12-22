@@ -8,11 +8,13 @@ import { genitive } from "@/lib/recipe-change";
 import { toMinor } from "@/lib/site-menu/slot";
 import { namedTill, zFormBranch } from "@/lib/branches";
 import { adminActor } from "@/lib/roles";
+import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { formBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadTillScope } from "@/server/data/till-scope";
 import { getDb } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { markPos, undoPos } from "@/server/prices/pos-marks";
 
@@ -57,11 +59,12 @@ const posText = (r: { label: string; price: number }) => `${r.label} ${tl(r.pric
  */
 export async function markPosDone(items: z.input<typeof zPosDone>, branchId?: string | null) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     const data = zPosDone.parse(items);
     const till = await formBranch(zFormBranch.parse(branchId), "till", { requireExplicit: true });
     // Kasadaki fiyatlar şubenin para biriminde gösterilemiyorsa işaretlenmez (P3; src/lib/ekran-para.ts)
     await paraAcikOlmali("/panel/kasa/fiyatlar", till);
+    // yönetici-kapsamı: sube işaretin kasası formBranch'ten (kişinin şubeleri)
     if (me.role !== "admin" && (await loadTillScope(undefined, undefined, till)).asilpos) throw new UserError("Kasada AsilPOS kullanılıyor: fiyatı AsilPOS'ta yönetici değiştirir, işaretlemeniz gerekmez");
     const r = await markPos(getDb(), { id: me.id, name: me.name, role: me.role }, data, new Date(), till);
     if (r.done.length) await logActivity(me, "Kasaya işlendi", `${await tillPrefix(till)}${r.done.map(posText).join(", ")}`);
@@ -81,11 +84,15 @@ export async function markPosDone(items: z.input<typeof zPosDone>, branchId?: st
  */
 export async function undoPosMarks(ids: z.input<typeof zUndo>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     const data = zUndo.parse(ids);
     // Şubeye kilitli personel yalnız kendi şubesinin işaretini geri alır (hesabı sonradan başka şubeye kilitlenmiş olsa da)
+    const kapsam = kapsamliKisiOf(me);
+    // yönetici-kapsamı: sube sınırlı yönetici aşağıda işaretin şubesiyle
     const refusals = new Map(me.role === "admin" ? [] : await Promise.all((await listBranches()).map(async (b) => [b.id, await staffBranchRefusal(me, b.id)] as const)));
-    const r = await undoPos(getDb(), { id: me.id, name: me.name, role: me.role }, data, new Date(), (id) => refusals.get(id) ?? null);
+    const r = await undoPos(getDb(), { id: me.id, name: me.name, role: me.role }, data, new Date(), (id) =>
+      kapsam ? (yoneticiSubeyiGorur(kapsam, id) ? null : KAPSAM_METINLERI.tr.KAYIT) : (refusals.get(id) ?? null),
+    );
     if (!r.undone.length && r.refused.length) throw new UserError(r.refused[0].reason);
     if (r.undone.length) {
       // Başkasının işaretiyse kimin olduğu yazılır: "Latte M 205 ₺ (Ayşe'nin işareti)"; birden çok kasada şube önde

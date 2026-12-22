@@ -4,7 +4,7 @@ import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 
 import { channelNameResolver } from "@/app/panel/tedarikciler/logic";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, kapsamKasalari, monthWriteLock, yabanciParaKapsami, tumuDisindakiSubeIdleri, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, kapsamKasalari, monthWriteLock, yabanciParaKapsami, tumuDisindakiSubeIdleri, type BranchScope, tumuMu, kapsamIcerir, ONLINE_BRANCH_ID } from "@/lib/branches";
 import { parsePayrollSettings, PAYROLL_SETTINGS_KEY } from "@/lib/bordro/settings";
 import { TILL_RECENT_DAYS } from "@/lib/calc/ay-sonu";
 import { activeFromRange, createModel, currentMonthTR, type ModelOptions } from "@/lib/calc/engine";
@@ -30,6 +30,7 @@ import { invoiceAccountDates, loadClosedPeriods } from "@/server/closed-period";
 import { loadCountGroups, loadIngredientCategories } from "@/server/ingredient-lists";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { kapsamliKisiOf, ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 import { loadSplitLines } from "./invoice-split";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -90,7 +91,7 @@ async function readDataset(): Promise<Dataset> {
   // İşletme geneli giderler alanının kipi (şube ayrımı parça 6): "Yalnız not" kipinde tek şube seçiliyken işletme geneli
   // giderlerin tutarı yazılmaz (sharedCostsHidden; şubenin kârı değişmez, işletme geneli zaten ona girmez)
   const [scope, branches, writeBranch, posTills, sharedMode] = await Promise.all([currentBranchScope(), listBranches(), currentWriteBranch(), loadPosTills(db), currentBranchView("ortak_gider")]);
-  const branch = scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null);
+  const branch = tumuMu(scope) ? null : (branches.find((b) => b.id === scope) ?? null);
   // "Tümü" yalnız ana para birimini toplar (P4; docs/SUBE.md › Tümü ve para birimi): para birimi başka olan şubenin (Nairobi,
   // KES) ay satırı, satışı, kasası, gideri, sabit gideri, personeli, sayımı ve zayisi "Tümü"ye girmez (paraBranchWhere);
   // o şube seçiliyken yalnız kendi verisi, işletme geneli kayıt yok (`yabanci`). Yabancı şube yokken koşul eklenmez
@@ -98,7 +99,13 @@ async function readDataset(): Promise<Dataset> {
   const yabanci = yabanciParaKapsami(scope, branches);
   // Yabancı para birimli şubede işletme geneli giderler hiç yazılmaz (sharedShownFor ile aynı): "İşletme geneli payı (bilgi)"
   // satırı Türk lirası tutarı şilin ekranına taşımaz, kip "Tutarla göster" olsa da
-  const sharedHidden = sharedCostsHidden(branch !== null, sharedMode) || yabanci;
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli kayıt yalnız bütün Türk lirası şubeleri onunsa; öbür hesaplarda true
+  const ortak = ortakGorunur();
+  // Kafelerin ortak kataloğu (ürün, hammadde, reçete): şubelerinde ne kafe ne online kanal olan sınırlı yöneticide okunmaz
+  // (mağazanın ürünleri kendi kataloğundadır, src/server/perakende)
+  const katalogYok = kapsamliKisiOf() !== null && !branches.some((b) => b.kind === "online" || isTuruOf(b.businessType) === "kafe");
+  const katalog = <T,>(sorgu: PromiseLike<T[]>): PromiseLike<T[]> => (katalogYok ? Promise.resolve([]) : sorgu);
+  const sharedHidden = sharedCostsHidden(branch !== null, sharedMode) || yabanci || (branch !== null && !ortak);
   const [
     storedSettings,
     settingVersions,
@@ -139,11 +146,11 @@ async function readDataset(): Promise<Dataset> {
   ] = await Promise.all([
     loadBaseSettings(db),
     // Ay bazlı ayarların sürümleri (docs/AYARLAR.md): motor her ayı kendi ayarıyla hesaplar
-    loadSettingVersions(db, scope === ALL_BRANCHES ? undefined : scope),
-    db.select().from(s.ingredients).orderBy(asc(s.ingredients.sortOrder), asc(s.ingredients.id)),
-    db.select().from(s.categories).orderBy(asc(s.categories.sortOrder)),
-    db.select().from(s.products).orderBy(asc(s.products.sortOrder), asc(s.products.id)),
-    db.select().from(s.recipeItems).orderBy(asc(s.recipeItems.sortOrder), asc(s.recipeItems.id)),
+    loadSettingVersions(db, tumuMu(scope) ? undefined : scope),
+    katalog(db.select().from(s.ingredients).orderBy(asc(s.ingredients.sortOrder), asc(s.ingredients.id))),
+    katalog(db.select().from(s.categories).orderBy(asc(s.categories.sortOrder))),
+    katalog(db.select().from(s.products).orderBy(asc(s.products.sortOrder), asc(s.products.id))),
+    katalog(db.select().from(s.recipeItems).orderBy(asc(s.recipeItems.sortOrder), asc(s.recipeItems.id))),
     db.select().from(s.months).where(paraBranchWhere(s.months.branchId, scope, branches)).orderBy(asc(s.months.month)),
     db.select().from(s.salesLines).where(paraBranchWhere(s.salesLines.branchId, scope, branches)).orderBy(asc(s.salesLines.sortOrder), asc(s.salesLines.id)),
     // Faturanın şubesi (docs/SUBE.md › Faturanın şubesi): tek şube seçiliyken o şubenin faturaları; bilinçli işletme geneli
@@ -219,7 +226,8 @@ async function readDataset(): Promise<Dataset> {
       .where(and(eq(s.shifts.kind, "work"), branchWhere(s.shifts.branchId, scope))),
     // laffogato.net online satışları (ay başına kayıt; docs/SITE-SATIS.md): işletmenin cirosu, şubelerin değil. "Tümü"de
     // ve online kanal seçiliyken okunur; fiziksel şube seçiliyken yok
-    scope === ALL_BRANCHES || branch?.kind === "online" ? loadSiteSales() : Promise.resolve([]),
+    // Sitenin satışı online kanalın: kapsamlı yöneticinin kümesinde kanal varsa
+    kapsamIcerir(scope, ONLINE_BRANCH_ID) || branch?.kind === "online" ? loadSiteSales() : Promise.resolve([]),
     // Süren ayda yüklenen satış listesinin son günü (src/lib/sales-coverage.ts): ayın ortak kaydı ve şube şube kayıt
     db
       .select({ key: s.integrationState.key, value: s.integrationState.value })
@@ -236,14 +244,17 @@ async function readDataset(): Promise<Dataset> {
       .where(and(eq(s.staffRequests.kind, "kasa-gec"), eq(s.staffRequests.status, "pending")))
       .then(async (rows) => {
         const branchOf = await requestBranches(db, rows);
-        return rows.map((r) => ({ day: r.day, branchId: branchOf.get(r.id) ?? null }));
+        return rows.map((r) => ({ day: r.day, branchId: branchOf.get(r.id) ?? null })).filter((r) => satirGorunur(r.branchId));
       }),
     // Kapalı işaretli günler (özel günlerin `kapali` satırı): ay bilgisinde eksik sayılmaz, ayrı yazılır
     // Şubesiyle (boş = işletme geneli): şubenin ayında yalnız kendi kapalı günleri ve işletme geneli sayılır (KP-05)
     db
       .select({ kind: s.specialDays.kind, dateFrom: s.specialDays.dateFrom, dateTo: s.specialDays.dateTo, branchId: s.specialDays.branchId })
       .from(s.specialDays)
-      .where(eq(s.specialDays.kind, "kapali")),
+      .where(eq(s.specialDays.kind, "kapali"))
+      // Bütün şubelerin kapalı günü (şubesiz) her şubenindir: sınırlı yöneticide de okunur; öbür şubenin kapalı günü değil
+      // yönetici-kapsamı: genel şubesiz kapalı gün her şubeye uygulanır
+      .then((rows) => rows.filter((r) => r.branchId === null || satirGorunur(r.branchId))),
     // Çalışma takvimi seçili şubenin (şube ayarı isletme.takvim; "Tümü"de ve online kanalda varsayılan şubenin)
     resolveBranchSetting(CALENDAR_GROUP, scope, db),
     // Kapalı dönemler (docs/DONEM-KAPANISI.md): kapanıştan sonra kapalı aya düşen fatura ve harcama hiçbir hesaba girmez,
@@ -261,6 +272,7 @@ async function readDataset(): Promise<Dataset> {
   const allSwitchDays = posTills.switchDays;
   // "Tümü"nün kasaları yalnız ana para birimindekiler (P4): yabancı para birimli şubenin AsilPOS günü "Tümü"de sayılmaz
   const viewSwitchDays: SwitchDays =
+    // yönetici-kapsamı: sube genel "Tümü"; küme scopeSwitchDays ile yalnız kendi kasaları
     scope === ALL_BRANCHES && yabanciIds.size ? Object.fromEntries(Object.entries(allSwitchDays).filter(([id]) => !yabanciIds.has(id))) : scopeSwitchDays(allSwitchDays, scope);
   // Ayda açık gün seçili şubenin (şube ayarı isletme.takvim; "Tümü"de ve online kanalda varsayılan şubenin). Taban
   // ayarlar sürümsüz; veri kümesinin `settings`'i bu ayınkiler (ay bazlı anahtarlar bu ayda geçerli sürümden,
@@ -275,7 +287,8 @@ async function readDataset(): Promise<Dataset> {
   // not" kipindeyken işletme geneli kalem şubenin görünümüne hiç gelmez (Sabit giderler listesi, dışa aktarım; parça 6)
   // "Tümü"de yabancı para birimli şubenin kalemi düşer, o şube seçiliyken işletme geneli kalem gelmez (P4)
   const fixedInScope = fixedExpenses.filter((f) =>
-    branch === null ? f.branchId === null || !yabanciIds.has(f.branchId) : f.branchId === null ? !sharedHidden : f.branchId === branch.id,
+    // yönetici-kapsamı: isletme şubesiz kalem yalnız işletme geneli de onunsa (satirGorunur); öbür şubenin kalemi hiç
+    satirGorunur(f.branchId) && (branch === null ? f.branchId === null || !yabanciIds.has(f.branchId) : f.branchId === null ? !sharedHidden : f.branchId === branch.id),
   );
   const fixedIds = new Set(fixedInScope.map((f) => f.id));
   const allFixedIds = new Set(fixedExpenses.map((f) => f.id));
@@ -285,7 +298,10 @@ async function readDataset(): Promise<Dataset> {
   // Türk lirası) ve silinmiş kalemin hücresi işletme genelidir, şilin hesabına girmez (P4)
   const ownFixedCell = (rowKey: string) => fixedIds.has(Number(/^(?:fixed|stopaj):(\d+)$/.exec(rowKey)?.[1]));
   const pnlInScope =
-    branch === null
+    // Elle yazılan hücreler (pnl_entries şubesizdir) işletme genelidir: sınırlı yöneticide yalnız kendi sabit giderlerininki
+    !ortak
+      ? pnlEntries.filter((e) => ownFixedCell(e.rowKey))
+      : branch === null
       ? droppedFixed.size
         ? pnlEntries.filter((e) => !droppedFixed.has(Number(/^(?:fixed|stopaj):(\d+)$/.exec(e.rowKey)?.[1])))
         : pnlEntries
@@ -311,7 +327,7 @@ async function readDataset(): Promise<Dataset> {
   // şubenin kaydından (writeCoverage; "Tümü"de Tuzla'nın)
   const storedCoverage = (key: string) => coverageRows.find((r) => r.key === key)?.value;
   const coverageOf = (branchId: string | null) => readCoverage(storedCoverage(SALES_COVERAGE_KEY), storedCoverage(SALES_COVERAGE_BRANCH_KEY), branchId);
-  const coverage = coverageOf(scope === ALL_BRANCHES ? null : scope);
+  const coverage = coverageOf(tumuMu(scope) ? null : scope);
   const tillCoverage = (branchId: string) => coverageOf(branchId);
   // Yurt dışı mağazasının listesi elle satırlardır: geçiş ayında geçiş gününden önce biter (magazaKapsami)
   const listeKapsami = yabanci && isTuruOf(branch?.businessType) === "perakende" ? (b: string) => magazaKapsami(tillCoverage(b), settings.asilposGecisGunu) : tillCoverage;
@@ -320,7 +336,7 @@ async function readDataset(): Promise<Dataset> {
   // "Tümü"de ayın dönemi şubelerin en kısa listesiyle (bulgu 62): ModPOS'ta kalan şubelerin (Tuzla) listesi ve kasa
   // raporu olan ayları, şubenin kendi kaydıyla. Şube seçiliyken yok (görünümün kendi kaydı)
   const others =
-    scope === ALL_BRANCHES
+    tumuMu(scope)
       ? otherBranchLists({ switchDays: viewSwitchDays, salesLines, reportDays: reportRows, coverageOf: (b) => coverageOf(b) })
       : [];
   const [sales, asilposIkram, asilposWorked, legacyNames] = await Promise.all([
@@ -562,7 +578,7 @@ async function readDataset(): Promise<Dataset> {
       branchId: x.branchId,
     })),
     shifts: shiftDays,
-    staffVersions: staffVersions.map((v) => ({ id: v.id, staffId: v.staffId, fromMonth: v.fromMonth, netSalary: v.netSalary, extras: v.extras, mealCard: v.mealCard, dailyWage: v.dailyWage })),
+    staffVersions: (kapsamliKisiOf() ? staffVersions.filter((v) => staff.some((x) => x.id === v.staffId)) : staffVersions).map((v) => ({ id: v.id, staffId: v.staffId, fromMonth: v.fromMonth, netSalary: v.netSalary, extras: v.extras, mealCard: v.mealCard, dailyWage: v.dailyWage })),
     payrollSettings: (({ periodStart, overrides }) => ({ periodStart, overrides }))(parsePayrollSettings(storedCoverage(PAYROLL_SETTINGS_KEY))),
     fixedExpenses: fixedInScope.map((f) => ({
       id: f.id,
@@ -607,7 +623,8 @@ async function readDataset(): Promise<Dataset> {
       qty: e.qty,
       unitPrice: e.unitPrice,
     })),
-    purchaseQuantities: purchaseQuantities.map((p) => ({
+    // Alım miktarları işletme genelidir (şube sütunu yok): sınırlı yöneticide yalnız bütün Türk lirası şubeleri onunsa
+    purchaseQuantities: (ortak ? purchaseQuantities : []).map((p) => ({
       month: p.month,
       ingredientId: p.ingredientId,
       qty: p.qty,

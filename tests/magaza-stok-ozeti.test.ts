@@ -436,8 +436,8 @@ test("indirme: deneme özetinde dosya adı ve ilk satır deneme der; dosya adı 
 test("indirme kaynağı: eylem stok.onay kapısıyla, yazmaz; düğme yalnız özet ve satır varken; dosya yazıcısı istemciye gitmez", () => {
   const eylem = read("src/server/actions/magaza-stok-ozeti.ts");
   assert.match(eylem, /^"use server";/);
-  assert.match(eylem, /const me = await requireCan\("stok\.onay"\);/);
-  assert.match(eylem, /stokOzetiDosyasi\(\s*\{ id: me\.id, name: me\.name, role: me\.role, branchId: me\.branchId \?\? null \}/, "kişi oturumdan");
+  assert.match(eylem, /const me = await requireCan\("stok\.onay", "sube"\);/);
+  assert.match(eylem, /stokOzetiDosyasi\(\s*magazaKisisiOf\(me\)/, "kişi oturumdan (yöneticinin şube kapsamıyla)");
   assert.doesNotMatch(eylem, /revalidatePath|updateTag|\.insert\(|\.update\(|\.delete\(/, "yalnız okur");
   const dugme = read("src/components/magaza/stok-ozeti-indir.tsx");
   assert.match(dugme, /^"use client";/);

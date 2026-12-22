@@ -560,6 +560,7 @@ function MonthNoteDialog({
   locked: string | null;
   onClose: () => void;
 }) {
+  // yönetici-kapsamı: muaf notun yazılacağı şube yok, yetki kararı değil
   const readOnly = branchId === null;
   const formId = useId();
   const [text, setText] = useState(note ?? "");

@@ -227,7 +227,7 @@ test("sürüm 3: kilidin anahtarı motorun rakam değişikliğiyle birebir; Tuzl
 
 test("bağlantı pini: eylem yalnız yönetici, satır kilidiyle okur, yazmadan önce aynı işlemde kilitten geçer, birleştirerek yazar", () => {
   const src = read("src/server/actions/payroll-settings.ts");
-  assert.match(src, /const me = await requireAdmin\(\);/);
+  assert.match(src, /const me = await requireAdmin\((?:"isletme")?\);/);
   assert.match(src, /pg_advisory_xact_lock\(hashtext\(\$\{PAYROLL_SETTINGS_KEY\}\)\)/);
   assert.match(src, /\.for\("update"\)/);
   assert.match(src, /payrollSettingsProblem\(input, todayTR\(\), stored\)/);

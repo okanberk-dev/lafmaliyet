@@ -7,7 +7,7 @@ import { createPosMappingIndex } from "@/lib/calc/pos-paste";
 import { buildSaleItemIndex, posDaySchema, posZSchema, resolvePosLine, siteSlotKey, yabanciPosLine, type PosIptal } from "@/lib/asilpos/day";
 import { iptalWasteLines, asilposCompKind, asilposLineKind, asilposZKinds, type AsilposIkramData, type AsilposIkramLine, type AsilposZKinds } from "@/lib/asilpos/ikram";
 import { isAsilposDay } from "@/lib/asilpos/switch";
-import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
+import { type BranchRow, tumuMu } from "@/lib/branches";
 import { countedTillIds, earliestSwitchDay, singleTill, switchDayFor, tillDayKey, type SwitchDays } from "@/lib/pos/tills";
 import { productLabel } from "@/lib/waste";
 import { currentBranches, currentBranchScope, currentTillBranch, paraBranchWhere } from "@/server/branch-scope";
@@ -65,7 +65,7 @@ export async function loadAsilposIkram(
   const subeler = kutuk ?? (tills.length ? await currentBranches() : []);
   // Şube verilirse yalnız o şubenin gün sonları (tek kasanın günü); yoksa seçili şube ("Tümü"de ana para birimindekiler)
   const scope = branchId !== undefined ? null : await currentBranchScope();
-  const sube = scope === null ? undefined : paraBranchWhere(s.posDayReports.branchId, scope, scope === ALL_BRANCHES ? subeler : []);
+  const sube = scope === null ? undefined : paraBranchWhere(s.posDayReports.branchId, scope, tumuMu(scope) ? subeler : []);
   const perTill = or(...tills.map((id) => and(eq(s.posDayReports.branchId, id), gte(s.posDayReports.date, fromOf(id)))));
   const [rows, linked, mappings, saleRows] = await Promise.all([
     tills.length

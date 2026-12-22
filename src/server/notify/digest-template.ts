@@ -500,7 +500,8 @@ export function branchDigestNote(branch: string): string {
  * girmez. `extras` verilmezse (ya da kutusuzsa) e-posta eskisiyle birebir aynı.
  *
  * `branch` (şube kapsamı C P1-11): adresi tek şubeye bağlı alıcının e-postası; konu şubenin adıyla başlar ("Marina:
- * Ödeme hatırlatması: …"), kartın üstü şubeyi ve kapsamı söyler. Verilmezse (bütün şubeler) e-posta eskisiyle aynı.
+ * Ödeme hatırlatması: …"), kartın üstü şubeyi ve kapsamı söyler. Verilmezse (bütün şubeler) e-posta eskisiyle aynı. `note`:
+ * kartın üstündeki kapsam notu, şube adı olmadan da ("Türk lirası şubeleri" grubu; src/lib/notify-recipients.ts ANA_GRUP_NOTU).
  */
 export function renderDigest(
   rows: { item: UpcomingItem; stage: NotifyStage }[],
@@ -510,10 +511,11 @@ export function renderDigest(
   system?: DigestSystem | null,
   extras?: DigestExtras | null,
   branch?: string | null,
+  note?: string,
   marka?: EpostaMarkasi,
 ) {
   // Türk lirası grupları (firmaya giden e-posta, Tuzla ve Marina'ya bağlı alıcılar, deneme): ana para biriminin işlevleri
-  return renderDigestPara({ para: ANA_PARA_BICIMI, rows, today, invoices, prices, system, extras, branch, marka });
+  return renderDigestPara({ para: ANA_PARA_BICIMI, rows, today, invoices, prices, system, extras, branch, note, marka });
 }
 
 /** Sabah özetinin girdisi: `para` zorunlu (varsayılanı yok); `note` kartın üstündeki kapsam notu (verilmezse şube grubunun notu) */
@@ -526,6 +528,7 @@ export interface DigestRender {
   system?: DigestSystem | null;
   extras?: DigestExtras | null;
   branch?: string | null;
+  /** Kartın üstündeki kapsam notu; verilmezse şube grubununki, o da yoksa yok */
   note?: string;
   /** Kapsamdaki şubelerin markası (src/lib/eposta-marka.ts kapsaminMarkasi); verilmezse L'Affogato */
   marka?: EpostaMarkasi;
@@ -580,6 +583,7 @@ export function renderDigestPara({ para: pb, rows, today, invoices, prices, syst
           ? `Sabah özeti: ${[lead[0], ...tail.filter((_, i) => i !== lead[1])].filter(Boolean).join(" · ")}`
           : `Sabah özeti: ${zamPart ?? boxLast ?? "bugün yeni bir şey yok"}`;
   const subject = branch ? `${branch}: ${subjectOf}` : subjectOf;
+  const kapsamNotu = scopeNote ?? (branch ? branchDigestNote(branch) : null);
   const total = rows.reduce((a, r) => a + (r.item.amount ?? 0), 0);
   const link = `${APP_URL}/panel/hatirlaticilar`;
   const boxHeadline = com?.headline || kon?.headline || apv?.headline || doc?.headline || null;
@@ -740,7 +744,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
     marka,
     card: [
       heading(headline, { eyebrow: `${rows.length ? "Günlük ödeme hatırlatması" : "Günlük sabah özeti"}${branch ? ` · ${branch}` : ""}` }),
-      branch ? para(scopeNote ?? branchDigestNote(branch), { top: 10, muted: true, size: 14 }) : "",
+      kapsamNotu ? para(kapsamNotu, { top: 10, muted: true, size: 14 }) : "",
       pills ? `<div style="margin-top:16px">${pills}</div>` : "",
       systemSection,
       sections,
@@ -758,7 +762,7 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
   const text = [
     `${MARKA_ADI[marka ?? "laffogato"]} · ${dateTR(today)}`,
     subject,
-    ...(branch ? [scopeNote ?? branchDigestNote(branch)] : []),
+    ...(kapsamNotu ? [kapsamNotu] : []),
     ...(rows.length ? [`Toplam ${pb.money(total)}`] : []),
     ...(sys ? ["", `Sistem uyarıları (${sys.items.length})`, ...sys.items.map((i) => `- ${i.title}: ${i.body}`), `Günlük işler: ${JOBS_LINK}`] : []),
     ...STAGE_ORDER.filter((st) => counts[st]).flatMap((st) => [

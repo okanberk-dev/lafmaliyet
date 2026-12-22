@@ -54,8 +54,9 @@ import { logActivity } from "@/server/actions/log";
 import { resolvePosCaller } from "@/server/asilpos/branch";
 import { readMenuDurumu } from "@/server/asilpos/menu";
 import { createLimiter } from "@/server/auth/rate-limit";
-import { listBranches } from "@/server/branches";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { yoneticiKitlesi } from "@/server/notify/reachable";
 import { cancelPanelBranchPrice, writePanelBranchPrice } from "@/server/menu/sale-items";
 import { CHANGED_ERROR } from "@/server/prices/batch";
 import { cancelBranchPrice, writeBranchPrice } from "@/server/prices/branch-write";
@@ -153,18 +154,21 @@ export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env
   const parsed = parseUzaktanIstek(req.body);
   if (!parsed.ok) return yanit(parsed.hata);
   const istek = parsed.istek;
-  const branch = (await listBranches(db)).find((b) => b.id === istek.branch && b.active && b.kind === "fiziksel");
+  // yönetici-kapsamı: tam-kutuk makine ucu, oturumu yok; kişinin şubeleri aşağıda ayrıca sorulur
+  const branch = (await listBranchesTam(db)).find((b) => b.id === istek.branch && b.active && b.kind === "fiziksel");
   if (!branch) return yanit(hata(400, "Şube açık bir şube değil", "invalid", { field: "branch" }));
   // Para birimi Türk lirası olmayan şube (Kenya; P9): kalemin tabanı ve Uzaktan'ın tutarları Türk lirası. O şubenin fiyatı
   // buradan okunmaz ve yazılmaz (lira tabanı şilin diye gösterilmez, sabitlenmez); fiyat ekranlarıyla birlikte açılır (P10)
   if (!anaParaSubesi(branch)) return yanit(hata(400, UZAKTAN_YABANCI_PARA, "invalid", { field: "branch" }));
   if (!(UZAKTAN_ROLLERI as readonly string[]).includes(istek.actor.role)) return yanit(hata(403, "Fiyatı yalnız sahip ya da yönetici değiştirir", "not_admin"));
   const [user] = await db
-    .select({ id: s.users.id, name: s.users.name })
+    .select({ id: s.users.id, name: s.users.name, gorur: yoneticiKitlesi(branch.id).mapWith(Boolean) })
     .from(s.users)
     .where(and(sql`lower(${s.users.email}) = ${istek.actor.email}`, eq(s.users.active, true), eq(s.users.role, "admin")))
     .limit(1);
   if (!user) return yanit(hata(403, "Bu e-posta Asil yönetim panelinde etkin bir yönetici değil: fiyat panelde yönetici olan kişiyle değişir", "not_admin"));
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md) yalnız kendi şubesinin fiyatını okur ve yazar; kod aynı, kasa değişmez
+  if (!user.gorur) return yanit(hata(403, "Bu şube bu yöneticinin şubeleri arasında değil", "not_admin"));
 
   if (istek.op === "oku") return oku(db, istek, branch, now);
   if (!limiter.hit(istek.actor.email, now.getTime())) return yanit(hata(429, "Çok sık fiyat değiştirildi; biraz sonra tekrar deneyin", "rate_limited", { retryAfter: 600 }));
@@ -490,6 +494,21 @@ async function tabaniIzleyenler(
   return { others, followers: homeFollowers({ base: k.base, others, slots, at: t, next }) };
 }
 
+/**
+ * Şubelerle sınırlı yönetici (docs/ROLLER.md): Tuzla'nın fiyatı (yazım, sabitleme, bekleyen satırın iptali) onun olmayan bir
+ * şubeyi de etkiliyorsa yazılmaz, seçimi ve Uzaktan'daki rolü ne olursa olsun; etkilenen şube söylenmez. Kod `not_admin`,
+ * kasanın ve Uzaktan'ın bildiği kod. Bütün şubeleri gören yöneticide null, bugünkü kural sürer
+ */
+async function kapsamDisiIzleyen(db: DB, kisi: { id: number }, izleyen: { followers: readonly { id: string }[] }, sube: { name: string }): Promise<UzaktanYaniti | null> {
+  if (!izleyen.followers.length) return null;
+  const [r] = await db
+    .select({ hepsi: sql`${and(...izleyen.followers.map((f) => yoneticiKitlesi(f.id)))}`.mapWith(Boolean) })
+    .from(s.users)
+    .where(eq(s.users.id, kisi.id));
+  if (r?.hepsi) return null;
+  return yanit(hata(403, `${sube.name} fiyatı bu üründe bu yöneticinin şubeleri dışındaki bir şubeyi de etkiler; hiçbir şey değişmedi. Asıl yöneticiye başvurun`, "not_admin"));
+}
+
 const subeAdlari = (subeler: readonly { ad: string }[]) => subeler.map((b) => b.ad).join(", ");
 
 /**
@@ -587,6 +606,8 @@ async function tabanYaz(
   const kip = takipciKipi(istek);
 
   const izleyen = await tabaniIzleyenler(db, k, degisecek, next, Date.now());
+  const kapali = await kapsamDisiIzleyen(db, kisi, izleyen, sube);
+  if (kapali) return { yanit: kapali };
   if (izleyen.followers.length) {
     const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
     const adlar = subeAdlari(etkilenen);
@@ -683,6 +704,8 @@ async function tabanZamanliYaz(
   const next = { priceMinor: want.M, priceMinorL: want.L };
   const kip = takipciKipi(istek);
   const izleyen = await tabaniIzleyenler(db, k, degisecek, next, at);
+  const kapali = await kapsamDisiIzleyen(db, kisi, izleyen, sube);
+  if (kapali) return { yanit: kapali };
   if (izleyen.followers.length) {
     const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
     const adlar = subeAdlari(etkilenen);
@@ -767,6 +790,8 @@ async function iptal(db: DB, istek: UzaktanIptal, branch: { id: string; name: st
     const olmadan = branchPriceAt(k.base, k.rows.filter((r) => r !== satir), t);
     const boylar = degisenBoylar(olmadan, { M: ile.priceMinor, L: ile.priceMinorL });
     const izleyen = await tabaniIzleyenler(db, k, boylar, olmadan, t);
+    const kapali = await kapsamDisiIzleyen(db, kisi, izleyen, branch);
+    if (kapali) return kapali;
     if (izleyen.followers.length && istek.actor.role !== UZAKTAN_BIRLIKTE_ROLU) {
       const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
       const adlar = subeAdlari(etkilenen);

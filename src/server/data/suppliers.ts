@@ -5,7 +5,7 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
 import { groupSuppliers, summarize, supplierHref, supplierResolver, type PaymentMethod, type SupplierCard, type SupplierGroup, type SupplierRef } from "@/app/panel/tedarikciler/logic";
 import type { PayeeCard } from "@/lib/payment-list";
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
 import { addDays, todayTR } from "@/lib/reminders";
 import { accountOf, type CariAccount } from "@/lib/cari/account";
 import type { CariMethod } from "@/lib/cari/balance";
@@ -16,6 +16,7 @@ import { candidateOf, linkCandidates } from "@/lib/cari/match";
 import { DEFAULT_PARASUT_ACCOUNT, parasutKey } from "@/lib/parasut/accounts";
 import { getDb, schema as s } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
+import { kapsamKosuluOrtak } from "@/server/kapsam-kosulu";
 import { loadNotifySettings } from "@/server/notify/settings";
 
 import { loadCardEntries } from "./cari-entries";
@@ -61,6 +62,7 @@ export async function loadSupplierRefs(): Promise<SupplierRef[]> {
     .select({ supplier: s.invoices.supplier, supplierTaxNumber: s.invoices.supplierTaxNumber, date: sql<string>`max(${s.invoices.date})` })
     // para-kapsamı: tedarikçi ve cari işletme genelidir, Türk lirası (yabancı para birimli şubede kapalı, P3)
     .from(s.invoices)
+    .where(kapsamKosuluOrtak(s.invoices.branchId))
     .groupBy(s.invoices.supplier, s.invoices.supplierTaxNumber);
 }
 
@@ -165,7 +167,7 @@ const LEDGER_COLUMNS = {
 
 export async function loadLedgerInvoices() {
   // para-kapsamı: tedarikçi ve cari işletme genelidir, Türk lirası (P3)
-  return getDb().select(LEDGER_COLUMNS).from(s.invoices).orderBy(desc(s.invoices.date), desc(s.invoices.id));
+  return getDb().select(LEDGER_COLUMNS).from(s.invoices).where(kapsamKosuluOrtak(s.invoices.branchId)).orderBy(desc(s.invoices.date), desc(s.invoices.id));
 }
 
 export type LedgerRow = Awaited<ReturnType<typeof loadLedgerInvoices>>[number];
@@ -246,7 +248,7 @@ export type LedgerGroup = SupplierGroup<LedgerRow, SupplierCard> & {
 export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts: { keepAll?: boolean; shared?: boolean } = {}) {
   const [cards, invoices, notify, entries, cats] = await Promise.all([loadSupplierCards(), loadLedgerInvoices(), loadNotifySettings(), loadCardEntries(), loadInvoiceCategories(getDb())]);
   const today = todayTR();
-  const single = scope === ALL_BRANCHES ? null : scope;
+  const single = tumuMu(scope) ? null : scope;
   // İşletme geneli kayıtlar (işletme geneli fatura, faturasız borç, hesaptaki para) şube kipinde yalnız İşletme geneli kayıtlar
   // alanı "Tutarla göster" kipindeyse bakiyede ve İşletme geneli satırında; "Yalnız not" kipinde (varsayılan) yalnız sayıda
   // (`sharedHidden`; şube ayrımı 2, 2 Aralık 2026). `opts.shared` verilmezse kişinin tercihi (sharedShownFor)

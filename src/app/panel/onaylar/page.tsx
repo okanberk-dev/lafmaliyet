@@ -8,7 +8,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, tillBranches, tumuMu } from "@/lib/branches";
 import { priceProduct } from "@/lib/calc/engine";
 import { evaluateExpression } from "@/lib/calc/expr";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
@@ -16,6 +16,7 @@ import { num } from "@/lib/format";
 import { isUnpriced } from "@/lib/count-item";
 import { defaultNewProductBranches } from "@/lib/menu/branches";
 import { estimateNames, negativeQtyIssue, proposalGroupKey, qtyLabel, sameRecipe, type RecipeSnapshot } from "@/lib/recipe-change";
+import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -84,11 +85,14 @@ async function ReceteDefteriDugmesi() {
 /**
  * Rolün bölümleri (docs/ROLLER.md): müdür yalnız şubesinin kasa ve zayi / ikram isteklerini karara bağlar (bölümler
  * kendi `requireCan("onay")`'ıyla, kartlar şubesine süzülür); öbür şubelerin sayısı, karaoke istekleri, asistanın fiyat
- * önerileri (docs/ASISTAN-SES.md › Fiyat önerisi), reçete önerileri ve son kararlar yöneticinin
+ * önerileri (docs/ASISTAN-SES.md › Fiyat önerisi), reçete önerileri ve son kararlar yöneticinin. Şubelerle sınırlı yönetici
+ * (docs/ROLLER.md) kendi şubelerinin isteklerini ve kararlarını görür; karaoke, fiyat ve reçete bölümleri işletme genelinindir
  */
 async function ApprovalSections() {
-  const me = await requireCan("onay");
+  const me = await requireCan("onay", "sube");
+  // yönetici-kapsamı: sube işletme geneli bölümler aşağıda `isletme` ile
   const admin = me.role === "admin";
+  const isletme = isletmeDuzeyi(me) === "admin";
   return (
     <div className="space-y-6">
       {admin ? (
@@ -104,15 +108,19 @@ async function ApprovalSections() {
       </Suspense>
       {admin ? (
         <>
-          <Suspense fallback={null}>
-            <KaraokeRequests />
-          </Suspense>
-          <Suspense fallback={null}>
-            <FiyatOnerileri />
-          </Suspense>
-          <Suspense fallback={<PageSkeleton rows={6} />}>
-            <ApprovalsContent />
-          </Suspense>
+          {isletme ? (
+            <>
+              <Suspense fallback={null}>
+                <KaraokeRequests />
+              </Suspense>
+              <Suspense fallback={null}>
+                <FiyatOnerileri />
+              </Suspense>
+              <Suspense fallback={<PageSkeleton rows={6} />}>
+                <ApprovalsContent />
+              </Suspense>
+            </>
+          ) : null}
           <Suspense fallback={null}>
             <RecentDecisions />
           </Suspense>
@@ -130,12 +138,13 @@ async function ApprovalSections() {
  * göre (şube ayrımı, 27 Kasım 2026; `proposerScopeWhere`): öbür şubenin personelinin önerileri de sayıya girer
  */
 async function OtherBranchRequests() {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
+  const isletme = isletmeDuzeyi(me) === "admin";
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const [requests, recipesAll, recipesHere] = await Promise.all([
     pendingOutOfScope(getDb(), scope),
-    scope === ALL_BRANCHES ? 0 : countPendingRequests(),
-    scope === ALL_BRANCHES ? 0 : countPendingRequests(scope),
+    tumuMu(scope) || !isletme ? 0 : countPendingRequests(),
+    tumuMu(scope) || !isletme ? 0 : countPendingRequests(scope),
   ]);
   const n = requests + Math.max(0, recipesAll - recipesHere);
   if (!n) return null;
@@ -203,7 +212,7 @@ function economics(model: Model, productId: number, snap: RecipeSnapshot) {
 
 /** Reçete önerileri: değişiklikler ve yeni ürünler (bugünkü fiyatlarla maliyet etkisi), reçetenin son kararları */
 async function ApprovalsContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   // Reçete önerileri önerenin şubesine göre (şube ayrımı; "Tümü"de hepsi)
   const scope = await currentBranchScope();
   const [model, queue, branchRows] = await Promise.all([loadModelOnce(), loadReviewQueue(30, scope), listBranches()]);

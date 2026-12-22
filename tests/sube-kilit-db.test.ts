@@ -47,7 +47,7 @@ describe("Şube kilidi: kimliğiyle açılan kayıt veritabanında", { skip: !UR
   let session: Who | null = null;
   const as = (who: Who) => {
     session = who;
-    return who;
+    return { ...who, subeKapsami: null, anaIsletme: false };
   };
   const DAY = "2099-06-15";
   const NOW = tr("2099-06-15T12:00");

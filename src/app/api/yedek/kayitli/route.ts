@@ -4,7 +4,8 @@ import { parseAutoBackupName } from "@/lib/backup/auto";
 import { sizeText } from "@/lib/backup/format";
 import { contentDisposition } from "@/lib/documents";
 import { logActivity } from "@/server/actions/log";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { openStoredBackupHandle } from "@/server/backup/auto";
 import { backupStore } from "@/server/backup/store";
 
@@ -16,9 +17,13 @@ import { backupStore } from "@/server/backup/store";
  */
 export const maxDuration = 60;
 
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   await connection();
   const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(user);
+  if (kapsamKapali) return kapsamKapali;
+  // yönetici-kapsamı: kapali yedek bütün veritabanı; kapsamKapisi önce reddeder
   if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const name = openStoredBackupHandle(request.nextUrl.searchParams.get("t") ?? "", user.id);
   if (!name) return Response.json({ error: "İndirme bağlantısının süresi doldu. Ayarlar › Yedek'ten yeniden indirin." }, { status: 403 });
@@ -41,4 +46,4 @@ export async function GET(request: NextRequest) {
       "X-Content-Type-Options": "nosniff",
     },
   });
-}
+});

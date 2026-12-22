@@ -22,6 +22,9 @@ yapıcıları), `text.ts` (metinler); e-posta `src/server/notify/weekly-template
 - **Alıcılar:** etkin yönetici hesaplarının giriş e-postaları (daveti kabul edilmemiş hesap hariç). Bildirim adresleri
   almaz: e-posta kâr ve kasa rakamları taşır, personel maliyet görmez. İki yönetici varsa tek
   e-posta ikisine gider. Gönderen sabah e-postasınınki (Gönderim ayarları › Gönderen).
+- **Şubelerle sınırlı yönetici** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): işletme geneli özeti yalnız bütün Türk
+  lirası şubeleri onunsa, yurt dışı şubesinin özetini yalnız o şube onunsa alır. Açma kapama ayarını değiştiremez;
+  "Önizle" yalnız kendisine giden özeti gösterir.
 - **Yalnız canlıda** (`VERCEL_ENV=production`): önizlemeler aynı veritabanını kullanır, haftayı kapatmasın.
 - Sessiz hafta da gider: "Bu hafta dikkat isteyen bir şey yok · Paneldeki kontrollerde bu hafta öne çıkan bir şey
   yok." Hiçbir kaynak okunamadıysa gitmez (boş özet "her şey yolunda" demesin), adım hata olur, ertesi gün yeniden.

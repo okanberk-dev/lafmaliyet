@@ -273,7 +273,7 @@ test("sözleşme: dört yeni araç listenin sonunda; girdileri strict; dar eylem
   const narrow = costs.slice(costs.indexOf("export async function hireStaff"), costs.indexOf("export async function deleteStaffVersion"));
   assert.doesNotMatch(narrow, /saveStaff\(|effectiveFrom: "all"|"all"/);
   for (const fn of ["hireStaff", "setStaffPay", "restoreStaffPay"]) {
-    assert.match(narrow, new RegExp(`export async function ${fn}\\([\\s\\S]*?await requireAdmin\\(\\);\\s*await ekranAcikOlmali\\("/panel/personel"\\);`), fn);
+    assert.match(narrow, new RegExp(`export async function ${fn}\\([\\s\\S]*?await requireAdmin\\((?:"sube")?\\);\\s*await ekranAcikOlmali\\("/panel/personel"\\);`), fn);
   }
   assert.equal((narrow.match(/assertPayMonthsOpen\(tx, /g) ?? []).length, 3);
   assert.equal((narrow.match(/assertLegalClosedKept\(tx, lock, \[data\.id\]\)/g) ?? []).length, 2);

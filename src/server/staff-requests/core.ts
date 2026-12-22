@@ -111,6 +111,7 @@ export async function assertNotHeld(tx: Tx, photoId: number, exceptRequestId?: n
  * fotoğraf başka bir bekleyen istekte olamaz.
  */
 export async function createOrUpdateRequest(tx: Tx, me: Actor, input: RequestInput, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role === "admin") throw new UserError(REQUEST_TEXT.adminDirect);
   if ((RETIRED_REQUEST_KINDS as readonly StaffRequestKind[]).includes(input.kind)) throw new Error(`Kaldırılan istek türü: ${input.kind}`);
   const title = input.title.trim();
@@ -194,6 +195,7 @@ export async function createOrUpdateRequest(tx: Tx, me: Actor, input: RequestInp
  * (tests/helpers/lock-race.ts). Okunan hâl yalnız kilit seçmek içindir; denetimlerin hepsi lockForReview'da, kilit altında.
  */
 export async function peekForReview(tx: Tx, me: Actor, id: number): Promise<StaffRequestRow> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   const [row] = await tx.select().from(s.staffRequests).where(eq(s.staffRequests.id, id)).limit(1);
   if (!row) throw new UserError(REQUEST_TEXT.notFound);
@@ -206,6 +208,7 @@ export async function peekForReview(tx: Tx, me: Actor, id: number): Promise<Staf
  * verildiyse kilitli satır onunla aynı sürümde ve aynı konuda olmalı: konu nesnesi o hâle göre kilitlendi.
  */
 export async function lockForReview(tx: Tx, me: Actor, o: { id: number; seenVersion: number; peeked?: StaffRequestRow }, now = new Date()): Promise<StaffRequestRow> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   const [row] = await tx.select().from(s.staffRequests).where(eq(s.staffRequests.id, o.id)).for("update");
   if (!row) throw new UserError(REQUEST_TEXT.notFound);

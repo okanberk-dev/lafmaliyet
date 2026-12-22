@@ -36,7 +36,7 @@ const zBalance = zMoney.min(-100_000_000, "Tutar çok küçük").max(100_000_000
 /** Elinizdeki para (banka + kasa, bugün): plan bu tutardan başlar; null kaldırır. Eksi olabilir (kredili hesap) */
 export async function saveCashBalance(amount: number | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hatirlaticilar/nakit");
     const value = zBalance.parse(amount);
     const rounded = value === null ? null : kurus(value);
@@ -52,7 +52,7 @@ const zExcluded = z.array(z.string().regex(EXCLUDABLE_KEY, "Geçersiz kalem")).m
 /** Tahmine katılanlar: kapatılan kalemlerin anahtarları (sales, online, salary, sgk, goods, fixed:<id>, expense:<id>) */
 export async function saveCashPlanExcluded(keys: string[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hatirlaticilar/nakit");
     const excluded = [...new Set(zExcluded.parse(keys))];
     await updateState((st) => ({ ...st, excluded }));

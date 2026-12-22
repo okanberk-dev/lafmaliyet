@@ -5,7 +5,7 @@
 
 import { and, asc, eq, gte, inArray, isNull, lte, min, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, BRANCH_REQUIRED, type BranchScope, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_REQUIRED, type BranchScope, tillBranches, tumuMu } from "@/lib/branches";
 import type { AlertList } from "@/lib/checklist-alerts";
 import { businessDate } from "@/lib/cash-report";
 import {
@@ -38,8 +38,10 @@ import {
 } from "@/lib/checklists";
 import { keepUntil } from "@/lib/photo-rules";
 import { addDays } from "@/lib/reminders";
+import { KAPSAM_METINLERI, kapsamliMi, kontrolKaydiAcik, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
+import { kapsamKosulu } from "@/server/kapsam-kosulu";
 
 /*
  * Kontrol listelerinin veritabanı tarafı (docs/KONTROL-LISTELERI.md): şablonlar, günün listeleri, doldurma ekranı,
@@ -148,7 +150,9 @@ export function answerLite(a: AnswerRow): AnswerLite {
  */
 export async function loadTemplates(db: Db, o: { ids?: number[]; runs?: boolean; branch?: BranchScope } = {}): Promise<TemplateDTO[]> {
   const t = s.checklistTemplates;
-  const branch = o.branch && o.branch !== ALL_BRANCHES ? or(eq(t.branchId, o.branch), isNull(t.branchId)) : undefined;
+  // Bütün şubelerin listesi (şubesiz) kapsamlı yöneticiye de açık: kendi şubelerinin kaydını doldurur
+  const sube = o.branch ? kapsamKosulu(t.branchId, o.branch) : undefined;
+  const branch = sube && or(sube, isNull(t.branchId));
   const rows = await db
     .select()
     .from(t)
@@ -216,7 +220,7 @@ async function physicalOf(db: Db, ctx: Pick<DayCtx, "physical">): Promise<{ id: 
 
 function copiesOf(t: Pick<TemplateDTO, "branchId">, scope: BranchScope, physical: readonly { id: string; name: string }[]): ListCopy[] {
   if (t.branchId) return [{ branchId: t.branchId, shared: false, label: null }];
-  const side = scope === ALL_BRANCHES && physical.length > 1;
+  const side = tumuMu(scope) && physical.length > 1;
   return sharedRunBranches(
     scope,
     physical.map((b) => b.id),
@@ -275,6 +279,7 @@ export interface DayCtx {
 }
 
 /** Şablon kişiye görünür mü: şubeli listenin şubesi kişinin göremediği şubelerden değil (DayCtx `gizli`) */
+// yönetici-kapsamı: genel ortak liste her şubenin; satırları kişinin şubelerinden
 const gorunurSablon = (t: Pick<TemplateDTO, "branchId">, ctx: Pick<DayCtx, "gizli">) => !t.branchId || !ctx.gizli?.includes(t.branchId);
 
 /**
@@ -287,19 +292,22 @@ export async function loadChecklistDays(db: Db, days: string[], role: "admin" | 
   const out = new Map<string, ChecklistLite[]>(days.map((d) => [d, []]));
   const scope = ctx.branch ?? ALL_BRANCHES;
   const templates = await loadTemplates(db, { branch: scope });
+  // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
   const visible = templates.filter((t) => t.active && (role === "admin" || t.staffAllowed) && gorunurSablon(t, ctx));
   if (!visible.length || !days.length) return out;
+  // yönetici-kapsamı: genel ortak liste her şubenin; satırları kişinin şubelerinden
   const physical = visible.some((t) => !t.branchId) ? await physicalOf(db, ctx) : [];
   const r = s.checklistRuns;
   // Tek şube seçiliyken yalnız o şubenin kayıtları (bütün şubelerin listesinin öbür şubedeki kaydı okunmaz)
   const runs = await db
     .select()
     .from(r)
-    .where(and(inArray(r.date, days), eq(r.seq, 1), inArray(r.templateId, visible.map((t) => t.id)), scope === ALL_BRANCHES ? undefined : eq(r.branchId, scope)));
+    .where(and(inArray(r.date, days), eq(r.seq, 1), inArray(r.templateId, visible.map((t) => t.id)), kapsamKosulu(r.branchId, scope)));
   const answers = runs.length ? (await db.select().from(s.checklistAnswers).where(inArray(s.checklistAnswers.runId, runs.map((x) => x.id)))).map((a) => ({ runId: a.runId, a: answerLite(a) })) : [];
   for (const day of out.keys()) {
     // Personel: liste personele açılmadan önceki günler (dünkü kayıt, Bugün'ün dünkü listeler satırı) görünmez
     const lists = visible.flatMap((t) => {
+      // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
       if (role !== "admin" && !staffSeesRun(t, day)) return [];
       return copiesOf(t, scope, physical).flatMap((copy) => {
         const run = runs.find((x) => x.templateId === t.id && x.date === day && x.branchId === copy.branchId);
@@ -321,6 +329,7 @@ export async function loadAlertLists(db: Db, day: string, ctx: DayCtx): Promise<
   const templates = (await loadTemplates(db)).filter((t) => t.active && t.staffAllowed);
   if (!templates.length) return [];
   // İşletmenin tamamı: bütün şubelerin listesi her fiziksel şubenin kendi listesi (alıcısı o şubenin vardiyası)
+  // yönetici-kapsamı: genel ortak liste her şubenin; satırları kişinin şubelerinden
   const physical = templates.some((t) => !t.branchId) ? await physicalOf(db, ctx) : [];
   const r = s.checklistRuns;
   const runs = await db
@@ -425,7 +434,9 @@ export interface HistoryList {
 export async function loadHistory(db: Db, from: string, to: string, role: "admin" | "staff", ctx: DayCtx): Promise<{ day: string; lists: HistoryList[] }[]> {
   const scope = ctx.branch ?? ALL_BRANCHES;
   const templates = await loadTemplates(db, { branch: scope });
+  // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
   const visible = templates.filter((t) => (role === "admin" || t.staffAllowed) && gorunurSablon(t, ctx));
+  // yönetici-kapsamı: genel ortak liste her şubenin; satırları kişinin şubelerinden
   const physical = visible.some((t) => !t.branchId) ? await physicalOf(db, ctx) : [];
   const r = s.checklistRuns;
   const runs = visible.length
@@ -433,14 +444,16 @@ export async function loadHistory(db: Db, from: string, to: string, role: "admin
         .select()
         .from(r)
         .where(
-          and(gte(r.date, from), lte(r.date, to), eq(r.seq, 1), inArray(r.templateId, visible.map((t) => t.id)), scope === ALL_BRANCHES ? undefined : eq(r.branchId, scope)),
+          and(gte(r.date, from), lte(r.date, to), eq(r.seq, 1), inArray(r.templateId, visible.map((t) => t.id)), kapsamKosulu(r.branchId, scope)),
         )
     : [];
+  // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
   const shown = runs.filter((x) => role === "admin" || staffSeesRun(visible.find((t) => t.id === x.templateId)!, x.date));
   const answers = shown.length ? await db.select().from(s.checklistAnswers).where(inArray(s.checklistAnswers.runId, shown.map((x) => x.id))) : [];
   const out: { day: string; lists: HistoryList[] }[] = [];
   for (let day = to; day >= from; day = addDays(day, -1)) {
     const lists = visible.flatMap((t): HistoryList[] => {
+      // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
       if (role !== "admin" && !staffSeesRun(t, day)) return [];
       return copiesOf(t, scope, physical).flatMap((copy): HistoryList[] => {
         const run = shown.find((x) => x.templateId === t.id && x.date === day && x.branchId === copy.branchId);
@@ -469,16 +482,16 @@ export async function loadHistory(db: Db, from: string, to: string, role: "admin
  * şube seçiliyken o şubenin ilk kaydı ve o şubenin ya da bütün şubelerin ilk listesi (şube ayrımı; "Tümü"de hepsi)
  */
 export async function firstChecklistDay(db: Db, branch: BranchScope = ALL_BRANCHES): Promise<string | null> {
-  const one = branch !== ALL_BRANCHES;
+  const sablonSubesi = kapsamKosulu(s.checklistTemplates.branchId, branch);
   const [[run], [tpl]] = await Promise.all([
     db
       .select({ d: min(s.checklistRuns.date) })
       .from(s.checklistRuns)
-      .where(one ? eq(s.checklistRuns.branchId, branch) : undefined),
+      .where(kapsamKosulu(s.checklistRuns.branchId, branch)),
     db
       .select({ at: min(s.checklistTemplates.createdAt) })
       .from(s.checklistTemplates)
-      .where(one ? or(eq(s.checklistTemplates.branchId, branch), isNull(s.checklistTemplates.branchId)) : undefined),
+      .where(sablonSubesi && or(sablonSubesi, isNull(s.checklistTemplates.branchId))),
   ]);
   const days = [run?.d ?? null, tpl?.at ? businessDate(new Date(tpl.at)) : null].filter((d): d is string => Boolean(d)).sort();
   return days[0] ?? null;
@@ -550,6 +563,18 @@ interface Me {
    * listenin şubesinde). Verilmezse bütün şubelerin listesine yazılmaz
    */
   runBranch?: { id: string } | { error: string } | null;
+  /**
+   * Kişinin şube kapsamı (docs/ROLLER.md › Şubelerle sınırlı yönetici): sınırlı yönetici yalnız kendi şubelerinin listesini ve
+   * ortak listenin kendi şubelerindeki kaydını doldurur. Kapsamsız hesapta etkisi yok
+   */
+  kapsam?: KapsamKisisi;
+}
+
+/** Sınırlı yöneticiye kapalı liste ya da kayıt (`kayitSubesi` verilmezse yalnız listenin kendisi denetlenir) */
+function kapsamDenetle(me: Me, sablonSubesi: string | null, kayitSubesi?: string): void {
+  if (!me.kapsam || !kapsamliMi(me.kapsam)) return;
+  const acik = kayitSubesi === undefined ? sablonSubesi === null || yoneticiSubeyiGorur(me.kapsam, sablonSubesi) : kontrolKaydiAcik(me.kapsam, sablonSubesi, kayitSubesi);
+  if (!acik) throw new ChecklistError(KAPSAM_METINLERI.tr.KAYIT, 403);
 }
 
 /** Kaydın şubesi: şubeli listede listenin şubesi, bütün şubelerin listesinde yazanın (yoksa ChecklistError) */
@@ -578,11 +603,15 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
       .for("share")
       .limit(1);
     if (!tpl) throw new ChecklistError("Liste bulunamadı.", 404);
+    kapsamDenetle(me, tpl.branchId);
     if (!tpl.active) throw new ChecklistError("Bu liste kapalı.", 409);
+    // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
     if (me.role !== "admin" && !tpl.staffAllowed) throw new ChecklistError("Bu listeyi yalnız yönetici doldurur.", 403);
+    // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
     if (me.role !== "admin" && !branchLockAllows(tpl.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
     if (input.date > businessDate(now)) throw new ChecklistError("Bu gün için liste doldurulamaz.", 400);
     const branchId = runBranchOf(tpl.branchId, me);
+    kapsamDenetle(me, tpl.branchId, branchId);
 
     let [run] = await tx.select().from(s.checklistRuns).where(runWhere(tpl.id, input.date, branchId)).for("update").limit(1);
     if (!canAnswerDay(input.date, now, Boolean(run))) throw new ChecklistError(DAY_CLOSED_TEXT, 409);
@@ -724,12 +753,16 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
 export async function checkPhotoTarget(db: Db, me: Me, target: { templateId: number; date: string; itemId: number }, now: Date, photos: boolean): Promise<void> {
   const [t] = await loadTemplates(db, { ids: [target.templateId] });
   if (!t) throw new ChecklistError("Liste bulunamadı.", 404);
+  kapsamDenetle(me, t.branchId);
   if (!t.active) throw new ChecklistError("Bu liste kapalı.", 409);
+  // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
   if (me.role !== "admin" && !t.staffAllowed) throw new ChecklistError("Bu listeyi yalnız yönetici doldurur.", 403);
+  // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
   if (me.role !== "admin" && !branchLockAllows(t.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
   if (target.date > businessDate(now)) throw new ChecklistError("Bu gün için liste doldurulamaz.", 400);
   if (!photos) throw new ChecklistError("Fotoğraf deposu bu ortamda kurulu değil.", 503);
   const branchId = runBranchOf(t.branchId, me);
+  kapsamDenetle(me, t.branchId, branchId);
   const [run] = await db.select({ items: s.checklistRuns.items }).from(s.checklistRuns).where(runWhere(t.id, target.date, branchId)).limit(1);
   if (!canAnswerDay(target.date, now, Boolean(run))) throw new ChecklistError(DAY_CLOSED_TEXT, 409);
   if (!run && !appliesOn(timingOf(t), target.date)) throw new ChecklistError("Bu liste bugün yok.", 409);

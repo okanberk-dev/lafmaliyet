@@ -30,6 +30,7 @@ import {
 import { packEvidence } from "@/lib/product-match";
 import { addDays, todayTR } from "@/lib/reminders";
 import { importedPriceRow } from "@/lib/import-labels";
+import { ALL_BRANCHES } from "@/lib/branches";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { ingredientHistoryCounts } from "@/server/data/product-history";
@@ -38,6 +39,7 @@ import { priceWindowStart } from "@/server/data/price-alerts";
 import { loadHoldLines, loadPriceHolds } from "@/server/data/price-holds";
 import { getDb, schema as s } from "@/server/db";
 import { holdReadingState, loadInvoiceReadings, readingKey } from "@/server/invoice-reading/read";
+import { kapsamKosulu } from "@/server/kapsam-kosulu";
 
 
 import { activeUses, ingredientBreakdowns } from "./breakdowns";
@@ -70,7 +72,7 @@ export default function IngredientsPage() {
 }
 
 async function IngredientsContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/hammaddeler", { admin: true });
   if (kapali) {
@@ -93,12 +95,12 @@ async function IngredientsContent() {
     // Silme engeli bütün şubelerden (eylemle aynı tablolar; şube kapsamı C P2-6)
     ingredientHistoryCounts(db),
     // Birim değişince söylenecekler (bulgu 41): şubelerin kritik eşikleri ve son 90 günün zayi / ikram kayıtları
-    db.select({ id: s.stockThresholds.ingredientId, n: count() }).from(s.stockThresholds).groupBy(s.stockThresholds.ingredientId),
+    db.select({ id: s.stockThresholds.ingredientId, n: count() }).from(s.stockThresholds).where(kapsamKosulu(s.stockThresholds.branchId, ALL_BRANCHES)).groupBy(s.stockThresholds.ingredientId),
     db
       .select({ id: s.wasteEntries.ingredientId, n: count() })
       // para-kapsamı: birim değişince söylenecek zayi kayıtlarının sayısı, tutar okunmaz
       .from(s.wasteEntries)
-      .where(and(isNotNull(s.wasteEntries.ingredientId), gte(s.wasteEntries.date, addDays(todayTR(), -UNIT_WASTE_DAYS))))
+      .where(and(isNotNull(s.wasteEntries.ingredientId), gte(s.wasteEntries.date, addDays(todayTR(), -UNIT_WASTE_DAYS)), kapsamKosulu(s.wasteEntries.branchId, ALL_BRANCHES)))
       .groupBy(s.wasteEntries.ingredientId),
   ]);
   const thresholdsBy = new Map(thresholds.map((r) => [r.id, r.n]));

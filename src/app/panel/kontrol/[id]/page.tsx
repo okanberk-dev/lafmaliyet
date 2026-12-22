@@ -11,6 +11,7 @@ import { BRANCH_PARAM, tillBranches } from "@/lib/branches";
 import { ANSWER_GRACE_MIN, branchLockAllows, checklistDay, checklistHref, clockInstant, listTitle, nowBusinessMinute, RUN_BRANCH_QUESTION, sharedListName } from "@/lib/checklists";
 import { addDays, longDateTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
+import { kapsamliMi, kontrolKaydiAcik } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { gorunurSubeler } from "@/server/branch-scope";
 import { checklistRunBranch, loadRunView } from "@/server/data/checklists";
@@ -51,7 +52,8 @@ const ADMIN_HINT: Record<string, string> = {
 };
 
 async function RunContent({ params, searchParams }: { params: PageProps<"/panel/kontrol/[id]">["params"]; searchParams: PageProps<"/panel/kontrol/[id]">["searchParams"] }) {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
+  // yönetici-kapsamı: sube listenin ve kaydın şubesi aşağıda (kontrolKaydiAcik)
   const admin = user.role === "admin";
   const { id } = await params;
   const tid = Number(id);
@@ -70,9 +72,13 @@ async function RunContent({ params, searchParams }: { params: PageProps<"/panel/
   // Şubesine kilitli personel başka şubenin, kilitsiz personel mağaza ve yurt dışı şubesinin listesini açmaz
   // (docs/KONTROL-LISTELERI.md › Şubeler; yazım da reddeder)
   if (!admin && !branchLockAllows(view.template.branchId, lock, gorunur.gizli)) redirect("/panel/kontrol");
+  // Şubelerle sınırlı yönetici: başka şubenin listesi (ya da ortak listenin başka şubedeki kaydı) yok sayılır
+  if (kapsamliMi(user) && !kontrolKaydiAcik(user, view.template.branchId, view.branchId ?? view.template.branchId ?? user.subeKapsami![0] ?? null)) notFound();
   const physical = tillBranches(gorunur.subeler);
+  // yönetici-kapsamı: genel ortak liste okunur; kaydı kişinin şubesinde
   const shared = view.template.branchId === null;
   // "Tümü"de birden çok fiziksel şube açıkken bütün şubelerin listesi: önce şube (kayıt şube başına; sessizce Tuzla'ya inmez)
+  // yönetici-kapsamı: sube şube sorusu kişinin görebildiği şubelerle
   if (view.branchId === null) {
     return (
       <>

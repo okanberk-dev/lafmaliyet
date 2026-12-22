@@ -482,7 +482,7 @@ export async function buildForeignWeekly(now: Date, sube: OzetSubesi & Pick<Bran
   // Kendi özeti: şubeye bağlı ve gidebilen (personel, müdür ya da pasif hesabın olmayan) adres; sabah e-postası öbürlerini
   // gönderimde düşürür (sendableRecipients), adresleri düşen şubenin e-postası gitmez, şube ekli anahtar yazılmaz
   const grup = yabanciOzetGruplari(recipients, [sube])[0];
-  const kendiOzetiVar = !!grup && (await sendableRecipients(getDb(), grup.emails)).to.length > 0;
+  const kendiOzetiVar = !!grup && (await sendableRecipients(getDb(), grup.emails, { subeler: [sube.id] })).to.length > 0;
   const items = c.items.map((i) => (i.newsKeys ? { ...i, newsKeys: i.newsKeys.map((k) => haftalikHaberAnahtari(k, sube.id, kendiOzetiVar)) } : i));
   return selectWeekly(now, { ...c, items }, haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id), taban);
 }

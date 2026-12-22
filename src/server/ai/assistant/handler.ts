@@ -1,3 +1,4 @@
+// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının ucu, bağımlılıkları dışarıdan verilerek (saf: oturum, veritabanı ve Claude istemcisi `deps`'ten;
  * tests/panel-asistani.test.ts sahteleriyle sınar). Gerçek bağımlılıklar src/server/ai/assistant/service.ts'te, yol

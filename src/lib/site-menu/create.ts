@@ -1,4 +1,4 @@
-import { ALL_BRANCHES } from "@/lib/branches";
+import { ALL_BRANCHES, kapsamIcerir } from "@/lib/branches";
 
 import type { PanelSize } from "./new-product";
 import { pushActor, SITE_UNREACHABLE, siteRefusalText, type PushFailure } from "./push";
@@ -139,7 +139,7 @@ export type SiteCreateOption =
 
 /** Şube seçimi sitede satışa izin veriyor mu: "Tümü" ya da sitenin ana şubesi */
 export function siteScopeAllowed(scope: string, homeBranch: string | null): boolean {
-  return homeBranch !== null && (scope === ALL_BRANCHES || scope === homeBranch);
+  return homeBranch !== null && kapsamIcerir(scope, homeBranch);
 }
 
 export function siteCreateOption(view: {

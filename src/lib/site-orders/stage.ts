@@ -131,6 +131,7 @@ export function isStageSetupFailure(failure: StageFailure): boolean {
  * (STAGE_STAFF_ERROR); yönetici ayrıntıyı.
  */
 export function stageFailureMessage(failure: StageFailure, role: Role = "admin"): string {
+  // yönetici-kapsamı: muaf yalnız metin
   if (role !== "admin" && isStageSetupFailure(failure)) return STAGE_STAFF_ERROR;
   if (failure.kind === "off") return STAGE_OFF_ERROR;
   if (failure.kind === "timeout") return `Site 8 saniyede yanıt vermedi; ${RETRY}.`;

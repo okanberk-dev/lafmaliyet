@@ -175,7 +175,7 @@ const BRANCH_TABLES = [
   "notificationRecipients",
 ] as const;
 
-const SCOPED = /[bB]ranchWhere|currentBranchWhere|currentParaBranchWhere|branchWhereWithShared|invoiceScopeWhere|requestInScope|requestsInScope|recipientScopeWhere/;
+const SCOPED = /[bB]ranchWhere|currentBranchWhere|currentParaBranchWhere|branchWhereWithShared|invoiceScopeWhere|requestInScope|istekKapsamda|requestsInScope|recipientScopeWhere|islemKosulu/;
 const READ_DIRS = ["src/server/data", "src/server/bell", "src/server/notify", "src/server/ai", "src/server/mcp", "src/server/assistant-reads"];
 
 /** `.from(s.X)` ifadesi: önceki `;`'den sonrası (en çok 10 satır yukarı) ile sonraki `;`'ye kadar (en çok 20 satır) */
@@ -232,7 +232,7 @@ const BEKLEYEN_B: Record<string, number> = {
   "src/server/data/waste.ts": 1,
   "src/server/notify/checklist-alerts.ts": 1,
   "src/server/notify/digest.ts": 7,
-  "src/server/notify/recipients.ts": 2,
+  "src/server/notify/recipients.ts": 1,
 };
 
 /** Şubesi sütundan değil kayıttan okunan tablo: personel isteği (konu, yük ya da kayıt; `requestBranches`) */
@@ -388,6 +388,7 @@ const BRANCH_WITH_SHARED_IZIN: Record<string, string> = {
   "src/server/data/dataset.ts": "harcamalar modele bütün işletme geneliyle okunur; createModel kipe göre süzer (sharedCostsHidden; tests/sube-ayrimi-ortak-db.test.ts kâr eşitliği)",
   "src/server/data/count-alerts.ts": "personelin sayım kaydı: şubesiz eski kaydın şubesi ayrıntıdan okunur, aşağıda süzülür",
   "src/app/panel/ayarlar/page.tsx": "işlem geçmişindeki 'N şubesiz kayıt · Tümü'de' notunun sayısı",
+  "src/server/data/users.ts": "hesap listesi, maliyet kaydı değil: şubelerle sınırlı yöneticide şubesiz personel yalnız işletme geneliyle (kıskaç)",
   "src/server/special-days.ts": "özel günler ortak takvimdir, işletme geneli maliyet kaydı değil",
 };
 

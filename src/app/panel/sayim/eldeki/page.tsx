@@ -129,8 +129,9 @@ export default function StockLedgerPage({ searchParams }: PageProps<"/panel/sayi
 }
 
 async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/eldeki">["searchParams"] }) {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi("/panel/sayim/eldeki", { admin: user.role === "admin" });
   if (kapali) {
     return (

@@ -46,7 +46,7 @@ export interface LeakData {
  * fark Stok sayımı'nın ay sonu birim maliyetiyle (unitCostAtMonthEnd) TL'ye çevrilir. Yalnız okur.
  */
 export async function loadLeakReport(month: string | null, now: Date = new Date()): Promise<LeakData> {
-  await requireAdmin();
+  await requireAdmin("sube");
   return leakReportOf(month, now);
 }
 

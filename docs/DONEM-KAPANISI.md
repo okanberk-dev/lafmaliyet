@@ -27,6 +27,8 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
 - **Bekleyen kayıt:** belgenin tarihi kapalı aydaysa ve kayıt panelde kapanış anından sonra açıldıysa (`created_at`),
   karar verilene kadar bekler. Kapanıştan önce açılmış kayıt ayın rakamındadır. Anı okunamayan kayıt tutucu davranır
   (bekler).
+- **Kim:** yalnız bütün şubeleri gören yönetici. Kapanış ayı bütün şubeler için kilitlediği için şubelerle sınırlı yöneticiye
+  ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)) kapalıdır; kapalı aya yazım kuralı ona da uygulanır.
 - **Karar** (`invoices.period_date`, `expense_entries.period_date`: kaydın hesaplarda sayıldığı gün):
   - **Bu aya al:** kayıt kararın verildiği iş gününde sayılır (açık ay); belgenin tarihi (`date`) değişmez.
   - **Kapalı aya işle:** kayıt kendi tarihinde, kapalı ayda sayılır; beyan edilmiş rakam bilerek değişir, kapanışın

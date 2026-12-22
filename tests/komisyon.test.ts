@@ -1083,7 +1083,7 @@ test("sorgunun satırları: fatura başına bir kayıt, kalemleri sırasıyla; k
 test("kaynak: ekran ve eylemler yalnız yönetici; zil yalnız yöneticide, hafif yoldan; okuyan yol yazmaz", () => {
   const page = read("src/app/panel/komisyonlar/page.tsx");
   // İşletmenin raporu ve (şube seçiliyken) şubenin satışı (23 Kasım 2026; tests/hesap-uyumu-faz1.test.ts)
-  assert.match(page, /await requireAdmin\(\);\s*const sp = await searchParams;[\s\S]*?featureInScope\("yemek_karti", view\.scope, view\.branches\)[\s\S]*?[\s\S]*?const \[\{ all: report, branch, scope, mode \}, channelView\] = await Promise\.all\(\[loadCommissionReports\(\), branchSettingView\(COMMISSION_GROUP, settingsBranch\)\]\);/);
+  assert.match(page, /await requireAdmin\((?:"\w+")?\);\s*const sp = await searchParams;[\s\S]*?featureInScope\("yemek_karti", view\.scope, view\.branches\)[\s\S]*?[\s\S]*?const \[\{ all: report, branch, scope, mode \}, channelView\] = await Promise\.all\(\[loadCommissionReports\(\), branchSettingView\(COMMISSION_GROUP, settingsBranch\)\]\);/);
 
   const actions = read("src/server/actions/commission.ts");
   assert.ok(actions.startsWith('"use server";'));
@@ -1097,7 +1097,7 @@ test("kaynak: ekran ve eylemler yalnız yönetici; zil yalnız yöneticide, hafi
     const body = actions.slice(actions.indexOf(`export async function ${name}`));
     const next = body.indexOf("\nexport async function", 10);
     const fn = next < 0 ? body : body.slice(0, next);
-    assert.match(fn, /const me = await requireAdmin\(\);/, `${name} requireAdmin çağırmıyor`);
+    assert.match(fn, /const me = await requireAdmin\((?:"isletme")?\);/, `${name} requireAdmin çağırmıyor`);
     assert.match(fn, /refresh\(\);/, `${name} refresh çağırmıyor`);
     assert.match(fn, /await ensureCommissionSince\(\);/, `${name} yazma yolu: takibin başlangıcı`);
   }
@@ -1111,7 +1111,7 @@ test("kaynak: ekran ve eylemler yalnız yönetici; zil yalnız yöneticide, hafi
   const bell = read("src/server/actions/notifications.ts");
   const staffReturn = bell.indexOf('if (user.role !== "admin") return');
   assert.ok(staffReturn > 0);
-  assert.ok(bell.indexOf('safe("komisyon", commissionNotifications())') > staffReturn, "komisyon zili yalnız yönetici dalında");
+  assert.ok(bell.indexOf('safe("komisyon", isletme ? commissionNotifications() : yok)') > staffReturn, "komisyon zili yalnız yönetici dalında");
   assert.match(bell, /\.\.\.payments, \.\.\.commission, \.\.\.invoices, \.\.\.ops,/);
   assert.match(bell, /group: "fatura" as const/);
 

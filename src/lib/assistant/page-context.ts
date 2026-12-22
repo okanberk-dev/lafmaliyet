@@ -59,6 +59,7 @@ export function pageFromLocation(pathname: string, search: string, branch?: stri
  */
 export function screenBranch(raw: string | null | undefined, branches: readonly Pick<BranchRow, "id" | "active">[]): BranchScope | null {
   if (!raw) return null;
+  // yönetici-kapsamı: kapali panel asistanı kapsamlı yöneticiye kapalı (K12)
   if (raw === ALL_BRANCHES) return ALL_BRANCHES;
   return branches.some((b) => b.id === raw && b.active) ? raw : null;
 }

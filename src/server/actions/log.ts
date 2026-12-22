@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import { currentVia } from "@/server/activity-via";
 import { currentBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
@@ -16,7 +16,7 @@ export async function activityBranch(given?: string | null): Promise<string | nu
   if (given !== undefined) return given;
   try {
     const scope = await currentBranchScope();
-    return scope === ALL_BRANCHES ? null : scope;
+    return tumuMu(scope) ? null : scope;
   } catch {
     return null;
   }

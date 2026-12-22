@@ -29,6 +29,7 @@ import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { staffBranchRefusal } from "@/server/branch-scope";
 import { karaokeBranchId } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { bumpKaraokeVersion, getSession, toSessionDTO } from "@/server/karaoke/board";
 import { cancelDeskBooking, createDeskBooking } from "@/server/karaoke/desk";
@@ -67,6 +68,7 @@ const TOO_LONG = "En fazla 12 saat uzatılabilir";
 const BLOCK_NOT_SESSION = "Kapatılan saatler uzatılmaz; açmak için satırdaki “Kaldır”ı kullanın";
 /** Bağlantı kurulu değil: kurulum ayrıntısı yalnız yöneticiye */
 const linkOff = (role: "admin" | "staff") =>
+  // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
   role === "admin" ? "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)" : "laffogato.net bağlantısı kurulmamış; yöneticiye haber verin.";
 
 const timerSchema = z.object({
@@ -121,6 +123,9 @@ async function siteConflict(window: { start: number; end: number }, action: Over
  */
 async function assertKaraokeBranch(me: { role: string }) {
   const at = await karaokeBranchId();
+  // Şubelerle sınırlı yönetici: karaokenin şubesi onun olmalı
+  if (kapsamliKisiOf(me) && (at === null || (await staffBranchRefusal(me, at)))) throw new UserError(KARAOKE_ELSEWHERE);
+  // yönetici-kapsamı: sube sınırlı yönetici yukarıda
   if (me.role !== "admin") {
     if (at === null || (await staffBranchRefusal(me, at))) throw new UserError(KARAOKE_ELSEWHERE);
   }
@@ -133,7 +138,7 @@ async function assertKaraokeBranch(me: { role: string }) {
  */
 export async function startKaraokeTimer(input: z.input<typeof timerSchema>): Promise<ActionResult<{ id: number; conflict?: undefined } | { id?: undefined; conflict: OverlapConflict }>> {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const data = timerSchema.parse(input);
     const now = new Date();
@@ -179,7 +184,7 @@ export async function extendKaraokeSession(
   opts: { force?: boolean } = {},
 ): Promise<ActionResult<{ extraMinutes: number; conflict?: undefined } | { extraMinutes?: undefined; conflict: OverlapConflict }>> {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
     const add = z.number().int().min(5).max(240).parse(minutes);
@@ -216,7 +221,7 @@ export async function extendKaraokeSession(
  */
 export async function endKaraokeSession(id: number) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
     const row = await endKaraokeCore(getDb(), me, sid);
@@ -231,7 +236,7 @@ export async function endKaraokeSession(id: number) {
  */
 export async function reopenKaraokeSession(id: number) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
     await reopenKaraokeCore(getDb(), me, sid);
@@ -247,7 +252,7 @@ export async function reopenKaraokeSession(id: number) {
  */
 export async function deleteKaraokeTimer(id: number) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
     const out = await removeKaraokeTimerCore(getDb(), me, sid);
@@ -275,6 +280,7 @@ export async function requestKaraokeTimerDelete(input: z.input<typeof deleteRequ
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
     await assertKaraokeBranch(me);
+    // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
     if (me.role === "admin") throw new UserError("Yönetici doğrudan siler; istek gerekmez");
     const data = deleteRequestSchema.parse(input);
     const out = await proposeKaraokeDelete(getDb(), me, data);
@@ -297,7 +303,7 @@ const reviewSchema = z.object({
  */
 export async function reviewKaraokeDeleteRequest(input: z.input<typeof reviewSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireAdmin());
+    const me = adminActor(await requireAdmin("isletme"));
     const data = reviewSchema.parse(input);
     const out = await reviewKaraokeDeleteCore(getDb(), me, data);
     pushDecision(out.request);
@@ -349,7 +355,7 @@ async function planDeskReminder(data: DeskData, knownId: string | null, by: stri
  */
 export async function addDeskKaraoke(input: DeskInput): Promise<ActionResult<DeskAddResult>> {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const parsed = deskInputSchema.safeParse(input);
     if (!parsed.success) return { problem: { ...deskIssue(parsed.error), uncertain: false } };
@@ -384,7 +390,7 @@ export async function addDeskKaraoke(input: DeskInput): Promise<ActionResult<Des
  */
 export async function removeDeskKaraoke(id: number): Promise<ActionResult<{ kind: DeskKind; when: string; already: boolean }>> {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
     const row = await getSession(sid);
@@ -416,11 +422,13 @@ export async function removeDeskKaraoke(id: number): Promise<ActionResult<{ kind
 /** "Şimdi eşitle": siteden hemen çeker */
 export async function syncKaraokeNow() {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const r = await syncKaraoke("manual");
     // Kurulum ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personel Eşitle'de kısa söz görür
+    // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
     if (r.status === "off") throw new UserError(me.role === "admin" ? "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)" : "laffogato.net bağlantısı kurulmamış; yönetici Ayarlar'dan bakabilir");
+    // yönetici-kapsamı: sube metin ve yol düzeyi; karaokenin şubesi assertKaraokeBranch'te
     if (r.status === "error") throw new UserError(me.role === "admin" ? r.error : "laffogato.net'e ulaşılamadı; sorun sürerse yöneticiye haber verin.");
     refresh();
     return r;

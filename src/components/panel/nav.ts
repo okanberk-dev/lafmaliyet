@@ -52,6 +52,7 @@ import {
 } from "lucide-react";
 
 import type { BranchFeature } from "@/lib/branch-features";
+import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import type { Role } from "@/lib/constants";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import {
@@ -636,6 +637,17 @@ export function paraAgaci(tree: NavNode[], para: string | null | undefined, tip?
     .filter((n) => (n.children ? n.children.length > 0 : !!n.href && ekranParadaAcik(n.href, para, tip)));
 }
 
+/**
+ * Şubelerle sınırlı yöneticinin ağacı (docs/ROLLER.md › Şubelerle sınırlı yönetici): yalnız ona açık sınıflı ekranlar
+ * (`canOpenFor`); kişi null ise (kapsamsız hesap) ağaç olduğu gibi
+ */
+export function kapsamAgaci(tree: NavNode[], kisi: KapsamKisisi | null): NavNode[] {
+  if (!kisi) return tree;
+  return tree
+    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => canOpenFor(kisi, c.href)) } : n))
+    .filter((n) => (n.children ? n.children.length > 0 : !!n.href && canOpenFor(kisi, n.href)));
+}
+
 export function pathMatches(pathname: string, href: string, match: string[] = []) {
   if (href === "/panel") return pathname === "/panel";
   return [href, ...match].some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -846,7 +858,9 @@ export function paletSayfalari(allowed: (i: NavItem) => boolean): NavItem[] {
  */
 function magazaninSayimi(role: Role, items: BottomNavItem[], opts: { features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null }): BottomNavItem[] {
   if (!BOTTOM_NAV[role].length || !screenFeatureOn(MAGAZA_SAYIM_YOLU, opts.features, opts.tip, opts.para)) return items;
+  // yönetici-kapsamı: sube müdür ve personelin alt menüsü
   const malKabul = role !== "admin" && screenFeatureOn(MAGAZA_MAL_KABUL_YOLU, opts.features, opts.tip, opts.para);
+  // yönetici-kapsamı: sube müdür ve personelin alt menüsü
   const urunBul = role !== "admin" && screenFeatureOn(MAGAZA_URUN_BUL_YOLU, opts.features, opts.tip, opts.para);
   const basa = [MAGAZA_SAYIM_TAB, ...(urunBul ? [MAGAZA_URUN_BUL_TAB] : []), ...(malKabul ? [MAGAZA_MAL_KABUL_TAB] : [])];
   const out = [...basa, ...items.filter((i) => !basa.some((b) => b.href === i.href))];
@@ -882,6 +896,7 @@ export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", i
 export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null } = {}): BottomNavItem[] {
   const items = magazaninSayimi(role, withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para), opts);
   if (role === "manager" && opts.assistant) return [...items.slice(0, 2), ASSISTANT_TAB, ...items.slice(2)].slice(0, BOTTOM_NAV.manager.length);
+  // yönetici-kapsamı: kapali asistan sekmesi sınırlı yöneticide yok (layout)
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
   const out = [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];

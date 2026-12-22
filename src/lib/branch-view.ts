@@ -26,7 +26,7 @@
  * - **"Tümü"** seçiliyken kip anlamsız: okuma zaten firmanın tamamı, çip çizilmez.
  */
 
-import { ALL_BRANCHES, type BranchScope } from "./branches";
+import { ALL_BRANCHES, type BranchScope, kapsamIcerir, tumuMu } from "./branches";
 import type { Role } from "./constants";
 import { accusativeTR } from "./format";
 import { can, canOpen } from "./roles";
@@ -160,6 +160,7 @@ export function defaultView(area: ViewArea): ViewMode {
  */
 export function effectiveView(area: ViewArea, role: Role, locked: boolean, prefs: BranchViewPrefs): ViewMode {
   if (locked) return "sube";
+  // yönetici-kapsamı: sube seçim zaten kıskaçtan geçer; kip yalnız görünüm
   if (!can(role, "sube.tumu")) return defaultView(area);
   return prefs[area] ?? defaultView(area);
 }
@@ -177,6 +178,7 @@ export function viewScope(scope: BranchScope, mode: ViewMode, yabanci = false): 
  * roller boş
  */
 export function viewAreasFor(role: Role): ViewArea[] {
+  // yönetici-kapsamı: sube seçim zaten kıskaçtan geçer; kip yalnız görünüm
   if (!can(role, "sube.tumu")) return [];
   return VIEW_AREA_KEYS.filter((a) => VIEW_AREAS[a].screens.some((p) => canOpen(role, p)));
 }
@@ -201,7 +203,8 @@ export function lockedViewLine(branchName: string): string {
  * şube yabancı para birimli değil (`yabanci`; P4: o şubede firma kipi yok, "Firma geneline geç" düğmesi çizilmez)
  */
 export function showViewChip(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean; yabanci?: boolean }): boolean {
-  return o.scope !== ALL_BRANCHES && o.activeBranches >= 2 && can(o.role, "sube.tumu") && !o.locked && !o.yabanci;
+  // yönetici-kapsamı: sube çipi çizen sınırlı yöneticide çizmez (branch-view-chip.tsx)
+  return !tumuMu(o.scope) && o.activeBranches >= 2 && can(o.role, "sube.tumu") && !o.locked && !o.yabanci;
 }
 
 export interface ViewChipText {
@@ -237,12 +240,12 @@ export function viewChipText(area: ViewArea, mode: ViewMode, branchName: string)
  * ("Marina · ödemeler ve faturalar: Yalnız şube · nakit planı: Firma geneli"); "Tümü"de yalnız "Tümü"
  */
 export function areaKapsam(label: string, scope: BranchScope, parts: readonly { area: ViewArea; mode: ViewMode }[]): string {
-  if (scope === ALL_BRANCHES || !parts.length) return label;
+  if (tumuMu(scope) || !parts.length) return label;
   return [label, ...parts.map((p) => `${VIEW_AREAS[p.area].label.toLocaleLowerCase("tr")}: ${VIEW_AREAS[p.area].modes[p.mode]}`)].join(" · ");
 }
 
 /** Okunan kapsamdan alanın kipi: "Tümü" okunduysa firma, tek şube okunduysa şube */
-export const modeOfScope = (read: BranchScope): ViewMode => (read === ALL_BRANCHES ? "firma" : "sube");
+export const modeOfScope = (read: BranchScope): ViewMode => (tumuMu(read) ? "firma" : "sube");
 
 // ---------------------------------------------------------------- Parça 6: Şubeleri yan yana, İşletme geneli giderler
 
@@ -252,7 +255,7 @@ export const modeOfScope = (read: BranchScope): ViewMode => (read === ALL_BRANCH
  * "Tümü"de bütün şubeler, "Yalnız seçili şube" kipinde yalnız seçili şube (online kanal seçiliyse boş: kanalın kasası yok)
  */
 export function compareBranchesIn<T extends { id: string }>(branches: readonly T[], read: BranchScope): T[] {
-  return read === ALL_BRANCHES ? [...branches] : branches.filter((b) => b.id === read);
+  return branches.filter((b) => kapsamIcerir(read, b.id));
 }
 
 /**
@@ -260,7 +263,7 @@ export function compareBranchesIn<T extends { id: string }>(branches: readonly T
  * boş kalır) kanalın metni, öteki hâlde "Açık şube yok"
  */
 export function compareEmptyText(scope: BranchScope, known: readonly { id: string; name: string; kind: string }[]): { title: string; description: string } {
-  const b = scope === ALL_BRANCHES ? null : known.find((x) => x.id === scope);
+  const b = tumuMu(scope) ? null : known.find((x) => x.id === scope);
   if (b && b.kind !== "fiziksel") {
     return { title: `${b.name} seçili: kanalın kasası yok`, description: "Rapor fiziksel şubelerin kasasıyla kurulur. Soldan bir şube seçin ya da şubeleri yan yana gösterin." };
   }
@@ -307,7 +310,8 @@ export function sharedRecordsShown(scopeIsAll: boolean, mode: ViewMode): boolean
  */
 export function companyWideScreens(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean; prefs: BranchViewPrefs; yabanci?: boolean }): string[] {
   // Yabancı para birimli şube seçiliyken (`yabanci`; P4) firma kipi uygulanmaz (areaScope), işaret de yok
-  if (o.scope === ALL_BRANCHES || o.activeBranches < 2 || o.locked || o.yabanci || !can(o.role, "sube.tumu")) return [];
+  // yönetici-kapsamı: sube yalnız görünüm sayısı
+  if (tumuMu(o.scope) || o.activeBranches < 2 || o.locked || o.yabanci || !can(o.role, "sube.tumu")) return [];
   const paths = new Set<string>();
   for (const a of viewAreasFor(o.role)) {
     if (effectiveView(a, o.role, o.locked, o.prefs) !== "firma") continue;
@@ -326,7 +330,7 @@ export function companyWideMarkText(n: number): string | null {
  * şube seçili ve birden çok şube açıkken "Bütün şubeler" (site şubeyi göndermiyor, liste süzülemez); öteki hâlde yok
  */
 export function siteWideBadge(scope: BranchScope, activeBranches: number): string | null {
-  return scope !== ALL_BRANCHES && activeBranches >= 2 ? "Bütün şubeler" : null;
+  return !tumuMu(scope) && activeBranches >= 2 ? "Bütün şubeler" : null;
 }
 
 
@@ -398,6 +402,11 @@ export interface CompanyWideRead {
   /** "dosya#işlev" (birden çok yerse "; " ile) */
   where: string;
   kind: CompanyWideKind;
+  /**
+   * Şubelerle sınırlı yöneticide (docs/ROLLER.md): `sube` kümesine daralır (`currentBranchScope`), `isletme` yalnız bütün
+   * Türk lirası şubeleri onunsa okunur, `kapali` hiç okunmaz (ekranı ya da eylemi ona kapalı)
+   */
+  kapsamli: "sube" | "isletme" | "kapali";
   /** `alan` kaydının alanı */
   area?: ViewArea;
   reason: string;
@@ -418,29 +427,29 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     id: "eposta.firma",
     where:
       "src/server/notify/digest.ts#runReminderDigest; src/server/actions/reminders.ts#previewDigest; src/server/weekly/collect.ts#collectWeekly; src/server/data/commission.ts#loadCommissionDigest",
-    kind: "yalniz-firma",
+    kind: "yalniz-firma", kapsamli: "kapali",
     reason: "Sabah ve haftalık e-postası işletmenin tamamı için kurulur; şubeye bağlı alıcı kendi şubesinin grubunu alır",
   },
   {
     id: "vergi.firma",
     where: "src/server/data/vergi.ts#loadVergiEkrani",
-    kind: "yalniz-firma",
+    kind: "yalniz-firma", kapsamli: "isletme",
     reason: "Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026): Vergi ekranının KDV'si, kârı, geçici vergisi ve maaş vergileri seçimden bağımsız Tümü'yle (Türk lirası şubeler ve işletme geneli) okunur",
   },
   // Bütünlük ve ortak veri
-  { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
+  { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", kapsamli: "sube", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
   {
     id: "costs.kapaliAySurum3",
     where: "src/server/staff-legal-lock.ts#assertLegalClosedKept; src/server/staff-legal-lock.ts#assertPayrollSettingsKeepClosed",
-    kind: "butunluk",
+    kind: "butunluk", kapsamli: "sube",
     reason: "Kapanmış hesap kuralı sürümü 3 ayının personel koruması (Maaşlar ve bordro ayarı): ayın sürümü, şubenin ilk satış ayı ve bordro ayarı işletme genelinden okunur",
   },
-  { id: "dataset.companyMonths", where: "src/server/data/dataset.ts#loadDataset", kind: "ortak-veri", reason: "İşletmenin günü: işletme geneli giderler Tümü'nün açık günüyle oranlanır" },
-  { id: "asistan.isletme-geneli", where: "src/server/assistant-ops/resolve.ts#expenseBranch", kind: "yazim", reason: "Okuma değil: asistanın yazdığı gider ve hatırlatıcının işletme geneli hedefi" },
+  { id: "dataset.companyMonths", where: "src/server/data/dataset.ts#loadDataset", kind: "ortak-veri", kapsamli: "sube", reason: "İşletmenin günü: işletme geneli giderler Tümü'nün açık günüyle oranlanır" },
+  { id: "asistan.isletme-geneli", where: "src/server/assistant-ops/resolve.ts#expenseBranch", kind: "yazim", kapsamli: "kapali", reason: "Okuma değil: asistanın yazdığı gider ve hatırlatıcının işletme geneli hedefi" },
   {
     id: "asistan.ayar-etkisi",
     where: "src/server/assistant-ops/preview.ts#settingProfitDelta",
-    kind: "yalniz-firma",
+    kind: "yalniz-firma", kapsamli: "kapali",
     reason: "Asistanın ay bazlı ayar kartı (yalnız yönetici): ayar işletme geneli olduğu için ayın net kârına etkisi seçili şubeden bağımsız Tümü'yle (ana para birimindeki şubeler) hesaplanır",
   },
   // Alanlar (kişinin tercihi; areaScope): parça 4 Ödemeler, Nakit planı, Tedarikçiler, Komisyon
@@ -448,14 +457,14 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     id: "alan.odemeler",
     where:
       "src/app/panel/hatirlaticilar/page.tsx#RemindersContent; src/app/panel/page.tsx#DashboardContent; src/server/data/today.ts#adminFacts; src/server/actions/notifications.ts#loadPanelNotifications; src/server/mcp/tools.ts#odemeler",
-    kind: "alan",
+    kind: "alan", kapsamli: "sube",
     area: "odemeler",
     reason: "Ödemeler, Bugün, zil, Genel bakış ve bağlantının ödemeler aracı: firma kipinde bütün şubelerin ödemeleri ve faturaları",
   },
   {
     id: "alan.nakit",
     where: "src/app/panel/hatirlaticilar/nakit/page.tsx#CashPlanContent; src/app/panel/page.tsx#DashboardContent; src/server/mcp/tools.ts#odemeler",
-    kind: "alan",
+    kind: "alan", kapsamli: "isletme",
     area: "nakit",
     reason: "Nakit planı ekranı, Genel bakış'ın kartı ve bağlantının nakit planı: firma kipinde firmanın planı",
   },
@@ -463,28 +472,28 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     id: "alan.tedarikciler",
     where:
       "src/app/panel/tedarikciler/page.tsx#SuppliersContent; src/app/panel/tedarikciler/[cari]/page.tsx#SupplierContent; src/server/mcp/tools.ts#tedarikci_ozeti; src/app/api/export/route.ts#exportWorkbook",
-    kind: "alan",
+    kind: "alan", kapsamli: "isletme",
     area: "tedarikciler",
     reason: "Tedarikçi bakiyeleri ve dışa aktarımın Cari hareketleri sayfası: firma kipinde tedarikçinin bütün faturaları ve carisi",
   },
   {
     id: "alan.komisyon",
     where: "src/server/data/commission.ts#loadCommissionReports; src/server/data/commission.ts#loadCommissionAlerts; src/server/data/commission.ts#loadOverduePayouts",
-    kind: "alan",
+    kind: "alan", kapsamli: "isletme",
     area: "komisyon",
     reason: "Komisyon ekranı, zil ve Bugün'ün Hakedişler satırı: firma kipinde bütün kanalların hakedişi",
   },
   {
     id: "nakit.bakiye",
     where: "src/server/data/cash-plan.ts#loadAreaCashPlan",
-    kind: "yalniz-firma",
+    kind: "yalniz-firma", kapsamli: "isletme",
     reason: "Nakit açılış bakiyesi firmanın parası: şubenin akışında da firmanın planından okunur (bakiye ve İşletme geneli satırı)",
   },
   // Alanlar: parça 5 Tutarlılık, Stok değeri (Mutabakat'ın alanı bölümle kalktı, 28 Kasım 2026)
   {
     id: "alan.tutarlilik",
     where: "src/app/panel/tutarlilik/page.tsx#ConsistencyContent; src/app/api/export/route.ts#exportWorkbook",
-    kind: "alan",
+    kind: "alan", kapsamli: "sube",
     area: "tutarlilik",
     reason: "Tutarlılık ve dışa aktarımın Tutarlılık sayfası: firma kipinde bütün şubelerin satışı, sayımı ve bütün faturaların alımı",
   },
@@ -492,14 +501,14 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     id: "alan.stok_degeri",
     where:
       "src/server/data/dataset.ts#readDataset; src/app/panel/sayim/page.tsx#StockContent; src/app/panel/sayim/actions.ts#saveStaffStockExtras; src/app/panel/ayarlar/page.tsx#SettingsContent",
-    kind: "alan",
+    kind: "alan", kapsamli: "sube",
     area: "stok_degeri",
     reason: "Stok değeri: firma kipinde FIFO havuzu bütün faturalar, devir işletme geneli, ek kalem fiyatı bütün şubelerin geçmişi",
   },
   {
     id: "komisyon.oran",
     where: "src/server/data/commission.ts#loadLightReport; src/server/data/commission.ts#loadCommissionReports",
-    kind: "ortak-veri",
+    kind: "ortak-veri", kapsamli: "isletme",
     reason: "Komisyon oranı ve hakediş işletmenin: bütün faturalar ÷ bütün şubelerin satışı; şubenin payı ve hakediş satırları bununla",
   },
   // Alanlar: parça 6 Şubeleri yan yana (İşletme geneli giderler okumayı değiştirmez: kip veri kümesinin bayrağı,
@@ -507,7 +516,7 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
   {
     id: "alan.karsilastirma",
     where: "src/server/data/sube-karsilastirma.ts#loadBranchCompare; src/server/data/iscilik.ts#loadLaborReport; src/server/data/branch-day.ts#loadBranchDay",
-    kind: "alan",
+    kind: "alan", kapsamli: "sube",
     area: "karsilastirma",
     reason: "Şube karşılaştırma, İşçilik / ciro ve Bugün'ün Şubelerde gün kartı: Yan yana kipinde bütün şubeler, Yalnız seçili şube kipinde seçim",
   },

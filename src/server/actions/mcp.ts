@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { codeRedirect, connectionLabel, errorRedirect, GRANT_MAX_DAYS, isAllowedRedirect, loopbackAllowed, MAX_ACTIVE_GRANTS, mcpEnabled, redirectMatches } from "@/lib/mcp/oauth";
 import { getCurrentUser, requireAdmin } from "@/server/auth/dal";
+import { KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requirePassword } from "@/server/auth/step-up";
 import { getDb } from "@/server/db";
 import { openRequest } from "@/server/mcp/base";
@@ -37,7 +38,10 @@ export async function approveConnection(input: { istek: string; password: string
     const data = approveSchema.parse(input);
     const me = await getCurrentUser();
     if (!me) throw new UserError(SESSION_GONE);
+    // yönetici-kapsamı: kapali onay ekranı ve eylemleri sınırlı yöneticiyi reddeder
     if (me.role !== "admin") throw new UserError("Bu bağlantıyı yalnız yönetici kurabilir.");
+    // yönetici-kapsamı: kapali Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12)
+    if (kapsamliMi(me)) throw new UserError(KAPSAM_METINLERI.tr.EKRAN_BASLIK);
     const req = openRequest(data.istek);
     if (!req) throw new UserError(INVALID);
     const db = getDb();

@@ -16,8 +16,8 @@ import { categoryName, datasetCategories, isMappableCategory } from "@/lib/invoi
 import { anaParaSubesi, costBranchFormDefault, sortBranches, tillBranches } from "@/lib/branches";
 import { cardTwinIds } from "@/lib/asilpos/card-expenses";
 import { subeParaBirimi } from "@/lib/para";
-import { openableHref } from "@/lib/roles";
 import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
+import { acikAdres, genelYazimRet, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -83,8 +83,10 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/panel/harcamalar">["searchParams"] }) {
-  // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (openableHref)
-  const viewer = await requireCan("muhasebe.oku");
+  // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (acikAdres)
+  const viewer = await requireCan("muhasebe.oku", "sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli harcama ve tedarikçi sayfaları yalnız bütün Türk lirası şubeleri onunsa
+  const ortak = yoneticiSubeyiGorur(viewer, null);
   const sp = await searchParams;
   // Seçili şubenin para birimi (P10b): yabancı para birimli şubede yalnız şubenin kendi harcamaları, şubenin para biriminde.
   // Faturalar, cari borçlar ve işletme geneli harcamalar (Türk lirası) orada çizilmez, bağlantıları da (Faturalar ve
@@ -174,7 +176,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
         cashOutId: x?.cashOutId ?? null,
         cashOutDate: x?.cashOutDate ?? null,
         cari: x?.cariCardId
-          ? { name: x.cariName ?? "", href: !yabanci && cariHref.get(x.cariCardId) ? openableHref(viewer.role, `/panel/tedarikciler/${cariHref.get(x.cariCardId)}?sekme=hareketler`) : null }
+          ? { name: x.cariName ?? "", href: !yabanci && cariHref.get(x.cariCardId) ? acikAdres(viewer, `/panel/tedarikciler/${cariHref.get(x.cariCardId)}?sekme=hareketler`) : null }
           : null,
         branchId: e.branchId ?? null,
         shared: Boolean(branchView) && (e.branchId ?? null) === null,
@@ -216,13 +218,13 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
     amount: x.amount,
     description: x.description,
     reason: x.reason,
-    href: openableHref(viewer.role, `/panel/kasa?gun=${x.date}&sube=${encodeURIComponent(x.branchId)}`),
+    href: acikAdres(viewer, `/panel/kasa?gun=${x.date}&sube=${encodeURIComponent(x.branchId)}`),
   }));
   const branches = {
     options: open.map((b) => ({ id: b.id, name: b.name })),
     defaultId: costBranchFormDefault(scope, branchRows),
     ask: yabanci ? tillBranches(open).length > 1 : tillBranches(branchRows).length > 1,
-    ...(yabanci ? { noShared: true as const } : {}),
+    ...(yabanci || !ortak ? { noShared: true as const } : {}),
   };
   const note = yabanci ? yabanciKayitNotu("harcamalar", subeYeri(scope, branchRows), para.birim) : null;
 
@@ -247,6 +249,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
         branchName={model.ds.branchView?.name ?? null}
         sharedHidden={sharedHidden}
         cardMissing={cardMissing}
+        // Kategoriler bütün şubelere (her kasaya) uygulanır: şubelerle sınırlı yönetici okur, değiştirmez
+        kategoriNotu={genelYazimRet(viewer)}
       />
     </>
   );

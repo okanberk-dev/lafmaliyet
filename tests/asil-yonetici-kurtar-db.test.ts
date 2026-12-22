@@ -5,6 +5,8 @@
 //   sürümünü artırır, işlem geçmişine yazar; parolaya, adrese, role ve erişime dokunmaz; öteki hesaplar değişmez;
 // - hesap yoksa ya da yönetici değilse durur, hiçbir şey yazmaz; bilinmeyen seçenekte durur;
 // - ekrana sır yazılmaz (parola özeti, iki adımlı anahtarı, kurtarma kodu özeti).
+// - --uygula her kipte LADMIN_ANA_ADMIN ister (yönetici şube kapsamı K16): değişkensiz --uygula, kodun varsayılan
+//   adresinde yönetici olsa da hiçbir şey yazmaz; kuru çalışma değişkensiz de olur.
 // - --sifirlama-baglantisi: kuru çalışmada bağlantı ÜRETİLMEZ; --uygula ile 2 saatlik tek kullanımlık bağlantı (önceki
 //   bağlantıların süresi biter), bağlantı log'a değil dönen değere; pasif hesapta durur.
 // - --eposta: kuru çalışma yazmaz; başka hesabın adresinde ya da aynı adreste durur; --uygula ile adres değişir,
@@ -32,6 +34,7 @@ import {
   parseKurtarArgs,
   sifirlamaBaglantisiUret,
 } from "../scripts/asil-yonetici-kurtar";
+import { ANA_ADMIN_EMAIL } from "../src/lib/asilpos/kurulum";
 import { hashToken } from "../src/server/auth/tokens";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -136,8 +139,8 @@ describe("Asıl yönetici kurtarma betiği: veritabanında", { skip: !SERVER_URL
   test("yanlış hesap: adres yoksa ya da yönetici değilse durur, hiçbir şey yazmaz (--uygula ile de)", async () => {
     const before = await fingerprint();
     await assert.rejects(asilYoneticiyiKurtar(db, { uygula: true, env: { LADMIN_ANA_ADMIN: "yok@ornek.com" } }), (e: Error) => e instanceof KurtarmaHatasi && /yok@ornek\.com adresinde hesap yok\. Hiçbir şey yazılmadı/.test(e.message));
-    // Varsayılan adres (info@nextgenlab.com.tr) bu veritabanında yok
-    await assert.rejects(asilYoneticiyiKurtar(db, { uygula: true, env: {} }), (e: Error) => e instanceof KurtarmaHatasi && /info@nextgenlab\.com\.tr adresinde hesap yok/.test(e.message));
+    // Koddaki varsayılan adres bu veritabanında yok (kuru çalışma: --uygula değişkensiz zaten durur)
+    await assert.rejects(asilYoneticiyiKurtar(db, { uygula: false, env: {} }), (e: Error) => e instanceof KurtarmaHatasi && / adresinde hesap yok/.test(e.message));
     // Adres bir personelin
     await db.insert(s.users).values({ name: "Ayşe", email: "ayse@ornek.com", role: "staff", passwordHash: HASH, totpEnabled: true, totpSecret: TOTP, sessionVersion: 2 });
     const withStaff = await fingerprint();
@@ -217,6 +220,22 @@ describe("Asıl yönetici kurtarma betiği: veritabanında", { skip: !SERVER_URL
     assert.equal(JSON.stringify(await tokens(ids.ana)), pasif);
     await db.update(s.users).set({ active: true }).where(eq(s.users.id, ids.ana));
     await assert.rejects(sifirlamaBaglantisiUret(db, { uygula: true, env: { LADMIN_ANA_ADMIN: "yok@ornek.com" } }), KurtarmaHatasi);
+  });
+
+  test("değişkensiz --uygula hiçbir şey yazmaz: kodun varsayılan adresindeki yönetici de kurtarılmaz", async () => {
+    // LADMIN_ANA_ADMIN başka bir adresse kodun varsayılan adresi sıradan bir yöneticidir
+    await db.insert(s.users).values({ name: "Varsayılan adres", email: ANA_ADMIN_EMAIL, role: "admin", passwordHash: HASH, totpEnabled: true, totpSecret: TOTP, failedLogins: 5, sessionVersion: 4 });
+    const once = await fingerprint();
+    for (const env of [{}, { LADMIN_ANA_ADMIN: "  " }]) {
+      await assert.rejects(asilYoneticiyiKurtar(db, { uygula: true, env }), (e: Error) => e instanceof KurtarmaHatasi && /Hesap kurtarma --uygula ile LADMIN_ANA_ADMIN ister.*Hiçbir şey yazılmadı/.test(e.message));
+    }
+    assert.equal(await fingerprint(), once, "hiçbir şey yazılmadı");
+    // Kuru çalışma değişkensiz de olur: varsayılan adrese bakar, yazmaz
+    const r = await asilYoneticiyiKurtar(db, { uygula: false, env: {} });
+    assert.equal(r.yazildi, false);
+    assert.equal(r.email, ANA_ADMIN_EMAIL);
+    assert.equal(await fingerprint(), once);
+    await db.delete(s.users).where(eq(s.users.email, ANA_ADMIN_EMAIL));
   });
 
   test("--uygula ile --sifirlama-baglantisi ve --eposta LADMIN_ANA_ADMIN ister; kuru çalışma istemez", async () => {

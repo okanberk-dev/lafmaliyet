@@ -2,6 +2,7 @@
 
 import type { OneriSonucu } from "@/lib/assistant/oneri";
 import { requireAdmin } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { oneriyiAc, oneriyiKapat } from "@/server/asistan-onerisi";
 import { currentBranchScope } from "@/server/branch-scope";
 
@@ -10,17 +11,21 @@ import { currentBranchScope } from "@/server/branch-scope";
  * değildir: model çağıramaz, yalnız kullanıcının dokunuşu. Yazım yapmaz: "Kartı aç" yalnız bekleyen onay kartını açar
  * (planOp), "Kapat" yalnız kişinin öneri kaydına yazar. Genel bakış sayfası şeride prop olarak verir (OneriEylemleri). Kartın Onayla'sı ayrı eylemdir (assistant-ops.ts) ve asıl eylemin
  * kendi yetki, kapalı ay ve mühür denetimlerini çalıştırır. Oturum burada okunur: yalnız yönetici (personel ve müdür kendi
- * ana ekranına döner).
+ * ana ekranına döner). Asistan şubelerle sınırlı yöneticide kapalıdır: kapı sınıfsız, eylemler ona da kapanır.
  */
 
 /** "Kartı aç": öneriyi yeniden denetler ve onay kartını açar (hiçbir şey yazılmaz); kart asistanın sohbetine düşer */
 export async function asistanOnerisiniAc(oneri: unknown): Promise<OneriSonucu> {
-  const me = await requireAdmin();
-  return oneriyiAc({ id: me.id, role: me.role }, oneri, { scope: await currentBranchScope() });
+  return tutucuyla(async () => {
+    const me = await requireAdmin();
+    return oneriyiAc({ id: me.id, role: me.role }, oneri, { scope: await currentBranchScope() });
+  });
 }
 
 /** "Kapat": öneri bu kişiye 7 gün gelmez */
 export async function asistanOnerisiniKapat(oneri: unknown): Promise<{ ok: true } | { ok: false; message: string }> {
-  const me = await requireAdmin();
-  return oneriyiKapat({ id: me.id, role: me.role }, oneri);
+  return tutucuyla(async () => {
+    const me = await requireAdmin();
+    return oneriyiKapat({ id: me.id, role: me.role }, oneri);
+  });
 }

@@ -8,6 +8,7 @@ import { STAFF_SPECIAL_LIMITS, STAFF_SPECIAL_TEXT, staffSpecialCheck, type Staff
 import type { SpecialKind } from "@/lib/takvim";
 import { addDays, daysBetween } from "@/lib/reminders";
 import { requestDayStart } from "@/lib/staff-requests";
+import { branchWhere } from "@/server/branch-scope";
 import { lockSpecialDays } from "@/server/closed-days";
 import { schema as s, type DB } from "@/server/db";
 import type { Actor } from "@/server/staff-requests/core";
@@ -28,7 +29,11 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
  * işletme genelinin günleri; "Tümü"de koşul yok. Liste ve çakışma denetimi aynı koşulu kullanır: Tuzla'nın kapalı günü ya
  * da kampanyası Marina'nın personelinin maçını "çakışıyor" diye reddetmesin
  */
-const specialScopeWhere = (scope: BranchScope) => (scope === ALL_BRANCHES ? undefined : or(isNull(s.specialDays.branchId), eq(s.specialDays.branchId, scope)));
+const specialScopeWhere = (scope: BranchScope) => {
+  // Şubesiz gün bütün şubelere uygulanır: şubelerle sınırlı yönetici de görür (SUBESIZ_SINIF special_days: okuması açık)
+  const sube = branchWhere(s.specialDays.branchId, scope);
+  return sube && or(isNull(s.specialDays.branchId), sube);
+};
 
 export interface StaffSpecialSave extends StaffSpecialInput {
   id?: number | null;
@@ -93,6 +98,7 @@ export async function saveStaffSpecialCore(
   scope: BranchScope = ALL_BRANCHES,
   branchId: string | null = null,
 ): Promise<{ id: number; created: boolean; values: StaffSpecialValues }> {
+  // yönetici-kapsamı: muaf personelin yolu
   if (me.role === "admin") throw new UserError(STAFF_SPECIAL_TEXT.adminDirect);
   const dateTo = input.dateTo || input.dateFrom;
   const title = input.title.trim();
@@ -127,6 +133,7 @@ export async function saveStaffSpecialCore(
 
 /** Personel kendi başlamamış, yöneticinin dokunmadığı özel gününü siler; silinenin değerleri döner */
 export async function deleteStaffSpecialCore(db: DB, me: Actor, id: number, now = new Date()): Promise<StaffSpecialValues> {
+  // yönetici-kapsamı: muaf personelin yolu
   if (me.role === "admin") throw new UserError(STAFF_SPECIAL_TEXT.adminDirect);
   return db.transaction(async (tx) => {
     await lockSpecialDays(tx);

@@ -41,7 +41,7 @@ import { paraKaydiKilidi } from "@/server/para";
  */
 export async function saveStockCounts(month: string, entries: { ingredientId: number; qty: number | null; base?: number | null }[], branchId?: string | null) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await ekranAcikOlmali("/panel/sayim", branchId ?? null);
     const m = zMonth.parse(month);
     // Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (sayim/logic.ts staffCountIssue)
@@ -214,7 +214,7 @@ export async function saveStockExtras(
   branchId?: string | null,
 ) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim");
     const m = zMonth.parse(month);
     const data = z

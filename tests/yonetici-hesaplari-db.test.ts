@@ -170,7 +170,7 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
   const refused = (is: AsilYoneticiIsi) => ({ ok: false, error: yalnizAsilYonetici(is) });
   /** Veli iki adımlı ve kilitli: bütün güvenlik işleri uygulanabilir */
   const veliHazir = () => db.update(s.users).set({ totpEnabled: true, totpSecret: "x", recoveryCodes: ["a"], failedLogins: 5, lockedUntil: new Date(Date.now() + 600_000) }).where(eq(s.users.id, ids.veli));
-  const save = async (k: Key, o: Partial<{ name: string; email: string; role: Base["role"]; active: boolean; branchId: string | null; password: string }>, confirm?: { password: string }) => {
+  const save = async (k: Key, o: Partial<{ name: string; email: string; role: Base["role"]; active: boolean; branchId: string | null; password: string; kapsam: { tur: "tum" } }>, confirm?: { password: string }) => {
     const u = await row(k);
     return settings.saveUser({ id: u.id, name: u.name, email: u.email, role: u.role as "admin" | "manager" | "staff", active: u.active, branchId: u.branchId ?? null, seen: seenOf(u), ...o } as Parameters<typeof settings.saveUser>[0], confirm);
   };
@@ -231,13 +231,13 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
     assert.deepEqual(await settings.createUser(invite0, PW), { ok: false, error: KONSOLDA_YAPILIR });
     await konsol();
     // Kapı geçer, parola sorulur (parolasız: STEP_UP_REQUIRED)
-    const invite = { mode: "invite", name: "Yeni Yönetici", email: "yeni@ornek.com", role: "admin", active: true, branchId: null } as const;
+    const invite = { mode: "invite", name: "Yeni Yönetici", email: "yeni@ornek.com", role: "admin", active: true, branchId: null, kapsam: { tur: "tum" } } as const;
     assert.deepEqual(await settings.createUser(invite), { ok: false, error: STEP_UP_REQUIRED });
     const created = await settings.createUser(invite, PW);
     assert.ok(created.ok && created.data.kind === "invite" && created.data.link, JSON.stringify(created));
     assert.equal((await byEmail("yeni@ornek.com")).role, "admin");
     // Yöneticilik vermek ve almak (personelin şubesi geri verilir)
-    assert.equal((await save("ayse", { role: "admin", branchId: null }, PW)).ok, true);
+    assert.equal((await save("ayse", { role: "admin", branchId: null, kapsam: { tur: "tum" } }, PW)).ok, true);
     assert.deepEqual([(await row("ayse")).role, (await row("ayse")).branchId], ["admin", null]);
     assert.equal((await save("ayse", { role: "staff", branchId: "marina" }, PW)).ok, true);
     assert.deepEqual([(await row("ayse")).role, (await row("ayse")).branchId], ["staff", "marina"]);
@@ -264,9 +264,9 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
   test("asıl yönetici, konsol oturumuyla (panel çerezi yok): aynı işler geçer; panel oturumu açılmaz", async () => {
     await veliHazir();
     await konsol();
-    const created = await settings.createUser({ mode: "password", name: "Konsol Yönetici", email: "konsol@ornek.com", role: "admin", active: true, branchId: null, password: "Sabah-Simidi-Mavi-7319" }, PW);
+    const created = await settings.createUser({ mode: "password", name: "Konsol Yönetici", email: "konsol@ornek.com", role: "admin", active: true, branchId: null, kapsam: { tur: "tum" }, password: "Sabah-Simidi-Mavi-7319" }, PW);
     assert.ok(created.ok && created.data.kind === "password", JSON.stringify(created));
-    assert.equal((await save("kemal", { role: "admin", branchId: null }, PW)).ok, true);
+    assert.equal((await save("kemal", { role: "admin", branchId: null, kapsam: { tur: "tum" } }, PW)).ok, true);
     assert.equal((await save("kemal", { role: "manager", branchId: "tuzla" }, PW)).ok, true);
     assert.deepEqual([(await row("kemal")).role, (await row("kemal")).branchId], ["manager", "tuzla"]);
     assert.equal((await settings.setUserActive(ids.veli, false, PW)).ok, true);

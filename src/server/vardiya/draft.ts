@@ -6,6 +6,8 @@ import { draftPeople, draftToCells, draftWeekSchema, SHIFT_DRAFT_SYSTEM, ShiftDr
 import { extractText, shiftDraftStatus } from "@/server/ai/claude";
 import { listBranches } from "@/server/branches";
 import { schema as s, type DB } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 import { UserError } from "@/server/user-error";
 
 import { loadShiftPresets } from "./presets";
@@ -28,7 +30,9 @@ export async function draftShiftWeek(db: DB, me: { id: number }, raw: DraftWeekI
   const monday = weekStart(data.week);
   const branch = shiftBranches(await listBranches(db)).find((b) => b.id === data.branchId);
   if (!branch) throw new UserError("Şube bulunamadı ya da kapalı; sayfayı yenileyin.");
-  const users = await db.select({ id: s.users.id, name: s.users.name, active: s.users.active, role: s.users.role, branchId: s.users.branchId }).from(s.users);
+  const users = await db.select({ id: s.users.id, name: s.users.name, active: s.users.active, role: s.users.role, branchId: s.users.branchId, subeKapsami: kapsamKimlikleri() }).from(s.users);
+  // Şubelerle sınırlı yöneticide taslak da yalnız onun görebildiği kişileri önerir
+  const goren = kapsamliKisiOf();
   // Hesap satırı kaydetmeyle aynı kuralla (shiftAccounts): öteki şubeye kilitli ya da kaldırılan rolün eski hesabının adı modele
   // ve taslağın uyarılarına gitmez
   const { allowed, names } = await shiftAccounts(db, branch.id, data.rows.map((r) => r.ref));
@@ -59,6 +63,6 @@ export async function draftShiftWeek(db: DB, me: { id: number }, raw: DraftWeekI
   if (!res.ok) throw new UserError(res.message);
   // Yeni kişi adı ızgarada olmayan etkin bir hesabınkiyse o hesabın satırı olur ("Kişi ekle" ile aynı)
   // Başka şubeye kilitli hesap önerilmez (şube kapsamı C P2-11; shiftCandidate)
-  const accounts = users.filter((u) => u.active && !seen.has(userRef(u.id)) && shiftCandidate(u, branch.id)).map((u) => ({ id: u.id, name: u.name }));
+  const accounts = users.filter((u) => u.active && !seen.has(userRef(u.id)) && shiftCandidate(u, branch.id, goren)).map((u) => ({ id: u.id, name: u.name }));
   return draftToCells(res.data, ctx, accounts);
 }

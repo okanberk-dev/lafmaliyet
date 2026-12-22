@@ -33,7 +33,7 @@ const addSchema = countItemSchema.extend({ branchId: zFormBranch });
  */
 export async function addCountItem(input: z.input<typeof addSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     const { branchId, ...data } = addSchema.parse(input);
     const sube = await formCountBranch(branchId);
     // Mühürlü stok dönemini kapatan ay (personel): denetim çekirdekte (createCountItem), şube kapsamı `sube`

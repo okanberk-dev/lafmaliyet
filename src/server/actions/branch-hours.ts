@@ -8,6 +8,7 @@ import { BRANCH_ID_MAX } from "@/lib/branches";
 import { HOUR_DAY_LABEL, HOUR_DAYS, HOUR_TIME, weeklyHoursError, type BranchHours, type WeeklyHours } from "@/lib/site-hours";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { writeSiteHours } from "@/server/site-hours";
 
 import { logActivity } from "./log";
@@ -32,8 +33,9 @@ const summary = (w: WeeklyHours | null) =>
 
 export async function saveBranchHours(raw: z.input<typeof input>): Promise<ActionResult<{ changed: boolean; hours: BranchHours | null }>> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = input.parse(raw);
+    kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
     if (!branch) throw new UserError("Şube bulunamadı.");
     if (!hasFeature(branch, "site")) throw new UserError(`${branch.name} siteye bağlı değil: açılış saatleri sitede gösterilmiyor.`);

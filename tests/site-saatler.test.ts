@@ -103,7 +103,7 @@ test("site: imzalı okuma ve yazım; changed:false; 400 alanı; 404 ve ağ hatas
 test("kaynak: eylem yalnız yönetici, yalnız siteye bağlı şube, sunucuda yeniden denetler; kart kendi Suspense'inde", () => {
   const action = readFileSync(join(ROOT, "src/server/actions/branch-hours.ts"), "utf8");
   assert.match(action, /^"use server";/);
-  assert.match(action, /const me = await requireAdmin\(\);\s*const d = input\.parse\(raw\);/);
+  assert.match(action, /const me = await requireAdmin\((?:"sube")?\);\s*const d = input\.parse\(raw\);/);
   assert.match(action, /if \(!hasFeature\(branch, "site"\)\) throw new UserError/);
   assert.match(action, /const bad = weeklyHoursError\(d\.weeklyHours\);/);
   const page = readFileSync(join(ROOT, "src/app/panel/subeler/[id]/page.tsx"), "utf8");

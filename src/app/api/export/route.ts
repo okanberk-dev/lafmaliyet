@@ -3,15 +3,17 @@ import type { NextRequest } from "next/server";
 
 import { branchPurchaseNote } from "@/app/panel/tutarlilik/branch-note";
 import { modeOfScope } from "@/lib/branch-view";
-import { ALL_BRANCHES, anaParaSubesi, BRANCH_PARAM, branchScopeLabel, parseBranchScope, type BranchRow, type BranchScope } from "@/lib/branches";
+import { anaParaSubesi, BRANCH_PARAM, branchScopeLabel, type BranchRow, type BranchScope, isKume, kapsamAdi, tumuMu } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { createModel, fixedMonthly } from "@/lib/calc/engine";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { subeParasi } from "@/lib/para";
 import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
-import { getCurrentUser } from "@/server/auth/dal";
-import { areaScope, withBranchScope } from "@/server/branch-scope";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
+import { areaScope, withBranchScope, adresKapsami, kapsamliKisi } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadCariExport } from "@/server/data/cari";
 import { loadModel, resolveMonth } from "@/server/data/dataset";
@@ -35,13 +37,19 @@ import { buildYabanciWorkbook } from "./yabanci-kitap";
  * geneli giderlerin tutarı (İşletme geneli giderler). Bulgular ve Alım Miktarları firma geneli (şube sütunu yok). Verilmezse bütün şubeler. Dosyanın ilk sayfası
  * kapsamı yazar.
  */
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
+  // yönetici-kapsamı: sube kişinin şubeleri: adresKapsami, veri kümesi kıskaçla; ortak sekmeler yalnız işletme geneli onunsa
+  const kapsamKapali = kapsamKapisi(user, "sube");
+  if (kapsamKapali) return kapsamKapali;
+  // yönetici-kapsamı: sube kapsam yukarıdaki kapıda ve adresKapsami'nda
   if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
 
   const raw = request.nextUrl.searchParams.get(BRANCH_PARAM);
-  const branches = raw ? await listBranches() : [];
-  const scope = raw ? parseBranchScope(raw, branches) : ALL_BRANCHES;
+  // Kapsamlı yöneticinin "Tümü"sü tek şubeli kapsamda o şubedir: para birimi kapısı ve dosya biçimi kütüğü ister
+  const branches = raw || kapsamliMi(user) ? await listBranches() : [];
+  // Şube verilmezse "Tümü"; kapsamlı yöneticide şubelerinin toplamı
+  const scope = await adresKapsami(raw, branches);
   // Kapı (P6; src/lib/cikti-para.ts): kapalıysa 409 ve düz metin açıklama (uçun öteki hatası da düz metin). Paneldeki
   // `download` bağlantısında tarayıcı bu metni göstermez: bağlantıyı çizen ekran aynı kapıyı sorar, bağlantı yerine metni
   // çizer (KapaliDosya). PN10'dan beri dosya yabancı para birimli şubede açık (kayıt hazır); kapı yine tek denetim yeri.
@@ -50,10 +58,10 @@ export async function GET(request: NextRequest) {
   if (kapali) return new Response(kapali, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   // Para birimi ana para birimi olmayan şube (PN10): ayrı kitap, yalnız o şubede hazır ekranların rakamları, şubenin para
   // biriminde. Türkiye'nin kitabı (exportWorkbook) bu yoldan geçmez
-  const sube = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === scope);
+  const sube = tumuMu(scope) ? undefined : branches.find((b) => b.id === scope);
   if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches));
   return withBranchScope(scope, () => exportWorkbook(request, scope));
-}
+});
 
 const PERIOD_LABEL = new Map(FIXED_PERIODS.map((p) => [p.key, p.label]));
 const SECTION_LABEL = new Map(FIXED_SECTIONS.map((s) => [s.key, s.label]));
@@ -144,7 +152,8 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise
   try {
     const db = getDb();
     const branches = await listBranches();
-    const whole = scope === ALL_BRANCHES;
+    const whole = tumuMu(scope);
+    const sinirli = await kapsamliKisi();
     // Alanların kapsamı (şube ayrımı parça 6): dosyanın kapsamı içinde kişinin Şube görünümüyle; "Tümü" dosyasında hepsi "Tümü"
     // şube-ayrımı: alan.tedarikciler
     const cariScope = await areaScope("tedarikciler");
@@ -155,9 +164,10 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise
       // Yatırımlar dosyanın şubesinin ve işletme genelinin (şube ayrımı; toplam şubeninki, işletme geneli bilgi)
       loadInvestments(scope),
       // Bulgular firmanın (şube sütunu yok): her dosyada hepsi, şube dosyasında "Firma geneli" yazısıyla
-      db.select().from(s.findings).orderBy(desc(s.findings.createdAt), desc(s.findings.id)),
+      // Şubelerle sınırlı yöneticide okunmaz: bulgunun hangi şubeye ait olduğu yazmaz (docs/ROLLER.md)
+      sinirli ? [] : db.select().from(s.findings).orderBy(desc(s.findings.createdAt), desc(s.findings.id)),
       // Tedarikçilere elle girilen borç ve ödemeler ("Cari hareketleri" sekmesi; kayıt yokken sekme yok)
-      loadCariExport(cariScope),
+      sinirli && !sinirli.anaIsletme ? [] : loadCariExport(cariScope),
     ]);
     const month = resolveMonth(request.nextUrl.searchParams.get("ay") ?? undefined, model);
     // Tutarlılık sekmesi alanının kipiyle: firma kipinde bütün şubeler, şube kipinde şubenin satışı ve sayımı, alınan
@@ -172,11 +182,13 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise
       cari,
       consistency,
       scope: {
-        label: branchScopeLabel(scope, branches),
+        label: isKume(scope) ? kapsamAdi(scope, branches) : branchScopeLabel(scope, branches),
+        ...(isKume(scope) ? { kume: true } : {}),
         branch: !whole,
         areas: { tutarlilik: modeOfScope(consistencyScope), tedarikciler: modeOfScope(cariScope), sharedHidden },
       },
       branchNames: new Map(branches.map((b) => [b.id, b.name])),
+      ...(sinirli ? { sinirli: { isletme: sinirli.anaIsletme } } : {}),
     });
     const buffer = await wb.xlsx.writeBuffer();
     return new Response(buffer as ArrayBuffer, {
@@ -200,7 +212,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope): Promise
  * modeli ve şubeye seçilmiş faturaların alımı (okunamazsa şubenin modeli, notuyla)
  */
 async function consistencyOf(read: BranchScope, model: Awaited<ReturnType<typeof loadModel>>, month: string, branches: Awaited<ReturnType<typeof listBranches>>): Promise<ExportExtras["consistency"]> {
-  if (read === ALL_BRANCHES) return { model: await loadModel({ scope: read }), label: "Firma geneli", note: "Tutarlılık firma geneli: bütün şubelerin satışı, sayımı ve bütün faturaların alımı." };
+  if (tumuMu(read)) return { model: await loadModel({ scope: read }), label: "Firma geneli", note: "Tutarlılık firma geneli: bütün şubelerin satışı, sayımı ve bütün faturaların alımı." };
   const name = branchScopeLabel(read, branches);
   const own = await loadBranchPurchases(read).catch(() => null);
   if (!own) return { model, label: name, note: "Şubeye seçilmiş faturaların alımı okunamadı; alınan firmanın alım miktarlarından." };

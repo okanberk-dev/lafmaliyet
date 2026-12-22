@@ -5,11 +5,13 @@ import { useOptimistic, useState } from "react";
 import { toast } from "sonner";
 
 import { useActionTransition } from "@/components/ui/action-error";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { recipientsText } from "@/lib/weekly/text";
 import { previewWeekly, saveWeeklyEnabled, sendWeeklySample } from "@/server/actions/weekly";
 
+import type { SinirliBildirim } from "./notifications-section";
 import { Sheet, SHEET_BTN } from "./sheet";
 
 /** Ödemeler'deki satırın verisi (src/server/weekly/send.ts loadWeeklyPanel) */
@@ -27,9 +29,10 @@ type Preview = { subject: string; html: string; items: number; failed: string[];
 
 /**
  * E-posta bildirimleri › Haftalık özet: açma / kapama, kime gittiği, bu haftanın durumu, önizleme ve kendine örnek
- * (docs/HAFTALIK-OZET.md). Hatırlatma e-postalarının anahtarından ayrı.
+ * (docs/HAFTALIK-OZET.md). Hatırlatma e-postalarının anahtarından ayrı. Şubelerle sınırlı yöneticide (`sinirli`) anahtar ve
+ * yöneticilerin adları yok; önizleme ve örnek yalnız işletme geneli onunsa.
  */
-export function WeeklyRow({ weekly, emailConfigured }: { weekly: WeeklyPanel; emailConfigured: boolean }) {
+export function WeeklyRow({ weekly, emailConfigured, sinirli = null }: { weekly: WeeklyPanel; emailConfigured: boolean; sinirli?: SinirliBildirim | null }) {
   const [pending, start] = useActionTransition();
   // Hangi düğme bekliyor ("Hazırlanıyor…"): geçişten önce, eşzamanlı yazılır (geçişin içindeki durum sonunda görünür)
   const [which, setWhich] = useState<"toggle" | "preview" | "sample" | null>(null);
@@ -70,21 +73,27 @@ export function WeeklyRow({ weekly, emailConfigured }: { weekly: WeeklyPanel; em
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink">Haftalık özet</p>
           <p className="mt-0.5 text-xs leading-5 break-words text-ink-mute">
-            Her pazartesi sabahı kısa bir e-posta: liraya etkisine göre sıralı en çok 5 madde, her biri ilgili ekranı açar. {recipientsText(weekly.recipients)}
+            Her pazartesi sabahı kısa bir e-posta: liraya etkisine göre sıralı en çok 5 madde, her biri ilgili ekranı açar.{sinirli ? null : ` ${recipientsText(weekly.recipients)}`}
           </p>
         </div>
-        <Switch checked={enabled} showText onText="Açık" offText="Kapalı" label="Haftalık özet" disabled={pending} className="pointer-coarse:h-11" onChange={toggle} />
+        {sinirli ? (
+          <Badge tone={enabled ? "green" : "gray"}>{enabled ? "Açık" : "Kapalı"}</Badge>
+        ) : (
+          <Switch checked={enabled} showText onText="Açık" offText="Kapalı" label="Haftalık özet" disabled={pending} className="pointer-coarse:h-11" onChange={toggle} />
+        )}
       </div>
       <p className="mt-2 text-xs leading-5 break-words text-ink-soft">{enabled === weekly.enabled ? weekly.status : enabled ? weekly.onStatus : "Kapalı: pazartesi e-postası gitmez."}</p>
-      <div className="mt-3 grid gap-2 @lg:flex @lg:flex-wrap">
-        <Button variant="secondary" disabled={pending} onClick={openPreview} className="max-sm:h-12 max-sm:justify-start">
-          <Eye size={15} /> {pending && which === "preview" ? "Hazırlanıyor…" : "Haftalık özeti önizle"}
-        </Button>
-        <Button variant="secondary" disabled={pending || !emailConfigured} onClick={sendSample} className="max-sm:h-12 max-sm:justify-start">
-          <Send size={15} /> {pending && which === "sample" ? "Hazırlanıyor…" : "Örneği bana gönder"}
-        </Button>
-      </div>
-      {!emailConfigured ? <p className="mt-1.5 px-1 text-xs text-ink-mute">Örnek gönderimi Resend anahtarı girilince açılır; önizleme her zaman çalışır.</p> : null}
+      {!sinirli || sinirli.isletme ? (
+        <div className="mt-3 grid gap-2 @lg:flex @lg:flex-wrap">
+          <Button variant="secondary" disabled={pending} onClick={openPreview} className="max-sm:h-12 max-sm:justify-start">
+            <Eye size={15} /> {pending && which === "preview" ? "Hazırlanıyor…" : "Haftalık özeti önizle"}
+          </Button>
+          <Button variant="secondary" disabled={pending || !emailConfigured} onClick={sendSample} className="max-sm:h-12 max-sm:justify-start">
+            <Send size={15} /> {pending && which === "sample" ? "Hazırlanıyor…" : "Örneği bana gönder"}
+          </Button>
+        </div>
+      ) : null}
+      {!emailConfigured && !sinirli ? <p className="mt-1.5 px-1 text-xs text-ink-mute">Örnek gönderimi Resend anahtarı girilince açılır; önizleme her zaman çalışır.</p> : null}
 
       {preview ? (
         <Sheet

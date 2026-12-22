@@ -119,7 +119,7 @@ test("AsilPOS öncesi başlayan dönemde tahmin yok: kalem rapora girmez", () =>
 
 test("yükleyici: yalnız yönetici, ayın son günüyle tahmin, seçili şubenin sayımı; sayfa requireAdmin", () => {
   const src = readFileSync(join(process.cwd(), "src/server/data/kacak.ts"), "utf8");
-  assert.match(src, /await requireAdmin\(\);/);
+  assert.match(src, /await requireAdmin\((?:"\w+")?\);/);
   assert.match(src, /loadStockEstimate\(branchId, db, now, \{ asOf: monthEnd \}\)/);
   assert.match(src, /eq\(s\.stockCounts\.branchId, branchId\)/);
   assert.match(src, /model\.unitCostAtMonthEnd\(id, chosen\)/);

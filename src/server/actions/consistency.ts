@@ -19,7 +19,7 @@ import { ekranAcikOlmali } from "@/server/ekran-tipi";
  */
 export async function setPurchaseQty(month: string, ingredientId: number, qty: number | null, note?: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/tutarlilik");
     const m = zMonth.parse(month);
     const id = z.number().int().positive("Malzeme seçin").parse(ingredientId);
@@ -58,7 +58,7 @@ export async function setPurchaseQty(month: string, ingredientId: number, qty: n
  */
 export async function setNoPurchase(month: string, ingredientIds: number[], undo = false) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/tutarlilik");
     const m = zMonth.parse(month);
     const ids = [...new Set(z.array(z.number().int().positive()).min(1, "Malzeme seçin").max(500, "Tek seferde en fazla 500 malzeme").parse(ingredientIds))];

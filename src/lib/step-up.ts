@@ -29,7 +29,8 @@ export type StepUpCase =
   | { kind: "create"; role: Role }
   | { kind: "save"; before: Account; after: Account & { password: boolean } }
   /** unlock, signout: yöneticinin kilidini açmak ve oturumlarını kapatmak (Yönetim konsolu › Yöneticiler) */
-  | { kind: "link" | "2fa" | "delete" | "unlock" | "signout"; targetRole: Role };
+  /** scope: yöneticinin gördüğü şubeler (docs/ROLLER.md › Şubelerle sınırlı yönetici) */
+  | { kind: "link" | "2fa" | "delete" | "unlock" | "signout" | "scope"; targetRole: Role };
 
 export type StepUpChange = "promote" | "demote" | "deactivate" | "activate" | "email" | "password";
 
@@ -42,8 +43,10 @@ const normEmail = (email: string) => email.trim().toLowerCase();
  */
 export function stepUpChanges(c: Extract<StepUpCase, { kind: "save" }>): StepUpChange[] {
   const { before, after } = c;
+  // yönetici-kapsamı: muaf parola sorusu hedefin rolüne bakar
   if (before.role !== "admin" && after.role !== "admin") return [];
   const out: StepUpChange[] = [];
+  // yönetici-kapsamı: muaf parola sorusu hedefin rolüne bakar
   if (before.role !== after.role) out.push(after.role === "admin" ? "promote" : "demote");
   // İki yönde de: pasif bir yöneticiyi yeniden aktif yapmak yönetici girişini geri verir
   if (before.active !== after.active) out.push(after.active ? "activate" : "deactivate");
@@ -56,6 +59,7 @@ export function stepUpChanges(c: Extract<StepUpCase, { kind: "save" }>): StepUpC
 export function needsStepUp(c: StepUpCase): boolean {
   switch (c.kind) {
     case "create":
+      // yönetici-kapsamı: muaf parola sorusu hedefin rolüne bakar
       return c.role === "admin";
     case "save":
       return stepUpChanges(c).length > 0;
@@ -74,5 +78,6 @@ export function stepUpWhat(c: StepUpCase): string {
     delete: "yönetici silme",
     unlock: "yöneticinin kilidini açma",
     signout: "yöneticinin oturumlarını kapatma",
+    scope: "yöneticinin şubelerini değiştirme",
   }[c.kind];
 }

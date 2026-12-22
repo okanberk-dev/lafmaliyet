@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { BRANCH_VIEW_LOCKED, bulkViewPatch, parseBranchView, VIEW_AREA_KEYS, VIEW_MODES, viewAreasFor } from "@/lib/branch-view";
 import { can } from "@/lib/roles";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireUser } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 
@@ -25,8 +26,9 @@ const input = z.union([
  */
 export async function saveBranchView(raw: unknown) {
   return attempt(async () => {
-    const me = await requireUser();
-    if (!can(me.role, "sube.tumu")) throw new UserError(BRANCH_VIEW_LOCKED);
+    const me = await requireUser("kendi");
+    // yönetici-kapsamı: kendi kişinin kendi tercihi; tek şubeli sınırlı yönetici kilitlidir (her ekran zaten kendi şubesi)
+    if (!can(me.role, "sube.tumu") || (kapsamliMi(me) && me.subeKapsami!.length < 2)) throw new UserError(BRANCH_VIEW_LOCKED);
     const data = input.parse(raw);
     const db = getDb();
     let next: unknown;

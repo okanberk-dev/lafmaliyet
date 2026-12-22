@@ -7,6 +7,8 @@ import { assistantReads, pendingFor, todayFor } from "@/server/assistant-reads";
 import { userBranchViewOf, withBranchScope, withBranchView } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getCurrentUser } from "@/server/auth/dal";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb } from "@/server/db";
 import { mcpBase } from "@/server/mcp/base";
@@ -43,7 +45,8 @@ const sinirlar = sesSinirlari();
  * bu kanalın dar biçimiyle. PEL-4'ün araçları kendi okuyucularıyla (ek-okuyucular.ts; fiyat önerisi kişi ve kanalla yazılır)
  */
 function araclar(k: SesKullanici, kanal: AsistanKanali): SesAraci[] {
-  const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId };
+  // yönetici-kapsamı: kapali sesli asistan kapsamlı yöneticiye oturum açmaz (oturum ucu `kapsamliMi` ile reddeder); kişi kapsamsız kurulur
+  const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId, subeKapsami: null, anaIsletme: false };
   const list = sesAraclari(
     {
       ...assistantReads,
@@ -82,8 +85,9 @@ export const sesOturumDeps: OturumDeps = {
   ayar: loadAsistanSesAyari,
   sameOrigin,
   oturum: async () => {
-    const u = await getCurrentUser();
-    return u ? { id: u.id } : null;
+    // yönetici-kapsamı: kapali sesli asistan şubelerle sınırlı yöneticiye kapalı (K12); oturum kendi tutucusuyla okunur
+    const u = await tutucuyla(getCurrentUser);
+    return u && !kapsamliMi(u) ? { id: u.id } : null;
   },
   kullanici,
   subeler: () => listBranches(),

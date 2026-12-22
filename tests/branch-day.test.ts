@@ -130,7 +130,7 @@ test("kaynak: kart yalnız yöneticiye; yükleyici kapsam süzgecini değil şub
   // Yönetici ve müdür (müdürde yalnız şubesinin satırı; docs/ROLLER.md)
   assert.match(page, /can\(user\.role, "rapor\.sube"\) \? safe\(loadBranchDay\(\)\) : Promise\.resolve\(null\)/);
   const loader = read("src/server/data/branch-day.ts");
-  assert.match(loader, /await requireCan\("rapor\.sube"\)/);
+  assert.match(loader, /await requireCan\("rapor\.sube"(?:, "\w+")?\)/);
   assert.match(loader, /lock === null \|\| b\.id === lock/);
   assert.doesNotMatch(loader, /currentBranchWhere/);
 });

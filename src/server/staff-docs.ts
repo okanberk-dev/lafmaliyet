@@ -21,8 +21,10 @@ import {
   type DocAlert,
   type DocInput,
 } from "@/lib/staff-docs";
+import { branchWhere } from "@/server/branch-scope";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { regroupable, type DigestExtraLoad } from "@/server/notify/digest-template";
 import { storedKey } from "@/server/storage/drivers";
 import { storageDriver } from "@/server/storage/photos";
@@ -35,6 +37,8 @@ import { UserError } from "@/server/user-error";
  * takibi): depo kurulu değilse (Vercel önizlemesi) yükleme reddedilir, tarih kaydı yine yapılır.
  *
  * Çekirdekler veritabanını dışarıdan alır (tests/personel-belge-db.test.ts); yetki eylemlerde ve yollarda (requireAdmin).
+ * Kimlikle açılan kişi ve belge ayrıca kişinin şubesiyle denetlenir: şubelerle sınırlı yöneticiye başka şubenin kişisi kapalı
+ * (kapsamKaydiKapisi; docs/ROLLER.md). Öbür hesaplarda denetim hiçbir şey yapmaz.
  */
 
 export const DOC_KEY_PREFIX = "personel-belge";
@@ -64,7 +68,7 @@ export interface StaffDocRow {
   superseded: boolean;
 }
 
-const scopeWhere = (scope: BranchScope) => (scope === ALL_BRANCHES ? undefined : eq(s.staff.branchId, scope));
+const scopeWhere = (scope: BranchScope) => branchWhere(s.staff.branchId, scope);
 
 /** Kapsamdaki kişiler (Maaşlar'daki sırayla): belge ve avans ekranlarının kişi listesi */
 export async function listScopeStaff(db: DB, scope: BranchScope = ALL_BRANCHES) {
@@ -182,12 +186,13 @@ export async function addStaffDoc(db: DB, me: { id: number; name: string }, inpu
   const problem = docInputProblem(input);
   if (problem) throw new UserError(problem);
   const [person] = await db
-    .select({ id: s.staff.id, name: s.staff.name, country: s.branches.country })
+    .select({ id: s.staff.id, name: s.staff.name, branchId: s.staff.branchId, country: s.branches.country })
     .from(s.staff)
     .leftJoin(s.branches, eq(s.branches.id, s.staff.branchId))
     .where(eq(s.staff.id, input.staffId))
     .limit(1);
   if (!person) throw new UserError("Kişi bulunamadı; sayfayı yenileyin.");
+  kapsamKaydiKapisi(person.branchId);
   // Tür kişinin şubesinin ülkesinde kullanılır mı (TR olmayan şubede SGK işe giriş yok); dosya depoya yazılmadan önce
   const ulkeSorunu = docKindCountryProblem(input.kind, person.country);
   if (ulkeSorunu) throw new UserError(ulkeSorunu);
@@ -233,13 +238,14 @@ export async function updateStaffDoc(db: DB, id: number, input: DocInput & { not
   if (problem) throw new UserError(problem);
   // Tür kişinin şubesinin ülkesinde kullanılır mı; kayıtlı türüyle (kural gelmeden girilmiş SGK belgesi) düzeltme serbest
   const [kayitli] = await db
-    .select({ kind: s.staffDocuments.kind, country: s.branches.country })
+    .select({ kind: s.staffDocuments.kind, branchId: s.staff.branchId, country: s.branches.country })
     .from(s.staffDocuments)
     .innerJoin(s.staff, eq(s.staff.id, s.staffDocuments.staffId))
     .leftJoin(s.branches, eq(s.branches.id, s.staff.branchId))
     .where(eq(s.staffDocuments.id, id))
     .limit(1);
   if (!kayitli) throw new UserError(DOC_NOT_FOUND_TEXT);
+  kapsamKaydiKapisi(kayitli.branchId);
   const ulkeSorunu = docKindCountryProblem(input.kind, kayitli.country, kayitli.kind);
   if (ulkeSorunu) throw new UserError(ulkeSorunu);
   const [row] = await db
@@ -258,12 +264,13 @@ export async function updateStaffDoc(db: DB, id: number, input: DocInput & { not
  */
 export async function deleteStaffDoc(db: DB, id: number): Promise<{ staffName: string; kind: string; label: string | null }> {
   const [row] = await db
-    .select({ key: s.staffDocuments.storageKey, kind: s.staffDocuments.kind, label: s.staffDocuments.label, staffName: s.staff.name })
+    .select({ key: s.staffDocuments.storageKey, kind: s.staffDocuments.kind, label: s.staffDocuments.label, staffName: s.staff.name, branchId: s.staff.branchId })
     .from(s.staffDocuments)
     .innerJoin(s.staff, eq(s.staff.id, s.staffDocuments.staffId))
     .where(eq(s.staffDocuments.id, id))
     .limit(1);
   if (!row) throw new UserError(DOC_NOT_FOUND_TEXT);
+  kapsamKaydiKapisi(row.branchId);
   if (row.key) {
     const driver = storageDriver();
     if (!driver) throw new UserError("Belge deposu bu ortamda kurulu değil; dosyalı belge buradan silinemez.");
@@ -273,7 +280,7 @@ export async function deleteStaffDoc(db: DB, id: number): Promise<{ staffName: s
   return { staffName: row.staffName, kind: row.kind, label: row.label };
 }
 
-/** Belgenin dosyası: satır ya da dosya yoksa null; depo yoksa UserError */
+/** Belgenin dosyası: satır ya da dosya yoksa (şubelerle sınırlı yöneticide kişi başka şubedeyse de) null; depo yoksa UserError */
 export async function readStaffDocFile(db: DB, id: number): Promise<{ bytes: Uint8Array; contentType: string; fileName: string } | null> {
   const [row] = await db
     .select({
@@ -286,7 +293,7 @@ export async function readStaffDocFile(db: DB, id: number): Promise<{ bytes: Uin
     })
     .from(s.staffDocuments)
     .innerJoin(s.staff, eq(s.staff.id, s.staffDocuments.staffId))
-    .where(eq(s.staffDocuments.id, id))
+    .where(and(eq(s.staffDocuments.id, id), branchWhere(s.staff.branchId, ALL_BRANCHES)))
     .limit(1);
   if (!row?.key || !row.contentType) return null;
   const driver = storageDriver();

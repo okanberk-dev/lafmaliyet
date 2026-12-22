@@ -76,7 +76,7 @@ function slugOf(raw: string): string {
 }
 
 async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikciler/[cari]">["params"] }) {
-  await requireAdmin();
+  await requireAdmin("isletme");
   const { cari } = await params;
   // Cari işletme genelidir ve Türk lirasıyla tutulur (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kapalı
   const kapali = await tipKapisi(`/panel/tedarikciler/${encodeURIComponent(cari)}`, { admin: true });

@@ -26,6 +26,7 @@ export async function loadApprovalsDigest(now = new Date(), scope: BranchScope =
   // Şubenin istekleri: şube konudan ya da yükten okunur (src/server/staff-requests/branch.ts); satırın metni yine başlık ve ad.
   // Silinenler'deki şubenin istekleri hiçbir alıcıya gitmez
   const live = await silinenSubeIstekleriniDusur(getDb(), all);
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi requestInScope ile süzülür
   const rows = scope === ALL_BRANCHES ? live : await requestsInScope(getDb(), live, scope);
   const facts = { rows, ops, count };
   const box = approvalsDigestBox(facts, now);

@@ -13,6 +13,7 @@ import { useWizard, WizardPanel, type WizardStep } from "@/components/ui/wizard"
 import type { KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import type { BranchRow } from "@/lib/branches";
 import { adOnayiTutar, izinliAdim, kapatmaDurumu } from "@/lib/konsol-sihirbazlari";
+import { kapananSubeUyarisi } from "@/lib/yonetici-kapsami";
 import { konsolSubeYolu, YONETIM_YOLU } from "@/lib/yonetim-host";
 import type { ActionResult } from "@/server/actions/util";
 
@@ -39,6 +40,7 @@ export function SubeKapatSihirbazi({
   durum,
   canli,
   hesaplar,
+  girisYapamayacaklar,
   ayarBagi,
   updateAction,
 }: {
@@ -47,6 +49,8 @@ export function SubeKapatSihirbazi({
   durum: Record<string, KasaDurumu>;
   canli: Record<string, boolean>;
   hesaplar: { role: string; active: boolean; branchId: string | null }[];
+  /** Şube kapanınca açık şubesi kalmayan (şubelerle sınırlı) yöneticilerin adları, şubeye göre */
+  girisYapamayacaklar: Record<string, string[]>;
   ayarBagi: Record<string, string | null>;
   updateAction: KapatmaAction;
 }) {
@@ -59,6 +63,7 @@ export function SubeKapatSihirbazi({
   const [bekliyor, basla] = useActionTransition();
 
   const sube = subeler.find((b) => b.id === secili) ?? null;
+  const yoneticiUyarisi = sube ? kapananSubeUyarisi(girisYapamayacaklar[sube.id] ?? []) : null;
   const d = sube
     ? kapatmaDurumu({
         sube,
@@ -152,6 +157,7 @@ export function SubeKapatSihirbazi({
       <WizardPanel id="sonuc" title="Ne olacak" active={adim === "sonuc"} className="space-y-3">
         <AdimBasi baslik={sube ? `${sube.name} kapanınca` : "Kapanınca"} aciklama="Bugünkü kayıtlardan çıkan sonuçlar. Okuyup ileri geçin." />
         {d?.sonuclar.map((s) => <Notice key={s.tur} tone={s.ton} size="sm" title={s.baslik} text={s.metin} />)}
+        {yoneticiUyarisi ? <Notice tone="warn" size="sm" title={yoneticiUyarisi} /> : null}
       </WizardPanel>
 
       <WizardPanel id="onay" title="Onay" active={adim === "onay"} className="space-y-4">

@@ -4,7 +4,7 @@ import { inArray } from "drizzle-orm";
 
 import { logBellFailed, type BellFailed } from "@/lib/bell-failed";
 import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, tillDeviceGenitive, type TillDevice } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri } from "@/lib/branches";
+import { DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import {
   branchDayKey,
   businessDate,
@@ -88,7 +88,7 @@ async function bellTills(): Promise<BellTills> {
       const b = branches.find((x) => x.id === id);
       return b ? subeParasi(b) : paraBicimi(null);
     },
-    many: scope === ALL_BRANCHES && named ? tills.map(({ id, name }) => ({ id, name })) : null,
+    many: tumuMu(scope) && named ? tills.map(({ id, name }) => ({ id, name })) : null,
     till,
   };
 }
@@ -116,6 +116,7 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
   // okunuyordu (Bugün de "Bu kanalın kasası ve stoğu yok" der)
   const [selected, known] = await Promise.all([currentBranchScope(), listBranches()]);
   if (selectedChannel(selected, known)) return [];
+  // yönetici-kapsamı: sube kasalar kişinin şubelerinin (listBranches)
   const tills = user.role === "admin" ? await bellTills() : null;
   // Okunan kasa: personelin ve yöneticinin tek kasası (okumalar onun kapsamında); "Tümü"de birden çok kasa açıkken
   // süzülmez (hepsi birlikte, şube şube ayrılır)
@@ -127,6 +128,7 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
   if (tillRow && !ekranParadaAcik("/panel/kasa", tillRow.currency, tillRow)) return [];
   const inTill = <T>(fn: () => Promise<T>) => (till ? withBranchScope(till, fn) : fn());
   const reports = await inTill(() => cashReportsBetween(addDays(day, -6), day));
+  // yönetici-kapsamı: sube personelin dalı
   if (user.role !== "admin") return staffCashNotifications(now, day, reports, till ?? (await currentTillBranch()));
   if (!tills) return [];
   const out: PanelNotification[] = [];
@@ -429,6 +431,7 @@ async function carryOf(reports: CashReportDTO[], oldest: string, tills: BellTill
  */
 async function requestNotifications(user: CurrentUser): Promise<PanelNotification[]> {
   const now = new Date();
+  // yönetici-kapsamı: sube istekler kişinin şubelerinin (istekKapsamda)
   if (user.role === "admin") {
     // Tek şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1; Onaylar da öyle süzer)
     const scope = await currentBranchScope();
@@ -532,7 +535,7 @@ async function staffTillsWaiting(day: string, now: Date, evening: Awaited<Return
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   // Ana para birimindeki kasalar (P4)
   const tills = toplamaSubeleri(branches);
-  if (scope !== ALL_BRANCHES || tills.length < 2) return null;
+  if (!tumuMu(scope) || tills.length < 2) return null;
   // Seçim "Tümü": okuma süzülmez, her kasanın raporu gelir
   const [reports, switchDays] = await Promise.all([cashReportsBetween(day, day), loadSwitchDays().catch(() => ({}))]);
   const waiting = tills

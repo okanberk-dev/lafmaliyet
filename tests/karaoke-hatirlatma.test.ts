@@ -376,7 +376,7 @@ test("adres yalnız şifreli sütunda: yedeğe girmez, günlüğe ve işlem geç
 
 test("tetikleyiciler: canlı yoklama (5 dakikada bir), saatlik iş ve sabah işi aynı işi çağırır", () => {
   const canli = read("src/app/api/canli/route.ts");
-  assert.match(canli, /if \(linked && claimKaraokeMailPoll\(\)\) \{\s*after\(async \(\) => \{/);
+  assert.match(canli, /if \((?:!kapsamli && )?linked && claimKaraokeMailPoll\(\)\) \{\s*after\(async \(\) => \{/);
   assert.match(read("src/app/api/cron/kontrol/route.ts"), /runKaraokeMails\(new Date\(\), start \+ 55_000\)/);
   assert.match(read("src/server/karaoke/history.ts"), /if \(opts\.mailDeadlineAt !== undefined\) await runKaraokeMails\(new Date\(\), opts\.mailDeadlineAt\);/);
   const staff = read("src/server/karaoke/staff-mail.ts");

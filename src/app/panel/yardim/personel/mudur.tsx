@@ -3,8 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 /**
- * Müdürün Yardım'ı (docs/ROLLER.md › Müdür): personelin Yardım'ına EK bir kart, yalnız müdür hesabında çizilir
- * (personel/page.tsx). Personelin içeriği (content.tsx) değişmez; orada para sözcüğü yasak, burada müdürün ekranları
+ * Müdürün Yardım'ı (docs/ROLLER.md › Müdür): personelin Yardım'ına EK bir kart, müdür hesabında ve şubelerle sınırlı
+ * yöneticide ("Müdür ne yapar?") çizilir (personel/page.tsx). Personelin içeriği (content.tsx) değişmez; orada para sözcüğü yasak, burada müdürün ekranları
  * kendi adlarıyla anlatılır. Ekran ya da yetenek değişince (src/lib/roles.ts) bu liste de güncellenir
  * (tests/roller.test.ts her bağlantının müdüre açık olduğunu denetler).
  */
@@ -69,11 +69,14 @@ export const MANAGER_HELP: { title: string; href: string; icon: LucideIcon; body
   },
 ];
 
-/** Müdürün ek kartının satırları (personelin Yardım'ında, en üstte) */
-export function ManagerHelpList() {
+/**
+ * Müdürün ek kartının satırları (personelin Yardım'ında, en üstte). `acik`: şubelerle sınırlı yöneticide yalnız şubesinde açık
+ * ekranlar; müdürde verilmez, hepsi
+ */
+export function ManagerHelpList({ acik }: { acik?: (href: string) => boolean } = {}) {
   return (
     <ul className="divide-y divide-line border-t border-line">
-      {MANAGER_HELP.map((m) => (
+      {(acik ? MANAGER_HELP.filter((m) => acik(m.href)) : MANAGER_HELP).map((m) => (
         <li key={m.href}>
           <Link href={m.href} className="flex items-start gap-3 px-5 py-3 hover:bg-panel/60 pointer-coarse:py-4">
             <m.icon size={18} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-mute" />

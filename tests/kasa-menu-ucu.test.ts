@@ -119,7 +119,7 @@ test("kip: yalnız Şube ayarları'ndaki eylem ve şube ekleme (yeni sitesiz şu
   assert.match(action, /^"use server";/);
   // P6: `panel` için kasanın raporu menü kilidinin altında, kayıttaki kiple okunur ve yazımdan önce denetlenir
   const steps = [
-    "await requireAdmin()",
+    'await requireAdmin("sube")',
     "const raporsuz = !site && panelRaporsuz(site, (await loadKasaDurumu(branch.id)).durum === \"kurulu\");",
     "const refused = menuKaynagiYazimHatasi(d.kaynak, site, raporsuz);",
     "if (refused) throw new UserError(refused);",

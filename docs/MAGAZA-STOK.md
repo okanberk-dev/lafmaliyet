@@ -89,6 +89,8 @@ yeteneklerin özeti:
 | `stok.say` | yönetici, müdür, personel | belge açmak, okutmak, elle adet düzeltmek, sayımı bitirmek, mal kabulü tamamlamak, liste ve belge |
 | `stok.onay` | yönetici, müdür | onay ve sayılmayanlar kararı, saymaya devam, iptal, geri çekme, stok çıkışını tamamlamak; beklenen ve fark |
 
+- Şubelerle sınırlı yönetici ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)) kendi mağazasında ikisini de taşır (onay,
+  iç depolar ve maliyet dahil); başka mağazanın belgesi kimliğiyle de "Belge bulunamadı".
 - Şubesiz personel hiçbir belgeye erişmez ("Hesabınızda şube yok…"); muhasebeci hiçbir yetenek almaz.
 - Şube kapsamı tek mağazadır: "Tümü", kafe şubesi, stoğu kapalı mağaza reddedilir; kapalı şubenin belgesi okunur, yazılmaz.
 - Mağazanın eylemleri şubeyi **belgeden** alır; müdür ve personel başka şubenin belgesini kimliğiyle de alamaz: yanıt belgesi

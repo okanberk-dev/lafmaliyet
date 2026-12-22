@@ -580,7 +580,7 @@ test("açılış sayımı uyarısı: iki dilde aynı içerik; sayım açarken, s
   assert.match(panel, /\{acilisDegil \? <Uyari ton="warn">\{sayimMetinleri\(dil\)\.acilisDegil\.uyari\}<\/Uyari> : null\}/, "onay penceresinde");
   const kart = read("src/components/magaza/acilis-uyarisi.tsx");
   assert.match(kart, /stokSayiminiAcilisaCevir\(belgeId, surum\)/, "belgenin sürümüyle");
-  assert.match(read("src/server/actions/stok-belgesi.ts"), /export async function stokSayiminiAcilisaCevir\([^)]*\) \{\n\s+const me = await requireCan\("stok\.onay"\);/);
+  assert.match(read("src/server/actions/stok-belgesi.ts"), /export async function stokSayiminiAcilisaCevir\([^)]*\) \{\n\s+return tutucuyla\(async \(\) => \{\n\s+const me = await requireCan\("stok\.onay", "sube"\);/);
 });
 
 // ---------------------------------------------------------------- Kör sayım (kaynak)

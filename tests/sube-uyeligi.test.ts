@@ -202,7 +202,7 @@ test("ürün kartı ve eylem: anahtar yalnız bağlı kalemde ve bayrakla; eylem
   assert.match(page, /listed: siteVisible && siteLinks\.configured && siteLinks\.state\.writesListed/);
   assert.match(page, /const switchable = customer !== null && b\.id !== customer\.home && hasFeature\(b, "site"\);/);
   const action = read("src/server/actions/sale-item-branches.ts");
-  assert.match(action, /export async function setProductCustomerMenu[\s\S]*?const me = await requireAdmin\(\);[\s\S]*?await writeSiteListed\(me,/);
+  assert.match(action, /export async function setProductCustomerMenu[\s\S]*?const me = await requireAdmin\((?:"\w+")?\);[\s\S]*?await writeSiteListed\(me,/);
   const server = read("src/server/site-menu/listed.ts");
   // Panel yazımı sitenin kabulünden sonra (yanıt ya da 409'un şubeleri)
   assert.ok(server.indexOf("await postListed(secret, body, branchName)") < server.indexOf("await storeSiteBranches(siteMenuId, after)"), "önce site");

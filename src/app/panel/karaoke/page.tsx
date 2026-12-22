@@ -39,6 +39,7 @@ const MORE =
  * çalışır?" yalnız yöneticide
  */
 function KaraokeHeader({ role }: { role: "admin" | "staff" }) {
+  // yönetici-kapsamı: sube görünüm düzeyi; karaoke kişinin şubesindeyse
   return <PageHeader title="Karaoke" path="/panel/karaoke" role={role} description={DESCRIPTION} more={role === "admin" ? MORE : undefined} />;
 }
 
@@ -62,7 +63,8 @@ export default function KaraokePage() {
 const DAY_MS = 86_400_000;
 
 async function KaraokeContent() {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
+  // yönetici-kapsamı: sube görünüm düzeyi; karaoke kişinin şubesindeyse
   const admin = user.role === "admin";
   // Karaoke yalnız karaokesi açık şubede (şube özelliği; docs/SUBE.md › Şube özellikleri): başka şube seçiliyken (şubesine
   // kilitli personelde hep kendi şubesi) rezervasyonlar ve misafir adları görünmez, eşitleme de tetiklenmez. Siparişlerin

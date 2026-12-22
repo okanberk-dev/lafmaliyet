@@ -26,7 +26,7 @@ import { loadSwitchDays } from "@/server/pos/tills";
  * modposTillRow): Genel bakış'ın günlük grafiği o günü sayarken kartın çizgisi eksik göstermesin (denetim 13 Kasım HM-09).
  */
 export async function loadBranchDay(now: Date = new Date()): Promise<BranchDaySummary | null> {
-  await requireCan("rapor.sube");
+  await requireCan("rapor.sube", "sube");
   const db = getDb();
   const today = businessDate(now);
   const from = addDays(today, -8);

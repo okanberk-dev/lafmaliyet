@@ -455,7 +455,7 @@ adıyla başlar ("Nairobi: Sabah özeti: …"); kartın üstünde "Yalnız Nairo
 | Adresin şubeleri | Ne olur |
 | --- | --- |
 | Boş (bütün şubeler) | Firmaya giden e-posta; tutarlar yalnız Türk lirası şubelerinin ve işletme genelinin. Kenya şubesinin para dışı kalemleri (personel belgesi, dünkü kontrol listesi) bugünkü gibi girer |
-| Tuzla ve Marina (Türk lirası şubelerinin hepsi) | Firmaya giden e-postada kalır. Kenya şubesi açılınca da ayrı e-postaya düşmez |
+| Tuzla ve Marina (Türk lirası şubelerinin hepsi) | "Türk lirası şubeleri" e-postası: firmaya giden e-postanın Kenya şubesinin para dışı kalemleri olmayan hâli ([aşağıda](#türk-lirası-şubelerinin-e-postası)) |
 | Yalnız Kenya şubesi | Kenya şubesinin e-postası (haberi olan gün). Adreslerin hepsi böyleyse Türk lirası şubelerinin haberi kimseye gitmez: sonuç "adres yok" değil, "Bildirim adreslerinin hepsi başka para birimli şubeye bağlı: Türk lirası şubelerinin özeti gidecek adres yok."; Ayarlar › Günlük işler bunu yazar ve iş "Kısmen" sayılır (Kenya şubesinin e-postası gitse de). Kenya şubesinin kendi belge ya da kontrol uyarısı bu uyarıyı doğurmaz: o, şubenin kendi e-postasıyla gider |
 | Tuzla ve Kenya şubesi | Tuzla'nın e-postasını ve Kenya şubesinin e-postasını ayrı ayrı alır |
 
@@ -483,6 +483,33 @@ durur. Kenya şubesi seçiliyken "Önizle" o şubenin e-postasını gösterir (h
 kaydederken "bütün kasalar seçildi, boş yaz" kuralı da Türk lirası kasalarıyla işler: Kenya şubesi de seçildiyse liste
 olduğu gibi kalır (boş liste onu sessizce düşürürdü). PN09'a dek Kenya şubesinin alıcısı atlanıp bildirim günlüğüne
 "Atlandı: …" satırı yazılıyordu; yeni satır yazılmaz, eskileri Son gönderimler'de kalır.
+
+### Türk lirası şubelerinin e-postası
+
+(0.130.0) Yurt dışı kasası varken, Türk lirası kasalarının **hepsi tek tek seçilmiş** adres artık firmaya giden e-postayı
+değil "Türk lirası şubeleri" e-postasını alır: içerik aynıdır, yalnız yurt dışı şubesinin personel belgesi, kontrol listesi
+ve isteği girmez. Yukarıdaki tablonun "Tuzla ve Marina" satırı bu e-postadır. Şubesi seçilmemiş adres (bütün şubeler) firmaya
+giden e-postada kalır. Yurt dışı kasası yokken bütün e-postalar öncekiyle aynıdır.
+
+### Şubelerle sınırlı yöneticinin adresi
+
+Kural [ROLLER.md › Şubelerle sınırlı yönetici](ROLLER.md#şubelerle-sınırlı-yönetici)'de; bildirimde karşılığı:
+
+- **Telefon bildirimi ve kişiye giden e-posta:** olayın şubesini gören yöneticilere gider (onay bekleyen istek, vardiya,
+  sayım, stok, karaoke, sipariş, mağaza belgesi, kasa raporu). İşletme geneli olay yalnız bütün Türk lirası şubeleri onunsa.
+- **Bildirim adresi bir sınırlı yöneticinin hesabıysa** yalnız şubelerinin hepsi onun olan e-postayı alır. Firmaya giden
+  e-posta, sistem uyarısı ve başka şubenin kasa raporu o adrese gitmez; satırında ve zilde neden yazar.
+- **İşletme geneli onun değilse** şubelerinin e-postasında ortak ödeme, zam, komisyon ve Paraşüt hatası yoktur. Bütün Türk
+  lirası kasaları seçili olsa da (online kanal onun değilken) tek e-posta alır, bu bölümler olmadan.
+- **Onun yazdığı adres de aynı kuralla:** işletme geneli onun olmayan yöneticinin eklediği, şubesini seçtiği ya da yeniden açtığı
+  adres (hesabı olmasa da) yalnız şubelerinin e-postasını alır; sistem uyarısı gitmez (`notification_recipients.branch_only`, göç
+  0150, yalnız ekleme). Bütün şubeleri gören yönetici satırında bunu görür, şubelerini yeniden seçerse adres genel kurala döner.
+  Var olan adreslerde değişiklik yok.
+- **Ekranda** (Ödemeler › E-posta bildirimleri) yalnız bütün şubeleri onun olan adresleri görür, ekler ve siler; yeni adreste
+  şube seçmek zorunludur. Açma kapama, gönderim ayarları, deneme e-postası ve "Şimdi gönder" kapalıdır; önizleme yalnız kendi
+  alacağı e-postayı gösterir. Başka yöneticilerin adları listelenmez.
+- **Zil:** kendi şubelerinin kasa, onay, kontrol, vardiya, belge, ödeme, fatura ve mağaza satırları; günlük işler, anahtar ve
+  kasa sürümü satırları yok.
 
 ## Marina gün sonu e-postası (22 Kasım 2026)
 

@@ -12,7 +12,14 @@ import { logoutAction } from "@/server/actions/auth";
 import { forgetDeviceOnSignOut } from "./live/push-client";
 import { ThemeChoice } from "./theme-choice";
 
-export type PanelUser = { id: number; name: string; email: string; role: Role };
+export type PanelUser = {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  /** false: şubelerle sınırlı yönetici ve işletme geneli onun değil (docs/ROLLER.md): kafelerin sitesi, QR menüsü ve yönetici Yardım'ı yok */
+  isletme?: boolean;
+};
 
 /** Tarayıcı deposu (kapalıysa null: gizli sekme, engelli site verisi) */
 function safeStore(kind: "localStorage" | "sessionStorage"): Storage | null {
@@ -39,12 +46,14 @@ export function PanelProfileMenu({
   className?: string;
 }) {
   const router = useRouter();
+  // yönetici-kapsamı: sube Ayarlar kişiye göre; işletme geneli öğeler aşağıda
   const isAdmin = user.role === "admin";
+  const isletme = user.isletme !== false;
   // Yardım iki rolde: her rol kendi sayfasına (personelinkinde yönetici bölümleri yok)
   const accountItems: ProfileDropdownItem[] = [
     { id: "hesap", label: "Hesabım", icon: <UserRound className="size-4" strokeWidth={1.75} />, onSelect: () => router.push("/panel/hesap") },
     ...(isAdmin ? [{ id: "ayarlar", label: "Ayarlar", icon: <Settings className="size-4" strokeWidth={1.75} />, onSelect: () => router.push("/panel/ayarlar") }] : []),
-    { id: "yardim", label: "Yardım", icon: <HelpCircle className="size-4" strokeWidth={1.75} />, onSelect: () => router.push(isAdmin ? "/panel/yardim" : "/panel/yardim/personel") },
+    { id: "yardim", label: "Yardım", icon: <HelpCircle className="size-4" strokeWidth={1.75} />, onSelect: () => router.push(isAdmin && isletme ? "/panel/yardim" : "/panel/yardim/personel") },
   ];
   const cafeItems: ProfileDropdownItem[] = [
     { id: "site", label: "laffogato.net", icon: <ExternalLink className="size-4" strokeWidth={1.75} />, onSelect: () => window.open("https://laffogato.net", "_blank", "noopener") },
@@ -58,7 +67,7 @@ export function PanelProfileMenu({
       menuPlacement={placement}
       menuAlign={align}
       accountItems={accountItems}
-      workspaceItems={cafeItems}
+      workspaceItems={isletme ? cafeItems : []}
       appearance={<ThemeChoice inMenu className="dark:bg-panel" />}
       onSignOut={async () => {
         // Mağaza sayımının telefonda bekleyen okutmaları varsa önce sorulur (docs/MAGAZA-STOK.md › Kuyruk; yoksa soru yok)

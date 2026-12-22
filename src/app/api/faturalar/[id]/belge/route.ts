@@ -1,10 +1,14 @@
+import { eq } from "drizzle-orm";
 import { connection, type NextRequest } from "next/server";
 
 import { contentDisposition, MAX_UPLOAD_BYTES, sniffMime } from "@/lib/documents";
 import { logActivity } from "@/server/actions/log";
 import { can } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi, type CurrentUser } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
+import { getDb, schema as s } from "@/server/db";
 import { DocumentError, getInvoiceDocument, storeUpload } from "@/server/documents";
+import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 import { ParasutError } from "@/server/parasut/client";
 import { sameOrigin } from "@/server/same-origin";
 
@@ -21,13 +25,22 @@ export const maxDuration = 30;
 
 async function admin() {
   const me = await getCurrentUser();
-  return me && me.role === "admin" ? me : null;
+  // yönetici-kapsamı: sube faturanın şubesi faturaKapisi'nda
+  return me && me.role === "admin" && !kapsamKapisi(me, "sube") ? me : null;
 }
 
 /** Belgeyi okuyabilen: `muhasebe.oku` (yalnız yönetici; docs/ROLLER.md). Yüklemek de yalnız yöneticinin */
 async function reader() {
   const me = await getCurrentUser();
-  return me && can(me.role, "muhasebe.oku") ? me : null;
+  // yönetici-kapsamı: sube faturanın şubesi faturaKapisi'nda
+  return me && can(me.role, "muhasebe.oku") && !kapsamKapisi(me, "sube") ? me : null;
+}
+
+/** Şubelerle sınırlı yönetici yalnız kendi şubelerinin faturasını açar (docs/ROLLER.md); öbürü bulunamadı döner. Öbür hesaplarda sorgu yok */
+async function faturaKapisi(me: CurrentUser, invoiceId: number): Promise<Response | null> {
+  if (!kapsamliKisiOf(me)) return null;
+  const [inv] = await getDb().select({ branchId: s.invoices.branchId }).from(s.invoices).where(eq(s.invoices.id, invoiceId)).limit(1);
+  return inv && satirGorunur(inv.branchId, me) ? null : Response.json({ error: "Fatura bulunamadı" }, { status: 404 });
 }
 
 function invoiceIdOf(raw: string): number | null {
@@ -35,11 +48,14 @@ function invoiceIdOf(raw: string): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const GET = kapsamliRota(async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connection();
-  if (!(await reader())) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
+  const me = await reader();
+  if (!me) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const invoiceId = invoiceIdOf((await params).id);
   if (!invoiceId) return Response.json({ error: "Geçersiz fatura" }, { status: 400 });
+  const kapali = await faturaKapisi(me, invoiceId);
+  if (kapali) return kapali;
   const sp = request.nextUrl.searchParams;
   const docId = sp.get("belge") ? Number(sp.get("belge")) : null;
   try {
@@ -59,15 +75,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     console.error("Fatura belgesi", e);
     return Response.json({ error: "Belge açılamadı; biraz sonra yeniden deneyin." }, { status: 500 });
   }
-}
+});
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const POST = kapsamliRota(async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   const me = await admin();
   if (!me) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const invoiceId = invoiceIdOf((await params).id);
   if (!invoiceId) return Response.json({ error: "Geçersiz fatura" }, { status: 400 });
+  const kapali = await faturaKapisi(me, invoiceId);
+  if (kapali) return kapali;
   let form: FormData;
   try {
     form = await request.formData();
@@ -89,4 +107,4 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     console.error("Fatura belgesi yükleme", e);
     return Response.json({ error: "Dosya kaydedilemedi; yeniden deneyin." }, { status: 500 });
   }
-}
+});

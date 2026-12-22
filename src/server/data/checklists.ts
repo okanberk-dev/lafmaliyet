@@ -121,7 +121,7 @@ export async function firstChecklistDay() {
 export async function writeChecklistAnswer(me: CurrentUser, input: store.AnswerInput & { branch?: string | null }, now: Date) {
   const g = await gorunurSubeler();
   const { branch, ...answer } = input;
-  return store.writeAnswer(getDb(), { ...adminActor(me), lock: g.kilit, gizli: g.gizli, runBranch: await runBranchPick(branch, g) }, answer as store.AnswerInput, now, {
+  return store.writeAnswer(getDb(), { ...adminActor(me), lock: g.kilit, gizli: g.gizli, kapsam: me, runBranch: await runBranchPick(branch, g) }, answer as store.AnswerInput, now, {
     photos: photoStorage().available,
     linkPhoto: (id, until, tx) => keepPhoto(id, until, tx),
   });
@@ -131,7 +131,7 @@ export async function writeChecklistAnswer(me: CurrentUser, input: store.AnswerI
 export async function checkPhotoTarget(me: CurrentUser, target: { templateId: number; date: string; itemId: number; branch?: string | null }, now: Date) {
   const g = await gorunurSubeler();
   const { branch, ...rest } = target;
-  return store.checkPhotoTarget(getDb(), { ...adminActor(me), lock: g.kilit, gizli: g.gizli, runBranch: await runBranchPick(branch, g) }, rest, now, photoStorage().available);
+  return store.checkPhotoTarget(getDb(), { ...adminActor(me), lock: g.kilit, gizli: g.gizli, kapsam: me, runBranch: await runBranchPick(branch, g) }, rest, now, photoStorage().available);
 }
 
 /**
@@ -173,7 +173,8 @@ export const kontrolPhotoRules: PhotoKindRules = {
     // Yazamayan rol (`kayit.yaz` yok) kontrol listelerini görmez
     if (!can(me.role, "kayit.yaz")) return false;
     const [run, g] = await Promise.all([store.photoRun(getDb(), photo.id), gorunurSubeler()]);
-    return photoAccess({ role: adminLevel(me.role), userId: me.id, createdBy: photo.createdBy, run, lock: g.kilit, gizli: g.gizli, now: new Date() });
+    // yönetici-kapsamı: sube sınırlı yönetici kaydın şubesiyle (photoAccess `kapsam`)
+    return photoAccess({ role: adminLevel(me.role), userId: me.id, createdBy: photo.createdBy, run, lock: g.kilit, gizli: g.gizli, kapsam: me, now: new Date() });
   },
 };
 

@@ -30,6 +30,7 @@ import { crossesSeparate, separateMoveMonths } from "@/lib/invoice-linking";
 import { parseBillKey, qualifyBillKey } from "@/lib/parasut/accounts";
 import { addDays, todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
+import { currentExpenseBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import {
   assertNotCovered,
@@ -46,6 +47,7 @@ import {
 import { lockCashOut } from "@/server/cash-outs/write";
 import { loadHandledCashOuts, loadPendingCashOutInvoices, updateHandledCashOuts, type PendingCashOutInvoice } from "@/server/data/cash-out-invoices";
 import { forgetPaid, rememberPaid } from "@/server/data/recent-paid";
+import { kapsamKayitlariKapisi, kapsamYazimKapisi, satirGorunur } from "@/server/kapsam-kosulu";
 import { acceptedStockOnly, flagStockOnlyInvoices, stockOnlyIds, updateAcceptedStockOnly } from "@/server/data/stock-only-invoices";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
@@ -126,12 +128,15 @@ async function sameNumberInvoice(supplier: string, invoiceNo: string | null): Pr
       invoiceNo: s.invoices.invoiceNo,
       payable: s.invoices.payable,
       source: s.invoices.source,
+      branchId: s.invoices.branchId,
     })
     .from(s.invoices)
     .where(sql`upper(regexp_replace(${s.invoices.invoiceNo}, '[^A-Za-z0-9]', '', 'g')) = ${no}`)
     .orderBy(desc(s.invoices.date), desc(s.invoices.id));
-  if (!rows.length) return null;
-  const twin = findSameInvoiceNo({ supplier, invoiceNo }, rows, await cardResolver(db));
+  // Şubelerle sınırlı yöneticiye öbür şubenin faturası (tutarı, günü) söylenmez
+  const gorunen = rows.filter((r) => satirGorunur(r.branchId));
+  if (!gorunen.length) return null;
+  const twin = findSameInvoiceNo({ supplier, invoiceNo }, gorunen, await cardResolver(db));
   return twin ? { id: twin.id, supplier: twin.supplier, date: twin.date, invoiceNo: twin.invoiceNo, payable: twin.payable, source: twin.source } : null;
 }
 
@@ -177,10 +182,15 @@ const blankResult = {
  */
 export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, paidAt, cashOutId, clientKey, sameNoOk, branch, ...data } = invoiceSchema.parse(input);
     if (paidAt && paidAt > addDays(todayTR(), 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     const db = getDb();
+    // Şubelerle sınırlı yönetici (docs/ROLLER.md): fatura ve açılacağı kasa satırı onun şubelerinden; yazılacağı şube de
+    // (işletme geneli ve seçilmemiş yalnız bütün Türk lirası şubeleri onunsa)
+    await kapsamKayitlariKapisi(db, s.invoices, [id], me);
+    await kapsamKayitlariKapisi(db, s.cashOuts, [cashOutId], me);
+    if (branch !== undefined) kapsamYazimKapisi(invoiceBranchCols(branch).branchId, me);
     // Erken ret; kesin denetim yazımın işleminde, silmeyle sıraya girerek (lockedInvoiceCategories)
     const cats = await assertInvoiceCategories(db, [data.category]);
     if (branch !== undefined) {
@@ -213,7 +223,10 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
       // Cari takipteki kartın yeni faturası panelde sayılır (taban 0; src/lib/cari/balance.ts)
       const ledgerBase = await ledgerBaseForNew(data.supplier, null);
       // Şube: pencerenin seçimi; gönderilmediyse (eski sekme, asistan) tedarikçi kartının varsayılanı
-      const branchCols = invoiceBranchCols(branch !== undefined ? branch : await supplierDefaultFor(data.supplier));
+      let branchCols = invoiceBranchCols(branch !== undefined ? branch : await supplierDefaultFor(data.supplier));
+      // Şubelerle sınırlı yöneticinin tek şubeli formu şube sormaz: fatura seçili şubesine (birden çoksa sorulur), seçilmemişe düşmez
+      if (branch === undefined && !satirGorunur(branchCols.branchId, me)) branchCols = invoiceBranchCols(await currentExpenseBranch());
+      kapsamYazimKapisi(branchCols.branchId, me);
       // Faturanın şubesi kilitli (K-05): şubenin ilk para kaydı para birimi değişikliğiyle yarışmasın. Pencerenin seçtiği şube
       // kapıdan geçti (Türk lirası); tedarikçi kartının varsayılanı kapıya girmez, yalnız kilitlenir (davranış bugünkü gibi)
       const kilitBirimi = branch ? ANA_PARA_BIRIMI : null;
@@ -468,10 +481,11 @@ const categoryChangesSchema = z
  */
 export async function setInvoiceCategory(changes: z.input<typeof categoryChangesSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const list = categoryChangesSchema.parse(changes);
     const wanted = new Map(list.map((c) => [c.id, c.category]));
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.invoices, [...wanted.keys()], me);
     // Satırlar kilitlenip okunur: faturasız alımı bağlı fatura kafe dışına, komisyona alınamaz (E-45); aynı anda
     // "Faturası geldi" ile bağlanan fatura da bekler, sonra yeni kategoriyi görüp bağlamayı reddeder. Bir tanesi bile
     // reddedilirse toplu değişiklikten hiçbiri yazılmaz ("Geri al" yarım bir listeyi geri yazmasın)
@@ -577,10 +591,14 @@ const branchChangesSchema = z.object({
  */
 export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { ids, value, supplierDefault, previous } = branchChangesSchema.parse(input);
-    const branches = await listBranches();
     const wanted = new Map<number, string | null>(previous ? previous.map((p) => [p.id, p.value]) : ids.map((id) => [id, value]));
+    // Şubelerle sınırlı yönetici: faturaların bugünkü ve yeni şubesi onun şubelerinden; tedarikçi kartı işletme genelinindir
+    await kapsamKayitlariKapisi(getDb(), s.invoices, [...ids, ...wanted.keys()], me);
+    for (const v of new Set(wanted.values())) kapsamYazimKapisi(invoiceBranchCols(v).branchId, me);
+    if (supplierDefault) kapsamYazimKapisi(null, me);
+    const branches = await listBranches();
     for (const v of new Set(wanted.values())) {
       const error = invoiceBranchError(v, branches);
       if (error) throw new UserError(error);
@@ -651,11 +669,12 @@ export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema
  */
 export async function confirmInvoices(ids: number[], undo = false, opts: { acceptStockOnly?: boolean } = {}) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const list = z.array(zId).min(1, "Fatura seçin").max(1000).parse(ids);
     const back = z.boolean().parse(undo);
     const accept = z.boolean().optional().parse(opts?.acceptStockOnly) ?? false;
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.invoices, list, me);
     const stockOnly = back ? [] : await stockOnlyIds(db, list);
     const accepted = stockOnly.length ? await acceptedStockOnly(db) : new Set<number>();
     const kept = accept ? [] : stockOnly.filter((id) => !accepted.has(id));
@@ -682,8 +701,10 @@ export async function confirmInvoices(ids: number[], undo = false, opts: { accep
 /** Panelden yüklenmiş bir belgeyi siler (Paraşüt'ten gelen PDF'in kopyası da silinebilir; gerekirse yeniden indirilir) */
 export async function deleteInvoiceDocument(documentId: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const id = zId.parse(documentId);
+    const [belge] = await getDb().select({ invoiceId: s.invoiceDocuments.invoiceId }).from(s.invoiceDocuments).where(eq(s.invoiceDocuments.id, id)).limit(1);
+    await kapsamKayitlariKapisi(getDb(), s.invoices, [belge?.invoiceId], me);
     const [row] = await getDb().delete(s.invoiceDocuments).where(eq(s.invoiceDocuments.id, id)).returning({ fileName: s.invoiceDocuments.fileName, source: s.invoiceDocuments.source });
     if (!row) throw new UserError("Belge bulunamadı; silinmiş olabilir.");
     await logActivity(me, "Fatura belgesi silindi", row.fileName);
@@ -857,8 +878,9 @@ const creditSummary = (credit: CreditUse) => ({ used: round2([...credit.used.val
  */
 export async function setInvoicePaid(id: number | number[], paid: boolean) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const ids = zIds.parse(Array.isArray(id) ? id : [id]);
+    await kapsamKayitlariKapisi(getDb(), s.invoices, ids, me);
     const change: PaymentChange = z.boolean().parse(paid) ? { status: "paid" } : { status: "unpaid" };
     const { rows, previous, credit } = await applyPayment(ids, change, "changing", { by: me.name });
     await logPayment(me, change, rows, credit);
@@ -875,8 +897,9 @@ export async function setInvoicePaid(id: number | number[], paid: boolean) {
  */
 export async function setInvoicePayment(ids: number[], change: z.input<typeof paymentChangeSchema>, opts: { onlyOpen?: boolean; separately?: boolean } = {}) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const list = zIds.parse(ids);
+    await kapsamKayitlariKapisi(getDb(), s.invoices, list, me);
     const c = paymentChangeSchema.parse(change);
     if (c.status === "paid" && c.date && c.date > addDays(todayTR(), 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     // separately: "Ayrıca ödendi" (hesaptaki cari ödemesi kullanılmaz)
@@ -904,9 +927,10 @@ export async function setInvoicePayment(ids: number[], change: z.input<typeof pa
  */
 export async function restoreInvoicePayment(states: z.input<typeof paymentStateSchema>[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const list = z.array(paymentStateSchema).min(1, "Geri alınacak değişiklik yok").max(1000).parse(states);
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.invoices, list.map((x) => x.id), me);
     // ✓'nin dağıtımları ve "Ödenmedi" engeli tek işlemde: reddedilirse dağıtımlar silinmez
     await dropAllocations(
       list.flatMap((x) => x.allocationIds ?? []),
@@ -1125,9 +1149,10 @@ async function writeState(tx: Tx, key: string, value: unknown) {
  */
 export async function deleteInvoice(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const invoiceId = zId.parse(id);
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.invoices, [invoiceId], me);
     // Kapalı ayda sayılan fatura silinmez (docs/DONEM-KAPANISI.md)
     const [prior] = await db.select({ date: s.invoices.date, createdAt: s.invoices.createdAt, periodDate: s.invoices.periodDate }).from(s.invoices).where(eq(s.invoices.id, invoiceId)).limit(1);
     if (prior) await assertPeriodOpen(db, prior);
@@ -1200,11 +1225,14 @@ export async function deleteInvoice(id: number) {
  */
 export async function restoreInvoice(snapshot: z.input<typeof snapshotSchema> & { cari?: z.input<typeof cariLinksSchema>; cashOutIds?: number[] }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const row = snapshotSchema.parse(snapshot);
     const links = snapshot.cari ? cariLinksSchema.parse(snapshot.cari) : null;
     const cashOutIds = cashOutIdsSchema.parse(snapshot.cashOutIds ?? []);
     if (row.externalId || row.eInvoiceId) throw new UserError("Paraşüt faturası “Silinen Paraşüt faturaları” listesinden geri alınır.");
+    // Şubelerle sınırlı yönetici kopyayı yalnız kendi şubesine geri alır; kasa satırları da onun kasalarının
+    kapsamYazimKapisi(row.branchId ?? null, me);
+    await kapsamKayitlariKapisi(getDb(), s.cashOuts, cashOutIds, me);
     // Kopya istemciden gelir: elle girilen faturanın Paraşüt hesabı yoktur; şubesi bilinen bir şube değilse şubesi
     // seçilmemiş yazılır (yabancı anahtar hatası yerine)
     const branchId = row.branchId && (await listBranches()).some((b) => b.id === row.branchId) ? row.branchId : null;
@@ -1212,6 +1240,7 @@ export async function restoreInvoice(snapshot: z.input<typeof snapshotSchema> & 
     // bir şubeye bağlıyken fatura yazılmaz
     await paraAcikOlmali("/panel/faturalar");
     if (branchId) await paraAcikOlmali("/panel/faturalar", branchId);
+    // yönetici-kapsamı: isletme kopyanın şubesi yukarıda kapsamYazimKapisi'ndan geçti
     const values = { ...row, parasutAccount: null, branchId, companyWide: branchId === null && (row.companyWide ?? false) };
     const db = getDb();
     const out = await db.transaction(async (tx) => {
@@ -1239,7 +1268,7 @@ export async function restoreInvoice(snapshot: z.input<typeof snapshotSchema> & 
  */
 export async function unignoreParasutBill(externalId: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     // Listedeki anahtar: hesap önekli olabilir ("marina/123"; qualifyBillKey)
     const ext = z.string().trim().min(1, "Paraşüt kimliği gerekli").max(100).parse(externalId);
     const { account, key: billKey } = parseBillKey(ext);

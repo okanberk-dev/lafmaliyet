@@ -138,11 +138,11 @@ test("AsilPOS'un çalışan kimliği kişinin anahtarına: hesap, Vardiya adı, 
 
 test("ekran ve yükleyici: yalnız yönetici; AsilPOS'un göndermediği alanlar yazılı; otomatik rapor kişiye yazılmaz", () => {
   const page = read("src/app/panel/raporlar/kayip/page.tsx");
-  assert.match(page, /await requireAdmin\(\)/);
+  assert.match(page, /await requireAdmin\((?:"\w+")?\)/);
   for (const what of ["iptali yapan", "indirimi yapan", "ikramı ve ödenmezi veren", "AsilPOS'ta kasayı sayan"]) assert.ok(page.includes(what), what);
   assert.match(page, /Eski kasa günleri de iptal göndermez/);
   const loader = read("src/server/data/kayip-onleme.ts");
-  assert.match(loader, /await requireAdmin\(\);/);
+  assert.match(loader, /await requireAdmin\((?:"\w+")?\);/);
   // Otomatik raporun gönderenini (okunan yeni ad ya da ham eski ad) kişi saymaz
   assert.match(loader, /isAsilposAutoBy\(r\.submittedByName\) \? null/);
   // Geçiş gününden önceki AsilPOS günü (deneme) sayılmaz

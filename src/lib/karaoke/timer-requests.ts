@@ -22,6 +22,7 @@ export type KaraokeDeleteMode = "direct" | "request" | "none";
  */
 export function karaokeDeleteMode(s: { source: "site" | "panel"; startsAt: string | Date }, role: "admin" | "staff", nowMs: number): KaraokeDeleteMode {
   if (s.source !== "panel") return "none";
+  // yönetici-kapsamı: sube düzey; karaokenin şubesi eylemde
   if (role === "admin") return "direct";
   const start = typeof s.startsAt === "string" ? Date.parse(s.startsAt) : s.startsAt.getTime();
   return nowMs - start < KARAOKE_DELETE_FREE_MINUTES * 60_000 ? "direct" : "request";

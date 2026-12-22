@@ -40,6 +40,7 @@ const saveInput = z.object({
 export async function saveStaffSpecialDay(input: z.input<typeof saveInput>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
+    // yönetici-kapsamı: muaf personelin yolu; yönetici doğrudan yazar (special-days.ts)
     if (me.role === "admin") throw new UserError(STAFF_SPECIAL_TEXT.adminDirect);
     const d = saveInput.parse(input);
     const out = await saveStaffSpecialCore(
@@ -61,6 +62,7 @@ export async function saveStaffSpecialDay(input: z.input<typeof saveInput>) {
 export async function deleteStaffSpecialDay(id: number) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
+    // yönetici-kapsamı: muaf personelin yolu; yönetici doğrudan yazar (special-days.ts)
     if (me.role === "admin") throw new UserError(STAFF_SPECIAL_TEXT.adminDirect);
     const key = z.number().int().positive().parse(id);
     const values = await deleteStaffSpecialCore(getDb(), me, key);

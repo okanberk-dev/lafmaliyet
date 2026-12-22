@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import { ALL_BRANCHES, defaultTill, kapsamKasalari, tillBranches, toplamaSubeleri, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, defaultTill, kapsamKasalari, tillBranches, toplamaSubeleri, type BranchScope, tumuMu } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
@@ -28,10 +28,12 @@ import {
   type StockEstimate,
 } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { currentBranchScope, gorunurKutuk } from "@/server/branch-scope";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { closedDaysBetween } from "@/server/closed-days";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 import { listBranches } from "@/server/branches";
 import { cafeCategory } from "@/server/invoice-category-where";
 import { switchDayOf } from "@/server/pos/tills";
@@ -71,6 +73,8 @@ export async function loadStockEstimate(
   now: Date = new Date(),
   opts: { asOf?: string; leadDays?: number } = {},
 ): Promise<StockEstimateData | null> {
+  // Kimlik nereden gelirse gelsin: şubelerle sınırlı yöneticiye başka şubenin tahmini okunmaz
+  if (!satirGorunur(branchId)) return null;
   const today = opts.asOf ?? businessDate(now);
   const [settingRows, settingVersions, ingredients, products, recipeRows, counts, thresholds] = await Promise.all([
     db.select({ key: s.settings.key, value: s.settings.value }).from(s.settings),
@@ -246,6 +250,8 @@ export async function pickStockBranch(db: DB = getDb(), opts: { ekran?: string }
   // para-kapsamı: tillBranches yalnız seçimin bir kasa olup olmadığına bakar, toplama yok; sorulan liste toplamaSubeleri'yle
   const sorulan = opts.ekran && !tillBranches(branches).some((b) => b.id === scope) ? ekranAcikSubeler(opts.ekran, branches) : branches;
   const id = defaultTill(scope, sorulan);
+  // Şubelerle sınırlı yöneticinin şubelerinin hiçbirinde ekran (ya da kasa) yoksa varsayılan şubeye (Tuzla) düşülmez: seçenek yok
+  if (id !== null && kapsamliKisiOf() && !sorulan.some((b) => b.id === id && b.kind === "fiziksel")) return { ask: true, tills: [] };
   // "Tümü"de sorulan şubeler ana para grubunun kasaları (P4; seçicinin "Tümü" grubu): yabancı para birimli şube seçiciden seçilir
   if (id === null) return { ask: true, tills: toplamaSubeleri(sorulan).map((b) => ({ id: b.id, name: b.name })) };
   return { id, name: branches.find((b) => b.id === id)?.name ?? id };
@@ -348,7 +354,7 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
   const bl = s.parasutBillLines;
   const inv = s.invoices;
   const ln = s.parasutProductLinks;
-  const rows = await db
+  const hepsi = await db
     .select({
       id: inv.id,
       date: inv.date,
@@ -364,6 +370,9 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
     .where(and(gte(inv.date, from), lte(inv.date, to), cafeCategory(inv.category), sql`not ${suspectFactorLine(bl)}`))
     .groupBy(inv.id, inv.date, inv.supplier, inv.branchId, inv.companyWide, ln.ingredientId)
     .orderBy(desc(inv.date), desc(inv.id));
+  // Şubelerle sınırlı yönetici: öbür şubenin ve (işletme geneli onun değilse) şubesi seçilmemiş faturanın satırı da sayısı da yok
+  const kapsam = kapsamliKisiOf();
+  const rows = kapsam ? hepsi.filter((r) => yoneticiSubeyiGorur(kapsam, r.branchId)) : hepsi;
   const ids = [...new Set(rows.map((r) => r.ingredientId))];
   const ings = ids.length
     ? await db.select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit }).from(s.ingredients).where(inArray(s.ingredients.id, ids))
@@ -379,6 +388,7 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
   }
   const { shown: list, elsewhere } = receiptsInScope([...out.values()], scope);
   // Şubesi seçilmemiş: ne şube ne işletme geneli (işletme geneli bilinçli bir seçimdir, iş beklemez)
+  // yönetici-kapsamı: sube liste kişinin şubelerine süzüldü (yukarıda)
   const isOpen = (i: { branchId: string | null; companyWide: boolean }) => i.branchId === null && !i.companyWide;
   const open = list.filter(isOpen);
   const ordered = [...open, ...list.filter((i) => !isOpen(i))];
@@ -389,6 +399,6 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
     }),
     total: list.length,
     unassigned: open.length,
-    ...(scope === ALL_BRANCHES ? {} : { elsewhere }),
+    ...(tumuMu(scope) ? {} : { elsewhere }),
   };
 }

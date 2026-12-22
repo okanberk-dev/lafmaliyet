@@ -296,7 +296,7 @@ test("yetki: stok.say yönetici, müdür, personel; stok.onay yönetici ve müd�
   assert.match(roller, /\| `stok\.onay` \|/);
   // Sunucu eylemleri yalnız bu iki yetenekle kapılanır; şubesiz personel ve kör sayım veri katmanında
   const eylem = read("src/server/actions/stok-belgesi.ts");
-  const kapilar = [...eylem.matchAll(/requireCan\("([\w.]+)"\)/g)].map((m) => m[1]);
+  const kapilar = [...eylem.matchAll(/requireCan\("([\w.]+)", "sube"\)/g)].map((m) => m[1]);
   assert.ok(kapilar.length >= 11);
   assert.deepEqual([...new Set(kapilar)].sort(), ["stok.onay", "stok.say"]);
   assert.doesNotMatch(eylem, /\.partial\(/);
@@ -475,6 +475,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // okur (yalnız okur; kapı stok.onay, kafede, "Tümü"de ve stok özelliği kapalı şubede inmez: tests/magaza-stok-ozeti-db.test.ts)
     "src/server/actions/magaza-stok-ozeti.ts",
     "src/components/magaza/stok-ozeti-indir.tsx",
+    // Yöneticinin şube kapsamının kütüğü: yalnız aynı eylemin adı ve sınıfı (tabloyu ve veri katmanını okumaz)
+    "src/lib/yonetici-kapsami.ts",
     // Yabancı şubenin aylık muhasebe dosyası (KP-50, PN11): ayın tamamlanmış, deneme dışı stok çıkışları veri katmanından
     // (ayinStokCikislari; yalnız okur, belgeye yazmaz, adet var tutar yok). Yalnız tek, para birimi Türk lirası olmayan
     // perakende şubede çağrılır: Türk lirası şubesi ve "Tümü" veriye inmeden reddedilir, kafe şubesinde sorgu yok.

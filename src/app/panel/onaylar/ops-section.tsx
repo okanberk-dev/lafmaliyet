@@ -14,7 +14,7 @@ import { WasteRequestCards } from "./ops-cards";
  */
 export async function OpsRequests() {
   // Yönetici ve müdür (yalnız şubesinin kartları, malzeme maliyeti olmadan; şubesi bilinmeyen kart müdüre gösterilmez)
-  const me = await requireCan("onay");
+  const me = await requireCan("onay", "sube");
   const now = new Date();
   const all = await loadWasteRequestQueue(loadBranchModelOnce, now, await currentBranchScope());
   const waste = wasteCardsFor(me, all);

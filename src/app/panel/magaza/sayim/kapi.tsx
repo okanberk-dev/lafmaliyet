@@ -15,6 +15,7 @@ import { isTuruOf, ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import type { Capability } from "@/lib/roles";
 import { requireCan, type CurrentUser } from "@/server/auth/dal";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { magazaKisisiOf } from "@/server/perakende/kisi";
 
 /**
  * Mağaza sayımı, mal kabul, stok çıkışı, Ürünler ve Ürün bul sayfalarının kapısı (KP-48a, KP-49, KP-23): `stok.say` (Ürünler'de
@@ -31,7 +32,7 @@ export type MagazaKapisi =
   | { acik: false; me: CurrentUser; dil: SubeDili; neden: MagazaKapaliNeden };
 
 export async function magazaKapisi(yetenek: Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet"> = "stok.say"): Promise<MagazaKapisi> {
-  const me = await requireCan(yetenek);
+  const me = await requireCan(yetenek, "sube");
   const sube = await selectedBranchRow();
   const dil: SubeDili = sube?.locale === "en" ? "en" : "tr";
   if (magazadaSubesiz(me)) return { acik: false, me, dil, neden: "subesiz" };
@@ -61,6 +62,4 @@ export function MagazaKapali({ dil, neden, tur, baslik: ad }: { dil: SubeDili; n
 }
 
 /** Veri katmanının kişisi */
-export function stokKisisiOf(me: CurrentUser) {
-  return { id: me.id, name: me.name, role: me.role, branchId: me.branchId ?? null };
-}
+export const stokKisisiOf = magazaKisisiOf;

@@ -10,6 +10,7 @@ import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import type { CurrentUser } from "@/server/auth/dal";
 import { magazaKdvGorunumu, magazaKdvOku, type KatalogKisisi } from "@/server/perakende/katalog";
+import { magazaKisisiOf } from "@/server/perakende/kisi";
 
 import { magazaKapisi, type MagazaKapaliNeden } from "../sayim/kapi";
 
@@ -32,7 +33,7 @@ export async function urunKapisi(yetenek: "katalog.yonet" | "stok.say"): Promise
   const k = await magazaKapisi(yetenek);
   if (!k.acik) return k;
   const ulke = ulkeOf(k.sube.country);
-  const kisi: KatalogKisisi = { id: k.me.id, name: k.me.name, role: k.me.role, branchId: k.me.branchId ?? null };
+  const kisi = magazaKisisiOf(k.me);
   const vergi = magazaKdvGorunumu(await magazaKdvOku(kisi, k.sube.id, undefined, [yetenek]), k.dil);
   return {
     acik: true,

@@ -12,6 +12,7 @@
 
 import { paraBicimi } from "../format";
 import type { SubeDili } from "../sube-tipi";
+import { KAPSAM_METINLERI } from "../yonetici-kapsami";
 
 import { ALT_BIRIM, SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import type { AtlamaNedeni, GecmisTuru, ListeDurumu, TopluTuru } from "./urun-ekrani";
@@ -730,6 +731,9 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Vergi dairesi (KRA) alanları yalnız Kenya mağazasında kullanılır": "The tax authority (KRA) fields are used only in a Kenya store",
   "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır": "The classification code is used only in a Kenya store",
   "Şube bulunamadı": "Branch not found",
+  // Şubelerle sınırlı yönetici kendi şubeleri dışındaki mağazada
+  [KAPSAM_METINLERI.tr.KAYIT]: KAPSAM_METINLERI.en.KAYIT,
+  [KAPSAM_METINLERI.tr.YAZIM]: KAPSAM_METINLERI.en.YAZIM,
   "Ürün arşivde: önce arşivden geri alın": "The product is archived: unarchive it first",
   "Alış maliyetini yalnız yönetici yazar": "Only the owner writes the purchase cost",
   "Liste fiyatı satış fiyatından küçük olamaz": "The list price cannot be below the sale price",

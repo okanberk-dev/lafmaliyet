@@ -197,7 +197,7 @@ test("oturum: kurmamış yönetici veri uçlarında oturumsuz, sayfa ve eylemler
   const dal = read("src/server/auth/dal.ts");
   assert.match(body(dal, "getCurrentUser"), /return u && !u\.needsTwoFactor \? toCurrent\(u\) : null;/, "canlı veri, dışa aktarma, fotoğraf… kurmamış yöneticiye bir şey vermez");
   assert.match(body(dal, "requireUser"), /if \(user\.needsTwoFactor\) redirect\(TWO_FACTOR_SETUP_PATH\);/, "her ekran ve eylem kurulum ekranına gönderir");
-  assert.match(body(dal, "requireAdmin"), /const user = await requireUser\(\);/, "yönetici ekranları requireUser'dan geçer");
+  assert.match(body(dal, "requireAdmin"), /const user = await requireUser\((?:sinif)?\);/, "yönetici ekranları requireUser'dan geçer");
   // requireSignedIn (kurulum gerekse de geçer) yalnız kurulum ekranında ve kurulum eylemlerinde
   const users = walk("src")
     .filter((f) => f !== "src/server/auth/dal.ts")

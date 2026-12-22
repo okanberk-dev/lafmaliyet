@@ -31,6 +31,7 @@ import { yabanciHaric, yabanciOlan, yabanciSatirReddi, yabanciSubeler, yalnizYab
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { writePosMapping } from "@/server/asilpos/pos-mapping";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
+import { kapsamKayitlariKapisi } from "@/server/kapsam-kosulu";
 import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 import { createLinkedProducts } from "@/server/site-menu/link";
 import { lockMenu } from "@/server/site-menu/sync";
@@ -100,7 +101,7 @@ const monthInfoSchema = z
 
 export async function saveMonthInfo(input: z.input<typeof monthInfoSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { branchId, ...data } = monthInfoSchema.parse(input);
     // Formun şubesinin ay satırı; kasa raporu okumaları (hasTillRowsIn) da o şubenin
     const sube = await salesBranch(branchId);
@@ -192,7 +193,7 @@ const writeMapping = writePosMapping;
 /** Satırı bir ürünle (ya da HİZMET ile) eşleştirir ve POS adını hatırlar. productId null + isService false = eşleşmeyi ve hafızayı kaldırır. */
 export async function setLineMatch(lineId: number, productId: number | null, isService: boolean, applyToSameName = true) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const db = getDb();
     const [line] = await db.select().from(s.salesLines).where(eq(s.salesLines.id, z.number().int().parse(lineId)));
     if (!line) throw new UserError("Satır bulunamadı");
@@ -223,7 +224,7 @@ export async function setLineMatch(lineId: number, productId: number | null, isS
  */
 export async function applyLineMatches(month: string, items: { lineId: number; productId: number }[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const m = zMonth.parse(month);
     const list = z
       .array(z.object({ lineId: z.number().int(), productId: z.number().int() }))
@@ -398,7 +399,7 @@ async function matchAsilposRows(
  */
 export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = asilposMatchSchema.parse(input);
     const posName = data.posName.replace(/\s+/g, " ");
     const pid = data.isService ? null : data.productId;
@@ -434,7 +435,7 @@ export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>
  */
 export async function applyAsilposMatches(month: string, items: { posName: string; productId: number }[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const m = zMonth.parse(month);
     const list = z
       .array(z.object({ posName: zText("Ürün adı", 160), productId: z.number().int().positive() }))
@@ -521,7 +522,7 @@ const legacySchema = z.object({
  */
 export async function setLegacyMatch(input: z.input<typeof legacySchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = legacySchema.parse(input);
     const posName = data.posName.replace(/\s+/g, " ");
     const db = getDb();
@@ -592,7 +593,7 @@ const newForLineSchema = z.object({
  */
 export async function createProductForSalesLine(input: z.input<typeof newForLineSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = newForLineSchema.parse(input);
     const name = cleanName(data.name);
     if (name.length < 2) throw new UserError("Ürün adı en az 2 harf olmalı");
@@ -664,7 +665,7 @@ const openSiteForLineSchema = z.object({
  */
 export async function openSiteProductForSalesLine(input: z.input<typeof openSiteForLineSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = openSiteForLineSchema.parse(input);
     const posName = data.posName.replace(/\s+/g, " ");
     const scope = await currentBranchScope();
@@ -715,9 +716,11 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
  */
 export async function saveLine(input: { id: number | null; month: string; posName: string; qty: number; revenue: number; note?: string | null; branchId?: string | null }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = lineSchema.parse(input);
     const month = zMonth.parse(input.month);
+    // Şubelerle sınırlı yönetici: düzeltilen satır onun şubelerinden birinin (yeni satırın şubesi salesBranch'te)
+    if (input.id) await kapsamKayitlariKapisi(getDb(), s.salesLines, [z.number().int().parse(input.id)], me);
     // Ayın tamamı AsilPOS'tansa elle ModPOS satırı sayılmaz (docs/ASILPOS.md › Günlük satış). Satırın şubesine göre
     // (düzeltilen satırın kendi şubesi, yeni satırda formun şubesi): ModPOS'ta kalan şubenin satırı her ay yazılır
     const lineBranch = input.id
@@ -801,8 +804,9 @@ export async function saveLine(input: { id: number | null; month: string; posNam
 
 export async function deleteLine(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const lineId = z.number().int().parse(id);
+    await kapsamKayitlariKapisi(getDb(), s.salesLines, [lineId], me);
     const l = await getDb().transaction(async (tx) => {
       const [cur] = await tx.select({ month: s.salesLines.month }).from(s.salesLines).where(eq(s.salesLines.id, lineId)).for("update");
       await assertMonthOpen(tx, cur?.month);

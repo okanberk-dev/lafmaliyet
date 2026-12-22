@@ -104,8 +104,8 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     const d = addDays(businessDate(new Date()), -1);
     return d < "2026-10-01" ? "2026-10-01" : d;
   };
-  const staffUser = () => ({ id: users.ayse.id, name: users.ayse.name, email: users.ayse.email, role: "staff" as const, active: true });
-  const adminUser = () => ({ id: users.ali.id, name: users.ali.name, email: users.ali.email, role: "admin" as const, active: true });
+  const staffUser = () => ({ id: users.ayse.id, name: users.ayse.name, email: users.ayse.email, role: "staff" as const, active: true, subeKapsami: null, anaIsletme: false });
+  const adminUser = () => ({ id: users.ali.id, name: users.ali.name, email: users.ali.email, role: "admin" as const, active: true, subeKapsami: null, anaIsletme: false });
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });

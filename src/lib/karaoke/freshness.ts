@@ -63,6 +63,7 @@ export function karaokeStaleLine(error: string | null | undefined, okAt: string 
     const c = trClock(ok);
     since = ` (son başarılı kontrol ${c.date === trClock(nowMs).date ? c.time : `${c.date.slice(8, 10)}.${c.date.slice(5, 7)} ${c.time}`})`;
   }
+  // yönetici-kapsamı: muaf yalnız metin
   if (role !== "admin") return `Rezervasyonlar şu an siteden alınamıyor${since}. Yeni rezervasyon burada görünmeyebilir; sorun sürerse yöneticiye haber verin.`;
   return `Son kontrol başarısız: ${error}${since}. Rezervasyonları sitenin panelinde de kontrol edin.`;
 }

@@ -9,27 +9,28 @@ import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
-import { ALL_BRANCHES, costBranchFormDefault, silinenAdi, tillBranches, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
+import { costBranchFormDefault, silinenAdi, tillBranches, toplamaSubeleri, yabanciKasalar, tumuMu } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
 import { fixedReminderDrifts, reminderDriftText } from "@/lib/cash-plan";
 import { branchesClosed, emailKey, foreignBranchNote } from "@/lib/notify-recipients";
 import { liveRecentPaid } from "@/lib/recent-paid";
 import { fixedReminderAt } from "@/lib/reminders";
 import { BOS_SIRKET_AYARI } from "@/lib/vergi/sirket";
+import { kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadFixedForReminders } from "@/server/data/fixed-reminders";
 import { loadPaymentListData } from "@/server/data/payment-list";
 import { loadRecentPaid } from "@/server/data/recent-paid";
 import { loadSirketAyari } from "@/server/data/vergi";
 import { areaScope, branchScope, sharedShownFor } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadUpcoming, recentNotifications } from "@/server/notify/digest";
+import { kisininKapsamTipi } from "@/server/ekran-tipi";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
-import { blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipients";
+import { adresHedefi, blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipients";
 import { DEFAULT_FROM, isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadWeeklyPanel } from "@/server/weekly/send";
-import { kapsamSubeTipi } from "@/lib/branch-features";
 
 import { PaymentsBranchArea } from "./branch-area";
 import { RemindersClient } from "./reminders-client";
@@ -56,7 +57,10 @@ export default function RemindersPage() {
 }
 
 async function RemindersContent() {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli ödeme yalnız bütün Türk lirası şubeleri onunsa yazılır
+  const ortak = yoneticiSubeyiGorur(me, null);
+  const sinirli = kapsamliMi(me);
   const db = getDb();
   const now = new Date();
   // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri ve faturaları (docs/SUBE.md › Ödemeler); kişinin şube
@@ -97,10 +101,13 @@ async function RemindersContent() {
   ]);
   // Ödeme listesi (Liste › Ödeme listesi; yalnız bu yönetici sayfasına): listedeki kalemlerin tedarikçi kartlarının IBAN
   // ve banka alanı, kartsız tedarikçinin sayfası ve satır alanları. Okunamazsa düğme çıkmaz, sayfa açılır
-  const paymentListP = loadPaymentListData(items, unpaid).catch((e) => {
-    console.error("[odemeler] ödeme listesi", e);
-    return null;
-  });
+  // Tedarikçi kartları (IBAN) işletme genelinin: şubelerle sınırlı yöneticide yalnız bütün Türk lirası şubeleri onunsa
+  const paymentListP = ortak
+    ? loadPaymentListData(items, unpaid).catch((e) => {
+        console.error("[odemeler] ödeme listesi", e);
+        return null;
+      })
+    : null;
   // Son ödenenler: geri alınamayanlar (silinmiş ya da ödendikten sonra değişmiş hatırlatıcı, yeniden ödenmemiş fatura,
   // silinmiş ya da düzenlenmiş cari ödeme) gösterilmez; kayıt durur, ertelemenin geri alınmasıyla yeniden geçerli olabilir
   const paymentIds = recentPaid.filter((e) => e.kind === "cari").map((e) => e.id);
@@ -108,7 +115,11 @@ async function RemindersContent() {
     ? await db.select({ id: s.supplierEntries.id, updatedAt: s.supplierEntries.updatedAt }).from(s.supplierEntries).where(inArray(s.supplierEntries.id, paymentIds))
     : [];
   // Personel ya da pasif hesabın adresi (E-53): listede durur ama e-posta almaz; satırında söylenir
-  const blocked = await blockedAccounts(db, recipients.map((r) => r.email));
+  // (şubelerle sınırlı yöneticinin adresinde: adresin şubelerinin hepsi onun değilse)
+  const adresSubeleri = new Map(recipients.map((r) => [emailKey(r.email), r.branchIds]));
+  // yönetici-kapsamı: tam-kutuk adresin e-postasının grubu bütün kasalardan kurulur; ad gösterilmez
+  const tamKutuk = sinirli ? await listBranchesTam(db) : allBranches;
+  const blocked = await blockedAccounts(db, recipients.map((r) => r.email), (e) => adresHedefi(adresSubeleri.get(emailKey(e)) ?? [], tamKutuk));
   const undoable = liveRecentPaid(
     recentPaid,
     reminders,
@@ -120,31 +131,34 @@ async function RemindersContent() {
   const firstMonth = shiftMonth(today.slice(0, 7), 1);
   const paymentList = await paymentListP;
   // Ödeme listesinin ödeyeni: işletme, şube seçiliyken şubenin adıyla ("L'Affogato · Marina"; ödeme talebiyle aynı)
-  const payer = requestPayer(PRODUCT_NAME, area === ALL_BRANCHES ? null : (allBranches.find((b) => b.id === area)?.name ?? null));
+  const payer = requestPayer(PRODUCT_NAME, tumuMu(area) ? null : (allBranches.find((b) => b.id === area)?.name ?? null));
   const versions = fixedData.versions;
   const fixed = fixedData.candidates.map((f) => {
     const own = versions.filter((v) => v.fixedExpenseId === f.id).map((v) => ({ fromMonth: v.fromMonth, period: v.period, amount: v.amount }));
     // "Tümü"de birden çok kasa açıkken kalemin şubesi adıyla ("Marina", "İşletme geneli"); hatırlatıcı kalemin şubesini alır
-    const branchName = scope.scope === ALL_BRANCHES && tillBranches(allBranches).length > 1 ? (f.branchId ? (allBranches.find((b) => b.id === f.branchId)?.name ?? f.branchId) : "İşletme geneli") : null;
+    const branchName = tumuMu(scope.scope) && tillBranches(allBranches).length > 1 ? (f.branchId ? (allBranches.find((b) => b.id === f.branchId)?.name ?? f.branchId) : "İşletme geneli") : null;
     return { id: f.id, name: f.name, amount: f.amount, basePeriod: f.period, period: fixedReminderAt(f, own, firstMonth).period, section: f.section, vatRate: f.vatRate, withholdingRate: f.withholdingRate, versions: own, endMonth: f.endMonth, branchName };
   });
 
   return (
     <RemindersClient
-      tip={kapsamSubeTipi(scope.scope, scope.branches)}
+      tip={kisininKapsamTipi(scope.scope, scope.branches)}
       scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} hidden={sharedHidden} />}
       branches={{
         options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: silinenAdi(b) })),
         // Yeni ödeme seçili fiziksel şubenin; "Tümü" ya da online kanalda tek etkin fiziksel şube varsa o, birden çoksa
         // şube sorulur ("" ), işletme geneli yalnız açıkça seçilince (şube ayrımı 1)
         defaultId: costBranchFormDefault(scope.scope, allBranches.filter((b) => b.kind === "fiziksel")),
+        ...(ortak ? {} : { noShared: true as const }),
+        // Adresin "Türk lirası şubeleri" seçeneği yalnız yurt dışı şubesi varken; şubelerle sınırlı yöneticide "Şubelerimin hepsi"
+        ...(sinirli || yabanciKasalar(allBranches).length ? { anaIds: (sinirli ? tillBranches(allBranches) : toplamaSubeleri(allBranches)).map((b) => b.id) } : {}),
       }}
       today={today}
       items={items}
       laterInvoices={laterInvoices}
       covered={covered}
       reminders={reminders.map((r) => ({ ...r, lastDoneAt: r.lastDoneAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString() }))}
-      recipients={recipients.map((r) => ({ id: r.id, email: r.email, name: r.name, active: r.active, blocked: blocked.get(emailKey(r.email)) ?? null, branchIds: r.branchIds, branchClosed: branchesClosed(r.branchIds, tillBranches(allBranches)),
+      recipients={recipients.map((r) => ({ id: r.id, email: r.email, name: r.name, active: r.active, blocked: blocked.get(emailKey(r.email)) ?? null, branchIds: r.branchIds, ...(ortak && r.branchOnly ? { yalnizSube: true } : {}), branchClosed: branchesClosed(r.branchIds, tillBranches(allBranches)),
         // Başka para birimli şubeye bağlı adres (P6): o şubenin payı henüz gitmez, bildirim günlüğüne yazılır
         foreignNote: foreignBranchNote(r.branchIds, toplamaSubeleri(allBranches), yabanciKasalar(allBranches)),
       }))}
@@ -161,7 +175,9 @@ async function RemindersContent() {
         defaultFrom: process.env.EMAIL_FROM?.trim() || DEFAULT_FROM,
       }}
       settings={settings}
-      weekly={weekly}
+      // Yöneticilerin adları şubelerle sınırlı yöneticiye gitmez
+      weekly={weekly && sinirli ? { ...weekly, recipients: [] } : weekly}
+      sinirli={sinirli ? { isletme: ortak, onizleme: ortak || !tumuMu(scope.scope) || toplamaSubeleri(allBranches).length > 0 } : null}
       sirketTipi={sirket.companyType}
       paymentList={paymentList ? { ...paymentList, payer } : null}
     />

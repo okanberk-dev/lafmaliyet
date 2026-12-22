@@ -143,14 +143,15 @@ test("zil satırı: listeye göre başlık, adresler ve nedenleri, ayarın adres
 
 test("gönderim yolları ortak süzgeçten: kasa e-postası ve denemesi, sabah e-postası ve denemesi, bekçi uyarısı", () => {
   const email = fnBody(read("src/server/cash/report-email.ts"), "emailReport");
-  assert.match(email, /sendableRecipients\(getDb\(\), settings\.recipients\)/);
+  assert.match(email, /sendableRecipients\(getDb\(\), settings\.recipients, \{ subeler: \[row\.branchId\] \}\)/);
   const cash = read("src/server/actions/cash-report.ts");
-  assert.match(fnBody(cash, "sendCashTestEmail"), /sendableRecipients\(getDb\(\), settings\.recipients\)/);
+  assert.match(fnBody(cash, "sendCashTestEmail"), /sendableRecipients\(getDb\(\), settings\.recipients, \{ subeler: \[till\] \}\)/);
   const digest = read("src/server/notify/digest.ts");
   const run = fnBody(digest, "runReminderDigest");
   // Alıcı grupları (şube kapsamı C P1-11): her grubun adresleri ortak süzgeçten
   assert.match(run, /const \[recipientRows, branchRows\] = await Promise\.all\(\[activeDigestRecipients\(db\), listBranches\(db\)\]\);/);
-  assert.match(run, /const \{ to, dropped \} = await sendableRecipients\(db, g\.emails\);/);
+  // Şubelerle sınırlı yöneticinin adresi, adresin kendi şubelerine göre (K19)
+  assert.match(run, /const \{ to, dropped \} = await sendableRecipients\(db, g\.emails, \(e\) => adresHedefi\(/);
   assert.ok(run.indexOf("sendableRecipients(") < run.indexOf("await sendEmail("), "süzgeç gönderimden önce");
   assert.match(run, /off: "norecipient"/);
   assert.match(run, /\$\{droppedLogSuffix\(dropped\)\}/, "işlem geçmişinde atlanan sayısı");
@@ -170,11 +171,11 @@ test("gönderim yolları ortak süzgeçten: kasa e-postası ve denemesi, sabah e
 test("kaydederken: bildirim adresi ve kasa alıcısı personel ya da pasif hesabın olamaz; yardımcı dışa açılmaz", () => {
   const reminders = read("src/server/actions/reminders.ts");
   const add = fnBody(reminders, "addRecipient");
-  assert.ok(add.indexOf("await refuseBlocked(e);") > add.indexOf("zaten listede"), "önce yinelenen, sonra hesap");
-  assert.ok(add.indexOf("await refuseBlocked(e);") < add.indexOf(".insert("), "yazmadan önce");
+  assert.ok(add.indexOf("await refuseBlocked(e, branchIds);") > add.indexOf("zaten listede"), "önce yinelenen, sonra hesap");
+  assert.ok(add.indexOf("await refuseBlocked(e, branchIds);") < add.indexOf(".insert("), "yazmadan önce");
   // Duraklatılan adres yeniden açılırken de
-  assert.match(fnBody(reminders, "setRecipientActive"), /if \(on\) \{[\s\S]*await refuseBlocked\(r\.email\);/);
-  assert.match(reminders, /^async function refuseBlocked\(email: string\)/m, "\"use server\" dosyasında dışa açılmaz");
+  assert.match(fnBody(reminders, "setRecipientActive"), /if \(on\) \{[\s\S]*await refuseBlocked\(r\.email, r\.branchIds\);/);
+  assert.match(reminders, /^async function refuseBlocked\(email: string, branchIds: readonly string\[\]\)/m, "\"use server\" dosyasında dışa açılmaz");
   const settings = fnBody(read("src/server/actions/cash-report.ts"), "updateCashSettings");
   assert.ok(settings.indexOf("blockedAccounts(") < settings.indexOf("saveCashSettings("));
 });
@@ -197,7 +198,9 @@ test("Kullanıcılar: kaydedilen ve eklenen hesap için liste uyarısı; yardım
 
 test("Hesabım: personel giriş e-postasını bir listedeki adrese çeviremez, kendi adresi listedeyken değiştiremez; parola önce, yazımdan önce", () => {
   const body = fnBody(read("src/server/actions/auth.ts"), "updateProfile");
-  const guard = body.indexOf('if (me.role !== "admin" && data.email !== u.email) {');
+  // Şubelerle sınırlı yönetici de (firmaya giden e-posta ona gitmez; adresi hesapsız kalırsa giderdi)
+  assert.match(body, /const listeyeBakilir = me\.role !== "admin" \|\| kapsamliMi\(me\);/);
+  const guard = body.indexOf('if (listeyeBakilir && data.email !== u.email) {');
   assert.ok(guard > 0);
   // Kendi adresi listedeyken hiç (eski adres hesapsız kalıp yeniden e-posta alırdı), yeni adres listedeyse de
   const own = body.indexOf("if ((await listsWithEmail(u.email)).length) throw new UserError(PROFILE_OWN_LIST_REFUSAL);");
@@ -209,7 +212,7 @@ test("Hesabım: personel giriş e-postasını bir listedeki adrese çeviremez, k
   const lists = read("src/server/notify/recipients.ts");
   const fn = lists.slice(lists.indexOf("export async function listsWithEmail"), lists.indexOf("export async function blockedRecipientsNow"));
   // Kasa alıcıları şube başına (docs/SUBE.md › Şube başına ayarlar): bütün açık şubelerin listeleri, kapalıyken de
-  assert.match(fn, /cashRecipientLists\(db, \{ all: true \}\)/);
+  assert.match(fn, /cashRecipientLists\(db, \{ all: true, gorunen: o\.gorunen \}\)/);
   assert.match(fn, /cash\.some\(\(e\) => emailKey\(e\) === key\)/);
   assert.doesNotMatch(fn, /emailEnabled|active/);
 });
@@ -218,7 +221,7 @@ test("zil: yalnız yöneticiye, sistem başlığında; durum okunamazsa zil yine
   const src = read("src/server/actions/notifications.ts");
   const load = src.slice(src.indexOf("export async function loadPanelNotifications"));
   assert.ok(load.indexOf('safe("alici", recipientNotifications())') > load.indexOf('if (user.role !== "admin") return'), "personel dalında yok");
-  assert.match(load, /return \[\.\.\.lost, \.\.\.system, \.\.\.recipients, /);
+  assert.match(load, /const satirlar = \[\.\.\.lost, \.\.\.system, \.\.\.recipients, /);
   assert.match(src, /group: "sistem" as const \}\]/);
 });
 

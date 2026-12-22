@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { splitSupplier, supplierMatchKey } from "@/app/panel/faturalar/rules";
 import { linkableInvoice } from "@/lib/cari/match";
+import { ALL_BRANCHES } from "@/lib/branches";
 import { addDays } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
@@ -12,6 +13,7 @@ import { cardResolver } from "@/server/cari/settle";
 import { loadKasaHandled } from "@/server/data/cari";
 import { getDb, schema as s } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
+import { kapsamKosulu, kapsamKosuluOrtak } from "@/server/kapsam-kosulu";
 
 import { attempt, zDate } from "./util";
 
@@ -27,7 +29,7 @@ const zId = z.number().int().positive();
  */
 export async function loadDebtOptions(input: { date: string; debtId?: number | null }) {
   return attempt(async () => {
-    await requireAdmin();
+    await requireAdmin("isletme");
     const date = zDate.parse(input.date);
     const own = zId.nullish().parse(input.debtId) ?? null;
     const db = getDb();
@@ -46,7 +48,7 @@ export async function loadDebtOptions(input: { date: string; debtId?: number | n
         })
         .from(s.expenseEntries)
         .innerJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
-        .where(and(gte(s.expenseEntries.date, addDays(date, -31)), lte(s.expenseEntries.date, addDays(date, 31))))
+        .where(and(gte(s.expenseEntries.date, addDays(date, -31)), lte(s.expenseEntries.date, addDays(date, 31)), kapsamKosuluOrtak(s.expenseEntries.branchId)))
         .orderBy(asc(s.expenseEntries.date), asc(s.expenseEntries.id)),
       db
         .select({ amount: s.pnlEntries.amount })
@@ -70,7 +72,7 @@ export async function loadDebtOptions(input: { date: string; debtId?: number | n
  */
 export async function loadKasaLines(input: { date: string; names: string[]; paymentId?: number | null; convert?: boolean }) {
   return attempt(async () => {
-    await requireAdmin();
+    await requireAdmin("isletme");
     const date = zDate.parse(input.date);
     const keys = new Set(z.array(z.string().max(300)).max(40).parse(input.names).map(supplierMatchKey).filter(Boolean));
     const own = zId.nullish().parse(input.paymentId) ?? null;
@@ -94,7 +96,7 @@ export async function loadKasaLines(input: { date: string; names: string[]; paym
         .from(s.cashOuts)
         .leftJoin(s.expenseEntries, eq(s.expenseEntries.cashOutId, s.cashOuts.id))
         .leftJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
-        .where(convert ? eq(s.cashOuts.date, date) : and(eq(s.cashOuts.date, date), eq(s.cashOuts.kind, "teslim")))
+        .where(and(eq(s.cashOuts.date, date), convert ? undefined : eq(s.cashOuts.kind, "teslim"), kapsamKosulu(s.cashOuts.branchId, ALL_BRANCHES)))
         .orderBy(asc(s.cashOuts.id)),
       loadKasaHandled(),
       db.select({ id: s.supplierEntries.cashOutId }).from(s.supplierEntries).where(isNotNull(s.supplierEntries.cashOutId)),
@@ -123,7 +125,7 @@ export async function loadKasaLines(input: { date: string; names: string[]; paym
  */
 export async function searchLinkInvoices(input: { cardId: number; q: string }) {
   return attempt(async () => {
-    await requireAdmin();
+    await requireAdmin("isletme");
     const cardId = zId.parse(input.cardId);
     const q = z.string().trim().min(2, "En az iki harf yazın").max(80).parse(input.q);
     const db = getDb();
@@ -145,7 +147,7 @@ export async function searchLinkInvoices(input: { cardId: number; q: string }) {
           category: s.invoices.category,
         })
         .from(s.invoices)
-        .where(and(gt(s.invoices.payable, 0), or(ilike(s.invoices.supplier, like), ilike(s.invoices.invoiceNo, like))))
+        .where(and(gt(s.invoices.payable, 0), or(ilike(s.invoices.supplier, like), ilike(s.invoices.invoiceNo, like)), kapsamKosuluOrtak(s.invoices.branchId)))
         .orderBy(desc(s.invoices.date), desc(s.invoices.id))
         .limit(200),
       db.select({ invoiceId: s.supplierEntries.invoiceId }).from(s.supplierEntries).where(isNotNull(s.supplierEntries.invoiceId)),
@@ -157,7 +159,7 @@ export async function searchLinkInvoices(input: { cardId: number; q: string }) {
     const names = owners.length ? await db.select({ id: s.suppliers.id, name: s.suppliers.name }).from(s.suppliers) : [];
     const nameOf = new Map(names.map((n) => [n.id, n.name]));
     // Kartsız adın faturası: o adla (anahtarıyla) kaç fatura bu karta geçer
-    const all = await db.select({ supplier: s.invoices.supplier, tax: s.invoices.supplierTaxNumber }).from(s.invoices);
+    const all = await db.select({ supplier: s.invoices.supplier, tax: s.invoices.supplierTaxNumber }).from(s.invoices).where(kapsamKosuluOrtak(s.invoices.branchId));
     return hits.map((h) => {
       const owner = resolve(h.supplier, h.tax);
       const alias = splitSupplier(h.supplier).base.trim() || h.supplier;

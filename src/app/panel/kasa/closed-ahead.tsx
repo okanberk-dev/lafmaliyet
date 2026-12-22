@@ -82,6 +82,7 @@ export function ClosedAheadCard({
         {rows.length ? (
           <ul className="-mx-1 divide-y divide-line rounded-card bg-surface ring-1 ring-line">
             {rows.map((r) => {
+              // yönetici-kapsamı: genel ortak gün okunur; silmesi canDeleteShared
               const shared = r.branchId === null;
               const deletable = !shared || canDeleteShared;
               return (

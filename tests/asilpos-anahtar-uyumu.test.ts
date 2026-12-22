@@ -348,7 +348,7 @@ test("bağlantılar: kasanın sorgusu yanıttan sonra yazılır (raporu değişm
   assert.match(route, /baglantiRaporu\(\{ uygulanan, sube: out\.surum, guncel: site \? out\.surum : dagitilanBaglantilar\(process\.env\)\.surum \}\)/);
   assert.match(route, /after\(\(\) => noteBaglantiRaporu\(db, branchId, rapor\)\)/);
   assert.match(read("src/app/api/cron/gunluk/route.ts"), /sinaAnahtarlar\(getDb\(\), \{ tetik: "cron" \}\)/);
-  assert.match(read("src/server/actions/notifications.ts"), /safe\("asilpos", asilposAnahtarBell\(\)\)/);
+  assert.match(read("src/server/actions/notifications.ts"), /safe\("asilpos", sinirli \? yok : asilposAnahtarBell\(\)\)/);
   const card = read("src/app/panel/ayarlar/asilpos-card.tsx");
   assert.match(card, /<KeySection data=\{keys\}/);
   assert.match(read("src/server/actions/asilpos.ts"), /export async function testAsilposKeys\(\)[\s\S]*requireAdmin\(\)/);

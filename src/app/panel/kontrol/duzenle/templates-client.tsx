@@ -32,6 +32,8 @@ export interface TemplateRow {
   items: number;
   photos: number;
   numbers: number;
+  /** Ortak liste, şubelerle sınırlı yöneticide: okunur, değiştirilmez */
+  salt?: boolean;
 }
 
 /**
@@ -42,11 +44,14 @@ export function TemplatesClient({
   templates,
   branches,
   defaultBranchId = "",
+  ortakYok = false,
 }: {
   templates: TemplateRow[];
   branches: readonly BranchOption[];
   /** Yeni listenin şubesi: panelde seçili fiziksel şube; "Tümü"de "" (bütün şubeler; şube kapsamı C P2-12) */
   defaultBranchId?: string;
+  /** Şubelerle sınırlı yönetici: yeni liste yalnız kendi şubelerinden birinin olur */
+  ortakYok?: boolean;
 }) {
   const empty: TemplateDraft = { ...EMPTY_TEMPLATE, branchId: defaultBranchId };
   const router = useRouter();
@@ -109,6 +114,7 @@ export function TemplatesClient({
                   <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
                     {t.name}
                     {t.branchName ? <Badge tone="blue">{t.branchName}</Badge> : null}
+                    {t.salt ? <Badge tone="gray">Bütün şubeler</Badge> : null}
                     {!t.active ? <Badge tone="gray">Pasif</Badge> : null}
                     {!t.staffAllowed ? <Badge tone="violet">Yalnız yönetici</Badge> : null}
                   </p>
@@ -120,9 +126,9 @@ export function TemplatesClient({
                   </p>
                 </div>
                 <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
-                  <Switch checked={t.active} onChange={(v) => toggle(t, v)} label={`${t.name} etkin`} showText onText="Etkin" offText="Pasif" disabled={pending} />
+                  {t.salt ? null : <Switch checked={t.active} onChange={(v) => toggle(t, v)} label={`${t.name} etkin`} showText onText="Etkin" offText="Pasif" disabled={pending} />}
                   <ButtonLink href={`/panel/kontrol/duzenle/${t.id}`} variant="secondary" size="sm">
-                    Düzenle
+                    {t.salt ? "Görüntüle" : "Düzenle"}
                   </ButtonLink>
                 </div>
               </li>
@@ -156,6 +162,7 @@ export function TemplatesClient({
             }}
             errors={field ? { [field]: error! } : undefined}
             branches={branches}
+            ortakYok={ortakYok}
           />
           {error && !field ? (
             <Notice tone="bad" size="sm" live="assertive" title={error} />

@@ -30,6 +30,7 @@ import { closedDaysBetween } from "@/server/closed-days";
 import { loadAsilposIkram } from "@/server/data/asilpos-ikram";
 import { legacyPosKeys } from "@/server/data/daily-sales";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 
 import { posKeyState, switchDayOf } from "./branch";
 import { asilposNextOpening } from "./devir";
@@ -70,6 +71,7 @@ export async function readAsilposState(db: DB, branchId: string): Promise<Asilpo
  */
 function writeState(db: Pick<DB, "execute">, branchId: string | null, first: SQL, next: SQL) {
   // Şubesi bilinmeyen sonuç (imza tutmadı) genel satıra; kasanınki şubenin satırına (stateKeysOf)
+  // yönetici-kapsamı: muaf durum kaydının anahtarı, kişi yok
   const [yeniKey, eskiKey] = branchId === null ? [ASILPOS_STATE_KEY_NEW, ASILPOS_STATE_KEY] : [stateKeysOf(branchId).read[0], stateKeysOf(branchId).write];
   return db.execute(sql`
     with yeni as (update integration_state set value = ${next}, updated_at = now() where key = ${yeniKey})
@@ -198,6 +200,7 @@ export async function handlePosDay(db: DB, input: PosDayInput, now: Date = new D
     console.warn("[asilpos] reddedildi", 503, "currency_not_ready", String(r.body.currency ?? "-"), sent.date ?? "-", sent.zNo ?? "-");
   }
   if (r.status === 503) return r;
+  // yönetici-kapsamı: muaf makine ucunun durum kaydı
   if (r.status === 401 || r.status === 413 || branchId === null) {
     if (r.status === 401 || r.status === 413) await noteUnverified(db, r.status, now, opts.unverifiedWindowMs);
     return r;
@@ -304,6 +307,8 @@ const DAYS_SHOWN = 14;
  * yönetici). Çok şube: her kasanın kendi bölümü (şube seçiliyken yalnız o şubeninki; src/lib/pos-cards.ts)
  */
 export async function loadAsilposCard(db: DB = getDb(), branchId: string, now: Date = new Date()): Promise<AsilposCardData> {
+  // Şubelerle sınırlı yönetici yalnız kendi şubesinin kasasını okur (docs/ROLLER.md)
+  kapsamKaydiKapisi(branchId);
   const today = businessDate(now);
   const [switchDay, secret] = await Promise.all([switchDayOf(branchId, db), posKeyState(branchId, db)]);
   const r = s.posDayReports;

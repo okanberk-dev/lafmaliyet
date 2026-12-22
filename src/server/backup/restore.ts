@@ -13,6 +13,7 @@ import { createGunzip } from "node:zlib";
 import { readMigrationFiles, type MigrationMeta } from "drizzle-orm/migrator";
 import type postgres from "postgres";
 
+import { isAnaAdminEmail } from "@/lib/asil-yonetici";
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
@@ -264,6 +265,8 @@ export interface RestoreOptions {
   admin?: { email: string; password: string; name?: string; onlyIfLockedOut?: boolean } | null;
   migrationsFolder?: string;
   now?: Date;
+  /** Asıl yöneticinin adresi (LADMIN_ANA_ADMIN) buradan okunur; yoksa süreç ortamı */
+  env?: Record<string, string | undefined>;
 }
 
 export interface RestoreResult {
@@ -297,6 +300,51 @@ async function savedCredentials(sql: Tx): Promise<{ saved: SavedCredentials[]; m
   );
   return { saved: rows, maxSv: Math.max(0, ...rows.map((r) => Number(r.session_version) || 0)) };
 }
+
+/** Hedefteki şubelerle sınırlı yöneticiler ve şubeleri (docs/ROLLER.md › Şubelerle sınırlı yönetici); eski şemada boş */
+interface SavedScope {
+  email: string;
+  /** Şube kimlikleri virgülle (kimlik kuralı virgül içermez) */
+  subeler: string;
+}
+
+/** Hedefteki kapsamlı yöneticilerin şubeleri, silmeden önce (savedCredentials ile birlikte); tablo ya da sütun yoksa boş */
+async function savedScopes(sql: Tx): Promise<SavedScope[]> {
+  const tables = await publicTables(sql);
+  if (!tables.includes("users") || !tables.includes("user_branch_scopes")) return [];
+  if (!(await columnsOf(sql, "users")).some((c) => c.name === "branch_scoped")) return [];
+  return sql.unsafe<SavedScope[]>(
+    `SELECT u.email, coalesce(string_agg(s.branch_id, ',' ORDER BY s.branch_id), '') AS subeler
+       FROM public.users u LEFT JOIN public.user_branch_scopes s ON s.user_id = u.id
+      WHERE u.branch_scoped GROUP BY u.email`,
+  );
+}
+
+/**
+ * Yönetici şube kapsamından (göç 0149) önce alınmış yedek dolu bir hedefe yüklenince: hedefte şubelerle sınırlı olan
+ * yöneticiler yedekte bayraksızdır ve geri yüklemeden sonra bütün şubeleri görürdü (kapsam genişlerdi). Kural kapalı
+ * kalır: aynı adresli yönetici (asıl yönetici değilse) yeniden sınırlanır, şubelerinden hâlâ var olanlar yazılır (hiçbiri
+ * kalmadıysa bayrak yine açılır: oturum açılmaz, "bütün şubeler" olmaz). Dönen: sınırlanan yönetici sayısı
+ */
+async function kapsamlariKoru(tx: Tx, kapsamlar: readonly SavedScope[], env: Record<string, string | undefined>): Promise<number> {
+  let n = 0;
+  for (const k of kapsamlar) {
+    if (isAnaAdminEmail(k.email, env)) continue;
+    const [u] = await tx.unsafe<{ id: number }[]>(`SELECT id FROM public.users WHERE lower(email) = lower($1) AND role = 'admin'`, [k.email]);
+    if (!u) continue;
+    await tx.unsafe(`UPDATE public.users SET branch_scoped = true WHERE id = $1`, [u.id]);
+    await tx.unsafe(
+      `INSERT INTO public.user_branch_scopes (user_id, branch_id)
+         SELECT $1, b.id FROM public.branches b WHERE b.id = ANY(string_to_array($2, ',')) ON CONFLICT DO NOTHING`,
+      [u.id, k.subeler],
+    );
+    n++;
+  }
+  return n;
+}
+
+/** Yedek, yöneticinin şube kapsamını taşıyor mu (göç 0149 ve sonrası): taşıyorsa veri olduğu gibi yüklenir */
+const yedekKapsamiTasir = (backup: ParsedBackup) => backup.tables.get("users")?.columns.includes("branch_scoped") ?? false;
 
 /** Sayaçların yeri: "tablo.sütun" → son verilen kimlik (hiç kullanılmamış sayaç listede yok) */
 async function sequencePositions(tx: Tx): Promise<Map<string, string>> {
@@ -407,6 +455,8 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
     safetyCopy = opts.safetyCopyPath;
   }
   const { saved, maxSv } = empty ? { saved: [], maxSv: 0 } : await savedCredentials(sql);
+  // Şubelerle sınırlı yöneticiler: yalnız yedek kapsamdan önce alınmışsa gerekir (kapsamlariKoru)
+  const kapsamlar = empty || yedekKapsamiTasir(backup) ? [] : await savedScopes(sql);
   const admin =
     opts.admin?.email && opts.admin.password
       ? { email: opts.admin.email, hash: await hashPassword(opts.admin.password), name: opts.admin.name || "Yönetici" }
@@ -497,6 +547,9 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
     await applyMigrations(tx, rest, before);
     // Yedekten yeni migration'ların kurduğu tablolar hedefte de vardıysa onların sayaçları da eski yerinden geri gitmez
     if (rest.length && floor.size) await resetSequences(tx, floor);
+    // Kapsamdan önce alınmış yedek: hedefteki sınırlı yöneticiler bütün şubelere açılmaz (göç 0149 artık uygulandı)
+    const korunan = kapsamlar.length ? await kapsamlariKoru(tx, kapsamlar, opts.env ?? process.env) : 0;
+    if (korunan) warnings.push(`Yedek yönetici şube kapsamından önce alınmış: ${korunan} yöneticinin şubeleri geri yüklemeden önceki hâlinden korundu.`);
     // Günlük işlerin izlenmesi geri yükleme anından yeniden başlar (src/server/jobs/watch.ts): dosyadaki çalışma
     // kayıtları yedeğin gününde kaldı, bugünün işi çalıştıysa kaydı da silindi; yoksa canlıda "Sabah işi çalışmadı"
     // yanlış alarmı çıkardı. İşler gerçekten çalışmıyorsa ertesi sabahın penceresinden sonra yine söylenir
@@ -510,6 +563,7 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
       `${trTime(h.createdAt)} yedeği · ${h.createdBy} · ${new Intl.NumberFormat("tr-TR").format(rows)} satır`.slice(0, 500),
     ]);
     const adminUsed = u ? u.admin : newAdmin ? (admin?.email.trim().toLowerCase() ?? null) : null;
+    // yönetici-kapsamı: muaf geri yükleme betiği, oturumu yok
     const adminLogin = adminCreated || Boolean(u?.rows.some((r) => r.role === "admin" && r.active !== false && r.password_hash !== INVITE_PASSWORD_HASH));
     return {
       tables: names.length,

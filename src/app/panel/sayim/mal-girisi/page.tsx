@@ -22,6 +22,7 @@ import { addDays } from "@/lib/reminders";
 import { loadLinkableInvoices, loadRecentEntries } from "@/server/data/stok-girisleri";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { ingredientCategoryName } from "@/server/ingredient-lists";
+import { gorunenSubeAdi, satirGorunur } from "@/server/kapsam-kosulu";
 import { entryInvoiceWarning, invoiceLineDays } from "@/server/stok-girisi";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
@@ -59,8 +60,9 @@ export default function StockEntryPage({ searchParams }: PageProps<"/panel/sayim
 async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/mal-girisi">["searchParams"] }) {
   const sp = await searchParams;
   const rawInvoice = Array.isArray(sp.fatura) ? sp.fatura[0] : sp.fatura;
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi("/panel/sayim/mal-girisi", { admin: user.role === "admin" });
   if (kapali) {
     return (
@@ -103,7 +105,8 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
     invoiceLineDays(db, branch.id, admin ? addDays(today, -STOCK_ENTRY_BACK_DAYS) : today, today),
   ]);
   const presetInvoice = rawInvoice && /^\d+$/.test(rawInvoice) && linkable.some((i) => i.id === Number(rawInvoice)) ? Number(rawInvoice) : null;
-  const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+  // Öbür ucu şubelerle sınırlı yöneticinin olmayan transfer: "başka bir şube"; iptali iki ucu da ister, düğmesi çizilmez
+  const branchName = (id: string) => gorunenSubeAdi(id, branches);
   const transferTargets = admin ? tillBranches(g.subeler).filter((b) => b.id !== branch.id).map((b) => ({ id: b.id, name: b.name })) : [];
   const ingredients: EntryIngredient[] = rows
     .filter((r) => r.active)
@@ -168,7 +171,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
                         {r.voided ? ` · iptal: ${r.voided.reason ?? ""}` : ""}
                       </p>
                     </div>
-                    {admin && !r.voided ? (
+                    {admin && !r.voided && (!r.transfer || satirGorunur(r.transfer.otherBranchId)) ? (
                       <VoidEntryButton id={r.id} label={`${r.ingredientName} ${num(r.enteredQty)} ${r.enteredUnit} (${dateTR(r.date)})${r.transfer ? " · transferin iki şubedeki satırı birlikte iptal edilir" : ""}`} />
                     ) : null}
                   </li>

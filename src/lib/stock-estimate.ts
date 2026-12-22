@@ -14,7 +14,7 @@
  * Stok sayımına, FIFO değerlemeye, mal maliyetine ve Tutarlılık'a dokunmaz: yalnız okuduklarıyla hesaplar.
  */
 
-import { ALL_BRANCHES, type BranchScope } from "./branches";
+import { type BranchScope, kapsamIcerir, tumuMu } from "./branches";
 import { countFactor } from "./calc/engine";
 import { evaluateExpression, parseNumberTR } from "./calc/expr";
 import type { CountUnit, RecipeItem, Settings, Unit } from "./calc/types";
@@ -717,12 +717,15 @@ export function receiptListNote(shown: number, total: number, unassigned: number
  * faturalar (iş bekleyen; seçilince yerine geçer), öbür şubenin ve işletme genelinin faturası sayı olarak
  */
 export function receiptsInScope<T extends { branchId: string | null; companyWide: boolean }>(list: readonly T[], scope: BranchScope): { shown: T[]; elsewhere: { branches: number; shared: number } } {
-  if (scope === ALL_BRANCHES) return { shown: [...list], elsewhere: { branches: 0, shared: 0 } };
+  // Kapsamlı yöneticinin kümesinde yalnız kümenin faturaları (şubesiz fatura ortak kümede); öbürleri sayı olarak da verilmez
+  if (tumuMu(scope)) return { shown: list.filter((i) => kapsamIcerir(scope, i.branchId)), elsewhere: { branches: 0, shared: 0 } };
+  // yönetici-kapsamı: sube liste çağıranda kişinin şubelerine süzülür
   const shown = list.filter((i) => i.branchId === scope || (i.branchId === null && !i.companyWide));
   return {
     shown,
     elsewhere: {
       branches: list.filter((i) => i.branchId !== null && i.branchId !== scope).length,
+      // yönetici-kapsamı: sube liste çağıranda kişinin şubelerine süzülür
       shared: list.filter((i) => i.branchId === null && i.companyWide).length,
     },
   };

@@ -624,6 +624,7 @@ export function monthRowEmpty(row: Omit<MonthEntry, "month">, hasTill: boolean):
  * Sıralı, tekrarsız
  */
 export function pendingLateDays(rows: readonly { day: string | null; branchId: string | null }[], branchId: string | null): string[] {
+  // yönetici-kapsamı: sube satırlar çağıranın kapsamıyla okundu
   const days = rows.flatMap((r) => (r.day && (branchId === null || r.branchId === branchId) ? [r.day] : []));
   return [...new Set(days)].sort();
 }

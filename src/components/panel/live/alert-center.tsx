@@ -267,6 +267,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       const willRing =
         prefs.sound &&
         audioState() === "ready" &&
+        // yönetici-kapsamı: kendi cihazın ses tercihi
         (msg.kind === "test" || (msg.kind === "karaoke" && (prefs.karaokeAlarms || role === "admin")) || (msg.kind === "orders" && prefs.orderAlerts));
       // "Yalnız bu bilgisayar": sistem bildirimi her durumda sessiz (sesi genel hoparlörden çalardı)
       e.ports[0]?.postMessage({ willRing, quiet: onlyComputerActive() });
@@ -405,6 +406,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
       // Yeni ya da saati değişen rezervasyon şu an süren rezervasyonsuz sayaçla kesişiyor: "… · Oda şu an 22:15'e kadar dolu"
       const busyUntil = s.lastEvent === "created" || s.lastEvent === "changed" ? roomBusyUntil(s, data.karaoke.sessions, liveNow()) : null;
       const msg = eventMessage(s.lastEvent, { startsAt: sessionStart(s), endsAt: sessionEnd(s), guests: s.guests, name: s.customerName, status: s.status, paymentStatus: s.paymentStatus }, liveNow(), busyUntil);
+      // yönetici-kapsamı: kendi cihazın ses tercihi
       if (prefs.sound && (prefs.karaokeAlarms || role === "admin")) play(s.lastEvent === "created" ? "ring" : "warn");
       const show = s.lastEvent === "created" ? toast.success : toast;
       show(msg.title, { description: msg.body, duration: 12_000, action: { label: "Gör", onClick: () => router.push("/panel/karaoke") } });
@@ -674,6 +676,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
   // Sayfanın başındaki ses satırları ("Uyarı sesleri susturuldu", "Sesli uyarılar kapalı", karaoke uyarıları) yalnız
   // personelde: yönetici her sayfada sürekli uyarı görmesin (sahibin isteği, 25 Kasım 2026); ayarı Siparişler › Bu
   // cihazda uyarılar kartında durur, alarmlar ve pencereler yine çıkar
+  // yönetici-kapsamı: kendi yalnız görünüm
   const pageRows = role !== "admin";
   if (alarmsRow.shownOn !== alarmsShownOn) setAlarmsShownOn(alarmsRow.shownOn);
 

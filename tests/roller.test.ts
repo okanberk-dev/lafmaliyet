@@ -89,7 +89,7 @@ test("personel yalnız kendi ekranlarını açar; yol parçası sınırında eş
   assert.equal(canOpen("staff", "/panel/kontrol/duzenle/2"), false);
   assert.equal(canOpen("staff", "/panel/kontroller"), false);
   for (const p of ["src/app/panel/kontrol/duzenle/page.tsx", "src/app/panel/kontrol/duzenle/[id]/page.tsx"]) {
-    assert.match(read(p), /await requireAdmin\(\)/, p);
+    assert.match(read(p), /await requireAdmin\((?:"\w+")?\)/, p);
   }
   // Kasadaki fiyatlar (dalga 10 §2.2): personel kasanın altında işaretler; Ürünler › Fiyatlar kapalı
   assert.ok(canOpen("staff", "/panel/kasa/fiyatlar"));
@@ -112,9 +112,9 @@ test("personel yalnız kendi ekranlarını açar; yol parçası sınırında eş
     assert.equal(canOpen("staff", p), false, p);
     assert.equal(canOpen("manager", p), false, p);
     assert.ok(canOpen("admin", p), p);
-    assert.match(read(`src/app${p}/page.tsx`), /await requireAdmin\(\)/, `${p}: sayfa requireAdmin ile`);
+    assert.match(read(`src/app${p}/page.tsx`), /await requireAdmin\((?:"\w+")?\)/, `${p}: sayfa requireAdmin ile`);
   }
-  assert.match(read("src/app/panel/raporlar/iscilik/page.tsx"), /await requireCan\("rapor\.sube"\)/);
+  assert.match(read("src/app/panel/raporlar/iscilik/page.tsx"), /await requireCan\("rapor\.sube"(?:, "\w+")?\)/);
   const staffIds = navTreeFor("staff").flatMap((n) => [n.id, ...(n.children ?? []).map((c) => c.id)]);
   assert.ok(!staffIds.includes("vergi") && !staffIds.includes("finans") && !staffIds.includes("raporlar"));
   assert.equal(navTreeFor("admin").find((n) => n.id === "vergi"), undefined, "Vergi grubu kaldırıldı");
@@ -125,7 +125,7 @@ test("personel yolunun altındaki yönetici ekranları (Karaoke › Doluluk, Kon
   // Teslim defteri (Dalga 2): Kasa raporu personele açık, defteri personele kapalı (müdüre açık)
   assert.equal(canOpen("staff", "/panel/kasa/teslim"), false);
   assert.ok(canOpen("staff", "/panel/kasa"));
-  assert.match(read("src/app/panel/kasa/teslim/page.tsx"), /await requireCan\("isletme\.yonet"\)/);
+  assert.match(read("src/app/panel/kasa/teslim/page.tsx"), /await requireCan\("isletme\.yonet"(?:, "\w+")?\)/);
   assert.equal(canOpen("staff", "/panel/karaoke/doluluk"), false);
   assert.equal(canOpen("staff", "/panel/karaoke/doluluk/x"), false);
   assert.equal(canOpen("staff", "/panel/karaoke"), true);
@@ -367,7 +367,7 @@ describe("muhasebeci: rol kaldırıldı (4 Aralık 2026)", () => {
     assert.equal(existsSync(join(process.cwd(), "src/app/panel/muhasebe")), false, "muhasebecinin ana ekranı kalktı");
     assert.deepEqual([...CAPABILITIES["muhasebe.oku"]], ["admin"]);
     const belge = read("src/app/api/faturalar/[id]/belge/route.ts");
-    assert.match(belge, /if \(!\(await reader\(\)\)\) return Response\.json/);
+    assert.match(belge, /const me = await reader\(\);\n\s*if \(!me\) return Response\.json/);
     assert.match(belge, /const me = await admin\(\);/, "yükleme yalnız yöneticinin");
     assert.match(read("src/app/api/muhasebe/paket/route.ts"), /can\(user\.role, "muhasebe\.oku"\)/);
     // Tam dışa aktarım (kişi kişi maaş, reçeteler, ayarlar) yalnız yöneticinin
@@ -457,7 +457,9 @@ test("yetki tablosu (Kullanıcılar & roller) ekran ve yetenek kuralıyla aynı;
   assert.match(users, /\{ value: "manager", label: ROLES\.manager, hint: MANAGER_ROLE_HINT \}/);
   assert.doesNotMatch(users, /value: "accountant"/, "muhasebeci seçeneği yok");
   // Müdürde şube zorunlu: form ve sunucu
-  assert.match(users, /required=\{branchRequired\(role\)\}/);
+  // Zorunluluk alanın içinde: müdürde hep (şubelerle sınırlı yöneticinin personelinde de)
+  assert.match(users, /<UserBranchField id="u-branch" value=\{branchId\} onChange=\{setBranchId\} role=\{role\} \/>/);
+  assert.match(users, /return \(role\) => branchRequired\(role\) \|\| \(zorunlu && hasBranch\(role\)\);/);
   assert.match(read("src/server/actions/settings.ts"), /if \(required\) throw new UserError\(MANAGER_BRANCH_REQUIRED\);/);
 });
 
@@ -568,7 +570,7 @@ test("proxy, giriş ve requireAdmin aynı kaynağa bakar", () => {
   assert.match(read("src/server/actions/auth.ts"), /canOpen\(role, next\.split/);
   const dal = read("src/server/auth/dal.ts");
   assert.match(dal, /redirect\(homeFor\(user\.role\)\)/);
-  assert.match(dal, /export async function requireCan\(cap: Capability\)/);
+  assert.match(dal, /export async function requireCan\(cap: Capability(?:, sinif\?: YuzeySinifi)?\)/);
   assert.match(dal, /export async function requireRole\(\.\.\.roles: readonly Role\[\]\)/);
 });
 
@@ -662,18 +664,18 @@ describe("sunucu eylemleri: her biri bir yetki kapısından geçer; muhasebeciye
 
   test("müdüre açılan eylemler doğru yeteneği ister", () => {
     const gate = (name: string) => all.find((a) => a.name === name)?.gates.map((g) => `${g.kind}(${g.args.join(",")})`).join(" ");
-    for (const n of ["reviewCashRequest", "reviewCashOutRequest", "reviewPhotoRemoval", "reviewWasteRequest", "reviewClosedDay"]) assert.equal(gate(n), "requireCan(onay)", n);
-    for (const n of ["saveShiftWeekAction", "draftShiftWeekAction"]) assert.equal(gate(n), "requireCan(vardiya.yaz)", n);
-    for (const n of ["markClosedDay", "deleteCashReport"]) assert.equal(gate(n), "requireCan(isletme.yonet)", n);
+    for (const n of ["reviewCashRequest", "reviewCashOutRequest", "reviewPhotoRemoval", "reviewWasteRequest", "reviewClosedDay"]) assert.equal(gate(n), "requireCan(onay,sube)", n);
+    for (const n of ["saveShiftWeekAction", "draftShiftWeekAction"]) assert.equal(gate(n), "requireCan(vardiya.yaz,sube)", n);
+    for (const n of ["markClosedDay", "deleteCashReport"]) assert.equal(gate(n), "requireCan(isletme.yonet,sube)", n);
     // Yalnız yöneticinin kalanlardan örnekler
     for (const n of ["updateCashSettings", "reviewKaraokeDeleteRequest", "reviewRecipeChange", "clearOkcCumulative"]) {
-      assert.equal(gate(n), "requireAdmin()", n);
+      assert.match(gate(n) ?? "", /^requireAdmin\((?:sube|isletme)?\)$/, n);
     }
     // Kullanıcı eylemleri: yönetici kapısı, yönetici hesabına dokunan işte ayrıca asıl yönetici kapısı (requireAnaAdmin
     // yönetici sayılır; docs/ROLLER.md › Yönetici hesapları)
-    assert.equal(gate("saveUser"), "requireAdmin() requireAdmin(is)");
-    assert.equal(gate("createUser"), "requireAdmin() requireAdmin(yoneticiAcma)");
-    assert.equal(gate("createAccessLink"), "requireAdmin() requireAdmin(yoneticiBaglantisi)");
+    assert.equal(gate("saveUser"), "requireAdmin(sube) requireAdmin(is)");
+    assert.equal(gate("createUser"), "requireAdmin(sube) requireAdmin(yoneticiAcma)");
+    assert.equal(gate("createAccessLink"), "requireAdmin(sube) requireAdmin(yoneticiBaglantisi)");
   });
 });
 

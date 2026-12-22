@@ -63,7 +63,7 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
 /** Satış › Komisyon & hakediş (docs/KOMISYON.md); yalnız yönetici, proxy personeli buraya sokmaz */
 async function CommissionContent({ searchParams }: { searchParams: PageProps<"/panel/komisyonlar">["searchParams"] }) {
-  await requireAdmin();
+  await requireAdmin("isletme");
   const sp = await searchParams;
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/komisyonlar", { admin: true });

@@ -2,7 +2,8 @@ import { connection, type NextRequest } from "next/server";
 
 import { contentDisposition } from "@/lib/documents";
 import { photoExt, type PhotoMime } from "@/lib/photo-rules";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { canViewPhoto, FORBIDDEN_TEXT } from "@/server/storage/photo-access";
 import { getPhoto, NOT_FOUND_TEXT, PhotoError, readPhoto, type PhotoRow } from "@/server/storage/photos";
 
@@ -20,6 +21,9 @@ type Allowed = { ok: true; photo: PhotoRow; id: number; original: boolean } | { 
 async function allowed(request: NextRequest, params: Promise<{ id: string }>): Promise<Allowed> {
   const me = await getCurrentUser();
   if (!me) return { ok: false, res: Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 }) };
+  // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi şubelerinin kaydındaki fotoğrafı (canViewPhoto)
+  const kapsamKapali = kapsamKapisi(me, "sube");
+  if (kapsamKapali) return { ok: false, res: kapsamKapali };
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return { ok: false, res: Response.json({ error: NOT_FOUND_TEXT }, { status: 404 }) };
   const photo = await getPhoto(id);
@@ -40,7 +44,7 @@ async function allowed(request: NextRequest, params: Promise<{ id: string }>): P
  * yönetici çıkış yaptıktan sonra personel geçmişten açsa da yetki yeniden denetlenir (önceden bir saat sorulmadan
  * açılıyordu). Fotoğrafın baytları kimliğiyle değişmez; yetki tutarsa 304 döner, dosya yeniden inmez.
  */
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const GET = kapsamliRota(async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   const a = await allowed(request, params);
   if (!a.ok) return a.res;
@@ -68,14 +72,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     console.error("[foto] okunamadı", id, e instanceof Error ? e.message : e);
     return Response.json({ error: "Fotoğraf açılamadı; biraz sonra yeniden deneyin." }, { status: 500 });
   }
-}
+});
 
 /**
  * Dosyayı indirmeden var mı (HEAD /api/foto/{id}?v=asil): büyütme penceresi "Taranmış / Orijinal" seçimini yalnız asıl
  * fotoğrafı olan belgede gösterir. Aynı giriş ve görme kuralı; gövde yok
  */
-export async function HEAD(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const HEAD = kapsamliRota(async function HEAD(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   const a = await allowed(request, params);
   return new Response(null, { status: a.ok ? 200 : a.res.status, headers: { "Cache-Control": PHOTO_CACHE } });
-}
+});

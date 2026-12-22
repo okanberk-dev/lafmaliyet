@@ -309,15 +309,18 @@ test("CSV: tarih, kişi (aracı ve e-postasıyla), şube, işlem, ayrıntı; for
 
 test("kaynak: kartın ilk açılışı aynı sorgu (son 60), sayfa ortak satırı kullanır; eylem yalnız yönetici, yalnız okur", () => {
   const page = read("src/app/panel/ayarlar/page.tsx");
-  assert.match(page, /db\.select\(\)\.from\(s\.activityLog\)\.where\(branchWhere\(s\.activityLog\.branchId, scope\)\)\.orderBy\(desc\(s\.activityLog\.at\), desc\(s\.activityLog\.id\)\)\.limit\(60\),/);
+  assert.match(page, /db\.select\(\)\.from\(s\.activityLog\)\.where\(islemKosulu\(scope, me\)\)\.orderBy\(desc\(s\.activityLog\.at\), desc\(s\.activityLog\.id\)\)\.limit\(SON_KAYIT\),/);
+  assert.match(page, /const SON_KAYIT = 60;/);
   assert.match(page, /<ActivityLog entries=\{log\.map\(\(l\) => logEntryOf\(l, \{ accounts, accountById, dayLabel, branch: logBranch \}\)\)\} \/>/);
   assert.doesNotMatch(page, /eskiIslemKayitlari/, "sayfa eski kayıtları okumaz (istenince yüklenir)");
   const action = read("src/server/actions/islem-gecmisi.ts");
   assert.match(action, /^"use server";/);
-  assert.match(action, /await requireAdmin\(\);\s*await ekranAcikOlmali\("\/panel\/ayarlar"\);/);
+  assert.match(action, /await requireAdmin\("sube"\);\s*await ekranAcikOlmali\("\/panel\/ayarlar"\);/);
   assert.doesNotMatch(action, /logActivity|refresh\(|\.insert\(|\.update\(|\.delete\(/, "yalnız okur");
   const data = read("src/server/data/islem-gecmisi.ts");
-  assert.match(data, /\.from\(s\.activityLog\)\s*\.leftJoin\(u, eq\(u\.id, a\.userId\)\)\s*\.where\(and\(branchWhere\(s\.activityLog\.branchId, scope\), \.\.\.kosullar\)\)/);
+  assert.match(data, /\.from\(s\.activityLog\)\s*\.leftJoin\(u, eq\(u\.id, a\.userId\)\)\s*\.where\(and\(islemKosulu\(scope, me\), \.\.\.kosullar\)\)/);
+  // Koşulun kendisi (kart ve eski kayıtlar ortak): şubelerle sınırlı yönetici dışında yalnız branchWhere
+  assert.match(data, /const sube = branchWhere\(s\.activityLog\.branchId, scope\);\s*if \(!kapsamliMi\(me\)[^\n]*\) return sube;/);
   assert.match(data, /\.limit\(ESKI_SAYFA \+ 1\)/);
   assert.doesNotMatch(data, /branchWhereWithShared|paraBranchWhere/);
   // Ekran: CSV csv.ts'in indiricisiyle; eylem useActionTransition içinde

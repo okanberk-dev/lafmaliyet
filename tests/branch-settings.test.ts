@@ -195,10 +195,10 @@ test("kaynak: kasa raporu ayarını okuyan her yer şubeyi verir; eski kayda yal
 test("kaynak: yalnız yönetici yazar; yazım ve işlem geçmişi tek işlem; bağlı şube varken şube kapatılmaz", () => {
   const link = read("src/server/actions/branch-settings.ts");
   assert.match(link, /^"use server";/);
-  assert.match(link, /const me = await requireAdmin\(\);[\s\S]*getDb\(\)\.transaction\(async \(tx\) => \{[\s\S]*logSetting\(tx,/);
+  assert.match(link, /const me = await requireAdmin\((?:"\w+")?\);[\s\S]*getDb\(\)\.transaction\(async \(tx\) => \{[\s\S]*logSetting\(tx,/);
   const cash = read("src/server/actions/cash-report.ts");
   const update = cash.slice(cash.indexOf("export async function updateCashSettings"), cash.indexOf("/** Alıcılara deneme e-postası"));
-  assert.match(update, /await requireAdmin\(\)/);
+  assert.match(update, /await requireAdmin\((?:"\w+")?\)/);
   assert.match(update, /getDb\(\)\.transaction\(async \(tx\) => \{\s+await saveCashSettings\([\s\S]*\{ tx, by: me\.name \}[\s\S]*logSetting\(tx, me,/);
   const server = read("src/server/branch-settings.ts");
   assert.match(server, /pg_advisory_xact_lock/, "grubun yazımları sıraya girer");
@@ -209,7 +209,7 @@ test("kaynak: yalnız yönetici yazar; yazım ve işlem geçmişi tek işlem; ba
   const silme = branches.slice(branches.indexOf("export async function deleteBranch"), branches.indexOf("export async function restoreBranch"));
   assert.equal((silme.match(/await branchSettingsCloseError\(db, (mevcut|once), BRANCH_SETTING_GROUPS\);\s+if \(bagli\) throw new UserError\(bagli\);/g) ?? []).length, 2);
   // Ekran yalnız yöneticiye (sayfa requireAdmin; /panel/subeler personele kapalı)
-  assert.match(read("src/app/panel/subeler/[id]/page.tsx"), /await requireAdmin\(\);/);
+  assert.match(read("src/app/panel/subeler/[id]/page.tsx"), /await requireAdmin\((?:"\w+")?\);/);
 });
 
 test("şema ve yedek: kendine bağ yok, bağlı satır değersiz; şifreli alan yedeğe girmez", () => {

@@ -49,7 +49,7 @@ describe("fotoğraf okuması: şubenin parası", { skip: !URL_ && "FOTO_SUBE_PAR
     const read = await import("../src/server/photo-read/read");
     // Rotanın verdiği kişi (getCurrentUser'ın alanları; personelin ve müdürün şubesi)
     const [u] = await o.db.select().from(s.users).where(eq(s.users.id, kim));
-    const me = { id: u.id, name: u.name, email: u.email, role: u.role, branchId: (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null };
+    const me = { id: u.id, name: u.name, email: u.email, role: u.role, branchId: (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null, subeKapsami: null, anaIsletme: false };
     const [p] = await o.db
       .insert(s.photos)
       .values({ kind, storageKey: `${kind}/2099/${kim}-${Math.random()}.jpg`, contentType: "image/jpeg", sizeBytes: 100, createdBy: me.id, createdByName: me.name, expiresAt: new Date("2100-01-01T00:00:00Z") })

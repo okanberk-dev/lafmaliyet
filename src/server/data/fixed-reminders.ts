@@ -2,11 +2,12 @@ import "server-only";
 
 import { and, asc, eq } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope, tumuDisindakiSubeIdleri } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, tumuDisindakiSubeIdleri, tumuMu, kapsamIcerir } from "@/lib/branches";
 import { activeFromRange } from "@/lib/calc/engine";
 import { paidFixedRatesOf } from "@/lib/cash-plan";
 import { paraKutugu, sharedShownFor } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 
 /**
  * Ödemeler'in sabit gider verisi (denetim E-46, E-62): bütün sabit giderler, sürümleri ve her ay girilen harcama
@@ -20,7 +21,7 @@ import { schema as s, type DB } from "@/server/db";
  */
 export async function loadFixedForReminders(db: DB, currentMonth: string, scope: BranchScope = ALL_BRANCHES, shared?: boolean, known?: readonly BranchRow[]) {
   // İşletme geneli kalemler aday olur mu: İşletme geneli kayıtlar alanının kipiyle (şube ayrımı 2; seçime değil kipe bakar)
-  const withShared = scope === ALL_BRANCHES || (shared ?? (await sharedShownFor(scope)));
+  const withShared = kapsamIcerir(scope, null) || (shared ?? (await sharedShownFor(scope)));
   // "Tümü"nün adayları ana para birimindeki şubelerin ve işletme genelinin kalemleri (P4: Nairobi'nin şilin kirası Ödemeler'e
   // önerilmez). Kütük yalnız "Tümü"de gerekir, öbür okumalarla birlikte (çağıranınki ya da istekteki; tek şubede okunmaz)
   const [kutuk, rows, versions, monthly] = await Promise.all([
@@ -58,9 +59,12 @@ export async function loadFixedForReminders(db: DB, currentMonth: string, scope:
   return {
     // Hatırlatıcılarla ada göre eşlenen kalemler (fixedReminderDrifts): hatırlatıcı Türk lirası, yabancı para birimli şubenin
     // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya karşılaştırılmaz)
-    all: rows.filter((r) => r.branchId === null || !yabanci.has(r.branchId)),
+    // Şubelerle sınırlı yöneticide yalnız gördüğü kalemler (kütüğü süzülmüştür: öbür şube yabancı görünmez)
+    // yönetici-kapsamı: isletme şubesiz kalem yalnız işletme geneli onunsa (satirGorunur)
+    all: rows.filter((r) => satirGorunur(r.branchId) && (r.branchId === null || !yabanci.has(r.branchId))),
     /** "Sabit giderlerden ekle" adayları: bitmemiş (bitiş ayı yok ya da bu ay ve sonrası) kalemler, Giderler'deki kuralla */
-    candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (scope === ALL_BRANCHES ? r.branchId === null || !yabanci.has(r.branchId) : (withShared && r.branchId === null) || r.branchId === scope)),
+    // yönetici-kapsamı: isletme şubesiz kalem sharedShownFor ile (sınırlı yöneticide anaIsletme)
+    candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (r.branchId === null ? withShared : kapsamIcerir(scope, r.branchId) && !(tumuMu(scope) && yabanci.has(r.branchId)))),
     versions,
     /** Her ay girilen harcama kategorileri: aylık girişe çevrilmiş gider "bitti" diye uyarılmaz (fixedReminderDrifts) */
     monthlyExpenseNames: monthly.map((c) => c.name),

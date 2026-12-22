@@ -17,6 +17,7 @@ import { longDateTR } from "@/lib/reminders";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { loadAnahtarUyumuKarti, type AnahtarUyumuKarti } from "@/server/asilpos/anahtar-uyumu";
 import { loadAsilposCard, type AsilposCardData } from "@/server/asilpos/status";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import type { ProductOption } from "../satislar/product-picker";
 import { AsilposDayDelete, AsilposKeyTest, AsilposUnmatchedList } from "./asilpos-client";
@@ -61,7 +62,8 @@ export async function AsilposCard({
    */
   anaAdmin?: boolean;
 }) {
-  const view = asilposCardView(scope, branches);
+  const view = asilposCardView(scope, branches, kapsamliKisiOf() !== null);
+  if (view.kind === "none") return null;
   if (view.kind === "elsewhere") return <PosElsewhereCard id="asilpos" icon={<Store />} title="AsilPOS (kasa)" system="AsilPOS" users={view.users} />;
   const now = new Date();
   const [all, keys] = await Promise.all([
@@ -73,11 +75,14 @@ export async function AsilposCard({
         }),
       ),
     ),
-    // Uzaktan ve site anahtarının uyumu: okunamazsa bölüm görünmez, kartın geri kalanı bozulmaz
-    loadAnahtarUyumuKarti(undefined, now).catch((e) => {
-      console.error("AsilPOS anahtar uyumu okunamadı", e);
-      return null;
-    }),
+    // Uzaktan ve site anahtarının uyumu: okunamazsa bölüm görünmez, kartın geri kalanı bozulmaz. Bütün kasaların durumudur:
+    // şubelerle sınırlı yöneticide bölüm yok (öbür kasaların adı da yazılırdı)
+    kapsamliKisiOf()
+      ? null
+      : loadAnahtarUyumuKarti(undefined, now).catch((e) => {
+          console.error("AsilPOS anahtar uyumu okunamadı", e);
+          return null;
+        }),
   ]);
   const datas = all.filter((d): d is AsilposCardData => d !== null);
   if (datas.length !== all.length || !datas.length) {
@@ -90,6 +95,9 @@ export async function AsilposCard({
     );
   }
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+  // Ürüne bağlamak bütün Türk lirası şubelerinin ortak ad hafızasına yazar: işletme geneli onun olmayan sınırlı yönetici yalnız sayıyı görür
+  const kisi = kapsamliKisiOf();
+  const baglar = !kisi || kisi.anaIsletme;
   // "Tümü"de birden çok kasa açıkken bölümler ve özet şubenin adıyla (ModPOS kartının şube bölümleri gibi)
   const summary = [
     ...(keys?.uyarilar.map((u) => u.title) ?? []),
@@ -118,6 +126,7 @@ export async function AsilposCard({
             data={data}
             now={now}
             products={products}
+            baglar={baglar}
             branchName={view.named ? nameOf(data.branchId) : null}
             yabanci={yabanciKasa(branches.find((b) => b.id === data.branchId))}
           />
@@ -191,6 +200,7 @@ function TillSection({
   data,
   now,
   products,
+  baglar,
   branchName,
   anaAdmin,
   yabanci,
@@ -198,6 +208,8 @@ function TillSection({
   data: AsilposCardData;
   now: Date;
   products: ProductOption[];
+  /** Kişi bağlanmayan POS adlarını ürüne bağlayabilir (matchAsilposName); değilse yalnız sayısı yazılır */
+  baglar: boolean;
   branchName: string | null;
   anaAdmin: boolean;
   /** Para birimi ana para birimi olmayan kasa (yabanciKasa); null: bölüm bugünkü gibi */
@@ -315,6 +327,12 @@ function TillSection({
           data.unmatchedCount || data.unmatchedIkramCount ? (
             <p className="text-[13px] leading-5 text-pretty text-ink-mute">Bu şubenin satırları ürüne bağlanmaz ({yabanci.ulke} kataloğu ayrı).</p>
           ) : null
+        ) : !baglar ? (
+          data.unmatchedCount || data.unmatchedIkramCount ? (
+            <p className="text-[13px] leading-5 text-pretty text-ink-mute">
+              Ürüne bağlanamayan POS adları: {num(data.unmatchedCount + data.unmatchedIkramCount)}. Bağlamak bütün Türk lirası şubelerini etkiler; o şubelerin hepsini gören yönetici yapar.
+            </p>
+          ) : null
         ) : data.unmatchedCount ? (
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-ink-soft">
@@ -329,7 +347,7 @@ function TillSection({
           </div>
         ) : null}
 
-        {!yabanci && data.unmatchedIkramCount ? (
+        {!yabanci && baglar && data.unmatchedIkramCount ? (
           // Yalnız ikram edilen kalem satış listesine düşmez: tüketime girmesi için burada bağlanır (denetim B10)
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-ink-soft">

@@ -174,7 +174,7 @@ describe("sayım listesi, pasif malzeme ve silme: veritabanında", { skip: !SERV
     assert.match(!refused.ok ? refused.error : "", /sayım listesinde değil/);
   });
 
-  const bellOf = async (role: "admin" | "staff") => opsBell({ ...users[role], role } as Parameters<typeof opsBell>[0]);
+  const bellOf = async (role: "admin" | "staff") => opsBell({ ...users[role], role, subeKapsami: null, anaIsletme: false } as Parameters<typeof opsBell>[0]);
 
   test("Sayım ilerlemesi (Bugün, zil, ay sonu bildirimi) Stok sayımı listesiyle aynı: pasif ama aktif reçetede geçen kalem de sayılır", async () => {
     at("2026-11-03T09:00:00Z");

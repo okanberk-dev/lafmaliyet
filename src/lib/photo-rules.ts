@@ -72,6 +72,7 @@ export const RECEIPT_REQUEST_DAYS = 7;
  */
 export function uploadRule(role: "admin" | "staff", kind: PhotoKind, day: string | null, today: string): "no" | "yes" | "open-or-late" {
   if (kind === "kontrol" || !day || day > today) return "no";
+  // yönetici-kapsamı: kendi yükleme günü kuralı; fotoğraf bağlanana kadar yükleyenindir
   if (role === "admin") return "yes";
   if (kind === "fis") return day >= addDays(today, -RECEIPT_REQUEST_DAYS) ? "yes" : "no";
   return "open-or-late";
@@ -182,15 +183,17 @@ export function linkedUntil(kind: PhotoKind, anchorDay: string, today: string): 
 
 /**
  * Fotoğrafı kim görür, ilk adımlar: süresi dolmuş → hayır; yönetici → evet; yükleyen kişi bağlanmamış fotoğrafını
- * görür (formdaki küçük resim); kalanı türün kuralı (PHOTO_RULES, src/server/storage/photo-access.ts) söyler.
+ * görür (formdaki küçük resim); kalanı türün kuralı (PHOTO_RULES, src/server/storage/photo-access.ts) söyler. Şubelerle
+ * sınırlı yönetici (`kapsamli`) de türün kuralına gider: bağlı kaydın şubesi onun şubelerinden olmalı.
  */
 export function photoViewDecision(
-  me: { id: number; role: "admin" | "staff" },
+  me: { id: number; role: "admin" | "staff"; kapsamli?: boolean },
   photo: { createdBy: number | null; linkedAt: Date | string | null; expiresAt: Date | string | null },
   now: Date = new Date(),
 ): "yes" | "no" | "rules" {
   if (photo.expiresAt !== null && new Date(photo.expiresAt).getTime() <= now.getTime()) return "no";
-  if (me.role === "admin") return "yes";
+  // yönetici-kapsamı: sube sınırlı yönetici türün kuralına düşer
+  if (me.role === "admin" && !me.kapsamli) return "yes";
   if (photo.linkedAt === null && photo.createdBy === me.id) return "yes";
   return "rules";
 }

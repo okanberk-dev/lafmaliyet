@@ -24,8 +24,10 @@
 //   DATABASE_URL=postgres://… npx tsx scripts/asil-yonetici-kurtar.ts --uygula   -> yazar
 //   DATABASE_URL=postgres://… npx tsx scripts/asil-yonetici-kurtar.ts --sifirlama-baglantisi [--uygula]
 //   DATABASE_URL=postgres://… npx tsx scripts/asil-yonetici-kurtar.ts --eposta yeni@ornek.com [--uygula]
-// Canlıda LADMIN_ANA_ADMIN tanımlıysa aynı değeri komut satırında da verin (LADMIN_ANA_ADMIN=… DATABASE_URL=… …);
-// bağlantıdaki adres APP_URL'den (yoksa https://ladmin.laffogato.net).
+// --uygula her kipte LADMIN_ANA_ADMIN ister: canlıdaki değeri komut satırında da verin (LADMIN_ANA_ADMIN=… DATABASE_URL=… …).
+// Canlıdaki değer kodun varsayılanından farklıysa değişkensiz --uygula yanlış hesaba yazardı (docs/DEPLOY.md). Kuru çalışma
+// değişkensiz de olur.
+// Bağlantıdaki adres APP_URL'den (yoksa https://ladmin.laffogato.net).
 
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 
@@ -97,7 +99,9 @@ export async function asilYoneticiyiKurtar(
 ): Promise<KurtarmaSonucu> {
   const log = o.log ?? (() => {});
   const now = o.now ?? new Date();
-  const email = anaAdminEmail(o.env ?? process.env);
+  const env = o.env ?? process.env;
+  ladminSart({ uygula: o.uygula, env }, "Hesap kurtarma");
+  const email = anaAdminEmail(env);
   const sonuc = await db.transaction(async (tx): Promise<KurtarmaSonucu> => {
     const [u] = await tx.select().from(s.users).where(eq(s.users.email, email)).for("update").limit(1);
     if (!u) throw new KurtarmaHatasi(`${email} adresinde hesap yok. Hiçbir şey yazılmadı. (Adres doğru mu? Canlıda LADMIN_ANA_ADMIN tanımlıysa aynısını verin.)`);
@@ -143,8 +147,9 @@ export async function asilYoneticiyiKurtar(
 }
 
 /**
- * --sifirlama-baglantisi ve --eposta --uygula ile yazarken hedef adres kabukta açıkça verilmeli: LADMIN_ANA_ADMIN yoksa
- * varsayılan adrese (info@nextgenlab.com.tr) yazılabilirdi. Kuru çalışma serbest
+ * --uygula ile yazarken (hesap kurtarma, --sifirlama-baglantisi, --eposta) hedef adres kabukta açıkça verilmeli:
+ * LADMIN_ANA_ADMIN yoksa koddaki varsayılan adrese yazılabilirdi; canlıdaki değer farklıysa o hesap asıl
+ * yönetici değildir. Kuru çalışma serbest
  */
 function ladminSart(o: { uygula: boolean; env: Record<string, string | undefined> }, is: string) {
   if (o.uygula && !o.env.LADMIN_ANA_ADMIN?.trim()) {

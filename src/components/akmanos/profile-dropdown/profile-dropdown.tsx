@@ -287,22 +287,26 @@ export function ProfileDropdown({
                 ))}
               </Section>
 
-              <div className="mx-3 h-px bg-border" />
+              {workspaceItems.length ? (
+                <>
+                  <div className="mx-3 h-px bg-border" />
 
-              <Section label="Kafe">
-                {workspaceItems.map((item, index) => (
-                  <MenuRow
-                    key={item.id}
-                    item={item}
-                    index={index}
-                    rowKey={`workspace-${item.id}`}
-                    hoveredKey={hoveredKey}
-                    reduceMotion={reduceMotion}
-                    onHover={setHoveredKey}
-                    onSelect={() => runItem(item)}
-                  />
-                ))}
-              </Section>
+                  <Section label="Kafe">
+                    {workspaceItems.map((item, index) => (
+                      <MenuRow
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        rowKey={`workspace-${item.id}`}
+                        hoveredKey={hoveredKey}
+                        reduceMotion={reduceMotion}
+                        onHover={setHoveredKey}
+                        onSelect={() => runItem(item)}
+                      />
+                    ))}
+                  </Section>
+                </>
+              ) : null}
 
               <div className="mx-3 h-px bg-border" />
 

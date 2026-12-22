@@ -5,7 +5,7 @@ import { and, asc, count, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or,
 import type { DayFacts } from "@/app/panel/bugun/logic";
 import { businessDate, DAY_TURN_HOUR } from "@/lib/cash-report";
 import { cashDaySubject } from "@/lib/cash-requests";
-import { ALL_BRANCHES, type BranchScope, requestInScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import {
   branchChecklistRuns,
   branchStaffWrites,
@@ -31,9 +31,10 @@ import { countedTillIds, switchDayFor } from "@/lib/pos/tills";
 import { addDays, longDateTR } from "@/lib/reminders";
 import type { StaffRequestStatus } from "@/lib/staff-requests";
 import type { CurrentUser } from "@/server/auth/dal";
-import { currentTillBranch } from "@/server/branch-scope";
+import { currentTillBranch, branchWhere } from "@/server/branch-scope";
 import { karaokeBranchId } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { genelYazimKapisi, istekKapsamda } from "@/server/kapsam-kosulu";
 import { loadSwitchDays, switchDayOf } from "@/server/pos/tills";
 import { silinenSubeIstekleriniDusur } from "@/server/staff-requests/branch";
 import { currentVia } from "@/server/activity-via";
@@ -102,6 +103,7 @@ export async function closedMarksOn(day: string, db: Db | Tx = getDb()): Promise
  * Kapalı satırı yalnız yöneticinin yazımıdır (onaylı). `branchId`: yazımın şubesi (öteki şubenin kapalı günü engellemez)
  */
 export async function closedDayRefusal(date: string, role: "admin" | "staff", db: Db | Tx = getDb(), branchId?: string | null): Promise<string | null> {
+  // yönetici-kapsamı: sube yazım düzeyi; kapalı günü yönetici ve müdür düzeltir
   if (role === "admin") return null;
   return (await isClosedDay(date, db, branchId)) ? CLOSED_TEXT.refusal : null;
 }
@@ -355,6 +357,8 @@ async function dropClosedMark(tx: Tx, row: { id: number; dateFrom: string; dateT
  */
 async function clearClosedMark(tx: Tx, row: typeof s.specialDays.$inferSelect, branchId: string, why: string, now: Date) {
   if (row.branchId !== null) return dropClosedMark(tx, row, why, now, branchId);
+  // Bütün şubelerin işaretini bölmek bütün şubelere yazmaktır: şubelerle sınırlı yöneticinin isteğinde reddedilir
+  genelYazimKapisi();
   const day = row.dateFrom;
   const [branches, reported, marks] = await Promise.all([
     tx.select({ id: s.branches.id, name: s.branches.name, active: s.branches.active, kind: s.branches.kind, sortOrder: s.branches.sortOrder }).from(s.branches),
@@ -682,7 +686,7 @@ export async function pendingClosedRows(scope: BranchScope = ALL_BRANCHES): Prom
     .orderBy(asc(s.staffRequests.createdAt));
   return silinenSubeIstekleriniDusur(
     getDb(),
-    rows.map(({ subject, payload, ...r }) => ({ ...r, day: r.day!, branchId: closedRequestBranch({ subject, payload }) })).filter((r) => requestInScope(r.branchId, scope)),
+    rows.map(({ subject, payload, ...r }) => ({ ...r, day: r.day!, branchId: closedRequestBranch({ subject, payload }) })).filter((r) => istekKapsamda(r.branchId, scope)),
   );
 }
 
@@ -703,7 +707,7 @@ export async function closedInfoRows(since: Date, scope: BranchScope = ALL_BRANC
       and(
         gte(s.activityLog.at, since),
         sql`(${s.activityLog.action} in (${sql.join(CLOSED_BELL_ACTIONS.map((a) => sql`${a}`), sql`, `)}) or (${s.activityLog.action} like 'Özel gün%' and ${s.users.role} = 'staff'))`,
-        scope === ALL_BRANCHES ? undefined : eq(s.activityLog.branchId, scope),
+        branchWhere(s.activityLog.branchId, scope),
       ),
     )
     .orderBy(desc(s.activityLog.at))

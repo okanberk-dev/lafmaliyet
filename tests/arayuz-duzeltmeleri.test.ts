@@ -424,7 +424,7 @@ test("küçük gri metin kart zemininde AA'yı geçer; personel ortam değişken
   assert.match(board, /<StatusLines data=\{data\} now=\{now\} role=\{role\} \/>/);
   assert.match(
     board,
-    /lines\.push\(\s*role === "admin"\s*\? `Son kontrol başarısız: \$\{data\.error\}\$\{since\}\. Siparişleri sitenin panelinde de kontrol edin\.`\s*: `Siparişler şu an siteden alınamıyor\$\{since\}\. Yeni sipariş burada görünmeyebilir; sorun sürerse yöneticiye haber verin\.`,?\s*\);/,
+    /lines\.push\(\s*(?:\/\/[^\n]*\n\s*)?role === "admin"\s*\? `Son kontrol başarısız: \$\{data\.error\}\$\{since\}\. Siparişleri sitenin panelinde de kontrol edin\.`\s*: `Siparişler şu an siteden alınamıyor\$\{since\}\. Yeni sipariş burada görünmeyebilir; sorun sürerse yöneticiye haber verin\.`,?\s*\);/,
   );
   assert.match(board, /description: role === "admin" \? r\.error : "Sorun sürerse yöneticiye haber verin\."/);
   // Panel yanıt vermezse (ağ yok, 500) Yenile sessiz kalmaz (denetim SB-05); arka plandaki çekmeler bildirim göstermez
@@ -433,7 +433,7 @@ test("küçük gri metin kart zemininde AA'yı geçer; personel ortam değişken
   assert.doesNotMatch(board.slice(board.indexOf("async function pullOrders"), board.indexOf("function useManualPull")), /toast\./);
   const actions = read("src/server/actions/karaoke.ts");
   const sync = actions.slice(actions.indexOf("export async function syncKaraokeNow"));
-  assert.match(sync, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/);
+  assert.match(sync, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
   assert.match(sync, /throw new UserError\(me\.role === "admin" \? r\.error : "laffogato\.net'e ulaşılamadı; sorun sürerse yöneticiye haber verin\."\)/);
   assert.doesNotMatch(sync.slice(0, sync.indexOf("\n}\n")), /throw new UserError\("laffogato\.net bağlantısı kurulmamış \(KARAOKE_SYNC_SECRET\)"\)/);
 });
@@ -597,7 +597,7 @@ test("kasa formu (UI-05): e-posta kapalıyken ya da gönderim kurulmamışken 'e
   assert.doesNotMatch(form, /`\$\{longDateTR\(date\)\} · gönderince yöneticiye e-posta gider`/);
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /if \(!settings\.emailEnabled \|\| !isEmailConfigured\(\)\) return 0;/);
-  assert.match(page, /const mailTo = showForm \? await cashMailTo\(settings\) : 0;/);
+  assert.match(page, /const mailTo = showForm \? await cashMailTo\(settings, view\.till\) : 0;/);
   // P12: cihazsız şubede (Türkiye cihazları yok) metin fotoğraf ve Pavo istemez; e-posta bilgisi yine mailTo'dan
   assert.match(page, /<InfoTip text=\{more\(mailTo > 0, cihazsiz\)\}/);
   assert.match(page, /const cihazsiz = tek !== undefined && !turkiyeCihaziOf\(tek\.country\);/);

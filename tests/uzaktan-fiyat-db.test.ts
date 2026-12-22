@@ -264,6 +264,26 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
     }
   });
 
+  test("yetki: şubelerle sınırlı yönetici yalnız kendi şubesinin fiyatını okur ve yazar; kod aynı (not_admin), hiçbir şey yazılmaz", async () => {
+    const [u] = await db.insert(s.users).values({ email: "sinirli@ornek.test", name: "Sınırlı", passwordHash: "x", role: "admin", branchScoped: true }).returning({ id: s.users.id });
+    const kisi = { ...actor, email: "sinirli@ornek.test" };
+    try {
+      const kapsamsiz = await call({ v: 1, op: "oku", branch: "marina", actor: kisi });
+      assert.deepEqual([kapsamsiz.status, kapsamsiz.body.code], [403, "not_admin"], "şubesi yokken hiçbir şube");
+      await db.insert(s.userBranchScopes).values({ userId: u.id, branchId: "marina" });
+      assert.equal((await call({ v: 1, op: "oku", branch: "marina", actor: kisi })).status, 200);
+      const once = await db.select().from(s.saleItemBranchPrices);
+      const oku2 = await call({ v: 1, op: "oku", branch: "tuzla", actor: kisi });
+      assert.deepEqual([oku2.status, oku2.body.code], [403, "not_admin"]);
+      assert.match(String(oku2.body.error), /şubeleri arasında değil/);
+      const yaz = await fiyat("tuzla", { siteMenuId: "mnu-0001" }, "0123456789ab", { actor: kisi });
+      assert.deepEqual([yaz.status, yaz.body.code], [403, "not_admin"]);
+      assert.deepEqual(await db.select().from(s.saleItemBranchPrices), once, "hiçbir satır yazılmadı");
+    } finally {
+      await db.delete(s.users).where(eq(s.users.id, u.id));
+    }
+  });
+
   test("oku: Marina'da siteli ve sitesiz kalem; Tuzla'da siteli kalem zamanlı değil, sitesiz kalem kasaya ulaşmaz (kip site), karmada zamanlı; maliyet yok", async () => {
     const r = await oku("marina");
     assert.equal(r.status, 200);
@@ -744,6 +764,41 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
     } finally {
       rows = rows.filter((x) => x.branch !== "tuzla");
       await marinaTabaniIzlesin();
+      await yeniden(false);
+    }
+  });
+
+  test("yetki: yalnız Tuzla'yla sınırlı kişi tabanı izleyen Marina'yı etkileyemez (birlikte, eski onay, sabitle, zamanlı, iptal); şubenin adı söylenmez; Marina da onunsa bugünkü kural", async () => {
+    await marinaTabaniIzlesin();
+    const [u] = await db.insert(s.users).values({ email: "sinirli@ornek.test", name: "Sınırlı", passwordHash: "x", role: "admin", branchScoped: true }).returning({ id: s.users.id });
+    await db.insert(s.userBranchScopes).values({ userId: u.id, branchId: "tuzla" });
+    const kisi = { ...actor, email: "sinirli@ornek.test" };
+    const ref = { siteMenuId: "mnu-0001" };
+    const an = new Date(tomorrow0500()).toISOString();
+    try {
+      let latte = await kalem("tuzla", ref);
+      posts.length = 0;
+      const kapali = (r: { status: number; body: Record<string, unknown> }, ne: string) => {
+        assert.deepEqual([r.status, r.body.code], [403, "not_admin"], `${ne}: ${JSON.stringify(r.body)}`);
+        assert.doesNotMatch(JSON.stringify(r.body), /marina/i, `${ne}: öbür şubenin adı yok`);
+        assert.equal(posts.length, 0, `${ne}: hiçbir şey yazılmadı`);
+      };
+      const set = { priceMinor: latte.fiyat.priceMinor + 700 };
+      for (const [ne, ek] of [["sorusuz", {}], ["birlikte", { takipci: "birlikte" }], ["eski onay", { tabanOnay: true }], ["sabitle", { takipci: "sabitle" }]] as const) kapali(await fiyat("tuzla", ref, latte.surum, { set, actor: kisi, ...ek }), ne);
+      rows.push({ id: "mnu-0001", branch: "tuzla", priceMinor: 25_000, priceMinorL: 0, effectiveFrom: an, createdAt: new Date().toISOString() });
+      await yeniden(true);
+      latte = await kalem("tuzla", ref);
+      const sonra = new Date(Date.parse(an) + 86_400_000).toISOString();
+      kapali(await fiyat("tuzla", ref, latte.surum, { set, effectiveFrom: sonra, takipci: "birlikte", actor: kisi }), "zamanlı");
+      kapali(await iptalEt("tuzla", ref, an, latte.surum, { actor: kisi }), "iptal");
+      // Marina da onunsa kural bugünkü gibi: sorulur, adı söylenir
+      await db.insert(s.userBranchScopes).values({ userId: u.id, branchId: "marina" });
+      const sor = await fiyat("tuzla", ref, latte.surum, { set, effectiveFrom: sonra, actor: kisi });
+      assert.deepEqual([sor.status, sor.body.code, sor.body.subeler], [409, "taban_etkiler", [{ id: "marina", ad: "Marina" }]]);
+      assert.equal((await iptalEt("tuzla", ref, an, latte.surum, { actor: kisi })).status, 200);
+    } finally {
+      await db.delete(s.users).where(eq(s.users.id, u.id));
+      rows = rows.filter((x) => x.branch !== "tuzla");
       await yeniden(false);
     }
   });

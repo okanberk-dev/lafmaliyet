@@ -14,7 +14,7 @@
  * önceden yoktu, işletme geneli hatırlatıcı ve fatura her şubenin listesinde şubeninmiş gibi görünüyordu.
  */
 
-import { ALL_BRANCHES, type BranchScope } from "./branches";
+import { ALL_BRANCHES, type BranchScope, isKume, kapsamIcerir } from "./branches";
 import { invoiceInScope, isCompanyWide, isUnassigned } from "./invoice-branch";
 import type { UpcomingItem } from "./reminders";
 
@@ -63,7 +63,14 @@ export function upcomingPlace(
   invoiceOf: (id: number) => InvoiceBranchRef | undefined,
   opts: UpcomingScopeOpts = {},
 ): "liste" | "isletme" | "not" | "secilmemis" | "yok" {
+  // yönetici-kapsamı: isletme genel "Tümü"; kapsamlı yöneticinin kümesi aşağıda
   if (scope === ALL_BRANCHES) return "liste";
+  if (isKume(scope)) {
+    // Kümenin toplamı: şubesiz kalem (işletme geneli, faturasız borç, şubesi seçilmemiş fatura) yalnız ortak kümede listede;
+    // kümenin dışındaki kalem sayıya ve nota da girmez
+    if (item.source === "reminder" && !opts.reminderBranch) return "liste";
+    return kapsamIcerir(scope, digestItemBranch(item, opts.reminderBranch ?? (() => null), invoiceOf)) ? "liste" : "yok";
+  }
   const shared = opts.shared ?? true;
   switch (item.source) {
     case "reminder": {
@@ -86,6 +93,7 @@ export function upcomingPlace(
 
 /** Listeyi alanın kapsamına süzer (yukarıdaki kural); "Tümü"de olduğu gibi */
 export function scopeUpcoming(up: UpcomingLists, scope: BranchScope, invoiceOf: (id: number) => InvoiceBranchRef | undefined, opts: UpcomingScopeOpts = {}): ScopedUpcoming {
+  // yönetici-kapsamı: isletme genel "Tümü" süzülmez; küme aşağıda kalem kalem süzülür (upcomingPlace)
   if (scope === ALL_BRANCHES) return { ...up, shared: [], hidden: 0, hiddenDue: 0, hiddenOverdue: 0, unassigned: NONE };
   const place = (i: UpcomingItem) => upcomingPlace(i, scope, invoiceOf, opts);
   const unassignedItems = [...up.items, ...up.later].filter((i) => place(i) === "secilmemis");

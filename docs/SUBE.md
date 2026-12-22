@@ -202,6 +202,13 @@ düğmelerin yerinde salt okunur durum ve "Bu iş Yönetim konsolunda yapılır"
 | Eski AsilPOS anahtarı | Kasası artık AsilPOS olmayan şubede panelde kalan anahtar: yalnız silinir, parolayla |
 | Şubeyi sil | Kaydı yoksa `deleteBranch` (tek onay, hemen silinir). Kaydı varsa üç adım: kayıtları indir, şubenin adını yaz, Silinenler'e taşı (`moveBranchToTrash`; aşağıda). Sabit kayıtta ve ayarı başka şubece kullanılan şubede neden önceden yazılı, düğme kapalı |
 
+**Şubenin yöneticileri** (0.130.0; `src/app/yonetim/(konsol)/sube/[id]/sube-yoneticileri.tsx`,
+`src/server/actions/yonetici-kapsami.ts`): kartların altında, "Kapatma ve silme"nin üstünde bu şubeyle sınırlı yöneticiler
+(yalnız bu şube ya da bu şube + öbürleri) ve bütün şubeleri görenler. **Yönetici ekle** davet gönderir, yeni yönetici baştan
+yalnız bu şubeyi görür (kapalı şubede yok). **Var olan yöneticiye bu şubeyi ekle**, **Bu şubeden çıkar** ve **Yalnız bu
+şubeyle sınırla** onay ve asıl yöneticinin parolasını ister. Kural: [ROLLER.md › Şubelerle sınırlı
+yönetici](ROLLER.md#şubelerle-sınırlı-yönetici).
+
 **Canlı şube:** son 7 günde kasadan gün sonu gelen şubede (bugün Marina) sayfanın başında kırmızı uyarı; kapatma,
 kasa programı, kasa anahtarı ve silme pencerelerinde de aynı uyarı (`canliBaslik`, `src/lib/asilpos/kasa-acilis.ts`).
 Veri `src/server/sube-islemleri.ts`'ten (anahtarın değeri dönmez, yalnız kaynağı ve sorunu). Bileşenler
@@ -239,6 +246,11 @@ hatırladığı anahtar bağlantının kendisidir (yol + sorgu), seçilen şube 
 `?sube=` çerezle aynı olsa da adresten düşer. Böylece Bugün'deki Marina satırına ikinci kez basmak da Marina'yı açar
 (arada seçiciden Tümü seçilmiş olsa bile) ve adreste kalmış eski bir `?sube=` seçiciden sonradan yapılan seçimi geri
 almaz. Şubesi kilitli personelde `?sube=` benimsenmez (seçim zaten kişinin şubesinde).
+
+**Şubelerle sınırlı yönetici** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): seçicide yalnız kendi şubeleri vardır;
+"Tümü" onların toplamıdır (altında "Şubelerinizin toplamı"). Tek şubelide seçici yoktur, müdür gibi şubesine kilitlidir.
+Çerezdeki ya da `?sube=`'deki başka şube kabul edilmez; dışa aktarım ve muhasebe paketi de şube verilmese kendi şubelerinde
+kalır.
 
 Kaydedilmemiş **stok sayımı** varken seçici önce sorar (sayım formu şube değişince baştan kurulur): seçici iptal
 edilebilir bir olay yayar (`BRANCH_LEAVE`, src/components/ui/leave-guard.ts), form onu ay seçici ve menü bağlantıları
@@ -497,6 +509,15 @@ açıkken satır yoktur (seçici de çizilmez). Kural `topBarBranchLabel` (src/l
 `src/components/panel/sidebar.tsx`; test `tests/ust-cubuk-sube.test.ts`. Masaüstünde seçici zaten kenar çubuğunda görünür.
 
 ### Neyi süzer, neyi süzmez
+
+Kim hangi şubeyi görür:
+
+| | Asıl yönetici ve bütün şubeleri gören yönetici | Şubelerle sınırlı yönetici | Müdür ve şubesi olan personel |
+|---|---|---|---|
+| Seçici | Bütün şubeler ve "Tümü" | Kendi şubeleri; "Tümü" onların toplamı | Yok: kendi şubesi |
+| Şubeli kayıt | Hepsi | Kendi şubelerinin | Kendi şubesinin |
+| İşletme geneli (şubesiz) kayıt | Hepsi | Yalnız bütün Türk lirası şubeleri onunsa | Bugünkü rol kuralı |
+| Bütün şubelere uygulanan kayıt (şubesiz kapalı gün, ortak kontrol listesi) | Okur, yazar | Okur, yazmaz | Bugünkü rol kuralı |
 
 Süzülen (dalga 3 ile hepsi): kasa raporu, gün özeti, eski kasa kaydı, AsilPOS gün sonu, ay satırı, satış satırı, personel,
 stok sayımı, zayi — yani **görünümler**. Harcama ve sabit gider tek şube seçiliyken **o şubenin ve işletme genelinin**
@@ -1467,6 +1488,8 @@ seçiliyken liste (yöneticinin ve personelin) o şubenin ve bütün şubelerin 
 maçını "Bu günlerde zaten bir özel gün var" diye reddetmez. "Tümü"de birden çok kasa açıkken satır şubesini yazar
 (`loadSpecialDays`, `staffSpecialList`, `saveStaffSpecialCore`; 24 Kasım 2026). Personelin eklediği gün şubesine
 kilitliyse o şubenin olur. Kapalı gün kuralları (eksik rapor, kanıt) yalnız `kapali` satırını okur.
+Şubesiz gün yurt dışı şubeleri dahil bütün şubelere uygulandığı için şubelerle sınırlı yönetici onu okur, eklemez ve silmez;
+kendi şubesinin gününü yazar ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)).
 
 ## Uyarı sesleri şubeye göre (22 Kasım 2026)
 

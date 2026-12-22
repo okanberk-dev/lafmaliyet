@@ -465,7 +465,7 @@ test("Tuzla'nın rakamı Genel bakış'ın günlük cirosuyla aynı (ödenmez ku
 test("kaynak: yükleyici yalnız yöneticide, seçili şubeyle, 05:00 iş günüyle; panelde Kıyas kartı yok (AsilPOS'ta)", () => {
   const root = join(import.meta.dirname, "..");
   const loader = readFileSync(join(root, "src/server/data/kiyas.ts"), "utf8");
-  assert.match(loader, /await requireAdmin\(\)/);
+  assert.match(loader, /await requireAdmin\((?:"\w+")?\)/);
   assert.match(loader, /currentBranchScope\(\)/);
   assert.match(loader, /tillRows\(db\)/);
   assert.match(loader, /const today = businessDate\(now\)/);

@@ -2,12 +2,14 @@ import "server-only";
 
 import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, requestInScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { cashSubjectBranch } from "@/lib/cash-requests";
 import { closedRequestBranch } from "@/lib/closed-days";
 import { RETIRED_REQUEST_KINDS, type StaffRequestKind } from "@/lib/staff-requests";
+import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { karaokeBranchId } from "@/server/branches";
 import { schema as s, type DB } from "@/server/db";
+import { istekKapsamda, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { UserError } from "@/server/user-error";
 
 /*
@@ -108,7 +110,8 @@ function branchOf(
  * iş seçici yüzünden gözden kaçmasın. "Tümü"de 0; Silinenler'deki şubenin istekleri sayılmaz (onlar "Tümü"de de yok)
  */
 export async function pendingOutOfScope(db: Reader, scope: BranchScope, now: Date = new Date()): Promise<number> {
-  if (scope === ALL_BRANCHES) return 0;
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi istekKapsamda ile süzülür
+  if (scope === ALL_BRANCHES && !kapsamliKisiOf()) return 0;
   const r = s.staffRequests;
   const rows = await db
     .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload })
@@ -116,7 +119,8 @@ export async function pendingOutOfScope(db: Reader, scope: BranchScope, now: Dat
     .where(and(eq(r.status, "pending"), or(isNull(r.expiresAt), gt(r.expiresAt, now)), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])));
   if (!rows.length) return 0;
   const [branchOf, gizli] = await Promise.all([requestBranches(db, rows), silinenSubeIstekleri(db)]);
-  return rows.filter((x) => !gizli.has(x.id) && !requestInScope(branchOf.get(x.id) ?? null, scope)).length;
+  // Şubelerle sınırlı yönetici: yalnız kendi öbür şubelerindekiler sayılır (kümenin dışındaki istek sayıyla da söylenmez)
+  return rows.filter((x) => !gizli.has(x.id) && !istekKapsamda(branchOf.get(x.id) ?? null, scope) && istekKapsamda(branchOf.get(x.id) ?? null, ALL_BRANCHES)).length;
 }
 
 /**
@@ -132,11 +136,12 @@ export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: 
     .from(r)
     .where(and(eq(r.status, "pending"), or(isNull(r.expiresAt), gt(r.expiresAt, now)), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])));
   if (!rows.length) return [];
-  const [branchOf, gizli] = await Promise.all([scope === ALL_BRANCHES ? null : requestBranches(db, rows), silinenSubeIstekleri(db)]);
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi istekKapsamda ile süzülür
+  const [branchOf, gizli] = await Promise.all([scope === ALL_BRANCHES && !kapsamliKisiOf() ? null : requestBranches(db, rows), silinenSubeIstekleri(db)]);
   const byKind = new Map<StaffRequestKind, { kind: StaffRequestKind; count: number; oldestAt: Date }>();
   for (const x of rows) {
     if (gizli.has(x.id)) continue;
-    if (branchOf && !requestInScope(branchOf.get(x.id) ?? null, scope)) continue;
+    if (branchOf && !istekKapsamda(branchOf.get(x.id) ?? null, scope)) continue;
     const g = byKind.get(x.kind);
     if (!g) byKind.set(x.kind, { kind: x.kind, count: 1, oldestAt: x.createdAt });
     else {
@@ -152,14 +157,15 @@ export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: 
  * yük yalnız şube için okunur; çağıranın satırları (başlık, ad) olduğu gibi döner
  */
 export async function requestsInScope<T extends { id: number }>(db: Reader, rows: T[], scope: BranchScope): Promise<T[]> {
-  if (scope === ALL_BRANCHES || !rows.length) return rows;
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi istekKapsamda ile süzülür
+  if ((scope === ALL_BRANCHES && !kapsamliKisiOf()) || !rows.length) return rows;
   const r = s.staffRequests;
   const full = await db
     .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload })
     .from(r)
     .where(inArray(r.id, rows.map((x) => x.id)));
   const branchOf = await requestBranches(db, full);
-  return rows.filter((x) => requestInScope(branchOf.get(x.id) ?? null, scope));
+  return rows.filter((x) => istekKapsamda(branchOf.get(x.id) ?? null, scope));
 }
 
 /** Müdürün öteki şubenin isteğine karar vermeye çalışması */
@@ -169,15 +175,26 @@ export const OTHER_BRANCH_REVIEW = "Bu istek başka bir şubenin; yalnız kendi 
  * Karar eyleminin başında (docs/ROLLER.md): yönetici her isteği, müdür yalnız KENDİ şubesinin isteğini karara bağlar.
  * İsteğin şubesi `requestBranches`'tan; şubesi bilinmeyen istek müdüre kapalı (varsayılan kapalı). Öteki roller hiç
  * (eylem zaten requireCan("onay") ister). İstek arada değişirse çekirdeğin sürüm denetimi (lockForReview) reddeder.
+ * Şubelerle sınırlı yönetici yalnız kendi şubelerinin isteğini (docs/ROLLER.md › Şubelerle sınırlı yönetici); şubesi bilinmeyen
+ * istek ona yalnız bütün Türk lirası şubeleri onunsa açık. Kapsam kişide, kişi taşımıyorsa isteğin tutucusunda.
  * Engel yoksa null, varsa kullanıcıya gösterilecek metin.
  */
-export async function reviewBranchRefusal(db: Reader, me: { role: string; branchId?: string | null }, id: number): Promise<string | null> {
-  if (me.role === "admin") return null;
-  if (me.role !== "manager" || !me.branchId) return OTHER_BRANCH_REVIEW;
+export async function reviewBranchRefusal(
+  db: Reader,
+  me: { role: string; branchId?: string | null; subeKapsami?: readonly string[] | null; anaIsletme?: boolean },
+  id: number,
+): Promise<string | null> {
+  // yönetici-kapsamı: sube kişinin kapsamı
+  const kapsam = me.role === "admin" ? kapsamliKisiOf(me) : null;
+  // yönetici-kapsamı: sube sınırlı yönetici aşağıda isteğin şubesiyle
+  if (me.role === "admin" && !kapsam) return null;
+  // yönetici-kapsamı: muaf müdürün kuralı
+  if (!kapsam && (me.role !== "manager" || !me.branchId)) return OTHER_BRANCH_REVIEW;
   const r = s.staffRequests;
   const [row] = await db.select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload }).from(r).where(eq(r.id, id)).limit(1);
   if (!row) return null;
   const branch = (await requestBranches(db, [row])).get(row.id) ?? null;
+  if (kapsam) return yoneticiSubeyiGorur(kapsam, branch) ? null : KAPSAM_METINLERI.tr.KAYIT;
   return branch === me.branchId ? null : OTHER_BRANCH_REVIEW;
 }
 

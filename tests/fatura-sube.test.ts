@@ -78,8 +78,9 @@ test("kapsam: Tümü'de hepsi; tek şubede o şubenin ve işletme genelinin fatu
   assert.deepEqual([tuzla, marina, shared, none].map((r) => invoiceInScope(r, "hepsi", false)), [true, true, true, true], "Tümü'de kip yok");
   // Sunucunun koşulu aynı kuralı söyler (src/server/invoice-scope.ts)
   const src = read("src/server/invoice-scope.ts");
-  assert.match(src, /if \(scope === ALL_BRANCHES\) return undefined;/);
-  assert.match(src, /shared \? or\(eq\(s\.invoices\.branchId, scope\), eq\(s\.invoices\.companyWide, true\)\) : eq\(s\.invoices\.branchId, scope\)/);
+  assert.match(src, /const k = kiskac\(scope\);/, "kapsam şubelerle sınırlı yöneticinin kümesiyle kesişir; öbür hesapta aynen");
+  assert.match(src, /if \(k === ALL_BRANCHES\) return undefined;/);
+  assert.match(src, /ortak \? or\(eq\(s\.invoices\.branchId, k\), eq\(s\.invoices\.companyWide, true\)\) : eq\(s\.invoices\.branchId, k\)/);
   // Okuyanlar o koşulu kullanır: Faturalar / Gelir-gider / Maliyet (loadModel), Paraşüt'ün bekleyen ürünleri ve sayıları
   assert.match(read("src/server/data/dataset.ts"), /from\(s\.invoices\)\.where\(invoiceScopeWhere\(scope, /);
   assert.match(read("src/server/parasut/sync.ts"), /invoiceScopeWhere\(scope, withShared\)/);

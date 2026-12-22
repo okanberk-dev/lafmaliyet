@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql, typ
 import type { ZodError } from "zod";
 
 import { STORE_VAT_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { paraBicimi } from "@/lib/format";
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
@@ -54,11 +54,14 @@ import {
 import { kdvAdi, kdvGorunumu, kdvKoduGecerli, magazaVergisi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
+import { KAPSAM_METINLERI } from "@/lib/yonetici-kapsami";
 import { currentVia } from "@/server/activity-via";
 import { logSetting, putBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { touchBranchMenu } from "@/server/menu/sale-items";
 import { UserError } from "@/server/user-error";
+
+import { magazayiGorur, type MagazaKisisi } from "./kisi";
 
 /**
  * Perakende kataloğunun veri katmanı (KP-20; docs/PERAKENDE-KATALOG.md): listeleme, barkodla bulma, tek ürün, oluşturma,
@@ -86,14 +89,8 @@ import { UserError } from "@/server/user-error";
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Exec = DB | Tx;
 
-/** Kataloğa erişen kişi: oturumun kullanıcısı (src/server/auth/dal.ts CurrentUser) */
-export interface KatalogKisisi {
-  id: number;
-  name: string;
-  role: Role;
-  /** Müdürün ve personelin şubesi (müdürde hep dolu); yöneticide boş */
-  branchId?: string | null;
-}
+/** Kataloğa erişen kişi: oturumun kullanıcısı (src/server/perakende/kisi.ts) */
+export type KatalogKisisi = MagazaKisisi;
 
 /** Katalogdaki ürün (yanıt). `alisMaliyeti` yalnız maliyet gören rolün yanıtında vardır */
 export interface PerakendeUrunu {
@@ -170,6 +167,7 @@ export function kimlikGecerli(id: unknown): id is number {
 
 /** Maliyeti gören rol (alış maliyeti okunur ve yazılır): ürün maliyeti ve kâr yöneticinin (docs/ROLLER.md) */
 export function maliyetGorur(role: Role | null | undefined): boolean {
+  // yönetici-kapsamı: sube şubesi kapıda denetlenir; sınırlı yönetici de kendi mağazasının maliyetini görür
   return isAdmin(role);
 }
 
@@ -228,18 +226,22 @@ export async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi
 /**
  * Kapı: yetenek, şubesiz kişi (KP-56: şube okunmadan, kendi cümlesiyle), "Tümü", şube, kişinin şubesi, iş türü; yazımda şube
  * açık olmalı. Müdür başka şubenin kataloğunu hiçbir yoldan okuyamaz (yalnız şubenin adını görür: hangi şubede olduğunu
- * söyleyen cümle)
+ * söyleyen cümle). Şubelerle sınırlı yönetici (docs/ROLLER.md) kümesinin dışındaki şubede, şube okunmadan ve adı söylenmeden
+ * reddedilir
  */
 // dışa açık: yalnız src/server/perakende/* kullanır
 export async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolean, yetenekler: readonly Capability[] = ["katalog.yonet"]): Promise<KatalogSubesi> {
   if (!yetenekler.some((y) => can(kisi.role, y))) throw new UserError(yetenekler.includes("stok.say") ? URUN_BULMA_YETKI_YOK : KATALOG_YETKI_YOK);
   if (magazadaSubesiz(kisi)) throw new UserError(KATALOG_SUBESIZ);
-  if (!subeId || subeId === ALL_BRANCHES) throw new UserError(KATALOG_TUMU);
+  if (!subeId || tumuMu(subeId)) throw new UserError(KATALOG_TUMU);
   // İstemciden gelen kimlik: metin değilse ya da denetim karakteri (NUL) taşıyorsa şube yoktur (veritabanına gitmez)
   if (typeof subeId !== "string" || denetimKarakteriVar(subeId)) throw new UserError("Şube bulunamadı");
+  // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi şubeleri; kapsamsız yöneticide hep doğru
+  if (isAdmin(kisi.role) && !magazayiGorur(kisi, subeId)) throw new UserError(yazim ? KAPSAM_METINLERI.tr.YAZIM : KAPSAM_METINLERI.tr.KAYIT);
   const sube = await subeOku(db, subeId);
   if (!sube) throw new UserError("Şube bulunamadı");
-  if (!isAdmin(kisi.role) && kisi.branchId !== sube.id) {
+  // yönetici-kapsamı: muaf müdürün ve personelin kuralı; yönetici yukarıda denetlendi
+  if (!isAdmin(kisi.role) && !magazayiGorur(kisi, sube.id)) {
     const kendi = kisi.branchId ? await subeOku(db, kisi.branchId) : null;
     throw new UserError(kendi ? `Bu katalog ${sube.name} şubesinin; hesabınız ${kendi.name} şubesinde` : KATALOG_SUBESIZ);
   }

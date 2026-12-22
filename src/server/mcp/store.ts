@@ -12,6 +12,7 @@ import {
   refreshDecision,
   refreshExpiry,
 } from "@/lib/mcp/oauth";
+import { anaAdminEmail } from "@/lib/asilpos/kurulum";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 
@@ -130,6 +131,9 @@ const liveGrant = (now: Date) =>
     eq(s.users.active, true),
     eq(s.users.role, "admin"),
     eq(s.users.sessionVersion, s.mcpGrants.sessionVersion),
+    // Şubelerle sınırlı yöneticinin (asıl değil) izni ölüdür (K12; docs/CLAUDE-BAGLANTISI.md): bayrak açılınca var olan
+    // bağlantılar her çağrıda yeniden okunurken hemen düşer
+    or(eq(s.users.branchScoped, false), sql`lower(trim(${s.users.email})) = ${anaAdminEmail()}`),
   );
 
 export async function activeGrantCount(db: Db, userId: number, now: Date): Promise<number> {
@@ -230,6 +234,7 @@ export async function exchangeCode(
       .from(s.users)
       .where(eq(s.users.id, code.userId))
       .limit(1);
+    // yönetici-kapsamı: kapali sınırlı yöneticinin izni aranırken düşer (liveGrant)
     if (!user || !user.active || user.role !== "admin" || user.sessionVersion !== code.sessionVersion) return fail("invalid_grant", "Hesap değişti; yeniden bağlanın");
 
     const host = new URL(code.redirectUri).hostname;
@@ -282,6 +287,7 @@ export async function refreshGrant(db: DB, v: { refreshToken: unknown; clientId:
       if (row.clientId !== v.clientId) return fail("invalid_grant", "Yenileme anahtarı geçersiz");
       const g = row.grant;
       if (g.revokedAt || g.expiresAt.getTime() <= now.getTime()) return fail("invalid_grant", "Bağlantı kapalı; yeniden bağlanın");
+      // yönetici-kapsamı: kapali sınırlı yöneticinin izni aranırken düşer (liveGrant)
       if (!row.user.active || row.user.role !== "admin" || row.user.sessionVersion !== g.sessionVersion) {
         await closeGrant(tx, g.id, "oturum", now);
         return fail("invalid_grant", "Hesap değişti; yeniden bağlanın");

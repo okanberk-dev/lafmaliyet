@@ -4,11 +4,13 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
-import { adminActor } from "@/lib/roles";
+import { siparisSubeleri } from "@/lib/branch-features";
+import { isletmeDuzeyi, KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
+import { listBranches } from "@/server/branches";
 import { holdSoldOutCore, setSoldOutCore } from "@/server/site-menu/sold-out-core";
 
-import { attempt } from "./util";
+import { attempt, UserError } from "./util";
 
 /*
  * Siparişler ekranının Tükenenler kartı (dalga 10 §2.1; docs/SITE-MENU.md › Personel: Tükendi / Satışa aç). Kurallar
@@ -22,9 +24,11 @@ const zHold = z.object({ siteMenuId: zSiteMenuId });
 /** Biten ürünü sitede, uygulamada ve QR menüde "Tükendi" yapar ya da satışa açar (personel ve yönetici; onaysız) */
 export async function setSoldOut(input: z.input<typeof zSet>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = await requireCan("kayit.yaz", "sube");
     const data = zSet.parse(input);
-    const r = await setSoldOutCore({ id: me.id, name: me.name, role: me.role }, data);
+    // Şubelerle sınırlı yönetici: şubelerinden biri siteye bağlı olmalı; işletme geneli onun değilse müdür gibi yazar
+    if (kapsamliMi(me) && !siparisSubeleri(await listBranches()).length) throw new UserError(KAPSAM_METINLERI.tr.YAZIM);
+    const r = await setSoldOutCore({ id: me.id, name: me.name, role: isletmeDuzeyi(me) }, data);
     refresh();
     return { changed: r.changed, message: r.message, name: r.name };
   });
@@ -33,7 +37,7 @@ export async function setSoldOut(input: z.input<typeof zSet>) {
 /** Yönetici: "Kapalı tut". Ürün kapalı kalır, kartın kaydı düşer; satışa artık yalnız yönetici açar */
 export async function holdSoldOut(input: z.input<typeof zHold>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = zHold.parse(input);
     const r = await holdSoldOutCore({ id: me.id, name: me.name, role: "admin" }, data);
     refresh();

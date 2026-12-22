@@ -1030,7 +1030,7 @@ function bodyOf(src: string, name: string): string {
 
 test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız adminFacts'te, zayi yalnız staffFacts'te", () => {
   const page = read("src/app/panel/bugun/page.tsx");
-  assert.match(page, /await requireCan\("kayit\.yaz"\)/);
+  assert.match(page, /await requireCan\("kayit\.yaz"(?:, "\w+")?\)/);
   assert.doesNotMatch(page, /requireAdmin/);
 
   const src = read("src/server/data/today.ts");

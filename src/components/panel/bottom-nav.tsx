@@ -9,6 +9,7 @@ import { Icon } from "@/components/akmanos/icons/icon";
 import { SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
 import type { BranchFeature } from "@/lib/branch-features";
 import type { SubeTipi } from "@/lib/sube-tipi";
+import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { cn } from "@/lib/utils";
 
 import { setAssistantOpen, toggleAssistant, useAssistantOpen } from "./assistant/assistant-open";
@@ -152,6 +153,7 @@ export function BottomNav({
   features,
   tip,
   para,
+  kapsam = null,
 }: {
   role: Role;
   pathname: string;
@@ -167,10 +169,12 @@ export function BottomNav({
   tip?: SubeTipi | null;
   /** Tek şube seçiliyken o şubenin para birimi (P3): para biriminde kapalı ekranın öğesi de yedeğiyle değişir */
   para?: string | null;
+  /** Şubelerle sınırlı yönetici: yalnız ona açık ekranların öğeleri (`canOpenFor`); kapsamsızda null */
+  kapsam?: KapsamKisisi | null;
 }) {
   const reduce = useReducedMotion();
   useViewportState();
-  const items = bottomNavFor(role, { assistant, features, tip, para });
+  const items = bottomNavFor(role, { assistant, features, tip, para }).filter((i) => !kapsam || !i.href || canOpenFor(kapsam, i.href));
   const assistantOpen = useAssistantOpen();
   const active = bottomNavActive(items, pathname, menuOpen, assistant && assistantOpen);
   const badge = badgeText(overdue);

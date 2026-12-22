@@ -80,6 +80,7 @@ export function branchCoverage(shared: Readonly<Record<string, string>>, own: Re
  */
 export function readCoverage(shared: unknown, perBranch: unknown, branchId: string | null): Record<string, string> {
   const common = parseCoverage(shared);
+  // yönetici-kapsamı: muaf listenin son günü, yetki kararı değil
   return branchId === null ? common : branchCoverage(common, parseBranchCoverage(perBranch, branchId));
 }
 

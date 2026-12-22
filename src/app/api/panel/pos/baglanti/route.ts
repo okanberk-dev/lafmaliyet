@@ -93,6 +93,7 @@ export async function GET(request: NextRequest) {
     signature: request.headers.get(SIGNATURE_HEADER),
     maxBytes: 0,
   });
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (!check.ok || caller.branchId === null) return Response.json({ error: check.ok ? "unauthorized" : check.error }, { status: check.ok ? 401 : check.status, headers: NO_STORE });
   const branchId = caller.branchId;
   const db = getDb();

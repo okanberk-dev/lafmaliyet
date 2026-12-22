@@ -1195,7 +1195,7 @@ test("eylemler ve çekirdekler: yalnız yönetici; günü silme parolayla ve gü
   for (const name of exported) {
     const body = actions.slice(actions.indexOf(`export async function ${name}`)).split(/\nexport /)[0];
     // Geçiş günü yalnız asıl yöneticide (28 Kasım 2026; requireAnaAdmin önce requireAdmin'den geçer)
-    assert.match(body, /return attempt\(async \(\) => \{\s*const me = adminActor\(await (requireAdmin\(\)|requireAnaAdmin\("gecisGunu"\))\);/, `${name}: önce yönetici oturumu`);
+    assert.match(body, /return attempt\(async \(\) => \{\s*const me = adminActor\(await (requireAdmin\((?:"sube")?\)|requireAnaAdmin\("gecisGunu"\))\);/, `${name}: önce yönetici oturumu`);
   }
   const del = actions.slice(actions.indexOf("export async function deleteAsilposDay"));
   assert.ok(del.indexOf('requireStepUp(me, confirm, `AsilPOS günü silme: ${data.date}`, "AsilPOS")') > 0, "parola onayı, yeri AsilPOS");
@@ -1215,5 +1215,5 @@ test("eylemler ve çekirdekler: yalnız yönetici; günü silme parolayla ve gü
   assert.match(read("src/server/asilpos/ingest.ts"), /pg_advisory_xact_lock\(hashtext\(\$\{`\$\{GUN_KILIDI_ONEKI\}\$\{branchId\}:\$\{day\.date\}`\}\)\)/);
   // Ayar ekranı: yalnız yöneticinin Ayarlar sayfasında
   const page = read("src/app/panel/ayarlar/page.tsx");
-  assert.ok(page.indexOf("await requireAdmin();") > 0 && page.includes("<AsilposCard"));
+  assert.ok(page.indexOf('await requireAdmin("sube");') > 0 && page.includes("<AsilposCard"));
 });

@@ -7,6 +7,7 @@ import { ekranTipteAcik, tipKapaliMetni, tipliEkran, type SubeDili } from "@/lib
 import { requireUser } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import { FeatureOff } from "./feature-off";
 
@@ -24,7 +25,9 @@ import { FeatureOff } from "./feature-off";
 export async function tipKapisi(path: string, opts: { admin: boolean }): Promise<ReactNode | null> {
   const e = tipliEkran(path);
   const view = await branchScope();
-  if (e && !ekranTipteAcik(path, kapsamSubeTipi(view.scope, view.branches))) {
+  // Şubelerle sınırlı yönetici: "Tümü"sünde ve online kanalında koşul kendi şubelerinden (kafesi yoksa kafe ekranı kapalı)
+  const sinirli = kapsamliKisiOf() !== null;
+  if (e && !ekranTipteAcik(path, kapsamSubeTipi(view.scope, view.branches, sinirli))) {
     // Kart şubenin dilinde (KP-49 artığı; mağaza ekranlarının kapısı gibi, src/app/panel/magaza/sayim/kapi.tsx). Tipte kapalı
     // yalnız tek şube seçiliyken olur; Türkçe şubede metin bugünkü gibi
     const dil: SubeDili = view.branches.find((b) => b.id === view.scope)?.locale === "en" ? "en" : "tr";
@@ -36,7 +39,7 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
     );
   }
   // Tip para biriminin sınıfına da girer (KP-56): Bugün yabancı para birimli mağazada parasız içerikle açık
-  if (ekranParadaAcik(path, kapsamParaBirimi(view.scope, view.branches), kapsamSubeTipi(view.scope, view.branches))) return null;
+  if (ekranParadaAcik(path, kapsamParaBirimi(view.scope, view.branches, sinirli), kapsamSubeTipi(view.scope, view.branches, sinirli))) return null;
   return (
     <Card>
       <FeatureOff title={PARA_KAPALI_BASLIK} path={path} on={ekranAcikSubeler(path, view.branches)} locked={view.locked} admin={opts.admin} emptyText={paraKapaliNedeni(path)} />
@@ -51,7 +54,9 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
  * durur (seçili şubeyi çerezden okur). Tuzla, Marina ve "Tümü"de `children`ı olduğu gibi verir
  */
 export async function EkranKapisi({ path, baslik, children }: { path: string; baslik?: ReactNode; children: ReactNode }) {
-  const user = await requireUser();
+  // Ekranın kendi kapısı sayfadadır (sınıfıyla); burada yalnız şubenin tipi ve para birimi sorulur
+  const user = await requireUser("sube");
+  // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi(path, { admin: user.role === "admin" });
   if (!kapali) return children;
   return (

@@ -53,7 +53,8 @@ export default function ChecklistHistoryPage({ searchParams }: PageProps<"/panel
 const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function HistoryContent({ searchParams }: { searchParams: PageProps<"/panel/kontrol/gecmis">["searchParams"] }) {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
+  // yönetici-kapsamı: sube görünüm düzeyi; geçmiş kapsamla okundu
   const admin = user.role === "admin";
   const sp = await searchParams;
   const now = new Date();
@@ -180,6 +181,7 @@ function DayRow({ day, lists, today, now }: { day: string; lists: HistoryList[];
 
 async function DayDetail({ range, today, now, role }: { range: Extract<HistoryRange, { kind: "day" }>; today: string; now: Date; role: "admin" | "staff" }) {
   const day = range.day;
+  // yönetici-kapsamı: sube görünüm düzeyi; geçmiş kapsamla okundu
   const admin = role === "admin";
   const [entry] = await loadChecklistHistory(day, day, role, now);
   const lists = entry?.lists ?? [];

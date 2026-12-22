@@ -10,12 +10,15 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
+import { tillBranches } from "@/lib/branches";
 import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit } from "@/lib/format";
 import type { LeakLine, LeakReport } from "@/lib/kacak";
 import { STOCK_ESTIMATE_OTHER_BRANCH, stockQty } from "@/lib/stock-estimate";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/dal";
+import { selectedBranchRow } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { monthParam } from "@/server/data/dataset";
 import { loadLeakReport, type LeakData } from "@/server/data/kacak";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
@@ -27,6 +30,7 @@ export const metadata: Metadata = { title: "Kaçak raporu" };
 
 const PATH = "/panel/raporlar/kacak";
 const TITLE = "Kaçak raporu";
+const SUBE_SORUSU = "Hangi şubenin Kaçak raporu?";
 const DESCRIPTION = "Şubenin ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak.";
 /**
  * Yükleme iskeletinin açıklaması (PN13 artığı): iskelet seçili şubeyi bilmez; kafenin "TL olarak"ı mağazada bir an görünmesin
@@ -53,7 +57,7 @@ export default function LeakPage({ searchParams }: PageProps<"/panel/raporlar/ka
 }
 
 async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/raporlar/kacak">["searchParams"] }) {
-  await requireAdmin();
+  await requireAdmin("sube");
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/raporlar/kacak", { admin: true });
   if (kapali) {
@@ -70,6 +74,16 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
   // Mağaza şubesi (PN13, K-13): reçete ve hammadde yok; rapor mağazanın sayımlarından, şubenin para biriminde (./magaza.tsx).
   // Kafede (Tuzla, Marina), "Tümü"de ve online kanalda rapor bugünkü gibi
   const tip = await seciliSubeTipi();
+  if (tip && isTuruOf(tip.businessType) === "perakende" && (await selectedBranchRow())?.kind !== "fiziksel") {
+    // Şubelerle sınırlı, kafesi olmayan yöneticinin "Tümü"sü ya da online kanalı: rapor tek mağazanın, önce mağaza sorulur
+    const magazalar = tillBranches(await listBranches());
+    return (
+      <>
+        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION_YUKLENIYOR} role="admin" tip={tip} />
+        {magazalar.length ? <BranchChooser title={SUBE_SORUSU} description="Kaçak raporu şube başına hesaplanır. Şubeyi seçin." path={PATH} params={{ ay: monthParam(sp.ay) ?? undefined }} branches={magazalar} /> : <EmptyState icon={<PackageSearch />} title={STOCK_ESTIMATE_OTHER_BRANCH} description="Kaçak raporu stoğu sayılan şubelerde kullanılır." />}
+      </>
+    );
+  }
   if (tip && isTuruOf(tip.businessType) === "perakende") return <MagazaKacak ay={sp.ay} tip={tip} />;
   const data = await loadLeakReport(monthParam(sp.ay));
   const picker = data.months.length ? <MonthPicker months={data.months} value={data.month} /> : null;
@@ -116,7 +130,7 @@ function LeakEmpty({ data }: { data: LeakData }) {
   if (data.state === "sube-sec") {
     return (
       <BranchChooser
-        title="Hangi şubenin Kaçak raporu?"
+        title={SUBE_SORUSU}
         description="Kaçak raporu şube başına hesaplanır. Şubeyi seçin; rapor o şubenin sayımı ve tahmini stoğuyla açılır."
         path={PATH}
         params={{ ay: data.month }}

@@ -12,12 +12,14 @@ import { anaParaBiriminde } from "@/lib/ekran-para";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel, realRoleOf } from "@/lib/roles";
+import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { currentTillBranch, formTillBranch, staffBranchRefusal, withBranchScope } from "@/server/branch-scope";
 import { assertCashOutDeletable, lockCashOutLink, syncLinkedCashOut } from "@/server/cari/kasa";
 import { staffCashOutGate } from "@/server/cash-outs/guard";
 import { assertOwnerRowOpen, cashOutSchema, lockCashOut, removeCashOut, writeCashOut, type CashOutActor, type CashOutData, type CashOutInput } from "@/server/cash-outs/write";
 import { getDb } from "@/server/db";
+import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { kayitParasi } from "@/server/para";
 import { open, seal } from "@/server/secret-box";
 
@@ -49,14 +51,17 @@ const CARI_YABANCI = "Bu şubenin kasadan çıkanı tedarikçi ödemesine bağl�
  */
 async function persist(me: CashOutActor, d: CashOutData, opts: { restore?: boolean; restoreId?: number; branchId?: string } = {}) {
   if (d.date > businessDate()) throw new UserError("İleri bir günün kasasına eklenemez");
+  // yönetici-kapsamı: sube yazım düzeyi; satırın şubesi aşağıda denetlenir
   const admin = me.role === "admin";
   // Tedarikçiler (cari) yalnız yöneticinin: "admin" düzeyinde yazan müdür bağlı satırda personel gibi kilitli
-  const owner = realRoleOf(me) === "admin";
+  // yönetici-kapsamı: isletme cari Türk lirası işletmesinindir: sınırlı yönetici bütün Türk lirası şubeleri onun değilse müdür gibi
+  const owner = realRoleOf(me) === "admin" && (kapsamliKisiOf(me)?.anaIsletme ?? true);
   const saved = await getDb().transaction(async (tx) => {
     // Tedarikçi ödemesine bağlı satır (src/server/cari/kasa.ts): personel ve müdür düzeltemez, yöneticide önce kart kilitlenir
     const link = d.id ? await lockCashOutLink(tx, d.id, owner) : null;
     const prev = d.id ? await lockCashOut(tx, d.id) : null;
     if (d.id && !prev) throw new UserError("Satır bulunamadı; silinmiş olabilir");
+    if (prev) kapsamKaydiKapisi(prev.branchId, me);
     // Satırın şubesinin para birimi (writeCashOut'un şubesi): kesirsiz para biriminde (KES) küsurat yazılmaz
     const para = await kayitParasi(prev?.branchId ?? opts.branchId ?? (await currentTillBranch()));
     if (kesirAsar(d.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
@@ -91,7 +96,7 @@ const saveSchema = cashOutSchema.extend({
  */
 export async function saveCashOut(input: z.input<typeof saveSchema>) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     const { branchId, ...d } = saveSchema.parse(input);
     // Müdür "admin" düzeyinde yazar ama bütün kategorileri seçemez: kural yazım yolunda (writeCashOut, gerçek rol
     // `realRole`), isteğin onayı da aynı kuraldan geçer (docs/ROLLER.md › Kararlar)
@@ -108,7 +113,7 @@ export async function saveCashOut(input: z.input<typeof saveSchema>) {
  */
 export async function deleteCashOut(id: number) {
   return attempt(async (): Promise<{ undo: string }> => {
-    const actor = await requireCan("kayit.yaz");
+    const actor = await requireCan("kayit.yaz", "sube");
     const me = asActor(actor, opsLevel(actor.role));
     const cid = z.number().int().positive().parse(id);
     const { snap, rowBranch } = await getDb().transaction(async (tx) => {
@@ -117,9 +122,11 @@ export async function deleteCashOut(id: number) {
       const otherBranch = await staffBranchRefusal(me, row.branchId);
       if (otherBranch) throw new UserError(otherBranch);
       // Bağlı satır: müdüre de personel gibi kilitli (tedarikçinin adı ve ödeme günü yalnız yöneticiye)
-      await assertCashOutDeletable(tx, cid, actor.role === "admin");
+      // yönetici-kapsamı: isletme cariye bağlı satır (persist'teki `owner` kuralı)
+      await assertCashOutDeletable(tx, cid, isletmeDuzeyi(actor) === "admin");
       // Yöneticinin kategorisindeki (maaş, kira) satır: "admin" düzeyindeki müdür de silemez (gerçek rol; docs/ROLLER.md)
       await assertOwnerRowOpen(tx, me, cid);
+      // yönetici-kapsamı: sube yazım düzeyi; satırın şubesi yukarıda denetlendi
       if (me.role !== "admin" && (await staffCashOutGate(tx, me, { op: "sil", row })) === "request") throw new UserError(CASH_OUT_REQUEST_TEXT.needsApproval);
       return { snap: await removeCashOut(tx, row), rowBranch: row.branchId };
     });
@@ -142,12 +149,14 @@ const constraintOf = (e: unknown) =>
  */
 export async function restoreCashOut(undo: string) {
   return attempt(async () => {
-    const actor = await requireCan("kayit.yaz");
+    const actor = await requireCan("kayit.yaz", "sube");
     const me = asActor(actor, opsLevel(actor.role));
     const sealed = z.string().max(8000).safeParse(undo);
     const opened = sealed.success ? readCashOutUndo(open(sealed.data, "cashout-undo"), me.id, Date.now()) : null;
     if (!opened) throw new UserError("Geri alma süresi doldu; satırı yeniden ekleyin");
     const snap: CashOutSnapshot = opened.snap;
+    // Şubeleri silmeden sonra değişen yönetici öbür şubeye geri yazamaz
+    if (snap.branchId) kapsamKaydiKapisi(snap.branchId, me);
     const d = cashOutSchema.parse({
       id: null,
       date: snap.date,

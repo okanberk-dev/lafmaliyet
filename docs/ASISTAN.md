@@ -211,6 +211,9 @@ kartını hazırlar: vardiya (tek kişi, hafta, kopyalama, günü boşaltma), za
 Fiş fotoğrafı, sesli sekme ve çok adımlı plan müdürde yok; ayarlar, fiyat, personel ve ödemeler yöneticinin
 ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19).
 
+**Şubelerle sınırlı yöneticiye kapalı** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): asistanın araçları bütün işletmeyi okuduğu için
+sekmesi ve düğmesi çizilmez, eylemleri reddedilir. Şubesinin müdürü kendi asistanını kullanmaya devam eder.
+
 ## Yapmadığı işler (rehber)
 
 Riskli ya da yapamadığı bir iş istenince asistan işi kendisi yapmaya çalışmaz: **İşlem rehberi**'ne bakar, ekranın

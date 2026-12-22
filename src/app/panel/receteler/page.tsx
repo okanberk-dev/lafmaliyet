@@ -46,6 +46,7 @@ function RecipeBookHeader({ action, role }: { action?: ReactNode; role: "admin" 
       title="Reçete defteri"
       path="/panel/receteler"
       role={role}
+      // yönetici-kapsamı: isletme başlığın metni
       description={role === "admin" ? "Baristaların reçeteleri; personelin önerileri Onaylar'a gelir." : "Her ürünün her boyunda ne kadar malzeme; değişiklik önerin, yönetici onaylar."}
       actions={
         <>
@@ -77,7 +78,8 @@ function RecipeBookSkeleton() {
 }
 
 async function RecipeBookContent() {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "isletme"));
+  // yönetici-kapsamı: isletme sayfanın kapısı işletme geneli
   const isAdmin = user.role === "admin";
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/receteler", { admin: isAdmin });

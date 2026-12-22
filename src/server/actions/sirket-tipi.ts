@@ -25,7 +25,7 @@ import { attempt, UserError } from "./util";
  */
 export async function saveCompanyType(input: SirketAyariInput) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await paraAcikOlmali("/panel/ayarlar");
     const changes = await getDb().transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${PAYROLL_SETTINGS_KEY}))`);

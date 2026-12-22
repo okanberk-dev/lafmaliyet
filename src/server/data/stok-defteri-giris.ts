@@ -25,6 +25,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { cafeCategory, goodsCategory, linkableCategory } from "@/server/invoice-category-where";
 import { PRODUCT_IGNORE_KEY, SUPPLIER_IGNORE_KEY } from "@/server/parasut/keys";
 
+import { ortakGorunur } from "@/server/kapsam-kosulu";
 import { pendingFactorLine, queryLotRows, stockLotLineWhere, suspectFactorLine } from "./purchase-lots-query";
 
 /**
@@ -140,7 +141,8 @@ async function loadPendingInflows(db: Reader, branchId: string, startsOn: string
       .from(bl)
       .innerJoin(inv, eq(inv.id, bl.invoiceId))
       .innerJoin(ln, eq(ln.productKey, bl.productKey))
-      .where(and(stockLotLineWhere(), isNull(inv.branchId), inPeriod))
+      // Şubesi seçilmemiş fatura işletme genelidir: şubelerle sınırlı yöneticiye yalnız işletme geneli onunsa
+      .where(and(stockLotLineWhere(), ortakGorunur() ? isNull(inv.branchId) : sql`false`, inPeriod))
       .groupBy(inv.id, inv.supplier, inv.invoiceNo, inv.companyWide, inv.date),
     // 3. Çarpan onayı bekliyor (ürünün bağlantısı onay bekleyen fiyat taşıyor) ya da fiyatı reddedildi
     db

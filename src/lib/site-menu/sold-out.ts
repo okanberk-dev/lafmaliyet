@@ -204,6 +204,7 @@ export function staffSoldOutCount(markers: Readonly<Record<string, SoldOutMarker
 
 /** Ortak tavan: personelin geçerli kaydı `count` iken bir tane daha yazılabilir mi */
 export function capRefusal(role: "admin" | "staff", count: number): string | null {
+  // yönetici-kapsamı: isletme düzey eylemden gelir (isletmeDuzeyi)
   return role !== "admin" && count >= STAFF_SOLD_OUT_MAX ? SOLD_OUT_TEXT.cap : null;
 }
 
@@ -229,8 +230,10 @@ export function reopenRefusal(input: {
   const off = input.rows.find((r) => r.link === "ok" && !r.active);
   if (off) {
     const label = `${off.name} ${off.size}`;
+    // yönetici-kapsamı: isletme düzey eylemden gelir (isletmeDuzeyi)
     return input.role === "admin" ? `${label} menüde pasif; satışa açmak onu da açardı. Önce ürün kartından açın.` : `${label} menüde pasif; satışa yönetici açar.`;
   }
+  // yönetici-kapsamı: isletme düzey eylemden gelir (isletmeDuzeyi)
   if (input.role === "admin") return null;
   if (!input.marker || input.live.updatedAt !== input.marker.siteUpdatedAt) return SOLD_OUT_TEXT.adminClosed;
   return null;

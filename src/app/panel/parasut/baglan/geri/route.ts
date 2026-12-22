@@ -1,6 +1,7 @@
 import { connection, type NextRequest } from "next/server";
 
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { logActivity } from "@/server/actions/log";
 import { isParasutAccount, loadParasutAccounts } from "@/server/parasut/accounts";
 import { finishParasutConnect } from "@/server/parasut/connect";
@@ -19,10 +20,14 @@ const NO_STORE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"
 const back = (params: Record<string, string>) =>
   new Response(null, { status: 302, headers: { Location: `/panel/parasut?${new URLSearchParams(params)}`, ...NO_STORE } });
 
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   await connection();
   const user = await getCurrentUser();
+  // yönetici-kapsamı: isletme Paraşüt hesabı bütün Türk lirası şubelerinin
+  const kapsamKapali = kapsamKapisi(user, "isletme");
+  if (kapsamKapali) return kapsamKapali;
   if (!user) return new Response(null, { status: 302, headers: { Location: "/giris?next=%2Fpanel%2Fparasut", ...NO_STORE } });
+  // yönetici-kapsamı: isletme kapsam yukarıdaki kapıda
   if (user.role !== "admin") return new Response(null, { status: 302, headers: { Location: "/", ...NO_STORE } });
 
   const params = request.nextUrl.searchParams;
@@ -49,4 +54,4 @@ export async function GET(request: NextRequest) {
     await logActivity(user, "Paraşüt hesabı bağlanmadı", String((e as Error)?.message ?? e).slice(0, 300)).catch(() => {});
     return back({ baglanti: "hata", neden: "hata" });
   }
-}
+});

@@ -1,6 +1,6 @@
 
-import type { Role } from "../constants";
 import { isShiftRole } from "../roles";
+import { kitleYoneticisi, type KitleKisisi } from "../yonetici-kapsami";
 import { holdsRoom } from "./overlap";
 import { isBlock, trClock, type KaraokeSessionDTO } from "./session";
 
@@ -84,10 +84,12 @@ export const staffSoonKey = (s: Pick<StaffMailSession, "id" | "startsAt">) => `k
  * karaoke odasının şubesinin personeli (şube özelliği, src/lib/branch-features.ts › karaokeBranchOf). Başka şubeye kilitli
  * personel karaoke haberini almaz: o şubede karaoke yok. Karaoke hiçbir şubede açık değilse (`branchId` null) kimse
  */
-export function karaokeAudience<U extends { role: Role; branchId: string | null }>(users: readonly U[], branchId: string | null): U[] {
+export function karaokeAudience<U extends KitleKisisi>(users: readonly U[], branchId: string | null): U[] {
+  // yönetici-kapsamı: muaf karaokenin şubesi yok
   if (branchId === null) return [];
   // Muhasebeci sahada değil (docs/ROLLER.md)
-  return users.filter((u) => u.role !== "accountant" && (u.role === "admin" || u.branchId === null || u.branchId === branchId));
+  // yönetici-kapsamı: sube sınırlı yönetici yalnız karaokenin şubesi onunsa; şubesiz kol personelin
+  return users.filter((u) => u.role !== "accountant" && (u.role === "admin" ? kitleYoneticisi(u, [branchId]) : u.branchId === null || u.branchId === branchId));
 }
 
 /**
@@ -95,7 +97,7 @@ export function karaokeAudience<U extends { role: Role; branchId: string | null 
  * olsun); plan boşsa ya da plandakilerin hesabı yoksa karaoke odasının şubesindeki bütün etkin personel (kitle
  * `karaokeAudience`'ın personeli; şubesi boş olan bütün şubelerde çalışır).
  */
-export function staffMailRecipients<U extends { id: number; email: string; role: Role; branchId: string | null }>(
+export function staffMailRecipients<U extends KitleKisisi & { id: number; email: string }>(
   users: readonly U[],
   onShiftIds: readonly number[],
   branchId: string | null,

@@ -77,15 +77,16 @@ test("kaynak yalıtımı: personelin sayfası yöneticinin Yardım'ını almaz, 
     assert.doesNotMatch(src, /from "\.\.\/page"|from "\.\/\.\.\/page"|yardim\/page/);
     assert.doesNotMatch(src, /requireAdmin/);
     assert.doesNotMatch(src, /\bFAQ_GROUPS\b|\bROUTINE\b|\bFORMULAS\b|\bMENU_LAYOUT\b|\bpathOf\b/);
-    // Tek istisna şube kütüğü (ad ve kasa programı): Marina'nın personeli ModPOS yönergesi görmez (src/app/panel/yardim/kasa-metni.tsx)
-    assert.doesNotMatch(src, /@\/server\/(?!auth\/dal"|branches")/, "sunucu verisi okunmaz");
+    // İstisnalar şube kütüğü (ad ve kasa programı: Marina'nın personeli ModPOS yönergesi görmez, src/app/panel/yardim/kasa-metni.tsx)
+    // ve şubelerle sınırlı yöneticinin seçimi ile ekran koşulu (hiçbiri kayıt okumaz)
+    assert.doesNotMatch(src, /@\/server\/(?!auth\/dal"|branches"|branch-scope"|ekran-tipi")/, "sunucu verisi okunmaz");
   }
   assert.doesNotMatch(BUILD, /FAQ_GROUPS|STAFF_FAQ_GROUPS|ROUTINE|from "\.\/page"|from "\.\/personel/);
   // İçerik bir Suspense çocuğunda, requireUser'dan sonra
   assert.match(STAFF_PAGE, /<Suspense[\s\S]*<StaffHelpContent \/>/);
-  assert.match(STAFF_PAGE, /async function StaffHelpContent\(\) \{\s*(const me = )?await requireUser\(\);/);
+  assert.match(STAFF_PAGE, /async function StaffHelpContent\(\) \{\s*(const me = )?await requireUser\((?:"\w+")?\);/);
   // Yöneticinin sayfası içeriği requireAdmin ile başlayan iç bileşende çizer; sabitler yalnız orada kullanılır
-  assert.match(ADMIN_PAGE, /async function HelpContent\(\) \{\s*await requireAdmin\(\);/);
+  assert.match(ADMIN_PAGE, /async function HelpContent\(\) \{\s*await requireAdmin\((?:"\w+")?\);/);
   const outer = ADMIN_PAGE.slice(ADMIN_PAGE.indexOf("export default function HelpPage"), ADMIN_PAGE.indexOf("async function HelpContent"));
   assert.ok(outer.length > 0);
   for (const name of ["FAQ", "FAQ_GROUPS", "ROUTINE", "FORMULAS", "MENU_LAYOUT"]) assert.doesNotMatch(outer, new RegExp(`\\b${name}\\b`), name);
@@ -312,7 +313,7 @@ test("şubeye göre: Kenya mağazasının personeli kasa raporu, yazarkasa, bar 
   for (const var_ of ["kasa-aksam", "kasa-yazarkasa", "isteklerim"]) assert.ok(trIds.includes(var_), `Türkiye mağazası: ${var_} kalır`);
   for (const yok of ["bar-siparis", "karaoke-elle", "zayi-gir", "sayim", "recete"]) assert.ok(!trIds.includes(yok), `Türkiye mağazası: ${yok} yok`);
   // Sayfa okuyanın şubesini menünün kuralıyla süzer
-  assert.match(STAFF_PAGE, /const \{ routine, groups \} = staffHelpFor\(ekranAcik\(own\)\);/);
-  assert.match(STAFF_PAGE, /const turkiye = ulkeOf\(own\.country\)\.kod === VARSAYILAN_ULKE;/);
-  assert.match(STAFF_PAGE, /return \(href\) => ekranTipteAcik\(href, own\) && ekranParadaAcik\(href\.split\(\/\[\?#\]\/\)\[0\], own\.currency, own\) && \(turkiye \|\| !href\.startsWith\("\/panel\/kasa"\)\);/);
+  assert.match(STAFF_PAGE, /: ekranAcik\(own, own\?\.currency\);\s+const \{ routine, groups \} = staffHelpFor\(acik\);/);
+  assert.match(STAFF_PAGE, /const turkiye = ulkeOf\(tip\.country\)\.kod === VARSAYILAN_ULKE;/);
+  assert.match(STAFF_PAGE, /return \(href\) => ekranTipteAcik\(href, tip\) && ekranParadaAcik\(href\.split\(\/\[\?#\]\/\)\[0\], para, tip\) && \(turkiye \|\| !href\.startsWith\("\/panel\/kasa"\)\);/);
 });

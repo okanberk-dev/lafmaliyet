@@ -12,7 +12,7 @@ import {
   type SaleItemState,
   type SaleRow,
 } from "@/lib/menu/sale-items";
-import { anaParaSubesi } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi } from "@/lib/branches";
 import { BOUND_BRANCHES_TEXT, planPanelBranchPrice, yabanciMenuSubesiHatasi } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
@@ -24,6 +24,7 @@ import { toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { menuIsaretiniTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKosulu } from "@/server/kapsam-kosulu";
 import { paraKaydiKilidi } from "@/server/para";
 import { GoneError, UserError } from "@/server/user-error";
 
@@ -1621,7 +1622,7 @@ export async function loadProductMemberships(db: ReadDb = getDb()): Promise<Map<
       .select({ id: s.products.id, saleItemId: s.products.saleItemId, siteMenuId: s.saleItems.siteMenuId })
       .from(s.products)
       .leftJoin(s.saleItems, eq(s.saleItems.id, s.products.saleItemId)),
-    db.select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu, customerMenu: s.saleItemBranches.customerMenu }).from(s.saleItemBranches),
+    db.select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu, customerMenu: s.saleItemBranches.customerMenu }).from(s.saleItemBranches).where(kapsamKosulu(s.saleItemBranches.branchId, ALL_BRANCHES)),
   ]);
   const byItem = new Map<number, { branchId: string; onMenu: boolean; customerMenu: boolean }[]>();
   for (const b of branches) byItem.set(b.saleItemId, [...(byItem.get(b.saleItemId) ?? []), { branchId: b.branchId, onMenu: b.onMenu, customerMenu: b.customerMenu }]);
@@ -1648,11 +1649,12 @@ export async function loadItemBranches(saleItemId: number, db: ReadDb = getDb())
     db
       .select({ branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu, customerMenu: s.saleItemBranches.customerMenu })
       .from(s.saleItemBranches)
-      .where(eq(s.saleItemBranches.saleItemId, saleItemId)),
+      // Şubelerle sınırlı yönetici yalnız kendi şubelerinin satırlarını görür (docs/ROLLER.md)
+      .where(and(eq(s.saleItemBranches.saleItemId, saleItemId), kapsamKosulu(s.saleItemBranches.branchId, ALL_BRANCHES))),
     db
       .select({ branchId: s.saleItemBranchPrices.branchId, priceMinor: s.saleItemBranchPrices.priceMinor, priceMinorL: s.saleItemBranchPrices.priceMinorL, effectiveFrom: s.saleItemBranchPrices.effectiveFrom, source: s.saleItemBranchPrices.source })
       .from(s.saleItemBranchPrices)
-      .where(eq(s.saleItemBranchPrices.saleItemId, saleItemId)),
+      .where(and(eq(s.saleItemBranchPrices.saleItemId, saleItemId), kapsamKosulu(s.saleItemBranchPrices.branchId, ALL_BRANCHES))),
     itemBase(db, saleItemId).catch(() => null),
   ]);
   return {
@@ -1736,7 +1738,7 @@ export async function loadPanelBranchPriceHistory(branchId: string | null, limit
     })
     .from(s.saleItemBranchPrices)
     .innerJoin(s.saleItems, eq(s.saleItems.id, s.saleItemBranchPrices.saleItemId))
-    .where(and(eq(s.saleItemBranchPrices.source, "panel"), branchId ? eq(s.saleItemBranchPrices.branchId, branchId) : undefined))
+    .where(and(eq(s.saleItemBranchPrices.source, "panel"), kapsamKosulu(s.saleItemBranchPrices.branchId, branchId ?? ALL_BRANCHES)))
     .orderBy(desc(s.saleItemBranchPrices.createdAt))
     .limit(limit);
   return rows.map((r) => ({ ...r, effectiveFrom: iso(r.effectiveFrom), createdAt: iso(r.createdAt) }));

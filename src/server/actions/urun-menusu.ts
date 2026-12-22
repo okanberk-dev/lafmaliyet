@@ -46,7 +46,7 @@ const removedInput = z.object({ productId: zId, removed: z.boolean() });
  */
 export async function setProductMenuRemoved(input: z.input<typeof removedInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const d = removedInput.parse(input);
     const [p] = await getDb()
       .select({
@@ -100,7 +100,7 @@ const categoryInput = z.object({
 /** "Menü kategorisi" (bağlı ürün): kalem sitenin başka bir kategorisine taşınır; uygulama, web, QR ve kasalar onu okur */
 export async function setProductSiteCategory(input: z.input<typeof categoryInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const d = categoryInput.parse(input);
     const r = await moveSiteItemCategory(me, {
       productId: d.productId,

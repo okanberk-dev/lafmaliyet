@@ -15,10 +15,10 @@ import {
   type KaraokeToday,
   type OrdersLite,
 } from "@/app/panel/bugun/logic";
-import { featureInScope, kapsamParaBirimi, karaokeBranchOf } from "@/lib/branch-features";
+import { featureInScope, karaokeBranchOf } from "@/lib/branch-features";
 import { adminLevel, cashAudience } from "@/lib/roles";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, requestInScope, selectedChannel, toplamaSubeleri } from "@/lib/branches";
+import { selectedChannel, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { shiftMonth } from "@/lib/calc/engine";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { branchDayKey, businessDate } from "@/lib/cash-report";
@@ -61,6 +61,8 @@ import { countUnlinkedProducts } from "@/server/parasut/sync";
 import { seciliPara } from "@/server/para";
 import { readOrdersSnapshot, readOrdersState, type OrdersSnapshot, type OrdersSyncState } from "@/server/site-orders/sync";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { kisininKapsamParasi } from "@/server/ekran-tipi";
+import { istekKapsamda, kapsamliKisiOf, ortakGorunur } from "@/server/kapsam-kosulu";
 import { pendingByKindInScope } from "@/server/staff-requests/branch";
 
 import { opsFacts } from "./today-ops";
@@ -168,7 +170,7 @@ async function cashView(admin: boolean): Promise<CashView> {
   const [scope, branches, till] = await Promise.all([currentBranchScope(), listBranches(), currentTillBranch()]);
   // "Tümü"nün kasaları ana para birimindekiler (P4: yabancı para birimli şubenin kasası Tümü'de sayılmaz)
   const tills = toplamaSubeleri(branches);
-  const many = scope === ALL_BRANCHES && tills.length > 1;
+  const many = tumuMu(scope) && tills.length > 1;
   return { till: many ? null : till, tills: many ? tills.map(({ id, name }) => ({ id, name })) : null };
 }
 
@@ -201,20 +203,24 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
     .then(([scope, branches]) => featureInScope("yemek_karti", scope, branches))
     .catch(() => true);
   const db = getDb();
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): sistemin sorunları gösterilmez; işletme geneli olgular (Paraşüt, hammadde,
+  // reçete önerileri, komisyon) yalnız bütün Türk lirası şubeleri onunsa okunur
+  const kapsamli = kapsamliKisiOf();
+  const isletme = ortakGorunur();
   // Maliyet modeli yalnız zam uyarısı için (personelde hiç kurulmaz). Yabancı para birimli şubede kurulmaz: zam satırı
   // orada düşer (acikIsler; Ürünler kapalı)
   const anaP = listBranches()
-    .then((branches) => anaParaBiriminde(kapsamParaBirimi(scope, branches)))
+    .then((branches) => anaParaBiriminde(kisininKapsamParasi(scope, branches)))
     .catch(() => true);
   // para-ağacı: modelden yalnız sayı okunur; bordro ve yemek kartı bilgi metinleri bu ekranda yazılmaz
-  const modelP = anaP.then((ana) => (ana ? loadModel() : null));
+  const modelP = anaP.then((ana) => (ana && isletme ? loadModel() : null));
   const month = businessDate(now).slice(0, 7);
   const prevMonth = shiftMonth(month, -1);
   const [system, upcoming, review, unlinked, unpriced, approvals, holds, prices, flags, overdue, countAlerts] = await Promise.all([
     // Günlük işlerin ciddi sorunları (yalnız canlıda; Genel bakış şeridinin "danger" kümesi). Paraşüt işinin hatası,
     // sonradan başarılı bir eşitleme olana kadar (bugun/logic.ts systemIssues; fatura satırı eşitlemeyi sormaz,
     // docs/planlar/CRITIQUE.md §3 today)
-    isProductionRuntime()
+    isProductionRuntime() && !kapsamli
       ? safe(Promise.all([loadJobsOverview(now), lastParasutSyncOkAt()]).then(([o, okAt]) => systemIssues(o, now, okAt)))
       : Promise.resolve([]),
     // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri ve faturaları (docs/SUBE.md › Ödemeler); kişinin şube
@@ -246,8 +252,8 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
       })),
     ),
     // Seçili şubenin ve işletme genelinin faturalarındaki eşlenmemiş ürünler (Paraşüt ekranının "Bekleyen" sayısıyla aynı)
-    safe(countUnlinkedProducts(scope, sharedOn)),
-    safe(loadUnpricedIngredients()),
+    isletme ? safe(countUnlinkedProducts(scope, sharedOn)) : null,
+    isletme ? safe(loadUnpricedIngredients()) : null,
     // Onay bekleyenler: reçete değişiklikleri ve yeni ürünler (boyları tek öneri), ilk ürün adları; personel istekleri
     // türüne göre (docs/ONAYLAR.md) ve hepsinin en eskisi
     safe(
@@ -255,7 +261,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         const [recipe, requests] = await Promise.all([
           (async () => {
             // Reçete önerileri önerenin şubesine göre (proposerScopeWhere)
-            if (!(await countPendingRequests(scope))) return { changes: 0, newProducts: 0, names: [] as string[], oldest: null };
+            if (!isletme || !(await countPendingRequests(scope))) return { changes: 0, newProducts: 0, names: [] as string[], oldest: null };
             const { pending } = await loadReviewQueue(0, scope);
             const changes = pending.filter((r) => r.kind === "change");
             // Öneriden yalnız ad ve sayı okunur (fiyatsız öneride tutar metni kurulmaz); menü Türkiye'nin
@@ -263,7 +269,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
             const names = [...new Set([...changes.map((r) => r.productName), ...proposals.map((p) => p.name)])];
             return { changes: changes.length, newProducts: proposals.length, names, oldest: pending[0]?.createdAt ?? null };
           })(),
-          // Personel istekleri seçili şubenin (Onaylar'ın kartlarıyla aynı: requestInScope)
+          // Personel istekleri seçili şubenin (Onaylar'ın kartlarıyla aynı: istekKapsamda)
           pendingByKindInScope(db, scope, now),
         ]);
         const oldest = [recipe.oldest, ...requests.map((r) => r.oldestAt)].filter((d): d is Date => d !== null).sort((a, b) => a.getTime() - b.getTime())[0];
@@ -314,7 +320,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
     // Geciken hakedişler (hafif okuma: ekranın 13 ayının Komisyon faturaları ve işaretler; docs/KOMISYON.md). Yemek kartı
     // seçili şubede kullanılmıyorsa satır yok (şube özelliği; docs/SUBE.md › Şube özellikleri)
     // para-ağacı: hakedişten yalnız ad ve tarih okunur; komisyon tutar metinleri bu ekranda yazılmaz
-    commissionHere.then((on) => (on ? safe(loadOverduePayouts()) : null)),
+    commissionHere.then((on) => (on && isletme ? safe(loadOverduePayouts()) : null)),
     // Sayımın uyarıları (zil ile aynı; src/server/data/count-alerts.ts): fiyatsız ek kalemler, personelin geç kaydı
     safe(
       Promise.all([loadUnpricedExtras([month, prevMonth]), loadStaffLateEdits(prevMonth)]).then(([extras, edits]) => ({ extras, late: { month: prevMonth, edits } })),
@@ -333,6 +339,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
 export async function loadToday(user: CurrentUser): Promise<TodayData> {
   const now = new Date();
   const c = dayContext(now);
+  // yönetici-kapsamı: sube okumalar isteğin kapsamıyla; işletme geneli olgular adminFacts'te ayrıca kapalı
   const admin = user.role === "admin";
   const range = businessDayRange(c.day);
   const configured = Boolean(karaokeSecret());
@@ -341,7 +348,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
   // karaoke satırı yok. Uygulama siparişlerinin satırı da yalnız siparişi açık şubede (ya da "Tümü"de biri açıkken)
   const [karaokeScope, featureRows] = await Promise.all([currentBranchScope(), listBranches()]);
   const karaokeAt = karaokeBranchOf(featureRows);
-  const karaokeHere = karaokeAt !== null && requestInScope(karaokeAt, karaokeScope);
+  const karaokeHere = karaokeAt !== null && istekKapsamda(karaokeAt, karaokeScope);
   const ordersHere = featureInScope("siparis", karaokeScope, featureRows);
   // Kasa satırlarının kasası (CashView): personel kendi kasasını okur; yönetici "Tümü"de iki şubenin raporunu birlikte
   // okur, satırlar şube şube kurulur (ilk raporun günü de şubenin); değilse tek kasanın (online kanalda Tuzla'nın)
@@ -368,6 +375,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
     karaokeHere ? safe(loadSessions(range.from, range.to, { admin })) : Promise.resolve(null),
     configured && ordersHere ? safe(Promise.all([readOrdersSnapshot(), readOrdersState()]).then(([snapshot, state]) => ordersLite(snapshot, state))) : Promise.resolve(null),
     // Bugünün ve dünün kontrol listeleri tek okumada (iki rol; personel yalnız kendi doldurabildiklerini alır)
+    // yönetici-kapsamı: sube düzey; okuma isteğin kapsamıyla
     safe(loadChecklistDays([c.day, c.yesterday], adminLevel(user.role), now)),
     // Dün kafe kapalı mıydı (onaylı ya da onay bekleyen bildirim; kasa ve liste satırları buna bakar)
     safe(closedYesterday(user, now)),
@@ -422,6 +430,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
   const facts: DayFacts = {
     ...own.facts,
     ...ops,
+    // yönetici-kapsamı: sube düzey; okuma isteğin kapsamıyla
     role: adminLevel(user.role),
     now,
     eveningHour,

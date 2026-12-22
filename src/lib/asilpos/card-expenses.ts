@@ -114,6 +114,7 @@ export function cardTwinIds(entries: readonly CardTwinEntry[]): Set<number> {
   const out = new Set<number>();
   for (const e of entries) {
     if (e.asilposId === null) continue;
+    // yönetici-kapsamı: isletme şubesiz elle girilen harcama kasanınkiyle eşlenir; okuma çağıranın kapsamıyla
     const twins = (manual.get(key(e)) ?? []).filter((m) => m.branchId === null || m.branchId === e.branchId);
     if (!twins.length) continue;
     out.add(e.id);

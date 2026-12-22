@@ -44,7 +44,7 @@ const nameKey = (name: string) => `x:${name.trim().toLocaleLowerCase("tr-TR")}`;
  * ekran bunu yazar.
  */
 export async function loadLossSummary(lastMonth: string, span: number, now: Date = new Date()): Promise<LossData | null> {
-  await requireAdmin();
+  await requireAdmin("sube");
   const db = getDb();
   const today = businessDate(now);
   const current = today.slice(0, 7);
@@ -119,6 +119,7 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
       return db
         .select({ id: s.staff.id, name: s.staff.name, userId: s.staff.userId, personRef: s.staff.personRef })
         .from(s.staff)
+        // yönetici-kapsamı: sube genel "Tümü"; kapsamlı yöneticinin kümesi currentBranchWhere ile
         .where(scope === ALL_BRANCHES ? undefined : or(await currentBranchWhere(s.staff.branchId), worked.length ? inArray(s.staff.id, worked) : undefined));
     }),
     db.select({ id: s.users.id, name: s.users.name }).from(s.users),

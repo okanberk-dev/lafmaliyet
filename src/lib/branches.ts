@@ -115,6 +115,61 @@ export const BRANCH_SEED_KEY = "branches_seeded";
 export const ALL_BRANCHES = "hepsi";
 /** Seçili şube: tek bir şubenin kimliği ya da "hepsi" */
 export type BranchScope = string;
+
+// ---------------------------------------------------------------- Küme belirteci (şubelerle sınırlı yönetici)
+
+/**
+ * Kapsamlı yöneticinin "Tümü"sünün öneki (docs/ROLLER.md › Şubelerle sınırlı yönetici; kurallar src/lib/yonetici-kapsami.ts):
+ * yalnız sunucuda kurulur, istemciden gelen değer olarak hiç kabul edilmez. Şube kimliğinin kuralına (`BRANCH_ID_PATTERN`)
+ * uymaz: dönüştürülmemiş bir `eq(sütun, kapsam)` boş döner (kapalı kalır, sızdırmaz)
+ */
+export const KUME_ONEKI = "kume:";
+/** Kümede şubesiz (işletme geneli) satırların da göründüğünün işareti */
+const ORTAK_ISARETI = "*";
+
+/** Küme belirteci: `kume:` + (`ortak` ise `*`) + kimlikler virgülle (tekrar düşer, sıra korunur) */
+export function kumeKapsami(ids: readonly string[], ortak: boolean): BranchScope {
+  return `${KUME_ONEKI}${ortak ? ORTAK_ISARETI : ""}${[...new Set(ids)].join(",")}`;
+}
+
+export function isKume(scope: BranchScope): boolean {
+  return typeof scope === "string" && scope.startsWith(KUME_ONEKI);
+}
+
+/** Kümenin şube kimlikleri; küme değilse boş */
+export function kumeIdleri(scope: BranchScope): string[] {
+  if (!isKume(scope)) return [];
+  const govde = scope.slice(KUME_ONEKI.length);
+  return (govde.startsWith(ORTAK_ISARETI) ? govde.slice(1) : govde).split(",").filter(Boolean);
+}
+
+/** Kümede şubesiz (işletme geneli) satırlar görünür mü (= kişinin `anaIsletme`'si) */
+export function kumeOrtak(scope: BranchScope): boolean {
+  return isKume(scope) && scope.slice(KUME_ONEKI.length).startsWith(ORTAK_ISARETI);
+}
+
+/** "Tümü" mü: genel "hepsi" ya da kapsamlı yöneticinin kümesi */
+export function tumuMu(scope: BranchScope): boolean {
+  // yönetici-kapsamı: muaf kuralın kendisi
+  return scope === ALL_BRANCHES || isKume(scope);
+}
+
+/**
+ * Satırın şubesi kapsamda mı: "hepsi"de her satır; kümede yalnız kümenin şubeleri, şubesiz satır yalnız ortak kümede; tek
+ * şubede yalnız o şube. Şube listesini süzerken de bu (kütük süzülmüş olmasa da küme dışındaki şube listeye girmez)
+ */
+export function kapsamIcerir(scope: BranchScope, branchId: string | null | undefined): boolean {
+  // yönetici-kapsamı: muaf kuralın kendisi
+  if (scope === ALL_BRANCHES) return true;
+  // yönetici-kapsamı: isletme şubesiz satır yalnız ortak kümede
+  if (isKume(scope)) return branchId == null ? kumeOrtak(scope) : kumeIdleri(scope).includes(branchId);
+  return branchId === scope;
+}
+
+/** İstemciye giden seçim (seçici, zil, ses): küme "hepsi"dir, belirteç istemciye verilmez */
+export function istemciSecimi(scope: BranchScope): BranchScope {
+  return isKume(scope) ? ALL_BRANCHES : scope;
+}
 /** Seçimi taşıyan çerez ve sorgu parametresi */
 export const BRANCH_COOKIE = "laf_sube";
 export const BRANCH_PARAM = "sube";
@@ -125,6 +180,7 @@ export function branchIdError(raw: unknown): string | null {
   const id = raw.trim();
   if (id.length > BRANCH_ID_MAX) return `Şube kimliği en çok ${BRANCH_ID_MAX} karakter olabilir`;
   if (!BRANCH_ID_PATTERN.test(id)) return "Şube kimliği harfle başlamalı; yalnız küçük harf, rakam ve tire içerebilir";
+  // yönetici-kapsamı: muaf yeni şubenin kimliği (yalnız asıl yönetici açar)
   if (id === ALL_BRANCHES) return "Bu kimlik ayrılmış; başka bir kimlik seçin";
   return null;
 }
@@ -289,7 +345,7 @@ export function tumuDisindakiSubeIdleri(rows: readonly Pick<BranchRow, "id" | "c
 
 /** Seçim yabancı para birimli tek bir şube mi ("Tümü" ve bilinmeyen kimlik değil) */
 export function yabanciParaKapsami(scope: BranchScope, rows: readonly Pick<BranchRow, "id" | "currency">[]): boolean {
-  if (scope === ALL_BRANCHES) return false;
+  if (tumuMu(scope)) return false;
   const b = rows.find((x) => x.id === scope);
   return !!b && !anaParaSubesi(b);
 }
@@ -337,11 +393,11 @@ export function seciciGruplari<T extends Pick<BranchRow, "active" | "sortOrder" 
 }
 
 /**
- * Kapsamın kasaları: "Tümü"de `toplamaSubeleri`, tek şube seçiliyken yalnız o şube (kasalıysa; yabancı para birimli
+ * Kapsamın kasaları: "Tümü"de `toplamaSubeleri` (kapsamlı yöneticide kümenin şubeleri), tek şube seçiliyken yalnız o şube (kasalıysa; yabancı para birimli
  * şube de: kendi verisi kendi görünümünde). Online kanal ve bilinmeyen kimlikte boş
  */
 export function kapsamKasalari<T extends Pick<BranchRow, "id" | "kind" | "active" | "sortOrder" | "name" | "currency">>(scope: BranchScope, rows: readonly T[]): T[] {
-  return scope === ALL_BRANCHES ? toplamaSubeleri(rows) : tillBranches(rows).filter((b) => b.id === scope);
+  return (tumuMu(scope) ? toplamaSubeleri(rows) : tillBranches(rows)).filter((b) => kapsamIcerir(scope, b.id));
 }
 
 /**
@@ -350,7 +406,7 @@ export function kapsamKasalari<T extends Pick<BranchRow, "id" | "kind" | "active
  * kasası ve stoğu yok" der. Kanalın satırı; "Tümü", fiziksel şube ya da bilinmeyen kimlikte null
  */
 export function selectedChannel<T extends Pick<BranchRow, "id" | "kind">>(scope: BranchScope, known: readonly T[]): T | null {
-  if (scope === ALL_BRANCHES) return null;
+  if (tumuMu(scope)) return null;
   return known.find((b) => b.id === scope && b.kind === "online") ?? null;
 }
 
@@ -368,16 +424,27 @@ export function tillRowsInScope<T extends { branchId: string }>(
   scope: BranchScope,
   known: readonly BranchRow[],
 ): (T & { tillName: string | null; inScope: boolean })[] {
-  return rows.map((r) => ({ ...r, tillName: namedTill(known, r.branchId)?.name ?? null, inScope: scope === ALL_BRANCHES || r.branchId === scope }));
+  return rows.map((r) => ({ ...r, tillName: namedTill(known, r.branchId)?.name ?? null, inScope: kapsamIcerir(scope, r.branchId) }));
 }
 
 /**
  * Personel isteğinin (Onaylar kartı, zil satırı, sabah e-postasının "Onay bekleyenler"i) seçili kapsamda olup olmadığı
  * (docs/SUBE.md › Onaylar): "Tümü"de hepsi; tek şube seçiliyken yalnız o şubenin istekleri. Şubesi bilinmeyen istek
- * (mal taslağı, kaydı silinmiş eski istek) her kapsamda görünür: onay bekleyen bir iş gizlenmesin
+ * (mal taslağı, kaydı silinmiş eski istek) her kapsamda görünür: onay bekleyen bir iş gizlenmesin. Kapsamlı yöneticinin
+ * kümesinde yalnız işletme geneli de onunsa (`kumeOrtak`): istek başka işletmenin olabilir
  */
 export function requestInScope(branchId: string | null, scope: BranchScope): boolean {
-  return scope === ALL_BRANCHES || branchId === null || branchId === scope;
+  // yönetici-kapsamı: sube şubesi bilinmeyen istek kümede yalnız ortak kümede
+  if (branchId === null && !isKume(scope)) return true;
+  return kapsamIcerir(scope, branchId);
+}
+
+/**
+ * Kütüğün varsayılan şubesi (Tuzla): açık kasa hiç yokken eski kurulumun düşüşü. Kapsamlı yöneticinin süzülmüş kütüğünde
+ * varsayılan şube yoksa null: kümenin dışındaki şubeye yazılmaz
+ */
+function varsayilanSube(branches: readonly Pick<BranchRow, "id">[]): string | null {
+  return !branches.length || branches.some((b) => b.id === DEFAULT_BRANCH_ID) ? DEFAULT_BRANCH_ID : null;
 }
 
 /** Kasadan ödemenin kasası belirsizken (Tümü ya da online kanal, birden çok kasa) eylemin ve formun metni */
@@ -393,7 +460,7 @@ export function defaultTill(scope: BranchScope, branches: readonly BranchRow[]):
   const tills = tillBranches(branches);
   if (tills.some((b) => b.id === scope)) return scope;
   if (tills.length === 1) return tills[0].id;
-  return tills.length ? null : DEFAULT_BRANCH_ID;
+  return tills.length ? null : varsayilanSube(branches);
 }
 
 /**
@@ -504,7 +571,7 @@ export function formBranchError(raw: string, kind: FormBranchKind, known: readon
 export type CostBranchDefault = { id: string | null } | { ask: true };
 
 export function costBranchDefault(scope: BranchScope, known: readonly BranchRow[]): CostBranchDefault {
-  if (scope !== ALL_BRANCHES) {
+  if (!tumuMu(scope)) {
     const chosen = known.find((b) => b.id === scope && b.active);
     if (chosen) return { id: chosen.id };
   }
@@ -541,7 +608,10 @@ export function pickFormBranch(o: {
   known: readonly BranchRow[];
   lock: string | null;
   requireExplicit?: boolean;
+  /** Şube gelmeyince inilen şube; verilmezse Tuzla. Kapsamlı yöneticide kümenin ilk açık şubesi (`kapsamVarsayilani`) */
+  varsayilan?: string;
 }): { id: string | null } | { error: string } {
+  const varsayilan = o.varsayilan ?? DEFAULT_BRANCH_ID;
   if (o.raw) {
     const error = formBranchError(o.raw, o.kind, o.known, o.lock);
     if (error) return { error };
@@ -555,11 +625,11 @@ export function pickFormBranch(o: {
   const many = tillBranches(o.known).length > 1;
   if (o.kind === "sales") {
     if (chosen && chosen.kind !== "fiziksel") return { error: salesChannelError(chosen.name) };
-    if (o.scope !== ALL_BRANCHES) return { id: o.scope };
-    return o.requireExplicit && many ? { error: BRANCH_REQUIRED } : { id: DEFAULT_BRANCH_ID };
+    if (!tumuMu(o.scope)) return { id: o.scope };
+    return o.requireExplicit && many ? { error: BRANCH_REQUIRED } : { id: varsayilan };
   }
   if (chosen?.kind === "fiziksel") return { id: chosen.id };
-  return o.requireExplicit && many ? { error: BRANCH_REQUIRED } : { id: DEFAULT_BRANCH_ID };
+  return o.requireExplicit && many ? { error: BRANCH_REQUIRED } : { id: varsayilan };
 }
 
 /**
@@ -582,6 +652,7 @@ export const zFormBranch = z.string().max(BRANCH_ID_MAX).nullish();
  * null; başka şubeninse kullanıcının göreceği metin.
  */
 export function otherBranchError(branchId: string | null | undefined, known: readonly BranchRow[], lock: string | null): string | null {
+  // yönetici-kapsamı: muaf müdür ve kilitli personel; kapsamlı yönetici staffBranchRefusal'da bundan önce sorulur
   if (lock === null || branchId == null || branchId === lock) return null;
   const name = (id: string) => known.find((x) => x.id === id)?.name ?? id;
   return `Bu kayıt ${name(branchId)} şubesinin; hesabınız ${name(lock)} şubesinde`;
@@ -593,6 +664,7 @@ export function otherBranchError(branchId: string | null | undefined, known: rea
  */
 export function parseBranchScope(raw: unknown, known: readonly BranchRow[]): BranchScope {
   if (typeof raw !== "string" || !raw) return ALL_BRANCHES;
+  // yönetici-kapsamı: muaf ham değerin ayrıştırılması; kapsamlı yöneticide kapsamliSubeSecimi (src/lib/yonetici-kapsami.ts)
   if (raw === ALL_BRANCHES) return ALL_BRANCHES;
   return known.some((b) => b.id === raw && b.active) ? raw : ALL_BRANCHES;
 }
@@ -647,6 +719,7 @@ export function branchLinkStep(o: {
 export function mcpBranchScope(raw: string, known: readonly BranchRow[]): { scope: BranchScope } | { error: string } {
   const fold = (v: string) => v.trim().toLocaleLowerCase("tr-TR");
   const want = fold(raw);
+  // yönetici-kapsamı: kapali Claude bağlantısı ve asistan kapsamlı yöneticiye kapalı
   if (want === ALL_BRANCHES || want === "tümü" || want === "tumu") return { scope: ALL_BRANCHES };
   const open = sortBranches(known.filter((b) => b.active));
   const hit = open.find((b) => b.id === want || fold(b.name) === want);
@@ -656,8 +729,16 @@ export function mcpBranchScope(raw: string, known: readonly BranchRow[]): { scop
 
 /** Seçimin ekrandaki adı ("Tümü", "Marina") */
 export function branchScopeLabel(scope: BranchScope, known: readonly BranchRow[]): string {
-  if (scope === ALL_BRANCHES) return "Tümü";
+  if (tumuMu(scope)) return "Tümü";
   return known.find((b) => b.id === scope)?.name ?? "Tümü";
+}
+
+/** Dosyanın ve başlığın kapsam adı: "Bütün şubeler"; kapsamlı yöneticinin kümesinde şubelerinin adları; tek şubede şubenin adı */
+export function kapsamAdi(scope: BranchScope, known: readonly Pick<BranchRow, "id" | "name">[]): string {
+  const ad = (id: string) => known.find((b) => b.id === id)?.name ?? id;
+  if (isKume(scope)) return kumeIdleri(scope).map(ad).join(", ");
+  // yönetici-kapsamı: isletme genel "Tümü"nün adı; küme yukarıda
+  return scope === ALL_BRANCHES ? "Bütün şubeler" : ad(scope);
 }
 
 /**
@@ -671,7 +752,7 @@ export function topBarBranchLabel(scope: BranchScope, known: readonly BranchRow[
 
 /** Seçime giren şube kimlikleri: "hepsi" bütün etkinleri, tek seçim yalnız kendini verir */
 export function branchScopeIds(scope: BranchScope, known: readonly BranchRow[]): string[] {
-  if (scope === ALL_BRANCHES) return sortBranches(known.filter((b) => b.active)).map((b) => b.id);
+  if (tumuMu(scope)) return sortBranches(known.filter((b) => b.active && kapsamIcerir(scope, b.id))).map((b) => b.id);
   return known.some((b) => b.id === scope) ? [scope] : [];
 }
 
@@ -705,7 +786,7 @@ export function companyPnlKey(rowKey: string): boolean {
  * formu "Tümü"de yazdığı şubeyi adıyla söyleyip onun satırını gösterir
  */
 export function monthTotalsLocked(scope: BranchScope, known: readonly BranchRow[]): boolean {
-  return scope === ALL_BRANCHES && tillBranches(known).length > 1;
+  return tumuMu(scope) && tillBranches(known).length > 1;
 }
 
 /** Kilitli ciro ve açık gün hücresinin açıklaması (monthTotalsLocked) */
@@ -729,8 +810,8 @@ export function monthWriteLock(scope: BranchScope, known: readonly BranchRow[]):
  */
 export function monthWriteBranch(scope: BranchScope, known: readonly BranchRow[]): string | null {
   if (monthWriteLock(scope, known)) return null;
-  if (scope !== ALL_BRANCHES) return scope;
-  return tillBranches(known)[0]?.id ?? DEFAULT_BRANCH_ID;
+  if (!tumuMu(scope)) return scope;
+  return tillBranches(known)[0]?.id ?? varsayilanSube(known);
 }
 
 /**

@@ -12,8 +12,10 @@ import { PROFILE_LIST_REFUSAL, PROFILE_OWN_LIST_REFUSAL } from "@/lib/notify-rec
 import { PERSONEL_SUBESI_KAPALI, personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import type { Role } from "@/lib/constants";
 import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
+import { canOpenFor, KAPSAM_METINLERI, kapsamliHesapMi, kapsamliMi, kapsamliYoneticiSubesiz } from "@/lib/yonetici-kapsami";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
-import { clearPending, endSession, managerWithoutBranch, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
+import { clearPending, endSession, kapsamSatirlari, managerWithoutBranch, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { charge, ghostAttempt, knownDeviceId, lockedMessage, logLock, loginIp, padTo, refund, slow, TOO_MANY, WRONG } from "@/server/auth/giris-korumalari";
 import { clearDeviceAttempts, consumeRecoveryList, consumeTotpStep } from "@/server/auth/login-locks";
 import { clientIp } from "@/server/auth/rate-limit";
@@ -54,6 +56,15 @@ function safeNext(next: string | undefined, role: Role) {
   return canOpen(role, next.split(/[?#]/)[0]) ? next : fallback;
 }
 
+/**
+ * Şubelerle sınırlı yönetici (docs/ROLLER.md › Şubelerle sınırlı yönetici) girişten sonra yalnız ona açık sınıflı ekrana döner
+ * (canOpenFor); işletme geneli ekranı burada açık saymayız (kapsamı henüz okunmadı), ana ekranına düşer. Öbür herkes safeNext
+ */
+function kapsamliHedef(target: string, user: { role: Role; branchScoped: boolean; email: string }) {
+  if (!kapsamliHesapMi({ role: user.role, branchScoped: user.branchScoped, asil: isAnaAdmin(user) })) return target;
+  return canOpenFor({ role: user.role, subeKapsami: [], anaIsletme: false }, target.split(/[?#]/)[0]) ? target : homeFor(user.role);
+}
+
 /** Şubesi olmayan ya da şubesi pasif müdürün girişi */
 const MANAGER_NO_BRANCH = "Müdür hesabınızın şubesi seçili değil ya da şube kapalı. Yöneticiden Kullanıcılar & roller'de şubenizi seçmesini isteyin.";
 
@@ -66,7 +77,7 @@ async function completeLogin(user: typeof s.users.$inferSelect, next: string | u
   await startSession(user);
   // Uyarı girişi bozmaz (noteNewDevice hata fırlatmamaya çalışır; yine de)
   if (fresh) await noteNewDevice(user, await headers()).catch((e: unknown) => console.error("[giriş] yeni cihaz uyarısı", e));
-  const target = safeNext(next, user.role);
+  const target = kapsamliHedef(safeNext(next, user.role), user);
   // İki adımlısı kapalı yönetici ya da müdür panel yerine kurulum ekranına (yalnız ADMIN_2FA_REQUIRED=1 iken zorunlu)
   redirect(needsTwoFactorSetup(user) ? twoFactorSetupHref(target) : target);
 }
@@ -142,6 +153,13 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
       await refund(user.id, deviceId);
       return fail(PERSONEL_SUBESI_KAPALI);
     }
+  }
+  // Şubelerle sınırlı yöneticinin açık şubesi yoksa giriş açılmaz (I4; oturum da geçmez, src/server/auth/dal.ts). Parola
+  // doğru: nedeni söylenir, deneme iade edilir (müdürdeki gibi)
+  const kapsamHesabi = { role: user.role, branchScoped: user.branchScoped, asil: isAnaAdmin(user) };
+  if (kapsamliHesapMi(kapsamHesabi) && kapsamliYoneticiSubesiz(kapsamHesabi, await kapsamSatirlari(user.id, db))) {
+    await refund(user.id, deviceId);
+    return fail(KAPSAM_METINLERI.tr.GIRIS);
   }
 
   if (user.totpEnabled && user.totpSecret) {
@@ -242,8 +260,10 @@ export type PasswordState = ParolaDurumu;
  * Parolamı değiştir aynısını konsol oturumuyla çağırır. Bekleyen bağlantılar ve öteki oturumlar kapanır
  */
 export async function changePasswordAction(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
-  const me = await requireUser();
-  return parolayiDegistir(me, formData, rotateSessions);
+  return tutucuyla(async () => {
+    const me = await requireUser("kendi");
+    return parolayiDegistir(me, formData, rotateSessions);
+  });
 }
 
 const profileSchema = z.object({
@@ -259,7 +279,7 @@ const profileSchema = z.object({
  */
 export async function updateProfile(input: z.input<typeof profileSchema>) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("kendi");
     const data = profileSchema.parse(input);
     const db = getDb();
     const u = await requirePassword(me, data.password, "Hesabım");
@@ -272,12 +292,15 @@ export async function updateProfile(input: z.input<typeof profileSchema>) {
       .from(s.users)
       .where(and(eq(s.users.email, data.email), ne(s.users.id, me.id)));
     // Personele "listede" ile "başka hesapta" aynı metin (PROFILE_LIST_REFUSAL): adres deneyerek liste öğrenilmesin
+    // yönetici-kapsamı: kendi yalnız metin
     if (n > 0) throw new UserError(me.role === "admin" ? "Bu e-posta başka bir kullanıcıda kayıtlı" : PROFILE_LIST_REFUSAL);
     // Personel ve müdür giriş e-postasını kasa raporu alıcılarındaki ya da sabah e-postasının bildirim adreslerindeki
     // bir adrese çeviremez (E-52): gönderim bu hesabın adresini düşürür, e-posta sahibine uyarısız gitmezdi. Kendi adresi
     // bir listedeyken de değiştiremez (E-53): gönderim adresi hesaba bakarak düşürür, hesabı kalmayan eski adres yeniden
     // kasa ve sabah e-postasını alır, zil susardı. Yönetici listeyi düzeltir
-    if (me.role !== "admin" && data.email !== u.email) {
+    // yönetici-kapsamı: kendi şubelerle sınırlı yönetici de (firmaya giden e-posta onun adresine gitmez; adres hesapsız kalırsa giderdi)
+    const listeyeBakilir = me.role !== "admin" || kapsamliMi(me);
+    if (listeyeBakilir && data.email !== u.email) {
       if ((await listsWithEmail(u.email)).length) throw new UserError(PROFILE_OWN_LIST_REFUSAL);
       if ((await listsWithEmail(data.email)).length) throw new UserError(PROFILE_LIST_REFUSAL);
     }
@@ -299,7 +322,7 @@ export async function updateProfile(input: z.input<typeof profileSchema>) {
 /** Diğer cihazlardaki bütün oturumları kapatır (bu cihaz açık kalır); parola ile onaylanır */
 export async function signOutOtherSessions(password: string) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("kendi");
     await requirePassword(me, password, "Hesabım");
     await rotateSessions(me.id);
     await logActivity(me, "Diğer cihazlardaki oturumlar kapatıldı", me.email);
@@ -345,7 +368,7 @@ export async function cancelTotpSetup() {
 /** Kapatma parola ve geçerli kod (ya da kurtarma kodu) ister */
 export async function disableTotp(password: string, code: string) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("kendi");
     return ikiAdimiKapat(me, password, code, rotateSessions);
   });
 }
@@ -353,7 +376,7 @@ export async function disableTotp(password: string, code: string) {
 /** Yeni kurtarma kodları (eskiler geçersiz olur) */
 export async function regenerateRecoveryCodes(password: string) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("kendi");
     return kurtarmaKodlariniYenile(me, password);
   });
 }

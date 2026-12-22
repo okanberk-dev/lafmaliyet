@@ -70,10 +70,10 @@ test("kural: müdür kasanın rakamlarını yöneticinin düzeyinde okur ama yö
 test("sunucu: iki eylem hâlâ requireAdmin ister ve requireAdmin aynı kurala (isAdmin) bakar — müdür reddedilir", () => {
   const all = allActionGates(root);
   const gate = (name: string) => all.find((a) => a.name === name)?.gates.map((g) => `${g.kind}(${g.args.join(",")})`).join(" ");
-  assert.equal(gate("clearOkcCumulative"), "requireAdmin()");
-  assert.equal(gate("setAsilposBankPos"), "requireAdmin()");
+  assert.equal(gate("clearOkcCumulative"), "requireAdmin(sube)");
+  assert.equal(gate("setAsilposBankPos"), "requireAdmin(sube)");
   const dal = read("src/server/auth/dal.ts");
-  assert.match(dal, /export async function requireAdmin\(\): Promise<CurrentUser> \{\n {2}const user = await requireUser\(\);\n {2}if \(!isAdmin\(user\.role\)\) return refuse\(user\);/);
+  assert.match(dal, /export async function requireAdmin\((?:sinif\?: YuzeySinifi)?\): Promise<CurrentUser> \{\n {2}const user = await requireUser\((?:sinif)?\);\n(?: {2}\/\/ yönetici-kapsamı: [^\n]+\n)? {2}if \(!isAdmin\(user\.role\)\) return refuse\(user\);/);
 });
 
 test("ekran: kasa sayfası iki düğmenin iznini aynı kuraldan (isAdmin(user.role)) verir", () => {
@@ -109,7 +109,7 @@ test("Banka POS'a yaz: müdür okunan tutarı görür, düğmeyi görmez; yönet
 // ister; ekran eskiden rakam gören rolün bayrağına (form: photoUi.admin, pencere: sabit `admin`) bakıyordu
 test("sunucu: Fotoğrafı sil hâlâ requireAdmin ister", () => {
   const gate = allActionGates(root).find((a) => a.name === "deleteStoredPhoto")?.gates.map((g) => `${g.kind}(${g.args.join(",")})`).join(" ");
-  assert.equal(gate, "requireAdmin()");
+  assert.equal(gate, "requireAdmin(sube)");
 });
 
 test("ekran: Fotoğrafı sil formda ve ay geçmişinde aynı kuraldan (isAdmin(user.role)) gelir; Onaylar'da hiç yok", () => {

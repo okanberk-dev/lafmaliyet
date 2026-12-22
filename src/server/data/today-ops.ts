@@ -27,6 +27,7 @@ export async function opsFacts(user: CurrentUser, now: Date): Promise<Pick<DayFa
   // personele görev vermez (posRow): yalnız ModPOS kasaları okunur
   // Tükenenler (§2.1; iki rolde, "Bugün kafede"nin satırı): kartla kapatılıp kaydı geçerli ürünler, fiyatsız
   const soldOutP = safe(soldOutFacts());
+  // yönetici-kapsamı: sube kasalar kişinin kütüğünden (loadTillScopes)
   if (user.role !== "admin") {
     const [pos, soldOut] = await Promise.all([safe(scope.then((t) => each(t.filter((x) => !x.asilpos), staffPosSummary))), soldOutP]);
     return { pos, ops: { soldOut } };

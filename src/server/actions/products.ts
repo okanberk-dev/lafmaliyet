@@ -60,7 +60,7 @@ const zSize = z.enum(["M", "L", "Tek"], { message: "Boy seçin" });
  */
 export async function updateProductPrice(id: number, price: number, ackAlert = false, source: "manual" | "suggestion" = "manual", seenPrice?: number | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const p = zMoney.min(0, "Fiyat negatif olamaz").parse(price);
     const ack = z.boolean().parse(ackAlert);
     // Zammın payı her zaman öneridir
@@ -118,7 +118,7 @@ async function updatePriceAck(change: (ack: PriceAck) => void) {
  */
 export async function acknowledgePriceAlert(productId: number, undo = false) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = z.number().int().positive().parse(productId);
     const model = await loadModel();
     const p = model.products.find((x) => x.product.id === id);
@@ -142,7 +142,7 @@ const productSchema = z.object({
 
 export async function createProduct(input: z.input<typeof productSchema> & { copyFromId?: number | null; branches?: string[] | null }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = productSchema.parse(input);
     const copyFromId = z.number().int().positive().nullish().parse(input.copyFromId) ?? null;
     // Denetim bütün şubelerin önerisine bakar (menü ortak); öbür şubenin önerisi önerenin adı olmadan (şube ayrımı)
@@ -249,7 +249,7 @@ async function checkRecipe(db: Pick<ReturnType<typeof getDb>, "select">, data: z
  */
 export async function saveRecipe(input: z.input<typeof recipeSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = recipeSchema.parse(input);
     const settings = await loadSettings();
     for (const it of data.items) {
@@ -398,7 +398,7 @@ export async function saveRecipe(input: z.input<typeof recipeSchema>) {
 
 export async function deleteProduct(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const db = getDb();
     const [p] = await db.select().from(s.products).where(eq(s.products.id, z.number().int().positive().parse(id)));
     if (!p) throw new UserError("Ürün bulunamadı");
@@ -431,7 +431,7 @@ export async function deleteProduct(id: number) {
 
 export async function saveCategories(rows: { id: number | null; name: string }[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = z.array(z.object({ id: z.number().int().nullable(), name: zText("Kategori adı", 60) })).parse(rows);
     const db = getDb();
     await db.transaction(async (tx) => {
@@ -457,7 +457,7 @@ export async function saveCategories(rows: { id: number | null; name: string }[]
 
 export async function deleteCategory(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const db = getDb();
     const used = await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.categoryId, id)).limit(1);
     if (used.length) throw new UserError("Bu kategoride ürün var; önce ürünleri başka kategoriye taşıyın");

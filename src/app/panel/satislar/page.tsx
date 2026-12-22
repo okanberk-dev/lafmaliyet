@@ -13,7 +13,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID, toplamaSubeleri } from "@/lib/branches";
+import { DEFAULT_BRANCH_ID, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { IADE_NET_KEY } from "@/lib/calc/engine";
 import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
 import { asilposListPart, manualOf } from "@/lib/cash-month";
@@ -29,6 +29,7 @@ import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentWriteBranch, paraBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -88,7 +89,10 @@ export default function SalesPage({ searchParams }: PageProps<"/panel/satislar">
 }
 
 async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/satislar">["searchParams"] }) {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): ürün eşleştirme ad hafızasına ve ürün kataloğuna yazar, ikisi de bütün Türk lirası
+  // şubelerinin; yalnız hepsi onunsa. Ay bilgisi ve elle satır kendi şubesine
+  const eslestirilir = yoneticiSubeyiGorur(me, null);
   // Seçili şubenin para birimi (P10a): yabancı para birimli şubede ayrı görünüm (YabanciSatislar), Türkiye'de Türk lirası
   const para = await seciliPara();
   if (yabanciParada(para.birim)) return <YabanciSatislar searchParams={searchParams} para={para} />;
@@ -96,7 +100,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const [model, mappings] = await Promise.all([
     // para-ağacı: Türkiye görünümü; motorun bilgi metinleri (bordro, yemek kartı, komisyon) Türk lirasıyla, yabancı şube YabanciSatislar'a gider
     loadModel(),
-    getDb().select().from(s.posMappings),
+    eslestirilir ? getDb().select().from(s.posMappings) : [],
   ]);
   const month = resolveMonth(sp.ay, model);
   const sales = model.monthSales(month);
@@ -120,7 +124,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   // Eşleştirme penceresinin site seçenekleri: yalnız görünümde siteye bağlı bir şube varsa (siteBagli; satılan işletmede
   // e-ticaret yok, "site" sözü hiç çıkmaz). Satırın site kalemi, o ayın ürünsüz AsilPOS günlerinden (kalemin kimliği ve boyu;
   // perakende kimliği taşıyan mağaza satırı sayılmaz: siteden açılan ürüne bağlanmaz)
-  const siteBound = salesSiteBound(scope, branches);
+  const siteBound = eslestirilir && salesSiteBound(scope, branches);
   const siteByName = new Map<string, { siteMenuId: string; slot: "M" | "L" | null }>();
   if (siteBound) {
     const d = s.posDailySales;
@@ -193,7 +197,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     for (const gap of siteGaps(items, view.links)) if (wanted.has(gap.item.id)) siteItems[gap.item.id] = { item: gap.item, draft: newFromSiteDraft(gap, items, draftProducts, categories) };
   }
   // Bekleyen yeni ürün önerileri: aynı ad + boyda öneri varken ürün açılmaz (önce Onaylar'da onaylanır)
-  const pendingNew = await pendingNewProposalRows(getDb(), scope);
+  const pendingNew = eslestirilir ? await pendingNewProposalRows(getDb(), scope) : [];
   // Formda yalnız elle yazılanlar; kasa raporlarından gelenler formda "Kasadan" olarak ayrıca gösterilir. Form şubenin ay
   // satırını düzenler, Tümü'nün toplamını değil (toplam forma yazılıp kaydedilseydi öteki şubenin cirosu iki kez
   // sayılırdı; denetim 13 Kasım HM-02). "Tümü"de birden çok kasa açıkken form çizilmez, şube sorulur (aşağıda); tek kasada
@@ -212,7 +216,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   // Elle satırın yazılabileceği şubeler (docs/SUBE.md › Yazarken hangi şube): tek şubede o şube; "Tümü"de açık kasalar,
   // ayı AsilPOS'tan gelen şube hariç. Birden çoksa form şubeyi sorar, varsayılan yok
   // "Tümü"de ana para birimindeki kasalar (P4)
-  const tills = channel ? [] : scope === ALL_BRANCHES ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
+  const tills = channel ? [] : tumuMu(scope) ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
   // Ayı AsilPOS'tan gelen şube (çok şube: her kasa kendi geçiş günüyle) yazılamaz
   const writable = tills
     .filter((b) => monthSource(month, switchDayFor(model.ds.posSwitchDays ?? {}, b.id)) !== "asilpos")
@@ -459,6 +463,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
             pendingNew={pendingNew}
             siteBound={siteBound}
             siteItems={siteItems}
+            eslestirilir={eslestirilir}
             totals={{
               qty: sales.qty,
               revenue: sales.revenue,

@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { LafMark } from "@/components/brand";
 import { num } from "@/lib/format";
 import { getCurrentUser } from "@/server/auth/dal";
+import { yuzeyAcik } from "@/lib/yonetici-kapsami";
 import { loadPublicMenu } from "@/server/data/menu";
 import { siteUrl } from "@/server/site-link";
 
@@ -76,7 +77,10 @@ async function MenuContent({ searchParams }: { searchParams: PageProps<"/menu">[
   await connection();
   const sp = await searchParams;
   const menu = await loadPublicMenu();
-  const preview = !!sp.onizleme && (await getCurrentUser())?.role === "admin";
+  // yönetici-kapsamı: isletme önizleme kafe menüsünün (işletme geneli): kapsamlı yöneticide yalnız `anaIsletme` ile
+  const onizleyen = sp.onizleme ? await getCurrentUser() : null;
+  // yönetici-kapsamı: isletme QR menü önizlemesi
+  const preview = !!onizleyen && onizleyen.role === "admin" && yuzeyAcik(onizleyen, "isletme");
   // Müşterinin tam menüsü laffogato.net'tedir: alerjenler, fiyat listesinin tarihi ve satış durumu orada (bu sayfada
   // yok). Yayında değilken ya da gösterilecek ürün yokken müşteri oraya gider, "çok yakında" çıkmazında kalmaz;
   // yöneticinin önizlemesi (?onizleme) burada kalır. Yönlendirme akışın içinde olduğu için tarayıcıda yapılır.

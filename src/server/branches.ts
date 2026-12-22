@@ -7,7 +7,9 @@ import { cache } from "react";
 
 import { type BranchFeature, featureAudience, featureInScope, karaokeBranchOf } from "@/lib/branch-features";
 import { type BranchRow, type BranchScope, sortBranches } from "@/lib/branches";
+import { kapsamliMi, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
+import { istekTutucusu } from "./auth/istek-tutucusu";
 import { getDb, schema as s, type DB } from "./db";
 import { okumayiYinele } from "./db/retry";
 import { reachableUsers } from "./notify/reachable";
@@ -74,12 +76,41 @@ function silinmeAlani<T extends { deletedAt: Date | null }>(row: T): Omit<T, "de
  * veritabanı var. Liste her istekte okunur: üç-dört satırdır, istekler arası önbelleğe alınmaz ki yeni açılan şube her
  * ekranda hemen görünsün. Bir sunucu bileşeni çiziminde bir kez okunur (React cache; Genel bakış'ta yirmiden fazla
  * okuma birdi); eylemde, uçta ve betikte her çağrı yeniden okur (şubeyi açan eylem kendi yazdığını görür). Her çağırana
- * kendi kopyası gider (özellik dizisi dahil): biri listeyi, satırı ya da özelliklerini değiştirse öbürü etkilenmez
+ * kendi kopyası gider (özellik dizisi dahil): biri listeyi, satırı ya da özelliklerini değiştirse öbürü etkilenmez.
+ *
+ * Şubelerle sınırlı yöneticinin isteğinde yalnız onun şubeleri (docs/ROLLER.md › Şubelerle sınırlı yönetici): şube başına
+ * satır kuran ekranlar başka şubenin adını göstermez. Süzgeç yalnız listeleme içindir, yetki kararı oturumun kapsamından
+ * verilir. Kütüğün tamamı gereken yer (oturum, konsol, izin listesinin tümleyeni) `listBranchesTam` okur
  */
 export async function listBranches(db: DB = getDb()): Promise<BranchRow[]> {
   const pay = paylasilanKutuk.getStore();
   const okuma = pay && db === getDb() ? paylasilanOkuma(pay, db) : branchesOnce(db);
-  return (await okuma).map((b) => ({ ...b, features: b.features && [...b.features] }));
+  const kisi = await suzulecekKisi();
+  const rows = kisi ? (await okuma).filter((b) => kisi.subeKapsami!.includes(b.id)) : await okuma;
+  return rows.map((b) => ({ ...b, features: b.features && [...b.features] }));
+}
+
+/**
+ * Süzülmemiş kütük (docs/ROLLER.md › Şubelerle sınırlı yönetici): her çağrının üstünde `// yönetici-kapsamı: tam-kutuk <neden>`
+ * durur (tests/yonetici-kapsami-kaynak.test.ts, T6). Dönen satırlar kapsamlı yöneticinin ekranına ve yanıtına konmaz
+ */
+export async function listBranchesTam(db: DB = getDb()): Promise<BranchRow[]> {
+  return (await branchesOnce(db)).map((b) => ({ ...b, features: b.features && [...b.features] }));
+}
+
+/**
+ * Kütüğü süzecek kişi: isteğin tutucusundaki kapsamlı yönetici; yoksa null (süzülmez). Tutucusu kurulmamış bağlamda (betik,
+ * arka plan işi, makine ucu) süzülmez: orada kapsamlı yöneticinin oturumu zaten açılmaz (`KapsamTutucusuYok`). Oturum bu
+ * istekte henüz okunmadıysa (sayfa kütüğü kapıdan önce okudu) önce o okunur; okuma hata verirse süzülmemiş liste dönmez
+ */
+async function suzulecekKisi(): Promise<KapsamKisisi | null> {
+  const tutucu = istekTutucusu();
+  if (!tutucu) return null;
+  if (tutucu.kisi) return tutucu.kisi;
+  if (tutucu.okundu) return null;
+  const { requestUser } = await import("./auth/istek-kullanicisi");
+  const user = await requestUser();
+  return user && kapsamliMi(user) ? user : null;
 }
 
 /** `tekKutukle`'nin paylaşılan okuması (yalnız uygulamanın veritabanı; işlem ya da başka veritabanı her zamanki gibi okur) */

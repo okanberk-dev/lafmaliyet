@@ -254,7 +254,7 @@ test("ekran: Şube ayarları yeni kartları çizer; Komisyon aynı bileşen, şu
   assert.match(page, /<AsilposOldSecretCard branchId=\{branch\.id\} konsolUrl=\{konsolUrl\} \/>/, "öbür şubede kalan eski anahtar görünür");
   // "X şubesinde düzenle" bağlantısı kartı olan sayfaya çıkar: başka şube bu şubenin ayarını kullanıyorsa kart çizilir
   // Yabancı ve perakende şubede kart yok (KP-10, kartAcik); kafe Türkiye şubesinde koşul bugünkü gibi
-  assert.match(page, /\{kartAcik\("komisyon"\) && \(hasFeature\(branch, "yemek_karti"\) \|\| commission\.link\?\.sharedWith\.length\) \? \(/);
+  assert.match(page, /\{isletmeGeneli && kartAcik\("komisyon"\) && \(hasFeature\(branch, "yemek_karti"\) \|\| commission\.link\?\.sharedWith\.length\) \? \(/);
   // Komisyon ekranının kartı seçili şubenin, "Tümü"de varsayılan şubenin
   const komisyon = read("src/app/panel/komisyonlar/page.tsx");
   assert.match(komisyon, /const settingsBranch = tillBranches\(view\.branches\)\.find\(\(b\) => b\.id === view\.scope\)\?\.id \?\? DEFAULT_BRANCH_ID;/);

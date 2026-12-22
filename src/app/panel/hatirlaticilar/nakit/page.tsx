@@ -42,7 +42,7 @@ export default function CashPlanPage() {
  * hafta hafta İşletme geneli satırı (src/lib/cash-plan-branch.ts), "Firma geneli" kipinde firmanın planı
  */
 async function CashPlanContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/hatirlaticilar/nakit", { admin: true });
   if (kapali) {

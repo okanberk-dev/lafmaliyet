@@ -2,7 +2,7 @@ import "server-only";
 
 import { inArray } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { type BranchScope, tumuMu } from "@/lib/branches";
 import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, subeninParasi, type ParaDurumu } from "@/lib/para";
 import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI, yabanciParada } from "@/lib/yabanci-rapor";
@@ -40,7 +40,7 @@ function okumaKapsami(kapsam: BranchScope | undefined): Promise<KapsamDurumu> {
 export async function seciliPara(kapsam?: BranchScope): Promise<ParaBicimi> {
   const { scope, okunamadi } = await okumaKapsami(kapsam);
   if (okunamadi) return paraBicimi(null);
-  if (scope === ALL_BRANCHES) return ANA_PARA_BICIMI;
+  if (tumuMu(scope)) return ANA_PARA_BICIMI;
   return kapsamParasi(scope, await currentBranches());
 }
 
@@ -54,7 +54,7 @@ export async function seciliParaDurumu(kapsam?: BranchScope): Promise<ParaDurumu
   try {
     const { scope, okunamadi, hata } = await okumaKapsami(kapsam);
     if (okunamadi) throw new Error("şube kütüğü okunamadı; seçim Tümü'ye düştü", { cause: hata });
-    if (scope === ALL_BRANCHES) return { birim: kapsamParaBirimiKodu(scope, []) };
+    if (tumuMu(scope)) return { birim: kapsamParaBirimiKodu(scope, []) };
     return { birim: kapsamParaBirimiKodu(scope, await currentBranches()) };
   } catch (e) {
     // Ön getirme çiziminin bitişi okuma hatası değildir (src/server/istek-ani.ts): günlüğe yazılmaz, o çizim zaten atılır
@@ -130,7 +130,7 @@ export const PARA_BIRIMI_DEGISTI = "Şubenin para birimi bu arada değişti: say
  * şube atlanır (işletme geneli kayıt şube satırına bağlı değil)
  */
 export async function paraKaydiKilidi(tx: Islem, birim: string | null, ...subeler: (string | null | undefined)[]): Promise<void> {
-  const idler = [...new Set(subeler.filter((b): b is string => !!b && b !== ALL_BRANCHES))].sort();
+  const idler = [...new Set(subeler.filter((b): b is string => !!b && !tumuMu(b)))].sort();
   if (!idler.length) return;
   const satirlar = await tx
     .select({ id: s.branches.id, currency: s.branches.currency })

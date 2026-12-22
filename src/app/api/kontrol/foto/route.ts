@@ -4,7 +4,8 @@ import { z } from "zod";
 import { zFormBranch } from "@/lib/branches";
 import { MAX_PHOTO_BYTES, PHOTO_MIMES, UPLOADS_PER_HOUR, type PhotoMime } from "@/lib/photo-rules";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { ChecklistError, checkPhotoTarget, logAnswerActivity, writeChecklistAnswer, type WriteResult } from "@/server/data/checklists";
 import { sameOrigin } from "@/server/same-origin";
 import { deletePhoto, PhotoError, recentUploads, savePhoto } from "@/server/storage/photos";
@@ -32,12 +33,15 @@ const fields = z.object({
 
 const log = (what: string, id: number) => (e: unknown) => console.error(`[kontrol] ${what}`, id, e instanceof Error ? e.message : e);
 
-export async function POST(request: NextRequest) {
+export const POST = kapsamliRota(async function POST(request: NextRequest) {
   await connection();
   // Yol işleyicileri sunucu eylemlerinin köken denetimini almaz
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   // Proxy /api/kontrol'ü kapsamaz: giriş burada
   const me = await getCurrentUser();
+  // yönetici-kapsamı: sube liste ve kaydın şubesi yazımda denetlenir (checkPhotoTarget)
+  const kapsamKapali = kapsamKapisi(me, "sube");
+  if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
   // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez
   if (!can(me.role, "kayit.yaz")) return Response.json({ error: READ_ONLY_TEXT }, { status: 403 });
@@ -91,7 +95,8 @@ export async function POST(request: NextRequest) {
   }
   // Yeniden çekilen fotoğrafın eskisi yanıttan sonra
   const old = r.previousPhotoId;
+  // yönetici-kapsamı: kapali fırsatçı iş değil: yalnız bu yanıtın değişen fotoğrafı silinir
   if (old) after(() => deletePhoto(old).catch(log("eski fotoğraf silinemedi", old)));
   await logAnswerActivity(me, r);
   return Response.json({ ok: true, answer: r.answer, summary: r.summary, completedNow: r.completedNow });
-}
+});

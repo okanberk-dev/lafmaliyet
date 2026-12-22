@@ -54,6 +54,8 @@ export const ASIL_YONETICI_ISLERI = {
   yoneticiKilidi: "bir yöneticinin hesap kilidini açmak",
   yoneticiOturumlari: "bir yöneticinin oturumlarını kapatmak",
   yoneticiBaglantisi: "bir yöneticiye giriş ya da parola sıfırlama bağlantısı oluşturmak",
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md; src/lib/yonetici-kapsami.ts): kapsamı yalnız asıl yönetici konsolda yazar
+  yoneticiKapsami: "bir yöneticinin şubelerini değiştirmek",
 } as const;
 
 export type AsilYoneticiIsi = keyof typeof ASIL_YONETICI_ISLERI;
@@ -82,6 +84,21 @@ export function isAnaAdminEmail(email: string | null | undefined, env: Env = pro
 export function asilHesapRet(me: { role: string; email: string }, target: { email: string }, is: AsilYoneticiIsi, env: Env = process.env): string | null {
   return isAnaAdminEmail(target.email, env) && !isAnaAdmin(me, env) ? yalnizAsilYonetici(is) : null;
 }
+
+/** Asıl yöneticinin adresi ortam değişkeninden mi (LADMIN_ANA_ADMIN), kodun varsayılanından mı okunuyor (anaAdminEmail'in kuralı) */
+export function asilAdresKaynagi(env: Env = process.env): "ortam" | "varsayilan" {
+  return env.LADMIN_ANA_ADMIN?.trim().includes("@") ? "ortam" : "varsayilan";
+}
+
+/** Konsol › Yöneticiler'in altındaki satır: adres nereden okunuyor (değeri yazılmaz) */
+export const ASIL_ADRES_KAYNAGI_METNI = {
+  ortam: "Asıl yönetici adresi Vercel ayarından okunuyor (LADMIN_ANA_ADMIN).",
+  varsayilan:
+    "Asıl yönetici adresi kodun varsayılanından okunuyor. Asıl yöneticiyi başka bir hesaba devretmeden önce Vercel'de LADMIN_ANA_ADMIN'i bugünkü adrese sabitleyin (docs/DEPLOY.md › Asıl yöneticiyi başka hesaba devretmek).",
+} as const;
+
+/** Asıl yöneticinin satırında şube seçimi yerine */
+export const ASIL_HER_SUBE = "Asıl yönetici her şubeyi görür; sınırlanmaz.";
 
 /** Hiçbir hesabın adresi asıl yöneticinin adresine çevrilemez; o adresle yeni hesap açılamaz */
 export const ASIL_ADRES_ALINAMAZ = "Bu adres asıl yöneticinin; başka bir hesaba verilemez";

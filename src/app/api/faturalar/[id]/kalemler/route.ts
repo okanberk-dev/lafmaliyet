@@ -3,27 +3,32 @@ import { connection } from "next/server";
 
 import type { InvoiceLinesResponse } from "@/lib/invoice-lines";
 import { can } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { getDb, schema as s } from "@/server/db";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 
 /**
  * Faturanın kalemleri (yalnız yönetici): e-fatura belgesinden (UBL) ya da Paraşüt gider faturasından okunanlar,
  * hammaddeye bağlıysa hangi hammadde ve çarpan. Fatura penceresi açılınca istenir.
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = kapsamliRota(async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   const me = await getCurrentUser();
+  // yönetici-kapsamı: sube faturanın şubesi aşağıda denetlenir (satirGorunur)
+  const kapsamKapali = kapsamKapisi(me, "sube");
+  if (kapsamKapali) return kapsamKapali;
   // Yalnız yönetici (`muhasebe.oku`)
   if (!me || !can(me.role, "muhasebe.oku")) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return Response.json({ error: "Geçersiz fatura" }, { status: 400 });
   const db = getDb();
   const [inv] = await db
-    .select({ eInvoiceId: s.invoices.eInvoiceId, externalId: s.invoices.externalId, ublReadAt: s.invoices.ublReadAt })
+    .select({ eInvoiceId: s.invoices.eInvoiceId, externalId: s.invoices.externalId, ublReadAt: s.invoices.ublReadAt, branchId: s.invoices.branchId })
     .from(s.invoices)
     .where(eq(s.invoices.id, id))
     .limit(1);
-  if (!inv) return Response.json({ error: "Fatura bulunamadı" }, { status: 404 });
+  if (!inv || !satirGorunur(inv.branchId, me)) return Response.json({ error: "Fatura bulunamadı" }, { status: 404 });
   const rows = await db.select().from(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, id)).orderBy(asc(s.parasutBillLines.id));
   const keys = [...new Set(rows.map((r) => r.productKey))];
   const links = keys.length
@@ -55,4 +60,4 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     pending: Boolean(inv.eInvoiceId && !inv.externalId && !inv.ublReadAt),
   };
   return Response.json(body, { headers: { "Cache-Control": "private, no-store" } });
-}
+});

@@ -605,7 +605,7 @@ test("Komisyon ekranı: markası belirsiz satırı ve şube görünümünün not
   assert.match(page, /branchCommissionShare\(report, branch, month\)/);
   const data = read("src/server/data/commission.ts");
   // Hafif yol işletmenin raporuyla; Komisyon alanının şube kipinde şubenin satışı olan kanallara süzülür (şube ayrımı parça 4)
-  assert.match(data, /const all = await withBranchScope\(ALL_BRANCHES, async \(\) => buildCommissionReport\(await loadCommissionInput\(\{ resolveNames: false, today \}\)\)\);\s*if \(scope === ALL_BRANCHES\) return all;/);
+  assert.match(data, /const all = await withBranchScope\(ALL_BRANCHES, async \(\) => buildCommissionReport\(await loadCommissionInput\(\{ resolveNames: false, today \}\)\)\);\s*if \(tumuMu\(scope\)\) return all;/);
   assert.match(data, /return scopeCommissionReport\(all, branch\);/);
   // Para tablosu (P4): "Tümü" ana para birimindeki şubeleri toplar
   assert.match(data, /\.where\(andWhere\(gte\(s\.cashReports\.date, fromDay\), paraBranchWhere\(s\.cashReports\.branchId, scope, known\)\)\)/);

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, gte, lte } from "drizzle-orm";
 
-import { ALL_BRANCHES, kapsamKasalari } from "@/lib/branches";
+import { kapsamKasalari, tumuMu } from "@/lib/branches";
 import type { MonthField } from "@/lib/calc/types";
 import { businessDate } from "@/lib/cash-report";
 import { cellReader } from "@/lib/kiyas";
@@ -45,7 +45,7 @@ export interface BranchCompareData {
  * kanal seçiliyse) null.
  */
 export async function loadBranchCompare(lastMonth: string, span: number, now: Date = new Date()): Promise<BranchCompareData | null> {
-  await requireAdmin();
+  await requireAdmin("sube");
   const db = getDb();
   const today = businessDate(now);
   const current = today.slice(0, 7);
@@ -123,6 +123,6 @@ export async function loadBranchCompare(lastMonth: string, span: number, now: Da
     current,
     branches: branches.map((b) => ({ id: b.id, name: b.name, openedOn: b.openedOn })),
     periods: branchCompare(input, months),
-    only: compareScope === ALL_BRANCHES ? null : (branches[0]?.name ?? null),
+    only: tumuMu(compareScope) ? null : (branches[0]?.name ?? null),
   };
 }

@@ -55,7 +55,7 @@ async function resync(): Promise<boolean> {
  */
 export async function advanceSiteOrder(input: z.input<typeof zStage>) {
   return attempt<StageResult>(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     // Şube özelliği (docs/SUBE.md › Şube özellikleri): uygulama siparişi kapalı şubeye kilitli personel çağıramaz
     await assertStaffFeature(me, "siparis");
     const data = zStage.parse(input);

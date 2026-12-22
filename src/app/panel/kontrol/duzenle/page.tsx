@@ -9,6 +9,7 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadChecklistTemplates } from "@/server/data/checklists";
 import { photoStorage } from "@/server/storage/photos";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 
 import { KontrolTabs } from "../tabs";
 import { TemplatesClient } from "./templates-client";
@@ -35,7 +36,7 @@ export default function ChecklistTemplatesPage() {
 }
 
 async function TemplatesContent() {
-  await requireAdmin();
+  const sinirli = kapsamliMi(await requireAdmin("sube"));
   // Şube seçiliyken o şubenin ve bütün şubelerin listeleri (şube ayrımı, 27 Kasım 2026; Kontrol listeleri gibi `scoped`):
   // önceden Marina seçiliyken Tuzla'ya özel listeler de düzenlenebilir görünüyordu. "Tümü"de hepsi
   const [templates, all, scope] = await Promise.all([loadChecklistTemplates({ scoped: true }), listBranches(), currentBranchScope()]);
@@ -58,6 +59,9 @@ async function TemplatesContent() {
         templates={templates.map((t) => ({
           id: t.id,
           name: t.name,
+          // Ortak liste bütün şubelere uygulanır: şubelerle sınırlı yönetici okur, değiştirmez
+          // yönetici-kapsamı: genel ortak liste salt okunur
+          ...(sinirli && t.branchId === null ? { salt: true } : {}),
           branchName: t.branchId ? (nameOf.get(t.branchId) ?? t.branchId) : null,
           opensAt: t.opensAt,
           dueAt: t.dueAt,
@@ -70,7 +74,8 @@ async function TemplatesContent() {
         }))}
         branches={branches}
         // Yeni liste seçili şubeyle başlar (şube kapsamı C P2-12); "Tümü"de bütün şubeler
-        defaultBranchId={branches.some((b) => b.id === scope) ? scope : ""}
+        defaultBranchId={branches.some((b) => b.id === scope) ? scope : sinirli && branches.length === 1 ? branches[0].id : ""}
+        ortakYok={sinirli}
       />
     </>
   );

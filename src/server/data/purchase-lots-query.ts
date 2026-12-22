@@ -9,6 +9,7 @@ import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 import { cafeCategory } from "@/server/invoice-category-where";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { kapsamKosuluOrtak } from "@/server/kapsam-kosulu";
 
 /** Alt sorgunun takma adları: dış sorgu da parasut_product_links'i birleştirir (queryPurchaseLots), adlar karışmasın */
 const HOLD_ALIAS = "suspect_hold";
@@ -192,7 +193,7 @@ export async function queryHeldPurchases(db: DB): Promise<HeldPurchase[]> {
     .from(bl)
     .innerJoin(inv, eq(inv.id, bl.invoiceId))
     .innerJoin(ln, eq(ln.productKey, bl.productKey))
-    .where(and(cafeCategory(inv.category), suspectFactorLine(bl)))
+    .where(and(cafeCategory(inv.category), suspectFactorLine(bl), kapsamKosuluOrtak(inv.branchId)))
     .groupBy(month, ln.ingredientId);
   return rows.map((r) => ({ month: r.month, ingredientId: r.ingredientId, invoices: r.invoices, rejected: r.rejected }));
 }

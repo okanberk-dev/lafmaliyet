@@ -6,7 +6,7 @@
 
 import { logPerson, sameName, type LogAccount } from "./activity-person";
 import { activityViaView } from "./activity-via";
-import { ALL_BRANCHES } from "./branches";
+import { tumuMu } from "./branches";
 import { csvText } from "./csv";
 import { dateTimeTR } from "./format";
 import { activityActionLabel } from "./import-labels";
@@ -89,7 +89,7 @@ export function logBranchLabeler(branches: readonly { id: string; name: string; 
   const manyBranches = branches.filter((b) => b.active).length > 1;
   return (id: string | null): string | null => {
     if (!manyBranches) return null;
-    if (scope === ALL_BRANCHES) return id ? (branchNames.get(id) ?? id) : null;
+    if (tumuMu(scope)) return id ? (branchNames.get(id) ?? id) : null;
     return id ? null : "İşletme geneli";
   };
 }

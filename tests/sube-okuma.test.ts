@@ -117,9 +117,9 @@ test("kasadan faturalı alımlar: ekranlar seçili şubeyle süzer, e-posta öze
 
 test("cari: zil sayısı şubeyi sayar, liste süzülmez", () => {
   const digest = read("src/server/notify/digest.ts");
-  assert.match(digest, /cari: cariSummary\(index, single\)/);
+  assert.match(digest, /cari: ortak \? cariSummary\(index, single\) : BOS_CARI/);
   assert.match(digest, /const kasaLines = single \? index\.kasaPending\.filter\(\(l\) => l\.branchId === single\) : index\.kasaPending;/);
-  assert.match(digest, /const hints = cariHints\(index, invoices, debts, subeParasi\(null\)\);/);
+  assert.match(digest, /const hints = cariHints\(ortak \? index : \{ \.\.\.index, strong: \[\] \}, invoices, debts, subeParasi\(null\)\);/);
   assert.match(read("src/app/panel/tedarikciler/page.tsx"), /tillRowsInScope\(index\.kasaPending, scope, branches\)/);
   assert.match(read("src/app/panel/tedarikciler/[cari]/page.tsx"), /kasa: tillRowsInScope\(data\.kasa, scope, branches\)/);
 });
@@ -128,13 +128,13 @@ test("karaoke: kilitli personelin eylemleri, canlı uç, Bugün ve bildirim kara
   assert.equal(karaokeBranchOf(DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }))), "tuzla");
   const actions = read("src/server/actions/karaoke.ts");
   // requireUser çağıran her uç hemen ardından karaokenin şubesini sorar
-  const users = actions.match(/const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;\n\s+await assertKaraokeBranch\(me\);/g) ?? [];
-  const all = actions.match(/const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/g) ?? [];
+  const users = actions.match(/const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;\n\s+await assertKaraokeBranch\(me\);/g) ?? [];
+  const all = actions.match(/const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/g) ?? [];
   assert.equal(users.length, all.length);
   assert.equal(all.length, 9);
   assert.match(actions, /if \(at === null \|\| \(await staffBranchRefusal\(me, at\)\)\) throw new UserError\(KARAOKE_ELSEWHERE\);/);
   const live = read("src/app/api/canli/route.ts");
-  assert.match(live, /const karaokeHere = canOpen\(me\.role, "\/panel\/karaoke"\) && featureInScope\("karaoke", scope, branchRows\);/);
+  assert.match(live, /const karaokeHere = canOpenFor\(me, "\/panel\/karaoke"\) && featureInScope\("karaoke", scope, branchRows\);/);
   assert.match(live, /karaokeHere \? loadSessions\(from, to, \{ admin: me\.role === "admin" \}\) : Promise\.resolve\(\[\]\)/);
   assert.match(live, /const deleteAsks = karaokeHere \? asks : \[\];/);
   assert.match(live, /const here = `k\$\{karaokeHere \? 1 : 0\}\$\{ordersHere \? 1 : 0\}\$\{callsHere \? 1 : 0\}`;/, "özellik ETag'te");
@@ -148,7 +148,7 @@ test("karaoke: kilitli personelin eylemleri, canlı uç, Bugün ve bildirim kara
 
 test("personelin özel günleri: liste ve çakışma kişinin şubesinin günleriyle (her tür; şube kapsamı C P1-10)", () => {
   const src = read("src/server/staff-special.ts");
-  assert.match(src, /or\(isNull\(s\.specialDays\.branchId\), eq\(s\.specialDays\.branchId, scope\)\)/);
+  assert.match(src, /const sube = branchWhere\(s\.specialDays\.branchId, scope\);\n\s+return sube && or\(isNull\(s\.specialDays\.branchId\), sube\);/);
   assert.equal((src.match(/specialScopeWhere\(scope\)/g) ?? []).length, 2, "liste ve çakışma");
   assert.match(read("src/server/actions/special-days-staff.ts"), /await currentBranchScope\(\),/);
   // Personelin Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): liste çekirdekte kalır, sayfa yalnız yönlenir

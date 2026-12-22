@@ -202,7 +202,8 @@ test("kilit sırası: yeni ürün açan her yol önce menü kilidini, sonra yeni
   const actions = read("src/server/actions/sale-item-branches.ts");
   for (const fn of ["setProductBranch", "setPanelBranchPrice", "cancelPanelBranchPriceRow"]) {
     const body = actions.slice(actions.indexOf(`export async function ${fn}`));
-    assert.ok(body.indexOf("await requireAdmin()") > 0 && body.indexOf("await requireAdmin()") < body.indexOf("await lockMenu(tx);"), `${fn}: yönetici`);
+    const kapi = body.search(/await requireAdmin\((?:"\w+")?\)/);
+    assert.ok(kapi > 0 && kapi < body.indexOf("await lockMenu(tx);"), `${fn}: yönetici`);
     const write = ["setSaleItemBranches(tx", "writePanelBranchPrice(tx", "cancelPanelBranchPrice(tx"].map((x) => body.indexOf(x)).filter((i) => i > 0)[0];
     assert.ok(body.indexOf("await lockMenu(tx);") < write, `${fn}: önce menü kilidi`);
     assert.match(body, /logActivity\(me, "[^"]+", [^\n]*\{ branchId: d\.branchId \}\)/, `${fn}: işlem geçmişine şubesiyle`);

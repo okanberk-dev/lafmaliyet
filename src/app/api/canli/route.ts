@@ -4,11 +4,12 @@ import { featureInScope } from "@/lib/branch-features";
 import { needsCatchUp } from "@/lib/karaoke/freshness";
 import type { LiveResponse } from "@/lib/live";
 import { todayTR } from "@/lib/reminders";
-import { canOpen } from "@/lib/roles";
+import { canOpenFor, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { awaitingUntil } from "@/lib/site-orders/follow";
 import { siteErrorFor } from "@/lib/staff-errors";
 import { kontrolOutcome } from "@/lib/job-health";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { pendingKaraokeAsks } from "@/server/data/karaoke-requests";
 import { getDb } from "@/server/db";
@@ -39,16 +40,23 @@ import { ordersVersion, readOrdersSnapshot, readOrdersState } from "@/server/sit
 
 /** Yanıttan sonraki işler (gün sonu, kontrol listesi, karaoke e-postaları) bu sürede biter; tanımsızken plan varsayılanı keserdi */
 export const maxDuration = 60;
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   await connection();
   const headers = { "Cache-Control": "private, no-cache" };
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "Giriş gerekli" }, { status: 401, headers });
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md › Şubelerle sınırlı yönetici): kabuk her sayfada sorar ("kendi"); saha verisi
+  // yalnız ona açık ekranların (canOpenFor) ve kendi şubelerinde açık özelliğin, kendi hatırlatıcıları gelir. Yanıttan sonraki firma geneli işler (gün sonu,
+  // kontrol listesi ve karaoke e-postaları) onun isteğinde çalışmaz: onları cron ve öbür hesapların istekleri yapar
+  const kapali = kapsamKapisi(me, "kendi");
+  if (kapali) return kapali;
+  const kapsamli = kapsamliMi(me);
   const today = todayTR();
   // Şube kapsamı ve kütük de aynı turda (kütük kapsamın belleğinden: istekte bir kez okunur)
   const [karaoke, marker, orders, scope, branchRows] = await Promise.all([readKaraokeLive(), remindersMarker(me.id), ordersVersion(), currentBranchScope(), currentBranches()]);
   const linked = Boolean(karaokeSecret());
-  if (linked && needsCatchUp(karaoke.sync, Date.now())) {
+  // yönetici-kapsamı: kapali fırsatçı iş kapsamlı yöneticinin isteğinde çalışmaz
+  if (!kapsamli && linked && needsCatchUp(karaoke.sync, Date.now())) {
     after(async () => {
       try {
         const r = await ensureKaraokeFresh({ state: karaoke.sync });
@@ -61,7 +69,8 @@ export async function GET(request: NextRequest) {
   // Kontrol listesi hatırlatmaları (docs/KONTROL-LISTELERI.md § 6): açık bir sekme sorduğunda, yanıttan sonra, sunucu
   // örneği başına en çok 5 dakikada bir, yalnız günde 4 bildirim saatinin ilk saatinde (10:00, 14:00, 18:00, 22:00).
   // GitHub işi yoğunlukta saatlerce gecikebildiği için asıl tetikleyici bu
-  if (claimChecklistAlertPoll()) {
+  // yönetici-kapsamı: kapali fırsatçı iş kapsamlı yöneticinin isteğinde çalışmaz
+  if (!kapsamli && claimChecklistAlertPoll()) {
     after(async () => {
       const startedAt = new Date();
       try {
@@ -76,7 +85,8 @@ export async function GET(request: NextRequest) {
     });
   }
   // Karaoke e-postaları (docs/KARAOKE.md › Hatırlatma e-postası, Personel e-postaları): aynı düzen, site bağlıysa
-  if (linked && claimKaraokeMailPoll()) {
+  // yönetici-kapsamı: kapali fırsatçı iş kapsamlı yöneticinin isteğinde çalışmaz
+  if (!kapsamli && linked && claimKaraokeMailPoll()) {
     after(async () => {
       const startedAt = new Date();
       const none = { sent: 0, failed: 0 };
@@ -97,7 +107,8 @@ export async function GET(request: NextRequest) {
   }
   // Pavo'yu bekleyen AsilPOS gün sonu (docs/ASILPOS.md › Pavo'yu bekler): AsilPOS günü yeniden göndermediyse bekleme dolunca
   // yöneticinin ve çalışanların e-postası buradan gider (en çok 5 dakikada bir; bekleyen gün yoksa tek sorgu)
-  if (claimAsilposWaitPoll()) {
+  // yönetici-kapsamı: kapali fırsatçı iş kapsamlı yöneticinin isteğinde çalışmaz
+  if (!kapsamli && claimAsilposWaitPoll()) {
     after(async () => {
       try {
         const days = await finishWaitingDayEnds(getDb(), new Date(), { deadlineAt: Date.now() + 25_000 });
@@ -115,15 +126,16 @@ export async function GET(request: NextRequest) {
   // Saha verisi yalnız ekranı açabilene (docs/ROLLER.md): Karaoke'yi ya da Siparişler'i açamayan role canlı
   // uç da oturum, silme isteği, sipariş ve çağrı vermez (yanıt 200, listeler boş: kabuk bağlantı hatası göstermez).
   // Müdürde kapsam şubesine kilitli (seçici çerezi yok sayılır)
-  const karaokeHere = canOpen(me.role, "/panel/karaoke") && featureInScope("karaoke", scope, branchRows);
-  const ordersHere = canOpen(me.role, "/panel/siparisler") && featureInScope("siparis", scope, branchRows);
-  const callsHere = canOpen(me.role, "/panel/siparisler") && featureInScope("garson", scope, branchRows);
+  const karaokeHere = canOpenFor(me, "/panel/karaoke") && featureInScope("karaoke", scope, branchRows);
+  const ordersHere = canOpenFor(me, "/panel/siparisler") && featureInScope("siparis", scope, branchRows);
+  const callsHere = canOpenFor(me, "/panel/siparisler") && featureInScope("garson", scope, branchRows);
   const here = `k${karaokeHere ? 1 : 0}${ordersHere ? 1 : 0}${callsHere ? 1 : 0}`;
   // Kişi de ETag'te: aynı tarayıcıda başka hesapla girilince önceki kişinin yanıtı 304 ile onaylanmaz
   const etag = `W/"${version}.o${orders}.${marker}.${here}.${today}.u${me.id}.${me.role}"`;
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { ...headers, ETag: etag } });
   const { from, to } = liveWindow();
   const [sessions, asks, reminders, publicKey, snapshot, ordersState] = await Promise.all([
+    // yönetici-kapsamı: sube karaoke yalnız kişinin şubesindeyse okunur (karaokeHere)
     karaokeHere ? loadSessions(from, to, { admin: me.role === "admin" }) : Promise.resolve([]),
     // Sayaç silme istekleri (E-15): istek açılınca, geri çekilince ve karara bağlanınca karaoke sayacı artar (ETag)
     pendingKaraokeAsks(),
@@ -171,4 +183,4 @@ export async function GET(request: NextRequest) {
     push: { publicKey },
   };
   return Response.json(body, { headers: { ...headers, ETag: etag } });
-}
+});

@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
+import { ALL_BRANCHES } from "@/lib/branches";
 import type { AllocationLine } from "@/lib/cari/account";
 import { EPS, round2 } from "@/lib/cari/balance";
 import { KASA_DEBT_DAYS, kasaMatches, type KasaFound } from "@/lib/cari/match";
@@ -13,6 +14,7 @@ import { addDays } from "@/lib/reminders";
 import { UserError } from "@/server/actions/util";
 import { KASA_AYRI_KEY, KASA_AYRI_LIMIT, loadKasaHandled } from "@/server/data/cari";
 import { schema as s } from "@/server/db";
+import { kapsamKosulu } from "@/server/kapsam-kosulu";
 
 import { checkPast, deleteEntry, writePayment, type Actor, type Card, type PaymentResult } from "./entries";
 import { lockCard, resettle, type Tx } from "./settle";
@@ -82,7 +84,7 @@ export async function kasaCheck(tx: Tx, card: Pick<Card, "name" | "aliases">, da
       .from(s.cashOuts)
       .leftJoin(s.expenseEntries, eq(s.expenseEntries.cashOutId, s.cashOuts.id))
       .leftJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
-      .where(and(gte(s.cashOuts.date, from), lte(s.cashOuts.date, to))),
+      .where(and(gte(s.cashOuts.date, from), lte(s.cashOuts.date, to), kapsamKosulu(s.cashOuts.branchId, ALL_BRANCHES))),
     loadKasaHandled(tx),
   ]);
   return kasaMatches(lines, { keys, handled, from, to, kinds: ["teslim", "harcama"] }).map((l) => ({

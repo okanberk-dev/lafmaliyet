@@ -728,7 +728,10 @@ export function SalesTable({
   pendingNew,
   siteBound,
   siteItems,
+  eslestirilir = true,
 }: {
+  /** Ürün eşleştirme açık mı: şubelerle sınırlı yöneticide yalnız bütün Türk lirası şubeleri onunsa (ad hafızası ve katalog ortak) */
+  eslestirilir?: boolean;
   rows: SalesRow[];
   products: ProductOption[];
   /** POS adı hafızası (Satır ekle penceresinde "otomatik bağlanacak" ipucu için) */
@@ -786,7 +789,7 @@ export function SalesTable({
   const [bulkBusy, setBulkBusy] = useState(false);
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const scale = useMemo(() => marginScale(serverRows.filter(inMarginScale).map((r) => r.margin)), [serverRows]);
-  const suggestions = useMemo(() => collectSuggestions(rows, products), [rows, products]);
+  const suggestions = useMemo(() => (eslestirilir ? collectSuggestions(rows, products) : []), [rows, products, eslestirilir]);
   /** Rapora yanlışlıkla girmiş toplam satırları ("TOPLAM 2.543 441.955"): ciroyu iki kez sayar (yalnız ModPOS listesi) */
   const summaryRows = rows.filter((r) => r.asilposDays === null && isSummaryRow(r.posName));
   const hasAsilpos = rows.some((r) => r.asilposDays !== null);
@@ -975,6 +978,20 @@ export function SalesTable({
         <span className={cn(MATCH_BTN, "cursor-default", MATCH_TONE.perakende)} title="Kasanın mağaza kataloğundan gelen ürün; menüye bağlanmaz, eşleşmeyen sayılmaz">
           <Store size={13} className="shrink-0" aria-hidden="true" />
           <span className="truncate">Mağaza ürünü</span>
+        </span>
+      );
+    if (!eslestirilir)
+      return (
+        <span className={cn(MATCH_BTN, "cursor-default", MATCH_TONE[status])} title="Ürün eşleştirme bütün şubelerin ortak kaydıdır; bütün şubeleri gören yönetici yapar">
+          {status === "service" ? (
+            <span className="truncate">HİZMET</span>
+          ) : status === "legacy" ? (
+            <span className="truncate">Eski ürün · tahmini</span>
+          ) : product ? (
+            <NameSize name={product.name} size={product.size} />
+          ) : (
+            <span className="truncate">{r.productLabel ?? "Eşleşmedi"}</span>
+          )}
         </span>
       );
     return (

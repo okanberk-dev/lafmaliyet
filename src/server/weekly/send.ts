@@ -39,6 +39,7 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { isProductionRuntime } from "@/server/jobs/alerts";
 import { capped } from "@/server/jobs/capped";
+import { yoneticiKitlesi } from "@/server/notify/reachable";
 import { isEmailConfigured, resolveFrom, sendEmail, sendFailureText } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { renderWeekly } from "@/server/notify/weekly-template";
@@ -76,13 +77,15 @@ async function loadWeeklyHistory(key: string = WEEKLY_HISTORY_KEY): Promise<Week
 
 /**
  * Alıcılar: etkin yöneticilerin giriş e-postaları (daveti kabul edilmemiş hesap hariç). Bildirim adresleri (muhasebeci
- * olabilir) almaz: e-posta kâr ve kasa rakamları taşır, personel maliyet görmez (src/lib/roles.ts).
+ * olabilir) almaz: e-posta kâr ve kasa rakamları taşır, personel maliyet görmez (src/lib/roles.ts). `subeId`: yabancı para
+ * birimli şubenin özeti (şubelerle sınırlı yönetici yalnız o şube onunsa); verilmezse işletme geneli özet (yalnız bütün Türk
+ * lirası şubeleri onunsa)
  */
-export async function weeklyRecipients(): Promise<{ name: string; email: string }[]> {
+export async function weeklyRecipients(subeId: string | null = null): Promise<{ name: string; email: string }[]> {
   const rows = await getDb()
     .select({ name: s.users.name, email: s.users.email, passwordHash: s.users.passwordHash })
     .from(s.users)
-    .where(and(eq(s.users.role, "admin"), eq(s.users.active, true)))
+    .where(and(eq(s.users.role, "admin"), eq(s.users.active, true), yoneticiKitlesi(subeId)))
     .orderBy(s.users.id);
   return rows.filter((r) => !isPendingInvite(r.passwordHash)).map((r) => ({ name: r.name, email: r.email }));
 }
@@ -227,7 +230,7 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
   if (state === "sent" || state === "busy" || state === "unknown") return;
   const { summary, allFailed } = await buildForeignWeekly(now, sube, { budgetMs: Math.min(WEEKLY_COLLECT_MS, deadlineAt - Date.now() - WEEKLY_SEND_MS - 500) });
   if (allFailed) return void console.error("[haftalik]", sube.id, "hiçbir bilgi okunamadı");
-  const [recipients, notify] = await Promise.all([weeklyRecipients(), loadNotifySettings()]);
+  const [recipients, notify] = await Promise.all([weeklyRecipients(sube.id), loadNotifySettings()]);
   if (!recipients.length || deadlineAt - Date.now() < 1_500) return;
   // Yalnız bu şubeyi anlatır: şubenin markasıyla (işletme geneli özet kafelerin markasıyla kalır)
   const marka = epostaMarkasi(sube);

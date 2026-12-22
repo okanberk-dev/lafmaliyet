@@ -159,7 +159,7 @@ test("korunan eylemler requireAnaAdmin(iş) ile; updateBranch yalnız açık / k
   for (const [file, name, is] of KORUNAN) assert.match(body(file, name), new RegExp(`requireAnaAdmin\\("${is}"\\)`), `${name}: ${is}`);
   const update = body("src/server/actions/branches.ts", "updateBranch");
   // Öteki alanlar her yöneticide; konsolun oturumu (asıl yönetici) da geçer
-  assert.match(update, /const me = \(await getYonetimUser\(\)\) \?\? \(await requireAdmin\(\)\);/, "öteki alanlar her yöneticide");
+  assert.match(update, /const me = \(await getYonetimUser\(\)\) \?\? \(await requireAdmin\((?:"\w+")?\)\);/, "öteki alanlar her yöneticide");
   // Verilmeyen alanın eskisi kalır: değişmeyen alan asıl yönetici sormaz
   assert.match(update, /active: d\.active \?\? mevcut\.active,/);
   assert.match(update, /posSource: d\.posSource \?\? mevcut\.posSource,/);
@@ -228,7 +228,7 @@ test("yönetici hesabı: her kullanıcı eylemi requireAnaAdmin'i parola sorusun
     const m = guard.exec(b);
     assert.ok(m, `${name}: yönetici hesabı kapısı yok`);
     // Konsolun oturumu (asıl yönetici) varsa onunla, yoksa panelin yönetici kapısı
-    assert.match(b, /(?:const konsol = await getYonetimUser\(\);\s*const me = konsol \?\? \(await requireAdmin\(\)\);|const me = \(await getYonetimUser\(\)\) \?\? \(await requireAdmin\(\)\);)/, `${name}: konsol oturumu`);
+    assert.match(b, /(?:const konsol = await getYonetimUser\(\);\s*const me = konsol \?\? \(await requireAdmin\((?:"\w+")?\)\);|const me = \(await getYonetimUser\(\)\) \?\? \(await requireAdmin\((?:"\w+")?\)\);)/, `${name}: konsol oturumu`);
     for (const later of ["requireStepUp(", ".update(s.users)", ".delete(s.users)", ".insert(s.users)", "issueUserToken(", "expireUserTokens("]) {
       const at = b.indexOf(later);
       if (at >= 0) assert.ok(at > m.index, `${name}: ${later} kapıdan sonra`);
@@ -241,12 +241,12 @@ test("yönetici hesabı: her kullanıcı eylemi requireAnaAdmin'i parola sorusun
   // Son yönetici kuralı aynen (saveUser, setUserActive, deleteUser)
   for (const name of ["saveUser", "setUserActive", "deleteUser"]) assert.ok(body("src/server/actions/settings.ts", name).includes('throw new UserError("En az bir aktif yönetici kalmalı")'), name);
   // emailAccess konsoldan da (Giriş bilgileri penceresi): mühürlü kopya ya da bağlantı anahtarı ister, yönetici kapısı aynı
-  assert.match(body("src/server/actions/invites.ts", "emailAccess"), /const me = \(await getYonetimUser\(\)\) \?\? \(await requireAdmin\(\)\);/);
+  assert.match(body("src/server/actions/invites.ts", "emailAccess"), /const me = \(await getYonetimUser\(\)\) \?\? \(await requireAdmin\((?:"\w+")?\)\);/);
   // Eylem kapısı taraması: yönetici kapısı (requireAdmin) ve asıl yönetici kapısı (requireAnaAdmin, yönetici sayılır)
   for (const [file, name] of YONETICI) {
     const gates = actionGatesOf(ROOT, file).find((g) => g.name === name)?.gates ?? [];
-    assert.ok(gates.some((g) => g.kind === "requireAdmin" && g.args.length === 0), `${name}: requireAdmin()`);
-    assert.ok(gates.some((g) => g.kind === "requireAdmin" && g.args.length === 1), `${name}: requireAnaAdmin(iş)`);
+    assert.ok(gates.some((g) => g.kind === "requireAdmin" && (g.args.length === 0 || g.args[0] === "sube")), `${name}: requireAdmin()`);
+    assert.ok(gates.some((g) => g.kind === "requireAdmin" && g.args.length === 1 && g.args[0] !== "sube"), `${name}: requireAnaAdmin(iş)`);
   }
 });
 

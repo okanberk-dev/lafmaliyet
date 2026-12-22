@@ -2,7 +2,8 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { CLIENT_BODY_MAX, clientErrorEntry, CLIENT_KINDS, type ClientKind } from "@/lib/error-log";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { reportError } from "@/server/errors/store";
 import { sameOrigin } from "@/server/same-origin";
@@ -27,11 +28,14 @@ const schema = z.object({
 
 const reply = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 
-export async function POST(request: Request) {
+export const POST = kapsamliRota(async function POST(request: Request) {
   await connection();
   if (!sameOrigin(request)) return reply(403);
   if (Number(request.headers.get("content-length") ?? 0) > CLIENT_BODY_MAX) return reply(413);
   const me = await getCurrentUser();
+  // yönetici-kapsamı: kendi kapsamlı yöneticiye açık
+  const kapsamKapali = kapsamKapisi(me, "kendi");
+  if (kapsamKapali) return kapsamKapali;
   if (!me) return reply(401);
   if (!limiter.hit(String(me.id))) return reply(429);
   let raw: string;
@@ -49,4 +53,4 @@ export async function POST(request: Request) {
   }
   void reportError(clientErrorEntry(body, request.headers.get("user-agent")));
   return reply(204);
-}
+});

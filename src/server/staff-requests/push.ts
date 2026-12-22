@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { after } from "next/server";
 
 import { decisionPushText, DECISION_PUSH_STATUSES, isDecisionPushStatus } from "@/lib/istek-sonucu";
@@ -9,6 +9,7 @@ import { RETIRED_REQUEST_KINDS, requestPushText, type StaffRequestKind } from "@
 import { listBranches } from "@/server/branches";
 import { wasteRequestItem } from "@/server/data/waste-requests";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { yoneticiAlicilari, yoneticiKitlesi } from "@/server/notify/reachable";
 import { sendPush, type PushResult } from "@/server/push/send";
 
 import { requestBranches, silinenSubeIstekleri } from "./branch";
@@ -44,7 +45,7 @@ export function pushNewRequest(out: { row: Pick<StaffRequestRow, "id">; created:
 
 /**
  * Bildirimi gönderir. İstek yeniden okunur: gönderim anında hâlâ bekliyorsa (arada geri çekilmediyse, karara
- * bağlanmadıysa) ve şubesi Silinenler'de değilse gider. Alıcılar etkin yöneticiler (isteyen hariç; sendPush aboneliğin "Onay bildirimleri" tercihine
+ * bağlanmadıysa) ve şubesi Silinenler'de değilse gider. Alıcılar isteğin şubesini gören etkin yöneticiler (isteyen hariç; sendPush aboneliğin "Onay bildirimleri" tercihine
  * bakar). Gönderilecek yoksa null.
  */
 export async function sendRequestPush(db: DB, id: number): Promise<PushResult | null> {
@@ -55,17 +56,15 @@ export async function sendRequestPush(db: DB, id: number): Promise<PushResult | 
     .where(and(eq(r.id, id), eq(r.status, "pending"), notInArray(r.kind, [...RETIRED_REQUEST_KINDS])))
     .limit(1);
   if (!row || (await silinenSubeIstekleri(db)).has(row.id)) return null;
-  const admins = await db
-    .select({ id: s.users.id })
-    .from(s.users)
-    .where(and(eq(s.users.role, "admin"), eq(s.users.active, true), row.requestedBy ? ne(s.users.id, row.requestedBy) : undefined));
-  if (!admins.length) return null;
   const [branchOf, branches] = await Promise.all([requestBranches(db, [row]), listBranches(db)]);
   const open = branches.filter((b) => b.active);
   const branchId = branchOf.get(row.id) ?? null;
+  // Şubelerle sınırlı yönetici yalnız kendi şubesinin isteğinde (şubesi bilinmeyen istek işletme geneli onunsa)
+  const admins = await yoneticiAlicilari(db, branchId, row.requestedBy);
+  if (!admins.length) return null;
   const branchName = open.length > 1 && branchId ? (branches.find((b) => b.id === branchId)?.name ?? null) : null;
   const text = requestPushText({ id: row.id, kind: row.kind as StaffRequestKind, title: row.title, requestedByName: row.requestedByName, branchName });
-  return sendPush("approvals", { kind: "approvals", ...text }, { userIds: admins.map((a) => a.id), ttl: 24 * 3600, urgency: "normal" });
+  return sendPush("approvals", { kind: "approvals", ...text }, { userIds: admins, ttl: 24 * 3600, urgency: "normal" });
 }
 
 /**
@@ -107,6 +106,9 @@ export async function sendDecisionPush(db: DB, id: number, now = new Date()): Pr
     const [b] = await db.select({ deletedAt: s.branches.deletedAt }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
     if (b?.deletedAt) return null;
   }
+  // İsteyen sonradan şubelerle sınırlı yönetici olduysa yalnız kendi şubesinin isteğinin sonucu gider
+  const [isteyen] = await db.select({ kitlede: sql<boolean>`${yoneticiKitlesi(branchId)}` }).from(s.users).where(eq(s.users.id, row.requestedBy)).limit(1);
+  if (isteyen && !isteyen.kitlede) return null;
   // Reddedilen kapalı gün: o güne rapor girildiyse raporun yolu personelde (zildeki gibi)
   const reported =
     row.kind === "kapali-gun" && row.status === "rejected" && row.day && branchId

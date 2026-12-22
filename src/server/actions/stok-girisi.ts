@@ -14,6 +14,7 @@ import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { entryLogText, writeStockEntries, writeStockTransfer } from "@/server/stok-girisi";
 import { lockLedgerBranches, sealedWriteCheck } from "@/server/stok-defteri-muhurlu";
 
@@ -42,9 +43,10 @@ const entrySchema = z.object({
 
 export async function addStockEntries(input: z.input<typeof entrySchema>) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     await ekranAcikOlmali("/panel/sayim/mal-girisi");
     const { branchId: raw, ...d } = entrySchema.parse(input);
+    // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi formBranch'ten
     const admin = me.role === "admin";
     if (d.kind === "duzeltme" && !admin) throw new UserError("Düzeltmeyi yalnız yönetici yapar");
     if (d.kind === "duzeltme" && !d.note) throw new UserError("Düzeltmenin nedenini yazın");
@@ -63,6 +65,11 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
     // "kasa:" öneki kasanın anahtarlarına ayrılmıştır (kasa:<şube>:<anahtar>): panel onu taklit edemez
     if (d.clientKey?.startsWith("kasa:")) throw new UserError("Geçersiz form anahtarı; sayfayı yenileyin");
     const branchId = await formBranch(raw, "count");
+    // Şubelerle sınırlı yönetici yalnız kendi şubesinin faturasına bağlar
+    if (d.invoiceId && kapsamliKisiOf(me)) {
+      const [fatura] = await getDb().select({ branchId: s.invoices.branchId }).from(s.invoices).where(eq(s.invoices.id, d.invoiceId)).limit(1);
+      if (fatura) kapsamKaydiKapisi(fatura.branchId, me);
+    }
     // Kapı seçili kapsama yukarıda bakar; kaydın şubesi ayrıca (P3): Tuzla ya da "Tümü" seçiliyken de para birimi Türk lirası
     // olmayan şubeye tutarlı mal girişi yazılmaz
     await paraAcikOlmali("/panel/sayim/mal-girisi", branchId);
@@ -100,7 +107,7 @@ const voidSchema = z.object({
  */
 export async function voidStockEntry(input: z.input<typeof voidSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/mal-girisi");
     const { id, reason } = voidSchema.parse(input);
     const db = getDb();
@@ -110,6 +117,8 @@ export async function voidStockEntry(input: z.input<typeof voidSchema>) {
       const pair = head?.transferKey
         ? await tx.select({ id: s.stockEntries.id, branchId: s.stockEntries.branchId, date: s.stockEntries.date }).from(s.stockEntries).where(eq(s.stockEntries.transferKey, head.transferKey))
         : await tx.select({ id: s.stockEntries.id, branchId: s.stockEntries.branchId, date: s.stockEntries.date }).from(s.stockEntries).where(eq(s.stockEntries.id, id));
+      // Şubelerle sınırlı yönetici: transferin iki ucu da onun şubeleri olmalı
+      for (const r of pair) kapsamKaydiKapisi(r.branchId, me);
       // Satırın (transferde iki ucun) şubesi para birimince açık olmalı (P3; kapı seçili kapsama yukarıda bakar)
       for (const b of new Set(pair.map((r) => r.branchId))) await paraAcikOlmali("/panel/sayim/mal-girisi", b);
       await lockLedgerBranches(
@@ -159,7 +168,7 @@ const transferSchema = z.object({
  */
 export async function addStockTransfer(input: z.input<typeof transferSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/mal-girisi");
     const d = transferSchema.parse(input);
     const same = transferIssue(d.fromBranchId, d.toBranchId);
@@ -172,6 +181,7 @@ export async function addStockTransfer(input: z.input<typeof transferSchema>) {
     const dayIssue = entryDayIssue(d.date, today, "transfer");
     if (dayIssue) throw new UserError(dayIssue);
     if (d.clientKey?.startsWith("kasa:")) throw new UserError("Geçersiz form anahtarı; sayfayı yenileyin");
+    for (const b of [d.fromBranchId, d.toBranchId]) kapsamKaydiKapisi(b, me);
     const tills = tillBranches(await listBranches());
     const name = (id: string) => tills.find((b) => b.id === id)?.name;
     if (!name(d.fromBranchId) || !name(d.toBranchId)) throw new UserError("Şube bulunamadı (kasası olan etkin şube olmalı); sayfayı yenileyin");

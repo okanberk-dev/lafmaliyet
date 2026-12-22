@@ -16,11 +16,14 @@ export function PackageDownload({
   months,
   branch = null,
   kapali = null,
+  butunAdi = "Bütün şubeler",
 }: {
   months: { month: string; title: string }[];
   branch?: { id: string; name: string } | null;
   /** Seçili şubenin paketi kapalı (P6, başka para birimli şube; src/lib/cikti-para.ts): bağlantı yerine bu metin */
   kapali?: string | null;
+  /** Şube seçiliyken yanındaki bütün şubelerin paketinin adı; null: o bağlantı yok (tek şubeyle sınırlı yönetici) */
+  butunAdi?: string | null;
 }) {
   const [month, setMonth] = useState(months[0]?.month ?? "");
   const picked = months.find((m) => m.month === month) ?? months[0] ?? null;
@@ -42,9 +45,9 @@ export function PackageDownload({
           <FileSpreadsheet size={16} aria-hidden="true" /> {branch ? `Paketi indir · ${branch.name} (.xlsx)` : "Paketi indir (.xlsx)"}
         </a>
       )}
-      {branch ? (
+      {branch && butunAdi ? (
         <a href={packageHref(picked?.month ?? "", null)} download className={buttonClass("ghost", "md")}>
-          Bütün şubeler (.xlsx)
+          {butunAdi} (.xlsx)
         </a>
       ) : null}
     </div>

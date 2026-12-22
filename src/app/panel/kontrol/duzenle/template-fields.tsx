@@ -63,6 +63,7 @@ export function TemplateFields({
   errors,
   full,
   branches = [],
+  ortakYok = false,
 }: {
   value: TemplateDraft;
   onChange: (v: TemplateDraft) => void;
@@ -72,6 +73,8 @@ export function TemplateFields({
   full?: boolean;
   /** Fiziksel şubeler; birden azsa şube alanı gösterilmez */
   branches?: readonly BranchOption[];
+  /** Şubelerle sınırlı yönetici: "Bütün şubeler" seçilemez, liste kendi şubelerinden birinin olur */
+  ortakYok?: boolean;
 }) {
   const set = <K extends keyof TemplateDraft>(k: K, x: TemplateDraft[K]) => onChange({ ...v, [k]: x });
   return (
@@ -79,10 +82,10 @@ export function TemplateFields({
       <Field label="Ad" error={errors?.name} htmlFor="liste-ad">
         <Input id="liste-ad" value={v.name} maxLength={60} placeholder="ör. Haftalık derin temizlik" onChange={(e) => set("name", e.target.value)} aria-invalid={errors?.name ? true : undefined} />
       </Field>
-      {branches.length > 1 || v.branchId ? (
+      {branches.length > 1 || v.branchId || ortakYok ? (
         <Field label="Şube" hint="Liste yalnız bu şubede beklenir; o şubenin personeli görür ve doldurur." htmlFor="liste-sube" error={errors?.branchId}>
           <Select id="liste-sube" value={v.branchId} onChange={(e) => set("branchId", e.target.value)}>
-            <option value="">Bütün şubeler</option>
+            {ortakYok ? v.branchId ? null : <option value="">Şubeyi seçin</option> : <option value="">Bütün şubeler</option>}
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}

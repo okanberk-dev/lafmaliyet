@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import { KASA_YAZARI, OTOMATIK_YAZAR } from "@/lib/asilpos/eski-adlar";
 import type { BranchScope } from "@/lib/branches";
@@ -19,13 +19,15 @@ import {
   type ActivityKindId,
   type ActivityRow,
 } from "@/lib/islem-gecmisi";
+import { kapsamliMi, kisiKumesi, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { branchWhere } from "@/server/branch-scope";
 import { type DB, schema as s } from "@/server/db";
+import { kiskac } from "@/server/kapsam-kosulu";
 
 /**
  * Ayarlar › İşlem geçmişi › Daha eski kayıtlar (docs/AYARLAR.md § 11): tarih aralığı, tür, kişi ve metin araması
  * veritabanında; sıra (an, kimlik) azalan, sayfa 50, imleçle "Daha fazla". Yalnız okur. Şube kapsamı kartın son 60
- * kaydıyla aynı kural (`branchWhere`): şube seçiliyken yalnız o şubenin kayıtları, şubesiz kayıt yalnız "Tümü"de.
+ * kaydıyla aynı kural (`islemKosulu`): şube seçiliyken yalnız o şubenin kayıtları, şubesiz kayıt yalnız "Tümü"de.
  */
 export interface EskiSorgu {
   /** Aralığın iki ucu (YYYY-MM-DD, kartın saat diliminde; ikisi de dahil) */
@@ -40,6 +42,29 @@ export interface EskiSorgu {
 
 const a = s.activityLog;
 const u = s.users;
+
+/** İşlem geçmişine bakan kişi */
+export type IslemBakan = KapsamKisisi & { id: number };
+
+/**
+ * İşlem geçmişinin şube koşulu (kart ve daha eski kayıtlar): `branchWhere`. Şubelerle sınırlı yönetici (docs/ROLLER.md) kendi
+ * şubelerinin kayıtlarını görür; şubesiz kayıt giriş ve hesap işidir, yalnız kendi yaptığını görür (şubelerinin hepsi
+ * seçiliyken; tek şubeli yöneticide hep)
+ */
+export function islemKosulu(scope: BranchScope, me: IslemBakan): SQL | undefined {
+  const sube = branchWhere(s.activityLog.branchId, scope);
+  if (!kapsamliMi(me) || kiskac(scope) !== kisiKumesi(me)) return sube;
+  return or(sube, and(isNull(s.activityLog.branchId), eq(s.activityLog.userId, me.id)));
+}
+
+/**
+ * Kayıtların hesapları (ad ve e-posta; kişi seçicisi): bütün hesaplar. Şubelerle sınırlı yöneticide yalnız gördüğü kayıtları
+ * yazan hesaplar: başka işletmenin kişisinin adı ve e-postası ona gitmez
+ */
+export async function islemHesaplari(db: DB, scope: BranchScope, me: IslemBakan): Promise<{ id: number; name: string; email: string }[]> {
+  const kosul = kapsamliMi(me) ? inArray(s.users.id, db.selectDistinct({ id: s.activityLog.userId }).from(s.activityLog).where(islemKosulu(scope, me))) : undefined;
+  return db.select({ id: s.users.id, name: s.users.name, email: s.users.email }).from(s.users).where(kosul);
+}
 
 /** Kartın gösterdiği işlem adı (ilk aktarım "İlk veri aktarımı"; activityActionLabel'ın veritabanındaki karşılığı) */
 const etiket = sql`(case when ${a.action} = ${OLD_IMPORT_ACTIVITY} then ${IMPORT_ACTIVITY_LABEL} else ${a.action} end)`;
@@ -75,7 +100,7 @@ const kayittakiAd = sql`(case ${sql.join(
 const samanlik = sql`concat_ws(' ', ${katla(etiket)}, ${katla(sql`coalesce(${a.detail}, '')`)}, ${katla(kayittakiAd)}, coalesce(${a.via}, ''), ${katla(sql`coalesce(${u.name}, '')`)}, lower(coalesce(${u.email}, '')))`;
 
 /** Bir sayfa kayıt ve sonraki sayfanın imleci (yoksa null) */
-export async function eskiIslemSatirlari(db: DB, scope: BranchScope, q: EskiSorgu): Promise<{ satirlar: ActivityRow[]; sonraki: string | null }> {
+export async function eskiIslemSatirlari(db: DB, scope: BranchScope, q: EskiSorgu, me: IslemBakan): Promise<{ satirlar: ActivityRow[]; sonraki: string | null }> {
   const kosullar: (SQL | undefined)[] = [
     sql`${a.at} >= (${q.bas}::date::timestamp at time zone ${ISLEM_SAAT_DILIMI})`,
     sql`${a.at} < ((${q.bit}::date + 1)::timestamp at time zone ${ISLEM_SAAT_DILIMI})`,
@@ -99,7 +124,7 @@ export async function eskiIslemSatirlari(db: DB, scope: BranchScope, q: EskiSorg
     })
     .from(s.activityLog)
     .leftJoin(u, eq(u.id, a.userId))
-    .where(and(branchWhere(s.activityLog.branchId, scope), ...kosullar))
+    .where(and(islemKosulu(scope, me), ...kosullar))
     .orderBy(desc(a.at), desc(a.id))
     .limit(ESKI_SAYFA + 1);
   const sayfa = rows.slice(0, ESKI_SAYFA);

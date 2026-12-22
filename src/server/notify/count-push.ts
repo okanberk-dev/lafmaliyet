@@ -3,6 +3,7 @@ import "server-only";
 import { countPushReaches, monthEndCountPushes } from "@/app/panel/sayim/logic";
 import { businessDate } from "@/lib/cash-report";
 import { isLastDayOfMonth } from "@/lib/reminders";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { countProgressByBranch } from "@/server/data/count-progress";
 import { sendPush } from "@/server/push/send";
 
@@ -26,12 +27,13 @@ export async function pushMonthEndCount(now = new Date()): Promise<{ status: "se
   const { named, open, counts } = await countProgressByBranch(day.slice(0, 7), { yabanci: true });
   const pushes = monthEndCountPushes(day, counts, named);
   if (!pushes.length) return { status: "skip", sent: 0, failed: 0 };
-  // Şubesi kapalı müdür alıcı değil (reachableUsers); `countPushReaches` şubesi kapalı personeli şubesiz sayar
+  // Şubesi kapalı müdür alıcı değil (reachableUsers); `countPushReaches` şubesi kapalı personeli şubesiz sayar. Şubelerle
+  // sınırlı yönetici yalnız kendi şubesinin sayımında
   const users = named ? await reachableUsers() : [];
   let sent = 0;
   let failed = 0;
   for (const { branchId, push } of pushes) {
-    const userIds = branchId ? users.filter((u) => countPushReaches(u.branchId, branchId, open)).map((u) => u.id) : undefined;
+    const userIds = branchId ? users.filter((u) => yoneticiSubeyiGorur(u, branchId) && countPushReaches(u.branchId, branchId, open)).map((u) => u.id) : undefined;
     const r = await sendPush("reminders", { kind: "reminders", ...push }, { ttl: 16 * 3600, urgency: "normal", userIds });
     sent += r.sent;
     failed += r.failed;

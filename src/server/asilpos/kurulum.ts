@@ -120,6 +120,7 @@ export async function listInstalls(db: DB, branchId: string, now = new Date()): 
  * herkese null. Bağlantıdaki ham kod (kasanın anahtarını verir) yalnız bu denetimden sonra sayfaya gider
  */
 export async function installForAccount(db: DB, user: { role: string; email: string; branchId?: string | null }, now = new Date()): Promise<KurulumView | null> {
+  // yönetici-kapsamı: muaf kart yalnız şubenin kendi personel hesabında
   if (user.role !== "staff" || !user.branchId) return null;
   const [last] = await listInstalls(db, user.branchId, now);
   return last && isBranchAccount(user, last) ? last : null;

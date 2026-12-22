@@ -60,7 +60,7 @@ export default function StaffDocsPage() {
 }
 
 async function DocsContent() {
-  await requireAdmin();
+  await requireAdmin("sube");
   const [tip, para] = await Promise.all([seciliSubeTipi(), seciliParaBirimi()]);
   const scope = await currentBranchScope();
   const db = getDb();

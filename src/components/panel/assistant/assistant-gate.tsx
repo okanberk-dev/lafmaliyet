@@ -3,6 +3,7 @@ import { loadAsistanSesAyari } from "@/server/asistan-ses/ayar";
 import { sesliSekmeKarari } from "@/server/asistan-ses/gorunum";
 import { kullanici } from "@/server/asistan-ses/kisi";
 import { getCurrentUser } from "@/server/auth/dal";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { branchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { seciliParaDurumu } from "@/server/para";
@@ -27,7 +28,9 @@ import { PanelAssistant } from "./panel-assistant";
 export async function PanelAssistantGate() {
   if (!assistantEnabled()) return null;
   const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12): rol kapısından sonra kapsamliMi
   if (!user || (user.role !== "admin" && user.role !== "manager")) return null;
+  if (kapsamliMi(user)) return null;
   const { scope } = await branchScope();
   const { birim } = await seciliParaDurumu(scope);
   if (user.role === "manager") return <PanelAssistant userId={user.id} branch={scope} para={birim} rol="manager" />;

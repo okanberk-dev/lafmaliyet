@@ -6,6 +6,7 @@ import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { holdInScope, livePct, newerInvoice } from "@/lib/price-hold";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { cafeCategory } from "@/server/invoice-category-where";
+import { ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -124,8 +125,10 @@ export async function loadPriceHolds(scope: BranchScope = ALL_BRANCHES): Promise
       .orderBy(desc(h.decidedAt), desc(h.id))
       .limit(RECENT_MAX),
   ]);
-  const shown = pending.filter((r) => holdInScope(r.invoiceBranch, scope));
-  return { pending: shown.map(toRow), recent: recent.filter((r) => holdInScope(r.invoiceBranch, scope)).map(toRow), elsewhere: pending.length - shown.length };
+  // Şubelerle sınırlı yönetici öbür şubenin faturasından gelen önerinin sayısını da görmez (satirGorunur)
+  const gorunen = pending.filter((r) => satirGorunur(r.invoiceBranch));
+  const shown = gorunen.filter((r) => holdInScope(r.invoiceBranch, scope));
+  return { pending: shown.map(toRow), recent: recent.filter((r) => satirGorunur(r.invoiceBranch) && holdInScope(r.invoiceBranch, scope)).map(toRow), elsewhere: gorunen.length - shown.length };
 }
 
 /**
@@ -136,7 +139,9 @@ export async function loadPriceHolds(scope: BranchScope = ALL_BRANCHES): Promise
 export async function pendingHoldSummary(
   scope: BranchScope = ALL_BRANCHES,
 ): Promise<{ count: number; latestId: number | null; items: { name: string; pct: number | null; createdAt: string; branch: string | null }[]; elsewhere: number }> {
-  const all = await getDb()
+  // Hammaddenin fiyatı bütün Türk lirası şubelerinin: şubelerle sınırlı yöneticiye yalnız işletme geneli onunsa söylenir
+  if (!ortakGorunur()) return { elsewhere: 0, count: 0, latestId: null, items: [] };
+  const all = (await getDb()
     .select({
       id: h.id,
       packagePrice: h.packagePrice,
@@ -151,7 +156,7 @@ export async function pendingHoldSummary(
     .innerJoin(s.ingredients, eq(s.ingredients.id, h.ingredientId))
     .leftJoin(s.invoices, eq(s.invoices.id, h.invoiceId))
     .where(eq(h.status, "pending"))
-    .orderBy(asc(h.createdAt), asc(h.id));
+    .orderBy(asc(h.createdAt), asc(h.id))).filter((r) => satirGorunur(r.invoiceBranch));
   // Şube seçiliyken öbür şubenin faturasından gelen öneri sayı olarak (holdInScope; zil, Bugün, Genel bakış)
   const rows = all.filter((r) => holdInScope(r.invoiceBranch, scope));
   return {

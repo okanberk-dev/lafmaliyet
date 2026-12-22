@@ -250,6 +250,7 @@ export async function servePosDayPhoto(
   const now = input.now ?? new Date();
   const check = checkAsilposRequest({ ...input, method: "POST", maxBytes: POS_FOTO_MAX_BYTES, now: now.getTime() });
   if (!check.ok) return { status: check.status, body: { error: check.error }, log: check.error };
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return { status: 401, body: { error: "unauthorized" }, log: "unauthorized" };
   const branchId = input.branchId;
   const parsed = parsePosFotoBody(input.body);
@@ -328,6 +329,7 @@ export async function posDayPhotoStatus(
   const now = input.now ?? new Date();
   const check = checkAsilposRequest({ ...input, method: "GET", body: "", maxBytes: 0, now: now.getTime() });
   if (!check.ok) return { status: check.status, body: { error: check.error }, log: check.error };
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return { status: 401, body: { error: "unauthorized" }, log: "unauthorized" };
   const branchId = input.branchId;
   for (const k of input.url.searchParams.keys()) {

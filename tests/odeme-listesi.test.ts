@@ -193,7 +193,9 @@ test("ekran: düğme görünen listeyle (filtered) çizilir, yükleyici yalnız 
   assert.match(client, /<PaymentListShare\s+items=\{filtered\}/);
   const page = read("src/app/panel/hatirlaticilar/page.tsx");
   assert.match(page, /loadPaymentListData\(items, unpaid\)/);
-  assert.match(page, /await requireAdmin\(\);/);
+  assert.match(page, /await requireAdmin\("sube"\);/);
+  // Tedarikçi kartları (IBAN) işletme genelinin: bütün Türk lirası şubeleri onun olmayan yöneticide yükleyici çağrılmaz
+  assert.match(page, /ortak\s*\?\s*loadPaymentListData\(/);
   const sheet = read("src/app/panel/hatirlaticilar/payment-list-sheet.tsx");
   assert.match(sheet, /Listeyi kopyala/);
   assert.match(sheet, /WhatsApp ile paylaş/);

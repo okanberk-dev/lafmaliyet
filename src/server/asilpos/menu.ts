@@ -254,6 +254,7 @@ export async function servePosMenu(
   const now = input.now ?? new Date();
   const check = checkAsilposRequest({ ...input, method: "GET", body: "", maxBytes: 0, now: now.getTime() });
   if (!check.ok) return fail(check.status, { error: check.error });
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return fail(401, { error: "unauthorized" });
   const branchId = input.branchId;
   const q = parsePosMenuQuery(input.url);

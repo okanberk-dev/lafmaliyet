@@ -5,7 +5,8 @@ import { validDay } from "@/lib/photo-read/common";
 import { isPhotoKind, MAX_PHOTO_BYTES, PHOTO_MIMES, photoUrl, UPLOADS_PER_HOUR, type PhotoKind, type PhotoMime } from "@/lib/photo-rules";
 import { isScanKind, parseScanInfo } from "@/lib/photo-scan";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { readPhotoFor, type ReadOutcome } from "@/server/photo-read/read";
 import { canUploadPhoto } from "@/server/photo-read/rules";
 import { sameOrigin } from "@/server/same-origin";
@@ -42,10 +43,13 @@ const photoMime = (bytes: Uint8Array): PhotoMime | null => {
   return mime && (PHOTO_MIMES as readonly string[]).includes(mime) ? (mime as PhotoMime) : null;
 };
 
-export async function POST(request: NextRequest) {
+export const POST = kapsamliRota(async function POST(request: NextRequest) {
   await connection();
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
+  // yönetici-kapsamı: kendi fotoğraf bağlanana kadar yükleyenindir
+  const kapsamKapali = kapsamKapisi(me, "kendi");
+  if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
   // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez
   if (!can(me.role, "kayit.yaz")) return Response.json({ error: READ_ONLY_TEXT }, { status: 403 });
@@ -105,4 +109,4 @@ export async function POST(request: NextRequest) {
   }
   // Eski sayfaya bildiği tür döner (fotoğraf veritabanında kasa-okc)
   return Response.json({ ok: true, photo: { id, kind, url: photoUrl(id), original: original !== null }, ...out });
-}
+});

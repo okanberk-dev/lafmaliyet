@@ -49,6 +49,7 @@ const lockDay = lockClosedDay;
  * kontrol listesi, karaoke, personelin işlem geçmişi, Z no boşluğu).
  */
 export async function proposeClosedDay(db: DB, me: Actor, input: { date: string; reason: string | null; clientKey: string | null }, now = new Date(), hooks: WriteHooks = {}): Promise<{ row: StaffRequestRow; created: boolean; payload: ClosedDayPayloadT }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role === "admin") throw new UserError(CLOSED_TEXT.adminOnly);
   if (input.date !== addDays(businessDate(now), -1)) throw new UserError(CLOSED_TEXT.onlyYesterday);
   const reason = input.reason?.trim() || null;
@@ -97,6 +98,7 @@ export async function reviewClosedDayCore(
   now = new Date(),
   hooks: WriteHooks = {},
 ): Promise<{ status: "approved" | "rejected"; request: StaffRequestRow; payload: ClosedDayPayloadT; specialId: number | null }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
     // Önce şube satırı (Silinenler'deki şubenin isteğine karar verilmez), sonra dönem (PN14)
@@ -126,6 +128,7 @@ export async function reviewClosedDayCore(
  * onaylanmış olur. Öteki şubenin raporu engel değildir (o şube açıktı, bu şube kapalı olabilir).
  */
 export async function markClosedDayCore(db: DB, me: Actor, input: { date: string; note: string | null }, now = new Date(), hooks: WriteHooks = {}): Promise<{ id: number; created: boolean; approved: number[] }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   if (input.date > businessDate(now)) throw new UserError(CLOSED_TEXT.future);
   // Şube işlemden önce (ayrı havuz bağlantısı istemesin: işlem içinde beklerse havuz tükenebilir)

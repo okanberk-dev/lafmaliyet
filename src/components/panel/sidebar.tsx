@@ -14,17 +14,18 @@ import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
 import { menuOzellikleri } from "@/lib/perakende/magaza-yetkileri";
 import { homeFor } from "@/lib/roles";
+import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { cn } from "@/lib/utils";
 import { loadPanelNotifications, type PanelNotification } from "@/server/actions/notifications";
 import { BRANCH_VIEW_HREF } from "@/lib/branch-view";
-import { topBarBranchLabel, type BranchRow, type BranchScope } from "@/lib/branches";
+import { topBarBranchLabel, tumuMu, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { SearchEntry } from "@/server/data/search";
 
 import { BottomNav, BottomNavSkeleton } from "./bottom-nav";
 import { BranchPicker } from "./branch-picker";
 import { AlertCenter } from "./live/alert-center";
 import { PanelSearch, SearchTrigger } from "./command-palette";
-import { isSamePage, mobileTitleFor, navTreeFor, overdueCount, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
+import { isSamePage, kapsamAgaci, mobileTitleFor, navTreeFor, overdueCount, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
 import { NotificationMenu } from "./notifications";
 import { PanelProfileMenu, type PanelUser } from "./profile-menu";
 import { SidebarNav } from "./sidebar-nav";
@@ -58,6 +59,8 @@ interface BranchPick {
   subesiz?: boolean;
   /** Şube seçiliyken firma kipindeki ekranların işareti ("3 ekran firma geneli · Hesabım"); yoksa null (src/lib/branch-view.ts) */
   companyWide?: string | null;
+  /** Şubelerle sınırlı yönetici: "Tümü"nün altındaki satır ("Şubelerinizin toplamı"); öbür hesaplarda null */
+  kapsamIpucu?: string | null;
 }
 
 /**
@@ -66,11 +69,14 @@ interface BranchPick {
  */
 export function Sidebar({
   user,
+  kapsam = null,
   index = [],
   branch,
   assistant = false,
 }: {
   user: User;
+  /** Şubelerle sınırlı yöneticinin şubeleri: menü, palet ve alt menü yalnız ona açık ekranlar (`canOpenFor`); kapsamsızda null */
+  kapsam?: { subeKapsami: readonly string[] | null; anaIsletme: boolean } | null;
   index?: SearchEntry[];
   branch?: BranchPick;
   assistant?: boolean;
@@ -91,6 +97,7 @@ export function Sidebar({
   // Çekmeceyi açan düğme (alt menüdeki "Tümü" ya da personelin üst çubuktaki düğmesi): kapanınca odak ona döner
   const openerRef = useRef<HTMLElement | null>(null);
 
+  // yönetici-kapsamı: sube menü kapsamAgaci ve canOpenFor ile süzülür
   const isAdmin = user.role === "admin";
   // Personelin ana sayfası girişteki açılış sayfasıyla aynı (src/lib/roles.ts)
   const home = homeFor(user.role);
@@ -165,21 +172,26 @@ export function Sidebar({
 
   // Seçili kapsamda açık şube özellikleri (karaoke, uygulama siparişi, garson çağır, yemek kartı; docs/SUBE.md › Şube
   // özellikleri): kapalı özelliğin ekranı kenar çubuğunda, çekmecede, alt menüde ve paletde yok. Mağaza ekranlarında
-  // şubesiz kişide stok da yok sayılır: mağaza öğeleri hiçbir kapsamda görünmez (KP-56, menuOzellikleri)
-  const features = branch ? menuOzellikleri(BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, branch.scope, branch.branches)), branch.subesiz ?? false) : undefined;
+  // şubesiz kişide stok da yok sayılır: mağaza öğeleri hiçbir kapsamda görünmez (KP-56, menuOzellikleri). Şubelerle sınırlı
+  // yöneticinin "Tümü"sünde de: mağaza ekranları tek mağaza seçilince açılır
+  const features = branch ? menuOzellikleri(BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, branch.scope, branch.branches)), (branch.subesiz ?? false) || (!!kapsam && tumuMu(branch.scope))) : undefined;
   // Tek şube seçiliyken o şubenin tipi (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): perakende şubede kafeye, yabancı
-  // şubede Türkiye'ye özel ekranlar yok. "Tümü"de ve kafe Türkiye şubesinde null ya da süzmeyen tip: ağaç bugünkü gibi
-  const tip = branch ? kapsamSubeTipi(branch.scope, branch.branches) : null;
+  // şubede Türkiye'ye özel ekranlar yok. "Tümü"de ve kafe Türkiye şubesinde null ya da süzmeyen tip: ağaç bugünkü gibi. Şubelerle sınırlı
+  // yöneticinin "Tümü"sünde ve online kanalında kendi şubelerinin tipi: kafesi yoksa kafe ekranları yok (sayfanın kapısıyla aynı)
+  const tip = branch ? kapsamSubeTipi(branch.scope, branch.branches, !!kapsam) : null;
   // Tek şube seçiliyken o şubenin para birimi (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede biçimleyiciye
   // geçmemiş para ekranları yok; tip de verilir: mağazada Bugün parasız, açık (KP-56). "Tümü"de ve Tuzla, Marina'da null ya
   // da TRY: ağaç, palet ve alt menü bugünkü gibi
-  const para = branch ? kapsamParaBirimi(branch.scope, branch.branches) : null;
-  const tree = navTreeFor(user.role, features, tip);
+  const para = branch ? kapsamParaBirimi(branch.scope, branch.branches, !!kapsam) : null;
+  // Şubelerle sınırlı yönetici: ağaç, palet ve alt menü yalnız ona açık ekranlar (canOpenFor); kapsamsızda ağaç bugünkü gibi
+  const kisi: KapsamKisisi | null = kapsam ? { role: user.role, ...kapsam } : null;
+  const tree = kapsamAgaci(navTreeFor(user.role, features, tip), kisi);
   const agac = paraAgaci(tree, para, tip);
   const title = mobileTitleFor(pathname);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
-  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para, tip);
+  const allowed = (i: NavItem) =>
+    i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para, tip) && (!kisi || canOpenFor(kisi, i.href));
   // Mağaza ekranları (KP-49) ayrı listeden aynı kapıyla: kafede ve "Tümü"de palet bugünkü gibi
   const pages = paletSayfalari(allowed);
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
@@ -243,7 +255,7 @@ export function Sidebar({
         </div>
       ) : null}
 
-      {branch ? <BranchPicker scope={branch.scope} branches={branch.branches} locked={branch.locked} companyWide={branch.companyWide ?? null} /> : null}
+      {branch ? <BranchPicker scope={branch.scope} branches={branch.branches} locked={branch.locked} companyWide={branch.companyWide ?? null} kapsamIpucu={branch.kapsamIpucu ?? null} /> : null}
 
       <SidebarNav items={agac} pathname={pathname} />
 
@@ -410,6 +422,7 @@ export function Sidebar({
 
       <BottomNav
         role={user.role}
+        kapsam={kisi}
         pathname={pathname}
         overdue={overdue}
         menuOpen={mobileOpen}

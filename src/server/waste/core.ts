@@ -131,6 +131,7 @@ export async function addWaste(
       }
     }
     await refuseAsilposIkram(tx, data, branchId, now);
+    // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
     if (me.role !== "admin") {
       const mode = staffWasteMode(data.date, now, await wasteLock(tx, data.date, branchId));
       if (mode !== "direct") throw new UserError(WASTE_REQUEST_TEXT.directOnly);
@@ -167,6 +168,7 @@ export async function removeWaste(db: DB, me: WasteActor, id: number, now = new 
     if (!row) throw new UserError("Kayıt bulunamadı");
     await refuseOtherBranch(me, row);
     // Kilit kaydın kendi şubesinin kasasından (seçili şubeden değil)
+    // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
     if (me.role !== "admin" && staffDeleteMode(row, me, now, await wasteLock(tx, row.date, row.branchId)) !== "direct") throw new UserError(WASTE_REQUEST_TEXT.deleteOnly);
     await tx.delete(s.wasteEntries).where(eq(s.wasteEntries.id, row.id));
     await closeDeleteRequests(tx, row.id, now);
@@ -191,6 +193,7 @@ export async function proposeLateWaste(
   now = new Date(),
   branch?: string,
 ): Promise<{ row: StaffRequestRow; created: boolean; payload: LateWastePayloadT }> {
+  // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   if (me.role === "admin") throw new UserError(REQUEST_TEXT.adminDirect);
   const message = input.message.trim();
   if (message.length < 3) throw new UserError(WASTE_REQUEST_TEXT.messageShort);
@@ -247,6 +250,7 @@ export async function proposeWasteDelete(
   input: { id: number; message: string; clientKey: string | null },
   now = new Date(),
 ): Promise<{ row: StaffRequestRow; created: boolean; payload: WasteDeletePayloadT }> {
+  // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   if (me.role === "admin") throw new UserError(REQUEST_TEXT.adminDirect);
   const message = input.message.trim();
   if (message.length < 3) throw new UserError(WASTE_REQUEST_TEXT.messageShort);

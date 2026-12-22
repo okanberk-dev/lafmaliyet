@@ -109,6 +109,9 @@ açar). Mağaza şubesinde kimin ne gördüğünün tam tablosu [MAGAZA-STOK.md 
 - **Müdür** yalnız kendi şubesinin kataloğunu okur ve yazar. Başka şubenin kataloğunu hiçbir yoldan okuyamaz: liste, barkod,
   tek ürün ve yazım "Bu katalog Mombasa şubesinin; hesabınız Nairobi şubesinde" der; kendi şubesinin adresiyle başka şubenin
   ürün kimliği de bulunmaz.
+- **Şubelerle sınırlı yönetici** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)) kendi mağazasında yöneticinin bütün
+  yetkisini taşır: dosyadan içe aktarır ve geri alır, alış maliyetini görür ve yazar. Başka mağazanın kataloğu adıyla ya da
+  kimliğiyle açılmaz, ret mağazanın adını söylemez.
 - **Fiyat:** müdür kendi mağazasının satış ve liste fiyatını yazar. Kafede fiyat değiştirmek yalnız yöneticinin işidir
   (Kullanıcılar ve roller tablosu); mağazada bu fark bilinçlidir ve sahibin yanıtını bekler (S13: müdür fiyatı yazsın mı,
   yoksa yalnız önersin mi; "yalnız yönetici" yanıtı `katalog.yonet`'ten müdürü çıkarır, tablo kendiliğinden değişir).

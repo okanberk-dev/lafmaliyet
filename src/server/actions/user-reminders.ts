@@ -4,12 +4,14 @@ import { and, count, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { ALL_BRANCHES } from "@/lib/branches";
 import { dateTR } from "@/lib/format";
 import { todayTR } from "@/lib/reminders";
 import { anchorTimeOnEdit, completeTarget, isTime, postponeTarget, type UserRepeat } from "@/lib/user-reminders";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
+import { hesapSeciciKosulu } from "@/server/yonetici-kapsami";
 
 import { attempt, UserError, zDate, zOptText, zText } from "./util";
 
@@ -46,7 +48,7 @@ const mine = (id: number, userId: number) => and(eq(s.userReminders.id, id), eq(
 
 export async function saveUserReminder(input: z.input<typeof reminderSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "kendi"));
     const { id, forUserId, ...data } = reminderSchema.parse(input);
     const db = getDb();
     if (id) {
@@ -95,11 +97,13 @@ export async function saveUserReminder(input: z.input<typeof reminderSchema>) {
  */
 async function assignTarget(me: { id: number; role: string }, forUserId: number | null): Promise<number> {
   if (forUserId === null || forUserId === me.id) return me.id;
+  // yönetici-kapsamı: sube hedef aşağıda kişinin şubeleriyle (hesapSeciciKosulu)
   if (me.role !== "admin") throw new UserError("Hatırlatıcıyı yalnız kendinize kurabilirsiniz");
   const [hedef] = await getDb()
     .select({ id: s.users.id })
     .from(s.users)
-    .where(and(eq(s.users.id, forUserId), eq(s.users.active, true)))
+    // Şubelerle sınırlı yönetici yalnız listesindeki kişilere kurar (assignablePeople ile aynı koşul); öbür hesaplarda koşul yok
+    .where(and(eq(s.users.id, forUserId), eq(s.users.active, true), hesapSeciciKosulu(ALL_BRANCHES)))
     .limit(1);
   if (!hedef) throw new UserError("Kişi bulunamadı");
   return hedef.id;
@@ -107,7 +111,7 @@ async function assignTarget(me: { id: number; role: string }, forUserId: number 
 
 export async function deleteUserReminder(id: number) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "kendi"));
     const [d] = await getDb().delete(s.userReminders).where(mine(zId.parse(id), me.id)).returning({ id: s.userReminders.id });
     if (!d) throw new UserError("Hatırlatıcı bulunamadı");
     refresh();
@@ -124,7 +128,7 @@ type Snapshot = { dueDate: string; dueTime: string | null; active: boolean; done
  */
 export async function completeUserReminder(id: number) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "kendi"));
     const rid = zId.parse(id);
     const db = getDb();
     const [r] = await db.select().from(s.userReminders).where(mine(rid, me.id)).limit(1);
@@ -156,7 +160,7 @@ const snapshotSchema = z.object({
 /** Geri al: "Tamamlandı" ya da "Ertele"den önceki hâl */
 export async function restoreUserReminder(id: number, prev: z.input<typeof snapshotSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "kendi"));
     const snap = snapshotSchema.parse(prev);
     const [r] = await getDb()
       .update(s.userReminders)
@@ -172,7 +176,7 @@ export async function restoreUserReminder(id: number, prev: z.input<typeof snaps
 /** Ertele: bir saat (saatliyse) ya da ertesi gün. Yalnız bu dönemin tarih ve saati kayar; çapalar (gün, saat) kalır */
 export async function postponeUserReminder(id: number, by: "hour" | "day") {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "kendi"));
     const rid = zId.parse(id);
     const step = z.enum(["hour", "day"]).parse(by);
     const db = getDb();

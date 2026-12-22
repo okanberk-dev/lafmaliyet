@@ -1,3 +1,4 @@
+// yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import { createHmac, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 
 import { z } from "zod";

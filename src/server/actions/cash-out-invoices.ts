@@ -12,6 +12,7 @@ import { cashOutSchema, lockCashOut, writeCashOut } from "@/server/cash-outs/wri
 import { loadCashOutInvoiceState, loadPendingCashOutInvoices, updateHandledCashOuts } from "@/server/data/cash-out-invoices";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import type { ExpenseEntrySnapshot } from "./expenses";
 import { logActivity } from "./log";
@@ -35,11 +36,12 @@ const ADOPTED =
  */
 export async function writeCashOutInvoiceExpense(input: { id: number; categoryId: number }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, categoryId } = z.object({ id: zId, categoryId: zId }).parse(input);
     const saved = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, id);
       if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      kapsamKaydiKapisi(row.branchId, me);
       // Bu eylem Faturalar ekranının (para birimine bağlı, Türk lirasıyla çalışan ekran; src/lib/ekran-para.ts): satırın
       // kasası yabancı para birimli şubedeyse yazılmaz. P10b'ye kadar Aylık harcamalar'ın kapısına bakıyordu; o ekran artık
       // şubenin para biriminde açık olduğundan kapı Faturalar'a taşındı (ret aynı kalır)
@@ -73,11 +75,12 @@ export async function writeCashOutInvoiceExpense(input: { id: number; categoryId
 /** "Geri al": az önce yazılan kaydı siler; satır yeniden bekler. Kayıt bu arada değiştiyse (başka satıra bağlıysa) dokunulmaz */
 export async function undoCashOutInvoiceExpense(input: { id: number; expenseId: number }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, expenseId } = z.object({ id: zId, expenseId: zId }).parse(input);
     const removed = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, id);
       if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      kapsamKaydiKapisi(row.branchId, me);
       const [gone] = await tx
         .delete(s.expenseEntries)
         .where(and(eq(s.expenseEntries.id, expenseId), eq(s.expenseEntries.cashOutId, id)))
@@ -101,11 +104,14 @@ export async function undoCashOutInvoiceExpense(input: { id: number; expenseId: 
  */
 export async function dismissCashOutInvoices(input: { ids: number[]; undo?: boolean }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { ids, undo } = z.object({ ids: z.array(zId).min(1, "Satır seçin").max(500), undo: z.boolean().optional() }).parse(input);
     const db = getDb();
     const rows = await db.transaction(async (tx) => {
-      await tx.select({ id: s.cashOuts.id }).from(s.cashOuts).where(inArray(s.cashOuts.id, ids)).orderBy(asc(s.cashOuts.id)).for("update");
+      const kilitli = await tx.select({ id: s.cashOuts.id, branchId: s.cashOuts.branchId }).from(s.cashOuts).where(inArray(s.cashOuts.id, ids)).orderBy(asc(s.cashOuts.id)).for("update");
+      for (const r of kilitli) kapsamKaydiKapisi(r.branchId, me);
+      // Silinmiş satırın kaydı (geri alma) şubesi bilinmeden değişmez
+      if (kapsamliKisiOf(me) && kilitli.length !== new Set(ids).size) throw new UserError(NOT_PENDING);
       if (undo) {
         await updateHandledCashOuts(tx, { remove: ids });
         return [];
@@ -135,11 +141,12 @@ export async function dismissCashOutInvoices(input: { ids: number[]; undo?: bool
  */
 export async function dropCashOutInvoiceExpense(input: { id: number; expenseId: number }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, expenseId } = z.object({ id: zId, expenseId: zId }).parse(input);
     const done = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, id);
       if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      kapsamKaydiKapisi(row.branchId, me);
       const dup = (await loadCashOutInvoiceState(tx, { ids: [id] })).duplicates.find((d) => d.expenseId === expenseId);
       if (!dup) throw new UserError(NOT_DUPLICATE);
       const [gone] = await tx

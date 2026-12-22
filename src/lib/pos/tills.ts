@@ -1,4 +1,4 @@
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCH_ID, isKume, kapsamIcerir, tumuMu, type BranchRow } from "@/lib/branches";
 
 /**
  * Çok şubeli AsilPOS kasaları (docs/ASILPOS.md › Şubeler; sahibin kararı, 27 Kasım 2026): her fiziksel şubenin kendi
@@ -80,7 +80,9 @@ export function earliestSwitchDay(days: SwitchDays): string | null {
 
 /** Görünümün kasaları: "Tümü"de hepsi, tek şube seçiliyken yalnız o şubeninki (kasası AsilPOS değilse boş) */
 export function scopeSwitchDays(days: SwitchDays, scope: string): SwitchDays {
+  // yönetici-kapsamı: sube genel "Tümü" haritanın kendisi; kapsamlı yöneticinin kümesi yalnız kendi kasaları
   if (scope === ALL_BRANCHES) return days;
+  if (isKume(scope)) return Object.fromEntries(Object.entries(days).filter(([id]) => kapsamIcerir(scope, id)));
   const day = switchDayFor(days, scope);
   return scope in days ? { [scope]: day } : {};
 }
@@ -90,7 +92,7 @@ export function scopeSwitchDays(days: SwitchDays, scope: string): SwitchDays {
  * (ModPOS şubesinde null), "Tümü"de kasaların en erkeni. Para hesapları "Tümü"de bunu değil şube şube `SwitchDays`'i okur
  */
 export function scopeSwitchDay(days: SwitchDays, scope: string): string | null {
-  return scope === ALL_BRANCHES ? earliestSwitchDay(days) : switchDayFor(days, scope);
+  return tumuMu(scope) ? earliestSwitchDay(scopeSwitchDays(days, scope)) : switchDayFor(days, scope);
 }
 
 /** Tek kasalı eski çağrılar için harita: yalnız `branchId`'nin geçiş günü */

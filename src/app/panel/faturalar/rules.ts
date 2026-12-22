@@ -127,6 +127,7 @@ export function isUndocumented(i: Pick<StatusFields, "eInvoiceId" | "externalId"
 /** `docCount` yalnız "belgesiz" için okunur (verilmezse dosyası yok sayılır); öteki durumlar ona bakmaz */
 export function matchesStatus(i: StatusFields, status: InvoiceStatus, docCount = 0): boolean {
   if (status === "kontrol") return Boolean(i.needsReview);
+  // yönetici-kapsamı: muaf ekrandaki listenin süzgeci (liste kapsamla okundu)
   if (status === "subesiz") return !i.branchId && !i.companyWide;
   if (status === "belgesiz") return isUndocumented(i, docCount);
   if (status === "odenmedi") return i.unpaid;
@@ -146,6 +147,7 @@ export function statusCounts<T extends StatusFields>(list: T[], docCountOf?: (i:
   for (const i of list) {
     if (i.needsReview) review++;
     if (i.unpaid) unpaid++;
+    // yönetici-kapsamı: muaf ekrandaki listenin sayacı (liste kapsamla okundu)
     if (!i.branchId && !i.companyWide) unassigned++;
     if (docCountOf && isUndocumented(i, docCountOf(i))) undocumented++;
   }

@@ -22,7 +22,7 @@ import { EPS, METHOD_LABEL, round2 } from "@/lib/cari/balance";
 import { branchPayments } from "@/lib/cari/branch-account";
 import type { ForeignCredit } from "@/lib/cari/statement";
 import { tl } from "@/lib/format";
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
 import { invoiceInScope } from "@/lib/invoice-branch";
 import type { InvoiceCategory } from "@/lib/invoice-categories";
 import { candidateOf, KASA_LOOKBACK_DAYS, kasaMatches, linkCandidates, type KasaLine, type LinkCandidate } from "@/lib/cari/match";
@@ -33,6 +33,8 @@ import { currentBranchScope, sharedShownFor } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { kapsamKosulu, kapsamKosuluOrtak } from "@/server/kapsam-kosulu";
+import { ortakGorunur } from "@/server/kapsam-kosulu";
 
 import { loadCardEntries, toDebt, type CardDebt, type CardPayment } from "./cari-entries";
 
@@ -191,7 +193,7 @@ export async function loadCariIndex(today = todayTR(), opts: { unpaid?: Promise<
       })
       // para-kapsamı: cari işletme genelidir, Türk lirası (yabancı para birimli şubede kapalı, P3), fatura yabancı şubeye yazılamaz
       .from(s.invoices)
-      .where(gte(s.invoices.date, from));
+      .where(and(gte(s.invoices.date, from), kapsamKosuluOrtak(s.invoices.branchId)));
     const linkedDebts = entries.debts.filter((d) => d.invoiceId !== null);
     const cats = await loadInvoiceCategories(db);
     for (const cardId of new Set(candidateDebts.map((d) => d.supplierId))) {
@@ -214,10 +216,10 @@ export async function loadCariIndex(today = todayTR(), opts: { unpaid?: Promise<
       .select({ id: s.cashOuts.id, date: s.cashOuts.date, kind: s.cashOuts.kind, store: s.cashOuts.store, docType: s.cashOuts.docType, amount: s.cashOuts.amount, branchId: s.cashOuts.branchId })
       // para-kapsamı: cari işletme genelidir, yabancı para birimli şubenin kasasından ödeme yazılamaz (P3, gün kabul kapısı P12)
       .from(s.cashOuts)
-      .where(gte(s.cashOuts.date, since)),
+      .where(and(gte(s.cashOuts.date, since), kapsamKosulu(s.cashOuts.branchId, ALL_BRANCHES))),
     loadKasaHandled(),
     // para-kapsamı: cari işletme genelidir, Türk lirası (P3)
-    opts.unpaid ?? db.select({ date: s.invoices.date, supplier: s.invoices.supplier, tax: s.invoices.supplierTaxNumber }).from(s.invoices).where(eq(s.invoices.unpaid, true)),
+    opts.unpaid ?? db.select({ date: s.invoices.date, supplier: s.invoices.supplier, tax: s.invoices.supplierTaxNumber }).from(s.invoices).where(and(eq(s.invoices.unpaid, true), kapsamKosuluOrtak(s.invoices.branchId))),
   ]);
   const openSince = new Map<number, string>();
   const mark = (cardId: number | null, date: string) => {
@@ -404,7 +406,7 @@ export async function loadSupplierCari<I extends AccountInvoice & { category: st
         })
         // para-kapsamı: cari işletme genelidir, yabancı para birimli şubenin kasasından ödeme yazılamaz (P3)
         .from(s.cashOuts)
-        .where(gte(s.cashOuts.date, since)),
+        .where(and(gte(s.cashOuts.date, since), kapsamKosulu(s.cashOuts.branchId, ALL_BRANCHES))),
       loadKasaHandled(),
     ]);
     const keys = [group.card.name, ...group.card.aliases].map(supplierMatchKey).filter(Boolean);
@@ -532,7 +534,7 @@ export async function loadCariExport(scope: BranchScope = ALL_BRANCHES, shared?:
   const entries = await loadCardEntries();
   if (!entries.debts.length && !entries.payments.length) return [];
   const db = getDb();
-  const branchMode = scope !== ALL_BRANCHES;
+  const branchMode = !tumuMu(scope);
   const sharedOn = !branchMode || (shared ?? (await sharedShownFor(scope)));
   const cardIds = [...new Set([...entries.debts, ...entries.payments].map((e) => e.supplierId))];
   const invoiceIds = [...new Set([...entries.allocations.flatMap((a) => (a.invoiceId !== null ? [a.invoiceId] : [])), ...entries.debts.flatMap((d) => (d.invoiceId !== null ? [d.invoiceId] : []))])];
@@ -683,9 +685,11 @@ export async function loadLinkedCashOuts(lineIds: readonly number[]): Promise<Se
 
 /**
  * Kasa penceresinin ad ipucu (§8, R9d): tedarikçi kartlarının adları ve diğer adları. Yalnız adlar; tutar, borç ya da
- * fatura yok, borca göre süzülmez (personel de görür).
+ * fatura yok, borca göre süzülmez (personel de görür). Şubelerle sınırlı yöneticiye yalnız işletme geneli onunsa (tedarikçi
+ * kartları Türk lirası işletmesinindir)
  */
 export async function loadSupplierNames(): Promise<string[]> {
+  if (!ortakGorunur()) return [];
   const cards = await getDb().select({ name: s.suppliers.name, aliases: s.suppliers.aliases }).from(s.suppliers).orderBy(asc(s.suppliers.name));
   const names = cards.flatMap((c) => [c.name, ...(Array.isArray(c.aliases) ? c.aliases : [])]).map((n) => n.trim()).filter(Boolean);
   return [...new Set(names)].slice(0, 2000);

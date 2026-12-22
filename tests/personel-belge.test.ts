@@ -239,10 +239,10 @@ test("ekranlar yalnız yöneticinin: Giderler & maaşlar sekmeleri, ⌘K, telefo
   assert.equal(mobileTitleFor("/panel/personel/belgeler"), "Belgeler");
   assert.equal(mobileTitleFor("/panel/personel/avans"), "Avanslar");
   // Sayfa ve eylemler yöneticiyi ister; dosya yolu da (personel 403)
-  assert.match(read("src/app/panel/personel/belgeler/page.tsx"), /await requireAdmin\(\);/);
-  assert.match(read("src/app/panel/personel/avans/page.tsx"), /await requireAdmin\(\);/);
+  assert.match(read("src/app/panel/personel/belgeler/page.tsx"), /await requireAdmin\((?:"sube")?\);/);
+  assert.match(read("src/app/panel/personel/avans/page.tsx"), /await requireAdmin\((?:"sube")?\);/);
   const actions = read("src/server/actions/staff-docs.ts");
-  assert.equal(actions.match(/export async function /g)?.length, actions.match(/const me = await requireAdmin\(\);/g)?.length, "her eylem requireAdmin");
+  assert.equal(actions.match(/export async function /g)?.length, actions.match(/const me = await requireAdmin\((?:"sube")?\);/g)?.length, "her eylem requireAdmin");
   assert.match(read("src/app/api/personel/belge/[id]/route.ts"), /if \(me\.role !== "admin"\) return Response\.json\(\{ error: "Bu işlem için yönetici girişi gerekli" \}, \{ status: 403 \}\);/);
   assert.match(read("src/app/api/personel/belge/[id]/route.ts"), /"Cache-Control": "private, no-store"/);
 });

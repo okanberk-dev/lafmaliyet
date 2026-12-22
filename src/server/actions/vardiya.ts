@@ -35,7 +35,7 @@ export interface SaveShiftWeekResult {
 export async function saveShiftWeekAction(input: SaveWeekInput): Promise<ActionResult<SaveShiftWeekResult>> {
   return attempt(async () => {
     // Yönetici ve müdür (yalnız şubesinin planı; kilit oturumdan: staffBranchRefusal)
-    const me = await requireCan("vardiya.yaz");
+    const me = await requireCan("vardiya.yaz", "sube");
     const other = await staffBranchRefusal(me, typeof input?.branchId === "string" ? input.branchId : "?");
     if (other) throw new UserError(other);
     const r = await saveShiftWeek(getDb(), me, input);
@@ -56,7 +56,7 @@ export async function saveShiftWeekAction(input: SaveWeekInput): Promise<ActionR
  */
 export async function draftShiftWeekAction(input: DraftWeekInput): Promise<ActionResult<DraftResult>> {
   return attempt(async () => {
-    const me = await requireCan("vardiya.yaz");
+    const me = await requireCan("vardiya.yaz", "sube");
     const other = await staffBranchRefusal(me, typeof input?.branchId === "string" ? input.branchId : "?");
     if (other) throw new UserError(other);
     return draftShiftWeek(getDb(), me, input);

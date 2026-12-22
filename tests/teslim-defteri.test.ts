@@ -130,7 +130,7 @@ test("ekran: Teslim defteri yöneticinin ve müdürün (şubesinin); ⌘K'da ve 
   assert.deepEqual(item.roles, ["admin", "manager"]);
   assert.equal(mobileTitleFor("/panel/kasa/teslim"), "Teslim defteri");
   const page = read("src/app/panel/kasa/teslim/page.tsx");
-  assert.match(page, /await requireCan\("isletme\.yonet"\)/);
+  assert.match(page, /await requireCan\("isletme\.yonet"(?:, "\w+")?\)/);
   // Kaynaklar: kasa raporunun teslimi ve Kasadan çıkanlar'ın teslim satırları (AsilPOS'unkiler dahil), şube seçiciye göre
   const data = read("src/server/data/handover-ledger.ts");
   assert.match(data, /gt\(s\.cashReports\.handedOver, 0\)/);

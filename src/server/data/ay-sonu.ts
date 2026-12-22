@@ -8,6 +8,7 @@ import { aySonuOf, type AySonu } from "@/lib/calc/ay-sonu";
 import type { Model } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 
 /** Kartın kapsamı: hedef kârın anahtarı ("hepsi" ya da şube kimliği) ve ekrandaki adı */
 export interface AySonuScope {
@@ -29,6 +30,9 @@ export async function readProfitTargets(db: Pick<DB, "select"> = getDb()): Promi
 
 /** Kapsamın aylık hedef kârı (KDV hariç); yoksa ya da değer bozuksa null */
 export async function loadProfitTarget(scope: string, db: DB = getDb()): Promise<number | null> {
+  // Şubelerle sınırlı yönetici: "Tümü"nün hedefi işletmenindir, yalnız bütün Türk lirası şubeleri onunsa okunur
+  // yönetici-kapsamı: isletme "hepsi" işletmenin hedefi
+  if (scope === ALL_BRANCHES ? !ortakGorunur() : !satirGorunur(scope)) return null;
   return profitTargetOf(await readProfitTargets(db), scope);
 }
 

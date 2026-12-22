@@ -7,6 +7,7 @@ import { accountOfBranch } from "@/lib/parasut/accounts";
 import { missingSettings } from "@/lib/parasut/settings";
 import { settingLinks } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
+import { gorunenSubeAdi } from "@/server/kapsam-kosulu";
 
 import { parasutConnection } from "./client";
 import { configFrom, hasParasutInvoices, loadParasutSettings } from "./config";
@@ -36,7 +37,7 @@ export interface ParasutLinkCardData {
  */
 export async function parasutLinkCardData(branchId: string): Promise<ParasutLinkCardData> {
   const [branches, links] = await Promise.all([listBranches(), settingLinks(PARASUT_GROUP.id)]);
-  const name = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+  const name = (id: string) => gorunenSubeAdi(id, branches);
   const mode = settingMode(PARASUT_GROUP, branches.find((b) => b.id === branchId) ?? branchId, links);
   const account = accountOfBranch(branchId, links, branches);
   const [{ resolved }, hasInvoices] = await Promise.all([loadParasutSettings(account), hasParasutInvoices(branchId)]);

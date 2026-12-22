@@ -728,6 +728,20 @@ export const OP_GUIDES: readonly OpGuide[] = [
     ],
   },
   {
+    id: "yonetici-subeleri",
+    kind: "haric",
+    topic: "Bir yöneticinin gördüğü şubeler, şubeye yönetici eklemek",
+    keywords: ["şubeye yönetici", "yöneticinin şubeleri", "yöneticiyi sınırla", "gördüğü şubeler"],
+    why: "Yetki ve erişim: yöneticinin hangi şubeleri göreceğini yalnız asıl yönetici, Yönetim konsolunda, kendi parolasıyla değiştirir.",
+    path: "/panel/kullanicilar",
+    steps: [
+      "Yeni yönetici: Yönetim konsolu › Şubeler ve kasalar › şubenin satırı › Şube işlemleri › Şubenin yöneticileri › Yönetici ekle.",
+      "Var olan yönetici: Yönetim konsolu › Yöneticiler › İşlemler › Şubeleri değiştir; ikisi de kendi parolanızı ister.",
+    ],
+    password: true,
+    actions: ["yoneticiKapsaminiKaydet", "subeyiYoneticiyeEkle", "yoneticiyiSubedenCikar", "yoneticiyiSubeyleSinirla", "subeyeYoneticiDavetEt"],
+  },
+  {
     id: "davet-baglantisi",
     kind: "haric",
     topic: "Davet ya da parola sıfırlama bağlantısı göndermek",

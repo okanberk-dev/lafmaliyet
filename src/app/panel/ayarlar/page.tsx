@@ -13,12 +13,13 @@ import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { InfoTip, Skeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM, tumuMu, type BranchRow, type BranchScope } from "@/lib/branches";
 import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
 import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { payrollEffectText, sgkEmployerOverride, sgkEmployerRule } from "@/lib/bordro/settings";
+import { asilposCardView } from "@/lib/pos-cards";
 import { todayTR } from "@/lib/reminders";
 import { currentMonthTR, shiftMonth, type Model } from "@/lib/calc/engine";
 import { dateTimeTR } from "@/lib/format";
@@ -26,16 +27,19 @@ import { missedPingShown } from "@/lib/site-orders/follow";
 import { dayLabeler, logBranchLabeler, logEntryOf } from "@/lib/islem-gecmisi";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { formatPanelVersion, PANEL_VERSION, panelCommit } from "@/lib/version";
-import { requireAdmin } from "@/server/auth/dal";
+import { kapsamliMi, SUBELERIMIN_HEPSI } from "@/lib/yonetici-kapsami";
+import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { appUrl } from "@/server/auth/tokens";
-import { areaScope, branchWhere, branchWhereWithShared, currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
+import { areaScope, branchWhereWithShared, currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadAutoBackupInfo, type AutoBackupInfo } from "@/server/backup/auto";
 import { loadBackupInfo } from "@/server/backup/state";
 import { loadPayrollSettings } from "@/server/data/bordro";
+import { islemHesaplari, islemKosulu } from "@/server/data/islem-gecmisi";
 import { loadSirketAyari } from "@/server/data/vergi";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 import { CALC_VERSION_KEY, versionsOf } from "@/lib/month-settings";
 import { loadEffectiveMonths, monthChangeRows, monthValuesOf } from "@/server/month-settings-view";
 import { readSyncState, syncKaraoke } from "@/server/karaoke/sync";
@@ -66,7 +70,7 @@ import { PhotoReadingCard } from "./photo-card";
 import { SectionCard } from "./section-card";
 import { SettingsNav } from "./section-nav";
 import { SiteLinksTest } from "./site-links-test";
-import { SETTINGS_SECTIONS } from "./sections";
+import { ISLETME_BOLUMLERI, SETTINGS_SECTIONS, SINIRLIYA_KAPALI_BOLUMLER } from "./sections";
 import { MonthChangesCard } from "./month-history";
 import { ActivityLog, CategoriesEditor, SettingsForm } from "./settings-client";
 import { StockValuationCard, type ValuationRow } from "./stock-valuation";
@@ -164,6 +168,54 @@ function UsersLinkCard() {
 }
 
 /**
+ * Okunabilir dışa aktarımın bağlantıları (.xlsx; /api/export): şube seçiliyken o şubenin dosyası, yanında bütün şubelerinki
+ * (`butunAdi`; null: yok). Yedek kartında ve şubelerle sınırlı yöneticinin Dışa aktar kartında
+ */
+function ExportLinks({ exportBranch, exportKapali, butunAdi }: { exportBranch: { id: string; name: string } | null; exportKapali: string | null; butunAdi: string | null }) {
+  return exportBranch ? (
+    <>
+      {/* Başka para birimli şubede o şubenin dosyası kapalı (P6): `download` bağlantısı ucun açıklamasını göstermez */}
+      {exportKapali ? (
+        <KapaliDosya metin={exportKapali} />
+      ) : (
+        <a href={`/api/export?${BRANCH_PARAM}=${encodeURIComponent(exportBranch.id)}`} download className={buttonClass("secondary", "md", "max-sm:w-full")}>
+          <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar · {exportBranch.name} (.xlsx)
+        </a>
+      )}
+      {butunAdi ? (
+        <a href="/api/export" download className={buttonClass("ghost", "md", "max-sm:w-full")}>
+          {butunAdi} (.xlsx)
+        </a>
+      ) : null}
+    </>
+  ) : (
+    <a href="/api/export" download className={buttonClass("secondary", "md", "max-sm:w-full")}>
+      <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar (.xlsx)
+    </a>
+  );
+}
+
+/**
+ * Şubelerle sınırlı yöneticinin (docs/ROLLER.md) Yedek yerine kartı: yalnız kendi şubelerinin okunabilir dosyası. Geri yüklenebilir
+ * yedek bütün veritabanıdır, ona kapalıdır
+ */
+async function ExportCard({ butunAdi }: { butunAdi: string | null }) {
+  const exportBranch = await selectedBranchRow();
+  const exportKapali = exportBranch ? yabanciKapsamKapali("dosya:/api/export", exportBranch.id, [exportBranch]) : null;
+  return (
+    <SectionCard
+      id="yedek"
+      icon={<FileSpreadsheet />}
+      title="Dışa aktar"
+      summary="Şubelerinizin kayıtları (.xlsx)"
+      description="Şubelerinizin kayıtları tek çalışma kitabında, okumak için. Dosyada ciro ve maaş var, kimseyle paylaşmayın."
+      actionsClassName="max-sm:w-full"
+      actions={<ExportLinks exportBranch={exportBranch} exportKapali={exportKapali} butunAdi={butunAdi} />}
+    />
+  );
+}
+
+/**
  * Yedek: paneldeki bütün verinin geri yüklenebilir tek dosyası (parolayla; /api/yedek, docs/YEDEK.md) ve okunabilir
  * dışa aktarım (.xlsx çalışma kitabı, /api/export; geri yüklenmez). Son yedek 30 günden eskiyse rozet çıkar, canlıda zil de hatırlatır
  * (src/lib/job-health.ts › systemAlerts). Geri yükleme panelde yok: bilgisayardan bir komutla yapılır.
@@ -207,25 +259,7 @@ async function BackupCard() {
         <>
           <BackupDownload uploads={info?.uploads ?? { count: 0, bytes: 0 }} last={last ? { dataBytes: last.dataBytes } : null} />
           {/* Dosya indiren rota: düz bağlantı (istemci yönlendirmesi önce sayfa isteği yapıp ikinci kez indirmesin) */}
-          {exportBranch ? (
-            <>
-              {/* Başka para birimli şubede o şubenin dosyası kapalı (P6): `download` bağlantısı ucun açıklamasını göstermez */}
-              {exportKapali ? (
-                <KapaliDosya metin={exportKapali} />
-              ) : (
-                <a href={`/api/export?${BRANCH_PARAM}=${encodeURIComponent(exportBranch.id)}`} download className={buttonClass("secondary", "md", "max-sm:w-full")}>
-                  <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar · {exportBranch.name} (.xlsx)
-                </a>
-              )}
-              <a href="/api/export" download className={buttonClass("ghost", "md", "max-sm:w-full")}>
-                Bütün şubeler (.xlsx)
-              </a>
-            </>
-          ) : (
-            <a href="/api/export" download className={buttonClass("secondary", "md", "max-sm:w-full")}>
-              <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar (.xlsx)
-            </a>
-          )}
+          <ExportLinks exportBranch={exportBranch} exportKapali={exportKapali} butunAdi="Bütün şubeler" />
         </>
       }
     >
@@ -361,7 +395,8 @@ async function SiteLinksCard() {
   // Eski bir hata (son deneme yarım saatten eski) kendiliğinden yeniden denenir: sayfa beklemez, bir sonraki açılışta
   // kart yeni durumu gösterir. Hata gerçekse yeni zamanıyla geri gelir; "Bağlantıları sına" hepsini hemen dener.
   const nowMs = new Date().getTime();
-  const staleRed = configured
+  // Şubelerle sınırlı yöneticinin açışında kendiliğinden deneme yok (firma geneli eşitleme; düğme açık)
+  const staleRed = configured && !kapsamliKisiOf()
     ? rows.filter((r) => r.health.tone === "red" && (!r.tryAt || nowMs - Date.parse(r.tryAt) > 30 * 60_000)).map((r) => r.key)
     : [];
   if (staleRed.length) {
@@ -465,34 +500,81 @@ function fifoMonthOptions(counted: string[], start: string | null, current: stri
   return out.sort();
 }
 
-async function SettingsContent() {
-  const me = await requireAdmin();
+/** Kartın son kayıtları */
+const SON_KAYIT = 60;
+
+/** İşlem geçmişi kartı: son 60 kayıt, kişinin gördüğü şubelerin (islemKosulu) */
+async function ActivityCard({ me, scope, branches }: { me: CurrentUser; scope: BranchScope; branches: BranchRow[] }) {
   const db = getDb();
-  // İşlem geçmişi şube seçiliyken yalnız o şubenin kayıtları; şubesiz (işletme geneli, 0101'den önceki) kayıtlar şubenin
-  // listesinde değil, Tümü'de ("N kayıt Tümü'de" notu; şube ayrımı 3, 2 Aralık 2026)
-  const scope = await currentBranchScope();
-  const [model, log, accounts, branches, [noBranchLogs], payrollSettings, sirketAyari] = await Promise.all([
-    loadModel(),
-    db.select().from(s.activityLog).where(branchWhere(s.activityLog.branchId, scope)).orderBy(desc(s.activityLog.at), desc(s.activityLog.id)).limit(60),
+  const [log, accounts, [noBranchLogs]] = await Promise.all([
+    db.select().from(s.activityLog).where(islemKosulu(scope, me)).orderBy(desc(s.activityLog.at), desc(s.activityLog.id)).limit(SON_KAYIT),
     // Kaydın hesabı: ad tek başına yanıltabiliyorsa (sonradan değişti ya da başka hesap aynı adı taşıyor) e-postası da
-    db.select({ id: s.users.id, name: s.users.name, email: s.users.email }).from(s.users),
-    listBranches(),
+    islemHesaplari(db, scope, me),
+    // Şubesiz kayıtların sayısı ("N kayıt Tümü'de"); şubelerle sınırlı yönetici onları "Tümü"de de görmez
     db
       .select({ n: sql<number>`count(*) filter (where ${s.activityLog.branchId} is null)`.mapWith(Number) })
       .from(s.activityLog)
-      .where(scope === ALL_BRANCHES ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
+      .where(tumuMu(scope) || kapsamliMi(me) ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
+  ]);
+  // Birden çok şube açıkken kaydın şubesi satırda ("Tümü"de şube adı; şube seçiliyken yalnız işletme geneli kayıtlarda)
+  const logBranch = logBranchLabeler(branches, scope);
+  const accountById = new Map(accounts.map((a) => [a.id, a]));
+  const dayLabel = dayLabeler(new Date());
+  return (
+    <div className="space-y-2">
+      <ActivityLog entries={log.map((l) => logEntryOf(l, { accounts, accountById, dayLabel, branch: logBranch }))} />
+      {noBranchLogs?.n ? <p className="px-1 text-xs text-ink-mute">{noBranchLogs.n} şubesiz kayıt · Tümü&apos;de; bu şubenin geçmişinde değil.</p> : null}
+    </div>
+  );
+}
+
+/**
+ * İşletme geneli onun olmayan, şubelerle sınırlı yöneticinin Ayarlar'ı (docs/ROLLER.md › Şubelerle sınırlı yönetici): yalnız kendi
+ * şubelerinin kartları. Oranlar, ölçüler, kategoriler ve site bütün Türk lirası şubelerinin, yedek ve sistem bölümleri bütün
+ * panelin ayarıdır: ne okunur ne çizilir
+ */
+async function SubeAyarlari({ me }: { me: CurrentUser }) {
+  const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+  // Şubelerinin hiçbirinin kasası AsilPOS değilse kartı da bölüm bağlantısı da yok
+  const kasaYok = asilposCardView(scope, branches, true).kind === "none";
+  return (
+    <SettingsLayout nav={<SettingsNav hide={[...SINIRLIYA_KAPALI_BOLUMLER, ...ISLETME_BOLUMLERI, ...(kasaYok ? (["asilpos"] as const) : [])]} adlar={DISA_AKTAR_ADI} />}>
+      <UsersLinkCard />
+      <BranchSettingsLinkCard />
+      <AppearanceCard />
+      <PackageCard />
+      <ActivityCard me={me} scope={scope} branches={branches} />
+      <AsilposCard anaAdmin={false} products={[]} scope={scope} branches={branches} />
+      <ExportCard butunAdi={me.subeKapsami!.length > 1 ? SUBELERIMIN_HEPSI : null} />
+      <PanelSurumu />
+    </SettingsLayout>
+  );
+}
+
+/** Şubelerle sınırlı yöneticide Yedek bölümünün adı */
+const DISA_AKTAR_ADI = { yedek: "Dışa aktar" } as const;
+
+async function SettingsContent() {
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici: işletme geneli bölümler yalnız bütün Türk lirası şubeleri onunsa; sistem bölümleri hiç
+  const sinirli = kapsamliMi(me);
+  if (sinirli && !me.anaIsletme) return <SubeAyarlari me={me} />;
+  // İşlem geçmişi şube seçiliyken yalnız o şubenin kayıtları; şubesiz (işletme geneli, 0101'den önceki) kayıtlar şubenin
+  // listesinde değil, Tümü'de ("N kayıt Tümü'de" notu; şube ayrımı 3, 2 Aralık 2026)
+  const scope = await currentBranchScope();
+  const [model, branches, payrollSettings, sirketAyari] = await Promise.all([
+    loadModel(),
+    listBranches(),
     // Bordronun saklı ayarları (işletme geneli; Personel bordrosu kartı): asgari ücret desteği modelde yok, kayıttan okunur
     loadPayrollSettings(),
     // Şirket tipi (aynı kayıt; Şirket tipi kartı)
     loadSirketAyari(),
   ]);
-  // Birden çok şube açıkken kaydın şubesi satırda ("Tümü"de şube adı; şube seçiliyken yalnız işletme geneli kayıtlarda)
   const branchNames = new Map(branches.map((b) => [b.id, b.name]));
-  const logBranch = logBranchLabeler(branches, scope);
-  const accountById = new Map(accounts.map((a) => [a.id, a]));
+  // yönetici-kapsamı: isletme şubesiz sürüm Türk lirası işletmesinin; şubenin kendi oranı yalnız kişinin şubesininse
+  const gorunenSurumler = model.ds.settingVersions?.filter((v) => !v.branchId || satirGorunur(v.branchId));
   const productCount = new Map<number, number>();
   for (const p of model.ds.products) productCount.set(p.categoryId, (productCount.get(p.categoryId) ?? 0) + 1);
-  const dayLabel = dayLabeler(new Date());
   // Stok değerleme işletme geneli bir ayar (settings.stokFifoBaslangic): Tümü'nün kâr-zararını değiştirir. Önizleme Stok
   // değeri alanının kipiyle (şube ayrımı parça 5): firma kipinde (ve "Tümü"de) "Tümü"nün sayımları ve elle girilmiş
   // devirleriyle (denetim 21 Kasım #32), şube kipinde şubenin sayımları ve şubenin ve işletme genelinin faturalarıyla
@@ -501,10 +583,10 @@ async function SettingsContent() {
   const valuationScope = model.ds.branchView ? await areaScope("stok_degeri") : ALL_BRANCHES;
   // Firmanın modeli (şube kipinde, alan firmanınsa) ve ay listesi birbirini beklemez (G1-3)
   const [company, effectiveMonths] = await Promise.all([
-    model.ds.branchView && valuationScope === ALL_BRANCHES ? loadModel({ scope: valuationScope }) : model,
+    model.ds.branchView && tumuMu(valuationScope) ? loadModel({ scope: valuationScope }) : model,
     loadEffectiveMonths(model.firstDataMonth ?? null),
   ]);
-  const valuationBranch = valuationScope === ALL_BRANCHES ? null : (model.ds.branchView?.name ?? null);
+  const valuationBranch = tumuMu(valuationScope) ? null : (model.ds.branchView?.name ?? null);
   // Ay bazlı ayarların seçicisi ve bordro kurallarının uyarısı (docs/AYARLAR.md, src/lib/bordro/rules.ts)
   const nowMonth = model.ds.currentMonth ?? currentMonthTR();
   const legalSgk = rulesFor(Number(nowMonth.slice(0, 4))).rules.sgk.isverenOran;
@@ -517,7 +599,7 @@ async function SettingsContent() {
   const fifoOptions = fifoMonthOptions(company.countedMonths, company.fifoStart, company.ds.currentMonth ?? currentMonthTR());
 
   return (
-    <SettingsLayout nav={<SettingsNav />}>
+    <SettingsLayout nav={sinirli ? <SettingsNav hide={SINIRLIYA_KAPALI_BOLUMLER} adlar={DISA_AKTAR_ADI} /> : <SettingsNav />}>
       <UsersLinkCard />
       <BranchSettingsLinkCard />
       <BackfillCard />
@@ -549,7 +631,7 @@ async function SettingsContent() {
         effect={payrollEffectText(openLegalFrom, closedLegal)}
       />
       <MonthChangesCard
-        rows={monthChangeRows(model.ds.settingVersions, model.ds.settingsBase ?? model.settings, branchNames, effectiveMonths.closed)}
+        rows={monthChangeRows(gorunenSurumler, model.ds.settingsBase ?? model.settings, branchNames, effectiveMonths.closed)}
         current={effectiveMonths.current}
         branchOnly={
           // Yalnız fiziksel şube seçiliyken ve başka fiziksel şube varken: online kanalın POS oranı yok
@@ -569,23 +651,23 @@ async function SettingsContent() {
         openingOverrides={company.ds.pnlEntries.filter((e) => e.rowKey === "stock:opening").map((e) => e.month)}
         branch={valuationBranch}
       />
-      <ClosedPeriodCard />
+      {/* Dönem kapanışı ayı bütün şubeler için kilitler: şubelerle sınırlı yöneticiye kapalı */}
+      {sinirli ? null : <ClosedPeriodCard />}
       <PackageCard />
       <InvoiceCategoriesCard />
       <IngredientListCards />
       <div className="grid gap-4 lg:gap-6 @5xl:grid-cols-2">
         <CategoriesEditor categories={model.categories.map((c) => ({ id: c.id, name: c.name, count: productCount.get(c.id) ?? 0 }))} />
-        <div className="space-y-2">
-        <ActivityLog entries={log.map((l) => logEntryOf(l, { accounts, accountById, dayLabel, branch: logBranch }))} />
-        {noBranchLogs?.n ? <p className="px-1 text-xs text-ink-mute">{noBranchLogs.n} şubesiz kayıt · Tümü&apos;de; bu şubenin geçmişinde değil.</p> : null}
-        </div>
+        <ActivityCard me={me} scope={scope} branches={branches} />
       </div>
       {/* Alttaki kartlar kendi yükleme sınırında (G1-3): sayfa onların okumasını (günlük işler, hata kaydı, veritabanı
           boyutu, Blob'daki otomatik yedeklerin listesi) beklemeden açılır */}
-      <CardSlot>
-        <JobsCard />
-        <ErrorLogCard />
-      </CardSlot>
+      {sinirli ? null : (
+        <CardSlot>
+          <JobsCard />
+          <ErrorLogCard />
+        </CardSlot>
+      )}
       <SiteLinksCard />
       <AsilposCard
         // Geçiş günü burada salt okunur, Yönetim konsolunda değişir: asıl yöneticiye konsola bağlantı (saveAsilposSwitchDay
@@ -603,16 +685,28 @@ async function SettingsContent() {
         scope={scope}
         branches={branches}
       />
-      <PhotoReadingCard />
-      <AsistanCard />
-      <CardSlot>
-        <DatabaseCard />
-        <BackupCard />
-      </CardSlot>
-      {/* Yayındaki sürüm ve commit'i (package.json, SURUM-NOTLARI.md): yalnız bu yönetici ekranında, hiçbir kasa ya da site yanıtında değil */}
-      <p data-testid="panel-surumu" className="text-center text-xs text-ink-mute">
-        {formatPanelVersion(PANEL_VERSION, panelCommit())}
-      </p>
+      {sinirli ? (
+        <ExportCard butunAdi={SUBELERIMIN_HEPSI} />
+      ) : (
+        <>
+          <PhotoReadingCard />
+          <AsistanCard />
+          <CardSlot>
+            <DatabaseCard />
+            <BackupCard />
+          </CardSlot>
+        </>
+      )}
+      <PanelSurumu />
     </SettingsLayout>
+  );
+}
+
+/** Sayfanın altındaki sürüm satırı (package.json, SURUM-NOTLARI.md): yalnız bu yönetici ekranında, hiçbir kasa ya da site yanıtında değil */
+function PanelSurumu() {
+  return (
+    <p data-testid="panel-surumu" className="text-center text-xs text-ink-mute">
+      {formatPanelVersion(PANEL_VERSION, panelCommit())}
+    </p>
   );
 }

@@ -72,12 +72,12 @@ test("sabah e-postası: bütün şubelerin grubu (boş) ve birden çok şubeli g
 
 test("kaynak: gönderim ve önizleme grubun bölümünü kurar, grubun fatura haberi kendi bölümünden", () => {
   const digest = read("src/server/notify/digest.ts");
-  assert.match(digest, /const groupInvoices = groupDigestInvoices\(invoiceLoad, g\.branchIds, hasFirmGroup\);/);
-  assert.match(digest, /\.\.\.groupInvoiceSection\(invoices, refs, branchIds, hasFirmGroup\),/);
+  assert.match(digest, /const groupInvoices = groupDigestInvoices\(invoiceLoad, g\.branchIds, ortakGirer, g\.yalnizSube\);/);
+  assert.match(digest, / : groupInvoiceSection\(invoices, refs, branchIds, hasFirmGroup\);/);
   assert.match(digest, /\.\.\.\(g\.invoiceNews \? \[\["inv", /);
   // Sabah e-postası firmanın okumasıyla kalır: öneriler kapsamsız okunur, grup süzer
   assert.match(digest, /pendingHoldSummary\(\)/);
-  assert.match(read("src/server/actions/reminders.ts"), /loadDigestInvoices\(\)\.then\(\(r\) => \(\{ invoices: groupDigestInvoices\(digestInvoicesInMainCurrency\(r, branches\), group \? \[group\.id\] : \[\], hasFirmGroup\) \}\)\),/);
+  assert.match(read("src/server/actions/reminders.ts"), /loadDigestInvoices\(\)\.then\(\(r\) => \(\{ invoices: groupDigestInvoices\(digestInvoicesInMainCurrency\(r, branches\), subeler, hasFirmGroup, group\?\.yalnizSube\) \}\)\),/);
 });
 
 // ---------------------------------------------------------------- Yeni ürün önerileri
@@ -100,7 +100,7 @@ test("kaynak: ekranlar önerileri önerenin şubesiyle, eylemler bütün şubele
   assert.match(read("src/server/site-menu/link.ts"), /await pendingNewProposalRows\(tx, scope, "adsiz"\)/);
   const data = read("src/server/data/recipe-requests.ts");
   assert.match(data, /\.leftJoin\(s\.users, eq\(s\.users\.id, s\.recipeChangeRequests\.requestedBy\)\)/);
-  assert.match(data, /const mine = \(r: \(typeof rows\)\[number\]\) => scope === ALL_BRANCHES \|\| r\.requestedBy === null \|\| !r\.branchId \|\| r\.branchId === scope;/);
+  assert.match(data, /const mine = \(r: \(typeof rows\)\[number\]\) => k === ALL_BRANCHES \|\| \(r\.requestedBy === null \|\| !r\.branchId \? ortakGorunur\(\) : kapsamIcerir\(k, r\.branchId\)\);/);
 });
 
 // ---------------------------------------------------------------- Faturalar, Maaşlar, Kullanıcılar
@@ -113,12 +113,14 @@ test("kaynak: Faturalar'ın cari bağları, Maaşlar'ın seçicisi ve Kullanıc�
   assert.equal(links.match(/\.innerJoin\(s\.invoices, /g)?.length, 2, "iki okuma da faturanın şubesiyle");
 
   const staff = read("src/server/data/staff-links.ts");
-  assert.match(staff, /\.where\(sc === ALL_BRANCHES \? undefined : or\(isNull\(s\.users\.branchId\), eq\(s\.users\.branchId, sc\)\)\)/);
+  // Hesap koşulu ortak yardımcıda (şubelerle sınırlı yöneticide kendi listesi; öbür hesaplarda bugünkü koşul)
+  assert.match(staff, /\.where\(hesapSeciciKosulu\(sc\)\)/);
+  assert.match(read("src/server/yonetici-kapsami.ts"), /return scope === ALL_BRANCHES \? undefined : or\(isNull\(s\.users\.branchId\), eq\(s\.users\.branchId, scope\)\);/);
   assert.match(staff, /\.where\(and\(like\(s\.shifts\.personRef, "n:%"\), branchWhere\(s\.shifts\.branchId, sc\)\)\)/);
 
   const users = read("src/app/panel/kullanicilar/page.tsx");
   assert.match(users, /loadUserRows\(scope\),/);
   assert.doesNotMatch(users, /\.from\(s\.users\)/, "hesap listesi sayfada değil, yükleyicide (doğrulama okuyabilsin)");
-  assert.match(read("src/server/data/users.ts"), /\.where\(scope === ALL_BRANCHES \? undefined : or\(isNull\(u\.branchId\), eq\(u\.branchId, scope\)\)\)/);
+  assert.match(read("src/server/data/users.ts"), /\.where\(kapsamli \? [^\n]*? : scope === ALL_BRANCHES \? undefined : or\(isNull\(u\.branchId\), eq\(u\.branchId, scope\)\)\)/);
 
 });

@@ -108,7 +108,12 @@ export interface ExportExtras {
    * seçiliyken seçimi gönderir. İlk sayfa (Nasıl Okunur) kapsamı ve alanların kipini yazar (`exportScopeText`). Verilmezse
    * "Tümü"
    */
-  scope?: { label: string; branch: boolean; areas?: ExportAreas };
+  scope?: { label: string; branch: boolean; areas?: ExportAreas; /** Şubelerle sınırlı yöneticinin "Tümü"sü: `label` şubelerinin adları */ kume?: boolean };
+  /**
+   * Şubelerle sınırlı yöneticinin dosyası (docs/ROLLER.md): bulguların şubesi yazmadığı için bölümü yok; işletme geneli onun değilse
+   * (`isletme` false) bütün şubelerin ortak kayıtlarının sekmeleri de yok (ISLETME_SEKMELERI). Verilmezse bugünkü dosya
+   */
+  sinirli?: { isletme: boolean };
   /**
    * Şube dosyasının Tutarlılık sekmesi (Tutarlılık alanının kipiyle; şube ayrımı parça 6): firma kipinde bütün şubelerin
    * modeli, şube kipinde şubenin modeli ve şubeye seçilmiş faturaların alımı. Verilmezse dosyanın modeli
@@ -131,6 +136,7 @@ export interface ExportAreas {
  * şubenin giderleri şubenin, öbür sekmeler alanlarının kipiyle. Bulgular ve Alım Miktarları her dosyada firmanın
  */
 export function exportScopeText(scope: ExportExtras["scope"]): string {
+  if (scope?.kume) return `Yalnız ${scope.label} birlikte; öbür şubeler bu dosyada yok.`;
   if (!scope?.branch) return "Tümü: bütün şubeler ve laffogato.net birlikte; işletme geneli giderler bir kez sayılır.";
   const n = scope.label;
   const a = scope.areas;
@@ -146,6 +152,9 @@ export function exportScopeText(scope: ExportExtras["scope"]): string {
     "Sayfaların kipi Hesabım › Şube görünümü'nden; bütün şubeler için panelde soldan Tümü'nü seçip yeniden indirin.",
   ].join(" ");
 }
+
+/** Bütün Türk lirası şubelerinin ortak kayıtları: ürün kataloğu, reçeteler, hammaddeler, hesap ayarları, alım miktarları */
+const ISLETME_SEKMELERI = ["Ürün Kârlılık", "Reçete Kartları", "Hammaddeler", "Ayarlar", "Alım Miktarları"] as const;
 
 /** "Cari hareketleri" sekmesinin satırı (src/app/api/export/route.ts kurar; tutarlar KDV dahil) */
 export interface CariExportRow {
@@ -430,7 +439,7 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
   addOverview(wb, model, month, d, now);
   addPnl(wb, model, month);
   addStock(wb, model, month);
-  addConsistency(wb, extras.consistency?.model ?? model, month, extras.findings, { label: extras.consistency?.label ?? null, note: extras.consistency?.note ?? null, firmFindings: extras.scope?.branch === true, findingsNote: extras.scope?.branch === true && extras.scope.areas?.tutarlilik === "sube" });
+  addConsistency(wb, extras.consistency?.model ?? model, month, extras.findings, { label: extras.consistency?.label ?? null, note: extras.consistency?.note ?? null, firmFindings: extras.scope?.branch === true, findingsNote: extras.scope?.branch === true && extras.scope.areas?.tutarlilik === "sube", bulguYok: extras.sinirli !== undefined });
 
   // ---------------------------------------------------------------- Ürün Kârlılık
   const uk = addSheet(
@@ -639,6 +648,12 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
 
   addRawRecords(wb, model);
   addRawStock(wb, model, extras.scope?.branch === true);
+  if (extras.sinirli && !extras.sinirli.isletme) {
+    for (const ad of ISLETME_SEKMELERI) {
+      const ws = wb.getWorksheet(ad);
+      if (ws) wb.removeWorksheet(ws.id);
+    }
+  }
   fillGuide(guide, wb, model, month, now, extras.scope);
   // Son biçim: yazdırma düzeni, üst / alt bilgi, sütun genişlikleri (kapakta açıklama sütunu sabit)
   const period = `${label} · ${extras.scope?.label ?? "Tümü"}`;
@@ -1106,7 +1121,7 @@ function addConsistency(
   model: Model,
   month: string,
   findings: ExportExtras["findings"],
-  opts: { label?: string | null; note?: string | null; firmFindings?: boolean; /** Tutarlılık alanı şube kipinde: bulgular listelenmez, yalnız sayı (Tutarlılık sayfası gibi) */ findingsNote?: boolean } = {},
+  opts: { label?: string | null; note?: string | null; firmFindings?: boolean; /** Tutarlılık alanı şube kipinde: bulgular listelenmez, yalnız sayı (Tutarlılık sayfası gibi) */ findingsNote?: boolean; /** Şubelerle sınırlı yöneticinin dosyası: bulgu bölümü yok */ bulguYok?: boolean } = {},
 ) {
   const label = monthLabel(month);
   const c = consistency(model, month);
@@ -1229,6 +1244,8 @@ function addConsistency(
   if (c.rejectedCount) ws.addRow({ a: `${c.rejectedCount} malzemenin bu ayki fiyatı reddedilen faturası alınana girmedi; sapma için ayın alımı Tutarlılık'ta elle yazılmalı.` });
   if (c.unreciped.count) ws.addRow({ a: `Reçetesiz tüketim: ${c.unreciped.count} malzeme hiçbir reçetede yok ama stoktan düştü (en az ${tl(c.unreciped.amount)}).` });
 
+  // Bulgunun hangi şubeye ait olduğu yazmaz: şubelerle sınırlı yöneticinin dosyasında bölüm yok
+  if (opts.bulguYok) return;
   // 3) Bulgular: reçetede olmayan alımlar, fiyat ve fatura kontrolü
   ws.addRow({});
   sectionRow(ws, "a", `3) BULGULAR VE NOTLAR${opts.firmFindings ? " · Firma geneli (bulgunun şubesi yok)" : ""}`);
@@ -1756,6 +1773,7 @@ function addPeople(wb: ExcelJS.Workbook, model: Model, month: string, investment
   sectionRow(sg, "n", "Tek seferlik yatırımlar (bilgi amaçlı, aylık gidere dahil değil)");
   subHeaderRow(sg, { n: "Yatırım", s: "Tarih / dönem", a: "Tutar (KDV hariç)", note: "Not" });
   // Şube dosyasında işletme geneli yatırım listede bilgi olarak, toplamda değil (Sabit giderler ekranıyla aynı)
+  // yönetici-kapsamı: muaf yatırımlar kapsamla okundu
   const sharedInv = branchFile ? investments.filter((i) => !i.branchId) : [];
   const ownInv = branchFile ? investments.filter((i) => i.branchId) : investments;
   for (const i of ownInv) sg.addRow({ n: i.name, s: investmentDate(i.date), a: i.amount, note: i.note });

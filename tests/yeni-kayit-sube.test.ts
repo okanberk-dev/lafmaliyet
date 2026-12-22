@@ -62,7 +62,7 @@ test("form değeri: sorulacaksa boş, işletme geneli yalnız hiç etkin fizikse
 
 test("sunucu: gider, sabit gider, yatırım ve hatırlatıcı aynı kuralı çağırır; işletme geneli yalnız açık seçim", () => {
   const scope = read("src/server/branch-scope.ts");
-  assert.match(scope, /export async function currentExpenseBranch\(\): Promise<string \| null> \{[\s\S]*?const d = costBranchDefault\(scope, known\);\s+if \("ask" in d\) throw new UserError\(BRANCH_REQUIRED\);\s+return d\.id;/);
+  assert.match(scope, /export async function currentExpenseBranch\(\): Promise<string \| null> \{[\s\S]*?const d = costBranchDefault\(scope, known\);\s+if \("ask" in d\) throw new UserError\(BRANCH_REQUIRED\);[\s\S]*?return d\.id;/);
   const costs = read("src/server/actions/costs.ts");
   assert.match(costs, /async function checkedBranch\(raw: string \| null \| undefined, physical: boolean, fresh = false\)/);
   assert.match(costs, /if \(raw === EXPENSE_SHARED && !physical\) return null;/);

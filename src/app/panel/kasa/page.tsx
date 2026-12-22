@@ -65,12 +65,13 @@ import { formAsilposDay } from "@/lib/asilpos/prefill";
 import { LEGACY_POS_BRANCH_ID, posTillIds } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, isCalendarDate, longDateTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { ALL_BRANCHES, branchScopeLabel, kapsamKasalari, toplamaSubeleri } from "@/lib/branches";
+import { branchScopeLabel, kapsamKasalari, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { closedEvidenceText } from "@/lib/closed-days";
 import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
 import { can, cashAudience, isAdmin } from "@/lib/roles";
 import { siteDayTitle } from "@/lib/site-sales/calc";
+import { isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireUser, type CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentTillBranch, gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -146,9 +147,9 @@ const ADMIN_DESCRIPTION = "Personelin akşam raporları: eksik, fazla ve gelmeye
  * Gönderilen raporun e-postasının gideceği adres sayısı: e-posta kapalıysa, gönderim kurulmamışsa (RESEND_API_KEY) ya da
  * adreslerin hepsi personel / pasif hesabınsa 0 (report-email.ts emailReport'un kuralı; denetim UI-05)
  */
-async function cashMailTo(settings: Awaited<ReturnType<typeof loadCashSettings>>): Promise<number> {
+async function cashMailTo(settings: Awaited<ReturnType<typeof loadCashSettings>>, till: string): Promise<number> {
   if (!settings.emailEnabled || !isEmailConfigured()) return 0;
-  return (await cashEmailRecipients(getDb(), settings.recipients)).length;
+  return (await cashEmailRecipients(getDb(), settings.recipients, till)).length;
 }
 
 /**
@@ -166,17 +167,17 @@ function more(email: boolean, cihazsiz = false) {
  * otomatik gününde (gün sonu tam) personel rakam girmez: alt başlık yalnız fotoğrafı ister
  */
 async function CashDescription({ searchParams }: { searchParams: PageProps<"/panel/kasa">["searchParams"] }) {
-  const user = await requireUser();
+  const user = await requireUser("sube");
   if (!can(user.role, "kasa.rakam")) return (await staffAsilposDescription(searchParams)) ?? STAFF_DESCRIPTION;
   // Açıklamanın kasası: tek şubede o şube; "Tümü"de birden çok kasa açıkken herhangi birinin e-postası gidiyorsa "e-posta
   // gider" (her şubenin kartı kendi alıcılarını ayrıca söyler; yalnız Tuzla'nınkine bakılmaz)
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   // "Tümü"nün kasaları ana para birimindekiler (P4)
   const tills = toplamaSubeleri(branches);
-  const read = scope === ALL_BRANCHES && tills.length > 1 ? tills.map((b) => b.id) : [await currentTillBranch()];
-  const mailTo = Math.max(0, ...(await Promise.all(read.map(async (id) => cashMailTo(await loadCashSettings(id))))));
+  const read = tumuMu(scope) && tills.length > 1 ? tills.map((b) => b.id) : [await currentTillBranch()];
+  const mailTo = Math.max(0, ...(await Promise.all(read.map(async (id) => cashMailTo(await loadCashSettings(id), id)))));
   // Tek şubede o şubenin cihazları ("Tümü"nün kasaları Türkiye'nin: bugünkü metin)
-  const tek = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === read[0]);
+  const tek = tumuMu(scope) ? undefined : branches.find((b) => b.id === read[0]);
   const cihazsiz = tek !== undefined && !turkiyeCihaziOf(tek.country);
   return (
     <>
@@ -277,7 +278,7 @@ interface KasaView {
  *   Tuzla'ya iniyordu.
  */
 async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/kasa">["searchParams"] }) {
-  const user = await requireUser();
+  const user = await requireUser("sube");
   const sp = await searchParams;
   // Şube sorusu ve "birden çok kasa" kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza
   // ve yurt dışı şubesinin düğmesi çıkmaz; görebildiği tek kasa kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli
@@ -288,7 +289,8 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   const tills = toplamaSubeleri(g.subeler);
   const many = tills.length > 1;
   // "Tümü"de şube şube görünüm: bütün şubeleri gören ve rakam gören rol (yönetici); müdür şubesine kilitli
-  if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && scope === ALL_BRANCHES && many && !isDay(pick(sp.gun))) {
+  // yönetici-kapsamı: sube `tills` kişinin görebildiği kasalar (gorunurSubeler)
+  if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && tumuMu(scope) && many && !isDay(pick(sp.gun))) {
     const parts = await Promise.all(
       tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }))),
     );
@@ -345,7 +347,10 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // Yalnız yöneticinin kalanlar (kasanın rapor ayarları, tedarikçi önerileri) `owner` ile
   const audience = cashAudience(user.role);
   const admin = audience === "admin";
+  // yönetici-kapsamı: sube kasanın kendisi zaten kişinin şubesi (`view.till`)
   const owner = user.role === "admin";
+  // Tedarikçinin adı, ödeme bağı ve önerileri işletme geneli: sınırlı yöneticide işletme geneli onun değilse müdürdeki gibi kilitli
+  const cari = isletmeDuzeyi(user) === "admin";
   // Kasadan çıkanın bütün kategorileri (maaş, kira, reklam): yönetici. Müdür personelin kategorilerini seçer,
   // öbür satırların kategori adını görmez (kişisel ücret; docs/ROLLER.md › Kararlar)
   const allCategories = can(user.role, "kategori.tum");
@@ -374,7 +379,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const settings = await loadCashSettings(view.till);
   // E-postanın gittiği adres sayısı: personel hesabına ait adres gönderimde düşer, gönderim kurulmamışsa hiç gitmez
   // (report-email.ts); formun Sonuç kartı buna göre "e-posta gider" ya da "WhatsApp ile paylaşın" der (UI-05)
-  const mailTo = showForm ? await cashMailTo(settings) : 0;
+  const mailTo = showForm ? await cashMailTo(settings, view.till) : 0;
   const storage = photoStorage();
   const [report, carry, recent, waste, ai, outs, categories, next, counters, prevOkc, asilposRead, asilposBranch] = await Promise.all([
     // Sunucu sütunları (yazarkasa kümülatifi, yazarkasa dışı tahsilat) yalnız yöneticinin DTO'sunda; e-postanın ham hatası
@@ -426,7 +431,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const shownReport = report && blind ? blindReport(report) : report;
   // Kör sayım (Tuzla; docs/KASA-RAPORU.md › Kör sayım): personel kilidi alır (sayım kilitlenmeden fark çizilmez), yönetici
   // sayım geçmişini ve uyarıyı görür. AsilPOS'un kör gününde yok (sayım AsilPOS'ta). "Kime" seçicisinin yöneticileri
-  const [countState, kimeAdmins] = showForm && !blind ? await Promise.all([blindCountState(date, view.till), handoverAdmins()]) : [null, []];
+  const [countState, kimeAdmins] = showForm && !blind ? await Promise.all([blindCountState(date, view.till), handoverAdmins(view.till)]) : [null, []];
   // AsilPOS gününün gün sonu fotoğrafı (gün sonu tam): gün sonu geldiyse ve rapor elle girilmediyse; personelin tek işi
   const asilposPhoto = showForm && asilposState.asilpos ? await asilposPhotoState(getDb(), date, view.till, audience).catch(() => null) : null;
   // Fotoğraf istenmeyen şubede (P12; Türkiye'nin cihazları yok, AsilposPhotoNeed.istenmez) kart yok
@@ -437,6 +442,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       state={asilposPhoto}
       storage={storage.available}
       reading={ai.state}
+      // yönetici-kapsamı: sube kasa kişinin şubesi (view.till)
       admin={admin ? { check: asilposPhoto.check, bankPos: report?.bankPos ?? null, canWrite: isAdmin(user.role) } : null}
     />
   ) : null;
@@ -449,7 +455,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // önerileri görür, personel yalnız kilidi; personelin satır verisi beyaz listeyle kurulur (ödeme bağı gitmez)
   const ids = outs.map((o) => o.id);
   const [linked, supplierNames, cariHints] = showForm
-    ? await Promise.all([owner ? Promise.resolve(new Set<number>()) : loadLinkedCashOuts(ids), loadSupplierNames(), owner && ekranParadaAcik("/panel/tedarikciler", para.birim) ? loadKasaCariHints(ids, today) : Promise.resolve({})])
+    ? await Promise.all([cari ? Promise.resolve(new Set<number>()) : loadLinkedCashOuts(ids), loadSupplierNames(), cari && ekranParadaAcik("/panel/tedarikciler", para.birim) ? loadKasaCariHints(ids, today) : Promise.resolve({})])
     : [new Set<number>(), [], {}];
   const adminCategoryRow = (o: (typeof outs)[number]) => o.categoryId !== null && !staffCats.has(o.categoryId);
   const hideName = (o: (typeof outs)[number]) => (adminCategoryRow(o) ? { ...o, categoryName: null } : o);
@@ -460,7 +466,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // Tedarikçi ödemesine bağlı satır yöneticiden başkasına kilitli görünür (cari yalnız yöneticinin; sunucu da reddeder:
   // persist › lockCashOutLink, deleteCashOut › assertCashOutDeletable gerçek role bakar). Müdüre yöneticinin
   // kategorisindeki (maaş, kira) satır da kilitli: düzeltmesi ve silinmesi yöneticinin (writeCashOut, assertOwnerRowOpen)
-  const lockRow = (o: (typeof outs)[number]) => (owner ? o : { ...o, locked: linked.has(o.id) || (!allCategories && adminCategoryRow(o)) });
+  const lockRow = (o: (typeof outs)[number]) => (cari ? o : { ...o, locked: linked.has(o.id) || (!allCategories && adminCategoryRow(o)) });
   const dayOuts: CashOutView[] = admin
     ? allCategories
       ? outs.map(lockRow)
@@ -605,6 +611,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       requestsOff={!admin && !istekAcik}
       proposedBy={blind ? undefined : proposedBy}
       photoRemoval={removal}
+      // yönetici-kapsamı: sube fotoğraf kasanın raporunun; eylem yine denetler
       canDeletePhoto={isAdmin(user.role)}
       prevOkcZ={prevOkc.z}
       // Kartla bahşiş ve cari tahsilatı personelde de düşer: form, kayıtlı görünüm ve WhatsApp aynı kuralla (G11)
@@ -620,6 +627,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       handoverAdmins={kimeAdmins}
       mobilPara={view.mobilPara === true}
       // Kümülatif ve yazarkasa dışı tahsilat yalnız yöneticiye: personelin yükünde anahtarı da yok
+      // yönetici-kapsamı: sube kasa kişinin şubesi (view.till)
       {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null, isAdmin(user.role), para) } : {})}
     />
   ) : null;
@@ -870,6 +878,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const okcAdmin: Record<number, OkcAdminView> = {};
   let lastCum = okcBefore.cum ?? null;
   for (const r of [...monthReports].reverse()) {
+    // yönetici-kapsamı: sube görünüm düzeyi; kasa kişinin şubesi
     const view = okcAdminView(r, infos.get(r.id)?.readings ?? [], lastCum, isAdmin(user.role), para);
     if (view) okcAdmin[r.id] = view;
     if (r.okcCumTotal != null && r.okcZNo) lastCum = { date: r.date, zNo: r.okcZNo, cumTotal: r.okcCumTotal, cumVat: r.okcCumVat ?? null };
@@ -954,6 +963,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             lateApproved={Object.fromEntries(lateApproved)}
             latePending={latePending}
             okcAdmin={okcAdmin}
+            // yönetici-kapsamı: sube fotoğraf kasanın raporunun; eylem yine denetler
             canDeletePhoto={isAdmin(user.role)}
             modposDays={modposDays}
             okcFirst={okcFirst}
@@ -1018,7 +1028,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
               minDate={addDays(today, 1)}
               maxDate={addDays(today, SPECIAL_MAX_AHEAD_DAYS)}
               maxSpan={SPECIAL_MAX_SPAN_DAYS}
-              canDeleteShared={owner}
+              canDeleteShared={owner && !kapsamliMi(user)}
             />
           ) : null}
           {settingsCard ? <CashSettingsCard {...settingsCard} anchor={view.settings} emailConfigured={isEmailConfigured()} /> : null}

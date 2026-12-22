@@ -62,7 +62,7 @@ function updatedLine(u: { by: string | null; at: string } | null): string | null
 }
 
 async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/panel/vardiya">["searchParams"] }) {
-  const user = await requireCan("kayit.yaz");
+  const user = await requireCan("kayit.yaz", "sube");
   const sp = await searchParams;
   const today = todayTR();
   const hafta = Array.isArray(sp.hafta) ? sp.hafta[0] : sp.hafta;

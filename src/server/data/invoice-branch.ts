@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
+import { type BranchRow, type BranchScope, tumuMu } from "@/lib/branches";
 import {
   INVOICE_SHARED,
   invoiceBranchValue,
@@ -18,14 +18,19 @@ import { listBranches } from "@/server/branches";
 import { cardResolver } from "@/server/cari/settle";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { ortakGorunur } from "@/server/kapsam-kosulu";
 
 /**
  * Faturanın şubesinin okumaları (docs/SUBE.md › Faturanın şubesi): "Şubesi seçilmemiş" kutusu ve uyarısı, kanıta dayalı
  * öneri. Öneri yazılmaz; yönetici "Uygula" der (setInvoiceBranch).
  */
 
-/** Şubesi seçilmemiş faturalar: sayı ve KDV hariç tutar (bütün şubeler; uyarı satırları) */
+/**
+ * Şubesi seçilmemiş faturalar: sayı ve KDV hariç tutar (bütün şubeler; uyarı satırları). Şubelerle sınırlı yöneticiye yalnız bütün Türk
+ * lirası şubeleri onunsa söylenir
+ */
 export async function unassignedInvoiceCount(db: DB = getDb()): Promise<{ count: number; total: number }> {
+  if (!ortakGorunur()) return { count: 0, total: 0 };
   const [row] = await db
     .select({ n: sql<number>`count(*)`.mapWith(Number), total: sql<number>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}), 0)`.mapWith(Number) })
     // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3), şubesi seçilmemiş faturalar Türk lirasıdır
@@ -40,7 +45,7 @@ export async function unassignedInvoiceCount(db: DB = getDb()): Promise<{ count:
  * yalnız sayı). "Tümü"de hepsi zaten listede: 0
  */
 export async function sharedInvoiceCount(scope: BranchScope, db: DB = getDb()): Promise<{ count: number; total: number }> {
-  if (scope === ALL_BRANCHES) return { count: 0, total: 0 };
+  if (tumuMu(scope)) return { count: 0, total: 0 };
   const [row] = await db
     .select({ n: sql<number>`count(*)`.mapWith(Number), total: sql<number>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}), 0)`.mapWith(Number) })
     .from(s.invoices)
@@ -150,7 +155,7 @@ export async function loadUnassignedBox(opts: { limit?: number; branches?: Branc
 
 /** Kapsamda görünmeyen ama şubesi seçilmemiş faturalar var mı (tek şube seçiliyken uyarı; "Tümü"de kutu) */
 export function scopeHidesUnassigned(scope: BranchScope): boolean {
-  return scope !== ALL_BRANCHES;
+  return !tumuMu(scope);
 }
 
 export { INVOICE_SHARED };

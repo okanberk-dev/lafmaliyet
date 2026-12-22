@@ -36,6 +36,7 @@ import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 /*
  * Asistanın öneri modu, sunucu tarafı (AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20; saf kurallar src/lib/assistant/oneri.ts).
@@ -48,8 +49,12 @@ import { getDb, schema as s, type DB } from "@/server/db";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
-/** Öneri bu rolde ve kurulumda açık mı: yalnız yönetici, asistan açıkken */
-const acik = (role: string) => role === "admin" && assistantEnabled();
+/**
+ * Öneri bu kişide ve kurulumda açık mı: yalnız yönetici, asistan açıkken. Asistan şubelerle sınırlı yöneticide kapalıdır
+ * (docs/ROLLER.md): içgörüler önerisiz çizilir, öneri kaydı yazılmaz
+ */
+// yönetici-kapsamı: kapali asistan sınırlı yöneticiye kapalı, önerisi de
+const acik = (me: Parameters<typeof kapsamliKisiOf>[0] & object) => me.role === "admin" && !kapsamliKisiOf(me) && assistantEnabled();
 
 /**
  * Kişinin son 15 iş gününün öneri kaydı ve açılan kartların durumu (susturma 7 gün, sınır bugün). Pencere iki susturma
@@ -117,9 +122,9 @@ async function bugununSatiri(tx: Tx, userId: number, k: OneriKimligi, gun: strin
  * çıkarır, bugün ilk kez gösterilenleri kayda yazar. Öneri yoksa veritabanına gidilmez. Okunamazsa (kayıt yazılamadı)
  * öneriler düşer, içgörüler kalır. Öneri olmayan alanlar değişmez
  */
-export async function onerileriSec(me: { id: number; role: string }, items: readonly Icgoru[], now: Date = new Date()): Promise<Icgoru[]> {
+export async function onerileriSec(me: { id: number; role: string; subeKapsami?: readonly string[] | null; anaIsletme?: boolean }, items: readonly Icgoru[], now: Date = new Date()): Promise<Icgoru[]> {
   if (!items.some((x) => x.oneri)) return [...items];
-  if (!acik(me.role)) return items.map(onerisiz);
+  if (!acik(me)) return items.map(onerisiz);
   try {
     const gun = businessDate(now);
     return await getDb().transaction(async (tx) => {
@@ -177,7 +182,7 @@ async function motorunOnerisi(scope: BranchScope, o: Cozulen): Promise<IcgoruOne
  * düşen metin motorun bugünkü taslağınındır (dönen `oneri`), tarayıcınınki değil
  */
 export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, ctx: { scope: BranchScope; now?: Date }): Promise<OneriSonucu> {
-  if (!acik(me.role)) return { ok: false, message: "Asistanın önerilerini yalnız yönetici açar." };
+  if (!acik(me)) return { ok: false, message: "Asistanın önerilerini yalnız yönetici açar." };
   const o = coz(raw);
   if (!o) return { ok: false, message: ONERI_ACILAMADI };
   const now = ctx.now ?? new Date();
@@ -216,7 +221,7 @@ export async function oneriyiAc(me: { id: number; role: string }, raw: unknown, 
 
 /** "Kapat": öneri 7 gün gelmez (bugünün satırına yazılır; satır yoksa açılır). Hiçbir kayıt değişmez */
 export async function oneriyiKapat(me: { id: number; role: string }, raw: unknown, now: Date = new Date()): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (!acik(me.role)) return { ok: false, message: "Asistanın önerilerini yalnız yönetici kapatır." };
+  if (!acik(me)) return { ok: false, message: "Asistanın önerilerini yalnız yönetici kapatır." };
   const o = coz(raw);
   if (!o) return { ok: false, message: "Öneri kapatılamadı; yeniden deneyin." };
   const gun = businessDate(now);

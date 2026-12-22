@@ -7,7 +7,7 @@
  * (sahibin kararı 4: işletme geneli şubenin rakamına girmez, "Tümü"de bir kez sayılır).
  */
 
-import { ALL_BRANCHES, type BranchScope } from "./branches";
+import { type BranchScope, tumuMu } from "./branches";
 
 export interface InvestmentLite {
   amount: number;
@@ -26,8 +26,9 @@ export interface InvestmentTotals {
 /** Listedeki yatırımların toplamları (liste kapsamla okunmuş: şubenin ve işletme genelinin) */
 export function investmentTotals(rows: readonly InvestmentLite[], scope: BranchScope): InvestmentTotals {
   const sum = (xs: readonly InvestmentLite[]) => Math.round(xs.reduce((a, i) => a + i.amount, 0) * 100) / 100;
-  if (scope === ALL_BRANCHES) return { total: sum(rows), shared: 0, sharedCount: 0 };
+  if (tumuMu(scope)) return { total: sum(rows), shared: 0, sharedCount: 0 };
   const own = rows.filter((r) => r.branchId === scope);
+  // yönetici-kapsamı: muaf satırlar kapsamla okundu (loadInvestments)
   const shared = rows.filter((r) => r.branchId === null);
   return { total: sum(own), shared: sum(shared), sharedCount: shared.length };
 }
@@ -35,6 +36,7 @@ export function investmentTotals(rows: readonly InvestmentLite[], scope: BranchS
 /** Satırın şube etiketi: birden çok şube açıkken "Tümü"de şubenin adı ya da "İşletme geneli", şube seçiliyken yalnız işletme geneli */
 export function investmentBranchLabel(branchId: string | null, scope: BranchScope, names: ReadonlyMap<string, string>, manyBranches: boolean): string | null {
   if (!manyBranches) return null;
+  // yönetici-kapsamı: muaf kaydın adı
   if (branchId === null) return "İşletme geneli";
-  return scope === ALL_BRANCHES ? (names.get(branchId) ?? branchId) : null;
+  return tumuMu(scope) ? (names.get(branchId) ?? branchId) : null;
 }

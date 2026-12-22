@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 
 import { isAnaAdmin, yalnizAsilYonetici } from "@/lib/asil-yonetici";
 import { rememberDevice, requireYonetim, startYonetimSession, type CurrentUser } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { ikiAdimiKapat, ikiAdimKurulumuBaslat, ikiAdimKurulumundanVazgec, ikiAdimKurulumunuOnayla, kurtarmaKodlariniYenile } from "@/server/auth/iki-adim";
 import { parolayiDegistir, type PasswordState } from "@/server/auth/parola-degistir";
 import { parolaKodlariUret, parolaKoduListesi, parolaKoduOzeti } from "@/server/auth/parola-kurtarma-kodu";
@@ -101,11 +102,13 @@ async function asilYonetici(): Promise<CurrentUser> {
  * oturumlar kapanır, bekleyen bağlantıların süresi biter
  */
 export async function konsolParolaDegistir(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
-  const me = await requireYonetim();
-  if (!isAnaAdmin(me)) return { error: yalnizAsilYonetici("hesapDuzenleme") };
-  const r = await parolayiDegistir(me, formData, konsolOturumunuYenile, "Yönetim konsolu");
-  if (r.ok) refresh();
-  return r;
+  return tutucuyla(async () => {
+    const me = await requireYonetim();
+    if (!isAnaAdmin(me)) return { error: yalnizAsilYonetici("hesapDuzenleme") };
+    const r = await parolayiDegistir(me, formData, konsolOturumunuYenile, "Yönetim konsolu");
+    if (r.ok) refresh();
+    return r;
+  });
 }
 
 /**

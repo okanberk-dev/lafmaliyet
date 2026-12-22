@@ -6,6 +6,7 @@ import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { isShiftRole } from "@/lib/roles";
 import { addDays, todayTR } from "@/lib/reminders";
+import type { KapsamKisisi } from "@/lib/yonetici-kapsami";
 import {
   buildRows,
   byName,
@@ -32,10 +33,12 @@ import {
   type ShiftRow,
 } from "@/lib/vardiya";
 import { shiftChanges, type ShiftChange } from "@/lib/vardiya-bildirim";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, branchWhere } from "@/server/branch-scope";
 import { assertMonthOpen } from "@/server/closed-period";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 import { UserError } from "@/server/user-error";
 
 /**
@@ -77,11 +80,18 @@ export async function loadShiftEntries(db: Pick<DB, "select">, branchId: string,
 /**
  * Şubenin vardiyasına önerilebilir hesap (şube kapsamı C P2-11): yönetici, şubesiz personel ve o şubenin personeli. Başka
  * şubeye kilitli personel o şubenin ekranını göremez; "Kişi ekle" ve Claude'un taslağı onu önermez (elle yazılan ad yine
- * hesapsız satır olabilir)
+ * hesapsız satır olabilir). Şubelerle sınırlı yönetici (`subeKapsami`) yalnız kendi şubelerinin planına önerilir.
+ *
+ * `goren`: planı açan şubelerle sınırlı yönetici (docs/ROLLER.md); ona bütün şubeleri gören yöneticiler ve (işletme geneli onun
+ * değilse) şubesiz personel önerilmez: başka işletmenin kişisi olabilirler
  */
-export function shiftCandidate(u: { role: string; branchId: string | null }, branchId: string): boolean {
+export function shiftCandidate(u: { role: string; branchId: string | null; subeKapsami?: readonly string[] | null }, branchId: string, goren?: KapsamKisisi | null): boolean {
   // Kaldırılan rolün (muhasebeci) eski hesabı vardiyaya önerilmez (satırlar silinmedi; savunma)
-  return u.role !== "accountant" && (u.role === "admin" || u.branchId === null || u.branchId === branchId);
+  if (u.role === "accountant") return false;
+  // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi şubelerinin planında
+  if (u.role === "admin") return u.subeKapsami ? u.subeKapsami.includes(branchId) : !goren;
+  // yönetici-kapsamı: isletme şubesiz personel sınırlı yöneticiye yalnız işletme geneli onunsa görünür
+  return u.branchId === branchId || (u.branchId === null && (!goren || goren.anaIsletme));
 }
 
 /**
@@ -96,7 +106,7 @@ export async function shiftAccounts(db: Pick<DB, "select" | "selectDistinct">, b
   const ids = [...new Set(refs.flatMap((r) => refUserId(r) ?? []))];
   if (!ids.length) return { allowed: new Set(), names: new Map() };
   const users = await db
-    .select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId, active: s.users.active })
+    .select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId, active: s.users.active, subeKapsami: kapsamKimlikleri() })
     .from(s.users)
     .where(inArray(s.users.id, ids));
   const planned = await db
@@ -104,7 +114,8 @@ export async function shiftAccounts(db: Pick<DB, "select" | "selectDistinct">, b
     .from(s.shifts)
     .where(and(eq(s.shifts.branchId, branchId), inArray(s.shifts.personRef, ids.map(userRef))));
   const allowed = new Set(planned.flatMap((p) => refUserId(p.ref) ?? []));
-  for (const u of users) if (u.active && shiftCandidate(u, branchId)) allowed.add(u.id);
+  const goren = kapsamliKisiOf();
+  for (const u of users) if (u.active && shiftCandidate(u, branchId, goren)) allowed.add(u.id);
   return { allowed, names: new Map(users.filter((u) => allowed.has(u.id)).map((u) => [u.id, u.name])) };
 }
 
@@ -115,17 +126,19 @@ export async function shiftAccounts(db: Pick<DB, "select" | "selectDistinct">, b
  */
 export async function loadShiftWeek(db: DB, branch: { id: string; name: string }, monday: string, opts: { roster: boolean; includeUserId?: number }): Promise<ShiftWeek> {
   const { entries, updated } = await loadShiftEntries(db, branch.id, monday);
-  const users = await db.select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId, active: s.users.active }).from(s.users);
+  const users = await db.select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId, active: s.users.active, subeKapsami: kapsamKimlikleri() }).from(s.users);
+  const goren = kapsamliKisiOf();
   const byId = new Map(users.map((u) => [u.id, u]));
   // Plandaki kullanıcı güncel adıyla (plandaki ad kaydedildiği andakidir)
   const named = entries.map((e) => (e.userId !== null && byId.has(e.userId) ? { ...e, name: byId.get(e.userId)!.name } : e));
-  const roster = opts.roster ? users.filter((u) => u.active && isShiftRole(u.role) && (u.branchId === null || u.branchId === branch.id)) : users.filter((u) => u.id === opts.includeUserId);
+  // yönetici-kapsamı: isletme şubesiz personel sınırlı yöneticinin ızgarasına yalnız işletme geneli onunsa girer
+  const roster = opts.roster ? users.filter((u) => u.active && isShiftRole(u.role) && (u.branchId === branch.id || (u.branchId === null && (!goren || goren.anaIsletme)))) : users.filter((u) => u.id === opts.includeUserId);
   const rows = buildRows(monday, roster, named);
   const inGrid = new Set(rows.map((r) => r.ref));
   // "Kişi ekle" önerileri: başka şubeye kilitli personel önerilmez (şube kapsamı C P2-11); yönetici ve şubesiz personel kalır
   const others = opts.roster
     ? users
-        .filter((u) => u.active && !inGrid.has(userRef(u.id)) && shiftCandidate(u, branch.id))
+        .filter((u) => u.active && !inGrid.has(userRef(u.id)) && shiftCandidate(u, branch.id, goren))
         .map((u) => ({ id: u.id, name: u.name }))
         .sort(byName)
     : [];
@@ -138,7 +151,7 @@ export async function shiftsOn(db: DB, branchId: string | null, date: string): P
     .select({ name: s.shifts.personName, userName: s.users.name, startMin: s.shifts.startMin, endMin: s.shifts.endMin, branchId: s.shifts.branchId })
     .from(s.shifts)
     .leftJoin(s.users, eq(s.users.id, s.shifts.userId))
-    .where(and(eq(s.shifts.date, date), eq(s.shifts.kind, "work"), branchId ? eq(s.shifts.branchId, branchId) : undefined))
+    .where(and(eq(s.shifts.date, date), eq(s.shifts.kind, "work"), branchId ? branchWhere(s.shifts.branchId, branchId) : undefined))
     .orderBy(asc(s.shifts.startMin), asc(s.shifts.personName));
   return rows.flatMap((r) => (r.startMin === null || r.endMin === null ? [] : [{ name: r.userName ?? r.name, startMin: r.startMin, endMin: r.endMin, branchId: r.branchId }]));
 }
@@ -149,6 +162,7 @@ export async function shiftsOn(db: DB, branchId: string | null, date: string): P
  */
 export async function todayShifts(now: Date = new Date()): Promise<{ name: string; startMin: number; endMin: number }[]> {
   const scope = await currentBranchScope();
+  // yönetici-kapsamı: sube kapsamlı yöneticinin kümesi shiftsOn'da kimlik listesine döner (branchWhere)
   return shiftsOn(getDb(), scope === ALL_BRANCHES ? null : scope, businessDate(now));
 }
 

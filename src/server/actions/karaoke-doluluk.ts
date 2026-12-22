@@ -6,6 +6,8 @@ import { z } from "zod";
 import type { HistoryRun } from "@/lib/karaoke/history";
 import { hoursText, monthsRange } from "@/lib/karaoke/occupancy-text";
 import { requireAdmin } from "@/server/auth/dal";
+import { karaokeBranchId } from "@/server/branches";
+import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { importKaraokeHistory } from "@/server/karaoke/history";
 import { readKaraokeHours, writeKaraokeHours } from "@/server/karaoke/occupancy";
 
@@ -25,7 +27,9 @@ const hoursSchema = z
 /** Oda saatleri: doluluk bu saatlere göre hesaplanır (değişiklik geçmiş aylara da uygulanır) */
 export async function saveKaraokeHours(input: z.input<typeof hoursSchema>): Promise<ActionResult> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
+    // Şubelerle sınırlı yönetici: oda onun şubesinde olmalı
+    if (kapsamliKisiOf(me)) kapsamKaydiKapisi(await karaokeBranchId(), me);
     const data = hoursSchema.parse(input);
     const before = await readKaraokeHours();
     if (before.saved && before.hours.open === data.open && before.hours.close === data.close) return null;
@@ -39,7 +43,9 @@ export async function saveKaraokeHours(input: z.input<typeof hoursSchema>): Prom
 /** Siteden geçmiş rezervasyonlar: en çok 45 sn (sayfanın süresi 60 sn); süre yetmezse kalanı "Devam et" ile */
 export async function importKaraokeHistoryNow(): Promise<ActionResult<HistoryRun>> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
+    // Şubelerle sınırlı yönetici: oda onun şubesinde olmalı
+    if (kapsamliKisiOf(me)) kapsamKaydiKapisi(await karaokeBranchId(), me);
     const r = await importKaraokeHistory({ deadline: Date.now() + 45_000 });
     if (r.status === "off") throw new UserError("laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)");
     // Hata da durumu (son deneme) değiştirir: sayfa yenilenir

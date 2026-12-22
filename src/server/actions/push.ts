@@ -24,7 +24,7 @@ const subscriptionSchema = z.object({
 /** Abonelik kaydı (açılışta da çağrılır: aynı adres güncellenir, kişi ve oturum sürümü tazelenir) */
 export async function savePushSubscription(input: z.input<typeof subscriptionSchema>) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("kendi");
     const data = subscriptionSchema.parse(input);
     const db = getDb();
     const [u] = await db.select({ sessionVersion: s.users.sessionVersion }).from(s.users).where(eq(s.users.id, me.id)).limit(1);
@@ -52,7 +52,7 @@ export async function savePushSubscription(input: z.input<typeof subscriptionSch
 /** Bu cihazda bildirimleri kapatır ya da çıkışta aboneliği siler */
 export async function deletePushSubscription(endpoint: string) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("kendi");
     const e = z.string().max(1024).parse(endpoint);
     await getDb()
       .delete(s.pushSubscriptions)
@@ -64,7 +64,7 @@ export async function deletePushSubscription(endpoint: string) {
 /** Bu cihazda hangi bildirimler gelsin (sipariş ya da onay verilmezse dokunulmaz) */
 export async function setPushTopics(endpoint: string, topics: { karaoke: boolean; reminders: boolean; orders?: boolean; approvals?: boolean }) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("kendi");
     const e = z.string().max(1024).parse(endpoint);
     const t = z.object({ karaoke: z.boolean(), reminders: z.boolean(), orders: z.boolean().optional(), approvals: z.boolean().optional() }).parse(topics);
     const [row] = await getDb()
@@ -80,7 +80,7 @@ export async function setPushTopics(endpoint: string, topics: { karaoke: boolean
 /** Kişinin kendi cihazlarına deneme bildirimi */
 export async function sendTestPush() {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("kendi");
     const r = await sendPush(
       "test",
       { kind: "test", title: "Deneme bildirimi", body: "Bildirimler bu cihazda çalışıyor.", url: "/panel/karaoke", tag: "laf-test", ring: true },

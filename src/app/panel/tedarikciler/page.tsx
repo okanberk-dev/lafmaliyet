@@ -9,7 +9,7 @@ import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { dateTR, monthLabel, num, tl } from "@/lib/format";
 import { requireAdmin } from "@/server/auth/dal";
-import { ALL_BRANCHES, tillBranches, tillRowsInScope } from "@/lib/branches";
+import { tillBranches, tillRowsInScope, tumuMu, kapsamIcerir } from "@/lib/branches";
 import { invoiceBranchOptions } from "@/lib/invoice-branch";
 import { paidInMonthOf, type CariAccount } from "@/lib/cari/account";
 import { sharedCariParts } from "@/lib/cari/branch-account";
@@ -72,7 +72,7 @@ export default function SuppliersPage() {
 }
 
 async function SuppliersContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   // Tedarikçi bakiyeleri alanı (şube ayrımı parça 4): şube kipinde şubenin ve işletme genelinin faturaları, faturasız
   // borç ve hesaptaki para "İşletme geneli" satırında; firma kipinde ve "Tümü"de tedarikçinin bütün carisi
   // şube-ayrımı: alan.tedarikciler
@@ -80,10 +80,10 @@ async function SuppliersContent() {
   const ledger = await loadSupplierLedger(area, { keepAll: true });
   const { today, termDays } = ledger;
   const [index, scope, branches] = await Promise.all([loadCariIndex(today), currentBranchScope(), listBranches()]);
-  const branchName = area === ALL_BRANCHES ? null : (branches.find((b) => b.id === area)?.name ?? area);
+  const branchName = tumuMu(area) ? null : (branches.find((b) => b.id === area)?.name ?? area);
   const shared = branchName ? sharedTotals(ledger.groups.map((g) => g.shared)) : null;
   // Şube kipinde listede kapsamda faturası, İşletme geneli satırı ya da şubenin kasasında işlenmemiş satırı olan tedarikçi
-  const kasaCards = new Set(index.kasaPending.filter((l) => scope === ALL_BRANCHES || l.branchId === scope).map((l) => l.cardId));
+  const kasaCards = new Set(index.kasaPending.filter((l) => kapsamIcerir(scope, l.branchId)).map((l) => l.cardId));
   const groups = ledger.groups.filter((g) => !g.shared || g.invoices.length > 0 || sharedCariParts(g.shared) !== null || (g.card !== null && kasaCards.has(g.card.id)));
   const month = today.slice(0, 7);
   const isHidden = (g: (typeof groups)[number]) => isHiddenSupplier(g.card, g.summary, { ...g.account, lastEntry: g.lastEntry });

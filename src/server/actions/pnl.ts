@@ -4,16 +4,17 @@ import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, companyPnlKey, monthWriteLock, yabanciParaKapsami, zFormBranch } from "@/lib/branches";
+import { companyPnlKey, monthWriteLock, yabanciParaKapsami, zFormBranch, kapsamIcerir } from "@/lib/branches";
 import { daysInMonth } from "@/lib/calc/engine";
 import { fixedCellRefusal, fixedIdOfKey } from "@/lib/fixed-expense-rules";
 import { monthLabel, tl } from "@/lib/format";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { YABANCI_PNL_HUCRESI, YABANCI_SABIT_HUCRESI } from "@/lib/yabanci-rapor";
-import { requireAdmin } from "@/server/auth/dal";
+import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 
 import { logActivity } from "./log";
@@ -35,15 +36,18 @@ const zNote = z
  */
 export async function setPnlCell(month: string, rowKey: string, amount: number | null, note?: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const m = zMonth.parse(month);
     const key = zKey.parse(rowKey);
+    // Elle hücreler şubesizdir, işletmenindir; yalnız sabit giderin hücresi kaleminin şubesinindir (şubelerle sınırlı yönetici,
+    // docs/ROLLER.md). Silinmiş kalemin hücresi de işletme geneli
+    await hucreKapisi(key, me);
     // Elle hücreler (pnl_entries) şubesiz ve Türk lirasıdır: yabancı para birimli şube seçiliyken yazılmaz (P10a; o şubenin
     // Gelir-gider'i salt okunur). Ekran "hazir" olduğu için P3'ün para kapısı (paraAcikOlmali) reddetmez: kapı burada
     if (yabanciParaKapsami(await currentBranchScope(), await listBranches())) throw new UserError(YABANCI_PNL_HUCRESI);
     // Devir, personel ve POS komisyonu işletmenin toplamıdır (pnl_entries şubesiz): şube seçiliyken yazılan tutar
     // "Tümü"ye girerdi, şubede görünmezdi (docs/SUBE.md › Şube görünümünde maliyet)
-    if (companyPnlKey(key) && (await currentBranchScope()) !== ALL_BRANCHES) throw new UserError("Bu satır işletmenin toplamıdır: yazmak için şube seçiciden Tümü'yü seçin");
+    if (companyPnlKey(key) && !kapsamIcerir(await currentBranchScope(), null)) throw new UserError("Bu satır işletmenin toplamıdır: yazmak için şube seçiciden Tümü'yü seçin");
     const n = note === undefined ? undefined : zNote.parse(note);
     const db = getDb();
     const fixedId = fixedIdOfKey(key);
@@ -88,6 +92,14 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
   });
 }
 
+/** Şubelerle sınırlı yönetici: sabit giderin hücresi yalnız onun şubesinin kaleminde, öbür elle hücreler yalnız işletme geneli onunsa */
+async function hucreKapisi(key: string, me: CurrentUser): Promise<void> {
+  if (!kapsamliKisiOf(me)) return;
+  const id = fixedIdOfKey(key);
+  const [kalem] = id === null ? [] : await getDb().select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id)).limit(1);
+  kapsamKaydiKapisi(kalem?.branchId ?? null, me);
+}
+
 /**
  * Gelir-gider'in ay hücresinin şubesi (ciro, açık gün, ay notu; docs/SUBE.md › Yazarken hangi şube): formun gösterdiği
  * şube (`branchId`; sayfa `monthWriteBranch` ile verir), gönderim anındaki seçime değil. Şubeyi göndermeyen eski sekmede
@@ -111,7 +123,7 @@ async function monthCellBranch(raw: unknown): Promise<string> {
  */
 export async function setMonthNote(month: string, note: string | null, branchId?: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const m = zMonth.parse(month);
     const sube = await monthCellBranch(branchId);
     const n = z
@@ -139,7 +151,7 @@ export async function setMonthNote(month: string, note: string | null, branchId?
  */
 export async function setMonthField(month: string, field: "posRevenue" | "openDays", value: number | null, branchId?: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const m = zMonth.parse(month);
     // Alan adı istemciden gelir: tür yalnız derlemede denetlenir, burada da doğrulanır (başka sütuna yazılamaz)
     const openDays = z.enum(["posRevenue", "openDays"]).parse(field) === "openDays";

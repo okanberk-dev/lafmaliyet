@@ -22,6 +22,7 @@ export function staffSiteText(consequence?: string): string {
 /** Canlı uçların (/api/canli, /api/siparisler) hata alanı: yöneticiye olduğu gibi, personele sabit metin; hata yoksa null */
 export function siteErrorFor(role: Role, error: string | null | undefined): string | null {
   if (!error) return null;
+  // yönetici-kapsamı: muaf yalnız hata metninin ayrıntısı
   return role === "admin" ? error : STAFF_SITE_ERROR;
 }
 
@@ -31,6 +32,7 @@ export const STAFF_EMAIL_ERROR = "E-posta gitmedi; yöneticiye haber verin. Rapo
 /** Kasa e-postasının hata metni okuyana göre: yöneticiye olduğu gibi, personele sabit metin; hata yoksa null */
 export function emailErrorFor(role: Role, error: string | null | undefined): string | null {
   if (!error) return null;
+  // yönetici-kapsamı: muaf yalnız hata metninin ayrıntısı
   return role === "admin" ? error : STAFF_EMAIL_ERROR;
 }
 

@@ -27,6 +27,8 @@ import { ROLES } from "@/lib/constants";
 import { KURULUM_DURUM_ETIKET } from "@/lib/asilpos/kurulum";
 import { UZAKTAN_BEKLENIYOR } from "@/lib/asilpos/uzaktan-anahtari";
 import { installForAccount, uzaktanAnahtariBekliyor } from "@/server/asilpos/kurulum";
+import { sortBranches } from "@/lib/branches";
+import { kapsamliMi, kapsamMetni } from "@/lib/yonetici-kapsami";
 import { type CurrentUser, requireUser } from "@/server/auth/dal";
 import { staffBranchLock, userBranchView } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -68,6 +70,12 @@ function AccountSkeleton() {
  * ve para ekranı olmayan rolde yok, şubesine kilitli hesapta tek satır, öteki hesapta rolün ekranlarının satırları
  */
 async function loadBranchView(user: CurrentUser): Promise<{ kind: "kilitli"; line: string } | { kind: "kart"; rows: BranchViewRow[]; prefs: BranchViewPrefs } | null> {
+  // Şubelerle sınırlı yönetici: tek satır, gördüğü şubelerin adları (docs/ROLLER.md › Şubelerle sınırlı yönetici)
+  if (kapsamliMi(user)) {
+    const S = user.subeKapsami ?? [];
+    const adlar = sortBranches((await listBranches()).filter((b) => S.includes(b.id))).map((b) => b.name);
+    return { kind: "kilitli", line: kapsamMetni("tr", "HESABIM", adlar) };
+  }
   const [branches, lock, prefs] = await Promise.all([listBranches(), staffBranchLock(), userBranchView()]);
   const locked = lock !== null || user.role === "manager";
   const state = branchViewCardState({ role: user.role, locked, activeBranches: branches.filter((b) => b.active).length });
@@ -84,11 +92,14 @@ async function loadBranchView(user: CurrentUser): Promise<{ kind: "kilitli"; lin
 }
 
 async function Account() {
-  const user = await requireUser();
+  // Kişinin kendi hesabı: şubelerle sınırlı yöneticiye de açık ("kendi")
+  const user = await requireUser("kendi");
   // Bağlı uygulamalar (Claude bağlantısı) yalnız yöneticide; okunamazsa sayfanın geri kalanı yine açılır
   const [[security], connections] = await Promise.all([
     getDb().select({ totpEnabled: s.users.totpEnabled, recoveryCodes: s.users.recoveryCodes }).from(s.users).where(eq(s.users.id, user.id)).limit(1),
-    user.role === "admin"
+    // Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12)
+    // yönetici-kapsamı: kapali Claude bağlantısı
+    user.role === "admin" && !kapsamliMi(user)
       ? loadMyConnections(user.id).catch((e) => {
           console.error("Bağlı uygulamalar okunamadı", e);
           return null;
@@ -196,7 +207,8 @@ async function Account() {
       <Card id="oturumlar" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
         <SessionsCard claude={claude} />
       </Card>
-      {user.role === "admin" ? (
+      {/* // yönetici-kapsamı: kapali Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12): kartı da yok */}
+      {user.role === "admin" && !kapsamliMi(user) ? (
         <Card id="bagli-uygulamalar" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
           {connections ? (
             <ConnectionsCard rows={connections.rows} calls={connections.calls} mcpUrl={connections.mcpUrl} />
@@ -211,6 +223,7 @@ async function Account() {
         </Card>
       ) : null}
       {/* Telefona uygulama olarak ekleme: yalnız yönetici (personelin Hesap'ı aynı kalır, K19) */}
+      {/* // yönetici-kapsamı: kendi telefona ekleme */}
       {user.role === "admin" ? (
         <Card id="uygulama" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
           <InstallAppCard />

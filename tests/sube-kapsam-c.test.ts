@@ -109,7 +109,7 @@ test("kaynak: Satışlar'ın ay bilgisi 'Tümü'de birden çok kasa açıkken ş
 test("kaynak: Dışa aktar düğmesi ekranın şubesini gönderir; dosya kapsamı yazar, sekmeler alanlarının kipiyle", () => {
   assert.match(read("src/app/panel/page.tsx"), /href=\{`\/api\/export\?ay=\$\{month\}&\$\{BRANCH_PARAM\}=\$\{encodeURIComponent\(scope\)\}`\}/);
   const route = read("src/app/api/export/route.ts");
-  assert.match(route, /const branches = raw \? await listBranches\(\) : \[\];\n\s+const scope = raw \? parseBranchScope\(raw, branches\) : ALL_BRANCHES;/);
+  assert.match(route, /const branches = raw \|\| kapsamliMi\(user\) \? await listBranches\(\) : \[\];\n[^\n]*\n\s+const scope = await adresKapsami\(raw, branches\);/);
   // Şube ayrımı parça 6: Cari hareketleri Tedarikçi bakiyeleri alanının kipiyle; Vergi sekmesi 27 Kasım 2026'da kalktı
   assert.match(route, /const cariScope = await areaScope\("tedarikciler"\);/);
   assert.match(route, /loadCariExport\(cariScope\)/);
