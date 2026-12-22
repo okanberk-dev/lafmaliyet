@@ -322,6 +322,8 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
           return "Kapalı şubede sayım değişmez";
         case "acilis_olmaz":
           return "Bu sayım açılış sayımına çevrilemez: sayfayı yeniden yükleyin";
+        case "acilis_duze_dondu":
+          return "Mağazada uygulanmış bir sayım var. Bu sayım artık açılış sayımı değil, düz sayım: farkı kayıp sayılır. Onaylanmadı; sayfayı yeniden yükleyip yeniden onaylayın.";
         case "genel":
           return h.metin || "İşlem tamamlanamadı. Yeniden deneyin.";
       }
@@ -509,6 +511,8 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
           return "Counts can't be changed in a closed branch";
         case "acilis_olmaz":
           return "This count can't be made the opening count: reload the page";
+        case "acilis_duze_dondu":
+          return "Another count has already been applied in this store. This one is now a normal count, not the opening count: its differences are treated as losses. It wasn't approved; reload the page and approve it again.";
         case "genel":
           return "Couldn't complete this. Reload and try again.";
       }

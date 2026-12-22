@@ -535,7 +535,16 @@ Yetkili sayfadaki **Açılış sayımına çevir** ile (onay penceresiyle) sayı
 tam sayım, yalnız Mağaza'da, mağazada uygulanmış sayım yokken; mağazanın tek açık sayımı zaten bu belgedir. Bölüm ve depo
 sayımında uyarı var, düğme yok. Okutmalar, durum ve kasanın hesapladığı fark kalır; belge yeni sürüm alır (eski sayfada "Belge
 değişti", kasadaysa kasa yeniden çeker), kasaya `acilis: true` diye gider. Sayım sürüyorsa dosyadan yükleme açılır; bitmişse
-önce Saymaya devam. Geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
+önce Saymaya devam. Elle geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
+
+**Deneme kipi.** Kasanın deneme kipinde uyguladığı sayım "uygulanmış sayım" sayılmaz (`uygulanmisSayimVar`; Stok özeti ve kaçak
+raporuyla aynı koşul): deneme bitince açılış sayımı ve dosyadan yükleme açıktır, uyarı gerçek ilk sayımda çıkar. Kasanın deneme
+kipinde hesapladığı sayımda (`egitim`) uyarı ve çevirme yok, sunucu da çevirmez; ekranda deneme kipi uyarısı kalır.
+
+**İkinci açılış sayımı olmaz.** Geri çekilen sayımın geç "uygulandı"sı, bu arada açılan ya da çevrilen açılış sayımından sonra
+gelebilir. Onay (`sayimiOnayla`) uygulanmış sayımı yeniden denetler: varsa belge kasaya gitmez, düz sayıma döner (yeni sürüm;
+okutmalar ve kasanın farkı kalır) ve yetkiliye söylenir (`ACILIS_DUZE_DONDU`); sayfayı yenileyip yeniden onaylar. İşlem geçmişi:
+"Açılış sayımı düz sayıma döndü".
 
 **Saymaya devam, iptal, geri çekme** (`stok.onay`; ekranda ve Sayımlar satırında, durumun izin verdiği kadar:
 `sayimEylemleriOf`, geçiş tablosundan). İptal ve geri çekmede neden zorunlu (en az 3 karakter; hazır nedenler tek dokunuşla).

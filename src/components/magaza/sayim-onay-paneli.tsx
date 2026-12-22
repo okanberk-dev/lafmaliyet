@@ -135,7 +135,7 @@ export function SayimOnayPaneli({
             <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor}>
               {om.vazgec}
             </Button>
-            {hata?.kod === "belge_degisti" ? (
+            {hata?.kod === "belge_degisti" || hata?.kod === "acilis_duze_dondu" ? (
               <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
                 {om.yenidenYukle}
               </Button>

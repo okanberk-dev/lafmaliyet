@@ -54,6 +54,7 @@ import { ayniBelgeNolar, FIS_TURLERI, tamamlamaEngelleri, tamamlamaEngeliMetni, 
 import type { YabanciStokCikisi } from "@/lib/muhasebe/yabanci-aylik";
 import type { MagazaGunu } from "@/lib/perakende/magaza-gunu";
 import {
+  ACILIS_DUZE_DONDU,
   BELGE_DEGISTI,
   farkDegeri,
   farkOzeti,
@@ -1033,7 +1034,9 @@ export async function saymayaDevam(kisi: StokKisisi, belgeId: number, db: DB = g
 
 /**
  * Sayımı onayla: sayılmayanlar kararı ZORUNLU ("degistirme" ya da "sifirla"; varsayılan yok). Onaylanan satırlar (reddedilmemiş,
- * kasada karşılığı olan) ve sıfırlanacak satırlar birlikte en çok 12.000. Onay geri alınmaz; kasada uygulanmadıysa geri çekilir
+ * kasada karşılığı olan) ve sıfırlanacak satırlar birlikte en çok 12.000. Onay geri alınmaz; kasada uygulanmadıysa geri çekilir.
+ * Açılış sayımı mağazanın ilk sayımıdır: bu arada başka sayım uygulandıysa (geri çekilmiş sayımın geç "uygulandı"sı) onaylanmaz,
+ * düz sayıma döner (yeni sürüm; okutmalar ve kasanın farkı kalır), yetkili bunu görüp yeniden onaylar (`ACILIS_DUZE_DONDU`)
  */
 export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null }, db: DB = getDb()): Promise<EylemSonucu> {
   kisiKapisi(kisi, "stok.onay");
@@ -1046,6 +1049,14 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
     const sube = await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "onayla", b, typeof girdi?.surum === "number" ? girdi.surum : null);
+    if (b.acilis && (await uygulanmisSayimVar(tx, b.branchId))) {
+      await tx
+        .update(s.magazaStokBelgeleri)
+        .set({ acilis: false, ...(await yeniSurumle(tx, b.branchId)), updatedAt: new Date() })
+        .where(eq(s.magazaStokBelgeleri.id, b.id));
+      await gecmiseYaz(tx, kisi, b.branchId, "Açılış sayımı düz sayıma döndü", `${belgeEtiketi(b)}: mağazada uygulanmış sayım var, onay bekliyor`);
+      return null;
+    }
     await depoluBelgeKapisi(tx, sube, b);
     const sr = s.magazaStokBelgeSatirlari;
     const satirlar = await tx.select({ sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: sr.fark, beklenen: sr.beklenen }).from(sr).where(eq(sr.belgeId, b.id));
@@ -1082,6 +1093,8 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
     );
     return { id: b.id, durum: g.hedef, surum };
   });
+  // İşlemin dışında: düz sayıma dönüş yazılı kalır
+  if (!sonuc) throw new UserError(ACILIS_DUZE_DONDU);
   return kasaUyarisiyla(db, belge.branchId, sonuc);
 }
 
@@ -1404,13 +1417,13 @@ export async function belgeGetir(kisi: StokKisisi, belgeId: number, db: DB = get
 
 // ---------------------------------------------------------------- Telefonun sayımı (KP-48a; docs/MAGAZA-STOK.md › Telefonun okutma ucu)
 
-/** Şubede uygulanmış sayım var mı (açılış sayımı yalnız ilk sayımdır) */
+/** Şubede uygulanmış sayım var mı (açılış sayımı yalnız ilk sayımdır); deneme kipinde uygulanan sayılmaz (kasa denemeyi siler) */
 async function uygulanmisSayimVar(tx: Exec, subeId: string): Promise<boolean> {
   const t = s.magazaStokBelgeleri;
   const [r] = await tx
     .select({ id: t.id })
     .from(t)
-    .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), eq(t.durum, "uygulandi")))
+    .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), eq(t.durum, "uygulandi"), sql`${t.egitim} is distinct from true`))
     .limit(1);
   return !!r;
 }
@@ -1431,12 +1444,12 @@ export async function acilisSecilebilir(kisi: StokKisisi, subeId: string, db: DB
 /**
  * Açılış sayımı olmayan sayımın uyarısı (yalnız yetkili): mağazada uygulanmış sayım yokken onaylanmamış bir sayım
  * uygulanınca açılış sayımı ve dosyadan yükleme kapanır. `cevrilebilir`: belge açılış sayımına çevrilebilir (`acilisaCevir`);
- * bölüm ve depo sayımında false. Uyarı gerekmiyorsa null
+ * bölüm ve depo sayımında false. Uyarı gerekmiyorsa null (kasanın deneme kipinde hesapladığı sayımda da: açılışı kapatmaz)
  */
 export async function acilisUyarisi(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<{ cevrilebilir: boolean } | null> {
   kisiKapisi(kisi, "stok.onay");
   const b = await sayimKapisi(db, kisi, belgeId, subeId);
-  const alan = { tur: b.tur as BelgeTuru, durum: b.durum as BelgeDurumu, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId };
+  const alan = { tur: b.tur as BelgeTuru, durum: b.durum as BelgeDurumu, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId, egitim: b.egitim };
   if (!acilisUyarisiGerekir(alan) || (await uygulanmisSayimVar(db, b.branchId))) return null;
   return { cevrilebilir: acilisaCevirmeHatasi(alan) === null };
 }
@@ -1454,7 +1467,7 @@ export async function acilisaCevir(kisi: StokKisisi, belgeId: number, db: DB = g
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     if (!surumTutar(beklenenSurum, b.surum)) throw new UserError(BELGE_DEGISTI);
     const durum = b.durum as BelgeDurumu;
-    const hata = acilisaCevirmeHatasi({ tur: b.tur as BelgeTuru, durum, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId });
+    const hata = acilisaCevirmeHatasi({ tur: b.tur as BelgeTuru, durum, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId, egitim: b.egitim });
     if (hata) throw new UserError(hata);
     if (await uygulanmisSayimVar(tx, b.branchId)) throw new UserError(ACILIS_UYGULANMIS);
     const ys = await yeniSurumle(tx, b.branchId);

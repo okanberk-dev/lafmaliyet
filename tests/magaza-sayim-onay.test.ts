@@ -57,7 +57,7 @@ import { degerYaz, kuyrukMetni, ONAY_METINLERI, onayMetinleri } from "../src/lib
 import { stokOzetiHesapla } from "../src/lib/perakende/stok-ozeti";
 import type { FarkListesi as FarkListesiVerisi } from "../src/server/perakende/stok-belgesi";
 import { KOR_SAYIM_YASAK_ANAHTARLAR, sayimZarfiSemasi } from "../src/lib/perakende/sayim-ucu";
-import { acilisaCevirmeHatasi, BELGE_DURUMLARI, gecis } from "../src/lib/perakende/stok-belgesi";
+import { acilisaCevirmeHatasi, acilisUyarisiGerekir, BELGE_DURUMLARI, gecis } from "../src/lib/perakende/stok-belgesi";
 import { sayimMetinleri } from "../src/lib/perakende/sayim-metin";
 import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
 import { semaKaynagi } from "./helpers/bolunmus-kaynak";
@@ -533,6 +533,7 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; baş
     { kod: "belge_yok" },
     { kod: "sube_kapali" },
     { kod: "acilis_olmaz" },
+    { kod: "acilis_duze_dondu" },
     { kod: "genel", metin: "" },
   ];
   for (const h of kodlar) for (const d of [ONAY_METINLERI.tr, ONAY_METINLERI.en]) assert.ok(d.hata(h).length > 5, h.kod);
@@ -541,7 +542,7 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; baş
 // ---------------------------------------------------------------- Açılış sayımı olmayan ilk sayım: uyarı ve çevirme
 
 test("açılış sayımına çevirme: yalnız onaylanmamış, tam, Mağaza'daki düz sayım", () => {
-  const duz = { tur: "sayim" as const, durum: "sayiliyor" as const, kapsam: "tam", acilis: false, depoId: null };
+  const duz = { tur: "sayim" as const, durum: "sayiliyor" as const, kapsam: "tam", acilis: false, depoId: null, egitim: null };
   assert.deepEqual(
     BELGE_DURUMLARI.filter((durum) => acilisaCevirmeHatasi({ ...duz, durum }) === null),
     ["sayiliyor", "kasada", "incelemede"],
@@ -550,6 +551,12 @@ test("açılış sayımına çevirme: yalnız onaylanmamış, tam, Mağaza'daki 
   assert.equal(acilisaCevirmeHatasi({ ...duz, kapsam: "bolum" }), "Açılış sayımı tam sayımdır");
   assert.equal(acilisaCevirmeHatasi({ ...duz, depoId: 4 }), "Açılış sayımı yalnız Mağaza'da yapılır");
   for (const tur of ["mal_kabul", "cikis", "transfer"] as const) assert.match(acilisaCevirmeHatasi({ ...duz, tur, durum: "taslak" })!, /açılış sayımı/, tur);
+  // Kasanın deneme kipinde hesapladığı sayım açılışı kapatmaz: uyarılmaz, çevrilmez; gerçek kipte ikisi de var
+  const incelemede = { ...duz, durum: "incelemede" as const };
+  assert.match(acilisaCevirmeHatasi({ ...incelemede, egitim: true })!, /deneme bitince/);
+  assert.equal(sayimEylemHatasi(acilisaCevirmeHatasi({ ...incelemede, egitim: true })!).kod, "acilis_olmaz");
+  assert.equal(acilisaCevirmeHatasi({ ...incelemede, egitim: false }), null);
+  assert.deepEqual([true, false, null].map((egitim) => acilisUyarisiGerekir({ ...incelemede, egitim })), [false, true, true]);
   // Her ret ekranda tek anlamla (sayfayı yeniden yükleyin), İngilizce mağazada Türkçe cümle yok
   for (const durum of BELGE_DURUMLARI) {
     const h = acilisaCevirmeHatasi({ ...duz, durum });

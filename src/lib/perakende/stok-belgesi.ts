@@ -143,20 +143,25 @@ const ACILISA_CEVRILEN_DURUMLAR = ["sayiliyor", "kasada", "incelemede"] as const
 
 /**
  * Sayım açılış sayımına çevrilebilir mi (belge açarkenki kuralla aynı: tam sayım, yalnız Mağaza'da): çevrilemezse nedeni, çevrilirse
- * null. Mağazada uygulanmış sayım olmaması ve yetki (`stok.onay`) veri katmanında. Tek açık sayım kuralı ayrıca bakılmaz: çevrilen
+ * null. Kasanın deneme kipinde hesapladığı sayım çevrilmez: deneme bitince silinir, açılış sayımı ondan sonra yapılır (sözleşme ›
+ * Eğitim). Mağazada uygulanmış sayım olmaması ve yetki (`stok.onay`) veri katmanında. Tek açık sayım kuralı ayrıca bakılmaz: çevrilen
  * belge şubenin açık sayımıdır, ikincisi veritabanında olamaz
  */
-export function acilisaCevirmeHatasi(b: { tur: BelgeTuru; durum: BelgeDurumu; kapsam: string | null; acilis: boolean; depoId: number | null }): string | null {
+export function acilisaCevirmeHatasi(b: { tur: BelgeTuru; durum: BelgeDurumu; kapsam: string | null; acilis: boolean; depoId: number | null; egitim: boolean | null }): string | null {
   if (b.tur !== "sayim") return "Yalnız sayım açılış sayımına çevrilir";
   if (b.acilis) return "Bu zaten açılış sayımı";
   if (!(ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum)) return `Sayım ${DURUM_ADI[b.durum]}: açılış sayımına çevrilemez`;
   if (b.kapsam !== "tam") return ACILIS_TAM;
-  return b.depoId === null ? null : ACILIS_DEPODA;
+  if (b.depoId !== null) return ACILIS_DEPODA;
+  return b.egitim === true ? "Kasa deneme kipinde: açılış sayımı deneme bitince yapılır" : null;
 }
 
-/** Açılış sayımı olmayan, onaylanmamış sayım (uygulanmış sayım yokken yetkili uyarılır); bölüm ve depo sayımı da açılışı kapatır */
-export function acilisUyarisiGerekir(b: { tur: BelgeTuru; durum: BelgeDurumu; acilis: boolean }): boolean {
-  return b.tur === "sayim" && !b.acilis && (ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum);
+/**
+ * Açılış sayımı olmayan, onaylanmamış sayım (uygulanmış sayım yokken yetkili uyarılır); bölüm ve depo sayımı da açılışı kapatır.
+ * Deneme kipinde hesaplanan sayım kapatmaz: uyarılmaz (ekranda deneme kipi uyarısı var)
+ */
+export function acilisUyarisiGerekir(b: { tur: BelgeTuru; durum: BelgeDurumu; acilis: boolean; egitim: boolean | null }): boolean {
+  return b.tur === "sayim" && !b.acilis && b.egitim !== true && (ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum);
 }
 
 /**

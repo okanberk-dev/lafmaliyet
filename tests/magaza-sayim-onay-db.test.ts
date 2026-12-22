@@ -15,6 +15,8 @@
 // - açılış sayımı olmayan ilk sayım: uygulanmış sayım yokken uyarılır (sayan açarken, yetkili sayarken ve onaylarken);
 //   yetkili onaylanmamış, tam, Mağaza'daki sayımı açılış sayımına çevirir (okutma ve fark kalır, sürüm artar, dosyadan yükleme
 //   açılır, kasaya açılış sayımı diye gider); bölüm ve depo sayımı çevrilmez; uygulanmış sayımdan sonra uyarı da çevirme de yok.
+// - deneme kipinde uygulanan sayım açılışı tüketmez ve çevrilmez; geri çekilmiş açılış sayımının geç "uygulandı"sından sonra
+//   onaylanan ikinci açılış sayımı düz sayıma döner, yetkili yeniden onaylar.
 // Kafenin çıktısının (Tuzla, Marina, Tümü) aynı kaldığı tests/stok-belgesi-sabit-db.test.ts'te.
 //
 // MAGAZA_SAYIM_ONAY_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -590,6 +592,72 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     await assert.rejects(b.acilisaCevir(mudur, sonraki.id, db), { message: b.ACILIS_UYGULANMIS });
     assert.equal((await belgeOku(sonraki.id)).acilis, false);
     await b.belgeyiIptalEt(mudur, sonraki.id, "Deneme bitti", db);
+  });
+
+  test("deneme kipindeki sayım açılışı tüketmez; geç uygulanan açılış sayımından sonra ikincisi açılış diye kasaya gitmez", async () => {
+    const sube = "eldoret";
+    await db.insert(s.branches).values({ id: sube, name: "Eldoret", sortOrder: 8, ...MAGAZA });
+    const [m] = await db.insert(s.users).values({ name: "Chebet", email: "chebet@ornek.com", role: "manager", branchId: sube, passwordHash: "x" }).returning({ id: s.users.id });
+    const mudur: Kisi = { id: m.id, name: "Chebet", role: "manager", branchId: sube };
+    const k = await import("../src/server/perakende/katalog");
+    const dosya = await import("../src/server/perakende/sayim-dosya");
+    const kasa = await import("../src/server/perakende/stok-kasa");
+    const urunId = (await k.urunOlustur(kisi.ana, sube, { ad: "Tea Towel", barkod: "8680000000105", kategoriYolu: "Kitchen", fiyat: 450_00 })).urun.id;
+    const okut = (id: number) => b.okutmalariYaz(mudur, id, { cihaz: TELEFON_A, gonderim: simdi(), olaylar: [{ id: olayKimligi(), barkod: "8680000000105", adet: 2, zaman: simdi() }] }, db);
+    /** Bitir ve kasanın farkı: sayım incelemede; dönen sürümle onaylanır */
+    const incele = async (id: number, egitim: boolean) => {
+      const { surum } = await b.sayimiBitir(mudur, id, db);
+      await b.kasaSonucuYaz(sube, { belge: id, surum, kasa: KASA, egitim, satirlar: [[urunId, 5, -3, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
+      return surum;
+    };
+    const uygula = (id: number, surum: number, egitim: boolean) => b.kasaUygulandiYaz(sube, { belge: id, surum, kasa: KASA, egitim, an: new Date(), uygulanan: [[urunId, 2]], uygulanmayan: [] }, db);
+    const onayla = (id: number, surum: number) => b.sayimiOnayla(mudur, id, { sayilmayanlar: "degistirme", surum }, db);
+
+    // Kasa deneme kipinde: bu sayım açılışı kapatmaz (uyarı yok), açılış sayımına da çevrilmez (deneme bitince silinir)
+    const deneme = await b.belgeAc(mudur, sube, { tur: "sayim", kapsam: "tam" }, db);
+    await okut(deneme.id);
+    const ds = await incele(deneme.id, true);
+    assert.equal(await b.acilisUyarisi(mudur, deneme.id, sube, db), null, "deneme sayımında uyarı ve düğme yok");
+    await assert.rejects(b.acilisaCevir(mudur, deneme.id, db, ds), /deneme kipinde/);
+    assert.equal((await belgeOku(deneme.id)).acilis, false);
+    await uygula(deneme.id, (await onayla(deneme.id, ds)).surum, true);
+    assert.deepEqual([await b.acilisBekleniyor(mudur, sube, db), await b.acilisSecilebilir(mudur, sube, db)], [true, true], "denemede uygulanan sayım açılışı tüketmez");
+    const duz = await b.belgeAc(mudur, sube, { tur: "sayim", kapsam: "tam" }, db);
+    assert.deepEqual(await b.acilisUyarisi(mudur, duz.id, sube, db), { cevrilebilir: true }, "gerçek ilk sayımda uyarı çıkar");
+    await b.belgeyiIptalEt(mudur, duz.id, "Baştan sayılacak", db);
+
+    // Gerçek açılış sayımı açılır, dosyadan yükleme açık; kasa uygular ama bildirimi yolda kalır, yetkili geri çeker
+    const a = await b.belgeAc(mudur, sube, { tur: "sayim", kapsam: "tam", acilis: true }, db);
+    assert.deepEqual(await dosya.sayimDosyalari(mudur, sube, a.id, db), []);
+    await okut(a.id);
+    const ao = await onayla(a.id, await incele(a.id, false));
+    await b.belgeyiGeriCek(mudur, a.id, "Kasa yanıt vermiyor", db);
+
+    // Yeni sayım henüz uygulanmış sayım yokken çevrildi; ardından ilkinin geç "uygulandı"sı geldi
+    const iki = await b.belgeAc(mudur, sube, { tur: "sayim", kapsam: "tam" }, db);
+    await okut(iki.id);
+    await b.acilisaCevir(mudur, iki.id, db);
+    await uygula(a.id, ao.surum, false);
+    assert.equal((await belgeOku(a.id)).durum, "uygulandi");
+    const is = await incele(iki.id, false);
+
+    // Onay kasaya gitmez: sayım düz sayıma döner, yetkiliye söylenir; yenileyip yeni sürümle onaylar
+    await oturum(mudur);
+    const ret = await eylem.stokSayiminiOnayla(iki.id, { sayilmayanlar: "degistirme", surum: is });
+    assert.equal(hataKodu(ret), "acilis_duze_dondu");
+    const donen = await belgeOku(iki.id);
+    assert.deepEqual([donen.acilis, donen.durum, donen.surum > is, donen.onaylayanId], [false, "incelemede", true, null]);
+    assert.equal((await b.farkListesi(mudur, iki.id, sube, {}, db)).ozet.eksik, 3, "kasanın farkı kalır");
+    const kayit = await db.select().from(s.activityLog).where(and(eq(s.activityLog.branchId, sube), eq(s.activityLog.action, "Açılış sayımı düz sayıma döndü")));
+    assert.deepEqual(kayit.map((x) => x.detail), [`Sayım #${iki.id}: mağazada uygulanmış sayım var, onay bekliyor`]);
+    assert.equal(hataKodu(await eylem.stokSayiminiOnayla(iki.id, { sayilmayanlar: "degistirme", surum: is })), "belge_degisti");
+    const io = await eylem.stokSayiminiOnayla(iki.id, { sayilmayanlar: "degistirme", surum: donen.surum });
+    assert.ok(io.ok, !io.ok ? io.error : "");
+    const [giden] = (await kasa.belgeListesi(sube, KASA, null, db)).belgeler;
+    assert.deepEqual([giden.id, giden.acilis ?? false], [iki.id, false]);
+    await uygula(iki.id, io.data.surum, false);
+    const acilislar = (await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.branchId, sube))).filter((x) => x.acilis && x.durum === "uygulandi");
+    assert.deepEqual(acilislar.map((x) => x.id), [a.id], "uygulanmış tek açılış sayımı");
   });
 
   test("Bitir: kasadan okutan kişi son okutmanın adıyla; cihaz satırına sabit \"Kasa\" yazılmaz, adsız okutmada ekran şubenin dilinde", async () => {
