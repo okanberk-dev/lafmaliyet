@@ -1,15 +1,45 @@
-# Kalanlar (21 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (22 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §0'ın başındaki "Güncel durum
-(21 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
+(22 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
 (§2). Tarihçe burada tutulmaz: git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir
 (çelişkide günlüğün en yeni satırı geçerli).
 
 ## 0. Nasıl devam edilir
 
-### Güncel durum (21 Aralık 2026)
+### Güncel durum (22 Aralık 2026)
 
-**Sahibin 21 Aralık sözleri (bağlayıcı):**
+**Ana dal 0.129.0'da** (22 Aralık 12:18; göç 0148'e kadar). 22 Aralık'ta dört giriş oldu: #586–#595 zinciri (0.124.0, tablosu
+aşağıda) ve şu üçü:
+
+| PR | Sürüm | Ne |
+| --- | --- | --- |
+| #596 | 0.125.0 | Mağaza ve yurt dışı şubesinin kendi Uzaktan anahtarı ve e-posta markası |
+| #597 | 0.127.0 | Mağazada iç depolar ve depo transferi (0.126.0, göç 0148), telefonla okutma (0.127.0) |
+| #598 | 0.129.0 | Yurt dışı mağazasının Satışlar sayfası (0.128.0), stok uyarıları, açılış sayımı ve konsolda kasa eşleştirmesi |
+
+**Dalda, birleşmeyi bekliyor: `yonetici-sube-kapsami` (0.130.0, göç 0149, yalnız ekleme).** Yönetici seçilen şubelerle
+sınırlanır; Konsol › Şubeler ve kasalar › şube › "Şubenin yöneticileri" şubenin içinden yönetici davet eder, "Yönetici ekle"
+"Bütün şubeler" ya da "Seçili şubeler" sorar. Kural `docs/ROLLER.md` › Şubelerle sınırlı yönetici. Birleşince kimse sınırlı
+değildir, davranış aynıdır: sınırlamayı sahip yapar (§5). Bilinçli tek değişiklik: Türk lirası şubelerinin hepsi tek tek
+seçilmiş bildirim adresi, yurt dışı şubesinin belgesini ve isteğini artık almaz. Birleşmeden önce uçta tam takım ve
+`next build` koşulur. Dalın eski göç numarasıyla (0148) kurulmuş bir yerel deneme veritabanı varsa silinip yeniden kurulur.
+
+Bu dilimin bıraktıkları (her biri ayrı iş):
+
+1. **Öncelikli, kasa deposu:** AsilPOS Uzaktan üyeliğinde üye başına şube seçimi (üyenin görebildiği kasalar).
+2. Panel asistanı, sesli asistan ve Claude bağlantısının şubelerle sınırlı yöneticiye açılması: araç katmanı kişinin
+   şubelerinden okumalı.
+3. Şube başına dönem kapanışı (bugün ay bütün şubeler için kilitlenir).
+4. Birden çok yurt dışı şubesini kapsayan yönetici ve o şubelerin "Tümü"sü (ayrı para birimleri toplanmaz).
+5. İşletme kimliği: ikinci bir Türk işletmesi gelirse ürün kataloğu, cari ve ayarlar işletmeye göre ayrılmalı; gider
+   kategorileri, şubesiz kapalı gün ve ortak kontrol listesi de işletme başına olmalı (o zaman sınırlı yönetici yazabilir).
+6. Şubesiz işlem geçmişi satırlarının bütün Türk lirası şubeleri olan sınırlı yöneticiye açılması (karar ister).
+7. Şubesiz personelin bildirim kitlesinin ekran kuralıyla (KP-56 kural b) aynı hâle getirilmesi (karar ister).
+
+Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
+
+**Sahibin 21 Aralık öğle sözleri (bağlayıcı):**
 - "Her şeyi maine gönder ve kalanları güncelle" (21 Aralık öğle). 20 Aralık'ın "haftalık limit biterken birleştir" kuralının
   bu seferlik istisnası: hazır iki zincir (panel #573, #575–#585; kasa #418–#422) bu güncellemeyle ana dala alındı. Yarım
   dilimler (aşağıda "Dalda bekleyen") zincirde kalır ve sonraki toplu birleştirmeye girer; kural yine "parça parça değil,
@@ -100,18 +130,13 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
 - Madame Coco'nun ürün adları ve renkleri tedarikçi dosyasındaki gibi kalır, çevrilmez. Ürünleri sahip canlıya yükledi.
 - "Her şeyi kalan önerdiğin gibi yap, soruları kendin cevapla."
 
-**Süren (dallarda, PR yok):**
-- `telefonla-okutma` (panel; `magaza-ic-depo` bunun içinde): iç depolar ve depo transferi (0.126.0, göç 0148) ile telefonla
-  okutma (0.127.0) bitti, bağımsız incelemelerin bulguları kapandı, ana dal (0.125.0) içinde. Depo transferi de öbür belgeler
-  gibi kamerayla ve okuyucuyla okutulur; stok özetinin indirilen listesi seçili yeri izler. Tür denetimi, dokunulan testler,
-  derleme ve kamera denemesi (`npm run barkod:kamera`) yeşil; birleşmeden önce uçta tam takım koşulur. İç depolar kasanın sözleşme seviyesi 3'ünü ister (kasada `magaza-ic-depo`): kasa güncellenmeden
-  panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi `docs/BARKOD.md`'de. Kasadan okutmanın panel payı
-  da burada (KP-55b/c): kasanın çektiği açık belge listesi taslak stok çıkışını ve depodaki belgenin yerini (`yer`) taşır.
-- `yonetici-sube-kapsami`: yöneticiye şube kapsamı ve konsolda şubenin içinden yönetici atama; tasarım bitti.
-- `mc-acilis-panel` ve kasada `mc-acilis-kasa`: mağazanın bağlantı ayarları, e-posta markası, gün sonu ve müşteri ekranı.
-- Kasada `magaza-ic-depo`: okuyucuyla sayım ve stok çıkışı (KP-55b/c); sözleşmenin ortak bölümü iki depoda aynı.
-- Sonra: mağaza hesaplarının görünürlük taraması (KP-53), kalan mağaza
-  dilimleri ve kişiye bağlı dil.
+**Süren (22 Aralık):**
+- `yonetici-sube-kapsami`: bitti, birleşmeyi bekliyor (yukarıda).
+- Telefonla okutma, iç depolar, mağazanın bağlantı ve e-posta ayarları ana dalda (#596, #597). İç depolar kasanın sözleşme
+  seviyesi 3'ünü ister: kasa güncellenmeden panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi
+  `docs/BARKOD.md`'de.
+- Sonra: mağaza hesaplarının görünürlük taraması (KP-53; sınırlı yöneticinin süpürme testi iki mağazayla kuruldu, müdür ve
+  personel de içinde), kalan mağaza dilimleri ve kişiye bağlı dil.
 
 **Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
 `icgoru-gider-sicramasi`, `karaoke-gelmedi` (para), `mudur-ekibe-hatirlatici`; asistan `as1-8-kalici-izin-hafiza`,
@@ -1642,15 +1667,15 @@ etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" say
 çağrıda okur (eski davranış): üçü PN16'da. Yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre
 bordro şimdi değil, S-09).
 
-**Madame Coco bitirme planı (21 Aralık), dal `mc-acilis-panel`, 0.125.0 (birleşirken yeniden numaralanır; göç yok):** M-P1
-ve M-P3 yapıldı.
+**Madame Coco bitirme planı (21 Aralık):** M-P1 ve M-P3 ana dalda (#596, 0.125.0); Satışlar sayfası, stok uyarıları ve
+açılış sayımı da (#598, 0.129.0).
 
 - M-P1: her mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır. Kural, sahibin adımları ve anahtar
   değişiminin sırası docs/ASILPOS.md › Şubenin Uzaktan anahtarı'nda.
 - M-P3: o şubelerin kişilerine giden e-postada ve şubenin kendi raporlarında (gün sonu, kasa raporu, fotoğraf, sabah ve
   haftalık özet; alıcı yönetici olsa da) L'Affogato markası yok; yeni İngilizce şubenin hesabı yalnız şubenin adıyla. Gönderen
   adresi ve bağlantıların alan adı değişmedi (ayrı alan adı sahibin kararı). Var olan hesapların adı Kullanıcılar'dan değişir.
-- Kalan panel dilimleri: M-P2 ve M-P4 … M-P11.
+- Kalan panel dilimleri: M-P2 ve M-P4 … M-P11 içinden #598'in kapatmadıkları; her dilim başlamadan kodla doğrulanır.
 
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
 
@@ -1861,6 +1886,19 @@ cirosu (Uzaktan › Raporlar).
   k5-p7-tasarim, mcp, modpos-api, ops, siparis, denetim-2026-10-26) tarihsel kayıt olarak kaldı.
 
 ## 5. Sahipte
+
+**Yönetici şube kapsamı (0.130.0 yayına girince; adım adım `docs/DEPLOY.md` › Asıl yöneticiyi başka hesaba devretmek)**
+1. Asıl yönetici başka hesaba geçecekse: `LADMIN_ANA_ADMIN`'i önce bugünkü adrese sabitlemek, yeni hesabı "Bütün şubeler" ile
+   açmak, parolasını ve iki adımlısını kendisine kurdurmak, konsolda doğrulamak, sonra değişkeni yeni adrese çevirip Redeploy.
+2. Yeni asıl yöneticinin parola kurtarma kodlarını üretip çevrimdışı saklamak.
+3. Öbür yöneticileri kendi şubeleriyle sınırlamak (kafeleri işletende online kanal dahil bütün Türk lirası şubeleri).
+4. Bildirim adreslerini ve şubelerin kasa raporu listelerini elden geçirmek: "bütün şubeler" adresinde yalnız her şubeyi
+   görmesi gereken kalır.
+5. Sınırlanan yöneticinin eskiden kurduğu şubede kasa anahtarını ve ilk PIN'leri yenilemek, parolasını onun yazdığı
+   hesaplara sıfırlama bağlantısı göndermek.
+6. AsilPOS Uzaktan üye listesini gözden geçirmek.
+7. Mağazanın sahibini, şubenin sayfasından o şubeyle sınırlı yönetici olarak davet etmek.
+8. Sınırlanan yöneticiyle girip şube seçiciyi, Kullanıcılar'ı, zili ve ertesi sabahın e-postasını denetlemek.
 
 **20 Aralık'tan sorular**
 - ~~Tedarikçi dökümündeki ETİKET ve KASA hangi para biriminde?~~ **Yanıtlandı (sahip, 20 Aralık akşamı): "Madame Coco

@@ -43,6 +43,8 @@ Yanıtlar:
 2. `X-Agent-Secret` sabit sürede karşılaştırılır.
 3. Oturum belirteci doğrulanır (imza, süre, biçim).
 4. Kişi veritabanından yeniden okunur: etkin mi, rolü ve oturum sürümü belirteçtekiyle aynı mı, müdürün şubesi etkin mi.
+   Şubelerle sınırlı yöneticiye ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)) oturum açılmaz; ayar kartı ve görüşme
+   kayıtları da ona kapalıdır.
 5. Rol izni (aşağıdaki matris; panelin yetenek tablosu, ayrı izin tablosu yok).
 6. Hız sınırı: kişi ve araç başına dakikada 20 çağrı. Yanlış gizli değer IP başına sayılır (10 dakikada 30); sınırı aşan
    IP'nin yanlış gizli değerli isteği 403. Doğru gizli değer taşıyan istek IP engeline girmez: bütün meşru çağrılar

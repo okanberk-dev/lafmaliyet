@@ -12,6 +12,10 @@ verisine dayandığını ve hesabı gösterir, ilgili ekranın bağlantısını 
 - Panelin içinde de aynı araçlarla çalışan bir asistan var: her sayfanın sağ altındaki **Panel asistanı** (bağlantı
   kurmak gerekmez, yalnız yönetici; [ASISTAN.md](ASISTAN.md)).
 
+**Şubelerle sınırlı yöneticiye kapalı** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): bağlantının araçları bütün işletmeyi okur, bu
+yüzden yalnız bütün şubeleri gören yönetici bağlar. Yönetici sonradan şubelerle sınırlanırsa var olan bağlantısı hemen
+çalışmaz olur.
+
 ## 1. Bağlamak (bir kez)
 
 Claude'un menü adları aşağıda Anthropic'in belgelerindeki İngilizce adlarıyla yazıldı (panelin Hesabım ve Yardım

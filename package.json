@@ -1,6 +1,6 @@
 {
   "name": "laffogato",
-  "version": "0.129.0",
+  "version": "0.130.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

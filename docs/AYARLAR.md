@@ -356,3 +356,20 @@ her biri ilgili ekrana o ay ve şube seçili gider. Hiçbir şubenin görünüm�
 "Tümü" seçili Faturalar bağlantısıyla. Açık iş varsa onay düğmesi **Yine de kapat** olur; yoksa pencere eskisi
 gibidir. Okuma pencere açılınca ve yalnız seçilen ay için yapılır (sayfanın açılışı ağırlaşmaz); okunamazsa "Açık işler
 okunamadı" notu çıkar, ay yine kapatılabilir. Kapanışın kuralları değişmedi; ayrıntı [DONEM-KAPANISI.md](DONEM-KAPANISI.md) § 4a.
+
+## 13. Şubelerle sınırlı yöneticide Ayarlar (0.130.0; kod `src/app/panel/ayarlar/sections.ts`, `src/lib/yonetici-kapsami.ts`)
+
+Kural [ROLLER.md › Şubelerle sınırlı yönetici](ROLLER.md#şubelerle-sınırlı-yönetici)'de. "İşletme geneli": bütün Türk lirası
+şubeleri onun.
+
+| Bölüm | Sınırlı yönetici |
+| --- | --- |
+| Görünüm, muhasebe paketi, işlem geçmişi, şubelerinin AsilPOS kartı, dışa aktarma (Yedek'in yerinde; yalnız kendi şubeleri), Kullanıcılar ve Şube ayarları bağlantıları | Açık |
+| Oranlar, ölçüler, personel oranları, QR menü, şirket tipi, bordro, ay değişiklikleri, hesap kuralı, stok değerleme, kategoriler ve sayım grupları, site | Yalnız işletme geneliyle; değilse bölüm çizilmez |
+| Gider kategorileri | İşletme geneliyle görünür, değiştirilmez: kategoriler her kasaya gider |
+| Dönem kapanışı, günlük işler, hata kaydı, fotoğraftan okuma, asistan, veritabanı, yedek | Kapalı |
+
+- **İşlem geçmişi:** kendi şubelerinin kayıtları ve kendi yaptığı şubesiz kayıtlar. Kişi seçicisinde yalnız bu kayıtları
+  yazanlar vardır. "Daha eski kayıtlar" aynı kuralla çalışır.
+- **Bildirim adresleri** Ödemeler ekranındadır: yalnız bütün şubeleri onun olan adres görünür ve yazılır
+  ([BILDIRIMLER.md](BILDIRIMLER.md#şubelerle-sınırlı-yöneticinin-adresi)).

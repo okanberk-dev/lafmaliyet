@@ -78,6 +78,10 @@ sekmesinde şubeye ait listenin yanında şube rozeti görünür.
   14 Aralık 2026; [SUBE.md](SUBE.md#personel-hesabının-şubesi-16-kasım-2026) › kural b): o şubenin listesi ve bütün
   şubelerin listesinin o şubedeki satırı çıkmaz, "Hangi şubenin listesi?" sorusunda o şubenin düğmesi yoktur, adresle
   açılmaz, yanıtı ve fotoğrafı reddedilir.
+- **Şubelerle sınırlı yönetici** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)) kendi şubelerinin listelerini açar,
+  düzenler ve doldurur. **Bütün şubelerin listesini okur ve kendi şubesinde doldurur, düzenleyemez ve silemez** (liste öbür
+  işletmelerin personeline de gider); şubeli listeyi şubesiz yapamaz. Başka şubenin kaydı adresle açılmaz, yanıtı ve
+  fotoğrafı reddedilir.
 - Sabah e-postası işletmenin tamamı içindir: bütün şubelerin eksik listeleri birlikte gelir.
 - Migration 0058 karaoke odası maddesi olan listeleri Tuzla'ya bağladı; diğer listeler bütün şubelerin kaldı.
 - **Kayıt şube başına** (şube ayrımı, 27 Kasım 2026; migration 0101; [SUBE.md](SUBE.md#şube-sütunu-gelen-tablolar-parça-3)):

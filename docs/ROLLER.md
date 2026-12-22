@@ -7,7 +7,7 @@ kaynaktan** okunur: `src/lib/roles.ts`. Dalga 3 maddesi (YAPILACAKLAR.md): "Müd
 
 | Rol | Kısaca |
 | --- | --- |
-| **Yönetici** (`admin`) | Her şey. |
+| **Yönetici** (`admin`) | Her şey; asıl yönetici isterse yalnız seçtiği şubelerde ([Şubelerle sınırlı yönetici](#şubelerle-sınırlı-yönetici)). |
 | **Müdür** (`manager`) | Şubesinin günlük işletmesi; şubesine kilitli (şube zorunlu). |
 | **Personel** (`staff`) | Günün işleri (değişmedi; [planlar/personel-yetki.md](planlar/personel-yetki.md)). |
 
@@ -169,7 +169,7 @@ açılmaz:
 ## Asıl yönetici
 
 Sahibin kararı (26 ve 28 Kasım 2026). Asıl yönetici, **yönetici rolündeki ve e-postası ortamdaki `LADMIN_ANA_ADMIN`
-olan** hesaptır (tanımlı değilse `info@nextgenlab.com.tr`; büyük-küçük harf fark etmez). Rol değil, adres: göç yok.
+olan** hesaptır (tanımlı değilse koddaki varsayılan adres; büyük-küçük harf fark etmez). Rol değil, adres: göç yok.
 Tek tanım `src/lib/asil-yonetici.ts` (`isAnaAdmin`, `ASIL_YONETICI_ISLERI`, ret metinleri); sunucu eylemleri
 `requireAnaAdmin(iş)` (`src/server/auth/dal.ts`) ile, ekranlar aynı `isAnaAdmin` ile karar verir. Tarayıcı ortam
 değişkenini göremez: Asil yönetim panelindeki konsol bağlantıları sunucuda, yalnız asıl yöneticiye kurulur. Kodda eski ad ("ana
@@ -192,6 +192,7 @@ gelirse "Bu iş Yönetim konsolunda yapılır" (`KONSOLDA_YAPILIR`), öteki yön
 | Kasa anahtarını değiştirmek ya da silmek | `saveAsilposSecret` |
 | AsilPOS'a geçiş gününü değiştirmek | `saveAsilposSwitchDay` |
 | Kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek (Konsol › Lisans ve güncelleme) | `kasaSimdiGuncelle`, `kasaSurumuSabitle`, `kasaSabitlemeyiKaldir` |
+| Bir yöneticinin gördüğü şubeleri değiştirmek, şubeye yönetici davet etmek (Konsol › Yöneticiler, Konsol › Şubeler ve kasalar › şube) | `yoneticiKapsaminiKaydet`, `subeyiYoneticiyeEkle`, `yoneticiyiSubedenCikar`, `yoneticiyiSubeyleSinirla`, `subeyeYoneticiDavetEt` |
 | Kasayı gerçek açılışta şubeye bağlamak (kasada Asil yönetim paneli girişi) | `POST /api/asilpos/acilis/giris`, `.../bagla` |
 
 **Kasa açılışı** ([ASILPOS.md › Kasa açılışı](ASILPOS.md#kasa-açılışı-28-kasım-2026)): yeni kasa gerçek kullanıma
@@ -283,6 +284,7 @@ yapılır"; parola hiç sorulmaz ve denenmez.
 | Yöneticinin **yalnız adı** | `saveUser` | ✓ | ✓ |
 | Yöneticiyi pasif ya da yeniden aktif yapmak | `setUserActive` | ✓ (parolayla) | ✗ |
 | Yöneticiyi silmek | `deleteUser` | ✓ (parolayla) | ✗ |
+| Yöneticinin gördüğü şubeler (sınırlamak, şube eklemek ve çıkarmak, bütün şubeleri vermek) | `yoneticiKapsaminiKaydet` ve şube sayfasının dört eylemi (`src/server/actions/yonetici-kapsami.ts`) | ✓ (parolayla) | ✗ |
 | Yöneticinin iki adımlısını sıfırlamak | `resetUserTwoFactor` | ✓ (parolayla) | ✗ |
 | Yöneticinin kilidini açmak, oturumlarını kapatmak | `unlockUser`, `signOutUserEverywhere` | ✓ | ✗ |
 | Yöneticiye giriş ya da parola sıfırlama bağlantısı (daveti yenilemek de) | `createAccessLink` | ✓ (parolayla) | ✗ |
@@ -321,6 +323,70 @@ muhasebeci ve personel işlerini ve Hesabım'ı bugünkü gibi yapar; konsol say
 asıl yöneticinin panel oturumuyla "Bu iş Yönetim konsolunda yapılır" reddini parola sorusundan önce ve hiçbir şey
 yazılmadan alır, öteki yönetici bugünkü reddi alır; sıradan işler iki yöneticide de panelden geçer; kasa açılışının
 uçları e-posta ve parolayla değişmeden çalışır; `/panel/sube-ekleme` yönlendirmesi; Marina'nın anahtarı aynı.
+
+## Şubelerle sınırlı yönetici
+
+Sahibin kararı (21 Aralık 2026; 0.130.0): asıl yönetici her şubeyi görür, öbür yöneticiler istenirse yalnız seçilen
+şubelerle sınırlanır. Sınırlı yönetici **kendi şubelerinde tam yöneticidir**, dışında hiçbir şey görmez. Yeni bir rol
+değildir: rol yine Yönetici, kapsamı `users.branch_scoped` bayrağı ile `user_branch_scopes` satırlarında (göç 0149, yalnız
+ekleme). Kuralların tek kaynağı `src/lib/yonetici-kapsami.ts`; oturum `src/server/auth/dal.ts`.
+
+### Kim, nerede sınırlar
+
+- Yalnız **asıl yönetici**, yalnız **Yönetim konsolunda** ve her değişiklikte kendi parolasıyla:
+  - **Konsol › Yöneticiler:** Yönetici ekle ve Yöneticilik ver "Gördüğü şubeler"i sorar ("Bütün şubeler" ya da "Seçili
+    şubeler"; seçilmeden gönderilmez). Var olan yöneticide İşlemler › **Şubeleri değiştir**.
+  - **Konsol › Şubeler ve kasalar › şube › Şubenin yöneticileri:** **Yönetici ekle** ile davet edilen yönetici baştan yalnız
+    bu şubeyi görür; sınırlı yöneticiye şube eklenir ya da çıkarılır; bütün şubeleri gören yönetici **Yalnız bu şubeyle
+    sınırla** ile sınırlanır.
+- **Asıl yönetici sınırlanmaz.** Hesabında eski bir kapsam satırı kalsa da oturumu bütün şubeleri görür.
+- Her değişiklik yöneticinin açık oturumlarını kapatır ve işlem geçmişine yazılır. Şubeler azalınca, artık görmeyeceği
+  şubelerin hesaplarına açılmış bekleyen davet ve parola bağlantıları da kapanır (pencere sayıyı söyler).
+- Son şube çıkarılmaz (erişimi kapatma önerilir). Yurt dışı şubesi (Türk lirası dışı para birimi) yalnız tek başına
+  verilir: ayrı para birimleri toplanmaz. Silinen şube seçilemez, en az bir açık şube gerekir.
+- **Boş liste "bütün şubeler" değildir.** Açık şubesi kalmayan sınırlı yönetici giremez, oturumu yok sayılır, bildirim
+  almaz. Şubeyi kapatma ve silme pencereleri giriş yapamayacak yöneticileri adıyla söyler.
+- Yeni açılan şubeyi bütün şubeleri gören yöneticiler hemen görür, sınırlı yönetici kendisine eklenince.
+
+### Neyi görür
+
+Terimler: **şubeleri** (kapsam satırları), **işletme geneli** (`anaIsletme`: silinmemiş bütün Türk lirası şubeleri, online
+kanal dahil, onun şubeleri arasında).
+
+| Ne | Sınırlı yönetici |
+| --- | --- |
+| Şube seçici | Yalnız kendi şubeleri; "Tümü" onların toplamı ("Şubelerinizin toplamı"). Tek şubelide seçici yerine şubenin adı |
+| Günlük işletme, kasa, stok, kontrol listeleri, vardiya, raporlar, para, dosyalar | Kendi şubelerinin kayıtları; okur ve yazar |
+| Mağaza (perakende) | Kendi mağazasında tam: ürünler, alış maliyeti, içe aktarma ve geri alma, sayım, mal kabul, stok çıkışı, onay, iç depolar ve transfer |
+| Kullanıcılar, Maaşlar, Avanslar, Belgeler | Kendi şubelerinin müdür ve personeli. Yönetici hesabı görünmez; şubesiz personel yalnız işletme geneliyle |
+| İşletme geneli ekranlar: ürün kataloğu, hammaddeler, reçeteler, tedarikçiler ve cari, Paraşüt, vergi, nakit planı, komisyon; işletme geneli kayıtlar | Yalnız bütün Türk lirası şubeleri onunsa. Yeni bir Türk lirası şubesi açılınca o şube eklenene kadar kapanır |
+| Bütün şubelere uygulanan kayıtlar: şubesi seçilmemiş kapalı gün, ortak kontrol listesi, gider kategorileri, bildirim ve haftalık özet ayarları | Okur, değiştiremez ("Bu kayıt bütün şubelere uygulanıyor…"). Ortak listeyi kendi şubesinde doldurur |
+| Yedek, veritabanı, dönem kapanışı, günlük işler, hata kaydı, fotoğraftan okuma ayarı, panel asistanı, sesli asistan, Claude bağlantısı, tutarlılık bulguları | Kapalı |
+| Bildirimler, e-postalar, zil | Kendi şubelerinin olayları; işletme geneli olan yalnız işletme geneli onunsa ([BILDIRIMLER.md](BILDIRIMLER.md#şubelerle-sınırlı-yöneticinin-adresi)) |
+| İşlem geçmişi | Kendi şubelerinin kayıtları ve kendi yaptığı şubesiz kayıtlar |
+| Hesabım | Kendi hesabı; "Gördüğünüz şubeler" satırı. Şubelerini kendisi değiştiremez |
+
+### Hesap kuralı
+
+Sınırlı yönetici yalnız kendi şubelerindeki müdür ve personel hesaplarını açar, düzenler, kapatır ve davet eder. Yönetici
+hesabına dokunamaz, yönetici rolü veremez, hesabı başka şubeye taşıyamaz. Kural hedef hesap okunur okunmaz, parola
+sorusundan önce uygulanır.
+
+### Kapalı varsayılan (yazılımcıya)
+
+- Sayfa, sunucu eylemi ve uç bir **sınıf** ister: `sube`, `isletme`, `kendi` ya da `genel` (`requireAdmin("sube")`,
+  `kapsamKapisi(me, "sube")`). Sınıfsız kapı sınırlı yöneticiye kapalıdır: sayfa "Bu ekran hesabınıza kapalı"ya
+  (`/panel/kapsam-disi`) gider, uç 403 döner. Açık yüzeylerin kaydı `KAPSAMLI_YUZEYLER` ve `KAPSAMLI_EYLEMLER`.
+- Kapsam oturumdan kurulur ve isteğin tutucusunda durur (`src/server/auth/istek-tutucusu.ts`): eylemler `attempt` ya da
+  `tutucuyla`, uçlar `kapsamliRota` ile sarılır. Tutucusuz bağlamda sınırlı yöneticinin oturumu yoktur; kütük ya da oturum
+  okunamazsa kapsam "Tümü"ye düşmez, istek hata verir.
+- Merkezi şube koşulları verilen kapsamı kişinin şubeleriyle kesiştirir. "Tümü" bir **küme belirteci**dir, `hepsi` değil:
+  karşılaştırma `tumuMu`, `kapsamIcerir` ve `kumeIdleri` ile yapılır, `=== ALL_BRANCHES` ile değil.
+- Kimlikle açılan kayıt kendi şubesiyle denetlenir; ret metni şubenin adını ve kaydın var olduğunu söylemez.
+- Yöneticiyi serbest okuyan satır (`isAdmin`, `role === "admin"`, şubesiz okuma) işaret ister:
+  `// yönetici-kapsamı: <sınıf> <neden>`. Kaynak taraması işaretsiz yeni satırda düşer; bekleyen listesi boştur ve boş kalır.
+- Şubesi boş olabilen her sütunun sınıfı `SUBESIZ_SINIF`'te yazılıdır (T: Türk lirası işletmesinin; G: bütün şubelere
+  uygulanır, yazımı kapalı). Kayıtsız sütun G sayılır.
 
 ## Kullanıcı yönetimi ve davet
 
@@ -452,6 +518,12 @@ oturumları kapanır (oturum sürümü).
 - `tests/islem-gecmisi-db.test.ts` (gerçek Postgres, `ISLEM_GECMISI_TEST_DATABASE_URL`): Ayarlar › İşlem geçmişi ›
   Daha eski kayıtlar yalnız yöneticinin; müdür ve personel (sunucu eylemini doğrudan çağırsa da) kendi ana ekranına
   yönlenir ve kayıt almaz, oturumsuz istek girişe döner. Yönetici şube seçiliyken yalnız o şubenin kayıtlarını okur.
+- Şubelerle sınırlı yönetici: `tests/yonetici-kapsami.test.ts` (saf kurallar), `tests/yonetici-kapsami-kaynak.test.ts`
+  (kaynak taraması: sınıflar, işaretler, tutucu, şubesiz sütunlar) ve gerçek Postgres'te
+  (`YONETICI_KAPSAMI_TEST_DATABASE_URL`) `tests/yonetici-kapsami-*-db.test.ts`: veri modeli ve yedek, oturum, konsol,
+  şube seçimi, mağaza, günlük işletme, hesaplar, para, bildirimler. `tests/yonetici-kapsami-sizinti-db.test.ts` panelin
+  **bütün** sayfalarını iki kafe ve iki yurt dışı mağazasıyla çizer: sınırlı yöneticide öbür şubelerin izi, adı ve kimliği
+  yok; asıl yönetici ile bütün şubeleri gören yönetici aynı veriyi görür; müdür ve personelde yalnız kendi şubesinin kaydı.
 - `tests/bildirim-alicilari-db.test.ts` (gerçek Postgres, `BILDIRIM_TEST_DATABASE_URL`): kasa ve sabah e-postasının
   alıcılarına müdür, personel ya da pasif hesabın adresi kaydedilmez; listedeyken müdüre indirilen hesap için
   Kullanıcılar uyarır, zil söyler, giriş e-postası listedeki adrese çevrilemez.

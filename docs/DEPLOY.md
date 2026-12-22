@@ -158,7 +158,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `ASILPOS_SITE_URL`, `ASILPOS_SITE_SECRET` | (isteğe bağlı; eski adları `LAFPOS_SITE_URL`, `LAFPOS_SITE_SECRET` da okunur, ASILPOS_SITE_* önce) Kasanın site bağlantısı (kasaya `LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET` olarak gider; anahtar en az 32 karakter). Değiştirirken önce site (`_ONCEKI` ile; Ayarlar › AsilPOS'ta laffogato.net "önceki anahtarı da tanır" demeli), sonra panel: [ASILPOS.md](ASILPOS.md) › Anahtar değişimi |
 | `ASILPOS_KURUCU_URL` | (isteğe bağlı; eski adı `LAFPOS_KURUCU_URL` da okunur, ASILPOS_KURUCU_URL önce) Şube kurulumunun indirdiği genel kurucunun adresi; yoksa kanaldaki `AsilPOS-Kur.cmd`, kanal yayımlamıyorsa `LafPOS-Kur.cmd` |
 | `MODPOS_API_KEY`, `MODPOS_API_KEY_<ŞUBE>`, `MODPOS_SUBELER`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL` | **Kullanılmıyor (29 Kasım 2026):** Eski kasayla canlı bağlantı kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)); Vercel'den silinebilir |
-| `CASH_REPORT_RECIPIENTS` | (isteğe bağlı, yalnız Production) Kasa raporunun alıcıları, yönetici panelden hiç kaydetmediyse: virgülle ayrılmış e-postalar. Panelde kaydedilen liste her zaman önce gelir ([KASA-RAPORU.md](KASA-RAPORU.md)) |
+| `CASH_REPORT_RECIPIENTS` | (isteğe bağlı, yalnız Production) Kasa raporunun alıcıları, yönetici panelden hiç kaydetmediyse: virgülle ayrılmış e-postalar. Panelde kaydedilen liste her zaman önce gelir ([KASA-RAPORU.md](KASA-RAPORU.md)). Yalnız eski genel kaydın sahibi şubeye ve ayarı ona bağlı şubelere uygulanır; kendi listesi olan şubeye karışmaz |
 | `MIGRATE_ON_PREVIEW` | (yalnız Preview, isteğe bağlı) `1`: önizlemelerin **kendi** veritabanı varsa (Neon önizleme dalları) önizleme derlemesi de migration uygular. Önizleme canlının veritabanını kullanıyorsa tanımlamayın (§ 3) |
 | `ALLOW_BRANCH_PRODUCTION` | (yalnız acil durumda, tek derleme için) `1`: `main` dışındaki bir dalın Production derlemesine bilerek izin verir; derleme günlüğüne uyarı yazılır. Proje ayarlarına **eklemeyin**: `vercel deploy --prod --build-env ALLOW_BRANCH_PRODUCTION=1` ile yalnız o derlemeye verilir (§ 7, "Production yalnız main'den") |
 | `SEED_ON_EMPTY` | (yalnız bilerek, tek derleme için) `1`: veritabanı boşsa derleme başlangıç verisini (maaşlar, kira, faturalar, satışlar) canlıda da yükler, günlüğe uyarı yazılır; `0`: yerelde de yüklemez. Yoksa canlı, önizleme ve bu bilgisayarda olmayan veritabanı yüklemez, yerel yükler (§ 5, "Boş veritabanı"). Proje ayarlarına **eklemeyin**: `vercel deploy --prod --build-env SEED_ON_EMPTY=1` ile yalnız o derlemeye verilir; ayarda kalırsa yanlış adrese bağlanan bir derleme kişisel veriyi oraya yazar |
@@ -621,7 +621,8 @@ sıfırlayamaz, iki adımlısını kapatamaz. Sırayla:
 
 Asıl yönetici yetkisi `LADMIN_ANA_ADMIN`'deki adrese bağlıdır; bu yüzden asıl yöneticinin e-postası panelden
 (Hesabım) ya da konsoldan (Yöneticiler) değişmez, alan kilitli görünür ve nedenini söyler. Değiştirmek iki adımdır
-(yalnız yazılımcı ve sahip):
+(yalnız yazılımcı ve sahip). Asıl yöneticilik **başka bir hesaba** geçecekse bu yol değil, kesintisiz olan aşağıdaki
+[iki hesaplı devir](#asıl-yöneticiyi-başka-hesaba-devretmek-iki-hesapla-kesintisiz) kullanılır:
 
 1. **Hesabın adresi, komut satırından** (önce kuru çalışma; yeni adres başka bir hesapta kayıtlıysa durur):
 
@@ -640,6 +641,77 @@ Asıl yönetici yetkisi `LADMIN_ANA_ADMIN`'deki adrese bağlıdır; bu yüzden a
 gösterirken hesap asıl yönetici sayılmaz (Yönetim konsolu açılmaz, yönetici hesapları yönetilemez, parola kurtarma
 kodu çalışmaz). İki adımı art arda, birkaç dakikada yapın. Geri almak aynı yol: betiği `LADMIN_ANA_ADMIN`'in o anki
 değeriyle eski adrese çalıştırın.
+
+### Asıl yöneticiyi başka hesaba devretmek (iki hesapla, kesintisiz)
+
+Adımları yalnız sahip yapar. Hiçbir parola yazılmaz, söylenmez ya da paylaşılmaz: her parolayı hesabın sahibi kendi davet
+bağlantısından kurar. Örnek adresler: bugünkü asıl yönetici `eski-asil@ornek.com`, yenisi `yeni-asil@ornek.com`. Canlıda
+0.130.0 ya da sonrası yayında olmalı. Arada asıl yöneticisiz an yoktur.
+
+1. **Bugünkü adresi sabitleyin.** Konsol › Yöneticiler'deki kaynak satırı "kodun varsayılanından" diyorsa Vercel ›
+   Production'da `LADMIN_ANA_ADMIN = eski-asil@ornek.com` girip Redeploy yapın. Asıl yönetici değişmez. "Vercel ayarından"
+   diyorsa adımı atlayın.
+2. **Yeni hesabı açın.** Eski asıl yönetici konsolda Yöneticiler › **Yönetici ekle**: ad, `yeni-asil@ornek.com`, **"Bütün
+   şubeler"**, kendi parolasıyla onay. Davet e-postayla ya da bağlantıyla gider.
+3. **Hesabı hazırlayın.** Yeni kişi davet bağlantısından parolasını kendisi kurar, panele girer, iki adımlı doğrulamayı kurar.
+4. **Doğrulayın.** Konsolda yeni hesabın satırı "Etkin", davet kabul edilmiş, "İki adımlı açık" ve "Bütün şubeler" olmalı.
+   Biri eksikse durun.
+5. **Devredin.** Vercel › Production'da `LADMIN_ANA_ADMIN = yeni-asil@ornek.com`, sonra Redeploy. Yayın açıldığı an yeni
+   hesap asıl yöneticidir; eskisinin konsol oturumu kendiliğinden düşer. Eski asıl yönetici 7. adıma kadar bütün şubeleri
+   gören yöneticidir.
+6. **Kurtarma kodları.** Yeni asıl yönetici konsola girer, **parola kurtarma kodlarını** üretip çevrimdışı saklar.
+7. **Eski asıl yöneticiyi (ve gerekirse öbür yöneticileri) sınırlayın.** Konsol › Yöneticiler › kişi › İşlemler › Gördüğü
+   şubeler › **"Seçili şubeler"**: işlettiği şubeler, **"Şubeleri kaydet"** ve asıl yöneticinin kendi parolası. Kafeleri
+   işleten yöneticide bütün Türk lirası şubeleri, online kanal dahil, seçilir: kapsama satırı "İşletme geneli ekranlar …
+   açık" demelidir. Aynı iş şubelerin sayfasından da yapılır (Şubenin yöneticileri).
+8. Aşağıdaki [sınırlamadan sonraki temizliği](#yöneticiyi-sınırladıktan-sonra-adresler-kimlik-bilgileri-uzaktan) yapın.
+9. **Doğrulayın.** Sınırlanan yönetici yeniden girer: seçicide yalnız şubeleri ve "Tümü"; Kullanıcılar, Onaylar, zil ve
+   İşlem geçmişinde öbür şubenin satırı yok; Ayarlar'da Yedek yok; öbür şubenin sayfası "Bu ekran hesabınıza kapalı" ya da
+   bulunamadı der. Ertesi sabahki e-postasında öbür şubenin adı geçmez. Yeni asıl yöneticinin seçicisinde bütün şubeler var.
+10. **Başka işletmenin yöneticisi.** Konsol › Şubeler ve kasalar › şube › Şubenin yöneticileri › **Yönetici ekle**: davet
+    baştan o şubeyle sınırlıdır. Bütün şubeleri gören bir yöneticisi varsa o satırda **"Yalnız bu şubeyle sınırla"**.
+
+Kasa açılışı, şube açma ve kapama artık yeni asıl yöneticinin işidir. Dönem kapanışı, Yedek, Claude bağlantısı, şubesiz kapalı
+gün, ortak kontrol listeleri ve gider kategorileri bütün şubeleri gören yöneticide kalır
+([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)).
+
+### Yöneticiyi sınırladıktan sonra: adresler, kimlik bilgileri, Uzaktan
+
+Sınır panelin ekranlarını ve bildirimlerini hemen kapatır; önceden dağıtılmış adres ve anahtarları asıl yönetici elden
+geçirir.
+
+**E-posta adresleri** (seçici "Tümü"deyken):
+
+- Ödemeler › Bildirim adresleri: "bütün şubeler" yazan her adres için karar verin. Yalnız kafelerle ilgili adrese (muhasebeci,
+  ortak kutu) Türk lirası şubelerinin hepsi tek tek seçilir; yurt dışı şubesinin kaydı o e-postaya girmez. "Bütün şubeler"de
+  yalnız her şubeyi görmesi gereken adres kalır.
+- Şubeler › şube › **Kasa raporu e-postası**, gün sonu ve vardiya e-postası ayarları: başka işletmenin şubesiyle "aynı" bağı
+  varsa kaldırın, her listede yalnız o işletmenin adresleri kalsın.
+- `CASH_REPORT_RECIPIENTS` yalnız eski genel kaydın sahibi şubeye ve ona bağlı şubelere uygulanır: kendi listesi olan şube
+  ona bağlı değildir.
+
+**Kimlik bilgileri** (sınırlanan yönetici öbür şubeyi eskiden kurduysa ya da yönettiyse):
+
+- Konsol › Şubeler ve kasalar › şube › AsilPOS bağlantısı: kasa anahtarını yenileyin, kasayı yeniden bağlayın. Kısa kesinti
+  olur, dükkân kapalıyken yapın.
+- Kasadaki ilk personel PIN'lerini şubenin müdürü kasada yeniler.
+- Parolasını yöneticinin yazdığı hesaplarda: Kullanıcılar › hesap › **Her yerden çıkış** ve kişiye parola sıfırlama
+  bağlantısı. Parolayı kişi kendisi kurar. Bekleyen davetler sınırlamayla kapandı; gerekiyorsa yenisi gönderilir.
+
+**AsilPOS Uzaktan:** üyelik panelin sınırından ayrıdır. Üye listesinde (Uzaktan yönetim › Panel
+erişimi) ve kasa projesinin `ASILPOS_UYE_EPOSTA` değişkeninde yalnız bütün şubeleri görmesi gereken kişiler kalır. Panelin
+Uzaktan fiyat ucu sınırlı yöneticiye yalnız kendi şubelerini açar.
+
+### Devri ve sınırı geri almak
+
+- **Devirden önce** (5. adım): geri alınacak bir şey yok; yeni hesap yalnız bir yöneticidir, istenirse "Erişimi kapat".
+- **Devirden sonra:** `LADMIN_ANA_ADMIN = eski-asil@ornek.com` ve Redeploy. Eski hesap yeniden asıl yöneticidir ve şube
+  satırları dursa da sınırsızdır; yeni hesap bütün şubeleri gören yönetici olarak kalır.
+- **Yalnız sınırı kaldırmak:** Konsol › Yöneticiler › kişi › "Bütün şubeler" (onay ister). Adres bağları, yenilenen anahtar
+  ve kapanan Uzaktan üyeliği kendiliğinden geri gelmez.
+- **Kodu 0.130.0 öncesine döndürmek:** göç yalnız ekleme yaptığı için eski kod çalışır, ama eski kod sınırı bilmez:
+  **sınırlı yöneticiler bütün şubeleri görür.** Kodu döndürmeden önce başka işletmenin sınırlı yöneticilerini konsolda
+  "Erişimi kapat" ile pasif yapın.
 
 **QR menü.** Müşterinin tam menüsü `https://laffogato.net/menu`'dedir: alerjenler (Gıda Etiketleme Yönetmeliği) ve
 fiyat listesinin tarihi (Fiyat Etiketi Yönetmeliği) oradadır, panelin menüsünde yoktur. Yeni QR basılacaksa
