@@ -15,9 +15,10 @@ import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 
 import { CLOSED_TEXT } from "../src/lib/closed-days";
+import { addDays } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
 
-import { BUGUN, girisYap, KENYA_TUTAR, kur, type Ortam } from "./helpers/para-altin-db";
+import { BUGUN, girisYap, KENYA_TUTAR, kur, SIMDI, type Ortam } from "./helpers/para-altin-db";
 
 const URL_ = process.env.KASA_MAGAZA_TEST_DATABASE_URL;
 const hata = (r: unknown) => ((r as { ok: boolean }).ok ? null : (r as { error: string }).error);
@@ -79,6 +80,62 @@ describe("Mağazanın kasa raporu", { skip: !URL_ && "KASA_MAGAZA_TEST_DATABASE_
     assert.equal(await ilkBeklenenGun("nairobi", "2026-11-12"), "2026-11-22");
     // Hiç rapor girilmemiş kasada rapor beklenmez (bugünkü kural)
     assert.equal(await ilkBeklenenGun("nairobi", null), null);
+  });
+
+  test("asistanın eksik günleri ve ay bilgisi aynı güne bakar; açılıştan önce AsilPOS gün sonu gelen gün kayıttır", async () => {
+    const { TOOLS } = await import("../src/server/mcp/tools");
+    const { loadModel } = await import("../src/server/data/dataset");
+    const { staffLateDays } = await import("../src/server/data/cash-late");
+    const { withBranchScope } = await import("../src/server/branch-scope");
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const arac = TOOLS.find((t) => t.name === "kasa_raporlari")!;
+    await girisYap(o, o.users.admin, "nairobi");
+    const kasa = () =>
+      withBranchScope("nairobi", () => (arac.run as (a: unknown, c: unknown) => Promise<{ eksikGunler: string[]; uyarilar: string[] }>)(arac.inputSchema.parse({ baslangic: "2026-11-01", bitis: BUGUN }), { base: "", now: SIMDI }));
+    const ay = () => withBranchScope("nairobi", async () => (await loadModel()).ds.months.find((m) => m.month === "2026-11")!.kasa!.till.missing);
+    // Geçiş günü 22 Kasım (önceki test), ilk rapor 12 Kasım
+    const r = await kasa();
+    assert.ok(r.eksikGunler.length > 0);
+    assert.ok(r.eksikGunler.every((d) => d >= "2026-11-22"), r.eksikGunler.join(", "));
+    assert.ok(r.uyarilar.some((u) => u.endsWith("günün raporu yok; mağaza o günler kapalı olabilir.")), r.uyarilar.join(" | "));
+    assert.deepEqual(await ay(), r.eksikGunler);
+    // Geçiş günü öne alınır: açılış (20 Kasım) sınırdır, ondan önce gün sonu gelen 18 Kasım üç yerde de kalır
+    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { switchDay: "2026-11-14" }, "Mağaza kasa raporu testi"));
+    const [ornek] = await o.db.select().from(s.posDayReports).where(eq(s.posDayReports.branchId, "nairobi")).limit(1);
+    await o.db.insert(s.posDayReports).values({ ...ornek, date: "2026-11-18" });
+    await girisYap(o, o.users.admin, "nairobi");
+    const once = (l: string[]) => l.filter((d) => d < "2026-11-20");
+    assert.deepEqual(once((await kasa()).eksikGunler), ["2026-11-18"]);
+    assert.deepEqual(once(await ay()), ["2026-11-18"]);
+    assert.deepEqual(once((await withBranchScope("nairobi", () => staffLateDays({ id: o.users.subesizPersonel }))).map((d) => d.date)), ["2026-11-18"]);
+  });
+
+  test("sabah e-postasının kontrol kutusu: şubenin e-postasında açılıştan önceki dün için kasa raporu notu yok, sonrasında var; Tuzla'da bugünkü gibi", async () => {
+    const { loadKontrolDigest } = await import("../src/server/data/checklists");
+    const eski = new Date("2026-11-01T06:00:00Z");
+    for (const branchId of ["nairobi", "tuzla"]) {
+      const [l] = await o.db
+        .insert(s.checklistTemplates)
+        .values({ name: `Deneme kapanışı ${branchId}`, branchId, schedule: "daily", opensAt: "20:00", dueAt: "23:00", activeFrom: eski, createdAt: eski })
+        .returning({ id: s.checklistTemplates.id });
+      await o.db.insert(s.checklistItems).values({ templateId: l.id, label: "Kapı kilitlendi", type: "check", createdAt: eski });
+    }
+    const not = async (gun: string, sube: string) => {
+      await girisYap(o, o.users.admin, sube);
+      const k = await loadKontrolDigest(new Date(`${gun}T09:00:00+03:00`), sube, (key) => `${key}:${sube}:deneme`);
+      assert.ok(k, `${sube} ${gun}: kutu var`);
+      return k.box.lines.some((l) => l.text.startsWith("Dün kasa raporu da girilmedi"));
+    };
+    assert.equal(await not("2026-11-17", "nairobi"), false, "16 Kasım açılıştan önce");
+    assert.equal(await not("2026-11-22", "nairobi"), true, "21 Kasım açılıştan sonra");
+    // Kafede ilk rapordan sonraki ilk raporsuz gün, bugünkü gibi not alır (şubenin açılış gününe bakılmaz)
+    const tuzla = new Set((await o.db.select({ date: s.cashReports.date }).from(s.cashReports).where(eq(s.cashReports.branchId, "tuzla"))).map((r) => r.date));
+    let bos = [...tuzla].sort()[0];
+    while (tuzla.has(bos)) bos = addDays(bos, 1);
+    await o.db.update(s.branches).set({ openedOn: BUGUN }).where(eq(s.branches.id, "tuzla"));
+    assert.equal(await not(addDays(bos, 1), "tuzla"), true, `kafe ${bos}`);
+    await o.db.update(s.branches).set({ openedOn: null }).where(eq(s.branches.id, "tuzla"));
   });
 
   test("Tuzla ve Marina: Bugün'ün ve zilin sınırı ilk rapor (bugünkü gibi)", async () => {

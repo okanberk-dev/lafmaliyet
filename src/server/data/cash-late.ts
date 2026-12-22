@@ -76,7 +76,7 @@ export async function staffLateDays(me: { id: number }, now = new Date()): Promi
       else state.delete(q.day);
     }
   }
-  // Şubenin açılışından (AsilPOS kasasında geçiş gününden) önceki gün eksik sayılmaz
+  // Şubenin açılışından (AsilPOS kasasında geçiş gününden) önceki gün, AsilPOS gün sonu da yoksa, eksik sayılmaz
   const start = first ? await kasaRaporBaslangici(branchId, first.date) : null;
   return lateMissingDays(
     reports.map((x) => x.date),
@@ -85,7 +85,22 @@ export async function staffLateDays(me: { id: number }, now = new Date()): Promi
     state,
     now,
     start,
+    asilposDays,
   ).map((d) => (asilposDays.has(d.date) ? { ...d, asilpos: true as const } : d));
+}
+
+/**
+ * Kasanın rapor beklentisi (kasa_raporlari aracının eksik günleri; Kasa raporu'nun listesiyle aynı kural): raporun beklendiği
+ * ilk gün ve ondan önce, [from, to] içinde kaydı olan günler (AsilPOS gün sonu, onay bekleyen geç rapor). Seçili kasanın
+ * (currentTillBranch); sınır ilk raporu geçmiyorsa null (bugünkü kural: ilk rapordan)
+ */
+export async function raporBeklentisi(ilkRapor: string | null, from: string, to: string): Promise<{ baslangic: string; kayitli: string[] } | null> {
+  if (ilkRapor === null) return null;
+  const branchId = await currentTillBranch();
+  const baslangic = await kasaRaporBaslangici(branchId, ilkRapor).catch(() => null);
+  if (baslangic === null || baslangic <= ilkRapor) return null;
+  const [asilpos, bekleyen] = await Promise.all([asilposEvidenceDays(from, to, branchId), pendingLateByDay(from, to)]);
+  return { baslangic, kayitli: [...asilpos, ...Object.keys(bekleyen)] };
 }
 
 /** [from, to] içinde AsilPOS gün sonu gelmiş AsilPOS günleri (yalnız geçiş gününden itibaren; boşken boş küme) */

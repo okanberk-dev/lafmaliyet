@@ -249,7 +249,7 @@ e-postası**, bildirim adreslerine gider. İçinde:
   gecikti: Pluxee (Ekim)", "2 hakediş gecikti" ya da "komisyon uyarısı" eklenir ([KOMISYON.md](KOMISYON.md) § 8);
 - **dünkü kontrol listeleri** (eksik ya da sorun varsa): tamamlanmayan listeler ("3 / 13 madde; yapılmayan: …" ya da
   "hiç açılmadı"), aralık dışı değerler ve "Sorun var" notları (en çok 5), o gün kasa raporu da yoksa "kafe kapalıysa
-  önemsemeyin"; her gün için bir kez (`kontrol:{gün}`), Kontrol listeleri › Geçmiş bağlantısıyla
+  önemsemeyin" (tek şubenin e-postasında yalnız raporun beklendiği ilk günden itibaren; KASA-RAPORU.md); her gün için bir kez (`kontrol:{gün}`), Kontrol listeleri › Geçmiş bağlantısıyla
   ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6);
 
 ### Sabah e-postasında zamlar, onay bekleyenler ve sistem uyarıları

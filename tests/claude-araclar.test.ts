@@ -645,3 +645,27 @@ test("kasa raporları, iki kasa: günlük satırda şube, eksik günler ve devir
   assert.ok(!("sube" in one.gunluk[0]) && !("subeler" in one));
   assertNoLeak("kasa_raporlari şubeli", r);
 });
+
+test("kasa_raporlari: raporun beklendiği ilk günden önceki gün eksik değil; kaydı olan gün eksik; mağazada 'mağaza'", () => {
+  const ctx2 = { from: "2026-12-01", to: "2026-12-22", through: "2026-12-22", firstReport: "2026-12-15", before: null, base: ctx.base, para: ANA_PARA_BICIMI };
+  const reports = [report("2026-12-15"), report("2026-12-21")];
+  const r = cashReportSummary(reports, { ...ctx2, isTuru: "perakende", beklenti: { baslangic: "2026-12-21", kayitli: ["2026-12-18"] } });
+  assert.deepEqual(r.eksikGunler, ["2026-12-18", "2026-12-22"]);
+  assert.equal(r.eksikGunSayisi, 2);
+  assert.ok(r.uyarilar.includes("2 günün raporu yok; mağaza o günler kapalı olabilir."), r.uyarilar.join(" | "));
+  assert.ok(r.kaynak.includes("İlk kasa raporu 2026-12-15; rapor 2026-12-21 gününden beklenir, ondan önceki günler eksik sayılmaz"), r.kaynak.join(" | "));
+  // Beklenti verilmezse bugünkü cevap
+  const eski = cashReportSummary(reports, ctx2);
+  assert.equal(eski.eksikGunSayisi, 6);
+  assert.ok(eski.uyarilar.includes("6 günün raporu yok; kafe o günler kapalı olabilir."));
+  assert.ok(eski.kaynak.includes("İlk kasa raporu 2026-12-15; ondan önceki günler eksik sayılmaz"));
+  // Birden çok kasada her kasanın kendi beklentisi
+  const cok = cashReportSummary([report("2026-12-15", { branchId: "a" }), report("2026-12-20", { branchId: "b" })], {
+    ...ctx2,
+    tills: [
+      { id: "a", name: "A", firstReport: "2026-12-15", before: null, beklenti: { baslangic: "2026-12-21", kayitli: [] } },
+      { id: "b", name: "B", firstReport: "2026-12-20", before: null },
+    ],
+  });
+  assert.deepEqual(cok.subeler!.map((x) => x.eksikGunSayisi), [2, 2]);
+});

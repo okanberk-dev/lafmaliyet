@@ -39,8 +39,9 @@ type TotalsFields = { zTotal: number; cash: number; card: number; cashDiff: numb
  * sayılmaz. Şubenin açılış günü (kütük); AsilPOS kasasında geçiş günü daha sonraysa o. İkisi de boşsa null (sınır yok).
  *
  * `ilkKayit`: kafenin ilk kasa kaydının günü (hiç yoksa null, bilinmiyorsa undefined). Geçiş gününden önce raporu ya da
- * eski kasa kaydı olan kafe o günlerde eski kasayla çalışıyordu: eksikleri geçiş gününe bakmadan aranır (Tuzla, Marina).
- * Mağazanın ve yurt dışı şubesinin eski kasası olmadı: geçişten önceki kaydı denemedir, sınırı oynatmaz
+ * eski kasa kaydı olan (ya da kasası AsilPOS olmayan) kafe eski kasayla çalıştı: sınır yok, açılış günü yazılı olsa da
+ * bütün günleri aranır (Tuzla, Marina). Mağazanın ve yurt dışı şubesinin eski kasası olmadı: geçişten önceki kaydı
+ * denemedir, sınırı oynatmaz
  */
 export function raporBaslangici(
   sube: { openedOn: string | null; country?: string | null; businessType?: string | null } | null | undefined,
@@ -48,15 +49,15 @@ export function raporBaslangici(
   ilkKayit?: string | null,
 ): string | null {
   if (!sube) return null;
-  const eskiKasa = !kimlikZorunlu(sube) && (ilkKayit === undefined || (ilkKayit !== null && gecisGunu !== null && ilkKayit < gecisGunu));
-  const gecis = eskiKasa ? null : gecisGunu;
-  if (sube.openedOn === null || gecis === null) return sube.openedOn ?? gecis;
-  return sube.openedOn > gecis ? sube.openedOn : gecis;
+  const eskiKasa = !kimlikZorunlu(sube) && (ilkKayit === undefined || (ilkKayit !== null && (gecisGunu === null || ilkKayit < gecisGunu)));
+  if (eskiKasa) return null;
+  if (sube.openedOn === null || gecisGunu === null) return sube.openedOn ?? gecisGunu;
+  return sube.openedOn > gecisGunu ? sube.openedOn : gecisGunu;
 }
 
 /**
- * Günlerin rapor beklenenleri: başlangıçtan önceki gün yalnız kaydı varsa kalır (raporu, onay bekleyen geç raporu ya da
- * eski kasadan içe aktarılan satırı: `kayitli`), eksik gün olarak listelenmez ve sayılmaz. Başlangıç yoksa liste aynen
+ * Günlerin rapor beklenenleri: başlangıçtan önceki gün yalnız kaydı varsa kalır (raporu, onay bekleyen geç raporu, AsilPOS
+ * gün sonu ya da eski kasa kaydı: `kayitli`; ay satırının ve ay bilgisinin saydığı gün listede de olur), eksik gün olarak listelenmez ve sayılmaz. Başlangıç yoksa liste aynen
  */
 export function beklenenGunler<D extends { date: string; report: unknown }>(days: readonly D[], baslangic: string | null, kayitli: ReadonlySet<string> = new Set()): D[] {
   return baslangic === null ? [...days] : days.filter((d) => d.date >= baslangic || Boolean(d.report) || kayitli.has(d.date));

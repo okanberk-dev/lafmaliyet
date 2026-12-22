@@ -867,7 +867,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // Raporun beklendiği ilk günden önceki günler "Rapor girilmedi" olmaz ve sayılmaz (docs/KASA-RAPORU.md › Raporun
   // beklendiği ilk gün); kaydı olan gün kalır. Gün açıkken liste çizilmez: okunmaz
   const baslangic = showForm ? null : await kasaRaporBaslangici(view.till, firstDay).catch(() => null);
-  const days = beklenenGunler(monthDays(month, today, monthReports), baslangic, new Set([...Object.keys(latePending), ...monthModpos.map((x) => x.date), ...monthImported.map((x) => x.date)]));
+  const days = beklenenGunler(monthDays(month, today, monthReports), baslangic, new Set([...Object.keys(latePending), ...monthAsilpos.map((x) => x.date), ...monthModpos.map((x) => x.date), ...monthImported.map((x) => x.date)]));
   const firstRow = firstModpos !== null && (firstEver === null || firstModpos < firstEver) ? firstModpos : firstEver;
   const opened = tillOpenedOn(branchList.find((b) => b.id === tillScope));
   const monthLine = kasaMonthLine(

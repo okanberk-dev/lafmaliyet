@@ -872,10 +872,12 @@ test("raporun beklendiği ilk gün: açılış günü, AsilPOS kasasında geçi�
   assert.equal(raporBaslangici(MAGAZA, "2026-12-15", "2026-12-01"), "2026-12-15");
 });
 
-test("kafe: eski kasayla çalıştığı günlerin eksiği geçiş gününe bakmadan aranır; geçişten önce kaydı olmayan kafede geçiş günü", () => {
+test("kafe: eski kasayla çalışmış kafede sınır yok (açılış günü yazılı olsa da); geçişten önce kaydı olmayan kafede geçiş günü", () => {
   const kafe = { openedOn: null, country: "TR", businessType: "kafe" };
   assert.equal(raporBaslangici(kafe, "2026-11-22", "2026-07-09"), null, "Tuzla: eski kasa dönemi");
-  assert.equal(raporBaslangici({ ...kafe, openedOn: "2026-11-13" }, "2026-11-22", "2026-11-13"), "2026-11-13", "Marina: açılıştan geçişe eski kasa");
+  assert.equal(raporBaslangici({ ...kafe, openedOn: "2026-11-13" }, "2026-11-22", "2026-11-13"), null, "Marina: açılıştan geçişe eski kasa");
+  assert.equal(raporBaslangici({ ...kafe, openedOn: "2026-11-13" }, null, "2026-11-13"), null, "kasası AsilPOS olmayan kafe de eski kasayla");
+  assert.equal(raporBaslangici({ ...kafe, openedOn: "2026-11-13" }, null, null), "2026-11-13", "hiç kaydı olmayan yeni kafe");
   assert.equal(raporBaslangici(kafe, "2026-11-22", undefined), null, "ilk kayıt okunamadı: bugünkü gibi");
   assert.equal(raporBaslangici(kafe, "2026-11-22", null), "2026-11-22");
   assert.equal(raporBaslangici(kafe, "2026-11-22", "2026-11-22"), "2026-11-22");
@@ -903,6 +905,31 @@ test("günden güne: açılıştan önceki gün eksik değil ve sayılmaz; kayd�
   for (const b of [raporBaslangici({ openedOn: null, country: "TR", businessType: "kafe" }, "2026-11-22", "2026-07-09"), raporBaslangici({ openedOn: "2026-11-13", country: "TR", businessType: "kafe" }, "2026-11-22", "2026-11-13")]) {
     assert.deepEqual(beklenenGunler(gunler, b), gunler);
   }
+});
+
+test("Marina'nın açılış ayı: açılış günü kütükte yazılı olsa da Kasım'ın listesi ve sayacı aynı", () => {
+  const marina = (openedOn: string | null) => raporBaslangici({ openedOn, country: "TR", businessType: "kafe" }, "2026-11-22", "2026-11-13");
+  const raporlar = Array.from({ length: 17 }, (_, i) => ({ date: `2026-11-${13 + i}`, zTotal: 100, cash: 100, card: 0, cashDiff: 0 }));
+  const kasim = monthDays("2026-11", "2026-12-14", raporlar);
+  for (const b of [marina("2026-11-13"), marina(null)]) {
+    const liste = beklenenGunler(kasim, b);
+    assert.deepEqual(liste, kasim);
+    const t = monthTotals(liste);
+    assert.deepEqual([t.reported, t.days], [17, 30]);
+  }
+});
+
+test("açılıştan önce AsilPOS gün sonu gelmiş gün kayıttır: ay satırının saydığı gün listede, personelde ve ay bilgisinde kalır", () => {
+  const rapor = { date: "2026-12-10", zTotal: 1_000, cash: 1_000, card: 0, cashDiff: 0 };
+  const bas = raporBaslangici(MAGAZA, "2026-12-07");
+  const liste = beklenenGunler(monthDays("2026-12", "2026-12-12", [rapor]), bas, new Set(["2026-12-08"]));
+  assert.deepEqual(liste.map((d) => d.date), ["2026-12-11", "2026-12-10", "2026-12-08"]);
+  // Sayfa ay satırının AsilPOS günlerini kayıtlı günlere verir
+  assert.match(readFileSync(join(process.cwd(), "src/app/panel/kasa/page.tsx"), "utf8"), /beklenenGunler\([^\n]*monthAsilpos\.map\(\(x\) => x\.date\)/);
+  const now = new Date("2026-12-14T12:00:00+03:00");
+  const gunler = (kanit?: ReadonlySet<string>) => lateMissingDays(["2026-12-01"], "2026-12-01", [], new Map(), now, bas, kanit).map((d) => d.date);
+  assert.deepEqual(gunler(new Set(["2026-12-08"])), ["2026-12-12", "2026-12-11", "2026-12-10", "2026-12-08"]);
+  assert.deepEqual(gunler(), ["2026-12-12", "2026-12-11", "2026-12-10"]);
 });
 
 test("personelin girilmemiş günleri: başlangıçtan önceki gün listelenmez; onay bekleyen isteği olan gün kalır", () => {

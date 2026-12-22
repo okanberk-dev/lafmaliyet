@@ -1011,10 +1011,14 @@ onu okur); değişen yalnız ciroya girmemesidir. **Kartlı satış oranı** da 
 Kural `src/lib/kasa-gunden-gune.ts` › `raporBaslangici`, sunucuda `src/server/cash/rapor-baslangici.ts`.
 
 - **Günden güne** listesi ve "Rapor girilen gün" sayacı bu günden başlar. Daha önceki gün yalnız kaydı varsa kalır (raporu,
-  onay bekleyen geç raporu ya da eski kasa kaydı).
-- **Girilmemiş günler** (personel), **Bugün**'ün dünkü rapor satırı ve zilin "Dünkü kasa raporu girilmedi"si aynı güne bakar.
-- Mağazanın ve yurt dışı şubesinin geçişten önce girilmiş raporu denemedir, sınırı öne çekmez. Kafede geçişten önce rapor ya
-  da eski kasa kaydı varsa o günlerde eski kasayla çalışılmıştır: geçiş gününe bakılmaz, yalnız açılış günü sınırdır.
+  onay bekleyen geç raporu, AsilPOS gün sonu ya da eski kasa kaydı): ayın cirosuna giren gün listede de görünür.
+- **Girilmemiş günler** (personel; AsilPOS gün sonu gelen gün burada da kalır), **Bugün**'ün dünkü rapor satırı, zilin "Dünkü
+  kasa raporu girilmedi"si ve şubenin sabah e-postasındaki "Dün kasa raporu da girilmedi" notu aynı güne bakar.
+- Ay bilgisinin "… gün rapor yok" cümlesi (Satışlar, Genel bakış, asistanın ay özeti) ve asistanın kasa raporları cevabındaki
+  eksik günler de aynı kuralla sayılır; "Tümü"de her şube kendi gününden.
+- Mağazanın ve yurt dışı şubesinin geçişten önce girilmiş raporu denemedir, sınırı öne çekmez.
+- Geçişten önce rapor ya da eski kasa kaydı olan kafe (Tuzla, Marina) o günlerde eski kasayla çalıştı: sınır yoktur, açılış günü
+  kütükte yazılı olsa da ayın bütün günleri listelenir ve sayılır.
 
 ### Ülkeye bağlı alanlar
 
@@ -1032,7 +1036,8 @@ kural hiçbir tutarı gizlemez ya da silmez. Geç rapor da aynı kuralla; Onayla
 
 "Kafe kapalıydı", "Kafenin kapalı olacağı günler" ve aynı işin öteki metinleri mağazada "Mağaza kapalıydı", "Mağazanın kapalı
 olacağı günler" olur (`src/lib/sube-tipi.ts` › `isYeriMetni`); Bugün'ün dünkü rapor satırı ve kapalı güne kayıt reddi de. Kişinin
-yazdığı not değişmez. Onaylar kartı, zil ve Yardım bugünkü metindedir.
+yazdığı not değişmez. Asistanın kasa raporları cevabı da "mağaza" der.
+Onaylar kartı, zil, sabah e-postası ve Yardım bugünkü metindedir.
 
 ## Mobil para
 

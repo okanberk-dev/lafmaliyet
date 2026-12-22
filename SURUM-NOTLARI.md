@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.133.0 (22 Aralık 2026)
 
-- Kasa raporu'nda şubenin açılışından önceki günler artık "Rapor girilmedi" diye görünmüyor ve "Rapor girilen gün" sayısına katılmıyor. Kasası AsilPOS'a sonradan geçen mağazada günler geçiş gününden başlıyor. Personelin "Girilmemiş günler"i, Bugün ve zil de aynı güne bakıyor. Daha önce girilmiş raporlar listede kalıyor.
+- Kasa raporu'nda şubenin açılışından önceki günler artık "Rapor girilmedi" diye görünmüyor ve "Rapor girilen gün" sayısına katılmıyor. Kasası AsilPOS'a sonradan geçen mağazada günler geçiş gününden başlıyor. Personelin "Girilmemiş günler"i, Bugün, zil, sabah e-postası, ay bilgisi ve asistan da aynı güne bakıyor. Daha önce girilmiş raporlar ve gün sonu gelmiş günler listede kalıyor.
 - Yurt dışındaki şubenin kasa raporunda "Yemek kartı" alanı yok; "Online" yalnız şubede online satış açıksa ve platform adı yazılmadan soruluyor. Kayıtlı raporda bu alanlarda tutar varsa alan görünmeye devam ediyor, düzeltirken tutar kaybolmuyor.
 - Mağazanın Kasa raporu'nda kapalı gün metinleri artık "mağaza" diyor: "Mağaza kapalıydı", "Mağazanın kapalı olacağı günler".
 - Kafelerin kasa raporu aynı.
