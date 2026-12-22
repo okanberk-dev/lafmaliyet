@@ -5,7 +5,7 @@ import { and, count, eq, gt } from "drizzle-orm";
 import { acikIsler } from "@/app/panel/bugun/logic";
 import { failedBellRows, logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
 import { paymentBellRows } from "@/lib/bell-payments";
-import { featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
+import { featureInScope } from "@/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_PARAM, tumuMu } from "@/lib/branches";
 import { aySonuOf } from "@/lib/calc/ay-sonu";
 import { aySonuBell } from "@/lib/calc/ay-sonu-text";
@@ -55,6 +55,7 @@ import { loadUnpricedIngredients } from "@/server/data/unpriced";
 import { loadDueReminders } from "@/server/data/user-reminders";
 import { loadDocAlerts } from "@/server/staff-docs";
 import { getDb, schema as s } from "@/server/db";
+import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 import { ortakGorunur } from "@/server/kapsam-kosulu";
 import { latestParasutRun } from "@/server/jobs/runs";
 import { loadSystemAlerts } from "@/server/jobs/alerts";
@@ -531,7 +532,7 @@ const paymentsFailedRow = (): PanelNotification => ({
 async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; warnings: PanelNotification[] }> {
   // Maliyet modeli ve hammadde zammı işletme genelinin: şubelerle sınırlı yöneticide yalnız o da onunsa (bellRows)
   if (!ortakGorunur()) return { priceNote: [], warnings: [] };
-  if (!anaParaBiriminde(kapsamParaBirimi(await currentBranchScope(), await currentBranches()))) return { priceNote: [], warnings: [] };
+  if (!anaParaBiriminde(kisininKapsamParasi(await currentBranchScope(), await currentBranches()))) return { priceNote: [], warnings: [] };
   const model = await loadModel();
   const month = latestSalesMonth(model);
   const warnings: PanelNotification[] = month
@@ -613,7 +614,7 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
   return tutucuyla(() => tekKutukle(async () => {
     // Seçili şubenin tipi ve para birimi; "Tümü", online kanal ve Türkiye şubelerinde null ya da TRY: süzgeç bir şey düşürmez
     const [rows, scope, kutuk] = await Promise.all([bellRows(), currentBranchScope(), currentBranches()]);
-    return acikIsler(rows, kapsamSubeTipi(scope, kutuk), kapsamParaBirimi(scope, kutuk));
+    return acikIsler(rows, kisininKapsamTipi(scope, kutuk), kisininKapsamParasi(scope, kutuk));
   }));
 }
 

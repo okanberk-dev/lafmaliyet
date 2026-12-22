@@ -31,9 +31,9 @@ import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { wasteChoices, wasteEntriesBetween } from "@/server/data/waste";
 import { myWasteRequests, pendingWasteSummary, wasteDayMarks } from "@/server/data/waste-requests";
 import { getDb } from "@/server/db";
+import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 import { wasteLock } from "@/server/waste/core";
 import type { SubeTipi } from "@/lib/sube-tipi";
-import { kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { subeYeri, YABANCI_ZAYI_ISTEGI, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
 import { seciliPara } from "@/server/para";
 
@@ -116,9 +116,9 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   // Seçili şubenin para birimi (P10b): yabancı para birimli kafede kayıtlar adetle aynen girilir; AsilPOS satırının menü
   // değeri kasanın gün sonundan, şubenin para biriminde. Türk lirası reçeteyle hesaplanan maliyet ve Onaylar'a giden
   // istekler (Onaylar Türk lirasıyla) orada yok
-  const paraBirimi = kapsamParaBirimi(scope, branchRows);
+  const paraBirimi = kisininKapsamParasi(scope, branchRows);
   const yabanci = yabanciParada(paraBirimi);
-  const header = <WasteHeader role={user.role} branch={chosen && tills.length > 1 ? chosen.name : null} tip={kapsamSubeTipi(scope, branchRows)} para={paraBirimi} />;
+  const header = <WasteHeader role={user.role} branch={chosen && tills.length > 1 ? chosen.name : null} tip={kisininKapsamTipi(scope, branchRows)} para={paraBirimi} />;
   const gun = pick(sp.gun);
   // Takvimde olmayan gün (2026-02-30, ay 00) bugüne düşer (KP-09'daki kasa sayfası gibi)
   const date = gun && isCalendarDate(gun) && gun <= today ? gun : today;

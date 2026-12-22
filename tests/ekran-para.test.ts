@@ -310,7 +310,7 @@ test("kayıt: Bugün mağazada parasız (KP-56 Karar 5); kafede ve tipi verilmey
   assert.equal(ekranParadaAcik("/panel/raporlar/kacak", "TRY", tuzla), true, "Tuzla");
   assert.equal(ekranParadaAcik("/panel/raporlar/kacak", null, null), true, "Tümü");
   // Kapılar tipi verir: sayfa kapısı (kapsamın tipi), kapalı ekranın şube düğmeleri (şubenin satırı), menü, palet ve Bugün'ün işleri
-  assert.match(read("src/components/panel/tip-kapisi.tsx"), /ekranParadaAcik\(path, kapsamParaBirimi\(view\.scope, view\.branches\), kapsamSubeTipi\(view\.scope, view\.branches\)\)/);
+  assert.match(read("src/components/panel/tip-kapisi.tsx"), /ekranParadaAcik\(path, kapsamParaBirimi\(view\.scope, view\.branches, sinirli\), kapsamSubeTipi\(view\.scope, view\.branches, sinirli\)\)/);
   assert.match(read("src/components/panel/feature-off.tsx"), /ekranParadaAcik\(path, b\.currency, b\)/);
   // Parasız Bugün'ün mağazada çizilen parçaları tl ailesine ulaşmaz, ₺ ya da TL yazmaz (sayfanın kendisi kafede tutarı
   // şubenin para biriminde yazar: para kartları bugunKartlari'yla, tests/magaza-gunu.test.ts; hazır taraması sayfanın tamamını)
@@ -689,7 +689,7 @@ test("menü: Kenya kafe (KES) seçiliyken tipte açık ama para biriminde kapal�
 
 test("menü: kenar çubuğu ve düzen para birimini kapsamdan alır (ağaç, palet, alt menü, kayıt araması)", () => {
   const sidebar = read("src/components/panel/sidebar.tsx");
-  assert.match(sidebar, /const para = branch \? kapsamParaBirimi\(branch\.scope, branch\.branches\) : null;/);
+  assert.match(sidebar, /const para = branch \? kapsamParaBirimi\(branch\.scope, branch\.branches, !!kapsam\) : null;/);
   // Tip de verilir (KP-56): mağazada Bugün parasız, açık
   assert.match(sidebar, /const agac = paraAgaci\(tree, para, tip\);/);
   assert.match(sidebar, /<SidebarNav items=\{agac\} /);

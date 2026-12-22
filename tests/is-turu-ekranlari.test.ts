@@ -369,7 +369,7 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
   assert.match(read("src/app/panel/bugun/logic.ts"), /return tasks\.filter\(\(t\) => !t\.href \|\| \(ekranTipteAcik\(t\.href, tip\) && ekranParadaAcik\(t\.href, para, tip\)\)\);/);
   // Kenar çubuğu tipi kapsamdan alır ve ağaca, palete ve alt menüye verir
   const sidebar = read("src/components/panel/sidebar.tsx");
-  assert.match(sidebar, /const tip = branch \? kapsamSubeTipi\(branch\.scope, branch\.branches\) : null;/);
+  assert.match(sidebar, /const tip = branch \? kapsamSubeTipi\(branch\.scope, branch\.branches, !!kapsam\) : null;/);
   assert.match(sidebar, /navTreeFor\(user\.role, features, tip\)/);
   assert.match(sidebar, /screenFeatureOn\(i\.href, features, tip\)/);
   assert.match(sidebar, /tip=\{tip\}/);

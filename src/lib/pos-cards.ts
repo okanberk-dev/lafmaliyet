@@ -18,7 +18,9 @@ export type PosCardView =
   /** Kart bölümleriyle: `ids` bölümlerin şubeleri, `named` bölüm ve özet şube adıyla ("Tümü"de birden çok kasa) */
   | { kind: "show"; ids: string[]; named: boolean }
   /** Seçili şubede kullanılmıyor: sistemin kullanıldığı şubeler (o şubeyi seçtiren bağlantılar) */
-  | { kind: "elsewhere"; users: { id: string; name: string }[] };
+  | { kind: "elsewhere"; users: { id: string; name: string }[] }
+  /** Şubelerle sınırlı yöneticinin hiçbir şubesinde bu sistem yok: kart çizilmez */
+  | { kind: "none" };
 
 /** Özet satırının metni (kart kapalıyken ve telefonda) */
 export const POS_ELSEWHERE = FEATURE_ELSEWHERE;
@@ -44,10 +46,14 @@ function cardView(scope: BranchScope, branches: readonly CardBranch[], used: rea
 
 /**
  * AsilPOS kartı (çok şube): kasası AsilPOS olan şube seçiliyken yalnız onun bölümü, "Tümü"de her kasanın adıyla bir bölüm;
- * kasası ModPOS olan şube seçiliyken "kullanılmıyor"
+ * kasası ModPOS olan şube seçiliyken "kullanılmıyor". `sinirli`: `branches` şubelerle sınırlı yöneticinin süzülmüş kütüğü:
+ * eski tek kasalı kurulumun geri düşüş şubesi (activePosTillIds) onun kütüğünde yoksa sayılmaz, başka şubenin kartı çizilmez
  */
-export function asilposCardView(scope: BranchScope, branches: readonly CardBranch[]): PosCardView {
-  return cardView(scope, branches, activePosTillIds(branches));
+export function asilposCardView(scope: BranchScope, branches: readonly CardBranch[], sinirli = false): PosCardView {
+  const used = activePosTillIds(branches);
+  if (!sinirli) return cardView(scope, branches, used);
+  const onun = used.filter((id) => branches.some((b) => b.id === id));
+  return onun.length ? cardView(scope, branches, onun) : { kind: "none" };
 }
 
 /** "Kullanılmıyor" kartının açıklaması: "AsilPOS Marina şubesinin kasası; ayarları Marina seçiliyken ya da Tümü'nde görünür." */

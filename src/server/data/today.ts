@@ -15,7 +15,7 @@ import {
   type KaraokeToday,
   type OrdersLite,
 } from "@/app/panel/bugun/logic";
-import { featureInScope, kapsamParaBirimi, karaokeBranchOf } from "@/lib/branch-features";
+import { featureInScope, karaokeBranchOf } from "@/lib/branch-features";
 import { adminLevel, cashAudience } from "@/lib/roles";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
 import { selectedChannel, toplamaSubeleri, tumuMu } from "@/lib/branches";
@@ -61,6 +61,7 @@ import { countUnlinkedProducts } from "@/server/parasut/sync";
 import { seciliPara } from "@/server/para";
 import { readOrdersSnapshot, readOrdersState, type OrdersSnapshot, type OrdersSyncState } from "@/server/site-orders/sync";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { kisininKapsamParasi } from "@/server/ekran-tipi";
 import { istekKapsamda, kapsamliKisiOf, ortakGorunur } from "@/server/kapsam-kosulu";
 import { pendingByKindInScope } from "@/server/staff-requests/branch";
 
@@ -209,7 +210,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
   // Maliyet modeli yalnız zam uyarısı için (personelde hiç kurulmaz). Yabancı para birimli şubede kurulmaz: zam satırı
   // orada düşer (acikIsler; Ürünler kapalı)
   const anaP = listBranches()
-    .then((branches) => anaParaBiriminde(kapsamParaBirimi(scope, branches)))
+    .then((branches) => anaParaBiriminde(kisininKapsamParasi(scope, branches)))
     .catch(() => true);
   // para-ağacı: modelden yalnız sayı okunur; bordro ve yemek kartı bilgi metinleri bu ekranda yazılmaz
   const modelP = anaP.then((ana) => (ana && isletme ? loadModel() : null));

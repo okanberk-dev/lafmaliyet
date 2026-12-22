@@ -2,12 +2,13 @@ import "server-only";
 
 import { screenFeatureOn } from "@/components/panel/nav";
 import { branchFeatures, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
-import { type BranchRow, tillBranches } from "@/lib/branches";
+import { type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
 import { ekranParadaAcik, paraKapaliHatasiMetni } from "@/lib/ekran-para";
 import { ekranTipteAcik, type SubeTipi, tipliEkran } from "@/lib/sube-tipi";
 
 import { currentBranchScope } from "./branch-scope";
 import { listBranches } from "./branches";
+import { kapsamliKisiOf } from "./kapsam-kosulu";
 import { UserError } from "./user-error";
 
 /*
@@ -21,24 +22,36 @@ import { UserError } from "./user-error";
  * eylemleri reddedilir. İki boyut birlikte kapalıysa tipin metni gelir.
  */
 
+/**
+ * Kapsamın ekran koşulu (tip ve para birimi), isteğin kişisiyle: şubelerle sınırlı yöneticinin "Tümü"sünde ve online kanalında
+ * kendi açık fiziksel şubelerinden (docs/ROLLER.md). Öbür hesaplarda kapsamSubeTipi ve kapsamParaBirimi'nin kendisi
+ */
+export function kisininKapsamTipi(scope: BranchScope, branches: readonly BranchRow[]): SubeTipi | null {
+  return kapsamSubeTipi(scope, branches, kapsamliKisiOf() !== null);
+}
+
+export function kisininKapsamParasi(scope: BranchScope, branches: readonly BranchRow[]): string | null {
+  return kapsamParaBirimi(scope, branches, kapsamliKisiOf() !== null);
+}
+
 /** İsteğin seçili şubesinin tipi; "Tümü"de, online kanalda ve istek dışında (cron, betik) null */
 export async function seciliSubeTipi(): Promise<SubeTipi | null> {
-  return kapsamSubeTipi(await currentBranchScope(), await listBranches());
+  return kisininKapsamTipi(await currentBranchScope(), await listBranches());
 }
 
 /** İsteğin seçili şubesinin para birimi (P3); "Tümü"de, online kanalda ve istek dışında null */
 export async function seciliParaBirimi(): Promise<string | null> {
-  return kapsamParaBirimi(await currentBranchScope(), await listBranches());
+  return kisininKapsamParasi(await currentBranchScope(), await listBranches());
 }
 
 /** `branchId` verilirse o şubenin, verilmezse seçili kapsamın para birimi */
 async function paraBirimiOf(branchId?: string | null): Promise<string | null> {
-  return branchId ? kapsamParaBirimi(branchId, await listBranches()) : await seciliParaBirimi();
+  return branchId ? kisininKapsamParasi(branchId, await listBranches()) : await seciliParaBirimi();
 }
 
 /** `branchId` verilirse o şubenin, verilmezse seçili kapsamın tipi */
 async function tipOf(branchId?: string | null): Promise<SubeTipi | null> {
-  return branchId ? kapsamSubeTipi(branchId, await listBranches()) : await seciliSubeTipi();
+  return branchId ? kisininKapsamTipi(branchId, await listBranches()) : await seciliSubeTipi();
 }
 
 /**

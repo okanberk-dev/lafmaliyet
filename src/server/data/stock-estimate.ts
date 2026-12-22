@@ -33,7 +33,7 @@ import { currentBranchScope, gorunurKutuk } from "@/server/branch-scope";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { closedDaysBetween } from "@/server/closed-days";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 import { listBranches } from "@/server/branches";
 import { cafeCategory } from "@/server/invoice-category-where";
 import { switchDayOf } from "@/server/pos/tills";
@@ -73,6 +73,8 @@ export async function loadStockEstimate(
   now: Date = new Date(),
   opts: { asOf?: string; leadDays?: number } = {},
 ): Promise<StockEstimateData | null> {
+  // Kimlik nereden gelirse gelsin: şubelerle sınırlı yöneticiye başka şubenin tahmini okunmaz
+  if (!satirGorunur(branchId)) return null;
   const today = opts.asOf ?? businessDate(now);
   const [settingRows, settingVersions, ingredients, products, recipeRows, counts, thresholds] = await Promise.all([
     db.select({ key: s.settings.key, value: s.settings.value }).from(s.settings),
@@ -248,6 +250,8 @@ export async function pickStockBranch(db: DB = getDb(), opts: { ekran?: string }
   // para-kapsamı: tillBranches yalnız seçimin bir kasa olup olmadığına bakar, toplama yok; sorulan liste toplamaSubeleri'yle
   const sorulan = opts.ekran && !tillBranches(branches).some((b) => b.id === scope) ? ekranAcikSubeler(opts.ekran, branches) : branches;
   const id = defaultTill(scope, sorulan);
+  // Şubelerle sınırlı yöneticinin şubelerinin hiçbirinde ekran (ya da kasa) yoksa varsayılan şubeye (Tuzla) düşülmez: seçenek yok
+  if (id !== null && kapsamliKisiOf() && !sorulan.some((b) => b.id === id && b.kind === "fiziksel")) return { ask: true, tills: [] };
   // "Tümü"de sorulan şubeler ana para grubunun kasaları (P4; seçicinin "Tümü" grubu): yabancı para birimli şube seçiciden seçilir
   if (id === null) return { ask: true, tills: toplamaSubeleri(sorulan).map((b) => ({ id: b.id, name: b.name })) };
   return { id, name: branches.find((b) => b.id === id)?.name ?? id };

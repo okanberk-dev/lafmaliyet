@@ -434,7 +434,7 @@ test("menü: layout şubesizliği ve seçicinin şubelerini kenar çubuğuna ver
   assert.match(layout, /const branches = seciciSubeleri\(branch\.branches, user, branch\.locked \? branch\.scope : null\)(\.filter\(\(b\) => yoneticiSubeyiGorur\(user, b\.id\)\))?;/);
   assert.match(layout, /branch=\{\{ scope: istemciSecimi\(branch\.scope\), branches, locked: branch\.locked, companyWide, subesiz, kapsamIpucu: [^\n]* \}\}/);
   const sidebar = read("src/components/panel/sidebar.tsx");
-  assert.match(sidebar, /const features = branch \? menuOzellikleri\(BRANCH_FEATURE_IDS\.filter\(\(f\) => featureInScope\(f, branch\.scope, branch\.branches\)\), branch\.subesiz \?\? false\) : undefined;/);
+  assert.match(sidebar, /const features = branch \? menuOzellikleri\(BRANCH_FEATURE_IDS\.filter\(\(f\) => featureInScope\(f, branch\.scope, branch\.branches\)\), \(branch\.subesiz \?\? false\) \|\| \(!!kapsam && tumuMu\(branch\.scope\)\)\) : undefined;/);
   // Ağaç, palet, kayıt araması ve alt menü aynı `features`'ı kullanır (başka özellik listesi yok)
   assert.equal((sidebar.match(/BRANCH_FEATURE_IDS\.filter/g) ?? []).length, 1, "kenar çubuğunda tek özellik listesi");
   assert.match(sidebar, /features=\{features\}/, "alt menü aynı listeyi alır");

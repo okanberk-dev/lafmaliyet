@@ -16,7 +16,7 @@
  * Saf: veritabanına ve Next'e bağlı değil; `tests/sube-ozellik.test.ts` doğrudan çalıştırır.
  */
 
-import { type BranchRow, type BranchScope, DEFAULT_BRANCH_ID, tumuMu } from "./branches";
+import { anaParaSubesi, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID, isKume, kapsamIcerir, tumuMu } from "./branches";
 import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, type SubeTipi, subeninKatalogu } from "./sube-tipi";
 import { kitleYoneticisi, type KitleKisisi } from "./yonetici-kapsami";
 
@@ -203,11 +203,33 @@ export function featureInScope(feature: BranchFeature, scope: BranchScope, branc
 }
 
 /**
+ * Şubelerle sınırlı yöneticinin "Tümü"sünde ve online kanalında (docs/ROLLER.md) ekranların koşulunu veren şubeler: kendi açık
+ * fiziksel şubeleri. Bütün şubeleri gören hesabın "Tümü"sünde kafe hep vardır; onun kümesinde olmayabilir (yalnız mağazalar,
+ * yalnız online kanal) ve kafe ekranları kafenin ortak kataloğunu gösterirdi. Sınırlı değilse ya da tek fiziksel şube
+ * seçiliyse null (koşul bugünkü gibi)
+ */
+function kumeninSubeleri(scope: BranchScope, branches: readonly FeatureBranch[], sinirli: boolean): FeatureBranch[] | null {
+  if (!sinirli) return null;
+  if (!tumuMu(scope) && branches.find((b) => b.id === scope)?.kind !== "online") return null;
+  return branches.filter((b) => b.active && b.kind === "fiziksel" && (!isKume(scope) || kapsamIcerir(scope, b.id)));
+}
+
+/** Kafesi olmayan kümenin tipi: kafe ekranları kapalı; fiziksel şubesi yoksa (yalnız online kanal) ülke Türkiye */
+const KAFESIZ_KUME: SubeTipi = { businessType: "perakende", sector: null, country: null };
+
+/**
  * Seçili kapsamın şube tipi (KP-10; ekranların tip koşulu, src/lib/sube-tipi.ts TIPLI_EKRANLAR): yalnız TEK fiziksel şube
  * seçiliyken o şubenin iş türü, sektörü ve ülkesi. "Tümü"de, online kanalda ve kütükte olmayan kapsamda null: ekranlar
- * tipe göre süzülmez (bugünkü gibi)
+ * tipe göre süzülmez (bugünkü gibi). `sinirli`: kişi şubelerle sınırlı yönetici (sunucuda küme belirteci bunu zaten söyler;
+ * online kanalda ve istemcide çağıran verir): kümesinde kafe yoksa kafe ekranları "Tümü"de de kapalı
  */
-export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBranch[]): SubeTipi | null {
+export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBranch[], sinirli = isKume(scope)): SubeTipi | null {
+  const kume = kumeninSubeleri(scope, branches, sinirli);
+  if (kume) {
+    if (kume.some((b) => isTuruOf(b.businessType) === "kafe")) return null;
+    const ilk = kume[0];
+    return ilk ? { businessType: ilk.businessType ?? null, sector: ilk.sector ?? null, country: ilk.country ?? null } : KAFESIZ_KUME;
+  }
   if (tumuMu(scope)) return null;
   const b = branches.find((x) => x.id === scope);
   if (!b || b.kind !== "fiziksel") return null;
@@ -218,9 +240,12 @@ export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBra
  * Seçili kapsamın para birimi (P3; ekranların para birimi boyutu, src/lib/ekran-para.ts): yalnız TEK fiziksel şube
  * seçiliyken o şubenin para birimi. "Tümü"de, online kanalda ve kütükte olmayan kapsamda null: ekranlar para birimine göre
  * süzülmez. Tipten (kapsamSubeTipi) ayrı tutulur: tip ekranın iş türüne ve ülkeye uyup uymadığını, para birimi tutarının
- * şubenin parasıyla gösterilip gösterilemediğini söyler; veri süzgeçleri (sayım hatırlatması, hakediş) yalnız tipe bakar
+ * şubenin parasıyla gösterilip gösterilemediğini söyler; veri süzgeçleri (sayım hatırlatması, hakediş) yalnız tipe bakar.
+ * `sinirli`: kapsamSubeTipi'ndeki gibi; kümenin bütün fiziksel şubeleri yabancı para birimindeyse onların para birimi
  */
-export function kapsamParaBirimi(scope: BranchScope, branches: readonly FeatureBranch[]): string | null {
+export function kapsamParaBirimi(scope: BranchScope, branches: readonly FeatureBranch[], sinirli = isKume(scope)): string | null {
+  const kume = kumeninSubeleri(scope, branches, sinirli);
+  if (kume) return kume.every((b) => !anaParaSubesi({ currency: b.currency ?? undefined })) ? (kume[0]?.currency ?? null) : null;
   if (tumuMu(scope)) return null;
   const b = branches.find((x) => x.id === scope);
   if (!b || b.kind !== "fiziksel") return null;

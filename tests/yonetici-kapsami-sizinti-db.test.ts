@@ -16,7 +16,7 @@ import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -39,17 +39,27 @@ const MAGAZALAR = ["nairobi", "mombasa"] as const;
 const AD: Record<Sube, string> = { tuzla: "Tuzla", marina: "Marina", nairobi: "Nairobi", mombasa: "Mombasa" };
 
 // "asil" ile "genel" aynı hesaptır: asıl yönetici, sayfa çizilirken ortam değişkeninin gösterdiği kişidir (fark yalnız bundan)
-type Kisi = "genel" | "n" | "l" | "mudur" | "personel" | "magazaMuduru";
+type Kisi = "genel" | "n" | "l" | "t" | "ikiMagaza" | "magazaKanal" | "kanal" | "mudur" | "personel" | "magazaMuduru";
 const KISILER: Record<Kisi, { role: "admin" | "manager" | "staff"; branchId: Sube | null; branchScoped: boolean; gorur: readonly Sube[] }> = {
   genel: { role: "admin", branchId: null, branchScoped: false, gorur: SUBELER },
   // Bütün Türk lirası şubeleri (işletme geneli de onun)
   n: { role: "admin", branchId: null, branchScoped: true, gorur: ["tuzla", "marina"] },
   // Tek yurt dışı mağazası
   l: { role: "admin", branchId: null, branchScoped: true, gorur: ["nairobi"] },
+  // Tek kafe (işletme geneli onun değil)
+  t: { role: "admin", branchId: null, branchScoped: true, gorur: ["tuzla"] },
+  // Kafesi olmayan kümeler: iki mağaza, mağaza ile online kanal, yalnız online kanal
+  ikiMagaza: { role: "admin", branchId: null, branchScoped: true, gorur: ["nairobi", "mombasa"] },
+  magazaKanal: { role: "admin", branchId: null, branchScoped: true, gorur: ["nairobi"] },
+  kanal: { role: "admin", branchId: null, branchScoped: true, gorur: [] },
   mudur: { role: "manager", branchId: "tuzla", branchScoped: false, gorur: ["tuzla"] },
   personel: { role: "staff", branchId: "marina", branchScoped: false, gorur: ["marina"] },
   magazaMuduru: { role: "manager", branchId: "nairobi", branchScoped: false, gorur: ["nairobi"] },
 };
+
+/** Kafelerin ortak kataloğu: kafesi olmayan sınırlı yönetici hammaddeyi, online kanalı da yoksa menüyü hiçbir sayfada görmez */
+const KAFE_MALZEMESI = "Deneme hammadde";
+const katalogIzi = (adlar: string) => new RegExp(`.{0,60}(?:${adlar}).{0,40}`, "i");
 
 /** Panelin bütün sayfaları (dosya sisteminden: yeni sayfa kendiliğinden süpürmeye girer) */
 const SAYFALAR = (readdirSync("src/app/panel", { recursive: true }) as string[])
@@ -121,7 +131,7 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
       const { role, branchId, branchScoped } = KISILER[k];
       ids[k] = (await db.insert(s.users).values({ name: `Deneme ${k}`, email: `${k}@ornek.com`, role, branchId, branchScoped, passwordHash: "x" }).returning({ id: s.users.id }))[0].id;
     }
-    await db.insert(s.userBranchScopes).values([...["online", "tuzla", "marina"].map((branchId) => ({ userId: ids.n, branchId })), { userId: ids.l, branchId: "nairobi" }]);
+    await db.insert(s.userBranchScopes).values([...["online", "tuzla", "marina"].map((branchId) => ({ userId: ids.n, branchId })), { userId: ids.l, branchId: "nairobi" }, { userId: ids.t, branchId: "tuzla" }, ...["nairobi", "mombasa"].map((branchId) => ({ userId: ids.ikiMagaza, branchId })), ...["nairobi", "online"].map((branchId) => ({ userId: ids.magazaKanal, branchId })), { userId: ids.kanal, branchId: "online" }]);
 
     const kategori = (await db.insert(s.expenseCategories).values({ name: "Deneme gideri", section: "genel", sortOrder: 50 }).returning({ id: s.expenseCategories.id }))[0].id;
     const cari = (await db.insert(s.suppliers).values({ name: "Deneme tedarikçi", key: "deneme-tedarikci" }).returning({ id: s.suppliers.id }))[0].id;
@@ -171,6 +181,18 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
       await db.insert(s.staffDocuments).values({ staffId: p.id, kind: "hijyen", label: iz, note: iz, validUntil: addDays(bugun, 10), createdByName: iz });
       await db.insert(s.activityLog).values({ userName: iz, action: "Kasa raporu", detail: `${iz} kaydı`, branchId: b });
       await db.insert(s.notificationRecipients).values({ email: `adres-${iz.toLowerCase()}@ornek.com`, branchIds: [b], active: true });
+    }
+
+    // Kafelerin AsilPOS kasası, geçiş günü, sayımı ve gün sonları (Tahmini stok ve Ayarlar'ın kasa kartı); şubeler arası transfer
+    await db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, "tuzla"));
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const [malzeme] = await db.insert(s.ingredients).values({ name: KAFE_MALZEMESI, unit: "ml", countUnit: "LT", category: "Süt" }).returning({ id: s.ingredients.id });
+    for (const b of ["tuzla", "marina"] as const) {
+      await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay: addDays(bugun, -40) }, "x"));
+      await db.insert(s.stockCounts).values({ month: addDays(`${ay}-01`, -1).slice(0, 7), branchId: b, ingredientId: malzeme.id, qty: 41_500, factor: 1 });
+      await db.insert(s.posDayReports).values({ date: dun, branchId: b, z: { zNo: 41, zTotal: 98_765, receiptCount: 321, openedAt: `${dun}T07:00:00.000Z`, closedAt: `${dun}T21:00:00.000Z` }, payments: [], ikram: [], source: "asilpos" } as never);
+      await db.insert(s.stockEntries).values({ branchId: b, date: dun, ingredientId: malzeme.id, kind: "transfer", qty: b === "tuzla" ? 5 : -5, enteredQty: b === "tuzla" ? 5 : -5, enteredUnit: "ml", transferKey: "deneme-transfer", createdByName: "x" } as never);
     }
 
     // Mağazalar: ürün, iç depo, açık sayım, tamamlanmayı bekleyen çıkış, tamamlanmış mal kabul ve depo transferi
@@ -264,6 +286,72 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     }
     assert.deepEqual(sorunlar, []);
     assert.ok(kendi > 100, `kendi kayıtlarını gösteren çizim: ${kendi}`);
+  });
+
+  test("kafesi olmayan sınırlı yönetici (iki mağaza, mağaza ile kanal, yalnız kanal): kafelerin kaydı, adı ve kataloğu hiçbir sayfada yok", async () => {
+    const sorunlar: string[] = [];
+    const tara = async (k: Kisi, not = "") => {
+      for (const yol of ["kabuk", ...Object.keys(KAPSAMLI_YUZEYLER)])
+        for (const cerez of [null, "online", ALL_BRANCHES, "tuzla"]) {
+          const r = await ciz(k, yol, { cerez, id: kayitOf(yol, KISILER[k].gorur[0] ?? "tuzla") });
+          sorunlar.push(...sizinti(r, k).map((x) => `${k}${not} ${yol} (${cerez}): ${x}`));
+          const katalog = "agac" in r ? katalogIzi(k === "ikiMagaza" || k === "l" ? `${KAFE_MALZEMESI}|Deneme latte|Deneme kahve` : KAFE_MALZEMESI).exec(r.agac)?.[0] : null;
+          if (katalog) sorunlar.push(`${k}${not} ${yol} (${cerez}): ${katalog}`);
+        }
+    };
+    for (const k of ["ikiMagaza", "magazaKanal", "kanal", "l"] as const) await tara(k);
+    // Aynı mağazalar Türk lirasıyla (konsolun çok şubeli kümede izin verdiği hâl): para birimi kapısı hiçbir ekranı kapatmaz
+    await db.update(s.branches).set({ currency: "TRY", country: "TR", locale: "tr" }).where(inArray(s.branches.id, [...MAGAZALAR]));
+    try {
+      await tara("ikiMagaza", " (TL)");
+      await tara("magazaKanal", " (TL)");
+      await tara("l", " (TL)");
+    } finally {
+      await db.update(s.branches).set({ currency: "KES", country: "KE", locale: "en" }).where(inArray(s.branches.id, [...MAGAZALAR]));
+    }
+    assert.deepEqual(sorunlar, []);
+  });
+
+  test("Personelin Yardım'ı: mağazayla sınırlı yöneticide kafe adımları yok, müdürün kartı var; kafeyle sınırlı yöneticide ve genel yöneticide kafe adımları", async () => {
+    const yardim = async (k: Kisi, cerez: string | null = null) => {
+      const r = await ciz(k, "/panel/yardim/personel", { cerez });
+      assert.ok("agac" in r, k);
+      return r.agac;
+    };
+    for (const k of ["l", "ikiMagaza"] as const) {
+      const agac = await yardim(k);
+      assert.doesNotMatch(agac, /Bar ekranı açık kalsın|Akşam kasa raporu|Zayi ve ikram/, k);
+      assert.match(agac, /Müdür ne yapar\?/, k);
+    }
+    const t = await yardim("t");
+    assert.match(t, /Bar ekranı açık kalsın/);
+    assert.match(t, /Müdür ne yapar\?/);
+    const genel = await yardim("genel");
+    assert.match(genel, /Bar ekranı açık kalsın/);
+    assert.doesNotMatch(genel, /Müdür ne yapar\?|Müdür olarak/, "bütün şubeleri gören yöneticide bugünkü gibi");
+    const mudur = await yardim("mudur");
+    assert.match(mudur, /Müdür olarak/);
+  });
+
+  test("tek kafeyle sınırlı yönetici: öbür kafenin kasa kartı, transferdeki adı ve kimliği yok; kendi kasası gelir", async () => {
+    const { forgetPosTills } = await import("../src/server/pos/tills");
+    const sorunlar: string[] = [];
+    for (const kaynak of ["asilpos", "modpos"] as const) {
+      await db.update(s.branches).set({ posSource: kaynak }).where(eq(s.branches.id, "tuzla"));
+      forgetPosTills();
+      for (const yol of ["kabuk", ...Object.keys(KAPSAMLI_YUZEYLER)]) {
+        const r = await ciz("t", yol, { id: kayitOf(yol, "tuzla") });
+        sorunlar.push(...sizinti(r, "t").map((x) => `${kaynak} ${yol}: ${x}`));
+        if (kaynak === "asilpos" && "agac" in r && yol === "/panel/ayarlar") assert.match(r.agac, /98765/, "kendi kasasının günü");
+        if ("agac" in r && yol === "/panel/sayim/mal-girisi") {
+          assert.match(r.agac, /başka bir şube/);
+          assert.doesNotMatch(r.agac, /iki şubedeki satırı/, "iptal düğmesi yok: öbür ucu onun değil");
+        }
+      }
+    }
+    await db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, "tuzla"));
+    forgetPosTills();
+    assert.deepEqual(sorunlar, []);
   });
 
   test("sınırlı yönetici: kaydı olmayan sayfa açılmaz; öbür şubenin kaydı kimliğiyle açılmaz", async () => {

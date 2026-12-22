@@ -101,6 +101,10 @@ async function readDataset(): Promise<Dataset> {
   // satırı Türk lirası tutarı şilin ekranına taşımaz, kip "Tutarla göster" olsa da
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli kayıt yalnız bütün Türk lirası şubeleri onunsa; öbür hesaplarda true
   const ortak = ortakGorunur();
+  // Kafelerin ortak kataloğu (ürün, hammadde, reçete): şubelerinde ne kafe ne online kanal olan sınırlı yöneticide okunmaz
+  // (mağazanın ürünleri kendi kataloğundadır, src/server/perakende)
+  const katalogYok = kapsamliKisiOf() !== null && !branches.some((b) => b.kind === "online" || isTuruOf(b.businessType) === "kafe");
+  const katalog = <T,>(sorgu: PromiseLike<T[]>): PromiseLike<T[]> => (katalogYok ? Promise.resolve([]) : sorgu);
   const sharedHidden = sharedCostsHidden(branch !== null, sharedMode) || yabanci || (branch !== null && !ortak);
   const [
     storedSettings,
@@ -143,10 +147,10 @@ async function readDataset(): Promise<Dataset> {
     loadBaseSettings(db),
     // Ay bazlı ayarların sürümleri (docs/AYARLAR.md): motor her ayı kendi ayarıyla hesaplar
     loadSettingVersions(db, tumuMu(scope) ? undefined : scope),
-    db.select().from(s.ingredients).orderBy(asc(s.ingredients.sortOrder), asc(s.ingredients.id)),
-    db.select().from(s.categories).orderBy(asc(s.categories.sortOrder)),
-    db.select().from(s.products).orderBy(asc(s.products.sortOrder), asc(s.products.id)),
-    db.select().from(s.recipeItems).orderBy(asc(s.recipeItems.sortOrder), asc(s.recipeItems.id)),
+    katalog(db.select().from(s.ingredients).orderBy(asc(s.ingredients.sortOrder), asc(s.ingredients.id))),
+    katalog(db.select().from(s.categories).orderBy(asc(s.categories.sortOrder))),
+    katalog(db.select().from(s.products).orderBy(asc(s.products.sortOrder), asc(s.products.id))),
+    katalog(db.select().from(s.recipeItems).orderBy(asc(s.recipeItems.sortOrder), asc(s.recipeItems.id))),
     db.select().from(s.months).where(paraBranchWhere(s.months.branchId, scope, branches)).orderBy(asc(s.months.month)),
     db.select().from(s.salesLines).where(paraBranchWhere(s.salesLines.branchId, scope, branches)).orderBy(asc(s.salesLines.sortOrder), asc(s.salesLines.id)),
     // Faturanın şubesi (docs/SUBE.md › Faturanın şubesi): tek şube seçiliyken o şubenin faturaları; bilinçli işletme geneli

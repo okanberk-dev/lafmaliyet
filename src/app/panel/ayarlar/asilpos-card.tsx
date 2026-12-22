@@ -62,7 +62,8 @@ export async function AsilposCard({
    */
   anaAdmin?: boolean;
 }) {
-  const view = asilposCardView(scope, branches);
+  const view = asilposCardView(scope, branches, kapsamliKisiOf() !== null);
+  if (view.kind === "none") return null;
   if (view.kind === "elsewhere") return <PosElsewhereCard id="asilpos" icon={<Store />} title="AsilPOS (kasa)" system="AsilPOS" users={view.users} />;
   const now = new Date();
   const [all, keys] = await Promise.all([

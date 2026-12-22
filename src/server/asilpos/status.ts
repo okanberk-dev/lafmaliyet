@@ -30,6 +30,7 @@ import { closedDaysBetween } from "@/server/closed-days";
 import { loadAsilposIkram } from "@/server/data/asilpos-ikram";
 import { legacyPosKeys } from "@/server/data/daily-sales";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 
 import { posKeyState, switchDayOf } from "./branch";
 import { asilposNextOpening } from "./devir";
@@ -306,6 +307,8 @@ const DAYS_SHOWN = 14;
  * yönetici). Çok şube: her kasanın kendi bölümü (şube seçiliyken yalnız o şubeninki; src/lib/pos-cards.ts)
  */
 export async function loadAsilposCard(db: DB = getDb(), branchId: string, now: Date = new Date()): Promise<AsilposCardData> {
+  // Şubelerle sınırlı yönetici yalnız kendi şubesinin kasasını okur (docs/ROLLER.md)
+  kapsamKaydiKapisi(branchId);
   const today = businessDate(now);
   const [switchDay, secret] = await Promise.all([switchDayOf(branchId, db), posKeyState(branchId, db)]);
   const r = s.posDayReports;

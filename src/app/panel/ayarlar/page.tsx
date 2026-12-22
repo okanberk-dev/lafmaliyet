@@ -19,6 +19,7 @@ import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/ba
 import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { payrollEffectText, sgkEmployerOverride, sgkEmployerRule } from "@/lib/bordro/settings";
+import { asilposCardView } from "@/lib/pos-cards";
 import { todayTR } from "@/lib/reminders";
 import { currentMonthTR, shiftMonth, type Model } from "@/lib/calc/engine";
 import { dateTimeTR } from "@/lib/format";
@@ -534,8 +535,10 @@ async function ActivityCard({ me, scope, branches }: { me: CurrentUser; scope: B
  */
 async function SubeAyarlari({ me }: { me: CurrentUser }) {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+  // Şubelerinin hiçbirinin kasası AsilPOS değilse kartı da bölüm bağlantısı da yok
+  const kasaYok = asilposCardView(scope, branches, true).kind === "none";
   return (
-    <SettingsLayout nav={<SettingsNav hide={[...SINIRLIYA_KAPALI_BOLUMLER, ...ISLETME_BOLUMLERI]} adlar={DISA_AKTAR_ADI} />}>
+    <SettingsLayout nav={<SettingsNav hide={[...SINIRLIYA_KAPALI_BOLUMLER, ...ISLETME_BOLUMLERI, ...(kasaYok ? (["asilpos"] as const) : [])]} adlar={DISA_AKTAR_ADI} />}>
       <UsersLinkCard />
       <BranchSettingsLinkCard />
       <AppearanceCard />

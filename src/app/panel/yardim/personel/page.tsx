@@ -9,9 +9,12 @@ import { PageSkeleton } from "@/components/ui/misc";
 import type { BranchRow } from "@/lib/branches";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { hasModpos, modposNames } from "@/lib/modpos/kapsam";
-import { ekranTipteAcik, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
+import { ekranTipteAcik, type SubeTipi, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireUser } from "@/server/auth/dal";
+import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 
 import { buildFaq } from "../faq-build";
 import { HelpFaq, HelpFaqFallback } from "../faq-search";
@@ -38,12 +41,13 @@ function kasaOf(branches: BranchRow[] | null, own: BranchRow | undefined): KasaH
  * Ekran okuyanın şubesinde açık mı: menüyle aynı kural (iş türü ve para birimi; Kenya mağazasında bar ekranı, zayi ve
  * sayım yok). Kasa anlatımı Türkiye'nin cihazlarını anlatır (yazarkasa, Pavo, Z raporu, KDV): Kasa raporu Kenya'da açık
  * (P8a) ama anlatımı ülkeye göre ayrı iş; o güne dek Türkiye dışında kasa adımı ve soruları çıkmaz. Şubesiz hesapta ya da
- * şube okunamazsa her ekran açık (bugünkü gibi)
+ * şube okunamazsa her ekran açık (bugünkü gibi). Şubelerle sınırlı yöneticide (docs/ROLLER.md) seçili şubesinin, "Tümü"de
+ * şubelerinin ortak tipi: kafesi yoksa kafenin adımları çıkmaz
  */
-function ekranAcik(own: BranchRow | undefined): (href: string) => boolean {
-  if (!own) return () => true;
-  const turkiye = ulkeOf(own.country).kod === VARSAYILAN_ULKE;
-  return (href) => ekranTipteAcik(href, own) && ekranParadaAcik(href.split(/[?#]/)[0], own.currency, own) && (turkiye || !href.startsWith("/panel/kasa"));
+function ekranAcik(tip: SubeTipi | null | undefined, para: string | null | undefined): (href: string) => boolean {
+  if (!tip) return () => true;
+  const turkiye = ulkeOf(tip.country).kod === VARSAYILAN_ULKE;
+  return (href) => ekranTipteAcik(href, tip) && ekranParadaAcik(href.split(/[?#]/)[0], para, tip) && (turkiye || !href.startsWith("/panel/kasa"));
 }
 
 /**
@@ -67,9 +71,12 @@ export default function StaffHelpPage() {
 async function StaffHelpContent() {
   const me = await requireUser("sube");
   const branches = await listBranches().catch(() => null);
-  const own = me.branchId ? branches?.find((b) => b.id === me.branchId) : undefined;
+  const sinirli = kapsamliMi(me);
+  const secili = me.branchId ?? (sinirli ? await currentBranchScope() : null);
+  const own = secili ? branches?.find((b) => b.id === secili) : undefined;
   const kasa = kasaOf(branches, own);
-  const { routine, groups } = staffHelpFor(ekranAcik(own));
+  const acik = sinirli && secili && branches ? ekranAcik(kisininKapsamTipi(secili, branches), kisininKapsamParasi(secili, branches)) : ekranAcik(own, own?.currency);
+  const { routine, groups } = staffHelpFor(acik);
   const faq = buildFaq(
     groups.map((g) => ({ ...g, items: g.items.map((f) => ({ ...f, a: forKasa(f.a, kasa) })) })),
     staffPathText,
@@ -81,6 +88,13 @@ async function StaffHelpContent() {
         <Card>
           <CardHeader icon={<BriefcaseBusiness />} title="Müdür olarak" description="Personelin ekranlarına ek olarak şubenizde yaptıklarınız." />
           <ManagerHelpList />
+        </Card>
+      ) : null}
+      {/* Şubelerle sınırlı yönetici: şubesinin müdürünün yaptıklarını da bilir; yöneticinin Yardım'ı işletme geneli onunsa açık */}
+      {sinirli ? (
+        <Card>
+          <CardHeader icon={<BriefcaseBusiness />} title="Müdür ne yapar?" description="Müdürün personelin ekranlarına ek olarak yaptıkları; yönetici olarak hepsi sizde de var." />
+          <ManagerHelpList acik={acik} />
         </Card>
       ) : null}
       <Card>

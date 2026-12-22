@@ -42,7 +42,7 @@ async function SidebarWithUser() {
   // Paletin kayıt araması şubenin para biriminde kapalı ekrana götürmez (P3; src/lib/ekran-para.ts: Türk lirası olmayan
   // şubede ürün kartı ve cari yok); "Tümü"de ve Tuzla, Marina'da liste olduğu gibi (aynı dizi). Tipe göre süzme kenar
   // çubuğunda (KP-10)
-  const para = kapsamParaBirimi(branch.scope, branch.branches);
+  const para = kapsamParaBirimi(branch.scope, branch.branches, kapsamli);
   const index = anaParaBiriminde(para) ? records : records.filter((e) => ekranParadaAcik(e.href, para));
   // Şube seçiliyken firma kipine alınmış alanların ekranları: seçicinin altında işaret (şube ayrımı 3, 2 Aralık 2026);
   // çipteki düğme tercihi hesaba kalıcı yazıyor, işaret bunun görünür izi. Şubenin para biriminde kapalı ekran sayılmaz (P3):
