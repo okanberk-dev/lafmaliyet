@@ -106,7 +106,7 @@ export function parseFeatures(raw: unknown): BranchFeature[] {
   return BRANCH_FEATURE_IDS.filter((id) => raw.includes(id));
 }
 
-type FeatureBranch = Pick<BranchRow, "id" | "kind" | "active"> & {
+export type FeatureBranch = Pick<BranchRow, "id" | "kind" | "active"> & {
   features?: readonly string[] | null;
   /** Şubenin tipi (src/lib/sube-tipi.ts); okunmamışsa kafe ve TR (bugünkü şubeler) */
   businessType?: string | null;

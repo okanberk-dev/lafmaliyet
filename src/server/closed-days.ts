@@ -38,6 +38,7 @@ import { genelYazimKapisi, istekKapsamda } from "@/server/kapsam-kosulu";
 import { loadSwitchDays, switchDayOf } from "@/server/pos/tills";
 import { silinenSubeIstekleriniDusur } from "@/server/staff-requests/branch";
 import { currentVia } from "@/server/activity-via";
+import { isYeriMetni } from "@/lib/sube-tipi";
 import { kurus } from "@/lib/money";
 import { kayitParasi } from "@/server/para";
 
@@ -105,7 +106,9 @@ export async function closedMarksOn(day: string, db: Db | Tx = getDb()): Promise
 export async function closedDayRefusal(date: string, role: "admin" | "staff", db: Db | Tx = getDb(), branchId?: string | null): Promise<string | null> {
   // yönetici-kapsamı: sube yazım düzeyi; kapalı günü yönetici ve müdür düzeltir
   if (role === "admin") return null;
-  return (await isClosedDay(date, db, branchId)) ? CLOSED_TEXT.refusal : null;
+  if (!(await isClosedDay(date, db, branchId))) return null;
+  const [sube] = branchId ? await db.select({ isTuru: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)) : [];
+  return isYeriMetni(CLOSED_TEXT.refusal, sube?.isTuru);
 }
 
 /**
