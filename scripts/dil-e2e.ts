@@ -30,9 +30,10 @@ import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { BRANCH_COOKIE } from "../src/lib/branches";
 
-import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, yerelVeritabani, type Sayfa } from "./dil-e2e-ortak";
+import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
+import { isLocalDbUrl } from "./test-db";
 
-const DB_URL = yerelVeritabani();
+const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
 const PORT = Number(process.env.E2E_PORT ?? 3951);
 const BASE = `http://localhost:${PORT}`;
 const EKRAN = process.env.E2E_EKRAN?.trim() || null;
@@ -63,6 +64,10 @@ async function goruntu(s: Sayfa, ad: string): Promise<void> {
 }
 
 async function main() {
+  if (!isLocalDbUrl(DB_URL)) {
+    console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme şube ve kişi yazar.");
+    process.exit(2);
+  }
   if (EKRAN) mkdirSync(EKRAN, { recursive: true });
   const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
   const parola = randomBytes(18).toString("base64url");

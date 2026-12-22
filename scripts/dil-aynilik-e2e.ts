@@ -21,9 +21,10 @@ import postgres from "postgres";
 import { MAGAZA_PALETI, NAV_FOOTER, NAV_GROUPS } from "../src/components/panel/nav";
 import { BRANCH_COOKIE } from "../src/lib/branches";
 
-import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, yerelVeritabani, type KisiAdi, type Sayfa } from "./dil-e2e-ortak";
+import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, type KisiAdi, type Sayfa } from "./dil-e2e-ortak";
+import { isLocalDbUrl } from "./test-db";
 
-const DB_URL = yerelVeritabani();
+const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
 const PORT = Number(process.env.E2E_PORT ?? 3953);
 const ONCEKI = process.env.E2E_ONCEKI?.trim();
 
@@ -82,6 +83,10 @@ function fark(once: string[], sonra: string[], eklenen: readonly string[]): stri
 }
 
 async function main() {
+  if (!isLocalDbUrl(DB_URL)) {
+    console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme şube ve kişi yazar.");
+    process.exit(2);
+  }
   if (!ONCEKI) {
     console.error("E2E_ONCEKI: önceki sürümün derlenmiş klasörü verilmedi.");
     process.exit(2);

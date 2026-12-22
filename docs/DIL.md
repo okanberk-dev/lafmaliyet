@@ -41,11 +41,11 @@ Paraşüt'e yazılan metin, uygulamanın telefondaki adı. Ürün, kişi, tedari
 
 Aynı tarayıcıyı sırayla kullananların dili birbirine geçmez. Kişinin dili hiçbir zaman çerezden okunmaz.
 
-| Çerez | Ne | Kim okur |
+| Çerez (`src/lib/dil/cerez.ts`) | Ne | Kim okur |
 | --- | --- | --- |
-| `ladmin-dil` | Bu cihazın giriş sayfasının dili; yalnız TR \| EN düğmesi yazar | yalnız girişten önceki sayfalar |
-| `ladmin-oturum-dil` | Oturumdaki kişinin dilinin aynası, yalnız İngilizceyken vardır; çıkışta ve oturum bitince silinir | yalnız `<html lang>`'ı boyamadan önce düzelten betik |
-| `ladmin-dil-oner` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
+| `DIL_CEREZI` | Bu cihazın giriş sayfasının dili; yalnız TR \| EN düğmesi yazar | yalnız girişten önceki sayfalar |
+| `OTURUM_DILI_CEREZI` | Oturumdaki kişinin dilinin aynası, yalnız İngilizceyken vardır; çıkışta ve oturum bitince silinir | yalnız `<html lang>`'ı boyamadan önce düzelten betik |
+| `DIL_ONERI_CEREZI` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
 
 Soru yalnız düğmeyi **bu girişte** kullanan ve hesabında dil seçili olmayan kişiye, seçtiği dil gördüğünden farklıysa bir
 kez sorulur. Sonraki giriş soruyu siler.

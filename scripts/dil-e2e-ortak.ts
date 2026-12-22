@@ -8,8 +8,6 @@ import postgres from "postgres";
 
 import { hashPassword } from "../src/server/auth/password";
 
-import { isLocalDbUrl } from "./test-db";
-
 const root = process.cwd();
 
 // Playwright panelin bağımlılığı değil: kullanılan kadarının tipi
@@ -60,13 +58,6 @@ export async function tarayiciAc(): Promise<Tarayici> {
   }
   const kanal = process.env.E2E_KANAL?.trim();
   return pw.chromium.launch(kanal ? { channel: kanal } : {});
-}
-
-export function yerelVeritabani(): string {
-  const url = process.env.E2E_DATABASE_URL?.trim();
-  if (url && isLocalDbUrl(url)) return url;
-  console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme şube ve kişi yazar.");
-  return process.exit(2);
 }
 
 export const ASIL_EPOSTA = "e2e-dil-asil@ornek.test";
