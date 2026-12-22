@@ -76,7 +76,7 @@ dağıtımı ve sağlık denetimi birleştirmeden hemen sonra bakılır (sonuç 
 ekranları şubenin dilinde (S-08 2. dilim), denetim kaydında gün seçimi ve CSV, kapanan adisyonlarda günler arası ve tutarla
 arama, mağaza stokunda biten/eksi/az kalan süzgeci ve CSV. Ayrıntı kasa deposunun `docs/KALANLAR.md`'sinde.
 
-**Panel zinciri (21 Aralık akşamı, #586–#594; 0.124.0, göç 0147):** tek birleştirmeyle ana dala girer; her halkanın tabanı bir
+**Panel zinciri (22 Aralık, #586–#595; 0.124.0, göç 0147):** tek birleştirmeyle ana dala girdi; her halkanın tabanı bir
 önceki halka. CI'ın adımları uçta yerelde koşuldu (tür, lint, şema, asistan bilgisi, birim, 263 veritabanı dosyası,
 derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te geçer (bu Mac'in Node 22.11'inde düşer).
 
