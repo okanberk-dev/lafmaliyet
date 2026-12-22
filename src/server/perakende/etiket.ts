@@ -28,7 +28,7 @@ const KOD_ISTEGI_GECERSIZ = `Bir seferde en çok ${KOD_PARTISI} ürüne kod veri
 
 async function etiketKapisi(db: DB, kisi: KatalogKisisi, subeId: string, yazim: boolean): Promise<KatalogSubesi> {
   const sube = await kapi(db, kisi, subeId, yazim);
-  const [b] = await db.select({ kind: s.branches.kind, features: s.branches.features }).from(s.branches).where(eq(s.branches.id, sube.id));
+  const [b] = await db.select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, features: s.branches.features }).from(s.branches).where(eq(s.branches.id, sube.id));
   if (!b || !hasFeature(b, "etiket")) throw new UserError(ETIKET_KAPALI);
   return sube;
 }
