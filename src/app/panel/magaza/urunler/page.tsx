@@ -16,7 +16,7 @@ import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { selectedBranchRow } from "@/server/branch-scope";
-import { katalogAgaci, katalogListele, SAYFA_BOYU } from "@/server/perakende/katalog";
+import { katalogAgaclari, katalogListele, SAYFA_BOYU } from "@/server/perakende/katalog";
 import { stokGorunumleri } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
 
@@ -28,8 +28,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Mağazanın Ürünler ekranı (KP-23; docs/PERAKENDE-KATALOG.md §9): arama (ad içinde, barkod tam, stok kodu başı, grup kodu tam;
- * tam barkodla okutma ürünü açar), durum süzgeci, kategori ağacı (her düğümde sayı; tıklamak önek süzgeci; telefonda açılır
+ * Mağazanın Ürünler ekranı (KP-23; docs/PERAKENDE-KATALOG.md §9): arama (ad ve renk içinde, harf katlanmış ve
+ * eşanlamlılarıyla; barkod tam, stok kodu başı, grup kodu tam;
+ * tam barkodla okutma ürünü açar), durum süzgeci, kategori ağacı (her düğümde aramaya uyan sayı; tıklamak önek süzgeci; telefonda açılır
  * liste), sunucuda 50'şerlik sayfa, satırda ad, nitelikler, kodlar, fiyat (liste fiyatı üstü çizili), vergi kodu, rozet ve son
  * bilinen stok (kör sayımda gizli). Toplu işlem ve Yeni ürün. Kapı `katalog.yonet` (yönetici, müdür); alış maliyeti listeye
  * hiç gelmez. Başlığın altında mağazanın KDV'si (sahibin kararı, 14 Aralık 2026): varsayılan oranın seçimi ve uyarıları
@@ -63,21 +64,26 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const sayfa = sayfaOf(ilk(sp.sayfa));
 
   let liste: Awaited<ReturnType<typeof katalogListele>>;
-  let agac: Awaited<ReturnType<typeof katalogAgaci>>;
+  let agaclar: Awaited<ReturnType<typeof katalogAgaclari>>;
   let hata: string | null = null;
   try {
-    [liste, agac] = await Promise.all([katalogListele(k.kisi, k.sube.id, { arama: q, durum, kategori: kategori ?? undefined, sayfa }), katalogAgaci(k.kisi, k.sube.id, durum)]);
+    [liste, agaclar] = await Promise.all([
+      katalogListele(k.kisi, k.sube.id, { arama: q, durum, kategori: kategori ?? undefined, sayfa }),
+      katalogAgaclari(k.kisi, k.sube.id, { arama: q, durum, kategori: kategori ?? undefined }),
+    ]);
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     hata = e.message;
-    [liste, agac] = await Promise.all([katalogListele(k.kisi, k.sube.id, { durum, sayfa: 1 }), katalogAgaci(k.kisi, k.sube.id, durum)]);
+    [liste, agaclar] = await Promise.all([katalogListele(k.kisi, k.sube.id, { durum, sayfa: 1 }), katalogAgaclari(k.kisi, k.sube.id, { durum })]);
   }
+  // Sayaçlar aramaya uyar (`agac`); başlığın ürün sayısı ve kategorinin toplu işlemi aramadan bağımsızdır (`tam`)
+  const { tam, agac } = agaclar;
   const sayfaSayisi = Math.max(1, Math.ceil(liste.toplam / SAYFA_BOYU));
   const stok = await stokGorunumleri(k.kisi, k.sube.id, liste.urunler);
   // Alış maliyeti listeye ve istemciye gitmez (yöneticide de: liste maliyet göstermez)
   const urunler: ListeUrunu[] = liste.urunler.map((u) => ({ ...maliyetsiz(u), stok: stok.get(u.id) ?? { durum: "bildirilmedi" } }));
   const duz = agacDuzlestir(agac.kokler);
-  const secili = kategori ? duz.find((d) => d.yol === kategori) : undefined;
+  const secili = kategori ? agacDuzlestir(tam.kokler).find((d) => d.yol === kategori) : undefined;
   const adres = (p: { q?: string; durum?: ListeDurumu; kategori?: string | null; sayfa?: number }) =>
     listeAdresi(MAGAZA_URUNLER_YOLU, { q: p.q ?? q, durum: p.durum ?? durum, kategori: p.kategori === undefined ? kategori : p.kategori, sayfa: p.sayfa });
 
@@ -96,7 +102,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
 
   return (
     <div lang={b.dil}>
-      <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={m.listeAciklama(k.sube.name, agac.toplam)} actions={eylem} />
+      <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={m.listeAciklama(k.sube.name, tam.toplam)} actions={eylem} />
       <div className="mb-4">
         <MagazaKdv subeId={k.sube.id} dil={b.dil} vergi={k.vergi} />
       </div>
@@ -146,7 +152,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
             {secili ? ` · ${secili.yol}` : ""}
           </p>
           {liste.urunler.length === 0 ? (
-            agac.toplam === 0 && !q && durum === "acik" ? (
+            tam.toplam === 0 && !q && durum === "acik" ? (
               <EmptyState icon={<Tags size={22} aria-hidden="true" />} title={m.bosKatalog} description={m.bosKatalogAciklama} />
             ) : (
               <EmptyState icon={<Tags size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />

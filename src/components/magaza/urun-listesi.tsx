@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { skuGosterimi } from "@/lib/perakende/katalog";
 import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { StokGorunumu } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
@@ -121,7 +122,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
                 <span className="flex flex-wrap gap-x-3 text-xs break-all text-ink-mute">
                   {u.sku ? (
                     <span>
-                      {m.skuKisa} {u.sku}
+                      {m.skuKisa} {skuGosterimi(u.sku)}
                     </span>
                   ) : null}
                   {u.barkod ? <span>{u.barkod}</span> : null}

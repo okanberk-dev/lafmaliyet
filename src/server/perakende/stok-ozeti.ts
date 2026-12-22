@@ -5,17 +5,18 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { hasFeature } from "@/lib/branch-features";
 import type { YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
+import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import {
   bakiyeleriOku,
   STOK_ARAMA_EN_COK,
   STOK_DOSYA_EN_COK,
   stokOzetiHesapla,
-  stokOzetiSuz,
   stokSayfasi,
   type StokKatalogSatiri,
   type StokOzetiEkranVerisi,
   type StokSuzgeci,
 } from "@/lib/perakende/stok-ozeti";
+import { stokOzetiSuz } from "@/lib/perakende/stok-ozeti-suz";
 import { kitapBaytlari } from "@/lib/perakende/ice-aktarma-kitap";
 import { stokDosyasinaSigar, stokOzetiDosyaAdi, stokOzetiKitabi } from "@/lib/perakende/stok-ozeti-kitap";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
@@ -114,7 +115,7 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
   // İç depolar: seçilen yerin bakiyeleri (Tümü toplam, Mağaza toplam − Σ depolar, depo kendi kaydı; ic-depo.ts › ozetYeri)
   const yer = await ozetYeri(db, f, gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], gosterilen ? gosterilen.depoBakiyeleri : undefined, secenek.yer);
   const hesap = stokOzetiHesapla(yer.bakiyeler, katalog, { deger, yerel: ulkeOf(sube.country).yerel });
-  const suzulmus = stokOzetiSuz(hesap.satirlar, { suzgec: secenek.suzgec, arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK) });
+  const suzulmus = stokOzetiSuz(hesap.satirlar, { suzgec: secenek.suzgec, arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK), esanlamli: magazaEsanlamlari(f) });
   return { sube, dil: f.locale === "en" ? ("en" as const) : ("tr" as const), deger, ozetler, gosterilen, katalog, yer, hesap, suzulmus, son, acilis };
 }
 

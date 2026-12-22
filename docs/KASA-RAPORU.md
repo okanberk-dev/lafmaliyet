@@ -1003,7 +1003,7 @@ onu okur); değişen yalnız ciroya girmemesidir. **Kartlı satış oranı** da 
 
 ## Mağazanın Kasa raporu sayfası
 
-22 Aralık 2026 (0.133.0). Kafelerin (Tuzla, Marina) listesi, formu ve metinleri aynı kaldı.
+22 Aralık 2026 (0.134.0). Kafelerin (Tuzla, Marina) listesi, formu ve metinleri aynı kaldı.
 
 ### Raporun beklendiği ilk gün
 

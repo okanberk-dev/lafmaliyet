@@ -1679,9 +1679,13 @@ açılış sayımı da (#598, 0.129.0).
 - M-P3: o şubelerin kişilerine giden e-postada ve şubenin kendi raporlarında (gün sonu, kasa raporu, fotoğraf, sabah ve
   haftalık özet; alıcı yönetici olsa da) L'Affogato markası yok; yeni İngilizce şubenin hesabı yalnız şubenin adıyla. Gönderen
   adresi ve bağlantıların alan adı değişmedi (ayrı alan adı sahibin kararı). Var olan hesapların adı Kullanıcılar'dan değişir.
-- M-P5 (dal `magaza-kasa-raporu`, 0.133.0, göç yok): mağazanın Kasa raporu sayfası; açılıştan önceki gün eksik değil, yurt dışında
+- M-P5 bitti (`magaza-kasa-raporu`, 0.134.0, göç yok): mağazanın Kasa raporu sayfası; açılıştan önceki gün eksik değil, yurt dışında
   yemek kartı ve platform adı yok, kapalı gün metinleri "mağaza" (docs/KASA-RAPORU.md › Mağazanın Kasa raporu sayfası). Onaylar'ın
   formu ve metinleri M-P6'da, sayfanın İngilizcesi dil diliminde.
+- M-P9 bitti (`magaza-urun-bul-ad`, 0.133.0, göç yok). Ürün bul'da adıyla arama, Ürünler'de harf
+  katlaması ve kasanın eşanlamlıları, "Active / Inactive", stok kodunun sonundaki nokta, aramaya uyan kategori sayaçları, Türkçe
+  sıra (docs/PERAKENDE-KATALOG.md §9.2). Eşanlamlı tablosu kasanın 0.92.0'ının kopyası: kasadaki değişince yeniden
+  kopyalanır. Stok özeti ve sayım farklarının araması da aynı kuralla.
 - Kalan panel dilimleri: M-P4 … M-P11 içinden #598'in kapatmadıkları; her dilim başlamadan kodla doğrulanır.
 
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)

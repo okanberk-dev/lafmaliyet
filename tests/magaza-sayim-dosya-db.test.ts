@@ -414,6 +414,22 @@ describe("dosyadan açılış sayımı, veritabanında", { skip: !SERVER_URL && 
     );
   });
 
+  test("stok kodu ekrandaki yazımıyla da eşlenir: sondaki nokta sayılmaz; tam eşitlik önce, iki ürün tutarsa hiçbiri", async () => {
+    await oturum(kisi.mudur);
+    const { urunOlustur } = await import("../src/server/perakende/katalog");
+    for (const [ad, sku] of [["Tek noktalı", "NKT-1."], ["İki yazım noktalı", "NKT-2."], ["İki yazım noktasız", "NKT-2"], ["Belirsiz bir", "NKT-3."], ["Belirsiz iki", "NKT-3.."]]) {
+      await urunOlustur(kisi.ana, "nairobi", { ad, sku, kategoriYolu: "Kitchen", fiyat: 250_00 }, db);
+    }
+    const an = nairobiIso(new Date(Date.now() - 5 * 60_000));
+    const dosya = csv(["NKT-1", "nkt-1.", "NKT-2", "NKT-2.", "NKT-3", "NKT-3.."].map((sku) => [null, sku, 1, an, null]));
+    const d = onizleme(await eylem.magazaSayimDosyasiOnizle("nairobi", acilis, form(dosya, "nokta.csv")), "noktalı stok kodu");
+    assert.deepEqual(
+      [2, 3, 4, 5, 6, 7].map((n) => d.satirlar.find((x) => x.satir === n)?.ad ?? null),
+      ["Tek noktalı", "Tek noktalı", "İki yazım noktasız", "İki yazım noktalı", null, "Belirsiz iki"],
+    );
+    assert.deepEqual(d.satirlar.find((x) => x.satir === 6)!.sorunlar.map((x) => x.kod), ["bilinmeyen_sku"]);
+  });
+
   test("telefon yolu açılıştan önceki anı hâlâ kırpar; gelecekteki an reddedilir", async () => {
     await oturum(kisi.personel);
     const id = randomUUID();

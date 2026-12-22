@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
+import { skuGosterimi } from "@/lib/perakende/katalog";
 import { FARK_SUZGECLERI, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
 import { degerYaz, onayMetinleri, sayiYaz, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -232,7 +233,7 @@ function satirDegeriYaz(x: FarkSatiri, para: DegerParasi, om: OnayMetinleri): st
 }
 
 function UrunHucresi({ x, om }: { x: FarkSatiri; om: OnayMetinleri }) {
-  const alt = [x.nitelik, x.barkod ?? x.sku].filter(Boolean).join(" · ");
+  const alt = [x.nitelik, x.barkod ?? (x.sku ? skuGosterimi(x.sku) : null)].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="font-medium break-words text-ink">{x.ad}</span>
