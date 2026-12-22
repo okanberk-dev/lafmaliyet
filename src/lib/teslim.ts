@@ -9,6 +9,7 @@
  */
 
 import type { ParaBicimi } from "./format";
+import { ANA_PARA_BIRIMI } from "./sube-tipi";
 
 /** "Kime" en çok bu kadar karakter (Kasadan çıkanlar'ın Kime alanı ve AsilPOS'un alıcısıyla aynı sınır) */
 export const HANDED_TO_MAX = 60;
@@ -96,9 +97,42 @@ export function ledgerByRecipient(rows: readonly HandoverRow[]): { to: string | 
   return [...map.values()].sort((a, b) => (a.to === null ? 1 : 0) - (b.to === null ? 1 : 0) || b.amount - a.amount);
 }
 
-/** Defterin toplamı */
+/** Defterin toplamı (tek para biriminin satırları; birden çok para biriminde `ledgerByCurrency`) */
 export function ledgerTotal(rows: readonly HandoverRow[]): number {
   return Math.round(rows.reduce((a, r) => a + r.amount, 0) * 100) / 100;
+}
+
+/** Defterin bir para birimi: satırları, toplamı ve alana göre özeti; `subeler` satırların şubeleri (ilk görüldüğü sırayla) */
+export interface LedgerCurrency {
+  /** Şubesi kütükte olmayan satırlar null (tutar "—") */
+  birim: string | null;
+  subeler: string[];
+  count: number;
+  total: number;
+  byRecipient: ReturnType<typeof ledgerByRecipient>;
+}
+
+/**
+ * Defterin para birimleri: farklı para birimleri toplanmaz (docs/PARA-BICIMI.md), aynı kişinin aldığı lira ile şilin de.
+ * Önce ana para birimi, sonra koduna göre öbürleri, en sonda bilinmeyen. Tek para biriminde tek grup, sayılar
+ * `ledgerTotal` ve `ledgerByRecipient` ile aynı
+ */
+export function ledgerByCurrency(rows: readonly HandoverRow[], birimOf: (branchId: string) => string | null): LedgerCurrency[] {
+  const gruplar = new Map<string | null, HandoverRow[]>();
+  for (const r of rows) {
+    const birim = birimOf(r.branchId);
+    gruplar.set(birim, [...(gruplar.get(birim) ?? []), r]);
+  }
+  const sira = (b: string | null) => (b === null ? "2" : b === ANA_PARA_BIRIMI ? "0" : `1${b}`);
+  return [...gruplar]
+    .sort(([a], [b]) => sira(a).localeCompare(sira(b)))
+    .map(([birim, satirlar]) => ({
+      birim,
+      subeler: [...new Set(satirlar.map((r) => r.branchId))],
+      count: satirlar.length,
+      total: ledgerTotal(satirlar),
+      byRecipient: ledgerByRecipient(satirlar),
+    }));
 }
 
 /** Kayıtlı raporun döküm satırı: "Sayımdan sonra teslim 2.000 ₺ · Kime: Okan" */

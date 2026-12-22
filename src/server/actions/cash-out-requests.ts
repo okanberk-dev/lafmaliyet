@@ -1,6 +1,5 @@
 "use server";
 
-import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -11,14 +10,11 @@ import { PHOTO_KIND_LABEL } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel } from "@/lib/roles";
-import { CASH_REQUEST_TEXT } from "@/lib/cash-requests";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requireCan } from "@/server/auth/dal";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formTillBranch, withBranchScope } from "@/server/branch-scope";
 import { attachCashOutReceiptCore, proposeCashOutChange, proposePhotoRemoval, reviewCashOutRequestCore, reviewPhotoRemovalCore } from "@/server/cash-outs/requests";
-import { getDb, schema as s } from "@/server/db";
+import { getDb } from "@/server/db";
 import { kayitParasi } from "@/server/para";
 import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
@@ -72,8 +68,6 @@ export async function requestCashOutChange(input: z.input<typeof changeSchema>) 
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
     const data = changeSchema.parse(input);
     const till = await formTillBranch(data.branchId);
-    // İstek Onaylar'a gider: Onaylar şubenin para biriminde açık değilse (yabancı para birimli şube) açılmaz
-    await paraAcikOlmali("/panel/onaylar", till, CASH_REQUEST_TEXT.foreignCurrency);
     const out = await withBranchScope(till, () => proposeCashOutChange(getDb(), asActor(me, "staff"), data));
     pushNewRequest(out);
     if (out.created || out.row.version > 1) {
@@ -107,14 +101,6 @@ export async function requestPhotoRemoval(input: z.input<typeof removalSchema>) 
     const me = await requireCan("kayit.yaz");
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
     const data = removalSchema.parse(input);
-    // Fotoğrafın raporunun şubesi: Onaylar o şubenin para biriminde açık değilse istek açılmaz (bekleyip kalırdı)
-    const [link] = await getDb()
-      .select({ branchId: s.cashReports.branchId })
-      .from(s.cashReportPhotos)
-      .innerJoin(s.cashReports, eq(s.cashReports.id, s.cashReportPhotos.reportId))
-      .where(eq(s.cashReportPhotos.photoId, data.photoId))
-      .limit(1);
-    if (link) await paraAcikOlmali("/panel/onaylar", link.branchId, CASH_REQUEST_TEXT.foreignCurrency);
     const out = await proposePhotoRemoval(getDb(), asActor(me, "staff"), data);
     pushNewRequest(out);
     if (out.created) {
@@ -153,13 +139,14 @@ export async function reviewCashOutRequest(input: z.input<typeof reviewSchema>) 
     if (out.status === "rejected") {
       await logActivity(me, "Kasa isteği reddedildi", `${out.request.title} (${out.request.requestedByName} istedi)${note}`);
     } else if (out.op === "sil") {
-      // Onaylar Türk lirasıyla (yabancı para birimli şubede istek açılmaz: requestCashOutChange)
-      await logActivity(me, "Kasadan çıkan silindi", [longDateTR(out.snapshot.date), cashOutLabel(out.snapshot), ANA_PARA_BICIMI.money(out.snapshot.amount), who].join(" · ") + note);
+      // Tutarlar satırın şubesinin para biriminde
+      const { money } = await kayitParasi(out.branchId);
+      await logActivity(me, "Kasadan çıkan silindi", [longDateTR(out.snapshot.date), cashOutLabel(out.snapshot), money(out.snapshot.amount), who].join(" · ") + note);
     } else {
       await logActivity(
         me,
         out.op === "ekle" ? "Kasadan çıkan" : "Kasadan çıkan düzeltildi",
-        [longDateTR(out.date), lineText(out.line, ANA_PARA_BICIMI), out.line.photoId ? "fişli" : null, out.expenseId !== null ? "harcamalara yazıldı" : null, who].filter(Boolean).join(" · ") + note,
+        [longDateTR(out.date), lineText(out.line, await kayitParasi(out.branchId)), out.line.photoId ? "fişli" : null, out.expenseId !== null ? "harcamalara yazıldı" : null, who].filter(Boolean).join(" · ") + note,
       );
     }
     refresh();

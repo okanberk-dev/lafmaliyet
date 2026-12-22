@@ -22,11 +22,13 @@ import {
   handedToInputOf,
   handedToMissing,
   handedToName,
+  ledgerByCurrency,
   ledgerByRecipient,
   ledgerTotal,
   sortLedger,
   type HandoverRow,
 } from "../src/lib/teslim";
+import { paraBicimi } from "../src/lib/format";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const plain = (t: string) => t.replace(/ /g, " ");
@@ -97,6 +99,34 @@ test("defter: yeni gün üstte; alıcıya göre toplam (harf farkı aynı kişi)
   );
 });
 
+test("defter: para birimleri toplanmaz; aynı kişinin lirası ile şilini ayrı, tek para biriminde bugünkü sayılar", () => {
+  const birim: Record<string, string> = { tuzla: "TRY", marina: "TRY", nairobi: "KES", mombasa: "KES" };
+  const birimOf = (id: string) => birim[id] ?? null;
+  const tr = [row({ date: "2031-03-04", amount: 2_000, to: "Banka" }), row({ date: "2031-03-04", amount: 1_500, to: "Banka", branchId: "marina", ref: { report: 2 } })];
+  const ke = [
+    row({ date: "2031-03-05", amount: 45_000, to: "banka", branchId: "nairobi", kind: "gun-ici", asilpos: true, by: "AsilPOS", ref: { cashOut: 3 } }),
+    row({ date: "2031-03-03", amount: 5_000, to: "Banka", branchId: "mombasa", ref: { report: 4 } }),
+  ];
+  const g = ledgerByCurrency([...ke, ...tr, row({ date: "2031-03-01", amount: 7, branchId: "yok", ref: { report: 5 } })], birimOf);
+  assert.deepEqual(
+    g.map((x) => [x.birim, x.subeler, x.count, x.total]),
+    [
+      ["TRY", ["tuzla", "marina"], 2, 3_500],
+      ["KES", ["nairobi", "mombasa"], 2, 50_000],
+      [null, ["yok"], 1, 7],
+    ],
+    "önce ana para birimi, bilinmeyen en sonda",
+  );
+  assert.deepEqual(g[1].byRecipient.map((r) => [r.to, r.amount, r.count]), [["banka", 50_000, 2]], "alıcı yalnız kendi para biriminde toplanır");
+  assert.deepEqual(g[0].byRecipient, ledgerByRecipient(tr));
+  const tek = ledgerByCurrency(tr, birimOf);
+  assert.equal(tek.length, 1);
+  assert.equal(tek[0].total, ledgerTotal(tr));
+  assert.deepEqual(ledgerByCurrency([], birimOf), []);
+  // KES tam şilin
+  assert.equal(plain(handedOverLine(45_000, "Banka", paraBicimi("KES"))), "45.000 KES · Kime: Banka");
+});
+
 test("kayıtlı raporun metni teslimin yanında Kime'yi yazar", () => {
   assert.equal(plain(handedOverLine(2_000, "Okan", ANA_PARA_BICIMI)), "2.000 ₺ · Kime: Okan");
   assert.equal(plain(handedOverLine(2_000, null, ANA_PARA_BICIMI)), "2.000 ₺");
@@ -139,7 +169,11 @@ test("ekran: Teslim defteri yöneticinin ve müdürün (şubesinin); ⌘K'da ve 
   const data = read("src/server/data/handover-ledger.ts");
   assert.match(data, /gt\(s\.cashReports\.handedOver, 0\)/);
   assert.match(data, /eq\(s\.cashOuts\.kind, "teslim"\)/);
-  assert.match(data, /currentParaBranchWhere\(s\.cashOuts\.branchId\)/);
+  assert.match(data, /paraBranchWhere\(s\.cashReports\.branchId, scope, silinenler\)/);
+  assert.match(data, /paraBranchWhere\(s\.cashOuts\.branchId, scope, silinenler\)/);
+  // Yabancı şube "Tümü"den düşmez; toplam para birimine göre ayrılır
+  assert.match(page, /ledgerByCurrency\(rows, birimOf\)/);
+  assert.doesNotMatch(page, /ledgerTotal/);
 });
 
 test("geç raporun Teslim alan'ı: mağazanın kasasında Başka biri ve adı, kafede yalnız liste ve banka", async () => {

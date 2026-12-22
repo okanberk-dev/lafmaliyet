@@ -34,7 +34,7 @@ import { getDb } from "@/server/db";
 import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 import { wasteLock } from "@/server/waste/core";
 import type { SubeTipi } from "@/lib/sube-tipi";
-import { subeYeri, YABANCI_ZAYI_ISTEGI, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
+import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
 import { seciliPara } from "@/server/para";
 
 import { WasteDayStrip } from "./day-picker";
@@ -116,8 +116,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   const chosen = tills.find((b) => b.id === scope) ?? (tills.length === 1 ? tills[0] : null);
   const formBranches = (chosen ? [chosen] : tills).map((b) => ({ id: b.id, name: b.name }));
   // Seçili şubenin para birimi (P10b): yabancı para birimli kafede kayıtlar adetle aynen girilir; AsilPOS satırının menü
-  // değeri kasanın gün sonundan, şubenin para biriminde. Türk lirası reçeteyle hesaplanan maliyet ve Onaylar'a giden
-  // istekler (Onaylar Türk lirasıyla) orada yok
+  // değeri kasanın gün sonundan, şubenin para biriminde. Türk lirası reçeteyle hesaplanan maliyet orada yok
   const paraBirimi = kisininKapsamParasi(scope, branchRows);
   const yabanci = yabanciParada(paraBirimi);
   const header = <WasteHeader role={user.role} branch={chosen && tills.length > 1 ? chosen.name : null} tip={kisininKapsamTipi(scope, branchRows)} para={paraBirimi} />;
@@ -146,26 +145,6 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   const branchId = admin ? null : (chosen?.id ?? DEFAULT_BRANCH_ID);
   const lock = branchId ? await wasteLock(getDb(), date, branchId) : null;
   const mode = lock ? staffWasteMode(date, now, lock) : "direct";
-  // Yabancı para birimli şubede geç kayıt isteği gönderilmez (istek Onaylar'da karara bağlanır; eylem de reddeder): istek
-  // günü kapalı gün gibi, kaydı yönetici girer
-  if (mode === "request" && yabanci) {
-    return (
-      <div className="space-y-4">
-        {header}
-        {strip}
-        <EmptyState
-          icon={<CalendarX />}
-          title={YABANCI_ZAYI_ISTEGI}
-          description={`${longDateTR(date)} için kaydı yöneticiniz girer.`}
-          action={
-            <ButtonLink href="/panel/zayi" variant="secondary">
-              {WASTE_REQUEST_TEXT.backToday}
-            </ButtonLink>
-          }
-        />
-      </div>
-    );
-  }
   if (mode === "closed") {
     return (
       <div className="space-y-4">
@@ -236,12 +215,8 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
     locks.set(branchId, lock);
     for (const b of new Set(entries.map((e) => e.branchId))) if (!locks.has(b)) locks.set(b, await wasteLock(getDb(), date, b));
   }
-  // Yabancı para birimli şubede silme isteği yok (Onaylar orada kapalı; eylem de reddeder): istek kipi "none" olur
   const deleteModes: Record<number, WasteDeleteMode> = Object.fromEntries(
-    entries.map((e) => {
-      const m = lock ? staffDeleteMode(e, user, now, locks.get(e.branchId) ?? lock) : "direct";
-      return [e.id, yabanci && m === "request" ? "none" : m];
-    }),
+    entries.map((e) => [e.id, lock ? staffDeleteMode(e, user, now, locks.get(e.branchId) ?? lock) : "direct"]),
   );
   const deleteAsks: Record<number, { requestId: number; by: string; mine: boolean }[]> = {};
   for (const a of marks.deleteAsks) (deleteAsks[a.entryId] ??= []).push({ requestId: a.requestId, by: a.by, mine: a.byId === user.id });
@@ -284,8 +259,8 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
     <div className="space-y-6">
       {header}
       {strip}
-      {/* Onaylar Türk lirasıyla (para birimine bağlı ekran): yabancı para birimli şubede bağlantı çizilmez */}
-      {waiting?.count && !yabanci ? (
+      {/* Bağlantı her şubede: Onaylar isteği kendi şubesinin para biriminde gösterir */}
+      {waiting?.count ? (
         <Notice tone="warn" title={`Bu gün ${num(waiting.count)} istek onay bekliyor`} action={<NoticeLink href={`/panel/onaylar#istek-${waiting.firstId}`}>Onaylar</NoticeLink>} />
       ) : null}
       {board}

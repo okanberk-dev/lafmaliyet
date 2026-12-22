@@ -7,11 +7,19 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.137.0 (22 Aralık 2026)
 
 - Mağazanın kendi Yardım'ı var, mağazanın dilinde (yurt dışı mağazasında İngilizce). Personel mağazanın gününü adım adım okuyor: kasada günü açmak, satış ve barkod okutmak, gelen malı almak, kırılan ürünü yazmak, kasada gün sonu. Sayım, mal kabul, stok çıkışı, depo transferi, Ürün bul, telefon kamerasıyla okutma ve bilinmeyen barkod soruları da orada; düğmeler ekrandaki adlarıyla yazıyor.
-- Yönetici ve müdür ayrıca sayımı onaylamayı, açılış sayımını, ürün ve fiyat işlerini, mağazanın KDV'sini seçmeyi, dosyadan ürün yüklemeyi, stok özetini ve depoları okuyor. Yönetici bunu şube seçicide mağaza seçiliyken görüyor. Bar ekranı, reçete, zayi gibi yalnız kafede olan işler mağazanın Yardım'ında çıkmıyor.
+- Yönetici ve müdür ayrıca sayımı onaylamayı, açılış sayımını, ürün ve fiyat işlerini, mağazanın KDV'sini seçmeyi, dosyadan ürün yüklemeyi, stok özetini, depoları ve personelin isteklerini onaylamayı okuyor. Yönetici bunu şube seçicide mağaza seçiliyken görüyor. Bar ekranı, reçete, zayi gibi yalnız kafede olan işler mağazanın Yardım'ında çıkmıyor.
 - İngilizce mağazada menü hâlâ Türkçe olduğu için Yardım menüdeki her adın İngilizce karşılığını da listeliyor.
 - Şube özellikleri listesinde "Renk ve ebat" artık "sırada" değil, çalışan özellik olarak görünüyor.
 - Kafelerin Yardım'ı değişmedi.
 - Müdür hesabında Hatırlatıcılarım ve Siparişler ekranı açılırken görülen hata giderildi.
+
+## 0.136.0 (22 Aralık 2026)
+
+- Onaylar mağazada ve yurt dışı şubesinde açıldı, tutarlar şubenin kendi parasıyla yazıyor. Kasa düzeltmesi, silme, geç rapor, kasadan çıkan, kapalı gün ve zayi isteği artık orada da gönderilebiliyor; önceden "henüz gönderilemiyor" deniyordu.
+- Personelin kasa düzeltmesi ve geç raporu M-Pesa tutarını da taşıyor: kartta görünüyor, onaylayınca rapora yazılıyor. Geç rapor formunda ve "Düzeltip onayla"da da M-Pesa alanı var.
+- Teslim defteri de şubenin parasıyla. "Tümü" seçiliyken lira ile şilin toplanmıyor: her para biriminin kendi toplam kartı var. Kafelerin defteri aynı görünüyor.
+- Mağaza seçiliyken Onaylar'da kafelerin reçete, fiyat ve karaoke bölümleri çizilmiyor; bekleyen istek yoksa sayfa bunu mağazanın dilinde söylüyor.
+- Telefonda mağaza müdürünün alt menüsüne Kasa'nın yerine Onaylar geldi (Kasa menüde duruyor). Mağazanın sabah e-postası bekleyen kendi isteklerini de sayıyor.
 
 ## 0.134.0 (22 Aralık 2026)
 

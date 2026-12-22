@@ -153,7 +153,7 @@ test("AsilPOS'tan doldur: mobil para Diğer'i aşarsa doldurulmaz, bant nedenini
   }
 });
 
-test("AsilPOS'tan doldur: mobil para alanı çizilmeyen formda (geç rapor, Düzeltip onayla) doldurulmaz, farklı sayılmaz, bantta sayılmaz", async () => {
+test("AsilPOS'tan doldur: mobil para alanı çizilmeyen formda (özelliği kapalı şube) doldurulmaz, farklı sayılmaz, bantta sayılmaz", async () => {
   const { cizilenAlanlar } = await import("../src/lib/photo-read/kasa");
   const ALANLAR = ["zTotal", "cash", "other", "mobileMoney"] as const;
   assert.deepEqual(cizilenAlanlar(ALANLAR, true), [...ALANLAR]);

@@ -2,9 +2,10 @@ import "server-only";
 
 import { and, count, desc, eq, exists, gt, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, isKume, kapsamIcerir } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, isKume, kapsamIcerir, tumuMu } from "@/lib/branches";
 import { proposalGroupKey, type ProductSize, type ProposedProduct, type RequestKind, type RequestStatus } from "@/lib/recipe-change";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { ekranKapaliHatasi } from "@/server/ekran-tipi";
 import { kiskac, kumeKosulu, ortakGorunur } from "@/server/kapsam-kosulu";
 
 /**
@@ -105,8 +106,18 @@ const select = () => getDb().select(columns).from(s.recipeChangeRequests).leftJo
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
 
+/**
+ * Reçete defteri'nin kapalı olduğu şube (mağaza, yabancı para birimi) seçiliyken reçete ve yeni ürün önerisi yok: Onaylar
+ * bölümü çizmez, zil, Bugün ve asistan saymaz. Şubesi bilinmeyen öneri de kafelerindir (docs/ROLLER.md › Mağaza ile
+ * kafelerin ayrılığı). "Tümü"de kapı yok
+ */
+export async function oneriYokSubesi(scope: BranchScope): Promise<boolean> {
+  return !tumuMu(scope) && (await ekranKapaliHatasi("/panel/receteler", scope)) !== null;
+}
+
 /** Onay bekleyen öneri sayısı, iki tür birlikte; `scope` verilirse önerenin şubesine göre (`proposerScopeWhere`) */
 export async function countPendingRequests(scope: BranchScope = ALL_BRANCHES): Promise<number> {
+  if (await oneriYokSubesi(scope)) return 0;
   const [row] = await getDb()
     .select({ n: count() })
     .from(s.recipeChangeRequests)
@@ -129,6 +140,7 @@ export async function countPendingByKind(scope: BranchScope = ALL_BRANCHES): Pro
  * önerenin şubesine göre (`proposerScopeWhere`)
  */
 export async function loadReviewQueue(days = 30, scope: BranchScope = ALL_BRANCHES): Promise<{ pending: RecipeRequestRow[]; recent: RecipeRequestRow[] }> {
+  if (await oneriYokSubesi(scope)) return { pending: [], recent: [] };
   const inScope = proposerScopeWhere(scope);
   const [pending, recent] = await Promise.all([
     select()

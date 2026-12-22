@@ -147,8 +147,8 @@ describe("kişisel hatırlatıcı eylemleri: veritabanında", { skip: !SERVER_UR
 
     // Yaptım: sıradaki döneme serinin saatiyle (ertelemenin saatiyle değil)
     ok(await eylem.postponeUserReminder(ilk.id, "hour"));
-    // Gece 23:00'ten sonra "1 saat sonra" ertesi güne düşer: geri alınca beklenen gün ertelenen dönemin günüdür, bugün değil
-    const ertelenenGun = (await satir(ilk.id)).dueDate;
+    // 23.00'ten sonra bir saatlik erteleme ertesi güne düşer: geri al bugüne değil, ertelenmiş güne döner
+    const ertelenen = (await satir(ilk.id)).dueDate;
     const tamam = ok(await eylem.completeUserReminder(ilk.id));
     r = await satir(ilk.id);
     assert.ok(r.dueDate > todayTR(), `sıradaki gün: ${r.dueDate}`);
@@ -160,7 +160,7 @@ describe("kişisel hatırlatıcı eylemleri: veritabanında", { skip: !SERVER_UR
     // Geri al: tamamlamadan önceki hâl; çapa değişmez
     ok(await eylem.restoreUserReminder(ilk.id, tamam.prev));
     r = await satir(ilk.id);
-    assert.equal(r.dueDate, ertelenenGun);
+    assert.equal(r.dueDate, ertelenen);
     assert.equal(r.doneAt, null);
     assert.equal(r.anchorTime, "11:30");
 

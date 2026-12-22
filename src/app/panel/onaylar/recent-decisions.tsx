@@ -5,10 +5,11 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { dateTimeTR } from "@/lib/format";
 import { KIND_LABEL, STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
 import { isKume, tumuMu } from "@/lib/branches";
+import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranches, currentBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
-import { requestsInScope } from "@/server/staff-requests/branch";
+import { isteklerinSubeleri, requestsInScope } from "@/server/staff-requests/branch";
 import { recentDecisions } from "@/server/staff-requests/core";
 
 const TONE: Record<StaffRequestStatus, Tone> = {
@@ -28,14 +29,18 @@ const TONE: Record<StaffRequestStatus, Tone> = {
  * isteyen, karar veren, not ve durum. Satırlar sabit sütunlardan (recentDecisions; ham yük yok; kaldırılan mal siparişi
  * taslakları gelmez). Liste boşsa bölüm çizilmez; reçete önerilerinin kararları reçete bölümünde. Tek şube seçiliyken
  * yalnız o şubenin ve şubesi bilinmeyen istekler (şube ayrımı, 27 Kasım 2026; bekleyen kartlar gibi `requestsInScope`):
- * önceden Marina seçiliyken Tuzla'nın kararları da listedeydi. Süzgeçten sonra 40 satır kalsın diye fazlası okunur
+ * önceden Marina seçiliyken Tuzla'nın kararları da listedeydi. Mağaza ya da yurt dışı şubesi seçiliyken şubesi bilinmeyen
+ * istek de yok (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı; sabah e-postasıyla aynı kural): kaydı silinmiş bir kararın
+ * şubesi okunamaz ve kafenin olabilir. Süzgeçten sonra 40 satır kalsın diye fazlası okunur
  */
 export async function RecentDecisions() {
   await requireAdmin("sube");
   const db = getDb();
   const scope = await currentBranchScope();
   const read = await recentDecisions(db, 30, new Date(), tumuMu(scope) && !isKume(scope) ? 40 : 200);
-  const rows = (await requestsInScope(db, read, scope)).slice(0, 40);
+  const sube = tumuMu(scope) ? undefined : (await currentBranches()).find((b) => b.id === scope);
+  const branchOf = sube && kimlikZorunlu(sube) ? await isteklerinSubeleri(db, read) : null;
+  const rows = (branchOf ? read.filter((r) => branchOf.get(r.id) === scope) : await requestsInScope(db, read, scope)).slice(0, 40);
   if (!rows.length) return null;
   return (
     <Card>

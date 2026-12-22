@@ -59,6 +59,7 @@ export interface YardimSorusu extends Kosul {
 export const YARDIM_EKRANLARI = [
   "/panel/bugun",
   "/panel/kasa",
+  "/panel/onaylar",
   "/panel/vardiya",
   "/panel/kontrol",
   "/panel/kontrol/gecmis",
@@ -108,6 +109,7 @@ export type SoruKimligi =
   | "acilis-sayimi"
   | "sayim-dosya"
   | "sayim-onay"
+  | "istek-onay"
   | "belge-durumu"
   | "cikis-tamamla"
   | "stok-ozeti"
@@ -170,6 +172,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "acilis-sayimi", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
       { id: "sayim-dosya", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-onay", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
+      { id: "istek-onay", kime: "yetkili", ekran: "/panel/onaylar", bag: ["/panel/onaylar"] },
       { id: "cikis-tamamla", kime: "yetkili", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
       { id: "belge-durumu", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "stok-ozeti", kime: "yetkili", ekran: MAGAZA_STOK_YOLU, bag: [MAGAZA_STOK_YOLU] },
@@ -409,6 +412,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Sayımı onaylamak",
         c: "Fark hazır olunca {yol:/panel/magaza/sayim} ekranında **İncele ve onayla**. Önce **Fark olan** ve **İki kez sayılmış olabilir** süzgeçlerine bakın, gerekirse **Saymaya devam** ile yeniden okutturun. Sayılmayan ürünler için seçim zorunludur: **Değiştirme** stoklarını korur, **Sıfırla** sıfıra indirir. **Onayla** stoğu kasada değiştirir; kasa uygulayana dek **Geri çek** açıktır. Farkın para değerini yalnız yönetici görür.",
       },
+      "istek-onay": {
+        s: "Personelin isteklerini onaylamak",
+        c: "Personelin kasa raporuyla ilgili istekleri (düzeltme, geç rapor, kasadan çıkan, kapalı gün) {yol:/panel/onaylar} ekranında bekler; tutarlar mağazanın para birimindedir. Kartı okuyun, **Onayla** ya da **Reddet**. Geç raporda tutar yanlışsa **Düzeltip onayla**.",
+      },
       "belge-durumu": {
         s: "Belge kasada bekliyor",
         c: "Tamamlanan belge **Kasaya gidiyor** durumundadır, kasa uygulayınca **Uygulandı** olur. Uzun sürerse kasa bilgisayarının açık ve internete bağlı olduğuna bakın; satırda bekleme nedeni yazar (ör. ürünün kasada karşılığı yok). Kasa uygulamadan önce **Geri çek** ile vazgeçilir, uygulandıktan sonra düzeltme yeni belgeyle yapılır. Kasa deneme kipindeyken uygulanan belge gerçek stoğu değiştirmez.",
@@ -494,6 +501,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     ekranAdi: {
       "/panel/bugun": "Bugün",
       "/panel/kasa": "Kasa raporu",
+      "/panel/onaylar": "Onaylar",
       "/panel/vardiya": "Vardiya",
       "/panel/kontrol": "Kontrol listeleri",
       "/panel/kontrol/gecmis": "Kontrol listeleri › Geçmiş",
@@ -658,6 +666,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Approving a count",
         c: "When the difference is ready open **Stock count** and press **Review and approve**. Look at **With a difference** and **May be counted twice** first; if something looks wrong, **Reopen count** and have it scanned again. You must choose what happens to products that weren't counted: **Keep** leaves their stock, **Set to zero** clears it. **Approve** changes stock at the till; **Withdraw** works until the till applies it. Only administrators see the value of the difference.",
       },
+      "istek-onay": {
+        s: "Approving staff requests",
+        c: "Staff requests about the cash report (corrections, late reports, cash taken out, closed days) wait in {yol:/panel/onaylar} in the menu, in the store's currency. Read the card, then press **Onayla** (approve) or **Reddet** (reject). If an amount in a late report is wrong, press **Düzeltip onayla** (correct and approve).",
+      },
       "belge-durumu": {
         s: "A document is waiting for the till",
         c: "A completed document says **Going to the till** and changes to **Applied** when the till has taken it in. If it takes long, check that the till computer is on and online; the line says why it is waiting (e.g. a product has no match at the till). Until it is applied you can **Withdraw** it; after that, correct it with a new document. Documents applied while the till is in training mode don't change real stock.",
@@ -743,6 +755,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     ekranAdi: {
       "/panel/bugun": "Today",
       "/panel/kasa": "Cash report",
+      "/panel/onaylar": "Approvals",
       "/panel/vardiya": "Rota",
       "/panel/kontrol": "Checklists",
       "/panel/kontrol/gecmis": "Checklist history",
