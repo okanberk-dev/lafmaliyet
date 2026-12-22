@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import ExcelJS from "exceljs";
 import postgres from "postgres";
@@ -183,11 +183,12 @@ describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar"
   };
   type Sonuc = { ok: true; data: unknown } | { ok: false; error: string };
   /** Eylem reddedilir: metin beklenen (verildiyse), öbür şubenin adı ya da izi yok */
-  const ret = async (p: Promise<unknown>, beklenen: string | null, ne: string) => {
+  const ret = async (p: Promise<unknown>, beklenen: string | RegExp | null, ne: string) => {
     const r = (await p) as Sonuc;
     assert.equal(r.ok, false, ne);
     if (r.ok) return;
-    if (beklenen !== null) assert.equal(r.error, beklenen, ne);
+    if (beklenen instanceof RegExp) assert.match(r.error, beklenen, ne);
+    else if (beklenen !== null) assert.equal(r.error, beklenen, ne);
     assert.doesNotMatch(r.error, /IZ-|nairobi|marina|tuzla/i, `${ne}: metin şubeyi söylemez`);
   };
   const gecer = async (p: Promise<unknown>, ne: string) => {
@@ -410,7 +411,7 @@ describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar"
     const hedef = { cardId: 1 };
     const once = await butunKayitlar();
     await signIn("t");
-    await ret(fiyat.setBranchPrice({ branch: "tuzla", siteMenuId: "latte", effectiveFrom: new Date().toISOString(), M: 10, immediate: true }), YAZIM, "ana şubenin fiyatı tabandır");
+    await ret(fiyat.setBranchPrice({ branch: "tuzla", siteMenuId: "latte", effectiveFrom: new Date().toISOString(), M: 10, immediate: true }), /son listesinde yok/, "hangi şubeleri etkilediği bilinmeyen kalem yazılmaz");
     for (const k of ["t", "l"] as const) {
       await signIn(k);
       await kapida(cari.dismissCashOut({ cashOutId: kayit[GORUR[k][0]].cikan }), `${k} cari`);
@@ -541,5 +542,67 @@ describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar"
     await signIn("genel");
     const hepsi = await metniOku(await disa.GET(istek(`/api/export?ay=${ay}`)));
     for (const x of [/IZ-tuzla/, /IZ-marina/, /IZ-ortak/, /IZ-bulgu/, /\[Hammaddeler\]/, /bütün şubeler ve laffogato\.net/]) assert.match(hepsi, x);
+  });
+
+  test("kapalı ekrana bağlantı çizilmez: Genel bakış, Fiyatlar, Onaylar ve fatura kalemleri; ekranı açık olan yöneticide çizilir", async () => {
+    const { NextRequest } = await import("next/server");
+    const kalem = await import("../src/app/api/faturalar/[id]/kalemler/route");
+    // Çözülmüş ağaçta eşzamanlı bileşenler (kart, başlık) prop'uyla durur; Onaylar'ın düğmesi yüklenme yerinde (Suspense)
+    // herkeste bir kez çizili, kapı açıksa ikinci kez
+    const EKRANLAR: [string, RegExp, number][] = [
+      ["page", /"urunlerAcik":true/g, 0],
+      ["urunler/fiyatlar/page", /"urunlerAcik":true/g, 0],
+      ["onaylar/page", /"\/panel\/receteler(?:\?[^"]*)?"/g, 1],
+    ];
+    const cizer = async (k: Key) => {
+      const out: boolean[] = [];
+      for (const [modul, adres, yuklenirken] of EKRANLAR) {
+        const r = await sayfa(k, null, modul);
+        assert.ok("agac" in r, `${k} ${modul}`);
+        out.push((r.agac.match(adres)?.length ?? 0) > yuklenirken);
+      }
+      await signIn(k);
+      const r = await kalem.GET(new NextRequest("http://localhost/x"), { params: Promise.resolve({ id: String(kayit.tuzla.fatura) }) });
+      const { acik } = (await r.json()) as { acik: { hammaddeler: boolean; parasut: boolean } };
+      return [...out, acik.hammaddeler, acik.parasut];
+    };
+    // Tek kafe; sonra iki kafe, online kanal onun değil
+    assert.deepEqual(await cizer("t"), [false, false, false, false, false]);
+    await db.insert(s.userBranchScopes).values({ userId: ids.t, branchId: "marina" });
+    try {
+      assert.deepEqual(await cizer("t"), [false, false, false, false, false]);
+    } finally {
+      await db.delete(s.userBranchScopes).where(and(eq(s.userBranchScopes.userId, ids.t), eq(s.userBranchScopes.branchId, "marina")));
+    }
+    assert.deepEqual(await cizer("n"), [true, true, true, true, true]);
+    assert.deepEqual(await cizer("genel"), [true, true, true, true, true]);
+  });
+
+  test("çalışma takvimi: Tuzla onun değilken Tümü'de ve online kanalda kendi şubesinin açık günü ve akşam saati", async () => {
+    const { loadModel } = await import("../src/server/data/dataset");
+    const { loadToday } = await import("../src/server/data/today");
+    const takvim = async (k: Key, cerez: string) => olarak(k, cerez, async (me) => [(await loadModel()).settings.acikGun, (await loadToday(me)).facts.eveningHour]);
+    const scopes = async (subeler: string[]) => {
+      await db.delete(s.userBranchScopes).where(eq(s.userBranchScopes.userId, ids.t));
+      await db.insert(s.userBranchScopes).values(subeler.map((branchId) => ({ userId: ids.t, branchId })));
+    };
+    await db.insert(s.branchSettings).values([
+      { branchId: "tuzla", grp: "isletme.takvim", value: { openDays: 11, eveningHour: 17 }, updatedBy: "Deneme" },
+      { branchId: "marina", grp: "isletme.takvim", value: { openDays: 22, eveningHour: 21 }, updatedBy: "Deneme" },
+    ]);
+    try {
+      await scopes(["marina", "online"]);
+      for (const cerez of [ALL_BRANCHES, "online", "marina", "tuzla"]) assert.deepEqual(await takvim("t", cerez), [22, 21], cerez);
+      await scopes(["tuzla", "marina"]);
+      assert.deepEqual(await takvim("t", ALL_BRANCHES), [11, 17]);
+      assert.deepEqual(await takvim("t", "marina"), [22, 21]);
+      for (const k of ["n", "genel"] as const) {
+        assert.deepEqual(await takvim(k, ALL_BRANCHES), [11, 17], k);
+        assert.deepEqual(await takvim(k, "online"), [11, 17], k);
+      }
+    } finally {
+      await db.delete(s.branchSettings).where(eq(s.branchSettings.grp, "isletme.takvim"));
+      await scopes(["tuzla"]);
+    }
   });
 });

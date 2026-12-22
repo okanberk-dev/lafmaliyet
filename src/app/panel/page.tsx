@@ -811,6 +811,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             month={month}
             months={yearMonths}
             para={para}
+            urunlerAcik={satirAcik(me, "/panel/urunler")}
           />
         </div>
 
@@ -1296,6 +1297,7 @@ function CostCard({
   month,
   months,
   para,
+  urunlerAcik,
 }: {
   className?: string;
   recipeRatio: number | null;
@@ -1308,6 +1310,8 @@ function CostCard({
   month: string;
   months: YearMonth[];
   para: ParaBicimi;
+  /** Ürünler ekranı kişiye açık mı: değilse sayılar bağlantısız */
+  urunlerAcik: boolean;
 }) {
   const gaugeTone = recipeRatio === null ? "brand" : recipeRatio > target + 0.1 ? "bad" : recipeRatio > target ? "warn" : "brand";
   const segTone = (m: YearMonth): "good" | "bad" | "empty" => (!m.active ? "empty" : m.profit < 0 ? "bad" : "good");
@@ -1349,8 +1353,8 @@ function CostCard({
             <InfoTip text={`Hedef maliyet oranı %${num(target * 100)}. Önerilen fiyat maliyetin hedef orana denk geldiği, 5 ₺'ye yuvarlanmış fiyattır.`} />
           </h3>
           <div className="grid grid-cols-2 gap-3">
-            <CountLink href="/panel/urunler?durum=Düşük kâr" value={lowCount} label="ürün “Düşük kâr”" tone="bad" />
-            <CountLink href="/panel/urunler?durum=Dikkat" value={attentionCount} label="ürün “Dikkat”" tone="warn" />
+            <CountLink href={urunlerAcik ? "/panel/urunler?durum=Düşük kâr" : null} value={lowCount} label="ürün “Düşük kâr”" tone="bad" />
+            <CountLink href={urunlerAcik ? "/panel/urunler?durum=Dikkat" : null} value={attentionCount} label="ürün “Dikkat”" tone="warn" />
           </div>
         </div>
 
@@ -1389,18 +1393,21 @@ function CostCard({
   );
 }
 
-function CountLink({ href, value, label, tone }: { href: string; value: number; label: string; tone: "bad" | "warn" }) {
+/** Sayı ve gittiği liste; `href` null: ekran kişiye kapalı, yalnız sayı */
+function CountLink({ href, value, label, tone }: { href: string | null; value: number; label: string; tone: "bad" | "warn" }) {
+  const sayi = (
+    <span className="min-w-0">
+      <span className={cn("block text-2xl leading-7 font-semibold tracking-tight tabular", value ? (tone === "bad" ? "text-bad" : "text-warn") : "text-ink")}>{value}</span>
+      <span className="text-xs text-ink-mute">{label}</span>
+    </span>
+  );
+  if (href === null) return <div className="rounded-card bg-surface px-3.5 py-3 ring-1 ring-line">{sayi}</div>;
   return (
     <Link
       href={href}
       className="group flex items-center justify-between gap-2 rounded-card bg-surface px-3.5 py-3 ring-1 ring-line transition-shadow outline-none hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50"
     >
-      <span className="min-w-0">
-        <span className={cn("block text-2xl leading-7 font-semibold tracking-tight tabular", value ? (tone === "bad" ? "text-bad" : "text-warn") : "text-ink")}>
-          {value}
-        </span>
-        <span className="text-xs text-ink-mute">{label}</span>
-      </span>
+      {sayi}
       <ArrowRight size={16} className="shrink-0 text-ink-quiet transition-colors group-hover:text-ink" aria-hidden="true" />
     </Link>
   );

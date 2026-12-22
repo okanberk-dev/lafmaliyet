@@ -3,6 +3,7 @@ import { connection } from "next/server";
 
 import type { InvoiceLinesResponse } from "@/lib/invoice-lines";
 import { can } from "@/lib/roles";
+import { acikAdres } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { getDb, schema as s } from "@/server/db";
@@ -58,6 +59,7 @@ export const GET = kapsamliRota(async function GET(_request: Request, { params }
     }),
     source: rows.length ? (rows[0].externalId.startsWith("ubl:") ? "ubl" : "parasut") : null,
     pending: Boolean(inv.eInvoiceId && !inv.externalId && !inv.ublReadAt),
+    acik: { hammaddeler: acikAdres(me, "/panel/hammaddeler") !== null, parasut: acikAdres(me, "/panel/parasut") !== null },
   };
   return Response.json(body, { headers: { "Cache-Control": "private, no-store" } });
 });

@@ -62,7 +62,7 @@ import { seciliPara } from "@/server/para";
 import { readOrdersSnapshot, readOrdersState, type OrdersSnapshot, type OrdersSyncState } from "@/server/site-orders/sync";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { kisininKapsamParasi } from "@/server/ekran-tipi";
-import { istekKapsamda, kapsamliKisiOf, ortakGorunur } from "@/server/kapsam-kosulu";
+import { istekKapsamda, kapsamliKisiOf, ortakGorunur, takvimSubesi } from "@/server/kapsam-kosulu";
 import { pendingByKindInScope } from "@/server/staff-requests/branch";
 
 import { opsFacts } from "./today-ops";
@@ -360,7 +360,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
   // Kör kasa (bulgu 0): personelin AsilPOS günü raporu sayımsız (fark satırda yok)
   const cashP = channel ? Promise.resolve(null) : safe(tillScoped(() => cashReportsBetween(c.yesterday, c.day).then((r) => blindForStaff(r, cashAudience(user.role)))));
   // Kasa raporunun beklendiği saat seçili şubenin (şube ayarı isletme.takvim; "Tümü"de ve online kanalda varsayılan şubenin)
-  const eveningHourP = safe(resolveBranchSetting(CALENDAR_GROUP, karaokeScope).then((r) => r.value.eveningHour));
+  const eveningHourP = safe(resolveBranchSetting(CALENDAR_GROUP, takvimSubesi(karaokeScope, featureRows)).then((r) => r.value.eveningHour));
   // "Tümü"de kasa satırları her kasanın kendi saatiyle (zil gibi kasa kasa)
   const tillHoursP = safe(viewP.then((v) => (v?.tills?.length ? resolveForTills(CALENDAR_GROUP) : null)));
   const [reports, firstDate, view, tillFirsts, tillClosed, stock, due, sessions, orders, checklists, closed, ops, own, asilposSwitch, switchRaw, noCounts] = await Promise.all([

@@ -46,6 +46,7 @@ export function InvoiceLines({ invoiceId, invoiceNet, categories, category }: { 
   if (state.status === "ok" && !state.data.lines.length && !state.data.pending) return null;
 
   const lines = state.status === "ok" ? state.data.lines : [];
+  const acik = state.status === "ok" ? state.data.acik : { hammaddeler: false, parasut: false };
   const shown = open ? lines : lines.slice(0, FIRST);
   const sum = linesTotal(lines, invoiceNet);
   const linked = lines.filter((l) => l.ingredient).length;
@@ -81,9 +82,11 @@ export function InvoiceLines({ invoiceId, invoiceNet, categories, category }: { 
       ) : !lines.length ? (
         <p className="mt-2 text-xs text-pretty text-ink-mute">
           Kalemler sıradaki Paraşüt eşitlemesinde e-fatura belgesinden okunacak.{" "}
-          <Link href="/panel/parasut" className="font-medium text-ink underline-offset-2 hover:underline">
-            Şimdi okumak için Paraşüt sayfası →
-          </Link>
+          {acik.parasut ? (
+            <Link href="/panel/parasut" className="font-medium text-ink underline-offset-2 hover:underline">
+              Şimdi okumak için Paraşüt sayfası →
+            </Link>
+          ) : null}
         </p>
       ) : (
         <>
@@ -109,12 +112,16 @@ export function InvoiceLines({ invoiceId, invoiceNet, categories, category }: { 
                   {l.ingredient ? (
                     <p className="mt-1 text-xs text-ink-soft">
                       <Link2 size={12} className="mr-1 inline align-[-2px] text-good" aria-hidden="true" />
-                      <Link href={`/panel/hammaddeler?ara=${encodeURIComponent(l.ingredient.name)}`} className="font-medium text-ink hover:underline pointer-coarse:py-3.5">
-                        {l.ingredient.name}
-                      </Link>
+                      {acik.hammaddeler ? (
+                        <Link href={`/panel/hammaddeler?ara=${encodeURIComponent(l.ingredient.name)}`} className="font-medium text-ink hover:underline pointer-coarse:py-3.5">
+                          {l.ingredient.name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium text-ink">{l.ingredient.name}</span>
+                      )}
                       {price ? <span className="tabular text-ink-mute"> · bu faturada {tl2(price.value)}/{price.per}</span> : null}
                     </p>
-                  ) : linkable ? (
+                  ) : linkable && acik.parasut ? (
                     <Link href={`/panel/parasut?ara=${encodeURIComponent(l.productName)}&durum=bekleyen`} className="mt-1 inline-flex items-center gap-1 text-xs text-info hover:underline pointer-coarse:min-h-11">
                       <Link2 size={12} aria-hidden="true" /> Hammaddeye bağla
                     </Link>
