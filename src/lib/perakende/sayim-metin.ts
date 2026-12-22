@@ -43,6 +43,21 @@ export interface SayimMetinleri {
   aciliyor: string;
   kategoriSecin: string;
   acmaHatasi: Record<string, string>;
+  /** İç depolar: sayılan yer (yalnız depo seçilebilirken çizilir), varsayılan yerin adı, açılış sayımında kilit notu */
+  sayilanYer: string;
+  magaza: string;
+  acilisMagazada: string;
+  /** Mağazada uygulanmış sayım yokken açılış sayımı olmayan sayım: uyarı (açarken, sayarken, onayda) ve çevirme */
+  acilisDegil: {
+    uyari: string;
+    /** Sayım aç: yetkiliye ne yapacağı, sayana kimin açacağı */
+    isaretle: string;
+    yetkiliAcar: string;
+    cevir: string;
+    cevriliyor: string;
+    baslik: string;
+    aciklama: string;
+  };
   // Sayım ekranı
   okutmayaKapali: string;
   bolumEtiket: string;
@@ -144,6 +159,18 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
       acilis_uygulanmis: "Bu mağazada uygulanmış bir sayım var: açılış sayımı yalnız ilk sayımdır.",
       sube_kapali: "Kapalı şubede sayım açılmaz.",
       genel: "Sayım açılamadı. Yeniden deneyin.",
+    },
+    sayilanYer: "Sayılan yer",
+    magaza: "Mağaza",
+    acilisMagazada: "Açılış sayımı yalnız Mağaza'da yapılır",
+    acilisDegil: {
+      uyari: "Bu açılış sayımı değil. Onaylanınca açılış sayımı ve dosyadan yükleme kapanır.",
+      isaretle: "Mağazanın ilk sayımıysa Tam sayım'ı seçip Açılış sayımı'nı işaretleyin.",
+      yetkiliAcar: "Mağazanın ilk sayımıysa açılış sayımını yönetici ya da müdür açar.",
+      cevir: "Açılış sayımına çevir",
+      cevriliyor: "Çevriliyor…",
+      baslik: "Açılış sayımına çevrilsin mi?",
+      aciklama: "Okutulanlar kalır. Kasanın stoğu bu sayımla kurulur, farkı kayıp sayılmaz; sayım sürerken dosyadan da yüklenebilir. Geri çevrilemez.",
     },
     okutmayaKapali: "Bu sayım okutmaya kapalı: yeni okutma yazılmaz.",
     bolumEtiket: "Bölüm (raf, reyon)",
@@ -270,6 +297,18 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
       acilis_uygulanmis: "This store already has an applied count: an opening count can only be the first one.",
       sube_kapali: "Counts can't be started in a closed branch.",
       genel: "Couldn't start the count. Try again.",
+    },
+    sayilanYer: "Location to count",
+    magaza: "Shop floor",
+    acilisMagazada: "An opening count is only done on the shop floor",
+    acilisDegil: {
+      uyari: "This is not the opening count. Once it is approved, the opening count and loading from a file are closed.",
+      isaretle: "If this is the store's first count, choose Full count and tick Opening count.",
+      yetkiliAcar: "If this is the store's first count, an admin or a manager starts the opening count.",
+      cevir: "Make it the opening count",
+      cevriliyor: "Changing…",
+      baslik: "Make this the opening count?",
+      aciklama: "Everything scanned stays. The till's stock is set from this count and its differences aren't treated as losses; while counting you can also load counts from a file. This can't be undone.",
     },
     okutmayaKapali: "This count is closed: new scans aren't recorded.",
     bolumEtiket: "Section (shelf, aisle)",

@@ -3,7 +3,8 @@
 // kilitli personel) gider. Şubenin öbür personeli (ortak tablette sırayla giren baristalar), müdürü, muhasebeci ve
 // yönetici bağlantıyı almaz: içindeki kod tek kullanımlıktır ve kasanın eşitleme anahtarını verir
 // (POST /api/asilpos/kurulum › redeemInstallCode). Kasa kodu verince kart "Kasa kuruldu" der, bağlantı kalkar; bağlantı
-// yeni bir adrese gönderilince kart eski hesaptan kalkar, yeni adresin hesabına geçer.
+// yeni bir adrese gönderilince kart eski hesaptan kalkar, yeni adresin hesabına geçer. Mağaza ve yurt dışı şubesi kurulumda
+// Uzaktan'a kendi anahtarıyla bağlanır (docs/ASILPOS.md › Şubenin Uzaktan anahtarı).
 //
 // Kendi geçici şubesini (Marina'nın gerçek bağlantıları iptal olmasın) ve kullanıcılarını açar, sonunda siler.
 // ASILPOS_KURULUM_TEST_DATABASE_URL verilmezse atlanır (migration'ları uygulanmış yerel veritabanı).
@@ -16,6 +17,7 @@ import { after, before, describe, test } from "node:test";
 
 import { eq, inArray } from "drizzle-orm";
 
+import { TEL_UZAK_ADRES_ENV, TEL_UZAK_ANAHTAR_ENV } from "../src/lib/asilpos/eski-adlar";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -123,5 +125,45 @@ describe("Hesabım'daki AsilPOS kurulumu kartı: veritabanında", { skip: !URL &
     assert.deepEqual(r1.body.kimlik, { isletme: "Örnek İşletme", adres: "Adres (uydurma)" });
     assert.equal("isletme" in r1.body, false, "üst düzey isletme DS-8 işletme profiline ayrılmış");
     await yaz({ isletme: null, adres: null, telefon: null, fisUst: null, fisAlt: null });
+  });
+
+  test("kurulum yanıtında Uzaktan anahtarı şubenin tipine göre: mağaza ve yurt dışında şubenin kendi anahtarı, tanımlı değilse çift yok; kafede ortak çift", async () => {
+    const { subeAnahtarAdi } = await import("../src/lib/asilpos/uzaktan-anahtari");
+    const ad = subeAnahtarAdi(branchId)!;
+    const ORTAK = "c".repeat(40);
+    const SUBE = "n".repeat(44);
+    const eskiEnv = { ...process.env };
+    const tip = (country: string, businessType: "kafe" | "perakende") => db.update(s.branches).set({ country, businessType }).where(eq(s.branches.id, branchId));
+    const kur = async () => {
+      const { raw } = await kurulum.issueInstallCode(db, { branchId, email: users.yeni.email, by: null });
+      const r = await kurulum.redeemInstallCode(raw, db);
+      assert.ok(r.status === 200, JSON.stringify(r.body));
+      return r.body;
+    };
+    Object.assign(process.env, { ASILPOS_CLOUD_URL: "https://uzaktan.ornek.invalid", ASILPOS_CLOUD_SECRET: ORTAK });
+    try {
+      const kafe = await kur();
+      assert.equal(kafe.baglanti[TEL_UZAK_ANAHTAR_ENV], ORTAK, "kafe bugünkü gibi");
+      assert.equal(await kurulum.uzaktanAnahtariBekliyor(db, branchId), false);
+
+      await tip("KE", "perakende");
+      const kenya = await kur();
+      assert.deepEqual(Object.keys(kenya.baglanti), ["LAFMALIYET_URL", "LAFMALIYET_SYNC_SECRET"]);
+      assert.ok(!JSON.stringify(kenya).includes(ORTAK), "yalnız şubenin kendi değerleri");
+      assert.equal(kenya.baglanti.LAFMALIYET_SYNC_SECRET, kafe.baglanti.LAFMALIYET_SYNC_SECRET, "şubenin kasa anahtarı değişmez");
+      assert.equal(await kurulum.uzaktanAnahtariBekliyor(db, branchId), true, "Hesabım kartı beklenen anahtarı söyler");
+
+      process.env[ad] = SUBE;
+      const anahtarli = await kur();
+      assert.deepEqual(anahtarli.baglanti, { ...kenya.baglanti, [TEL_UZAK_ADRES_ENV]: "https://uzaktan.ornek.invalid", ASILPOS_CLOUD_SUBE_SECRET: SUBE });
+      assert.ok(!JSON.stringify(anahtarli).includes(ORTAK));
+      assert.equal(await kurulum.uzaktanAnahtariBekliyor(db, branchId), false);
+    } finally {
+      for (const k of ["ASILPOS_CLOUD_URL", "ASILPOS_CLOUD_SECRET", ad]) {
+        if (eskiEnv[k] === undefined) delete process.env[k];
+        else process.env[k] = eskiEnv[k];
+      }
+      await tip("TR", "kafe");
+    }
   });
 });

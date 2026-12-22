@@ -12,6 +12,7 @@
 
 import type { BranchFeature } from "../branch-features";
 import { isTuruOf, type SubeTipi } from "../sube-tipi";
+import { fisTuruMu, type FisTuru } from "./mal-kabul";
 
 export const MAGAZA_YOLU = "/panel/magaza";
 export const MAGAZA_SAYIM_YOLU = "/panel/magaza/sayim";
@@ -25,6 +26,9 @@ export const MAGAZA_URUN_BUL_YOLU = "/panel/magaza/urun-bul";
 export const MAGAZA_ICE_AKTAR_YOLU = "/panel/magaza/urunler/ice-aktar";
 /** Stok özeti (KP-24a; stok.onay): kasanın son bildirdiği kalan, tükenen ve eksiye düşen; para değeri yalnız yöneticide */
 export const MAGAZA_STOK_YOLU = "/panel/magaza/stok";
+/** İç depolar (stok.onay) ve depo transferi (stok.say): yalnız İç depolar özelliği açıkken (docs/MAGAZA-STOK.md › İç depolar) */
+export const MAGAZA_DEPOLAR_YOLU = "/panel/magaza/depolar";
+export const MAGAZA_DEPO_TRANSFERI_YOLU = "/panel/magaza/depo-transferi";
 
 /**
  * Dosyadan açılış sayımı (KP-48c; stok.onay): menüye, palete, Yardım'a ve asistana girmez; açılış sayımının ekranından
@@ -40,13 +44,24 @@ export function urunYolu(id: number): string {
 }
 
 /** Fiş türünün ekran yolu */
-export function fisYolu(tur: "mal_kabul" | "cikis"): string {
-  return tur === "mal_kabul" ? MAGAZA_MAL_KABUL_YOLU : MAGAZA_STOK_CIKISI_YOLU;
+export function fisYolu(tur: FisTuru): string {
+  switch (tur) {
+    case "mal_kabul":
+      return MAGAZA_MAL_KABUL_YOLU;
+    case "cikis":
+      return MAGAZA_STOK_CIKISI_YOLU;
+    case "transfer":
+      return MAGAZA_DEPO_TRANSFERI_YOLU;
+    default: {
+      const yok: never = tur;
+      return yok;
+    }
+  }
 }
 
 /** Belgenin ekran yolu (türüne göre; tür bilinmiyorsa sayım) */
 export function belgeYolu(tur: string | null | undefined, id: number): string {
-  return `${tur === "mal_kabul" || tur === "cikis" ? fisYolu(tur) : MAGAZA_SAYIM_YOLU}/${id}`;
+  return `${fisTuruMu(tur) ? fisYolu(tur) : MAGAZA_SAYIM_YOLU}/${id}`;
 }
 
 /** Adres mağaza ekranı mı (`/panel/magaza` ya da altı) */
@@ -58,4 +73,15 @@ export function magazaEkraniMi(href: string): boolean {
 /** Mağaza ekranı seçili kapsamda açık mı: tek perakende şubesi ve stok özelliği açık. Tip ya da özellik bilinmiyorsa kapalı */
 export function magazaEkraniAcik(features: readonly BranchFeature[] | null | undefined, tip: SubeTipi | null | undefined): boolean {
   return !!tip && isTuruOf(tip.businessType) === "perakende" && !!features?.includes("stok");
+}
+
+/** Depo ekranı mı: Depolar ya da Depo transferi (ve altları) */
+export function depoEkraniMi(href: string): boolean {
+  const path = href.split(/[?#]/)[0];
+  return [MAGAZA_DEPOLAR_YOLU, MAGAZA_DEPO_TRANSFERI_YOLU].some((y) => path === y || path.startsWith(`${y}/`));
+}
+
+/** Depo ekranı seçili kapsamda açık mı: mağaza ekranı açık ve İç depolar özelliği açık */
+export function depoEkraniAcik(features: readonly BranchFeature[] | null | undefined, tip: SubeTipi | null | undefined): boolean {
+  return magazaEkraniAcik(features, tip) && !!features?.includes("icdepo");
 }

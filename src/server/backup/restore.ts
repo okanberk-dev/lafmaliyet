@@ -321,7 +321,7 @@ async function savedScopes(sql: Tx): Promise<SavedScope[]> {
 }
 
 /**
- * Yönetici şube kapsamından (göç 0148) önce alınmış yedek dolu bir hedefe yüklenince: hedefte şubelerle sınırlı olan
+ * Yönetici şube kapsamından (göç 0149) önce alınmış yedek dolu bir hedefe yüklenince: hedefte şubelerle sınırlı olan
  * yöneticiler yedekte bayraksızdır ve geri yüklemeden sonra bütün şubeleri görürdü (kapsam genişlerdi). Kural kapalı
  * kalır: aynı adresli yönetici (asıl yönetici değilse) yeniden sınırlanır, şubelerinden hâlâ var olanlar yazılır (hiçbiri
  * kalmadıysa bayrak yine açılır: oturum açılmaz, "bütün şubeler" olmaz). Dönen: sınırlanan yönetici sayısı
@@ -343,7 +343,7 @@ async function kapsamlariKoru(tx: Tx, kapsamlar: readonly SavedScope[], env: Rec
   return n;
 }
 
-/** Yedek, yöneticinin şube kapsamını taşıyor mu (göç 0148 ve sonrası): taşıyorsa veri olduğu gibi yüklenir */
+/** Yedek, yöneticinin şube kapsamını taşıyor mu (göç 0149 ve sonrası): taşıyorsa veri olduğu gibi yüklenir */
 const yedekKapsamiTasir = (backup: ParsedBackup) => backup.tables.get("users")?.columns.includes("branch_scoped") ?? false;
 
 /** Sayaçların yeri: "tablo.sütun" → son verilen kimlik (hiç kullanılmamış sayaç listede yok) */
@@ -547,7 +547,7 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
     await applyMigrations(tx, rest, before);
     // Yedekten yeni migration'ların kurduğu tablolar hedefte de vardıysa onların sayaçları da eski yerinden geri gitmez
     if (rest.length && floor.size) await resetSequences(tx, floor);
-    // Kapsamdan önce alınmış yedek: hedefteki sınırlı yöneticiler bütün şubelere açılmaz (göç 0148 artık uygulandı)
+    // Kapsamdan önce alınmış yedek: hedefteki sınırlı yöneticiler bütün şubelere açılmaz (göç 0149 artık uygulandı)
     const korunan = kapsamlar.length ? await kapsamlariKoru(tx, kapsamlar, opts.env ?? process.env) : 0;
     if (korunan) warnings.push(`Yedek yönetici şube kapsamından önce alınmış: ${korunan} yöneticinin şubeleri geri yüklemeden önceki hâlinden korundu.`);
     // Günlük işlerin izlenmesi geri yükleme anından yeniden başlar (src/server/jobs/watch.ts): dosyadaki çalışma

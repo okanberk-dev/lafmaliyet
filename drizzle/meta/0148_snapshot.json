@@ -1,6 +1,6 @@
 {
-  "id": "92951492-05d7-49b6-97b3-947048c420fc",
-  "prevId": "27aca8a1-d706-4545-a43b-c101428e91eb",
+  "id": "ae801345-6674-4599-98f8-3f9436ceb325",
+  "prevId": "4c59f170-74ca-41f2-9a82-18050615dc9e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1057,6 +1057,149 @@
         "assistant_ops_user_id_users_id_fk": {
           "name": "assistant_ops_user_id_users_id_fk",
           "tableFrom": "assistant_ops",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.assistant_suggestions": {
+      "name": "assistant_suggestions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tool": {
+          "name": "tool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op_id": {
+          "name": "op_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dismissed_at": {
+          "name": "dismissed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assistant_suggestions_uq": {
+          "name": "assistant_suggestions_uq",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tool",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_suggestions_user_idx": {
+          "name": "assistant_suggestions_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assistant_suggestions_user_id_users_id_fk": {
+          "name": "assistant_suggestions_user_id_users_id_fk",
+          "tableFrom": "assistant_suggestions",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -6113,6 +6256,178 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.magaza_depolari": {
+      "name": "magaza_depolari",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ad": {
+          "name": "ad",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kod": {
+          "name": "kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "not": {
+          "name": "not",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arsivlendi_at": {
+          "name": "arsivlendi_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "olusturan_id": {
+          "name": "olusturan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "guncelleyen_id": {
+          "name": "guncelleyen_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "magaza_depolari_ad_uq": {
+          "name": "magaza_depolari_ad_uq",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"ad\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "magaza_depolari_kod_uq": {
+          "name": "magaza_depolari_kod_uq",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kod",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kod is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "magaza_depolari_branch_id_branches_id_fk": {
+          "name": "magaza_depolari_branch_id_branches_id_fk",
+          "tableFrom": "magaza_depolari",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "magaza_depolari_olusturan_id_users_id_fk": {
+          "name": "magaza_depolari_olusturan_id_users_id_fk",
+          "tableFrom": "magaza_depolari",
+          "tableTo": "users",
+          "columnsFrom": [
+            "olusturan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "magaza_depolari_guncelleyen_id_users_id_fk": {
+          "name": "magaza_depolari_guncelleyen_id_users_id_fk",
+          "tableFrom": "magaza_depolari",
+          "tableTo": "users",
+          "columnsFrom": [
+            "guncelleyen_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "magaza_depolari_ad_ck": {
+          "name": "magaza_depolari_ad_ck",
+          "value": "length(\"magaza_depolari\".\"ad\") between 1 and 60 and \"magaza_depolari\".\"ad\" = btrim(\"magaza_depolari\".\"ad\")"
+        },
+        "magaza_depolari_kod_ck": {
+          "name": "magaza_depolari_kod_ck",
+          "value": "\"magaza_depolari\".\"kod\" is null or \"magaza_depolari\".\"kod\" ~ '^[A-Z0-9][A-Z0-9_-]{0,19}$'"
+        },
+        "magaza_depolari_not_ck": {
+          "name": "magaza_depolari_not_ck",
+          "value": "\"magaza_depolari\".\"not\" is null or length(\"magaza_depolari\".\"not\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.magaza_stok_belge_satirlari": {
       "name": "magaza_stok_belge_satirlari",
       "schema": "",
@@ -6360,6 +6675,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "depo_id": {
+          "name": "depo_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hedef_depo_id": {
+          "name": "hedef_depo_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sayilmayanlar": {
           "name": "sayilmayanlar",
           "type": "text",
@@ -6579,6 +6906,38 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "magaza_stok_belgeleri_depo_idx": {
+          "name": "magaza_stok_belgeleri_depo_idx",
+          "columns": [
+            {
+              "expression": "depo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "depo_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "magaza_stok_belgeleri_hedef_depo_idx": {
+          "name": "magaza_stok_belgeleri_hedef_depo_idx",
+          "columns": [
+            {
+              "expression": "hedef_depo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "hedef_depo_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -6588,6 +6947,32 @@
           "tableTo": "branches",
           "columnsFrom": [
             "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "magaza_stok_belgeleri_depo_id_magaza_depolari_id_fk": {
+          "name": "magaza_stok_belgeleri_depo_id_magaza_depolari_id_fk",
+          "tableFrom": "magaza_stok_belgeleri",
+          "tableTo": "magaza_depolari",
+          "columnsFrom": [
+            "depo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "magaza_stok_belgeleri_hedef_depo_id_magaza_depolari_id_fk": {
+          "name": "magaza_stok_belgeleri_hedef_depo_id_magaza_depolari_id_fk",
+          "tableFrom": "magaza_stok_belgeleri",
+          "tableTo": "magaza_depolari",
+          "columnsFrom": [
+            "hedef_depo_id"
           ],
           "columnsTo": [
             "id"
@@ -6667,7 +7052,7 @@
       "checkConstraints": {
         "magaza_stok_belgeleri_tur_ck": {
           "name": "magaza_stok_belgeleri_tur_ck",
-          "value": "\"magaza_stok_belgeleri\".\"tur\" in ('sayim', 'mal_kabul', 'cikis')"
+          "value": "\"magaza_stok_belgeleri\".\"tur\" in ('sayim', 'mal_kabul', 'cikis', 'transfer')"
         },
         "magaza_stok_belgeleri_durum_ck": {
           "name": "magaza_stok_belgeleri_durum_ck",
@@ -6707,7 +7092,11 @@
         },
         "magaza_stok_belgeleri_kasa_durum_ck": {
           "name": "magaza_stok_belgeleri_kasa_durum_ck",
-          "value": "\"magaza_stok_belgeleri\".\"kasa_durum_neden\" is null or \"magaza_stok_belgeleri\".\"kasa_durum_neden\" in ('yeniden_hesap', 'egitim_degisti', 'urun_yok', 'onceki_belge', 'seviye', 'bicim')"
+          "value": "\"magaza_stok_belgeleri\".\"kasa_durum_neden\" is null or \"magaza_stok_belgeleri\".\"kasa_durum_neden\" in ('yeniden_hesap', 'egitim_degisti', 'urun_yok', 'onceki_belge', 'seviye', 'bicim', 'depo_yok')"
+        },
+        "magaza_stok_belgeleri_depo_ck": {
+          "name": "magaza_stok_belgeleri_depo_ck",
+          "value": "((\"magaza_stok_belgeleri\".\"tur\" = 'transfer' and \"magaza_stok_belgeleri\".\"depo_id\" is distinct from \"magaza_stok_belgeleri\".\"hedef_depo_id\") or (\"magaza_stok_belgeleri\".\"tur\" <> 'transfer' and \"magaza_stok_belgeleri\".\"hedef_depo_id\" is null)) and not (\"magaza_stok_belgeleri\".\"acilis\" and \"magaza_stok_belgeleri\".\"depo_id\" is not null)"
         },
         "magaza_stok_belgeleri_bildirimler_ck": {
           "name": "magaza_stok_belgeleri_bildirimler_ck",
@@ -7072,6 +7461,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "depo_bakiyeleri": {
+          "name": "depo_bakiyeleri",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "disarida": {
           "name": "disarida",
           "type": "integer",
@@ -7141,6 +7536,10 @@
         "magaza_stok_ozetleri_bakiyeler_ck": {
           "name": "magaza_stok_ozetleri_bakiyeler_ck",
           "value": "\"magaza_stok_ozetleri\".\"bakiyeler\" is null or jsonb_typeof(\"magaza_stok_ozetleri\".\"bakiyeler\") = 'array'"
+        },
+        "magaza_stok_ozetleri_depo_bakiyeleri_ck": {
+          "name": "magaza_stok_ozetleri_depo_bakiyeleri_ck",
+          "value": "\"magaza_stok_ozetleri\".\"depo_bakiyeleri\" is null or jsonb_typeof(\"magaza_stok_ozetleri\".\"depo_bakiyeleri\") = 'array'"
         },
         "magaza_stok_ozetleri_kasa_kimligi_ck": {
           "name": "magaza_stok_ozetleri_kasa_kimligi_ck",
@@ -17311,108 +17710,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.user_branch_scopes": {
-      "name": "user_branch_scopes",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "user_branch_scopes_branch_idx": {
-          "name": "user_branch_scopes_branch_idx",
-          "columns": [
-            {
-              "expression": "branch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "user_branch_scopes_user_id_users_id_fk": {
-          "name": "user_branch_scopes_user_id_users_id_fk",
-          "tableFrom": "user_branch_scopes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "user_branch_scopes_branch_id_branches_id_fk": {
-          "name": "user_branch_scopes_branch_id_branches_id_fk",
-          "tableFrom": "user_branch_scopes",
-          "tableTo": "branches",
-          "columnsFrom": [
-            "branch_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "user_branch_scopes_created_by_users_id_fk": {
-          "name": "user_branch_scopes_created_by_users_id_fk",
-          "tableFrom": "user_branch_scopes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "user_branch_scopes_user_id_branch_id_pk": {
-          "name": "user_branch_scopes_user_id_branch_id_pk",
-          "columns": [
-            "user_id",
-            "branch_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.user_reminders": {
       "name": "user_reminders",
       "schema": "",
@@ -17827,13 +18124,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
-        },
-        "branch_scoped": {
-          "name": "branch_scoped",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},
@@ -17875,10 +18165,6 @@
         "users_branch_view_ck": {
           "name": "users_branch_view_ck",
           "value": "jsonb_typeof(\"users\".\"branch_view\") = 'object'"
-        },
-        "users_branch_scoped_ck": {
-          "name": "users_branch_scoped_ck",
-          "value": "not \"users\".\"branch_scoped\" or \"users\".\"role\" = 'admin'"
         }
       },
       "isRLSEnabled": false

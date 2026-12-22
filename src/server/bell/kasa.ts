@@ -17,11 +17,10 @@ import {
   diffText,
   isCashEvening,
   lateCorrections,
-  staffCanReport,
   unreceiptedLabel,
   type CarryCheck,
 } from "@/lib/cash-report";
-import { closedFollowUp, CLOSED_FOLLOW_UP_TEXT, staffResultBell } from "@/lib/cash-requests";
+import { closedFollowUp, CLOSED_FOLLOW_UP_TEXT, staffResultBell, staffResultHref } from "@/lib/cash-requests";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { dateTR, paraBicimi, type ParaBicimi } from "@/lib/format";
 import { asilposDiffs, asilposDiffText } from "@/lib/asilpos/diffs";
@@ -519,7 +518,8 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
       timeLabel: at === today ? "Bugün" : dateTR(at),
       unread: true,
       // Sonuç çoğu zaman sabah gelir: gün hâlâ personele açıksa (ya da geç rapor girilecekse) o güne, değilse İsteklerim'e
-      href: follow === "late" || staffCanReport(r.day!, now) ? `/panel/kasa?gun=${r.day}` : "/panel/kasa#isteklerim",
+      // (telefon bildirimi de buraya götürür: src/lib/istek-sonucu.ts)
+      href: staffResultHref(r.day!, now, follow),
       group: "onay" as const,
     };
   });

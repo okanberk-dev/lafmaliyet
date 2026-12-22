@@ -234,6 +234,10 @@ export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/vergi": "isletme",
   "/panel/yardim": "isletme",
   // Mağaza: ortak kapı (magazaKapisi, urunKapisi) seçili mağazayla; seçim zaten yalnız kişinin şubeleri
+  "/panel/magaza/depo-transferi/[id]": "sube",
+  "/panel/magaza/depo-transferi": "sube",
+  "/panel/magaza/depo-transferi/yeni": "sube",
+  "/panel/magaza/depolar": "sube",
   "/panel/magaza/mal-kabul/[id]": "sube",
   "/panel/magaza/mal-kabul": "sube",
   "/panel/magaza/mal-kabul/yeni": "sube",
@@ -270,6 +274,10 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   // Şube seçici: yalnız kişinin açık şubeleri ve "Tümü" (şubelerinin toplamı)
   "src/server/actions/branches.ts#chooseBranchScope": "sube",
   // Mağaza: şube ve belge veri katmanında kişinin şubeleriyle denetlenir (src/server/perakende/kisi.ts › magazayiGorur)
+  "src/server/actions/magaza-depo.ts#magazaDepolariListele": "sube",
+  "src/server/actions/magaza-depo.ts#magazaDepoKaydet": "sube",
+  "src/server/actions/magaza-depo.ts#magazaDepoArsivle": "sube",
+  "src/server/actions/magaza-depo.ts#magazaDepoGeriAl": "sube",
   "src/server/actions/magaza-ice-aktarma.ts#magazaIceAktarmaOnizle": "sube",
   "src/server/actions/magaza-ice-aktarma.ts#magazaIceAktarmaYenidenOnizle": "sube",
   "src/server/actions/magaza-ice-aktarma.ts#magazaIceAktarmaUygula": "sube",
@@ -281,6 +289,7 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/magaza-sayim-dosya.ts#magazaSayimDosyasiYukle": "sube",
   "src/server/actions/magaza-sayim-dosya.ts#magazaSayimDosyalari": "sube",
   "src/server/actions/magaza-sayim-dosya.ts#magazaSayimDosyasiniGeriAl": "sube",
+  "src/server/actions/magaza-stok-ozeti.ts#magazaStokOzetiDosyasi": "sube",
   "src/server/actions/magaza-urun.ts#magazaUrunuKaydet": "sube",
   "src/server/actions/magaza-urun.ts#magazaUrunuArsivle": "sube",
   "src/server/actions/magaza-urun.ts#magazaUrununuAc": "sube",
@@ -296,6 +305,7 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/stok-belgesi.ts#stokBelgesiniTamamla": "sube",
   "src/server/actions/stok-belgesi.ts#stokSaymayaDevam": "sube",
   "src/server/actions/stok-belgesi.ts#stokSayiminiOnayla": "sube",
+  "src/server/actions/stok-belgesi.ts#stokSayiminiAcilisaCevir": "sube",
   "src/server/actions/stok-belgesi.ts#stokBelgesiniIptalEt": "sube",
   "src/server/actions/stok-belgesi.ts#stokBelgesiniGeriCek": "sube",
   "src/server/actions/stok-belgesi.ts#stokBelgeleriniListele": "sube",

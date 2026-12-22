@@ -23,6 +23,7 @@ import { paraBicimi } from "@/lib/format";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 
+import { assistantInboxWaiting, onAssistantInbox, takeAssistantInbox } from "./assistant-inbox";
 import { onAssistantOpened, setAssistantOpen, toggleAssistant, useAssistantOpen } from "./assistant-open";
 import { FollowupChips, QuestionChips } from "./followup-chips";
 import { HistoryList } from "./history-list";
@@ -77,6 +78,8 @@ const SesliAsistan = dynamic(() => import("./sesli-asistan").then((m) => m.Sesli
  * - İşlemler (docs/ASISTAN-ISLEMLER.md): asistan risksiz bir işi onay kartıyla önerir (`card` olayı; op-card.tsx).
  *   Kart yanıtın altında durur; Onayla'ya basılmadıkça hiçbir şey değişmez. Kartların son durumu da sekmede saklanır ve
  *   sonraki sorunun geçmişine kısa bir satır olarak gider.
+ * - Asistanın önerisi (AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20): İçgörüler kartındaki "Kartı aç"ın kartı gelen kutusundan
+ *   (assistant-inbox.ts) sohbetin sonuna düşer, yanıt akarken bitmesini bekler; model çağrılmaz.
  * - Sesli asistan (docs/ASISTAN-SES.md › Ekran): sunucu izin verdiyse (`sesli`) başlığın altında iki sekme: "Panel
  *   asistanı" (bu sohbet) ve "Sesli asistan" (ElevenLabs ajanı; sesli-asistan.tsx). Sekme değişince Claude sohbeti
  *   gizlenir ama durur; sesli görüşme pano kapanınca kapanır. Telefonda sesli asistan bir ekran açınca pano açık kalır.
@@ -359,6 +362,20 @@ export function PanelAssistant({
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // Sayfanın düğmesinden gelen mesajlar (İçgörüler kartındaki "Asistanın önerisi", AS1-7; assistant-inbox.ts): yanıt
+  // akmıyorken sohbetin sonuna eklenir (akan yanıtın yerine yazılmasın; yanıt bitince send alır), sohbet görünümü ve
+  // Claude sekmesi açılır
+  const busyRef = useRef(false);
+  const drainInbox = useCallback(() => {
+    if (busyRef.current || !assistantInboxWaiting()) return;
+    const incoming = takeAssistantInbox();
+    setView("chat");
+    setSekme("claude");
+    setMessages((list) => [...list, ...incoming]);
+    setAnnounce("Asistanın önerisi: onay kartı hazır. Kontrol edip Onayla'ya basın");
+  }, []);
+  useEffect(() => onAssistantInbox(drainInbox), [drainInbox]);
+
   // Telefonda klavye açılınca (görünür alan küçülür) son mesaj giriş kutusunun üstünde görünür kalsın
   useEffect(() => {
     if (!open || !sheet) return;
@@ -421,6 +438,7 @@ export function PanelAssistant({
     setMessages([...base, { role: "user", text: question, ...(asDeep ? { deep: true } : {}), ...(attached ? { photoId: attached.id } : {}) }, { role: "assistant", text: "" }]);
     setInput("");
     setDeep(false);
+    busyRef.current = true;
     setBusy(true);
     setTool(null);
     setAnnounce("Asistan yanıtlıyor");
@@ -501,8 +519,10 @@ export function PanelAssistant({
       } else fail(e instanceof Error && e.name === "TypeError" ? "Asistana ulaşılamadı. İnterneti kontrol edip yeniden deneyin." : "Yanıt alınamadı. Yeniden deneyin.");
     } finally {
       abortRef.current = null;
+      busyRef.current = false;
       setBusy(false);
       setTool(null);
+      drainInbox();
     }
   };
 

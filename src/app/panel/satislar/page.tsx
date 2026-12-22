@@ -27,7 +27,8 @@ import { newFromSiteDraft, type NewFromSiteDraft } from "@/lib/site-menu/new-pro
 import { siteGaps } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
-import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
+import { isTuruOf } from "@/lib/sube-tipi";
+import { kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
 import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentWriteBranch, paraBranchWhere } from "@/server/branch-scope";
@@ -40,6 +41,7 @@ import { seciliPara } from "@/server/para";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { karisikMagazaAdedi, salesBreakdowns } from "./breakdowns";
+import { MagazaSatislari } from "./magaza-satislari";
 import { salesSiteBound } from "./match-info";
 import { MatchInfoBody } from "./match-info-tip";
 import { CountUp, LegacyListNote, MatchCoverage, MonthInfoForm, SalesTable, type ProductOption, type SalesRow } from "./sales-client";
@@ -494,6 +496,9 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
  * ürünün fiyatı Türk lirası; P7, sunucu da reddeder), AsilPOS
  * ve eski kasa bandı (yabancı para biriminde AsilPOS gün kabulü P12), kartlı satış oranı alanı (komisyonun payı) ve ikram
  * önerisi (menü fiyatı Türk lirası; Zayi P10b)
+ *
+ * Mağazada (iş türü perakende) bu görünümün yerine MagazaSatislari çizilir: satırlar elle girilmez, AsilPOS'tan gelir ve
+ * çeşide göre toplanır
  */
 async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps<"/panel/satislar">["searchParams"]; para: ParaBicimi }) {
   const sp = await searchParams;
@@ -509,7 +514,8 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
   const sube = branches.find((b) => b.id === scope) ?? null;
   // Online kanalın kasa satışı yok; ayı AsilPOS'tan gelen şubeye elle satır yazılmaz (Türkiye görünümüyle aynı kural)
   const kasali = sube?.kind === "fiziksel";
-  const yazilir = kasali && monthSource(month, switchDayFor(model.ds.posSwitchDays ?? {}, sube.id)) !== "asilpos";
+  const gecisGunu = sube ? switchDayFor(model.ds.posSwitchDays ?? {}, sube.id) : null;
+  const yazilir = kasali && monthSource(month, gecisGunu) !== "asilpos";
   // AsilPOS'un ay toplamı satırları (P12; kimliği eksi) salt okunur: tablo düzenle ve sil çizmez
   const rows: YabanciSatisSatiri[] = sales.lines.map((l) => ({
     id: l.line.id,
@@ -518,8 +524,6 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
     revenue: l.line.revenue,
     note: l.line.note,
     ...(l.line.asilpos ? { asilposGun: l.line.asilpos.days } : {}),
-    // Mağaza ürünü (PN07): kasanın mağaza kataloğundan gelen satır
-    ...(l.line.asilpos && l.perakende ? { magaza: true as const } : {}),
   }));
   const listPeriod = sales.lines.length ? model.listPeriod(month) : null;
   const infoValues = {
@@ -530,12 +534,45 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
     cardShare: manualOf(formInfo, "cardShare"),
     note: formInfo?.note ?? null,
   };
-  // Ülkenin standart KDV oranı biliniyorsa (P11) not ayın KDV hariç cirosunun Genel bakış'ta ve Gelir-gider'de olduğunu söyler;
-  // mağazada (PN12) brüt marjın da orada olduğunu
+  // Ülkenin standart KDV oranı biliniyorsa (P11) not ayın KDV hariç cirosunun Genel bakış'ta ve Gelir-gider'de olduğunu söyler
   const oran = model.ds.yabanciKdv?.oran ?? null;
-  const note = kdvHaricNotu("satislar", subeYeri(scope, branches), para.birim, oran, false, brutMarjEkranda(scope, branches) && "ekranda");
+  const note = kdvHaricNotu("satislar", subeYeri(scope, branches), para.birim, oran);
   // Kart komisyonu (PN06): kasa raporlarındaki kart × şubenin POS oranı; kart tutarı bilinmiyorsa (ciro elle) yok
   const komisyon = yabanciKartKomisyonu(model, month);
+  const ayBilgisi = (
+    <MonthInfoForm
+      key={`${month}|${JSON.stringify(infoValues)}|${JSON.stringify(formInfo?.kasa?.values ?? null)}`}
+      className="xl:col-span-7"
+      month={month}
+      label={label}
+      branchId={writeId}
+      info={infoValues}
+      kasa={formInfo?.kasa ?? null}
+      settingsCardShare={model.settingsAt(month).kartOrani}
+      listTotal={sales.revenue}
+      listPeriod={listPeriod ? { label: listDaysText(listPeriod), posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null}
+      currentMonth={model.currentMonth}
+      kartOrani={false}
+    />
+  );
+
+  // Mağaza (iş türü perakende): satırlar AsilPOS'tan, ürün kimliğine göre; metinler şubenin dilinde
+  if (sube && kasali && isTuruOf(sube.businessType) === "perakende") {
+    return (
+      <MagazaSatislari
+        sube={sube}
+        aylar={availableMonths(model)}
+        month={month}
+        gecisGunu={gecisGunu}
+        satirlar={sales.lines.map((l) => l.line)}
+        toplam={{ qty: sales.qty, revenue: sales.revenue }}
+        komisyon={komisyon}
+        oranBiliniyor={oran !== null}
+        ayBilgisi={ayBilgisi}
+        ayBilgisiVar={[...Object.values(infoValues), ...Object.values(formInfo?.kasa?.values ?? {})].some((v) => v !== null)}
+      />
+    );
+  }
 
   return (
     <>
@@ -570,20 +607,7 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
 
       {kasali ? (
         <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12">
-          <MonthInfoForm
-            key={`${month}|${JSON.stringify(infoValues)}|${JSON.stringify(formInfo?.kasa?.values ?? null)}`}
-            className="xl:col-span-7"
-            month={month}
-            label={label}
-            branchId={writeId}
-            info={infoValues}
-            kasa={formInfo?.kasa ?? null}
-            settingsCardShare={model.settingsAt(month).kartOrani}
-            listTotal={sales.revenue}
-            listPeriod={listPeriod ? { label: listDaysText(listPeriod), posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null}
-            currentMonth={model.currentMonth}
-            kartOrani={false}
-          />
+          {ayBilgisi}
         </div>
       ) : (
         <Notice

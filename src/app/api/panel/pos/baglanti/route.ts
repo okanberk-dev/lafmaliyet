@@ -3,6 +3,7 @@ import { after, connection, type NextRequest } from "next/server";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { baglantiRaporu, dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
 import { kasaProfili } from "@/lib/asilpos/profil";
+import { kendiUzaktanAnahtari } from "@/lib/asilpos/uzaktan-anahtari";
 import { baglantiOzellikler } from "@/lib/asilpos/baglanti-ozellikler";
 import { kbuildCoz, ksurumCoz } from "@/lib/asilpos/kasa-surum";
 import { pdurumCoz, pdurumYaz, psurumCoz } from "@/lib/asilpos/paket-servis";
@@ -30,7 +31,9 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * 503, imza tutmazsa 401. Günlüğe anahtarın şubesi (çok şube: kasa imzasının tuttuğu anahtardan), sorgudaki `sube` ve
  * `uygulanan` (kasanın yazdığı sürüm) düşer: anahtar değişiminden önce kasanın yenisini aldığı buradan görülür. Site
  * adresi ve anahtarı yalnız site bağı olan şubeye (`site` özelliği, yalnız göçle; Tuzla ve Marina): öbür şubenin yanıtında
- * yalnız Uzaktan çifti ve onun özeti var. Yanıttan sonra (`after`) kasanın uyguladığı ve güncel sürüm şubenin satırına
+ * yalnız Uzaktan çifti ve onun özeti var. Mağaza ve yurt dışı şubesi Uzaktan'a kendi
+ * anahtarıyla bağlanır (`ASILPOS_CLOUD_SECRET_<ŞUBE>` → `ASILPOS_CLOUD_SUBE_SECRET`), o yoksa `surum` "" ve `baglanti` boş
+ * (src/lib/asilpos/uzaktan-anahtari.ts). Bu kasa ortak değerlerin uyum raporuna girmez. Yanıttan sonra (`after`) kasanın uyguladığı ve güncel sürüm şubenin satırına
  * yazılır (güncel: anahtar sınamasının sürümü, Uzaktan ve site birlikte; site bağı olmayan kasa kendi özetini uyguladıysa
  * güncel değerleri uygulamış sayılır); bu değerler
  * son bir saatte sınanmadıysa (kasanın raporu değişmese de) Uzaktan ve site panelin anahtarıyla sınanır
@@ -96,7 +99,10 @@ export async function GET(request: NextRequest) {
   const db = getDb();
   const branch = await getBranch(db, branchId);
   const site = branch !== null && siteBagli(branch);
-  const out = dagitilanBaglantilar(process.env, { site });
+  // Uzaktan'ın hangi anahtarı: şube kütükten (ülkesi ve iş türüyle); kütükte yoksa Uzaktan çifti gitmez
+  const uzaktanSubesi = branch && { id: branch.id, country: branch.country, businessType: branch.businessType };
+  const ortakAnahtarli = uzaktanSubesi !== null && !kendiUzaktanAnahtari(uzaktanSubesi);
+  const out = dagitilanBaglantilar(process.env, { site, sube: uzaktanSubesi });
   const sube = (url.searchParams.get("sube") ?? "?").slice(0, 24);
   const uygulanan = (url.searchParams.get("uygulanan") ?? "").slice(0, 16);
   const dagitim = await paketServisDagitimi(db, branchId);
@@ -112,7 +118,8 @@ export async function GET(request: NextRequest) {
     `[asilpos baglanti] anahtar=${branchId} sube=${sube} site=${site ? "1" : "0"} uygulanan=${uygulanan || "-"} guncel=${out.surum || "-"} psurum=${psurum} pdurum=${pdurumYaz(kasaRaporu.durum) || "-"}${ksurumLog}`,
   );
   const rapor = baglantiRaporu({ uygulanan, sube: out.surum, guncel: site ? out.surum : dagitilanBaglantilar(process.env).surum });
-  if (rapor.guncel) after(() => noteBaglantiRaporu(db, branchId, rapor));
+  // Kendi anahtarını alan (ya da bekleyen) kasa kafelerin ortak değerlerini uygulamaz: uyum raporunda "bekliyor" görünmesin
+  if (rapor.guncel && ortakAnahtarli) after(() => noteBaglantiRaporu(db, branchId, rapor));
   if (paketServisRaporuVar(kasaRaporu)) after(() => notePaketServisRaporu(db, branchId, kasaRaporu));
   if (ksurum) after(() => noteKasaSurum(db, branchId, ksurum, kbuild));
   // Menü işareti ve kip: yardımcı alan; okunamazsa null (alan gitmez, kasa kipini değiştirmez), bağlantı yanıtı yine döner

@@ -78,10 +78,7 @@ export async function myWasteRequests(userId: number, now: Date = new Date()): P
     )
     .orderBy(desc(s.staffRequests.updatedAt), desc(s.staffRequests.id))
     .limit(60);
-  const lite = (p: Record<string, unknown>) => ({ name: p.name, unit: p.unit, qty: p.qty, date: p.date, kind: p.kind, reason: p.reason });
   return rows.map((r) => {
-    const source = (r.kind === "zayi-sil" ? (r.body as { entry?: Record<string, unknown> }).entry : r.body) ?? {};
-    const item = Lite.safeParse(lite(source as Record<string, unknown>));
     const entryId = r.kind === "zayi-sil" ? Number(r.subject.split(":")[1]) || null : null;
     return {
       id: r.id,
@@ -90,13 +87,24 @@ export async function myWasteRequests(userId: number, now: Date = new Date()): P
       version: r.version,
       day: r.day,
       entryId,
-      item: item.success ? item.data : null,
+      item: wasteRequestItem(r.kind, r.body),
       message: r.message,
       reviewNote: r.reviewNote,
       reviewedByName: r.reviewedByName,
       updatedAt: r.updatedAt.toISOString(),
     };
   });
+}
+
+/**
+ * İsteğin kalemi, yükün beyaz listesiyle (geç kayıtta yükün kendisi, silmede silinecek kaydın görüntüsü): personelin zili,
+ * zayi sayfasının satırları ve isteğin sonucunun telefon bildirimi (src/server/staff-requests/push.ts). Okunamazsa null
+ */
+export function wasteRequestItem(kind: string, body: unknown): WasteRequestLite | null {
+  const lite = (p: Record<string, unknown>) => ({ name: p.name, unit: p.unit, qty: p.qty, date: p.date, kind: p.kind, reason: p.reason });
+  const source = (kind === "zayi-sil" ? (body as { entry?: Record<string, unknown> }).entry : body) ?? {};
+  const item = Lite.safeParse(lite(source as Record<string, unknown>));
+  return item.success ? item.data : null;
 }
 
 /**

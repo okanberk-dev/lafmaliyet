@@ -13,10 +13,10 @@
 //   schema/kasa-raporu-fotograf.ts: Gün sonu kasa raporu, Zayi ve ikram, Mal siparişi ve hızlı sayım (kaldırıldı),
 //    Fotoğraflar ve fotoğraftan okuma
 //   schema/komisyon-liste-asistan.ts: Komisyon ve hakediş, Kontrol listeleri, Claude bağlantısı, Sesli ve yazılı
-//    asistan, Özel günler, Personel istekleri
+//    asistan, Asistanın önerileri, Özel günler, Personel istekleri
 //   schema/asilpos-vergi-vardiya.ts: AsilPOS (kafenin kasası), ModPOS kasa föyü, Vergi, Vardiya planı, Şube başına
 //    ayarlar, Mutabakat
-//   schema/perakende.ts: Perakende kataloğu, Mağaza stok belgesi
+//   schema/perakende.ts: Perakende kataloğu, Mağazanın iç depoları, Mağaza stok belgesi
 //
 // Dışa açılanlar adlarıyla sayılır (`export *` yok), iki nedenle. Sıra: şemayı ad alanı olarak okuyanlar (drizzle-kit,
 // `import * as s`) adları bölünmeden önceki sırayla görür; `export *` modül modül eklerdi. Gizlilik: modüller arası
@@ -135,6 +135,7 @@ export {
   asistanOturumlari,
   asistanGorusmeleri,
   fiyatOnerileri,
+  assistantSuggestions,
   specialDays,
   posStale,
   posMarks,
@@ -161,6 +162,7 @@ export {
   perakendeUrunGecmisi,
   perakendeIceAktarmalar,
   perakendeIceAktarmaUrunleri,
+  magazaDepolari,
   magazaStokBelgeleri,
   magazaStokOkutmalari,
   magazaStokCihazlari,

@@ -33,12 +33,12 @@ import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { bumpKaraokeVersion, getSession, toSessionDTO } from "@/server/karaoke/board";
 import { cancelDeskBooking, createDeskBooking } from "@/server/karaoke/desk";
-import { sessionWhen } from "@/lib/karaoke/timer-requests";
+import { extendLogDetail, sessionWhen } from "@/lib/karaoke/timer-requests";
 import { addExtraMinutes, MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
 import { cancelKaraokeReminder, findDeskExternalId, scheduleKaraokeReminder } from "@/server/karaoke/reminders";
 import { ensureKaraokeFresh, syncKaraoke } from "@/server/karaoke/sync";
 import { endKaraokeCore, proposeKaraokeDelete, removeKaraokeTimerCore, reopenKaraokeCore, reviewKaraokeDeleteCore } from "@/server/karaoke/timer";
-import { pushNewRequest } from "@/server/staff-requests/push";
+import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zOptText, type ActionResult } from "./util";
@@ -207,9 +207,9 @@ export async function extendKaraokeSession(
       throw new UserError(!cur ? SESSION_GONE : cur.status === "cancelled" ? CANCELLED : TOO_LONG);
     }
     await bumpKaraokeVersion();
-    // Bitmiş oturumu uzatmak onu yeniden açar (bitti işareti silinir): kimin ne zaman bitirdiği izde kalsın (E-65)
-    const reopened = row.endedAt ? ` · ${row.endedBy ?? "Biri"} bitirmişti (${trClock(row.endedAt.getTime()).time}), yeniden açıldı` : "";
-    await logActivity(me, "Karaoke süresi uzatıldı", `${row.customerName ?? "Oturum"} · +${add} dk${reopened}`);
+    // Bitmiş oturumu uzatmak onu yeniden açar (bitti işareti silinir): kimin ne zaman bitirdiği izde kalsın (E-65). Ad
+    // yerine oturumun kimliği ve gün-saat aralığı (P5 b): işlem geçmişi temizlenmez, misafirin adı ona yazılmaz
+    await logActivity(me, "Karaoke süresi uzatıldı", extendLogDetail(row, add));
     refresh();
     return { extraMinutes: done.extraMinutes };
   });
@@ -306,6 +306,7 @@ export async function reviewKaraokeDeleteRequest(input: z.input<typeof reviewSch
     const me = adminActor(await requireAdmin("isletme"));
     const data = reviewSchema.parse(input);
     const out = await reviewKaraokeDeleteCore(getDb(), me, data);
+    pushDecision(out.request);
     refresh();
     return { status: out.status };
   });
@@ -409,7 +410,8 @@ export async function removeDeskKaraoke(id: number): Promise<ActionResult<{ kind
     await cancelKaraokeReminder(row.externalId).catch((e: unknown) => console.error("[karaoke] hatırlatma silinemedi", e instanceof Error ? e.name : e));
     const when = sessionWhen({ startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), extraMinutes: 0 });
     if (!already) {
-      const line = deskLogLine("cancel", dto.desk, { when, name: row.customerName, guests: row.guests, note: row.note });
+      // Ad yerine oturumun kimliği (P5 b): "Oturum #42 · 4 kişi · 24 Ara 20:00–22:00"
+      const line = deskLogLine("cancel", dto.desk, { when, name: null, sessionId: row.id, guests: row.guests, note: row.note });
       await logActivity(me, line.action, line.detail);
     }
     refresh();

@@ -3,9 +3,12 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
+import type { YerSecimi } from "@/lib/perakende/ic-depo";
+import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import {
   bakiyeleriOku,
   STOK_ARAMA_EN_COK,
+  STOK_DOSYA_EN_COK,
   stokOzetiHesapla,
   stokOzetiSuz,
   stokSayfasi,
@@ -13,11 +16,15 @@ import {
   type StokOzetiEkranVerisi,
   type StokSuzgeci,
 } from "@/lib/perakende/stok-ozeti";
+import { kitapBaytlari } from "@/lib/perakende/ice-aktarma-kitap";
+import { stokDosyasinaSigar, stokOzetiDosyaAdi, stokOzetiKitabi } from "@/lib/perakende/stok-ozeti-kitap";
+import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { can } from "@/lib/roles";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
+import { ozetYeri } from "./ic-depo";
 import { kapi, maliyetGorur, type KatalogKisisi } from "./katalog";
 import { stokOzeti } from "./stok-kasa";
 
@@ -30,11 +37,18 @@ import { stokOzeti } from "./stok-kasa";
  * kişinin şubesi, iş türü perakende) ve şubenin stok özelliği. Stoğun para değeri YALNIZ yöneticide hesaplanır ve döner
  * (KP-56 S5; `maliyetGorur`): müdürün sorgusu alış maliyetini okumaz, yanıtında değer ve maliyet anahtarı hiç yoktur.
  * Deneme özeti (kasanın eğitim kipi) gerçeğe karışmaz: ayrı istenir, yanıt hangisi olduğunu söyler.
+ *
+ * Listeyi indirme (stokOzetiDosyasi): aynı kapı, aynı okuma, aynı hesap ve süzgeç (`stokOzetiOku`); yalnız sayfaya bölünmez.
+ * En çok `STOK_DOSYA_EN_COK` satır: aşan liste kesilmez, "süzgeçle daraltın" diye reddedilir. Değer ve alış maliyeti
+ * sütunları yalnız yöneticinin dosyasında: müdürün sorgusu maliyeti yine okumaz.
  */
 
 /** Kapının metinleri (kullanıcıya gider) */
 export const STOK_OZETI_YETKI_YOK = "Stok özetini yalnız yönetici ve müdür açabilir";
 export const STOK_OZETI_STOK_KAPALI = "Bu mağazada stok kapalı: şube ayarlarında Stok özelliğini açın";
+/** İndirmenin retleri (eylem bunları ekranın diline çevirir: src/server/actions/magaza-stok-ozeti.ts) */
+export const STOK_DOSYA_COK_BUYUK = `Liste ${STOK_DOSYA_EN_COK.toLocaleString("tr-TR")} satırdan uzun: indirmek için süzgeçle ya da aramayla daraltın`;
+export const STOK_DOSYA_OZET_YOK = "Kasa henüz stok özeti göndermedi: indirilecek liste yok";
 
 export interface StokOzetiSecenekleri {
   suzgec?: StokSuzgeci;
@@ -42,15 +56,21 @@ export interface StokOzetiSecenekleri {
   sayfa?: number;
   /** Kasanın deneme kipindeki özeti (yoksa boş özet döner; gerçek özete hiç bakılmaz) */
   deneme?: boolean;
+  /** İç depolar: Tümü (varsayılan), Mağaza (null) ya da depo; yer seçimi yoksa ya da depo şubenin değilse Tümü */
+  yer?: "tumu" | YerSecimi;
 }
 
 /** Gerçek stoğu değiştiren sayım durumları (deneme kipinde uygulanan hariç) */
 const SAYIM_SONU = ["onaylandi", "uygulandi"] as const;
 
-export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secenek: StokOzetiSecenekleri = {}, db: DB = getDb()): Promise<StokOzetiEkranVerisi> {
+/**
+ * Ekranın ve indirilen listenin ortak okuması: kapı, kasanın özeti, şubenin kataloğu (alış maliyeti yalnız yöneticide
+ * seçilir), hesap ve süzgeç. Sayfa yok; son sayım ve açılış yalnız ekranda (`sayimlar`)
+ */
+async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<StokOzetiSecenekleri, "sayfa">, db: DB, sayimlar: boolean) {
   if (!can(kisi.role, "stok.onay")) throw new UserError(STOK_OZETI_YETKI_YOK);
   const sube = await kapi(db, kisi, subeId, false, ["stok.onay"]);
-  const [f] = await db.select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, features: s.branches.features }).from(s.branches).where(eq(s.branches.id, sube.id));
+  const [f] = await db.select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, features: s.branches.features, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, sube.id));
   if (!f || !hasFeature(f, "stok")) throw new UserError(STOK_OZETI_STOK_KAPALI);
   const deger = maliyetGorur(kisi.role);
   const t = s.perakendeUrunler;
@@ -70,13 +90,15 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
   const [ozetler, urunler, [son], [acilis]] = await Promise.all([
     stokOzeti(sube.id, db),
     db.select(urunSecimi).from(t).where(eq(t.branchId, sube.id)),
-    db
-      .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam })
-      .from(b)
-      .where(sayimSonu)
-      .orderBy(desc(sql`coalesce(${b.bittiAt}, ${b.onaylandiAt}, ${b.acildiAt})`), desc(b.id))
-      .limit(1),
-    db.select({ id: b.id }).from(b).where(and(sayimSonu, eq(b.acilis, true))).limit(1),
+    sayimlar
+      ? db
+          .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam })
+          .from(b)
+          .where(sayimSonu)
+          .orderBy(desc(sql`coalesce(${b.bittiAt}, ${b.onaylandiAt}, ${b.acildiAt})`), desc(b.id))
+          .limit(1)
+      : [],
+    sayimlar ? db.select({ id: b.id }).from(b).where(and(sayimSonu, eq(b.acilis, true))).limit(1) : [],
   ]);
   const gosterilen = secenek.deneme ? ozetler.deneme : ozetler.gercek;
   const katalog: StokKatalogSatiri[] = urunler.map((u) => ({
@@ -89,8 +111,15 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     arsiv: u.arsivlendiAt !== null,
     ...(deger ? { alisMaliyeti: (u as { alisMaliyeti?: number | null }).alisMaliyeti ?? null } : {}),
   }));
-  const hesap = stokOzetiHesapla(gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], katalog, { deger, yerel: ulkeOf(sube.country).yerel });
+  // İç depolar: seçilen yerin bakiyeleri (Tümü toplam, Mağaza toplam − Σ depolar, depo kendi kaydı; ic-depo.ts › ozetYeri)
+  const yer = await ozetYeri(db, f, gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], gosterilen ? gosterilen.depoBakiyeleri : undefined, secenek.yer);
+  const hesap = stokOzetiHesapla(yer.bakiyeler, katalog, { deger, yerel: ulkeOf(sube.country).yerel });
   const suzulmus = stokOzetiSuz(hesap.satirlar, { suzgec: secenek.suzgec, arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK) });
+  return { sube, dil: f.locale === "en" ? ("en" as const) : ("tr" as const), deger, ozetler, gosterilen, katalog, yer, hesap, suzulmus, son, acilis };
+}
+
+export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secenek: StokOzetiSecenekleri = {}, db: DB = getDb()): Promise<StokOzetiEkranVerisi> {
+  const { sube, deger, ozetler, gosterilen, yer, hesap, suzulmus, son, acilis } = await stokOzetiOku(kisi, subeId, secenek, db, true);
   const sayfa = stokSayfasi(suzulmus, secenek.sayfa ?? 1);
   const sonAn = son ? (son.bitti ?? son.onay) : null;
   const out: StokOzetiEkranVerisi = {
@@ -99,15 +128,51 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     gercekVar: ozetler.gercek !== null,
     denemeVar: ozetler.deneme !== null,
     sayaclar: hesap.sayaclar,
-    // Özet yokken "özette olmayan" sayılmaz (ekran boş durum çizer)
-    ozetteOlmayan: gosterilen ? hesap.ozetteOlmayan : 0,
+    // Özet yokken "özette olmayan" sayılmaz (ekran boş durum çizer); depoda olmayan ürün de sayılmaz
+    ozetteOlmayan: gosterilen && typeof yer.yer !== "number" ? hesap.ozetteOlmayan : 0,
     toplam: sayfa.toplam,
     sayfa: sayfa.sayfa,
     sayfaSayisi: sayfa.sayfaSayisi,
     satirlar: sayfa.satirlar,
     sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" } : null,
     acilisYapildi: !!acilis,
+    yer: yer.yer,
+    yerler: yer.yerler,
   };
   if (deger && hesap.deger) out.deger = hesap.deger;
   return out;
+}
+
+/**
+ * Listeyi indir (.xlsx): ekranın süzgeci, araması ve seçili yeriyle (İç depolar) bütün satırlar, sayfasız. Kapı ve okuma
+ * ekranla aynı (`stokOzetiOku`); yer seçiliyse adı dosyanın ilk satırında yazar. Özet yoksa ve liste `STOK_DOSYA_EN_COK` satırdan uzunsa reddedilir (kesilmez). Değer ve alış maliyeti
+ * sütunları yalnız yöneticide (`maliyetGorur`); müdürün sorgusu alış maliyetini okumaz, dosyasında bu sütunlar hiç yoktur.
+ * Dosya adı şube ve bugünün tarihi (şubenin saat diliminde); deneme özetinde adda ve ilk satırda "deneme"
+ */
+export async function stokOzetiDosyasi(
+  kisi: KatalogKisisi,
+  subeId: string,
+  secenek: Omit<StokOzetiSecenekleri, "sayfa"> = {},
+  db: DB = getDb(),
+  simdi: Date = new Date(),
+): Promise<{ ad: string; bayt: Uint8Array }> {
+  const { sube, dil, deger, gosterilen, katalog, yer, suzulmus } = await stokOzetiOku(kisi, subeId, secenek, db, false);
+  if (!gosterilen) throw new UserError(STOK_DOSYA_OZET_YOK);
+  if (!stokDosyasinaSigar(suzulmus.length)) throw new UserError(STOK_DOSYA_COK_BUYUK);
+  const saatDilimi = saatDilimiOf(sube.country);
+  const deneme = gosterilen.egitim;
+  const wb = stokOzetiKitabi(suzulmus, {
+    dil,
+    subeAdi: sube.name,
+    currency: sube.currency,
+    kesir: ulkeOf(sube.country).kesir,
+    saatDilimi,
+    ozet: { an: gosterilen.an.toISOString(), deneme },
+    suzgec: secenek.suzgec ?? "tumu",
+    arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK),
+    yer: yer.yer === "tumu" ? null : yer.yer === null ? icDepoMetinleri(dil).yer.magaza : (yer.yerler.find((y) => y.id === yer.yer)?.ad ?? null),
+    // Yalnız yöneticide: müdürün kataloğunda alış maliyeti hiç okunmadı
+    maliyetler: deger ? new Map(katalog.map((u) => [u.id, u.alisMaliyeti ?? null] as const)) : null,
+  });
+  return { ad: stokOzetiDosyaAdi(sube.name, dil, saatDilimi, deneme, simdi), bayt: await kitapBaytlari(wb) };
 }

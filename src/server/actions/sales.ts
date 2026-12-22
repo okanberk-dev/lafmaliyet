@@ -17,11 +17,15 @@ import { monthSource } from "@/lib/asilpos/switch";
 import { todayTR } from "@/lib/reminders";
 import { zFormBranch } from "@/lib/branches";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
+import { magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
+import { isTuruOf } from "@/lib/sube-tipi";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { hasTillRowsIn } from "@/server/data/cash-reports";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { andWhere, currentBranchScope, currentParaBranchWhere, formBranch, withBranchScope } from "@/server/branch-scope";
+import { getBranch } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { yabanciHaric, yabanciOlan, yabanciSatirReddi, yabanciSubeler, yalnizYabancidaGecen } from "@/server/asilpos/ad-esleme";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
@@ -726,6 +730,13 @@ export async function saveLine(input: { id: number | null; month: string; posNam
     // küsurat reddedilir. Türkiye ürününe bağlanma ve ad hafızası yabancı şubede aşağıda (P7) reddedilir
     const para = lineBranch ? await kayitParasi(lineBranch) : null;
     if (para && kesirAsar(data.revenue, para)) throw new UserError(KESIRSIZ_TUTAR);
+    // Yurt dışı mağazasına yeni elle satır yazılmaz, geçiş günü boşken ve ondan önceki ayda da: satışların kaynağı kasanın gün
+    // sonlarıdır, ekran satır eklemeyi sunmaz (açık kalmış eski sekme burada durur). Önceden yazılmış satır
+    // sayılmaya devam eder: geçiş gününden önceki ayda tek kaynaktır, iki kez sayılma yalnız geçiş ayında (elleSatirNotu)
+    if (!input.id && lineBranch && para && yabanciParada(para.birim)) {
+      const sube = await getBranch(getDb(), lineBranch);
+      if (isTuruOf(sube?.businessType) === "perakende") throw new UserError(magazaSatisMetinleri(sube?.locale).elleEklenmez);
+    }
     const switchDay = await loadBranchSwitchDay(lineBranch);
     if (monthSource(month, switchDay) === "asilpos") {
       throw new UserError(`${monthLabel(month)} AsilPOS'tan geliyor; satırlar her gün sonunda AsilPOS'tan gelir, elle eski kasa satırı eklenmez.`);

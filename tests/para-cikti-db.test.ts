@@ -49,6 +49,12 @@ function tutarsiz(v: unknown, ne: string): void {
 }
 const KAPALI = /^Nairobi başka para birimiyle \(KES\) çalışıyor; .+ henüz bu para biriminde (verilmiyor|hazırlanamıyor)\.$/;
 
+/** Mağazanın raporu: yönetici alsa da L'Affogato'nun adı, logosu ve gönderen adı yok (docs/BILDIRIMLER.md › E-postanın markası) */
+const markasiz = (g: { from: string; subject: string; html: string; text: string }) => {
+  assert.match(g.from, /^Asil Panel </, g.subject);
+  assert.doesNotMatch(`${g.subject}\n${g.html}\n${g.text}`, /Affogato|logo-wordmark/, g.subject);
+};
+
 describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { skip: !URL_ && "PARA_CIKTI_TEST_DATABASE_URL yok" }, () => {
   let o: Ortam;
 
@@ -325,6 +331,7 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
         assert.doesNotMatch(t, /\d,\d+ KES/, `${g.subject}: şilinde kesir yok`);
       }
       assert.match(giden[0].subject, /Nairobi/);
+      for (const g of giden) markasiz(g);
     } finally {
       await o.db.delete(s.branchSettings).where(and(eq(s.branchSettings.grp, ASILPOS_GROUP.id), eq(s.branchSettings.branchId, "nairobi")));
       await o.db.delete(s.asilposDayEnds).where(eq(s.asilposDayEnds.branchId, "nairobi"));
@@ -450,6 +457,13 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     assert.deepEqual(kasa[0].to, ["kasa-nairobi@ornek.com"]);
     assert.doesNotMatch(`${kasa[0].subject} ${kasa[0].html} ${kasa[0].text}`, /₺|\bTL\b/);
     assert.match(kasa[0].text, /KES/);
+    markasiz(kasa[0]);
+    // Deneme e-postası da şubenin markasıyla
+    const { sendCashTestEmail } = await import("../src/server/actions/cash-report");
+    const deneme = o.giden.length;
+    const d = await sendCashTestEmail("nairobi");
+    assert.equal(d.ok, true, JSON.stringify(d));
+    markasiz(o.giden[deneme]);
     const bas = o.giden.length;
     // AsilPOS günü: Nairobi'nin d2 günü kasadan gelmedi (P12'den beri kabul edilir; kabul edilen günün e-postası
     // tests/para-sizinti-gun-db.test.ts), saklanan gün olmadığı için geçiş günü verilse de gün sonu e-postası oluşmaz
@@ -533,6 +547,10 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       assert.deepEqual(sube.to, admins);
       for (const t of [sube.subject, sube.html, sube.text]) assert.doesNotMatch(t, /₺|\bTL\b/);
       assert.match(sube.text, /KES/);
+      // Aynı yöneticiler: işletme geneli özet kafelerin markasıyla, mağazanınki markasız
+      markasiz(sube);
+      assert.match(firma.from, /^L'Affogato/);
+      assert.match(firma.html, /logo-wordmark/);
       const [kayit] = await o.db.select().from(s.notificationLog).where(eq(s.notificationLog.key, `${WEEKLY_BRANCH_LOG_PREFIX}${week.id}:nairobi`));
       assert.equal(kayit?.ok, true);
       assert.equal(kayit?.branchId, "nairobi");
@@ -733,6 +751,12 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     assert.doesNotMatch(`${nairobi[0].subject}\n${nairobi[0].html}\n${nairobi[0].text}`, TL_IZI);
     assert.doesNotMatch(nairobi[0].text, /Paraşüt|\/panel\/(hatirlaticilar|faturalar|urunler|hammaddeler|ayarlar|onaylar|komisyonlar)/);
     assert.equal(aldigi("kapali-sube@ornek.com").length, 0);
+    // İki şubeye bağlı adres (tuzla-nairobi) iki ayrı e-posta alır: her biri anlattığı şubenin markasıyla
+    markasiz(nairobi[0]);
+    for (const g of [tuzla[0], aldigi("isletme@ornek.com")[0]]) {
+      assert.match(g.from, /^L'Affogato/, g.subject);
+      assert.match(g.html, /logo-wordmark/, g.subject);
+    }
     // Yalnız Nairobi'ye bağlı adres yalnız Nairobi'nin e-postasını alır; öteki e-postalar (firma, Tuzla, tohumun öteki
     // şube grupları) Türk lirası gruplarıdır
     assert.equal(aldigi("yalniz-nairobi@ornek.com").length, 1);

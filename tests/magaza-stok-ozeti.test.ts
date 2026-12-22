@@ -7,6 +7,9 @@
 // metin     İki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlıklarda sonda nokta yok.
 // kaynak    Sayfa kapısı stok.onay; ekran bileşeni veri katmanını içe aktarmaz, değeri yalnız `veri.deger` varken çizer; menü
 //           yalnız mağazada, yalnız yönetici ve müdürde; para sınıfı "hazir" (şubenin para birimi).
+// indirme   Listeyi indir (.xlsx): sütunlar ve başlıklar şubenin dilinde; değer ve alış maliyeti yalnız maliyetler verilince
+//           (müdürün dosyasında başlık da hücre de yok); satırlar verilen sırayla, süzgeçli listenin kendisi; 20.000 satır
+//           sınırı (aşan liste kesilmez, atılır); deneme özetinde dosya adı ve ilk satır "deneme"; tutar şubenin parasında.
 // Veri katmanının karşılığı tests/magaza-stok-ozeti-db.test.ts'te.
 // Çalıştırma: npx tsx --test tests/magaza-stok-ozeti.test.ts
 
@@ -15,12 +18,18 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import ExcelJS from "exceljs";
+
 import { MAGAZA_PALETI, NAV_GROUPS, NAV_TREE, screenFeatureOn } from "../src/components/panel/nav";
 import { ekranParaKaydi, ekranParadaAcik } from "../src/lib/ekran-para";
 import { MAGAZA_STOK_YOLU, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
+import { kitapBaytlari } from "../src/lib/perakende/ice-aktarma-kitap";
 import {
   bakiyeleriOku,
+  azKalan,
   ozetYokDurumu,
+  STOK_AZ_ESIGI,
+  STOK_DOSYA_EN_COK,
   STOK_SAYFA_BOYU,
   stokDurumu,
   stokOzetiAdresi,
@@ -29,7 +38,9 @@ import {
   stokSayfasi,
   stokSuzgeciOf,
   type StokKatalogSatiri,
+  type StokOzetiSatiri,
 } from "../src/lib/perakende/stok-ozeti";
+import { ozetAniYazisi, stokDosyasiSutunlari, stokDosyasinaSigar, stokOzetiDosyaAdi, stokOzetiKitabi, type StokOzetiKitabiSecenekleri } from "../src/lib/perakende/stok-ozeti-kitap";
 import { stokOzetiMetinleri, stokOzetiSayfaBasligi } from "../src/lib/perakende/stok-ozeti-metin";
 
 const root = join(__dirname, "..");
@@ -66,7 +77,7 @@ test("hesap: durum, sayaçlar, bilinmeyen ve arşiv, özette olmayan; ada göre 
   assert.equal(stokDurumu(0), "tukenen");
   assert.equal(stokDurumu(-0.5), "eksi");
   const h = stokOzetiHesapla(BAKIYE, KATALOG);
-  assert.deepEqual(h.sayaclar, { urun: 7, kalan: 5, tukenen: 1, eksi: 1, bilinmeyen: 1, arsiv: 1 });
+  assert.deepEqual(h.sayaclar, { urun: 7, kalan: 5, az: 2, tukenen: 1, eksi: 1, bilinmeyen: 1, arsiv: 1 });
   assert.equal(h.ozetteOlmayan, 1, "yalnız arşivde olmayan ve özette olmayan");
   assert.deepEqual(
     h.satirlar.map((x) => [x.id, x.ad, x.durum]),
@@ -128,6 +139,28 @@ test("süzgeç ve arama: tükenen, eksi; ad içinde (ı/İ duyarsız), barkod ta
   assert.equal(stokSuzgeciOf("eksi"), "eksi");
   assert.equal(stokSuzgeciOf("kalan"), "tumu");
   assert.equal(stokSuzgeciOf(undefined), "tumu");
+});
+
+test("az kalan: sıfırdan büyük ve 3 ya da daha az (kasanın varsayılan eşiği); tükenen ve eksi girmez, stokta sayılmaya devam eder", () => {
+  assert.equal(STOK_AZ_ESIGI, 3, "kasanın kuralı: shared/stok-listesi.ts STOK_ESIK_VARSAYILAN");
+  assert.deepEqual([-1, 0, 0.5, 1, 3, 3.001, 4].map(azKalan), [false, false, true, true, true, false, false]);
+  const h = stokOzetiHesapla(BAKIYE, KATALOG);
+  const ids = (x: { id: number }[]) => x.map((y) => y.id);
+  const az = stokOzetiSuz(h.satirlar, { suzgec: "az" });
+  assert.deepEqual(ids(az), [5, 6], "3 ve 2,5; 4, 5 ve 12 değil");
+  assert.equal(h.sayaclar.az, az.length, "süzgecin sayısı listenin sayısı");
+  assert.deepEqual(az.map((x) => x.durum), ["kalan", "kalan"], "satırın durumu değişmez");
+  assert.deepEqual(ids(stokOzetiSuz(h.satirlar, { suzgec: "az", arama: "ipek" })), [5], "aramayla birlikte");
+  assert.equal(stokSuzgeciOf("az"), "az");
+  assert.equal(stokOzetiAdresi("/x", { suzgec: "az", yer: null }), "/x?durum=az&yer=magaza", "yer süzgeciyle birlikte adreste");
+  // Metin: süzgecin adı ve sınırı iki dilde; eşik metne sabit yazılmaz
+  for (const d of ["tr", "en"] as const) {
+    const m = stokOzetiMetinleri(d);
+    assert.ok(m.suzgec.az.length > 2, d);
+    assert.ok(m.azAciklama.includes(String(STOK_AZ_ESIGI)), d);
+  }
+  const ekran = read("src/components/magaza/stok-ozeti-ekrani.tsx");
+  assert.match(ekran, /suzgec === "az" \? \(/, "açıklama yalnız süzgeç seçiliyken");
 });
 
 test("bakiyeler: bozuk öğe atılır, tekrar eden kimlikte sonuncusu; dizi değilse boş", () => {
@@ -261,4 +294,179 @@ test("menü: Stok özeti yalnız mağazada, yalnız yönetici ve müdürde; Yard
   assert.equal(screenFeatureOn(MAGAZA_STOK_YOLU, ["stok"], null, null), false, "Tümü");
   assert.equal(ekranParaKaydi(MAGAZA_STOK_YOLU)?.sinif, "hazir");
   assert.equal(ekranParadaAcik(`${MAGAZA_STOK_YOLU}?durum=eksi`, "KES"), true);
+});
+
+// ---------------------------------------------------------------- Listeyi indir (.xlsx)
+
+const KE: StokOzetiKitabiSecenekleri = {
+  dil: "en",
+  subeAdi: "Nairobi",
+  currency: "KES",
+  kesir: 0,
+  saatDilimi: "Africa/Nairobi",
+  ozet: { an: "2026-12-13T19:05:00.000Z", deneme: false },
+  suzgec: "tumu",
+  arama: "",
+};
+const TR: StokOzetiKitabiSecenekleri = { ...KE, dil: "tr", subeAdi: "Kadıköy Mağaza", currency: "TRY", kesir: 2, saatDilimi: "Europe/Istanbul" };
+const MALIYETLER = new Map(KATALOG.map((u) => [u.id, u.alisMaliyeti ?? null] as const));
+
+/** Kitabın baytlarını yeniden okur: ilk sayfanın satırları (1'den), hücre değerleri */
+async function oku(satirlar: readonly StokOzetiSatiri[], o: StokOzetiKitabiSecenekleri) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(await kitapBaytlari(stokOzetiKitabi(satirlar, o))) as unknown as ArrayBuffer);
+  assert.equal(wb.worksheets.length, 1, "tek sayfa");
+  const ws = wb.worksheets[0];
+  // Boş hücre (exceljs'te delik) undefined olur
+  const satir = (n: number) => Array.from((ws.getRow(n).values as unknown[]).slice(1));
+  return { ws, satir, veri: Array.from({ length: Math.max(0, ws.rowCount - 2) }, (_, i) => satir(i + 3)) };
+}
+
+test("indirme: yöneticinin dosyası; sütunlar ve başlıklar şubenin dilinde, değer ve alış maliyeti şubenin parasında, sıra ekranınki", async () => {
+  const h = stokOzetiHesapla(BAKIYE, KATALOG, { deger: true, yerel: "en-GB" });
+  const { ws, satir, veri } = await oku(h.satirlar, { ...KE, maliyetler: MALIYETLER });
+  assert.equal(ws.name, "Stock summary");
+  assert.deepEqual(satir(1), ["Stock summary: Nairobi · All · 7 products"]);
+  assert.deepEqual(satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Summary time", "Value (KES)", "Purchase cost (KES)"]);
+  const an = "2026-12-13 22:05";
+  assert.deepEqual(veri, [
+    ["Bath Towel", undefined, "8680000000044", "TW-70", 0, "pcs", "Sold out", an, 0, 400],
+    ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", an, 25_200, 2_100],
+    ["İpek Yastık", undefined, undefined, "IY-1", 3, "pcs", "In stock", an, "No cost"],
+    ["Linen Curtain", undefined, undefined, "CU-140", -2, "pcs", "Below zero", an, "Not in value", 1_000],
+    ["Old Pillow", undefined, undefined, undefined, 5, "pcs", "In stock", an, 1_500, 300],
+    ["Rope", undefined, undefined, undefined, 2.5, "metre", "In stock", an, Math.round(2.5 * 133) / 100, 1.33],
+    ["Unknown product (#999)", undefined, undefined, undefined, 4, "pcs", "In stock", an, "No cost"],
+  ]);
+  // Kod sütunları Metin, tutar KES'in kesriyle (tam şilin), ilk iki satır dondurulmuş, süzgeç başlıktan
+  assert.equal(ws.getCell("C4").numFmt, "@");
+  assert.equal(ws.getCell("D4").numFmt, "@");
+  assert.equal(ws.getCell("I4").numFmt, "#,##0");
+  assert.equal(ws.getCell("J4").numFmt, "#,##0");
+  assert.deepEqual(ws.views[0] as { state?: string; ySplit?: number }, { ...ws.views[0], state: "frozen", ySplit: 2 }, "ilk iki satır dondurulmuş");
+  assert.deepEqual(ws.autoFilter, "A2:J9");
+  // Türkiye mağazası: Türkçe başlıklar, TRY ve kuruşlu biçim; ₺ işareti hücreye yazılmaz (sayı hücresi)
+  const tr = await oku(h.satirlar, { ...TR, maliyetler: MALIYETLER });
+  assert.equal(tr.ws.name, "Stok özeti");
+  assert.deepEqual(tr.satir(1), ["Stok özeti: Kadıköy Mağaza · Tümü · 7 ürün"]);
+  assert.deepEqual(tr.satir(2), ["Ürün", "Nitelikler", "Barkod", "Stok kodu", "Miktar", "Birim", "Durum", "Özetin anı", "Değer (TRY)", "Alış maliyeti (TRY)"]);
+  assert.deepEqual(tr.veri[1], ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "adet", "Stokta", "2026-12-13 22:05", 25_200, 2_100]);
+  assert.equal(tr.ws.getCell("I4").numFmt, "#,##0.00");
+  assert.deepEqual(tr.veri[3].slice(6, 9), ["Eksiye düştü", "2026-12-13 22:05", "Değere katılmaz"]);
+  assert.equal(tr.veri[6][0], "Bilinmeyen ürün (#999)");
+});
+
+test("indirme: müdürün dosyasında değer ve alış maliyeti sütunu yok (başlık da hücre de)", async () => {
+  const mudur = stokOzetiHesapla(BAKIYE, KATALOG, { yerel: "en-GB" });
+  const { ws, satir, veri } = await oku(mudur.satirlar, KE);
+  assert.deepEqual(stokDosyasiSutunlari(false), ["urun", "nitelik", "barkod", "sku", "miktar", "birim", "durum", "an"]);
+  assert.deepEqual(satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Summary time"]);
+  assert.equal(ws.columnCount, 8);
+  for (const r of veri) assert.ok(r.length <= 8, `satırda değer ya da maliyet hücresi yok: ${JSON.stringify(r)}`);
+  assert.deepEqual(veri[1], ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", "2026-12-13 22:05"]);
+  const bayt = Buffer.from(await kitapBaytlari(stokOzetiKitabi(mudur.satirlar, KE)));
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(bayt as unknown as ArrayBuffer);
+  const hepsi: unknown[] = [];
+  wb.worksheets[0].eachRow((r) => hepsi.push(...(r.values as unknown[])));
+  assert.doesNotMatch(JSON.stringify(hepsi), /Value|Purchase cost|No cost|Not in value|2100|25200/, "müdürün dosyasında değer ya da maliyet izi yok");
+  // Maliyetler verilmeden değerli satırlar gelse bile (yalnız veri katmanının hatası olabilir) sütun açılmaz
+  const yonetici = stokOzetiHesapla(BAKIYE, KATALOG, { deger: true });
+  assert.equal((await oku(yonetici.satirlar, KE)).ws.columnCount, 8, "sütunları maliyetler açar");
+  // Türkçe müdür dosyası
+  assert.deepEqual((await oku(mudur.satirlar, TR)).satir(2), ["Ürün", "Nitelikler", "Barkod", "Stok kodu", "Miktar", "Birim", "Durum", "Özetin anı"]);
+});
+
+test("indirme: süzgeçli ve aramalı listenin satırları, sayfasız; ilk satır süzgeci ve aramayı söyler", async () => {
+  const { satirlar } = stokOzetiHesapla(BAKIYE, KATALOG);
+  const eksi = await oku(stokOzetiSuz(satirlar, { suzgec: "eksi" }), { ...KE, suzgec: "eksi" });
+  assert.deepEqual(eksi.satir(1), ["Stock summary: Nairobi · Below zero · 1 product"]);
+  assert.deepEqual(eksi.veri.map((r) => r[0]), ["Linen Curtain"]);
+  const tukenen = await oku(stokOzetiSuz(satirlar, { suzgec: "tukenen", arama: "towel" }), { ...TR, suzgec: "tukenen", arama: "towel" });
+  assert.deepEqual(tukenen.satir(1), ['Stok özeti: Kadıköy Mağaza · Tükenen · arama "towel" · 1 ürün']);
+  assert.deepEqual(tukenen.veri.map((r) => r[0]), ["Bath Towel"]);
+  // Az kalan: aynı süzgeç, başlıkta adı; bir yerin listesinde yerin adıyla
+  const az = await oku(stokOzetiSuz(satirlar, { suzgec: "az" }), { ...KE, suzgec: "az", yer: "Back room" });
+  assert.deepEqual(az.satir(1), ["Stock summary: Nairobi · Back room · Low stock · 2 products"]);
+  assert.deepEqual(az.veri.map((r) => [r[0], r[4], r[6]]), [["İpek Yastık", 3, "In stock"], ["Rope", 2.5, "In stock"]]);
+  // Boş liste: başlıklar var, satır yok
+  const bos = await oku([], { ...KE, suzgec: "eksi", arama: "nothing" });
+  assert.deepEqual(bos.satir(1), ['Stock summary: Nairobi · Below zero · search "nothing" · 0 products']);
+  assert.equal(bos.satir(2).length, 8);
+  assert.deepEqual(bos.veri, []);
+  // Ekranın 50'lik sayfası dosyada yok: 120 satırın hepsi
+  const cok = Array.from({ length: 120 }, (_, i) => ({ ...satirlar[0], id: 10_000 + i, ad: `Item ${String(i).padStart(3, "0")}` }));
+  const t = await oku(cok, KE);
+  assert.equal(t.veri.length, 120);
+  assert.deepEqual([t.veri[0][0], t.veri[119][0]], ["Item 000", "Item 119"]);
+});
+
+test("indirme: satır sınırı 20.000; aşan liste kesilmez, yazılmaz", () => {
+  assert.equal(STOK_DOSYA_EN_COK, 20_000);
+  assert.equal(stokDosyasinaSigar(20_000), true);
+  assert.equal(stokDosyasinaSigar(20_001), false);
+  const { satirlar } = stokOzetiHesapla([[1, 1]], KATALOG);
+  const fazla = Array.from({ length: 20_001 }, (_, i) => ({ ...satirlar[0], id: i + 1 }));
+  assert.throws(() => stokOzetiKitabi(fazla, KE), RangeError);
+  assert.equal(stokOzetiMetinleri("tr").indirHatasi.cok_buyuk, "Liste 20.000 satırdan uzun: indirmek için süzgeçle ya da aramayla daraltın.");
+  assert.equal(stokOzetiMetinleri("en").indirHatasi.cok_buyuk, "The list is longer than 20,000 rows: narrow it with a filter or a search to download it.");
+});
+
+test("indirme: deneme özetinde dosya adı ve ilk satır deneme der; dosya adı şube ve şubenin günü", async () => {
+  // 21:30 UTC: Nairobi ve İstanbul'da ertesi gün
+  const an = new Date("2026-12-13T21:30:00Z");
+  // Şubenin adı katalog dosyasınınki gibi (fileSlug: Türkçe harf ASCII, harf büyüklüğü korunur)
+  assert.equal(stokOzetiDosyaAdi("Nairobi", "en", "Africa/Nairobi", false, an), "Nairobi-stock-summary-2026-12-14.xlsx");
+  assert.equal(stokOzetiDosyaAdi("Nairobi", "en", "Africa/Nairobi", true, an), "Nairobi-stock-summary-training-2026-12-14.xlsx");
+  assert.equal(stokOzetiDosyaAdi("Kadıköy Mağaza", "tr", "Europe/Istanbul", false, an), "Kadikoy-Magaza-stok-ozeti-2026-12-14.xlsx");
+  assert.equal(stokOzetiDosyaAdi("Kadıköy Mağaza", "tr", "Europe/Istanbul", true, an), "Kadikoy-Magaza-stok-ozeti-deneme-2026-12-14.xlsx");
+  assert.equal(stokOzetiDosyaAdi("", "tr", "Europe/Istanbul", false, an), "magaza-stok-ozeti-2026-12-14.xlsx");
+  assert.equal(ozetAniYazisi("2026-12-13T21:30:00Z", "Africa/Nairobi"), "2026-12-14 00:30");
+  assert.equal(ozetAniYazisi("bozuk", "Africa/Nairobi"), "");
+  const { satirlar } = stokOzetiHesapla(BAKIYE, KATALOG);
+  const deneme = await oku(satirlar, { ...TR, ozet: { ...TR.ozet, deneme: true } });
+  assert.match(String(deneme.satir(1)[0]), /^DENEME KİPİ: kasanın deneme kipindeki özeti, gerçek stok değildir · Stok özeti: /);
+  assert.equal(deneme.satir(2)[0], "Ürün", "başlıklar yine ikinci satırda");
+  const training = await oku(satirlar, { ...KE, ozet: { ...KE.ozet, deneme: true } });
+  assert.match(String(training.satir(1)[0]), /^TRAINING MODE: /);
+  const gercek = await oku(satirlar, TR);
+  assert.doesNotMatch(String(gercek.satir(1)[0]), /deneme/i);
+});
+
+test("indirme kaynağı: eylem stok.onay kapısıyla, yazmaz; düğme yalnız özet ve satır varken; dosya yazıcısı istemciye gitmez", () => {
+  const eylem = read("src/server/actions/magaza-stok-ozeti.ts");
+  assert.match(eylem, /^"use server";/);
+  assert.match(eylem, /const me = await requireCan\("stok\.onay", "sube"\);/);
+  assert.match(eylem, /stokOzetiDosyasi\(\s*magazaKisisiOf\(me\)/, "kişi oturumdan (yöneticinin şube kapsamıyla)");
+  assert.doesNotMatch(eylem, /revalidatePath|updateTag|\.insert\(|\.update\(|\.delete\(/, "yalnız okur");
+  const dugme = read("src/components/magaza/stok-ozeti-indir.tsx");
+  assert.match(dugme, /^"use client";/);
+  assert.doesNotMatch(dugme, /exceljs|stok-ozeti-kitap|ice-aktarma-kitap/, "dosya yazıcısı istemciye taşınmaz");
+  assert.match(dugme, /size="lg"/, "dokunmatik hedef 44 px");
+  const sayfa = read("src/app/panel/magaza/stok/page.tsx");
+  assert.match(sayfa, /actions=\{veri\.ozet && veri\.toplam > 0 \? <StokOzetiIndir /);
+  // İç depolar: dosya ekrandaki yerin listesidir (adresin yazımıyla gider, eylem aynı okuyucuyla çözer)
+  assert.match(sayfa, /yer=\{yerSorgusu\(veri\.yer\)\} \/> : undefined\}/);
+  assert.match(dugme, /magazaStokOzetiDosyasi\(subeId, \{ suzgec, arama: q, deneme, yer \}\)/);
+  assert.match(eylem, /yer: yerSorgusuOku\(s\.yer\)/);
+  // Veri katmanı: dosya ekranla aynı okuma ve süzgeçten (sayfa yok), sınırda reddeder, maliyetler yalnız yöneticide
+  const veri = read("src/server/perakende/stok-ozeti.ts");
+  assert.equal(veri.match(/stokOzetiSuz\(/g)?.length, 1, "süzgeç tek yerde (ekran ve dosya ortak)");
+  assert.match(veri, /await stokOzetiOku\(kisi, subeId, secenek, db, false\)/);
+  assert.match(veri, /if \(!stokDosyasinaSigar\(suzulmus\.length\)\) throw new UserError\(STOK_DOSYA_COK_BUYUK\);/);
+  assert.match(veri, /maliyetler: deger \? new Map\(/);
+  // Ekran bileşeni değişmedi: indirme ayrı istemci bileşeninde
+  assert.doesNotMatch(read("src/components/magaza/stok-ozeti-ekrani.tsx"), /StokOzetiIndir|magazaStokOzetiDosyasi/);
+});
+
+test("indirme metinleri: iki dilde; İngilizcede Türkçe harf yok", () => {
+  const tr = stokOzetiMetinleri("tr");
+  const en = stokOzetiMetinleri("en");
+  assert.equal(tr.indir, "Listeyi indir");
+  assert.equal(en.indir, "Download list");
+  assert.deepEqual(Object.keys(en.indirHatasi).sort(), ["cok_buyuk", "genel", "ozet_yok"]);
+  assert.deepEqual(Object.keys(en.dosya.sutun).sort(), Object.keys(tr.dosya.sutun).sort());
+  assert.equal(tr.dosya.baslik(1_250, "Nairobi", "Tümü", ""), "Stok özeti: Nairobi · Tümü · 1.250 ürün");
+  assert.equal(en.dosya.baslik(1, "Nairobi", "All", ""), "Stock summary: Nairobi · All · 1 product");
+  for (const v of [en.indir, en.indiriliyor, ...Object.values(en.indirHatasi), en.dosya.deneme, en.dosya.adEki, en.dosya.denemeEki]) assert.doesNotMatch(v, /[çğışöüÇĞİŞÖÜ]/, v);
 });

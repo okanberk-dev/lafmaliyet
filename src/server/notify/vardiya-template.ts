@@ -2,16 +2,17 @@
  * "Vardiyanız değişti" e-postası (saf; "server-only" yok, tests/vardiya-bildirim.test.ts sınar): bildirimi açık cihazı
  * olmayan personele, vardiyası değişince (kurallar src/lib/vardiya-bildirim.ts, gönderen src/server/vardiya/notify.ts;
  * docs/VARDIYA.md › Bildirimler). Gün gün eski → yeni saat ve "Vardiyayı aç" düğmesi. Tutar yok. Kabuk sabah
- * e-postasıyla aynı (emailLayout).
+ * e-postasıyla aynı (emailLayout). `marka`: kişinin kilitli olduğu şubenin markası (src/lib/eposta-marka.ts).
  */
 
+import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { dateTR } from "@/lib/format";
 
 import { APP_URL, emailLayout, esc, FONT } from "./digest-template";
 
 export const SHIFT_MAIL_FOOTER = "Bu e-posta vardiyası değişen personele gönderilir. Bildirimleri telefonunuzda açarsanız (Hatırlatıcılarım › Bu cihazda uyarılar) e-posta yerine bildirim gelir.";
 
-export function renderShiftChange(o: { name: string; title: string; branchName: string; week: string; lines: readonly string[]; url: string }, today: string) {
+export function renderShiftChange(o: { name: string; title: string; branchName: string; week: string; lines: readonly string[]; url: string; marka?: EpostaMarkasi }, today: string) {
   const subject = o.title;
   const link = `${APP_URL}${o.url}`;
   const first = o.name.trim().split(/\s+/)[0] || "Merhaba";
@@ -24,7 +25,7 @@ export function renderShiftChange(o: { name: string; title: string; branchName: 
     <a href="${esc(link)}" style="display:block;padding:14px 20px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:14px">Vardiyayı aç</a>
   </td></tr></table>
 </td></tr></table>`;
-  const html = emailLayout({ subject, preheader: o.lines.slice(0, 2).join(" · "), brandSub: "Vardiya", today, card, footer: SHIFT_MAIL_FOOTER });
-  const text = [`L'Affogato · ${dateTR(today)}`, subject, `${o.branchName} · ${o.week}`, "", `${first}, planınızda şu günler değişti:`, ...o.lines.map((l) => `- ${l}`), "", `Vardiyayı aç: ${link}`, "", SHIFT_MAIL_FOOTER].join("\n");
+  const html = emailLayout({ subject, preheader: o.lines.slice(0, 2).join(" · "), brandSub: "Vardiya", today, card, footer: SHIFT_MAIL_FOOTER, marka: o.marka });
+  const text = [`${MARKA_ADI[o.marka ?? "laffogato"]} · ${dateTR(today)}`, subject, `${o.branchName} · ${o.week}`, "", `${first}, planınızda şu günler değişti:`, ...o.lines.map((l) => `- ${l}`), "", `Vardiyayı aç: ${link}`, "", SHIFT_MAIL_FOOTER].join("\n");
   return { subject, html, text };
 }

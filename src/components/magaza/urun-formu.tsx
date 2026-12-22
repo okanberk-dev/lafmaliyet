@@ -2,12 +2,16 @@
 
 import { Check, ChevronDown, Loader2, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
+import { KameraDugmesi } from "@/components/barkod/kamera-dugmesi";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
-import { okunamadiMetni } from "@/lib/barkod/metin";
+import { KAMERA_TASLAK_ANAHTARI, kameraTaslagiOku, kameraTaslagiYaz } from "@/lib/barkod/kamera-taslak";
+import { barkodMetinleri, okunamadiMetni } from "@/lib/barkod/metin";
+import type { Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
+import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { barkodBicimi, barkodYaz, NITELIK_EN_COK, SATIS_BIRIMLERI, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { birimAdi, fiyatAlani, fiyatOku, hataMetni, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
@@ -37,7 +41,14 @@ import { Uyari } from "./sayim-bitir";
  * (tuşla gelen okutma yine tanınır). Tutar kutuları işaretsiz: DataWedge'in varsayılan dize biçiminde fiyat kutusundayken
  * okutulan kod fiyatın sonuna eklenmesin, okutma sayılıp Barkod alanına gitsin (8 haneli bir kod 21 milyon KES'in altında
  * kalır ve fiyat diye kaydedilebilirdi). Bedeli: tutar kutusuna 6 karakterden uzun tutar pano önerisiyle ya da sesle
- * yazılamaz, elle tuşlanır
+ * yazılamaz, elle tuşlanır.
+ *
+ * Barkodu telefonla tanımlama (KP-47b; docs/BARKOD.md › Kamerayla okutma; yalnız okuyucu etkinken): Barkod alanının
+ * yanındaki kamera düğmesi tek seferlik okutur; kod okuyucununkiyle aynı yoldan Barkod alanına yazılır, pencere kapanır,
+ * kayıt yapılmaz. Kamera için sayfa bir kez yenilenecekse (tarayıcısında barkod algılayıcı olmayan telefon, forma panelin
+ * başka bir yerinden gelindi) pencere önce sorar; "Yenile ve aç" yazılanları tutarlar dışında sekmenin oturum deposuna
+ * bırakır (src/lib/barkod/kamera-taslak.ts), yenilenen form onları bir kez geri alır. Fiyat, liste fiyatı ve alış
+ * maliyeti cihazda saklanmaz, yeniden yazılır
  */
 
 export interface UrunFormuProps {
@@ -84,24 +95,97 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
   const [miktar, setMiktar] = useState(urun?.miktarBirimi ?? "");
   const [sinif, setSinif] = useState(urun?.siniflandirmaKodu ?? "");
   const [rev, setRev] = useState(urun?.rev ?? null);
+  const duzenleme = Boolean(urun);
   const [hata, setHata] = useState<{ metin: string; degisti?: boolean } | null>(null);
   const [kaydedildi, setKaydedildi] = useState(false);
   const [bekliyor, setBekliyor] = useState(false);
   const [okutmaBilgisi, setOkutmaBilgisi] = useState<{ metin: string; hata: boolean } | null>(null);
   const barkodKutusu = useRef<HTMLInputElement>(null);
+  const bm = barkodMetinleri(dil);
+
+  /** Okutulan kod (okuyucu ya da kamera) Barkod alanına yazılır ve söylenir; kayıt yapılmaz */
+  const barkodaYaz = (kod: string) => {
+    setBarkod(kod);
+    setKaydedildi(false);
+    setOkutmaBilgisi({ metin: m.okutmaBarkoda(kod), hata: false });
+    barkodKutusu.current?.focus();
+  };
+  const okunamadi = (h: OkutmaHatasi) => setOkutmaBilgisi({ metin: okunamadiMetni(h.neden, dil), hata: true });
 
   // Formdayken okutma: kod odaktaki kutuya (ad, kategori…) yazılmaz, Barkod alanına gider; Enter son eki yutulur (kayıt yok)
-  useBarkodOkuyucu({
-    etkin: okuyucu,
-    onOkut: (o) => {
-      setBarkod(o.kod);
-      setKaydedildi(false);
-      setOkutmaBilgisi({ metin: m.okutmaBarkoda(o.kod), hata: false });
-      barkodKutusu.current?.focus();
-    },
-    onHata: (h) => setOkutmaBilgisi({ metin: okunamadiMetni(h.neden, dil), hata: true }),
-    tekrarSustur: false,
-  });
+  useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => barkodaYaz(o.kod), onHata: okunamadi, tekrarSustur: false });
+
+  /** Kameranın kodu: aynı yol; pencere kabulde kapanır (sağlaması tutmayan EAN'da pencere açık kalır, "Yeniden okut") */
+  const kameradan = (o: Okutma): OkutmaYaniti => {
+    barkodaYaz(o.kod);
+    return { tur: "kabul" };
+  };
+
+  /** Kamera için sayfa yenilenecek: yazılanlar sekmenin oturum deposunda (tutarlar hariç; düzenlemede ürünün sürümü de) */
+  const taslagiSakla = () => {
+    try {
+      sessionStorage.setItem(
+        KAMERA_TASLAK_ANAHTARI,
+        kameraTaslagiYaz(location.pathname, Date.now(), {
+          ad,
+          barkod,
+          sku,
+          grup,
+          nitelikler: nitelikler.map((n) => ({ name: n.name, value: n.value })),
+          kategori,
+          birim,
+          aktif,
+          vergiKodu,
+          mense,
+          ambalaj,
+          miktar,
+          sinif,
+          rev,
+        }),
+      );
+    } catch {
+      // depo kapalı ya da dolu: yenilenen form kayıtlı değerlerle gelir
+    }
+  };
+
+  // Kamera için yenilenen sayfa: yazılanlar bir kez geri gelir (taslak okununca silinir; tutarlar yeniden yazılır)
+  useEffect(() => {
+    if (!okuyucu) return;
+    const t = setTimeout(() => {
+      let alanlar: Record<string, unknown> | null;
+      try {
+        alanlar = kameraTaslagiOku(sessionStorage.getItem(KAMERA_TASLAK_ANAHTARI), location.pathname, Date.now());
+        sessionStorage.removeItem(KAMERA_TASLAK_ANAHTARI);
+      } catch {
+        return;
+      }
+      if (!alanlar) return;
+      const a = alanlar;
+      const yazi = (k: string, set: (v: string) => void) => {
+        const v = a[k];
+        if (typeof v === "string") set(v);
+      };
+      yazi("ad", setAd);
+      yazi("barkod", setBarkod);
+      yazi("sku", setSku);
+      yazi("grup", setGrup);
+      yazi("kategori", setKategori);
+      yazi("birim", setBirim);
+      yazi("vergiKodu", setVergiKodu);
+      yazi("mense", setMense);
+      yazi("ambalaj", setAmbalaj);
+      yazi("miktar", setMiktar);
+      yazi("sinif", setSinif);
+      if (typeof a.aktif === "boolean") setAktif(a.aktif);
+      if (Array.isArray(a.nitelikler)) {
+        const satirlar = a.nitelikler.filter((n): n is UrunNiteligi => !!n && typeof n === "object" && typeof n.name === "string" && typeof n.value === "string");
+        setNitelikler(satirlar.slice(0, NITELIK_EN_COK).map((n) => yeniSatir({ name: n.name, value: n.value })));
+      }
+      // Düzenlemede yenilemeden önceki sürüm: arada başka biri yazdıysa kayıt yine "değişti" der
+      if (duzenleme && typeof a.rev === "number") setRev(a.rev);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [okuyucu, duzenleme]);
 
   // KRA bölümü yalnız Kenya'da (vergi.kra; Türkiye'de kayıtlı KRA değeri olsa da bölüm yok, değer gönderilmez)
   const kraDolu = !!((vergi.kodlu && vergiKodu) || (vergi.kra && (mense || ambalaj || miktar || sinif)));
@@ -119,6 +203,25 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
         </option>
       ))}
     </Select>
+  );
+  const barkodAlani = (
+    <Input
+      ref={barkodKutusu}
+      id={id("barkod")}
+      name="barkod"
+      value={barkod}
+      inputMode="numeric"
+      autoComplete="off"
+      data-warn={saglamaTutmuyor ? "true" : undefined}
+      aria-describedby={saglamaTutmuyor ? id("barkod-uyari") : undefined}
+      onChange={(e) => {
+        setBarkod(e.target.value);
+        setOkutmaBilgisi(null);
+      }}
+      className={okuyucu ? "min-w-0 flex-1" : undefined}
+      data-alan="barkod"
+      data-barkod-yok=""
+    />
   );
   const degisti = () => setKaydedildi(false);
   /** Yazı kutusunda Enter formu göndermez: yalnız Kaydet düğmesi kaydeder (okutmanın son eki ya da yanlış tuş kaydetmez) */
@@ -202,22 +305,14 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
           <Input id={id("ad")} name="ad" value={ad} maxLength={200} required autoComplete="off" onChange={(e) => setAd(e.target.value)} data-alan="ad" />
         </Field>
         <Field label={m.barkod} htmlFor={id("barkod")}>
-          <Input
-            ref={barkodKutusu}
-            id={id("barkod")}
-            name="barkod"
-            value={barkod}
-            inputMode="numeric"
-            autoComplete="off"
-            data-warn={saglamaTutmuyor ? "true" : undefined}
-            aria-describedby={saglamaTutmuyor ? id("barkod-uyari") : undefined}
-            onChange={(e) => {
-              setBarkod(e.target.value);
-              setOkutmaBilgisi(null);
-            }}
-            data-alan="barkod"
-            data-barkod-yok=""
-          />
+          {okuyucu ? (
+            <div className="flex items-center gap-2">
+              {barkodAlani}
+              <KameraDugmesi dil={dil} ad={bm.kameraBarkodAlani} tekrarSustur={false} onOkut={kameradan} onHata={okunamadi} yenileme={{ onay: true, once: taslagiSakla }} className="h-11 min-w-11" />
+            </div>
+          ) : (
+            barkodAlani
+          )}
           {okutmaBilgisi ? (
             <p className={okutmaBilgisi.hata ? "text-xs text-bad" : "text-xs text-ink-soft"} role="status" data-okutma-bilgisi={okutmaBilgisi.hata ? "hata" : "barkod"}>
               {okutmaBilgisi.metin}

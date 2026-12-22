@@ -6,7 +6,9 @@ import { EmptyState } from "@/components/ui/misc";
 import { hasFeature } from "@/lib/branch-features";
 import type { BranchRow } from "@/lib/branches";
 import { okuyucuEtkin } from "@/lib/barkod/etkin";
+import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { magazadaSubesiz } from "@/lib/perakende/magaza-yetkileri";
+import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { isTuruOf, ulkeOf, type SubeDili } from "@/lib/sube-tipi";
@@ -23,7 +25,7 @@ import { magazaKisisiOf } from "@/server/perakende/kisi";
  * src/lib/perakende/magaza-yetkileri.ts › magazadaSubesiz) seçili şubeye bakılmadan `subesiz` boş durumunu alır: veri katmanı
  * onu zaten reddederdi, hata sayfası yerine ne yapacağını söyleyen cümle. Ekran şubenin dilinde konuşur (şubenin `locale`'i)
  */
-export type MagazaKapaliNeden = "tumu" | "kafe" | "stok_kapali" | "subesiz";
+export type MagazaKapaliNeden = "tumu" | "kafe" | "stok_kapali" | "subesiz" | "depo_kapali";
 
 export type MagazaKapisi =
   | { acik: true; me: CurrentUser; sube: BranchRow; dil: SubeDili; yerel: string; okuyucu: boolean }
@@ -40,12 +42,22 @@ export async function magazaKapisi(yetenek: Extract<Capability, "stok.say" | "st
   return { acik: true, me, sube, dil, yerel: ulkeOf(sube.country).yerel, okuyucu: okuyucuEtkin(sube) };
 }
 
-/** Kapalı kapının tek cümlesi (şubenin dilinde); mal kabul ve stok çıkışı (KP-49) kendi adıyla */
-export function MagazaKapali({ dil, neden, tur }: { dil: SubeDili; neden: MagazaKapaliNeden; tur?: "mal_kabul" | "cikis" }) {
+/**
+ * Depo ekranlarının (Depolar, Depo transferi) ek kapısı: mağaza kapısı açıkken şubede İç depolar özelliği de açık olmalı;
+ * kapalıysa `depo_kapali` boş durumu (cümle şubenin dilinde). Mağaza kapısının argümanı değişmez (tests/magaza-yetkileri.test.ts)
+ */
+export function depoKapisi(k: MagazaKapisi): MagazaKapisi {
+  if (k.acik && !hasFeature(k.sube, "icdepo")) return { acik: false, me: k.me, dil: k.dil, neden: "depo_kapali" };
+  return k;
+}
+
+/** Kapalı kapının tek cümlesi (şubenin dilinde); mal kabul, stok çıkışı (KP-49), depo transferi ve Depolar kendi adıyla */
+export function MagazaKapali({ dil, neden, tur, baslik: ad }: { dil: SubeDili; neden: MagazaKapaliNeden; tur?: FisTuru; baslik?: string }) {
   const m = sayimMetinleri(dil);
   const f = tur ? fisMetinleri(dil).tur[tur] : null;
-  const baslik = f?.baslik ?? m.baslik;
-  const metin = neden === "tumu" ? (f?.tumuSecili ?? m.tumuSecili) : neden === "kafe" ? (f?.kafeSubesi ?? m.kafeSubesi) : neden === "subesiz" ? m.subesiz : m.stokKapali;
+  const baslik = ad ?? f?.baslik ?? m.baslik;
+  const depo = neden === "depo_kapali" ? icDepoMetinleri(dil).hata.kapali : null;
+  const metin = depo ?? (neden === "tumu" ? (f?.tumuSecili ?? m.tumuSecili) : neden === "kafe" ? (f?.kafeSubesi ?? m.kafeSubesi) : neden === "subesiz" ? m.subesiz : m.stokKapali);
   return <EmptyState icon={<Store size={22} aria-hidden="true" />} title={baslik} description={metin} />;
 }
 

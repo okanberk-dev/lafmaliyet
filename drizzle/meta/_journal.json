@@ -1032,10 +1032,24 @@
       "breakpoints": true
     },
     {
+      "idx": 147,
+      "version": "7",
+      "when": 1797842616168,
+      "tag": "0147_asistan_oneri_kaydi",
+      "breakpoints": true
+    },
+    {
       "idx": 148,
       "version": "7",
-      "when": 1797885537300,
-      "tag": "0148_yonetici_sube_kapsami",
+      "when": 1797901821751,
+      "tag": "0148_magaza_ic_depo",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1797931558260,
+      "tag": "0149_yonetici_sube_kapsami",
       "breakpoints": true
     }
   ]

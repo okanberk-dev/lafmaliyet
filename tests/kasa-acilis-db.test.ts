@@ -629,6 +629,9 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     const r = await call("bagla", { belirtec: g.body.belirtec, sube: "nairobi", kasa: KASA_D });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.deepEqual(Object.keys(r.body), ["ok", "sube", "baglanti", "site", "kip", "kimlik", "profil"]);
+    // Mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır; burada tanımlı değil (docs/ASILPOS.md › Şubenin Uzaktan anahtarı)
+    assert.deepEqual(Object.keys(r.body.baglanti as object), ["LAFMALIYET_URL", "LAFMALIYET_SYNC_SECRET"]);
+    assert.ok(!JSON.stringify(r.body).includes(process.env.ASILPOS_CLOUD_SECRET!), "yalnız şubenin kendi değerleri");
     assert.deepEqual(r.body.kimlik, { isletme: "Madame Coco Kenya", adres: "Westlands, Nairobi", fisUst: "Madame Coco" });
     const profil = r.body.profil as Record<string, unknown>;
     assert.deepEqual([profil.v, profil.ulke, profil.isTuru, profil.sektor, profil.paraBirimi, profil.yerel, profil.kesir, profil.dil], [1, "KE", "perakende", "ev_yasam", "KES", "en-KE", 0, "en"]);

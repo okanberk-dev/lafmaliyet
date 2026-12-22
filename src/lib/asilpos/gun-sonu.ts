@@ -1,6 +1,7 @@
 import { carryCheck, carryDiffText, cashEmailSections, cashReportSections, computeCash, openingNeedsNote, reportNo, type CashReportFields, type CashTextSection } from "@/lib/cash-report";
 import { cashSectionsHtml, cashSectionsText, plainLine } from "@/lib/cash-text-email";
 import { button, callout, emailShell, esc, heading, para as paragraph, section, textRowHtml, type Row, type Tone } from "@/lib/email-kit";
+import { MARKA_ADI, type EpostaMarkasi } from "@/lib/eposta-marka";
 import type { ParaBicimi } from "@/lib/format";
 import { normalizeVat, sameVat, type OkcVatLine } from "@/lib/okc-z";
 import { addDays, longDateTR } from "@/lib/reminders";
@@ -514,6 +515,8 @@ export type ReportState = "auto" | "updated" | "human" | "no-count" | "none";
 export interface DayEndMail {
   branchName: string;
   date: string;
+  /** Şubenin markası (src/lib/eposta-marka.ts); verilmezse L'Affogato */
+  marka?: EpostaMarkasi;
   /** Şubenin para biçimi (subeParasi): konu, gövde ve Pavo bölümünün bütün tutarları bununla (P8) */
   para: ParaBicimi;
   z: PosDayZ;
@@ -649,7 +652,7 @@ const PAY_WA_LABEL: Record<string, string> = { "Online ödeme (paket platformu)"
  */
 export function dayEndTextSections(m: DayEndMail, para: ParaBicimi): CashTextSection[] {
   if (m.sections?.length) return [...m.sections];
-  const meta = { by: m.by?.trim() || (m.report === "human" ? "personel" : ASILPOS_AUTO_BY), branchName: m.branchName, kasa: "AsilPOS" as const, ...(m.iadeler ? { iadeler: m.iadeler } : {}), para };
+  const meta = { by: m.by?.trim() || (m.report === "human" ? "personel" : ASILPOS_AUTO_BY), branchName: m.branchName, marka: m.marka, kasa: "AsilPOS" as const, ...(m.iadeler ? { iadeler: m.iadeler } : {}), para };
   if (m.values && typeof m.values.countedCash === "number") return cashEmailSections(fieldsOfValues(m.date, m.values), meta);
   const z = m.z;
   const fields: CashReportFields = {
@@ -677,7 +680,7 @@ export function dayEndTextSections(m: DayEndMail, para: ParaBicimi): CashTextSec
   // (REPORT_TEXT: "Kasa raporu henüz yok." ya da "… Kasa raporu yazılmadı …", eski e-postanın kutusundaki cümle)
   const base = cashReportSections(fields, meta, "admin")
     .filter((x) => x.key === "head" || x.key === "z" || x.key === "iade")
-    .map((x) => (x.key === "head" ? { ...x, lines: [`*L'Affogato · AsilPOS gün sonu · ${m.branchName}*`, `${longDateTR(m.date)} · kasa raporu kaydedilmedi`, ...x.lines.slice(2)] } : x));
+    .map((x) => (x.key === "head" ? { ...x, lines: [`*${MARKA_ADI[m.marka ?? "laffogato"]} · AsilPOS gün sonu · ${m.branchName}*`, `${longDateTR(m.date)} · kasa raporu kaydedilmedi`, ...x.lines.slice(2)] } : x));
   return [...base, { key: "kasa", lines: ["*Kasa (nakit)*", ...dayEndKasaLines(m, para)] }];
 }
 
@@ -951,6 +954,8 @@ export function renderPhotoMail(m: {
   by?: string | null;
   /** E-postaya eklenen fotoğraf sayısı */
   attachments?: number;
+  /** Şubenin markası (src/lib/eposta-marka.ts); verilmezse L'Affogato */
+  marka?: EpostaMarkasi;
 }): { subject: string; html: string; text: string } {
   const st = PHOTO_MAIL_STATE[m.check.state];
   const subject = `${dayEndSubjectHead(m.branchName, m.date)} · ${st.subject}`;
@@ -973,6 +978,7 @@ ${section(PHOTO_TITLE, rows.map(mailRow), { top: 28 })}
 ${readSections.map((x) => section(x.title, x.rows.map(([l, v]) => mailRow([l, v])), { top: 28 })).join("\n")}
 ${button(m.link, "Panelde aç")}`,
     footer: "Bu e-posta kasa raporu alıcılarına gönderildi.",
+    marka: m.marka,
   });
   const text = [
     subject,
@@ -1081,6 +1087,7 @@ ${callout(m.corrected || m.recount ? "warn" : "neutral", notes, { top: 28 })}
 ${sections.map((x) => section(x.title, x.rows.map(mailRow), { top: 32 })).join("\n")}${m.bankPos ? `\n${pavoSectionHtml(m.bankPos, para)}` : ""}
 ${button(m.link, "Panelde aç")}`,
     footer: "Bu e-posta kasa raporu alıcılarına gönderildi.",
+    marka: m.marka,
   });
   const text = [
     cashSectionsText(textSections),
@@ -1102,9 +1109,9 @@ export const ASILPOS_NO_COUNT_ADMIN_TEXT = "AsilPOS gün sonu geldi, çekmece sa
 /**
  * Çalışanların kısa e-postası (saf): sayım varsa "Marina · gün sonu alındı" (Z no, fiş sayısı; `amounts` açıksa ciro ve
  * ödeme türleri), sayım yoksa "Marina · kasa sayılmadı" uyarısı ve ne yapılacağı (teşekkür yok: iş bitmedi). Kasa farkı,
- * maliyet ve karaoke ödemesi hiç girmez
+ * maliyet ve karaoke ödemesi hiç girmez. `marka`: şubenin markası (src/lib/eposta-marka.ts; mağazada L'Affogato yok)
  */
-export function renderStaffDayEnd(m: { branchName: string; date: string; kind: "alindi" | "sayim-yok"; z: Pick<PosDayZ, "zNo" | "receipts" | "zTotal" | "cash" | "card" | "mealCard" | "other">; amounts: boolean }, para: ParaBicimi): {
+export function renderStaffDayEnd(m: { branchName: string; date: string; kind: "alindi" | "sayim-yok"; z: Pick<PosDayZ, "zNo" | "receipts" | "zTotal" | "cash" | "card" | "mealCard" | "other">; amounts: boolean; marka?: EpostaMarkasi }, para: ParaBicimi): {
   subject: string;
   html: string;
   text: string;
@@ -1121,6 +1128,7 @@ export function renderStaffDayEnd(m: { branchName: string; date: string; kind: "
       cardHtml: `${heading(`${m.branchName} · kasa sayılmadı`, { eyebrow: day })}
 ${callout("warn", [STAFF_NO_COUNT_TEXT], { top: 18 })}`,
       footer: "Bu e-posta Kasa › Rapor alıcıları › Çalışanlar adreslerine gönderildi.",
+      marka: m.marka,
     });
     return { subject, html, text };
   }
@@ -1144,6 +1152,7 @@ ${callout("warn", [STAFF_NO_COUNT_TEXT], { top: 18 })}`,
 ${section("Gün sonu", rows.map(([label, value]) => ({ label, value })), { top: 24 })}
 ${paragraph("Emeğiniz için teşekkürler.", { top: 24 })}`,
     footer: "Bu e-posta Kasa › Rapor alıcıları › Çalışanlar adreslerine gönderildi.",
+    marka: m.marka,
   });
   return { subject, html, text };
 }

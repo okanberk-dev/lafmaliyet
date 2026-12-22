@@ -56,9 +56,20 @@ ciro, fiş, ödenmez / ikram, zayi, personel / ciro, geçen yıl, ürün maliyet
 düşüşü maliyet oranının artışıdır): öbür içgörülerle aynı ölçek. Kasa satırları bütün geçmişten okunur: geçen yılın aynı günleri
 (400 günlük pencere) kıyası için gereklidir. Yükleyicinin veritabanı testi `tests/icgoruler-db.test.ts`.
 
+## Asistanın önerisi (Asistan 2, AS1-7; 21 Aralık 2026)
+
+Ürün maliyeti içgörüleri (maliyet oranı artışı, marjı düşen ürün) bir **öneri** taşıyabilir: listenin sırasıyla fiyatı motorun
+önerdiğinin altında kalan ilk ürün için ürün fiyatı kartının taslağı ("Latte M fiyatı 85 ₺ → 95 ₺"; önerilen fiyat Ürünler'deki
+zam uyarısının önerdiği, burada hesaplanmaz). İçgörünün altında "Asistanın önerisi" şeridi çıkar: "Kartı aç" onay kartını asistanın
+sohbetinde açar (yapay zekâ çağrılmaz; Onayla'ya basılmadıkça hiçbir şey değişmez; sayfa açıkken fiyat ya da maliyet değiştiyse
+"Sayfayı yenileyin" der), "Kapat" öneriyi 7 gün susturur; kartı onaylanan ya da gösterildikten sonra ürünün fiyatı başka yoldan
+(sohbette, Ürünler'de) değiştirilen öneri de 7 gün gelmez. Kişi başına günde en çok 3
+öneri. Yalnız yönetici, yalnız asistan açıkken ve yalnız ana para birimindeki şubede; Bugün'ün kısa hâlinde şerit yok. Zayi içgörüsüne öneri bağlanmaz (bilgi). Öneri yokken içgörülerin metni ve sırası aynıdır. Kurallar ve kayıt
+[ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.20.
+
 ## Kaynaklar ve maliyet
 
-Yeni veritabanı yazısı, göç, dış servis ve ortam değişkeni yok. Yükleyici yalnız okur: kasa satırları (`tillRows`; Genel bakış zaten
+Yeni dış servis ve ortam değişkeni yok. Yükleyici yalnız okur (asistanın önerisinin kişi başı kaydı ayrı tablodadır, yukarıda): kasa satırları (`tillRows`; Genel bakış zaten
 okuduğunu verir), kasa raporlarının fişi ve kasa farkı, kapalı günler (Kasa raporu'nda işaretlenen), ve (Genel bakış'ta) hesap motoru ile zam etkisi
 (`loadPriceAlerts`; Genel bakış zaten okuduğunu verir). Tek şube seçiliyken Genel bakış'ın yüklü modeli kullanılır; **"Tümü"de her
 şubenin modeli ayrıca okunur** (istek başına bir kez) ve en çok 8 saniye beklenir: dolarsa ya da okunamazsa yalnız zayi, personel / ciro

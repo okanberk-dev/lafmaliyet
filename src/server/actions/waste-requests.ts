@@ -15,7 +15,7 @@ import { ekranAcikOlmali, paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
-import { pushNewRequest } from "@/server/staff-requests/push";
+import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 import { proposeLateWaste, proposeWasteDelete, reviewWasteRequestCore } from "@/server/waste/core";
 
 import { logActivity } from "./log";
@@ -122,6 +122,7 @@ export async function reviewWasteRequest(input: z.input<typeof reviewSchema>) {
     const branchRefusal = await reviewBranchRefusal(getDb(), me, data.id);
     if (branchRefusal) throw new UserError(branchRefusal);
     const out = await reviewWasteRequestCore(getDb(), asActor(me, opsLevel(me.role)), data);
+    pushDecision(out.request);
     const r = out.request;
     const tail = `(${r.requestedByName} istedi${r.reviewNote && out.status !== "gone" ? ` · not: ${r.reviewNote}` : ""})`;
     const late = out.kind === "zayi-gec";

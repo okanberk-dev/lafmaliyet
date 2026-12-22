@@ -215,7 +215,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
   test("bağlantı: `stok` yalnız perakende ve stoğu açık şubede; kafede ve stoksuz mağazada alan yok, seviye yazılmaz", async () => {
     const n = await baglanti("nairobi", "1");
     assert.equal(n.durum, 200);
-    assert.deepEqual(n.govde.stok, { isaret: "0", v: 2 });
+    assert.deepEqual(n.govde.stok, { isaret: "0", v: 3 });
     for (const [sube, stok] of [["tuzla", "1"], ["tuzla", undefined], ["kisumu", "1"]] as const) {
       const r = await baglanti(sube, stok);
       assert.equal(r.durum, 200, sube);
@@ -313,7 +313,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
       ],
     );
     // İşaret bağlantı yanıtınınkiyle aynı
-    assert.deepEqual((await baglanti("nairobi", "1")).govde.stok, { isaret: g.isaret, v: 2 });
+    assert.deepEqual((await baglanti("nairobi", "1")).govde.stok, { isaret: g.isaret, v: 3 });
     // Mal kabul: [ürün, barkod, sku, adet]; çıkışın nedeni; sayım kör: beklenen ve fark yok, [ürün, barkod, sku, sayılan, ilk, son]
     assert.deepEqual(g.belgeler[0].satirlar, [[urun.tava, "8680000000051", null, 3]]);
     assert.equal(g.belgeler[1].neden, "hasar");
@@ -350,7 +350,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     );
     // Sorgu denetimi
     for (const [ek, alan] of [
-      [{ v: "3" }, "v"],
+      [{ v: "4" }, "v"],
       [{ v: "x" }, "v"],
       [{ kasa: "kisa" }, "kasa"],
       [{ kasa: "KASA nairobi" }, "kasa"],
@@ -400,6 +400,16 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     assert.equal(ikinciGovde.isaret, ilkGovde.isaret);
     // Her sayfa 1 MB'ın altında
     for (const g of [ilk.govde, ikinci.govde]) assert.ok(Buffer.byteLength(JSON.stringify(g), "utf8") <= 1024 * 1024);
+    // Seviye 3: depolar her sayfada ve sayfanın bütçesinden düşülür; bölünme aynı kalır (aynı kasa kendi belgelerini yine alır)
+    const [depoSatiri] = await db.insert(s.magazaDepolari).values({ branchId: "nakuru", ad: "Arka depo", kod: "ARKA" }).returning({ id: s.magazaDepolari.id });
+    const depolar = [{ id: depoSatiri.id, ad: "Arka depo", kod: "ARKA", aktif: true }];
+    const ilk3 = await liste("nakuru", "KASA-nakuru-1", { v: "3" });
+    const ilk3Govde = ilk3.govde as { belgeler: { id: number }[]; depolar: unknown; devam?: string };
+    assert.deepEqual([ilk3.durum, ilk3Govde.depolar, ilk3Govde.belgeler.map((x) => x.id), typeof ilk3Govde.devam], [200, depolar, [buyukler[0]], "string"]);
+    const ikinci3 = await liste("nakuru", "KASA-nakuru-1", { v: "3", devam: ilk3Govde.devam! });
+    const ikinci3Govde = ikinci3.govde as { belgeler: { id: number }[]; depolar: unknown; devam?: string };
+    assert.deepEqual([ikinci3Govde.depolar, ikinci3Govde.belgeler.map((x) => x.id), ikinci3Govde.devam], [depolar, [buyukler[1]], undefined]);
+    for (const g of [ilk3.govde, ikinci3.govde]) assert.ok(Buffer.byteLength(JSON.stringify(g), "utf8") <= 1024 * 1024);
   });
 
   test("sonuç: kabul, aynı anahtar ve aynı sürüm tekrar (ikinci kayıt yok), sürüm ve kasa denetimi, gövde denetimi", async () => {
@@ -432,7 +442,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     // Gövde: bilinmeyen alan, seviye, şube, bozuk JSON, sınır
     for (const [g, alan] of [
       [{ ...govde, anahtar: anahtar(), tutar: 5 }, "tutar"],
-      [{ ...govde, anahtar: anahtar(), v: 3 }, "v"],
+      [{ ...govde, anahtar: anahtar(), v: 4 }, "v"],
       [{ ...govde, anahtar: anahtar(), sube: undefined }, "sube"],
       [{ ...govde, anahtar: "kisa" }, "anahtar"],
       [{ ...govde, anahtar: anahtar(), satirlar: [[urun.bej, 1.5, 0, 0]] }, "satirlar"],

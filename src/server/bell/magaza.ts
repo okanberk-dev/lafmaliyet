@@ -11,10 +11,12 @@ import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { okutmasiVar } from "@/server/perakende/stok-belgesi";
 
 /**
  * Zilin mağaza satırları (KP-53; docs/BILDIRIMLER.md › Mağaza belgeleri): onay bekleyen sayım ve tamamlanmayı bekleyen stok
- * çıkışı, Onaylar başlığında, mağaza başına (metin src/lib/perakende/magaza-bildirim.ts, şubenin dilinde). Kimin zilinde:
+ * çıkışı (yalnız geri alınmamış okutması olan taslak: `okutmasiVar`), Onaylar başlığında, mağaza başına (metin
+ * src/lib/perakende/magaza-bildirim.ts, şubenin dilinde). Kimin zilinde:
  * - yönetici: seçili kapsamın mağazaları ("Tümü"de bütün açık mağazalar, tek mağaza seçiliyken yalnız o; kafe şubesi ya da
  *   online kanal seçiliyken hiçbiri);
  * - şubelerle sınırlı yönetici: aynı kural kendi şubelerinde ("Tümü" onun kümesi; kütük zaten yalnız onun şubeleri);
@@ -64,7 +66,7 @@ async function bekleyenler(db: DB, magazalar: readonly BranchRow[]): Promise<Mag
     .where(
       and(
         inArray(s.magazaStokBelgeleri.branchId, magazalar.map((b) => b.id)),
-        or(and(eq(t.tur, "sayim"), eq(t.durum, "incelemede")), and(eq(t.tur, "cikis"), eq(t.durum, "taslak"))),
+        or(and(eq(t.tur, "sayim"), eq(t.durum, "incelemede")), and(eq(t.tur, "cikis"), eq(t.durum, "taslak"), okutmasiVar())),
       ),
     )
     .groupBy(t.branchId, t.tur);

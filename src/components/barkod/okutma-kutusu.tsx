@@ -1,80 +1,21 @@
 "use client";
 
-import { Camera, Keyboard, KeyboardOff, LoaderCircle, ScanBarcode, TriangleAlert } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Keyboard, KeyboardOff, ScanBarcode } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fieldControl } from "@/components/ui/form";
 import { metinSonekiMi, tekSeferdeMetinMi, type OlayAni } from "@/lib/barkod/algilayici";
 import type { KameraSonucu } from "@/lib/barkod/kamera";
-import { KAMERA_YENILE_ANAHTARI } from "@/lib/barkod/kamera-anahtar";
-import { barkodMetinleri, kameraHataMetni } from "@/lib/barkod/metin";
+import { barkodMetinleri } from "@/lib/barkod/metin";
 import { odakGeriAlinsinMi, type OdakHedefi, type SonGiris } from "@/lib/barkod/odak";
 import { OkutmaIsleyici, type IslemSonucu, type Okutma, type OkutmaHatasi, type OkutmaKaynagi } from "@/lib/barkod/okutma";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
-import { kameraSonucunuBildir, sesiHazirla, sonucuBildir } from "./geri-bildirim";
-import type { KameraOkutmaProps } from "./kamera-okutma";
+import { kameraSonucunuBildir, sonucuBildir, type KameraOkutDonusu } from "./geri-bildirim";
+import { KameraDugmesi } from "./kamera-dugmesi";
+import type { KameraGorunumu } from "./kamera-okutma";
 import { kutuyuBosalt } from "./kutu-deger";
-
-/**
- * Kamera penceresi yalnız düğmeye basılınca yüklenir: mağaza ekranlarının ilk yükü büyümez (KP-47b). Parça inemezse
- * (çevrimdışı, yeni deploy'dan sonra eski sekmenin parça adı) sayfa yaşar: pencere yerine "yüklenemedi" uyarısı
- * (KameraYuklenemedi); kapanınca parça yeniden kurulur, sonraki basış yeniden dener (React.lazy hatayı saklar)
- */
-let kameraParcasiInmedi = false;
-const kameraParcasi = () =>
-  lazy(() =>
-    import("./kamera-okutma").catch(() => {
-      kameraParcasiInmedi = true;
-      return { default: KameraYuklenemedi };
-    }),
-  );
-let KameraOkutma = kameraParcasi();
-
-/** Kamera penceresinin parçası inmedi: aynı yerde kısa uyarı ve Kapat (Esc de kapatır) */
-function KameraYuklenemedi({ dil, onKapat }: KameraOkutmaProps) {
-  const m = barkodMetinleri(dil);
-  const pencere = useRef<HTMLDialogElement>(null);
-  const geriCagir = useRef(onKapat);
-  useEffect(() => {
-    geriCagir.current = onKapat;
-  });
-  useLayoutEffect(() => {
-    const el = pencere.current;
-    if (el && !el.open) el.showModal();
-    return () => {
-      if (el?.open) el.close();
-      // Kalktı (kutu kapandı, sayfadan çıkıldı): kutunun durumu da sıfırlanır; geliştirmedeki çift çalıştırma sayılmaz
-      setTimeout(() => {
-        if (el && !el.open) geriCagir.current();
-      }, 0);
-    };
-  }, []);
-  return (
-    <dialog
-      ref={pencere}
-      lang={dil}
-      aria-label={m.kameraAc}
-      data-kamera-penceresi=""
-      data-durum="hata"
-      data-hata="yuklenemedi"
-      onCancel={(e) => {
-        e.preventDefault();
-        onKapat();
-      }}
-      className="fixed inset-0 m-0 hidden h-dvh max-h-none w-screen max-w-none flex-col items-center justify-center gap-4 bg-black p-6 text-center text-white backdrop:bg-black open:flex"
-    >
-      <TriangleAlert size={28} className="text-[#ffb020]" aria-hidden="true" />
-      <p role="alert" className="max-w-sm text-[15px] leading-6">
-        {kameraHataMetni("yuklenemedi", dil)}
-      </p>
-      <button type="button" onClick={onKapat} className="h-12 w-full max-w-xs cursor-pointer rounded-full bg-white/15 text-[15px] font-medium text-white hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none">
-        {m.kameraKapat}
-      </button>
-    </dialog>
-  );
-}
 
 /*
  * Okutma kutusu (KP-47a; docs/BARKOD.md › Okutma kutusu): DataWedge'in dize biçimi (metin odaktaki kutuya tek seferde,
@@ -92,22 +33,26 @@ function KameraYuklenemedi({ dil, onKapat }: KameraOkutmaProps) {
  * çıkılır. Yükseklik 48 px, düğme 44 px; metinler şubenin dilinde. Kanca kutuyu `data-barkod-kutusu` işaretiyle tanır.
  *
  * Kamera (KP-47b; `kamera`, yalnız okuyucunun etkin olduğu mağaza ekranlarında): kutunun yanındaki "Kamerayla okut"
- * düğmesi kamera penceresini açar (kamera-okutma.tsx, yalnız o an yüklenir). Kameranın bulduğu kod bu kutunun
- * işleyicisinden geçer: elle ve dize biçimindeki okutmayla aynı sağlama, susturma, ses, titreşim ve `onOkut` / `onHata`.
+ * düğmesi (kamera-dugmesi.tsx) kamera penceresini açar (kamera-okutma.tsx, yalnız o an yüklenir). Kameranın bulduğu kod
+ * bu kutunun işleyicisinden geçer: elle ve dize biçimindeki okutmayla aynı sağlama, susturma, ses, titreşim ve `onOkut` /
+ * `onHata`.
  * Tek fark: ekran okutmayı reddederse (`onOkut` ret cümlesini döndürür) pencere o cümleyi gösterir ve hata sesi çalar
  * (geri-bildirim.ts › kameraSonucunuBildir); ekranın kendi uyarısı tam ekran pencerenin arkasında kalırdı. Kutu
  * kapanınca (`disabled`: ör. belge başka telefonda bitti) pencere de kapanır. Pencere WebAssembly'ye izin vermeyen bir
- * belgede sayfayı yeniden yüklediyse (kamera-okutma.tsx) yüklenince kendiliğinden yeniden açılır.
+ * belgede sayfayı yeniden yüklediyse (kamera-okutma.tsx) yüklenince kendiliğinden yeniden açılır. Ekran pencereye
+ * görünümünü verir (`kameraGorunumu`: sayım ve fişlerde okutulanların listesi, adetleri ve durum satırı; pencere yalnız
+ * çizer) ve okutma ekranıysa cihazın kamera seçeneğine uyulmasını ister (`kameraOtomatik`).
  */
 
 export interface OkutmaKutusuProps {
   /** Metinlerin dili (şubenin dili) */
   dil: SubeDili;
   /**
-   * Okutma geldi. Ekran okutmayı reddederse nedenini (şubenin dilinde cümle) döndürebilir: kamera penceresi onu uyarı
-   * olarak gösterir ve hata sesi çalar (KP-47b). Elle ve dize biçimindeki okutmada dönüş kullanılmaz (ekranın uyarısı görünür)
+   * Okutma geldi. Ekran ne yaptığını döndürebilir (src/lib/barkod/yanit.ts): ret cümlesi ya da yanıt (kabul, uyarı, ret);
+   * kamera penceresi uyarıyı ve reti gösterir, hata sesi çalar (KP-47b). Ürünü sunucuda arayan ekran söz döndürebilir.
+   * Elle ve dize biçimindeki okutmada dönüş kullanılmaz, söz beklenmez (ekranın uyarısı görünür; hatasını ekran yakalar)
    */
-  onOkut: (okutma: Okutma) => string | null | void;
+  onOkut: (okutma: Okutma) => KameraOkutDonusu;
   onHata?: (hata: OkutmaHatasi) => void;
   /** Aynı kodun art arda okutulması susturulsun mu (varsayılan true) */
   tekrarSustur?: boolean;
@@ -123,6 +68,13 @@ export interface OkutmaKutusuProps {
   autoFocus?: boolean;
   /** "Kamerayla okut" düğmesi (KP-47b; varsayılan false): yalnız okuyucunun etkin olduğu mağaza ekranlarında */
   kamera?: boolean;
+  /**
+   * Kamera penceresinin görünümü (sürekli ya da tek seferlik; liste, adetler ve durum satırı ekrandan). Verilmezse bugünkü
+   * gibi sürekli ve listesiz
+   */
+  kameraGorunumu?: KameraGorunumu;
+  /** Okutma ekranı: cihazın "Bu cihazda kamerayla okut" seçeneği açıksa pencere sayfa açılınca kendiliğinden açılır */
+  kameraOtomatik?: boolean;
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -149,6 +101,8 @@ export function OkutmaKutusu({
   odakta = true,
   autoFocus = true,
   kamera = false,
+  kameraGorunumu,
+  kameraOtomatik = false,
   disabled = false,
   id,
   className,
@@ -157,11 +111,9 @@ export function OkutmaKutusu({
   const kutu = useRef<HTMLInputElement>(null);
   const dugme = useRef<HTMLButtonElement>(null);
   const [elle, setElle] = useState(false);
-  /** Kamera penceresi açık mı; `yenilendi`: sayfa kamera için yeniden yüklendikten sonra açıldı */
-  const [kameraAcik, setKameraAcik] = useState<{ yenilendi: boolean } | null>(null);
-  const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled });
+  const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled, dil });
   useEffect(() => {
-    geriCagir.current = { onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled };
+    geriCagir.current = { onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled, dil };
   });
   /** Kutunun işleyicisi: elle, dize biçimi ve kamera aynı susturma hafızasını paylaşır */
   const isleyiciRef = useRef<OkutmaIsleyici | null>(null);
@@ -267,31 +219,8 @@ export function OkutmaKutusu({
     };
   }, [isle]);
 
-  // Sayfa kamera için yeniden yüklendiyse (belgenin güvenlik başlığı; kamera-okutma.tsx) pencere kendiliğinden açılır
-  useEffect(() => {
-    if (!kamera || disabled) return;
-    const t = setTimeout(() => {
-      try {
-        if (sessionStorage.getItem(KAMERA_YENILE_ANAHTARI) !== location.pathname) return;
-        sessionStorage.removeItem(KAMERA_YENILE_ANAHTARI);
-      } catch {
-        return;
-      }
-      setKameraAcik({ yenilendi: true });
-    }, 0);
-    return () => clearTimeout(t);
-  }, [kamera, disabled]);
-
-  const kameraKapat = useCallback(() => {
-    setKameraAcik(null);
-    // Parça inmediyse sonraki basış yeniden denesin
-    if (kameraParcasiInmedi) {
-      kameraParcasiInmedi = false;
-      KameraOkutma = kameraParcasi();
-    }
-    // Odak okutma kutusuna döner (DataWedge'in dize biçimi kutuya gelsin)
-    setTimeout(() => kutu.current?.focus({ preventScroll: true }), 0);
-  }, []);
+  /** Kamera penceresi kapandı: odak okutma kutusuna döner (DataWedge'in dize biçimi kutuya gelsin) */
+  const kameraKapandi = useCallback(() => kutu.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     if (autoFocus && !disabled) kutu.current?.focus({ preventScroll: true });
@@ -347,36 +276,7 @@ export function OkutmaKutusu({
   return (
     <div className={cn("flex items-center gap-2", className)}>
       {kutuOgesi}
-      <button
-        type="button"
-        onClick={() => {
-          sesiHazirla();
-          setKameraAcik({ yenilendi: false });
-        }}
-        disabled={disabled}
-        aria-label={m.kameraAc}
-        title={m.kameraAc}
-        data-kamera-dugmesi=""
-        className="flex h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-sunken px-3 text-sm font-medium text-ink ring-1 ring-line hover:bg-line/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <Camera size={20} aria-hidden="true" />
-        <span className="hidden sm:inline">{m.kameraAc}</span>
-      </button>
-      {/* Kutu kapanınca (disabled) pencere de kapanır: kalkan pencere kamerayı durdurur, kutunun durumunu sıfırlar */}
-      {kameraAcik && !disabled ? (
-        <Suspense
-          fallback={
-            <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/85 text-sm text-white">
-              <span className="flex items-center gap-2">
-                <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
-                {m.kameraAciliyor}
-              </span>
-            </div>
-          }
-        >
-          <KameraOkutma dil={dil} onKod={kameradan} onKapat={kameraKapat} yenilendi={kameraAcik.yenilendi} />
-        </Suspense>
-      ) : null}
+      <KameraDugmesi dil={dil} onKod={kameradan} gorunum={kameraGorunumu} otomatik={kameraOtomatik} disabled={disabled} onKapandi={kameraKapandi} etiketli />
     </div>
   );
 }

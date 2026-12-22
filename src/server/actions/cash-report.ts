@@ -8,6 +8,7 @@ import { z } from "zod";
 import { BRANCH_ID_MAX, DEFAULT_BRANCH_ID, namedTill, tillBranches, zFormBranch } from "@/lib/branches";
 import { businessDate, carryCheck, changesText, diffText, parseEmails, staffCanReport, waPhone, type CashReportFields } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
+import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
 import { allDroppedSentence, droppedListText, recipientRefusal } from "@/lib/notify-recipients";
 import { longDateTR } from "@/lib/reminders";
 import { emailErrorFor } from "@/lib/staff-errors";
@@ -379,9 +380,10 @@ export async function sendCashTestEmail(branchId?: string | null) {
     // Son rapor birden çok kasa açıkken şubesiyle (gerçek e-postadaki gibi konuda ve "Panelde aç"ta)
     const branch = last ? namedTill(branches, last.branchId) : null;
     // Kartın şubesinin para birimiyle (Kenya'da KES; örnek raporun rakamları da o birimde okunur)
-    const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), para: subeninParasi(branches, till), branch });
+    const marka = epostaMarkasiOf(branches, till);
+    const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), para: subeninParasi(branches, till), branch, marka });
     const notify = await loadNotifySettings();
-    const res = await sendEmail({ from: resolveFrom(notify.from), to: recipients, ...msg, subject: `[Deneme] ${msg.subject}` });
+    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: recipients, ...msg, subject: `[Deneme] ${msg.subject}` });
     if (!res.ok) throw new UserError(res.error);
     return { to: recipients.length, skipped: dropped.length ? droppedListText(dropped) : null };
   });

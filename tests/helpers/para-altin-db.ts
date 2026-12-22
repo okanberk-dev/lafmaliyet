@@ -61,13 +61,16 @@ class Jar {
   }
 }
 
+/** E-postanın altın dosyadaki biçimi (gönderen eklenmeden önceki alanlar) */
+const altinEposta = ({ to, subject, html, text }: Ortam["giden"][number]) => ({ to, subject, html, text });
+
 export interface Ortam {
   db: DB;
   seed: SubeTohum;
   ay: string;
   users: SubeTohum["users"] & { subesizPersonel: number };
-  /** Yakalanan e-postalar (Resend'e giden gövde) */
-  giden: { to: string[]; subject: string; html: string; text: string }[];
+  /** Yakalanan e-postalar (Resend'e giden gövde ve gönderen; altın dosyada gönderen yok: altinEposta) */
+  giden: { from: string; to: string[]; subject: string; html: string; text: string }[];
   kapat: () => Promise<void>;
 }
 
@@ -113,8 +116,8 @@ async function kurIc(serverUrl: string, dbName: string, kenya: KenyaDurumu): Pro
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const u = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (u.startsWith("https://api.resend.com/")) {
-      const body = JSON.parse(String(init?.body ?? "{}")) as { to: string[]; subject: string; html: string; text: string };
-      giden.push({ to: body.to, subject: body.subject, html: body.html, text: body.text });
+      const body = JSON.parse(String(init?.body ?? "{}")) as { from: string; to: string[]; subject: string; html: string; text: string };
+      giden.push({ from: body.from, to: body.to, subject: body.subject, html: body.html, text: body.text });
       return new Response(JSON.stringify({ id: `eposta-${giden.length}` }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     // Başka hiçbir dış istek gitmez (site, Paraşüt, AsilPOS): çıktı ağa bağlı olmasın
@@ -761,7 +764,7 @@ export const KATALOG: Cikti[] = [
       for (const r of rows.filter((x) => x.branchId === "tuzla" || x.branchId === "marina")) {
         const bas = o.giden.length;
         const sonuc = await emailReport(r.id, { site: Promise.resolve(null) });
-        out[`${r.branchId}:${r.date}`] = { sonuc, epostalar: o.giden.slice(bas) };
+        out[`${r.branchId}:${r.date}`] = { sonuc, epostalar: o.giden.slice(bas).map(altinEposta) };
       }
       return out;
     },
@@ -776,7 +779,7 @@ export const KATALOG: Cikti[] = [
       for (const b of ["tuzla", "marina"]) {
         const bas = o.giden.length;
         const sonuc = await hataDaCikti(() => sendDayEndEmail(o.db, o.seed.d1, b, "human", SIMDI, { noPavoWait: true }));
-        out[`${b}:${o.seed.d1}`] = { sonuc, epostalar: o.giden.slice(bas) };
+        out[`${b}:${o.seed.d1}`] = { sonuc, epostalar: o.giden.slice(bas).map(altinEposta) };
       }
       return out;
     },

@@ -366,6 +366,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // (tests/stok-belgesi.test.ts kendi sızıntı kapısıyla denetler)
     "src/server/perakende/stok-belgesi.ts",
     "src/server/actions/stok-belgesi.ts",
+    // Mağazanın iç depoları: stok belgesinin kapısını ve işlem geçmişini kullanır; ürün ve katalog okumaz (yalnız depo adı,
+    // kodu ve özetin depo dağılımının sayısı); Depolar sayfası ve eylemleri yalnız bu veri katmanını çağırır
+    "src/server/perakende/ic-depo.ts",
+    "src/server/actions/magaza-depo.ts",
+    "src/app/panel/magaza/depolar/page.tsx",
     // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri
     // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında magaza_stok_
     // ve perakende_ tablolarına sorgu yok: tests/stok-kasa-sabit-db.test.ts sorgu günlüğüyle); "Kasayı serbest bırak" belgenin kasa sahipliğini bırakır (yalnız mağaza)
@@ -439,6 +444,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağazanın Bugün kartı (KP-56): stok belgesinin veri katmanından yalnız süren sayım ve taslak belge sayıları (magazaGunu;
     // ürün, fiyat ve katalog okunmaz); kafede, "Tümü"de ve şubesiz kişide veri katmanına inmez (tests/magaza-yetkileri-db.test.ts)
     "src/app/panel/bugun/today-magaza.tsx",
+    // Zilin mağaza satırları: yalnız "belgede geri alınmamış okutma var" koşulu (okutmasiVar; Bugün'ün kartıyla aynı); ürün
+    // okumaz, kapsamda mağaza yoksa mağaza tablosuna sorgu gitmez (tests/magaza-bildirim-db.test.ts)
+    "src/server/bell/magaza.ts",
     // Mağaza yetkilerinin tarayıcı denemesi (KP-56; npm test'te değil): deneme belgelerini stok belgesinin veri katmanıyla açar
     // (ürün yazmaz; yalnız localhost)
     "scripts/magaza-yetkileri-e2e.ts",
@@ -461,6 +469,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // veri katmanını çağırır (yalnız stok.onay; kafede, "Tümü"de ve şubesiz kişide mağaza kapısı veri katmanına inmez)
     "src/server/perakende/stok-ozeti.ts",
     "src/app/panel/magaza/stok/page.tsx",
+    // Stok özetini indirme (Listeyi indir): eylem aynı veri katmanının stokOzetiDosyasi'sını çağırır (yalnız okur; kapı stok.onay,
+    // kafede, "Tümü"de ve stok özelliği kapalı şubede inmez; alış maliyeti ve değer yalnız yöneticinin dosyasında, müdürün
+    // sorgusu maliyeti okumaz: tests/magaza-stok-ozeti-db.test.ts)
+    "src/server/actions/magaza-stok-ozeti.ts",
     // Gün alımında mağaza satırı (KP-20b): kasanın gönderdiği perakende kimliklerinden şubenin kendi kataloğunda olanlar
     // (yalnız kimlik okunur) ve gün alımının çekirdeği. Çekirdek okumayı yalnız iş türü perakende olan şubede ve kimlikli satır
     // gelince çağırır; kafe günü katalog ve iş türü okumaz, sorguları bugünkü gibi (tests/asilpos-perakende-kimligi-db.test.ts
@@ -486,6 +498,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // çağırır; araç yönetime açık, tutarlar yalnız yöneticiye okunur (müdüre miktar). Kafede, "Tümü"de ve online kanalda kafenin
     // kaçak yolu bugünkü gibi, katalog okunmaz (tests/kacak-magaza-db.test.ts, tests/asistan-yabanci-para.test.ts)
     "src/server/asistan-ses/ek-okuyucular.ts",
+    // Yurt dışı mağazasının Satışlar'ı: ay satırlarının bağlı olduğu ürünün adı, stok kodu ve nitelikleri (yalnız perakende
+    // şubede çizilen görünüm; Satışlar'ın sayfası kataloğa dokunmaz)
+    "src/server/perakende/satis-urunleri.ts",
+    "src/app/panel/satislar/magaza-satislari.tsx",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

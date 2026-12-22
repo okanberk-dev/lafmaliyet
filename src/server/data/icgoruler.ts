@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, gte, inArray, lte } from "drizzle-orm";
 
-import { kapsamKasalari, tumuMu } from "@/lib/branches";
+import { anaParaSubesi, kapsamKasalari, tumuMu } from "@/lib/branches";
 import type { Model } from "@/lib/calc/engine";
 import {
   icgoruBirlestir,
@@ -102,20 +102,23 @@ export async function loadIcgoruler(o: { model?: Model | null; till?: readonly T
 
 /**
  * Şubelerin hesap motoru olguları. Tek şube seçiliyken verilen model o şubenin (şube görünümü); "Tümü"de her şubenin modeli ve
- * zam etkisi ayrı okunur. Zam etkisi (ürün maliyeti) verilmediyse okunur; okunamayan şubenin olguları düşer.
+ * zam etkisi ayrı okunur. Zam etkisi (ürün maliyeti) verilmediyse okunur; okunamayan şubenin olguları düşer. Ürünün fiyatı ve
+ * motorun önerdiği fiyat (asistanın önerisi, AS1-7) yalnız ana para birimindeki şubede alınır: ürün fiyatı kartı Türkiye'nin
+ * menüsünü değiştirir (şubenin profili: para birimi)
  */
 async function modelOlgulariOf(
   model: Model,
   priceAlerts: PriceAlerts | null | Promise<PriceAlerts | null> | undefined,
-  branches: readonly { id: string }[],
+  branches: readonly { id: string; currency?: string }[],
   scope: string,
   today: string,
 ): Promise<Map<string, ModelOlgulari>> {
   const out = new Map<string, ModelOlgulari>();
+  const fiyatli = new Set(branches.filter(anaParaSubesi).map((b) => b.id));
   const one = async (id: string, m: Model, alerts: Promise<PriceAlerts | null> | PriceAlerts | null | undefined): Promise<void> => {
     try {
       const pa = (await alerts) ?? (await loadPriceAlerts(m).catch(() => null));
-      out.set(id, modelOlgulari(m, today, pa ? pa.impacts.map(urunEtkisiOf) : []));
+      out.set(id, modelOlgulari(m, today, pa ? pa.impacts.map((i) => urunEtkisiOf(i, fiyatli.has(id))) : []));
     } catch (e) {
       console.error("[icgoruler] model olguları", id, e);
     }

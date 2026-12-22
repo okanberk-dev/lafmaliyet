@@ -39,7 +39,8 @@ geçmesi sonraki temizlik PR'ının işidir (kasa kaynağı ve gün sonunun gön
   Vercel'de yeni adları aynı değerlerle ekleyip yeniden yayınlar, kart yeni adı söyleyince eskileri siler.
 - **Tel:** gövdenin `source`'u `"lafpos"` ya da `"asilpos"`, Pavo kıyasının kasa kartı `lafposCard` ya da `asilposCard`
   kabul edilir; devrin `nextOpening.source`'u ve kasaya giden Uzaktan anahtarları (`LAFPOS_CLOUD_URL`,
-  `LAFPOS_CLOUD_SECRET`) eski adla gider (kurulu kasa yenisini tanımaz; `surum` özeti değişmez).
+  `LAFPOS_CLOUD_SECRET`) eski adla gider (kurulu kasa yenisini tanımaz; `surum` özeti değişmez). Mağaza ve yurt dışı
+  şubesi kendi anahtarıyla bağlanır, o `ASILPOS_CLOUD_SUBE_SECRET` adıyla gider ([Şubenin Uzaktan anahtarı](#şubenin-uzaktan-anahtarı-mağaza-ve-yurt-dışı-21-aralık-2026)).
 - **Veritabanı (migration 0098, yalnız genişletme):** `lafpos_installs` ve `lafpos_day_ends` yeni adına taşındı
   (`asilpos_installs`, `asilpos_day_ends`), eski adla görünüm (view) kaldı; `cash_outs.asilpos_id` ve
   `pos_daily_sales.asilpos_service` eklendi, tetikleyici eski sütunlarla eşit tutar; kasa kaynağının CHECK'i iki değeri
@@ -242,9 +243,9 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   "Mağaza ürünü" satırı olur. Böylece Satışlar'ın eşleşmeyen sayacı Ayarlar › AsilPOS kartının eşleşmeyen adlarıyla
   aynı ayrımı yapar. Yalnız sınıflandırmadır: mağaza ürününün maliyeti eşleşmeyen satır gibi net ciro × ortalama maliyet
   oranıyla kalır, ay toplamı, maliyet ve kâr değişmez; alış fiyatıyla brüt marj yabancı mağazada PN12'nin kartındadır
-  (döküm kataloğa bağlı ve bağsız adedi PN12'nin ayrımıyla söyler). Yabancı para birimli şubenin satır tablosunda AsilPOS
-  rozeti "Mağaza ürünü · AsilPOS · N gün" olur. Testler `tests/satislar-magaza-urunu.test.ts`,
-  `tests/satislar-magaza-urunu-db.test.ts`.
+  (döküm kataloğa bağlı ve bağsız adedi PN12'nin ayrımıyla söyler). Yurt dışı mağazasının Satışlar'ı ayı
+  perakende ürün kimliğine göre toplar ([PARA-BICIMI.md › Mağazanın Satışlar'ı](PARA-BICIMI.md#dönüşen-ekranlar)). Testler
+  `tests/satislar-magaza-urunu.test.ts`, `tests/satislar-magaza-urunu-db.test.ts`.
 - **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
   işareti, hizmet, KP-20b'den mağaza satırının perakende kimliği ve perakende ürünü; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten
@@ -1870,7 +1871,7 @@ Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsu
    `active` ve `posSource` değişikliği, `saveAsilposSecret`, `saveAsilposSwitchDay`).
 2. Yönetim konsolu › **Şubeler ve kasalar**'da ([SUBE.md › Şube ekleme](SUBE.md#şube-ekleme); Asil yönetim panelindeki eski adres
    `/panel/sube-ekleme` asıl yöneticiyi oraya yönlendirir) yeni fiziksel şubeye **e-posta** yazılırsa (`branches.email`):
-   - şubenin panel hesabı açılır (personel, şubede kilitli, ad "<Şube> şubesi"; davetle, 72 saat; adres zaten şubesiz
+   - şubenin panel hesabı açılır (personel, şubede kilitli, ad "<Şube> şubesi", İngilizce şubede yalnız şubenin adı; davetle, 72 saat; adres zaten şubesiz
      ya da aynı şubedeki bir personel hesabındaysa hesap yeniden açılmaz; başka şubedeki personelde, yöneticide
      ya da müdürde ise eklenmez, `branchEmailTaken`: kurulum bağlantısı kasanın eşitleme anahtarını verir);
    - şubeye özel **AsilPOS kurulum bağlantısı** üretilir (`asilpos_installs`, 32 bayt kod, 14 gün; yeni bağlantı eskisini
@@ -1904,7 +1905,8 @@ Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsu
    `{ "kod": "…" }` → 200 `{ ok: true, sube: { id, ad }, baglanti: { LAFMALIYET_URL, LAFMALIYET_SYNC_SECRET,
    LAFPOS_CLOUD_URL?, LAFPOS_CLOUD_SECRET?, LAFFOGATO_URL?, LAFFOGATO_SYNC_SECRET? } }` (Uzaktan anahtarları kasanın
    ayarlar dosyasının adlarıyla, eski adla gider: kurulu kasanın beyaz listesi onları tanır; site çifti `LAFFOGATO_*`
-   yalnız şubede site bağı açıksa, aşağıda "Site bağı"); 404 kod yok, 410 kullanılmış /
+   yalnız şubede site bağı açıksa, aşağıda "Site bağı"; mağaza ve yurt dışı şubesinde şubenin kendi anahtarı, aşağıda
+   "Şubenin Uzaktan anahtarı"); 404 kod yok, 410 kullanılmış /
    iptal / süresi dolmuş / şubesi kapalı (28 Kasım 2026: "Şube kapatıldı; bu kurulum bağlantısı geçersiz", aynı
    `{ ok: false, error }` biçimi; kasa 404 ve 410'u kalıcı sayar), 400 biçim, 429 çok deneme (IP başına 15 dk'da 20).
    Kod koşullu güncellemeyle bir kez geçer ve yalnız şube açıkken.
@@ -1977,7 +1979,8 @@ iki şubesinde (Tuzla, Marina); satılan yeni şube yalnız panel, kasa ve AsilP
 (`LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET`) yalnız şube özelliklerinde `site` olan şubenin kasasına gider: kurulum kodu,
 kasa açılışı (`kurulumBaglantilari({ …, site: siteBagli(branch) })`) ve bu uç aynı kurala bakar. `site` Şube
 ayarları'nın listesinde görünmez, formdan açılıp kapatılamaz; Tuzla ve Marina'ya göç 0102'de eklendi (docs/SUBE.md ›
-Şube özellikleri). Uzaktan çifti her kasaya gider. Tuzla ve Marina'nın yanıtı ve özeti (`surum`) değişmedi (canlı kasalar
+Şube özellikleri). Kafeler Uzaktan'a ortak çiftle, mağaza ve yurt dışı şubesi kendi anahtarıyla bağlanır (aşağıda "Şubenin
+Uzaktan anahtarı"). Tuzla ve Marina'nın yanıtı ve özeti (`surum`) değişmedi (canlı kasalar
 ayarlarını yeniden yazmaz; `tests/asilpos-kurulum.test.ts` özeti main'in eski hesabıyla sabitler). Site bağı olmayan
 şubenin yanıtında yalnız Uzaktan çifti ve onun özeti vardır; anahtar sınamasının sürümü (Uzaktan ve site birlikte)
 değişmez, böyle bir kasa kendi özetini uyguladıysa güncel değerleri uygulamış sayılır (`baglantiRaporu`).
@@ -2129,7 +2132,8 @@ panelle başlamak kasayı gece keser (26 Kasım). Önce o sürümler yayına ç�
    kabul ediyor" demeli ("yalnız önceki değer olarak" değil); demiyorsa uyarının adımları.
 5. Kasalar yeni değerleri 10 dakika içinde alır, gün kapanınca uygular; kartta "Marina güncel değerleri uyguladı"
    (günlükte `uygulanan` = `guncel`). Henüz uygulamamış kasa eski anahtarla çalışmaya devam eder (`_ONCEKI`).
-6. Bütün kasalar uyguladıktan sonra (en erken ertesi gün; kartta bekleyen kasa yok ve uyarı yok) Uzaktan'daki
+6. Mağaza ya da yurt dışı şubesi varsa önce onun kasasında "Şube anahtarı kullanılıyor" yazdığına bakın (o kasa kendi
+   anahtarıyla bağlanır, bu kartta görünmez). Bütün kasalar uyguladıktan sonra (en erken ertesi gün; kartta bekleyen kasa yok ve uyarı yok) Uzaktan'daki
    `LAFPOS_CLOUD_SECRET_ONCEKI`'yi ve sitedeki `LAFPOS_SYNC_SECRET_ONCEKI`'yi silin, iki projeyi Redeploy. Uzaktan'da
    unutulursa kart ve zil hatırlatır ("Uzaktan'da önceki anahtar hâlâ tanımlı", bilgi): eski anahtar silinene dek
    geçerlidir.
@@ -2171,6 +2175,57 @@ alır. Sıra: Şubeler'de şubenin kasa kaynağını AsilPOS yapın (ya da eski 
 gönderin, kasa kurulunca günleri Ayarlar › AsilPOS'ta o şubenin bölümünde "Deneme" olarak görünür, geçiş gününü o
 bölümden seçin. Kasası eski kasa olan şubenin anahtarlı kasasının günleri saklanır, hiçbir hesaba girmez. Tuzla eski kasada
 kalır. Kasa tarafında şubeyi değiştirmek (başka şubeye taşımak) yeni bir kurulum kodu ister: anahtar şubeyi tanıtır.
+
+### Şubenin Uzaktan anahtarı: mağaza ve yurt dışı (21 Aralık 2026)
+
+Her mağaza ve yurt dışı şubesi (`kimlikZorunlu`: ülkesi Türkiye değil ya da iş türü kafe değil) AsilPOS Uzaktan'a **kendi
+anahtarıyla** bağlanır; kafeler ortak anahtarı kullanır. Kurulum kodu, kasa açılışı ve 10 dakikalık bağlantı sorusu aynı
+kurala bakar (`uzaktanCifti`, `src/lib/asilpos/uzaktan-anahtari.ts`; şube imzadaki kasa anahtarından, ülkesi ve iş türü
+kütükten).
+
+- Anahtar panelin ortamında `ASILPOS_CLOUD_SECRET_<ŞUBE>` adıyla durur (ŞUBE büyük harf, yalnız harf ve rakam: `nairobi-1` →
+  `ASILPOS_CLOUD_SECRET_NAIROBI1`), Uzaktan projesindekiyle aynı ad ve değer. Kasaya adres (`LAFPOS_CLOUD_URL`) ve
+  `ASILPOS_CLOUD_SUBE_SECRET` olarak gider.
+- Anahtar tanımlı değilse Uzaktan çifti gitmez (`surum` ve `baglanti` boş); kasa Uzaktan'sız çalışır. 32 karakterden kısa ya
+  da başka bir anahtarla aynı değer de tanımlı sayılmaz.
+- Konsol › Şubeler ve kasalar satırı, Şube işlemleri, "Bilgisayara kur" ve kasa taşıma pencereleri ve şube hesabının Hesabım
+  kartı "Uzaktan için şube anahtarı bekleniyor" der; değişkenin adı "Teknik ayrıntı"da, değeri hiçbir yerde.
+- Bu kasa ortak değerlerin uyum raporuna (`asilpos-anahtar-uyumu` › `kasalar`) yazılmaz ve kartta görünmez.
+- Tuzla ve Marina'nın kurulum ve bağlantı yanıtı bayt bayt aynıdır; panel kafelere şube anahtarı göndermez.
+
+**Kasa sürümü.** Şube anahtarını panelden almayı kasanın 0.88.0 sürümü getirir; ondan eski kasada aynı değer Yönetim ›
+Bağlantı bilgileri › AsilPOS Uzaktan › Şube anahtarı'na elle yazılır (alan eski sürümlerde de var). Eski sürüm bilmediği adı
+yok sayar, hiçbir şey yazmaz ve yeniden başlamaz, ama yanıtın özetini `uygulanan` olarak bildirir: anahtarın kullanıldığı
+kasanın kendi ekranından görülür. Panel kasanın sürümüne bakmaz, sayı yalnız bu belgede. Kasada Uzaktan adresi yoksa
+(anahtarsız kuruldu) bağlantı sorusu onu kendiliğinden açmaz: adres ve şube anahtarı kasada elle yazılır ya da kurulum
+yeniden gönderilir.
+
+**Anahtarı ilk kez vermek** (hiçbir adım satışı durdurmaz):
+
+1. Şubeye ayrı bir anahtar üretin (`openssl rand -hex 32`).
+2. **Panel:** `ASILPOS_CLOUD_SECRET_<ŞUBE>`'yi ekleyip yeniden yayınlayın. Kasa 0.88.0 ve sonrası anahtarı 10 dakika içinde
+   alır, gün kapanınca yazar; daha eski kasada elle yazın (kaydedince kasa birkaç saniye yeniden başlar).
+3. **Uzaktan:** anahtar kasadayken Vercel projesine aynı ad ve değeri ekleyip yeniden yayınlayın.
+4. En geç 10 dakika sonra kasada "Şube anahtarı kullanılıyor" yazmalı. Ortak anahtar değişecekse bundan sonra değişir
+   ("Anahtar değişimi", 6. adım).
+
+**Şube anahtarını değiştirmek.** Panel bu anahtarı 10 dakikada bir dağıtır: panelde eski değer durdukça kasaya elle yazılan
+yeni değer gün kapanınca eskisiyle ezilir. Bu yüzden panelin değeri bulutla birlikte, kasaya dokunmadan **önce** değişir.
+Sıra (kasa deposunda aynısı: `docs/07-UZAKTAN-ERISIM.md` §7):
+
+1. Yeni bir anahtar üretin (`openssl rand -hex 32`); başka hiçbir anahtarla aynı olmasın.
+2. **Uzaktan:** Vercel projesinde `ASILPOS_CLOUD_SECRET_<ŞUBE>`'nin bugünkü değerini `ASILPOS_CLOUD_SECRET_<ŞUBE>_ONCEKI`'ye yazın,
+   `ASILPOS_CLOUD_SECRET_<ŞUBE>`'ye yeni değeri yazın, yeniden yayınlayın. Bundan sonra iki değer de geçer.
+3. **Panel, hemen ardından:** `ASILPOS_CLOUD_SECRET_<ŞUBE>`'ye aynı yeni değeri yazıp yeniden yayınlayın (`_ONCEKI` panelde
+   gerekmez). Buluttan önce değil: günü kapalı kasa yeni değeri 10 dakikada yazar, Uzaktan onu henüz tanımazdı.
+4. **Kasa:** 0.88.0 ve sonrası yeni değeri kendisi alır, gün kapanınca yazar (gün kapalıysa hemen). Daha eski kasada yeni
+   değeri şimdi elle yazın.
+5. `_ONCEKI`'yi aynı gün silmeyin: gün kapanmadan yazı eski değerle de görünür. Bir gün kapandıktan sonra kasanın Denetim
+   kaydında bağlantı bilgilerinin güncellendiği yazıyor ve kasa hâlâ "Şube anahtarı kullanılıyor" diyorsa Uzaktan'daki
+   `_ONCEKI`'yi silip yeniden yayınlayın.
+
+Testler: `tests/uzaktan-anahtari.test.ts`, `tests/asilpos-kurulum-db.test.ts`, `tests/kasa-baglanti-ozellikler-db.test.ts`,
+`tests/kasa-acilis-db.test.ts`.
 
 ## Şube profili (8 Aralık 2026)
 
@@ -2326,7 +2381,8 @@ Belirteç ve kişi yeniden doğrulanır: etkin, hâlâ asıl yönetici, oturum s
 - **200 yanıtı kurulum kodunun yanıtıyla aynı biçimdedir**: kasa var olan `readRedeemAnswer` ve `apply` ile işler
   (`server/sync/kurulum-kodu.ts`). `baglanti`: `LAFMALIYET_URL`, `LAFMALIYET_SYNC_SECRET` (şubenin kendi anahtarı) ve
   panelin ortamında tanımlıysa `LAFPOS_CLOUD_URL`, `LAFPOS_CLOUD_SECRET` ve (yalnız site bağı olan şubede)
-  `LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET` (`kurulumBaglantilari`; Uzaktan anahtarları eski adla). Şubenin kullanılabilen anahtarı yoksa burada üretilir, varsa
+  `LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET` (`kurulumBaglantilari`; Uzaktan anahtarları eski adla; mağaza ve yurt dışı
+  şubesinde şubenin kendi anahtarı). Şubenin kullanılabilen anahtarı yoksa burada üretilir, varsa
   aynen verilir (`ensurePosKey`); başka şubenin anahtarı hiçbir zaman verilmez.
 - **Kurulu şube her zaman 409 `zaten_kurulu`**: bu uç hiçbir koşulda başka kasanın anahtarını vermez, anahtarı
   döndürmez, kaydı değiştirmez. `devral` alanı yok sayılır. Kasa listeyi yeniler, satır gri kalır.

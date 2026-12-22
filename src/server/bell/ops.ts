@@ -8,14 +8,14 @@ import { ALL_BRANCHES, BRANCH_PARAM, type BranchScope, tumuMu, kapsamIcerir } fr
 import { businessDate } from "@/lib/cash-report";
 import { shiftMonth } from "@/lib/calc/engine";
 import { dateTR, num } from "@/lib/format";
-import { staffKaraokeResult } from "@/lib/karaoke/timer-requests";
+import { STAFF_KARAOKE_HREF, staffKaraokeResult } from "@/lib/karaoke/timer-requests";
 import { posBell } from "@/lib/prices/pos";
 import { soldOutBell, soldOutDigestLine } from "@/lib/site-menu/sold-out";
 import { addDays, todayTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
-import { LATE_WINDOW_DAYS, staffWasteResult, wasteDeletedNotice, wasteItemText } from "@/lib/waste-requests";
+import { staffWasteHref, staffWasteResult, wasteDeletedNotice, wasteItemText } from "@/lib/waste-requests";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -97,9 +97,9 @@ async function wasteRequestNotifications(user: CurrentUser, now: Date): Promise<
   }
   const [mine, deleted] = await Promise.all([myWasteRequests(user.id, now), deletedForOwner(user.id, now)]);
   const today = todayTR(now);
-  const oldest = addDays(businessDate(now), -LATE_WINDOW_DAYS);
   const when = (iso: string) => (todayTR(new Date(iso)) === today ? "Bugün" : dateTR(todayTR(new Date(iso))));
-  const zayiHref = (day: string | null) => (day && day >= oldest ? `/panel/zayi?gun=${day}` : "/panel/zayi");
+  // Telefon bildirimi de buraya götürür (src/lib/istek-sonucu.ts)
+  const zayiHref = (day: string | null) => staffWasteHref(day, now);
   const results: PanelNotification[] = mine
     .filter((r) => r.item && r.day && (r.status === "approved" || r.status === "rejected" || r.status === "superseded" || r.status === "expired"))
     .slice(0, 5)
@@ -170,7 +170,7 @@ async function karaokeRequestNotifications(user: CurrentUser, now: Date): Promis
         body: t.body,
         timeLabel: when(r.updatedAt),
         unread: true,
-        href: "/panel/karaoke",
+        href: STAFF_KARAOKE_HREF,
         group: "onay" as const,
       };
     });

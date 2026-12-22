@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { degerYaz, onayMetinleri, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
@@ -23,7 +24,8 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * uyarır. Farkın para değeri (KP-24b) yalnız yöneticide: özet `deger` taşıyorsa (veri katmanı yalnız yöneticiye koyar) ve
  * `para` verildiyse pencere eksiğin, fazlanın ve net değeri (yalnız fark), Sıfırla seçiliyse sıfırlanacakların değerini ve
  * sıfırlama dahil net değeri (işlem geçmişinin "net"iyle aynı anlam), maliyeti girilmemiş ürün sayısını gösterir (ikisi de
- * önceden hesaplı; seçim istemcide). Müdürün penceresi değersiz haliyle aynı
+ * önceden hesaplı; seçim istemcide). Müdürün penceresi değersiz haliyle aynı. Mağazada uygulanmış sayım yokken açılış sayımı
+ * olmayan sayımda (`acilisDegil`) pencere "Bu açılış sayımı değil…" der; çevirme sayfadaki uyarıda (acilis-uyarisi.tsx)
  */
 
 export interface OnayOzeti {
@@ -44,6 +46,7 @@ export function SayimOnayPaneli({
   egitim,
   kasa,
   para,
+  acilisDegil = false,
 }: {
   belgeId: number;
   surum: number;
@@ -52,6 +55,7 @@ export function SayimOnayPaneli({
   egitim: boolean;
   kasa: KasaStokDurumu;
   para?: DegerParasi;
+  acilisDegil?: boolean;
 }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
@@ -131,7 +135,7 @@ export function SayimOnayPaneli({
             <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor}>
               {om.vazgec}
             </Button>
-            {hata?.kod === "belge_degisti" ? (
+            {hata?.kod === "belge_degisti" || hata?.kod === "acilis_duze_dondu" ? (
               <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
                 {om.yenidenYukle}
               </Button>
@@ -145,6 +149,7 @@ export function SayimOnayPaneli({
         }
       >
         <div className="flex flex-col gap-3" lang={dil} data-onay-penceresi="">
+          {acilisDegil ? <Uyari ton="warn">{sayimMetinleri(dil).acilisDegil.uyari}</Uyari> : null}
           <ul className="flex flex-col gap-1.5 text-sm text-ink">
             <li data-degisecek={degisecek}>{om.degisecek(degisecek)}</li>
             {sor ? <li data-sifirlanacak={sifirlanacak}>{gidecek === "sifirla" ? om.sifirlanacak(sifirlanacak) : om.sayilmayanDegismez(ozet.sayilmayan)}</li> : null}

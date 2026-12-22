@@ -1,7 +1,7 @@
 // Yöneticinin şube kapsamı, saf kurallar (src/lib/yonetici-kapsami.ts; docs/ROLLER.md › Şubelerle sınırlı yönetici):
 // yüzey sınıfları, kayıt görünürlüğü, işletme geneli (anaIsletme), küme belirteci, daraltma ve kıskaç, seçimin çekirdeği,
 // konsol seçiminin kuralları, hesap kuralı, panel metinleri, kontrol listesi kaydı, bütün şubelere uygulanan kayıt (G).
-// Ayrıca: göç 0148 yalnız ekler, kapsam yedeğe girer, asıl yöneticinin yeni işi, şube dışa aktarması tabloyu taşır.
+// Ayrıca: göç 0149 yalnız ekler, kapsam yedeğe girer, asıl yöneticinin yeni işi, şube dışa aktarması tabloyu taşır.
 // Çalıştırma: npx tsx --test tests/yonetici-kapsami.test.ts
 
 import assert from "node:assert/strict";
@@ -339,8 +339,8 @@ test("U13: bütün şubelere uygulanan kayıt (G): her kapsamlı yöneticiye kap
   assert.deepEqual([subesizSinifi("yeni_tablo.branch_id").sinif, (subesizSinifi("yeni_tablo.branch_id") as { okuma?: string }).okuma], ["G", "kapali"]);
 });
 
-test("veri modeli: göç 0148 yalnız ekler (sütun, tablo, bağlar, denetim); günlükte 0148; şema ile aynı", () => {
-  const ifadeler = readFileSync("drizzle/0148_yonetici_sube_kapsami.sql", "utf8")
+test("veri modeli: göç 0149 yalnız ekler (sütun, tablo, bağlar, denetim); günlükte 0149; şema ile aynı", () => {
+  const ifadeler = readFileSync("drizzle/0149_yonetici_sube_kapsami.sql", "utf8")
     .split("--> statement-breakpoint")
     .map((x) => x.trim())
     .filter(Boolean);
@@ -357,9 +357,9 @@ test("veri modeli: göç 0148 yalnız ekler (sütun, tablo, bağlar, denetim); g
   assert.match(birlesik, /CREATE INDEX "user_branch_scopes_branch_idx" ON "user_branch_scopes" USING btree \("branch_id"\);/);
   assert.match(birlesik, /ADD CONSTRAINT "users_branch_scoped_ck" CHECK \(not "users"\."branch_scoped" or "users"\."role" = 'admin'\);/);
   const gunluk = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: { idx: number; tag: string }[] };
-  const e = gunluk.entries.find((x) => x.tag === "0148_yonetici_sube_kapsami");
-  assert.ok(e, "günlükte 0148");
-  assert.equal(e.idx, 148);
+  const e = gunluk.entries.find((x) => x.tag === "0149_yonetici_sube_kapsami");
+  assert.ok(e, "günlükte 0149");
+  assert.equal(e.idx, 149);
   // Tohum kapsam yazmaz
   assert.ok(!readFileSync("scripts/seed.ts", "utf8").includes("user_branch_scopes") && !readFileSync("scripts/seed.ts", "utf8").includes("userBranchScopes"));
 });

@@ -7,7 +7,10 @@
 // - arşivdeki ürün Tamamla'yı durdurur;
 // - stok çıkışı: personel açar ve okutur ama tamamlayamaz; müdür tamamlar; kayıp ve diğer nedeni nota ister;
 // - iki eşzamanlı Tamamla tek sonuç; geri çekme kasa uygulamadan önce; iptal yalnız yetkilide;
-// - başka şubenin belgesi, başka türün adresi, kafe şubesi ve "Tümü" reddedilir; listede stok ve beklenen yok.
+// - başka şubenin belgesi, başka türün adresi, kafe şubesi ve "Tümü" reddedilir; listede stok ve beklenen yok;
+// - iç depolar ve depo transferi: Depolar eylemleri yalnız yetkilide; transfer eylemlerle açılır, telefonun ucuyla okutulur,
+//   personel tamamlar; kaynakta bilinenden fazlası uyarısı yalnız yetkilinin önizlemesinde; depolu mal kabul ve çıkış; kasa
+//   seviye 3 listesinde yerleriyle; depo cümleleri ekranın koduna çevrilir.
 // Kafenin çıktısının (Tuzla, Marina, Tümü) aynı kaldığı tests/stok-belgesi-sabit-db.test.ts'te.
 //
 // MAL_KABUL_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -23,6 +26,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
+import { depoHataKodu } from "../src/lib/perakende/ic-depo-metin";
 import { fisEylemHatasi, fisAcmaHatasi } from "../src/lib/perakende/mal-kabul";
 import { BELGE_DEGISTI } from "../src/lib/perakende/sayim-onay";
 import * as s from "../src/server/db/schema";
@@ -421,5 +425,100 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     // Kafede mağaza tablosuna satır yazılmadı
     const kafeSatiri = await db.select({ id: s.magazaStokBelgeleri.id }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.branchId, "tuzla"));
     assert.deepEqual(kafeSatiri, []);
+  });
+  test("depo transferi: Depolar yalnız yetkilide; eylemle açılır, telefonla okutulur, personel tamamlar; uyarı yalnız yetkilide; depolu mal kabul ve çıkış", async () => {
+    const depoEylem = await import("../src/server/actions/magaza-depo");
+    const seviyeYaz = (seviye: number) =>
+      db.execute(sql`insert into integration_state (key, value) values ('pos_kasa_stok:nairobi', ${JSON.stringify({ seviye, at: simdi() })}::jsonb)
+        on conflict (key) do update set value = excluded.value`);
+    const ozellik = (features: string[]) => db.update(s.branches).set({ features }).where(eq(s.branches.id, "nairobi"));
+    const depoKodu = (r: { ok: boolean; error?: string }) => (r.ok ? "ok" : depoHataKodu(r.error));
+    await ozellik([...STOKLU, "icdepo"]);
+    await seviyeYaz(3);
+    try {
+      // Personel Depolar'ı açamaz (eylemin kapısı stok.onay: yetkisiz istek yönlendirilir)
+      await oturum(kisi.personel);
+      await assert.rejects(depoEylem.magazaDepoKaydet("nairobi", { ad: "Back room" }), /NEXT_REDIRECT/);
+      await assert.rejects(depoEylem.magazaDepolariListele("nairobi"), /NEXT_REDIRECT/);
+      // Müdür depo açar; aynı ad (büyük-küçük harf ayrımsız) ve "Mağaza" adı ekranın koduyla reddedilir
+      await oturum(kisi.mudur);
+      const ac = await depoEylem.magazaDepoKaydet("nairobi", { ad: "Back room", kod: "br", not: null });
+      assert.ok(ac.ok, !ac.ok ? ac.error : "");
+      const arka = ac.data.id;
+      assert.deepEqual([ac.data.ad, ac.data.kod], ["Back room", "BR"]);
+      assert.equal(depoKodu(await depoEylem.magazaDepoKaydet("nairobi", { ad: "BACK ROOM", kod: null, not: null })), "ad_var");
+      assert.equal(depoKodu(await depoEylem.magazaDepoKaydet("nairobi", { ad: "Shop floor", kod: null, not: null })), "ad_ayrilmis");
+      const liste = await depoEylem.magazaDepolariListele("nairobi");
+      assert.ok(liste.ok);
+      assert.deepEqual(liste.data.map((x) => [x.ad, x.kod, x.arsiv, x.urun]), [["Back room", "BR", false, null]]);
+      // Mombasa'nın müdürü Nairobi'nin deposunu düzenlemez
+      await oturum(kisi.mombasaMuduru);
+      assert.equal((await depoEylem.magazaDepoKaydet("nairobi", { id: arka, ad: "Başka", kod: null, not: null })).ok, false);
+
+      // Transfer: personel açar (aynı yer ekranın koduyla reddedilir), telefon okutur, belge yanıtı türü söyler
+      await oturum(kisi.personel);
+      assert.equal(depoKodu(await eylem.stokBelgesiAc("nairobi", { tur: "transfer", depo: arka, hedefDepo: arka })), "ayni_yer");
+      assert.equal(depoKodu(await eylem.stokBelgesiAc("nairobi", { tur: "transfer" })), "ayni_yer");
+      const tr = await eylem.stokBelgesiAc("nairobi", { tur: "transfer", hedefDepo: arka, not: "Raf boşaltma" });
+      assert.ok(tr.ok, !tr.ok ? tr.error : "");
+      assert.deepEqual([tr.data.tur, tr.data.durum], ["transfer", "taslak"]);
+      const r1 = await gonder(kisi.personel, tr.data.id, TELEFON_A, [olay("8680000000013"), olay("8680000000013"), olay("8680000000020")]);
+      assert.equal(r1.durum, 200, JSON.stringify(r1.govde));
+      const ekran = await cagir(belgeRoute, "GET", "/api/magaza/sayim/belge", { sorgu: { sube: "nairobi", belge: String(tr.data.id), cihaz: TELEFON_A } });
+      assert.equal(ekran.durum, 200, JSON.stringify(ekran.govde));
+      assert.equal((ekran.govde as { belge?: { tur?: string } }).belge?.tur, "transfer");
+
+      // Kasanın son özeti: bej toplam 1 (hepsi Mağaza'da), gri toplam 5 (hepsi Mağaza'da): bej'de 2 aktarılıyor, 1 biliniyor
+      await db
+        .insert(s.magazaStokOzetleri)
+        .values({ branchId: "nairobi", egitim: false, an: new Date("2026-12-21T08:00:00Z"), neden: "belge", bakiyeler: [[urun.bej, 1], [urun.gri, 5]], depoBakiyeleri: [], kasaKimligi: KASA, anahtar: randomUUID() })
+        .onConflictDoUpdate({ target: [s.magazaStokOzetleri.branchId, s.magazaStokOzetleri.egitim], set: { bakiyeler: [[urun.bej, 1], [urun.gri, 5]], depoBakiyeleri: [] } });
+      const pOn = await eylem.stokTamamlamaOnizlemesi(tr.data.id, "nairobi");
+      assert.ok(pOn.ok, !pOn.ok ? pOn.error : "");
+      assert.equal("kaynakUyarisi" in pOn.data, false, "personelin önizlemesinde kaynak uyarısı yok (kör sayım)");
+      assert.deepEqual(pOn.data.ozet, { urun: 2, adet: 3 });
+      assert.deepEqual(pOn.data.engeller, []);
+      await oturum(kisi.mudur);
+      const mOn = await eylem.stokTamamlamaOnizlemesi(tr.data.id, "nairobi");
+      assert.ok(mOn.ok);
+      assert.deepEqual(mOn.data.kaynakUyarisi, { satirlar: [{ ad: "Duvet Cover Beige", aktarilan: 2, bilinen: 1 }], toplam: 1, an: "2026-12-21T08:00:00.000Z" });
+
+      // Uyarı engel değil: personel tamamlar; liste yerleriyle
+      await oturum(kisi.personel);
+      const tamam = await eylem.stokBelgesiniTamamla(tr.data.id, tr.data.surum);
+      assert.ok(tamam.ok, !tamam.ok ? tamam.error : "");
+      assert.equal(tamam.data.durum, "onaylandi");
+      const tl = await eylem.stokBelgeleriniListele("nairobi", { tur: "transfer" });
+      assert.ok(tl.ok);
+      const ts = tl.data.belgeler.find((x) => x.id === tr.data.id);
+      assert.deepEqual([ts?.durum, ts?.netUrun, ts?.adet, ts?.depo, ts?.hedefDepo], ["onaylandi", 2, 3, null, { id: arka, ad: "Back room" }]);
+
+      // Depolu mal kabul ve çıkış: yer başlıkta; bulunmayan depo ekranın koduyla
+      const mk = await eylem.stokBelgesiAc("nairobi", { tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "24KE0007777", depo: arka });
+      assert.ok(mk.ok, !mk.ok ? mk.error : "");
+      assert.deepEqual((await b.fisBasligi(kisi.personel, mk.data.id, "nairobi", "mal_kabul", db)).depo, { id: arka, ad: "Back room" });
+      const cx = await eylem.stokBelgesiAc("nairobi", { tur: "cikis", neden: "hasar", depo: arka });
+      assert.ok(cx.ok, !cx.ok ? cx.error : "");
+      assert.equal(depoKodu(await eylem.stokBelgesiAc("nairobi", { tur: "cikis", neden: "hasar", depo: 2_000_000_000 })), "yok");
+
+      // Kasa (seviye 3) transferi yerleriyle ve depo listesiyle alır
+      const l3 = await kasa.belgeListesi("nairobi", KASA, null, db, 3);
+      assert.deepEqual(l3.depolar, [{ id: arka, ad: "Back room", kod: "BR", aktif: true }]);
+      const giden = l3.belgeler.find((x) => x.id === tr.data.id) as Record<string, unknown> | undefined;
+      assert.ok(giden, "kasa listesinde transfer var");
+      assert.deepEqual([giden.tur, giden.durum, giden.depo, giden.hedefDepo], ["transfer", "onaylandi", undefined, arka]);
+
+      // Kasa eskiyse ve İç depolar kapalıysa transfer açılmaz (ekranın koduyla)
+      await seviyeYaz(2);
+      assert.equal(depoKodu(await eylem.stokBelgesiAc("nairobi", { tur: "transfer", hedefDepo: arka })), "kasa_eski");
+      await ozellik(STOKLU);
+      assert.equal(depoKodu(await eylem.stokBelgesiAc("nairobi", { tur: "transfer", hedefDepo: arka })), "kapali");
+      await oturum(kisi.mudur);
+      for (const id of [mk.data.id, cx.data.id]) assert.ok((await eylem.stokBelgesiniIptalEt(id, "Deneme belgesi", (await belgeOku(id)).surum)).ok);
+    } finally {
+      // Numune testinin bıraktığı seviye
+      await ozellik(STOKLU);
+      await seviyeYaz(2);
+    }
   });
 });

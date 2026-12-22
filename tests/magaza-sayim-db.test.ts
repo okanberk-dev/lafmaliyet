@@ -12,7 +12,9 @@
 // - kör sayım: okutma yanıtı, ekranın verisi ve sözlük beklenen, fark, stok, fiyat taşımaz; yetkili (müdür) için de;
 //   değerle de: kasanın stok özeti ve sayımın kasa sonucu (beklenen, fark) veritabanındayken o ayırt edici sayılar personel,
 //   müdür ve yöneticinin hiçbir yanıtında yok (sayılırken ve kasanın sonucundan sonra geç gelen okutmada);
-// - sözlük: ETag ile 304; arşivdeki ürün de var; başka mağazanın ürünü yok.
+// - sözlük: ETag ile 304; arşivdeki ürün de var; başka mağazanın ürünü yok;
+// - sayılan yer (İç depolar): Sayım aç eylemi depoyu geçirir; açılış sayımında depo, başka şubenin deposu ve eski kasa depo
+//   koduyla reddedilir; tek açık sayım kuralı depoyla da geçerli; sayımın ekranı yerini adıyla okur (Mağaza'da boş).
 // Kafenin çıktısının (Tuzla, Marina, Tümü) aynı kaldığı tests/stok-belgesi-sabit-db.test.ts'te.
 //
 // MAGAZA_SAYIM_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -23,7 +25,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
@@ -521,5 +523,53 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     const sonra = await sozlukAl("mombasa", { "if-none-match": once! });
     assert.equal(sonra.durum, 200, "sözlük değişti: telefonun koşullu isteği yeni sözlüğü alır");
     assert.ok((sonra.govde as { urunler: unknown[][] }).urunler.some((x) => x[0] === yeniUrun && x[2] === "New Arrival Throw"));
+  });
+  test("sayılan yer (İç depolar): eylem depoyu geçirir; açılışta, başka şubenin deposunda ve eski kasada depo koduyla reddedilir; tek açık sayım", async () => {
+    const b = await import("../src/server/perakende/stok-belgesi");
+    const d = await import("../src/server/perakende/ic-depo");
+    const seviye = (v: number) =>
+      db.execute(sql`insert into integration_state (key, value) values ('pos_kasa_stok:eldoret', ${JSON.stringify({ seviye: v, at: simdi() })}::jsonb)
+        on conflict (key) do update set value = excluded.value`);
+    await db.insert(s.branches).values({ id: "eldoret", name: "Eldoret", sortOrder: 8, ...MAGAZA, features: [...STOKLU, "icdepo"] });
+    await seviye(3);
+    const arka = (await d.depoKaydet(kisi.ana, "eldoret", { ad: "Back room" }, db)).id;
+    const mombasaDeposu = await (async () => {
+      await db.update(s.branches).set({ features: [...STOKLU, "icdepo"] }).where(eq(s.branches.id, "mombasa"));
+      try {
+        return (await d.depoKaydet(kisi.mombasaMuduru, "mombasa", { ad: "Back room" }, db)).id;
+      } finally {
+        await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, "mombasa"));
+      }
+    })();
+    await oturum(kisi.ana);
+    // Açılış sayımı yalnız Mağaza'da; başka şubenin deposu bulunmaz; red belge yazmaz
+    const r1 = await eylem.magazaSayimiAc("eldoret", { kapsam: "tam", acilis: true, depo: arka });
+    assert.deepEqual([r1.ok, !r1.ok && r1.kod, !r1.ok && r1.depo], [false, "depo", "acilis_depoda"]);
+    const r2 = await eylem.magazaSayimiAc("eldoret", { kapsam: "tam", depo: mombasaDeposu });
+    assert.deepEqual([r2.ok, !r2.ok && r2.kod, !r2.ok && r2.depo], [false, "depo", "yok"]);
+    // Kasa depoları bilmiyorsa (seviye 2) açılmaz
+    await seviye(2);
+    const r3 = await eylem.magazaSayimiAc("eldoret", { kapsam: "bolum", kategoriler: ["Bedroom"], depo: arka });
+    assert.deepEqual([r3.ok, !r3.ok && r3.depo], [false, "kasa_eski"]);
+    assert.equal((await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.branchId, "eldoret"))).length, 0, "red belge yazmadı");
+    await seviye(3);
+    // Depoda sayım: açılır, yeri satırda ve ekranın rozetinde; personel de okur
+    const ac = await eylem.magazaSayimiAc("eldoret", { kapsam: "tam", depo: arka });
+    assert.ok(ac.ok, JSON.stringify(ac));
+    const satir = (await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, ac.id)))[0];
+    assert.deepEqual([satir.depoId, satir.hedefDepoId, satir.acilis], [arka, null, false]);
+    assert.deepEqual(await d.sayimYeri(kisi.ana, "eldoret", ac.id, db), { id: arka, ad: "Back room" });
+    // Tek açık sayım kuralı depoyla da: Mağaza'nın sayımı açılmaz, açık olana gider
+    const r4 = await eylem.magazaSayimiAc("eldoret", { kapsam: "tam" });
+    assert.deepEqual([r4.ok, !r4.ok && r4.kod, !r4.ok && r4.acikId], [false, "acik_sayim_var", ac.id]);
+    // Başka şubenin kişisi ve başka şubenin adresi yeri okumaz
+    await assert.rejects(d.sayimYeri(kisi.nairobiMuduru, "eldoret", ac.id, db), /kendi şubenizde/);
+    assert.equal(await d.sayimYeri(kisi.ana, "nairobi", ac.id, db), null);
+    // Mağaza'daki sayımın yeri boş (rozet yok)
+    await b.belgeyiIptalEt(kisi.ana, ac.id, "Yanlış yer seçildi", db);
+    const magaza = await eylem.magazaSayimiAc("eldoret", { kapsam: "tam" });
+    assert.ok(magaza.ok);
+    assert.equal(await d.sayimYeri(kisi.ana, "eldoret", magaza.id, db), null);
+    assert.equal((await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, magaza.id)))[0].depoId, null);
   });
 });

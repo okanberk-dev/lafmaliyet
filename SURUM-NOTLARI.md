@@ -4,7 +4,61 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.118.1 (21 Aralık 2026)
+## 0.129.0 (22 Aralık 2026)
+
+- Mağazada Stok özeti'ne "Az kalan" süzgeci geldi: stokta 3 ya da daha az kalan ürünler tek listede. Yer seçiliyken o yerin miktarına bakıyor, Listeyi indir de aynı listeyi veriyor.
+- Mağazanın ilk sayımı açılış sayımı olarak açılmadıysa artık uyarılıyorsunuz: onaylanınca açılış sayımı ve dosyadan yükleme kapanır. Uyarı sayım açarken, yönetici ve müdürde sayım sürerken ve onaylarken de çıkıyor; onaylanmamış tam sayım tek düğmeyle açılış sayımına çevrilebiliyor, okutulanlar kalıyor.
+- Kasa deneme kipindeyken yapılan sayım artık açılış sayımının yerine geçmiyor: deneme bitince açılış sayımını açabiliyor, dosyadan yükleyebiliyorsunuz. Mağazada başka bir sayım uygulandıysa ikinci açılış sayımı onaylanmıyor, düz sayıma dönüyor ve yeniden onayınızı istiyor.
+- Boş açılıp bırakılan ya da bütün okutmaları geri alınan stok çıkışı zilde ve Bugün'de "tamamlanmayı bekliyor" diye sayılmıyor.
+- Yönetim konsolunda adı uzun olan şubenin kasası artık kendi şubesiyle eşleşiyor: sürümü, son görülmesi ve lisansı görünüyor, güncelleme konsoldan gönderilebiliyor. Önceden "Eşleşmemiş kasa" diye ayrı duruyordu.
+
+## 0.128.0 (22 Aralık 2026)
+
+- Yurt dışı mağazasının Satışlar sayfası artık satırların AsilPOS'tan geldiğini söylüyor ve ayı ürüne göre topluyor: rengi ya da bedeni farklı ürünler ayrı satırda, özellikleri ve stok koduyla görünüyor. Hangi ürün olduğu bilinmeyen eski birleşik satırlar "Bağsız satırlar" bölümünde duruyor, ay toplamı değişmiyor. Sayfa mağazanın dilinde. Geçiş günü girilmemişse elle satır yazmak yerine sayfanın ne zaman dolacağı ve nereye bakılacağı yazıyor; mağazaya yeni elle satır eklenemiyor, önceden yazılmış satır sayılmaya devam ediyor ve silinebiliyor. Geçiş günü ay ortasında girilirse o ayda elle yazılmış satırlarla kasanın geçişten sonraki günleri birlikte sayılıyor. Kasa raporlarından gelen kart komisyonu ve ay bilgisi geçiş günü girilmeden de görünüyor. Kafelerde ve Türkiye'deki mağazalarda hiçbir şey değişmedi.
+
+## 0.127.0 (22 Aralık 2026)
+
+- Mağazada telefon artık el terminali gibi kullanılıyor. Kamera açıkken okuttuğunuz ürünler adı ve adediyle hemen altında listeleniyor; adedi artı, eksi ya da sayı yazarak kamerayı kapatmadan değiştiriyor, yanlış okutmayı geri alıyorsunuz. Yalnız çerçevenin içindeki barkod okunuyor, yandaki raf etiketi sayılmıyor; okutmayı duraklatabilir, küçük etikette yakınlaştırabilirsiniz. Katalogda olmayan barkod başarı sesi yerine uyarı sesi veriyor ve ne yapacağınızı yazıyor. Ürün bul, bulduğu ürünün kartını kendiliğinden açıyor; Ürünler aramasında ve ürün formunda da kamerayla okutabiliyorsunuz (barkodu telefonla tanımlamak için). "Bu cihazda kamerayla okut" seçeneğiyle okutma ekranlarında kamera kendiliğinden açılıyor; kamera açıkken ekran kararmıyor. El terminali ve okuyucu eskisi gibi çalışıyor.
+- Mağazada panelde açılan stok çıkışı da sayım ve mal kabul gibi kasaya bildiriliyor; belge bir depodaysa kasa deponun adını da alıyor. Kasa güncellenince sayıma ve stok çıkışına kasanın okuyucusuyla da ürün okutulabiliyor; güncellenene kadar kasada bir şey değişmez. Belge yine panelde tamamlanır.
+
+## 0.126.0 (22 Aralık 2026)
+
+- Mağazada iç depo açılabiliyor (Stok › Depolar): mal kabulde giriş yeri, stok çıkışında çıkış yeri, sayımda sayılan yer seçiliyor; sayım yalnız seçilen yeri sayıyor. Yeni Depo transferi belgesiyle ürün Mağaza ile depolar arasında barkod okutarak (telefon kamerasıyla da) taşınıyor; toplam stok değişmiyor. Stok özeti yere göre süzülüyor (indirilen liste de seçili yerin), Ürün bul ürünün yerlere dağılımını gösteriyor. Özellik şube ayarlarında "İç depolar" ile açılır ve kasanın güncel sürümünü ister.
+
+## 0.125.0 (22 Aralık 2026)
+
+- Her mağaza ve yurt dışı şubesi AsilPOS Uzaktan'a kendi anahtarıyla bağlanıyor. Anahtar henüz tanımlı değilse Yönetim konsolu ve kurulum penceresi "Uzaktan için şube anahtarı bekleniyor" diyor; kasa yine kurulur, satış ve gün sonu çalışır. Tuzla ve Marina'da hiçbir şey değişmedi.
+- Mağaza ve yurt dışı şubesinde çalışanlara giden davet, parola, kurulum, vardiya, kontrol listesi ve gün sonu e-postalarında, ayrıca o şubenin yöneticiye giden gün sonu, kasa raporu, sabah ve haftalık özet e-postalarında L'Affogato adı ve logosu yok, yerinde "Asil yönetim paneli" yazıyor. Yeni açılan İngilizce şubenin hesabı yalnız şubenin adını taşıyor.
+
+## 0.124.0 (22 Aralık 2026)
+
+- Karaoke: rezervasyonsuz grup odadayken siteden aynı saate rezervasyon gelirse bildirim, zil ve rezervasyon satırı odanın ne zamana kadar dolu olduğunu söylüyor; süre uzatma ve elle rezervasyon kaldırma kayıtları işlem geçmişine misafirin adı yerine oturumla yazılıyor.
+
+## 0.123.0 (22 Aralık 2026)
+
+- Personelin isteği onaylanınca ya da reddedilince sonucu telefonuna bildirim olarak gidiyor; yöneticinin notu bildirimde yazmaz, panelde okunur.
+
+## 0.122.1 (22 Aralık 2026)
+
+- Mal girişi ve reçete formları sayfa ilk açıldığında tarayıcıda uyumsuzluk uyarısı vermiyor; satır kutularının etiket ve ipucu bağlantıları ilk açılışta da doğru.
+
+## 0.122.0 (22 Aralık 2026)
+
+- Genel bakış'taki içgörülerde maliyet oranı ya da marjı düşen ürün için "Asistanın önerisi" çıkıyor: "Kartı aç" ürünün önerilen fiyatıyla onay kartını açıyor, fiyat yalnız onaylayınca değişiyor. Günde en çok 3 öneri gelir; kapatılan, onaylanan ya da fiyatı değişen öneri 7 gün gelmez. Yalnız yöneticide.
+
+## 0.121.0 (22 Aralık 2026)
+
+- Mağaza › Stok özeti'nde "Listeyi indir": seçili süzgeç (tümü, tükenen, eksiye düşen) ve aramayla bütün liste tek tablo dosyası olarak iniyor; değer ve alış maliyeti yalnız yöneticinin dosyasında.
+
+## 0.120.0 (22 Aralık 2026)
+
+- Ödemeler'de görünen ödemeler tek dokunuşla ödeme listesine dönüyor: tedarikçi başına IBAN, banka ve tutarla tek metin kopyalanıyor ya da WhatsApp ile paylaşılıyor; IBAN'ı eksik tedarikçiler ayrıca gösteriliyor.
+
+## 0.119.0 (22 Aralık 2026)
+
+- Ayı kapatırken pencere o ayın eksik işlerini (sayım, satış raporu, açık günler, faturalar, harcamalar, su faturası) şube şube ve ilgili ekranın bağlantısıyla gösteriyor; şubesi seçilmemiş ya da işletme geneli faturalar ayrı satırda. Ay yine de kapatılabiliyor.
+
+## 0.118.1 (22 Aralık 2026)
 
 - Mağazada el terminaliyle ya da kamerayla okutulan barkod, ürün kataloğa aynı barkodun başka bir yazımıyla kayıtlıysa da bulunuyor (12 haneli UPC, baştaki 0'lı 13 hane, 14 haneli koli kodu, kısa 8 haneli UPC-E). Aynı barkodun iki yazımı iki farklı üründe varsa yanlış ürün seçilmiyor; yeni üründe böyle bir çakışma kaydedilmiyor.
 

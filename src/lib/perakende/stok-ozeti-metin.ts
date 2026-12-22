@@ -2,13 +2,14 @@
  * Mağazanın Stok özeti ekranının metinleri, şubenin diline göre (KP-24a; desen src/lib/perakende/urun-metin.ts). Her metin
  * iki dilde; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok (tests/magaza-stok-ozeti.test.ts tarar). Başlıklarda sonda
  * nokta yok. Tutar şubenin para biriminde (fiyatMetni › paraBicimi), an şubenin saat diliminde, sayı şubenin yerel biçimiyle.
+ * İndirilen listenin (.xlsx; src/lib/perakende/stok-ozeti-kitap.ts) başlıkları da buradan, şubenin dilinde.
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
 import type { SubeDili } from "../sube-tipi";
 
-import type { StokDurumu, StokSuzgeci } from "./stok-ozeti";
+import { STOK_AZ_ESIGI, STOK_DOSYA_EN_COK, type StokDurumu, type StokSuzgeci } from "./stok-ozeti";
 
 export interface StokOzetiMetinleri {
   baslik: string;
@@ -53,6 +54,8 @@ export interface StokOzetiMetinleri {
   // Liste
   suzgecEtiket: string;
   suzgec: Record<StokSuzgeci, string>;
+  /** Az kalan süzgeci seçiliyken: eşik */
+  azAciklama: string;
   durum: Record<StokDurumu, string>;
   araEtiket: string;
   araYerTutucu: string;
@@ -69,6 +72,20 @@ export interface StokOzetiMetinleri {
   arsiv: string;
   skuKisa: string;
   miktarSutun: string;
+  // İndirme (başlıktaki düğme; dosya src/lib/perakende/stok-ozeti-kitap.ts)
+  indir: string;
+  indiriliyor: string;
+  /** İndirme reddedilince (liste sınırdan uzun, özet yok, öteki ret) */
+  indirHatasi: { cok_buyuk: string; ozet_yok: string; genel: string };
+  dosya: {
+    /** Dosya adının eki ("stok-ozeti"); deneme özetinde ayrıca `denemeEki` */
+    adEki: string;
+    denemeEki: string;
+    /** İlk satır: neyin listesi (ürün sayısı, şube, süzgeç, arama, seçiliyse yer); deneme özetinde başta `deneme` */
+    baslik: (urun: number, sube: string, suzgec: string, arama: string, yer?: string | null) => string;
+    deneme: string;
+    sutun: { urun: string; nitelik: string; barkod: string; sku: string; miktar: string; birim: string; durum: string; an: string; deger: (para: string) => string; maliyet: (para: string) => string };
+  };
 }
 
 const NEDEN_TR: Record<string, string> = { gun_sonu: "gün sonu", belge: "belge uygulaması", deneme_bitti: "deneme bitti" };
@@ -115,7 +132,8 @@ const TR: StokOzetiMetinleri = {
   satirMaliyetsiz: "Maliyet yok",
   satirEksi: "Değere katılmaz",
   suzgecEtiket: "Stok durumu",
-  suzgec: { tumu: "Tümü", tukenen: "Tükenen", eksi: "Eksiye düşen" },
+  suzgec: { tumu: "Tümü", az: "Az kalan", tukenen: "Tükenen", eksi: "Eksiye düşen" },
+  azAciklama: `Stokta ${STOK_AZ_ESIGI} ya da daha az kalan ürünler. Tükenenler kendi süzgecinde.`,
   durum: { kalan: "Stokta", tukenen: "Tükendi", eksi: "Eksiye düştü" },
   araEtiket: "Ürün ara",
   araYerTutucu: "Ad, barkod ya da stok kodu",
@@ -132,6 +150,31 @@ const TR: StokOzetiMetinleri = {
   arsiv: "Arşivde",
   skuKisa: "Stok kodu",
   miktarSutun: "Miktar",
+  indir: "Listeyi indir",
+  indiriliyor: "Liste hazırlanıyor…",
+  indirHatasi: {
+    cok_buyuk: `Liste ${sayi(STOK_DOSYA_EN_COK, "tr-TR")} satırdan uzun: indirmek için süzgeçle ya da aramayla daraltın.`,
+    ozet_yok: "Kasa henüz stok özeti göndermedi: indirilecek liste yok.",
+    genel: "Liste indirilemedi: sayfayı yenileyip yeniden deneyin.",
+  },
+  dosya: {
+    adEki: "stok-ozeti",
+    denemeEki: "deneme",
+    baslik: (urun, sube, suzgec, arama, yer) => [`Stok özeti: ${sube}`, yer, suzgec, arama ? `arama "${arama}"` : null, `${sayi(urun, "tr-TR")} ürün`].filter(Boolean).join(" · "),
+    deneme: "DENEME KİPİ: kasanın deneme kipindeki özeti, gerçek stok değildir",
+    sutun: {
+      urun: "Ürün",
+      nitelik: "Nitelikler",
+      barkod: "Barkod",
+      sku: "Stok kodu",
+      miktar: "Miktar",
+      birim: "Birim",
+      durum: "Durum",
+      an: "Özetin anı",
+      deger: (para) => `Değer (${para})`,
+      maliyet: (para) => `Alış maliyeti (${para})`,
+    },
+  },
 };
 
 const EN: StokOzetiMetinleri = {
@@ -171,7 +214,8 @@ const EN: StokOzetiMetinleri = {
   satirMaliyetsiz: "No cost",
   satirEksi: "Not in value",
   suzgecEtiket: "Stock status",
-  suzgec: { tumu: "All", tukenen: "Sold out", eksi: "Below zero" },
+  suzgec: { tumu: "All", az: "Low stock", tukenen: "Sold out", eksi: "Below zero" },
+  azAciklama: `Products with ${STOK_AZ_ESIGI} or fewer left. Sold-out products have their own filter.`,
   durum: { kalan: "In stock", tukenen: "Sold out", eksi: "Below zero" },
   araEtiket: "Search products",
   araYerTutucu: "Name, barcode or SKU",
@@ -188,6 +232,31 @@ const EN: StokOzetiMetinleri = {
   arsiv: "Archived",
   skuKisa: "SKU",
   miktarSutun: "Quantity",
+  indir: "Download list",
+  indiriliyor: "Preparing the list…",
+  indirHatasi: {
+    cok_buyuk: `The list is longer than ${sayi(STOK_DOSYA_EN_COK, "en-GB")} rows: narrow it with a filter or a search to download it.`,
+    ozet_yok: "The till has not sent a stock summary yet: there is no list to download.",
+    genel: "The list could not be downloaded: reload the page and try again.",
+  },
+  dosya: {
+    adEki: "stock-summary",
+    denemeEki: "training",
+    baslik: (urun, sube, suzgec, arama, yer) => [`Stock summary: ${sube}`, yer, suzgec, arama ? `search "${arama}"` : null, cogul(urun, "product", "products")].filter(Boolean).join(" · "),
+    deneme: "TRAINING MODE: summary from the till's training mode, not live stock",
+    sutun: {
+      urun: "Product",
+      nitelik: "Attributes",
+      barkod: "Barcode",
+      sku: "SKU",
+      miktar: "Quantity",
+      birim: "Unit",
+      durum: "Status",
+      an: "Summary time",
+      deger: (para) => `Value (${para})`,
+      maliyet: (para) => `Purchase cost (${para})`,
+    },
+  },
 };
 
 const METINLER: Readonly<Record<SubeDili, StokOzetiMetinleri>> = { tr: TR, en: EN };

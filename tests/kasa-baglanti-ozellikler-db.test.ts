@@ -4,7 +4,9 @@
 // - site bağı olmayan şubede de alan var;
 // - alan yalnız eklenir: ok, surum, baglanti aynı; surum özeti (yalnız baglanti değerlerinden) garson açılıp kapanınca değişmez;
 //   günlük satırı eski kalıpta;
-// - imzadaki anahtarın şubesi esas: sorgudaki `sube` ne derse desin başka şubenin özelliği sızmaz.
+// - imzadaki anahtarın şubesi esas: sorgudaki `sube` ne derse desin başka şubenin özelliği sızmaz;
+// - mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır (tanımlı değilse çift yok); kasası ortak değerlerin uyum
+//   raporuna yazılmaz; Tuzla ve Marina'nın yanıtı aynı (docs/ASILPOS.md › Şubenin Uzaktan anahtarı).
 // (Özelliği null satır ve şube yok durumu saf testte: tests/asilpos-baglanti-ozellikler.test.ts; sütun NOT NULL.)
 //
 // KASA_BAGLANTI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_kasa_baglanti_<pid>)
@@ -21,6 +23,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { NextRequest } from "next/server";
 import postgres from "postgres";
 
+import { TEL_UZAK_ADRES_ENV } from "../src/lib/asilpos/eski-adlar";
 import { ASILPOS_GROUP, BRANCH_IDENTITY_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
@@ -33,6 +36,7 @@ const DB_NAME = `lm_kasa_baglanti_${process.pid}`;
 const KEY_M = "marina-kasasi-uydurma-anahtar-0123456789-abcdef";
 const KEY_T = "tuzla-kasasi-uydurma-anahtar-0123456789-abcdefgh";
 const KEY_K = "kadikoy-kasasi-uydurma-anahtar-0123456789-abcde";
+const KEY_N = "nairobi-kasasi-uydurma-anahtar-0123456789-abcde";
 const BAGLANTI = "https://ladmin.ornek.invalid/api/panel/pos/baglanti";
 const ENV = { ASILPOS_CLOUD_URL: "https://uzaktan.ornek.invalid", ASILPOS_CLOUD_SECRET: "c".repeat(40), ASILPOS_SITE_URL: "https://site.ornek.invalid", ASILPOS_SITE_SECRET: "s".repeat(40) };
 /** Üç şubenin başlangıç özellikleri (Tuzla ve Marina: garson açık, site bağlı; Kadıköy: yalnız yemek kartı) */
@@ -198,6 +202,56 @@ describe("kasa bağlantı yanıtı: şube özellikleri, veritabanında", { skip:
     assert.deepEqual((await ask(KEY_K)).body!.ozellikler, { garson: false });
     await setFeatures("kadikoy", ["garson"]);
     assert.deepEqual((await ask(KEY_K, { sube: "marina" })).body!.ozellikler, { garson: true });
+  });
+
+  test("mağaza ve yurt dışı şubesi kendi Uzaktan anahtarıyla, tanımlı değilse çiftsiz; Tuzla ve Marina'nın yanıtı aynı", async () => {
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    await db.insert(s.branches).values({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", sortOrder: 5, features: [], country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en" });
+    await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { secret: KEY_N }, "test"));
+    (await import("../src/server/asilpos/branch")).forgetPosKeys();
+    const SUBE = "n".repeat(44);
+    const uyum = async () => ((await db.select().from(s.integrationState).where(eq(s.integrationState.key, "asilpos-anahtar-uyumu")))[0]?.value ?? {}) as { kasalar?: Record<string, unknown> };
+    const kafeler = async () => [(await ask(KEY_T, { sube: "tuzla" })).text, (await ask(KEY_M, { sube: "marina" })).text];
+    const once = await kafeler();
+    for (const t of once) assert.ok(t.includes(ENV.ASILPOS_CLOUD_SECRET), "kafe ortak anahtarla");
+    try {
+      // Şubenin anahtarı tanımlı değil: çift yok, özet boş (kasa hiçbir şey yazmaz)
+      infos.length = 0;
+      const r = await ask(KEY_N, { sube: "nairobi", uygulanan: "0123456789abcdef" });
+      assert.equal(r.status, 200);
+      assert.deepEqual([r.body!.ok, r.body!.surum, r.body!.baglanti], [true, "", {}]);
+      assert.ok(!r.text.includes(ENV.ASILPOS_CLOUD_SECRET), "yalnız şubenin kendi değerleri");
+      assert.match(infos[0], /^\[asilpos baglanti\] anahtar=nairobi sube=nairobi site=0 uygulanan=0123456789abcdef guncel=- /);
+      assert.ok(!infos.join("\n").includes(ENV.ASILPOS_CLOUD_SECRET));
+      // Kendi anahtarıyla bağlanan kasa ortak değerlerin uyum raporuna yazılmaz (kartta "gün kapanınca uygulayacak" denmez)
+      assert.deepEqual(Object.keys((await uyum()).kasalar ?? {}).filter((k) => k === "nairobi"), []);
+      // Sorguda başka şube yazsa da imzanın şubesi esas
+      assert.deepEqual((await ask(KEY_N, { sube: "tuzla" })).body!.baglanti, {});
+
+      process.env.ASILPOS_CLOUD_SECRET_NAIROBI = SUBE;
+      const a = await ask(KEY_N, { sube: "nairobi" });
+      assert.deepEqual(a.body!.baglanti, { ASILPOS_CLOUD_SUBE_SECRET: SUBE, [TEL_UZAK_ADRES_ENV]: ENV.ASILPOS_CLOUD_URL });
+      assert.match(String(a.body!.surum), /^[0-9a-f]{16}$/);
+      assert.ok(!a.text.includes(ENV.ASILPOS_CLOUD_SECRET));
+      assert.deepEqual(await kafeler(), once, "Tuzla ve Marina'nın yanıtı bayt bayt aynı, Kenya'nın anahtarı onlara gitmez");
+
+      // Geçersiz şube anahtarı (ortak anahtarla aynı) kullanılmaz
+      process.env.ASILPOS_CLOUD_SECRET_NAIROBI = ENV.ASILPOS_CLOUD_SECRET;
+      assert.deepEqual((await ask(KEY_N, { sube: "nairobi" })).body!.baglanti, {});
+    } finally {
+      delete process.env.ASILPOS_CLOUD_SECRET_NAIROBI;
+    }
+  });
+
+  test("kendi anahtarıyla bağlanan açık şubeler: yalnız mağaza ve yurt dışı; kart onları ortak değerlerin uyumuna saymaz", async () => {
+    const { kendiAnahtarliSubeler, loadAnahtarUyumuKarti } = await import("../src/server/asilpos/anahtar-uyumu");
+    assert.deepEqual(await kendiAnahtarliSubeler(db), [{ id: "nairobi", name: "Nairobi" }]);
+    const { dagitilanBaglantilar } = await import("../src/lib/asilpos/baglanti-dagitim");
+    const guncel = dagitilanBaglantilar(process.env).surum;
+    const at = new Date().toISOString();
+    const value = { kasalar: { marina: { uygulanan: guncel, guncel, at }, nairobi: { uygulanan: "", guncel, at } } };
+    await db.insert(s.integrationState).values({ key: "asilpos-anahtar-uyumu", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+    assert.deepEqual((await loadAnahtarUyumuKarti(db))!.kasalar, { uygulayan: ["marina"], bekleyen: [] });
   });
 
   test("imzasız ya da yanlış anahtarlı istek yine 401 (alan sızmaz)", async () => {

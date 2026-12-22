@@ -613,7 +613,8 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: (
           <>
             Zildeki <B>İsteklerim</B> başlığı isteklerinizin ve reçete önerilerinizin sonucunu söyler (onaylandı, reddedildi, kapandı); dokununca ilgili ekran açılır.{" "}
-            <StaffPath href="/panel/kasa" /> ekranının altındaki İsteklerim son 7 günün kasa isteklerini gösterir.
+            <StaffPath href="/panel/kasa" /> ekranının altındaki İsteklerim son 7 günün kasa isteklerini gösterir. Telefonunuzda bildirimleri açtıysanız
+            isteğiniz onaylanınca ya da reddedilince telefonunuza da bildirim düşer; yöneticinin notu bildirimde yazmaz, panelde okursunuz.
           </>
         ),
         icon: Inbox,

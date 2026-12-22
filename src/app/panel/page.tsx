@@ -84,6 +84,8 @@ import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/d
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { tillRows } from "@/server/data/cash-reports";
+import { asistanOnerisiniAc, asistanOnerisiniKapat } from "@/server/actions/asistan-onerisi";
+import { onerileriSec } from "@/server/asistan-onerisi";
 import { loadIcgoruler } from "@/server/data/icgoruler";
 import { ensureInsightSummary, insightSummaryOn, loadInsightSummary } from "@/server/icgoru-ozeti";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
@@ -1749,6 +1751,9 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
   // Özet kapsamın kimliğiyle saklanır ve öbür yöneticilerle paylaşılır: şubelerle sınırlı yöneticide ne okunur ne yazılır (kurallı
   // içgörüler yine onun şubelerinden)
   const on = acik && !kapsamliMi(me);
+  // Asistanın önerileri (AS1-7, docs/ASISTAN-ISLEMLER.md § 1.20): kişiye günde en çok 3, kapatılan 7 gün gelmez; okunamazsa
+  // düşer. Asistan şubelerle sınırlı yöneticide kapalı: içgörü önerisiz çizilir, kaydı da tutulmaz
+  const gosterilen = await onerileriSec(me, icgoruler.items);
   const day = businessDate();
   // Ayar kapatılınca bugünkü kayıtlı özet de gizlenir (yalnız kurallı içgörüler)
   const ozet = on ? await loadInsightSummary(scope, day).catch(() => null) : null;
@@ -1764,5 +1769,15 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
         .catch((e: unknown) => console.error("[icgoru-ozeti]", e)),
     );
   }
-  return <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={birim} ozet={ozet?.text ?? null} />;
+  // para-ağacı: öneri yalnız ana para birimli görünümde (yabancı şube yukarıda önerisiz döner); kart sözleşmenin Türk lirası önizlemesiyle açılır
+  const oneriEylemleri = gosterilen.some((x) => x.oneri) ? { ac: asistanOnerisiniAc, kapat: asistanOnerisiniKapat } : undefined;
+  return (
+    <IcgoruKarti
+      items={gosterilen}
+      veri={icgoruler.veri}
+      birim={birim}
+      ozet={ozet?.text ?? null}
+      oneriEylemleri={oneriEylemleri}
+    />
+  );
 }

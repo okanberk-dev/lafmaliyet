@@ -228,6 +228,42 @@ export const perakendeIceAktarmaUrunleri = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------- Mağazanın iç depoları
+/**
+ * Mağazanın iç depoları (docs/MAGAZA-STOK.md › İç depolar ve depo transferi): satış alanından ("Mağaza"; satır değildir, belgede
+ * ve kasada boş yer) ayrı izlenen, yöneticinin açtığı adlı yerler (arka depo, üst kat). Kimlik telde depo kimliğidir ve kasada
+ * `stock_locations.id` olur: satır silinmez (yalnız arşiv), kimlik yeniden kullanılmaz. Ad şubede büyük-küçük harf ayrımsız
+ * tekildir (arşivdekiler dahil); kod isteğe bağlı, büyük harf ve şubede tekil. Kurallar src/lib/perakende/ic-depo.ts, yazan tek
+ * yer src/server/perakende/ic-depo.ts. Şube silinmez (`restrict`); kişi silinirse kim alanları boşalır
+ */
+export const magazaDepolari = pgTable(
+  "magaza_depolari",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    /** Görünen ad; şubede tekil (büyük-küçük harf ayrımsız, arşivdekiler dahil) */
+    ad: text("ad").notNull(),
+    /** İsteğe bağlı kısa kod; büyük harf, şubede tekil */
+    kod: text("kod"),
+    not: text("not"),
+    /** Arşiv anı: yeni belgede seçilmez, geçmiş belgelerde adı görünür; boş: etkin */
+    arsivlendiAt: timestamp("arsivlendi_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    olusturanId: integer("olusturan_id").references(() => users.id, { onDelete: "set null" }),
+    guncelleyenId: integer("guncelleyen_id").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("magaza_depolari_ad_uq").on(t.branchId, sql`lower(${t.ad})`),
+    uniqueIndex("magaza_depolari_kod_uq").on(t.branchId, t.kod).where(sql`kod is not null`),
+    check("magaza_depolari_ad_ck", sql`length(${t.ad}) between 1 and 60 and ${t.ad} = btrim(${t.ad})`),
+    check("magaza_depolari_kod_ck", sql`${t.kod} is null or ${t.kod} ~ '^[A-Z0-9][A-Z0-9_-]{0,19}$'`),
+    check("magaza_depolari_not_ck", sql`${t.not} is null or length(${t.not}) <= 500`),
+  ],
+);
+
 // ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)
 /**
  * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md): perakende şubede sayım, mal kabul ve
@@ -247,9 +283,9 @@ export const magazaStokBelgeleri = pgTable(
     branchId: text("branch_id")
       .notNull()
       .references(() => branches.id, { onDelete: "restrict" }),
-    /** `sayim`, `mal_kabul`, `cikis` */
+    /** `sayim`, `mal_kabul`, `cikis`, `transfer` (depo transferi: iki yer arasında, toplamı değiştirmez) */
     tur: text("tur").notNull(),
-    /** Sayım: sayiliyor, kasada, incelemede, onaylandi, uygulandi, iptal, geri_cekildi; mal kabul ve çıkış: taslak, onaylandi, uygulandi, iptal, geri_cekildi */
+    /** Sayım: sayiliyor, kasada, incelemede, onaylandi, uygulandi, iptal, geri_cekildi; mal kabul, çıkış ve transfer: taslak, onaylandi, uygulandi, iptal, geri_cekildi */
     durum: text("durum").notNull(),
     /** Şubenin artan dizisinden; kasaya dönük her değişiklikte yeni değer (sözleşme › Panelde) */
     surum: integer("surum").notNull(),
@@ -268,6 +304,10 @@ export const magazaStokBelgeleri = pgTable(
     /** Stok çıkışının nedeni: `hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `numune` (S-14, sözleşme seviyesi 2), `diger` */
     neden: text("neden"),
     not: text("not"),
+    /** Belgenin yeri: mal kabulde giriş yeri, çıkışta çıkış yeri, sayımda sayılan yer, transferde kaynak. NULL = Mağaza */
+    depoId: integer("depo_id").references(() => magazaDepolari.id, { onDelete: "restrict" }),
+    /** Yalnız transferde: hedef. NULL = Mağaza */
+    hedefDepoId: integer("hedef_depo_id").references(() => magazaDepolari.id, { onDelete: "restrict" }),
     /** Onayda sayılmayanlar kararı (zorunlu, varsayılan yok): `degistirme` ya da `sifirla` */
     sayilmayanlar: text("sayilmayanlar"),
     /** Kasanın bildirdiği deneme kipi (sonuç ve uygulama; boş: henüz bildirmedi) */
@@ -312,7 +352,9 @@ export const magazaStokBelgeleri = pgTable(
     uniqueIndex("magaza_stok_belgeleri_acik_sayim_uq")
       .on(t.branchId)
       .where(sql`tur = 'sayim' and durum in ('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`),
-    check("magaza_stok_belgeleri_tur_ck", sql`${t.tur} in ('sayim', 'mal_kabul', 'cikis')`),
+    index("magaza_stok_belgeleri_depo_idx").on(t.depoId).where(sql`depo_id is not null`),
+    index("magaza_stok_belgeleri_hedef_depo_idx").on(t.hedefDepoId).where(sql`hedef_depo_id is not null`),
+    check("magaza_stok_belgeleri_tur_ck", sql`${t.tur} in ('sayim', 'mal_kabul', 'cikis', 'transfer')`),
     check(
       "magaza_stok_belgeleri_durum_ck",
       sql`(${t.tur} = 'sayim' and ${t.durum} in ('sayiliyor', 'kasada', 'incelemede', 'onaylandi', 'uygulandi', 'iptal', 'geri_cekildi')) or (${t.tur} <> 'sayim' and ${t.durum} in ('taslak', 'onaylandi', 'uygulandi', 'iptal', 'geri_cekildi'))`,
@@ -330,7 +372,12 @@ export const magazaStokBelgeleri = pgTable(
     check("magaza_stok_belgeleri_kasa_kimligi_ck", sql`${t.kasaKimligi} is null or ${t.kasaKimligi} ~ '^[A-Za-z0-9_-]{8,64}$'`),
     check(
       "magaza_stok_belgeleri_kasa_durum_ck",
-      sql`${t.kasaDurumNeden} is null or ${t.kasaDurumNeden} in ('yeniden_hesap', 'egitim_degisti', 'urun_yok', 'onceki_belge', 'seviye', 'bicim')`,
+      sql`${t.kasaDurumNeden} is null or ${t.kasaDurumNeden} in ('yeniden_hesap', 'egitim_degisti', 'urun_yok', 'onceki_belge', 'seviye', 'bicim', 'depo_yok')`,
+    ),
+    // Transferin iki yeri ayrı (ikisi Mağaza da olamaz); hedef yalnız transferde; açılış sayımı yalnız Mağaza'da
+    check(
+      "magaza_stok_belgeleri_depo_ck",
+      sql`((${t.tur} = 'transfer' and ${t.depoId} is distinct from ${t.hedefDepoId}) or (${t.tur} <> 'transfer' and ${t.hedefDepoId} is null)) and not (${t.acilis} and ${t.depoId} is not null)`,
     ),
     check("magaza_stok_belgeleri_bildirimler_ck", sql`jsonb_typeof(${t.kasaBildirimleri}) = 'object'`),
   ],
@@ -483,6 +530,11 @@ export const magazaStokOzetleri = pgTable(
     gun: text("gun"),
     /** `[perakendeId, miktar]`; boş: deneme özeti silindi */
     bakiyeler: jsonb("bakiyeler").$type<[number, number][]>(),
+    /**
+     * `[depoId, perakendeId, miktar]`; NULL: kasa depo dağılımını bildirmedi (seviye < 3 ya da deneme özeti silindi). `bakiyeler`
+     * ürünün toplamıdır; Mağaza'nın miktarı toplam − Σ o ürünün depo miktarları
+     */
+    depoBakiyeleri: jsonb("depo_bakiyeleri").$type<[number, number, number][]>(),
     /** Perakende kimliği olmayan stoklu kasa ürünü sayısı */
     disarida: integer("disarida").notNull().default(0),
     /** Özeti gönderen kasanın kimliği ve kaydın tekrar anahtarı */
@@ -495,6 +547,7 @@ export const magazaStokOzetleri = pgTable(
     primaryKey({ columns: [t.branchId, t.egitim] }),
     check("magaza_stok_ozetleri_neden_ck", sql`${t.neden} in ('gun_sonu', 'belge', 'deneme_bitti')`),
     check("magaza_stok_ozetleri_bakiyeler_ck", sql`${t.bakiyeler} is null or jsonb_typeof(${t.bakiyeler}) = 'array'`),
+    check("magaza_stok_ozetleri_depo_bakiyeleri_ck", sql`${t.depoBakiyeleri} is null or jsonb_typeof(${t.depoBakiyeleri}) = 'array'`),
     check("magaza_stok_ozetleri_kasa_kimligi_ck", sql`${t.kasaKimligi} ~ '^[A-Za-z0-9_-]{8,64}$'`),
   ],
 );

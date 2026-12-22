@@ -257,6 +257,14 @@ describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar"
         }
       const genel = await sayfa("genel", ALL_BRANCHES, s0.modul, s0.sp);
       assert.ok("agac" in genel, ad);
+      // Ödeme listesi (tedarikçi kartlarının IBAN'ı) işletme genelinin: bütün Türk lirası şubeleri onun olmayana verilmez
+      if (ad === "Ödemeler") {
+        const liste = async (k: Key) => {
+          const r = await sayfa(k, null, s0.modul);
+          return "agac" in r && r.agac.includes('"nameHrefs"');
+        };
+        assert.deepEqual([await liste("genel"), await liste("n"), await liste("t"), await liste("l")], [true, true, false, false], "ödeme listesi");
+      }
       if (s0.iz) assert.match(genel.agac, /IZ-marina/, `${ad}: genel yönetici bütün şubeleri görür`);
     }
     assert.deepEqual(sorunlar, []);

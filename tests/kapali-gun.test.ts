@@ -12,7 +12,7 @@ import { test } from "node:test";
 
 import { dayTasks, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
 import { missingSentence, tillMonths } from "../src/lib/cash-month";
-import { CLOSED_FOLLOW_UP_TEXT, closedFollowUp, staffResultBell } from "../src/lib/cash-requests";
+import { CLOSED_FOLLOW_UP_TEXT, closedFollowUp, staffResultBell, staffResultHref } from "../src/lib/cash-requests";
 import {
   closedBellTitle,
   closedDayBellLists,
@@ -466,7 +466,13 @@ test("zil: reddedilen ya da geri alınan kapalı gün bildirimi; gün personelde
   const bell = read("src/server/bell/kasa.ts");
   assert.match(bell, /const follow = r\.kind === "kapali-gun" && r\.status !== "approved" \? closedFollowUp\(r\.day!, now, reported\.has\(r\.day!\)\) : "staff";/);
   assert.match(bell, /body: follow === "staff" \? t\.body : CLOSED_FOLLOW_UP_TEXT\[follow\],/);
-  assert.match(bell, /href: follow === "late" \|\| staffCanReport\(r\.day!, now\) \? `\/panel\/kasa\?gun=\$\{r\.day\}` : "\/panel\/kasa#isteklerim",/);
+  // Adres zil ve isteğin sonucunun telefon bildirimi için tek yerde (src/lib/cash-requests.ts › staffResultHref)
+  assert.match(bell, /href: staffResultHref\(r\.day!, now, follow\),/);
+  assert.match(read("src/lib/cash-requests.ts"), /return follow === "late" \|\| staffCanReport\(day, now\) \? `\/panel\/kasa\?gun=\$\{day\}` : "\/panel\/kasa#isteklerim";/);
+  assert.equal(staffResultHref("2026-10-24", now, "staff"), "/panel/kasa?gun=2026-10-24", "gün personelde");
+  assert.equal(staffResultHref("2026-10-22", now, "late"), "/panel/kasa?gun=2026-10-22", "geç rapor penceresi");
+  assert.equal(staffResultHref("2026-10-22", now, "staff"), "/panel/kasa#isteklerim");
+  assert.equal(staffResultHref("2026-10-10", now, "admin"), "/panel/kasa#isteklerim");
 });
 
 // Denetim 21 Kasım #23: satış tahmini (/panel/tahmin) 4 Kasım 2026'da kalktı; Özel günler de 4 Aralık 2026'da (L5):

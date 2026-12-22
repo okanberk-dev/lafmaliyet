@@ -18,12 +18,12 @@ import { countedRecords, redateLots } from "@/lib/closed-period";
 import { channelOf } from "@/lib/commission/channels";
 import { COMMISSION_CATEGORY, settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
-import { ulkeStandartKdv } from "@/lib/sube-tipi";
+import { isTuruOf, ulkeStandartKdv } from "@/lib/sube-tipi";
 import { modposZBetween, otherBranchLists, type OtherBranchList } from "@/lib/asilpos/sales";
 import type { AsilposWorked } from "@/lib/asilpos/personel";
 import { countedTillIds, earliestSwitchDay, scopeSwitchDay, scopeSwitchDays, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, monthEnd } from "@/lib/reminders";
-import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
+import { magazaKapsami, readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
 import { sharedCostsHidden } from "@/lib/branch-view";
 import { areaScope, branchWhere, currentBranchScope, currentBranchView, currentWriteBranch, paraBranchWhere, paraBranchWhereWithShared, withBranchScope } from "@/server/branch-scope";
 import { invoiceAccountDates, loadClosedPeriods } from "@/server/closed-period";
@@ -325,6 +325,8 @@ async function readDataset(): Promise<Dataset> {
   const coverageOf = (branchId: string | null) => readCoverage(storedCoverage(SALES_COVERAGE_KEY), storedCoverage(SALES_COVERAGE_BRANCH_KEY), branchId);
   const coverage = coverageOf(tumuMu(scope) ? null : scope);
   const tillCoverage = (branchId: string) => coverageOf(branchId);
+  // Yurt dışı mağazasının listesi elle satırlardır: geçiş ayında geçiş gününden önce biter (magazaKapsami)
+  const listeKapsami = yabanci && isTuruOf(branch?.businessType) === "perakende" ? (b: string) => magazaKapsami(tillCoverage(b), settings.asilposGecisGunu) : tillCoverage;
   // Satış satırları AsilPOS'la birleşir (mergeSales). AsilPOS'un ikramları geçiş gününden itibaren kayıtlı tüketime
   // (src/lib/asilpos/ikram.ts); geçiş günü yoksa okunmaz
   // "Tümü"de ayın dönemi şubelerin en kısa listesiyle (bulgu 62): ModPOS'ta kalan şubelerin (Tuzla) listesi ve kasa
@@ -334,7 +336,7 @@ async function readDataset(): Promise<Dataset> {
       ? otherBranchLists({ switchDays: viewSwitchDays, salesLines, reportDays: reportRows, coverageOf: (b) => coverageOf(b) })
       : [];
   const [sales, asilposIkram, asilposWorked, legacyNames] = await Promise.all([
-    mergeSales(db, { switchDays: viewSwitchDays, salesLines: salesLines.map(salesLineOf), coverage, coverageOf: tillCoverage, today, till, others }),
+    mergeSales(db, { switchDays: viewSwitchDays, salesLines: salesLines.map(salesLineOf), coverage, coverageOf: listeKapsami, today, till, others }),
     // Kütük bu okumanınki (para koşulu ve P7'nin yabancı şubesi; ikram okuması kütüğü yeniden okumaz)
     settings.asilposGecisGunu ? loadAsilposIkram(db, viewSwitchDays, {}, undefined, branches) : Promise.resolve(null),
     // Personel bağlantısı (LM-4b): görünümün kasalarının sayılan günlerinin çalışan kimlikleri (yemek kartının günü);

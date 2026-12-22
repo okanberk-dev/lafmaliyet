@@ -74,9 +74,15 @@ function ownBranch(me: PlanUser, branch: string | null): void {
 /**
  * Modelin girdisinden onay kartı: rol, şema (yeniden), önizleme, plan satırı. Kart açılamıyorsa (bulunamadı, değişiklik
  * yok) ToolInputError: metni asistana döner. Belirsizlikte (birden çok aday, şube, hafta sınırında gün, tekrar) onun alt
- * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için
+ * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için.
+ * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle
  */
-export async function planOp(me: PlanUser, name: OpName, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[] }): Promise<OpCard> {
+export async function planOp(
+  me: PlanUser,
+  name: OpName,
+  raw: unknown,
+  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; oneri?: true },
+): Promise<OpCard> {
   // Rol araç listesi kurulurken de denetlenir (uç personele kapalı, müdüre yalnız kendi araçları); burada ikinci kez,
   // sözleşmenin roles'uyla (AS1-6)
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
@@ -89,7 +95,8 @@ export async function planOp(me: PlanUser, name: OpName, raw: unknown, ctx: { sc
   const preview = PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<{ card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null }> };
   const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role });
   ownBranch(me, previewed.branch);
-  const plan = { ...previewed, card: forRole(rc.role, previewed.card) };
+  const shown = forRole(rc.role, previewed.card);
+  const plan = { ...previewed, card: ctx.oneri ? { ...shown, oneri: true as const } : shown };
   doubleConfirm(name, plan.card);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new ToolInputError("Kart zamanında hazırlanamadı; hiçbir şey değişmedi.");

@@ -76,24 +76,46 @@ dağıtımı ve sağlık denetimi birleştirmeden hemen sonra bakılır (sonuç 
 ekranları şubenin dilinde (S-08 2. dilim), denetim kaydında gün seçimi ve CSV, kapanan adisyonlarda günler arası ve tutarla
 arama, mağaza stokunda biten/eksi/az kalan süzgeci ve CSV. Ayrıntı kasa deposunun `docs/KALANLAR.md`'sinde.
 
-**Dalda bekleyen (yarım; PR yok, sonraki toplu birleştirmeye):** taban panelde `zincir-ucu` (bu birleştirmeden sonra ana
-dalla aynı), kasada `stok-suzgec-ve-disa-aktar`. Ajanlar 21 Aralık 09:38 UTC'de beş saatlik sayaç %89 olunca durduruldu;
-iş dallarda ARA KAYIT commit'leriyle duruyor, ağaç varsa ajan oradan devam eder.
-- `as1-7-oneri-modu` (panel; içgörüden "Asistanın önerisi" kartı, günde en çok 3, kapanan 7 gün susar; paraya dokunur):
-  uygulama yarıda; bitince Fable incelemesi.
-- `ay-kapat-on-kontrol`, `borclu-musteriler` (kasa): uygulama bitti, bağımsız inceleme yarıda.
-- `odemeler-odeme-listesi`, `magaza-stok-ozeti-indir`: uygulama yarıda.
-- `panel-barkod-denkleri` (düzeltme): uygulama bitti, Fable incelemesi bitti (bulguları düzeltme yarıda).
-- `panel-bagimlilik-guvenlik` (unzipper Zip Slip, yüksek; glob, orta) ve `kasa-bagimlilik-guvenlik` (vite, kritik,
-  geliştirme; semver, orta): GitHub Dependabot uyarıları; uygulama yarıda, sürüm artmaz. Ajan kendi `node_modules`'unu
-  `npm ci` ile kurar (paylaşılanı bozmamak için).
-- Küçük: mal girişi formunun hidrasyon uyarısı (satır anahtarı modül düzeyi sayaçtan; tabanda da var).
+**Panel zinciri (22 Aralık, #586–#595; 0.124.0, göç 0147):** tek birleştirmeyle ana dala girdi; her halkanın tabanı bir
+önceki halka. CI'ın adımları uçta yerelde koşuldu (tür, lint, şema, asistan bilgisi, birim, 263 veritabanı dosyası,
+derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te geçer (bu Mac'in Node 22.11'inde düşer).
 
-**Sıradaki:** yarımlar bitince dalga 4'ün kalanları. Panel: `istek-sonucu-bildirimi`, `kontrol-hatirlatma-bildirimi`,
-`karaoke-ters-cakisma`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
+| PR | Dal | Sürüm | Ne |
+| --- | --- | --- | --- |
+| #586 | `panel-barkod-denkleri` | 0.118.1 | Okutulan barkod, aynı barkodun başka yazımıyla (UPC, 14 hane, UPC-E) kayıtlı üründe de bulunur |
+| #587 | `ay-kapat-on-kontrol` | 0.119.0 | Ay kapatırken eksik işler şube şube ve ekranın bağlantısıyla |
+| #588 | `odemeler-odeme-listesi` | 0.120.0 | Tedarikçi başına ödeme listesi: kopyala, paylaş |
+| #589 | `magaza-stok-ozeti-indir` | 0.121.0 | Mağaza stok özeti süzgeçle tablo dosyası olarak iner |
+| #590 | `as1-7-oneri-modu` | 0.122.0 | Asistan: içgörüden öneri kartı (göç 0147) |
+| #591 | `form-satir-kimligi` | 0.122.1 | Mal girişi ve reçete formlarında satır kimliği |
+| #592 | `panel-bagimlilik-guvenlik` | yok | unzipper 0.12.5 ve glob 14.0.6 (Dependabot) |
+| #593 | `istek-sonucu-bildirimi` | 0.123.0 | Personelin isteğinin sonucu telefonuna bildirim |
+| #594 | `karaoke-ters-cakisma` | 0.124.0 | Karaoke: oda doluyken gelen site rezervasyonunda uyarı |
+
+**Sahibin 21 Aralık akşamı sözleri (bağlayıcı):**
+- Asıl yönetici bütün şubeleri görür; öbür yöneticiler yalnız kendi şubelerini görür. Hesap ve ortam adımlarını sahip yapar.
+- "Yönetici olarak atamayı şubenin içine yönetimden girince yapalım; şimdi yapınca genel oluyor."
+- Kasada, panelde ve Uzaktan'da Türkçe ya da İngilizce kişiye bağlı seçilir.
+- Mağazada iç depo ve depolar arası transfer, telefonla okutma, kasada okuyucuyla sayım ve stok çıkışı.
+- Madame Coco'nun ürün adları ve renkleri tedarikçi dosyasındaki gibi kalır, çevrilmez. Ürünleri sahip canlıya yükledi.
+- "Her şeyi kalan önerdiğin gibi yap, soruları kendin cevapla."
+
+**Süren (dallarda, PR yok):**
+- `telefonla-okutma` (panel; `magaza-ic-depo` bunun içinde): iç depolar ve depo transferi (0.126.0, göç 0148) ile telefonla
+  okutma (0.127.0) bitti, bağımsız incelemelerin bulguları kapandı, ana dal (0.125.0) içinde. Depo transferi de öbür belgeler
+  gibi kamerayla ve okuyucuyla okutulur; stok özetinin indirilen listesi seçili yeri izler. Tür denetimi, dokunulan testler,
+  derleme ve kamera denemesi (`npm run barkod:kamera`) yeşil; birleşmeden önce uçta tam takım koşulur. İç depolar kasanın sözleşme seviyesi 3'ünü ister (kasada `magaza-ic-depo`): kasa güncellenmeden
+  panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi `docs/BARKOD.md`'de. Kasadan okutmanın panel payı
+  da burada (KP-55b/c): kasanın çektiği açık belge listesi taslak stok çıkışını ve depodaki belgenin yerini (`yer`) taşır.
+- `yonetici-sube-kapsami`: yöneticiye şube kapsamı ve konsolda şubenin içinden yönetici atama; tasarım bitti.
+- `mc-acilis-panel` ve kasada `mc-acilis-kasa`: mağazanın bağlantı ayarları, e-posta markası, gün sonu ve müşteri ekranı.
+- Kasada `magaza-ic-depo`: okuyucuyla sayım ve stok çıkışı (KP-55b/c); sözleşmenin ortak bölümü iki depoda aynı.
+- Sonra: mağaza hesaplarının görünürlük taraması (KP-53), kalan mağaza
+  dilimleri ve kişiye bağlı dil.
+
+**Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
 `icgoru-gider-sicramasi`, `karaoke-gelmedi` (para), `mudur-ekibe-hatirlatici`; asistan `as1-8-kalici-izin-hafiza`,
-`as1-9-degerlendirme-seti`; `fatura-odendi-hesap-bayatligi` (para, asistan zincirinden sonra). Kasa: `fiyat-sor` (para),
-`tahsilat-fisi-ve-ekstre`. Her dilim başlamadan önce kodla yeniden doğrulanır (keşif 20 Aralık kodunu gördü). En sona, açık
+`as1-9-degerlendirme-seti`; `fatura-odendi-hesap-bayatligi` (para, asistan zincirinden sonra). Kasa: `fiyat-sor` (para). Her dilim başlamadan önce kodla yeniden doğrulanır (keşif 20 Aralık kodunu gördü). En sona, açık
 PR kalmayınca: L9-d (`createModel`'in bölünmesi).
 
 **Keşfin elediği öneriler (yapılmaz, yeniden önerilmez):** tedarikçi birleştirme (belge "birleştirme düğmesi yok" diyor,
@@ -1619,6 +1641,16 @@ giderlerle kâr (§0a "Kenya P11"). P10c (#497, 0.92.3) ve P12 (#499, 0.93.0) 16
 etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" sayılır; zil eyleminde şube seçimi kütüğü her
 çağrıda okur (eski davranış): üçü PN16'da. Yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre
 bordro şimdi değil, S-09).
+
+**Madame Coco bitirme planı (21 Aralık), dal `mc-acilis-panel`, 0.125.0 (birleşirken yeniden numaralanır; göç yok):** M-P1
+ve M-P3 yapıldı.
+
+- M-P1: her mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır. Kural, sahibin adımları ve anahtar
+  değişiminin sırası docs/ASILPOS.md › Şubenin Uzaktan anahtarı'nda.
+- M-P3: o şubelerin kişilerine giden e-postada ve şubenin kendi raporlarında (gün sonu, kasa raporu, fotoğraf, sabah ve
+  haftalık özet; alıcı yönetici olsa da) L'Affogato markası yok; yeni İngilizce şubenin hesabı yalnız şubenin adıyla. Gönderen
+  adresi ve bağlantıların alan adı değişmedi (ayrı alan adı sahibin kararı). Var olan hesapların adı Kullanıcılar'dan değişir.
+- Kalan panel dilimleri: M-P2 ve M-P4 … M-P11.
 
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
 

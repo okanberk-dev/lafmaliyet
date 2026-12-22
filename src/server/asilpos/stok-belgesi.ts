@@ -101,8 +101,9 @@ function gunlukSatiri(uc: string, r: StokUcSonucu, ek: { belge?: number; surum?:
 // ---------------------------------------------------------------- Belge listesi
 
 /**
- * GET /api/panel/pos/stok/belgeler?sube=&kasa=&v=&devam= (sözleşme › Belge listesi): `{ v, sube, simdi, isaret, belgeler, acik,
- * devam? }`. Sorgu `v` panelin bildiği seviye, `kasa` kasa kimliği, `devam` önceki sayfanın imleci olmalı (değilse 400 ve alanı)
+ * GET /api/panel/pos/stok/belgeler?sube=&kasa=&v=&devam= (sözleşme › Belge listesi): `{ v, sube, simdi, isaret, depolar?, belgeler,
+ * acik, devam? }` (`depolar` yalnız `v` 3 ve üstünde). Sorgu `v` panelin bildiği seviye, `kasa` kasa kimliği, `devam` önceki
+ * sayfanın imleci olmalı (değilse 400 ve alanı)
  */
 export async function servePosStokBelgeleri(input: Omit<StokUcGirdisi, "body">, deps: Deps = {}): Promise<StokUcSonucu> {
   const r = await belgeleriSun(input, deps);
@@ -126,7 +127,11 @@ async function belgeleriSun(input: Omit<StokUcGirdisi, "body">, deps: Deps): Pro
   if (devamHam !== null && devam === null) return sonuc(400, { error: "invalid", field: "devam" }, branchId);
   try {
     const l = await belgeListesi(branchId, kasa, devam, deps.db ?? getDb(), v);
-    return sonuc(200, { v, sube: branchId, simdi: new Date().toISOString(), isaret: l.isaret, belgeler: l.belgeler, acik: l.acik, ...(l.devam ? { devam: l.devam } : {}) }, branchId);
+    return sonuc(
+      200,
+      { v, sube: branchId, simdi: new Date().toISOString(), isaret: l.isaret, ...(l.depolar ? { depolar: l.depolar } : {}), belgeler: l.belgeler, acik: l.acik, ...(l.devam ? { devam: l.devam } : {}) },
+      branchId,
+    );
   } catch (e) {
     if (e instanceof KasaBelgeHatasi) return hataYaniti(e, branchId);
     throw e;
@@ -184,7 +189,7 @@ async function bildirimiAl(tur: BildirimTuru, input: StokUcGirdisi, deps: Deps, 
         const d = g as UygulandiGovdesi;
         ({ tekrar } = await kasaUygulandiYaz(
           branchId,
-          { belge: d.belge, surum: d.surum, kasa: d.kasa, anahtar: d.anahtar, egitim: d.egitim, an: d.an, uygulanan: d.uygulanan, uygulanmayan: d.uygulanmayan, bakiyeler: d.bakiyeler },
+          { belge: d.belge, surum: d.surum, kasa: d.kasa, anahtar: d.anahtar, egitim: d.egitim, an: d.an, uygulanan: d.uygulanan, uygulanmayan: d.uygulanmayan, bakiyeler: d.bakiyeler, depoBakiyeleri: d.depoBakiyeleri },
           db,
         ));
         break;
@@ -193,7 +198,7 @@ async function bildirimiAl(tur: BildirimTuru, input: StokUcGirdisi, deps: Deps, 
         const d = g as OzetGovdesi;
         // `an` panel saatine çevrilmiştir: panelin saatinden çok ilerideyse kasanın saati bozuk (kabul edilse özet donardı)
         if (d.an.getTime() > now + AN_ILERI_PAYI_MS) return sonuc(400, { error: "invalid", field: "an" }, branchId);
-        ek.not = `neden=${d.neden}${d.egitim ? " egitim=1" : ""} urun=${d.bakiyeler.length}`;
+        ek.not = `neden=${d.neden}${d.egitim ? " egitim=1" : ""} urun=${d.bakiyeler.length}${d.depoBakiyeleri ? ` depo=${d.depoBakiyeleri.length}` : ""}`;
         ({ tekrar } = await kasaOzetiYaz(branchId, d, db));
         break;
       }

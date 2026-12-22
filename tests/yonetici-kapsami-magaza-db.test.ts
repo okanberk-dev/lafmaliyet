@@ -15,12 +15,14 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import ExcelJS from "exceljs";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { DEPO_YOK } from "../src/lib/perakende/ic-depo";
+import { kasaStokKey } from "../src/lib/perakende/stok-kasa";
 import { hataMetni } from "../src/lib/perakende/urun-metin";
 import { KAPSAM_METINLERI } from "../src/lib/yonetici-kapsami";
 import * as s from "../src/server/db/schema";
@@ -83,6 +85,9 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
   let sayimEylemi: typeof import("../src/server/actions/magaza-sayim");
   let dosyaEylemi: typeof import("../src/server/actions/magaza-sayim-dosya");
   let belge: typeof import("../src/server/actions/stok-belgesi");
+  let depo: typeof import("../src/server/actions/magaza-depo");
+  let stokKasa: typeof import("../src/server/perakende/stok-kasa");
+  let dosyaIndir: typeof import("../src/server/actions/magaza-stok-ozeti");
   let veri: typeof import("../src/server/perakende/stok-belgesi");
   let katalog: typeof import("../src/server/perakende/katalog");
   let ozet: typeof import("../src/server/perakende/stok-ozeti");
@@ -153,6 +158,9 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     sayimEylemi = await import("../src/server/actions/magaza-sayim");
     dosyaEylemi = await import("../src/server/actions/magaza-sayim-dosya");
     belge = await import("../src/server/actions/stok-belgesi");
+    depo = await import("../src/server/actions/magaza-depo");
+    stokKasa = await import("../src/server/perakende/stok-kasa");
+    dosyaIndir = await import("../src/server/actions/magaza-stok-ozeti");
     veri = await import("../src/server/perakende/stok-belgesi");
     katalog = await import("../src/server/perakende/katalog");
     ozet = await import("../src/server/perakende/stok-ozeti");
@@ -370,6 +378,64 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     const karisik = await telefon(belgeRoute.GET, "/api/magaza/sayim/belge", { sorgu: { sube: NAIROBI, belge: String(mombasaSayimi), cihaz: "tel-0123456789abcdef0001" } });
     assert.deepEqual([karisik.durum, JSON.parse(karisik.metin).hata], [404, "belge_yok"]);
     assert.equal(await mombasaSatirlari(), once, "öteki mağazada hiçbir satır değişmedi");
+  });
+
+  test("iç depolar: L kendi mağazasında depo açar, arşivler, transfer eder, listeyi indirir, sayımı açılışa çevirir; öteki mağazada ve N'de hepsi kapalı", async () => {
+    const seviye = async (sube: string) => db.insert(s.integrationState).values({ key: kasaStokKey(sube), value: { seviye: 3, at: new Date().toISOString() } }).onConflictDoNothing();
+    for (const sube of [NAIROBI, MOMBASA]) {
+      await db.update(s.branches).set({ features: [...STOKLU, "icdepo"] }).where(eq(s.branches.id, sube));
+      await seviye(sube);
+      await stokKasa.kasaOzetiYaz(sube, { kasa: `KASA-0001-${sube}`, anahtar: randomUUID(), egitim: false, an: new Date(), neden: "belge", gun: null, disarida: 0, bakiyeler: [[sube === NAIROBI ? urunler.nairobi : urunler.mombasa, 4]], depoBakiyeleri: [] }, db);
+    }
+    await giris("genel");
+    const oteki = await depo.magazaDepoKaydet(MOMBASA, { ad: "Mombasa store room", kod: null, not: null });
+    assert.ok(oteki.ok, JSON.stringify(oteki));
+
+    await giris("l");
+    const arka = await depo.magazaDepoKaydet(NAIROBI, { ad: "Back room", kod: "BR", not: null });
+    assert.ok(arka.ok, JSON.stringify(arka));
+    const liste = await depo.magazaDepolariListele(NAIROBI);
+    assert.deepEqual(liste.ok && liste.data.map((d) => d.ad), ["Back room"]);
+    assert.ok((await depo.magazaDepoArsivle(NAIROBI, arka.data.id)).ok, "arşiv");
+    assert.ok((await depo.magazaDepoGeriAl(NAIROBI, arka.data.id)).ok, "arşivden çıkar");
+    const tr = await belge.stokBelgesiAc(NAIROBI, { tur: "transfer", hedefDepo: arka.data.id });
+    assert.ok(tr.ok, JSON.stringify(tr));
+    assert.ok((await belge.stokOkutmalariGonder(tr.data.id, { cihaz: "tel-0123456789abcdef0001", cihazAdi: null, gonderim: simdi(), olaylar: [olay("8680000000013", 2)] })).ok, "transfer okutması");
+    assert.ok((await belge.stokBelgesiniTamamla(tr.data.id)).ok, "transfer tamam");
+    assert.deepEqual(await belge.stokBelgesiAc(NAIROBI, { tur: "transfer", hedefDepo: oteki.data.id }), { ok: false, error: DEPO_YOK }, "öteki mağazanın deposu yok sayılır");
+    const indir = await dosyaIndir.magazaStokOzetiDosyasi(NAIROBI, { yer: String(arka.data.id) });
+    assert.ok(indir.ok && indir.deger.base64.length > 100, JSON.stringify(indir).slice(0, 200));
+
+    // Yukarıda onaylanan ve kasaya henüz inmemiş sayım geri çekilir (mağazada tek açık sayım olur)
+    const [onayli] = await db.select({ id: s.magazaStokBelgeleri.id }).from(s.magazaStokBelgeleri).where(and(eq(s.magazaStokBelgeleri.branchId, NAIROBI), eq(s.magazaStokBelgeleri.tur, "sayim")));
+    const cek = await belge.stokBelgesiniGeriCek(onayli.id, "yeniden sayılacak");
+    assert.ok(cek.ok, JSON.stringify(cek));
+    const sayim = await sayimEylemi.magazaSayimiAc(NAIROBI, { kapsam: "tam" });
+    assert.ok(sayim.ok, JSON.stringify(sayim));
+    const cevir = await belge.stokSayiminiAcilisaCevir(sayim.id);
+    assert.ok(cevir.ok, JSON.stringify(cevir));
+    assert.equal((await db.select({ acilis: s.magazaStokBelgeleri.acilis }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, sayim.id)))[0].acilis, true);
+
+    const once = JSON.stringify([await mombasaSatirlari(), await db.select().from(s.magazaDepolari).where(eq(s.magazaDepolari.branchId, MOMBASA))]);
+    for (const k of ["l", "n"] as const) {
+      await giris(k);
+      for (const [ad, r] of [
+        ["listele", await depo.magazaDepolariListele(MOMBASA)],
+        ["kaydet", await depo.magazaDepoKaydet(MOMBASA, { ad: "x", kod: null, not: null })],
+        ["arşivle", await depo.magazaDepoArsivle(MOMBASA, oteki.data.id)],
+        ["geri al", await depo.magazaDepoGeriAl(MOMBASA, oteki.data.id)],
+        ["transfer", await belge.stokBelgesiAc(MOMBASA, { tur: "transfer", hedefDepo: oteki.data.id })],
+      ] as const)
+        assert.deepEqual(r, { ok: false, error: veri.STOK_BASKA_SUBE }, `${k}: ${ad}`);
+      assert.deepEqual(await belge.stokSayiminiAcilisaCevir(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılışa çevir`);
+      const d = await dosyaIndir.magazaStokOzetiDosyasi(MOMBASA, {});
+      assert.equal(d.ok, false, `${k}: stok listesi`);
+      sizmaz(d, `${k}: stok listesi`);
+    }
+    await giris("l");
+    // Kendi mağazasının kapısından öteki mağazanın deposu düzenlenmez
+    assert.deepEqual(await depo.magazaDepoArsivle(NAIROBI, oteki.data.id), { ok: false, error: DEPO_YOK });
+    assert.equal(JSON.stringify([await mombasaSatirlari(), await db.select().from(s.magazaDepolari).where(eq(s.magazaDepolari.branchId, MOMBASA))]), once, "öteki mağazada hiçbir satır değişmedi");
   });
 
   test("sayfa kapısı: L'de çerez ne olursa olsun kendi mağazası; N'de kafe kapısı; genel yönetici ve müdür bugünkü gibi", async () => {

@@ -24,7 +24,7 @@ import type { Role } from "@/lib/constants";
 import { adminLevel } from "@/lib/roles";
 import { blockReason, deskRemoveRefusal } from "@/lib/karaoke/desk";
 import { karaokeStaleLine } from "@/lib/karaoke/freshness";
-import { overlapText, siteOverlaps } from "@/lib/karaoke/overlap";
+import { overlapText, roomBusyUntil, siteOverlaps } from "@/lib/karaoke/overlap";
 import { reminderBadge } from "@/lib/karaoke/reminder";
 import {
   cancelledBadgeText,
@@ -35,6 +35,7 @@ import {
   isHold,
   isLive,
   phase,
+  roomBusyText,
   sessionEnd,
   sessionStart,
   timeRange,
@@ -147,8 +148,9 @@ export function KaraokeBoard({
   const todays = sessions.filter((s) => s.date === today || (sessionStart(s) < now && sessionEnd(s) > now - 3_600_000));
   const next = sessions.find((s) => phase(s, now) === "upcoming" && isLive(s));
   const later = sessions.filter((s) => s.date > today);
-  // Sayaçların bekleyen silme istekleri (E-15; canlı uçtan): satırda kim istedi, isteyene "İsteği geri çek"
-  const rowEnv: RowEnv = { role, meId: live.data?.me.id ?? null, asks: live.data?.karaoke.deleteAsks ?? [] };
+  // Sayaçların bekleyen silme istekleri (E-15; canlı uçtan): satırda kim istedi, isteyene "İsteği geri çek". Süren
+  // sayaçlar: rezervasyon satırının ters çakışma uyarısı ("Oda şu an 22:15'e kadar dolu")
+  const rowEnv: RowEnv = { role, meId: live.data?.me.id ?? null, asks: live.data?.karaoke.deleteAsks ?? [], running };
 
   return (
     <div className="space-y-6">
@@ -224,11 +226,13 @@ function useSessionActions() {
   return { pending, run };
 }
 
-/** Satırların ortak bağlamı: kimin baktığı ve sayaçların bekleyen silme istekleri (canlı uçtan) */
+/** Satırların ortak bağlamı: kimin baktığı, sayaçların bekleyen silme istekleri (canlı uçtan) ve şu an süren oturumlar */
 interface RowEnv {
   role: Role;
   meId: number | null;
   asks: KaraokeDeleteAsk[];
+  /** Şu an süren oturumlar (ters çakışma yalnız panelden açılan sayaca bakar: src/lib/karaoke/overlap.ts › roomBusyUntil) */
+  running: KaraokeSessionDTO[];
 }
 
 function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSessionDTO; now: number; warnMinutes: number }) {
@@ -501,6 +505,8 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   // Elle satır: kaldırma düğmesi kuralın izin verdiği kişiye (personelde ilk 10 dakika; sonrası yönetici)
   // yönetici-kapsamı: sube görünüm düzeyi
   const canRemove = Boolean(s.desk) && s.status !== "cancelled" && deskRemoveRefusal(s, adminLevel(env.role), now) === null;
+  // Ters çakışma: sitedeki rezervasyon şu an süren rezervasyonsuz sayaçla kesişiyor (oda o saate kadar dolu; ad yok)
+  const busyUntil = roomBusyUntil(s, env.running, now);
   return (
     <li className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 px-5 py-3", (p === "cancelled" || p === "held") && "opacity-60")}>
       <div className="w-[7.5rem] shrink-0 pt-0.5 text-sm font-semibold text-ink tabular">
@@ -551,6 +557,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           )}
         </p>
         {s.note && !block ? <p className="mt-1 text-[13px] break-words text-ink-mute">Not: {s.note}</p> : null}
+        {busyUntil !== null ? <Notice tone="warn" size="sm" risk="bar" className="mt-2" title={roomBusyText(busyUntil)} /> : null}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {canRemove ? (

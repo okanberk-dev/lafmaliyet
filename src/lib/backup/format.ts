@@ -49,7 +49,7 @@ export interface TableRule {
 /**
  * Giriş bilgileri: dosyaya yazılmaz; geri yüklemede hedefteki aynı e-postanın bilgisi korunur (mergeUserRows). Yöneticinin
  * şube kapsamı (`branch_scoped`, `user_branch_scopes`) bilerek burada değil: kimlik bilgisi değil, yetki verisidir, yedeğe
- * girer (src/server/backup/restore.ts › kapsamlarıKoru: 0148'den önce alınmış yedek kapsamı geri yüklemeden önceki hâlinden alır)
+ * girer (src/server/backup/restore.ts › kapsamlarıKoru: 0149'den önce alınmış yedek kapsamı geri yüklemeden önceki hâlinden alır)
  */
 export const USER_CREDENTIAL_COLUMNS = [
   "password_hash",

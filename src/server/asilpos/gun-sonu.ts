@@ -37,6 +37,7 @@ import {
 } from "@/lib/asilpos/gun-sonu";
 import { BILDIRIM_ONEKI, RESEND_ONEKI } from "@/lib/asilpos/eski-adlar";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { emailKey } from "@/lib/notify-recipients";
 import { DELETED_REPORT_DAYS } from "@/lib/photo-rules";
 import { paraBicimi, type ParaBicimi } from "@/lib/format";
@@ -616,10 +617,12 @@ export async function sendStaffDayEnd(db: DB, date: string, branchId: string, no
   if (prev?.ok) return "same";
   if (opts?.retryOnly && !prev) return "skipped";
   if (!isEmailConfigured()) return "skipped";
-  const [branch] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-  const msg = renderStaffDayEnd({ branchName: branch?.name ?? branchId, date, kind, z: day.z, amounts: cash.staffAmounts === true }, day.para);
+  const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  // Alıcılar şubenin çalışanları: mağazanın e-postasında L'Affogato yok
+  const marka = epostaMarkasi(branch);
+  const msg = renderStaffDayEnd({ branchName: branch?.name ?? branchId, date, kind, z: day.z, amounts: cash.staffAmounts === true, marka }, day.para);
   // Anahtar gün ve tür başına sabit: aynı anda iki tetik aynı e-postayı iki kez göndermez (Resend 24 saat hatırlar)
-  const res = await sendEmail({ from: resolveFrom((await loadNotifySettings()).from), to, ...msg, idempotencyKey: key.replace(/:/g, "-") }, opts);
+  const res = await sendEmail({ from: markaliGonderen(resolveFrom((await loadNotifySettings()).from), marka), to, ...msg, idempotencyKey: key.replace(/:/g, "-") }, opts);
   await db
     .insert(s.notificationLog)
     .values({ key, channel: "email", subject: msg.subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
@@ -691,7 +694,9 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       await finish({ emailError: "E-posta kurulmamış (RESEND_API_KEY)" });
       return "failed";
     }
-    const [branch] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    // Şubenin markası, alıcı kim olursa olsun: mağazanın raporunda L'Affogato yok (src/lib/eposta-marka.ts)
+    const marka = epostaMarkasi(branch);
     const days = compareDays(date);
     const [rep, yesterday, lastWeek, online, prevState] = await Promise.all([
       db.select().from(s.cashReports).where(and(eq(s.cashReports.date, date), eq(s.cashReports.branchId, branchId))).limit(1),
@@ -721,7 +726,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
     // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle başlar (sahibin isteği, 5 Aralık 2026). Okunamazsa e-posta yine
     // gider: başlık, Z ve kasa AsilPOS'un gün sonundan (renderDayEnd)
     const sections = rep[0]
-      ? await reportTextSections(rep[0], branch?.name ?? branchId, day.para).catch((e) => {
+      ? await reportTextSections(rep[0], branch?.name ?? branchId, day.para, marka).catch((e) => {
           console.error("[asilpos] gün sonu e-postasının rapor bölümleri okunamadı:", date, e instanceof Error ? e.message : e);
           return null;
         })
@@ -729,6 +734,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
     const msg = renderDayEnd({
       branchName: branch?.name ?? branchId,
       date,
+      marka,
       para: day.para,
       z: day.z,
       payments: day.payments,
@@ -755,7 +761,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       by: rep[0]?.submittedByName ?? null,
     });
     const notify = await loadNotifySettings();
-    const res = await sendEmail({ from: resolveFrom(notify.from), to, ...msg, ...(parts?.attachments.length ? { attachments: parts.attachments } : {}), idempotencyKey: `${RESEND_ONEKI.gun}${branchId}-${date}-${day.hash}` }, opts);
+    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to, ...msg, ...(parts?.attachments.length ? { attachments: parts.attachments } : {}), idempotencyKey: `${RESEND_ONEKI.gun}${branchId}-${date}-${day.hash}` }, opts);
     await db
       .insert(s.notificationLog)
       .values({ key: `${BILDIRIM_ONEKI.gun}${branchId}:${date}`, channel: "email", subject: msg.subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
@@ -822,10 +828,12 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
       await finish({});
       return "failed";
     }
-    const [branch] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-    const msg = renderPavoMail({ branchName: branch?.name ?? branchId, date, bankPos: day.bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}` }, day.para);
+    const [branch] = await db.select({ name: s.branches.name, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    // Şubenin markası, alıcı kim olursa olsun: mağazanın raporunda L'Affogato yok (src/lib/eposta-marka.ts)
+    const marka = epostaMarkasi(branch);
+    const msg = renderPavoMail({ branchName: branch?.name ?? branchId, date, bankPos: day.bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`, marka }, day.para);
     const notify = await loadNotifySettings();
-    const res = await sendEmail({ from: resolveFrom(notify.from), to, ...msg, idempotencyKey: `${RESEND_ONEKI.pavo}${branchId}-${date}-${hash}` }, opts);
+    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to, ...msg, idempotencyKey: `${RESEND_ONEKI.pavo}${branchId}-${date}-${hash}` }, opts);
     await db
       .insert(s.notificationLog)
       .values({ key: `${BILDIRIM_ONEKI.pavo}${branchId}:${date}`, channel: "email", subject: msg.subject, recipients: to.join(", "), ok: res.ok, error: res.ok ? null : res.error, branchId })
@@ -912,8 +920,9 @@ export async function sendPhotoEmail(db: DB, date: string, branchId: string, now
       return "failed";
     }
     // Şube para birimiyle okunur (okunan tutarlar; P8): kütükte yoksa tutarlar "—"
-    const branches = await db.select({ id: s.branches.id, name: s.branches.name, currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    const branches = await db.select({ id: s.branches.id, name: s.branches.name, currency: s.branches.currency, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
     const branch = branches[0];
+    const marka = epostaMarkasi(branch);
     const parts = await photoMailParts(db, date, ids, kutukParasi(branches, branchId));
     const msg = renderPhotoMail({
       branchName: branch?.name ?? branchId,
@@ -923,9 +932,10 @@ export async function sendPhotoEmail(db: DB, date: string, branchId: string, now
       reads: parts.reads,
       by: parts.by,
       attachments: parts.attachments.length,
+      marka,
     });
     const notify = await loadNotifySettings();
-    const res = await sendEmail({ from: resolveFrom(notify.from), to, ...msg, attachments: parts.attachments, idempotencyKey: key.replace(/:/g, "-") }, opts);
+    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to, ...msg, attachments: parts.attachments, idempotencyKey: key.replace(/:/g, "-") }, opts);
     await done({ ok: res.ok, error: res.ok ? null : res.error, subject: msg.subject, recipients: to.join(", ") });
     if (!res.ok) console.error("[asilpos] Z raporu e-postası gitmedi:", date, res.error);
     return res.ok ? "sent" : "failed";

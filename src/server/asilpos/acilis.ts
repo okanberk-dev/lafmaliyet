@@ -236,7 +236,8 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
     await mailAsil(user.email, baglandiMail({ sube: branch.name, kim: user.email, zaman: formatExpiry(at), kasa: kasa.kimlik }));
   }
   // Site adresi ve anahtarı yalnız site bağı olan şubenin kasasına (Tuzla, Marina; src/lib/branch-features.ts siteBagli)
-  const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) });
+  // Mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır (src/lib/asilpos/uzaktan-anahtari.ts)
+  const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch), sube: branch });
   // DS-1 (yalnız ekleme): kurulum kodunun yanıtıyla aynı `site` ve `kip` alanları; bugünkü kasa yok sayar
   const kipi = await kurulumKipi(db, branch);
   // TUT-1 PR-4 (yalnız ekleme): kurulum koduyla aynı `kimlik` (üst düzey `isletme` yok); boşsa gitmez

@@ -201,6 +201,9 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     (n) => `Başka şubenin stok belgesinde bu şubenin kataloğundan ${n} okutma var`,
     sql`(select b.branch_id from magaza_stok_belgeleri b where b.id = c.belge_id)`,
   ),
+  // Belgenin yeri ve transferin hedefi kendi şubesinin deposudur (veri katmanı denetler): başka şubenin belgesi beklenmez
+  caprazEngel("magaza_stok_belgeleri", "depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} stok belgesi bu şubenin deposuna bağlı`),
+  caprazEngel("magaza_stok_belgeleri", "hedef_depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} stok belgesi bu şubenin deposuna bağlı`),
   caprazEngel(
     "perakende_ice_aktarma_urunleri",
     "urun_id",
@@ -227,6 +230,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
   subeSil("perakende_urun_gecmisi", "katalog ürününün geçmişi (üründen önce)"),
   subeSil("perakende_ice_aktarmalar", "katalog içe aktarmaları"),
   subeSil("magaza_stok_belgeleri", "mağaza stok belgeleri"),
+  subeSil("magaza_depolari", "mağazanın iç depoları (stok belgelerinden sonra)"),
   subeSil("magaza_stok_ozetleri", "mağaza stok özetleri"),
   subeSil("pos_daily_sales", "kasanın günlük ürün satışları (katalogdan önce: bağı boşaltılmaya çalışılmasın)"),
   subeSil("perakende_urunler", "perakende kataloğu"),

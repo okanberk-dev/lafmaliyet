@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
+import { yerSorgusu, type YerSecimi } from "@/lib/perakende/ic-depo";
+import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { belgeYolu, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { ozetYokDurumu, STOK_SUZGECLERI, stokOzetiAdresi, type StokDurumu, type StokOzetiEkranVerisi as Veri, type StokOzetiSatiri, type StokSuzgeci } from "@/lib/perakende/stok-ozeti";
@@ -21,7 +23,8 @@ import type { Bicim } from "./urun-parcalari";
  * Mağazanın Stok özeti ekranı (KP-24a): sunucu bileşeni, durum yok. Sayfa veri katmanının yanıtını verir (yalnız sayfanın
  * satırları; müdürün yanıtında değer ve maliyet anahtarı hiç yok, bu bileşen de değeri yalnız `veri.deger` varken çizer).
  * Metinler şubenin dilinde, tutar şubenin para biriminde (fiyatMetni › paraBicimi), an şubenin saat diliminde. 320 px'te
- * yatay kaydırma yok: satır sarılır, kodlar alt satırda; dokunmatik hedefler en az 44 px
+ * yatay kaydırma yok: satır sarılır, kodlar alt satırda; dokunmatik hedefler en az 44 px. İç depolar: veri katmanı yer seçimi
+ * verdiyse (`veri.yerler` dolu) "Yer" süzgeci (Tümü, Mağaza, depolar); süzgeç, arama ve sayfa seçilen yerde kalır
  */
 
 const DURUM_TONU: Record<StokDurumu, "green" | "amber" | "red"> = { kalan: "green", tukenen: "amber", eksi: "red" };
@@ -35,8 +38,8 @@ const hapSinifi = (secili: boolean) =>
 export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b: Bicim; q: string; suzgec: StokSuzgeci; deneme: boolean }) {
   const m = stokOzetiMetinleri(b.dil);
   const sayi = (n: number) => n.toLocaleString(b.yerel);
-  const adres = (p: { q?: string; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean }) =>
-    stokOzetiAdresi(MAGAZA_STOK_YOLU, { q: p.q ?? q, suzgec: p.suzgec ?? suzgec, sayfa: p.sayfa, deneme: p.deneme ?? deneme });
+  const adres = (p: { q?: string; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean; yer?: "tumu" | YerSecimi }) =>
+    stokOzetiAdresi(MAGAZA_STOK_YOLU, { q: p.q ?? q, suzgec: p.suzgec ?? suzgec, sayfa: p.sayfa, deneme: p.deneme ?? deneme, yer: p.yer === undefined ? veri.yer : p.yer });
   const an = (iso: string) => anMetni(iso, b.yerel, b.saatDilimi);
 
   const sekmeler =
@@ -85,6 +88,25 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
 
   const o = veri.ozet;
   const sayac = veri.sayaclar;
+  const dm = icDepoMetinleri(b.dil).yer;
+  const yerAdi = (id: number | null, ad: string) => (id === null ? dm.magaza : ad);
+  const seciliYer = veri.yer === "tumu" ? null : veri.yerler.find((y) => y.id === veri.yer);
+  const yerSecimi = veri.yerler.length ? (
+    <div className="flex flex-col gap-2" data-yer-secimi="">
+      <nav aria-label={dm.etiket} className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-sm font-medium text-ink-soft" aria-hidden="true">
+          {dm.etiket}
+        </span>
+        {[{ id: "tumu" as const, ad: dm.tumu, arsiv: false }, ...veri.yerler].map((y) => (
+          <Link key={String(y.id)} href={adres({ yer: y.id, sayfa: 1 })} aria-current={y.id === veri.yer ? "page" : undefined} className={hapSinifi(y.id === veri.yer)} data-yer={yerSorgusu(y.id) ?? "tumu"}>
+            <span className="[overflow-wrap:anywhere]">{y.id === "tumu" ? y.ad : yerAdi(y.id, y.ad)}</span>
+            {y.arsiv ? <span className="text-xs opacity-80">({m.arsiv})</span> : null}
+          </Link>
+        ))}
+      </nav>
+      {seciliYer ? <p className="text-sm text-ink-mute">{dm.aciklama(yerAdi(seciliYer.id, seciliYer.ad))}</p> : null}
+    </div>
+  ) : null;
   return (
     <div className="flex flex-col gap-4" data-stok-ozeti={o.deneme ? "deneme" : "gercek"}>
       {sekmeler}
@@ -105,6 +127,8 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
           </p>
         ) : null}
       </section>
+
+      {yerSecimi}
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" data-sayaclar="">
         {(["urun", "kalan", "tukenen", "eksi"] as const).map((x) => (
@@ -148,6 +172,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
         <Form action={MAGAZA_STOK_YOLU} role="search" className="flex min-w-0 flex-1 gap-2 md:ml-auto md:max-w-md" data-stok-ara="">
           {suzgec !== "tumu" ? <input type="hidden" name="durum" value={suzgec} /> : null}
           {deneme ? <input type="hidden" name="ozet" value="deneme" /> : null}
+          {yerSorgusu(veri.yer) ? <input type="hidden" name="yer" value={yerSorgusu(veri.yer) ?? ""} /> : null}
           <label htmlFor="stok-ara" className="sr-only">
             {m.araEtiket}
           </label>
@@ -169,6 +194,11 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
       <p className="text-sm text-ink-mute" data-liste-toplam={veri.toplam}>
         {m.urunSayisi(veri.toplam)}
       </p>
+      {suzgec === "az" ? (
+        <p className="text-sm text-ink-mute" data-az-aciklama="">
+          {m.azAciklama}
+        </p>
+      ) : null}
       {veri.satirlar.length === 0 ? (
         <EmptyState icon={<Info size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
       ) : (

@@ -280,6 +280,7 @@ export const PERAKENDE_OZELLIK_IDS = [
   "pazaryeri",
   "onlineteslim",
   "transfer",
+  "icdepo",
 ] as const;
 
 export type KafeOzelligi = (typeof KAFE_OZELLIK_IDS)[number];
@@ -349,6 +350,9 @@ export const OZELLIK_KATALOGU: readonly OzellikBilgisi[] = [
   { id: "pazaryeri", ad: { tr: "Pazaryeri", en: "Marketplace" }, aciklama: "Pazaryerindeki mağazanın siparişleri ve stoğu.", tipler: EV("secimli"), durum: "sirada" },
   { id: "onlineteslim", ad: { tr: "Mağazadan teslim", en: "Click and collect" }, aciklama: "Online verilen sipariş mağazadan teslim alınır.", tipler: EV("secimli"), durum: "sirada", gorev: "KP-37" },
   { id: "transfer", ad: { tr: "Şubeler arası aktarım", en: "Transfer" }, aciklama: "Ürün bir şubenin stoğundan öbürüne aktarılır.", tipler: EV("secimli"), durum: "sirada", gorev: "KP-38" },
+  // İç depolar (docs/MAGAZA-STOK.md › İç depolar ve depo transferi): isteğe bağlı; arka deposu olmayan mağaza yer seçimi görmez.
+  // Kasada kapı yok: kasa yalnız sözleşme seviyesine ve gelen depo listesine bakar
+  { id: "icdepo", ad: { tr: "İç depolar", en: "Stockrooms" }, aciklama: "Mağazanın arka deposu gibi yerler ayrı izlenir; ürün yerler arasında transferle taşınır.", tipler: EV("secimli"), durum: "var" },
 ];
 
 // ---------------------------------------------------------------- Özellik grupları
@@ -369,7 +373,7 @@ export interface OzellikGrubu {
  */
 export const OZELLIK_GRUPLARI: readonly OzellikGrubu[] = [
   { id: "satis", ad: { tr: "Satış ve ödeme", en: "Sales and payment" }, ozellikler: ["barkod", "varyant", "haricikart", "mobilpara", "hediyefisi"] },
-  { id: "stok", ad: { tr: "Stok", en: "Stock" }, ozellikler: ["stok", "malkabul", "sayim", "etiket", "transfer"] },
+  { id: "stok", ad: { tr: "Stok", en: "Stock" }, ozellikler: ["stok", "malkabul", "sayim", "icdepo", "etiket", "transfer"] },
   { id: "iade", ad: { tr: "İade ve müşteri", en: "Returns and customers" }, ozellikler: ["iade", "magazakredisi", "musteri", "kurumsal", "sadakat", "hediyekarti"] },
   { id: "kampanya", ad: { tr: "Kampanya", en: "Promotions" }, ozellikler: ["kampanya", "kupon", "set"] },
   { id: "siparis", ad: { tr: "Sipariş ve teslimat", en: "Orders and delivery" }, ozellikler: ["siparis_telefon", "kurye", "onlineteslim", "pazaryeri"] },
@@ -480,6 +484,14 @@ export function varsayilanProfilde(sube: SubeTipi & { currency?: string | null; 
  */
 export function kimlikZorunlu(sube: { country?: string | null; businessType?: string | null }): boolean {
   return (sube.country ?? VARSAYILAN_ULKE) !== VARSAYILAN_ULKE || (sube.businessType ?? VARSAYILAN_IS_TURU) !== "kafe";
+}
+
+/**
+ * Kurulumda açılan şube hesabının adı: Türkçe şubede "Moda şubesi", İngilizce şubede yalnız şubenin adı (hesabın adı
+ * İngilizce ekranlarda görünür). Var olan hesabın adı değişmez (Kullanıcılar'dan değiştirilir)
+ */
+export function subeHesapAdi(ad: string, dil: string | null | undefined): string {
+  return dil === "en" ? ad : `${ad} şubesi`;
 }
 
 // ---------------------------------------------------------------- Şube tipine göre ekranlar (KP-10)

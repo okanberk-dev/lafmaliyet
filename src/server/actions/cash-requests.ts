@@ -23,7 +23,7 @@ import { cashReportIntegrity, nextReportAfter, toCashDTO } from "@/server/data/c
 import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { kayitParasi } from "@/server/para";
-import { pushNewRequest } from "@/server/staff-requests/push";
+import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zOptText } from "./util";
@@ -183,6 +183,7 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
         await assertMonthOpen(tx, req?.day);
       },
     });
+    pushDecision(out.request);
     const who = out.request.requestedByName;
     const note = out.request.reviewNote ? ` · not: ${out.request.reviewNote}` : "";
     let email: CashEmailOutcome | null = null;

@@ -12,6 +12,7 @@ import { digestItemBranch, scopeUpcoming, type InvoiceBranchRef } from "@/lib/up
 import { pendingCashOutSummary } from "@/lib/cash-outs";
 import { allDroppedSentence, ANA_GRUP_ADI, ANA_GRUP_NOTU, digestGroups, digestItemInGroup, droppedListText, droppedLogSuffix, emailKey, hasFirmDigestGroup, type DigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
 import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
+import { epostaMarkasi, kapsaminMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { categoryName } from "@/lib/invoice-categories";
 import { dueNotifications, todayTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
@@ -548,6 +549,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       g.extras.extras,
       g.branch,
       digestGrupNotu(g),
+      kapsaminMarkasi(branchRows, g.branchIds),
     );
     // Tekil anahtar içerikten: yeniden deneme ve eşzamanlı gönderim tek e-posta olur. Fatura bölümü son gönderimin
     // anını da taşır; yoksa aynı gün aynı sayıda, aynı tarihli yeni fatura gelince anahtar tutar, Resend 409 döner
@@ -603,7 +605,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       planned.set(id, p);
     }
     const res = await sendEmail(
-      { from: resolveFrom(settings.from), to, subject, html, text, idempotencyKey: `digest-${today}-${createHash("sha256").update(keySeed).digest("hex").slice(0, 40)}` },
+      // Grubun kapsadığı şubelerin markasıyla: yalnız mağazaya bağlı adresin özetinde L'Affogato yok
+      { from: markaliGonderen(resolveFrom(settings.from), kapsaminMarkasi(branchRows, g.branchIds)), to, subject, html, text, idempotencyKey: `digest-${today}-${createHash("sha256").update(keySeed).digest("hex").slice(0, 40)}` },
       ctx.sendDeadlineAt === undefined ? undefined : { deadlineAt: ctx.sendDeadlineAt },
     );
     if (!res.ok) {
@@ -690,9 +693,9 @@ function foreignDigestMail(sube: OzetSubesi, today: string, fresh: readonly { it
   return { subject, html, text, keySeed, keys };
 }
 
-/** Yabancı para birimli şubenin sabah özeti: şubenin biçimi, adı ve kapsam notuyla (renderDigestPara) */
+/** Yabancı para birimli şubenin sabah özeti: şubenin biçimi, adı, markası ve kapsam notuyla (renderDigestPara) */
 export function renderForeignDigest(sube: OzetSubesi, today: string, rows: Parameters<typeof renderDigestPara>[0]["rows"], extras: DigestExtrasResult) {
-  return renderDigestPara({ para: subeParasi(sube), rows, today, extras: extras.extras, branch: sube.name, note: yabanciOzetNotu(sube) });
+  return renderDigestPara({ para: subeParasi(sube), rows, today, extras: extras.extras, branch: sube.name, note: yabanciOzetNotu(sube), marka: epostaMarkasi(sube) });
 }
 
 /**

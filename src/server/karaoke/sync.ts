@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 
 import { CATCH_UP, needsCatchUp } from "@/lib/karaoke/freshness";
+import { roomBusyUntil, type OverlapSession } from "@/lib/karaoke/overlap";
 import { detectEvent, pushMessages, type KaraokeEvent, type SiteReservation } from "@/lib/karaoke/session";
 import { cancelledAtFor, goneSiteRows, parseSiteResponse, sessionChannel, siteTime, type SiteSnapshot } from "@/lib/karaoke/site";
 import { fetchFailure, karaokePullError, siteErrorCode } from "@/lib/karaoke/sync-text";
@@ -12,7 +13,7 @@ import { getDb, schema as s } from "@/server/db";
 import { sendPush } from "@/server/push/send";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
-import { bumpKaraokeVersion, KARAOKE_VERSION_KEY } from "./board";
+import { bumpKaraokeVersion, KARAOKE_VERSION_KEY, toSessionDTO } from "./board";
 
 // Anahtar, adres ve imzalı istek menü bağlantısıyla ortak (src/server/site-link.ts)
 export { siteUrl };
@@ -238,7 +239,7 @@ export async function syncKaraoke(trigger: "ping" | "page" | "manual" | "cron" |
 
   if (applied.events.length) {
     try {
-      await announce(applied.events, now.getTime());
+      await announce(await withRoomBusy(applied.events, now.getTime()), now.getTime());
     } catch (e) {
       console.error("[karaoke] bildirim", (e as Error).message);
     }
@@ -259,12 +260,56 @@ export async function ensureKaraokeFresh(opts: { maxAgeMs?: number; state?: Sync
   return syncKaraoke("screen");
 }
 
+/** Sitedeki rezervasyon, ters çakışmanın baktığı biçimde (ad yok; saati değişen satırda sayaç alanları sıfırlanır) */
+function siteBooking(r: SiteReservation): OverlapSession {
+  return {
+    id: 0,
+    source: "site",
+    customerName: null,
+    startsAt: r.startsAt,
+    endsAt: r.endsAt,
+    extraMinutes: 0,
+    status: r.status,
+    paymentStatus: r.paymentStatus,
+    endedAt: null,
+    desk: r.block ? "block" : r.desk ? "booking" : null,
+  };
+}
+
+/**
+ * Ters çakışma (senkron planı P5 c; docs/KARAOKE.md › Çakışma uyarısı): yeni gelen ya da saati değişen rezervasyon o an
+ * süren rezervasyonsuz sayaçla kesişiyorsa bildirim "Oda şu an 22:15'e kadar dolu" der (src/lib/karaoke/overlap.ts ›
+ * roomBusyUntil). Panelin sayaçları yalnız böyle bir olay varken okunur; rezervasyon reddedilmez, değiştirilmez, siteye
+ * bir şey yazılmaz. Çakışma yoksa olaylar olduğu gibi döner (bildirimin metni aynı)
+ */
+async function withRoomBusy(events: { event: KaraokeEvent; r: SiteReservation }[], nowMs: number): Promise<{ event: KaraokeEvent; r: SiteReservation; busyUntil?: number | null }[]> {
+  const asks = (e: { event: KaraokeEvent }) => e.event === "created" || e.event === "changed";
+  if (!events.some(asks)) return events;
+  const now = new Date(nowMs);
+  const rows = await getDb()
+    .select()
+    .from(s.karaokeSessions)
+    .where(
+      and(
+        eq(s.karaokeSessions.source, "panel"),
+        isNull(s.karaokeSessions.endedAt),
+        lte(s.karaokeSessions.startsAt, now),
+        // Sol taraf sütun değil, ifade: sürücü Date'i kendisi çevirmez, ISO metni verilir (board.ts loadSessions gibi)
+        gt(sql`${s.karaokeSessions.endsAt} + make_interval(mins => ${s.karaokeSessions.extraMinutes})`, now.toISOString()),
+      ),
+    )
+    .limit(20);
+  if (!rows.length) return events;
+  const running = rows.map((r) => toSessionDTO(r, { admin: false }));
+  return events.map((e) => (asks(e) ? { ...e, busyUntil: roomBusyUntil(siteBooking(e.r), running, nowMs) } : e));
+}
+
 /**
  * Olayları cihazlara bildirir: üçten fazlaysa tek özet bildirim; misafirin adı bildirime yazılmaz (kilit ekranı). Yalnız
  * karaokenin kitlesine (`featureAudience`: yönetici, şubesiz personel ve karaokesi açık şubenin personeli; docs/SUBE.md ›
  * Şube özellikleri): başka şubeye kilitli personelin cihazı karaoke zili çalmaz; karaoke hiçbir şubede açık değilse kimse
  */
-async function announce(events: { event: KaraokeEvent; r: SiteReservation }[], nowMs: number) {
+async function announce(events: { event: KaraokeEvent; r: SiteReservation; busyUntil?: number | null }[], nowMs: number) {
   const fresh = events.some((e) => e.event === "created");
   if (!events.length) return;
   const userIds = await featureAudienceIds("karaoke");

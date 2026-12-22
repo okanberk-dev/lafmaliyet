@@ -676,7 +676,7 @@ test("sabah e-postası: ek kutular ötekilerle aynı anda yüklenir; haber, teki
   assert.match(run, /const news = groupFresh\.length > 0 \|\| groupInvoiceNews \|\| !!groupPrices \|\| groupSystem\.length > 0 \|\| groupExtras\.news;/);
   // Grubun fatura haberi kendi bölümünden (şube ayrımı doğrulaması): öbür şubenin yeni faturası bu grubu göndermez
   assert.match(run, /const groupInvoiceNews = g\.branchIds\.length \? invoiceNewsOf\(groupInvoices\) : invoiceNews;/);
-  assert.match(run, /system\.length \? \{ items: system \} : null,\s*g\.extras\.extras,\s*g\.branch,\s*digestGrupNotu\(g\),\s*\);/);
+  assert.match(run, /system\.length \? \{ items: system \} : null,\s*g\.extras\.extras,\s*g\.branch,\s*digestGrupNotu\(g\),\s*(?:\/\/[^\n]*\n\s*)?kapsaminMarkasi\(branchRows, g\.branchIds\),\s*\);/);
   // Tekil anahtarın tohumu kutusuzken ve bütün şubelerin grubunda eskisiyle aynı (boş dizi yayılır, ayraç eklenmez)
   assert.match(run, /system\.length \? `sys:\$\{system\.map\(\(p\) => p\.key\)\.join\(","\)\}` : "",\s*\/\/[^\n]*\n\s*\.\.\.\(g\.extras\.logKeys\.length \? \[`ek:\$\{g\.extras\.logKeys\.join\(","\)\}`\] : \[\]\),/);
   assert.match(run, /\.\.\.\(g\.branchIds\.length \? \[`sube:\$\{g\.branchIds\.join\(","\)\}\$\{g\.yalnizSube \? ":yalniz" : ""\}`\] : \[\]\),\s*\/\/[^\n]*\n\s*\.\.\.\(g\.ana \? \["sube:ana"\] : \[\]\),\s*\]\.join\("\|"\);/);
@@ -695,7 +695,7 @@ test("sabah e-postası: ek kutular ötekilerle aynı anda yüklenir; haber, teki
   assert.match(preview, /\(group && digestGroupExtras\(today, group, toplamaSubeleri\(branches\)\)\) \?\? loadDigestExtras\(today, \{ preview: true \}\)/);
   assert.match(preview, /const sample = !due\.length && !invoiceNews && !prices && !system\.length && !extras\.news;/);
   // Şubenin grubunun e-postası şubenin başlığıyla (sabah işinin şube grubu gibi)
-  assert.match(preview, /extras\.extras,\s*group && !group\.ana \? group\.name : null,\s*group \? digestGrupNotu\(\{ \.\.\.group, branch: group\.name \}\) : undefined,\s*\);/);
+  assert.match(preview, /extras\.extras,\s*group && !group\.ana \? group\.name : null,\s*group \? digestGrupNotu\(\{ \.\.\.group, branch: group\.name \}\) : undefined,\s*\/\/[^\n]*\n\s*kapsaminMarkasi\(branches, subeler\),\s*\);/);
 });
 
 test("bildirim özeti: haber olan ek kutuların parçaları fiyat onayından sonra, zamdan önce", () => {

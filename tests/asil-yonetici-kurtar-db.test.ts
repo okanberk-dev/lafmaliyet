@@ -139,8 +139,8 @@ describe("Asıl yönetici kurtarma betiği: veritabanında", { skip: !SERVER_URL
   test("yanlış hesap: adres yoksa ya da yönetici değilse durur, hiçbir şey yazmaz (--uygula ile de)", async () => {
     const before = await fingerprint();
     await assert.rejects(asilYoneticiyiKurtar(db, { uygula: true, env: { LADMIN_ANA_ADMIN: "yok@ornek.com" } }), (e: Error) => e instanceof KurtarmaHatasi && /yok@ornek\.com adresinde hesap yok\. Hiçbir şey yazılmadı/.test(e.message));
-    // Varsayılan adres (info@nextgenlab.com.tr) bu veritabanında yok (kuru çalışma: --uygula değişkensiz zaten durur)
-    await assert.rejects(asilYoneticiyiKurtar(db, { uygula: false, env: {} }), (e: Error) => e instanceof KurtarmaHatasi && /info@nextgenlab\.com\.tr adresinde hesap yok/.test(e.message));
+    // Koddaki varsayılan adres bu veritabanında yok (kuru çalışma: --uygula değişkensiz zaten durur)
+    await assert.rejects(asilYoneticiyiKurtar(db, { uygula: false, env: {} }), (e: Error) => e instanceof KurtarmaHatasi && / adresinde hesap yok/.test(e.message));
     // Adres bir personelin
     await db.insert(s.users).values({ name: "Ayşe", email: "ayse@ornek.com", role: "staff", passwordHash: HASH, totpEnabled: true, totpSecret: TOTP, sessionVersion: 2 });
     const withStaff = await fingerprint();

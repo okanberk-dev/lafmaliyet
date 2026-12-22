@@ -149,6 +149,53 @@ kasasında (KES) yöneticiye "Dünkü kasa raporu girilmedi", kasa farkı ve öb
 seçiliyken **Faturalar** başlığında "Paraşüt eşitlemesi başarısız" ve "N ürün hammaddeye bağlanmayı bekliyor" yok
 ([PARASUT.md](PARASUT.md)). Tuzla, Marina ve "Tümü"de değişen bir şey yok.
 
+### Ödeme listesi (21 Aralık 2026)
+
+Liste görünümündeki **Ödeme listesi** düğmesi, ekranda o an görünen kalemlerden (seçili aralık: Gecikmiş, Bu hafta, Bu
+ay; kaynak sekmesi ve şube) ödemeyi yapacak kişiye (ortak, muhasebe) gidecek tek metni açar: **Listeyi kopyala** ya da **WhatsApp ile paylaş** (kişiyi WhatsApp'ta siz seçersiniz). Fatura ve faturasız
+borç kalemleri tedarikçi başına bir bölümdür (kartı olmayan tedarikçi faturadaki adıyla): alıcı (hesap sahibi, yoksa
+unvan, yoksa ad), IBAN, banka, tutar (bölümün toplamı; iade faturası "faturalar … − iade …" diye düşülür), havale
+açıklaması ve satırlar; biçim tedarikçi sayfasındaki ödeme talebiyle aynıdır ([TEDARIKCILER.md](TEDARIKCILER.md) › Ödeme
+talebi). Kira, vergi, maaş gibi hatırlatıcılar **Diğer ödemeler** bölümünde ad, tutar ve son günüyle; sonda genel toplam:
+
+```
+Ödeme listesi · L'Affogato · Marina
+21.12.2026 · Bu hafta
+
+1. Sütaş
+Alıcı: SÜTAŞ SÜT ÜRÜNLERİ A.Ş.
+IBAN: TR07 0006 2000 0629 8765 4321 01
+Banka: Garanti BBVA
+Tutar: 12.450,50 ₺
+Açıklama: SUT2026000098, SUT2026000123 nolu faturalar
+
+Faturalar (2):
+• 25.11.2026 · SUT2026000098 · 4.000 ₺ · vade 20.12.2026
+• 01.12.2026 · SUT2026000123 · 8.450,50 ₺ · vade 24.12.2026
+
+Diğer ödemeler (1):
+• Kira · 45.000 ₺ · son gün 21.12.2026
+
+Genel toplam: 57.450,50 ₺ (3 ödeme)
+```
+
+- Tutarlar listedekinin aynısıdır (hesaptaki ödeme düşülmüş), yeniden hesaplanmaz; genel toplam metne giren kalemlerin
+  toplamıdır. Tutarı girilmemiş hatırlatıcı "tutarı girilmemiş" yazar, toplama girmez.
+- Sessiz kalemler (faturasız alımın faturası olabilecek fatura, kasadan ödenmiş olabilecek kalem) metne girmez; sayfada
+  sayısı yazar ("1 kalem listeye girmedi").
+- IBAN'ı girilmemiş tedarikçi metinde "IBAN: (girilmemiş)" yazar; sayfadaki **IBAN'ı eksik tedarikçiler** uyarısı
+  tedarikçinin sayfasına götürür (IBAN Düzenle'den girilir). Bağlantı paylaşılan metne yazılmaz.
+- Şube seçiliyken yalnız şubenin listesindeki kalemler girer: o şubenin kalemleri ve işletme geneli kayıtlar "Tutarla
+  göster" kipindeyse listedeki işletme geneli hatırlatıcı ve faturalar. Firmanın faturasız borçları (sayfadaki ayrı
+  **İşletme geneli** bölümü) girmez; onlar için şube seçicide "Tümü" seçilir. Başlıkta şubenin adı yazar; kalemlerin
+  adına şube eklenmez (yalnız "Tümü"de "Kira · Marina" yazar). Tutarlar ekranın biçimiyle yazılır, para birimi
+  dönüştürülmez.
+- Liste hiçbir kaydı değiştirmez: talep edildi ya da ödendi işaretlenmez, e-posta gitmez. Ödemeler ekranı yalnız
+  yöneticinindir; IBAN'lar yalnız bu sayfaya yüklenir.
+- Kod: `src/lib/payment-list.ts` (`paymentListText`; tedarikçi bölümü `src/app/panel/tedarikciler/logic.ts`
+  `paymentBlock`), `src/server/data/payment-list.ts`, `src/app/panel/hatirlaticilar/payment-list-sheet.tsx`; testler
+  `tests/odeme-listesi.test.ts` (ödeme talebinin metninin bayt bayt aynı kaldığı da) ve `tests/odeme-listesi-db.test.ts`.
+
 ## Son ödenenler (geri alma)
 
 "Ödendi" bildirimindeki **Geri al** 8 saniye durur. Kaçırılırsa ya da yanlışlık sonradan fark edilirse, listenin
@@ -627,6 +674,11 @@ siparişi; [SITE-SIPARIS.md](SITE-SIPARIS.md)), sabah özeti, sesli uyarı, saat
 güvenliği [KARAOKE.md](KARAOKE.md)'de. **Onay bildirimleri** (`approvals`, varsayılan açık; anahtar yalnız
 yöneticide): personel onaya yeni bir istek gönderince yöneticinin telefonuna "Onay isteği · Kasa düzeltmesi" /
 "Mehmet: 22 Ekim kasa düzeltmesi · Tuzla" gider, istek başına bir kez, tutarsız ([ONAYLAR.md](ONAYLAR.md) › Bildirimler).
+Aynı konuyla, 21 Aralık 2026'dan beri isteğin sonucu da isteyen personele gider (kişiye özel, yalnız onay ve ret):
+"22 Ekim kasa düzeltmeniz onaylandı" / "Rapor güncellendi", rette "… reddedildi" / "Nedeni panelde"; başlık zilin
+İsteklerim satırıyla aynı, yöneticinin notu, tutar ve personelin nedeni yazılmaz, dokununca zilin satırının gittiği yere
+iner ([ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu). Personelin ve müdürün cihazında anahtar yok: tercihe
+yalnız yöneticide bakılır, onlarda konu hep açık (cihaz önceden bir yöneticinin olup anahtarı kapatılmış olsa da).
 **Vardiya bildirimleri** (konu `shifts`, cihaz anahtarı yok, kişiye özel): vardiyası değişen kişiye "Vardiyanız değişti"
 (bildirim açık cihazı yoksa e-posta), gelecek haftanın planı yazılmadıysa Cuma–Pazar sabahı yöneticilere
 ([VARDIYA.md](VARDIYA.md) › Bildirimler).
@@ -639,10 +691,11 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
 - **Zil** (Onaylar başlığı, mağaza başına; `src/server/bell/magaza.ts`. Müdürde bu grubun adı normalde **İsteklerim**dir;
   mağaza satırı varken **Onaylar** olur, çünkü satır onun yapacağı iş. Kafe şubesinin müdüründe ve personelde başlık
   değişmez): "Sayım onayınızı bekliyor · Nairobi" (kasa farkı
-  hesapladı, sayım incelemede) ve "2 stok çıkışı tamamlanmayı bekliyor · Nairobi" (taslak çıkışlar). Tek belge varsa satır
+  hesapladı, sayım incelemede) ve "2 stok çıkışı tamamlanmayı bekliyor · Nairobi" (geri alınmamış en az bir okutması olan taslak
+  çıkışlar; boş açılıp bırakılan ya da bütün okutmaları geri alınan sayılmaz). Tek belge varsa satır
   belgeyi, birden çoksa listeyi açar; bağlantı mağazayı da seçer. Metin şubenin dilinde (İngilizce mağazada İngilizce), Bugün'ün
   mağaza kartıyla aynı cümleler. Yalnız sayı: tutar, beklenen, fark ve adet yok. Satırın kimliği sayıdan ve en yeni belgenin
-  sürümünden: yeni çıkış açılınca ya da sayım yeniden onaya düşünce satır yeniden okunmamış olur.
+  sürümünden: yeni çıkışa ilk okutma gelince ya da sayım yeniden onaya düşünce satır yeniden okunmamış olur.
 - **Kim görür:** yönetici seçili kapsamın mağazalarını ("Tümü"de hepsi, tek mağaza seçiliyken yalnız onu, kafe şubesi seçiliyken
   hiçbirini); müdür yalnız kendi mağazasını; personel hiçbirini (sayımı onaylayamaz, çıkışı tamamlayamaz). Şubesiz personel ve
   göremediği mağaza hiç çıkmaz. Kapsamda mağaza yoksa (Tuzla, Marina) mağaza tablolarına sorgu gitmez, zil bugünkü gibi.
@@ -656,7 +709,8 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
   sayım onaya yeniden düşünce bir kez daha bildirir (telefonda aynı belgenin bildirimi öncekinin yerine geçer). Stok çıkışında
   personel taslak çıkışa ilk okutmayı gönderince (belge listede "Onay bekliyor" olur), belge başına bir kez; sonraki okutmalar,
   yeniden denenen gönderim ve yetkilinin kendi okuttuğu çıkış bildirmez. Bildirim işlem bittikten ve yanıt gittikten sonra
-  gönderilir; gönderilemezse belge etkilenmez. Müdürün cihazında "Onay bildirimleri" anahtarı görünmez, konu varsayılan açık.
+  gönderilir; gönderilemezse belge etkilenmez. Müdürün cihazında "Onay bildirimleri" anahtarı görünmez, konu hep açık
+  (tercihe yalnız yöneticide bakılır).
 
 ## Uyarı sesleri yalnız bu bilgisayardan (22 Kasım 2026)
 
@@ -694,6 +748,27 @@ Seçim bu bilgisayarda saklanır (`localStorage`, `laf:cihaz-uyarilari:<rol>`); 
 **Tuzla'daki bilgisayarda bir kez:** Siparişler ekranında Bu cihazda uyarılar › Uyarı sesleri › "Hoparlörleri göster"
 (gerekirse) › "Bu bilgisayarın hoparlörü"nü seçin › **Deneme sesi**. Bu bilgisayarda soldan "Tümü" seçiliyse **Yalnız
 bu bilgisayardan çalsın**'ı da bir kez açın (varsayılan yalnız Tuzla seçiliyken açık).
+
+## E-postanın markası (21 Aralık 2026)
+
+Mağaza ya da yurt dışı şubesinin (`kimlikZorunlu`) e-postasında L'Affogato'nun adı, logosu ve gönderen adı yoktur; logonun
+yerinde "Asil yönetim paneli" yazar, gönderen adı "Asil Panel" olur (`src/lib/eposta-marka.ts`). Hangi şubenin markası:
+
+| E-posta | Marka kimden | Hangileri |
+| --- | --- | --- |
+| Bir şubeyi anlatan | **anlattığı şubeden**, alıcı kim olursa olsun (yönetici, hesabı olmayan adres) | gün sonu, gün sonu fotoğrafı, Pavo karşılaştırması, kasa raporu ve denemesi, çalışanların gün sonu, şube kurulumu, şubenin kendi sabah ve haftalık özeti |
+| Kişiye giden | **kişinin kilitli olduğu şubeden** | davet, yenilenen bağlantı, hoş geldin, yeni parola, "Parolamı unuttum", vardiya değişikliği, kontrol listesi hatırlatması, müdürün yeni cihaz uyarısı ("Giriş bilgileri"nin WhatsApp mesajı da) |
+| Birden çok şubeyi kapsayan | kafelerin (L'Affogato); yalnız kapsamdaki şubelerin **hepsi** mağaza ya da yurt dışıysa markasız | işletme geneli sabah ve haftalık özet, sistem uyarısı, birkaç şubeye bağlı adresin özeti |
+
+**Birden çok şubenin raporunu alan kişi:** her şubenin raporu ayrı e-postadır ve kendi şubesinin markasını taşır. Aynı yönetici
+Marina'nın gün sonunu L'Affogato markasıyla, mağazanınkini markasız alır; adres hangi listelerde olursa olsun değişmez.
+
+- **Kafeler değişmedi:** Tuzla'nın, Marina'nın, şubesiz personelin, yöneticilerin ve işletme genelinin e-postaları bayt bayt aynı.
+- **Değişmeyen:** gönderen adresi (doğrulanmış alan adı tektir) ve bağlantıların adresi panelin bugünkü alan adıdır; dil Türkçe
+  kalır. Var olan hesapların adı değişmez; yeni İngilizce şubenin hesabı yalnız şubenin adını alır (`subeHesapAdi`). Kasa
+  raporunun ekrandaki WhatsApp metni yurt dışı şubesinde hiç çizilmez.
+- **Testler:** `tests/eposta-marka.test.ts`, `tests/eposta-marka-db.test.ts`, `tests/para-cikti-db.test.ts` (mağazanın gün sonu,
+  kasa raporu, sabah ve haftalık e-postaları gerçek gönderim yoluyla).
 
 ## Resend kurulumu
 

@@ -195,6 +195,29 @@ describe("Yöneticinin şube kapsamı: bildirimler, sabah özeti, zil, Ayarlar",
     assert.deepEqual((await weeklyRecipients("nairobi")).map((r) => r.email), [ASIL, BASE.genel.email, BASE.l.email]);
   });
 
+  test("isteğin sonucu: isteyen sonradan sınırlı yönetici olduysa yalnız kendi şubesinin isteğinin sonucu gider; e-postanın markası şubelerinden", async () => {
+    const { sendDecisionPush } = await import("../src/server/staff-requests/push");
+    const sonuc = async (kim: Key, sube: string) => {
+      const [r] = await db
+        .insert(s.staffRequests)
+        .values({ kind: "kasa-silme", subject: `gun:2026-11-25:${sube}`, day: "2026-11-25", title: "25 Kasım kasa raporunun silinmesi", payload: {}, status: "approved", requestedBy: ids[kim], requestedByName: BASE[kim].name, reviewedBy: ids.ana })
+        .returning({ id: s.staffRequests.id });
+      const p = await sendDecisionPush(db, r.id);
+      await db.delete(s.staffRequests).where(eq(s.staffRequests.id, r.id));
+      return p !== null;
+    };
+    assert.deepEqual([await sonuc("t", "tuzla"), await sonuc("t", "marina"), await sonuc("n", "marina"), await sonuc("genel", "marina")], [true, false, true, true]);
+    const { hesapMarkasi } = await import("../src/server/notify/hesap-markasi");
+    assert.deepEqual([await hesapMarkasi(ids.l, db), await hesapMarkasi(ids.n, db), await hesapMarkasi(ids.genel, db), await hesapMarkasi(ids.ana, db)], ["asil", "laffogato", "laffogato", "laffogato"]);
+  });
+
+  test("asistanın önerisi sınırlı yöneticiye kapalı: iki düğmenin eylemi de", async () => {
+    const oneri = await import("../src/server/actions/asistan-onerisi");
+    await signIn("n");
+    await kapaliEylem(() => oneri.asistanOnerisiniAc({}), "kartı aç");
+    await kapaliEylem(() => oneri.asistanOnerisiniKapat({}), "kapat");
+  });
+
   test("özellik bildiriminin kitlesi: sınırlı yönetici yalnız özelliği açık şubesi varsa", async () => {
     const { featureAudienceIds } = await import("../src/server/branches");
     const yemek = await featureAudienceIds("yemek_karti");

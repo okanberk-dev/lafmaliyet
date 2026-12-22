@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AcilisUyarisi } from "@/components/magaza/acilis-uyarisi";
 import { FarkListesi } from "@/components/magaza/fark-listesi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
@@ -11,13 +12,15 @@ import { SayimOnayPaneli } from "@/components/magaza/sayim-onay-paneli";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
 import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
+import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
 import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
-import { beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
+import { acilisUyarisi, beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
+import { sayimYeri } from "@/server/perakende/ic-depo";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
 
@@ -34,8 +37,9 @@ export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayi
  * alma, bölüm etiketi, ilerleme, bekleyen kuyruk ve Bitir. Bitince okutma kutusu kapanır, durum görünür: sayan "Sayım bitti,
  * yetkili onaylayacak" görür, sayılan dışında rakam görmez (kör sayım: sayfa ve RSC yükünde beklenen, fark ve stok yok).
  * Yetkili (`stok.onay`) kasanın bekleme nedenini, fark listesini (süzgeç, arama, sayfa: adreste), onayı ve eylemleri görür.
- * Açılış sayımı sürerken yetkiliye "Load counts from a file" (KP-48c; ekrana yalnız bir bayrak gider). Başka şubenin belgesi
- * "bulunamadı". Farkın para değeri (KP-24b) yalnız yöneticide: veri katmanı değeri yalnız ona koyar, şubenin para birimi
+ * Mağazada uygulanmış sayım yokken açılış sayımı olmayan sayımda yetkiliye uyarı ve "Açılış sayımına çevir" (sayılırken ve
+ * onaya gelince). Açılış sayımı sürerken yetkiliye "Load counts from a file" (KP-48c; ekrana yalnız bir bayrak gider). Başka
+ * şubenin belgesi "bulunamadı". Farkın para değeri (KP-24b) yalnız yöneticide: veri katmanı değeri yalnız ona koyar, şubenin para birimi
  * (`para`) yalnız değer varken bileşenlere verilir (müdürün sayfası ve RSC yükü değersiz haliyle aynı)
  */
 export default function SayimPage({ params, searchParams }: PageProps<"/panel/magaza/sayim/[id]">) {
@@ -71,6 +75,9 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
       </div>
     );
   }
+  // Sayılan yer (iç depo; yoksa Mağaza ve rozet yok); açılış sayımı olmayan ilk sayımın uyarısı yalnız yetkilide
+  const [yer, acilisUyar] = await Promise.all([sayimYeri(kisi, k.sube.id, belge.id), beklenenGorur(k.me.role) ? acilisUyarisi(kisi, belge.id, k.sube.id) : null]);
+  const uyari = acilisUyar ? <AcilisUyarisi belgeId={belge.id} surum={belge.surum} dil={k.dil} cevrilebilir={acilisUyar.cevrilebilir} /> : null;
   const alt = [belge.kapsam === "bolum" ? `${m.bolum}: ${belge.kategoriler.join(", ")}` : m.tam, belge.acilis ? m.acilis : null, belge.acan ? m.acan(belge.acan) : null].filter(Boolean).join(" · ");
   const baslik = (
     <>
@@ -83,6 +90,14 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         meta={
           <>
             {m.durum[belge.durum]} · {m.acildi} <Zaman iso={belge.acildi} yerel={k.yerel} />
+            {yer ? (
+              <>
+                {" "}
+                <span data-belge-yeri={yer.id}>
+                  <Badge tone="gray">{yer.ad}</Badge>
+                </span>
+              </>
+            ) : null}
           </>
         }
       />
@@ -92,6 +107,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
     return (
       <div lang={k.dil}>
         {baslik}
+        {uyari ? <div className="mb-4">{uyari}</div> : null}
         <SayimEkrani
           sube={k.sube.id}
           kisiId={k.me.id}
@@ -118,9 +134,10 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
       <div>{baslik}</div>
       <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
       <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} />
+      {uyari}
       {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
       {y && liste && sonra.durum === "incelemede" ? (
-        <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} {...(para ? { para } : {})} />
+        <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(para ? { para } : {})} />
       ) : null}
       {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
       {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} /> : null}

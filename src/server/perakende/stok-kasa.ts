@@ -5,9 +5,11 @@ import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { hasFeature } from "@/lib/branch-features";
 import {
   baglantiStokAlani,
+  depoSeviyede,
   gunlukHatasi,
   imlecYaz,
   kasaStokKey,
+  LISTE_DEPO_EN_COK,
   LISTE_EN_COK_BAYT,
   numuneSeviyede,
   siraKarsilastir,
@@ -19,7 +21,7 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
 
-import { KasaBelgeHatasi, subeninUrunleri } from "./stok-belgesi";
+import { KasaBelgeHatasi, subeninDepoBakiyeleri, subeninUrunleri } from "./stok-belgesi";
 import { belgeCikti, siraAnahtari } from "./stok-kasa-cikti";
 
 /**
@@ -90,10 +92,21 @@ export async function noteKasaStok(db: Pick<DB, "execute">, branchId: string, se
 
 // ---------------------------------------------------------------- Belge listesi
 
+/** Liste yanıtındaki depo (seviye 3): `aktif: false` arşivdeki depo */
+export interface KasaDeposu {
+  id: number;
+  ad: string;
+  kod: string | null;
+  aktif: boolean;
+}
+
 export interface BelgeListesi {
   isaret: string;
+  /** Şubenin bütün depoları, kimliğe göre (yalnız konuşulan seviye 3 ve üstünde; altında null: yanıta alan girmez) */
+  depolar: KasaDeposu[] | null;
   belgeler: Record<string, unknown>[];
-  acik: { id: number; tur: string; kapsam?: string; acildi: string }[];
+  /** Açık belgelerin başlığı; `yer` belgenin iç deposunun adı (Mağaza'daki belgede yok) */
+  acik: { id: number; tur: string; kapsam?: string; yer?: string; acildi: string }[];
   devam: string | null;
 }
 
@@ -106,9 +119,13 @@ const ZARF_PAYI = 2048;
  * (`devam`: son verilen belgenin sıra anahtarı); her sayfada en az bir belge. Verilen belgeye kasa kimliği (ilk çeken) ve
  * çekildiği an yazılır; sürüm ve işaret değişmez. Adaylar `for update` ile kilitlenir (kilit sırası şube → belge): aynı anda
  * çeken iki kasadan ikincisi birincinin işlemini bekler, satır yeniden denetlenir ve birincinin aldığı belge ikinciye
- * verilmez ("ilk çeken alır"). Açık sayım ve mal kabullerin yalnız başlığı (kör sayım: adet ve beklenen yok). Tek işlem; şube
- * perakende ve stok açık değilse `perakende_degil`. `v` konuşulan seviye: 2'den küçükse `numune` nedenli çıkış verilmez (kilitlenmez,
- * kasa kimliği yazılmaz; sözleşme › Sürüm uyumu): kasa seviye 2'ye geçince listeyi yeniden çeker ve alır
+ * verilmez ("ilk çeken alır"). Açık sayım, mal kabul ve taslak stok çıkışlarının yalnız başlığı (kör sayım: adet ve beklenen
+ * yok), depodaki belgede deponun adıyla; kasa bilmediği türü ve alanı atlar, bu yüzden başlık konuşulan seviyeye bağlı değil.
+ * Depo transferi kasadan okutulmaz, listeye girmez. Tek işlem; şube perakende ve stok açık değilse `perakende_degil`. `v`
+ * konuşulan seviye: 2'den küçükse `numune` nedenli çıkış, 3'ten küçükse depo transferi ve depolu belge verilmez
+ * (kilitlenmez, kasa kimliği yazılmaz; sözleşme › Sürüm uyumu): kasa seviyesini yükseltince listeyi yeniden çeker ve alır.
+ * Seviye 3 ve üstünde her sayfada şubenin bütün depoları (`depolar`, arşivdekiler dahil; baytı sayfanın bütçesinden
+ * düşülür), adaylardan SONRA aynı işlemde okunur: verilen her belgenin deposu listededir
  */
 export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnahtari | null, db: DB = getDb(), v = 1): Promise<BelgeListesi> {
   return db.transaction(async (tx) => {
@@ -130,6 +147,7 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
           or(and(eq(t.tur, "sayim"), eq(t.durum, "kasada")), eq(t.durum, "onaylandi")),
           or(isNull(t.kasaKimligi), eq(t.kasaKimligi, kasa)),
           numuneSeviyede(v) ? undefined : or(isNull(t.neden), ne(t.neden, "numune")),
+          depoSeviyede(v) ? undefined : and(ne(t.tur, "transfer"), isNull(t.depoId), isNull(t.hedefDepoId)),
         ),
       )
       .orderBy(asc(t.id))
@@ -138,20 +156,32 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
       .map((b) => ({ b, k: siraAnahtari(b) }))
       .filter((x) => !devam || siraKarsilastir(x.k, devam) > 0)
       .sort((x, y) => siraKarsilastir(x.k, y.k));
+    const dp = s.magazaDepolari;
     const acik = (
       await tx
-        .select({ id: t.id, tur: t.tur, kapsam: t.kapsam, acildi: t.acildiAt })
+        .select({ id: t.id, tur: t.tur, kapsam: t.kapsam, yer: dp.ad, acildi: t.acildiAt })
         .from(t)
-        .where(and(eq(t.branchId, subeId), or(and(eq(t.tur, "sayim"), eq(t.durum, "sayiliyor")), and(eq(t.tur, "mal_kabul"), eq(t.durum, "taslak")))))
+        .leftJoin(dp, eq(dp.id, t.depoId))
+        .where(and(eq(t.branchId, subeId), or(and(eq(t.tur, "sayim"), eq(t.durum, "sayiliyor")), and(inArray(t.tur, ["mal_kabul", "cikis"]), eq(t.durum, "taslak")))))
         .orderBy(asc(t.id))
-    ).map((r) => ({ id: r.id, tur: r.tur, ...(r.tur === "sayim" && r.kapsam ? { kapsam: r.kapsam } : {}), acildi: r.acildi.toISOString() }));
-    let butce = LISTE_EN_COK_BAYT - ZARF_PAYI - Buffer.byteLength(JSON.stringify(acik), "utf8");
+    ).map((r) => ({ id: r.id, tur: r.tur, ...(r.tur === "sayim" && r.kapsam ? { kapsam: r.kapsam } : {}), ...(r.yer ? { yer: r.yer } : {}), acildi: r.acildi.toISOString() }));
+    const depolar = depoSeviyede(v)
+      ? (
+          await tx
+            .select({ id: dp.id, ad: dp.ad, kod: dp.kod, arsivlendiAt: dp.arsivlendiAt })
+            .from(dp)
+            .where(eq(dp.branchId, subeId))
+            .orderBy(asc(dp.id))
+            .limit(LISTE_DEPO_EN_COK)
+        ).map((r): KasaDeposu => ({ id: r.id, ad: r.ad, kod: r.kod ?? null, aktif: r.arsivlendiAt === null }))
+      : null;
+    let butce = LISTE_EN_COK_BAYT - ZARF_PAYI - Buffer.byteLength(JSON.stringify(acik), "utf8") - (depolar ? Buffer.byteLength(JSON.stringify(depolar), "utf8") : 0);
     const belgeler: Record<string, unknown>[] = [];
     const verilen: number[] = [];
     let son: SiraAnahtari | null = null;
     let sonraki: string | null = null;
     for (const { b, k } of sirali) {
-      const c = await belgeCikti(tx, b);
+      const c = await belgeCikti(tx, b, v);
       const boy = Buffer.byteLength(JSON.stringify(c), "utf8") + 1;
       if (son && boy > butce) {
         sonraki = imlecYaz(son);
@@ -167,7 +197,7 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
       await tx.update(t).set({ cekildiAt: an }).where(inArray(t.id, verilen));
       await tx.update(t).set({ kasaKimligi: kasa }).where(and(inArray(t.id, verilen), isNull(t.kasaKimligi)));
     }
-    return { isaret, belgeler, acik, devam: sonraki };
+    return { isaret, depolar, belgeler, acik, devam: sonraki };
   });
 }
 
@@ -179,10 +209,15 @@ const KASA_ADI = "AsilPOS";
  * Kasanın stok özeti (sözleşme › Bildirimler `ozet`): şube başına son gerçek ve son deneme özeti. Kafe şubesinde özet tablosu
  * okunmadan `perakende_degil`; sonra aynı tekrar anahtarı her öbür denetimden önce `tekrar` (şube başına kilitle: eşzamanlı
  * yeniden deneme de). Bakiyelere yalnız şubenin kataloğundaki ürünler girer. Anı saklanandan yeni değilse yok sayılır (`tekrar`); `egitim: true` özet gerçek özetin yerine
- * geçmez; `deneme_bitti` ve her `egitim: false` özet deneme özetinin bakiyelerini siler. Tek işlem, işlem geçmişine "AsilPOS"
- * adıyla (bakiyeler değil, sayısı)
+ * geçmez; `deneme_bitti` ve her `egitim: false` özet deneme özetinin bakiyelerini siler. Depo dağılımı (seviye 3, `depoBakiyeleri`)
+ * tam listedir: yalnız şubenin deposu ve ürünü, sıfırsız; alan yokken (seviye 2 özetinde de) "bilinmiyor" (NULL); deneme özeti
+ * silinirken dağılımı da silinir. Tek işlem, işlem geçmişine "AsilPOS" adıyla (bakiyeler değil, sayısı)
  */
-export async function kasaOzetiYaz(subeId: string, g: Pick<OzetGovdesi, "kasa" | "anahtar" | "egitim" | "an" | "neden" | "gun" | "bakiyeler" | "disarida">, db: DB = getDb()): Promise<{ tekrar: boolean }> {
+export async function kasaOzetiYaz(
+  subeId: string,
+  g: Pick<OzetGovdesi, "kasa" | "anahtar" | "egitim" | "an" | "neden" | "gun" | "bakiyeler" | "depoBakiyeleri" | "disarida">,
+  db: DB = getDb(),
+): Promise<{ tekrar: boolean }> {
   return db.transaction(async (tx) => {
     const [sube] = await tx
       .select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, businessType: s.branches.businessType, features: s.branches.features })
@@ -201,7 +236,7 @@ export async function kasaOzetiYaz(subeId: string, g: Pick<OzetGovdesi, "kasa" |
     const gercek = satirlar.find((r) => !r.egitim) ?? null;
     const deneme = satirlar.find((r) => r.egitim) ?? null;
     const simdi = new Date();
-    const yaz = async (egitim: boolean, deger: { an: Date; neden: string; gun: string | null; bakiyeler: [number, number][] | null; disarida: number }) => {
+    const yaz = async (egitim: boolean, deger: { an: Date; neden: string; gun: string | null; bakiyeler: [number, number][] | null; depoBakiyeleri: [number, number, number][] | null; disarida: number }) => {
       const satir = { ...deger, kasaKimligi: g.kasa, anahtar: g.anahtar, updatedAt: simdi };
       await tx
         .insert(o)
@@ -212,7 +247,7 @@ export async function kasaOzetiYaz(subeId: string, g: Pick<OzetGovdesi, "kasa" |
       void (await tx.insert(s.activityLog).values({ userName: KASA_ADI, userId: null, action, detail: detail.slice(0, 500), via: currentVia(), branchId: subeId }));
     if (g.neden === "deneme_bitti") {
       const an = deneme && deneme.an > g.an ? deneme.an : g.an;
-      await yaz(true, { an, neden: "deneme_bitti", gun: null, bakiyeler: null, disarida: 0 });
+      await yaz(true, { an, neden: "deneme_bitti", gun: null, bakiyeler: null, depoBakiyeleri: null, disarida: 0 });
       await gecmis("Kasa denemeyi bitirdi", "Deneme kipinin stok özeti silindi");
       return { tekrar: false };
     }
@@ -221,9 +256,11 @@ export async function kasaOzetiYaz(subeId: string, g: Pick<OzetGovdesi, "kasa" |
     // Yalnız şubenin kataloğundaki ürünler (başka şubenin ya da var olmayan kimlik atılır)
     const subeninki = await subeninUrunleri(tx, subeId, g.bakiyeler.map(([id]) => id));
     const bakiyeler = [...new Map(g.bakiyeler.filter(([id]) => subeninki.has(id)).map(([id, q]) => [id, q] as const))].sort((a, b) => a[0] - b[0]);
-    await yaz(g.egitim, { an: g.an, neden: g.neden, gun: g.gun ?? null, bakiyeler, disarida: g.disarida ?? 0 });
+    // Depo dağılımı: alan yokken bilinmiyor (NULL); varsa tam liste (öncekinin yerine geçer)
+    const depoBakiyeleri = g.depoBakiyeleri ? (await subeninDepoBakiyeleri(tx, subeId, g.depoBakiyeleri)).filter(([, , q]) => q !== 0) : null;
+    await yaz(g.egitim, { an: g.an, neden: g.neden, gun: g.gun ?? null, bakiyeler, depoBakiyeleri, disarida: g.disarida ?? 0 });
     if (!g.egitim && deneme?.bakiyeler) {
-      await tx.update(o).set({ bakiyeler: null, updatedAt: simdi }).where(and(eq(o.branchId, subeId), eq(o.egitim, true)));
+      await tx.update(o).set({ bakiyeler: null, depoBakiyeleri: null, updatedAt: simdi }).where(and(eq(o.branchId, subeId), eq(o.egitim, true)));
     }
     const ne = g.neden === "gun_sonu" ? `gün sonu${g.gun ? ` ${g.gun}` : ""}` : "belge uygulaması";
     await gecmis(g.egitim ? "Kasa deneme stok özetini gönderdi" : "Kasa stok özetini gönderdi", `${ne}: ${bakiyeler.length} ürün${g.disarida ? `, ${g.disarida} ürün perakende kimliksiz` : ""}${!g.egitim && deneme?.bakiyeler ? "; deneme özeti silindi" : ""}`);

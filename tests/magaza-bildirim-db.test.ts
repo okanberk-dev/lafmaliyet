@@ -375,6 +375,14 @@ describe("mağaza belgelerinin bildirimi, veritabanında", { skip: !SERVER_URL &
   test("yeni çıkış satırı yeniden okunmamış yapar (kimlik değişir); tamamlanınca ve onaylanınca satır kalkar", async () => {
     const once = (await magazaSatirlari(kisi.nairobiMuduru)).map((r) => r[0]);
     const ikinci = (await b.belgeAc(kisi.nairobiPersoneli, "nairobi", { tur: "cikis", neden: "kayip", not: "Raf devrildi" })).id;
+    // Boş taslak (okutması yok) ve bütün okutmaları geri alınmış taslak bekleyen sayılmaz: satır aynen eskisi
+    assert.deepEqual((await magazaSatirlari(kisi.nairobiMuduru)).map((r) => r[0]), once, "boş taslak sayılmaz");
+    const yanlis = olay();
+    await b.okutmalariYaz(kisi.nairobiPersoneli, ikinci, gonderim([yanlis]));
+    assert.equal((await magazaSatirlari(kisi.nairobiMuduru))[1][1], "2 stock removals waiting to be completed · Nairobi", "okutunca sayılır");
+    await b.okutmalariYaz(kisi.nairobiPersoneli, ikinci, { cihaz: CIHAZ, gonderim: simdi(), olaylar: [{ id: randomUUID(), barkod: yanlis.barkod, adet: -1, zaman: simdi(), geriAlinan: yanlis.id }] });
+    assert.deepEqual((await magazaSatirlari(kisi.nairobiMuduru)).map((r) => r[0]), once, "yalnız geri alınmış okutması olan taslak sayılmaz");
+    await b.okutmalariYaz(kisi.nairobiPersoneli, ikinci, gonderim());
     const sonra = await magazaSatirlari(kisi.nairobiMuduru);
     assert.equal(sonra.length, 2);
     assert.notEqual(sonra[1][0], once[1], "kimlik değişti");

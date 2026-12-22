@@ -85,6 +85,17 @@ export function readCoverage(shared: unknown, perBranch: unknown, branchId: stri
 }
 
 /**
+ * Yurt dışı mağazasının kapsamı (docs/PARA-BICIMI.md › Mağazanın Satışlar'ı): listesi eski kasanın ay raporu değil, elle
+ * yazılmış tarihsiz satırlardır; geçiş ayında kayda bakılmadan geçiş gününden önceki günde biter. Kayıt yalnız geçiş ayına
+ * ilk satır yazılırken tutulur: geçiş günü sonradan girilince liste ayın tamamı sayılır, kasanın o ayki günleri düşerdi
+ */
+export function magazaKapsami(kapsam: Record<string, string>, gecisGunu: string | null): Record<string, string> {
+  // Geçiş ayın 1'indeyse o ayın listesi zaten sayılmaz (modposListCounts)
+  if (gecisGunu === null || gecisGunu.endsWith("-01")) return kapsam;
+  return { ...kapsam, [gecisGunu.slice(0, 7)]: addDays(gecisGunu, -1) };
+}
+
+/**
  * Ortak kayıt ezilmeden önce korunacak eski son günler: `writer` şubesi `month` ayına liste yazarken, o ayda listesi olan
  * (`withLines`) ve o ay için kendi kaydı olmayan (bu kayıttan önce yüklenmiş) öteki şubelere ortak kaydın o anki değeri
  * (ayın kaydı yoksa null: liste ayın tamamıydı). Yazılmazsa o şube ortak kayda düşer ve yazanın son gününü okurdu:

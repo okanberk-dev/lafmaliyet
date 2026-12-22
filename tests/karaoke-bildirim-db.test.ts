@@ -4,7 +4,8 @@
 //
 // Sitede yeni rezervasyon → pingle eşitleme: Web Push gövdesinde misafirin adı ve notu yok (kilit ekranı); panelin
 // kopyasında ve açık ekranın canlı verisinde ad var, ekrandaki zil satırı (alert-center.tsx'in kurduğu metin) adı
-// gösterir. Üçten fazla olayın özet bildiriminde de ad yok.
+// gösterir. Üçten fazla olayın özet bildiriminde de ad yok. Ters çakışma (senkron P5 c): rezervasyon o an süren
+// rezervasyonsuz sayaçla kesişirse bildirim "Oda şu an HH:MM'e kadar dolu" der (adsız); çakışma yoksa metin aynı.
 //
 // integration_state'teki karaoke satırlarını (eşitleme durumu, sürüm) başta saklar ve sonda geri yazar; yalnız kendi
 // açtığı rezervasyonları siler (kimlik `kr-p0-<pid>-…`). Sahte site `complete: false` döner: eşitleme sitede olmayan
@@ -17,10 +18,11 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { inArray, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
-import { cancelledBadgeText, eventMessage, sessionEnd, sessionStart, type SiteReservation } from "../src/lib/karaoke/session";
+import { roomBusyUntil } from "../src/lib/karaoke/overlap";
+import { cancelledBadgeText, eventMessage, roomBusyText, sessionEnd, sessionStart, type SiteReservation } from "../src/lib/karaoke/session";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifySignature } from "../src/lib/karaoke/signature";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -218,6 +220,92 @@ describe("Karaoke bildirimi: Web Push'ta ad yok, ekranda var (sitenin sahte ucuy
     assert.equal(res.status === "ok" && res.events, 2);
     assert.deepEqual(pushes.map((p) => p.msg.title).sort(), ["Karaoke rezervasyonu iptal edildi", "Karaoke rezervasyonunun saati değişti"]);
     assert.doesNotMatch(JSON.stringify(pushes), /Ayşe|Deniz|Doğum günü/);
+  });
+
+  test("ters çakışma: süren rezervasyonsuz sayaçla kesişen yeni ve saati değişen rezervasyonun bildirimi 'Oda şu an … kadar dolu' der; adsız", async () => {
+    const booked = reservation(1, "Ayşe");
+    const bookedStart = Date.parse(booked.startsAt);
+    // Sayaç 10 dakika önce başladı; rezervasyonun başlangıcından 30 dakika sonrasına kadar sürer (etiketi bir ad)
+    const timer = async (endsAt: number, over: Partial<typeof s.karaokeSessions.$inferInsert> = {}) => {
+      const now = Date.now();
+      const [row] = await db
+        .insert(s.karaokeSessions)
+        .values({ source: "panel", date: new Date(now + 3 * 3_600_000).toISOString().slice(0, 10), startsAt: new Date(now - 10 * 60_000), endsAt: new Date(endsAt), customerName: "Masa Mehmet", status: "confirmed", paymentStatus: "none", createdBy: `${PREFIX}test`, ...over })
+        .returning({ id: s.karaokeSessions.id });
+      return row.id;
+    };
+    const timers: number[] = [];
+    try {
+      const busyEnd = bookedStart + 30 * 60_000;
+      timers.push(await timer(busyEnd));
+      site.reservations = [booked];
+      await ping();
+      assert.equal(pushes.length, 1);
+      assert.equal(pushes[0].msg.title, "Yeni karaoke rezervasyonu");
+      assert.equal(pushes[0].msg.body.endsWith(` · onay bekliyor · ${roomBusyText(busyEnd)}`), true, pushes[0].msg.body);
+      assert.match(pushes[0].msg.body, /· Oda şu an \d\d:\d\d'(a|e|ya|ye) kadar dolu$/);
+      assert.doesNotMatch(JSON.stringify(pushes), /Ayşe|Doğum günü|Mehmet/);
+      // Kopya ve sayaç değişmez: rezervasyon reddedilmez, sayacın bitişi aynı
+      const [kept] = await db.select().from(s.karaokeSessions).where(eq(s.karaokeSessions.id, timers[0]));
+      assert.equal(kept.endsAt.getTime(), busyEnd);
+      assert.equal(kept.endedAt, null);
+      // Açık ekranın canlı verisi aynı sonuca varır (bar ekranının satırı ve zil aynı işleve bakar)
+      const { from, to } = board.liveWindow();
+      const live = await board.loadSessions(from, to, { admin: false });
+      const dto = live.find((x) => x.externalId === booked.id);
+      assert.ok(dto, "canlı pencerede");
+      assert.equal(roomBusyUntil(dto, live, Date.now()), busyEnd);
+
+      // Saat değişikliği: rezervasyon bir saat ileri kayar, sayaç ondan önce biter → cümle yok (uç uca da değil)
+      pushes.length = 0;
+      const later = (iso: string, h: number) => new Date(Date.parse(iso) + h * 3_600_000).toISOString();
+      site.reservations = [{ ...booked, startsAt: later(booked.startsAt, 1), endsAt: later(booked.endsAt, 1), updatedAt: new Date().toISOString() }];
+      await ping();
+      assert.equal(pushes.length, 1);
+      assert.equal(pushes[0].msg.title, "Karaoke rezervasyonunun saati değişti");
+      assert.doesNotMatch(pushes[0].msg.body, /Oda şu an/);
+
+      // Geri gelir: saati değişen rezervasyon yeniden kesişir → cümle
+      pushes.length = 0;
+      site.reservations = [{ ...booked, updatedAt: new Date().toISOString() }];
+      await ping();
+      assert.equal(pushes[0].msg.title, "Karaoke rezervasyonunun saati değişti");
+      assert.equal(pushes[0].msg.body.endsWith(` · ${roomBusyText(busyEnd)}`), true, pushes[0].msg.body);
+
+      // İptal bildirimi çakışmaya bakmaz
+      pushes.length = 0;
+      site.reservations = [{ ...booked, status: "cancelled", updatedAt: new Date().toISOString() }];
+      await ping();
+      assert.equal(pushes[0].msg.title, "Karaoke rezervasyonu iptal edildi");
+      assert.doesNotMatch(pushes[0].msg.body, /Oda şu an/);
+    } finally {
+      if (timers.length) await db.delete(s.karaokeSessions).where(inArray(s.karaokeSessions.id, timers));
+    }
+  });
+
+  test("ters çakışma yok: uç uca biten, bitirilmiş sayaç ya da sayaçsız oda bildirimin metnini değiştirmez", async () => {
+    const booked = reservation(2, "Deniz");
+    const bookedStart = Date.parse(booked.startsAt);
+    const now = Date.now();
+    const base = { source: "panel" as const, date: new Date(now + 3 * 3_600_000).toISOString().slice(0, 10), startsAt: new Date(now - 10 * 60_000), status: "confirmed" as const, paymentStatus: "none" as const, createdBy: `${PREFIX}test` };
+    const rows = await db
+      .insert(s.karaokeSessions)
+      .values([
+        // Rezervasyonun başladığı anda biter (uç uca)
+        { ...base, endsAt: new Date(bookedStart) },
+        // Rezervasyona taşıyordu ama erken bitirildi
+        { ...base, endsAt: new Date(bookedStart + 3_600_000), endedAt: new Date(now - 60_000), endedBy: "Selin" },
+      ])
+      .returning({ id: s.karaokeSessions.id });
+    try {
+      site.reservations = [booked];
+      await ping();
+      assert.equal(pushes.length, 1);
+      assert.match(pushes[0].msg.body, /· 4 kişi · onay bekliyor$/);
+      assert.doesNotMatch(pushes[0].msg.body, /Oda şu an/);
+    } finally {
+      await db.delete(s.karaokeSessions).where(inArray(s.karaokeSessions.id, rows.map((r) => r.id)));
+    }
   });
 
   test("iptalin iadesi (site 29 Ekim 2026): 'iade yok' yazılır, yeniden satışın iadesi yalnız tutarı değiştirse de eşitlenir; tutar yalnız yöneticiye", async () => {

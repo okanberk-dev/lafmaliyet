@@ -2,7 +2,9 @@ import "server-only";
 
 import { asc, desc, eq, sql } from "drizzle-orm";
 
-import { groupSuppliers, summarize, supplierResolver, type PaymentMethod, type SupplierCard, type SupplierGroup, type SupplierRef } from "@/app/panel/tedarikciler/logic";
+import { supplierMatchKey } from "@/app/panel/faturalar/rules";
+import { groupSuppliers, summarize, supplierHref, supplierResolver, type PaymentMethod, type SupplierCard, type SupplierGroup, type SupplierRef } from "@/app/panel/tedarikciler/logic";
+import type { PayeeCard } from "@/lib/payment-list";
 import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
 import { addDays, todayTR } from "@/lib/reminders";
 import { accountOf, type CariAccount } from "@/lib/cari/account";
@@ -185,6 +187,29 @@ export async function supplierSlugOf(cardId: number): Promise<string | null> {
 export async function supplierSlugOfKey(key: string): Promise<string | null> {
   const groups = await slugGroups();
   return (groups.find((g) => !g.card && g.key === key) ?? groups.find((g) => !g.card && g.keys.includes(key)))?.slug ?? null;
+}
+
+/**
+ * Ödemeler'in ödeme listesinin alıcıları (yalnız yöneticinin Ödemeler sayfası; src/server/data/payment-list.ts): verilen
+ * kartların ödeme alanları (ad, unvan, hesap sahibi, IBAN, banka) ve sayfası, kartsız tedarikçi adlarının sayfası. Adres
+ * parçası listedeki atamayla aynı (supplierSlugOf, supplierSlugOfKey); kartlar ve ad çiftleri bir kez okunur.
+ */
+export async function loadPayees(cardIds: readonly number[], names: readonly string[]): Promise<{ cards: PayeeCard[]; nameHrefs: Record<string, string> }> {
+  if (!cardIds.length && !names.length) return { cards: [], nameHrefs: {} };
+  const groups = await slugGroups();
+  const ids = new Set(cardIds);
+  const cards = groups.flatMap((g) =>
+    g.card && ids.has(g.card.id)
+      ? [{ id: g.card.id, name: g.card.name, legalName: g.card.legalName, iban: g.card.iban, bankName: g.card.bankName, accountHolder: g.card.accountHolder, href: supplierHref(g.slug) }]
+      : [],
+  );
+  const nameHrefs: Record<string, string> = {};
+  for (const name of names) {
+    const key = supplierMatchKey(name);
+    const g = groups.find((x) => !x.card && x.key === key) ?? groups.find((x) => !x.card && x.keys.includes(key));
+    if (g) nameHrefs[name] = supplierHref(g.slug);
+  }
+  return { cards, nameHrefs };
 }
 
 async function slugGroups() {

@@ -1,5 +1,5 @@
-// Yöneticinin şube kapsamı, veri modeli (göç 0148; docs/ROLLER.md › Şubelerle sınırlı yönetici), gerçek Postgres'te:
-// - D1: göç 0148 dolu bir veritabanında yalnız ekler: kişilerin satırları yeni sütun dışında bayt bayt aynı, bayrak
+// Yöneticinin şube kapsamı, veri modeli (göç 0149; docs/ROLLER.md › Şubelerle sınırlı yönetici), gerçek Postgres'te:
+// - D1: göç 0149 dolu bir veritabanında yalnız ekler: kişilerin satırları yeni sütun dışında bayt bayt aynı, bayrak
 //   herkeste kapalı, kapsam tablosu boş; ikinci göç bir şey yapmaz (kimse kapsamlı değil: bugünkü davranış aynen);
 // - D2: bayrak yalnız yöneticide (denetim); kişi silinince kapsam satırları da gider, şube satırı silinince de; ekleyen
 //   kişi silinince "ekleyen" boşalır;
@@ -26,7 +26,7 @@ import type { DB } from "../src/server/db";
 
 const SERVER_URL = process.env.YONETICI_KAPSAMI_TEST_DATABASE_URL;
 const ONEK = `lm_yonetici_kapsami_${process.pid}`;
-const ETIKET = "0148_yonetici_sube_kapsami";
+const ETIKET = "0149_yonetici_sube_kapsami";
 const ASIL = "asil@ornek.com";
 const ENV = { LADMIN_ANA_ADMIN: ASIL };
 /** Parola özeti yerine düz bir işaret: bu testte kimse giriş yapmaz */
@@ -67,12 +67,12 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
     stub("next/server", { ...nextServer, connection: async () => {}, after: () => {} });
     Object.assign(process.env, ENV);
     ({ createDb } = await import("../src/server/db"));
-    // Göç 0148'den önceki veritabanı: günlüğün 0148 ve sonraki girdileri çıkarılmış kopya
+    // Göç 0149'den önceki veritabanı: günlüğün 0149 ve sonraki girdileri çıkarılmış kopya
     eskiGoc = mkdtempSync(join(tmpdir(), "yonetici-kapsami-goc-"));
     cpSync("drizzle", eskiGoc, { recursive: true });
     const gunluk = JSON.parse(readFileSync(join(eskiGoc, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
     const sira = gunluk.entries.findIndex((e) => e.tag === ETIKET);
-    assert.ok(sira > 0, "göç 0148 günlükte");
+    assert.ok(sira > 0, "göç 0149 günlükte");
     gunluk.entries.splice(sira);
     writeFileSync(join(eskiGoc, "meta/_journal.json"), JSON.stringify(gunluk));
     dir = mkdtempSync(join(tmpdir(), "yonetici-kapsami-yedek-"));
@@ -112,7 +112,7 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
   const kisi = async (sql: postgres.Sql, id: number) =>
     (await sql.unsafe<{ branch_scoped: boolean; session_version: number; active: boolean }[]>(`SELECT branch_scoped, session_version, active FROM users WHERE id = $1`, [id]))[0];
 
-  test("D1: göç 0148 yalnız ekler: kişiler yeni sütun dışında aynı, bayrak kapalı, tablo boş; ikinci göç bir şey yapmaz", async () => {
+  test("D1: göç 0149 yalnız ekler: kişiler yeni sütun dışında aynı, bayrak kapalı, tablo boş; ikinci göç bir şey yapmaz", async () => {
     const db = await yeniDb("goc");
     const sql = db.$client;
     await migrate(db, { migrationsFolder: eskiGoc });

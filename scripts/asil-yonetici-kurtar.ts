@@ -148,7 +148,7 @@ export async function asilYoneticiyiKurtar(
 
 /**
  * --uygula ile yazarken (hesap kurtarma, --sifirlama-baglantisi, --eposta) hedef adres kabukta açıkça verilmeli:
- * LADMIN_ANA_ADMIN yoksa varsayılan adrese (info@nextgenlab.com.tr) yazılabilirdi; canlıdaki değer farklıysa o hesap asıl
+ * LADMIN_ANA_ADMIN yoksa koddaki varsayılan adrese yazılabilirdi; canlıdaki değer farklıysa o hesap asıl
  * yönetici değildir. Kuru çalışma serbest
  */
 function ladminSart(o: { uygula: boolean; env: Record<string, string | undefined> }, is: string) {

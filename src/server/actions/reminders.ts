@@ -8,6 +8,7 @@ import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SH
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
+import { kapsaminMarkasi } from "@/lib/eposta-marka";
 import { dateTR, monthLabel, tl, type ParaBicimi } from "@/lib/format";
 import {
   addDays,
@@ -900,6 +901,8 @@ async function digestPreview(group: OnizlemeGrubu | null, hasFirmGroup: boolean,
     extras.extras,
     group && !group.ana ? group.name : null,
     group ? digestGrupNotu({ ...group, branch: group.name }) : undefined,
+    // Gönderimle aynı marka: yalnız mağazayı kapsayan önizlemede L'Affogato yok
+    kapsaminMarkasi(branches, subeler),
   );
   return {
     subject,

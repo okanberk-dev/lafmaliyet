@@ -10,7 +10,9 @@ import { KURULUM_SIFRE_AMACI } from "@/lib/asilpos/eski-adlar";
 import { kasaProfili, type KasaProfili, type ProfilSubesi } from "@/lib/asilpos/profil";
 import { isBranchAccount, kurulumBaglantilari, kurulumDurumu, kurulumLink, KURULUM_GUN, type KurulumDurumu } from "@/lib/asilpos/kurulum";
 import { kurulumMail } from "@/lib/asilpos/kurulum-mail";
+import { uzaktanDurumu, type UzaktanSubesi } from "@/lib/asilpos/uzaktan-anahtari";
 import { siteBagli } from "@/lib/branch-features";
+import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { appUrl } from "@/server/auth/tokens";
 import { KASA_PROFILI_SUTUNLARI } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -77,13 +79,18 @@ export async function revokePendingInstalls(tx: Pick<DB, "update">, branchId: st
   return rows.length;
 }
 
-/** Kurulum e-postası: indirme bağlantısı ve (varsa) şube hesabının davet bağlantısı. E-posta kurulu değilse gönderilmez */
-export async function sendInstallMail(o: { to: string; branchName: string; link: string; expiresAt: Date; inviteRaw: string | null }): Promise<{ ok: boolean; error?: string }> {
+/**
+ * Kurulum e-postası: indirme bağlantısı ve (varsa) şube hesabının davet bağlantısı. E-posta kurulu değilse gönderilmez.
+ * `sube` (ülkesi ve iş türüyle): mağaza ve yurt dışı şubesinde e-posta L'Affogato markası taşımaz (src/lib/eposta-marka.ts)
+ * ve şubenin Uzaktan anahtarı beklenirken uzaktan yönetimi vaat etmez
+ */
+export async function sendInstallMail(o: { to: string; branchName: string; sube: UzaktanSubesi; link: string; expiresAt: Date; inviteRaw: string | null }): Promise<{ ok: boolean; error?: string }> {
   if (!isEmailConfigured()) return { ok: false, error: "E-posta gönderimi kurulu değil (RESEND_API_KEY)" };
   const base = appUrl();
-  const mail = kurulumMail({ branchName: o.branchName, downloadUrl: o.link, inviteUrl: o.inviteRaw ? accessLink(base, o.inviteRaw) : null, loginUrl: `${base}/giris`, until: formatExpiry(o.expiresAt.toISOString()) });
+  const marka = epostaMarkasi(o.sube);
+  const mail = kurulumMail({ branchName: o.branchName, downloadUrl: o.link, inviteUrl: o.inviteRaw ? accessLink(base, o.inviteRaw) : null, loginUrl: `${base}/giris`, until: formatExpiry(o.expiresAt.toISOString()), marka, uzaktanBekliyor: uzaktanDurumu(o.sube).durum === "bekliyor" });
   const notify = await loadNotifySettings();
-  const res = await sendEmail({ from: resolveFrom(notify.from), to: [o.to], subject: mail.subject, html: mail.html, text: mail.text });
+  const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: [o.to], subject: mail.subject, html: mail.html, text: mail.text });
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
 
@@ -119,6 +126,15 @@ export async function installForAccount(db: DB, user: { role: string; email: str
   return last && isBranchAccount(user, last) ? last : null;
 }
 
+/**
+ * Şubenin kendi Uzaktan anahtarı bekleniyor mu (mağaza, yurt dışı; src/lib/asilpos/uzaktan-anahtari.ts): Hesabım'daki
+ * kurulum kartı. Kafede ve panel Uzaktan'ı hiç dağıtmıyorken false
+ */
+export async function uzaktanAnahtariBekliyor(db: DB, branchId: string): Promise<boolean> {
+  const [b] = await db.select({ id: s.branches.id, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  return b ? uzaktanDurumu(b).durum === "bekliyor" : false;
+}
+
 /** İndirme: kod geçerliyse şube (sayaç artar); değilse null */
 export async function installForDownload(raw: string, db: DB = getDb(), now = new Date()) {
   const [row] = await db
@@ -147,7 +163,8 @@ export const KURULUM_SUBE_KAPALI = "Şube kapatıldı; bu kurulum bağlantısı 
 
 /**
  * Kasa kodu verir: kod bir kez geçer (koşullu güncelleme; aynı anda iki kasa veremez). Yanıt: şube (kimlik, ad) ve
- * bağlantılar (lafmaliyet adresi ve şubenin kendi anahtarı; ortamda tanımlıysa AsilPOS Uzaktan ve site). Başka şubenin
+ * bağlantılar (lafmaliyet adresi ve şubenin kendi anahtarı; ortamda tanımlıysa AsilPOS Uzaktan ve site; mağaza ve yurt
+ * dışı şubesinde Uzaktan yalnız şubenin kendi anahtarıyla, yoksa hiç). Başka şubenin
  * anahtarı hiçbir zaman verilmez (çok şube): şubenin anahtarı yoksa (kod göç öncesi üretildi) burada üretilir. 404 kod
  * yok, 410 kullanılmış, iptal, süresi dolmuş ya da şubesi kapalı (asıl yönetici, 28 Kasım 2026: şube kapatılınca bekleyen
  * kodları iptal olur, kapalı şubenin kodu hiçbir koşulda geçmez). Yanıtın yolu, biçimi ve durum kodları değişmedi.
@@ -238,7 +255,8 @@ export async function redeemInstallCode(
   const { key, created } = await db.transaction((tx) => ensurePosKey(tx, branch.id, "kurulum kodu"));
   if (created) forgetPosKeys();
   // Site adresi ve anahtarı yalnız site bağı olan şubenin kasasına (Tuzla, Marina; src/lib/branch-features.ts siteBagli)
-  const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) });
+  // Mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır (src/lib/asilpos/uzaktan-anahtari.ts)
+  const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch), sube: branch });
   // Kod harcandı: kayıt ya da personel yazılamazsa da kasa yanıtını alır (kod ikinci kez geçmez). Kayıt yoksa durum
   // eski ölçütle (kullanılmış kod ve anahtar) yine "kurulu" çıkar
   let personel: KasaPersoneli | null = null;

@@ -73,6 +73,12 @@ export function sessionWhen(p: { startsAt: string; endsAt: string; extraMinutes:
   return `${dayShortTR(trClock(start).date)} ${timeRange(start, endMs(p))}`;
 }
 
+/** Silme isteğinin sayacının zamanı, yükten ("24 Eki 21:00–23:00"; personelin zili ve telefon bildirimi); yük okunamazsa null */
+export function karaokeRequestWhen(payload: unknown): string | null {
+  const p = KaraokeDeletePayload.safeParse(payload);
+  return p.success ? sessionWhen(p.data) : null;
+}
+
 /** İsteğin başlığı (tutarsız, adsız; zil, sabah e-postası, Son kararlar): "Karaoke sayacı silme · 24 Eki 21:00–23:00" */
 export function karaokeDeleteTitle(p: { startsAt: string; endsAt: string; extraMinutes: number }): string {
   return `Karaoke sayacı silme · ${sessionWhen(p)}`;
@@ -84,6 +90,27 @@ export function karaokeDeleteTitle(p: { startsAt: string; endsAt: string; extraM
  */
 export const sessionName = (s: { customerName: string | null; source: "site" | "panel" }) =>
   s.customerName || (s.source === "panel" ? "Rezervasyonsuz oturum" : "İsimsiz rezervasyon");
+
+/**
+ * İşlem geçmişinde oturumun adı yerine kimliği (senkron planı P5 b, KVKK): işlem geçmişinin saklama süresi yok, misafirin
+ * adı 3 × 366 gün temizliğinden sonra da kalırdı. "Oturum #42"
+ */
+export const sessionLogRef = (id: number) => `Oturum #${id}`;
+
+/**
+ * "Karaoke süresi uzatıldı"nın ayrıntısı: "Oturum #42 · 24 Eki 21:00–22:00 · +15 dk". Kimlik ekranda görünmez; gün ve
+ * saat aralığı (uzatmadan önceki, uzatmalar dahil bitiş) satırın hangi oturuma ait olduğunu söyler. Bitmiş oturumu
+ * uzatmak onu yeniden açar, kimin ne zaman bitirdiği izde kalır (E-65): "… · Selin bitirmişti (21:30), yeniden açıldı".
+ * Misafirin adı yazılmaz
+ */
+export function extendLogDetail(
+  s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; endedAt: Date | null; endedBy: string | null },
+  addMinutes: number,
+): string {
+  const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
+  const reopened = s.endedAt ? ` · ${s.endedBy ?? "Biri"} bitirmişti (${trClock(s.endedAt.getTime()).time}), yeniden açıldı` : "";
+  return `${sessionLogRef(s.id)} · ${when} · +${addMinutes} dk${reopened}`;
+}
 
 /**
  * "Bitti"nin işlem geçmişi ayrıntısı: oturum, planlanan bitiş ve ne olduğu. Erken bitirme kaç dakika erken olduğunu,
@@ -134,6 +161,9 @@ export function reopenRefusal(
 export function deleteRequestRefusal(mode: KaraokeDeleteMode): string | null {
   return mode === "none" ? KARAOKE_REQUEST_TEXT.siteOnly : mode === "direct" ? KARAOKE_REQUEST_TEXT.useDirect : null;
 }
+
+/** Personelin isteğinin sonucundan gidilen yer (zil ve telefon bildirimi): Karaoke ekranı */
+export const STAFF_KARAOKE_HREF = "/panel/karaoke";
 
 /** Personelin zilinde kendi isteğinin sonucu: "Silme onaylandı: karaoke sayacı 24 Eki 21:00–23:00" */
 export function staffKaraokeResult(o: { status: "approved" | "rejected" | "superseded" | "expired"; when: string; note: string | null }): { title: string; body: string } {

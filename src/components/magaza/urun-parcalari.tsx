@@ -1,6 +1,8 @@
 import { EyeOff } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { dagilimMetni } from "@/lib/perakende/ic-depo";
+import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { anMetni, miktarMetni, type StokGorunumu } from "@/lib/perakende/urun-ekrani";
 import { birimAdi, fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
@@ -59,7 +61,8 @@ export function Nitelikler({ n, className }: { n: readonly UrunNiteligi[]; class
 
 /**
  * Son bilinen stok: adet ve kasanın bildirdiği an (şubenin saat diliminde); kör sayımda "Sayım sürüyor: stok gizli" (adet
- * yanıta hiç girmedi); kasa bildirmediyse ya da ürün özette yoksa cümlesi
+ * yanıta hiç girmedi); kasa bildirmediyse ya da ürün özette yoksa cümlesi. İç depolar: yanıtta dağılım varsa (Ürün bul) adedin
+ * altında "Mağaza 4 · Arka depo 12"
  */
 export function StokBilgisi({ stok, birim, b, kisa, className }: { stok: StokGorunumu; birim: string; b: Bicim; kisa?: boolean; className?: string }) {
   const m = urunMetinleri(b.dil);
@@ -74,6 +77,12 @@ export function StokBilgisi({ stok, birim, b, kisa, className }: { stok: StokGor
     return (
       <span className={cn("flex flex-col", className)} data-stok="adet" data-miktar={stok.miktar}>
         <span className={cn("font-semibold text-ink tabular", kisa ? "text-sm" : "text-xl")}>{m.stokAdet(miktarMetni(stok.miktar, b.yerel), birimAdi(birim, b.dil, true))}</span>
+        {stok.dagilim ? (
+          <span className={cn("text-ink-soft tabular [overflow-wrap:anywhere]", kisa ? "text-xs" : "text-sm")} data-dagilim="">
+            <span className="sr-only">{icDepoMetinleri(b.dil).yer.dagilim}: </span>
+            {dagilimMetni(stok.dagilim, icDepoMetinleri(b.dil).yer.magaza, (n) => miktarMetni(n, b.yerel))}
+          </span>
+        ) : null}
         {kisa ? null : <span className="text-xs text-ink-mute">{m.kasaBildirdi(anMetni(stok.an, b.yerel, b.saatDilimi))}</span>}
       </span>
     );

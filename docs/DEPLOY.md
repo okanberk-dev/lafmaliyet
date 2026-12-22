@@ -153,7 +153,8 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `KARAOKE_SYNC_SECRET` | (isteğe bağlı) laffogato.net ile karaoke **ve menü** bağlantısı: `openssl rand -base64 48`; **sitedeki değerle aynı** olmalı. Yoksa bağlantı kapalı: hızlı sayaç çalışır, ürünler yalnız panelde. Ayrıntı [KARAOKE.md](KARAOKE.md), [SITE-MENU.md](SITE-MENU.md) (bağlı ürünün fiyatı ve Satışta / Tükendi durumu iki yerde aynı) |
 | `LAFFOGATO_URL` | (isteğe bağlı) Sitenin adresi (karaoke ve menü); yoksa `https://laffogato.net` |
 | `ASILPOS_SYNC_SECRET` | (isteğe bağlı; eski adı `LAFPOS_SYNC_SECRET` da okunur, ASILPOS_SYNC_SECRET önce) AsilPOS (kafenin kasası) bağlantısı: gün sonunu iter, ürün maliyetlerini, kasa zincirini (devir, gider kategorileri), eski kasa dönemini (şubenin geçiş gününden önceki eski kasa günleri ve ürün listesi; AsilPOS Uzaktan'daki eski kasa günleri buradan gelir) ve personel bağlantısının listesini okur. `openssl rand -base64 48`; **AsilPOS'taki `LAFMALIYET_SYNC_SECRET` ile aynı**, sitenin anahtarından (`KARAOKE_SYNC_SECRET`) ve sitenin kendi `LAFPOS_SYNC_SECRET`'ından ayrı (sitede eski adla kalır); `KARAOKE_SYNC_SECRET`'la aynıysa bağlantı açılmaz. Yoksa altı uç da 503 döner: `POST /api/pos/gun`, `GET /api/panel/pos/urunler`, `GET /api/panel/pos/modpos-gunler`, `GET /api/panel/pos/devir`, `GET /api/panel/pos/gider-kategorileri` ve `GET /api/panel/pos/personel`. Açma sırası ve geçiş günü [ASILPOS.md](ASILPOS.md) › Açılış sırası |
-| `ASILPOS_CLOUD_URL`, `ASILPOS_CLOUD_SECRET` | (isteğe bağlı; eski adları `LAFPOS_CLOUD_URL`, `LAFPOS_CLOUD_SECRET` da okunur, ASILPOS_CLOUD_* önce) AsilPOS Uzaktan'ın (Merkez, uzaktan yönetim) adresi ve anahtarı (en az 32 karakter): kurulumda ve `GET /api/panel/pos/baglanti` ile kasalara gider ([ASILPOS.md](ASILPOS.md) › Şube kurulumu). Değiştirirken önce Uzaktan (`_ONCEKI` ile; Ayarlar › AsilPOS'ta Uzaktan "önceki anahtarı da tanır" demeli), sonra panel: [ASILPOS.md](ASILPOS.md) › Anahtar değişimi |
+| `ASILPOS_CLOUD_URL`, `ASILPOS_CLOUD_SECRET` | (isteğe bağlı; eski adları `LAFPOS_CLOUD_URL`, `LAFPOS_CLOUD_SECRET` da okunur, ASILPOS_CLOUD_* önce) AsilPOS Uzaktan'ın (Merkez, uzaktan yönetim) adresi ve anahtarı (en az 32 karakter): kurulumda ve `GET /api/panel/pos/baglanti` ile kafelerin kasalarına gider ([ASILPOS.md](ASILPOS.md) › Şube kurulumu); mağaza ve yurt dışı şubesi kendi anahtarıyla bağlanır (alttaki satır). Değiştirirken önce Uzaktan (`_ONCEKI` ile; Ayarlar › AsilPOS'ta Uzaktan "önceki anahtarı da tanır" demeli), sonra panel: [ASILPOS.md](ASILPOS.md) › Anahtar değişimi |
+| `ASILPOS_CLOUD_SECRET_<ŞUBE>` | (isteğe bağlı) Mağaza ya da yurt dışı şubesinin kendi AsilPOS Uzaktan anahtarı; ŞUBE şube kimliğinin büyük harflisi, yalnız harf ve rakam (`nairobi-1` → `NAIROBI1`). Uzaktan projesindekiyle **aynı ad ve değer**, en az 32 karakter, başka hiçbir anahtarla aynı değil. Tanımlı değilse o kasa Uzaktan'sız çalışır. Kafeler için eklenmez. Sıra: [ASILPOS.md](ASILPOS.md) › Şubenin Uzaktan anahtarı |
 | `ASILPOS_SITE_URL`, `ASILPOS_SITE_SECRET` | (isteğe bağlı; eski adları `LAFPOS_SITE_URL`, `LAFPOS_SITE_SECRET` da okunur, ASILPOS_SITE_* önce) Kasanın site bağlantısı (kasaya `LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET` olarak gider; anahtar en az 32 karakter). Değiştirirken önce site (`_ONCEKI` ile; Ayarlar › AsilPOS'ta laffogato.net "önceki anahtarı da tanır" demeli), sonra panel: [ASILPOS.md](ASILPOS.md) › Anahtar değişimi |
 | `ASILPOS_KURUCU_URL` | (isteğe bağlı; eski adı `LAFPOS_KURUCU_URL` da okunur, ASILPOS_KURUCU_URL önce) Şube kurulumunun indirdiği genel kurucunun adresi; yoksa kanaldaki `AsilPOS-Kur.cmd`, kanal yayımlamıyorsa `LafPOS-Kur.cmd` |
 | `MODPOS_API_KEY`, `MODPOS_API_KEY_<ŞUBE>`, `MODPOS_SUBELER`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL` | **Kullanılmıyor (29 Kasım 2026):** Eski kasayla canlı bağlantı kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)); Vercel'den silinebilir |
@@ -321,10 +322,11 @@ yanıtları kendi başlığını taşır: fotoğrafın `default-src 'none'; sand
 - **Tek sayfa eki: kamerayla barkod okutma** (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): tarayıcının kendi
   barkod algılayıcısı olmayan telefon ve bilgisayarda (iPhone Safari, masaüstü Linux ve Windows Chrome) okuyucu
   WebAssembly'dir; panelin kendi kökeninden iner (`public/barkod/`, CDN yok) ve derlenmesi `script-src`'de
-  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen mağaza sayfalarının başlığındadır (sayım, mal kabul ve
-  stok çıkışı belgesi, Ürün bul; `src/lib/csp.ts` › `WASM_YOLLARI`); başka hiçbir yönerge değişmez (`'unsafe-eval'`,
-  `blob:`, başka köken yok). Öbür bütün adreslerin başlığı önceki gibidir; iki kipte de `tests/csp.test.ts` bütün sayfa
-  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu dört adres
+  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen sekiz mağaza sayfasının başlığındadır (sayım, mal kabul,
+  stok çıkışı ve depo transferi belgesi, Ürün bul, Ürünler, yeni ürün ve ürün sayfası; içe aktarma sayfası değil; `src/lib/csp.ts` ›
+  `WASM_YOLLARI`); başka hiçbir yönerge değişmez (`'unsafe-eval'`, `blob:`, başka köken yok). Öbür bütün adreslerin
+  başlığı önceki gibidir; iki kipte de `tests/csp.test.ts` bütün sayfa
+  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu sekiz adres
   kafe (Tuzla, Marina) ya da "Tümü" seçiliyken de izinli başlığı alır, orada yalnız kapıyı gösterir ve kod yüklemez.
   İzin **belgeye** de bağlıdır (başlık belgeyle gelir, Next'in yumuşak geçişi belgeyi değiştirmez): mağaza sayfasında
   açılan belgede, oradan yumuşak geçişle gidilen öbür ekranlarda da (kafelerinkiler dahil) sekme yenilenene dek sürer;
@@ -600,7 +602,7 @@ sıfırlayamaz, iki adımlısını kapatamaz. Sırayla:
    LADMIN_ANA_ADMIN='<bugünkü adres>' DATABASE_URL='<Neon bağlantı adresi>' npx tsx scripts/asil-yonetici-kurtar.ts --sifirlama-baglantisi --uygula
    ```
 
-   - Adres `LADMIN_ANA_ADMIN`'dir (yoksa `info@nextgenlab.com.tr`). `--uygula` her kipte değişkeni komut satırında ister
+   - Adres `LADMIN_ANA_ADMIN`'dir (yoksa koddaki varsayılan adres). `--uygula` her kipte değişkeni komut satırında ister
      (canlıdaki değer; `LADMIN_ANA_ADMIN=… DATABASE_URL=… npx tsx …`): canlıdaki değer kodun varsayılanından farklıysa
      değişkensiz `--uygula` yanlış hesaba yazardı. Değişken yoksa betik hiçbir şey yazmadan durur; kuru çalışma değişkensiz de olur. Betik `.env.local`'ı okumaz; hedef yalnız komut satırından.
    - Ekrana yalnız hedefin sunucu ve veritabanı adı, hesabın adı ve adresi yazılır; parola, anahtar ve kod yazılmaz.
@@ -806,6 +808,40 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     tüketimi; 5.12.0'da kapandı; Paraşüt e-faturası ve eski kasa kaydı okuması, `tests/ubl.test.ts`, `tests/modpos-*.test.ts`)
     yükseltildi. Geliştirme araçlarında `typescript-eslint` 8.71.2 → 8.74.0 (içindeki `minimatch` 10.2.6 → 11.0.9;
     GHSA-g3hv-75wg-m249, orta) yalnız kilit dosyasında yükseltildi (`eslint-config-next`'in aralığı içinde).
+- **Bağımlılık açıkları (21 Aralık 2026): `npm audit` geliştirme araçları dahil yine 0 açık.** 18 Aralık'ta kilit
+  dosyasıyla kapanmayıp bilerek bırakılan exceljs zincirinin iki açığı (üst paketlerin aralığı yamalı sürüme izin
+  vermiyor) override ile kapandı; üst paketlerin kullandığı API'nin yeni sürümlerde aynı kaldığı denendi:
+  - `overrides` › `exceljs` › `unzipper` `0.12.5`: exceljs 4.4.0 `^0.10.11` ister (kendi 4.4.1 ön sürümü `^0.11.2`).
+    0.12.4 ve öncesinde zip diske açılırken hedef dizinle aynı önekli kardeş yol (`hedef` için `../hedef-kotu/…`)
+    denetimden geçip dışarı yazılabiliyordu (GHSA-2756-j7rr-9464, yüksek: Zip Slip). exceljs unzipper'dan yalnız akışlı
+    okuyucuda (`stream.xlsx.WorkbookReader`) `Parse`'ı kullanır ve hiçbir şeyi diske açmaz; panel o okuyucuyu da
+    çağırmaz (içe aktarma `xlsx.load` ile, JSZip), yani açık panele ulaşmıyordu. Yine de düzeltmenin geldiği sürüme
+    zorlanır: `Parse` aynı, unzipper'ın `fstream`/`rimraf` zinciri yerine `fs-extra` gelir. 0.12'nin S3'ten okuyan
+    işlevi (`Open.s3_v3`) kurulu olmayan `@aws-sdk/client-s3`'ü işlevin içinde `require` eder: paketlenince Turbopack onu
+    çözemiyor, `next build` "Module not found" ile düşüyordu. Bu yüzden unzipper paketlenmez (`next.config.ts` ›
+    `serverExternalPackages`): Node'un require'ıyla yüklenir, iz sürme onu ve alt paketlerini işleve ekler (drizzle-orm
+    gibi; `.next/server/app/api/export/route.js.nft.json` içinde `node_modules/unzipper/` geçer). O `require` yalnız işlev
+    çağrılınca çalışır; exceljs de panel de çağırmaz. Derlenmiş panelde (`next start`) dışa aktarım indirildi, Ürünleri
+    içe aktar sayfası açıldı.
+  - `overrides` › `archiver-utils` › `glob` `14.0.6`: archiver-utils 2.1.0 (archiver 5) ve 3.0.4 (zip-stream 4) glob
+    `^7` ister. 14.0.5 ve öncesinde kök ya da `cwd` yolunda süslü parantez varken mutlak `ignore` deseni sessizce
+    atlanıyordu (GHSA-c6wh-w8c3-cv3g, orta). archiver-utils glob'dan yalnız `glob.sync`'i (`file.expand`) kullanır; glob
+    9'dan beri geri çağırmalı `glob()` yok ama `sync` duruyor ve CommonJS'le yüklenir. exceljs `file.expand`'i hiç
+    çağırmaz: archiver'ı yalnız akışlı yazıcıda (`stream.xlsx.WorkbookWriter`) kullanır, panel o yazıcıyı da çağırmaz
+    (`xlsx.writeBuffer`, JSZip); modüller exceljs yüklenince yalnız yüklenir. Geri çağırmalı API'yi kullanan `rimraf` 2
+    yalnız unzipper 0.10'un `fstream`'i içindi; unzipper 0.12'yle ağaçtan çıktı. Kural `exceljs`'in değil
+    `archiver-utils`'in altında: npm 10.9 `exceljs` altındaki kuralı kökte duran archiver-utils 2.1.0'ın glob'una
+    uygulamıyor (7.2.3'te kalıyordu).
+  - İki sürüm de bilerek tam sabit (en küçük yamalı sürüm). Kilit dosyasında bu iki paket ve alt bağımlılıkları dışında
+    sürüm değişmedi (unzipper'ın kendi `bluebird`'ü 3.4.7 → 3.7.2). Eski zincirle (unzipper 0.10'un
+    `typedarray.prototype.slice`'ı, glob 7'nin `minimatch` 3'ü) çalışma zamanına sayılan 95 paket artık yalnız geliştirme
+    aracı olarak işaretli, sürümleri aynı; geliştirme araçlarının `@isaacs/nonrecursive-glob-match`'i 1.1.0'da kaldı
+    (glob'un kendi kopyası 1.1.9). Deneme: `tests/bagimlilik-guvenlik.test.ts` (kilit ve kurulu sürümler, akışlı okuyucu,
+    iki archiver-utils'in `file.expand`'i ve iki açığın kendisi: kardeş önekli yol hedef dizinin dışına yazılmaz, kökü
+    süslü parantezli dizinde mutlak `ignore` deseni uygulanır; ikisi de tabandaki sürümlerde düşer), içe aktarma
+    (`tests/perakende-ice-aktarma*.test.ts`) ve dışa aktarım testleri, `npx next build`. exceljs bu paketleri yamalı
+    sürüme bağlayınca ya da bırakınca override satırları, unzipper'ın `serverExternalPackages` girdisi ve test birlikte
+    silinir.
 
   Yeni bir açık bilerek bırakılırsa gerekçesiyle buraya yazılır.
 - Veri yedeği: Neon'un otomatik nokta-zaman geri yüklemesi (point-in-time restore) küçük planlarda yalnız birkaç saat
@@ -905,6 +941,7 @@ taşınırken yenisi üretilir (anahtar döndürme: `_ONCEKI` desteği olanlarda
 | --- | --- | --- | --- |
 | `ASILPOS_SYNC_SECRET` (eski `LAFPOS_SYNC_SECRET`) | Kasanın panel uçları (`src/app/api/panel/pos/*`) | Eski adla var | Yeni adla eklenip eskisi L12'de silinir |
 | `ASILPOS_CLOUD_URL`, `ASILPOS_CLOUD_SECRET` (eski `LAFPOS_CLOUD_URL`, `LAFPOS_CLOUD_SECRET`) | Uzaktan'ın adresi ve kasa kurulumu (`src/lib/asilpos/kurulum.ts`, `src/lib/yonetim-host.ts`) | Eski adla var | Aynı |
+| `ASILPOS_CLOUD_SECRET_<ŞUBE>` | Mağaza ve yurt dışı şubesinin kendi Uzaktan anahtarı (`src/lib/asilpos/uzaktan-anahtari.ts`) | Şube başına | **Uzaktan projesindeki değerle aynı** olmalı |
 | `ASILPOS_SITE_URL`, `ASILPOS_SITE_SECRET` (eski `LAFPOS_SITE_URL`, `LAFPOS_SITE_SECRET`) | Kasanın sitesi | Eski adla var | Aynı |
 | `ASILPOS_KURUCU_URL` | Kurucunun indirme adresi | Yok (varsayılan) | İsteğe bağlı |
 | `ASILPOS_UZAKTAN_PANEL_SECRET` (+ `_ONCEKI`) | Uzaktan ↔ panel menü işareti ve fiyat ucu (`src/lib/menu/isaret-tasiyici.ts`, `src/app/api/asilpos/uzaktan/menu`) | Var (Production) | **Uzaktan projesindeki değerle aynı** olmalı |

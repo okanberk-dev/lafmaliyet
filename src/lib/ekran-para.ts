@@ -117,6 +117,11 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/magaza/stok-cikisi": { ad: "Stok çıkışı", sinif: "parasiz" },
   "/panel/magaza/stok-cikisi/yeni": { ad: "Stok çıkışı aç", sinif: "parasiz" },
   "/panel/magaza/stok-cikisi/[id]": { ad: "Stok çıkışı", sinif: "parasiz" },
+  // İç depolar ve depo transferi: depo adları, okutulan adet ve (yetkiliye) depodaki ürün ve adet sayısı; para yok
+  "/panel/magaza/depolar": { ad: "Depolar", sinif: "parasiz" },
+  "/panel/magaza/depo-transferi": { ad: "Depo transferi", sinif: "parasiz" },
+  "/panel/magaza/depo-transferi/yeni": { ad: "Transfer aç", sinif: "parasiz" },
+  "/panel/magaza/depo-transferi/[id]": { ad: "Depo transferi", sinif: "parasiz" },
   // Mağazanın kataloğu (KP-23): fiyatlar şubenin para biriminde (paraBicimi; KES tam şilin), tl ailesi yok
   "/panel/magaza/urunler": { ad: "Ürünler", sinif: "hazir" },
   "/panel/magaza/urunler/yeni": { ad: "Yeni ürün", sinif: "hazir" },
