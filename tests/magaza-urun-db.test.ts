@@ -541,6 +541,8 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
       assert.deepEqual(await liste("ar-0", sube), ["Alvin Nevresim Takımı Çift Kişilik / Mavi"], "noktasız stok kodu başıyla bulunur");
       assert.deepEqual(await liste("%", sube), []);
       assert.deepEqual(await liste("[", sube), []);
+      // Stok kodu olamayacak kadar uzun metin yalnız adda aranır; hata vermez
+      assert.deepEqual(await liste("deneme ".repeat(40), sube).then((x) => x.length), 3, sube);
     }
     // Eşanlamlılar yalnız dili Türkçe olmayan mağazada
     assert.deepEqual(await liste("blue mug"), ["Deneme Kupa / Mavi"]);

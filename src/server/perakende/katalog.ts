@@ -322,7 +322,7 @@ function aramaKosulu(sube: AramaSubesi, arama: string | undefined): { kosul: SQL
   const kod = urunKoduYaz(q);
   if (kod) kodlar.push(sql`${t.sku} like ${`${likeKacis(kod)}%`} escape '\\'`, eq(t.grupKodu, kod));
   // Boş sütunda koşul null olur: sıralamada "tutmadı" sayılsın
-  const kodla = sql`coalesce(${or(...kodlar)}, false)`;
+  const kodla = kodlar.length ? sql`coalesce(${or(...kodlar)}, false)` : sql`false`;
   const ad = adAramasi({ ad: t.ad, nitelikler: t.nitelikler }, q, magazaEsanlamlari(sube));
   if (!ad) return { kosul: kodla, ortasinda: null, yakinlik: sql`0` };
   return {
