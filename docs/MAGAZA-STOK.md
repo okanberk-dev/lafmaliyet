@@ -252,8 +252,8 @@ denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler).
 
 ## 8. Sıradakiler
 
-KP-53 (mağaza belgelerinin bildirimi: "onay bekliyor") geldi: zil ve telefon bildirimi [BILDIRIMLER.md › Mağaza
-belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-kp-53-14-aralık-2026). KP-24b (farkın para değeri sayım onayında,
+Sayım onayı bildirimi (mağaza belgeleri: "onay bekliyor") geldi: zil ve telefon bildirimi [BILDIRIMLER.md › Mağaza
+belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-14-aralık-2026). KP-24b (farkın para değeri sayım onayında,
 yalnız yöneticide) geldi: §11 › Fark listesi. Kasada KP-17 (iade). KP-24a (Stok özeti ekranı) geldi: §15. KP-49 (mal kabul ve
 stok çıkışı ekranları) geldi: §12. KP-48c (dosyadan açılış sayımı) geldi: §13. KP-56 (rol tablosu) geldi: §14; sahibin
 yanıtını bekleyen sorular orada (müdür ürün ve fiyat yönetsin mi, kasiyer stok adedini görsün mü).
@@ -604,7 +604,7 @@ Kasa uyguladıysa geri çekme yok: "Kasa uyguladı: geri çekilemez".
 sayılmayan bilgisi taşımaz (`sayimSonrasi` yetkili alanını yalnız `stok.onay`'a koyar; `farkListesi` `stok.onay` ister).
 
 **Geçmiş** işlem kaydından (bitir, onay, iptal, geri çekme; onay satırı fark özetini yazar). "Onay bekliyor" bildirimi
-(KP-53): kasa farkı yazınca zilde ve yetkilinin telefonunda ([BILDIRIMLER.md › Mağaza belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-kp-53-14-aralık-2026)).
+(sayım onayı bildirimi): kasa farkı yazınca zilde ve yetkilinin telefonunda ([BILDIRIMLER.md › Mağaza belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-14-aralık-2026)).
 
 ### Ölçüm
 
@@ -968,6 +968,10 @@ Mağaza ve yurt dışı şubesinin (`kimlikZorunlu`) personeli hep kendi şubesi
 - **d.** Şube kurulumu şubesiz hesabı mağazanın hesabı olarak kullanırsa hesabı şubeye bağlar.
 - **e.** Mağaza ekranlarının kapısı şubesiz kişiye veri katmanına inmeden boş durum verir (şubenin dilinde); menü, komut
   paleti ve alt menü ona mağaza öğesi göstermez.
+
+- **f.** Tersi de geçerli (0.132.0): mağazanın hesapları kafelerin adını, kaydını, kişilerini ve kataloğunu görmez; kafelerin
+  ortak kontrol listesi mağazada yoktur, mağazanın vardiyasına yalnız mağazanın hesapları yazılır
+  ([ROLLER.md › Mağaza ile kafelerin ayrılığı](ROLLER.md#mağaza-ile-kafelerin-ayrılığı)).
 
 Ayrıntı [SUBE.md › Personel hesabının şubesi](SUBE.md#personel-hesabının-şubesi-16-kasım-2026).
 

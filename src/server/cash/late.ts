@@ -6,6 +6,7 @@ import { carryCheck, carryDiffText, computeCash, openingNeedsNote, staffLateDay,
 import { CASH_REQUEST_TEXT, cashDaySubject, cashSubjectBranch, lateBranchOf, LatePayload, lateFields, lateTitle, olderFirstText, type LatePayloadT } from "@/lib/cash-requests";
 import { DELETED_REPORT_DAYS, MAX_OKC_PHOTOS, MAX_REPORT_PHOTOS, OKC_PHOTOS_TEXT, RELEASED_DAYS } from "@/lib/photo-rules";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
+import { handedToName, type HandedToInput } from "@/lib/teslim";
 import { currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 import { kayitParasi } from "@/server/para";
@@ -16,6 +17,7 @@ import { staffBlindOn } from "@/server/asilpos/branch";
 import { createOrUpdateRequest, decide, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { getPhoto, holdPhoto, linkable, releasePhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
+import { genelYoneticiMi, kasaKisisiYazilir, magazaKasasi } from "@/server/yonetici-kapsami";
 
 import { chainNeighbours } from "./late-chain";
 import { assertStaffOutNote, lockCashReport, lockLateDay, writeCashReport, type CashActor, type CashReportRow, type CashTx, type WriteResult } from "./report-store";
@@ -38,8 +40,8 @@ export interface LateInput {
   requestVersion: number;
   /** İstekte tutulacak fotoğraflar: yeni yüklenenler ve önceki isteğin tuttukları */
   photoIds: number[];
-  /** Teslim edileni alan: etkin bir kullanıcı ya da banka (teslim 0'dan büyükse zorunlu) */
-  handedTo: { kind: "user"; id: number } | { kind: "banka" } | null;
+  /** Teslim edileni alan: etkin bir kullanıcı, banka ya da mağazanın kasasında elle yazılan ad (teslim 0'dan büyükse zorunlu) */
+  handedTo: HandedToInput | null;
   clientKey: string | null;
 }
 
@@ -129,12 +131,18 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
     if (evidence === "modpos-z" && !photos.some((p) => p.kind === "kasa-z")) throw new UserError(CASH_REQUEST_TEXT.lateZPhoto);
     if (evidence === "okc-z" && !photos.some((p) => p.kind === "kasa-okc")) throw new UserError(CASH_REQUEST_TEXT.lateOkcPhoto);
     if (photos.filter((p) => p.kind === "kasa-okc").length > MAX_OKC_PHOTOS) throw new UserError(OKC_PHOTOS_TEXT);
-    // Teslim alan: etkin bir kullanıcı (adı sunucudan) ya da banka
+    // Teslim alan: formun listesindeki etkin bir kullanıcı (cashCounters; adı sunucudan) ya da banka. Mağazanın ve yurt dışı
+    // şubesinin listesi yalnız kendi kişileri: listede olmayan alıcının (bütün şubelerin yöneticisi) adı elle yazılır
     let handedTo: LatePayloadT["handedTo"] = null;
     if (fields.handedOver > 0 && input.handedTo?.kind === "user") {
       const [u] = await tx.select({ id: s.users.id, name: s.users.name, active: s.users.active }).from(s.users).where(eq(s.users.id, input.handedTo.id)).limit(1);
-      if (!u?.active) throw new UserError("Teslim alan kişi bulunamadı; listeden seçin");
+      if (!u?.active || !(await kasaKisisiYazilir(tx, u.id, { branchId, genelYonetici: genelYoneticiMi(me) }))) throw new UserError("Teslim alan kişi bulunamadı; listeden seçin");
       handedTo = { kind: "user", id: u.id, name: u.name };
+    } else if (fields.handedOver > 0 && input.handedTo?.kind === "ad") {
+      if (!(await magazaKasasi(tx, branchId))) throw new UserError("Teslim alan kişi bulunamadı; listeden seçin");
+      const name = handedToName(input.handedTo.name);
+      if (!name) throw new UserError(CASH_REQUEST_TEXT.lateHandedTo);
+      handedTo = { kind: "ad", name };
     } else if (fields.handedOver > 0) handedTo = { kind: "banka" };
     const cashDiff = computeCash(fields).cashDiff;
     const payload = LatePayload.parse({ ...fields, discounts: fields.discounts ?? null, zNo: (fields.zNo ?? "").trim(), handedTo, photos, cashDiff, branchId });
@@ -222,7 +230,7 @@ export async function reviewLate(tx: CashTx, me: CashActor, row: StaffRequestRow
   const submittedBy = { id: row.requestedBy, name: row.requestedByName };
   const counter = row.requestedBy ?? me.id;
   // Düzeltip onaylarken isteyenin hâli olduğu gibi 1. sürüm olur (açılış notu denetimi yöneticinin 2. sürümünde)
-  // Teslim alan (isteyenin seçtiği kişi ya da banka) raporun "Kime"si olur (Teslim defteri): kişi adıyla yazılır (yönetici
+  // Teslim alan (isteyenin seçtiği kişi, banka ya da yazdığı ad) raporun "Kime"si olur (Teslim defteri): kişi adıyla yazılır (yönetici
   // olmayan sayan da seçilebiliyordu), banka "Banka"
   const to = payload.handedTo;
   const handedTo = to ? (to.kind === "banka" ? ({ kind: "banka" } as const) : ({ kind: "ad", name: to.name } as const)) : undefined;

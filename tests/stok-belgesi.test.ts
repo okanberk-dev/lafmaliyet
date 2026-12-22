@@ -453,7 +453,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // kapı kafe şubesinde, "Tümü"de ve şubesiz kişide belgeye inmez (tests/magaza-yetkileri-db.test.ts). Bugün'ün kendisi
     // (sayfa ve kafe kartları) okumaz: aşağıda kafenin okuyucuları arasında
     "src/app/panel/bugun/today-magaza.tsx",
-    // "Onay bekliyor" bildirimi (KP-53): zilin mağaza satırları yalnız onay bekleyen sayımın ve taslak çıkışın sayısını, en büyük
+    // "Onay bekliyor" bildirimi: zilin mağaza satırları yalnız onay bekleyen sayımın ve taslak çıkışın sayısını, en büyük
     // kimliğini ve sürümünü okur (yalnız stok.onay'a; kapsamda mağaza yoksa sorgu yok: tests/magaza-bildirim-db.test.ts); telefon
     // bildirimi belgenin durumunu ve çıkışın ilk okutmasının kimliğini okur (yazmaz)
     "src/server/bell/magaza.ts",

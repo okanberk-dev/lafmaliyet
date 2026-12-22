@@ -55,7 +55,7 @@ function itemSub(i: ItemDTO): string {
  * kartı (bölüm bölüm; yukarı / aşağı, düzenle, kaldır; kaldırılanlar kapalı bir bölümde, geri eklenebilir). Değişiklik o
  * gün başlamış listeye değil sonrakilere uygulanır.
  */
-export function TemplateEditor({ template: t, branches, ortakYok }: { template: TemplateDTO; branches: readonly BranchOption[]; ortakYok?: boolean }) {
+export function TemplateEditor({ template: t, branches, ortakYok, magazaVar }: { template: TemplateDTO; branches: readonly BranchOption[]; ortakYok?: boolean; magazaVar?: boolean }) {
   const router = useRouter();
   const [draft, setDraft] = useState<TemplateDraft>({
     name: t.name,
@@ -131,6 +131,7 @@ export function TemplateEditor({ template: t, branches, ortakYok }: { template: 
               full
               branches={branches}
               ortakYok={ortakYok}
+              magazaVar={magazaVar}
             />
             {error && !field ? (
               <Notice tone="bad" size="sm" live="assertive" title={error} />

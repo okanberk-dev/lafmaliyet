@@ -64,7 +64,7 @@ import {
 import { MAX_OKC_PHOTOS, MAX_REPORT_PHOTOS, OKC_PHOTOS_TEXT, readingOffText, type ReadingState } from "@/lib/photo-rules";
 import { dayMonthTR, daysBetween, longDateTR } from "@/lib/reminders";
 import { emailFailedLine } from "@/lib/staff-errors";
-import { HANDED_TO_MAX, handedToChoiceOf, handedToInputOf, handedToMissing, HANDOVER_TEXT, type HandedToChoice } from "@/lib/teslim";
+import { HANDED_TO_MAX, handedToChoiceOf, handedToInputOf, handedToMissing, HANDOVER_TEXT, type HandedToChoice, type HandedToInput } from "@/lib/teslim";
 import { cn } from "@/lib/utils";
 import { lockCashCount, resendCashReportEmail, submitCashReport } from "@/server/actions/cash-report";
 import { requestCashCorrection, requestLateCashReport } from "@/server/actions/cash-requests";
@@ -416,7 +416,7 @@ function droppedPhotoText(gate: "kilitli" | "gec"): string {
 export interface LateFormState {
   version: number;
   reason: string;
-  handedTo: { kind: "user"; id: number } | { kind: "banka" } | null;
+  handedTo: HandedToInput | null;
   /** Önceki isteğin fotoğrafları (kişinin kendi küçük resimleri; formdan çıkarılabilir) */
   kept: FormPhoto[];
   /** Bekleyen istek güncelleniyor ("Güncelle ve gönder") */
@@ -503,6 +503,7 @@ export function CashForm({
   handoverAdmins = [],
   birim,
   mobilPara = false,
+  elleTeslim = false,
 }: {
   date: string;
   report: CashReportDTO | null;
@@ -600,6 +601,11 @@ export function CashForm({
    * Diğer'in altında "Mobil para (M-Pesa)" alanı (Diğer'in içindeki pay). Kapalıyken alan yok, anahtar gönderilmez
    */
   mobilPara?: boolean;
+  /**
+   * Geç raporun "Teslim alan"ında "Başka biri" (adı yazılır): mağazanın ve yurt dışı şubesinin kasasında liste yalnız o
+   * şubenin kişileri. Kafelerde yok: liste bugünkü gibi
+   */
+  elleTeslim?: boolean;
 }) {
   // Tutarlar formun kasasının para biriminde (docs/PARA-BICIMI.md); KES'te küsuratsız
   const para = useKasaParasi(birim);
@@ -657,7 +663,8 @@ export function CashForm({
   const isLate = mode === "late" || lateTurn;
   const review = mode === "review";
   const [lateReason, setLateReason] = useState(late?.reason ?? "");
-  const [handedTo, setHandedTo] = useState<string>(late?.handedTo ? (late.handedTo.kind === "banka" ? "banka" : `user:${late.handedTo.id}`) : "");
+  const [handedTo, setHandedTo] = useState<HandedToChoice>(late?.handedTo ? (late.handedTo.kind === "user" ? `user:${late.handedTo.id}` : late.handedTo.kind) : "");
+  const [handedName, setHandedName] = useState(late?.handedTo?.kind === "ad" ? late.handedTo.name : "");
   const [handedError, setHandedError] = useState<string | null>(null);
   // Kör sayım: geçerli kilit (kilitleyince ve değiştirince güncellenir) ve "Sayımı değiştir"in alanları
   const [countLock, setCountLock] = useState<BlindCountLock | null>(blindCount?.lock ?? null);
@@ -1102,8 +1109,12 @@ export function CashForm({
         setReasonError("Geç girme nedenini yazın");
         return focus(fid("reason"));
       }
-      const to = handedTo === "banka" ? ({ kind: "banka" } as const) : handedTo.startsWith("user:") ? ({ kind: "user", id: Number(handedTo.slice(5)) } as const) : null;
+      const to = handedToInputOf(handedTo, handedName);
       if (fields.handedOver > 0 && !to) {
+        if (handedTo === "ad") {
+          setHandedError(HANDOVER_TEXT.nameMissing);
+          return focus(fid("handedName"));
+        }
         setHandedError("Teslim edileni kimin aldığını seçin");
         return focus(fid("handedTo"));
       }
@@ -1935,15 +1946,15 @@ export function CashForm({
             {field("handedOver", "Sayımdan sonra teslim", { hint: "Patrona ya da bankaya verilen" })}
             {kimeShown ? kimeField : null}
             {isLate && !review && (parseNumberTR(values.handedOver) ?? 0) > 0 ? (
-              <Field label="Teslim alan" htmlFor={fid("handedTo")} hint="Teslim edileni kim aldı ya da bankaya mı yatırıldı?" error={handedError ?? undefined}>
+              <Field label="Teslim alan" htmlFor={fid("handedTo")} hint="Teslim edileni kim aldı ya da bankaya mı yatırıldı?" error={handedTo === "ad" ? undefined : (handedError ?? undefined)}>
                 <Select
                   id={fid("handedTo")}
                   value={handedTo}
                   onChange={(e) => {
-                    setHandedTo(e.target.value);
+                    setHandedTo(e.target.value as HandedToChoice);
                     setHandedError(null);
                   }}
-                  aria-invalid={Boolean(handedError)}
+                  aria-invalid={Boolean(handedError) && handedTo !== "ad"}
                 >
                   <option value="">Seçin</option>
                   {counters.map((c) => (
@@ -1952,7 +1963,23 @@ export function CashForm({
                     </option>
                   ))}
                   <option value="banka">Banka</option>
+                  {elleTeslim ? <option value="ad">Başka biri (adını yazın)</option> : null}
                 </Select>
+              </Field>
+            ) : null}
+            {isLate && !review && handedTo === "ad" && (parseNumberTR(values.handedOver) ?? 0) > 0 ? (
+              <Field label="Teslim alanın adı" htmlFor={fid("handedName")} error={handedError ?? undefined}>
+                <Input
+                  id={fid("handedName")}
+                  value={handedName}
+                  onChange={(e) => {
+                    setHandedName(e.target.value);
+                    setHandedError(null);
+                  }}
+                  maxLength={HANDED_TO_MAX}
+                  autoComplete="off"
+                  aria-invalid={Boolean(handedError)}
+                />
               </Field>
             ) : null}
             {counters.length && !isLate && !review ? (

@@ -18,6 +18,7 @@
 import type { Role } from "./constants";
 import { isShiftRole } from "./roles";
 import { clockInstant, groupBySection, isAnswered, sectionSlot, slotOpensInstant, type AnswerLite, type ChecklistItemSnap } from "./checklists";
+import { yoneticiSubeyiGorur } from "./yonetici-kapsami";
 
 /** Gecikme uyarısı son saatten en çok bu kadar dakika sonra gider (sonra artık eskidir) */
 export const LATE_ALERT_MIN = 120;
@@ -178,12 +179,33 @@ export function remindableLists<T extends Pick<AlertList, "hasRun">>(lists: T[],
 }
 
 /**
- * Uyarı kime gider: listeyi doldurabilen etkin personel. Şubeli listede o şubenin personeli ve şubesi boş (bütün
- * şubelerde çalışan) personel; şubesiz listede bütün personel.
+ * Uyarı kime gider: listeyi doldurabilen etkin personel. Şubeli listede o şubenin personeli ve şubesi boş (kafelerin
+ * hepsinde çalışan) personel; şubesiz listede bütün personel. Mağazanın listesinde şubesiz personel yok (`canGetList`).
  */
 export function alertReaches(listBranch: string | null, user: { branchId: string | null }): boolean {
   // yönetici-kapsamı: muaf personelin vardiya e-postası (yönetici kitlede değil)
   return listBranch === null || user.branchId === null || user.branchId === listBranch;
+}
+
+/** Listeyi alabilecek hesap; şubelerle sınırlı yöneticide `subeKapsami` dolu (reachableUsers satırı) */
+interface AlertUser {
+  id: number;
+  role: Role;
+  branchId: string | null;
+  subeKapsami?: readonly string[] | null;
+  anaIsletme?: boolean;
+}
+
+/**
+ * Hesap bu listeyi açabilir mi (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı): mağazanın ve yurt dışı şubesinin
+ * (`ekipSubeleri`) listesi yalnız o şubeye kilitli hesapların, o şubelerin hesapları da kafelerin listesini almaz; yönetici
+ * gördüğü şubenin listesini alır. Vardiya planında kalmış kişi de bu kurala uyar. Kafelerin kendi hesaplarında eleme yok
+ */
+function canGetList(listBranch: string | null, u: AlertUser, ekipSubeleri: ReadonlySet<string>): boolean {
+  // yönetici-kapsamı: sube yönetici listenin şubesini görüyorsa
+  if (u.role === "admin") return yoneticiSubeyiGorur({ role: u.role, subeKapsami: u.subeKapsami ?? null, anaIsletme: u.anaIsletme ?? false }, listBranch);
+  const kendiEkibi = (listBranch !== null && ekipSubeleri.has(listBranch)) || (u.branchId !== null && ekipSubeleri.has(u.branchId));
+  return !kendiEkibi || u.branchId === listBranch;
 }
 
 /** Vardiya planından bir çalışma satırı (yalnız hesabı olan kişi): gün, şube ve günün başından dakikalar */
@@ -209,14 +231,17 @@ const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 2
  * da önümüzdeki 2 saatte başlayana (ALERT_NEAR_MIN; 22:00 kapanış hatırlatması 14–22 vardiyasında az önce çıkana gider,
  * sabahçıya değil); o da yoksa o gün o şubede çalışacak herkese; o gün için plan hiç yazılmadıysa eskisi gibi listeyi
  * doldurabilen bütün personele (`alertReaches`). Şubesiz listede bütün şubelerin planına bakılır. `at`: bildirim anının
- * Türkiye günü ve günün dakikası.
+ * Türkiye günü ve günün dakikası. `ekipSubeleri`: listesi yalnız kendi ekibine giden şubeler (mağaza ve yurt dışı şubesi;
+ * `ekipSubeleri()`, src/lib/sube-tipi.ts): listeyi göremeyen hesap planda olsa da almaz (`canGetList`).
  */
-export function alertRecipients<U extends { id: number; role: Role; branchId: string | null }>(
+export function alertRecipients<U extends AlertUser>(
   listBranch: string | null,
-  users: readonly U[],
+  accounts: readonly U[],
   shifts: readonly AlertShift[],
   at: { date: string; minute: number },
+  ekipSubeleri: ReadonlySet<string> = new Set(),
 ): U[] {
+  const users = accounts.filter((u) => canGetList(listBranch, u, ekipSubeleri));
   const plan = shifts.filter((s) => listBranch === null || s.branchId === listBranch);
   const yesterday = dayBefore(at.date);
   const onNow = plan.filter((s) => (s.date === at.date && s.startMin <= at.minute && at.minute < s.endMin) || (s.date === yesterday && at.minute + 24 * 60 < s.endMin));

@@ -394,10 +394,17 @@ export function subesizHesapRet(o: {
   return acik.length > 0 && acik.every(subesizKalamaz) ? SUBESIZ_YENI_HESAP : null;
 }
 
+/** Kişi mağaza ya da yurt dışı şubesine kilitli mi (`kilit`: src/server/branch-scope.ts › staffBranchLock) */
+export function magazaKilidi(subeler: readonly SubeTipi[], kilit: string | null): boolean {
+  const kendi = kilit ? subeler.find((b) => (b as { id?: string }).id === kilit) : undefined;
+  return kendi !== undefined && subesizKalamaz(kendi);
+}
+
 /**
  * Kural b: şube seçicinin (ve seçimin) şubeleri. Şubesine kilitli olmayan personel (şubesiz ya da kafe şubesi pasif) mağaza ve
- * yurt dışı şubesini görmez, seçemez: o şubelerin personeli hep kendi şubesine kilitlidir. Yönetici, müdür ve kilitli
- * personelde liste olduğu gibi döner (aynı dizi). Şubelerle sınırlı yöneticide (`subeKapsami` dolu; docs/ROLLER.md) yalnız
+ * yurt dışı şubesini görmez, seçemez: o şubelerin personeli hep kendi şubesine kilitlidir. Tersi de geçerli (magazaKilidi):
+ * mağaza ya da yurt dışı şubesine kilitli müdür ve personel yalnız kendi şubesini görür, kafelerin adını da görmez. Yönetici
+ * ile kafe şubesine kilitli müdür ve personelde liste olduğu gibi döner (aynı dizi). Şubelerle sınırlı yöneticide (`subeKapsami` dolu; docs/ROLLER.md) yalnız
  * onun şubeleri
  */
 export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: { role: Role; subeKapsami?: readonly string[] | null } | null | undefined, kilit: string | null): readonly T[] {
@@ -405,13 +412,15 @@ export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: 
     const S = kisi.subeKapsami;
     return subeler.filter((b) => S.includes((b as { id?: string }).id ?? ""));
   }
+  if (magazaKilidi(subeler, kilit)) return subeler.filter((b) => (b as { id?: string }).id === kilit);
   if (!kisi || kisi.role !== "staff" || kilit) return subeler;
   return subeler.filter((b) => !subesizKalamaz(b));
 }
 
 /**
  * Kural b'nin görünüm ve yazım yolu (KP-56 incelemesi): kişinin göremediği şubelerin kimlikleri, yani `seciciSubeleri`'nin
- * süzdükleri. Kilitsiz personelde mağaza ve yurt dışı şubeleri; yönetici, müdür ve kilitli personelde boş. Bu şubeler kişiye
+ * süzdükleri. Kilitsiz personelde mağaza ve yurt dışı şubeleri, mağazaya kilitli hesapta öbür şubelerin hepsi; yönetici ile
+ * kafeye kilitli müdür ve personelde boş. Bu şubeler kişiye
  * "Tümü"de de görünmez (kontrol listesinin satırı, şubenin kendi listesi, şube sorusunun düğmesi) ve bu şubelere yazamaz,
  * kayıtlarını açamaz (src/server/branch-scope.ts › gorunurSubeler, formBranch, staffBranchRefusal)
  */

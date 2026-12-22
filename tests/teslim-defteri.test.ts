@@ -5,8 +5,12 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { mobileTitleFor, NAV_GROUPS } from "../src/components/panel/nav";
 import { cashReportText, type CashTextFields } from "../src/lib/cash-report";
@@ -136,4 +140,47 @@ test("ekran: Teslim defteri yöneticinin ve müdürün (şubesinin); ⌘K'da ve 
   assert.match(data, /gt\(s\.cashReports\.handedOver, 0\)/);
   assert.match(data, /eq\(s\.cashOuts\.kind, "teslim"\)/);
   assert.match(data, /currentParaBranchWhere\(s\.cashOuts\.branchId\)/);
+});
+
+test("geç raporun Teslim alan'ı: mağazanın kasasında Başka biri ve adı, kafede yalnız liste ve banka", async () => {
+  // Formun dosyası sunucu eylemlerini ve yönlendiriciyi içe aktarır ("server-only" Next dışında hata fırlatır)
+  const require = createRequire(import.meta.url);
+  const stub = (id: string, exports: unknown) => {
+    const p = require.resolve(id);
+    require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+  };
+  stub("server-only", {});
+  stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ refresh() {}, push() {}, replace() {} }) });
+  const { CashForm } = await import("../src/app/panel/kasa/cash-form");
+  const initial = { date: "2031-03-04", zNo: "12", receipts: null, zTotal: 10_000, cash: 3_000, card: 7_000, mealCard: 0, online: 0, other: 0, openingCash: 500, cashIn: 0, cashOut: 0, cashOutNote: null, countedCash: 3_500, handedOver: 2_000, bankPos: null, offRevenue: null, note: null };
+  const ciz = (handedTo: unknown, elleTeslim?: boolean) =>
+    renderToStaticMarkup(
+      createElement(CashForm, {
+        date: "2031-03-04",
+        report: null,
+        carry: null,
+        whatsapp: null,
+        recipients: 0,
+        canEdit: true,
+        photoUi: { storage: true, reading: "on", admin: false, me: "Ayşe" },
+        saved: null,
+        cashOuts: [],
+        counters: [{ id: 3, name: "Derya" }],
+        mode: "late",
+        initial,
+        late: { version: 1, reason: "Akşam sistem kapalıydı", handedTo, kept: [], updating: true },
+        elleTeslim,
+      } as never),
+    );
+  const secenekler = (html: string) => [...(/<select[^>]*handedTo[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? "").matchAll(/<option[^>]*>([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(secenekler(ciz(null)), ["Seçin", "Derya", "Banka"], "kafe bugünkü gibi");
+  assert.deepEqual(secenekler(ciz(null, true)), ["Seçin", "Derya", "Banka", "Başka biri (adını yazın)"]);
+  assert.doesNotMatch(ciz(null, true), /Teslim alanın adı/);
+  const adli = ciz({ kind: "ad", name: "Okan Bey" }, true);
+  assert.match(adli, /Teslim alanın adı/);
+  assert.match(adli, /value="Okan Bey"/, "bekleyen isteğin adı formda");
+  // Sayfa bilgiyi kasanın şubesinden verir, form seçimi sunucuya aynı kuralla yollar
+  assert.match(read("src/app/panel/kasa/page.tsx"), /elleTeslim: own \? kimlikZorunlu\(own\) : false/);
+  assert.match(read("src/app/panel/kasa/late-report.tsx"), /elleTeslim=\{elleTeslim\}/);
+  assert.match(read("src/server/actions/cash-requests.ts"), /z\.object\(\{ kind: z\.literal\("ad"\), name: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(HANDED_TO_MAX\) \}\)/);
 });

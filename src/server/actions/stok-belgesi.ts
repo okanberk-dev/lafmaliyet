@@ -49,7 +49,7 @@ export async function stokBelgesiAc(subeId: string, girdi: unknown) {
 
 /**
  * Okutma olaylarını toplu gönder (en çok 200; aynı kimlikli olay bir kez yazılır). Personelin taslak stok çıkışına ilk
- * okutması yetkiliye telefon bildirimi olur (KP-53; işlemden sonra, src/server/notify/magaza-belge-push.ts)
+ * okutması yetkiliye telefon bildirimi olur (işlemden sonra, src/server/notify/magaza-belge-push.ts)
  */
 export async function stokOkutmalariGonder(belgeId: number, gonderim: unknown) {
   return tutucuyla(async () => {

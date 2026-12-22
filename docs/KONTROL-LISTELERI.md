@@ -67,27 +67,34 @@ Maddeler bir başlangıçtır: gıda güvenliği danışmanıyla gözden geçiri
 Her listenin bir **Şube** alanı vardır (Listeler › liste › Şube): bir şube ya da **Bütün şubeler** (boş). Listeler
 sekmesinde şubeye ait listenin yanında şube rozeti görünür.
 
+**"Bütün şubeler" kafelerdir** (22 Aralık 2026, 0.132.0): mağaza ve yurt dışı şubesi (`kimlikZorunlu`,
+`src/lib/sube-tipi.ts`) ortak listeyi devralmaz. O şubede ortak listenin satırı, yanıtı, geçmişi, hatırlatması ve sabah
+e-postasında eksik satırı yoktur; yeni açılan mağaza ya da yurt dışı şubesi de kafenin listesiyle başlamaz. Mağazanın
+listesi Listeler'de şubesi seçilerek yazılır (alanın altında ipucu). Kural tek yerde: `src/lib/checklists.ts` ›
+`ortakListeSubeleri`; aşağıda "bütün şubelerin listesi" hep kafelerin listesidir. Mağazanın hesabı ortak listeyi adresle de
+açamaz.
+
 - Soldaki şube seçicisinde **tek şube** seçiliyken Kontrol listeleri, Bugün, zil ve Geçmiş o şubenin ve bütün
   şubelerin listelerini gösterir; **Tümü**'nde hepsi görünür.
 - **Şubesi belirlenmiş personel** (Kullanıcılar › kişi › Şube, docs/SUBE.md › Personel hesabının şubesi) panelde hep
   kendi şubesindedir: yalnız o şubenin ve bütün şubelerin listelerini görür ve doldurur. Kural sunucuda da uygulanır
   (`branchLockAllows`, 21 Kasım denetimi #10): başka şubenin listesi adresle (`/panel/kontrol/<id>`, eski yer imi ya
   da paylaşılan bağlantı) açılmaz, Kontrol listelerine döner; yanıt ve fotoğraf yüklemesi "Bu liste başka şubenin"
-  der, fotoğrafı da görünmez (§ 4). Şubesiz liste herkese açık kalır; yöneticiye ve şubesiz personele kilit yok.
+  der, fotoğrafı da görünmez (§ 4). Şubesiz liste kafelerin herkesine açık kalır; yöneticiye ve şubesiz personele kilit yok.
 - **Şubesiz personel** (ve şubesi pasife alınmış kafe personeli) mağaza ve yurt dışı şubesini "Tümü"de de görmez (KP-56,
-  14 Aralık 2026; [SUBE.md](SUBE.md#personel-hesabının-şubesi-16-kasım-2026) › kural b): o şubenin listesi ve bütün
-  şubelerin listesinin o şubedeki satırı çıkmaz, "Hangi şubenin listesi?" sorusunda o şubenin düğmesi yoktur, adresle
+  14 Aralık 2026; [SUBE.md](SUBE.md#personel-hesabının-şubesi-16-kasım-2026) › kural b): o şubenin listesi
+  çıkmaz, "Hangi şubenin listesi?" sorusunda o şubenin düğmesi yoktur, adresle
   açılmaz, yanıtı ve fotoğrafı reddedilir.
 - **Şubelerle sınırlı yönetici** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)) kendi şubelerinin listelerini açar,
-  düzenler ve doldurur. **Bütün şubelerin listesini okur ve kendi şubesinde doldurur, düzenleyemez ve silemez** (liste öbür
+  düzenler ve doldurur. **Bütün şubelerin listesini okur ve kendi kafesinde doldurur, düzenleyemez ve silemez** (liste öbür
   işletmelerin personeline de gider); şubeli listeyi şubesiz yapamaz. Başka şubenin kaydı adresle açılmaz, yanıtı ve
   fotoğrafı reddedilir.
 - Sabah e-postası işletmenin tamamı içindir: bütün şubelerin eksik listeleri birlikte gelir.
 - Migration 0058 karaoke odası maddesi olan listeleri Tuzla'ya bağladı; diğer listeler bütün şubelerin kaldı.
 - **Kayıt şube başına** (şube ayrımı, 27 Kasım 2026; migration 0101; [SUBE.md](SUBE.md#şube-sütunu-gelen-tablolar-parça-3)):
   günün kaydının şubesi var. Şubeli listenin kaydı listenin şubesindedir. **Bütün şubelerin listesini her şube kendi
-  kaydına doldurur**: tek şube seçiliyken liste o şubenin kaydını gösterir (öbür şubenin yanıtları görünmez); "Tümü"de her
-  açık fiziksel şubenin ayrı satırı vardır ("Marina · Kapanış", bağlantısı `/panel/kontrol/<id>?sube=marina`); online
+  kaydına doldurur** (kafeler; yukarıda): tek şube seçiliyken liste o şubenin kaydını gösterir (öbür şubenin yanıtları görünmez); "Tümü"de her
+  açık kafenin ayrı satırı vardır ("Marina · Kapanış", bağlantısı `/panel/kontrol/<id>?sube=marina`); online
   kanal seçiliyken yoktur. Doldurma ekranı kaydın şubesini her yanıtla gönderir; "Tümü"de birden çok şube açıkken şube
   seçilmeden açılırsa önce **"Hangi şubenin listesi?"** sorulur (sessizce Tuzla'ya yazılmaz). Kilitli personel kendi
   şubesinin kaydına yazar. Fotoğrafı kim görür, kapalı gün kanıtı ve personel e-postasının alıcısı kaydın şubesinden.
@@ -268,7 +275,10 @@ Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme).
   kimse vardiyada değilse vardiyası son 2 saatte biten ya da önümüzdeki 2 saatte başlayana (25 Kasım 2026: 14–22
   vardiyasında 22:00 kapanış hatırlatması az önce çıkana gider, o gün çalışmış sabahçıya değil); o da yoksa o gün o
   şubede çalışacak herkese. O gün için plan hiç yazılmadıysa eskisi gibi listeyi
-  doldurabilen etkin **personel**: şubeli listede o şubenin personeli ve şubesi boş personel (`alertRecipients`). Bütün
+  doldurabilen etkin **personel**: şubeli listede o şubenin personeli ve şubesi boş personel (`alertRecipients`). Mağazanın ve
+  yurt dışı şubesinin listesi yalnız o şubeye kilitli hesaplara ve planda olup o şubeyi gören yöneticiye gider; kafelerin
+  şubesiz personeli almaz, o şubelerin hesapları da kafelerin listesini almaz
+  ([ROLLER.md](ROLLER.md#mağaza-ile-kafelerin-ayrılığı)). Bütün
   şubelerin listesi şube başına uyarıdır (şube ayrımı, 27 Kasım 2026): her şubenin kaydı kendi vardiyasına gider, anahtar
   şubeyi taşır (`kontrol-eposta:{liste}@{şube}:…`). Tuvalet çizelgesi yalnız Tuzla'nın.
   Her kişiye kendi adresine tek e-posta (adresler birbirine görünmez); o çalışmadaki bütün uyarıları bir arada,

@@ -3,7 +3,9 @@
 // - ayarı olmayan şube bugünkü sabit saatleri okur (Tuzla, Marina; öbür şubede yok), okuma satır yazmaz;
 // - Şube ayarları › Hazır vardiyalar kaydı (saveShiftPresets) yalnız o şubenin satırını yazar; işlem geçmişine eski → yeni;
 //   değişiklik yoksa yazılmaz; ikisi kapatılınca şubede hazır vardiya yok (varsayılana dönmez);
-// - okunamayan saat, aynı saatli iki vardiya, online kanal, "Diğer şubeyle aynı" ve personel reddedilir.
+// - okunamayan saat, aynı saatli iki vardiya, online kanal, "Diğer şubeyle aynı" ve personel reddedilir;
+// - mağazanın ve yurt dışı şubesinin ekibi (docs/VARDIYA.md › Kişiler): yalnız o şubeye kilitli hesaplar ve şubelerinde o şube
+//   olan sınırlı yöneticiler; planda zaten olan kişi kalır; kafede liste bugünkü gibi.
 //
 // VARDIYA_SUBE_TEST_DATABASE_URL verilmezse atlanır (ör. postgres://postgres:postgres@localhost:5432/postgres). Test o
 // sunucuda kendi geçici veritabanını (lm_vardiya_sube_<pid>) açar, sonunda siler.
@@ -19,7 +21,7 @@ import postgres from "postgres";
 
 import { SHIFT_PRESET_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
-import { presetText, type ShiftPreset } from "../src/lib/vardiya";
+import { presetText, shiftAccountRefused, type ShiftPreset } from "../src/lib/vardiya";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -152,5 +154,39 @@ describe("hazır vardiya saatleri şube ayarı: veritabanında", { skip: !SERVER
       me = users.ali;
     }
     assert.deepEqual(await db.select().from(s.branchSettings), before, "hiçbir satır değişmedi");
+  });
+
+  test("mağazanın ekibi: ızgarada ve önerilerde yalnız mağazanın hesapları; kafenin hesabı yazılmaz, planda olan kalır; kafe aynı", async () => {
+    const store = await import("../src/server/vardiya/store");
+    await db.insert(s.branches).values({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 5, country: "KE", currency: "KES", locale: "en", businessType: "perakende" });
+    const hesap = async (name: string, role: "admin" | "manager" | "staff", branchId: string | null, kapsam: string[] = []) => {
+      const [u] = await db.insert(s.users).values({ email: `${name}@ornek.com`, name, passwordHash: "x", role, branchId, branchScoped: kapsam.length > 0 }).returning({ id: s.users.id });
+      if (kapsam.length) await db.insert(s.userBranchScopes).values(kapsam.map((b) => ({ userId: u.id, branchId: b })));
+      return u.id;
+    };
+    const id = {
+      satici: await hesap("Satıcı", "staff", "nairobi"),
+      mudur: await hesap("Mağaza müdürü", "manager", "nairobi"),
+      tuzlaci: await hesap("Tuzlacı", "staff", "tuzla"),
+      sorumlu: await hesap("Mağaza sorumlusu", "admin", null, ["nairobi"]),
+      kafeci: await hesap("Kafe sorumlusu", "admin", null, ["tuzla"]),
+    };
+    const HAFTA = "2026-11-23";
+    const hafta = async (b: string) => {
+      const w = await store.loadShiftWeek(db, { id: b, name: b }, HAFTA, { roster: true });
+      return { satir: w.rows.map((r) => r.name).sort(), oneri: w.others.map((p) => p.name).sort() };
+    };
+    assert.deepEqual(await hafta("nairobi"), { satir: ["Mağaza müdürü", "Satıcı"], oneri: ["Mağaza sorumlusu"] });
+    // Kafede değişmedi: şubesiz personel ızgarada, bütün şubeleri gören yönetici önerilerde
+    assert.deepEqual(await hafta("tuzla"), { satir: ["Ayşe", "Tuzlacı"], oneri: ["Ali", "Kafe sorumlusu"] });
+
+    const kaydet = (ref: string, name: string) => store.saveShiftWeek(db, me, { branchId: "nairobi", week: HAFTA, rows: [{ ref, name, cells: ["10-18", "", "", "", "", "", ""], seen: ["", "", "", "", "", "", ""] }] } as never);
+    for (const [k, ad] of [[users.ayse.id, "Ayşe"], [id.tuzlaci, "Tuzlacı"], [users.ali.id, "Ali"], [id.kafeci, "Kafe sorumlusu"]] as const) await assert.rejects(kaydet(`u:${k}`, ad), (e: Error) => e.message === shiftAccountRefused(ad), ad);
+    assert.equal((await db.select().from(s.shifts).where(eq(s.shifts.branchId, "nairobi"))).length, 0, "reddedilen kayıt yazılmaz");
+    assert.equal((await kaydet(`u:${id.satici}`, "Satıcı")).written, 1);
+    // Planda zaten olan kişi (kuraldan önce yazılmış) kalır: satırı görünür, yeniden kaydedilir
+    await db.insert(s.shifts).values({ date: "2026-11-24", branchId: "nairobi", personRef: `u:${users.ayse.id}`, userId: users.ayse.id, personName: "Ayşe", kind: "work", startMin: 600, endMin: 900 });
+    assert.deepEqual((await hafta("nairobi")).satir, ["Ayşe", "Mağaza müdürü", "Satıcı"]);
+    await assert.doesNotReject(kaydet(`u:${users.ayse.id}`, "Ayşe"));
   });
 });

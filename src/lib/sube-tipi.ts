@@ -487,6 +487,14 @@ export function kimlikZorunlu(sube: { country?: string | null; businessType?: st
 }
 
 /**
+ * Ekibi kendisine kilitli şubeler (`kimlikZorunlu`: mağaza ve yurt dışı şubesi): bildirim ve e-postaları kafelerin şubesiz
+ * personeline gitmez (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı)
+ */
+export function ekipSubeleri(branches: readonly { id: string; country?: string | null; businessType?: string | null }[]): Set<string> {
+  return new Set(branches.filter(kimlikZorunlu).map((b) => b.id));
+}
+
+/**
  * Kurulumda açılan şube hesabının adı: Türkçe şubede "Moda şubesi", İngilizce şubede yalnız şubenin adı (hesabın adı
  * İngilizce ekranlarda görünür). Var olan hesabın adı değişmez (Kullanıcılar'dan değiştirilir)
  */

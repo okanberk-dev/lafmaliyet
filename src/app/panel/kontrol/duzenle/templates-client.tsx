@@ -45,6 +45,7 @@ export function TemplatesClient({
   branches,
   defaultBranchId = "",
   ortakYok = false,
+  magazaVar = false,
 }: {
   templates: TemplateRow[];
   branches: readonly BranchOption[];
@@ -52,6 +53,8 @@ export function TemplatesClient({
   defaultBranchId?: string;
   /** Şubelerle sınırlı yönetici: yeni liste yalnız kendi şubelerinden birinin olur */
   ortakYok?: boolean;
+  /** Mağaza ya da yurt dışı şubesi var (şube alanının ipucu) */
+  magazaVar?: boolean;
 }) {
   const empty: TemplateDraft = { ...EMPTY_TEMPLATE, branchId: defaultBranchId };
   const router = useRouter();
@@ -163,6 +166,7 @@ export function TemplatesClient({
             errors={field ? { [field]: error! } : undefined}
             branches={branches}
             ortakYok={ortakYok}
+            magazaVar={magazaVar}
           />
           {error && !field ? (
             <Notice tone="bad" size="sm" live="assertive" title={error} />

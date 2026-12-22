@@ -11,7 +11,7 @@ import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 import { UserError } from "@/server/user-error";
 
 import { loadShiftPresets } from "./presets";
-import { shiftAccounts, shiftBranches, shiftCandidate } from "./store";
+import { shiftAccounts, shiftBranches, shiftCandidate, vardiyaSubesi } from "./store";
 
 /** Vardiya ekranı için: yazarak doldurma kullanılabilir mi ("on" | "nokey" | "off" | "cap"); anahtarın kendisi dönmez */
 export const shiftDraftState = async (now: Date = new Date()) => (await shiftDraftStatus(now)).state;
@@ -63,6 +63,7 @@ export async function draftShiftWeek(db: DB, me: { id: number }, raw: DraftWeekI
   if (!res.ok) throw new UserError(res.message);
   // Yeni kişi adı ızgarada olmayan etkin bir hesabınkiyse o hesabın satırı olur ("Kişi ekle" ile aynı)
   // Başka şubeye kilitli hesap önerilmez (şube kapsamı C P2-11; shiftCandidate)
-  const accounts = users.filter((u) => u.active && !seen.has(userRef(u.id)) && shiftCandidate(u, branch.id, goren)).map((u) => ({ id: u.id, name: u.name }));
+  const sube = await vardiyaSubesi(db, branch.id);
+  const accounts = users.filter((u) => u.active && !seen.has(userRef(u.id)) && shiftCandidate(u, sube, goren)).map((u) => ({ id: u.id, name: u.name }));
   return draftToCells(res.data, ctx, accounts);
 }

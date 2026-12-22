@@ -9,7 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { silinenAdi } from "@/lib/branches";
-import { listTitle, weekdaysText } from "@/lib/checklists";
+import { listTitle, ortakListeSubesi, weekdaysText } from "@/lib/checklists";
 import { num } from "@/lib/format";
 import { KAPSAM_METINLERI, kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
@@ -47,6 +47,8 @@ async function EditorContent({ params }: { params: PageProps<"/panel/kontrol/duz
   if (t.branchId !== null && !yoneticiSubeyiGorur(me, t.branchId)) notFound();
   // yönetici-kapsamı: genel ortak liste salt okunur
   const salt = kapsamliMi(me) && t.branchId === null;
+  // Ortak liste kafelerindir: kafesi olmayan sınırlı yöneticide yok
+  if (salt && !all.some(ortakListeSubesi)) notFound();
   // Etkin fiziksel şubeler; listenin şubesi pasife alındıysa o da seçenekte kalır
   const branches = all.filter((b) => b.kind === "fiziksel" && (b.active || b.id === t.branchId)).map((b) => ({ id: b.id, name: silinenAdi(b) }));
   const branchName = t.branchId ? all.find((b) => b.id === t.branchId)?.name : null;
@@ -75,7 +77,7 @@ async function EditorContent({ params }: { params: PageProps<"/panel/kontrol/duz
       {salt ? (
         <OrtakListe template={t} />
       ) : (
-        <TemplateEditor key={t.id} template={t} branches={branches} ortakYok={kapsamliMi(me)} />
+        <TemplateEditor key={t.id} template={t} branches={branches} ortakYok={kapsamliMi(me)} magazaVar={all.some((b) => b.active && !ortakListeSubesi(b))} />
       )}
     </>
   );
