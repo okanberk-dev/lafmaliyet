@@ -11,8 +11,8 @@ import { test } from "node:test";
 import { magazadaAcik, magazaMenusu, magazaYardimi, menuAdlari, metniCiz, yardimMagazasi } from "../src/app/panel/yardim/magaza-yardim";
 import { textOf } from "../src/app/panel/yardim/faq-build";
 import type { BranchRow } from "../src/lib/branches";
+import type { Role } from "../src/lib/constants";
 import { MAGAZA_YARDIM_METINLERI, magazaYardimMetinleri, YARDIM_ADIMLARI, YARDIM_EKRANLARI, YARDIM_GRUPLARI } from "../src/lib/perakende/yardim-metin";
-import type { Role } from "../src/lib/roles";
 import type { SubeDili } from "../src/lib/sube-tipi";
 
 const KOK = join(process.cwd(), "src");

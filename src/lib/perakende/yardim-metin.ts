@@ -448,7 +448,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         c: "{yol:/panel/magaza/urunler} ekranının üstünde **Mağazanın KDV'si** kutusunda **Varsayılan KDV oranı**'nı seçin; seçince kaydedilir. Seçilene dek kendi oranı olmayan ürün kasaya gitmez. Oranı farklı ürünün formunda **KDV oranı** seçin. Hangi ürünün hangi oranda olduğunu mali müşavirinize sorun.",
       },
       "ice-aktar": {
-        s: "Ürünleri Excel'den yüklemek",
+        s: "Ürünleri dosyadan yüklemek",
         c: `Ürünler ekranında **İçe aktar**. En kolayı **Kataloğu indir (.xlsx)**, dosyada düzeltmek ve geri yüklemektir. Her satırda stok kodu ya da barkod olmalı, yeni ürün ad ve fiyat ister. Boş hücre değeri değiştirmez, silmek için - yazın. Önce ne değişeceği gösterilir; **Uygula** demeden yazılmaz. Dosyada olmayan ürün olduğu gibi kalır. En çok ${DOSYA_MB} MB ve ${tr(ICE_AKTARMA_EN_COK)} satır. Yanlış yüklemeyi **Bu içe aktarmayı geri al** geri alır.`,
       },
       bugun: {
@@ -697,7 +697,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         c: "At the top of **Products**, in the **Store VAT** box, choose the **Default VAT rate**; it is saved as soon as you choose. Until you choose, products without their own rate aren't sent to the till. For a product with a different rate pick its **VAT rate** on the product form. Ask your accountant which rate each product needs.",
       },
       "ice-aktar": {
-        s: "Loading products from Excel",
+        s: "Loading products from a file",
         c: `In **Products** press **Import**. The easiest way is to use **Download catalogue (.xlsx)**, edit the file and upload it again. Each row needs a SKU or a barcode, and a new product needs a name and a price. An empty cell keeps the value; type - to remove it. You see what will change first, and nothing is written until you apply it. Products not in the file stay as they are. At most ${DOSYA_MB} MB and ${en(ICE_AKTARMA_EN_COK)} rows. **Undo this import** takes a wrong file back.`,
       },
       bugun: {

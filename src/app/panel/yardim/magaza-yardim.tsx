@@ -46,6 +46,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { branchFeatures } from "@/lib/branch-features";
 import type { BranchRow, BranchScope } from "@/lib/branches";
+import type { Role } from "@/lib/constants";
 import {
   type AdimKimligi,
   type MagazaYardimMetinleri,
@@ -55,7 +56,7 @@ import {
   type YardimKitlesi,
   yardimSuz,
 } from "@/lib/perakende/yardim-metin";
-import { canOpen, type Role } from "@/lib/roles";
+import { canOpen } from "@/lib/roles";
 import { isTuruOf, type SubeDili, type SubeTipi, ulkeOf } from "@/lib/sube-tipi";
 import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
