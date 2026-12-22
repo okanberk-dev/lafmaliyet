@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.131.0 (22 Aralık 2026)
+
+- Mağazada katalogda olmayan bir barkodu okuttuğunuzda okutma artık ürününü bekliyor. Ürünü sonradan eklediğinizde, barkodunu ürüne yazdığınızda ya da Excel ile yüklediğinizde okutma kendiliğinden o ürüne eşleşiyor; yeniden okutmanız gerekmiyor. Kaç okutmanın eşleştiği ürünün sayfasında ve yükleme sonucunda yazıyor.
+- Bitirilmiş ama onaylanmamış sayımda eşleşen okutma olursa sayım yeniden kasaya gidiyor ve fark yeniden hesaplanıyor. Onaylanmış belge değişmiyor; barkodun hangi belgede kaldığı ve stoğa girmediği size söyleniyor.
+- Barkodu yanlış ürüne yazdıysanız düzeltmeniz yeterli: belge hâlâ okutuluyorsa sonradan eşleşen okutmalar doğru ürüne geçiyor. Yüklemeyi geri alırsanız okutmalar yeniden beklemeye dönüyor.
+- Tanıttığınız ürün adetle satılmıyorsa (metre, kilo) okutma eşleşmiyor; kaydettiğinizde bunu ve ne yapmanız gerektiğini görüyorsunuz.
+- Belgedeki bilinmeyen barkodun yanında yönetici ve müdür için "Ürün ekle" düğmesi var: barkodu yazılmış yeni ürün formunu açıyor.
+
 ## 0.130.1 (22 Aralık 2026)
 
 - İşletme geneli haftalık özet yalnız Türk lirası şubelerinin kontrol listelerini sayıyor; yurt dışı şubesinin listeleri kendi haftalık özetinde.

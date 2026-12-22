@@ -423,6 +423,11 @@ export const magazaStokOkutmalari = pgTable(
     varisAt: timestamp("varis_at", { withTimezone: true }).notNull().defaultNow(),
     /** Bitirilmiş sayıma geç geldi (belge yeniden kasaya gitti) */
     gec: boolean("gec").notNull().default(false),
+    /**
+     * Okutulduğunda tanınmayan barkodun sonradan ürüne bağlandığı an (docs/MAGAZA-STOK.md › Bekleyen barkod). Boş: okutulurken
+     * eşleşti ya da hâlâ bekliyor. Barkodu üründen alınınca yalnız işaretli okutma yeniden eşlenir
+     */
+    baglandiAt: timestamp("baglandi_at", { withTimezone: true }),
   },
   (t) => [
     index("magaza_stok_okutmalari_belge_urun_idx").on(t.belgeId, t.urunId),

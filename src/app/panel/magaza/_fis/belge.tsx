@@ -8,6 +8,7 @@ import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
+import { UrunEkleBaglantisi } from "@/components/magaza/urun-ekle-baglantisi";
 import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
+import { can } from "@/lib/roles";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, fisBasligi, kasaStokDestegi, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
@@ -128,6 +130,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
           dil={k.dil}
           okuyucu={k.okuyucu}
           yetkili={yetkili}
+          urunEkle={can(k.me.role, "katalog.yonet")}
           tur={tur}
           tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
           belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
@@ -152,7 +155,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
       />
       {ust}
       {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
-      <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} />
+      <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} urunEkle={can(k.me.role, "katalog.yonet")} />
     </div>
   );
 }
@@ -201,7 +204,7 @@ function DurumKarti({ b, d, dil, yerel, kasa, numuneKasaEski }: { b: BelgeBaslig
 }
 
 /** Okutulan ürünler (ürün, nitelik, adet); uygulandıysa kasanın uygulamadığı satırlar nedeniyle üstte */
-function Urunler({ detay, dil, uygulandi }: { detay: BelgeDetayi; dil: SubeDili; uygulandi: boolean }) {
+function Urunler({ detay, dil, uygulandi, urunEkle }: { detay: BelgeDetayi; dil: SubeDili; uygulandi: boolean; urunEkle: boolean }) {
   const fm = fisMetinleri(dil);
   const sayi = (n: number) => n.toLocaleString(dil === "en" ? "en-GB" : "tr-TR");
   const satirlar = detay.satirlar.filter((x) => x.sayilan !== 0).sort((a, b) => a.ad.localeCompare(b.ad, dil));
@@ -266,9 +269,10 @@ function Urunler({ detay, dil, uygulandi }: { detay: BelgeDetayi; dil: SubeDili;
           <p className="text-sm text-ink-mute">{fm.bilinmeyenAciklama}</p>
           <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
             {detay.bilinmeyenler.map((x) => (
-              <li key={x.barkod} className="flex items-center gap-3 px-4 py-2">
+              <li key={x.barkod} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
                 <span className="min-w-0 flex-1 truncate font-mono text-sm text-ink">{x.barkod}</span>
                 <span className="shrink-0 font-semibold text-ink tabular-nums">{sayi(x.adet)}</span>
+                {urunEkle ? <UrunEkleBaglantisi barkod={x.barkod} dil={dil} /> : null}
               </li>
             ))}
           </ul>

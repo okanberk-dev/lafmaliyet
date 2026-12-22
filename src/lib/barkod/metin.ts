@@ -243,8 +243,8 @@ export const BARKOD_KALIPLARI: Readonly<Record<SubeDili, BarkodKaliplari>> = {
     kameraArtir: (ad) => `${ad}: bir artır`,
     kameraAdetDugmesi: (ad, n) => `${ad}: adet ${trSayi(n)}, değiştirmek için dokunun`,
     kameraAdetCok: (n) => `En çok ${trSayi(n)} yazılabilir`,
-    kameraBilinmeyenSayim: (kod) => `${kod} katalogda yok. Yine de sayıldı; yanlış okutulduysa geri alın`,
-    kameraBilinmeyenFis: (kod) => `${kod} katalogda yok. Bu satır dururken belge tamamlanamaz: ürünü ekleyin ya da okutmayı geri alın`,
+    kameraBilinmeyenSayim: (kod) => `${kod} katalogda yok. Yine de sayıldı: ürün eklenince kendiliğinden eşleşir; yanlış okutulduysa geri alın`,
+    kameraBilinmeyenFis: (kod) => `${kod} katalogda yok. Bu satır dururken belge tamamlanamaz: ürün eklenince kendiliğinden eşleşir; yanlış okutulduysa geri alın`,
     kameraArsivFis: (ad) => `${ad} arşivde. Bu satır dururken belge tamamlanamaz`,
   },
   en: {
@@ -254,8 +254,8 @@ export const BARKOD_KALIPLARI: Readonly<Record<SubeDili, BarkodKaliplari>> = {
     kameraArtir: (ad) => `${ad}: one more`,
     kameraAdetDugmesi: (ad, n) => `${ad}: quantity ${enSayi(n)}, tap to change`,
     kameraAdetCok: (n) => `The most you can enter is ${enSayi(n)}`,
-    kameraBilinmeyenSayim: (kod) => `${kod} isn't in the catalogue. It was counted anyway; undo it if it was scanned by mistake`,
-    kameraBilinmeyenFis: (kod) => `${kod} isn't in the catalogue. The document can't be completed while this line is on it: add the product or undo the scan`,
+    kameraBilinmeyenSayim: (kod) => `${kod} isn't in the catalogue. It was counted anyway and is matched automatically once the product is added; undo it if it was scanned by mistake`,
+    kameraBilinmeyenFis: (kod) => `${kod} isn't in the catalogue. The document can't be completed while this line is on it: it is matched automatically once the product is added; undo the scan if it was a mistake`,
     kameraArsivFis: (ad) => `${ad} is archived. The document can't be completed while this line is on it`,
   },
 };

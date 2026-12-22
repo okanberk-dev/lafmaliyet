@@ -18,6 +18,7 @@ import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
 import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { can } from "@/lib/roles";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { acilisUyarisi, beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
 import { sayimYeri } from "@/server/perakende/ic-depo";
@@ -114,6 +115,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
           dil={k.dil}
           okuyucu={k.okuyucu}
           yetkili={beklenenGorur(k.me.role)}
+          urunEkle={can(k.me.role, "katalog.yonet")}
           belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: belge.kapsam, kategoriler: belge.kategoriler, acilis: belge.acilis, okutmayaAcik: belge.okutmayaAcik }}
           dosyadan={belge.acilis && belge.durum === "sayiliyor" && beklenenGorur(k.me.role)}
         />
@@ -140,7 +142,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(para ? { para } : {})} />
       ) : null}
       {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
-      {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} /> : null}
+      {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} /> : null}
     </div>
   );
 }

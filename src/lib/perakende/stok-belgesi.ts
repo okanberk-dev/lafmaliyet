@@ -531,6 +531,22 @@ export const okutmaGonderimiSemasi = z
 export type OkutmaGonderimiGirdisi = z.input<typeof okutmaGonderimiSemasi>;
 export type OkutmaGonderimi = z.output<typeof okutmaGonderimiSemasi>;
 
+/**
+ * Ürün tanıtılınca (yeni ürün, barkod ya da birim değişikliği, içe aktarma) bekleyen okutmaların sonucu: ürüne bağlanan okutma,
+ * belge ve ürün sayısı; `kapali` kapanmış (onaylandı, uygulandı) belgede kalıp stoğa girmeyen kodlar (`kapaliFazla`: listeye
+ * sığmayanlar); `adetsiz` ürünü adetle satılmadığı (metre, kilo) için eşleşmeyip açık belgede bekleyen kodlar (yoksa alan
+ * yok). Adet, beklenen ve stok yoktur (kör sayım)
+ */
+export interface EslesmeSonucu {
+  okutma: number;
+  belge: number;
+  urun: number;
+  kapali: { barkod: string; belgeId: number; tur: BelgeTuru }[];
+  kapaliFazla: number;
+  adetsiz?: string[];
+  adetsizFazla?: number;
+}
+
 /** Okutmanın normalleştirilmiş barkodu (katalogla eşleşen hal; kasanın `barkodYaz`'ı) */
 export function okutmaBarkodu(ham: string | null | undefined): string | null {
   return barkodYaz(aramaMetni(ham));

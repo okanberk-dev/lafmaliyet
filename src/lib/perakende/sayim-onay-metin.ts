@@ -223,7 +223,7 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     suzgecAciklama: {
       sayilmayan: "Kapsamda olup hiç okutulmayan ürünler: onayda Değiştirme ya da Sıfırla seçilir.",
       iki_kez: "Aynı bölümde aynı ürün iki ayrı cihazdan okutulmuş: iki kişi aynı rafı saymış olabilir.",
-      bilinmeyen: "Katalogda olmayan barkodlar: stoğa girmez. Ürünü kataloğa ekleyip saymaya devam edebilirsiniz.",
+      bilinmeyen: "Katalogda olmayan barkodlar: stoğa girmez. Onaydan önce ürünü kataloğa ekleyin ya da barkodunu tanıtın: okutma kendiliğinden eşleşir, sayım yeniden kasaya gider. Yeniden okutmak gerekmez.",
       kasada_yok: "Kasada karşılığı olmayan ürünler: kasa bu satırları uygulamaz.",
       uygulanmadi: "Kasanın uygulamadığı satırlar ve nedeni.",
     },
@@ -412,7 +412,7 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     suzgecAciklama: {
       sayilmayan: "Products in scope that were never scanned: choose Keep or Set to zero when approving.",
       iki_kez: "The same product was scanned in the same section from two devices: two people may have counted the same shelf.",
-      bilinmeyen: "Barcodes that aren't in the catalogue: they don't go into stock. Add the product to the catalogue and reopen the count.",
+      bilinmeyen: "Barcodes that aren't in the catalogue: they don't go into stock. Before approving, add the product to the catalogue or give it this barcode: the scan is matched automatically and the count goes back to the till. No need to scan again.",
       kasada_yok: "Products with no match at the till: the till won't apply these lines.",
       uygulanmadi: "Lines the till didn't apply, with the reason.",
     },
