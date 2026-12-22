@@ -200,6 +200,12 @@ export const notificationRecipients = pgTable("notification_recipients", {
    * şube kimliği gönderimde yok sayılır
    */
   branchIds: text("branch_ids").array().notNull().default(sql`'{}'::text[]`),
+  /**
+   * Adresi işletme geneli onun olmayan, şubelerle sınırlı bir yönetici yazdı (docs/ROLLER.md): adresin e-postası yalnız
+   * `branchIds` şubelerinin; işletme geneli bölümler ve sistem uyarıları gitmez. Hesabı olmayan adreste kişiye bakılamadığı
+   * için satırda durur; işletme geneli onun olan yönetici adresin şubelerini yeniden seçince kalkar
+   */
+  branchOnly: boolean("branch_only").notNull().default(false),
   createdAt: createdAt(),
 });
 

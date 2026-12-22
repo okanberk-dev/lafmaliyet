@@ -51,9 +51,9 @@ export function blockReasonOf(account: { role: Role; active: boolean } | null | 
 
 /**
  * E-postanın içeriği kimin verisi: "firma" bütün şubeler (yurt dışı dahil) ve sistem uyarıları; değilse yalnız verilen
- * şubeler. `isletme`: işletme geneli (şubesiz, Türk lirası) kayıtlar da var
+ * şubeler
  */
-export type AliciHedefi = "firma" | { subeler: readonly string[]; isletme?: boolean };
+export type AliciHedefi = "firma" | { subeler: readonly string[] };
 
 /** Adresin hesabı: rolü, etkin mi ve şubelerle sınırlı yöneticiyse kapsamı (değilse null) */
 export interface AliciHesabi {
@@ -64,13 +64,14 @@ export interface AliciHesabi {
 
 /**
  * Hesap bu e-postayı alır mı: önce `blockReasonOf`; şubelerle sınırlı yönetici (K19) firmaya giden e-postayı hiç almaz, şubeye
- * bağlı e-postayı yalnız bütün şubeleri onunsa, işletme geneli kayıt taşıyanı yalnız işletme geneli de onunsa alır
+ * bağlı e-postayı yalnız bütün şubeleri onunsa alır. İşletme geneli onun değilse e-postası işletme geneli bölümler olmadan
+ * kurulur (digestGroups `yalnizSube`), bütün Türk lirası kasaları seçili olsa da
  */
 export function aliciRetNedeni(hesap: AliciHesabi | null | undefined, hedef: AliciHedefi): BlockReason | null {
   const ret = blockReasonOf(hesap);
   const k = hesap?.kapsam;
   if (ret || !k || !kapsamliMi(k)) return ret;
-  if (hedef === "firma" || (hedef.isletme && !k.anaIsletme)) return "kapsamli";
+  if (hedef === "firma") return "kapsamli";
   return hedef.subeler.length > 0 && hedef.subeler.every((id) => k.subeKapsami!.includes(id)) ? null : "kapsamli";
 }
 
@@ -206,7 +207,7 @@ export interface DigestGroup {
   /** "Türk lirası şubeleri" grubu: işletme geneli kayıtlar dahil, yabancı para birimli kasanın hiçbir kaydı yok (yalnız varsa) */
   ana?: true;
   /**
-   * Grubun adresleri işletme geneli onun olmayan, şubelerle sınırlı yöneticilerin: e-postaya işletme geneli bölüm (şubesiz ödeme
+   * Grubun adresleri işletme geneli onun olmayan, şubelerle sınırlı yöneticilerin (hesabı ya da yazdığı adres): e-postaya işletme geneli bölüm (şubesiz ödeme
    * ve fatura, zam, günlük işler) girmez (yalnız varsa)
    */
   yalnizSube?: true;
@@ -226,10 +227,11 @@ export const ANA_GRUP_NOTU = "Türk lirası şubelerinin ve işletme genelinin e
  * açık değilse adres hiçbir gruba girmez (kapsamı sessizce "bütün şubeler"e genişlemez; Hatırlatıcılar'daki satırı bunu
  * söyler, branchesClosed). Sıra: bütün şubeler önce, sonra `ana`, sonra kasaların sırası. Sabah özeti `tills` olarak ana para
  * birimindeki kasaları verir (P6, toplamaSubeleri): başka para birimli şubeye bağlı adres o şubenin ayrı e-postasını alır
- * (PN09, src/lib/ozet-para.ts yabanciOzetGruplari). `yalnizSube`: şubeye bağlı grupta işletme geneli bölümleri görmeyecek adres
+ * (PN09, src/lib/ozet-para.ts yabanciOzetGruplari). `yalnizSube`: işletme geneli bölümleri görmeyecek adres
+ * (hesabı, ya da satırın `branchOnly`si); bütün kasalar seçili olsa da kendi şubelerinin grubunda (şubeleri yazılı)
  */
 export function digestGroups(
-  rows: readonly { email: string; branchIds: readonly string[] }[],
+  rows: readonly { email: string; branchIds: readonly string[]; branchOnly?: boolean }[],
   tills: readonly { id: string }[],
   o: { yabanciKasaVar?: boolean; yalnizSube?: (email: string) => boolean } = {},
 ): DigestGroup[] {
@@ -237,9 +239,9 @@ export function digestGroups(
   for (const r of rows) {
     if (branchesClosed(r.branchIds, tills)) continue;
     const ids = tills.filter((t) => r.branchIds.includes(t.id)).map((t) => t.id);
-    const branchIds = ids.length === 0 || ids.length === tills.length ? [] : ids;
+    const yalnizSube = ids.length > 0 && (!!r.branchOnly || !!o.yalnizSube?.(r.email));
+    const branchIds = ids.length === 0 || (ids.length === tills.length && !yalnizSube) ? [] : ids;
     const ana = !branchIds.length && r.branchIds.length > 0 && !!o.yabanciKasaVar;
-    const yalnizSube = branchIds.length > 0 && !!o.yalnizSube?.(r.email);
     const key = `${ana ? "ana" : branchIds.join(",")}${yalnizSube ? "|yalniz" : ""}`;
     const g = groups.get(key) ?? { branchIds, emails: [], ...(ana ? { ana: true as const } : {}), ...(yalnizSube ? { yalnizSube: true as const } : {}) };
     g.emails.push(r.email);

@@ -10,7 +10,7 @@ import { priceLoss } from "@/lib/calc/price-loss";
 import { cariHints, upcomingWithCari } from "@/lib/cari/upcoming";
 import { digestItemBranch, scopeUpcoming, type InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
-import { allDroppedSentence, ANA_GRUP_ADI, ANA_GRUP_NOTU, digestGroups, digestItemInGroup, droppedListText, droppedLogSuffix, emailKey, hasFirmDigestGroup, type DigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
+import { allDroppedSentence, ANA_GRUP_ADI, ANA_GRUP_NOTU, digestItemInGroup, droppedListText, droppedLogSuffix, emailKey, hasFirmDigestGroup, type DigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
 import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
 import { epostaMarkasi, kapsaminMarkasi, markaliGonderen } from "@/lib/eposta-marka";
 import { categoryName } from "@/lib/invoice-categories";
@@ -44,7 +44,7 @@ import {
   type DigestInvoices,
   type DigestPrices,
 } from "./digest-template";
-import { activeDigestEmails, activeDigestRecipients, adresHedefi, sendableRecipients, sinirliAdresler } from "./recipients";
+import { activeDigestEmails, activeDigestRecipients, adresHedefi, sabahGruplari, sendableRecipients } from "./recipients";
 import { isEmailConfigured, resolveFrom, sendEmail, sendFailureText } from "./resend";
 import { loadNotifySettings } from "./settings";
 
@@ -479,9 +479,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const foreignIds = new Set(foreignTills.map((b) => b.id));
   const trFresh = foreignIds.size ? fresh.filter((f) => !foreignIds.has(itemBranch(f.item) ?? "")) : fresh;
   // Şubeleri açıkça yazılmış adres (K19): yabancı kasa varken "Türk lirası şubeleri" grubu; işletme geneli onun olmayan, şubelerle
-  // sınırlı yöneticinin adresi (docs/ROLLER.md) işletme geneli bölümleri olmayan şube e-postasını alır
-  const sinirli = await sinirliAdresler(db, recipientRows.map((r) => r.email));
-  const recipientGroups = digestGroups(recipientRows, tills, { yabanciKasaVar: foreignTills.length > 0, yalnizSube: (e) => sinirli.get(emailKey(e))?.anaIsletme === false });
+  // sınırlı yöneticinin adresi (docs/ROLLER.md; hesabı ya da yazdığı adres) işletme geneli bölümleri olmayan şube e-postasını alır
+  const recipientGroups = await sabahGruplari(db, recipientRows, tills, foreignTills.length > 0);
   const subeleri = new Map(recipientRows.map((r) => [emailKey(r.email), r.branchIds]));
   // Firmaya giden grup yoksa şubesiz kalemler (işletme geneli, şubesi seçilmemiş) şube gruplarına gider; kaçmasın
   const hasFirmGroup = hasFirmDigestGroup(recipientGroups);

@@ -3,9 +3,9 @@ import "server-only";
 import { and, arrayContained, arrayContains, arrayOverlaps, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import { isAnaAdmin } from "@/lib/asil-yonetici";
-import { aliciRetNedeni, emailKey, splitByBlocked, type AliciHedefi, type AliciHesabi, type BlockReason, type DroppedRecipient, type RecipientList } from "@/lib/notify-recipients";
+import { aliciRetNedeni, digestGroups, emailKey, splitByBlocked, type AliciHedefi, type AliciHesabi, type BlockReason, type DigestGroup, type DroppedRecipient, type RecipientList } from "@/lib/notify-recipients";
 import { CASH_REPORT_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, type BranchRow, type BranchScope, isKume, kumeIdleri, tillBranches, toplamaSubeleri } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, isKume, kumeIdleri, tillBranches } from "@/lib/branches";
 import { kapsamKiskaci, kapsamliHesapMi, kapsamliMi, oturumKapsami, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { istekTutucusu } from "@/server/auth/istek-tutucusu";
 import { resolveForTills } from "@/server/branch-settings";
@@ -85,14 +85,13 @@ export async function sinirliAdresler(db: Reader, emails: readonly string[]): Pr
 }
 
 /**
- * Bildirim adresinin sabah e-postasının hedefi: şubesi yazılmamışsa firmanın; bütün Türk lirası kasaları yazılıysa onların ve
- * işletme genelinin; değilse yazılı kasaların (kapanmış ya da silinmiş şube sayılmaz). `kutuk`: süzülmemiş kütük
+ * Bildirim adresinin sabah e-postasının hedefi: şubesi yazılmamışsa firmanın; değilse yazılı kasaların (kapanmış ya da silinmiş
+ * şube sayılmaz). `kutuk`: süzülmemiş kütük
  */
 export function adresHedefi(branchIds: readonly string[], kutuk: readonly BranchRow[]): AliciHedefi {
   if (!branchIds.length) return "firma";
   const acik = tillBranches(kutuk).filter((t) => branchIds.includes(t.id));
-  const ana = toplamaSubeleri(kutuk);
-  return { subeler: acik.length ? acik.map((t) => t.id) : branchIds, isletme: ana.length > 0 && ana.every((t) => branchIds.includes(t.id)) };
+  return { subeler: acik.length ? acik.map((t) => t.id) : branchIds };
 }
 
 /**
@@ -119,28 +118,46 @@ export async function loadRecipientsInScope(db: Reader, scope: BranchScope) {
   return db.select().from(s.notificationRecipients).where(recipientScopeWhere(scope)).orderBy(asc(s.notificationRecipients.createdAt));
 }
 
-/** Etkin bildirim adresleri (sabah e-postası, bekçi uyarısı, deneme): eklenme sırasıyla */
+/**
+ * Bütün işletmenin e-postasının etkin adresleri (sistem uyarısı, deneme): eklenme sırasıyla. İşletme geneli onun olmayan sınırlı
+ * yöneticinin yazdığı adres (`branchOnly`) yok: ona yalnız şubelerinin sabah e-postası gider
+ */
 export async function activeDigestEmails(db: Reader = getDb()): Promise<string[]> {
-  return (await activeDigestRecipients(db)).map((r) => r.email);
+  return (await activeDigestRecipients(db)).filter((r) => !r.branchOnly).map((r) => r.email);
 }
 
-/** Etkin bildirim adresleri ve şubeleri (boş = bütün şubeler; sabah e-postası şubeye bağlı adrese ayrı gider) */
-export async function activeDigestRecipients(db: Reader = getDb()): Promise<{ email: string; branchIds: string[] }[]> {
-  return db
-    .select({ email: s.notificationRecipients.email, branchIds: s.notificationRecipients.branchIds })
+/**
+ * Sabah e-postasının alıcı grupları, gönderimin ve önizlemenin ortak kuralı (digestGroups): işletme geneli onun olmayan, şubelerle
+ * sınırlı yöneticinin hesabının adresi de satırın `branchOnly`si gibi yalnız şubelerinin e-postasını alır
+ */
+export async function sabahGruplari(db: Reader, rows: Awaited<ReturnType<typeof activeDigestRecipients>>, tills: readonly { id: string }[], yabanciKasaVar: boolean): Promise<DigestGroup[]> {
+  const sinirli = await sinirliAdresler(db, rows.map((r) => r.email));
+  return digestGroups(rows, tills, { yabanciKasaVar, yalnizSube: (e) => sinirli.get(emailKey(e))?.anaIsletme === false });
+}
+
+/**
+ * Etkin bildirim adresleri ve şubeleri (boş = bütün şubeler; sabah e-postası şubeye bağlı adrese ayrı gider). `branchOnly`:
+ * adresi işletme geneli onun olmayan sınırlı yönetici yazdı, yalnız şubelerinin e-postası gider
+ */
+export async function activeDigestRecipients(db: Reader = getDb()): Promise<{ email: string; branchIds: string[]; branchOnly?: true }[]> {
+  const rows = await db
+    .select({ email: s.notificationRecipients.email, branchIds: s.notificationRecipients.branchIds, branchOnly: s.notificationRecipients.branchOnly })
     .from(s.notificationRecipients)
     .where(eq(s.notificationRecipients.active, true))
     .orderBy(s.notificationRecipients.createdAt);
+  return rows.map(({ branchOnly, ...r }) => (branchOnly ? { ...r, branchOnly } : r));
 }
 
 /**
  * Açık şubelerin kasa raporu alıcıları tek listede (şube başına ayar; "aynı" şubeler aynı listeyi verir, adres bir kez).
- * `all`: e-postası kapalı şubenin listesi de (açılınca giderdi); değilse yalnız e-postası açık şubelerinki
+ * `all`: e-postası kapalı şubenin listesi de (açılınca giderdi); değilse yalnız e-postası açık şubelerinki. `gorunen`: yalnız
+ * isteğin kişisinin gördüğü şubelerinki (şubelerle sınırlı yönetici; öbür hesaplarda hepsi)
  */
-async function cashRecipientLists(db: Reader, o: { all: boolean }): Promise<string[]> {
+async function cashRecipientLists(db: Reader, o: { all: boolean; gorunen?: boolean }): Promise<string[]> {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const r of (await resolveForTills(CASH_REPORT_GROUP, db)).values()) {
+  for (const [subeId, r] of await resolveForTills(CASH_REPORT_GROUP, db)) {
+    if (o.gorunen && !satirGorunur(subeId)) continue;
     if (!o.all && !r.value.emailEnabled) continue;
     for (const e of r.value.recipients) {
       if (seen.has(emailKey(e))) continue;
@@ -154,15 +171,17 @@ async function cashRecipientLists(db: Reader, o: { all: boolean }): Promise<stri
 /**
  * Adres hangi listelerde: herhangi bir şubenin kasa raporu alıcıları (e-posta kapalı olsa da: açılınca giderdi),
  * sabah e-postasının bildirim adresleri (duraklatılmış satır da: açılınca giderdi). Büyük-küçük harf fark etmez.
+ * `gorunen`: isteğin kişisi şubelerle sınırlı yöneticiyse yalnız onun gördüğü adresler (recipientScopeWhere) ve onun
+ * kasalarının listeleri: adresin başka şubenin ya da firmanın listesinde olduğu ona söylenmez
  */
-export async function listsWithEmail(email: string, db: Reader = getDb()): Promise<RecipientList[]> {
+export async function listsWithEmail(email: string, db: Reader = getDb(), o: { gorunen?: boolean } = {}): Promise<RecipientList[]> {
   const key = emailKey(email);
   const [cash, digest] = await Promise.all([
-    cashRecipientLists(db, { all: true }),
+    cashRecipientLists(db, { all: true, gorunen: o.gorunen }),
     db
       .select({ id: s.notificationRecipients.id })
       .from(s.notificationRecipients)
-      .where(eq(sql`lower(${s.notificationRecipients.email})`, key))
+      .where(and(eq(sql`lower(${s.notificationRecipients.email})`, key), o.gorunen ? recipientScopeWhere(ALL_BRANCHES) : undefined))
       .limit(1),
   ]);
   const out: RecipientList[] = [];

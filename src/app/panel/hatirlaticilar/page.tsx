@@ -26,11 +26,11 @@ import { areaScope, branchScope, sharedShownFor } from "@/server/branch-scope";
 import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadUpcoming, recentNotifications } from "@/server/notify/digest";
+import { kisininKapsamTipi } from "@/server/ekran-tipi";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { adresHedefi, blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipients";
 import { DEFAULT_FROM, isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadWeeklyPanel } from "@/server/weekly/send";
-import { kapsamSubeTipi } from "@/lib/branch-features";
 
 import { PaymentsBranchArea } from "./branch-area";
 import { RemindersClient } from "./reminders-client";
@@ -142,7 +142,7 @@ async function RemindersContent() {
 
   return (
     <RemindersClient
-      tip={kapsamSubeTipi(scope.scope, scope.branches)}
+      tip={kisininKapsamTipi(scope.scope, scope.branches)}
       scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} hidden={sharedHidden} />}
       branches={{
         options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: silinenAdi(b) })),
@@ -158,7 +158,7 @@ async function RemindersContent() {
       laterInvoices={laterInvoices}
       covered={covered}
       reminders={reminders.map((r) => ({ ...r, lastDoneAt: r.lastDoneAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString() }))}
-      recipients={recipients.map((r) => ({ id: r.id, email: r.email, name: r.name, active: r.active, blocked: blocked.get(emailKey(r.email)) ?? null, branchIds: r.branchIds, branchClosed: branchesClosed(r.branchIds, tillBranches(allBranches)),
+      recipients={recipients.map((r) => ({ id: r.id, email: r.email, name: r.name, active: r.active, blocked: blocked.get(emailKey(r.email)) ?? null, branchIds: r.branchIds, ...(ortak && r.branchOnly ? { yalnizSube: true } : {}), branchClosed: branchesClosed(r.branchIds, tillBranches(allBranches)),
         // Başka para birimli şubeye bağlı adres (P6): o şubenin payı henüz gitmez, bildirim günlüğüne yazılır
         foreignNote: foreignBranchNote(r.branchIds, toplamaSubeleri(allBranches), yabanciKasalar(allBranches)),
       }))}
@@ -177,7 +177,7 @@ async function RemindersContent() {
       settings={settings}
       // Yöneticilerin adları şubelerle sınırlı yöneticiye gitmez
       weekly={weekly && sinirli ? { ...weekly, recipients: [] } : weekly}
-      sinirli={sinirli ? { isletme: ortak, onizleme: ortak || !tumuMu(scope.scope) } : null}
+      sinirli={sinirli ? { isletme: ortak, onizleme: ortak || !tumuMu(scope.scope) || toplamaSubeleri(allBranches).length > 0 } : null}
       sirketTipi={sirket.companyType}
       paymentList={paymentList ? { ...paymentList, payer } : null}
     />

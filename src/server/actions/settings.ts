@@ -45,7 +45,7 @@ const numKey = z.number().finite();
 async function listNotice(user: { name: string; email: string; role: Role; active: boolean }): Promise<string | null> {
   const reason = blockReasonOf(user);
   if (!reason) return null;
-  const lists = await listsWithEmail(user.email);
+  const lists = await listsWithEmail(user.email, undefined, { gorunen: true });
   return lists.length ? userListNotice(user, reason, lists) : null;
 }
 
@@ -58,7 +58,7 @@ async function listNotice(user: { name: string; email: string; role: Role; activ
  */
 async function oldAddressListNotice(user: { name: string; email: string }, blocked: boolean, why: "rename" | "delete"): Promise<string | null> {
   if (!blocked) return null;
-  const lists = await listsWithEmail(user.email);
+  const lists = await listsWithEmail(user.email, undefined, { gorunen: true });
   return lists.length ? oldAddressNotice(user, lists, why) : null;
 }
 const settingsSchema = z.object({

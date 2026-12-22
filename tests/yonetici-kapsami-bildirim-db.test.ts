@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -156,9 +156,9 @@ describe("Yöneticinin şube kapsamı: bildirimler, sabah özeti, zil, Ayarlar",
     await admin?.end();
   });
 
-  const signIn = async (k: Key, cerez: string | null = null) => {
+  const signIn = async (k: Key | number, cerez: string | null = null) => {
     jar = new Jar();
-    const [u] = await db.select().from(s.users).where(eq(s.users.id, ids[k]));
+    const [u] = await db.select().from(s.users).where(eq(s.users.id, typeof k === "number" ? k : ids[k]));
     await dal.startSession(u);
     if (cerez !== null) jar.set(BRANCH_COOKIE, cerez);
     reqHeaders = new Headers({ "next-action": "test" });
@@ -350,6 +350,81 @@ describe("Yöneticinin şube kapsamı: bildirimler, sabah özeti, zil, Ayarlar",
     assert.doesNotMatch(nairobi, /IZ-tuzla|IZ-marina|IZ-ortak/);
     assert.deepEqual(metni(BASE.l.email), [], "firmaya giden e-posta sınırlı yöneticiye gitmez");
     await db.delete(s.notificationRecipients).where(eq(s.notificationRecipients.email, BASE.l.email));
+  });
+
+  test("sınırlı yöneticinin eklediği hesapsız adres: yalnız onun şubelerinin e-postası; işletme geneli bölümler ve sistem uyarısı gitmez", async () => {
+    const r = await import("../src/server/actions/reminders");
+    const { runReminderDigest } = await import("../src/server/notify/digest");
+    const { sendSystemEmail } = await import("../src/server/jobs/alerts");
+    // İki kafesi var, online kanalı yok: işletme geneli onun değil (yurt dışı kasa varken de)
+    const [iki] = await db.insert(s.users).values({ name: "İpek Kişi", email: "iki@ornek.com", role: "admin", branchId: null, branchScoped: true, passwordHash: "x" }).returning({ id: s.users.id });
+    await db.insert(s.userBranchScopes).values(["tuzla", "marina"].map((branchId) => ({ userId: iki.id, branchId })));
+    const yeni = async (e: string) => (await adresler()).get(e)!;
+    const eklenen = ["ek-tuzla@ornek.com", "ek-iki@ornek.com", "iki@ornek.com", "ek-ana@ornek.com", "ek-acik@ornek.com"];
+    await signIn("t");
+    await gecer(r.addRecipient("ek-tuzla@ornek.com", null), "tek şubeli");
+    await signIn(iki.id, ALL_BRANCHES);
+    await gecer(r.addRecipient("ek-iki@ornek.com", null), "iki kafeli");
+    await gecer(r.addRecipient("iki@ornek.com", null), "kendi hesabının adresi");
+    assert.deepEqual((await yeni("ek-iki@ornek.com")).branchIds, ["tuzla", "marina"]);
+    const onizleme = await gecer(r.previewDigest(), "iki kafenin önizlemesi");
+    assert.match(onizleme.html, /IZ-marina ödeme/);
+    assert.doesNotMatch(onizleme.html, /IZ-ortak|IZ-nairobi/);
+    await signIn("n");
+    await gecer(r.addRecipient("ek-ana@ornek.com", null), "işletme geneli onun olan");
+    // Bütün şubeleri gören yöneticinin şubeye bağladığı adres bugünkü gibi; duraklatıp açmak da değiştirmez
+    await signIn("genel");
+    await gecer(r.addRecipient("ek-acik@ornek.com", null), "genel");
+    const acikId = (await yeni("ek-acik@ornek.com")).id;
+    await gecer(r.setRecipientBranches(acikId, ["marina"]), "genel bağlar");
+    for (const on of [false, true]) await gecer(r.setRecipientActive(acikId, on), "genel duraklatır, açar");
+
+    const gonder = async () => {
+      await db.delete(s.notificationLog);
+      giden = [];
+      assert.equal((await runReminderDigest("cron")).status, "sent");
+      return (email: string) => giden.filter((m) => m.to.includes(email)).map((m) => `${m.subject}\n${m.text}\n${m.html}`);
+    };
+    let metni = await gonder();
+    for (const [e, sube] of [["ek-tuzla@ornek.com", /IZ-tuzla ödeme/], ["ek-iki@ornek.com", /IZ-marina ödeme/], ["iki@ornek.com", /IZ-marina ödeme/]] as const) {
+      const [m, ...baska] = metni(e);
+      assert.equal(baska.length, 0, `${e}: tek e-posta`);
+      assert.match(m, sube, e);
+      assert.match(m, /işletme geneli kayıtlar \(ortak ödemeler/, `${e}: kapsam notu`);
+      assert.doesNotMatch(m, /IZ-ortak|IZ-nairobi/, `${e}: işletme geneli yok`);
+    }
+    assert.match(metni("ek-ana@ornek.com")[0], /IZ-ortak ödeme/, "işletme geneli onun olan yöneticinin adresi");
+    assert.match(metni("ek-acik@ornek.com")[0], /IZ-ortak eşitleme hatası/, "genel yöneticinin bağladığı adres bugünkü gibi");
+
+    // Sistem uyarısı bütün işletmenin: sınırlı yöneticinin eklediği adrese gitmez, öbür adresler bugünkü gibi
+    const ortam = { VERCEL_ENV: process.env.VERCEL_ENV, NODE_ENV: process.env.NODE_ENV };
+    Object.assign(process.env, { VERCEL_ENV: "production" });
+    try {
+      giden = [];
+      assert.equal(await sendSystemEmail([{ key: "deneme:1", title: "Deneme uyarısı", body: "Ayrıntı" }]), "sent");
+    } finally {
+      for (const [k, v] of Object.entries(ortam)) if (v === undefined) delete (process.env as Record<string, string | undefined>)[k];
+    }
+    const uyari = giden.flatMap((m) => m.to);
+    for (const e of ["ek-tuzla@ornek.com", "ek-iki@ornek.com", "iki@ornek.com"]) assert.ok(!uyari.includes(e), `${e}: sistem uyarısı gitmez`);
+    for (const e of ["firma@ornek.com", "ek-ana@ornek.com", "ek-acik@ornek.com", "tuzla-adres@ornek.com"]) assert.ok(uyari.includes(e), `${e}: sistem uyarısı bugünkü gibi`);
+
+    // Şubesini seçmek ve yeniden açmak da aynı kural; genel yönetici şubelerini yeniden seçerse adres genel kurala döner
+    await signIn(iki.id);
+    await gecer(r.setRecipientBranches(acikId, ["tuzla"]), "sınırlı yönetici bağlar");
+    await gecer(r.setRecipientActive(adres.tuzla, false), "duraklatır");
+    await gecer(r.setRecipientActive(adres.tuzla, true), "yeniden açar");
+    metni = await gonder();
+    for (const e of ["ek-acik@ornek.com", "tuzla-adres@ornek.com"]) assert.doesNotMatch(metni(e)[0], /IZ-ortak|IZ-marina/, e);
+    await signIn("genel");
+    await gecer(r.setRecipientBranches(adres.tuzla, ["tuzla"]), "genel yeniden seçer");
+    metni = await gonder();
+    assert.match(metni("tuzla-adres@ornek.com")[0], /IZ-ortak eşitleme hatası/);
+
+    for (const e of eklenen) await db.delete(s.notificationRecipients).where(eq(s.notificationRecipients.email, e));
+    // Eylemlerin geçmiş satırları sonraki testlerin saydığı kişi ve kayıtlara karışmasın
+    await db.delete(s.activityLog).where(like(s.activityLog.action, "Bildirim adresi%"));
+    await db.delete(s.users).where(eq(s.users.id, iki.id));
   });
 
   test("zil: sınırlı yöneticide yalnız kendi şubelerinin satırları; genel yöneticide hepsi", async () => {

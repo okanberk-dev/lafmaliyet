@@ -32,7 +32,7 @@ import {
   type UpcomingItem,
 } from "@/lib/reminders";
 import { METHOD_LABEL, type CariMethod } from "@/lib/cari/balance";
-import { ANA_GRUP_ADI, digestGroups, digestItemInGroup, digestPreviewGroup, emailKey, hasFirmDigestGroup, recipientRefusal, type DigestGroup } from "@/lib/notify-recipients";
+import { ANA_GRUP_ADI, digestItemInGroup, digestPreviewGroup, emailKey, hasFirmDigestGroup, recipientRefusal, type DigestGroup } from "@/lib/notify-recipients";
 import { digestItemBranch } from "@/lib/upcoming-scope";
 import { pastMonthLogSuffix, type MonthEffect } from "@/lib/cari/months";
 import { reminderUnchanged } from "@/lib/recent-paid";
@@ -69,7 +69,7 @@ import {
 } from "@/server/notify/digest";
 import { loadDigestExtras } from "@/server/notify/digest-extras";
 import type { DigestBox } from "@/server/notify/digest-template";
-import { activeDigestRecipients, adresHedefi, blockedAccounts, sinirliAdresler } from "@/server/notify/recipients";
+import { activeDigestRecipients, adresHedefi, blockedAccounts, sabahGruplari, sinirliAdresler } from "@/server/notify/recipients";
 import { loadNotifySettings, saveNotifySettings, type NotifySettings } from "@/server/notify/settings";
 
 import { logActivity } from "./log";
@@ -675,6 +675,12 @@ async function yeniAdresSubeleri(email: string, me: CurrentUser): Promise<string
   return ids;
 }
 
+/**
+ * Adresi yazan, işletme geneli onun olmayan sınırlı yönetici mi (docs/BILDIRIMLER.md › Şubelerle sınırlı yöneticinin adresi): adres
+ * hesapsız olsa da yalnız şubelerinin e-postasını alır, işletme geneli bölümler ve sistem uyarıları gitmez
+ */
+const yalnizSubeYazari = (me: CurrentUser) => kapsamliMi(me) && !me.anaIsletme;
+
 export async function addRecipient(email: string, name: string | null) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
@@ -690,7 +696,7 @@ export async function addRecipient(email: string, name: string | null) {
     // Sabah e-postasında ödemeler, fatura tutarları ve maliyet var: personel hesabının adresi alıcı olamaz, pasif hesaba
     // gitmez (E-53; kasa alıcılarıyla aynı kural). Gönderim de aynı kuralla süzer
     await refuseBlocked(e, branchIds);
-    await db.insert(s.notificationRecipients).values({ email: e, name: n, branchIds });
+    await db.insert(s.notificationRecipients).values({ email: e, name: n, branchIds, branchOnly: yalnizSubeYazari(me) });
     await logActivity(me, "Bildirim adresi eklendi", e);
     refresh();
     return null;
@@ -708,7 +714,7 @@ export async function setRecipientActive(id: number, active: boolean) {
       // Yeniden açılan adres de: personel ya da pasif hesabınsa açılmaz (gönderimde zaten düşerdi)
       if (r) await refuseBlocked(r.email, r.branchIds);
     }
-    await db.update(s.notificationRecipients).set({ active: on }).where(eq(s.notificationRecipients.id, rid));
+    await db.update(s.notificationRecipients).set({ active: on, ...(on && yalnizSubeYazari(me) ? { branchOnly: true } : {}) }).where(eq(s.notificationRecipients.id, rid));
     refresh();
     return null;
   });
@@ -737,7 +743,7 @@ export async function setRecipientBranches(id: number, branchIds: string[]) {
     const ids = hepsi ? [] : tills.filter((t) => wanted.includes(t.id)).map((t) => t.id);
     // Şubelerle sınırlı yöneticinin adresi yalnız onun şubelerine bağlanır (firmaya giden e-posta ona hiç gitmez)
     if ((await sinirliAdresler(getDb(), [onceki.email])).size) await refuseBlocked(onceki.email, ids);
-    const [r] = await getDb().update(s.notificationRecipients).set({ branchIds: ids }).where(eq(s.notificationRecipients.id, rid)).returning({ email: s.notificationRecipients.email });
+    const [r] = await getDb().update(s.notificationRecipients).set({ branchIds: ids, branchOnly: yalnizSubeYazari(me) }).where(eq(s.notificationRecipients.id, rid)).returning({ email: s.notificationRecipients.email });
     if (!r) throw new UserError("Adres bulunamadı (sayfayı yenileyin)");
     const names = ids.map((b) => tills.find((t) => t.id === b)?.name ?? b);
     await logActivity(me, "Bildirim adresinin şubesi", `${r.email} · ${names.length ? names.join(", ") : "Bütün şubeler"}`);
@@ -822,14 +828,17 @@ export async function previewDigest() {
     const group = digestPreviewGroup(scope, tills);
     if (kapsamliMi(me)) {
       // Şubelerle sınırlı yönetici (K19; docs/BILDIRIMLER.md): firmaya giden e-postanın önizlemesi hiç yok. "Tümü"de, işletme
-      // geneli onunsa "Türk lirası şubeleri" grubununki; tek şubede o şubeninki, işletme geneli onun değilse o bölümler olmadan
-      if (!group && !me.anaIsletme) throw new UserError(KAPSAM_METINLERI.tr.API);
-      const grup: OnizlemeGrubu = group ? { branchIds: [group.id], name: group.name, ...(me.anaIsletme ? {} : { yalnizSube: true }) } : { branchIds: [], ana: true, name: ANA_GRUP_ADI };
+      // geneli onunsa "Türk lirası şubeleri" grubununki; tek şubede o şubeninki. İşletme geneli onun değilse o bölümler
+      // olmadan, "Tümü"de Türk lirası kasalarının hepsiyle (digestGroups `yalnizSube`)
+      const onun = group ? [group] : tills.filter((t) => yoneticiSubeyiGorur(me, t.id));
+      if (!me.anaIsletme && !onun.length) throw new UserError(KAPSAM_METINLERI.tr.API);
+      const grup: OnizlemeGrubu =
+        !group && me.anaIsletme ? { branchIds: [], ana: true, name: ANA_GRUP_ADI } : { branchIds: onun.map((t) => t.id), name: onun.map((t) => t.name).join(", "), ...(me.anaIsletme ? {} : { yalnizSube: true }) };
       // şube-ayrımı: eposta.firma
       return withBranchScope(ALL_BRANCHES, () => digestPreview(grup, true, tam));
     }
     // Firmaya giden alıcı grubu yoksa şubesiz kalemler şube gruplarına gider (gönderimle aynı kural: runReminderDigest)
-    const hasFirmGroup = hasFirmDigestGroup(digestGroups(await activeDigestRecipients(), tills, { yabanciKasaVar: yabanciKasalar(branches).length > 0 }));
+    const hasFirmGroup = hasFirmDigestGroup(await sabahGruplari(getDb(), await activeDigestRecipients(), tills, yabanciKasalar(branches).length > 0));
     // Gerçek gönderim gibi "Tümü"yle okur, şubenin grubu gönderimin kuralıyla süzülür (runReminderDigest): önceden Marina
     // seçiliyken önizlemenin zam tutarı ve ek kutuları Marina'nın görünümünden hesaplanıyordu (denetim 21 Kasım #18)
     // şube-ayrımı: eposta.firma

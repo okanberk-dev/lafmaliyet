@@ -1,0 +1,1 @@
+ALTER TABLE "notification_recipients" ADD COLUMN "branch_only" boolean DEFAULT false NOT NULL;

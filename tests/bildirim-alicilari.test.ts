@@ -212,7 +212,7 @@ test("Hesabım: personel giriş e-postasını bir listedeki adrese çeviremez, k
   const lists = read("src/server/notify/recipients.ts");
   const fn = lists.slice(lists.indexOf("export async function listsWithEmail"), lists.indexOf("export async function blockedRecipientsNow"));
   // Kasa alıcıları şube başına (docs/SUBE.md › Şube başına ayarlar): bütün açık şubelerin listeleri, kapalıyken de
-  assert.match(fn, /cashRecipientLists\(db, \{ all: true \}\)/);
+  assert.match(fn, /cashRecipientLists\(db, \{ all: true, gorunen: o\.gorunen \}\)/);
   assert.match(fn, /cash\.some\(\(e\) => emailKey\(e\) === key\)/);
   assert.doesNotMatch(fn, /emailEnabled|active/);
 });

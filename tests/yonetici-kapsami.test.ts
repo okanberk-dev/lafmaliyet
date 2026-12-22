@@ -737,13 +737,21 @@ test("U14 sabah özetinin grupları (K19): açıkça bağlı adres yurt dışı 
     { branchIds: ["tuzla"], emails: ["a@ornek.com"] },
     { branchIds: ["tuzla"], emails: ["b@ornek.com"], yalnizSube: true },
   ]);
+  // İşletme geneli onun olmayan yöneticinin yazdığı adres (branchOnly) ve hesabı: bütün kasalar seçili olsa da kendi şubelerinin
+  // grubunda, yabancı kasa varken de yokken de
+  const hepsi = [{ email: "a@ornek.com", branchIds: ["tuzla", "marina"] }, { email: "b@ornek.com", branchIds: ["tuzla", "marina"], branchOnly: true }, { email: "c@ornek.com", branchIds: ["tuzla", "marina"] }];
+  for (const yabanciKasaVar of [true, false])
+    assert.deepEqual(digestGroups(hepsi, kasalar, { yabanciKasaVar, yalnizSube: (e) => e.startsWith("c@") }), [
+      { branchIds: [], emails: ["a@ornek.com"], ...(yabanciKasaVar ? { ana: true } : {}) },
+      { branchIds: ["tuzla", "marina"], emails: ["b@ornek.com", "c@ornek.com"], yalnizSube: true },
+    ]);
 });
 
-test("U15 sınırlı yöneticinin adresi: firmaya giden e-posta hiç; şubeninki yalnız onunsa; işletme geneli yalnız o da onunsa", () => {
+test("U15 sınırlı yöneticinin adresi: firmaya giden e-posta hiç; şubeninki yalnız onunsa", () => {
   const hesap = (kapsam: KapsamKisisi | null, active = true) => ({ role: "admin" as const, active, kapsam });
   assert.equal(aliciRetNedeni(hesap(N), "firma"), "kapsamli");
-  assert.equal(aliciRetNedeni(hesap(N), { subeler: ["tuzla", "marina"], isletme: true }), null);
-  assert.equal(aliciRetNedeni(hesap(IKI), { subeler: ["tuzla", "marina"], isletme: true }), "kapsamli");
+  assert.equal(aliciRetNedeni(hesap(N), { subeler: ["tuzla", "marina"] }), null);
+  assert.equal(aliciRetNedeni(hesap(IKI), { subeler: ["tuzla", "marina"] }), null, "işletme geneli onun değil: e-postası o bölümler olmadan");
   assert.equal(aliciRetNedeni(hesap(IKI), { subeler: ["tuzla"] }), null);
   assert.equal(aliciRetNedeni(hesap(IKI), { subeler: ["tuzla", "nairobi"] }), "kapsamli");
   assert.equal(aliciRetNedeni(hesap(L), { subeler: ["tuzla"] }), "kapsamli");

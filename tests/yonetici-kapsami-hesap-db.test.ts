@@ -299,6 +299,33 @@ describe("Yöneticinin şube kapsamı: hesaplar, personel, şubeler", { skip: !S
     await db.delete(s.userTokens);
   });
 
+  test("hesap bildirimi: adresin başka şubenin ya da firmanın listesinde olduğu sınırlı yöneticiye söylenmez; kendi şubesinin listesi ve genel yönetici bugünkü gibi", async () => {
+    const [p] = await db.select().from(s.users).where(eq(s.users.id, ids["p-tuzla"]));
+    const pasif = async (k: Key) => {
+      await signIn(k);
+      const r = await gecer<{ notice: string | null }>(hesap.setUserActive(p.id, false), `${k} pasif`);
+      await gecer(hesap.setUserActive(p.id, true), `${k} aktif`);
+      return r.notice;
+    };
+    const kasaListesi = (branchId: string) => db.insert(s.branchSettings).values({ branchId, grp: "kasa.rapor", value: { emailEnabled: true, recipients: [p.email] }, updatedBy: "x" });
+    try {
+      await db.insert(s.notificationRecipients).values({ email: p.email, branchIds: [] });
+      await kasaListesi("nairobi");
+      assert.equal(await pasif("t"), null, "firmanın adresi ve başka şubenin kasa listesi");
+      assert.match((await pasif("genel")) ?? "", /kasa raporu alıcıları ve sabah e-postasının bildirim adresleri/, "genel yönetici bugünkü gibi");
+      await db.update(s.notificationRecipients).set({ branchIds: ["tuzla", "marina"] });
+      assert.equal(await pasif("t"), null, "başka şubeye de bağlı adres");
+      await db.update(s.notificationRecipients).set({ branchIds: ["tuzla"] });
+      assert.match((await pasif("t")) ?? "", /sabah e-postasının bildirim adresleri arasında/, "kendi şubesinin adresi");
+      await db.delete(s.notificationRecipients);
+      await kasaListesi("tuzla");
+      assert.match((await pasif("t")) ?? "", /kasa raporu alıcıları arasında/, "kendi kasasının listesi");
+    } finally {
+      await db.delete(s.notificationRecipients);
+      await db.delete(s.branchSettings);
+    }
+  });
+
   // ---------------------------------------------------------------- Personel
 
   test("Maaşlar: öbür şubenin kişisi kimlikle açılmaz, değişmez, silinmez; kendi kişisi değişir; bağlantı öbür hesaba kurulmaz", async () => {
