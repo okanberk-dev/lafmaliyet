@@ -14,7 +14,7 @@ export const KORUNAN_TERIMLER: readonly string[] = [
 
 /** Çevrilmeyen marka, ürün ve biçim adları; tek başına görünür metin olabilir */
 export const MARKALAR: readonly string[] = [
-  "AsilPOS", "Asil", "ModPOS", "Paraşüt", "Trendyol", "Yemeksepeti", "Getir", "Pavo", "Sodexo", "Multinet", "Ticket", "Edenred", "eTIMS", "KRA", "Claude", "PDF",
+  "AsilPOS", "Asil", "Paraşüt", "Trendyol", "Yemeksepeti", "Getir", "Pavo", "Sodexo", "Multinet", "Ticket", "Edenred", "eTIMS", "KRA", "Claude", "PDF",
   "CSV", "QR", "WhatsApp", "iPhone", "iPad", "Safari", "Chrome", "Android", "Windows", "POS", "Türkçe", "English", "TR", "EN", "USB", "HEIC", "JPG", "PNG", "Enter", "Esc", "Ctrl", "K",
   "KB", "MB", "sha256", "KES", "USD", "Google", "Authenticator", "Tuzla", "Marina", "Affogato", "laffogato", "laffogato.net", "net", "Bluetooth", "Edge", "Opera", "Firefox",
 ];

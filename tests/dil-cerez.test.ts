@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import vm from "node:vm";
 
+import { ESKI_INDIR_YOLU } from "../src/lib/asilpos/eski-adlar";
 import { DIL_CEREZI, DIL_SCRIPT, dilCereziMetni, girisOncesiYol, OTURUM_DILI_CEREZI, oturumDiliCereziMetni } from "../src/lib/dil/cerez";
 
 /** Dil çerezleri (docs/DIL.md › Ortak cihaz): giriş sayfasının dili cihazın, panelin dili kişinindir; ikisi karışmaz */
@@ -17,7 +18,7 @@ const GIRIS_EN = `${DIL_CEREZI}=en`;
 const OTURUM_EN = `${OTURUM_DILI_CEREZI}=en`;
 
 test("girişten önceki sayfalar cihazın giriş dilini, panel oturumun dilini okur", () => {
-  for (const y of ["/giris", "/giris/iki-adim", "/davet", "/yonetim/giris", "/yonetim/parola", "/asilpos/indir/abc", "/lafpos/indir/abc"]) {
+  for (const y of ["/giris", "/giris/iki-adim", "/davet", "/yonetim/giris", "/yonetim/parola", "/asilpos/indir/abc", `${ESKI_INDIR_YOLU}/abc`]) {
     assert.ok(girisOncesiYol(y), y);
     assert.equal(lang(y, GIRIS_EN), "en", y);
     assert.equal(lang(y, OTURUM_EN), "tr", `${y}: oturumun dili burada okunmaz`);

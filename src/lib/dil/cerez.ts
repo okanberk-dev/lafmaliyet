@@ -7,6 +7,8 @@
  * - `ladmin-dil-oner`: "Hesabınızda da bu dil kullanılsın mı?" sorusu, düğmeyi bu girişte kullanan kişiye bir kez.
  */
 
+import { ESKI_INDIR_YOLU } from "@/lib/asilpos/eski-adlar";
+
 import { DILLER, VARSAYILAN_DIL, type Dil } from "./index";
 
 export const DIL_CEREZI = "ladmin-dil";
@@ -17,7 +19,7 @@ export const DIL_CEREZI_SANIYE = 365 * 24 * 60 * 60;
 export const DIL_ONERI_SANIYE = 10 * 60;
 
 /** Girişten önceki sayfalar: dilleri cihazın çerezinden */
-const GIRIS_YOLLARI = ["/giris", "/davet", "/yonetim/giris", "/yonetim/parola", "/asilpos/indir", "/lafpos/indir"] as const;
+const GIRIS_YOLLARI = ["/giris", "/davet", "/yonetim/giris", "/yonetim/parola", "/asilpos/indir", ESKI_INDIR_YOLU] as const;
 export const girisOncesiYol = (pathname: string): boolean => GIRIS_YOLLARI.some((y) => pathname === y || pathname.startsWith(`${y}/`));
 
 /** Düğmenin tarayıcıda yazdığı çerez (betik okuyabilsin diye HttpOnly değil) */
