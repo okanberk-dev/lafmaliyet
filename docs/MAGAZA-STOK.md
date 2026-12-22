@@ -218,7 +218,7 @@ Uçlar yalnız AsilPOS'un imzasıyla (şubenin kasa anahtarı, sorgu imzaya gire
 
 | Uç | Dosya | İş |
 | --- | --- | --- |
-| `GET /api/panel/pos/stok/belgeler?sube=&kasa=&v=1&devam=` | `src/app/api/panel/pos/stok/belgeler/route.ts` | Kasaya düşen belgeler: `kasada` sayımlar ve `onaylandi` belgeler (önce mal kabul ve çıkış, onay anına göre; sonra sayım), açık sayım ve mal kabullerin yalnız başlığı, şubenin işareti; 1 MB'ı aşacak sayfada `devam` imleci, her sayfada en az bir belge. Verilen belgeye ilk çeken kasanın kimliği ve çekildiği an yazılır; başka kasanın çektiği belge görünmez (adaylar kilitlenir: aynı anda çeken iki kasadan yalnız biri alır) |
+| `GET /api/panel/pos/stok/belgeler?sube=&kasa=&v=1&devam=` | `src/app/api/panel/pos/stok/belgeler/route.ts` | Kasaya düşen belgeler: `kasada` sayımlar ve `onaylandi` belgeler (önce mal kabul ve çıkış, onay anına göre; sonra sayım), açık sayım, mal kabul ve taslak stok çıkışlarının yalnız başlığı (depodaki belgede deponun adı `yer`; depo transferi girmez), şubenin işareti; 1 MB'ı aşacak sayfada `devam` imleci, her sayfada en az bir belge. Verilen belgeye ilk çeken kasanın kimliği ve çekildiği an yazılır; başka kasanın çektiği belge görünmez (adaylar kilitlenir: aynı anda çeken iki kasadan yalnız biri alır) |
 | `POST …/stok/belge/sonuc` | `…/stok/belge/sonuc/route.ts` | Sayımın kasada hesaplanan farkı (beklenen, fark, sayılmayan, kasada yok); belge incelemeye geçer |
 | `POST …/stok/belge/durum` | `…/stok/belge/durum/route.ts` | Kasa sayımı bekletiyor ya da yeniden hesaplatıyor (`yeniden_hesap`, `egitim_degisti`) |
 | `POST …/stok/belge/uygulandi` | `…/stok/belge/uygulandi/route.ts` | Kasa belgeyi stoğa uyguladı (uygulanmayan satırlar nedenleriyle); gelen bakiyeler aynı kipin özetine işlenir |

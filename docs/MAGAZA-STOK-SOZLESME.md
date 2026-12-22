@@ -67,8 +67,8 @@ KP-20 birleşince ana dala girer).
 | yanıt (panel → kasa) | `stok: { isaret, v }` | `isaret`: metin, 1–32 karakter, `[0-9A-Za-z_-]`; `v`: panelin bildiği en yüksek sözleşme seviyesi (`1`; `numune`'u bilen panelde `2`; depoları bilen panelde `3`) | yalnız şube `perakende` ve `stok` açıkken; belge hiç yokken `isaret: "0"` | `stok` yoksa (kafe şubesi, eski panel ya da okunamadı): kasa belge çekmez, yeni özet göndermez; bekleyen bildirimler kendi kurallarıyla gider. `stok` var ama `v` yoksa ya da tam sayı değilse kasa `1` sayar |
 
 - `isaret` şubenin belgelerindeki en büyük `surum`dur; kasa yalnız eşitliğe bakar. Belge kasanın işini gerektiren duruma
-  geçince (`kasada`, `onaylandi`), kasanın işi kalkınca (iptal, geri çekme, saymaya devam, geç gelen okutma) ve sayım ya da
-  mal kabul açılıp kapanınca (KP-55) değişir. Tek tek okutmada değişmez. Depo eklemek, adını değiştirmek ya da arşivlemek
+  geçince (`kasada`, `onaylandi`), kasanın işi kalkınca (iptal, geri çekme, saymaya devam, geç gelen okutma) ve sayım, mal
+  kabul ya da stok çıkışı açılıp kapanınca (KP-55) değişir. Tek tek okutmada değişmez. Depo eklemek, adını değiştirmek ya da arşivlemek
   işareti değiştirmez.
 - Panel `stok`'a şubenin zaten okunan satırından karar verir; stok belgesi tablolarını yalnız perakende şubede okur.
   **Tuzla'nın ve Marina'nın bağlantı sorusu ve yanıtı bayt bayt aynıdır; sorularında stok tablosu okunmaz.** Okunamazsa
@@ -88,7 +88,7 @@ panelin bağlantı yanıtındaki `v`'nin küçüğü), `devam` (isteğe bağlı:
 | `isaret` | metin | evet | listenin işareti; kasa işini bitirince "işlendi" diye saklar | kasa yanıtı okumaz |
 | `depolar` | dizi, en çok 100 | hayır (yalnız `v` 3 ve üstünde) | şubenin bütün iç depoları `{ id, ad, kod, aktif }`, arşivdekiler dahil (`aktif: false`); her sayfada. Kasa belgeleri işlemeden önce kendi depo listesine yazar; listede olmayanı silmez | kasa depo listesine dokunmaz |
 | `belgeler` | dizi | evet | kasanın işi olan belgeler: `kasada` sayımlar ve `onaylandi` belgeler; önce mal kabul ve çıkış, sonra sayım, her grupta eskisi önce | kasa yanıtı okumaz |
-| `acik` | dizi | hayır | açık sayım ve mal kabullerin başlığı `{ id, tur, kapsam, acildi }` (KP-55; mal kabulde `kapsam` yok); adet ve beklenen yok (kör sayım) | kasada açık belge görünmez |
+| `acik` | dizi | hayır | açık belgelerin başlığı `{ id, tur, kapsam, yer, acildi }` (KP-55): `sayim` (sayılıyor), `mal_kabul` ve `cikis` (taslak). `kapsam` yalnız sayımda (`tam`, `bolum`); `yer` isteğe bağlı, belgenin iç deposunun adı (en çok 60 karakter; Mağaza'daki belgede yok). Adet ve beklenen yok (kör sayım). Kasa bilmediği türü atlar | kasada açık belge görünmez; `yer` yokken belge yersiz görünür (eski panel) |
 | `devam` | metin, en çok 64 | hayır | sonraki sayfanın imleci: 1 MB'a sığmayan belge kaldı; kasa onu sorguda `devam` diye geri yollar, sıra aynı kalır | son sayfa |
 
 Belge (`belgeler[]`); bozuk belge atlanır ve kasa durum bildirir, öbür belgeler işlenir:
@@ -345,12 +345,12 @@ Ortak alanlara ek olarak sonuç, durum ve uygulandı `belge` (belgenin `id`'si),
 
 - **Belge durumları** (KP-46a): sayım `sayiliyor`, `kasada`, `incelemede`, `onaylandi`, `uygulandi`, `iptal`,
   `geri_cekildi`; mal kabul ve çıkış `taslak`, `onaylandi`, `uygulandi`, `iptal`, `geri_cekildi`. Kasaya yalnız `kasada` ve
-  `onaylandi` gider; `sayiliyor` ve `taslak` belgenin yalnız başlığı `acik`'te. İptal onaydan önce, geri çekme onaydan
+  `onaylandi` gider; `sayiliyor` ve `taslak` belgenin yalnız başlığı `acik`'te (depo transferi hariç). İptal onaydan önce, geri çekme onaydan
   sonra ve uygulamadan önce yapılır; ikisi de nedenlidir ve stoğa etkisizdir.
 - **Belgenin kasa sütunları:** `kasa_kimligi` (belgeyi ilk çeken kasanın kimliği; anahtar değil, sır belge tablosuna
   girmez), `surum` (şubenin ortak artan dizisinden; belge kasanın işini gerektiren duruma geçişte (`kasada`, `onaylandi`)
   ve kasanın işini kaldıran ya da açık listeyi değiştiren her olayda (iptal, geri çekme, saymaya devam, geç gelen okutma,
-  sayımın ya da mal kabulün açılıp kapanması) yeni değer alır; `incelemede` ve `uygulandi` geçişi ve `durum` bildirimi
+  sayımın, mal kabulün ya da stok çıkışının açılıp kapanması) yeni değer alır; `incelemede` ve `uygulandi` geçişi ve `durum` bildirimi
   sürümü değiştirmez),
   `egitim` (kasanın bildirdiği), `cekildi_at` (listenin belgeyi son verdiği an; ekranda "Kasa aldı").
 - **Bağlantı ucu** (`src/app/api/panel/pos/baglanti/route.ts`): `stok` alanına zaten okunan şube satırından karar verir;

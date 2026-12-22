@@ -105,7 +105,8 @@ export interface BelgeListesi {
   /** Şubenin bütün depoları, kimliğe göre (yalnız konuşulan seviye 3 ve üstünde; altında null: yanıta alan girmez) */
   depolar: KasaDeposu[] | null;
   belgeler: Record<string, unknown>[];
-  acik: { id: number; tur: string; kapsam?: string; acildi: string }[];
+  /** Açık belgelerin başlığı; `yer` belgenin iç deposunun adı (Mağaza'daki belgede yok) */
+  acik: { id: number; tur: string; kapsam?: string; yer?: string; acildi: string }[];
   devam: string | null;
 }
 
@@ -118,11 +119,13 @@ const ZARF_PAYI = 2048;
  * (`devam`: son verilen belgenin sıra anahtarı); her sayfada en az bir belge. Verilen belgeye kasa kimliği (ilk çeken) ve
  * çekildiği an yazılır; sürüm ve işaret değişmez. Adaylar `for update` ile kilitlenir (kilit sırası şube → belge): aynı anda
  * çeken iki kasadan ikincisi birincinin işlemini bekler, satır yeniden denetlenir ve birincinin aldığı belge ikinciye
- * verilmez ("ilk çeken alır"). Açık sayım ve mal kabullerin yalnız başlığı (kör sayım: adet ve beklenen yok). Tek işlem; şube
- * perakende ve stok açık değilse `perakende_degil`. `v` konuşulan seviye: 2'den küçükse `numune` nedenli çıkış, 3'ten küçükse
- * depo transferi ve depolu belge verilmez (kilitlenmez, kasa kimliği yazılmaz; sözleşme › Sürüm uyumu): kasa seviyesini
- * yükseltince listeyi yeniden çeker ve alır. Seviye 3 ve üstünde her sayfada şubenin bütün depoları (`depolar`, arşivdekiler
- * dahil; baytı sayfanın bütçesinden düşülür), adaylardan SONRA aynı işlemde okunur: verilen her belgenin deposu listededir
+ * verilmez ("ilk çeken alır"). Açık sayım, mal kabul ve taslak stok çıkışlarının yalnız başlığı (kör sayım: adet ve beklenen
+ * yok), depodaki belgede deponun adıyla; kasa bilmediği türü ve alanı atlar, bu yüzden başlık konuşulan seviyeye bağlı değil.
+ * Depo transferi kasadan okutulmaz, listeye girmez. Tek işlem; şube perakende ve stok açık değilse `perakende_degil`. `v`
+ * konuşulan seviye: 2'den küçükse `numune` nedenli çıkış, 3'ten küçükse depo transferi ve depolu belge verilmez
+ * (kilitlenmez, kasa kimliği yazılmaz; sözleşme › Sürüm uyumu): kasa seviyesini yükseltince listeyi yeniden çeker ve alır.
+ * Seviye 3 ve üstünde her sayfada şubenin bütün depoları (`depolar`, arşivdekiler dahil; baytı sayfanın bütçesinden
+ * düşülür), adaylardan SONRA aynı işlemde okunur: verilen her belgenin deposu listededir
  */
 export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnahtari | null, db: DB = getDb(), v = 1): Promise<BelgeListesi> {
   return db.transaction(async (tx) => {
@@ -153,14 +156,15 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
       .map((b) => ({ b, k: siraAnahtari(b) }))
       .filter((x) => !devam || siraKarsilastir(x.k, devam) > 0)
       .sort((x, y) => siraKarsilastir(x.k, y.k));
+    const dp = s.magazaDepolari;
     const acik = (
       await tx
-        .select({ id: t.id, tur: t.tur, kapsam: t.kapsam, acildi: t.acildiAt })
+        .select({ id: t.id, tur: t.tur, kapsam: t.kapsam, yer: dp.ad, acildi: t.acildiAt })
         .from(t)
-        .where(and(eq(t.branchId, subeId), or(and(eq(t.tur, "sayim"), eq(t.durum, "sayiliyor")), and(eq(t.tur, "mal_kabul"), eq(t.durum, "taslak")))))
+        .leftJoin(dp, eq(dp.id, t.depoId))
+        .where(and(eq(t.branchId, subeId), or(and(eq(t.tur, "sayim"), eq(t.durum, "sayiliyor")), and(inArray(t.tur, ["mal_kabul", "cikis"]), eq(t.durum, "taslak")))))
         .orderBy(asc(t.id))
-    ).map((r) => ({ id: r.id, tur: r.tur, ...(r.tur === "sayim" && r.kapsam ? { kapsam: r.kapsam } : {}), acildi: r.acildi.toISOString() }));
-    const dp = s.magazaDepolari;
+    ).map((r) => ({ id: r.id, tur: r.tur, ...(r.tur === "sayim" && r.kapsam ? { kapsam: r.kapsam } : {}), ...(r.yer ? { yer: r.yer } : {}), acildi: r.acildi.toISOString() }));
     const depolar = depoSeviyede(v)
       ? (
           await tx

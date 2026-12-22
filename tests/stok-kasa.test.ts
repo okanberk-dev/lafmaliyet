@@ -39,7 +39,8 @@ import {
   stokSeviyesiCoz,
   type OlaylarGovdesi,
 } from "../src/lib/perakende/stok-kasa";
-import { CIKIS_NEDENLERI } from "../src/lib/perakende/stok-belgesi";
+import { DEPO_AD_EN_COK } from "../src/lib/perakende/ic-depo";
+import { BELGE_TURLERI, CIKIS_NEDENLERI } from "../src/lib/perakende/stok-belgesi";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -110,6 +111,14 @@ test("numune (S-14): yalnız seviyesi 2 ve üstü olan kasaya; seviye bilinmiyor
     sozlesme.includes(`\`v\` (konuşulan sözleşme seviyesi: 1 … ${STOK_SOZLESME_SEVIYESI})`),
     "gövde seviyesi aralığı",
   );
+});
+
+test("açık belgeler (KP-55): sözleşmedeki türler panelin sakladığı adlarla, `yer` deponun ad sınırıyla; depo transferi yok", () => {
+  const satir = read("docs/MAGAZA-STOK-SOZLESME.md").split("\n").find((x) => x.startsWith("| `acik` |"));
+  assert.ok(satir, "acik satırı");
+  assert.ok(satir.includes("`{ id, tur, kapsam, yer, acildi }`"), satir);
+  for (const tur of BELGE_TURLERI) assert.equal(satir.includes(`\`${tur}\``), tur !== "transfer", tur);
+  assert.ok(satir.includes(`en çok ${DEPO_AD_EN_COK} karakter`), satir);
 });
 
 // ---------------------------------------------------------------- Gövdeler

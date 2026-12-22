@@ -3,6 +3,8 @@
 // - bağlantı: panelin seviyesi 3; depo eklemek, arşivlemek ya da arşivden çıkarmak işareti değiştirmez; kafe şubesinde alan yok;
 // - liste `v=3`: `depolar` (şubenin bütün depoları, arşivdekiler `aktif: false`, kimliğe göre) her yanıtta, depolu belgede
 //   `depo`, transferde `hedefDepo`; deposuz belge `v=2`'dekiyle aynı; taslak transfer `acik`'e girmez;
+// - `acik` (KP-55): açık sayım, mal kabul ve taslak stok çıkışı; depodaki belgede `yer` (deponun adı), Mağaza'dakinde yok; eski
+//   kasanın okuduğu başlık aynı; kasadan okutulan ürün stok çıkışının aynı belgesine yazılır, tamamlanan belge listeden düşer;
 // - liste `v=2`: `depolar` yok, transfer ve depolu belge verilmez, kilitlenmez, kasa kimliği yazılmaz;
 // - bildirimler: `uygulandi`'nın `depoBakiyeleri` özetin depo dağılımına işlenir (sıfır siler, NULL'a dokunmaz, başka şubenin
 //   deposu ve ürünü atılır); `ozet` tam listeyi yazar, alan yokken NULL; deneme kuralları; `durum` `depo_yok`; seviye 3'ün
@@ -59,12 +61,13 @@ describe("iç depolar ve depo transferi, kasa uçlarında (seviye 3)", { skip: !
   const depo = { arka: 0, ust: 0, mombasa: 0 };
   /** Nairobi'nin belgeleri */
   const belge = { mkDepo: 0, transfer: 0, transferHedef: 0, cikis: 0, mk: 0, sayim: 0, taslak: 0 };
-  const yol = {} as Record<"belgeler" | "durum" | "uygulandi" | "ozet" | "baglanti", Yol>;
+  const yol = {} as Record<"belgeler" | "durum" | "uygulandi" | "olaylar" | "ozet" | "baglanti", Yol>;
   const afters: (() => unknown)[] = [];
   const ADRES: Record<keyof typeof yol, string> = {
     belgeler: "/api/panel/pos/stok/belgeler",
     durum: "/api/panel/pos/stok/belge/durum",
     uygulandi: "/api/panel/pos/stok/belge/uygulandi",
+    olaylar: "/api/panel/pos/stok/belge/olaylar",
     ozet: "/api/panel/pos/stok/ozet",
     baglanti: "/api/panel/pos/baglanti",
   };
@@ -146,6 +149,7 @@ describe("iç depolar ve depo transferi, kasa uçlarında (seviye 3)", { skip: !
     yol.belgeler = await import("../src/app/api/panel/pos/stok/belgeler/route");
     yol.durum = await import("../src/app/api/panel/pos/stok/belge/durum/route");
     yol.uygulandi = await import("../src/app/api/panel/pos/stok/belge/uygulandi/route");
+    yol.olaylar = await import("../src/app/api/panel/pos/stok/belge/olaylar/route");
     yol.ozet = await import("../src/app/api/panel/pos/stok/ozet/route");
     yol.baglanti = await import("../src/app/api/panel/pos/baglanti/route");
   });
@@ -366,5 +370,67 @@ describe("iç depolar ve depo transferi, kasa uçlarında (seviye 3)", { skip: !
     const bitti = await ozetOku(true);
     assert.deepEqual([bitti.bakiyeler, bitti.depoBakiyeleri], [null, null]);
     assert.deepEqual((await ozetOku()).depoBakiyeleri, [[depo.arka, urun.bej, 18]]);
+  });
+
+  test("açık belgeler: sayım, mal kabul ve taslak stok çıkışı; depodakinde `yer`; eski kasanın okuduğu değişmez; kasadan okutulan çıkış aynı belgede", async () => {
+    const MK = "KASA-mombasa-D2";
+    const mListe = async (v: string) => {
+      const r = await iste("belgeler", "mombasa", { sorgu: { sube: "mombasa", kasa: MK, v } });
+      assert.equal(r.durum, 200, JSON.stringify(r.govde));
+      return r.govde as { isaret: string; belgeler: Belge[]; acik: Belge[] };
+    };
+    const isaret = async () => (await baglanti("mombasa", "3")).govde.stok as { isaret: string };
+    await isaret(); // kasanın seviyesi yazılır: yer seçimi açılır
+    assert.deepEqual((await mListe("3")).acik, []);
+
+    const ac = async (g: Parameters<typeof b.belgeAc>[2]) => (await b.belgeAc(ana, "mombasa", g, db)).id;
+    const sayim = await ac({ tur: "sayim", kapsam: "tam", depo: depo.mombasa });
+    const mk = await ac({ tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-12", tedarikciAdi: "Acme Textiles" });
+    const mkDepo = await ac({ tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "C-2026-950", depo: depo.mombasa });
+    const once = await isaret();
+    const cikis = await ac({ tur: "cikis", neden: "hasar" });
+    assert.notDeepEqual(await isaret(), once, "stok çıkışı açılınca işaret değişir: kasa listeyi yeniden çeker");
+    const cikisDepo = await ac({ tur: "cikis", neden: "kayip", not: "Raf 3", depo: depo.mombasa });
+    await ac({ tur: "transfer", depo: depo.mombasa });
+
+    const an = async (id: number) => (await belgeOku(id)).acildiAt.toISOString();
+    const beklenen = [
+      { id: sayim, tur: "sayim", kapsam: "tam", yer: "Back room", acildi: await an(sayim) },
+      { id: mk, tur: "mal_kabul", acildi: await an(mk) },
+      { id: mkDepo, tur: "mal_kabul", yer: "Back room", acildi: await an(mkDepo) },
+      { id: cikis, tur: "cikis", acildi: await an(cikis) },
+      { id: cikisDepo, tur: "cikis", yer: "Back room", acildi: await an(cikisDepo) },
+    ];
+    // Yalnız başlık (adet, beklenen, neden ve not yok); taslak transfer girmez; alan ve sıra bayt bayt, her seviyede aynı
+    for (const v of ["3", "2", "1"]) assert.equal(JSON.stringify((await mListe(v)).acik), JSON.stringify(beklenen), `v=${v}`);
+    // Eski kasa (yalnız mal kabul, `id` ve `acildi`) bugünkünü okur: yeni tür ve `yer` ona görünmez
+    const eskiKasa = (acik: Belge[]) => acik.filter((x) => x.tur === "mal_kabul").map((x) => [x.id, x.acildi]);
+    assert.deepEqual(eskiKasa((await mListe("2")).acik), [[mk, await an(mk)], [mkDepo, await an(mkDepo)]]);
+    // Başka mağazanın listesinde yok
+    assert.deepEqual((await liste("3")).govde.acik, []);
+
+    // Deponun adı değişince işaret değişmez; sonraki liste yeni adı verir
+    const adOnce = await isaret();
+    await d.depoKaydet(ana, "mombasa", { id: depo.mombasa, ad: "Back store", kod: "BACK" }, db);
+    assert.deepEqual(await isaret(), adOnce);
+    assert.deepEqual((await mListe("3")).acik.map((x) => x.yer ?? null), ["Back store", null, "Back store", null, "Back store"]);
+
+    // Kasadan okutulan ürün deposu olan çıkışın kendisine yazılır, bir kez
+    const govde = { v: 3, sube: "mombasa", kasa: MK, belge: cikisDepo, gonderim: simdi(), olaylar: [{ id: randomUUID(), barkod: "2000000000017", adet: 2, kisi: "Amina", zaman: simdi() }] };
+    const o = await iste("olaylar", "mombasa", { govde });
+    assert.deepEqual([o.durum, o.govde.yazilan, o.govde.yinelenen], [200, 1, 0], JSON.stringify(o.govde));
+    const tekrar = await iste("olaylar", "mombasa", { govde });
+    assert.deepEqual([tekrar.durum, tekrar.govde.yazilan, tekrar.govde.yinelenen], [200, 0, 1]);
+    // Tamamlama panelde: belge açık listeden düşer, kasanın işi olarak gelir; sonra gelen okutma `belge_kapali`
+    await b.belgeyiTamamla(ana, cikisDepo, db);
+    await b.belgeyiIptalEt(ana, cikis, "Yanlış açıldı", db);
+    const son = await mListe("3");
+    assert.deepEqual(son.acik.map((x) => x.id), [sayim, mk, mkDepo]);
+    assert.deepEqual(
+      son.belgeler.map((x) => [x.id, x.tur, x.depo, x.satirlar]),
+      [[cikisDepo, "cikis", depo.mombasa, [[urun.mombasa, "2000000000017", null, 2]]]],
+    );
+    const gec = await iste("olaylar", "mombasa", { govde: { ...govde, olaylar: [{ ...govde.olaylar[0], id: randomUUID() }] } });
+    assert.deepEqual([gec.durum, gec.govde], [409, { error: "belge_kapali" }]);
   });
 });

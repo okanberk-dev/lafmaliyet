@@ -105,10 +105,12 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
   okutma (0.127.0) bitti, bağımsız incelemelerin bulguları kapandı, ana dal (0.125.0) içinde. Depo transferi de öbür belgeler
   gibi kamerayla ve okuyucuyla okutulur; stok özetinin indirilen listesi seçili yeri izler. Tür denetimi, dokunulan testler,
   derleme ve kamera denemesi (`npm run barkod:kamera`) yeşil; birleşmeden önce uçta tam takım koşulur. İç depolar kasanın sözleşme seviyesi 3'ünü ister (kasada `magaza-ic-depo`): kasa güncellenmeden
-  panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi `docs/BARKOD.md`'de.
+  panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi `docs/BARKOD.md`'de. Kasadan okutmanın panel payı
+  da burada (KP-55b/c): kasanın çektiği açık belge listesi taslak stok çıkışını ve depodaki belgenin yerini (`yer`) taşır.
 - `yonetici-sube-kapsami`: yöneticiye şube kapsamı ve konsolda şubenin içinden yönetici atama; tasarım bitti.
 - `mc-acilis-panel` ve kasada `mc-acilis-kasa`: mağazanın bağlantı ayarları, e-posta markası, gün sonu ve müşteri ekranı.
-- Sonra: kasada okuyucuyla sayım ve stok çıkışı (KP-55b/c), mağaza hesaplarının görünürlük taraması (KP-53), kalan mağaza
+- Kasada `magaza-ic-depo`: okuyucuyla sayım ve stok çıkışı (KP-55b/c); sözleşmenin ortak bölümü iki depoda aynı.
+- Sonra: mağaza hesaplarının görünürlük taraması (KP-53), kalan mağaza
   dilimleri ve kişiye bağlı dil.
 
 **Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
