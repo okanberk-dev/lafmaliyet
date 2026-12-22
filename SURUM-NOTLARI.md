@@ -9,7 +9,6 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Her mağaza ve yurt dışı şubesi AsilPOS Uzaktan'a kendi anahtarıyla bağlanıyor. Anahtar henüz tanımlı değilse Yönetim konsolu ve kurulum penceresi "Uzaktan için şube anahtarı bekleniyor" diyor; kasa yine kurulur, satış ve gün sonu çalışır. Tuzla ve Marina'da hiçbir şey değişmedi.
 - Mağaza ve yurt dışı şubesinde çalışanlara giden davet, parola, kurulum, vardiya, kontrol listesi ve gün sonu e-postalarında, ayrıca o şubenin yöneticiye giden gün sonu, kasa raporu, sabah ve haftalık özet e-postalarında L'Affogato adı ve logosu yok, yerinde "Asil yönetim paneli" yazıyor. Yeni açılan İngilizce şubenin hesabı yalnız şubenin adını taşıyor.
 
-## 0.124.0 (21 Aralık 2026)
 ## 0.124.0 (22 Aralık 2026)
 
 - Karaoke: rezervasyonsuz grup odadayken siteden aynı saate rezervasyon gelirse bildirim, zil ve rezervasyon satırı odanın ne zamana kadar dolu olduğunu söylüyor; süre uzatma ve elle rezervasyon kaldırma kayıtları işlem geçmişine misafirin adı yerine oturumla yazılıyor.
