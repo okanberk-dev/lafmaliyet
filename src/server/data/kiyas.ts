@@ -25,7 +25,7 @@ const LOOKBACK_DAYS = 70;
  * Veri hiç yoksa null.
  */
 export async function loadKiyas(till?: readonly TillRow[] | null, now: Date = new Date()): Promise<{ data: KiyasSummary; branchNames: string[] } | null> {
-  await requireAdmin();
+  await requireAdmin("sube");
   const db = getDb();
   const today = businessDate(now);
   const from = addDays(today, -LOOKBACK_DAYS);

@@ -74,6 +74,7 @@ import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada } from "@/lib/yabanci-rapor";
 import { bilinmeyenMaliyetMetni, YABANCI_BRUT_ETIKETI, yabanciBrutNotu, type YabanciBrutMarj } from "@/lib/yabanci-brut-marj";
+import { acikAdres, kapsamliMi, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { seciliPara } from "@/server/para";
 import { areaScope, currentBranchScope, paraKutugu } from "@/server/branch-scope";
@@ -170,6 +171,14 @@ function Change({ g, prevMonth, prevValue, basis, para }: { g: number | null; pr
 }
 
 /**
+ * Uyarının ve işin götürdüğü ekran kişiye açık mı: şubelerle sınırlı yöneticide işletme geneli ekrana (ürün kataloğu, hammaddeler, cari)
+ * götüren satır çizilmez; öbür hesaplarda her satır
+ */
+function satirAcik(me: KapsamKisisi, href: string | null | undefined): boolean {
+  return !kapsamliMi(me) || !href || acikAdres(me, href) !== null;
+}
+
+/**
  * Ödemeler (liste, hatırlatıcılar, ayarlar); okunamazsa sayfa yine açılır ("Bu ayın işleri" bunu
  * söyler). Şubesiz okuma işletmenindir: nakit planı kartı onu paylaşır (ikinci kez okunmaz). `branch` tek şube
  * verilirse hatırlatıcılar o şubenin ve işletme genelinin olanlarıyla (docs/SUBE.md › Ödemeler; Bugün'deki kartla aynı)
@@ -219,7 +228,10 @@ async function loadParasut(): Promise<ParasutFacts | null> {
 }
 
 async function DashboardContent({ searchParams }: { searchParams: PageProps<"/panel">["searchParams"] }) {
-  const me = await requireAdmin();
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): Paraşüt, nakit planı, onay bekleyen fiyat, zam ve cari kartları işletme genelinindir,
+  // yalnız bütün Türk lirası şubeleri onunsa; öbür hesaplarda hep true
+  const ortak = yoneticiSubeyiGorur(me, null);
   // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): P10a'dan beri yabancı para birimli şubede de açık ("hazir")
   const kapali = await tipKapisi("/panel", { admin: true });
   if (kapali) {
@@ -255,7 +267,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     loadModel(),
     loadPayments(),
     tumuMu(paymentsArea) ? Promise.resolve(null) : loadPayments(paymentsArea),
-    loadParasut(),
+    ortak ? loadParasut() : Promise.resolve(null),
     // Kasadan faturalı alımlar (E-42): ayın işlerinde Faturalar'ı açık tutar; seçili şubenin kasasından çıkanlar
     // (docs/SUBE.md › Ödemeler). Okunamazsa liste onsuz
     Promise.all([loadCashOutInvoiceState(), paraKutugu(scope)])
@@ -278,12 +290,12 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // (bildirimlerde alerts() olduğu gibi kalır)
   // Hammadde zammı yüzünden fiyatı hedefin altına düşen ürünler (Ürünler sayfasındaki zam bölümüne götürür) ve 6
   // haftalık nakit planı (model ve ödemeler paylaşılır; yüklenemezse kart görünmez, sayfa açılır)
-  const priceAlertsP = loadPriceAlerts(model).catch(() => null);
+  const priceAlertsP = ortak ? loadPriceAlerts(model).catch(() => null) : Promise.resolve(null);
   const [priceAlerts, cashPlan, stockAlert, aySonu] = await Promise.all([
     priceAlertsP,
     // Nakit planı alanı (şube ayrımı parça 4; Nakit planı sayfası gibi): firma kipinde ve "Tümü"de firmanın planı (bütün
     // şubelerin modeli ve ödemeleri; ikinci kez okunmaz), şube kipinde şubenin nakit akışı
-    upcoming
+    upcoming && ortak
       ? Promise.all([
           // şube-ayrımı: alan.nakit
           areaScope("nakit"),
@@ -319,7 +331,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // para-ağacı: cari işletme geneli Türk lirası kayıt; uyarı yabancı şubede çizilmez
   const cari = upcoming && tumuMu(paymentsArea) ? cariAlerts(upcoming.cari) : [];
   // para-ağacı: uyarılar Türkiye'nin ürün, reçete, hammadde, fatura ve bordro kayıtlarından; yabancı şubede çizilmez
-  const alertItems = [...(hold ? [hold] : []), ...(zam ? [zam] : []), ...cari, ...alerts(model, month).filter((a) => !a.href || !/durum=(eslesmeyen|odenmedi)/.test(a.href))];
+  const alertItems = [...(hold ? [hold] : []), ...(zam ? [zam] : []), ...cari, ...alerts(model, month).filter((a) => (!a.href || !/durum=(eslesmeyen|odenmedi)/.test(a.href)) && satirAcik(me, a.href))];
   const year = Number(month.slice(0, 4));
   const yearMonths = yearTrend(model, year);
   const trend = yearMonths.filter((x) => x.active);
@@ -441,7 +453,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
       const dm = m === month ? d : dashboard(model, m);
       // para-ağacı: ayın işleri Türkiye'nin aylık işleri (eşleştirme, fatura, harcama, su, sayım, ödeme); yabancı şubede çizilmez
       const all = monthTasks(monthTaskFacts(model, m, dm.monthState, dm.refMonth, { payments, parasut, cashOuts: cashOutState ? monthCashOuts(cashOutState, m) : null }));
-      hit = { state: dm.monthState, tasks: all.filter((t) => t.key !== "odeme") };
+      hit = { state: dm.monthState, tasks: all.filter((t) => t.key !== "odeme" && satirAcik(me, t.href)) };
       taskCache.set(m, hit);
     }
     return hit;
@@ -757,7 +769,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
         {aySonu ? (
           // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); kart ve kâr hedefi yabancı şubede çizilmez
-          <AySonuCard data={aySonu} role="admin" place="genel-bakis" actions={<ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} />} />
+          <AySonuCard data={aySonu} role="admin" place="genel-bakis" actions={ortak || model.ds.branchView ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : undefined} />
         ) : null}
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px
@@ -1733,13 +1745,17 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
   }
   // Günlük yapay zekâ özeti (AI1 Katman 2, docs/ICGORULER.md › Günlük özet): bugünkü kayıt varsa kartta; yoksa sayfa
   // gönderildikten sonra bir kez yazılır (ayar, anahtar ve aylık tutar sınırı izin verirse), sonraki açılışta görünür
-  const [me, scope, on] = await Promise.all([requireAdmin(), currentBranchScope(), insightSummaryOn()]);
+  const [me, scope, acik] = await Promise.all([requireAdmin("sube"), currentBranchScope(), insightSummaryOn()]);
+  // Özet kapsamın kimliğiyle saklanır ve öbür yöneticilerle paylaşılır: şubelerle sınırlı yöneticide ne okunur ne yazılır (kurallı
+  // içgörüler yine onun şubelerinden)
+  const on = acik && !kapsamliMi(me);
   const day = businessDate();
   // Ayar kapatılınca bugünkü kayıtlı özet de gizlenir (yalnız kurallı içgörüler)
   const ozet = on ? await loadInsightSummary(scope, day).catch(() => null) : null;
   if (on && !ozet && icgoruler.items.length) {
     const scopeName = icgoruler.branchNames.length === 1 ? icgoruler.branchNames[0] : "Tümü";
     const items = icgoruler.items;
+    // yönetici-kapsamı: kapali günlük özet sınırlı yöneticinin isteğinde yazılmaz (yukarıda `on`)
     after(() =>
       ensureInsightSummary({ scope, scopeName, day, items, userId: me.id ?? null })
         .then((r) => {

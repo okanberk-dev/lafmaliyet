@@ -189,7 +189,7 @@ test("pencere: seçenek kapalıyken bugünkü createProduct, açıkken createPro
   assert.match(src, /\$\{siteCreateKasaNote\(face \?\? site\.option\.homeName\)\}/);
   // Eylem yöneticinin ve sunucu yeniden denetler
   const action = readFileSync("src/server/actions/site-menu.ts", "utf8");
-  assert.match(action, /export async function createProductOnSite[\s\S]*?await requireAdmin\(\)/);
+  assert.match(action, /export async function createProductOnSite[\s\S]*?await requireAdmin\((?:"\w+")?\)/);
 });
 
 test("var olan ürün: Tek tek satır; M ve L birlikte (M → M, L → L); yalnız biri varsa tek fiyat M yuvasına; fiyat kuruşa", () => {
@@ -230,7 +230,7 @@ test("kart: Sitede aç ve bağla yalnız seçenek açıkken; koşul tutmuyorsa Y
   const dialog = readFileSync("src/app/panel/urunler/[id]/open-on-site-dialog.tsx", "utf8");
   assert.match(dialog, /const \[requestId\] = useState\(\(\) => crypto\.randomUUID\(\)\)/);
   const action = readFileSync("src/server/actions/site-menu.ts", "utf8");
-  assert.match(action, /export async function openExistingOnSite[\s\S]*?await requireAdmin\(\)/);
+  assert.match(action, /export async function openExistingOnSite[\s\S]*?await requireAdmin\((?:"\w+")?\)/);
   // İlk açılış: Ürünler ve ürün kartı sayfası bayrak yokken eşitlemeyi bekler (syncSiteMenuForPage)
   for (const page of ["src/app/panel/urunler/page.tsx", "src/app/panel/urunler/[id]/page.tsx"]) {
     assert.match(readFileSync(page, "utf8"), /await syncSiteMenuForPage\(after\)/, page);

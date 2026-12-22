@@ -121,7 +121,7 @@ test("veri yükleyici: şube süzgeci her tabloda, giderde işletme geneli de; o
   // İşletme geneli kalem şubede de gelir; İşletme geneli giderler "Yalnız not" kipinde gelmez (şube ayrımı parça 6); "Tümü"de
   // yabancı para birimli şubenin kalemi düşer, o şube seçiliyken işletme geneli gelmez (P4)
   // Yabancı para birimli şubede sharedHidden hep açık (işletme geneli kalem gelmez; P4)
-  assert.match(d, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\) \|\| yabanci;/);
+  assert.match(d, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\) \|\| yabanci \|\| \(branch !== null && !ortak\);/);
   assert.match(d, /branch === null \? f\.branchId === null \|\| !yabanciIds\.has\(f\.branchId\) : f\.branchId === null \? !sharedHidden : f\.branchId === branch\.id/);
   assert.match(d, /kapsamIcerir\(scope, ONLINE_BRANCH_ID\) \|\| branch\?\.kind === "online" \? loadSiteSales\(\) : Promise\.resolve\(\[\]\)/);
   assert.match(d, /branchView: branch \? \{ id: branch\.id, name: branch\.name, kind: branch\.kind \} : null/);

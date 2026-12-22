@@ -704,13 +704,13 @@ test("tahminin düzeltmesi veritabanında: başlangıç satırı yerinde düzeli
 test("personel kalem ekler (bu ay ve geçen ay); paket fiyatını yalnız yazar, personel fiyat görmez", () => {
   const actions = read("src/app/panel/sayim/actions.ts");
   const add = actions.slice(actions.indexOf("export async function addCountItem"));
-  assert.match(add, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/);
+  assert.match(add, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
   assert.doesNotMatch(add, /requireAdmin/);
   // "Listede olmayanlar" da aynı ay kuralıyla (Listeye ekle'ninki aşağıda, ortak çekirdekte)
   assert.match(fnBody("src/app/panel/sayim/actions.ts", "saveStaffStockExtras"), /const monthIssue = staffCountIssue\(me\.role, m\);\s+if \(monthIssue\) throw new UserError\(monthIssue\);/);
   // Reçete önerisindeki "Yeni malzeme" de personelin; ay kuralı ve kilit ikisi için ortak çekirdekte
   const recipe = fnBody("src/server/actions/recipe-requests.ts", "addProposalIngredient");
-  assert.match(recipe, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/);
+  assert.match(recipe, /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
   assert.doesNotMatch(recipe, /requireAdmin/);
   const core = fnBody(CORE, "createCountItem");
   assert.match(core, /const monthIssue = staffCountIssue\(adminLevel\(me\.role\), m\);\s+if \(monthIssue\) throw new UserError\(monthIssue\);/);

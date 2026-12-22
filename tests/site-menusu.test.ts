@@ -684,7 +684,7 @@ test("eylemler yöneticinin; karaoke aynı imzalı istek yardımcısını kullan
   assert.ok(exported.length >= 5);
   for (const name of exported) {
     const body = actions.slice(actions.indexOf(`export async function ${name}`));
-    assert.match(body.slice(0, 400), /await requireAdmin\(\)/, name);
+    assert.match(body.slice(0, 400), /await requireAdmin\((?:"\w+")?\)/, name);
   }
   const karaoke = read("src/server/karaoke/sync.ts");
   assert.match(karaoke, /signedSiteFetch\(secret, url\)/);

@@ -431,19 +431,25 @@ test("U9 canOpenFor: kayıtlı yollar sınıfına göre, kayıtsız yol kapsaml�
   const L = { role: "admin" as const, subeKapsami: ["nairobi"], anaIsletme: false };
   for (const [yol, sinif] of Object.entries(KAPSAMLI_YUZEYLER)) {
     assert.equal(yuzeySinifiOf(yol), sinif);
-    assert.equal(yuzeySinifiOf(`${yol}/alt`), sinif, "alt sayfa üst yolun sınıfını alır");
+    if (yol !== "/panel") assert.equal(yuzeySinifiOf(`${yol}/alt`), sinif, "alt sayfa üst yolun sınıfını alır");
     assert.equal(canOpenFor(N, yol), yuzeyAcik(N, sinif), yol);
     assert.equal(canOpenFor(L, yol), yuzeyAcik(L, sinif), yol);
   }
   assert.equal(yuzeySinifiOf("/panel/hesaplar"), undefined, "yol parçası sınırında eşleşir");
-  for (const yol of ["/panel", "/panel/magaza", "/panel/yedek", "/panel/ayarlar", "/baglan"]) {
+  assert.equal(yuzeySinifiOf("/panel/kayitsiz"), undefined, "Genel bakış bütün panelin kökü: alt yolu açmaz");
+  for (const yol of ["/panel/magaza", "/panel/yedek", "/panel/ayarlar", "/baglan"]) {
     assert.equal(canOpenFor(N, yol), false, `N ${yol}`);
     assert.equal(canOpenFor(L, yol), false, `L ${yol}`);
   }
   // Kasa, günlük işletme, mağaza, hesap, personel ve şube ekranları kişinin şubeleriyle açık
-  for (const yol of ["/panel/kasa", "/panel/bugun", "/panel/onaylar", "/panel/kontrol/7", "/panel/kontrol/duzenle/7", "/panel/vardiya", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/sayim/12", "/panel/magaza/stok", "/panel/magaza/urun-bul", "/panel/kullanicilar", "/panel/personel", "/panel/personel/belgeler", "/panel/subeler", "/panel/subeler/tuzla", "/panel/hatirlaticilarim"]) {
+  for (const yol of ["/panel/kasa", "/panel/bugun", "/panel/onaylar", "/panel/kontrol/7", "/panel/kontrol/duzenle/7", "/panel/vardiya", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/sayim/12", "/panel/magaza/stok", "/panel/magaza/urun-bul", "/panel/kullanicilar", "/panel/personel", "/panel/personel/belgeler", "/panel/subeler", "/panel/subeler/tuzla", "/panel/hatirlaticilarim", "/panel", "/panel/raporlar/iscilik", "/panel/faturalar", "/panel/giderler", "/panel/harcamalar", "/panel/gelir-gider", "/panel/satislar", "/panel/hatirlaticilar", "/panel/tutarlilik", "/panel/analiz", "/panel/urunler/fiyatlar"]) {
     assert.equal(canOpenFor(N, yol), true, `N ${yol}`);
     assert.equal(canOpenFor(L, yol), true, `L ${yol}`);
+  }
+  // İşletme geneli ekranlar yalnız bütün Türk lirası şubeleri onunsa
+  for (const yol of ["/panel/urunler", "/panel/urunler/7", "/panel/urunler/site", "/panel/hammaddeler", "/panel/receteler", "/panel/tedarikciler", "/panel/tedarikciler/sutas", "/panel/vergi", "/panel/hatirlaticilar/nakit", "/panel/komisyonlar", "/panel/parasut", "/panel/yardim"]) {
+    assert.equal(canOpenFor(N, yol), true, `N ${yol}`);
+    assert.equal(canOpenFor(L, yol), false, `L ${yol}`);
   }
   const roller = ["admin", "manager", "staff"] as const;
   for (const role of roller)

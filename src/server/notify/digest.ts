@@ -26,6 +26,7 @@ import { branchWhere, sharedShownFor, withBranchScope } from "@/server/branch-sc
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
+import { kiskac, ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 import { latestParasutRun } from "@/server/jobs/runs";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 
@@ -66,7 +67,11 @@ export { APP_URL, invoiceNewsOf, renderDigest } from "./digest-template";
  */
 export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchScope; shared?: boolean } = {}) {
   const db = getDb();
-  const single = scope.branch && !tumuMu(scope.branch) ? scope.branch : null;
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): kapsam verilmese de onun şubeleri (kıskaç; öbür hesaplarda ve istek dışında kendisi).
+  // İşletme geneli onun değilse faturasız borç, hesap ipucu, cari özeti ve işletme geneli kalemlerin sayısı da yok
+  const kapsam = kiskac(scope.branch ?? ALL_BRANCHES);
+  const single = !tumuMu(kapsam) ? kapsam : null;
+  const ortak = ortakGorunur();
   // İşletme geneli kayıtlar (şubesiz hatırlatıcı, "İşletme geneli" fatura, faturasız borç) şube kipinde yalnız İşletme geneli
   // kayıtlar alanı "Tutarla göster" kipindeyse listede; "Yalnız not" kipinde (varsayılan) listede değil, `sharedHidden` sayısında
   // (şube ayrımı 2, 2 Aralık 2026). `scope.shared` verilmezse kişinin tercihi (sharedShownFor); "Tümü"de hepsi
@@ -110,24 +115,25 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
     cardId: index.resolveCard(i.supplier, supplierTaxNumber),
   }));
   const opts = { invoiceDaysBefore: settings.invoiceDaysBefore, invoiceTermDays: settings.invoiceTermDays };
-  const debts = index.openDebts.flatMap((d) => {
+  const debts = (ortak ? index.openDebts : []).flatMap((d) => {
     const card = index.cards.get(d.supplierId);
     return card ? [{ ...d, supplier: card.name, remaining: d.remaining, cardId: card.id, termDays: card.paymentTermDays }] : [];
   });
   // Cari işletme geneli Türk lirası kayıt: ipucunun tutarı açıkça ana para biriminde
-  const hints = cariHints(index, invoices, debts, subeParasi(null));
+  // İpucu faturasız alımın açıklamasını yazar: işletme geneli onun değilse yalnız kendi kasasının satırları
+  const hints = cariHints(ortak ? index : { ...index, strong: [] }, invoices, debts, subeParasi(null));
   // Bütün şubeler birlikteyken şubeye ait ödeme hangi şubenin, listede ve e-postada görünsün. Silinenler'deki şubenin
   // ödemeleri "Tümü"den düşer (docs/SUBE.md › Silme ve Silinenler): zil ve sabah e-postası onları hatırlatmaz
   const kutuk = !single && okunan.some((r) => r.branchId) ? await listBranches(db) : null;
   const silinenler = new Set((kutuk ?? []).filter(silinmis).map((b) => b.id));
-  const reminders = silinenler.size ? okunan.filter((r) => !r.branchId || !silinenler.has(r.branchId)) : okunan;
+  const reminders = (silinenler.size ? okunan.filter((r) => !r.branchId || !silinenler.has(r.branchId)) : okunan).filter((r) => satirGorunur(r.branchId));
   const branchNames = kutuk ? new Map(kutuk.map((b) => [b.id, b.name])) : null;
   const labelled = branchNames ? reminders.map((r) => (r.branchId ? { ...r, title: `${r.title} · ${branchNames.get(r.branchId) ?? r.branchId}` } : r)) : reminders;
   const up = upcomingWithCari({ reminders: labelled, invoices, debts, credit: index.credit, hints, hrefOf: index.hrefOf }, today, opts);
   // Faturanın şubesi: alanın şube kipinde süzmek ve sabah e-postasında kalemi şubesinin alıcısına göndermek için
   const invoiceBranches = new Map<number, InvoiceBranchRef>(rows.map((r) => [r.id, { branchId: r.branchId, companyWide: r.companyWide }]));
   const reminderBranches = new Map<number, string | null>(reminders.map((r) => [r.id, r.branchId]));
-  const scoped = scopeUpcoming({ items: up.items, later: up.later, covered: up.covered }, single ?? ALL_BRANCHES, (id) => invoiceBranches.get(id), { shared, reminderBranch: (id) => reminderBranches.get(id) ?? null });
+  const scoped = scopeUpcoming({ items: up.items, later: up.later, covered: up.covered }, kapsam, (id) => invoiceBranches.get(id), { shared, reminderBranch: (id) => reminderBranches.get(id) ?? null });
   const items = scoped.items;
   // Takvim için: vadesi listenin ufkundan sonra olan faturalar ve faturasız borçlar (listede ve e-postada yer almaz)
   const laterInvoices: UpcomingItem[] = scoped.later;
@@ -141,15 +147,15 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
     covered: scoped.covered,
     shared: scoped.shared,
     /** "Yalnız not" kipinde şubenin listesine girmeyen işletme geneli kalem sayısı (tek satır not; tutar ve ad yok) */
-    sharedHidden: scoped.hidden,
+    sharedHidden: ortak ? scoped.hidden : 0,
     /** `sharedHidden`in zamanı gelmiş (durumu "sonra" olmayan) ve gecikmiş olanları: zilin tek satırı bunları sayar */
-    sharedHiddenDue: scoped.hiddenDue,
-    sharedHiddenOverdue: scoped.hiddenOverdue,
+    sharedHiddenDue: ortak ? scoped.hiddenDue : 0,
+    sharedHiddenOverdue: ortak ? scoped.hiddenOverdue : 0,
     /** İşletme geneli kayıtlar bu okumada listede mi ("Tümü"de ve "Tutarla göster"de evet; şube ayrımı 2) */
     sharedShown: shared,
-    unassigned: scoped.unassigned,
+    unassigned: ortak ? scoped.unassigned : { count: 0, total: 0 },
     invoiceBranches,
-    cari: cariSummary(index, single),
+    cari: ortak ? cariSummary(index, single) : BOS_CARI,
   };
 }
 
@@ -174,6 +180,9 @@ function cariSummary(index: CariIndex, single: string | null = null) {
     strong,
   };
 }
+
+/** İşletme geneli onun olmayan sınırlı yöneticinin cari özeti (cari işletme genelidir) */
+const BOS_CARI: ReturnType<typeof cariSummary> = { debts: 0, debtTotal: 0, credit: 0, kasaPending: { count: 0, total: 0 }, late: [], strong: [] };
 
 export type CariUpcomingSummary = ReturnType<typeof cariSummary>;
 

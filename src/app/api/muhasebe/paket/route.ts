@@ -5,6 +5,7 @@ import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { isMonthKey, prevMonth } from "@/lib/closed-period";
 import { can } from "@/lib/roles";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { withBranchScope, adresKapsami } from "@/server/branch-scope";
@@ -19,8 +20,8 @@ import { PaketKapali, packageFile } from "@/server/muhasebe/paket";
  */
 export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(user);
+  // yönetici-kapsamı: sube kişinin şubeleri (adresKapsami); şubesiz kayıt yalnız işletme geneli onunsa (kıskaç)
+  const kapsamKapali = kapsamKapisi(user, "sube");
   if (kapsamKapali) return kapsamKapali;
   // Yalnız yönetici (docs/ROLLER.md › "muhasebe.oku")
   if (!user || !can(user.role, "muhasebe.oku")) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
@@ -28,7 +29,8 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const month = raw && isMonthKey(raw) ? raw : prevMonth(businessDate().slice(0, 7));
   const rawBranch = request.nextUrl.searchParams.get(BRANCH_PARAM);
   // Tanınmayan ya da pasif şube "Tümü"ne düşer (parseBranchScope); müdür bu uca giremez (muhasebe.oku)
-  const branches = rawBranch ? await listBranches() : [];
+  // Tek şubeli kapsamda "Tümü" o şubedir: para birimi kapısı kütüğü ister
+  const branches = rawBranch || kapsamliMi(user) ? await listBranches() : [];
   // Şube verilmezse "Tümü"; kapsamlı yöneticide şubelerinin toplamı
   const scope = await adresKapsami(rawBranch, branches);
   // Para birimi Türk lirası olmayan şubenin paketi henüz yok (P6; src/lib/cikti-para.ts): 409 ve açıklama, dosya yok

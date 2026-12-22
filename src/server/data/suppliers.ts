@@ -14,6 +14,7 @@ import { candidateOf, linkCandidates } from "@/lib/cari/match";
 import { DEFAULT_PARASUT_ACCOUNT, parasutKey } from "@/lib/parasut/accounts";
 import { getDb, schema as s } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
+import { kapsamKosuluOrtak } from "@/server/kapsam-kosulu";
 import { loadNotifySettings } from "@/server/notify/settings";
 
 import { loadCardEntries } from "./cari-entries";
@@ -59,6 +60,7 @@ export async function loadSupplierRefs(): Promise<SupplierRef[]> {
     .select({ supplier: s.invoices.supplier, supplierTaxNumber: s.invoices.supplierTaxNumber, date: sql<string>`max(${s.invoices.date})` })
     // para-kapsamı: tedarikçi ve cari işletme genelidir, Türk lirası (yabancı para birimli şubede kapalı, P3)
     .from(s.invoices)
+    .where(kapsamKosuluOrtak(s.invoices.branchId))
     .groupBy(s.invoices.supplier, s.invoices.supplierTaxNumber);
 }
 
@@ -163,7 +165,7 @@ const LEDGER_COLUMNS = {
 
 export async function loadLedgerInvoices() {
   // para-kapsamı: tedarikçi ve cari işletme genelidir, Türk lirası (P3)
-  return getDb().select(LEDGER_COLUMNS).from(s.invoices).orderBy(desc(s.invoices.date), desc(s.invoices.id));
+  return getDb().select(LEDGER_COLUMNS).from(s.invoices).where(kapsamKosuluOrtak(s.invoices.branchId)).orderBy(desc(s.invoices.date), desc(s.invoices.id));
 }
 
 export type LedgerRow = Awaited<ReturnType<typeof loadLedgerInvoices>>[number];

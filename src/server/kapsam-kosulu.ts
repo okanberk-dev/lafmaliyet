@@ -1,11 +1,12 @@
 import { eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import { settingModeText, type SettingMode } from "@/lib/branch-settings/rules";
 import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri, kumeOrtak, requestInScope } from "@/lib/branches";
 import { genelYazimRet, hesapKapsamRet, KAPSAM_METINLERI, kapsamKiskaci, kapsamliMi, OBUR_SUBE, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
 import { istekTutucusu } from "./auth/istek-tutucusu";
+import type { DB } from "./db";
 import { UserError } from "./user-error";
 
 /*
@@ -42,6 +43,32 @@ export function kapsamliKisiOf(me?: { role: string; realRole?: string; subeKapsa
 export function kapsamKaydiKapisi(branchId: string | null | undefined, me?: Parameters<typeof kapsamliKisiOf>[0]): void {
   const kisi = kapsamliKisiOf(me);
   if (kisi && !yoneticiSubeyiGorur(kisi, branchId)) throw new UserError(KAPSAM_METINLERI.tr.KAYIT);
+}
+
+/** Şubesi olan (boş bırakılabilen) kayıt tablosu: kapsamKayitlariKapisi */
+type SubeliTablo = PgTable & { id: PgColumn; branchId: PgColumn };
+
+/**
+ * Kimlikleriyle açılan kayıtların kapısı (fatura, harcama, sabit gider, yatırım, hatırlatıcı, satış satırı…), yalnız şubelerle
+ * sınırlı yöneticide: kayıtlardan biri onun şubelerinde değilse UserError. Eylemin ilk işi olarak, kaydı okuyan ya da kilitleyen
+ * başka hiçbir denetimden önce çağrılır: ret metni öbür şubenin kaydından söz etmez. Bulunamayan kimliği eylemin kendisi söyler.
+ * Öbür hesaplarda ve istek dışında sorgu açmaz
+ */
+export async function kapsamKayitlariKapisi(db: Pick<DB, "selectDistinct">, tablo: SubeliTablo, ids: readonly (number | null | undefined)[], me?: Parameters<typeof kapsamliKisiOf>[0]): Promise<void> {
+  const kisi = kapsamliKisiOf(me);
+  const liste = [...new Set(ids.filter((x): x is number => typeof x === "number"))];
+  if (!kisi || !liste.length) return;
+  const satirlar = await db.selectDistinct({ branchId: tablo.branchId }).from(tablo).where(inArray(tablo.id, liste));
+  if (satirlar.some((r) => !yoneticiSubeyiGorur(kisi, r.branchId as string | null))) throw new UserError(KAPSAM_METINLERI.tr.KAYIT);
+}
+
+/**
+ * Sorguda süzülmemiş satır (küçük tablolar, ortak havuzlar) isteğin kişisine görünür mü: şubelerle sınırlı yöneticide yalnız kendi
+ * şubelerinin satırı, şubesiz satır yalnız işletme geneli onunsa. Öbür hesaplarda ve istek dışında her satır
+ */
+export function satirGorunur(branchId: string | null | undefined, me?: Parameters<typeof kapsamliKisiOf>[0]): boolean {
+  const kisi = kapsamliKisiOf(me);
+  return !kisi || yoneticiSubeyiGorur(kisi, branchId);
 }
 
 /**
@@ -128,6 +155,18 @@ export function kumeKosulu(col: PgColumn, kume: BranchScope, ortak: boolean): SQ
   const ids = kumeIdleri(kume);
   if (!ids.length) return sql`false`;
   return ortak && !col.notNull && kumeOrtak(kume) ? or(inArray(col, ids), isNull(col))! : inArray(col, ids);
+}
+
+/**
+ * İşletme geneli havuzu bütün şubelerle okuyan sorgunun ek koşulu, yalnız şubelerle sınırlı yöneticide: kendi şubelerinin satırı, şubesiz
+ * satır yalnız işletme geneli onunsa. Öbür hesaplarda ve istek dışında koşul yok (sorgu aynı kalır)
+ */
+export function kapsamKosuluOrtak(col: PgColumn): SQL | undefined {
+  const k = kiskac(ALL_BRANCHES);
+  if (isKume(k)) return kumeKosulu(col, k, true);
+  // yönetici-kapsamı: sube kıskaçtan geçmiş kapsam
+  if (k === ALL_BRANCHES) return undefined;
+  return !col.notNull && ortakGorunur() ? or(eq(col, k), isNull(col)) : eq(col, k);
 }
 
 /** `branchWhere`'in kendisi: "Tümü"de koşul yok, tek şubede eşitlik, kapsamlı yöneticide yalnız kümenin şubeleri */

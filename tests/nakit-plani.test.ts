@@ -850,11 +850,11 @@ test("ekran: yalnız yönetici; menüde (⌘K) Para grubunda, telefonda başlı�
   assert.ok(item);
   assert.deepEqual(item.roles, ["admin"]);
   const page = read("src/app/panel/hatirlaticilar/nakit/page.tsx");
-  assert.match(page, /await requireAdmin\(\)/);
+  assert.match(page, /await requireAdmin\((?:"\w+")?\)/);
   const actions = read("src/server/actions/cash-plan.ts");
   for (const fn of ["saveCashBalance", "saveCashPlanExcluded"]) {
     const body = actions.slice(actions.indexOf(`export async function ${fn}`));
-    assert.match(body.slice(0, body.indexOf("\n}\n")), /const me = await requireAdmin\(\);/, fn);
+    assert.match(body.slice(0, body.indexOf("\n}\n")), /const me = await requireAdmin\((?:"\w+")?\);/, fn);
   }
   const dash = read("src/app/panel/page.tsx");
   // Nakit planı alanı (şube ayrımı parça 4, docs/SUBE.md › Şube ayrımı): Genel bakış'ın kartı ve ekran aynı yükleyiciyle;

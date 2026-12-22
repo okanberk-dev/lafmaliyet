@@ -118,7 +118,7 @@ test("yetki: üç eylem de yalnız yönetici; ekran Ayarlar'da, bölüm gezinmes
   for (const name of ["previewBranchBackfill", "applyBranchBackfill", "undoBranchBackfill"]) {
     const body = actions.slice(actions.indexOf(`export async function ${name}`));
     const head = body.slice(0, body.indexOf("});") + 3);
-    assert.match(head, /requireAdmin\(\)/, name);
+    assert.match(head, /requireAdmin\((?:"\w+")?\)/, name);
   }
   assert.match(read("src/app/panel/ayarlar/page.tsx"), /<BranchSettingsLinkCard \/>\s+<BackfillCard \/>/);
   assert.match(read("src/app/panel/ayarlar/sections.ts"), /\{ id: "acilis-oncesi", label: "Açılış öncesi kayıtlar", icon: ArrowRightLeft \}/);

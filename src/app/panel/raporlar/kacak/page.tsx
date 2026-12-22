@@ -53,7 +53,7 @@ export default function LeakPage({ searchParams }: PageProps<"/panel/raporlar/ka
 }
 
 async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/raporlar/kacak">["searchParams"] }) {
-  await requireAdmin();
+  await requireAdmin("sube");
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/raporlar/kacak", { admin: true });
   if (kapali) {

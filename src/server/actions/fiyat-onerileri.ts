@@ -19,7 +19,7 @@ const okunduSchema = z.object({ id: z.number().int().positive(), surum: z.number
 
 export async function markFiyatOnerisiOkundu(input: z.input<typeof okunduSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const { id, surum } = okunduSchema.parse(input);
     const ok = await fiyatOnerisiOkundu(getDb(), { id, surum, userId: me.id, userName: me.name }, new Date());
     if (!ok) throw new UserError("Bu öneri değişti ya da kapandı; sayfayı yenileyin.");

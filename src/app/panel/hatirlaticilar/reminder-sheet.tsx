@@ -72,6 +72,8 @@ export interface Reminder {
 export interface PaymentBranches {
   options: readonly { id: string; name: string }[];
   defaultId: string;
+  /** "İşletme geneli" seçeneği yok (şubelerle sınırlı yönetici, işletme geneli onun değil) */
+  noShared?: true;
 }
 
 export const PaymentBranchesContext = createContext<PaymentBranches>({ options: [], defaultId: "" });
@@ -578,7 +580,7 @@ function FormSheet({
           <Field label="Şube" hint="Şubenin Ödemeler'inde görünür. İşletme geneli (vergi, muhasebe) her şubede görünür." htmlFor={`${formId}-branch`}>
             <Select id={`${formId}-branch`} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               {branchId === "" ? <option value="">Şubeyi seçin</option> : null}
-              <option value={EXPENSE_SHARED}>İşletme geneli</option>
+              {branches.noShared ? null : <option value={EXPENSE_SHARED}>İşletme geneli</option>}
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

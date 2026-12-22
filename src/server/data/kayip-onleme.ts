@@ -44,7 +44,7 @@ const nameKey = (name: string) => `x:${name.trim().toLocaleLowerCase("tr-TR")}`;
  * ekran bunu yazar.
  */
 export async function loadLossSummary(lastMonth: string, span: number, now: Date = new Date()): Promise<LossData | null> {
-  await requireAdmin();
+  await requireAdmin("sube");
   const db = getDb();
   const today = businessDate(now);
   const current = today.slice(0, 7);

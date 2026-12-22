@@ -188,7 +188,7 @@ test("kaynak: ekran secret'ın değerini almaz; eylem yönetici ister; ayarlar �
 
   const actions = read("src/server/actions/parasut.ts");
   const save = actions.slice(actions.indexOf("export async function saveParasutSettings"), actions.indexOf("// ---------------------------------------------------------------- kategori kuralları"));
-  assert.match(save, /const me = await requireAdmin\(\);/);
+  assert.match(save, /const me = await requireAdmin\((?:"\w+")?\);/);
   assert.match(save, /parasutSettingsInput\.parse\(input\)/);
   assert.match(save, /await parasutSyncRunning\(\)/, "istemci ya da firma eşitleme sürerken değişmez");
   // Şube başına Paraşüt hesabı: oturum, bağlanma isteği ve eşitleme durumu yalnız bu hesabınki

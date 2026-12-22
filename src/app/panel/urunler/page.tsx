@@ -70,7 +70,7 @@ export default function ProductsPage({ searchParams }: PageProps<"/panel/urunler
 }
 
 async function ProductsContent({ searchParams }: { searchParams: PageProps<"/panel/urunler">["searchParams"] }) {
-  const me = await requireAdmin();
+  const me = await requireAdmin("isletme");
   // Derin bağlantı (AsilPOS ve Uzaktan "Asil yönetim panelinde aç": `?kalem=`, `?site=`, `?sube=`; src/lib/urun-baglantisi.ts):
   // ürünün kartına (ya da Site menüsüne) götürür; panelde olmayan kalemde liste kalır ve not çıkar
   const sp = await searchParams;

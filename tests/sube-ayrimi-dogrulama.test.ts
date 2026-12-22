@@ -100,7 +100,7 @@ test("kaynak: ekranlar önerileri önerenin şubesiyle, eylemler bütün şubele
   assert.match(read("src/server/site-menu/link.ts"), /await pendingNewProposalRows\(tx, scope, "adsiz"\)/);
   const data = read("src/server/data/recipe-requests.ts");
   assert.match(data, /\.leftJoin\(s\.users, eq\(s\.users\.id, s\.recipeChangeRequests\.requestedBy\)\)/);
-  assert.match(data, /const mine = \(r: \(typeof rows\)\[number\]\) => scope === ALL_BRANCHES \|\| r\.requestedBy === null \|\| !r\.branchId \|\| r\.branchId === scope;/);
+  assert.match(data, /const mine = \(r: \(typeof rows\)\[number\]\) => k === ALL_BRANCHES \|\| \(r\.requestedBy === null \|\| !r\.branchId \? ortakGorunur\(\) : kapsamIcerir\(k, r\.branchId\)\);/);
 });
 
 // ---------------------------------------------------------------- Faturalar, Maaşlar, Kullanıcılar

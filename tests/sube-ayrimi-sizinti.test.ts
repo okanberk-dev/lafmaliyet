@@ -109,6 +109,6 @@ test("kaynak: onaylar, kişi seçicileri, Paraşüt, asistan ve raporlar seçiml
   assert.match(read("src/server/data/kacak.ts"), /state: "sube-sec"/);
   // Gelir-gider: şube seçiliyken faturası beklenen cari alım satırı yok; Giderler: yatırımlar parça 3'ten beri şubenin ve
   // işletme genelinin (investments.branch_id; tests/sube-ayrimi-kolonlar.test.ts)
-  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /const expected = model\.ds\.branchView\s*\? \{\}/);
+  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /const expected = model\.ds\.branchView \|\| !ortak\s*\? \{\}/);
   assert.match(read("src/app/panel/giderler/page.tsx"), /loadInvestments\(scope\)/);
 });

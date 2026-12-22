@@ -117,7 +117,7 @@ test("aynı ad + boy: panelde varsa açılmaz (büyük/küçük harf ve boşluk 
 test("eylem: yalnız yönetici; ad, kategori ve boylar doğrulanır; çekirdek link.ts'te", () => {
   const actions = read("src/server/actions/site-menu.ts");
   const fn = actions.slice(actions.indexOf("export async function createProductsFromSite"), actions.indexOf("/** Bağlantıyı kaldırır"));
-  assert.match(fn, /const me = await requireAdmin\(\);\s+const data = zNewFromSite\.parse\(input\);\s+const r = await createLinkedProducts\(me, data\);\s+refresh\(\);/);
+  assert.match(fn, /const me = await requireAdmin\((?:"\w+")?\);\s+const data = zNewFromSite\.parse\(input\);\s+const r = await createLinkedProducts\(me, data\);\s+refresh\(\);/);
   assert.match(actions, /\.refine\(\(rows\) => new Set\(rows\.map\(\(r\) => r\.slot\)\)\.size === rows\.length, "Aynı fiyat iki kez seçildi"\)/);
   assert.match(actions, /\.refine\(\(rows\) => new Set\(rows\.map\(\(r\) => r\.size\)\)\.size === rows\.length, "İki fiyata aynı boy seçildi"\)/);
   // "use server" dosyasının şeması dışa açılmaz (her dışa açık şey bir uç olur)

@@ -125,5 +125,5 @@ test("kaynak: cari pencereleri yazımı yalnız cari eylemleriyle yapar, eylem d
   assert.match(options, /^"use server";/);
   const exports = [...options.matchAll(/^export (.*)$/gm)].map((m) => m[1]);
   for (const e of exports) assert.match(e, /^async function \w+\(/);
-  assert.equal([...options.matchAll(/return attempt\(async \(\) => \{\n\s+await requireAdmin\(\);/g)].length, exports.length);
+  assert.equal([...options.matchAll(/return attempt\(async \(\) => \{\n\s+await requireAdmin\((?:"\w+")?\);/g)].length, exports.length);
 });

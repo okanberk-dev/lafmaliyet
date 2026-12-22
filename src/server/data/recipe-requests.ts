@@ -2,9 +2,10 @@ import "server-only";
 
 import { and, count, desc, eq, exists, gt, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, isKume, kapsamIcerir } from "@/lib/branches";
 import { proposalGroupKey, type ProductSize, type ProposedProduct, type RequestKind, type RequestStatus } from "@/lib/recipe-change";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kiskac, kumeKosulu, ortakGorunur } from "@/server/kapsam-kosulu";
 
 /**
  * Reçete önerisinin şubesi önerenin hesabının şubesidir (şube ayrımı, 27 Kasım 2026; docs/SUBE.md › Şube ayrımı ›
@@ -14,17 +15,22 @@ import { getDb, schema as s, type DB } from "@/server/db";
  * seçiliyken Onaylar, Bugün, zil ve Reçete defteri Tuzla personelinin önerilerini de gösteriyordu
  */
 export function proposerScopeWhere(scope: BranchScope): SQL | undefined {
-  if (scope === ALL_BRANCHES) return undefined;
+  // Şubelerle sınırlı yönetici (kıskaç): kendi şubelerinin personelinin önerisi, şubesi bilinmeyen öneri yalnız işletme geneli onunsa
+  const k = kiskac(scope);
+  // yönetici-kapsamı: sube kıskaçtan geçmiş kapsam
+  if (k === ALL_BRANCHES) return undefined;
   const u = s.users;
   const r = s.recipeChangeRequests;
+  const ortak = ortakGorunur();
+  const sube = isKume(k) ? kumeKosulu(u.branchId, k, false) : eq(u.branchId, k);
   // Hesap silinince öneren boşalır (on delete set null): şubesi bilinmez, her kapsamda görünür
   return or(
-    isNull(r.requestedBy),
+    ortak ? isNull(r.requestedBy) : undefined,
     exists(
       getDb()
         .select({ one: sql`1` })
         .from(u)
-        .where(and(eq(u.id, r.requestedBy), or(isNull(u.branchId), eq(u.branchId, scope)))),
+        .where(and(eq(u.id, r.requestedBy), ortak ? or(isNull(u.branchId), sube) : sube)),
     ),
   );
 }
@@ -193,7 +199,9 @@ export async function pendingNewProposalRows(
     .leftJoin(s.users, eq(s.users.id, s.recipeChangeRequests.requestedBy))
     .where(and(eq(s.recipeChangeRequests.status, "pending"), eq(s.recipeChangeRequests.kind, "new")));
   // proposerScopeWhere'in kuralı: öneren silinmiş (boş) ya da şubesiz hesap her şubede; öbür şubenin hesabı yalnız orada
-  const mine = (r: (typeof rows)[number]) => scope === ALL_BRANCHES || r.requestedBy === null || !r.branchId || r.branchId === scope;
+  const k = kiskac(scope);
+  // yönetici-kapsamı: isletme şubesi bilinmeyen öneri sınırlı yöneticiye yalnız işletme geneli onunsa
+  const mine = (r: (typeof rows)[number]) => k === ALL_BRANCHES || (r.requestedBy === null || !r.branchId ? ortakGorunur() : kapsamIcerir(k, r.branchId));
   return rows.flatMap((r): { name: string; size: ProductSize; by: string | null }[] => {
     if (!r.proposed) return [];
     if (mine(r)) return [{ name: r.proposed.name, size: r.proposed.size, by: r.by }];

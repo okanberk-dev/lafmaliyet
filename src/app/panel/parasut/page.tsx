@@ -117,7 +117,7 @@ function AccountNotice({
 }
 
 async function ParasutContent() {
-  const me = await requireAdmin();
+  const me = await requireAdmin("isletme");
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/parasut", { admin: true });
   if (kapali) {

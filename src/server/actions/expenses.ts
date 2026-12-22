@@ -17,10 +17,12 @@ import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { categoryName, isKnownCategory, isMappableCategory } from "@/lib/invoice-categories";
 import { linkedUntil } from "@/lib/photo-rules";
+import { linksAnyPhoto } from "@/lib/roles";
 import { addDays, todayTR } from "@/lib/reminders";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { lockedInvoiceCategories } from "@/server/invoice-categories";
+import { genelYazimKapisi, kapsamKayitlariKapisi, kapsamYazimKapisi, satirGorunur } from "@/server/kapsam-kosulu";
 import { ayniParaKaydi, paraKaydiKilidi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 import { assertNotHeld } from "@/server/staff-requests/core";
@@ -69,11 +71,13 @@ async function ownerName(supplierEntryId: number): Promise<string> {
 
 export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, branchId: rawBranch, photoId, vat, ...data } = entrySchema.parse(input);
     if (data.date > addDays(todayTR(), EXPENSE_AHEAD_DAYS)) throw new UserError("Tarih bir aydan daha ileri olamaz");
 
     const db = getDb();
+    // Şubelerle sınırlı yönetici (docs/ROLLER.md): kayıt onun şubelerinden birinin olmalı (yazılacağı şube formBranch'te)
+    await kapsamKayitlariKapisi(db, s.expenseEntries, [id], me);
     const [cat] = await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.id, data.categoryId)).limit(1);
     if (!cat) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
     // Pasif kategoriye yeni harcama yazılmaz (açılır liste yalnız etkinleri gösterir; eski açık form gönderebilir)
@@ -164,7 +168,9 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
         saved = await db.transaction(async (tx) => {
           await paraKaydiKilidi(tx, para.birim, branch);
           const p = await getPhoto(photoId, tx);
-          if (!p || p.kind !== "fis" || p.linkedAt !== null || p.expiresAt === null || p.expiresAt.getTime() <= Date.now()) {
+          // Bağsız fotoğrafın şubesi yok: şubelerle sınırlı yönetici yalnız kendi yüklediğini bağlar (linksAnyPhoto)
+          // yönetici-kapsamı: sube bağsız fişi yalnız yükleyen bağlar
+          if (!p || p.kind !== "fis" || p.linkedAt !== null || p.expiresAt === null || p.expiresAt.getTime() <= Date.now() || (!linksAnyPhoto(me) && p.createdBy !== me.id)) {
             throw new UserError("Fiş fotoğrafı bulunamadı, süresi doldu ya da başka bir kayda bağlandı; fotoğrafı yeniden ekleyin");
           }
           await assertNotHeld(tx, p.id);
@@ -212,8 +218,9 @@ export type ExpenseEntrySnapshot = {
  */
 export async function deleteExpenseEntry(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const entryId = z.number().int().positive().parse(id);
+    await kapsamKayitlariKapisi(getDb(), s.expenseEntries, [entryId], me);
     // Cari borcun gideri burada silinmez: borç silinince ya da "Faturası gelecek" yapılınca kalkar
     const [owned] = await getDb()
       .select({
@@ -274,19 +281,22 @@ const linkSchema = z.object({
  */
 export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = entrySchema.omit({ id: true }).parse({ ...snap, description: snap.description ?? "", note: snap.note ?? "" });
     const link = linkSchema.parse({ photoId: snap.photoId, vat: snap.vat, cashOutId: snap.cashOutId });
     const db = getDb();
     const [cat] = await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.id, data.categoryId)).limit(1);
     if (!cat) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
     // Şube yerine döner (kütükte yoksa işletme geneli); eski anlık görüntüde şube yoksa seçili şube
+    // Kopyanın şubesi istemciden gelir: şubelerle sınırlı yönetici yalnız kendi şubelerine geri alır
+    kapsamYazimKapisi(snap.branchId, me);
     const kutuk = await listBranches();
     const branchId = snap.branchId === undefined ? await currentExpenseBranch().catch(() => null) : snap.branchId && kutuk.some((b) => b.id === snap.branchId) ? snap.branchId : null;
     // Geri alma da saveExpenseEntry'nin kapısından geçer (P10b): kaydın şubesi (işletme geneli dahil) seçimin para biriminde,
     // kuruşsuz para biriminde küsurat yok. KDV kopyadaki değeriyle döner, her şubede: yabancı para birimli şubenin harcaması
     // Vergi'ye ve muhasebe paketine girmez (paraBranchWhere), Kasa raporu'nun "Kasadan çıkan" penceresi KDV'yi o şubenin para
     // biriminde yazar; kapı o harcamanın geri alınmasını reddederdi (P10c'nin bağımsız incelemesi)
+    kapsamYazimKapisi(branchId, me);
     const para = await ayniParaKaydi(branchId);
     if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
     const saved = await db.transaction(async (tx) => {
@@ -299,13 +309,15 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
         // Kasadan çıkan satır yalnız aynı para birimli şubedeyse bağlanır (P10c): bağlı kaydın tutarı ve günü kasanın
         // düzeltmesiyle yazılır; başka para birimli şubenin satırına bağlanırsa o tutar bu kayda kendi para birimiyle
         // inerdi. Bağ kurulamazsa kayıt bugünkü gibi bağsız döner; Türk lirası şubeleri arasında bağ bugünkü gibi
-        if (out && !taken && kutukParasi(kutuk, out.branchId).birim === para.birim) {
+        if (out && !taken && satirGorunur(out.branchId, me) && kutukParasi(kutuk, out.branchId).birim === para.birim) {
           cashOutId = out.id;
           photoId = out.photoId;
         }
       } else if (link.photoId) {
         const p = await getPhoto(link.photoId, tx);
-        if (p && p.kind === "fis" && p.linkedAt === null && (p.expiresAt === null || p.expiresAt.getTime() > Date.now())) {
+        // Silmenin bıraktığı fiş (süresi yeni başlamış) kimin yüklediği sorulmadan döner; şubelerle sınırlı yönetici yalnız kendi yüklediğini bağlar
+        // yönetici-kapsamı: sube bağsız fişi yalnız yükleyen bağlar
+        if (p && p.kind === "fis" && p.linkedAt === null && (linksAnyPhoto(me) || p.createdBy === me.id) && (p.expiresAt === null || p.expiresAt.getTime() > Date.now())) {
           // Onay bekleyen bir isteğin tuttuğu fiş harcamaya bağlanmaz
           await assertNotHeld(tx, p.id);
           photoId = p.id;
@@ -347,7 +359,9 @@ const fold = (t: string) =>
 
 export async function saveExpenseCategory(input: z.input<typeof categorySchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("genel");
+    // Kategoriler her kasaya gider: bütün şubelere uygulanan kayıt şubelerle sınırlı yöneticiye kapalı (docs/ROLLER.md)
+    genelYazimKapisi(me);
     const { id, ...data } = categorySchema.parse(input);
     // Bağlanan fatura kategorisi yazımla aynı işlemde denetlenir: o arada silinen kategoriye bağ kalmasın
     const savedId = await getDb().transaction(async (tx) => {
@@ -379,7 +393,8 @@ export async function saveExpenseCategory(input: z.input<typeof categorySchema>)
 /** Harcaması olmayan kategori silinir; olan kategori silinmez (pasif yapılabilir: geçmiş aylar korunur) */
 export async function deleteExpenseCategory(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("genel");
+    genelYazimKapisi(me);
     const cid = z.number().int().positive().parse(id);
     const db = getDb();
     const [{ n }] = await db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(s.expenseEntries).where(eq(s.expenseEntries.categoryId, cid));
@@ -402,9 +417,10 @@ export async function deleteExpenseCategory(id: number) {
  */
 export async function convertFixedToMonthly(fixedId: number, fromMonth: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const fid = z.number().int().positive().parse(fixedId);
     const month = zMonth.parse(fromMonth);
+    await kapsamKayitlariKapisi(getDb(), s.fixedExpenses, [fid], me);
     // Kalem seçili görünümün modelinden: "Tümü"de ve Türkiye şubesinde Türk lirası kalemler, yabancı para birimli şubede
     // yalnız o şubenin kendi kalemleri (dataset.ts fixedInScope); harcama kalemin şubesine, onun para biriminde yazılır
     // para-ağacı: modelden yalnız kalemin tutarı ve ayarları okunur; bordro, yemek kartı ve komisyon metinleri yazılmaz
@@ -422,6 +438,8 @@ export async function convertFixedToMonthly(fixedId: number, fromMonth: string) 
     const result = await db.transaction(async (tx) => {
       const cats = await tx.select().from(s.expenseCategories);
       let cat = cats.find((c) => fold(c.name) === fold(fe.name));
+      // Kategori açmak ya da ayarını değiştirmek bütün şubelere (her kasaya) uygulanır: şubelerle sınırlı yönetici yalnız hazır kategoriye çevirir
+      if (!cat || !cat.monthly || !cat.active) genelYazimKapisi(me);
       if (!cat) {
         const sortOrder = Math.max(0, ...cats.map((c) => c.sortOrder)) + 1;
         [cat] = await tx

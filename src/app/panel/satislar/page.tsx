@@ -28,6 +28,7 @@ import { siteGaps } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
 import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciParada } from "@/lib/yabanci-rapor";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentWriteBranch, paraBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -86,7 +87,10 @@ export default function SalesPage({ searchParams }: PageProps<"/panel/satislar">
 }
 
 async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/satislar">["searchParams"] }) {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): ürün eşleştirme ad hafızasına ve ürün kataloğuna yazar, ikisi de bütün Türk lirası
+  // şubelerinin; yalnız hepsi onunsa. Ay bilgisi ve elle satır kendi şubesine
+  const eslestirilir = yoneticiSubeyiGorur(me, null);
   // Seçili şubenin para birimi (P10a): yabancı para birimli şubede ayrı görünüm (YabanciSatislar), Türkiye'de Türk lirası
   const para = await seciliPara();
   if (yabanciParada(para.birim)) return <YabanciSatislar searchParams={searchParams} para={para} />;
@@ -94,7 +98,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const [model, mappings] = await Promise.all([
     // para-ağacı: Türkiye görünümü; motorun bilgi metinleri (bordro, yemek kartı, komisyon) Türk lirasıyla, yabancı şube YabanciSatislar'a gider
     loadModel(),
-    getDb().select().from(s.posMappings),
+    eslestirilir ? getDb().select().from(s.posMappings) : [],
   ]);
   const month = resolveMonth(sp.ay, model);
   const sales = model.monthSales(month);
@@ -118,7 +122,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   // Eşleştirme penceresinin site seçenekleri: yalnız görünümde siteye bağlı bir şube varsa (siteBagli; satılan işletmede
   // e-ticaret yok, "site" sözü hiç çıkmaz). Satırın site kalemi, o ayın ürünsüz AsilPOS günlerinden (kalemin kimliği ve boyu;
   // perakende kimliği taşıyan mağaza satırı sayılmaz: siteden açılan ürüne bağlanmaz)
-  const siteBound = salesSiteBound(scope, branches);
+  const siteBound = eslestirilir && salesSiteBound(scope, branches);
   const siteByName = new Map<string, { siteMenuId: string; slot: "M" | "L" | null }>();
   if (siteBound) {
     const d = s.posDailySales;
@@ -191,7 +195,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     for (const gap of siteGaps(items, view.links)) if (wanted.has(gap.item.id)) siteItems[gap.item.id] = { item: gap.item, draft: newFromSiteDraft(gap, items, draftProducts, categories) };
   }
   // Bekleyen yeni ürün önerileri: aynı ad + boyda öneri varken ürün açılmaz (önce Onaylar'da onaylanır)
-  const pendingNew = await pendingNewProposalRows(getDb(), scope);
+  const pendingNew = eslestirilir ? await pendingNewProposalRows(getDb(), scope) : [];
   // Formda yalnız elle yazılanlar; kasa raporlarından gelenler formda "Kasadan" olarak ayrıca gösterilir. Form şubenin ay
   // satırını düzenler, Tümü'nün toplamını değil (toplam forma yazılıp kaydedilseydi öteki şubenin cirosu iki kez
   // sayılırdı; denetim 13 Kasım HM-02). "Tümü"de birden çok kasa açıkken form çizilmez, şube sorulur (aşağıda); tek kasada
@@ -457,6 +461,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
             pendingNew={pendingNew}
             siteBound={siteBound}
             siteItems={siteItems}
+            eslestirilir={eslestirilir}
             totals={{
               qty: sales.qty,
               revenue: sales.revenue,

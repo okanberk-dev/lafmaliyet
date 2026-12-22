@@ -11,6 +11,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { readProfitTargets } from "@/server/data/ay-sonu";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 
 import { logActivity } from "./log";
 import { attempt, UserError, type ActionResult } from "./util";
@@ -25,9 +26,13 @@ const targetSchema = z.object({
 
 export async function saveProfitTarget(input: z.input<typeof targetSchema>): Promise<ActionResult> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { scope, amount } = targetSchema.parse(input);
+    // Şubelerle sınırlı yönetici kendi şubesinin hedefini yazar; "Tümü"nün hedefi işletmenindir (yalnız işletme geneli onunsa)
+    // yönetici-kapsamı: isletme "hepsi" işletmenin hedefi
+    kapsamYazimKapisi(scope === ALL_BRANCHES ? null : scope, me);
     const branches = await listBranches();
+    // yönetici-kapsamı: muaf hedefin anahtarı; kapsam yukarıda denetlendi
     if (scope !== ALL_BRANCHES && !branches.some((b) => b.id === scope && b.kind === "fiziksel")) throw new UserError("Şube bulunamadı");
     // Hedef ay sonu tahminiyle karşılaştırılır; tahmin Türkiye'nin bordrosuyla ve mal maliyetiyle kurulur (ülkeye göre
     // bordro yok; P11 yalnız KDV hariç ciroyu ve kayıtlı giderlerle kârı getirdi): yabancı para birimli şubeye hedef yazılmaz. Genel bakış P10a'dan beri o şubede açık ("hazir"; src/lib/ekran-para.ts): P3'ün para kapısı
@@ -46,6 +51,7 @@ export async function saveProfitTarget(input: z.input<typeof targetSchema>): Pro
       return { changed: true, prev };
     });
     if (!before.changed) return null;
+    // yönetici-kapsamı: muaf işlem geçmişinin şubesi
     await logActivity(me, "Hedef kâr", profitTargetLog(profitTargetScopeName(scope, branches), before.prev, amount), { branchId: scope === ALL_BRANCHES ? null : scope });
     refresh();
     return null;

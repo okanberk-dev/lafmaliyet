@@ -140,6 +140,7 @@ async function assertNoCariMove(
   const after = supplierResolver(next.id === null ? [...cards, edited] : cards.map((c) => (c.id === next.id ? { ...c, ...edited } : c)), refs).resolve;
   const leaving = watched.flatMap((r) => {
     const from = before(r.supplier, r.tax).card;
+    // yönetici-kapsamı: kapali fırsatçı iş yok: `after` kartın birleşmeden sonraki eşleyicisi, yanıttan sonraki iş değil
     const to = after(r.supplier, r.tax).card;
     return from && from.id !== (to?.id ?? null) ? [{ ...r, from: from.name }] : [];
   });
@@ -159,7 +160,7 @@ async function assertNoCariMove(
  */
 export async function saveSupplier(input: CardInput & { id: number | null }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = zId.nullable().parse(input.id);
     const data = cleanCard(input);
     const db = getDb();
@@ -248,7 +249,7 @@ async function findGroup(input: z.input<typeof targetSchema>) {
  */
 export async function removeSupplier(input: z.input<typeof targetSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const { today, groups, g } = await findGroup(input);
     if (g.key === supplierMatchKey(PLACEHOLDER_SUPPLIER_NAME)) {
       throw new UserError("Bunlar Paraşüt'te adı okunamayan faturalar; sonraki eşitlemede gerçek tedarikçilerine geçer.");
@@ -334,7 +335,7 @@ const hasInfo = (r: typeof s.suppliers.$inferSelect) =>
  */
 export async function unhideSupplier(input: { cardId: number }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = zId.parse(input.cardId);
     const db = getDb();
     const [row] = await db.select().from(s.suppliers).where(eq(s.suppliers.id, id)).limit(1);
@@ -353,7 +354,7 @@ export async function unhideSupplier(input: { cardId: number }) {
 /** Az önce silinen tedarikçinin kartını geri yazar (aynı adlar bu arada başka bir karta verildiyse yazılmaz) */
 export async function restoreSupplier(snapshot: CardInput) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = cleanCard(snapshot);
     const db = getDb();
     const all = await db.select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases }).from(s.suppliers);
@@ -379,7 +380,7 @@ export async function restoreSupplier(snapshot: CardInput) {
  */
 export async function importSupplierHistory(input: z.input<typeof targetSchema> & { confirmDevir?: boolean }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     // Faturaları yazar: işletme geneli kayıt Türk lirasıdır (P3), para birimi Türk lirası olmayan şube seçiliyken alınmaz
     await paraAcikOlmali("/panel/tedarikciler");
     const account = await parasutAccountForScope();
@@ -466,7 +467,7 @@ const INFO_TRIES = 3;
  */
 export async function supplierInfoFromParasut(names: string[]) {
   return attempt(async () => {
-    await requireAdmin();
+    await requireAdmin("isletme");
     if (!(await anyParasutConfigured())) throw new UserError("Paraşüt bağlantısı kurulu değil; bilgileri faturadan bakıp elle girin.");
     const keys = new Set(z.array(z.string().max(300)).min(1).max(40).parse(names).map(supplierMatchKey));
     const rows = await getDb()

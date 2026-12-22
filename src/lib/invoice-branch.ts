@@ -41,6 +41,7 @@ export function invoiceBranchCols(value: InvoiceBranchValue): InvoiceBranchCols 
 
 /** Şubesi seçilmemiş mi (ne şube ne işletme geneli) */
 export function isUnassigned(row: { branchId?: string | null; companyWide?: boolean | null }): boolean {
+  // yönetici-kapsamı: muaf faturanın hâli, yetki kararı değil
   return !row.branchId && !row.companyWide;
 }
 
@@ -51,6 +52,7 @@ export function isUnassigned(row: { branchId?: string | null; companyWide?: bool
 export function invoiceInScope(row: { branchId?: string | null; companyWide?: boolean | null }, scope: BranchScope, shared = true): boolean {
   // Kapsamlı yöneticinin kümesinde şubesiz fatura (işletme geneli, seçilmemiş) yalnız ortak kümede
   if (tumuMu(scope)) return kapsamIcerir(scope, row.branchId || null);
+  // yönetici-kapsamı: isletme küme yukarıda; işletme geneli fatura sharedShownFor ile
   return row.branchId === scope || (shared && Boolean(row.companyWide && !row.branchId));
 }
 
@@ -59,6 +61,7 @@ export function invoiceInScope(row: { branchId?: string | null; companyWide?: bo
  * şubenin ekranlarında yalnız sayıya girer (`sharedRecordsNote`, src/lib/branch-view.ts)
  */
 export function isCompanyWide(row: { branchId?: string | null; companyWide?: boolean | null }): boolean {
+  // yönetici-kapsamı: muaf faturanın hâli, yetki kararı değil
   return !row.branchId && Boolean(row.companyWide);
 }
 

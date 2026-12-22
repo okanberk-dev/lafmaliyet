@@ -30,6 +30,7 @@ import { invoiceAccountDates, loadClosedPeriods } from "@/server/closed-period";
 import { loadCountGroups, loadIngredientCategories } from "@/server/ingredient-lists";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { kapsamliKisiOf, ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 import { loadSplitLines } from "./invoice-split";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -98,7 +99,9 @@ async function readDataset(): Promise<Dataset> {
   const yabanci = yabanciParaKapsami(scope, branches);
   // Yabancı para birimli şubede işletme geneli giderler hiç yazılmaz (sharedShownFor ile aynı): "İşletme geneli payı (bilgi)"
   // satırı Türk lirası tutarı şilin ekranına taşımaz, kip "Tutarla göster" olsa da
-  const sharedHidden = sharedCostsHidden(branch !== null, sharedMode) || yabanci;
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli kayıt yalnız bütün Türk lirası şubeleri onunsa; öbür hesaplarda true
+  const ortak = ortakGorunur();
+  const sharedHidden = sharedCostsHidden(branch !== null, sharedMode) || yabanci || (branch !== null && !ortak);
   const [
     storedSettings,
     settingVersions,
@@ -237,14 +240,17 @@ async function readDataset(): Promise<Dataset> {
       .where(and(eq(s.staffRequests.kind, "kasa-gec"), eq(s.staffRequests.status, "pending")))
       .then(async (rows) => {
         const branchOf = await requestBranches(db, rows);
-        return rows.map((r) => ({ day: r.day, branchId: branchOf.get(r.id) ?? null }));
+        return rows.map((r) => ({ day: r.day, branchId: branchOf.get(r.id) ?? null })).filter((r) => satirGorunur(r.branchId));
       }),
     // Kapalı işaretli günler (özel günlerin `kapali` satırı): ay bilgisinde eksik sayılmaz, ayrı yazılır
     // Şubesiyle (boş = işletme geneli): şubenin ayında yalnız kendi kapalı günleri ve işletme geneli sayılır (KP-05)
     db
       .select({ kind: s.specialDays.kind, dateFrom: s.specialDays.dateFrom, dateTo: s.specialDays.dateTo, branchId: s.specialDays.branchId })
       .from(s.specialDays)
-      .where(eq(s.specialDays.kind, "kapali")),
+      .where(eq(s.specialDays.kind, "kapali"))
+      // Bütün şubelerin kapalı günü (şubesiz) her şubenindir: sınırlı yöneticide de okunur; öbür şubenin kapalı günü değil
+      // yönetici-kapsamı: genel şubesiz kapalı gün her şubeye uygulanır
+      .then((rows) => rows.filter((r) => r.branchId === null || satirGorunur(r.branchId))),
     // Çalışma takvimi seçili şubenin (şube ayarı isletme.takvim; "Tümü"de ve online kanalda varsayılan şubenin)
     resolveBranchSetting(CALENDAR_GROUP, scope, db),
     // Kapalı dönemler (docs/DONEM-KAPANISI.md): kapanıştan sonra kapalı aya düşen fatura ve harcama hiçbir hesaba girmez,
@@ -277,7 +283,8 @@ async function readDataset(): Promise<Dataset> {
   // not" kipindeyken işletme geneli kalem şubenin görünümüne hiç gelmez (Sabit giderler listesi, dışa aktarım; parça 6)
   // "Tümü"de yabancı para birimli şubenin kalemi düşer, o şube seçiliyken işletme geneli kalem gelmez (P4)
   const fixedInScope = fixedExpenses.filter((f) =>
-    branch === null ? f.branchId === null || !yabanciIds.has(f.branchId) : f.branchId === null ? !sharedHidden : f.branchId === branch.id,
+    // yönetici-kapsamı: isletme şubesiz kalem yalnız işletme geneli de onunsa (satirGorunur); öbür şubenin kalemi hiç
+    satirGorunur(f.branchId) && (branch === null ? f.branchId === null || !yabanciIds.has(f.branchId) : f.branchId === null ? !sharedHidden : f.branchId === branch.id),
   );
   const fixedIds = new Set(fixedInScope.map((f) => f.id));
   const allFixedIds = new Set(fixedExpenses.map((f) => f.id));
@@ -287,7 +294,10 @@ async function readDataset(): Promise<Dataset> {
   // Türk lirası) ve silinmiş kalemin hücresi işletme genelidir, şilin hesabına girmez (P4)
   const ownFixedCell = (rowKey: string) => fixedIds.has(Number(/^(?:fixed|stopaj):(\d+)$/.exec(rowKey)?.[1]));
   const pnlInScope =
-    branch === null
+    // Elle yazılan hücreler (pnl_entries şubesizdir) işletme genelidir: sınırlı yöneticide yalnız kendi sabit giderlerininki
+    !ortak
+      ? pnlEntries.filter((e) => ownFixedCell(e.rowKey))
+      : branch === null
       ? droppedFixed.size
         ? pnlEntries.filter((e) => !droppedFixed.has(Number(/^(?:fixed|stopaj):(\d+)$/.exec(e.rowKey)?.[1])))
         : pnlEntries
@@ -562,7 +572,7 @@ async function readDataset(): Promise<Dataset> {
       branchId: x.branchId,
     })),
     shifts: shiftDays,
-    staffVersions: staffVersions.map((v) => ({ id: v.id, staffId: v.staffId, fromMonth: v.fromMonth, netSalary: v.netSalary, extras: v.extras, mealCard: v.mealCard, dailyWage: v.dailyWage })),
+    staffVersions: (kapsamliKisiOf() ? staffVersions.filter((v) => staff.some((x) => x.id === v.staffId)) : staffVersions).map((v) => ({ id: v.id, staffId: v.staffId, fromMonth: v.fromMonth, netSalary: v.netSalary, extras: v.extras, mealCard: v.mealCard, dailyWage: v.dailyWage })),
     payrollSettings: (({ periodStart, overrides }) => ({ periodStart, overrides }))(parsePayrollSettings(storedCoverage(PAYROLL_SETTINGS_KEY))),
     fixedExpenses: fixedInScope.map((f) => ({
       id: f.id,
@@ -607,7 +617,8 @@ async function readDataset(): Promise<Dataset> {
       qty: e.qty,
       unitPrice: e.unitPrice,
     })),
-    purchaseQuantities: purchaseQuantities.map((p) => ({
+    // Alım miktarları işletme genelidir (şube sütunu yok): sınırlı yöneticide yalnız bütün Türk lirası şubeleri onunsa
+    purchaseQuantities: (ortak ? purchaseQuantities : []).map((p) => ({
       month: p.month,
       ingredientId: p.ingredientId,
       qty: p.qty,

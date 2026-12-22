@@ -46,7 +46,7 @@ export default function AnalysisPage({ searchParams }: PageProps<"/panel/analiz"
 }
 
 async function AnalysisContent({ searchParams }: { searchParams: PageProps<"/panel/analiz">["searchParams"] }) {
-  await requireAdmin();
+  await requireAdmin("sube");
   const sp = await searchParams;
   const model = await loadModel();
   const month = resolveMonth(sp.ay, model);

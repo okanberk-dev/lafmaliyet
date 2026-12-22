@@ -26,6 +26,7 @@ import { monthKasa, type MonthKasa } from "@/lib/asilpos/kasa";
 import { HOLDS_HREF } from "@/lib/price-hold";
 import { salesSourceOf } from "@/lib/sales-source";
 import { sizeLabel } from "@/lib/site-sales/calc";
+import { acikAdres, kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { areaScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -80,7 +81,11 @@ const ALERT_STYLE: Record<Alert["level"], { icon: typeof Info; tone: PastelTone;
 };
 
 async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/panel/tutarlilik">["searchParams"] }) {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): bulguların hangi şubeye ait olduğu yazmaz, ona gösterilmez; elle alım miktarları işletme
+  // genelinindir (yalnız bütün Türk lirası şubeleri onunsa). Öbür hesaplarda bugünkü ekran
+  const sinirli = kapsamliMi(me);
+  const ortak = yoneticiSubeyiGorur(me, null);
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/tutarlilik", { admin: true });
   if (kapali) {
@@ -101,7 +106,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
   const [data, findings, linkedRows, own, branches] = await Promise.all([
     loadDataset({ scope }),
     // Bulgular firmanın (şube sütunu yok): her kipte hepsi, şube kipinde "Firma geneli" rozetiyle
-    getDb().select().from(s.findings).orderBy(desc(s.findings.createdAt), desc(s.findings.id)),
+    sinirli ? [] : getDb().select().from(s.findings).orderBy(desc(s.findings.createdAt), desc(s.findings.id)),
     // Paraşüt'teki bir ürüne bağlı hammaddeler: alımı faturadan gelir; bu ay faturası yoksa toplu "Alım yok (0)"
     getDb().selectDistinct({ id: s.parasutProductLinks.ingredientId }).from(s.parasutProductLinks),
     branchMode ? loadBranchPurchases(scope).catch(() => null) : null,
@@ -115,10 +120,11 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
   // Görünümün şubesinin istekleri (şube kipinde öbür şubenin isteği bu şubenin tutarlılığını değiştirmez)
   const waiting = await pendingWasteSummary({ month, scope }).catch(() => null);
   const branchName = branchMode ? (branches.find((b) => b.id === scope)?.name ?? scope) : null;
-  const outside = own?.outside[month] ?? { invoices: 0, manual: 0 };
+  const outside = (ortak ? own?.outside[month] : null) ?? { invoices: 0, manual: 0 };
   const basisNote = branchMode ? branchPurchaseNote(outside) : null;
   const c = consistency(model, month);
-  const autos = alerts(model, month);
+  // Kişiye kapalı ekrana götüren kontrol çizilmez (işletme geneli ekranlar)
+  const autos = alerts(model, month).filter((a) => !sinirli || !a.href || acikAdres(me, a.href) !== null);
   // Ayın ayarı (docs/AYARLAR.md): KDV, komisyon ve fire sonradan değişse de geçmiş ay kendi değeriyle
   const st = model.settingsAt(month);
   // Ayın kasası (metinler; geçiş günü boşken ve öncesinde "ModPOS", sonra "AsilPOS"; denetim E-39)
@@ -330,7 +336,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
         monthLabel={ml}
         kasa={mk.short}
         salesSource={{ kind: source.kind, missing: source.missing }}
-        readOnly={branchMode ? "Elle alım firmanın: Tümü'de ya da firma geneli görünümde yazılır." : null}
+        readOnly={!ortak ? "Elle alım miktarları bütün şubelerin: yalnız bütün şubeleri gören yönetici yazar." : branchMode ? "Elle alım firmanın: Tümü'de ya da firma geneli görünümde yazılır." : null}
         rows={c.rows.map((r) => ({
           ingredientId: r.ingredient.id,
           name: r.ingredient.name,
@@ -441,6 +447,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
         </Card>
       </div>
 
+      {sinirli ? null : (
       <div className="mt-6">
         {branchMode ? (
           // Bulguların şubesi yok: şube kipinde liste yok, yalnız sayı ("N bulgu · Tümü'de"; şube ayrımı 3, 2 Aralık 2026)
@@ -461,6 +468,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
         />
         )}
       </div>
+      )}
     </>
   );
 }

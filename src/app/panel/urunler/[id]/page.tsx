@@ -114,7 +114,7 @@ async function RecipeContent({
   params: PageProps<"/panel/urunler/[id]">["params"];
   searchParams: PageProps<"/panel/urunler/[id]">["searchParams"];
 }) {
-  await requireAdmin();
+  await requireAdmin("isletme");
   // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kart kapalı (site eşitlemesi de
   // başlamaz)
   const kapali = await tipKapisi(`/panel/urunler/${encodeURIComponent((await params).id)}`, { admin: true });

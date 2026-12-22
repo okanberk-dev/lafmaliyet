@@ -109,7 +109,7 @@ test("kaynak: sabit gider durdurma ve silme, yatırım silme kaydın şubesini d
   assert.match(govde("deleteFixedExpense"), /if \(once\) await ayniParaKaydi\(once\.branchId\);\n\s*const deleted = await db\.transaction/);
   assert.match(govde("deleteInvestment"), /if \(once\) await ayniParaKaydi\(once\.branchId\);\n\s*const \[d\] = await db\.delete\(s\.investments\)/);
   const exp = read("src/server/actions/expenses.ts");
-  assert.match(exp, /if \(out && !taken && kutukParasi\(kutuk, out\.branchId\)\.birim === para\.birim\) \{/);
+  assert.match(exp, /if \(out && !taken && satirGorunur\(out\.branchId, me\) && kutukParasi\(kutuk, out\.branchId\)\.birim === para\.birim\) \{/);
   // Bağımsız inceleme: KDV kapısı Kenya kasasının KDV'li harcamasının geri alınmasını reddediyordu (kaldırıldı; davranışı
   // tests/para-kapilari-db.test.ts sınar). Yabancı şubenin harcaması Vergi'ye girmez: KDV zinciri paraBranchWhere ile okur
   assert.doesNotMatch(exp, /YABANCI_FIS_KDV|link\.vat != null &&/, "harcamanın KDV'sine yabancı şube kapısı yok");

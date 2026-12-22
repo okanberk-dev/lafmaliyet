@@ -20,7 +20,8 @@ import { categoryName, categoryRole, datasetCategories, goodsCategoryNames, good
 import { cn } from "@/lib/utils";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import { namedTill, tillBranches } from "@/lib/branches";
-import { invoiceBranchLabel, invoiceBranchOptions, invoiceBranchValue } from "@/lib/invoice-branch";
+import { INVOICE_SHARED, invoiceBranchLabel, invoiceBranchOptions, invoiceBranchValue } from "@/lib/invoice-branch";
+import { kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { DEFAULT_PARASUT_ACCOUNT } from "@/lib/parasut/accounts";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, sharedShownFor } from "@/server/branch-scope";
@@ -99,7 +100,10 @@ export default function InvoicesPage() {
 
 async function InvoicesContent() {
   // Yalnız yönetici (docs/ROLLER.md)
-  const viewer = await requireCan("muhasebe.oku");
+  const viewer = await requireCan("muhasebe.oku", "sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli faturalar, silinen Paraşüt faturaları ve tedarikçi sayfaları yalnız
+  // bütün Türk lirası şubeleri onunsa; öbür hesaplarda hep true
+  const ortak = yoneticiSubeyiGorur(viewer, null);
   const db = getDb();
   const [model, state, docs, cards, taxRows, cariLinks, stockOnly, cashOutState, cashOutCats, parasutCompanies, scope, branches, accountRows, unassigned] = await Promise.all([
     loadModel(),
@@ -141,7 +145,7 @@ async function InvoicesContent() {
   ]);
   // Faturanın şubesi (birden çok kasa açıkken): rozet, pencere ve toplu seçim; "Tümü"de şubesi seçilmemişlerin kutusu
   const manyTills = tillBranches(branches).length > 1;
-  const branchOptions = manyTills ? invoiceBranchOptions(branches) : [];
+  const branchOptions = manyTills ? invoiceBranchOptions(branches).filter((o) => ortak || o.value !== INVOICE_SHARED) : [];
   const scopeName = manyTills ? (branches.find((b) => b.id === scope)?.name ?? null) : null;
   const box = manyTills && !scopeName && unassigned.count ? await loadUnassignedBox({ branches }, db) : null;
   // İşletme geneli faturalar tek şubede yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse listede ve toplamda
@@ -158,7 +162,7 @@ async function InvoicesContent() {
   const taxOf = new Map(taxRows.map((r) => [r.id, r.supplierTaxNumber]));
   // Faturanın Paraşüt hesabı (varsayılan hesap dışındaysa)
   const accountOf = new Map(accountRows.map((r) => [r.id, r]));
-  const companies = Object.fromEntries(parasutCompanies.flatMap(([id, c]) => (c ? [[id, c]] : [])));
+  const companies = Object.fromEntries((ortak ? parasutCompanies : []).flatMap(([id, c]) => (c ? [[id, c]] : [])));
   // Kalan borç (kısmen ödenmiş Paraşüt faturası) çekirdek veriyle gelir: Invoice.outstanding
   const invoices: InvoiceRow[] = model.ds.invoices
     .map((i) => {
@@ -173,7 +177,7 @@ async function InvoicesContent() {
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  const ignored = ignoredBills(state.find((r) => r.key === IGNORE_KEY)?.value, state.find((r) => r.key === DELETED_BILLS_KEY)?.value);
+  const ignored = !ortak ? [] : ignoredBills(state.find((r) => r.key === IGNORE_KEY)?.value, state.find((r) => r.key === DELETED_BILLS_KEY)?.value);
   const months = [...new Set(invoices.map((i) => monthOfDate(i.date)))].sort();
   const net = (i: { amount: number; discount: number }) => i.amount - i.discount;
   const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -207,7 +211,7 @@ async function InvoicesContent() {
   // (Ad, vergi no) çifti → Tedarikçiler'deki sayfası (pencerede "Tedarikçinin sayfası" bağlantısı): aynı adın
   // faturaları vergi nolarına göre farklı tedarikçide olabilir; tarih ve tutar gerekmez
   const supplierSlugs = Object.fromEntries(
-    groupSuppliers(invoices, cards, { today: "", termDays: 0 }).flatMap((g) => g.invoices.map((i) => [supplierPairKey(i.supplier, i.supplierTaxNumber), g.slug] as const)),
+    (ortak ? groupSuppliers(invoices, cards, { today: "", termDays: 0 }) : []).flatMap((g) => g.invoices.map((i) => [supplierPairKey(i.supplier, i.supplierTaxNumber), g.slug] as const)),
   );
 
   return (
@@ -307,7 +311,7 @@ async function InvoicesContent() {
       {/* Süzgeçler (?ara, ?durum=odenmedi|kontrol, ?kategori, ?ay, ?sirala) adreste; istemci okur, sunucuya istek gitmez */}
       <InvoicesClient
         invoices={invoices}
-        documents={groupDocuments(docs)}
+        documents={groupDocuments(kapsamliMi(viewer) ? docs.filter((d) => invoices.some((i) => i.id === d.invoiceId)) : docs)}
         months={months}
         suppliers={[...new Set(invoices.map((i) => i.supplier))].sort((a, b) => a.localeCompare(b, "tr"))}
         parasutCompanyId={companies[DEFAULT_PARASUT_ACCOUNT] ?? null}

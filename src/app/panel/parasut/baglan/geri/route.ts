@@ -23,10 +23,11 @@ const back = (params: Record<string, string>) =>
 export const GET = kapsamliRota(async function GET(request: NextRequest) {
   await connection();
   const user = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(user);
+  // yönetici-kapsamı: isletme Paraşüt hesabı bütün Türk lirası şubelerinin
+  const kapsamKapali = kapsamKapisi(user, "isletme");
   if (kapsamKapali) return kapsamKapali;
   if (!user) return new Response(null, { status: 302, headers: { Location: "/giris?next=%2Fpanel%2Fparasut", ...NO_STORE } });
+  // yönetici-kapsamı: isletme kapsam yukarıdaki kapıda
   if (user.role !== "admin") return new Response(null, { status: 302, headers: { Location: "/", ...NO_STORE } });
 
   const params = request.nextUrl.searchParams;

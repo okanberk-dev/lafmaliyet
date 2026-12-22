@@ -17,7 +17,7 @@ const kindSchema = z.enum(["sabit", "yatirim", "harcama", "hatirlatici"]);
 /** Önizleme: aday kayıtlar kayıt kayıt (yazmaz). `target`: hedef şube; verilmezse ilk açılan şube */
 export async function previewBranchBackfill(target?: string | null) {
   return attempt(async () => {
-    await requireAdmin();
+    await requireAdmin("isletme");
     return previewBackfill(z.string().max(BRANCH_ID_MAX).nullish().parse(target) ?? null);
   });
 }
@@ -33,7 +33,7 @@ const applySchema = z.object({
 /** Seçilen kayıtları hedef şubeye yazar (tek işlem; işlem geçmişine eski → yeni şube; toplu kimlikle Geri al) */
 export async function applyBranchBackfill(input: z.input<typeof applySchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const { target, picks } = applySchema.parse(input);
     const result = await applyBackfill(me, target, picks);
     refresh();
@@ -44,7 +44,7 @@ export async function applyBranchBackfill(input: z.input<typeof applySchema>) {
 /** Toplu atamayı toplu kimlikle geri alır: hâlâ hedef şubede duran kayıtlar işletme geneline döner */
 export async function undoBranchBackfill(batchId: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const result = await undoBackfill(me, z.string().max(64).parse(batchId));
     refresh();
     return result;

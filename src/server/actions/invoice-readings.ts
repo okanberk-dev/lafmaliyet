@@ -39,7 +39,7 @@ const toResult = (out: ReadOutcome): ReadResult => (out.status === "ok" ? { stat
  */
 export async function readHoldInvoice(input: z.input<typeof holdSchema>) {
   return attempt(async (): Promise<ReadResult> => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/parasut");
     const { id, mode } = holdSchema.parse(input);
     const out = await readHold(me, id, mode);
@@ -71,7 +71,7 @@ export type ProductReading = {
  */
 export async function readProductInvoice(input: z.input<typeof productSchema>) {
   return attempt(async (): Promise<ProductReading | Exclude<ReadResult, { status: "ok" }>> => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/parasut");
     const data = productSchema.parse(input);
     const db = getDb();

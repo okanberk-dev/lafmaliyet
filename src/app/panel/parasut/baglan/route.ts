@@ -35,11 +35,12 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   // Başka bir siteden (alt alan adları dahil) gönderilen form bağlanmayı başlatamaz
   if (!sameOrigin(request)) return new Response("Forbidden", { status: 403, headers: NO_STORE });
   const user = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(user);
+  // yönetici-kapsamı: isletme Paraşüt hesabı bütün Türk lirası şubelerinin
+  const kapsamKapali = kapsamKapisi(user, "isletme");
   if (kapsamKapali) return kapsamKapali;
   // Yalnız yönetici; personel ya da oturumsuz istek panele/girişe döner (bu adreste bilgi verilmez)
   if (!user) return redirect("/giris?next=%2Fpanel%2Fparasut");
+  // yönetici-kapsamı: isletme kapsam yukarıdaki kapıda
   if (user.role !== "admin") return redirect("/");
   let raw: FormDataEntryValue | null = null;
   try {

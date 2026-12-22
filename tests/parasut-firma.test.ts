@@ -119,7 +119,7 @@ test("kaynak: belirteç onaysız yazılmaz; soru yalnız başlatan yöneticiye; 
   for (const fn of ["confirmParasutConnection", "cancelParasutConnection"]) {
     const body = actions.slice(actions.indexOf(`export async function ${fn}(`));
     // Ülkesi TR olmayan şube seçiliyken eylem reddedilir (KP-10, ekranAcikOlmali); hesap ondan sonra doğrulanır
-    assert.match(body.slice(0, 400), /const me = await requireAdmin\(\);\s*(await ekranAcikOlmali\("\/panel\/parasut"\);\s*)?const account = await parasutAccountInput\(accountRaw\);/, fn);
+    assert.match(body.slice(0, 400), /const me = await requireAdmin\((?:"\w+")?\);\s*(await ekranAcikOlmali\("\/panel\/parasut"\);\s*)?const account = await parasutAccountInput\(accountRaw\);/, fn);
     assert.match(body.slice(0, 1400), /logActivity\(me, "Paraşüt hesabı (bağlandı|bağlanmadı)"/, fn);
   }
   // Sayfa soruyu yalnız bu yöneticinin kaydından okur; belirteç ekrana gitmez

@@ -22,11 +22,12 @@ import {
 import { yabanciMenuSubesiHatasi } from "@/lib/menu/branches";
 import { nothingToUndoText, undoPlan } from "@/lib/prices/history";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
-import { requireAdmin } from "@/server/auth/dal";
+import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { loadBatch } from "@/server/data/prices";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { applyPriceBatch, CHANGED_ERROR, type BatchResult } from "@/server/prices/batch";
 import { applyBranchPriceBatch, cancelBranchPrice, writeBranchPrice } from "@/server/prices/branch-write";
@@ -71,7 +72,7 @@ function batchLog(note: string, r: BatchResult): string {
  */
 export async function applyBulkPrices(input: z.input<typeof bulkSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = bulkSchema.parse(input);
     const items = data.items.filter((i) => toMinor(i.to) !== toMinor(i.from));
     if (!items.length) throw new UserError("Değişecek fiyat yok");
@@ -88,7 +89,7 @@ export async function applyBulkPrices(input: z.input<typeof bulkSchema>) {
  */
 export async function undoPriceBatch(batchId: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = z.uuid("Toplu değişiklik bulunamadı").parse(batchId);
     const rows = await loadBatch(id);
     if (!rows.length) throw new UserError("Toplu değişiklik bulunamadı; sayfayı yenileyin");
@@ -128,6 +129,15 @@ async function branchOf(id: string, opts: { home?: boolean } = {}): Promise<{ id
   const branch = branchPriceTargets(await listBranches(), opts).find((b) => b.id === id);
   if (!branch) throw new UserError("Bu şubeye şube fiyatı yazılmaz; şubeyi seçin");
   return branch;
+}
+
+/**
+ * Şubelerle sınırlı yönetici (docs/ROLLER.md): fiyatın şubesi onun şubelerinden. Ana şubenin fiyatı tabandır, kendi fiyatı olmayan öbür
+ * şubeleri de değiştirir: yalnız bütün Türk lirası şubeleri onunsa yazılır
+ */
+function fiyatSubesiKapisi(me: CurrentUser, branch: string): void {
+  kapsamYazimKapisi(branch, me);
+  if (branch === HOME_BRANCH_ID) kapsamYazimKapisi(null, me);
 }
 
 /**
@@ -232,8 +242,9 @@ const branchSetSchema = z.object({
 /** Tek kalemin şube fiyatı (Fiyatlar › Şube fiyatı): bir andan itibaren, siteye yazılır */
 export async function setBranchPrice(input: z.input<typeof branchSetSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = branchSetSchema.parse(input);
+    fiyatSubesiKapisi(me, data.branch);
     const branch = await branchOf(data.branch, { home: true });
     // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts); ekran kapısından bağımsız
     // olarak menünün fiyatı ana para biriminde: yabancı para birimli şubeye şube fiyatı yazılmaz (P10c)
@@ -271,8 +282,9 @@ export async function setBranchPrice(input: z.input<typeof branchSetSchema>) {
 /** Anı gelmemiş şube fiyatını geri alır (iptal) */
 export async function cancelBranchPriceRow(input: { branch: string; siteMenuId: string; effectiveFrom: string }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = z.object({ branch: z.string().max(24), siteMenuId: zSiteMenuId, effectiveFrom: zEffective }).parse(input);
+    fiyatSubesiKapisi(me, data.branch);
     const branch = await branchOf(data.branch, { home: true });
     const r = await cancelBranchPrice(me, { siteMenuId: data.siteMenuId, branch: branch.id, effectiveFrom: data.effectiveFrom });
     await logActivity(me, "Şube fiyatı iptal edildi", `${branch.name} · ${r.name} · ${effectiveText(data.effectiveFrom)}`);
@@ -296,8 +308,9 @@ const branchBulkSchema = z.object({
  */
 export async function applyBranchPrices(input: z.input<typeof branchBulkSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = branchBulkSchema.parse(input);
+    fiyatSubesiKapisi(me, data.branch);
     const branch = await branchOf(data.branch);
     await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
     const items = data.items.filter((i) => toMinor(i.to) !== toMinor(i.from));
@@ -339,8 +352,9 @@ function pinLog(r: PinResult): string {
  */
 export async function pinBranch(input: z.input<typeof pinSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = pinSchema.parse(input);
+    fiyatSubesiKapisi(me, data.branch);
     const branch = await branchOf(data.branch);
     await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
     // Sabitleme tabanı (Türk lirası) şubenin kendi fiyatı yapar: yabancı para birimli şubede yok (P10c)
@@ -362,8 +376,9 @@ export async function pinBranch(input: z.input<typeof pinSchema>) {
 /** Şubenin son sabitlemesini geri alır: kalemler sabitlemeden önceki hâline döner (arada fiyatı değişen kaleme dokunulmaz) */
 export async function undoBranchPin(input: { branch: string }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = z.object({ branch: z.string().max(24) }).parse(input);
+    fiyatSubesiKapisi(me, data.branch);
     const branch = await branchOf(data.branch);
     const result = await unpinBranchPrices(me, branch.id);
     if (result.applied.length) {

@@ -58,7 +58,7 @@ export type ChannelMonthInput = z.input<typeof monthInput>;
  */
 export async function saveChannelMonth(input: ChannelMonthInput): Promise<ActionResult<{ previous: ChannelMonthInput; change: ChannelMonthChange }>> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/komisyonlar");
     const data = monthInput.parse(input);
     const today = todayTR();

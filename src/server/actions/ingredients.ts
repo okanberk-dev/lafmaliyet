@@ -56,7 +56,7 @@ const FIXED_START_LOG = " · sayımdaki tahmin düzeltildi, eklendiği ay da bu 
  */
 export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hammaddeler");
     const data = ingredientSchema.parse(input);
     if (data.countUnit && !countUnitsFor(data.unit).includes(data.countUnit)) {
@@ -184,7 +184,7 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
  */
 export async function updateIngredientPrice(id: number, packagePrice: number, clearEstimate = true) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hammaddeler");
     const price = z.number().finite().min(0, "Fiyat negatif olamaz").parse(packagePrice);
     const db = getDb();
@@ -208,7 +208,7 @@ export async function updateIngredientPrice(id: number, packagePrice: number, cl
 /** "Tahmini" işaretini koyar ya da kaldırır (fiyat değişmeden; ör. varsayım doğrulandı) */
 export async function setIngredientEstimate(id: number, isEstimate: boolean) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hammaddeler");
     const iid = z.number().int().positive().parse(id);
     const flag = z.boolean().parse(isEstimate);
@@ -230,7 +230,7 @@ export async function setIngredientEstimate(id: number, isEstimate: boolean) {
  */
 export async function setIngredientActive(id: number, active: boolean) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hammaddeler");
     const iid = z.number().int().positive().parse(id);
     const flag = z.boolean().parse(active);
@@ -262,7 +262,7 @@ export async function setIngredientActive(id: number, active: boolean) {
  */
 export async function deleteIngredient(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hammaddeler");
     const iid = z.number().int().positive().parse(id);
     const db = getDb();

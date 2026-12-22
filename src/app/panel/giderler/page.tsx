@@ -16,6 +16,7 @@ import { investmentBranchLabel, investmentTotals } from "@/lib/investments";
 import { subeParaBirimi } from "@/lib/para";
 import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
 import { fixedExpenseDeleteBlockers } from "@/server/actions/costs";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { loadModel } from "@/server/data/dataset";
@@ -74,7 +75,9 @@ export default function ExpensesPage() {
 }
 
 async function ExpensesContent() {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli kalem yalnız bütün Türk lirası şubeleri onunsa yazılır
+  const ortak = yoneticiSubeyiGorur(me, null);
   const tip = await seciliSubeTipi();
   // Yatırımlar şube seçiliyken o şubenin ve işletme genelinin (şube ayrımı, migration 0101)
   const scope = await currentBranchScope();
@@ -99,7 +102,7 @@ async function ExpensesContent() {
   const branches: FixedBranches = {
     options: options.map((b) => ({ id: b.id, name: b.name })),
     fallback: costBranchFormDefault(scope, all),
-    ...(yabanci ? { noShared: true as const } : {}),
+    ...(yabanci || !ortak ? { noShared: true as const } : {}),
   };
   const nameOf = new Map(all.map((b) => [b.id, b.name]));
   const st = model.settings;

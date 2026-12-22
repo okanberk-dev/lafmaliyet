@@ -384,7 +384,7 @@ test("sunucu: ay başına tek kayıt (üzerine yazılır, eski yanıt yazılmaz)
   assert.match(actions, /await emailReport\(saved\.id, \{ site \}\)/);
   // "Siteden yenile" yalnız yöneticinin
   const act = read("src/server/actions/site-sales.ts");
-  assert.match(act, /const me = await requireAdmin\(\)/);
+  assert.match(act, /const me = await requireAdmin\((?:"\w+")?\)/);
   assert.doesNotMatch(read("src/server/actions/site-sales.ts"), /^export (async )?function (?!refreshSiteSales)/m, "use server dosyasında yardımcı dışa verilmez");
 });
 

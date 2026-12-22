@@ -10,7 +10,7 @@ import { pastMonthLogSuffix, type MonthEffect } from "@/lib/cari/months";
 import { zFormBranch } from "@/lib/branches";
 import { dateTR, monthLabel, tl } from "@/lib/format";
 import { addDays, postponeDate, todayTR } from "@/lib/reminders";
-import { requireAdmin } from "@/server/auth/dal";
+import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { formBranch } from "@/server/branch-scope";
 import {
   applyCredit,
@@ -34,6 +34,7 @@ import { forgetPaid, rememberPaid } from "@/server/data/recent-paid";
 import { supplierSlugOf } from "@/server/data/suppliers";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kapsamKayitlariKapisi, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { open, seal } from "@/server/secret-box";
 
@@ -57,6 +58,15 @@ const lineSchema = z.object({ kind: z.enum(["invoice", "debt"]), id: zId, amount
 const allocationSchema = z.object({ mode: z.enum(["auto", "manual", "none"]), lines: z.array(lineSchema).max(500).default([]) });
 const confirmSchema = z.array(zMonth).max(60).default([]);
 const methodSchema = z.enum(CARI_METHODS);
+
+/**
+ * Şubelerle sınırlı yönetici (docs/ROLLER.md): ödemeye bağlanan kasa satırı ve yeni Teslim satırının kasası onun şubelerinden. Cari
+ * işletme genelidir (yalnız bütün Türk lirası şubeleri onunsa açılır), kasa satırı ise şubenindir
+ */
+async function kasaSatiriKapisi(me: CurrentUser, secimler: readonly (z.infer<typeof cashOutSchema> | null | undefined)[]): Promise<void> {
+  await kapsamKayitlariKapisi(getDb(), s.cashOuts, secimler.map((c) => (c?.mode === "existing" ? c.id : null)), me);
+  for (const c of secimler) if (c?.mode === "new" && c.branchId) kapsamYazimKapisi(c.branchId, me);
+}
 
 /** "Geri al" kopyasının geçerlilik süresi (bildirimdeki düğme; Kasa'nın deseni) */
 const UNDO_MS = 15 * 60_000;
@@ -155,8 +165,10 @@ const debtSchema = z.object({
  */
 export async function saveSupplierDebt(input: z.input<typeof debtSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const d = debtSchema.parse(input);
+    await kasaSatiriKapisi(me, [d.paid?.cashOut, d.kasaChoice && "cashOutId" in d.kasaChoice ? { mode: "existing", id: d.kasaChoice.cashOutId } : null]);
+    await kapsamKayitlariKapisi(getDb(), s.expenseEntries, [d.adoptExpenseId], me);
     // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
     // da kayıt öyle bir şubeye bağlanırken yazılmaz
     await paraAcikOlmali("/panel/tedarikciler");
@@ -258,8 +270,9 @@ const paymentSchema = z.object({
  */
 export async function saveSupplierPayment(input: z.input<typeof paymentSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const p = paymentSchema.parse(input);
+    await kasaSatiriKapisi(me, [p.cashOut]);
     // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
     // da kayıt öyle bir şubeye bağlanırken yazılmaz
     await paraAcikOlmali("/panel/tedarikciler");
@@ -300,7 +313,7 @@ const undoSchema = z.object({ v: z.literal(1), by: z.number().int(), exp: z.numb
  */
 export async function deleteSupplierEntry(input: { id: number; confirmPast?: string[] }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = zId.parse(input.id);
     const confirmPast = confirmSchema.parse(input.confirmPast ?? []);
     const r = await inTx((tx) => deleteEntry(tx, id, confirmPast));
@@ -326,7 +339,7 @@ export async function deleteSupplierEntry(input: { id: number; confirmPast?: str
  */
 export async function restoreSupplierEntry(undo: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const sealed = z.string().max(200_000).safeParse(undo);
     const opened = sealed.success ? open(sealed.data, UNDO_PURPOSE) : null;
     let parsed: z.infer<typeof undoSchema> | null = null;
@@ -359,7 +372,7 @@ export async function restoreSupplierEntry(undo: string) {
 /** Borçlara say: kartın hesabındaki sayılmamış para en eski vadeden açık kalemlere sayılır */
 export async function applySupplierCredit(input: { cardId: number }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const cardId = zId.parse(input.cardId);
     const { card, r } = await getDb().transaction(async (tx) => {
       const card = await lockCard(tx, cardId);
@@ -377,7 +390,7 @@ const setAllocationSchema = z.object({ paymentId: zId, mode: z.enum(["auto", "ma
 /** Neye sayıldı: ödemenin dağıtımını baştan yazar; önceki satırlar "Geri al" için döner */
 export async function setPaymentAllocation(input: z.input<typeof setAllocationSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const a = setAllocationSchema.parse(input);
     const { card, r } = await getDb().transaction(async (tx) => {
       const [peek] = await tx.select({ supplierId: s.supplierEntries.supplierId }).from(s.supplierEntries).where(eq(s.supplierEntries.id, a.paymentId)).limit(1);
@@ -397,7 +410,7 @@ export async function setPaymentAllocation(input: z.input<typeof setAllocationSc
  */
 export async function removeAllocations(input: { allocationIds: number[] }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const ids = z.array(zId).min(1, "Dağıtım seçin").max(1000).parse(input.allocationIds);
     const r = await getDb().transaction(async (tx) => {
       const rows = await tx
@@ -453,7 +466,7 @@ async function targetLabels(tx: Tx, rows: readonly { invoiceId: number | null; d
 /** Düzelt (K12): grubun faturalarının sayılan toplamı dağıtımlardan yeniden yazılır, ödendi işaretleri yeniden dengelenir */
 export async function fixAllocatedDrift(input: { cardId: number }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const cardId = zId.parse(input.cardId);
     const card = await getDb().transaction(async (tx) => {
       const card = await lockCard(tx, cardId);
@@ -480,7 +493,7 @@ const linkSchema = z.object({ cardId: zId, debtIds: z.array(zId).min(1, "Alım s
  */
 export async function linkDebtsToInvoice(input: z.input<typeof linkSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const l = linkSchema.parse(input);
     const r = await inTx((tx) => linkToInvoice(tx, l));
     if (r.needs) return r;
@@ -503,7 +516,7 @@ const unlinkSchema = z.object({ debtIds: z.array(zId).min(1).max(100), confirmPa
 /** Bağı kaldır: borçlar eski hâline döner (gider kaydı yeniden yazılır; geçmiş aysa onay), ödemeleri borca geri taşınır */
 export async function unlinkDebts(input: z.input<typeof unlinkSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const u = unlinkSchema.parse(input);
     const r = await inTx(async (tx) => {
       const debts = await tx.select().from(s.supplierEntries).where(inArray(s.supplierEntries.id, u.debtIds));
@@ -544,7 +557,7 @@ export async function unlinkDebts(input: z.input<typeof unlinkSchema>) {
 /** Ayrı alım: aday faturayı bu alımların faturası saymaz (aday bir daha önerilmez); `undo` geri alır */
 export async function dismissLinkCandidate(input: { debtIds: number[]; invoiceId: number; undo?: boolean }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const debtIds = z.array(zId).min(1).max(100).parse(input.debtIds);
     const invoiceId = zId.parse(input.invoiceId);
     const undo = z.boolean().optional().parse(input.undo) ?? false;
@@ -568,7 +581,7 @@ export async function dismissLinkCandidate(input: { debtIds: number[]; invoiceId
 /** Faturası 45 gündür gelmeyen alımda "Beklemeye devam": uyarı 45 gün sonra yeniden çıkar */
 export async function snoozeDebt(input: { debtId: number }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const debtId = zId.parse(input.debtId);
     const until = addDays(todayTR(), 45);
     const [row] = await getDb().update(s.supplierEntries).set({ remindAfter: until, updatedAt: new Date() }).where(and(eq(s.supplierEntries.id, debtId), eq(s.supplierEntries.kind, "borc"))).returning();
@@ -587,7 +600,7 @@ export async function snoozeDebt(input: { debtId: number }) {
  */
 export async function payDebt(debtId: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = zId.parse(debtId);
     const { card, r } = await getDb().transaction(async (tx) => {
       const [peek] = await tx.select({ supplierId: s.supplierEntries.supplierId }).from(s.supplierEntries).where(eq(s.supplierEntries.id, id)).limit(1);
@@ -613,7 +626,7 @@ export async function payDebt(debtId: number) {
 /** Ertele: faturasız alımın vadesini bir hafta ya da bir ay öteler; önceki vade "Geri al" için döner */
 export async function postponeSupplierDebt(debtId: number, by: "week" | "month") {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = zId.parse(debtId);
     const step = z.enum(["week", "month"]).parse(by);
     const db = getDb();
@@ -632,7 +645,7 @@ export async function postponeSupplierDebt(debtId: number, by: "week" | "month")
 /** Ertelemenin geri alınması: vade önceki hâline (boşsa tahmini vadeye) döner */
 export async function setSupplierDebtDueDate(debtId: number, due: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = zId.parse(debtId);
     const date = zDate.nullable().parse(due);
     // Denetim yazımdan önce (yazım tek ifadede ve koşullu: bu arada alım günü değiştiyse reddedilen değer yazılmaz)
@@ -656,10 +669,11 @@ export async function setSupplierDebtDueDate(debtId: number, due: string | null)
 /** Ayrı tut / Ayrı alım: Kasa satırı tedarikçinin hesabına işlenmeyecek (şeritten ve zilden düşer); `undo` geri alır */
 export async function dismissCashOut(input: { cashOutId: number; undo?: boolean }) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const id = zId.parse(input.cashOutId);
     const undo = z.boolean().optional().parse(input.undo) ?? false;
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.cashOuts, [id], me);
     const line = await db.transaction(async (tx) => {
       const [line] = await tx.select().from(s.cashOuts).where(eq(s.cashOuts.id, id)).limit(1);
       if (!line) throw new UserError("Kasa satırı bulunamadı; silinmiş olabilir.");
@@ -693,8 +707,9 @@ const convertUndoSchema = z.object({ v: z.literal(2), t: z.literal("cevir"), by:
  */
 export async function convertCashOutToPayment(input: z.input<typeof convertSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const c = convertSchema.parse(input);
+    await kapsamKayitlariKapisi(getDb(), s.cashOuts, [c.cashOutId], me);
     const r = await inTx(async (tx) => {
       const { card, created } = await ensureCard(tx, c.target as CardTarget);
       const done = await convertCashOut(tx, me, card, { cashOutId: c.cashOutId, allocation: c.allocation, note: c.note, photoId: c.photoId, confirmPast: c.confirmPast }, await termDaysOf(card));
@@ -736,7 +751,7 @@ export async function convertCashOutToPayment(input: z.input<typeof convertSchem
  */
 export async function undoCashOutConversion(undo: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const sealed = z.string().max(200_000).safeParse(undo);
     const opened = sealed.success ? open(sealed.data, UNDO_PURPOSE) : null;
     let parsed: z.infer<typeof convertUndoSchema> | null = null;
@@ -748,6 +763,7 @@ export async function undoCashOutConversion(undo: string) {
     }
     if (!parsed || parsed.by !== me.id || parsed.exp <= Date.now()) throw new UserError("Geri alma süresi doldu; ödemeyi Tedarikçiler'den silin");
     const snap = parsed.snap as ConvertSnapshot;
+    await kapsamKayitlariKapisi(getDb(), s.cashOuts, [snap.cashOutId], me);
     const months = parsed.months;
     const u = await inTx((tx) => undoConversion(tx, snap, months));
     if (u.needs) throw new UserError("Geri almak geçmiş ayın giderini değiştiriyor; Ödemeler › Son ödenenler'den ayı onaylayarak geri alın.");

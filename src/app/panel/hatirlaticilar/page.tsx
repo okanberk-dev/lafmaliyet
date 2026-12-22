@@ -14,6 +14,7 @@ import { branchesClosed, emailKey, foreignBranchNote } from "@/lib/notify-recipi
 import { liveRecentPaid } from "@/lib/recent-paid";
 import { fixedReminderAt } from "@/lib/reminders";
 import { BOS_SIRKET_AYARI } from "@/lib/vergi/sirket";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadFixedForReminders } from "@/server/data/fixed-reminders";
 import { loadRecentPaid } from "@/server/data/recent-paid";
@@ -53,7 +54,9 @@ export default function RemindersPage() {
 }
 
 async function RemindersContent() {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli ödeme yalnız bütün Türk lirası şubeleri onunsa yazılır
+  const ortak = yoneticiSubeyiGorur(me, null);
   const db = getDb();
   const now = new Date();
   // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri ve faturaları (docs/SUBE.md › Ödemeler); kişinin şube
@@ -126,6 +129,7 @@ async function RemindersContent() {
         // Yeni ödeme seçili fiziksel şubenin; "Tümü" ya da online kanalda tek etkin fiziksel şube varsa o, birden çoksa
         // şube sorulur ("" ), işletme geneli yalnız açıkça seçilince (şube ayrımı 1)
         defaultId: costBranchFormDefault(scope.scope, allBranches.filter((b) => b.kind === "fiziksel")),
+        ...(ortak ? {} : { noShared: true as const }),
       }}
       today={today}
       items={items}

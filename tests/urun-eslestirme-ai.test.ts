@@ -507,7 +507,7 @@ test("kaynak: eylem yalnız yönetici; öneri bağlantı kurmaz, yalnız saklar;
   const actions = code("src/server/actions/parasut.ts");
   const action = actions.slice(actions.indexOf("export async function suggestProductLinksAi"), actions.indexOf("const ignoreSchema"));
   // Ülkesi Türkiye olmayan şube seçiliyken eylem reddedilir (KP-10, ekranAcikOlmali): öneri istenmez
-  assert.match(action, /const startedAt = Date\.now\(\);[\s\S]*const me = await requireAdmin\(\);\s*(await ekranAcikOlmali\("\/panel\/parasut"\);\s*)?const r = await suggestNextBatch\(me, new Date\(\), startedAt\);/);
+  assert.match(action, /const startedAt = Date\.now\(\);[\s\S]*const me = await requireAdmin\((?:"\w+")?\);\s*(await ekranAcikOlmali\("\/panel\/parasut"\);\s*)?const r = await suggestNextBatch\(me, new Date\(\), startedAt\);/);
   assert.doesNotMatch(action, /parasutProductLinks|applyProductLinks|saveProductLink/);
   // Sayfayı eylem yenilemez (60 sn'lik bütçe AI'ye ve saklamaya): ekran partiler bitince router.refresh() ile yeniler
   assert.doesNotMatch(action, /refresh\(\)/);
@@ -525,7 +525,7 @@ test("kaynak: eylem yalnız yönetici; öneri bağlantı kurmaz, yalnız saklar;
   assert.doesNotMatch(page, /extractMatch|suggestNextBatch/);
 
   const pageFile = code("src/app/panel/parasut/page.tsx");
-  assert.match(pageFile, /await requireAdmin\(\);/);
+  assert.match(pageFile, /await requireAdmin\((?:"\w+")?\);/);
   assert.match(pageFile, /aiMatchPage\(unlinked\.items, links\)/);
   assert.doesNotMatch(pageFile, /suggestProductLinksAi|extractMatch/);
 });

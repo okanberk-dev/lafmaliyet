@@ -78,7 +78,7 @@ const productLabel = (p: { name: string; size: string }) => `${p.name} · ${p.si
  */
 export async function proposeRecipeChanges(input: z.input<typeof proposalSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "isletme"));
     await ekranAcikOlmali("/panel/receteler");
     const data = proposalSchema.parse(input);
     const ids = [...new Set(data.changes.map((c) => c.productId))];
@@ -167,7 +167,7 @@ export async function proposeRecipeChanges(input: z.input<typeof proposalSchema>
 /** Personel kendi bekleyen önerisini geri çeker */
 export async function withdrawRecipeChange(id: number) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "isletme"));
     await ekranAcikOlmali("/panel/receteler");
     const rid = zId.parse(id);
     const [row] = await getDb()
@@ -202,7 +202,7 @@ export type ReviewResult = { conflict: false } | { conflict: true; current: Reci
  */
 export async function reviewRecipeChange(input: z.input<typeof reviewSchema>) {
   return attempt(async (): Promise<ReviewResult> => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = reviewSchema.parse(input);
     const db = getDb();
     const settings = data.decision === "approve" ? await loadSettings() : null;
@@ -311,7 +311,7 @@ const newProductSchema = z.object({
  */
 export async function proposeNewProduct(input: z.input<typeof newProductSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "isletme"));
     await ekranAcikOlmali("/panel/receteler");
     const data = newProductSchema.parse(input);
     if (new Set(data.sizes.map((x) => x.size)).size !== data.sizes.length) throw new UserError("Aynı boy iki kez gönderildi");
@@ -391,7 +391,7 @@ export async function proposeNewProduct(input: z.input<typeof newProductSchema>)
  */
 export async function addProposalIngredient(input: z.input<typeof countItemSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "isletme"));
     await ekranAcikOlmali("/panel/receteler");
     const data = countItemSchema.parse(input);
     // Pencereye kategorinin ekrandaki adı gider (malzeme listesi o adla gruplanır)
@@ -444,7 +444,7 @@ const approveNewSchema = z.object({
  */
 export async function approveNewProduct(input: z.input<typeof approveNewSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = approveNewSchema.parse(input);
     if (data.name.length < NEW_PRODUCT_NAME_MIN) throw new UserError(`Ürün adı en az ${NEW_PRODUCT_NAME_MIN} harf olmalı`);
     if (data.name.length > NEW_PRODUCT_NAME_MAX) throw new UserError("Ürün adı çok uzun");

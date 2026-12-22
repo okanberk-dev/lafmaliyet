@@ -6,6 +6,7 @@ import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { monthLabel, tl } from "@/lib/format";
 import { FIXED_REMINDER_NOTE, fixedReminderFollow } from "@/lib/reminders";
 import { schema as s, type DB } from "@/server/db";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -28,10 +29,11 @@ export async function followFixedReminders(
   const names = new Set([foldName(before.name), foldName(after.name)]);
   const rems = (
     await tx
-      .select({ id: s.reminders.id, title: s.reminders.title, amount: s.reminders.amount, dueDate: s.reminders.dueDate, repeat: s.reminders.repeat, note: s.reminders.note })
+      .select({ id: s.reminders.id, title: s.reminders.title, amount: s.reminders.amount, dueDate: s.reminders.dueDate, repeat: s.reminders.repeat, note: s.reminders.note, branchId: s.reminders.branchId })
       .from(s.reminders)
       .where(and(eq(s.reminders.active, true), like(s.reminders.note, `${FIXED_REMINDER_NOTE}%`)))
-  ).filter((r) => names.has(foldName(r.title)));
+    // Şubelerle sınırlı yöneticinin kaydı öbür şubenin aynı adlı hatırlatıcısını değiştirmez
+  ).filter((r) => names.has(foldName(r.title)) && satirGorunur(r.branchId));
   if (!rems.length) return out;
   const afterVersions = await tx.select().from(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.fixedExpenseId, before.id));
   for (const r of rems) {

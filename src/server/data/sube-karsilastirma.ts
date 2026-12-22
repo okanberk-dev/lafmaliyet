@@ -45,7 +45,7 @@ export interface BranchCompareData {
  * kanal seçiliyse) null.
  */
 export async function loadBranchCompare(lastMonth: string, span: number, now: Date = new Date()): Promise<BranchCompareData | null> {
-  await requireAdmin();
+  await requireAdmin("sube");
   const db = getDb();
   const today = businessDate(now);
   const current = today.slice(0, 7);

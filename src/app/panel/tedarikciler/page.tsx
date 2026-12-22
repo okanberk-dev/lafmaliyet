@@ -72,7 +72,7 @@ export default function SuppliersPage() {
 }
 
 async function SuppliersContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   // Tedarikçi bakiyeleri alanı (şube ayrımı parça 4): şube kipinde şubenin ve işletme genelinin faturaları, faturasız
   // borç ve hesaptaki para "İşletme geneli" satırında; firma kipinde ve "Tümü"de tedarikçinin bütün carisi
   // şube-ayrımı: alan.tedarikciler

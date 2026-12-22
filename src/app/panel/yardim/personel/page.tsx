@@ -65,7 +65,7 @@ export default function StaffHelpPage() {
 }
 
 async function StaffHelpContent() {
-  const me = await requireUser();
+  const me = await requireUser("sube");
   const branches = await listBranches().catch(() => null);
   const own = me.branchId ? branches?.find((b) => b.id === me.branchId) : undefined;
   const kasa = kasaOf(branches, own);

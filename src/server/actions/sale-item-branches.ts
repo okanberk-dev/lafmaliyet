@@ -15,6 +15,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { cancelPanelBranchPrice, setSaleItemBranches, writePanelBranchPrice } from "@/server/menu/sale-items";
 import { pinAddedBranch } from "@/server/prices/pin";
 import { writeSiteListed } from "@/server/site-menu/listed";
@@ -56,8 +57,10 @@ const branchInput = z.object({ productId: zId, branchId: zBranch, onMenu: z.bool
  */
 export async function setProductBranch(input: z.input<typeof branchInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = branchInput.parse(input);
+    // Şubelerle sınırlı yönetici yalnız kendi şubesinin menüsünü ve fiyatını yazar (docs/ROLLER.md)
+    kapsamYazimKapisi(d.branchId, me);
     if (!tillBranches(await listBranches()).some((b) => b.id === d.branchId)) throw new UserError("Bu şube açık bir şube değil; sayfayı yenileyin");
     const r = await getDb().transaction(async (tx) => {
       await lockMenu(tx);
@@ -91,8 +94,9 @@ const customerInput = z.object({ productId: zId, branchId: zBranch, listed: z.bo
  */
 export async function setProductCustomerMenu(input: z.input<typeof customerInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = customerInput.parse(input);
+    kapsamYazimKapisi(d.branchId, me);
     const r = await writeSiteListed(me, { productId: d.productId, branch: d.branchId, listed: d.listed }).catch((e: unknown) => {
       // Site "bu arada değişti" dedi ve panel kopyayı ve satırı sitenin dediğine çekti: kart güncel anahtarı görsün
       if (isStaleFailure(e)) refresh();
@@ -131,8 +135,9 @@ const priceInput = z.object({
 /** Bağsız kalemin şube fiyatı: bir andan itibaren, panelde (`source = 'panel'`) */
 export async function setPanelBranchPrice(input: z.input<typeof priceInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = priceInput.parse(input);
+    kapsamYazimKapisi(d.branchId, me);
     // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts); ekran kapısından bağımsız
     // olarak menünün fiyatı ana para biriminde: yabancı para birimli şubeye şube fiyatı yazılmaz (P10c)
     await paraAcikOlmali("/panel/urunler", d.branchId);
@@ -158,8 +163,9 @@ const cancelInput = z.object({ saleItemId: zId, branchId: zBranch, effectiveFrom
 /** Bağsız kalemin anı gelmemiş şube fiyatını geri alır (iptal) */
 export async function cancelPanelBranchPriceRow(input: z.input<typeof cancelInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = cancelInput.parse(input);
+    kapsamYazimKapisi(d.branchId, me);
     const r = await getDb().transaction(async (tx) => {
       await lockMenu(tx);
       return cancelPanelBranchPrice(tx, { saleItemId: d.saleItemId, branchId: d.branchId, effectiveFrom: d.effectiveFrom });

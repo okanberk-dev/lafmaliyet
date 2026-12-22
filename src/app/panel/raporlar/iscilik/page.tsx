@@ -65,7 +65,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   // Yönetici ve müdür (docs/ROLLER.md): müdür yalnız kendi şubesini, haftalık ve aylık oranı görür. Kişisel ücret (maaş
   // yeteneği) yalnız yöneticinin: günlük görünüm (tek kişinin günü o kişinin ücreti), işçiliğin tutarı ve part-time'ın
   // Vardiya'daki günü (müdür kendi yazdığı hücrenin öncesini ve sonrasını karşılaştırırdı) müdüre gitmez
-  const me = await requireCan("rapor.sube");
+  const me = await requireCan("rapor.sube", "sube");
   // Seçili şubenin tipi (KP-10): perakende şubede Kaçak raporu sekmesi yok
   const tip = await seciliSubeTipi();
   const admin = can(me.role, "maas");

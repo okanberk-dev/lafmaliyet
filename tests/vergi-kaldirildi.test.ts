@@ -99,7 +99,7 @@ test("menü: Vergi Kâr & ödemeler'in son satırı, yalnız yönetici; kendi gr
 test("roller: yalnız yönetici açar; müdür ve personel açamaz; yetki tablosunda tek satır (yalnız yönetici)", () => {
   for (const role of ROLES) assert.equal(canOpen(role, "/panel/vergi"), role === "admin", role);
   const page = read("src/app/panel/vergi/page.tsx");
-  assert.match(page, /await requireAdmin\(\);/);
+  assert.match(page, /await requireAdmin\((?:"\w+")?\);/);
   const satir = ROLE_PERMISSIONS.filter((p) => /^Vergi/.test(p.label));
   assert.equal(satir.length, 1, "tek satır");
   assert.deepEqual([satir[0].admin, satir[0].manager, satir[0].staff], [true, false, false]);

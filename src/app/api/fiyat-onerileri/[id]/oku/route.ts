@@ -17,9 +17,10 @@ export const POST = kapsamliRota(async function POST(request: Request, { params 
   await connection();
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(me);
+  // yönetici-kapsamı: isletme hammadde ve fatura kalemi bütün Türk lirası şubelerinin
+  const kapsamKapali = kapsamKapisi(me, "isletme");
   if (kapsamKapali) return kapsamKapali;
+  // yönetici-kapsamı: isletme kapsam yukarıdaki kapıda
   if (!me || me.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return Response.json({ error: "Geçersiz istek" }, { status: 400 });

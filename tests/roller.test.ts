@@ -367,7 +367,7 @@ describe("muhasebeci: rol kaldırıldı (4 Aralık 2026)", () => {
     assert.equal(existsSync(join(process.cwd(), "src/app/panel/muhasebe")), false, "muhasebecinin ana ekranı kalktı");
     assert.deepEqual([...CAPABILITIES["muhasebe.oku"]], ["admin"]);
     const belge = read("src/app/api/faturalar/[id]/belge/route.ts");
-    assert.match(belge, /if \(!\(await reader\(\)\)\) return Response\.json/);
+    assert.match(belge, /const me = await reader\(\);\n\s*if \(!me\) return Response\.json/);
     assert.match(belge, /const me = await admin\(\);/, "yükleme yalnız yöneticinin");
     assert.match(read("src/app/api/muhasebe/paket/route.ts"), /can\(user\.role, "muhasebe\.oku"\)/);
     // Tam dışa aktarım (kişi kişi maaş, reçeteler, ayarlar) yalnız yöneticinin

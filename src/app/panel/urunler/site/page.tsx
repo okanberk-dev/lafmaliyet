@@ -73,7 +73,7 @@ export default function SiteMenuPage() {
 }
 
 async function SiteMenuContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   // Ş-E9 (DS-1): sitesiz şube seçiliyken bu ekran yok; Ürünler'e döner (Ürünler'de de düğmesi yok). Tuzla, Marina,
   // "Tümü" ve online kanalda bugünkü gibi
   const [kapsam, subeler] = await Promise.all([currentBranchScope(), listBranches()]);

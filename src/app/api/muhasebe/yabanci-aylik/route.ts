@@ -20,8 +20,8 @@ import { YabanciAylikRet, yabanciAylikDosya } from "@/server/muhasebe/yabanci-ay
  */
 export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(user);
+  // yönetici-kapsamı: sube şube kişinin görebildiği kütükten seçilir (gorunurSubeler)
+  const kapsamKapali = kapsamKapisi(user, "sube");
   if (kapsamKapali) return kapsamKapali;
   if (!user || !can(user.role, "muhasebe.oku")) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const params = request.nextUrl.searchParams;

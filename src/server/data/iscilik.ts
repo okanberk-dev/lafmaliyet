@@ -79,7 +79,7 @@ export interface LaborReport {
  */
 export async function loadLaborReport(month: string, now: Date = new Date()): Promise<LaborReport | null> {
   // Yönetici ve müdür; müdürde yalnız kendi şubesi (kilit oturumdan; withBranchScope("hepsi") da şubesine daralır)
-  const me = await requireCan("rapor.sube");
+  const me = await requireCan("rapor.sube", "sube");
   // Kişisel ücret (Maaşlar'ın yeteneği) yalnız yöneticide: müdürün rakamları part-time'ın günlük ücretini taşımaz
   // (docs/ROLLER.md › Kararlar; kendi yazdığı Vardiya hücresinin öncesi ve sonrası o kişinin ücretini verirdi)
   const wages = can(me.role, "maas");

@@ -397,7 +397,7 @@ test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol say
   // Yüklenirken rol ve şubenin tipi bilinmez: sekme yerine iskelet (P3 artığı; tests/gerekceli-artiklar.test.ts)
   assert.match(page("zayi"), /<WasteHeader role="staff" yukleniyor \/>/);
   // Tutarlılık yalnız yönetici
-  assert.match(page("tutarlilik"), /requireAdmin\(\)/);
+  assert.match(page("tutarlilik"), /requireAdmin\((?:"\w+")?\)/);
   assert.match(page("tutarlilik"), /<SectionTabs section="stok" current="\/panel\/tutarlilik" role="admin" \/>/);
   // Ortak sekmeler (yükleniyor) yöneticiye özel ekran içermez
   assert.ok(sectionTabsFor("stok", "staff").every((t) => t.roles.includes("admin") && t.roles.includes("staff")));

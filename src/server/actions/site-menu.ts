@@ -35,7 +35,7 @@ const zLink = z.object({
 /** "Siteyle eşitle": sitenin menüsünü hemen çeker ve bağlı ürünlere uygular */
 export async function syncSiteMenuNow() {
   return attempt(async () => {
-    await requireAdmin();
+    await requireAdmin("isletme");
     const r = await syncSiteMenu("manual");
     if (r.status === "off") throw new UserError(LINK_OFF_ERROR);
     if (r.status === "error") throw new UserError(r.error);
@@ -53,7 +53,7 @@ export interface SiteMenuChoices {
 /** Bağlama penceresinin listesi: sitenin bütün kalemleri (imzalı, o an) ve hangi yuvaların bağlı olduğu */
 export async function loadSiteMenuChoices() {
   return attempt<SiteMenuChoices>(async () => {
-    await requireAdmin();
+    await requireAdmin("isletme");
     const secret = siteLinkSecret();
     if (!secret) throw new UserError(LINK_OFF_ERROR);
     let items: SiteMenuItem[];
@@ -71,7 +71,7 @@ export async function loadSiteMenuChoices() {
 /** Ürünü sitedeki kalemin bir fiyatına bağlar; ürün sitenin fiyatını ve menü durumunu alır */
 export async function linkProductToSite(input: z.input<typeof zLink>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = zLink.parse(input);
     const r = await linkProducts(me, [data]);
     const linked = r.linked[0];
@@ -84,7 +84,7 @@ export async function linkProductToSite(input: z.input<typeof zLink>) {
 /** Eşleştirme ekranında seçilen önerileri bağlar (her ürün sitenin değerini alır); bağlanamayanlar nedeniyle döner */
 export async function linkSuggestedProducts(input: z.input<typeof zLink>[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = z.array(zLink).min(1, "Öneri seçin").max(300).parse(input);
     const r = await linkProducts(me, data);
     if (r.linked.length) refresh();
@@ -114,7 +114,7 @@ const zNewFromSite = z.object({
  */
 export async function createProductsFromSite(input: z.input<typeof zNewFromSite>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = zNewFromSite.parse(input);
     const r = await createLinkedProducts(me, data);
     refresh();
@@ -133,7 +133,7 @@ export async function createProductsFromSite(input: z.input<typeof zNewFromSite>
  */
 export async function createAllProductsFromSite(input: z.input<typeof zNewFromSite>[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const list = z
       .array(zNewFromSite)
       .min(1, "Açılacak kalem yok")
@@ -185,7 +185,7 @@ export async function createAllProductsFromSite(input: z.input<typeof zNewFromSi
 /** Bağlantıyı kaldırır; ürünün fiyatı ve menü durumu kalır, bundan sonra yalnız panelde değişir */
 export async function unlinkProductFromSite(productId: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const res = await unlinkProduct(me, z.number().int().positive().parse(productId));
     refresh();
     return res;
@@ -233,7 +233,7 @@ const zSiteProduct = z.object({
  */
 export async function createProductOnSite(input: z.input<typeof zSiteProduct>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = zSiteProduct.parse(input);
     const r = await createSiteProduct(me, data);
     if (r.status !== "created") return r;
@@ -267,7 +267,7 @@ const zExistingOnSite = z.object({
  */
 export async function openExistingOnSite(input: z.input<typeof zExistingOnSite>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = zExistingOnSite.parse(input);
     const r = await openExistingSiteProduct(me, data);
     if (r.status === "linked") refresh();
@@ -294,7 +294,7 @@ const zRename = z.object({
  */
 export async function renameSiteItem(input: z.input<typeof zRename>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = zRename.parse(input);
     const r = await renameSiteItems(me, [{ id: data.siteMenuId, name: data.name, expectName: data.expectName }]);
     if (r.failed[0]) throw new UserError(r.failed[0].error);

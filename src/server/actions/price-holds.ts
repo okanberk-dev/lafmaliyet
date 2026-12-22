@@ -54,7 +54,7 @@ const isUniqueViolation = (e: unknown) => ((e as { code?: string })?.code ?? (e 
  */
 export async function approvePriceHold(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hammaddeler");
     const hid = zId.parse(id);
     const db = getDb();
@@ -146,7 +146,7 @@ const rejectSchema = z.object({
  */
 export async function rejectPriceHold(input: z.input<typeof rejectSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hammaddeler");
     const data = rejectSchema.parse(input);
     const db = getDb();
@@ -187,7 +187,7 @@ export async function rejectPriceHold(input: z.input<typeof rejectSchema>) {
  */
 export async function undoPriceHold(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/hammaddeler");
     const hid = zId.parse(id);
     const db = getDb();

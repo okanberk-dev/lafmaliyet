@@ -27,7 +27,7 @@ import { branchWhere, currentBranchScope, currentPhysicalBranch, paraBranchWhere
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
-import { kapsamKaydiKapisi, kapsamliKisiOf, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
+import { kapsamKaydiKapisi, kapsamKayitlariKapisi, kapsamliKisiOf, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { ayniParaKaydi, paraKaydiKilidi } from "@/server/para";
 import { applySettingChange } from "@/server/setting-versions";
 import { advanceCounts } from "@/server/staff-advances";
@@ -184,6 +184,11 @@ async function checkedBranch(raw: string | null | undefined, physical: boolean, 
   const b = (await listBranches()).find((x) => x.id === raw && x.active);
   if (!b || (physical && b.kind !== "fiziksel")) throw new UserError("Seçilen şube bulunamadı ya da kapalı (sayfayı yenileyin)");
   return b.id;
+}
+
+/** Formdaki şube değerinin sütunu: "isletme" şubesiz (null); boş ve gönderilmemiş değer henüz seçilmemiş (undefined, checkedBranch sorar) */
+function giderSubesi(raw: string | null | undefined): string | null | undefined {
+  return raw === EXPENSE_SHARED ? null : raw || undefined;
 }
 
 /** Şubenin kendi sabit giderlerinin Gelir-gider hücre anahtarları (`fixed:<id>`, `stopaj:<id>`; dataMonths'un yabancı şubesi) */
@@ -935,9 +940,14 @@ function withholdingLog(w: z.infer<typeof fixedSchema>["taxWithholding"]): strin
  */
 export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, active, effectiveFrom, startMonth: startInput, officialAmount, officialBasis, landlordType, prorate, branchId: branchInput, ...data } = fixedSchema.parse(input);
+    // Şubelerle sınırlı yönetici: kalem onun şubelerinden birinin; yazılacağı şube de (işletme geneli yalnız bütün Türk lirası
+    // şubeleri onunsa)
+    await kapsamKayitlariKapisi(getDb(), s.fixedExpenses, [id], me);
+    kapsamYazimKapisi(giderSubesi(branchInput), me);
     const branchId = await checkedBranch(branchInput, false, !id);
+    kapsamYazimKapisi(branchId, me);
     const branchSet = branchId !== undefined ? { branchId } : {};
     const [onceki] = id ? await getDb().select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id)).limit(1) : [];
     // Sabit giderler P10b'den beri yabancı para birimli şubede de açık ("hazir"; P3'ün para kapısı reddetmez): kalemin
@@ -1120,11 +1130,12 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
  */
 export async function endFixedExpense(id: number, lastMonth: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const fid = z.number().int().positive().parse(id);
     const last = lastMonth === null ? null : zMonth.parse(lastMonth);
     const cur = currentMonthTR();
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, [fid], me);
     const [row] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fid));
     if (!row) throw new UserError("Gider bulunamadı");
     // Bitiş ayı kalemin hangi aylarda tutar yazdığını değiştirir: kalemin şubesi seçimin para biriminde olmalı
@@ -1155,11 +1166,12 @@ export async function endFixedExpense(id: number, lastMonth: string | null) {
 /** Bir tutar değişikliğini geri alır (o aydan itibaren bir önceki tutar geçerli olur) */
 export async function deleteFixedExpenseVersion(versionId: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const vid = z.number().int().positive().parse(versionId);
     const db = getDb();
     const [v] = await db.select().from(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.id, vid));
     if (!v) throw new UserError("Değişiklik bulunamadı (sayfayı yenileyin)");
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, [v.fixedExpenseId], me);
     const [row] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, v.fixedExpenseId));
     // Geri alma kalemin tutarını değiştirir: kalemin şubesi seçimin para biriminde olmalı (saveFixedExpense gibi; P10b)
     const para = await ayniParaKaydi(row?.branchId ?? null);
@@ -1181,13 +1193,14 @@ export async function deleteFixedExpenseVersion(versionId: number) {
  */
 export async function deleteFixedExpense(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const fid = z.number().int().positive().parse(id);
     const cur = currentMonthTR();
     const db = getDb();
     // Silme kalemin bütün aylarındaki tutarını kaldırır: kalemin şubesi seçimin para biriminde olmalı (P10c). Kapı
     // işlemden önce (kütük okuması işlemin bağlantısını beklemesin). Arada kalemin para birimi değişmez: kalem yalnız aynı
     // para birimli şubeye taşınır (saveFixedExpense iki şubeyi de denetler), kalemi olan şubenin para birimi kilitli
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, [fid], me);
     const [once] = await db.select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fid));
     if (once) await ayniParaKaydi(once.branchId);
     const deleted = await db.transaction(async (tx) => {
@@ -1236,11 +1249,14 @@ const investmentSchema = z.object({
 
 export async function saveInvestment(input: z.input<typeof investmentSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, branchId: branchInput, ...data } = investmentSchema.parse(input);
-    const branchId = await checkedBranch(branchInput, false, !id);
-    const branchSet = branchId !== undefined ? { branchId } : {};
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.investments, [id], me);
+    kapsamYazimKapisi(giderSubesi(branchInput), me);
+    const branchId = await checkedBranch(branchInput, false, !id);
+    kapsamYazimKapisi(branchId, me);
+    const branchSet = branchId !== undefined ? { branchId } : {};
     const [onceki] = id ? await db.select({ branchId: s.investments.branchId }).from(s.investments).where(eq(s.investments.id, id)).limit(1) : [];
     // Yatırım tutarı yatırımın şubesinin para biriminde (saveFixedExpense'in kapısı; P10b): seçimle aynı para birimi,
     // kuruşsuz para biriminde küsurat yok
@@ -1266,10 +1282,11 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
 
 export async function deleteInvestment(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const db = getDb();
     // Silme yatırımın tutarını kaldırır: yatırımın şubesi seçimin para biriminde olmalı (saveInvestment gibi; P10c).
     // Bulunamayan kimlik bugünkü gibi boş yanıt
+    await kapsamKayitlariKapisi(db, s.investments, [id], me);
     const [once] = await db.select({ branchId: s.investments.branchId }).from(s.investments).where(eq(s.investments.id, id));
     if (once) await ayniParaKaydi(once.branchId);
     const [d] = await db.delete(s.investments).where(eq(s.investments.id, id)).returning();
@@ -1282,11 +1299,12 @@ export async function deleteInvestment(id: number) {
 /** Verilen sabit giderlerden silinemeyecek olanlar ve nedeni (silme penceresi açılmadan gösterilebilir) */
 export async function fixedExpenseDeleteBlockers(ids: number[]) {
   return attempt(async () => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     const list = z.array(z.number().int().positive()).max(500).parse(ids);
     if (!list.length) return {} as Record<number, string>;
     const cur = currentMonthTR();
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, list, me);
     return db.transaction(async (tx) => {
       const rows = await tx.select().from(s.fixedExpenses).where(inArray(s.fixedExpenses.id, list));
       // Yabancı para birimli şubenin kalemi kendi aylarıyla (dataMonths); Türkiye kalemleri bugünkü gibi işletmenin aylarıyla

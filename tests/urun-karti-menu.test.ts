@@ -357,7 +357,7 @@ test("kaynak: önce site, sonra panel; eylemler yalnız yöneticinin; satış ka
   const actions = read("src/server/actions/urun-menusu.ts");
   for (const fn of ["export async function setProductMenuRemoved", "export async function setProductSiteCategory"]) {
     const body = actions.slice(actions.indexOf(fn));
-    assert.match(body, /return attempt\(async \(\) => \{\s*const me = await requireAdmin\(\);/, fn);
+    assert.match(body, /return attempt\(async \(\) => \{\s*const me = await requireAdmin\((?:"\w+")?\);/, fn);
   }
   // Bağsız kalemin yazımı menü kilidi altında
   assert.match(actions, /await lockMenu\(tx\);\s*return setSaleItemMenuRemoved\(tx,/);

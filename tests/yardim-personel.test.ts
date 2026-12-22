@@ -83,9 +83,9 @@ test("kaynak yalıtımı: personelin sayfası yöneticinin Yardım'ını almaz, 
   assert.doesNotMatch(BUILD, /FAQ_GROUPS|STAFF_FAQ_GROUPS|ROUTINE|from "\.\/page"|from "\.\/personel/);
   // İçerik bir Suspense çocuğunda, requireUser'dan sonra
   assert.match(STAFF_PAGE, /<Suspense[\s\S]*<StaffHelpContent \/>/);
-  assert.match(STAFF_PAGE, /async function StaffHelpContent\(\) \{\s*(const me = )?await requireUser\(\);/);
+  assert.match(STAFF_PAGE, /async function StaffHelpContent\(\) \{\s*(const me = )?await requireUser\((?:"\w+")?\);/);
   // Yöneticinin sayfası içeriği requireAdmin ile başlayan iç bileşende çizer; sabitler yalnız orada kullanılır
-  assert.match(ADMIN_PAGE, /async function HelpContent\(\) \{\s*await requireAdmin\(\);/);
+  assert.match(ADMIN_PAGE, /async function HelpContent\(\) \{\s*await requireAdmin\((?:"\w+")?\);/);
   const outer = ADMIN_PAGE.slice(ADMIN_PAGE.indexOf("export default function HelpPage"), ADMIN_PAGE.indexOf("async function HelpContent"));
   assert.ok(outer.length > 0);
   for (const name of ["FAQ", "FAQ_GROUPS", "ROUTINE", "FORMULAS", "MENU_LAYOUT"]) assert.doesNotMatch(outer, new RegExp(`\\b${name}\\b`), name);

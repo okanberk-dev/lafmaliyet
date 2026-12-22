@@ -527,9 +527,9 @@ describe("sürekli stok paketi 1", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_DAT
     const a = src("src/server/actions/stok-defteri.ts");
     for (const fn of ["zeroRemainingCounts", "undoZeroFill", "acceptInvoicesToStock", "pullInvoicesNow"]) {
       const body = a.slice(a.indexOf(`export async function ${fn}`));
-      assert.match(body.slice(0, 400), /requireAdmin\(\)/, `${fn}: yönetici ister`);
+      assert.match(body.slice(0, 400), /requireAdmin\((?:"\w+")?\)/, `${fn}: yönetici ister`);
     }
-    assert.match(src("src/server/actions/branch-settings.ts").slice(src("src/server/actions/branch-settings.ts").indexOf("export async function saveInvoiceToStock")), /requireAdmin\(\)/);
+    assert.match(src("src/server/actions/branch-settings.ts").slice(src("src/server/actions/branch-settings.ts").indexOf("export async function saveInvoiceToStock")), /requireAdmin\((?:"\w+")?\)/);
     assert.doesNotMatch(src("src/server/data/stok-defteri-donem.ts"), /\.(insert|update|delete)\(/, "rapor okuyucusu yazmaz");
     assert.doesNotMatch(src("src/server/data/stok-defteri-giris.ts"), /\.(insert|update|delete)\(/, "giriş okuyucusu yazmaz");
     assert.match(src("drizzle/0112_stok_fatura_kabul_sifir_say.sql"), /^(--.*\n)+CREATE TABLE/m);

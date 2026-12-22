@@ -7,11 +7,8 @@
 export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
   "src/server/actions/assistant-ops.ts": 1,
   "src/server/actions/auth.ts": 2,
-  "src/server/actions/branch-view.ts": 1,
-  "src/server/actions/invoices.ts": 1,
   "src/server/actions/mcp.ts": 1,
   "src/server/actions/notifications.ts": 5,
-  "src/server/actions/reminders.ts": 1,
   "src/server/asilpos/acilis-route.ts": 1,
   "src/server/asilpos/categories.ts": 1,
   "src/server/asilpos/devir.ts": 1,
@@ -27,9 +24,6 @@ export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
   "src/server/backup/restore.ts": 1,
   "src/server/bell/kasa.ts": 3,
   "src/server/bell/ops.ts": 8,
-  "src/server/data/dataset.ts": 2,
-  "src/server/data/fixed-reminders.ts": 2,
-  "src/server/data/recipe-requests.ts": 1,
   "src/server/mcp/store.ts": 2,
   "src/server/notify/digest.ts": 1,
   "src/server/yonetici-hesaplari.ts": 2,
@@ -39,16 +33,11 @@ export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
   "src/lib/bell-failed.ts": 1,
   "src/lib/branch-features.ts": 2,
   "src/lib/branch-view.ts": 4,
-  "src/lib/calc/engine/model.ts": 1,
-  "src/lib/cash-plan-branch.ts": 2,
-  "src/lib/investments.ts": 2,
-  "src/lib/invoice-branch.ts": 3,
   "src/lib/karaoke/staff-mail.ts": 3,
   "src/lib/menu/branches.ts": 1,
   "src/lib/notify-recipients.ts": 1,
   "src/lib/perakende/magaza-bildirim.ts": 1,
   "src/lib/roles.ts": 12,
-  "src/lib/sales-coverage.ts": 1,
   "src/lib/staff-errors.ts": 2,
   "src/lib/yabanci-rapor.ts": 1,
   "src/lib/yonetici-kapsami.ts": 3,
@@ -60,30 +49,16 @@ export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
   "src/components/panel/profile-menu.tsx": 1,
   "src/components/panel/sidebar.tsx": 1,
   "src/components/panel/top-actions.tsx": 1,
-  "src/app/api/export/route.ts": 1,
-  "src/app/api/export/workbook.ts": 1,
-  "src/app/api/fiyat-onerileri/[id]/oku/route.ts": 1,
-  "src/app/api/hammaddeler/[id]/fiyatlar/route.ts": 1,
   "src/app/api/panel/pos/baglanti/route.ts": 1,
   "src/app/api/yedek/kayitli/route.ts": 1,
   "src/app/api/yedek/route.ts": 1,
   "src/app/menu/page.tsx": 1,
-  "src/app/panel/faturalar/rules.ts": 2,
-  "src/app/panel/gelir-gider/page.tsx": 2,
-  "src/app/panel/gelir-gider/pnl-grid.tsx": 1,
-  "src/app/panel/harcamalar/monthly-expenses.tsx": 1,
   "src/app/panel/hesap/page.tsx": 3,
-  "src/app/panel/layout.tsx": 2,
-  "src/app/panel/parasut/baglan/geri/route.ts": 1,
-  "src/app/panel/parasut/baglan/route.ts": 1,
-  "src/app/panel/receteler/page.tsx": 2
+  "src/app/panel/layout.tsx": 2
 };
 
 /** T3: dosya başına işaretsiz "Tümü" karşılaştırması (=== ALL_BRANCHES, !== ALL_BRANCHES) */
-export const BEKLEYEN_KISKAC: Readonly<Record<string, number>> = {
-  "src/server/actions/ay-sonu.ts": 2,
-  "src/server/data/recipe-requests.ts": 2,
-};
+export const BEKLEYEN_KISKAC: Readonly<Record<string, number>> = {};
 
 /** T4: DEFAULT_BRANCH_ID geçen dosyalar (kapsamlı yöneticide yazımın varsayılanı kapsamVarsayilani olmalı) */
 export const BEKLEYEN_VARSAYILAN_SUBE: readonly string[] = [
@@ -143,7 +118,6 @@ export const BEKLEYEN_SUBESIZ: readonly string[] = [];
 
 /** T10: G tablolarına yazan, genelYazimRet çağırmayan eylem dosyaları */
 export const BEKLEYEN_GENEL: readonly string[] = [
-  "src/server/actions/expenses.ts",
   "src/server/actions/reminders.ts"
 ];
 

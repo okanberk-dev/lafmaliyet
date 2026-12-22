@@ -4,6 +4,8 @@ import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri, kumeOrtak } from "@
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 
+import { kiskac } from "./kapsam-kosulu";
+
 import { gunBasi } from "./asistan-ses/kayit";
 
 /*
@@ -147,7 +149,8 @@ export async function fiyatOnerisiOkundu(db: DB, g: { id: number; surum: number;
   const rows = await db
     .update(t)
     .set({ status: "okundu", reviewedBy: g.userId, reviewedByName: g.userName, reviewedAt: now, updatedAt: now })
-    .where(and(eq(t.id, g.id), eq(t.surum, g.surum), eq(t.status, "bekliyor")))
+    // Şubelerle sınırlı yönetici yalnız gördüğü öneriyi okundu yapar
+    .where(and(eq(t.id, g.id), eq(t.surum, g.surum), eq(t.status, "bekliyor"), oneriKosulu(kiskac(ALL_BRANCHES))))
     .returning({ id: t.id });
   return rows.length > 0;
 }

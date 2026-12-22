@@ -46,6 +46,7 @@ import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/ser
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kapsamKayitlariKapisi, kapsamYazimKapisi, satirGorunur } from "@/server/kapsam-kosulu";
 import { ANA_PARA_BICIMI, kayitParasi, paraKaydiKilidi } from "@/server/para";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
@@ -109,8 +110,12 @@ async function reminderBranch(branchId: string | null, keep?: string | null): Pr
 
 export async function saveReminder(input: z.input<typeof reminderSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const { id, endOfMonth, branchId: rawBranch, muhtasarRolu, ...data } = reminderSchema.parse(input);
+    // Şubelerle sınırlı yönetici (docs/ROLLER.md): ödeme ve yazılacağı şube onun şubelerinden; işletme geneli yalnız bütün Türk lirası
+    // şubeleri onunsa
+    await kapsamKayitlariKapisi(getDb(), s.reminders, [id], me);
+    if (rawBranch || (id && rawBranch !== undefined)) kapsamYazimKapisi(rawBranch === EXPENSE_SHARED ? null : rawBranch || null, me);
     // Muhtasar rolü: verilmezse değişmez
     const rolu = muhtasarRolu === undefined ? {} : { muhtasarRolu };
     let roluLog = "";
@@ -160,7 +165,8 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
 
 export async function deleteReminder(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
+    await kapsamKayitlariKapisi(getDb(), s.reminders, [zId.parse(id)], me);
     const [d] = await getDb().delete(s.reminders).where(eq(s.reminders.id, zId.parse(id))).returning();
     if (d) {
       await forgetPaid("reminder", [d.id]);
@@ -173,10 +179,11 @@ export async function deleteReminder(id: number) {
 
 export async function setReminderActive(id: number, active: boolean) {
   return attempt(async () => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     const rid = zId.parse(id);
     const on = z.boolean().parse(active);
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.reminders, [rid], me);
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
     if (!r) throw new UserError("Hatırlatıcı bulunamadı");
     // Yeniden açılan tekrarlı hatırlatıcı geçmişte kalmasın: bugünden sonraki ilk döneme alınır
@@ -207,10 +214,11 @@ function addDaysBack(day: string) {
  */
 export async function markReminderDone(id: number, through?: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const rid = zId.parse(id);
     const until = through === undefined ? null : zDate.parse(through);
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.reminders, [rid], me);
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
     if (!r) throw new UserError("Hatırlatıcı bulunamadı");
     // Ödemeler'in kaydetmesiyle aynı kapı (saveReminder): seçili şubede ve kaydın şubesinde para birimi kapalıysa ret. Metin
@@ -260,7 +268,8 @@ async function followedAmount(r: ReminderDbRow, nextDue: string): Promise<number
   // Eşleşme nakit planınınkiyle aynı: katlanmış ad, en küçük kimlik. Hatırlatıcı Türk lirası: yabancı para birimli şubenin
   // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
   const yabanci = new Set(tumuDisindakiSubeIdleri(kutuk));
-  const f = fixed.find((x) => (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
+  // yönetici-kapsamı: isletme şubesiz kalem yalnız işletme geneli onunsa (satirGorunur)
+  const f = fixed.find((x) => satirGorunur(x.branchId) && (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
   if (!f) return null;
   const versions = await db
     .select({ fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
@@ -297,12 +306,13 @@ const snapshotSchema = z.object({
  */
 export async function restoreReminder(id: number, prev: z.input<typeof snapshotSchema>, removeId?: number | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const rid = zId.parse(id);
     const snap = snapshotSchema.parse(prev);
     const extra = removeId === undefined || removeId === null ? null : zId.parse(removeId);
     if (extra === rid) throw new UserError("Geçersiz geri alma");
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.reminders, [rid, extra], me);
     // Ödendi'nin kapısı: geri yazılan kayıt (ve ertelemenin açtığı kopya) yabancı para birimli şubenin olamaz
     const rows = await db.select({ id: s.reminders.id, branchId: s.reminders.branchId }).from(s.reminders).where(inArray(s.reminders.id, extra ? [rid, extra] : [rid]));
     if (!rows.some((x) => x.id === rid)) throw new UserError("Hatırlatıcı bulunamadı");
@@ -346,7 +356,7 @@ export async function restoreReminder(id: number, prev: z.input<typeof snapshotS
  */
 export async function undoRecentPaid(kind: "invoice" | "reminder" | "cari", id: number, confirmPast?: string[]) {
   return attempt(async (): Promise<{ needs: "past"; effects: MonthEffect[] } | { needs: null }> => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const k = z.enum(["invoice", "reminder", "cari"]).parse(kind);
     const rid = zId.parse(id);
     const months = z.array(zMonth).max(60).parse(confirmPast ?? []);
@@ -472,10 +482,11 @@ const zPostpone = z.enum(["week", "month"]);
  */
 export async function postponeReminder(id: number, by: "week" | "month") {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const rid = zId.parse(id);
     const step = zPostpone.parse(by);
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.reminders, [rid], me);
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
     if (!r) throw new UserError("Hatırlatıcı bulunamadı");
     if (!r.active) throw new UserError("Kapalı hatırlatıcı ertelenemez");
@@ -531,10 +542,11 @@ export async function postponeReminder(id: number, by: "week" | "month") {
  */
 export async function postponeInvoice(id: number, by: "week" | "month") {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const iid = zId.parse(id);
     const step = zPostpone.parse(by);
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.invoices, [iid], me);
     const [inv] = await db
       .select({ id: s.invoices.id, supplier: s.invoices.supplier, supplierTaxNumber: s.invoices.supplierTaxNumber, date: s.invoices.date, dueDate: s.invoices.dueDate, unpaid: s.invoices.unpaid })
       .from(s.invoices)
@@ -556,8 +568,9 @@ export async function postponeInvoice(id: number, by: "week" | "month") {
 /** Ödenmemiş faturanın vadesi (Faturalar ve hatırlatıcılar ekranından) */
 export async function setInvoiceDueDate(id: number, dueDate: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const parsed = dueDate === null ? null : zDate.parse(dueDate);
+    await kapsamKayitlariKapisi(getDb(), s.invoices, [zId.parse(id)], me);
     const [d] = await getDb().update(s.invoices).set({ dueDate: parsed }).where(eq(s.invoices.id, zId.parse(id))).returning();
     if (d) await logActivity(me, "Fatura vadesi", `${d.supplier} · ${parsed ? dateTR(parsed) : "vade kaldırıldı"}`);
     refresh();
@@ -568,9 +581,10 @@ export async function setInvoiceDueDate(id: number, dueDate: string | null) {
 /** Sabit giderden hatırlatıcı (kira, aidat, internet …): ilk ödeme tarihi verilir, gider döneminde tekrar eder */
 export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const dueDate = zDate.parse(firstDate);
     const db = getDb();
+    await kapsamKayitlariKapisi(db, s.fixedExpenses, [zId.parse(fixedExpenseId)], me);
     const [f] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, zId.parse(fixedExpenseId))).limit(1);
     if (!f) throw new UserError("Sabit gider bulunamadı");
     // Ödemeler Türk lirasıyla çalışır (para birimine bağlı, işletme geneli ekran): yabancı para birimli şubenin kalemi

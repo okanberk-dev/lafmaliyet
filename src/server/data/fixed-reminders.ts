@@ -7,6 +7,7 @@ import { activeFromRange } from "@/lib/calc/engine";
 import { paidFixedRatesOf } from "@/lib/cash-plan";
 import { paraKutugu, sharedShownFor } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 
 /**
  * Ödemeler'in sabit gider verisi (denetim E-46, E-62): bütün sabit giderler, sürümleri ve her ay girilen harcama
@@ -58,8 +59,11 @@ export async function loadFixedForReminders(db: DB, currentMonth: string, scope:
   return {
     // Hatırlatıcılarla ada göre eşlenen kalemler (fixedReminderDrifts): hatırlatıcı Türk lirası, yabancı para birimli şubenin
     // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya karşılaştırılmaz)
-    all: rows.filter((r) => r.branchId === null || !yabanci.has(r.branchId)),
+    // Şubelerle sınırlı yöneticide yalnız gördüğü kalemler (kütüğü süzülmüştür: öbür şube yabancı görünmez)
+    // yönetici-kapsamı: isletme şubesiz kalem yalnız işletme geneli onunsa (satirGorunur)
+    all: rows.filter((r) => satirGorunur(r.branchId) && (r.branchId === null || !yabanci.has(r.branchId))),
     /** "Sabit giderlerden ekle" adayları: bitmemiş (bitiş ayı yok ya da bu ay ve sonrası) kalemler, Giderler'deki kuralla */
+    // yönetici-kapsamı: isletme şubesiz kalem sharedShownFor ile (sınırlı yöneticide anaIsletme)
     candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (r.branchId === null ? withShared : kapsamIcerir(scope, r.branchId) && !(tumuMu(scope) && yabanci.has(r.branchId)))),
     versions,
     /** Her ay girilen harcama kategorileri: aylık girişe çevrilmiş gider "bitti" diye uyarılmaz (fixedReminderDrifts) */

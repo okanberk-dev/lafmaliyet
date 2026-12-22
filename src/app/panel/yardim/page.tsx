@@ -1144,8 +1144,10 @@ export default function HelpPage() {
   );
 }
 
+// Bütün işletmenin yardımı (KDV, Paraşüt, tedarikçiler, şube örnekleri): şubelerle sınırlı yöneticide yalnız bütün Türk lirası
+// şubeleri onunsa; değilse personelin Yardım'ı açık
 async function HelpContent() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   // ModPOS'a ait adımlar ve cevaplar yalnız ModPOS'lu şube varken, adlarıyla (docs/arsiv/MODPOS-API.md › Hangi şubede görünür)
   const kasa = await companyKasa();
   const faq = faqFor(kasa);

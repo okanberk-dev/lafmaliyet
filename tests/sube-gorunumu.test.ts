@@ -199,7 +199,7 @@ test("Hesabım: kartın başlığı, açıklaması, çapası ve hep firma geneli
 test("eylem: yalnız kendi satırı, anahtar anahtar birleşir; bütün şubeleri görmeyen hesap reddedilir", () => {
   const src = read("src/server/actions/branch-view.ts");
   assert.match(src, /^"use server";/);
-  assert.match(src, /const me = await requireUser\(\);\s*if \(!can\(me\.role, "sube\.tumu"\)\) throw new UserError\(BRANCH_VIEW_LOCKED\);/);
+  assert.match(src, /const me = await requireUser\("kendi"\);\s*(?:\/\/[^\n]*\n\s*)*if \(!can\(me\.role, "sube\.tumu"\) \|\| \(kapsamliMi\(me\) && me\.subeKapsami!\.length < 2\)\) throw new UserError\(BRANCH_VIEW_LOCKED\);/);
   assert.equal(BRANCH_VIEW_LOCKED, "Hesabınız şubenize bağlı");
   // Her yazım kişinin kendi satırına, mevcut tercihle birleşerek
   const updates = src.match(/\.update\(s\.users\)/g) ?? [];

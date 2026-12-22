@@ -18,14 +18,19 @@ import { listBranches } from "@/server/branches";
 import { cardResolver } from "@/server/cari/settle";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { ortakGorunur } from "@/server/kapsam-kosulu";
 
 /**
  * Faturanın şubesinin okumaları (docs/SUBE.md › Faturanın şubesi): "Şubesi seçilmemiş" kutusu ve uyarısı, kanıta dayalı
  * öneri. Öneri yazılmaz; yönetici "Uygula" der (setInvoiceBranch).
  */
 
-/** Şubesi seçilmemiş faturalar: sayı ve KDV hariç tutar (bütün şubeler; uyarı satırları) */
+/**
+ * Şubesi seçilmemiş faturalar: sayı ve KDV hariç tutar (bütün şubeler; uyarı satırları). Şubelerle sınırlı yöneticiye yalnız bütün Türk
+ * lirası şubeleri onunsa söylenir
+ */
 export async function unassignedInvoiceCount(db: DB = getDb()): Promise<{ count: number; total: number }> {
+  if (!ortakGorunur()) return { count: 0, total: 0 };
   const [row] = await db
     .select({ n: sql<number>`count(*)`.mapWith(Number), total: sql<number>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}), 0)`.mapWith(Number) })
     // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3), şubesi seçilmemiş faturalar Türk lirasıdır

@@ -45,7 +45,9 @@ export function sharedPlanIdsOf(up: {
   invoiceBranches: ReadonlyMap<number, { branchId: string | null; companyWide: boolean }>;
 }): SharedPlanIds {
   return {
+    // yönetici-kapsamı: isletme nakit planı yalnız işletme geneli onunsa açılır
     reminders: new Set(up.reminders.filter((r) => !r.branchId && !isTaxPlanReminder(r)).map((r) => r.id)),
+    // yönetici-kapsamı: isletme nakit planı yalnız işletme geneli onunsa açılır
     invoices: new Set([...up.invoiceBranches].filter(([, i]) => i.companyWide && !i.branchId).map(([id]) => id)),
   };
 }

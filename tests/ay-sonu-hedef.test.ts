@@ -64,15 +64,15 @@ test("hedef: genel ayar yükleyicisi anahtarı tanımaz; Ayarlar'ın kaydı ona 
 test("hedef eylemi: yalnız yönetici, kapsam şube kütüğüyle doğrulanır, işlem geçmişine satır", () => {
   const src = read("src/server/actions/ay-sonu.ts");
   const body = src.slice(src.indexOf("export async function saveProfitTarget"));
-  assert.match(body, /const me = await requireAdmin\(\);/);
+  assert.match(body, /const me = await requireAdmin\((?:"\w+")?\);/);
   assert.match(body, /scope !== ALL_BRANCHES && !branches\.some\(\(b\) => b\.id === scope && b\.kind === "fiziksel"\)/);
   assert.match(body, /logActivity\(me, "Hedef kâr", profitTargetLog\(/);
   assert.match(body, /db\.transaction\(/);
   // Eşzamanlı iki kayıt birbirini ezmesin: anahtar başına işlem kilidi
   assert.match(body, /pg_advisory_xact_lock\(hashtext\(\$\{PROFIT_TARGET_KEY\}\)\)/);
   // Kart: hedef düğmesi sayfadan gelir; Genel bakış yalnız yöneticinin, Gelir-gider'de yalnız yöneticiye
-  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /actions=\{viewer\.role === "admin" \? <ProfitTargetButton/);
-  assert.match(read("src/app/panel/page.tsx"), /actions=\{<ProfitTargetButton \{\.\.\.aySonuScopeOf\(model\)\}/);
+  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /hedefYazar = viewer\.role === "admin" && [^\n]*\n[^]*?actions=\{hedefYazar \? <ProfitTargetButton/);
+  assert.match(read("src/app/panel/page.tsx"), /actions=\{ortak \|\| model\.ds\.branchView \? <ProfitTargetButton \{\.\.\.aySonuScopeOf\(model\)\}/);
   // Pencerenin metinleri (§9)
   const dialog = read("src/app/panel/ay-sonu-hedef.tsx");
   for (const t of ["Aylık hedef kâr", "Hedef kâr (KDV hariç)", "Ör. 50.000", "Hedefi kaldır", "Vazgeç", "Kaydet", "Hedef kâr kaydedildi", "Hedef kaldırıldı"]) assert.ok(dialog.includes(t), t);

@@ -20,6 +20,7 @@ import { todayTR } from "@/lib/reminders";
 import { salesSourceOf } from "@/lib/sales-source";
 import { siteMarker } from "@/lib/site-menu/view";
 import { HOME_BRANCH_ID } from "@/lib/prices/branch";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -102,9 +103,13 @@ function bulkQuery(sp: Record<string, string | string[] | undefined>): string {
 
 /** Ürünler'in alt ekranı (docs/FIYATLAR.md); yalnız yönetici. Her sekme yalnız kendi verisini okur */
 async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel/urunler/fiyatlar">["searchParams"] }) {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): taban fiyat ve fiyat geçmişi bütün Türk lirası şubelerinindir, yalnız hepsi onunsa; kendi
+  // şubesinin fiyatı ve kasası (Kasaya işle, Şube fiyatı, Eski fiyattan satılanlar) hep açık
+  const ortak = yoneticiSubeyiGorur(me, null);
   const sp = await searchParams;
-  const tab = tabOf(sp.sekme);
+  const istenen = tabOf(sp.sekme);
+  const tab: FiyatlarTab = !ortak && (istenen === "toplu" || istenen === "gecmis") ? "sube" : istenen;
   // Bugünün kasaları: AsilPOS gününde Kasaya işle'de yalnız siteye bağlı olmayan ürünler (denetim E-39). Kasa şube
   // başınadır (şube kapsamı A3): tek şubede onun kasası, "Tümü"de birden çok kasa açıkken her kasa ayrı liste
   const tills = await loadTillScopes();
@@ -122,7 +127,8 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     { value: "sube", label: "Şube fiyatı", href: tabHref("sube") },
     { value: "eski", label: "Eski fiyattan satılanlar", href: tabHref("eski") },
   ];
-  const header = <Header kasa={headerKasa} tabs={<SegmentedLinks label="Fiyatlar" value={tab} options={options} />} />;
+  const acikSekmeler = ortak ? options : options.filter((o) => o.value !== "toplu" && o.value !== "gecmis");
+  const header = <Header kasa={headerKasa} tabs={<SegmentedLinks label="Fiyatlar" value={tab} options={acikSekmeler} />} />;
 
   if (tab === "kasa") {
     const now = new Date();

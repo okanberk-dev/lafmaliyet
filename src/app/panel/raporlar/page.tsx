@@ -53,7 +53,7 @@ export default function BranchComparePage({ searchParams }: PageProps<"/panel/ra
 }
 
 async function BranchCompareContent({ searchParams }: { searchParams: PageProps<"/panel/raporlar">["searchParams"] }) {
-  await requireAdmin();
+  await requireAdmin("sube");
   // Seçili şubenin tipi (KP-10): perakende şubede Kaçak raporu sekmesi yok
   const tip = await seciliSubeTipi();
   const sp = await searchParams;
