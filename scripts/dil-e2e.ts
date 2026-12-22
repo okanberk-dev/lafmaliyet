@@ -5,6 +5,7 @@
  * 1. Giriş sayfası: TR | EN düğmesi sayfayı yenilemeden İngilizceye çevirir, `html[lang]` değişir; yanlış parola iletisi İngilizce.
  * 2. Düğmeyi kullanıp giren, dil seçmemiş müdür: kabuk Türkçe, soru bir kez; Evet deyince kabuk İngilizce.
  * 3. Aynı tarayıcıda ikinci kişi (personel): giriş sayfası cihazın dilinde, soru yok, kabuk Türkçe.
+ *    Sayfa hiç yenilenmeden de: düğmeyi kullanıp giren kişi menüden çıkar, aynı sekmede giren sonraki kişiye soru yok.
  * 4. Hesabım: dil düğmesi yenilemeden değiştirir; Hesabım ve Hatırlatıcılarım İngilizce, Türkçe sözcük yok; 1280, 768 ve 320
  *    px'te yatay taşma yok, dil düğmeleri en az 44 px.
  * 5. Arama paleti İngilizce panelde iki dilin sözcüğüyle de bulur.
@@ -26,6 +27,7 @@ import { join } from "node:path";
 
 import postgres from "postgres";
 
+import { DIL_ONERI_CEREZI } from "../src/lib/dil/cerez";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { BRANCH_COOKIE } from "../src/lib/branches";
@@ -124,6 +126,28 @@ async function main() {
     await girisYap(s, k.personel.eposta, parola);
     denetle((await langBekle(s, "tr")) && !/Use English|Türkçe kullanılsın/.test(await metin(s, "body")), "personelin kabuğu Türkçe, soru yok");
     denetle((await dilOf(k.personel.id)) === null, "personelin hesabına yazılmadı");
+
+    // Aynı sekmede, sayfa yenilenmeden: düğmeyi kullanan kişi girer, menüden çıkar; sonraki kişi düğmeye dokunmadan girer
+    await sql`UPDATE users SET locale = NULL WHERE id = ${k.mudur.id}`;
+    const cikis = async (d: string) => {
+      await s.click("button[aria-haspopup='menu']");
+      await s.click(`[role='menu'] [role='menuitem']:has-text('${d}')`);
+      await s.waitForURL(/\/giris/, { timeout: 30_000 });
+      await durul(s);
+    };
+    const oneri = async () => (await ortak.cookies()).some((c) => c.name === DIL_ONERI_CEREZI);
+    await cikis("Çıkış");
+    await isaretle(s);
+    await sec(s, "tr");
+    await langBekle(s, "tr");
+    await sec(s, "en");
+    await langBekle(s, "en");
+    await girisYap(s, k.mudur.eposta, parola);
+    denetle((await oneri()) && /Use English for your account/.test(await metin(s, "body")), "düğmeyi kullanan kişiye soruldu");
+    await cikis("Çıkış");
+    await girisYap(s, k.personel.eposta, parola);
+    denetle(await yenilenmedi(s), "iki giriş aynı sayfada, yenilenmeden");
+    denetle(!(await oneri()) && !/Use English|Türkçe kullanılsın/.test(await metin(s, "body")), "sonraki kişiye soru yok");
 
     console.log("4. Hesabım");
     await s.goto(`${BASE}/panel/hesap`, { waitUntil: "networkidle" });

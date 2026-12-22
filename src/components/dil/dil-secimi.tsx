@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 
 import { useActionTransition } from "@/components/ui/action-error";
@@ -13,6 +13,7 @@ import { konsolDiliniKaydet } from "@/server/actions/yonetim-hesap";
 
 import { DIL_ADI, dilMetin } from "./dil-metin";
 import { useDil, useMetin, useSayfaDili } from "./dil-saglayici";
+import { girisDiliSecildi, useGirisDiliSecildi } from "./giris-secimi";
 
 /** Boş seçenek: kişinin seçimi yok */
 type Secenek = Dil | "";
@@ -83,7 +84,9 @@ export function HesapDili({ deger, konsol, varsayilanli = true, kisa, className 
   const dil = useDil();
   const [secim, setSecim] = useState<{ taban: Dil | null; v: Secenek } | null>(null);
   const [bekliyor, basla] = useActionTransition();
-  // Kaydedilen değer sunucudan gelince yerel seçim düşer. Menüde "Varsayılan" yoktur: seçimi olmayan kişide gördüğü dil işaretli
+  // Kaydedilen değer sunucudan gelince yerel seçim düşer (saklansaydı aynı sekmede giren sonraki kişide işaretli görünürdü).
+  // Menüde "Varsayılan" yoktur: seçimi olmayan kişide gördüğü dil işaretli
+  if (secim && secim.taban !== deger) setSecim(null);
   const simdi: Secenek = secim && secim.taban === deger ? secim.v : (deger ?? (varsayilanli ? "" : dil));
   const kaydet = (v: Secenek) => {
     setSecim({ taban: deger, v });
@@ -104,16 +107,6 @@ export function HesapDili({ deger, konsol, varsayilanli = true, kisa, className 
 
 // ---------------------------------------------------------------- Girişten önceki sayfalar
 
-/** Düğme bu sayfa açılışından beri kullanıldı mı (giriş formu bildirir: hesaba da sorulur) */
-let kullanildi = false;
-const dinleyenler = new Set<() => void>();
-const dinle = (f: () => void) => {
-  dinleyenler.add(f);
-  return () => {
-    dinleyenler.delete(f);
-  };
-};
-
 /**
  * Giriş sayfasının dili: bu cihazın çerezine yazılır, kişinin hesabına yazılmaz. Bağlantısı dil taşıyan sayfada (`?dil=`,
  * davet) adresteki de değişir
@@ -125,8 +118,7 @@ export function GirisDili({ className }: { className?: string }) {
     if (!v) return;
     document.cookie = dilCereziMetni(v, location.protocol === "https:");
     document.documentElement.lang = v;
-    kullanildi = true;
-    dinleyenler.forEach((f) => f());
+    girisDiliSecildi();
     const adres = new URL(location.href);
     if (adres.searchParams.has("dil")) {
       adres.searchParams.set("dil", v);
@@ -139,7 +131,7 @@ export function GirisDili({ className }: { className?: string }) {
 /** Giriş formlarının gizli alanları: sayfanın gösterildiği dil ve düğmenin bu girişte kullanılıp kullanılmadığı */
 export function DilAlanlari() {
   const dil = useDil();
-  const secildi = useSyncExternalStore(dinle, () => kullanildi, () => false);
+  const secildi = useGirisDiliSecildi();
   return (
     <>
       <input type="hidden" name="dil" value={dil} />

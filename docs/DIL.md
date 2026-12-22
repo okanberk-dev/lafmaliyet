@@ -53,7 +53,8 @@ Aynı tarayıcıyı sırayla kullananların dili birbirine geçmez. Kişinin dil
 | `DIL_ONERI_CEREZI` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
 
 Soru yalnız düğmeyi **bu girişte** kullanan ve hesabında dil seçili olmayan kişiye, seçtiği dil gördüğünden farklıysa bir
-kez sorulur. Sonraki giriş soruyu siler.
+kez sorulur. Sonraki giriş soruyu siler. Giriş ve çıkış sayfayı yenilemez: düğmenin kullanıldığı bilgisi sekmede durur ve
+oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), aynı sekmede giren sonraki kişiye geçmez.
 
 ## Metin nasıl yazılır
 

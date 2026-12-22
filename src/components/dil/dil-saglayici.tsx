@@ -7,6 +7,8 @@ import { bicim, type Bicim } from "@/lib/dil/bicim";
 import { oturumDiliCereziMetni } from "@/lib/dil/cerez";
 import type { Katalog } from "@/lib/dil/katalog";
 
+import { girisDiliSeciminiUnut } from "./giris-secimi";
+
 /** `dil`: bu bölümün dili (mağaza ekranında şubenin dili olabilir); `istek`: isteğin dili (kabuk, eylemlerin iletileri) */
 interface DilBaglami {
   dil: Dil;
@@ -23,7 +25,7 @@ const useBoyamadanOnce = typeof window === "undefined" ? useEffect : useLayoutEf
  * kabına `lang` yazar, aynıysa hiçbir şey eklemez.
  *
  * - `kok="oturum"`: kabuk. Oturum dilinin aynasını (boyamadan önceki betik okur) da günceller: dili başka yerden değişen
- *   kişinin çerezi eskimez.
+ *   kişinin çerezi eskimez. Giriş sayfasının düğmesinin bu girişte kullanıldığını unutturur (giris-secimi.ts).
  * - `kok="giris"`: girişten önceki sayfa
  */
 export function DilSaglayici({ dil, istek = dil, kok, children }: { dil: Dil; istek?: Dil; kok?: "oturum" | "giris"; children: ReactNode }) {
@@ -36,6 +38,9 @@ export function DilSaglayici({ dil, istek = dil, kok, children }: { dil: Dil; is
       document.documentElement.lang = onceki;
     };
   }, [dil, kok]);
+  useEffect(() => {
+    if (kok === "oturum") girisDiliSeciminiUnut();
+  }, [kok]);
   useEffect(() => {
     if (kok !== "oturum") return;
     const yeni = oturumDiliCereziMetni(document.cookie, dil, location.protocol === "https:");
