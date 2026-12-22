@@ -11,6 +11,7 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaUrunuArsivle } from "@/server/actions/magaza-urun";
 
 import { Uyari } from "./sayim-bitir";
+import { eslesmeyiBirak } from "./urun-eslesmesi";
 
 /** Arşivle ya da arşivden al, onay penceresiyle (KP-23): ürünün açıldığı sürümle; arada değiştiyse yeniden yüklenir */
 export function UrunArsivDugmesi({ subeId, id, rev, arsivde, dil }: { subeId: string; id: number; rev: number; arsivde: boolean; dil: SubeDili }) {
@@ -29,6 +30,7 @@ export function UrunArsivDugmesi({ subeId, id, rev, arsivde, dil }: { subeId: st
         setHata({ metin: r.kod === "degisti" ? m.degisti : hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
         return;
       }
+      eslesmeyiBirak(id, r.eslesme);
       setAcik(false);
       router.refresh();
     } catch {

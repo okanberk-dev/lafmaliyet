@@ -51,14 +51,17 @@ export function AySonuCard({
   place,
   actions,
   className,
+  acik,
 }: {
   data: AySonu;
   role: Role;
+  /** Adres kişiye açık mı (şubelerle sınırlı yöneticide kapsamıyla; acikAdres); verilmezse rolün açabildikleri */
+  acik?: (href: string) => string | null;
   place: "genel-bakis" | "gelir-gider";
   actions?: ReactNode;
   className?: string;
 }) {
-  const openable = (href: string) => openableHref(role, href);
+  const openable = acik ?? ((href: string) => openableHref(role, href));
   const header = aySonuHeader(a);
   const blocks = aySonuBlocks(a);
   const notes = aySonuNotes(a, { openable });

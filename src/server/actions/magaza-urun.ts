@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { UrunDuzenlemeGirdisi, UrunOlusturmaGirdisi } from "@/lib/perakende/katalog";
+import type { EslesmeSonucu } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
@@ -51,7 +52,8 @@ function yenile(id?: number) {
   if (id) revalidatePath(urunYolu(id));
 }
 
-export type UrunKayitSonucu = { ok: true; id: number; rev: number; uyarilar: string[] } | EylemHatasi;
+/** `eslesme`: ürüne bağlanan bekleyen okutmalar (yoksa anahtar yok) */
+export type UrunKayitSonucu = { ok: true; id: number; rev: number; uyarilar: string[]; eslesme?: EslesmeSonucu } | EylemHatasi;
 
 /**
  * Ürünü kaydet: `id` yoksa yeni ürün, varsa yama (formun açıldığı `rev` ile; arada değiştiyse "Ürün siz düzenlerken değişti").
@@ -70,11 +72,11 @@ export async function magazaUrunuKaydet(subeId: string, girdi: { id?: number | n
     );
     if (!r.ok) return r;
     yenile(r.deger.urun.id);
-    return { ok: true, id: r.deger.urun.id, rev: r.deger.urun.rev, uyarilar: r.deger.uyarilar };
+    return { ok: true, id: r.deger.urun.id, rev: r.deger.urun.rev, uyarilar: r.deger.uyarilar, ...(r.deger.eslesme ? { eslesme: r.deger.eslesme } : {}) };
   });
 }
 
-export type ArsivSonucu = { ok: true; rev: number; arsivde: boolean } | EylemHatasi;
+export type ArsivSonucu = { ok: true; rev: number; arsivde: boolean; eslesme?: EslesmeSonucu } | EylemHatasi;
 
 /** Arşivle ya da arşivden al (onay penceresinden; ürünün açıldığı `rev` ile) */
 export async function magazaUrunuArsivle(subeId: string, id: number, arsiv: boolean, rev: number | null): Promise<ArsivSonucu> {
@@ -84,7 +86,7 @@ export async function magazaUrunuArsivle(subeId: string, id: number, arsiv: bool
     const r = await sarmala(() => urunArsivle(kisiOf(me), subeId, Number(id), arsiv, getDb(), { beklenenRev: typeof rev === "number" ? rev : null }));
     if (!r.ok) return r;
     yenile(r.deger.id);
-    return { ok: true, rev: r.deger.rev, arsivde: !!r.deger.arsivlendi };
+    return { ok: true, rev: r.deger.rev, arsivde: !!r.deger.arsivlendi, ...(r.deger.eslesme ? { eslesme: r.deger.eslesme } : {}) };
   });
 }
 

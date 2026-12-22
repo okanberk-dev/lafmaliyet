@@ -40,6 +40,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
 
+import { geriArsivlenenOku } from "./geri-arsivlenen";
 import {
   BELGE_YOK,
   belgeEtiketi,
@@ -189,7 +190,8 @@ async function dosyaOlaylari(ex: Exec, belgeId: number, cihaz: string) {
  * Planın bağlamı: dosyanın barkodlarının ve stok kodlarının ürünleri (şubenin kataloğu, arşivdeki dahil), belgedeki ürün
  * toplamları (bütün olaylar ve bu dosyanınkiler dışındakiler), bölüm sayımının kapsamı, dosyanın önceden yazılmış olayları.
  * Barkod önce tam eşitlikle; tam tutmayan barkod denk biçimiyle (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E) ve
- * yalnız tek ürün çıkarsa o ürüne bağlanır (`denkBul`; telefonun okutmasıyla aynı kural)
+ * yalnız tek ürün çıkarsa o ürüne bağlanır (`denkBul`; telefonun okutmasıyla aynı kural). Geri alınan içe aktarmanın ürünü
+ * tanınmaz: satırı bilinmeyen sayılır ve önizlemede görünür
  */
 async function baglamOku(ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[], dosyaOzeti: string, simdi: Date): Promise<SayimPlanBaglami> {
   const u = s.perakendeUrunler;
@@ -199,12 +201,14 @@ async function baglamOku(ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[
   const barkodlar = [...new Set(okunan.map((x) => x.barkodNorm).filter((x): x is string => !!x))];
   const skular = [...new Set(okunan.filter((x) => x.barkodHam === null && x.sku).map((x) => x.sku!))];
   // Sırayla: yüklemede aynı işlemin bağlantısı
-  const barkodlu = await partili(barkodlar, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.barkod, p))));
+  const geriAlinan = await geriArsivlenenOku(ex, b.branchId);
+  const taninan = <T extends { id: number }>(rows: T[]) => rows.filter((r) => !geriAlinan.has(r.id));
+  const barkodlu = taninan(await partili(barkodlar, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.barkod, p)))));
   const tamBarkodlar = new Set(barkodlu.map((r) => r.barkod));
   const denkAranan = barkodlar.filter((x) => !tamBarkodlar.has(x));
   const denkDegerler = [...new Set(denkAranan.flatMap(barkodDenkleri))];
-  const denkler = new Map((await partili(denkDegerler, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.barkod, p))))).map((r) => [r.barkod!, r]));
-  const skulu = await partili(skular, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.sku, p))));
+  const denkler = new Map(taninan(await partili(denkDegerler, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.barkod, p))))).map((r) => [r.barkod!, r]));
+  const skulu = taninan(await partili(skular, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.sku, p)))));
   const toplamlar = await ex
     .select({
       urunId: o.urunId,

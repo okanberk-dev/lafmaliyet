@@ -210,17 +210,25 @@ function RatioBadge({ row }: { row: Row }) {
   );
 }
 
+/** Hammaddeler'deki fiyat onayı kişiye açık mı (şubelerle sınırlı yöneticide kapalı olabilir): değilse bağlantısı çizilmez */
+const OnayAcik = createContext(true);
+
 /** Çarpanı onay bekleyen faturası olan malzemenin işareti: alınan eksik, Hammaddeler'deki fiyat onayına götürür */
 function HeldNote({ row, compact }: { row: Row; compact?: boolean }) {
+  const onayAcik = useContext(OnayAcik);
   if (!row.held) return null;
   return (
     <span className={cn("inline-flex flex-col gap-0.5", compact ? "items-start" : "items-end")}>
       <Badge tone="amber" dot title="Bu ayın faturasının çarpanı onay bekliyor: o fatura alınan miktara girmedi, sapma onaydan sonra hesaplanır">
         Fiyat onayı bekliyor
       </Badge>
-      <Link href={HOLDS_HREF} className="-my-2 py-2 text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink pointer-coarse:-my-3 pointer-coarse:py-3">
-        {row.held.invoices} fatura alınana girmedi · onaya git
-      </Link>
+      {onayAcik ? (
+        <Link href={HOLDS_HREF} className="-my-2 py-2 text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink pointer-coarse:-my-3 pointer-coarse:py-3">
+          {row.held.invoices} fatura alınana girmedi · onaya git
+        </Link>
+      ) : (
+        <span className="text-xs font-medium text-ink-soft">{row.held.invoices} fatura alınana girmedi</span>
+      )}
     </span>
   );
 }
@@ -483,10 +491,12 @@ function sortRows(rows: Row[], sort: { key: SortKey; dir: SortDir } | null): Row
 }
 
 /** Reçete ↔ fatura tablosu; şube kipinde alım hücreleri salt okunur (`readOnly`, PurchasesReadOnly) */
-export function ConsistencyTable(props: Parameters<typeof ConsistencyTableBody>[0]) {
+export function ConsistencyTable({ onayAcik = true, ...props }: Parameters<typeof ConsistencyTableBody>[0] & { onayAcik?: boolean }) {
   return (
     <PurchasesReadOnly.Provider value={props.readOnly ?? null}>
-      <ConsistencyTableBody {...props} />
+      <OnayAcik.Provider value={onayAcik}>
+        <ConsistencyTableBody {...props} />
+      </OnayAcik.Provider>
     </PurchasesReadOnly.Provider>
   );
 }

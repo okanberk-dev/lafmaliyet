@@ -86,6 +86,8 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
   // genelinindir (yalnız bütün Türk lirası şubeleri onunsa). Öbür hesaplarda bugünkü ekran
   const sinirli = kapsamliMi(me);
   const ortak = yoneticiSubeyiGorur(me, null);
+  // Fiyat onayı Hammaddeler'de: ekranı kişiye kapalıysa işareti kalır, bağlantısı çizilmez
+  const onayAcik = acikAdres(me, HOLDS_HREF) !== null;
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/tutarlilik", { admin: true });
   if (kapali) {
@@ -283,9 +285,13 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
                 ) : null}
                 {c.heldCount ? (
                   // Çarpanı onay bekleyen fatura alınana girmedi (stok partileriyle aynı); sapma onaydan sonra
-                  <Link href={HOLDS_HREF} className="-my-3 block py-3 font-medium text-warn underline underline-offset-2 hover:text-ink">
-                    {num(c.heldCount)} malzemede fiyat onayı bekliyor
-                  </Link>
+                  onayAcik ? (
+                    <Link href={HOLDS_HREF} className="-my-3 block py-3 font-medium text-warn underline underline-offset-2 hover:text-ink">
+                      {num(c.heldCount)} malzemede fiyat onayı bekliyor
+                    </Link>
+                  ) : (
+                    <span className="block font-medium text-warn">{num(c.heldCount)} malzemede fiyat onayı bekliyor</span>
+                  )
                 ) : null}
                 {c.rejectedCount ? (
                   // Fiyatı reddedilen fatura alınana girmedi; bekleyen öneri yok, ayın alımı tabloda elle yazılır
@@ -334,6 +340,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
         key={month}
         month={month}
         monthLabel={ml}
+        onayAcik={onayAcik}
         kasa={mk.short}
         salesSource={{ kind: source.kind, missing: source.missing }}
         readOnly={!ortak ? "Elle alım miktarları bütün şubelerin: yalnız bütün şubeleri gören yönetici yazar." : branchMode ? "Elle alım firmanın: Tümü'de ya da firma geneli görünümde yazılır." : null}
@@ -370,7 +377,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
         fire={st.fire}
       />
 
-      <OnlineSalesCard online={c.online} month={month} monthLabel={ml} configured={Boolean(siteLinkSecret())} kasa={mk.short} />
+      <OnlineSalesCard online={c.online} month={month} monthLabel={ml} configured={Boolean(siteLinkSecret())} baglaAcik={acikAdres(me, "/panel/urunler/site") !== null} kasa={mk.short} />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2 lg:gap-6">
         <Card>
@@ -484,12 +491,15 @@ function OnlineSalesCard({
   monthLabel: ml,
   configured,
   kasa,
+  baglaAcik,
 }: {
   online: ReturnType<typeof consistency>["online"];
   month: string;
   kasa: MonthKasa["short"];
   monthLabel: string;
   configured: boolean;
+  /** Site menüsü ekranı kişiye açık mı: değilse "Ürünleri bağla" çizilmez */
+  baglaAcik: boolean;
 }) {
   if (!online && !configured) return null;
   return (
@@ -499,7 +509,7 @@ function OnlineSalesCard({
         title="Online kafe siparişleri (laffogato.net)"
         description={`${ml} · uygulama ve web siparişlerinin tüketimi; ${kasaIc(kasa)} satışlarından ayrı sayılır, tabloda "online" diye görünür`}
         actions={
-          online?.unmapped.length ? (
+          baglaAcik && online?.unmapped.length ? (
             <ButtonLink href="/panel/urunler/site" variant="secondary" size="sm">
               <Link2 size={14} /> Ürünleri bağla
             </ButtonLink>

@@ -341,19 +341,25 @@ const karaoke: Collector = {
 /**
  * Kontrol listeleri (kontrol): geçen haftanın günlük listeleri (Kontrol geçmişi'nin yükleyicisi). Yalnız liste adı ve
  * sorunun maddesi ile değeri gider; yanıt veren, not ve "Sorun var" notu okunmaz. Kasa raporu olmayan gün kapalı
- * sayılır (kasa raporu henüz kullanılmıyorsa her gün açık; sabah e-postasının kuralı)
+ * sayılır (kasa raporu henüz kullanılmıyorsa her gün açık; sabah e-postasının kuralı). Yalnız özetin kasalarının listeleri
+ * (ortak listenin şube kopyaları da): yabancı para birimli şubenin listeleri kendi özetinde
  */
 const kontrol: Collector = {
   source: "kontrol",
   timeoutMs: 3_000,
   async run(ctx) {
-    const [history, first, reports] = await Promise.all([loadChecklistHistory(ctx.week.lastFrom, ctx.week.lastTo, "admin", ctx.now), firstCashReportDate(), ctx.cashWeeks()]);
-    // Kafe açık sayılan gün: herhangi bir kasanın raporu var (listeler şubesiz okunur; günler tekil)
-    const reported = new Set(reports.map((r) => r.date));
+    const [history, first, reports, tills] = await Promise.all([loadChecklistHistory(ctx.week.lastFrom, ctx.week.lastTo, "admin", ctx.now), firstCashReportDate(), ctx.cashWeeks(), ctx.tills()]);
+    const kasalar = new Set(tills.map((t) => t.id));
+    // yönetici-kapsamı: genel özet isteğin kişisine değil kitleye; şubesiz kayıt işletme genelinin
+    const ozetin = (branchId: string | null | undefined) => branchId == null || kasalar.has(branchId);
+    // Kasalar okunamadıysa hangi listenin bu özette olduğu bilinmez: kaynak "okunamadı" sayılır
+    if (!kasalar.size && history.some((d) => d.lists.length)) throw new Error("özetin kasaları okunamadı");
+    // Kafe açık sayılan gün: özetin herhangi bir kasasının raporu var (günler tekil)
+    const reported = new Set(reports.filter((r) => ozetin(r.branchId)).map((r) => r.date));
     return one(
       checklistItem({
         week: ctx.week,
-        days: history.map(({ day, lists }) => checklistDayOf(day, reported.has(day) || first === null || first > day, lists.map((l) => l.lite))),
+        days: history.map(({ day, lists }) => checklistDayOf(day, reported.has(day) || first === null || first > day, lists.map((l) => l.lite).filter((l) => ozetin(l.branchId)))),
       }),
     );
   },

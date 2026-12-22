@@ -74,7 +74,7 @@ import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { kdvHaricNotu, oranYazisi, subeYeri, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, yabanciParada } from "@/lib/yabanci-rapor";
 import { bilinmeyenMaliyetMetni, YABANCI_BRUT_ETIKETI, yabanciBrutNotu, type YabanciBrutMarj } from "@/lib/yabanci-brut-marj";
-import { acikAdres, kapsamliMi, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
+import { acikAdres, kapaliAdresler, kapsamliMi, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { seciliPara } from "@/server/para";
 import { areaScope, currentBranchScope, paraKutugu } from "@/server/branch-scope";
@@ -486,8 +486,10 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
       }${changeNote(g.net)}`
     : "";
 
+  // Ürünler ekranı kişiye açık mı: değilse sekmelerde, kartlarda ve dökümde ürün ve kategori adı bağlantısız
+  const urunlerAcik = satirAcik(me, "/panel/urunler");
   const tabs: DashboardTab[] = [
-    { value: "kategori", label: "Kategoriler", content: <CategoriesTab d={d} target={st.hedefMaliyet} menu={menuAverageRow(model.products.filter((p) => p.product.active))} /> },
+    { value: "kategori", label: "Kategoriler", content: <CategoriesTab urunlerAcik={urunlerAcik} d={d} target={st.hedefMaliyet} menu={menuAverageRow(model.products.filter((p) => p.product.active))} /> },
     ...(d.hasSales
       ? [
           {
@@ -497,6 +499,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             content: (
               <ProductRank
                 month={month}
+                urunlerAcik={urunlerAcik}
                 icon={<Trophy />}
                 title="En çok kâr getiren"
                 description="Birim kâr × ayın satış adedi; birim kâr bugünkü fiyat ve ayarlarla"
@@ -516,6 +519,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             content: (
               <ProductRank
                 month={month}
+                urunlerAcik={urunlerAcik}
                 icon={<Flame />}
                 title="En çok satan"
                 description="Satış adedine göre"
@@ -535,6 +539,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             content: (
               <ProductRank
                 month={month}
+                urunlerAcik={urunlerAcik}
                 icon={<TrendingDown />}
                 title="Satılanlar içinde en düşük marj"
                 description="Fiyatını gözden geçirin"
@@ -625,7 +630,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
               <ParaStatBreakdown
                 birim={para.birim}
                 // para-ağacı: net satış Türk KDV'siyle ve satış listesinin Türk lirası ürünleriyle; yabancı şubede kendi net satış kartı (yabanciNetSatisDokumu, ülkenin oranı)
-                {...withComparison(netSalesBreakdown(model, d), { month: prevMonth, value: pt?.netSales, growth: g.netSales }, para)}>
+                {...withComparison(netSalesBreakdown(model, d, urunlerAcik), { month: prevMonth, value: pt?.netSales, growth: g.netSales }, para)}>
                 {/* Ekranın tek mor vurgusu: ayın cirosu (kit, DESIGN.md §2.1; sayfada ana eylem düğmesi yok) */}
                 <Stat
                   compact
@@ -771,7 +776,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
         {aySonu ? (
           // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); kart ve kâr hedefi yabancı şubede çizilmez
-          <AySonuCard data={aySonu} role="admin" place="genel-bakis" actions={ortak || model.ds.branchView ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : undefined} />
+          <AySonuCard data={aySonu} role="admin" acik={(href) => acikAdres(me, href)} place="genel-bakis" actions={ortak || model.ds.branchView ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : undefined} />
         ) : null}
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px
@@ -811,6 +816,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             month={month}
             months={yearMonths}
             para={para}
+            urunlerAcik={urunlerAcik}
           />
         </div>
 
@@ -1296,6 +1302,7 @@ function CostCard({
   month,
   months,
   para,
+  urunlerAcik,
 }: {
   className?: string;
   recipeRatio: number | null;
@@ -1308,6 +1315,8 @@ function CostCard({
   month: string;
   months: YearMonth[];
   para: ParaBicimi;
+  /** Ürünler ekranı kişiye açık mı: değilse sayılar bağlantısız */
+  urunlerAcik: boolean;
 }) {
   const gaugeTone = recipeRatio === null ? "brand" : recipeRatio > target + 0.1 ? "bad" : recipeRatio > target ? "warn" : "brand";
   const segTone = (m: YearMonth): "good" | "bad" | "empty" => (!m.active ? "empty" : m.profit < 0 ? "bad" : "good");
@@ -1349,8 +1358,8 @@ function CostCard({
             <InfoTip text={`Hedef maliyet oranı %${num(target * 100)}. Önerilen fiyat maliyetin hedef orana denk geldiği, 5 ₺'ye yuvarlanmış fiyattır.`} />
           </h3>
           <div className="grid grid-cols-2 gap-3">
-            <CountLink href="/panel/urunler?durum=Düşük kâr" value={lowCount} label="ürün “Düşük kâr”" tone="bad" />
-            <CountLink href="/panel/urunler?durum=Dikkat" value={attentionCount} label="ürün “Dikkat”" tone="warn" />
+            <CountLink href={urunlerAcik ? "/panel/urunler?durum=Düşük kâr" : null} value={lowCount} label="ürün “Düşük kâr”" tone="bad" />
+            <CountLink href={urunlerAcik ? "/panel/urunler?durum=Dikkat" : null} value={attentionCount} label="ürün “Dikkat”" tone="warn" />
           </div>
         </div>
 
@@ -1389,18 +1398,21 @@ function CostCard({
   );
 }
 
-function CountLink({ href, value, label, tone }: { href: string; value: number; label: string; tone: "bad" | "warn" }) {
+/** Sayı ve gittiği liste; `href` null: ekran kişiye kapalı, yalnız sayı */
+function CountLink({ href, value, label, tone }: { href: string | null; value: number; label: string; tone: "bad" | "warn" }) {
+  const sayi = (
+    <span className="min-w-0">
+      <span className={cn("block text-2xl leading-7 font-semibold tracking-tight tabular", value ? (tone === "bad" ? "text-bad" : "text-warn") : "text-ink")}>{value}</span>
+      <span className="text-xs text-ink-mute">{label}</span>
+    </span>
+  );
+  if (href === null) return <div className="rounded-card bg-surface px-3.5 py-3 ring-1 ring-line">{sayi}</div>;
   return (
     <Link
       href={href}
       className="group flex items-center justify-between gap-2 rounded-card bg-surface px-3.5 py-3 ring-1 ring-line transition-shadow outline-none hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50"
     >
-      <span className="min-w-0">
-        <span className={cn("block text-2xl leading-7 font-semibold tracking-tight tabular", value ? (tone === "bad" ? "text-bad" : "text-warn") : "text-ink")}>
-          {value}
-        </span>
-        <span className="text-xs text-ink-mute">{label}</span>
-      </span>
+      {sayi}
       <ArrowRight size={16} className="shrink-0 text-ink-quiet transition-colors group-hover:text-ink" aria-hidden="true" />
     </Link>
   );
@@ -1474,10 +1486,11 @@ function menuAverageRow(products: { status: ProductStatus; costRatio: number; ma
 }
 
 // para-ağacı: kategori marjları Türk lirası fiyatlı ürünlerden; Türkiye görünümünün sekmesi
-function CategoriesTab({ d, target, menu }: { d: DashboardData; target: number; menu: ReturnType<typeof menuAverageRow> }) {
+function CategoriesTab({ d, target, menu, urunlerAcik }: { d: DashboardData; target: number; menu: ReturnType<typeof menuAverageRow>; urunlerAcik: boolean }) {
   const other = d.categoryMonthIsOther && d.categoryMonth;
   return (
     <CategoriesPanel
+      urunlerAcik={urunlerAcik}
       cats={d.categories}
       target={target}
       menu={menu}
@@ -1500,6 +1513,7 @@ function ProductRank({
   columns,
   rows,
   month,
+  urunlerAcik,
 }: {
   icon: ReactNode;
   title: string;
@@ -1508,6 +1522,8 @@ function ProductRank({
   columns: { label: string; numeric?: boolean; bare?: boolean }[];
   rows: { id: number; name: string; cells: ReactNode[] }[];
   month: string;
+  /** Ürünler ekranı kişiye açık mı: değilse ürün adı bağlantısız */
+  urunlerAcik: boolean;
 }) {
   return (
     <>
@@ -1538,9 +1554,13 @@ function ProductRank({
                   <span className="w-5 shrink-0 pt-2.5 text-right text-[13px] text-ink-mute tabular">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
-                      <Link href={productHref(r.id, month)} className="flex min-h-11 min-w-0 items-center text-[15px] font-medium text-pretty text-ink hover:underline">
-                        {r.name.replace("|", " · ")}
-                      </Link>
+                      {urunlerAcik ? (
+                        <Link href={productHref(r.id, month)} className="flex min-h-11 min-w-0 items-center text-[15px] font-medium text-pretty text-ink hover:underline">
+                          {r.name.replaceAll("|", " · ")}
+                        </Link>
+                      ) : (
+                        <span className="flex min-h-11 min-w-0 items-center text-[15px] font-medium text-pretty text-ink">{r.name.replaceAll("|", " · ")}</span>
+                      )}
                       <span className="shrink-0 pt-2 text-right text-[15px] whitespace-nowrap text-ink tabular">
                         <span className="sr-only">{columns[last]?.label}: </span>
                         {r.cells[last]}
@@ -1579,9 +1599,13 @@ function ProductRank({
                   <TR key={r.id}>
                     <TD className="text-ink-mute tabular">{i + 1}</TD>
                     <TD className="py-1">
-                      <Link href={productHref(r.id, month)} className="inline-flex min-h-9 items-center font-medium pointer-coarse:min-h-11 text-ink hover:underline">
-                        {r.name.replace("|", " · ")}
-                      </Link>
+                      {urunlerAcik ? (
+                        <Link href={productHref(r.id, month)} className="inline-flex min-h-9 items-center font-medium pointer-coarse:min-h-11 text-ink hover:underline">
+                          {r.name.replaceAll("|", " · ")}
+                        </Link>
+                      ) : (
+                        <span className="inline-flex min-h-9 items-center font-medium text-ink pointer-coarse:min-h-11">{r.name.replaceAll("|", " · ")}</span>
+                      )}
                     </TD>
                     {r.cells.map((cell, j) => (
                       <TD key={j} numeric={columns[j]?.numeric}>
@@ -1776,6 +1800,7 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
       items={gosterilen}
       veri={icgoruler.veri}
       birim={birim}
+      kapaliAdresler={kapaliAdresler(me, gosterilen)}
       ozet={ozet?.text ?? null}
       oneriEylemleri={oneriEylemleri}
     />

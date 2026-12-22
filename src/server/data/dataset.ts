@@ -30,7 +30,7 @@ import { invoiceAccountDates, loadClosedPeriods } from "@/server/closed-period";
 import { loadCountGroups, loadIngredientCategories } from "@/server/ingredient-lists";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
-import { kapsamliKisiOf, ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
+import { kapsamliKisiOf, ortakGorunur, satirGorunur, takvimSubesi } from "@/server/kapsam-kosulu";
 import { loadSplitLines } from "./invoice-split";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -255,8 +255,9 @@ async function readDataset(): Promise<Dataset> {
       // Bütün şubelerin kapalı günü (şubesiz) her şubenindir: sınırlı yöneticide de okunur; öbür şubenin kapalı günü değil
       // yönetici-kapsamı: genel şubesiz kapalı gün her şubeye uygulanır
       .then((rows) => rows.filter((r) => r.branchId === null || satirGorunur(r.branchId))),
-    // Çalışma takvimi seçili şubenin (şube ayarı isletme.takvim; "Tümü"de ve online kanalda varsayılan şubenin)
-    resolveBranchSetting(CALENDAR_GROUP, scope, db),
+    // Çalışma takvimi seçili şubenin (şube ayarı isletme.takvim; "Tümü"de ve online kanalda varsayılan şubenin, sınırlı
+    // yöneticide onun şubelerinden: takvimSubesi)
+    resolveBranchSetting(CALENDAR_GROUP, takvimSubesi(scope, branches), db),
     // Kapalı dönemler (docs/DONEM-KAPANISI.md): kapanıştan sonra kapalı aya düşen fatura ve harcama hiçbir hesaba girmez,
     // açık aya alınan kararın gününde sayılır; FIFO partileri de faturanın hesap gününe göre
     loadClosedPeriods(db).then(async (p) => ({ p, lotDates: await invoiceAccountDates(db, p) })),

@@ -57,6 +57,7 @@ import {
   type PendingSale,
   type RecipelessLine,
 } from "@/lib/stok-defteri";
+import { acikAdres } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentBranchView, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { loadLedgerView, type LedgerView } from "@/server/data/stok-defteri";
@@ -316,7 +317,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
             <LinesCard lines={lines} countGroups={view.countGroups} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} thresholds={view.thresholds} />
             {waiting > 0 || view.pending.length ? (
               <div id="bekleyenler" className="space-y-4">
-                {view.pending.length ? <PendingEntriesCard entries={view.pending} branchId={branch.id} lineAi={lineAi} /> : null}
+                {view.pending.length ? <PendingEntriesCard entries={view.pending} branchId={branch.id} lineAi={lineAi} acik={(href) => acikAdres(user, href) !== null} /> : null}
                 {outflows?.pending.length ? <PendingCard pending={outflows.pending} /> : null}
               </div>
             ) : null}
@@ -886,7 +887,7 @@ function InflowNotice({ view, branchId }: { view: LedgerView; branchId: string }
 }
 
 /** Bekleyen girişler (§8.2, §8.3): türü, nedeni ve çözümü için var olan ekrana bağlantı; geç gelen fatura yalnız bilgidir */
-function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEntry[]; branchId: string; lineAi: LineAiPage }) {
+function PendingEntriesCard({ entries, branchId, lineAi, acik }: { entries: PendingEntry[]; branchId: string; lineAi: LineAiPage; acik: (href: string) => boolean }) {
   const work = pendingEntryCount(entries);
   const shown = entries.slice(0, 40);
   const acceptable = entries.filter((e) => e.kind === "kabul").length;
@@ -912,7 +913,9 @@ function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEnt
       <CardContent className="space-y-2 text-[13px]">
         <ul className="divide-y divide-line-strong/70">
           {shown.map((e, i) => {
-            const action = PENDING_ENTRY_ACTION[e.kind];
+            // Çözümün ekranı kişiye kapalıysa (Paraşüt işletme genelinin) satır kalır, bağlantısı çizilmez
+            const cozum = PENDING_ENTRY_ACTION[e.kind];
+            const action = cozum && acik(cozum.href) ? cozum : null;
             return (
               <li key={`${e.kind}:${e.title}:${i}`} className="flex flex-col gap-1 py-2.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -936,7 +939,7 @@ function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEnt
                   </span>
                 ) : null}
                 {isLineAiKind(e.kind) ? (
-                  <LineAiSlot key={`${e.key}:${lineAi.items[e.key]?.text ?? ""}`} productKey={e.key} initial={lineAi.items[e.key] ?? null} state={lineAi.state} dismissed={dismissed.has(e.key)} />
+                  <LineAiSlot key={`${e.key}:${lineAi.items[e.key]?.text ?? ""}`} productKey={e.key} initial={lineAi.items[e.key] ?? null} state={lineAi.state} dismissed={dismissed.has(e.key)} hammaddelerAcik={acik("/panel/hammaddeler")} />
                 ) : null}
               </li>
             );

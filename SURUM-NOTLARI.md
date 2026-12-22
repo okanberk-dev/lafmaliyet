@@ -11,6 +11,23 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağazanın vardiya planında yalnız mağazanın hesapları öneriliyor ve yazılabiliyor. Planda zaten olan kişiler kalıyor, hesabı olmayan çalışan adıyla yazılıyor. Kafelerin planı değişmedi.
 - Mağazanın kasa raporunda "Kasayı sayan" ve "Kime" listeleri yalnız mağazanın kişilerini gösteriyor. Mağazanın personeli bütün şubelerin yöneticisine verdiği parayı "Başka biri" ile adını yazarak girer; geç raporun "Teslim alan" listesine de "Başka biri" geldi. Kafelerin listesi değişmedi.
 
+## 0.131.0 (22 Aralık 2026)
+
+- Mağazada katalogda olmayan bir barkodu okuttuğunuzda okutma artık ürününü bekliyor. Ürünü sonradan eklediğinizde, barkodunu ürüne yazdığınızda ya da Excel ile yüklediğinizde okutma kendiliğinden o ürüne eşleşiyor; yeniden okutmanız gerekmiyor. Kaç okutmanın eşleştiği ürünün sayfasında ve yükleme sonucunda yazıyor.
+- Bitirilmiş ama onaylanmamış sayımda eşleşen okutma olursa sayım yeniden kasaya gidiyor ve fark yeniden hesaplanıyor. Onaylanmış belge değişmiyor; barkodun hangi belgede kaldığı ve stoğa girmediği size söyleniyor.
+- Barkodu yanlış ürüne yazdıysanız düzeltmeniz yeterli: belge hâlâ okutuluyorsa sonradan eşleşen okutmalar doğru ürüne geçiyor. Yüklemeyi geri alırsanız okutmalar yeniden beklemeye dönüyor.
+- Tanıttığınız ürün adetle satılmıyorsa (metre, kilo) okutma eşleşmiyor; kaydettiğinizde bunu ve ne yapmanız gerektiğini görüyorsunuz.
+- Belgedeki bilinmeyen barkodun yanında yönetici ve müdür için "Ürün ekle" düğmesi var: barkodu yazılmış yeni ürün formunu açıyor.
+
+## 0.130.1 (22 Aralık 2026)
+
+- İşletme geneli haftalık özet yalnız Türk lirası şubelerinin kontrol listelerini sayıyor; yurt dışı şubesinin listeleri kendi haftalık özetinde.
+- Şubelerle sınırlı yönetici ana şubenin fiyatını, o fiyatı kullanan şubelerin hepsi onunsa Fiyatlar'dan değiştirebiliyor; önceden online kanal da onun olmadıkça yazamıyordu.
+- Bir şubenin ayarını (kasa raporu alıcıları, komisyon, çalışma takvimi gibi) başka şube de kullanıyorsa, sınırlı yönetici ayarı yalnız o şube de onunsa değiştirebiliyor.
+- Sınırlı yöneticinin hesabı silinince ya da giriş e-postası değişince, eski adresinin şubelerinden fazlasına yazılı bildirim kaydı kapanıyor ve bu size söyleniyor. Adresi böyle bir listedeyken hesabını kaydedince de uyarı çıkıyor.
+- Sınırlı yöneticide açılmayan ekranlara giden düğme ve bağlantılar artık çizilmiyor; Tümü ve online kanal kendi şubesinin çalışma takvimini kullanıyor.
+- Bütün şubeleri gören yöneticilerde, müdürlerde ve personelde değişiklik yok.
+
 ## 0.130.0 (22 Aralık 2026)
 
 - Bir yönetici artık yalnız seçilen şubelerle sınırlanabiliyor. Yönetim konsolunda şubenin sayfasına "Şubenin yöneticileri" bölümü geldi: oradan eklenen yönetici baştan yalnız o şubeyi görüyor. Genel "Yönetici ekle" penceresi "Bütün şubeler" mi, "Seçili şubeler" mi diye soruyor; yöneticinin gördüğü şubeleri sonradan yalnız asıl yönetici değiştiriyor.

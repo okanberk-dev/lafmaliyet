@@ -2,8 +2,8 @@ import { eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import { settingModeText, type SettingMode } from "@/lib/branch-settings/rules";
-import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri, kumeOrtak, requestInScope } from "@/lib/branches";
-import { genelYazimRet, hesapKapsamRet, KAPSAM_METINLERI, kapsamKiskaci, kapsamliMi, OBUR_SUBE, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, isKume, kumeIdleri, kumeOrtak, requestInScope } from "@/lib/branches";
+import { genelYazimRet, hesapKapsamRet, KAPSAM_METINLERI, kapsamKiskaci, kapsamliMi, kapsamTakvimSubesi, OBUR_SUBE, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
 import { istekTutucusu } from "./auth/istek-tutucusu";
 import type { DB } from "./db";
@@ -33,6 +33,12 @@ export function kapsamliKisiOf(me?: { role: string; realRole?: string; subeKapsa
   if (rol === "admin" && Array.isArray(me!.subeKapsami)) return { role: "admin", subeKapsami: me!.subeKapsami, anaIsletme: me!.anaIsletme ?? false };
   const kisi = istekTutucusu()?.kisi;
   return kisi && kapsamliMi(kisi) ? kisi : null;
+}
+
+/** Görünümün çalışma takviminin (açık gün, akşam saati) şubesi, isteğin kişisiyle (src/lib/yonetici-kapsami.ts › kapsamTakvimSubesi) */
+export function takvimSubesi(scope: BranchScope, branches: readonly BranchRow[]): BranchScope {
+  const kisi = kapsamliKisiOf();
+  return kisi ? kapsamTakvimSubesi(kisi, scope, branches) : scope;
 }
 
 /**

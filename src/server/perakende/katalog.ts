@@ -51,6 +51,7 @@ import {
   type TopluIslem,
   type UrunGecmisDegisimi,
 } from "@/lib/perakende/urun-ekrani";
+import type { EslesmeSonucu } from "@/lib/perakende/stok-belgesi";
 import { kdvAdi, kdvGorunumu, kdvKoduGecerli, magazaVergisi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
@@ -62,6 +63,7 @@ import { touchBranchMenu } from "@/server/menu/sale-items";
 import { UserError } from "@/server/user-error";
 
 import { magazayiGorur, type MagazaKisisi } from "./kisi";
+import { acikBelgeleriKilitle, tanitilanBarkodlariBagla } from "./stok-belgesi";
 
 /**
  * Perakende kataloğunun veri katmanı (KP-20; docs/PERAKENDE-KATALOG.md): listeleme, barkodla bulma, tek ürün, oluşturma,
@@ -124,6 +126,8 @@ export interface PerakendeUrunu {
 export interface YazimSonucu {
   urun: PerakendeUrunu;
   uyarilar: string[];
+  /** Bekleyen okutmaların sonucu (docs/MAGAZA-STOK.md › Bekleyen barkod); bağlanan ve kapanmış belgede kalan yoksa anahtar yok */
+  eslesme?: EslesmeSonucu;
 }
 
 /** Listenin süzgeci: arşivlenmemişler (varsayılan), satışta olanlar, satış dışı, arşiv, hepsi */
@@ -208,15 +212,16 @@ async function subeOku(db: Exec, id: string): Promise<KatalogSubesi | null> {
  * Yazım işleminin içinde şubenin yeniden okunması, satır kilidiyle (`for share`): şube profilinin düzenlemesi
  * (src/server/actions/branches.ts updateBranch) aynı satırı `for update` ile kilitleyip kataloğa bakar. Böylece iş türü
  * kafeye dönerken kataloğa ilk ürün aynı anda yazılamaz: ya ürün önce yazılır ve profil kilidi onu görür, ya da iş türü
- * önce değişir ve burada yazım reddedilir. Kurallar (para birimi, vergi kodu) bu güncel satırla denetlenir
+ * önce değişir ve burada yazım reddedilir. Kurallar (para birimi, vergi kodu) bu güncel satırla denetlenir. `no key update`:
+ * yalnız içe aktarmayı geri almada (o sırada belge açılmaz, okutma yazılmaz; şubeye bağlı öbür kayıtlar beklemez)
  */
 // dışa açık: yalnız src/server/perakende/* kullanır
-export async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi> {
+export async function subeKilitle(tx: Tx, subeId: string, kilit: "share" | "no key update" = "share"): Promise<KatalogSubesi> {
   const [b] = await tx
     .select({ id: s.branches.id, name: s.branches.name, active: s.branches.active, country: s.branches.country, currency: s.branches.currency, businessType: s.branches.businessType })
     .from(s.branches)
     .where(eq(s.branches.id, subeId))
-    .for("share");
+    .for(kilit);
   if (!b) throw new UserError("Şube bulunamadı");
   if (isTuruOf(b.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
   if (!b.active) throw new UserError(KATALOG_SUBE_KAPALI);
@@ -513,12 +518,14 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
   const kural = await kuralHatasi(db, yeni, sube);
   if (kural) throw new UserError(kural);
   try {
-    const satir = await db.transaction(async (tx) => {
+    const { satir, eslesme } = await db.transaction(async (tx) => {
       const guncel = await subeKilitle(tx, sube.id);
       const kraGuncel = kraAlanHatasi(yeni, guncel.country);
       if (kraGuncel) throw new UserError(kraGuncel);
       const kuralGuncel = await kuralHatasi(tx, yeni, guncel);
       if (kuralGuncel) throw new UserError(kuralGuncel);
+      // Bekleyen barkod: açık stok belgeleri üründen önce kilitlenir (kilit sırası acikBelgeleriKilitle'de)
+      const belgeler = yeni.barkod ? await acikBelgeleriKilitle(tx, sube.id) : [];
       const cakisma = await tekillikHatasi(tx, sube.id, yeni, null);
       if (cakisma) throw new UserError(cakisma);
       const [r] = await tx.insert(s.perakendeUrunler).values(yeni).returning();
@@ -526,9 +533,9 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
       await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü eklendi", `${urunEtiketi(r)}: ${ek.join(", ")}`);
       await urunGecmisineYaz(tx, kisi, sube.id, r.id, "eklendi", { fiyat: [null, r.fiyat], ...(r.listeFiyati != null ? { liste: [null, r.listeFiyati] as [null, number] } : {}) });
       await touchBranchMenu(tx, [sube.id]);
-      return r;
+      return { satir: r, eslesme: await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler, [r.barkod]) };
     });
-    return { urun: yanit(satir, maliyetGorur(kisi.role)), uyarilar: uyarilar(satir.barkod) };
+    return { urun: yanit(satir, maliyetGorur(kisi.role)), uyarilar: uyarilar(satir.barkod), ...(eslesme ? { eslesme } : {}) };
   } catch (e) {
     if (e instanceof UserError) throw e;
     return yarisHatasi(db, e, sube.id, yeni, null);
@@ -568,6 +575,26 @@ export function alanAdiMetni(alan: string, country: string | null | undefined): 
 }
 
 /**
+ * Yazılacak ürün satırının kilidi: iki yazım sırayla işler, ama ürüne bağlanan satırın (stok belgesi satırı, okutma) yabancı
+ * anahtar kilidiyle çakışmaz. `for update` olsaydı kasadaki sayımın satırlarını yeniden kuran ürün tanıtma ile aynı anda başka
+ * ürünün fiyatını yazan işlem birbirini beklerdi (menü işareti ve ürün satırı; toplu işlemde yalnız ürün satırları)
+ */
+// dışa açık: yalnız src/server/perakende/* kullanır
+export const URUN_KILIDI = "no key update";
+
+/**
+ * Barkodu ya da satış birimini değiştirecek düzenlemede şubenin açık stok belgeleri, ürün satırından önce kilitli; değiştirmeyen
+ * kayıtta (ör. fiyat; form bütün alanları gönderir) kilit yok, null
+ */
+async function tanitmaKilidi(tx: Tx, subeId: string, id: number, d: { barkod?: string | null; satisBirimi?: string }) {
+  if (d.barkod === undefined && d.satisBirimi === undefined) return null;
+  const t = s.perakendeUrunler;
+  const [r] = await tx.select({ barkod: t.barkod, satisBirimi: t.satisBirimi }).from(t).where(and(eq(t.branchId, subeId), eq(t.id, id)));
+  const degisir = !!r && ((d.barkod !== undefined && d.barkod !== r.barkod) || (d.satisBirimi !== undefined && d.satisBirimi !== r.satisBirimi));
+  return degisir ? acikBelgeleriKilitle(tx, subeId) : null;
+}
+
+/**
  * Düzenleme (yama): yalnız gönderilen alanlar değişir, gönderilmeyen alan yerinde kalır. Arşivlenmiş ürün önce geri alınır.
  * Kurallar birleşmiş hâle bakar (liste fiyatı yeni fiyattan küçük olamaz). Değişen alan yoksa yazım yok (rev artmaz)
  */
@@ -581,11 +608,12 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
   try {
     const sonuc = await db.transaction(async (tx) => {
       const guncel = await subeKilitle(tx, sube.id);
+      const belgeler = await tanitmaKilidi(tx, sube.id, id, d);
       const [eski] = await tx
         .select()
         .from(s.perakendeUrunler)
         .where(and(eq(s.perakendeUrunler.branchId, sube.id), eq(s.perakendeUrunler.id, id)))
-        .for("update");
+        .for(URUN_KILIDI);
       if (!eski) throw new UserError(URUN_YOK);
       if (revDegisti(eski.rev, secenek.beklenenRev)) throw new UserError(URUN_DEGISTI);
       if (eski.arsivlendiAt) throw new UserError("Ürün arşivde: önce arşivden geri alın");
@@ -595,7 +623,10 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
         const once = eski[k as keyof Satir];
         if (JSON.stringify(once) !== JSON.stringify(v)) (degisen as Record<string, unknown>)[k] = v;
       }
-      if (!Object.keys(degisen).length) return { satir: eski, yazildi: false };
+      if (!Object.keys(degisen).length) return { satir: eski, yazildi: false, eslesme: null };
+      const tanitildi = "barkod" in degisen || "satisBirimi" in degisen;
+      // Barkod ya da birim kilitsiz okumadan sonra değişti: belgeler kilitlenmedi, üründen sonra kilitlenemez
+      if (tanitildi && !belgeler) throw new UserError(URUN_DEGISTI);
       // KRA alanları yalnız Kenya'da: Türkiye'de yalnız DEĞİŞEN ve null olmayan KRA değeri reddedilir (birleşmiş satıra
       // bakılmaz: kayıtlı KRA değeri taşıyan eski ürün kaydedilebilir kalır; null'a çekmek serbest)
       const kra = kraAlanHatasi(degisen, guncel.country);
@@ -629,9 +660,10 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
         await urunGecmisineYaz(tx, kisi, sube.id, r.id, "guncellendi", { alanlar: obur });
       }
       await touchBranchMenu(tx, [sube.id]);
-      return { satir: r, yazildi: true };
+      const eslesme = tanitildi ? await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler!, [eski.barkod, r.barkod]) : null;
+      return { satir: r, yazildi: true, eslesme };
     });
-    return { urun: yanit(sonuc.satir, maliyet), uyarilar: sonuc.yazildi && d.barkod !== undefined ? uyarilar(sonuc.satir.barkod) : [] };
+    return { urun: yanit(sonuc.satir, maliyet), uyarilar: sonuc.yazildi && d.barkod !== undefined ? uyarilar(sonuc.satir.barkod) : [], ...(sonuc.eslesme ? { eslesme: sonuc.eslesme } : {}) };
   } catch (e) {
     if (e instanceof UserError) throw e;
     return yarisHatasi(db, e, sube.id, tekil, id);
@@ -640,20 +672,23 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
 
 /**
  * Arşivle (`arsiv: true`) ya da arşivden geri al (`false`). Silme yok: stok belgesi satırı ürüne bağlanacak (KP-46a).
- * Arşivdeki ürün barkodunu ve stok kodunu tutar (tekillik arşivi de kapsar), geri alınınca çakışma çıkmaz
+ * Arşivdeki ürün barkodunu ve stok kodunu tutar (tekillik arşivi de kapsar), geri alınınca çakışma çıkmaz. Arşivden alınan
+ * ürüne bekleyen okutmaları düzenlemedeki gibi aynı işlemde bağlanır (`eslesme`; yoksa anahtar yok)
  */
-export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: number, arsiv: boolean, db: DB = getDb(), secenek: RevSecenegi = {}): Promise<PerakendeUrunu> {
+export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: number, arsiv: boolean, db: DB = getDb(), secenek: RevSecenegi = {}): Promise<PerakendeUrunu & { eslesme?: EslesmeSonucu }> {
   const sube = await kapi(db, kisi, subeId, true);
   if (!kimlikGecerli(id)) throw new UserError(URUN_YOK);
-  const satir = await db.transaction(async (tx) => {
+  const { satir, eslesme } = await db.transaction(async (tx) => {
     await subeKilitle(tx, sube.id);
+    // Bekleyen barkod: açık stok belgeleri üründen önce kilitlenir (kilit sırası acikBelgeleriKilitle'de)
+    const belgeler = arsiv ? [] : await acikBelgeleriKilitle(tx, sube.id);
     const [eski] = await tx
       .select()
       .from(s.perakendeUrunler)
       .where(and(eq(s.perakendeUrunler.branchId, sube.id), eq(s.perakendeUrunler.id, id)))
-      .for("update");
+      .for(URUN_KILIDI);
     if (!eski) throw new UserError(URUN_YOK);
-    if (!!eski.arsivlendiAt === arsiv) return eski;
+    if (!!eski.arsivlendiAt === arsiv) return { satir: eski, eslesme: null };
     if (revDegisti(eski.rev, secenek.beklenenRev)) throw new UserError(URUN_DEGISTI);
     const [r] = await tx
       .update(s.perakendeUrunler)
@@ -663,9 +698,9 @@ export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: numbe
     await gecmiseYaz(tx, kisi, sube.id, arsiv ? "Perakende ürünü arşivlendi" : "Perakende ürünü arşivden alındı", urunEtiketi(r));
     await urunGecmisineYaz(tx, kisi, sube.id, r.id, arsiv ? "arsivlendi" : "arsivden_alindi");
     await touchBranchMenu(tx, [sube.id]);
-    return r;
+    return { satir: r, eslesme: arsiv ? null : await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler, [r.barkod]) };
   });
-  return yanit(satir, maliyetGorur(kisi.role));
+  return { ...yanit(satir, maliyetGorur(kisi.role)), ...(eslesme ? { eslesme } : {}) };
 }
 
 /**
@@ -1015,7 +1050,7 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
     const ids = [...beklenen.keys()].sort((a, b) => a - b);
     const rows: Satir[] = [];
     for (let i = 0; i < ids.length; i += PARTI) {
-      rows.push(...(await tx.select().from(t).where(and(eq(t.branchId, sube.id), inArray(t.id, ids.slice(i, i + PARTI)))).orderBy(asc(t.id)).for("update")));
+      rows.push(...(await tx.select().from(t).where(and(eq(t.branchId, sube.id), inArray(t.id, ids.slice(i, i + PARTI)))).orderBy(asc(t.id)).for(URUN_KILIDI)));
     }
     const atlanan = bosAtlanan();
     atlanan.yok = ids.length - rows.length;

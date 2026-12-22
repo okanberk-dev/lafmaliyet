@@ -27,6 +27,7 @@ import {
   baskaSekmeIsledi,
   bekleyenEtkisi,
   bosKuyruk,
+  donusYenilemesi,
   geriCekilme,
   GERI_CEKILME_EN_COK_MS,
   GERI_CEKILME_ILK_MS,
@@ -50,7 +51,7 @@ import {
   type KuyrukOgesi,
 } from "../src/lib/perakende/sayim-kuyruk";
 import { redMetni, sayimMetinleri, sayimSayfaBasligi } from "../src/lib/perakende/sayim-metin";
-import { kategoriAgaci, SayimSozlugu, sozlukEskidiMi } from "../src/lib/perakende/sayim-sozluk";
+import { kategoriAgaci, SayimSozlugu, sozlukEskidiMi, sozlukToplamlaraGoreEskiMi } from "../src/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_YASAK_ANAHTARLAR, olayDenetle, SAYIM_ISTEK_HATALARI, SAYIM_OLAY_REDLERI, SAYIM_TOPLU_EN_COK, sayimZarfiSemasi, type SayimOlayi } from "../src/lib/perakende/sayim-ucu";
 
 const root = join(__dirname, "..");
@@ -449,6 +450,21 @@ test("sözlük: sunucu sözlükte olmayan ürün söyleyince ya da bilinmeyen ko
   assert.equal(sozlukEskidiMi(sozluk, [{ id: "a", durum: "bilinmeyen", urunId: null }], of), true, "barkod üründen alındı");
   assert.equal(sozlukEskidiMi(sozluk, [{ id: "a", durum: "reddedildi", kod: "belge_kapali" } as never], of), false);
   assert.equal(sozlukEskidiMi(null, [{ id: "b", durum: "yazildi", urunId: 3506 }], of), false, "sözlük yoksa zaten indirilir");
+  assert.equal(sozlukToplamlaraGoreEskiMi(sozluk, [{ urunId: 1 }], [{ barkod: "8690000000999" }]), false, "özet sözlükle aynı");
+  assert.equal(sozlukToplamlaraGoreEskiMi(sozluk, [{ urunId: 1 }, { urunId: 3506 }], []), true, "bekleyen okutma sözlüğün bilmediği ürüne bağlandı");
+  assert.equal(sozlukToplamlaraGoreEskiMi(null, [{ urunId: 3506 }], []), false);
+});
+
+test("sayım ekranına dönünce: ürününü bekleyen okutma varken hemen okunur, yoksa 30 saniyede bir; hızlı dönüş ertelenir, düşmez", () => {
+  assert.equal(donusYenilemesi(15_000, true), 0, "ürünü ekleyip dönen kişi beklemez");
+  assert.equal(donusYenilemesi(500, true), 1_500);
+  assert.equal(donusYenilemesi(31_000, false), 0);
+  assert.equal(donusYenilemesi(12_000, false), 18_000, "aralık dolunca okunur");
+  assert.equal(donusYenilemesi(-5_000, false), 30_000, "cihazın saati geri alındı");
+  const ekran = read("src/components/magaza/sayim-ekrani.tsx");
+  assert.match(ekran, /bekle = setTimeout\(\(\) => void yenile\(true\), kalan\)/);
+  assert.match(ekran, /if \(donus\) void sozlukDogrula\(\);\s+else sozlukEskidi\(\);/, "art arda eklenen ikinci ürünün adı sözlük aralığını beklemez");
+  assert.match(ekran, /return \(\) => \{\s+clearTimeout\(bekle\);/, "ekran kapanınca zamanlayıcı kalmaz");
 });
 
 test("sayım ekranı: bölüm ve adet kutusu okuyucunun dize biçimini okutma sayar (data-barkod-yok yok)", () => {

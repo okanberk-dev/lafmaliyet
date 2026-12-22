@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { UrunFormu } from "@/components/magaza/urun-formu";
+import { YeniUrunFormu } from "@/components/magaza/urun-formu";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { barkodYaz } from "@/lib/perakende/katalog";
@@ -22,7 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Yeni ürün (KP-23): bütün katalog alanları; Ürün bul'un "Ürün ekle"si barkodu getirir (?barkod=). Alış maliyeti alanı yalnız
- * yöneticide. Kayıttan sonra ürünün sayfası açılır
+ * yöneticide. Kayıttan sonra ürünün sayfası açılır. Sayfa gizlenince formun durumu yaşar (cacheComponents): başka barkod başka
+ * formdur (`key`), kaydedilen form boşalır (`YeniUrunFormu`)
  */
 export default function YeniUrunPage({ searchParams }: PageProps<"/panel/magaza/urunler/yeni">) {
   return (
@@ -55,7 +56,8 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
       </Link>
       <PageHeader title={m.yeniUrun} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={k.sube.name} />
       <div className="max-w-3xl rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
-        <UrunFormu
+        <YeniUrunFormu
+          key={barkod}
           subeId={k.sube.id}
           dil={k.b.dil}
           currency={k.b.currency}

@@ -13,6 +13,7 @@ import { MENU_CLASS_INFO, menuEngineering, scenarioBase } from "@/lib/calc/insig
 import { monthLabel } from "@/lib/format";
 import { monthKasa } from "@/lib/asilpos/kasa";
 import { salesSourceOf } from "@/lib/sales-source";
+import { acikAdres } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadProductAliases } from "@/server/data/product-aliases";
@@ -46,7 +47,7 @@ export default function AnalysisPage({ searchParams }: PageProps<"/panel/analiz"
 }
 
 async function AnalysisContent({ searchParams }: { searchParams: PageProps<"/panel/analiz">["searchParams"] }) {
-  await requireAdmin("sube");
+  const kisi = await requireAdmin("sube");
   const sp = await searchParams;
   const model = await loadModel();
   const month = resolveMonth(sp.ay, model);
@@ -65,7 +66,7 @@ async function AnalysisContent({ searchParams }: { searchParams: PageProps<"/pan
         actions={<MonthPicker months={model.salesMonths} value={month} />}
       />
       {hasSales ? (
-        <AnalysisReady model={model} month={month} />
+        <AnalysisReady model={model} month={month} urunlerAcik={acikAdres(kisi, "/panel/urunler") !== null} />
       ) : (
         <Card>
           <EmptyState
@@ -85,7 +86,7 @@ async function AnalysisContent({ searchParams }: { searchParams: PageProps<"/pan
 }
 
 /** İki araç sekmeli; seçili sekme ?gorunum=senaryo ile adreste (AnalysisTabs okur) */
-async function AnalysisReady({ model, month }: { model: Awaited<ReturnType<typeof loadModel>>; month: string }) {
+async function AnalysisReady({ model, month, urunlerAcik }: { model: Awaited<ReturnType<typeof loadModel>>; month: string; urunlerAcik: boolean }) {
   const me = menuEngineering(model, month);
   // Sitedeki ve kasadaki ad ("tea" → Çay): tabloda aranır
   const aliases = await loadProductAliases();
@@ -93,6 +94,7 @@ async function AnalysisReady({ model, month }: { model: Awaited<ReturnType<typeo
     <AnalysisTabs
       menu={
         <MenuEngineering
+          urunlerAcik={urunlerAcik}
           month={month}
           monthLabel={monthLabel(month)}
           items={me.items.map((x) => ({

@@ -24,6 +24,7 @@ import { STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
 import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { STOCK_LEDGER_PATH } from "@/lib/stok-defteri/turler";
 import { adminActor } from "@/lib/roles";
+import { acikAdres } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { areaScope, currentBranchScope, currentPhysicalBranch, gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { availableMonths, loadModel } from "@/server/data/dataset";
@@ -287,6 +288,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
         monthLabel={ml}
         prevMonthLabel={monthLabel(prevMonth)}
         isAdmin={isAdmin}
+        hammaddelerAcik={acikAdres(user, "/panel/hammaddeler") !== null}
         groups={groups}
         extrasVatRate={sm.alisKdvGida}
         valuation={

@@ -422,6 +422,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Toplu içe aktarma (KP-21): veri katmanı (taslak, uygulama, geri alma; kataloğu ve iki tablosunu tek yazan) ve onun
     // sunucu eylemleri (yalnız katalog.yonet; kafe şubesinde kapı veri katmanında durur)
     "src/server/perakende/ice-aktarma.ts",
+    // Geri alınan içe aktarmanın arşivlediği ürünler (yalnız kimlik): stok belgesi ve sayım onları tanımaz
+    "src/server/perakende/geri-arsivlenen.ts",
     "src/server/actions/magaza-ice-aktarma.ts",
     // Dosyadan açılış sayımı (KP-48c): dosyanın barkodu ve stok kodu katalogdan eşlenir (yalnız stok.onay, yalnız açılış
     // sayımı; kafe şubesinde kapı veri katmanında durur: tests/magaza-sayim-dosya-db.test.ts sorgu günlüğüyle) ve eylemleri

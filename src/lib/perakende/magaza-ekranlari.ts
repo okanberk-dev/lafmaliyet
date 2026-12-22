@@ -43,6 +43,11 @@ export function urunYolu(id: number): string {
   return `${MAGAZA_URUNLER_YOLU}/${id}`;
 }
 
+/** Bilinmeyen kodla yeni ürün formu (barkod dolu; katalog.yonet) */
+export function yeniUrunYolu(barkod: string): string {
+  return `${MAGAZA_URUNLER_YOLU}/yeni?barkod=${encodeURIComponent(barkod)}`;
+}
+
 /** Fiş türünün ekran yolu */
 export function fisYolu(tur: FisTuru): string {
   switch (tur) {

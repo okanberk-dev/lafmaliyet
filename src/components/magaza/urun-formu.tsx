@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, Loader2, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { KameraDugmesi } from "@/components/barkod/kamera-dugmesi";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
@@ -21,6 +21,7 @@ import { magazaUrunuKaydet } from "@/server/actions/magaza-urun";
 import type { PerakendeUrunu } from "@/server/perakende/katalog";
 
 import { Uyari } from "./sayim-bitir";
+import { eslesmeyiBirak } from "./urun-eslesmesi";
 
 /*
  * Ürünün formu (KP-23): yeni ürün ve düzenleme. Bütün katalog alanları; KRA alanları yalnız Kenya'da, katlanır bölümde
@@ -67,6 +68,8 @@ export interface UrunFormuProps {
   vergi: KdvGorunumu;
   /** Barkod okuyucu bu şubede etkin mi (okuyucuEtkin; kafede hiç) */
   okuyucu: boolean;
+  /** Yeni ürün yazıldı (ürünün sayfasına geçilmeden) */
+  onEklendi?: () => void;
 }
 
 type Nitelik = UrunNiteligi & { k: number };
@@ -74,7 +77,33 @@ type Nitelik = UrunNiteligi & { k: number };
 let sayac = 0;
 const yeniSatir = (n: UrunNiteligi = { name: "", value: "" }): Nitelik => ({ ...n, k: ++sayac });
 
-export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi, okuyucu }: UrunFormuProps) {
+/**
+ * Yeni ürün sayfasının formu. Next gizlenen sayfanın durumunu saklar (cacheComponents): ürün eklendiyse sayfadan ayrılınca form
+ * baştan kurulur, dönen kişi eklenmiş ürünü değil boş formu görür. Başka barkodun formunu sayfa `key` ile ayırır
+ */
+export function YeniUrunFormu(props: Omit<UrunFormuProps, "urun" | "onEklendi">) {
+  const [sira, setSira] = useState(0);
+  const eklendi = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!eklendi.current) return;
+      eklendi.current = false;
+      setSira((x) => x + 1);
+    },
+    [],
+  );
+  return (
+    <UrunFormu
+      key={sira}
+      {...props}
+      onEklendi={() => {
+        eklendi.current = true;
+      }}
+    />
+  );
+}
+
+export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi, okuyucu, onEklendi }: UrunFormuProps) {
   const m = urunMetinleri(dil);
   const router = useRouter();
   const kimlik = useId();
@@ -274,7 +303,9 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
         setHata({ metin: r.kod === "degisti" ? m.degisti : hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
         return;
       }
+      eslesmeyiBirak(r.id, r.eslesme);
       if (!urun) {
+        onEklendi?.();
         router.push(urunYolu(r.id));
         return;
       }

@@ -15,7 +15,7 @@ import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -311,10 +311,43 @@ describe("Yöneticinin şube kapsamı: kasa, günlük işletme, kontrol listeler
     }
   });
 
+  test("başka şubenin de kullandığı ayar: o şube onun değilse yazılmaz ve hiçbir şey değişmez; ayrılınca ya da şube onunsa yazılır", async () => {
+    const rapor = await import("../src/server/actions/cash-report");
+    const ayar = await import("../src/server/actions/branch-settings");
+    const { loadCashSettings } = await import("../src/server/data/cash-reports");
+    const alicilar = async () => [(await loadCashSettings("tuzla", db)).recipients, (await loadCashSettings("marina", db)).recipients];
+    const yaz = (email: string) => rapor.updateCashSettings({ branchId: "tuzla", recipients: email, emailEnabled: true });
+    try {
+      await signIn("genel");
+      await gecer(yaz("ilk@ornek.com"), "genel yönetici yazar");
+      // Örtük bağ (Marina'nın satırı yok), sonra elle bağ
+      for (const elle of [false, true]) {
+        if (elle) await db.insert(s.branchSettings).values({ branchId: "marina", grp: "kasa.rapor", value: {}, sameAs: "tuzla", updatedBy: "Deneme" });
+        await signIn("t");
+        await ret(yaz("t@ornek.com"), GENEL, elle ? "elle bağ" : "örtük bağ");
+        await ret(ayar.saveBranchCalendar({ branchId: "tuzla", openDays: 20, eveningHour: 20 }), GENEL, "çalışma takvimi");
+        assert.deepEqual(await alicilar(), [["ilk@ornek.com"], ["ilk@ornek.com"]]);
+      }
+      // Yalnız kendi şubesinin okuduğu alan (çalışan listesi) yazılır
+      await gecer(rapor.updateCashSettings({ branchId: "tuzla", staffRecipients: "garson@ornek.com" }), "çalışan listesi");
+      await signIn("n");
+      await gecer(yaz("n@ornek.com"), "iki şube de onunsa yazar");
+      assert.deepEqual(await alicilar(), [["n@ornek.com"], ["n@ornek.com"]]);
+      await gecer(ayar.setBranchSettingLink({ branchId: "marina", group: "kasa.rapor", sameAs: null }), "Marina ayrılır");
+      await signIn("t");
+      await gecer(yaz("t@ornek.com"), "Marina ayrılınca yazar");
+      assert.deepEqual(await alicilar(), [["t@ornek.com"], ["n@ornek.com"]]);
+    } finally {
+      await db.delete(s.branchSettings).where(inArray(s.branchSettings.grp, ["kasa.rapor", "kasa.calisan", "isletme.takvim"]));
+    }
+  });
+
   test("kendi şubesinde tam yönetici: kasadan çıkan, zayi, kapalı gün, alıcılar", async () => {
     const rapor = await import("../src/server/actions/cash-report");
     const cikan = await import("../src/server/actions/cash-outs");
     const gun = await import("../src/server/actions/special-days");
+    // Marina kendi alıcılarını kullanır (yoksa Tuzla'nın alıcıları onu da değiştirirdi)
+    await db.insert(s.branchSettings).values({ branchId: "marina", grp: "kasa.rapor", value: { recipients: ["marina@ornek.com"], emailEnabled: true }, updatedBy: "Deneme" });
     await signIn("t");
     await gecer(rapor.updateCashSettings({ branchId: "tuzla", recipients: "t@ornek.com", emailEnabled: true }), "alıcılar");
     const yeni = (await gecer(cikan.saveCashOut(cikanSatiri({ id: null, amount: 7, description: "IZ-tuzla ek", docType: "yok" })), "çıkan")) as { id: number };

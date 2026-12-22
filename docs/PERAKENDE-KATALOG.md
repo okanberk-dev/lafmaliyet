@@ -133,6 +133,10 @@ satış dışı, arşiv, hepsi; sayfa 50, en çok 200; ada göre sıralı), `bar
 geri alma). Girdi `src/lib/perakende/katalog.ts`'teki Zod şemasıyla doğrulanır (tanınmayan alan reddedilir; düzenleme şeması
 varsayılan uygulamaz).
 
+**Bekleyen okutmalar:** yeni ürün, barkodu ya da satış birimi değişen ürün, arşivden alınan ürün ve içe aktarma, stok
+belgelerinde ürününü bekleyen okutmaları aynı işlemde bağlar ve sonucu yanıtta söyler (`eslesme`; yoksa anahtar yok). Kural, kilit sırası ve geri alma
+[MAGAZA-STOK.md](MAGAZA-STOK.md) › Bekleyen barkod'da.
+
 Her yazım tek veritabanı işlemidir: satır, `rev` + 1 ve işlem geçmişi satırı birlikte. İşlem geçmişi (şubenin):
 "Perakende ürünü eklendi", "Perakende fiyatı değişti" (eski → yeni, liste fiyatı dahil), "Perakende ürünü güncellendi" (değişen
 alanların adı; Türkiye'de vergi kodu "KDV oranı" diye yazılır, `alanAdiMetni`), "Perakende ürünü arşivlendi", "Perakende
@@ -564,8 +568,9 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 - Eklenen ürün **silinmez, arşivlenir** (§3; ürün geçmişi ürüne bağlıdır, KP-22'de arşiv kasaya iner). Arşivden alınan ürün
   yeniden arşivlenir.
 - **Atlananlar** (sayısı ve nedeni sonuçta): içe aktarmadan sonra elle ya da başka bir yazımla değişmiş ürün; eski barkodu ya
-  da SKU'su bu arada başka bir ürüne geçmiş ürün; eklenmiş ve bir stok belgesine ya da sayım okutmasına girmiş ürün
-  (arşivlenmez).
+  da SKU'su bu arada başka bir ürüne geçmiş ürün; eklenmiş ya da arşivden alınmış ve bir stok belgesine ya da
+  sayım okutmasına girmiş ürün (arşivlenmez). Ayrık: girdiği okutmaların hepsi ürüne sonradan bağlanmış ve belgeleri hâlâ
+  okutmaya açıksa ürün arşivlenir, okutmalar yeniden ürününü bekler ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Bekleyen barkod).
 - **Geri gelme:** geri almanın arşivlediği ürün, o günden beri hiç değişmediyse (sürümü geri almanın yazdığı sürümse) sonraki
   içe aktarmada dosyadaki satırıyla **arşivden alınır**; elle değiştirilmiş ya da elle arşivlenmişse satır "ürün arşivde"
   hatası alır.

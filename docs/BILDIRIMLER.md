@@ -508,6 +508,12 @@ Kural [ROLLER.md › Şubelerle sınırlı yönetici](ROLLER.md#şubelerle-sın�
 - **Ekranda** (Ödemeler › E-posta bildirimleri) yalnız bütün şubeleri onun olan adresleri görür, ekler ve siler; yeni adreste
   şube seçmek zorunludur. Açma kapama, gönderim ayarları, deneme e-postası ve "Şimdi gönder" kapalıdır; önizleme yalnız kendi
   alacağı e-postayı gösterir. Başka yöneticilerin adları listelenmez.
+- **Hesabı silinince ya da giriş e-postası değişince** eski adres hesapsız kalır: şubelerinden fazlasına yazılı bildirim
+  adresi aynı işlemde kapatılır, yalnız kendi şubelerine yazılı olan açık kalır ve yalnız o şubelerin e-postasını alır. Asıl
+  yöneticiye ikisi de, kasa raporu alıcılarında kaldıysa o da söylenir. Hesap kaydedilirken adresi şubelerinden fazlasını
+  taşıyan bir listedeyse uyarı çıkar.
+- **Eklenemeyen adresin metni tektir** (bildirim adresleri ve kasa raporu alıcıları): sınırlı yöneticiye adresin hesabı
+  olduğu ve hesabın türü yazılmaz.
 - **Zil:** kendi şubelerinin kasa, onay, kontrol, vardiya, belge, ödeme, fatura ve mağaza satırları; günlük işler, anahtar ve
   kasa sürümü satırları yok.
 

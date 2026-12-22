@@ -572,7 +572,7 @@ export interface GeriAlmaPlani {
 
 /**
  * Geri almanın ürün başına kararı. Sonradan değişmiş ürün (rev farklı) atlanır; eski barkodu ya da SKU'su şimdi başka bir
- * üründe olan ürün atlanır (çakışma); stok belgesine ya da okutmaya girmiş eklenen ürün atlanır. Güncellenen ürünün yalnız
+ * üründe olan ürün atlanır (çakışma); stok belgesine ya da okutmaya girmiş eklenen ya da arşivden alınan ürün atlanır. Güncellenen ürünün yalnız
  * aktarımın değiştirdiği alanları eski değerine döner; eklenen ürün arşivlenir (silinmez); arşivden alınan ürün eski
  * alanlarıyla yeniden arşivlenir. `kraVar` şubenin bugünkü ülkesinde KRA alanları var mı (vergi.ts `kraAlanlariVar`): yoksa
  * (Türkiye) günlükteki KRA alanları geri yazılmaz (ülkesi sonradan değişen mağaza, kural öncesi günlük); öbür alanlar aynı
@@ -616,7 +616,8 @@ export function geriAlmaPlani(
     });
     let a: GeriAlmaAdimi;
     if (!u || u.rev !== k.revSonra) a = adim("atlandi_degisti", null, false);
-    else if (k.islem === "eklendi") a = stoktaKullanilan.has(k.urunId) ? adim("atlandi_stok", null, false) : adim("arsivlendi", null, true);
+    else if (k.islem !== "guncellendi" && stoktaKullanilan.has(k.urunId)) a = adim("atlandi_stok", null, false);
+    else if (k.islem === "eklendi") a = adim("arsivlendi", null, true);
     else if (cakisir(k)) a = adim("atlandi_cakisma", null, false);
     else if (k.islem === "guncellendi") a = adim("geri_alindi", geriYazilan(k.once), false);
     else a = adim("arsivlendi", geriYazilan(k.once), true);

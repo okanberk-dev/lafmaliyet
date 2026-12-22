@@ -134,6 +134,12 @@ export function recipientRefusal(list: RecipientList, d: DroppedRecipient): stri
 }
 
 /**
+ * Şubelerle sınırlı yöneticinin yazamadığı adres (bildirim adresleri ve kasa raporu alıcıları): adresin başka şubenin
+ * listesinde ya da hesabında olduğu ve hesabın türü söylenmez
+ */
+export const adresReddi = (email: string) => `${email} bu listeye eklenemiyor. Gerekirse asıl yöneticiye başvurun.`;
+
+/**
  * Personel ve müdür Hesabım'da giriş e-postasını bir bildirim listesindeki adrese çeviremez (E-52): o adres gönderimde
  * düşerdi, kasa ya da sabah e-postası sahibine uyarısız gitmezdi. Başka bir hesabın adresine
  * de aynı metinle: personel adres deneyerek kimin listede olduğunu öğrenemesin (yöneticiye nedeni ayrı yazılır)
@@ -171,6 +177,15 @@ export function oldAddressNotice(user: { name: string; email: string }, lists: r
   const what = why === "rename" ? `${user.name} hesabının eski adresi ${user.email}` : `${user.name} (${user.email})`;
   const because = why === "rename" ? "adres artık hiçbir hesaba ait değil" : "hesap silindiği için adres hiçbir hesaba ait değil";
   return `${what} ${listsText(lists)} arasında; ${because}, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.`;
+}
+
+/**
+ * Şubelerle sınırlı yöneticinin hesabı silindi ya da giriş e-postası değişti: eski adresin bildirim satırı onun şubelerinin
+ * dışını da taşıyordu, aynı işlemde kapatıldı (sinirliAdresiKapat)
+ */
+export function kapananAdresNotu(user: { name: string; email: string }, why: "rename" | "delete"): string {
+  const what = why === "rename" ? `${user.name} hesabının eski adresi ${user.email}` : `${user.name} (${user.email})`;
+  return `${what} ${RECIPIENT_LIST_LABEL.digest} arasında kapatıldı: adres onun şubelerinden fazlasının e-postasına yazılıydı. Gerekiyorsa listeden yeniden açın.`;
 }
 
 /** Listenin bütün adresleri düştü: "Alıcıların hepsi personel, müdür ya da pasif hesaba ait: ayse@… (personel hesabı)." */

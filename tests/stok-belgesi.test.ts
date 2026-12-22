@@ -440,9 +440,12 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Ürün bul ve Ürünler'in son bilinen stoğu (KP-23): kasanın gerçek stok özeti ve açık sayımın KAPSAMI (kör sayım: adet
     // yetkisiz kişinin yanıtına girmez); belgeye yazmaz
     "src/server/perakende/urun-bul.ts",
-    // Toplu içe aktarmanın geri alması (KP-21): eklenen ürün stok belgesine ya da okutmaya girdiyse arşivlenmez (yalnız
-    // "geçiyor mu" okunur; belgeye yazmaz)
+    // Toplu içe aktarma ve geri alması (KP-21): eklenen ürün stok belgesine ya da okutmaya girdiyse arşivlenmez; ürününü
+    // bekleyen okutmalar bağlanır ya da geri almada yeniden bekler (Bekleyen barkod; veri katmanının işlevleriyle)
     "src/server/perakende/ice-aktarma.ts",
+    // Ürün katalogu: yeni ürün ile barkod ya da birim değişikliği, ürününü bekleyen okutmaları aynı işlemde bağlar (Bekleyen
+    // barkod; yalnız veri katmanının iki işlevi, tabloya dokunmaz)
+    "src/server/perakende/katalog.ts",
     // Ürün ekranlarının ölçümü: stok özeti kendi geçici veritabanına kasanın yazımıyla
     "scripts/perakende-urun-olcum.ts",
     "scripts/magaza-urun-e2e.ts",

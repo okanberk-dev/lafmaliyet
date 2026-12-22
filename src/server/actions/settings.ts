@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "
 import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
 import { CALC_VERSION_KEY, CALC_VERSION_MAX, isMonthSettingKey, isVersionKey } from "@/lib/month-settings";
-import { blockReasonOf, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
+import { blockReasonOf, kapananAdresNotu, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
 import { ASSIGNABLE_ROLES, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, RETIRED_ROLE_REFUSAL } from "@/lib/roles";
 import { linkedDeleteText } from "@/lib/staff-link";
 import { subesizHesapRet } from "@/lib/perakende/magaza-yetkileri";
@@ -27,7 +27,7 @@ import { listBranches, listBranchesTam } from "@/server/branches";
 import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
 import { hesapKapisi, kapsamKaydiKapisi, kapsamliKisiOf, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
-import { listsWithEmail } from "@/server/notify/recipients";
+import { kapsamDisiListeler, listsWithEmail, sinirliAdresiKapat } from "@/server/notify/recipients";
 import { applySettingChange, removeSettingVersion, restoreSettingVersions, type VersionSnapshot } from "@/server/setting-versions";
 import { gecerliKapsam, kapsamSatirlariniYaz, zKapsamSecimi } from "@/server/yonetici-kapsami";
 
@@ -39,12 +39,16 @@ const numKey = z.number().finite();
 /**
  * Kaydedilen hesap e-posta almıyorsa (personel, müdür ya da pasif) ve adresi kasa raporu alıcılarında, sabah
  * e-postasının bildirim adreslerindeyse yöneticiye uyarı (E-53): gönderim o
- * adresi zaten düşürür, liste temizlensin diye söylenir.
+ * adresi zaten düşürür, liste temizlensin diye söylenir. Şubelerle sınırlı yöneticide yalnız şubelerinden fazlasını taşıyan
+ * liste söylenir.
  * Dışa açılmaz ("use server" dosyasının her dışa verdiği bir uçtur).
  */
 async function listNotice(user: { name: string; email: string; role: Role; active: boolean }): Promise<string | null> {
   const reason = blockReasonOf(user);
-  if (!reason) return null;
+  if (!reason) {
+    const disi = yoneticiHesabi(user.role) ? await kapsamDisiListeler(user.email) : [];
+    return disi.length ? userListNotice(user, "kapsamli", disi) : null;
+  }
   const lists = await listsWithEmail(user.email, undefined, { gorunen: true });
   return lists.length ? userListNotice(user, reason, lists) : null;
 }
@@ -53,13 +57,14 @@ async function listNotice(user: { name: string; email: string; role: Role; activ
  * E-posta almayan hesabın eski adresi bir listede kaldı ve artık hiçbir hesaba ait değil (E-53): giriş e-postası
  * değişti (hesap önce ya da sonra personel / müdür / pasif) ya da hesap silindi. Gönderim o adresi hesabı olmayan adres
  * sayar, kasa ve sabah e-postası ona gider; yönetici istemiyorsa listeden
- * kaldırsın diye söylenir.
+ * kaldırsın diye söylenir. Şubelerle sınırlı yöneticinin adresinde `ayrilan` (sinirliAdresiKapat, yazımın işleminden):
+ * kapatılan bildirim adresi de söylenir.
  * Dışa açılmaz.
  */
-async function oldAddressListNotice(user: { name: string; email: string }, blocked: boolean, why: "rename" | "delete"): Promise<string | null> {
-  if (!blocked) return null;
-  const lists = await listsWithEmail(user.email, undefined, { gorunen: true });
-  return lists.length ? oldAddressNotice(user, lists, why) : null;
+async function oldAddressListNotice(user: { name: string; email: string }, blocked: boolean, why: "rename" | "delete", ayrilan: { sinirli: boolean; kapandi: boolean }): Promise<string | null> {
+  if (!blocked && !ayrilan.sinirli) return null;
+  const lists = (await listsWithEmail(user.email, undefined, { gorunen: true })).filter((l) => !(ayrilan.kapandi && l === "digest"));
+  return [ayrilan.kapandi ? kapananAdresNotu(user, why) : null, lists.length ? oldAddressNotice(user, lists, why) : null].filter(Boolean).join(" ") || null;
 }
 const settingsSchema = z.object({
   kdv: numKey.min(0).max(1),
@@ -458,7 +463,9 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
     // Parola, rol ya da erişim değişince o kullanıcının açık oturumları kapanır
     const revoke = Boolean(data.password) || before.role !== data.role || before.active !== data.active;
     const passwordHash = data.password ? await hashPassword(data.password) : null;
-    const after = await db.transaction(async (tx) => {
+    const { after, ayrilan } = await db.transaction(async (tx) => {
+      // Hesap eski adresi bırakmadan önce: kapsamı hesabından okunur
+      const ayrilan = before.email !== data.email ? await sinirliAdresiKapat(tx, before.email) : { sinirli: false, kapandi: false };
       const [u] = await tx
         .update(s.users)
         .set({
@@ -477,7 +484,7 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
         .returning();
       if (kapsam) await kapsamSatirlariniYaz(tx, data.id, kapsam, me.id);
       if (yoneticilikAlinir) await tx.delete(s.userBranchScopes).where(eq(s.userBranchScopes.userId, data.id));
-      return u;
+      return { after: u, ayrilan };
     });
     // Bekleyen davet / sıfırlama bağlantıları artık çalışmaz: parolayı yönetici belirlediyse, giriş e-postası
     // değiştiyse (bağlantı eski ya da yanlış yazılmış adrese gitmiş olabilir) ya da hesap pasif yapıldıysa (yeniden
@@ -499,7 +506,7 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
     );
     refresh();
     // Yeni adres listede (hesap e-posta almıyorsa) ve eski adres listede kaldıysa (artık hiçbir hesabın değil): ikisi de
-    const renamed = before.email !== data.email ? await oldAddressListNotice({ name: data.name, email: before.email }, Boolean(blockReasonOf(before) || blockReasonOf(data)), "rename") : null;
+    const renamed = before.email !== data.email ? await oldAddressListNotice({ name: data.name, email: before.email }, Boolean(blockReasonOf(before) || blockReasonOf(data)), "rename", ayrilan) : null;
     const notice = [await listNotice(data), renamed].filter(Boolean).join(" ") || null;
     // Parola değiştiyse "Giriş bilgileri" penceresinin mesajı kişinin markasıyla (mağaza personelinde L'Affogato geçmez)
     return { handle: data.password ? accessMailHandle(data.id, data.password) : null, notice, ...(data.password ? markaAlani(await hesapMarkasi(data.id)) : {}) };
@@ -667,17 +674,19 @@ export async function deleteUser(id: number, confirm?: StepUpConfirm) {
     if (linked.length) throw new UserError(linkedDeleteText(linked));
     const change: StepUpCase = { kind: "delete", targetRole: u.role };
     if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${u.email}`);
-    await db.transaction(async (tx) => {
+    const ayrilan = await db.transaction(async (tx) => {
       // Bağlanmakta olan hesap da görülür: saveStaff aynı kilidi tutar (lockStaffLinks)
       await lockStaffLinks(tx);
       const now = await staffLinkedTo(tx, userId);
       if (now.length) throw new UserError(linkedDeleteText(now));
+      const sonuc = await sinirliAdresiKapat(tx, u.email);
       await tx.delete(s.users).where(eq(s.users.id, userId));
+      return sonuc;
     });
     await logActivity(me, "Kullanıcı silindi", `${u.name} (${u.email})`);
     refresh();
     // Personel ya da pasif hesabın adresi listede kaldıysa artık hesabı yok: e-posta ona gider, yönetici uyarılır
-    return { notice: await oldAddressListNotice(u, Boolean(blockReasonOf(u)), "delete") };
+    return { notice: await oldAddressListNotice(u, Boolean(blockReasonOf(u)), "delete", ayrilan) };
   });
 }
 

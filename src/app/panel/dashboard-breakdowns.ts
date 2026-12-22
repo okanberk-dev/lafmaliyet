@@ -102,7 +102,7 @@ function lineHref(key: string, month: string): string {
 interface SalesItem {
   key: string;
   label: string;
-  href: string;
+  href?: string;
   qty: number;
   net: number;
   gross: number;
@@ -117,9 +117,10 @@ interface SalesBucket {
 
 /**
  * Ayın satış satırları kategori kategori, kategoride ürün ürün (aynı ürünün POS satırları birleşir). Ürün kartına
- * bağlanmamış satırlar ve hizmetler (karaoke vb.) ayrı bölüm; hepsi birlikte ayın net satışını tutar.
+ * bağlanmamış satırlar ve hizmetler (karaoke vb.) ayrı bölüm; hepsi birlikte ayın net satışını tutar. `urunlerAcik` false:
+ * Ürünler ekranı kişiye kapalı, ürün satırı bağlantısız
  */
-function salesBuckets(d: DashboardData): SalesBucket[] {
+function salesBuckets(d: DashboardData, urunlerAcik = true): SalesBucket[] {
   const buckets = new Map<string, SalesBucket>();
   for (const l of d.sales.lines) {
     const pc = l.product;
@@ -136,7 +137,7 @@ function salesBuckets(d: DashboardData): SalesBucket[] {
             label: pc.category?.name ?? "Kategorisiz",
             item: `urun:${pc.product.id}`,
             name: pc.product.size ? `${pc.product.name} · ${pc.product.size}` : pc.product.name,
-            href: productHref(pc.product.id, d.month),
+            href: urunlerAcik ? productHref(pc.product.id, d.month) : undefined,
           };
     let b = buckets.get(where.key);
     if (!b) {
@@ -170,18 +171,18 @@ function onlineRows(d: DashboardData): BreakdownRow[] {
 }
 
 /** Net satış: kategori kategori, ürün ürün (KDV hariç); online satış ayrı bölüm */
-export function netSalesBreakdown(model: Model, d: DashboardData): CardBreakdown {
+export function netSalesBreakdown(model: Model, d: DashboardData, urunlerAcik = true): CardBreakdown {
   const t = d.theoretical;
   const online = onlineRows(d);
   const mk = salesKasaOf(model, d.month);
   return {
     title: `${monthLabel(d.month)} net satış`,
-    description: `${mk.report} ürün satışları ÷ (1 + KDV ${rate(model.settingsAt(d.month).kdv)})${d.sales.serviceRevenue ? `, hizmet satırları (karaoke) ÷ (1 + ${rate(model.settingsAt(d.month).kdvHizmet)})` : ""}, kategori kategori, ürün ürün. KDV dahil ${tl(d.sales.revenue)}; ürüne dokununca ürün kartı açılır.${
+    description: `${mk.report} ürün satışları ÷ (1 + KDV ${rate(model.settingsAt(d.month).kdv)})${d.sales.serviceRevenue ? `, hizmet satırları (karaoke) ÷ (1 + ${rate(model.settingsAt(d.month).kdvHizmet)})` : ""}, kategori kategori, ürün ürün. KDV dahil ${tl(d.sales.revenue)}${urunlerAcik ? "; ürüne dokununca ürün kartı açılır" : ""}.${
       t?.online ? " laffogato.net online satışı (kafe, mağaza, karaoke) Gelir-gider'deki gibi KDV hariç, ayrı bölümde." : ""
     }`,
     groups: t
       ? [
-          ...salesBuckets(d).map((b) => ({
+          ...salesBuckets(d, urunlerAcik).map((b) => ({
             key: b.key,
             label: b.label,
             note: b.note,

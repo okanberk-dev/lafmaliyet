@@ -12,7 +12,7 @@ import { checklistBoundaries } from "@/lib/checklists";
 import { longDateTR, todayTR } from "@/lib/reminders";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
-import { acikAdres, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { acikAdres, kapaliAdresler, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { areaScope } from "@/server/branch-scope";
 import { loadBranchDay } from "@/server/data/branch-day";
@@ -131,7 +131,7 @@ async function TodayContent() {
           {magaza ? <TodayStore kart={magaza} vardiya={todayShiftText(shifts ?? [], magaza.dil)} /> : null}
           {/* Para biçimleyen kartlar şubenin para biriminde (yabancı para birimli mağazada Bugün parasız; bugunKartlari) */}
           {kart.para && branchDay && subeBicimi ? <TodayBranches data={branchDay} para={subeBicimi} /> : null}
-          {kart.para && icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={bicim.birim} kisa /> : null}
+          {kart.para && icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={bicim.birim} kapaliAdresler={kapaliAdresler(user, icgoruler.items)} kisa /> : null}
           {kart.para && stockAlert ? <StockAlertCard data={stockAlert} /> : null}
           <TodayReminders items={data.reminders} renderedAt={data.renderedAt} />
           {kart.odemeler && data.payments ? (
