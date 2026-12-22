@@ -58,7 +58,7 @@ import {
 } from "../src/lib/perakende/sayim-dosya";
 import { MAGAZA_PALETI, NAV_FOOTER, NAV_GROUPS, NAV_TREE } from "../src/components/panel/nav";
 import { ekranParaKaydi } from "../src/lib/ekran-para";
-import { magazaEkraniMi, sayimDosyaYolu } from "../src/lib/perakende/magaza-ekranlari";
+import { magazaEkraniMi, malKabulDosyaYolu, sayimDosyaYolu } from "../src/lib/perakende/magaza-ekranlari";
 import { SAYIM_DOSYA_HATA_KODLARI } from "../src/lib/perakende/sayim-dosya";
 import { sayimDosyaMetinleri, sayimDosyaSayfaBasligi, sayimDosyaSorunMetni, sayimSutunAdi } from "../src/lib/perakende/sayim-dosya-metin";
 import { canOpen } from "../src/lib/roles";
@@ -829,7 +829,7 @@ test("saf katman: sunucuya, veritabanına ve Next'e bağlı değil; eylemler req
     assert.match(ilk, /await requireCan\("stok\.onay", "sube"\)/, `${ad}: requireCan("stok.onay")`);
   }
   assert.match(eylem, /ICE_DOSYA_EN_COK/, "4 MB sınırı eylemde");
-  assert.match(eylem, /form\.get\("dosya"\)/, 'FormData "dosya" alanı');
+  assert.match(read("src/server/perakende/dosya-eylemi.ts"), /form\.get\("dosya"\)/, 'FormData "dosya" alanı');
 });
 
 // ---------------------------------------------------------------- Ekran
@@ -843,9 +843,9 @@ function yapraklar(o: unknown, yol = ""): Map<string, string> {
   return out;
 }
 
-test("ekran metni: TR ve EN aynı anahtarlar ve aynı değişkenler; İngilizcede Türkçe harf yok; boş metin yok", () => {
-  const tr = yapraklar(sayimDosyaMetinleri("tr").ekran);
-  const en = yapraklar(sayimDosyaMetinleri("en").ekran);
+for (const belge of ["sayim", "mal_kabul"] as const) test(`ekran metni (${belge}): TR ve EN aynı anahtarlar ve aynı değişkenler; İngilizcede Türkçe harf yok; boş metin yok`, () => {
+  const tr = yapraklar(sayimDosyaMetinleri("tr", belge));
+  const en = yapraklar(sayimDosyaMetinleri("en", belge));
   assert.ok(tr.size > 60, `ekran metinleri bulundu (${tr.size})`);
   assert.deepEqual([...en.keys()].sort(), [...tr.keys()].sort(), "anahtarlar ve işlevlerin değişken sayısı eş");
   for (const [k, v] of en) {
@@ -871,11 +871,11 @@ test("ekran metni: eylemin her ret kodunun cümlesi iki dilde; kabul ölçütün
   assert.equal(en.geriAl, "Undo this file");
   assert.equal(en.dahaFazla("3,300").startsWith("Show more"), true, "Show more");
   // Eylemin eşlemesi yalnız bu kodlara düşer
-  const eylem = read("src/server/actions/magaza-sayim-dosya.ts");
+  const eylem = read("src/server/perakende/dosya-eylemi.ts");
   const kodlar = [...eylem.matchAll(/\[[A-Z_]+, "(\w+)"\]/g)].map((x) => x[1]);
   assert.ok(kodlar.length >= 10, `eşleme bulundu (${kodlar.length})`);
   for (const k of kodlar) assert.ok((SAYIM_DOSYA_HATA_KODLARI as readonly string[]).includes(k), `${k}: ekranın cümlesi var`);
-  assert.match(eylem, /type SayimDosyaHataKodu,?\s/, "eylemin kod türü saf katmandan");
+  assert.match(eylem, /import type \{ SayimDosyaHataKodu \} from "@\/lib\/perakende\/sayim-dosya"/, "eylemin kod türü saf katmandan");
   // Sekme başlığı şubenin dilinde
   assert.equal(sayimDosyaSayfaBasligi({ locale: "en" }), "Load counts from a file");
   assert.equal(sayimDosyaSayfaBasligi({ locale: "tr" }), "Dosyadan sayım yükle");
@@ -953,7 +953,8 @@ test("ekran: önizlemede ilk 200 satır ve 'Show more'; atla kutusu işaretlenme
   assert.match(k, /data-dosya-yeniden-onizle/, "özet tutmazsa Preview again");
   assert.match(k, /<Dialog[\s\S]*data-dosya-geri-onay/, "geri alma onay penceresiyle");
   assert.match(k, /ICE_DOSYA_EN_COK/, "4 MB sınırı istemcide de");
-  for (const ad of ["magazaSayimDosyasiOnizle", "magazaSayimDosyasiYukle", "magazaSayimDosyalari", "magazaSayimDosyasiniGeriAl"]) assert.match(k, new RegExp(`await ${ad}\\(`), `${ad} çağrılır`);
+  for (const ad of ["DosyasiOnizle", "DosyasiYukle", "Dosyalari", "DosyasiniGeriAl"])
+    assert.match(k, new RegExp(`malKabul \\? await magazaMalKabul${ad}\\([^)]*\\) : await magazaSayim${ad}\\(`), `${ad}: eylem belgenin türünden`);
   for (const f of ["src/components/magaza/sayim-dosyasi.tsx", "src/app/panel/magaza/sayim/[id]/dosya/page.tsx"]) {
     assert.doesNotMatch(read(f), /excel/i, `${f}: yasak sözcük`);
     for (const a of KOR_SAYIM_YASAK_ANAHTARLAR) assert.doesNotMatch(read(f), new RegExp(`\\b${a}\\??:`), `${f}: ${a} anahtarı`);
@@ -965,8 +966,8 @@ test("ekran: geri alma pencereyi atılan hatada da kapatır, cümlesi geri alman
   const en = sayimDosyaMetinleri("en").ekran;
   const tr = sayimDosyaMetinleri("tr").ekran;
   // Pencere (showModal) açıkken dışı tepkisizdir: hata kutusu arkada kalır. İstek atsa da pencere kapanır
-  assert.match(k, /try \{\s*r = await magazaSayimDosyasiniGeriAl\([^)]*\);\s*\} finally \{[^}]*setGeri\(null\);\s*\}/, "pencere finally ile kapanır");
-  assert.match(k, /tur === "geri" \? m\.geriAlinamadi : m\.hata\.genel/, "geri almanın atılan hatası kendi cümlesiyle");
+  assert.match(k, /try \{\s*r = malKabul \? await magazaMalKabulDosyasiniGeriAl\([^)]*\) : await magazaSayimDosyasiniGeriAl\([^)]*\);\s*\} finally \{[^}]*setGeri\(null\);\s*\}/, "pencere finally ile kapanır");
+  assert.match(k, /is === "geri" \? m\.geriAlinamadi : m\.hata\.genel/, "geri almanın atılan hatası kendi cümlesiyle");
   assert.equal(en.geriAlinamadi, "Couldn't undo. Check the connection and try again.", "EN cümlesi");
   assert.equal(tr.geriAlinamadi, "Geri alınamadı. Bağlantıyı denetleyip yeniden deneyin.", "TR cümlesi");
   assert.doesNotMatch(en.geriAlinamadi, /load/i, "yükleme fiili yok");
@@ -1007,4 +1008,59 @@ test("ekran: dosya seçiciyi açan her düğme yalnız sayım sürerken çizilir
   }
   assert.match(k, /\{s\.hata > 0 && s\.yazilacak > 0 && acik \? \(\s*<label/, "atla kutusu yalnız sayım sürerken");
   assert.match(k, /if \(r\.kod === "kapali"\) setAcik\(false\);/, "kapali yanıtı ekranı kapatır");
+});
+
+// ---------------------------------------------------------------- Mal kabule dosyadan ekleme (aynı okuyucu)
+
+const mkOku = (satirlar: HamHucre[][]) => {
+  const r = sayimSatirlariOku({ satirlar: satirlar.map((x, i): [number, HamHucre[]] => [i + 2, x]) }, ["barkod", "sku", "adet"], NAIROBI, "mal_kabul");
+  assert.ok(!("hata" in r), "okunur");
+  return "hata" in r ? [] : r.satirlar;
+};
+
+test("mal kabul dosyası: zaman istenmez, zaman ve bölüm sütunu yok sayılır; kod ya da adet yoksa dosya hatası; şablon üç sütun", () => {
+  const t = sayimBasliklariTani(["Barcode", "Quantity", "Counted at", "Section"], "mal_kabul");
+  assert.deepEqual([t.sutunlar, t.hatalar, t.yokSayilan], [["barkod", "adet", null, null], [], ["Counted at", "Section"]]);
+  assert.ok(sayimBasliklariTani(["Barcode"], "mal_kabul").hatalar.length, "adet yok");
+  assert.ok(sayimBasliklariTani(["Quantity"], "mal_kabul").hatalar.length, "kod yok");
+  assert.ok(sayimBasliklariTani(["Barcode", "Quantity"]).hatalar.length, "sayımda zaman yine zorunlu");
+  for (const [dil, baslik] of [["en", "Barcode,SKU,Quantity"], ["tr", "Barkod,Stok kodu,Adet"]] as const) assert.equal(sayimDosyaSablonu(dil, "mal_kabul").replace("\uFEFF", "").trim(), baslik);
+});
+
+test("mal kabul dosyası: küsuratlı, eksi ve metin adet reddedilir; sıfır yazılmaz", () => {
+  for (const adet of ["2.5", "2,5", "-1", "two", { n: 1.25 }]) {
+    const x = sayimDosyaPlani(mkOku([["8690000000001", null, adet]]), baglam({ bekleyenler: new Map() })).satirlar[0];
+    assert.deepEqual([x.durum, x.yazilir], ["hata", false], JSON.stringify(adet));
+  }
+  assert.equal(sayimDosyaPlani(mkOku([["8690000000001", null, "0"]]), baglam({ bekleyenler: new Map() })).satirlar[0].yazilir, false);
+});
+
+test("mal kabul dosyası: bilinmeyen barkod okutmadaki gibi ürünsüz yazılır ve bekler; bilinmeyen stok kodu yazılmaz; arşivdeki ürün uyarır", () => {
+  const b = baglam({ bekleyenler: new Map([["8690000009999", { toplam: 999_999, baska: 999_999 }]]), barkodla: new Map([["8690000000001", { ...URUNLER.a, arsivde: true }]]) });
+  const p = sayimDosyaPlani(mkOku([["8690000008888", null, "3"], ["8690000008888", null, "1"], [null, "YOK-1", "1"], ["8690000000001", null, "2"], ["8690000009999", null, "2"]]), b);
+  assert.deepEqual(p.satirlar.map((x) => [x.satir, x.yazilir, x.urunId, x.sorunlar.map((s) => s.kod)]).slice(0, 4), [
+    [2, true, null, ["bekleyen_barkod"]],
+    [3, true, null, ["bekleyen_barkod"]],
+    [4, false, null, ["bilinmeyen_sku"]],
+    [5, true, 1, ["arsivdeki_urun"]],
+  ]);
+  assert.equal(p.satirlar[0].barkod, "8690000008888", "olay barkodunu taşır");
+  assert.ok(p.satirlar[4].sorunlar.some((x) => x.kod === "toplam_cok"), "bekleyen kodun toplam sınırı ürününkiyle aynı");
+  assert.deepEqual([p.sayilar.bekleyen, p.sayilar.yazilacak], [1, 3], "bekleyen barkod sayısı tekil");
+  assert.deepEqual(onizlemeSirasi(p.satirlar).map((x) => x.satir), [4, 6, 2, 3, 5], "önce yazılmayanlar, sonra bilinmeyen barkodlar");
+});
+
+test("mal kabule dosyadan ekleme: yol, kapı ve bağlantı; sayımın ekranı aynı bileşen", () => {
+  assert.equal(malKabulDosyaYolu(7), "/panel/magaza/mal-kabul/7/dosya");
+  assert.equal(ekranParaKaydi(malKabulDosyaYolu(7))?.sinif, "parasiz");
+  const sayfa = read("src/app/panel/magaza/mal-kabul/[id]/dosya/page.tsx");
+  assert.match(sayfa, /magazaKapisi\("stok\.say"\)/, "okutan ekler");
+  assert.match(sayfa, /acik=\{belge\.okutmayaAcik\}/, "yalnız açık mal kabulde");
+  assert.match(sayfa, /export const maxDuration = 60;/);
+  assert.match(read("src/components/magaza/sayim-ekrani.tsx"), /\{fis === "mal_kabul" && belge\.durum === "taslak" \? \(\s*<Link\s+href=\{malKabulDosyaYolu\(ilkBelge\.id\)\}/, "bağlantı yalnız açık mal kabulde");
+  const eylem = read("src/server/actions/magaza-mal-kabul-dosya.ts");
+  const adlar = [...eylem.matchAll(/^export async function (\w+)/gm)].map((x) => x[1]);
+  assert.deepEqual(adlar, ["magazaMalKabulDosyasiOnizle", "magazaMalKabulDosyasiYukle", "magazaMalKabulDosyalari", "magazaMalKabulDosyasiniGeriAl"]);
+  assert.equal([...eylem.matchAll(/return tutucuyla\(async \(\) => \{\s*const me = await requireCan\("stok\.say", "sube"\);/g)].length, adlar.length, "her eylemin kapısı stok.say");
+  assert.equal([...eylem.matchAll(/f\.size > ICE_DOSYA_EN_COK/g)].length, 2, "4 MB sınırı dosyayı alan iki eylemde");
 });

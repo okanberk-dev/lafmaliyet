@@ -10,14 +10,18 @@
 // - başka şubenin belgesi, başka türün adresi, kafe şubesi ve "Tümü" reddedilir; listede stok ve beklenen yok;
 // - iç depolar ve depo transferi: Depolar eylemleri yalnız yetkilide; transfer eylemlerle açılır, telefonun ucuyla okutulur,
 //   personel tamamlar; kaynakta bilinenden fazlası uyarısı yalnız yetkilinin önizlemesinde; depolu mal kabul ve çıkış; kasa
-//   seviye 3 listesinde yerleriyle; depo cümleleri ekranın koduna çevrilir.
+//   seviye 3 listesinde yerleriyle; depo cümleleri ekranın koduna çevrilir;
+// - mal kabule dosyadan ekleme: satırlar okutma olayı olur (personel de ekler), bilinmeyen barkod okutmadaki gibi ürününü
+//   bekler, bilinmeyen stok kodu listelenir ve yazılmaz, küsuratlı adet reddedilir, aynı dosya ikinci kez uyarır ve yazmaz,
+//   başka mal kabule eklenmiş dosya uyarır, geri alınır; başka tür, başka şube ve kafe reddedilir;
+// - yanıtı kaybolan okutma ve adet düzeltmesi dört belge türünde de iki kez sayılmaz (belge kapandıktan sonra da).
 // Kafenin çıktısının (Tuzla, Marina, Tümü) aynı kaldığı tests/stok-belgesi-sabit-db.test.ts'te.
 //
 // MAL_KABUL_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/magaza-mal-kabul-db.test.ts
 
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
@@ -29,6 +33,7 @@ import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { depoHataKodu } from "../src/lib/perakende/ic-depo-metin";
 import { fisEylemHatasi, fisAcmaHatasi } from "../src/lib/perakende/mal-kabul";
 import { BELGE_DEGISTI } from "../src/lib/perakende/sayim-onay";
+import { dosyaCihazi } from "../src/lib/perakende/sayim-dosya";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.MAL_KABUL_TEST_DATABASE_URL;
@@ -69,6 +74,7 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
   let kasa: typeof import("../src/server/perakende/stok-kasa");
   let k: typeof import("../src/server/perakende/katalog");
   let eylem: typeof import("../src/server/actions/stok-belgesi");
+  let dosyaEylem: typeof import("../src/server/actions/magaza-mal-kabul-dosya");
   let olaylarRoute: Yol;
   let belgeRoute: Yol;
   const jar = new Jar();
@@ -129,6 +135,7 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     b = await import("../src/server/perakende/stok-belgesi");
     kasa = await import("../src/server/perakende/stok-kasa");
     eylem = await import("../src/server/actions/stok-belgesi");
+    dosyaEylem = await import("../src/server/actions/magaza-mal-kabul-dosya");
     olaylarRoute = await import("../src/app/api/magaza/sayim/olaylar/route");
     belgeRoute = await import("../src/app/api/magaza/sayim/belge/route");
   });
@@ -519,6 +526,221 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
       // Numune testinin bıraktığı seviye
       await ozellik(STOKLU);
       await seviyeYaz(2);
+    }
+  });
+
+  // ---------------------------------------------------------------- Dosyadan ekleme
+
+  const csv = (satirlar: (string | number | null)[][], baslik = "Barcode,SKU,Quantity") => new TextEncoder().encode([baslik, ...satirlar.map((x) => x.map((h) => h ?? "").join(","))].join("\r\n") + "\r\n");
+  const form = (bayt: Uint8Array, ek: Record<string, string> = {}, ad = "packing-list.csv") => {
+    const f = new FormData();
+    f.set("dosya", new File([new Uint8Array(bayt)], ad));
+    for (const [a, v] of Object.entries(ek)) f.set(a, v);
+    return f;
+  };
+  const cihazOf = (bayt: Uint8Array) => dosyaCihazi(createHash("sha256").update(bayt).digest("hex"));
+  const dosyaKodu = (r: { ok: boolean; kod?: string }) => (r.ok ? "ok" : r.kod);
+  const olaylarOf = (belge: number) => db.select().from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.belgeId, belge));
+  /** Belgenin ürün başına net toplamı (ürünsüz okutma barkoduyla) */
+  const netOf = async (belge: number) => {
+    const net = new Map<string, number>();
+    for (const o of await olaylarOf(belge)) net.set(String(o.urunId ?? o.barkod), (net.get(String(o.urunId ?? o.barkod)) ?? 0) + o.adet);
+    return Object.fromEntries([...net].filter(([, v]) => v !== 0));
+  };
+  const malKabulAc = async (no: string, ek: Record<string, unknown> = {}) => {
+    const r = await eylem.stokBelgesiAc("nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: no, tedarikciAdi: "Acme Textiles", ...ek });
+    assert.ok(r.ok, !r.ok ? r.error : "");
+    return r.data;
+  };
+  const onizle = async (belge: number, bayt: Uint8Array) => {
+    const r = await dosyaEylem.magazaMalKabulDosyasiOnizle("nairobi", belge, form(bayt));
+    assert.ok(r.ok, !r.ok ? r.metin : "");
+    assert.ok(r.deger.tur === "onizleme", r.deger.tur === "dosya_hatasi" ? JSON.stringify(r.deger.hatalar) : "");
+    return r.deger;
+  };
+  const yukle = async (belge: number, bayt: Uint8Array, ozet: string, atla = false) => {
+    const r = await dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", belge, form(bayt, { ozet, ...(atla ? { atla: "1" } : {}) }));
+    assert.ok(r.ok, !r.ok ? r.metin : "");
+    return r.deger;
+  };
+
+  test("mal kabule dosyadan ekleme: satırlar okutma olayı, bilinmeyen barkod bekler, bilinmeyen stok kodu ve küsurat yazılmaz; ikinci yükleme uyarır; geri alınır", async () => {
+    await k.urunOlustur(kisi.ana, "nairobi", { ad: "Mug", sku: "MUG-1", barkod: "8680000000105", kategoriYolu: "Kitchen > Mugs", fiyat: 500_00 });
+    const mug = (await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.sku, "MUG-1")))[0].id;
+    // Okutan ekler: personel
+    await oturum(kisi.personel);
+    const mk = await malKabulAc("INV-0200");
+    assert.equal((await gonder(kisi.personel, mk.id, TELEFON_A, [olay("8680000000013", 2)])).durum, 200);
+    const dosya = csv([
+      ["8680000000013", null, 5],
+      [null, "mug-1", 3],
+      ["8680000000990", null, 4],
+      ["8680000000990", null, 2],
+      [null, "NO-SUCH", 1],
+      ["8680000000020", null, "2.5"],
+      ["8680000000020", null, "abc"],
+    ]);
+    const on = await onizle(mk.id, dosya);
+    const sorun = (satir: number) => on.satirlar.find((x) => x.satir === satir)?.sorunlar.map((x) => x.kod) ?? [];
+    assert.ok(sorun(4).includes("bekleyen_barkod"), `bilinmeyen barkod: ${sorun(4)}`);
+    assert.deepEqual([sorun(6), sorun(7).length, sorun(8).length], [["bilinmeyen_sku"], 1, 1], "yazılmayan satırlar nedeniyle listede");
+    assert.deepEqual([on.sayilar.yazilacak, on.sayilar.atlanan, on.sayilar.bekleyen, on.sayilar.onceden], [4, 3, 1, 0]);
+    assert.deepEqual(on.notlar.filter((x) => x.kod.startsWith("dosya_")), []);
+    assert.equal((await olaylarOf(mk.id)).length, 1, "önizleme yazmaz");
+    // Sorunlu satır varken atlama onayı ister
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", mk.id, form(dosya, { ozet: on.ozet }))), "atla");
+    // Önizlenenden başka dosya önizlemenin özetiyle yazılmaz
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", mk.id, form(csv([["8680000000013", null, 50]]), { ozet: on.ozet, atla: "1" }))), "degisti");
+    assert.equal((await gonder(kisi.personel, mk.id, TELEFON_A, [olay("8680000000013")])).durum, 200);
+    const son = await yukle(mk.id, dosya, (await onizle(mk.id, dosya)).ozet, true);
+    assert.deepEqual([son.yazilan, son.atlanan, son.onceden, son.bekleyen], [4, 3, 0, 1]);
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 8, [mug]: 3, "8680000000990": 6 });
+    const yazilan = (await olaylarOf(mk.id)).filter((x) => x.cihaz === cihazOf(dosya));
+    assert.equal(yazilan.length, 4, "satır başına bir okutma olayı");
+    assert.ok(yazilan.every((x) => x.kisiAdi === kisi.personel.name && Math.abs(x.zaman.getTime() - Date.now()) < 60_000), "yazan ve yükleme anı");
+
+    // Aynı dosya ikinci kez: uyarır, hiçbir şey yazmaz
+    const on2 = await onizle(mk.id, dosya);
+    assert.ok(on2.notlar.some((x) => x.kod === "dosya_onceden"), "aynı dosya uyarısı");
+    assert.deepEqual([on2.sayilar.yazilacak, on2.sayilar.onceden], [0, 4]);
+    const ikinci = await dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", mk.id, form(dosya, { ozet: on2.ozet, atla: "1" }));
+    assert.ok(dosyaKodu(ikinci) === "yazilacak_yok" || (ikinci.ok && ikinci.deger.yazilan === 0), JSON.stringify(ikinci));
+    assert.equal((await netOf(mk.id))[String(urun.bej)], 8, "ikinci yükleme saymaz");
+
+    // Aynı dosya başka mal kabulde: uyarır, engellemez; sayımda değil
+    const diger = await malKabulAc("INV-0201");
+    const baska = (await onizle(diger.id, dosya)).notlar.find((x) => x.kod === "dosya_baska_belgede");
+    assert.equal(baska?.param?.belgeler, `#${mk.id}`);
+
+    // Bekleyen barkod Tamamla'yı okutmadaki gibi durdurur; ürün tanıtılınca kendiliğinden bağlanır
+    const engel = await eylem.stokTamamlamaOnizlemesi(mk.id, "nairobi");
+    assert.ok(engel.ok && engel.data.engeller.some((x) => x.kod === "bilinmeyen"), JSON.stringify(engel));
+    assert.equal(hata(await eylem.stokBelgesiniTamamla(mk.id, mk.surum)), "bilinmeyen");
+    const vazo = (await k.urunOlustur(kisi.ana, "nairobi", { ad: "Vase", barkod: "8680000000990", kategoriYolu: "Home > Decor", fiyat: 900_00 })).urun.id;
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 8, [mug]: 3, [vazo]: 6 });
+
+    // Dosyalar listesi, geri alma (telefonun okuttuğu durur), ikinci geri alma etkisiz, yeniden yükleme
+    const liste = await dosyaEylem.magazaMalKabulDosyalari("nairobi", mk.id);
+    assert.ok(liste.ok && liste.deger.length === 1, JSON.stringify(liste));
+    const geri = await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", mk.id, cihazOf(dosya));
+    assert.ok(geri.ok, !geri.ok ? geri.metin : "");
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 3 });
+    await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", mk.id, cihazOf(dosya));
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 3 }, "ikinci geri alma etkisiz");
+    assert.equal((await onizle(diger.id, dosya)).notlar.some((x) => x.kod === "dosya_baska_belgede"), false, "geri alınmış dosya uyarmaz");
+    await yukle(mk.id, dosya, (await onizle(mk.id, dosya)).ozet, true);
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 8, [mug]: 3, [vazo]: 6 }, "geri alınan dosya yeniden yüklenir");
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", diger.id, cihazOf(dosya))), "dosya_yok");
+
+    // Tamamlanır; kapanmış belgeye eklenmez ve geri alınmaz, dosyaları okunur; işlem geçmişinde satırı var
+    const tamam = await eylem.stokBelgesiniTamamla(mk.id, (await belgeOku(mk.id)).surum);
+    assert.ok(tamam.ok, !tamam.ok ? tamam.error : "");
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiOnizle("nairobi", mk.id, form(dosya))), "kapali");
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", mk.id, form(dosya, { ozet: on.ozet, atla: "1" }))), "kapali");
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", mk.id, cihazOf(dosya))), "kapali");
+    assert.ok((await dosyaEylem.magazaMalKabulDosyalari("nairobi", mk.id)).ok);
+    const gecmis = await db.select({ action: s.activityLog.action }).from(s.activityLog).where(eq(s.activityLog.branchId, "nairobi"));
+    for (const ad of ["Mal kabule dosyadan eklendi", "Mal kabule dosyadan eklenen satırlar geri alındı"]) assert.ok(gecmis.some((x) => x.action === ad), ad);
+  });
+
+  test("mal kabule dosyadan ekleme: arşivdeki ürün uyarır; başka tür, şube ve kafe reddedilir; depolu mal kabul", async () => {
+    await oturum(kisi.mudur);
+    const mk = await malKabulAc("INV-0210");
+    const dosya = csv([["8680000000020", null, 2]]);
+    await db.update(s.perakendeUrunler).set({ arsivlendiAt: new Date() }).where(eq(s.perakendeUrunler.id, urun.gri));
+    try {
+      const on = await onizle(mk.id, dosya);
+      assert.deepEqual(on.satirlar[0].sorunlar.map((x) => x.kod), ["arsivdeki_urun"]);
+      assert.equal(on.sayilar.yazilacak, 1);
+    } finally {
+      await db.update(s.perakendeUrunler).set({ arsivlendiAt: null }).where(eq(s.perakendeUrunler.id, urun.gri));
+    }
+    // Başlığı eksik ve boş dosya; dosya seçilmemiş
+    const basliksiz = await dosyaEylem.magazaMalKabulDosyasiOnizle("nairobi", mk.id, form(csv([["8680000000020"]], "Barcode")));
+    assert.ok(basliksiz.ok && basliksiz.deger.tur === "dosya_hatasi", JSON.stringify(basliksiz));
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiOnizle("nairobi", mk.id, new FormData())), "dosya_secin");
+    // Stok çıkışı ve sayım bu yoldan yüklenmez
+    const cikis = await eylem.stokBelgesiAc("nairobi", { tur: "cikis", neden: "hasar" });
+    assert.ok(cikis.ok, !cikis.ok ? cikis.error : "");
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiOnizle("nairobi", cikis.data.id, form(dosya))), "belge_yok");
+    assert.ok((await eylem.stokBelgesiniIptalEt(cikis.data.id, "Deneme belgesi")).ok);
+    // Başka mağazanın müdürü ve kafe
+    await oturum(kisi.mombasaMuduru);
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiOnizle("nairobi", mk.id, form(dosya))), "yetki_yok");
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiOnizle("mombasa", mk.id, form(dosya))), "belge_yok");
+    await oturum(kisi.ana);
+    for (const sube of ["tuzla", "marina"])
+      for (const r of [
+        await dosyaEylem.magazaMalKabulDosyasiOnizle(sube, mk.id, form(dosya)),
+        await dosyaEylem.magazaMalKabulDosyasiYukle(sube, mk.id, form(dosya, { ozet: "0".repeat(64) })),
+        await dosyaEylem.magazaMalKabulDosyalari(sube, mk.id),
+        await dosyaEylem.magazaMalKabulDosyasiniGeriAl(sube, mk.id, cihazOf(dosya)),
+      ])
+        assert.deepEqual([r.ok, r.ok ? null : r.metin], [false, b.STOK_PERAKENDE_DEGIL], sube);
+    assert.equal((await olaylarOf(mk.id)).length, 0);
+
+    // Depolu mal kabul: yer belgenin başlığında kalır, satırlar aynı yoldan yazılır
+    const [depo] = await db.insert(s.magazaDepolari).values({ branchId: "nairobi", ad: "File room" }).returning({ id: s.magazaDepolari.id });
+    await db.update(s.magazaStokBelgeleri).set({ depoId: depo.id }).where(eq(s.magazaStokBelgeleri.id, mk.id));
+    await oturum(kisi.personel);
+    await yukle(mk.id, dosya, (await onizle(mk.id, dosya)).ozet);
+    assert.deepEqual([await netOf(mk.id), (await belgeOku(mk.id)).depoId], [{ [urun.gri]: 2 }, depo.id]);
+    await oturum(kisi.mudur);
+    assert.ok((await eylem.stokBelgesiniIptalEt(mk.id, "Deneme belgesi")).ok);
+  });
+
+  // ---------------------------------------------------------------- Yanıtı kaybolan gönderim
+
+  test("yanıtı kaybolan okutma ve adet düzeltmesi dört belge türünde de bir kez sayılır", async () => {
+    await oturum(kisi.mudur);
+    await db.update(s.branches).set({ features: [...STOKLU, "icdepo"] }).where(eq(s.branches.id, "nairobi"));
+    await db.execute(sql`insert into integration_state (key, value) values ('pos_kasa_stok:nairobi', ${JSON.stringify({ seviye: 3, at: simdi() })}::jsonb)
+      on conflict (key) do update set value = excluded.value`);
+    const [depo] = await db.insert(s.magazaDepolari).values({ branchId: "nairobi", ad: "Resend room" }).returning({ id: s.magazaDepolari.id });
+    const turler = {
+      sayim: { tur: "sayim", kapsam: "tam" },
+      mal_kabul: { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-0300", tedarikciAdi: "Acme Textiles" },
+      cikis: { tur: "cikis", neden: "hasar" },
+      transfer: { tur: "transfer", hedefDepo: depo.id },
+    };
+    try {
+      for (const [tur, girdi] of Object.entries(turler)) {
+        const ac = await eylem.stokBelgesiAc("nairobi", girdi as Parameters<typeof eylem.stokBelgesiAc>[1]);
+        assert.ok(ac.ok, `${tur}: ${!ac.ok ? ac.error : ""}`);
+        const id = ac.data.id;
+        // Okutma: ilk gönderim yazıldı, yanıtı kayboldu; telefon aynı kimliklerle yeniden gönderir
+        const ilk = [olay("8680000000013", 3), olay("8680000000020"), olay("8680000000884")];
+        for (let i = 0; i < 3; i++) assert.equal((await gonder(kisi.mudur, id, TELEFON_B, ilk)).durum, 200, `${tur}: gönderim ${i}`);
+        assert.deepEqual(await netOf(id), { [urun.bej]: 3, [urun.gri]: 1, "8680000000884": 1 }, `${tur}: okutma bir kez`);
+        // Aynı anda iki gönderim (bağlantı dönünce)
+        const es = [olay("8680000000020")];
+        const ikisi = await Promise.all([gonder(kisi.mudur, id, TELEFON_B, es), gonder(kisi.mudur, id, TELEFON_B, es)]);
+        assert.deepEqual(ikisi.map((x) => x.durum), [200, 200], `${tur}: eşzamanlı`);
+        assert.equal((await netOf(id))[String(urun.gri)], 2, `${tur}: eşzamanlı gönderim bir kez`);
+        // Adet düzeltme (geri al + yeni adet) aynı kimliklerle yinelenir
+        const duzelt = [olay("8680000000013", -3, ilk[0].id), olay("8680000000013", 5)];
+        for (let i = 0; i < 2; i++) assert.equal((await gonder(kisi.mudur, id, TELEFON_B, duzelt)).durum, 200, `${tur}: düzeltme ${i}`);
+        assert.equal((await netOf(id))[String(urun.bej)], 5, `${tur}: düzeltme bir kez`);
+        // Yeniden basan yeni kimlikle gelir: aynı okutma ikinci kez geri alınmaz
+        const tekrar = await gonder(kisi.mudur, id, TELEFON_B, [olay("8680000000013", -3, ilk[0].id)]);
+        assert.match(JSON.stringify(tekrar.govde), /zaten_geri_alindi/, `${tur}: ikinci geri alma reddedilir`);
+        assert.equal((await netOf(id))[String(urun.bej)], 5, `${tur}: ikinci geri alma saymaz`);
+        // Adet penceresi (geri alma ve yeni olay tek istekte): yanıtı kaybolan istek aynen yinelenir
+        const pencere = { olayId: duzelt[1].id, yeniAdet: 8, geriAlmaId: randomUUID(), yeniOlayId: randomUUID(), cihaz: TELEFON_B, zaman: simdi(), gonderim: simdi() };
+        for (let i = 0; i < 2; i++) {
+          const r = await eylem.stokAdetDuzelt(id, pencere);
+          assert.ok(r.ok, `${tur}: adet penceresi ${i}: ${!r.ok ? r.error : ""}`);
+        }
+        assert.equal((await netOf(id))[String(urun.bej)], 8, `${tur}: adet penceresi bir kez`);
+        const oncesi = (await olaylarOf(id)).length;
+        // Belge kapandıktan sonra gelen yeniden gönderim de yazmaz
+        assert.ok((await eylem.stokBelgesiniIptalEt(id, "Deneme belgesi")).ok, `${tur}: iptal`);
+        assert.equal((await gonder(kisi.mudur, id, TELEFON_B, [...ilk, ...duzelt])).durum, 200, `${tur}: kapandıktan sonra`);
+        assert.equal((await olaylarOf(id)).length, oncesi, `${tur}: kapanan belgeye yazılmaz`);
+      }
+    } finally {
+      await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, "nairobi"));
+      await db.execute(sql`update integration_state set value = ${JSON.stringify({ seviye: 2, at: simdi() })}::jsonb where key = 'pos_kasa_stok:nairobi'`);
     }
   });
 });

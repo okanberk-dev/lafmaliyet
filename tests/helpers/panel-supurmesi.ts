@@ -220,6 +220,7 @@ export async function supurmeKur(sunucu: string, ad: string) {
     const kabul = await belge.belgeAc(ana, b, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: `${iz}-F1`, tedarikciAdi: `${iz} supplier` }, db);
     await okut(kabul.id);
     kaydet("/panel/magaza/mal-kabul/[id]", b, kabul.id);
+    kaydet("/panel/magaza/mal-kabul/[id]/dosya", b, kabul.id);
     const transfer = await belge.belgeAc(ana, b, { tur: "transfer", hedefDepo: d.id }, db);
     await okut(transfer.id);
     kaydet("/panel/magaza/depo-transferi/[id]", b, transfer.id);

@@ -3,14 +3,15 @@
  * Her metin iki dilde, aynı anahtarlarla; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok. Sorunun metni koddan ve
  * değişkenlerinden kurulur (`{sutun}` sütunun şubenin dilindeki adıyla, sayılar dilin biçimiyle, `{deger}` hücrenin metni).
  * Ekranın metinleri (sayfa, önizleme, sonuç, dosya listesi, eylemin ret kodları) `ekran`da; sayıların yazımı ekranındır
- * (metin hazır biçimli sayıyı alır).
+ * (metin hazır biçimli sayıyı alır). Mal kabule dosyadan ekleme (`belge` "mal_kabul") aynı metinlerin üstüne kendi cümlelerini
+ * yazar: iki ekran aynı kalıpta kalır.
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
 import type { SubeDili } from "../sube-tipi";
 
-import { SAYIM_SUTUN_ADLARI, type SatirDurumu, type SayimDosyaHataKodu, type SayimDosyaSorunKodu, type SayimDosyaSorunu, type SayimSutunu } from "./sayim-dosya";
+import { SAYIM_SUTUN_ADLARI, type DosyaBelgesi, type SatirDurumu, type SayimDosyaHataKodu, type SayimDosyaSorunKodu, type SayimDosyaSorunu, type SayimSutunu } from "./sayim-dosya";
 
 /** Dosyadan sayım ekranının metinleri (sayılar ekranda dilin biçimiyle yazılıp verilir) */
 export interface SayimDosyaEkranMetinleri {
@@ -42,6 +43,8 @@ export interface SayimDosyaEkranMetinleri {
   aralik: (enErken: string, enGec: string) => string;
   cokSatirli: (n: string) => string;
   onceden: (n: string) => string;
+  /** Mal kabulde: katalogda olmayan barkodlar (satırları yazılır, ürününü bekler) */
+  bekleyen: (n: string) => string;
   dosyaNotlari: string;
   satirlar: string;
   satir: (n: string) => string;
@@ -61,6 +64,8 @@ export interface SayimDosyaEkranMetinleri {
   oncedenHepsi: string;
   sonucBaslik: string;
   sonuc: (yazilan: string, onceden: string, atlanan: string) => string;
+  /** Mal kabulde: sonucun altındaki "ürünü ekleyin" satırı */
+  sonucBekleyen: (n: string) => string;
   yenidenOnizle: string;
   /** Eylemin ret kodunun cümlesi ("genel": veri katmanının cümlesi şubenin dilinde, bilinmiyorsa bu) */
   hata: Record<SayimDosyaHataKodu, string>;
@@ -118,6 +123,7 @@ const TR: SayimDosyaMetinleri = {
     okunan_sayfa: "Okunan sayfa: {ad}",
     sayi_hucresi_kod: "{sayi} barkod ya da stok kodu dosyada sayıydı: baştaki sıfırları denetleyin",
     dosya_onceden: "Bu dosya bu sayıma önceden yüklendi: {sayi} satır yeniden yazılmaz",
+    dosya_baska_belgede: "Bu dosya başka bir mal kabule de eklenmiş ({belgeler}): aynı gelişi iki kez almadığınızı denetleyin",
     kod_yok: "Barkod ya da stok kodu yok",
     hucre_gecersiz: "{sutun} hücresi okunamadı ({deger})",
     bilimsel_gosterim: "Tablo programı barkodu sayıya çevirmiş ({deger}): sütunu Metin yapıp yeniden yazın",
@@ -143,6 +149,8 @@ const TR: SayimDosyaMetinleri = {
     zaten_sayilmis: "Bu sayımda zaten sayıldı: {sayilan}. Dosya üstüne ekler",
     kapsam_disi: "Sayılan bölümlerin dışında: yine yazılır, onayda işaretli görünür",
     zaman_eski: "Sayım zamanı bir yıldan eski",
+    bekleyen_barkod: "Bilinmeyen barkod: yazılır ve ürününü bekler. Ürün kataloğa eklenmeden ya da satır geri alınmadan mal kabul tamamlanmaz",
+    arsivdeki_urun: "Bu ürün arşivde: yazılır ama ürün arşivden alınmadan mal kabul tamamlanmaz",
   },
   ekran: {
     baslik: "Dosyadan sayım yükle",
@@ -170,6 +178,7 @@ const TR: SayimDosyaMetinleri = {
     aralik: (enErken, enGec) => (enErken === enGec ? `Sayım zamanı: ${enErken}` : `Sayım zamanı: ${enErken} ile ${enGec} arası`),
     cokSatirli: (n) => `${n} ürün birden çok satırda: adetleri toplanır`,
     onceden: (n) => `${n} satır bu sayıma önceden yüklendi: yeniden yazılmaz`,
+    bekleyen: (n) => `${n} barkod katalogda yok: satırları yazılır ve ürününü bekler`,
     dosyaNotlari: "Dosya notları",
     satirlar: "Satırlar (önce sorunlular)",
     satir: (n) => `Satır ${n}`,
@@ -188,6 +197,7 @@ const TR: SayimDosyaMetinleri = {
     oncedenHepsi: "Bu dosya bu sayıma zaten yüklendi: yazılacak yeni satır yok",
     sonucBaslik: "Dosya sayıma yüklendi",
     sonuc: (yazilan, onceden, atlanan) => `${yazilan} satır yazıldı, ${onceden} satır önceden yüklenmişti, ${atlanan} satır atlandı.`,
+    sonucBekleyen: (n) => `${n} barkod ürününü bekliyor: ürünü kataloğa ekleyince kendiliğinden eşleşir.`,
     yenidenOnizle: "Yeniden önizle",
     hata: {
       genel: "Yüklenemedi. Bağlantıyı denetleyip yeniden deneyin.",
@@ -246,6 +256,7 @@ const EN: SayimDosyaMetinleri = {
     okunan_sayfa: "Sheet read: {ad}",
     sayi_hucresi_kod: "{sayi} barcodes or SKUs were numbers in the file: check for lost leading zeros",
     dosya_onceden: "This file was already loaded into this count: {sayi} rows are not written again",
+    dosya_baska_belgede: "This file was also added to another goods receipt ({belgeler}): check that you aren't receiving the same delivery twice",
     kod_yok: "No barcode or SKU",
     hucre_gecersiz: "The {sutun} cell could not be read ({deger})",
     bilimsel_gosterim: "The barcode was turned into a number by the spreadsheet app ({deger}): format the column as Text and type it again",
@@ -271,6 +282,8 @@ const EN: SayimDosyaMetinleri = {
     zaten_sayilmis: "Already counted in this count: {sayilan}. The file adds to it",
     kapsam_disi: "Outside the sections being counted: it is still written and shows as marked at approval",
     zaman_eski: "The count time is more than a year old",
+    bekleyen_barkod: "Unknown barcode: it is written and waits for its product. The receipt can't be completed until the product is in the catalogue or the row is undone",
+    arsivdeki_urun: "This product is archived: it is written, but the receipt can't be completed until the product is restored from the archive",
   },
   ekran: {
     baslik: "Load counts from a file",
@@ -298,6 +311,7 @@ const EN: SayimDosyaMetinleri = {
     aralik: (enErken, enGec) => (enErken === enGec ? `Counted at: ${enErken}` : `Counted between ${enErken} and ${enGec}`),
     cokSatirli: (n) => `${n} products are on more than one row: their quantities are added up`,
     onceden: (n) => `${n} rows were already loaded into this count: they are not written again`,
+    bekleyen: (n) => `${n} barcodes are not in the catalogue: their rows are written and wait for the product`,
     dosyaNotlari: "Notes on the file",
     satirlar: "Rows (problems first)",
     satir: (n) => `Row ${n}`,
@@ -316,6 +330,7 @@ const EN: SayimDosyaMetinleri = {
     oncedenHepsi: "This file was already loaded into this count: there are no new rows to write",
     sonucBaslik: "File loaded into the count",
     sonuc: (yazilan, onceden, atlanan) => `${yazilan} rows written, ${onceden} already loaded before, ${atlanan} skipped.`,
+    sonucBekleyen: (n) => `${n} barcodes are waiting for their product: they match on their own once the product is in the catalogue.`,
     yenidenOnizle: "Preview again",
     hata: {
       genel: "Couldn't load. Check the connection and try again.",
@@ -348,8 +363,101 @@ const EN: SayimDosyaMetinleri = {
   },
 };
 
-/** Şubenin dilindeki metinler; tanınmayan dil Türkçe */
-export function sayimDosyaMetinleri(dil: SubeDili | string | null | undefined): SayimDosyaMetinleri {
+/** Mal kabulün cümleleri: sayımınkinden yalnız ayrılanlar */
+interface MalKabulFarklari {
+  sorun: Partial<SayimDosyaMetinleri["sorun"]>;
+  ekran: Partial<Omit<SayimDosyaEkranMetinleri, "hata">> & { hata: Partial<SayimDosyaEkranMetinleri["hata"]> };
+}
+
+const TR_MAL_KABUL: MalKabulFarklari = {
+  sorun: {
+    veri_yok: "Dosyada ürün satırı yok",
+    baslik_yok: "1. satır sütun adlarını taşımalı (Barkod, Adet)",
+    belge_satir_cok: "Bu dosyayla mal kabul {en} ürünü aşıyor: iki belgeye bölün",
+    dosya_onceden: "Bu dosya bu mal kabule önceden eklendi: {sayi} satır yeniden yazılmaz",
+    bilinmeyen_sku: "Bilinmeyen stok kodu: bu mağazanın kataloğunda yok, satır yazılmaz. Dosyaya barkodu ekleyin ya da ürünü ekleyip dosyayı yeniden yükleyin",
+    adetle_sayilmiyor: "Bu ürün adetle sayılmıyor (metre ya da kilo): mal kabule dosyadan eklenmez",
+    toplam_cok: "Bu ürünün mal kabuldeki toplamı {en} adedi aşıyor",
+    adet_sifir: "Adet sıfır: satır yazılmaz",
+    zaten_sayilmis: "Bu mal kabulde zaten var: {sayilan}. Dosya üstüne ekler",
+  },
+  ekran: {
+    baslik: "Dosyadan ekle",
+    baglanti: "Dosyadan ekle",
+    aciklama:
+      "Tedarikçinin çeki listesini bu mal kabule ekleyin: her satırda barkod (ya da stok kodu) ve adet. Satırlar okutulmuş gibi yazılır; önce önizlenir, hiçbir şey yazılmadan sorunlar gösterilir. Gelen koliyi yine de sayın: dosya gelmesi gerekeni söyler.",
+    sayimaDon: "Mal kabule dön",
+    kapali: "Mal kabul kapandı: dosya yalnız mal kabul açıkken eklenir ve geri alınır.",
+    sablonAdi: "mal-kabul-sablonu.csv",
+    sablonIpucu: "Başlıklı boş CSV: Barkod, Stok kodu, Adet. Barkod ve Stok kodundan biri yeter.",
+    kural: ".xlsx ya da .csv, en çok 4 MB ve 20.000 satır. Adet tam sayı olmalı. Bilinmeyen barkod okutmadaki gibi yazılır ve ürününü bekler.",
+    onceden: (n) => `${n} satır bu mal kabule önceden eklendi: yeniden yazılmaz`,
+    yukle: (n) => `${n} satırı mal kabule ekle`,
+    oncedenHepsi: "Bu dosya bu mal kabule zaten eklendi: yazılacak yeni satır yok",
+    sonucBaslik: "Dosya mal kabule eklendi",
+    hata: {
+      degisti: "Mal kabul, katalog ya da dosya önizlemeden sonra değişti: yeniden önizleyin",
+      kapali: "Mal kabul kapandı: dosya yalnız mal kabul açıkken eklenir ve geri alınır",
+      yetki_yok: "Bunu yapma yetkiniz yok",
+      belge_yok: "Mal kabul bulunamadı",
+      dosya_yok: "Bu dosya bu mal kabule eklenmemiş",
+    },
+    dosyalar: "Bu mal kabule eklenen dosyalar",
+    dosyalarBos: "Henüz dosya eklenmedi.",
+    dosyaSatiri: (satir, geriAlinan) => (geriAlinan === null ? `${satir} satır mal kabulde` : `${satir} satır mal kabulde, ${geriAlinan} satır geri alındı`),
+    geriAlOnay: (dosya, n) => `${dosya} dosyasının mal kabuldeki ${n} satırı geri alınır. Telefonların okuttukları değişmez.`,
+  },
+};
+
+const EN_MAL_KABUL: MalKabulFarklari = {
+  sorun: {
+    veri_yok: "The file has no product rows",
+    baslik_yok: "Row 1 must hold the column names (Barcode, Quantity)",
+    belge_satir_cok: "With this file the receipt would pass {en} products: split it into two receipts",
+    dosya_onceden: "This file was already added to this receipt: {sayi} rows are not written again",
+    bilinmeyen_sku: "Unknown SKU: not in this shop's catalogue, so the row is not written. Add the barcode to the file, or add the product and load the file again",
+    adetle_sayilmiyor: "This product is not counted in units (metres or kilograms): it can't be added to a receipt from a file",
+    toplam_cok: "This product's total in the receipt would pass {en}",
+    adet_sifir: "Quantity is zero: the row is not written",
+    zaten_sayilmis: "Already in this receipt: {sayilan}. The file adds to it",
+  },
+  ekran: {
+    baslik: "Add from file",
+    baglanti: "Add from file",
+    aciklama:
+      "Add the supplier's packing list to this receipt: each row holds a barcode (or SKU) and a quantity. Rows are written as if they were scanned. You see a preview first: nothing is written until you load. Still count what arrived: the file says what should be there.",
+    sayimaDon: "Back to the receipt",
+    kapali: "This receipt is closed: files are added and undone only while it is open.",
+    sablonAdi: "receipt-template.csv",
+    sablonIpucu: "An empty CSV with the column names: Barcode, SKU, Quantity. Either Barcode or SKU is enough.",
+    kural: ".xlsx or .csv, at most 4 MB and 20,000 rows. Quantities must be whole numbers. An unknown barcode is written like a scan and waits for its product.",
+    onceden: (n) => `${n} rows were already added to this receipt: they are not written again`,
+    yukle: (n) => `Add ${n} rows to the receipt`,
+    oncedenHepsi: "This file was already added to this receipt: there are no new rows to write",
+    sonucBaslik: "File added to the receipt",
+    hata: {
+      degisti: "The receipt, the catalogue or the file changed: preview again",
+      kapali: "This receipt is closed: files are added and undone only while it is open",
+      yetki_yok: "You don't have permission to do this",
+      belge_yok: "Goods receipt not found",
+      dosya_yok: "This file was not added to this receipt",
+    },
+    dosyalar: "Files added to this receipt",
+    dosyalarBos: "No files added yet.",
+    dosyaSatiri: (satir, geriAlinan) => (geriAlinan === null ? `${satir} rows in the receipt` : `${satir} rows in the receipt, ${geriAlinan} undone`),
+    geriAlOnay: (dosya, n) => `The ${n} rows of ${dosya} are taken out of the receipt. What phones scanned stays as it is.`,
+  },
+};
+
+const malKabulMetni = (t: SayimDosyaMetinleri, f: MalKabulFarklari): SayimDosyaMetinleri => ({
+  sorun: { ...t.sorun, ...f.sorun },
+  ekran: { ...t.ekran, ...f.ekran, hata: { ...t.ekran.hata, ...f.ekran.hata } },
+});
+const MAL_KABUL = { tr: malKabulMetni(TR, TR_MAL_KABUL), en: malKabulMetni(EN, EN_MAL_KABUL) };
+
+/** Şubenin dilindeki metinler (varsayılan sayımınki); tanınmayan dil Türkçe */
+export function sayimDosyaMetinleri(dil: SubeDili | string | null | undefined, belge: DosyaBelgesi = "sayim"): SayimDosyaMetinleri {
+  if (belge === "mal_kabul") return dil === "en" ? MAL_KABUL.en : MAL_KABUL.tr;
   return dil === "en" ? EN : TR;
 }
 
@@ -365,10 +473,10 @@ export function sayimSutunAdi(sutun: string, dil: SubeDili | string | null | und
 }
 
 /** Sorunun şubenin dilindeki cümlesi; `{deger}` değişkende yoksa hücrenin metni */
-export function sayimDosyaSorunMetni(s: SayimDosyaSorunu, dil: SubeDili | string | null | undefined): string {
+export function sayimDosyaSorunMetni(s: SayimDosyaSorunu, dil: SubeDili | string | null | undefined, belge: DosyaBelgesi = "sayim"): string {
   const yerel = sayimDosyaYereli(dil);
   const p = s.param ?? {};
-  return sayimDosyaMetinleri(dil).sorun[s.kod].replace(/\{(\w+)\}/g, (_, k: string) => {
+  return sayimDosyaMetinleri(dil, belge).sorun[s.kod].replace(/\{(\w+)\}/g, (_, k: string) => {
     const v = p[k];
     if (k === "deger" && v === undefined) return s.deger ?? "";
     if (v === undefined) return "";
@@ -378,7 +486,7 @@ export function sayimDosyaSorunMetni(s: SayimDosyaSorunu, dil: SubeDili | string
   });
 }
 
-/** Dosyadan sayım sayfasının sekme başlığı, şubenin dilinde */
-export function sayimDosyaSayfaBasligi(sube: { locale?: string | null } | null | undefined): string {
-  return sayimDosyaMetinleri(sube?.locale === "en" ? "en" : "tr").ekran.baslik;
+/** Dosyadan sayım (ve mal kabule dosyadan ekleme) sayfasının sekme başlığı, şubenin dilinde */
+export function sayimDosyaSayfaBasligi(sube: { locale?: string | null } | null | undefined, belge: DosyaBelgesi = "sayim"): string {
+  return sayimDosyaMetinleri(sube?.locale === "en" ? "en" : "tr", belge).ekran.baslik;
 }

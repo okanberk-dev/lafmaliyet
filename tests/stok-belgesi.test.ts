@@ -413,6 +413,11 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // yalnız sayım sürerken; kafe şubesinde kapı belgeye inmez: tests/magaza-sayim-dosya-db.test.ts) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",
     "src/server/actions/magaza-sayim-dosya.ts",
+    // Mal kabule dosyadan ekleme: aynı veri katmanı ve gövde (yalnız açık mal kabul; kafe şubesinde kapı belgeye inmez:
+    // tests/magaza-mal-kabul-db.test.ts), eylemlerin ortak yanıtı, eylemleri ve sayfası
+    "src/server/perakende/dosya-eylemi.ts",
+    "src/server/actions/magaza-mal-kabul-dosya.ts",
+    "src/app/panel/magaza/mal-kabul/[id]/dosya/page.tsx",
     // Dosyadan sayım sayfası: belgenin başlığı (sayım sayfalarının kapısı; kafe şubesinde belgeye inmez) ve yüklenmiş dosyalar
     "src/app/panel/magaza/sayim/[id]/dosya/page.tsx",
     // Dosyadan sayımın tarayıcı denemesi (npm test'te değil): kendi şubesinin belgesini, okutmalarını ve dosyanın olaylarını

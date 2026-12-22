@@ -10,6 +10,10 @@
  * yazılmaz (sayılmayan ürüne onayda karar verilir), binlik ayırıcılı yazım belirsiz sayılır. Bilinmeyen barkod yazılmaz, nedeni
  * listelenir. Kör sayım: plan beklenen, fark, stok, maliyet ve fiyat taşımaz.
  *
+ * Aynı okuyucu mal kabule dosyadan eklemede de kullanılır (`DosyaBelgesi` "mal_kabul"; docs/MAGAZA-STOK.md › Mal kabule dosyadan
+ * ekleme): sütunlar yalnız kod ve adet (zaman ve bölüm sütunu yok sayılır, olayın anı yükleme anı). Bilinmeyen barkod telefonun
+ * okutması gibi davranır: yazılır ve ürününü bekler; barkodsuz bilinmeyen stok kodu bekleyemez, yazılmaz ve listelenir.
+ *
  * Saf: DOM'a, sunucuya ve veritabanına bağlı değil.
  */
 
@@ -18,6 +22,9 @@ import { hucreMetni, iceDosyaAdi, sutunHarfi, type HamHucre, type OkunanTablo } 
 import { aramaMetni, denetimKarakteriVar, kategoriOnekiTutar, metinYaz, urunKoduYaz } from "./katalog";
 import { DOSYA_CIHAZ_ONEKI, dosyaCihaziMi } from "./sayim-onay";
 import { adetleSayilir, AN_YIL_ARALIGI, BARKOD_EN_COK, BELGE_SATIR_EN_COK, BOLUM_EN_COK, okutmaBarkodu, SATIR_TOPLAM_EN_COK } from "./stok-belgesi";
+
+/** Dosyanın eklendiği belge: açılış sayımı ya da mal kabul */
+export type DosyaBelgesi = "sayim" | "mal_kabul";
 
 // ---------------------------------------------------------------- Sınırlar
 
@@ -102,6 +109,7 @@ export const SAYIM_DOSYA_SORUNLARI = {
   okunan_sayfa: { seviye: "not", dosya: true },
   sayi_hucresi_kod: { seviye: "not", dosya: true },
   dosya_onceden: { seviye: "not", dosya: true },
+  dosya_baska_belgede: { seviye: "not", dosya: true },
   // satır hataları (satır yazılmaz)
   kod_yok: { seviye: "hata", dosya: false },
   hucre_gecersiz: { seviye: "hata", dosya: false },
@@ -129,6 +137,9 @@ export const SAYIM_DOSYA_SORUNLARI = {
   zaten_sayilmis: { seviye: "uyari", dosya: false },
   kapsam_disi: { seviye: "uyari", dosya: false },
   zaman_eski: { seviye: "uyari", dosya: false },
+  // yalnız mal kabulde
+  bekleyen_barkod: { seviye: "uyari", dosya: false },
+  arsivdeki_urun: { seviye: "uyari", dosya: false },
 } as const satisfies Record<string, { seviye: SayimDosyaSeviye; dosya: boolean }>;
 
 export type SayimDosyaSorunKodu = keyof typeof SAYIM_DOSYA_SORUNLARI;
@@ -169,6 +180,14 @@ export function iceSorunundan(s: IceSorun): SayimDosyaSorunu {
 export const SAYIM_SUTUNLARI = ["barkod", "sku", "adet", "zaman", "bolum"] as const;
 export type SayimSutunu = (typeof SAYIM_SUTUNLARI)[number];
 
+/** Mal kabul dosyasının sütunları: zaman ve bölüm sütunu yok sayılır (önizlemenin notunda adıyla) */
+export const MAL_KABUL_SUTUNLARI = ["barkod", "sku", "adet"] as const satisfies readonly SayimSutunu[];
+
+/** Belgenin dosyasında okunan sütunlar */
+function belgeSutunlari(belge: DosyaBelgesi): readonly SayimSutunu[] {
+  return belge === "mal_kabul" ? MAL_KABUL_SUTUNLARI : SAYIM_SUTUNLARI;
+}
+
 /** Sütunun şablon başlığı (EN/TR) ve okurken tanınan eş adları (büyük/küçük harf, boşluk ve noktalama duyarsız) */
 export const SAYIM_SUTUN_ADLARI: Readonly<Record<SayimSutunu, { en: string; tr: string; esAdlar: readonly string[] }>> = {
   barkod: { en: "Barcode", tr: "Barkod", esAdlar: ["EAN", "GTIN"] },
@@ -205,15 +224,18 @@ export interface SayimBaslikTanima {
 
 /**
  * Başlık satırını tanır. Aynı alana iki sütun dosya hatasıdır (tarih ve saat ayrı sütunda: `zaman_iki_sutun`); hiçbir sütun
- * tanınmazsa `baslik_yok`; barkod ve stok kodunun ikisi de yoksa, adet ya da sayım zamanı yoksa eksik sütunun hatası
+ * tanınmazsa `baslik_yok`; barkod ve stok kodunun ikisi de yoksa, adet ya da sayım zamanı yoksa eksik sütunun hatası. Mal
+ * kabulde sayım zamanı aranmaz
  */
-export function sayimBasliklariTani(basliklar: readonly (string | null | undefined)[]): SayimBaslikTanima {
+export function sayimBasliklariTani(basliklar: readonly (string | null | undefined)[], belge: DosyaBelgesi = "sayim"): SayimBaslikTanima {
+  const okunan = belgeSutunlari(belge);
   const sutunlar: (SayimSutunu | null)[] = [];
   const yokSayilan: string[] = [];
   const yerler = new Map<SayimSutunu, number[]>();
   basliklar.forEach((ham, i) => {
     const b = (ham ?? "").replace(/﻿/g, "").trim();
-    const s = b ? sayimBaslikSutunu(b) : null;
+    const taninan = b ? sayimBaslikSutunu(b) : null;
+    const s = taninan && okunan.includes(taninan) ? taninan : null;
     if (b && !s) yokSayilan.push(b);
     if (s) yerler.set(s, [...(yerler.get(s) ?? []), i]);
     sutunlar.push(s);
@@ -228,7 +250,7 @@ export function sayimBasliklariTani(basliklar: readonly (string | null | undefin
   else {
     if (!yerler.has("barkod") && !yerler.has("sku")) hatalar.push(sayimSorunu("kod_sutunu_yok"));
     if (!yerler.has("adet")) hatalar.push(sayimSorunu("adet_sutunu_yok"));
-    if (!yerler.has("zaman")) hatalar.push(sayimSorunu("zaman_sutunu_yok"));
+    if (okunan.includes("zaman") && !yerler.has("zaman")) hatalar.push(sayimSorunu("zaman_sutunu_yok"));
   }
   return { sutunlar, yokSayilan, hatalar };
 }
@@ -239,8 +261,8 @@ export function sayimBaslikPuani(basliklar: readonly string[]): number {
 }
 
 /** Şablonun başlık satırı, şubenin dilinde (CSV; UTF-8 BOM'lu: tablo programı Türkçe harfleri doğru açsın) */
-export function sayimDosyaSablonu(dil: string | null | undefined): string {
-  return `﻿${SAYIM_SUTUNLARI.map((k) => SAYIM_SUTUN_ADLARI[k][dil === "en" ? "en" : "tr"]).join(",")}\r\n`;
+export function sayimDosyaSablonu(dil: string | null | undefined, belge: DosyaBelgesi = "sayim"): string {
+  return `﻿${belgeSutunlari(belge).map((k) => SAYIM_SUTUN_ADLARI[k][dil === "en" ? "en" : "tr"]).join(",")}\r\n`;
 }
 
 // ---------------------------------------------------------------- Saat dilimi
@@ -427,12 +449,13 @@ export interface OkunanSayimSatiri {
 
 /**
  * Okunan tablonun satırları: tanınan sütunlarda boş olan satır atlanır (satır no dosyadakidir). Satır kalmazsa `veri_yok`.
- * Not: sayı olarak saklanmış barkod ya da stok kodu (baştaki sıfırlar gitmiş olabilir)
+ * Not: sayı olarak saklanmış barkod ya da stok kodu (baştaki sıfırlar gitmiş olabilir). Mal kabulde an okunmaz (boş)
  */
 export function sayimSatirlariOku(
   tablo: Pick<OkunanTablo, "satirlar">,
   sutunlar: readonly (SayimSutunu | null)[],
   saatDilimi: string,
+  belge: DosyaBelgesi = "sayim",
 ): { satirlar: OkunanSayimSatiri[]; notlar: SayimDosyaSorunu[] } | { hata: SayimDosyaSorunu } {
   const yer = (k: SayimSutunu) => sutunlar.indexOf(k);
   const y = { barkod: yer("barkod"), sku: yer("sku"), adet: yer("adet"), zaman: yer("zaman"), bolum: yer("bolum") };
@@ -458,7 +481,7 @@ export function sayimSatirlariOku(
     const sku = skuHam ? urunKoduYaz(skuHam) : null;
     if (!barkod && !sku && !sorunlar.length) sorunlar.push(sayimSorunu("kod_yok"));
     const adet = al(sayimAdediOku(c.adet), null);
-    const an = al(sayimZamaniOku(c.zaman, saatDilimi), null);
+    const an = belge === "sayim" ? al(sayimZamaniOku(c.zaman, saatDilimi), null) : null;
     const bolum = al(bolumOku(c.bolum), null);
     // Yalnız görünmeyen karakterli hücre (sıfır genişlikli boşluk, yumuşak tire) boş sayılır: ürün stok koduyla eşlenir
     const barkodHam = barkod !== null || "hata" in barkodOkunan ? hucreMetni(c.barkod).trim() || null : null;
@@ -476,6 +499,8 @@ export interface PlanUrunu {
   ad: string;
   satisBirimi: string | null;
   kategoriYolu: string | null;
+  /** Mal kabulde: arşivdeki ürün Tamamla'yı durdurur (telefonun okutmasında da) */
+  arsivde?: boolean;
 }
 
 /** Planın bağlamı: veri katmanı okur (önizlemede kilitsiz, uygulamada kilit altında) */
@@ -494,6 +519,11 @@ export interface SayimPlanBaglami {
   kimlik: (satir: number, kusak: number) => string;
   /** Sunucunun şimdisi (gelecek ve eski an buna göre) */
   simdi: Date;
+  /**
+   * Yalnız mal kabulde: ürününü bekleyen kodların (normalleştirilmiş barkod) belgedeki toplamı. Verilirse bilinmeyen barkodlu
+   * satır yazılır ve bekler, satırda an aranmaz
+   */
+  bekleyenler?: ReadonlyMap<string, { toplam: number; baska: number }>;
 }
 
 export type SatirDurumu = "gecerli" | "uyari" | "hata";
@@ -545,6 +575,8 @@ export interface SayimDosyaSayilari {
   urun: number;
   adet: number;
   cokSatirli: number;
+  /** Yalnız mal kabulde: belgeye yazılan (ya da önceden yazılmış) satırlardaki katalogda olmayan farklı barkod */
+  bekleyen?: number;
   /** Yazılacak satırların en erken ve en geç sayım anı (ISO) */
   enErken: string | null;
   enGec: string | null;
@@ -563,22 +595,31 @@ export interface SayimPlani {
  * (uyarı, yazılmaz), bölüm sayımının dışı (uyarı: telefon da okutmayı kabul eder, onayda "bölümün dışında" işaretlenir),
  * belirleyici kimlik (aynı dosyanın önceden yazılmış satırı yeniden yazılmaz), ürünün belgedeki toplamı (önceki olaylar dahil
  * 1.000.000'u aşan satır hata), başka kaynaktan zaten sayılmış ürün (uyarı: dosya üstüne ekler). Aynı ürün birden çok satırda
- * olabilir (bölüm bölüm sayılmış): toplanır. Yükleme belgenin ürün sayısını 12.000'in üstüne çıkarırsa dosya hatası
+ * olabilir (bölüm bölüm sayılmış): toplanır. Yükleme belgenin ürün sayısını 12.000'in üstüne çıkarırsa dosya hatası.
+ *
+ * Mal kabulde (`bekleyenler` verilir) bilinmeyen barkod okutmanın kuralındadır: ürünsüz yazılır, ürün tanıtılınca kendiliğinden
+ * bağlanır, o zamana dek Tamamla'yı durdurur (uyarı); toplam sınırı bekleyen kodda da işler
  */
 export function sayimDosyaPlani(okunan: readonly OkunanSayimSatiri[], b: SayimPlanBaglami): SayimPlani {
   const simdi = b.simdi.getTime();
-  const toplamlar = new Map<number, number>();
+  const malKabul = b.bekleyenler !== undefined;
+  /** Belgedeki toplamlar, dosyanın önceki satırlarıyla: ürün kimliği ya da bekleyen kod */
+  const toplamlar = new Map<number | string, number>();
   const satirlar: PlanSatiri[] = [];
+  const bekleyenKodlar = new Set<string>();
   for (const o of okunan) {
     const sorunlar = [...o.sorunlar];
     // Barkod hücresi doluysa ürün barkodla bulunur (hücre bozuksa sorunu zaten yazıldı); boşsa stok koduyla. Güvence: barkodsuz
     // ve sorunsuz satır "geçerli ama yazılmaz" kalmaz, nedeni yazılır
     const kodTuru = o.barkodHam !== null ? "barkod" : o.sku ? "sku" : null;
     let urun: PlanUrunu | null = null;
+    /** Mal kabulde ürününü bekleyecek barkod (normalleştirilmiş) */
+    let bekleyen: string | null = null;
     if (kodTuru === "barkod") {
       if (o.barkod && o.barkodNorm && !sorunlar.some((s) => s.kod === "barkod_uzun")) {
         urun = b.barkodla.get(o.barkodNorm) ?? null;
-        if (!urun) sorunlar.push(sayimSorunu("bilinmeyen_barkod", { deger: o.barkod }));
+        if (!urun && malKabul) bekleyen = o.barkodNorm;
+        else if (!urun) sorunlar.push(sayimSorunu("bilinmeyen_barkod", { deger: o.barkod }));
       } else if (!o.barkod && !sorunlar.some((s) => s.seviye === "hata")) sorunlar.push(sayimSorunu("kod_yok"));
     } else if (o.sku) {
       urun = b.skuyla.get(o.sku) ?? null;
@@ -595,25 +636,29 @@ export function sayimDosyaPlani(okunan: readonly OkunanSayimSatiri[], b: SayimPl
     let onceden = false;
     let id: string | null = null;
     const hataYok = () => !sorunlar.some((s) => s.seviye === "hata");
-    if (urun && o.adet && o.an && hataYok()) {
-      if (b.kapsam && !b.kapsam.some((k) => kategoriOnekiTutar(urun!.kategoriYolu, k))) sorunlar.push(sayimSorunu("kapsam_disi"));
+    const kaynak = urun ? { anahtar: urun.id, mevcut: b.mevcut.get(urun.id) } : bekleyen !== null ? { anahtar: bekleyen, mevcut: b.bekleyenler?.get(bekleyen) } : null;
+    if (kaynak && o.adet && (o.an || malKabul) && hataYok()) {
+      if (bekleyen !== null) sorunlar.push(sayimSorunu("bekleyen_barkod", { deger: o.barkod! }));
+      if (malKabul && urun?.arsivde) sorunlar.push(sayimSorunu("arsivdeki_urun"));
+      if (urun && b.kapsam && !b.kapsam.some((k) => kategoriOnekiTutar(urun!.kategoriYolu, k))) sorunlar.push(sayimSorunu("kapsam_disi"));
       // Geri alınmış kimliğin yerine sonraki kuşak (dosya geri alınıp yeniden yüklendiyse)
       let kusak = 0;
       id = b.kimlik(o.satir, kusak);
       while (b.oncekiler.get(id) === true && kusak < 1000) id = b.kimlik(o.satir, ++kusak);
       if (b.oncekiler.has(id)) onceden = true;
       else {
-        const toplam = (toplamlar.get(urun.id) ?? b.mevcut.get(urun.id)?.toplam ?? 0) + o.adet;
+        const toplam = (toplamlar.get(kaynak.anahtar) ?? kaynak.mevcut?.toplam ?? 0) + o.adet;
         if (toplam > SATIR_TOPLAM_EN_COK) {
           sorunlar.push(sayimSorunu("toplam_cok", { param: { en: SATIR_TOPLAM_EN_COK } }));
           id = null;
         } else {
-          toplamlar.set(urun.id, toplam);
+          toplamlar.set(kaynak.anahtar, toplam);
           yazilir = true;
-          const baska = b.mevcut.get(urun.id)?.baska ?? 0;
+          const baska = kaynak.mevcut?.baska ?? 0;
           if (baska > 0) sorunlar.push(sayimSorunu("zaten_sayilmis", { param: { sayilan: baska } }));
         }
       }
+      if (bekleyen !== null && (yazilir || onceden)) bekleyenKodlar.add(bekleyen);
     }
     const durum: SatirDurumu = sorunlar.some((s) => s.seviye === "hata") ? "hata" : sorunlar.length ? "uyari" : "gecerli";
     satirlar.push({
@@ -635,8 +680,8 @@ export function sayimDosyaPlani(okunan: readonly OkunanSayimSatiri[], b: SayimPl
   }
   const yazilacak = satirlar.filter((x) => x.yazilir);
   const satirSayisi = new Map<number, number>();
-  for (const x of yazilacak) satirSayisi.set(x.urunId!, (satirSayisi.get(x.urunId!) ?? 0) + 1);
-  const anlar = yazilacak.map((x) => x.an!).sort();
+  for (const x of yazilacak) if (x.urunId !== null) satirSayisi.set(x.urunId, (satirSayisi.get(x.urunId) ?? 0) + 1);
+  const anlar = yazilacak.flatMap((x) => (x.an ? [x.an] : [])).sort();
   const sayilar: SayimDosyaSayilari = {
     satir: satirlar.length,
     gecerli: satirlar.filter((x) => x.durum === "gecerli").length,
@@ -651,11 +696,12 @@ export function sayimDosyaPlani(okunan: readonly OkunanSayimSatiri[], b: SayimPl
     cokSatirli: [...satirSayisi.values()].filter((n) => n > 1).length,
     enErken: anlar[0] ?? null,
     enGec: anlar[anlar.length - 1] ?? null,
+    ...(malKabul ? { bekleyen: bekleyenKodlar.size } : {}),
   };
   // Belgenin ürün sayısı: sayılmış (toplamı sıfır olmayan) ürünler ve dosyanın yeni ürünleri
-  const belgede = new Set<number>();
-  for (const [u, m] of b.mevcut) if (m.toplam !== 0) belgede.add(u);
-  for (const u of satirSayisi.keys()) belgede.add(u);
+  const belgede = new Set<number | string>();
+  for (const [u, m] of [...b.mevcut, ...(b.bekleyenler ?? [])]) if (m.toplam !== 0) belgede.add(u);
+  for (const u of [...satirSayisi.keys(), ...bekleyenKodlar]) belgede.add(u);
   const dosyaHatasi = belgede.size > BELGE_SATIR_EN_COK ? sayimSorunu("belge_satir_cok", { param: { en: BELGE_SATIR_EN_COK } }) : null;
   return { satirlar, sayilar, dosyaHatasi };
 }
@@ -682,10 +728,11 @@ export function sayimPlanOzu(p: SayimPlani, k: { belgeId: number; surum: number;
   return JSON.stringify(["kp48c-1", k.belgeId, k.surum, k.dosyaOzeti, p.dosyaHatasi?.kod ?? null, satirlar]);
 }
 
-/** Önizlemenin satır sırası: önce hatalı, sonra uyarılı, sonra geçerli; her birinde dosyadaki sırayla */
-export function onizlemeSirasi<T extends Pick<SayimDosyaSatiri, "durum" | "satir">>(satirlar: readonly T[]): T[] {
-  const sira: Record<SatirDurumu, number> = { hata: 0, uyari: 1, gecerli: 2 };
-  return [...satirlar].sort((a, b) => sira[a.durum] - sira[b.durum] || a.satir - b.satir);
+/** Önizlemenin satır sırası: önce hatalı, sonra (mal kabulde) ürününü bekleyecek kodlar, uyarılı, geçerli; her birinde dosyadaki sırayla */
+export function onizlemeSirasi<T extends Pick<SayimDosyaSatiri, "durum" | "satir"> & { sorunlar?: readonly SayimDosyaSorunu[] }>(satirlar: readonly T[]): T[] {
+  const sira: Record<SatirDurumu, number> = { hata: 0, uyari: 2, gecerli: 3 };
+  const yer = (x: T) => (x.durum === "uyari" && x.sorunlar?.some((p) => p.kod === "bekleyen_barkod") ? 1 : sira[x.durum]);
+  return [...satirlar].sort((a, b) => yer(a) - yer(b) || a.satir - b.satir);
 }
 
 // ---------------------------------------------------------------- Veri katmanının yanıtları (istemci türleri)
@@ -716,6 +763,8 @@ export interface SayimDosyaSonucu {
   yazilan: number;
   onceden: number;
   atlanan: number;
+  /** Yalnız mal kabulde: dosyanın ürününü bekleyen farklı barkodu */
+  bekleyen?: number;
 }
 
 /** Sayıma yüklenmiş dosya: adı, son yükleyen ve anı, sayılan (geri alınmamış) ve geri alınmış satırı */

@@ -646,6 +646,7 @@ ucu, aynı çevrimdışı kuyruk, aynı sözleşme (`v: 1`). Ekranlar perakende 
 | `/panel/magaza/mal-kabul` | Mal kabul listesi (durum rozeti, kaynak, belge no, tedarikçi, açan, ürün ve adet; telefonda bekleyen okutmalar) |
 | `/panel/magaza/mal-kabul/yeni` | Açma formu: kaynak (ithalat, tedarikçi, düzeltme), belge no, tedarikçi adı (serbest), not |
 | `/panel/magaza/mal-kabul/[id]` | Taslakta okutma ekranı (Tamamla); sonra durum kartı, eylemler ve ürünler |
+| `/panel/magaza/mal-kabul/[id]/dosya` | Mal kabule dosyadan ekleme (okutma ekranının "Dosyadan ekle" bağlantısı; aşağıda) |
 | `/panel/magaza/stok-cikisi` | Stok çıkışı listesi (neden, açan, ürün ve adet; "Onay bekliyor") |
 | `/panel/magaza/stok-cikisi/yeni` | Açma formu: neden (hasar, kayıp, tedarikçiye iade, mağaza kullanımı, numune, diğer), not |
 | `/panel/magaza/stok-cikisi/[id]` | Taslakta okutma ekranı; yetkiliye Tamamla, personele "Yetkili tamamlar" |
@@ -686,6 +687,35 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
   girmez.
 - **Kapı:** belge bu şubenin ve bu türün olmalı; başka şube, başka tür, kafe ve "Tümü" reddedilir. Telefon ucu üç türü de
   kabul eder; GET belge yanıtının başlığına yalnız `tur` eklendi (ek alan, sözleşme aynı).
+
+- **Yanıtı kaybolan istek iki kez sayılmaz:** okutmanın, geri almanın ve adet düzeltmesinin kimliğini istemci üretir (uuid,
+  telefonun kuyruğunda saklanır), yazım kimliğe göre etkisiz yinelenir (`olaylariYazIslemde`). Sayım, mal kabul, stok çıkışı ve
+  depo transferi aynı yoldadır: ağ sunucu yazdıktan sonra koparsa aynı istek yeniden gider ve "yinelenen" yanıtını alır,
+  belge o arada kapanmış olsa da. Geri alınmış okutmayı yeni kimlikle ikinci kez geri alma `zaten_geri_alindi` ile
+  reddedilir. Dört tür için `tests/magaza-mal-kabul-db.test.ts`.
+
+### Mal kabule dosyadan ekleme (22 Aralık 2026)
+
+Tedarikçinin çeki listesi (barkod ya da stok kodu, adet) açık mal kabule dosyayla eklenir. Dosyadan açılış sayımının (§13)
+okuyucusu, planı, ekranı ve yazma yolu ortaktır (`DosyaBelgesi` "mal_kabul"; `src/server/perakende/sayim-dosya.ts` › `DosyaIsi`);
+burada yalnız ayrılanlar yazılıdır. Göç yok; sayımın kuralı değişmedi.
+
+- **Kim, ne zaman:** `stok.say` (okutan ekler ve geri alır), yalnız mal kabul açıkken (taslak). Kapanmış belgede eklenmiş
+  dosyalar okunur. Eylemler `src/server/actions/magaza-mal-kabul-dosya.ts`.
+- **Sütunlar:** Barcode, SKU, Quantity (Barkod, Stok kodu, Adet; barkod ve stok kodundan biri yeter). Sayım zamanı ve bölüm
+  okunmaz; olayın anı yükleme anıdır. Adet tam sayıdır: küsuratlı, eksi ve metin adet yazılmaz ve nedeniyle listelenir.
+- **Bilinmeyen barkod okutmanın kuralındadır** (§4 › Bekleyen barkod): uyarıyla yazılır, ürününü bekler, ürün tanıtılınca
+  kendiliğinden bağlanır; o güne kadar Tamamla'yı durdurur. Önizleme ve sonuç kaç barkodun beklediğini söyler, satırları
+  sorunlulardan hemen sonra gösterir. **Bilinmeyen stok kodu** yazılmaz (telefon stok koduyla okutmaz, bekleyecek barkod yok):
+  sorunlu satır olarak listelenir; ürün eklenince aynı dosya yeniden yüklenir ve yalnız eksik satırlar yazılır.
+- **Arşivdeki ürün** uyarıyla yazılır; Tamamla okutmadaki gibi durur.
+- **Aynı dosya:** bu mal kabule ikinci kez eklenirse uyarır ve yazılmış satırları yazmaz. Aynı içerik şubenin başka mal kabulüne
+  (iptal ve geri çekilmiş hariç, geri alınmamış) eklenmişse belge numaralarıyla uyarır, engellemez.
+- **Geri alma** §13'teki gibi: dosyanın her satırının geri alma olayı; telefonların okuttuğu değişmez.
+- **Yer:** satırlar belgenin yerine (Mağaza ya da depo) girer; ekranın alt satırı depoyu yazar.
+- İşlem geçmişi: "Mal kabule dosyadan eklendi", "Mal kabule dosyadan eklenen satırlar geri alındı".
+- Testler: `tests/magaza-sayim-dosya.test.ts` (okuma, plan, metinler, sayfa), `tests/magaza-mal-kabul-db.test.ts` (yazım, bekleyen
+  barkodun bağlanması, ikinci yükleme, başka mal kabul, geri alma, kapanmış belge, yetki, kafe).
 
 ### Durumlar
 
@@ -910,7 +940,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
 | A Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek | ✓ | ✓ | ✗ | ✗ |  |
 | A Açılış sayımını dosyadan yükle, geri al | ✓ | ✓ | ✗ | ✗ |  |
-| A Mal kabul aç, okut, tamamla | ✓ | ✓ | ✓ | ✗ |  |
+| A Mal kabul aç, okut, dosyadan ekle ve geri al, tamamla | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışı aç, okut | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışını tamamla | ✓ | ✓ | ✗ | ✗ |  |
 | A Depo transferi aç, okut, tamamla | ✓ | ✓ | ✓ kaynak uyarısını görmez | ✗ |  |

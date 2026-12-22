@@ -9,9 +9,10 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ICE_DOSYA_EN_COK } from "@/lib/perakende/ice-aktarma-dosya";
-import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
 import {
   sayimDosyaSablonu,
+  type DosyaBelgesi,
   type SatirDurumu,
   type SayimDosyaHataKodu,
   type SayimDosyaOnizlemesi,
@@ -25,6 +26,7 @@ import { anMetni } from "@/lib/perakende/urun-ekrani";
 import { hataMetni } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
+import { magazaMalKabulDosyalari, magazaMalKabulDosyasiniGeriAl, magazaMalKabulDosyasiOnizle, magazaMalKabulDosyasiYukle } from "@/server/actions/magaza-mal-kabul-dosya";
 import { magazaSayimDosyalari, magazaSayimDosyasiniGeriAl, magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle } from "@/server/actions/magaza-sayim-dosya";
 
 import { Uyari } from "./sayim-bitir";
@@ -38,6 +40,10 @@ import { Uyari } from "./sayim-bitir";
  * seçilince belleğe alınır: yükleme önizlenen baytları gönderir (dosya diskte sonradan değişse de tarayıcı isteği düşürmez).
  * Yazımdan sonraki okuma (liste, geri almadan sonraki önizleme) düşerse başarı yerinde kalır, listede ikincil bir not çıkar. Kör
  * sayım: ekran yalnız dosyanın satırını, adedini ve anını bilir. Metinler şubenin dilinde, anlar şubenin saat diliminde.
+ *
+ * Mal kabule dosyadan ekleme (`tur` "mal_kabul"; docs/MAGAZA-STOK.md › Mal kabule dosyadan ekleme) aynı ekrandır: eylemleri ve
+ * cümleleri kendinin, dosyada sayım zamanı yok; katalogda olmayan barkodların sayısı ve aynı dosyanın önceden (bu belgeye ya da
+ * başka mal kabule) eklendiği uyarı olarak çizilir.
  */
 
 /** Önizlemede bir kerede çizilen satır (3.500 satırlık dosya sayfayı kilitlemez) */
@@ -52,6 +58,8 @@ type Bekliyor = null | "oku" | "yukle" | "geri" | "liste";
 type EylemHatasi = { ok: false; kod: SayimDosyaHataKodu; metin: string };
 
 export interface SayimDosyaEkraniProps {
+  /** Dosyanın eklendiği belge (varsayılan açılış sayımı) */
+  tur?: DosyaBelgesi;
   subeId: string;
   belgeId: number;
   dil: SubeDili;
@@ -62,11 +70,12 @@ export interface SayimDosyaEkraniProps {
   dosyalar: SayimDosyasi[];
 }
 
-export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik: ilkAcik, dosyalar: ilkDosyalar }: SayimDosyaEkraniProps) {
-  const m = sayimDosyaMetinleri(dil).ekran;
+export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, saatDilimi, acik: ilkAcik, dosyalar: ilkDosyalar }: SayimDosyaEkraniProps) {
+  const m = sayimDosyaMetinleri(dil, tur).ekran;
+  const malKabul = tur === "mal_kabul";
   const sayi = (n: number) => n.toLocaleString(sayimDosyaYereli(dil));
   const an = (iso: string) => anMetni(iso, yerel, saatDilimi);
-  const sayimYolu = `${MAGAZA_SAYIM_YOLU}/${belgeId}`;
+  const belgeYeri = belgeYolu(tur, belgeId);
 
   const input = useRef<HTMLInputElement>(null);
   const hataKutusu = useRef<HTMLDivElement>(null);
@@ -124,20 +133,20 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
   };
 
   /** Eylemin atılan hatası (ağ kesildi, panel güncellendi): Next'in kendi hataları geri atılır; cümle işin fiiliyle */
-  const atilan = (e: unknown, tur: Exclude<Bekliyor, null>) => {
+  const atilan = (e: unknown, is: Exclude<Bekliyor, null>) => {
     unstable_rethrow(e);
-    setHata({ kod: "genel", metin: tur === "geri" ? m.geriAlinamadi : m.hata.genel });
+    setHata({ kod: "genel", metin: is === "geri" ? m.geriAlinamadi : m.hata.genel });
   };
 
   /** Tek iş: ikinci tıklama ve başka iş sürerken gelen çağrı yok sayılır */
-  const isle = async (tur: Exclude<Bekliyor, null>, f: () => Promise<void>) => {
+  const isle = async (is: Exclude<Bekliyor, null>, f: () => Promise<void>) => {
     if (mesgul.current) return;
     mesgul.current = true;
-    setBekliyor(tur);
+    setBekliyor(is);
     try {
       await f();
     } catch (e) {
-      atilan(e, tur);
+      atilan(e, is);
     } finally {
       mesgul.current = false;
       setBekliyor(null);
@@ -154,7 +163,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
    */
   const listeyiYenile = async () => {
     try {
-      const r = await magazaSayimDosyalari(subeId, belgeId);
+      const r = malKabul ? await magazaMalKabulDosyalari(subeId, belgeId) : await magazaSayimDosyalari(subeId, belgeId);
       if (r.ok) setDosyalar(r.deger);
       setListeBayat(!r.ok);
     } catch (e) {
@@ -165,7 +174,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
 
   /** Şablon: başlıklı boş CSV, şubenin dilinde (UTF-8 BOM'lu) */
   const sablonIndir = () => {
-    const url = URL.createObjectURL(new Blob([sayimDosyaSablonu(dil)], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([sayimDosyaSablonu(dil, tur)], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = m.sablonAdi;
@@ -177,7 +186,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
   const onizle = async (f: File) => {
     const fd = new FormData();
     fd.set("dosya", f);
-    const r = await magazaSayimDosyasiOnizle(subeId, belgeId, fd);
+    const r = malKabul ? await magazaMalKabulDosyasiOnizle(subeId, belgeId, fd) : await magazaSayimDosyasiOnizle(subeId, belgeId, fd);
     if (!r.ok) {
       setOnizleme(null);
       reddet(r);
@@ -248,7 +257,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
       fd.set("dosya", secilen);
       fd.set("ozet", o.ozet);
       if (atla) fd.set("atla", "1");
-      const r = await magazaSayimDosyasiYukle(subeId, belgeId, fd);
+      const r = malKabul ? await magazaMalKabulDosyasiYukle(subeId, belgeId, fd) : await magazaSayimDosyasiYukle(subeId, belgeId, fd);
       if (!r.ok) {
         reddet(r);
         return;
@@ -268,7 +277,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
     void isle("geri", async () => {
       let r: Awaited<ReturnType<typeof magazaSayimDosyasiniGeriAl>>;
       try {
-        r = await magazaSayimDosyasiniGeriAl(subeId, belgeId, d.cihaz);
+        r = malKabul ? await magazaMalKabulDosyasiniGeriAl(subeId, belgeId, d.cihaz) : await magazaSayimDosyasiniGeriAl(subeId, belgeId, d.cihaz);
       } finally {
         // Pencere istek atsa da kapanır: açık pencerenin dışı tepkisizdir, hata kutusu arkada kalır ve odak ona geçemez
         setGeri(null);
@@ -294,10 +303,14 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
   };
 
   const s = onizleme?.sayilar;
+  // Mal kabulde aynı dosyanın önceden eklendiği not değil uyarıdır
+  const uyariMi = (x: SayimDosyaSorunu) => tur === "mal_kabul" && (x.kod === "dosya_onceden" || x.kod === "dosya_baska_belgede");
+  const uyarilar = onizleme?.notlar.filter(uyariMi) ?? [];
+  const notlar = onizleme?.notlar.filter((x) => !uyariMi(x)) ?? [];
   const yuklenebilir = !!s && s.yazilacak > 0 && (s.hata === 0 || atla) && acik;
 
   return (
-    <div className="flex flex-col gap-4" data-sayim-dosya="" data-acik={acik ? "1" : "0"}>
+    <div className="flex flex-col gap-4" data-sayim-dosya={tur === "sayim" ? "" : tur} data-acik={acik ? "1" : "0"}>
       {/* Adım 1: şablon ve dosya */}
       <section className="flex flex-col gap-4 rounded-card bg-surface p-4 ring-1 ring-line sm:p-6" data-dosya-secimi="">
         <p className="text-sm text-ink-soft">{m.aciklama}</p>
@@ -334,7 +347,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
                 {bekliyor === "oku" ? m.okunuyor : m.dosyaSec}
               </Button>
               <p className="text-sm text-ink-soft">{m.kural}</p>
-              <p className="text-sm text-ink-mute">{m.zamanKurali(saatDilimi)}</p>
+              {tur === "sayim" ? <p className="text-sm text-ink-mute">{m.zamanKurali(saatDilimi)}</p> : null}
             </div>
           </>
         ) : (
@@ -370,7 +383,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
           <ul className="flex flex-col gap-1 text-sm text-ink">
             {dosyaHatasi.hatalar.map((x, i) => (
               <li key={i} className="[overflow-wrap:anywhere]" data-dosya-hata-kodu={x.kod}>
-                {sayimDosyaSorunMetni(x, dil)}
+                {sayimDosyaSorunMetni(x, dil, tur)}
               </li>
             ))}
           </ul>
@@ -389,9 +402,10 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
               {m.sonucBaslik}: {sonuc.dosyaAdi}
             </span>
             <span>{m.sonuc(sayi(sonuc.yazilan), sayi(sonuc.onceden), sayi(sonuc.atlanan))}</span>
+            {sonuc.bekleyen ? <span data-dosya-sonuc-bekleyen={sonuc.bekleyen}>{m.sonucBekleyen(sayi(sonuc.bekleyen))}</span> : null}
           </span>
           <span className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <ButtonLink href={sayimYolu} variant="primary" size="lg" className={UZUN} data-dosya-sayima-don="">
+            <ButtonLink href={belgeYeri} variant="primary" size="lg" className={UZUN} data-dosya-sayima-don="">
               {m.sayimaDon}
             </ButtonLink>
             {acik ? (
@@ -430,16 +444,29 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
               </p>
             ) : null}
             {s.cokSatirli ? <p>{m.cokSatirli(sayi(s.cokSatirli))}</p> : null}
-            {s.onceden ? <p data-dosya-onceden={s.onceden}>{m.onceden(sayi(s.onceden))}</p> : null}
+            {s.onceden && tur === "sayim" ? <p data-dosya-onceden={s.onceden}>{m.onceden(sayi(s.onceden))}</p> : null}
           </div>
 
-          {onizleme.notlar.length ? (
+          {uyarilar.map((x) => (
+            <Uyari key={x.kod} ton="warn">
+              <span className="[overflow-wrap:anywhere]" data-dosya-uyarisi={x.kod}>
+                {sayimDosyaSorunMetni(x, dil, tur)}
+              </span>
+            </Uyari>
+          ))}
+          {s.bekleyen ? (
+            <Uyari ton="warn">
+              <span data-dosya-bekleyen={s.bekleyen}>{m.bekleyen(sayi(s.bekleyen))}</span>
+            </Uyari>
+          ) : null}
+
+          {notlar.length ? (
             <div className="flex flex-col gap-1">
               <h3 className="text-sm font-semibold text-ink">{m.dosyaNotlari}</h3>
               <ul className="flex flex-col gap-1 text-sm text-ink-soft">
-                {onizleme.notlar.map((x, i) => (
+                {notlar.map((x, i) => (
                   <li key={i} className="[overflow-wrap:anywhere]" data-dosya-notu={x.kod}>
-                    {sayimDosyaSorunMetni(x, dil)}
+                    {sayimDosyaSorunMetni(x, dil, tur)}
                   </li>
                 ))}
               </ul>
@@ -450,7 +477,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
             <h3 className="text-sm font-semibold text-ink">{m.satirlar}</h3>
             <ul className="flex flex-col gap-1.5" data-dosya-satirlar={onizleme.satirlar.length}>
               {onizleme.satirlar.slice(0, gosterilen).map((x) => (
-                <Satir key={x.satir} x={x} dil={dil} sayi={sayi} an={an} />
+                <Satir key={x.satir} x={x} tur={tur} dil={dil} sayi={sayi} an={an} />
               ))}
             </ul>
             {onizleme.satirlar.length > gosterilen ? (
@@ -555,7 +582,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
             </Button>
           </div>
         ) : null}
-        <Link href={sayimYolu} className="inline-flex min-h-11 items-center self-start text-sm font-medium text-accent-ink underline underline-offset-2" data-dosya-sayim-baglantisi="">
+        <Link href={belgeYeri} className="inline-flex min-h-11 items-center self-start text-sm font-medium text-accent-ink underline underline-offset-2" data-dosya-sayim-baglantisi="">
           {m.sayimaDon}
         </Link>
       </section>
@@ -602,8 +629,8 @@ function Sayac({ ad, n, anahtar, sayi, ton }: { ad: string; n: number; anahtar: 
 }
 
 /** Önizlemenin satırı: satır no, durum, ürün, kod, adet, an, bölüm ve nedenler */
-function Satir({ x, dil, sayi, an }: { x: SayimDosyaSatiri; dil: SubeDili; sayi: (n: number) => string; an: (iso: string) => string }) {
-  const m = sayimDosyaMetinleri(dil).ekran;
+function Satir({ x, tur, dil, sayi, an }: { x: SayimDosyaSatiri; tur: DosyaBelgesi; dil: SubeDili; sayi: (n: number) => string; an: (iso: string) => string }) {
+  const m = sayimDosyaMetinleri(dil, tur).ekran;
   const ayrinti = [
     x.kod && x.kodTuru ? `${m.kodTuru[x.kodTuru]} ${x.kod}` : null,
     x.adet !== null ? `× ${sayi(x.adet)}` : null,
@@ -621,7 +648,7 @@ function Satir({ x, dil, sayi, an }: { x: SayimDosyaSatiri; dil: SubeDili; sayi:
       {ayrinti.length ? <span className="text-xs text-ink-soft tabular [overflow-wrap:anywhere]">{ayrinti.join(" · ")}</span> : null}
       {x.sorunlar.map((p, i) => (
         <span key={i} className="text-ink [overflow-wrap:anywhere]" data-dosya-neden={p.kod}>
-          {sayimDosyaSorunMetni(p, dil)}
+          {sayimDosyaSorunMetni(p, dil, tur)}
         </span>
       ))}
     </li>

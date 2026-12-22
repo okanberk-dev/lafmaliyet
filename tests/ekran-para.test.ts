@@ -238,6 +238,7 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
     "/panel/magaza/depolar",
     "/panel/magaza/mal-kabul",
     "/panel/magaza/mal-kabul/[id]",
+    "/panel/magaza/mal-kabul/[id]/dosya",
     "/panel/magaza/mal-kabul/yeni",
     "/panel/magaza/sayim",
     "/panel/magaza/sayim/[id]/dosya",

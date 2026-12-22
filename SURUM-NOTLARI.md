@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.138.0 (22 Aralık 2026)
+
+- Mağazada mal kabule "Dosyadan ekle" geldi: tedarikçinin çeki listesini Excel ya da CSV olarak yükleyin (barkod ya da stok kodu, adet). Satırlar okutulmuş gibi eklenir; önce önizleme görürsünüz, hiçbir şey yazılmadan sorunlar gösterilir.
+- Katalogda olmayan barkod okutmadaki gibi eklenir ve ürününü bekler. Bilinmeyen stok kodu ve küsuratlı adet eklenmez, nedeniyle listelenir.
+- Aynı dosyayı ikinci kez yüklerseniz uyarır ve adetleri iki kez eklemez; dosya başka bir mal kabule eklendiyse hangisi olduğunu söyler. Eklenen dosyayı mal kabul açıkken tek düğmeyle geri alabilirsiniz.
+
 ## 0.132.0 (22 Aralık 2026)
 
 - Mağazanın hesapları (müdür, personel, şubenin kendi hesabı) artık yalnız mağazayı görüyor: kafelerin adı, kayıtları, ürünleri ve tedarikçileri hiçbir ekranda, dosyada ya da bildirimde çıkmıyor. Kafelerin şubesi seçilmemiş personeli de mağazayı hiçbir yerde görmüyor.
