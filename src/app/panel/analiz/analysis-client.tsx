@@ -497,7 +497,7 @@ export function MenuEngineering({
               })}
             </div>
           </LayoutGroup>
-          <NoRecipeNote items={noRecipe} month={month} />
+          <NoRecipeNote items={noRecipe} month={month} urunlerAcik={urunlerAcik} />
         </CardContent>
       </Card>
 
