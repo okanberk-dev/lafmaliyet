@@ -5,7 +5,7 @@
 
 import { and, asc, eq, gte, inArray, isNull, lte, min, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, BRANCH_REQUIRED, type BranchScope, tillBranches, tumuMu } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_REQUIRED, type BranchScope, tumuMu } from "@/lib/branches";
 import type { AlertList } from "@/lib/checklist-alerts";
 import { businessDate } from "@/lib/cash-report";
 import {
@@ -18,6 +18,9 @@ import {
   inRange,
   LIST_CHANGED_TEXT,
   opensMinute,
+  ortakListeKapsamda,
+  ortakListeSubeleri,
+  ortakListeSubesi,
   OTHER_BRANCH_TEXT,
   rangeText,
   runSummary,
@@ -143,16 +146,22 @@ export function answerLite(a: AnswerRow): AnswerLite {
   };
 }
 
+/** Kapsamda bütün şubelerin (kafelerin) listeleri görünür mü; kütük `db`'den */
+async function ortakSablonlar(db: Db, scope: BranchScope): Promise<boolean> {
+  return ortakListeKapsamda(scope, await db.select({ id: s.branches.id, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches));
+}
+
 /**
  * Şablonlar (yalnız günlük listeler), maddeleriyle; `ids` verilirse yalnız onlar. `runs`: kaydı olanı da işaretle (bir
  * sorgu daha; düzenleme ekranı için). `branch`: tek şube seçiliyken o şubenin ve bütün şubelerin (şubesiz) listeleri;
- * "Tümü" ya da verilmemişse hepsi.
+ * "Tümü" ya da verilmemişse hepsi. Bütün şubelerin listesi kafelerindir: mağaza ya da yurt dışı şubesi seçiliyken yok
+ * (`ortakListeKapsamda`)
  */
 export async function loadTemplates(db: Db, o: { ids?: number[]; runs?: boolean; branch?: BranchScope } = {}): Promise<TemplateDTO[]> {
   const t = s.checklistTemplates;
   // Bütün şubelerin listesi (şubesiz) kapsamlı yöneticiye de açık: kendi şubelerinin kaydını doldurur
   const sube = o.branch ? kapsamKosulu(t.branchId, o.branch) : undefined;
-  const branch = sube && or(sube, isNull(t.branchId));
+  const branch = sube && ((await ortakSablonlar(db, o.branch!)) ? or(sube, isNull(t.branchId)) : sube);
   const rows = await db
     .select()
     .from(t)
@@ -201,8 +210,8 @@ function runWhere(templateId: number, date: string, branchId: string) {
 
 /**
  * Bir listenin ekrandaki satırı: hangi şubenin kaydı (şube ayrımı, 27 Kasım 2026). Şubeli liste tek satır, kaydı listenin
- * şubesinde. Bütün şubelerin listesi her fiziksel şubenin kendi satırı (`sharedRunBranches`): tek şube seçiliyken yalnız
- * o şubeninki, "Tümü"de her açık fiziksel şubeninki (birden çok şube açıkken ad şubeyle başlar), online kanalda hiç.
+ * şubesinde. Bütün şubelerin listesi her kafe şubesinin kendi satırı (`sharedRunBranches`): tek şube seçiliyken yalnız
+ * o şubeninki, "Tümü"de her açık kafe şubesininki (birden çok şube açıkken ad şubeyle başlar), online kanalda hiç.
  */
 interface ListCopy {
   branchId: string;
@@ -211,11 +220,11 @@ interface ListCopy {
   label: string | null;
 }
 
-/** Etkin fiziksel şubeler, sırasıyla (bütün şubelerin listesinin satırları); `ctx.physical` verilmişse o */
+/** Bütün şubelerin listesinin satırları: etkin kafe şubeleri, sırasıyla (`ortakListeSubeleri`); `ctx.physical` verilmişse o */
 async function physicalOf(db: Db, ctx: Pick<DayCtx, "physical">): Promise<{ id: string; name: string }[]> {
   if (ctx.physical) return ctx.physical;
   const rows = await db.select().from(s.branches);
-  return tillBranches(rows).map((b) => ({ id: b.id, name: b.name }));
+  return ortakListeSubeleri(rows).map((b) => ({ id: b.id, name: b.name }));
 }
 
 function copiesOf(t: Pick<TemplateDTO, "branchId">, scope: BranchScope, physical: readonly { id: string; name: string }[]): ListCopy[] {
@@ -268,7 +277,7 @@ export interface DayCtx {
    * gösterir (yoksa hepsi; "Tümü"de bütün şubelerin listesi her fiziksel şubenin satırı)
    */
   branch?: BranchScope;
-  /** Etkin fiziksel şubeler (bütün şubelerin listesinin satırları); verilmezse kütükten okunur */
+  /** Bütün şubelerin listesinin satırları (`ortakListeSubeleri`: etkin kafe şubeleri); verilmezse kütükten okunur */
   physical?: { id: string; name: string }[];
   /**
    * Kişinin göremediği şubeler (KP-56 kural b; src/server/branch-scope.ts gorunurSubeler: kilitsiz personelde mağaza ve
@@ -491,7 +500,7 @@ export async function firstChecklistDay(db: Db, branch: BranchScope = ALL_BRANCH
     db
       .select({ at: min(s.checklistTemplates.createdAt) })
       .from(s.checklistTemplates)
-      .where(sablonSubesi && or(sablonSubesi, isNull(s.checklistTemplates.branchId))),
+      .where(sablonSubesi && ((await ortakSablonlar(db, branch)) ? or(sablonSubesi, isNull(s.checklistTemplates.branchId)) : sablonSubesi)),
   ]);
   const days = [run?.d ?? null, tpl?.at ? businessDate(new Date(tpl.at)) : null].filter((d): d is string => Boolean(d)).sort();
   return days[0] ?? null;
@@ -577,10 +586,18 @@ function kapsamDenetle(me: Me, sablonSubesi: string | null, kayitSubesi?: string
   if (!acik) throw new ChecklistError(KAPSAM_METINLERI.tr.KAYIT, 403);
 }
 
-/** Kaydın şubesi: şubeli listede listenin şubesi, bütün şubelerin listesinde yazanın (yoksa ChecklistError) */
-function runBranchOf(templateBranch: string | null, me: Me): string {
+/**
+ * Kaydın şubesi: şubeli listede listenin şubesi, bütün şubelerin listesinde yazanın (yoksa ChecklistError). Bütün şubelerin
+ * listesi mağazada ve yurt dışı şubesinde doldurulmaz (`ortakListeSubesi`)
+ */
+async function runBranchOf(db: Db, templateBranch: string | null, me: Me): Promise<string> {
   if (templateBranch) return templateBranch;
-  if (me.runBranch && "id" in me.runBranch) return me.runBranch.id;
+  if (me.runBranch && "id" in me.runBranch) {
+    const { id } = me.runBranch;
+    const [sube] = await db.select({ country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, id)).limit(1);
+    if (sube && !ortakListeSubesi(sube)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
+    return id;
+  }
   throw new ChecklistError(me.runBranch && "error" in me.runBranch ? me.runBranch.error : BRANCH_REQUIRED, 409);
 }
 
@@ -610,7 +627,7 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
     // yönetici-kapsamı: sube şablon ve kayıt kapsamla okundu; yazımda kapsamDenetle
     if (me.role !== "admin" && !branchLockAllows(tpl.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
     if (input.date > businessDate(now)) throw new ChecklistError("Bu gün için liste doldurulamaz.", 400);
-    const branchId = runBranchOf(tpl.branchId, me);
+    const branchId = await runBranchOf(tx, tpl.branchId, me);
     kapsamDenetle(me, tpl.branchId, branchId);
 
     let [run] = await tx.select().from(s.checklistRuns).where(runWhere(tpl.id, input.date, branchId)).for("update").limit(1);
@@ -761,7 +778,7 @@ export async function checkPhotoTarget(db: Db, me: Me, target: { templateId: num
   if (me.role !== "admin" && !branchLockAllows(t.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
   if (target.date > businessDate(now)) throw new ChecklistError("Bu gün için liste doldurulamaz.", 400);
   if (!photos) throw new ChecklistError("Fotoğraf deposu bu ortamda kurulu değil.", 503);
-  const branchId = runBranchOf(t.branchId, me);
+  const branchId = await runBranchOf(db, t.branchId, me);
   kapsamDenetle(me, t.branchId, branchId);
   const [run] = await db.select({ items: s.checklistRuns.items }).from(s.checklistRuns).where(runWhere(t.id, target.date, branchId)).limit(1);
   if (!canAnswerDay(target.date, now, Boolean(run))) throw new ChecklistError(DAY_CLOSED_TEXT, 409);

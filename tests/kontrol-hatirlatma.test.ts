@@ -212,6 +212,36 @@ test("kime gider (vardiya planıyla): o an vardiyada olana; kimse yoksa o gün �
   assert.deepEqual(ids(null, [], "2026-11-24", 600), [2, 3, 4, 5]);
 });
 
+test("mağazanın ve yurt dışı şubesinin listesi: yalnız kendi ekibine; kafelerin listesi bugünkü alıcılarına", () => {
+  const magazalar = new Set(["nairobi", "mombasa"]);
+  const users = [
+    { id: 1, role: "admin" as const, branchId: null },
+    { id: 2, role: "staff" as const, branchId: "tuzla" },
+    { id: 3, role: "staff" as const, branchId: null },
+    { id: 4, role: "staff" as const, branchId: "nairobi" },
+    { id: 5, role: "manager" as const, branchId: "nairobi" },
+    { id: 6, role: "staff" as const, branchId: "mombasa" },
+    { id: 7, role: "admin" as const, branchId: null, subeKapsami: ["nairobi"], anaIsletme: false },
+    { id: 8, role: "admin" as const, branchId: null, subeKapsami: ["tuzla"], anaIsletme: false },
+  ];
+  const D = "2026-11-24";
+  const vardiya = (branchId: string, ...ids: number[]) => ids.map((userId) => ({ branchId, userId, date: D, startMin: 540, endMin: 1080 }));
+  const ids = (branch: string | null, shifts: Parameters<typeof alertRecipients>[2]) => alertRecipients(branch, users, shifts, { date: D, minute: 600 }, magazalar).map((u) => u.id);
+  // Plan yok: mağazanın kendi hesapları; kafelerin şubesiz personeli ve öbür mağaza değil
+  assert.deepEqual(ids("nairobi", []), [4, 5]);
+  assert.deepEqual(ids("mombasa", []), [6]);
+  // Planda kalmış başka işletmenin kişisi listeyi açamaz, almaz; o planda başka kimse yoksa mağazanın ekibine düşer
+  assert.deepEqual(ids("nairobi", vardiya("nairobi", 2, 3, 4, 8)), [4]);
+  assert.deepEqual(ids("nairobi", vardiya("nairobi", 2, 3, 8)), [4, 5]);
+  // Vardiyaya yazılan yönetici o şubeyi görüyorsa alır
+  assert.deepEqual(ids("nairobi", vardiya("nairobi", 1, 7)), [1, 7]);
+  // Kafelerin listesi: plan yokken de planla da bugünkü alıcılar; mağazanın hesabı kafenin listesini almaz
+  assert.deepEqual(ids("tuzla", []), [2, 3]);
+  assert.deepEqual(ids("tuzla", vardiya("tuzla", 1, 2, 3)), [1, 2, 3]);
+  assert.deepEqual(ids("tuzla", vardiya("tuzla", 2, 4, 7, 8)), [2, 8]);
+  assert.deepEqual(ids(null, []), [2, 3]);
+});
+
 test("e-posta: konu, gecikme önce, eksik maddeler, listeyi aç bağlantısı; ödeme yok", () => {
   const alerts = checklistAlerts(DAY, tr(`${DAY}T11:07`), [toilet()]);
   const m = renderChecklistAlert(alerts, DAY);
@@ -270,7 +300,7 @@ test("kaynak: saatlik tetikleyici, yetki, tek tek gönderim ve sahiplenme", () =
   // Alıcı havuzu bildirim alabilen hesaplar: etkin ve şubesi kapalı müdür değil (src/server/notify/reachable.ts;
   // davranışı tests/kapali-sube-mudur-bildirim-db.test.ts)
   assert.match(run, /reachableUsers\(db\)/);
-  assert.match(run, /alertRecipients\(a\.branchId, people, shifts, at\)/);
+  assert.match(run, /alertRecipients\(a\.branchId, people, shifts, at, ekipSubeleri\(branches\)\)/);
   assert.match(run, /inArray\(s\.shifts\.date, \[at\.date, yesterday\]\), eq\(s\.shifts\.kind, "work"\), isNotNull\(s\.shifts\.userId\)/);
   assert.match(run, /emailEnabled/);
   // Gönderimden önce sahiplenme (aynı uyarı iki kez gitmez)

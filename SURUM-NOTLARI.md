@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.134.0 (22 Aralık 2026)
+## 0.133.0 (22 Aralık 2026)
 
 - Mağazada Ürün bul'da ürünü artık adıyla ya da rengiyle de arayabiliyorsunuz: ilk 20 ürün fiyatı ve son bilinen stoğuyla geliyor, dokununca ürünün kartı açılıyor. Barkod okutma aynı; sayım sürerken stok yine gizli, alış maliyeti hiçbir rolde görünmüyor.
 - Mağazanın ürün aramasında Türkçe harf yazmanız gerekmiyor: "cift kisilik" yazınca "Çift Kişilik" geliyor. Stok özeti ve sayım farkları listesinde de öyle.
@@ -13,6 +13,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Aramaya uyan bütün ürünlere toplu işlem yaparken, aradığınız sözcük yalnız başka bir sözcüğün içinde geçen ürünler önizlemede başta ve sayısıyla gösteriliyor.
 - İngilizce ekranda "On sale / Not on sale" yerine "Active / Inactive" yazıyor (indirimli sanılıyordu). Stok kodunun sonundaki nokta ekranda görünmüyor; kodu noktasız yazınca da ürün bulunuyor.
 - Tuzla ve Marina'da değişiklik yok.
+
+## 0.132.0 (22 Aralık 2026)
+
+- Mağazanın hesapları (müdür, personel, şubenin kendi hesabı) artık yalnız mağazayı görüyor: kafelerin adı, kayıtları, ürünleri ve tedarikçileri hiçbir ekranda, dosyada ya da bildirimde çıkmıyor. Kafelerin şubesi seçilmemiş personeli de mağazayı hiçbir yerde görmüyor.
+- Kontrol listelerinde "Bütün şubeler" kafeler demek: mağaza ve yurt dışı şubesi kafelerin listesini devralmıyor, sabah e-postasında o listeler yüzünden eksik görünmüyor. Mağazanın listesini yazmak için Listeler'de şube olarak mağazayı seçin; hatırlatma e-postası yalnız mağazanın ekibine gidiyor.
+- Mağazanın vardiya planında yalnız mağazanın hesapları öneriliyor ve yazılabiliyor. Planda zaten olan kişiler kalıyor, hesabı olmayan çalışan adıyla yazılıyor. Kafelerin planı değişmedi.
+- Mağazanın kasa raporunda "Kasayı sayan" ve "Kime" listeleri yalnız mağazanın kişilerini gösteriyor. Mağazanın personeli bütün şubelerin yöneticisine verdiği parayı "Başka biri" ile adını yazarak girer; geç raporun "Teslim alan" listesine de "Başka biri" geldi. Kafelerin listesi değişmedi.
 
 ## 0.131.0 (22 Aralık 2026)
 

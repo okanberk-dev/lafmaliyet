@@ -14,7 +14,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { okutmasiVar } from "@/server/perakende/stok-belgesi";
 
 /**
- * Zilin mağaza satırları (KP-53; docs/BILDIRIMLER.md › Mağaza belgeleri): onay bekleyen sayım ve tamamlanmayı bekleyen stok
+ * Zilin mağaza satırları (docs/BILDIRIMLER.md › Mağaza belgeleri): onay bekleyen sayım ve tamamlanmayı bekleyen stok
  * çıkışı (yalnız geri alınmamış okutması olan taslak: `okutmasiVar`), Onaylar başlığında, mağaza başına (metin
  * src/lib/perakende/magaza-bildirim.ts, şubenin dilinde). Kimin zilinde:
  * - yönetici: seçili kapsamın mağazaları ("Tümü"de bütün açık mağazalar, tek mağaza seçiliyken yalnız o; kafe şubesi ya da

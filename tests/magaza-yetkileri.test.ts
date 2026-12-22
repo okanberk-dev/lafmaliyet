@@ -22,6 +22,7 @@ import {
   altMenuTablosuMarkdown,
   BUGUN_YOLU,
   gorunmeyenSubeler,
+  magazaKilidi,
   gorunmeyenSubeninKaydiMetni,
   gorunmeyenSubeyeYazilmazMetni,
   hucreMetni,
@@ -474,17 +475,21 @@ test("kural a: mağaza ya da yurt dışı şubesinin hesabı şubesiz kalamaz; k
   assert.match(read("src/app/panel/kullanicilar/page.tsx"), /\.\.\.\(subesizKalamaz\(b\) \? \{ subesizKalamaz: true as const \} : \{\}\)/);
 });
 
-test("kural b: kilitsiz personelin seçicisi mağaza ve yurt dışı şubesini göstermez; yönetici, müdür, kilitli personel aynı", () => {
+test("kural b: kilitsiz personelin seçicisi mağaza ve yurt dışı şubesini göstermez; mağazaya kilitli hesap yalnız kendi şubesini görür; yönetici ve kafeye kilitli hesap aynı", () => {
   const kafe = seciciSubeleri(KUTUK, { role: "staff" }, null).map((b) => b.id);
   assert.deepEqual(kafe, ["tuzla", "marina"]);
   for (const [kisi, kilit] of [
     [{ role: "admin" as const }, null],
-    [{ role: "manager" as const }, "nairobi"],
-    [{ role: "staff" as const }, "nairobi"],
+    [{ role: "manager" as const }, "marina"],
     [{ role: "staff" as const }, "tuzla"],
     [null, null],
   ] as const)
     assert.equal(seciciSubeleri(KUTUK, kisi, kilit), KUTUK, `${kisi?.role ?? "oturumsuz"} · ${kilit}`);
+  // Mağaza ve yurt dışı şubesi (Türkiye'nin mağazası dahil): kafelerin ve öbür mağazanın adı ve kimliği yok
+  for (const [role, kilit] of [["manager", "nairobi"], ["staff", "nairobi"], ["manager", "izmir"], ["staff", "mombasa"]] as const)
+    assert.deepEqual(seciciSubeleri(KUTUK, { role }, kilit).map((b) => b.id), [kilit], `${role} · ${kilit}`);
+  assert.equal(magazaKilidi(KUTUK, "nairobi"), true);
+  for (const kilit of ["tuzla", "marina", "yok", null]) assert.equal(magazaKilidi(KUTUK, kilit), false, String(kilit));
   const kapsam = read("src/server/branch-scope.ts");
   assert.equal((kapsam.match(/parseBranchScope\([^;]*await secilebilirSubeler\(branches, locked\)\)/g) ?? []).length, 2, "çerez ve adres seçimi");
   assert.match(read("src/server/actions/branches.ts"), /const secim = parseBranchScope\(scope, seciciSubeleri\(await listBranches\(\), me, kilit\)\);/);
@@ -495,11 +500,13 @@ test("kural b, \"Tümü\" ve yazım: kilitsiz personelin göremediği şubeler; 
   assert.deepEqual(gorunmeyenSubeler(KUTUK, { role: "staff" }, null), ["nairobi", "izmir", "mombasa"]);
   for (const [kisi, kilit] of [
     [{ role: "admin" as const }, null],
-    [{ role: "manager" as const }, "nairobi"],
+    [{ role: "manager" as const }, "marina"],
     [{ role: "staff" as const }, "tuzla"],
     [null, null],
   ] as const)
     assert.deepEqual(gorunmeyenSubeler(KUTUK, kisi, kilit), [], `${kisi?.role ?? "oturumsuz"} · ${kilit}`);
+  // Mağazaya kilitli hesapta öbür şubelerin hepsi gizli
+  assert.deepEqual(gorunmeyenSubeler(KUTUK, { role: "manager" }, "nairobi"), KUTUK.map((b) => b.id).filter((id) => id !== "nairobi"));
   assert.equal(gorunmeyenSubeyeYazilmazMetni("İzmir Mağaza"), "İzmir Mağaza mağaza ya da yurt dışı şubesi; hesabınız bu şubeye bağlı değil, yazamazsınız");
   assert.equal(gorunmeyenSubeninKaydiMetni("Nairobi"), "Bu kayıt Nairobi şubesinin; hesabınız bu şubeye bağlı değil");
   // Sunucu: tek yardımcı (gorunurSubeler) kütüğü, görünür şubeleri, gizlileri ve kilidi aynı okumadan verir
@@ -508,8 +515,8 @@ test("kural b, \"Tümü\" ve yazım: kilitsiz personelin göremediği şubeler; 
   // Formun şubesi: göremediği şube önce reddedilir, formun kuralı görebildiği şubelerle çalışır
   const form = kapsam.slice(kapsam.indexOf("export async function formBranch(raw: string | null | undefined, kind: FormBranchKind"));
   assert.match(form, /const gizli = gorunmeyenSubeRet\(g, raw, "yazim"\);\n\s+if \(gizli\) throw new UserError\(gizli\);\n\s+const \{ subeler: known, kilit: lock \} = g;/);
-  // Kimlikle açılan kayıt: kilitli personelin kuralı, sonra göremediği şube
-  assert.match(kapsam, /return otherBranchError\(branchId, g\.kutuk, g\.kilit\) \?\? gorunmeyenSubeRet\(g, branchId, "kayit"\);/);
+  // Kimlikle açılan kayıt: göremediği şube (mağazanın hesabına şubenin adı söylenmez), sonra kilitli personelin kuralı
+  assert.match(kapsam, /return gorunmeyenSubeRet\(g, branchId, "kayit"\) \?\? otherBranchError\(branchId, g\.kutuk, g\.kilit\);/);
 });
 
 test("kural b, şube sorusu: kasa, vardiya ve stok sayfalarının \"Hangi şubenin …?\" sorusu kişinin görebildiği şubelerle (KP-56 artığı)", () => {
@@ -524,11 +531,13 @@ test("kural b, şube sorusu: kasa, vardiya ve stok sayfalarının \"Hangi şuben
   assert.equal(sorulur(sorulan(tekKafe, { role: "staff" }, null), ALL_BRANCHES), false, "tek kafe + TRY mağaza: soru yok, sayfa kafeyle açılır");
   assert.equal(sorulur(sorulan(tekKafe, { role: "staff" }, null, toplamaSubeleri), ALL_BRANCHES), false, "kasa da");
   assert.equal(defaultTill(ALL_BRANCHES, [...seciciSubeleri(tekKafe, { role: "staff" }, null)]), "tuzla", "Tahmini stok: tek görünen kasa açılır");
-  // Yönetici, müdür ve kilitli personel bugünkü gibi (liste kütüğün kendisi)
+  // Yönetici ile kafeye kilitli müdür ve personel bugünkü gibi (liste kütüğün kendisi)
   assert.deepEqual(sorulan(tekKafe, { role: "admin" }, null), ["tuzla", "izmir"]);
   assert.equal(sorulur(sorulan(tekKafe, { role: "admin" }, null), ALL_BRANCHES), true, "yönetici: mağazanın düğmesi bugünkü gibi");
   assert.equal(defaultTill(ALL_BRANCHES, [...seciciSubeleri(tekKafe, { role: "admin" }, null)]), null, "yönetici: Tahmini stok bugünkü gibi sorar");
-  assert.deepEqual(sorulan(KUTUK, { role: "manager" }, "izmir"), sorulan(KUTUK, { role: "admin" }, null));
+  assert.deepEqual(sorulan(KUTUK, { role: "manager" }, "marina"), sorulan(KUTUK, { role: "admin" }, null));
+  // Mağazaya kilitli müdür ve personel: yalnız kendi şubesi (soru yok)
+  assert.deepEqual(sorulan(KUTUK, { role: "manager" }, "izmir"), ["izmir"]);
   assert.deepEqual(sorulan(KUTUK, { role: "staff" }, "tuzla"), sorulan(KUTUK, { role: "admin" }, null));
   // Kafe (Tuzla ve Marina) bugünkü gibi: mağaza yokken herkesin listesi aynı
   for (const kisi of [{ role: "admin" as const }, { role: "staff" as const }, null]) assert.deepEqual(sorulan([tuzla, marina], kisi, null), ["tuzla", "marina"]);

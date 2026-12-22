@@ -93,7 +93,7 @@ export async function proposeCashCorrection(db: DB, me: CashActor, input: Correc
     if (await ownDeletePending(tx, me.id, date, branchId)) throw new UserError(CASH_REQUEST_TEXT.deletePending);
     const laterReport = await hasLaterReport(tx, date, branchId);
     const kept = report.countedBy ?? report.submittedBy;
-    const counter = await resolveCounter(tx, input.countedBy ?? kept ?? me.id, kept);
+    const counter = await resolveCounter(tx, me, branchId, input.countedBy ?? kept ?? me.id, kept);
     const base = revisionDataOf(report);
     // Açılış devirle tutmuyor ve not boşsa önerinin nedeni nota da yazılır (iki kez yazılmaz)
     const check = carryCheck(date, data.openingCash, await carryBefore(tx, date, branchId));

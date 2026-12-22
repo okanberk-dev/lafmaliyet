@@ -8,6 +8,7 @@ import { businessDate } from "@/lib/cash-report";
 import { alertPollDue, alertRecipients, alertSendInstant, checklistAlerts, remindableLists, type AlertShift, type ChecklistAlert } from "@/lib/checklist-alerts";
 import { checklistDay } from "@/lib/checklists";
 import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
+import { ekipSubeleri } from "@/lib/sube-tipi";
 import { listBranches } from "@/server/branches";
 import { loadAlertLists } from "@/server/checklists/store";
 import { closedMarksOn, isClosedDay } from "@/server/closed-days";
@@ -71,7 +72,7 @@ export async function runChecklistAlerts(clock: Date = new Date(), deadlineAt: n
   if (!alerts.length) return { skipped: "hatırlatmalar daha önce gönderildi", alerts: [], sent: 0, failed: 0 };
 
   // Kime: listenin şubesinde o an vardiyada olanlar (Vardiya planı; docs/VARDIYA.md › Nerelere bağlı), plan yoksa bütün
-  // personel (alertRecipients). Bildirim anının Türkiye günü ve dakikası; dün başlayıp gece yarısını geçen vardiya da okunur
+  // personel; mağazanın ve yurt dışı şubesinin listesi yalnız kendi ekibine (alertRecipients). Bildirim anının Türkiye günü ve dakikası; dün başlayıp gece yarısını geçen vardiya da okunur
   const local = new Date(now.getTime() + 3 * 3_600_000);
   const at = { date: local.toISOString().slice(0, 10), minute: local.getUTCHours() * 60 + local.getUTCMinutes() };
   const yesterday = new Date(local.getTime() - 86_400_000).toISOString().slice(0, 10);
@@ -85,7 +86,7 @@ export async function runChecklistAlerts(clock: Date = new Date(), deadlineAt: n
     listBranches(db),
   ]);
   const shifts: AlertShift[] = shiftRows.flatMap((r) => (r.userId === null || r.startMin === null || r.endMin === null ? [] : [{ branchId: r.branchId, userId: r.userId, date: r.date, startMin: r.startMin, endMin: r.endMin }]));
-  const reach = new Map(alerts.map((a) => [a.key, new Set(alertRecipients(a.branchId, people, shifts, at).map((u) => u.id))]));
+  const reach = new Map(alerts.map((a) => [a.key, new Set(alertRecipients(a.branchId, people, shifts, at, ekipSubeleri(branches)).map((u) => u.id))]));
   const staff = people.filter((u) => alerts.some((a) => reach.get(a.key)!.has(u.id)));
   const from = resolveFrom(settings.from);
   const delivered = new Map<string, string[]>(alerts.map((a) => [a.key, []]));

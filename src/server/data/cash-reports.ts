@@ -8,7 +8,6 @@ import type { SettingMode } from "@/lib/branch-settings/rules";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { modposRunStart, tillKey, type MonthEntry, type TillRow } from "@/lib/cash-month";
 import {
-  businessDate,
   integrityOf,
   type CashReportFields,
   type CashReportIntegrity,
@@ -23,13 +22,12 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
 import { foyZ } from "@/lib/modpos/z";
 import type { OkcPrev, OkcRow, OkcVatLine } from "@/lib/okc-z";
-import { addDays } from "@/lib/reminders";
 import { emailErrorFor } from "@/lib/staff-errors";
 import { andWhere, currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s } from "@/server/db";
-import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
-import { seciciHesapKosulu } from "@/server/yonetici-kapsami";
+import { requestUser } from "@/server/auth/istek-kullanicisi";
+import { genelYoneticiMi, kasaKisisiKosulu, sonSayanlar } from "@/server/yonetici-kapsami";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { modposFallbackBranches } from "@/server/modpos/fallback";
 import { loadModposSheets, type ModposSheet } from "@/server/modpos/store";
@@ -626,24 +624,22 @@ export async function nextReportAfter(date: string, branchId?: string): Promise<
  * "Kasayı sayan" seçeneği: etkin kullanıcılar, ada göre. `branchId` verilirse (kasa formu; şube kapsamı C P2-3) o kasayı
  * sayabilecekler: yöneticiler, şubesiz personel, o şubenin personeli ve son 60 günde o kasayı saymış olan (başka şubeye
  * geçmiş kişinin eski raporu formda boş görünmesin). Verilmezse (Onaylar: kartlar birden çok kasanın) herkes. Şubelerle sınırlı
- * yönetici yalnız kendi şubelerinin hesaplarını görür (`seciciHesapKosulu`)
+ * yönetici yalnız kendi şubelerinin hesaplarını görür. Mağazanın ve yurt dışı şubesinin kasasında yalnız o şubenin hesapları ve
+ * şubelerinde o şube olan sınırlı yöneticiler (`kasaKisisiKosulu`)
  */
 export async function cashCounters(branchId?: string): Promise<{ id: number; name: string }[]> {
   const u = s.users;
-  const recent = branchId
-    ? getDb()
-        .select({ id: s.cashReports.countedBy })
-        .from(s.cashReports)
-        .where(and(eq(s.cashReports.branchId, branchId), isNotNull(s.cashReports.countedBy), gte(s.cashReports.date, addDays(businessDate(), -60))))
-    : null;
-  return getDb()
+  const db = getDb();
+  const recent = branchId ? sonSayanlar(db, branchId) : null;
+  const kosul = await kasaKisisiKosulu(db, { branchId, genelYonetici: genelYoneticiMi(await requestUser()) });
+  return db
     .select({ id: u.id, name: u.name })
     .from(u)
     .where(
       and(
         eq(u.active, true),
         branchId && recent ? or(eq(u.role, "admin"), isNull(u.branchId), eq(u.branchId, branchId), inArray(u.id, recent)) : undefined,
-        recent ? or(seciciHesapKosulu(branchId, kapsamliKisiOf()), inArray(u.id, recent)) : seciciHesapKosulu(branchId, kapsamliKisiOf()),
+        recent && kosul ? or(kosul, inArray(u.id, recent)) : kosul,
       ),
     )
     .orderBy(asc(u.name));
@@ -651,14 +647,17 @@ export async function cashCounters(branchId?: string): Promise<{ id: number; nam
 
 /**
  * "Kime" seçicisinin yönetici kullanıcıları (Teslim defteri; sayımdan sonra teslim): etkin yöneticiler, ada göre. `branchId`:
- * formun kasası; başka şubelerle sınırlı yönetici çıkmaz (`seciciHesapKosulu`)
+ * formun kasası; başka şubelerle sınırlı yönetici çıkmaz, mağazanın kasasında yalnız o şubeyle sınırlı yöneticiler
+ * (`kasaKisisiKosulu`; öbürü adıyla ya da banka diye yazılır)
  */
 export async function handoverAdmins(branchId?: string): Promise<{ id: number; name: string }[]> {
   const u = s.users;
-  return getDb()
+  const db = getDb();
+  const kosul = await kasaKisisiKosulu(db, { branchId, genelYonetici: genelYoneticiMi(await requestUser()) });
+  return db
     .select({ id: u.id, name: u.name })
     .from(u)
-    .where(and(eq(u.active, true), eq(u.role, "admin"), seciciHesapKosulu(branchId, kapsamliKisiOf())))
+    .where(and(eq(u.active, true), eq(u.role, "admin"), kosul))
     .orderBy(asc(u.name));
 }
 

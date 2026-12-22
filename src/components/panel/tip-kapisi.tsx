@@ -5,7 +5,7 @@ import { kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik, PARA_KAPALI_BASLIK, paraKapaliNedeni } from "@/lib/ekran-para";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran, type SubeDili } from "@/lib/sube-tipi";
 import { requireUser } from "@/server/auth/dal";
-import { branchScope } from "@/server/branch-scope";
+import { branchScope, gorunurKutuk } from "@/server/branch-scope";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
@@ -15,7 +15,7 @@ import { FeatureOff } from "./feature-off";
  * Şube tipine bağlı ekranın kapısı (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde ekran kapalıysa
  * "Hammaddeler bu şubede kullanılmıyor" kartı (açık olduğu şubelerin düğmeleriyle; FeatureOff; şubenin dilinde,
  * tipKapaliMetni), değilse null. Sayfa
- * başlığını kendisi çizer, kartı onun altına koyar. "Tümü"de ve kafe Türkiye şubesinde her zaman null.
+ * başlığını kendisi çizer, kartı onun altına koyar. Düğmeler kişinin görebildiği şubelerin (`gorunurKutuk`). "Tümü"de ve kafe Türkiye şubesinde her zaman null.
  *
  * Aynı kapı ekranın para birimi boyutuna da bakar (P3; src/lib/ekran-para.ts): tipte açık ama şubenin para biriminde
  * kapalı ekranda (Türk lirası olmayan şubede biçimleyiciye geçmemiş ya da işletme geneli ekran) "Bu ekran bu şubenin
@@ -34,7 +34,7 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
     const m = tipKapaliMetni(e, dil);
     return (
       <Card>
-        <FeatureOff title={m.baslik} path={path} on={ekranAcikSubeler(path, view.branches)} locked={view.locked} admin={opts.admin} emptyText={m.neden} dil={dil} />
+        <FeatureOff title={m.baslik} path={path} on={ekranAcikSubeler(path, await gorunurKutuk(view.branches))} locked={view.locked} admin={opts.admin} emptyText={m.neden} dil={dil} />
       </Card>
     );
   }
@@ -42,7 +42,7 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
   if (ekranParadaAcik(path, kapsamParaBirimi(view.scope, view.branches, sinirli), kapsamSubeTipi(view.scope, view.branches, sinirli))) return null;
   return (
     <Card>
-      <FeatureOff title={PARA_KAPALI_BASLIK} path={path} on={ekranAcikSubeler(path, view.branches)} locked={view.locked} admin={opts.admin} emptyText={paraKapaliNedeni(path)} />
+      <FeatureOff title={PARA_KAPALI_BASLIK} path={path} on={ekranAcikSubeler(path, await gorunurKutuk(view.branches))} locked={view.locked} admin={opts.admin} emptyText={paraKapaliNedeni(path)} />
     </Card>
   );
 }

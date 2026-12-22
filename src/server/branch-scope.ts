@@ -116,7 +116,12 @@ export async function kapsamliKisi(): Promise<CurrentUser | null> {
 
 /** Ret metninin dili: tek şubeli kapsamda o şubenin dili, çok şubelide (hepsi Türk lirası şubesi) Türkçe */
 function kapsamDili(kisi: KapsamKisisi, kutuk: readonly BranchRow[]): SubeDili {
-  const dil = kisi.subeKapsami?.length === 1 ? kutuk.find((b) => b.id === kisi.subeKapsami![0])?.locale : null;
+  return subeDili(kisi.subeKapsami?.length === 1 ? kisi.subeKapsami[0] : null, kutuk);
+}
+
+/** Şubenin dili; şube yoksa ya da dili okunmadıysa Türkçe */
+function subeDili(id: string | null, kutuk: readonly BranchRow[]): SubeDili {
+  const dil = id ? kutuk.find((b) => b.id === id)?.locale : null;
   return isSubeDili(dil) ? dil : VARSAYILAN_DIL;
 }
 
@@ -138,9 +143,12 @@ async function secilebilirSubeler(branches: readonly BranchRow[], locked: string
 export interface GorunurSubeler {
   /** Kütüğün tamamı (`listBranches`) */
   kutuk: readonly BranchRow[];
-  /** Kişinin görebildiği ve yazabildiği şubeler: kilitsiz personelde mağaza ve yurt dışı şubesi çıkmış kütük */
+  /**
+   * Kişinin görebildiği ve yazabildiği şubeler: kilitsiz personelde mağaza ve yurt dışı şubesi çıkmış kütük, mağazaya ya da
+   * yurt dışı şubesine kilitli hesapta yalnız o şube
+   */
   subeler: readonly BranchRow[];
-  /** Kişinin göremediği şubelerin kimlikleri (yönetici, müdür ve kilitli personelde boş) */
+  /** Kişinin göremediği şubelerin kimlikleri (yöneticide ve kafeye kilitli hesapta boş) */
   gizli: readonly string[];
   /** Şubesine kilitli personelin ve müdürün şubesi (`staffBranchLock`); yoksa null */
   kilit: string | null;
@@ -155,7 +163,8 @@ export interface GorunurSubeler {
  * Kişinin görebildiği şubeler (KP-56 kural b; seciciSubeleri, gorunmeyenSubeler): şubesine kilitli olmayan personel (şubesiz
  * ya da kafe şubesi pasif) mağaza ve yurt dışı şubesini seçicide de "Tümü"de de görmez, o şubelere yazamaz, kayıtlarını
  * açamaz. "Tümü"nün şube satırları ve şube soruları (kontrol listeleri), formun şubesi (`formBranch`) ve kimlikle açılan kayıt
- * (`staffBranchRefusal`) bununla kurulur. Yönetici, müdür ve kilitli personelde kütüğün kendisi
+ * (`staffBranchRefusal`) bununla kurulur. Mağazaya ya da yurt dışı şubesine kilitli müdür ve personel yalnız kendi şubesini
+ * görür. Yöneticide ve kafeye kilitli hesapta kütüğün kendisi
  */
 export async function gorunurSubeler(): Promise<GorunurSubeler> {
   const kutuk = await listBranches();
@@ -183,10 +192,11 @@ export async function gorunurKutuk(branches: readonly BranchRow[]): Promise<read
  * Kural b'nin yazım ve kayıt kapısı: kimlik kişinin göremediği şubeninse kullanıcının göreceği metin (`tur` "yazim": formun
  * şubesi; "kayit": kimliğiyle açılan kaydın şubesi), değilse null
  */
-export function gorunmeyenSubeRet(g: Pick<GorunurSubeler, "kutuk" | "gizli" | "kapsamli">, branchId: string | null | undefined, tur: "yazim" | "kayit"): string | null {
+export function gorunmeyenSubeRet(g: Pick<GorunurSubeler, "kutuk" | "gizli" | "kapsamli" | "kilit">, branchId: string | null | undefined, tur: "yazim" | "kayit"): string | null {
   if (!branchId || !g.gizli.includes(branchId)) return null;
-  // Kapsamlı yöneticiye kümesinin dışındaki şubenin adı da kimliği de söylenmez
-  if (g.kapsamli) return KAPSAM_METINLERI[g.kapsamli.dil][tur === "yazim" ? "YAZIM" : "KAYIT"];
+  // Kapsamlı yöneticiye kümesinin, mağazaya kilitli hesaba şubesinin dışındaki şubenin adı da kimliği de söylenmez
+  const dil = g.kapsamli?.dil ?? (g.kilit ? subeDili(g.kilit, g.kutuk) : null);
+  if (dil) return KAPSAM_METINLERI[dil][tur === "yazim" ? "YAZIM" : "KAYIT"];
   const ad = g.kutuk.find((b) => b.id === branchId)?.name ?? branchId;
   return tur === "yazim" ? gorunmeyenSubeyeYazilmazMetni(ad) : gorunmeyenSubeninKaydiMetni(ad);
 }
@@ -206,7 +216,7 @@ export async function staffBranchRefusal(_me: { role: string }, branchId: string
   const g = await gorunurSubeler();
   // Kapsamlı yönetici: önce kümesi (şubesiz kayıt yalnız işletme geneli de onunsa); metin şube adı ya da kimliği taşımaz
   if (g.kapsamli) return yoneticiSubeyiGorur(g.kapsamli.kisi, branchId) ? null : KAPSAM_METINLERI[g.kapsamli.dil].KAYIT;
-  return otherBranchError(branchId, g.kutuk, g.kilit) ?? gorunmeyenSubeRet(g, branchId, "kayit");
+  return gorunmeyenSubeRet(g, branchId, "kayit") ?? otherBranchError(branchId, g.kutuk, g.kilit);
 }
 
 /**

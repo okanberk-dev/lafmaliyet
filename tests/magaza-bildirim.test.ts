@@ -1,4 +1,4 @@
-// Mağaza belgelerinin "onay bekliyor" bildirimi (KP-53; src/lib/perakende/magaza-bildirim.ts): zilin satırları ve telefon
+// Mağaza belgelerinin "onay bekliyor" bildirimi (src/lib/perakende/magaza-bildirim.ts): zilin satırları ve telefon
 // bildiriminin metni, iki dilde; satırın kimliği sayıdan ve en yeni sürümden; para, beklenen, fark ve adet yok. Zilin
 // "yüklenemedi" satırı (src/lib/bell-failed.ts) ve ince katmanların bağlantısı kaynağıyla.
 import assert from "node:assert/strict";

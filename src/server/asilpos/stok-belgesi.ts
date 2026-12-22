@@ -174,7 +174,7 @@ async function bildirimiAl(tur: BildirimTuru, input: StokUcGirdisi, deps: Deps, 
       case "sonuc": {
         const d = g as SonucGovdesi;
         ({ tekrar } = await kasaSonucuYaz(branchId, { belge: d.belge, surum: d.surum, kasa: d.kasa, anahtar: d.anahtar, egitim: d.egitim, satirlar: d.satirlar, sayilmayanlar: d.sayilmayanlar, kasadaYok: d.kasadaYok, disarida: d.disarida }, db));
-        // Sayım onaya geldi (incelemede): yöneticilere ve mağazanın müdürüne telefon bildirimi (KP-53; yanıttan sonra, hata
+        // Sayım onaya geldi (incelemede): yöneticilere ve mağazanın müdürüne telefon bildirimi (yanıttan sonra, hata
         // fırlatmaz). Aynı sonucun yeniden gönderimi (`tekrar`) bildirmez
         if (!tekrar) magazaBelgesiniBildir({ tur: "sayim", belgeId: d.belge, subeId: branchId });
         break;

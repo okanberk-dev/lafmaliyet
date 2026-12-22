@@ -5,8 +5,7 @@ import { pdfFileName, weekParam } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
-import { currentPhysicalBranch, staffBranchLock } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
 import { renderShiftPdf } from "@/server/vardiya/pdf";
 import { loadShiftPresets } from "@/server/vardiya/presets";
@@ -14,24 +13,24 @@ import { loadShiftWeek, shiftBranches } from "@/server/vardiya/store";
 
 /**
  * Vardiya planının PDF'i (docs/VARDIYA.md › PDF): `?hafta=YYYY-AA-GG` (haftanın herhangi bir günü; yoksa bu hafta) ve
- * `?sube=` (yoksa panelde seçili şube; "Tümü"de Tuzla). Giriş yapmış herkes alır: yönetici ve şubesiz personel her
- * şubenin, şubesine kilitli personel yalnız kendi şubesinin planını. Dosya saklanmaz: her istekte kaydedilen plandan
- * yeniden çizilir, plan değişince PDF de değişir. Tutar ya da maliyet taşımaz.
+ * `?sube=` (yoksa panelde seçili şube; "Tümü"de Tuzla). Giriş yapmış herkes görebildiği şubenin (`gorunurSubeler`)
+ * planını alır: yönetici her şubenin, şubesiz personel kafelerin, şubesine kilitli personel yalnız kendi
+ * şubesinin. Dosya saklanmaz: her istekte kaydedilen plandan yeniden çizilir, plan değişince PDF de değişir. Tutar ya da maliyet taşımaz.
  */
 export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  // yönetici-kapsamı: sube şube kişinin kütüğünden aranır (listBranches), öbür şube "bulunamadı"
+  // yönetici-kapsamı: sube şube kişinin görebildiği kütükten aranır (gorunurSubeler), öbür şube "bulunamadı"
   const kapsamKapali = kapsamKapisi(user, "sube");
   if (kapsamKapali) return kapsamKapali;
   if (!user) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
   // Vardiya planı sahadakilerin (yönetici, müdür, personel; docs/ROLLER.md)
   if (!can(user.role, "kayit.yaz")) return Response.json({ error: "Bu planı göremezsiniz" }, { status: 403 });
   const params = request.nextUrl.searchParams;
-  const [branches, lock] = await Promise.all([listBranches(), staffBranchLock()]);
+  const { subeler, kilit: lock } = await gorunurSubeler();
   const wanted = params.get("sube");
   if (lock && wanted && wanted !== lock) return Response.json({ error: "Bu şubenin vardiya planını göremezsiniz" }, { status: 403 });
   const id = lock ?? wanted ?? (await currentPhysicalBranch()).id;
-  const branch = shiftBranches(branches).find((b) => b.id === id);
+  const branch = shiftBranches(subeler).find((b) => b.id === id);
   if (!branch) return Response.json({ error: "Şube bulunamadı" }, { status: 404 });
   const monday = weekParam(params.get("hafta"), todayTR());
   try {

@@ -15,7 +15,7 @@ import { after, before, describe, test } from "node:test";
 
 import { eq, inArray } from "drizzle-orm";
 
-import { DAY_CLOSED_TEXT, OTHER_BRANCH_TEXT } from "../src/lib/checklists";
+import { DAY_CLOSED_TEXT, kontrolDigestBox, OTHER_BRANCH_TEXT } from "../src/lib/checklists";
 import {
   ChecklistError,
   checkPhotoTarget,
@@ -25,6 +25,7 @@ import {
   loadChecklistDays,
   loadHistory,
   loadRunView,
+  loadTemplates,
   photoRun,
   writeAnswer,
   type AnswerInput,
@@ -344,6 +345,54 @@ describe("Kontrol listeleri: veritabanında yanıt yazımı", { skip: !URL && "K
       await checkPhotoTarget(db, { ...users.staff, lock: "tuzla" }, target, NOW, true);
     } finally {
       await db.update(s.checklistTemplates).set({ branchId: null }).where(eq(s.checklistTemplates.id, tid));
+    }
+  });
+
+  test("mağaza ve yurt dışı şubesi: bütün şubelerin (kafelerin) listesini devralmaz, eksik sayılmaz, dolduramaz; kendi listesi vardır", async () => {
+    const NAIROBI = `nairobi-${process.pid}`;
+    const YESTERDAY = "2026-10-21";
+    await db.insert(s.branches).values({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "modpos", sortOrder: 2 }).onConflictDoNothing();
+    await db.insert(s.branches).values({ id: NAIROBI, name: "Nairobi", kind: "fiziksel", posSource: "asilpos", sortOrder: 9, country: "KE", currency: "KES", locale: "en", businessType: "perakende", active: true });
+    const [own] = await db
+      .insert(s.checklistTemplates)
+      .values({ name: `Nairobi ${tag}`, schedule: "daily", opensAt: "08:00", dueAt: "11:00", branchId: NAIROBI, activeFrom: tr("2026-10-01T09:00"), sortOrder: 902 })
+      .returning({ id: s.checklistTemplates.id });
+    await db.insert(s.checklistItems).values({ templateId: own.id, label: "Doors locked", type: "check" });
+    const shared = [tid, adminOnly];
+    try {
+      const at = (branch: string) => ({ today: DAY, photos: true, branch });
+      // Mağaza seçiliyken yalnız kendi listesi; "Tümü"de ortak liste her kafenin satırı, mağazanın değil
+      assert.deepEqual((await loadChecklistDay(db, DAY, "admin", at(NAIROBI))).map((l) => l.templateId), [own.id]);
+      const all = await loadChecklistDay(db, DAY, "admin", at("hepsi"));
+      assert.deepEqual(all.filter((l) => l.templateId === adminOnly).map((l) => l.branchId), ["tuzla", "marina"]);
+      assert.deepEqual(all.filter((l) => l.branchId === NAIROBI).map((l) => l.templateId), [own.id]);
+      assert.ok(!(await loadTemplates(db, { branch: NAIROBI })).some((t) => shared.includes(t.id)));
+      assert.ok((await loadTemplates(db, { branch: "tuzla" })).some((t) => t.id === tid), "kafede bugünkü gibi");
+      const history = await loadHistory(db, YESTERDAY, DAY, "admin", at(NAIROBI));
+      assert.ok(history.every((d) => d.lists.every((l) => l.template.id === own.id)));
+      // Hatırlatma ve sabah e-postası: mağazanın satırı yalnız kendi listesi, kafelerin satırları aynı
+      const alerts = (await loadAlertLists(db, YESTERDAY, { today: YESTERDAY, photos: true })).filter((l) => [...shared, own.id].includes(l.templateId));
+      assert.deepEqual(alerts.filter((l) => l.branchId === NAIROBI).map((l) => l.templateId), [own.id]);
+      assert.deepEqual(alerts.filter((l) => l.templateId === tid).map((l) => l.branchId), ["tuzla", "marina"]);
+      const mail = async (branch: string) => JSON.stringify(kontrolDigestBox(YESTERDAY, (await loadChecklistDay(db, YESTERDAY, "admin", at(branch))).filter((l) => [...shared, own.id].includes(l.templateId)), false));
+      assert.ok(!(await mail(NAIROBI)).includes(`Deneme ${tag}`) && (await mail(NAIROBI)).includes(`Nairobi ${tag}`), await mail(NAIROBI));
+      assert.ok((await mail("tuzla")).includes(`Deneme ${tag}`), "kafenin satırı kalır");
+      // Yazım: ortak liste mağazanın kaydına yazılmaz (yönetici de); kendi listesi yazılır
+      const before = (await db.select().from(s.checklistRuns).where(eq(s.checklistRuns.branchId, NAIROBI))).length;
+      const otherList = new RegExp(OTHER_BRANCH_TEXT.slice(0, 20));
+      for (const who of [{ ...users.staff, lock: NAIROBI }, users.admin]) {
+        const me = { ...who, runBranch: { id: NAIROBI } };
+        await refused(writeAnswer(db, me, { templateId: tid, date: DAY, itemId: item.check, op: "ok" }, NOW, deps), otherList);
+        await refused(checkPhotoTarget(db, me, { templateId: tid, date: DAY, itemId: item.photo }, NOW, true), otherList);
+      }
+      assert.equal((await db.select().from(s.checklistRuns).where(eq(s.checklistRuns.branchId, NAIROBI))).length, before);
+      const [m] = await db.select({ id: s.checklistItems.id }).from(s.checklistItems).where(eq(s.checklistItems.templateId, own.id));
+      const done = await writeAnswer(db, { ...users.staff, lock: NAIROBI, runBranch: { id: NAIROBI } }, { templateId: own.id, date: DAY, itemId: m.id, op: "ok" }, NOW, deps);
+      assert.equal(done.run.branchId, NAIROBI);
+    } finally {
+      await db.delete(s.checklistRuns).where(eq(s.checklistRuns.templateId, own.id));
+      await db.delete(s.checklistTemplates).where(eq(s.checklistTemplates.id, own.id));
+      await db.delete(s.branches).where(eq(s.branches.id, NAIROBI));
     }
   });
 });

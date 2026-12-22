@@ -360,7 +360,7 @@ kanal dahil, onun şubeleri arasında).
 | Mağaza (perakende) | Kendi mağazasında tam: ürünler, alış maliyeti, içe aktarma ve geri alma, sayım, mal kabul, stok çıkışı, onay, iç depolar ve transfer |
 | Kullanıcılar, Maaşlar, Avanslar, Belgeler | Kendi şubelerinin müdür ve personeli. Yönetici hesabı görünmez; şubesiz personel yalnız işletme geneliyle |
 | İşletme geneli ekranlar: ürün kataloğu, hammaddeler, reçeteler, tedarikçiler ve cari, Paraşüt, vergi, nakit planı, komisyon; işletme geneli kayıtlar | Yalnız bütün Türk lirası şubeleri onunsa. Yeni bir Türk lirası şubesi açılınca o şube eklenene kadar kapanır |
-| Bütün şubelere uygulanan kayıtlar: şubesi seçilmemiş kapalı gün, ortak kontrol listesi, gider kategorileri, bildirim ve haftalık özet ayarları | Okur, değiştiremez ("Bu kayıt bütün şubelere uygulanıyor…"). Ortak listeyi kendi şubesinde doldurur |
+| Bütün şubelere uygulanan kayıtlar: şubesi seçilmemiş kapalı gün, ortak kontrol listesi, gider kategorileri, bildirim ve haftalık özet ayarları | Okur, değiştiremez ("Bu kayıt bütün şubelere uygulanıyor…"). Ortak listeyi kendi kafesinde doldurur (mağazada ortak liste yok) |
 | Yedek, veritabanı, dönem kapanışı, günlük işler, hata kaydı, fotoğraftan okuma ayarı, panel asistanı, sesli asistan, Claude bağlantısı, tutarlılık bulguları | Kapalı |
 | Bildirimler, e-postalar, zil | Kendi şubelerinin olayları; işletme geneli olan yalnız işletme geneli onunsa ([BILDIRIMLER.md](BILDIRIMLER.md#şubelerle-sınırlı-yöneticinin-adresi)) |
 | İşlem geçmişi | Kendi şubelerinin kayıtları ve kendi yaptığı şubesiz kayıtlar |
@@ -405,6 +405,31 @@ sorusundan önce uygulanır.
   `// yönetici-kapsamı: <sınıf> <neden>`. Kaynak taraması işaretsiz yeni satırda düşer; bekleyen listesi boştur ve boş kalır.
 - Şubesi boş olabilen her sütunun sınıfı `SUBESIZ_SINIF`'te yazılıdır (T: Türk lirası işletmesinin; G: bütün şubelere
   uygulanır, yazımı kapalı). Kayıtsız sütun G sayılır.
+
+## Mağaza ile kafelerin ayrılığı
+
+Mağaza (perakende) ve yurt dışı şubesi (`kimlikZorunlu`, `src/lib/sube-tipi.ts`) kafelerden ayrı bir işletmedir (22 Aralık
+2026, 0.132.0): **mağazanın hesapları kafelerin verisini, kafelerin şubesiz personeli mağazanınkini görmez.**
+
+| Kim | Kural |
+| --- | --- |
+| Mağazanın müdürü, personeli ve şube hesabı | Yalnız kendi şubesi. Kafelerin adı, kaydı, kişileri, tedarikçileri, ürün ve hammadde kataloğu ne ekranda ne yanıtta var; ret metni kafeyi söylemez (`gorunmeyenSubeRet`, `magazaKilidi`) |
+| Kafelerin şubesiz personeli | Mağaza ve yurt dışı şubesi seçicide, "Tümü"de, adreste ve dosyalarda yok (`gorunurSubeler`; [SUBE.md](SUBE.md#personel-hesabının-şubesi-16-kasım-2026) › kural b) |
+| Yalnız mağazayla sınırlı yönetici | [Şubelerle sınırlı yönetici](#şubelerle-sınırlı-yönetici) |
+| Bütün şubeleri gören yönetici | İkisi de; "Tümü"de mağazanın satırında kafelerin ortak listesi yok |
+
+Kafelerin ortak kayıtları mağazaya uygulanmaz ve mağazanın hesabına kapalıdır: "Bütün şubeler"in kontrol listesi
+([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md#şubeler-16-kasım-2026)), reçete ve yeni ürün önerisi, sayım listesine kalem
+eklemek ("Listeye ekle"), satışa kapalı ("Tükendi") işareti, sitenin siparişleri (`src/server/branch-features.ts` ›
+`magazaHesabinaKapali`; şubelerinde kafe olmayan sınırlı yöneticiye de kapalı). Mağazanın vardiyasına yalnız mağazanın
+hesapları yazılır ([VARDIYA.md](VARDIYA.md#ekran)); mağazanın kasa raporunda **Kasayı sayan** ve **Kime** de yalnız onlardır
+([KASA-RAPORU.md](KASA-RAPORU.md#teslim-defteri)). Mağazanın kontrol listesi hatırlatması da yalnız onlara gider
+([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md)). Şube başına alıcı seçen her bildirim ve e-posta şubenin ekibini `ekipSubeleri`
+(`src/lib/sube-tipi.ts`) ile ayırır.
+
+Yeni bir sayfa, uç ya da eylem şubeyi `listBranches`'ten değil `gorunurSubeler().subeler`'den (ad gerekiyorsa
+`gorunurKutuk`) okur. `tests/magaza-hesap-gorunurluk-db.test.ts` yeni sayfayı ve yeni eylemi (sayfaların
+yanındaki eylem dosyaları dahil) kendiliğinden süpürür; genel girdisi şemasına uymayan eyleme testte geçerli bir girdi yazılır.
 
 ## Kullanıcı yönetimi ve davet
 
@@ -542,6 +567,10 @@ oturumları kapanır (oturum sürümü).
   şube seçimi, mağaza, günlük işletme, hesaplar, para, bildirimler. `tests/yonetici-kapsami-sizinti-db.test.ts` panelin
   **bütün** sayfalarını iki kafe ve iki yurt dışı mağazasıyla çizer: sınırlı yöneticide öbür şubelerin izi, adı ve kimliği
   yok; asıl yönetici ile bütün şubeleri gören yönetici aynı veriyi görür; müdür ve personelde yalnız kendi şubesinin kaydı.
+- Mağaza ile kafelerin ayrılığı: `tests/magaza-hesap-gorunurluk-db.test.ts` (gerçek Postgres, aynı değişken). Mağazanın
+  müdürü, personeli, şube hesabı, yalnız mağazayla sınırlı yönetici ve kafelerin şubesiz personeli bütün sayfalardan, uçlardan,
+  zilden, müdürün asistan araçlarından ve sunucu eylemlerinden geçer; iki süpürme aynı aracı kullanır
+  (`tests/helpers/panel-supurmesi.ts`).
 - `tests/bildirim-alicilari-db.test.ts` (gerçek Postgres, `BILDIRIM_TEST_DATABASE_URL`): kasa ve sabah e-postasının
   alıcılarına müdür, personel ya da pasif hesabın adresi kaydedilmez; listedeyken müdüre indirilen hesap için
   Kullanıcılar uyarır, zil söyler, giriş e-postası listedeki adrese çevrilemez.

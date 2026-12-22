@@ -16,7 +16,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { turkiyeCihaziOf } from "@/lib/branch-settings/groups";
-import { bolumTipteAcik } from "@/lib/sube-tipi";
+import { bolumTipteAcik, kimlikZorunlu } from "@/lib/sube-tipi";
 import { mobilParaAcik } from "@/lib/branch-features";
 import { pavoView } from "@/lib/asilpos/bank-pos";
 import { dayDetailNotes } from "@/lib/asilpos/gun-ayrinti";
@@ -258,6 +258,8 @@ interface KasaView {
    * Mobil para). Verilmezse yok ("Tümü"nün şube bölümleri Türk lirası kasalarıdır)
    */
   mobilPara?: boolean;
+  /** Geç raporda teslim alanın adı elle yazılır mı: mağazanın ve yurt dışı şubesinin kasası (`kimlikZorunlu`). Verilmezse hayır */
+  elleTeslim?: boolean;
   /** Seçili kapsamın adı kasanın şubesi değilse ("Tümü", "laffogato.net"): form hangi şubeye yazdığını söyler */
   scopeLabel: string | null;
   /**
@@ -334,6 +336,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
     branch: many && own ? { id: own.id, name: own.name } : null,
     whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
     mobilPara: own ? mobilParaAcik(own) : false,
+    elleTeslim: own ? kimlikZorunlu(own) : false,
     scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches) : null,
     settings: "rapor-alicilari",
   };
@@ -454,8 +457,11 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // Tedarikçi ödemesine bağlı satırlar (docs/TEDARIKCILER.md "Hesap hareketleri"): yönetici satırda tedarikçiyi ve
   // önerileri görür, personel yalnız kilidi; personelin satır verisi beyaz listeyle kurulur (ödeme bağı gitmez)
   const ids = outs.map((o) => o.id);
+  // Tedarikçi kartları kafelerindir: mağazanın ve yurt dışı şubesinin kasasında adları önerilmez
+  const kasaSubesi = (await gorunurSubeler()).kutuk.find((b) => b.id === view.till);
+  const tedarikciOnerisi = !kasaSubesi || !kimlikZorunlu(kasaSubesi);
   const [linked, supplierNames, cariHints] = showForm
-    ? await Promise.all([cari ? Promise.resolve(new Set<number>()) : loadLinkedCashOuts(ids), loadSupplierNames(), cari && ekranParadaAcik("/panel/tedarikciler", para.birim) ? loadKasaCariHints(ids, today) : Promise.resolve({})])
+    ? await Promise.all([cari ? Promise.resolve(new Set<number>()) : loadLinkedCashOuts(ids), tedarikciOnerisi ? loadSupplierNames() : Promise.resolve([]), cari && ekranParadaAcik("/panel/tedarikciler", para.birim) ? loadKasaCariHints(ids, today) : Promise.resolve({})])
     : [new Set<number>(), [], {}];
   const adminCategoryRow = (o: (typeof outs)[number]) => o.categoryId !== null && !staffCats.has(o.categoryId);
   const hideName = (o: (typeof outs)[number]) => (adminCategoryRow(o) ? { ...o, categoryName: null } : o);
@@ -626,6 +632,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       blindCount={!admin && countState?.on ? { lock: lockOf(countState.rows) } : null}
       handoverAdmins={kimeAdmins}
       mobilPara={view.mobilPara === true}
+      elleTeslim={view.elleTeslim === true}
       // Kümülatif ve yazarkasa dışı tahsilat yalnız yöneticiye: personelin yükünde anahtarı da yok
       // yönetici-kapsamı: sube kasa kişinin şubesi (view.till)
       {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null, isAdmin(user.role), para) } : {})}
@@ -1113,6 +1120,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         others={request.others}
         carry={chain.prev && !prevBlind ? { date: chain.prev.date, amount: chain.prev.carry } : null}
         counters={counters}
+        elleTeslim={view.elleTeslim === true}
         photoUi={{ storage: storage.available, reading: ai.state, admin: false, me: user.name }}
         prevOkcZ={prevOkc.z}
         asilpos={formAsilposDay(asilposState.day)}

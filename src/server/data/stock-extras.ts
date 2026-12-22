@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 
 import { extrasBase } from "@/app/panel/sayim/logic";
@@ -9,6 +9,19 @@ import { schema as s } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+/**
+ * İş türü ya da para birimi bu şubeninkinden başka olan şubeler (alt sorgu): ek kalemin fiyat geçmişi onlardan okunmaz, bir
+ * işletmenin fiyatı öbürünün para birimindeki satıra taşınmaz
+ */
+export function baskaIsletmeninSubeleri(tx: Tx, branch: string) {
+  const b = s.branches;
+  const kendi = (col: typeof b.currency | typeof b.businessType) => sql`(select ${col} from ${b} where ${b.id} = ${branch})`;
+  return tx
+    .select({ id: b.id })
+    .from(b)
+    .where(or(ne(b.currency, kendi(b.currency)), ne(b.businessType, kendi(b.businessType))));
+}
 
 /** Ek kalemler formun gördüğünden farklıysa (arada başkası kaydetti) */
 export const EXTRAS_CHANGED_MESSAGE =

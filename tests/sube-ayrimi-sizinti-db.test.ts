@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -266,5 +266,38 @@ describe("şube ayrımı parça 2: sızıntılar veritabanında", { skip: !SERVE
     assert.deepEqual((await loadLossSummary("2026-11", 1, now))?.branches.map((b) => b.id), ["tuzla", "marina"]);
     await signIn("online");
     assert.equal(await loadLossSummary("2026-11", 1, now), null);
+  });
+
+  test("vardiya: kafelerin şubesiz personeline mağazanın planı PDF olarak yok (404), Bugün'ün satırında sayılmaz; yönetici ve mağazanın hesabı görür", async () => {
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("../src/app/api/vardiya/pdf/route");
+    const { todayShifts } = await import("../src/server/vardiya/store");
+    const { businessDate } = await import("../src/lib/cash-report");
+    const { kisiDeposu } = await import("../src/server/auth/istek-tutucusu");
+    await db.insert(s.branches).values({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 5, country: "KE", currency: "KES", locale: "en", businessType: "perakende" });
+    const kisi = async (name: string, branchId: string | null) => (await db.insert(s.users).values({ name, email: `${name}@ornek.com`, role: "staff", branchId, passwordHash: "x" }).returning({ id: s.users.id }))[0].id;
+    const [subesiz, satici] = [await kisi("subesiz", null), await kisi("satici", "nairobi")];
+    for (const b of ["tuzla", "marina", "nairobi"]) await db.insert(s.shifts).values({ date: businessDate(), branchId: b, personRef: `n:${b}`, personName: `Kişi ${b}`, kind: "work", startMin: 600, endMin: 900 });
+    try {
+      const olarak = async <T>(id: number, secim: string, is: () => Promise<T>) => {
+        jar = new Jar();
+        const [u] = await db.select().from(s.users).where(eq(s.users.id, id));
+        await dal.startSession(u);
+        jar.set(BRANCH_COOKIE, secim);
+        return kisiDeposu.run({}, is);
+      };
+      const durum = (id: number, sube: string) => olarak(id, ALL_BRANCHES, async () => (await GET(new NextRequest(`http://localhost/api/vardiya/pdf?sube=${sube}`))).status);
+      const bugun = (id: number, secim = ALL_BRANCHES) => olarak(id, secim, async () => (await todayShifts()).map((x) => x.name.replace("Kişi ", "")).sort());
+      assert.deepEqual([await durum(subesiz, "nairobi"), await durum(subesiz, "tuzla"), await durum(ids.ali, "nairobi"), await durum(satici, "nairobi")], [404, 200, 200, 200]);
+      assert.equal(await durum(satici, "tuzla"), 403, "şubesine kilitli hesap: her öbür kimlikte aynı ret");
+      assert.deepEqual(await bugun(subesiz), ["marina", "tuzla"]);
+      assert.deepEqual(await bugun(subesiz, "nairobi"), ["marina", "tuzla"], "çerez mağazayı seçemez");
+      assert.deepEqual(await bugun(ids.ali), ["marina", "nairobi", "tuzla"]);
+      assert.deepEqual(await bugun(satici), ["nairobi"]);
+    } finally {
+      await db.delete(s.shifts);
+      await db.delete(s.users).where(inArray(s.users.id, [subesiz, satici]));
+      await db.delete(s.branches).where(eq(s.branches.id, "nairobi"));
+    }
   });
 });

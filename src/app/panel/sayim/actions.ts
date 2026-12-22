@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, notInArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -11,11 +11,13 @@ import { attempt, UserError, zMonth, zText } from "@/server/actions/util";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { areaScope, formCountBranch, withBranchScope } from "@/server/branch-scope";
+import { kafeIsiKapisi } from "@/server/branch-features";
 import { listBranches } from "@/server/branches";
 import { countItemSchema, createCountItem } from "@/server/data/count-item";
-import { lockExtras } from "@/server/data/stock-extras";
+import { baskaIsletmeninSubeleri, lockExtras } from "@/server/data/stock-extras";
 import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 import { paraKaydiKilidi } from "@/server/para";
 import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
@@ -29,13 +31,16 @@ const addSchema = countItemSchema.extend({ branchId: zFormBranch });
  * personel yalnız sayımını değiştirebildiği ayda ekler, aynı ad eklenmez, kalem gösterilen aydan itibaren listede,
  * paket fiyatı isteğe bağlı (yazılmazsa 0; ikisinde de "Tahmini"; yazılan fiyat fiyat geçmişinin başlangıcı olur, zam
  * uyarısı onu taban saymaz; yönetici Hammaddeler'den düzeltince başlangıç düzelir). Kalem işletme genelidir; aynı adlı
- * ek kalem uyarısı formun gösterdiği şubenin listesine bakar (`branchId`, formCountBranch).
+ * ek kalem uyarısı formun gösterdiği şubenin listesine bakar (`branchId`, formCountBranch). Liste kafelerin ortak
+ * listesidir: mağazanın hesabına ve kafesi olmayan sınırlı yöneticiye kapalı (kafeIsiKapisi), şubenin ekranı da açık olmalı.
  */
 export async function addCountItem(input: z.input<typeof addSchema>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
+    await kafeIsiKapisi();
     const { branchId, ...data } = addSchema.parse(input);
     const sube = await formCountBranch(branchId);
+    await ekranAcikOlmali("/panel/sayim", sube);
     // Mühürlü stok dönemini kapatan ay (personel): denetim çekirdekte (createCountItem), şube kapsamı `sube`
     const created = await withBranchScope(sube, () => createCountItem(me, data, "sayim"));
     await logActivity(me, "Sayım listesine eklendi", countItemLogDetail({ ...created, countUnit: data.countUnit }));
@@ -61,7 +66,8 @@ export async function addCountItem(input: z.input<typeof addSchema>) {
  * fiyatlı satır personelce silinemez. Liste sayım gibi şube başına (docs/SUBE.md): formun gösterdiği şubenin listesi
  * okunur ve yazılır (`branchId`, formCountBranch: gönderim anındaki seçim değil; şubesine kilitli personelde yalnız kendi
  * şubesi). Göndermeyen eski sekmede seçili fiziksel şube ("Tümü" ya da online kanal seçiliyken Tuzla). Öbür şubenin
- * kalemi eşlenmez, ezilmez, silinmez (21 Kasım denetimi #19/#24).
+ * kalemi eşlenmez, ezilmez, silinmez (21 Kasım denetimi #19/#24). Stok sayımı kapalı olan şubeye yazılmaz (saveStockCounts
+ * gibi); fiyat geçmişi yalnız aynı işletmenin aynı para birimli şubelerinden okunur.
  */
 export async function saveStaffStockExtras(month: string, extras: { name: string; unit: string; qty: number }[], base?: string, branchId?: string | null) {
   return attempt(async () => {
@@ -79,6 +85,8 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
     return withBranchScope(sube, async () => {
       const db = getDb();
       const buSube = and(eq(s.stockExtras.month, m), eq(s.stockExtras.branchId, sube));
+      // Formun şubesinde ekran kapalıysa yazılmaz (saveStockCounts gibi)
+      await ekranAcikOlmali("/panel/sayim", sube);
       // Yeni kalemin fiyatı: Stok değeri alanının şube kipinde önce sayılan şubenin geçmişinden (şube ayrımı parça 5),
       // firma kipinde (alan "Tümü" döner) bütün şubelerin son fiyatı
       // şube-ayrımı: alan.stok_degeri
@@ -96,8 +104,12 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
         if (sealedIssue) throw new UserError(sealedIssue);
         // Aynı anda tek kayıt; formun gördüğü liste değiştiyse yazılmaz (yöneticinin kaydıyla aynı kapı)
         const existing = await lockExtras(tx, m, sube, b);
-        // Fiyat geçmişi bütün şubelerden; şube kipinde şubenin kendi son fiyatı önce, yoksa öbür şubenin
-        const history = await tx.select().from(s.stockExtras).where(lt(s.stockExtras.month, m));
+        // Fiyat geçmişi işletmenin bütün şubelerinden (kafeler); şube kipinde şubenin kendi son fiyatı önce, yoksa öbür şubenin.
+        // İş türü ya da para birimi başka olan şubenin fiyatı taşınmaz
+        const history = await tx
+          .select()
+          .from(s.stockExtras)
+          .where(and(lt(s.stockExtras.month, m), notInArray(s.stockExtras.branchId, baskaIsletmeninSubeleri(tx, sube))));
         const res = planStaffExtras(existing, data, history, prefer);
         if (!res.ok) throw new UserError(res.error);
         const { updates, deletes, inserts } = res.plan;

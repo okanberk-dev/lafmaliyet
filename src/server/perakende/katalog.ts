@@ -241,7 +241,7 @@ export async function subeKilitle(tx: Tx, subeId: string, kilit: "share" | "no k
 
 /**
  * Kapı: yetenek, şubesiz kişi (KP-56: şube okunmadan, kendi cümlesiyle), "Tümü", şube, kişinin şubesi, iş türü; yazımda şube
- * açık olmalı. Müdür başka şubenin kataloğunu hiçbir yoldan okuyamaz (yalnız şubenin adını görür: hangi şubede olduğunu
+ * açık olmalı. Müdür başka mağazanın kataloğunu hiçbir yoldan okuyamaz (yalnız mağazanın adını görür: hangi şubede olduğunu
  * söyleyen cümle). Şubelerle sınırlı yönetici (docs/ROLLER.md) kümesinin dışındaki şubede, şube okunmadan ve adı söylenmeden
  * reddedilir
  */
@@ -258,6 +258,8 @@ export async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim:
   if (!sube) throw new UserError("Şube bulunamadı");
   // yönetici-kapsamı: muaf müdürün ve personelin kuralı; yönetici yukarıda denetlendi
   if (!isAdmin(kisi.role) && !magazayiGorur(kisi, sube.id)) {
+    // Kafenin adı mağazanın hesabına söylenmez (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı)
+    if (isTuruOf(sube.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
     const kendi = kisi.branchId ? await subeOku(db, kisi.branchId) : null;
     throw new UserError(kendi ? `Bu katalog ${sube.name} şubesinin; hesabınız ${kendi.name} şubesinde` : KATALOG_SUBESIZ);
   }

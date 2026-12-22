@@ -236,5 +236,9 @@ describe("e-postanın markası, veritabanında", { skip: !SERVER_URL && "EPOSTA_
     assert.ok(magaza.length > 0 && kafe.length > 0, `iki şubeye de gitti: ${giden.map((g) => g.to[0]).join(", ")}`);
     for (const g of magaza) markasiz(g, g.to[0]);
     for (const g of kafe) kafeMarkali(g, g.to[0]);
+    // Plan yokken liste şubesinin ekibine: mağazanınki kafelerin (şubesiz) personeline, kafeninki mağazaya gitmez
+    assert.ok(kafe.some((g) => subesi.get(g.to[0]) === null), "şubesiz personel kafenin listesini alır");
+    for (const g of kafe) assert.doesNotMatch(JSON.stringify(g), /Mağaza açılışı/i, g.to[0]);
+    for (const g of magaza) assert.doesNotMatch(JSON.stringify(g), /Kafe açılışı/i, g.to[0]);
   });
 });

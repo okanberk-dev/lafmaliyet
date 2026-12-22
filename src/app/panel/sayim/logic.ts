@@ -9,7 +9,7 @@ import { closingLayers, layersValue, type StockLayer } from "@/lib/calc/fifo";
 export { invoiceLayer, layerText } from "@/lib/calc/fifo";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
-import { DEFAULT_SETTINGS } from "@/lib/constants";
+import { DEFAULT_SETTINGS, type Role } from "@/lib/constants";
 import { dateTimeTR, monthLabel, num, tl, type ParaBicimi } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
 import { isLastDayOfMonth } from "@/lib/reminders";
@@ -885,10 +885,14 @@ export function monthEndCountPushes(day: string, counts: readonly BranchCount[],
 /**
  * Şubenin ay sonu bildirimini kim alır: şubesi olmayan (yönetici, "Bütün şubeler" personeli), o şubenin personeli ve
  * şubesi kapanmış (kilidi kalkmış) personel. Başka açık şubenin personeline gitmez (docs/SUBE.md › Personel hesabının
- * şubesi).
+ * şubesi). Ekibi kendisine kilitli şubenin (`ekipSubeleri`: mağaza ve yurt dışı şubesi) bildirimi yalnız onun hesaplarına
+ * ve yöneticiye gider: kafelerin şubesiz personeli o şubeyi görmez (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı).
  */
-export function countPushReaches(userBranch: string | null, branchId: string, open: readonly string[]): boolean {
-  return userBranch === null || userBranch === branchId || !open.includes(userBranch);
+export function countPushReaches(user: { role: Role; branchId: string | null }, branchId: string, open: readonly string[], ekipSubeleri: ReadonlySet<string> = new Set()): boolean {
+  // yönetici-kapsamı: sube şubelerle sınırlı yöneticiyi çağıran eler (yoneticiSubeyiGorur)
+  if (ekipSubeleri.has(branchId) && user.role !== "admin") return user.branchId === branchId;
+  // yönetici-kapsamı: sube kafelerin şubesiz personeli; yöneticiyi çağıran eler (yoneticiSubeyiGorur)
+  return user.branchId === null || user.branchId === branchId || !open.includes(user.branchId);
 }
 
 /**
