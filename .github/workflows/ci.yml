@@ -30,15 +30,16 @@ jobs:
     runs-on: ubuntu-latest
     # Son koşular 14-15 dakika sürüyordu (28 Kasım 2026); sınıra takılan koşu yarıda iptal olur. Pay bırakıldı. 13 Aralık
     # 2026: ana dalda 21 dakika, mağaza dallarında 25'e dayandı (veritabanı testleri sırayla ~15 dk) ve sınırda iptal
-    # oldu; sınır 40 dakika. 22 Aralık 2026: veritabanı testleri 27 dakika sürdü, derleme sınırda kesildi; sınır 60 dakika
-    timeout-minutes: 60
+    # oldu; sınır 40 dakika. 22 Aralık 2026: veritabanı testleri 27 dakika sürdü, derleme sınırda kesildi; o testler ayrı
+    # işe (veritabani, dört parça) geçti
+    timeout-minutes: 40
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       DATABASE_URL: postgres://ci:ci@localhost:5432/ci
       AUTH_SECRET: ci-yer-tutucu-oturum-anahtari-canlida-kullanilmaz
       APP_URL: https://ladmin.laffogato.net
-    # Veritabanı testleri için geçici Postgres 16 (yalnız bu iş boyunca yaşar). DATABASE_URL'deki "ci" veritabanı
-    # açılmaz: derleme yine hiçbir veritabanına dokunmaz; testler yalnız TEST_DATABASE_URL'i görür.
+    # Personel sızıntı taraması için geçici Postgres 16 (yalnız bu iş boyunca yaşar). DATABASE_URL'deki "ci" veritabanı
+    # açılmaz: derleme yine hiçbir veritabanına dokunmaz.
     services:
       postgres:
         image: postgres:16
@@ -106,14 +107,6 @@ jobs:
       - name: Testler
         run: npm test
 
-      # `npm test` veritabanı testlerini atlar (değişkenleri yok); burada hepsi geçici Postgres'te sırayla koşar
-      # (scripts/test-db.ts: migration'lar, tohum, dosya başına süre sınırı).
-      - name: Veritabanı testleri
-        run: npm run test:db
-        env:
-          TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/test
-          TEST_DB_FILE_TIMEOUT_MS: "120000"
-
       - name: Derleme (next build)
         run: npx next build
 
@@ -125,6 +118,51 @@ jobs:
         run: npx tsx scripts/ci/personel-sizinti-ci.ts
         env:
           SIZINTI_DATABASE_URL: postgres://ci:ci@localhost:5432/sizinti
+
+  # `npm test` veritabanı testlerini atlar (değişkenleri yok); burada hepsi geçici Postgres'te koşar (scripts/test-db.ts:
+  # migration'lar, tohum, dosya başına süre sınırı). Dosyalar bir veritabanında sırayla koşmak zorunda olduğundan (birbirinin
+  # satırını görürler) dört parça dört ayrı makinede, her biri kendi Postgres'inde: sırayla ~25, parça parça ~8 dakika
+  veritabani:
+    name: Veritabanı testleri (${{ matrix.parca }})
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '(#')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: ["1/4", "2/4", "3/4", "4/4"]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+      AUTH_SECRET: ci-yer-tutucu-oturum-anahtari-canlida-kullanilmaz
+      APP_URL: https://ladmin.laffogato.net
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Bağımlılıklar
+        run: npm ci --no-audit --no-fund
+      - name: Veritabanı testleri
+        run: npm run test:db -- --parca=${{ matrix.parca }}
+        env:
+          TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/test
+          TEST_DB_FILE_TIMEOUT_MS: "120000"
 
   # Sahibin kuralı: commit iletisinde ve PR açıklamasında yapay zekâ izi olmaz (KALANLAR.md §2). Yalnız PR'da koşar,
   # depoyu indirmez: PR'ın commit'lerini (ileti, yazar, committer) ve güncel başlığıyla açıklamasını GitHub API'den
