@@ -134,10 +134,12 @@ const personelInput = z
       rol: z.enum(ILK_PERSONEL_ROLLERI.map((r) => r.rol) as [IlkPersonelRolu, ...IlkPersonelRolu[]], { message: "Rol tanınmadı" }),
       ad: z.string().max(200),
       pin: z.string().max(20),
+      // Kasadaki dili (isteğe bağlı; docs/ASILPOS.md › İlk personel)
+      dil: z.enum(["tr", "en"]).optional(),
     }),
   )
   .max(ILK_PERSONEL_ROLLERI.length)
-  .transform((list) => list.map((p) => ({ rol: p.rol, ad: p.ad.trim(), pin: p.pin.trim() })));
+  .transform((list) => list.map((p) => ({ rol: p.rol, ad: p.ad.trim(), pin: p.pin.trim(), ...(p.dil ? { dil: p.dil } : {}) })));
 
 /** İlk personeli denetler (boş liste: bölüm boş bırakıldı) */
 function checkPersonel(list: IlkPersonel[]): IlkPersonel[] {

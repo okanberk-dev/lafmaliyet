@@ -374,7 +374,7 @@ test("bağlantı ucu: stok alanı şubenin satırından karar verilerek ve en so
   assert.equal((route.match(/getBranch\(/g) ?? []).length, 1, "şube bir kez okunur");
   assert.match(route, /const stok = await baglantiStok\(db, branch\);/);
   assert.match(route, /if \(stokSubesi\(branch\)\) after\(\(\) => noteKasaStok\(db, branchId, stokSeviyesiCoz\(url\.searchParams\.get\("stok"\)\)\)\);/);
-  assert.match(route, /\.\.\.\(profil \? \{ profil \} : \{\}\), \.\.\.\(stok \? \{ stok \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  assert.match(route, /\.\.\.\(profil \? \{ profil \} : \{\}\), \.\.\.\(stok \? \{ stok \} : \{\}\), \.\.\.\(kisiler \? \{ kisiDilleri: kisiler \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   assert.match(route, /import \{ baglantiStok, noteKasaStok, stokSubesi \} from "@\/server\/perakende\/stok-kasa";/);
   // Günlük satırı ve özet stok bilmez (Tuzla ve Marina'nın günlük satırı aynı)
   const log = route.slice(route.indexOf("console.info("), route.indexOf(");", route.indexOf("console.info(")));
