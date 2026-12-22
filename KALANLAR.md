@@ -1,15 +1,34 @@
-# Kalanlar (22 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (23 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §0'ın başındaki "Güncel durum
-(22 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
+(23 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
 (§2). Tarihçe burada tutulmaz: git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir
 (çelişkide günlüğün en yeni satırı geçerli).
 
 ## 0. Nasıl devam edilir
 
-### Güncel durum (22 Aralık 2026)
+### Güncel durum (23 Aralık 2026)
 
-**Dalda, birleşmeyi bekliyor: `magaza-yardim` (0.137.0, göç yok).** Mağazanın kendi Yardım'ı: yönetici mağaza seçiliyken,
+**Ana dal 0.138.1'de** (23 Aralık; göç 0152'ye kadar). 22 ve 23 Aralık'ta girenler: #586–#595 zinciri (0.124.0, tablosu
+aşağıda) ve şunlar:
+
+| PR | Sürüm | Ne |
+| --- | --- | --- |
+| #596 | 0.125.0 | Mağaza ve yurt dışı şubesinin kendi Uzaktan anahtarı ve e-posta markası |
+| #597 | 0.127.0 | Mağazada iç depolar ve depo transferi (0.126.0, göç 0148), telefonla okutma (0.127.0) |
+| #598 | 0.129.0 | Yurt dışı mağazasının Satışlar sayfası (0.128.0), stok uyarıları, açılış sayımı ve konsolda kasa eşleştirmesi |
+| #599 | 0.130.0 | Yönetici seçilen şubelerle sınırlanabilir, şubenin içinden yönetici davet edilir (göç 0149, 0150) |
+| #600 | 0.131.0 | Kataloğda olmayan barkod okutulur, ürün tanıtılınca kendiliğinden eşlenir (göç 0151); sınırlı yönetici düzeltmeleri |
+| #601 | 0.132.0 | Mağaza ile kafelerin hesapları birbirinin verisini görmez |
+| #602 | 0.133.0 | Mağazada ürün adıyla ve rengiyle arama |
+| #603 | 0.134.0 | Mağazanın kasa raporu açılış gününden başlar, ekranı şubeye uyar |
+| #604 | yok | CI'da veritabanı testleri dört paralel parçada |
+| #606 | 0.136.0 | Onaylar ve Teslim defteri mağazada ve yurt dışı şubesinde, şubenin parasıyla |
+| #605 | 0.137.0 | Mağazanın kendi Yardım'ı, şubenin dilinde |
+| #607 | 0.138.0 | Mal kabule çeki listesini dosyadan ekleme (göç 0152, yalnız dizin) |
+| sonra | 0.138.1 | Müdürün uyarı kartında kapattığı ses ve seçtiği hoparlör uyarıya işler |
+
+**Mağazanın Yardım'ı (#605, 0.137.0).** Mağazanın kendi Yardım'ı: yönetici mağaza seçiliyken,
 müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §17). Özellik kataloğunda
 `varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı aynı
 (`tests/fixtures/yardim-kafe.golden.json`; menü ya da kafenin Yardım'ı bilerek değişince `tests/helpers/yardim-sabit.ts`'teki
@@ -17,34 +36,24 @@ komutla yenilenir). Kalanlar: menü, Bugün, Kontrol listeleri ve Vardiya İngil
 adları İngilizcesiyle değişir ve "menü adları" sorusu kalkar; Yardım'ın sayfa başlığı o işle birlikte çevrilir; kasada bir düğmenin
 adı değişince Yardım'daki adı ve testteki liste (`KASA_ADLARI`) elle güncellenir.
 
-**Ana dal 0.129.0'da** (22 Aralık 12:18; göç 0148'e kadar). 22 Aralık'ta dört giriş oldu: #586–#595 zinciri (0.124.0, tablosu
-aşağıda) ve şu üçü:
-
-| PR | Sürüm | Ne |
-| --- | --- | --- |
-| #596 | 0.125.0 | Mağaza ve yurt dışı şubesinin kendi Uzaktan anahtarı ve e-posta markası |
-| #597 | 0.127.0 | Mağazada iç depolar ve depo transferi (0.126.0, göç 0148), telefonla okutma (0.127.0) |
-| #598 | 0.129.0 | Yurt dışı mağazasının Satışlar sayfası (0.128.0), stok uyarıları, açılış sayımı ve konsolda kasa eşleştirmesi |
-
-**Dalda, birleşmeyi bekliyor: `yonetici-sube-kapsami` (0.130.0, göç 0149 ve 0150, yalnız ekleme).** Yönetici seçilen şubelerle
+**Yönetici şube kapsamı (#599, 0.130.0).** Yönetici seçilen şubelerle
 sınırlanır; Konsol › Şubeler ve kasalar › şube › "Şubenin yöneticileri" şubenin içinden yönetici davet eder, "Yönetici ekle"
-"Bütün şubeler" ya da "Seçili şubeler" sorar. Kural `docs/ROLLER.md` › Şubelerle sınırlı yönetici. Birleşince kimse sınırlı
-değildir, davranış aynıdır: sınırlamayı sahip yapar (§5). Bilinçli tek değişiklik: Türk lirası şubelerinin hepsi tek tek
-seçilmiş bildirim adresi, yurt dışı şubesinin belgesini ve isteğini artık almaz. Birleşmeden önce uçta tam takım ve
-`next build` koşulur. Dalın eski göç numarasıyla (0148) kurulmuş bir yerel deneme veritabanı varsa silinip yeniden kurulur.
+"Bütün şubeler" ya da "Seçili şubeler" sorar. Kural `docs/ROLLER.md` › Şubelerle sınırlı yönetici. Sınırlamayı sahip
+yapar (§5); o ana dek kimse sınırlı değildir, davranış aynıdır. Bilinçli tek değişiklik: Türk lirası şubelerinin hepsi tek tek
+seçilmiş bildirim adresi, yurt dışı şubesinin belgesini ve isteğini artık almaz.
 
-**Dalda, birleşmeyi bekliyor: `magaza-onaylar-teslim` (PR #606, 0.136.0, göç yok; M-P6).** Onaylar ve Teslim defteri her kartı ve satırı
+**Onaylar ve Teslim defteri (#606, 0.136.0).** Onaylar ve Teslim defteri her kartı ve satırı
 şubesinin para biriminde yazar, farklı para birimleri hiçbir yerde toplanmaz (Teslim defteri "Tümü"de para birimi başına ayrı
 toplam). Personelin kasa, kasadan çıkan, kapalı gün ve zayi istekleri yabancı şubede de gönderilir; mağazanın sabah
 e-postasına kendi "Onay bekleyenler"i eklendi. Kural `docs/ONAYLAR.md` ve `docs/PARA-BICIMI.md` › Dönüşen ekranlar; test
 `tests/onaylar-para-db.test.ts`. Kasa düzeltmesi ve geç rapor isteği mobil parayı (M-Pesa) da taşır; karar bekleyen tutarlı istek
 şubenin para birimini kilitler (`tests/kasa-mobil-istek-db.test.ts`, `tests/para-kaydi-kilidi-db.test.ts`). Bıraktığı: iki sayfanın ve isteklerin Türkçe metinlerinin mağazanın
-dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli). Tam takım PR'da geçti. Paraya dokunur: birleşmeden önce
-bağımsız inceleme.
+dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 `yonetici-sube-kapsami` diliminin bıraktıkları (her biri ayrı iş):
 
-1. **Öncelikli, kasa deposu:** AsilPOS Uzaktan üyeliğinde üye başına şube seçimi (üyenin görebildiği kasalar).
+1. Kasa deposu: AsilPOS Uzaktan üyeliğinde üye başına şube seçimi bitti (kasa 0.93.0, Erişim › kişinin "Şubeler"i); kimin
+   hangi kasayı göreceğini sahip seçer.
 2. Panel asistanı, sesli asistan ve Claude bağlantısının şubelerle sınırlı yöneticiye açılması: araç katmanı kişinin
    şubelerinden okumalı.
 3. Şube başına dönem kapanışı (bugün ay bütün şubeler için kilitlenir).
@@ -147,17 +156,20 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
 - Madame Coco'nun ürün adları ve renkleri tedarikçi dosyasındaki gibi kalır, çevrilmez. Ürünleri sahip canlıya yükledi.
 - "Her şeyi kalan önerdiğin gibi yap, soruları kendin cevapla."
 
-**Süren (22 Aralık):**
-- `yonetici-sube-kapsami`: bitti, birleşmeyi bekliyor (yukarıda).
-- Telefonla okutma, iç depolar, mağazanın bağlantı ve e-posta ayarları ana dalda (#596, #597). İç depolar kasanın sözleşme
-  seviyesi 3'ünü ister: kasa güncellenmeden panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi
-  `docs/BARKOD.md`'de.
-- `magaza-gorunurluk` (0.132.0, göç yok): mağaza hesaplarının görünürlük taraması bitti, birleşmeyi bekliyor. Mağazanın
-  hesapları kafeleri, kafelerin şubesiz personeli mağazayı görmez; "Bütün şubeler"in kontrol listesi kafelerindir, mağazanın
-  vardiyasına ve kasa raporunun kişilerine yalnız mağazanın hesapları yazılır (`docs/ROLLER.md` › Mağaza ile kafelerin ayrılığı). Bilinçli fark: yöneticinin
-  "Tümü"sünde ve sabah e-postasında mağazanın kafe listesi satırı kalkar. Mağazanın kendi açılış ve kapanış listesini
-  yönetici Kontrol listeleri › Listeler'de şube olarak mağazayı seçerek yazar.
-- Sonra: kalan mağaza dilimleri ve kişiye bağlı dil.
+**Süren (23 Aralık):**
+- Dalda: `dil-altyapi` (kişiye bağlı dilin altyapısı ve menü), `magaza-etiket` (barkod ve fiyat etiketi).
+- Sonra: panel ekranlarının kişinin diline çevrilmesi (`docs/` altındaki dil belgesi `dil-altyapi` ile gelir), kritik stok
+  sınırının ürün başına ayarlanması (göç ister).
+
+**Bitenlerin bilinen sınırları:**
+- İç depolar kasanın sözleşme seviyesi 3'ünü ister: kasa güncellenmeden panelde yer seçimi ve transfer açılmaz. Gerçek
+  telefonda deneme listesi `docs/BARKOD.md`'de.
+- Mağaza hesaplarının görünürlüğü `docs/ROLLER.md` › Mağaza ile kafelerin ayrılığı. Bilinçli fark: yöneticinin "Tümü"sünde ve sabah
+  e-postasında mağazanın kafe listesi satırı yok. Mağazanın kendi açılış ve kapanış listesini yönetici Kontrol listeleri ›
+  Listeler'de şube olarak mağazayı seçerek yazar.
+- Mal kabule dosyadan ekleme `docs/MAGAZA-STOK.md` §12: bilinmeyen barkod okutmadaki gibi ürününü bekler, aynı dosya ikinci kez
+  eklenmez. Dosyanın tek satırı ekranda geri alınmaz; dosyanın tamamı geri alınıp düzeltilir. Yanıtı kaybolan okutma dört
+  belge türünde de bir kez sayılır (testli).
 
 **Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
 `icgoru-gider-sicramasi`, `karaoke-gelmedi` (para), `mudur-ekibe-hatirlatici`; asistan `as1-8-kalici-izin-hafiza`,

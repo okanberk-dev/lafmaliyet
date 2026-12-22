@@ -216,7 +216,8 @@ function dosyalar(dizin: string): string[] {
 /** Sayfanın (ya da içe aktardığı _fis dosyasının) mağaza kapısı ve yeteneği */
 function sayfaKapisi(dosya: string): Capability {
   let kaynak = read(dosya);
-  const fis = /from "(?:\.\.\/)+_fis\/(\w+)"/.exec(kaynak);
+  // Ortak sayfa gövdeleri (_fis/ortak.ts sayfa değil: ondan yalnız yardımcı alan sayfanın kapısı kendinde)
+  const fis = /from "(?:\.\.\/)+_fis\/(belge|liste|yeni)"/.exec(kaynak);
   if (fis) kaynak = read(`src/app/panel/magaza/_fis/${fis[1]}.tsx`);
   const m = /\b(magazaKapisi|urunKapisi)\(("[\w.]+")?\)/.exec(kaynak);
   assert.ok(m, `${dosya}: mağaza kapısı yok`);
@@ -238,7 +239,7 @@ test("kaynak: her mağaza sayfası tablodaki ekran satırının yeteneğiyle kap
   }
 });
 
-const EYLEM_DOSYALARI = ["stok-belgesi", "magaza-sayim", "magaza-sayim-dosya", "magaza-urun", "magaza-ice-aktarma", "magaza-depo"].map((d) => `src/server/actions/${d}.ts`);
+const EYLEM_DOSYALARI = ["stok-belgesi", "magaza-sayim", "magaza-sayim-dosya", "magaza-mal-kabul-dosya", "magaza-urun", "magaza-ice-aktarma", "magaza-depo"].map((d) => `src/server/actions/${d}.ts`);
 
 /** Sunucu eylemleri ve kapılarının yeteneği */
 function eylemKapilari(): Map<string, Capability> {

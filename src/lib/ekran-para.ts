@@ -116,6 +116,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/magaza/mal-kabul": { ad: "Mal kabul", sinif: "parasiz" },
   "/panel/magaza/mal-kabul/yeni": { ad: "Mal kabul aç", sinif: "parasiz" },
   "/panel/magaza/mal-kabul/[id]": { ad: "Mal kabul", sinif: "parasiz" },
+  "/panel/magaza/mal-kabul/[id]/dosya": { ad: "Mal kabule dosyadan ekle", sinif: "parasiz" },
   "/panel/magaza/stok-cikisi": { ad: "Stok çıkışı", sinif: "parasiz" },
   "/panel/magaza/stok-cikisi/yeni": { ad: "Stok çıkışı aç", sinif: "parasiz" },
   "/panel/magaza/stok-cikisi/[id]": { ad: "Stok çıkışı", sinif: "parasiz" },

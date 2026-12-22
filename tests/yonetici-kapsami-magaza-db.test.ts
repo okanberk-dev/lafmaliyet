@@ -84,6 +84,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
   let urunEylemi: typeof import("../src/server/actions/magaza-urun");
   let sayimEylemi: typeof import("../src/server/actions/magaza-sayim");
   let dosyaEylemi: typeof import("../src/server/actions/magaza-sayim-dosya");
+  let malKabulDosyaEylemi: typeof import("../src/server/actions/magaza-mal-kabul-dosya");
   let belge: typeof import("../src/server/actions/stok-belgesi");
   let depo: typeof import("../src/server/actions/magaza-depo");
   let stokKasa: typeof import("../src/server/perakende/stok-kasa");
@@ -157,6 +158,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     urunEylemi = await import("../src/server/actions/magaza-urun");
     sayimEylemi = await import("../src/server/actions/magaza-sayim");
     dosyaEylemi = await import("../src/server/actions/magaza-sayim-dosya");
+    malKabulDosyaEylemi = await import("../src/server/actions/magaza-mal-kabul-dosya");
     belge = await import("../src/server/actions/stok-belgesi");
     depo = await import("../src/server/actions/magaza-depo");
     stokKasa = await import("../src/server/perakende/stok-kasa");
@@ -341,6 +343,9 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["sayım dosyaları", await dosyaEylemi.magazaSayimDosyalari(MOMBASA, mombasaSayimi)],
         ["sayım dosyası", await dosyaEylemi.magazaSayimDosyasiOnizle(MOMBASA, mombasaSayimi, await dosya([["1", "1"]]))],
         // Kendi mağazasının şubesiyle öteki mağazanın belgesi
+        ["mal kabul dosyaları", await malKabulDosyaEylemi.magazaMalKabulDosyalari(MOMBASA, mombasaSayimi)],
+        ["mal kabul dosyası", await malKabulDosyaEylemi.magazaMalKabulDosyasiOnizle(MOMBASA, mombasaSayimi, await dosya([["1", "1"]]))],
+        ["mal kabul dosyası, karışık", await malKabulDosyaEylemi.magazaMalKabulDosyasiniGeriAl(NAIROBI, mombasaSayimi, "x")],
         ["sayım dosyası, karışık", await dosyaEylemi.magazaSayimDosyasiniGeriAl(NAIROBI, mombasaSayimi, "x")],
       ] as const) {
         assert.equal(r.ok, false, `${k}: ${ad}`);

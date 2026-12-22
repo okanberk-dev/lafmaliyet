@@ -4,6 +4,21 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.138.1 (23 Aralık 2026)
+
+- Müdürün Hatırlatıcılarım, Siparişler ve Karaoke ekranındaki "Bu cihazda uyarılar" kartında kapattığı ses, seçtiği hoparlör ve öteki seçimler artık uyarılara işliyor. Müdür bu seçimleri bir kez yeniden yapmalı; sipariş zili müdürde kapalı başlar, aynı karttan açılır.
+
+## 0.138.0 (22 Aralık 2026)
+
+- Mağazada mal kabule "Dosyadan ekle" geldi: tedarikçinin çeki listesini Excel ya da CSV olarak yükleyin (barkod ya da stok kodu, adet). Satırlar okutulmuş gibi eklenir; önce önizleme görürsünüz, hiçbir şey yazılmadan sorunlar gösterilir.
+- Dosyadaki adetler alınmış sayılır: aynı ürünleri yeniden okutmayın, okutulan üstüne eklenir. Dosya sayfası ve okutma ekranı bunu yazar; eksik geldiyse dosyayı geri alıp adedi düzelterek yeniden ekleyin.
+- Katalogda olmayan barkod okutmadaki gibi eklenir ve ürününü bekler. Barkodu tanınmayan satır stok koduyla eşlenir. Bilinmeyen stok kodu, küsuratlı adet ve toplam satırı gibi barkod olmayan metin eklenmez, nedeniyle listelenir.
+- Aynı dosyayı ikinci kez yüklerseniz uyarır ve adetleri iki kez eklemez; dosya başka bir mal kabule eklendiyse hangisi olduğunu söyler. Eklenen dosyayı mal kabul açıkken tek düğmeyle geri alabilirsiniz.
+- Siz önizlerken aynı ürünler mal kabule başka yoldan girerse dosya eklenmez, yeniden önizletir. Tamamla penceresi açıkken dosya eklenir ya da geri alınırsa belge tamamlanmaz, değiştiğini söyler. Aynı dosyayı yeniden seçince hangi satırların hâlâ ürününü beklediğini görürsünüz.
+- Excel'de birleştirilmiş adet hücresi artık her satırda yeniden sayılmaz: satır sorunlu görünür, hücreyi ayırıp adetleri yazmanızı ister. Açılış sayımında da böyle.
+- Binlerce okutması olan sayım ve mal kabul daha hızlı açılıyor, okutma daha hızlı kaydediliyor.
+- Mağazanın Yardım'ında çeki listesini dosyadan ekleme anlatılıyor.
+
 ## 0.137.0 (22 Aralık 2026)
 
 - Mağazanın kendi Yardım'ı var, mağazanın dilinde (yurt dışı mağazasında İngilizce). Personel mağazanın gününü adım adım okuyor: kasada günü açmak, satış ve barkod okutmak, gelen malı almak, kırılan ürünü yazmak, kasada gün sonu. Sayım, mal kabul, stok çıkışı, depo transferi, Ürün bul, telefon kamerasıyla okutma ve bilinmeyen barkod soruları da orada; düğmeler ekrandaki adlarıyla yazıyor.

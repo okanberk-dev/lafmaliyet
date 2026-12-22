@@ -14,6 +14,7 @@ import type { BranchRow } from "../src/lib/branches";
 import { can, homeFor } from "../src/lib/roles";
 import type { Role } from "../src/lib/constants";
 import { MAGAZA_YARDIM_METINLERI, magazaYardimMetinleri, YARDIM_ADIMLARI, YARDIM_EKRANLARI, YARDIM_GRUPLARI } from "../src/lib/perakende/yardim-metin";
+import { sayimDosyaMetinleri } from "../src/lib/perakende/sayim-dosya-metin";
 import { barkodMetinleri } from "../src/lib/barkod/metin";
 import { magazaKasaSorulari, magazaMudurIsleri } from "../src/app/panel/yardim/personel/magaza-kasa";
 import { MANAGER_HELP } from "../src/app/panel/yardim/personel/mudur";
@@ -100,6 +101,8 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
         if (typeof m === "function" && /Metinleri$/.test(k) && k !== "eslesmeMetinleri") gez((m as (dil: string) => unknown)(dil), dil);
         else if (m && typeof m === "object" && "tr" in m && "en" in m) gez((m as Record<SubeDili, unknown>)[dil], dil);
       }
+  // Mal kabulün dosya ekranı sayımınkinin farkları: ikinci değişkenle gelir
+  for (const dil of DILLER) gez(sayimDosyaMetinleri(dil, "mal_kabul"), dil);
   // Düğme olmayan metinler: arama sürerken görünen yazı düğme adı diye yazılmaz
   for (const dil of DILLER) adlar[dil].delete(urunMetinleri(dil).bul);
   const turkce = TURKCE_EKRANLAR.map((d) => readFileSync(join(KOK, d), "utf8")).join("\n");

@@ -38,6 +38,11 @@ export function sayimDosyaYolu(belgeId: number): string {
   return `${MAGAZA_SAYIM_YOLU}/${belgeId}/dosya`;
 }
 
+/** Mal kabule dosyadan ekleme ekranı: okutma ekranının "Dosyadan ekle" bağlantısıyla açılır (menüde ve palette yok) */
+export function malKabulDosyaYolu(belgeId: number): string {
+  return `${MAGAZA_MAL_KABUL_YOLU}/${belgeId}/dosya`;
+}
+
 /** Ürünün Ürünler'deki sayfası */
 export function urunYolu(id: number): string {
   return `${MAGAZA_URUNLER_YOLU}/${id}`;
