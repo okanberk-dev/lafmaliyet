@@ -1715,7 +1715,7 @@ açılış sayımı da (#598, 0.129.0).
 - Kasada ve sitede **squash**: `gh pr merge N --squash --match-head-commit <SHA> --subject "<PR başlığı> (#N)"` (kasanın
   güncelleme notu başlıktan gelir). Üst üste kasa PR'ında sürüm satırı çakışırsa dalın tarafı alınır, CHANGELOG'da iki bölüm tutulur. Kasada sürüm artıran
   her PR `api/_kontrol.ts` `DEMO_SURUM`'u da artırır (yoksa `tests/kontrol-bulut.test.ts` düşer).
-- Kod PR'ı yalnız CI yeşilse birleşir (panel "Tip · Lint · Test · Derleme", kasa "denetim" + "windows", site "typecheck + lint +
+- Kod PR'ı yalnız CI yeşilse birleşir (panel "Tip · Lint · Test · Derleme" ve dört "Veritabanı testleri" parçası, kasa "denetim" + "windows", site "typecheck + lint +
   build", üçünde "iz denetimi"). Yalnız belge değişen panel PR'ı yerel belge testleri geçince: `npx tsx --test
   tests/belgeler.test.ts tests/panel-asistani*.test.ts tests/eski-veri-adlari*.test.ts tests/asilpos-adi*.test.ts`.
 - Panelde göçlü ya da kod içeren PR **22:00–03:00 (İstanbul) birleşmez**; yalnız sahip açıkça izin verirse (verdiği izin o geceye özgüdür).
