@@ -691,7 +691,8 @@ görür ve değiştirir (yönetici de başkasınınkini görmez); ödemeler ve s
   sayımı" gönderir (o ayın Stok sayımı'nı açar; `src/server/notify/count-push.ts`, Günlük işler'de adımı "Sayım
   bildirimi"). Sayım şube başınadır: her açık şubenin sayımına ayrı bakılır. Birden çok şube açıkken sayımı bitmeyen
   her şubeye ayrı bildirim ("Bugün ay sonu stok sayımı · Marina", adres `&sube=`); o şubenin personeline, yöneticilere
-  ve şubesiz personele gider, başka şubenin personeline gitmez (`monthEndCountPushes`, `countPushReaches`). Önceden
+  ve şubesiz personele gider, başka şubenin personeline gitmez (`monthEndCountPushes`, `countPushReaches`); yurt dışı
+  şubesininki yalnız o şubenin hesaplarına ve yöneticilere. Önceden
   yalnız Tuzla'nın sayımına bakılıyor, Marina'nın personeline Tuzla'nın sayısı gidiyordu (denetim 21 Kasım #16).
   Haftalık "Bugün hızlı sayım günü" bildirimi 26 Ekim 2026'da hızlı sayımla birlikte kalktı.
 

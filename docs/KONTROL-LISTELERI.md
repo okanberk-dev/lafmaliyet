@@ -275,7 +275,10 @@ Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme).
   kimse vardiyada değilse vardiyası son 2 saatte biten ya da önümüzdeki 2 saatte başlayana (25 Kasım 2026: 14–22
   vardiyasında 22:00 kapanış hatırlatması az önce çıkana gider, o gün çalışmış sabahçıya değil); o da yoksa o gün o
   şubede çalışacak herkese. O gün için plan hiç yazılmadıysa eskisi gibi listeyi
-  doldurabilen etkin **personel**: şubeli listede o şubenin personeli ve şubesi boş personel (`alertRecipients`). Bütün
+  doldurabilen etkin **personel**: şubeli listede o şubenin personeli ve şubesi boş personel (`alertRecipients`). Mağazanın ve
+  yurt dışı şubesinin listesi yalnız o şubeye kilitli hesaplara ve planda olup o şubeyi gören yöneticiye gider; kafelerin
+  şubesiz personeli almaz, o şubelerin hesapları da kafelerin listesini almaz
+  ([ROLLER.md](ROLLER.md#mağaza-ile-kafelerin-ayrılığı)). Bütün
   şubelerin listesi şube başına uyarıdır (şube ayrımı, 27 Kasım 2026): her şubenin kaydı kendi vardiyasına gider, anahtar
   şubeyi taşır (`kontrol-eposta:{liste}@{şube}:…`). Tuvalet çizelgesi yalnız Tuzla'nın.
   Her kişiye kendi adresine tek e-posta (adresler birbirine görünmez); o çalışmadaki bütün uyarıları bir arada,

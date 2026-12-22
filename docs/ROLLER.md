@@ -414,7 +414,9 @@ Kafelerin ortak kayıtları mağazaya uygulanmaz ve mağazanın hesabına kapal�
 eklemek ("Listeye ekle"), satışa kapalı ("Tükendi") işareti, sitenin siparişleri (`src/server/branch-features.ts` ›
 `magazaHesabinaKapali`; şubelerinde kafe olmayan sınırlı yöneticiye de kapalı). Mağazanın vardiyasına yalnız mağazanın
 hesapları yazılır ([VARDIYA.md](VARDIYA.md#ekran)); mağazanın kasa raporunda **Kasayı sayan** ve **Kime** de yalnız onlardır
-([KASA-RAPORU.md](KASA-RAPORU.md#teslim-defteri)).
+([KASA-RAPORU.md](KASA-RAPORU.md#teslim-defteri)). Mağazanın kontrol listesi hatırlatması da yalnız onlara gider
+([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md)). Şube başına alıcı seçen her bildirim ve e-posta şubenin ekibini `ekipSubeleri`
+(`src/lib/sube-tipi.ts`) ile ayırır.
 
 Yeni bir sayfa, uç ya da eylem şubeyi `listBranches`'ten değil `gorunurSubeler().subeler`'den (ad gerekiyorsa
 `gorunurKutuk`) okur. `tests/magaza-hesap-gorunurluk-db.test.ts` yeni sayfayı ve yeni eylemi (sayfaların
