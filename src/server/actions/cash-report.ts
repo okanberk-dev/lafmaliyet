@@ -9,7 +9,7 @@ import { BRANCH_ID_MAX, DEFAULT_BRANCH_ID, namedTill, tillBranches, zFormBranch 
 import { businessDate, carryCheck, changesText, diffText, parseEmails, staffCanReport, waPhone, type CashReportFields } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
 import { epostaMarkasiOf, markaliGonderen } from "@/lib/eposta-marka";
-import { allDroppedSentence, droppedListText, recipientRefusal } from "@/lib/notify-recipients";
+import { adresReddi, allDroppedSentence, droppedListText, recipientRefusal } from "@/lib/notify-recipients";
 import { longDateTR } from "@/lib/reminders";
 import { emailErrorFor } from "@/lib/staff-errors";
 import { adminActor, asActor, cashAudience, opsLevel } from "@/lib/roles";
@@ -24,7 +24,7 @@ import { clearOkcCumulativeCore, isAsilposTillDay, removeCashReport, reportSchem
 import { cashWhatsapp } from "@/server/cash/whatsapp";
 import { cashReportIntegrity, cashReportsBetween, getCashReport, loadCashSettings, nextReportAfter, saveCashSettings, toCashDTO } from "@/server/data/cash-reports";
 import { getDb, schema as s } from "@/server/db";
-import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
+import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { renderCashReport } from "@/server/notify/cash-report-template";
 import { blockedAccounts, sendableRecipients } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
@@ -295,7 +295,7 @@ export async function updateCashSettings(input: z.input<typeof settingsSchema>) 
     // Gönderim aynı kuralla süzer (kayıttan sonra personele indirilen ya da pasif yapılan hesap da düşer)
     const blocked = await blockedAccounts(getDb(), valid, { subeler: [branchId ?? DEFAULT_BRANCH_ID] });
     const first = valid.find((e) => blocked.has(e));
-    if (first) throw new UserError(recipientRefusal("cash", { email: first, reason: blocked.get(first)! }));
+    if (first) throw new UserError(kapsamliKisiOf(me) ? adresReddi(first) : recipientRefusal("cash", { email: first, reason: blocked.get(first)! }));
     const whatsapp = data.whatsapp?.trim() ? waPhone(data.whatsapp) : null;
     if (data.whatsapp?.trim() && !whatsapp) throw new UserError("WhatsApp numarası geçersiz (ör. 0532 123 45 67)");
     // Çalışan listesi (AsilPOS gün sonunun kısa e-postası): personel hesabı olabilir, rapor ayrıntısı ve karaoke ödemesi gitmez

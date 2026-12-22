@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -195,6 +195,65 @@ describe("Yöneticinin şube kapsamı: bildirimler, sabah özeti, zil, Ayarlar",
     assert.deepEqual((await weeklyRecipients("nairobi")).map((r) => r.email), [ASIL, BASE.genel.email, BASE.l.email]);
   });
 
+  test("haftalık özet: işletme geneli özette yalnız Türk lirası şubelerinin kontrol listeleri; yurt dışı şubesininki kendi özetinde", async () => {
+    const { weekInfo } = await import("../src/lib/weekly/core");
+    const { collectWeekly, collectForeignWeekly, subeOzetTabani } = await import("../src/server/weekly/collect");
+    const { listBranchesTam } = await import("../src/server/branches");
+    const { lastFrom } = weekInfo(gun);
+    const acik = new Date("2026-01-01T00:00:00Z");
+    const sablonlar: number[] = [];
+    /** Geçen hafta her gün yapılmayan, ilk günü sorunla işaretlenen liste */
+    const liste = async (name: string, branchId: string | null, kopyalar: string[]) => {
+      const [t] = await db.insert(s.checklistTemplates).values({ name, branchId, opensAt: "08:00", dueAt: "11:00", activeFrom: acik }).returning({ id: s.checklistTemplates.id });
+      sablonlar.push(t.id);
+      const [m] = await db.insert(s.checklistItems).values({ templateId: t.id, label: `${name} maddesi`, type: "check" }).returning({ id: s.checklistItems.id });
+      for (const b of kopyalar) {
+        const [run] = await db
+          .insert(s.checklistRuns)
+          .values({ templateId: t.id, date: lastFrom, branchId: b, name, opensAt: "08:00", dueAt: "11:00", completedAt: new Date(`${lastFrom}T07:00:00Z`), items: [{ id: m.id, label: `${name} maddesi`, type: "check", section: null, hint: null, required: true, unit: null, min: null, max: null }] as never })
+          .returning({ id: s.checklistRuns.id });
+        await db.insert(s.checklistAnswers).values({ runId: run.id, itemId: m.id, status: "issue", note: "sorun", answeredByName: "Deneme" });
+      }
+    };
+    const etkin = await db.update(s.checklistTemplates).set({ active: false }).where(eq(s.checklistTemplates.active, true)).returning({ id: s.checklistTemplates.id });
+    try {
+      await liste("IZ-nairobi listesi", "nairobi", ["nairobi"]);
+      const kontrol = async () => (await collectWeekly(new Date(), { budgetMs: 20_000 })).items.filter((i) => i.source === "kontrol");
+      assert.deepEqual(await kontrol(), [], "yalnız yurt dışı şubesinin listesi varken madde yok");
+      await liste("IZ-tuzla listesi", "tuzla", ["tuzla"]);
+      const firma = JSON.stringify(await kontrol());
+      assert.match(firma, /IZ-tuzla listesi/);
+      assert.doesNotMatch(firma, /nairobi/i);
+      // Ortak listenin yurt dışı kopyası da sayılmaz: iki kafe, üç değil
+      const tek = await kontrol();
+      await liste("Ortak liste", null, []);
+      const ortakli = JSON.stringify(await kontrol());
+      assert.doesNotMatch(ortakli, /nairobi/i);
+      assert.notDeepEqual(ortakli, JSON.stringify(tek));
+      assert.match(ortakli, /\b20 /, "ortak liste iki kafede yedişer gün, Tuzla'nın listesi altı gün");
+      const nairobi = (await listBranchesTam()).find((b) => b.id === "nairobi")!;
+      const kendi = JSON.stringify((await collectForeignWeekly(new Date(), nairobi, await subeOzetTabani("nairobi"), { budgetMs: 20_000 })).items);
+      assert.match(kendi, /IZ-nairobi listesi/);
+      assert.doesNotMatch(kendi, /IZ-tuzla/);
+
+      // Gönderilen e-posta: bütün Türk lirası şubeleri onun olan sınırlı yöneticinin aldığı özet
+      const { sendWeeklySampleTo } = await import("../src/server/weekly/send");
+      await signIn("n");
+      const me = await tutucu.kisiDeposu.run({}, () => dal.requireUser("sube"));
+      giden = [];
+      const r = await sendWeeklySampleTo(me, new Date());
+      assert.ok(r.ok, r.ok ? "" : r.error);
+      const posta = giden.find((g) => g.to.includes(BASE.n.email))!;
+      assert.ok(posta);
+      assert.doesNotMatch(`${posta.subject}${posta.html}${posta.text}`, /nairobi/i);
+    } finally {
+      giden = [];
+      await db.delete(s.checklistRuns).where(inArray(s.checklistRuns.templateId, sablonlar));
+      await db.delete(s.checklistTemplates).where(inArray(s.checklistTemplates.id, sablonlar));
+      for (const e of etkin) await db.update(s.checklistTemplates).set({ active: true }).where(eq(s.checklistTemplates.id, e.id));
+    }
+  });
+
   test("isteğin sonucu: isteyen sonradan sınırlı yönetici olduysa yalnız kendi şubesinin isteğinin sonucu gider; e-postanın markası şubelerinden", async () => {
     const { sendDecisionPush } = await import("../src/server/staff-requests/push");
     const sonuc = async (kim: Key, sube: string) => {
@@ -262,6 +321,23 @@ describe("Yöneticinin şube kapsamı: bildirimler, sabah özeti, zil, Ayarlar",
     await kapaliEylem(() => h.saveWeeklyEnabled(false), "haftalık özet ayarı");
     assert.equal((await adresler()).size, 4);
     assert.equal(giden.length, 0);
+  });
+
+  test("kasa raporu alıcısı: sınırlı yöneticiye adresin hesabı ve türü söylenmez, metin hep aynı; genel yönetici nedenini görür", async () => {
+    const rapor = await import("../src/server/actions/cash-report");
+    const [pasif] = await db.insert(s.users).values({ name: "Pasif Kişi", email: "pasif@ornek.com", role: "admin", active: false, passwordHash: "x" }).returning({ id: s.users.id });
+    try {
+      const yaz = (email: string) => rapor.updateCashSettings({ branchId: "tuzla", recipients: email, emailEnabled: true });
+      for (const k of ["t", "n"] as const) {
+        await signIn(k);
+        for (const email of [BASE.kenyaMuduru.email, BASE.l.email, BASE.mudur.email, "pasif@ornek.com"]) assert.deepEqual(await yaz(email), { ok: false, error: `${email} bu listeye eklenemiyor. Gerekirse asıl yöneticiye başvurun.` }, `${k} ${email}`);
+      }
+      await signIn("genel");
+      const r = await yaz(BASE.mudur.email);
+      assert.match(r.ok ? "" : r.error, /müdür hesabının adresi/);
+    } finally {
+      await db.delete(s.users).where(eq(s.users.id, pasif.id));
+    }
   });
 
   test("genel yönetici: yurt dışı kasa varken Türk lirası şubelerinin hepsi açık listeyle kalır; sınırlı yöneticinin adresi kendi şubeleriyle eklenir", async () => {

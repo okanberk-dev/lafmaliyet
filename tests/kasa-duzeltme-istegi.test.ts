@@ -352,7 +352,7 @@ test("kasa e-postasına personel adresi yazılamaz ve gönderimde düşer; perso
   const settings = fnBody(read("src/server/actions/cash-report.ts"), "updateCashSettings");
   // Personel ve pasif hesabın adresi (E-53): ortak süzgeç, adresi adıyla söyleyen ret metni
   assert.match(settings, /const blocked = await blockedAccounts\(getDb\(\), valid, \{ subeler: \[branchId \?\? DEFAULT_BRANCH_ID\] \}\);/);
-  assert.match(settings, /throw new UserError\(recipientRefusal\("cash", \{ email: first, reason: blocked\.get\(first\)! \}\)\)/);
+  assert.match(settings, /throw new UserError\(kapsamliKisiOf\(me\) \? adresReddi\(first\) : recipientRefusal\("cash", \{ email: first, reason: blocked\.get\(first\)! \}\)\)/);
   // Gönderim anında da süzülür: ayar kaydedildikten sonra personele indirilen ya da pasif yapılan hesabın adresi kasa
   // e-postasını (ve denemesini) almaz; hepsi düşerse e-posta gitmedi sayılır (kapalı değil), yönetici nedenini görür
   const email = fnBody(read("src/server/cash/report-email.ts"), "emailReport");

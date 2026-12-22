@@ -51,7 +51,7 @@ para birimli şubenin ayrı özetinde şubenin tabanı (aşağıda, Başka para 
 | Zayi ve ikram ([ZAYI-IKRAM.md](ZAYI-IKRAM.md)) | Geçen haftanın malzeme maliyeti en az 300 ₺ ve önceki 4 haftanın ortalamasının 1,5 katı | `Geçen hafta zayi ve ikram 900 ₺` · ortalama, en çok olan | Zayi & ikram (ay) |
 | Stok sayımı (Tutarlılık) | Geçen ayın sayımında açıklanamayan fark ≥ 500 ₺ (kayıtlı zayi ve ikram düşülmüş) | `Ekim sayımında 6.200 ₺ açıklanamayan stok farkı` · en çok olan hammadde; **bir kez** | Tutarlılık (ay) |
 | Karaoke doluluğu ([KARAOKE.md](KARAOKE.md)) | Son 4 haftanın en boş bloğu %25'ten az dolu (en az 2 hafta ve 8 oturum) | `Salı–Perşembe 14–17 karaoke %12 dolu` · genel doluluk | Karaoke doluluğu |
-| Kontrol listeleri ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md)) | Geçen hafta tamamlanmayan liste ya da sorun; kasa raporu olmayan gün sayılmaz (kafe kapalı olabilir; kasa raporu henüz kullanılmıyorsa her gün sayılır) | `Geçen hafta 2 kapanış listesi yapılmadı` / `Geçen hafta kontrol listelerinde 2 sorun` · örnek sorun | Kontrol geçmişi |
+| Kontrol listeleri ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md)) | Geçen hafta tamamlanmayan liste ya da sorun; kasa raporu olmayan gün sayılmaz (kafe kapalı olabilir; kasa raporu henüz kullanılmıyorsa her gün sayılır). Yalnız özetin kasalarının listeleri: yurt dışı şubesininkiler kendi özetinde | `Geçen hafta 2 kapanış listesi yapılmadı` / `Geçen hafta kontrol listelerinde 2 sorun` · örnek sorun | Kontrol geçmişi |
 
 ### Maddelerin sırası ve tekrarı
 
