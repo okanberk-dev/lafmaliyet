@@ -1556,10 +1556,10 @@ function ProductRank({
                     <div className="flex items-start justify-between gap-3">
                       {urunlerAcik ? (
                         <Link href={productHref(r.id, month)} className="flex min-h-11 min-w-0 items-center text-[15px] font-medium text-pretty text-ink hover:underline">
-                          {r.name.replace("|", " · ")}
+                          {r.name.replaceAll("|", " · ")}
                         </Link>
                       ) : (
-                        <span className="flex min-h-11 min-w-0 items-center text-[15px] font-medium text-pretty text-ink">{r.name.replace("|", " · ")}</span>
+                        <span className="flex min-h-11 min-w-0 items-center text-[15px] font-medium text-pretty text-ink">{r.name.replaceAll("|", " · ")}</span>
                       )}
                       <span className="shrink-0 pt-2 text-right text-[15px] whitespace-nowrap text-ink tabular">
                         <span className="sr-only">{columns[last]?.label}: </span>
@@ -1601,10 +1601,10 @@ function ProductRank({
                     <TD className="py-1">
                       {urunlerAcik ? (
                         <Link href={productHref(r.id, month)} className="inline-flex min-h-9 items-center font-medium pointer-coarse:min-h-11 text-ink hover:underline">
-                          {r.name.replace("|", " · ")}
+                          {r.name.replaceAll("|", " · ")}
                         </Link>
                       ) : (
-                        <span className="inline-flex min-h-9 items-center font-medium text-ink pointer-coarse:min-h-11">{r.name.replace("|", " · ")}</span>
+                        <span className="inline-flex min-h-9 items-center font-medium text-ink pointer-coarse:min-h-11">{r.name.replaceAll("|", " · ")}</span>
                       )}
                     </TD>
                     {r.cells.map((cell, j) => (
