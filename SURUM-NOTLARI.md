@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.132.0 (22 Aralık 2026)
+
+- Mağazanın hesapları (müdür, personel, şubenin kendi hesabı) artık yalnız mağazayı görüyor: kafelerin adı, kayıtları, ürünleri ve tedarikçileri hiçbir ekranda, dosyada ya da bildirimde çıkmıyor. Kafelerin şubesi seçilmemiş personeli de mağazayı hiçbir yerde görmüyor.
+- Kontrol listelerinde "Bütün şubeler" kafeler demek: mağaza ve yurt dışı şubesi kafelerin listesini devralmıyor, sabah e-postasında o listeler yüzünden eksik görünmüyor. Mağazanın listesini yazmak için Listeler'de şube olarak mağazayı seçin.
+- Mağazanın vardiya planında yalnız mağazanın hesapları öneriliyor ve yazılabiliyor. Planda zaten olan kişiler kalıyor, hesabı olmayan çalışan adıyla yazılıyor. Kafelerin planı değişmedi.
+
 ## 0.130.0 (22 Aralık 2026)
 
 - Bir yönetici artık yalnız seçilen şubelerle sınırlanabiliyor. Yönetim konsolunda şubenin sayfasına "Şubenin yöneticileri" bölümü geldi: oradan eklenen yönetici baştan yalnız o şubeyi görüyor. Genel "Yönetici ekle" penceresi "Bütün şubeler" mi, "Seçili şubeler" mi diye soruyor; yöneticinin gördüğü şubeleri sonradan yalnız asıl yönetici değiştiriyor.

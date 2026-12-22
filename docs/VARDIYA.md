@@ -35,6 +35,11 @@ Sahibin isteği (22 Kasım 2026): "Asil yönetim paneline de vardiya ayarlama di
   yazılan ad önerilebilir bir hesabın adıysa (yönetici, şubesiz personel, bu şubenin personeli; başka şubeye kilitli
   personel ve müdür önerilmez: `shiftCandidate`, şube kapsamı C P2-11) o hesabın satırı açılır; değilse
   çalışan yalnız adıyla yazılır ("hesabı yok"; part-time gibi). Bir haftada en çok 60 kişi.
+- **Mağaza ve yurt dışı şubesinin ekibi yalnız kendi hesapları** (22 Aralık 2026, 0.132.0; `kimlikZorunlu`): ızgarada, "Kişi
+  ekle"de, Kaydet'te ve Yazarak doldur'da yalnız o şubeye kilitli hesaplar ve şubelerinde o şube olan sınırlı yöneticiler
+  ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)). Kafelerin şubesiz personeli ve bütün şubeleri gören yöneticiler
+  önerilmez, hesabıyla yazılamaz; planda zaten olan kişi kalır, hesabı olmayan çalışan adıyla yazılır. Kafelerde liste
+  bugünkü gibi. Kural tek yerde: `src/server/vardiya/store.ts` › `shiftCandidate`.
 - **Sunucu da aynı kuralla (27 Kasım 2026; müdür planı yazdığından):** Kaydet ve Yazarak doldur, istemcinin gönderdiği
   hesap satırını (`u:<kimlik>`) yalnız ekranın önerebileceği kişininkiyse alır: etkin ve önerilebilir hesap ya da bu
   şubenin planında (herhangi bir haftada) zaten olan kişi (pasife alınan, başka şubeye geçen, hesabı silinen; "Geçen
@@ -181,7 +186,8 @@ uyumlu yap". Kartın başındaki **Yazarak doldur** kutusuna hafta düz cümleyl
 ## PDF
 
 `GET /api/vardiya/pdf?hafta=YYYY-AA-GG&sube=tuzla` (ekrandaki **PDF** düğmesi; yeni sekmede açılır, dosya adı
-`vardiya-tuzla-2026-11-23.pdf`).
+`vardiya-tuzla-2026-11-23.pdf`). Şube, ekrandaki gibi kişinin görebildiği şubelerden seçilir (`gorunurSubeler`);
+görmediği şubenin planı 404'tür.
 
 - **Kendiliğinden güncel:** dosya saklanmaz; her istekte **kaydedilen** plandan yeniden çizilir. Plan değişip
   kaydedilince aynı adres yeni planı verir. Kaydedilmemiş değişiklik varken düğme "Önce kaydedin" der.
@@ -207,7 +213,7 @@ uyumlu yap". Kartın başındaki **Yazarak doldur** kutusuna hafta düz cümleyl
 |---|---|
 | Kenar çubuğu, ⌘K, telefon başlığı | İki rolde üst düzeyde, Kasa raporu'nun altında. Yöneticide "Vardiya ayarlama", personelde "Vardiya" (aynı düğüm, role göre ad: `nav.ts` › `labelFor`); arama "vardiya ayarlama", "çizelge", "izin", "pdf" sözcükleriyle bulur |
 | Yetki (`src/lib/roles.ts`) | `/panel/vardiya` personele açık (`STAFF_PATHS`); planı yönetici ve müdür yazar (eylem `requireCan("vardiya.yaz")`; müdür yalnız şubesinin, [ROLLER.md](ROLLER.md)), "Geçen haftayı kopyala" yalnız yönetici. Kullanıcılar & roller'deki tabloda iki satır |
-| Bugün › Bugün kafede | "Vardiyada: Ayşe 10:00–18:00 · Çağrı 16:00–00:00 · ve 2 kişi" (iş gününün çalışanları, başlangıç saatine göre, ilk adlar; seçili şube, "Tümü"de bütün şubeler). Vardiya ekranına götürür; plan yoksa satır yok |
+| Bugün › Bugün kafede | "Vardiyada: Ayşe 10:00–18:00 · Çağrı 16:00–00:00 · ve 2 kişi" (iş gününün çalışanları, başlangıç saatine göre, ilk adlar; seçili şube, "Tümü"de kişinin görebildiği bütün şubeler). Vardiya ekranına götürür; plan yoksa satır yok |
 | Karaoke personel e-postaları | Rezervasyon günü sabah ve 3 saat kala giden e-postalar o gün Tuzla'da çalışan olarak yazılmış, hesabı etkin kişilere gider (vardiyaya yazılan yönetici dahil; izinli sayılmaz); o güne plan yazılmadıysa Tuzla'nın bütün etkin personeline ([KARAOKE.md](KARAOKE.md)). Okuyan `src/server/karaoke/staff-mail.ts`, `shifts` tablosundan |
 | Kontrol listesi hatırlatmaları | Açılış, kapanış ve temizlik (tuvalet çizelgesi) listelerinin e-posta hatırlatmaları listenin şubesinde **o an vardiyada olan** kişilere gider; o an kimse yoksa o gün çalışacaklara, plan yoksa bütün personele ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6 › Kime; `alertRecipients`) |
 | Şube seçici | Plan seçili fiziksel şubenin; "Tümü"de (birden çok şube açıkken) önce şube sorulur; şubesine kilitli personel kendi şubesini görür ([SUBE.md](SUBE.md)) |
@@ -367,4 +373,4 @@ bütünüyle reddedilir ("{Ay} dönemi kapalı …"; aynı işlemde `assertMonth
 | `tests/vardiya-taslak.test.ts` | Yazarak doldurma: atamaların çevrilmesi (hazır vardiya, izin, saat, herkes, yeni kişi, sıra, işlenemeyenler), taslağın uygulanması, isteğin biçimi ve şeması, sahte istemciyle okuma, hata metinleri, bağlantılar |
 | `tests/vardiya.test.ts` | Kutunun okunuşu (gece yarısı, izin, hatalar), biçim, hafta, toplamlar, kayıt farkı, rol ve menü, PDF (yazı tipinde Türkçe harfler, `%PDF`, A4 yatay, sayfalama) |
 | `tests/vardiya-kayit.test.ts`, `tests/vardiya-kayit-db.test.ts` | Eski ekrandan kaydetme: yalnız değiştirilen kutu yazılır, arada başkasının değiştirdiği kutuda red (saf fark ve gerçek Postgres) |
-| `tests/vardiya-sube.test.ts`, `tests/vardiya-sube-db.test.ts` | Hazır vardiyaların şube ayarı (okunuş, varsayılan, girilen saatler, kayıt, işlem geçmişi, ret kuralları; gerçek Postgres) ve "Tümü"de şube sorusu |
+| `tests/vardiya-sube.test.ts`, `tests/vardiya-sube-db.test.ts` | Hazır vardiyaların şube ayarı (okunuş, varsayılan, girilen saatler, kayıt, işlem geçmişi, ret kuralları; gerçek Postgres), "Tümü"de şube sorusu, mağazanın ekibi (öneri, kayıt, planda olan kişi) |

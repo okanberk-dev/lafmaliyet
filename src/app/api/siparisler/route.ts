@@ -4,6 +4,7 @@ import { z } from "zod";
 import { siteErrorFor } from "@/lib/staff-errors";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { magazaHesabinaKapali } from "@/server/branch-features";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { currentBranches } from "@/server/branch-scope";
 import { ensureOrdersFresh } from "@/server/site-orders/sync";
@@ -37,6 +38,9 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   if (!me) return Response.json({ error: "Giriş gerekli" }, { status: 401, headers });
   // Siteyle eşitleme yazar: yazamayan rol (`kayit.yaz` yok) reddedilir
   if (!can(me.role, "kayit.yaz")) return Response.json({ error: READ_ONLY_TEXT }, { status: 403, headers });
+  // Mağazaya ya da yurt dışı şubesine kilitli hesap: siteye bağlı şubesi yok
+  const magazada = await magazaHesabinaKapali();
+  if (magazada) return Response.json({ error: magazada }, { status: 403, headers });
   let maxAgeMs: number;
   try {
     maxAgeMs = bodySchema.parse(await request.json()).maxAgeMs;

@@ -135,8 +135,12 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
 - Telefonla okutma, iç depolar, mağazanın bağlantı ve e-posta ayarları ana dalda (#596, #597). İç depolar kasanın sözleşme
   seviyesi 3'ünü ister: kasa güncellenmeden panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi
   `docs/BARKOD.md`'de.
-- Sonra: mağaza hesaplarının görünürlük taraması (KP-53; sınırlı yöneticinin süpürme testi iki mağazayla kuruldu, müdür ve
-  personel de içinde), kalan mağaza dilimleri ve kişiye bağlı dil.
+- `magaza-gorunurluk` (0.132.0, göç yok): mağaza hesaplarının görünürlük taraması bitti, birleşmeyi bekliyor. Mağazanın
+  hesapları kafeleri, kafelerin şubesiz personeli mağazayı görmez; "Bütün şubeler"in kontrol listesi kafelerindir, mağazanın
+  vardiyasına yalnız mağazanın hesapları yazılır (`docs/ROLLER.md` › Mağaza ile kafelerin ayrılığı). Bilinçli fark: yöneticinin
+  "Tümü"sünde ve sabah e-postasında mağazanın kafe listesi satırı kalkar. Mağazanın kendi açılış ve kapanış listesini
+  yönetici Kontrol listeleri › Listeler'de şube olarak mağazayı seçerek yazar.
+- Sonra: kalan mağaza dilimleri ve kişiye bağlı dil.
 
 **Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
 `icgoru-gider-sicramasi`, `karaoke-gelmedi` (para), `mudur-ekibe-hatirlatici`; asistan `as1-8-kalici-izin-hafiza`,
@@ -655,7 +659,7 @@ harcaması varsa uyarı çıkar, şirket tipi "şahıs" seçilirse Ödemeler'in 
 | `vergi-sablon-sirket-tipi` | Ödemeler › Yeni hatırlatıcı'nın yıllık vergi kartları şirket tipine göre: şahısta kurumlar vergisi yok, gelir vergisinin iki taksidi var; limited, anonim ve seçilmemişte bugünkü liste | — |
 | `kategorisiz-kart-harcamasi` | Aylık harcamalar'da yazılamamış şirket kartı harcaması uyarısı (neden, tutar, "Kasada aç"); yalnız okur, hiçbir toplam bu listeyi okumaz | ✓ 14 Ara tarayıcıda bakıldı (ana dal, Marina seçili ve "Tümü", 320/768/1280 px): başlık sayıyı ve toplamı (1.325,75 ₺) doğru yazar, kategorisiz ve "panelde yok" nedenleri ayrı, iki "Kasada aç", taşma yok, sayfa hatası yok |
 | `magaza-secici-kapsami` | KP-56'nın şube seçicisi: kasa, vardiya ve stok sayfalarının şube sorusu `gorunurSubeler`'den (şubesiz personele mağaza çıkmaz); stok sayfalarında yalnız ekranın açık olduğu şubeler (mağaza kimseye çıkmaz), tek kafede soru yok | ✓ 14 Ara ana dalda (5ded7934) elle koştu: `scripts/magaza-yetkileri-e2e.ts` 119 denetimin hepsi geçti (şubesiz personelin kasa, vardiya ve dört stok sayfasındaki sorusu çerezli ve çerezsiz, 320 px'te taşma ve 44 px) |
-| `magaza-belge-bildirimi` | KP-53: onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı zilde ("Onaylar") ve telefonda (Onay bildirimleri); alıcı yönetici ve o mağazanın müdürü; kafe zili aynı | — |
+| `magaza-belge-bildirimi` | Sayım onayı bildirimi: onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı zilde ("Onaylar") ve telefonda (Onay bildirimleri); alıcı yönetici ve o mağazanın müdürü; kafe zili aynı | — |
 | `magaza-menu-ucu` | KP-22'nin panel payı: perakende şubede kasanın menü ucu kataloğu `r<id>` kalemleriyle verir, katalog yazımları menü işaretini aynı işlemde oynatır; kafe yanıtı ve sabit testleri aynı. Türkiye'deki mağazanın ürünleri gönderilmez (`kdv_yok`; soru 14 Aralık'ta yanıtlandı, `magaza-kdv` dalı) | KP-22'nin kasa payı (`lafpos`: mağaza alanlarının kasanın ürün tablosuna yazılması, `docs/03-ENTEGRASYON.md` §4e/§4i) |
 | `magaza-stok-ekrani` | KP-24a: Stok özeti ekranı (`/panel/magaza/stok`; yönetici değerle, müdür değersiz, personel açamaz) | KP-24b (sayım onayında farkın para değeri; sonra yapıldı: dal `kp24b-fark-degeri`, okanberk-dev/lafmaliyet#474, aşağıda). ✓ 14 Ara tarayıcıda bakıldı (KES mağazası, yönetici ve müdür, 320/768/1280 px): taşma yok, dokunmatik hedefler 44 px, değer yalnız yöneticide, "₺" yok; İngilizce metinlerde "1 products" gibi çoğul hatası bulundu, 0.81.1 ile düzeltildi |
 
@@ -1427,7 +1431,7 @@ denemesi `scripts/magaza-mal-kabul-e2e.ts` 83 denetim geçti, KP-48b denemesi ge
 kodu bölündü (üç denetim), taban dalda da aynı makinede aynısı düştü; docs/MAGAZA-STOK.md §12. Açık: numune ayrı neden değil ("iç
 kullanım"; S-14 ile ayrı neden, kasada), Zayi'nin mağazadaki kapalı kartı kafenin Türkçe kartı, sube-tipi kataloğunda
 "malkabul" hâlâ "sırada" (PN01), ROLLER.md satırları yorumda (KP-56 gelince tabloya girer). Sıradaki: KP-48c (dosyadan açılış
-sayımı), KP-56 (rol tablosu ve farkın para değeri), KP-53 (mağaza belgelerinin bildirimi), KP-24 (şubenin stok özeti), kasada
+sayımı), KP-56 (rol tablosu ve farkın para değeri), sayım onayı bildirimi, KP-24 (şubenin stok özeti), kasada
 KP-17 (iade).
 
 **KP-23 perakende ürün ekranı (12 Ara):** dal `perakende-urunler`, `mal-kabul`'ün (KP-49) üstünde (itilmedi, PR yok; göç 0133
@@ -1453,7 +1457,7 @@ gider, odaktaki kutuya yazılmaz; yazı kutusunda Enter kaydetmez); Ürünler'in
 doğrudan açar (stok kodu listede başıyla aranır); yuvarlamada kaybolan indirim (1 KES'e %15) ürünü atlar; bölüm sayımına
 okutulan kapsam dışı ürünün adedi de sayana gizli. Açık kalan (KP-56'nın tablosunda karar): bölümün dışındaki ürünün adedi,
 sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kapsamdakini gizler). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun
-kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
+kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), sayım onayı bildirimi (mağaza belgelerinin
 bildirimi), KP-47b (kamerayla okutma).
 
 **KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, okanberk-dev/lafmaliyet#465 (14 Ara'da #467 ile ana dala girdi;
@@ -1498,7 +1502,7 @@ içe aktarma, eklenen ürün arşivlenir (evet); (5) müdür maliyetsiz içe akt
 yarıdan çok değişim uyarı mı ret mi (uyarı); (7) ilk içe aktarma işlem geçmişine yaklaşık 3.500 satır yazar (toplu işlemin
 emsaliyle evet; istenirse yalnız özet ve fiyat satırı). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve
 arşivin kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar,
-maliyeti görenler, içe aktaranlar), KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
+maliyeti görenler, içe aktaranlar), sayım onayı bildirimi, KP-47b (kamerayla okutma).
 
 **KP-48c dosyadan açılış sayımı (13 Ara):** dal `dosyadan-acilis-sayimi`, okanberk-dev/lafmaliyet#467 (14 Ara'da birleşti; taban `perakende-ice-aktarma`,
 #465; göç yok; sürüm 0.76.0). Kâğıtta ya da el okuyucusuyla yapılmış açılış sayımı .xlsx ya da .csv dosyasıyla sayıma eklenir:
@@ -1535,7 +1539,7 @@ dosya yüklenir. Sahibe sorular (varsayımla ilerlendi): (1) dosyada sayım zama
 satır yazılmaz; sayılmayan ürün onaydaki "Sıfırla" kararıyla sıfırlanır); (4) yalnız açılış sayımı mı (varsayım: evet, plan
 böyle). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve arşivin kasaya gidişi), KP-20b (gün alımında perakende
 satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar, maliyeti görenler, içe aktaranlar, farkın para değeri),
-KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
+sayım onayı bildirimi, KP-47b (kamerayla okutma).
 
 **KP-56 mağaza yetkileri (13–14 Ara):** dal `magaza-yetkileri`, okanberk-dev/lafmaliyet#469 (14 Ara'da birleşti; göç
 yok; sürüm 0.79.0: 0.77.0 gün iadelerine, 0.78.0 sade Vergi bölümüne ayrıldı, birleştirmede onlardan sonra gelir). Mağazada kim
@@ -1573,7 +1577,7 @@ içe aktarır); (2) S16: kör sayımda kapsam dışındaki ürünün son bilinen
 ekranı kasanın işi); (3) pasif mağazanın personeli oturumsuz kalsın mı (varsayım: evet, müdürün emsali); (4) "böyle şubeye bağlı
 yeni hesap şubesiz açılamaz" kuralının okuması: açık şubelerin hepsi mağaza ya da yurt dışıyken ret, kafe açıkken şubesiz
 personel bugünkü gibi (varsayım: doğru); (5) farkın ve stoğun para değeri yalnız yöneticide, ekranı KP-24'te. Sıradaki: KP-22
-(menü ucunda perakende kalemi), KP-20b, KP-53 (mağaza belgelerinin bildirimi), KP-24 (stok özeti ve para değeri), KP-47b.
+(menü ucunda perakende kalemi), KP-20b, sayım onayı bildirimi, KP-24 (stok özeti ve para değeri), KP-47b.
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
@@ -1675,7 +1679,7 @@ açılış sayımı da (#598, 0.129.0).
 - M-P3: o şubelerin kişilerine giden e-postada ve şubenin kendi raporlarında (gün sonu, kasa raporu, fotoğraf, sabah ve
   haftalık özet; alıcı yönetici olsa da) L'Affogato markası yok; yeni İngilizce şubenin hesabı yalnız şubenin adıyla. Gönderen
   adresi ve bağlantıların alan adı değişmedi (ayrı alan adı sahibin kararı). Var olan hesapların adı Kullanıcılar'dan değişir.
-- Kalan panel dilimleri: M-P2 ve M-P4 … M-P11 içinden #598'in kapatmadıkları; her dilim başlamadan kodla doğrulanır.
+- Kalan panel dilimleri: M-P4 … M-P11 içinden #598'in kapatmadıkları; her dilim başlamadan kodla doğrulanır.
 
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
 

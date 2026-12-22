@@ -64,7 +64,9 @@ test("kaynak: doldurma ekranı kilitli personeli başka şubenin, kilitsiz perso
   assert.match(page, /const lock = admin \? null : gorunur\.kilit;/);
   assert.match(page, /const first = await loadRunView\(tid, today, now, runBranch\);/);
   // Şube sorusunun düğmeleri kişinin görebildiği şubelerle (KP-56 kural b; kütüğün tamamıyla değil)
-  assert.match(page, /const physical = tillBranches\(gorunur\.subeler\);/);
+  assert.match(page, /const physical = ortakListeSubeleri\(gorunur\.subeler\);/);
+  // Ortak liste kafelerindir: görebildiği kafe olmayan kişi (mağazanın hesabı) geri gönderilir
+  assert.match(page, /if \(shared && !physical\.length\) redirect\("\/panel\/kontrol"\);/);
   assert.doesNotMatch(page, /listBranches\(/);
   const guard = page.indexOf('if (!admin && !branchLockAllows(view.template.branchId, lock, gorunur.gizli)) redirect("/panel/kontrol");');
   assert.ok(guard > 0, "şube kilidi denetimi");
@@ -84,7 +86,7 @@ test("kaynak: yazım ve fotoğraf hedefi kilidi her çağrıda alır; veritaban�
   assert.ok(pick.indexOf('gorunmeyenSubeRet(g, raw, "yazim")') > 0 && pick.indexOf('gorunmeyenSubeRet(g, raw, "yazim")') < pick.indexOf("pickFormBranch("), "gizli şube önce");
   assert.match(pick, /known: g\.subeler, lock: g\.kilit/);
   // Listeleme: "Tümü"nün satırları görebildiği şubelerle, gizli şubelerin listeleri süzülür
-  assert.match(data, /physical: tillBranches\(g\.subeler\)\.map\(\(b\) => \(\{ id: b\.id, name: b\.name \}\)\), gizli: g\.gizli/);
+  assert.match(data, /physical: ortakListeSubeleri\(g\.subeler\)\.map\(\(b\) => \(\{ id: b\.id, name: b\.name \}\)\), gizli: g\.gizli/);
   assert.doesNotMatch(data, /staffBranchLock|listBranches\(/, "kilit ve kütük gorunurSubeler'den");
   assert.match(data, /const \[run, g\] = await Promise\.all\(\[store\.photoRun\(getDb\(\), photo\.id\), gorunurSubeler\(\)\]\);/);
   assert.match(data, /photoAccess\(\{ role: adminLevel\(me\.role\), userId: me\.id, createdBy: photo\.createdBy, run, lock: g\.kilit, gizli: g\.gizli, kapsam: me, now: new Date\(\) \}\)/);

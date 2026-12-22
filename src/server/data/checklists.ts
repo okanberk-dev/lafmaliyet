@@ -2,11 +2,12 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, pickFormBranch, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, pickFormBranch } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { adminActor, adminLevel, can } from "@/lib/roles";
-import { groupKontrolDigestBox, kontrolDigestBox, kontrolFactsWithout, photoAccess, rangeText, valueText, whoText } from "@/lib/checklists";
+import { groupKontrolDigestBox, kontrolDigestBox, kontrolFactsWithout, ortakListeSubeleri, photoAccess, rangeText, valueText, whoText } from "@/lib/checklists";
 import { closedDayDigestLists } from "@/lib/closed-days";
+import { magazaKilidi } from "@/lib/perakende/magaza-yetkileri";
 import { KEEP_DAYS } from "@/lib/photo-rules";
 import { addDays, longDateTR } from "@/lib/reminders";
 import { logActivity } from "@/server/actions/log";
@@ -35,14 +36,14 @@ function ctxOf(now: Date): store.DayCtx {
 
 /**
  * Listeleme için gün kuralları ve isteğin şube seçimi (docs/KONTROL-LISTELERI.md › Şubeler): tek şube seçiliyken o
- * şubenin ve bütün şubelerin listeleri, kayıtların yalnız o şubedeki görünür; "Tümü"de bütün şubelerin listesi her fiziksel
- * şubenin satırı (şube ayrımı). Şubesi olan personel kendi şubesinde kilitlidir (src/server/branch-scope.ts). Kilitsiz
+ * şubenin ve bütün şubelerin listeleri, kayıtların yalnız o şubedeki görünür; "Tümü"de bütün şubelerin listesi her kafe
+ * şubesinin satırı (şube ayrımı; mağaza ve yurt dışı şubesi ortak listeleri devralmaz). Şubesi olan personel kendi şubesinde kilitlidir (src/server/branch-scope.ts). Kilitsiz
  * personel (şubesiz ya da kafe şubesi pasif) mağaza ve yurt dışı şubesinin satırını ve listesini "Tümü"de de görmez
  * (KP-56 kural b; `gorunurSubeler`)
  */
 async function listCtxOf(now: Date): Promise<store.DayCtx> {
   const [branch, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
-  return { ...ctxOf(now), branch, physical: tillBranches(g.subeler).map((b) => ({ id: b.id, name: b.name })), gizli: g.gizli };
+  return { ...ctxOf(now), branch, physical: ortakListeSubeleri(g.subeler).map((b) => ({ id: b.id, name: b.name })), gizli: g.gizli };
 }
 
 /**
@@ -60,15 +61,15 @@ async function runBranchPick(raw: string | null | undefined, g: GorunurSubeler):
 }
 
 /**
- * Doldurma ekranının şubesi (bütün şubelerin listesi): şubesine kilitli personelde kendi şubesi; seçili fiziksel şube;
- * "Tümü"de adresin `?sube=`'si (Bugün'ün ve zilin şube satırı; seçici onu çereze de benimsetir), yoksa tek fiziksel şube
- * açıksa o. Birden çok şube açıkken null: ekran şubeyi sorar. Kilitsiz personelde yalnız görebildiği şubeler (mağaza ve
- * yurt dışı şubesinin `?sube=`'si yok sayılır; KP-56 kural b)
+ * Doldurma ekranının şubesi (bütün şubelerin listesi, yani kafelerin): şubesine kilitli personelde kendi şubesi; seçili kafe;
+ * "Tümü"de adresin `?sube=`'si (Bugün'ün ve zilin şube satırı; seçici onu çereze de benimsetir), yoksa tek kafe
+ * açıksa o. Birden çok kafe açıkken null: ekran şubeyi sorar. Mağazaya ya da yurt dışı şubesine kilitli hesapta da null:
+ * ortak liste onun değil (sayfa açmaz). Mağaza ve yurt dışı şubesinin `?sube=`'si yok sayılır
  */
 export async function checklistRunBranch(raw: string | null | undefined): Promise<string | null> {
   const [scope, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
-  if (g.kilit) return g.kilit;
-  const physical = tillBranches(g.subeler);
+  const physical = ortakListeSubeleri(g.subeler);
+  if (g.kilit) return magazaKilidi(g.kutuk, g.kilit) ? null : g.kilit;
   if (physical.some((b) => b.id === scope)) return scope;
   if (raw && physical.some((b) => b.id === raw)) return raw;
   return physical.length === 1 ? physical[0].id : null;

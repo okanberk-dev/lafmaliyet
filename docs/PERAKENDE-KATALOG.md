@@ -118,7 +118,7 @@ açar). Mağaza şubesinde kimin ne gördüğünün tam tablosu [MAGAZA-STOK.md 
 - **Alış maliyeti** yalnız yöneticinin yanıtındadır (panelde ürün maliyeti ve kâr yöneticinin); müdürün yanıtında alan hiç
   yoktur ve müdür maliyet yazamaz ("Alış maliyetini yalnız yönetici yazar").
 - **"Tümü"** ve **kafe şubesi** reddedilir ("Perakende kataloğu tek mağazada açılır: önce şubeyi seçin", "Bu şube perakende
-  şubesi değil: …"). **Kapalı şube**nin kataloğu okunur, yazılmaz.
+  şubesi değil: …"; mağazanın hesabında ret kafenin adını söylemez). **Kapalı şube**nin kataloğu okunur, yazılmaz.
 
 Kişi oturumdan gelir; şube kimliği istemciden gelse de kişinin şubesiyle denetlenir. Bu adımda sunucu eylemi ve ekran yok
 (KP-23 ekleyecek, kapısını `requireCan("katalog.yonet")` ile alıp kişiyi bu katmana verecek).

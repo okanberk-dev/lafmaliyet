@@ -803,15 +803,15 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       await oturum(kisi.deniz, "nairobi");
       assert.deepEqual(await adlar(), ["Marina · Açılış listesi@marina", "Tuzla · Açılış listesi@tuzla"], "pasif kafenin personeli");
       await reddeder(kapsam.formTillBranch("izmir"), gorunmeyenSubeyeYazilmazMetni("İzmir Mağaza"), "pasif kafenin personeli kasa");
-      // Bugünkü gibi: yönetici "Tümü"de her şubenin satırını ve Nairobi'nin listesini görür; Nairobi personeli kendi şubesinde;
-      // Tuzla personeli yalnız Tuzla'nın satırını
+      // Yönetici "Tümü"de her kafenin satırını ve Nairobi'nin kendi listesini görür (bütün şubelerin listesi kafelerindir);
+      // Nairobi personeli yalnız Nairobi'nin listesini, Tuzla personeli yalnız Tuzla'nın satırını
       await oturum(kisi.ana);
       const yonetici = (await kontrol.loadChecklistDay(gun, "admin")).map((l) => l.branchId).sort();
-      assert.deepEqual(yonetici, ["izmir", "marina", "mombasa", "nairobi", "nairobi", "tuzla"], "yönetici hepsini");
-      assert.equal(await kontrol.checklistRunBranch("izmir"), "izmir");
+      assert.deepEqual(yonetici, ["marina", "nairobi", "tuzla"], "yönetici: kafelerin satırları, mağazanın kendi listesi");
+      assert.equal(await kontrol.checklistRunBranch("izmir"), null, "mağaza ortak listeyi doldurmaz: yöneticiye de şube sorulur");
       assert.equal(await kapsam.formTillBranch("izmir"), "izmir");
       await oturum(kisi.nairobiPersoneli);
-      assert.deepEqual(await adlar(), ["Açılış listesi@nairobi", "Nairobi kapanış@nairobi"], "Nairobi personeli kendi şubesinde");
+      assert.deepEqual(await adlar(), ["Nairobi kapanış@nairobi"], "Nairobi personeli kendi şubesinde");
       const kendi = await yaz(nairobiListesi.id, nairobiListesi.madde, null);
       assert.equal(kendi.ok, true, JSON.stringify(kendi));
       await oturum(kisi.tuzlaPersoneli);

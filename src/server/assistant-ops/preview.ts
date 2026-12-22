@@ -76,7 +76,7 @@ import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { siteLinkSecret } from "@/server/site-link";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { loadShiftPresets } from "@/server/vardiya/presets";
-import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek } from "@/server/vardiya/store";
+import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek, vardiyaSubesi } from "@/server/vardiya/store";
 // Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
 import { entryInvoiceWarning, invoiceLineDays, periodsIssue } from "@/server/stok-girisi-denetim";
 import { loadClosedPeriods } from "@/server/closed-period";
@@ -1480,7 +1480,8 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
     // haftanın planı onu bugün çalışabilir kılmaz ("Kişi ekle" ve taslakla aynı kural, shiftCandidate)
     const ids = [...source.keys()].flatMap((r) => refUserId(r) ?? []);
     const accounts = ids.length ? await db().select({ id: s.users.id, role: s.users.role, branchId: s.users.branchId, active: s.users.active }).from(s.users).where(inArray(s.users.id, ids)) : [];
-    const allowed = new Set(accounts.filter((u) => u.active && shiftCandidate(u, b.id)).map((u) => u.id));
+    const sube = await vardiyaSubesi(db(), b.id);
+    const allowed = new Set(accounts.filter((u) => u.active && shiftCandidate(u, sube)).map((u) => u.id));
     const current = new Map(people.map((p) => [p.ref, p.name]));
     const skipped: string[] = [];
     const targets: ShiftTarget[] = [];

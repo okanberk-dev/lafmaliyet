@@ -710,7 +710,7 @@ yalnız yöneticide bakılır, onlarda konu hep açık (cihaz önceden bir yöne
 (bildirim açık cihazı yoksa e-posta), gelecek haftanın planı yazılmadıysa Cuma–Pazar sabahı yöneticilere
 ([VARDIYA.md](VARDIYA.md) › Bildirimler).
 
-## Mağaza belgeleri: "onay bekliyor" (KP-53, 14 Aralık 2026)
+## Mağaza belgeleri: "onay bekliyor" (14 Aralık 2026)
 
 Mağazada (perakende şube, stok açık) yetkilinin işi olan iki belge zilde ve telefonda söylenir. Bugüne kadar yalnız Bugün'ün
 mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).

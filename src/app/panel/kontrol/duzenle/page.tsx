@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
+import { ortakListeSubesi } from "@/lib/checklists";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -76,6 +77,7 @@ async function TemplatesContent() {
         // Yeni liste seçili şubeyle başlar (şube kapsamı C P2-12); "Tümü"de bütün şubeler
         defaultBranchId={branches.some((b) => b.id === scope) ? scope : sinirli && branches.length === 1 ? branches[0].id : ""}
         ortakYok={sinirli}
+        magazaVar={all.some((b) => b.active && !ortakListeSubesi(b))}
       />
     </>
   );

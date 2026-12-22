@@ -7,6 +7,7 @@ import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { siparisSubeleri } from "@/lib/branch-features";
 import { isletmeDuzeyi, KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
+import { kafeIsiKapisi } from "@/server/branch-features";
 import { listBranches } from "@/server/branches";
 import { holdSoldOutCore, setSoldOutCore } from "@/server/site-menu/sold-out-core";
 
@@ -26,6 +27,7 @@ export async function setSoldOut(input: z.input<typeof zSet>) {
   return attempt(async () => {
     const me = await requireCan("kayit.yaz", "sube");
     const data = zSet.parse(input);
+    await kafeIsiKapisi();
     // Şubelerle sınırlı yönetici: şubelerinden biri siteye bağlı olmalı; işletme geneli onun değilse müdür gibi yazar
     if (kapsamliMi(me) && !siparisSubeleri(await listBranches()).length) throw new UserError(KAPSAM_METINLERI.tr.YAZIM);
     const r = await setSoldOutCore({ id: me.id, name: me.name, role: isletmeDuzeyi(me) }, data);

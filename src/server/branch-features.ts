@@ -5,8 +5,9 @@ import { eq, sql } from "drizzle-orm";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
 import { type BranchFeature, branchFeatures, featureBranches, featureChangeError, featureLabel, featureOffText, staffFeatureError, withFeature } from "@/lib/branch-features";
 import { sortBranches } from "@/lib/branches";
-import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
-import { staffBranchLock } from "@/server/branch-scope";
+import { magazaKilidi } from "@/lib/perakende/magaza-yetkileri";
+import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
+import { gorunurSubeler, staffBranchLock } from "@/server/branch-scope";
 import { logSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -87,4 +88,21 @@ export async function assertStaffFeature(me: { role: string }, feature: BranchFe
   const [branches, lock] = await Promise.all([listBranches(), staffBranchLock()]);
   const error = staffFeatureError(me, lock, branches, feature);
   if (error) throw new UserError(error);
+}
+
+/**
+ * Kafelerin ortak işi (reçete ve yeni ürün önerisi, uygulamadaki "Tükendi", site siparişlerinin çekilmesi) mağazaya ya da
+ * yurt dışı şubesine kilitli hesaba kapalı: ekranı orada yok, sunucu da reddeder. Metin kafeyi söylemez, şubenin dilinde.
+ * Öbür hesaplarda null
+ */
+export async function magazaHesabinaKapali(): Promise<string | null> {
+  const { kutuk, kilit } = await gorunurSubeler();
+  if (!magazaKilidi(kutuk, kilit)) return null;
+  return KAPSAM_METINLERI[kutuk.find((b) => b.id === kilit)?.locale === "en" ? "en" : "tr"].YAZIM;
+}
+
+/** `magazaHesabinaKapali`'nın eylem hâli: kapalıysa UserError */
+export async function kafeIsiKapisi(): Promise<void> {
+  const kapali = await magazaHesabinaKapali();
+  if (kapali) throw new UserError(kapali);
 }

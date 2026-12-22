@@ -639,7 +639,7 @@ async function bellRows(): Promise<PanelNotification[]> {
   const yok = Promise.resolve<PanelNotification[]>([]);
   // Kişinin kendi hesabına yeni cihazdan giriş (son 7 gün; docs/DEPLOY.md › 6a): yönetici ve müdürde (personele
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında
-  // Mağaza belgelerinin onayı (KP-53; src/server/bell/magaza.ts): yönetici ve mağazanın müdürü; personelde ve kapsamda mağaza
+  // Mağaza belgelerinin onayı (src/server/bell/magaza.ts): yönetici ve mağazanın müdürü; personelde ve kapsamda mağaza
   // yokken (Tuzla, Marina) sorgusuz boş, Onaylar başlığında reçete önerilerinin ardından
   const [mine, recipes, cash, kontrol, ops, devices, magaza] = await Promise.all([
     safe("hatirlatici", reminderNotifications(user)),
