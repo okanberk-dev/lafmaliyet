@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { kabukMetin } from "../src/components/panel/kabuk-metin";
 import { ALL_BRANCHES, DEFAULT_BRANCHES, topBarBranchLabel, type BranchRow } from "../src/lib/branches";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
@@ -31,7 +32,9 @@ test("üst çubuk: başlığın altında şube; dokununca çekmece (seçici orad
   assert.ok(header.includes("{title}</p>"), "başlık yerinde");
   assert.match(header, /branch\?\.locked \? \(\s+<p[^>]*data-top-branch>/, "kilitli personel: düğme değil, yalnız ad");
   assert.match(header, /<button\s+type="button"\s+onClick=\{openDrawer\}\s+data-top-branch/, "şubeye dokununca seçicinin durduğu çekmece açılır");
-  assert.match(header, /aria-label=\{`Şube: \$\{barBranch\}\. Değiştirmek için menüyü açın`\}/);
+  // Metin katalogda (docs/DIL.md); Türkçesi aynı
+  assert.match(header, /aria-label=\{metin\.sube\.degistir\(barAdi\)\}/);
+  assert.equal(kabukMetin.tr.sube.degistir("Marina"), "Şube: Marina. Değiştirmek için menüyü açın");
   // Başlık ve şube satırı 56 px'lik çubuğa sığar: başlık 20 px, şube 16 px
   assert.match(header, /text-\[15px\] leading-5/);
   assert.match(header, /text-xs leading-4/);

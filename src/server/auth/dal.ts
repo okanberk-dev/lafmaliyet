@@ -10,12 +10,13 @@ import { redirect } from "next/navigation";
 import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security";
 import type { Role } from "@/lib/constants";
 import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "@/lib/asil-yonetici";
-import { evDiliCoz, type Dil, type EvKaynagi, type KisiDiliGirdisi } from "@/lib/dil";
+import { evDiliCoz, istekDiliCoz, type Dil, type EvKaynagi, type KisiDiliGirdisi } from "@/lib/dil";
 import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
 import { KAPSAM_METINLERI, kapsamliHesapMi, kapsamliYoneticiSubesiz, oturumKapsami, yuzeyAcik, type OturumKapsamSatiri, type YuzeySinifi } from "@/lib/yonetici-kapsami";
 import { getDb, schema as s } from "@/server/db";
+import { oturumDiliniSil, oturumDiliniYaz } from "@/server/dil-cerez";
 import { istekAni } from "@/server/istek-ani";
 import { UserError } from "@/server/user-error";
 
@@ -377,12 +378,13 @@ export async function requireYonetim(): Promise<CurrentUser> {
  * Konsola yeni oturum: bu tarayıcıdaki önceki konsol oturumu kapatılır; panelin çerezine dokunulmaz. Çerez belirteçle
  * aynı anda biter (YONETIM_SAAT): tarayıcıda 30 gün kalmaz
  */
-export async function startYonetimSession(user: { id: number; name: string; role: Role; sessionVersion: number }) {
+export async function startYonetimSession(user: { id: number; name: string; role: Role; sessionVersion: number; locale?: Dil | null }) {
   const token = await signYonetim({ sub: String(user.id), name: user.name, role: user.role, sv: user.sessionVersion });
   const jar = await cookies();
   await revokeSession(await verifyYonetim(jar.get(YONETIM_COOKIE)?.value));
   jar.set(YONETIM_PENDING_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
   jar.set(YONETIM_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: YONETIM_SAAT * 3600 });
+  if (user.locale !== undefined) oturumDiliniYaz(jar, istekDiliCoz({ locale: user.locale }));
 }
 
 /** Konsoldan çıkış: konsol oturumu sunucuda kapatılır, yalnız konsol çerezleri silinir (panel oturumu açık kalır) */
@@ -391,6 +393,7 @@ export async function endYonetimSession() {
   await revokeSession(await verifyYonetim(jar.get(YONETIM_COOKIE)?.value));
   jar.set(YONETIM_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
   jar.set(YONETIM_PENDING_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
+  oturumDiliniSil(jar);
 }
 
 /** Konsolda parola doğru; iki adımlı kod istenecek */
@@ -424,13 +427,15 @@ async function revokeSession(session: SessionPayload | null) {
  * Bu tarayıcıya yeni oturum. Tarayıcıda önceki bir oturum varsa (ad değişikliği, oturumların yenilenmesi, ortak
  * tablette sıradaki kişinin girişi) o oturum da kapatılır: yerine yenisi geldi, eski çerezin kopyası geçmesin.
  */
-export async function startSession(user: { id: number; name: string; role: Role; sessionVersion: number }) {
+export async function startSession(user: { id: number; name: string; role: Role; sessionVersion: number; locale?: Dil | null }) {
   const token = await signSession({ sub: String(user.id), name: user.name, role: user.role, sv: user.sessionVersion });
   const jar = await cookies();
   await revokeSession(await verifySession(readCookie(jar, SESSION_COOKIE, LEGACY_COOKIES.session.name)));
   drop(jar, PENDING_COOKIE, LEGACY_COOKIES.pending);
   if (LEGACY_COOKIES.session.name !== SESSION_COOKIE) jar.set(LEGACY_COOKIES.session.name, "", { path: "/", maxAge: 0 });
   jar.set(SESSION_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: SESSION_DAYS * 24 * 60 * 60 });
+  // Şubesinden gelen dil burada bilinmez; ayna panel açılınca kendiliğinden doğrulanır (dil-saglayici.tsx)
+  if (user.locale !== undefined) oturumDiliniYaz(jar, istekDiliCoz({ locale: user.locale }));
 }
 
 /**
@@ -442,6 +447,7 @@ export async function endSession() {
   await revokeSession(await verifySession(readCookie(jar, SESSION_COOKIE, LEGACY_COOKIES.session.name)));
   drop(jar, SESSION_COOKIE, LEGACY_COOKIES.session);
   drop(jar, PENDING_COOKIE, LEGACY_COOKIES.pending);
+  oturumDiliniSil(jar);
 }
 
 /** Parola doğru; iki adımlı doğrulama kodu istenecek */

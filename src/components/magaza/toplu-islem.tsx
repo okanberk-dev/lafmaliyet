@@ -9,12 +9,13 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { ATLAMA_NEDENLERI, topluTurleri, type TopluDeger, type TopluTuru } from "@/lib/perakende/urun-ekrani";
-import { fiyatMetni, fiyatOku, hataMetni, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { fiyatMetni, fiyatOku, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
 import { kdvKoduGosterimi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaTopluOnizle, magazaTopluUygula } from "@/server/actions/magaza-urun";
 import type { TopluOnizleme, TopluUygulama } from "@/server/perakende/katalog";
 
+import { useHataMetni } from "./hata-metni";
 import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
@@ -46,6 +47,7 @@ export interface TopluIslemProps {
 }
 
 export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir, hedef, vergi, ilkTur = "indirim", onUygulandi }: TopluIslemProps) {
+  const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
   const router = useRouter();
   // Sınıflandırma kodu yalnız KRA alanı olan ülkede (vergi.kra; Türkiye'de tür listede yok, açılış türü de olamaz)

@@ -11,11 +11,12 @@ import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { urunYolu, yeniUrunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { SON_OKUTULANLAR_EN_COK } from "@/lib/perakende/urun-ekrani";
-import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { kdvKoduGosterimi } from "@/lib/perakende/vergi";
 import { magazaUrunBul, magazaUrunKarti } from "@/server/actions/magaza-urun";
 import type { UrunKarti } from "@/server/perakende/urun-bul";
 
+import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
 import { DurumRozeti, Fiyat, Nitelikler, StokBilgisi, type Bicim } from "./urun-parcalari";
 
@@ -43,6 +44,7 @@ interface SonOkutulan {
 type Durum = { tur: "bos" } | { tur: "kart"; kart: UrunKarti } | { tur: "yok"; kod: string } | { tur: "hata"; metin: string };
 
 export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKodlu }: { subeId: string; kisiId: number; b: Bicim; katalogYonet: boolean; okuyucu: boolean; kdvKodlu: boolean }) {
+  const hataMetni = useHataMetni();
   const m = urunMetinleri(b.dil);
   const router = useRouter();
   const anahtar = `asilpos.urunbul.son:${subeId}:${kisiId}`;

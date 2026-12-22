@@ -3,8 +3,10 @@ import { Suspense } from "react";
 
 // Arc UI belirteçleri yalnız `.arc` kabının içinde (src/components/arc/README.md)
 import "@/components/arc/foundation.css";
+import { DilKoku } from "@/components/dil/dil-koku";
 import { AppMode } from "@/components/panel/app-mode";
 import { PanelAssistantGate } from "@/components/panel/assistant/assistant-gate";
+import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { Sidebar, SidebarSkeleton } from "@/components/panel/sidebar";
 import { TopActions } from "@/components/panel/top-actions";
 import { SPLASH_IMAGES } from "@/lib/app-splash";
@@ -16,11 +18,14 @@ import { magazadaSubesiz, seciciSubeleri } from "@/lib/perakende/magaza-yetkiler
 import { canOpenFor, KAPSAM_METINLERI, kapsamliMi, yuzeyAcik } from "@/lib/yonetici-kapsami";
 import type { PanelUser } from "@/components/panel/profile-menu";
 import { requireUser, type CurrentUser } from "@/server/auth/dal";
-import { companyWideMarkText, companyWideScreens } from "@/lib/branch-view";
+import { companyWideScreens } from "@/lib/branch-view";
 import { branchScope, userBranchView } from "@/server/branch-scope";
 import { loadSearchIndex } from "@/server/data/search";
+import { istekDili } from "@/server/dil";
 
 export const metadata: Metadata = {
+  // Türkçe sayfaların kalıbı; çevrilmiş sayfa başlığını kendi dilinde tam verir (sayfaBasligi, src/server/dil.ts)
+  // dil-sabit: Türkçe kalıp; çevrilmiş sayfa bunu kullanmaz
   title: { default: "Asil yönetim paneli", template: "%s · Asil yönetim paneli" },
   robots: { index: false, follow: false },
   // Kökteki ayarlar (src/app/layout.tsx) ve iPhone / iPad açılış ekranları (src/lib/app-splash.ts): ana ekrandan
@@ -32,6 +37,7 @@ async function SidebarWithUser() {
   // Kabuk her sayfanın parçası (kapsam dışı sayfası dahil): şubelerle sınırlı yönetici için "kendi" sınıfında
   const user = await requireUser("kendi");
   const kapsamli = kapsamliMi(user);
+  const dil = await istekDili();
   const [records, branch, prefs] = await Promise.all([
     // Komut paletinin kayıt dizini işletme genelidir (ürünler, tedarikçiler): kapsamlı yöneticide yalnız `anaIsletme` ile
     // yönetici-kapsamı: isletme kayıt dizini
@@ -47,16 +53,15 @@ async function SidebarWithUser() {
   // Şube seçiliyken firma kipine alınmış alanların ekranları: seçicinin altında işaret (şube ayrımı 3, 2 Aralık 2026);
   // çipteki düğme tercihi hesaba kalıcı yazıyor, işaret bunun görünür izi. Şubenin para biriminde kapalı ekran sayılmaz (P3):
   // Türk lirası olmayan şubede firma kipindeki ekranların hepsi kapalı, işaret çıkmaz
-  const companyWide = companyWideMarkText(
-    companyWideScreens({
+  const firmaGeneli = companyWideScreens({
       scope: branch.scope,
       activeBranches: branch.branches.filter((b) => b.active).length,
       role: user.role,
       locked: branch.locked || user.role === "manager",
       prefs,
       yabanci: yabanciParaKapsami(branch.scope, branch.branches),
-    }).filter((p) => ekranParadaAcik(p, para) && canOpenFor(user, p)).length,
-  );
+    }).filter((p) => ekranParadaAcik(p, para) && canOpenFor(user, p)).length;
+  const companyWide = firmaGeneli ? kabukMetin(dil).sube.firmaGeneli(firmaGeneli) : null;
   // Mağaza ekranlarında şubesiz kişi (KP-56): menüde mağaza öğesi yok; kilitsiz personelin seçicisi mağaza ve yurt dışı
   // şubesini göstermez (seçim de onları kabul etmez: src/server/branch-scope.ts). Yöneticide, müdürde ve kafe şubesine
   // kilitli personelde liste aynı
@@ -69,7 +74,7 @@ async function SidebarWithUser() {
       user={{ id: user.id, name: user.name, email: user.email, role: user.role, ...kabukIsareti(user) }}
       kapsam={kapsamli ? { subeKapsami: user.subeKapsami, anaIsletme: user.anaIsletme } : null}
       index={index}
-      branch={{ scope: istemciSecimi(branch.scope), branches, locked: branch.locked, companyWide, subesiz, kapsamIpucu: kapsamli ? KAPSAM_METINLERI.tr.TUMU_IPUCU : null }}
+      branch={{ scope: istemciSecimi(branch.scope), branches, locked: branch.locked, companyWide, subesiz, kapsamIpucu: kapsamli ? KAPSAM_METINLERI(dil).TUMU_IPUCU : null }}
       // Telefonda alt menünün "Asistan" sekmesi: asistanın kapısıyla aynı koşul (yönetici ya da müdür, ASISTAN_KAPALI değil)
       // Şubelerle sınırlı yöneticiye asistan kapalı (K12)
       // yönetici-kapsamı: kapali asistan
@@ -78,10 +83,26 @@ async function SidebarWithUser() {
   );
 }
 
+/** Kabuğun önceden çizilen bölümünde dile bağlı metin durmaz (docs/DIL.md › Çizim kuralları): istek anında, aynı yerde */
+async function IcerigeGec() {
+  return (
+    <a
+      href="#icerik"
+      className="no-print sr-only in-data-[assistant=sheet]:hidden focus:not-sr-only focus:fixed focus:top-[calc(var(--alarm-h)+0.75rem)] focus:left-3 focus:z-[70] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-on-solid"
+    >
+      {kabukMetin(await istekDili()).icerigeGec}
+    </a>
+  );
+}
+
 /** Yöneticinin masaüstündeki sağ üst köşesi (arama ve profil; top-actions.tsx). Personelde boş */
 async function TopActionsWithUser() {
   const user = await requireUser("kendi");
-  return <TopActions user={{ id: user.id, name: user.name, email: user.email, role: user.role, ...kabukIsareti(user) }} />;
+  return (
+    <DilKoku>
+      <TopActions user={{ id: user.id, name: user.name, email: user.email, role: user.role, ...kabukIsareti(user) }} />
+    </DilKoku>
+  );
 }
 
 /** İşletme geneli onun olmayan, şubelerle sınırlı yöneticinin işareti (profil menüsü); öbür herkeste alan yok */
@@ -102,14 +123,13 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
     <div data-component="app-shell" className="min-h-dvh bg-background text-foreground lg:pl-[284px]">
       {/* Klavyeyle gezinenler için: menüyü atlayıp doğrudan sayfa içeriğine. Karaoke şeridi varken onun altında
           görünür (--alarm-h, globals.css). Telefonda asistanın sayfası açıkken yok (içerik etkisiz; panel-assistant.tsx) */}
-      <a
-        href="#icerik"
-        className="no-print sr-only in-data-[assistant=sheet]:hidden focus:not-sr-only focus:fixed focus:top-[calc(var(--alarm-h)+0.75rem)] focus:left-3 focus:z-[70] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-on-solid"
-      >
-        İçeriğe geç
-      </a>
+      <Suspense fallback={null}>
+        <IcerigeGec />
+      </Suspense>
       <Suspense fallback={<SidebarSkeleton />}>
-        <SidebarWithUser />
+        <DilKoku kok="oturum">
+          <SidebarWithUser />
+        </DilKoku>
       </Suspense>
       <main id="icerik" tabIndex={-1} className="min-w-0 outline-none">
         {/* Kitin ızgarası (1440 px): kenar çubuğu 12 + 272, 20 px ara, içerik 1104 px (12 × 70 + 11 × 24), sağda 32 px */}

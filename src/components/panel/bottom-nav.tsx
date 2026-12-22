@@ -7,13 +7,15 @@ import { useEffect, type Ref } from "react";
 
 import { Icon } from "@/components/akmanos/icons/icon";
 import { SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { kabukMetin } from "@/components/panel/kabuk-metin";
 import type { BranchFeature } from "@/lib/branch-features";
 import type { SubeTipi } from "@/lib/sube-tipi";
 import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { cn } from "@/lib/utils";
 
 import { setAssistantOpen, toggleAssistant, useAssistantOpen } from "./assistant/assistant-open";
-import { badgeText, bottomNavActive, bottomNavFor } from "./nav";
+import { badgeText, bottomNavActive, bottomNavFor, navAdi } from "./nav";
 import { useOpenOrdersCount } from "./orders-badge";
 
 /** Ekran klavyesi açıyor sayılan alanlar (onay kutusu, düğme, kaydırıcı değil) */
@@ -172,8 +174,10 @@ export function BottomNav({
   /** Şubelerle sınırlı yönetici: yalnız ona açık ekranların öğeleri (`canOpenFor`); kapsamsızda null */
   kapsam?: KapsamKisisi | null;
 }) {
+  const m = useMetin(kabukMetin);
   const reduce = useReducedMotion();
   useViewportState();
+  const dil = useDil();
   const items = bottomNavFor(role, { assistant, features, tip, para }).filter((i) => !kapsam || !i.href || canOpenFor(kapsam, i.href));
   const assistantOpen = useAssistantOpen();
   const active = bottomNavActive(items, pathname, menuOpen, assistant && assistantOpen);
@@ -185,7 +189,7 @@ export function BottomNav({
   return (
     <nav
       data-mobile-nav
-      aria-label="Alt menü"
+      aria-label={m.altMenu}
       className="mobile-nav no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-md lg:hidden"
     >
       <LayoutGroup id="mobile-nav">
@@ -229,18 +233,19 @@ export function BottomNav({
                     </span>
                   ) : null}
                 </span>
-                <span className={cn("max-w-full truncate px-0.5 text-[11px] leading-4", on ? "font-semibold text-ink" : "font-medium")}>{item.label}</span>
+                <span className={cn("max-w-full truncate px-0.5 text-[11px] leading-4", on ? "font-semibold text-ink" : "font-medium")}>{navAdi(item.label, dil)}</span>
               </>
             );
             const cls = cn(
               "flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1 outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset",
               on ? "text-ink" : "text-ink-mute active:text-ink",
             );
-            const label = showBadge ? `${item.label}, ${overdue} gecikmiş ödeme` : showOrders ? `${item.label}, ${openOrders} açık` : item.label;
+            const ad = navAdi(item.label, dil);
+            const label = showBadge ? m.gecikmisOdeme(ad, overdue) : showOrders ? m.acikSiparis(ad, openOrders) : ad;
             return (
               <li key={item.id} className="min-w-0">
                 {item.action === "assistant" ? (
-                  <button type="button" onClick={toggleAssistant} aria-label="Panel asistanı" aria-haspopup="dialog" aria-expanded={assistantOpen} data-assistant-tab className={cls}>
+                  <button type="button" onClick={toggleAssistant} aria-label={m.asistan} aria-haspopup="dialog" aria-expanded={assistantOpen} data-assistant-tab className={cls}>
                     {body}
                   </button>
                 ) : item.href ? (

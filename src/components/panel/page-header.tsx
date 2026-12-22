@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import type { Role } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 
 import { InfoTip } from "@/components/ui/info-tip";
 
-import { contextLineOf } from "./nav";
+import { kabukMetin } from "./kabuk-metin";
+import { contextLineOf, navAdi } from "./nav";
 
 /**
  * Sayfa başlığı: üstte küçük bağlam satırı (kenar çubuğunda bu ekranı açan grubun adı), başlık, tek cümlelik açıklama,
@@ -22,6 +24,7 @@ export function PageHeader({
   path,
   role = "admin",
   tabs,
+  dil = "tr",
 }: {
   title: string;
   description?: ReactNode;
@@ -35,8 +38,11 @@ export function PageHeader({
   /** Ekranı açan rol; iki rolün açtığı sayfada kullanıcınınki, yükleme iskeletinde "staff" (ortak olan en dar bağlam) */
   role?: Role;
   tabs?: ReactNode;
+  /** Sayfanın dili: yalnız çevrilmiş sayfa verir (docs/DIL.md); bağlam satırı ve ⓘ o dilde */
+  dil?: Dil;
 }) {
-  const group = path ? contextLineOf(path, role, title) : undefined;
+  const satir = path ? contextLineOf(path, role, title) : undefined;
+  const group = satir && navAdi(satir, dil) !== title ? navAdi(satir, dil) : undefined;
   return (
     <header className="mb-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
@@ -49,7 +55,7 @@ export function PageHeader({
               {more ? (
                 <>
                   {description ? " " : null}
-                  <InfoTip text={more} label="Nasıl çalışır?" />
+                  <InfoTip text={more} label={kabukMetin(dil).nasilCalisir} />
                 </>
               ) : null}
             </p>

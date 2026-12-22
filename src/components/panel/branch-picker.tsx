@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { kabukMetin } from "@/components/panel/kabuk-metin";
 import {
   ALL_BRANCHES,
   BRANCH_PARAM,
@@ -15,7 +17,7 @@ import {
 } from "@/lib/branches";
 import { BRANCH_VIEW_HREF } from "@/lib/branch-view";
 import { duyurulacakSecim, SUBE_KANALI, type SubeYayini, subeYayiniAdimi, subeYayiniOku } from "@/lib/sube-yayini";
-import { ANA_PARA_BIRIMI, PARA_BIRIMI_GRUP_ADI, type ParaBirimi } from "@/lib/sube-tipi";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { chooseBranchScope } from "@/server/actions/branches";
 
 import { useActionTransition } from "../ui/action-error";
@@ -23,7 +25,6 @@ import { Select } from "../ui/form";
 import { BRANCH_LEAVE } from "../ui/leave-guard";
 
 /** Grup başlığı: para biriminin adı ("Türk lirası", "Kenya şilini"); tanınmayan kod olduğu gibi */
-const paraGrubuAdi = (para: string) => PARA_BIRIMI_GRUP_ADI[para as ParaBirimi] ?? para;
 
 /**
  * Panelin şube seçicisi (docs/SUBE.md › Seçici). Kenar çubuğunun başlığının altında durur: masaüstünde sürekli
@@ -58,6 +59,7 @@ export function BranchPicker({
   /** Şubelerle sınırlı yönetici: "Tümü"nün altındaki satır ("Şubelerinizin toplamı"); öbür hesaplarda null */
   kapsamIpucu?: string | null;
 }) {
+  const m = useMetin(kabukMetin);
   const [pending, run] = useActionTransition();
   const router = useRouter();
   const pathname = usePathname();
@@ -136,7 +138,7 @@ export function BranchPicker({
   if (locked) {
     return (
       <div className="shrink-0 px-1">
-        <p className="mb-1.5 px-1 text-[11px] font-medium text-ink-mute">Şube</p>
+        <p className="mb-1.5 px-1 text-[11px] font-medium text-ink-mute">{m.sube.ad}</p>
         <p className="rounded-full bg-sunken px-4 py-2 text-sm font-medium text-ink">{acik.find((b) => b.id === scope)?.name ?? scope}</p>
       </div>
     );
@@ -145,7 +147,7 @@ export function BranchPicker({
   return (
     <div className="shrink-0 px-1">
       <label htmlFor="sube-secici" className="mb-1.5 block px-1 text-[11px] font-medium text-ink-mute">
-        Şube
+        {m.sube.ad}
       </label>
       <Select
         id="sube-secici"
@@ -168,8 +170,8 @@ export function BranchPicker({
         {gruplar.yabanci.length ? (
           <>
             {/* Ana para grubu: "Tümü" yalnız bu şubeleri toplar (P4); yabancı para birimli şube ayrı grupta, rozetiyle */}
-            <optgroup label={paraGrubuAdi(ANA_PARA_BIRIMI)}>
-              <option value={ALL_BRANCHES}>Tümü</option>
+            <optgroup label={m.sube.para[ANA_PARA_BIRIMI]}>
+              <option value={ALL_BRANCHES}>{m.sube.tumu}</option>
               {gruplar.ana.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -177,7 +179,7 @@ export function BranchPicker({
               ))}
             </optgroup>
             {gruplar.yabanci.map((g) => (
-              <optgroup key={g.para} label={paraGrubuAdi(g.para)}>
+              <optgroup key={g.para} label={m.sube.para[g.para] ?? g.para}>
                 {g.subeler.map((b) => (
                   <option key={b.id} value={b.id}>
                     {`${b.name} · ${g.para}`}
@@ -188,7 +190,7 @@ export function BranchPicker({
           </>
         ) : (
           <>
-            <option value={ALL_BRANCHES}>Tümü</option>
+            <option value={ALL_BRANCHES}>{m.sube.tumu}</option>
             {acik.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}

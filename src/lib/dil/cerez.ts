@@ -7,7 +7,7 @@
  * - `ladmin-dil-oner`: "Hesabınızda da bu dil kullanılsın mı?" sorusu, düğmeyi bu girişte kullanan kişiye bir kez.
  */
 
-import { DILLER } from "./index";
+import { DILLER, VARSAYILAN_DIL, type Dil } from "./index";
 
 export const DIL_CEREZI = "ladmin-dil";
 export const OTURUM_DILI_CEREZI = "ladmin-oturum-dil";
@@ -22,6 +22,17 @@ export const girisOncesiYol = (pathname: string): boolean => GIRIS_YOLLARI.some(
 
 /** Düğmenin tarayıcıda yazdığı çerez (betik okuyabilsin diye HttpOnly değil) */
 export const dilCereziMetni = (dil: string, https: boolean): string => `${DIL_CEREZI}=${dil}; Path=/; Max-Age=${DIL_CEREZI_SANIYE}; SameSite=Lax${https ? "; Secure" : ""}`;
+
+/**
+ * Oturum dilinin aynasını günceller: İngilizcede yazar, Türkçede siler. Çerez zaten doğruysa null (yazılacak bir şey yok:
+ * Türkçe gören kişide çerez hiç oluşmaz)
+ */
+export function oturumDiliCereziMetni(cerezler: string, dil: Dil, https: boolean): string | null {
+  const simdi = new RegExp(`(?:^|; )${OTURUM_DILI_CEREZI}=([^;]*)`).exec(cerezler)?.[1];
+  const ek = `; SameSite=Lax${https ? "; Secure" : ""}`;
+  if (dil === VARSAYILAN_DIL) return simdi === undefined ? null : `${OTURUM_DILI_CEREZI}=; Path=/; Max-Age=0${ek}`;
+  return simdi === dil ? null : `${OTURUM_DILI_CEREZI}=${dil}; Path=/; Max-Age=${DIL_CEREZI_SANIYE}${ek}`;
+}
 
 /**
  * İlk boyamadan önce `<html lang>`'ı düzelten betik (kök düzen `<head>`; tema betiğinin yanında): kabuk Türkçe

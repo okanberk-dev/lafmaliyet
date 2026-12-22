@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimDosyaEkrani } from "@/components/magaza/sayim-dosyasi";
 import { PageHeader } from "@/components/panel/page-header";
@@ -61,10 +62,12 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <div lang={k.dil}>
-        <Geri href={MAGAZA_SAYIM_YOLU} metin={sm.sayimlar} />
-        <EmptyState title={sm.belgeYok} />
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          <Geri href={MAGAZA_SAYIM_YOLU} metin={sm.sayimlar} />
+          <EmptyState title={sm.belgeYok} />
+        </div>
+      </DilKoku>
     );
   }
   const sayimYolu = `${MAGAZA_SAYIM_YOLU}/${belge.id}`;
@@ -76,25 +79,29 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   );
   if (!belge.acilis)
     return (
-      <div lang={k.dil}>
-        {baslik}
-        <Uyari ton="warn">{m.acilisDegil}</Uyari>
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          {baslik}
+          <Uyari ton="warn">{m.acilisDegil}</Uyari>
+        </div>
+      </DilKoku>
     );
   const dosyalar = await sayimDosyalari(kisi, k.sube.id, belge.id);
   return (
-    <div lang={k.dil}>
-      {baslik}
-      <SayimDosyaEkrani
-        subeId={k.sube.id}
-        belgeId={belge.id}
-        dil={k.dil}
-        yerel={k.yerel}
-        saatDilimi={saatDilimiOf(k.sube.country)}
-        acik={belge.durum === "sayiliyor"}
-        dosyalar={dosyalar}
-      />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        {baslik}
+        <SayimDosyaEkrani
+          subeId={k.sube.id}
+          belgeId={belge.id}
+          dil={k.dil}
+          yerel={k.yerel}
+          saatDilimi={saatDilimiOf(k.sube.country)}
+          acik={belge.durum === "sayiliyor"}
+          dosyalar={dosyalar}
+        />
+      </div>
+    </DilKoku>
   );
 }
 

@@ -7,6 +7,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 
 import { CommandPaletteKbd } from "@/components/akmanos/command-palette/command-palette-kbd";
 import { EASE_OUT, SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { fold } from "@/components/ui/filters";
 import { cn } from "@/lib/utils";
 import { wordHit } from "@/lib/word-hit";
@@ -24,12 +26,14 @@ import { samePageHash, type NavItem } from "./nav";
 
 type Group = "ekran" | "urun" | "hammadde" | "tedarikci";
 
-const GROUPS: { id: Group; label: string; icon: LucideIcon }[] = [
-  { id: "ekran", label: "Ekranlar", icon: LayoutGrid },
-  { id: "urun", label: "Ürünler", icon: Coffee },
-  { id: "hammadde", label: "Hammaddeler", icon: Package },
-  { id: "tedarikci", label: "Tedarikçiler", icon: Truck },
+const GROUPS: { id: Group; icon: LucideIcon }[] = [
+  { id: "ekran", icon: LayoutGrid },
+  { id: "urun", icon: Coffee },
+  { id: "hammadde", icon: Package },
+  { id: "tedarikci", icon: Truck },
 ];
+
+const GRUP_ADI = { ekran: "ekranlar", urun: "urunler", hammadde: "hammaddeler", tedarikci: "tedarikciler" } as const satisfies Record<Group, string>;
 
 const GROUP_OF: Record<SearchEntry["kind"], Group> = { product: "urun", ingredient: "hammadde", supplier: "tedarikci" };
 const ICON_OF: Record<SearchEntry["kind"], LucideIcon> = { product: Coffee, ingredient: Package, supplier: Truck };
@@ -47,6 +51,8 @@ interface Entry {
   raw: string;
   /** Katlanmış başlık + alt satır + anahtar sözcükler (eşleşme için) */
   hay: string;
+  /** Öteki dilin adı ve sözcükleri (nav.ts paletDilde): yalnız kendi dilindekiler tutmayınca, en sonda */
+  ote?: string;
 }
 
 interface Section {
@@ -65,7 +71,7 @@ const RECENT_KEY = "laf:arama:son";
 const GROUP_LIMIT = 8;
 const CATEGORY_LIMIT = 80;
 
-function buildEntries(pages: NavItem[], index: SearchEntry[]): Entry[] {
+function buildEntries(pages: NavItem[], index: SearchEntry[], ekranAdi: string): Entry[] {
   const seen = new Set<string>();
   const out: Entry[] = [];
   const push = (e: Entry) => {
@@ -79,12 +85,13 @@ function buildEntries(pages: NavItem[], index: SearchEntry[]): Entry[] {
       id: `ekran:${p.href}`,
       group: "ekran",
       title: p.label,
-      subtitle: "Ekran",
+      subtitle: ekranAdi,
       href: p.href,
       icon: p.icon,
       t: fold(p.label),
       raw: p.label.toLocaleLowerCase("tr-TR"),
       hay: fold([p.label, p.keywords].filter(Boolean).join(" ")),
+      ...(p.ote ? { ote: fold(p.ote) } : {}),
     });
   }
   for (const e of index) {
@@ -122,6 +129,8 @@ export function score(e: Pick<Entry, "t" | "raw">, q: string, words: string[], r
   return s;
 }
 
+const bulunur = (e: Entry, words: string[]) => words.every((w) => wordHit(e.hay, w)) || (!!e.ote && words.every((w) => wordHit(e.ote!, w)));
+
 const noop = () => () => {};
 
 function useShortcutLabel() {
@@ -140,13 +149,14 @@ export function openPanelSearch() {
 
 /** Kenar çubuğundaki geniş arama düğmesi ya da (compact) mobil üst çubuktaki ikon düğmesi */
 export function SearchTrigger({ onClick, compact, className }: { onClick: () => void; compact?: boolean; className?: string }) {
+  const m = useMetin(kabukMetin);
   const kbd = useShortcutLabel();
   if (compact) {
     return (
       <button
         type="button"
         onClick={onClick}
-        aria-label="Ara"
+        aria-label={m.arama.ara}
         aria-haspopup="dialog"
         className={cn(
           "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sunken text-foreground outline-none transition-colors hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50",
@@ -169,13 +179,14 @@ export function SearchTrigger({ onClick, compact, className }: { onClick: () => 
       )}
     >
       <Search className="size-4 shrink-0 text-ink-mute" strokeWidth={1.75} aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-left text-ink-mute">Ekran, ürün, hammadde</span>
+      <span className="min-w-0 flex-1 truncate text-left text-ink-mute">{m.arama.kisaIpucu}</span>
       <CommandPaletteKbd className="shrink-0 normal-case pointer-coarse:hidden">{kbd}</CommandPaletteKbd>
     </button>
   );
 }
 
 function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => void }) {
+  const m = useMetin(kabukMetin);
   const router = useRouter();
   const reduce = useReducedMotion();
   const uid = useId();
@@ -190,7 +201,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
     const rawQuery = query.toLocaleLowerCase("tr-TR").trim().replace(/\s+/g, " ");
     const words = q ? q.split(" ") : [];
     // Kısa sözcük yalnız sözcük başında tutar (wordHit): "süt" Paraşüt'ü getirmesin
-    const hits = words.length ? entries.filter((e) => words.every((w) => wordHit(e.hay, w))) : entries;
+    const hits = words.length ? entries.filter((e) => bulunur(e, words)) : entries;
     const counts: Record<Group, number> = { ekran: 0, urun: 0, hammadde: 0, tedarikci: 0 };
     for (const e of hits) counts[e.group]++;
     const pool = category ? hits.filter((e) => e.group === category) : hits;
@@ -202,18 +213,18 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
       const recent = recentIds.map((id) => byId.get(id)).filter((e): e is Entry => Boolean(e));
       const recentSet = new Set(recent.map((e) => e.id));
       sections = [
-        { id: "son", label: "Son açılanlar", items: recent, more: 0, offset: 0 },
-        { id: "ekran", label: "Ekranlar", items: pool.filter((e) => e.group === "ekran" && !recentSet.has(e.id)), more: 0, offset: 0 },
+        { id: "son", label: m.arama.sonAcilanlar, items: recent, more: 0, offset: 0 },
+        { id: "ekran", label: m.arama.ekranlar, items: pool.filter((e) => e.group === "ekran" && !recentSet.has(e.id)), more: 0, offset: 0 },
       ];
     } else {
       const limit = category ? CATEGORY_LIMIT : GROUP_LIMIT;
       sections = GROUPS.map((g) => {
         const scored = pool
           .filter((e) => e.group === g.id)
-          .map((e) => ({ e, s: words.length ? score(e, q, words, rawQuery) : 0 }))
+          .map((e) => ({ e, s: words.length ? score(e, q, words, rawQuery) + (words.every((w) => wordHit(e.hay, w)) ? 0 : 1) : 0 }))
           .sort((a, b) => a.s - b.s);
         return {
-          section: { id: g.id, group: g.id, label: g.label, items: scored.slice(0, limit).map((x) => x.e), more: Math.max(0, scored.length - limit), offset: 0 },
+          section: { id: g.id, group: g.id, label: m.arama[GRUP_ADI[g.id]], items: scored.slice(0, limit).map((x) => x.e), more: Math.max(0, scored.length - limit), offset: 0 },
           best: scored[0]?.s ?? 99,
         };
       })
@@ -230,7 +241,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
     }
     sections = shown;
     return { sections, flat: sections.flatMap((s) => s.items), counts, total: pool.length };
-  }, [entries, query, category, recentIds]);
+  }, [entries, query, category, recentIds, m]);
 
   const sel = flat.length ? Math.min(active, flat.length - 1) : -1;
 
@@ -309,7 +320,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
           data-component="command-palette"
           role="dialog"
           aria-modal="true"
-          aria-label="Panelde ara"
+          aria-label={m.arama.paneldeAra}
           onKeyDown={onKeyDown}
           initial={reduce ? false : { opacity: 0, y: 8, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -326,7 +337,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
               aria-autocomplete="list"
               aria-controls={`${uid}-list`}
               aria-activedescendant={sel >= 0 ? `${uid}-o${sel}` : undefined}
-              aria-label="Ekran, ürün ya da hammadde arayın"
+              aria-label={m.arama.ipucu}
               autoFocus
               autoComplete="off"
               spellCheck={false}
@@ -336,7 +347,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                 setQuery(e.target.value);
                 setActive(0);
               }}
-              placeholder="Ekran, ürün, hammadde, tedarikçi ara"
+              placeholder={m.arama.uzunIpucu}
               className="h-14 min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-chart-muted focus:outline-none sm:h-12 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
@@ -346,7 +357,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                   setQuery("");
                   setActive(0);
                 }}
-                aria-label="Aramayı temizle"
+                aria-label={m.arama.temizle}
                 className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-chart-muted transition-colors hover:bg-chart-metric-bg hover:text-foreground pointer-coarse:size-11"
               >
                 <X className="size-4" strokeWidth={1.75} aria-hidden />
@@ -358,12 +369,12 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
               onClick={onClose}
               className="hidden h-10 shrink-0 cursor-pointer items-center rounded-full px-3 text-sm font-medium text-foreground hover:bg-sunken max-sm:inline-flex pointer-coarse:inline-flex pointer-coarse:h-11"
             >
-              Kapat
+              {m.kapat}
             </button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] max-sm:px-2 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Kategori">
-            {[{ id: null, label: "Tümü", icon: Search }, ...GROUPS].map((g) => {
+          <div className="flex shrink-0 items-center gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] max-sm:px-2 [&::-webkit-scrollbar]:hidden" role="group" aria-label={m.arama.kategori}>
+            {[{ id: null, icon: Search }, ...GROUPS].map((g) => {
               const on = category === g.id;
               const count = g.id ? counts[g.id] : undefined;
               return (
@@ -378,14 +389,14 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                   )}
                 >
                   {g.id ? <g.icon className="size-3.5 shrink-0 max-sm:hidden" strokeWidth={1.75} aria-hidden /> : null}
-                  {g.label}
+                  {g.id ? m.arama[GRUP_ADI[g.id]] : m.arama.tumu}
                   {hasQuery && count !== undefined ? <span className="tabular text-chart-muted">{count}</span> : null}
                 </button>
               );
             })}
           </div>
 
-          <div ref={listRef} id={`${uid}-list`} role="listbox" aria-label="Sonuçlar" className="command-palette-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+          <div ref={listRef} id={`${uid}-list`} role="listbox" aria-label={m.arama.sonuclar} className="command-palette-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
             {sections.map((s) => (
               <div key={s.id} role="group" aria-labelledby={`${uid}-g-${s.id}`}>
                 <p id={`${uid}-g-${s.id}`} className="flex items-center gap-1.5 px-2 pt-2 pb-1 text-[0.65rem] font-medium tracking-wide text-chart-muted uppercase">
@@ -421,7 +432,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                       </span>
                       {on ? (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-foreground px-2.5 py-1 text-xs font-medium text-background max-sm:hidden pointer-coarse:hidden">
-                          Aç <CornerDownLeft className="size-3" strokeWidth={2} aria-hidden />
+                          {m.arama.ac} <CornerDownLeft className="size-3" strokeWidth={2} aria-hidden />
                         </span>
                       ) : null}
                     </div>
@@ -433,7 +444,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                     onClick={() => pickCategory(s.group!)}
                     className="mt-0.5 flex h-9 w-full cursor-pointer items-center rounded-xl px-2 text-left text-xs font-medium text-chart-muted hover:bg-chart-metric-bg/60 hover:text-foreground pointer-coarse:h-11"
                   >
-                    +{s.more} sonuç daha · yalnız {s.label.toLocaleLowerCase("tr-TR")}
+                    {m.arama.dahaFazla(s.more, s.label)}
                   </button>
                 ) : null}
               </div>
@@ -441,35 +452,35 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
 
             {!flat.length ? (
               <div className="px-4 py-10 text-center" role="status">
-                <p className="text-sm font-medium text-foreground">{hasQuery ? `“${query.trim()}” için sonuç yok` : "Bu kategoride kayıt yok"}</p>
+                <p className="text-sm font-medium text-foreground">{hasQuery ? m.arama.sonucYok(query.trim()) : m.arama.kategoriBos}</p>
                 <p className="mt-1 text-[13px] text-chart-muted">
-                  {category ? "Başka bir kategoride olabilir." : "Yazımı kontrol edin; Türkçe karakter gerekmez (sut = süt)."}
+                  {category ? m.arama.baskaKategori : m.arama.yazimKontrol}
                 </p>
                 {category ? (
                   <button type="button" onClick={() => pickCategory(null)} className="mt-3 inline-flex h-9 cursor-pointer items-center rounded-full bg-chart-metric-bg px-3 text-[13px] font-medium text-foreground ring-1 ring-border hover:bg-chart-bg pointer-coarse:h-11">
-                    Tüm kategorilerde ara
+                    {m.arama.tumKategoriler}
                   </button>
                 ) : null}
               </div>
             ) : !hasQuery && !category ? (
-              <p className="px-2 pt-3 pb-1 text-xs text-chart-muted">Ürün ya da hammadde bulmak için adını yazın ya da yukarıdan bir kategori seçin.</p>
+              <p className="px-2 pt-3 pb-1 text-xs text-chart-muted">{m.arama.yazin}</p>
             ) : null}
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-2.5 text-xs text-chart-muted max-sm:hidden pointer-coarse:hidden">
             <span className="flex items-center gap-1.5">
               <CommandPaletteKbd>↑</CommandPaletteKbd>
-              <CommandPaletteKbd>↓</CommandPaletteKbd> Gezin
+              <CommandPaletteKbd>↓</CommandPaletteKbd> {m.arama.gezin}
             </span>
             <span className="flex items-center gap-1.5">
-              <CommandPaletteKbd className="normal-case">Enter</CommandPaletteKbd> Aç
+              <CommandPaletteKbd className="normal-case">Enter</CommandPaletteKbd> {m.arama.ac}
             </span>
             <span className="flex items-center gap-1.5">
-              <CommandPaletteKbd className="normal-case">Esc</CommandPaletteKbd> Kapat
+              <CommandPaletteKbd className="normal-case">Esc</CommandPaletteKbd> {m.kapat}
             </span>
             {hasQuery || category ? (
               <span className="ml-auto tabular" aria-live="polite">
-                {total.toLocaleString("tr-TR")} sonuç
+                {m.arama.sonuc(total)}
               </span>
             ) : null}
           </div>
@@ -497,6 +508,7 @@ export function PanelSearch({
   /** Düğmeyi gizle (palet başka bir düğmeyle açılıyorsa) */
   hideTrigger?: boolean;
 }) {
+  const m = useMetin(kabukMetin);
   const [own, setOwn] = useState(false);
   const open = openProp ?? own;
   const setOpen = useCallback(
@@ -506,7 +518,7 @@ export function PanelSearch({
     },
     [openProp, onOpenChange],
   );
-  const entries = useMemo(() => buildEntries(pages, index), [pages, index]);
+  const entries = useMemo(() => buildEntries(pages, index, m.arama.ekran), [pages, index, m]);
   // Her açılış yeni bir oturum: kapanış animasyonu bitmeden yeniden açılsa da arama boş başlar
   const [session, setSession] = useState(0);
   const [wasOpen, setWasOpen] = useState(open);

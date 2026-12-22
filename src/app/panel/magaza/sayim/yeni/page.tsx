@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { SayimAcFormu } from "@/components/magaza/sayim-ac-formu";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -49,9 +50,11 @@ async function Icerik() {
   if (acik) redirect(`${MAGAZA_SAYIM_YOLU}/${acik}`);
   const [yollar, acilis, bekleniyor, depolar] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id), acilisBekleniyor(kisi, k.sube.id), depoSecenekleri(kisi, k.sube.id)]);
   return (
-    <div lang={k.dil}>
-      <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={k.sube.name} />
-      <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={k.sube.name} />
+        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} />
+      </div>
+    </DilKoku>
   );
 }

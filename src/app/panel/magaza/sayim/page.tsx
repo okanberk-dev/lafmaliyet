@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { SayimBitir } from "@/components/magaza/sayim-bitir";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -78,46 +79,48 @@ async function Icerik() {
     </ButtonLink>
   );
   return (
-    <div lang={k.dil}>
-      <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={`${k.sube.name} · ${m.listeAciklama}`} actions={eylem} />
-      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
-      {belgeler.length === 0 ? (
-        <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
-      ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-sayim-listesi="">
-          {belgeler.map((b) => (
-            <li key={b.id} data-sayim-satiri={b.id} data-durum={b.durum}>
-              <Link
-                href={`${MAGAZA_SAYIM_YOLU}/${b.id}`}
-                className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-medium text-ink">{m.belgeAdi(b.id)}</span>
-                    <Badge tone={DURUM_TONU[b.durum]}>{m.durum[b.durum]}</Badge>
-                    {b.depo ? (
-                      <span data-belge-yeri={b.depo.id}>
-                        <Badge tone="gray">{b.depo.ad}</Badge>
-                      </span>
-                    ) : null}
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={`${k.sube.name} · ${m.listeAciklama}`} actions={eylem} />
+        <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
+        {belgeler.length === 0 ? (
+          <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
+        ) : (
+          <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-sayim-listesi="">
+            {belgeler.map((b) => (
+              <li key={b.id} data-sayim-satiri={b.id} data-durum={b.durum}>
+                <Link
+                  href={`${MAGAZA_SAYIM_YOLU}/${b.id}`}
+                  className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-medium text-ink">{m.belgeAdi(b.id)}</span>
+                      <Badge tone={DURUM_TONU[b.durum]}>{m.durum[b.durum]}</Badge>
+                      {b.depo ? (
+                        <span data-belge-yeri={b.depo.id}>
+                          <Badge tone="gray">{b.depo.ad}</Badge>
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-sm text-ink-mute">
+                      {b.kapsam === "bolum" ? m.bolum : m.tam}
+                      {b.acilis ? ` · ${m.acilis}` : ""}
+                      {b.acan ? ` · ${m.acan(b.acan)}` : ""}
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-mute">
+                      <Zaman iso={b.acildi} yerel={k.yerel} /> · {m.sayilanUrun(b.urun)}
+                    </p>
                   </div>
-                  <p className="mt-1 text-sm text-ink-mute">
-                    {b.kapsam === "bolum" ? m.bolum : m.tam}
-                    {b.acilis ? ` · ${m.acilis}` : ""}
-                    {b.acan ? ` · ${m.acan(b.acan)}` : ""}
-                  </p>
-                  <p className="mt-0.5 text-xs text-ink-mute">
-                    <Zaman iso={b.acildi} yerel={k.yerel} /> · {m.sayilanUrun(b.urun)}
-                  </p>
-                </div>
-                <ChevronRight size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />
-              </Link>
-              <SatirEylemleri b={b} yetkili={yetkili} sube={k.sube.id} kisiId={k.me.id} dil={k.dil} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+                  <ChevronRight size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />
+                </Link>
+                <SatirEylemleri b={b} yetkili={yetkili} sube={k.sube.id} kisiId={k.me.id} dil={k.dil} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </DilKoku>
   );
 }
 

@@ -7,9 +7,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, t
 
 import { Icon } from "@/components/akmanos/icons/icon";
 import { SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
+import { useDil } from "@/components/dil/dil-saglayici";
+import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { cn } from "@/lib/utils";
 
-import { activeChildOf, activeGroupOf, keepGroupOpen, navLit, pathMatches, revealDelta, type NavNode } from "./nav";
+import { activeChildOf, activeGroupOf, keepGroupOpen, navDilde, navLit, pathMatches, revealDelta, type NavNode } from "./nav";
 import { OrdersNavBadge } from "./orders-badge";
 
 /**
@@ -124,7 +126,11 @@ function focusVisible(el: EventTarget) {
   }
 }
 
-export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: NavNode[]; pathname: string; label?: string }) {
+export function SidebarNav({ items: agac, pathname, label }: { items: NavNode[]; pathname: string; label?: string }) {
+  const dil = useDil();
+  const m = kabukMetin(dil);
+  const items = navDilde(agac, dil);
+  const ad = label ?? m.sayfalar;
   const reduce = useReducedMotion();
   // Masaüstü kenar çubuğu ile mobil çekmece aynı anda takılı olabilir: vurgular birbirine uçmasın diye ayrı grup
   const groupId = useId();
@@ -177,8 +183,8 @@ export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: Nav
   );
 
   return (
-    <nav aria-label={label} className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className="shrink-0 px-3 text-[0.65rem] font-medium tracking-wide text-ink-mute uppercase">{label}</p>
+    <nav aria-label={ad} className="flex min-h-0 flex-1 flex-col gap-3">
+      <p className="shrink-0 px-3 text-[0.65rem] font-medium tracking-wide text-ink-mute uppercase">{ad}</p>
       <div ref={scrollBox} className="sidebar-nav-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <LayoutGroup id={`panel-nav${groupId}`}>
           {/* Fare listeden çıkınca vurgu etkin sayfaya döner; satır aralarındaki 2px boşlukta zıplamaz */}

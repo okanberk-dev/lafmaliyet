@@ -806,12 +806,25 @@ const KALIPLAR: readonly [RegExp, (m: RegExpExecArray) => string][] = [
 
 /** Veri katmanının ret cümlesi şubenin dilinde: Türkçede olduğu gibi; İngilizcede bilinen cümle çevrilir, bilinmeyen genel cümle */
 export function hataMetni(metin: string, dil: SubeDili | string | null | undefined): string {
-  if (dil !== "en") return metin;
+  return dil === "en" ? (cevrilen(metin) ?? EN.hataGenel) : metin;
+}
+
+function cevrilen(metin: string): string | null {
   const tam = CEVIRI[metin];
   if (tam) return tam;
   for (const [k, f] of KALIPLAR) {
     const m = k.exec(metin);
     if (m) return f(m);
   }
-  return EN.hataGenel;
+  return null;
+}
+
+/**
+ * Eylemin ret cümlesi mağaza ekranında: eylem cümleyi isteğin dilinde döndürür (docs/DIL.md › Hatalar), ekran şubenin
+ * dilinde olabilir. İki dil ayrıysa (dil seçmemiş kişi, İngilizce mağaza) `hataMetni`; ikisi de İngilizceyse cümle çoğunlukla
+ * İngilizce gelmiştir, henüz anahtarsız Türkçe cümle yine çevrilir
+ */
+export function hataGoster(metin: string, magazaDil: SubeDili | string | null | undefined, istekDil: string): string {
+  if (magazaDil !== "en" || istekDil !== "en") return hataMetni(metin, magazaDil);
+  return cevrilen(metin) ?? (/[çğıöşüÇĞİÖŞÜ]/.test(metin) ? EN.hataGenel : metin);
 }

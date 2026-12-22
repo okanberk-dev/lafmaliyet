@@ -1,6 +1,7 @@
 import "server-only";
 
 import { eq, inArray } from "drizzle-orm";
+import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
@@ -87,4 +88,16 @@ export async function iletiDilleriOf(userIds: readonly number[], db: Pick<Return
       return [u.id, iletiDiliCoz({ locale: u.locale, ...ev })] as const;
     }),
   );
+}
+
+/** Sekme başlığının sonundaki ad; Türkçesi düzenlerin kalıbı (src/app/panel/layout.tsx, konsolun layout.tsx'i) */
+const BASLIK_EKI = { panel: "Asil admin panel", konsol: "Management console" } as const;
+
+/**
+ * Çevrilmiş sayfanın `generateMetadata`'sı: `baslik` kişinin dilinde. Türkçede düzenin kalıbı eki koyar (bugünkü başlık);
+ * İngilizcede başlık tam yazılır: düzenin kalıbı önceden çizilir, kişiyi bilmez
+ */
+export async function sayfaBasligi(baslik: (dil: Dil) => string, alan: keyof typeof BASLIK_EKI = "panel"): Promise<Metadata> {
+  const dil = await istekDili();
+  return dil === "tr" ? { title: baslik(dil) } : { title: { absolute: `${baslik(dil)} · ${BASLIK_EKI[alan]}` } };
 }

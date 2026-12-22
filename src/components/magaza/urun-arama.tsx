@@ -13,10 +13,12 @@ import type { Okutma } from "@/lib/barkod/okutma";
 import type { OkutmaEylemi, OkutmaYaniti } from "@/lib/barkod/yanit";
 import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { listeAdresi, type ListeDurumu } from "@/lib/perakende/urun-ekrani";
-import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { magazaUrununuAc } from "@/server/actions/magaza-urun";
+
+import { useHataMetni } from "./hata-metni";
 
 /*
  * Ürünler'in arama kutusu (KP-23): ad (içinde), barkod (tam), stok kodu (başı) ya da grup kodu (tam). Okutulan ya da yazılıp
@@ -29,6 +31,7 @@ import { magazaUrununuAc } from "@/server/actions/magaza-urun";
  * kod kutuya yazılır, liste aranır: stok kodu eşleşmesi için) sunar
  */
 export function UrunArama({ subeId, dil, okuyucu, q, durum, kategori }: { subeId: string; dil: SubeDili; okuyucu: boolean; q: string; durum: ListeDurumu; kategori: string | null }) {
+  const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
   const bm = barkodMetinleri(dil);
   const router = useRouter();

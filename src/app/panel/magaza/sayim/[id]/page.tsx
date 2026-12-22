@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { AcilisUyarisi } from "@/components/magaza/acilis-uyarisi";
 import { FarkListesi } from "@/components/magaza/fark-listesi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
@@ -71,10 +72,12 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <div lang={k.dil}>
-        <Geri href={MAGAZA_SAYIM_YOLU} metin={m.sayimlar} />
-        <EmptyState title={m.belgeYok} />
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          <Geri href={MAGAZA_SAYIM_YOLU} metin={m.sayimlar} />
+          <EmptyState title={m.belgeYok} />
+        </div>
+      </DilKoku>
     );
   }
   // Sayılan yer (iç depo; yoksa Mağaza ve rozet yok); açılış sayımı olmayan ilk sayımın uyarısı yalnız yetkilide
@@ -107,20 +110,22 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   );
   if (belge.durum === "sayiliyor" || belge.durum === "taslak")
     return (
-      <div lang={k.dil}>
-        {baslik}
-        {uyari ? <div className="mb-4">{uyari}</div> : null}
-        <SayimEkrani
-          sube={k.sube.id}
-          kisiId={k.me.id}
-          dil={k.dil}
-          okuyucu={k.okuyucu}
-          yetkili={beklenenGorur(k.me.role)}
-          urunEkle={can(k.me.role, "katalog.yonet")}
-          belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: belge.kapsam, kategoriler: belge.kategoriler, acilis: belge.acilis, okutmayaAcik: belge.okutmayaAcik }}
-          dosyadan={belge.acilis && belge.durum === "sayiliyor" && beklenenGorur(k.me.role)}
-        />
-      </div>
+      <DilKoku dil={k.dil}>
+        <div lang={k.dil}>
+          {baslik}
+          {uyari ? <div className="mb-4">{uyari}</div> : null}
+          <SayimEkrani
+            sube={k.sube.id}
+            kisiId={k.me.id}
+            dil={k.dil}
+            okuyucu={k.okuyucu}
+            yetkili={beklenenGorur(k.me.role)}
+            urunEkle={can(k.me.role, "katalog.yonet")}
+            belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: belge.kapsam, kategoriler: belge.kategoriler, acilis: belge.acilis, okutmayaAcik: belge.okutmayaAcik }}
+            dosyadan={belge.acilis && belge.durum === "sayiliyor" && beklenenGorur(k.me.role)}
+          />
+        </div>
+      </DilKoku>
     );
 
   // Bitmiş sayım: durum; yetkiliye fark listesi, onay ve eylemler
@@ -133,18 +138,20 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   // Şubenin para birimi (yalnız yöneticinin değeri için; Stok özeti'nin kuralı: paraBicimi)
   const para = liste?.ozet.deger ? { currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, yerel: k.yerel } : undefined;
   return (
-    <div lang={k.dil} className="flex flex-col gap-4" data-sayim-durumu={sonra.durum}>
-      <div>{baslik}</div>
-      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
-      <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} />
-      {uyari}
-      {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
-      {y && liste && sonra.durum === "incelemede" ? (
-        <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(para ? { para } : {})} />
-      ) : null}
-      {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
-      {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} /> : null}
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil} className="flex flex-col gap-4" data-sayim-durumu={sonra.durum}>
+        <div>{baslik}</div>
+        <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
+        <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} />
+        {uyari}
+        {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
+        {y && liste && sonra.durum === "incelemede" ? (
+          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(para ? { para } : {})} />
+        ) : null}
+        {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
+        {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} /> : null}
+      </div>
+    </DilKoku>
   );
 }
 

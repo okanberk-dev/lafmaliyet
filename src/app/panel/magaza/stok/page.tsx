@@ -2,6 +2,7 @@ import { Boxes } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { StokOzetiEkrani } from "@/components/magaza/stok-ozeti-ekrani";
 import { StokOzetiIndir } from "@/components/magaza/stok-ozeti-indir";
 import { PageHeader } from "@/components/panel/page-header";
@@ -76,15 +77,17 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
     );
   const b = { dil: k.dil, yerel: k.yerel, currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, saatDilimi: saatDilimiOf(k.sube.country) };
   return (
-    <div lang={k.dil}>
-      <PageHeader
-        title={m.baslik}
-        path={MAGAZA_STOK_YOLU}
-        role={k.me.role}
-        description={m.aciklama(k.sube.name)}
-        actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} /> : undefined}
-      />
-      <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} />
-    </div>
+    <DilKoku dil={k.dil}>
+      <div lang={k.dil}>
+        <PageHeader
+          title={m.baslik}
+          path={MAGAZA_STOK_YOLU}
+          role={k.me.role}
+          description={m.aciklama(k.sube.name)}
+          actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} /> : undefined}
+        />
+        <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} />
+      </div>
+    </DilKoku>
   );
 }

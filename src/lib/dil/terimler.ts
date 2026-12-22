@@ -14,7 +14,7 @@ export const KORUNAN_TERIMLER: readonly string[] = [
 
 /** Çevrilmeyen marka, ürün ve biçim adları; tek başına görünür metin olabilir */
 export const MARKALAR: readonly string[] = [
-  "AsilPOS", "Asil", "ModPOS", "Paraşüt", "Trendyol", "Yemeksepeti", "Getir", "Pavo", "Sodexo", "Multinet", "Ticket", "Edenred", "eTIMS", "KRA", "Claude", "Excel", "PDF",
+  "AsilPOS", "Asil", "ModPOS", "Paraşüt", "Trendyol", "Yemeksepeti", "Getir", "Pavo", "Sodexo", "Multinet", "Ticket", "Edenred", "eTIMS", "KRA", "Claude", "PDF",
   "CSV", "QR", "WhatsApp", "iPhone", "iPad", "Safari", "Chrome", "Android", "Windows", "POS", "Türkçe", "English", "TR", "EN", "USB", "HEIC", "JPG", "PNG", "Enter", "Esc", "Ctrl", "K",
   "KB", "MB", "sha256", "KES", "USD", "Google", "Authenticator", "Tuzla", "Marina",
 ];
@@ -24,10 +24,11 @@ export const MARKALAR: readonly string[] = [
  * (`npx tsx scripts/turkce-ascii.ts` yeni eklenen sözcükleri yazar; İngilizcesi de olan buraya taşınır)
  */
 export const INGILIZCEDE_DE_VAR: readonly string[] = `
-ad alarm an art attributes authenticator bar barista beko card connect cup demo disk eats false go google happy hello her home hour http https in
-karaoke kenya kg kilo kilogram latte mac mar market may metre microsoft migros mm net netplwiz no not null online panel password pay per pesa pin platform
-port post program redis ref salon salt say self set shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber
-update upstash vercel web webhook xls xlsx
+ad affogato alarm an art attributes authenticator bar barista beko card checklist connect cup dark dashboard demo disk eats fa false fire go google
+haccp happy hello her home hour http https iban in influencer karaoke kenya kg kilo kilogram latte log mac mar market may metre metropol microsoft
+migros mm mode net netplwiz no not null online panel param password pay per pesa pin plan platform pluxee port post program redis ref salon salt say
+self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
+webhook xls xlsx
 `
   .split(/\s+/)
   .filter(Boolean);

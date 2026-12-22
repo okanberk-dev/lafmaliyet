@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { OTURUM_DILI_CEREZI } from "@/lib/dil/cerez";
 import { YONETIM_GIRIS } from "@/lib/yonetim-host";
 import { COOKIE_BASE, sessionMark, YONETIM_COOKIE, YONETIM_PENDING_COOKIE } from "@/server/auth/session";
 
@@ -21,6 +22,7 @@ export async function GET(request: NextRequest) {
     // __Host- çerezi yalnız aynı özniteliklerle (Secure, Path=/) silinir
     res.cookies.set(YONETIM_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
     res.cookies.set(YONETIM_PENDING_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
+    if (request.cookies.has(OTURUM_DILI_CEREZI)) res.cookies.set(OTURUM_DILI_CEREZI, "", { path: "/", maxAge: 0 });
   }
   return res;
 }
