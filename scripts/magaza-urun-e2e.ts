@@ -27,7 +27,7 @@
  *    odak düğmede. `?aktarma=` görünümünde "Choose another file" ile seçilen dosya önizlenir, adres yeni taslağı gösterir.
  *    Türkçe şubede "Son içe aktarmalar"ın "Aç"ı da 44 px.
  * 12. Etiket (KP-52; §9.10): süzgecin tamamı ve seçilenler; sayfa sayısı boy, kopya ve başlangıçla değişir; barkodsuz ürüne
- *    mağaza içi kod verilir, sağlaması tutmayan kod nedeniyle yazar; PDF iner. Tuzla'nın hesabına uç kapalı.
+ *    mağaza içi kod verilir, sağlaması tutmayan kod nedeniyle, fiyatı 0 olan ürün adıyla yazar; PDF iner. Tuzla'nın hesabına uç kapalı.
  * 11. Düzen: 320, 768 ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
  *
  *   createdb lm_urun_e2e
@@ -286,8 +286,9 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
         "[data-ice-degisiklik]",
         "[data-ice-gecmis]",
       ];
+  // Onay kutusunun ve seçeneğin dokunulan yeri etiketidir
   const hedef = [
-    ...alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=checkbox])`, `${a} select`, `${a} textarea`, `${a} summary`, `${a} label:has(input[type=checkbox])`]),
+    ...alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=checkbox]):not([type=radio])`, `${a} select`, `${a} textarea`, `${a} summary`, `${a} label:has(input[type=checkbox], input[type=radio])`]),
     ...(pencere ? [] : ["main [data-yeni-urun]", "main [data-arsiv-dugmesi]", "main [data-ice-aktar]", "main [data-ice-uygula]", "main [data-ice-dosya-sec]", "main [data-ice-katalog-indir]"]),
   ].join(", ");
   for (const o of await sayfa.$$(hedef)) {
@@ -948,7 +949,7 @@ async function main() {
     // 12. Etiket (KP-52)
     console.log("12. Etiket (müdür, 1280 px)");
     await sql`INSERT INTO perakende_urunler ${sql(
-      [null, null, "6290000008885"].map((barkod, i) => ({ branch_id: SUBE, ad: `Zigon Label ${i + 1}`, barkod, nitelikler: sql.json([]), satis_birimi: "adet", fiyat: 1_250_00 })),
+      [null, null, "6290000008885", null].map((barkod, i) => ({ branch_id: SUBE, ad: `Zigon Label ${i + 1}`, barkod, nitelikler: sql.json([]), satis_birimi: "adet", fiyat: i === 3 ? 0 : 1_250_00 })),
     )}`;
     const ETIKETLI = `${LISTE}?q=Zigon`;
     await m.sayfa.goto(`${BASE}${ETIKETLI}`, { waitUntil: "networkidle" });
@@ -957,6 +958,7 @@ async function main() {
     denetle(/3 labels on 1 page/.test(await metinOf(m.sayfa, "[data-etiket-sayisi]")), "süzgecin tamamı: 3 etiket, 1 sayfa");
     denetle((await ozellik(m.sayfa, "[data-etiket-barkodsuz]", "data-etiket-barkodsuz")) === "2", "barkodsuz 2 ürün yazıyor");
     denetle(/last digit doesn't match/.test(await metinOf(m.sayfa, "[data-etiket-cizgisiz]")), "sağlaması tutmayan kod nedeniyle yazıyor");
+    denetle(/Zigon Label 4/.test(await metinOf(m.sayfa, "[data-etiket-fiyatsiz='1']")), "fiyatı 0 olan ürün basılmıyor, adıyla yazıyor");
     await m.sayfa.fill("[data-etiket-kopya]", "7");
     await m.sayfa.fill("[data-etiket-baslangic]", "2");
     denetle(/21 labels on 2 pages/.test(await metinOf(m.sayfa, "[data-etiket-sayisi]")), `kopya ve başlangıç sayfaya yansıyor ("${await metinOf(m.sayfa, "[data-etiket-sayisi]")}")`);

@@ -19,7 +19,7 @@ import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * "Etiket bas" düğmesi ve penceresi (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): Ürünler'de seçilenler ya da süzgecin tamamı,
- * mal kabulde fişin ürünleri. Boy, ürün başına kopya, yarım sayfada ilk boş etiket; altında etiket ve sayfa sayısı. Barkodu
+ * mal kabulde fişin ürünleri. Fiyatı 0 olan ürünler basılmaz, adıyla yazar. Boy, ürün başına kopya, yarım sayfada ilk boş etiket; altında etiket ve sayfa sayısı. Barkodu
  * çizilemeyen ürünler nedeniyle yazar, barkodsuzlara buradan mağaza içi kod verilir (25'erli partilerle). Sayfa hesabı PDF'in
  * kullandığı saf kuralla (src/lib/perakende/etiket.ts). Seçimler saklanmaz. Metinler şubenin dilinde
  */
@@ -185,6 +185,16 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
           </p>
         ) : null}
         {ozet?.arsiv ? <p className="text-sm text-ink-mute">{m.arsiv(sayi(ozet.arsiv))}</p> : null}
+        {ozet?.satisDisi ? (
+          <p className="text-sm text-ink-mute" data-etiket-satis-disi={ozet.satisDisi}>
+            {m.satisDisi(sayi(ozet.satisDisi))}
+          </p>
+        ) : null}
+        {ozet?.fiyatsiz.length ? (
+          <div data-etiket-fiyatsiz={ozet.fiyatsiz.length}>
+            <Liste baslik={m.fiyatsiz(sayi(ozet.fiyatsiz.length))} satirlar={ozet.fiyatsiz.map(satir)} dahaVar={(n) => m.dahaVar(sayi(n))} />
+          </div>
+        ) : null}
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{m.boy}</legend>
@@ -289,7 +299,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
   );
 }
 
-const satir = (s: EtiketSorunu) => ({ id: s.id, ad: [s.ad, s.nitelik].filter(Boolean).join(" · "), ek: undefined as string | undefined });
+const satir = (s: Pick<EtiketSorunu, "id" | "ad" | "nitelik">) => ({ id: s.id, ad: [s.ad, s.nitelik].filter(Boolean).join(" · "), ek: undefined as string | undefined });
 
 /** Uyarının ürünleri: en çok 20'si yazar, gerisi sayıyla */
 const LISTE_EN_COK = 20;

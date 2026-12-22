@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, KOD_PARTISI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketHedefi, type EtiketIstegi } from "@/lib/perakende/etiket";
+import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, KOD_PARTISI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketHedefi, type EtiketIstegi, type KullanilanSiralar } from "@/lib/perakende/etiket";
 import { etiketBirimi } from "@/lib/perakende/etiket-metin";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { fiyatMetni } from "@/lib/perakende/urun-metin";
@@ -33,8 +33,11 @@ async function etiketKapisi(db: DB, kisi: KatalogKisisi, subeId: string, yazim: 
   return sube;
 }
 
-/** Hedefin ürünleri (ad sırasında; arşivdekiler ayrı sayılır) ve mal kabulde ürün başına kabul edilen adet */
-async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, hedef: EtiketHedefi): Promise<{ urunler: Satir[]; arsiv: number; adet: Map<number, number> | null }> {
+/**
+ * Hedefin etiketi basılacak ürünleri (ad sırasında) ve mal kabulde ürün başına kabul edilen adet. Arşivdekiler ve fiyatı 0
+ * olanlar basılmaz, ayrı döner: 0 geçerli bir fiyat değil, kasa da o ürünü almaz (src/lib/perakende/kasa-menu.ts)
+ */
+async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, hedef: EtiketHedefi): Promise<{ urunler: Satir[]; fiyatsiz: Satir[]; arsiv: number; adet: Map<number, number> | null }> {
   let adet: Map<number, number> | null = null;
   let secim: TopluSecim;
   if ("belge" in hedef) {
@@ -49,9 +52,9 @@ async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, h
   } catch (e) {
     throw e instanceof UserError && e.message === TOPLU_COK ? new UserError(ETIKET_COK) : e;
   }
-  const urunler = satirlar.filter((u) => !u.arsivlendiAt);
-  if (!urunler.length) throw new UserError(ETIKET_URUN_YOK);
-  return { urunler, arsiv: satirlar.length - urunler.length, adet };
+  const acik = satirlar.filter((u) => !u.arsivlendiAt);
+  if (!acik.length) throw new UserError(ETIKET_URUN_YOK);
+  return { urunler: acik.filter((u) => u.fiyat > 0), fiyatsiz: acik.filter((u) => !(u.fiyat > 0)), arsiv: satirlar.length - acik.length, adet };
 }
 
 /** Barkodu bir boyda çizilemeyen ya da adında yazılamayan karakter olan ürün */
@@ -68,6 +71,10 @@ export interface EtiketOzeti {
   urun: number;
   /** Arşivde olduğu için etiketi basılmayan ürün */
   arsiv: number;
+  /** Fiyatı 0 olduğu için etiketi basılmayan ürünler */
+  fiyatsiz: { id: number; ad: string; nitelik: string }[];
+  /** Basılacakların satış dışı olanları (kasada satılmaz, etiketi yine de basılır) */
+  satisDisi: number;
   /** Mal kabulden açıldıysa kabul edilen toplam adet; öbür hedeflerde null */
   adet: number | null;
   /** Hangi boyda neden çizilemediğini ekran aynı kuralla hesaplar (cizilmemeNedeni) */
@@ -79,20 +86,28 @@ const toplami = (m: Iterable<number>) => [...m].reduce((t, x) => t + x, 0);
 /** Etiket penceresinin özeti (yazım yok) */
 export async function etiketOzeti(kisi: KatalogKisisi, subeId: string, hedef: EtiketHedefi, db: DB = getDb()): Promise<EtiketOzeti> {
   const sube = await etiketKapisi(db, kisi, subeId, false);
-  const { urunler, arsiv, adet } = await hedefUrunleri(db, kisi, sube, hedef);
+  const { urunler, fiyatsiz, arsiv, adet } = await hedefUrunleri(db, kisi, sube, hedef);
   const sorunlar: EtiketSorunu[] = [];
   for (const u of urunler) {
     const nitelik = niteliklerOzeti(u.nitelikler);
     const karakter = !yazilabilir(u.ad) || !yazilabilir(nitelik);
     if (karakter || ETIKET_BOYLARI.some((b) => cizilmemeNedeni(u.barkod, b) !== null)) sorunlar.push({ id: u.id, ad: u.ad, nitelik, barkod: u.barkod, karakter });
   }
-  return { urun: urunler.length, arsiv, adet: adet ? toplami(urunler.map((u) => adet.get(u.id) ?? 0)) : null, sorunlar };
+  return {
+    urun: urunler.length,
+    arsiv,
+    fiyatsiz: fiyatsiz.map((u) => ({ id: u.id, ad: u.ad, nitelik: niteliklerOzeti(u.nitelikler) })),
+    satisDisi: urunler.filter((u) => !u.aktif).length,
+    adet: adet ? toplami(urunler.map((u) => adet.get(u.id) ?? 0)) : null,
+    sorunlar,
+  };
 }
 
-/** PDF'in etiketleri: ad dosyadaki gibi, fiyat şubenin para biriminde ve biçiminde, birim adetten başkaysa fiyatın birimi */
+/** PDF'in etiketleri: ad dosyadaki gibi, fiyat şubenin para biriminde ve biçiminde, metre ve kilogramda fiyatın birimi */
 export async function etiketVerisi(kisi: KatalogKisisi, subeId: string, istek: EtiketIstegi, db: DB = getDb()): Promise<{ sube: { id: string; name: string; country: string; dil: SubeDili }; etiketler: { etiket: Etiket; kopya: number }[] }> {
   const sube = await etiketKapisi(db, kisi, subeId, false);
   const { urunler, adet } = await hedefUrunleri(db, kisi, sube, istek.hedef);
+  if (!urunler.length) throw new UserError(ETIKET_URUN_YOK);
   const kopya = (u: Satir) => (istek.kopya === "adet" ? (adet?.get(u.id) ?? 0) : istek.kopya);
   if (toplami(urunler.map(kopya)) > ETIKET_EN_COK) throw new UserError(ETIKET_COK);
   const dil: SubeDili = sube.locale === "en" ? "en" : "tr";
@@ -100,7 +115,7 @@ export async function etiketVerisi(kisi: KatalogKisisi, subeId: string, istek: E
   return {
     sube: { id: sube.id, name: sube.name, country: sube.country, dil },
     etiketler: urunler.map((u) => ({
-      etiket: { ad: u.ad, nitelik: [niteliklerOzeti(u.nitelikler), etiketBirimi(u.satisBirimi, dil)].filter(Boolean).join(" · "), fiyat: fiyatMetni(u.fiyat, sube.currency, yerel), barkod: u.barkod },
+      etiket: { ad: u.ad, nitelik: niteliklerOzeti(u.nitelikler), fiyat: fiyatMetni(u.fiyat, sube.currency, yerel), birim: etiketBirimi(u.satisBirimi, dil), barkod: u.barkod },
       kopya: kopya(u),
     })),
   };
@@ -116,8 +131,8 @@ export interface KodSonucu {
   olmayan: { id: number; ad: string; metin: string }[];
 }
 
-/** Şubede blok başına kullanılmış en büyük sıra: ürünlerin (arşiv dahil) ve tanıtılmayı bekleyen okutmaların kodları */
-async function kullanilanSiralar(db: DB, subeId: string): Promise<Record<string, number>> {
+/** Şubede ürünlerde (arşiv dahil) ve okutmalarda (ürüne bağlı ya da bekleyen) görülen kodların blok başına en büyük sırası */
+async function gorulenSiralar(db: Pick<DB, "execute">, subeId: string): Promise<Record<string, number>> {
   const u = s.perakendeUrunler;
   const o = s.magazaStokOkutmalari;
   const b = s.magazaStokBelgeleri;
@@ -126,29 +141,61 @@ async function kullanilanSiralar(db: DB, subeId: string): Promise<Record<string,
     select substr(right(k, 13), 1, 4) as blok, max(substr(right(k, 13), 5, 8)::int) as sira from (
       select ${u.barkod} as k from ${u} where ${u.branchId} = ${subeId} and ${u.barkod} ~ ${bicim}
       union all
-      select ${o.barkodNorm} from ${o} join ${b} on ${b.id} = ${o.belgeId} where ${b.branchId} = ${subeId} and ${o.urunId} is null and ${o.barkodNorm} ~ ${bicim}
+      select ${o.barkodNorm} from ${o} join ${b} on ${b.id} = ${o.belgeId} where ${b.branchId} = ${subeId} and ${o.barkodNorm} ~ ${bicim}
     ) x group by 1`)) as unknown as { blok: string; sira: number }[];
   return Object.fromEntries(rows.map((r) => [r.blok, Number(r.sira)]));
 }
 
-/** Aynı anda kod veren başka biriyle çakışınca en çok bu kadar kez sonraki kod denenir */
-const DENEME_EN_COK = 50;
+/**
+ * Şubenin verilmiş en büyük sıraları (`branch_settings`, blok → sıra). Ayar değil sayaç: ekranı yok, ayar kütüğünde
+ * (src/lib/branch-settings/groups.ts) durmaz; şubeyle silinir, yedekte durur
+ */
+const KOD_SAYACI = "magaza.ici-kod";
 
 /**
- * Barkodsuz ürünlere mağaza içi kod verir. Yazım ürün düzenlemenin kendi yolu (`urunGuncelle`): tekillik, sürüm, işlem geçmişi,
- * bekleyen okutmaların bağlanması ve kasanın ürün listesi elle yazılan barkoddaki gibi işler. Var olan barkodun üstüne
- * yazılmaz: ürün barkodsuz okunduğu andaki sürümüyle yazılır, arada değiştiyse yeniden okunur. İki kişi aynı anda kod
- * verirse tekillik ikinciyi durdurur, o sonraki kodu alır
+ * Sıradaki `adet` mağaza içi kodu ayırır (bloklar bitiyorsa daha azını). Ayrılan sıra geri gelmez: ürünün barkodu sonradan
+ * değişse, silinse ya da kod hiç yazılmasa da başka ürüne verilmez, çünkü etiketi basılmış olabilir. Sayacın satırı kilitli
+ * okunur: aynı anda ayıranlar sıraya girer, aynı kodu almaz. İşlem kısa, içinde başka kilit yok
+ */
+async function kodAyir(kisi: KatalogKisisi, subeId: string, adet: number, db: DB): Promise<string[]> {
+  const t = s.branchSettings;
+  const satir = and(eq(t.branchId, subeId), eq(t.grp, KOD_SAYACI));
+  return db.transaction(async (tx) => {
+    await tx.insert(t).values({ branchId: subeId, grp: KOD_SAYACI, value: {}, updatedBy: kisi.name }).onConflictDoNothing();
+    const [kayit] = await tx.select({ value: t.value }).from(t).where(satir).for("update");
+    const verilen = (kayit?.value ?? {}) as KullanilanSiralar;
+    const gorulen = await gorulenSiralar(tx, subeId);
+    const sira: Record<string, number> = {};
+    for (const blok of new Set([...Object.keys(verilen), ...Object.keys(gorulen)])) sira[blok] = Math.max(Number(verilen[blok]) || 0, gorulen[blok] ?? 0);
+    const kodlar: string[] = [];
+    for (let kod = sonrakiMagazaIci(sira); kod && kodlar.length < adet; kod = sonrakiMagazaIci(sira)) {
+      kodlar.push(kod);
+      sira[kod.slice(0, 4)] = Number(kod.slice(4, 12));
+    }
+    await tx.update(t).set({ value: sira, updatedBy: kisi.name, updatedAt: new Date() }).where(satir);
+    return kodlar;
+  });
+}
+
+/** Ürün bu arada değiştiyse ya da ayrılan kodu biri elle yazdıysa en çok bu kadar kez yeniden denenir */
+const DENEME_EN_COK = 10;
+
+/**
+ * Barkodsuz ürünlere mağaza içi kod verir. Kodlar parti için baştan ayrılır (`kodAyir`), yazım ürün düzenlemenin kendi yolu
+ * (`urunGuncelle`): tekillik, sürüm, işlem geçmişi, bekleyen okutmaların bağlanması ve kasanın ürün listesi elle yazılan
+ * barkoddaki gibi işler. Var olan barkodun üstüne yazılmaz: ürün barkodsuz okunduğu andaki sürümüyle yazılır, arada değiştiyse
+ * yeniden okunur. Birkaç kişi aynı anda kod verirse her biri kendi ayırdığı kodları yazar
  */
 export async function magazaIciKodVer(kisi: KatalogKisisi, subeId: string, ids: readonly unknown[], db: DB = getDb()): Promise<KodSonucu> {
   const sube = await etiketKapisi(db, kisi, subeId, true);
   const liste = [...new Set(ids.filter(kimlikGecerli))];
   if (!liste.length || liste.length > KOD_PARTISI) throw new UserError(KOD_ISTEGI_GECERSIZ);
   const u = s.perakendeUrunler;
-  const oku = (secilen: number[]) => db.select({ id: u.id, ad: u.ad, rev: u.rev, barkod: u.barkod }).from(u).where(and(eq(u.branchId, sube.id), inArray(u.id, secilen)));
+  const oku = (secilen: number[]) => db.select({ id: u.id, ad: u.ad, rev: u.rev, barkod: u.barkod, arsivlendiAt: u.arsivlendiAt }).from(u).where(and(eq(u.branchId, sube.id), inArray(u.id, secilen)));
   const urunler = new Map((await oku(liste)).map((r) => [r.id, r]));
   const out: KodSonucu = { verilen: 0, zatenVar: 0, olmayan: [] };
-  let sira = await kullanilanSiralar(db, sube.id);
+  const alacak = [...urunler.values()].filter((r) => !r.barkod && !r.arsivlendiAt).length;
+  const kodlar = alacak ? await kodAyir(kisi, sube.id, alacak, db) : [];
   for (const id of liste) {
     let urun = urunler.get(id);
     for (let deneme = 0; urun; deneme++) {
@@ -156,24 +203,21 @@ export async function magazaIciKodVer(kisi: KatalogKisisi, subeId: string, ids: 
         out.zatenVar++;
         break;
       }
-      const kod = sonrakiMagazaIci(sira);
+      const kod = kodlar[0] ?? (await kodAyir(kisi, sube.id, 1, db))[0];
       if (!kod) throw new UserError(MAGAZA_ICI_KALMADI);
+      if (!kodlar.length) kodlar.push(kod);
       try {
         await urunGuncelle(kisi, sube.id, id, { barkod: kod }, db, { beklenenRev: urun.rev, gecmisNotu: "mağaza içi kod" });
-        sira = { ...sira, [kod.slice(0, 4)]: Number(kod.slice(4, 12)) };
+        kodlar.shift();
         out.verilen++;
         break;
       } catch (e) {
         if (!(e instanceof UserError)) throw e;
         const cakisti = e.message.startsWith(BARKOD_CAKISTI);
+        if (cakisti) kodlar.shift();
         if (deneme >= DENEME_EN_COK || !(cakisti || e.message === URUN_DEGISTI)) {
           out.olmayan.push({ id, ad: urun.ad, metin: e.message });
           break;
-        }
-        if (cakisti) {
-          const blok = kod.slice(0, 4);
-          const taze = await kullanilanSiralar(db, sube.id);
-          sira = { ...taze, [blok]: Math.max(taze[blok] ?? 0, Number(kod.slice(4, 12))) };
         }
         [urun] = await oku([id]);
       }

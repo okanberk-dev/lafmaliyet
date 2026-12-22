@@ -454,11 +454,13 @@ denemesi Turbopack derlemesiyle koşar: Tailwind yalnız Turbopack'in yükleyici
 
 Ürünler'de "Etiket bas": seçilen ürünler, seçim yoksa süzgecin tamamı. Tamamlanmış mal kabulün sayfasında da var (fişin
 ürünleri; istenirse kabul edilen adet kadar). Düğme `katalog.yonet` ile (yönetici, müdür) ve şubede "Raf ve ürün etiketi"
-(`etiket`) açıkken görünür; veri katmanı aynı kapıyı yeniden denetler. Arşivdeki ürünün etiketi basılmaz, sayısı yazar.
+(`etiket`) açıkken görünür; veri katmanı aynı kapıyı yeniden denetler. Arşivdeki ürünün etiketi basılmaz, sayısı yazar. Fiyatı 0 olan ürünün etiketi de basılmaz (kasa da o ürünü
+almaz); pencere bu ürünleri adıyla yazar. Satış dışı ürünün etiketi basılır, kaç ürün olduğu yazar.
 
 **Etikette:** ürünün adı (dosyadaki gibi: çevrilmez, harfi büyütülmez; satırlara bölünür, sığmayanı "…" ile kısalır), renk
 ve ebat, satış fiyatı (`fiyatMetni`: KES tam şilin, TRY kuruşlu; sığmazsa yazısı küçülür, kısalmaz), barkod ve haneleri.
-Metre ve kilogramla satılanda renk ve ebadın yanında "metre fiyatı" yazar. Küçük etikette fiyatın yanına sığmayan renk ve
+Metre ve kilogramla satılanda birim fiyatın hemen yanında yazar ("1,250 KES / metre") ve o da kısalmaz. Sığmayan renk ve
+ebatta önce en uzun değer "…" ile kısalır, ebat gibi kısa değer bütün kalır. Küçük etikette fiyatın yanına sığmayan renk ve
 ebat adın ikinci satırına geçer. Yazı tipi vardiya PDF'ininki (Inter'in Türkçe alt kümesi, `src/server/vardiya/fonts`):
 içinde olmayan karakterin yerine "?" basılır ve pencere hangi ürünler olduğunu söyler.
 
@@ -480,12 +482,14 @@ taşıyan, `]` ile başlayan, seçilen etikete en ince çizgiyle sığmayan. Çi
 okunur: çıkan kod kayıtlı kod ya da denk yazımı olmalı (`tests/magaza-etiket.test.ts`).
 
 **Mağaza içi kod** (`magazaIciKodVer`): barkodsuz ürüne GS1'in dükkâna ayırdığı 20-29 önekinden EAN-13: `2000`, sekiz haneli
-sıra, sağlama hanesi (blok dolarsa `2100`, `2200` …). Sıra şubede kullanılmış en büyük koddan sonrakidir; arşivdeki ürünler ve
-tanıtılmayı bekleyen okutmalar da sayılır. Yazım ürün düzenlemenin yoludur (`urunGuncelle`): tekillik, sürüm, kasanın ürün
+sıra, sağlama hanesi (blok dolarsa `2100`, `2200` …). **Verilen kod başka ürüne geçmez:** ürünün barkodu sonradan değişse ya da
+silinse de etiketi rafta kalmış olabilir. Şubenin verilmiş en büyük sırası `branch_settings`'te durur (`magaza.ici-kod`; ayar
+değil sayaç, ekranı yok) ve sıra ondan, ürünlerin (arşiv dahil) ve bütün okutmaların kodlarından sonrakidir. Parti başlarken
+kodları sayaçtan ayrılır, yazılmayan sıra boş kalır (sırada atlama olağandır). Yazım ürün düzenlemenin yoludur (`urunGuncelle`): tekillik, sürüm, kasanın ürün
 listesi ve bekleyen okutmaların bağlanması elle yazılan barkoddaki gibi işler; işlem geçmişine "Perakende ürünü güncellendi"
 satırında "barkod, mağaza içi kod" diye yazılır. Var olan barkodun üstüne yazılmaz: ürün barkodsuz okunduğu andaki sürümüyle
-yazılır, arada barkodu yazıldıysa olduğu gibi kalır ve pencere söyler. İki kişi aynı anda kod verirse ikincisi sonraki kodu
-alır. Pencere 25'erli partilerle ilerler; yarıda kalırsa verilen kodlar geçerlidir, yeniden basınca kalanlara verilir. Kod
+yazılır, arada barkodu yazıldıysa olduğu gibi kalır ve pencere söyler. Birkaç kişi aynı anda kod verirse sayaç onları
+sıraya sokar, her biri kendi ayırdığı kodları yazar. Pencere 25'erli partilerle ilerler; yarıda kalırsa verilen kodlar geçerlidir, yeniden basınca kalanlara verilir. Kod
 yalnız bu şubede geçerlidir: başka mağaza aynı kodu başka ürüne verebilir.
 
 **PDF ucu** `POST /api/magaza/etiket` (`{ sube, hedef, boy, kopya, baslangic }`): oturum, `katalog.yonet`, panelin kendi sayfası

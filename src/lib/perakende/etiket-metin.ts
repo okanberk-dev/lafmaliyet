@@ -8,11 +8,10 @@ import { birimAdi } from "./urun-metin";
  * yazdığı tek sözcük adetten başka satış biriminin adıdır; ad, renk ve ebat dosyadaki gibi basılır
  */
 
-/** Fiyatın birimi: adet, çift, takım ve paket fiyatı ürünün kendisinindir (boş); metre ve kilogramda etikette yazar */
+/** Fiyatın birimi: adet, çift, takım ve paket fiyatı ürünün kendisinindir (boş); metre ve kilogramda fiyatın yanında yazar ("/ metre") */
 export function etiketBirimi(birim: string, dil: SubeDili): string {
   if (birim !== "metre" && birim !== "kg") return "";
-  const ad = birimAdi(birim, dil, true);
-  return dil === "en" ? `price per ${ad}` : `${ad} fiyatı`;
+  return `/ ${birim === "kg" ? "kg" : birimAdi(birim, dil, true)}`;
 }
 
 const TR = {
@@ -22,6 +21,8 @@ const TR = {
   yukleniyor: "Ürünler okunuyor",
   urunSayisi: (n: string) => `${n} ürün`,
   arsiv: (n: string) => `${n} ürün arşivde: etiketi basılmaz`,
+  fiyatsiz: (n: string) => `${n} ürünün fiyatı 0: etiketi basılmaz. Önce fiyatını yazın`,
+  satisDisi: (n: string) => `${n} ürün satış dışı: etiketi yine de basılır`,
   boy: "Etiket boyu",
   boyAdi: { kucuk: "Küçük ürün etiketi", orta: "Ürün ve küçük raf etiketi", raf: "Raf etiketi" } satisfies Record<EtiketBoyu, string>,
   boyOlcusu: (en: string, boy: string, n: number) => `${en} × ${boy} mm, sayfada ${n}`,
@@ -63,6 +64,8 @@ const EN: typeof TR = {
   yukleniyor: "Reading the products",
   urunSayisi: (n) => (n === "1" ? "1 product" : `${n} products`),
   arsiv: (n) => `Archived products are left out: ${n}`,
+  fiyatsiz: (n) => `Products with a price of 0: ${n}. Their labels are not printed, set the price first`,
+  satisDisi: (n) => `Products that are off sale: ${n}. Their labels still print`,
   boy: "Label size",
   boyAdi: { kucuk: "Small product label", orta: "Product and small shelf label", raf: "Shelf label" },
   boyOlcusu: (en, boy, n) => `${en} × ${boy} mm, ${n} per page`,

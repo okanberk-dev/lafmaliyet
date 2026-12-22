@@ -30,6 +30,7 @@ import {
   MAGAZA_ICI_BLOKLARI,
   mm,
   modulGenisligi,
+  nitelikKisalt,
   satirlaraBol,
   sayfadaEtiket,
   sayfaSayisi,
@@ -52,7 +53,7 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 const AN = new Date("2026-12-22T09:00:00Z");
 /** Kaba ölçer: harf başına yarım kare (yerleşim kuralları gerçek yazı tipine bağlı değil) */
 const OLC: Olcer = (m, kalin, boy) => [...m].length * boy * (kalin ? 0.58 : 0.55);
-const etiket = (x: Partial<Etiket> = {}): Etiket => ({ ad: "Örnek Ürün", nitelik: "Beige · 200x220", fiyat: "1,250 KES", barkod: "4006381333931", ...x });
+const etiket = (x: Partial<Etiket> = {}): Etiket => ({ ad: "Örnek Ürün", nitelik: "Beige · 200x220", fiyat: "1,250 KES", birim: "", barkod: "4006381333931", ...x });
 const cizim = (kod: string): BarkodCizimi => {
   const c = barkodCizimi(kod);
   assert.ok(c.simge, `${kod} çizilir`);
@@ -194,6 +195,29 @@ test("küçük etikette fiyatın yanına sığmayan renk ve ebat adın son satı
   assert.equal(c.filter((x) => x.tur === "yazi" && x.kalin && x.boy === 6).length, 1);
 });
 
+test("birim fiyatın yanında yazar ve hiç kısalmaz; uzun nitelikte önce en uzun değer kısalır, ebat kalır", () => {
+  const yazi = (c: Cizgi[]) => c.flatMap((x) => (x.tur === "yazi" ? [x] : []));
+  for (const boy of ETIKET_BOYLARI) {
+    const y = yazi(etiketYerlesimi(etiket({ ad: "Perdelik Kumaş", nitelik: "Kırık Beyaz Desenli · 200x220x30 cm", birim: "/ metre" }), boy, OLC));
+    const fiyat = y.find((x) => x.metin === "1,250 KES")!;
+    const birim = y.find((x) => x.metin === "/ metre")!;
+    assert.ok(fiyat && birim, `${boy}: fiyat ve birim tam`);
+    assert.equal(birim.y, fiyat.y, boy);
+    const bosluk = birim.x - (fiyat.x + OLC(fiyat.metin, true, fiyat.boy));
+    assert.ok(bosluk > 0 && bosluk < fiyat.boy, `${boy}: birim fiyatın hemen sağında (${bosluk})`);
+    assert.ok(birim.boy >= 5, `${boy}: birim okunur (${birim.boy})`);
+    assert.ok(birim.x + OLC(birim.metin, false, birim.boy) <= mm(ETIKET_KAGITLARI[boy].en), `${boy}: etiketin içinde`);
+    // Aynı adın yalnız ebadı farklı iki çeşidi ayırt edilir
+    const nitelik = (ebat: string) => yazi(etiketYerlesimi(etiket({ ad: "Kupa", nitelik: `${"Kırık Beyaz Çizgili Desenli ".repeat(3).trim()} · ${ebat}`, birim: "/ metre" }), boy, OLC)).map((x) => x.metin).find((x) => x.startsWith("Kırık"))!;
+    assert.match(nitelik("200x220x30 cm"), /^Kırık .*… · 200x220x30 cm$/, boy);
+    assert.notEqual(nitelik("200x220x30 cm"), nitelik("160x220x30 cm"), boy);
+  }
+  const en = (m: string) => [...m].length;
+  assert.equal(nitelikKisalt("Mavi · 200x220", 14, en), "Mavi · 200x220");
+  assert.equal(nitelikKisalt("Kırık Beyaz · 200x220", 17, en), "Kırık… · 200x220");
+  assert.ok(en(nitelikKisalt("aaaaaaaa · bbbbbbbb · cccccccc · dddddddd", 12, en)) <= 12, "çok dar yerde de sığar");
+});
+
 test("karakter: Türkçe harfler yazılır, ayrık yazılmış harf birleşir, yazı tipinde olmayan '?' olur ve söylenir", () => {
   const tr = "ığüşöç İĞÜŞÖÇ ½ × ° é ñ ₺ “x” – …";
   assert.equal(etiketMetni(tr), tr);
@@ -315,8 +339,9 @@ test("metin: iki dilin anahtarları aynı, İngilizcede Türkçe harf yok; ret c
   for (const x of duz(en)) assert.doesNotMatch(x, /[çğıöşüÇĞİÖŞÜ]/, x);
   assert.equal(etiketBirimi("adet", "en"), "");
   assert.equal(etiketBirimi("takim", "tr"), "");
-  assert.equal(etiketBirimi("metre", "tr"), "metre fiyatı");
-  assert.match(etiketBirimi("metre", "en"), /^price per /);
+  assert.equal(etiketBirimi("metre", "tr"), "/ metre");
+  assert.equal(etiketBirimi("metre", "en"), "/ metre");
+  assert.equal(etiketBirimi("kg", "en"), "/ kg");
   assert.equal(etiketDosyaAdi("en", "2026-12-22"), "labels-2026-12-22.pdf");
   const kaynak = read("src/server/perakende/etiket.ts") + read("src/app/api/magaza/etiket/route.ts");
   const cumleler = [

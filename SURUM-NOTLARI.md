@@ -6,10 +6,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.139.0 (22 Aralık 2026)
 
-- Mağazada raf ve ürün etiketi basılıyor: Ürünler'de ürünleri seçip (seçmezseniz listedeki bütün ürünler) "Etiket bas"a dokunun, A4 etiket kâğıdına basılacak PDF iniyor. Etikette ürünün adı, rengi ve ebadı, satış fiyatı ve barkodu var; fiyat mağazanın para biriminde.
+- Mağazada raf ve ürün etiketi basılıyor: Ürünler'de ürünleri seçip (seçmezseniz listedeki bütün ürünler) "Etiket bas"a dokunun, A4 etiket kâğıdına basılacak PDF iniyor. Etikette ürünün adı, rengi ve ebadı, satış fiyatı ve barkodu var; fiyat mağazanın para biriminde, metreyle ya da kiloyla satılanda birimi de yanında yazıyor.
 - Üç etiket boyu var: sayfada 65, 21 ya da 14 etiket. Ürün başına kopyayı ve yarım kalan kâğıtta ilk boş etiketi seçiyorsunuz; kaç etiket ve kaç sayfa çıkacağı basmadan önce yazıyor.
 - Tamamlanmış bir mal kabulden de etiket basılıyor, isterseniz her üründen kabul edilen adet kadar.
-- Barkodu olmayan ürüne aynı pencereden mağaza içi kod veriliyor; kod mağazada tek, kasada ve telefonda okunuyor. Barkodu olan ürüne dokunulmuyor.
+- Barkodu olmayan ürüne aynı pencereden mağaza içi kod veriliyor; kod mağazada tek, kasada ve telefonda okunuyor. Barkodu olan ürüne dokunulmuyor. Verilen kod, ürünün barkodu sonradan değişse de başka ürüne verilmiyor.
+- Fiyatı 0 olan ürünün etiketi basılmıyor; pencere hangi ürünler olduğunu yazıyor.
 - Barkodu hatalı olan ya da seçilen etikete sığmayan ürünler pencerede nedeniyle yazıyor; bu ürünlerin etiketinde çizgi yerine kodun kendisi basılıyor.
 - Şubenin özelliklerinde "Raf ve ürün etiketi" ile "Hediye fişi" artık bugün çalışanlar arasında.
 - Kafelerde değişiklik yok.

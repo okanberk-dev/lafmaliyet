@@ -1,5 +1,5 @@
 // Raf ve ürün etiketi (KP-52; docs/PERAKENDE-KATALOG.md › Etiket), gerçek Postgres'te: mağaza içi kod şubede tek, aynı anda
-// iki kişide çakışmaz, var olan barkodun üstüne yazmaz, işlem geçmişine yazılır, bekleyen okutmayı bağlamaz ve onunla
+// birkaç kişide çakışmaz, barkodu değişen üründen geri dönmez, var olan barkodun üstüne yazmaz, işlem geçmişine yazılır, bekleyen okutmayı bağlamaz ve onunla
 // çakışmaz, kasanın ürün listesinin sürümünü ilerletir; etiketin verisi seçimden, süzgeçten ve mal kabulden gelir; yetki,
 // şube ve özellik kapısı.
 //
@@ -104,6 +104,64 @@ describe("etiket, veritabanında", { skip: !SERVER_URL && "MAGAZA_ETIKET_TEST_DA
     for (const id of ids) assert.equal((await oku(id)).rev, 2, "bir kez yazıldı");
   });
 
+  test("verilmiş kod ikinci kez verilmez: barkodu değişen ya da silinen ürünün kodu, okutması bağlıyken de, başka ürüne geçmez", async () => {
+    const [sube, obur] = [await magaza(), await magaza()];
+    const [a, c, d] = [await urun(sube, "Kupa"), await urun(sube, "Tabak"), await urun(sube, "Kase")];
+    await e.magazaIciKodVer(ana, sube, [a], db);
+    await k.urunGuncelle(ana, sube, a, { barkod: "4006381333931" }, db);
+    await e.magazaIciKodVer(ana, sube, [c], db);
+    assert.equal((await oku(c)).barkod, "2000000000022", "barkodu değişen ürünün kodu yeniden verilmez");
+    const mk = await b.belgeAc(ana, sube, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-3", tedarikciAdi: "Örnek Tedarikçi" }, db);
+    await b.okutmalariYaz(ana, mk.id, { cihaz: "telefon-1", cihazAdi: null, gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: new Date().toISOString(), adet: 2, barkod: "2000000000022" }] }, db);
+    await k.urunGuncelle(ana, sube, c, { barkod: null }, db);
+    await e.magazaIciKodVer(ana, sube, [d, c], db);
+    assert.deepEqual([(await oku(d)).barkod, (await oku(c)).barkod], ["2000000000039", "2000000000046"]);
+    // Panelin sırasında ama elle yazılmış kod: ürüne bağlı okutması da sayılır
+    const elle = await urun(obur, "Elle", "2000000000701");
+    const mk2 = await b.belgeAc(ana, obur, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-4", tedarikciAdi: "Örnek Tedarikçi" }, db);
+    await b.okutmalariYaz(ana, mk2.id, { cihaz: "telefon-1", cihazAdi: null, gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: new Date().toISOString(), adet: 1, barkod: "2000000000701" }] }, db);
+    await k.urunGuncelle(ana, obur, elle, { barkod: "4006381333931" }, db);
+    const z = await urun(obur, "Yeni");
+    await e.magazaIciKodVer(ana, obur, [z], db);
+    assert.equal((await oku(z)).barkod, "2000000000718", "okutulmuş kodun üstünden, öbür şubenin sırasından bağımsız");
+  });
+
+  test("altı kişi aynı anda ayrı ürünlere kod verir: hiçbiri verilemedi demez, kodlar yinelenmez", async () => {
+    const sube = await magaza();
+    const kisiler: number[][] = [];
+    for (let i = 0; i < 6; i++) {
+      const rows = await db.insert(s.perakendeUrunler).values(Array.from({ length: 50 }, (_, j) => ({ branchId: sube, ad: `Ürün ${i}-${j}`, fiyat: 1_250_00 }))).returning({ id: s.perakendeUrunler.id });
+      kisiler.push(rows.map((r) => r.id));
+    }
+    const r = (await Promise.all(kisiler.map(async (ids) => [await e.magazaIciKodVer(ana, sube, ids.slice(0, 25), db), await e.magazaIciKodVer(ana, sube, ids.slice(25), db)]))).flat();
+    assert.deepEqual(r.flatMap((x) => x.olmayan), []);
+    assert.equal(r.reduce((t, x) => t + x.verilen, 0), 300);
+    assert.equal(new Set(await kodlar(sube)).size, 300);
+  });
+
+  test("fiyatı 0 olan ürünün etiketi basılmaz ve adıyla söylenir; satış dışı ürün sayılır", async () => {
+    const sube = await magaza();
+    const a = await urun(sube, "Kupa", "4006381333931");
+    const [sifir, disi] = [await urun(sube, "Fiyatsız", "8680000000013", { nitelikler: [{ name: "Color", value: "Beige" }] }), await urun(sube, "Satış dışı", "8680000000020", { aktif: false })];
+    await db.update(s.perakendeUrunler).set({ fiyat: 0 }).where(eq(s.perakendeUrunler.id, sifir));
+    const o = await e.etiketOzeti(ana, sube, { suzgec: {} }, db);
+    assert.deepEqual([o.urun, o.satisDisi, o.fiyatsiz], [2, 1, [{ id: sifir, ad: "Fiyatsız", nitelik: "Beige" }]]);
+    const v = await e.etiketVerisi(ana, sube, istek({ suzgec: {} }), db);
+    assert.deepEqual(v.etiketler.map((x) => x.etiket.barkod).sort(), ["4006381333931", "8680000000020"]);
+    for (const x of v.etiketler) assert.match(x.etiket.fiyat, /^[1-9]/, "etikette sıfır fiyat yok");
+    // Yalnız fiyatsız seçildiyse pencere nedenini yazar, dosya çıkmaz
+    const yalniz = await e.etiketOzeti(ana, sube, { ids: [sifir] }, db);
+    assert.deepEqual([yalniz.urun, yalniz.fiyatsiz.length], [0, 1]);
+    await red(e.etiketVerisi(ana, sube, istek({ ids: [sifir] }), db), /ürün yok/);
+    // Mal kabulde de: kabul edilen adet yalnız basılacakların
+    const mk = await b.belgeAc(ana, sube, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-5", tedarikciAdi: "Örnek Tedarikçi" }, db);
+    const olay = (barkod: string, adet: number) => ({ id: randomUUID(), zaman: new Date().toISOString(), adet, barkod });
+    await b.okutmalariYaz(ana, mk.id, { cihaz: "telefon-1", cihazAdi: null, gonderim: new Date().toISOString(), olaylar: [olay("4006381333931", 3), olay("8680000000013", 5)] }, db);
+    const f = await e.etiketOzeti(ana, sube, { belge: mk.id }, db);
+    assert.deepEqual([f.urun, f.adet, f.fiyatsiz.map((x) => x.id)], [1, 3, [sifir]]);
+    assert.ok(a && disi, "ürünler var");
+  });
+
   test("sıra arşivdeki ürünün ve bekleyen okutmanın kodundan sonra; başka şubenin sırası ayrı; eski ürün bekleyen koda bağlanmaz", async () => {
     const [sube, obur] = [await magaza(), await magaza()];
     const eski = await urun(sube, "Eski", "2000000000404");
@@ -140,11 +198,11 @@ describe("etiket, veritabanında", { skip: !SERVER_URL && "MAGAZA_ETIKET_TEST_DA
     const v = await e.etiketVerisi(ana, sube, istek({ suzgec: { durum: "hepsi" } as never }, { kopya: 3 }), db);
     assert.equal(v.sube.dil, "en");
     assert.deepEqual(v.etiketler.map((x) => ({ ...x, etiket: { ...x.etiket, fiyat: x.etiket.fiyat.replace(/\s/g, " ") } })).sort((x, y) => x.etiket.ad.localeCompare(y.etiket.ad)), [
-      { etiket: { ad: "Kumaş", nitelik: "price per metre", fiyat: "1,250 KES", barkod: "4006381333932" }, kopya: 3 },
-      { etiket: { ad: "NEVRESİM Takımı", nitelik: "Beige · 200x220", fiyat: "1,250 KES", barkod: "4006381333931" }, kopya: 3 },
+      { etiket: { ad: "Kumaş", nitelik: "", fiyat: "1,250 KES", birim: "/ metre", barkod: "4006381333932" }, kopya: 3 },
+      { etiket: { ad: "NEVRESİM Takımı", nitelik: "Beige · 200x220", fiyat: "1,250 KES", birim: "", barkod: "4006381333931" }, kopya: 3 },
     ]);
     const o = await e.etiketOzeti(ana, sube, { ids: [a, c, ars] }, db);
-    assert.deepEqual({ ...o, sorunlar: o.sorunlar.map((x) => x.id) }, { urun: 2, arsiv: 1, adet: null, sorunlar: [c] });
+    assert.deepEqual({ ...o, sorunlar: o.sorunlar.map((x) => x.id) }, { urun: 2, arsiv: 1, satisDisi: 0, fiyatsiz: [], adet: null, sorunlar: [c] });
     const tr = await magaza({ country: "TR", currency: "TRY", locale: "tr" });
     await urun(tr, "Kupa", null, { fiyat: 1_250_50 });
     const t = await e.etiketVerisi(ana, tr, istek({ suzgec: {} }), db);
