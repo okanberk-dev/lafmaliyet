@@ -169,7 +169,7 @@ const reviewSchema = z.object({
 export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
   return attempt(async () => {
     // Yönetici ve müdür (yalnız şubesinin isteği; reviewBranchRefusal)
-    const me = await requireCan("onay");
+    const me = await requireCan("onay", "sube");
     const parsed = reviewSchema.parse(input);
     const branchRefusal = await reviewBranchRefusal(getDb(), me, parsed.id);
     if (branchRefusal) throw new UserError(branchRefusal);

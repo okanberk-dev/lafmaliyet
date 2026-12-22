@@ -92,6 +92,7 @@ export async function lockCashOut(tx: CashOutTx, id: number): Promise<CashOutRow
  * Bütün kategorileri (maaş, kira, reklam) yazar mı: düzey "admin" ve gerçek rol `kategori.tum` (yönetici evet, "admin"
  * düzeyindeki müdür hayır). Elle kurulan kişi (AsilPOS, fatura eşleme) yöneticidir
  */
+// yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
 const writesAllCategories = (me: CashOutActor) => me.role === "admin" && can(realRoleOf(me), "kategori.tum");
 
 /** Satırın bağlı harcama kaydı yöneticinin kategorisinde mi (personelin seçemediği; maaş, avans, kapatılmış kategori) */
@@ -112,6 +113,7 @@ export async function adminCategoryOf(tx: CashOutTx, cashOutId: number): Promise
  * kilitlendikten sonra
  */
 export async function assertOwnerRowOpen(tx: CashOutTx, me: CashOutActor, cashOutId: number, text: string = CASH_OUT_REQUEST_TEXT.ownerRow): Promise<void> {
+  // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   if (me.role === "admin" && !writesAllCategories(me) && (await adminCategoryOf(tx, cashOutId))) throw new UserError(text);
 }
 
@@ -147,6 +149,7 @@ export interface WriteCashOutOptions {
  * kategorisindeki satırı hiç düzeltemez (docs/ROLLER.md › Kararlar); geri almada silinen kaydın kategorisi geri gelir.
  */
 export async function writeCashOut(tx: CashOutTx, me: CashOutActor, d: CashOutData, o: WriteCashOutOptions = {}): Promise<{ id: number; expenseId: number | null; updated: boolean }> {
+  // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   const admin = me.role === "admin";
   // Bütün kategoriler (maaş, kira, reklam) gerçek role bakar: yönetici evet, "admin" düzeyindeki müdür hayır
   const allCategories = writesAllCategories(me);
@@ -202,6 +205,7 @@ export async function writeCashOut(tx: CashOutTx, me: CashOutActor, d: CashOutDa
     const p = await getPhoto(d.photoId, tx);
     const expired = !p || (p.expiresAt !== null && p.expiresAt.getTime() <= Date.now());
     // Başkasının fotoğrafı: yalnız yönetici; müdür onayladığı isteğin fişini (heldBy) bağlar (src/lib/roles.ts › linksAnyPhoto)
+    // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
     const foreign = !linksAnyPhoto(me, o.heldBy !== undefined) && p?.createdBy !== me.id && !(o.restore && justReleased(p?.expiresAt ?? null));
     if (expired || p.kind !== "fis" || p.linkedAt !== null || foreign) throw new UserError(PHOTO_GONE);
     // Onay bekleyen bir isteğin tuttuğu fotoğraf (geç kasa raporu, kasadan çıkan isteği) satıra bağlanmaz; onaylanan
@@ -326,6 +330,7 @@ export async function attachReceiptPhoto(tx: CashOutTx, me: CashOutActor, row: C
   if (row.kind !== "harcama" || row.photoId !== null) throw new UserError("Fiş yalnız fotoğrafsız alışveriş satırına eklenir");
   const p = await getPhoto(photoId, tx);
   const expired = !p || (p.expiresAt !== null && p.expiresAt.getTime() <= Date.now());
+  // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   if (expired || p.kind !== "fis" || p.linkedAt !== null || (!linksAnyPhoto(me) && p.createdBy !== me.id)) throw new UserError(PHOTO_GONE);
   await assertNotHeld(tx, photoId);
   await tx

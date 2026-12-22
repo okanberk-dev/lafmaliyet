@@ -6,10 +6,12 @@ import { z } from "zod";
 
 import { PHOTO_KIND_LABEL } from "@/lib/photo-rules";
 import { longDateTR } from "@/lib/reminders";
+import { KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { saveAiSettings } from "@/server/ai/claude";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { supersede } from "@/server/staff-requests/core";
+import { canViewPhoto } from "@/server/storage/photo-access";
 import { deletePhoto, getPhoto, PhotoError } from "@/server/storage/photos";
 
 import { logActivity } from "./log";
@@ -32,10 +34,12 @@ async function photoDay(id: number): Promise<string | null> {
 /** Yönetici bir fotoğrafı hemen siler: rapor ve satırlar kalır, yalnız fotoğraf gider */
 export async function deleteStoredPhoto(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const pid = z.number().int().positive().parse(id);
     const photo = await getPhoto(pid);
     if (!photo) throw new UserError("Fotoğraf bulunamadı; silinmiş olabilir");
+    // Şubelerle sınırlı yönetici yalnız görebildiği fotoğrafı (kaydın şubesi onun) siler
+    if (kapsamliMi(me) && !(await canViewPhoto(me, photo))) throw new UserError(KAPSAM_METINLERI.tr.KAYIT);
     const day = await photoDay(pid);
     try {
       await deletePhoto(pid);

@@ -131,9 +131,9 @@ test("kaynak: eylemlerin rolleri; kip sunucuda; personel yükleyicisi ham yük v
   const exported = [...actions.matchAll(/^export (async function|const|function|class|let|type|interface) (\w+)/gm)].map((m) => `${m[1]} ${m[2]}`);
   assert.deepEqual(exported.sort(), ["async function requestLateWaste", "async function requestWasteDelete", "async function reviewWasteRequest"]);
   const body = (name: string) => actions.slice(actions.indexOf(`export async function ${name}`)).slice(0, 300);
-  assert.match(body("requestLateWaste"), /return attempt\(async \(\) => \{\s+const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/);
-  assert.match(body("requestWasteDelete"), /return attempt\(async \(\) => \{\s+const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/);
-  assert.match(body("reviewWasteRequest"), /return attempt\(async \(\) => \{\s+(?:\/\/[^\n]*\n\s+)*const me = await requireCan\("onay"\);/);
+  assert.match(body("requestLateWaste"), /return attempt\(async \(\) => \{\s+const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
+  assert.match(body("requestWasteDelete"), /return attempt\(async \(\) => \{\s+const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
+  assert.match(body("reviewWasteRequest"), /return attempt\(async \(\) => \{\s+(?:\/\/[^\n]*\n\s+)*const me = await requireCan\("onay"(?:, "\w+")?\);/);
   // Personelin çağırdığı eylemlerin yanıtında yalnız isteğin kimliği ve sürümü
   const staffPart = actions.slice(actions.indexOf("export async function requestLateWaste"), actions.indexOf("export async function reviewWasteRequest"));
   assertNoCostKeys(staffPart, "istek eylemleri");

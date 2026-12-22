@@ -46,6 +46,7 @@ const label = (r: { name: string; size: string }) => `${r.name} ${r.size}`;
 /** `branchId` şubesinin kasasında değiştirildi: ürünler o şubenin listesinden düşer, her biri için bir işaret yazılır */
 export async function markPos(db: DB, user: PosMarkUser, items: readonly { productId: number; price: number }[], now: Date, branchId: string): Promise<MarkPosResult> {
   if (!items.length) throw new UserError("Ürün seçin");
+  // yönetici-kapsamı: sube düzey; işaretin şubesi eylemde
   if (items.length > posMarkMax(user.role)) throw new UserError(user.role === "admin" ? `Bir seferde en çok ${posMarkMax("admin")} ürün` : "Fiyatları tek tek işaretleyin");
   const seen = new Map(items.map((i) => [i.productId, i.price]));
   if (seen.size !== items.length) throw new UserError("Aynı ürün iki kez seçilmiş");
@@ -59,6 +60,7 @@ export async function markPos(db: DB, user: PosMarkUser, items: readonly { produ
       .for("update");
     if (locked.length !== seen.size) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
     // Personel yalnız kendi listesindekileri (etkin ürünler) işaretler
+    // yönetici-kapsamı: sube düzey; işaretin şubesi eylemde
     if (user.role !== "admin" && locked.some((r) => !r.active)) throw new UserError("Bu ürün Kasadaki fiyatlar listesinde değil; sayfayı yenileyin");
     const ps = s.posStale;
     const stale = await tx

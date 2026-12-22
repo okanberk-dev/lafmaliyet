@@ -28,6 +28,8 @@ import { emailErrorFor } from "@/lib/staff-errors";
 import { andWhere, currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { seciciHesapKosulu } from "@/server/yonetici-kapsami";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { modposFallbackBranches } from "@/server/modpos/fallback";
 import { loadModposSheets, type ModposSheet } from "@/server/modpos/store";
@@ -207,6 +209,7 @@ export function toCashDTO(r: Row, audience: CashAudience = "staff", viewer?: Rol
  * Bugün)
  */
 export async function blindForStaff(reports: CashReportDTO[], role: CashAudience): Promise<CashReportDTO[]> {
+  // yönetici-kapsamı: sube kör kasa düzeyi; raporlar kapsamla okundu
   if (role === "admin" || !reports.length) return reports;
   const switchDays = await loadSwitchDays();
   return reports.map((r) => (staffBlindDay({ admin: false, asilposDay: isAsilposDay(r.date, switchDayFor(switchDays, r.branchId)) }) ? blindReport(r) : r));
@@ -622,7 +625,8 @@ export async function nextReportAfter(date: string, branchId?: string): Promise<
 /**
  * "Kasayı sayan" seçeneği: etkin kullanıcılar, ada göre. `branchId` verilirse (kasa formu; şube kapsamı C P2-3) o kasayı
  * sayabilecekler: yöneticiler, şubesiz personel, o şubenin personeli ve son 60 günde o kasayı saymış olan (başka şubeye
- * geçmiş kişinin eski raporu formda boş görünmesin). Verilmezse (Onaylar: kartlar birden çok kasanın) herkes
+ * geçmiş kişinin eski raporu formda boş görünmesin). Verilmezse (Onaylar: kartlar birden çok kasanın) herkes. Şubelerle sınırlı
+ * yönetici yalnız kendi şubelerinin hesaplarını görür (`seciciHesapKosulu`)
  */
 export async function cashCounters(branchId?: string): Promise<{ id: number; name: string }[]> {
   const u = s.users;
@@ -635,17 +639,26 @@ export async function cashCounters(branchId?: string): Promise<{ id: number; nam
   return getDb()
     .select({ id: u.id, name: u.name })
     .from(u)
-    .where(and(eq(u.active, true), branchId && recent ? or(eq(u.role, "admin"), isNull(u.branchId), eq(u.branchId, branchId), inArray(u.id, recent)) : undefined))
+    .where(
+      and(
+        eq(u.active, true),
+        branchId && recent ? or(eq(u.role, "admin"), isNull(u.branchId), eq(u.branchId, branchId), inArray(u.id, recent)) : undefined,
+        recent ? or(seciciHesapKosulu(branchId, kapsamliKisiOf()), inArray(u.id, recent)) : seciciHesapKosulu(branchId, kapsamliKisiOf()),
+      ),
+    )
     .orderBy(asc(u.name));
 }
 
-/** "Kime" seçicisinin yönetici kullanıcıları (Teslim defteri; sayımdan sonra teslim): etkin yöneticiler, ada göre */
-export async function handoverAdmins(): Promise<{ id: number; name: string }[]> {
+/**
+ * "Kime" seçicisinin yönetici kullanıcıları (Teslim defteri; sayımdan sonra teslim): etkin yöneticiler, ada göre. `branchId`:
+ * formun kasası; başka şubelerle sınırlı yönetici çıkmaz (`seciciHesapKosulu`)
+ */
+export async function handoverAdmins(branchId?: string): Promise<{ id: number; name: string }[]> {
   const u = s.users;
   return getDb()
     .select({ id: u.id, name: u.name })
     .from(u)
-    .where(and(eq(u.active, true), eq(u.role, "admin")))
+    .where(and(eq(u.active, true), eq(u.role, "admin"), seciciHesapKosulu(branchId, kapsamliKisiOf())))
     .orderBy(asc(u.name));
 }
 

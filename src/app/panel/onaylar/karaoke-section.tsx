@@ -12,7 +12,7 @@ import { KaraokeRequestCards } from "./karaoke-cards";
  * C P1-1, şube özelliği B6).
  */
 export async function KaraokeRequests() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   if (!(await featureHere("karaoke", await currentBranchScope()))) return null;
   const cards = await loadKaraokeRequestQueue();
   if (!cards.length) return null;

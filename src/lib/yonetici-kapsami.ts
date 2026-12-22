@@ -79,6 +79,15 @@ export function yoneticiSubeyiGorur(k: KapsamKisisi, subeId: string | null | und
   return k.subeKapsami!.includes(subeId);
 }
 
+/**
+ * Bütün Türk lirası şubelerini etkileyen işte (sitenin menüsünde "Tükendi", tedarikçi ödemesine bağlı kasa satırı) kişinin düzeyi:
+ * yönetici "admin", ama şubelerle sınırlı yönetici işletme geneli onun değilse müdür gibi "staff"
+ */
+export function isletmeDuzeyi(k: KapsamKisisi): "admin" | "staff" {
+  // yönetici-kapsamı: isletme sınırlı yönetici yalnız bütün Türk lirası şubeleri onunsa
+  return k.role === "admin" && (!kapsamliMi(k) || k.anaIsletme) ? "admin" : "staff";
+}
+
 /** İşletme genelinin (ana para birimi) şubeleri: silinmemiş her Türk lirası şubesi, ekrandaki sırayla */
 function anaIsletmeSubeleri<T extends Pick<BranchRow, "currency" | "deletedAt" | "sortOrder" | "name">>(kutuk: readonly T[]): T[] {
   return sortBranches(kutuk.filter((b) => anaParaSubesi(b) && !silinmis(b)));
@@ -149,6 +158,27 @@ export function kapsamliYoneticiSubesiz(u: KapsamHesabi, satirlar: readonly Otur
 export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/hesap": "kendi",
   "/panel/kapsam-disi": "kendi",
+  // Kasa, günlük işletme, kontrol listeleri: okuma isteğin kapsamıyla (kişinin şubeleri), kimlikle açılan kayıt şubesiyle
+  "/panel/bugun": "sube",
+  "/panel/karaoke/doluluk": "sube",
+  "/panel/karaoke": "sube",
+  "/panel/kasa/fiyatlar": "sube",
+  "/panel/kasa": "sube",
+  "/panel/kasa/teslim": "sube",
+  "/panel/kontrol/[id]": "sube",
+  "/panel/kontrol/duzenle/[id]": "sube",
+  "/panel/kontrol/duzenle": "sube",
+  "/panel/kontrol/gecmis": "sube",
+  "/panel/kontrol": "sube",
+  "/panel/onaylar": "sube",
+  "/panel/sayim/eldeki": "sube",
+  "/panel/sayim/gecmis-donem": "sube",
+  "/panel/sayim/mal-girisi": "sube",
+  "/panel/sayim": "sube",
+  "/panel/sayim/tahmini": "sube",
+  "/panel/siparisler": "sube",
+  "/panel/vardiya": "sube",
+  "/panel/zayi": "sube",
   // Mağaza: ortak kapı (magazaKapisi, urunKapisi) seçili mağazayla; seçim zaten yalnız kişinin şubeleri
   "/panel/magaza/mal-kabul/[id]": "sube",
   "/panel/magaza/mal-kabul": "sube",
@@ -219,6 +249,83 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/stok-belgesi.ts#stokSayimCihazlari": "sube",
   "src/server/actions/stok-belgesi.ts#stokTamamlamaOnizlemesi": "sube",
   "src/server/actions/stok-belgesi.ts#stokAyniBelgeNo": "sube",
+  // Kasa, günlük işletme, kontrol listeleri, fotoğraf: formun şubesi formBranch'ten, kimlikle açılan kayıt kendi şubesiyle
+  // (src/server/kapsam-kosulu.ts › kapsamKaydiKapisi); bütün şubelere uygulanan kayıt yazılmaz (genelYazimRet)
+  "src/app/panel/sayim/actions.ts#addCountItem": "sube",
+  "src/server/actions/cash-out-invoices.ts#writeCashOutInvoiceExpense": "sube",
+  "src/server/actions/cash-out-invoices.ts#undoCashOutInvoiceExpense": "sube",
+  "src/server/actions/cash-out-invoices.ts#dismissCashOutInvoices": "sube",
+  "src/server/actions/cash-out-invoices.ts#dropCashOutInvoiceExpense": "sube",
+  "src/server/actions/cash-out-requests.ts#attachCashOutReceipt": "sube",
+  "src/server/actions/cash-out-requests.ts#reviewCashOutRequest": "sube",
+  "src/server/actions/cash-out-requests.ts#reviewPhotoRemoval": "sube",
+  "src/server/actions/cash-outs.ts#saveCashOut": "sube",
+  "src/server/actions/cash-outs.ts#deleteCashOut": "sube",
+  "src/server/actions/cash-outs.ts#restoreCashOut": "sube",
+  "src/server/actions/cash-report.ts#submitCashReport": "sube",
+  "src/server/actions/cash-report.ts#lockCashCount": "sube",
+  "src/server/actions/cash-report.ts#resendCashReportEmail": "sube",
+  "src/server/actions/cash-report.ts#deleteCashReport": "sube",
+  "src/server/actions/cash-report.ts#clearOkcCumulative": "sube",
+  "src/server/actions/cash-report.ts#attachAsilposDayPhoto": "sube",
+  "src/server/actions/cash-report.ts#setAsilposBankPos": "sube",
+  "src/server/actions/cash-report.ts#updateCashSettings": "sube",
+  "src/server/actions/cash-report.ts#sendCashTestEmail": "sube",
+  "src/server/actions/cash-report.ts#cashReportWhatsapp": "sube",
+  "src/server/actions/cash-requests.ts#reviewCashRequest": "sube",
+  "src/server/actions/checklists.ts#answerChecklistItem": "sube",
+  "src/server/actions/checklists.ts#createChecklistTemplate": "sube",
+  "src/server/actions/checklists.ts#updateChecklistTemplate": "sube",
+  "src/server/actions/checklists.ts#setChecklistTemplateActive": "sube",
+  "src/server/actions/checklists.ts#deleteChecklistTemplate": "sube",
+  "src/server/actions/checklists.ts#saveChecklistItem": "sube",
+  "src/server/actions/checklists.ts#moveChecklistItem": "sube",
+  "src/server/actions/checklists.ts#setChecklistItemActive": "sube",
+  "src/server/actions/closed-days.ts#reviewClosedDay": "sube",
+  "src/server/actions/closed-days.ts#markClosedDay": "sube",
+  "src/server/actions/karaoke-doluluk.ts#saveKaraokeHours": "sube",
+  "src/server/actions/karaoke-doluluk.ts#importKaraokeHistoryNow": "sube",
+  "src/server/actions/karaoke.ts#startKaraokeTimer": "sube",
+  "src/server/actions/karaoke.ts#extendKaraokeSession": "sube",
+  "src/server/actions/karaoke.ts#endKaraokeSession": "sube",
+  "src/server/actions/karaoke.ts#reopenKaraokeSession": "sube",
+  "src/server/actions/karaoke.ts#deleteKaraokeTimer": "sube",
+  "src/server/actions/karaoke.ts#reviewKaraokeDeleteRequest": "isletme",
+  "src/server/actions/karaoke.ts#addDeskKaraoke": "sube",
+  "src/server/actions/karaoke.ts#removeDeskKaraoke": "sube",
+  "src/server/actions/karaoke.ts#syncKaraokeNow": "sube",
+  "src/server/actions/menu-status.ts#setSoldOut": "sube",
+  "src/server/actions/menu-status.ts#holdSoldOut": "isletme",
+  "src/server/actions/photos.ts#deleteStoredPhoto": "sube",
+  "src/server/actions/pos-marks.ts#markPosDone": "sube",
+  "src/server/actions/pos-marks.ts#undoPosMarks": "sube",
+  "src/server/actions/site-orders.ts#advanceSiteOrder": "sube",
+  "src/server/actions/special-days.ts#saveSpecialDay": "sube",
+  "src/server/actions/special-days.ts#deleteSpecialDay": "sube",
+  "src/server/actions/special-days.ts#saveClosedDayAhead": "sube",
+  "src/server/actions/special-days.ts#deleteClosedDayAhead": "sube",
+  "src/server/actions/stock-estimate.ts#saveStockThreshold": "sube",
+  "src/server/actions/stock-estimate.ts#refreshStockOnline": "sube",
+  "src/server/actions/stock.ts#saveStockCounts": "sube",
+  "src/server/actions/stock.ts#saveStockExtras": "sube",
+  "src/server/actions/stok-defteri.ts#startStockLedger": "sube",
+  "src/server/actions/stok-defteri.ts#stopStockLedger": "sube",
+  "src/server/actions/stok-defteri.ts#sealStockLedger": "sube",
+  "src/server/actions/stok-defteri.ts#resealStockLedger": "sube",
+  "src/server/actions/stok-defteri.ts#addToStockLedgerOpening": "sube",
+  "src/server/actions/stok-defteri.ts#zeroRemainingCounts": "sube",
+  "src/server/actions/stok-defteri.ts#undoZeroFill": "sube",
+  "src/server/actions/stok-defteri.ts#acceptInvoicesToStock": "sube",
+  "src/server/actions/stok-defteri.ts#pullInvoicesNow": "isletme",
+  "src/server/actions/stok-girisi.ts#addStockEntries": "sube",
+  "src/server/actions/stok-girisi.ts#voidStockEntry": "sube",
+  "src/server/actions/stok-girisi.ts#addStockTransfer": "sube",
+  "src/server/actions/table-calls.ts#ackTableCall": "sube",
+  "src/server/actions/vardiya.ts#saveShiftWeekAction": "sube",
+  "src/server/actions/vardiya.ts#draftShiftWeekAction": "sube",
+  "src/server/actions/waste-requests.ts#reviewWasteRequest": "sube",
+  "src/server/actions/waste.ts#addWasteEntry": "sube",
+  "src/server/actions/waste.ts#deleteWasteEntry": "sube",
 };
 
 /** Yolun kayıttaki sınıfı (yolun kendisi ya da üst yolu; en uzun eşleşme), kayıtsızsa undefined */

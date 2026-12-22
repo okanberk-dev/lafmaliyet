@@ -388,6 +388,7 @@ const tillKasa = (f: DayFacts, till: TillDays | null, day: string) => kasaName(d
 
 /** "Tümü"de birden çok kasa açıkken yöneticinin kasaları (şube başına satır); yoksa null (tek kasa, bugünkü gibi) */
 function tillsOf(f: DayFacts): CashTill[] | null {
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   const tills = f.role === "admin" ? f.cash?.tills : undefined;
   return tills && tills.length > 1 ? tills : null;
 }
@@ -426,6 +427,7 @@ const cashYesterday: Row = (f, c, para) => {
 
 /** Bir kasanın dünkü satırı (`till` null: raporlar okunamadı) */
 function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null, para: ParaBicimi): DayTask | null {
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   const admin = f.role === "admin";
   const title = "Dünkü kasa raporu";
   const href = `/panel/kasa?gun=${c.yesterday}`;
@@ -530,6 +532,7 @@ const cashToday: Row = (f, c, para) => {
 /** Bir kasanın bugünkü satırı (`till` null: raporlar okunamadı; yöneticide satır yok, dünün satırı söylüyor) */
 function cashTodayOf(f: DayFacts, c: DayContext, till: TillDays | null, para: ParaBicimi): DayTask | null {
   const href = `/panel/kasa?gun=${c.day}`;
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   if (f.role === "admin") {
     const title = "Bugünkü kasa raporu";
     // Okunamadıysa dünün satırı zaten söylüyor
@@ -626,6 +629,7 @@ const countPrevious: Row = (f, c) => {
       ...base,
       status: "todo",
       badge: "Girilmedi",
+      // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
       detail: f.role === "admin" ? `${month} sayımı yok: mal maliyeti sayım girilene kadar tahmini.` : `${month} ay sonu sayımı girilmedi; buradan girebilirsiniz.`,
       action: "Sayım gir",
     };
@@ -637,6 +641,7 @@ const countPrevious: Row = (f, c) => {
     status: "todo",
     badge: progress,
     detail:
+      // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
       f.role === "admin"
         ? `${month} sayımı yarım kaldı: ${progress} kalem sayıldı, kalanların stoğu 0 sayılır.`
         : `${month} ay sonu sayımı yarım kaldı: ${progress} kalem sayıldı; kalanları da girin.`,
@@ -691,6 +696,7 @@ const countMonthEnd: Row = (f, c) => {
 
 /** Bugünün listesinin satırı (docs/BUGUN.md › Kontrol listeleri): aralıktan önce sonra, aralıkta yapılacak, son saatten sonra gecikti */
 function listRow(f: DayFacts, day: string, l: ChecklistLite, nowBm: number): DayTask {
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   const admin = f.role === "admin";
   const run = l.run;
   // Bütün şubelerin listesinin şube satırı: anahtar ve bağlantı şubeyi taşır (şube ayrımı; "Tümü"de iki şubenin satırı)
@@ -816,6 +822,7 @@ const paymentsRow: Row = (f) => {
  * (platformda son gün 90 güne kadar sonra); bu yıldan değilse yılıyla.
  */
 const commissionRow: Row = (f, c) => {
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   const list = f.role === "admin" ? f.commission?.overdue : null;
   if (!list?.length) return null;
   const [first] = list;
@@ -927,6 +934,7 @@ const OPS_KINDS: StaffRequestKind[] = ["zayi-gec", "zayi-sil", "karaoke-sil"];
  * sayılmaz: yükleyici de okumaz, satır yine de onlarla şişmez. Tutar yok.
  */
 const approvalsRow: Row = (f) => {
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   const a = f.role === "admin" ? f.approvals : null;
   const retired: readonly StaffRequestKind[] = RETIRED_REQUEST_KINDS;
   const requests = (a?.requests ?? []).filter((r) => r.count > 0 && !retired.includes(r.kind));
@@ -1016,6 +1024,7 @@ const STAFF_ROWS: Row[] = [
 /** Günün işleri, rolün sırasıyla */
 export function dayTasks(f: DayFacts, para: ParaBicimi): DayTask[] {
   const c = dayContext(f.now, f.eveningHour);
+  // yönetici-kapsamı: sube görünüm düzeyi; olgular kapsamla okundu
   return (f.role === "admin" ? ADMIN_ROWS : STAFF_ROWS).flatMap((row) => row(f, c, para) ?? []);
 }
 

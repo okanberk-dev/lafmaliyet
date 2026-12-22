@@ -4,7 +4,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { dateTimeTR } from "@/lib/format";
 import { KIND_LABEL, STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
-import { tumuMu } from "@/lib/branches";
+import { isKume, tumuMu } from "@/lib/branches";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
@@ -31,10 +31,10 @@ const TONE: Record<StaffRequestStatus, Tone> = {
  * önceden Marina seçiliyken Tuzla'nın kararları da listedeydi. Süzgeçten sonra 40 satır kalsın diye fazlası okunur
  */
 export async function RecentDecisions() {
-  await requireAdmin();
+  await requireAdmin("sube");
   const db = getDb();
   const scope = await currentBranchScope();
-  const read = await recentDecisions(db, 30, new Date(), tumuMu(scope) ? 40 : 200);
+  const read = await recentDecisions(db, 30, new Date(), tumuMu(scope) && !isKume(scope) ? 40 : 200);
   const rows = (await requestsInScope(db, read, scope)).slice(0, 40);
   if (!rows.length) return null;
   return (

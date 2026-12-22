@@ -808,6 +808,7 @@ export const STAFF_OLD_MONTH_MESSAGE = "Personel yalnız bu ayın sayımını (a
  * ve "Listeye ekle" aynı kapıdan geçer.
  */
 export function staffCountIssue(role: "admin" | "staff", month: string, now: Date = new Date()): string | null {
+  // yönetici-kapsamı: muaf ay kuralının düzeyi
   if (role === "admin" || staffCountMonths(now).includes(month)) return null;
   return month === shiftMonth(todayTR(now).slice(0, 7), -1) ? STAFF_LATE_FIX_MESSAGE : STAFF_OLD_MONTH_MESSAGE;
 }

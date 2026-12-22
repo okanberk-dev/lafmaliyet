@@ -116,6 +116,7 @@ export function branchStaffWrites(logs: readonly { action: string; userBranchId:
 export function branchChecklistRuns(runs: readonly { branchId: string | null }[], branchId: string): { own: number; shared: number } {
   return {
     own: runs.filter((r) => r.branchId === branchId).length,
+    // yönetici-kapsamı: genel bütün şubelerin kapalı günü her şubeye uygulanır, okunur
     shared: runs.filter((r) => r.branchId === null).length,
   };
 }
@@ -291,6 +292,7 @@ export function closedRequestBranch(row: { subject?: string | null; payload: unk
  * işletme geneli okuma) her satır
  */
 export function closedRowApplies(row: { branchId?: string | null }, branchId?: string | null): boolean {
+  // yönetici-kapsamı: genel bütün şubelerin kapalı günü her şubeye uygulanır, okunur
   return !branchId || row.branchId == null || row.branchId === branchId;
 }
 
@@ -311,6 +313,7 @@ export function closedMarksOf(
   day: string,
 ): ClosedMarks {
   return {
+    // yönetici-kapsamı: genel bütün şubelerin kapalı günü her şubeye uygulanır, okunur
     all: rows.some((r) => r.branchId === null),
     branches: new Set(rows.flatMap((r) => (r.branchId ? [r.branchId] : []))),
     open: branches.filter((b) => b.active && b.kind === "fiziksel" && (!b.openedOn || b.openedOn <= day)).map((b) => b.id),

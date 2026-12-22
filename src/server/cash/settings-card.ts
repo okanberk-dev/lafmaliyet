@@ -10,6 +10,7 @@ import { settingLinks } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { loadCashSettingsView, type CashSettings } from "@/server/data/cash-reports";
 import { getDb } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { sendableRecipients } from "@/server/notify/recipients";
 
 /** Kasa raporu ayarları kartının "diğer şubeyle aynı" bölümü (birden çok kasa açıkken) */
@@ -57,7 +58,8 @@ export async function cashSettingsCardData(branchId: string): Promise<CashSettin
   const tills = tillBranches(branches);
   const branch = branches.find((b) => b.id === branchId);
   const many = tills.length > 1;
-  const name = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+  // Şubelerle sınırlı yöneticinin kütüğünde öbür şube yok: bağlandığı şubenin adı da kimliği de yazılmaz
+  const name = (id: string) => branches.find((b) => b.id === id)?.name ?? (kapsamliKisiOf() ? "başka bir şube" : id);
   return {
     settings: view.settings,
     blocked: dropped,

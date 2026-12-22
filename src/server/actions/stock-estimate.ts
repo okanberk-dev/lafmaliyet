@@ -44,7 +44,7 @@ async function stockBranch(raw: string | null | undefined): Promise<{ id: string
 /** Malzemenin şubedeki kritik eşiği (sayım biriminde yazılır, kendi biriminde saklanır) */
 export async function saveStockThreshold(input: z.input<typeof thresholdSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/tahmini");
     const { ingredientId, value, branchId } = thresholdSchema.parse(input);
     const branch = await stockBranch(branchId);
@@ -90,7 +90,7 @@ const onlineSchema = z.object({ months: z.array(zMonth).min(1).max(6), branchId:
  */
 export async function refreshStockOnline(input: z.input<typeof onlineSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/tahmini");
     const parsed = onlineSchema.parse(input);
     const months = [...new Set(parsed.months)].sort();

@@ -23,6 +23,7 @@ import { clearOkcCumulativeCore, isAsilposTillDay, removeCashReport, reportSchem
 import { cashWhatsapp } from "@/server/cash/whatsapp";
 import { cashReportIntegrity, cashReportsBetween, getCashReport, loadCashSettings, nextReportAfter, saveCashSettings, toCashDTO } from "@/server/data/cash-reports";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { renderCashReport } from "@/server/notify/cash-report-template";
 import { blockedAccounts, sendableRecipients } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
@@ -61,7 +62,7 @@ const submitSchema = reportSchema.extend({
  */
 export async function submitCashReport(input: z.input<typeof submitSchema>) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     const { branchId, ...data } = submitSchema.parse(input);
     const till = await formTillBranch(branchId);
     // laffogato.net'in o günkü online satışı e-postaya bilgi satırı olarak girer: istek kayıtla aynı anda başlar, site
@@ -129,7 +130,7 @@ const countSchema = z.object({
  */
 export async function lockCashCount(input: z.input<typeof countSchema>) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     const { branchId, ...data } = countSchema.parse(input);
     const till = await formTillBranch(branchId);
     // İşlem geçmişi sayımla aynı işlemde (lockCashCountCore); kapalı ay kilidi de (L7)
@@ -145,7 +146,7 @@ export async function lockCashCount(input: z.input<typeof countSchema>) {
  */
 export async function resendCashReportEmail(id: number) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     const [row] = await getDb().select().from(s.cashReports).where(eq(s.cashReports.id, z.number().int().positive().parse(id))).limit(1);
     if (!row) throw new UserError("Rapor bulunamadı");
     const otherBranch = await staffBranchRefusal(me, row.branchId);
@@ -160,7 +161,7 @@ export async function resendCashReportEmail(id: number) {
 /** Yönetici ve müdür (yalnız şubesinin raporu; staffBranchRefusal oturumdaki kilide bakar) */
 export async function deleteCashReport(id: number) {
   return attempt(async () => {
-    const me = await requireCan("isletme.yonet");
+    const me = await requireCan("isletme.yonet", "sube");
     const reportId = z.number().int().positive().parse(id);
     const [own] = await getDb().select({ branchId: s.cashReports.branchId }).from(s.cashReports).where(eq(s.cashReports.id, reportId)).limit(1);
     const otherBranch = own ? await staffBranchRefusal(me, own.branchId) : null;
@@ -197,11 +198,12 @@ export async function deleteCashReport(id: number) {
  */
 export async function clearOkcCumulative(id: number) {
   return attempt(async () => {
-    const me = adminActor(await requireAdmin());
+    const me = adminActor(await requireAdmin("sube"));
     const reportId = z.number().int().positive().parse(id);
     await clearOkcCumulativeCore(getDb(), me, reportId, {
       beforeWrite: async (tx) => {
-        const [cur] = await tx.select({ date: s.cashReports.date }).from(s.cashReports).where(eq(s.cashReports.id, reportId)).limit(1);
+        const [cur] = await tx.select({ date: s.cashReports.date, branchId: s.cashReports.branchId }).from(s.cashReports).where(eq(s.cashReports.id, reportId)).limit(1);
+        if (cur) kapsamKaydiKapisi(cur.branchId, me);
         await assertMonthOpen(tx, cur?.date);
       },
     });
@@ -218,7 +220,7 @@ const asilposPhotoSchema = z.object({ date: zDate, branchId: z.string().max(BRAN
  */
 export async function attachAsilposDayPhoto(input: z.input<typeof asilposPhotoSchema>) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     const data = asilposPhotoSchema.parse(input);
     const refusal = await staffBranchRefusal(me, data.branchId);
     if (refusal) throw new UserError(refusal);
@@ -227,6 +229,7 @@ export async function attachAsilposDayPhoto(input: z.input<typeof asilposPhotoSc
     // sonra yöneticiye fotoğraf e-postası (okunan, karşılaştırma, fotoğrafın kendisi; uyumlu fotoğrafta da). Düşerse
     // günlük iş yeniden dener. Personele hiçbir şey gitmez
     const deadlineAt = Date.now() + 45_000;
+    // yönetici-kapsamı: kapali fırsatçı iş değil: yalnız bu günün ve bu şubenin fotoğrafı
     after(async () => {
       const db = getDb();
       try {
@@ -247,8 +250,9 @@ const asilposBankSchema = z.object({ date: zDate, branchId: z.string().max(BRANC
 /** Yönetici: Pavo alınamadığı gün fotoğrafta okunan banka toplamını raporun Banka POS'una yazar */
 export async function setAsilposBankPos(input: z.input<typeof asilposBankSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireAdmin());
+    const me = adminActor(await requireAdmin("sube"));
     const data = asilposBankSchema.parse(input);
+    kapsamKaydiKapisi(data.branchId, me);
     await setAsilposBankPosCore(getDb(), me, data, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, data.date) });
     refresh();
     return null;
@@ -275,9 +279,11 @@ const settingsSchema = z.object({
 
 export async function updateCashSettings(input: z.input<typeof settingsSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireAdmin());
+    const me = adminActor(await requireAdmin("sube"));
     const data = settingsSchema.parse(input);
     const branchId = data.branchId || undefined;
+    // Şubelerle sınırlı yönetici yalnız kendi şubelerinin ayarını (şubesiz eski sekme varsayılan şubenin ayarına yazar)
+    kapsamKaydiKapisi(branchId ?? DEFAULT_BRANCH_ID, me);
     const report = data.recipients !== undefined;
     const { valid, invalid } = parseEmails(data.recipients ?? "");
     if (invalid.length) throw new UserError(`Geçersiz e-posta: ${invalid.slice(0, 3).join(", ")}`);
@@ -326,9 +332,10 @@ export async function updateCashSettings(input: z.input<typeof settingsSchema>) 
 /** Alıcılara deneme e-postası: son raporla (yoksa örnek bir raporla), konusu "[Deneme]" */
 export async function sendCashTestEmail(branchId?: string | null) {
   return attempt(async () => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     // Kartın şubesinin alıcıları ("aynı"ysa bağlandığı şubeninki); göndermeyen eski sekmede varsayılan şube
     const till = zFormBranch.parse(branchId) || DEFAULT_BRANCH_ID;
+    kapsamKaydiKapisi(till, me);
     const branches = await listBranches();
     if (!tillBranches(branches).some((b) => b.id === till)) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
     const settings = await loadCashSettings(till);
@@ -387,7 +394,7 @@ export async function sendCashTestEmail(branchId?: string | null) {
  */
 export async function cashReportWhatsapp(date: string, branchId?: string | null) {
   return attempt(async () => {
-    const me = await requireUser();
+    const me = await requireUser("sube");
     const d = zDate.parse(date);
     // Salt okunur: rakam gören rol (yönetici, müdür şubesinin) her günü, personel düzenleyebildiği günü
     if (cashAudience(me.role) !== "admin" && !staffCanReport(d)) throw new UserError("Bu raporu yalnız yönetici görebilir");

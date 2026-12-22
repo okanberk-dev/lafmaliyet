@@ -149,6 +149,7 @@ export interface CashOutCategory {
 /** Kasadan çıkan fişin kategorileri: personel yalnız alım ve genel giderlerin "diğer" grubunu, yönetici etkin hepsini */
 export async function cashOutCategories(role: "admin" | "staff"): Promise<CashOutCategory[]> {
   const rows = await getDb().select().from(s.expenseCategories).orderBy(asc(s.expenseCategories.sortOrder), asc(s.expenseCategories.id));
+  // yönetici-kapsamı: genel gider kategorileri herkese açık okunur
   return rows.filter((c) => (role === "admin" ? c.active : staffCategory(c))).map((c) => ({ id: c.id, name: c.name, section: c.section }));
 }
 

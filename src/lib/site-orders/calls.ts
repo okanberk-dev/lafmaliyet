@@ -110,6 +110,7 @@ export const CALL_STAFF_ERROR = staffSiteText("çağrı işaretlenmedi");
  * aşama ucuyla aynı (`StageFailure`). Aynı çağrıyı yeniden işaretlemek güvenli: site aynı yanıtı verir.
  */
 export function callAckFailureMessage(failure: StageFailure, role: Role = "admin"): string {
+  // yönetici-kapsamı: muaf yalnız metin
   if (role !== "admin" && isStageSetupFailure(failure)) return CALL_STAFF_ERROR;
   if (failure.kind === "off") return "laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)";
   if (failure.kind === "timeout") return "Site 8 saniyede yanıt vermedi; tekrar deneyin.";

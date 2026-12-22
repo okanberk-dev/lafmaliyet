@@ -146,6 +146,7 @@ export async function proposeKaraokeDelete(
   input: { id: number; message: string; clientKey: string | null },
   now = new Date(),
 ): Promise<{ row: StaffRequestRow; created: boolean; wrote: boolean; session: KaraokeSessionRow }> {
+  // yönetici-kapsamı: muaf personelin isteği; yönetici doğrudan siler
   if (me.role === "admin") throw new UserError(REQUEST_TEXT.adminDirect);
   const message = input.message.trim();
   if (message.length < 3) throw new UserError(KARAOKE_REQUEST_TEXT.messageShort);

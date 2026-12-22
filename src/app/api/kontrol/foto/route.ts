@@ -39,8 +39,8 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   // Proxy /api/kontrol'ü kapsamaz: giriş burada
   const me = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(me);
+  // yönetici-kapsamı: sube liste ve kaydın şubesi yazımda denetlenir (checkPhotoTarget)
+  const kapsamKapali = kapsamKapisi(me, "sube");
   if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
   // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez
@@ -95,6 +95,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   }
   // Yeniden çekilen fotoğrafın eskisi yanıttan sonra
   const old = r.previousPhotoId;
+  // yönetici-kapsamı: kapali fırsatçı iş değil: yalnız bu yanıtın değişen fotoğrafı silinir
   if (old) after(() => deletePhoto(old).catch(log("eski fotoğraf silinemedi", old)));
   await logAnswerActivity(me, r);
   return Response.json({ ok: true, answer: r.answer, summary: r.summary, completedNow: r.completedNow });

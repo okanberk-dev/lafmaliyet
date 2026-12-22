@@ -103,8 +103,8 @@ test("T9: şubesi boş olabilen her sütunun sınıfı SUBESIZ_SINIF'te (kayıts
   for (const [k, v] of Object.entries(SUBESIZ_SINIF)) if (v.sinif === "T") assert.ok(v.kanit.trim().length > 10, `${k}: T'nin kanıtı`);
 });
 
-test("T10: bütün şubelere uygulanan tablolara yazan eylem genelYazimRet çağırır", () => {
-  const eksik = genelYazanDosyalar(root).filter((f) => !oku(f).includes("genelYazimRet("));
+test("T10: bütün şubelere uygulanan tablolara yazan eylem G reddini çağırır (genelYazimRet ya da kapsam-kosulu.ts kapıları)", () => {
+  const eksik = genelYazanDosyalar(root).filter((f) => !/\b(?:genelYazimRet|genelYazimKapisi|genelKayitKapisi)\(/.test(oku(f)));
   assert.deepEqual(eksik.filter((f) => !BEKLEYEN_GENEL.includes(f)), []);
 });
 

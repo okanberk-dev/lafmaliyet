@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, lt, lte } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
 import type { z } from "zod";
 
 import { staffCategory, staffExpenseLocked } from "@/lib/cash-outs";
@@ -17,7 +17,7 @@ import { addDays } from "@/lib/reminders";
 import { extractImage, loadAiSettings, type AiErrorCode, type AiResult } from "@/server/ai/claude";
 import { OKC_EFFORT, OKC_MAX_TOKENS, RETRYABLE, type AiEffort, type AiImageType, type AiTimeouts } from "@/server/ai/run";
 import { can, opsLevel } from "@/lib/roles";
-import type { BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
 import type { ParaBicimi } from "@/lib/format";
 import { subeParasi } from "@/lib/para";
 import type { CurrentUser } from "@/server/auth/dal";
@@ -27,6 +27,7 @@ import { kayitParasi, seciliPara } from "@/server/para";
 import { cashOutCategories } from "@/server/data/cash-outs";
 import { previousOkc } from "@/server/data/cash-reports";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKosulu, ortakGorunur } from "@/server/kapsam-kosulu";
 import { switchDayOf } from "@/server/pos/tills";
 import { asilposOkcDeviceOf } from "@/server/asilpos/foto";
 
@@ -88,7 +89,10 @@ async function okcTypical(day: string): Promise<number[]> {
 
 /** Tekrar denetiminin okuduğu kayıtlar (`recentReceipts`) */
 export interface ReceiptLookupScope {
-  /** Yalnız bu şubenin kasadan çıkanları ve harcama kayıtları (işletme geneli, şubesiz kayıt da yok); null: hepsi */
+  /**
+   * Yalnız bu şubenin kasadan çıkanları ve harcama kayıtları (işletme geneli, şubesiz kayıt da yok); null: hepsi (şubelerle
+   * sınırlı yöneticinin isteğinde yalnız onun şubeleri: koşulun kıskacı)
+   */
   branchId: string | null;
   /** Yöneticinin kategorisindeki (maaş, kira, reklam) satır ve kayıt da (`kategori.tum`) */
   allCategories: boolean;
@@ -120,16 +124,19 @@ export async function recentReceipts(day: string, staff: boolean, scope: Receipt
       .from(s.cashOuts)
       .leftJoin(s.expenseEntries, eq(s.expenseEntries.cashOutId, s.cashOuts.id))
       .leftJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
-      .where(and(gte(s.cashOuts.date, addDays(day, -1)), lte(s.cashOuts.date, addDays(day, 1)), scope.branchId !== null ? eq(s.cashOuts.branchId, scope.branchId) : undefined))
+      .where(and(gte(s.cashOuts.date, addDays(day, -1)), lte(s.cashOuts.date, addDays(day, 1)), scope.branchId !== null ? eq(s.cashOuts.branchId, scope.branchId) : kapsamKosulu(s.cashOuts.branchId, ALL_BRANCHES)))
   )
     .filter((o) => scope.allCategories || !staffExpenseLocked(joinedCategory(o)))
     .map((o) => ({ date: o.receiptDate ?? o.date, amount: o.amount, store: o.store, receiptNo: o.receiptNo }));
   if (staff) return outs;
+  // Şubelerle sınırlı yönetici: kendi şubelerinin gideri, işletme geneli gider yalnız o da onunsa. Öbür yöneticide koşul yok
+  const kendi = kapsamKosulu(s.expenseEntries.branchId, ALL_BRANCHES);
+  const giderKapsami = kendi && ortakGorunur() ? or(kendi, isNull(s.expenseEntries.branchId)) : kendi;
   const entries = await db
     .select({ date: s.expenseEntries.date, amount: s.expenseEntries.amount, store: s.expenseEntries.description, cashOutId: s.expenseEntries.cashOutId, ...CATEGORY_COLUMNS })
     .from(s.expenseEntries)
     .innerJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
-    .where(and(gte(s.expenseEntries.date, addDays(day, -7)), lte(s.expenseEntries.date, addDays(day, 7)), scope.branchId !== null ? eq(s.expenseEntries.branchId, scope.branchId) : undefined));
+    .where(and(gte(s.expenseEntries.date, addDays(day, -7)), lte(s.expenseEntries.date, addDays(day, 7)), scope.branchId !== null ? eq(s.expenseEntries.branchId, scope.branchId) : giderKapsami));
   return [
     ...outs,
     // Kasadan çıkanın harcama kaydı zaten yukarıda (satırın kendisi)
@@ -151,6 +158,7 @@ export async function recentReceipts(day: string, staff: boolean, scope: Receipt
  *   değişse de fiş, eklendiği ekranın şubesinin parasıyla okunur (çip, veri bloğu ve kart ayrışmaz)
  */
 async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", me: CurrentUser, ekranSubesi?: string): Promise<{ para: ParaBicimi; kasa: BranchRow | null }> {
+  // yönetici-kapsamı: sube sınırlı yöneticide seçili şubenin parası (seçim ve ekran zaten yalnız onun şubeleri)
   const tekrarKasasi = opsLevel(me.role) === "admin" && !can(me.role, "sube.tumu") && !me.branchId;
   if (kind !== "fis" || tekrarKasasi) {
     const kasa = await currentPhysicalBranch();
@@ -257,7 +265,8 @@ export async function readPhotoFor(
   // işletme geneli, maaş ve kira kaydı okunmaz; recentReceipts). Personelin uyarısı genel metindir, kapsamı değişmedi
   const scope: ReceiptLookupScope | undefined = staff
     ? undefined
-    : { branchId: can(input.me.role, "sube.tumu") ? null : (input.me.branchId ?? okunan.kasa!.id), allCategories };
+    : // yönetici-kapsamı: sube null okuma sınırlı yöneticide kıskaçla onun şubelerine iner (recentReceipts)
+      { branchId: can(input.me.role, "sube.tumu") ? null : (input.me.branchId ?? okunan.kasa!.id), allCategories };
   const [categories, recent] = await Promise.all([cashOutCategories(allCategories ? "admin" : "staff"), recentReceipts(input.day, staff, scope)]);
   const run = await twoStep({ system: systemFor(para), task: RECEIPT_TASK(input.day, categories), schema: ReceiptRaw, problems: receiptReadProblems, stored: receiptToStore });
   const res = run.result;

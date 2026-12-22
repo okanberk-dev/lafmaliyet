@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, requestInScope, yabanciParaKapsami } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, yabanciParaKapsami } from "@/lib/branches";
 import { businessDate, staffCanReport } from "@/lib/cash-report";
 import {
   cashOutChanged,
@@ -38,6 +38,7 @@ import { photoReadingOf, type CashPhotoDTO } from "@/server/data/cash-photos";
 import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
 import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
+import { istekKapsamda, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { switchDayOf } from "@/server/pos/tills";
 import { staffDayOpen } from "@/server/photo-read/rules";
 import { kurus } from "@/lib/money";
@@ -481,9 +482,9 @@ export async function cashOutBellRow(now = new Date(), scope: BranchScope = ALL_
     .from(r)
     .where(and(eq(r.status, "pending"), inArray(r.kind, ["kasa-cikan", "foto-kaldir"]), or(isNull(r.expiresAt), gt(r.expiresAt, now))))
     .orderBy(asc(r.createdAt));
-  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi requestInScope ile süzülür
-  const branchOf = scope === ALL_BRANCHES || !rows.length ? null : await requestBranches(db, rows);
-  const live = await silinenSubeIstekleriniDusur(db, branchOf ? rows.filter((x) => requestInScope(branchOf.get(x.id) ?? null, scope)) : rows);
+  // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi istekKapsamda ile süzülür
+  const branchOf = (scope === ALL_BRANCHES && !kapsamliKisiOf()) || !rows.length ? null : await requestBranches(db, rows);
+  const live = await silinenSubeIstekleriniDusur(db, branchOf ? rows.filter((x) => istekKapsamda(branchOf.get(x.id) ?? null, scope)) : rows);
   if (!live.length) return null;
   const newest = Math.max(...live.map((x) => x.bumpedAt.getTime()));
   return {

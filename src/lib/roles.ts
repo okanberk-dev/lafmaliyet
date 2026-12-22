@@ -190,10 +190,11 @@ export function realRoleOf(actor: { role: Role; realRole?: Role }): Role {
  * Başkasının yüklediği fotoğrafı bir kayda (kasa raporu, kasadan çıkan, AsilPOS gün sonu) bağlayabilir mi: yalnız gerçek
  * yönetici; "admin" düzeyindeki müdür yalnız onayladığı isteğin tuttuğu fotoğrafı (`held`), öbür her yolda kendi
  * yüklediğini. Fotoğrafta şube yok: müdür öteki şubenin bağsız fotoğrafını kendi kaydına bağlayıp okuyamasın
- * (docs/ROLLER.md › Müdür)
+ * (docs/ROLLER.md › Müdür). Şubelerle sınırlı yönetici (`subeKapsami` dolu) de müdür gibi: bağsız fotoğrafın şubesi yok
  */
-export function linksAnyPhoto(actor: { role: Role; realRole?: Role }, held = false): boolean {
-  return realRoleOf(actor) === "admin" || (actor.role === "admin" && held);
+export function linksAnyPhoto(actor: { role: Role; realRole?: Role; subeKapsami?: readonly string[] | null }, held = false): boolean {
+  // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi yüklediğini ve onayladığı isteğinkini bağlar
+  return (realRoleOf(actor) === "admin" && !Array.isArray(actor.subeKapsami)) || (actor.role === "admin" && held);
 }
 
 /**

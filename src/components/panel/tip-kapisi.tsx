@@ -51,7 +51,9 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
  * durur (seçili şubeyi çerezden okur). Tuzla, Marina ve "Tümü"de `children`ı olduğu gibi verir
  */
 export async function EkranKapisi({ path, baslik, children }: { path: string; baslik?: ReactNode; children: ReactNode }) {
-  const user = await requireUser();
+  // Ekranın kendi kapısı sayfadadır (sınıfıyla); burada yalnız şubenin tipi ve para birimi sorulur
+  const user = await requireUser("sube");
+  // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi(path, { admin: user.role === "admin" });
   if (!kapali) return children;
   return (

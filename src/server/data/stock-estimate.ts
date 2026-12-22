@@ -28,10 +28,12 @@ import {
   type StockEstimate,
 } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { currentBranchScope, gorunurKutuk } from "@/server/branch-scope";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { closedDaysBetween } from "@/server/closed-days";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { listBranches } from "@/server/branches";
 import { cafeCategory } from "@/server/invoice-category-where";
 import { switchDayOf } from "@/server/pos/tills";
@@ -348,7 +350,7 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
   const bl = s.parasutBillLines;
   const inv = s.invoices;
   const ln = s.parasutProductLinks;
-  const rows = await db
+  const hepsi = await db
     .select({
       id: inv.id,
       date: inv.date,
@@ -364,6 +366,9 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
     .where(and(gte(inv.date, from), lte(inv.date, to), cafeCategory(inv.category), sql`not ${suspectFactorLine(bl)}`))
     .groupBy(inv.id, inv.date, inv.supplier, inv.branchId, inv.companyWide, ln.ingredientId)
     .orderBy(desc(inv.date), desc(inv.id));
+  // Şubelerle sınırlı yönetici: öbür şubenin ve (işletme geneli onun değilse) şubesi seçilmemiş faturanın satırı da sayısı da yok
+  const kapsam = kapsamliKisiOf();
+  const rows = kapsam ? hepsi.filter((r) => yoneticiSubeyiGorur(kapsam, r.branchId)) : hepsi;
   const ids = [...new Set(rows.map((r) => r.ingredientId))];
   const ings = ids.length
     ? await db.select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit }).from(s.ingredients).where(inArray(s.ingredients.id, ids))
@@ -379,6 +384,7 @@ export async function loadReceiptInvoices(from: string, to: string, db: DB = get
   }
   const { shown: list, elsewhere } = receiptsInScope([...out.values()], scope);
   // Şubesi seçilmemiş: ne şube ne işletme geneli (işletme geneli bilinçli bir seçimdir, iş beklemez)
+  // yönetici-kapsamı: sube liste kişinin şubelerine süzüldü (yukarıda)
   const isOpen = (i: { branchId: string | null; companyWide: boolean }) => i.branchId === null && !i.companyWide;
   const open = list.filter(isOpen);
   const ordered = [...open, ...list.filter((i) => !isOpen(i))];

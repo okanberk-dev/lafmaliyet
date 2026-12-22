@@ -227,7 +227,8 @@ describe("Yöneticinin şube kapsamı: oturum ve kapalı varsayılan", { skip: !
     const [{ failedLogins }] = await db.select({ failedLogins: s.users.failedLogins }).from(s.users).where(eq(s.users.id, ids.bos));
     assert.equal(failedLogins, 0, "doğru parolanın denemesi iade edildi");
     await assert.rejects(giris(BASE.n.email, "/panel/hesap"), yonlenir("/panel/hesap"));
-    await assert.rejects(giris(BASE.n.email, "/panel/kasa"), yonlenir("/panel"), "kapalı ekrana dönmez, ana ekranına");
+    await assert.rejects(giris(BASE.n.email, "/panel/kasa"), yonlenir("/panel/kasa"), "kendi şubelerinin ekranı");
+    await assert.rejects(giris(BASE.n.email, "/panel/ayarlar/asistan-gorusmeleri"), yonlenir("/panel"), "kapalı ekrana dönmez, ana ekranına");
     await assert.rejects(giris(BASE.genel.email, "/panel/kasa"), yonlenir("/panel/kasa"), "genel yönetici bugünkü gibi");
 
     const kitle = await reachable.reachableUsers(db);

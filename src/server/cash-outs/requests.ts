@@ -106,6 +106,7 @@ function cleanLine(l: CashOutLineT): CashOutLineT {
  * verilen onayla sıraya girer. Kişinin aynı satır için bekleyen isteği güncellenir (sürüm artar).
  */
 export async function proposeCashOutChange(db: DB, me: CashOutActor, input: CashOutChangeInput, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; payload: CashOutRequestPayloadT }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
   const message = input.message?.trim() || null;
   if (message && message.length > 200) throw new UserError("Not en çok 200 karakter");
@@ -253,6 +254,7 @@ export async function proposePhotoRemoval(
   input: { photoId: number; message: string | null; clientKey: string | null },
   now = new Date(),
 ): Promise<{ row: StaffRequestRow; created: boolean; payload: PhotoRemovalPayloadT }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
   return db.transaction(async (tx) => {
     const link = await linkOf(tx, input.photoId);
@@ -308,6 +310,7 @@ export type CashOutReviewOutcome =
  * kasa raporunu asla değiştirmez. Müdür yöneticinin kategorisindeki satırın isteğine karar vermez (assertOwnerRowOpen).
  */
 export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: CashOutReviewInput, now = new Date()): Promise<CashOutReviewOutcome> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
     // Önce şube satırı: Silinenler'deki şubenin isteğine karar verilmez
@@ -378,6 +381,7 @@ export async function reviewPhotoRemovalCore(
   input: { id: number; seenVersion: number; decision: "approve" | "reject"; note: string | null },
   now = new Date(),
 ): Promise<{ status: "approved" | "rejected"; request: StaffRequestRow; payload: PhotoRemovalPayloadT; diffs: string[] }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
     // Önce şube satırı: Silinenler'deki şubenin isteğine karar verilmez

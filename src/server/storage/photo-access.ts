@@ -2,6 +2,7 @@ import "server-only";
 
 import { photoViewDecision, type PhotoKind } from "@/lib/photo-rules";
 import { adminLevel } from "@/lib/roles";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import type { CurrentUser } from "@/server/auth/dal";
 import { kontrolPhotoRules } from "@/server/data/checklists";
 import { cashPhotoRules, okcPhotoRules, receiptPhotoRules } from "@/server/photo-read/rules";
@@ -35,7 +36,8 @@ export const FORBIDDEN_TEXT = "Bu fotoğrafı görme yetkiniz yok.";
 export async function canViewPhoto(me: CurrentUser, photo: PhotoRow, now = new Date()): Promise<boolean> {
   // Yöneticinin "her şeyi görür"ü yalnız yöneticide; müdür türün kuralına (şube kilidi, kasa rakamı;
   // müdür Onaylar'da karara bağladığı isteğin tuttuğu fotoğrafı da: rules.ts › heldForReview) gider
-  const first = photoViewDecision({ id: me.id, role: adminLevel(me.role) }, photo, now);
+  // yönetici-kapsamı: sube sınırlı yönetici de türün kuralına gider (kaydın şubesi onun şubelerinden olmalı)
+  const first = photoViewDecision({ id: me.id, role: adminLevel(me.role), kapsamli: kapsamliMi(me) }, photo, now);
   if (first !== "rules") return first === "yes";
   return PHOTO_RULES[photo.kind].canView(me, photo);
 }

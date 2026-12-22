@@ -22,9 +22,10 @@ import { getDb, schema as s } from "@/server/db";
  */
 export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(user);
+  // yönetici-kapsamı: sube `?sube=` kişinin şubelerinden biri ya da kümesi (adresKapsami)
+  const kapsamKapali = kapsamKapisi(user, "sube");
   if (kapsamKapali) return kapsamKapali;
+  // yönetici-kapsamı: sube rol kapısı; kapsam yukarıda ve adresKapsami'nda
   if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const params = request.nextUrl.searchParams;
   const now = new Date();
@@ -48,6 +49,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     ]);
     // Kapalı gün şubenin (docs/SUBE.md › Kapalı gün): bütün şubelerde yalnız işletme geneli kapalı günler
     const closedDays = closedDaysIn(
+      // yönetici-kapsamı: genel bütün şubelerin kapalı günü okunur
       closedRows.filter((r) => (tumuMu(scope) ? r.branchId == null : closedRowApplies(r, scope))),
       from,
       to,

@@ -168,6 +168,7 @@ async function context(tx: Tx, id: string): Promise<Context> {
 
 /** Personelin hız sınırı; yalnız siteye gidecek bir işlemden önce ("zaten tükendi" gibi yanıtlar sayılmaz) */
 async function assertPace(tx: Tx, me: Actor, c: Context, now: Date): Promise<void> {
+  // yönetici-kapsamı: isletme düzey eylemden gelir (isletmeDuzeyi)
   if (me.role === "admin") return;
   const refusal = toggleRefusal({ calls: await recentCalls(tx, me.id, now), lastAt: c.record.toggles[c.id], now: now.getTime() });
   if (refusal) throw new UserError(refusal);

@@ -76,9 +76,9 @@ test("kaynak: doldurma ekranı kilitli personeli başka şubenin, kilitsiz perso
 test("kaynak: yazım ve fotoğraf hedefi kilidi her çağrıda alır; veritabanı katmanı reddeder; fotoğraf kuralı kilide bakar", () => {
   const data = read("src/server/data/checklists.ts");
   const write = data.slice(data.indexOf("export async function writeChecklistAnswer("), data.indexOf("export async function checkPhotoTarget("));
-  assert.match(write, /const g = await gorunurSubeler\(\);[\s\S]*return store\.writeAnswer\(getDb\(\), \{ \.\.\.adminActor\(me\), lock: g\.kilit, gizli: g\.gizli, runBranch: await runBranchPick\(branch, g\) \}/);
+  assert.match(write, /const g = await gorunurSubeler\(\);[\s\S]*return store\.writeAnswer\(getDb\(\), \{ \.\.\.adminActor\(me\), lock: g\.kilit, gizli: g\.gizli, kapsam: me, runBranch: await runBranchPick\(branch, g\) \}/);
   const target = data.slice(data.indexOf("export async function checkPhotoTarget("), data.indexOf("export async function logAnswerActivity("));
-  assert.match(target, /const g = await gorunurSubeler\(\);[\s\S]*return store\.checkPhotoTarget\(getDb\(\), \{ \.\.\.adminActor\(me\), lock: g\.kilit, gizli: g\.gizli, runBranch: await runBranchPick\(branch, g\) \}/);
+  assert.match(target, /const g = await gorunurSubeler\(\);[\s\S]*return store\.checkPhotoTarget\(getDb\(\), \{ \.\.\.adminActor\(me\), lock: g\.kilit, gizli: g\.gizli, kapsam: me, runBranch: await runBranchPick\(branch, g\) \}/);
   // Bütün şubelerin listesinde kaydın şubesi: göremediği şubeye yazım reddedilir, sonra formun kuralı görebildiği şubelerle
   const pick = data.slice(data.indexOf("async function runBranchPick("), data.indexOf("export async function checklistRunBranch("));
   assert.ok(pick.indexOf('gorunmeyenSubeRet(g, raw, "yazim")') > 0 && pick.indexOf('gorunmeyenSubeRet(g, raw, "yazim")') < pick.indexOf("pickFormBranch("), "gizli şube önce");
@@ -87,7 +87,7 @@ test("kaynak: yazım ve fotoğraf hedefi kilidi her çağrıda alır; veritaban�
   assert.match(data, /physical: tillBranches\(g\.subeler\)\.map\(\(b\) => \(\{ id: b\.id, name: b\.name \}\)\), gizli: g\.gizli/);
   assert.doesNotMatch(data, /staffBranchLock|listBranches\(/, "kilit ve kütük gorunurSubeler'den");
   assert.match(data, /const \[run, g\] = await Promise\.all\(\[store\.photoRun\(getDb\(\), photo\.id\), gorunurSubeler\(\)\]\);/);
-  assert.match(data, /photoAccess\(\{ role: adminLevel\(me\.role\), userId: me\.id, createdBy: photo\.createdBy, run, lock: g\.kilit, gizli: g\.gizli, now: new Date\(\) \}\)/);
+  assert.match(data, /photoAccess\(\{ role: adminLevel\(me\.role\), userId: me\.id, createdBy: photo\.createdBy, run, lock: g\.kilit, gizli: g\.gizli, kapsam: me, now: new Date\(\) \}\)/);
 
   const store = read("src/server/checklists/store.ts");
   const guard = 'if (me.role !== "admin" && !branchLockAllows(tpl.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);';

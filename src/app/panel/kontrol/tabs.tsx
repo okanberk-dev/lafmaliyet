@@ -12,6 +12,7 @@ export const KONTROL_TABS = [
 ] as const;
 
 export function KontrolTabs({ current, role }: { current: (typeof KONTROL_TABS)[number]["href"]; role: "admin" | "staff" }) {
+  // yönetici-kapsamı: sube sekme rolün
   const tabs = role === "admin" ? KONTROL_TABS : KONTROL_TABS.filter((t) => t.href !== "/panel/kontrol/duzenle");
   return <SegmentedLinks label="Kontrol listeleri sekmeleri" value={current} options={tabs.map((t) => ({ value: t.href, label: t.label, href: t.href }))} />;
 }

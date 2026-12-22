@@ -83,8 +83,9 @@ export default function StockPage({ searchParams }: PageProps<"/panel/sayim">) {
 }
 
 async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/sayim">["searchParams"] }) {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  // yönetici-kapsamı: sube görünüm düzeyi; şube currentPhysicalBranch
   const kapali = await tipKapisi("/panel/sayim", { admin: user.role === "admin" });
   if (kapali) {
     return (
@@ -122,6 +123,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
       </>
     );
   }
+  // yönetici-kapsamı: sube görünüm düzeyi; şube currentPhysicalBranch
   const isAdmin = user.role === "admin";
   // Stok değeri alanının kipi (şube ayrımı parça 5): şube kipinde FIFO havuzu şubenin ve işletme genelinin faturaları,
   // devir kartı şubenin kendi sayımı (Gelir-gider'e elle yazılan işletme geneli devir gösterilmez); firma kipinde bütün

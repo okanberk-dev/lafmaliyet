@@ -15,6 +15,7 @@ import type { LedgerAlert } from "./uyari";
 
 /** Stok ekranlarının düzeyi: yalnız yönetici "admin"; müdür ve personel "staff" (rakam görmez) */
 export function stockLedgerAudience(role: Role): "admin" | "staff" {
+  // yönetici-kapsamı: sube görünüm düzeyi; şube sayfanın kapsamından
   return adminLevel(role);
 }
 

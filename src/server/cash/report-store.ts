@@ -41,6 +41,8 @@ import { okcReadOfReport } from "@/server/data/cash-photos";
 import { previousOkc } from "@/server/data/cash-reports";
 import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { seciciHesapKosulu } from "@/server/yonetici-kapsami";
 import type { WriteHooks } from "@/server/closed-period";
 import { switchDayOf } from "@/server/pos/tills";
 import { assertNotHeld, supersede } from "@/server/staff-requests/core";
@@ -306,6 +308,12 @@ export async function hasLaterReport(tx: CashTx, date: string, branchId: string)
 export async function resolveCounter(tx: CashTx, counterId: number, kept: number | null): Promise<{ id: number; name: string }> {
   const [counter] = await tx.select({ id: s.users.id, name: s.users.name, active: s.users.active }).from(s.users).where(eq(s.users.id, counterId)).limit(1);
   if (!counter || (!counter.active && counter.id !== kept)) throw new UserError("Sayan kişi bulunamadı; listeden seçin");
+  // Şubelerle sınırlı yönetici yalnız listesinde çıkan kişiyi yazar (cashCounters)
+  const goren = kapsamliKisiOf();
+  if (goren && counter.id !== kept) {
+    const [izinli] = await tx.select({ id: s.users.id }).from(s.users).where(and(eq(s.users.id, counterId), seciciHesapKosulu(undefined, goren))).limit(1);
+    if (!izinli) throw new UserError("Sayan kişi bulunamadı; listeden seçin");
+  }
   return { id: counter.id, name: counter.name };
 }
 
@@ -395,7 +403,14 @@ export async function resolveHandedTo(
   else if (input?.kind === "user") {
     const [u] = await tx.select({ id: s.users.id, name: s.users.name, role: s.users.role, active: s.users.active }).from(s.users).where(eq(s.users.id, input.id)).limit(1);
     const kept = prev?.handedToUserId === input.id;
+    // yönetici-kapsamı: muaf teslimi alan hesabın rolü, isteği yapanın değil
     if (!u || (!kept && (!u.active || u.role !== "admin"))) throw new UserError(HANDOVER_TEXT.userMissing);
+    // Şubelerle sınırlı yönetici yalnız listesinde çıkan yöneticiyi yazar (kimlikle öbür hesabın adı okunmaz)
+    const goren = kapsamliKisiOf();
+    if (goren && !kept) {
+      const [izinli] = await tx.select({ id: s.users.id }).from(s.users).where(and(eq(s.users.id, input.id), seciciHesapKosulu(undefined, goren))).limit(1);
+      if (!izinli) throw new UserError(HANDOVER_TEXT.userMissing);
+    }
     out = { name: kept && prev?.handedTo ? prev.handedTo : u.name, userId: u.id };
   }
   if (handedToMissing({ handedOver, to: out.name, prev })) throw new UserError(HANDOVER_TEXT.required);
@@ -495,6 +510,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
       const p = await getPhoto(id, tx);
       // kasa-okc: yazarkasa Z'si; geçişte eski sayfanın banka POS fotoğrafı da sunucuda kasa-okc olur (okc-z.md D2)
       // Başkasının fotoğrafı: yalnız yönetici; müdür onayladığı geç raporun fotoğraflarını (heldBy) bağlar (linksAnyPhoto)
+      // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
       if (!p || (p.kind !== "kasa-z" && p.kind !== "kasa-pos" && p.kind !== "kasa-okc") || !linkable(p) || (!linksAnyPhoto(actor, o.heldBy !== undefined) && p.createdBy !== actor.id)) {
         throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
       }
@@ -595,6 +611,7 @@ export async function okcServerColumns(tx: CashTx, row: CashReportRow): Promise<
  * işlem geçmişine düşer (aynı işlemde). Yalnız yönetici
  */
 export async function clearOkcCumulativeCore(db: DB, me: CashActor, reportId: number, hooks: WriteHooks = {}): Promise<{ date: string; cumTotal: number | null; cumVat: number | null }> {
+  // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   if (me.role !== "admin") throw new UserError("Kümülatifi yalnız yönetici temizler");
   return db.transaction(async (tx) => {
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
@@ -648,6 +665,7 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
     (data.okcVat ?? []).some((l) => kesirli(l.total) || kesirli(l.vat))
   )
     throw new UserError(KESIRSIZ_TUTAR);
+  // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   if (me.role !== "admin" && !staffCanReport(data.date, now)) {
     // 05:00 dönüşü: dünün formu artık geç rapor (yöneticinin onayıyla); yazılanlar formda kalır
     if (revision === 0 && staffLateDay(data.date, now)) {
@@ -665,11 +683,13 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
     await hooks.beforeWrite?.(tx);
     await lockLateDay(tx, data.date, branchId);
     const prev = await lockCashReport(tx, data.date, branchId);
+    // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
     if (me.role !== "admin") {
       const asilpos = await staffAsilposRefusal(tx, data.date, branchId, prev);
       if (asilpos) throw new UserError(asilpos);
       await assertStaffOutNote(tx, data.date, branchId, data, prev);
     }
+    // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
     if (prev && me.role !== "admin") {
       assertRevision(prev, revision);
       if (await ownDeletePending(tx, me.id, data.date, branchId)) throw new UserError(CASH_REQUEST_TEXT.deletePending);
@@ -686,11 +706,13 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
     }
     // Kör sayım (Tuzla; docs/KASA-RAPORU.md › Kör sayım): personelin doğrudan yazımında sayılan nakit kilitli sayıma eşit
     // (değişmeyen kayıtlı sayılan da geçer). Onaya giden değişiklik yukarıda döndü: yöneticinin onayından geçer
+    // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
     if (me.role !== "admin") await assertBlindCount(tx, data.date, branchId, data.countedCash, prev?.countedCash ?? null);
     const out = await writeCashReport(tx, me, data, { revision, countedBy, photos, prev, branchId, handedTo });
     // Gün artık raporlu: bekleyen geç rapor istekleri kapanır (reddedilmez), Z fotoğrafları kanıt olarak 30 gün kalır
     if (!prev) {
       // Yalnız bu şubenin günü: başka şubenin aynı gün için bekleyen geç raporu açık kalır
+      // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
       await supersede(tx, { kinds: ["kasa-gec"], subject: cashDaySubject(data.date, branchId) }, me.role === "admin" ? "Yönetici günü kendisi girdi" : "Bu günün raporu girildi", now, DELETED_REPORT_DAYS);
     }
     return { kind: "saved" as const, ...out };

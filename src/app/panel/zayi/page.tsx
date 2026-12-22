@@ -100,7 +100,7 @@ export default function WastePage({ searchParams }: PageProps<"/panel/zayi">) {
 const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/zayi">["searchParams"] }) {
-  const user = await requireCan("kayit.yaz");
+  const user = await requireCan("kayit.yaz", "sube");
   // Müdür şubesinin zayi / ikramını yönetici gibi yönetir (src/lib/roles.ts › opsLevel); şubesi oturumdan kilitli
   const level = opsLevel(user.role);
   const admin = level === "admin";
@@ -274,6 +274,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
 
   // Ay özeti malzeme maliyeti taşır: müdür "admin" düzeyinde yazar ama maliyet görmez (docs/ROLLER.md › Müdür); özet
   // ona hiç çizilmez, maliyet RSC yüküne girmez
+  // yönetici-kapsamı: sube maliyet görünümü yöneticinin; kayıtlar kapsamla
   const costs = user.role === "admin";
   const ay = costs ? pick(sp.ay) : undefined;
   const month = ay && /^\d{4}-(0[1-9]|1[0-2])$/.test(ay) && ay <= today.slice(0, 7) ? ay : today.slice(0, 7);
@@ -300,7 +301,7 @@ const OFF_LABEL = { modpos: "Eski kasa ödenmez / ikram", gecis: "Kasa ödenmez 
  * Geçiş günü boşken bugünkü gibi yalnız panel.
  */
 async function WasteMonth({ month, today }: { month: string; today: string }) {
-  await requireAdmin();
+  await requireAdmin("sube");
   const end = addDays(`${shiftMonth(month, 1)}-01`, -1);
   // Seçili şubenin para birimi (P10b): yabancı para birimli kafede malzeme maliyeti ve ikramın menü değeri (Türk lirası
   // reçete ve ürün fiyatı) çizilmez, kalemler kayıt sayısıyla sıralanır; kasanın ödenmez tutarı şubenin para biriminde

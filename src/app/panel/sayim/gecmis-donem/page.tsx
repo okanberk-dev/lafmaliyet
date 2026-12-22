@@ -63,8 +63,9 @@ export default function PeriodReportPage({ searchParams }: PageProps<"/panel/say
 }
 
 async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/gecmis-donem">["searchParams"] }) {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi("/panel/sayim/gecmis-donem", { admin: user.role === "admin" });
   if (kapali) {
     return (
@@ -76,6 +77,7 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
   }
   const raw = (await searchParams).kapanis;
   const requested = (Array.isArray(raw) ? raw[0] : raw) ?? null;
+  // yönetici-kapsamı: sube görünüm düzeyi
   if (user.role !== "admin") {
     return (
       <>

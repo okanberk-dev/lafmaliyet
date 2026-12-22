@@ -182,6 +182,7 @@ export function remindableLists<T extends Pick<AlertList, "hasRun">>(lists: T[],
  * şubelerde çalışan) personel; şubesiz listede bütün personel.
  */
 export function alertReaches(listBranch: string | null, user: { branchId: string | null }): boolean {
+  // yönetici-kapsamı: muaf personelin vardiya e-postası (yönetici kitlede değil)
   return listBranch === null || user.branchId === null || user.branchId === listBranch;
 }
 

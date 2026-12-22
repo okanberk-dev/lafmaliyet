@@ -8,6 +8,7 @@ import { staffExpenseLocked } from "@/lib/cash-outs";
 import { KEEP_DAYS, uploadRule, type PhotoKind } from "@/lib/photo-rules";
 import type { CurrentUser } from "@/server/auth/dal";
 import { can, opsLevel, ownerRowAmountOnly } from "@/lib/roles";
+import { kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { currentTillBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { isClosedDay } from "@/server/closed-days";
 import { getDb, schema as s } from "@/server/db";
@@ -50,7 +51,8 @@ export async function staffDayOpen(day: string, db: Db | Tx = getDb(), now: Date
 export const cashPhotoRules: PhotoKindRules = {
   keepDays: KEEP_DAYS["kasa-z"],
   async canView(me, photo) {
-    if (me.role === "admin") return true;
+    // yönetici-kapsamı: sube sınırlı yönetici raporun (ya da isteğin) şubesiyle, aşağıda
+    if (me.role === "admin" && !kapsamliMi(me)) return true;
     const [row] = await getDb()
       .select({ date: s.cashReports.date, branchId: s.cashReports.branchId })
       .from(s.cashReportPhotos)
@@ -76,7 +78,8 @@ export const okcPhotoRules: PhotoKindRules = { ...cashPhotoRules, keepDays: KEEP
 export const receiptPhotoRules: PhotoKindRules = {
   keepDays: KEEP_DAYS.fis,
   async canView(me, photo) {
-    if (me.role === "admin") return true;
+    // yönetici-kapsamı: sube sınırlı yönetici satırın, gider kaydının ya da isteğin şubesiyle, aşağıda
+    if (me.role === "admin" && !kapsamliMi(me)) return true;
     const [row] = await getDb()
       .select({
         date: s.cashOuts.date,
@@ -91,6 +94,14 @@ export const receiptPhotoRules: PhotoKindRules = {
       .leftJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
       .where(eq(s.cashOuts.photoId, photo.id))
       .limit(1);
+    // Yalnız gidere ya da tedarikçi hareketine bağlı fiş yöneticinindir: sınırlı yönetici gider kaydının şubesiyle, tedarikçi
+    // hareketini (işletme geneli) yalnız bütün Türk lirası şubeleri onunsa görür
+    if (!row && kapsamliMi(me)) {
+      const [gider] = await getDb().select({ branchId: s.expenseEntries.branchId }).from(s.expenseEntries).where(eq(s.expenseEntries.photoId, photo.id)).limit(1);
+      if (gider) return yoneticiSubeyiGorur(me, gider.branchId);
+      const [cari] = await getDb().select({ id: s.supplierEntries.id }).from(s.supplierEntries).where(eq(s.supplierEntries.photoId, photo.id)).limit(1);
+      if (cari) return me.anaIsletme;
+    }
     // Kasadan çıkan ekleme isteğinin tuttuğu fiş (satır onayda yazılır): karar veren görür
     if (!row) return heldForReview(me, photo, "kasa-cikan");
     const category = row && row.section !== null && row.panelGroup !== null && row.active !== null ? { section: row.section, panelGroup: row.panelGroup, active: row.active } : null;

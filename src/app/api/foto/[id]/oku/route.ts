@@ -3,12 +3,13 @@ import { z } from "zod";
 
 import { validDay } from "@/lib/photo-read/common";
 import { photoUrl, type PhotoKind, type PhotoMime } from "@/lib/photo-rules";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { readPhotoFor } from "@/server/photo-read/read";
 import { canUploadPhoto } from "@/server/photo-read/rules";
 import { sameOrigin } from "@/server/same-origin";
-import { FORBIDDEN_TEXT } from "@/server/storage/photo-access";
+import { canViewPhoto, FORBIDDEN_TEXT } from "@/server/storage/photo-access";
 import { getPhoto, linkable, NOT_FOUND_TEXT, PhotoError, readPhoto, setPhotoKind } from "@/server/storage/photos";
 
 /**
@@ -27,8 +28,8 @@ export const POST = kapsamliRota(async function POST(request: NextRequest, { par
   await connection();
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(me);
+  // yönetici-kapsamı: sube yükleyen ya da kaydın şubesi (aşağıda)
+  const kapsamKapali = kapsamKapisi(me, "sube");
   if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
   const id = Number((await params).id);
@@ -37,7 +38,8 @@ export const POST = kapsamliRota(async function POST(request: NextRequest, { par
   const { tur: kind, gun: day } = parsed.data;
   const photo = await getPhoto(id);
   if (!photo || !linkable(photo)) return Response.json({ error: NOT_FOUND_TEXT }, { status: 404 });
-  if (me.role !== "admin" && photo.createdBy !== me.id) return Response.json({ error: FORBIDDEN_TEXT }, { status: 403 });
+  // yönetici-kapsamı: sube sınırlı yönetici başkasının fotoğrafını yalnız görebiliyorsa (şubesinin bekleyen isteği) okutur
+  if (photo.createdBy !== me.id && (me.role !== "admin" || (kapsamliMi(me) && !(await canViewPhoto(me, photo))))) return Response.json({ error: FORBIDDEN_TEXT }, { status: 403 });
   // Kasa fotoğrafı ModPOS Z ile yazarkasa Z arasında değişebilir (eski kasa-pos → kasa-okc); fiş fiş kalır
   const cash = (k: string) => k === "kasa-z" || k === "kasa-pos" || k === "kasa-okc";
   const target: PhotoKind = kind === "kasa-pos" ? "kasa-okc" : kind;

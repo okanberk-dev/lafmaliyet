@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, requestInScope, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, tillBranches } from "@/lib/branches";
 import { businessDate, carryCheck, CHANGE_LABELS, computeCash, diffText, revisionChanges, type CashRevisionData, type FieldChange } from "@/lib/cash-report";
 import {
   cashDaySubject,
@@ -33,6 +33,7 @@ import { cashOutsOn } from "@/server/data/cash-outs";
 import { nextReportAfter } from "@/server/data/cash-reports";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
+import { istekKapsamda } from "@/server/kapsam-kosulu";
 import { kayitParasi } from "@/server/para";
 import { silinenSubeIstekleri } from "@/server/staff-requests/branch";
 import { ownRequests } from "@/server/staff-requests/core";
@@ -309,7 +310,7 @@ export async function loadCashRequestQueue(now = new Date(), scope: BranchScope 
   // şubenin istekleri hiçbir kapsamda yok (silinenSubeIstekleri; geri alınınca döner)
   return [...day.map(named), ...late.map(named), ...outs.map(named), ...closed.map(named)]
     // `strict` (müdür, docs/ROLLER.md): şubesi bilinmeyen kart da düşer, yalnız kapsamın şubesininkiler
-    .filter((c) => !gizli.has(c.id) && requestInScope(c.branchId, scope) && (!strict || c.branchId === scope))
+    .filter((c) => !gizli.has(c.id) && istekKapsamda(c.branchId, scope) && (!strict || c.branchId === scope))
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -438,7 +439,7 @@ function threeColumns(atProposal: CashRevisionData, now: CashRevisionData, after
  */
 export async function pendingCashBellRows(scope: BranchScope = ALL_BRANCHES): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
   const [day, late, gizli] = await Promise.all([dayBellRows(), lateBellRows(), silinenSubeIstekleri(getDb())]);
-  return [...day, ...late].filter((r) => !gizli.has(r.id) && requestInScope(r.branchId, scope)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return [...day, ...late].filter((r) => !gizli.has(r.id) && istekKapsamda(r.branchId, scope)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
 async function dayBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {

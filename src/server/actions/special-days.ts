@@ -16,6 +16,7 @@ import { listBranches } from "@/server/branches";
 import { assertMonthOpen } from "@/server/closed-period";
 import { lockSpecialDays, recheckClosedRequests, revokeClosedRequests } from "@/server/closed-days";
 import { getDb, schema as s } from "@/server/db";
+import { genelKayitKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { closedRangeEditable, SPECIAL_MAX_AHEAD_DAYS, SPECIAL_MAX_SPAN_DAYS, SPECIAL_PAST_DAYS } from "@/server/special-days";
 
 import { logActivity } from "./log";
@@ -76,7 +77,7 @@ export interface SpecialDayValues {
  */
 export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResult<{ id: number; summary: string }>> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = specialInput.parse(input);
     const dateTo = d.dateTo || d.dateFrom;
     if (dateTo < d.dateFrom) throw new UserError("Bitiş başlangıçtan önce olamaz");
@@ -100,8 +101,14 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
         .from(s.specialDays)
         .where(and(lte(s.specialDays.dateFrom, dateTo), gte(s.specialDays.dateTo, d.dateFrom)));
       // Şube gönderilmediyse düzenlemede kayıtlı şube kalır; yeni kayıtta işletme geneli
+      // Şubelerle sınırlı yönetici: düzenlenen satırın bugünkü şubesi ve yazılacak şube onun olmalı; bütün şubelerin günü kapalı
+      if (d.id && kapsamliKisiOf(me)) {
+        const [bugun] = await tx.select({ branchId: s.specialDays.branchId }).from(s.specialDays).where(eq(s.specialDays.id, d.id)).limit(1);
+        if (bugun) genelKayitKapisi(bugun.branchId, me);
+      }
       const [stored] = d.id && sentBranch === undefined ? await tx.select({ branchId: s.specialDays.branchId }).from(s.specialDays).where(eq(s.specialDays.id, d.id)).limit(1) : [];
       const branchId = sentBranch !== undefined ? sentBranch || null : (stored?.branchId ?? null);
+      genelKayitKapisi(branchId, me);
       // Aynı adlı gün başka şubedeyse ikiz değil (Tuzla ve Marina aynı gün "Tadilat" ya da ayrı kampanya olabilir)
       const sameBranch = (r: { branchId: string | null }) => r.branchId === branchId;
       const twin = overlapping.find((r) => r.id !== d.id && foldTR(r.title) === foldTR(d.title) && sameBranch(r));
@@ -136,12 +143,14 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
 /** Özel günü siler; önceki değerleri döner (bildirimdeki "Geri al" onlarla yeniden ekler) */
 export async function deleteSpecialDay(id: number): Promise<ActionResult<SpecialDayValues>> {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const key = z.number().int().positive().parse(id);
     const row = await getDb().transaction(async (tx) => {
       await lockSpecialDays(tx);
       const [gone] = await tx.delete(s.specialDays).where(eq(s.specialDays.id, key)).returning();
       if (!gone) throw new UserError("Özel gün bulunamadı (sayfayı yenileyin)");
+      // Reddedilirse işlem geri alınır, satır kalır
+      genelKayitKapisi(gone.branchId, me);
       if (gone.kind === "kapali") await assertMonthOpen(tx, gone.dateFrom);
       // Onaylanmış kapalı gün bildiriminin satırı: istek "geri alındı" olur, eksik rapor uyarıları geri gelir
       if (gone.kind === "kapali") await revokeClosedRequests(tx, gone.id, "Yönetici kapalı işaretini kaldırdı");
@@ -194,7 +203,7 @@ const aheadInput = z.object({
  */
 export async function saveClosedDayAhead(input: z.input<typeof aheadInput>): Promise<ActionResult<{ id: number }>> {
   return attempt(async () => {
-    const me = await requireCan("isletme.yonet");
+    const me = await requireCan("isletme.yonet", "sube");
     const d = aheadInput.parse(input);
     const dateTo = d.dateTo || d.dateFrom;
     const today = businessDate();
@@ -240,13 +249,16 @@ export async function saveClosedDayAhead(input: z.input<typeof aheadInput>): Pro
  */
 export async function deleteClosedDayAhead(id: number): Promise<ActionResult<null>> {
   return attempt(async () => {
-    const me = await requireCan("isletme.yonet");
+    const me = await requireCan("isletme.yonet", "sube");
     const key = z.number().int().positive().parse(id);
     const today = businessDate();
     const [row] = await getDb().select().from(s.specialDays).where(eq(s.specialDays.id, key)).limit(1);
     if (!row || row.kind !== "kapali") throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
+    genelKayitKapisi(row.branchId, me);
     if (!closedRangeEditable(row, today)) throw new UserError(CLOSED_AHEAD_TEXT.ended);
+    // yönetici-kapsamı: genel bütün şubelerin günü sınırlı yöneticiye yukarıda kapandı
     if (row.branchId === null) {
+      // yönetici-kapsamı: genel müdürün kuralı
       if (me.role !== "admin") throw new UserError(CLOSED_AHEAD_TEXT.sharedAdminOnly);
     } else {
       const refusal = await staffBranchRefusal(me, row.branchId);

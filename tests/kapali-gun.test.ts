@@ -366,14 +366,14 @@ test("kaynak: eylemler kendi oturumunu ve rolünü denetler; yardımcı dışa v
   assert.deepEqual([...closedActions.matchAll(/^export (?:async function|function|const) (\w+)/gm)].map((m) => m[1]).sort(), ["markClosedDay", "requestClosedDay", "reviewClosedDay"]);
   const body = (src: string, name: string) => src.slice(src.indexOf(`export async function ${name}`));
   // Müdür yöneticinin düzeyinde: istek açmaz, doğrudan işaretler (opsLevel; docs/ROLLER.md)
-  assert.match(body(closedActions, "requestClosedDay"), /^export async function \w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireCan\("kayit\.yaz"\);\s*(?:\/\/[^\n]*\n\s*)*if \(opsLevel\(me\.role\) === "admin"\) throw new UserError/);
-  assert.match(body(closedActions, "reviewClosedDay"), /^export async function \w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*(?:\/\/[^\n]*\n\s*)*const me = await requireCan\("onay"\);/);
-  assert.match(body(closedActions, "markClosedDay"), /^export async function \w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireCan\("isletme\.yonet"\);/);
+  assert.match(body(closedActions, "requestClosedDay"), /^export async function \w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireCan\("kayit\.yaz"(?:, "\w+")?\);\s*(?:\/\/[^\n]*\n\s*)*if \(opsLevel\(me\.role\) === "admin"\) throw new UserError/);
+  assert.match(body(closedActions, "reviewClosedDay"), /^export async function \w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*(?:\/\/[^\n]*\n\s*)*const me = await requireCan\("onay"(?:, "\w+")?\);/);
+  assert.match(body(closedActions, "markClosedDay"), /^export async function \w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireCan\("isletme\.yonet"(?:, "\w+")?\);/);
   const special = read("src/server/actions/special-days-staff.ts");
   assert.match(special, /^"use server";/);
   assert.deepEqual([...special.matchAll(/^export (?:async function|function|const) (\w+)/gm)].map((m) => m[1]).sort(), ["deleteStaffSpecialDay", "saveStaffSpecialDay"]);
   for (const n of ["saveStaffSpecialDay", "deleteStaffSpecialDay"]) {
-    assert.match(body(special, n), /^export async function \w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;\s*if \(me\.role === "admin"\) throw new UserError/);
+    assert.match(body(special, n), /^export async function \w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;\s*(?:\/\/[^\n]*\n\s*)?if \(me\.role === "admin"\) throw new UserError/);
   }
   // Personelin özel gün dönüşü yalnız kimlik; tutar ve tahmin yok
   assert.match(body(special, "saveStaffSpecialDay"), /return \{ id: out\.id \};/);
@@ -415,7 +415,7 @@ test("kaynak: ileri tarihli kapalı günler (L5) Kasa raporu'nda; yetki markClos
   const actions = read("src/server/actions/special-days.ts");
   const body = (name: string) => actions.slice(actions.indexOf(`export async function ${name}`));
   for (const n of ["saveClosedDayAhead", "deleteClosedDayAhead"]) {
-    assert.match(body(n).slice(0, 400), /^export async function \w+\([^)]*\): Promise<ActionResult<[^\n]*>> \{\s*return attempt\(async \(\) => \{\s*const me = await requireCan\("isletme\.yonet"\);/, n);
+    assert.match(body(n).slice(0, 400), /^export async function \w+\([^)]*\): Promise<ActionResult<[^\n]*>> \{\s*return attempt\(async \(\) => \{\s*const me = await requireCan\("isletme\.yonet"(?:, "\w+")?\);/, n);
   }
   // Ekleme: yarından itibaren, formun kasası (müdür kendi şubesine kilitli; "Tümü"de şubesiz yazım reddedilir), yalnız kapali
   const save = body("saveClosedDayAhead").slice(0, 3000);
@@ -439,7 +439,7 @@ test("kaynak: ileri tarihli kapalı günler (L5) Kasa raporu'nda; yetki markClos
   assert.match(page, /const closedAhead = !showForm && can\(user\.role, "isletme\.yonet"\);/);
   assert.match(page, /closedAhead \? loadClosedDaysAhead\(view\.till, today\) : Promise\.resolve\(\[\]\),/);
   assert.match(page, /anchor=\{view\.settings === "rapor-alicilari" \? "kapali-gunler" : `kapali-gunler-\$\{view\.till\}`\}/);
-  assert.match(page, /canDeleteShared=\{owner\}/);
+  assert.match(page, /canDeleteShared=\{owner && !kapsamliMi\(user\)\}/);
   const reader = read("src/server/special-days.ts");
   const ahead = reader.slice(reader.indexOf("export async function loadClosedDaysAhead"));
   assert.match(ahead, /eq\(s\.specialDays\.kind, "kapali"\), gte\(s\.specialDays\.dateTo, addDays\(today, -SPECIAL_PAST_DAYS\)\), branchWhereWithShared\(s\.specialDays\.branchId, branchId\)/);

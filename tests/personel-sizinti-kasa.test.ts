@@ -88,7 +88,7 @@ test("kasa: yöneticinin kartları yalnız Onaylar'da; personel sayfası yöneti
   assert.match(page, /admin && showForm \? pendingCashForDayAdmin\(date\)/);
   assert.match(page, /!admin && report \? pendingCashForDay\(date, user\)/);
   const section = read("src/app/panel/onaylar/kasa-section.tsx");
-  assert.match(section, /export async function KasaRequests\(\) \{\s*(?:\/\/[^\n]*\n\s*)?const me = await requireCan\("onay"\);/);
+  assert.match(section, /export async function KasaRequests\(\) \{\s*(?:\/\/[^\n]*\n\s*)?const me = await requireCan\("onay"(?:, "\w+")?\);/);
 });
 
 test("geç rapor: personelin okuyucuları sabit sütunla; başkasının isteğinden yalnız ad ve an; yönetici kartı personel sayfasında yok", () => {
@@ -106,7 +106,7 @@ test("geç rapor: personelin okuyucuları sabit sütunla; başkasının isteğin
   const page = read("src/app/panel/kasa/page.tsx");
   assert.doesNotMatch(page, /lateCards|lateBellRows/);
   const section = read("src/app/panel/onaylar/kasa-section.tsx");
-  assert.match(section, /export async function KasaRequests\(\) \{\s*(?:\/\/[^\n]*\n\s*)?const me = await requireCan\("onay"\);/);
+  assert.match(section, /export async function KasaRequests\(\) \{\s*(?:\/\/[^\n]*\n\s*)?const me = await requireCan\("onay"(?:, "\w+")?\);/);
 });
 
 test("kasadan çıkan istekleri: personelin okuyucuları sabit sütunla; kendi isteğinden yalnız satır, başkasınınkinden yalnız satırın kimliği ve ad", () => {

@@ -47,8 +47,8 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   await connection();
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(me);
+  // yönetici-kapsamı: kendi fotoğraf bağlanana kadar yükleyenindir
+  const kapsamKapali = kapsamKapisi(me, "kendi");
   if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
   // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez

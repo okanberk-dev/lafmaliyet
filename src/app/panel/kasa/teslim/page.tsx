@@ -51,7 +51,7 @@ export default function HandoverLedgerPage({ searchParams }: PageProps<"/panel/k
 
 async function HandoverLedgerContent({ searchParams }: { searchParams: PageProps<"/panel/kasa/teslim">["searchParams"] }) {
   // Yönetici ve müdür (müdürde yalnız şubesinin teslimleri: okumalar şube kapsamıyla, kapsamı kilitli)
-  await requireCan("isletme.yonet");
+  await requireCan("isletme.yonet", "sube");
   const sp = await searchParams;
   const current = businessDate().slice(0, 7);
   const ay = pick(sp.ay);

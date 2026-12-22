@@ -12,6 +12,7 @@ import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { ChecklistError, logAnswerActivity, writeChecklistAnswer } from "@/server/data/checklists";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { genelKayitKapisi } from "@/server/kapsam-kosulu";
 import { deletePhoto } from "@/server/storage/photos";
 
 import { logActivity } from "./log";
@@ -51,7 +52,7 @@ const answerSchema = z.discriminatedUnion("op", [
  */
 export async function answerChecklistItem(input: z.input<typeof answerSchema>) {
   return attempt(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     const data = answerSchema.parse(input);
     const now = new Date();
     const op = data.op === "text" && !data.text ? { ...data, op: "clear" as const } : data;
@@ -63,6 +64,7 @@ export async function answerChecklistItem(input: z.input<typeof answerSchema>) {
       throw e;
     }
     const old = r.previousPhotoId;
+    // yönetici-kapsamı: kapali fırsatçı iş değil: yalnız bu yanıtın değişen fotoğrafı silinir
     if (old) after(() => deletePhoto(old).catch((e: unknown) => console.error("[kontrol] eski fotoğraf silinemedi", old, e instanceof Error ? e.message : e)));
     await logAnswerActivity(me, r);
     refresh();
@@ -130,8 +132,9 @@ async function checkBranch(branchId: string | null, keep?: string | null): Promi
 /** Yeni liste: sona eklenir, eklendiği andan etkin (aralığı bugün çoktan açıldıysa bugün beklenmez) */
 export async function createChecklistTemplate(input: z.input<typeof templateSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = templateSchema.parse(input);
+    genelKayitKapisi(data.branchId, me);
     if (await nameTaken(data.name)) throw new UserError("Bu adda bir liste var");
     const branchName = await checkBranch(data.branchId);
     const db = getDb();
@@ -151,13 +154,16 @@ export async function createChecklistTemplate(input: z.input<typeof templateSche
 /** Listeyi düzenler; etkinlik değişince anlar activityChange'ten (kapatılıp aralık açılmadan geri açılan liste hiç kapanmamış sayılır) */
 export async function updateChecklistTemplate(id: number, input: z.input<typeof templateSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const tid = idSchema.parse(id);
     const data: TemplateInput = templateSchema.parse(input);
     const db = getDb();
     const t = s.checklistTemplates;
     const [prev] = await db.select().from(t).where(eq(t.id, tid)).limit(1);
     if (!prev) throw new UserError("Liste bulunamadı (sayfayı yenileyin)");
+    // Ortak liste ve şubeli listeyi ortak yapmak bütün şubelere yazar: şubelerle sınırlı yöneticiye kapalı
+    genelKayitKapisi(prev.branchId, me);
+    genelKayitKapisi(data.branchId, me);
     if (await nameTaken(data.name, tid)) throw new UserError("Bu adda bir liste var");
     const branchName = await checkBranch(data.branchId, prev.branchId);
     const now = new Date();
@@ -184,13 +190,14 @@ export async function updateChecklistTemplate(id: number, input: z.input<typeof 
 /** Listeler'deki Etkin anahtarı (anlar activityChange'ten: yanlışlıkla kapatılıp hemen açılan liste bugünü ve geçmişi kaybetmez) */
 export async function setChecklistTemplateActive(id: number, active: boolean) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const tid = idSchema.parse(id);
     const on = z.boolean().parse(active);
     const db = getDb();
     const t = s.checklistTemplates;
     const [prev] = await db.select().from(t).where(eq(t.id, tid)).limit(1);
     if (!prev) throw new UserError("Liste bulunamadı (sayfayı yenileyin)");
+    genelKayitKapisi(prev.branchId, me);
     const now = new Date();
     await db
       .update(t)
@@ -205,13 +212,14 @@ export async function setChecklistTemplateActive(id: number, active: boolean) {
 /** Kaydı olmayan liste maddeleriyle silinir; kaydı olan silinmez (geçmiş kayıtlar kalsın), pasife alınır */
 export async function deleteChecklistTemplate(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const tid = idSchema.parse(id);
     const db = getDb();
     const name = await db.transaction(async (tx) => {
       const t = s.checklistTemplates;
       const [prev] = await tx.select().from(t).where(eq(t.id, tid)).for("update").limit(1);
       if (!prev) throw new UserError("Liste bulunamadı (sayfayı yenileyin)");
+      genelKayitKapisi(prev.branchId, me);
       const [{ n }] = await tx.select({ n: count() }).from(s.checklistRuns).where(eq(s.checklistRuns.templateId, tid));
       if (n > 0) throw new UserError("Bu listenin kayıtları var; silmek yerine pasife alın.");
       await tx.delete(t).where(eq(t.id, tid));
@@ -244,7 +252,7 @@ const itemSchema = z
 /** Madde ekler ya da düzenler (sınırlar: MAX_ITEMS madde, MAX_PHOTO_ITEMS fotoğraflı); değişiklik o gün başlamış listeye değil sonrakilere */
 export async function saveChecklistItem(templateId: number, input: z.input<typeof itemSchema>, id?: number | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const tid = idSchema.parse(templateId);
     const iid = id == null ? null : idSchema.parse(id);
     const data = itemSchema.parse(input);
@@ -252,6 +260,7 @@ export async function saveChecklistItem(templateId: number, input: z.input<typeo
     const result = await db.transaction(async (tx) => {
       const [tpl] = await tx.select().from(s.checklistTemplates).where(eq(s.checklistTemplates.id, tid)).for("update").limit(1);
       if (!tpl) throw new UserError("Liste bulunamadı (sayfayı yenileyin)");
+      genelKayitKapisi(tpl.branchId, me);
       const i = s.checklistItems;
       const rows = await tx
         .select({ id: i.id, type: i.type, sortOrder: i.sortOrder })
@@ -289,7 +298,7 @@ export async function saveChecklistItem(templateId: number, input: z.input<typeo
 /** Maddeyi kendi bölümünde bir yukarı / aşağı taşır (bölümdeki komşusuyla yer değiştirir; ekran maddeleri bölüm bölüm gösterir) */
 export async function moveChecklistItem(id: number, dir: "up" | "down") {
   return attempt(async () => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     const iid = idSchema.parse(id);
     const d = z.enum(["up", "down"]).parse(dir);
     const db = getDb();
@@ -298,7 +307,8 @@ export async function moveChecklistItem(id: number, dir: "up" | "down") {
       const [item] = await tx.select().from(i).where(eq(i.id, iid)).limit(1);
       if (!item || !item.active) throw new UserError("Madde bulunamadı (sayfayı yenileyin)");
       // Listenin satırı kilitlenir: aynı anda iki taşıma sırayı bozmasın
-      await tx.select({ id: s.checklistTemplates.id }).from(s.checklistTemplates).where(eq(s.checklistTemplates.id, item.templateId)).for("update");
+      const [tpl] = await tx.select({ id: s.checklistTemplates.id, branchId: s.checklistTemplates.branchId }).from(s.checklistTemplates).where(eq(s.checklistTemplates.id, item.templateId)).for("update");
+      genelKayitKapisi(tpl?.branchId, me);
       const rows = await tx
         .select({ id: i.id, section: i.section, sortOrder: i.sortOrder })
         .from(i)
@@ -323,7 +333,7 @@ export async function moveChecklistItem(id: number, dir: "up" | "down") {
 /** Madde kaldırılır (arşiv; geçmiş kayıtlarda görünmeye devam eder) ya da geri eklenir (listenin sonuna) */
 export async function setChecklistItemActive(id: number, active: boolean) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const iid = idSchema.parse(id);
     const on = z.boolean().parse(active);
     const db = getDb();
@@ -331,7 +341,8 @@ export async function setChecklistItemActive(id: number, active: boolean) {
       const i = s.checklistItems;
       const [item] = await tx.select().from(i).where(eq(i.id, iid)).limit(1);
       if (!item) throw new UserError("Madde bulunamadı (sayfayı yenileyin)");
-      const [tpl] = await tx.select({ name: s.checklistTemplates.name }).from(s.checklistTemplates).where(eq(s.checklistTemplates.id, item.templateId)).for("update").limit(1);
+      const [tpl] = await tx.select({ name: s.checklistTemplates.name, branchId: s.checklistTemplates.branchId }).from(s.checklistTemplates).where(eq(s.checklistTemplates.id, item.templateId)).for("update").limit(1);
+      genelKayitKapisi(tpl?.branchId, me);
       if (item.active === on) return { label: item.label, name: tpl?.name ?? "", changed: false };
       if (on) {
         const rows = await tx

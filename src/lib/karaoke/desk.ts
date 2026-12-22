@@ -246,6 +246,7 @@ export function deskFetchFailure(kind: "timeout" | "network" | "format", op: Des
 
 /** Kurulum ayrıntısı yöneticiye; personel ne olmadığını ve kime haber vereceğini görür (src/lib/staff-errors.ts) */
 export function deskMessageFor(role: "admin" | "staff", reply: Extract<DeskReply, { ok: false }>, op: DeskOp): string {
+  // yönetici-kapsamı: sube düzey; karaokenin şubesi eylemde
   if (role === "admin" || !reply.setup) return reply.message;
   return `Site bağlantısında sorun var; ${op === "create" ? "satır eklenmedi" : "satır kaldırılmadı"}. Yöneticiye haber verin.`;
 }
@@ -283,6 +284,7 @@ export function deskRemoveRefusal(
 ): string | null {
   if (!s.desk) return DESK_TEXT.notDesk;
   if (s.status === "cancelled") return DESK_TEXT.already;
+  // yönetici-kapsamı: sube düzey; karaokenin şubesi eylemde
   if (role === "admin") return null;
   const at = s.bookedAt === null ? NaN : typeof s.bookedAt === "string" ? Date.parse(s.bookedAt) : s.bookedAt.getTime();
   return Number.isFinite(at) && nowMs - at < DESK_REMOVE_FREE_MINUTES * 60_000 ? null : DESK_TEXT.staffLate;

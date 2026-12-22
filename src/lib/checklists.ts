@@ -13,6 +13,7 @@ import { businessDate, DAY_TURN_HOUR } from "./cash-report";
 import { num } from "./format";
 import { KEEP_DAYS } from "./photo-rules";
 import { addDays, isCalendarDate, longDateTR } from "./reminders";
+import { kapsamliMi, kontrolKaydiAcik, type KapsamKisisi } from "./yonetici-kapsami";
 
 // ---------------------------------------------------------------- Türler
 
@@ -674,6 +675,7 @@ function isDayText(v: string | undefined): v is string {
  * bozuk ?gun= 7 günlük listeye döner. Pencere sunucuda uygulanır; fotoğraf yolu aynı sınırı kullanır (photoAccess).
  */
 export function historyRange(i: { role: "admin" | "staff"; today: string; first: string; gun?: string; bitis?: string }): HistoryRange {
+  // yönetici-kapsamı: sube düzey; kaydın şubesi kontrolKaydiAcik ile
   const staff = i.role !== "admin";
   const floor = staff && staffHistoryFloor(i.today) > i.first ? staffHistoryFloor(i.today) : i.first;
   const gun = isDayText(i.gun) ? i.gun : undefined;
@@ -696,6 +698,7 @@ export function historyRange(i: { role: "admin" | "staff"; today: string; first:
  * fotoğrafı yalnız yükleyen. Şubesine kilitli personel (`lock`) başka şubenin, kilitsiz personel göremediği şubenin
  * (`gizli`) listesinin fotoğrafını görmez (branchLockAllows; Geçmiş'te de o listeleri görmez). Fotoğraf yolunun ilk
  * adımları (süresi dolan hayır, yönetici evet, yükleyen bağlanmamışı görür) src/lib/photo-rules.ts photoViewDecision'da.
+ * Şubelerle sınırlı yönetici (`kapsam`) yalnız kendi şubelerinin kaydındaki fotoğrafı, bağlı olmayanda yalnız kendi yüklediğini
  */
 export function photoAccess(i: {
   role: "admin" | "staff";
@@ -706,8 +709,12 @@ export function photoAccess(i: {
   lock?: string | null;
   /** Kişinin göremediği şubeler (gorunurSubeler; kilitsiz personelde mağaza ve yurt dışı şubesi) */
   gizli?: readonly string[];
+  /** Kişinin şube kapsamı (src/lib/yonetici-kapsami.ts); kapsamsız hesapta etkisi yok */
+  kapsam?: KapsamKisisi;
   now: Date;
 }): boolean {
+  if (i.kapsam && kapsamliMi(i.kapsam)) return i.run ? kontrolKaydiAcik(i.kapsam, null, i.run.branchId ?? null) : i.createdBy !== null && i.createdBy === i.userId;
+  // yönetici-kapsamı: sube sınırlı yönetici yukarıda
   if (i.role === "admin") return true;
   if (!i.run) return i.createdBy !== null && i.createdBy === i.userId;
   if (!branchLockAllows(i.run.branchId ?? null, i.lock, i.gizli)) return false;
@@ -750,6 +757,7 @@ export function checklistBell(i: {
   const out: BellLite[] = [];
   const nowBm = nowBusinessMinute(i.now);
   const today = i.today;
+  // yönetici-kapsamı: sube düzey; kaydın şubesi kontrolKaydiAcik ile
   if (i.role !== "admin") {
     for (const l of today?.lists ?? []) {
       if (!l.staffAllowed) continue;
@@ -880,6 +888,7 @@ export interface KontrolDigestFacts {
  * birimli kasanın kendi listesi Türk lirası haberi sayılmaz. Şubesi bilinmeyen liste kalır
  */
 export function kontrolFactsWithout(f: KontrolDigestFacts, branchIds: ReadonlySet<string>): KontrolDigestFacts {
+  // yönetici-kapsamı: sube düzey; kaydın şubesi kontrolKaydiAcik ile
   return { ...f, lists: f.lists.filter((l) => !l.branchId || !branchIds.has(l.branchId)) };
 }
 

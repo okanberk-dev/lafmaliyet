@@ -33,6 +33,7 @@ import { currentBranchScope, sharedShownFor } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { ortakGorunur } from "@/server/kapsam-kosulu";
 
 import { loadCardEntries, toDebt, type CardDebt, type CardPayment } from "./cari-entries";
 
@@ -683,9 +684,11 @@ export async function loadLinkedCashOuts(lineIds: readonly number[]): Promise<Se
 
 /**
  * Kasa penceresinin ad ipucu (§8, R9d): tedarikçi kartlarının adları ve diğer adları. Yalnız adlar; tutar, borç ya da
- * fatura yok, borca göre süzülmez (personel de görür).
+ * fatura yok, borca göre süzülmez (personel de görür). Şubelerle sınırlı yöneticiye yalnız işletme geneli onunsa (tedarikçi
+ * kartları Türk lirası işletmesinindir)
  */
 export async function loadSupplierNames(): Promise<string[]> {
+  if (!ortakGorunur()) return [];
   const cards = await getDb().select({ name: s.suppliers.name, aliases: s.suppliers.aliases }).from(s.suppliers).orderBy(asc(s.suppliers.name));
   const names = cards.flatMap((c) => [c.name, ...(Array.isArray(c.aliases) ? c.aliases : [])]).map((n) => n.trim()).filter(Boolean);
   return [...new Set(names)].slice(0, 2000);

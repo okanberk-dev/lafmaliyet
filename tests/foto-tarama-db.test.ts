@@ -110,7 +110,7 @@ describe("Belge tarama: asıl fotoğraf, erişim, temizlik ve köşe ipucu (veri
       .returning({ id: s.users.id });
     [users.ali, users.ayse, users.mehmet, users.nur] = rows.map((r) => r.id);
     const me = async () => who;
-    stub(require.resolve("../src/server/auth/dal"), { getCurrentUser: me, requireUser: me, requireAdmin: me });
+    stub(require.resolve("../src/server/auth/dal"), { getCurrentUser: me, requireUser: me, requireAdmin: me, kapsamKapisi: () => null });
     photos = await import("../src/server/storage/photos");
     upload = await import("../src/app/api/foto/route");
     one = await import("../src/app/api/foto/[id]/route");

@@ -51,6 +51,7 @@ export interface LateInput {
  * tuttukları serbest), en çok 6; kanıt günün kasasına göre (kasaEvidence: ModPOS Z, AsilPOS gün sonu ya da yazarkasa Z). Tutulanlar beklerken silinmez; düşürülenler 7 gün sonra silinir.
  */
 export async function proposeLateReport(db: DB, me: CashActor, input: LateInput, now = new Date(), hooks: WriteHooks = {}): Promise<{ row: StaffRequestRow; created: boolean; cashDiff: number }> {
+  // yönetici-kapsamı: muaf personelin isteği; yönetici doğrudan yazar
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   const { fields } = input;
   const date = fields.date;

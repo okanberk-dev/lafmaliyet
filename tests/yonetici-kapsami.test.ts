@@ -436,12 +436,12 @@ test("U9 canOpenFor: kayıtlı yollar sınıfına göre, kayıtsız yol kapsaml�
     assert.equal(canOpenFor(L, yol), yuzeyAcik(L, sinif), yol);
   }
   assert.equal(yuzeySinifiOf("/panel/hesaplar"), undefined, "yol parçası sınırında eşleşir");
-  for (const yol of ["/panel", "/panel/kasa", "/panel/magaza", "/panel/yedek", "/panel/kullanicilar", "/baglan"]) {
+  for (const yol of ["/panel", "/panel/magaza", "/panel/yedek", "/panel/kullanicilar", "/baglan"]) {
     assert.equal(canOpenFor(N, yol), false, `N ${yol}`);
     assert.equal(canOpenFor(L, yol), false, `L ${yol}`);
   }
-  // Mağaza ekranları kişinin şubeleriyle açık
-  for (const yol of ["/panel/magaza/urunler/ice-aktar", "/panel/magaza/sayim/12", "/panel/magaza/stok", "/panel/magaza/urun-bul"]) {
+  // Kasa, günlük işletme ve mağaza ekranları kişinin şubeleriyle açık
+  for (const yol of ["/panel/kasa", "/panel/bugun", "/panel/onaylar", "/panel/kontrol/7", "/panel/kontrol/duzenle/7", "/panel/vardiya", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/sayim/12", "/panel/magaza/stok", "/panel/magaza/urun-bul"]) {
     assert.equal(canOpenFor(N, yol), true, `N ${yol}`);
     assert.equal(canOpenFor(L, yol), true, `L ${yol}`);
   }
@@ -653,4 +653,35 @@ test("S5: seçimi aşan her okumanın kapsamlı yöneticideki karşılığı yaz
   for (const r of COMPANY_WIDE_READS) assert.ok(["sube", "isletme", "kapali"].includes(r.kapsamli), r.id);
   // Asistan, Claude bağlantısı ve firmaya giden e-posta kapalı
   for (const id of ["eposta.firma", "asistan.isletme-geneli", "asistan.ayar-etkisi"]) assert.equal(COMPANY_WIDE_READS.find((r) => r.id === id)!.kapsamli, "kapali", id);
+});
+
+// ---------------------------------------------------------------- S7: fotoğraf, kontrol kaydı, işletme düzeyi
+
+import { photoAccess } from "../src/lib/checklists";
+import { photoViewDecision } from "../src/lib/photo-rules";
+import { linksAnyPhoto } from "../src/lib/roles";
+import { isletmeDuzeyi } from "../src/lib/yonetici-kapsami";
+
+test("S7: fotoğraf: sınırlı yönetici türün kuralına düşer; kontrol fotoğrafını kaydın şubesiyle görür; başkasınınkini bağlayamaz", () => {
+  const foto = { createdBy: 5, linkedAt: "2026-12-01T00:00:00Z", expiresAt: null };
+  assert.equal(photoViewDecision({ id: 1, role: "admin" }, foto), "yes");
+  assert.equal(photoViewDecision({ id: 1, role: "admin", kapsamli: true }, foto), "rules");
+  assert.equal(photoViewDecision({ id: 5, role: "admin", kapsamli: true }, { ...foto, linkedAt: null }), "yes", "kendi bağsız fotoğrafı");
+  assert.equal(photoViewDecision({ id: 1, role: "admin", kapsamli: true }, { ...foto, linkedAt: null }), "rules");
+  const T = { role: "admin" as const, subeKapsami: ["tuzla"], anaIsletme: false };
+  const run = (branchId: string | null) => ({ date: "2026-01-01", staffAllowed: false, branchId });
+  const gorur = (kapsam: typeof T | undefined, r: ReturnType<typeof run> | null, createdBy = 5) => photoAccess({ role: "admin", userId: 1, createdBy, run: r, kapsam, now: new Date("2026-12-22T10:00:00Z") });
+  assert.deepEqual([gorur(T, run("tuzla")), gorur(T, run("marina")), gorur(T, run(null)), gorur(T, null), gorur(T, null, 1)], [true, false, false, false, true]);
+  assert.equal(gorur(undefined, run("marina")), true);
+  assert.equal(gorur({ role: "admin", subeKapsami: null as never, anaIsletme: false }, run("marina")), true, "kapsamsız");
+  assert.equal(linksAnyPhoto({ role: "admin" }), true);
+  assert.equal(linksAnyPhoto({ role: "admin", subeKapsami: null }), true);
+  assert.equal(linksAnyPhoto({ role: "admin", subeKapsami: ["tuzla"] }), false);
+  assert.equal(linksAnyPhoto({ role: "admin", subeKapsami: ["tuzla"] }, true), true, "onayladığı isteğin tuttuğu fotoğraf");
+  assert.equal(linksAnyPhoto({ role: "admin", realRole: "manager" }), false);
+});
+
+test("S7: işletme düzeyi: sınırlı yönetici yalnız bütün Türk lirası şubeleri onunsa yönetici düzeyinde; öbür roller adminLevel ile aynı", () => {
+  const k = (role: "admin" | "manager" | "staff", subeKapsami: string[] | null, anaIsletme = false) => isletmeDuzeyi({ role, subeKapsami, anaIsletme });
+  assert.deepEqual([k("admin", null), k("admin", ["tuzla"]), k("admin", ["tuzla", "marina", "online"], true), k("manager", null), k("staff", null)], ["admin", "staff", "admin", "staff", "staff"]);
 });

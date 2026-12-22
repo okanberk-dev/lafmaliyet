@@ -14,6 +14,7 @@ import { featureBranches, featureInScope, siparisSubeleri, siteScopeVisible } fr
 import { siteWideBadge } from "@/lib/branch-view";
 import { tillBranches } from "@/lib/branches";
 import { adminActor } from "@/lib/roles";
+import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
 import { loadSoldOut } from "@/server/data/menu-status";
@@ -78,7 +79,7 @@ export default function SiparislerPage() {
 }
 
 async function SiparislerContent() {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "sube"));
   // Ş-E9 (DS-1): sitesiz şube seçiliyken siparişler, masa çağrıları ve Tükenenler (hepsi sitenin) yok; site sözü geçmeden
   // "bu şubede kullanılmıyor" ve özelliğin açık olduğu şubeler. Siteye hiç istek gitmez. Tuzla, Marina ve "Tümü" bugünkü gibi
   const scoped = await branchScope();
@@ -88,6 +89,7 @@ async function SiparislerContent() {
     return (
       <>
         <SiparislerHeader role={user.role} site={false} />
+        {/* // yönetici-kapsamı: sube görünüm düzeyi */}
         <FeatureOff title="Siparişler bu şubede kullanılmıyor" path="/panel/siparisler" on={acik} locked={scoped.locked} admin={user.role === "admin"} />
       </>
     );
@@ -128,6 +130,7 @@ async function SiparislerContent() {
       <div className="space-y-6">
         {/* Bağlantı sunucunun ayarı, sayfayla gelir: canlı bölge değil. Kurulum talimatı yalnız yöneticide */}
         {!configured ? (
+          // yönetici-kapsamı: sube görünüm düzeyi
           user.role === "admin" ? (
             <Notice
               tone="neutral"
@@ -142,9 +145,10 @@ async function SiparislerContent() {
         {ordersHere || callsHere ? (
           <OrdersBoard role={user.role} siteBase={siteUrl()} recipes={recipes} serverNow={now} ordersOff={ordersHere ? null : "Uygulama siparişleri bu şubede kullanılmıyor; burada yalnız masa çağrıları görünür."} siteWide={siteWide} />
         ) : (
+          // yönetici-kapsamı: sube görünüm düzeyi
           <FeatureOff title="Siparişler bu şubede kullanılmıyor" path="/panel/siparisler" on={on} locked={view.locked} admin={user.role === "admin"} />
         )}
-        {soldOut?.configured ? <SoldOutCard role={user.role} entries={soldOut.entries} serverNow={now} branches={branchNames} lockedStaff={locked} siteWide={siteWide} /> : null}
+        {soldOut?.configured ? <SoldOutCard role={isletmeDuzeyi(user)} entries={soldOut.entries} serverNow={now} branches={branchNames} lockedStaff={locked} siteWide={siteWide} /> : null}
         <div className="max-w-xl">
           {/* Karaoke alarmlarının satırları yalnız karaoke bu kapsamda açıkken (şube özelliği) */}
           <DeviceAlerts role={user.role} karaoke={featureInScope("karaoke", view.scope, view.branches)} />

@@ -56,7 +56,7 @@ export interface IcgoruSonucu {
  * `till` verilirse (Genel bakış kasa satırlarını zaten okudu) yeniden okunmaz. Okunamayan her şey o içgörüyü düşürür, sayfayı değil.
  */
 export async function loadIcgoruler(o: { model?: Model | null; till?: readonly TillRow[] | null; priceAlerts?: PriceAlerts | null | Promise<PriceAlerts | null>; now?: Date } = {}): Promise<IcgoruSonucu | null> {
-  await requireAdmin();
+  await requireAdmin("sube");
   const db = getDb();
   const today = businessDate(o.now ?? new Date());
   const from = addDays(today, -LOOKBACK_DAYS);

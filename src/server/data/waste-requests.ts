@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, gte, inArray, lte, max, min, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, namedTill, requestInScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, namedTill } from "@/lib/branches";
 import type { Model } from "@/lib/calc/engine";
 import { businessDate, stampTR } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
@@ -15,6 +15,7 @@ import { LateWastePayload, WasteDeletePayload, wasteEntryMatches, wasteItemText,
 import { listBranches } from "@/server/branches";
 import { asilposSwitchDaysOf } from "@/server/data/asilpos-ikram";
 import { getDb, schema as s } from "@/server/db";
+import { istekKapsamda } from "@/server/kapsam-kosulu";
 import { requestBranches, silinenSubeIstekleri } from "@/server/staff-requests/branch";
 
 /*
@@ -192,7 +193,7 @@ export async function pendingWasteSummary(
       .where(where)
       .orderBy(asc(r.createdAt), asc(r.id));
     const branchOf = rows.length ? await requestBranches(db, rows) : new Map<number, string | null>();
-    const kept = rows.filter((x) => !gizli.has(x.id) && requestInScope(branchOf.get(x.id) ?? null, scope));
+    const kept = rows.filter((x) => !gizli.has(x.id) && istekKapsamda(branchOf.get(x.id) ?? null, scope));
     return {
       count: kept.length,
       oldestAt: kept[0]?.createdAt ?? null,
@@ -304,7 +305,7 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
   ).filter((r) => {
     if (r.kind !== "zayi-gec") return true;
     const p = LateWastePayload.safeParse(r.payload);
-    return !p.success || requestInScope(p.data.branchId ?? DEFAULT_BRANCH_ID, scope);
+    return !p.success || istekKapsamda(p.data.branchId ?? DEFAULT_BRANCH_ID, scope);
   });
   if (!rows.length) return [];
   const days = [...new Set(rows.map((r) => r.day).filter((d): d is string => !!d))];
@@ -430,7 +431,7 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
   });
   // Silinenler'deki şubenin istekleri hiçbir kapsamda yok (geri alınınca döner)
   const gizli = await silinenSubeIstekleri(db);
-  return cards.filter((c) => !gizli.has(c.id) && requestInScope(c.branchId, scope));
+  return cards.filter((c) => !gizli.has(c.id) && istekKapsamda(c.branchId, scope));
 }
 
 /**
@@ -439,8 +440,10 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
  * tarayıcısına (RSC yükü) gitmez.
  */
 export function wasteCardsFor(viewer: { role: Role; branchId?: string | null }, cards: WasteRequestCard[]): WasteRequestCard[] {
+  // yönetici-kapsamı: sube kartlar kapsamla süzüldü (istekKapsamda)
   if (viewer.role === "admin") return cards;
   return cards.flatMap((c): WasteRequestCard[] => {
+    // yönetici-kapsamı: sube kartlar kapsamla süzüldü (istekKapsamda)
     if (c.branchId === null || c.branchId !== viewer.branchId) return [];
     if (c.kind !== "zayi-gec") return [c];
     const copy: LateWasteCard = { ...c };

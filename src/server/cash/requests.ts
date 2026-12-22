@@ -74,6 +74,7 @@ export interface CorrectionInput {
  * kilitlenir: aynı anda verilen onayla sıraya girer.
  */
 export async function proposeCashCorrection(db: DB, me: CashActor, input: CorrectionInput, now = new Date(), hooks: WriteHooks = {}): Promise<{ row: StaffRequestRow; created: boolean; changes: FieldChange[] }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   const date = input.date;
   const data: CashReportFields = { ...input.fields, date };
@@ -135,6 +136,7 @@ export async function proposeCashDelete(
   now = new Date(),
   hooks: WriteHooks = {},
 ): Promise<{ row: StaffRequestRow; created: boolean }> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   if (!staffCanReport(input.date, now)) throw new UserError(CASH_REQUEST_TEXT.closed);
   const branchId = await currentTillBranch();
@@ -262,6 +264,7 @@ async function lockSubject(tx: CashTx, row: StaffRequestRow): Promise<void> {
  * yalnız durum ve not yazar. "Kapat": öneri raporu artık değiştirmiyorsa. Geç rapor (kasa-gec) src/server/cash/late.ts.
  */
 export async function reviewCashRequestCore(db: DB, me: CashActor, input: ReviewInput, now = new Date(), hooks: WriteHooks = {}): Promise<ReviewOutcome> {
+  // yönetici-kapsamı: sube karar düzeyi; isteğin şubesi reviewBranchRefusal'da
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
     // Önce şube satırı (Silinenler'deki şubenin isteğine karar verilmez), sonra dönem (PN14)

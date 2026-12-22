@@ -314,7 +314,7 @@ test("şube başına: tahmin sabit bir şubeye bağlı değil; okuyucu verilen �
   for (const m of actions.matchAll(/\.(insert|update|delete)\(s\.(\w+)\)/g)) {
     assert.ok(["stockThresholds"].includes(m[2]), `eylem yalnız kendi tablosuna yazar: ${m[2]}`);
   }
-  assert.match(actions, /requireAdmin\(\)/);
+  assert.match(actions, /requireAdmin\((?:"\w+")?\)/);
   // Eşik formun şubesine yazılır (sunucu doğrular: formBranch, sayım şubesiyle aynı kural)
   assert.match(actions, /formBranch\(raw, "count", \{ requireExplicit: true \}\)/);
   assert.match(actions, /eq\(s\.stockThresholds\.branchId, branch\.id\)/);
@@ -504,7 +504,7 @@ test("öneri yalnız önerir: eşik yalnız yöneticinin Kaydet'iyle yazılır; 
   assert.match(input, /setValue\(suggestion\)/);
   assert.equal((input.match(/saveStockThreshold\(/g) ?? []).length, 1, "tek yazım: Kaydet");
   const actions = read("src/server/actions/stock-estimate.ts");
-  assert.match(actions, /export async function refreshStockOnline[\s\S]*?requireAdmin\(\)/, "online yenileme yalnız yönetici");
+  assert.match(actions, /export async function refreshStockOnline[\s\S]*?requireAdmin\((?:"\w+")?\)/, "online yenileme yalnız yönetici");
   // Şubenin ay kaydı ayrı önekte: işletmenin kayıtlarını okuyan loadSiteSales (kâr-zarar, KDV, tüketim) onu görmez
   const sync = read("src/server/site-sales/sync.ts");
   assert.match(sync, /const MONTH_PREFIX = "site_sales:"/);

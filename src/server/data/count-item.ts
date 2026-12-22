@@ -132,6 +132,7 @@ export interface CreatedCountItem extends CountItemRef {
  */
 export async function createCountItem(me: CurrentUser, data: CountItemInput, source: CountItemSource = "sayim"): Promise<CreatedCountItem> {
   const m = data.month;
+  // yönetici-kapsamı: sube yalnız metin ve ay kuralının düzeyi; şube formCountBranch'ten
   const monthIssue = staffCountIssue(adminLevel(me.role), m);
   if (monthIssue) throw new UserError(monthIssue);
   // Sayım sayfasının şubesi (mühür denetimi ve aynı adlı ek kalem uyarısı)
@@ -183,6 +184,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     if (dup) {
       // Adlar benzersiz (ad sütununun dizini): eşleşen kayıt tektir
       const row = rows.find((r) => r.name === dup.name);
+      // yönetici-kapsamı: sube yalnız metin ve ay kuralının düzeyi; şube formCountBranch'ten
       throw new CountItemExists(duplicateMessage(dup, adminLevel(me.role)), {
         id: row?.id ?? 0,
         name: dup.name,
@@ -196,8 +198,10 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     const sealed = await checkSealed();
     // Grup Ayarlar'daki listede ve aktif olmalı; listede olmayan eski değer, hammaddesi varken bugünkü gibi geçer
     if (!(listIndex(lists.groups).get(data.group)?.active ?? rows.some((r) => r.countGroup === data.group))) throw new UserError("Bu sayım grubu bulunamadı; sayfayı yenileyin");
+    // yönetici-kapsamı: sube yalnız metin ve ay kuralının düzeyi; şube formCountBranch'ten
     const note = countItemNote(me.name, dateTR(todayTR()), { pricedBy: data.packagePrice !== null ? adminLevel(me.role) : null, source });
     // Personelin yazdığı fiş fiyatı KDV dahil: hammaddeye KDV hariç yazılır (netPackagePrice)
+    // yönetici-kapsamı: sube yalnız metin ve ay kuralının düzeyi; şube formCountBranch'ten
     const values = newCountItemValues(data, rows, from, note, { priceIncludesVat: me.role !== "admin" });
     const [row] = await tx
       .insert(s.ingredients)

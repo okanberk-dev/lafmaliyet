@@ -20,11 +20,12 @@ import { KasaRequestCards } from "./kasa-cards";
  */
 export async function KasaRequests() {
   // Yönetici ve müdür (docs/ROLLER.md): müdürün kapsamı şubesine kilitli; şubesi bilinmeyen kart da müdüre gösterilmez
-  const me = await requireCan("onay");
+  const me = await requireCan("onay", "sube");
   // Kategori seçicisi: müdüre personelin kategorileri (maaş, kira yöneticinin; sunucu da reddeder, writeCashOut). Kartlar
   // da müdüre yöneticinin kategorisinin adını taşımaz (kart tarayıcıya bütünüyle gider; cashOutCards)
   const allCategories = can(me.role, "kategori.tum");
   const [cards, categories] = await Promise.all([
+    // yönetici-kapsamı: sube `strict` müdürün kuralı; sınırlı yöneticinin kartları kapsamla süzülür (istekKapsamda)
     loadCashRequestQueue(undefined, await currentBranchScope(), me.role !== "admin", allCategories),
     cashOutCategories(allCategories ? "admin" : "staff"),
   ]);
@@ -52,7 +53,7 @@ export async function KasaRequests() {
 
 /** Sitenin o günkü, bildirilen şubenin sipariş sayıları (tutar yok); site okunamazsa bilgi satırı */
 async function ClosedDaySite({ day, branchId }: { day: string; branchId: string }) {
-  await requireCan("onay");
+  await requireCan("onay", "sube");
   const site = await fetchSiteDayCounts(day, branchId);
   if (!site) return <p className="text-ink-mute">Sitenin o günkü siparişleri okunamadı (bağlantı kapalı ya da site yanıt vermedi).</p>;
   const lines = closedEvidenceText({ report: false, cashOuts: 0, waste: 0, checklists: 0, karaoke: 0, staffWrites: 0, zGap: null, opening: null, site });

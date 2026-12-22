@@ -21,8 +21,8 @@ type Allowed = { ok: true; photo: PhotoRow; id: number; original: boolean } | { 
 async function allowed(request: NextRequest, params: Promise<{ id: string }>): Promise<Allowed> {
   const me = await getCurrentUser();
   if (!me) return { ok: false, res: Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 }) };
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(me);
+  // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi şubelerinin kaydındaki fotoğrafı (canViewPhoto)
+  const kapsamKapali = kapsamKapisi(me, "sube");
   if (kapsamKapali) return { ok: false, res: kapsamKapali };
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return { ok: false, res: Response.json({ error: NOT_FOUND_TEXT }, { status: 404 }) };

@@ -3,12 +3,13 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 
 import { profilDegisiyor } from "@/lib/asilpos/profil";
-import { type BranchFeature, branchFeatures, featureChangeError, featureLabel, staffFeatureError, withFeature } from "@/lib/branch-features";
+import { type BranchFeature, branchFeatures, featureBranches, featureChangeError, featureLabel, featureOffText, staffFeatureError, withFeature } from "@/lib/branch-features";
 import { sortBranches } from "@/lib/branches";
 import { staffBranchLock } from "@/server/branch-scope";
 import { logSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { UserError } from "@/server/user-error";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -68,6 +69,12 @@ export async function setBranchFeatureTx(
  * personel sipariş aşaması işaretleyemez, garson çağır kapalıysa masa çağrısını "Gördüm" diye kapatamaz
  */
 export async function assertStaffFeature(me: { role: string }, feature: BranchFeature): Promise<void> {
+  // Şubelerle sınırlı yönetici: özellik onun şubelerinden birinde açık olmalı (kütük yalnız onun şubeleri)
+  if (kapsamliKisiOf(me)) {
+    if (!featureBranches(await listBranches(), feature).length) throw new UserError(featureOffText(feature));
+    return;
+  }
+  // yönetici-kapsamı: sube sınırlı yönetici yukarıda
   if (me.role === "admin") return;
   const [branches, lock] = await Promise.all([listBranches(), staffBranchLock()]);
   const error = staffFeatureError(me, lock, branches, feature);

@@ -234,9 +234,9 @@ test("rol ve menü: planı yönetici ve müdür yazar; üç rol açar, yönetici
   for (const role of ["admin", "staff"] as const) assert.ok(!BOTTOM_NAV[role].some((b) => b.href === "/panel/vardiya"));
   // Kaynak: eylem yöneticiyi ister, ekran ve PDF oturumu; personelin görünümünde kutu yok
   const action = read("src/server/actions/vardiya.ts");
-  assert.match(action, /const me = await requireCan\("vardiya\.yaz"\);\s+const other = await staffBranchRefusal\(me, [^;]+;\s+if \(other\) throw new UserError\(other\);\s+const r = await saveShiftWeek\(/);
+  assert.match(action, /const me = await requireCan\("vardiya\.yaz"(?:, "\w+")?\);\s+const other = await staffBranchRefusal\(me, [^;]+;\s+if \(other\) throw new UserError\(other\);\s+const r = await saveShiftWeek\(/);
   const page = read("src/app/panel/vardiya/page.tsx");
-  assert.match(page, /await requireCan\("kayit\.yaz"\)/);
+  assert.match(page, /await requireCan\("kayit\.yaz"(?:, "\w+")?\)/);
   assert.doesNotMatch(page, /requireAdmin/);
   assert.match(page, /loadShiftWeek\(db, branch, monday, \{ roster: canEdit, includeUserId: user\.id \}\)/);
   const route = read("src/app/api/vardiya/pdf/route.ts");

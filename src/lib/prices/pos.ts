@@ -218,6 +218,7 @@ export const POS_UNDO_WINDOW_MS = 30 * 60_000;
 
 /** Bir seferde işaretlenebilen ürün: personel tek tek işaretler (390 px'te kazara toplu işaret olmasın), yönetici "Hepsini işaretle" */
 export function posMarkMax(role: "admin" | "staff"): number {
+  // yönetici-kapsamı: sube düzey ve metin; kasa kişinin şubesi
   return role === "admin" ? 500 : 1;
 }
 
@@ -257,6 +258,7 @@ export function posUndoRefusal(
   latestMarkId: number | null,
 ): string | null {
   if (mark.undoneAt) return POS_UNDO_TEXT.undone;
+  // yönetici-kapsamı: sube düzey ve metin; kasa kişinin şubesi
   if (me.role !== "admin") {
     if (mark.markedBy !== me.meId) return POS_UNDO_TEXT.notMine;
     if (me.now.getTime() - new Date(mark.markedAt).getTime() >= POS_UNDO_WINDOW_MS) return POS_UNDO_TEXT.late;
@@ -344,8 +346,10 @@ export interface PosBellItem {
  */
 export function posBell(role: "admin" | "staff", p: PosSummaryLite, now: Date, kasa: KasaName = "Eski kasa"): PosBellItem | null {
   if (!p.count) return null;
+  // yönetici-kapsamı: sube düzey ve metin; kasa kişinin şubesi
   if (role !== "admin" && kasa === "AsilPOS") return null;
   const base = { id: `kasa-fiyat-${p.newest?.getTime() ?? 0}`, kind: "info" as const, title: `Kasada değişecek ${num(p.count)} fiyat`, timeLabel: p.oldest ? agoLabel(p.oldest, now) : "", unread: true as const };
+  // yönetici-kapsamı: sube düzey ve metin; kasa kişinin şubesi
   if (role !== "admin") return { ...base, body: "Eski kasada değiştirip Kasadaki fiyatlar'da işaretleyin", href: "/panel/kasa/fiyatlar", group: "kasa" };
   // AsilPOS gününde listede yalnız siteye bağlı olmayan ürünler var: yerelse AsilPOS'ta elle, siteden geliyorsa bağlanır
   const body =

@@ -415,7 +415,7 @@ test("kaynak: Claude isteğinde düşünme / sıcaklık / ön doldurma yok; Blob
   const route = read("src/app/api/foto/[id]/route.ts");
   assert.match(route, /canViewPhoto\(/);
   assert.doesNotMatch(route, /redirect/i);
-  assert.match(read("src/server/storage/photo-access.ts"), /photoViewDecision\(\{ id: me\.id, role: adminLevel\(me\.role\) \}, photo, now\)/);
+  assert.match(read("src/server/storage/photo-access.ts"), /photoViewDecision\(\{ id: me\.id, role: adminLevel\(me\.role\), kapsamli: kapsamliMi\(me\) \}, photo, now\)/);
 
   const src = walk(join(ROOT, "src"));
   for (const f of src) {

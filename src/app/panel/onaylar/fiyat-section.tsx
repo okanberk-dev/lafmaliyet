@@ -14,7 +14,7 @@ import { FiyatOnerisiCards, type FiyatOnerisiKarti } from "./fiyat-cards";
  * Bekleyen öneri yoksa bölüm çizilmez.
  */
 export async function FiyatOnerileri() {
-  await requireAdmin();
+  await requireAdmin("isletme");
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const rows = await bekleyenFiyatOnerileri(getDb(), scope);
   if (!rows.length) return null;

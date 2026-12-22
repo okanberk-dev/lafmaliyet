@@ -38,6 +38,7 @@ export async function staffCashOutGate(tx: CashOutTx, me: CashOutActor, target: 
   // #14). Kilit oturumdan okunur: müdür buraya "admin" düzeyinde gelir (src/lib/roles.ts › opsLevel), şubesi yine kilitli
   const refusal = target.op === "ekle" ? null : await staffBranchRefusal(me, target.row.branchId);
   if (refusal) throw new UserError(refusal);
+  // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   if (me.role === "admin") return "direct";
   const date = target.op === "ekle" ? target.date : target.row.date;
   // AsilPOS gününe personel satır eklemez (sahibin kararı, 24 Kasım 2026; staffAsilposEntryClosed): kasadan çıkanlar AsilPOS'un

@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, gt, inArray, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { kapsamSecimiDogrula, KONSOL_METINLERI, type KapsamSecimi, type KutukSatiri } from "@/lib/yonetici-kapsami";
+import { kapsamSecimiDogrula, KONSOL_METINLERI, type KapsamKisisi, type KapsamSecimi, type KutukSatiri } from "@/lib/yonetici-kapsami";
 import { MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
 import { schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -38,6 +38,25 @@ export function gecerliKapsam(secim: KapsamSecimi | undefined, kutuk: readonly K
 /** Listelerin sütunu: hesabın kapsam satırlarının şubeleri; bayrağı kapalı hesapta null */
 export function kapsamKimlikleri(): SQL<string[] | null> {
   return sql<string[] | null>`case when ${s.users}.branch_scoped then coalesce((select array_agg(k.branch_id) from ${s.userBranchScopes} k where k.user_id = ${s.users}.id), '{}'::text[]) end`;
+}
+
+/**
+ * Kişi seçicilerinin ("Kasayı sayan", "Kime") hesap koşulu: başka şubelerle sınırlı yönetici bu şubenin listesinde çıkmaz.
+ * `goren` şubelerle sınırlı yöneticiyse (docs/ROLLER.md) yalnız onun şubelerinin (`branchId` verilirse o şubenin) hesapları,
+ * o şubeyle sınırlı yöneticiler ve işletme geneli onunsa şubesiz personel; bütün şubeleri gören yöneticinin adı ona gitmez.
+ * Şubelerle sınırlı yönetici yokken koşul hiçbir satırı elemez (bugünkü liste)
+ */
+export function seciciHesapKosulu(branchId: string | undefined, goren: KapsamKisisi | null): SQL | undefined {
+  const subeler = branchId ? [branchId] : goren?.subeKapsami;
+  if (!subeler) return undefined;
+  const sinirli = sql`(${s.users.role} = 'admin' and ${s.users.branchScoped})`;
+  const kapsar = subeler.length
+    ? sql`exists (select 1 from ${s.userBranchScopes} k where k.user_id = ${s.users}.id and k.branch_id in (${sql.join(subeler.map((x) => sql`${x}`), sql`, `)}))`
+    : sql`false`;
+  if (!goren) return sql`(not ${sinirli} or ${kapsar})`;
+  const kendi = subeler.length ? inArray(s.users.branchId, [...subeler]) : sql`false`;
+  const subesiz = goren.anaIsletme ? sql`(${s.users.role} = 'staff' and ${s.users.branchId} is null)` : sql`false`;
+  return sql`(${kendi} or ${subesiz} or (${sinirli} and ${kapsar}))`;
 }
 
 /** Hesabın kapsam satırlarını seçime eşitler (önce hepsi silinir). Bayrağı aynı işlemde çağıran yazar */

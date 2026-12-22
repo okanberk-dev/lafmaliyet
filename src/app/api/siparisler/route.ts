@@ -5,7 +5,10 @@ import { siteErrorFor } from "@/lib/staff-errors";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
+import { currentBranches } from "@/server/branch-scope";
 import { ensureOrdersFresh } from "@/server/site-orders/sync";
+import { siparisSubeleri } from "@/lib/branch-features";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 
 export const maxDuration = 30;
 
@@ -28,8 +31,8 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   await connection();
   const headers = { "Cache-Control": "no-store" };
   const me = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(me);
+  // yönetici-kapsamı: sube şubelerinden biri siteye bağlıysa (sipariş ya da masa çağrısı açık)
+  const kapsamKapali = kapsamKapisi(me, "sube") ?? (me && kapsamliMi(me) && !siparisSubeleri(await currentBranches()).length ? kapsamKapisi(me) : null);
   if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Giriş gerekli" }, { status: 401, headers });
   // Siteyle eşitleme yazar: yazamayan rol (`kayit.yaz` yok) reddedilir

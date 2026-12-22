@@ -12,6 +12,7 @@ import { checklistBoundaries } from "@/lib/checklists";
 import { longDateTR, todayTR } from "@/lib/reminders";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
+import { canOpenFor, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { areaScope } from "@/server/branch-scope";
 import { loadBranchDay } from "@/server/data/branch-day";
@@ -71,7 +72,7 @@ function dayTitle(now: Date): string {
 }
 
 async function TodayContent() {
-  const user = await requireCan("kayit.yaz");
+  const user = await requireCan("kayit.yaz", "sube");
   // Şubelerin günü yönetici ve müdürde (tutar, ödeme şekli, kasa farkı; müdürde yalnız kendi şubesi, rapor.sube);
   // okunamazsa kart çizilmez, sayfa açılır
   // Kıyas (dün / geçen hafta / geçen ay) da yalnız yöneticide, seçili şubeyle
@@ -84,8 +85,10 @@ async function TodayContent() {
     loadToday(user),
     can(user.role, "rapor.sube") ? safe(loadBranchDay()) : Promise.resolve(null),
     // Sürekli stoktan gelen satırda personele miktar yok (K9; ST1-5b)
+    // yönetici-kapsamı: sube görünüm düzeyi; okuma isteğin kapsamıyla
     safe(loadStockAlert({ amounts: user.role === "admin" })),
     safe(todayShifts()),
+    // yönetici-kapsamı: sube içgörüler isteğin kapsamıyla
     user.role === "admin" ? safe(loadIcgoruler()) : Promise.resolve(null),
     // Seçili şubenin tipi (KP-10): perakende ya da yabancı şubede kapalı ekrana giden satır (sayım, Paraşüt, hammadde) yok
     seciliSubeTipi(),
@@ -101,13 +104,15 @@ async function TodayContent() {
   const now = data.facts.now;
   const kart = bugunKartlari(tip, para);
   // Satırların tutarı seçili şubenin para biriminde (P8a: Kenya'da açık kalan kasa satırı KES); Tümü ve Türkiye'de bugünkü gibi
-  const tasks = acikIsler(dayTasks(data.facts, bicim), tip, para);
+  // Şubelerle sınırlı yönetici: hesabına kapalı ekrana giden iş gösterilmez (öbür hesaplarda her ekran zaten rolün)
+  const acik = <T extends { href?: string | null }>(xs: T[]) => (kapsamliMi(user) ? xs.filter((x) => !x.href || canOpenFor(user, x.href.split(/[?#]/)[0])) : xs);
+  const tasks = acik(acikIsler(dayTasks(data.facts, bicim), tip, para));
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   // Tükenen ürünler sonda (satış tahmini 4 Kasım 2026'da kaldırıldı)
   const soldOut = soldOutLine(data.facts);
   const shiftText = todayShiftText(shifts ?? []);
   const shiftLine: CafeLine | null = shiftText ? { key: "vardiya", text: shiftText, tone: "info", href: VARDIYA_PATH } : null;
-  const cafe = cafeLines(data.cafe, now.getTime(), [shiftLine, soldOut].filter((l): l is CafeLine => l !== null));
+  const cafe = acik(cafeLines(data.cafe, now.getTime(), [shiftLine, soldOut].filter((l): l is CafeLine => l !== null)));
   const changeAt = data.cafe.karaoke?.changeAt;
   return (
     <>
@@ -119,6 +124,7 @@ async function TodayContent() {
           Yöneticide sağ sütunun başında şubelerin günü (Design Lab: şube günlük ciro özeti) */}
       <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
         {/* "Ayın işleri Genel bakış'ta" bağlantısı yalnız Genel bakış ayın işlerini gösterirken (yabancı para birimli şubede yok) */}
+        {/* // yönetici-kapsamı: sube görünüm düzeyi */}
         <TodayTasks tasks={tasks} admin={user.role === "admin" && kart.genelBakis} />
         <div className="min-w-0 space-y-4 lg:space-y-6">
           {/* Mağazada (KP-56) günün işi mağaza kartında: sağ sütunun başında */}

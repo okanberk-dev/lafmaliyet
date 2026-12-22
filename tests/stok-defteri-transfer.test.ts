@@ -103,7 +103,7 @@ test("stok kipi: seçilmediyse fatura bağlantısından; eksi bakiye faturalıda
 
 test("kaynak: transfer yalnız yönetici, iptal eşini de kapatır; kasa uçlarının alanları değişmedi; Gelir-gider okumaz", () => {
   const actions = read("src/server/actions/stok-girisi.ts");
-  assert.match(actions.slice(actions.indexOf("export async function addStockTransfer")), /const me = await requireAdmin\(\);/);
+  assert.match(actions.slice(actions.indexOf("export async function addStockTransfer")), /const me = await requireAdmin\((?:"\w+")?\);/);
   assert.match(actions, /cur\?\.transferKey \? \(await tx\.select\(\{ id: s\.stockEntries\.id \}\)\.from\(s\.stockEntries\)\.where\(eq\(s\.stockEntries\.transferKey, cur\.transferKey\)\)\)/);
   assert.match(actions, /if \(d\.invoiceId && !admin\) throw new UserError\("Faturaya bağlamayı yalnız yönetici yapar"\);/);
   const kasa = read("src/server/asilpos/stok-girisi.ts");

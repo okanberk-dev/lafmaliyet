@@ -100,7 +100,9 @@ export function duplicateMessage(dup: CountItemDuplicate, role: "admin" | "staff
   const n = `“${dup.name}”`;
   if (dup.kind === "counted") return `${n} zaten sayım listesinde.`;
   if (dup.kind === "uncounted")
+    // yönetici-kapsamı: muaf yalnız metin
     return role === "admin" ? `${n} hammaddelerde var ama sayılmıyor; Hammaddeler'den sayım birimini seçin.` : `${n} hammaddelerde var ama sayılmıyor; yöneticiye yazın.`;
+  // yönetici-kapsamı: muaf yalnız metin
   return role === "admin" ? `${n} pasif; Hammaddeler'den yeniden açabilirsiniz.` : `${n} pasif; yönetici Hammaddeler'den yeniden açabilir.`;
 }
 

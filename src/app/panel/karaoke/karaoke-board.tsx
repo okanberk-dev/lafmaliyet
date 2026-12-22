@@ -155,6 +155,7 @@ export function KaraokeBoard({
       {/* Tek kutu (docs/planlar/ux-sade.md U6 / U7): siparişler panelindeki ayrı "bağlantı yok" satırı kalktı; kurulum
           talimatı yalnız yöneticide, geliştirici ayrıntısında. Bağlantı sunucunun ayarı, sayfayla gelir: canlı bölge değil */}
       {!configured ? (
+        // yönetici-kapsamı: sube görünüm düzeyi
         role === "admin" ? (
           <Notice
             tone="neutral"
@@ -198,6 +199,7 @@ export function KaraokeBoard({
             </Card>
           )}
           <TodayList sessions={todays} now={now} siteAdminBase={siteAdminBase} configured={configured} env={rowEnv} onAdd={() => setDeskOpen(true)} />
+          {/* // yönetici-kapsamı: sube görünüm düzeyi */}
           <UpcomingList sessions={later} now={now} siteAdminBase={siteAdminBase} admin={role === "admin"} env={rowEnv} />
         </div>
         <div className="space-y-4 lg:space-y-6">
@@ -432,6 +434,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   /** Silme isteğinin penceresi: açılınca istemci anahtarı üretilir (çift dokunuş ikinci istek açmaz) */
   const [askKey, setAskKey] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  // yönetici-kapsamı: sube görünüm düzeyi
   const admin = env.role === "admin";
   const deleteMode = karaokeDeleteMode(s, admin ? "admin" : "staff", now);
   const asks = env.asks.filter((a) => a.sessionId === s.id);
@@ -496,6 +499,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   const block = isBlock(s);
   const blockWhy = block ? blockReason(s.note) : null;
   // Elle satır: kaldırma düğmesi kuralın izin verdiği kişiye (personelde ilk 10 dakika; sonrası yönetici)
+  // yönetici-kapsamı: sube görünüm düzeyi
   const canRemove = Boolean(s.desk) && s.status !== "cancelled" && deskRemoveRefusal(s, adminLevel(env.role), now) === null;
   return (
     <li className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 px-5 py-3", (p === "cancelled" || p === "held") && "opacity-60")}>

@@ -46,7 +46,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "Giriş gerekli" }, { status: 401, headers });
   // Şubelerle sınırlı yönetici (docs/ROLLER.md › Şubelerle sınırlı yönetici): kabuk her sayfada sorar ("kendi"); saha verisi
-  // yalnız ona açık ekranların (canOpenFor), kendi hatırlatıcıları gelir. Yanıttan sonraki firma geneli işler (gün sonu,
+  // yalnız ona açık ekranların (canOpenFor) ve kendi şubelerinde açık özelliğin, kendi hatırlatıcıları gelir. Yanıttan sonraki firma geneli işler (gün sonu,
   // kontrol listesi ve karaoke e-postaları) onun isteğinde çalışmaz: onları cron ve öbür hesapların istekleri yapar
   const kapali = kapsamKapisi(me, "kendi");
   if (kapali) return kapali;
@@ -135,6 +135,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { ...headers, ETag: etag } });
   const { from, to } = liveWindow();
   const [sessions, asks, reminders, publicKey, snapshot, ordersState] = await Promise.all([
+    // yönetici-kapsamı: sube karaoke yalnız kişinin şubesindeyse okunur (karaokeHere)
     karaokeHere ? loadSessions(from, to, { admin: me.role === "admin" }) : Promise.resolve([]),
     // Sayaç silme istekleri (E-15): istek açılınca, geri çekilince ve karara bağlanınca karaoke sayacı artar (ETag)
     pendingKaraokeAsks(),

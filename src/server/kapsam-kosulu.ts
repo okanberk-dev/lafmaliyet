@@ -1,10 +1,11 @@
 import { eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri, kumeOrtak } from "@/lib/branches";
-import { kapsamKiskaci, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri, kumeOrtak, requestInScope } from "@/lib/branches";
+import { genelYazimRet, KAPSAM_METINLERI, kapsamKiskaci, kapsamliMi, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
 import { istekTutucusu } from "./auth/istek-tutucusu";
+import { UserError } from "./user-error";
 
 /*
  * Kapsamın SQL koşulu, kıskacıyla (docs/ROLLER.md › Şubelerle sınırlı yönetici). Koşul kurucuları (src/server/branch-scope.ts
@@ -21,10 +22,57 @@ export function kiskac(scope: BranchScope): BranchScope {
   return kapsamKiskaci(scope, istekTutucusu()?.kisi);
 }
 
+/**
+ * Çekirdeğe gelen kişinin şube kapsamı: kişi nesnesi taşıyorsa o, taşımıyorsa (elle kurulan kişi) isteğin tutucusundaki
+ * oturum. Şubelerle sınırlı yönetici değilse null (davranış bugünkü gibi); eşzamanlı, sorgusuz
+ */
+export function kapsamliKisiOf(me?: { role: string; realRole?: string; subeKapsami?: readonly string[] | null; anaIsletme?: boolean }): KapsamKisisi | null {
+  const rol = me ? (me.realRole ?? me.role) : null;
+  if (rol === "admin" && Array.isArray(me!.subeKapsami)) return { role: "admin", subeKapsami: me!.subeKapsami, anaIsletme: me!.anaIsletme ?? false };
+  const kisi = istekTutucusu()?.kisi;
+  return kisi && kapsamliMi(kisi) ? kisi : null;
+}
+
+/**
+ * Kimliğiyle açılan kaydın kapısı, yalnız şubelerle sınırlı yöneticide (docs/ROLLER.md): kaydın şubesi onun şubelerinden değilse
+ * (şubesiz kayıtta bütün Türk lirası şubeleri onun değilse) UserError; metin şube adı taşımaz. Öbür hesaplarda ve istek dışında
+ * hiçbir şey yapmaz, sorgu açmaz
+ */
+export function kapsamKaydiKapisi(branchId: string | null | undefined, me?: Parameters<typeof kapsamliKisiOf>[0]): void {
+  const kisi = kapsamliKisiOf(me);
+  if (kisi && !yoneticiSubeyiGorur(kisi, branchId)) throw new UserError(KAPSAM_METINLERI.tr.KAYIT);
+}
+
+/** Bütün şubelere uygulanan kaydın (şubesiz kapalı gün, ortak kontrol listesi) yazım kapısı: şubelerle sınırlı yöneticiye kapalı */
+export function genelYazimKapisi(me?: Parameters<typeof kapsamliKisiOf>[0]): void {
+  const kisi = kapsamliKisiOf(me);
+  const ret = kisi && genelYazimRet(kisi);
+  if (ret) throw new UserError(ret);
+}
+
+/**
+ * Şubesi boşken bütün şubelere uygulanan kaydın (kapalı gün, kontrol listesi) yazım kapısı: şubesizse `genelYazimKapisi`,
+ * şubeliyse `kapsamKaydiKapisi`. Yalnız şubelerle sınırlı yöneticide
+ */
+export function genelKayitKapisi(branchId: string | null | undefined, me?: Parameters<typeof kapsamliKisiOf>[0]): void {
+  // yönetici-kapsamı: genel şubesiz kayıt bütün şubelere uygulanır
+  if (branchId == null) genelYazimKapisi(me);
+  else kapsamKaydiKapisi(branchId, me);
+}
+
 /** Kapsamlı yöneticinin isteğinde şubesiz (işletme geneli) satır görünmez, bütün Türk lirası şubeleri onun değilse */
 export function ortakGorunur(): boolean {
   const kisi = istekTutucusu()?.kisi;
   return !kisi || !kapsamliMi(kisi) || kisi.anaIsletme;
+}
+
+/**
+ * `requestInScope`'un kıskaçlı hâli (Onaylar kartları, zil, Bugün'ün Onaylar satırı): kapsam argümanla "Tümü" gelse de şubelerle
+ * sınırlı yönetici yalnız kendi şubelerinin isteğini görür; şubesi bilinmeyen istek ona yalnız işletme geneli onunsa görünür.
+ * Öbür hesaplarda `requestInScope`'un kendisi
+ */
+export function istekKapsamda(branchId: string | null, scope: BranchScope): boolean {
+  return requestInScope(branchId, kiskac(scope)) && (branchId !== null || ortakGorunur());
 }
 
 /** Kümenin koşulu: kimlik listesi; boş kümede hiçbir satır. `ortak`: şubesiz satır da (kümenin izni varsa) */

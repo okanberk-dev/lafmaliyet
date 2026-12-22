@@ -760,7 +760,7 @@ test("KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (sitenin kur
 
 test("yetki ve KVKK: sayfa ve eylemler yalnız yönetici; yükleyici ad ve not okumaz; geçmiş adsız yazılır, silmez", () => {
   const page = read("src/app/panel/karaoke/doluluk/page.tsx");
-  assert.match(page, /await requireAdmin\(\)/);
+  assert.match(page, /await requireAdmin\((?:"\w+")?\)/);
   assert.match(page, /export const maxDuration = 60/);
   assert.ok(page.indexOf("await requireAdmin()") < page.indexOf("new Date()"), "saat çerez okunduktan sonra (istek anı)");
 
@@ -778,7 +778,7 @@ test("yetki ve KVKK: sayfa ve eylemler yalnız yönetici; yükleyici ad ve not o
   const actions = read("src/server/actions/karaoke-doluluk.ts");
   const exported = actions.match(/^export async function/gm) ?? [];
   assert.equal(exported.length, 2);
-  assert.equal((actions.match(/await requireAdmin\(\)/g) ?? []).length, exported.length, "her eylem yöneticiyi denetler");
+  assert.equal((actions.match(/await requireAdmin\((?:"\w+")?\)/g) ?? []).length, exported.length, "her eylem yöneticiyi denetler");
 
   // Diğer oturumun dosyalarına yalnız eklemeli değişiklik: eşitleme iki sütunu satır içinde yazar
   const sync = read("src/server/karaoke/sync.ts");

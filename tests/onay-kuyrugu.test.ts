@@ -229,7 +229,7 @@ test("genel eylem dosyası: tek eylem (withdrawStaffRequest), önce oturum; baş
   const exported = [...src.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]);
   assert.deepEqual(exported, ["withdrawStaffRequest"]);
   assert.doesNotMatch(src, /^export (const|function|let|class|\{) /m);
-  assert.match(src, /export async function withdrawStaffRequest\(id: number\) \{\s+return attempt\(async \(\) => \{\s+const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/);
+  assert.match(src, /export async function withdrawStaffRequest\(id: number\) \{\s+return attempt\(async \(\) => \{\s+const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
   assert.match(src, /refresh\(\);/);
   // Dönen değerde istek satırı yok (yalnız null)
   assert.match(src, /return null;/);
@@ -250,14 +250,14 @@ test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, 
   // önerileri dahil; docs/ASISTAN-SES.md) ve tek şube seçiliyken "öbür şubelerde N istek daha" notu (şube kapsamı C P1-1)
   // Dokuzuncusu başlığın "Reçete defteri" düğmesi: kapı kapalıysa (P3, para birimi ya da tip) kalkar, yüklenirken çizili
   assert.equal(page.match(/<Suspense /g)?.length, 9);
-  assert.match(page, /async function ApprovalSections\(\) \{\s+const me = await requireCan\("onay"\);/);
+  assert.match(page, /async function ApprovalSections\(\) \{\s+const me = await requireCan\("onay"(?:, "\w+")?\);/);
   assert.ok(page.indexOf("<OtherBranchRequests />") < order[0], "şube notu bölümlerden önce");
-  assert.match(page.slice(page.indexOf("async function ApprovalsContent")), /^async function ApprovalsContent\(\) \{\s+await requireAdmin\(\);/);
+  assert.match(page.slice(page.indexOf("async function ApprovalsContent")), /^async function ApprovalsContent\(\) \{\s+await requireAdmin\((?:"\w+")?\);/);
   for (const [file, fn] of [
     ["src/app/panel/onaylar/kasa-section.tsx", "KasaRequests"],
     ["src/app/panel/onaylar/ops-section.tsx", "OpsRequests"],
   ] as const) {
-    assert.match(read(file), new RegExp(`export async function ${fn}\\(\\) \\{\\s+(?:\\/\\/[^\\n]*\\n\\s+)?const me = await requireCan\\("onay"\\);`), file);
+    assert.match(read(file), new RegExp(`export async function ${fn}\\(\\) \\{\\s+(?:\\/\\/[^\\n]*\\n\\s+)?const me = await requireCan\\("onay"(?:, "\\w+")?\\);`), file);
   }
   for (const [file, fn] of [
     ["src/app/panel/onaylar/karaoke-section.tsx", "KaraokeRequests"],
@@ -265,7 +265,7 @@ test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, 
     ["src/app/panel/onaylar/recent-decisions.tsx", "RecentDecisions"],
   ] as const) {
     const src = read(file);
-    assert.match(src, new RegExp(`export async function ${fn}\\(\\) \\{\\s+await requireAdmin\\(\\);`), file);
+    assert.match(src, new RegExp(`export async function ${fn}\\(\\) \\{\\s+await requireAdmin\\("\\w+"\\);`), file);
   }
   // Maliyet modeli istek başına bir kez (bölümler aynı modeli paylaşır)
   assert.match(page, /loadModelOnce\(\)/);

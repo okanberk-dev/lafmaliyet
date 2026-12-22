@@ -115,7 +115,7 @@ const INFO = {
 
 /** Karaoke'nin alt ekranı (docs/KARAOKE.md › Doluluk haritası); yalnız yönetici, proxy personeli buraya sokmaz */
 async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/panel/karaoke/doluluk">["searchParams"] }) {
-  await requireAdmin();
+  await requireAdmin("sube");
   const sp = await searchParams;
   // Karaoke seçili şubede kullanılmıyorsa (şube özelliği; docs/SUBE.md › Şube özellikleri) harita yok, karaokenin şubesi
   const view = await branchScope();

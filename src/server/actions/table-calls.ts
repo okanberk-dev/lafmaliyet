@@ -46,7 +46,7 @@ async function resync(): Promise<boolean> {
  */
 export async function ackTableCall(input: z.input<typeof zAck>) {
   return attempt<CallAckResult>(async () => {
-    const me = adminActor(await requireCan("kayit.yaz"));
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
     // Şube özelliği (docs/SUBE.md › Şube özellikleri): garson çağır kapalı şubeye kilitli personel çağıramaz
     await assertStaffFeature(me, "garson");
     const data = zAck.parse(input);

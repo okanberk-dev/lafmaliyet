@@ -45,7 +45,8 @@ export default function StaffPosPage() {
 
 async function StaffPosContent() {
   // Yalnız yazabilen rol (işaretleme yazar; proxy de döndürür)
-  const me = await requireCan("kayit.yaz");
+  const me = await requireCan("kayit.yaz", "sube");
+  // yönetici-kapsamı: sube yönetici Fiyatlar'a gider
   if (me.role === "admin") redirect("/panel/urunler/fiyatlar?sekme=kasa");
   const now = new Date();
   // Kasa şube başınadır (şube kapsamı A3): seçili şubenin (kilitli personelde kendi şubesinin) kasası; "Tümü"de birden çok

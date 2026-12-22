@@ -110,6 +110,7 @@ export async function lockCashCountCore(db: DB, me: CountActor, input: LockInput
       .from(s.cashReports)
       .where(and(eq(s.cashReports.date, date), eq(s.cashReports.branchId, branchId)))
       .limit(1);
+    // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
     if (me.role !== "admin") {
       if (!staffCanReport(date, now)) throw new UserError(BLIND_COUNT_TEXT.closed);
       const [later] = await tx

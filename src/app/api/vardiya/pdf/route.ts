@@ -20,8 +20,8 @@ import { loadShiftWeek, shiftBranches } from "@/server/vardiya/store";
  */
 export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(user);
+  // yönetici-kapsamı: sube şube kişinin kütüğünden aranır (listBranches), öbür şube "bulunamadı"
+  const kapsamKapali = kapsamKapisi(user, "sube");
   if (kapsamKapali) return kapsamKapali;
   if (!user) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
   // Vardiya planı sahadakilerin (yönetici, müdür, personel; docs/ROLLER.md)

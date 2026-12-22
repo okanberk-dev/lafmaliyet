@@ -256,12 +256,12 @@ const body = (name: string) => {
 };
 
 test("yetki: personel önerir; yönetici fiyatıyla onaylar; Yeni ürün yalnız yöneticinin", () => {
-  assert.match(body("proposeNewProduct"), /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"\)\)?;/);
-  assert.match(body("approveNewProduct"), /const me = await requireAdmin\(\);/);
-  assert.match(body("reviewRecipeChange"), /const me = await requireAdmin\(\);/);
+  assert.match(body("proposeNewProduct"), /const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/);
+  assert.match(body("approveNewProduct"), /const me = await requireAdmin\((?:"\w+")?\);/);
+  assert.match(body("reviewRecipeChange"), /const me = await requireAdmin\((?:"\w+")?\);/);
   const products = read("src/server/actions/products.ts");
   const create = products.slice(products.indexOf("export async function createProduct"), products.indexOf("const recipeSchema"));
-  assert.match(create, /const me = await requireAdmin\(\);/);
+  assert.match(create, /const me = await requireAdmin\((?:"\w+")?\);/);
   // Personelin sayfası createProduct'ı hiç çağırmaz (yalnız öneri eylemi)
   for (const f of ["src/app/panel/receteler/new-product-sheet.tsx", "src/app/panel/receteler/recipe-book.tsx", "src/app/panel/receteler/page.tsx"]) {
     assert.doesNotMatch(read(f), /createProduct|approveNewProduct/, f);
@@ -427,7 +427,7 @@ test("personel yeni ürün önerisinde maliyet görmez; satış ve paket fiyatı
   assert.doesNotMatch(mine, /packagePrice/);
   assert.match(read("src/app/panel/receteler/page.tsx"), /proposedPrice: r\.status === "pending" \? r\.proposedPrice : null,/);
   // Yeni ürünün maliyet ve marjı yalnız yöneticinin onay sayfasında
-  assert.match(read("src/app/panel/onaylar/page.tsx"), /await requireAdmin\(\);/);
+  assert.match(read("src/app/panel/onaylar/page.tsx"), /await requireAdmin\((?:"\w+")?\);/);
   // Personelin "Önerilerim"deki reçete listesi maliyetsiz
   const diff = read("src/components/panel/recipe-diff.tsx");
   const list = diff.slice(diff.indexOf("export function RecipeList"));

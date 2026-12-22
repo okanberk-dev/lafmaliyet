@@ -89,7 +89,7 @@ const receiptSchema = z.object({ cashOutId: z.number().int().positive(), photoId
 /** Fotoğrafsız alışveriş satırına fiş fotoğrafı (onaysız; yalnız kanıt, tutar ve kategori değişmez) */
 export async function attachCashOutReceipt(input: z.input<typeof receiptSchema>) {
   return attempt(async () => {
-    const me = await requireCan("kayit.yaz");
+    const me = await requireCan("kayit.yaz", "sube");
     const data = receiptSchema.parse(input);
     const row = await attachCashOutReceiptCore(getDb(), asActor(me, opsLevel(me.role)), data);
     const { money } = await kayitParasi(row.branchId);
@@ -142,7 +142,7 @@ const reviewSchema = z.object({
 export async function reviewCashOutRequest(input: z.input<typeof reviewSchema>) {
   return attempt(async () => {
     // Yönetici ve müdür (yalnız şubesinin isteği)
-    const me = await requireCan("onay");
+    const me = await requireCan("onay", "sube");
     const data = reviewSchema.parse(input);
     const branchRefusal = await reviewBranchRefusal(getDb(), me, data.id);
     if (branchRefusal) throw new UserError(branchRefusal);
@@ -177,7 +177,7 @@ const photoReviewSchema = z.object({
 export async function reviewPhotoRemoval(input: z.input<typeof photoReviewSchema>) {
   return attempt(async () => {
     // Yönetici ve müdür (yalnız şubesinin isteği)
-    const me = await requireCan("onay");
+    const me = await requireCan("onay", "sube");
     const data = photoReviewSchema.parse(input);
     const branchRefusal = await reviewBranchRefusal(getDb(), me, data.id);
     if (branchRefusal) throw new UserError(branchRefusal);

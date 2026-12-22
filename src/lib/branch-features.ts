@@ -269,6 +269,7 @@ export function staffFeatureError(
   branches: readonly FeatureBranch[],
   feature: BranchFeature,
 ): string | null {
+  // yönetici-kapsamı: sube düzey; sınırlı yönetici assertStaffFeature'da
   if (me.role === "admin") return null;
   const on = featureBranches(branches, feature);
   if (!on.length || (lock !== null && !on.some((b) => b.id === lock))) return featureOffText(feature);

@@ -71,7 +71,7 @@ describe("hata kaydı: veritabanında", { skip: !SERVER_URL && "HATA_TEST_DATABA
       if (!who || who.role !== "admin") throw new Error("yönetici değil");
       return who;
     };
-    stub(require.resolve("../src/server/auth/dal"), { getCurrentUser: me, requireUser: me, requireAdmin: adminOnly });
+    stub(require.resolve("../src/server/auth/dal"), { getCurrentUser: me, requireUser: me, requireAdmin: adminOnly, kapsamKapisi: () => null });
     who = { id: u.id, name: u.name, email: u.email, role: "admin" };
     store = await import("../src/server/errors/store");
     alert = await import("../src/server/errors/alert");

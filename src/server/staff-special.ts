@@ -98,6 +98,7 @@ export async function saveStaffSpecialCore(
   scope: BranchScope = ALL_BRANCHES,
   branchId: string | null = null,
 ): Promise<{ id: number; created: boolean; values: StaffSpecialValues }> {
+  // yönetici-kapsamı: muaf personelin yolu
   if (me.role === "admin") throw new UserError(STAFF_SPECIAL_TEXT.adminDirect);
   const dateTo = input.dateTo || input.dateFrom;
   const title = input.title.trim();
@@ -132,6 +133,7 @@ export async function saveStaffSpecialCore(
 
 /** Personel kendi başlamamış, yöneticinin dokunmadığı özel gününü siler; silinenin değerleri döner */
 export async function deleteStaffSpecialCore(db: DB, me: Actor, id: number, now = new Date()): Promise<StaffSpecialValues> {
+  // yönetici-kapsamı: muaf personelin yolu
   if (me.role === "admin") throw new UserError(STAFF_SPECIAL_TEXT.adminDirect);
   return db.transaction(async (tx) => {
     await lockSpecialDays(tx);
