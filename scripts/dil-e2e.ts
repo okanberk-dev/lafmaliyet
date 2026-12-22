@@ -190,10 +190,10 @@ async function main() {
     await a.goto(`${BASE}/panel/kullanicilar`, { waitUntil: "networkidle" });
     await durul(a);
     await a.click(`tr button[aria-label='${k.personel.ad} kullanıcısını düzenle']`);
-    await a.waitForSelector("[role='dialog'] [role='radio'][lang='tr']", { timeout: 10_000 });
-    await sec(a, "tr", "[role='dialog']");
+    await a.waitForSelector("dialog[open] [role='radio'][lang='tr']", { timeout: 10_000 });
+    await sec(a, "tr", "dialog[open]");
     await goruntu(a, "kullanici-dili");
-    await a.click("[role='dialog'] button[type='submit']");
+    await a.click("dialog[open] button[type='submit']");
     let yazildi = false;
     for (let i = 0; i < 40 && !yazildi; i++) {
       yazildi = (await dilOf(k.personel.id)) === "tr";

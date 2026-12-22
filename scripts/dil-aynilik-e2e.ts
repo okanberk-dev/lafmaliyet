@@ -27,10 +27,15 @@ const DB_URL = yerelVeritabani();
 const PORT = Number(process.env.E2E_PORT ?? 3953);
 const ONCEKI = process.env.E2E_ONCEKI?.trim();
 
+/** Konsolun kişi menüsündeki dil düğmeleri */
+const KONSOL_DILI = ["TR", "EN", "aria-label=Dil", "aria-label=Türkçe", "aria-label=English"];
 /** Sayfaya bilerek eklenen satırlar */
 const EKLENEN: Record<string, readonly string[]> = {
   "/giris": ["TR", "EN", "aria-label=Bu sayfanın dili", "aria-label=Türkçe", "aria-label=English"],
   "/yonetim/giris": ["TR", "EN", "aria-label=Bu sayfanın dili", "aria-label=Türkçe", "aria-label=English"],
+  "/yonetim": KONSOL_DILI,
+  "/yonetim/subeler": KONSOL_DILI,
+  "/yonetim/yoneticiler": KONSOL_DILI,
   "/panel/hesap": [
     "Dil", "Türkçe", "English", "Varsayılan (şubeye göre)", "aria-label=Dil",
     "Panelin sizin gördüğünüz dili; başka kimsenin ekranı değişmez.",
@@ -46,8 +51,8 @@ const OKU = `(() => {
   return ["html[lang]=" + document.documentElement.lang, "ad=" + document.title, "yol=" + location.pathname + location.search,
     ...document.body.innerText.split("\\n").map((x) => x.replace(/\\s+/g, " ").trim()).filter(Boolean), ...nitelik];
 })()`;
-/** İki okuma arasında kendiliğinden değişen: saat, süre, sunucunun portu */
-const sade = (satir: string) => satir.replace(/localhost:\d+/g, "localhost").replace(/\b\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\b/g, "<saat>").replace(/\b\d+ (sn|dk|saniye|dakika) önce\b/g, "<süre>").replace(/az önce/g, "<süre>");
+/** İki yanda kendiliğinden ayrı olan: saat, süre, sunucunun portu, sürüm */
+const sade = (satir: string) => satir.replace(/^(Asil yönetim paneli) \d+\.\d+\.\d+.*$/, "$1 <sürüm>").replace(/localhost:\d+/g, "localhost").replace(/\b\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\b/g, "<saat>").replace(/\b\d+ (sn|dk|saniye|dakika) önce\b/g, "<süre>").replace(/az önce/g, "<süre>");
 
 async function oku(s: Sayfa, port: number, yol: string): Promise<string[]> {
   await s.goto(`http://localhost:${port}${yol}`, { waitUntil: "networkidle" }).catch(() => {});
@@ -104,7 +109,8 @@ async function main() {
       console.log(`  ${f.length ? "✗" : "✓"} ${ad} ${yol}`);
       if (f.length) {
         farkli.push(`${ad} ${yol}`);
-        for (const x of f.slice(0, 12)) console.log(`      ${x.slice(0, 220)}`);
+        // Eksik satırlar önce: bir yan boş ya da başka sayfada kaldıysa hemen görünür
+        for (const x of [...f.filter((y) => y.startsWith("-")).slice(0, 8), ...f.filter((y) => y.startsWith("+")).slice(0, 8)]) console.log(`      ${x.slice(0, 220)}`);
       }
     };
     const yollar = process.env.E2E_YOLLAR?.split(",").map((y) => y.trim()).filter(Boolean);

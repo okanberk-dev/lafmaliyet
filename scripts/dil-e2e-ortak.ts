@@ -75,8 +75,8 @@ export const MAGAZA_ADI = "Kilimani E2E";
 /** Adlar harfsiz Türkçe: İngilizce ekranda Türkçe harf kaçmış metin demektir */
 const KISILER = {
   asil: { ad: "Owner E2E", eposta: ASIL_EPOSTA, rol: "admin", sube: null },
-  mudur: { ad: "Manager E2E", eposta: "e2e-dil-mudur@ornek.test", rol: "manager", sube: "tuzla" },
-  personel: { ad: "Staff E2E", eposta: "e2e-dil-personel@ornek.test", rol: "staff", sube: "tuzla" },
+  mudur: { ad: "Manager E2E", eposta: "e2e-dil-manager@ornek.test", rol: "manager", sube: "tuzla" },
+  personel: { ad: "Staff E2E", eposta: "e2e-dil-staff@ornek.test", rol: "staff", sube: "tuzla" },
 } as const;
 export type KisiAdi = keyof typeof KISILER;
 export interface Kisi {
