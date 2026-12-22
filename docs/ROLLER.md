@@ -372,8 +372,17 @@ kanal dahil, onun şubeleri arasında).
 Kafelerin ürün, hammadde ve reçete kataloğu, ne kafesi ne online kanalı olan yöneticinin hesabına hiç okunmaz. Kasası
 AsilPOS olmayan şubelerde Ayarlar'ın AsilPOS bölümü çizilmez.
 
-**Uzaktan'dan fiyat:** ana şubenin fiyatı, onu izleyen ve yöneticinin olmayan bir şubeyi de etkiliyorsa yazılmaz ve bekleyen satırı
-iptal edilmez (403 `not_admin`); yanıt etkilenen şubeyi söylemez.
+**Ana şubenin fiyatı** (panelde Fiyatlar › Şube fiyatı ve AsilPOS Uzaktan, tek kural): onu izleyen ve yöneticinin olmayan bir
+şubeyi de etkiliyorsa yazılmaz ve bekleyen satırı iptal edilmez; yanıt etkilenen şubeyi söylemez (Uzaktan'da 403 `not_admin`).
+Panelde o kalemde "Değiştir" ve "İptal" çizilmez. İzleyen şubelerin hepsi onunsa bugünkü onayla yazar; online kanalın onun
+olması gerekmez.
+
+**Başka şubenin de kullandığı şube ayarı** ("aynı" bağı, elle ya da kendiliğinden: kasa raporu alıcıları, komisyon, eski kasa,
+çalışma takvimi): ayarı kullanan şubelerden biri onun değilse yazılmaz (`putBranchSetting`). O şubenin kendi ayarı olunca
+yazar; bağı bütün şubeleri gören yönetici ayırır.
+
+**Çalışma takvimi** (ayda açık gün, akşam saati): "Tümü"de ve online kanalda varsayılan şubeninki okunur; o şube onun değilse
+şubelerinin ilk açık şubesininki (`takvimSubesi`).
 
 ### Hesap kuralı
 
