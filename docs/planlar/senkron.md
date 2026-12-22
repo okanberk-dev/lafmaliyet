@@ -756,6 +756,13 @@ Sıra: S3 → S4 → S5 → S6 → F1 → S7 → F2 → S8 → M3; panelde (dalg
 - **Bağımlı:** dalga 10, P1.
 
 **P5 · Karaoke: KVKK boşaltma ve ters çakışma**
+- **Durum (21 Aralık 2026):** (b) ve (c) yapıldı (lafmaliyet, dal `karaoke-ters-cakisma`). (b): "Karaoke süresi
+  uzatıldı" ve aynı dosyada müşterinin adını yazan öteki satır ("Karaoke elle rezervasyonu kaldırıldı") ad yerine
+  "Oturum #<kimlik>" yazar; yalnız yeni satırlar, eski satırlara dokunulmadı. (c): saf `roomBusyUntil`
+  (src/lib/karaoke/overlap.ts); eşitleme yalnız yeni ve saati değişen rezervasyonda bakar, bildirim ve zil satırının
+  sonuna "Oda şu an HH:MM'e kadar dolu" (ad yok), bar ekranının rezervasyon satırında sarı uyarı. (a) haftalık geniş
+  pencere boşaltması yapılmadı (canlı veriyi toplu değiştirir; ayrı karar). Ayrıntı docs/KARAOKE.md › Çakışma uyarısı
+  ve KVKK.
 - **Repo / dal:** lafmaliyet · `claude/senkron-p5-karaoke`.
 - **Ne:** (a) haftalık (pazartesi) geniş pencere boşaltması (§3.2). (b) `activity_log`'a ad yerine oturum kimliği
   (src/server/actions/karaoke.ts:146, :201). (c) ters çakışma: sarı satır ve zil "Oda şu an HH:MM'e kadar dolu" (ad

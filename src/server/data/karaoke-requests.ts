@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, max, min, or } from "drizzle-orm";
 
 import { phase, sessionEnd, trClock, type KaraokeSessionDTO } from "@/lib/karaoke/session";
-import { KaraokeDeletePayload, sessionName, sessionWhen, type KaraokeDeleteAsk } from "@/lib/karaoke/timer-requests";
+import { KaraokeDeletePayload, karaokeRequestWhen, sessionName, sessionWhen, type KaraokeDeleteAsk } from "@/lib/karaoke/timer-requests";
 import { waitedText } from "@/lib/staff-requests";
 import { getDb, schema as s } from "@/server/db";
 import { toSessionDTO } from "@/server/karaoke/board";
@@ -60,10 +60,7 @@ export async function myKaraokeRequests(userId: number, now: Date = new Date()):
     )
     .orderBy(desc(s.staffRequests.updatedAt), desc(s.staffRequests.id))
     .limit(20);
-  return rows.map((r) => {
-    const p = KaraokeDeletePayload.safeParse(r.body);
-    return { id: r.id, status: r.status, when: p.success ? sessionWhen(p.data) : null, reviewNote: r.reviewNote, updatedAt: r.updatedAt.toISOString() };
-  });
+  return rows.map((r) => ({ id: r.id, status: r.status, when: karaokeRequestWhen(r.body), reviewNote: r.reviewNote, updatedAt: r.updatedAt.toISOString() }));
 }
 
 // ---------------------------------------------------------------- Yönetici

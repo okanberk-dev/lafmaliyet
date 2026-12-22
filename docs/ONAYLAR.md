@@ -117,15 +117,17 @@ sabah e-postası ve Son kararlar bunu yazar.
 ## Bildirimler
 
 - **Zil:** yöneticide **Onaylar** başlığında istek başına bir satır (`/panel/onaylar#istek-<id>`); personelde aynı
-  başlığın adı **İsteklerim**: kendi isteklerinin ve reçete önerilerinin sonucu. Satırları alanların modülleri üretir
+  başlığın adı **İsteklerim**: kendi isteklerinin ve reçete önerilerinin sonucu (onay ve ret ayrıca telefona: aşağıda
+  İsteğin sonucu). Satırları alanların modülleri üretir
   (`src/server/bell/kasa.ts`, `src/server/bell/ops.ts`; [BILDIRIMLER.md](BILDIRIMLER.md)).
 - **Bugün:** yöneticinin **Onaylar** satırı reçete önerilerini ve istekleri birlikte sayar: "1 kasa düzeltmesi · 2
   reçete değişikliği · 1 geç zayi / ikram · en eskisi 2 gündür"; karaoke sayacı silme isteği zayinin ardından
   ([BUGUN.md](BUGUN.md)).
 - **Sabah e-postası:** "Onay bekleyenler" kutusu: "2 istek onay bekliyor", en eskisinin beklediği ve istek başına
   başlık ile isteyenin adı; karar verilene kadar her sabah.
-- **Telefon bildirimi (push; Dalga 2, 25 Kasım 2026):** sahibin isteği "Onay istekleri yöneticinin telefonuna bildirim
-  olarak gitsin". Personel yeni bir istek açınca bildirimi açık her yönetici cihazına kısa bildirim gider:
+- **Telefon bildirimi, yöneticiye yeni istek (push; Dalga 2, 25 Kasım 2026):** sahibin isteği "Onay istekleri
+  yöneticinin telefonuna bildirim olarak gitsin". Personel yeni bir istek açınca bildirimi açık her yönetici cihazına
+  kısa bildirim gider:
   "Onay isteği · Kasa düzeltmesi" / "Mehmet: 22 Ekim kasa düzeltmesi · Tuzla". Kim (isteyenin adı), ne (türü ve
   tutarsız başlığı) ve şube (yalnız birden çok şube açıkken); personelin yazdığı neden ve tutar yazılmaz. Dokununca
   Onaylar'daki karta iner (`/panel/onaylar#istek-<id>`; seçili şube başkaysa üstte "öbür şubelerde N istek daha").
@@ -145,6 +147,45 @@ sabah e-postası ve Son kararlar bunu yazar.
   - Önceden (26 Ekim – 25 Kasım 2026) hiçbir istek push göndermiyordu; tek gönderen mal siparişi taslağıydı.
 - **İşlem geçmişi:** eylem adları her türün kendi maddesinde; ayrıntıda nedenin yalnız ilk 200 karakteri. Genel geri
   çekme "Kasa düzeltmesi geri çekildi", "Geç zayi / ikram isteği geri çekildi" gibi türün adıyla yazılır.
+
+### İsteğin sonucu
+
+Personelin telefonu, 21 Aralık 2026. Sahibin isteği: "Personele isteğinin sonucu telefon bildirimiyle gitsin (onaylandı /
+reddedildi)". Önceden personel sonucu yalnız paneli açıp zildeki **İsteklerim**'e bakınca öğreniyordu; reddedilen istek
+(ör. geç rapor: Z fotoğrafı yeniden çekilmeli) ertesi güne kalıyordu. Yönetici ya da müdür isteği onaylayınca ya da
+reddedince isteyen kişinin bildirimi açık cihazlarına kısa bildirim gider.
+
+- **Metin:** başlık zilin İsteklerim satırının başlığıyla aynı: "22 Ekim kasa düzeltmeniz onaylandı", "14 Ekim kasa
+  raporu reddedildi", "Geç kayıt reddedildi: 2× Latte M (15 Eki)", "Silme onaylandı: karaoke sayacı 24 Eki 21:00–23:00".
+  Gövde kısa, sabit bir cümle: onayda ve notsuz rette zilin notsuz cümlesi ("Rapor güncellendi", "Rapor kaydedilmedi",
+  "Yönetici not yazmadı"), notlu rette **"Nedeni panelde"**. Reddedilen kapalı gün bildiriminde gün personele kapandıysa
+  gövde zildeki gibi raporun yolu ("Kafe açıktıysa raporu Z fotoğrafıyla geç rapor olarak girin; yönetici onaylar.").
+- **Yazılmayanlar:** yöneticinin notu (serbest yazılır; tutar ya da kişi adı içerebilir, bildirim kilit ekranında
+  görünür), tutar ve personelin yazdığı neden. Not zilde, İsteklerim'de ve ilgili ekranda okunur.
+- **Dokununca** zilin satırının gittiği yere iner: kasada gün hâlâ personele açıksa (ya da geç rapor girilecekse) o güne
+  (`/panel/kasa?gun=…`), değilse Kasa'nın altındaki İsteklerim'e; zayide gün geç kayıt penceresindeyse o güne
+  (`/panel/zayi?gun=…`), değilse Zayi'ye; karaokede Karaoke ekranına. Etiket `istek-<id>-sonuc`: aynı isteğin sonucu
+  telefonda tek kalır, yöneticiye giden `istek-<id>` bildirimiyle karışmaz.
+- **Yalnız onay ve ret:** kapanan (başka bir yol aynı işi yaptı), süresi dolan, kaldırılan (onaylı kapalı gün işareti
+  kalktı) ve geri çekilen istek bildirim göndermez; bunlar zilde kalır.
+- **Kime:** yalnız isteği açan kişiye (kişiye özel, konu `approvals`). Kararı veren kendisiyse, hesabı pasifse ya da
+  silindiyse ve isteğin şubesi Silinenler'deyse gitmez. Personelin ve müdürün cihazında **Onay bildirimleri** anahtarı
+  yok; tercihe yalnız yöneticide bakılır, onlarda konu hep açıktır ve bildirimi açık her cihazına gider (cihaz önceden bir
+  yöneticinin olup anahtarı kapatılmış olsa da). Bildirimi açık cihazı olmayan personel sonucu zilde görür.
+- **Hangi kararlar:** Onaylar'daki bütün karar düğmeleri (kasa düzeltmesi, kasa raporu silme, geç kasa raporu, kasadan
+  çıkan, fotoğraf kaldırma, kapalı gün, geç zayi / ikram ve zayi silme, karaoke sayacı silme) ve yöneticinin günü Kasa'da
+  doğrudan **Kafe kapalıydı** işaretlemesi (o günün bekleyen bildirimleri onaylanır). Asistan, Claude bağlantısı ve
+  sesli asistan isteğe karar vermez (yalnız Onaylar'a yönlendirir).
+- **Ne zaman:** karar işlemi bittikten ve yanıt gittikten sonra (`after`): yöneticinin "Onaylandı"sı beklemez, bildirim
+  servisi düşse de karar etkilenmez. Gönderim anında istek yeniden okunur: arada kaldırıldıysa gitmez.
+- Sekme öndeyken sistem bildirimi yerine sekme kendisi gösterir ("Gör" düğmesiyle) ve zili tazeler.
+- Kod: metin `src/lib/istek-sonucu.ts` › `decisionPushText` (zilin işlevleri: `staffResultBell`, `staffWasteResult`,
+  `staffKaraokeResult`; adresler `staffResultHref`, `staffWasteHref`, `STAFF_KARAOKE_HREF`), gönderim
+  `src/server/staff-requests/push.ts` (`pushDecision`; karar veren her eylem çekirdeğin hemen ardından çağırır), test
+  `tests/onay-bildirimi.test.ts` (karar yollarının listesi kilitli; metinde not ve tutar yok; zilin satırları aynı);
+  veritabanında (yalnız isteyene, pasif hesaba ve başkasına gitmez, kapanan ve süresi dolan göndermez; personelin
+  cihazında kapalı kalmış onay tercihi engellemez, yöneticininki geçerli)
+  `tests/bildirim-gonderim-db.test.ts`. Yeni bir karar yolu eklenince eylemi de `pushDecision` çağırır.
 
 ## db:reset
 

@@ -5,7 +5,10 @@
 // - deneme özeti ayrı istenir, gerçeğe karışmaz; gerçek özet gelince silinir;
 // - son onaylı ya da uygulanmış sayım (deneme kipinde uygulanan ve süren sayım sayılmaz), açılış sayımı yapıldı mı;
 // - kapı: personel, şubesiz personel, başka mağazanın müdürü, "Tümü", kafe (Tuzla: mağaza tablolarına sorgu yok), stoğu kapalı;
-// - ölçüm: 10.000 ürünlü özet sunucuda süzülür ve sayfalanır (süre yazılır).
+// - ölçüm: 10.000 ürünlü özet sunucuda süzülür ve sayfalanır (süre yazılır);
+// - Listeyi indir (stokOzetiDosyasi): ekranla aynı kapı (personel, şubesiz, başka mağaza, "Tümü", kafe, stoğu kapalı), aynı
+//   süzgeç ve arama (ekranın bütün sayfalarının satırları), değer ve alış maliyeti yalnız yöneticinin dosyasında (müdürün
+//   sorgusu alış maliyetini okumaz), özet yokken ret, deneme özetinde dosya adı ve ilk satır, 20.000 satır sınırında ret.
 //
 // MAGAZA_STOK_OZETI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/magaza-stok-ozeti-db.test.ts
@@ -16,12 +19,13 @@ import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
 import { and, eq } from "drizzle-orm";
+import ExcelJS from "exceljs";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
-import { ozetYokDurumu } from "../src/lib/perakende/stok-ozeti";
+import { ozetYokDurumu, STOK_DOSYA_EN_COK, type StokSuzgeci } from "../src/lib/perakende/stok-ozeti";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.MAGAZA_STOK_OZETI_TEST_DATABASE_URL;
@@ -115,6 +119,22 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
       return true;
     });
   };
+  /** İndirilen dosyanın ilk sayfası: satırlar (1'den; boş hücre undefined) */
+  const dosyaOku = async (d: { ad: string; bayt: Uint8Array }) => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(Buffer.from(d.bayt) as unknown as ArrayBuffer);
+    const ws = wb.worksheets[0];
+    const satir = (n: number) => Array.from((ws.getRow(n).values as unknown[]).slice(1));
+    return { ad: d.ad, ws, satir, veri: Array.from({ length: Math.max(0, ws.rowCount - 2) }, (_, i) => satir(i + 3)) };
+  };
+  /** Ekranın bütün sayfalarının satır kimlikleri (dosyayla kıyas) */
+  const ekranKimlikleri = async (kisiX: Kisi, sube: string, secenek: { suzgec?: StokSuzgeci; arama?: string; deneme?: boolean }) => {
+    const ilk = await so.stokOzetiEkrani(kisiX, sube, secenek, db);
+    const ids = ilk.satirlar.map((x) => x.id);
+    for (let p = 2; p <= ilk.sayfaSayisi; p++) ids.push(...(await so.stokOzetiEkrani(kisiX, sube, { ...secenek, sayfa: p }, db)).satirlar.map((x) => x.id));
+    return ids;
+  };
+  const GUN = new Date("2026-12-21T09:00:00Z");
   const ozetGonder = (bakiyeler: [number, number][], o: { egitim?: boolean; an?: Date; sube?: string; disarida?: number } = {}) =>
     kasa.kasaOzetiYaz(o.sube ?? "nairobi", { kasa: KASA, anahtar: randomUUID(), egitim: o.egitim ?? false, an: o.an ?? new Date((anSayac += 60_000)), neden: "gun_sonu", gun: "2026-12-13", bakiyeler, disarida: o.disarida ?? 0 }, db);
   const sayim = async (o: { durum: string; bitti: Date; acilis?: boolean; kapsam?: "tam" | "bolum"; egitim?: boolean | null; sube?: string }) =>
@@ -155,9 +175,18 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     await red(so.stokOzetiEkrani(kisi.mombasaMuduru, "nairobi", {}, db), "Bu katalog Nairobi şubesinin; hesabınız Mombasa şubesinde");
     await red(so.stokOzetiEkrani(kisi.ana, ALL_BRANCHES, {}, db), k.KATALOG_TUMU);
     await red(so.stokOzetiEkrani(kisi.ana, "kisumu", {}, db), so.STOK_OZETI_STOK_KAPALI);
+    // Listeyi indir: aynı kapı
+    await red(so.stokOzetiDosyasi(kisi.personel, "nairobi", {}, db), so.STOK_OZETI_YETKI_YOK);
+    await red(so.stokOzetiDosyasi(kisi.subesiz, "nairobi", {}, db), so.STOK_OZETI_YETKI_YOK);
+    await red(so.stokOzetiDosyasi(kisi.mombasaMuduru, "nairobi", {}, db), "Bu katalog Nairobi şubesinin; hesabınız Mombasa şubesinde");
+    await red(so.stokOzetiDosyasi(kisi.ana, ALL_BRANCHES, {}, db), k.KATALOG_TUMU);
+    await red(so.stokOzetiDosyasi(kisi.mudur, ALL_BRANCHES, {}, db), k.KATALOG_TUMU);
+    await red(so.stokOzetiDosyasi(kisi.ana, "kisumu", {}, db), so.STOK_OZETI_STOK_KAPALI);
     gunluk.length = 0;
     await red(so.stokOzetiEkrani(kisi.ana, "tuzla", {}, gunlukluDb), k.KATALOG_PERAKENDE_DEGIL);
     await red(so.stokOzetiEkrani(kisi.ana, "marina", {}, gunlukluDb), k.KATALOG_PERAKENDE_DEGIL);
+    await red(so.stokOzetiDosyasi(kisi.ana, "tuzla", {}, gunlukluDb), k.KATALOG_PERAKENDE_DEGIL);
+    await red(so.stokOzetiDosyasi(kisi.ana, "marina", { suzgec: "eksi" }, gunlukluDb), k.KATALOG_PERAKENDE_DEGIL);
     assert.ok(gunluk.some((q) => /"branches"/.test(q)), "günlüklü bağlantı kullanıldı");
     assert.deepEqual(
       gunluk.filter((q) => /magaza_stok_|perakende_/.test(q)),
@@ -221,6 +250,64 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     }
   });
 
+  test("Listeyi indir: ekranın süzgeci ve aramasıyla bütün satırlar; değer ve alış maliyeti yalnız yöneticide; özet yokken ret", async () => {
+    // Durum: gerçek özet Bath Towel 0, Duvet Cover 12, Linen Curtain -2, Old Pillow 5 (arşivde); Nairobi'nin dili İngilizce
+    gunluk.length = 0;
+    const yon = await dosyaOku(await so.stokOzetiDosyasi(kisi.ana, "nairobi", {}, gunlukluDb, GUN));
+    assert.ok(
+      gunluk.some((q) => /"alis_maliyeti"/.test(q)),
+      "yöneticinin sorgusu alış maliyetini okur",
+    );
+    assert.equal(yon.ad, "Nairobi-stock-summary-2026-12-21.xlsx");
+    assert.deepEqual(yon.satir(1), ["Stock summary: Nairobi · All · 4 products"]);
+    assert.deepEqual(yon.satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Summary time", "Value (KES)", "Purchase cost (KES)"]);
+    const an = "2026-12-13 22:05";
+    assert.deepEqual(yon.veri, [
+      ["Bath Towel", undefined, "8680000000044", "TW-70", 0, "pcs", "Sold out", an, 0, 400],
+      ["Duvet Cover", "Beige", "8680000000013", "DC-200-BEJ", 12, "pcs", "In stock", an, 12 * 2_100, 2_100],
+      ["Linen Curtain", undefined, undefined, "CU-140", -2, "pcs", "Below zero", an, "Not in value", 3_000],
+      ["Old Pillow", undefined, "8680000000051", undefined, 5, "pcs", "In stock", an, 5 * 300, 300],
+    ]);
+    // Müdür: aynı satırlar, değer ve maliyet sütunu yok; sorgusu alış maliyetini okumaz
+    gunluk.length = 0;
+    const mud = await dosyaOku(await so.stokOzetiDosyasi(kisi.mudur, "nairobi", {}, gunlukluDb, GUN));
+    assert.ok(
+      gunluk.some((q) => /"perakende_urunler"/.test(q)),
+      "müdürün sorgusu kataloğu okur",
+    );
+    assert.deepEqual(
+      gunluk.filter((q) => /alis_maliyeti/.test(q)),
+      [],
+      "müdürün dosyasının sorgusu alış maliyetini okumaz",
+    );
+    assert.deepEqual(mud.satir(2), ["Product", "Attributes", "Barcode", "SKU", "Quantity", "Unit", "Status", "Summary time"]);
+    assert.equal(mud.ws.columnCount, 8);
+    assert.deepEqual(
+      mud.veri,
+      yon.veri.map((r) => r.slice(0, 8)),
+    );
+    assert.doesNotMatch(JSON.stringify([mud.satir(1), mud.satir(2), ...mud.veri]), /Value|Purchase|cost|2100|3000/, "müdürün dosyasında değer ya da maliyet izi yok");
+    // Süzgeç ve arama: dosyanın satırları ekranın bütün sayfalarının satırları (aynı sıra)
+    const urunAdi = new Map([
+      [urun.havlu, "Bath Towel"],
+      [urun.bej, "Duvet Cover"],
+      [urun.perde, "Linen Curtain"],
+      [urun.eski, "Old Pillow"],
+    ]);
+    for (const secenek of [{ suzgec: "eksi" }, { suzgec: "tukenen" }, { arama: "8680000000013" }, { arama: "cu-1" }, { arama: "o", suzgec: "tukenen" }, { arama: "nothing" }] as const) {
+      const d = await dosyaOku(await so.stokOzetiDosyasi(kisi.mudur, "nairobi", secenek, db, GUN));
+      assert.deepEqual(
+        d.veri.map((r) => r[0]),
+        (await ekranKimlikleri(kisi.mudur, "nairobi", secenek)).map((id) => urunAdi.get(id)),
+        JSON.stringify(secenek),
+      );
+    }
+    assert.deepEqual((await dosyaOku(await so.stokOzetiDosyasi(kisi.mudur, "nairobi", { suzgec: "eksi" }, db, GUN))).satir(1), ["Stock summary: Nairobi · Below zero · 1 product"]);
+    // Özet yok: Nakuru'ya kasa özet göndermedi; Nairobi'nin deneme özeti yok
+    await red(so.stokOzetiDosyasi(kisi.ana, "nakuru", {}, db), so.STOK_DOSYA_OZET_YOK);
+    await red(so.stokOzetiDosyasi(kisi.mudur, "nairobi", { deneme: true }, db), so.STOK_DOSYA_OZET_YOK);
+  });
+
   test("değer: yalnız yöneticide; müdürün yanıtında değer ve maliyet yok, sorgusu alış maliyetini okumaz", async () => {
     gunluk.length = 0;
     const yon = await so.stokOzetiEkrani(kisi.ana, "nairobi", {}, gunlukluDb);
@@ -273,6 +360,22 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     assert.deepEqual(
       deneme.satirlar.map((x) => [x.id, x.miktar]),
       [[urun.havlu, 99]],
+    );
+    // Listeyi indir: deneme sekmesinin dosyası adında ve ilk satırında deneme (İngilizce mağazada "training") der
+    const dd = await dosyaOku(await so.stokOzetiDosyasi(kisi.mudur, "nairobi", { deneme: true }, db, GUN));
+    assert.equal(dd.ad, "Nairobi-stock-summary-training-2026-12-21.xlsx");
+    assert.match(String(dd.satir(1)[0]), /^TRAINING MODE: summary from the till's training mode, not live stock · Stock summary: Nairobi · All · 1 product$/);
+    assert.deepEqual(
+      dd.veri.map((r) => [r[0], r[4]]),
+      [["Bath Towel", 99]],
+    );
+    const gd = await dosyaOku(await so.stokOzetiDosyasi(kisi.mudur, "nairobi", {}, db, GUN));
+    assert.equal(gd.ad, "Nairobi-stock-summary-2026-12-21.xlsx");
+    assert.doesNotMatch(String(gd.satir(1)[0]), /training/i, "gerçek özetin dosyası deneme demez");
+    assert.equal(
+      gd.veri.some((r) => r[0] === "Bath Towel"),
+      false,
+      "deneme özetinin ürünü gerçek dosyada yok",
     );
     // Gerçek özet deneme özetinin bakiyelerini siler
     await ozetGonder([[urun.bej, 3]]);
@@ -333,6 +436,36 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     assert.equal(ara.r.toplam, 10);
     assert.ok(Buffer.byteLength(JSON.stringify(tumu.r)) < 30_000, "yanıt yalnız sayfanın satırları");
     for (const x of [tumu, eksi, ara]) assert.ok(x.ms < 5_000, `10.000 ürünlü özet ${x.ms} ms`);
+  });
+
+  test("Listeyi indir: 20.000 satır sınırı; aşan liste kesilmez, reddedilir; süzgeçle daraltılmış liste iner (süre yazılır)", async () => {
+    // Nakuru'da 10.000 ürün var (ölçüm); 10.001 ürün daha: özet 20.001 satır
+    const ekle = Array.from({ length: STOK_DOSYA_EN_COK + 1 - 10_000 }, (_, i) => ({ branchId: "nakuru", ad: `Extra ${String(i).padStart(5, "0")}`, sku: `EX-${i}`, fiyat: 1_000_00, alisMaliyeti: 200_00 }));
+    for (let i = 0; i < ekle.length; i += 1000) await db.insert(s.perakendeUrunler).values(ekle.slice(i, i + 1000));
+    const ids = (await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "nakuru"))).map((x) => x.id);
+    assert.equal(ids.length, STOK_DOSYA_EN_COK + 1);
+    await ozetGonder(
+      ids.map((id, i) => [id, (i % 13) - 3] as [number, number]),
+      { sube: "nakuru" },
+    );
+    const ekran = await so.stokOzetiEkrani(kisi.ana, "nakuru", {}, db);
+    assert.equal(ekran.toplam, STOK_DOSYA_EN_COK + 1, "ekran bütün satırları sayfalar");
+    await red(so.stokOzetiDosyasi(kisi.ana, "nakuru", {}, db), so.STOK_DOSYA_COK_BUYUK);
+    assert.equal(so.STOK_DOSYA_COK_BUYUK, "Liste 20.000 satırdan uzun: indirmek için süzgeçle ya da aramayla daraltın");
+    // Süzgeçle daraltılınca iner: eksi süzgecinin bütün satırları, yöneticide değer ve maliyetle
+    const eksiSayisi = (await so.stokOzetiEkrani(kisi.ana, "nakuru", { suzgec: "eksi" }, db)).toplam;
+    const t0 = performance.now();
+    const d = await so.stokOzetiDosyasi(kisi.ana, "nakuru", { suzgec: "eksi" }, db, GUN);
+    const ms = performance.now() - t0;
+    const dosya = await dosyaOku(d);
+    console.log(`# ölçüm: dosya ${eksiSayisi} satır (yönetici, eksi) ${ms.toFixed(0)} ms, ${d.bayt.byteLength} bayt`);
+    assert.equal(dosya.veri.length, eksiSayisi);
+    assert.ok(
+      dosya.veri.every((r) => typeof r[4] === "number" && r[4] < 0 && r[8] === "Not in value"),
+      "yalnız eksiler; eksi değere katılmaz",
+    );
+    assert.equal(dosya.satir(2).length, 10);
+    assert.ok(ms < 20_000, `${eksiSayisi} satırlık dosya ${ms} ms`);
   });
 
 });

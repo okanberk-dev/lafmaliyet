@@ -116,8 +116,29 @@ grup olduğunu bilebilir):
 - Panelde ileri bir saate oturum planlanmaz (sayaç hep şimdi başlar); geri açma (yanlışlıkla bitirilen oturum) süreyi
   değiştirmediği için sormaz.
 
-Kural tek yerde: `src/lib/karaoke/overlap.ts` (ekran ve sunucu eylemi aynı fonksiyonu çağırır;
-`tests/karaoke-cakisma.test.ts`).
+**Ters yön: oda rezervasyonsuz doluyken siteden gelen rezervasyon** (senkron planı P5 c, 21 Aralık 2026). Bar
+rezervasyonsuz bir grubu odaya alıp sayacı başlattıktan sonra sitede aynı saate rezervasyon yapılırsa site bunu bilmez
+ve kabul eder (sayaç siteye gitmez). Panel rezervasyonu reddetmez, değiştirmez, siteye bir şey yazmaz; yalnız söyler,
+bar misafiri arayıp saati kaydırabilir:
+
+- **Bildirim:** eşitleme yalnız yeni gelen ya da saati değişen rezervasyonda bakar; rezervasyonun aralığı o an süren
+  rezervasyonsuz sayacın aralığıyla (uzatmalar dahil bitiş) kesişiyorsa bildirimin sonuna tek cümle eklenir:
+  "Yeni karaoke rezervasyonu" · "Bugün 22:00–23:00 · 4 kişi · Oda şu an 22:30'a kadar dolu". Cümlede misafirin adı,
+  telefonu ve sayacın etiketi yok (kilit ekranı). Çakışma yoksa bildirim eskisiyle aynı; iptal ve onay bildirimi
+  bakmaz. Panelin sayaçları yalnız böyle bir olay varken okunur.
+- **Zil satırı** (açık panel ekranı) aynı cümleyle biter: "… · 4 kişi · Ayşe · onay bekliyor · Oda şu an 22:30'a kadar
+  dolu".
+- **Bar ekranı:** rezervasyonun satırında (Bugün ve Yaklaşan rezervasyonlar) sarı uyarı "Oda şu an 22:30'a kadar
+  dolu"; sayaç bitirilince, süresi dolunca ya da silinince kalkar, uzatılınca saati güncellenir.
+- **Sayılan sayaç:** panelden açılmış, başlamış, "bitti" denmemiş, uzatmalar dahil bitişi gelmemiş (süresi dolup
+  susturulmamış sayaç "şu an dolu" sayılmaz). Birden çok sayaç varsa en geç biteninin saati. Rezervasyon ileri yöndeki
+  gibi geçerli olmalı (iptal, ödeme sayfası açık tutma, düşen, iade, bitti denmiş sayılmaz); köşkün kapattığı saat
+  rezervasyon değildir. Uç uca gelen saatler (sayaç 22:00'de biter, rezervasyon 22:00'de başlar) çakışmaz. Oda tektir:
+  oda ayrımı yok.
+
+Kural tek yerde: `src/lib/karaoke/overlap.ts` (ekran ve sunucu eylemi aynı fonksiyonu çağırır; ters yön
+`roomBusyUntil`, eşitleme, bar ekranı ve zil aynı işleve bakar; `tests/karaoke-cakisma.test.ts`,
+`tests/karaoke-bildirim-db.test.ts`).
 
 ### Sayacı silmek, bitirmek, geri açmak
 
@@ -144,7 +165,8 @@ doluluktan ve aylık özetten çıkar: ikisi de iz bırakır.
   ("Sayaç zaten silinmişti"). Yöneticinin doğrudan silmesi ve onay aynı sayacın öteki bekleyen isteklerini "Sayaç
   silindi" diye kapatır.
 - **Zil:** yöneticide "1 karaoke sayacı silme isteği onay bekliyor" (ilk karta), personelde sonuç ("Silme onaylandı:
-  karaoke sayacı 24 Eki 21:00–23:00", Karaoke ekranına). Bugün'ün Onaylar satırı ve sabah e-postasının Onay bekleyenler
+  karaoke sayacı 24 Eki 21:00–23:00", Karaoke ekranına); onay ve ret bildirimi açık telefonuna da gider (aynı başlık, not
+  yazılmaz; [ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu). Bugün'ün Onaylar satırı ve sabah e-postasının Onay bekleyenler
   kutusu da sayar. İstek başlığı ("Karaoke sayacı silme · 24 Eki 21:00–23:00") ve yükü adsızdır: etiket (misafirin adı
   olabilir) oturumdan okunur, 3 × 366 günlük temizlik onu boşaltır, istek tutmaz. Tutar hiçbir yerde yok.
 - **İşlem geçmişi:** "Karaoke sayacı silindi", "Karaoke sayacının silinmesi istendi" (neden), "… onaylandı", "…
@@ -199,7 +221,8 @@ Operatör: "Asil yönetim panelinden de girilebilsin aynı şekilde". Telefonla 
   adresi hemen silinir. Sitede alınan (online ödenmiş) rezervasyon
   buradan kaldırılmaz (site 409 `not_desk`; iptal ve iade sitenin panelinde). Kural `deskRemoveRefusal`.
 - **İşlem geçmişi:** "Karaoke elle rezervasyon eklendi" (ilk ad, kişi, gün ve saat; e-posta yazıldıysa "misafire onay
-  e-postası", hatırlatma da kurulduysa "misafire onay e-postası ve bir gün kala hatırlatma"; adres yok), "Karaoke saatleri kapatıldı" (gün, saat, neden), "Karaoke elle rezervasyonu kaldırıldı",
+  e-postası", hatırlatma da kurulduysa "misafire onay e-postası ve bir gün kala hatırlatma"; adres yok), "Karaoke saatleri kapatıldı" (gün, saat, neden), "Karaoke elle rezervasyonu kaldırıldı"
+  (21 Aralık 2026'dan beri ad yerine oturumun kimliği: "Oturum #42 · 4 kişi · 24 Ara 20:00–22:00"; aşağıda › KVKK),
   "Kapatılan karaoke saatleri açıldı".
 - **Panelde nasıl tutulur:** migration yok. Sitenin GET satırı `desk: true` (elle) ve `block: true` (kapatma)
   taşır (ekleme; ikisi de isteğe bağlı okunur, bozuksa yok sayılır). `block` göndermeyen eski sitede kural türetilir:
@@ -406,7 +429,8 @@ kendiliğinden başlar).
   rol değişince (oturum sürümü) eski cihazlara bildirim gitmez.
 - **Bildirimde misafirin adı yok:** bildirim kilit ekranında ve bildirim merkezinde herkese görünür; gövdesi gün,
   saat, kişi sayısı ve "onay bekliyor"dur ("Yeni karaoke rezervasyonu" · "Bugün 20:00–22:00 · 4 kişi · onay
-  bekliyor"; üçten fazla olayın özetinde de ad yok). Sekme arkadayken sayacın kendi sistem bildirimleri de adsızdır:
+  bekliyor"; üçten fazla olayın özetinde de ad yok). Oda o an rezervasyonsuz sayaçla doluysa sona yalnız saat eklenir
+  ("· Oda şu an 22:30'a kadar dolu"; yukarıda › Çakışma uyarısı). Sekme arkadayken sayacın kendi sistem bildirimleri de adsızdır:
   "Karaoke başladı" (kişi sayısı ve saat), "Karaokede 10 dakika kaldı" (bitiş saati), "Karaokede süre doldu"
   (`src/components/panel/live/alert-center.tsx` › `fire`). Ad yalnız açık panel ekranında görünür: zil satırı ("… ·
   4 kişi · Ayşe · onay bekliyor"), sayacın ekran içi uyarısı ("Karaoke başladı: Ayşe", "10 dakika kaldı: Ayşe") ve
@@ -422,9 +446,16 @@ kendiliğinden başlar).
   kaynak da: rezervasyonsuz sayacın etiketi de bir ad olabilir). Satır istatistik için kalır
   (`src/server/karaoke/history.ts` `clearOldKaraokePersonalData`).
 - İşlem geçmişi (`activity_log`) bu temizliğe girmez: "Karaoke sayacı başlatıldı", "Karaoke sayacı silindi",
-  "Karaoke süresi uzatıldı", "Karaoke oturumu bitirildi" ve "Karaoke oturumu yeniden açıldı" satırları misafirin adını ya
-  da sayacın etiketini taşır ve 3 × 366 günden sonra da kalır (işlem geçmişinin saklama süresi yok). Sayaç silme
-  isteğinin başlığı ve yükü adı taşımaz.
+  "Karaoke oturumu bitirildi" ve "Karaoke oturumu yeniden açıldı" satırları misafirin adını ya da sayacın etiketini
+  taşır ve 3 × 366 günden sonra da kalır (işlem geçmişinin saklama süresi yok); "Karaoke elle rezervasyon eklendi"
+  formdaki ilk adı taşır (panelde oturum henüz yoktur). Sayaç silme isteğinin başlığı ve yükü adı taşımaz.
+- **Ad yerine oturum kimliği** (senkron planı P5 b, 21 Aralık 2026): "Karaoke süresi uzatıldı" ve "Karaoke elle
+  rezervasyonu kaldırıldı" satırları adı yazmaz, oturumun kimliğini yazar: "Oturum #42 · 24 Ara 21:00–22:00 · +15 dk"
+  (bitmiş oturum uzatıldıysa "… · Selin bitirmişti (21:30), yeniden açıldı"), "Oturum #42 · 4 kişi · 24 Ara
+  20:00–22:00". Kimlik ekranda görünmediği için iki satır da gün ve saat aralığını taşır (uzatmada uzatmadan önceki
+  aralık, önceki uzatmalar dahil): satırın hangi oturuma ait olduğu veritabanına bakmadan okunur. Eylem
+  başlıkları ve İşlem geçmişi'nin tür süzgeci aynı. Yalnız yeni satırlar: eski satırlara dokunulmaz, toplu ad
+  boşaltma yapılmaz (`extendLogDetail`, `sessionLogRef`: `src/lib/karaoke/timer-requests.ts`; `tests/karaoke.test.ts`).
 - Geçmişten alınan rezervasyonlar (Doluluk › Geçmişi siteden al) ad ve not olmadan saklanır.
 - **Misafirin e-posta adresi** panelde yalnız "bir gün kaldı" hatırlatması için, şifreli ve en çok rezervasyon gününe
   kadar durur (`karaoke_reminders`; yukarıda › Karaoke e-postaları): e-posta gidince, rezervasyon kaldırılınca ya da iptal
@@ -530,7 +561,7 @@ hoparlörden çalmalı.
 | `src/server/actions/karaoke.ts` | Hızlı sayaç, uzatma (ikisi de sitedeki rezervasyonla çakışmayı sorar), bitirme, geri açma, sayacı silme ve silme isteği, isteğin kararı (yönetici), elle eşitleme |
 | `src/server/karaoke/timer.ts`, `src/lib/karaoke/timer-requests.ts`, `src/server/data/karaoke-requests.ts` | Bitirme, geri açma, sayaç silme ve `karaoke-sil` isteğinin çekirdeği (işlem geçmişi aynı işlemde, önce oturum kilidi), saf kuralları (10 dakika, geri açma reddi, metinler) ve okuyucuları (bar ekranı, zil, Onaylar kartı) |
 | `src/app/panel/onaylar/karaoke-section.tsx`, `karaoke-cards.tsx` | Onaylar › Karaoke: sayaç silme istekleri |
-| `src/lib/karaoke/overlap.ts` | Çakışma kuralı: odayı tutan rezervasyon, aralık kesişimi, uyarı metni (saf, testli) |
+| `src/lib/karaoke/overlap.ts` | Çakışma kuralı: odayı tutan rezervasyon, aralık kesişimi, uyarı metni; ters yön (`roomBusyUntil`: siteden gelen rezervasyon ↔ süren rezervasyonsuz sayaç) (saf, testli) |
 | `src/app/panel/karaoke/orders-summary.tsx` | Ekranın üstündeki açık uygulama siparişi ve masa çağrısı satırı; pano Siparişler ekranında ([SITE-SIPARIS.md](SITE-SIPARIS.md)) |
 | `src/app/api/canli/route.ts` | Açık sekmenin canlı verisi (karaoke, uygulama siparişleri, kişisel hatırlatmalar; ETag / 304) |
 | `src/components/panel/live/` | Uyarı motoru: canlı veri, sesler ve hoparlör seçimi, cihaz tercihleri, bildirim aboneliği |

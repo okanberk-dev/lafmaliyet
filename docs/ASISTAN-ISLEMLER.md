@@ -57,10 +57,13 @@ Doğrulanan dayanaklar:
 | Kartın düğmelerinin sunucu eylemleri | `src/server/actions/assistant-ops.ts` |
 | "Asistan aracılığıyla" bağlamı | `src/server/activity-via.ts` (`runViaAssistant`, `currentVia`) |
 | Kartın ekranı | `src/components/panel/assistant/op-card.tsx` |
-| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`) |
+| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`); asistanın önerilerinin kişi başı kaydı `assistant_suggestions` (`0147_asistan_oneri_kaydi`, § 1.20) |
 | Sohbete eklenen fiş fotoğrafı (§ 1.13): veri bloğu, kart uyarıları (saf) | `src/lib/assistant/receipt.ts` |
+| Asistanın önerisi (§ 1.20): öneri bağlanan işlemler, önerinin kimliği, günlük sınır, 7 günlük susturma, sohbete düşen mesajlar (saf) | `src/lib/assistant/oneri.ts`; içgörünün taslağı `src/lib/calc/icgoruler.ts` (`fiyatOnerisi`) |
+| Önerinin kaydı, seçimi ve kartının açılması (yazma eylemi çağırmaz) | `src/server/asistan-onerisi.ts`; düğmelerin eylemleri `src/server/actions/asistan-onerisi.ts` |
+| Önerinin şeridi ve sohbete düşüşü | `src/components/panel/assistant/oneri-seridi.tsx`, `assistant-inbox.ts` |
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi) |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı) |
 
 ---
 
@@ -552,6 +555,56 @@ değişmez). Var olan kartların davranışı ve yöneticinin kartları değişm
     (müdüre sesli sekme ayrı adım; ASISTAN-SES.md › Ekran). Karşılama ve öneri düğmeleri müdürün işleri.
 - Ses kanalına araç eklenmedi (`ASLA_VERILMEYEN`).
 
+### 1.20 Asistanın önerisi (Asistan 2, AS1-7)
+Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.8. Genel bakış'ın İçgörüler kartındaki bir içgörü, bir işlem
+sözleşmesine bağlı girdi taslağı taşıyabilir (`Icgoru.oneri`: işlem, girdi, tek satır metin ve dayanağı; docs/ICGORULER.md ›
+Asistanın önerisi). Yeni araç yok; var olan kartların davranışı, asistanın araçları ve istemi değişmedi.
+
+- **Yalnız sözleşmesi olan işleme bağlanır** (`src/lib/assistant/oneri.ts` › `ONERI_ISLEMLERI`; test sözleşme listesinde
+  olduğunu denetler). Bugün tek işlem: ürün maliyeti içgörüleri (maliyet oranı artan ürünler, marjı hedefin altına inen
+  ürünler) `urun_fiyati_degistir` taslağı taşır. Taslak listenin sırasıyla (en çok etkilenen önce) fiyatı motorun önerdiğinin
+  altında kalan ilk ürünündür: "Latte M fiyatı 85 ₺ → 95 ₺". Önerilen fiyat motorun kendisinin (`price-impact.ts` ›
+  `productImpacts`'ın `suggestedPrice`'ı: hedef maliyet oranını tutturan fiyat ile zammı fiyata yansıtan fiyatın küçüğü;
+  Ürünler'deki zam uyarısının önerdiği); burada fiyat hesaplanmaz. "Şimdilik böyle kalsın" denen, maliyet oranı hedefin
+  altında kalan ya da fiyatı zaten önerilenin üstünde olan üründe öneri yok. **Zayi (fire) içgörüsüne öneri bağlanmaz:**
+  yazılacak bir şey önermez, bağlantısı Zayi ve ikram ekranıdır (bilgi). Ürünün fiyatı yalnız ana para birimindeki şubenin
+  okumasında alınır (şubenin profili: para birimi; ürün fiyatı kartı Türkiye'nin menüsünü değiştirir); yabancı para birimli
+  şubede ürün maliyeti içgörüsü zaten yok.
+- **Ekran:** içgörünün altında "Asistanın önerisi" şeridi: tek satır taslak, "Kartı aç" ve "Kapat" (dokunma alanı 44 px).
+  Bugün'ün kısa hâlinde şerit yok. Yalnız yönetici görür ve yalnız asistan açıkken (`ASISTAN_KAPALI` iken şerit çizilmez).
+- **Kartı aç:** model çağrılmaz. Sunucu öneriyi yeniden denetler (sözleşmenin girdi şeması, susturma, günün sınırı) ve
+  taslağın motorun BUGÜNKÜ önerisi olduğuna bakar: kapsamdaki ana para birimli şubelerin modelinde, İçgörüler'in yoluyla
+  (zam etkisi › `urunEtkisiOf` › `fiyatOnerisi`; hesap yok), aynı ürün ve boy için aynı tutar önerilmeli. Sayfa açıkken
+  fiyat ya da maliyet değiştiyse (başka biri fiyatı önerinin üstüne çıkardı, "böyle kalsın" dendi, motor başka tutar
+  öneriyor) kart açılmaz: "Öneri güncel değil … Sayfayı yenileyin". Kart sözleşmenin kendi yoluyla açılır (`plan.ts` ›
+  `planOp`: önizleme salt okur, para etkisi motorla, rol sözleşmeden). Kart asistanın sohbetine düşer: kullanıcının dokunuşu
+  bir soru satırı olarak, asistanın önerisi kartıyla; sohbetin metni sunucunun yeniden kurduğu taslağındır (güncel fiyatla),
+  tarayıcınınki değil. Kartın üstünde "Asistanın önerisi" etiketi (ekran okuyucuya "Asistanın önerisi, onay kartı").
+  Sohbetin geçmişinde kartın satırı öteki kartlarınki gibi "[Onay kartı: … — durum" ile başlar, sonunda "; asistanın
+  önerisi]" yazar: asistan sonraki turda kartı bilir, netleştirme kuralları (`ambiguity.ts`: ücretin ve ay bazlı ayarın
+  ZORUNLU kapsam sorusu "son onay kartından sonraki sözlere" bakar) onu da kart sayar. Kullanıcı kartı onaylar, vazgeçer ya
+  da sohbette başka bir fiyat yazar (asistan yeni kart hazırlar). Kart açılamıyorsa (fiyat zaten o, ürün bulunamadı)
+  önizlemenin kendi metni şeritte görünür.
+- **Asistan onaysız yazmaz:** "Kartı aç" yalnız bekleyen plan satırını (`assistant_ops`, 10 dakika) ve kişinin öneri kaydını
+  yazar. Ürünün fiyatı yalnız kartın Onayla'sında değişir, asıl eylemin (`products.ts:updateProductPrice`) kendi yetki, görülen
+  fiyat ve site denetimleriyle, işlem geçmişine "asistan aracılığıyla" (§ 1.4–1.6). Asistan yetki genişletmez: öneri yalnız
+  yöneticinin, kart yöneticinin işlemi.
+- **Sınır ve susturma:** kişi başına günde en çok 3 farklı öneri (gösterildiği iş günü sayılır; aynı öneri gün içinde yine
+  görünür). "Kapat"a ya da kartında Vazgeç'e basılan öneri 7 gün gelmez; önerinin kimliği işlem ve konudur (ürün ve boy),
+  tutar değişse de susturma sürer. Kartı onaylanan öneri de 7 gün gelmez: zammı fiyata yansıtan fiyat (motorun "zammın
+  payı", `price-impact.ts` › `keepPrice`) ürünün bugünkü fiyatından kurulur; fiyat önerilene çıkınca motor aynı zam için
+  5 ₺ yukarısını önerir, öneri aynı dayanakla geri gelirdi. Aynı nedenle öneri gösterildikten sonra ürünün fiyatı başka
+  yoldan değişirse de (sohbette istenen başka fiyatın kartı, aynı gün açılan eski öneri kartı, Ürünler, Fiyatlar, site) öneri
+  değişiklikten sonra 7 gün gelmez ("Bu ürünün fiyatı öneriden sonra değişti"): değişiklik satış fiyatı geçmişinden
+  (`product_prices`; fiyatı yazan her yol satır düşer) okunur, yeni hesap ve göç yok. Öneri gösterilmeden önceki fiyat
+  değişikliği susturmaz (öneri yeni fiyattan kurulmuştur). Süresi dolan ya da yazılamayan (yapılamadı) kart susturmaz.
+  Kayıt `assistant_suggestions` (göç `0147_asistan_oneri_kaydi`, yalnız ekleme): kişiye bağlı, şube sütunu yok (şubenin dışa
+  aktarması ve kalıcı silmesi dokunmaz), kişi silinince satırları da silinir, yedekte bütün tablolar gibi dosyaya girer.
+  Kişinin kaydı kilitle yazılır (iki sekme sınırı aşmasın). Kayıt okunamazsa öneriler düşer, içgörüler kalır.
+- **Düğmelerin eylemleri** `asistanOnerisiniAc`, `asistanOnerisiniKapat` (`src/server/actions/asistan-onerisi.ts`,
+  `requireAdmin`) asistanın araçları değildir, model onları çağıramaz (§ 4, tablonun dışında).
+- **Ses kanalı değişmedi:** sesli asistana yazma aracı eklenmedi (`ASLA_VERILMEYEN`); öneri yalnız ekranda.
+
 ---
 
 ## 2) "Uygula" araçları
@@ -767,6 +820,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Genel ayarlar, FIFO başlangıcı, bordro ayarları (saveSettings, saveStockValuationStart, savePayrollSettings) | Geçmiş aylar dahil bütün hesapları değiştirir. | /panel/ayarlar#oranlar, #stok, #bordro | "Ayarlar › Oranlar › alan › Kaydet". Ay bazlı tek genel ayar (KDV, POS komisyonu, kartlı oran, fire, yemek kartı, alış KDV'leri) asistanın kartıyla: **aylik_ayar_degistir** (§ 1.19; "şu aydan itibaren" ya da "yalnız bu ay"). Öteki alanlar, FIFO ve bordro ayarları ekrandan. |
 | Şirket tipi (saveCompanyType) | Vergi ekranının kâr ve geçici vergi kartlarını ve vergi takvimini değiştirir; asistan vergi rakamı üretmez, ekrana yönlendirir. | /panel/ayarlar#sirket | Ayarlar › Şirket tipi › tipi seçin (limited ve anonimde ilk kez kuruluş sorusu ve kuruluş yılı) › Kaydet. |
 | İşlem geçmişinde eski kayıt arama ve CSV (eskiIslemKayitlari; 21 Aralık 2026) | Yalnız okur, ama kişi adları ve e-postalarıyla bütün denetim kaydını tarar; asistanın okuma araçlarında işlem geçmişi yok, kişi kayıtlarını sohbete taşımaz. Yalnız yönetici. | /panel/ayarlar#gecmis | Ayarlar › İşlem geçmişi › Daha eski kayıtlar › aralık (en çok 366 gün), tür, kişi ve arama › Ara; Daha fazla; Görünen listeyi CSV indir. |
+| Ayı kapatmadan önce ayın açık işleri (periodPrecheck; 21 Aralık 2026) | Yalnız okur, ama "Ayı kapat" penceresinin parçasıdır: ayı kapatmak o ayın kayıtlarını kilitler ve stok sayımını kesinleştirir (ay yeniden açılsa da geri alınmaz); asistan ayı kapatmaz. Yalnız yönetici. | /panel/ayarlar#donem | Ayarlar › Dönem kapanışı › kapatılacak ay › Ayı kapat › pencerede "Kapatmadan önce" listesi (şube şube, sayım en üstte); satırın bağlantısıyla eksiği tamamlayın, sonra Ayı kapat ya da Yine de kapat. |
 | AsilPOS gününü sil (deleteAsilposDay) | Silme ve şifre onayı. | /panel/ayarlar#asilpos › Durum ve onarım | 409 z_conflict'te: "Bu günün AsilPOS kaydını sil" › parola › AsilPOS'ta Kasa › Geçmiş günler › Z raporu › Gönder (`ASILPOS_RESEND_HINT`). |
 | Şube aç/düzenle/kapat/sil (createBranch, updateBranch, deleteBranch, moveBranchToTrash, restoreBranch, purgePreview, purgeBranch) | Yapısal ayar, kalıcı kimlik, POS oranı ve kasa kaynağı. Açmak, kapatmak, silmek, tür ve kasa programı yalnız asıl yöneticide ve yalnız Yönetim konsolunda (28 Kasım 2026, K-C). Kaydı olan şube adı yazılarak Silinenler'e taşınır, oradan geri alınır ya da kalıcı silinir (docs/SUBE.md › Silme ve Silinenler, Kalıcı silme). | /panel/subeler (bağlantı; iş Yönetim konsolunda) | Yönetim konsolu › Şubeler ve kasalar › Yeni şube / şube › Şube işlemleri; ad, açılış günü, POS oranı ve e-posta: ladmin › Şubeler › satır › Kaydet. |
 | Kasayı bilgisayara kur, ilk personel, kasayı serbest bırak (sendBranchInstall, saveBranchStaff, releaseBranchTill) | Bağlantı kasanın eşitleme anahtarını verir, e-postayla gider; PIN'ler; eski kasa bağlantısını kaybeder. Yalnız asıl yönetici, Yönetim konsolunda. | /panel/subeler (bağlantı; iş Yönetim konsolunda) | Yönetim konsolu › Şubeler ve kasalar › şube › Bilgisayara kur / İlk personeli ayarla / Kasayı serbest bırak. |
@@ -807,6 +861,11 @@ verir (türü `haric`).
 | proposeNewProduct, addProposalIngredient | Personel akışı; yönetici için urun_ac ve hammadde_ac var (yinelenen yol). |
 
 
+**Asistanın önerisinin düğmeleri (AS1-7, § 1.20; tablonun dışında):** asistanOnerisiniAc, asistanOnerisiniKapat. İçgörüler
+kartındaki şeridin "Kartı aç" ve "Kapat"ı; kullanıcının dokunuşudur, asistanın aracı değildir. "Kartı aç" yalnız bekleyen onay
+kartını açar (yazım kartın Onayla'sında), "Kapat" yalnız kişinin öneri kaydına yazar. Asistan bunları çağırmaz ve önermez;
+`islem_rehberi`'nde girdi yok (girdi asistanın yanıtını değiştirirdi).
+
 **Mağaza stok belgesi (KP-46a; tablonun dışında):** stokBelgesiAc, stokOkutmalariGonder, stokAdetDuzelt, stokSayiminiBitir, stokBelgesiniTamamla, stokSaymayaDevam, stokSayiminiOnayla, stokBelgesiniIptalEt, stokBelgesiniGeriCek, stokBelgeleriniListele, stokBelgesiniGetir; mağazanın Sayım aç ekranının magazaSayimiAc'i (KP-48a); Bitir penceresinin okutan cihazlar listesi stokSayimCihazlari (KP-48b); mal kabul ve stok çıkışının Tamamla penceresi stokTamamlamaOnizlemesi ve aynı belge numarası uyarısı stokAyniBelgeNo (KP-49); açılış sayımının dosyadan yüklenmesi magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle, magazaSayimDosyalari, magazaSayimDosyasiniGeriAl (KP-48c). Sayım, mal kabul ve çıkış rafta barkod okutularak yapılır, onay kasanın farkına
 bakar; asistan okutmaz, onaylamaz, kör sayımı bozacak beklenen miktarı okumaz. Asistan kafeye kurulu: mağaza belgesi onun
 bilgi tabanına ve araçlarına girmez. Bu yüzden `islem_rehberi`'nde `haric` girdisi de yok (girdi kafenin "sayım" sorusunun
@@ -821,7 +880,9 @@ işlem geçmişine adıyla); asistan kafeye kurulu kaldığı için mağazanın 
 ve "Tümü"nün asistan yanıtı değişmez; `npm run asistan:bilgi` bilgi tabanını aynı üretir). Girdi asistan mağazaya açılınca
 yazılır. İçe aktarmanın (KP-21) eylemleri magazaIceAktarmaOnizle, magazaIceAktarmaYenidenOnizle, magazaIceAktarmaUygula,
 magazaIceAktarmaGeriAlOnizle, magazaIceAktarmaGeriAl, magazaIceAktarmaDosyasi; asistan bunları da kullanmaz. Mağazanın
-KDV'si (14 Aralık 2026; Ürünler ekranı ve Şube ayarları) magazaKdvKaydet ile seçilir; asistan bunu da yapmaz.
+KDV'si (14 Aralık 2026; Ürünler ekranı ve Şube ayarları) magazaKdvKaydet ile seçilir; asistan bunu da yapmaz. Stok özeti
+ekranının listeyi tablo dosyası (.xlsx) olarak indiren magazaStokOzetiDosyasi'sı (yalnız okur, yöneticinin dosyasında değer ve alış maliyeti
+var) da aynı nedenle asistana girmez: `islem_rehberi`'nde girdisi yok.
 
 ---
 

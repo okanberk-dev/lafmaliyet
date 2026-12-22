@@ -1,13 +1,15 @@
 /**
  * Telefonun sayım sözlüğü (KP-48a; docs/MAGAZA-STOK.md › Telefonun okutma ucu › Sözlük): sayım açılınca bir kez indirilen
  * barkod → ürün eşlemesi. Okutma satırı sunucuyu beklemeden çizilir; eşleşmeyen barkod "bilinmeyen" görünür ve yine olay olarak
- * gönderilir. Sözlükte stok, beklenen ve fiyat YOK (kör sayım).
+ * gönderilir. Eşleme sunucununkiyle aynı kural: önce tam eşitlik, yoksa denk biçim yalnız tek ürün çıkarsa (`denkBul`; 12
+ * haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E). Sözlükte stok, beklenen ve fiyat YOK (kör sayım).
  *
  * Bölüm sayımının kategori ağacı da burada (Sayım aç ekranı; yollar KP-20 kataloğunun kategori yollarıdır).
  *
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
+import { denkBul } from "../gs1";
 import { KATEGORI_AYRACI } from "./katalog";
 import { adetleSayilir, okutmaBarkodu } from "./stok-belgesi";
 
@@ -47,10 +49,13 @@ export class SayimSozlugu {
     return this.byId.size;
   }
 
-  /** Okutulan koddan ürün: sunucunun eşlemesiyle aynı normalleştirme (okutmaBarkodu) */
+  /**
+   * Okutulan koddan ürün: sunucunun eşlemesiyle aynı normalleştirme (okutmaBarkodu) ve aynı kural (önce tam eşitlik, yoksa
+   * denk biçimden yalnız tek ürün: `denkBul`)
+   */
   bul(kod: string | null | undefined): SozlukUrunu | null {
     const k = okutmaBarkodu(kod);
-    return k ? (this.byBarkod.get(k) ?? null) : null;
+    return k ? denkBul(k, (x) => this.byBarkod.get(x)) : null;
   }
 
   urun(id: number | null | undefined): SozlukUrunu | null {

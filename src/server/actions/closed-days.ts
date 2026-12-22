@@ -14,7 +14,7 @@ import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { markClosedDayCore, proposeClosedDay, reviewClosedDayCore } from "@/server/closed-day-requests";
 import { getDb, schema as s } from "@/server/db";
 import { fetchSiteDayCounts } from "@/server/site-sales/sync";
-import { pushNewRequest } from "@/server/staff-requests/push";
+import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zOptText } from "./util";
@@ -84,6 +84,7 @@ export async function reviewClosedDay(input: z.input<typeof reviewInput>) {
         await assertMonthOpen(tx, req?.day);
       },
     });
+    pushDecision(out.request);
     const note = out.request.reviewNote ? ` · not: ${out.request.reviewNote}` : "";
     await logActivity(
       me,
@@ -117,6 +118,8 @@ export async function markClosedDay(input: z.input<typeof markInput>) {
     const { branchId, ...d } = markInput.parse(input);
     const till = await formTillBranch(branchId);
     const out = await withBranchScope(till, () => markClosedDayCore(getDb(), asActor(me, opsLevel(me.role)), d, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, d.date) }));
+    // Günün bekleyen bildirimleri onaylandı: bildirenlere sonucu
+    for (const id of out.approved) pushDecision({ id, status: "approved" });
     if (out.created) await logActivity(me, "Kapalı gün işaretlendi", [longDateTR(d.date), d.note].filter(Boolean).join(" · "));
     refresh();
     return { created: out.created };

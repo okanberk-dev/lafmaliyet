@@ -342,6 +342,10 @@ Cuma gününe kadar
   iadeler" altında yazar, havale açıklamasına girmez.
 - IBAN girilmemişse metinde "IBAN: (girilmemiş)" yazar ve pencerede uyarı çıkar.
 - "Vergi no:" satırı kartta yazılı numaradır; kartta yoksa (kartsız tedarikçide de) faturalardaki tek numara.
+- **Birden çok tedarikçi birlikte:** Ödemeler › Liste'deki **Ödeme listesi** görünen kalemlerin (ör. Bu hafta) bütün
+  tedarikçilerini tek metinde verir; her tedarikçinin bölümü bu metnin alıcı, IBAN, banka, tutar, açıklama ve satırlarıyla
+  aynıdır (vergi no yazılmaz), kayıt değişmez ([BILDIRIMLER.md](BILDIRIMLER.md) › Ödeme listesi). IBAN'ı eksik
+  tedarikçiler orada uyarıyla, bu sayfaya bağlantıyla listelenir.
 
 ## Bilgiler (Düzenle penceresi)
 

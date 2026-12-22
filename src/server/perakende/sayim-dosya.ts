@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
+import { barkodDenkleri, denkBul } from "@/lib/gs1";
 import { csvCoz, dosyaTuru, ICE_DOSYA_EN_COK, iceDosyaAdi, metinCoz, type OkunanTablo } from "@/lib/perakende/ice-aktarma-dosya";
 import {
   dosyaCihazi,
@@ -186,7 +187,9 @@ async function dosyaOlaylari(ex: Exec, belgeId: number, cihaz: string) {
 
 /**
  * Planın bağlamı: dosyanın barkodlarının ve stok kodlarının ürünleri (şubenin kataloğu, arşivdeki dahil), belgedeki ürün
- * toplamları (bütün olaylar ve bu dosyanınkiler dışındakiler), bölüm sayımının kapsamı, dosyanın önceden yazılmış olayları
+ * toplamları (bütün olaylar ve bu dosyanınkiler dışındakiler), bölüm sayımının kapsamı, dosyanın önceden yazılmış olayları.
+ * Barkod önce tam eşitlikle; tam tutmayan barkod denk biçimiyle (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E) ve
+ * yalnız tek ürün çıkarsa o ürüne bağlanır (`denkBul`; telefonun okutmasıyla aynı kural)
  */
 async function baglamOku(ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[], dosyaOzeti: string, simdi: Date): Promise<SayimPlanBaglami> {
   const u = s.perakendeUrunler;
@@ -197,6 +200,10 @@ async function baglamOku(ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[
   const skular = [...new Set(okunan.filter((x) => x.barkodHam === null && x.sku).map((x) => x.sku!))];
   // Sırayla: yüklemede aynı işlemin bağlantısı
   const barkodlu = await partili(barkodlar, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.barkod, p))));
+  const tamBarkodlar = new Set(barkodlu.map((r) => r.barkod));
+  const denkAranan = barkodlar.filter((x) => !tamBarkodlar.has(x));
+  const denkDegerler = [...new Set(denkAranan.flatMap(barkodDenkleri))];
+  const denkler = new Map((await partili(denkDegerler, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.barkod, p))))).map((r) => [r.barkod!, r]));
   const skulu = await partili(skular, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.sku, p))));
   const toplamlar = await ex
     .select({
@@ -209,8 +216,13 @@ async function baglamOku(ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[
     .groupBy(o.urunId);
   const onceki = await dosyaOlaylari(ex, b.id, cihaz);
   const urun = (r: (typeof barkodlu)[number]): PlanUrunu => ({ id: r.id, ad: r.ad, satisBirimi: r.satisBirimi, kategoriYolu: r.kategoriYolu });
+  const barkodla = new Map(barkodlu.filter((r) => r.barkod).map((r) => [r.barkod!, urun(r)]));
+  for (const k of denkAranan) {
+    const r = denkBul(k, (x) => denkler.get(x));
+    if (r) barkodla.set(k, urun(r));
+  }
   return {
-    barkodla: new Map(barkodlu.filter((r) => r.barkod).map((r) => [r.barkod!, urun(r)])),
+    barkodla,
     skuyla: new Map(skulu.filter((r) => r.sku).map((r) => [r.sku!, urun(r)])),
     mevcut: new Map(toplamlar.map((r) => [r.urunId!, { toplam: Number(r.toplam), baska: Number(r.baska) }])),
     kapsam: b.kapsam === "bolum" ? (b.kapsamKategoriler ?? []) : null,

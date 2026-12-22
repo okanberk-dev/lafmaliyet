@@ -104,7 +104,9 @@ yeteneklerin özeti:
 
 - Toplu gönderim en çok 200 olay; aynı kimlik gönderimde iki kez olamaz; daha önce yazılmış kimlik "yinelenen" sayılır.
 - Barkod okutulan metinden kasanın kuralıyla normalleştirilir ve **belgenin şubesinin** kataloğuyla eşlenir (başka şubenin aynı
-  barkodlu ürünü eşlenmez). Bulunmazsa olay ürünsüz yazılır (bilinmeyen barkod); sayımda bitişi durdurmaz (belgede listelenir),
+  barkodlu ürünü eşlenmez): önce tam eşitlik, yoksa aynı barkodun başka yazımı (12 haneli UPC-A ↔ 13 hane, 14 haneli koli
+  kodu, UPC-E ↔ UPC-A; [BARKOD.md](BARKOD.md) › Aynı barkodun başka yazımı) yalnız tek ürün çıkarsa. İki ürün çıkarsa ya da
+  hiçbiri bulunmazsa olay ürünsüz yazılır (bilinmeyen barkod); okunan ham kod olduğu gibi saklanır; sayımda bitişi durdurmaz (belgede listelenir),
   mal kabulde ve çıkışta tamamlamayı durdurur (o adet stoğa giremezdi): ürün kataloğa eklenip yeniden okutulur ya da okutma geri
   alınır.
 - **Arşivdeki ürün** (kasada satılmayan) sayımda eşlenir ve sayılır (rafta durduğu bilgidir; kasa karşılığı yoksa satırı "kasada
@@ -401,7 +403,9 @@ eşleşmeyen barkod "bilinmeyen" görünür ve yine olay olarak gönderilir. Sö
 Sayım sürerken sözlük eskiyebilir (müdür bilinmeyen barkodu yeni ürüne bağlar): yanıt telefonun sözlüğünde olmayan bir `urunId`
 söylerse, "bilinmeyen" diye çizilen kod ürünle yazılırsa ya da tanınan kod sunucuda bilinmeyen kalırsa (`sozlukEskidiMi`) sözlük
 ETag ile yeniden istenir (en sık 30 sn'de bir); satır ve sayılanlar ürünün adıyla görünür.
-UPC-A / UPC-E ve EAN-13'ün birbirine çevrilmesi yapılmaz: barkod katalogdaki haliyle eşlenir (sunucunun kuralı, `okutmaBarkodu`).
+Sözlük sunucunun kuralıyla eşler (`okutmaBarkodu`, sonra `denkBul`): önce tam eşitlik, yoksa aynı barkodun başka yazımı
+(12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E ↔ UPC-A) yalnız tek ürün çıkarsa; iki ürün çıkarsa "bilinmeyen".
+Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
 
 ### Ölçüm
 
@@ -720,7 +724,8 @@ açılışından önceki an kırpılmaz (kâğıtta sayılıp sonra girilen say�
 Önizleme ve yükleme aynı saf planı kurar (`sayimDosyaPlani`, `src/lib/perakende/sayim-dosya.ts`). Satır geçerli, uyarılı ya da
 sorunlu; nedeni kodla, metni şubenin dilinde, satır başına en çok 5 neden.
 
-- Barkod sayım ekranıyla aynı normalleştirmeyle eşlenir (arşivdeki ürün de). Katalogda yoksa sorun: "Unknown barcode: not in
+- Barkod sayım ekranıyla aynı normalleştirmeyle ve aynı kuralla eşlenir (arşivdeki ürün de; tam tutmazsa aynı barkodun başka
+  yazımı yalnız tek ürün çıkarsa). Katalogda yoksa sorun: "Unknown barcode: not in
   this shop's catalogue" (stok kodunda "Unknown SKU…"). Tablo programının sayıya çevirdiği kod (bilimsel gösterim) ve 80
   karakterden uzun barkod sorun.
 - Adetle sayılmayan ürün (metre, kilo) sorun.
@@ -925,8 +930,10 @@ ile ayrı ayrı). Yeniden koşmak için: `createdb <boş yerel veritabanı>`, `D
 
 **Sahibe kısa özet.** Mağazada yönetici ve müdür, menüde Stok'un altındaki **Stok özeti**'nden kasanın en son bildirdiği stoğu
 görür: kaç ürün kaldı, hangileri tükendi, hangileri eksiye düştü, son sayım ne zaman yapıldı, açılış sayımı yapıldı mı. Stoğun
-alış maliyetiyle değeri yalnız yöneticiye görünür. Personel ekranı açamaz (sayım kör kalır). Kafede ve "Tümü"de ekran yok;
-Tuzla ve Marina değişmedi.
+alış maliyetiyle değeri yalnız yöneticiye görünür. Başlıktaki **Listeyi indir** ekrandaki listeyi (seçili süzgeç ve aramayla,
+bütün sayfalar) tablo dosyası (.xlsx) olarak indirir: tükenenler tedarikçiye ya da merkeze gönderilir, eksiye düşenler rafta denetlenir;
+değer ve alış maliyeti sütunları yalnız yöneticinin dosyasındadır. Personel ekranı açamaz (sayım kör kalır). Kafede ve "Tümü"de
+ekran yok; Tuzla ve Marina değişmedi.
 
 ### Adres ve kapı
 
@@ -934,7 +941,8 @@ Tuzla ve Marina değişmedi.
 yönetici ve müdür; personel proxy'de kendi ana ekranına döner (`MAGAZA_YONETIM_PATHS`'te; sayfa da `requireCan` ister).
 "Tümü", kafe şubesi, stoğu kapalı mağaza ve şubesiz hesap tek cümlelik boş durum alır; bu durumlarda mağaza tablolarına sorgu
 gitmez. Veri katmanı `stokOzetiEkrani` (`src/server/perakende/stok-ozeti.ts`) aynı kapıyı yeniden kurar: `stok.onay`, katalog
-kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran yalnız okur; sunucu eylemi yok.
+kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran yalnız okur; tek sunucu eylemi listeyi indirmektir
+(`magazaStokOzetiDosyasi`, aşağıda) ve o da yazmaz.
 
 ### Ne gösterir
 
@@ -958,9 +966,42 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 ### Süzgeç, arama, sayfa
 
 Süzgeç (tümü, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır, yanıtta
-yalnız sayfanın satırları. Arama adda geçen (büyük küçük harf ve ı/İ ayırmaz), barkodda tam, stok kodunda baştan eşleşir;
+yalnız sayfanın satırları. Arama adda geçen (büyük küçük harf ve ı/İ ayırmaz), barkodda tam ya da aynı barkodun başka yazımıyla
+(12 haneli UPC-A 13 haneli kaydı bulur), stok kodunda baştan eşleşir;
 bilinmeyen ürün kimliğiyle (`#123`) bulunur. Sıra: ada göre (şubenin dili), bilinmeyen ürünler sonda. Telefonda (320 px) satırlar
 kart, sayaçlar iki sütun; 768 px ve üstünde dört sütun. Metinler iki dilde (`src/lib/perakende/stok-ozeti-metin.ts`).
+
+### Listeyi indir
+
+Başlıkta **Listeyi indir** / **Download list** (`src/components/magaza/stok-ozeti-indir.tsx`; 44 px düğme). Özet varken ve
+süzgeçte en az bir ürün varken görünür. Ekranın o anki süzgecini (tümü, tükenen, eksi), aramasını ve sekmesini (gerçek ya da
+deneme) alır; sayfalara bölünmez, bütün satırlar tek dosyada.
+
+- **Yol:** sunucu eylemi `magazaStokOzetiDosyasi` (`src/server/actions/magaza-stok-ozeti.ts`; kapı `requireCan("stok.onay")`,
+  kişi oturumdan) → veri katmanı `stokOzetiDosyasi` (`src/server/perakende/stok-ozeti.ts`). Kapı, okuma, hesap ve süzgeç
+  ekranla ortaktır (`stokOzetiOku`; süzgeç kodu tek yerde): yalnız sayfa sınırı kalkar, son sayım ve açılış okunmaz. Dosyayı
+  sunucu yazar (`src/lib/perakende/stok-ozeti-kitap.ts`, exceljs), eylem base64 döndürür, düğme tarayıcıda indirir (içe
+  aktarmanın indirmesiyle aynı kalıp; dosya yazıcısı istemciye gitmez). Uç (`route.ts`) yok; bu yüzden
+  `src/lib/cikti-para.ts`'te `dosya:` kaydı da yok.
+- **Kapı:** personel ve şubesiz hesap, başka mağazanın müdürü, "Tümü", kafe şubesi (mağaza tablosuna sorgu gitmez) ve stoğu
+  kapalı mağaza ekrandaki cümleyle reddedilir. Özet yoksa "Kasa henüz stok özeti göndermedi: indirilecek liste yok".
+- **Sınır:** en çok 20.000 satır (`STOK_DOSYA_EN_COK`). Süzgeç ve aramadan sonra liste daha uzunsa dosya kesilmez, indirme
+  "Liste 20.000 satırdan uzun: indirmek için süzgeçle ya da aramayla daraltın" diye reddedilir.
+- **Sayfa düzeni:** tek sayfa ("Stok özeti" / "Stock summary"). İlk satır neyin listesi olduğunu söyler (şube, süzgeç, arama,
+  ürün sayısı); deneme sekmesinde "DENEME KİPİ: kasanın deneme kipindeki özeti, gerçek stok değildir" diye başlar (İngilizce
+  mağazada "TRAINING MODE"). İkinci satır başlıklar (kalın, dondurulmuş, süzgeçli), sonra ürünler ekrandaki sırayla.
+- **Sütunlar:** ürün (bilinmeyen ürün "Bilinmeyen ürün (#kimlik)"), nitelikler, barkod, stok kodu (ikisi Metin biçiminde),
+  miktar (sayı), birim, durum (Stokta, Tükendi, Eksiye düştü), özetin anı (şubenin saat diliminde `YYYY-AA-GG SS:DD`).
+  Yalnız yöneticide ayrıca **Değer (para birimi)** ve **Alış maliyeti (para birimi)**: ekrandaki değerle aynı (tükenen 0,
+  eksi "Değere katılmaz", maliyetsiz "Maliyet yok"), sayı hücresi, şubenin para biriminde ve kesriyle (KES tam şilin); para
+  dönüşümü yok. Müdürün dosyasında bu iki sütunun başlığı da hücresi de yoktur ve müdürün sorgusu `alis_maliyeti`'ni okumaz
+  (`maliyetGorur`; ekranla aynı yol).
+- **Dil ve ad:** başlıklar şubenin dilinde (`src/lib/perakende/stok-ozeti-metin.ts`). Dosya adı şube ve bugünün tarihi
+  (şubenin saat diliminde): `<şube>-stok-ozeti-YYYY-AA-GG.xlsx` (İngilizce `-stock-summary-`); deneme sekmesinde
+  `-stok-ozeti-deneme-` (`-stock-summary-training-`).
+- **Ölçüm** (yerel Postgres, paylaşılan makine, 21 Ara): 20.001 ürünlü mağazada eksi süzgecinin 4.617 satırlık dosyası
+  (yönetici, değerle) okuma dahil ~0,75 sn, ~200 KB. Sınırdaki 20.000 satırlık dosyanın yazımı ~3,4 sn, ~1 MB (eylemin
+  yanıtı base64 ile ~1,4 MB; Vercel'in 4,5 MB yanıt sınırının altında).
 
 ### Menü
 
@@ -984,9 +1025,18 @@ kapalı mağaza), gerçek özet, bilinmeyen ürün, değer yalnız yöneticide v
 son sayım ve açılış, 10.000 ürünlük ölçüm). Yetki tablosu, menü ve para sınıfı testleri (`magaza-yetkileri`, `ekran-para`,
 `is-turu-ekranlari`, `hesap-yetki`) yeni satırı içerir. Tarayıcı denemesi bu işte yazılmadı.
 
+Listeyi indir: `tests/magaza-stok-ozeti.test.ts` (yöneticinin dosyasının sütunları ve hücreleri iki dilde, müdürün dosyasında
+değer ve maliyet başlığı ve hücresi yok, süzgeçli ve aramalı liste sayfasız, 20.000 satır sınırı, deneme sekmesinde dosya adı ve
+ilk satır, dosya adının günü şubenin saat diliminde, eylemin kapısı ve düğmenin dosya yazıcısını taşımaması);
+`tests/magaza-stok-ozeti-db.test.ts` (aynı kapılar: personel, şubesiz, başka mağazanın müdürü, "Tümü", kafe şubelerinde mağaza
+tablosuna sorgu yok, stoğu kapalı mağaza; dosyanın satırları ekranın bütün sayfalarının satırları; müdürün sorgusunda alış
+maliyeti yok; özet yokken ret; deneme sekmesinin dosyası; 20.001 satırda ret ve süzgeçle daraltılmış dosyanın ölçümü).
+
 ### Varsayımlar
 
 - Eksi bakiye değere katılmaz, ayrıca sayılır; tükenen ürünün değeri 0.
 - Son sayım ve açılış: onaylanmış ya da uygulanmış, deneme kipinde uygulanmamış sayım.
 - Kasanın stok yarısı (özet gönderimi) henüz canlıda değilse ekran boş durumu gösterir.
-- Ekran yalnız okur; barkod okuyucuyla arama ayrıca bağlanmadı (okuyucu klavye gibi yazar, barkod tam eşleşir).
+- Ekran yalnız okur; barkod okuyucuyla arama ayrıca bağlanmadı (okuyucu klavye gibi yazar; barkod tam ya da aynı barkodun
+  başka yazımıyla eşleşir).
+- İndirilen listenin adındaki tarih indirme günüdür (özetin anı sütunda); dosyada toplam satırı yok (değer sütunu toplanabilir).
