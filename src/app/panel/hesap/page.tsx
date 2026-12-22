@@ -1,31 +1,32 @@
 import { eq } from "drizzle-orm";
-import { Download, KeyRound, MonitorDown, PlugZap, Store, UserRound } from "lucide-react";
+import { Download, KeyRound, Languages, MonitorDown, PlugZap, Store, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { hesapMetin } from "@/app/panel/hesap/hesap-metin";
 import { AsilDots, AsilPosMatrix } from "@/components/brand";
+import { DilKoku } from "@/components/dil/dil-koku";
+import { DIL_ADI, dilMetin } from "@/components/dil/dil-metin";
+import { HesapDili } from "@/components/dil/dil-secimi";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ACCENT_CARD, Skeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { ASIL_EPOSTA_SABIT, isAnaAdminEmail } from "@/lib/asil-yonetici";
+import { isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { twoFactorRequiredFor } from "@/lib/admin-security";
 import { cn } from "@/lib/utils";
 import {
-  ALWAYS_COMPANY_WIDE,
-  BRANCH_VIEW_TITLE,
   branchViewCardState,
   type BranchViewPrefs,
   defaultView,
-  lockedViewLine,
-  VIEW_AREAS,
   viewAreasFor,
 } from "@/lib/branch-view";
-import { ROLES } from "@/lib/constants";
-import { KURULUM_DURUM_ETIKET } from "@/lib/asilpos/kurulum";
-import { UZAKTAN_BEKLENIYOR } from "@/lib/asilpos/uzaktan-anahtari";
+import { authMetin } from "@/lib/auth-metin";
+import { istekDiliCoz, type Dil } from "@/lib/dil";
+import { gorunumMetin } from "@/lib/gorunum-metin";
+import { rolMetin } from "@/lib/rol-metin";
 import { installForAccount, uzaktanAnahtariBekliyor } from "@/server/asilpos/kurulum";
 import { sortBranches } from "@/lib/branches";
 import { kapsamliMi, kapsamMetni } from "@/lib/yonetici-kapsami";
@@ -33,32 +34,43 @@ import { type CurrentUser, requireUser } from "@/server/auth/dal";
 import { staffBranchLock, userBranchView } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { loadMyConnections } from "@/server/mcp/connections";
 
 import { BranchViewCard, type BranchViewRow } from "./branch-view-card";
 import { ConnectionsCard } from "./connections";
 import { InstallAppCard } from "./install-app";
 import { AccountAvatar, PasswordForm, ProfileForm } from "./password-form";
-import { sessionsNote } from "./session-note";
+import { oturumNotuOf } from "./session-note";
 import { SessionsCard } from "./sessions";
 import { TwoFactorCard } from "./two-factor";
 
-export const metadata: Metadata = { title: "Hesabım" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => hesapMetin(dil).baslik);
 
 export default function AccountPage() {
   return (
     <div className="mx-auto w-full max-w-2xl">
-      <PageHeader title="Hesabım" path="/panel/hesap" description="Bilgileriniz, giriş parolanız ve iki adımlı doğrulama." />
       <Suspense fallback={<AccountSkeleton />}>
-        <Account />
+        <DilKoku>
+          <Baslik />
+          <Account />
+        </DilKoku>
       </Suspense>
     </div>
   );
 }
 
+async function Baslik() {
+  const dil = await istekDili();
+  const m = hesapMetin(dil);
+  return <PageHeader title={m.baslik} path="/panel/hesap" description={m.aciklama} dil={dil} />;
+}
+
 function AccountSkeleton() {
   return (
+    // dil-sabit: iskelet önceden çizilir, kişiyi bilmez
     <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4 lg:space-y-6">
+      <Skeleton className="h-[72px] rounded-card" />
       <Skeleton className="h-[320px] rounded-card" />
       <Skeleton className="h-[280px] rounded-card" />
     </div>
@@ -69,12 +81,13 @@ function AccountSkeleton() {
  * Hesabım › Şube görünümü kartının verisi (docs/SUBE.md › Şube ayrımı; kural `branchViewCardState`): tek şube açıkken
  * ve para ekranı olmayan rolde yok, şubesine kilitli hesapta tek satır, öteki hesapta rolün ekranlarının satırları
  */
-async function loadBranchView(user: CurrentUser): Promise<{ kind: "kilitli"; line: string } | { kind: "kart"; rows: BranchViewRow[]; prefs: BranchViewPrefs } | null> {
+async function loadBranchView(user: CurrentUser, dil: Dil): Promise<{ kind: "kilitli"; line: string } | { kind: "kart"; rows: BranchViewRow[]; prefs: BranchViewPrefs } | null> {
+  const g = gorunumMetin(dil);
   // Şubelerle sınırlı yönetici: tek satır, gördüğü şubelerin adları (docs/ROLLER.md › Şubelerle sınırlı yönetici)
   if (kapsamliMi(user)) {
     const S = user.subeKapsami ?? [];
     const adlar = sortBranches((await listBranches()).filter((b) => S.includes(b.id))).map((b) => b.name);
-    return { kind: "kilitli", line: kapsamMetni("tr", "HESABIM", adlar) };
+    return { kind: "kilitli", line: kapsamMetni(dil, "HESABIM", adlar) };
   }
   const [branches, lock, prefs] = await Promise.all([listBranches(), staffBranchLock(), userBranchView()]);
   const locked = lock !== null || user.role === "manager";
@@ -82,25 +95,38 @@ async function loadBranchView(user: CurrentUser): Promise<{ kind: "kilitli"; lin
   if (state === "yok") return null;
   if (state === "kilitli") {
     const name = branches.find((b) => b.id === (lock ?? user.branchId))?.name;
-    return name ? { kind: "kilitli", line: lockedViewLine(name) } : null;
+    return name ? { kind: "kilitli", line: g.kilitli(name) } : null;
   }
   const rows = viewAreasFor(user.role).map((area): BranchViewRow => {
-    const { label, help, modes, firmOnly } = VIEW_AREAS[area];
+    const { label, help, modes, firmOnly } = g.alan[area];
     return { area, label, help, modes, firmOnly, fallback: defaultView(area) };
   });
   return { kind: "kart", rows, prefs };
 }
 
 async function Account() {
+  const dil = await istekDili();
+  const m = hesapMetin(dil);
+  const a = authMetin(dil).hesap;
+  const ASIL_EPOSTA_SABIT = a.asilEpostaSabit;
+  const ALWAYS_COMPANY_WIDE = gorunumMetin(dil).herZaman;
+  const g = gorunumMetin(dil);
+  const sessionsNote = oturumNotuOf(dil);
+  const d = dilMetin(dil);
+  const k = authMetin(dil).kurulum;
+  const kurulum = { bekliyor: k.bekliyor, kuruldu: k.kuruldu, "suresi-doldu": k.sureDoldu, iptal: k.iptal };
   // Kişinin kendi hesabı: şubelerle sınırlı yöneticiye de açık ("kendi")
   const user = await requireUser("kendi");
+  // Seçim yokken kişinin göreceği dil; şubesi İngilizce olup ekranları henüz çevrilmemiş kişiye ne zaman değişeceği de yazılır
+  const varsayilan = istekDiliCoz({ ...user, locale: null });
+  const varsayilanSonra = Boolean(user.evDili) && user.evDili !== varsayilan;
   // Bağlı uygulamalar (Claude bağlantısı) yalnız yöneticide; okunamazsa sayfanın geri kalanı yine açılır
   const [[security], connections] = await Promise.all([
     getDb().select({ totpEnabled: s.users.totpEnabled, recoveryCodes: s.users.recoveryCodes }).from(s.users).where(eq(s.users.id, user.id)).limit(1),
     // Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12)
     // yönetici-kapsamı: kapali Claude bağlantısı
     user.role === "admin" && !kapsamliMi(user)
-      ? loadMyConnections(user.id).catch((e) => {
+      ? loadMyConnections(user.id, dil).catch((e) => {
           console.error("Bağlı uygulamalar okunamadı", e);
           return null;
         })
@@ -113,7 +139,7 @@ async function Account() {
   // Mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır: o tanımlanana dek uzaktan yönetim vaat edilmez
   const uzaktanBekliyor = install ? await uzaktanAnahtariBekliyor(getDb(), install.branchId).catch(() => false) : false;
   // Şube görünümü okunamazsa kart çizilmez; sayfanın geri kalanı açılır
-  const branchView = await loadBranchView(user).catch((e) => {
+  const branchView = await loadBranchView(user, dil).catch((e) => {
     console.error("Şube görünümü okunamadı", e);
     return null;
   });
@@ -135,22 +161,22 @@ async function Account() {
             {/* Uzun ad ve e-posta telefonda kesilmez, alt satıra geçer */}
             <div className="min-w-0 max-w-full">
               <p className="font-asil text-2xl leading-8 tracking-[-0.02em] text-balance break-words text-ink">
-                <span className="sr-only">Ad: </span>
+                <span className="sr-only">{m.adSr} </span>
                 {user.name}
               </p>
               <p className="text-sm break-all text-ink-mute">
-                <span className="sr-only">E-posta: </span>
+                <span className="sr-only">{m.epostaSr} </span>
                 {user.email}
               </p>
               <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs leading-4 font-medium text-ink ring-1 ring-white/15 ring-inset">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
-                <span className="sr-only">Rol: </span>
-                {ROLES[user.role]}
+                <span className="sr-only">{m.rolSr} </span>
+                {rolMetin(dil)[user.role]}
               </p>
             </div>
           </div>
         </div>
-        <CardHeader icon={<UserRound />} title="Hesap bilgileri" description="Giriş yaparken bu e-postayı kullanırsınız." />
+        <CardHeader icon={<UserRound />} title={m.bilgi.baslik} description={m.bilgi.aciklama} />
         <CardContent>
           <ProfileForm name={user.name} email={user.email} emailLocked={isAnaAdminEmail(user.email) ? ASIL_EPOSTA_SABIT : null} />
         </CardContent>
@@ -159,42 +185,55 @@ async function Account() {
         <Card id="asilpos" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
           <CardHeader
             icon={<MonitorDown />}
-            title="AsilPOS kurulumu"
-            description={`Şubenizin kasa bilgisayarına AsilPOS'u bu bağlantıyla kurun; kasa ${uzaktanBekliyor ? "şubeye ve gün sonuna" : "şubeye, gün sonuna ve uzaktan yönetime"} kendiliğinden bağlanır.`}
+            title={m.kurulum.baslik}
+            description={m.kurulum.aciklama(uzaktanBekliyor ? m.kurulum.gunSonu : m.kurulum.uzaktan)}
           />
           <CardContent className="space-y-3 text-sm">
-            <Badge tone={install.durum === "kuruldu" ? "green" : install.durum === "bekliyor" ? "blue" : "gray"}>{KURULUM_DURUM_ETIKET[install.durum]}</Badge>
-            {uzaktanBekliyor ? <p className="text-ink-soft">{UZAKTAN_BEKLENIYOR}; satış ve gün sonu etkilenmez. Anahtarı asıl yönetici tanımlar.</p> : null}
+            <Badge tone={install.durum === "kuruldu" ? "green" : install.durum === "bekliyor" ? "blue" : "gray"}>{kurulum[install.durum]}</Badge>
+            {uzaktanBekliyor ? <p className="text-ink-soft">{a.uzaktanBekleniyor}{m.kurulum.etkilenmez}</p> : null}
             {install.link ? (
               <>
-                <p className="text-ink-soft">Bağlantıyı kasa bilgisayarında açın, inen dosyaya (AsilPOS-Kur) çift tıklayın ve Windows izin sorunca Evet deyin. Tek kurulumluktur.</p>
+                <p className="text-ink-soft">{m.kurulum.nasil}</p>
                 <ButtonLink href={install.link} prefetch={false}>
-                  <Download className="size-4" aria-hidden="true" /> AsilPOS&apos;u indir
+                  <Download className="size-4" aria-hidden="true" /> {m.kurulum.indir}
                 </ButtonLink>
               </>
             ) : (
               <p className="text-ink-soft">
-                {install.durum === "kuruldu" ? "Kasa kuruldu ve şubeye bağlandı." : "Bağlantı artık geçerli değil; yenisi için yöneticiye yazın."}
+                {install.durum === "kuruldu" ? m.kurulum.kuruldu : m.kurulum.gecersiz}
               </p>
             )}
           </CardContent>
         </Card>
       ) : null}
+      {/* Dil: herkesin kendi seçimi (docs/DIL.md); kimse seçmezse bugünkü kural */}
+      <Card id="dil" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
+        <CardHeader icon={<Languages />} title={d.dil} description={d.kart} />
+        <CardContent className="space-y-3">
+          <HesapDili deger={user.locale ?? null} />
+          <p className="text-[13px] leading-5 text-ink-mute">
+            {d.varsayilanNe(DIL_ADI[varsayilan])}
+            {varsayilanSonra ? ` ${d.varsayilanSonra}` : ""}
+          </p>
+          {dil === "en" ? <p className="text-[13px] leading-5 text-ink-mute">{d.kalanTurkce}</p> : null}
+        </CardContent>
+      </Card>
       {branchView ? (
         // Çipin "Hesabım › Şube görünümü" bağlantısı buraya getirir
         <Card id="sube-gorunumu" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
           {branchView.kind === "kart" ? (
             <BranchViewCard rows={branchView.rows} prefs={branchView.prefs} always={ALWAYS_COMPANY_WIDE} />
           ) : (
-            <CardHeader icon={<Store />} title={BRANCH_VIEW_TITLE} description={branchView.line} />
+            <CardHeader icon={<Store />} title={g.baslik} description={branchView.line} />
           )}
         </Card>
       ) : null}
       <Card>
         <CardHeader
           icon={<KeyRound />}
-          title="Parola değiştir"
-          description={`En az 8 karakter; kolay tahmin edilen parolalar (12345678, kafenin adı, e-postanız) kabul edilmez. ${sessionsNote(claude, "Değişince")}`}
+          title={m.parola.baslik}
+          // dil-sabit: cümlenin adı (session-note.ts)
+          description={m.parola.aciklama(sessionsNote(claude, "Değişince"))}
         />
         <CardContent>
           <PasswordForm email={user.email} />
@@ -214,9 +253,9 @@ async function Account() {
             <ConnectionsCard rows={connections.rows} calls={connections.calls} mcpUrl={connections.mcpUrl} />
           ) : (
             <>
-              <CardHeader icon={<PlugZap />} title="Bağlı uygulamalar" />
+              <CardHeader icon={<PlugZap />} title={m.bagli.baslik} />
               <CardContent>
-                <Notice tone="bad" size="sm" title="Bağlı uygulamalar okunamadı; sayfayı yenileyin" />
+                <Notice tone="bad" size="sm" title={m.bagli.okunamadi} />
               </CardContent>
             </>
           )}

@@ -5,7 +5,10 @@ import { useSearchParams } from "next/navigation";
 import { useActionState, useState } from "react";
 
 import { AuthError, AuthHeading, authButton, authCard, authLink, FloatingField, FloatingPasswordField } from "@/app/giris/auth-ui";
+import { girisMetin } from "@/app/giris/giris-metin";
 import { CodeStep } from "@/app/giris/login-form";
+import { useMetin } from "@/components/dil/dil-saglayici";
+import { DilAlanlari } from "@/components/dil/dil-secimi";
 import { catchingFormAction } from "@/components/ui/action-error";
 import { Notice } from "@/components/ui/notice";
 import { PAROLA_YENILENDI } from "@/lib/yonetim-host";
@@ -22,6 +25,7 @@ const giris = catchingFormAction(yonetimGirisAction, (fd: FormData) => ({ email:
 const kod = catchingFormAction(yonetimKodAction);
 
 export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum: string; ladminGiris: string }) {
+  const m = useMetin(girisMetin);
   const params = useSearchParams();
   const expired = params.get("oturum") === "bitti";
   const yenilendi = params.get("parola") === PAROLA_YENILENDI;
@@ -30,7 +34,7 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
   const [left, setLeft] = useState<YonetimGirisState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const codeStep = state.step === "totp" && left !== state;
-  const error = codeStep ? null : left === state ? notice : (state.error ?? (expired && !state.email ? "Oturumunuz sona erdi, yeniden giriş yapın." : null));
+  const error = codeStep ? null : left === state ? notice : (state.error ?? (expired && !state.email ? m.oturumBitti : null));
 
   function back(message?: string) {
     setLeft(state);
@@ -42,28 +46,29 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
     <div data-component="yonetim-giris" className={authCard}>
       {codeStep ? (
         <>
-          <AuthHeading title="İki adımlı doğrulama" subtitle="Son bir adım kaldı." />
+          <AuthHeading title={m.kod.baslik} subtitle={m.kod.altBaslik} />
           <CodeStep email={state.email} onBack={() => back()} onExpired={back} verifyAction={kod} />
         </>
       ) : (
         <>
-          <AuthHeading title="Giriş yap" subtitle="Şubeler, kasalar, yöneticiler ve lisans" />
+          <AuthHeading title={m.girisYap} subtitle={m.konsol.altBaslik} />
           <div className="mb-5 flex flex-col gap-1.5 rounded-lg bg-black/[0.04] px-4 py-3 text-[15px] leading-6 text-black/75">
             <p className="flex items-start gap-2.5">
               <ShieldCheck className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
-              <span>Bu adres yalnız asıl yöneticinin.</span>
+              <span>{m.konsol.yalnizAsil}</span>
             </p>
-            <p className="pl-6.5">İlk girişte yeni cihaz e-postası gelebilir.</p>
+            <p className="pl-6.5">{m.konsol.yeniCihaz}</p>
             <p className="flex items-start gap-2.5">
               <KeyRound className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
-              <span>Parolanızı unutursanız parola kurtarma kodlarınızla yenileyebilirsiniz; kodlar Yöneticiler › Parola kurtarma kodları&apos;nda oluşturulur.</span>
+              <span>{m.konsol.unutursaniz}</span>
             </p>
           </div>
           <form action={action} className="flex flex-col gap-5">
-            {yenilendi && !state.error ? <Notice tone="good" size="sm" live="polite" title="Parolanız yenilendi, giriş yapın" text="Açık bütün oturumlarınız kapandı." /> : null}
+            <DilAlanlari />
+            {yenilendi && !state.error ? <Notice tone="good" size="sm" live="polite" title={m.konsol.yenilendi} text={m.konsol.oturumlarKapandi} /> : null}
             <FloatingField
               id="yonetim-email"
-              label="* E-posta"
+              label={m.eposta}
               type="email"
               name="email"
               autoComplete="username"
@@ -74,7 +79,7 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
               required
               defaultValue={state.email}
             />
-            <FloatingPasswordField id="yonetim-password" label="* Parola" name="password" autoComplete="current-password" autoFocus={Boolean(state.email)} required />
+            <FloatingPasswordField id="yonetim-password" label={m.parola} name="password" autoComplete="current-password" autoFocus={Boolean(state.email)} required />
             {error ? (
               <AuthError>
                 {error}
@@ -82,7 +87,7 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
                   <>
                     {" "}
                     <a href={ladminGiris} className={authLink}>
-                      Asil yönetim paneli girişi
+                      {m.konsol.panelGirisi}
                     </a>
                   </>
                 ) : null}
@@ -90,11 +95,11 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
             ) : null}
             <div className="mt-1 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
               <a href={parolaUnuttum} className={`inline-flex min-h-11 items-center self-start text-[15px] ${authLink}`}>
-                Parolamı unuttum
+                {m.unuttum.baslik}
               </a>
               <button type="submit" disabled={pending} className={`${authButton} max-sm:w-full`}>
                 {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-                {pending ? "Giriş yapılıyor…" : "Giriş yap"}
+                {pending ? m.girisYapiliyor : m.girisYap}
               </button>
             </div>
           </form>

@@ -6,9 +6,12 @@ import { cookies, headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 
+import "@/lib/auth-metin";
+
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { evDiliCoz, gecerliDil, iletiDiliCoz, istekDiliCoz, magazaDiliCoz, VARSAYILAN_DIL, type Dil, type KisiDiliGirdisi } from "@/lib/dil";
 import { DIL_CEREZI } from "@/lib/dil/cerez";
+import { cozHata } from "@/lib/dil/hata";
 import { BRANCH_ROLES } from "@/lib/roles";
 import { isYonetimHost } from "@/lib/yonetim-host";
 import { getYonetimUser, oturumDilKisisi } from "@/server/auth/dal";
@@ -53,6 +56,18 @@ export const istekDili = cache(async (): Promise<Dil> => {
   const kisi = await istekKisisi();
   return kisi ? istekDiliCoz(kisi) : girisDili();
 });
+
+/** Eylemin `attempt` dışında döndürdüğü iletinin isteğin dilindeki sözü (src/lib/dil/hata.ts); sonucun biçimi değişmez */
+export async function iletiCevir<T extends { error?: string }>(sonuc: T): Promise<T> {
+  return sonuc.error ? { ...sonuc, error: cozHata(sonuc.error, await istekDili()) } : sonuc;
+}
+
+/** Girişten önceki formun dili: sayfanın gösterildiği dil formdadır (`dil`), yoksa isteğin dili */
+export async function formIletisi(formData: FormData): Promise<(metin: string) => string> {
+  const v = formData.get("dil");
+  const dil = gecerliDil(v) ? v : await istekDili();
+  return (metin) => cozHata(metin, dil);
+}
 
 /** Mağaza ekranlarının dili: kişinin seçimi, yoksa seçili şubenin dili */
 export async function magazaDili(sube: { locale?: string | null } | null | undefined): Promise<Dil> {

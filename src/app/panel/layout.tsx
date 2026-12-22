@@ -4,6 +4,7 @@ import { Suspense } from "react";
 // Arc UI belirteçleri yalnız `.arc` kabının içinde (src/components/arc/README.md)
 import "@/components/arc/foundation.css";
 import { DilKoku } from "@/components/dil/dil-koku";
+import { DilSorusu } from "@/components/dil/dil-sorusu-sunucu";
 import { AppMode } from "@/components/panel/app-mode";
 import { PanelAssistantGate } from "@/components/panel/assistant/assistant-gate";
 import { kabukMetin } from "@/components/panel/kabuk-metin";
@@ -106,6 +107,11 @@ async function TopActionsWithUser() {
   );
 }
 
+/** Giriş sayfasında dil düğmesini kullanan kişiye bir kez (docs/DIL.md) */
+async function KisininDilSorusu() {
+  return <DilSorusu kisi={await requireUser("kendi")} />;
+}
+
 /** İşletme geneli onun olmayan, şubelerle sınırlı yöneticinin işareti (profil menüsü); öbür herkeste alan yok */
 function kabukIsareti(user: CurrentUser): Pick<PanelUser, "isletme"> {
   return yuzeyAcik(user, "isletme") ? {} : { isletme: false };
@@ -142,6 +148,9 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
           {/* Ses yuvası: ses kilitliyken AlertCenter "Sesli uyarılar kapalı" satırını buraya çizer (sayfayla kayar,
               içeriği örtmez; docs/planlar/ux-sade.md §4.6). Boşken yer kaplamaz. */}
           <div id="ses-yuvasi" />
+          <Suspense fallback={null}>
+            <KisininDilSorusu />
+          </Suspense>
           {children}
         </div>
       </main>

@@ -25,8 +25,6 @@ const MUAF: Record<string, readonly [number, string]> = {
   "lib/site-sales/schema.ts": [1, "site satışları ekranı henüz çevrilmedi"],
   "server/site-menu/push.ts": [1, "yalnız açıklama satırı: siteye giden istek"],
   "server/auth/step-up.ts": [1, "kişi görmez: iki sabit ayırt edilir, ileti UserError'dan gider"],
-  "server/actions/auth.ts": [1, "giriş ekranıyla birlikte çevrilir"],
-  "server/actions/yonetim-giris.ts": [1, "konsol girişiyle birlikte çevrilir"],
   "server/ai/assistant/handler.ts": [1, "asistan ucu: asistanın dili ayrı dilimde"],
   "server/ai/run.ts": [1, "yapay zekâya geri verilen düzeltme isteği"],
   "server/assistant-ops/plan.ts": [3, "asistanın aracına dönen ileti, kişi görmez"],
@@ -50,7 +48,7 @@ test("zod iletisini okuyan her satır çevirir ya da gerekçesiyle listededir", 
     satirlar.forEach((satir, i) => {
       if (!/issues\[0\]/.test(satir)) return;
       // Ya aynı satırda ya da hemen altındaki üç satırda çevrilir (ileti önce değişkene alınmışsa)
-      if (satirlar.slice(i, i + 4).some((x) => x.includes("cozHata("))) return;
+      if (satirlar.slice(i, i + 4).some((x) => /\b(?:cozHata|ileti)\(/.test(x))) return;
       kalan[ad] = (kalan[ad] ?? 0) + 1;
     });
   }

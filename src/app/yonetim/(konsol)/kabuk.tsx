@@ -4,7 +4,10 @@ import { ChevronDown, Monitor, Moon, Sun } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { AsilAvatar } from "@/components/brand";
+import { dilMetin } from "@/components/dil/dil-metin";
 import { useMetin } from "@/components/dil/dil-saglayici";
+import { HesapDili } from "@/components/dil/dil-secimi";
+import type { Dil } from "@/lib/dil";
 import { temaAdi, temaMetin } from "@/lib/tema-metin";
 import { konsolMetin } from "@/lib/yonetim-metin";
 import { Dialog } from "@/components/ui/dialog";
@@ -91,12 +94,13 @@ export function GorunumSecimi({ kisa, className }: { kisa?: boolean; className?:
 }
 
 /**
- * Dar ekranda (1024 px altı) kişi menüsü: adın baş harfleri; açılınca ad, e-posta, görünüm, panel bağlantısı ve Çıkış
+ * Dar ekranda (1024 px altı) kişi menüsü: adın baş harfleri; açılınca ad, e-posta, görünüm, dil, panel bağlantısı ve Çıkış
  * (telefonda alttan açılan pencere)
  */
-export function KisiMenusu({ ad, email, children }: { ad: string; email: string; children: ReactNode }) {
+export function KisiMenusu({ ad, email, dil, children }: { ad: string; email: string; dil: Dil | null; children: ReactNode }) {
   const m = useMetin(konsolMetin);
   const tema = useMetin(temaMetin);
+  const dilM = useMetin(dilMetin);
   const [acik, setAcik] = useState(false);
   return (
     <>
@@ -116,6 +120,10 @@ export function KisiMenusu({ ad, email, children }: { ad: string; email: string;
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-mute">{tema.gorunum}</p>
             <GorunumSecimi className="w-full" />
+          </div>
+          <div>
+            <p className="mb-2 text-[13px] font-medium text-ink-mute">{dilM.dil}</p>
+            <HesapDili deger={dil} konsol className="flex w-full" />
           </div>
           <div className="flex flex-col gap-2">{children}</div>
         </div>

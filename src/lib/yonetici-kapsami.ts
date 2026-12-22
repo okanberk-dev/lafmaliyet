@@ -269,6 +269,9 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/auth.ts#signOutOtherSessions": "kendi",
   "src/server/actions/auth.ts#disableTotp": "kendi",
   "src/server/actions/auth.ts#regenerateRecoveryCodes": "kendi",
+  // Dil: kişinin kendi seçimi (docs/DIL.md)
+  "src/server/actions/dil.ts#kisiDiliniKaydet": "kendi",
+  "src/server/actions/dil.ts#dilOnerisiniYanitla": "kendi",
   // Bildirim aboneliği kişinin kendi cihazıdır (kabuk her sayfada eşitler); hangi bildirimin gittiğini kitle kuralları belirler
   "src/server/actions/push.ts#savePushSubscription": "kendi",
   "src/server/actions/push.ts#deletePushSubscription": "kendi",

@@ -7,10 +7,8 @@
 // Çalıştırma: npx tsx --test tests/hesap-yetki.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { CLAUDE_NOTE, sessionsNote } from "../src/app/panel/hesap/session-note";
@@ -19,8 +17,9 @@ import { ADMIN_ONLY_PATHS, canOpen, MAGAZA_PATHS, MAGAZA_YONETIM_PATHS, retiredR
 import { isSetupEnded, openPendingSecret, pendingSecret, SETUP_EXPIRED, SETUP_MAX, SETUP_MINUTES, SETUP_STOPPED } from "../src/lib/two-factor-setup";
 import { WRONG_APP_CODE, WRONG_RECOVERY_CODE, wrongLoginCodeMessage } from "../src/server/auth/totp";
 import { adminPages, linkFor, liveLeaks, panelRoutes, scanStaffLeaks, staffPages, streamRedirect } from "../scripts/personel-sizinti";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = turkceKaynak;
 
 // ---------------------------------------------------------------- İki adımlı doğrulama
 

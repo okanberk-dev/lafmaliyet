@@ -3,6 +3,7 @@
  * e-postası. Saf modül: hem "Giriş bilgileri" penceresi (istemci) hem e-posta eylemi (sunucu) aynı metni üretir.
  */
 
+import type { Dil } from "@/lib/dil";
 import { button, C, divider, emailShell, esc, FONT, heading, para, TABLE } from "@/lib/email-kit";
 import { MARKA_PANELI, MARKA_YONETIM_PANELI, type EpostaMarkasi } from "@/lib/eposta-marka";
 
@@ -68,10 +69,11 @@ export const markaAlani = (marka: EpostaMarkasi): Pick<AccessInfo, "marka"> => (
 const TZ = "Europe/Istanbul";
 
 /** "23 Ekim 2026 Cuma 14:30" (kafenin saatiyle) */
-export function formatExpiry(iso: string): string {
+export function formatExpiry(iso: string, dil: Dil = "tr"): string {
   const d = new Date(iso);
-  const day = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
-  const time = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+  const yer = dil === "en" ? "en-GB" : "tr-TR";
+  const day = d.toLocaleDateString(yer, { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
+  const time = d.toLocaleTimeString(yer, { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   return `${day} ${time}`;
 }
 

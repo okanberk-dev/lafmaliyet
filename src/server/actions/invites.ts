@@ -18,6 +18,7 @@ import { requireStepUp } from "@/server/auth/step-up";
 import { appUrl, isPendingInvite, TOKEN_HOURS, tokenStatus, type TokenKind, type TokenStatus } from "@/server/auth/tokens";
 import { consumeTokenAndSetPassword, countTokenAttempt, issueUserToken, loadToken, recentResetCount } from "@/server/auth/user-tokens";
 import { getDb, schema as s } from "@/server/db";
+import { formIletisi } from "@/server/dil";
 import { hesapKapisi } from "@/server/kapsam-kosulu";
 import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
@@ -142,10 +143,11 @@ export type SetPasswordState = {
  * tekrar alanı denemeyi saymadan önce denetlenir: sayfanın da gösterdiği bu hatalar bağlantının hakkından düşmez (YO-06).
  */
 export async function setPasswordWithToken(_prev: SetPasswordState, formData: FormData): Promise<SetPasswordState> {
+  const ileti = await formIletisi(formData);
   const raw = formData.get("t");
   const password = String(formData.get("password") ?? "");
   const repeat = String(formData.get("repeat") ?? "");
-  if (!setPasswordIp.hit(clientIp(await headers()))) return { error: "Çok fazla deneme yapıldı. 15 dakika sonra yeniden deneyin." };
+  if (!setPasswordIp.hit(clientIp(await headers()))) return { error: ileti("Çok fazla deneme yapıldı. 15 dakika sonra yeniden deneyin.") };
   const found = await loadToken(raw);
   if (!found) return { status: "invalid" };
   // Kullanılamayan bağlantı (süresi doldu, kullanıldı, hakkı bitti) parola hatasından önce söylenir
@@ -153,8 +155,8 @@ export async function setPasswordWithToken(_prev: SetPasswordState, formData: Fo
   if (before !== "ok") return { status: before };
 
   const problem = passwordProblem(password, found.user.email);
-  if (problem) return { error: problem };
-  if (password !== repeat) return { error: "İki parola aynı değil" };
+  if (problem) return { error: ileti(problem) };
+  if (password !== repeat) return { error: ileti("İki parola aynı değil") };
 
   // Yazmaya giden deneme sayılır; sayım ile denetim tek adımda (aynı anda gelen istekler sınırı aşamasın)
   const attempts = await countTokenAttempt(found.token.id);
@@ -196,13 +198,14 @@ async function padTo(started: number, ms: number) {
  */
 export async function requestPasswordReset(_prev: ForgotState, formData: FormData): Promise<ForgotState> {
   const started = Date.now();
+  const ileti = await formIletisi(formData);
   const parsed = z.string().trim().toLowerCase().email().max(200).safeParse(formData.get("email"));
-  if (!parsed.success) return { error: "Geçerli bir e-posta girin" };
-  if (!isEmailConfigured()) return { message: NO_EMAIL, tone: "info" };
+  if (!parsed.success) return { error: ileti("Geçerli bir e-posta girin") };
+  if (!isEmailConfigured()) return { message: ileti(NO_EMAIL), tone: "info" };
   const email = parsed.data;
   if (!forgotIp.hit(clientIp(await headers())) || !forgotEmail.hit(email)) {
     await padTo(started, 800);
-    return { error: "Çok fazla istek yapıldı. Biraz sonra yeniden deneyin." };
+    return { error: ileti("Çok fazla istek yapıldı. Biraz sonra yeniden deneyin.") };
   }
   // Arama ve gönderim yanıttan sonra çalışır: yanıt süresi hesabın var olup olmadığını ele vermez
   // yönetici-kapsamı: kapali fırsatçı değil, oturumsuz: giriş sayfasından gelir, kişi kendi hesabına bağlantı ister
@@ -226,5 +229,5 @@ export async function requestPasswordReset(_prev: ForgotState, formData: FormDat
     }
   });
   await padTo(started, 800);
-  return { message: GENERIC, tone: "ok" };
+  return { message: ileti(GENERIC), tone: "ok" };
 }

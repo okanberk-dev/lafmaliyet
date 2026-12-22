@@ -12,6 +12,7 @@ import { dateTimeTR, num } from "@/lib/format";
 import { subesizKalamaz } from "@/lib/perakende/magaza-yetkileri";
 import { hesapKapsami, KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { KONSOL_YONETICILER_YOLU, panelden } from "@/lib/yonetim-host";
+import { eskiKasaliHesaplar } from "@/server/asilpos/kisi-dilleri";
 import { requireAdmin } from "@/server/auth/dal";
 import { appUrl, isPendingInvite, MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -80,6 +81,8 @@ async function UsersContent() {
     // Silinenler'deki şube yalnız ona bağlı kalmış hesabın seçili değeri olarak, adıyla belli (`silinen`: öbür hesapların
     // seçicisinde yok; yeni bağlama için seçenek değildir)
     .map((b) => ({ id: b.id, name: silinenAdi(b), ...(silinmis(b) ? { silinen: true as const } : {}), ...(subesizKalamaz(b) ? { subesizKalamaz: true as const } : {}) }));
+  // Kasası hesabın dilini henüz uygulamayan personel: dil alanının altına yazılır (okunamazsa yazılmaz)
+  const eskiKasa = await eskiKasaliHesaplar(rows.map((u) => u.id)).catch(() => new Set<number>());
   const live = new Map(links.map((l) => [l.userId, { kind: l.kind, until: dateTimeTR(l.until) }]));
   const deviceLocked = new Set(deviceLocks.map((l) => l.userId));
   // Yönetici ve müdür hesaplarında iki adımlı zorunlu mu (docs/DEPLOY.md › 6a; varsayılan hayır, ADMIN_2FA_REQUIRED=1 açar)
@@ -148,6 +151,8 @@ async function UsersContent() {
           liveLink: live.get(u.id) ?? null,
           anaAdmin: isAnaAdminEmail(u.email),
           // Yöneticinin gördüğü şubeler, salt okunur (konsolda değişir)
+          dil: u.locale,
+          ...(eskiKasa.has(u.id) ? { eskiKasa: true as const } : {}),
           kapsam: hesapKapsami({ role: u.role, branchScoped: u.branchScoped, asil: isAnaAdminEmail(u.email) }, u.subeKimlikleri, all),
         }))}
       />

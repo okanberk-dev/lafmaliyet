@@ -14,7 +14,7 @@ export const kabukMetin = katalog("kabuk", {
     },
     altMenu: "Alt menü",
     gecikmisOdeme: (ad: string | number, overdue: string | number) => `${ad}, ${overdue} gecikmiş ödeme`,
-    acikSiparis: (ad: string | number, openOrders: string | number) => `${ad}, ${openOrders} açık`,
+    adVeSiparis: (ad: string | number, openOrders: string | number) => `${ad}, ${openOrders} açık`,
     asistan: "Panel asistanı",
     sube: {
       ad: "Şube",
@@ -75,7 +75,7 @@ export const kabukMetin = katalog("kabuk", {
     },
     altMenu: "Bottom menu",
     gecikmisOdeme: (ad, overdue) => `${ad}, ${overdue} overdue`,
-    acikSiparis: (ad, openOrders) => `${ad}, ${openOrders} open`,
+    adVeSiparis: (ad, openOrders) => `${ad}, ${openOrders} open`,
     asistan: "Panel assistant",
     sube: {
       ad: "Branch",

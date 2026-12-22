@@ -122,7 +122,7 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
         </div>
       </div>
       {/* Şubenin yöneticileri (docs/ROLLER.md › Şubelerle sınırlı yönetici): buradan eklenen yönetici yalnız bu şubeyi görür */}
-      <SubeninYoneticileri sube={{ id: branch.id, name: branch.name, active: branch.active }} v={yon} />
+      <SubeninYoneticileri sube={{ id: branch.id, name: branch.name, active: branch.active, ingilizce: branch.locale === "en" }} v={yon} />
       {/* Kapatma ve silme ayrı bölümde, sayfanın sonunda: ikisi de onay ister (canlı şubede pencerede kırmızı uyarı) */}
       <section aria-labelledby="kapatma-silme" className="mt-3 flex flex-col gap-3 border-t border-line pt-6">
         <div>

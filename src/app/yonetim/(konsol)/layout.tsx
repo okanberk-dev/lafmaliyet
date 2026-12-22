@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
+import { HesapDili } from "@/components/dil/dil-secimi";
+import { DilSorusu } from "@/components/dil/dil-sorusu-sunucu";
 import { AsilPosTile } from "@/components/brand";
 import { konsolMetin } from "@/lib/yonetim-metin";
 import { buttonClass } from "@/components/ui/button";
@@ -74,6 +76,9 @@ export default function KonsolLayout({ children }: { children: React.ReactNode }
           tabIndex={-1}
           className="mx-auto w-full max-w-[1120px] min-w-0 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8 lg:pt-8 lg:pb-12"
         >
+          <Suspense fallback={null}>
+            <KisininDilSorusu />
+          </Suspense>
           {children}
         </main>
       </div>
@@ -91,6 +96,11 @@ async function IcerigeGec() {
       {konsolMetin(await istekDili()).icerigeGec}
     </a>
   );
+}
+
+/** Konsolun girişinde dil düğmesini kullanan kişiye bir kez (docs/DIL.md) */
+async function KisininDilSorusu() {
+  return <DilSorusu kisi={await requireYonetim()} konsol />;
 }
 
 async function KonsolSekmeleri() {
@@ -134,11 +144,12 @@ async function Kisi() {
           {me.name}
         </span>
         <GorunumSecimi kisa />
+        <HesapDili deger={me.locale ?? null} konsol varsayilanli={false} kisa />
         {panelBaglantisi(true)}
         {cikis(true)}
       </div>
       <div className="lg:hidden">
-        <KisiMenusu ad={me.name} email={me.email}>
+        <KisiMenusu ad={me.name} email={me.email} dil={me.locale ?? null}>
           {panelBaglantisi(false)}
           {cikis(false)}
         </KisiMenusu>

@@ -6,7 +6,7 @@
 // Çalıştırma: npx tsx --test tests/yonetici-guvenlik.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -33,8 +33,9 @@ import {
 import { ROLE_ORDER } from "../src/lib/constants";
 import { renderNewDeviceNotice, SESSIONS_HREF } from "../src/server/auth/new-device-notice";
 import { deviceSeenBefore } from "../src/server/auth/session";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const read = turkceKaynak;
 const walk = (dir: string): string[] =>
   readdirSync(join(process.cwd(), dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
 /** `fn` adlı dışa açık işlevin gövdesi (bir sonrakine kadar) */

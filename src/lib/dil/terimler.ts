@@ -24,6 +24,7 @@ export const MARKALAR: readonly string[] = [
  * (`npx tsx scripts/turkce-ascii.ts` yeni eklenen sözcükleri yazar; İngilizcesi de olan buraya taşınır)
  */
 export const INGILIZCEDE_DE_VAR: readonly string[] = `
+inspector localhost code caps lock
 ad affogato alarm an art attributes authenticator bar barista beko card checklist connect cup dark dashboard demo disk eats fa false fire go google
 haccp happy hello her home hour http https iban in influencer internet karaoke kenya kg kilo kilogram latte log mac mar market may metre metropol microsoft
 migros mm mode net netplwiz no normal not null online panel param password pay per pesa pin plan platform pluxee port post program redis ref salon salt say
@@ -36,8 +37,11 @@ webhook xls xlsx
 const TURKCE_HARF = /[çğıöşüÇĞİÖŞÜ]/;
 const KORUNAN = new Set([...KORUNAN_TERIMLER, ...MARKALAR].map((t) => t.toLowerCase()));
 
+/** Dosya ve ortam değişkeni adı (AsilPOS-Kur.cmd, LADMIN_ANA_ADMIN): iki dilde aynı yazılır, sözcük sayılmaz */
+const TEKNIK_AD = /AsilPOS-Kur\b|[\w-]+\.(?:cmd|exe|ps1|csv|xlsx|pdf)\b|\b[A-Z0-9]+(?:_[A-Z0-9]+)+\b/g;
+
 /** Metnin sözcükleri (`{yer}`ler hariç): harf dizileri; kısa çizgili resmî ad ("e-Arşiv") tek sözcük, kesme ve sonrası düşer */
-export const sozcukler = (metin: string): string[] => (metin.replace(/\{\p{L}\w*\}/gu, " ").match(/[eE]-\p{L}+|\p{L}+(?:['’]\p{L}+)?/gu) ?? []).map((s) => s.replace(/['’].*/, ""));
+export const sozcukler = (metin: string): string[] => (metin.replace(TEKNIK_AD, " ").replace(/\{\p{L}\w*\}/gu, " ").match(/[eE]-\p{L}+|\p{L}+(?:['’]\p{L}+)?/gu) ?? []).map((s) => s.replace(/['’].*/, ""));
 
 /** İngilizce metinde kalmış Türkçe sözcükler: Türkçe harfli ya da listedeki harfsiz Türkçe sözcük; korunan ad sayılmaz */
 export function turkceKalanlar(metin: string, turkceAscii: ReadonlySet<string>): string[] {

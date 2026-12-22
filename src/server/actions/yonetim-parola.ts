@@ -15,6 +15,7 @@ import { kurtarmaKoduylaYaz, parolaKurtarmaBildirimi } from "@/server/auth/parol
 import { KURTARMA_RET, parolaKoduListesi, parolaKodunuDus, parolaKoduOzeti } from "@/server/auth/parola-kurtarma-kodu";
 import { clientIp, createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s } from "@/server/db";
+import { formIletisi } from "@/server/dil";
 
 import { logActivity } from "./log";
 
@@ -45,23 +46,24 @@ const zEmail = z.string().trim().toLowerCase().email().max(200);
 
 export async function yonetimParolaKurtarAction(_prev: ParolaKurtarState, formData: FormData): Promise<ParolaKurtarState> {
   const started = Date.now();
+  const ileti = await formIletisi(formData);
   const rawEmail = String(formData.get("email") ?? "").slice(0, 200);
   const kod = String(formData.get("kod") ?? "").trim();
   const ikinci = String(formData.get("ikinci") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const repeat = String(formData.get("repeat") ?? "");
   const parsed = zEmail.safeParse(rawEmail);
-  if (!parsed.success) return { error: "Geçerli bir e-posta girin", email: rawEmail };
+  if (!parsed.success) return { error: ileti("Geçerli bir e-posta girin"), email: rawEmail };
   const email = parsed.data;
-  if (!kod) return { error: "Parola kurtarma kodunu girin", email };
+  if (!kod) return { error: ileti("Parola kurtarma kodunu girin"), email };
   // Hesaba bakmadan: yalnız yazılanın kendisi (yazım hatası deneme hakkından düşmez; YO-06)
   const problem = passwordProblem(password, email);
-  if (problem) return { error: problem, email };
-  if (password !== repeat) return { error: "İki parola aynı değil", email };
+  if (problem) return { error: ileti(problem), email };
+  if (password !== repeat) return { error: ileti("İki parola aynı değil"), email };
 
   const fail = async (error: string = KURTARMA_RET): Promise<ParolaKurtarState> => {
     await padTo(started);
-    return { error, email };
+    return { error: ileti(error), email };
   };
   // Aşırı uzun kod hiçbir kod olamaz; özetlenmeden aynı sözle döner
   if (kod.length > 64 || ikinci.length > 64) return fail();

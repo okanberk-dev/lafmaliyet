@@ -668,6 +668,16 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["changePasswordAction", "updateProfile", "signOutOtherSessions", "beginTotpSetup", "disableTotp", "regenerateRecoveryCodes"],
   },
   {
+    id: "kendi-dili",
+    kind: "rehber",
+    topic: "Panelin dilini değiştirmek (Türkçe / English)",
+    keywords: ["dil", "ingilizce", "türkçe", "english", "language"],
+    why: "Kişinin kendi ekran tercihi; yalnız kendisi seçer.",
+    path: "/panel/hesap#dil",
+    steps: ["Hesabım'ı açın.", "Dil kartında Türkçe ya da English'i seçin; panel hemen o dilde çizilir."],
+    actions: ["kisiDiliniKaydet", "dilOnerisiniYanitla", "konsolDiliniKaydet", "konsolDilOnerisiniYanitla"],
+  },
+  {
     id: "claude-baglantisi",
     kind: "rehber",
     topic: "Claude bağlantısını kaldırmak",

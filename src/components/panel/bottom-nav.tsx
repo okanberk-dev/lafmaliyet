@@ -241,7 +241,7 @@ export function BottomNav({
               on ? "text-ink" : "text-ink-mute active:text-ink",
             );
             const ad = navAdi(item.label, dil);
-            const label = showBadge ? m.gecikmisOdeme(ad, overdue) : showOrders ? m.acikSiparis(ad, openOrders) : ad;
+            const label = showBadge ? m.gecikmisOdeme(ad, overdue) : showOrders ? m.adVeSiparis(ad, openOrders) : ad;
             return (
               <li key={item.id} className="min-w-0">
                 {item.action === "assistant" ? (

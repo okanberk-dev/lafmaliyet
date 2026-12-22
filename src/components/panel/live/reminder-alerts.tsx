@@ -4,7 +4,7 @@ import { BellRing, Check, Clock, Repeat, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { canliMetin } from "@/components/panel/live/canli-metin";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -87,6 +87,7 @@ const NO_REMINDERS: LiveReminder[] = [];
 
 export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: number; enabled: boolean; now: number; onChanged: () => void }) {
   const m = useMetin(canliMetin);
+  const dil = useDil();
   const live = useLive();
   const state = useSyncExternalStore(subscribePopups, () => popups, () => SERVER_POPUPS);
   const owners = useAlarmOwners();
@@ -173,7 +174,7 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
     } else {
       const prev = res.data.prev;
       toast.success(m.hatirlatma.ertelendi(r.title), {
-        description: m.hatirlatma.neZaman(whenLabel(res.data, new Date(liveNow()))),
+        description: m.hatirlatma.neZaman(whenLabel(res.data, new Date(liveNow()), dil)),
         action: { label: m.geriAl, onClick: () => undo(r.id, prev) },
       });
     }
@@ -214,7 +215,7 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
         }}
         size="sm"
         title={popup?.title ?? ""}
-        description={popup ? m.hatirlatma.pencere(whenLabel(popup, new Date(popupNow)), sinceLabel(popupAt, popupNow)) : undefined}
+        description={popup ? m.hatirlatma.pencere(whenLabel(popup, new Date(popupNow), dil), sinceLabel(popupAt, popupNow, dil)) : undefined}
         footer={
           popup ? (
             <>
@@ -281,6 +282,7 @@ function ReminderDock({
   onSilence: () => void;
 }) {
   const m = useMetin(canliMetin);
+  const dil = useDil();
   const ref = useRef<HTMLElement>(null);
   // Kartın yüksekliği (ve üstündeki boşluk): telefonda yüzen düğme ve kaydetme çubuğu kartın üstüne çıkar, içeriğin
   // altına o kadar boşluk (globals.css, [data-reminder-dock])
@@ -339,7 +341,7 @@ function ReminderDock({
                 >
                   <span className="block truncate text-[15px] font-semibold">{r.title}</span>
                   <span className="block truncate text-[12px] text-on-solid/70 tabular">
-                    {whenLabel(r, date)} · {sinceLabel(due, now)}
+                    {whenLabel(r, date, dil)} · {sinceLabel(due, now, dil)}
                     {r.createdByName ? m.hatirlatma.kuran(r.createdByName) : ""}
                   </span>
                 </button>

@@ -33,6 +33,8 @@ export interface YoneticiVerisi {
   subeler: { id: string; name: string }[];
   /** "Gördüğü şubeler" seçiminin şubeleri: silinmemiş bütün şubeler (kapalı ve online olan da), şube sırasıyla */
   kapsamSubeleri: KutukSatiri[];
+  /** Dili İngilizce olan şubeler: yeni yöneticinin dil alanı "Varsayılan"ın ne olacağını yazar */
+  ingilizceSubeler: string[];
   /**
    * Yönetici olmayan hesapların bekleyen davet ve parola bağlantıları, hesabın şubesine göre sayı (şubesiz: ""): daraltma
    * onayı kaç bağlantının kapanacağını söyler
@@ -120,6 +122,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
     adaylar,
     subeler: branches.filter((b) => b.kind === "fiziksel" && b.active).map((b) => ({ id: b.id, name: b.name })),
     kapsamSubeleri: sortBranches(branches.filter((b) => !silinmis(b))).map(({ id, name, active, sortOrder, currency }) => ({ id, name, active, sortOrder, currency, deletedAt: null })),
+    ingilizceSubeler: branches.filter((b) => !silinmis(b) && b.locale === "en").map((b) => b.id),
     bekleyenBaglantilar,
     asilAdres: asilAdresKaynagi(),
     benim: {

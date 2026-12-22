@@ -69,8 +69,8 @@ export const canliMetin = katalog("canlı uyarılar", {
     denemeBildirimi: "Deneme bildirimi",
     hatirlatma: {
       baslik: (title: string | number) => `Hatırlatma: ${title}`,
-      saat: (dueTime: string | number) => `Saat ${dueTime}`,
-      siradaki: (title: string | number, nextLabel: string | number) => `${title}: sıradaki ${nextLabel}`,
+      saat: (dueTime: string | null) => `Saat ${dueTime}`,
+      siradaki: (title: string | number, nextLabel: string | null) => `${title}: sıradaki ${nextLabel}`,
       tamam: (title: string | number) => `${title} tamamlandı`,
       ertelendi: (title: string | number) => `${title} ertelendi`,
       neZaman: (liveNow: string | number) => `${liveNow} hatırlatılacak`,
