@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { cashSubjectBranch } from "@/lib/cash-requests";
@@ -103,6 +103,21 @@ function branchOf(
     default:
       return null;
   }
+}
+
+/**
+ * Şubenin süresi dolmamış, kendi tutarını taşıyan bekleyen istekleri (geç kasa raporu, kasadan çıkan ekleme) için SQL
+ * koşulu: tutar istendiği para biriminde, onayda yazılır (src/server/actions/branches.ts paraKaydiVar). Şube, `branchOf`
+ * ile aynı kuralla yükten okunur; yükte yoksa varsayılan şubenindir
+ */
+export function bekleyenTutarliIstek(branchId: string, now: Date = new Date()): SQL {
+  const r = s.staffRequests;
+  return and(
+    eq(r.status, "pending"),
+    or(isNull(r.expiresAt), gt(r.expiresAt, now)),
+    or(eq(r.kind, "kasa-gec"), and(eq(r.kind, "kasa-cikan"), sql`${r.payload}->>'op' = 'ekle'`)),
+    sql`coalesce(nullif(${r.payload}->>'branchId', ''), ${DEFAULT_BRANCH_ID}) = ${branchId}`,
+  )!;
 }
 
 /**

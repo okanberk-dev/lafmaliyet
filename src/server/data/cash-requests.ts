@@ -311,7 +311,7 @@ export function formAlanlari(b: BranchRow | undefined): Pick<LateCard, "mobilPar
  * ve öteki şubenin, yöneticinin kategorisinin kayıtlarını taşımaz (`cashOutCards`)
  */
 export async function loadCashRequestQueue(now = new Date(), scope: BranchScope = ALL_BRANCHES, strict = false, allCategories = true): Promise<CashRequestCard[]> {
-  const [day, late, outs, closed, branches, gizli] = await Promise.all([dayRequestCards(now), lateCards(now), cashOutCards(now, allCategories), closedDayCards(), listBranches(), silinenSubeIstekleri(getDb())]);
+  const [day, gec, outs, closed, branches, gizli] = await Promise.all([dayRequestCards(now), lateCards(now), cashOutCards(now, allCategories), closedDayCards(), listBranches(), silinenSubeIstekleri(getDb())]);
   // Birden çok kasa açıkken kasa günü kartları şubesini adıyla söyler; kasadan çıkan ve fotoğraf kaldırma kartları da
   // (önceden şubesizdi, "Günü aç" yöneticinin seçili kasasını açıyordu; denetim 21 Kasım #29)
   const many = tillBranches(branches).length > 1;
@@ -320,9 +320,11 @@ export async function loadCashRequestQueue(now = new Date(), scope: BranchScope 
     const b = branches.find((x) => x.id === c.branchId);
     return { ...c, branch: many && b ? { id: b.id, name: b.name } : null, birim: b ? subeParaBirimi(b) : null };
   };
+  // Geç raporun "Düzeltip onayla" formu şubesinin alanlarıyla
+  const late = gec.map((c) => ({ ...c, ...formAlanlari(branches.find((b) => b.id === c.branchId)) }));
   // Tek şube seçiliyken yalnız o şubenin kartları (şube kapsamı C P1-1); "Tümü"de hepsi, şube adıyla. Silinenler'deki
   // şubenin istekleri hiçbir kapsamda yok (silinenSubeIstekleri; geri alınınca döner)
-  return [...day.map(named), ...late.map((c) => ({ ...named(c), ...formAlanlari(branches.find((b) => b.id === c.branchId)) })), ...outs.map(named), ...closed.map(named)]
+  return [...day.map(named), ...late.map(named), ...outs.map(named), ...closed.map(named)]
     // `strict` (müdür, docs/ROLLER.md): şubesi bilinmeyen kart da düşer, yalnız kapsamın şubesininkiler
     .filter((c) => !gizli.has(c.id) && istekKapsamda(c.branchId, scope) && (!strict || c.branchId === scope))
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));

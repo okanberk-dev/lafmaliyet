@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, gt, isNull, or, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
+import { and, eq, isNull, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -17,7 +17,6 @@ import {
   branchIdError,
   branchSourceError,
   BRANCH_COOKIE,
-  DEFAULT_BRANCH_ID,
   epostaGecerli,
   ALL_BRANCHES,
   parseBranchScope,
@@ -83,6 +82,7 @@ import { kaliciSilmeEngelleri, kaliciSilmeOnizleme, kaliciSilmeUygula, type Kali
 import { canliTaslakKosulu } from "@/server/perakende/ice-aktarma";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
 import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
+import { bekleyenTutarliIstek } from "@/server/staff-requests/branch";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
@@ -710,7 +710,6 @@ const KASA_KURULU_TIP_KILIDI = "Şubede kurulu kasa var: iş türü değişmez (
  * fiyatını taşır, şubenin para birimini değil: sayılmaz. Tek sorgu, yalnız exists
  */
 async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>, "execute">): Promise<boolean> {
-  const r = s.staffRequests;
   const varMi = (t: Table & { branchId: AnyColumn }, kosul?: SQL) =>
     sql`exists (select 1 from ${t} where ${t.branchId} = ${branchId}${kosul ? sql` and (${kosul})` : sql``})`;
   const kosullar = [
@@ -738,13 +737,7 @@ async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>,
     varMi(s.saleItemBranchPrices, sql`${s.saleItemBranchPrices.priceMinor} is not null or ${s.saleItemBranchPrices.priceMinorL} > 0`),
     varMi(s.reminders, sql`${s.reminders.amount} is not null`),
     varMi(s.perakendeIceAktarmalar, canliTaslakKosulu()),
-    // İsteğin şubesi yükte (src/server/staff-requests/branch.ts); şubelerden önceki istekte yok, varsayılan şubenindir
-    sql`exists (select 1 from ${r} where ${and(
-      eq(r.status, "pending"),
-      or(isNull(r.expiresAt), gt(r.expiresAt, new Date())),
-      or(eq(r.kind, "kasa-gec"), and(eq(r.kind, "kasa-cikan"), sql`${r.payload}->>'op' = 'ekle'`)),
-      sql`coalesce(${r.payload}->>'branchId', ${DEFAULT_BRANCH_ID}) = ${branchId}`,
-    )})`,
+    sql`exists (select 1 from ${s.staffRequests} where ${bekleyenTutarliIstek(branchId)})`,
   ];
   const [row] = await db.execute<{ var: boolean }>(sql`select (${sql.join(kosullar, sql` or `)}) as "var"`);
   return row?.var === true;

@@ -323,6 +323,21 @@ describe("para kaydının şube kilidi, veritabanında", { skip: !SERVER_URL && 
     assert.equal(serbest.ok, true, JSON.stringify(serbest));
   });
 
+  test("bekleyen tutarlı isteğin şubesi Onaylar'ınkiyle aynı kuralla: yükte şube yoksa varsayılan şubenin", async () => {
+    const istekler = await import("../src/server/staff-requests/branch");
+    await db.delete(s.staffRequests);
+    const tutan = async (id: string) => (await db.select({ id: s.staffRequests.id }).from(s.staffRequests).where(istekler.bekleyenTutarliIstek(id))).map((x) => x.id);
+    for (const [i, payload] of [{}, { branchId: "" }, { branchId: "marina" }].entries()) {
+      const [r] = await db
+        .insert(s.staffRequests)
+        .values({ kind: "kasa-gec", subject: `kasa-gec:sube-${i}`, title: "Örnek istek", payload: payload as never, requestedByName: "Örnek", message: "" })
+        .returning();
+      const sube = (await istekler.requestBranches(db, [r])).get(r.id);
+      for (const id of ["tuzla", "marina"]) assert.deepEqual(await tutan(id), id === sube ? [r.id] : [], `${JSON.stringify(payload)} ${id}`);
+      await db.delete(s.staffRequests).where(eq(s.staffRequests.id, r.id));
+    }
+  });
+
   test("Tuzla ve Marina: tutarlı mal girişi bugünkü gibi yazılır, şube satırları değişmez", async () => {
     const once = { tuzla: await branchRow("tuzla"), marina: await branchRow("marina") };
     for (const id of ["tuzla", "marina"] as const) {
