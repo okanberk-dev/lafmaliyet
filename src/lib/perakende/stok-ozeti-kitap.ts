@@ -3,7 +3,7 @@
  * Satırlar ekranın satırlarıdır: veri katmanı (src/server/perakende/stok-ozeti.ts stokOzetiDosyasi) ekranla aynı hesap ve
  * süzgeçten geçirir, yalnız sayfaya bölmez. Bu dosya yalnız yazar: süzmez, sıralamaz, değer hesaplamaz.
  *
- * - İlk satır neyin listesi olduğunu söyler (şube, süzgeç, arama, ürün sayısı); deneme özetinde "deneme" uyarısıyla başlar.
+ * - İlk satır neyin listesi olduğunu söyler (şube, seçiliyse yer, süzgeç, arama, ürün sayısı); deneme özetinde "deneme" uyarısıyla başlar.
  *   İkinci satır başlıklar (şubenin dilinde, src/lib/perakende/stok-ozeti-metin.ts), sonra ürünler.
  * - Sütunlar: ürün, nitelikler, barkod, stok kodu, miktar, birim, durum, özetin anı. Değer ve alış maliyeti sütunları YALNIZ
  *   maliyetler verilince (veri katmanı yalnız yöneticide verir: `maliyetGorur`); verilmezse başlık da hücre de yoktur.
@@ -36,6 +36,8 @@ export interface StokOzetiKitabiSecenekleri {
   ozet: { an: string; deneme: boolean };
   suzgec: StokSuzgeci;
   arama: string;
+  /** İç depolar: listenin yeri ("Mağaza" ya da deponun adı); bütün yerlerin toplamında boş */
+  yer?: string | null;
   /**
    * Ürünün alış maliyeti (alt birimde; boşsa null). YALNIZ maliyet gören kişide verilir: verilince değer ve alış maliyeti
    * sütunları eklenir; verilmezse (müdür) bu sütunların başlığı da hücresi de yoktur
@@ -94,7 +96,7 @@ export function stokOzetiKitabi(satirlar: readonly StokOzetiSatiri[], o: StokOze
     if (x === "barkod" || x === "sku") ws.getColumn(i + 1).numFmt = "@";
   });
 
-  const ust = m.dosya.baslik(satirlar.length, o.subeAdi, m.suzgec[o.suzgec], o.arama);
+  const ust = m.dosya.baslik(satirlar.length, o.subeAdi, m.suzgec[o.suzgec], o.arama, o.yer);
   const ilk = ws.getCell(1, 1);
   ilk.value = metin(o.ozet.deneme ? `${m.dosya.deneme} · ${ust}` : ust);
   ilk.font = { bold: true };

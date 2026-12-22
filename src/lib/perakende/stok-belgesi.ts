@@ -11,17 +11,21 @@
 import { z } from "zod";
 
 import type { Capability } from "../roles";
+import { ACILIS_DEPODA, DEPO_YOK, TRANSFER_AYNI_YER } from "./ic-depo";
 import { aramaMetni, barkodYaz, denetimKarakteriVar, kategoriYoluCoz, kategoriYoluHatasi, kategoriYoluYaz, metinYaz } from "./katalog";
 
 // ---------------------------------------------------------------- Türler ve durumlar (sözleşmeyle aynı adlar)
 
-/** Belge türü: sayım, mal kabul, stok çıkışı */
-export const BELGE_TURLERI = ["sayim", "mal_kabul", "cikis"] as const;
+/**
+ * Belge türü: sayım, mal kabul, stok çıkışı, depo transferi (iç depolar arasında; ürünün toplam stoğunu değiştirmez, sözleşme
+ * seviyesi 3: src/lib/perakende/stok-kasa.ts `depoSeviyede`)
+ */
+export const BELGE_TURLERI = ["sayim", "mal_kabul", "cikis", "transfer"] as const;
 export type BelgeTuru = (typeof BELGE_TURLERI)[number];
 
 /** Sayımın durumları: sayılıyor → kasada (kasa farkı hesaplar) → incelemede → onaylandı → uygulandı; iptal ve geri çekildi */
 export const SAYIM_DURUMLARI = ["sayiliyor", "kasada", "incelemede", "onaylandi", "uygulandi", "iptal", "geri_cekildi"] as const;
-/** Mal kabulün ve çıkışın durumları: taslak → onaylandı (tamamlandı) → uygulandı; iptal ve geri çekildi */
+/** Mal kabulün, çıkışın ve transferin durumları: taslak → onaylandı (tamamlandı) → uygulandı; iptal ve geri çekildi */
 export const FIS_DURUMLARI = ["taslak", "onaylandi", "uygulandi", "iptal", "geri_cekildi"] as const;
 export const BELGE_DURUMLARI = ["sayiliyor", "taslak", "kasada", "incelemede", "onaylandi", "uygulandi", "iptal", "geri_cekildi"] as const;
 export type BelgeDurumu = (typeof BELGE_DURUMLARI)[number];
@@ -63,8 +67,8 @@ export type KaynakTuru = (typeof KAYNAK_TURLERI)[number];
 export const CIKIS_NEDENLERI = ["hasar", "kayip", "tedarikciye_iade", "ic_kullanim", "numune", "diger"] as const;
 export type CikisNedeni = (typeof CIKIS_NEDENLERI)[number];
 
-/** Kasanın `durum` bildiriminin nedenleri (sözleşme › Bildirimler) */
-export const KASA_DURUM_NEDENLERI = ["yeniden_hesap", "egitim_degisti", "urun_yok", "onceki_belge", "seviye", "bicim"] as const;
+/** Kasanın `durum` bildiriminin nedenleri (sözleşme › Bildirimler; `depo_yok` seviye 3: belgedeki depo kasada tanımlı değil) */
+export const KASA_DURUM_NEDENLERI = ["yeniden_hesap", "egitim_degisti", "urun_yok", "onceki_belge", "seviye", "bicim", "depo_yok"] as const;
 export type KasaDurumNedeni = (typeof KASA_DURUM_NEDENLERI)[number];
 /** Onaylı sayımı yeniden kasaya düşüren nedenler (farkı yeniden hesaplanır, yetkili yeniden onaylar) */
 export const YENIDEN_HESAP_NEDENLERI = ["yeniden_hesap", "egitim_degisti"] as const satisfies readonly KasaDurumNedeni[];
@@ -122,7 +126,7 @@ interface Gecis {
  */
 export const GECISLER: Readonly<Record<BelgeEylemi, Gecis>> = {
   bitir: { turler: ["sayim"], kaynaklar: ["sayiliyor"], hedef: "kasada", surum: true },
-  tamamla: { turler: ["mal_kabul", "cikis"], kaynaklar: ["taslak"], hedef: "onaylandi", surum: true },
+  tamamla: { turler: ["mal_kabul", "cikis", "transfer"], kaynaklar: ["taslak"], hedef: "onaylandi", surum: true },
   devam: { turler: ["sayim"], kaynaklar: ["kasada", "incelemede"], hedef: "sayiliyor", surum: true },
   onayla: { turler: ["sayim"], kaynaklar: ["incelemede"], hedef: "onaylandi", surum: true },
   iptal: { turler: BELGE_TURLERI, kaynaklar: ["sayiliyor", "taslak", "kasada", "incelemede"], hedef: "iptal", surum: true },
@@ -134,7 +138,8 @@ export const GECISLER: Readonly<Record<BelgeEylemi, Gecis>> = {
 };
 
 /**
- * Eylemin yetkisi (src/lib/roles.ts): sayan `stok.say` (belge açar, okutur, sayımı bitirir, mal kabulü tamamlar); yetkili
+ * Eylemin yetkisi (src/lib/roles.ts): sayan `stok.say` (belge açar, okutur, sayımı bitirir, mal kabulü ve depo transferini
+ * tamamlar: transfer toplam stoğu değiştirmez); yetkili
  * `stok.onay` (onay, sayılmayanlar kararı, saymaya devam, iptal, geri çekme, stok çıkışının tamamlanması). Kasanın eylemi
  * oturumla yapılmaz: null
  */
@@ -155,7 +160,7 @@ export function eylemYetkisi(eylem: BelgeEylemi, tur: BelgeTuru): Capability | n
 }
 
 /** Belgenin türünün ve durumunun adı (cümle içinde) */
-export const TUR_ADI: Readonly<Record<BelgeTuru, string>> = { sayim: "Sayım", mal_kabul: "Mal kabul", cikis: "Stok çıkışı" };
+export const TUR_ADI: Readonly<Record<BelgeTuru, string>> = { sayim: "Sayım", mal_kabul: "Mal kabul", cikis: "Stok çıkışı", transfer: "Depo transferi" };
 export const DURUM_ADI: Readonly<Record<BelgeDurumu, string>> = {
   sayiliyor: "sayılıyor",
   taslak: "taslak",
@@ -328,7 +333,17 @@ const kategorilerSemasi = z
     return out;
   });
 
-/** Yeni belge: sayım (tam ya da bölüm), mal kabul (kaynağıyla) ya da stok çıkışı (nedeniyle) */
+/** Belgenin yeri (iç depo kimliği); yoksa ya da null ise Mağaza (çıktıda null) */
+const depoAlani = z
+  .union([z.number({ message: DEPO_YOK }).int({ message: DEPO_YOK }).min(1, { message: DEPO_YOK }).max(2_147_483_647, { message: DEPO_YOK }), z.null()], { message: DEPO_YOK })
+  .optional()
+  .transform((v) => v ?? null);
+
+/**
+ * Yeni belge: sayım (tam ya da bölüm), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
+ * `depo`: mal kabulde giriş yeri, çıkışta çıkış yeri, sayımda sayılan yer, transferde kaynak; `hedefDepo` yalnız transferde.
+ * Yoksa Mağaza. Deponun şubesi, arşivi ve kasanın seviyesi veri katmanında (src/server/perakende/stok-belgesi.ts belgeAc)
+ */
 export const belgeAcmaSemasi = z.discriminatedUnion(
   "tur",
   [
@@ -338,6 +353,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         kapsam: z.enum(KAPSAMLAR, { message: "Sayımın kapsamını seçin: tam ya da bölüm" }),
         kategoriler: kategorilerSemasi.optional(),
         acilis: z.boolean({ message: "Açılış sayımı evet ya da hayır olmalı" }).optional(),
+        depo: depoAlani,
         not: istegeBagliMetin("Not", 500),
       })
       .strict()
@@ -345,6 +361,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         if (v.kapsam === "bolum" && !v.kategoriler?.length) ctx.addIssue({ code: "custom", message: "Bölüm sayımı için en az bir kategori seçin" });
         if (v.kapsam === "tam" && v.kategoriler?.length) ctx.addIssue({ code: "custom", message: "Tam sayımda kategori seçilmez" });
         if (v.acilis && v.kapsam !== "tam") ctx.addIssue({ code: "custom", message: "Açılış sayımı tam sayımdır" });
+        if (v.acilis && v.depo != null) ctx.addIssue({ code: "custom", message: ACILIS_DEPODA });
       }),
     z
       .object({
@@ -352,6 +369,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         kaynakTur: z.enum(KAYNAK_TURLERI, { message: "Mal kabulün kaynağını seçin: ithalat beyanı, tedarikçi faturası ya da düzeltme" }),
         kaynakNo: istegeBagliMetin("Belge numarası", 60),
         tedarikciAdi: istegeBagliMetin("Tedarikçinin adı", 120),
+        depo: depoAlani,
         not: istegeBagliMetin("Not", 500),
       })
       .strict()
@@ -365,6 +383,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
       .object({
         tur: z.literal("cikis"),
         neden: z.enum(CIKIS_NEDENLERI, { message: "Stok çıkışının nedenini seçin" }),
+        depo: depoAlani,
         not: istegeBagliMetin("Not", 500),
       })
       .strict()
@@ -372,8 +391,20 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         // Diğer ve kayıpta ne olduğu notta yazılı olmalı (KP-49): "kayıp" tek başına neyin, nerede kaybolduğunu söylemez
         if ((v.neden === "diger" || v.neden === "kayip") && !v.not) ctx.addIssue({ code: "custom", message: v.neden === "kayip" ? "Kaybın ne olduğunu nota yazın" : "Çıkışın nedenini nota yazın" });
       }),
+    z
+      .object({
+        tur: z.literal("transfer"),
+        depo: depoAlani,
+        hedefDepo: depoAlani,
+        not: istegeBagliMetin("Not", 500),
+      })
+      .strict()
+      .superRefine((v, ctx) => {
+        // İkisi de Mağaza (ikisi de yok) dahil: transfer iki ayrı yer arasındadır
+        if (v.depo === v.hedefDepo) ctx.addIssue({ code: "custom", message: TRANSFER_AYNI_YER });
+      }),
   ],
-  { message: "Belge türünü seçin: sayım, mal kabul ya da stok çıkışı" },
+  { message: "Belge türünü seçin: sayım, mal kabul, stok çıkışı ya da depo transferi" },
 );
 export type BelgeAcmaGirdisi = z.input<typeof belgeAcmaSemasi>;
 export type BelgeAcma = z.output<typeof belgeAcmaSemasi>;

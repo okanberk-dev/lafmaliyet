@@ -54,6 +54,10 @@ tamamlamak `stok.say`; stok çıkışını açmak ve okutmak `stok.say`, tamamla
 geçmiş) `katalog.yonet`; Ürün bul (okut, fiyat, çeşit ve son bilinen stok; maliyet yok, düzenleme yok) `katalog.yonet` ya da
 `stok.say`; son bilinen stok kör sayımda `stok.onay` olmayana sayısız gelir (sunucuda). Ürünleri içe aktarma (KP-21)
 `katalog.yonet`; alış maliyeti sütunu yalnız yöneticinin.
+İç depolar 21 Aralık 2026'da geldi (yalnız İç depolar özelliği açık mağazada; docs/MAGAZA-STOK.md §16): Depolar (liste, yeni
+depo, düzenleme, arşiv; yol MAGAZA_YONETIM_PATHS'te) `stok.onay`; Depo transferi (aç, okut, tamamla) ve mal kabulde, çıkışta,
+sayımda yer seçmek `stok.say`; transferde kaynakta bilinenden fazlası uyarısı yalnız `stok.onay`; stoğun yerlere dağılımı Stok
+özeti'nde `stok.onay`, Ürün bul'da adedi görene (kör sayımda gizli).
 Mağazada kimin ne gördüğünün ve yaptığının tablosu (KP-56; ekranlar, eylemler, şubesiz personel, Bugün'ün mağaza kartı ve
 telefon alt menüsü): docs/MAGAZA-STOK.md › Kim ne görür, ne yapar (§14); tek kaynağı kodda src/lib/perakende/magaza-yetkileri.ts.
 Satırlar yorumda durur ki asistanın bilgi tabanına (knowledge-data.ts) girmesin ve kafenin "barkod", "sayım" sorusunun yanıtı

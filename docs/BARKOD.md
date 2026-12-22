@@ -1,7 +1,7 @@
 # Barkod okuyucu (mağaza şubesi)
 
-Mağaza şubesinde (perakende) stok sayımı, mal kabul ve stok çıkışı panelde, barkod okutularak yapılır. Barkod üç eşit
-yolla okutulur: el terminali (ZEBRA TC21, Android ve Chrome), USB ya da Bluetooth okuyucu ve telefonun kamerası. El
+Mağaza şubesinde (perakende) stok sayımı, mal kabul, stok çıkışı ve depo transferi panelde, barkod okutularak yapılır. Barkod
+üç eşit yolla okutulur: el terminali (ZEBRA TC21, Android ve Chrome), USB ya da Bluetooth okuyucu ve telefonun kamerası. El
 terminali ve okuyucu barkodu klavye gibi yazar: panelin okuyucu katmanı (plan KP-47a) bu yazımı insan yazımından ayırır,
 kodu denetler ve ekrana okutma olarak verir. Telefonun kamerası (KP-47b; aşağıda Kamerayla okutma) kodu aynı yoldan verir.
 Sayım, mal kabul ve ürün bulma ekranları (KP-48, KP-49, KP-23) bu katmanı kullanır.
@@ -12,7 +12,7 @@ Okuyucu yalnız iş türü perakende olan ve Barkodla satış, Sayım ya da Mal 
 etkindir. Kafe şubelerinde (Tuzla, Marina), "Tümü" görünümünde, online kanalda ve pasif şubede etkin değildir: kafenin
 hiçbir ekranı okuyucuyu yüklemez, tuşlar bugünkü gibi davranır. Bunu bir test denetler: okuyucuyu yalnız izin verilen
 mağaza ekranları yükleyebilir. İçerik güvenliği politikası (güvenlik başlıkları) okuyucu katmanıyla (KP-47a)
-değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen yedi mağaza adresinin başlığına WebAssembly izni ekler
+değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen sekiz mağaza adresinin başlığına WebAssembly izni ekler
 (aşağıda Kamerayla okutma › Kameranın güvenlik başlığı). İzin şubeye değil adrese bağlıdır: bu yedi adres kafe ya da
 "Tümü" seçiliyken de izinli başlığı alır, ama orada yalnız kapıyı gösterir (okuyucu ve kamera kodu yüklenmez). Kafelerin
 ve "Tümü"nün öbür bütün adreslerinin başlığı değişmedi.
@@ -25,7 +25,7 @@ terminali gibi kullanılır: okutulan ürünler adı ve adediyle kameranın heme
 değişir. El terminali, okuyucu ve elle giriş bugünkü gibi kalır.
 
 - **Nerede:** okutma kutusunun yanındaki kamera düğmesi ("Kamerayla okut", İngilizce şubede "Scan with camera"; telefonda
-  yalnız simge, geniş ekranda yazılı): sayım, mal kabul ve stok çıkışı belgesi, Ürün bul. Ürünler'in arama kutusunun ve
+  yalnız simge, geniş ekranda yazılı): sayım, mal kabul, stok çıkışı ve depo transferi belgesi, Ürün bul. Ürünler'in arama kutusunun ve
   ürün formunun Barkod alanının yanında da kamera düğmesi var (aşağıda Tek seferlik okutma). Yalnız okuyucunun etkin olduğu
   mağaza ekranlarında; kafelerin (Tuzla, Marina) ve "Tümü"nün hiçbir ekranında yok, o ekranlar kameranın kodunu hiç
   yüklemez.
@@ -84,7 +84,7 @@ bunu başarı gibi göstermez: hata sesi ve uzun titreşim, satır "Bilinmeyen b
 yazar:
 
 - Sayımda: "{barkod} katalogda yok. Yine de sayıldı; yanlış okutulduysa geri alın".
-- Mal kabul ve stok çıkışında: "{barkod} katalogda yok. Bu satır dururken belge tamamlanamaz: ürünü ekleyin ya da
+- Mal kabul, stok çıkışı ve depo transferinde: "{barkod} katalogda yok. Bu satır dururken belge tamamlanamaz: ürünü ekleyin ya da
   okutmayı geri alın".
 - Fişte arşivdeki ürün: "{ürün} arşivde. Bu satır dururken belge tamamlanamaz", satır "Arşivde" işaretli.
 
@@ -133,7 +133,7 @@ sesi yalnız kamerada: el terminalinin ve okuyucunun sesi değişmedi (bilinmeye
 ### Bu cihazda kamerayla okut
 
 Pencerenin listesinin sonundaki (Ürün bul'da alt çubuğun üstündeki) "Bu cihazda kamerayla okut" işaretlenince bu
-telefonda sayım, mal kabul ve stok çıkışı belgesi ve Ürün bul açılınca kamera kendiliğinden açılır. Tarayıcı sesi ancak
+telefonda sayım, mal kabul, stok çıkışı ve depo transferi belgesi ve Ürün bul açılınca kamera kendiliğinden açılır. Tarayıcı sesi ancak
 bir dokunuşla açtığı için ses henüz açılmadıysa pencere "Kamerayı başlat" dokunuşunu bekler. Pencere elle kapatılırsa o
 ziyarette yeniden açılmaz; sayfaya yeniden gelinince yine açılır. Seçenek bu cihazın tarayıcısında saklanır, hesaba bağlı
 değildir: aynı kişinin el terminalinde ve masaüstünde açılmaz. Ürünler'in ve ürün formunun penceresinde bu seçenek yoktur.
@@ -188,8 +188,8 @@ bağlantı yokken açılamaz ya da yenilenemez. Kameranın okuyucusu ilk açıl�
 ### Kameranın güvenlik başlığı
 
 - **Güvenlik başlığı:** WebAssembly'nin derlenmesi içerik güvenliği politikasında `script-src 'wasm-unsafe-eval'` ister.
-  Bu ek yalnız kamerayı açabilen yedi mağaza sayfasının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; Ürünler, yeni
-  ürün, ürün sayfası, sayım, mal kabul ve stok çıkışı belgesi, Ürün bul; içe aktarma sayfası kamera açmaz); başka hiçbir
+  Bu ek yalnız kamerayı açabilen sekiz mağaza sayfasının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; Ürünler, yeni
+  ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, Ürün bul; içe aktarma sayfası kamera açmaz); başka hiçbir
   yönerge değişmez ([DEPLOY.md](DEPLOY.md) › Güvenlik başlıkları). Kamera izni (`camera=(self)`) ve ekranın açık kalması
   (`screen-wake-lock`, başlıkta yasaklanmaz) bütün panelde aynıdır.
   - **İzin adrese bağlıdır, şubeye değil:** başlık derlemede kurulur ve seçili şubeye bakmaz. Bu yedi adres kafe ya da
@@ -240,7 +240,7 @@ kodu). Sonuçlar PR'a yazılır.
 11. Kapat'a basın. Beklenen: kamera göstergesi söner, okutma kutusu odakta (DataWedge okutması yine kutuya gelir).
 12. Site ayarlarından kamerayı engelleyip düğmeye basın. Beklenen: "Kameraya izin verilmedi…" cümlesi, ekran bozulmaz.
 13. Ürün bul'da bir etiket okutun. Beklenen: pencere kendiliğinden kapanır, kart görünür. Bilinmeyen etiket: pencere açık,
-    "Yeniden okut". Mal kabul ve stok çıkışında da düğme var ve okutma sayılır.
+    "Yeniden okut". Mal kabul, stok çıkışı ve depo transferinde de düğme var ve okutma sayılır.
 14. Pencere açıkken, sonra tuş takımı açıkken geri hareketi. Beklenen: önce tuş takımı kapanır, sonra pencere; kamera
     göstergesi söner, sayım ekranı yerinde kalır (Chrome 120'den eski sürümde önceki sayfa açılabilir; sürümü ve sonucu
     not edin).
@@ -366,7 +366,7 @@ UPC-A olarak). Ürün kataloğa başka uzunlukta yazılmışsa (ör. 13 hane) pa
   ve **yalnız tek ürün** çıkarsa onu bulur. İki ürün aynı barkodun iki yazımını taşıyorsa (eski kayıt) bulunamadı sayılır:
   sayım ve mal kabul okutması ürünsüz ("bilinmeyen barkod") yazılır, yanlış ürüne sayım yazılmaz. Ürünler listesinin ve
   Stok özeti'nin araması ikisini birden listeler; kişi seçer.
-- Bu kural sayımda, mal kabul ve stok çıkışı fişinde (telefonun sözlüğü ve sunucu aynı kuralla eşler), dosyadan açılış
+- Bu kural sayımda, mal kabul, stok çıkışı ve depo transferi fişinde (telefonun sözlüğü ve sunucu aynı kuralla eşler), dosyadan açılış
   sayımında, Ürün bul'da, Ürünler'in arama kutusunda ve listesinde, Stok özeti'nin aramasında geçerlidir. Stok kodu araması
   değişmez: stok kodu yalnız kendisiyle aranır.
 - Ürün formunda aynı barkodun başka yazımı da çakışmadır (kasanın kuralı: aynı barkod iki ürüne yazılamaz): "Bu barkod bu

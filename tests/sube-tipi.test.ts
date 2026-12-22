@@ -126,12 +126,15 @@ test("iş türü ve sektör: kafe ve perakende; perakendede yalnız ev ve yaşam
   assert.match(sektorHatasi("perakende", "giyim") ?? "", /henüz açılmadı/);
 });
 
-test("katalog: kafe bugünkü beş kimlikten ibaret; perakende ev ve yaşam yirmi üç kimlik; her kimlik bir kez, iki dilli ad ve tek cümle açıklama", () => {
+test("katalog: kafe bugünkü beş kimlikten ibaret; perakende ev ve yaşam yirmi dört kimlik; her kimlik bir kez, iki dilli ad ve tek cümle açıklama", () => {
   assert.deepEqual([...KAFE_OZELLIK_IDS], ["karaoke", "siparis", "garson", "yemek_karti", "site"]);
   assert.deepEqual(ids(tipKatalogu("kafe", null, "TR")), ["karaoke", "siparis", "garson", "yemek_karti", "site"], "kafeye yeni kimlik eklenmez");
   // Yemek kartı ve platformlar Türkiye'ye özel (KP-10): ülkesi TR olmayan kafede katalogda yok
   assert.deepEqual(ids(tipKatalogu("kafe", null, "KE")), KAFE_OZELLIK_IDS.filter((i) => i !== "yemek_karti"));
-  assert.equal(PERAKENDE_OZELLIK_IDS.length, 23);
+  assert.equal(PERAKENDE_OZELLIK_IDS.length, 24);
+  // İç depolar sona eklenir (kayıtlı dizinin sırası); şubeler arası aktarım ayrı kimlik olarak sırada kalır
+  assert.equal(PERAKENDE_OZELLIK_IDS.at(-1), "icdepo");
+  assert.equal(ozellikBilgisi("transfer")?.durum, "sirada");
   assert.deepEqual(ids(tipKatalogu("perakende", "ev_yasam", "KE")), [...PERAKENDE_OZELLIK_IDS]);
   // M-Pesa yalnız Kenya'da
   assert.deepEqual(ids(tipKatalogu("perakende", "ev_yasam", "TR")), PERAKENDE_OZELLIK_IDS.filter((i) => i !== "mobilpara"));
@@ -164,6 +167,7 @@ test("katalog: kafe bugünkü beş kimlikten ibaret; perakende ev ve yaşam yirm
     "mobilpara",
     "haricikart",
     "musteri",
+    "icdepo",
   ]);
   // Renk ve ebat ile mağaza kredisi sırada; iade yalnız iadeyi söyler (değişim ve kredi sahibin kararı, S-04)
   for (const id of ["varyant", "magazakredisi"]) assert.equal(ozellikBilgisi(id)?.durum, "sirada", id);
@@ -196,7 +200,7 @@ test("yeni şubenin özellikleri: kafede bugünkü gibi yalnız yemek kartı; pe
   assert.deepEqual(yeniSubeOzellikleri("perakende", "ev_yasam", "KE"), ke);
   assert.deepEqual(yeniSubeOzellikleri("perakende", "ev_yasam", "TR"), ke.filter((i) => i !== "mobilpara"));
   // Kenya açılışında pazaryeri, hediye kartı ve sadakat kapalı başlar (plan §3.4); kurye, mağazadan teslim, aktarım isteğe bağlı
-  for (const kapali of ["pazaryeri", "hediyekarti", "sadakat", "kurye", "onlineteslim", "transfer"]) assert.ok(!ke.includes(kapali), kapali);
+  for (const kapali of ["pazaryeri", "hediyekarti", "sadakat", "kurye", "onlineteslim", "transfer", "icdepo"]) assert.ok(!ke.includes(kapali), kapali);
   assert.deepEqual(yeniSubeOzellikleri("perakende", null, "KE"), []);
 });
 
@@ -300,7 +304,7 @@ test("perakende özellikleri konu gruplarında: her kimlik tam bir grupta; kafe 
     OZELLIK_GRUPLARI.map((g) => [g.ad.tr, g.ozellikler.length]),
     [
       ["Satış ve ödeme", 5],
-      ["Stok", 5],
+      ["Stok", 6],
       ["İade ve müşteri", 6],
       ["Kampanya", 3],
       ["Sipariş ve teslimat", 4],
@@ -308,7 +312,7 @@ test("perakende özellikleri konu gruplarında: her kimlik tam bir grupta; kafe 
   );
   for (const id of KAFE_OZELLIK_IDS) assert.equal(ozellikGrubu(id), undefined, id);
   assert.equal(ozellikGrubu("musteri")?.id, "iade");
-  // Kenya: 23 özellik beş grupta; Türkiye: M-Pesa satırı düşer, Satış ve ödeme grubu kalır
+  // Kenya: 24 özellik beş grupta; Türkiye: M-Pesa satırı düşer, Satış ve ödeme grubu kalır
   const ke = ozellikGruplari(featureListFor(perakende("nairobi")))!;
   assert.deepEqual(ke.map((g) => g.grup.id), ["satis", "stok", "iade", "kampanya", "siparis"]);
   assert.deepEqual(ke[0].ozellikler.map((f) => f.id), ["barkod", "varyant", "haricikart", "mobilpara", "hediyefisi"]);

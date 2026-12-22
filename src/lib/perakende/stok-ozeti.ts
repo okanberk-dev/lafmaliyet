@@ -18,6 +18,7 @@
  */
 
 import { barkodDenkleri } from "../gs1";
+import { yerSorgusu, type YerSecimi } from "./ic-depo";
 import { aramaMetni, barkodYaz, urunKoduYaz, type UrunNiteligi } from "./katalog";
 import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
 
@@ -144,6 +145,12 @@ export interface StokOzetiEkranVerisi {
   acilisYapildi: boolean;
   /** Yalnız yöneticinin yanıtında anahtar var */
   deger?: StokDegeri;
+  /**
+   * İç depolar: gösterilen yer (Tümü, Mağaza ya da depo) ve seçilebilecek yerler (Mağaza `id: null`, sonra depolar). Yer seçimi
+   * yalnız İç depolar açık, şubede depo var ve özet depo dağılımını biliyorken; değilse `yerler` boş, `yer` "tumu"
+   */
+  yer: "tumu" | YerSecimi;
+  yerler: { id: number | null; ad: string; arsiv: boolean }[];
 }
 
 /** Arama ve sıralama için adın küçük harfli, Türkçe "ı/İ" farkı silinmiş hali */
@@ -243,12 +250,14 @@ export function ozetYokDurumu(veri: Pick<StokOzetiEkranVerisi, "gercekVar" | "de
   return veri.denemeVar ? "gercekYok" : "ozetYok";
 }
 
-export function stokOzetiAdresi(taban: string, p: { q?: string | null; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean }): string {
+export function stokOzetiAdresi(taban: string, p: { q?: string | null; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean; yer?: "tumu" | YerSecimi }): string {
   const u = new URLSearchParams();
   if (p.deneme) u.set("ozet", "deneme");
   if (p.q) u.set("q", p.q);
   if (p.suzgec && p.suzgec !== "tumu") u.set("durum", p.suzgec);
   if (p.sayfa && p.sayfa > 1) u.set("sayfa", String(p.sayfa));
+  const yer = p.yer === undefined ? null : yerSorgusu(p.yer);
+  if (yer) u.set("yer", yer);
   const s = u.toString();
   return s ? `${taban}?${s}` : taban;
 }

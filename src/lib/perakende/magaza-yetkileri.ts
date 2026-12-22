@@ -22,7 +22,17 @@ import type { Role } from "../constants";
 import { can, canOpen, isAdmin, type Capability } from "../roles";
 import { kimlikZorunlu, type SubeTipi } from "../sube-tipi";
 
-import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU, MAGAZA_STOK_YOLU, MAGAZA_URUN_BUL_YOLU, MAGAZA_URUNLER_YOLU } from "./magaza-ekranlari";
+import {
+  MAGAZA_DEPO_TRANSFERI_YOLU,
+  MAGAZA_DEPOLAR_YOLU,
+  MAGAZA_ICE_AKTAR_YOLU,
+  MAGAZA_MAL_KABUL_YOLU,
+  MAGAZA_SAYIM_YOLU,
+  MAGAZA_STOK_CIKISI_YOLU,
+  MAGAZA_STOK_YOLU,
+  MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_URUNLER_YOLU,
+} from "./magaza-ekranlari";
 
 /** Bugün ekranı (mağaza kartı satırının yolu; ekran mağaza yolunda değil, kafeyle ortak) */
 export const BUGUN_YOLU = "/panel/bugun";
@@ -116,6 +126,8 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   },
   { id: "mal-kabul", tur: "ekran", ad: "Mal kabul: liste, aç, belge", yol: MAGAZA_MAL_KABUL_YOLU, yetenek: ["stok.say"] },
   { id: "stok-cikisi", tur: "ekran", ad: "Stok çıkışı: liste, aç, belge", yol: MAGAZA_STOK_CIKISI_YOLU, yetenek: ["stok.say"], not: { personel: "tamamlayamaz" } },
+  // İç depolar (yalnız İç depolar özelliği açıkken menüde ve sayfada): transfer herkesin, Depolar yetkilinin
+  { id: "depo-transferi", tur: "ekran", ad: "Depo transferi: liste, aç, belge", yol: MAGAZA_DEPO_TRANSFERI_YOLU, yetenek: ["stok.say"] },
   {
     id: "urunler",
     tur: "ekran",
@@ -151,6 +163,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yetenek: ["stok.onay"],
     not: { yonetici: "değerle", mudur: "değersiz" },
   },
+  { id: "depolar", tur: "ekran", ad: "Depolar: liste, yeni depo, arşiv", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepolariListele"] },
   {
     // Karar 5: mağazanın Bugün'ü (src/app/panel/bugun/today-magaza.tsx; yabancı para birimli mağazada da açık, parasız)
     id: "bugun",
@@ -194,6 +207,17 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   { id: "cikis-yaz", tur: "eylem", ad: "Stok çıkışı aç, okut", yetenek: ["stok.say"], eylemler: ["stokBelgesiAc", "stokOkutmalariGonder"] },
   { id: "cikis-tamamla", tur: "eylem", ad: "Stok çıkışını tamamla", yetenek: ["stok.onay"], eylemler: ["stokBelgesiniTamamla"] },
   {
+    // Toplam stok değişmez: mal kabulün kuralı (sayan tamamlar); kaynakta bilinenden fazlası uyarısı yalnız yetkiliye (kör sayım)
+    id: "transfer-yaz",
+    tur: "eylem",
+    ad: "Depo transferi aç, okut, tamamla",
+    yetenek: ["stok.say"],
+    eylemler: ["stokBelgesiAc", "stokOkutmalariGonder", "stokBelgesiniTamamla", "stokTamamlamaOnizlemesi"],
+    not: { personel: "kaynak uyarısını görmez" },
+  },
+  { id: "yer-sec", tur: "eylem", ad: "Mal kabulde, çıkışta ve sayımda yer seçmek", yetenek: ["stok.say"], eylemler: ["stokBelgesiAc", "magazaSayimiAc"] },
+  { id: "depo-yonet", tur: "eylem", ad: "Depo ekle, düzenle, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoKaydet", "magazaDepoArsivle", "magazaDepoGeriAl"] },
+  {
     id: "urun-yaz",
     tur: "eylem",
     ad: "Ürün ekle, düzenle, arşivle; kategori, vergi kodu ve mağazanın KDV'si",
@@ -235,6 +259,14 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     eylemler: ["magazaUrunBul", "magazaUrunKarti"],
     not: { personel: "açık sayımın kapsamındaki üründe gizli" },
     soru: "S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık)",
+  },
+  {
+    id: "depo-dagilimi",
+    tur: "eylem",
+    ad: "Stoğun yerlere dağılımı (Stok özeti, Ürün bul)",
+    yetenek: ["stok.say", "katalog.yonet"],
+    eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+    not: { personel: "açık sayımın kapsamındaki üründe gizli" },
   },
   {
     id: "deger",

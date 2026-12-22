@@ -487,3 +487,24 @@ test("palet: komut paleti ve Yardım'ın ekran listesi mağaza ekranını taşı
   assert.deepEqual(sayfalar.filter(magazaEkraniMi), []);
   assert.doesNotMatch(read("src/lib/perakende/magaza-ekranlari.ts"), /alt menü,\s*\*?\s*komut paleti\)/);
 });
+
+test("sayılan yer (İç depolar): seçim yalnız sunucunun verdiği depolarla; açılış sayımında Mağaza'ya kilitli; deposuz sayım alanı taşımaz", () => {
+  const form = read("src/components/magaza/sayim-ac-formu.tsx");
+  assert.match(form, /depolar = \[\]/);
+  assert.match(form, /\{depolar\.length \? \(/, "depo yoksa seçim hiç çizilmez");
+  assert.match(form, /const depo = depolar\.length && yer !== "" && !acilisMi \? \{ depo: Number\(yer\) \} : \{\};/, "yer yalnız seçilmiş depoyken ve açılış değilken gider");
+  assert.match(form, /disabled=\{kapsam === "tam" && acilis\}/, "açılış sayımında seçim kilitli");
+  assert.match(form, /data-barkod-yok=""/, "yer seçimi okutma saymaz");
+  // Sayfa seçenekleri veri katmanından alır (özellik kapalı, kasa eski ya da depo yoksa boş); eylem alanı yalnız verilince geçirir
+  assert.match(read("src/app/panel/magaza/sayim/yeni/page.tsx"), /depoSecenekleri\(kisi, k\.sube\.id\)/);
+  const eylem = read("src/server/actions/magaza-sayim.ts");
+  assert.match(eylem, /depo: z\.number\(\)\.int\(\)\.min\(1\)\.max\(2_147_483_647\)\.nullish\(\),/);
+  assert.match(eylem, /const yer = depo != null \? \{ depo \} : \{\};/);
+  assert.match(eylem, /if \(dk\) return \{ ok: false, kod: "depo", metin: e\.message, depo: dk \};/);
+  for (const d of ["tr", "en"] as const) {
+    const m = sayimMetinleri(d);
+    assert.ok(m.sayilanYer && m.magaza && m.acilisMagazada, d);
+  }
+  assert.deepEqual([sayimMetinleri("tr").sayilanYer, sayimMetinleri("en").sayilanYer], ["Sayılan yer", "Location to count"]);
+  assert.deepEqual([sayimMetinleri("tr").magaza, sayimMetinleri("en").magaza], ["Mağaza", "Shop floor"]);
+});

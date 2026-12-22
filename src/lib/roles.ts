@@ -72,12 +72,14 @@ export const CAPABILITIES = {
   /**
    * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md): sayım, mal kabul ve stok çıkışı belgesi açmak, okutmak, sayımı bitirmek,
    * mal kabulü tamamlamak. Yalnız perakende şubede ve stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine
-   * (şubesiz personel hiçbir belgeye). Sayan beklenen miktarı görmez (kör sayım). Tablo: src/lib/perakende/magaza-yetkileri.ts
+   * (şubesiz personel hiçbir belgeye). Sayan beklenen miktarı görmez (kör sayım). Tablo: src/lib/perakende/magaza-yetkileri.ts.
+   * İç depolar açıkken belgenin yerini seçmek ve depo transferini açıp okutup tamamlamak da (toplam stok değişmez)
    */
   "stok.say": ["admin", "manager", "staff"],
   /**
    * Mağaza stok belgesinin yetkili işleri (KP-46a): sayımın onayı ve sayılmayanlar kararı ("Değiştirme" ya da "Sıfırla"),
-   * saymaya devam, iptal, onaylı belgeyi geri çekmek, stok çıkışını tamamlamak, beklenen miktarı ve farkı görmek
+   * saymaya devam, iptal, onaylı belgeyi geri çekmek, stok çıkışını tamamlamak, beklenen miktarı ve farkı görmek. İç depoları
+   * (Depolar) eklemek, düzenlemek, arşivlemek ve transferde kaynakta bilinenden fazlası uyarısını görmek de
    */
   "stok.onay": ["admin", "manager"],
 } as const satisfies Record<string, readonly Role[]>;
@@ -276,10 +278,11 @@ export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"]
 export const MAGAZA_PATHS = ["/panel/magaza"] as const;
 
 /**
- * Mağazanın Ürünler ekranı (KP-23; katalog.yonet) ve Stok özeti (KP-24a; stok.onay): yönetici ve müdür; personel Ürün bul'u
- * açar, Ürünler'i ve Stok özeti'ni açmaz (kör sayım; proxy kendi ana ekranına götürür, sayfa da `requireCan` ister)
+ * Mağazanın Ürünler ekranı (KP-23; katalog.yonet), Stok özeti (KP-24a; stok.onay) ve Depolar (stok.onay): yönetici ve müdür;
+ * personel Ürün bul'u ve Depo transferi'ni açar, Ürünler'i, Stok özeti'ni ve Depolar'ı açmaz (kör sayım; proxy kendi ana
+ * ekranına götürür, sayfa da `requireCan` ister)
  */
-export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler", "/panel/magaza/stok"] as const;
+export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler", "/panel/magaza/stok", "/panel/magaza/depolar"] as const;
 
 /** Personel yolunun altında müdüre de kapalı olanlar (ADMIN_ONLY_PATHS'ten Teslim defteri müdüre açık) */
 export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzenle"] as const;

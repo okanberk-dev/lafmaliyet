@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
+import { fieldControl } from "@/components/ui/form";
+import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import type { KategoriDugumu } from "@/lib/perakende/sayim-sozluk";
@@ -14,14 +16,29 @@ import { magazaSayimiAc } from "@/server/actions/magaza-sayim";
 
 /*
  * Sayım aç formu (KP-48a): tam ya da bölüm; bölümde kategori ağacından en az bir yol (üst seviye seçilirse altı da kapsamda,
- * altları ayrıca işaretlenmez). Açılış sayımı yalnız sunucu izin verdiyse görünür. Metinler şubenin dilinde
+ * altları ayrıca işaretlenmez). Açılış sayımı yalnız sunucu izin verdiyse görünür. Sayılan yer (`depolar`: sunucunun
+ * depoSecenekleri'si; boşsa seçim HİÇ çizilmez): ilk seçenek Mağaza; açılış sayımı işaretliyken Mağaza'ya kilitlenir. Metinler
+ * şubenin dilinde
  */
-export function SayimAcFormu({ sube, dil, kategoriler, acilisSecilebilir }: { sube: string; dil: SubeDili; kategoriler: KategoriDugumu[]; acilisSecilebilir: boolean }) {
+export function SayimAcFormu({
+  sube,
+  dil,
+  kategoriler,
+  acilisSecilebilir,
+  depolar = [],
+}: {
+  sube: string;
+  dil: SubeDili;
+  kategoriler: KategoriDugumu[];
+  acilisSecilebilir: boolean;
+  depolar?: readonly { id: number; ad: string }[];
+}) {
   const m = sayimMetinleri(dil);
   const router = useRouter();
   const [kapsam, setKapsam] = useState<"tam" | "bolum">("tam");
   const [secili, setSecili] = useState<Set<string>>(new Set());
   const [acilis, setAcilis] = useState(false);
+  const [yer, setYer] = useState("");
   const [hata, setHata] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
 
@@ -42,9 +59,13 @@ export function SayimAcFormu({ sube, dil, kategoriler, acilisSecilebilir }: { su
     }
     basla(async () => {
       try {
-        const r = await magazaSayimiAc(sube, kapsam === "bolum" ? { kapsam, kategoriler: [...secili] } : { kapsam, acilis: acilisSecilebilir && acilis });
+        const acilisMi = kapsam === "tam" && acilisSecilebilir && acilis;
+        // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
+        const depo = depolar.length && yer !== "" && !acilisMi ? { depo: Number(yer) } : {};
+        const r = await magazaSayimiAc(sube, kapsam === "bolum" ? { kapsam, kategoriler: [...secili], ...depo } : { kapsam, acilis: acilisSecilebilir && acilis, ...depo });
         if (r.ok) router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
         else if (r.kod === "acik_sayim_var" && r.acikId) router.push(`${MAGAZA_SAYIM_YOLU}/${r.acikId}`);
+        else if (r.depo) setHata(icDepoMetinleri(dil).hata[r.depo]);
         else setHata(m.acmaHatasi[r.kod] ?? m.acmaHatasi.genel);
       } catch {
         // Bağlantı yok ya da sunucu yanıt vermedi: metin şubenin dilinde (genel bildirim Türkçe olurdu)
@@ -110,6 +131,29 @@ export function SayimAcFormu({ sube, dil, kategoriler, acilisSecilebilir }: { su
             <span className="block text-sm text-ink-mute">{m.acilisAciklama}</span>
           </span>
         </label>
+      ) : null}
+      {depolar.length ? (
+        <div className="flex flex-col gap-1" data-barkod-yok="">
+          <label htmlFor="sayim-yer" className="text-[13px] font-medium text-ink-soft">
+            {m.sayilanYer}
+          </label>
+          <select
+            id="sayim-yer"
+            value={kapsam === "tam" && acilis ? "" : yer}
+            disabled={kapsam === "tam" && acilis}
+            onChange={(e) => setYer(e.target.value)}
+            className={cn(fieldControl, "h-11")}
+            data-yer-secimi="sayim-yer"
+          >
+            <option value="">{m.magaza}</option>
+            {depolar.map((d) => (
+              <option key={d.id} value={String(d.id)}>
+                {d.ad}
+              </option>
+            ))}
+          </select>
+          {kapsam === "tam" && acilis ? <p className="text-sm text-ink-mute">{m.acilisMagazada}</p> : null}
+        </div>
       ) : null}
       {hata ? (
         <p role="alert" className="text-sm text-bad">

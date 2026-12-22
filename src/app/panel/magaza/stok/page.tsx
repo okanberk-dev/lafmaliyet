@@ -6,6 +6,7 @@ import { StokOzetiEkrani } from "@/components/magaza/stok-ozeti-ekrani";
 import { StokOzetiIndir } from "@/components/magaza/stok-ozeti-indir";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { yerSorgusu, yerSorgusuOku } from "@/lib/perakende/ic-depo";
 import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { stokOzetiMetinleri, stokOzetiSayfaBasligi } from "@/lib/perakende/stok-ozeti-metin";
 import { STOK_ARAMA_EN_COK, stokSuzgeciOf } from "@/lib/perakende/stok-ozeti";
@@ -28,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * arama ve 50'lik sayfa sunucuda. Kapı `stok.onay` (yönetici, müdür; personel kendi ana ekranına döner: kör sayım). Stoğun
  * para değeri yalnız yöneticide (veri katmanı müdüre hiç döndürmez). Deneme kipinin özeti ayrı sekmede (`?ozet=deneme`).
  * Kafede, "Tümü"de, stoğu kapalı mağazada ve şubesiz kişide veri katmanına inmeden tek cümlelik boş durum. Başlıkta "Listeyi
- * indir" (özet varken ve süzgeçte ürün varken): aynı süzgeç, arama ve sekmeyle bütün satırlar, .xlsx (eylem
+ * indir" (özet varken ve süzgeçte ürün varken): aynı süzgeç, arama, yer ve sekmeyle bütün satırlar, .xlsx (eylem
  * src/server/actions/magaza-stok-ozeti.ts; değer ve maliyet sütunları yalnız yöneticinin dosyasında)
  */
 export default function MagazaStokPage({ searchParams }: PageProps<"/panel/magaza/stok">) {
@@ -59,7 +60,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   let veri: Awaited<ReturnType<typeof stokOzetiEkrani>> | null = null;
   let hata: string | null = null;
   try {
-    veri = await stokOzetiEkrani(stokKisisiOf(k.me), k.sube.id, { suzgec, arama: q, sayfa: sayfaOf(ilk(sp.sayfa)), deneme });
+    veri = await stokOzetiEkrani(stokKisisiOf(k.me), k.sube.id, { suzgec, arama: q, sayfa: sayfaOf(ilk(sp.sayfa)), deneme, yer: yerSorgusuOku(ilk(sp.yer)) });
   } catch (e) {
     // Veri katmanının kapısı (başka şube, kapalı stok): sayfanın kapısı bunları zaten süzer; yine de hata sayfası yerine cümle
     if (!(e instanceof UserError)) throw e;
@@ -80,7 +81,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
         path={MAGAZA_STOK_YOLU}
         role={k.me.role}
         description={m.aciklama(k.sube.name)}
-        actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} /> : undefined}
+        actions={veri.ozet && veri.toplam > 0 ? <StokOzetiIndir key={`${suzgec}|${q}|${deneme}|${veri.yer}`} subeId={k.sube.id} dil={k.dil} suzgec={suzgec} q={q} deneme={deneme} yer={yerSorgusu(veri.yer)} /> : undefined}
       />
       <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} />
     </div>

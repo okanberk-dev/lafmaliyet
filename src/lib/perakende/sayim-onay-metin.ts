@@ -196,7 +196,8 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     },
     kasaBekliyor: {
       urun_yok: "Kasa bekliyor: bir ürünün kasada karşılığı yok",
-      onceki_belge: "Kasa bekliyor: önce bekleyen mal kabul ya da stok çıkışı uygulanmalı",
+      depo_yok: "Kasa belgedeki depoyu tanımıyor: kasanın Stok ekranı açılınca ya da 'Panelden belgeleri al' denince düzelir",
+      onceki_belge: "Kasa bekliyor: önce bekleyen mal kabul, stok çıkışı ya da depo transferi uygulanmalı",
       seviye: "Kasa bekliyor: kasanın sürümü bu belgeyi bilmiyor, güncellenince alır",
       bicim: "Kasa bekliyor: belge okunamadı",
       yeniden_hesap: "Kasa farkı yeniden hesaplıyor: yetkili yeniden onaylayacak",
@@ -380,7 +381,8 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     },
     kasaBekliyor: {
       urun_yok: "The till is waiting: a product has no match at the till",
-      onceki_belge: "The till is waiting: an earlier goods receipt or stock removal must be applied first",
+      depo_yok: "The till does not know the stockroom on this document: it resolves when the Stock screen is opened on the till or documents are fetched again",
+      onceki_belge: "The till is waiting: an earlier goods receipt, stock removal or stock transfer must be applied first",
       seviye: "The till is waiting: its version doesn't know this document yet and will pick it up after updating",
       bicim: "The till is waiting: it couldn't read the document",
       yeniden_hesap: "The till is working out the difference again: a manager will approve it again",
