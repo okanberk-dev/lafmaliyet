@@ -3,10 +3,12 @@
 import { ChevronDown, ChevronRight, Lightbulb, TrendingDown, TrendingUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { OneriSeridi } from "@/components/panel/assistant/oneri-seridi";
 import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TONE_ICON, TONE_TILE, type NoticeTone } from "@/components/ui/notice";
+import type { OneriEylemleri } from "@/lib/assistant/oneri";
 import { ICGORU_ESIK, type Icgoru } from "@/lib/calc/icgoruler";
 import { paraBicimi } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -30,7 +32,7 @@ const ONEM_ETIKET = { yuksek: "Önemli", orta: "Dikkat", dusuk: "Bilgi" } as con
  */
 const keepUnit = (text: string, simge: string) => (simge ? text.replaceAll(` ${simge}`, `\u00a0${simge}`) : text);
 
-function Satir({ x, kisa, simge }: { x: Icgoru; kisa: boolean; simge: string }) {
+function Satir({ x, kisa, simge, eylemler }: { x: Icgoru; kisa: boolean; simge: string; eylemler?: OneriEylemleri }) {
   const { tone, icon } = look(x);
   return (
     <ActivityItem
@@ -53,6 +55,9 @@ function Satir({ x, kisa, simge }: { x: Icgoru; kisa: boolean; simge: string }) 
       href={x.href}
       dot={x.onem === "yuksek" ? "danger" : undefined}
       aside={<ChevronRight size={16} className="text-ink-quiet" aria-hidden="true" />}
+      // Asistanın önerisi (AS1-7): yalnız kartın tam hâlinde, sunucunun bu kişiye seçtiği öneride (günde en çok 3) ve
+      // sayfa düğmelerin eylemlerini verdiyse
+      footer={!kisa && x.oneri && eylemler ? <OneriSeridi oneri={x.oneri} eylemler={eylemler} /> : undefined}
     />
   );
 }
@@ -62,7 +67,9 @@ function Satir({ x, kisa, simge }: { x: Icgoru; kisa: boolean; simge: string }) 
  * `ICGORU_ESIK.kartta` tanesi görünür, kalanı "tümü" ile açılır. `kisa` (Bugün): yalnız en önemli `ICGORU_ESIK.bugun` başlık ve
  * rakamı, neden ve bağlantı satırı olmadan, altında Genel bakış'a bağlantı. Veri yoksa kart boş durum metniyle çizilir
  * (`veri`: kasa satırı var mı); hiçbir durumda hata vermez. `birim`: notların para birimi, içgörüleri okuyan kapsamınki
- * (sunucudan metin olarak; biçimleyici işlevi sunucudan istemciye geçmez).
+ * (sunucudan metin olarak; biçimleyici işlevi sunucudan istemciye geçmez). Önerisi olan içgörünün altında "Asistanın
+ * önerisi" (AS1-7, oneri-seridi.tsx): yalnız tam hâlde ve `oneriEylemleri` verilmişse (sayfa sunucu eylemlerini prop olarak
+ * verir; kart sunucu modülü içe aktarmaz); hangi önerinin görüneceğini sunucu seçer (src/server/asistan-onerisi.ts).
  */
 export function IcgoruKarti({
   items,
@@ -71,6 +78,7 @@ export function IcgoruKarti({
   kisa = false,
   ozet = null,
   className,
+  oneriEylemleri,
 }: {
   items: Icgoru[];
   veri: boolean;
@@ -78,6 +86,7 @@ export function IcgoruKarti({
   kisa?: boolean;
   ozet?: string | null;
   className?: string;
+  oneriEylemleri?: OneriEylemleri;
 }) {
   const [open, setOpen] = useState(false);
   const { simge } = paraBicimi(birim);
@@ -117,7 +126,7 @@ export function IcgoruKarti({
         {visible.length ? (
           <ActivityList>
             {visible.map((x) => (
-              <Satir key={x.id} x={x} kisa={kisa} simge={simge} />
+              <Satir key={x.id} x={x} kisa={kisa} simge={simge} eylemler={oneriEylemleri} />
             ))}
           </ActivityList>
         ) : (

@@ -4,11 +4,39 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.120.0 (21 Aralık 2026)
+## 0.127.0 (22 Aralık 2026)
 
 - Mağazada telefon artık el terminali gibi kullanılıyor. Kamera açıkken okuttuğunuz ürünler adı ve adediyle hemen altında listeleniyor; adedi artı, eksi ya da sayı yazarak kamerayı kapatmadan değiştiriyor, yanlış okutmayı geri alıyorsunuz. Yalnız çerçevenin içindeki barkod okunuyor, yandaki raf etiketi sayılmıyor; okutmayı duraklatabilir, küçük etikette yakınlaştırabilirsiniz. Katalogda olmayan barkod başarı sesi yerine uyarı sesi veriyor ve ne yapacağınızı yazıyor. Ürün bul, bulduğu ürünün kartını kendiliğinden açıyor; Ürünler aramasında ve ürün formunda da kamerayla okutabiliyorsunuz (barkodu telefonla tanımlamak için). "Bu cihazda kamerayla okut" seçeneğiyle okutma ekranlarında kamera kendiliğinden açılıyor; kamera açıkken ekran kararmıyor. El terminali ve okuyucu eskisi gibi çalışıyor.
 
-## 0.118.1 (21 Aralık 2026)
+## 0.124.0 (22 Aralık 2026)
+
+- Karaoke: rezervasyonsuz grup odadayken siteden aynı saate rezervasyon gelirse bildirim, zil ve rezervasyon satırı odanın ne zamana kadar dolu olduğunu söylüyor; süre uzatma ve elle rezervasyon kaldırma kayıtları işlem geçmişine misafirin adı yerine oturumla yazılıyor.
+
+## 0.123.0 (22 Aralık 2026)
+
+- Personelin isteği onaylanınca ya da reddedilince sonucu telefonuna bildirim olarak gidiyor; yöneticinin notu bildirimde yazmaz, panelde okunur.
+
+## 0.122.1 (22 Aralık 2026)
+
+- Mal girişi ve reçete formları sayfa ilk açıldığında tarayıcıda uyumsuzluk uyarısı vermiyor; satır kutularının etiket ve ipucu bağlantıları ilk açılışta da doğru.
+
+## 0.122.0 (22 Aralık 2026)
+
+- Genel bakış'taki içgörülerde maliyet oranı ya da marjı düşen ürün için "Asistanın önerisi" çıkıyor: "Kartı aç" ürünün önerilen fiyatıyla onay kartını açıyor, fiyat yalnız onaylayınca değişiyor. Günde en çok 3 öneri gelir; kapatılan, onaylanan ya da fiyatı değişen öneri 7 gün gelmez. Yalnız yöneticide.
+
+## 0.121.0 (22 Aralık 2026)
+
+- Mağaza › Stok özeti'nde "Listeyi indir": seçili süzgeç (tümü, tükenen, eksiye düşen) ve aramayla bütün liste tek tablo dosyası olarak iniyor; değer ve alış maliyeti yalnız yöneticinin dosyasında.
+
+## 0.120.0 (22 Aralık 2026)
+
+- Ödemeler'de görünen ödemeler tek dokunuşla ödeme listesine dönüyor: tedarikçi başına IBAN, banka ve tutarla tek metin kopyalanıyor ya da WhatsApp ile paylaşılıyor; IBAN'ı eksik tedarikçiler ayrıca gösteriliyor.
+
+## 0.119.0 (22 Aralık 2026)
+
+- Ayı kapatırken pencere o ayın eksik işlerini (sayım, satış raporu, açık günler, faturalar, harcamalar, su faturası) şube şube ve ilgili ekranın bağlantısıyla gösteriyor; şubesi seçilmemiş ya da işletme geneli faturalar ayrı satırda. Ay yine de kapatılabiliyor.
+
+## 0.118.1 (22 Aralık 2026)
 
 - Mağazada el terminaliyle ya da kamerayla okutulan barkod, ürün kataloğa aynı barkodun başka bir yazımıyla kayıtlıysa da bulunuyor (12 haneli UPC, baştaki 0'lı 13 hane, 14 haneli koli kodu, kısa 8 haneli UPC-E). Aynı barkodun iki yazımı iki farklı üründe varsa yanlış ürün seçilmiyor; yeni üründe böyle bir çakışma kaydedilmiyor.
 

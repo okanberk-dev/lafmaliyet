@@ -43,6 +43,7 @@ export interface LineRow {
   noteOpen: boolean;
 }
 
+/** Satırın anahtarı (React key ve iç durum); HTML kimliği satır sırasından gelir: sayaç sunucuda her istekte artar */
 let seq = 1;
 export const toRows = (snap: RecipeSnapshot): LineRow[] =>
   snap.items.map((l) => ({ key: seq++, ingredientId: l.ingredientId, input: qtyText(l.qty, l.qtyExpr), note: l.note ?? "", noteOpen: Boolean(l.note) }));
@@ -150,7 +151,7 @@ export function RecipeLinesEditor({
         {rows.map((r, idx) => {
           const ing = r.ingredientId ? kit.ingById.get(r.ingredientId) : undefined;
           const q = resolveQty(r.input, kit.settings);
-          const hintId = `${idPrefix}-${r.key}`;
+          const hintId = `${idPrefix}-${idx}`;
           const qtyId = `${hintId}-miktar`;
           const textKeyboard = Boolean(q.expr) || textKeys.has(r.key);
           return (

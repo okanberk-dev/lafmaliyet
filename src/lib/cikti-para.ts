@@ -178,7 +178,7 @@ export const CIKTI_PARA_SINIFI = {
   "bildirim:src/server/notify/magaza-belge-push.ts": parasiz("mağaza belgesi onay bildirimi", "bildirim", "Mağazanın adı ve belge; tutar, beklenen, fark ve adet yok"),
   "bildirim:src/server/notify/reminder-push.ts": parasiz("kişisel hatırlatıcı özeti", "bildirim"),
   "bildirim:src/server/site-orders/sync.ts": parasiz("sipariş bildirimi", "bildirim", "Masa ve adet; tutar yok"),
-  "bildirim:src/server/staff-requests/push.ts": parasiz("onay isteği bildirimi", "bildirim", "İsteğin başlığı; tutar yazılmaz"),
+  "bildirim:src/server/staff-requests/push.ts": parasiz("onay isteği bildirimi", "bildirim", "Yöneticiye isteğin başlığı, personele isteğinin sonucu (zilin başlığı, sabit gövde); tutar, ret notu ve neden yazılmaz"),
   "bildirim:src/server/stok-defteri-gunluk.ts": parasiz("stok defteri bildirimi", "bildirim", "Biten ve azalan malzeme; tutar yok"),
   "bildirim:src/server/vardiya/notify.ts": parasiz("vardiya bildirimi", "bildirim"),
 } as const satisfies Record<string, CiktiParaKaydi>;

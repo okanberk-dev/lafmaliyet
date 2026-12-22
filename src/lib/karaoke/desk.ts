@@ -3,7 +3,7 @@ import { z } from "zod";
 import { addDays, isCalendarDate } from "@/lib/reminders";
 
 import { reminderToast } from "./reminder";
-import { KARAOKE_DELETE_FREE_MINUTES } from "./timer-requests";
+import { KARAOKE_DELETE_FREE_MINUTES, sessionLogRef } from "./timer-requests";
 import { dayShortTR, timeRange, trClock, type DeskKind, type KaraokeStatus, type SiteReservation } from "./session";
 import { DESK_BLOCK_NOTE_PREFIX, parseSiteReservation } from "./site";
 import { karaokePullError } from "./sync-text";
@@ -304,10 +304,15 @@ export function deskAddedToast(kind: DeskKind, when: string, email: boolean, rem
 }
 
 /**
- * İşlem geçmişinin satırı: telefon ve e-posta yok, addan yalnız ilki (sitenin panele gönderdiği gibi; listedeki satır ve
- * kaldırmanın satırı da yalnız ilk adı taşır, işlem geçmişi KVKK temizliğine girmez)
+ * İşlem geçmişinin satırı: telefon ve e-posta yok, addan yalnız ilki (sitenin panele gönderdiği gibi; listedeki satır da
+ * yalnız ilk adı taşır, işlem geçmişi KVKK temizliğine girmez). `sessionId` verilirse ad yerine oturumun kimliği
+ * ("Oturum #42"; kaldırmanın satırı, senkron planı P5 b): ekleme anında panelde oturum henüz yoktur
  */
-export function deskLogLine(op: DeskOp, kind: DeskKind, o: { when: string; name: string | null; guests: number | null; note: string | null; email?: boolean; reminder?: boolean }): { action: string; detail: string } {
+export function deskLogLine(
+  op: DeskOp,
+  kind: DeskKind,
+  o: { when: string; name: string | null; guests: number | null; note: string | null; email?: boolean; reminder?: boolean; sessionId?: number },
+): { action: string; detail: string } {
   if (kind === "block") {
     const reason = blockReason(o.note);
     return {
@@ -317,7 +322,7 @@ export function deskLogLine(op: DeskOp, kind: DeskKind, o: { when: string; name:
   }
   return {
     action: op === "create" ? "Karaoke elle rezervasyon eklendi" : "Karaoke elle rezervasyonu kaldırıldı",
-    detail: [o.name?.trim().split(/\s+/)[0] || "İsimsiz", o.guests ? `${o.guests} kişi` : null, o.when, op === "create" && o.email ? (o.reminder ? "misafire onay e-postası ve bir gün kala hatırlatma" : "misafire onay e-postası") : null].filter(Boolean).join(" · "),
+    detail: [o.sessionId !== undefined ? sessionLogRef(o.sessionId) : o.name?.trim().split(/\s+/)[0] || "İsimsiz", o.guests ? `${o.guests} kişi` : null, o.when, op === "create" && o.email ? (o.reminder ? "misafire onay e-postası ve bir gün kala hatırlatma" : "misafire onay e-postası") : null].filter(Boolean).join(" · "),
   };
 }
 

@@ -203,11 +203,35 @@ export const sessionStart = (s: Pick<KaraokeSessionDTO, "startsAt">) => Date.par
 /** Uzatmalar dahil bitiş */
 export const sessionEnd = (s: Pick<KaraokeSessionDTO, "endsAt" | "extraMinutes">) => Date.parse(s.endsAt) + s.extraMinutes * 60_000;
 
-/** Bildirim ve zil metni: "Yeni karaoke rezervasyonu" · "Bugün 20:00–22:00 · 4 kişi · Ayşe" */
+// Saatin yönelme eki, okunuşun son sözcüğüne göre: sıfır → a, bir → e, iki → ye, üç / dört / beş → e, altı → ya,
+// yedi → ye, sekiz → e, dokuz → a; on → a, yirmi → ye, otuz / kırk → a, elli → ye
+const DATIVE_ONES = ["a", "e", "ye", "e", "e", "e", "ya", "ye", "e", "a"];
+const DATIVE_TENS = ["", "a", "ye", "a", "a", "ye"];
+
+/** "22:15'e", "22:30'a", "22:00'ye" (yirmi iki), "23:00'e", "00:00'a": dakika sıfırsa saatin okunuşuna göre */
+export function clockDative(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  const n = m || h;
+  return `${time}'${n % 10 || n === 0 ? DATIVE_ONES[n % 10] : DATIVE_TENS[n / 10]}`;
+}
+
+/**
+ * Ters çakışmanın cümlesi (src/lib/karaoke/overlap.ts › roomBusyUntil): "Oda şu an 22:15'e kadar dolu". Yalnız saat:
+ * misafirin adı, telefonu, sayacın etiketi yok (bildirim kilit ekranında görünür)
+ */
+export function roomBusyText(untilMs: number): string {
+  return `Oda şu an ${clockDative(trClock(untilMs).time)} kadar dolu`;
+}
+
+/**
+ * Bildirim ve zil metni: "Yeni karaoke rezervasyonu" · "Bugün 20:00–22:00 · 4 kişi · Ayşe". `busyUntil`: yeni ya da saati
+ * değişen rezervasyon o an süren rezervasyonsuz sayaçla kesişiyor, sonuna "Oda şu an 22:15'e kadar dolu" (yoksa metin aynı)
+ */
 export function eventMessage(
   event: KaraokeEvent,
   r: { startsAt: number; endsAt: number; guests: number | null; name: string | null; status: KaraokeStatus; paymentStatus: PaymentStatus },
   nowMs: number,
+  busyUntil?: number | null,
 ): { title: string; body: string } {
   const title = {
     created: "Yeni karaoke rezervasyonu",
@@ -216,22 +240,29 @@ export function eventMessage(
     changed: "Karaoke rezervasyonunun saati değişti",
   }[event];
   const when = `${dayLabel(trClock(r.startsAt).date, nowMs)} ${timeRange(r.startsAt, r.endsAt)}`;
-  const parts = [when, r.guests ? `${r.guests} kişi` : null, r.name || null, event === "created" && r.status === "requested" && r.paymentStatus === "none" ? "onay bekliyor" : null];
+  const parts = [
+    when,
+    r.guests ? `${r.guests} kişi` : null,
+    r.name || null,
+    event === "created" && r.status === "requested" && r.paymentStatus === "none" ? "onay bekliyor" : null,
+    typeof busyUntil === "number" ? roomBusyText(busyUntil) : null,
+  ];
   return { title, body: parts.filter(Boolean).join(" · ") };
 }
 
 /**
  * Web Push metinleri: zil metninin aynısı, misafirin adı olmadan. Bildirim kilit ekranında ve bildirim merkezinde
  * görünür; ad yalnız açık panel ekranındaki zil satırında (alert-center.tsx) ve listede kalır (KVKK, senkron P0).
- * Üçten fazla olay tek özet bildirim olur.
+ * Üçten fazla olay tek özet bildirim olur. `busyUntil` (eşitleme yalnız yeni ve saati değişen rezervasyonda verir): oda
+ * o an rezervasyonsuz sayaçla dolu, metnin sonuna "Oda şu an 22:15'e kadar dolu" (senkron P5 c)
  */
 export function pushMessages(
-  events: readonly { event: KaraokeEvent; r: Pick<SiteReservation, "startsAt" | "endsAt" | "guests" | "status" | "paymentStatus"> }[],
+  events: readonly { event: KaraokeEvent; r: Pick<SiteReservation, "startsAt" | "endsAt" | "guests" | "status" | "paymentStatus">; busyUntil?: number | null }[],
   nowMs: number,
 ): { title: string; body: string; event: KaraokeEvent }[] {
-  const messages = events.map(({ event, r }) => ({
+  const messages = events.map(({ event, r, busyUntil }) => ({
     event,
-    ...eventMessage(event, { startsAt: Date.parse(r.startsAt), endsAt: Date.parse(r.endsAt), guests: r.guests, name: null, status: r.status, paymentStatus: r.paymentStatus }, nowMs),
+    ...eventMessage(event, { startsAt: Date.parse(r.startsAt), endsAt: Date.parse(r.endsAt), guests: r.guests, name: null, status: r.status, paymentStatus: r.paymentStatus }, nowMs, busyUntil),
   }));
   if (messages.length <= 3) return messages;
   return [{ title: `${messages.length} karaoke güncellemesi`, body: messages.slice(0, 2).map((m) => `${m.title}: ${m.body}`).join(" · "), event: "created" }];

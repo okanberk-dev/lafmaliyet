@@ -32,6 +32,7 @@ export function ActivityItem({
   dotLabel,
   wrap,
   well,
+  footer,
 }: {
   icon: ReactNode;
   tone?: PastelTone;
@@ -48,6 +49,8 @@ export function ActivityItem({
   dotLabel?: string;
   /** Başlık ve açıklama kısaltılmasın (uzun uyarı metinleri) */
   wrap?: boolean;
+  /** Satırın altında, bağlantının dışında duran ek (düğmeli kutu; bağlantının içine düğme konmaz). Yoksa satır aynı */
+  footer?: ReactNode;
 }) {
   const body = (
     <>
@@ -83,6 +86,7 @@ export function ActivityItem({
       ) : (
         <div className={cls}>{body}</div>
       )}
+      {footer}
       <div aria-hidden="true" className="activity-sep pointer-events-none absolute right-3 bottom-0 left-[58px] h-px bg-ink/[0.08]" />
     </li>
   );

@@ -755,7 +755,8 @@ değiştirmek doğrudan kaydedilir.
   ("Silme isteğiniz bekliyor; önce geri çekin").
 - **İsteklerim** (`#isteklerim`, sayfanın altında): son 7 günün kasa istekleri, durum ve yöneticinin notu; bekleyende
   **Geri çek**. Zilde (İsteklerim) "22 Ekim kasa düzeltmeniz onaylandı" / "… reddedildi"; gün hâlâ açıksa rapora,
-  değilse İsteklerim'e götürür.
+  değilse İsteklerim'e götürür. Onay ve ret bildirimi açık telefona da gider (aynı başlık; notlu rette "Nedeni panelde",
+  not yazılmaz; [ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu).
 
 ### Düzeltme isteğinde yöneticinin kararı
 
@@ -854,7 +855,8 @@ değişmez. Karar: dalga 10 ([planlar/personel-yetki.md](planlar/personel-yetki.
   iki ret ya da geri çekmeden sonra form yerine "Bu günü yöneticiye yazın". Kişi başına en çok 5 bekleyen geç rapor.
 - **05:00 dönüşü:** dünün formu gönderilirken gün personelin penceresinden çıktıysa sunucu kaydetmez
   (`{ needsApproval, request: "kasa-gec" }`), form yazılanlarla geç rapora geçer.
-- Zil (İsteklerim): "14 Ekim kasa raporu onaylandı" / "… reddedildi". Bugün'deki dünün satırı: "… raporu girilmedi.
+- Zil (İsteklerim): "14 Ekim kasa raporu onaylandı" / "… reddedildi"; aynı sonuç bildirimi açık telefona da gider (notlu
+  rette "Nedeni panelde"; dokununca o güne, geç rapor yeniden girilir). Bugün'deki dünün satırı: "… raporu girilmedi.
   Kafe açıktıysa bugün girin; yarından itibaren yöneticinin onayıyla girilir."
 
 ### Geç raporda yöneticinin kararı

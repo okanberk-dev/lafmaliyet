@@ -2,6 +2,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { requestPayer } from "@/app/panel/tedarikciler/logic";
+import { PRODUCT_NAME } from "@/components/akmanos/lib/brand";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -16,6 +18,7 @@ import { fixedReminderAt } from "@/lib/reminders";
 import { BOS_SIRKET_AYARI } from "@/lib/vergi/sirket";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadFixedForReminders } from "@/server/data/fixed-reminders";
+import { loadPaymentListData } from "@/server/data/payment-list";
 import { loadRecentPaid } from "@/server/data/recent-paid";
 import { loadSirketAyari } from "@/server/data/vergi";
 import { areaScope, branchScope, sharedShownFor } from "@/server/branch-scope";
@@ -71,10 +74,10 @@ async function RemindersContent() {
     // Şube seçiliyken adaylar o şubenin ve işletme genelinin kalemleri (şube kapsamı C P1-3)
     loadFixedForReminders(db, currentMonthTR(now), scope.scope, undefined, allBranches),
     // Kaynak etiketi için ("Paraşüt faturası"): yalnız ödenmemiş faturaların kimliği ve kaynağı; şube kipinde şubenin ve
-    // işletme genelinin
+    // işletme genelinin. Günü ve numarası ödeme listesinin satırları için
     sharedShownFor(area).then((sharedOn) =>
       db
-        .select({ id: s.invoices.id, source: s.invoices.source })
+        .select({ id: s.invoices.id, source: s.invoices.source, date: s.invoices.date, invoiceNo: s.invoices.invoiceNo })
         .from(s.invoices)
         .where(and(eq(s.invoices.unpaid, true), invoiceScopeWhere(area, sharedOn))),
     ),
@@ -92,6 +95,12 @@ async function RemindersContent() {
       return BOS_SIRKET_AYARI;
     }),
   ]);
+  // Ödeme listesi (Liste › Ödeme listesi; yalnız bu yönetici sayfasına): listedeki kalemlerin tedarikçi kartlarının IBAN
+  // ve banka alanı, kartsız tedarikçinin sayfası ve satır alanları. Okunamazsa düğme çıkmaz, sayfa açılır
+  const paymentListP = loadPaymentListData(items, unpaid).catch((e) => {
+    console.error("[odemeler] ödeme listesi", e);
+    return null;
+  });
   // Son ödenenler: geri alınamayanlar (silinmiş ya da ödendikten sonra değişmiş hatırlatıcı, yeniden ödenmemiş fatura,
   // silinmiş ya da düzenlenmiş cari ödeme) gösterilmez; kayıt durur, ertelemenin geri alınmasıyla yeniden geçerli olabilir
   const paymentIds = recentPaid.filter((e) => e.kind === "cari").map((e) => e.id);
@@ -109,6 +118,9 @@ async function RemindersContent() {
   // "Sabit giderlerden ekle": kalem, sürümleri ve gelecek ayın (varsayılan ilk ödeme) dönemi; sayfa seçilen günün
   // ayındaki tutarı fixedReminderAt ile kendisi hesaplar (eylemin yazacağıyla aynı)
   const firstMonth = shiftMonth(today.slice(0, 7), 1);
+  const paymentList = await paymentListP;
+  // Ödeme listesinin ödeyeni: işletme, şube seçiliyken şubenin adıyla ("L'Affogato · Marina"; ödeme talebiyle aynı)
+  const payer = requestPayer(PRODUCT_NAME, area === ALL_BRANCHES ? null : (allBranches.find((b) => b.id === area)?.name ?? null));
   const versions = fixedData.versions;
   const fixed = fixedData.candidates.map((f) => {
     const own = versions.filter((v) => v.fixedExpenseId === f.id).map((v) => ({ fromMonth: v.fromMonth, period: v.period, amount: v.amount }));
@@ -151,6 +163,7 @@ async function RemindersContent() {
       settings={settings}
       weekly={weekly}
       sirketTipi={sirket.companyType}
+      paymentList={paymentList ? { ...paymentList, payer } : null}
     />
   );
 }

@@ -109,3 +109,32 @@ export function extensionWindow(s: Pick<OverlapSession, "endsAt" | "extraMinutes
   const end = endOf(s);
   return { start: end, end: end + addMinutes * 60_000 };
 }
+
+/**
+ * Panelde o an süren sayaç (rezervasyonsuz oturum, hızlı sayaç): başlamış, "bitti" denmemiş, uzatmalar dahil bitişi
+ * gelmemiş. Silinen sayaç listede yoktur; süresi dolup susturulmamış sayaç da "şu an dolu" sayılmaz (bitişi geçti)
+ */
+function runningPanelSession(s: OverlapSession, nowMs: number): boolean {
+  return s.source === "panel" && s.status !== "cancelled" && !s.endedAt && startOf(s) <= nowMs && endOf(s) > nowMs;
+}
+
+/**
+ * Ters yön (senkron planı P5 c; tests/karaoke-cakisma.test.ts): bar rezervasyonsuz bir grubu odaya alıp sayacı
+ * başlattıktan sonra sitede aynı saate rezervasyon gelirse site bunu bilmez ve kabul eder. Sitedeki geçerli rezervasyonun
+ * aralığı o an süren panel sayacının aralığıyla (uzatmalar dahil bitiş) kesişiyorsa sayacın bitişi (ms; birden çok
+ * sayaç varsa en geç biteni), yoksa null. Uç uca gelen saatler (sayaç 22:00'de biter, rezervasyon 22:00'de başlar),
+ * bitmiş ya da silinmiş sayaç, sitenin olmayan (panelin) satırı ve kapatılan saat (rezervasyon değil) çakışma değildir.
+ * Oda tektir (KARAOKE_ROOMS): oda ayrımı yok. Eşitlemenin bildirimi, bar ekranının satırı ve zil aynı işleve bakar
+ */
+export function roomBusyUntil(booking: OverlapSession, sessions: readonly OverlapSession[], nowMs: number): number | null {
+  if (!holdsRoom(booking) || isBlock(booking)) return null;
+  const start = startOf(booking);
+  const end = endOf(booking);
+  if (!(end > start)) return null;
+  let until: number | null = null;
+  for (const s of sessions) {
+    if (!runningPanelSession(s, nowMs) || !(startOf(s) < end && endOf(s) > start)) continue;
+    until = Math.max(until ?? endOf(s), endOf(s));
+  }
+  return until;
+}

@@ -429,6 +429,11 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Stok özeti (KP-24a): kasanın gerçek ya da deneme özeti (stokOzeti), son onaylı ya da uygulanmış sayımın anı ve açılış
     // sayımı yapıldı mı (yalnız okur; belgeye yazmaz; yalnız stok.onay, kafede ve "Tümü"de mağaza kapısı inmez)
     "src/server/perakende/stok-ozeti.ts",
+    // Stok özetini indirme (Listeyi indir): eylem ve başlıktaki düğme yalnız eylemin adıyla (magazaStokOzetiDosyasi) bulucunun
+    // tablo kalıbına uyar; tabloyu ve belgenin veri katmanını okumazlar, listeyi yukarıdaki veri katmanının stokOzetiDosyasi'sı
+    // okur (yalnız okur; kapı stok.onay, kafede, "Tümü"de ve stok özelliği kapalı şubede inmez: tests/magaza-stok-ozeti-db.test.ts)
+    "src/server/actions/magaza-stok-ozeti.ts",
+    "src/components/magaza/stok-ozeti-indir.tsx",
     // Yabancı şubenin aylık muhasebe dosyası (KP-50, PN11): ayın tamamlanmış, deneme dışı stok çıkışları veri katmanından
     // (ayinStokCikislari; yalnız okur, belgeye yazmaz, adet var tutar yok). Yalnız tek, para birimi Türk lirası olmayan
     // perakende şubede çağrılır: Türk lirası şubesi ve "Tümü" veriye inmeden reddedilir, kafe şubesinde sorgu yok.
