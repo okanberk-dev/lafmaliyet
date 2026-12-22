@@ -144,7 +144,8 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
   (barkod ya da stok kodu, adet; okutma olayı olarak, geri alınır); bilinmeyen barkod okutmadaki gibi ürününü bekler, barkod
   olmayan metin yazılmaz; aynı dosya iki belgeye, belgede duran adedin üstüne de uyarısız eklenmez. Yanıtı
   kaybolan okutmanın dört belge türünde de bir kez sayıldığı testle bağlandı, kod değişmedi (`docs/MAGAZA-STOK.md` §12).
-  Kalan: ekranın gerçek tarayıcıda denemesi (`scripts/` denemesi yazılmadı).
+  Tarayıcı denemesi `scripts/magaza-mal-kabul-dosya-e2e.ts` (390 ve 1280 px) geçti. Bilinçli sınır: dosyanın tek satırı ekranda geri
+  alınmaz, dosyanın tamamı geri alınıp düzeltilir.
 - Sonra: kalan mağaza dilimleri ve kişiye bağlı dil.
 
 **Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),

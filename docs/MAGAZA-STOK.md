@@ -739,6 +739,9 @@ burada yalnız ayrılanlar yazılıdır. Binlerce satırlık belge için göç 0
 - İşlem geçmişi: "Mal kabule dosyadan eklendi", "Mal kabule dosyadan eklenen satırlar geri alındı".
 - Testler: `tests/magaza-sayim-dosya.test.ts` (okuma, plan, metinler, sayfa), `tests/magaza-mal-kabul-db.test.ts` (yazım, bekleyen
   barkodun bağlanması, ikinci yükleme, başka mal kabul, geri alma, kapanmış belge, yetki, kafe).
+- Tarayıcı denemesi: `scripts/magaza-mal-kabul-dosya-e2e.ts` (Chrome; müdür, 390 ve 1280 px): .xlsx ve .csv çeki listesi, bilinmeyen
+  barkod ve stok kodu, küsuratlı adet, yinelenen satır, aynı dosyanın uyarısı, tek okutmanın ve dosyanın geri alınması, düzeltilmiş dosya,
+  Tamamla; yatay taşma yok, dokunmatik hedefler en az 44 px.
 
 ### Durumlar
 
