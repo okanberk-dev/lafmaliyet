@@ -439,6 +439,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/components/magaza/fis-tamamla.tsx",
     "src/components/magaza/fis-eylemleri.tsx",
     "scripts/magaza-mal-kabul-e2e.ts",
+    // Mal kabule dosyadan eklemenin tarayıcı denemesi
+    "scripts/magaza-mal-kabul-dosya-e2e.ts",
     // Depolar (İç depolar): yalnız kasanın son bildirdiği seviyeyi okur (3'ün altında kasanın cümlesi); kapı stok.onay ve İç
     // depolar, kafede ve "Tümü"de veriye inmez. Depo transferi sayfaları yukarıdaki _fis dosyalarını kullanır
     "src/app/panel/magaza/depolar/page.tsx",
