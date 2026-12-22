@@ -1065,6 +1065,13 @@
       "when": 1797936942658,
       "tag": "0151_bekleyen_barkod",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1797960175526,
+      "tag": "0152_kisi_dili",
+      "breakpoints": true
     }
   ]
 }

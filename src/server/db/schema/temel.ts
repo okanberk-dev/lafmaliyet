@@ -17,6 +17,7 @@ import {
 
 // Yalnız tip (derlemede silinir): drizzle-kit'in okuduğu şemaya uygulama kodu girmez
 import { DEFAULT_BRANCH_ID, type BranchKind, type BranchPosSource } from "../../../lib/branches";
+import type { Dil } from "../../../lib/dil";
 import type { IsTuru, Sahiplik, SubeDili } from "../../../lib/sube-tipi";
 import { ESKI_KASA_KAYNAGI, KASA_YAZARI, OTOMATIK_YAZAR } from "../../../lib/asilpos/eski-adlar";
 import type { PaketServisDurumlari } from "../../../lib/asilpos/paket-servis";
@@ -91,6 +92,11 @@ export const users = pgTable(
      * kapsamsızdır. Bayrağı kapatan yalnız iki yazım var: asıl yöneticinin "Bütün şubeler" seçimi ve yöneticiliğin alınması
      */
     branchScoped: boolean("branch_scoped").notNull().default(false),
+    /**
+     * Kişinin dili (docs/DIL.md; src/lib/dil): "tr" ya da "en"; boş: seçmemiş, bugünkü kural geçer (panel Türkçe, mağaza
+     * ekranları şubenin dilinde). Kişinin kendisi Hesabım'da, yönetici Kullanıcılar'da yazar; oturumları kapatmaz
+     */
+    locale: text("locale").$type<Dil>(),
   },
   (t) => [
     // Tanınmayan rol yazılamaz (oturum da tanımaz: src/server/auth/session.ts)
@@ -101,6 +107,7 @@ export const users = pgTable(
     check("users_branch_view_ck", sql`jsonb_typeof(${t.branchView}) = 'object'`),
     // Şube kapsamı yalnız yöneticide (müdür ve personelin şubesi branch_id'de)
     check("users_branch_scoped_ck", sql`not ${t.branchScoped} or ${t.role} = 'admin'`),
+    check("users_locale_ck", sql`${t.locale} is null or ${t.locale} in ('tr','en')`),
   ],
 );
 

@@ -130,7 +130,9 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
     await migrate(db, { migrationsFolder: "drizzle" });
     const sonra = await anlik();
     assert.deepEqual(sonra.map((r) => r.branch_scoped), [false, false, false, false, false], "kimse kapsamlı değil");
-    const sutunsuz = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== "branch_scoped"));
+    // Sonraki göçlerin boş eklediği sütunlar (0152: kişinin dili) da dışarıda
+    assert.ok(sonra.every((r) => r.locale === null), "kimsenin dili seçilmiş değil");
+    const sutunsuz = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== "branch_scoped" && k !== "locale"));
     assert.deepEqual(sonra.map(sutunsuz), once, "kişilerin satırları yeni sütun dışında aynı");
     assert.equal((await sql.unsafe(`SELECT 1 FROM user_branch_scopes`)).length, 0, "kapsam tablosu boş");
     // Şema: birincil anahtar, şube dizini, denetim
