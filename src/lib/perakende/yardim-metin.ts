@@ -50,7 +50,8 @@ interface Kosul {
 
 export interface YardimSorusu extends Kosul {
   id: SoruKimligi;
-  kime: YardimKitlesi;
+  /** `personel`: ekranı personelde başka çizilen iş; müdüre ve yöneticiye kendi sorusu çıkar */
+  kime: YardimKitlesi | "personel";
   /** Cevabın altındaki bağlantılar; adları `ekranAdi`ndan. Okuyana kapalı olan çizilmez */
   bag?: readonly EkranYolu[];
 }
@@ -194,8 +195,8 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "liste-doldur", kime: "herkes", ekran: "/panel/kontrol", bag: ["/panel/kontrol"] },
       { id: "liste-gecmis", kime: "herkes", ekran: "/panel/kontrol/gecmis", bag: ["/panel/kontrol/gecmis"] },
       { id: "liste-duzenle", kime: "yonetici", ekran: "/panel/kontrol/duzenle", bag: ["/panel/kontrol/duzenle"] },
-      { id: "vardiya", kime: "herkes", ekran: "/panel/vardiya", bag: ["/panel/vardiya"] },
-      { id: "vardiya-yaz", kime: "yetkili", ekran: "/panel/vardiya" },
+      { id: "vardiya", kime: "personel", ekran: "/panel/vardiya", bag: ["/panel/vardiya"] },
+      { id: "vardiya-yaz", kime: "yetkili", ekran: "/panel/vardiya", bag: ["/panel/vardiya"] },
       { id: "hatirlaticilarim", kime: "herkes", ekran: "/panel/hatirlaticilarim", bag: ["/panel/hatirlaticilarim"] },
       { id: "hesap-ac", kime: "yonetici", ekran: "/panel/kullanicilar", bag: ["/panel/kullanicilar"] },
       { id: "hesabim", kime: "herkes", ekran: "/panel/hesap", bag: ["/panel/hesap"] },
@@ -229,7 +230,7 @@ const SIRA: readonly YardimKitlesi[] = ["herkes", "yetkili", "yonetici"];
 /** Okuyana çıkan adımlar ve gruplar; sorusu kalmayan grup düşer, kapalı ekranın bağlantısı çizilmez */
 export function yardimSuz(o: YardimOkuyani): { adimlar: AdimKimligi[]; gruplar: { id: GrupKimligi; sorular: YardimSorusu[] }[] } {
   const cikar = (s: YardimSorusu) =>
-    SIRA.indexOf(s.kime) <= SIRA.indexOf(o.kime) &&
+    (s.kime === "personel" ? o.kime === "herkes" : SIRA.indexOf(s.kime) <= SIRA.indexOf(o.kime)) &&
     (!s.ekran || o.acik(s.ekran)) &&
     (!s.ozellik || o.ozellikler.includes(s.ozellik)) &&
     (!s.ulke || s.ulke === o.ulke) &&
@@ -358,7 +359,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       okutma: {
         s: "Telefonla ya da el terminaliyle okutmak",
-        c: "Sayım, mal kabul ve stok çıkışında her okutma bir adettir. El terminalinde ekranı açıp doğrudan okutun. Telefonda kamera simgesine (**Kamerayla okut**) dokunun. Barkod okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunup rakamları yazın, Enter'a basın. Yanlış okuttuğunuzu **Son okutmayı geri al** ile silin; adet çoksa **Adedi düzelt** ile sayıyı yazın.",
+        c: "Sayım, mal kabul ve stok çıkışında her okutma bir adettir. El terminalinde ekranı açıp doğrudan okutun. Telefonda kamera simgesine (**Kamerayla okut**) dokunun. Barkod okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunup rakamları yazın, Enter'a basın. Yanlış okuttuğunuzu **Son okutmayı geri al** ile silin; adet çoksa **Adedi düzelt** ile sayıyı yazın. Kamera penceresinde satıra dokunun: − bir azaltır, sayıya dokununca adet yazılır.",
       },
       kamera: {
         s: "Kamera açılmıyor ya da yanlış barkodu okuyor",
@@ -374,7 +375,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "urun-bul": {
         s: "Raftaki ürünün fiyatı ve stoğu",
-        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun. Okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunun, barkodunu ya da stok kodunu yazıp Enter'a basın; ya da **Adıyla ara** kutusuna adını ya da rengini yazıp (en az 2 harf) **Ara**'ya basın. Fiyatı, öbür renk ve ebatları ve kasanın son bildirdiği stok çıkar. Stok o andan sonraki satışları saymaz. Sayım sürerken sayılan ürünün stoğu gizlidir. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
+        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun. Okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunun, barkodunu ya da stok kodunu yazıp Enter'a basın; ya da **Adıyla ara** kutusuna adını ya da rengini yazıp (en az 2 harf) **Ara**'ya basın. Fiyatı, öbür renk ve ebatları ve kasanın son bildirdiği stok çıkar. Stok o andan sonraki satışları saymaz. Sayım sürerken sayılan ürünün stoğu personele gösterilmez. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
       },
       sayim: {
         s: "Sayım yapmak",
@@ -470,11 +471,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       vardiya: {
         s: "Bu hafta hangi gün, kaçta vardiyam var?",
-        c: "{yol:/panel/vardiya} ekranında üstte **Benim haftam**, altında bütün ekip. **Önceki** ve **Sonraki** ile hafta değişir, **PDF** planı telefona indirir. Değişmesi gereken günü yöneticiye ya da müdüre söyleyin.",
+        c: "{yol:/panel/vardiya} ekranında bütün ekibin planı var; haftanız yazılınca üstte **Benim haftam** çıkar. **Önceki** ve **Sonraki** ile hafta değişir, **PDF** planı telefona indirir. Değişmesi gereken günü yöneticiye ya da müdüre söyleyin.",
       },
       "vardiya-yaz": {
         s: "Vardiya planını yazmak",
-        c: "{yol:/panel/vardiya} ekranında kişinin gününe saatleri yazın (“10-18”), izin için “izin”. **Geçen haftayı kopyala** boş kutuları doldurur, **Kişi ekle** hesabı olmayan çalışanı ekler. **Kaydet** bütün haftayı yazar; personel ancak o zaman görür.",
+        c: "{yol:/panel/vardiya} ekranında kişi tabloda yoksa **Bu hafta yazılmayanlar** altında (telefonda o günün yazılmayanlarında) adına dokunun. Kutularda S, A ve İ düğmeleri varsa harfi seçin ya da **Elle yaz**'a geçin. Elle yazarken kişinin gününe saatleri (“10-18”), izin için “izin” yazın. **Geçen haftayı kopyala** boş kutuları doldurur, **Kişi ekle** hesabı olmayan çalışanı ekler. **Kaydet** bütün haftayı yazar; personel ancak o zaman görür.",
       },
       hatirlaticilarim: {
         s: "Kendime hatırlatıcı kurmak",
@@ -607,7 +608,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       okutma: {
         s: "Scanning with a phone or a handheld scanner",
-        c: "In a count, a goods receipt or a stock removal each scan is one unit. On a handheld scanner open the screen and just scan. On a phone tap the camera icon (**Scan with camera**). If a barcode won't scan, tap the keyboard icon (**Type with keyboard**), type the digits and press Enter. Remove a wrong scan with **Undo last scan**; for many units use **Change quantity** and type the number.",
+        c: "In a count, a goods receipt or a stock removal each scan is one unit. On a handheld scanner open the screen and just scan. On a phone tap the camera icon (**Scan with camera**). If a barcode won't scan, tap the keyboard icon (**Type with keyboard**), type the digits and press Enter. Remove a wrong scan with **Undo last scan**; for many units use **Change quantity** and type the number. In the camera window tap the line: − takes one off, and tapping the number lets you type it.",
       },
       kamera: {
         s: "The camera doesn't open or reads the wrong barcode",
@@ -623,7 +624,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "urun-bul": {
         s: "Checking the price and stock of an item",
-        c: `Open **Find product** and scan the item. If it won't scan, tap the keyboard icon (**Type with keyboard**), type its barcode or SKU and press Enter; or type its name or colour in **Search by name** (at least 2 letters; English words work too) and press **Search**. You see its price, its other colours and sizes, and the stock the till last reported; sales made since then aren't in it. While a count is running, the stock of the products being counted is hidden. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
+        c: `Open **Find product** and scan the item. If it won't scan, tap the keyboard icon (**Type with keyboard**), type its barcode or SKU and press Enter; or type its name or colour in **Search by name** (at least 2 letters; English words work too) and press **Search**. You see its price, its other colours and sizes, and the stock the till last reported; sales made since then aren't in it. While a count is running, staff don't see the stock of the products being counted. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
       },
       sayim: {
         s: "Doing a stock count",
@@ -719,11 +720,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       vardiya: {
         s: "When am I working this week?",
-        c: "Open {yol:/panel/vardiya} in the menu: **Benim haftam** (my week) is at the top and the whole team is below. **Önceki** and **Sonraki** go to the previous and next week, and **PDF** saves the rota to your phone. If a day needs to change, tell an administrator or your manager.",
+        c: "Open {yol:/panel/vardiya} in the menu to see the whole team's week; once your shifts for the week are written, **Benim haftam** (my week) is at the top. **Önceki** and **Sonraki** go to the previous and next week, and **PDF** saves the rota to your phone. If a day needs to change, tell an administrator or your manager.",
       },
       "vardiya-yaz": {
         s: "Writing the rota",
-        c: "In {yol:/panel/vardiya} type the hours in the person's day (“10-18”), or “izin” for a day off. **Geçen haftayı kopyala** (copy last week) fills the empty boxes and **Kişi ekle** (add person) adds someone without an account. **Kaydet** (save) writes the whole week; staff see it only then.",
+        c: "Open {yol:/panel/vardiya}. If someone isn't in the table, tap their name under **Bu hafta yazılmayanlar** (not written this week; on a phone, under that day's “yazılmayanlar”). If the boxes show S, A and İ buttons, pick one (morning, evening, day off) or choose **Elle yaz** (type by hand). By hand, type the hours in the person's day (“10-18”), or “izin” for a day off. **Geçen haftayı kopyala** (copy last week) fills the empty boxes and **Kişi ekle** (add person) adds someone without an account. **Kaydet** (save) writes the whole week; staff see it only then.",
       },
       hatirlaticilarim: {
         s: "Setting a reminder for myself",

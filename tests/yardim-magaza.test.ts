@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { magazadaAcik, magazaMenusu, magazaYardimi, menuAdlari, metniCiz, yardimMagazasi } from "../src/app/panel/yardim/magaza-yardim";
 import { textOf } from "../src/app/panel/yardim/faq-build";
 import type { BranchRow } from "../src/lib/branches";
-import { homeFor } from "../src/lib/roles";
+import { can, homeFor } from "../src/lib/roles";
 import type { Role } from "../src/lib/constants";
 import { MAGAZA_YARDIM_METINLERI, magazaYardimMetinleri, YARDIM_ADIMLARI, YARDIM_EKRANLARI, YARDIM_GRUPLARI } from "../src/lib/perakende/yardim-metin";
 import { barkodMetinleri } from "../src/lib/barkod/metin";
@@ -152,6 +152,41 @@ test("cevaplar ekranın ve kuralın dediğini söyler: elle kod, geri çağırma
   assert.match(tr.soru["sayim-bitir"].c, /onaylanana dek/);
 });
 
+test("vardiya: personele kendi haftası, yetkiliye planı yazmak; tabloda olmayan kişi ve elle yazma adımları söylenir", () => {
+  for (const b of [KE, TR]) {
+    assert.ok(kimlikler("staff", b).includes("vardiya"), b.id);
+    assert.ok(!kimlikler("staff", b).includes("vardiya-yaz"), b.id);
+    // "Benim haftam" yalnız planı yazamayanın ekranında (shift-grid.tsx canEdit): yetkiliye o soru çıkmaz, ekranın bağlantısı kalır
+    for (const rol of ["manager", "admin"] as const) {
+      assert.ok(!kimlikler(rol, b).includes("vardiya"), `${b.id} ${rol}`);
+      const yaz = magazaYardimi({ rol, sube: b, kisi: null }).gruplar.flatMap((g) => g.items).find((f) => f.id === "vardiya-yaz");
+      assert.deepEqual(yaz?.links?.map((l) => l.href), ["/panel/vardiya"], `${b.id} ${rol}`);
+    }
+  }
+  for (const dil of DILLER) {
+    const c = MAGAZA_YARDIM_METINLERI[dil].soru["vardiya-yaz"].c;
+    // Boş haftada tabloda kimse yok, hazır vardiyası olan şubede kutular seçerek açılır: iki adım da saatten önce
+    for (const ad of ["Bu hafta yazılmayanlar", "Elle yaz"]) assert.ok(c.includes(`**${ad}**`) && c.indexOf(`**${ad}**`) < c.indexOf("10-18"), `${dil}: ${ad}`);
+  }
+  assert.match(MAGAZA_YARDIM_METINLERI.tr.soru.vardiya.c, /haftanız yazılınca/);
+  assert.match(MAGAZA_YARDIM_METINLERI.en.soru.vardiya.c, /once your shifts for the week are written/);
+});
+
+test("Ürün bul: sayımda gizlenen stok yalnız personelin (stok.onay yetkisi olan görür)", () => {
+  assert.ok(!can("staff", "stok.onay"));
+  for (const rol of ["manager", "admin"] as const) assert.ok(can(rol, "stok.onay"), rol);
+  assert.match(MAGAZA_YARDIM_METINLERI.tr.soru["urun-bul"].c, /Sayım sürerken sayılan ürünün stoğu personele gösterilmez/);
+  assert.match(MAGAZA_YARDIM_METINLERI.en.soru["urun-bul"].c, /While a count is running, staff don't see the stock of the products being counted/);
+});
+
+test("okutma: kamera penceresindeki düzeltme de anlatılır (eksi ve adet), sayfanın düğmeleri pencerede yok", () => {
+  const { tr, en } = MAGAZA_YARDIM_METINLERI;
+  assert.match(tr.soru.okutma.c, /Kamera penceresinde[^.]*−[^.]*sayı/);
+  assert.match(en.soru.okutma.c, /In the camera window[^.]*−[^.]*number/);
+  const pencere = ["kamera-okutma.tsx", "kamera-listesi.tsx"].map((d) => readFileSync(join(KOK, "components/barkod", d), "utf8")).join("\n");
+  for (const im of ["data-kamera-azalt", "data-kamera-adet"]) assert.ok(pencere.includes(im), im);
+});
+
 test("Türkiye mağazası: kasa raporunun soruları ve müdürün kartı mağazanın sözcüğüyle, kafenin işi yok; kafede aynı", () => {
   const kafeSozu = /(?<!\p{L})kafe|zayi|ikram|karaoke|reçete|Bar ekranı|masa çağrı|siteden/iu;
   const gruplar = magazaKasaSorulari(TR, () => true);
@@ -212,7 +247,7 @@ test("kapalı özellik ve ekran anlatılmaz: depo kapalıyken depo, stok kapalı
   const stoksuz = magazaYardimi({ rol: "admin", sube: sube({ features: ["barkod"] as never }), kisi: null });
   const ids = stoksuz.gruplar.flatMap((g) => g.items.map((f) => f.id));
   for (const yok of ["sayim", "mal-kabul", "stok-cikisi", "stok-ozeti", "urunler", "urun-bul", "iade", "mpesa"]) assert.ok(!ids.includes(yok), yok);
-  for (const var_ of ["gun-ac", "gun-sonu", "liste-doldur", "vardiya"]) assert.ok(ids.includes(var_), var_);
+  for (const var_ of ["gun-ac", "gun-sonu", "liste-doldur", "vardiya-yaz"]) assert.ok(ids.includes(var_), var_);
   assert.deepEqual(stoksuz.adimlar.map((a) => a.id), ["acilis", "gun-sonu", "kapanis"]);
 });
 
