@@ -89,7 +89,7 @@ export function genelYoneticiMi(me: { role: Role; realRole?: Role } | null): boo
 }
 
 /** Kasa mağazanın ya da yurt dışı şubesinin mi (`kimlikZorunlu`); kütükte olmayan şube kapalı sayılır */
-async function magazaKasasi(db: Okur, branchId: string): Promise<boolean> {
+export async function magazaKasasi(db: Okur, branchId: string): Promise<boolean> {
   const [b] = await db.select({ country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
   return !b || kimlikZorunlu(b);
 }

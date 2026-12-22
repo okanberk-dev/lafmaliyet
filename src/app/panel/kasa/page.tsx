@@ -258,6 +258,8 @@ interface KasaView {
    * Mobil para). Verilmezse yok ("Tümü"nün şube bölümleri Türk lirası kasalarıdır)
    */
   mobilPara?: boolean;
+  /** Geç raporda teslim alanın adı elle yazılır mı: mağazanın ve yurt dışı şubesinin kasası (`kimlikZorunlu`). Verilmezse hayır */
+  elleTeslim?: boolean;
   /** Seçili kapsamın adı kasanın şubesi değilse ("Tümü", "laffogato.net"): form hangi şubeye yazdığını söyler */
   scopeLabel: string | null;
   /**
@@ -334,6 +336,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
     branch: many && own ? { id: own.id, name: own.name } : null,
     whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
     mobilPara: own ? mobilParaAcik(own) : false,
+    elleTeslim: own ? kimlikZorunlu(own) : false,
     scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches) : null,
     settings: "rapor-alicilari",
   };
@@ -629,6 +632,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       blindCount={!admin && countState?.on ? { lock: lockOf(countState.rows) } : null}
       handoverAdmins={kimeAdmins}
       mobilPara={view.mobilPara === true}
+      elleTeslim={view.elleTeslim === true}
       // Kümülatif ve yazarkasa dışı tahsilat yalnız yöneticiye: personelin yükünde anahtarı da yok
       // yönetici-kapsamı: sube kasa kişinin şubesi (view.till)
       {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null, isAdmin(user.role), para) } : {})}
@@ -1116,6 +1120,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         others={request.others}
         carry={chain.prev && !prevBlind ? { date: chain.prev.date, amount: chain.prev.carry } : null}
         counters={counters}
+        elleTeslim={view.elleTeslim === true}
         photoUi={{ storage: storage.available, reading: ai.state, admin: false, me: user.name }}
         prevOkcZ={prevOkc.z}
         asilpos={formAsilposDay(asilposState.day)}

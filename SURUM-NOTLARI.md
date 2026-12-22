@@ -7,9 +7,9 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.132.0 (22 Aralık 2026)
 
 - Mağazanın hesapları (müdür, personel, şubenin kendi hesabı) artık yalnız mağazayı görüyor: kafelerin adı, kayıtları, ürünleri ve tedarikçileri hiçbir ekranda, dosyada ya da bildirimde çıkmıyor. Kafelerin şubesi seçilmemiş personeli de mağazayı hiçbir yerde görmüyor.
-- Kontrol listelerinde "Bütün şubeler" kafeler demek: mağaza ve yurt dışı şubesi kafelerin listesini devralmıyor, sabah e-postasında o listeler yüzünden eksik görünmüyor. Mağazanın listesini yazmak için Listeler'de şube olarak mağazayı seçin.
+- Kontrol listelerinde "Bütün şubeler" kafeler demek: mağaza ve yurt dışı şubesi kafelerin listesini devralmıyor, sabah e-postasında o listeler yüzünden eksik görünmüyor. Mağazanın listesini yazmak için Listeler'de şube olarak mağazayı seçin; hatırlatma e-postası yalnız mağazanın ekibine gidiyor.
 - Mağazanın vardiya planında yalnız mağazanın hesapları öneriliyor ve yazılabiliyor. Planda zaten olan kişiler kalıyor, hesabı olmayan çalışan adıyla yazılıyor. Kafelerin planı değişmedi.
-- Mağazanın kasa raporunda "Kasayı sayan" ve "Kime" listeleri yalnız mağazanın kişilerini gösteriyor. Mağazanın personeli bütün şubelerin yöneticisine verdiği parayı "Başka biri" ile adını yazarak girer. Kafelerin listesi değişmedi.
+- Mağazanın kasa raporunda "Kasayı sayan" ve "Kime" listeleri yalnız mağazanın kişilerini gösteriyor. Mağazanın personeli bütün şubelerin yöneticisine verdiği parayı "Başka biri" ile adını yazarak girer; geç raporun "Teslim alan" listesine de "Başka biri" geldi. Kafelerin listesi değişmedi.
 
 ## 0.130.0 (22 Aralık 2026)
 

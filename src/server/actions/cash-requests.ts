@@ -11,6 +11,7 @@ import { MAX_REPORT_PHOTOS } from "@/lib/photo-rules";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel } from "@/lib/roles";
 import { emailErrorFor } from "@/lib/staff-errors";
+import { HANDED_TO_MAX } from "@/lib/teslim";
 import { requireCan } from "@/server/auth/dal";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
@@ -120,7 +121,7 @@ const lateSchema = reportSchema.omit({ countedBy: true, revision: true, photos: 
   requestVersion: z.number().int().min(0),
   // En az kaç fotoğraf: günün kasasına göre çekirdekte (ModPOS Z; AsilPOS gününde gün sonu geldiyse hiç, gelmediyse yazarkasa Z)
   photoIds: z.array(z.number().int().positive()).max(MAX_REPORT_PHOTOS),
-  handedTo: z.discriminatedUnion("kind", [z.object({ kind: z.literal("user"), id: z.number().int().positive() }), z.object({ kind: z.literal("banka") })]).nullable(),
+  handedTo: z.discriminatedUnion("kind", [z.object({ kind: z.literal("user"), id: z.number().int().positive() }), z.object({ kind: z.literal("banka") }), z.object({ kind: z.literal("ad"), name: z.string().trim().min(1).max(HANDED_TO_MAX) })]).nullable(),
   branchId: tillId,
   clientKey,
 });
