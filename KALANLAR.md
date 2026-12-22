@@ -25,13 +25,14 @@ değildir, davranış aynıdır: sınırlamayı sahip yapar (§5). Bilinçli tek
 seçilmiş bildirim adresi, yurt dışı şubesinin belgesini ve isteğini artık almaz. Birleşmeden önce uçta tam takım ve
 `next build` koşulur. Dalın eski göç numarasıyla (0148) kurulmuş bir yerel deneme veritabanı varsa silinip yeniden kurulur.
 
-**Dalda, birleşmeyi bekliyor: `magaza-onaylar-teslim` (0.136.0, göç yok; M-P6).** Onaylar ve Teslim defteri her kartı ve satırı
+**Dalda, birleşmeyi bekliyor: `magaza-onaylar-teslim` (PR #606, 0.136.0, göç yok; M-P6).** Onaylar ve Teslim defteri her kartı ve satırı
 şubesinin para biriminde yazar, farklı para birimleri hiçbir yerde toplanmaz (Teslim defteri "Tümü"de para birimi başına ayrı
 toplam). Personelin kasa, kasadan çıkan, kapalı gün ve zayi istekleri yabancı şubede de gönderilir; mağazanın sabah
 e-postasına kendi "Onay bekleyenler"i eklendi. Kural `docs/ONAYLAR.md` ve `docs/PARA-BICIMI.md` › Dönüşen ekranlar; test
 `tests/onaylar-para-db.test.ts`. Kasa düzeltmesi ve geç rapor isteği mobil parayı (M-Pesa) da taşır; karar bekleyen tutarlı istek
-şubenin para birimini kilitler (`tests/kasa-mobil-istek-db.test.ts`, `tests/para-kaydi-kilidi-db.test.ts`). Bıraktığı: iki sayfanın ve isteklerin Türkçe metinlerinin mağazanın dilinde yazılması (DIL P4;
-yalnız yeni boş durum iki dilli). Paraya dokunur: birleşmeden önce bağımsız inceleme ve uçta tam takım.
+şubenin para birimini kilitler (`tests/kasa-mobil-istek-db.test.ts`, `tests/para-kaydi-kilidi-db.test.ts`). Bıraktığı: iki sayfanın ve isteklerin Türkçe metinlerinin mağazanın
+dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli). Tam takım PR'da geçti. Paraya dokunur: birleşmeden önce
+bağımsız inceleme.
 
 `yonetici-sube-kapsami` diliminin bıraktıkları (her biri ayrı iş):
 
