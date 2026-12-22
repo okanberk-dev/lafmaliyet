@@ -186,6 +186,20 @@ test("kamera yalnız izin listesindeki mağaza ekranlarında; WebAssembly izni t
   assert.deepEqual(kameraliYollar.sort(), WASM_YOLLARI.map((y) => y.source).sort(), "WASM_YOLLARI kamerayı açabilen sayfalarla aynı olmalı");
 });
 
+test("belgelerdeki izinli adres sayısı WASM_YOLLARI ile aynı: yeni sayfa eklenince eski sayı geride kalmaz", () => {
+  const SAYILAR = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz", "on", "on bir", "on iki"];
+  const beklenen = SAYILAR[WASM_YOLLARI.length];
+  assert.ok(beklenen, "SAYILAR listesini uzatın");
+  // Dosya → sayının geçtiği yer sayısı (cümle değişip kalıp tutmaz olursa denetim sessizce boşa çıkmasın)
+  const yerler: Record<string, number> = { "docs/BARKOD.md": 4, "docs/DEPLOY.md": 2, "src/lib/csp.ts": 1 };
+  for (const [dosya, adet] of Object.entries(yerler)) {
+    // Satır sonu ve yorum yıldızı cümleyi böler: tek boşluğa indir
+    const metin = readFileSync(join(root, dosya), "utf8").replace(/\s*\n(?:\s*\*)?\s*/g, " ");
+    const sayilar = [...metin.matchAll(/kamerayı açabilen ((?:on )?\p{L}+) mağaza (?:adres|sayfa)|\bbu ((?:on )?\p{L}+) adres kafe\b/giu)].map((m) => m[1] ?? m[2]);
+    assert.deepEqual(sayilar, Array(adet).fill(beklenen), `${dosya}: izinli adres sayısı "${beklenen}" olmalı (belge değişince npm run asistan:bilgi)`);
+  }
+});
+
 test("kamera penceresi ve çoklu doldurucu yalnız düğmeye basılınca yüklenir: kafe ve mağazanın ilk yükü değişmez", () => {
   const bulgu: string[] = [];
   for (const f of dosyalar(src)) {
