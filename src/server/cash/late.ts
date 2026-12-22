@@ -16,6 +16,7 @@ import { staffBlindOn } from "@/server/asilpos/branch";
 import { createOrUpdateRequest, decide, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { getPhoto, holdPhoto, linkable, releasePhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
+import { genelYoneticiMi, kasaKisisiYazilir } from "@/server/yonetici-kapsami";
 
 import { chainNeighbours } from "./late-chain";
 import { assertStaffOutNote, lockCashReport, lockLateDay, writeCashReport, type CashActor, type CashReportRow, type CashTx, type WriteResult } from "./report-store";
@@ -129,11 +130,11 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
     if (evidence === "modpos-z" && !photos.some((p) => p.kind === "kasa-z")) throw new UserError(CASH_REQUEST_TEXT.lateZPhoto);
     if (evidence === "okc-z" && !photos.some((p) => p.kind === "kasa-okc")) throw new UserError(CASH_REQUEST_TEXT.lateOkcPhoto);
     if (photos.filter((p) => p.kind === "kasa-okc").length > MAX_OKC_PHOTOS) throw new UserError(OKC_PHOTOS_TEXT);
-    // Teslim alan: etkin bir kullanıcı (adı sunucudan) ya da banka
+    // Teslim alan: formun listesindeki etkin bir kullanıcı (cashCounters; adı sunucudan) ya da banka
     let handedTo: LatePayloadT["handedTo"] = null;
     if (fields.handedOver > 0 && input.handedTo?.kind === "user") {
       const [u] = await tx.select({ id: s.users.id, name: s.users.name, active: s.users.active }).from(s.users).where(eq(s.users.id, input.handedTo.id)).limit(1);
-      if (!u?.active) throw new UserError("Teslim alan kişi bulunamadı; listeden seçin");
+      if (!u?.active || !(await kasaKisisiYazilir(tx, u.id, { branchId, genelYonetici: genelYoneticiMi(me) }))) throw new UserError("Teslim alan kişi bulunamadı; listeden seçin");
       handedTo = { kind: "user", id: u.id, name: u.name };
     } else if (fields.handedOver > 0) handedTo = { kind: "banka" };
     const cashDiff = computeCash(fields).cashDiff;

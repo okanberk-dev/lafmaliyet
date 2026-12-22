@@ -1,9 +1,14 @@
 import "server-only";
 
-import { and, eq, gt, inArray, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
+import { businessDate } from "@/lib/cash-report";
+import type { Role } from "@/lib/constants";
+import { addDays } from "@/lib/reminders";
+import { realRoleOf } from "@/lib/roles";
+import { kimlikZorunlu, VARSAYILAN_IS_TURU, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { kapsamSecimiDogrula, KONSOL_METINLERI, type KapsamKisisi, type KapsamSecimi, type KutukSatiri } from "@/lib/yonetici-kapsami";
 import { MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
 import { schema as s, type DB } from "@/server/db";
@@ -18,6 +23,7 @@ import { UserError } from "@/server/user-error";
  */
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+type Okur = Pick<DB, "select">;
 
 /** Konsolun "Gördüğü şubeler" alanı; seçilmemişse "Yöneticinin göreceği şubeleri seçin" */
 export const zKapsamSecimi = z.discriminatedUnion(
@@ -42,6 +48,18 @@ export function kapsamKimlikleri(): SQL<string[] | null> {
   return sql<string[] | null>`case when ${s.users}.branch_scoped then coalesce((select array_agg(k.branch_id) from ${s.userBranchScopes} k where k.user_id = ${s.users}.id), '{}'::text[]) end`;
 }
 
+/** Hesap şubelerle sınırlı yönetici mi */
+const SINIRLI_YONETICI = sql`(${s.users.role} = 'admin' and ${s.users.branchScoped})`;
+
+/** Hesabın kapsam satırlarında bu şubelerden biri var */
+function kapsar(subeler: readonly string[]): SQL {
+  if (!subeler.length) return sql`false`;
+  return sql`exists (select 1 from ${s.userBranchScopes} k where k.user_id = ${s.users}.id and k.branch_id in (${sql.join(subeler.map((x) => sql`${x}`), sql`, `)}))`;
+}
+
+/** Şubelerinden biri bunlardan olan sınırlı yönetici */
+const sinirliKapsar = (subeler: readonly string[]): SQL => sql`(${SINIRLI_YONETICI} and ${kapsar(subeler)})`;
+
 /**
  * Kişi seçicilerinin ("Kasayı sayan", "Kime") hesap koşulu: başka şubelerle sınırlı yönetici bu şubenin listesinde çıkmaz.
  * `goren` şubelerle sınırlı yöneticiyse (docs/ROLLER.md) yalnız onun şubelerinin (`branchId` verilirse o şubenin) hesapları,
@@ -51,14 +69,71 @@ export function kapsamKimlikleri(): SQL<string[] | null> {
 export function seciciHesapKosulu(branchId: string | undefined, goren: KapsamKisisi | null): SQL | undefined {
   const subeler = branchId ? [branchId] : goren?.subeKapsami;
   if (!subeler) return undefined;
-  const sinirli = sql`(${s.users.role} = 'admin' and ${s.users.branchScoped})`;
-  const kapsar = subeler.length
-    ? sql`exists (select 1 from ${s.userBranchScopes} k where k.user_id = ${s.users}.id and k.branch_id in (${sql.join(subeler.map((x) => sql`${x}`), sql`, `)}))`
-    : sql`false`;
-  if (!goren) return sql`(not ${sinirli} or ${kapsar})`;
+  if (!goren) return sql`(not ${SINIRLI_YONETICI} or ${kapsar(subeler)})`;
   const kendi = subeler.length ? inArray(s.users.branchId, [...subeler]) : sql`false`;
   const subesiz = goren.anaIsletme ? sql`(${s.users.role} = 'staff' and ${s.users.branchId} is null)` : sql`false`;
-  return sql`(${kendi} or ${subesiz} or (${sinirli} and ${kapsar}))`;
+  return sql`(${kendi} or ${subesiz} or ${sinirliKapsar(subeler)})`;
+}
+
+/** Kasanın kişilerini soran: raporun şubesi ve soranın bütün şubeleri gören yönetici olup olmadığı */
+export interface KasaSorani {
+  /** Kasası bilinmeyen kartta (Onaylar) yok */
+  branchId?: string;
+  genelYonetici: boolean;
+}
+
+/** Bütün şubeleri gören yönetici mi (müdür ve şubelerle sınırlı yönetici değil) */
+export function genelYoneticiMi(me: { role: Role; realRole?: Role } | null): boolean {
+  // yönetici-kapsamı: sube sınırlı yönetici kapsamliKisiOf ile ayrılır
+  return me !== null && realRoleOf(me) === "admin" && !kapsamliKisiOf();
+}
+
+/** Kasa mağazanın ya da yurt dışı şubesinin mi (`kimlikZorunlu`); kütükte olmayan şube kapalı sayılır */
+async function magazaKasasi(db: Okur, branchId: string): Promise<boolean> {
+  const [b] = await db.select({ country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  return !b || kimlikZorunlu(b);
+}
+
+/**
+ * Kasa raporunun kişi seçicileri ("Kasayı sayan", "Kime", geç raporda "Teslim alan"): kafenin kasasında `seciciHesapKosulu`.
+ * Mağazanın ve yurt dışı şubesinin kasasında yalnız o şubeye kilitli hesaplar ve şubelerinde o şube olan sınırlı yöneticiler
+ * (vardiyanın ekip kuralı, `shiftCandidate`); bütün şubeleri gören yöneticiler yalnız kendi aralarında görünür. Kafelerin
+ * kişisi mağazanın kasasında ne listede ne kayıtta (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı)
+ */
+export async function kasaKisisiKosulu(db: Okur, { branchId, genelYonetici }: KasaSorani): Promise<SQL | undefined> {
+  const goren = kapsamliKisiOf();
+  if (!branchId || !(await magazaKasasi(db, branchId))) return seciciHesapKosulu(branchId, goren);
+  const genel = genelYonetici ? sql`(${s.users.role} = 'admin' and not ${s.users.branchScoped})` : sql`false`;
+  return sql`(${eq(s.users.branchId, branchId)} or ${sinirliKapsar([branchId])} or ${genel})`;
+}
+
+/** Bu kasayı son 60 günde saymış olanlar (başka şubeye geçmiş kişinin eski raporu formda boş görünmesin) */
+export function sonSayanlar(db: Okur, branchId: string) {
+  return db
+    .select({ id: s.cashReports.countedBy })
+    .from(s.cashReports)
+    .where(and(eq(s.cashReports.branchId, branchId), isNotNull(s.cashReports.countedBy), gte(s.cashReports.date, addDays(businessDate(), -60))));
+}
+
+/**
+ * Hesap bu kasanın raporuna kişi olarak yazılır mı (sayan, teslim alan): seçicinin göstermeyeceği hesap kimlikle de yazılmaz,
+ * adı rapora geçmez. Mağazanın kasasında listenin kendisi; kafenin kasasında mağazaya ya da yurt dışı şubesine kilitli hesap
+ * yazılmaz, şubelerle sınırlı yönetici yalnız kendi şubelerinin hesabını yazar. Kayıtlı kişinin kalması çağıranın işi
+ */
+export async function kasaKisisiYazilir(db: Okur, userId: number, o: KasaSorani & { branchId: string }): Promise<boolean> {
+  const kosul = (await magazaKasasi(db, o.branchId)) ? await kasaKisisiKosulu(db, o) : and(seciciHesapKosulu(undefined, kapsamliKisiOf()), kafeninKisisi(o.branchId));
+  const [izinli] = await db
+    .select({ id: s.users.id })
+    .from(s.users)
+    .where(and(eq(s.users.id, userId), or(kosul, inArray(s.users.id, sonSayanlar(db, o.branchId)))))
+    .limit(1);
+  return Boolean(izinli);
+}
+
+/** Kafenin raporuna yazılabilir: mağazaya kilitli hesap ve yalnız başka şubelerle sınırlı yönetici değil */
+function kafeninKisisi(branchId: string): SQL {
+  const magazada = sql`exists (select 1 from ${s.branches} b where b.id = ${s.users}.branch_id and (b.country <> ${VARSAYILAN_ULKE} or b.business_type <> ${VARSAYILAN_IS_TURU}))`;
+  return sql`(not ${magazada} and ${seciciHesapKosulu(branchId, null)})`;
 }
 
 /**

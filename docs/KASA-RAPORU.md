@@ -1090,6 +1090,11 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   `handedToMissing`); alan gelmeden önce girilmiş, tutarı değişmeyen raporun boş Kime'si yeniden sorulmaz. Kayıt
   `cash_reports.handed_to` (ad; hesap silinse de okunur) ve yönetici hesabıysa `handed_to_user_id`. Teslim 0 yapılınca
   Kime temizlenir. Geç raporun kendi **Teslim alan**'ı onaylanınca raporun Kime'si olur.
+- **Mağazanın ve yurt dışı şubesinin kasası:** Kasayı sayan, Kime ve Teslim alan yalnız o şubenin kişilerini sunar (o şubeye
+  kilitli hesaplar, şubelerinde o şube olan sınırlı yöneticiler; Kime'de yalnız yöneticiler). Bütün şubeleri gören
+  yöneticiler listede yalnız birbirlerine görünür; mağazanın hesabı onlara teslimi **Başka biri** ile adını yazarak girer.
+  Sunucu da aynı kuralla yazar, listede olmayan hesap reddedilir; raporda zaten kayıtlı kişi kalır. Kural tek yerde:
+  `src/server/yonetici-kapsami.ts` › `kasaKisisiKosulu`, `kasaKisisiYazilir` ([ROLLER.md](ROLLER.md#mağaza-ile-kafelerin-ayrılığı)).
 - **Nerede yazar:** rapor dökümünde, rapor penceresinde, e-postada ve yöneticinin WhatsApp metninde "Teslim edilen
   2.000 ₺ · Kime: Okan".
 - **Defter** (`/panel/kasa/teslim`, yalnız yönetici; Kasa raporu'nun ay görünümündeki **Teslim defteri** kartından ve

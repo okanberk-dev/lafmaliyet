@@ -6,6 +6,7 @@ import { profilDegisiyor } from "@/lib/asilpos/profil";
 import { type BranchFeature, branchFeatures, featureBranches, featureChangeError, featureLabel, featureOffText, staffFeatureError, withFeature } from "@/lib/branch-features";
 import { sortBranches } from "@/lib/branches";
 import { magazaKilidi } from "@/lib/perakende/magaza-yetkileri";
+import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { gorunurSubeler, staffBranchLock } from "@/server/branch-scope";
 import { logSetting } from "@/server/branch-settings";
@@ -91,12 +92,13 @@ export async function assertStaffFeature(me: { role: string }, feature: BranchFe
 }
 
 /**
- * Kafelerin ortak işi (reçete ve yeni ürün önerisi, uygulamadaki "Tükendi", site siparişlerinin çekilmesi) mağazaya ya da
- * yurt dışı şubesine kilitli hesaba kapalı: ekranı orada yok, sunucu da reddeder. Metin kafeyi söylemez, şubenin dilinde.
- * Öbür hesaplarda null
+ * Kafelerin ortak işi (reçete ve yeni ürün önerisi, sayım listesine kalem eklemek, uygulamadaki "Tükendi", site
+ * siparişlerinin çekilmesi) mağazaya ya da yurt dışı şubesine kilitli hesaba ve şubelerinde açık kafe olmayan sınırlı
+ * yöneticiye kapalı: ekranı orada yok, sunucu da reddeder. Metin kafeyi söylemez, şubenin dilinde. Öbür hesaplarda null
  */
 export async function magazaHesabinaKapali(): Promise<string | null> {
-  const { kutuk, kilit } = await gorunurSubeler();
+  const { kutuk, kilit, subeler, kapsamli } = await gorunurSubeler();
+  if (kapsamli) return subeler.some((b) => b.kind === "fiziksel" && !kimlikZorunlu(b)) ? null : KAPSAM_METINLERI[kapsamli.dil].YAZIM;
   if (!magazaKilidi(kutuk, kilit)) return null;
   return KAPSAM_METINLERI[kutuk.find((b) => b.id === kilit)?.locale === "en" ? "en" : "tr"].YAZIM;
 }

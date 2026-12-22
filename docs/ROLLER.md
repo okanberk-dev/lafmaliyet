@@ -410,12 +410,15 @@ Mağaza (perakende) ve yurt dışı şubesi (`kimlikZorunlu`, `src/lib/sube-tipi
 | Bütün şubeleri gören yönetici | İkisi de; "Tümü"de mağazanın satırında kafelerin ortak listesi yok |
 
 Kafelerin ortak kayıtları mağazaya uygulanmaz ve mağazanın hesabına kapalıdır: "Bütün şubeler"in kontrol listesi
-([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md#şubeler-16-kasım-2026)), reçete ve yeni ürün önerisi, satışa kapalı ("Tükendi")
-işareti, sitenin siparişleri (`src/server/branch-features.ts` › `magazaHesabinaKapali`). Mağazanın vardiyasına yalnız
-mağazanın hesapları yazılır ([VARDIYA.md](VARDIYA.md#ekran)).
+([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md#şubeler-16-kasım-2026)), reçete ve yeni ürün önerisi, sayım listesine kalem
+eklemek ("Listeye ekle"), satışa kapalı ("Tükendi") işareti, sitenin siparişleri (`src/server/branch-features.ts` ›
+`magazaHesabinaKapali`; şubelerinde kafe olmayan sınırlı yöneticiye de kapalı). Mağazanın vardiyasına yalnız mağazanın
+hesapları yazılır ([VARDIYA.md](VARDIYA.md#ekran)); mağazanın kasa raporunda **Kasayı sayan** ve **Kime** de yalnız onlardır
+([KASA-RAPORU.md](KASA-RAPORU.md#teslim-defteri)).
 
 Yeni bir sayfa, uç ya da eylem şubeyi `listBranches`'ten değil `gorunurSubeler().subeler`'den (ad gerekiyorsa
-`gorunurKutuk`) okur. `tests/magaza-hesap-gorunurluk-db.test.ts` yeni sayfayı ve yeni eylemi kendiliğinden süpürür.
+`gorunurKutuk`) okur. `tests/magaza-hesap-gorunurluk-db.test.ts` yeni sayfayı ve yeni eylemi (sayfaların
+yanındaki eylem dosyaları dahil) kendiliğinden süpürür; genel girdisi şemasına uymayan eyleme testte geçerli bir girdi yazılır.
 
 ## Kullanıcı yönetimi ve davet
 

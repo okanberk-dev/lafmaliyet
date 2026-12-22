@@ -137,7 +137,7 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
   `docs/BARKOD.md`'de.
 - `magaza-gorunurluk` (0.132.0, göç yok): mağaza hesaplarının görünürlük taraması bitti, birleşmeyi bekliyor. Mağazanın
   hesapları kafeleri, kafelerin şubesiz personeli mağazayı görmez; "Bütün şubeler"in kontrol listesi kafelerindir, mağazanın
-  vardiyasına yalnız mağazanın hesapları yazılır (`docs/ROLLER.md` › Mağaza ile kafelerin ayrılığı). Bilinçli fark: yöneticinin
+  vardiyasına ve kasa raporunun kişilerine yalnız mağazanın hesapları yazılır (`docs/ROLLER.md` › Mağaza ile kafelerin ayrılığı). Bilinçli fark: yöneticinin
   "Tümü"sünde ve sabah e-postasında mağazanın kafe listesi satırı kalkar. Mağazanın kendi açılış ve kapanış listesini
   yönetici Kontrol listeleri › Listeler'de şube olarak mağazayı seçerek yazar.
 - Sonra: kalan mağaza dilimleri ve kişiye bağlı dil.

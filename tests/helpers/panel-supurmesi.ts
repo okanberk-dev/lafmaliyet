@@ -91,6 +91,7 @@ export async function supurmeKur(sunucu: string, ad: string) {
   const bugun = businessDate();
   const dun = addDays(bugun, -1);
   const ay = dun.slice(0, 7);
+  const gecenAy = addDays(`${bugun.slice(0, 7)}-01`, -1).slice(0, 7);
   /** Kimlikle açılan sayfanın (yol) o şubedeki kaydı */
   const kimlik: Record<string, Partial<Record<Sube, string>>> = {};
   let jar = new Jar();
@@ -188,7 +189,7 @@ export async function supurmeKur(sunucu: string, ad: string) {
   await db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, "tuzla"));
   const { ASILPOS_GROUP } = await import("../../src/lib/branch-settings/groups");
   const { putBranchSetting } = await import("../../src/server/branch-settings");
-  const [malzeme] = await db.insert(s.ingredients).values({ name: KAFE_MALZEMESI, unit: "ml", countUnit: "LT", category: "Süt" }).returning({ id: s.ingredients.id });
+  const [malzeme] = await db.insert(s.ingredients).values({ name: KAFE_MALZEMESI, unit: "ml", countUnit: "LT", countGroup: "SÜT", category: "Süt" }).returning({ id: s.ingredients.id });
   for (const b of ["tuzla", "marina"] as const) {
     await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay: addDays(bugun, -40) }, "x"));
     await db.insert(s.stockCounts).values({ month: addDays(`${ay}-01`, -1).slice(0, 7), branchId: b, ingredientId: malzeme.id, qty: 41_500, factor: 1 });
@@ -260,5 +261,5 @@ export async function supurmeKur(sunucu: string, ad: string) {
     await admin.unsafe(`DROP DATABASE IF EXISTS ${ad} WITH (FORCE)`);
     await admin.end();
   };
-  return { db, ids, bugun, dun, ay, kimlik, kafeUrunu, dal, tutucu, kisiyle, ciz, kayitOf, kapat };
+  return { db, ids, bugun, dun, ay, gecenAy, kimlik, kafeUrunu, dal, tutucu, kisiyle, ciz, kayitOf, kapat };
 }
