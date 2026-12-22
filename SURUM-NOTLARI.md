@@ -10,6 +10,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağazanın ilk sayımı açılış sayımı olarak açılmadıysa artık uyarılıyorsunuz: onaylanınca açılış sayımı ve dosyadan yükleme kapanır. Uyarı sayım açarken, yönetici ve müdürde sayım sürerken ve onaylarken de çıkıyor; onaylanmamış tam sayım tek düğmeyle açılış sayımına çevrilebiliyor, okutulanlar kalıyor.
 - Kasa deneme kipindeyken yapılan sayım artık açılış sayımının yerine geçmiyor: deneme bitince açılış sayımını açabiliyor, dosyadan yükleyebiliyorsunuz. Mağazada başka bir sayım uygulandıysa ikinci açılış sayımı onaylanmıyor, düz sayıma dönüyor ve yeniden onayınızı istiyor.
 - Boş açılıp bırakılan ya da bütün okutmaları geri alınan stok çıkışı zilde ve Bugün'de "tamamlanmayı bekliyor" diye sayılmıyor.
+- Yönetim konsolunda adı uzun olan şubenin kasası artık kendi şubesiyle eşleşiyor: sürümü, son görülmesi ve lisansı görünüyor, güncelleme konsoldan gönderilebiliyor. Önceden "Eşleşmemiş kasa" diye ayrı duruyordu.
 
 ## 0.128.0 (22 Aralık 2026)
 
