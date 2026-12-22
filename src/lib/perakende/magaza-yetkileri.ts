@@ -153,7 +153,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     ad: "Ürün bul",
     yol: MAGAZA_URUN_BUL_YOLU,
     yetenek: ["stok.say"],
-    eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+    eylemler: ["magazaUrunBul", "magazaUrunKarti", "magazaUrunAdlaBul"],
   },
   {
     // KP-24a: kasanın son stok özeti (kalan, tükenen, eksiye düşen, son sayım); para değeri yalnız yöneticide ("deger" satırı)
@@ -257,7 +257,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     tur: "eylem",
     ad: "Son bilinen stok adedi (Ürün bul, Ürünler)",
     yetenek: ["stok.say", "katalog.yonet"],
-    eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+    eylemler: ["magazaUrunBul", "magazaUrunKarti", "magazaUrunAdlaBul"],
     not: { personel: "açık sayımın kapsamındaki üründe gizli" },
     soru: "S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık)",
   },
@@ -266,7 +266,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     tur: "eylem",
     ad: "Stoğun yerlere dağılımı (Stok özeti, Ürün bul)",
     yetenek: ["stok.say", "katalog.yonet"],
-    eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+    eylemler: ["magazaUrunBul", "magazaUrunKarti", "magazaUrunAdlaBul"],
     not: { personel: "açık sayımın kapsamındaki üründe gizli" },
   },
   {

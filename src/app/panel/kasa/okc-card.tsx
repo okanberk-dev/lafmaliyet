@@ -60,6 +60,7 @@ export function OkcCard({
   values,
   field,
   textField,
+  yemekKarti = true,
   marked,
   failed,
   posPrompt,
@@ -77,6 +78,8 @@ export function OkcCard({
   field: (k: OkcMoneyKey | "bankPos", label: string, o?: OkcFieldOptions) => ReactNode;
   /** Z no ve fiş sayısı */
   textField: (k: "okcZNo" | "okcReceipts", label: string, o?: OkcFieldOptions) => ReactNode;
+  /** Yemek kartı satırı var mı (yurt dışı şubesinde yok; src/lib/kasa-alanlari.ts) */
+  yemekKarti?: boolean;
   /** Alanda fotoğrafın turuncusu ya da önerisi var */
   marked: (k: CardKey) => boolean;
   /** Alanda gönderim hatası var (Ayrıntılar açılır) */
@@ -159,11 +162,11 @@ export function OkcCard({
             <span className="min-w-0 flex-1">
               <span className="font-medium">Ayrıntılar</span>
               {" · "}
-              {orange ? `${orange} rakamı fişle karşılaştırın` : "KDV, fiş sayısı, yemek kartı, banka gün sonu (isteğe bağlı)"}
+              {orange ? `${orange} rakamı fişle karşılaştırın` : `KDV, fiş sayısı, ${yemekKarti ? "yemek kartı, " : ""}banka gün sonu (isteğe bağlı)`}
             </span>
           </button>
           <div id={`${uid}okc-details`} hidden={!open} className="mt-3 grid gap-3 sm:grid-cols-2">
-            {field("okcMealCard", "Yemek kartı", opts("okcMealCard", "varsa"))}
+            {yemekKarti ? field("okcMealCard", "Yemek kartı", opts("okcMealCard", "varsa")) : null}
             {field("okcOther", "Diğer", opts("okcOther", "varsa (havale, kupon…)"))}
             {field("okcVatTotal", "Toplam KDV", opts("okcVatTotal", "TOPKDV satırı", "isteğe bağlı"))}
             {textField("okcReceipts", "Fiş sayısı", opts("okcReceipts", "MÜŞTERİ FİŞ ADEDİ"))}

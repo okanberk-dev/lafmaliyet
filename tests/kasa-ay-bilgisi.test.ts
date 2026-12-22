@@ -446,14 +446,14 @@ test("şube görünümü: Marina'nın açılış ayı yarım sayılmaz; ciro, a�
 test("şube görünümü: yükleyici, Kasa'nın ay satırı ve geç rapor kartı şubenin açılışıyla aynı kuralı kullanır", () => {
   const dataset = readFileSync(join(root, "src/server/data/dataset.ts"), "utf8");
   assert.match(dataset, /const opened = tillOpenedOn\(branch\);/);
-  assert.match(dataset, /firstEver, undefined, undefined, firstReport, undefined, opened, posFroms\)\[0\]/, "satış listesinin dönemi");
+  assert.match(dataset, /firstEver, undefined, undefined, firstReport, undefined, opened, posFroms, baslangic\)\[0\]/, "satış listesinin dönemi");
   // Kapalı gün şubenin (denetim 13 Kasım KP-05): görünümün şubesinin ve işletme genelinin satırları
   assert.match(dataset, /const scopeClosedRows = closedRows\.filter\(\(r\) => closedRowApplies\(r, branch\?\.id\)\);/, "ay bilgisi: şubenin kapalı günleri");
   assert.match(dataset, /const closedPast = closedFor\(scopeClosedRows, reportRows\);/, "ay bilgisi");
-  assert.match(dataset, /resolveMonths\(entriesOf\(months\), monthsOf\(till, opened\)\)/, "ay bilgisi: şubenin açılışıyla");
+  assert.match(dataset, /resolveMonths\(entriesOf\(months\), monthsOf\(till, opened, closedPast, lateDays, baslangic\)\)/, "ay bilgisi: şubenin açılışıyla");
   // "Tümü"de her şube kendi açılış günüyle (Tümü'nün toplamında da açılış ayı yarım sayılmaz)
   // ve kendi bekleyen geç raporlarıyla (şube ayrımı: Tuzla'nın isteği Marina'nın eksik gününü "onay bekliyor" yapmaz)
-  assert.match(dataset, /tills: monthsOf\(\s*rowsOf\(\[id\]\),\s*tillOpenedOn\(branches\.find\(\(b\) => b\.id === id\)\),\s*closedFor\(closedRows\.filter\(\(r\) => closedRowApplies\(r, id\)\), rowsOf\(\[id\]\)\),[\s\S]{0,160}?lateDaysOf\(id\),\s*\)/);
+  assert.match(dataset, /tills: monthsOf\(\s*rowsOf\(\[id\]\),\s*tillOpenedOn\(branches\.find\(\(b\) => b\.id === id\)\),\s*closedFor\(closedRows\.filter\(\(r\) => closedRowApplies\(r, id\)\), rowsOf\(\[id\]\)\),[\s\S]{0,160}?lateDaysOf\(id\),\s*baslangicOf\(id, rowsOf\(\[id\]\)\),\s*\)/);
   const kasa = readFileSync(join(root, "src/app/panel/kasa/page.tsx"), "utf8");
   assert.match(kasa, /const opened = tillOpenedOn\(branchList\.find\(\(b\) => b\.id === tillScope\)\);/);
   assert.match(kasa, /firstEver \?\? undefined, firstModpos, opened, \{ froms: null, tills: posTillIds\(branchList\) \}\)\[0\]/);
@@ -463,4 +463,16 @@ test("şube görünümü: yükleyici, Kasa'nın ay satırı ve geç rapor kartı
   // Kuralın tek kopyası: elle yazılmış "first > ayın 1'i" karşılaştırması kalmadı
   assert.doesNotMatch(late, /first\.slice\(0, 7\) === month && first > /);
   assert.match(readFileSync(join(root, "src/lib/cash-month.ts"), "utf8"), /partialFrom: partialStart\(month, first, openedOn\),/);
+});
+
+test("raporun beklendiği ilk gün: açılıştan önceki deneme raporu arayı eksik saydırmaz; yedek satırı ya da bekleyen geç raporu olan gün eksik kalır", () => {
+  const rows = [row("2026-12-15"), row("2026-12-18", { source: "asilpos" }), row("2026-12-21"), row("2026-12-22")];
+  const ay = (baslangic?: string | null, bekleyen: string[] = [], kapali: string[] = []) => tillMonths(rows, "2026-12-22", undefined, bekleyen, kapali, undefined, undefined, "2026-12-21", undefined, baslangic)[0];
+  assert.deepEqual(ay("2026-12-21").missing, ["2026-12-18"]);
+  assert.deepEqual(ay("2026-12-21", ["2026-12-17"]).missing, ["2026-12-17", "2026-12-18"]);
+  assert.deepEqual(ay("2026-12-21", [], ["2026-12-19"]).closed, [], "beklenmeyen gün kapalı diye de sayılmaz");
+  assert.deepEqual(ay().missing, ["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
+  // Verilmezse ya da sınır yoksa bugünkü sonuç; rakamlar her durumda aynı
+  assert.deepEqual(ay(null), ay());
+  assert.deepEqual({ ...ay("2026-12-21"), missing: [] }, { ...ay(), missing: [] });
 });

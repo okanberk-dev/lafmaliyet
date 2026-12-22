@@ -539,7 +539,8 @@ satır sayısı yalnız yetkiliye. Uygulanmış sayımda "Kasa uyguladı: geri �
 **Fark listesi** (`stok.onay`; `farkListesi`, `src/components/magaza/fark-listesi.tsx`). Süzgeçler: hepsi, fark olan, sayılmayan,
 iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"), bilinmeyen barkod, kasada yok,
-uygulanmayan (kasa uyguladıktan sonra). Arama ad, barkod ve SKU'da (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
+uygulanmayan (kasa uyguladıktan sonra). Arama adda ve nitelikte Ürünler'in kuralıyla (harf
+katlanmış, eşanlamlılarıyla), barkod ve SKU'nun içinde (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
 (`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
 ürün, eksik adet, fazla adet.
 
@@ -780,7 +781,7 @@ telefonun, kasanın okutma davranışı değişmez.
 
 Sütunlar başlıkla bulunur (büyük-küçük harf, boşluk ve noktalama ayırmaz; İngilizce ve Türkçe eş adlar): `Barcode` (`Barkod`,
 `EAN`, `GTIN`), `SKU` (`Stock code`, `Stok kodu`; barkod hücresi boşsa ya da yalnız görünmeyen karakter taşıyorsa ürün stok
-koduyla eşlenir; ikisinden biri zorunlu), `Quantity` (`Qty`, `Count`, `Adet`, `Miktar`; zorunlu), `Counted at` (`Count time`,
+koduyla eşlenir, önce tam, yoksa sondaki noktası sayılmadan ve yalnız tek ürün tutuyorsa; ikisinden biri zorunlu), `Quantity` (`Qty`, `Count`, `Adet`, `Miktar`; zorunlu), `Counted at` (`Count time`,
 `Date`, `Time`, `Sayım zamanı`, `Tarih`; zorunlu, tarih ve saat tek hücrede), `Section` (`Location`, `Bölüm`, `Raf`; isteğe
 bağlı, olayın bölümü). Tanınmayan sütun yok sayılır ve notta söylenir; zorunlu sütun eksikse dosya hatası (satır önizlemesi
 yok). .xlsx'te "Count" ya da "Sayım" adlı sayfa, yoksa görünen ilk sayfa okunur. En çok 20.000 veri satırı; boş satır atlanır.
@@ -1057,7 +1058,9 @@ Süzgeç (tümü, az kalan, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=
 satır, yanıtta yalnız sayfanın satırları. **Az kalan** (`?durum=az`, `azKalan`) kasanın Yönetim › Stok kuralıdır: miktarı
 sıfırdan büyük, 3 ya da daha az (`STOK_AZ_ESIGI`; kasa deposu `shared/stok-listesi.ts` › `STOK_ESIK_VARSAYILAN`). Eşik sabittir:
 ürüne ya da şubeye özel eşik ve haftalık e-posta yok; kasada cihazın kendi eşiği değiştirildiyse iki liste ayrışabilir. Yer
-seçiliyse o yerin miktarına bakar (toplamda 10 olan ürün Mağaza'da 3 kaldıysa orada az kalandır); satırın durumu "Stokta" kalır. Arama adda geçen (büyük küçük harf ve ı/İ ayırmaz), barkodda tam ya da aynı barkodun başka yazımıyla
+seçiliyse o yerin miktarına bakar (toplamda 10 olan ürün Mağaza'da 3 kaldıysa orada az kalandır); satırın durumu "Stokta" kalır. Arama Ürünler'in
+kuralıyla (PERAKENDE-KATALOG.md §9.2; `src/lib/perakende/stok-ozeti-suz.ts`): adda ve nitelik değerlerinde (harf katlanmış, dili
+Türkçe olmayan mağazada eşanlamlılarıyla), barkodda tam ya da aynı barkodun başka yazımıyla
 (12 haneli UPC-A 13 haneli kaydı bulur), stok kodunda baştan eşleşir;
 bilinmeyen ürün kimliğiyle (`#123`) bulunur. Sıra: ada göre (şubenin dili), bilinmeyen ürünler sonda. Telefonda (320 px) satırlar
 kart, sayaçlar iki sütun; 768 px ve üstünde dört sütun. Metinler iki dilde (`src/lib/perakende/stok-ozeti-metin.ts`).

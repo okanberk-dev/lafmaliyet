@@ -19,7 +19,8 @@ import { test } from "node:test";
 import * as bicim from "../src/lib/barkod/bicim";
 import { barkodDenkleri, denkBul, gs1SaglamaHanesi, gs1Tutar, GTIN_BOYLARI, gtinDenkleri, upcEDaralt, upcEGenislet, upcEKarsiligi } from "../src/lib/gs1";
 import { SayimSozlugu, type SozlukSatiri } from "../src/lib/perakende/sayim-sozluk";
-import { stokOzetiSuz, type StokOzetiSatiri } from "../src/lib/perakende/stok-ozeti";
+import type { StokOzetiSatiri } from "../src/lib/perakende/stok-ozeti";
+import { stokOzetiSuz } from "../src/lib/perakende/stok-ozeti-suz";
 
 // ---------------------------------------------------------------- Kasanın kuralı (birebir kopya)
 

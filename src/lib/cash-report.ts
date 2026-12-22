@@ -507,7 +507,9 @@ export function zNoOrder(prev: ZLink | null, zNo: string | null, next: ZLink | n
 /**
  * Personelin "Girilmemiş günler"i: dünden eski geç rapor penceresindeki (staffLateDay), ilk raporun gününden sonraki,
  * raporu olmayan ve kapalı işaretli olmayan günler, en yeni önce. `pendingByDate`: o gün için onay bekleyen ya da
- * kişinin reddedilen isteği. Hiç rapor yoksa (kasa kullanılmaya başlamadı) boş.
+ * kişinin reddedilen isteği. Hiç rapor yoksa (kasa kullanılmaya başlamadı) boş. `start`: raporun beklendiği ilk gün
+ * (src/lib/kasa-gunden-gune.ts raporBaslangici); ondan önceki gün yalnız onay bekleyen isteği ya da AsilPOS
+ * gün sonu (`kanitli`) varsa listelenir.
  */
 export function lateMissingDays(
   reportDates: Iterable<string>,
@@ -515,6 +517,8 @@ export function lateMissingDays(
   closedDays: Iterable<string>,
   pendingByDate: ReadonlyMap<string, "pending" | "rejected">,
   now: Date = new Date(),
+  start: string | null = null,
+  kanitli: ReadonlySet<string> = new Set(),
 ): { date: string; state: "missing" | "pending" | "rejected" }[] {
   if (!firstDate) return [];
   const reported = new Set(reportDates);
@@ -523,6 +527,7 @@ export function lateMissingDays(
   const out: { date: string; state: "missing" | "pending" | "rejected" }[] = [];
   for (let d = addDays(day, -2); d >= addDays(day, -LATE_REPORT_DAYS); d = addDays(d, -1)) {
     if (d <= firstDate || reported.has(d) || closed.has(d)) continue;
+    if (start !== null && d < start && pendingByDate.get(d) !== "pending" && !kanitli.has(d)) continue;
     out.push({ date: d, state: pendingByDate.get(d) ?? "missing" });
   }
   return out;

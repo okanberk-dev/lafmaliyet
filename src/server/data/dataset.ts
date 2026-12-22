@@ -13,6 +13,7 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import type { Dataset, SalesLine, Settings } from "@/lib/calc/types";
 import { isReportRow, pendingLateDays, resolveBranchMonths, resolveMonths, tillMonths, tillOpenedOn, type MonthEntry, type TillRow } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
+import { raporBaslangici } from "@/lib/kasa-gunden-gune";
 import { closedDaysIn, closedRowApplies } from "@/lib/closed-days";
 import { countedRecords, redateLots } from "@/lib/closed-period";
 import { channelOf } from "@/lib/commission/channels";
@@ -360,6 +361,11 @@ async function readDataset(): Promise<Dataset> {
   // Şube görünümünde şubenin açılışı: sonradan açılan şubenin ilk ayı "kasa raporları ay ortasında başladı" sayılmaz
   // (src/lib/cash-month.ts tillOpenedOn; Tuzla ve "Tümü" bugünkü kural)
   const opened = tillOpenedOn(branch);
+  // Raporun beklendiği ilk gün (Kasa raporu'nun listesiyle aynı kural): ondan önceki raporsuz gün ay bilgisinde de eksik değil.
+  // Şubenin satırlarıyla; "Tümü"nün birleşik satırlarında sınır yok
+  const baslangicOf = (id: string, rows: readonly TillRow[]) =>
+    raporBaslangici(branches.find((b) => b.id === id), allSwitchDays[id] ?? null, rows.reduce<string | null>((a, r) => (a === null || r.date < a ? r.date : a), null));
+  const baslangic = branch ? baslangicOf(branch.id, till) : null;
   // AsilPOS satışlarının sayıldığı ilk gün: o günden itibaren AsilPOS'un şubesinin indirimi satırlarda zaten düşülmüş
   // (TillMonth.asilposDiscounts; satış listesi ↔ POS karşılaştırması, engine listDiscounts)
   // Yabancı para birimli şube (P11): kasasının bütün günleri KDV'de gün gün (dayVatOf; dökümü olmayan gün ülkenin oranıyla).
@@ -369,7 +375,7 @@ async function readDataset(): Promise<Dataset> {
   const salesCoverage = Object.entries(sales.coverage).map(([month, upto]) => ({
     month,
     through: upto,
-    till: tillMonths(till.filter((r) => r.date.slice(0, 7) === month && r.date <= upto), upto, firstEver, undefined, undefined, firstReport, undefined, opened, posFroms)[0] ?? null,
+    till: tillMonths(till.filter((r) => r.date.slice(0, 7) === month && r.date <= upto), upto, firstEver, undefined, undefined, firstReport, undefined, opened, posFroms, baslangic)[0] ?? null,
   }));
 
   // Etkin ay bilgisi: elle yazılan, yoksa kasa raporlarından (hiçbir şey months'a kopyalanmaz); yalnız kasa raporu olan
@@ -384,8 +390,8 @@ async function readDataset(): Promise<Dataset> {
   const scopeClosedRows = closedRows.filter((r) => closedRowApplies(r, branch?.id));
   const closedFor = (rows: typeof closedRows, reports: readonly TillRow[]) => closedDaysIn(rows, "2000-01-01", through, reports.filter(isReportRow).map((r) => r.date));
   const closedPast = closedFor(scopeClosedRows, reportRows);
-  const monthsOf = (rows: TillRow[], openedOn: ReturnType<typeof tillOpenedOn>, closed: string[] = closedPast, late: string[] = lateDays) =>
-    tillMonths(rows, through, undefined, late, closed, undefined, undefined, openedOn, posFroms);
+  const monthsOf = (rows: TillRow[], openedOn: ReturnType<typeof tillOpenedOn>, closed: string[] = closedPast, late: string[] = lateDays, ilkGun: string | null = null) =>
+    tillMonths(rows, through, undefined, late, closed, undefined, undefined, openedOn, posFroms, ilkGun);
   const entriesOf = (rows: typeof months): MonthEntry[] =>
     rows.map((m) => ({ month: m.month, openDays: m.openDays, posRevenue: m.posRevenue, discounts: m.discounts, offRevenue: m.offRevenue, cardShare: m.cardShare, note: m.note }));
   // "Tümü": her şube kendi elle yazılanı ve kasasıyla (açılış günüyle: tillOpenedOn) çözülür, sonra toplanır; bir şubenin
@@ -410,6 +416,7 @@ async function readDataset(): Promise<Dataset> {
           closedFor(closedRows.filter((r) => closedRowApplies(r, id)), rowsOf([id])),
           // Şubenin kendi bekleyen geç raporları (Tuzla'nın isteği Marina'nın eksik gününü "onay bekliyor" yapmaz)
           lateDaysOf(id),
+          baslangicOf(id, rowsOf([id])),
         ),
       })),
       monthsOf(rowsAll, openedOfFirst(rowsAll), closedAll),
@@ -419,7 +426,7 @@ async function readDataset(): Promise<Dataset> {
       },
     );
   };
-  const monthInfo = branch !== null ? resolveMonths(entriesOf(months), monthsOf(till, opened)) : allBranchMonths(months, till, closedPast);
+  const monthInfo = branch !== null ? resolveMonths(entriesOf(months), monthsOf(till, opened, closedPast, lateDays, baslangic)) : allBranchMonths(months, till, closedPast);
   // Şube seçiliyken "Tümü"nün ay bilgisi (Faz 5, sahibin kararı 4): işletme geneli giderler işletmenin günüyle
   // oranlanır, "İşletme geneli payı (bilgi)" satırı Tümü'nün saydığı tutarı gösterir (engine.ts companyDays)
   // Yabancı para birimli şubede yok: işletmenin (Türk lirası şubelerinin) günü ve ilk veri ayı şilin hesabına girmez; işletme

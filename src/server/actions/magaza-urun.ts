@@ -23,7 +23,7 @@ import {
   type TopluUygulama,
 } from "@/server/perakende/katalog";
 import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
-import { urunBul, urunKarti, type UrunKarti } from "@/server/perakende/urun-bul";
+import { urunAdlaBul, urunBul, urunKarti, type AdlaBulunanlar, type UrunKarti } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
 
 /**
@@ -182,5 +182,17 @@ export async function magazaUrunKarti(subeId: string, id: number): Promise<UrunB
     const me = await requireCan("stok.say", "sube");
     const r = await sarmala(() => urunKarti(kisiOf(me), String(subeId), Number(id), getDb()));
     return r.ok ? { ok: true, kart: r.deger } : r;
+  });
+}
+
+/**
+ * Ürün bul'un ad araması (etiketi kopmuş ürün, "mavisi var mı" sorusu): ilk 20 ürün, fiyat ve son bilinen stokla. Alış
+ * maliyeti hiçbir rolde yok; kör sayımda yetkisiz kişinin yanıtında adet yok. Kapı Ürün bul'unki
+ */
+export async function magazaUrunAdlaBul(subeId: string, arama: string): Promise<{ ok: true; sonuc: AdlaBulunanlar } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    const r = await sarmala(() => urunAdlaBul(kisiOf(me), String(subeId), String(arama ?? ""), getDb()));
+    return r.ok ? { ok: true, sonuc: r.deger } : r;
   });
 }

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { schemaUpToDate } from "../scripts/ci-yerel";
+import { dbTestFiles, parcaSec } from "../scripts/test-db";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -35,6 +36,22 @@ test("CI: personel sızıntı taraması derlemeden sonra, geçici veritabanıyla
   assert.match(script, /if \(!isLocalDbUrl\(url\)\)/);
   assert.match(script, /\[nextBin, "start", "-p", String\(PORT\)\]/);
   assert.match(script, /if \(failures\.length\) \{[\s\S]*?return 1;/);
+});
+
+test("CI: veritabanı testleri dört parça; parçalar birlikte bütün dosyalar, hiçbiri iki kez, bozuk parça reddedilir", () => {
+  const ci = read(".github/workflows/ci.yml");
+  const job = ci.slice(ci.indexOf("\n  veritabani:"), ci.indexOf("name: iz denetimi"));
+  const parcalar = [...(/parca: \[(.*)\]/.exec(job)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.match(job, /run: npm run test:db -- --parca=\$\{\{ matrix\.parca \}\}/);
+  assert.match(job, /fail-fast: false/);
+  const n = parcalar.length;
+  assert.ok(n > 1, "birden çok parça");
+  assert.deepEqual(parcalar, parcalar.map((_, i) => `${i + 1}/${n}`));
+  const hepsi = dbTestFiles().map((x) => x.file);
+  const kosan = parcalar.flatMap((p) => parcaSec(hepsi, p) ?? []);
+  assert.equal(kosan.length, hepsi.length);
+  assert.deepEqual([...kosan].sort(), [...hepsi].sort());
+  for (const bozuk of ["", "0/4", "5/4", "1/0", "1-4", "a/b"]) assert.equal(parcaSec(hepsi, bozuk), null, bozuk);
 });
 
 test("asistan bilgisi: docs/ ile güncelliği bir testte (npm test, derlemeden önce)", () => {

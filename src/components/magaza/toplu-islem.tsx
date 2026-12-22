@@ -268,6 +268,11 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
             <p className="text-base font-semibold text-ink" role="status">
               {m.onizlemeOzeti(onizleme.degisecek, onizleme.toplam)}
             </p>
+            {onizleme.sozcukIci ? (
+              <Uyari ton="warn">
+                <span data-toplu-sozcuk-ici={onizleme.sozcukIci}>{m.sozcukIci(onizleme.sozcukIci)}</span>
+              </Uyari>
+            ) : null}
             <AtlananListesi atlanan={onizleme.atlanan} dil={dil} kural={onizleme.kuralHatasi ? hataMetni(onizleme.kuralHatasi, dil) : null} />
             {onizleme.satirlar.length ? (
               <div className="flex flex-col gap-1">

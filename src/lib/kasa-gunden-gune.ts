@@ -2,6 +2,7 @@ import type { ModposDay, ModposKdvVarsayim } from "@/lib/asilpos/modpos-gunler";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import type { ParaBicimi } from "@/lib/format";
 import { addDays, shiftMonth } from "@/lib/reminders";
+import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { kurus } from "./money";
 
 /**
@@ -32,6 +33,35 @@ export interface CashMonthTotals {
 
 /** Özetin okuduğu rapor alanları */
 type TotalsFields = { zTotal: number; cash: number; card: number; cashDiff: number };
+
+/**
+ * Kasa raporunun beklendiği ilk gün (docs/KASA-RAPORU.md › Raporun beklendiği ilk gün); ondan önceki gün "Rapor girilmedi"
+ * sayılmaz. Şubenin açılış günü (kütük); AsilPOS kasasında geçiş günü daha sonraysa o. İkisi de boşsa null (sınır yok).
+ *
+ * `ilkKayit`: kafenin ilk kasa kaydının günü (hiç yoksa null, bilinmiyorsa undefined). Geçiş gününden önce raporu ya da
+ * eski kasa kaydı olan (ya da kasası AsilPOS olmayan) kafe eski kasayla çalıştı: sınır yok, açılış günü yazılı olsa da
+ * bütün günleri aranır (Tuzla, Marina). Mağazanın ve yurt dışı şubesinin eski kasası olmadı: geçişten önceki kaydı
+ * denemedir, sınırı oynatmaz
+ */
+export function raporBaslangici(
+  sube: { openedOn: string | null; country?: string | null; businessType?: string | null } | null | undefined,
+  gecisGunu: string | null,
+  ilkKayit?: string | null,
+): string | null {
+  if (!sube) return null;
+  const eskiKasa = !kimlikZorunlu(sube) && (ilkKayit === undefined || (ilkKayit !== null && (gecisGunu === null || ilkKayit < gecisGunu)));
+  if (eskiKasa) return null;
+  if (sube.openedOn === null || gecisGunu === null) return sube.openedOn ?? gecisGunu;
+  return sube.openedOn > gecisGunu ? sube.openedOn : gecisGunu;
+}
+
+/**
+ * Günlerin rapor beklenenleri: başlangıçtan önceki gün yalnız kaydı varsa kalır (raporu, onay bekleyen geç raporu, AsilPOS
+ * gün sonu ya da eski kasa kaydı: `kayitli`; ay satırının ve ay bilgisinin saydığı gün listede de olur), eksik gün olarak listelenmez ve sayılmaz. Başlangıç yoksa liste aynen
+ */
+export function beklenenGunler<D extends { date: string; report: unknown }>(days: readonly D[], baslangic: string | null, kayitli: ReadonlySet<string> = new Set()): D[] {
+  return baslangic === null ? [...days] : days.filter((d) => d.date >= baslangic || Boolean(d.report) || kayitli.has(d.date));
+}
 
 /** Ayın günleri (en yeni önce): bugünün raporu yoksa bugün listede yok (akşam girilecek) */
 export function monthDays<R extends { date: string }>(month: string, today: string, reports: readonly R[]): { date: string; report: R | null }[] {

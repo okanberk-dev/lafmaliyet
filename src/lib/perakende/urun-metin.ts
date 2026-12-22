@@ -85,6 +85,8 @@ export interface UrunMetinleri {
   vazgec: string;
   kapat: string;
   onizlemeOzeti: (degisecek: number, toplam: number) => string;
+  /** Aranan sözcük adında yalnız başka bir sözcüğün içinde geçen ürünler (önizlemede başta) */
+  sozcukIci: (n: number) => string;
   ilkSatirlar: (n: number) => string;
   eskiYeni: string;
   atlanan: string;
@@ -219,6 +221,14 @@ export interface UrunMetinleri {
   bulunamadi: string;
   bulunamadiAciklama: (kod: string) => string;
   urunEkle: string;
+  // Ürün bul'un ad araması
+  adlaAra: string;
+  adlaIpucu: string;
+  adlaSonuc: (n: number, fazla: boolean) => string;
+  adlaYok: string;
+  adlaYokAciklama: (q: string) => string;
+  adlaSonucaDon: string;
+  adlaHatasi: string;
   sonOkutulanlar: string;
   sonOkutulanYok: string;
   bulHatasi: string;
@@ -233,7 +243,7 @@ const TR: UrunMetinleri = {
   yeniUrun: "Yeni ürün",
   urunAdi: "Ürün",
   listeAciklama: (sube, n) => `${sube} · ${n.toLocaleString("tr-TR")} ürün`,
-  bulAciklama: "Raftaki ürünü okutun: fiyatı, öbür renk ve ebatları, son bilinen stoğu",
+  bulAciklama: "Raftaki ürünü okutun ya da adıyla arayın: fiyatı, öbür renk ve ebatları, son bilinen stoğu",
   tumuSecili: "Ürünler tek mağazada açılır: üstten mağazayı seçin.",
   kafeSubesi: "Bu şube kafe: ürün kataloğu yalnız mağazada tutulur.",
   stokKapali: "Bu mağazada stok kapalı: ürün ekranları stokla birlikte açılır.",
@@ -297,6 +307,7 @@ const TR: UrunMetinleri = {
   vazgec: "Vazgeç",
   kapat: "Kapat",
   onizlemeOzeti: (d, t) => `${t.toLocaleString("tr-TR")} üründen ${d.toLocaleString("tr-TR")} ürün değişecek`,
+  sozcukIci: (n) => `${n.toLocaleString("tr-TR")} üründe aradığınız yalnız başka bir sözcüğün içinde geçiyor. Listenin başındalar: uygulamadan önce bakın`,
   ilkSatirlar: (n) => `İlk ${n.toLocaleString("tr-TR")} ürün`,
   eskiYeni: "Eski → yeni",
   atlanan: "Atlanacaklar",
@@ -429,6 +440,13 @@ const TR: UrunMetinleri = {
   bulunamadi: "Bu barkod kataloğda yok",
   bulunamadiAciklama: (kod) => `${kod} bu mağazanın kataloğunda yok.`,
   urunEkle: "Ürün ekle",
+  adlaAra: "Adıyla ara",
+  adlaIpucu: "Ürün adı ya da rengi, en az 2 harf",
+  adlaSonuc: (n, fazla) => (fazla ? `İlk ${n} ürün gösteriliyor: adı biraz daha yazın` : `${n} ürün`),
+  adlaYok: "Bu adla ürün yok",
+  adlaYokAciklama: (q) => `"${q}" yazan ürün bulunamadı: daha kısa yazın ya da ürünü okutun.`,
+  adlaSonucaDon: "Sonuçlara dön",
+  adlaHatasi: "Arama yapılamadı: bağlantıyı denetleyip yeniden deneyin",
   sonOkutulanlar: "Son okutulanlar",
   sonOkutulanYok: "Okuttuğunuz ürünler burada görünür (bu oturumda, en çok 10).",
   bulHatasi: "Ürün okunamadı: bağlantıyı denetleyip yeniden okutun",
@@ -442,7 +460,7 @@ const EN: UrunMetinleri = {
   yeniUrun: "New product",
   urunAdi: "Product",
   listeAciklama: (sube, n) => `${sube} · ${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"}`,
-  bulAciklama: "Scan an item on the shelf: its price, other colours and sizes, and last known stock",
+  bulAciklama: "Scan an item on the shelf or search by name: its price, other colours and sizes, and last known stock",
   tumuSecili: "Products open in one store: choose the store at the top.",
   kafeSubesi: "This branch is a cafe: the product catalogue is kept only in a store.",
   stokKapali: "Stock is off in this store: the product screens open together with stock.",
@@ -453,7 +471,7 @@ const EN: UrunMetinleri = {
   ara: "Search",
   temizle: "Clear search",
   durumEtiket: "Status",
-  durum: { acik: "Open", satista: "On sale", satis_disi: "Not on sale", arsiv: "Archive", hepsi: "All" },
+  durum: { acik: "Open", satista: "Active", satis_disi: "Inactive", arsiv: "Archive", hepsi: "All" },
   kategoriler: "Categories",
   tumKategoriler: "All categories",
   kategorisiz: "No category",
@@ -468,7 +486,7 @@ const EN: UrunMetinleri = {
   bosKatalog: "The catalogue is empty",
   bosKatalogAciklama: "Add the first product with New product.",
   sutun: { urun: "Product", kod: "Codes", fiyat: "Price", vergi: "Tax", stok: "Stock" },
-  rozet: { satista: "On sale", satisDisi: "Not on sale", arsiv: "Archived" },
+  rozet: { satista: "Active", satisDisi: "Inactive", arsiv: "Archived" },
   skuKisa: "SKU",
   barkodKisa: "Barcode",
   grupKisa: "Group",
@@ -506,6 +524,7 @@ const EN: UrunMetinleri = {
   vazgec: "Cancel",
   kapat: "Close",
   onizlemeOzeti: (d, t) => `${d.toLocaleString("en-GB")} of ${t.toLocaleString("en-GB")} ${t === 1 ? "product" : "products"} will change`,
+  sozcukIci: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product matches" : "products match"} only inside a longer word. They are listed first: check them before you apply`,
   ilkSatirlar: (n) => `First ${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"}`,
   eskiYeni: "Old → new",
   atlanan: "Skipped",
@@ -541,7 +560,7 @@ const EN: UrunMetinleri = {
   listeIpucu: "The price before the discount; empty means no discount",
   alisMaliyeti: "Purchase cost",
   maliyetIpucu: "Only the owner sees this",
-  satista: "On sale",
+  satista: "Active",
   satistaIpucu: "When off, the till does not sell the item",
   kra: "Tax authority (KRA) fields",
   kraIpucu: "For the till's tax reporting; may stay empty if not known",
@@ -638,6 +657,13 @@ const EN: UrunMetinleri = {
   bulunamadi: "This barcode is not in the catalogue",
   bulunamadiAciklama: (kod) => `${kod} is not in this store's catalogue.`,
   urunEkle: "Add product",
+  adlaAra: "Search by name",
+  adlaIpucu: "Product name or colour, at least 2 letters",
+  adlaSonuc: (n, fazla) => (fazla ? `Showing the first ${n} products: type more of the name` : `${n} ${n === 1 ? "product" : "products"}`),
+  adlaYok: "No product with this name",
+  adlaYokAciklama: (q) => `Nothing found for "${q}": type less of the name or scan the item.`,
+  adlaSonucaDon: "Back to results",
+  adlaHatasi: "The search did not work: check the connection and try again",
   sonOkutulanlar: "Recently scanned",
   sonOkutulanYok: "Items you scan appear here (this session, up to 10).",
   bulHatasi: "The product could not be read: check the connection and scan again",
@@ -762,7 +788,7 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Niteliğin değerini yazın": "Enter the attribute value",
   "Nitelikler ad ve değer çiftlerinin listesi olmalı": "Attributes must be a list of name and value pairs",
   "Kategori yolu metin olmalı": "The category path must be text",
-  "Satış durumu evet ya da hayır olmalı": "On sale must be yes or no",
+  "Satış durumu evet ya da hayır olmalı": "Active must be yes or no",
   "Ürün bilgisi geçersiz": "The product details are not valid",
   // Toplu içe aktarma (KP-21; src/server/perakende/ice-aktarma.ts)
   "İçe aktarma bulunamadı: dosyayı yeniden seçin": "Import not found: choose the file again",

@@ -8,6 +8,7 @@ import { tumuMu } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
 import { denetimKarakteriVar, kategoriOnekiTutar, KATEGORI_AYRACI, likeKacis, niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
+import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import {
   acilisaCevirmeHatasi,
   acilisUyarisiGerekir,
@@ -88,6 +89,7 @@ import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
 import { maliyetGorur } from "./katalog";
 import { magazayiGorur, type MagazaKisisi } from "./kisi";
 import { kasayaSigmaz } from "./stok-kasa-cikti";
+import { adAramasi } from "./urun-arama";
 
 /**
  * Mağaza stok belgesinin veri katmanı (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md): belge açma, okutma
@@ -2316,7 +2318,10 @@ export async function farkListesi(
   if (suzgec === "iki_kez") kosul.push(sql`${sr.urunId} = any(${`{${ikiKez.join(",")}}`}::int[])`);
   if (ara) {
     const desen = `%${likeKacis(ara)}%`;
-    kosul.push(or(sql`${u.ad} ilike ${desen} escape '\\'`, sql`${u.barkod} ilike ${desen} escape '\\'`, sql`${u.sku} ilike ${desen} escape '\\'`));
+    const [sube] = await db.select({ locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, b.branchId));
+    // Ad Ürünler'in arama kuralıyla (harf katlaması, renk, eşanlamlılar)
+    const ad = adAramasi({ ad: u.ad, nitelikler: u.nitelikler }, ara, magazaEsanlamlari(sube));
+    kosul.push(or(ad?.kosul, sql`${u.barkod} ilike ${desen} escape '\\'`, sql`${u.sku} ilike ${desen} escape '\\'`));
   }
   const where = and(...kosul);
   const sira =

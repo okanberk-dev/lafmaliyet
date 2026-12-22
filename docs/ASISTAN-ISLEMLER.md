@@ -878,8 +878,8 @@ magazaDepoKaydet, magazaDepoArsivle ve magazaDepoGeriAl'ı; depo transferi var o
 bunları da kullanmaz.
 
 **Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri
-magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul ve
-magazaUrunKarti'sı. Mağazanın fiyatı, indirimi ve vergi kodu yalnız mağazanın ekranından değişir (müdür kendi şubesininkini,
+magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul,
+magazaUrunKarti ve magazaUrunAdlaBul'u. Mağazanın fiyatı, indirimi ve vergi kodu yalnız mağazanın ekranından değişir (müdür kendi şubesininkini,
 işlem geçmişine adıyla); asistan kafeye kurulu kaldığı için mağazanın ürünlerini görmez, önermez ve değiştirmez (Tuzla, Marina
 ve "Tümü"nün asistan yanıtı değişmez; `npm run asistan:bilgi` bilgi tabanını aynı üretir). Girdi asistan mağazaya açılınca
 yazılır. İçe aktarmanın (KP-21) eylemleri magazaIceAktarmaOnizle, magazaIceAktarmaYenidenOnizle, magazaIceAktarmaUygula,

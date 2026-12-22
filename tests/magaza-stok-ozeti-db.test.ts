@@ -433,7 +433,7 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
       eksi.r.satirlar.every((x) => x.durum === "eksi"),
       "yalnız eksiler",
     );
-    assert.equal(ara.r.toplam, 10);
+    assert.equal(ara.r.toplam, 11, "Product 09990–09999 ve 00999");
     assert.ok(Buffer.byteLength(JSON.stringify(tumu.r)) < 30_000, "yanıt yalnız sayfanın satırları");
     for (const x of [tumu, eksi, ara]) assert.ok(x.ms < 5_000, `10.000 ürünlü özet ${x.ms} ms`);
   });

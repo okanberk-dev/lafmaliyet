@@ -63,6 +63,7 @@ test("araçlar yalnız izinli okuyucuları çağırır; hiçbiri yazmaz, eşitle
     // Alanın kipi (şube ayrımı parça 4): `gorunum` ve anahtar sahibinin tercihiyle alanın kapsamı (salt okunur)
     "@/server/branch-scope": ["areaScope", "currentBranchScope", "staffBranchLock", "withAreaView", "withBranchScope"],
     "@/server/branches": ["listBranches"],
+    "@/server/data/cash-late": ["raporBeklentisi"],
     "@/server/data/cash-plan": ["loadAreaCashPlan"],
     "@/server/data/cash-reports": ["cashReportsBetween", "firstCashReportDate", "previousCarryOver", "previousCarryOverByBranch"],
     "@/server/data/dataset": ["loadModel"],

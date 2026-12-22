@@ -307,6 +307,8 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     assert.deepEqual(await ad({ ara: "50%" }), ["Curtain 50% Linen"]);
     assert.deepEqual(await ad({ ara: "%" }), ["Curtain 50% Linen"]);
     assert.deepEqual(await ad({ suzgec: "fark", ara: "grey" }), ["Duvet Cover Grey"]);
+    // Ad araması Ürünler'in kuralıyla: harf katlaması
+    assert.deepEqual(await ad({ ara: "gréy DUVET" }), ["Duvet Cover Grey"]);
     // Sayfa
     const s2 = await b.farkListesi(kisi.mudur, sayim, "nairobi", { boy: 2, sayfa: 2 }, db);
     assert.deepEqual([s2.toplam, s2.satirlar.map((x) => x.ad)], [5, ["Duvet Cover Grey", "Pillow"]]);

@@ -9,7 +9,7 @@ import { can, type Capability } from "@/lib/roles";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 import { ozetDepolari } from "./ic-depo";
-import { bulmaKapisi, grupCesitleri, koduylaBul, urunGetirMaliyetsiz, type KatalogKisisi, type PerakendeUrunu } from "./katalog";
+import { adlaBul, bulmaKapisi, grupCesitleri, koduylaBul, urunGetirMaliyetsiz, type KatalogKisisi, type PerakendeUrunu } from "./katalog";
 import { korSayimKapsamlari } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
 
@@ -98,4 +98,17 @@ export async function urunBul(kisi: KatalogKisisi, subeId: string, kod: string, 
 export async function urunKarti(kisi: KatalogKisisi, subeId: string, id: number, db: DB = getDb()): Promise<UrunKarti | null> {
   const urun = await urunGetirMaliyetsiz(kisi, subeId, id, db, BULMA);
   return urun ? kartKur(kisi, subeId, urun, db) : null;
+}
+
+/** Ad aramasının sonucu: ürünler (maliyetsiz) ve son bilinen stokları; `fazla`: listede gösterilenden fazlası var */
+export interface AdlaBulunanlar {
+  urunler: { urun: PerakendeUrunu; stok: StokGorunumu }[];
+  fazla: boolean;
+}
+
+/** Ürün bul'un ad araması (ilk 20 ürün, `adlaBul`); stok kartla aynı kuralla: kör sayımda adet yanıta girmez */
+export async function urunAdlaBul(kisi: KatalogKisisi, subeId: string, arama: string, db: DB = getDb()): Promise<AdlaBulunanlar> {
+  const { urunler, fazla } = await adlaBul(kisi, subeId, arama, db, BULMA);
+  const stok = await stokGorunumleri(kisi, subeId, urunler, db);
+  return { urunler: urunler.map((urun) => ({ urun, stok: stok.get(urun.id) ?? { durum: "bildirilmedi" } })), fazla };
 }
