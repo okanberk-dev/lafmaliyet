@@ -290,6 +290,8 @@ yapılır"; parola hiç sorulmaz ve denenmez.
 | Yöneticiye giriş ya da parola sıfırlama bağlantısı (daveti yenilemek de) | `createAccessLink` | ✓ (parolayla) | ✗ |
 | Müdür ve personel hesaplarının bütün işleri | aynı eylemler | ✓ | ✓ (bugünkü gibi, parolasız) |
 | Kendi hesabı: ad, e-posta, parola, iki adımlı, oturumlar | Hesabım (`src/server/actions/auth.ts`) | ✓ (e-postası sabit) | ✓ |
+| Kendi dili (Türkçe, İngilizce; [DIL.md](DIL.md)) | `kisiDiliniKaydet`, konsolda `konsolDiliniKaydet` | ✓ (parolasız) | ✓ (parolasız) |
+| Müdür ve personelin dili | `saveUser`, `createUser` › `locale` | ✓ | ✓ (parolasız) |
 
 Değişmeyenler: kendi hesabını pasif yapmak, yöneticiliğini almak, silmek, kendi parolasını ve e-postasını Kullanıcılar'dan
 değiştirmek yine yasak (Hesabım'da); son yönetici kuralı ("En az bir aktif yönetici kalmalı") aynen; asıl yöneticinin

@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.135.0 (22 Aralık 2026)
+
+- Panelin dilini artık herkes kendisi seçiyor: Hesabım'daki "Dil" kartından Türkçe ya da English. Seçim yalnız sizin ekranınızı değiştirir; seçmeyen kimsede hiçbir şey değişmez.
+- İngilizce seçince menü, arama, giriş sayfaları, Hesabım, Hatırlatıcılarım ve hata iletileri İngilizce; mağaza ekranları da kişinin diline bakıyor. Öteki ekranlar sırayla çevriliyor, çevrilmeyen yer Türkçe görünür.
+- İngilizceye çevrilen ekranlarda sayılar İngilizce yazımıyla ("1,250.50") görünür. Sayı yazılan kutular şimdilik eskisi gibi; kendi ekranları çevrilince değişecek.
+- Giriş sayfasına TR | EN düğmesi geldi. Düğme yalnız o cihazın giriş sayfasını değiştirir, sonraki kişinin ekranına geçmez; hesabınızda da kullanılsın mı diye bir kez sorulur.
+- Yönetici başkasının dilini Kullanıcılar'dan, yeni yöneticininkini Yönetim konsolu'ndan seçebilir. Şube kurarken ilk personele de dil verilebilir.
+- Panel hesabı kasadaki kişiye bağlıysa dili kasaya da gider (AsilPOS 0.94.0 ve sonrası). Kasada kendisi seçtiyse o geçer. Fişler ve müşteri ekranı şubenin dilinde kalır.
+
 ## 0.134.0 (22 Aralık 2026)
 
 - Kasa raporu'nda şubenin açılışından önceki günler artık "Rapor girilmedi" diye görünmüyor ve "Rapor girilen gün" sayısına katılmıyor. Kasası AsilPOS'a sonradan geçen mağazada günler geçiş gününden başlıyor. Personelin "Girilmemiş günler"i, Bugün, zil, sabah e-postası, ay bilgisi ve asistan da aynı güne bakıyor. Daha önce girilmiş raporlar ve gün sonu gelmiş günler listede kalıyor.

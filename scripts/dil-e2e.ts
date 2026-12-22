@@ -1,0 +1,227 @@
+/**
+ * Kişinin dili (docs/DIL.md), gerçek tarayıcıda: panelin derlenmiş hâli kendi portunda ve kendi veritabanında açılır.
+ * Tarayıcının dili hep tr-TR: panelin dili tarayıcıdan okunmaz.
+ *
+ * 1. Giriş sayfası: TR | EN düğmesi sayfayı yenilemeden İngilizceye çevirir, `html[lang]` değişir; yanlış parola iletisi İngilizce.
+ * 2. Düğmeyi kullanıp giren, dil seçmemiş müdür: kabuk Türkçe, soru bir kez; Evet deyince kabuk İngilizce.
+ * 3. Aynı tarayıcıda ikinci kişi (personel): giriş sayfası cihazın dilinde, soru yok, kabuk Türkçe.
+ * 4. Hesabım: dil düğmesi yenilemeden değiştirir; Hesabım ve Hatırlatıcılarım İngilizce, Türkçe sözcük yok; 1280, 768 ve 320
+ *    px'te yatay taşma yok, dil düğmeleri en az 44 px.
+ * 5. Arama paleti İngilizce panelde iki dilin sözcüğüyle de bulur.
+ * 6. İstemci geçişi: dil seçmemiş yönetici mağaza sayfasından (İngilizce) Genel bakış'a bağlantıyla geçince `html[lang]` tr'ye
+ *    döner ve büyük harfli menü başlığı "ALIŞ & GİDER" yazılır; İngilizce seçmiş kişide en'e döner.
+ * 7. Kullanıcılar: yönetici başkasının dilini verir. 8. Yönetim konsolu: girişi ve kabuğu İngilizce.
+ *
+ *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
+ *   DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/predeploy.ts
+ *   npx next build
+ *   NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/dil-e2e.ts
+ *
+ * Seçenekler (ortam): E2E_PORT (3951), E2E_KANAL (chrome: kurulu Chrome), E2E_EKRAN (ekran görüntülerinin klasörü).
+ */
+
+import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+import postgres from "postgres";
+
+import { turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { BRANCH_COOKIE } from "../src/lib/branches";
+
+import { durul, girisYap, hazirla, MAGAZA, sunucuAc, sunucuKapat, tarayiciAc, yerelVeritabani, type Sayfa } from "./dil-e2e-ortak";
+
+const DB_URL = yerelVeritabani();
+const PORT = Number(process.env.E2E_PORT ?? 3951);
+const BASE = `http://localhost:${PORT}`;
+const EKRAN = process.env.E2E_EKRAN?.trim() || null;
+
+let adim = 0;
+const hatalar: string[] = [];
+function denetle(kosul: unknown, metin: string): void {
+  adim++;
+  console.log(`  ${kosul ? "✓" : "✗"} ${metin}`);
+  if (!kosul) hatalar.push(metin);
+}
+
+const lang = (s: Sayfa) => s.evaluate<string>("document.documentElement.lang");
+const metin = (s: Sayfa, secici = "main") => s.evaluate<string>(`document.querySelector(${JSON.stringify(secici)})?.innerText ?? ""`);
+const langBekle = (s: Sayfa, d: string) => s.waitForFunction(`document.documentElement.lang === ${JSON.stringify(d)}`, undefined, { timeout: 15_000 }).then(() => true, () => false);
+const isaretle = (s: Sayfa) => s.evaluate("void (window.__dilIsareti = 1)");
+const yenilenmedi = (s: Sayfa) => s.evaluate<boolean>("window.__dilIsareti === 1");
+const sec = (s: Sayfa, d: "tr" | "en", icinde = "") => s.click(`${icinde} [role='radio'][lang='${d}']`.trim());
+
+async function ingilizce(s: Sayfa, ad: string, secici = "main"): Promise<void> {
+  const m = await metin(s, secici);
+  const kalan = turkceKalanlar(m, TURKCE_ASCII);
+  denetle(m.length > 20 && kalan.length === 0, `${ad}: Türkçe sözcük yok${kalan.length ? ` (${kalan.slice(0, 12).join(", ")})` : ""}`);
+}
+
+async function goruntu(s: Sayfa, ad: string): Promise<void> {
+  if (EKRAN) await s.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true });
+}
+
+async function main() {
+  if (EKRAN) mkdirSync(EKRAN, { recursive: true });
+  const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
+  const parola = randomBytes(18).toString("base64url");
+  const k = await hazirla(sql, parola);
+  const dilOf = async (id: number) => (await sql<{ locale: string | null }[]>`SELECT locale FROM users WHERE id = ${id}`)[0].locale;
+  const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
+  const tarayici = await tarayiciAc();
+  const sayfaHatasi = (e: Error) => denetle(false, `sayfa hatası: ${e.message}`);
+  try {
+    console.log(`Sunucu ${BASE}, tarayıcı ${tarayici.version()}`);
+    const ortak = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+    const s = await ortak.newPage();
+    s.on("pageerror", sayfaHatasi);
+
+    console.log("1. Giriş sayfası");
+    await s.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
+    denetle((await lang(s)) === "tr" && /Parola/.test(await metin(s, "body")), "ilk açılış Türkçe");
+    await isaretle(s);
+    await sec(s, "en");
+    denetle((await langBekle(s, "en")) && (await s.waitForFunction("/Password/.test(document.body.innerText)", undefined, { timeout: 15_000 }).then(() => true, () => false)), "EN: sayfa İngilizce");
+    denetle(await yenilenmedi(s), "sayfa yenilenmedi");
+    await ingilizce(s, "giriş sayfası", "body");
+    await goruntu(s, "giris-en");
+    await s.fill("input[name='email']", "yok@ornek.test");
+    await s.fill("input[name='password']", "yanlis-parola");
+    await s.click("form button[type='submit']");
+    await s.waitForSelector("form [role='alert']", { timeout: 15_000 }).catch(() => {});
+    await ingilizce(s, "yanlış parola iletisi", "body");
+
+    console.log("2. Soru: düğmeyi kullanıp giren müdür");
+    await girisYap(s, k.mudur.eposta, parola);
+    denetle((await lang(s)) === "tr", "kabuk Türkçe (hesabın dili seçilmemiş)");
+    denetle(/Use English for your account/.test(await metin(s, "body")), "soru İngilizce soruluyor");
+    await goruntu(s, "soru");
+    await isaretle(s);
+    await s.click("[data-component='dil-sorusu'] button");
+    denetle(await langBekle(s, "en"), "Evet: kabuk İngilizce");
+    denetle(await yenilenmedi(s), "sayfa yenilenmedi");
+    denetle((await dilOf(k.mudur.id)) === "en", "hesaba yazıldı");
+    await s.goto(`${BASE}/panel`, { waitUntil: "networkidle" });
+    await durul(s);
+    denetle((await lang(s)) === "en" && !/Use English for your account/.test(await metin(s, "body")), "yeniden açılınca İngilizce, soru yok");
+    await ingilizce(s, "yan menü", "aside, nav");
+
+    console.log("3. Aynı tarayıcıda ikinci kişi");
+    const cerezler = await ortak.cookies();
+    denetle(cerezler.some((c) => c.name === "ladmin-oturum-dil" && c.value === "en"), "müdürde ayna çerezi var");
+    await s.goto(`${BASE}/panel/hesap`, { waitUntil: "networkidle" });
+    await durul(s);
+    await s.click("button[aria-haspopup='menu']");
+    await s.click("[role='menu'] [role='menuitem']:has-text('Sign out')");
+    await s.waitForURL(/\/giris/, { timeout: 30_000 });
+    denetle((await langBekle(s, "en")) && !(await ortak.cookies()).some((c) => c.name === "ladmin-oturum-dil"), "çıkışta giriş sayfası cihazın dilinde, ayna silindi");
+    await girisYap(s, k.personel.eposta, parola);
+    denetle((await langBekle(s, "tr")) && !/Use English|Türkçe kullanılsın/.test(await metin(s, "body")), "personelin kabuğu Türkçe, soru yok");
+    denetle((await dilOf(k.personel.id)) === null, "personelin hesabına yazılmadı");
+
+    console.log("4. Hesabım");
+    await s.goto(`${BASE}/panel/hesap`, { waitUntil: "networkidle" });
+    await durul(s);
+    await isaretle(s);
+    await sec(s, "en", "main");
+    denetle((await langBekle(s, "en")) && (await yenilenmedi(s)), "İngilizce seçildi, sayfa yenilenmedi");
+    for (const yol of ["/panel/hesap", "/panel/hatirlaticilarim"]) {
+      for (const [w, h] of [[1280, 900], [768, 1024], [320, 640]] as const) {
+        await s.setViewportSize({ width: w, height: h });
+        await s.goto(`${BASE}${yol}`, { waitUntil: "networkidle" });
+        await durul(s);
+        const [sw, cw] = await s.evaluate<[number, number]>("[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
+        denetle(sw <= cw, `${yol} ${w} px: yatay taşma yok (${sw} / ${cw})`);
+        if (w !== 768) await ingilizce(s, `${yol} ${w} px`);
+        await goruntu(s, `${yol.split("/").pop()}-${w}`);
+        for (const o of yol === "/panel/hesap" ? await s.$$("main [role='radio'][lang]") : []) {
+          const b = (await o.isVisible()) ? await o.boundingBox() : null;
+          if (b) denetle(b.height >= 43.5 && b.width >= 43.5, `dil düğmesi ${w} px'te ${Math.round(b.width)}x${Math.round(b.height)}`);
+        }
+      }
+    }
+    await s.setViewportSize({ width: 1280, height: 900 });
+
+    console.log("5. Arama paleti (yönetici, İngilizce)");
+    await sql`UPDATE users SET locale = 'en' WHERE id = ${k.asil.id}`;
+    const y = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+    const a = await y.newPage();
+    a.on("pageerror", sayfaHatasi);
+    await a.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
+    await girisYap(a, k.asil.eposta, parola);
+    for (const [aranan, beklenen] of [["expenses", /Expenses/], ["gider", /Expenses/], ["fatura", /Invoices/]] as const) {
+      await a.keyboard.press("Control+k");
+      await a.waitForSelector("[role='dialog'] [role='combobox']", { timeout: 10_000 });
+      await a.fill("[role='dialog'] [role='combobox']", aranan);
+      await a.waitForFunction("document.querySelectorAll('[role=dialog] [role=option]').length > 0", undefined, { timeout: 10_000 }).catch(() => {});
+      const m = await metin(a, "[role='dialog'] [role='listbox']");
+      denetle(beklenen.test(m), `"${aranan}": ${m.split("\n").slice(0, 3).join(" / ")}`);
+      await a.keyboard.press("Escape");
+      await a.waitForFunction("!document.querySelector('[role=dialog] [role=combobox]')", undefined, { timeout: 10_000 }).catch(() => {});
+    }
+
+    console.log("6. İstemci geçişinde sayfanın dili");
+    const menu = "aside a[href='/panel']";
+    const basliklar = () => a.evaluate<string>("[...document.querySelectorAll('aside *')].filter((e) => getComputedStyle(e).textTransform === 'uppercase').map((e) => e.innerText).join(' | ')");
+    await y.addCookies([{ name: BRANCH_COOKIE, value: MAGAZA, url: BASE, sameSite: "Lax" }]);
+    for (const [dil, kabuk] of [[null, "tr"], ["en", "en"]] as const) {
+      await sql`UPDATE users SET locale = ${dil} WHERE id = ${k.asil.id}`;
+      await a.goto(`${BASE}/panel/magaza/urunler`, { waitUntil: "networkidle" });
+      await durul(a);
+      denetle(/Products/.test(await metin(a)), `${dil ?? "seçimsiz"}: mağaza sayfası İngilizce`);
+      await isaretle(a);
+      await a.click(menu);
+      await a.waitForURL(/\/panel$/, { timeout: 30_000 });
+      await durul(a);
+      denetle((await lang(a)) === kabuk && (await yenilenmedi(a)), `${dil ?? "seçimsiz"}: bağlantıyla geçince html[lang] ${kabuk}`);
+      if (dil === null) {
+        const b = await basliklar();
+        denetle(b.includes("ALIŞ & GİDER"), `büyük harfli menü başlığı Türkçe kuralla ("${b}")`);
+      }
+    }
+    await y.addCookies([{ name: BRANCH_COOKIE, value: "tuzla", url: BASE, sameSite: "Lax" }]);
+
+    console.log("7. Kullanıcılar: başkasının dili");
+    await a.goto(`${BASE}/panel/kullanicilar`, { waitUntil: "networkidle" });
+    await durul(a);
+    await a.click(`tr button[aria-label^='${k.personel.ad} ']`);
+    await a.waitForSelector("[role='dialog'] [role='radio'][lang='tr']", { timeout: 10_000 });
+    await sec(a, "tr", "[role='dialog']");
+    await goruntu(a, "kullanici-dili");
+    await a.click("[role='dialog'] button[type='submit']");
+    let yazildi = false;
+    for (let i = 0; i < 40 && !yazildi; i++) {
+      yazildi = (await dilOf(k.personel.id)) === "tr";
+      if (!yazildi) await new Promise((r) => setTimeout(r, 250));
+    }
+    denetle(yazildi, "personelin dili Türkçe olarak yazıldı");
+
+    console.log("8. Yönetim konsolu");
+    const kb = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+    const c = await kb.newPage();
+    c.on("pageerror", sayfaHatasi);
+    await c.goto(`${BASE}/yonetim/giris`, { waitUntil: "networkidle" });
+    await sec(c, "en");
+    denetle(await langBekle(c, "en"), "konsolun girişi İngilizce");
+    await ingilizce(c, "konsolun girişi", "body");
+    await girisYap(c, k.asil.eposta, parola);
+    denetle((await langBekle(c, "en")) && /Management console/.test(await metin(c, "body")), "konsolun kabuğu İngilizce");
+    await goruntu(c, "konsol-en");
+  } finally {
+    await tarayici.close();
+    await sunucuKapat(sunucu);
+    await sql.end();
+  }
+  console.log(`\n${adim} adım, ${hatalar.length} hata`);
+  if (hatalar.length) {
+    console.log(`- ${hatalar.join("\n- ")}`);
+    process.exit(1);
+  }
+  console.log("Hepsi geçti.");
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});

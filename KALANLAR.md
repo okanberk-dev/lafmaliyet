@@ -39,6 +39,26 @@ Bu dilimin bıraktıkları (her biri ayrı iş):
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Dalda, birleşmeyi bekliyor: `dil-altyapi` (0.135.0, göç 0152, yalnız ekleme).** Panelin dili kişiye bağlı: Hesabım,
+Kullanıcılar, konsol ve giriş sayfalarından seçilir; kabuk, giriş, Hesabım, Hatırlatıcılarım ve ortak parçalar iki dilde,
+dil bağlı personelin kasasına gider. Kural `docs/DIL.md`. Dil seçmeyen kimsede hiçbir şey değişmez. Kasanın eşi `kisi-dili`
+(0.94.0); hangisinin önce yayına girdiği fark etmez. Sırada (hangi ekranın hangi dalgada çevrileceği `docs/DIL.md` › Hangi
+ekran İngilizce tablosundan izlenir):
+
+1. Mağaza ekranlarının kalan Türkçe parçaları; Bugün ve Genel bakış; Kasa raporu ve Sayım; günlük ekranlar; e-posta,
+   bildirim ve zil satırları. Sonra ürünler, satışlar, giderler, faturalar, ayarlar, konsolun sayfaları, asistan, yardım.
+2. Şubesinden gelen dilin kapıları (`EV_DILI_KAPILARI`) ilgili ekranlar bitince açılır; bugün kapalı.
+3. Kendi dalgasına kalan ortak parçalar: `charts.tsx`, `pos-checklist`, `scan-editor`, `line-ai`, `recipe-diff`,
+   `same-as-toggle`, `sirket-tipi-formu`, `konsol-notu`, şube görünümü rozeti.
+4. Var olan yöneticinin dili konsolun Yöneticiler penceresinden değiştirilmiyor (kendisi Hesabım'dan seçer); istenirse eklenir.
+5. `docs/TERIMLER.md` üretilen dosyadır, İngilizce sözlük `docs/DIL.md` › Terimler'de.
+6. **AGENTS.md sahibin onayını ister, dokunulmadı.** Eklenecek cümle: "Ekran metni kataloğa iki dilde yazılır (docs/DIL.md);
+   çevrilmiş dosyada katalog dışında görünür metin durmaz, dil kişinindir, fiş şubenin."
+
+Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı `turkceKaynak` ile okuyor (savları aynı); bağlantı
+yanıtının alan listesi `kisiDilleri` ile, sorgu listesi `kdil` ile uzadı; yönetici kapsamı ve üst çubuk testlerinde birer sav
+yeni biçime uyarlandı.
+
 **Sahibin 21 Aralık öğle sözleri (bağlayıcı):**
 - "Her şeyi maine gönder ve kalanları güncelle" (21 Aralık öğle). 20 Aralık'ın "haftalık limit biterken birleştir" kuralının
   bu seferlik istisnası: hazır iki zincir (panel #573, #575–#585; kasa #418–#422) bu güncellemeyle ana dala alındı. Yarım
@@ -427,7 +447,7 @@ her biri sonradan değiştirilebilir):
 | S-03 | Kasiyer stok adedini görür mü | Evet, mağaza satış ekranının "Ürün bul"unda; Ayarlar'da kapatılabilir (kasa işi) | Müşteri "var mı?" diye sorar; kör sayımda kapsam dışı ürünün adedi gizli kalır |
 | S-04 | Değişim ve mağaza kredisi | Açılışta yok, yalnız iade (`magazakredisi` "sırada" kalır) | Kredi muhasebe ve sahtecilik yükü getirir |
 | S-07 | Kenya'da fatura bağlantısı ve Paraşüt | Yok (Paraşüt Türkiye'ye özgü); PN04'ün bilgi kartı "bağlı değil, isteğe bağlı" | — |
-| S-08 | Kenya'yı kim yönetecek | Panel şimdilik Türkçe (sahip yönetiyor); kasanın mağaza ekranları şubenin dilinde; Şube sahibi rolü (KP-34) sonra | Kasa personeli İngilizce, panel sahibin |
+| S-08 | Kenya'yı kim yönetecek | "Panel şimdilik Türkçe" kararının yerini kişiye bağlı dil aldı (21 Aralık, §7; docs/DIL.md); kasanın mağaza ekranları şubenin dilinde; Şube sahibi rolü (KP-34) sonra | Kasa personeli İngilizce, panel sahibin |
 | S-09 | Ülkeye göre bordro | Şimdi değil; maaş gider olarak girilir | Hukuki ayrıntı ve yıllık değişim; muhasebeci hesaplar |
 | S-10 | Şube karşılaştırmada kur dönüşümü | Yok (Şube karşılaştırma yabancı şubede "para"da kalır) | Programın kuralı: para dönüşümü yok |
 | S-12 | Kenya'da "Giderler & maaşlar" başlığı | Aynı kalır | — |
@@ -2034,6 +2054,7 @@ cirosu (Uzaktan › Raporlar).
 
 | Karar | Ne |
 | --- | --- |
+| Dil kişiye bağlı (21 Ara) | Panel, konsol, kasa ve Uzaktan her ekranda Türkçe ve İngilizce; dil kişinin, seçmeyende bugünkü kural. Fiş ve müşteri ekranı şubenin dilinde; muhasebeciye ve devlete giden dosya hep Türkçe (docs/DIL.md). S-08'in "Panel şimdilik Türkçe" kararının yerine geçti |
 | Muhasebeci erişimi kaldırıldı (4 Ara, #362) | Rol verilemez, giriş yok; var olan hesaplar silinmedi, pasif. Muhasebe paketi Ayarlar › Muhasebe paketi'nden indirilir; paket e-postası yok |
 | İkiz eşleme (kasa #291 ile) | İKİZ-OTO onayı beklerken ve eski sürümlü kasada elle uygulama kapalı; açıkken yalnız ekranda görülen (seçilen) notsuz kesin satırlar yazılır, arada değişen satır atlanır; gerisi (elle eşlenen çiftler, L'Af Chocolate gizleme, test ürünleri) ürün ürün |
 | Şubeler ve site (29 Kas) | Her şubenin menüsü ve fiyatı kendi; web menüsü Tuzla'nın; uygulamada iki şube ayrı (konuma göre, elle de seçilir); online sipariş iki şubede, Marina'da yalnız uygulamadan; masa QR iki şubede; garson çağırma kapalı; kasa menüyü panelden alır; görsel deposu Cloudflare R2; ürün adları İngilizce, boysuz; "Cookie Aşkı (Dondurmalı)" adı kalır |

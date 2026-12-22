@@ -1,0 +1,130 @@
+# Ekranın dili: kişiye bağlı, Türkçe ve İngilizce
+
+Panelin ve Yönetim konsolunun dili kişinindir (0.135.0). Kişinin dili hesabında durur (`users.locale`: `tr`, `en` ya da
+boş). Boş, "seçmedi" demektir: o kişide bugüne kadarki kural geçer ve hiçbir ekran, yanıt, e-posta ya da dosya değişmez.
+Dil tarayıcıdan, ülkeden ya da para biriminden çıkarılmaz. Kasanın karşılığı AsilPOS `docs/10-DIL.md`; ikisinin arasındaki
+köprü [ASILPOS.md](ASILPOS.md) › Kişi dilleri.
+
+## Hangi dil geçer
+
+| Nerede | Sıra |
+| --- | --- |
+| Panelin kabuğu, mağaza dışındaki ekranlar, eylemlerin iletileri, konsol | kişinin seçimi › şubesinden gelen dil (kapısı açıksa) › Türkçe |
+| Mağaza ekranları | kişinin seçimi › seçili şubenin dili |
+| Girişten önceki sayfalar (giriş, davet, konsol girişi, parola, indirme) | bağlantının taşıdığı dil (`?dil=`, davet) › bu cihazda düğmeyle seçilen › Türkçe |
+| Kişiye giden e-posta, bildirim, zil | kişinin seçimi › şubesinden gelen dil (kapısı açıksa) › Türkçe (şablonlar henüz Türkçe) |
+
+**Şubesinden gelen dil** (`evDili`): şubesine kilitli müdür ve personelde şubesinin dili; şubelerle sınırlı yöneticide bütün
+şubeleri İngilizceyse İngilizce, karışıksa yok. Kapıları (`EV_DILI_KAPILARI`, `src/lib/dil/index.ts`) bugün **kapalı**: dil
+seçmemiş kimse yarı çevrilmiş panel görmez.
+
+| Kapı | Kim | Açılma koşulu |
+| --- | --- | --- |
+| `ekran.sube` | İngilizce şubeye kilitli müdür ve personel | açabildikleri bütün ekranlar çevrilmiş |
+| `ekran.kapsam` | bütün şubeleri İngilizce olan sınırlı yönetici | panelin tamamı çevrilmiş |
+| `ileti` | ikisi birden | bütün e-posta ve bildirim şablonları çevrilmiş |
+
+Şubenin dilinde kalanlar: fişler, müşterinin gördüğü ekranlar, QR menü. Hep Türkçe: muhasebeciye ve devlete giden dosyalar,
+Paraşüt'e yazılan metin, uygulamanın telefondaki adı. Ürün, kişi, tedarikçi adı ve notlar girildiği gibi kalır, çevrilmez.
+
+## Nereden seçilir
+
+- **Hesabım › Dil:** Türkçe, English, Varsayılan. Hemen kaydedilir, sayfa yenilenmez. Parola istemez, öteki oturumları
+  kapatmaz, işlem geçmişine yazılmaz (`kisiDiliniKaydet`, `src/server/actions/dil.ts`).
+- **Kullanıcılar:** yönetici başkasının dilini yeni kullanıcıda ve düzenlemede seçer. Alan yalnız değiştirildiyse gider
+  (`saveUser`, `createUser` › `locale`); pencerenin "bu arada değişti" denetimine girmez.
+- **Yönetim konsolu:** kişi menüsünde TR | EN; yeni yönetici eklenirken dil alanı. Var olan yöneticinin dilini kendisi
+  Hesabım'dan seçer.
+- **İlk personel:** şube kurulurken kasanın ilk personeline dil seçilebilir ([ASILPOS.md](ASILPOS.md) › İlk personel).
+
+## Ortak cihaz
+
+Aynı tarayıcıyı sırayla kullananların dili birbirine geçmez. Kişinin dili hiçbir zaman çerezden okunmaz.
+
+| Çerez | Ne | Kim okur |
+| --- | --- | --- |
+| `ladmin-dil` | Bu cihazın giriş sayfasının dili; yalnız TR \| EN düğmesi yazar | yalnız girişten önceki sayfalar |
+| `ladmin-oturum-dil` | Oturumdaki kişinin dilinin aynası, yalnız İngilizceyken vardır; çıkışta ve oturum bitince silinir | yalnız `<html lang>`'ı boyamadan önce düzelten betik |
+| `ladmin-dil-oner` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
+
+Soru yalnız düğmeyi **bu girişte** kullanan ve hesabında dil seçili olmayan kişiye, seçtiği dil gördüğünden farklıysa bir
+kez sorulur. Sonraki giriş soruyu siler.
+
+## Metin nasıl yazılır
+
+1. Metin kataloğa yazılır: `katalog("ad", { tr: {…}, en: {…} })`, adı `metin.ts` ile biten dosyada. İki dilin anahtarları
+   aynıdır (tip denetler). Sayılı ya da adlı metin işlevdir: `n: (n: number) => …`.
+2. İstemcide `useMetin(k)`, sunucuda `k(await istekDili())`; mağaza ekranında `k(await magazaDili(sube))`.
+3. Sayfanın içeriği `<DilKoku>` ile sarılır (Suspense'in içinde; mağaza ekranı `dil={…}` verir). Kökü olmayan yerde
+   `useMetin` Türkçedir: çevrilmemiş sayfa olduğu gibi kalır.
+4. Sayfanın adı `generateMetadata = () => sayfaBasligi((dil) => …)`, konsolda ikinci alan `"konsol"`.
+5. Yol `tests/helpers/dil-cevrilen.mjs`'teki listeye eklenir, `npx tsx scripts/turkce-ascii.ts` koşulur.
+
+**Ortak parçalar** (`src/components/ui`, tablolar, pencereler, grafikler): dilleri sayfanın değil isteğindir. `useKitMetni()` ve
+`useKitBicimi()` kullanırlar; Türkçe bir sayfada duran "Kapat" düğmesi kabukla aynı dildedir.
+
+**Çizim kuralları.** Sayfalar önceden çizilir ve kişiyi bilmez: dile bağlı metin yalnız istek anında çizilen bölümde
+(Suspense'in içinde) durur, iskelette durmaz. `<html lang>` kökte `tr`'dir; betik ve `DilSaglayici` düzeltir. İstemci
+geçişinde de değişir: büyük harf kuralı (`text-transform: uppercase`) `lang`'a bakar.
+
+## Hata iletileri
+
+Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda isteğin dilinde yazılır.
+
+- Yeni ileti: `throw new UserError(dilli(katalog, (m) => m.…))`. Hatanın `message`'ı Türkçesidir (günlük ve testler).
+- Doğrulama: `zMetin(katalog, (m) => m.…)`, alan adı için `zText(dilli(katalog, (m) => m.ad), 80)`. Değeri Türkçe metnin
+  kendisidir.
+- Sabit olarak dolaşan eski metin yerinde durur; kataloğu `hatalariKaydet(katalog)` ile kaydedilir, `cozHata(metin, dil)`
+  İngilizcesini bulur. `attempt` bunu kendisi yapar; `attempt` dışında ileti döndüren eylem `iletiCevir`, girişten önceki
+  form `formIletisi` kullanır. Kayıtlı olmayan ileti Türkçe görünür.
+- Bir Türkçe metnin iki ayrı İngilizcesi olamaz (geliştirmede hata verir).
+
+## Sayılar
+
+Çevrilmiş ekranda İngilizce gören kişi "1,250.50" görür ve öyle yazar. `useBicim()` / `bicim(dil)` yazımı ve okumayı birlikte verir. İki türlü
+okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Tarih iki dilde gün.ay.yıl; para biriminin işareti
+değişmez. Çevrilmiş ekranların hiçbirinde henüz sayı kutusu yok: okuma kuralı (`sayiOku`, `yuzdeOku`, `adetOku`) hazırdır, sayı yazılan
+ekran çevrilirken gösterimle **aynı anda** ona geçer; o zamana kadar kutular Türkçe yazımı okur. Türk lirasına bağlı işlevler (`tl`, `money`) yalnız `src/lib/dil/bicim.ts`'te; ortak parçalar, para göstermeyen ve
+her para birimine açık ekranlar `src/lib/dil/ortak-bicim.ts`'i kullanır ([PARA-BICIMI.md](PARA-BICIMI.md)). Dosyadan ya da
+yapıştırmadan gelen sayı belgenin dilindedir, kişinin değil (`// dil-sabit: belge`).
+
+## Terimler
+
+İngilizcesi İngiltere İngilizcesidir; başlıklar cümle düzeninde, kesme işareti kıvrık (’). Resmî ad ilk geçişinde aslıyla
+yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
+
+| Türkçe | İngilizce | Türkçe | İngilizce |
+| --- | --- | --- | --- |
+| Kasa | Till | Şube | Branch |
+| Yönetici | Admin | Asıl yönetici | Primary admin |
+| Müdür | Manager | Personel | Staff |
+| Kullanıcılar | Users | Hesabım | My account |
+| İki adımlı doğrulama | 2-step verification | Yönetim konsolu | Management console |
+| Kasa raporu | Cash report | Hatırlatıcılarım | My reminders |
+
+## Testler
+
+- `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok.
+- `tests/dil-kapsam.test.ts`: listedeki dosyada katalog dışında ekran metni yok. Bilerek sabit metin satırında ya da üstündeki
+  satırda `// dil-sabit: <neden>` ister.
+- `tests/dil-cozum*.test.ts`, `tests/dil-cerez.test.ts`, `tests/dil-hesap-db.test.ts`: sıra, kapılar, çerezler, seçim.
+- `tests/dil-sabit-db.test.ts`: kimse dil seçmediyse kasaya giden yanıt bayt bayt aynı; kasayla sözleşme.
+- Kaynağı metin olarak sınayan test, çevrilmiş dosyayı `turkceKaynak(yol)` ile okur (`tests/helpers/turkce-kaynak.ts`):
+  katalogdaki Türkçe metin kullanıldığı yere geri yazılır, testin savı değişmez.
+- `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
+  seçmemiş kişide menünün her sayfası satır satır aynı. İkisi de CI işi değildir; ekran çeviren her PR'da koşulur.
+
+## Hangi ekran İngilizce
+
+İngilizcesi olmayan metin Türkçe görünür.
+
+| Alan | Durum |
+| --- | --- |
+| Menü, arama, üst ve alt çubuk, zil penceresi, şube seçici, hata sayfaları, ortak parçalar | İki dilde |
+| Giriş, iki adımlı, davet, parola, uygulama bağlama onayı, indirme sayfası | İki dilde |
+| Hesabım, Hatırlatıcılarım | İki dilde |
+| Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
+| Mağaza ekranları | Çoğu iki dilde (şubenin ya da kişinin dilinde); kalan Türkçe parçalar sırada |
+| Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
+| Zildeki satırlar, e-posta, bildirim, asistan ve yardım | Türkçe |
+| Öteki ekranlar | Türkçe |
