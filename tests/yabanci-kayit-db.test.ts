@@ -30,7 +30,6 @@ import {
   YABANCI_ISLETME_GENELI,
   YABANCI_PNL_HUCRESI,
   YABANCI_SABIT_HUCRESI,
-  YABANCI_ZAYI_ISTEGI,
   yabanciKayitNotu,
   type YabanciKayitEkrani,
 } from "../src/lib/yabanci-rapor";
@@ -50,7 +49,7 @@ const KES_IZ = /777\.777\s+KES/;
 const KIRA_IZ = /52\.600\s+KES/;
 const TL_IZI = /₺|\bTL\b/;
 /** Kenya'da çizilmeyen "para" ekranları (bağlantısı da yok) */
-const PARA_EKRANLARI = ["/panel/personel", "/panel/hatirlaticilar", "/panel/faturalar", "/panel/tedarikciler", "/panel/onaylar", "/panel/tutarlilik", "/panel/ayarlar", "/panel/raporlar/iscilik", "/panel/raporlar/kacak"];
+const PARA_EKRANLARI = ["/panel/personel", "/panel/hatirlaticilar", "/panel/faturalar", "/panel/tedarikciler", "/panel/tutarlilik", "/panel/ayarlar", "/panel/raporlar/iscilik", "/panel/raporlar/kacak"];
 
 /** Ret metni: eylemin `{ ok: false, error }` yanıtı */
 function ret(x: { ok: boolean; error?: string }, beklenen: string, ne: string) {
@@ -134,11 +133,11 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     const { tipKapisi } = await import("../src/components/panel/tip-kapisi");
     const ekran = await import("../src/server/ekran-tipi");
     await girisYap(o, o.users.admin, MOMBASA.id);
-    for (const yol of ["/panel/giderler", "/panel/harcamalar", "/panel/zayi", "/panel/raporlar/kayip"]) {
+    for (const yol of ["/panel/giderler", "/panel/harcamalar", "/panel/zayi", "/panel/raporlar/kayip", "/panel/onaylar", "/panel/kasa/teslim"]) {
       assert.equal(await tipKapisi(yol, { admin: true }), null, `${yol}: sayfa kapısı açık`);
       assert.equal(await ekran.ekranKapaliHatasi(yol), null, `${yol}: eylem kapısı para birimince reddetmez`);
     }
-    for (const yol of ["/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kacak", "/panel/personel", "/panel/faturalar", "/panel/onaylar"]) {
+    for (const yol of ["/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kacak", "/panel/personel", "/panel/faturalar"]) {
       assert.notEqual(await tipKapisi(yol, { admin: true }), null, `${yol}: kapalı`);
     }
     await girisYap(o, o.users.admin, KENYA.id);
@@ -366,7 +365,7 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     assert.equal((await o.db.select().from(s.expenseEntries).where(and(eq(s.expenseEntries.branchId, KENYA.id), eq(s.expenseEntries.cashOutId, cikan.id)))).length, 0);
   });
 
-  test("Zayi: yönetici Mombasa'ya adetle yazar; personelin geç kayıt ve silme isteği Onaylar kapalıyken reddedilir", async () => {
+  test("Zayi: yönetici Mombasa'ya adetle yazar; personelin geç kayıt ve silme isteği Onaylar'a düşer, kartında Türk lirası maliyet yok", async () => {
     const waste = await import("../src/server/actions/waste");
     const istek = await import("../src/server/actions/waste-requests");
     await girisYap(o, o.users.admin, MOMBASA.id);
@@ -376,13 +375,21 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     const istekler = async () => (await o.db.select().from(s.staffRequests)).length;
     const once = await istekler();
     await girisYap(o, k.personel, MOMBASA.id);
-    ret(
+    tamam(
       await istek.requestLateWaste({ date: o.seed.d2, kind: "zayi", productId: k.urun, ingredientId: null, qty: 1, reason: "", note: "", message: "Dün yazmayı unuttum", clientKey: "mombasa-gec-1", branchId: MOMBASA.id }),
-      YABANCI_ZAYI_ISTEGI,
       "geç kayıt isteği",
     );
-    ret(await istek.requestWasteDelete({ id: k.zayi, message: "Yanlış girildi", clientKey: "mombasa-sil-1" }), YABANCI_ZAYI_ISTEGI, "silme isteği");
-    assert.equal(await istekler(), once, "istek açılmadı");
+    tamam(await istek.requestWasteDelete({ id: k.zayi, message: "Yanlış girildi", clientKey: "mombasa-sil-1" }), "silme isteği");
+    assert.equal(await istekler(), once + 2, "iki istek açıldı");
+    // Kart: isteğin şubesinin para biriminde; reçete maliyeti ve menü değeri (Türk lirası) yok. Tuzla seçiliyken görünmez
+    await girisYap(o, o.users.admin, MOMBASA.id);
+    const { loadWasteRequestQueue } = await import("../src/server/data/waste-requests");
+    const { loadBranchModelOnce } = await import("../src/server/data/model-once");
+    const kartlar = await loadWasteRequestQueue(loadBranchModelOnce, new Date(), MOMBASA.id);
+    assert.deepEqual(kartlar.map((c) => [c.kind, c.branchId, c.birim]).sort(), [["zayi-gec", MOMBASA.id, "KES"], ["zayi-sil", MOMBASA.id, "KES"]]);
+    const gec = kartlar.find((c) => c.kind === "zayi-gec")!;
+    assert.ok(!("cost" in gec) && !("menuValue" in gec && gec.menuValue !== null), JSON.stringify(gec));
+    assert.deepEqual((await loadWasteRequestQueue(loadBranchModelOnce, new Date(), "tuzla")).filter((c) => c.branchId === MOMBASA.id), []);
   });
 
   test("setPnlCell: yabancı şubenin sabit giderinin hücresi hiçbir kapsamda yazılmaz ve silinmez; Tuzla'nın kalemi Tümü'de bugünkü gibi", async () => {

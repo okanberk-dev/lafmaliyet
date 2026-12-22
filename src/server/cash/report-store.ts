@@ -34,6 +34,7 @@ import { DELETED_REPORT_DAYS, linkedUntil, MAX_OKC_PHOTOS, MAX_REPORT_PHOTOS, OK
 import { longDateTR, todayTR } from "@/lib/reminders";
 import { linksAnyPhoto } from "@/lib/roles";
 import { HANDED_TO_BANK, HANDED_TO_MAX, handedToMissing, handedToName, HANDOVER_TEXT, type HandedToInput } from "@/lib/teslim";
+import type { ParaBicimi } from "@/lib/format";
 import { zAmount, zDate, zOptText } from "@/server/actions/util";
 import { assertBlindCount } from "@/server/cash/blind-count";
 import { onNextReport, onReportSaved } from "@/server/closed-days";
@@ -161,6 +162,20 @@ export type ReportInput = z.output<typeof reportSchema>;
 const KASA_TUTARLARI = ["zTotal", "cash", "card", "mealCard", "online", "other", "mobileMoney", "openingCash", "cashIn", "cashOut", "countedCash", "handedOver", "bankPos", "offRevenue", "discounts"] as const;
 /** Yazarkasa bölümünün tutarları (oran dökümü ayrıca): aynı kural */
 const OKC_TUTARLARI = ["okcTotal", "okcVatTotal", "okcCash", "okcCard", "okcMealCard", "okcOther"] as const;
+
+/**
+ * Kesirsiz para biriminde (KES) küsuratlı tutar yazılmaz (form da reddeder); Türk lirası değişmez. Doğrudan kayıt, düzeltme
+ * önerisi, geç rapor ve yöneticinin "Düzeltip onayla"sı aynı kuralla: onaylanan istek de tam şilindir
+ */
+export function tamTutarOlmali(data: Partial<CashReportFields>, para: ParaBicimi): void {
+  const kesirli = (v: unknown) => typeof v === "number" && kesirAsar(v, para);
+  if (
+    KASA_TUTARLARI.some((k) => kesirli(data[k])) ||
+    OKC_TUTARLARI.some((k) => kesirli(data[k])) ||
+    (data.okcVat ?? []).some((l) => kesirli(l.total) || kesirli(l.vat))
+  )
+    throw new UserError(KESIRSIZ_TUTAR);
+}
 
 /**
  * Formun yazarkasa alanları kayıtlı biçime (plan §3.2, §6.1; form aynı kuralı okcFormError ile söyler): bölüm boş
@@ -649,15 +664,8 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
   const branchId = await currentTillBranch();
   const data = okcFieldsIn(form);
   if (data.date > businessDate(now)) throw new UserError("İleri bir günün raporu girilemez");
-  // Kesirsiz para biriminde (KES) küsuratlı tutar yazılmaz (form da reddeder); Türk lirası değişmez
   const para = await kayitParasi(branchId);
-  const kesirli = (v: unknown) => typeof v === "number" && kesirAsar(v, para);
-  if (
-    KASA_TUTARLARI.some((k) => kesirli(data[k])) ||
-    OKC_TUTARLARI.some((k) => kesirli(data[k])) ||
-    (data.okcVat ?? []).some((l) => kesirli(l.total) || kesirli(l.vat))
-  )
-    throw new UserError(KESIRSIZ_TUTAR);
+  tamTutarOlmali(data, para);
   // yönetici-kapsamı: sube yazım düzeyi; kaydın şubesi eylemde ve çekirdekte denetlenir
   if (me.role !== "admin" && !staffCanReport(data.date, now)) {
     // 05:00 dönüşü: dünün formu artık geç rapor (yöneticinin onayıyla); yazılanlar formda kalır

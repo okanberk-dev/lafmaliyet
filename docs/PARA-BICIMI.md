@@ -171,13 +171,26 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   şubesinin para birimini verir, verilmezse sayfanın seçimi. E-posta, işlem geçmişi ve zil satırı kaydın şubesinden
   (`kayitParasi`, `subeninParasi`, `subeParasi`); `cikti-para`'da kasa raporu e-postası ve bildirimi `hazir`. KES
   kesirsizdir: form ve sunucu küsuratı reddeder (`kesirAsar`, `KESIRSIZ_TUTAR`; yazarkasa bölümünün tutarları ve oran
-  dökümü dahil). Onaylar "para" kalır: yabancı şubede kasa istekleri (düzeltme, silme, geç rapor, kasadan çıkan
-  değişikliği, fotoğraf kaldırma) sunucuda `CASH_REQUEST_TEXT.foreignCurrency`, "Kafe kapalıydı" bildirimi
-  `CLOSED_TEXT.foreignCurrency` ile reddedilir, ekran düğmelerini gizler (yönetici günü Kasa raporundan doğrudan
-  işaretler). WhatsApp metni yalnız Türkiye tipinde.
+  dökümü dahil). Personelin kasa istekleri ve "Kafe kapalıydı" bildirimi 0.136.0'dan beri Onaylar'a gider (aşağıda).
+  WhatsApp metni yalnız Türkiye tipinde.
   Satır içi istisnalar (`// para-ağacı:`): ModPOS föyü, site satırı, AsilPOS fotoğraf e-postası ve okuma istemi, cari bağı.
-  P12 (0.93.0) AsilPOS gününü ve gün sonu e-postasını açtı (aşağıda "Kasanın günü"); kalan borç: Onaylar ve haftalık
+  P12 (0.93.0) AsilPOS gününü ve gün sonu e-postasını açtı (aşağıda "Kasanın günü"); kalan borç: haftalık
   özetin kasa geçmişi Türk lirası. Fotoğraf okuma istemi şubenin para biriminden (aşağıda "Yabancı şubenin artıkları").
+- **Onaylar ve Teslim defteri (M-P6, 0.136.0).** İki ekran `hazir` ve hiçbir yerde ayrı para birimlerini toplamaz.
+  - **Onaylar:** her kart isteğin şubesinin para biriminde: `CashRequestCard.birim`, `CashOutRequestCard.birim`,
+    `WasteRequestCard.birim` (kütükten, `kutukParasi`), istemcide `useKasaParasi(birim)`. "Tümü"de lira ve şilin kartları yan
+    yanadır; sayfada toplam yoktur, sayılar istek sayısıdır. Karar ve isteğin işlem geçmişi `kayitParasi(şube)` ile.
+    Personelin kasa, kasadan çıkan, kapalı gün ve zayi istekleri her para biriminde gönderilir; `paraAcikOlmali` kapısı ve
+    "henüz gönderilemiyor" metinleri kalktı. Kesirsiz para biriminde istek de tam tutardır: düzeltme, geç rapor ve
+    "Düzeltip onayla" `tamTutarOlmali`, kasadan çıkan `tamTutar` (`KESIRSIZ_TUTAR`; doğrudan kaydın kuralı).
+  - Menünün bölümleri (reçete önerileri, Fiyat önerileri, Karaoke) Reçete defteri'nin kapalı olduğu şube
+    seçiliyken çizilmez; reçete önerisi o şubede zilde, Bugün'de ve sayıda da yoktur (`oneriYokSubesi`). Bekleyen istek yoksa boş
+    durum şubenin dilinde (`src/lib/perakende/onaylar-metin.ts`).
+  - **Teslim defteri:** satır kaydın şubesinin para biriminde. "Tümü" kişinin gördüğü bütün şubelerdir, yabancı para birimli
+    şube dahil (öbür para okumalarından bilinçli fark): toplam kartı para birimi başına ayrıdır (`ledgerByCurrency`, ana para
+    birimi önce), alana göre toplam da kendi kartında. Tek para biriminde sayfa eskisi gibi tek karttır.
+  - Testler: `tests/onaylar-para-db.test.ts`, `tests/teslim-defteri.test.ts`, `tests/kasa-para-birimi-db.test.ts`,
+    `tests/yabanci-kayit-db.test.ts`, `tests/para-cikti-db.test.ts` (zil).
 - **Bugün (P8, 0.86.0):** kafede `hazir`, mağazada parasız kalır. Sayfa `seciliPara()` ile `dayTasks(facts, para)` verir;
   şubelerin günü `seciliPara(await areaScope("karsilastirma"))` ile (verinin okunduğu kapsam), içgörüler şube başına
   `subeParasi(şube)` ile. İşletme geneli Türk lirası kayıtların satırları (ödeme, fatura, fiyat onayı, zam) biçimi açıkça
@@ -189,7 +202,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   kasa istekleri (`kutukParasi(kütük, şube)`; kütükte olmayan şubede "—"), sayım (`seciliPara()`). İşletme geneli Türk
   lirası satırlar (ödeme, kasadan tedarikçiye, fatura, menü önerisi) biçimi `subeParasi(null)`'dan alır; komisyon satırı
   satır içi istisnalı. `loadPanelNotifications` en sonda Bugün'ün süzgecinden geçer (`acikIsler`): yabancı şubede kapalı
-  ekrana (Ödemeler, Faturalar, Onaylar …) giden satır düşer. Maliyet modelinin satırları yalnız ana para biriminde kurulur
+  ekrana (Ödemeler, Faturalar …) giden satır düşer; kasa isteğinin satırı 0.136.0'dan beri kalır. Maliyet modelinin satırları yalnız ana para biriminde kurulur
   (`modelNotifications` yabancı şubede modeli okumaz). Asistanın `bugun_ozeti`'si Bugün'ün aynısı (`seciliPara()`,
   `acikIsler`, `bugunKartlari`), `bekleyen_isler` zilin aynısı, `gun_sonu` satır başına şubenin biçimiyle (`diffWord`,
   `pavoView`; kaynak metni Türk lirasında "TL", öbüründe kod). Sesli asistan okunuşu hedef şubenin biçimiyle
@@ -252,7 +265,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   Kenya verisi yokken ve varken: 2 × 320 sunucu çizimi taban dalla bayt bayt aynı; 125'i sayfa, 195'i rolün yönlendirmesi).
   Yabancı para birimli şubede sayfa şubenin **kendi** kayıtlarını şubenin para biriminde çizer (KES kuruşsuz); para
   dönüşümü yok. Başta not (`yabanciKayitNotu`, `src/lib/yabanci-rapor.ts`) neyin neden düştüğünü söyler; işletme geneli
-  ekranlara (Faturalar, Tedarikçiler, Ödemeler) ve para birimine bağlı ekranlara (Maaşlar, Onaylar, Ayarlar) bağlantı
+  ekranlara (Faturalar, Tedarikçiler, Ödemeler) ve para birimine bağlı ekranlara (Maaşlar, Ayarlar) bağlantı
   çizilmez.
   - **Karar ve gerekçe:** Sabit giderler, Aylık harcamalar ve Zayi & ikram şubenin kendi kaydını yazar ve gösterir;
     Türk lirasına bağlı kısımları (maaş, stopaj, KDV, işletme geneli, fatura, reçete maliyeti) ayrılabiliyor: `hazir`.
@@ -274,8 +287,8 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   - **Zayi & ikram** (kafede; mağazada tipte kapalı): çizilenler: kayıtlar adetle (ekle, düzelt, sil), ayın kalemleri
     kayıt sayısıyla sıralı, AsilPOS satırlarının menü değeri (kasanın gün sonundan, şubenin para biriminde) ve kasanın
     ödenmez tutarı. Düşenler: malzeme maliyeti ve panelde girilen ikramın menü değeri (Türk lirası reçete ve ürün
-    fiyatı), Tutarlılık paragrafı, Onaylar ve Ayarlar bağlantıları. Personelin geç kayıt ve silme isteği gönderilmez
-    (Onaylar o şubede kapalı; `YABANCI_ZAYI_ISTEGI`).
+    fiyatı), Tutarlılık paragrafı ve Ayarlar bağlantısı. Personelin geç kayıt ve silme isteği 0.136.0'dan
+    beri Onaylar'a gider; kartta Türk lirası maliyet yoktur.
   - **Kayıp önleme:** çizilenler: kasa farkı, kör sayım, iptal, ikram ve indirim kişi kişi ve gün gün, şubenin para
     biriminde. Düşenler: zayi ve ikramın malzeme maliyeti ve şubedeki payı; kayıt sayısı kalır.
   - **Eylemler (P10b'nin kapıları):** ana daldaki `paraAcikOlmali` / `paraYazilir` çağrıları kaldırıldı; yerlerine açık
@@ -295,7 +308,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
       (`loadUnwrittenCardExpenses`) ve Zayi'nin AsilPOS ikram araması (`loadDayAsilposIkram`) "Tümü"de yalnız ana para
       birimli şubelere bakar (Kenya günü P12'den beri kabul edilir; "Tümü" yine yalnız ana para birimli şubeler).
     - Zayi kaydı tutar taşımaz: zayi eyleminin para kapısı kaldırıldı (tipin kapısı sürer); geç kayıt ve silme isteği
-      Onaylar'ın kapısından geçer.
+      de para kapısından geçmez (0.136.0).
     - Gelir-gider'in elle hücresi (`setPnlCell`) yabancı para birimli şubenin sabit giderine (`fixed:<id>`,
       `stopaj:<id>`) hangi kapsamda olursa olsun `YABANCI_SABIT_HUCRESI` ile reddedilir (P10a'nın açığı).
     - Sabit gideri durdurma ve silme, yatırımı silme de P10c'den beri `ayniParaKaydi`'den geçer (aşağıda "Para kapıları").
@@ -447,7 +460,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     seçiciye bağlı her çıktısı (`kapsamdaCalistir`), Kasa raporu, Satışlar, Genel bakış ve Gelir-gider ekranları, kasa
     raporunun notu, eksikler, işlem geçmişi ve gün sonu e-postası "₺" ya da " TL" yazmaz. Genellik bekçisi: günü kabul
     edilen, ana para birimi olmayan her para biriminin fikstürü olmalı.
-  - **Bilerek kalanlar:** Onaylar "para"; haftalık özetin kasa geçmişi, ana sayfa görevleri, kıyas kartı ve yönetici
+  - **Bilerek kalanlar:** haftalık özetin kasa geçmişi, ana sayfa görevleri, kıyas kartı ve yönetici
     raporu Türk lirası; zam bildirimi; kasa farkı toleransı (1 ana birim, sözleşmede "1 TL"); ay sonu tahmini,
     kâr hedefi, başabaş (kart komisyonu PN06'da geldi); ÖKC'siz şubede yazarkasadan geçmeyen satışın
     anlamı ve gün ayrıntısının "Yazarkasa ve KDV" başlığı; perakende kataloğuna bağlama. Taramanın izin listesi (gerekçeli,
@@ -731,8 +744,9 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   yalnız bağlandığı ekran o para biriminde açıksa yer alır (`ozetBolumuAcik` → `ekranParadaAcik`): ekran "hazir"a geçince
   bölüm açılır. İşletme geneli ekranın bölümü (Ödemeler, Faturalar) "hazir" olsa da açılmaz: `ekranParadaAcik` işletme
   geneli ekranı yabancı şubede kapalı sayar; bu bölümler ayrı karar ister.
-  - Sabah özetinde bugün açık: dünkü kontrol listeleri ve personel belgeleri (`DIGEST_EXTRA_EKRANI`,
-    `loadForeignDigestExtras`). Kapalı: Ödemeler, faturalar, fiyat onayı, zam, günlük işler, komisyon, onaylar
+  - Sabah özetinde bugün açık: dünkü kontrol listeleri, onay bekleyenler (0.136.0: yalnız o şubenin istekleri; şubesi
+    bilinmeyen istek ve kafelerin "Tükendi" satırı yok) ve personel belgeleri (`DIGEST_EXTRA_EKRANI`,
+    `loadForeignDigestExtras`). Kapalı: Ödemeler, faturalar, fiyat onayı, zam, günlük işler, komisyon
     (`SABAH_OZETI_EKRANLARI`). Ödemeler açılırsa yalnız şubenin kendi kalemleri girer (işletme geneli kalem Türk lirasıdır).
   - Haftalık özette bugün açık: kasa raporları (eksik maddesi, kasa cirosu satırı, ertesi gün düzeltilen rapor) ve kontrol
     listeleri (`HAFTALIK_KAYNAK_EKRANI`). Ay sonu tahmini (K-12b) ve zayi maliyeti (Türk lirası reçete) hiç okunmaz.

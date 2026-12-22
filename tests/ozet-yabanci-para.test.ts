@@ -1,7 +1,7 @@
 // Sabah ve haftalık özet yabancı para birimli şubede şubenin parasıyla (PN09; docs/PARA-BICIMI.md › PN09). Saf kurallar:
 //
 // (a) Bölüm kuralı: yabancı şubenin özetinde yalnız o para biriminde açık ekranların bölümleri (Kasa raporu, kontrol
-//     listeleri, personel belgeleri); Ödemeler, Faturalar, Hammaddeler, Ürünler, Ayarlar, Komisyon, Onaylar kapalı. Türk
+//     listeleri, onay bekleyenler, personel belgeleri); Ödemeler, Faturalar, Hammaddeler, Ürünler, Ayarlar, Komisyon kapalı. Türk
 //     lirası şubesinde her bölüm açık. Ülke ya da para sabiti yok: başka bir yabancı para birimi aynı kuralla.
 // (b) Alıcı grupları: yabancı kasaya açıkça bağlı adres o şubenin ayrı e-postasını alır; "bütün şubeler" adresi almaz.
 // (c) Şablonlar biçimi açıkça alır: sabah özeti ve haftalık özetin kasa maddesi, kasa cirosu satırı şubenin parasıyla
@@ -35,8 +35,8 @@ const bosluksuz = (v: string) => v.replace(/[  ]/g, " ");
 test("(a) bölüm kuralı: yabancı şubede yalnız o para biriminde açık ekranların bölümleri; Türk lirası şubesinde hepsi", () => {
   for (const sube of [NAIROBI, NAIROBI_KAFE]) {
     for (const [ad, ekran] of Object.entries(SABAH_OZETI_EKRANLARI)) assert.equal(ozetBolumuAcik(ekran, sube), false, `${sube.businessType} ${ad}`);
-    for (const ekran of ["/panel/kontrol/gecmis", "/panel/personel/belgeler", "/panel/kasa"]) assert.equal(ozetBolumuAcik(ekran, sube), true, ekran);
-    for (const ekran of ["/panel/komisyonlar", "/panel/onaylar", "/panel/sayim"]) assert.equal(ozetBolumuAcik(ekran, sube), false, ekran);
+    for (const ekran of ["/panel/kontrol/gecmis", "/panel/personel/belgeler", "/panel/kasa", "/panel/onaylar"]) assert.equal(ozetBolumuAcik(ekran, sube), true, ekran);
+    for (const ekran of ["/panel/komisyonlar", "/panel/sayim"]) assert.equal(ozetBolumuAcik(ekran, sube), false, ekran);
     assert.deepEqual(
       (Object.keys(HAFTALIK_KAYNAK_EKRANI) as WeeklySource[]).filter((k) => haftalikKaynakAcik(k, sube)),
       ["kasa", "kontrol"],
@@ -123,7 +123,7 @@ test("(d) çıktı kaydı: sabah ve haftalık özet hazır; ek kutu kaynakların
   assert.deepEqual(Object.keys(DIGEST_EXTRA_EKRANI).sort(), [...DIGEST_EXTRA_KEYS].sort());
   assert.deepEqual(
     (Object.entries(DIGEST_EXTRA_EKRANI) as [string, string][]).filter(([, ekran]) => ozetBolumuAcik(ekran, NAIROBI)).map(([k]) => k),
-    ["kontrol", "staffDocs"],
+    ["kontrol", "approvals", "staffDocs"],
   );
 });
 

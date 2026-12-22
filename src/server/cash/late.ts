@@ -20,7 +20,7 @@ import { UserError } from "@/server/user-error";
 import { genelYoneticiMi, kasaKisisiYazilir, magazaKasasi } from "@/server/yonetici-kapsami";
 
 import { chainNeighbours } from "./late-chain";
-import { assertStaffOutNote, lockCashReport, lockLateDay, writeCashReport, type CashActor, type CashReportRow, type CashTx, type WriteResult } from "./report-store";
+import { assertStaffOutNote, lockCashReport, lockLateDay, tamTutarOlmali, writeCashReport, type CashActor, type CashReportRow, type CashTx, type WriteResult } from "./report-store";
 
 /*
  * Geç kasa raporu (docs/KASA-RAPORU.md › Geç rapor; plan docs/planlar/personel-yetki.md §2.6): personel dünden eski, son
@@ -65,6 +65,7 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
   if (ids.length > MAX_REPORT_PHOTOS) throw new UserError(`Bir rapora en çok ${MAX_REPORT_PHOTOS} fotoğraf eklenir`);
   // Formun kasası: requestLateCashReport formun gönderdiği kasayı doğrulayıp kapsamı ona çevirir (formTillBranch)
   const branchId = await currentTillBranch();
+  tamTutarOlmali(fields, await kayitParasi(branchId));
   return db.transaction(async (tx) => {
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
     await hooks.beforeWrite?.(tx);
@@ -219,6 +220,8 @@ export async function reviewLate(tx: CashTx, me: CashActor, row: StaffRequestRow
   if (older?.day) throw new UserError(olderFirstText(older.day));
   const requested = lateFields(payload);
   const finalFields: CashReportFields = input.fields ? { ...input.fields, discounts: input.fields.discounts ?? null, date } : requested;
+  // "Düzeltip onayla": yöneticinin değerleri de isteğin şubesinin para biriminde
+  if (input.fields) tamTutarOlmali(finalFields, await kayitParasi(branchId));
   if (finalFields.handedOver > finalFields.countedCash) throw new UserError("Teslim edilen, sayılan nakitten fazla olamaz");
   if ((requested.handedOver > 0 || finalFields.handedOver > 0) && !input.handoverSeen) throw new UserError(CASH_REQUEST_TEXT.lateHandover);
   // Fotoğraflar: hâlâ bağlanabilenler bağlanır (bu istek tuttuğu için başka bir yere bağlanmamış olmalı)

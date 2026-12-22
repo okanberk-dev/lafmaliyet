@@ -929,15 +929,15 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 ### Telefon alt menüsü
 
 Telefonda (lg altı) alt menünün hücreleri; mağaza seçiliyken ilk hücre Sayım. Hücre sayısı rolün kafedeki hücre sayısıyla aynı,
-boş hücre yok (KP-49 kuralı). Yabancı para birimli mağazada para ekranları (Onaylar) kapalı, yerlerine parasız yedek
-(Vardiya) gelir; Bugün, Kasa raporu (şubenin para biriminde, 0.85.0) ve Genel bakış (0.90.0) orada da açık (aşağıda).
+boş hücre yok (KP-49 kuralı). Yabancı para birimli mağazada kapalı bir para ekranının yerine parasız yedek
+(Vardiya) gelir; Bugün, Kasa raporu (şubenin para biriminde, 0.85.0), Genel bakış (0.90.0) ve Onaylar (0.136.0) orada da açık (aşağıda).
 Yöneticide asistan açıkken Asistan sekmesi eklenir, hücre sayısı aynı kalır (Genel bakış ya da yedek düşer). Kafede ve
 "Tümü"de alt menü bugünkü gibi.
 
 | Kişi | Türk lirası mağaza | Yabancı para birimli mağaza (KES) |
 | --- | --- | --- |
 | Yönetici | Sayım, Genel bakış, Bugün, Kasa, Tümü (asistanla: Sayım, Bugün, Asistan, Kasa, Tümü) | Sayım, Genel bakış, Bugün, Kasa, Tümü (asistanla: Sayım, Bugün, Asistan, Kasa, Tümü) |
-| Müdür (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Onaylar | Sayım, Ürün bul, Mal kabul, Bugün, Kasa |
+| Müdür (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Onaylar | Sayım, Ürün bul, Mal kabul, Bugün, Onaylar |
 | Personel (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Kasa | Sayım, Ürün bul, Mal kabul, Bugün, Kasa |
 | Şubesiz personel | mağaza hücresi yok (mağazayı seçemez) | mağaza hücresi yok (mağazayı seçemez) |
 

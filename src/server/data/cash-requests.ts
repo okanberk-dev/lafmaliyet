@@ -246,6 +246,8 @@ interface CardBase {
    * yöneticinin seçimine değil buna (isteğin raporuna) yazar
    */
   branch?: { id: string; name: string } | null;
+  /** İsteğin şubesinin para birimi (loadCashRequestQueue doldurur); kütükte olmayan şubede null: sayfanınki */
+  birim?: string | null;
   requestedByName: string;
   createdAt: string;
   /** "2 gündür" */

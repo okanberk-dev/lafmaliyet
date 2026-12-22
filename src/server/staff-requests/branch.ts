@@ -127,9 +127,9 @@ export async function pendingOutOfScope(db: Reader, scope: BranchScope, now: Dat
  * Türüne göre bekleyen istekler ve en eskisinin anı, seçili kapsamda (şube ayrımı, 27 Kasım 2026; Bugün'ün Onaylar
  * satırı): "Tümü"de `countPendingByKind`'ın aynısı (Silinenler'deki şubenin istekleri hariç); tek şube seçiliyken yalnız o şubenin ve şubesi bilinmeyen istekler
  * (`requestInScope`). Önceden Bugün'ün satırı Marina seçiliyken Tuzla'nın kasa isteklerini de sayıyordu, Onaylar ise
- * yalnız Marina'nınkini gösteriyordu
+ * yalnız Marina'nınkini gösteriyordu. `strict` (müdür): şubesi bilinmeyen istek de sayılmaz (kartı da müdüre çizilmez)
  */
-export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: Date = new Date()): Promise<{ kind: StaffRequestKind; count: number; oldestAt: Date }[]> {
+export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: Date = new Date(), strict = false): Promise<{ kind: StaffRequestKind; count: number; oldestAt: Date }[]> {
   const r = s.staffRequests;
   const rows = await db
     .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload, createdAt: r.createdAt })
@@ -142,6 +142,7 @@ export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: 
   for (const x of rows) {
     if (gizli.has(x.id)) continue;
     if (branchOf && !istekKapsamda(branchOf.get(x.id) ?? null, scope)) continue;
+    if (strict && branchOf?.get(x.id) !== scope) continue;
     const g = byKind.get(x.kind);
     if (!g) byKind.set(x.kind, { kind: x.kind, count: 1, oldestAt: x.createdAt });
     else {
@@ -159,13 +160,19 @@ export async function pendingByKindInScope(db: Reader, scope: BranchScope, now: 
 export async function requestsInScope<T extends { id: number }>(db: Reader, rows: T[], scope: BranchScope): Promise<T[]> {
   // yönetici-kapsamı: sube genel "Tümü" süzülmez; kapsamlı yöneticinin kümesi istekKapsamda ile süzülür
   if ((scope === ALL_BRANCHES && !kapsamliKisiOf()) || !rows.length) return rows;
+  const branchOf = await isteklerinSubeleri(db, rows);
+  return rows.filter((x) => istekKapsamda(branchOf.get(x.id) ?? null, scope));
+}
+
+/** Yalnız kimliği bilinen isteklerin şubeleri (`requestBranches`; konu ve yük burada okunur) */
+export async function isteklerinSubeleri(db: Reader, rows: readonly { id: number }[]): Promise<Map<number, string | null>> {
+  if (!rows.length) return new Map();
   const r = s.staffRequests;
   const full = await db
     .select({ id: r.id, kind: r.kind, subject: r.subject, payload: r.payload })
     .from(r)
     .where(inArray(r.id, rows.map((x) => x.id)));
-  const branchOf = await requestBranches(db, full);
-  return rows.filter((x) => istekKapsamda(branchOf.get(x.id) ?? null, scope));
+  return requestBranches(db, full);
 }
 
 /** Müdürün öteki şubenin isteğine karar vermeye çalışması */

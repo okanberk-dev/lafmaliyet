@@ -18,7 +18,6 @@ import { Notice } from "@/components/ui/notice";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { reportAttention, reportFlags } from "@/lib/cash-attention";
 import { cashDraftJson, cashDraftKey, droppedPhotosText, leaveDialogText, leaveDropsDraft, parseCashDraft, restorableDraftPhotos, staleCashDraftKeys, type CashDraft } from "@/lib/cash-draft";
-import { CASH_REQUEST_TEXT } from "@/lib/cash-requests";
 import { CASH_OUT_NOTE_REQUIRED, cashOutCheck, cashOutNoteMissing, cashOutNoteOf, cashOutNoteVisible, cashOutsTotal } from "@/lib/cash-outs";
 import {
   businessDate,
@@ -480,7 +479,6 @@ export function CashForm({
   revisions = [],
   locked = false,
   requests = null,
-  requestsOff = false,
   proposedBy,
   photoRemoval,
   canDeletePhoto = false,
@@ -536,8 +534,6 @@ export function CashForm({
   locked?: boolean;
   /** Personel: bu raporun bekleyen istekleri (kendisininki tam, başkalarınınki yalnız adı) */
   requests?: { own: (OwnCorrection | OwnDelete)[]; others: OtherPending[] } | null;
-  /** Personel: şubenin para biriminde istek gönderilemez (Onaylar kapalı): "Düzeltme öner" yok, yöneticiniz düzeltir */
-  requestsOff?: boolean;
   /** Onaylanan düzeltme önerilerinin önerenleri (sürüme göre; "Değişiklikler") */
   proposedBy?: Record<number, string>;
   /** Personel: kayıtlı raporun fotoğraflarında kaldırma isteği ("ok" açılabilir, "pending" bekliyor, "blocked" olmaz) */
@@ -1359,9 +1355,9 @@ export function CashForm({
             <Notice
               tone="neutral"
               size="sm"
-              title={requestsOff ? CASH_REQUEST_TEXT.foreignCurrency : "Ertesi günün raporu girildi; bu raporu yönetici onayıyla düzeltirsiniz"}
+              title="Ertesi günün raporu girildi; bu raporu yönetici onayıyla düzeltirsiniz"
               action={
-                !requestsOff && !ownCorrection && !ownDelete ? (
+                !ownCorrection && !ownDelete ? (
                   <Button size="xs" variant="secondary" onClick={() => propose(null)}>
                     <Pencil size={14} /> Düzeltme öner
                   </Button>

@@ -1104,6 +1104,9 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   (Sayımdan sonra, Gün içinde, AsilPOS). Üstte ayın toplamı ve alana göre toplamlar ("Okan: 14.000 ₺ (6)"; büyük / küçük
   harf farkı aynı kişi sayılır, Kime'si yazılmamışlar turuncu "Kime yazılmamış"). **Ay** başlıktaki ay seçicisinden
   (`?ay=`), **şube** panelin şube seçicisinden ("Tümü"de iki şube birlikte; [SUBE.md](SUBE.md)).
+- **Para birimi (0.136.0):** her satır kaydın şubesinin para biriminde. Farklı para birimleri toplanmaz: "Tümü"de her para
+  biriminin kendi toplam kartı vardır (başlığında şubeleri), alana göre toplam da o kartın içindedir (`ledgerByCurrency`).
+  Tek para biriminde sayfa tek karttır. "Tümü" kişinin gördüğü şubelerdir; Silinenler'deki şube girmez.
 - **İki kaynak:** (1) kasa raporlarının Sayımdan sonra teslim'i (Kime'siyle; panelde girilen kasa, Tuzla); (2) Kasadan
   çıkanlar'ın **Teslim · ödeme** satırları (`cash_outs`, tür teslim; Kime'si satırın "Kime" alanı). Marina'nın
   AsilPOS'tan gelen teslimleri ikinci kaynaktadır: AsilPOS'un `cashMoves[].recipient`'i satırın Kime'si olur

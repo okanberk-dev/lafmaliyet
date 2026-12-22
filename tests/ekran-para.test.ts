@@ -196,12 +196,16 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
   // şubenin kendi kayıtları şubenin para biriminde; Türkiye'nin KDV'si, bordrosu ve işletme geneli kartlar yabancı şubede düşer.
   // Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b): şubenin kendi kayıtları şubenin para biriminde;
   // bordro, stopaj, başabaş, faturalar, işletme geneli kayıtlar ve Türk lirası reçeteli maliyet yabancı şubede düşer.
+  // Onaylar ve Teslim defteri: kart ve satır kendi şubesinin para biriminde; reçete, menü fiyatı ve karaoke bölümü yabancı
+  // şubede çizilmez, defterin toplamı para birimi başına.
   // Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para" kalır (Türkiye karşılaştırması, bordro, reçete; P11, P12).
   // Kaçak raporu mağazada hazır (PN13: mağaza sınıfı, aşağıda Bugün'ün testinde)
   assert.deepEqual(PARA_HAZIR, [
     "/panel",
     "/panel/bugun",
+    "/panel/onaylar",
     "/panel/kasa",
+    "/panel/kasa/teslim",
     "/panel/magaza/sayim/[id]",
     "/panel/magaza/urunler",
     "/panel/magaza/urunler/yeni",
@@ -384,6 +388,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
     // tutarı ve Ödemeler'in hatırlatıcı cümlesi Türk lirasıyla, yabancı şubede çizilmez ve yazılmaz.
     // Asistanın önerisi (AS1-7): İçgörüler'deki öneri ve kartı yalnız ana para birimli görünümde; kart sözleşmenin Türk
     // lirası önizlemesiyle açılır (yabancı şube önerisiz döner)
+    // Onaylar: reçete ve menü fiyatı bölümleri Türk lirası; Reçete defteri'nin kapalı olduğu şubede çizilmez
     [
       "src/app/panel/bugun/page.tsx",
       "src/app/panel/gelir-gider/page.tsx",
@@ -403,6 +408,8 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/app/panel/harcamalar/page.tsx",
       "src/app/panel/kasa/modpos-sheet.tsx",
       "src/app/panel/kasa/page.tsx",
+      "src/app/panel/onaylar/fiyat-section.tsx",
+      "src/app/panel/onaylar/page.tsx",
       "src/app/panel/page.tsx",
       "src/app/panel/page.tsx",
       "src/app/panel/page.tsx",
@@ -476,12 +483,7 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
   assert.match(kapi, /if \(!kapali\) return children;/);
 
   const eylemler: [string, string, number][] = [
-    // Kasa raporu hazır (P8a): kasa eylemlerinde para birimi kapısı yok; Onaylar'a giden istekler (düzeltme, silme, geç
-    // rapor üçü inFormTill'de tek kapı; kasadan çıkan ve fotoğraf kaldırma) Onaylar kapalıyken reddedilir
-    ["src/server/actions/cash-out-requests.ts", "/panel/onaylar", 2],
-    ["src/server/actions/cash-requests.ts", "/panel/onaylar", 1],
-    // Zayi & ikram hazır (P10b): geç kayıt ve silme isteği Onaylar'a gider, Onaylar kapalıyken reddedilir
-    ["src/server/actions/waste-requests.ts", "/panel/onaylar", 2],
+    // Kasa raporu, Zayi & ikram ve Onaylar hazır: kasa, kapalı gün ve zayi istekleri her şubede gönderilir (aşağıda)
     // Kasadan çıkan faturalı satırın harcamaya yazılması Faturalar'ın eylemi (P10b'ye kadar Aylık harcamalar'ın kapısıyla)
     ["src/server/actions/cash-out-invoices.ts", "/panel/faturalar", 1],
     // Kaydın şubesi (inceleme, 2. tur): seçili kapsamdan bağımsız, kişinin / satırın / defterin şubesi
@@ -538,6 +540,10 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
     const src = read(file);
     assert.equal(src.includes(`paraAcikOlmali("${href}"`) || src.includes(`paraYazilir("${href}"`), false, `${file}: hazır ekranın para kapısı işlevsiz`);
   }
+  // Onaylar'a giden istekler: kasa, kasadan çıkan, fotoğraf, kapalı gün ve zayi isteği hiçbir şubede para birimiyle reddedilmez
+  for (const file of ["cash-requests.ts", "cash-out-requests.ts", "closed-days.ts", "waste-requests.ts"]) {
+    assert.equal(read(`src/server/actions/${file}`).includes("paraAcikOlmali"), false, `${file}: hazır ekranın para kapısı işlevsiz`);
+  }
   const costs = read("src/server/actions/costs.ts");
   for (const fn of ["saveFixedExpense", "deleteFixedExpenseVersion", "saveInvestment"]) {
     assert.match(costs, new RegExp(`export async function ${fn}[\\s\\S]*?return attempt\\([\\s\\S]*?await ayniParaKaydi\\(`), `costs.ts › ${fn}`);
@@ -593,6 +599,7 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   assert.deepEqual(short(admin.tree), [
     "genel:Genel bakış",
     "bugun:Bugün",
+    "onaylar:Onaylar",
     "kasa:Kasa raporu",
     "vardiya:Vardiya ayarlama",
     "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]",
@@ -605,7 +612,7 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
     "ayarlar:Ayarlar[kullanicilar,subeler]",
     "yardim:Yardım",
   ]);
-  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", katalog, stokYetkili, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
+  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["bugun:Bugün", "onaylar:Onaylar", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", katalog, stokYetkili, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
   assert.deepEqual(short(menuOf("nairobi", BRANCHES, "staff").tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya", "kontrol:Kontrol listeleri", "menu:Ürün bul", stok, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
   // Hiçbir grupta boş alt liste yok; her bağlantı mağazanın tipinde ve para biriminde açık
   for (const role of ROLES) {
@@ -619,7 +626,9 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   assert.deepEqual(admin.palette, [
     "/panel",
     "/panel/bugun",
+    "/panel/onaylar",
     "/panel/kasa",
+    "/panel/kasa/teslim",
     "/panel/kontrol",
     "/panel/vardiya",
     "/panel/hatirlaticilarim",
@@ -647,10 +656,11 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   assert.deepEqual(admin.bottom[0], ["magaza-sayim|/panel/magaza/sayim", "genel|/panel", "bugun|/panel/bugun", "kasa|/panel/kasa", "menu|"]);
   assert.deepEqual(admin.bottom[1], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "asistan|", "kasa|/panel/kasa", "menu|"]);
   // Personelde ve müdürde Ürün bul (KP-23) ikinci, Mal kabul (KP-49) üçüncü hücrede, Bugün (KP-56) dördüncüde, Kasa raporu
-  // (P8a) beşincide; beş hücre dolu (boş hücre yok; Vardiya ve Kontrol çekmecede)
+  // (P8a) beşincide; beş hücre dolu (boş hücre yok; Vardiya ve Kontrol çekmecede). Müdürde beşinci hücre Onaylar (Türk
+  // lirası mağazadaki gibi): Kasa raporu çekmecede ve Bugün'ün satırında
   const magazaAlt = ["magaza-sayim|/panel/magaza/sayim", "magaza-urun-bul|/panel/magaza/urun-bul", "magaza-mal-kabul|/panel/magaza/mal-kabul", "bugun|/panel/bugun", "kasa|/panel/kasa"];
   assert.deepEqual(menuOf("nairobi", BRANCHES, "staff").bottom[0], magazaAlt);
-  assert.deepEqual(menuOf("nairobi", BRANCHES, "manager").bottom[0], magazaAlt);
+  assert.deepEqual(menuOf("nairobi", BRANCHES, "manager").bottom[0], [...magazaAlt.slice(0, 4), "onaylar|/panel/onaylar"]);
   // Sekmeler: Giderler'de Sabit giderler, Aylık harcamalar (P10b) ve Belgeler kalır (Maaşlar ve SGK oranı "para"); Raporlar'da
   // Kaçak raporu (PN13: mağazada hazır) ve Kayıp önleme
   assert.deepEqual(admin.tabs, { giderler: ["/panel/giderler", "/panel/harcamalar", "/panel/personel/belgeler"], stok: [], raporlar: ["/panel/raporlar/kacak", "/panel/raporlar/kayip"], odeme: [] });
@@ -668,6 +678,7 @@ test("menü: Kenya kafe (KES) seçiliyken tipte açık ama para biriminde kapal�
   assert.deepEqual(short(admin.tree), [
     "genel:Genel bakış",
     "bugun:Bugün",
+    "onaylar:Onaylar",
     "kasa:Kasa raporu",
     "vardiya:Vardiya ayarlama",
     "kafe:Kafe[kontrol-listeleri,hatirlaticilarim-yonetici]",

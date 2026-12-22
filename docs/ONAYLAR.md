@@ -47,6 +47,16 @@ Kartların çapası `#istek-<id>` (reçete kartlarınınki `#oneri-<id>`); zil v
 Reddederken yazılan not personele görünür: **tutar yazmayın**. Onayla / Reddet parola sormaz (parola onayı yalnız hesap
 işlemlerinde). Maliyet modeli istek başına bir kez kurulur (`loadModelOnce`).
 
+**Şubenin para birimi (0.136.0).** Her kart isteğin şubesinin para biriminde yazar; "Tümü"de farklı para birimli
+şubelerin kartları yan yana durur, tutarlar hiçbir yerde toplanmaz. Küsuratsız para biriminde (KES) küsuratlı tutar
+istekte de reddedilir. Onaylanan isteğin işlem geçmişi aynı para birimindedir.
+
+**Mağaza ve yurt dışı şubesi seçiliyken** yalnız o şubenin istekleri çizilir. Kafenin menüsüne ait bölümler (Karaoke,
+Fiyat önerileri, Reçete önerileri) Reçete defteri'nin kapalı olduğu şubede yoktur, Son kararlar o şubeninkilerdir; reçete önerileri orada
+zilde, Bugün'de ve sayıda da görünmez. Bekleyen istek yoksa sayfa bunu şubenin dilinde söyler. Müdür yalnız kendi
+mağazasının isteğini görür. Mağazanın sabah e-postasındaki "Onay bekleyenler" yalnız o mağazanın istekleridir: şubesi
+bilinmeyen istek ve kafelerin "Tükendi" satırı girmez.
+
 ## Türler
 
 | Tür (`kind`) | Ne | Konu (`subject`) | Süre | Plan |

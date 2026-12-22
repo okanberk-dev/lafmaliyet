@@ -10,7 +10,6 @@ import { asActor, opsLevel } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formTillBranch, withBranchScope } from "@/server/branch-scope";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { markClosedDayCore, proposeClosedDay, reviewClosedDayCore } from "@/server/closed-day-requests";
 import { getDb, schema as s } from "@/server/db";
 import { fetchSiteDayCounts } from "@/server/site-sales/sync";
@@ -45,9 +44,6 @@ export async function requestClosedDay(input: z.input<typeof requestInput>) {
     const { branchId, ...d } = requestInput.parse(input);
     // Bildirim formun kasasına (başka sekmede seçici değiştiyse de): kanıt ve işaret o şubenin
     const till = await formTillBranch(branchId);
-    // Bildirim Onaylar'a gider: Onaylar şubenin para biriminde açık değilse (yabancı para birimli şube; P8a) açılmaz,
-    // bekleyip kalırdı. Yönetici o şubede günü Kasa raporundan doğrudan işaretler (markClosedDay)
-    await paraAcikOlmali("/panel/onaylar", till, CLOSED_TEXT.foreignCurrency);
     // Kapalı aya kapalı gün bildirilmez ve işaretlenmez (L7); kilit yazımla aynı işlemde
     const out = await withBranchScope(till, () => proposeClosedDay(getDb(), asActor(me, "staff"), d, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, d.date) }));
     pushNewRequest(out);

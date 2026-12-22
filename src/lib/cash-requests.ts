@@ -201,11 +201,6 @@ export const CASH_REQUEST_TEXT = {
   lateHandedTo: "Teslim edileni kimin aldığını seçin",
   lateExists: "Bu günün raporu artık var; isteği reddedin",
   lateHandover: "Teslimi aldığınızı ya da bankada gördüğünüzü işaretleyin",
-  /**
-   * Onaya giden istek (düzeltme, silme, geç rapor, kasadan çıkan, fotoğraf kaldırma) yabancı para birimli şubede: Onaylar
-   * o şubenin para biriminde henüz açık değil, istek bekleyip kalırdı (paraAcikOlmali("/panel/onaylar", …))
-   */
-  foreignCurrency: "Bu şubenin para biriminde düzeltme isteği henüz gönderilemiyor; yöneticiniz Kasa raporundan düzeltir.",
 } as const;
 
 const FIELD_KEYS = [

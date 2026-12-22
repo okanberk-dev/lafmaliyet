@@ -9,8 +9,8 @@
  *   para     Tutar gösterir ya da yazar ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubede KAPALI: menüde
  *            yok, adresle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, yazan eylemleri
  *            reddedilir (src/server/ekran-tipi.ts paraAcikOlmali, ekranAcikOlmali).
- *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Kasa raporu (P8a), kafede Bugün (P8), Genel bakış, Satışlar ve
- *            Gelir-gider (P10a), Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b) ile mağazanın
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Kasa raporu (P8a), Onaylar ve Teslim defteri, kafede Bugün (P8),
+ *            Genel bakış, Satışlar ve Gelir-gider (P10a), Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b) ile mağazanın
  *            Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın değeri) ekranları (PARA_HAZIR).
  *            Ekranı biçimleyiciye geçiren iş onu buraya taşır ve sekme çubuğuna seçili şubenin para birimini verir.
  *            "hazir" ekranın eylemi para birimi kapısından geçer (paraAcikOlmali reddetmez): Türk lirası değeri yazan
@@ -68,12 +68,14 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // bugunKartlari, acikIsler). Mağazada (perakende şube) parasız (KP-56; docs/BUGUN.md › Mağaza şubesinde): yabancı para
   // birimli mağazada para biçimleyen kart çizilmez; mağaza kartı yalnız sayı ve bağlantı
   "/panel/bugun": { ad: "Bugün", sinif: "hazir", perakende: "parasiz" },
-  // Onaylar Türk lirasıyla (P8a): yabancı şubede kasa istekleri gönderilmez (paraAcikOlmali("/panel/onaylar", …))
-  "/panel/onaylar": { ad: "Onaylar", sinif: "para" },
+  // Onaylar: her kart isteğin şubesinin para biriminde (`birim`; "Tümü"de yan yana, toplanmaz). Reçete, fiyat önerisi ve
+  // karaoke menünün Türk lirası fiyatıyladır: yabancı para birimli şubede o bölümler çizilmez (onaylar/page.tsx)
+  "/panel/onaylar": { ad: "Onaylar", sinif: "hazir" },
   // Kasa raporu (P8a): tutarlar kasanın şubesinin para biriminde (SayfaParasi, seciliPara; KES tam şilin), tl ailesi yok.
   // ModPOS, site satırı ve AsilPOS fotoğraf okuması Türkiye'nin (satır içi para-ağacı istisnaları)
   "/panel/kasa": { ad: "Kasa raporu", sinif: "hazir" },
-  "/panel/kasa/teslim": { ad: "Teslim defteri", sinif: "para" },
+  // Teslim defteri: satır kendi şubesinin, toplam para biriminin (teslim.ts ledgerByCurrency; lira ile şilin toplanmaz)
+  "/panel/kasa/teslim": { ad: "Teslim defteri", sinif: "hazir" },
   "/panel/kasa/fiyatlar": { ad: "Kasadaki fiyatlar", sinif: "para" },
   "/panel/vardiya": { ad: "Vardiya", sinif: "parasiz" },
   // Kafe
@@ -134,7 +136,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/magaza/stok": { ad: "Stok özeti", sinif: "hazir" },
   // Zayi & ikram (P10b): kayıtlar adetle (tutar yok), günlük pano her şubede aynı. Yabancı para birimli kafede aylık
   // özetin malzeme maliyeti ve ikramın menü değeri (Türk lirası reçete ve ürün fiyatı) çizilmez, kasanın ödenmez tutarı
-  // şubenin para biriminde; geç kayıt ve silme isteği orada gönderilmez (Onaylar Türk lirasıyla). Mağazada tipçe kapalı
+  // şubenin para biriminde; geç kayıt ve silme isteği Onaylar'a gider. Mağazada tipçe kapalı
   "/panel/zayi": { ad: "Zayi & ikram", sinif: "hazir" },
   "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },
   // Satış
@@ -201,7 +203,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
 
 /**
  * Biçimleyiciye geçmiş ekranların kalıpları: mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b)
- * ekranları, Bugün (P8), Kasa raporu (P8a), Genel bakış, Satışlar ve Gelir-gider (P10a), Sabit giderler, Aylık harcamalar,
+ * ekranları, Bugün (P8), Kasa raporu (P8a), Onaylar ve Teslim defteri, Genel bakış, Satışlar ve Gelir-gider (P10a), Sabit giderler, Aylık harcamalar,
  * Zayi & ikram ve Kayıp önleme (P10b)
  */
 export const PARA_HAZIR: readonly string[] = Object.entries(EKRAN_PARA_SINIFI)

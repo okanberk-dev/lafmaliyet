@@ -44,6 +44,7 @@ import {
   type CashActor,
   type CashReportRow,
   type CashTx,
+  tamTutarOlmali,
   withOkcOf,
 } from "./report-store";
 
@@ -82,6 +83,7 @@ export async function proposeCashCorrection(db: DB, me: CashActor, input: Correc
   if (!staffCanReport(date, now)) throw new UserError(CASH_REQUEST_TEXT.closed);
   // Formun kasası: eylem formun gönderdiği kasayı doğrulayıp kapsamı ona çevirir (formTillBranch)
   const branchId = await currentTillBranch();
+  tamTutarOlmali(data, await kayitParasi(branchId));
   return db.transaction(async (tx) => {
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
     await hooks.beforeWrite?.(tx);

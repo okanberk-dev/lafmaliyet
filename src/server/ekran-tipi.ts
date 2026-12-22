@@ -67,12 +67,11 @@ export async function paraKapaliHatasi(href: string, branchId?: string | null): 
 /**
  * Tutar yazan eylemin başı (P3): şubenin para biriminde ekran kapalıysa UserError (attempt metni kullanıcıya verir).
  * Tipe bağlı olmayan ekranın eylemi bunu çağırır (orada ekranAcikOlmali ile aynı sonucu verir); tipe bağlı ekranın
- * eylemi ekranAcikOlmali'yi çağırır (iki boyut birden). `metin`: eylemin kendi ret metni (ör. Kasa raporunun onaya giden
- * istekleri: kapalı olan Onaylar ekranıdır, metin Kasa'nın diliyle)
+ * eylemi ekranAcikOlmali'yi çağırır (iki boyut birden)
  */
-export async function paraAcikOlmali(href: string, branchId?: string | null, metin?: string): Promise<void> {
+export async function paraAcikOlmali(href: string, branchId?: string | null): Promise<void> {
   const err = await paraKapaliHatasi(href, branchId);
-  if (err) throw new UserError(metin ?? err);
+  if (err) throw new UserError(err);
 }
 
 /**
