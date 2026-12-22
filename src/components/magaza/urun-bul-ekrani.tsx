@@ -1,20 +1,22 @@
 "use client";
 
-import { AlertTriangle, History, Loader2, Pencil, Plus } from "lucide-react";
+import { AlertTriangle, ArrowLeft, History, Loader2, Pencil, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { fieldControl } from "@/components/ui/form";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { urunYolu, yeniUrunYolu } from "@/lib/perakende/magaza-ekranlari";
-import { niteliklerOzeti } from "@/lib/perakende/katalog";
-import { SON_OKUTULANLAR_EN_COK } from "@/lib/perakende/urun-ekrani";
+import { niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
+import { ADLA_EN_AZ, SON_OKUTULANLAR_EN_COK } from "@/lib/perakende/urun-ekrani";
 import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import { kdvKoduGosterimi } from "@/lib/perakende/vergi";
-import { magazaUrunBul, magazaUrunKarti } from "@/server/actions/magaza-urun";
-import type { UrunKarti } from "@/server/perakende/urun-bul";
+import { cn } from "@/lib/utils";
+import { magazaUrunAdlaBul, magazaUrunBul, magazaUrunKarti } from "@/server/actions/magaza-urun";
+import type { AdlaBulunanlar, UrunKarti } from "@/server/perakende/urun-bul";
 
 import { Uyari } from "./sayim-bitir";
 import { DurumRozeti, Fiyat, Nitelikler, StokBilgisi, type Bicim } from "./urun-parcalari";
@@ -26,6 +28,10 @@ import { DurumRozeti, Fiyat, Nitelikler, StokBilgisi, type Bicim } from "./urun-
  * ürün "Arşivde" uyarısıyla; bilinmeyen kod "Bu barkod kataloğda yok" (katalog.yonet'i olana "Ürün ekle", barkod dolu).
  * Personel düzenleyemez; alış maliyeti hiç kimseye gösterilmez (yanıtta yok). Kör sayımda adet sunucudan hiç gelmez. Son
  * okutulanlar yalnız bu oturumda (sekmenin sessionStorage'ı), en çok 10.
+ *
+ * Adıyla arama okutma kutusunun altında ayrı bir kutudur (etiketi kopmuş ürün, "mavisi var mı" sorusu): ad ve renk, harf
+ * katlanmış, en çok 20 ürün, aynı stok kuralıyla ve maliyetsiz; ürüne dokununca kartı açılır, "Sonuçlara dön" listeyi geri
+ * getirir. Okutmanın yolu bundan ayrıdır; okutma sonuç listesini kapatır.
  *
  * Kamerayla (KP-47b; docs/BARKOD.md › Kamerayla okutma) tek seferlik: pencere kodu okuyunca okutmayı durdurur ve ekranın
  * aramasını bekler. Bulunursa pencere kendiliğinden kapanır, kart görünür alana gelir; bulunamazsa ya da bağlantı
@@ -40,7 +46,10 @@ interface SonOkutulan {
   kod: string;
 }
 
-type Durum = { tur: "bos" } | { tur: "kart"; kart: UrunKarti } | { tur: "yok"; kod: string } | { tur: "hata"; metin: string };
+type Durum = { tur: "bos" } | { tur: "kart"; kart: UrunKarti } | { tur: "yok"; kod: string } | { tur: "hata"; metin: string } | { tur: "liste" };
+
+/** Son ad aramasının sonucu (karttan geri dönülebilsin) */
+type Sonuclar = AdlaBulunanlar & { q: string };
 
 export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKodlu }: { subeId: string; kisiId: number; b: Bicim; katalogYonet: boolean; okuyucu: boolean; kdvKodlu: boolean }) {
   const m = urunMetinleri(b.dil);
@@ -49,6 +58,10 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
   const [durum, setDurum] = useState<Durum>({ tur: "bos" });
   const [bekliyor, setBekliyor] = useState(false);
   const [son, setSon] = useState<SonOkutulan[]>([]);
+  const [ad, setAd] = useState("");
+  const [sonuclar, setSonuclar] = useState<Sonuclar | null>(null);
+  /** Ekrana yazılacak son isteğin sırası: arada ürün okutulduysa geç gelen arama yanıtı onun yerine geçmez */
+  const istek = useRef(0);
   /** Kameranın bulduğu ürünün kartı, pencere kapanınca görünür alana kaydırılacak */
   const kartaKaydir = useRef(false);
 
@@ -93,6 +106,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
    * (pencere kapanır), bulunamadıysa ya da hata olduysa ret (pencere cümleyi gösterir). `kamera`: kart görünür alana gelsin
    */
   const goster = async (f: () => ReturnType<typeof magazaUrunBul>, kod: string, kamera = false): Promise<OkutmaYaniti> => {
+    istek.current++;
     setBekliyor(true);
     try {
       const r = await f();
@@ -109,7 +123,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
       }
       kartaKaydir.current = kamera;
       setDurum({ tur: "kart", kart: r.kart });
-      sonaEkle(r.kart, kod || r.kart.urun.barkod || r.kart.urun.sku || "");
+      sonaEkle(r.kart, kod || r.kart.urun.barkod || skuGosterimi(r.kart.urun.sku ?? ""));
       return { tur: "kabul", ad: r.kart.urun.ad };
     } catch {
       setDurum({ tur: "hata", metin: m.bulHatasi });
@@ -119,8 +133,31 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
     }
   };
 
-  const okut = (kod: string, kamera = false): Promise<OkutmaYaniti> | undefined => (kod.trim() ? goster(() => magazaUrunBul(subeId, kod), kod.trim(), kamera) : undefined);
+  const okut = (kod: string, kamera = false): Promise<OkutmaYaniti> | undefined => {
+    if (!kod.trim()) return undefined;
+    setSonuclar(null);
+    return goster(() => magazaUrunBul(subeId, kod), kod.trim(), kamera);
+  };
   const ac = (id: number) => void goster(() => magazaUrunKarti(subeId, id), "");
+  const adlaAra = async () => {
+    const q = ad.trim();
+    if (q.length < ADLA_EN_AZ) return;
+    const no = ++istek.current;
+    setBekliyor(true);
+    try {
+      const r = await magazaUrunAdlaBul(subeId, q);
+      if (no !== istek.current) return;
+      if (!r.ok) setDurum({ tur: "hata", metin: hataMetni(r.metin, b.dil) });
+      else {
+        setSonuclar({ ...r.sonuc, q });
+        setDurum({ tur: "liste" });
+      }
+    } catch {
+      if (no === istek.current) setDurum({ tur: "hata", metin: m.adlaHatasi });
+    } finally {
+      if (no === istek.current) setBekliyor(false);
+    }
+  };
 
   useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => void okut(o.kod), onHata: (h) => void okut(h.kod), tekrarSustur: false });
 
@@ -139,6 +176,39 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
           kameraGorunumu={{ kip: "tek" }}
         />
       </div>
+      <form
+        role="search"
+        className="flex flex-col gap-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void adlaAra();
+        }}
+        data-adla-ara=""
+      >
+        <label htmlFor="urun-bul-ad" className="text-[13px] font-medium text-ink-soft">
+          {m.adlaAra}
+        </label>
+        <div className="flex min-w-0 gap-2">
+          <input
+            id="urun-bul-ad"
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            maxLength={200}
+            value={ad}
+            onChange={(e) => setAd(e.target.value)}
+            aria-describedby="urun-bul-ad-ipucu"
+            className={cn(fieldControl, "h-12 min-w-0 flex-1")}
+          />
+          <Button type="submit" variant="secondary" size="lg" className="h-12" disabled={ad.trim().length < ADLA_EN_AZ} data-adla-dugme="">
+            <Search size={18} aria-hidden="true" />
+            {m.ara}
+          </Button>
+        </div>
+        <p id="urun-bul-ad-ipucu" className="text-xs text-ink-mute">
+          {m.adlaIpucu}
+        </p>
+      </form>
       <div aria-live="polite" className="flex flex-col gap-4">
         {bekliyor ? (
           <p className="flex items-center gap-2 text-sm text-ink-mute">
@@ -168,6 +238,15 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
             ) : null}
           </div>
         ) : null}
+        {durum.tur === "liste" && sonuclar ? <SonucListesi s={sonuclar} b={b} onAc={ac} /> : null}
+        {durum.tur === "kart" && sonuclar ? (
+          <div>
+            <Button variant="ghost" size="lg" onClick={() => setDurum({ tur: "liste" })} data-sonuclara-don="">
+              <ArrowLeft size={18} aria-hidden="true" />
+              {m.adlaSonucaDon}
+            </Button>
+          </div>
+        ) : null}
         {durum.tur === "kart" ? <Kart kart={durum.kart} b={b} katalogYonet={katalogYonet} kdvKodlu={kdvKodlu} onCesit={ac} /> : null}
       </div>
       <section className="flex flex-col gap-2" data-son-okutulanlar="">
@@ -194,6 +273,46 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
   );
 }
 
+/** Ad aramasının sonucu: ürün başına satır (ad, renk ve ebat, kod, fiyat, son bilinen stok); dokununca kart açılır */
+function SonucListesi({ s, b, onAc }: { s: Sonuclar; b: Bicim; onAc: (id: number) => void }) {
+  const m = urunMetinleri(b.dil);
+  if (s.urunler.length === 0)
+    return (
+      <div className="flex flex-col gap-1 rounded-card bg-sunken px-4 py-4" data-adla-yok="">
+        <p className="text-base font-semibold text-ink">{m.adlaYok}</p>
+        <p className="text-sm break-words text-ink-soft">{m.adlaYokAciklama(s.q)}</p>
+      </div>
+    );
+  return (
+    <section className="flex flex-col gap-2" data-adla-sonuclar={s.urunler.length}>
+      <p className="text-sm text-ink-mute">{m.adlaSonuc(s.urunler.length, s.fazla)}</p>
+      <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line">
+        {s.urunler.map(({ urun: u, stok }) => (
+          <li key={u.id}>
+            <button
+              type="button"
+              className="grid min-h-12 w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 px-4 py-2 text-left hover:bg-sunken"
+              onClick={() => onAc(u.id)}
+              data-adla-sonuc={u.id}
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium break-words text-ink">{u.ad}</span>
+                <Nitelikler n={u.nitelikler} />
+                <span className="text-xs break-all text-ink-mute">{u.barkod ?? (u.sku ? `${m.skuKisa} ${skuGosterimi(u.sku)}` : "")}</span>
+                <StokBilgisi stok={stok} birim={u.satisBirimi} b={b} kisa />
+              </span>
+              <span className="flex flex-col items-end gap-1 text-right">
+                <Fiyat fiyat={u.fiyat} liste={u.listeFiyati} b={b} className="flex-col items-end gap-0" />
+                {u.aktif ? null : <DurumRozeti aktif={u.aktif} arsivlendi={u.arsivlendi} dil={b.dil} />}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b: Bicim; katalogYonet: boolean; kdvKodlu: boolean; onCesit: (id: number) => void }) {
   const m = urunMetinleri(b.dil);
   const u = kart.urun;
@@ -208,7 +327,7 @@ function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-lg font-semibold break-words text-ink">{u.ad}</h2>
           <Nitelikler n={u.nitelikler} />
-          <span className="text-xs break-all text-ink-mute">{[u.barkod, u.sku ? `${m.skuKisa} ${u.sku}` : null, u.vergiKodu ? `${kdvKodlu ? m.sutun.vergi : m.kdv.kisa} ${kdvKoduGosterimi(u.vergiKodu, kdvKodlu, b.dil)}` : null].filter(Boolean).join(" · ")}</span>
+          <span className="text-xs break-all text-ink-mute">{[u.barkod, u.sku ? `${m.skuKisa} ${skuGosterimi(u.sku)}` : null, u.vergiKodu ? `${kdvKodlu ? m.sutun.vergi : m.kdv.kisa} ${kdvKoduGosterimi(u.vergiKodu, kdvKodlu, b.dil)}` : null].filter(Boolean).join(" · ")}</span>
         </div>
         <DurumRozeti aktif={u.aktif} arsivlendi={u.arsivlendi} dil={b.dil} />
       </div>

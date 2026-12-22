@@ -6,6 +6,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
 import { csvCoz, dosyaTuru, ICE_DOSYA_EN_COK, iceDosyaAdi, metinCoz, type OkunanTablo } from "@/lib/perakende/ice-aktarma-dosya";
+import { skuGosterimi } from "@/lib/perakende/katalog";
 import {
   dosyaCihazi,
   dosyaCihaziMi,
@@ -41,6 +42,7 @@ import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
 
 import { geriArsivlenenOku } from "./geri-arsivlenen";
+import { noktasizSku } from "./urun-arama";
 import {
   BELGE_YOK,
   belgeEtiketi,
@@ -190,7 +192,8 @@ async function dosyaOlaylari(ex: Exec, belgeId: number, cihaz: string) {
  * Planın bağlamı: dosyanın barkodlarının ve stok kodlarının ürünleri (şubenin kataloğu, arşivdeki dahil), belgedeki ürün
  * toplamları (bütün olaylar ve bu dosyanınkiler dışındakiler), bölüm sayımının kapsamı, dosyanın önceden yazılmış olayları.
  * Barkod önce tam eşitlikle; tam tutmayan barkod denk biçimiyle (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E) ve
- * yalnız tek ürün çıkarsa o ürüne bağlanır (`denkBul`; telefonun okutmasıyla aynı kural). Geri alınan içe aktarmanın ürünü
+ * yalnız tek ürün çıkarsa o ürüne bağlanır (`denkBul`; telefonun okutmasıyla aynı kural). Stok kodu da önce tam eşitlikle,
+ * sonra ekrandaki yazımıyla (sondaki nokta sayılmaz). Geri alınan içe aktarmanın ürünü
  * tanınmaz: satırı bilinmeyen sayılır ve önizlemede görünür
  */
 async function baglamOku(ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[], dosyaOzeti: string, simdi: Date): Promise<SayimPlanBaglami> {
@@ -209,6 +212,18 @@ async function baglamOku(ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[
   const denkDegerler = [...new Set(denkAranan.flatMap(barkodDenkleri))];
   const denkler = new Map(taninan(await partili(denkDegerler, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.barkod, p))))).map((r) => [r.barkod!, r]));
   const skulu = taninan(await partili(skular, (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(u.sku, p)))));
+  const skuyla = new Map(skulu.map((r) => [r.sku!, r]));
+  // Tam tutmayan stok kodu ekrandaki yazımıyla (sondaki nokta sayılmaz) ve yalnız tek ürün çıkarsa eşlenir (`koduylaBul` gibi)
+  const noktasizAranan = skular.filter((x) => !skuyla.has(x));
+  const noktasizlar = new Map<string, (typeof skulu)[number] | null>();
+  for (const r of taninan(await partili([...new Set(noktasizAranan.map(skuGosterimi))], (p) => ex.select(alanlar).from(u).where(and(eq(u.branchId, b.branchId), inArray(noktasizSku(u.sku), p)))))) {
+    const kod = skuGosterimi(r.sku!);
+    noktasizlar.set(kod, noktasizlar.has(kod) ? null : r);
+  }
+  for (const x of noktasizAranan) {
+    const r = noktasizlar.get(skuGosterimi(x));
+    if (r) skuyla.set(x, r);
+  }
   const toplamlar = await ex
     .select({
       urunId: o.urunId,
@@ -227,7 +242,7 @@ async function baglamOku(ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[
   }
   return {
     barkodla,
-    skuyla: new Map(skulu.filter((r) => r.sku).map((r) => [r.sku!, urun(r)])),
+    skuyla: new Map([...skuyla].map(([kod, r]) => [kod, urun(r)])),
     mevcut: new Map(toplamlar.map((r) => [r.urunId!, { toplam: Number(r.toplam), baska: Number(r.baska) }])),
     kapsam: b.kapsam === "bolum" ? (b.kapsamKategoriler ?? []) : null,
     oncekiler: new Map(onceki.asillar.map((a) => [a.id, onceki.geriAlinmis.has(a.id)])),

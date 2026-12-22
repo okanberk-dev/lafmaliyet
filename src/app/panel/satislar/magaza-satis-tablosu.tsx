@@ -11,7 +11,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { keepScroll } from "@/components/ui/filters";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
-import { ALT_BIRIM } from "@/lib/perakende/katalog";
+import { ALT_BIRIM, skuGosterimi } from "@/lib/perakende/katalog";
 import type { BagsizSatir, CesitSatiri } from "@/lib/perakende/satis-gruplari";
 import { magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
 import { miktarMetni } from "@/lib/perakende/urun-ekrani";
@@ -65,7 +65,7 @@ export function MagazaSatisTablosu({
       satirlar: cesitler.map((c) => ({
         key: `u${c.id}`,
         ad: c.ad,
-        alt: [c.nitelik, c.sku ? `${m.skuKisa} ${c.sku}` : ""].filter(Boolean).join(" · "),
+        alt: [c.nitelik, c.sku ? `${m.skuKisa} ${skuGosterimi(c.sku)}` : ""].filter(Boolean).join(" · "),
         qty: c.qty,
         revenue: c.revenue,
         elle: null,
