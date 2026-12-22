@@ -10,6 +10,7 @@ import { isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { ALL_BRANCHES, silinenAdi, silinmis, tillBranches } from "@/lib/branches";
 import { dateTimeTR, num } from "@/lib/format";
 import { subesizKalamaz } from "@/lib/perakende/magaza-yetkileri";
+import { hesapKapsami } from "@/lib/yonetici-kapsami";
 import { KONSOL_YONETICILER_YOLU, panelden } from "@/lib/yonetim-host";
 import { requireAdmin } from "@/server/auth/dal";
 import { appUrl, isPendingInvite, MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
@@ -133,6 +134,8 @@ async function UsersContent() {
           invite: isPendingInvite(u.passwordHash) ? (live.has(u.id) ? "pending" : "expired") : "none",
           liveLink: live.get(u.id) ?? null,
           anaAdmin: isAnaAdminEmail(u.email),
+          // Yöneticinin gördüğü şubeler, salt okunur (konsolda değişir)
+          kapsam: hesapKapsami({ role: u.role, branchScoped: u.branchScoped, asil: isAnaAdminEmail(u.email) }, u.subeKimlikleri, all),
         }))}
       />
       <RolesCard twoFactorRequired={twoFactor} />

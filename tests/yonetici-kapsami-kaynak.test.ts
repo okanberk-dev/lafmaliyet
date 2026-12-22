@@ -83,8 +83,8 @@ test("T6: tam kütük okuması (listBranchesTam) her çağrıda işaretli", () =
   }
 });
 
-test("T7: bayrağı kapatan yazım (branchScoped: false) yalnız izinli yerde (I5)", () => {
-  const IZINLI = new Set<string>(["src/server/db/schema/temel.ts"]);
+test("T7: bayrağı kapatan yazım (branchScoped: false) yalnız izinli yerde (I5): şema varsayılanı ve yöneticiliği almak", () => {
+  const IZINLI = new Set<string>(["src/server/db/schema/temel.ts", "src/server/actions/settings.ts"]);
   const yazan = KOKLER.flatMap((k) => dosyalar(root, k)).filter((f) => /branchScoped: false|branch_scoped = false/.test(oku(f)));
   assert.deepEqual(
     yazan.filter((f) => !IZINLI.has(f)),
@@ -127,4 +127,40 @@ test("bekleyen listeleri gerçek: listedeki her dosya hâlâ var ve sayı günce
     [],
     "sarılmış eylemi BEKLEYEN_TUTUCU'dan çıkarın",
   );
+});
+
+// ---------------------------------------------------------------- Konsol: seçim sessizce "Bütün şubeler" olmaz (S3, S4)
+
+test("konsol: yönetici açan ve yöneticilik veren her pencere şubeleri sorar; seçilmeden gönderilmez", () => {
+  const y = oku("src/app/yonetim/(konsol)/yoneticiler/yoneticiler-client.tsx");
+  const w = oku("src/components/konsol-sihirbaz/yonetici-ekle.tsx");
+  // Yönetici ekle, Yöneticilik ver ve sihirbaz boş seçimle başlar
+  assert.equal((y.match(/useState<KapsamTaslagi>\(BOS_KAPSAM_TASLAGI\)/g) ?? []).length, 2);
+  assert.equal((w.match(/useState<KapsamTaslagi>\(BOS_KAPSAM_TASLAGI\)/g) ?? []).length, 1);
+  assert.match(y, /form="yonetici-ekle" disabled=\{!secim\}/);
+  assert.match(y, /<Button disabled=\{!aday \|\| !secim\}/);
+  assert.match(w, /izinliAdim\(\[kisiTamam, kapsam !== null, girisTamam\]\)/);
+  // Yönetici hesabı yazan her çağrı seçimi gönderir
+  for (const [f, src] of [["yoneticiler-client", y], ["yonetici-ekle", w]] as const)
+    for (const m of src.matchAll(/mode: "(?:password|invite)", name:[^\n]*role: "admin"[^\n]*/g)) assert.match(m[0], /\bkapsam\b/, `${f}: ${m[0].slice(0, 80)}`);
+  // Boş seçimde klavye alana girebilir
+  assert.match(oku("src/components/ui/segmented.tsx"), /tabIndex=\{on \|\| \(secimsiz && i === 0\) \? 0 : -1\}/);
+});
+
+test("konsol: şubenin sayfasında yöneticileri; yeni yönetici yalnız davetle ve yalnız bu şubeyle; kapatma uyarısı", () => {
+  const sayfa = oku("src/app/yonetim/(konsol)/sube/[id]/page.tsx");
+  const kart = oku("src/app/yonetim/(konsol)/sube/[id]/sube-yoneticileri.tsx");
+  const eylem = oku("src/server/actions/yonetici-kapsami.ts");
+  assert.ok(sayfa.indexOf("<SubeninYoneticileri") > sayfa.indexOf("<KasaProgramiKarti") && sayfa.indexOf("<SubeninYoneticileri") < sayfa.indexOf('id="kapatma-silme"'), "ızgaradan sonra, kapatma ve silmeden önce");
+  assert.ok(sayfa.indexOf("branch.deletedAt") < sayfa.indexOf("<SubeninYoneticileri"), "Silinenler'deki şubede yok");
+  assert.match(eylem, /mode: "invite", name: kisi\.name, email: kisi\.email, role: "admin", active: true, branchId: null, kapsam: \{ tur: "secili", subeler: \[sube\.id\] \}/);
+  // Bütün eylemler tek gövdeden: kapı, parola, kilitli satır, oturum sürümü
+  assert.equal((eylem.match(/requireAnaAdmin\("yoneticiKapsami"\)/g) ?? []).length, 2);
+  assert.match(eylem, /sessionVersion: sql`\$\{s\.users\.sessionVersion\} \+ 1`/);
+  assert.match(eylem, /\{ branchId: null \},/, "işlem geçmişi satırı şubesiz");
+  // Son şube çıkarılmaz: erişimi kapatma önerilir
+  assert.match(kart, /setSoru\(\{ tur: son \? "kapat" : "cikar", u \}\)/);
+  assert.match(kart, /setUserActive\(u\.id, false, confirm\)/);
+  for (const f of ["src/app/yonetim/(konsol)/sube/[id]/sube-islemleri.tsx", "src/components/konsol-sihirbaz/sube-kapat.tsx"]) assert.match(oku(f), /kapananSubeUyarisi\(/, f);
+  for (const f of ["src/app/yonetim/(konsol)/sube/[id]/sube-yoneticileri.tsx", "src/components/yonetici-kapsami/kapsam-alani.tsx", "src/components/yonetici-kapsami/rozetler.tsx"]) assert.doesNotMatch(oku(f), /[–—]/, f);
 });

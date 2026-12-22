@@ -451,3 +451,107 @@ test("U9 canOpenFor: kayıtlı yollar sınıfına göre, kayıtsız yol kapsaml�
     assert.ok(["sube", "isletme", "kendi", "genel"].includes(sinif));
   }
 });
+
+// ---------------------------------------------------------------- S3, S4: konsoldaki seçim, rozetler ve onaylar
+
+import { ASIL_ADRES_KAYNAGI_METNI, asilAdresKaynagi } from "../src/lib/asil-yonetici";
+import {
+  BOS_KAPSAM_TASLAGI,
+  BUTUN_SUBELER,
+  hesapKapsami,
+  KAPSAM_ALANI,
+  kapanacakBaglanti,
+  kapananSubeUyarisi,
+  kapsamaSatiri,
+  kapsamDaralir,
+  kapsamOnayi,
+  kapsamRozetleri,
+  kapsamSecimiAdi,
+  kapsamSecimiOf,
+  kapsamTaslagi,
+  sinirlamaGovdesi,
+  subedenCikarmaGovdesi,
+  subesizKalan,
+  taslakSecimi,
+  tekAcikSubesiOlanlar,
+  type HesapKapsami,
+  type KapsamSecimi,
+} from "../src/lib/yonetici-kapsami";
+
+const K3 = [
+  { id: "tuzla", name: "Tuzla", active: true, sortOrder: 1, currency: "TRY", deletedAt: null },
+  { id: "marina", name: "Marina", active: true, sortOrder: 2, currency: "TRY", deletedAt: null },
+  { id: "bodrum", name: "Bodrum", active: false, sortOrder: 3, currency: "TRY", deletedAt: null },
+  { id: "kenya", name: "Kenya", active: true, sortOrder: 4, currency: "KES", deletedAt: null },
+  { id: "silinen", name: "Silinen", active: false, sortOrder: 5, currency: "TRY", deletedAt: new Date() },
+] as const;
+const sec = (...subeler: string[]): KapsamSecimi => ({ tur: "secili", subeler });
+const TUM: KapsamSecimi = { tur: "tum" };
+const yonetici = { role: "admin", branchScoped: true, asil: false };
+
+test("hesapKapsami: sınırlı yönetici şubeleriyle (sıralı, silinen düşer); asıl ve yönetici olmayan null; rozetler", () => {
+  assert.equal(hesapKapsami({ ...yonetici, asil: true }, ["tuzla"], K3), null, "asıl yöneticide seçim yok");
+  assert.equal(hesapKapsami({ ...yonetici, role: "manager", branchScoped: false }, null, K3), null);
+  assert.deepEqual(hesapKapsami({ ...yonetici, branchScoped: false }, null, K3), { tur: "tum" });
+  const k = hesapKapsami(yonetici, ["silinen", "marina", "tuzla"], K3) as HesapKapsami;
+  assert.deepEqual(kapsamSecimiOf(k), sec("tuzla", "marina"));
+  assert.deepEqual(kapsamTaslagi(k), { tur: "secili", subeler: ["tuzla", "marina"] });
+  assert.deepEqual(kapsamTaslagi(null), BOS_KAPSAM_TASLAGI);
+  assert.deepEqual(kapsamRozetleri({ tur: "tum" }), [{ metin: BUTUN_SUBELER, tur: "tum" }]);
+  assert.deepEqual(kapsamRozetleri(k), [{ metin: "Tuzla · Marina", tur: "sube" }]);
+  const dort = hesapKapsami(yonetici, ["tuzla", "marina", "bodrum", "kenya"], K3) as HesapKapsami;
+  assert.deepEqual(kapsamRozetleri(dort).map((r) => r.metin), ["Tuzla · Marina · Bodrum", "+1"]);
+  assert.deepEqual(kapsamRozetleri(hesapKapsami(yonetici, ["bodrum"], K3)!).map((r) => r.metin), ["Bodrum", "Açık şubesi yok"]);
+  assert.deepEqual(kapsamRozetleri(hesapKapsami(yonetici, [], K3)!).map((r) => r.metin), ["Açık şubesi yok"], "boş liste bütün şubeler değildir");
+});
+
+test("Gördüğü şubeler alanı: başta seçim yok, seçilmeden gönderilmez; kapsama satırı eksik şubeyi söyler", () => {
+  assert.deepEqual(taslakSecimi(BOS_KAPSAM_TASLAGI, K3), { secim: null, hata: KAPSAM_ALANI.SECIN });
+  assert.deepEqual(taslakSecimi({ tur: "tum", subeler: ["tuzla"] }, K3), { secim: TUM, hata: null });
+  assert.deepEqual(taslakSecimi({ tur: "secili", subeler: [] }, K3), { secim: null, hata: "En az bir şube seçin" });
+  assert.deepEqual(taslakSecimi({ tur: "secili", subeler: ["marina", "tuzla"] }, K3), { secim: sec("tuzla", "marina"), hata: null });
+  assert.equal(taslakSecimi({ tur: "secili", subeler: ["tuzla", "kenya"] }, K3).secim, null, "yurt dışı şubesi yalnız tek başına");
+  assert.equal(kapsamaSatiri(["tuzla", "marina", "bodrum"], K3), KAPSAM_ALANI.GENEL_ACIK);
+  assert.equal(kapsamaSatiri(["tuzla"], K3), "İşletme geneli ekranlar kapalı kalır: Marina ve Bodrum seçili değil.");
+});
+
+test("daraltma: kapanacak bağlantı sayısı yalnız yeni kümenin dışından; genişletmede sıfır", () => {
+  assert.equal(kapsamDaralir(TUM, sec("tuzla")), true);
+  assert.equal(kapsamDaralir(sec("tuzla"), TUM), false);
+  assert.equal(kapsamDaralir(sec("tuzla"), sec("tuzla", "marina")), false);
+  assert.equal(kapsamDaralir(sec("tuzla", "marina"), sec("marina")), true);
+  const sayilar = { tuzla: 1, marina: 2, kenya: 4, "": 8 };
+  assert.equal(kapanacakBaglanti(sayilar, TUM, sec("tuzla"), K3), 14, "marina, kenya ve şubesiz hesaplar");
+  assert.equal(kapanacakBaglanti(sayilar, TUM, sec("tuzla", "marina", "bodrum"), K3), 4, "bütün Türk lirası şubeleri: şubesiz hesap kalır");
+  assert.equal(kapanacakBaglanti(sayilar, sec("tuzla"), sec("tuzla", "marina"), K3), 0);
+  assert.equal(kapanacakBaglanti(sayilar, sec("tuzla"), TUM, K3), 0);
+});
+
+test("onay metinleri: genişletme tehlike tonunda; daraltma şubeyi ve kapanan bağlantıyı söyler; son şube", () => {
+  assert.equal(kapsamSecimiAdi(TUM, K3), "Bütün şubeler");
+  assert.equal(kapsamSecimiAdi(sec("marina", "tuzla"), K3), "Tuzla ve Marina");
+  const genis = kapsamOnayi("Nehir", TUM, K3, 0);
+  assert.deepEqual([genis.baslik, genis.dugme, genis.tehlike], ["Bütün şubeleri görsün mü?", "Bütün şubeleri ver", true]);
+  assert.equal(kapsamOnayi("Nehir", sec("tuzla"), K3, 0).govde, "Nehir yalnız Tuzla şubesini görecek. Açık oturumları kapanır, yeniden giriş yapar.");
+  assert.match(kapsamOnayi("Nehir", sec("tuzla", "marina"), K3, 3).govde, /yalnız Tuzla ve Marina şubelerini görecek\..* 3 davet ya da parola bağlantısı da kapanır/);
+  assert.equal(subedenCikarmaGovdesi("Nehir", "Marina", ["Tuzla"], 0), "Nehir artık Marina şubesini görmeyecek; öbür şubesi (Tuzla) kalır. Açık oturumları kapanır.");
+  assert.match(sinirlamaGovdesi("Nehir", "Marina", 1), /^Nehir şu an bütün şubeleri görüyor\. Onaylarsanız yalnız Marina şubesini görecek;.* 1 davet/);
+  assert.deepEqual(subesizKalan(sec("tuzla", "marina"), "marina", K3), sec("tuzla"));
+  assert.equal(subesizKalan(sec("tuzla"), "tuzla", K3), null, "son şube çıkarılmaz");
+  assert.equal(subesizKalan(sec("tuzla", "bodrum"), "tuzla", K3), null, "açık şubesi kalmıyorsa da çıkarılmaz");
+});
+
+test("şube kapanınca giriş yapamayacak yöneticiler: etkin ve başka açık şubesi olmayanlar", () => {
+  const y = (name: string, ids: string[], active = true) => ({ name, active, kapsam: hesapKapsami(yonetici, ids, K3) });
+  const liste = [y("Nehir", ["tuzla", "bodrum"]), y("Lale", ["tuzla", "marina"]), y("Pasif", ["tuzla"], false), { name: "Genel", active: true, kapsam: { tur: "tum" as const } }, { name: "Asıl", active: true, kapsam: null }];
+  assert.deepEqual(tekAcikSubesiOlanlar(liste, "tuzla"), ["Nehir"]);
+  assert.equal(kapananSubeUyarisi([]), null);
+  assert.match(kapananSubeUyarisi(["Nehir"])!, /Nehir adlı yöneticinin tek açık şubesi: şube kapanınca bu yönetici giriş yapamaz/);
+  assert.match(kapananSubeUyarisi(["Nehir", "Lale"])!, /Nehir ve Lale adlı yöneticilerin/);
+});
+
+test("asıl yöneticinin adresi nereden okunuyor: değişken varsa ortam, yoksa ya da geçersizse kodun varsayılanı", () => {
+  assert.equal(asilAdresKaynagi({ LADMIN_ANA_ADMIN: "asil@ornek.com" }), "ortam");
+  for (const env of [{}, { LADMIN_ANA_ADMIN: " " }, { LADMIN_ANA_ADMIN: "adres-degil" }]) assert.equal(asilAdresKaynagi(env), "varsayilan");
+  assert.doesNotMatch(Object.values(ASIL_ADRES_KAYNAGI_METNI).join(" "), /@/, "adresin kendisi yazılmaz");
+});

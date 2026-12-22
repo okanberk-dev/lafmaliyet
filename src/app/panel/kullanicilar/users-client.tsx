@@ -22,6 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
+import { KapsamRozetleri } from "@/components/yonetici-kapsami/rozetler";
 import { twoFactorRequiredFor, twoFactorResetTextFor } from "@/lib/admin-security";
 import { ASIL_EPOSTA_SABIT, ASIL_YONETICI, YONETICI_KONSOLDA, YONETICI_ROLU_KAPALI } from "@/lib/asil-yonetici";
 import { seciliKalanlar } from "@/lib/branches";
@@ -31,6 +32,7 @@ import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
 import { ADMIN_ROLE_HINT, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, MANAGER_ROLE_HINT, RETIRED_ROLE_REFUSAL, ROLE_PERMISSIONS, STAFF_ROLE_HINT, type AssignableRole } from "@/lib/roles";
 import { isStepUpError, needsStepUp, STEP_UP_REQUIRED, stepUpChanges, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import { cn } from "@/lib/utils";
+import type { HesapKapsami } from "@/lib/yonetici-kapsami";
 import { createAccessLink } from "@/server/actions/invites";
 import { createUser, deleteUser, resetUserTwoFactor, saveUser, setUserActive, signOutUserEverywhere, unlockUser } from "@/server/actions/settings";
 
@@ -195,6 +197,8 @@ export type UserRow = {
   liveLink: { kind: "invite" | "reset"; until: string } | null;
   /** Asıl yöneticinin hesabı (adresi LADMIN_ANA_ADMIN; sunucuda hesaplanır): satırda "Asıl yönetici" etiketi */
   anaAdmin?: boolean;
+  /** Yöneticinin gördüğü şubeler (salt okunur rozet; konsolda değişir); asıl yöneticide ve öbür rollerde yok */
+  kapsam?: HesapKapsami | null;
 };
 
 type RoleFilter = "all" | Role;
@@ -434,6 +438,7 @@ function UsersList({
                         <Badge tone={u.role === "admin" ? "solid" : "gray"}>{roleLabel(u.role)}</Badge>
                         {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
                         <BranchBadge user={u} />
+                        <KapsamRozetleri kapsam={u.kapsam} />
                         <StatusBadge user={u} />
                         {u.invite === "none" ? <TwoFactorMark on={u.twoFactor} /> : null}
                       </span>
@@ -493,6 +498,7 @@ function UsersList({
                             <Badge tone={u.role === "admin" ? "solid" : "gray"}>{roleLabel(u.role)}</Badge>
                             {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
                             <BranchBadge user={u} />
+                            <KapsamRozetleri kapsam={u.kapsam} />
                           </div>
                           {guardedRow(u) ? (
                             <p className="mt-1 max-w-[16rem]">

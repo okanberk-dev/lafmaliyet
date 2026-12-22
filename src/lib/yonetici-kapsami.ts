@@ -37,7 +37,7 @@ export interface KapsamKisisi {
   anaIsletme: boolean;
 }
 
-type KutukSatiri = Pick<BranchRow, "id" | "name" | "active" | "sortOrder" | "currency" | "deletedAt">;
+export type KutukSatiri = Pick<BranchRow, "id" | "name" | "active" | "sortOrder" | "currency" | "deletedAt">;
 
 // ---------------------------------------------------------------- Kişi ve yüzey
 
@@ -265,6 +265,9 @@ export const KONSOL_METINLERI = {
   SON_SUBE: "Bu, yöneticinin tek şubesi: çıkarmak yerine erişimini kapatın",
   SEEN_DEGISTI: "Bu yöneticinin şubeleri siz bakarken değişti; sayfa yenilendi, yeniden deneyin",
   SECIM_YOK: "Yöneticinin göreceği şubeleri seçin",
+  YALNIZ_YONETICI: "Yalnız yöneticinin şubeleri değiştirilir",
+  /** Pasif yöneticiyi yeniden aktif yapmak: açık şubesi yoksa hesap zaten giriş yapamaz */
+  AKTIF_SUBESIZ: "Bu yöneticinin şubelerinin hepsi kapalı ya da silinmiş: önce Yönetim konsolunda açık bir şube ekleyin",
   BOS: "En az bir şube seçin",
   SUBE_YOK: "Seçilen şubelerden biri bulunamadı; sayfayı yenileyin",
   SILINEN: "Silinen şube seçilemez",
@@ -294,6 +297,217 @@ export function kapsamSecimiDogrula(secim: KapsamSecimi, kutuk: readonly KutukSa
 /** Seçimin parmak izi (konsolun "siz bakarken değişti" denetimi): "tum" ya da sıralı kimlikler */
 export function kapsamParmakIzi(secim: KapsamSecimi): string {
   return secim.tur === "tum" ? "tum" : [...new Set(secim.subeler)].sort().join(",");
+}
+
+// ---------------------------------------------------------------- Hesabın kapsamı (konsol listesi, Kullanıcılar)
+
+/**
+ * Yönetici hesabının gördüğü şubeler, listelerde gösterilen hâliyle: "Bütün şubeler" ya da şubeleri (Silinenler'dekiler
+ * hariç, şube sırasıyla). Asıl yöneticide ve yönetici olmayan hesapta null: rozet ve seçim yok
+ */
+export type HesapKapsami = { tur: "tum" } | { tur: "secili"; subeler: { id: string; name: string; active: boolean }[] };
+
+/** `kimlikler`: hesabın kapsam satırlarının şubeleri (sırasız; Silinenler'deki ve artık olmayan düşer) */
+export function hesapKapsami(u: KapsamHesabi, kimlikler: readonly string[] | null | undefined, kutuk: readonly KutukSatiri[]): HesapKapsami | null {
+  // yönetici-kapsamı: muaf hesabın kendi görünümü (rozet), yetki kararı değil
+  if (u.role !== "admin" || u.asil) return null;
+  if (!u.branchScoped) return { tur: "tum" };
+  const ids = kimlikler ?? [];
+  return { tur: "secili", subeler: sortBranches(kutuk.filter((b) => ids.includes(b.id) && !silinmis(b))).map(({ id, name, active }) => ({ id, name, active })) };
+}
+
+export function kapsamSecimiOf(k: HesapKapsami): KapsamSecimi {
+  return k.tur === "tum" ? { tur: "tum" } : { tur: "secili", subeler: k.subeler.map((b) => b.id) };
+}
+
+/** "Bütün şubeler" */
+export const BUTUN_SUBELER = "Bütün şubeler";
+/** Rozette en çok bu kadar şube adı yazılır, fazlası "+n" */
+const ROZET_ADI = 3;
+
+export interface KapsamRozeti {
+  metin: string;
+  /** tum: nötr; sube: şube adları; fazla: "+n"; kapali: açık şubesi yok, hesap giriş yapamaz */
+  tur: "tum" | "sube" | "fazla" | "kapali";
+}
+
+/** Yönetici satırının rozetleri (konsol › Yöneticiler ve panel › Kullanıcılar aynısını yazar) */
+export function kapsamRozetleri(k: HesapKapsami): KapsamRozeti[] {
+  if (k.tur === "tum") return [{ metin: BUTUN_SUBELER, tur: "tum" }];
+  const adlar = k.subeler.map((b) => b.name);
+  const out: KapsamRozeti[] = [];
+  if (adlar.length) out.push({ metin: adlar.slice(0, ROZET_ADI).join(" · "), tur: "sube" });
+  if (adlar.length > ROZET_ADI) out.push({ metin: `+${adlar.length - ROZET_ADI}`, tur: "fazla" });
+  if (!k.subeler.some((b) => b.active)) out.push({ metin: "Açık şubesi yok", tur: "kapali" });
+  return out;
+}
+
+/** Seçimin adı: "Bütün şubeler" ya da "Tuzla, Marina ve laffogato.net" (onay pencereleri, işlem geçmişi) */
+export function kapsamSecimiAdi(secim: KapsamSecimi, kutuk: readonly KutukSatiri[]): string {
+  if (secim.tur === "tum") return BUTUN_SUBELER;
+  const adlar = sortBranches(kutuk.filter((b) => secim.subeler.includes(b.id))).map((b) => b.name);
+  return adlar.length ? adListesi(adlar, "tr") : "hiçbir şube";
+}
+
+/** Küme daralıyor mu (K21): bütün şubelerden seçililere, ya da önceki şubelerden en az biri çıkıyor */
+export function kapsamDaralir(once: KapsamSecimi, sonra: KapsamSecimi): boolean {
+  if (sonra.tur === "tum") return false;
+  return once.tur === "tum" || once.subeler.some((id) => !sonra.subeler.includes(id));
+}
+
+/** Bekleyen bağlantı sayımında şubesiz hesapların anahtarı */
+export const SUBESIZ_ANAHTAR = "";
+
+/**
+ * Daraltmada kapanacak bekleyen davet ve parola bağlantılarının sayısı (onay penceresi; sunucu aynı kuralla kapatır,
+ * src/server/yonetici-kapsami.ts). `sayilar`: yönetici olmayan hesapların şubesine göre bağlantı sayısı. Yeni kümenin dışındaki
+ * şubelerinki, şubesiz hesaplarınki de yalnız yeni küme bütün Türk lirası şubelerini kapsamıyorsa
+ */
+export function kapanacakBaglanti(sayilar: Readonly<Record<string, number>>, once: KapsamSecimi, sonra: KapsamSecimi, kutuk: readonly KutukSatiri[]): number {
+  if (sonra.tur === "tum" || !kapsamDaralir(once, sonra)) return 0;
+  const ortak = anaIsletmeyiKapsar(sonra.subeler, kutuk);
+  return Object.entries(sayilar).reduce((n, [sube, kac]) => n + ((sube === SUBESIZ_ANAHTAR ? ortak : sonra.subeler.includes(sube)) ? 0 : kac), 0);
+}
+
+// ---------------------------------------------------------------- "Gördüğü şubeler" alanı ve onayları (konsol)
+
+/** Alanın hâli: başta hiçbiri seçili değil (sessizce bütün şubelere açılan yönetici olmasın) */
+export interface KapsamTaslagi {
+  tur: "" | "tum" | "secili";
+  subeler: readonly string[];
+}
+
+export const BOS_KAPSAM_TASLAGI: KapsamTaslagi = { tur: "", subeler: [] };
+
+/** Alanın metinleri (konsol, yalnız Türkçe) */
+export const KAPSAM_ALANI = {
+  ETIKET: "Gördüğü şubeler",
+  SECILI: "Seçili şubeler",
+  SECIN: "Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün?",
+  TUM_IPUCU: "Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür.",
+  SECILI_IPUCU: "Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez.",
+  TL_GRUBU: "Türk lirası şubeleri",
+  YURT_DISI_GRUBU: "Yurt dışı şubeleri",
+  GENEL_ACIK: "İşletme geneli ekranlar (ürün kataloğu, tedarikçiler, cari, vergi, nakit planı) açık: Türk lirası şubelerinin hepsi seçili.",
+  DEGISTIR: "Şubeleri değiştir",
+  KAYDET: "Şubeleri kaydet",
+} as const;
+
+/** Taslağın seçimi ve hatası: seçim geçerliyse gönderilebilir (sunucu aynı kuralı yeniden denetler) */
+export function taslakSecimi(t: KapsamTaslagi, kutuk: readonly KutukSatiri[]): { secim: KapsamSecimi; hata: null } | { secim: null; hata: string } {
+  if (t.tur === "") return { secim: null, hata: KAPSAM_ALANI.SECIN };
+  const secim: KapsamSecimi = t.tur === "tum" ? { tur: "tum" } : { tur: "secili", subeler: t.subeler };
+  const r = kapsamSecimiDogrula(secim, kutuk);
+  if (!r.ok) return { secim: null, hata: r.hata };
+  return { secim: secim.tur === "tum" ? secim : { tur: "secili", subeler: r.subeler }, hata: null };
+}
+
+/** Hesabın bugünkü şubelerinden alanın başlangıcı */
+export function kapsamTaslagi(k: HesapKapsami | null | undefined): KapsamTaslagi {
+  if (!k) return BOS_KAPSAM_TASLAGI;
+  return k.tur === "tum" ? { tur: "tum", subeler: [] } : { tur: "secili", subeler: k.subeler.map((b) => b.id) };
+}
+
+/** Seçili şubelerin altındaki satır: işletme geneli ekranlar açık mı, kapalıysa hangi şube eksik */
+export function kapsamaSatiri(subeler: readonly string[], kutuk: readonly KutukSatiri[]): string {
+  if (anaIsletmeyiKapsar(subeler, kutuk)) return KAPSAM_ALANI.GENEL_ACIK;
+  const eksik = eksikAnaIsletmeSubeleri(subeler, kutuk).map((b) => b.name);
+  return eksik.length ? `İşletme geneli ekranlar kapalı kalır: ${adListesi(eksik, "tr")} seçili değil.` : "İşletme geneli ekranlar kapalı kalır.";
+}
+
+/** "yalnız Tuzla şubesini", "yalnız Tuzla ve Marina şubelerini" */
+export function yalnizSubeleri(secim: KapsamSecimi, kutuk: readonly KutukSatiri[]): string {
+  if (secim.tur === "tum") return "bütün şubeleri";
+  return `yalnız ${kapsamSecimiAdi(secim, kutuk)} ${secim.subeler.length === 1 ? "şubesini" : "şubelerini"}`;
+}
+
+/** Daraltmada kapanan bağlantıların cümlesi (K21); kapanan yoksa boş */
+export function kapananBaglantiCumlesi(kac: number): string {
+  return kac ? `Artık görmeyeceği şubelerin hesaplarına açılmış ${kac} davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.` : "";
+}
+
+/** Şubeleri değiştirmenin onay penceresi: genişletme (bütün şubeler) tehlike tonunda */
+export function kapsamOnayi(ad: string, sonra: KapsamSecimi, kutuk: readonly KutukSatiri[], kapanan: number): { baslik: string; govde: string; dugme: string; tehlike: boolean } {
+  if (sonra.tur === "tum")
+    return {
+      baslik: "Bütün şubeleri görsün mü?",
+      govde: `${ad} bütün şubeleri ve işletme geneli ekranları görecek; başka işletmelerin şubeleri de buna dahil. Açık oturumları kapanır.`,
+      dugme: "Bütün şubeleri ver",
+      tehlike: true,
+    };
+  return {
+    baslik: `${ad}: şubeleri değişsin mi?`,
+    govde: [`${ad} ${yalnizSubeleri(sonra, kutuk)} görecek. Açık oturumları kapanır, yeniden giriş yapar.`, kapananBaglantiCumlesi(kapanan)].filter(Boolean).join(" "),
+    dugme: KAPSAM_ALANI.KAYDET,
+    tehlike: false,
+  };
+}
+
+// ---------------------------------------------------------------- Şubenin yöneticileri (konsol › Şubeler › şube)
+
+/** Şube sayfasının okuduğu yönetici: listedeki satırın kapsamı ve etkinliği (asıl yöneticide `kapsam` null) */
+type SubeninYoneticisi = { name: string; active: boolean; kapsam?: HesapKapsami | null };
+
+/** Şubenin kapanınca giriş yapamayacak yöneticileri: etkin, şubelerle sınırlı ve bu şubeden başka açık şubesi yok */
+export function tekAcikSubesiOlanlar(yoneticiler: readonly SubeninYoneticisi[], subeId: string): string[] {
+  return yoneticiler
+    .filter((y) => y.active && y.kapsam?.tur === "secili" && y.kapsam.subeler.some((b) => b.id === subeId) && !y.kapsam.subeler.some((b) => b.active && b.id !== subeId))
+    .map((y) => y.name);
+}
+
+/** Şubeyi kapatma pencerelerinin uyarısı */
+export function kapananSubeUyarisi(adlar: readonly string[]): string | null {
+  if (!adlar.length) return null;
+  return adlar.length === 1
+    ? `Bu şube ${adlar[0]} adlı yöneticinin tek açık şubesi: şube kapanınca bu yönetici giriş yapamaz.`
+    : `Bu şube ${adListesi(adlar, "tr")} adlı yöneticilerin tek açık şubesi: şube kapanınca bu yöneticiler giriş yapamaz.`;
+}
+
+/** Şube çıkarılınca kapsamın geri kalanı; açık şubesi kalmıyorsa null (son şube çıkarılmaz, K11) */
+export function subesizKalan(secim: KapsamSecimi, subeId: string, kutuk: readonly KutukSatiri[]): KapsamSecimi | null {
+  if (secim.tur === "tum") return secim;
+  const kalan = secim.subeler.filter((id) => id !== subeId);
+  return acikKapsamSubeleri(kalan, kutuk).length ? { tur: "secili", subeler: kalan } : null;
+}
+
+/** Şubeler › şube › "Şubenin yöneticileri"nin metinleri (konsol, yalnız Türkçe) */
+export const SUBENIN_YONETICILERI = {
+  BASLIK: "Şubenin yöneticileri",
+  ACIKLAMA: "Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür.",
+  BOS: "Bu şubeyle sınırlı yönetici yok.",
+  EKLE: "Yönetici ekle",
+  VAR_OLAN: "Var olan yöneticiye bu şubeyi ekle",
+  CIKAR: "Bu şubeden çıkar",
+  SINIRLA: "Yalnız bu şubeyle sınırla",
+  KAPALI: "Kapalı şubeye yeni yönetici eklenmez; önce şubeyi açın.",
+  EKLENEBILIR_YOK: "Şubelerle sınırlı başka yönetici yok. Bütün şubeleri gören bir yöneticiyi bu şubeyle sınırlamak için listedeki 'Yalnız bu şubeyle sınırla'yı kullanın.",
+  YABANCI: "Yurt dışı şubesi yalnız tek başına verilebilir.",
+  SON_BASLIK: "Bu, yöneticinin tek şubesi",
+  SON_GOVDE:
+    "Son şube çıkarılırsa hesap hiçbir şubeyi görmez; boş bir şube listesi hiçbir zaman 'bütün şubeler' sayılmaz. Hesap kullanılmayacaksa erişimini kapatın; başka şubeye geçecekse önce o şubeyi ekleyin.",
+  ERISIMI_KAPAT: "Erişimi kapat",
+  ZATEN_GORUYOR: "Bu yönetici bütün şubeleri zaten görüyor",
+  ZATEN_SINIRLI: "Bu yönetici zaten şubelerle sınırlı; şubelerini listeden değiştirin",
+} as const;
+
+/** "Bu şubeden çıkar" onayının gövdesi */
+export function subedenCikarmaGovdesi(ad: string, sube: string, oburleri: readonly string[], kapanan: number): string {
+  return [
+    `${ad} artık ${sube} şubesini görmeyecek; öbür ${oburleri.length === 1 ? "şubesi" : "şubeleri"} (${oburleri.join(", ")}) kalır. Açık oturumları kapanır.`,
+    kapananBaglantiCumlesi(kapanan),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** "Yalnız bu şubeyle sınırla" onayının gövdesi */
+export function sinirlamaGovdesi(ad: string, sube: string, kapanan: number): string {
+  return [
+    `${ad} şu an bütün şubeleri görüyor. Onaylarsanız yalnız ${sube} şubesini görecek; öbür şubeler ve işletme geneli ekranlar ona kapanır. Açık oturumları kapanır.`,
+    kapananBaglantiCumlesi(kapanan),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 // ---------------------------------------------------------------- Panel metinleri (tr, en)

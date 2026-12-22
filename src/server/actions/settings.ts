@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { linkAccessInfo, type AccessInfo } from "@/app/panel/kullanicilar/access";
-import { asilAdresRet, asilHesapRet, yoneticiDuzenlemeIsi, yoneticiHesabi } from "@/lib/asil-yonetici";
+import { asilAdresRet, asilHesapRet, isAnaAdminEmail, yoneticiDuzenlemeIsi, yoneticiHesabi } from "@/lib/asil-yonetici";
 import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "@/lib/constants";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
@@ -15,9 +15,10 @@ import { ASSIGNABLE_ROLES, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, R
 import { linkedDeleteText } from "@/lib/staff-link";
 import { subesizHesapRet } from "@/lib/perakende/magaza-yetkileri";
 import { needsStepUp, stepUpWhat, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
+import { kapsamliHesapMi, kapsamliYoneticiSubesiz, kapsamSecimiAdi, KONSOL_METINLERI } from "@/lib/yonetici-kapsami";
 import { accessMailHandle } from "@/server/auth/access-handle";
 import { hashPassword, passwordProblem } from "@/server/auth/password";
-import { getYonetimUser, requireAdmin, requireAnaAdmin, startSession } from "@/server/auth/dal";
+import { getYonetimUser, kapsamSatirlari, requireAdmin, requireAnaAdmin, startSession } from "@/server/auth/dal";
 import { requireStepUp } from "@/server/auth/step-up";
 import { appUrl, INVITE_PASSWORD_HASH, TOKEN_HOURS } from "@/server/auth/tokens";
 import { expireUserTokens, issueUserToken } from "@/server/auth/user-tokens";
@@ -26,6 +27,7 @@ import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
 import { listsWithEmail } from "@/server/notify/recipients";
 import { applySettingChange, removeSettingVersion, restoreSettingVersions, type VersionSnapshot } from "@/server/setting-versions";
+import { gecerliKapsam, kapsamSatirlariniYaz, zKapsamSecimi } from "@/server/yonetici-kapsami";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zSettingEffective, zText } from "./util";
@@ -333,6 +335,12 @@ const roleWord = (role: Role) => ROLES[role].toLocaleLowerCase("tr-TR");
 /** Müdürün şubesi seçilmeden kayıt */
 const MANAGER_BRANCH_REQUIRED = "Müdürün şubesini seçin: müdür yalnız kendi şubesini yönetir";
 
+/** Şubelerle sınırlı yöneticinin açık şubesi yoksa aktif yapılsa da giremez: önce konsolda açık bir şube eklenir */
+async function acikSubesiOlmali(u: { id: number; role: Role; branchScoped: boolean; email: string }) {
+  const hesap = { role: u.role, branchScoped: u.branchScoped, asil: isAnaAdminEmail(u.email) };
+  if (kapsamliHesapMi(hesap) && kapsamliYoneticiSubesiz(hesap, await kapsamSatirlari(u.id))) throw new UserError(KONSOL_METINLERI.AKTIF_SUBESIZ);
+}
+
 const userSchema = z.object({
   id: z.number().int().positive(),
   name: zText("Ad", 80),
@@ -344,6 +352,8 @@ const userSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v ? v : undefined)),
+  /** Yöneticilik verirken zorunlu: kişinin göreceği şubeler (docs/ROLLER.md › Şubelerle sınırlı yönetici); öbür kayıtlarda bakılmaz */
+  kapsam: zKapsamSecimi.optional(),
   /** Düzenleme penceresi açılırken kişinin hâli: veritabanındakiyle tutmazsa kayıt reddedilir (YO-01) */
   seen: z.object({ name: z.string(), email: z.string(), role: zSeenRole, active: z.boolean(), branchId: z.string().nullable() }),
 });
@@ -362,7 +372,10 @@ const STALE_USER = "Bu kullanıcı bu arada değişti; liste yenilendi, pencerey
  * setUserActive'i kullanır. Asıl yöneticinin hesabı korunur (docs/ROLLER.md › Asıl yönetici): başka yönetici onun
  * e-postasını, parolasını, rolünü ve erişimini değiştiremez (adı değişebilir); hiçbir hesabın adresi asıl yöneticinin
  * adresine çevrilemez. Yönetici hesabı (önceki ya da yeni rol yönetici): rol, erişim, e-posta ya da parola değişiyorsa
- * yalnız asıl yönetici (yöneticilik vermek, almak, yöneticinin hesabını değiştirmek); yalnız ad serbest.
+ * yalnız asıl yönetici (yöneticilik vermek, almak, yöneticinin hesabını değiştirmek); yalnız ad serbest. Yöneticilik
+ * verirken göreceği şubeler seçilmiş olmalı (`kapsam`; seçilmemişse ret, sessizce bütün şubeler olmaz) ve aynı işlemde
+ * yazılır; yöneticilik alınırken şube satırları ve bayrak aynı işlemde gider. Var olan yöneticinin şubeleri burada
+ * değişmez (src/server/actions/yonetici-kapsami.ts).
  */
 export async function saveUser(input: z.input<typeof userSchema>, confirm?: StepUpConfirm) {
   return attempt(async () => {
@@ -413,24 +426,38 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
     }
     if (data.id === me.id && (data.password || data.email !== before.email)) throw new UserError("Kendi parolanızı ve e-postanızı Hesabım'dan değiştirin");
     const branch = await userBranch(data.role, data.branchId, before.branchId);
+    const yoneticiOluyor = !yoneticiHesabi(before.role) && yoneticiHesabi(data.role);
+    const yoneticilikAlinir = yoneticiHesabi(before.role) && !yoneticiHesabi(data.role);
+    const kutuk = yoneticiOluyor ? await listBranches() : [];
+    const kapsam = yoneticiOluyor ? gecerliKapsam(data.kapsam, kutuk) : null;
+    if (yoneticiHesabi(data.role) && data.active && !before.active && !yoneticiOluyor) await acikSubesiOlmali(before);
     // Bütün denetimlerden sonra, ilk yazımdan önce: başarısız olacak işlem için parola sorulmaz
     const change: StepUpCase = { kind: "save", before, after: { role: data.role, active: data.active, email: data.email, password: Boolean(data.password) } };
     if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${before.email}`);
     // Parola, rol ya da erişim değişince o kullanıcının açık oturumları kapanır
     const revoke = Boolean(data.password) || before.role !== data.role || before.active !== data.active;
-    const [after] = await db
-      .update(s.users)
-      .set({
-        name: data.name,
-        email: data.email,
-        role: data.role,
-        active: data.active,
-        ...(branch ? { branchId: branch.id } : {}),
-        ...(data.password ? { passwordHash: await hashPassword(data.password), failedLogins: 0, lockedUntil: null } : {}),
-        ...(revoke ? { sessionVersion: sql`${s.users.sessionVersion} + 1` } : {}),
-      })
-      .where(eq(s.users.id, data.id))
-      .returning();
+    const passwordHash = data.password ? await hashPassword(data.password) : null;
+    const after = await db.transaction(async (tx) => {
+      const [u] = await tx
+        .update(s.users)
+        .set({
+          name: data.name,
+          email: data.email,
+          role: data.role,
+          active: data.active,
+          ...(branch ? { branchId: branch.id } : {}),
+          // Bayrak rolle aynı güncellemede (veritabanı kısıtı users_branch_scoped_ck: yalnız yönetici sınırlanır)
+          ...(kapsam ? { branchScoped: kapsam.tur === "secili" } : {}),
+          ...(yoneticilikAlinir ? { branchScoped: false } : {}),
+          ...(passwordHash ? { passwordHash, failedLogins: 0, lockedUntil: null } : {}),
+          ...(revoke ? { sessionVersion: sql`${s.users.sessionVersion} + 1` } : {}),
+        })
+        .where(eq(s.users.id, data.id))
+        .returning();
+      if (kapsam) await kapsamSatirlariniYaz(tx, data.id, kapsam, me.id);
+      if (yoneticilikAlinir) await tx.delete(s.userBranchScopes).where(eq(s.userBranchScopes.userId, data.id));
+      return u;
+    });
     // Bekleyen davet / sıfırlama bağlantıları artık çalışmaz: parolayı yönetici belirlediyse, giriş e-postası
     // değiştiyse (bağlantı eski ya da yanlış yazılmış adrese gitmiş olabilir) ya da hesap pasif yapıldıysa (yeniden
     // aktif yapılınca eski bağlantı canlanmasın)
@@ -445,7 +472,7 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
     await logActivity(
       me,
       "Kullanıcı güncellendi",
-      `${data.name} (${roleWord(data.role)})${branchChanged && (BRANCH_ROLES as readonly Role[]).includes(data.role) ? ` · şube ${branch.name ?? "bütün şubeler"}` : ""}`,
+      `${data.name} (${roleWord(data.role)})${branchChanged && (BRANCH_ROLES as readonly Role[]).includes(data.role) ? ` · şube ${branch.name ?? "bütün şubeler"}` : ""}${kapsam ? ` · gördüğü şubeler: ${kapsamSecimiAdi(kapsam, kutuk)}` : ""}`,
     );
     refresh();
     // Yeni adres listede (hesap e-posta almıyorsa) ve eski adres listede kaldıysa (artık hiçbir hesabın değil): ikisi de
@@ -481,6 +508,7 @@ export async function setUserActive(id: number, active: boolean, confirm?: StepU
     }
     // Kaldırılan rolün (muhasebeci) eski hesabı yeniden aktif yapılamaz: önce yeni bir rol seçilir (Düzenle)
     if (next && isRetiredRole(before.role)) throw new UserError(RETIRED_ROLE_REFUSAL);
+    if (next) await acikSubesiOlmali(before);
     if (!next && before.role === "admin") {
       const [{ n }] = await db
         .select({ n: count() })
@@ -513,6 +541,7 @@ const createSchema = z.discriminatedUnion("mode", [
     role: zRole,
     active: z.boolean(),
     branchId: zUserBranch,
+    kapsam: zKapsamSecimi.optional(),
     password: z.string().max(200, "Parola en fazla 200 karakter olabilir"),
   }),
   z.object({
@@ -522,6 +551,7 @@ const createSchema = z.discriminatedUnion("mode", [
     role: zRole,
     active: z.literal(true, { message: "Davet edilen kullanıcı aktif olmalı" }),
     branchId: zUserBranch,
+    kapsam: zKapsamSecimi.optional(),
   }),
 ]);
 
@@ -530,7 +560,9 @@ const createSchema = z.discriminatedUnion("mode", [
  * belirler ("invite", 72 saat; o zamana kadar parola alanında hiçbir parolayla eşleşmeyen işaret durur).
  * Dönen veri "Giriş bilgileri" penceresini doldurur; parola geri gönderilmez (pencere zaten biliyor). Yönetici
  * eklemek (aktif ya da pasif, parolalı ya da davetli) yalnız asıl yöneticinin ve işlemi yapanın kendi parolasını ister.
- * Asıl yöneticinin adresiyle hiçbir koşulda hesap açılamaz.
+ * Asıl yöneticinin adresiyle hiçbir koşulda hesap açılamaz. Yönetici açarken göreceği şubeler (`kapsam`) seçilmiş
+ * olmalı: "Bütün şubeler" ya da seçili şubeler; seçilmemişse ret. Hesap satırı ve şube satırları tek işlemde yazılır:
+ * şubelerle sınırlı yönetici bir an bile bütün şubeleri görmez, şubeleri yazılamazsa hesap da açılmaz.
  */
 export async function createUser(input: z.input<typeof createSchema>, confirm?: StepUpConfirm) {
   return attempt(async (): Promise<AccessInfo> => {
@@ -548,17 +580,23 @@ export async function createUser(input: z.input<typeof createSchema>, confirm?: 
     if (address) throw new UserError(address);
     if (dup > 0) throw new UserError("Bu e-posta başka bir kullanıcıda kayıtlı");
     const branch = await userBranch(data.role, data.branchId ?? null);
+    const kutuk = yoneticiHesabi(data.role) ? await listBranches() : [];
+    const kapsam = yoneticiHesabi(data.role) ? gecerliKapsam(data.kapsam, kutuk) : null;
     const change: StepUpCase = { kind: "create", role: data.role };
     if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${data.email}`);
     const passwordHash = data.mode === "password" ? await hashPassword(data.password) : INVITE_PASSWORD_HASH;
-    const [u] = await db
-      .insert(s.users)
-      .values({ name: data.name, email: data.email, role: data.role, active: data.active, branchId: branch?.id ?? null, passwordHash })
-      .returning({ id: s.users.id, name: s.users.name, email: s.users.email });
+    const u = await db.transaction(async (tx) => {
+      const [yeni] = await tx
+        .insert(s.users)
+        .values({ name: data.name, email: data.email, role: data.role, active: data.active, branchId: branch?.id ?? null, passwordHash, branchScoped: kapsam?.tur === "secili" })
+        .returning({ id: s.users.id, name: s.users.name, email: s.users.email });
+      if (kapsam) await kapsamSatirlariniYaz(tx, yeni.id, kapsam, me.id);
+      return yeni;
+    });
     await logActivity(
       me,
       data.mode === "invite" ? "Kullanıcı davet edildi" : "Kullanıcı eklendi",
-      `${data.name} (${roleWord(data.role)})${branch?.name ? ` · ${branch.name}` : ""}`,
+      `${data.name} (${roleWord(data.role)})${branch?.name ? ` · ${branch.name}` : ""}${kapsam ? ` · gördüğü şubeler: ${kapsamSecimiAdi(kapsam, kutuk)}` : ""}`,
     );
     refresh();
     const notice = (await listNotice(data)) ?? undefined;

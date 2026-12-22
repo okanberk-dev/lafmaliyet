@@ -468,6 +468,14 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
             {perakende || t.ulke !== "TR" ? (
               <Notice tone="neutral" size="sm" title="Kasa bu şubenin profiliyle kurulur" text="Ülke, para birimi, dil ve özellikler kasaya kurulumda gider." />
             ) : null}
+            <Notice
+              tone="neutral"
+              size="sm"
+              title="Yeni şubeyi bütün şubeleri gören yöneticiler hemen görür"
+              text={`Şubelerle sınırlı yöneticiler görmez; gerekirse şubenin sayfasındaki 'Şubenin yöneticileri' bölümünden ekleyin.${
+                ulke.paraBirimi === "TRY" ? " Türk lirası şubelerinin hepsini gören sınırlı yöneticilerin işletme geneli ekranları, bu şube onlara eklenene kadar kapanır." : ""
+              }`}
+            />
           </WizardPanel>
         </WizardLayout>
 

@@ -25,6 +25,7 @@ import {
 } from "@/lib/branches";
 import { POS_OFF_CONFIRM_PREFIX } from "@/lib/pos/tills";
 import { AD_TUTMUYOR, adOnayiTutar, ONCE_KAPATIN, SILINENLER_GUN, silinenSureMetni, silmeYolu } from "@/lib/sube-silme";
+import { kapananSubeUyarisi } from "@/lib/yonetici-kapsami";
 import { KONSOL_SUBELER_YOLU, konsolSubeKayitlariYolu } from "@/lib/yonetim-host";
 import { deleteBranch, moveBranchToTrash, updateBranch } from "@/server/actions/branches";
 
@@ -44,10 +45,22 @@ function CanliNotu({ canli }: { canli: string | null }) {
 const others = (rows: readonly BranchRow[], id: string) => rows.filter((b) => b.id !== id);
 
 /** Açık / kapalı: kapatmak ve yeniden açmak (sabit kayıt ve son açık şube kapatılmaz) */
-export function DurumKarti({ branch, rows, canli }: { branch: BranchRow; rows: BranchRow[]; canli: string | null }) {
+export function DurumKarti({
+  branch,
+  rows,
+  canli,
+  girisYapamayacaklar,
+}: {
+  branch: BranchRow;
+  rows: BranchRow[];
+  canli: string | null;
+  /** Şube kapanınca açık şubesi kalmayan yöneticilerin adları */
+  girisYapamayacaklar: string[];
+}) {
   const [soru, setSoru] = useState(false);
   const [bekliyor, basla] = useActionTransition();
   const kapat = branch.active;
+  const yoneticiUyarisi = kapananSubeUyarisi(girisYapamayacaklar);
   const hata = branchChangeError(branch, { kind: branch.kind, posSource: branch.posSource, active: !branch.active }, others(rows, branch.id));
 
   function uygula() {
@@ -85,6 +98,7 @@ export function DurumKarti({ branch, rows, canli }: { branch: BranchRow; rows: B
         description={
           <div className="space-y-3">
             {kapat ? <CanliNotu canli={canli} /> : null}
+            {kapat && yoneticiUyarisi ? <Notice tone="warn" size="sm" title={yoneticiUyarisi} /> : null}
             <p>
               {kapat
                 ? "Şube seçicide ve toplamlarda görünmez; kayıtları silinmez, sonra yeniden açılabilir. Bekleyen kasa kurulum bağlantıları iptal olur, kurulu kasanın anahtarı değişmez."

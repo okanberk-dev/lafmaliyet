@@ -7,16 +7,18 @@ import { toast } from "sonner";
 import { generatePassword, type AccessInfo } from "@/app/panel/kullanicilar/access";
 import { AccessSheet } from "@/app/panel/kullanicilar/access-sheet";
 import { PasswordField } from "@/app/panel/kullanicilar/password-field";
-import { stepUpText } from "@/app/panel/kullanicilar/step-up-text";
+import { STEP_UP_CLOSING, stepUpText } from "@/app/panel/kullanicilar/step-up-text";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { useWizard, WizardPanel, type WizardStep } from "@/components/ui/wizard";
+import { KapsamAlani } from "@/components/yonetici-kapsami/kapsam-alani";
 import { ROLES } from "@/lib/constants";
 import { izinliAdim, yoneticiTaslakHatalari, type YoneticiHatalari, type YoneticiTaslagi } from "@/lib/konsol-sihirbazlari";
 import { isStepUpError } from "@/lib/step-up";
+import { BOS_KAPSAM_TASLAGI, kapsamSecimiAdi, taslakSecimi, yalnizSubeleri, type KapsamTaslagi, type KutukSatiri } from "@/lib/yonetici-kapsami";
 import { KONSOL_YONETICILER_YOLU, YONETIM_YOLU } from "@/lib/yonetim-host";
 import type { createUser, saveUser } from "@/server/actions/settings";
 
@@ -27,8 +29,9 @@ import { AdimBasi, BilgiListesi, SecimKartlari, SihirbazCercevesi } from "./orta
  * "Yöneticilik ver"inin adım adım hâli): kişi → rol ve kapsam → giriş → gözden geçir. Var olan eylemler: createUser (yeni
  * hesap; asıl yönetici, requireAnaAdmin("yoneticiAcma") ve parola onayı) ve saveUser (var olan müdür ya da personel
  * hesabına yöneticilik; asıl yönetici ve parola onayı). Konsol yalnız yönetici hesaplarını yönetir: müdür ve personel
- * Asil yönetim paneli › Kullanıcılar'da açılır. Yöneticinin kapsamı her zaman bütün şubeler. İki adımlı doğrulama bu
- * sihirbazda açılmaz ve zorlanmaz; özette yalnız bilgi olarak geçer.
+ * Asil yönetim paneli › Kullanıcılar'da açılır. Gördüğü şubeler ikinci adımda seçilir (başta seçili
+ * değildir; docs/ROLLER.md › Şubelerle sınırlı yönetici). İki adımlı doğrulama bu sihirbazda açılmaz ve zorlanmaz; özette
+ * yalnız bilgi olarak geçer.
  */
 
 export type CreateAction = typeof createUser;
@@ -52,6 +55,7 @@ const ADIMLAR: readonly WizardStep[] = [
 
 export function YoneticiEkleSihirbazi({
   adaylar,
+  kapsamSubeleri,
   subeAdi,
   emailConfigured,
   ikiAdimZorunlu,
@@ -60,6 +64,8 @@ export function YoneticiEkleSihirbazi({
   saveAction,
 }: {
   adaylar: YoneticiAdayi[];
+  /** "Gördüğü şubeler" seçiminin şubeleri (silinmemiş hepsi) */
+  kapsamSubeleri: KutukSatiri[];
   subeAdi: Record<string, string>;
   emailConfigured: boolean;
   /** Yönetici rolünde iki adımlı doğrulama ayarla zorunlu mu (yalnız bilgi) */
@@ -71,6 +77,8 @@ export function YoneticiEkleSihirbazi({
 }) {
   const wizard = useWizard(ADIMLAR);
   const [t, setT] = useState<YoneticiTaslagi>(() => ({ kaynak: "yeni", ad: "", eposta: "", giris: "parola", parola: generatePassword() }));
+  const [kapsamT, setKapsamT] = useState<KapsamTaslagi>(BOS_KAPSAM_TASLAGI);
+  const { secim: kapsam } = taslakSecimi(kapsamT, kapsamSubeleri);
   const [soru, setSoru] = useState(false);
   const [giris, setGiris] = useState<AccessInfo | null>(null);
   const [bitti, setBitti] = useState<string | null>(null);
@@ -85,7 +93,7 @@ export function YoneticiEkleSihirbazi({
   const girisTamam = Object.keys(girisH).length === 0;
   /** Alanın hatası yazmaya başlayınca görünür (boş alan hata değil, İleri'nin yanındaki not söyler) */
   const hata: YoneticiHatalari = { eposta: t.eposta.trim() ? kisiH.eposta : undefined, parola: girisH.parola };
-  const izinli = izinliAdim([kisiTamam, true, girisTamam]);
+  const izinli = izinliAdim([kisiTamam, kapsam !== null, girisTamam]);
   const adim = wizard.step.id;
   const ad = t.kaynak === "var" ? (aday?.name ?? "") : t.ad.trim();
 
@@ -96,16 +104,17 @@ export function YoneticiEkleSihirbazi({
 
   /** Parola penceresinin sonucu: parolayla ilgili hata pencerede kalır, öteki hata bildirim olur */
   async function gonder(password: string): Promise<string | null> {
+    if (!kapsam) return null;
     let r: { ok: true } | { ok: false; error: string };
     if (t.kaynak === "var" && aday) {
       const seen = { name: aday.name, email: aday.email, role: aday.role, active: aday.active, branchId: aday.branchId };
-      const girdi = { id: aday.id, name: aday.name, email: aday.email, role: "admin" as const, active: aday.active, branchId: null, seen };
+      const girdi = { id: aday.id, name: aday.name, email: aday.email, role: "admin" as const, active: aday.active, branchId: null, kapsam, seen };
       r = await saveAction(girdi, { password });
     } else {
       const payload =
         t.giris === "parola"
-          ? ({ mode: "password", name: t.ad.trim(), email: eposta, role: "admin", active: true, password: t.parola, branchId: null } as const)
-          : ({ mode: "invite", name: t.ad.trim(), email: eposta, role: "admin", active: true, branchId: null } as const);
+          ? ({ mode: "password", name: t.ad.trim(), email: eposta, role: "admin", active: true, password: t.parola, branchId: null, kapsam } as const)
+          : ({ mode: "invite", name: t.ad.trim(), email: eposta, role: "admin", active: true, branchId: null, kapsam } as const);
       const c = await createAction(payload, { password });
       if (c.ok) setGiris(t.giris === "parola" ? { ...c.data, password: t.parola, reason: "new" } : { ...c.data, reason: "new" });
       r = c;
@@ -128,14 +137,19 @@ export function YoneticiEkleSihirbazi({
     ? "İki adımlı doğrulama: bu panelde yöneticiler için açık; ilk girişte kurması istenir."
     : "İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar.";
 
+  const kapsamAdi = kapsam ? kapsamSecimiAdi(kapsam, kapsamSubeleri) : "Seçilmedi";
+  const gorecegi = kapsam?.tur === "secili" ? `${yalnizSubeleri(kapsam, kapsamSubeleri)} görür; gördüğü şubelerde` : "bütün şubelerde";
   const soruMetni =
     t.kaynak === "var" && aday
       ? {
           title: `${aday.name} yönetici yapılsın mı?`,
-          description: `${aday.name} (${ROLES[aday.role]}) yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin.`,
+          description: `${aday.name} (${ROLES[aday.role]}) yönetici olacak: ${gorecegi} maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin.`,
           confirmLabel: "Yönetici yap",
         }
-      : stepUpText({ kind: "create", name: t.ad, mode: t.giris === "parola" ? "password" : "invite" });
+      : {
+          ...stepUpText({ kind: "create", name: t.ad, mode: t.giris === "parola" ? "password" : "invite" }),
+          description: `Yönetici ${gorecegi} maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. ${STEP_UP_CLOSING}`,
+        };
 
   if (bitti) {
     return (
@@ -171,7 +185,7 @@ export function YoneticiEkleSihirbazi({
         adimlar={ADIMLAR}
         izinli={izinli}
         onIleri={wizard.next}
-        ileriNotu={adim === "kisi" ? (t.kaynak === "var" ? "Müdür ya da personel hesabının e-postasını yazın" : "Adı ve geçerli bir e-posta yazın") : adim === "giris" ? "Parolayı kurallara uygun yazın" : null}
+        ileriNotu={adim === "kisi" ? (t.kaynak === "var" ? "Müdür ya da personel hesabının e-postasını yazın" : "Adı ve geçerli bir e-posta yazın") : adim === "rol" ? "Gördüğü şubeleri seçin" : adim === "giris" ? "Parolayı kurallara uygun yazın" : null}
         onBitir={() => setSoru(true)}
         kilitli={bekliyor}
         son={
@@ -237,10 +251,10 @@ export function YoneticiEkleSihirbazi({
           <BilgiListesi
             satirlar={[
               ["Rol", "Yönetici"],
-              ["Kapsam", "Bütün şubeler"],
-              ["Görür", "Maliyet, kâr, ayarlar ve kullanıcılar dahil her şey"],
+              ["Görür", "Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey"],
             ]}
           />
+          <KapsamAlani deger={kapsamT} subeler={kapsamSubeleri} onDegis={setKapsamT} />
           <p className="text-[13px] text-ink-mute">
             Tek şubeye bağlı müdür ya da personel mi açacaksınız?{" "}
             <a href={kullanicilarAdresi} className="font-medium text-ink underline underline-offset-2">
@@ -248,7 +262,7 @@ export function YoneticiEkleSihirbazi({
             </a>
             &apos;da açın.
           </p>
-          {aday?.role === "manager" ? <Notice tone="neutral" size="sm" title="Şube bağı kalkar" text={`${aday.name} artık tek şubeye bağlı olmaz; bütün şubeleri görür.`} /> : null}
+          {aday?.role === "manager" ? <Notice tone="neutral" size="sm" title="Şube bağı kalkar" text={`${aday.name} artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir.`} /> : null}
         </WizardPanel>
 
         <WizardPanel id="giris" title="Giriş" active={adim === "giris"} className="space-y-4">
@@ -279,7 +293,8 @@ export function YoneticiEkleSihirbazi({
               ["Kişi", ad || "Yazılmadı"],
               ["Giriş e-postası", eposta || "Yazılmadı"],
               ["Hesap", t.kaynak === "var" && aday ? `Var olan hesap (${ROLES[aday.role]}${aday.active ? "" : ", pasif"})` : "Yeni hesap"],
-              ["Rol ve kapsam", "Yönetici · Bütün şubeler"],
+              ["Rol", "Yönetici"],
+              ["Gördüğü şubeler", kapsamAdi],
               ["Giriş", t.kaynak === "var" ? "Bugünkü parolasıyla" : t.giris === "parola" ? "Sizin belirlediğiniz parolayla" : "Davet bağlantısıyla"],
             ]}
           />

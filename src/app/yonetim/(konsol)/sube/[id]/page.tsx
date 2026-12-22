@@ -16,10 +16,13 @@ import { BRANCH_ID_PATTERN, BRANCH_KIND_LABEL, BRANCH_POS_SOURCE_LABEL, type Bra
 import { PARA_BIRIMI_ADI } from "@/lib/sube-sihirbazi";
 import { IS_TURU_BILGISI, isSektor, isTuruOf, SAHIPLIK_ADI, SEKTOR_BILGISI, SUBE_DILI_ADI, isSubeDili, paraBirimiOf, ulkeOf } from "@/lib/sube-tipi";
 import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
+import { tekAcikSubesiOlanlar } from "@/lib/yonetici-kapsami";
 import { requireYonetim } from "@/server/auth/dal";
 import { subeIslemVerisi, type SubeIslemVerisi } from "@/server/sube-islemleri";
+import { subeYoneticileriVerisi } from "@/server/yonetici-hesaplari";
 
 import { DurumKarti, KasaProgramiKarti, SilinenKarti, SilKarti } from "./sube-islemleri";
+import { SubeninYoneticileri } from "./sube-yoneticileri";
 
 export const metadata: Metadata = { title: "Şube işlemleri" };
 
@@ -30,7 +33,7 @@ export const metadata: Metadata = { title: "Şube işlemleri" };
  * deleteBranch; requireAnaAdmin yalnız konsol oturumunu kabul eder) ve ladmin'le ortak bileşenler
  * (src/components/sube-islemleri). Her yıkıcı işlem onaylı, kasa anahtarı parolayla; son günlerde kasadan gün sonu gelen
  * şubede (canlı) sayfanın başında ve pencerelerde kırmızı uyarı. Geniş ekranda iki sütun (ayarlar solda, şube tipi
- * sağda); kapatma ve silme sayfanın sonunda ayrı bölümde. Sayfa requireYonetim ister
+ * sağda); altında şubenin yöneticileri (src/server/actions/yonetici-kapsami.ts); kapatma ve silme sayfanın sonunda ayrı bölümde. Sayfa requireYonetim ister
  */
 export default function SubeIslemleriPage({ params }: PageProps<"/yonetim/sube/[id]">) {
   return (
@@ -48,7 +51,7 @@ export default function SubeIslemleriPage({ params }: PageProps<"/yonetim/sube/[
 }
 
 async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["params"] }) {
-  await requireYonetim();
+  const me = await requireYonetim();
   const { id } = await params;
   if (!BRANCH_ID_PATTERN.test(id)) notFound();
   const v = await subeIslemVerisi(id);
@@ -68,6 +71,7 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
       </div>
     );
   }
+  const yon = await subeYoneticileriVerisi(branch.id, me.id);
   const canli = v.canli ? canliBaslik(branch.name) : null;
   const KasaSimgesi = v.kasa ? KASA_SIMGESI[v.kasa.durum] : null;
   return (
@@ -114,6 +118,8 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
           ) : null}
         </div>
       </div>
+      {/* Şubenin yöneticileri (docs/ROLLER.md › Şubelerle sınırlı yönetici): buradan eklenen yönetici yalnız bu şubeyi görür */}
+      <SubeninYoneticileri sube={{ id: branch.id, name: branch.name, active: branch.active }} v={yon} />
       {/* Kapatma ve silme ayrı bölümde, sayfanın sonunda: ikisi de onay ister (canlı şubede pencerede kırmızı uyarı) */}
       <section aria-labelledby="kapatma-silme" className="mt-3 flex flex-col gap-3 border-t border-line pt-6">
         <div>
@@ -123,7 +129,7 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
           <p className="mt-0.5 text-[13px] text-ink-mute">Kasayı durdurabilecek işlemler. Her biri onay ister.</p>
         </div>
         <div className="grid gap-5 md:grid-cols-2">
-          <DurumKarti branch={branch} rows={v.rows} canli={canli} />
+          <DurumKarti branch={branch} rows={v.rows} canli={canli} girisYapamayacaklar={tekAcikSubesiOlanlar(yon.sinirli, branch.id)} />
           <SilKarti branch={branch} silinemez={v.silinemez} kayit={v.kayit} canli={canli} />
         </div>
       </section>

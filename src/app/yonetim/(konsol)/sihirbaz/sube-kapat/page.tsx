@@ -6,6 +6,7 @@ import { SubeKapatSihirbazi } from "@/components/konsol-sihirbaz/sube-kapat";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { BRANCH_SETTING_GROUPS } from "@/lib/branch-settings/groups";
+import { tekAcikSubesiOlanlar } from "@/lib/yonetici-kapsami";
 import { YONETIM_YOLU } from "@/lib/yonetim-host";
 import { updateBranch } from "@/server/actions/branches";
 import { requireYonetim } from "@/server/auth/dal";
@@ -53,6 +54,7 @@ async function Icerik() {
       durum={veri.durum}
       canli={Object.fromEntries(Object.entries(veri.serbest).map(([id, s]) => [id, s.canli]))}
       hesaplar={hesap.adaylar.map((h) => ({ role: h.role, active: h.active, branchId: h.branchId }))}
+      girisYapamayacaklar={Object.fromEntries(acik.map((b) => [b.id, tekAcikSubesiOlanlar(hesap.yoneticiler, b.id)]))}
       ayarBagi={Object.fromEntries(baglar)}
       updateAction={updateBranch}
     />

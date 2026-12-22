@@ -175,7 +175,7 @@ describe("ladmin'den ayırma: veritabanında", { skip: !SERVER_URL && "LADMIN_AY
   const branchRow = async (id: string) => (await db.select().from(s.branches).where(eq(s.branches.id, id)))[0];
   const switchDayOf = async (id: string) => (await settingsDb.resolveBranchSetting(ASILPOS_GROUP, id, db)).value.switchDay;
   const logs = async () => db.select({ userId: s.activityLog.userId, action: s.activityLog.action }).from(s.activityLog).orderBy(asc(s.activityLog.id));
-  const save = async (k: Key, o: Partial<{ name: string; email: string; role: Role; active: boolean; branchId: string | null; password: string }>, confirm?: { password: string }) => {
+  const save = async (k: Key, o: Partial<{ name: string; email: string; role: Role; active: boolean; branchId: string | null; password: string; kapsam: { tur: "tum" } }>, confirm?: { password: string }) => {
     const u = await row(k);
     return settings.saveUser({ id: u.id, name: u.name, email: u.email, role: u.role as "admin" | "manager" | "staff", active: u.active, branchId: u.branchId ?? null, seen: seenOf(u), ...o } as Parameters<typeof settings.saveUser>[0], confirm);
   };
@@ -303,9 +303,9 @@ describe("ladmin'den ayırma: veritabanında", { skip: !SERVER_URL && "LADMIN_AY
     assert.equal(await branchRow("kas"), undefined);
 
     // Yönetici hesapları: açmak, yöneticilik vermek ve almak, e-posta, erişim, iki adımlı, kilit, oturumlar, bağlantı, silmek
-    const yeniYonetici = await settings.createUser({ mode: "invite", name: "Yeni Yönetici", email: "yeni@ornek.com", role: "admin", active: true, branchId: null }, PW);
+    const yeniYonetici = await settings.createUser({ mode: "invite", name: "Yeni Yönetici", email: "yeni@ornek.com", role: "admin", active: true, branchId: null, kapsam: { tur: "tum" } }, PW);
     assert.ok(yeniYonetici.ok && yeniYonetici.data.kind === "invite", JSON.stringify(yeniYonetici));
-    assert.equal((await save("ayse", { role: "admin", branchId: null }, PW)).ok, true);
+    assert.equal((await save("ayse", { role: "admin", branchId: null, kapsam: { tur: "tum" } }, PW)).ok, true);
     assert.equal((await save("ayse", { role: "staff", branchId: "marina" }, PW)).ok, true);
     assert.deepEqual([(await row("ayse")).role, (await row("ayse")).branchId], ["staff", "marina"]);
     assert.equal((await save("veli", { name: "Veli K.", email: "veli.yeni@ornek.com" }, PW)).ok, true, "konsolda adı ve e-postası");

@@ -4,6 +4,7 @@ import { and, asc, count, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 
 /** Kullanıcılar & roller'in satırı (parola özeti yalnız davetin durumunu okumak için; istemciye gitmez) */
 export interface UserListRow {
@@ -17,6 +18,9 @@ export interface UserListRow {
   totpEnabled: boolean;
   lockedUntil: Date | null;
   passwordHash: string;
+  /** Şubelerle sınırlı yönetici mi (docs/ROLLER.md › Şubelerle sınırlı yönetici) ve şubeleri; sınırsızda null */
+  branchScoped: boolean;
+  subeKimlikleri: string[] | null;
 }
 
 /**
@@ -42,6 +46,8 @@ export async function loadUserRows(scope: BranchScope): Promise<{ rows: UserList
         totpEnabled: u.totpEnabled,
         lockedUntil: u.lockedUntil,
         passwordHash: u.passwordHash,
+        branchScoped: u.branchScoped,
+        subeKimlikleri: kapsamKimlikleri(),
       })
       .from(u)
       .where(scope === ALL_BRANCHES ? undefined : or(isNull(u.branchId), eq(u.branchId, scope)))
