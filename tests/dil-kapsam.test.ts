@@ -26,6 +26,7 @@ test("tarama: gömülü metin yakalanır", () => {
   assert.deepEqual(kurallar('z.string().min(1, { message: "Required" });'), ["gorunur"]);
   assert.deepEqual(kurallar('const m = "Tutar eksik";'), ["sozcuk"]);
   assert.deepEqual(kurallar("const m = `${n} kayıt`;"), ["harf"]);
+  assert.deepEqual(kurallar('const x = <Kutu action={acik ? <Button value="kasa">Yeni</Button> : null} />;'), ["gorunur"], "atlanan özelliğin içindeki JSX");
 });
 
 test("tarama: kod, kimlik, marka ve gerekçeli istisna takılmaz", () => {

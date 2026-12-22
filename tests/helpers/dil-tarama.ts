@@ -98,7 +98,8 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     return false;
   };
   const zodCagrisi = (n: ts.Node) => ts.isCallExpression(n) && /^z\.|\.(min|max|regex|refine|email|length)$/.test(n.expression.getText(sf));
-  const gez = (n: ts.Node) => {
+  const icindekiJsx = (n: ts.Node): void => (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n) ? gez(n) : ts.forEachChild(n, icindekiJsx));
+  const gez = (n: ts.Node): void => {
     if (ts.isImportDeclaration(n)) {
       const nereden = (n.moduleSpecifier as ts.StringLiteral).text;
       const yasak = BICIMLEYICI[nereden];
@@ -107,7 +108,8 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
       return;
     }
     if (ts.isExportDeclaration(n) || ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return;
-    if (ts.isJsxAttribute(n) && ATLANAN_OZELLIK.test(n.name.getText(sf))) return;
+    // Atlanan özelliğin kendi değeri görünmez; içindeki JSX görünür (`action={<Button>…</Button>}`)
+    if (ts.isJsxAttribute(n) && ATLANAN_OZELLIK.test(n.name.getText(sf))) return void ts.forEachChild(n, icindekiJsx);
     if (ts.isCallExpression(n)) {
       const ad = n.expression.getText(sf);
       if (/^console\.|\.localeCompare$/.test(ad)) return;

@@ -88,7 +88,7 @@ export interface Kisi {
 /** Deneme mağazası (Kenya, İngilizce) ve üç kişi; kişilerin dili seçilmemiş. Parola her koşuda yeniden üretilir */
 export async function hazirla(sql: postgres.Sql, parola: string): Promise<Record<KisiAdi, Kisi>> {
   await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, sector, locale, features)
-            VALUES (${MAGAZA}, ${MAGAZA_ADI}, 'fiziksel', 'asilpos', true, 48, 'KE', 'KES', 'perakende', 'ev_yasam', 'en', ${sql.array(["barkod", "varyant", "stok", "malkabul", "sayim"])})
+            VALUES (${MAGAZA}, ${MAGAZA_ADI}, 'fiziksel', 'asilpos', true, 48, 'KE', 'KES', 'perakende', 'ev_yasam', 'en', string_to_array(${"barkod,varyant,stok,malkabul,sayim"}, ','))
             ON CONFLICT (id) DO UPDATE SET active = true, locale = 'en', features = EXCLUDED.features`;
   await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order) VALUES ('tuzla', 'Tuzla', 'fiziksel', 'asilpos', true, 0) ON CONFLICT (id) DO NOTHING`;
   const hash = await hashPassword(parola);

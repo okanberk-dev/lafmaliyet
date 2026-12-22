@@ -183,7 +183,7 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
               description={m.acikYokNot}
               action={
                 <Button variant="secondary" onClick={() => setEditing("new")}>
-                  <Plus size={15} /> Yeni hatırlatıcı
+                  <Plus size={15} /> {m.yeniHatirlatici}
                 </Button>
               }
             />

@@ -65,7 +65,7 @@ export function DilSecenekleri({ deger, onSec, label, varsayilan, disabled, kisa
             disabled={disabled}
             onClick={() => (secili ? undefined : onSec(s.v))}
             className={cn(
-              "inline-flex min-h-11 min-w-11 flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-60",
+              "inline-flex min-h-11 min-w-11 flex-auto cursor-pointer items-center justify-center rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-60",
               secili ? "bg-ink text-on-solid" : "text-ink-mute hover:text-ink",
             )}
           >

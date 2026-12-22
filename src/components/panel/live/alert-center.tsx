@@ -751,7 +751,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
               className="no-print mb-4"
               action={
                 <Button size="xs" variant="secondary" onClick={() => router.push(`${ORDERS_PATH}#uyari-sesleri`)}>
-                  Hoparlörü seç
+                  {m.ses.hoparlorSec}
                 </Button>
               }
             />,
@@ -769,8 +769,8 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
                 text={m.karaoke.kapaliNot}
                 className="no-print mb-4"
                 action={
-                  <Button size="xs" variant="secondary" onClick={() => updatePrefs(role, { karaokeAlarms: true })} aria-label="Bu cihazda karaoke uyarılarını aç">
-                    Aç
+                  <Button size="xs" variant="secondary" onClick={() => updatePrefs(role, { karaokeAlarms: true })} aria-label={m.karaoke.buCihazdaAc}>
+                    {m.karaoke.ac}
                   </Button>
                 }
               />
@@ -783,7 +783,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
                 action={
                   <span aria-hidden="true" className="invisible">
                     <Button size="xs" variant="secondary" tabIndex={-1}>
-                      Aç
+                      {m.karaoke.ac}
                     </Button>
                   </span>
                 }
@@ -802,7 +802,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
                 className="no-print mb-4"
                 action={
                   <Button size="xs" variant="secondary" onClick={() => void unlockAudio()}>
-                    Sesi aç
+                    {m.ses.sesiAc}
                   </Button>
                 }
               />
@@ -815,7 +815,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
                 action={
                   <span aria-hidden="true" className="invisible">
                     <Button size="xs" variant="secondary" tabIndex={-1}>
-                      Sesi aç
+                      {m.ses.sesiAc}
                     </Button>
                   </span>
                 }

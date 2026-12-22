@@ -9,7 +9,7 @@
  *    px'te yatay taşma yok, dil düğmeleri en az 44 px.
  * 5. Arama paleti İngilizce panelde iki dilin sözcüğüyle de bulur.
  * 6. İstemci geçişi: dil seçmemiş yönetici mağaza sayfasından (İngilizce) Genel bakış'a bağlantıyla geçince `html[lang]` tr'ye
- *    döner ve büyük harfli menü başlığı "ALIŞ & GİDER" yazılır; İngilizce seçmiş kişide en'e döner.
+ *    döner ve büyük harf Türkçe kuralla yazılır ("ALIŞ & GİDER"); İngilizce seçmiş kişide en'e döner.
  * 7. Kullanıcılar: yönetici başkasının dilini verir. 8. Yönetim konsolu: girişi ve kabuğu İngilizce.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
@@ -135,6 +135,8 @@ async function main() {
         denetle(sw <= cw, `${yol} ${w} px: yatay taşma yok (${sw} / ${cw})`);
         if (w !== 768) await ingilizce(s, `${yol} ${w} px`);
         await goruntu(s, `${yol.split("/").pop()}-${w}`);
+        const tasan = await s.evaluate<number>("[...document.querySelectorAll('main [role=radio]')].filter((e) => e.scrollWidth > e.clientWidth + 1).length");
+        denetle(tasan === 0, `${yol} ${w} px: düğme yazıları kutusuna sığıyor`);
         for (const o of yol === "/panel/hesap" ? await s.$$("main [role='radio'][lang]") : []) {
           const b = (await o.isVisible()) ? await o.boundingBox() : null;
           if (b) denetle(b.height >= 43.5 && b.width >= 43.5, `dil düğmesi ${w} px'te ${Math.round(b.width)}x${Math.round(b.height)}`);
@@ -163,7 +165,9 @@ async function main() {
 
     console.log("6. İstemci geçişinde sayfanın dili");
     const menu = "aside a[href='/panel']";
-    const basliklar = () => a.evaluate<string>("[...document.querySelectorAll('aside *')].filter((e) => getComputedStyle(e).textTransform === 'uppercase').map((e) => e.innerText).join(' | ')");
+    // Büyük harfli başlıkların harf kuralı sayfanın dilinden gelir: menünün grup adı aynı kuralla yazdırılır
+    const buyukHarf = () =>
+      a.evaluate<string>("(() => { const e = document.createElement('p'); e.style.textTransform = 'uppercase'; e.textContent = 'Alış & gider'; document.querySelector('aside').append(e); const m = e.innerText; e.remove(); return m; })()");
     await y.addCookies([{ name: BRANCH_COOKIE, value: MAGAZA, url: BASE, sameSite: "Lax" }]);
     for (const [dil, kabuk] of [[null, "tr"], ["en", "en"]] as const) {
       await sql`UPDATE users SET locale = ${dil} WHERE id = ${k.asil.id}`;
@@ -176,8 +180,8 @@ async function main() {
       await durul(a);
       denetle((await lang(a)) === kabuk && (await yenilenmedi(a)), `${dil ?? "seçimsiz"}: bağlantıyla geçince html[lang] ${kabuk}`);
       if (dil === null) {
-        const b = await basliklar();
-        denetle(b.includes("ALIŞ & GİDER"), `büyük harfli menü başlığı Türkçe kuralla ("${b}")`);
+        const b = await buyukHarf();
+        denetle(b === "ALIŞ & GİDER", `büyük harf Türkçe kuralla ("${b}")`);
       }
     }
     await y.addCookies([{ name: BRANCH_COOKIE, value: "tuzla", url: BASE, sameSite: "Lax" }]);
@@ -185,7 +189,7 @@ async function main() {
     console.log("7. Kullanıcılar: başkasının dili");
     await a.goto(`${BASE}/panel/kullanicilar`, { waitUntil: "networkidle" });
     await durul(a);
-    await a.click(`tr button[aria-label^='${k.personel.ad} ']`);
+    await a.click(`tr button[aria-label='${k.personel.ad} kullanıcısını düzenle']`);
     await a.waitForSelector("[role='dialog'] [role='radio'][lang='tr']", { timeout: 10_000 });
     await sec(a, "tr", "[role='dialog']");
     await goruntu(a, "kullanici-dili");
