@@ -11,6 +11,16 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağaza seçiliyken Onaylar'da kafelerin reçete, fiyat ve karaoke bölümleri çizilmiyor; bekleyen istek yoksa sayfa bunu mağazanın dilinde söylüyor.
 - Telefonda mağaza müdürünün alt menüsüne Kasa'nın yerine Onaylar geldi (Kasa menüde duruyor). Mağazanın sabah e-postası bekleyen kendi isteklerini de sayıyor.
 
+## 0.133.0 (22 Aralık 2026)
+
+- Mağazada Ürün bul'da ürünü artık adıyla ya da rengiyle de arayabiliyorsunuz: ilk 20 ürün fiyatı ve son bilinen stoğuyla geliyor, dokununca ürünün kartı açılıyor. Barkod okutma aynı; sayım sürerken stok yine gizli, alış maliyeti hiçbir rolde görünmüyor.
+- Mağazanın ürün aramasında Türkçe harf yazmanız gerekmiyor: "cift kisilik" yazınca "Çift Kişilik" geliyor. Stok özeti ve sayım farkları listesinde de öyle.
+- İngilizce kullanan mağazada İngilizce sözcükle de aranıyor: "duvet cover" nevresimleri, "blue mug" mavi kupaları buluyor. Ürün adları ve renkleri değişmedi.
+- Ürünler'de kategorilerin yanındaki sayılar aramanıza uyuyor; ürünler ve kategoriler Türkçe alfabeye göre sıralanıyor. Aramada yazdığınız sözcük adında geçen ürün önce geliyor.
+- Aramaya uyan bütün ürünlere toplu işlem yaparken, aradığınız sözcük yalnız başka bir sözcüğün içinde geçen ürünler önizlemede başta ve sayısıyla gösteriliyor.
+- İngilizce ekranda "On sale / Not on sale" yerine "Active / Inactive" yazıyor (indirimli sanılıyordu). Stok kodunun sonundaki nokta ekranda görünmüyor; kodu noktasız yazınca da ürün bulunuyor.
+- Tuzla ve Marina'da değişiklik yok.
+
 ## 0.132.0 (22 Aralık 2026)
 
 - Mağazanın hesapları (müdür, personel, şubenin kendi hesabı) artık yalnız mağazayı görüyor: kafelerin adı, kayıtları, ürünleri ve tedarikçileri hiçbir ekranda, dosyada ya da bildirimde çıkmıyor. Kafelerin şubesi seçilmemiş personeli de mağazayı hiçbir yerde görmüyor.
