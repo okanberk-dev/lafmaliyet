@@ -210,6 +210,8 @@ test("ağaç: düğümün sayısı kendisi ve altı; kategorisiz ayrı; ada gör
   );
   assert.deepEqual(yolZinciri("A > B > C"), ["A", "A > B", "A > B > C"]);
   assert.deepEqual(yolZinciri(null), []);
+  // Türkçe harmanlama: ı "h" ile "i" arasında, ç "c"den sonra
+  assert.deepEqual(kategoriAgaciKur(["Çocuk", "Isıtıcı", "İp", "Cam", "Hamam"].map((yol) => ({ yol, n: 1 }))).kokler.map((d) => d.ad), ["Cam", "Çocuk", "Hamam", "Isıtıcı", "İp"]);
   assert.deepEqual(kategoriAgaciKur([]), { kokler: [], kategorisiz: 0, toplam: 0 });
 });
 
@@ -256,7 +258,7 @@ test("maliyet: maliyetsiz kopyada anahtar yok; Ürün bul ekranı ve uçları ma
   const bul = read("src/server/perakende/urun-bul.ts");
   assert.doesNotMatch(bul, /alisMaliyeti|alis_maliyeti/);
   const k = read("src/server/perakende/katalog.ts");
-  for (const fn of ["koduylaBul", "urunGetirMaliyetsiz", "grupCesitleri"]) {
+  for (const fn of ["koduylaBul", "urunGetirMaliyetsiz", "grupCesitleri", "adlaBul"]) {
     const govde = k.slice(k.indexOf(`export async function ${fn}`), k.indexOf("\n}\n", k.indexOf(`export async function ${fn}`)));
     assert.match(govde, /yanit\(r, false\)/, fn);
     assert.doesNotMatch(govde, /maliyetGorur|yanit\(r, true\)/, fn);
@@ -277,6 +279,9 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
   const duz = (v: unknown): string[] => (typeof v === "string" ? [v] : typeof v === "function" ? [String((v as (...a: unknown[]) => unknown)(3, "Ada", 0))] : v && typeof v === "object" ? Object.values(v).flatMap(duz) : []);
   for (const metin of duz(en)) assert.doesNotMatch(metin, /[çğışöüÇĞİŞÖÜ]/, metin);
   for (const m of [tr, en]) for (const b of [m.baslik, m.urunBul, m.yeniUrun, m.topluIslem]) assert.doesNotMatch(b, /\.$/, b);
+  // "On sale" perakendede indirimli diye okunur: süzgeç, rozet ve form "Active / Inactive" der; Türkçesi aynı
+  assert.deepEqual([en.durum.satista, en.durum.satis_disi, en.rozet.satista, en.rozet.satisDisi, en.satista], ["Active", "Inactive", "Active", "Inactive", "Active"]);
+  assert.deepEqual([urunMetinleri("tr").durum.satista, urunMetinleri("tr").durum.satis_disi], ["Satışta", "Satış dışı"]);
   assert.equal(urunSayfaBasligi({ locale: "en" }, "liste"), "Products");
   assert.equal(urunSayfaBasligi({ locale: "tr" }, "bul"), "Ürün bul");
   assert.equal(urunSayfaBasligi(null, "yeni"), "Yeni ürün");
@@ -367,7 +372,7 @@ test("kapı: Ürünler eylemleri katalog.yonet, Ürün bul eylemleri stok.say il
   for (const ad of ["magazaUrunuKaydet", "magazaUrunuArsivle", "magazaUrununuAc", "magazaTopluOnizle", "magazaTopluUygula"]) {
     assert.match(govde(ad), /const me = await requireCan\("katalog\.yonet", "sube"\);/, ad);
   }
-  for (const ad of ["magazaUrunBul", "magazaUrunKarti"]) assert.match(govde(ad), /const me = await requireCan\("stok\.say", "sube"\);/, ad);
+  for (const ad of ["magazaUrunBul", "magazaUrunKarti", "magazaUrunAdlaBul"]) assert.match(govde(ad), /const me = await requireCan\("stok\.say", "sube"\);/, ad);
   assert.doesNotMatch(src, /requireUser\(/);
   assert.match(src, /import \{ magazaKisisiOf as kisiOf \} from "@\/server\/perakende\/kisi";/);
   assert.match(

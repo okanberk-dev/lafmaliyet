@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { yerSorgusu, type YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { belgeYolu, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { niteliklerOzeti } from "@/lib/perakende/katalog";
+import { niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
 import { ozetYokDurumu, STOK_SUZGECLERI, stokOzetiAdresi, type StokDurumu, type StokOzetiEkranVerisi as Veri, type StokOzetiSatiri, type StokSuzgeci } from "@/lib/perakende/stok-ozeti";
 import { stokOzetiMetinleri } from "@/lib/perakende/stok-ozeti-metin";
 import { anMetni, miktarMetni } from "@/lib/perakende/urun-ekrani";
@@ -253,7 +253,7 @@ function Satir({ x, b }: { x: StokOzetiSatiri; b: Bicim }) {
           <span className="flex flex-wrap gap-x-3 text-xs break-all text-ink-mute">
             {x.sku ? (
               <span>
-                {m.skuKisa} {x.sku}
+                {m.skuKisa} {skuGosterimi(x.sku)}
               </span>
             ) : null}
             {x.barkod ? <span>{x.barkod}</span> : null}

@@ -89,6 +89,14 @@ export function urunKoduYaz(s: string | null | undefined): string | null {
   return (s ?? "").trim().replace(/\s+/g, " ").toUpperCase() || null;
 }
 
+/**
+ * Stok kodunun ekrandaki yazımı: tedarikçi dosyasındaki kodun sonunda kalan nokta gösterilmez ("NV-BEJ-200." → "NV-BEJ-200").
+ * Saklanan kod, form, dosya ve kasaya giden değer aynen kalır; noktasız yazılan kod aramada başıyla bulunur
+ */
+export function skuGosterimi(sku: string): string {
+  return sku.replace(/[\s.]+$/, "") || sku;
+}
+
 /** Serbest metnin saklanan hali (ad, nitelik): baştaki ve sondaki boşluk atılır, iç boşluklar teke iner (NFC) */
 export function metinYaz(s: string | null | undefined): string {
   return (s ?? "").normalize("NFC").trim().replace(/\s+/g, " ");

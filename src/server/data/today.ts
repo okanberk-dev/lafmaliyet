@@ -29,11 +29,13 @@ import type { UpcomingItem } from "@/lib/reminders";
 import { dueGroup } from "@/lib/user-reminders";
 import { anaParaBiriminde } from "@/lib/ekran-para";
 import { subeParasi } from "@/lib/para";
+import { isTuruOf } from "@/lib/sube-tipi";
 import type { CurrentUser } from "@/server/auth/dal";
 import { areaScope, currentBranchScope, currentPhysicalBranch, currentTillBranch, paraKutugu, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { blindForStaff, cashReportsBetween, cashRevisionsFor, firstCashReportDate, previousCarryOver, previousCarryOverByBranch, type CashReportDTO } from "@/server/data/cash-reports";
+import { ilkBeklenenGun } from "@/server/cash/rapor-baslangici";
 import { closedYesterday } from "@/server/closed-days";
 import { loadStaffLateEdits, loadUnpricedExtras } from "@/server/data/count-alerts";
 import { loadChecklistDays } from "@/server/data/checklists";
@@ -365,9 +367,15 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
   const tillHoursP = safe(viewP.then((v) => (v?.tills?.length ? resolveForTills(CALENDAR_GROUP) : null)));
   const [reports, firstDate, view, tillFirsts, tillClosed, stock, due, sessions, orders, checklists, closed, ops, own, asilposSwitch, switchRaw, noCounts] = await Promise.all([
     cashP,
-    channel ? null : safe(tillScoped(() => firstCashReportDate())),
+    // İlk rapor ile raporun beklendiği ilk günün geç olanı (şubenin açılışından önceki gün eksik sayılmaz)
+    channel
+      ? null
+      : safe(tillScoped(() => firstCashReportDate())).then(async (ilk) => {
+          const v = await viewP;
+          return v?.till ? ilkBeklenenGun(v.till, ilk) : ilk;
+        }),
     viewP,
-    safe(viewP.then((v) => Promise.all((v?.tills ?? []).map((b) => withBranchScope(b.id, () => firstCashReportDate()))))),
+    safe(viewP.then((v) => Promise.all((v?.tills ?? []).map((b) => withBranchScope(b.id, () => firstCashReportDate()).then((ilk) => ilkBeklenenGun(b.id, ilk)))))),
     // Her şubenin dünkü kapalı gün durumu (kapalı gün şubenin): bir şubenin kapalı günü ötekinin satırını gizlemez
     safe(viewP.then((v) => Promise.all((v?.tills ?? []).map((b) => closedYesterday(user, now, b.id))))),
     channel ? null : safe(stockProgress(c.month, c.prevMonth)),
@@ -413,6 +421,11 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
     const ids = view?.tills ? view.tills.map((b) => b.id) : view?.till ? [view.till] : [];
     await Promise.all(ids.map(async (id) => bekoOf.set(id, (await safe(asilposIsBeko(getDb(), id))) === true)));
   }
+  // Mağazanın satırı "kafe" yerine "mağaza" der; kafede anahtar yok
+  const magazaMi = (id: string | null | undefined) => {
+    const isTuru = isTuruOf(featureRows.find((b) => b.id === id)?.businessType);
+    return isTuru === "kafe" ? null : { isTuru };
+  };
   const tills = view?.tills
     ? view.tills.map((b, i) => ({
         ...b,
@@ -422,6 +435,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
         ...(tillClosed ? { closed: tillClosed[i]?.yesterday ?? null } : {}),
         ...(noCounts ? { noCount: noCounts[i] ?? [] } : {}),
         ...(bekoOf.get(b.id) ? { beko: true } : {}),
+        ...magazaMi(b.id),
         ...(switchRaw !== null ? { asilposSwitch: switchDayFor(switchRaw, b.id) } : {}),
         ...(tillHours?.get(b.id) ? { eveningHour: tillHours.get(b.id)!.value.eveningHour } : {}),
       }))
@@ -444,6 +458,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
           ...(tills ? { tills } : {}),
           ...(!tills && noCounts?.[0]?.length ? { noCount: noCounts[0] } : {}),
           ...(!tills && view?.till && bekoOf.get(view.till) ? { beko: true } : {}),
+          ...(tills ? null : magazaMi(view?.till)),
         }
       : null,
     stock,

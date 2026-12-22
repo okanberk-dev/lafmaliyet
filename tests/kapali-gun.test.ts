@@ -398,7 +398,7 @@ test("kaynak: Kapalı gün bildirimlerim Kasa raporu'nda (personel), prop'larda 
   // Liste personelin dalında, kendi bildirimleriyle (yönetici dalı okumaz); kart yalnız bildirim varken
   assert.match(page, /admin \? Promise\.resolve\(\[\]\) : ownClosedRequests\(user\),/);
   // Bildirim yokken de çapa (#kapali-gunler) personelin ekranında: eski adres ve bağlantılar boşa düşmez
-  assert.match(page, /\{closedMine\.length \? <ClosedRequestsCard closed=\{closedMine\} \/> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" \/>\}/);
+  assert.match(page, /\{closedMine\.length \? <ClosedRequestsCard closed=\{closedMine\} isTuru=\{view\.isTuru\} \/> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" \/>\}/);
   assert.match(client, /<Card id="kapali-gunler"/);
   assert.match(client, /title="Kapalı gün bildirimlerim"/);
   // Eski adres yönlenir (sayfa ve proxy); ekranın bileşenleri kalktı

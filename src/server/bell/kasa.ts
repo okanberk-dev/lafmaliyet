@@ -39,6 +39,7 @@ import { currentBranchScope, currentTillBranch, withBranchScope } from "@/server
 import { resolveForTills } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { cashReportsBetween, cashRevisionsFor, firstCashReportDate, previousCarryOver, previousCarryOverByBranch, reportedDays, type CashReportDTO } from "@/server/data/cash-reports";
+import { ilkBeklenenGun } from "@/server/cash/rapor-baslangici";
 import { closedInfoRows, closedYesterday, pendingClosedRows } from "@/server/closed-days";
 import { cashOutBellRow } from "@/server/data/cash-out-requests";
 import { cashOutsBetween } from "@/server/data/cash-outs";
@@ -140,10 +141,12 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
         tills.many.map(async (b) => {
           const own = reports.filter((r) => r.branchId === b.id);
           const first = own.some((r) => r.date <= yesterday) ? yesterday : await withBranchScope(b.id, () => firstCashReportDate()).catch(() => null);
-          return { till: tills.of(b.id), reports: own, expects: first !== null && first <= yesterday };
+          const beklenen = await ilkBeklenenGun(b.id, first);
+          return { till: tills.of(b.id), reports: own, expects: beklenen !== null && beklenen <= yesterday };
         }),
       )
-    : [{ till: tills.of(tills.till), reports, expects: true }];
+    : // Şubenin açılışından (mağazada AsilPOS'a geçişten de) önceki gün beklenmez
+      [{ till: tills.of(tills.till), reports, expects: (await ilkBeklenenGun(tills.till, yesterday)) === yesterday }];
   const missing = groups.filter((g) => g.expects && !g.reports.some((r) => r.date === yesterday));
   // Dün onaylı kapalıysa zil yok; personel kapalıydık dediyse (onay bekliyor) gövdesine eklenir (dalga 10 §2.9). Kapalı
   // gün şubenin: her kasanın eksiği kendi şubesinin işaretine ve bildirimine bakar (Tuzla kapalıyken Marina'nınki kalır)

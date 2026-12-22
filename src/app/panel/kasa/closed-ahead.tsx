@@ -11,7 +11,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
-import { CLOSED_REASON_MAX } from "@/lib/closed-days";
+import { CLOSED_REASON_MAX, closedSpecialTitle } from "@/lib/closed-days";
+import { isYeriMetni } from "@/lib/sube-tipi";
 import { rangeTR, shortRangeTR } from "@/lib/takvim";
 import { deleteClosedDayAhead, saveClosedDayAhead } from "@/server/actions/special-days";
 import type { ClosedDayAhead } from "@/server/special-days";
@@ -31,6 +32,7 @@ export function ClosedAheadCard({
   maxDate,
   maxSpan,
   canDeleteShared,
+  isTuru,
 }: {
   /** Kartın çapası (/panel/ozel-gunler buraya yönlenir); "Tümü"de ilk şubede "kapali-gunler" */
   anchor: string;
@@ -42,7 +44,10 @@ export function ClosedAheadCard({
   maxSpan: number;
   /** Bütün şubelerin satırını silebilir (yalnız yönetici; müdürde düğme yok, sunucu da reddeder) */
   canDeleteShared: boolean;
+  /** Şubenin iş türü: metinler kafede "kafe", mağazada "mağaza" der (src/lib/sube-tipi.ts isYeriMetni) */
+  isTuru?: string | null;
 }) {
+  const soz = (metin: string) => isYeriMetni(metin, isTuru);
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -53,7 +58,7 @@ export function ClosedAheadCard({
   function save() {
     start(async () => {
       const res = await saveClosedDayAhead({ dateFrom: from, dateTo: to || null, note: note.trim() || null, branchId: till.id });
-      if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
+      if (!res.ok) return void toast.error(soz(res.error), { duration: 10_000 });
       setOpen(false);
       setFrom("");
       setTo("");
@@ -65,7 +70,7 @@ export function ClosedAheadCard({
   function remove(row: ClosedDayAhead) {
     start(async () => {
       const res = await deleteClosedDayAhead(row.id);
-      if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
+      if (!res.ok) return void toast.error(soz(res.error), { duration: 10_000 });
       setGone(null);
       toast.success("Kapalı gün silindi");
     });
@@ -76,7 +81,7 @@ export function ClosedAheadCard({
       <CardHeader
         icon={<CalendarX2 />}
         title={till.name ? `İleri tarihli kapalı günler · ${till.name}` : "İleri tarihli kapalı günler"}
-        description="Kafenin kapalı olacağı günler: eksik rapor ve kontrol listesi uyarılarına girmez."
+        description={soz("Kafenin kapalı olacağı günler: eksik rapor ve kontrol listesi uyarılarına girmez.")}
       />
       <CardContent className="space-y-3">
         {rows.length ? (
@@ -90,7 +95,7 @@ export function ClosedAheadCard({
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium break-words text-ink">{shortRangeTR(r.dateFrom, r.dateTo)}</span>
                     <span className="block text-[13px] break-words text-ink-mute">
-                      {[r.title, r.ahead ? null : r.ended ? "bitti" : "başladı"].filter(Boolean).join(" · ")}
+                      {[r.title === closedSpecialTitle(null) ? soz(r.title) : r.title, r.ahead ? null : r.ended ? "bitti" : "başladı"].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   {shared ? (
@@ -117,7 +122,7 @@ export function ClosedAheadCard({
       <Dialog
         open={open}
         onClose={() => !pending && setOpen(false)}
-        title={till.name ? `${till.name} kapalı olacak` : "Kafe kapalı olacak"}
+        title={till.name ? `${till.name} kapalı olacak` : soz("Kafe kapalı olacak")}
         size="sm"
         footer={
           <>

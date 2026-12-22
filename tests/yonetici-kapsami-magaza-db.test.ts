@@ -327,6 +327,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["kdv", await urunEylemi.magazaKdvKaydet(MOMBASA, "A"), M.YAZIM],
         ["ürün bul", await urunEylemi.magazaUrunBul(MOMBASA, "8680000000099"), M.KAYIT],
         ["ürün kartı", await urunEylemi.magazaUrunKarti(MOMBASA, urunler.mombasa), M.KAYIT],
+        ["ürün adla arama", await urunEylemi.magazaUrunAdlaBul(MOMBASA, "deneme"), M.KAYIT],
         // Olmayan şube de aynı cümleyi alır: bir şubenin var olup olmadığı anlaşılmaz
         ["olmayan şube", await urunEylemi.magazaUrunBul("boyle-sube-yok", "1"), M.KAYIT],
       ];

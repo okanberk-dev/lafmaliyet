@@ -10,6 +10,23 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Katalogda olmayan barkod okutmadaki gibi eklenir ve ürününü bekler. Bilinmeyen stok kodu ve küsuratlı adet eklenmez, nedeniyle listelenir.
 - Aynı dosyayı ikinci kez yüklerseniz uyarır ve adetleri iki kez eklemez; dosya başka bir mal kabule eklendiyse hangisi olduğunu söyler. Eklenen dosyayı mal kabul açıkken tek düğmeyle geri alabilirsiniz.
 
+## 0.134.0 (22 Aralık 2026)
+
+- Kasa raporu'nda şubenin açılışından önceki günler artık "Rapor girilmedi" diye görünmüyor ve "Rapor girilen gün" sayısına katılmıyor. Kasası AsilPOS'a sonradan geçen mağazada günler geçiş gününden başlıyor. Personelin "Girilmemiş günler"i, Bugün, zil, sabah e-postası, ay bilgisi ve asistan da aynı güne bakıyor. Daha önce girilmiş raporlar ve gün sonu gelmiş günler listede kalıyor.
+- Yurt dışındaki şubenin kasa raporunda "Yemek kartı" alanı yok; "Online" yalnız şubede online satış açıksa ve platform adı yazılmadan soruluyor. Kayıtlı raporda bu alanlarda tutar varsa alan görünmeye devam ediyor, düzeltirken tutar kaybolmuyor.
+- Mağazanın Kasa raporu'nda kapalı gün metinleri artık "mağaza" diyor: "Mağaza kapalıydı", "Mağazanın kapalı olacağı günler".
+- Kafelerin kasa raporu aynı.
+
+## 0.133.0 (22 Aralık 2026)
+
+- Mağazada Ürün bul'da ürünü artık adıyla ya da rengiyle de arayabiliyorsunuz: ilk 20 ürün fiyatı ve son bilinen stoğuyla geliyor, dokununca ürünün kartı açılıyor. Barkod okutma aynı; sayım sürerken stok yine gizli, alış maliyeti hiçbir rolde görünmüyor.
+- Mağazanın ürün aramasında Türkçe harf yazmanız gerekmiyor: "cift kisilik" yazınca "Çift Kişilik" geliyor. Stok özeti ve sayım farkları listesinde de öyle.
+- İngilizce kullanan mağazada İngilizce sözcükle de aranıyor: "duvet cover" nevresimleri, "blue mug" mavi kupaları buluyor. Ürün adları ve renkleri değişmedi.
+- Ürünler'de kategorilerin yanındaki sayılar aramanıza uyuyor; ürünler ve kategoriler Türkçe alfabeye göre sıralanıyor. Aramada yazdığınız sözcük adında geçen ürün önce geliyor.
+- Aramaya uyan bütün ürünlere toplu işlem yaparken, aradığınız sözcük yalnız başka bir sözcüğün içinde geçen ürünler önizlemede başta ve sayısıyla gösteriliyor.
+- İngilizce ekranda "On sale / Not on sale" yerine "Active / Inactive" yazıyor (indirimli sanılıyordu). Stok kodunun sonundaki nokta ekranda görünmüyor; kodu noktasız yazınca da ürün bulunuyor.
+- Tuzla ve Marina'da değişiklik yok.
+
 ## 0.132.0 (22 Aralık 2026)
 
 - Mağazanın hesapları (müdür, personel, şubenin kendi hesabı) artık yalnız mağazayı görüyor: kafelerin adı, kayıtları, ürünleri ve tedarikçileri hiçbir ekranda, dosyada ya da bildirimde çıkmıyor. Kafelerin şubesi seçilmemiş personeli de mağazayı hiçbir yerde görmüyor.

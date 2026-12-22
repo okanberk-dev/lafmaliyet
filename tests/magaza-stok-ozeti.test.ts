@@ -34,12 +34,12 @@ import {
   stokDurumu,
   stokOzetiAdresi,
   stokOzetiHesapla,
-  stokOzetiSuz,
   stokSayfasi,
   stokSuzgeciOf,
   type StokKatalogSatiri,
   type StokOzetiSatiri,
 } from "../src/lib/perakende/stok-ozeti";
+import { stokOzetiSuz } from "../src/lib/perakende/stok-ozeti-suz";
 import { ozetAniYazisi, stokDosyasiSutunlari, stokDosyasinaSigar, stokOzetiDosyaAdi, stokOzetiKitabi, type StokOzetiKitabiSecenekleri } from "../src/lib/perakende/stok-ozeti-kitap";
 import { stokOzetiMetinleri, stokOzetiSayfaBasligi } from "../src/lib/perakende/stok-ozeti-metin";
 
@@ -100,6 +100,24 @@ test("hesap: durum, sayaçlar, bilinmeyen ve arşiv, özette olmayan; ada göre 
   // Özet yokken
   const bos = stokOzetiHesapla([], KATALOG);
   assert.deepEqual([bos.satirlar.length, bos.sayaclar.urun, bos.ozetteOlmayan], [0, 0, 6]);
+});
+
+test("arama Ürünler'in kuralıyla: Türkçe harf katlaması, renk ve ebat, eşanlamlılar yalnız dili Türkçe olmayan mağazada", () => {
+  const { satirlar } = stokOzetiHesapla([[1, 3], [2, 3], [3, 3]], [
+    urun(1, "Nevresim Takımı Çift Kişilik", { nitelikler: [{ name: "Colour", value: "Yeşil" }] }),
+    urun(2, "Çınar Yemek Tabağı", { nitelikler: [{ name: "Colour", value: "Mavi" }] }),
+    urun(3, "Deneme Kupa", { nitelikler: [{ name: "Colour", value: "Mavi" }], sku: "KP-3." }),
+  ]);
+  const bul = (arama: string, esanlamli = false) => stokOzetiSuz(satirlar, { arama, esanlamli }).map((x) => x.id).sort();
+  assert.deepEqual(bul("cift kisilik"), [1]);
+  assert.deepEqual(bul("KISILIK yesil"), [1], "sözcükler ayrı ayrı, renk de");
+  assert.deepEqual(bul("tabagi"), [2]);
+  assert.deepEqual(bul("mavi"), [2, 3]);
+  assert.deepEqual(bul("kp-3"), [3]);
+  assert.deepEqual(bul("blue mug"), []);
+  assert.deepEqual(bul("blue mug", true), [3]);
+  assert.deepEqual(bul("duvet cover", true), [1]);
+  assert.deepEqual(bul("\u0301\u0301", true), [], "katlanınca harf kalmayan metin hiçbir ürünü tutmaz");
 });
 
 test("değer: yalnız istenince; miktar × alış maliyeti, maliyetsiz ve eksi değere girmez; istenmezse anahtar yok", () => {
@@ -199,7 +217,7 @@ test("ölçüm: 10.000 ürünlü özet sunucunun saf hesabında süzülür ve sa
   assert.equal(h.sayaclar.urun, 10_000);
   assert.equal(eksi.toplam, h.sayaclar.eksi);
   assert.equal(eksi.satirlar.length, 50);
-  assert.equal(ara.toplam, 10, "Ürün 09990–09999");
+  assert.equal(ara.toplam, 11, "Ürün 09990–09999 ve 00999: sözcük adın içinde nerede olursa");
   console.log(`# ölçüm: 10.000 ürün, hesap + iki süzgeç + sayfa ${sure.toFixed(1)} ms`);
   assert.ok(sure < 2_000, `10.000 ürünün hesabı ${sure} ms`);
 });

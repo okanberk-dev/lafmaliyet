@@ -13,7 +13,7 @@
  * 4. Toplu %10 indirim (süzgecin tamamı): önizleme (eski → yeni), uygula; ürün geçmişinde eski → yeni.
  * 5. Arşiv: onay penceresiyle; ürün açık listeden düşer, arşiv süzgecinde görünür.
  * 6. Personel (320 px) Ürün bul: kutu açılışta odakta; fiyat, çeşitler, stok (kasanın imzalı ucuyla gönderilen özet), son
- *    okutulanlar; bilinmeyen barkod "kataloğda yok" (personelde Ürün ekle yok, müdürde barkodla); arşivdeki ürün "Arşivde".
+ *    okutulanlar; adıyla arama (ad ve renk, stoklu liste, karttan geri dönüş); bilinmeyen barkod "kataloğda yok" (personelde Ürün ekle yok, müdürde barkodla); arşivdeki ürün "Arşivde".
  * 7. Açık tam sayım: personel "stok gizli" görür, müdür adedi görür. Bölüm sayımında bölümün dışındaki ürün görünür; o
  *    ürün sayıma okutulunca personele o da gizlenir.
  * 8. Personel Ürünler'i açamaz; menüsünde Ürün bul var, Ürünler yok.
@@ -647,6 +647,26 @@ async function main() {
       await s.click("#urun-bul-kutu");
       await okuyucu(s, barkodOf(2));
       await s.waitForSelector("[data-urun-karti]", { timeout: 15_000 });
+    });
+    // Adıyla arama: harf katlanmış, renkle; listeden kart, karttan listeye; okutma listeyi kapatır
+    await p.sayfa.fill("#urun-bul-ad", "DUVET grey");
+    await p.sayfa.click("[data-adla-dugme]");
+    await p.sayfa.waitForSelector("[data-adla-sonuclar='1']", { timeout: 15_000 });
+    denetle(await varMi(p.sayfa, `[data-adla-sonuc="${gri}"] [data-miktar='3']`), "adıyla arama: ad ve renkle tek ürün, stoğuyla");
+    denetle(!/alisMaliyeti|210000|2,100/.test(await p.sayfa.content()), "ad aramasında maliyet yok");
+    await p.sayfa.click(`[data-adla-sonuc="${gri}"]`);
+    await p.sayfa.waitForSelector(`[data-urun-karti="${gri}"]`, { timeout: 15_000 });
+    await p.sayfa.click("[data-sonuclara-don]");
+    denetle((await varMi(p.sayfa, "[data-adla-sonuclar='1']")) && !(await varMi(p.sayfa, "[data-urun-karti]")), "karttan sonuçlara dönülür");
+    await p.sayfa.fill("#urun-bul-ad", "yokboyleurun");
+    await p.sayfa.keyboard.press("Enter");
+    await p.sayfa.waitForSelector("[data-adla-yok]", { timeout: 15_000 });
+    denetle(/No product with this name/.test(await metinOf(p.sayfa, "[data-adla-yok]")), "bulunamayan ad söylenir");
+    await ucGenislik(personel, BUL, "Ürün bul ad araması (personel)", async (s) => {
+      await s.waitForSelector("#urun-bul-ad");
+      await s.fill("#urun-bul-ad", "linen");
+      await s.click("[data-adla-dugme]");
+      await s.waitForSelector("[data-adla-sonuclar]", { timeout: 15_000 });
     });
     // Bilinmeyen barkod: personelde Ürün ekle yok
     await p.sayfa.click("#urun-bul-kutu");
