@@ -9,7 +9,7 @@
 
 import type { SubeDili } from "../sube-tipi";
 
-import { STOK_DOSYA_EN_COK, type StokDurumu, type StokSuzgeci } from "./stok-ozeti";
+import { STOK_AZ_ESIGI, STOK_DOSYA_EN_COK, type StokDurumu, type StokSuzgeci } from "./stok-ozeti";
 
 export interface StokOzetiMetinleri {
   baslik: string;
@@ -54,6 +54,8 @@ export interface StokOzetiMetinleri {
   // Liste
   suzgecEtiket: string;
   suzgec: Record<StokSuzgeci, string>;
+  /** Az kalan süzgeci seçiliyken: eşik */
+  azAciklama: string;
   durum: Record<StokDurumu, string>;
   araEtiket: string;
   araYerTutucu: string;
@@ -130,7 +132,8 @@ const TR: StokOzetiMetinleri = {
   satirMaliyetsiz: "Maliyet yok",
   satirEksi: "Değere katılmaz",
   suzgecEtiket: "Stok durumu",
-  suzgec: { tumu: "Tümü", tukenen: "Tükenen", eksi: "Eksiye düşen" },
+  suzgec: { tumu: "Tümü", az: "Az kalan", tukenen: "Tükenen", eksi: "Eksiye düşen" },
+  azAciklama: `Stokta ${STOK_AZ_ESIGI} ya da daha az kalan ürünler. Tükenenler kendi süzgecinde.`,
   durum: { kalan: "Stokta", tukenen: "Tükendi", eksi: "Eksiye düştü" },
   araEtiket: "Ürün ara",
   araYerTutucu: "Ad, barkod ya da stok kodu",
@@ -211,7 +214,8 @@ const EN: StokOzetiMetinleri = {
   satirMaliyetsiz: "No cost",
   satirEksi: "Not in value",
   suzgecEtiket: "Stock status",
-  suzgec: { tumu: "All", tukenen: "Sold out", eksi: "Below zero" },
+  suzgec: { tumu: "All", az: "Low stock", tukenen: "Sold out", eksi: "Below zero" },
+  azAciklama: `Products with ${STOK_AZ_ESIGI} or fewer left. Sold-out products have their own filter.`,
   durum: { kalan: "In stock", tukenen: "Sold out", eksi: "Below zero" },
   araEtiket: "Search products",
   araYerTutucu: "Name, barcode or SKU",

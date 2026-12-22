@@ -691,10 +691,11 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
 - **Zil** (Onaylar başlığı, mağaza başına; `src/server/bell/magaza.ts`. Müdürde bu grubun adı normalde **İsteklerim**dir;
   mağaza satırı varken **Onaylar** olur, çünkü satır onun yapacağı iş. Kafe şubesinin müdüründe ve personelde başlık
   değişmez): "Sayım onayınızı bekliyor · Nairobi" (kasa farkı
-  hesapladı, sayım incelemede) ve "2 stok çıkışı tamamlanmayı bekliyor · Nairobi" (taslak çıkışlar). Tek belge varsa satır
+  hesapladı, sayım incelemede) ve "2 stok çıkışı tamamlanmayı bekliyor · Nairobi" (geri alınmamış en az bir okutması olan taslak
+  çıkışlar; boş açılıp bırakılan ya da bütün okutmaları geri alınan sayılmaz). Tek belge varsa satır
   belgeyi, birden çoksa listeyi açar; bağlantı mağazayı da seçer. Metin şubenin dilinde (İngilizce mağazada İngilizce), Bugün'ün
   mağaza kartıyla aynı cümleler. Yalnız sayı: tutar, beklenen, fark ve adet yok. Satırın kimliği sayıdan ve en yeni belgenin
-  sürümünden: yeni çıkış açılınca ya da sayım yeniden onaya düşünce satır yeniden okunmamış olur.
+  sürümünden: yeni çıkışa ilk okutma gelince ya da sayım yeniden onaya düşünce satır yeniden okunmamış olur.
 - **Kim görür:** yönetici seçili kapsamın mağazalarını ("Tümü"de hepsi, tek mağaza seçiliyken yalnız onu, kafe şubesi seçiliyken
   hiçbirini); müdür yalnız kendi mağazasını; personel hiçbirini (sayımı onaylayamaz, çıkışı tamamlayamaz). Şubesiz personel ve
   göremediği mağaza hiç çıkmaz. Kapsamda mağaza yoksa (Tuzla, Marina) mağaza tablolarına sorgu gitmez, zil bugünkü gibi.

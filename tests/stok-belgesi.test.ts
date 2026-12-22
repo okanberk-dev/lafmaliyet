@@ -406,6 +406,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // katmanının türünü okur. Hepsi yalnız mağaza sayım sayfalarında (kapı kafe şubesinde belgeye inmez)
     "src/components/magaza/fark-listesi.tsx",
     "src/components/magaza/sayim-bitir.tsx",
+    "src/components/magaza/acilis-uyarisi.tsx",
     "src/components/magaza/sayim-eylemleri.tsx",
     "src/components/magaza/sayim-onay-paneli.tsx",
     // Dosyadan açılış sayımı (KP-48c): olayları mevcut çekirdekle yazar ve dosyanın olaylarını geri alır (yalnız stok.onay,

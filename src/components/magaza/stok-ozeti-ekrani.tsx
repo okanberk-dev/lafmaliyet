@@ -194,6 +194,11 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
       <p className="text-sm text-ink-mute" data-liste-toplam={veri.toplam}>
         {m.urunSayisi(veri.toplam)}
       </p>
+      {suzgec === "az" ? (
+        <p className="text-sm text-ink-mute" data-az-aciklama="">
+          {m.azAciklama}
+        </p>
+      ) : null}
       {veri.satirlar.length === 0 ? (
         <EmptyState icon={<Info size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
       ) : (

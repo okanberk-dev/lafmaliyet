@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.129.0 (22 Aralık 2026)
+
+- Mağazada Stok özeti'ne "Az kalan" süzgeci geldi: stokta 3 ya da daha az kalan ürünler tek listede. Yer seçiliyken o yerin miktarına bakıyor, Listeyi indir de aynı listeyi veriyor.
+- Mağazanın ilk sayımı açılış sayımı olarak açılmadıysa artık uyarılıyorsunuz: onaylanınca açılış sayımı ve dosyadan yükleme kapanır. Uyarı sayım açarken, yönetici ve müdürde sayım sürerken ve onaylarken de çıkıyor; onaylanmamış tam sayım tek düğmeyle açılış sayımına çevrilebiliyor, okutulanlar kalıyor.
+- Boş açılıp bırakılan ya da bütün okutmaları geri alınan stok çıkışı zilde ve Bugün'de "tamamlanmayı bekliyor" diye sayılmıyor.
+
 ## 0.128.0 (22 Aralık 2026)
 
 - Yurt dışı mağazasının Satışlar sayfası artık satırların AsilPOS'tan geldiğini söylüyor ve ayı ürüne göre topluyor: rengi ya da bedeni farklı ürünler ayrı satırda, özellikleri ve stok koduyla görünüyor. Hangi ürün olduğu bilinmeyen eski birleşik satırlar "Bağsız satırlar" bölümünde duruyor, ay toplamı değişmiyor. Sayfa mağazanın dilinde. Geçiş günü girilmemişse elle satır yazmak yerine sayfanın ne zaman dolacağı ve nereye bakılacağı yazıyor; mağazaya yeni elle satır eklenemiyor, önceden yazılmış satır sayılmaya devam ediyor ve silinebiliyor. Geçiş günü ay ortasında girilirse o ayda elle yazılmış satırlarla kasanın geçişten sonraki günleri birlikte sayılıyor. Kasa raporlarından gelen kart komisyonu ve ay bilgisi geçiş günü girilmeden de görünüyor. Kafelerde ve Türkiye'deki mağazalarda hiçbir şey değişmedi.

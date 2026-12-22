@@ -9,6 +9,8 @@ import type { Role } from "@/lib/constants";
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
 import { denetimKarakteriVar, kategoriOnekiTutar, KATEGORI_AYRACI, likeKacis, niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import {
+  acilisaCevirmeHatasi,
+  acilisUyarisiGerekir,
   ADETLI_BIRIMLER,
   adetleSayilir,
   BARKOD_EN_COK,
@@ -1413,12 +1415,56 @@ async function uygulanmisSayimVar(tx: Exec, subeId: string): Promise<boolean> {
   return !!r;
 }
 
+/** Mağazanın açılış sayımı bekleniyor mu: uygulanmış sayım yok (Sayım aç ekranı; sayan da görür, sayı ve stok yok) */
+export async function acilisBekleniyor(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<boolean> {
+  kisiKapisi(kisi, "stok.say");
+  const sube = await subeKapisi(db, kisi, subeId, false);
+  return !(await uygulanmisSayimVar(db, sube.id));
+}
+
 /** Açılış sayımı seçilebilir mi: kişi yetkili ve şubede uygulanmış sayım yok (Sayım aç ekranı) */
 export async function acilisSecilebilir(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<boolean> {
   kisiKapisi(kisi, "stok.say");
-  if (!beklenenGorur(kisi.role)) return false;
-  const sube = await subeKapisi(db, kisi, subeId, false);
-  return !(await uygulanmisSayimVar(db, sube.id));
+  return beklenenGorur(kisi.role) && (await acilisBekleniyor(kisi, subeId, db));
+}
+
+/**
+ * Açılış sayımı olmayan sayımın uyarısı (yalnız yetkili): mağazada uygulanmış sayım yokken onaylanmamış bir sayım
+ * uygulanınca açılış sayımı ve dosyadan yükleme kapanır. `cevrilebilir`: belge açılış sayımına çevrilebilir (`acilisaCevir`);
+ * bölüm ve depo sayımında false. Uyarı gerekmiyorsa null
+ */
+export async function acilisUyarisi(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<{ cevrilebilir: boolean } | null> {
+  kisiKapisi(kisi, "stok.onay");
+  const b = await sayimKapisi(db, kisi, belgeId, subeId);
+  const alan = { tur: b.tur as BelgeTuru, durum: b.durum as BelgeDurumu, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId };
+  if (!acilisUyarisiGerekir(alan) || (await uygulanmisSayimVar(db, b.branchId))) return null;
+  return { cevrilebilir: acilisaCevirmeHatasi(alan) === null };
+}
+
+/**
+ * Onaylanmamış sayımı açılış sayımına çevirir (yalnız yetkili): kural açılış sayımı açarkenkiyle aynı (`acilisaCevirmeHatasi`;
+ * mağazada uygulanmış sayım yok). Okutmalar, durum ve kasanın hesapladığı fark kalır; belge yeni sürüm alır (eski sayfadaki
+ * Bitir ve Onayla "Belge değişti" der, kasa bekleyen sayımı yeniden çeker) ve kasaya açılış sayımı diye gider
+ */
+export async function acilisaCevir(kisi: StokKisisi, belgeId: number, db: DB = getDb(), beklenenSurum?: number | null): Promise<EylemSonucu> {
+  kisiKapisi(kisi, "stok.onay");
+  const { belge } = await belgeKapisi(db, kisi, belgeId, true);
+  return db.transaction(async (tx) => {
+    await subeKilitle(tx, belge.branchId);
+    const b = await belgeKilitle(tx, belge.id, belge.branchId);
+    if (!surumTutar(beklenenSurum, b.surum)) throw new UserError(BELGE_DEGISTI);
+    const durum = b.durum as BelgeDurumu;
+    const hata = acilisaCevirmeHatasi({ tur: b.tur as BelgeTuru, durum, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId });
+    if (hata) throw new UserError(hata);
+    if (await uygulanmisSayimVar(tx, b.branchId)) throw new UserError(ACILIS_UYGULANMIS);
+    const ys = await yeniSurumle(tx, b.branchId);
+    await tx
+      .update(s.magazaStokBelgeleri)
+      .set({ acilis: true, ...ys, updatedAt: new Date() })
+      .where(eq(s.magazaStokBelgeleri.id, b.id));
+    await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı açılış sayımına çevrildi", `${belgeEtiketi(b)}: ${DURUM_ADI[durum]}; okutmalar değişmedi`);
+    return { id: b.id, durum, surum: ys.surum };
+  });
 }
 
 /**
@@ -2090,8 +2136,19 @@ export async function acikSayim(kisi: StokKisisi, subeId: string, db: DB = getDb
 }
 
 /**
+ * Belgenin geri alınmamış en az bir okutması var (bilinmeyen barkod da okutmadır): zil ve Bugün boş açılıp bırakılmış ya da
+ * bütün okutmaları geri alınmış stok çıkışını "tamamlanmayı bekliyor" saymaz. `magaza_stok_belgeleri` üstündeki sorgunun
+ * koşulu. Geri alma olayı asıl okutmanın belgesindedir; belge kimliği iki yerde de yazılır ki aramalar belgenin dizininden gitsin
+ */
+export function okutmasiVar(): SQL {
+  const o = s.magazaStokOkutmalari;
+  return sql`exists (select 1 from ${o} o where o.belge_id = ${s.magazaStokBelgeleri}.id and o.geri_alinan is null and not exists (select 1 from ${o} g where g.belge_id = o.belge_id and g.geri_alinan = o.id))`;
+}
+
+/**
  * Bugün'ün mağaza kartı (KP-56; src/lib/perakende/magaza-gunu.ts): şubenin süren sayımı ve taslak mal kabulleri (sayanın
- * işi), yetkiliye (`stok.onay`) onay bekleyen sayımı ve tamamlanmayı bekleyen stok çıkışları. Yalnız kimlik ve sayı: beklenen,
+ * işi), yetkiliye (`stok.onay`) onay bekleyen sayımı ve tamamlanmayı bekleyen stok çıkışları (yalnız geri alınmamış
+ * okutması olanlar: `okutmasiVar`). Yalnız kimlik ve sayı: beklenen,
  * fark, adet, kişi adı ve para yok. Sayanın yanıtında yetkilinin alanları null (sorgusu da yok). Kapı belge listesininki:
  * şubesiz kişi, "Tümü", kafe, stoğu kapalı mağaza ve başka şube reddedilir
  */
@@ -2110,7 +2167,7 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
     db
       .select({ tur: t.tur, n: sql<number>`count(*)::int`, son: sql<number>`max(${t.id})::int` })
       .from(t)
-      .where(and(eq(t.branchId, sube.id), eq(t.durum, "taslak"), inArray(t.tur, yetkili ? ["mal_kabul", "cikis"] : ["mal_kabul"])))
+      .where(and(eq(t.branchId, sube.id), eq(t.durum, "taslak"), yetkili ? or(eq(t.tur, "mal_kabul"), and(eq(t.tur, "cikis"), okutmasiVar())) : eq(t.tur, "mal_kabul")))
       .groupBy(t.tur),
   ]);
   const fis = (tur: "mal_kabul" | "cikis") => {

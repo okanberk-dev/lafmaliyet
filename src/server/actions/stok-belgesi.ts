@@ -7,6 +7,7 @@ import { requireCan } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import {
+  acilisaCevir,
   adetDuzelt,
   ayniBelgeNoluMalKabuller,
   belgeAc,
@@ -101,6 +102,12 @@ export async function stokSaymayaDevam(belgeId: number, surum?: number | null) {
 export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null }) {
   const me = await requireCan("stok.onay");
   return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum) }, getDb()));
+}
+
+/** Onaylanmamış tam sayımı mağazanın açılış sayımına çevir (uygulanmış sayım yokken; veri katmanı denetler) */
+export async function stokSayiminiAcilisaCevir(belgeId: number, surum?: number | null) {
+  const me = await requireCan("stok.onay");
+  return attempt(() => acilisaCevir(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
 }
 
 /** Onaydan önce iptal (nedeni zorunlu) */

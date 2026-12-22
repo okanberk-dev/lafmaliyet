@@ -133,7 +133,7 @@ kilitlemez").
 ## 5. Veri katmanı ve eylemler
 
 `src/server/perakende/stok-belgesi.ts` (yalnız sunucu): `belgeAc`, `okutmalariYaz`, `adetDuzelt`, `sayimiBitir`,
-`belgeyiTamamla`, `saymayaDevam`, `sayimiOnayla`, `belgeyiIptalEt`, `belgeyiGeriCek`, `belgeleriListele`, `belgeGetir`,
+`belgeyiTamamla`, `saymayaDevam`, `acilisaCevir`, `sayimiOnayla`, `belgeyiIptalEt`, `belgeyiGeriCek`, `belgeleriListele`, `belgeGetir`,
 `stokBelgesiVar`; kasanın bildirimlerinin belgeye yazımı `kasaSonucuYaz`, `kasaDurumuYaz`, `kasaUygulandiYaz` (imzalı uçları
 KP-46b'de, §9; hataları `KasaBelgeHatasi` kodlarıyla: `perakende_degil`, `belge_yok`, `belge_degisti`, `baska_kasa`,
 `belge_kapali`). Kasanın geç
@@ -143,7 +143,7 @@ Her yazım tek işlem: şubenin satırı `for share` ile okunup iş türü, aç�
 kilidiyle yarışmasın), belge satırı `for update` ile kilitlenir (eşzamanlı iki onay ya da onay ile okutma sırayla işler,
 ikincisi birincinin sonucunu görür), sürüm en son alınır, işlem geçmişi aynı işlemde yazılır. İşlem geçmişi (şubenin): "Sayım
 açıldı", "Mal kabul açıldı", "Stok çıkışı açıldı", "Stok sayımı bitirildi", "Mal kabul tamamlandı", "Stok çıkışı tamamlandı",
-"Stok sayımına devam edildi", "Stok sayımı onaylandı", "Stok belgesi iptal edildi", "Stok belgesi geri çekildi", "Stok
+"Stok sayımına devam edildi", "Stok sayımı açılış sayımına çevrildi", "Stok sayımı onaylandı", "Stok belgesi iptal edildi", "Stok belgesi geri çekildi", "Stok
 sayımına geç okutma geldi", "Stok sayımı yeniden okutmaya açıldı", "Kapalı stok belgesine okutma geldi", "Okutmanın anı
 belgeden önceydi"; kasanınkiler "AsilPOS" adıyla.
 
@@ -195,7 +195,8 @@ eşlemesi, metinlerin iki dilde eşliği, kör sayım kaynak taraması; KP-24b: 
 `tests/magaza-sayim-onay-db.test.ts` (`MAGAZA_SAYIM_ONAY_TEST_DATABASE_URL`: Bitir'in cihaz listesi ve eski sürüm, fark
 listesinin süzgeçleri, araması, sayfası, başka şube ve kafe, kör sayım değerle, onay ve yarışı, kasanın uygulaması, saymaya
 devam, geri çekme, iptal, iptalden sonra gelen okutma; KP-24b: yöneticinin değeri, müdürün yanıtında ve sorgusunda maliyet
-yok, onayın kaydında para yok, uygulanmış sayımda bugünkü maliyet, Türk lirası mağaza) ve tarayıcı denemesi `scripts/magaza-sayim-onay-e2e.ts` (§11 › Tarayıcı denemesi). KP-48c:
+yok, onayın kaydında para yok, uygulanmış sayımda bugünkü maliyet, Türk lirası mağaza; açılış sayımı olmayan ilk sayımın uyarısı
+ve çevrilmesi, uyarının çizimi `tests/magaza-acilis-uyarisi.test.ts`'te) ve tarayıcı denemesi `scripts/magaza-sayim-onay-e2e.ts` (§11 › Tarayıcı denemesi). KP-48c:
 `tests/magaza-sayim-dosya.test.ts` (veritabanısız: başlık eşleme, zaman, adet, plan, kimlik, özet, metinler, yol, sayfanın
 kapısı, sayım ekranındaki bağlantı, ekranın düzeni, kör sayım taraması), `tests/magaza-sayim-dosya-db.test.ts`
 (`MAGAZA_SAYIM_DOSYA_TEST_DATABASE_URL`: yetki ve kafe, yazma, özet, geri alma, Bitir'in cihaz listesi, ölçüm) ve tarayıcı
@@ -520,6 +521,22 @@ maliyeti girilmemiş ürün sayısı (fark tarafındakiler, Sıfırla seçiliyse
 sıfırlanacaklardakiler de); ikisi de önceden hesaplı, seçim istemcide. Hatalar
 koduyla eşlenir ve şubenin dilinde yazılır (`sayimEylemHatasi`).
 
+**Açılış sayımı olmayan ilk sayım.** Mağazada uygulanmış sayım yokken açılış sayımı olmayan her sayım (tam, bölüm ya da depo)
+uygulanınca açılış sayımını ve dosyadan yüklemeyi (§13) kapatır; bu yüzden uyarılır: "Bu açılış sayımı değil. Onaylanınca
+açılış sayımı ve dosyadan yükleme kapanır." (`sayimMetinleri › acilisDegil`, iki dilde). Yerleri:
+
+- Sayım aç formu (`acilisBekleniyor`, `stok.say`): Açılış sayımı işaretli değilken herkese; yetkiliye nasıl işaretleneceği,
+  sayana kimin açacağı yazılır. Uyarır, engellemez.
+- Sayımın sayfası (`acilisUyarisi`, `stok.onay`; `src/components/magaza/acilis-uyarisi.tsx`): sayılırken, kasadayken ve
+  incelemedeyken yalnız yetkiliye; onay penceresi de aynı cümleyle başlar.
+
+Yetkili sayfadaki **Açılış sayımına çevir** ile (onay penceresiyle) sayımı açılış sayımı yapar: `stokSayiminiAcilisaCevir` →
+`acilisaCevir`. Kural açılış sayımı açarkenkiyle aynı (`acilisaCevirmeHatasi`): onaylanmamış (sayılıyor, kasada, incelemede)
+tam sayım, yalnız Mağaza'da, mağazada uygulanmış sayım yokken; mağazanın tek açık sayımı zaten bu belgedir. Bölüm ve depo
+sayımında uyarı var, düğme yok. Okutmalar, durum ve kasanın hesapladığı fark kalır; belge yeni sürüm alır (eski sayfada "Belge
+değişti", kasadaysa kasa yeniden çeker), kasaya `acilis: true` diye gider. Sayım sürüyorsa dosyadan yükleme açılır; bitmişse
+önce Saymaya devam. Geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
+
 **Saymaya devam, iptal, geri çekme** (`stok.onay`; ekranda ve Sayımlar satırında, durumun izin verdiği kadar:
 `sayimEylemleriOf`, geçiş tablosundan). İptal ve geri çekmede neden zorunlu (en az 3 karakter; hazır nedenler tek dokunuşla).
 Kasa uyguladıysa geri çekme yok: "Kasa uyguladı: geri çekilemez".
@@ -829,7 +846,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Depolar: liste, yeni depo, arşiv | ✓ | ✓ | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
 | A Sayım aç (tam, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
-| A Açılış sayımı aç | ✓ | ✓ | ✗ | ✗ |  |
+| A Açılış sayımı aç, sayımı açılış sayımına çevir | ✓ | ✓ | ✗ | ✗ |  |
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
 | A Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek | ✓ | ✓ | ✗ | ✗ |  |
 | A Açılış sayımını dosyadan yükle, geri al | ✓ | ✓ | ✗ | ✗ |  |
@@ -868,9 +885,10 @@ Yöneticide asistan açıkken Asistan sekmesi eklenir, hücre sayısı aynı kal
 
 Perakende şubede Bugün'de "Bugün kafede" kartı ve Bar ekranı düğmesi yok; sağ sütunun başında **Bugün mağazada** kartı
 (şubenin dilinde) ve Sayım düğmesi: süren sayım (personelin işi), taslak mal kabul sayısı; yalnız `stok.onay` sahibine onay
-bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı sayısı. Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
+bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı sayısı (yalnız geri alınmamış en az bir okutması olan taslak; boş açılıp
+bırakılan çıkış sayılmaz: `okutmasiVar`, zille aynı koşul). Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
 götürür; iş yoksa "Süren sayım ya da taslak belge yok". Sonda bugünün vardiyası. Para, beklenen ve fark yok. Veri katmanının
-`magazaGunu`'su yalnız sayı ve kimlik okur (okutma, satır, ürün, fiyat yok); sayanın yanıtında yetkilinin alanları ve sorgusu
+`magazaGunu`'su yalnız sayı ve kimlik okur (okutmanın yalnız varlığına bakar; satır, ürün, fiyat yok); sayanın yanıtında yetkilinin alanları ve sorgusu
 yok. Şubesiz kişide, "Tümü"de, kafede ve stoğu kapalı mağazada kart yok ve mağaza tablosuna sorgu gitmez. Yabancı para birimli
 mağazada Bugün açılır ama para biçimleyen kart çizilmez (şubelerin günü, içgörüler, kritik stok, ödemeler; kayıt
 `src/lib/ekran-para.ts` › Bugün `perakende: "parasiz"`) ve iş listesinde yalnız parasız ekrana götüren satırlar kalır.
@@ -955,7 +973,7 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 - **Kasanın özeti** (`magaza_stok_ozetleri`, §9): ne zaman ve neden gönderildiği (gün sonu, belge, deneme bitti);
   perakende kimliği olmayan, özete girmeyen stoklu kasa ürünü sayısı (`disarida`). Özet yoksa "Kasa henüz stok özeti
   göndermedi"; son sayım ve açılış bilgisi yine görünür.
-- **Sayaçlar:** ürün, kalan (> 0), tükenen (= 0), eksi (< 0). Özette olup katalogda olmayan ürün "Bilinmeyen ürün #kimlik"
+- **Sayaçlar:** ürün, kalan (> 0), tükenen (= 0), eksi (< 0). Az kalan (> 0 ve ≤ 3) kalanın içindedir, sayısı süzgecinde. Özette olup katalogda olmayan ürün "Bilinmeyen ürün #kimlik"
   olarak listelenir; arşivdeki ürün "Arşivde" işaretiyle. Katalogda olup özette olmayan (arşivde olmayan) ürün sayısı ayrıca
   yazılır.
 - **Son sayım:** onaylanmış ya da kasanın uyguladığı son sayım (bölüm ya da tam), anı bitiş anı (yoksa onay anı); deneme
@@ -971,8 +989,11 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 
 ### Süzgeç, arama, sayfa
 
-Süzgeç (tümü, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır, yanıtta
-yalnız sayfanın satırları. Arama adda geçen (büyük küçük harf ve ı/İ ayırmaz), barkodda tam ya da aynı barkodun başka yazımıyla
+Süzgeç (tümü, az kalan, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=&sayfa=`); sunucuda süzülür, sayfa başına 50
+satır, yanıtta yalnız sayfanın satırları. **Az kalan** (`?durum=az`, `azKalan`) kasanın Yönetim › Stok kuralıdır: miktarı
+sıfırdan büyük, 3 ya da daha az (`STOK_AZ_ESIGI`; kasa deposu `shared/stok-listesi.ts` › `STOK_ESIK_VARSAYILAN`). Eşik sabittir:
+ürüne ya da şubeye özel eşik ve haftalık e-posta yok; kasada cihazın kendi eşiği değiştirildiyse iki liste ayrışabilir. Yer
+seçiliyse o yerin miktarına bakar (toplamda 10 olan ürün Mağaza'da 3 kaldıysa orada az kalandır); satırın durumu "Stokta" kalır. Arama adda geçen (büyük küçük harf ve ı/İ ayırmaz), barkodda tam ya da aynı barkodun başka yazımıyla
 (12 haneli UPC-A 13 haneli kaydı bulur), stok kodunda baştan eşleşir;
 bilinmeyen ürün kimliğiyle (`#123`) bulunur. Sıra: ada göre (şubenin dili), bilinmeyen ürünler sonda. Telefonda (320 px) satırlar
 kart, sayaçlar iki sütun; 768 px ve üstünde dört sütun. Metinler iki dilde (`src/lib/perakende/stok-ozeti-metin.ts`).
@@ -980,7 +1001,7 @@ kart, sayaçlar iki sütun; 768 px ve üstünde dört sütun. Metinler iki dilde
 ### Listeyi indir
 
 Başlıkta **Listeyi indir** / **Download list** (`src/components/magaza/stok-ozeti-indir.tsx`; 44 px düğme). Özet varken ve
-süzgeçte en az bir ürün varken görünür. Ekranın o anki süzgecini (tümü, tükenen, eksi), aramasını, yerini (İç depolar açıksa;
+süzgeçte en az bir ürün varken görünür. Ekranın o anki süzgecini (tümü, az kalan, tükenen, eksi), aramasını, yerini (İç depolar açıksa;
 §16) ve sekmesini (gerçek ya da deneme) alır; sayfalara bölünmez, bütün satırlar tek dosyada.
 
 - **Yol:** sunucu eylemi `magazaStokOzetiDosyasi` (`src/server/actions/magaza-stok-ozeti.ts`; kapı `requireCan("stok.onay")`,

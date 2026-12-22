@@ -427,6 +427,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
           return "Kapalı şubede belge değişmez";
         case "karar_yok":
         case "sifirla_olmaz":
+        case "acilis_olmaz":
         case "genel":
           return ("metin" in h && h.metin) || "İşlem tamamlanamadı. Yeniden deneyin.";
       }
@@ -715,6 +716,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
           return "Documents can't be changed in a closed branch";
         case "karar_yok":
         case "sifirla_olmaz":
+        case "acilis_olmaz":
         case "genel":
           return "Couldn't complete this. Reload and try again.";
       }

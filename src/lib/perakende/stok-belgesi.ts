@@ -137,6 +137,28 @@ export const GECISLER: Readonly<Record<BelgeEylemi, Gecis>> = {
   kasa_uyguladi: { turler: BELGE_TURLERI, kaynaklar: ["onaylandi", "geri_cekildi"], hedef: "uygulandi", surum: false },
 };
 
+const ACILIS_TAM = "Açılış sayımı tam sayımdır";
+/** Açılış sayımına çevrilebilen durumlar: henüz onaylanmamış sayım */
+const ACILISA_CEVRILEN_DURUMLAR = ["sayiliyor", "kasada", "incelemede"] as const satisfies readonly BelgeDurumu[];
+
+/**
+ * Sayım açılış sayımına çevrilebilir mi (belge açarkenki kuralla aynı: tam sayım, yalnız Mağaza'da): çevrilemezse nedeni, çevrilirse
+ * null. Mağazada uygulanmış sayım olmaması ve yetki (`stok.onay`) veri katmanında. Tek açık sayım kuralı ayrıca bakılmaz: çevrilen
+ * belge şubenin açık sayımıdır, ikincisi veritabanında olamaz
+ */
+export function acilisaCevirmeHatasi(b: { tur: BelgeTuru; durum: BelgeDurumu; kapsam: string | null; acilis: boolean; depoId: number | null }): string | null {
+  if (b.tur !== "sayim") return "Yalnız sayım açılış sayımına çevrilir";
+  if (b.acilis) return "Bu zaten açılış sayımı";
+  if (!(ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum)) return `Sayım ${DURUM_ADI[b.durum]}: açılış sayımına çevrilemez`;
+  if (b.kapsam !== "tam") return ACILIS_TAM;
+  return b.depoId === null ? null : ACILIS_DEPODA;
+}
+
+/** Açılış sayımı olmayan, onaylanmamış sayım (uygulanmış sayım yokken yetkili uyarılır); bölüm ve depo sayımı da açılışı kapatır */
+export function acilisUyarisiGerekir(b: { tur: BelgeTuru; durum: BelgeDurumu; acilis: boolean }): boolean {
+  return b.tur === "sayim" && !b.acilis && (ACILISA_CEVRILEN_DURUMLAR as readonly BelgeDurumu[]).includes(b.durum);
+}
+
 /**
  * Eylemin yetkisi (src/lib/roles.ts): sayan `stok.say` (belge açar, okutur, sayımı bitirir, mal kabulü ve depo transferini
  * tamamlar: transfer toplam stoğu değiştirmez); yetkili
@@ -360,7 +382,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
       .superRefine((v, ctx) => {
         if (v.kapsam === "bolum" && !v.kategoriler?.length) ctx.addIssue({ code: "custom", message: "Bölüm sayımı için en az bir kategori seçin" });
         if (v.kapsam === "tam" && v.kategoriler?.length) ctx.addIssue({ code: "custom", message: "Tam sayımda kategori seçilmez" });
-        if (v.acilis && v.kapsam !== "tam") ctx.addIssue({ code: "custom", message: "Açılış sayımı tam sayımdır" });
+        if (v.acilis && v.kapsam !== "tam") ctx.addIssue({ code: "custom", message: ACILIS_TAM });
         if (v.acilis && v.depo != null) ctx.addIssue({ code: "custom", message: ACILIS_DEPODA });
       }),
     z

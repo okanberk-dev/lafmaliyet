@@ -181,7 +181,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yetenek: ["stok.say"],
     eylemler: ["magazaSayimiAc", "stokBelgesiAc", "stokOkutmalariGonder", "stokAdetDuzelt", "stokSayiminiBitir"],
   },
-  { id: "acilis", tur: "eylem", ad: "Açılış sayımı aç", yetenek: ["stok.onay"], eylemler: ["magazaSayimiAc"] },
+  { id: "acilis", tur: "eylem", ad: "Açılış sayımı aç, sayımı açılış sayımına çevir", yetenek: ["stok.onay"], eylemler: ["magazaSayimiAc", "stokSayiminiAcilisaCevir"] },
   { id: "beklenen", tur: "eylem", ad: "Beklenen miktar, fark listesi, kasanın bekleme nedeni", yetenek: ["stok.onay"], eylemler: ["stokBelgesiniGetir"] },
   {
     id: "onay",

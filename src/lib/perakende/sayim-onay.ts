@@ -393,11 +393,14 @@ export type SayimEylemHatasi =
   | { kod: "yetki_yok" }
   | { kod: "belge_yok" }
   | { kod: "sube_kapali" }
+  | { kod: "acilis_olmaz" }
   | { kod: "genel"; metin: string };
 
 export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   const m = metin ?? "";
   if (m === BELGE_DEGISTI) return { kod: "belge_degisti" };
+  // Açılış sayımına çevirmenin retleri (acilisaCevirmeHatasi, ACILIS_UYGULANMIS)
+  if (/açılış sayımı|^Açılış sayımı (yalnız Mağaza|tam)/.test(m)) return { kod: "acilis_olmaz" };
   if (/okutulmuş ürün yok/.test(m)) return { kod: "okutma_yok" };
   const kesirli = /adetle sayılmayan ürün var \((.*)\)/.exec(m);
   if (kesirli) return { kod: "kesirli", ad: kesirli[1] };

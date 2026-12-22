@@ -14,23 +14,28 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { magazaSayimiAc } from "@/server/actions/magaza-sayim";
 
+import { Uyari } from "./sayim-bitir";
+
 /*
  * Sayım aç formu (KP-48a): tam ya da bölüm; bölümde kategori ağacından en az bir yol (üst seviye seçilirse altı da kapsamda,
  * altları ayrıca işaretlenmez). Açılış sayımı yalnız sunucu izin verdiyse görünür. Sayılan yer (`depolar`: sunucunun
- * depoSecenekleri'si; boşsa seçim HİÇ çizilmez): ilk seçenek Mağaza; açılış sayımı işaretliyken Mağaza'ya kilitlenir. Metinler
- * şubenin dilinde
+ * depoSecenekleri'si; boşsa seçim HİÇ çizilmez): ilk seçenek Mağaza; açılış sayımı işaretliyken Mağaza'ya kilitlenir. Mağazada
+ * uygulanmış sayım yokken (`acilisBekleniyor`) açılış sayımı olmayan sayımda uyarı: onaylanınca açılış sayımı ve dosyadan
+ * yükleme kapanır. Metinler şubenin dilinde
  */
 export function SayimAcFormu({
   sube,
   dil,
   kategoriler,
   acilisSecilebilir,
+  acilisBekleniyor = false,
   depolar = [],
 }: {
   sube: string;
   dil: SubeDili;
   kategoriler: KategoriDugumu[];
   acilisSecilebilir: boolean;
+  acilisBekleniyor?: boolean;
   depolar?: readonly { id: number; ad: string }[];
 }) {
   const m = sayimMetinleri(dil);
@@ -131,6 +136,11 @@ export function SayimAcFormu({
             <span className="block text-sm text-ink-mute">{m.acilisAciklama}</span>
           </span>
         </label>
+      ) : null}
+      {acilisBekleniyor && !(kapsam === "tam" && acilisSecilebilir && acilis) ? (
+        <Uyari ton="warn">
+          {m.acilisDegil.uyari} {acilisSecilebilir ? m.acilisDegil.isaretle : m.acilisDegil.yetkiliAcar}
+        </Uyari>
       ) : null}
       {depolar.length ? (
         <div className="flex flex-col gap-1" data-barkod-yok="">

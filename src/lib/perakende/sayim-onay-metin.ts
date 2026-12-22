@@ -320,6 +320,8 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
           return "Sayım bulunamadı";
         case "sube_kapali":
           return "Kapalı şubede sayım değişmez";
+        case "acilis_olmaz":
+          return "Bu sayım açılış sayımına çevrilemez: sayfayı yeniden yükleyin";
         case "genel":
           return h.metin || "İşlem tamamlanamadı. Yeniden deneyin.";
       }
@@ -505,6 +507,8 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
           return "Count not found";
         case "sube_kapali":
           return "Counts can't be changed in a closed branch";
+        case "acilis_olmaz":
+          return "This count can't be made the opening count: reload the page";
         case "genel":
           return "Couldn't complete this. Reload and try again.";
       }

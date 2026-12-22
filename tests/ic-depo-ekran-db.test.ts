@@ -144,7 +144,7 @@ describe("iç depolar, Stok özeti ve Ürün bul, veritabanında", { skip: !SERV
     const magaza = await so.stokOzetiEkrani(kisi.ana, "nairobi", { yer: null }, db);
     assert.equal(magaza.yer, null);
     assert.deepEqual(miktarlar(magaza), { [urun.bej]: 3, [urun.gri]: -1, [urun.havlu]: 0, [urun.perde]: -2 });
-    assert.deepEqual(magaza.sayaclar, { urun: 4, kalan: 1, tukenen: 1, eksi: 2, bilinmeyen: 0, arsiv: 0 });
+    assert.deepEqual(magaza.sayaclar, { urun: 4, kalan: 1, az: 1, tukenen: 1, eksi: 2, bilinmeyen: 0, arsiv: 0 });
     assert.equal(magaza.deger?.toplam, 3 * 2_000_00);
     assert.equal(magaza.ozetteOlmayan, tumu.ozetteOlmayan);
 
@@ -152,12 +152,17 @@ describe("iç depolar, Stok özeti ve Ürün bul, veritabanında", { skip: !SERV
     const arka = await so.stokOzetiEkrani(kisi.ana, "nairobi", { yer: depo.arka }, db);
     assert.equal(arka.yer, depo.arka);
     assert.deepEqual(miktarlar(arka), { [urun.bej]: 6, [urun.havlu]: 5 });
-    assert.deepEqual(arka.sayaclar, { urun: 2, kalan: 2, tukenen: 0, eksi: 0, bilinmeyen: 0, arsiv: 0 });
+    assert.deepEqual(arka.sayaclar, { urun: 2, kalan: 2, az: 0, tukenen: 0, eksi: 0, bilinmeyen: 0, arsiv: 0 });
     assert.equal(arka.deger?.toplam, 6 * 2_000_00 + 5 * 400_00);
     assert.equal(arka.ozetteOlmayan, 0, "depoda olmayan ürün 'özette yok' sayılmaz");
     // Süzgeç ve arama seçilen yerde
     assert.deepEqual(miktarlar(await so.stokOzetiEkrani(kisi.ana, "nairobi", { yer: depo.arka, arama: "towel" }, db)), { [urun.havlu]: 5 });
     assert.deepEqual(miktarlar(await so.stokOzetiEkrani(kisi.ana, "nairobi", { yer: null, suzgec: "eksi" }, db)), { [urun.gri]: -1, [urun.perde]: -2 });
+    // Az kalan (3 ve altı) seçilen yerin miktarıyla: toplamda 10 olan ürün Mağaza'da 3, depoda 1 kaldıysa orada az kalandır
+    assert.deepEqual([tumu.sayaclar.az, miktarlar(await so.stokOzetiEkrani(kisi.ana, "nairobi", { suzgec: "az" }, db))], [1, { [urun.gri]: 2 }]);
+    assert.deepEqual(miktarlar(await so.stokOzetiEkrani(kisi.ana, "nairobi", { yer: null, suzgec: "az" }, db)), { [urun.bej]: 3 });
+    assert.deepEqual(miktarlar(await so.stokOzetiEkrani(kisi.mudur, "nairobi", { yer: depo.ust, suzgec: "az" }, db)), { [urun.bej]: 1, [urun.gri]: 3 });
+    assert.deepEqual(miktarlar(await so.stokOzetiEkrani(kisi.ana, "nairobi", { yer: depo.arka, suzgec: "az" }, db)), {});
     // Arşivdeki stoklu depo seçilir
     assert.deepEqual(miktarlar(await so.stokOzetiEkrani(kisi.ana, "nairobi", { yer: depo.stoklu }, db)), { [urun.perde]: 2 });
 
@@ -211,6 +216,10 @@ describe("iç depolar, Stok özeti ve Ürün bul, veritabanında", { skip: !SERV
     assert.equal(magaza.ilk, "Stock summary: Nairobi · Shop floor · Below zero · 2 products");
     assert.deepEqual(magaza.satirlar.map((x) => x[2]), [-1, -2]);
     assert.equal(magaza.sutun, 8, "müdürün dosyasında değer ve maliyet sütunu yok");
+    // Az kalan süzgeci de seçilen yerin miktarıyla iner
+    const az = await oku(kisi.mudur, { yer: depo.ust, suzgec: "az" });
+    assert.equal(az.ilk, "Stock summary: Nairobi · Upstairs · Low stock · 2 products");
+    assert.deepEqual(az.satirlar.map((x) => x[2]), [1, 3]);
     // Tümü, başka şubenin deposu ve bilinmeyen kimlik: bütün yerlerin toplamı, ilk satırda yer yazmaz
     for (const secenek of [{}, { yer: "tumu" as const }, { yer: depo.mombasa }, { yer: 2_000_000 }]) {
       const r = await oku(kisi.ana, secenek);

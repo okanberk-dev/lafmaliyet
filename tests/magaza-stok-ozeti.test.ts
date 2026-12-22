@@ -26,7 +26,9 @@ import { MAGAZA_STOK_YOLU, magazaEkraniMi } from "../src/lib/perakende/magaza-ek
 import { kitapBaytlari } from "../src/lib/perakende/ice-aktarma-kitap";
 import {
   bakiyeleriOku,
+  azKalan,
   ozetYokDurumu,
+  STOK_AZ_ESIGI,
   STOK_DOSYA_EN_COK,
   STOK_SAYFA_BOYU,
   stokDurumu,
@@ -75,7 +77,7 @@ test("hesap: durum, sayaçlar, bilinmeyen ve arşiv, özette olmayan; ada göre 
   assert.equal(stokDurumu(0), "tukenen");
   assert.equal(stokDurumu(-0.5), "eksi");
   const h = stokOzetiHesapla(BAKIYE, KATALOG);
-  assert.deepEqual(h.sayaclar, { urun: 7, kalan: 5, tukenen: 1, eksi: 1, bilinmeyen: 1, arsiv: 1 });
+  assert.deepEqual(h.sayaclar, { urun: 7, kalan: 5, az: 2, tukenen: 1, eksi: 1, bilinmeyen: 1, arsiv: 1 });
   assert.equal(h.ozetteOlmayan, 1, "yalnız arşivde olmayan ve özette olmayan");
   assert.deepEqual(
     h.satirlar.map((x) => [x.id, x.ad, x.durum]),
@@ -137,6 +139,28 @@ test("süzgeç ve arama: tükenen, eksi; ad içinde (ı/İ duyarsız), barkod ta
   assert.equal(stokSuzgeciOf("eksi"), "eksi");
   assert.equal(stokSuzgeciOf("kalan"), "tumu");
   assert.equal(stokSuzgeciOf(undefined), "tumu");
+});
+
+test("az kalan: sıfırdan büyük ve 3 ya da daha az (kasanın varsayılan eşiği); tükenen ve eksi girmez, stokta sayılmaya devam eder", () => {
+  assert.equal(STOK_AZ_ESIGI, 3, "kasanın kuralı: shared/stok-listesi.ts STOK_ESIK_VARSAYILAN");
+  assert.deepEqual([-1, 0, 0.5, 1, 3, 3.001, 4].map(azKalan), [false, false, true, true, true, false, false]);
+  const h = stokOzetiHesapla(BAKIYE, KATALOG);
+  const ids = (x: { id: number }[]) => x.map((y) => y.id);
+  const az = stokOzetiSuz(h.satirlar, { suzgec: "az" });
+  assert.deepEqual(ids(az), [5, 6], "3 ve 2,5; 4, 5 ve 12 değil");
+  assert.equal(h.sayaclar.az, az.length, "süzgecin sayısı listenin sayısı");
+  assert.deepEqual(az.map((x) => x.durum), ["kalan", "kalan"], "satırın durumu değişmez");
+  assert.deepEqual(ids(stokOzetiSuz(h.satirlar, { suzgec: "az", arama: "ipek" })), [5], "aramayla birlikte");
+  assert.equal(stokSuzgeciOf("az"), "az");
+  assert.equal(stokOzetiAdresi("/x", { suzgec: "az", yer: null }), "/x?durum=az&yer=magaza", "yer süzgeciyle birlikte adreste");
+  // Metin: süzgecin adı ve sınırı iki dilde; eşik metne sabit yazılmaz
+  for (const d of ["tr", "en"] as const) {
+    const m = stokOzetiMetinleri(d);
+    assert.ok(m.suzgec.az.length > 2, d);
+    assert.ok(m.azAciklama.includes(String(STOK_AZ_ESIGI)), d);
+  }
+  const ekran = read("src/components/magaza/stok-ozeti-ekrani.tsx");
+  assert.match(ekran, /suzgec === "az" \? \(/, "açıklama yalnız süzgeç seçiliyken");
 });
 
 test("bakiyeler: bozuk öğe atılır, tekrar eden kimlikte sonuncusu; dizi değilse boş", () => {
@@ -361,6 +385,10 @@ test("indirme: süzgeçli ve aramalı listenin satırları, sayfasız; ilk satı
   const tukenen = await oku(stokOzetiSuz(satirlar, { suzgec: "tukenen", arama: "towel" }), { ...TR, suzgec: "tukenen", arama: "towel" });
   assert.deepEqual(tukenen.satir(1), ['Stok özeti: Kadıköy Mağaza · Tükenen · arama "towel" · 1 ürün']);
   assert.deepEqual(tukenen.veri.map((r) => r[0]), ["Bath Towel"]);
+  // Az kalan: aynı süzgeç, başlıkta adı; bir yerin listesinde yerin adıyla
+  const az = await oku(stokOzetiSuz(satirlar, { suzgec: "az" }), { ...KE, suzgec: "az", yer: "Back room" });
+  assert.deepEqual(az.satir(1), ["Stock summary: Nairobi · Back room · Low stock · 2 products"]);
+  assert.deepEqual(az.veri.map((r) => [r[0], r[4], r[6]]), [["İpek Yastık", 3, "In stock"], ["Rope", 2.5, "In stock"]]);
   // Boş liste: başlıklar var, satır yok
   const bos = await oku([], { ...KE, suzgec: "eksi", arama: "nothing" });
   assert.deepEqual(bos.satir(1), ['Stock summary: Nairobi · Below zero · search "nothing" · 0 products']);
