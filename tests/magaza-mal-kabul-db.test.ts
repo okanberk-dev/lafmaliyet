@@ -689,6 +689,120 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     assert.ok((await eylem.stokBelgesiniIptalEt(mk.id, "Deneme belgesi")).ok);
   });
 
+  test("mal kabule dosyadan ekleme: önizlemeden sonra başka mal kabule eklenen dosya uyarı görülmeden yazılmaz; aynı anda iki belgeye yalnız biri yazar", async () => {
+    await oturum(kisi.personel);
+    const [a, c] = [await malKabulAc("INV-0220"), await malKabulAc("INV-0221")];
+    const dosya = csv([["8680000000013", null, 4]]);
+    // İki kişi kendi belgesinde önizler: ikisinde de uyarı yok
+    const [onA, onC] = [await onizle(a.id, dosya), await onizle(c.id, dosya)];
+    assert.deepEqual([onA.notlar, onC.notlar], [[], []]);
+    await yukle(a.id, dosya, onA.ozet);
+    assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", c.id, form(dosya, { ozet: onC.ozet }))), "degisti");
+    assert.deepEqual(await netOf(c.id), {}, "bayat önizleme yazmaz");
+    // Yeni önizleme uyarır; uyarıyı gören yine ekleyebilir
+    const uyarili = await onizle(c.id, dosya);
+    assert.equal(uyarili.notlar.find((x) => x.kod === "dosya_baska_belgede")?.param?.belgeler, `#${a.id}`);
+    await yukle(c.id, dosya, uyarili.ozet);
+    assert.deepEqual(await netOf(c.id), { [urun.bej]: 4 });
+    // Gerçekten aynı anda: sıraya girer, ikincisi yeniden önizler
+    for (let i = 0; i < 5; i++) {
+      const esli = csv([["8680000000013", null, 100 + i]]);
+      const [x, y] = [await onizle(a.id, esli), await onizle(c.id, esli)];
+      const r = await Promise.all([
+        dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", a.id, form(esli, { ozet: x.ozet })),
+        dosyaEylem.magazaMalKabulDosyasiYukle("nairobi", c.id, form(esli, { ozet: y.ozet })),
+      ]);
+      assert.deepEqual(r.map(dosyaKodu).sort(), ["degisti", "ok"], `eşzamanlı ${i}`);
+    }
+    await oturum(kisi.mudur);
+    for (const x of [a, c]) assert.ok((await eylem.stokBelgesiniIptalEt(x.id, "Deneme belgesi")).ok, "iptal");
+  });
+
+  test("mal kabule dosyadan ekleme: elle düzeltilen satır dosya yeniden yüklenince eklenmez; okutma ekranı dosyadan satır olduğunu bilir", async () => {
+    await oturum(kisi.personel);
+    const mk = await malKabulAc("INV-0230");
+    const ekran = async () => (await cagir(belgeRoute, "GET", "/api/magaza/sayim/belge", { sorgu: { sube: "nairobi", belge: String(mk.id), cihaz: TELEFON_A } })).govde?.dosyadan;
+    assert.equal(await ekran(), false);
+    const dosya = csv([["8680000000013", null, 10], ["8680000000020", null, 5]]);
+    await yukle(mk.id, dosya, (await onizle(mk.id, dosya)).ozet);
+    assert.equal(await ekran(), true);
+    const satir = (await olaylarOf(mk.id)).find((x) => x.adet === 10)!;
+    const duzelt = await eylem.stokAdetDuzelt(mk.id, { olayId: satir.id, yeniAdet: 8, geriAlmaId: randomUUID(), yeniOlayId: randomUUID(), cihaz: TELEFON_A, zaman: simdi(), gonderim: simdi() });
+    assert.ok(duzelt.ok, !duzelt.ok ? duzelt.error : "");
+    const on = await onizle(mk.id, dosya);
+    assert.deepEqual([on.sayilar.yazilacak, on.sayilar.onceden], [0, 2]);
+    assert.deepEqual(on.satirlar.find((x) => x.satir === 2)?.sorunlar.map((x) => x.kod), ["elle_degisti"]);
+    await yukle(mk.id, dosya, on.ozet);
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 8, [urun.gri]: 5 }, "düzeltilen adet iki kez eklenmez");
+    // Başka dosyadaki aynı ürün: elle düzeltilmiş adet "zaten var" uyarısında tam görünür
+    const ikinci = await onizle(mk.id, csv([["8680000000013", null, 1]]));
+    assert.deepEqual(ikinci.satirlar[0].sorunlar.map((x) => [x.kod, x.param?.sayilan]), [["zaten_sayilmis", 8]]);
+    // Dosya geri alınınca elle düzeltilen kalır; yeniden yükleme yalnız dosyayla geri alınan satırı yazar
+    await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", mk.id, cihazOf(dosya));
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 8 });
+    assert.equal(await ekran(), false);
+    await yukle(mk.id, dosya, (await onizle(mk.id, dosya)).ozet);
+    assert.deepEqual(await netOf(mk.id), { [urun.bej]: 8, [urun.gri]: 5 });
+    await oturum(kisi.mudur);
+    assert.ok((await eylem.stokBelgesiniIptalEt(mk.id, "Deneme belgesi")).ok, "iptal");
+  });
+
+  test("mal kabule dosyadan ekleme: barkodu tanınmayan satır stok koduyla eşlenir; ayrı ürünlerin barkodu ve stok kodu uyarır; toplam satırı yazılmaz", async () => {
+    const tepsi = (await k.urunOlustur(kisi.ana, "nairobi", { ad: "Tray", sku: "TRAY-1", kategoriYolu: "Kitchen > Trays", fiyat: 700_00 })).urun.id;
+    await oturum(kisi.personel);
+    const mk = await malKabulAc("INV-0240");
+    const dosya = csv([["8680000000785", "tray-1", 6], ["8680000000013", "TRAY-1", 2], ["TOTAL", null, 8]]);
+    const on = await onizle(mk.id, dosya);
+    const kodlar = Object.fromEntries(on.satirlar.map((x) => [x.satir, x.sorunlar.map((p) => p.kod)]));
+    assert.deepEqual(kodlar, { 2: ["sku_ile_eslesti"], 3: ["sku_baska_urun"], 4: ["barkod_degil"] });
+    assert.deepEqual([on.sayilar.adet, on.sayilar.bekleyen], [8, 0]);
+    await yukle(mk.id, dosya, on.ozet, true);
+    assert.deepEqual(await netOf(mk.id), { [tepsi]: 6, [urun.bej]: 2 });
+    const pencere = await eylem.stokTamamlamaOnizlemesi(mk.id, "nairobi");
+    assert.ok(pencere.ok && pencere.data.engeller.length === 0, JSON.stringify(pencere));
+    await oturum(kisi.mudur);
+    assert.ok((await eylem.stokBelgesiniIptalEt(mk.id, "Deneme belgesi")).ok, "iptal");
+  });
+
+  test("ölçüm: binlerce satırlık dosyadan sonra okutma, ekran, dosya listesi, Tamamla penceresi ve belge listesi bekletmez", async (t) => {
+    await oturum(kisi.personel);
+    // Mağazanın eski okutma geçmişi: başka belgede 80.000 olay
+    const eski = await malKabulAc("INV-0250");
+    await db.execute(sql`insert into magaza_stok_okutmalari (id, belge_id, urun_id, barkod, barkod_norm, adet, cihaz, zaman, istemci_zamani)
+      select gen_random_uuid(), ${eski.id}, ${urun.gri}, '8680000000020', '8680000000020', 1, 'tel-eski-0000000000', now(), now() from generate_series(1, 80000)`);
+    const mk = await malKabulAc("INV-0251");
+    const SATIR = 8_000;
+    const dosya = csv(Array.from({ length: SATIR }, (_, i) => [i % 2 ? "8680000000013" : `NV-${i}`, null, 1]));
+    const sure = async (ad: string, f: () => Promise<unknown>) => {
+      const bas = performance.now();
+      await f();
+      const ms = Math.round(performance.now() - bas);
+      t.diagnostic(`${ad}: ${ms} ms`);
+      return [ad, ms] as const;
+    };
+    const on = await onizle(mk.id, dosya);
+    assert.equal(on.sayilar.yazilacak, SATIR);
+    await sure("yükleme", () => yukle(mk.id, dosya, on.ozet));
+    const olcum = [
+      await sure("okutma", async () => assert.equal((await gonder(kisi.personel, mk.id, TELEFON_A, [olay("8680000000013")])).durum, 200)),
+      await sure("ekran", async () => assert.equal((await cagir(belgeRoute, "GET", "/api/magaza/sayim/belge", { sorgu: { sube: "nairobi", belge: String(mk.id), cihaz: TELEFON_A } })).durum, 200)),
+      await sure("dosya listesi", async () => {
+        const l = await dosyaEylem.magazaMalKabulDosyalari("nairobi", mk.id);
+        assert.ok(l.ok && l.deger[0].satir === SATIR, JSON.stringify(l));
+      }),
+      await sure("Tamamla penceresi", async () => {
+        const o = await eylem.stokTamamlamaOnizlemesi(mk.id, "nairobi");
+        assert.ok(o.ok && o.data.engeller.some((x) => x.kod === "bilinmeyen" && x.sayi === SATIR / 2), JSON.stringify(o));
+      }),
+      await sure("yeniden önizleme", () => onizle(mk.id, dosya)),
+      await sure("belge listesi", async () => assert.ok((await eylem.stokBelgeleriniListele("nairobi", { tur: "mal_kabul" })).ok, "liste")),
+    ];
+    // Satır başına bütün geçmişi taramak (8.000 × 88.000) dakikalara varır; dizinle boş makinede her biri bir saniyenin altında
+    assert.deepEqual(olcum.filter(([, ms]) => ms > 15_000), []);
+    await oturum(kisi.mudur);
+    for (const x of [eski, mk]) assert.ok((await eylem.stokBelgesiniIptalEt(x.id, "Deneme belgesi")).ok, "iptal");
+  });
+
   // ---------------------------------------------------------------- Yanıtı kaybolan gönderim
 
   test("yanıtı kaybolan okutma ve adet düzeltmesi dört belge türünde de bir kez sayılır", async () => {

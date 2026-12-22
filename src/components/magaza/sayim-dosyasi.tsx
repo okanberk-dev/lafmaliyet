@@ -403,6 +403,7 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
             </span>
             <span>{m.sonuc(sayi(sonuc.yazilan), sayi(sonuc.onceden), sayi(sonuc.atlanan))}</span>
             {sonuc.bekleyen ? <span data-dosya-sonuc-bekleyen={sonuc.bekleyen}>{m.sonucBekleyen(sayi(sonuc.bekleyen))}</span> : null}
+            {m.sonrasi ? <span className="font-medium" data-dosya-sonrasi="">{m.sonrasi}</span> : null}
           </span>
           <span className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <ButtonLink href={belgeYeri} variant="primary" size="lg" className={UZUN} data-dosya-sayima-don="">

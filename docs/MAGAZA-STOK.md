@@ -31,7 +31,8 @@ yazılır), belge, ürün (perakende ürününe `restrict` bağ; bilinmeyen bark
 olamaz, eksi yalnız geri almada), geri alınan olay, bölüm, not, kişi ve adı, cihaz ve adı, olayın anı (cihazın saat farkı
 düzeltilmiş), cihazın gönderdiği an, varış anı, geç gelen işareti, ürüne sonradan bağlandığı an (`baglandi_at`, göç 0151,
 yalnız ekleme; §4 › Bekleyen barkod). Olay silinmez: elle düzeltme ve geri alma, geri alınan olayın
-eksi eşini yazar.
+eksi eşini yazar. "Bu okutma geri alındı mı" `geri_alinan`'ın kısmi dizininden aranır (göç 0152, yalnız ekleme): sorguya yalnız
+`g.geri_alinan = o.id` yazılır, belge koşulu eklenmez (planlayıcı belgenin dizinini seçip satır başına belgeyi tarayabilir).
 
 **`magaza_stok_belge_satirlari`** (belgenin satırı, belge ve ürün başına): sayılan (olayların toplamı), ilk okutma (t*: geri
 alınmamış en eski olay; geri alınan ve geri alan olay girmez), son okutma, kapsam dışı (bölüm sayımında bölümün dışındaki
@@ -699,7 +700,7 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
 
 Tedarikçinin çeki listesi (barkod ya da stok kodu, adet) açık mal kabule dosyayla eklenir. Dosyadan açılış sayımının (§13)
 okuyucusu, planı, ekranı ve yazma yolu ortaktır (`DosyaBelgesi` "mal_kabul"; `src/server/perakende/sayim-dosya.ts` › `DosyaIsi`);
-burada yalnız ayrılanlar yazılıdır. Göç yok; sayımın kuralı değişmedi.
+burada yalnız ayrılanlar yazılıdır. Binlerce satırlık belge için göç 0152 geri alma dizinini ekler.
 
 - **Kim, ne zaman:** `stok.say` (okutan ekler ve geri alır), yalnız mal kabul açıkken (taslak). Kapanmış belgede eklenmiş
   dosyalar okunur. Eylemler `src/server/actions/magaza-mal-kabul-dosya.ts`.
@@ -709,9 +710,21 @@ burada yalnız ayrılanlar yazılıdır. Göç yok; sayımın kuralı değişmed
   kendiliğinden bağlanır; o güne kadar Tamamla'yı durdurur. Önizleme ve sonuç kaç barkodun beklediğini söyler, satırları
   sorunlulardan hemen sonra gösterir. **Bilinmeyen stok kodu** yazılmaz (telefon stok koduyla okutmaz, bekleyecek barkod yok):
   sorunlu satır olarak listelenir; ürün eklenince aynı dosya yeniden yüklenir ve yalnız eksik satırlar yazılır.
+- **Yalnız okutulabilir kod bekler** (`okutulabilirKod`): toplam satırı, `#N/A`, `-`, `8680001000017.0` ya da `="…"` gibi hücre
+  sorunlu satırdır, yazılmaz ve toplam adede girmez. Sayı hücresinden okunan bilinmeyen kod da ancak boyu ve sağlaması tutan bir
+  barkodsa bekler (baştaki sıfır gitmiş olabilir). Katalogdaki kod biçimine bakılmadan tanınır.
+- **Barkod ve stok kodu birlikteyse:** barkod tanınmazsa satır stok koduyla eşlenir ve uyarır (olay ürünün kimliğiyle, barkodsuz
+  yazılır); barkod bir ürünün, stok kodu başka ürününse barkodunki yazılır ve uyarır. Açılış sayımında dolu barkodun yanındaki stok
+  koduna bakılmaz.
+- **Dosyadaki adet alınmış sayılır:** satırlar okutma olayıdır, sonradan okutulan üstüne eklenir. Bunu dosya sayfası, sonuç
+  kartı ve dosyadan satırı olan mal kabulün okutma ekranı yazar (belge yanıtında `dosyadan`, yalnız mal kabulde). Eksik gelen
+  mal ya da yanlış satır dosyadan düzeltilir: geri al, düzelt, yeniden ekle.
 - **Arşivdeki ürün** uyarıyla yazılır; Tamamla okutmadaki gibi durur.
 - **Aynı dosya:** bu mal kabule ikinci kez eklenirse uyarır ve yazılmış satırları yazmaz. Aynı içerik şubenin başka mal kabulüne
-  (iptal ve geri çekilmiş hariç, geri alınmamış) eklenmişse belge numaralarıyla uyarır, engellemez.
+  (iptal ve geri çekilmiş hariç, geri alınmamış) eklenmişse belge numaralarıyla uyarır, engellemez. Öbür belgeler planın özetine girer ve aynı dosyanın yüklemeleri şube içinde
+  sıraya girer: önizlemeden sonra (ya da aynı anda) başka belgeye eklenen dosya yazılmaz, yeniden önizletilir ve uyarı görülür.
+- **Elle değişen satır:** dosyanın bir satırı tek başına geri alınmış ya da adedi düzeltilmişse aynı dosya onu yeniden yazmaz ve
+  bunu satırında söyler; yeni kuşak kimlik yalnız dosyayla birlikte geri alınan satıra verilir (açılış sayımında da).
 - **Geri alma** §13'teki gibi: dosyanın her satırının geri alma olayı; telefonların okuttuğu değişmez.
 - **Yer:** satırlar belgenin yerine (Mağaza ya da depo) girer; ekranın alt satırı depoyu yazar.
 - İşlem geçmişi: "Mal kabule dosyadan eklendi", "Mal kabule dosyadan eklenen satırlar geri alındı".

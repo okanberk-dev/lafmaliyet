@@ -487,7 +487,7 @@ test("plan: yalnız görünmeyen karakterli barkod hücresi boştur: stok koduyl
   );
   assert.deepEqual({ gecerli: p.sayilar.gecerli, hata: p.sayilar.hata, yazilacak: p.sayilar.yazilacak, atlanan: p.sayilar.atlanan }, { gecerli: 3, hata: 2, yazilacak: 3, atlanan: 2 }, "sayılar");
   // Güvence: okuyucudan geçmemiş, barkodu boş ama hücresi dolu ve sorunsuz satır da nedensiz kalmaz
-  const elle: OkunanSayimSatiri = { satir: 9, barkodHam: "​", barkod: null, barkodNorm: null, sku: "KUPA-1", adet: 4, an: new Date("2026-12-13T06:30:00Z"), bolum: null, sorunlar: [] };
+  const elle: OkunanSayimSatiri = { satir: 9, barkodHam: "​", barkod: null, barkodNorm: null, barkodSayi: false, sku: "KUPA-1", adet: 4, an: new Date("2026-12-13T06:30:00Z"), bolum: null, sorunlar: [] };
   const g = sayimDosyaPlani([elle], baglam()).satirlar[0];
   assert.equal(g.durum, "hata", "güvence: hata");
   assert.deepEqual(
@@ -750,7 +750,7 @@ test("metin: her sorun kodunun iki dilde cümlesi var, yer tutucular eş; İngil
   const kodlar = Object.keys(SAYIM_DOSYA_SORUNLARI).sort();
   assert.deepEqual(Object.keys(tr).sort(), kodlar, "TR anahtarları sorun kodlarıyla aynı");
   assert.deepEqual(Object.keys(en).sort(), kodlar, "EN anahtarları sorun kodlarıyla aynı");
-  const yerler = (m: string) => [...m.matchAll(/\{(\w+)\}/g)].map((x) => x[1]).sort();
+  const yerler = (m: string) => [...m.matchAll(/\{(\w+)[|}]/g)].map((x) => x[1]).sort();
   for (const k of kodlar as SayimDosyaSorunKodu[]) {
     assert.deepEqual(yerler(en[k]), yerler(tr[k]), `${k}: yer tutucular eş`);
     assert.doesNotMatch(en[k], /[çğıöşüÇĞİÖŞÜâîû]/, `${k}: İngilizcede Türkçe harf`);
@@ -1063,4 +1063,109 @@ test("mal kabule dosyadan ekleme: yol, kapı ve bağlantı; sayımın ekranı ay
   assert.deepEqual(adlar, ["magazaMalKabulDosyasiOnizle", "magazaMalKabulDosyasiYukle", "magazaMalKabulDosyalari", "magazaMalKabulDosyasiniGeriAl"]);
   assert.equal([...eylem.matchAll(/return tutucuyla\(async \(\) => \{\s*const me = await requireCan\("stok\.say", "sube"\);/g)].length, adlar.length, "her eylemin kapısı stok.say");
   assert.equal([...eylem.matchAll(/f\.size > ICE_DOSYA_EN_COK/g)].length, 2, "4 MB sınırı dosyayı alan iki eylemde");
+});
+
+const mkPlan = (satirlar: HamHucre[][], ek: Partial<SayimPlanBaglami> = {}) => sayimDosyaPlani(mkOku(satirlar), baglam({ bekleyenler: new Map(), ...ek }));
+const kodlari = (x: { sorunlar: { kod: string }[] }) => x.sorunlar.map((s) => s.kod);
+
+test("mal kabul dosyası: barkod olmayan metin (toplam satırı, tablo artığı) okutma gibi yazılmaz, sorunlu listelenir", () => {
+  const degil = ["TOTAL", "Toplam:", "GRAND TOTAL", "Total 2026", "#N/A", "#DIV/0!", "-", "N/A", "8680001000017.0", "8680001000017,00", "8,680,001,000,017", '="0868000100001"', "'8680001000017", "ÇÖP-12", "٠١٢٣٤٥٦٧"];
+  const p = mkPlan(degil.map((x) => [x, null, "540"]));
+  for (const x of p.satirlar) assert.deepEqual([x.durum, x.yazilir, kodlari(x)], ["hata", false, ["barkod_degil"]], degil[x.satir - 2]);
+  assert.deepEqual([p.sayilar.adet, p.sayilar.bekleyen, p.sayilar.yazilacak], [0, 0, 0], "toplam adede ve bekleyenlere girmez");
+  // Okutulabilen bilinmeyen kod bekler: barkod, boşlukla yazılmış geçerli barkod, mağaza içi harfli ve rakamlı kod
+  for (const kod of ["8680000008880", "868 0000 008880", "NV-200", "A1.5", "12345"]) assert.deepEqual(kodlari(mkPlan([[kod, null, "2"]]).satirlar[0]), ["bekleyen_barkod"], kod);
+  // Katalogdaki kod biçimine bakılmadan tanınır
+  const ozel = mkPlan([["-", null, "2"]], { barkodla: new Map([["-", URUNLER.a]]) }).satirlar[0];
+  assert.deepEqual([ozel.durum, ozel.urunId], ["gecerli", 1]);
+});
+
+test("mal kabul dosyası: sayı hücresinden okunan bilinmeyen kod yalnız geçerli bir barkodsa bekler (baştaki sıfır gitmiş olabilir)", () => {
+  // 036000291452'nin baştaki sıfırı gitmiş; uzunluğu tutan ama sağlaması tutmayan kod
+  for (const n of [36000291452, 540, 8680000008888]) {
+    const x = mkPlan([[{ n }, null, "2"]]).satirlar[0];
+    assert.deepEqual([x.durum, x.yazilir, kodlari(x)], ["hata", false, ["sayi_kod"]], String(n));
+  }
+  assert.deepEqual(kodlari(mkPlan([[{ n: 8680000008880 }, null, "2"]]).satirlar[0]), ["bekleyen_barkod"]);
+  assert.equal(mkPlan([[{ n: 8690000000001 }, null, "2"]]).satirlar[0].durum, "gecerli", "katalogdaki kod sayı hücresinde de tanınır");
+});
+
+test("mal kabul dosyası: tanınmayan barkodlu satır stok koduyla eşlenir ve uyarır; barkod ile stok kodu ayrı ürünlerinse uyarır", () => {
+  const p = mkPlan([["8680000008880", "KUPA-1", "2"], ["-", "KUPA-1", "1"], ["8680000008880", "YOK-1", "3"], ["8690000000001", "KUPA-1", "4"], ["8690000000001", "TS-1", "1"], ["8690000000001", "YOK-1", "1"]]);
+  assert.deepEqual(
+    p.satirlar.map((x) => [x.satir, x.urunId, x.yazilir, x.barkod, kodlari(x)]),
+    [
+      [2, 3, true, null, ["sku_ile_eslesti"]],
+      [3, 3, true, null, ["sku_ile_eslesti"]],
+      [4, null, true, "8680000008880", ["bekleyen_barkod"]],
+      [5, 1, true, "8690000000001", ["sku_baska_urun"]],
+      [6, 1, true, "8690000000001", []],
+      [7, 1, true, "8690000000001", []],
+    ],
+  );
+  assert.equal(p.sayilar.bekleyen, 1);
+  const metin = (i: number) => sayimDosyaSorunMetni(p.satirlar[i].sorunlar[0], "en", "mal_kabul");
+  assert.match(metin(0), /8680000008880/);
+  assert.match(metin(3), /KUPA-1.*Kupa/);
+  // Açılış sayımında barkod doluysa stok koduna bakılmaz
+  const sayim = sayimDosyaPlani(oku([["8680000008880", "KUPA-1", "2", AN, null]]), baglam()).satirlar[0];
+  assert.deepEqual(kodlari(sayim), ["bilinmeyen_barkod"]);
+});
+
+test("mal kabul dosyası: birden çok satırdaki bekleyen barkod da 'birden çok satırda' sayılır, ürün sayısına girmez", () => {
+  const p = mkPlan([["8680000008880", null, "3"], ["8680000008880", null, "1"], ["8690000000001", null, "1"]]);
+  assert.deepEqual([p.sayilar.cokSatirli, p.sayilar.urun], [1, 1]);
+});
+
+test("plan: yüklendikten sonra elle değiştirilen satır yeniden yazılmaz ve uyarır; dosya geri alınınca yalnız geri alınan satırlar yazılır", () => {
+  const k = baglam().kimlik;
+  const ek = { oncekiler: new Map([[k(2, 0), false], [k(3, 0), true]]), duzeltilenler: new Set([k(2, 0)]) };
+  for (const p of [mkPlan([["8690000000001", null, "10"], ["8690000000001", null, "1"]], ek), sayimDosyaPlani(oku([["8690000000001", null, "10", AN, null], ["8690000000001", null, "1", AN, null]]), baglam(ek))]) {
+    assert.deepEqual([p.satirlar[0].onceden, p.satirlar[0].yazilir, kodlari(p.satirlar[0])], [true, false, ["elle_degisti"]]);
+    assert.deepEqual([p.satirlar[1].onceden, p.satirlar[1].yazilir], [false, true]);
+  }
+});
+
+test("öz: dosyanın başka mal kabulde olması özü değiştirir (bayat önizleme yazmaz); sayımın özü aynı", () => {
+  const p = mkPlan([["8690000000001", null, "2"]]);
+  const k = { belgeId: BELGE, surum: 1, dosyaOzeti: DOSYA };
+  assert.equal(sayimPlanOzu(p, k), sayimPlanOzu(p, { ...k, baskaBelgeler: [] }));
+  assert.notEqual(sayimPlanOzu(p, k), sayimPlanOzu(p, { ...k, baskaBelgeler: [7] }));
+  assert.notEqual(sayimPlanOzu(p, { ...k, baskaBelgeler: [7] }), sayimPlanOzu(p, { ...k, baskaBelgeler: [7, 8] }));
+});
+
+test("mal kabul dosyası: metinler dosyadaki adetlerin alınmış sayıldığını, yeniden okutulmayacağını ve satırın dosyayla düzeltildiğini söyler", () => {
+  const en = sayimDosyaMetinleri("en", "mal_kabul");
+  const tr = sayimDosyaMetinleri("tr", "mal_kabul");
+  for (const x of [en.ekran.aciklama, en.ekran.sonrasi!, en.ekran.okutmaUyarisi!]) {
+    assert.match(x, /already count/i);
+    assert.match(x, /don't scan the same items again/i);
+    assert.match(x, /undo (it|this file|the file)/i);
+  }
+  for (const x of [tr.ekran.aciklama, tr.ekran.sonrasi!, tr.ekran.okutmaUyarisi!]) {
+    assert.match(x, /alınmış sayılır/);
+    assert.match(x, /yeniden okutmayın/);
+    assert.match(x, /dosyayı geri al/i);
+  }
+  assert.doesNotMatch(en.ekran.aciklama, /Still count/);
+  assert.doesNotMatch(en.sorun.bekleyen_barkod, /row is undone/);
+  assert.match(en.sorun.bekleyen_barkod, /undo the file/);
+  assert.match(tr.sorun.bekleyen_barkod, /dosyayı geri al/);
+  assert.deepEqual([sayimDosyaMetinleri("en").ekran.sonrasi, sayimDosyaMetinleri("en").ekran.okutmaUyarisi], [null, null], "açılış sayımında yok");
+  assert.match(read("src/components/magaza/sayim-dosyasi.tsx"), /m\.sonrasi \? /, "sonuç kartında");
+  assert.match(read("src/components/magaza/sayim-ekrani.tsx"), /\{fis === "mal_kabul" && acik && dosyaVar \? /, "okutma ekranında");
+});
+
+test("metin: İngilizcede sayı 1 ise tekil", () => {
+  for (const belge of ["sayim", "mal_kabul"] as const) {
+    const e = sayimDosyaMetinleri("en", belge).ekran;
+    const tekil = [e.yukle("1"), e.bekleyen("1"), e.sonucBekleyen("1"), e.onceden("1"), e.dosyaSatiri("1", null), e.dosyaSatiri("1", "1"), e.geriAlOnay("a.csv", "1"), e.geriAlindi("a.csv", "1"), e.cokSatirli("1"), e.atla("1"), e.dahaFazla("1"), e.sonuc("1", "1", "1")];
+    for (const x of tekil) assert.doesNotMatch(x, /\b1 (rows|products|barcodes)\b|\b1 \w+ (are|were|match)\b/i, x);
+    assert.match(e.yukle("2"), /\b2 rows\b/);
+    for (const kod of ["dosya_onceden", "formul_sonucu", "gizli_satir", "sayi_hucresi_kod"] as const) {
+      const s = (sayi: number) => sayimDosyaSorunMetni({ kod, seviye: "not", param: { sayi } }, "en", belge);
+      assert.doesNotMatch(s(1), /\b1 (rows|formula cells|barcodes|hidden rows)\b|[|{}]/, s(1));
+      assert.match(s(1200), /\b1,200 (rows|formula cells|barcodes|hidden rows)\b/, s(1200));
+    }
+  }
 });

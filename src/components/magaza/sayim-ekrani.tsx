@@ -117,6 +117,8 @@ interface BelgeYaniti {
   bilinmeyenler: { barkod: string; sayilan: number }[];
   kapsamUrun: number | null;
   son: SunucuOkutmasi[];
+  /** Mal kabulde: dosyadan eklenmiş satırı var */
+  dosyadan?: boolean;
 }
 
 const SON_EN_COK = 40;
@@ -179,6 +181,8 @@ export function SayimEkrani({
   const [ozet, setOzet] = useState<SayimOzeti | null>(null);
   const [kapsamUrun, setKapsamUrun] = useState<number | null>(ilkKapsam ?? null);
   const [son, setSon] = useState<Satir[]>([]);
+  /** Mal kabulde dosyadan eklenmiş satır var: aynı ürünler yeniden okutulmasın */
+  const [dosyaVar, setDosyaVar] = useState(false);
   const [kuyruk, setKuyruk] = useState<KuyrukKaydi>(() => kuyrukOku(null, kisiId, ilkBelge.id));
   const [gonderim, setGonderim] = useState<{ calisiyor: boolean; hata: string | null; deneme: number; sonraki: number }>({ calisiyor: false, hata: null, deneme: 0, sonraki: 0 });
   const [cevrimici, setCevrimici] = useState(true);
@@ -257,6 +261,7 @@ export function SayimEkrani({
       startTransition(() => {
         setBelge(d.belge);
         setKapsamUrun(d.kapsamUrun);
+        setDosyaVar(d.dosyadan === true);
         const t = new Map<string, number>();
         for (const x of d.urunler) t.set(`u${x.urunId}`, x.sayilan);
         for (const x of d.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
@@ -748,6 +753,12 @@ export function SayimEkrani({
           {duyuru}
         </p>
       </section>
+
+      {fis === "mal_kabul" && acik && dosyaVar ? (
+        <section data-mal-kabul-dosya-uyarisi="">
+          <Uyari ton="warn">{sayimDosyaMetinleri(dil, "mal_kabul").ekran.okutmaUyarisi}</Uyari>
+        </section>
+      ) : null}
 
       {fis && acik && engel.bilinmeyen + engel.arsiv.length > 0 ? (
         <section className="flex flex-col gap-1" data-fis-engelleri="">

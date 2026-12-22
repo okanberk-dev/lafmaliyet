@@ -210,23 +210,22 @@ async function dosyaOku(is: DosyaIsi, dosya: SayimDosyaGirdisi | null | undefine
 
 // ---------------------------------------------------------------- Plan
 
-/** Bu dosyanın bu belgedeki asıl olayları (geri alma değil) ve geri alınmışları */
+/**
+ * Bu dosyanın bu belgedeki asıl olayları (geri alma değil) ve geri alınmışları; `elle`: dosyayla birlikte değil, başka cihazdan
+ * tek başına geri alınmış ya da adedi düzeltilmiş olanlar
+ */
 async function dosyaOlaylari(ex: Exec, belgeId: number, cihaz: string) {
   const o = s.magazaStokOkutmalari;
   const asillar = await ex
-    .select({ id: o.id, adet: o.adet, barkod: o.barkod, urunId: o.urunId, bolum: o.bolum, cihazAdi: o.cihazAdi })
+    .select({ id: o.id, adet: o.adet, barkod: o.barkod, barkodNorm: o.barkodNorm, urunId: o.urunId, bolum: o.bolum, cihazAdi: o.cihazAdi })
     .from(o)
     .where(and(eq(o.belgeId, belgeId), eq(o.cihaz, cihaz), isNull(o.geriAlinan)))
     .orderBy(asc(o.varisAt), asc(o.id));
-  const geriAlinmis = new Set(
-    (
-      await partili(
-        asillar.map((a) => a.id),
-        (ids) => ex.select({ g: o.geriAlinan }).from(o).where(and(eq(o.belgeId, belgeId), inArray(o.geriAlinan, ids))),
-      )
-    ).map((r) => r.g!),
+  const geriler = await partili(
+    asillar.map((a) => a.id),
+    (ids) => ex.select({ g: o.geriAlinan, cihaz: o.cihaz }).from(o).where(and(eq(o.belgeId, belgeId), inArray(o.geriAlinan, ids))),
   );
-  return { asillar, geriAlinmis };
+  return { asillar, geriAlinmis: new Set(geriler.map((r) => r.g!)), elle: new Set(geriler.filter((r) => r.cihaz !== cihaz).map((r) => r.g!)) };
 }
 
 /**
@@ -235,7 +234,8 @@ async function dosyaOlaylari(ex: Exec, belgeId: number, cihaz: string) {
  * Barkod önce tam eşitlikle; tam tutmayan barkod denk biçimiyle (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E) ve
  * yalnız tek ürün çıkarsa o ürüne bağlanır (`denkBul`; telefonun okutmasıyla aynı kural). Stok kodu da önce tam eşitlikle,
  * sonra ekrandaki yazımıyla (sondaki nokta sayılmaz). Geri alınan içe aktarmanın ürünü
- * tanınmaz: satırı bilinmeyen sayılır ve önizlemede görünür. Mal kabulde ürününü bekleyen kodların toplamları da okunur
+ * tanınmaz: satırı bilinmeyen sayılır ve önizlemede görünür. Mal kabulde ürününü bekleyen kodların toplamları da okunur, stok kodu
+ * barkodu dolu satırda da aranır
  */
 async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly OkunanSayimSatiri[], dosyaOzeti: string, simdi: Date): Promise<SayimPlanBaglami> {
   const u = s.perakendeUrunler;
@@ -243,7 +243,7 @@ async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly Okun
   const cihaz = dosyaCihazi(dosyaOzeti);
   const alanlar = { id: u.id, ad: u.ad, barkod: u.barkod, sku: u.sku, satisBirimi: u.satisBirimi, kategoriYolu: u.kategoriYolu, arsiv: u.arsivlendiAt };
   const barkodlar = [...new Set(okunan.map((x) => x.barkodNorm).filter((x): x is string => !!x))];
-  const skular = [...new Set(okunan.filter((x) => x.barkodHam === null && x.sku).map((x) => x.sku!))];
+  const skular = [...new Set(okunan.filter((x) => (x.barkodHam === null || is.belge === "mal_kabul") && x.sku).map((x) => x.sku!))];
   // Sırayla: yüklemede aynı işlemin bağlantısı
   const geriAlinan = await geriArsivlenenOku(ex, b.branchId);
   const taninan = <T extends { id: number }>(rows: T[]) => rows.filter((r) => !geriAlinan.has(r.id));
@@ -279,6 +279,14 @@ async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly Okun
   const kod = sql<string>`coalesce(${o.barkodNorm}, ${o.barkod})`;
   const bekleyenler = is.belge === "mal_kabul" ? await ex.select({ kod, ...adetler }).from(o).where(and(eq(o.belgeId, b.id), isNull(o.urunId))).groupBy(kod) : null;
   const onceki = await dosyaOlaylari(ex, b.id, cihaz);
+  const mevcut = new Map(toplamlar.map((r) => [r.urunId!, sayiya(r)]));
+  const bekleyen = bekleyenler && new Map(bekleyenler.map((r) => [r.kod, sayiya(r)]));
+  // Dosyanın elle geri alınan satırının eksisi başka cihazındır ama başka kaynağın adedi değildir: "zaten var" uyarısını örtmesin
+  for (const a of onceki.asillar) {
+    if (!onceki.elle.has(a.id)) continue;
+    const m = a.urunId !== null ? mevcut.get(a.urunId) : bekleyen?.get(a.barkodNorm ?? a.barkod ?? "");
+    if (m) m.baska += a.adet;
+  }
   const urun = (r: (typeof barkodlu)[number]): PlanUrunu => ({ id: r.id, ad: r.ad, satisBirimi: r.satisBirimi, kategoriYolu: r.kategoriYolu, arsivde: !!r.arsiv });
   const barkodla = new Map(barkodlu.filter((r) => r.barkod).map((r) => [r.barkod!, urun(r)]));
   for (const k of denkAranan) {
@@ -288,12 +296,13 @@ async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly Okun
   return {
     barkodla,
     skuyla: new Map([...skuyla].map(([kod, r]) => [kod, urun(r)])),
-    mevcut: new Map(toplamlar.map((r) => [r.urunId!, sayiya(r)])),
+    mevcut,
     kapsam: b.kapsam === "bolum" ? (b.kapsamKategoriler ?? []) : null,
-    oncekiler: new Map(onceki.asillar.map((a) => [a.id, onceki.geriAlinmis.has(a.id)])),
+    oncekiler: new Map(onceki.asillar.map((a) => [a.id, onceki.geriAlinmis.has(a.id) && !onceki.elle.has(a.id)])),
+    duzeltilenler: onceki.elle,
     kimlik: (satir, kusak) => uuidBicimi(sha256(olayKimligiTohumu(b.id, dosyaOzeti, satir, kusak))),
     simdi,
-    ...(bekleyenler ? { bekleyenler: new Map(bekleyenler.map((r) => [r.kod, sayiya(r)])) } : {}),
+    ...(bekleyen ? { bekleyenler: bekleyen } : {}),
   };
 }
 
@@ -302,7 +311,8 @@ const BASKA_BELGE_EN_COK = 5;
 
 /**
  * Bu dosyanın (aynı içerik) eklendiği ve geri alınmadığı öbür mal kabuller (iptal ve geri çekilmiş hariç; yeni belge önce):
- * aynı çeki listesi iki belgeye eklenirse adet iki kez stoğa girer. Yalnız uyarır
+ * aynı çeki listesi iki belgeye eklenirse adet iki kez stoğa girer. Önizleme uyarır; liste planın özetine de girer, önizlemeden
+ * sonra başka belgeye eklenen dosya uyarı görülmeden yazılmaz
  */
 async function baskaMalKabuller(ex: Exec, b: Belge, dosyaOzeti: string): Promise<number[]> {
   const t = s.magazaStokBelgeleri;
@@ -325,9 +335,14 @@ async function baskaMalKabuller(ex: Exec, b: Belge, dosyaOzeti: string): Promise
   return rows.map((r) => r.id).sort((x, y) => y - x);
 }
 
+/** Aynı dosyanın iki mal kabule aynı anda eklenmesi sıraya girer (şube kilidi paylaşımlıdır): ikincisi birincinin yazdığını görür */
+async function dosyaKilitle(tx: Exec, subeId: string, dosyaOzeti: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`mal-kabul-dosyasi:${subeId}:${dosyaCihazi(dosyaOzeti)}`}))`);
+}
+
 /** Planın özeti (sha256): önizleme verir, yükleme kilit altında kurduğu planınkiyle karşılaştırır */
-function planOzeti(p: SayimPlani, b: Belge, dosyaOzeti: string): string {
-  return sha256(sayimPlanOzu(p, { belgeId: b.id, surum: b.surum, dosyaOzeti }));
+function planOzeti(p: SayimPlani, b: Belge, dosyaOzeti: string, baskaBelgeler: number[]): string {
+  return sha256(sayimPlanOzu(p, { belgeId: b.id, surum: b.surum, dosyaOzeti, baskaBelgeler }));
 }
 
 /** Önizlemenin satırı: yazımın alanları (kimlik, ürün kimliği, olayın barkodu) istemciye gitmez */
@@ -354,14 +369,14 @@ async function onizle(is: DosyaIsi, kisi: StokKisisi, subeId: string, belgeId: n
   if (plan.dosyaHatasi) return { tur: "dosya_hatasi", dosyaAdi: okunan.dosyaAdi, hatalar: [plan.dosyaHatasi] };
   const notlar = [...okunan.notlar];
   if (plan.sayilar.onceden) notlar.push(sayimSorunu("dosya_onceden", { param: { sayi: plan.sayilar.onceden } }));
-  if (is.belge === "mal_kabul") {
-    const baska = await baskaMalKabuller(db, belge, okunan.dosyaOzeti);
-    if (baska.length) notlar.push(sayimSorunu("dosya_baska_belgede", { param: { belgeler: baska.slice(0, BASKA_BELGE_EN_COK).map((x) => `#${x}`).join(", ") + (baska.length > BASKA_BELGE_EN_COK ? ", …" : "") } }));
+  const baska = is.belge === "mal_kabul" ? await baskaMalKabuller(db, belge, okunan.dosyaOzeti) : [];
+  if (baska.length) {
+    notlar.push(sayimSorunu("dosya_baska_belgede", { param: { belgeler: baska.slice(0, BASKA_BELGE_EN_COK).map((x) => `#${x}`).join(", ") + (baska.length > BASKA_BELGE_EN_COK ? ", …" : "") } }));
   }
   return {
     tur: "onizleme",
     dosyaAdi: okunan.dosyaAdi,
-    ozet: planOzeti(plan, belge, okunan.dosyaOzeti),
+    ozet: planOzeti(plan, belge, okunan.dosyaOzeti, baska),
     sayilar: plan.sayilar,
     notlar,
     satirlar: onizlemeSirasi(plan.satirlar).map(istemciSatiri),
@@ -385,11 +400,13 @@ async function uygula(is: DosyaIsi, kisi: StokKisisi, subeId: string, belgeId: n
   const yazar: OlayYazari = { kisiId: kisi.id, kisiAdi: kisi.name.slice(0, KISI_ADI_EN_COK) };
   return db.transaction(async (tx) => {
     await subeKilitle(tx, belge.branchId);
+    if (is.belge === "mal_kabul") await dosyaKilitle(tx, belge.branchId, okunan.dosyaOzeti);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     if (b.tur !== is.belge || (is.belge === "sayim" && !b.acilis)) throw new UserError(BELGE_YOK);
     acikMi(is, b);
     const plan = sayimDosyaPlani(okunan.satirlar, await baglamOku(is, tx, b, okunan.satirlar, okunan.dosyaOzeti, new Date()));
-    if (plan.dosyaHatasi || planOzeti(plan, b, okunan.dosyaOzeti) !== girdi.ozet) throw new UserError(is.degisti);
+    const baska = is.belge === "mal_kabul" ? await baskaMalKabuller(tx, b, okunan.dosyaOzeti) : [];
+    if (plan.dosyaHatasi || planOzeti(plan, b, okunan.dosyaOzeti, baska) !== girdi.ozet) throw new UserError(is.degisti);
     if (plan.sayilar.hata > 0 && girdi.atla !== true) throw new UserError(SAYIM_DOSYA_ATLA);
     const yazilacak = plan.satirlar.filter((x) => x.yazilir);
     if (!yazilacak.length && !plan.sayilar.onceden) throw new UserError(SAYIM_DOSYA_YAZILACAK_YOK);

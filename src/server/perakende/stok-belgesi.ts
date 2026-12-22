@@ -56,6 +56,7 @@ import { ayniBelgeNolar, FIS_TURLERI, tamamlamaEngelleri, tamamlamaEngeliMetni, 
 import type { YabanciStokCikisi } from "@/lib/muhasebe/yabanci-aylik";
 import type { MagazaGunu } from "@/lib/perakende/magaza-gunu";
 import {
+  DOSYA_CIHAZ_ONEKI,
   ACILIS_DUZE_DONDU,
   BELGE_DEGISTI,
   farkDegeri,
@@ -1800,6 +1801,19 @@ export interface SayimDurumu extends SayimToplamlari {
   kapsamUrun: number | null;
   /** Bu cihazın ve kişinin son okutmaları (yeniden eskiye) */
   son: SayimOkutmasi[];
+  /** Yalnız mal kabulde: belgede dosyadan eklenmiş, geri alınmamış satır var (ekran "yeniden okutmayın" der) */
+  dosyadan?: boolean;
+}
+
+/** Belgede dosyadan eklenmiş, geri alınmamış satır var mı */
+async function dosyaSatiriVar(db: Exec, belgeId: number): Promise<boolean> {
+  const o = s.magazaStokOkutmalari;
+  const [r] = await db
+    .select({ id: o.id })
+    .from(o)
+    .where(and(eq(o.belgeId, belgeId), sql`starts_with(${o.cihaz}, ${DOSYA_CIHAZ_ONEKI})`, isNull(o.geriAlinan), sql`not exists (select 1 from ${o} g where g.geri_alinan = ${o.id})`))
+    .limit(1);
+  return !!r;
 }
 
 /**
@@ -1891,7 +1905,7 @@ export async function sayimDurumu(
   const o = s.magazaStokOkutmalari;
   const enCok = Math.min(100, Math.max(0, Math.trunc(secenek.son ?? 0)));
   const cihaz = typeof secenek.cihaz === "string" && secenek.cihaz.length <= 70 ? secenek.cihaz : null;
-  const [belge, toplamlar, kapsamUrun, son] = await Promise.all([
+  const [belge, toplamlar, kapsamUrun, son, dosyadan] = await Promise.all([
     sayimBasligiOf(db, b),
     sayimToplamlariOf(db, b.id, secenek.sadece),
     b.kapsam === "bolum" ? kapsamUrunSayisi(db, b) : Promise.resolve(null),
@@ -1912,12 +1926,14 @@ export async function sayimDurumu(
           .orderBy(desc(o.varisAt), desc(o.zaman))
           .limit(enCok)
       : Promise.resolve([]),
+    b.tur === "mal_kabul" ? dosyaSatiriVar(db, b.id) : Promise.resolve(null),
   ]);
   return {
     belge,
     ...toplamlar,
     kapsamUrun,
     son: son.map((r) => ({ ...r, geriAlindi: !!r.geriAlindi, zaman: new Date(r.zaman).toISOString() })),
+    ...(dosyadan === null ? {} : { dosyadan }),
   };
 }
 
@@ -2435,11 +2451,12 @@ export async function acikSayim(kisi: StokKisisi, subeId: string, db: DB = getDb
 /**
  * Belgenin geri alınmamış en az bir okutması var (bilinmeyen barkod da okutmadır): zil ve Bugün boş açılıp bırakılmış ya da
  * bütün okutmaları geri alınmış stok çıkışını "tamamlanmayı bekliyor" saymaz. `magaza_stok_belgeleri` üstündeki sorgunun
- * koşulu. Geri alma olayı asıl okutmanın belgesindedir; belge kimliği iki yerde de yazılır ki aramalar belgenin dizininden gitsin
+ * koşulu. Geri alma olayı kendi dizininden aranır (`magaza_stok_okutmalari_geri_alinan_idx`): belge kimliği de yazılsa planlayıcı
+ * büyük belgede satır başına bütün belgeyi tarayabilirdi
  */
 export function okutmasiVar(): SQL {
   const o = s.magazaStokOkutmalari;
-  return sql`exists (select 1 from ${o} o where o.belge_id = ${s.magazaStokBelgeleri}.id and o.geri_alinan is null and not exists (select 1 from ${o} g where g.belge_id = o.belge_id and g.geri_alinan = o.id))`;
+  return sql`exists (select 1 from ${o} o where o.belge_id = ${s.magazaStokBelgeleri}.id and o.geri_alinan is null and not exists (select 1 from ${o} g where g.geri_alinan = o.id))`;
 }
 
 /**
