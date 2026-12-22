@@ -499,7 +499,12 @@ Kural [ROLLER.md › Şubelerle sınırlı yönetici](ROLLER.md#şubelerle-sın�
   sayım, stok, karaoke, sipariş, mağaza belgesi, kasa raporu). İşletme geneli olay yalnız bütün Türk lirası şubeleri onunsa.
 - **Bildirim adresi bir sınırlı yöneticinin hesabıysa** yalnız şubelerinin hepsi onun olan e-postayı alır. Firmaya giden
   e-posta, sistem uyarısı ve başka şubenin kasa raporu o adrese gitmez; satırında ve zilde neden yazar.
-- **İşletme geneli onun değilse** şubesinin e-postasında ortak ödeme, zam, komisyon ve Paraşüt hatası yoktur.
+- **İşletme geneli onun değilse** şubelerinin e-postasında ortak ödeme, zam, komisyon ve Paraşüt hatası yoktur. Bütün Türk
+  lirası kasaları seçili olsa da (online kanal onun değilken) tek e-posta alır, bu bölümler olmadan.
+- **Onun yazdığı adres de aynı kuralla:** işletme geneli onun olmayan yöneticinin eklediği, şubesini seçtiği ya da yeniden açtığı
+  adres (hesabı olmasa da) yalnız şubelerinin e-postasını alır; sistem uyarısı gitmez (`notification_recipients.branch_only`, göç
+  0150, yalnız ekleme). Bütün şubeleri gören yönetici satırında bunu görür, şubelerini yeniden seçerse adres genel kurala döner.
+  Var olan adreslerde değişiklik yok.
 - **Ekranda** (Ödemeler › E-posta bildirimleri) yalnız bütün şubeleri onun olan adresleri görür, ekler ve siler; yeni adreste
   şube seçmek zorunludur. Açma kapama, gönderim ayarları, deneme e-postası ve "Şimdi gönder" kapalıdır; önizleme yalnız kendi
   alacağı e-postayı gösterir. Başka yöneticilerin adları listelenmez.

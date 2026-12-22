@@ -9,6 +9,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Bir yönetici artık yalnız seçilen şubelerle sınırlanabiliyor. Yönetim konsolunda şubenin sayfasına "Şubenin yöneticileri" bölümü geldi: oradan eklenen yönetici baştan yalnız o şubeyi görüyor. Genel "Yönetici ekle" penceresi "Bütün şubeler" mi, "Seçili şubeler" mi diye soruyor; yöneticinin gördüğü şubeleri sonradan yalnız asıl yönetici değiştiriyor.
 - Sınırlı yönetici kendi şubelerinde her şeyi yapıyor (kasa, personel ve hesaplar, raporlar, mağazada ürün yükleme, alış maliyeti, stok onayları, iç depolar); öbür şubelerin verisini, hesaplarını, bildirimlerini, e-postalarını ve fotoğraflarını görmüyor. Yedek, dönem kapanışı ve asistan gibi bütün işletmenin ekranları ona kapalı. Bütün şubelere uygulanan kayıtları (şubesi seçilmemiş kapalı gün, ortak kontrol listesi, gider kategorileri) yalnız bütün şubeleri gören yönetici değiştiriyor.
 - Türk lirası şubelerinin hepsi tek tek seçilmiş bildirim adresi, sabah e-postasında artık yalnız o şubelerin kayıtlarını alıyor: yurt dışı şubesinin personel belgesi ve istekleri girmiyor. Şubesi seçilmemiş adreslerde değişiklik yok.
+- Sınırlı yönetici sabah e-postasına başka bir adres de ekleyebiliyor: o adrese yalnız onun şubelerinin e-postası gidiyor, işletme geneli ödemeler ve sistem uyarıları gitmiyor.
 - Asıl yöneticinin, müdürlerin, personelin ve sınırlanmamış yöneticilerin gördükleri ve yapabildikleri aynı.
 
 ## 0.129.0 (22 Aralık 2026)

@@ -365,6 +365,15 @@ kanal dahil, onun şubeleri arasında).
 | Bildirimler, e-postalar, zil | Kendi şubelerinin olayları; işletme geneli olan yalnız işletme geneli onunsa ([BILDIRIMLER.md](BILDIRIMLER.md#şubelerle-sınırlı-yöneticinin-adresi)) |
 | İşlem geçmişi | Kendi şubelerinin kayıtları ve kendi yaptığı şubesiz kayıtlar |
 | Hesabım | Kendi hesabı; "Gördüğünüz şubeler" satırı. Şubelerini kendisi değiştiremez |
+| Personelin Yardım'ı | Seçili şubesinin (yoksa şubelerinin ortak) iş türüne ve para birimine göre: kafesi olmayan yöneticide kafenin adımları çıkmaz. Üstünde müdürün işlerini anlatan "Müdür ne yapar?" kartı |
+
+**Kafesi olmayan sınırlı yönetici** (yalnız mağaza ya da yalnız online kanal): "Tümü"de ve online kanalında da kafe ekranları
+(mal girişi, zayi, tahmini stok, tutarlılık) kapalıdır ve menüde yoktur; seçim hiçbir zaman varsayılan şubeye (Tuzla) düşmez.
+Kafelerin ürün, hammadde ve reçete kataloğu, ne kafesi ne online kanalı olan yöneticinin hesabına hiç okunmaz. Kasası
+AsilPOS olmayan şubelerde Ayarlar'ın AsilPOS bölümü çizilmez.
+
+**Uzaktan'dan fiyat:** ana şubenin fiyatı, onu izleyen ve yöneticinin olmayan bir şubeyi de etkiliyorsa yazılmaz ve bekleyen satırı
+iptal edilmez (403 `not_admin`); yanıt etkilenen şubeyi söylemez.
 
 ### Hesap kuralı
 

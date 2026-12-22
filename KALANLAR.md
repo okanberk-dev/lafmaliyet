@@ -18,7 +18,7 @@ aşağıda) ve şu üçü:
 | #597 | 0.127.0 | Mağazada iç depolar ve depo transferi (0.126.0, göç 0148), telefonla okutma (0.127.0) |
 | #598 | 0.129.0 | Yurt dışı mağazasının Satışlar sayfası (0.128.0), stok uyarıları, açılış sayımı ve konsolda kasa eşleştirmesi |
 
-**Dalda, birleşmeyi bekliyor: `yonetici-sube-kapsami` (0.130.0, göç 0149, yalnız ekleme).** Yönetici seçilen şubelerle
+**Dalda, birleşmeyi bekliyor: `yonetici-sube-kapsami` (0.130.0, göç 0149 ve 0150, yalnız ekleme).** Yönetici seçilen şubelerle
 sınırlanır; Konsol › Şubeler ve kasalar › şube › "Şubenin yöneticileri" şubenin içinden yönetici davet eder, "Yönetici ekle"
 "Bütün şubeler" ya da "Seçili şubeler" sorar. Kural `docs/ROLLER.md` › Şubelerle sınırlı yönetici. Birleşince kimse sınırlı
 değildir, davranış aynıdır: sınırlamayı sahip yapar (§5). Bilinçli tek değişiklik: Türk lirası şubelerinin hepsi tek tek
