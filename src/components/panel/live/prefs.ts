@@ -48,7 +48,7 @@ export { WARN_CHOICES };
 const PREFS_VERSION = 2;
 
 export function defaultPrefs(role: Role): DevicePrefs {
-  return { sound: true, karaokeAlarms: true, orderAlerts: role === "staff", reminderAlerts: true, warnMinutes: 10, wakeLock: role !== "admin", outputId: "", outputLabel: "", onlyComputer: null };
+  return { sound: true, karaokeAlarms: true, orderAlerts: role === "staff", reminderAlerts: true, warnMinutes: 10, wakeLock: role === "staff" || role === "manager", outputId: "", outputLabel: "", onlyComputer: null };
 }
 
 /**
