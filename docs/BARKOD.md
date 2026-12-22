@@ -697,5 +697,7 @@ ekle" yok); Ürünler'de (müdür) bilinen kod ürünün sayfasını açar, bili
 yazıp listeyi arar; ürün formunda kod Barkod alanına yazılır, kayıt yapılmaz, yumuşak geçişle gelinen formda önce soru,
 "Reload and start" sonrası ad geri gelir, fiyat boş, pencere dokunuş bekler; Tuzla'da (müdür; personeli Ürünler'den ana
 ekranına götürür) Ürünler, yeni ürün ve ürün sayfası adreslerinin başlığında izin var, yalnız kapı görünür, kamera
-düğmesi ve kod yok.
+düğmesi ve kod yok; bantta iki etiket yer değiştirse de her biri bir kez sayılır; Ürünler'de aranan ürün geç gelirse ya da
+pencere kapatılırsa sayfa değişmez; depo transferinde (İç depolar) başlıkta izin, kamerayla ve okuyucuyla okutma transfere
+yazılır, katalogda olmayan kod belgenin cümlesiyle uyarır.
 21 Aralık 2026: 164 denetim geçti (macOS'ta Google Chrome 159, yerel algılayıcı kaldırılmış).

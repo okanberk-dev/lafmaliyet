@@ -101,7 +101,11 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
 - "Her şeyi kalan önerdiğin gibi yap, soruları kendin cevapla."
 
 **Süren (dallarda, PR yok):**
-- `magaza-ic-depo` (panel ve kasa) ve `telefonla-okutma`: iç depo, transfer, kamera; uygulama ve inceleme sürüyor.
+- `telefonla-okutma` (panel; `magaza-ic-depo` bunun içinde): iç depolar ve depo transferi (0.126.0, göç 0148) ile telefonla
+  okutma (0.127.0) bitti, bağımsız incelemelerin bulguları kapandı, ana dal (0.124.0) içinde. Depo transferi de öbür belgeler
+  gibi kamerayla ve okuyucuyla okutulur; stok özetinin indirilen listesi seçili yeri izler. Zincire girişi 0.125.0'dan sonra;
+  uçta tam takım koşulur. İç depolar kasanın sözleşme seviyesi 3'ünü ister (kasada `magaza-ic-depo`): kasa güncellenmeden
+  panelde yer seçimi ve transfer açılmaz. Gerçek telefonda deneme listesi `docs/BARKOD.md`'de.
 - `yonetici-sube-kapsami`: yöneticiye şube kapsamı ve konsolda şubenin içinden yönetici atama; tasarım bitti.
 - `mc-acilis-panel` ve kasada `mc-acilis-kasa`: mağazanın bağlantı ayarları, e-posta markası, gün sonu ve müşteri ekranı.
 - Sonra: kasada okuyucuyla sayım ve stok çıkışı (KP-55b/c), mağaza hesaplarının görünürlük taraması (KP-53), kalan mağaza

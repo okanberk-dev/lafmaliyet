@@ -53,6 +53,9 @@
  *     sorar ("Reload and start"); yenilenen formda ad geri gelir, fiyat boş, pencere dokunuş bekler.
  * 18. Tuzla (müdür; personeli Ürünler'den ana ekranına götürür): Ürünler, yeni ürün ve ürün sayfası adreslerinde başlıkta
  *     WebAssembly izni var (yola bağlı), yalnız kapı görünür; kamera düğmesi, WebAssembly ve okuyucu kodu yok.
+ * 19. Depo transferi (İç depolar; personel, 320 px): belgenin ekranı öbür belge ekranlarıyla aynı okutma kutusunu ve kamerayı
+ *     taşır; başlıkta WebAssembly izni, okutulan ürün satır olur ve transfere yazılır; katalogda olmayan kod belge cümlesiyle
+ *     uyarır; okuyucu gibi yazılan kod da (kutuya değil, sayfaya) transfere düşer.
  * Her ekranda: yatay taşma yok, kamera düğmesi ve penceredeki düğmeler en az 44 px.
  *
  *   createdb lm_kamera_e2e
@@ -137,7 +140,7 @@ interface Sayfa {
   unroute(desen: string | RegExp): Promise<void>;
   click(s: string): Promise<void>;
   fill(s: string, deger: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
+  keyboard: { press(k: string): Promise<void>; type(t: string, o?: { delay?: number }): Promise<void> };
   screenshot(o: Record<string, unknown>): Promise<unknown>;
   addInitScript(betik: string): Promise<void>;
   on(olay: "response", f: (r: Yanit) => void): void;
@@ -377,12 +380,16 @@ async function hazirla(sql: postgres.Sql): Promise<{ personel: Kisi; tuzla: Kisi
   await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM magaza_depolari WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM perakende_urunler WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM activity_log WHERE user_id IN (SELECT id FROM users WHERE email IN ${sql(EPOSTALAR)})`.catch(() => {});
   await sql`DELETE FROM users WHERE email IN ${sql(EPOSTALAR)}`;
   await sql`DELETE FROM branches WHERE id = ${SUBE}`;
   await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, sector, locale, features)
-            VALUES (${SUBE}, 'Westlands E2E', 'fiziksel', 'asilpos', true, 44, 'KE', 'KES', 'perakende', 'ev_yasam', 'en', ${sql.array(["barkod", "varyant", "stok", "malkabul", "sayim"])})`;
+            VALUES (${SUBE}, 'Westlands E2E', 'fiziksel', 'asilpos', true, 44, 'KE', 'KES', 'perakende', 'ev_yasam', 'en', ${sql.array(["barkod", "varyant", "stok", "malkabul", "sayim", "icdepo"])})`;
+  // Kasa seviye 3 (depoları bilir): depolu belge ve transfer açılabilir
+  await sql`INSERT INTO integration_state (key, value) VALUES (${`pos_kasa_stok:${SUBE}`}, ${sql.json({ seviye: 3, at: new Date().toISOString() })})
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
   // Tuzla (kafe): başlangıç verisinde yoksa eklenir
   await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, locale, features)
             VALUES ('tuzla', 'Tuzla', 'fiziksel', 'asilpos', true, 0, 'TR', 'TRY', 'kafe', 'tr', ${sql.array(["siparis", "garson"])}) ON CONFLICT (id) DO NOTHING`;
@@ -1236,6 +1243,42 @@ async function main() {
       denetle(tm.istekler.wasm.length === 0, "Tuzla: WebAssembly istenmedi");
       denetle((await zxingBetikleri(tm.sayfa, tm.istekler.betikler)).length === 0, `Tuzla: okuyucunun kodu yüklenmedi (${tm.istekler.betikler.length} betik)`);
       await duzen(tm.sayfa, "Tuzla ürün sayfası 320 px");
+    });
+
+    await bolum("19. Depo transferi (personel, 320 px): kamera ve okuyucuyla okutma", async () => {
+      const [{ id: depo }] = await sql<{ id: number }[]>`INSERT INTO magaza_depolari (branch_id, ad) VALUES (${SUBE}, 'Back room') RETURNING id`;
+      const transfer = (await b.belgeAc(stokKisi, SUBE, { tur: "transfer", hedefDepo: depo })).id;
+      const yazilan = async (barkod: string) =>
+        (await sql<{ adet: number }[]>`SELECT adet FROM magaza_stok_okutmalari WHERE belge_id = ${transfer} AND barkod = ${barkod}`).reduce((n, o) => n + o.adet, 0);
+      const yazildi = (barkod: string, adet: number) =>
+        bekle(async () => (await yazilan(barkod)) === adet, 30_000, "veritabanı").then(
+          () => true,
+          () => false,
+        );
+      const x = await oturumlu(personel, DOKUNMATIK(320, 640));
+      const y = await x.sayfa.goto(`${BASE}/panel/magaza/depo-transferi/${transfer}`, { waitUntil: "networkidle" });
+      denetle(/script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/.test(y?.headers()["content-security-policy"] ?? ""), "transferin adresinde başlıkta WebAssembly izni");
+      await x.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+      denetle((await x.sayfa.evaluate(() => document.querySelectorAll("[data-barkod-kutusu]").length)) === 1, "okutma kutusu var");
+      denetle((await x.sayfa.evaluate(() => document.querySelector("main")?.textContent ?? "")).includes("Back room"), "başlıkta transferin yeri");
+      await duzen(x.sayfa, "Depo transferi 320 px");
+      await pencereyiAc(x.sayfa);
+      await goster(x.sayfa, URUNLER[0]);
+      await adetBekle(x.sayfa, 1);
+      denetle((await etkinSatir(x.sayfa))?.metin.includes("Bath towel Grey") === true, "okutulan ürün pencerenin listesinde");
+      denetle(await yazildi(URUNLER[0], 1), "kamerayla okutma transfere yazıldı");
+      await goster(x.sayfa, BILINMEYEN);
+      const r = await sonuc(x.sayfa);
+      denetle(r.tur === "uyari" && r.metin.includes("The document can't be completed while this line is on it"), `katalogda olmayan kod: belge cümlesi (${r.tur}: ${r.metin})`);
+      await goster(x.sayfa, null);
+      await duzen(x.sayfa, "Depo transferinde kamera penceresi 320 px");
+      await ekran(x.sayfa, "depo-transferi-kamera-320");
+      await kapat(x.sayfa);
+      // El terminali ve okuyucu barkodu klavye gibi yazar (tuşlar arası birkaç ms, sonda Enter)
+      await x.sayfa.keyboard.type(URUNLER[1], { delay: 5 });
+      await x.sayfa.keyboard.press("Enter");
+      denetle(await yazildi(URUNLER[1], 1), "okuyucuyla okutma transfere yazıldı");
+      denetle((await satirSayisi(x.sayfa, URUNLER[1])) === 1, "okuyucuyla okutulan ürün ekranda satır oldu");
     });
   } finally {
     for (const x of baglamlar) await x.close().catch(() => {});
