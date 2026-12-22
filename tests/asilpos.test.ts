@@ -1215,5 +1215,5 @@ test("eylemler ve çekirdekler: yalnız yönetici; günü silme parolayla ve gü
   assert.match(read("src/server/asilpos/ingest.ts"), /pg_advisory_xact_lock\(hashtext\(\$\{`\$\{GUN_KILIDI_ONEKI\}\$\{branchId\}:\$\{day\.date\}`\}\)\)/);
   // Ayar ekranı: yalnız yöneticinin Ayarlar sayfasında
   const page = read("src/app/panel/ayarlar/page.tsx");
-  assert.ok(page.indexOf("await requireAdmin();") > 0 && page.includes("<AsilposCard"));
+  assert.ok(page.indexOf('await requireAdmin("sube");') > 0 && page.includes("<AsilposCard"));
 });

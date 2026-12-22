@@ -14,17 +14,17 @@ import { branchesClosed, emailKey, foreignBranchNote } from "@/lib/notify-recipi
 import { liveRecentPaid } from "@/lib/recent-paid";
 import { fixedReminderAt } from "@/lib/reminders";
 import { BOS_SIRKET_AYARI } from "@/lib/vergi/sirket";
-import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
+import { kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadFixedForReminders } from "@/server/data/fixed-reminders";
 import { loadRecentPaid } from "@/server/data/recent-paid";
 import { loadSirketAyari } from "@/server/data/vergi";
 import { areaScope, branchScope, sharedShownFor } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadUpcoming, recentNotifications } from "@/server/notify/digest";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
-import { blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipients";
+import { adresHedefi, blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipients";
 import { DEFAULT_FROM, isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadWeeklyPanel } from "@/server/weekly/send";
 import { kapsamSubeTipi } from "@/lib/branch-features";
@@ -57,6 +57,7 @@ async function RemindersContent() {
   const me = await requireAdmin("sube");
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli ödeme yalnız bütün Türk lirası şubeleri onunsa yazılır
   const ortak = yoneticiSubeyiGorur(me, null);
+  const sinirli = kapsamliMi(me);
   const db = getDb();
   const now = new Date();
   // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri ve faturaları (docs/SUBE.md › Ödemeler); kişinin şube
@@ -102,7 +103,11 @@ async function RemindersContent() {
     ? await db.select({ id: s.supplierEntries.id, updatedAt: s.supplierEntries.updatedAt }).from(s.supplierEntries).where(inArray(s.supplierEntries.id, paymentIds))
     : [];
   // Personel ya da pasif hesabın adresi (E-53): listede durur ama e-posta almaz; satırında söylenir
-  const blocked = await blockedAccounts(db, recipients.map((r) => r.email));
+  // (şubelerle sınırlı yöneticinin adresinde: adresin şubelerinin hepsi onun değilse)
+  const adresSubeleri = new Map(recipients.map((r) => [emailKey(r.email), r.branchIds]));
+  // yönetici-kapsamı: tam-kutuk adresin e-postasının grubu bütün kasalardan kurulur; ad gösterilmez
+  const tamKutuk = sinirli ? await listBranchesTam(db) : allBranches;
+  const blocked = await blockedAccounts(db, recipients.map((r) => r.email), (e) => adresHedefi(adresSubeleri.get(emailKey(e)) ?? [], tamKutuk));
   const undoable = liveRecentPaid(
     recentPaid,
     reminders,
@@ -130,6 +135,8 @@ async function RemindersContent() {
         // şube sorulur ("" ), işletme geneli yalnız açıkça seçilince (şube ayrımı 1)
         defaultId: costBranchFormDefault(scope.scope, allBranches.filter((b) => b.kind === "fiziksel")),
         ...(ortak ? {} : { noShared: true as const }),
+        // Adresin "Türk lirası şubeleri" seçeneği yalnız yurt dışı şubesi varken; şubelerle sınırlı yöneticide "Şubelerimin hepsi"
+        ...(sinirli || yabanciKasalar(allBranches).length ? { anaIds: (sinirli ? tillBranches(allBranches) : toplamaSubeleri(allBranches)).map((b) => b.id) } : {}),
       }}
       today={today}
       items={items}
@@ -153,7 +160,9 @@ async function RemindersContent() {
         defaultFrom: process.env.EMAIL_FROM?.trim() || DEFAULT_FROM,
       }}
       settings={settings}
-      weekly={weekly}
+      // Yöneticilerin adları şubelerle sınırlı yöneticiye gitmez
+      weekly={weekly && sinirli ? { ...weekly, recipients: [] } : weekly}
+      sinirli={sinirli ? { isletme: ortak, onizleme: ortak || !tumuMu(scope.scope) } : null}
       sirketTipi={sirket.companyType}
     />
   );

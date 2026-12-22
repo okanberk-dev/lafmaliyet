@@ -9,6 +9,7 @@ import { PanelProfileMenu, type PanelUser } from "./profile-menu";
  * çekmecede; personelin kabuğu aynı kalır (K19).
  */
 export function TopActions({ user }: { user: PanelUser }) {
+  // yönetici-kapsamı: kendi arama ve profil menüsü
   if (user.role !== "admin") return null;
   return (
     <div data-component="top-actions" className="no-print relative z-30 mb-6 hidden items-center justify-end gap-2 lg:flex">

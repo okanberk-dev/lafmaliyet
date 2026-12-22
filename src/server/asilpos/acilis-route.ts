@@ -77,6 +77,7 @@ export async function teslimPOST(request: NextRequest) {
   try {
     const caller = await posRequestCaller(request, body.text);
     if (!caller.secret) return json({ status: 503, body: { ok: false, error: "not_configured", mesaj: "Hiçbir kasanın anahtarı yok" } });
+    // yönetici-kapsamı: muaf makine ucu, oturumu yok (kasa açılışı asıl yöneticinin)
     if (!caller.branchId) return json({ status: 401, body: { ok: false, error: "unauthorized", mesaj: "İmza tutmadı" } });
     return json(await acilisTeslim(caller.branchId, getDb()));
   } catch (e) {

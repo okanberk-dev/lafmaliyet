@@ -74,6 +74,11 @@ export interface PaymentBranches {
   defaultId: string;
   /** "İşletme geneli" seçeneği yok (şubelerle sınırlı yönetici, işletme geneli onun değil) */
   noShared?: true;
+  /**
+   * Bildirim adresinde tek seçenekle seçilen şubeler (kasalar): bütün Türk lirası şubeleri, yalnız yurt dışı şubesi varken; şubelerle
+   * sınırlı yöneticide onun şubelerinin hepsi. Verilmezse seçenek yok
+   */
+  anaIds?: readonly string[];
 }
 
 export const PaymentBranchesContext = createContext<PaymentBranches>({ options: [], defaultId: "" });

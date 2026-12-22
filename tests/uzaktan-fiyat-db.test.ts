@@ -264,6 +264,26 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
     }
   });
 
+  test("yetki: şubelerle sınırlı yönetici yalnız kendi şubesinin fiyatını okur ve yazar; kod aynı (not_admin), hiçbir şey yazılmaz", async () => {
+    const [u] = await db.insert(s.users).values({ email: "sinirli@ornek.test", name: "Sınırlı", passwordHash: "x", role: "admin", branchScoped: true }).returning({ id: s.users.id });
+    const kisi = { ...actor, email: "sinirli@ornek.test" };
+    try {
+      const kapsamsiz = await call({ v: 1, op: "oku", branch: "marina", actor: kisi });
+      assert.deepEqual([kapsamsiz.status, kapsamsiz.body.code], [403, "not_admin"], "şubesi yokken hiçbir şube");
+      await db.insert(s.userBranchScopes).values({ userId: u.id, branchId: "marina" });
+      assert.equal((await call({ v: 1, op: "oku", branch: "marina", actor: kisi })).status, 200);
+      const once = await db.select().from(s.saleItemBranchPrices);
+      const oku2 = await call({ v: 1, op: "oku", branch: "tuzla", actor: kisi });
+      assert.deepEqual([oku2.status, oku2.body.code], [403, "not_admin"]);
+      assert.match(String(oku2.body.error), /şubeleri arasında değil/);
+      const yaz = await fiyat("tuzla", { siteMenuId: "mnu-0001" }, "0123456789ab", { actor: kisi });
+      assert.deepEqual([yaz.status, yaz.body.code], [403, "not_admin"]);
+      assert.deepEqual(await db.select().from(s.saleItemBranchPrices), once, "hiçbir satır yazılmadı");
+    } finally {
+      await db.delete(s.users).where(eq(s.users.id, u.id));
+    }
+  });
+
   test("oku: Marina'da siteli ve sitesiz kalem; Tuzla'da siteli kalem zamanlı değil, sitesiz kalem kasaya ulaşmaz (kip site), karmada zamanlı; maliyet yok", async () => {
     const r = await oku("marina");
     assert.equal(r.status, 200);

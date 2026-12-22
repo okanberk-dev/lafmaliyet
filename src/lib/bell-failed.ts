@@ -54,6 +54,7 @@ const TITLE: Record<BellGroup, string | Record<"admin" | "staff", string>> = {
 
 /** Rolün metni: yalnız yöneticinin metni ayrı, öteki her rol personelinkini alır (src/lib/roles.ts › adminLevel) */
 const byRole = <T>(v: T | Record<"admin" | "staff", T>, role: Role): T =>
+  // yönetici-kapsamı: muaf yalnız metin seçer
   typeof v === "object" && v !== null && "admin" in v ? (v as Record<"admin" | "staff", T>)[adminLevel(role)] : (v as T);
 
 /** Zil satırının şekli (src/server/actions/notifications.ts PanelNotification ile aynı) */

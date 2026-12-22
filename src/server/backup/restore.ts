@@ -563,6 +563,7 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
       `${trTime(h.createdAt)} yedeği · ${h.createdBy} · ${new Intl.NumberFormat("tr-TR").format(rows)} satır`.slice(0, 500),
     ]);
     const adminUsed = u ? u.admin : newAdmin ? (admin?.email.trim().toLowerCase() ?? null) : null;
+    // yönetici-kapsamı: muaf geri yükleme betiği, oturumu yok
     const adminLogin = adminCreated || Boolean(u?.rows.some((r) => r.role === "admin" && r.active !== false && r.password_hash !== INVITE_PASSWORD_HASH));
     return {
       tables: names.length,

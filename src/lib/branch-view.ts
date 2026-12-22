@@ -160,6 +160,7 @@ export function defaultView(area: ViewArea): ViewMode {
  */
 export function effectiveView(area: ViewArea, role: Role, locked: boolean, prefs: BranchViewPrefs): ViewMode {
   if (locked) return "sube";
+  // yönetici-kapsamı: sube seçim zaten kıskaçtan geçer; kip yalnız görünüm
   if (!can(role, "sube.tumu")) return defaultView(area);
   return prefs[area] ?? defaultView(area);
 }
@@ -177,6 +178,7 @@ export function viewScope(scope: BranchScope, mode: ViewMode, yabanci = false): 
  * roller boş
  */
 export function viewAreasFor(role: Role): ViewArea[] {
+  // yönetici-kapsamı: sube seçim zaten kıskaçtan geçer; kip yalnız görünüm
   if (!can(role, "sube.tumu")) return [];
   return VIEW_AREA_KEYS.filter((a) => VIEW_AREAS[a].screens.some((p) => canOpen(role, p)));
 }
@@ -201,6 +203,7 @@ export function lockedViewLine(branchName: string): string {
  * şube yabancı para birimli değil (`yabanci`; P4: o şubede firma kipi yok, "Firma geneline geç" düğmesi çizilmez)
  */
 export function showViewChip(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean; yabanci?: boolean }): boolean {
+  // yönetici-kapsamı: sube çipi çizen sınırlı yöneticide çizmez (branch-view-chip.tsx)
   return !tumuMu(o.scope) && o.activeBranches >= 2 && can(o.role, "sube.tumu") && !o.locked && !o.yabanci;
 }
 
@@ -307,6 +310,7 @@ export function sharedRecordsShown(scopeIsAll: boolean, mode: ViewMode): boolean
  */
 export function companyWideScreens(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean; prefs: BranchViewPrefs; yabanci?: boolean }): string[] {
   // Yabancı para birimli şube seçiliyken (`yabanci`; P4) firma kipi uygulanmaz (areaScope), işaret de yok
+  // yönetici-kapsamı: sube yalnız görünüm sayısı
   if (tumuMu(o.scope) || o.activeBranches < 2 || o.locked || o.yabanci || !can(o.role, "sube.tumu")) return [];
   const paths = new Set<string>();
   for (const a of viewAreasFor(o.role)) {

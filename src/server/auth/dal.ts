@@ -121,6 +121,7 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (personelSubesiKapali(u)) return null;
   // Kaldırılan rol (muhasebeci; src/lib/roles.ts › RETIRED_ROLES): çerezi zaten tanınmaz, veritabanındaki satır da geçmez
   if (isRetiredRole(u.role)) return null;
+  // yönetici-kapsamı: muaf yöneticinin şubesi yok, kapsamı aşağıda ayrıca kurulur
   const branchId = (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null;
   const temel = { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled };
   // Şubelerle sınırlı yönetici (bayrak açık, asıl değil): ikinci sorgu yalnız bu hesapta çalışır, öbür hesaplarda maliyet
@@ -248,6 +249,7 @@ async function refuse(user: CurrentUser): Promise<never> {
 /** Yalnızca yönetici. Başka rol kendi ana ekranına yönlendirilir (homeFor). */
 export async function requireAdmin(sinif?: YuzeySinifi): Promise<CurrentUser> {
   const user = await requireUser(sinif);
+  // yönetici-kapsamı: muaf rol kapısı; kapsam requireUser(sinif) ile önce sorulur
   if (!isAdmin(user.role)) return refuse(user);
   return user;
 }
@@ -323,6 +325,7 @@ export async function getYonetimUser(): Promise<CurrentUser | null> {
     .where(eq(s.users.id, Number(session.sub)))
     .limit(1);
   if (!u || !u.active || session.sv !== u.sessionVersion || u.revoked) return null;
+  // yönetici-kapsamı: muaf konsol yalnız asıl yöneticinin
   if (u.role !== "admin" || !isAnaAdmin(u) || needsTwoFactorSetup(u)) return null;
   // Konsolun isteğinde kişi asıl yöneticidir: şube kütüğü süzülmez (aynı tarayıcıda açık bir panel oturumuna bakılmaz)
   const tutucu = istekTutucusu();

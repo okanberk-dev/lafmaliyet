@@ -724,10 +724,10 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
  * (ayarlar kaydedildikten sonra personele indirilen, pasif yapılan ya da personel hesabı açılan adres: kasa e-postasında
  * karaoke ön ödemesi var). Hesabı olmayan adres (muhasebeci) kalır. Kural ayarı kaydederken de denetlenir
  * (updateCashSettings); gönderim ona güvenmez. Sıra korunur. Düşenler `dropped`ta (yönetici zilde ve ayarda görür;
- * src/lib/notify-recipients.ts).
+ * src/lib/notify-recipients.ts). `branchId`: raporun şubesi (şubelerle sınırlı yönetici yalnız kendi şubesininkini alır).
  */
-export async function cashEmailRecipients(db: DB | CashTx, emails: readonly string[]): Promise<string[]> {
-  return (await sendableRecipients(db, emails)).to;
+export async function cashEmailRecipients(db: DB | CashTx, emails: readonly string[], branchId?: string): Promise<string[]> {
+  return (await sendableRecipients(db, emails, branchId ? { subeler: [branchId] } : undefined)).to;
 }
 
 /**

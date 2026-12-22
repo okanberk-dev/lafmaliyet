@@ -206,7 +206,9 @@ test("D+1: Paraşüt'ün kullanılmadığı şube seçiliyken zilde Paraşüt sa
   const n = read("src/server/actions/notifications.ts");
   const fn = n.slice(n.indexOf("async function invoiceNotifications("), n.indexOf("async function commissionNotifications("));
   assert.ok(fn.includes('const [shared, branches] = await Promise.all([sharedShownFor(scope), tumuMu(scope) ? null : listBranches()]);'));
-  assert.ok(fn.includes('const parasutHere = !selected || ayarKartiTipteAcik("parasut", selected);'));
+  assert.ok(fn.includes('const tipteAcik = !selected || ayarKartiTipteAcik("parasut", selected);'));
+  // Şubelerle sınırlı yöneticide yalnız işletme geneli onunsa; öbür yöneticide tip koşulunun kendisi
+  assert.ok(fn.includes("const parasutHere = isletme && tipteAcik;"));
   assert.ok(fn.includes("const account = tumuMu(scope) || !parasutHere ? null : await parasutAccountInfoOf(scope).catch(() => null);"));
   assert.ok(fn.includes("parasutHere ? latestParasutRun(db, account ? [account.id] : undefined).then((r) => (r ? [r] : [])) : [],"));
   assert.ok(fn.includes("parasutHere ? countUnlinkedProducts(scope, shared).catch(() => 0) : 0,"));

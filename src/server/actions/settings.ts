@@ -25,7 +25,7 @@ import { expireUserTokens, issueUserToken } from "@/server/auth/user-tokens";
 import { listBranches, listBranchesTam } from "@/server/branches";
 import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
-import { hesapKapisi, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
+import { hesapKapisi, kapsamKaydiKapisi, kapsamliKisiOf, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { listsWithEmail } from "@/server/notify/recipients";
 import { applySettingChange, removeSettingVersion, restoreSettingVersions, type VersionSnapshot } from "@/server/setting-versions";
 import { gecerliKapsam, kapsamSatirlariniYaz, zKapsamSecimi } from "@/server/yonetici-kapsami";
@@ -137,7 +137,7 @@ const PCT_SANITY = ["kdv", "kdvHizmet", "komisyon", "hedefMaliyet"] as const;
  */
 export async function saveSettings(input: Partial<z.input<typeof settingsSchema>>, effective?: z.input<typeof zSettingEffective>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = settingsSchema.partial().parse(input);
     // Ay bazlı anahtarlar (KDV, komisyon, kartlı oran, fire, yemek kartı, alış KDV'leri) seçilen aydan (ya da yalnız o
     // ay) geçer; verilmezse bu aydan itibaren: geçmiş aylar sessizce değişmez (docs/AYARLAR.md)
@@ -189,7 +189,7 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
  */
 export async function saveCalcRuleVersion(version: number, month: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const value = z.number().int("Sürüm tam sayı olmalı").min(1).max(CALC_VERSION_MAX).parse(version);
     const fromMonth = zMonth.parse(month);
     const done = await getDb().transaction((tx) => applySettingChange(tx, { key: CALC_VERSION_KEY, value, month: fromMonth, mode: "from", by: me.name }));
@@ -218,8 +218,10 @@ const zSnapshot = z.object({
  */
 export async function restoreSettingChanges(snapshots: VersionSnapshot[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const list = z.array(zSnapshot).min(1).max(20).parse(snapshots) as VersionSnapshot[];
+    // Şubenin kendi oranı (branchId dolu) yalnız kişinin şubesininse
+    for (const snap of list) kapsamKaydiKapisi(snap.branchId || null, me);
     const texts = await getDb().transaction(async (tx) => {
       const out: string[] = [];
       for (const snap of list) out.push(await restoreSettingVersions(tx, snap, me.name));
@@ -237,8 +239,13 @@ export async function restoreSettingChanges(snapshots: VersionSnapshot[]) {
  */
 export async function removeSettingChange(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const vid = z.number().int().positive().parse(id);
+    // Şubenin kendi oranı (branchId dolu) yalnız kişinin şubesininse
+    if (kapsamliKisiOf(me)) {
+      const [v] = await getDb().select({ branchId: s.settingVersions.branchId }).from(s.settingVersions).where(eq(s.settingVersions.id, vid)).limit(1);
+      if (v) kapsamKaydiKapisi(v.branchId || null, me);
+    }
     const done = await getDb().transaction((tx) => removeSettingVersion(tx, vid));
     await logActivity(me, "Ayarlar", done.text);
     refresh();
@@ -258,7 +265,7 @@ const fifoText = (v: string | null) => (v ? `FIFO, başlangıç ${monthLabel(v)}
  */
 export async function saveStockValuationStart(input: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const start = fifoStartSchema.parse(input);
     const db = getDb();
     const change = await db.transaction(async (tx) => {

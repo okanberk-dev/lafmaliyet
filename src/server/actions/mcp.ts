@@ -38,6 +38,7 @@ export async function approveConnection(input: { istek: string; password: string
     const data = approveSchema.parse(input);
     const me = await getCurrentUser();
     if (!me) throw new UserError(SESSION_GONE);
+    // yönetici-kapsamı: kapali onay ekranı ve eylemleri sınırlı yöneticiyi reddeder
     if (me.role !== "admin") throw new UserError("Bu bağlantıyı yalnız yönetici kurabilir.");
     // yönetici-kapsamı: kapali Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12)
     if (kapsamliMi(me)) throw new UserError(KAPSAM_METINLERI.tr.EKRAN_BASLIK);

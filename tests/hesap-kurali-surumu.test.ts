@@ -229,7 +229,7 @@ test("motor sürüme tek yerden bakar: okuyucu (calcVersionOf), kural bayrağı 
 test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, kart yalnız orada, eylem requireAdmin ile başlar", () => {
   const page = read("src/app/panel/ayarlar/page.tsx");
   const content = page.slice(page.indexOf("async function SettingsContent()"));
-  assert.match(content.split("\n")[1], /await requireAdmin\(\)/, "sayfa içeriğinin ilk işi yönetici denetimi");
+  assert.match(content.split("\n")[1], /await requireAdmin\("sube"\)/, "sayfa içeriğinin ilk işi yönetici denetimi");
   assert.match(page, /<CalcVersionCard\b/);
   // Kart başka hiçbir ekrandan (Maaşlar, Şubeler, Gelir-gider, kasa, site, asistan) kullanılmaz
   const users: string[] = [];
@@ -241,11 +241,11 @@ test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, 
     }
   };
   walk("src");
-  assert.deepEqual(users.sort(), ["src/app/panel/ayarlar/calc-version-card.tsx", "src/app/panel/ayarlar/page.tsx", "src/server/actions/settings.ts"]);
+  assert.deepEqual(users.sort(), ["src/app/panel/ayarlar/calc-version-card.tsx", "src/app/panel/ayarlar/page.tsx", "src/lib/yonetici-kapsami.ts", "src/server/actions/settings.ts"]);
   // Eylem: ilk iş yönetici denetimi; kip dışarıdan alınmaz ("from" sabit)
   const action = read("src/server/actions/settings.ts");
   const body = action.slice(action.indexOf("export async function saveCalcRuleVersion"));
-  assert.match(body.slice(0, 400), /const me = await requireAdmin\(\);/);
+  assert.match(body.slice(0, 400), /const me = await requireAdmin\("isletme"\);/);
   assert.match(body.slice(0, 900), /mode: "from"/);
   assert.doesNotMatch(body.slice(0, 900), /mode: eff|mode: input|mode: mode/);
   // Ayar formunun ve genel ayar şemasının (saveSettings) alanı değil: oradan yazılamaz

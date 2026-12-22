@@ -62,6 +62,7 @@ export const CAPABILITIES = {
   /** Yönetim: ayarlar, kullanıcılar, Paraşüt, yedek, anahtarlar, şube ayarları, Claude bağlantısı, tam dışa aktarım */
   yonetim: ["admin"],
   /** Bütün şubeleri görmek ve seçmek (müdür ve şubesi seçilmiş personel şubesine kilitli) */
+  // yönetici-kapsamı: muaf rolün yeteneği; sınırlı yöneticide "Tümü" şubelerinin toplamı (kisiKumesi)
   "sube.tumu": ["admin"],
   /**
    * Perakende kataloğu (KP-20; docs/PERAKENDE-KATALOG.md): mağaza şubesinin ürünlerini okumak ve yazmak. Müdür yalnız kendi
@@ -94,7 +95,9 @@ export function can(role: Role | null | undefined, cap: Capability): boolean {
  * bakar: müdür kasanın rakamlarını yöneticinin düzeyinde okusa da (`cashAudience`) o düğmeleri görmez (Kasa raporunun
  * "Kümülatifi temizle"si ve "Banka POS'a yaz"ı; tests/kasa-mudur-dugmeleri.test.ts)
  */
+// yönetici-kapsamı: muaf rol tanımı
 export function isAdmin(role: Role | null | undefined): boolean {
+  // yönetici-kapsamı: muaf rol tanımı; kapsamı çağıran sorar
   return role === "admin";
 }
 
@@ -129,6 +132,7 @@ export function isRole(v: unknown): v is Role {
  * oturum açılmaz, src/server/auth/dal.ts). Kilit oturumdan okunur (src/server/branch-scope.ts › lockedBranch); eylemlere
  * gelen `role` değerine güvenilmez.
  */
+// yönetici-kapsamı: muaf rol listesi
 export const BRANCH_ROLES: readonly Role[] = ["manager", "staff"];
 
 /**
@@ -138,6 +142,7 @@ export const BRANCH_ROLES: readonly Role[] = ["manager", "staff"];
  * şube pasife alınınca kilit kalkar ("Tümü"); müdürde kalkarsa öteki şubeleri görürdü, o yüzden kapalı.
  */
 export function managerWithoutBranch(u: { role: string; branchId: string | null; branchActive: boolean | null }): boolean {
+  // yönetici-kapsamı: muaf müdürün kuralı
   return u.role === "manager" && (!u.branchId || u.branchActive !== true);
 }
 
@@ -161,7 +166,9 @@ export function cashAudience(role: Role): "admin" | "staff" {
  * Müdürün personel gibi kullandığı ekranların çekirdek düzeyi (karaoke, kontrol listesi, sayım, reçete önerisi, sipariş,
  * özel gün, kasadaki fiyatlar): yalnız yönetici "admin", öteki her rol "staff" (varsayılan kapalı)
  */
+// yönetici-kapsamı: muaf düzey tanımı; kapsamı çağıran sorar
 export function adminLevel(role: Role): "admin" | "staff" {
+  // yönetici-kapsamı: muaf düzey tanımı; kapsamı çağıran sorar
   return role === "admin" ? "admin" : "staff";
 }
 
@@ -192,6 +199,7 @@ export function realRoleOf(actor: { role: Role; realRole?: Role }): Role {
  * yüklediğini. Fotoğrafta şube yok: müdür öteki şubenin bağsız fotoğrafını kendi kaydına bağlayıp okuyamasın
  * (docs/ROLLER.md › Müdür). Şubelerle sınırlı yönetici (`subeKapsami` dolu) de müdür gibi: bağsız fotoğrafın şubesi yok
  */
+// yönetici-kapsamı: sube kural gövdede: sınırlı yönetici müdür gibi
 export function linksAnyPhoto(actor: { role: Role; realRole?: Role; subeKapsami?: readonly string[] | null }, held = false): boolean {
   // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi yüklediğini ve onayladığı isteğinkini bağlar
   return (realRoleOf(actor) === "admin" && !Array.isArray(actor.subeKapsami)) || (actor.role === "admin" && held);
@@ -209,6 +217,7 @@ export function ownerRowAmountOnly(role: Role): boolean {
 
 /** Müdürün personel gibi kullandığı ekranların eylemleri: yalnız yönetici "admin" düzeyinde (`adminLevel`) */
 export function adminActor<T extends { role: Role }>(me: T): Actor<T> {
+  // yönetici-kapsamı: muaf düzey tanımı; kapsamı çağıran sorar
   return asActor(me, adminLevel(me.role));
 }
 
@@ -297,6 +306,7 @@ const ROLE_PATHS: Record<Exclude<Role, "admin">, { open: readonly string[]; clos
 
 /** Rolün açabildiği panel yolları (alt sayfaları dahil; `closed` hariç). Yönetici için null: her yer */
 export function rolePaths(role: Role): { open: readonly string[]; closed: readonly string[] } | null {
+  // yönetici-kapsamı: muaf rolün yolları; sınırlı yöneticide canOpenFor
   return role === "admin" ? null : (ROLE_PATHS[role] ?? null);
 }
 
@@ -311,6 +321,7 @@ export const STAFF_HOME = "/panel/bugun";
  * rolün (muhasebeci) oturumu zaten tanınmaz; yine de buraya düşerse giriş ekranı
  */
 export function homeFor(role: Role): string {
+  // yönetici-kapsamı: muaf ana ekran; sınırlı yöneticide de Genel bakış açık
   if (role === "admin") return "/panel";
   if (isRetiredRole(role)) return "/giris";
   return STAFF_HOME;
@@ -376,6 +387,7 @@ export const REMOVED_PARAM = "kaldirildi";
  */
 export function canOpen(role: Role, pathname: string): boolean {
   if (!under(pathname, "/panel")) return true;
+  // yönetici-kapsamı: muaf rolün yolları; sınırlı yöneticide canOpenFor
   if (role === "admin") return true;
   const rule = rolePaths(role);
   if (!rule) return false;

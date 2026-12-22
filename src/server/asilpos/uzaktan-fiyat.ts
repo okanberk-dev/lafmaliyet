@@ -54,8 +54,9 @@ import { logActivity } from "@/server/actions/log";
 import { resolvePosCaller } from "@/server/asilpos/branch";
 import { readMenuDurumu } from "@/server/asilpos/menu";
 import { createLimiter } from "@/server/auth/rate-limit";
-import { listBranches } from "@/server/branches";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { yoneticiKitlesi } from "@/server/notify/reachable";
 import { cancelPanelBranchPrice, writePanelBranchPrice } from "@/server/menu/sale-items";
 import { CHANGED_ERROR } from "@/server/prices/batch";
 import { cancelBranchPrice, writeBranchPrice } from "@/server/prices/branch-write";
@@ -153,18 +154,21 @@ export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env
   const parsed = parseUzaktanIstek(req.body);
   if (!parsed.ok) return yanit(parsed.hata);
   const istek = parsed.istek;
-  const branch = (await listBranches(db)).find((b) => b.id === istek.branch && b.active && b.kind === "fiziksel");
+  // yönetici-kapsamı: tam-kutuk makine ucu, oturumu yok; kişinin şubeleri aşağıda ayrıca sorulur
+  const branch = (await listBranchesTam(db)).find((b) => b.id === istek.branch && b.active && b.kind === "fiziksel");
   if (!branch) return yanit(hata(400, "Şube açık bir şube değil", "invalid", { field: "branch" }));
   // Para birimi Türk lirası olmayan şube (Kenya; P9): kalemin tabanı ve Uzaktan'ın tutarları Türk lirası. O şubenin fiyatı
   // buradan okunmaz ve yazılmaz (lira tabanı şilin diye gösterilmez, sabitlenmez); fiyat ekranlarıyla birlikte açılır (P10)
   if (!anaParaSubesi(branch)) return yanit(hata(400, UZAKTAN_YABANCI_PARA, "invalid", { field: "branch" }));
   if (!(UZAKTAN_ROLLERI as readonly string[]).includes(istek.actor.role)) return yanit(hata(403, "Fiyatı yalnız sahip ya da yönetici değiştirir", "not_admin"));
   const [user] = await db
-    .select({ id: s.users.id, name: s.users.name })
+    .select({ id: s.users.id, name: s.users.name, gorur: yoneticiKitlesi(branch.id).mapWith(Boolean) })
     .from(s.users)
     .where(and(sql`lower(${s.users.email}) = ${istek.actor.email}`, eq(s.users.active, true), eq(s.users.role, "admin")))
     .limit(1);
   if (!user) return yanit(hata(403, "Bu e-posta Asil yönetim panelinde etkin bir yönetici değil: fiyat panelde yönetici olan kişiyle değişir", "not_admin"));
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md) yalnız kendi şubesinin fiyatını okur ve yazar; kod aynı, kasa değişmez
+  if (!user.gorur) return yanit(hata(403, "Bu şube bu yöneticinin şubeleri arasında değil", "not_admin"));
 
   if (istek.op === "oku") return oku(db, istek, branch, now);
   if (!limiter.hit(istek.actor.email, now.getTime())) return yanit(hata(429, "Çok sık fiyat değiştirildi; biraz sonra tekrar deneyin", "rate_limited", { retryAfter: 600 }));

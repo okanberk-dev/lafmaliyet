@@ -56,7 +56,7 @@ export interface CashSettingsCardData {
  */
 export async function cashSettingsCardData(branchId: string): Promise<CashSettingsCardData> {
   const [view, branches, links] = await Promise.all([loadCashSettingsView(branchId), listBranches(), settingLinks(CASH_REPORT_GROUP.id)]);
-  const { dropped } = await sendableRecipients(getDb(), view.settings.recipients);
+  const { dropped } = await sendableRecipients(getDb(), view.settings.recipients, { subeler: [branchId] });
   const tills = tillBranches(branches);
   const branch = branches.find((b) => b.id === branchId);
   const many = tills.length > 1;

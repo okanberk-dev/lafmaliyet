@@ -85,6 +85,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
   const live = new Map(links.map((l) => [l.userId, { kind: l.kind, until: dateTimeTR(l.until) }]));
   const deviceLocked = new Set(deviceLocks.map((l) => l.userId));
   const yoneticiler: UserRow[] = rows
+    // yönetici-kapsamı: muaf konsol (asıl yönetici)
     .filter((r) => r.role === "admin")
     .map((r) => ({
       id: r.id,
@@ -104,6 +105,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
   // Asıl yönetici başta, sonra ada göre
   yoneticiler.sort((a, b) => Number(Boolean(b.anaAdmin)) - Number(Boolean(a.anaAdmin)));
   const adaylar: AdayHesap[] = rows.flatMap((r) =>
+    // yönetici-kapsamı: muaf konsol (asıl yönetici)
     r.role === "admin" ? [] : [{ id: r.id, name: r.name, email: r.email, role: r.role, active: r.active, branchId: r.branchId ?? null }],
   );
   const self = rows.find((r) => r.id === meId);

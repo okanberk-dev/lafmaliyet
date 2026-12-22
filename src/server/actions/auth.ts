@@ -12,7 +12,7 @@ import { PROFILE_LIST_REFUSAL, PROFILE_OWN_LIST_REFUSAL } from "@/lib/notify-rec
 import { PERSONEL_SUBESI_KAPALI, personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import type { Role } from "@/lib/constants";
 import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
-import { canOpenFor, KAPSAM_METINLERI, kapsamliHesapMi, kapsamliYoneticiSubesiz } from "@/lib/yonetici-kapsami";
+import { canOpenFor, KAPSAM_METINLERI, kapsamliHesapMi, kapsamliMi, kapsamliYoneticiSubesiz } from "@/lib/yonetici-kapsami";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { clearPending, endSession, kapsamSatirlari, managerWithoutBranch, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
@@ -292,12 +292,15 @@ export async function updateProfile(input: z.input<typeof profileSchema>) {
       .from(s.users)
       .where(and(eq(s.users.email, data.email), ne(s.users.id, me.id)));
     // Personele "listede" ile "başka hesapta" aynı metin (PROFILE_LIST_REFUSAL): adres deneyerek liste öğrenilmesin
+    // yönetici-kapsamı: kendi yalnız metin
     if (n > 0) throw new UserError(me.role === "admin" ? "Bu e-posta başka bir kullanıcıda kayıtlı" : PROFILE_LIST_REFUSAL);
     // Personel ve müdür giriş e-postasını kasa raporu alıcılarındaki ya da sabah e-postasının bildirim adreslerindeki
     // bir adrese çeviremez (E-52): gönderim bu hesabın adresini düşürür, e-posta sahibine uyarısız gitmezdi. Kendi adresi
     // bir listedeyken de değiştiremez (E-53): gönderim adresi hesaba bakarak düşürür, hesabı kalmayan eski adres yeniden
     // kasa ve sabah e-postasını alır, zil susardı. Yönetici listeyi düzeltir
-    if (me.role !== "admin" && data.email !== u.email) {
+    // yönetici-kapsamı: kendi şubelerle sınırlı yönetici de (firmaya giden e-posta onun adresine gitmez; adres hesapsız kalırsa giderdi)
+    const listeyeBakilir = me.role !== "admin" || kapsamliMi(me);
+    if (listeyeBakilir && data.email !== u.email) {
       if ((await listsWithEmail(u.email)).length) throw new UserError(PROFILE_OWN_LIST_REFUSAL);
       if ((await listsWithEmail(data.email)).length) throw new UserError(PROFILE_LIST_REFUSAL);
     }

@@ -97,6 +97,7 @@ export function Sidebar({
   // Çekmeceyi açan düğme (alt menüdeki "Tümü" ya da personelin üst çubuktaki düğmesi): kapanınca odak ona döner
   const openerRef = useRef<HTMLElement | null>(null);
 
+  // yönetici-kapsamı: sube menü kapsamAgaci ve canOpenFor ile süzülür
   const isAdmin = user.role === "admin";
   // Personelin ana sayfası girişteki açılış sayfasıyla aynı (src/lib/roles.ts)
   const home = homeFor(user.role);

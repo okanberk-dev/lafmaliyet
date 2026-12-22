@@ -20,10 +20,17 @@
 // `parasiz`: para DIŞI bilginin "Tümü"de Kenya'yı göstermeye devam ettiği yerler (P4 kararı: vardiya, personel, kontrol
 // listesi, denetim kaydı). Bunlar yanlış değil, doğrudur: o yolun Kenya değeri Nairobi'yi anar ve hiçbir tutar taşımaz
 // (denetlenir); çıktının geri kalanı Türkiye altınıyla bayt bayt aynı olmak zorundadır.
+//
+// Sabah özetinin gönderimi (bilinçli tek fark; docs/BILDIRIMLER.md › "Türk lirası şubeleri" grubu): yurt dışı kasa varken şubeleri
+// açıkça yazılmış [tuzla, marina] adresi firmaya giden e-postadan ayrılır, kendi kapsam notuyla. Karşılaştırma bu iki grubu geri
+// birleştirir (turkLirasiGrubunuBirlestir): not ve gruplama dışında her bayt Türkiye altınıyla aynı kalmak zorundadır.
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, describe, test } from "node:test";
+
+import { para } from "../../src/lib/email-kit";
+import { ANA_GRUP_NOTU } from "../../src/lib/notify-recipients";
 
 import { altin, altinOku, ilkFark, kararli, KENYA_YAZ } from "./para-altin";
 import { damgalariSabitle, hepsiniOku, KATALOG, KENYA_IZ, kur, type KenyaDurumu, type Ortam } from "./para-altin-db";
@@ -70,6 +77,30 @@ function yolDegeri(v: unknown, yol: readonly string[]): unknown {
 function yolSil(v: unknown, yol: readonly string[]): void {
   const ust = yolDegeri(v, yol.slice(0, -1));
   if (ust && typeof ust === "object") delete (ust as Record<string, unknown>)[yol[yol.length - 1]];
+}
+
+/** Sabah özetinin gönderim çıktısı */
+interface GonderimCiktisi {
+  epostaSayisi: number;
+  [alici: string]: unknown;
+}
+
+/**
+ * "Türk lirası şubeleri" grubunun e-postasını firmaya gidenle birleştirir: kapsam notu düşer, "birlikte" alanı ikisinin alıcıları,
+ * e-posta sayısı bir eksik. Grup yoksa (kayıt değişti) düşer
+ */
+function turkLirasiGrubunuBirlestir(v: GonderimCiktisi): GonderimCiktisi {
+  type Eposta = { birlikte: string[]; html: string; text: string };
+  const epostalar = Object.entries(v).filter(([k, m]) => k.startsWith("alici:") && Array.isArray(m)) as [string, Eposta[]][];
+  const ana = epostalar.flatMap(([, m]) => m).filter((m) => m.text.includes(ANA_GRUP_NOTU));
+  assert.equal(ana.length, 1, "yurt dışı kasa varken Türk lirası şubeleri grubu tek alıcılı ve ayrı e-posta");
+  const firma = epostalar.find(([k]) => k.startsWith("alici:isletme:"))![1][0];
+  const birlikte = [...firma.birlikte, ...ana[0].birlikte];
+  const notHtml = `\n${para(ANA_GRUP_NOTU, { top: 10, muted: true, size: 14 })}`;
+  assert.ok(ana[0].html.includes(notHtml), "not kartın üstünde");
+  Object.assign(ana[0], { birlikte, text: ana[0].text.replace(`${ANA_GRUP_NOTU}\n`, ""), html: ana[0].html.replace(notHtml, "") });
+  firma.birlikte = birlikte;
+  return { ...v, epostaSayisi: v.epostaSayisi - 1 };
 }
 
 export interface KenyaBeklentisi {
@@ -156,7 +187,8 @@ export function kenyaDenetle(durum: Exclude<KenyaDurumu, "yok">, serverUrl: stri
       } else if (!neden) {
         test(`${c.ad}: çıktının tamamı Türkiye altınıyla aynı`, () => {
           const a = altinOku(`db/${c.ad}`);
-          const b = kararli(cikti.get(c.ad));
+          const ham = kararli(cikti.get(c.ad));
+          const b = c.ad === "sabah-ozeti-gonderim" ? kararli(turkLirasiGrubunuBirlestir(JSON.parse(ham) as GonderimCiktisi)) : ham;
           assert.ok(a === b, `${c.ad}: Kenya şubesi çıktıyı değiştirdi (beklenmiyordu). ${ilkFark(a ?? "", b)}`);
         });
       } else {

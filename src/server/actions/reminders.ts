@@ -31,26 +31,29 @@ import {
   type UpcomingItem,
 } from "@/lib/reminders";
 import { METHOD_LABEL, type CariMethod } from "@/lib/cari/balance";
-import { digestGroups, digestItemInGroup, digestPreviewGroup, emailKey, hasFirmDigestGroup, recipientRefusal } from "@/lib/notify-recipients";
+import { ANA_GRUP_ADI, digestGroups, digestItemInGroup, digestPreviewGroup, emailKey, hasFirmDigestGroup, recipientRefusal, type DigestGroup } from "@/lib/notify-recipients";
 import { digestItemBranch } from "@/lib/upcoming-scope";
 import { pastMonthLogSuffix, type MonthEffect } from "@/lib/cari/months";
 import { reminderUnchanged } from "@/lib/recent-paid";
 import { unreachable } from "@/lib/unreachable";
-import { requireAdmin } from "@/server/auth/dal";
+import { KAPSAM_METINLERI, kapsamliMi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
+import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { deleteRecentPayment, NeedsPastConfirm } from "@/server/cari/entries";
 import { undoConversion, type ConvertSnapshot } from "@/server/cari/kasa";
 import { dropAllocations } from "@/server/cari/settle";
 import { forgetChangedReminder, forgetPaid, loadRecentPaid, rememberPaid } from "@/server/data/recent-paid";
 import { loadTermDays } from "@/server/data/suppliers";
 import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
-import { kapsamKayitlariKapisi, kapsamYazimKapisi, satirGorunur } from "@/server/kapsam-kosulu";
+import { genelYazimKapisi, kapsamKaydiKapisi, kapsamKayitlariKapisi, kapsamliKisiOf, kapsamYazimKapisi, satirGorunur } from "@/server/kapsam-kosulu";
 import { ANA_PARA_BICIMI, kayitParasi, paraKaydiKilidi } from "@/server/para";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 import {
+  digestGroupExtras,
+  digestGrupNotu,
   digestInvoicesInMainCurrency,
   foreignDigestContent,
   groupDigestInvoices,
@@ -65,7 +68,7 @@ import {
 } from "@/server/notify/digest";
 import { loadDigestExtras } from "@/server/notify/digest-extras";
 import type { DigestBox } from "@/server/notify/digest-template";
-import { activeDigestRecipients, blockedAccounts } from "@/server/notify/recipients";
+import { activeDigestRecipients, adresHedefi, blockedAccounts, sinirliAdresler } from "@/server/notify/recipients";
 import { loadNotifySettings, saveNotifySettings, type NotifySettings } from "@/server/notify/settings";
 
 import { logActivity } from "./log";
@@ -627,24 +630,66 @@ export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate:
 // ---------------------------------------------------------------- Bildirim adresleri ve ayarlar
 const emailSchema = z.string().trim().toLowerCase().email("Geçerli bir e-posta girin");
 
-/** Adres personel ya da pasif bir hesabınsa UserError (dışa açılmaz: "use server" dosyasının her dışa verdiği bir uçtur) */
-async function refuseBlocked(email: string) {
-  const reason = (await blockedAccounts(getDb(), [email])).get(emailKey(email));
-  if (reason) throw new UserError(recipientRefusal("digest", { email, reason }));
+/**
+ * Adresin hesabı bu şubelerin e-postasını almıyorsa (personel, müdür, pasif; şubelerle sınırlı yöneticinin şubeleri değilse)
+ * UserError (dışa açılmaz: "use server" dosyasının her dışa verdiği bir uçtur). Yazan şubelerle sınırlı yöneticiyse ve hesap onun
+ * göremediği bir hesapsa metin hesabın kim olduğunu söylemez
+ */
+async function refuseBlocked(email: string, branchIds: readonly string[]) {
+  // yönetici-kapsamı: tam-kutuk e-postanın grubu bütün kasalardan kurulur; ad gösterilmez
+  const hedef = adresHedefi(branchIds, await listBranchesTam());
+  const reason = (await blockedAccounts(getDb(), [email], hedef)).get(emailKey(email));
+  if (reason) throw new UserError(kapsamliKisiOf() ? ADRES_REDDI(email) : recipientRefusal("digest", { email, reason }));
+}
+
+/** Şubelerle sınırlı yöneticinin yazamadığı adres: başka şubenin adresi ya da hesabı olduğu söylenmez */
+const ADRES_REDDI = (email: string) => `${email} bu listeye eklenemiyor. Gerekirse asıl yöneticiye başvurun.`;
+
+/**
+ * Kimliğiyle açılan bildirim adresi, yazmadan önce. Şubelerle sınırlı yönetici (docs/ROLLER.md) yalnız bütün şubeleri onun olan
+ * adresi görür ve yazar: şubesi yazılmamış adres bütün şubelerindir (genelYazimKapisi), başka şubeye bağlı adres onun değil
+ */
+async function adresKapisi(id: number, me: CurrentUser): Promise<{ id: number; email: string; branchIds: string[] } | null> {
+  const [r] = await getDb()
+    .select({ id: s.notificationRecipients.id, email: s.notificationRecipients.email, branchIds: s.notificationRecipients.branchIds })
+    .from(s.notificationRecipients)
+    .where(eq(s.notificationRecipients.id, id))
+    .limit(1);
+  if (!r) return null;
+  if (!r.branchIds.length) genelYazimKapisi(me);
+  for (const b of r.branchIds) kapsamKaydiKapisi(b, me);
+  return r;
+}
+
+/**
+ * Yeni adresin şubeleri: bütün şubeleri gören yönetici eklerse boş (bütün şubeler, bugünkü gibi), adres şubelerle sınırlı bir
+ * yöneticininse onun kasaları (firmaya giden e-posta ona hiç gitmez). Şubelerle sınırlı yönetici eklerse kendi kasaları
+ */
+async function yeniAdresSubeleri(email: string, me: CurrentUser): Promise<string[]> {
+  const kisi = kapsamliKisiOf(me) ?? (await sinirliAdresler(getDb(), [email])).get(emailKey(email));
+  if (!kisi) return [];
+  // yönetici-kapsamı: tam-kutuk yalnız adresin kasaları seçilir; ad gösterilmez
+  const ids = tillBranches(await listBranchesTam()).filter((b) => kisi.subeKapsami!.includes(b.id)).map((b) => b.id);
+  if (!ids.length) throw new UserError(`${email} için e-posta gidecek açık bir şube yok.`);
+  return ids;
 }
 
 export async function addRecipient(email: string, name: string | null) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const e = emailSchema.parse(email);
     const n = zOptText(80).parse(name);
     const db = getDb();
-    const [dup] = await db.select({ id: s.notificationRecipients.id }).from(s.notificationRecipients).where(eq(s.notificationRecipients.email, e)).limit(1);
-    if (dup) throw new UserError(`${e} zaten listede`);
+    const [dup] = await db.select({ id: s.notificationRecipients.id, branchIds: s.notificationRecipients.branchIds }).from(s.notificationRecipients).where(eq(s.notificationRecipients.email, e)).limit(1);
+    if (dup) {
+      const gorur = dup.branchIds.length > 0 ? dup.branchIds.every((b) => yoneticiSubeyiGorur(me, b)) : !kapsamliMi(me);
+      throw new UserError(gorur ? `${e} zaten listede` : ADRES_REDDI(e));
+    }
+    const branchIds = await yeniAdresSubeleri(e, me);
     // Sabah e-postasında ödemeler, fatura tutarları ve maliyet var: personel hesabının adresi alıcı olamaz, pasif hesaba
     // gitmez (E-53; kasa alıcılarıyla aynı kural). Gönderim de aynı kuralla süzer
-    await refuseBlocked(e);
-    await db.insert(s.notificationRecipients).values({ email: e, name: n });
+    await refuseBlocked(e, branchIds);
+    await db.insert(s.notificationRecipients).values({ email: e, name: n, branchIds });
     await logActivity(me, "Bildirim adresi eklendi", e);
     refresh();
     return null;
@@ -653,14 +698,14 @@ export async function addRecipient(email: string, name: string | null) {
 
 export async function setRecipientActive(id: number, active: boolean) {
   return attempt(async () => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     const rid = zId.parse(id);
     const on = z.boolean().parse(active);
     const db = getDb();
+    const r = await adresKapisi(rid, me);
     if (on) {
       // Yeniden açılan adres de: personel ya da pasif hesabınsa açılmaz (gönderimde zaten düşerdi)
-      const [r] = await db.select({ email: s.notificationRecipients.email }).from(s.notificationRecipients).where(eq(s.notificationRecipients.id, rid)).limit(1);
-      if (r) await refuseBlocked(r.email);
+      if (r) await refuseBlocked(r.email, r.branchIds);
     }
     await db.update(s.notificationRecipients).set({ active: on }).where(eq(s.notificationRecipients.id, rid));
     refresh();
@@ -670,20 +715,27 @@ export async function setRecipientActive(id: number, active: boolean) {
 
 /**
  * Bildirim adresinin şubeleri (şube kapsamı C P1-11; docs/BILDIRIMLER.md › Sabah e-postası): boş = bütün şubeler. Şubeler
- * kasası olan etkin şubeler olmalı; bütün kasalar seçildiyse boş yazılır (bütün şubeler, tek e-posta). "Bütün kasalar"
- * ana para birimindeki kasalardır (P6, sabah özetinin gruplamasıyla aynı); başka para birimli şube seçildiyse liste
- * olduğu gibi kalır (o şubenin payı bildirim günlüğüne yazılır, boş liste onu sessizce düşürürdü)
+ * kasası olan etkin şubeler olmalı. Bütün kasalar seçildiyse ve yabancı para birimli kasa yoksa boş yazılır (bütün şubeler, tek
+ * e-posta); yabancı kasa varken liste olduğu gibi kalır (K19): "Türk lirası şubelerinin hepsi", yabancı kasanın kaydını da
+ * taşıyan firmaya giden e-posta değildir. Başka para birimli şube seçildiyse de liste olduğu gibi (o şubenin ayrı e-postası).
+ * Şubelerle sınırlı yönetici yalnız kendi şubelerini yazar, listeyi boşaltamaz
  */
 export async function setRecipientBranches(id: number, branchIds: string[]) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const rid = zId.parse(id);
     const wanted = [...new Set(z.array(z.string().max(BRANCH_ID_MAX)).max(20).parse(branchIds))];
+    const onceki = await adresKapisi(rid, me);
+    if (!onceki) throw new UserError("Adres bulunamadı (sayfayı yenileyin)");
+    if (!wanted.length) genelYazimKapisi(me);
+    for (const b of wanted) kapsamYazimKapisi(b, me);
     const tills = tillBranches(await listBranches());
     const unknown = wanted.find((b) => !tills.some((t) => t.id === b));
     if (unknown) throw new UserError("Şube bulunamadı ya da kapalı (sayfayı yenileyin)");
-    const ana = toplamaSubeleri(tills);
-    const ids = ana.every((t) => wanted.includes(t.id)) && wanted.every((b) => ana.some((t) => t.id === b)) ? [] : tills.filter((t) => wanted.includes(t.id)).map((t) => t.id);
+    const hepsi = !kapsamliMi(me) && !yabanciKasalar(tills).length && tills.every((t) => wanted.includes(t.id));
+    const ids = hepsi ? [] : tills.filter((t) => wanted.includes(t.id)).map((t) => t.id);
+    // Şubelerle sınırlı yöneticinin adresi yalnız onun şubelerine bağlanır (firmaya giden e-posta ona hiç gitmez)
+    if ((await sinirliAdresler(getDb(), [onceki.email])).size) await refuseBlocked(onceki.email, ids);
     const [r] = await getDb().update(s.notificationRecipients).set({ branchIds: ids }).where(eq(s.notificationRecipients.id, rid)).returning({ email: s.notificationRecipients.email });
     if (!r) throw new UserError("Adres bulunamadı (sayfayı yenileyin)");
     const names = ids.map((b) => tills.find((t) => t.id === b)?.name ?? b);
@@ -695,8 +747,10 @@ export async function setRecipientBranches(id: number, branchIds: string[]) {
 
 export async function deleteRecipient(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
-    const [d] = await getDb().delete(s.notificationRecipients).where(eq(s.notificationRecipients.id, zId.parse(id))).returning();
+    const me = await requireAdmin("sube");
+    const rid = zId.parse(id);
+    await adresKapisi(rid, me);
+    const [d] = await getDb().delete(s.notificationRecipients).where(eq(s.notificationRecipients.id, rid)).returning();
     if (d) await logActivity(me, "Bildirim adresi silindi", d.email);
     refresh();
     return null;
@@ -746,7 +800,7 @@ export async function sendTestNotification() {
  */
 export async function previewDigest() {
   return attempt(async () => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
     // Kayıt "para"ya dönerse önizleme kapalı (çıktının kapısı; PN09'dan beri sabah özeti "hazir")
     const kapali = yabanciKapsamKapali("eposta:sabah-ozeti", scope, branches);
@@ -760,25 +814,41 @@ export async function previewDigest() {
       // şube-ayrımı: eposta.firma
       return withBranchScope(ALL_BRANCHES, () => foreignDigestPreview(kasa));
     }
-    // Gruplar gönderimle aynı kuralla: ana para birimindeki kasalar (P6; runReminderDigest)
-    const tills = toplamaSubeleri(branches);
+    // Gruplar gönderimle aynı kuralla: ana para birimindeki kasalar (P6; runReminderDigest). Kural bütün kasalara bakar
+    // yönetici-kapsamı: tam-kutuk yalnız kasa sayısı ve kimliği; ad ekrana seçili şubenin
+    const tam = kapsamliMi(me) ? await listBranchesTam() : branches;
+    const tills = toplamaSubeleri(tam);
     const group = digestPreviewGroup(scope, tills);
+    if (kapsamliMi(me)) {
+      // Şubelerle sınırlı yönetici (K19; docs/BILDIRIMLER.md): firmaya giden e-postanın önizlemesi hiç yok. "Tümü"de, işletme
+      // geneli onunsa "Türk lirası şubeleri" grubununki; tek şubede o şubeninki, işletme geneli onun değilse o bölümler olmadan
+      if (!group && !me.anaIsletme) throw new UserError(KAPSAM_METINLERI.tr.API);
+      const grup: OnizlemeGrubu = group ? { branchIds: [group.id], name: group.name, ...(me.anaIsletme ? {} : { yalnizSube: true }) } : { branchIds: [], ana: true, name: ANA_GRUP_ADI };
+      // şube-ayrımı: eposta.firma
+      return withBranchScope(ALL_BRANCHES, () => digestPreview(grup, true, tam));
+    }
     // Firmaya giden alıcı grubu yoksa şubesiz kalemler şube gruplarına gider (gönderimle aynı kural: runReminderDigest)
-    const hasFirmGroup = hasFirmDigestGroup(digestGroups(await activeDigestRecipients(), tills));
+    const hasFirmGroup = hasFirmDigestGroup(digestGroups(await activeDigestRecipients(), tills, { yabanciKasaVar: yabanciKasalar(branches).length > 0 }));
     // Gerçek gönderim gibi "Tümü"yle okur, şubenin grubu gönderimin kuralıyla süzülür (runReminderDigest): önceden Marina
     // seçiliyken önizlemenin zam tutarı ve ek kutuları Marina'nın görünümünden hesaplanıyordu (denetim 21 Kasım #18)
     // şube-ayrımı: eposta.firma
-    return withBranchScope(ALL_BRANCHES, () => digestPreview(group ? { id: group.id, name: group.name } : null, hasFirmGroup, branches));
+    return withBranchScope(ALL_BRANCHES, () => digestPreview(group ? { branchIds: [group.id], name: group.name } : null, hasFirmGroup, branches));
   });
 }
 
-async function digestPreview(group: { id: string; name: string } | null, hasFirmGroup: boolean, branches: Awaited<ReturnType<typeof listBranches>>) {
+/** Önizlenen alıcı grubu: şubeye bağlı ya da `ana` grup (digestGroups); null firmaya giden e-posta */
+type OnizlemeGrubu = Pick<DigestGroup, "branchIds" | "ana" | "yalnizSube"> & { name: string };
+
+async function digestPreview(group: OnizlemeGrubu | null, hasFirmGroup: boolean, branches: Awaited<ReturnType<typeof listBranches>>) {
   // şube-ayrımı: eposta.firma
   const { today, items, reminders, invoiceBranches } = await loadUpcoming();
   // Şubenin grubu: şubenin ve işletme genelinin kalemleri (hatırlatıcının ve faturanın şubesi; digestItemInGroup)
   const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
   const branchOf = (item: UpcomingItem) => digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id));
-  const inGroup = (item: UpcomingItem) => !group || digestItemInGroup(branchOf(item), [group.id], hasFirmGroup);
+  const subeler = group?.branchIds ?? [];
+  const inGroup = (item: UpcomingItem) => digestItemInGroup(branchOf(item), subeler, hasFirmGroup);
+  // İşletme geneli bölümler (zam, günlük işler) işletme geneli onun olmayan sınırlı yöneticinin e-postasında yok
+  const isletmeGeneli = !group?.yalnizSube;
   // Şubesi yabancı para birimli kasa olan kalem Türk lirası e-postasına girmez (gönderimle aynı: runReminderDigest trFresh;
   // PN09). Firmaya giden e-postanın önizlemesi onu satır olarak göstermez, hiçbir e-postaya girmediğini söyler (PN09-eksik).
   // Yabancı kasa yokken liste bugünkü gibi
@@ -797,10 +867,11 @@ async function digestPreview(group: { id: string; name: string } | null, hasFirm
       : [],
     // Şubenin grubunun fatura bölümü: şubenin ve işletme genelinin faturaları, onay bekleyen fiyatları ve kasadan alımları
     // Kasadan faturalı alımlar ana para birimindeki kasalarınki (P6; gönderimle aynı)
-    loadDigestInvoices().then((r) => ({ invoices: groupDigestInvoices(digestInvoicesInMainCurrency(r, branches), group ? [group.id] : [], hasFirmGroup) })),
-    loadDigestPrices().catch(() => null),
-    isProductionRuntime() ? loadEmailProblems("digest").catch(() => []) : [],
-    loadDigestExtras(today, group ? { preview: true, scope: group.id } : { preview: true }),
+    loadDigestInvoices().then((r) => ({ invoices: groupDigestInvoices(digestInvoicesInMainCurrency(r, branches), subeler, hasFirmGroup, group?.yalnizSube) })),
+    isletmeGeneli ? loadDigestPrices().catch(() => null) : null,
+    isletmeGeneli && isProductionRuntime() ? loadEmailProblems("digest").catch(() => []) : [],
+    // Grubun ek kutuları gönderimle aynı (runReminderDigest); firmaya giden e-postada kapsamsız
+    (group && digestGroupExtras(today, group, toplamaSubeleri(branches))) ?? loadDigestExtras(today, { preview: true }),
   ]);
   const invoiceNews = invoiceNewsOf(invoices);
   const example: UpcomingItem = {
@@ -827,7 +898,8 @@ async function digestPreview(group: { id: string; name: string } | null, hasFirm
     prices,
     system.length ? { items: system } : null,
     extras.extras,
-    group?.name ?? null,
+    group && !group.ana ? group.name : null,
+    group ? digestGrupNotu({ ...group, branch: group.name }) : undefined,
   );
   return {
     subject,

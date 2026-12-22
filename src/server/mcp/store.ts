@@ -234,6 +234,7 @@ export async function exchangeCode(
       .from(s.users)
       .where(eq(s.users.id, code.userId))
       .limit(1);
+    // yönetici-kapsamı: kapali sınırlı yöneticinin izni aranırken düşer (liveGrant)
     if (!user || !user.active || user.role !== "admin" || user.sessionVersion !== code.sessionVersion) return fail("invalid_grant", "Hesap değişti; yeniden bağlanın");
 
     const host = new URL(code.redirectUri).hostname;
@@ -286,6 +287,7 @@ export async function refreshGrant(db: DB, v: { refreshToken: unknown; clientId:
       if (row.clientId !== v.clientId) return fail("invalid_grant", "Yenileme anahtarı geçersiz");
       const g = row.grant;
       if (g.revokedAt || g.expiresAt.getTime() <= now.getTime()) return fail("invalid_grant", "Bağlantı kapalı; yeniden bağlanın");
+      // yönetici-kapsamı: kapali sınırlı yöneticinin izni aranırken düşer (liveGrant)
       if (!row.user.active || row.user.role !== "admin" || row.user.sessionVersion !== g.sessionVersion) {
         await closeGrant(tx, g.id, "oturum", now);
         return fail("invalid_grant", "Hesap değişti; yeniden bağlanın");

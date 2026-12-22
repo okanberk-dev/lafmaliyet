@@ -47,6 +47,7 @@ export async function servePosStockIngredients(
   const now = input.now ?? new Date();
   const check = checkAsilposRequest({ ...input, method: "GET", body: "", maxBytes: 0, now: now.getTime() });
   if (!check.ok) return { status: check.status, body: { error: check.error } };
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return { status: 401, body: { error: "unauthorized" } };
   const wrong = wrongBranchBody(input.url, input.branchId);
   if (wrong) return { status: 409, body: wrong };
@@ -91,6 +92,7 @@ export async function receivePosStockEntry(
   const fail = (status: number, body: Record<string, unknown>, branchId: string | null = null, headers: Record<string, string> = {}): StokGirisResult => ({ status, body, headers, branchId });
   const check = checkAsilposRequest({ ...input, method: "POST", maxBytes: POS_STOK_GIRIS_MAX_BYTES, now: now.getTime() });
   if (!check.ok) return fail(check.status, { error: check.error });
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return fail(401, { error: "unauthorized" });
   const branchId = input.branchId;
   const wrong = wrongBranchBody(input.url, branchId);

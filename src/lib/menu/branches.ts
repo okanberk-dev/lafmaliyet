@@ -121,6 +121,7 @@ export function inBranchList(m: Pick<ItemMembership, "branches"> & { bound?: boo
 
 /** "Şubesiz" süzgeci yalnız yöneticiye (Ürünler zaten yalnız yöneticinin; başka ekran listeyi açarsa aynı kural) */
 export function canFilterUnassigned(role: string | null | undefined): boolean {
+  // yönetici-kapsamı: isletme Ürünler işletme geneli ekranı
   return role === "admin";
 }
 

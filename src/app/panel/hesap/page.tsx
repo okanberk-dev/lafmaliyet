@@ -97,6 +97,7 @@ async function Account() {
   const [[security], connections] = await Promise.all([
     getDb().select({ totpEnabled: s.users.totpEnabled, recoveryCodes: s.users.recoveryCodes }).from(s.users).where(eq(s.users.id, user.id)).limit(1),
     // Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12)
+    // yönetici-kapsamı: kapali Claude bağlantısı
     user.role === "admin" && !kapsamliMi(user)
       ? loadMyConnections(user.id).catch((e) => {
           console.error("Bağlı uygulamalar okunamadı", e);
@@ -202,7 +203,8 @@ async function Account() {
       <Card id="oturumlar" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
         <SessionsCard claude={claude} />
       </Card>
-      {user.role === "admin" ? (
+      {/* // yönetici-kapsamı: kapali Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12): kartı da yok */}
+      {user.role === "admin" && !kapsamliMi(user) ? (
         <Card id="bagli-uygulamalar" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
           {connections ? (
             <ConnectionsCard rows={connections.rows} calls={connections.calls} mcpUrl={connections.mcpUrl} />
@@ -217,6 +219,7 @@ async function Account() {
         </Card>
       ) : null}
       {/* Telefona uygulama olarak ekleme: yalnız yönetici (personelin Hesap'ı aynı kalır, K19) */}
+      {/* // yönetici-kapsamı: kendi telefona ekleme */}
       {user.role === "admin" ? (
         <Card id="uygulama" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
           <InstallAppCard />

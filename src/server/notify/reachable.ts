@@ -1,12 +1,12 @@
 import "server-only";
 
-import { and, eq, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, ne, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { anaAdminEmail } from "@/lib/asilpos/kurulum";
 import type { Role } from "@/lib/constants";
 import { RETIRED_ROLES } from "@/lib/roles";
 import { anaIsletmeyiKapsar } from "@/lib/yonetici-kapsami";
-import { VARSAYILAN_ULKE } from "@/lib/sube-tipi";
+import { ANA_PARA_BIRIMI, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /*
@@ -48,6 +48,27 @@ export function reachableUser(): SQL {
 /** Hesap şubelerle sınırlı yönetici mi (SQL; `kapsamliHesapMi`): rol yönetici, bayrak açık, asıl yönetici değil */
 function kapsamliYonetici(): SQL {
   return sql`(${s.users.role} = 'admin' and ${s.users.branchScoped} and lower(trim(${s.users.email})) <> ${anaAdminEmail()})`;
+}
+
+/**
+ * Olayın yönetici kitlesinin koşulu (docs/BILDIRIMLER.md › Şubelerle sınırlı yönetici; `yoneticiSubeyiGorur`'un SQL'i): bütün
+ * şubeleri gören her yönetici; şubelerle sınırlı yönetici yalnız olayın şubesi onunsa, olay şubesizse (işletme geneli) yalnız
+ * silinmemiş bütün Türk lirası şubeleri onunsa. Yönetici olmayan hesaplara bir şey söylemez
+ */
+export function yoneticiKitlesi(subeId: string | null): SQL {
+  const onun = (sube: SQL) => sql`exists (select 1 from ${s.userBranchScopes} sc where sc.user_id = ${s.users}.id and sc.branch_id = ${sube})`;
+  const ana = sql`b.currency = ${ANA_PARA_BIRIMI} and b.deleted_at is null`;
+  const gorur = subeId === null ? sql`(exists (select 1 from ${s.branches} b where ${ana}) and not exists (select 1 from ${s.branches} b where ${ana} and not ${onun(sql`b.id`)}))` : onun(sql`${subeId}`);
+  return sql`(not ${kapsamliYonetici()} or ${gorur})`;
+}
+
+/** Olayın bildirimini alan yöneticilerin kimlikleri: etkin ve kitlede (`yoneticiKitlesi`); `haric`: olayı yapan kişi */
+export async function yoneticiAlicilari(db: Reader, subeId: string | null, haric?: number | null): Promise<number[]> {
+  const rows = await db
+    .select({ id: s.users.id })
+    .from(s.users)
+    .where(and(eq(s.users.role, "admin"), eq(s.users.active, true), yoneticiKitlesi(subeId), haric ? ne(s.users.id, haric) : undefined));
+  return rows.map((r) => r.id);
 }
 
 export interface ReachableUser {

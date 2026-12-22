@@ -58,6 +58,14 @@ export function loadDigestExtras(today: string, o: { preview?: boolean; scope?: 
 }
 
 /**
+ * İşletme geneli onun olmayan, şubelerle sınırlı yöneticinin (docs/ROLLER.md) şube e-postasının kutuları: komisyon ve hakediş
+ * işletme genelinindir, girmez
+ */
+export function loadYalnizSubeExtras(today: string, subeId: string): Promise<DigestExtrasResult> {
+  return collectDigestExtras(DIGEST_EXTRA_SOURCES.filter((src) => src.key !== "commission"), today, { preview: true, scope: subeId });
+}
+
+/**
  * Yabancı para birimli şubenin özetinin ek kutuları (PN09): yalnız o şubenin kapsamıyla ve yalnız ekranı o para biriminde
  * açık kaynaklar (bugün kontrol listeleri ve personel belgeleri; komisyon ve onaylar kapalı). Okuması önizleme gibi
  * (şube gruplarıyla aynı: branchGroupExtras). Günlük anahtarları şube ekli (yabanciGunlukAnahtari, PN09-eksik): firmaya

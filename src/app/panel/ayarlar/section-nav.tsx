@@ -18,11 +18,11 @@ const isSection = (id: string): id is SettingsSectionId => ALL_IDS.includes(id);
  * kayma sürerken ara bölümler vurguyu oynatmasın diye izleme kısa süre bekletilir.
  *
  * Parça (fragment) döndürür: geniş ekranda ızgaranın ilk sütunu `aside`, şerit o boyutta gizlidir. `hide`: bu kurulumda
- * çizilmeyen bölümler.
+ * çizilmeyen bölümler; `adlar`: başka adla çizilen bölümler (şubelerle sınırlı yöneticide Yedek yerine Dışa aktar).
  */
-export function SettingsNav({ hide = [] }: { hide?: readonly SettingsSectionId[] }) {
+export function SettingsNav({ hide = [], adlar = {} }: { hide?: readonly SettingsSectionId[]; adlar?: Partial<Record<SettingsSectionId, string>> }) {
   const reduce = useCalmMotion();
-  const sections = SETTINGS_SECTIONS.filter((s) => !hide.includes(s.id));
+  const sections = SETTINGS_SECTIONS.filter((s) => !hide.includes(s.id)).map((s) => ({ ...s, label: adlar[s.id] ?? s.label }));
   // Gözlenen bölümler; dizi her çizimde yeni olduğundan etki metne bağlanır
   const idsKey = sections.map((s) => s.id).join(" ");
   const [active, setActive] = useState<SettingsSectionId>(SETTINGS_SECTIONS[0].id);

@@ -1108,7 +1108,7 @@ test("Ayarlar › Asistan ve görüşmeler ekranı: yalnız yönetici, zod ve i�
   assert.match(sections, /\{ id: "asistan", label: "Asistan", icon: AudioLines \}/);
   const page = read("src/app/panel/ayarlar/page.tsx");
   assert.match(page, /<PhotoReadingCard \/>\s*<AsistanCard \/>/);
-  assert.match(page, /requireAdmin\(\)/, "Ayarlar sayfası yöneticinin");
+  assert.match(page, /requireAdmin\("sube"\)/, "Ayarlar sayfası yöneticinin");
   const kart = read("src/app/panel/ayarlar/asistan-card.tsx");
   assert.match(kart, /id="asistan"/);
   assert.match(kart, /asistanSesOrtamDurumu\(process\.env\)/);

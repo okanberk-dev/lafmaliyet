@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, count, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, count, gte, inArray, lte, ne } from "drizzle-orm";
 import { after } from "next/server";
 
 import { addDays, todayTR } from "@/lib/reminders";
@@ -12,7 +12,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { renderShiftChange } from "@/server/notify/vardiya-template";
-import { reachableUser } from "@/server/notify/reachable";
+import { reachableUser, yoneticiAlicilari } from "@/server/notify/reachable";
 import { sendPush } from "@/server/push/send";
 
 import { shiftBranches } from "./store";
@@ -123,16 +123,16 @@ export async function missingNextWeekPlans(
 export async function pushPlanReminders(db: DB = getDb(), now: Date = new Date()): Promise<{ status: "skip" | "sent"; tried: number; sent: number; failed: number }> {
   const { monday, branches, manyBranches } = await missingNextWeekPlans(db, now);
   if (!branches.length) return { status: "skip", tried: 0, sent: 0, failed: 0 };
-  const admins = await db
-    .select({ id: s.users.id })
-    .from(s.users)
-    .where(and(eq(s.users.role, "admin"), eq(s.users.active, true)));
-  if (!admins.length) return { status: "skip", tried: 0, sent: 0, failed: 0 };
+  // Şubelerle sınırlı yönetici yalnız kendi şubesinin hatırlatmasında; şubeyi gören yönetici hiçbirinde yoksa kayıt da yazılmaz
+  const alicilar = new Map(await Promise.all(branches.map(async (b) => [b.id, await yoneticiAlicilari(db, b.id)] as const)));
+  if (![...alicilar.values()].some((x) => x.length)) return { status: "skip", tried: 0, sent: 0, failed: 0 };
   const today = todayTR(now);
   let tried = 0;
   let sent = 0;
   let failed = 0;
   for (const b of branches) {
+    const userIds = alicilar.get(b.id)!;
+    if (!userIds.length) continue;
     const text = planReminderText(b, monday, { manyBranches });
     const [claimed] = await db
       .insert(s.notificationLog)
@@ -141,7 +141,7 @@ export async function pushPlanReminders(db: DB = getDb(), now: Date = new Date()
       .returning({ key: s.notificationLog.key });
     if (!claimed) continue;
     tried++;
-    const r = await sendPush("shifts", { kind: "shifts", title: text.title, body: text.body, url: text.href, tag: text.id }, { userIds: admins.map((a) => a.id), ttl: 12 * 3600, urgency: "normal" });
+    const r = await sendPush("shifts", { kind: "shifts", title: text.title, body: text.body, url: text.href, tag: text.id }, { userIds, ttl: 12 * 3600, urgency: "normal" });
     sent += r.sent;
     failed += r.failed;
   }

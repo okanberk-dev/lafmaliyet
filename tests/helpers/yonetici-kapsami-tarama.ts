@@ -115,8 +115,9 @@ export function tutucusuzEylemler(root: string): string[] {
       if (!ts.getModifiers(st)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
       const govde = st.body.getText(sf);
       if (!/\b(require\w*|getCurrentUser)\(/.test(govde)) continue;
-      const ilk = st.body.statements[0]?.getText(sf) ?? "";
-      if (/^return (await )?(attempt\w*|tutucuyla)\(/.test(ilk)) continue;
+      // Oturumu okuyan ilk deyim sarmalayıcının kendisi olmalı (önündeki "başlangıç anı" gibi deyimler oturum okumaz)
+      const ilk = st.body.statements.map((x) => x.getText(sf)).find((x) => /\b(require\w*|getCurrentUser)\(/.test(x)) ?? "";
+      if (/^return (await )?(attempt\w*|tutucuyla)(<\w+(\[\])?>)?\(/.test(ilk)) continue;
       out.push(`${f}#${st.name.text}`);
     }
   }

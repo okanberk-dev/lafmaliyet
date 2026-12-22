@@ -258,6 +258,7 @@ export function NotificationMenu({
                   <p className="px-3 py-10 text-center text-[13px] text-chart-muted">
                     {filter === "unread" && list.length
                       ? "Okunmamış bildirim yok."
+                      // yönetici-kapsamı: muaf yalnız boş zilin metni
                       : role === "admin"
                         ? "Dikkat isteyen bir şey yok. Gecikmiş ödeme ya da uyarı olunca burada görünür."
                         : "Dikkat isteyen bir şey yok. Hatırlatıcılarınız, önerilerinizin ve isteklerinizin sonucu burada görünür."}

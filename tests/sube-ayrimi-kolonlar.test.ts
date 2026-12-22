@@ -154,7 +154,8 @@ test("kaynak: işlem geçmişine her yazım şubeyi yazar; okuyanlar şubenin ve
   assert.match(log, /return tumuMu\(scope\) \? null : scope;/);
   // Okuyanlar: İşlem geçmişi, zilin bilgi satırları, sayım uyarıları
   // Şube ayrımı 3 (2 Aralık 2026): şube kipinde yalnız şubenin kaydı; şubesizler Tümü'de ("N şubesiz kayıt" notu)
-  assert.match(read("src/app/panel/ayarlar/page.tsx"), /\.from\(s\.activityLog\)\.where\(branchWhere\(s\.activityLog\.branchId, scope\)\)/);
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /\.from\(s\.activityLog\)\.where\(islemKosulu\(scope, me\)\)/);
+  assert.match(read("src/server/data/islem-gecmisi.ts"), /const sube = branchWhere\(s\.activityLog\.branchId, scope\);/);
   assert.match(read("src/server/closed-days.ts"), /branchWhere\(s\.activityLog\.branchId, scope\)/);
   assert.match(read("src/server/bell/kasa.ts"), /closedInfoRows\(new Date\(now\.getTime\(\) - 3 \* 86_400_000\), scope\)/);
   assert.match(read("src/server/data/count-alerts.ts"), /branchWhereWithShared\(s\.activityLog\.branchId, sc\)/);

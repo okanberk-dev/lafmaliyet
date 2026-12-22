@@ -69,6 +69,7 @@ const hizSiniri = (branchId: string) => sonuc(429, { error: "rate_limited" }, br
 function imzaDenetimi(input: StokUcGirdisi, method: "GET" | "POST", maxBytes: number): StokUcSonucu | string {
   const check = checkAsilposRequest({ ...input, method, maxBytes, now: (input.now ?? new Date()).getTime() });
   if (!check.ok) return sonuc(check.status, { error: check.error });
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return sonuc(401, { error: "unauthorized" });
   const wrong = wrongBranchBody(input.url, input.branchId);
   if (wrong) return sonuc(409, wrong, input.branchId);

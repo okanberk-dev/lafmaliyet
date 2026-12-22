@@ -6,6 +6,7 @@ import { z } from "zod";
 import { anaParaSubesi, tillBranches } from "@/lib/branches";
 import { SOURCE_LABELS } from "@/lib/weekly/text";
 import { weeklyPreviewNote } from "@/lib/notify-recipients";
+import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { renderWeekly } from "@/server/notify/weekly-template";
@@ -18,7 +19,9 @@ import { attempt, UserError } from "./util";
 
 /*
  * Haftalık özetin ayarı, önizlemesi ve örneği (Ödemeler & hatırlatıcılar › E-posta bildirimleri › Haftalık özet;
- * docs/HAFTALIK-OZET.md). Yalnız yönetici; saat requireAdmin()'den sonra okunur.
+ * docs/HAFTALIK-OZET.md). Yalnız yönetici; saat requireAdmin()'den sonra okunur. Ayar bütün şubelerindir (yabancı şubelerin
+ * özetini de açıp kapar): şubelerle sınırlı yöneticiye kapalı; önizleme ve örnek işletme geneli onunsa, yabancı şubesinin
+ * önizlemesi o şube onunsa.
  */
 
 /** Açık / kapalı (yalnız haftalık özet; hatırlatma e-postalarının anahtarı ayrı) */
@@ -41,7 +44,7 @@ export async function saveWeeklyEnabled(enabled: boolean) {
  */
 export async function previewWeekly() {
   return attempt(async () => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     const branch = await selectedBranchRow();
     if (branch && !anaParaSubesi(branch)) {
       if (!tillBranches([branch]).length) throw new UserError(`${branch.name} için haftalık özet yok: özet kasası olan şubeye gider.`);
@@ -50,6 +53,8 @@ export async function previewWeekly() {
       const { subject, html } = renderWeekly(summary, { today: summary.week.day, sube: branch.name });
       return { subject, html, items: summary.items.length, failed: summary.failed.map((f) => SOURCE_LABELS[f]), empty: summary.items.length === 0, note: weeklyPreviewNote(branch.name, true) };
     }
+    // İşletme geneli özet Türk lirası şubelerinin hepsini ve işletme genelini taşır: şubelerle sınırlı yönetici yalnız onlar onunsa
+    if (!yoneticiSubeyiGorur(me, null)) throw new UserError(KAPSAM_METINLERI.tr.API);
     const { summary, allFailed } = await buildWeekly(new Date(), { budgetMs: 6_000 });
     if (allFailed) throw new UserError(WEEKLY_ALL_FAILED_TEXT);
     const { subject, html } = renderWeekly(summary, { today: summary.week.day });
@@ -60,7 +65,7 @@ export async function previewWeekly() {
 /** Örneği bana gönder: yalnız tıklayan yöneticinin adresine; haftanın asıl gönderimini etkilemez */
 export async function sendWeeklySample() {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     if (!isEmailConfigured()) throw new UserError("E-posta kurulmamış (RESEND_API_KEY); önizleme yine çalışır.");
     const r = await sendWeeklySampleTo(me, new Date());
     // Gidemeyen örneğin satırı da "Son gönderimler"de görünsün

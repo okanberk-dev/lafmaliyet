@@ -80,7 +80,7 @@ async function unlistedValues(tx: Tx, listed: ReadonlyMap<string, unknown>): Pro
  */
 export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: InvoiceCategorySeen) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const data = z.array(rowSchema).min(1).max(200).parse(rows);
     const base = seenSchema.parse(seen);
     const { list, log } = await getDb().transaction(async (tx): Promise<{ list: InvoiceCategory[]; log: { action: string; detail: string } | null }> => {
@@ -144,7 +144,7 @@ export async function saveInvoiceCategories(rows: InvoiceCategoryInput[], seen: 
  */
 export async function deleteInvoiceCategory(key: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const k = z.string().min(1).parse(key);
     const name = await getDb().transaction(async (tx) => {
       const cat = (await lockInvoiceCategoriesForChange(tx)).find((c) => c.key === k);

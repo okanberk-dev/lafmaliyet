@@ -46,7 +46,7 @@ import { AllReminders, oneOf } from "./all-reminders";
 import { calendarEntries } from "./calendar-entries";
 import { CalendarView, ForecastRow } from "./calendar-view";
 import { useFabBlocked } from "./fab-clear";
-import { NotificationsSection, type EmailStatus, type LogRow, type Recipient } from "./notifications-section";
+import { NotificationsSection, type EmailStatus, type LogRow, type Recipient, type SinirliBildirim } from "./notifications-section";
 import { itemKey, PaymentCard, sourceOf, usePaymentActions, type MenuAction } from "./payment-ui";
 import { RecentPaidList } from "./recent-paid";
 import { DueDateSheet, isPresetKey, PaymentBranchesContext, ReminderSheet, type FixedRow, type PaymentBranches, type Reminder } from "./reminder-sheet";
@@ -131,6 +131,7 @@ function RemindersView({
   scopeBanner = null,
   tip = null,
   sirketTipi = null,
+  sinirli = null,
 }: {
   /** Seçili şubenin tipi (KP-10): yabancı şubede Nakit planı sekmesi yok */
   tip?: SubeTipi | null;
@@ -155,6 +156,8 @@ function RemindersView({
   recentPaid?: RecentPaid[];
   /** Haftalık özetin satırı (E-posta bildirimleri içinde); okunamadıysa null */
   weekly?: WeeklyPanel | null;
+  /** Şubelerle sınırlı yönetici (docs/ROLLER.md): E-posta bildirimleri'nin ortak ayarları salt okunur; null: bugünkü gibi */
+  sinirli?: SinirliBildirim | null;
   /**
    * Sabit gidere bağlı tutarlı hatırlatıcının tutarı Giderler'deki sürümden farklı (denetim E-46; src/lib/cash-plan.ts
    * fixedReminderDrifts): nakit planı hatırlatıcıdaki tutarı öder
@@ -590,7 +593,8 @@ function RemindersView({
           settings={settings}
           recipients={recipients}
           log={log}
-          weekly={weekly ? <WeeklyRow weekly={weekly} emailConfigured={email.configured} /> : null}
+          weekly={weekly ? <WeeklyRow weekly={weekly} emailConfigured={email.configured} sinirli={sinirli} /> : null}
+          sinirli={sinirli}
           className="xl:col-span-4"
         />
       </div>

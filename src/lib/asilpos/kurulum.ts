@@ -20,6 +20,7 @@ export function anaAdminEmail(env: Record<string, string | undefined> = process.
 
 /** Asıl yönetici mi: yönetici rolünde ve e-postası asıl yöneticininki (büyük-küçük harf fark etmez) */
 export function isAnaAdmin(user: { role: string; email: string } | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  // yönetici-kapsamı: muaf asıl yöneticinin kuralı (kapsamsız, K3)
   return !!user && user.role === "admin" && user.email.trim().toLowerCase() === anaAdminEmail(env);
 }
 
@@ -35,6 +36,7 @@ export const ANA_ADMIN_ONLY = "Bu işlemi yalnız asıl yönetici yapar: şube a
  */
 export function isBranchAccount(user: { role: string; email: string; branchId?: string | null }, install: { branchId: string; email: string }): boolean {
   const norm = (v: string) => v.trim().toLowerCase();
+  // yönetici-kapsamı: muaf şubenin kendi personel hesabı
   return user.role === "staff" && !!user.branchId && user.branchId === install.branchId && norm(user.email) === norm(install.email);
 }
 

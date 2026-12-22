@@ -24,6 +24,7 @@ export async function servePosExpenseCategories(
   const now = input.now ?? new Date();
   const check = checkAsilposRequest({ ...input, method: "GET", body: "", maxBytes: 0, now: now.getTime() });
   if (!check.ok) return { status: check.status, body: { error: check.error } };
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return { status: 401, body: { error: "unauthorized" } };
   const wrong = wrongBranchBody(input.url, input.branchId);
   if (wrong) return { status: 409, body: wrong };

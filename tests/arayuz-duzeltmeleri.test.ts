@@ -597,7 +597,7 @@ test("kasa formu (UI-05): e-posta kapalıyken ya da gönderim kurulmamışken 'e
   assert.doesNotMatch(form, /`\$\{longDateTR\(date\)\} · gönderince yöneticiye e-posta gider`/);
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /if \(!settings\.emailEnabled \|\| !isEmailConfigured\(\)\) return 0;/);
-  assert.match(page, /const mailTo = showForm \? await cashMailTo\(settings\) : 0;/);
+  assert.match(page, /const mailTo = showForm \? await cashMailTo\(settings, view\.till\) : 0;/);
   // P12: cihazsız şubede (Türkiye cihazları yok) metin fotoğraf ve Pavo istemez; e-posta bilgisi yine mailTo'dan
   assert.match(page, /<InfoTip text=\{more\(mailTo > 0, cihazsiz\)\}/);
   assert.match(page, /const cihazsiz = tek !== undefined && !turkiyeCihaziOf\(tek\.country\);/);

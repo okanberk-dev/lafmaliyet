@@ -67,6 +67,7 @@ export async function servePosDevir(
 ): Promise<EndpointResult> {
   const check = checkAsilposRequest({ ...input, method: "GET", body: "", maxBytes: 0, now: (input.now ?? new Date()).getTime() });
   if (!check.ok) return { status: check.status, body: { error: check.error } };
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return { status: 401, body: { error: "unauthorized" } };
   const date = input.url.searchParams.get("date") ?? "";
   if (!isCalendarDate(date)) return { status: 400, body: { error: "invalid", field: "date" } };

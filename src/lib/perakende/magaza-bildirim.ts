@@ -71,6 +71,7 @@ export const MAGAZA_ZIL_ONEKI = "magaza-";
  * şubesinin müdüründe ve personelde başlık bugünkü gibi "İsteklerim" kalır
  */
 export function onayGrubuBasligi(role: string, satirlar: readonly { id: string; group?: string | null }[]): "Onaylar" | "İsteklerim" {
+  // yönetici-kapsamı: muaf yalnız başlık metni
   if (role === "admin") return "Onaylar";
   return satirlar.some((n) => n.group === "onay" && n.id.startsWith(MAGAZA_ZIL_ONEKI)) ? "Onaylar" : "İsteklerim";
 }

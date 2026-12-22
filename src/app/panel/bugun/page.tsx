@@ -12,7 +12,7 @@ import { checklistBoundaries } from "@/lib/checklists";
 import { longDateTR, todayTR } from "@/lib/reminders";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
-import { canOpenFor, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { acikAdres, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { areaScope } from "@/server/branch-scope";
 import { loadBranchDay } from "@/server/data/branch-day";
@@ -105,7 +105,7 @@ async function TodayContent() {
   const kart = bugunKartlari(tip, para);
   // Satırların tutarı seçili şubenin para biriminde (P8a: Kenya'da açık kalan kasa satırı KES); Tümü ve Türkiye'de bugünkü gibi
   // Şubelerle sınırlı yönetici: hesabına kapalı ekrana giden iş gösterilmez (öbür hesaplarda her ekran zaten rolün)
-  const acik = <T extends { href?: string | null }>(xs: T[]) => (kapsamliMi(user) ? xs.filter((x) => !x.href || canOpenFor(user, x.href.split(/[?#]/)[0])) : xs);
+  const acik = <T extends { href?: string | null }>(xs: T[]) => (kapsamliMi(user) ? xs.filter((x) => !x.href || acikAdres(user, x.href) !== null) : xs);
   const tasks = acik(acikIsler(dayTasks(data.facts, bicim), tip, para));
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   // Tükenen ürünler sonda (satış tahmini 4 Kasım 2026'da kaldırıldı)

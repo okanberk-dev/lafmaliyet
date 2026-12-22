@@ -292,7 +292,7 @@ export async function updateCashSettings(input: z.input<typeof settingsSchema>) 
     if (report && emailEnabled && !valid.length) throw new UserError("E-posta açıkken en az bir adres girin");
     // Kasa e-postasında karaoke ön ödemesi var: personel hesabının adresi alıcı olamaz; pasif hesaba e-posta gitmez (E-53).
     // Gönderim aynı kuralla süzer (kayıttan sonra personele indirilen ya da pasif yapılan hesap da düşer)
-    const blocked = await blockedAccounts(getDb(), valid);
+    const blocked = await blockedAccounts(getDb(), valid, { subeler: [branchId ?? DEFAULT_BRANCH_ID] });
     const first = valid.find((e) => blocked.has(e));
     if (first) throw new UserError(recipientRefusal("cash", { email: first, reason: blocked.get(first)! }));
     const whatsapp = data.whatsapp?.trim() ? waPhone(data.whatsapp) : null;
@@ -341,7 +341,7 @@ export async function sendCashTestEmail(branchId?: string | null) {
     const settings = await loadCashSettings(till);
     if (!settings.recipients.length) throw new UserError("Önce bir adres girin");
     // Personel hesabının ya da pasif hesabın adresi (ayar kaydedildikten sonra değişen) deneme e-postasını da almaz
-    const { to: recipients, dropped } = await sendableRecipients(getDb(), settings.recipients);
+    const { to: recipients, dropped } = await sendableRecipients(getDb(), settings.recipients, { subeler: [till] });
     if (!recipients.length) throw new UserError(`${allDroppedSentence("Alıcıların", dropped)} Yöneticinin adresini girin.`);
     if (!isEmailConfigured()) throw new UserError("E-posta kurulmamış: Vercel'de RESEND_API_KEY tanımlı değil");
     const [last] = await withBranchScope(till, () => cashReportsBetween("2000-01-01", businessDate()));

@@ -117,6 +117,7 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
   // okunuyordu (Bugün de "Bu kanalın kasası ve stoğu yok" der)
   const [selected, known] = await Promise.all([currentBranchScope(), listBranches()]);
   if (selectedChannel(selected, known)) return [];
+  // yönetici-kapsamı: sube kasalar kişinin şubelerinin (listBranches)
   const tills = user.role === "admin" ? await bellTills() : null;
   // Okunan kasa: personelin ve yöneticinin tek kasası (okumalar onun kapsamında); "Tümü"de birden çok kasa açıkken
   // süzülmez (hepsi birlikte, şube şube ayrılır)
@@ -128,6 +129,7 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
   if (tillRow && !ekranParadaAcik("/panel/kasa", tillRow.currency, tillRow)) return [];
   const inTill = <T>(fn: () => Promise<T>) => (till ? withBranchScope(till, fn) : fn());
   const reports = await inTill(() => cashReportsBetween(addDays(day, -6), day));
+  // yönetici-kapsamı: sube personelin dalı
   if (user.role !== "admin") return staffCashNotifications(now, day, reports, till ?? (await currentTillBranch()));
   if (!tills) return [];
   const out: PanelNotification[] = [];
@@ -430,6 +432,7 @@ async function carryOf(reports: CashReportDTO[], oldest: string, tills: BellTill
  */
 async function requestNotifications(user: CurrentUser): Promise<PanelNotification[]> {
   const now = new Date();
+  // yönetici-kapsamı: sube istekler kişinin şubelerinin (istekKapsamda)
   if (user.role === "admin") {
     // Tek şube seçiliyken yalnız o şubenin istekleri (şube kapsamı C P1-1; Onaylar da öyle süzer)
     const scope = await currentBranchScope();

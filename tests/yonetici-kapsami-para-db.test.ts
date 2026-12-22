@@ -26,7 +26,7 @@ import { businessDate } from "../src/lib/cash-report";
 import { addDays } from "../src/lib/reminders";
 import { KAPSAM_METINLERI } from "../src/lib/yonetici-kapsami";
 import * as s from "../src/server/db/schema";
-import { coz, istemciKancalari } from "./helpers/sunucu-cizimi";
+import { agacMetni, coz, istemciKancalari } from "./helpers/sunucu-cizimi";
 
 const SERVER_URL = process.env.YONETICI_KAPSAMI_TEST_DATABASE_URL;
 const DB_NAME = `lm_kapsam_para_${process.pid}`;
@@ -67,22 +67,6 @@ const AD: Record<Sube, RegExp> = { tuzla: /Tuzla/, marina: /Marina/, nairobi: /N
 
 /** Ekranın şubenin tipinde, özelliğinde ya da para biriminde kapalı olduğunu söyleyen kart (FeatureOff; veri okunmaz) */
 const KAPALI_KART = /"on":\[[^\]]*\],"locked":true/;
-
-/** Sunucu ağacının tamamı metin olarak: istemci bileşenlerine giden prop'lar da (sayfa verisi) */
-function agacMetni(node: unknown): string {
-  const gorulen = new WeakSet<object>();
-  return (
-    JSON.stringify(node, (k, v: unknown) => {
-      // Öğenin türü (modül nesnesi) ve React'in iç alanları veri değil; aynı nesne ikinci kez yazılmaz (döngü)
-      if (k === "type" && typeof v === "object") return undefined;
-      if (k.startsWith("_")) return undefined;
-      if (typeof v !== "object" || v === null) return v;
-      if (gorulen.has(v)) return undefined;
-      gorulen.add(v);
-      return v instanceof Map || v instanceof Set ? [...v] : v;
-    }) ?? ""
-  );
-}
 
 describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar", { skip: !SERVER_URL && "YONETICI_KAPSAMI_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;

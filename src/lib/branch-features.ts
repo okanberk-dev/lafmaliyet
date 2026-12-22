@@ -16,9 +16,9 @@
  * Saf: veritabanına ve Next'e bağlı değil; `tests/sube-ozellik.test.ts` doğrudan çalıştırır.
  */
 
-import type { Role } from "./constants";
 import { type BranchRow, type BranchScope, DEFAULT_BRANCH_ID, tumuMu } from "./branches";
 import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, type SubeTipi, subeninKatalogu } from "./sube-tipi";
+import { kitleYoneticisi, type KitleKisisi } from "./yonetici-kapsami";
 
 export type BranchFeature = (typeof BRANCH_FEATURE_IDS)[number];
 /**
@@ -232,7 +232,7 @@ export function kapsamParaBirimi(scope: BranchScope, branches: readonly FeatureB
  * olduğu şubenin personeli. Şubesi pasif ya da kütükte olmayan personel şubesiz sayılır (seçicinin kilidi gibi). Özellik
  * hiçbir şubede açık değilse kimse
  */
-export function featureAudience<U extends { role: Role; branchId: string | null }>(
+export function featureAudience<U extends KitleKisisi>(
   users: readonly U[],
   branches: readonly FeatureBranch[],
   feature: BranchFeature,
@@ -241,7 +241,8 @@ export function featureAudience<U extends { role: Role; branchId: string | null 
   if (!on.size) return [];
   const active = new Set(branches.filter((b) => b.active).map((b) => b.id));
   // Muhasebecinin şubesi yok ama sahada değil: özelliğin bildirimleri ona gitmez (docs/ROLLER.md)
-  return users.filter((u) => u.role !== "accountant" && (u.role === "admin" || u.branchId === null || !active.has(u.branchId) || on.has(u.branchId)));
+  // yönetici-kapsamı: sube sınırlı yönetici yalnız özelliğin açık olduğu şubelerden biri onunsa; şubesiz kol personelin
+  return users.filter((u) => u.role !== "accountant" && (u.role === "admin" ? kitleYoneticisi(u, [...on]) : u.branchId === null || !active.has(u.branchId) || on.has(u.branchId)));
 }
 
 /**

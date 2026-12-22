@@ -180,3 +180,28 @@ test("hesap ekranı ve ayarlar: şubesiz personel, SGK oranları, Paraşüt ve a
   assert.equal((ayar.match(/hesapKapisi\(me, \w+\);\s*(?:const touches|const guarded = asilHesapRet)/g) ?? []).length, 6);
   assert.equal((oku("src/server/actions/invites.ts").match(/hesapKapisi\(me, u\);/g) ?? []).length, 2);
 });
+
+// ---------------------------------------------------------------- Bildirimler ve Ayarlar (S10)
+
+test("E-posta bildirimleri: sınırlı yöneticide ortak ayarlar, deneme ve şimdi gönder çizilmez; yöneticilerin adları gitmez", () => {
+  const ekran = oku("src/app/panel/hatirlaticilar/notifications-section.tsx");
+  const sinirsiz = ekran.slice(ekran.indexOf("{sinirli ? null : (\n                <>"));
+  assert.ok(sinirsiz.indexOf("sendTestNotification()") > 0 && sinirsiz.indexOf("runDigestNow()") > 0, "deneme ve şimdi gönder yalnız bütün şubeleri görende");
+  assert.match(ekran, /\{sinirli \? null : \(\n\s+<details className="group rounded-card/, "gönderim ayarları");
+  assert.match(ekran, /\{sinirli \? \(\n\s+<Badge tone=\{enabled/, "açma kapama yerine durumu");
+  assert.match(ekran, /\{sinirli \? null : <option value="">Bütün şubeler<\/option>\}/);
+  const sayfa = oku("src/app/panel/hatirlaticilar/page.tsx");
+  assert.match(sayfa, /weekly=\{weekly && sinirli \? \{ \.\.\.weekly, recipients: \[\] \} : weekly\}/);
+});
+
+test("Ayarlar: sınırlı yöneticiye kapalı kartlar iki dalda da çizilmez; asistan görüşmelerinin kapısı sınıfsız", () => {
+  const sayfa = oku("src/app/panel/ayarlar/page.tsx");
+  const dar = sayfa.slice(sayfa.indexOf("async function SubeAyarlari("), sayfa.indexOf("const DISA_AKTAR_ADI"));
+  for (const kart of ["ClosedPeriodCard", "JobsCard", "ErrorLogCard", "PhotoReadingCard", "AsistanCard", "DatabaseCard", "BackupCard", "SettingsForm", "SiteLinksCard", "CategoriesEditor", "loadModel"]) assert.ok(!dar.includes(kart), kart);
+  const genis = sayfa.slice(sayfa.indexOf("async function SettingsContent()"));
+  assert.match(genis, /if \(sinirli && !me\.anaIsletme\) return <SubeAyarlari me=\{me\} \/>;/);
+  assert.match(genis, /\{sinirli \? null : <ClosedPeriodCard \/>\}/);
+  assert.match(genis, /\{sinirli \? null : \(\n\s+<CardSlot>\n\s+<JobsCard \/>\n\s+<ErrorLogCard \/>/);
+  assert.match(genis, /\{sinirli \? \(\n\s+<ExportCard [^\n]+\n\s+\) : \(\n\s+<>\n\s+<PhotoReadingCard \/>\n\s+<AsistanCard \/>\n\s+<CardSlot>\n\s+<DatabaseCard \/>\n\s+<BackupCard \/>/);
+  assert.match(oku("src/app/panel/ayarlar/asistan-gorusmeleri/page.tsx"), /await requireAdmin\(\);/);
+});

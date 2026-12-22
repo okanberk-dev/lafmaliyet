@@ -199,6 +199,7 @@ export function yabanciKartKomisyonu(
   // Türk oranına düşme bekçisi: motor şubeyi oran tablosunda (Şubeler) bulamazsa Ayarlar'ın Türk komisyon oranına döner
   // (engine.ts posRateOf). Yabancı şubede o oran asla kullanılmaz: şube tabloda yoksa komisyon yok
   const tablo = new Set((model.ds.branchRates ?? []).map((b) => b.id));
+  // yönetici-kapsamı: sube şubesiz parça yabancı tabloya hiç girmez
   if (pc.parts.some((p) => p.branchId === null || !tablo.has(p.branchId))) return null;
   const oranlar = new Set(pc.parts.map((p) => p.rate));
   return {

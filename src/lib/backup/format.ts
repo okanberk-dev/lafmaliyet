@@ -394,6 +394,7 @@ export function mergeUserRows(
 
   const adminEmail = opts.admin?.email.trim().toLowerCase() || null;
   // Korunan parolasıyla girebilecek aktif bir yönetici varsa "lockout" kipinde ADMIN_* kullanılmaz
+  // yönetici-kapsamı: muaf geri yükleme betiği, oturumu yok
   const adminCanLogIn = out.some((u) => u.hasPassword && u.row.role === "admin" && u.row.active !== false);
   const useAdmin = Boolean(adminEmail) && (opts.mode !== "lockout" || !adminCanLogIn);
   let adminFound = false;

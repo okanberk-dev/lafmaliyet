@@ -4,58 +4,7 @@
 // Üretim: dilim başında bir kez (S2), sonra elle azaltılır.
 
 /** T2: dosya başına işaretsiz serbest deyim sayısı (isAdmin, role === "admin", şubesiz okuma…) */
-export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
-  "src/server/actions/assistant-ops.ts": 1,
-  "src/server/actions/auth.ts": 2,
-  "src/server/actions/mcp.ts": 1,
-  "src/server/actions/notifications.ts": 5,
-  "src/server/asilpos/acilis-route.ts": 1,
-  "src/server/asilpos/categories.ts": 1,
-  "src/server/asilpos/devir.ts": 1,
-  "src/server/asilpos/gun-fotografi.ts": 2,
-  "src/server/asilpos/kurulum.ts": 1,
-  "src/server/asilpos/menu-rapor.ts": 1,
-  "src/server/asilpos/menu.ts": 1,
-  "src/server/asilpos/products.ts": 1,
-  "src/server/asilpos/status.ts": 2,
-  "src/server/asilpos/stok-belgesi.ts": 1,
-  "src/server/asilpos/stok-girisi.ts": 2,
-  "src/server/auth/dal.ts": 3,
-  "src/server/backup/restore.ts": 1,
-  "src/server/bell/kasa.ts": 3,
-  "src/server/bell/ops.ts": 8,
-  "src/server/mcp/store.ts": 2,
-  "src/server/notify/digest.ts": 1,
-  "src/server/yonetici-hesaplari.ts": 2,
-  "src/lib/asilpos/card-expenses.ts": 1,
-  "src/lib/asilpos/kurulum.ts": 2,
-  "src/lib/backup/format.ts": 1,
-  "src/lib/bell-failed.ts": 1,
-  "src/lib/branch-features.ts": 2,
-  "src/lib/branch-view.ts": 4,
-  "src/lib/karaoke/staff-mail.ts": 3,
-  "src/lib/menu/branches.ts": 1,
-  "src/lib/notify-recipients.ts": 1,
-  "src/lib/perakende/magaza-bildirim.ts": 1,
-  "src/lib/roles.ts": 12,
-  "src/lib/staff-errors.ts": 2,
-  "src/lib/yabanci-rapor.ts": 1,
-  "src/lib/yonetici-kapsami.ts": 3,
-  "src/components/panel/live/alert-center.tsx": 3,
-  "src/components/panel/live/device-alerts.tsx": 2,
-  "src/components/panel/live/prefs.ts": 1,
-  "src/components/panel/nav.ts": 3,
-  "src/components/panel/notifications.tsx": 1,
-  "src/components/panel/profile-menu.tsx": 1,
-  "src/components/panel/sidebar.tsx": 1,
-  "src/components/panel/top-actions.tsx": 1,
-  "src/app/api/panel/pos/baglanti/route.ts": 1,
-  "src/app/api/yedek/kayitli/route.ts": 1,
-  "src/app/api/yedek/route.ts": 1,
-  "src/app/menu/page.tsx": 1,
-  "src/app/panel/hesap/page.tsx": 3,
-  "src/app/panel/layout.tsx": 2
-};
+export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {};
 
 /** T3: dosya başına işaretsiz "Tümü" karşılaştırması (=== ALL_BRANCHES, !== ALL_BRANCHES) */
 export const BEKLEYEN_KISKAC: Readonly<Record<string, number>> = {};
@@ -117,20 +66,7 @@ export const BEKLEYEN_VARSAYILAN_SUBE: readonly string[] = [
 export const BEKLEYEN_SUBESIZ: readonly string[] = [];
 
 /** T10: G tablolarına yazan, genelYazimRet çağırmayan eylem dosyaları */
-export const BEKLEYEN_GENEL: readonly string[] = [
-  "src/server/actions/reminders.ts"
-];
+export const BEKLEYEN_GENEL: readonly string[] = [];
 
 /** T11: isteğin tutucusunu kurmayan (attempt ya da tutucuyla ile sarılmamış) dışa açık sunucu eylemleri */
-export const BEKLEYEN_TUTUCU: readonly string[] = [
-  "src/server/actions/assistant-ops.ts#cancelAssistantOp",
-  "src/server/actions/assistant-ops.ts#confirmAssistantOp",
-  "src/server/actions/assistant-ops.ts#readAssistantOp",
-  "src/server/actions/assistant-ops.ts#undoAssistantOp",
-  "src/server/actions/parasut.ts#suggestProductLinksAi",
-  "src/server/actions/site-links.ts#testSiteLinks",
-  "src/server/actions/site-menu.ts#loadSiteMenuChoices",
-  "src/server/actions/site-orders.ts#advanceSiteOrder",
-  "src/server/actions/table-calls.ts#ackTableCall",
-  "src/server/actions/yonetim-hesap.ts#konsolParolaDegistir"
-];
+export const BEKLEYEN_TUTUCU: readonly string[] = [];

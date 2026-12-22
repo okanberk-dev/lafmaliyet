@@ -2,13 +2,16 @@ import "server-only";
 
 import { and, arrayContained, arrayContains, arrayOverlaps, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 
-import { blockReasonOf, emailKey, splitByBlocked, type BlockReason, type DroppedRecipient, type RecipientList } from "@/lib/notify-recipients";
+import { isAnaAdmin } from "@/lib/asil-yonetici";
+import { aliciRetNedeni, emailKey, splitByBlocked, type AliciHedefi, type AliciHesabi, type BlockReason, type DroppedRecipient, type RecipientList } from "@/lib/notify-recipients";
 import { CASH_REPORT_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri } from "@/lib/branches";
-import { kapsamKiskaci, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, isKume, kumeIdleri, tillBranches, toplamaSubeleri } from "@/lib/branches";
+import { kapsamKiskaci, kapsamliHesapMi, kapsamliMi, oturumKapsami, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { istekTutucusu } from "@/server/auth/istek-tutucusu";
 import { resolveForTills } from "@/server/branch-settings";
+import { listBranches, listBranchesTam } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 
 /*
  * Bildirim alıcıları ve hesaplar (denetim E-52, E-53; kurallar src/lib/notify-recipients.ts): kasa raporu e-postası,
@@ -19,18 +22,49 @@ import { getDb, schema as s, type DB } from "@/server/db";
 /** Okuma yapan her şey: veritabanı ya da açık bir işlem */
 type Reader = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
 
-/** Listedeki adreslerden hesabı e-posta almayanlar (personel, müdür ya da pasif): emailKey → neden. Hesapsız adres yok */
-export async function blockedAccounts(db: Reader, emails: readonly string[]): Promise<Map<string, BlockReason>> {
+/**
+ * Listedeki adreslerin hesapları (emailKey → hesap); hesapsız adres yok. Şubelerle sınırlı yönetici varsa (docs/ROLLER.md)
+ * kapsamı ikinci sorguyla; yokken tek sorgu
+ */
+async function aliciHesaplari(db: Reader, emails: readonly string[]): Promise<Map<string, AliciHesabi>> {
   const keys = [...new Set(emails.map(emailKey))];
-  const out = new Map<string, BlockReason>();
+  const out = new Map<string, AliciHesabi>();
   if (!keys.length) return out;
   const rows = await db
-    .select({ email: s.users.email, role: s.users.role, active: s.users.active })
+    .select({ id: s.users.id, email: s.users.email, role: s.users.role, active: s.users.active, branchScoped: s.users.branchScoped })
     .from(s.users)
     .where(inArray(sql`lower(${s.users.email})`, keys));
-  for (const r of rows) {
-    const reason = blockReasonOf(r);
-    if (reason) out.set(emailKey(r.email), reason);
+  const hesapOf = (r: (typeof rows)[number]) => ({ role: r.role, branchScoped: r.branchScoped, asil: isAnaAdmin(r) });
+  const sinirli = rows.filter((r) => kapsamliHesapMi(hesapOf(r)));
+  const kapsamOf = new Map<number, KapsamKisisi>();
+  if (sinirli.length) {
+    const [satirlar, kutuk] = await Promise.all([
+      db.select({ userId: s.userBranchScopes.userId, branchId: s.userBranchScopes.branchId }).from(s.userBranchScopes).where(inArray(s.userBranchScopes.userId, sinirli.map((r) => r.id))),
+      // yönetici-kapsamı: tam-kutuk adresin hesabının kapsamı isteğin kişisine göre değişmez
+      listBranchesTam(db as DB),
+    ]);
+    for (const r of sinirli) {
+      const onun = new Set(satirlar.filter((x) => x.userId === r.id).map((x) => x.branchId));
+      kapsamOf.set(r.id, { role: r.role, ...oturumKapsami(hesapOf(r), kutuk.map((b) => ({ ...b, kapsamda: onun.has(b.id) })))! });
+    }
+  }
+  for (const r of rows) out.set(emailKey(r.email), { role: r.role, active: r.active, kapsam: kapsamOf.get(r.id) ?? null });
+  return out;
+}
+
+/** E-postanın hedefi: bütün adresler için bir, ya da adrese göre (sabah özetinin firma grubunda adresin kendi şubeleri) */
+export type HedefOf = AliciHedefi | ((email: string) => AliciHedefi);
+
+/**
+ * Listedeki adreslerden hesabı bu e-postayı almayanlar: emailKey → neden (personel, müdür ya da pasif; e-posta onun şubelerinin
+ * dışını da taşıyorsa şubelerle sınırlı yönetici). Hesapsız adres yok. `hedef` verilmezse e-posta bütün işletmenindir (firma)
+ */
+export async function blockedAccounts(db: Reader, emails: readonly string[], hedef: HedefOf = "firma"): Promise<Map<string, BlockReason>> {
+  const hesaplar = await aliciHesaplari(db, emails);
+  const out = new Map<string, BlockReason>();
+  for (const e of emails) {
+    const reason = aliciRetNedeni(hesaplar.get(emailKey(e)), typeof hedef === "function" ? hedef(e) : hedef);
+    if (reason) out.set(emailKey(e), reason);
   }
   return out;
 }
@@ -40,9 +74,25 @@ export async function blockedAccountEmails(db: Reader, emails: readonly string[]
   return [...(await blockedAccounts(db, emails)).keys()];
 }
 
-/** Gönderim anı: listeyi gidecek ve düşen adreslere ayırır (sıra korunur) */
-export async function sendableRecipients(db: Reader, emails: readonly string[]): Promise<{ to: string[]; dropped: DroppedRecipient[] }> {
-  return splitByBlocked(emails, await blockedAccounts(db, emails));
+/** Gönderim anı: listeyi gidecek ve düşen adreslere ayırır (sıra korunur). `hedef`: e-postanın içeriği (blockedAccounts) */
+export async function sendableRecipients(db: Reader, emails: readonly string[], hedef: HedefOf = "firma"): Promise<{ to: string[]; dropped: DroppedRecipient[] }> {
+  return splitByBlocked(emails, await blockedAccounts(db, emails, hedef));
+}
+
+/** Şubelerle sınırlı yöneticinin bu listedeki adresleri: emailKey → kapsamı (sabah özetinin grupları, adres eklemek) */
+export async function sinirliAdresler(db: Reader, emails: readonly string[]): Promise<Map<string, KapsamKisisi>> {
+  return new Map([...(await aliciHesaplari(db, emails))].flatMap(([k, h]) => (h.kapsam ? [[k, h.kapsam] as const] : [])));
+}
+
+/**
+ * Bildirim adresinin sabah e-postasının hedefi: şubesi yazılmamışsa firmanın; bütün Türk lirası kasaları yazılıysa onların ve
+ * işletme genelinin; değilse yazılı kasaların (kapanmış ya da silinmiş şube sayılmaz). `kutuk`: süzülmemiş kütük
+ */
+export function adresHedefi(branchIds: readonly string[], kutuk: readonly BranchRow[]): AliciHedefi {
+  if (!branchIds.length) return "firma";
+  const acik = tillBranches(kutuk).filter((t) => branchIds.includes(t.id));
+  const ana = toplamaSubeleri(kutuk);
+  return { subeler: acik.length ? acik.map((t) => t.id) : branchIds, isletme: ana.length > 0 && ana.every((t) => branchIds.includes(t.id)) };
 }
 
 /**
@@ -123,10 +173,33 @@ export async function listsWithEmail(email: string, db: Reader = getDb()): Promi
 
 /**
  * Zil ve ayar ekranları: listelerde duran ama gönderimde düşen adresler. Kasa listesi açık şubelerin, yalnız e-postası
- * açık olanların (kapalıyken zaten gitmiyor), bildirim adresleri yalnız etkin olanlar (duraklatılan bilerek kapalı).
+ * açık olanların (kapalıyken zaten gitmiyor), bildirim adresleri yalnız etkin olanlar (duraklatılan bilerek kapalı). Şubelerle
+ * sınırlı yöneticinin isteğinde yalnız onun kasalarının listeleri ve onun gördüğü adresler (recipientScopeWhere).
  */
 export async function blockedRecipientsNow(db: Reader = getDb()): Promise<Record<RecipientList, DroppedRecipient[]>> {
-  const [cashList, digest] = await Promise.all([cashRecipientLists(db, { all: false }), activeDigestEmails(db)]);
-  const blocked = await blockedAccounts(db, [...cashList, ...digest]);
-  return { cash: splitByBlocked(cashList, blocked).dropped, digest: splitByBlocked(digest, blocked).dropped };
+  const [kasaListeleri, digest, kutuk] = await Promise.all([
+    resolveForTills(CASH_REPORT_GROUP, db),
+    db
+      .select({ email: s.notificationRecipients.email, branchIds: s.notificationRecipients.branchIds })
+      .from(s.notificationRecipients)
+      .where(and(eq(s.notificationRecipients.active, true), recipientScopeWhere(ALL_BRANCHES)))
+      .orderBy(s.notificationRecipients.createdAt),
+    // Adresin e-postasının grubu bütün kasalardan kurulur. Zil kütüğü tek okumadan alır (tekKutukle); süzülmüşse tamamı okunur
+    // yönetici-kapsamı: tam-kutuk yalnız kasa kimlikleri; ad gösterilmez
+    kapsamliKisiOf() ? listBranchesTam(db as DB) : listBranches(db as DB),
+  ]);
+  const kasa = [...kasaListeleri].flatMap(([subeId, r]) => (r.value.emailEnabled && satirGorunur(subeId) ? r.value.recipients.map((email) => ({ email, subeId })) : []));
+  const hesaplar = await aliciHesaplari(db, [...kasa, ...digest].map((x) => x.email));
+  const dusen = (satirlar: readonly { email: string; hedef: AliciHedefi }[]): DroppedRecipient[] => {
+    const out = new Map<string, DroppedRecipient>();
+    for (const { email, hedef } of satirlar) {
+      const reason = aliciRetNedeni(hesaplar.get(emailKey(email)), hedef);
+      if (reason && !out.has(emailKey(email))) out.set(emailKey(email), { email, reason });
+    }
+    return [...out.values()];
+  };
+  return {
+    cash: dusen(kasa.map((x) => ({ email: x.email, hedef: { subeler: [x.subeId] } }))),
+    digest: dusen(digest.map((x) => ({ email: x.email, hedef: adresHedefi(x.branchIds, kutuk) }))),
+  };
 }

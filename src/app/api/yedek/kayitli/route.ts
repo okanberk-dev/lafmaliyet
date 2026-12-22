@@ -23,6 +23,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
   const kapsamKapali = kapsamKapisi(user);
   if (kapsamKapali) return kapsamKapali;
+  // yönetici-kapsamı: kapali yedek bütün veritabanı; kapsamKapisi önce reddeder
   if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const name = openStoredBackupHandle(request.nextUrl.searchParams.get("t") ?? "", user.id);
   if (!name) return Response.json({ error: "İndirme bağlantısının süresi doldu. Ayarlar › Yedek'ten yeniden indirin." }, { status: 403 });

@@ -437,7 +437,7 @@ test("U9 canOpenFor: kayıtlı yollar sınıfına göre, kayıtsız yol kapsaml�
   }
   assert.equal(yuzeySinifiOf("/panel/hesaplar"), undefined, "yol parçası sınırında eşleşir");
   assert.equal(yuzeySinifiOf("/panel/kayitsiz"), undefined, "Genel bakış bütün panelin kökü: alt yolu açmaz");
-  for (const yol of ["/panel/magaza", "/panel/yedek", "/panel/ayarlar", "/baglan"]) {
+  for (const yol of ["/panel/magaza", "/panel/yedek", "/panel/ayarlar/asistan-gorusmeleri", "/baglan"]) {
     assert.equal(canOpenFor(N, yol), false, `N ${yol}`);
     assert.equal(canOpenFor(L, yol), false, `L ${yol}`);
   }
@@ -690,4 +690,104 @@ test("S7: fotoğraf: sınırlı yönetici türün kuralına düşer; kontrol fot
 test("S7: işletme düzeyi: sınırlı yönetici yalnız bütün Türk lirası şubeleri onunsa yönetici düzeyinde; öbür roller adminLevel ile aynı", () => {
   const k = (role: "admin" | "manager" | "staff", subeKapsami: string[] | null, anaIsletme = false) => isletmeDuzeyi({ role, subeKapsami, anaIsletme });
   assert.deepEqual([k("admin", null), k("admin", ["tuzla"]), k("admin", ["tuzla", "marina", "online"], true), k("manager", null), k("staff", null)], ["admin", "staff", "admin", "staff", "staff"]);
+});
+
+// ---------------------------------------------------------------- S10: bildirimler, sabah özeti, Ayarlar
+
+import { featureAudience } from "../src/lib/branch-features";
+import { karaokeAudience } from "../src/lib/karaoke/staff-mail";
+import {
+  aliciRetNedeni,
+  allDroppedSentence,
+  blockedBell,
+  digestGroups,
+  digestItemInGroup,
+  droppedLogSuffix,
+  hasFirmDigestGroup,
+  recipientRefusal,
+} from "../src/lib/notify-recipients";
+import { acikAdres, AYARLAR_ISLETME_BOLUMLERI, AYARLAR_KAPALI_BOLUMLER, kitleYoneticisi } from "../src/lib/yonetici-kapsami";
+
+test("U14 sabah özetinin grupları (K19): açıkça bağlı adres yurt dışı kasa varken Türk lirası grubunda; boş adres hep firmada", () => {
+  const kasalar = [{ id: "tuzla" }, { id: "marina" }];
+  const satirlar = [
+    { email: "firma@ornek.com", branchIds: [] },
+    { email: "acik@ornek.com", branchIds: ["tuzla", "marina"] },
+    { email: "tuzla@ornek.com", branchIds: ["tuzla"] },
+    { email: "nairobi@ornek.com", branchIds: ["nairobi"] },
+  ];
+  // Yurt dışı kasa yokken bugünkü gruplar, alan bile eklenmez
+  assert.deepEqual(digestGroups(satirlar.slice(0, 3), kasalar), [
+    { branchIds: [], emails: ["firma@ornek.com", "acik@ornek.com"] },
+    { branchIds: ["tuzla"], emails: ["tuzla@ornek.com"] },
+  ]);
+  assert.deepEqual(digestGroups(satirlar, kasalar, { yabanciKasaVar: true }), [
+    { branchIds: [], emails: ["firma@ornek.com"] },
+    { branchIds: [], emails: ["acik@ornek.com"], ana: true },
+    { branchIds: ["tuzla"], emails: ["tuzla@ornek.com"] },
+  ]);
+  // Yalnız Türk lirası grubu varken de işletme geneli kalemin yeri var: şube gruplarına yayılmaz
+  const yalnizAna = digestGroups(satirlar.slice(1), kasalar, { yabanciKasaVar: true });
+  assert.equal(hasFirmDigestGroup(yalnizAna), true);
+  assert.equal(digestItemInGroup(null, yalnizAna[0].branchIds), true);
+  assert.equal(digestItemInGroup(null, ["tuzla"], hasFirmDigestGroup(yalnizAna)), false);
+  // İşletme geneli onun olmayan sınırlı yönetici aynı şubenin öbür alıcılarından ayrı grupta
+  const ikili = [{ email: "a@ornek.com", branchIds: ["tuzla"] }, { email: "b@ornek.com", branchIds: ["tuzla"] }];
+  assert.deepEqual(digestGroups(ikili, kasalar, { yalnizSube: (e) => e.startsWith("b@") }), [
+    { branchIds: ["tuzla"], emails: ["a@ornek.com"] },
+    { branchIds: ["tuzla"], emails: ["b@ornek.com"], yalnizSube: true },
+  ]);
+});
+
+test("U15 sınırlı yöneticinin adresi: firmaya giden e-posta hiç; şubeninki yalnız onunsa; işletme geneli yalnız o da onunsa", () => {
+  const hesap = (kapsam: KapsamKisisi | null, active = true) => ({ role: "admin" as const, active, kapsam });
+  assert.equal(aliciRetNedeni(hesap(N), "firma"), "kapsamli");
+  assert.equal(aliciRetNedeni(hesap(N), { subeler: ["tuzla", "marina"], isletme: true }), null);
+  assert.equal(aliciRetNedeni(hesap(IKI), { subeler: ["tuzla", "marina"], isletme: true }), "kapsamli");
+  assert.equal(aliciRetNedeni(hesap(IKI), { subeler: ["tuzla"] }), null);
+  assert.equal(aliciRetNedeni(hesap(IKI), { subeler: ["tuzla", "nairobi"] }), "kapsamli");
+  assert.equal(aliciRetNedeni(hesap(L), { subeler: ["tuzla"] }), "kapsamli");
+  assert.equal(aliciRetNedeni(hesap(L), { subeler: [] }), "kapsamli", "boş liste hiçbir şube demek");
+  // Öbür hesaplar bugünkü gibi
+  assert.equal(aliciRetNedeni(hesap(null), "firma"), null);
+  assert.equal(aliciRetNedeni(hesap(N, false), { subeler: ["tuzla"] }), "inactive");
+  assert.equal(aliciRetNedeni({ role: "staff", active: true }, { subeler: ["tuzla"] }), "staff");
+  assert.equal(aliciRetNedeni(undefined, "firma"), null, "hesabı olmayan adres");
+  // Metinler: yalnız sınırlı yönetici varken değişir
+  const d = [{ email: "x@ornek.com", reason: "kapsamli" as const }];
+  assert.equal(droppedLogSuffix(d), " · 1 adres atlandı (personel, müdür, pasif ya da şubelerle sınırlı hesap)");
+  assert.equal(allDroppedSentence("Alıcıların", d), "Alıcıların hiçbiri bu e-postayı alamıyor: x@ornek.com (şubelerle sınırlı yönetici).");
+  assert.match(recipientRefusal("digest", d[0]), /yalnız kendi şubelerinin e-postası gider/);
+  assert.match(blockedBell("digest", d).body, /seçili şubelerin hepsi onun değil/);
+});
+
+test("bellekte seçilen kitleler: sınırlı yönetici yalnız kendi şubesinin olayında; öbürleri bugünkü gibi", () => {
+  const u = (id: number, role: "admin" | "manager" | "staff", branchId: string | null, subeKapsami: string[] | null = null) => ({ id, role, branchId, subeKapsami });
+  const kisiler = [u(1, "admin", null), u(2, "admin", null, ["tuzla", "marina"]), u(3, "admin", null, ["nairobi"]), u(4, "staff", "tuzla"), u(5, "staff", "nairobi"), u(6, "staff", null)];
+  assert.deepEqual(karaokeAudience(kisiler, "tuzla").map((x) => x.id), [1, 2, 4, 6]);
+  assert.deepEqual(karaokeAudience(kisiler, "nairobi").map((x) => x.id), [1, 3, 5, 6]);
+  assert.deepEqual(karaokeAudience(kisiler, null), []);
+  const subeler = [
+    { id: "tuzla", kind: "fiziksel" as const, active: true, features: ["siparis"] },
+    { id: "nairobi", kind: "fiziksel" as const, active: true, features: [] },
+  ] as unknown as Parameters<typeof featureAudience>[1];
+  assert.deepEqual(featureAudience(kisiler, subeler, "siparis").map((x) => x.id), [1, 2, 4, 6]);
+  assert.equal(kitleYoneticisi({ subeKapsami: null }, []), true);
+  assert.equal(kitleYoneticisi({ subeKapsami: [] }, ["tuzla"]), false);
+});
+
+test("Ayarlar: sayfa açık, asistan görüşmeleri kapalı; sistem bölümünün adresi hiç, işletme geneli bölümünki yalnız onunsa", () => {
+  assert.equal(canOpenFor(L, "/panel/ayarlar"), true);
+  for (const k of [N, L]) {
+    assert.equal(canOpenFor(k, "/panel/ayarlar/asistan-gorusmeleri"), false);
+    assert.equal(canOpenFor(k, "/panel/ayarlar/asistan-gorusmeleri/7"), false);
+    for (const b of AYARLAR_KAPALI_BOLUMLER) assert.equal(acikAdres(k, `/panel/ayarlar#${b}`), null, b);
+    assert.equal(acikAdres(k, "/panel/ayarlar?sube=tuzla#gecmis"), "/panel/ayarlar?sube=tuzla#gecmis");
+  }
+  for (const b of AYARLAR_ISLETME_BOLUMLERI) {
+    assert.equal(acikAdres(N, `/panel/ayarlar#${b}`), `/panel/ayarlar#${b}`);
+    assert.equal(acikAdres(L, `/panel/ayarlar#${b}`), null, b);
+    assert.equal(acikAdres(G, `/panel/ayarlar#${b}`), `/panel/ayarlar#${b}`);
+  }
+  for (const b of AYARLAR_KAPALI_BOLUMLER) assert.equal(acikAdres(G, `/panel/ayarlar#${b}`), `/panel/ayarlar#${b}`);
 });

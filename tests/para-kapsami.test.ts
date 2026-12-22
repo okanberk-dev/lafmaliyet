@@ -332,7 +332,7 @@ export function eskiYardimciParaTablosunda(files: readonly string[] = walk("src"
 test("(c) branchWhere, branchWhereWithShared ve currentBranchWhere para tablosunda kullanılmaz", () => {
   assert.deepEqual(eskiYardimciParaTablosunda(), [], "para tablosu paraBranchWhere / currentParaBranchWhere ile okunur");
   // Para dışı tablolar eski yardımcıyla okunmaya devam eder ("Tümü"de Kenya da görünür)
-  assert.match(read("src/app/panel/ayarlar/page.tsx"), /branchWhere\(s\.activityLog\.branchId, scope\)/);
+  assert.match(read("src/server/data/islem-gecmisi.ts"), /branchWhere\(s\.activityLog\.branchId, scope\)/);
   assert.match(read("src/server/notify/digest.ts"), /branchWhere\(s\.notificationLog\.branchId, scope\)/);
 });
 

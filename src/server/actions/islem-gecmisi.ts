@@ -23,8 +23,8 @@ import { todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { eskiIslemSatirlari } from "@/server/data/islem-gecmisi";
-import { getDb, schema as s } from "@/server/db";
+import { eskiIslemSatirlari, islemHesaplari } from "@/server/data/islem-gecmisi";
+import { getDb } from "@/server/db";
 import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 import { attempt, UserError } from "./util";
@@ -77,12 +77,13 @@ const girdi = z.object({
  * Ayarlar › İşlem geçmişi › Daha eski kayıtlar (docs/AYARLAR.md § 11): kartın son 60 kaydının ötesi. Tarih aralığı (bu
  * hafta, bu ay, geçen ay, en çok 366 günlük özel aralık), tür, kişi ve metin araması sunucuda; sayfa 50, imleçle "Daha
  * fazla". Yalnız yönetici (müdür ve personel kendi ana ekranına yönlenir); Ayarlar'ın kapalı olduğu şubede (para birimi ya
- * da tipi) reddedilir. Şube kapsamı kartınki: şube seçiliyken yalnız o şubenin kayıtları, şubesiz kayıt "Tümü"de. Yalnız
+ * da tipi) reddedilir. Şube kapsamı kartınki: şube seçiliyken yalnız o şubenin kayıtları, şubesiz kayıt "Tümü"de; şubelerle
+ * sınırlı yönetici yalnız kendi şubelerininkini ve kendi yaptığı şubesiz kaydı (islemKosulu). Yalnız
  * okur: kayıt silmez, değiştirmez, işlem geçmişine yazmaz.
  */
 export async function eskiIslemKayitlari(input: EskiIslemGirdisi) {
   return attempt(async (): Promise<EskiIslemSonucu> => {
-    await requireAdmin();
+    const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/ayarlar");
     const g = girdi.parse(input);
     const aralik = eskiAralikGunleri(g.aralik, todayTR(), g.bas, g.bit);
@@ -97,8 +98,8 @@ export async function eskiIslemKayitlari(input: EskiIslemGirdisi) {
         kisi: eskiKisiCoz(g.kisi),
         sozcukler: aramaSozcukleri(g.ara),
         imlec,
-      }),
-      db.select({ id: s.users.id, name: s.users.name, email: s.users.email }).from(s.users),
+      }, me),
+      islemHesaplari(db, scope, me),
       listBranches(),
     ]);
     const accountById = new Map(accounts.map((x) => [x.id, x]));

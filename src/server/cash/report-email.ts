@@ -68,7 +68,7 @@ export async function emailReport(
   // Personel hesabının ya da pasif hesabın adresi (ayar kaydedildikten sonra personele indirilen, pasif yapılan) gönderim
   // anında düşer (E-53). Düşen adres yöneticinin zilinde ve Rapor alıcıları kartında görünür; hepsi düştüyse e-posta
   // gitmedi sayılır (kapalı değil): yönetici nedenini formda görür, personel sabit metni (staff-errors.ts)
-  const { to: recipients, dropped } = settings.emailEnabled ? await sendableRecipients(getDb(), settings.recipients) : { to: [], dropped: [] };
+  const { to: recipients, dropped } = settings.emailEnabled ? await sendableRecipients(getDb(), settings.recipients, { subeler: [row.branchId] }) : { to: [], dropped: [] };
   if (dropped.length) console.warn(`[kasa e-postası] ${dropped.length} alıcı atlandı (personel, müdür ya da pasif hesap)`);
   let outcome: CashEmailOutcome;
   if (!settings.emailEnabled || !settings.recipients.length) {

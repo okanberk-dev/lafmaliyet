@@ -14,10 +14,11 @@ import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { dateTimeTR } from "@/lib/format";
-import { BLOCK_ROW_TEXT, type BlockReason, PARA_ATLANDI_ONEKI, previewGroupText } from "@/lib/notify-recipients";
+import { ANA_GRUP_ADI, BLOCK_ROW_TEXT, type BlockReason, PARA_ATLANDI_ONEKI, previewGroupText } from "@/lib/notify-recipients";
 import { digestSummary } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { weeklyLogText } from "@/lib/weekly/text";
+import { SUBELERIMIN_HEPSI } from "@/lib/yonetici-kapsami";
 import {
   addRecipient,
   deleteRecipient,
@@ -48,6 +49,19 @@ export interface Recipient {
   /** Şubelerinden biri başka para biriminde (PN09): o şubenin ayrı özeti şubenin parasıyla gider (foreignBranchNote) */
   foreignNote?: string | null;
 }
+
+/**
+ * Şubelerle sınırlı yönetici (docs/BILDIRIMLER.md): adresleri yalnız kendi şubelerinin; açma kapama, gönderim ayarları, deneme ve
+ * "şimdi gönder" bütün şubelerindir, ona kapalı. `isletme`: bütün Türk lirası şubeleri onun; `onizleme`: seçili kapsamın e-postası
+ * onun alacağı bir e-posta
+ */
+export interface SinirliBildirim {
+  isletme: boolean;
+  onizleme: boolean;
+}
+
+/** Şube seçiminin "bütün Türk lirası şubeleri" değeri (sunucuya şubelerin kimlikleri gider) */
+const ANA_SECIM = "__ana";
 
 /** Şubesi kapanmış adresin seçimdeki yer tutucusu (sunucuya gitmez) */
 const CLOSED_BRANCH = "__kapali";
@@ -90,6 +104,7 @@ export function NotificationsSection({
   recipients,
   log,
   weekly,
+  sinirli = null,
   className,
 }: {
   email: EmailStatus;
@@ -97,6 +112,7 @@ export function NotificationsSection({
   recipients: Recipient[];
   log: LogRow[];
   weekly?: ReactNode;
+  sinirli?: SinirliBildirim | null;
   className?: string;
 }) {
   const [pending, start] = useActionTransition();
@@ -119,7 +135,11 @@ export function NotificationsSection({
     p.remove ? state.filter((r) => r.id !== p.id) : state.map((r) => (r.id === p.id ? { ...r, active: p.active ?? r.active, branchIds: p.branchIds ?? r.branchIds } : r)),
   );
   // Birden çok şube açıkken adres başına şube: "Bütün şubeler" ya da tek şube (sabah e-postası şubenin başlığıyla)
-  const branchOptions = useContext(PaymentBranchesContext).options;
+  const { options: branchOptions, anaIds } = useContext(PaymentBranchesContext);
+  // Bütün Türk lirası şubeleri tek seçenek: şubelerle sınırlı yöneticide "Şubelerimin hepsi"; bütün şubeleri gören yöneticide
+  // yalnız yurt dışı şubesi varken (yokken "Bütün şubeler"le aynı e-posta)
+  const ana = anaIds && anaIds.length > 1 ? anaIds : null;
+  const secimOf = (r: Recipient) => (ana && r.branchIds && ana.every((id) => r.branchIds!.includes(id)) && r.branchIds.length === ana.length ? ANA_SECIM : (r.branchIds?.[0] ?? ""));
 
   const dirty = from !== (settings.from ?? "") || daysBefore !== String(settings.invoiceDaysBefore) || term !== String(settings.invoiceTermDays);
   const daysN = parseNumberTR(daysBefore);
@@ -210,23 +230,36 @@ export function NotificationsSection({
                 Kapatınca personelin kontrol listesi ve karaoke e-postaları ile sistem uyarısı e-postası da durur. Kasa e-postaları ayrı: Kasa › Rapor alıcıları.
               </p>
             </div>
-            <Switch checked={enabled} showText onText="Açık" offText="Kapalı" label="Hatırlatma e-postaları" disabled={pending} className="pointer-coarse:h-11" onChange={toggle} />
+            {sinirli ? (
+              <Badge tone={enabled ? "green" : "gray"}>{enabled ? "Açık" : "Kapalı"}</Badge>
+            ) : (
+              <Switch checked={enabled} showText onText="Açık" offText="Kapalı" label="Hatırlatma e-postaları" disabled={pending} className="pointer-coarse:h-11" onChange={toggle} />
+            )}
           </div>
           {weekly}
 
-          {missing.length ? (
+          {sinirli ? (
+            <Notice
+              tone="neutral"
+              size="sm"
+              title="Burada yalnız şubelerinizin adresleri görünür"
+              text="Açma kapama, gönderim ayarları, deneme ve şimdi gönder bütün şubeler içindir; onları bütün şubeleri gören yönetici yapar."
+            />
+          ) : null}
+
+          {missing.length && !sinirli ? (
             <Notice
               tone="neutral"
               title={!email.configured ? "E-posta gönderimi kurulmadı" : "Sabah gönderimi kendiliğinden çalışmaz"}
               text={!email.configured ? "Adresler ve ayarlar şimdiden kaydedilebilir." : "Elle gönderebilirsiniz."}
               tech={
                 <>
-                  {!email.configured ? (
-                    <p>
-                      RESEND_API_KEY Vercel ortam değişkenlerine (yerelde .env.local) eklenince e-postalar gitmeye başlar; adresler ve ayarlar şimdiden kaydedilebilir.
-                    </p>
-                  ) : null}
-                  {!email.cron ? <p>CRON_SECRET yok: sabah gönderimi kendiliğinden çalışmaz, elle gönderebilirsiniz.</p> : null}
+                    {!email.configured ? (
+                      <p>
+                        RESEND_API_KEY Vercel ortam değişkenlerine (yerelde .env.local) eklenince e-postalar gitmeye başlar; adresler ve ayarlar şimdiden kaydedilebilir.
+                      </p>
+                    ) : null}
+                    {!email.cron ? <p>CRON_SECRET yok: sabah gönderimi kendiliğinden çalışmaz, elle gönderebilirsiniz.</p> : null}
                 </>
               }
             />
@@ -270,11 +303,11 @@ export function NotificationsSection({
                         <div className="basis-full pl-11">
                           <Select
                             aria-label={`${r.email} hangi şubenin e-postasını alsın`}
-                            value={r.branchClosed ? CLOSED_BRANCH : (r.branchIds?.[0] ?? "")}
+                            value={r.branchClosed ? CLOSED_BRANCH : secimOf(r)}
                             disabled={pending}
                             className="h-9 w-auto max-w-full text-xs pointer-coarse:h-11"
                             onChange={(e) => {
-                              const ids = e.target.value ? [e.target.value] : [];
+                              const ids = e.target.value === ANA_SECIM ? [...ana!] : e.target.value ? [e.target.value] : [];
                               start(async () => {
                                 patchRecipients({ id: r.id, branchIds: ids });
                                 const res = await setRecipientBranches(r.id, ids);
@@ -287,7 +320,8 @@ export function NotificationsSection({
                                 Şubesi kapalı
                               </option>
                             ) : null}
-                            <option value="">Bütün şubeler</option>
+                            {sinirli ? null : <option value="">Bütün şubeler</option>}
+                            {ana ? <option value={ANA_SECIM}>{sinirli ? SUBELERIMIN_HEPSI : ANA_GRUP_ADI}</option> : null}
                             {branchOptions.map((b) => (
                               <option key={b.id} value={b.id}>
                                 Yalnız {b.name}
@@ -337,104 +371,112 @@ export function NotificationsSection({
             </form>
           </div>
 
-          <details className="group rounded-card bg-surface ring-1 ring-line">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-ink">Gönderim ayarları</span>
-                <span className="block text-xs text-ink-mute">
-                  Faturadan {settings.invoiceDaysBefore} gün önce haber · vadesiz faturada {settings.invoiceTermDays} gün vade
+          {sinirli ? null : (
+            <details className="group rounded-card bg-surface ring-1 ring-line">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-ink">Gönderim ayarları</span>
+                  <span className="block text-xs text-ink-mute">
+                    Faturadan {settings.invoiceDaysBefore} gün önce haber · vadesiz faturada {settings.invoiceTermDays} gün vade
+                  </span>
                 </span>
-              </span>
-              <ChevronDown size={16} className="shrink-0 text-ink-quiet transition-transform group-open:rotate-180" aria-hidden="true" />
-            </summary>
-            <form
-              id={settingsForm}
-              className="px-4 pb-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (dirty && !daysError && !termError) save();
-              }}
-            >
-              <div className="mt-1 grid gap-3 @lg:grid-cols-2">
-                <Field label="Gönderen" htmlFor={`${settingsForm}-from`} className="@lg:col-span-2" hint={`Boş bırakılırsa: ${email.defaultFrom}`}>
-                  <Input id={`${settingsForm}-from`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={email.defaultFrom} className={BIG} />
-                </Field>
-                <Field label="Fatura vadesinden kaç gün önce" htmlFor={`${settingsForm}-days`} tip="Ödenmemiş faturalar için ilk hatırlatma." error={daysError}>
-                  <div className="relative">
-                    <NumberInput id={`${settingsForm}-days`} inputMode="numeric" value={daysBefore} onChange={(e) => setDaysBefore(e.target.value)} aria-invalid={Boolean(daysError) || undefined} className={cn("pr-10", BIG)} />
-                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">gün</span>
-                  </div>
-                </Field>
-                <Field
-                  label="Vadesiz faturada vade"
-                  htmlFor={`${settingsForm}-term`}
-                  tip="Vade tarihi girilmemiş ödenmemiş faturalar, fatura tarihinden bu kadar gün sonra vadeli sayılır. Tedarikçiler'de tedarikçinin bilgilerine vade günü yazılıysa onun faturalarında o geçer."
-                  error={termError}
-                >
-                  <div className="relative">
-                    <NumberInput id={`${settingsForm}-term`} inputMode="numeric" value={term} onChange={(e) => setTerm(e.target.value)} aria-invalid={Boolean(termError) || undefined} className={cn("pr-10", BIG)} />
-                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">gün</span>
-                  </div>
-                </Field>
-              </div>
-              <div className="mt-3 flex items-center justify-end gap-2">
-                {dirty ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setFrom(settings.from ?? "");
-                      setDaysBefore(String(settings.invoiceDaysBefore));
-                      setTerm(String(settings.invoiceTermDays));
-                    }}
-                    className="max-sm:h-11"
+                <ChevronDown size={16} className="shrink-0 text-ink-quiet transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <form
+                id={settingsForm}
+                className="px-4 pb-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (dirty && !daysError && !termError) save();
+                }}
+              >
+                <div className="mt-1 grid gap-3 @lg:grid-cols-2">
+                  <Field label="Gönderen" htmlFor={`${settingsForm}-from`} className="@lg:col-span-2" hint={`Boş bırakılırsa: ${email.defaultFrom}`}>
+                    <Input id={`${settingsForm}-from`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={email.defaultFrom} className={BIG} />
+                  </Field>
+                  <Field label="Fatura vadesinden kaç gün önce" htmlFor={`${settingsForm}-days`} tip="Ödenmemiş faturalar için ilk hatırlatma." error={daysError}>
+                    <div className="relative">
+                      <NumberInput id={`${settingsForm}-days`} inputMode="numeric" value={daysBefore} onChange={(e) => setDaysBefore(e.target.value)} aria-invalid={Boolean(daysError) || undefined} className={cn("pr-10", BIG)} />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">gün</span>
+                    </div>
+                  </Field>
+                  <Field
+                    label="Vadesiz faturada vade"
+                    htmlFor={`${settingsForm}-term`}
+                    tip="Vade tarihi girilmemiş ödenmemiş faturalar, fatura tarihinden bu kadar gün sonra vadeli sayılır. Tedarikçiler'de tedarikçinin bilgilerine vade günü yazılıysa onun faturalarında o geçer."
+                    error={termError}
                   >
-                    Geri al
+                    <div className="relative">
+                      <NumberInput id={`${settingsForm}-term`} inputMode="numeric" value={term} onChange={(e) => setTerm(e.target.value)} aria-invalid={Boolean(termError) || undefined} className={cn("pr-10", BIG)} />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-mute">gün</span>
+                    </div>
+                  </Field>
+                </div>
+                <div className="mt-3 flex items-center justify-end gap-2">
+                  {dirty ? (
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setFrom(settings.from ?? "");
+                        setDaysBefore(String(settings.invoiceDaysBefore));
+                        setTerm(String(settings.invoiceTermDays));
+                      }}
+                      className="max-sm:h-11"
+                    >
+                      Geri al
+                    </Button>
+                  ) : null}
+                  <Button type="submit" disabled={!dirty || pending || Boolean(daysError || termError)} className="max-sm:h-11">
+                    Kaydet
                   </Button>
-                ) : null}
-                <Button type="submit" disabled={!dirty || pending || Boolean(daysError || termError)} className="max-sm:h-11">
-                  Kaydet
-                </Button>
-              </div>
-            </form>
-          </details>
+                </div>
+              </form>
+            </details>
+          )}
 
           <div className="space-y-1.5">
             <div className="grid gap-2 @lg:flex @lg:flex-wrap">
-              <Button variant="secondary" disabled={pending} onClick={openPreview} className="max-sm:h-12 max-sm:justify-start">
-                <Eye size={15} /> E-postayı önizle
-              </Button>
-              <Button
-                variant="secondary"
-                className="max-sm:h-12 max-sm:justify-start"
-                disabled={pending || !email.configured || activeRecipients === 0}
-                onClick={() =>
-                  start(async () => {
-                    const r = await sendTestNotification();
-                    if (!r.ok) return void toast.error(r.error);
-                    toast.success(`Deneme e-postası ${r.data.recipients} adrese gönderildi`, r.data.skipped ? { description: `Gönderilmedi: ${r.data.skipped}` } : undefined);
-                  })
-                }
-              >
-                <Send size={15} /> Deneme e-postası gönder
-              </Button>
-              <Button
-                variant="secondary"
-                className="max-sm:h-12 max-sm:justify-start"
-                disabled={pending || !email.configured}
-                onClick={() =>
-                  start(async () => {
-                    const r = await runDigestNow();
-                    if (!r.ok) return void toast.error(r.error);
-                    // Yalnız fatura, zam ya da eşitleme hatası için giden e-posta "0 hatırlatma" yazmasın
-                    if (r.data.status === "sent") toast.success(`Sabah e-postası ${r.data.recipients} adrese gönderildi`, { description: digestSummary(r.data) || undefined });
-                    else if (r.data.status === "skipped") toast.message(r.data.reason);
-                  })
-                }
-              >
-                <BellRing size={15} /> Bugünküleri şimdi gönder
-              </Button>
+              {!sinirli || sinirli.onizleme ? (
+                <Button variant="secondary" disabled={pending} onClick={openPreview} className="max-sm:h-12 max-sm:justify-start">
+                  <Eye size={15} /> E-postayı önizle
+                </Button>
+              ) : null}
+              {sinirli ? null : (
+                <>
+                <Button
+                  variant="secondary"
+                  className="max-sm:h-12 max-sm:justify-start"
+                  disabled={pending || !email.configured || activeRecipients === 0}
+                  onClick={() =>
+                    start(async () => {
+                      const r = await sendTestNotification();
+                      if (!r.ok) return void toast.error(r.error);
+                      toast.success(`Deneme e-postası ${r.data.recipients} adrese gönderildi`, r.data.skipped ? { description: `Gönderilmedi: ${r.data.skipped}` } : undefined);
+                    })
+                  }
+                >
+                  <Send size={15} /> Deneme e-postası gönder
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="max-sm:h-12 max-sm:justify-start"
+                  disabled={pending || !email.configured}
+                  onClick={() =>
+                    start(async () => {
+                      const r = await runDigestNow();
+                      if (!r.ok) return void toast.error(r.error);
+                      // Yalnız fatura, zam ya da eşitleme hatası için giden e-posta "0 hatırlatma" yazmasın
+                      if (r.data.status === "sent") toast.success(`Sabah e-postası ${r.data.recipients} adrese gönderildi`, { description: digestSummary(r.data) || undefined });
+                      else if (r.data.status === "skipped") toast.message(r.data.reason);
+                    })
+                  }
+                >
+                  <BellRing size={15} /> Bugünküleri şimdi gönder
+                </Button>
+                </>
+              )}
             </div>
-            {!email.configured ? (
+            {sinirli ? null : !email.configured ? (
               <p className="px-1 text-xs text-ink-mute">Gönderim düğmeleri Resend anahtarı girilince açılır; önizleme her zaman çalışır.</p>
             ) : activeRecipients === 0 ? (
               <p className="px-1 text-xs text-ink-mute">

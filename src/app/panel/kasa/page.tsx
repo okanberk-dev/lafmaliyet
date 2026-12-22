@@ -147,9 +147,9 @@ const ADMIN_DESCRIPTION = "Personelin akşam raporları: eksik, fazla ve gelmeye
  * Gönderilen raporun e-postasının gideceği adres sayısı: e-posta kapalıysa, gönderim kurulmamışsa (RESEND_API_KEY) ya da
  * adreslerin hepsi personel / pasif hesabınsa 0 (report-email.ts emailReport'un kuralı; denetim UI-05)
  */
-async function cashMailTo(settings: Awaited<ReturnType<typeof loadCashSettings>>): Promise<number> {
+async function cashMailTo(settings: Awaited<ReturnType<typeof loadCashSettings>>, till: string): Promise<number> {
   if (!settings.emailEnabled || !isEmailConfigured()) return 0;
-  return (await cashEmailRecipients(getDb(), settings.recipients)).length;
+  return (await cashEmailRecipients(getDb(), settings.recipients, till)).length;
 }
 
 /**
@@ -175,7 +175,7 @@ async function CashDescription({ searchParams }: { searchParams: PageProps<"/pan
   // "Tümü"nün kasaları ana para birimindekiler (P4)
   const tills = toplamaSubeleri(branches);
   const read = tumuMu(scope) && tills.length > 1 ? tills.map((b) => b.id) : [await currentTillBranch()];
-  const mailTo = Math.max(0, ...(await Promise.all(read.map(async (id) => cashMailTo(await loadCashSettings(id))))));
+  const mailTo = Math.max(0, ...(await Promise.all(read.map(async (id) => cashMailTo(await loadCashSettings(id), id)))));
   // Tek şubede o şubenin cihazları ("Tümü"nün kasaları Türkiye'nin: bugünkü metin)
   const tek = tumuMu(scope) ? undefined : branches.find((b) => b.id === read[0]);
   const cihazsiz = tek !== undefined && !turkiyeCihaziOf(tek.country);
@@ -379,7 +379,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const settings = await loadCashSettings(view.till);
   // E-postanın gittiği adres sayısı: personel hesabına ait adres gönderimde düşer, gönderim kurulmamışsa hiç gitmez
   // (report-email.ts); formun Sonuç kartı buna göre "e-posta gider" ya da "WhatsApp ile paylaşın" der (UI-05)
-  const mailTo = showForm ? await cashMailTo(settings) : 0;
+  const mailTo = showForm ? await cashMailTo(settings, view.till) : 0;
   const storage = photoStorage();
   const [report, carry, recent, waste, ai, outs, categories, next, counters, prevOkc, asilposRead, asilposBranch] = await Promise.all([
     // Sunucu sütunları (yazarkasa kümülatifi, yazarkasa dışı tahsilat) yalnız yöneticinin DTO'sunda; e-postanın ham hatası

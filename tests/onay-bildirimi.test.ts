@@ -44,7 +44,9 @@ test("gönderim: yalnız yeni istek (güncelleme ve çift dokunuş göndermez), 
   assert.match(push, /if \(!out\.created\) return;/, "güncellenen istek (sürüm artar) ve aynı istemci anahtarı yeniden bildirmez");
   assert.match(push, /after\(\(\) =>/, "bildirim yanıttan sonra: personelin isteği beklemez");
   assert.match(push, /eq\(r\.status, "pending"\)/, "arada geri çekilen ya da karara bağlanan istek bildirilmez");
-  assert.match(push, /eq\(s\.users\.role, "admin"\), eq\(s\.users\.active, true\)/);
+  // Alıcılar isteğin şubesini gören etkin yöneticiler, isteyen hariç (şubelerle sınırlı yönetici başka şubeninkini almaz)
+  assert.match(push, /const admins = await yoneticiAlicilari\(db, branchId, row\.requestedBy\);/);
+  assert.match(read("src/server/notify/reachable.ts"), /eq\(s\.users\.role, "admin"\), eq\(s\.users\.active, true\), yoneticiKitlesi\(subeId\)/);
   assert.match(push, /sendPush\("approvals", \{ kind: "approvals", \.\.\.text \}/);
   assert.match(push, /requestPushText\(\{ id: row\.id, kind: row\.kind as StaffRequestKind, title: row\.title, requestedByName: row\.requestedByName, branchName \}\)/);
   assert.doesNotMatch(push, /r\.message/, "personelin nedeni okunmaz, bildirime girmez");

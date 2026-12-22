@@ -64,7 +64,7 @@ export type IngredientListSeen = z.input<typeof seenSchema>;
  */
 export async function saveIngredientList(kind: IngredientListKind, rows: IngredientListInput[], seen: IngredientListSeen) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const k = zKind.parse(kind);
     const text = TEXT[k];
     const data = z
@@ -132,7 +132,7 @@ export async function saveIngredientList(kind: IngredientListKind, rows: Ingredi
  */
 export async function deleteIngredientListItem(kind: IngredientListKind, key: string) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const k = zKind.parse(kind);
     const value = z.string().min(1).parse(key);
     const text = TEXT[k];

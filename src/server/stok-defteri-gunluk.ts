@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import { BRANCH_PARAM } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
@@ -22,6 +22,7 @@ import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { reportError } from "@/server/errors/store";
+import { yoneticiAlicilari } from "@/server/notify/reachable";
 import { sendPush } from "@/server/push/send";
 import { AUTO_SEALER, finalizeLedgerOpening, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
 import { UserError } from "@/server/user-error";
@@ -240,13 +241,11 @@ async function announce(db: DB, a: { branchId: string; key: string; action: stri
       .returning({ id: s.notificationLog.id });
     if (!claimed) return false;
     if (a.once) await log();
-    const admins = await db
-      .select({ id: s.users.id })
-      .from(s.users)
-      .where(and(eq(s.users.role, "admin"), eq(s.users.active, true)));
+    // Şubelerle sınırlı yönetici yalnız kendi şubesinin defterinde
+    const admins = await yoneticiAlicilari(db, a.branchId);
     if (!admins.length) return true;
     const url = `${STOCK_LEDGER_PATH}?${BRANCH_PARAM}=${encodeURIComponent(a.branchId)}`;
-    const r = await sendPush("reminders", { kind: "reminders", title: a.title, body: a.body, url, tag: a.key }, { userIds: admins.map((u) => u.id), ttl: 24 * 3600, urgency: "normal" });
+    const r = await sendPush("reminders", { kind: "reminders", title: a.title, body: a.body, url, tag: a.key }, { userIds: admins, ttl: 24 * 3600, urgency: "normal" });
     if (r.failed > 0 && r.sent === 0) await markFailed(db, claimed.id, `${r.failed} cihaza gönderilemedi`);
   } catch (e) {
     const error = (e as Error).message || "bilinmeyen hata";

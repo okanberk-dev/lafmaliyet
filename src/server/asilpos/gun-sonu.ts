@@ -563,11 +563,13 @@ async function dayTotal(db: DB, date: string, branchId: string, switchDay: strin
  */
 export async function dayEndRecipients(db: DB, branchId: string): Promise<string[]> {
   const [cash, notify] = await Promise.all([loadCashSettings(branchId, db), loadNotifySettings()]);
-  const own = cash.emailEnabled ? (await sendableRecipients(db, dedupe(cash.recipients))).to : [];
+  // E-posta bu şubenin: şubelerle sınırlı yönetici (docs/ROLLER.md) yalnız kendi şubesininkini alır
+  const hedef = { subeler: [branchId] };
+  const own = cash.emailEnabled ? (await sendableRecipients(db, dedupe(cash.recipients), hedef)).to : [];
   if (own.length) return own;
   if (!notify.emailEnabled) return [];
   const digest = (await activeDigestRecipients(db)).filter((r) => !r.branchIds.length || r.branchIds.includes(branchId)).map((r) => r.email);
-  return (await sendableRecipients(db, dedupe(digest))).to;
+  return (await sendableRecipients(db, dedupe(digest), hedef)).to;
 }
 
 function dedupe(list: string[]): string[] {

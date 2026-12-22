@@ -2,6 +2,7 @@
 
 import { CONFIRM_AMOUNTS_MAX, type OpOutcome } from "@/lib/assistant/ops";
 import { requireRole, type CurrentUser } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assistant-ops/confirm";
 
 /*
@@ -9,7 +10,8 @@ import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assis
  * Onayla'ya basınca. Asistan kendi kartını onaylayamaz: bu bir Server Action'dır (Next'in köken denetimi), sohbet ucu
  * bunu çağırmaz. Oturum burada okunur; yönetici ya da şubesinde müdür değilse hiçbir şey yapılmaz (kurallar confirm.ts'te:
  * müdür yalnız kendi işlemlerinde ve şubesinde, AS1-6). Asıl eylemler kendi yetki denetimlerini (`requireAdmin`,
- * `requireCan`, şube kilidi) ve refresh()'lerini çalıştırır: ekran onaydan sonra yenilenir.
+ * `requireCan`, şube kilidi) ve refresh()'lerini çalıştırır: ekran onaydan sonra yenilenir. Şubelerle sınırlı yöneticiye
+ * kapalı (docs/ROLLER.md): kapı sınıf vermez, isteğin tutucusu kurulduğu için kapsam dışı sayfasına gider.
  */
 
 /**
@@ -17,6 +19,7 @@ import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assis
  * oturumdan, müdürde şubesiyle (confirm.ts onun işlemlerine ve şubesine bakar)
  */
 function opUser(me: CurrentUser): OpUser {
+  // yönetici-kapsamı: kapali sınırlı yönetici kapıdan geçmez
   const role = me.role === "admin" ? "admin" : me.role === "manager" ? "manager" : "staff";
   return { id: me.id, name: me.name, role, branchId: role === "manager" ? (me.branchId ?? null) : null };
 }
@@ -26,20 +29,26 @@ function opUser(me: CurrentUser): OpUser {
  * kullanıcının Onayla'dan sonra yeniden yazdığı tutarlar (çift onay, AS1-5); sunucu saklı kartla karşılaştırır
  */
 export async function confirmAssistantOp(opId: string, typed: readonly string[] = []): Promise<OpOutcome> {
-  const me = opUser(await requireRole("admin", "manager"));
-  return confirmOp(me, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : []);
+  return tutucuyla(async () => {
+    const me = opUser(await requireRole("admin", "manager"));
+    return confirmOp(me, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : []);
+  });
 }
 
 /** Kartın Vazgeç'i: bekleyen plan kapanır, hiçbir şey değişmez */
 export async function cancelAssistantOp(opId: string): Promise<OpOutcome> {
-  const me = opUser(await requireRole("admin", "manager"));
-  return cancelOp(me, opId);
+  return tutucuyla(async () => {
+    const me = opUser(await requireRole("admin", "manager"));
+    return cancelOp(me, opId);
+  });
 }
 
 /** Kartın durumu (salt okur): sayfa işlem sürerken yenilendiyse kart sonucu buradan okur */
 export async function readAssistantOp(opId: string): Promise<OpOutcome> {
-  const me = opUser(await requireRole("admin", "manager"));
-  return readOp(me, opId);
+  return tutucuyla(async () => {
+    const me = opUser(await requireRole("admin", "manager"));
+    return readOp(me, opId);
+  });
 }
 
 /**
@@ -47,6 +56,8 @@ export async function readAssistantOp(opId: string): Promise<OpOutcome> {
  * farkını gösteriyor; göstermiyorsa fark varken geri alınmaz, fark döner
  */
 export async function undoAssistantOp(opId: string, diffSeen: boolean): Promise<OpOutcome> {
-  const me = opUser(await requireRole("admin", "manager"));
-  return undoOp(me, opId, new Date(), diffSeen === true);
+  return tutucuyla(async () => {
+    const me = opUser(await requireRole("admin", "manager"));
+    return undoOp(me, opId, new Date(), diffSeen === true);
+  });
 }

@@ -33,7 +33,7 @@ function fromResult(key: SiteLinkCheck["key"], r: PromiseSettledResult<{ status:
 
 export async function testSiteLinks() {
   return attempt<SiteLinkCheck[]>(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     if (!siteLinkSecret()) throw new UserError("laffogato.net bağlantısı kurulmamış (iki projede de aynı KARAOKE_SYNC_SECRET)");
     const [karaoke, menu, orders, sales] = await Promise.allSettled([
       syncKaraoke("manual"),

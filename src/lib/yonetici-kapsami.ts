@@ -61,6 +61,7 @@ export type KutukSatiri = Pick<BranchRow, "id" | "name" | "active" | "sortOrder"
  * hesapta alanı yazar; kapsamsızda null. Alanı hiç taşımayan kişi nesnesi (eski bir kişi kurgusu) kapsamsızdır
  */
 export function kapsamliMi(k: KapsamKisisi): boolean {
+  // yönetici-kapsamı: muaf kapsamın kendi tanımı
   return k.role === "admin" && Array.isArray(k.subeKapsami);
 }
 
@@ -77,6 +78,18 @@ export function yoneticiSubeyiGorur(k: KapsamKisisi, subeId: string | null | und
   if (!kapsamliMi(k)) return true;
   if (subeId == null) return k.anaIsletme;
   return k.subeKapsami!.includes(subeId);
+}
+
+/** Bellekte seçilen bildirim kitlesinin kişisi (reachableUsers satırı): şubelerle sınırlı yöneticide `subeKapsami` dolu */
+export interface KitleKisisi {
+  role: Role;
+  branchId: string | null;
+  subeKapsami?: readonly string[] | null;
+}
+
+/** Yönetici, olayın şubelerinden (`subeler`) en az birini görüyor mu; bütün şubeleri gören yönetici hep görür */
+export function kitleYoneticisi(u: Pick<KitleKisisi, "subeKapsami">, subeler: readonly string[]): boolean {
+  return !u.subeKapsami || subeler.some((id) => u.subeKapsami!.includes(id));
 }
 
 /**
@@ -127,6 +140,7 @@ export interface KapsamHesabi {
 
 /** Hesap kapsamlı yönetici mi (bayrak açık, rol yönetici, asıl değil): oturum ikinci sorguyu yalnız bunda çalıştırır */
 export function kapsamliHesapMi(u: KapsamHesabi): boolean {
+  // yönetici-kapsamı: muaf kapsamın kendi tanımı
   return u.role === "admin" && u.branchScoped && !u.asil;
 }
 
@@ -187,6 +201,8 @@ export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/personel/belgeler": "sube",
   "/panel/subeler": "sube",
   "/panel/subeler/[id]": "sube",
+  // Ayarlar: bölümler kişiye göre (src/app/panel/ayarlar/sections.ts); işlem geçmişi kendi şubelerinin
+  "/panel/ayarlar": "sube",
   // Genel bakış, raporlar, para: okuma kişinin şubeleriyle; işletme geneli kartlar ve kayıtlar yalnız bütün Türk lirası şubeleri onunsa
   "/panel/analiz": "sube",
   "/panel/faturalar": "sube",
@@ -457,6 +473,27 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/reminders.ts#postponeInvoice": "sube",
   "src/server/actions/reminders.ts#setInvoiceDueDate": "sube",
   "src/server/actions/reminders.ts#addFixedExpenseReminder": "sube",
+  // Bildirim adresleri: yalnız bütün şubeleri onun olan adres; önizleme onun alacağı e-posta. Gönderim, deneme ve ayar kapalı
+  "src/server/actions/reminders.ts#addRecipient": "sube",
+  "src/server/actions/reminders.ts#setRecipientActive": "sube",
+  "src/server/actions/reminders.ts#setRecipientBranches": "sube",
+  "src/server/actions/reminders.ts#deleteRecipient": "sube",
+  "src/server/actions/reminders.ts#previewDigest": "sube",
+  "src/server/actions/weekly.ts#previewWeekly": "sube",
+  "src/server/actions/weekly.ts#sendWeeklySample": "isletme",
+  // Ayarlar: oranlar, ölçüler, kategoriler, şirket tipi ve site Türk lirası işletmesinin; işlem geçmişi kendi şubelerinin
+  "src/server/actions/islem-gecmisi.ts#eskiIslemKayitlari": "sube",
+  "src/server/actions/settings.ts#saveSettings": "isletme",
+  "src/server/actions/settings.ts#saveCalcRuleVersion": "isletme",
+  "src/server/actions/settings.ts#restoreSettingChanges": "isletme",
+  "src/server/actions/settings.ts#removeSettingChange": "isletme",
+  "src/server/actions/settings.ts#saveStockValuationStart": "isletme",
+  "src/server/actions/sirket-tipi.ts#saveCompanyType": "isletme",
+  "src/server/actions/site-links.ts#testSiteLinks": "isletme",
+  "src/server/actions/ingredient-lists.ts#saveIngredientList": "isletme",
+  "src/server/actions/ingredient-lists.ts#deleteIngredientListItem": "isletme",
+  "src/server/actions/invoice-categories.ts#saveInvoiceCategories": "isletme",
+  "src/server/actions/invoice-categories.ts#deleteInvoiceCategory": "isletme",
   "src/server/actions/sales.ts#saveMonthInfo": "sube",
   "src/server/actions/sales.ts#setLineMatch": "isletme",
   "src/server/actions/sales.ts#applyLineMatches": "isletme",
@@ -581,12 +618,16 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
 /** Genel bakış: bütün panel yollarının kökü */
 const GENEL_BAKIS = "/panel";
 
+/** Üst yolu kayıtlı ama kendisi kapalı ekranlar (sayfasının kapısı sınıf vermez): alt yol üstünün sınıfını almaz */
+const KAPALI_ALT_YOLLAR: readonly string[] = ["/panel/ayarlar/asistan-gorusmeleri"];
+
 /**
  * Yolun kayıttaki sınıfı (yolun kendisi ya da üst yolu; en uzun eşleşme), kayıtsızsa undefined. "/panel" yalnız kendisidir (Genel bakış):
  * alt yol sayılsaydı kayıtsız her ekran açık görünürdü
  */
 export function yuzeySinifiOf(pathname: string): YuzeySinifi | undefined {
   let bulunan: string | undefined;
+  if (KAPALI_ALT_YOLLAR.some((yol) => pathname === yol || pathname.startsWith(`${yol}/`))) return undefined;
   for (const yol of Object.keys(KAPSAMLI_YUZEYLER)) {
     if ((pathname === yol || (yol !== GENEL_BAKIS && pathname.startsWith(`${yol}/`))) && (!bulunan || yol.length > bulunan.length)) bulunan = yol;
   }
@@ -603,9 +644,40 @@ export function canOpenFor(user: KapsamKisisi, pathname: string): boolean {
   return yuzeyAcik(user, yuzeySinifiOf(pathname));
 }
 
-/** `openableHref`'in kişiye göre hâli: ekran kişiye (rolüne ve kapsamına) açıksa adresin kendisi, değilse null (bağlantı çizilmez) */
+/** Ayarlar'ın şubelerle sınırlı yöneticiye kapalı bölümleri (sayfadaki çapaları): bütün veritabanı, bütün şubelerin ayarı, sistem işleri */
+export const AYARLAR_KAPALI_BOLUMLER = ["donem", "isler", "hatalar", "foto", "asistan", "veritabani"] as const;
+
+/** Ayarlar'ın işletme geneli bölümleri: şubelerle sınırlı yöneticide yalnız bütün Türk lirası şubeleri onunsa */
+export const AYARLAR_ISLETME_BOLUMLERI = [
+  "acilis-oncesi",
+  "oranlar",
+  "olculer",
+  "personel",
+  "qr-menu",
+  "sirket",
+  "bordro",
+  "ay-degisiklikleri",
+  "hesap-kurali",
+  "stok",
+  "fatura-kategorileri",
+  "hammadde-kategorileri",
+  "sayim-gruplari",
+  "kategoriler",
+  "site",
+] as const;
+
+/**
+ * `openableHref`'in kişiye göre hâli: ekran kişiye (rolüne ve kapsamına) açıksa adresin kendisi, değilse null (bağlantı çizilmez).
+ * Ayarlar'ın ona kapalı bölümüne giden adres de null
+ */
 export function acikAdres(user: KapsamKisisi, href: string): string | null {
-  return canOpenFor(user, href.split(/[?#]/, 1)[0]) ? href : null;
+  const yol = href.split(/[?#]/, 1)[0];
+  if (!canOpenFor(user, yol)) return null;
+  if (yol === "/panel/ayarlar" && kapsamliMi(user)) {
+    const bolum = href.split("#")[1] ?? "";
+    if ((AYARLAR_KAPALI_BOLUMLER as readonly string[]).includes(bolum) || (!user.anaIsletme && (AYARLAR_ISLETME_BOLUMLERI as readonly string[]).includes(bolum))) return null;
+  }
+  return href;
 }
 
 // ---------------------------------------------------------------- Küme belirteci
@@ -976,6 +1048,9 @@ export const KAPSAM_METINLERI: Readonly<Record<SubeDili, KapsamMetinleri>> = {
   },
 };
 
+/** Şubelerle sınırlı yöneticinin "bütün şubeler" yerine gördüğü seçenek (dosyalar, bildirim adresi) */
+export const SUBELERIMIN_HEPSI = "Şubelerimin hepsi";
+
 /** Şubelerle sınırlı yöneticinin görmediği şubenin adı yerine ("başka bir şube ile aynı") */
 export const OBUR_SUBE = "başka bir şube";
 
@@ -1043,6 +1118,11 @@ export const SUBESIZ_SINIF: Readonly<Record<string, SubesizSinif>> = {
   tax_assets: { sinif: "T", kanit: "Vergi alacakları Türk lirası işletmesinin" },
   tax_adjustments: { sinif: "T", kanit: "Vergi düzeltmeleri Türk lirası işletmesinin" },
   commission_months: { sinif: "T", kanit: "Yemek kartı komisyonları Türk lirası kafe şubelerinin" },
+  settings: { sinif: "T", kanit: "Oranlar, reçete ölçüleri, yemek kartı ve QR menü kafe ürünlerinin ve Türk lirası hesaplarının; mağaza kendi KDV'sini kullanır" },
+  "setting_versions.branch_id": { sinif: "T", kanit: "Ay bazlı oranlar Türk lirası hesaplarına girer; şubenin kendi oranı o şubenin kaydıdır" },
+  "ayar:sirket": { sinif: "T", kanit: "Şirket tipi ve bordro ayarı Türkiye'deki şirketin vergisine ve bordrosuna girer" },
+  invoice_categories: { sinif: "T", kanit: "Fatura kategorileri Türk lirası faturalarının (Paraşüt)" },
+  "ayar:site": { sinif: "T", kanit: "laffogato.net kafelerin menüsü, siparişleri ve karaokesi" },
   count_groups: { sinif: "T", kanit: "Sayım grupları kafe hammaddelerinin; mağaza sayımı perakende kataloğuyla" },
 };
 
@@ -1076,6 +1156,7 @@ export function kontrolKaydiAcik(k: KapsamKisisi, sablonSubesi: string | null, k
 export function hesapKapsamRet(me: KapsamKisisi, hedef: { role: string; branchId: string | null }, yeniSube?: string | null, dil: SubeDili = "tr"): string | null {
   if (!kapsamliMi(me)) return null;
   const m = KAPSAM_METINLERI[dil];
+  // yönetici-kapsamı: muaf hedefin rolü: yönetici hesabına dokunulmaz
   if (hedef.role === "admin") return m.HESAP;
   if (!yoneticiSubeyiGorur(me, hedef.branchId)) return m.HESAP;
   if (yeniSube !== undefined && !yoneticiSubeyiGorur(me, yeniSube)) return m.YAZIM;

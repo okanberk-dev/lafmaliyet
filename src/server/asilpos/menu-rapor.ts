@@ -60,6 +60,7 @@ export async function receiveMenuRaporu(
   const fail = (status: number, body: Record<string, unknown>, branchId: string | null = null, headers: Record<string, string> = {}): MenuRaporuResult => ({ status, body, headers, branchId });
   const check = checkAsilposRequest({ ...input, method: "POST", maxBytes: GECIS_RAPORU_MAX_BYTES, now: now.getTime() });
   if (!check.ok) return fail(check.status, { error: check.error });
+  // yönetici-kapsamı: muaf makine ucu, imzasız istek
   if (input.branchId === null) return fail(401, { error: "unauthorized" });
   const branchId = input.branchId;
   for (const key of input.url.searchParams.keys()) if (!(QUERY as readonly string[]).includes(key)) return fail(400, { error: "invalid", field: key.slice(0, 40) }, branchId);

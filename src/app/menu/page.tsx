@@ -79,6 +79,7 @@ async function MenuContent({ searchParams }: { searchParams: PageProps<"/menu">[
   const menu = await loadPublicMenu();
   // yönetici-kapsamı: isletme önizleme kafe menüsünün (işletme geneli): kapsamlı yöneticide yalnız `anaIsletme` ile
   const onizleyen = sp.onizleme ? await getCurrentUser() : null;
+  // yönetici-kapsamı: isletme QR menü önizlemesi
   const preview = !!onizleyen && onizleyen.role === "admin" && yuzeyAcik(onizleyen, "isletme");
   // Müşterinin tam menüsü laffogato.net'tedir: alerjenler, fiyat listesinin tarihi ve satış durumu orada (bu sayfada
   // yok). Yayında değilken ya da gösterilecek ürün yokken müşteri oraya gider, "çok yakında" çıkmazında kalmaz;

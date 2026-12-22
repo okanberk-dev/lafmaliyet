@@ -70,6 +70,7 @@ export async function readAsilposState(db: DB, branchId: string): Promise<Asilpo
  */
 function writeState(db: Pick<DB, "execute">, branchId: string | null, first: SQL, next: SQL) {
   // Şubesi bilinmeyen sonuç (imza tutmadı) genel satıra; kasanınki şubenin satırına (stateKeysOf)
+  // yönetici-kapsamı: muaf durum kaydının anahtarı, kişi yok
   const [yeniKey, eskiKey] = branchId === null ? [ASILPOS_STATE_KEY_NEW, ASILPOS_STATE_KEY] : [stateKeysOf(branchId).read[0], stateKeysOf(branchId).write];
   return db.execute(sql`
     with yeni as (update integration_state set value = ${next}, updated_at = now() where key = ${yeniKey})
@@ -198,6 +199,7 @@ export async function handlePosDay(db: DB, input: PosDayInput, now: Date = new D
     console.warn("[asilpos] reddedildi", 503, "currency_not_ready", String(r.body.currency ?? "-"), sent.date ?? "-", sent.zNo ?? "-");
   }
   if (r.status === 503) return r;
+  // yönetici-kapsamı: muaf makine ucunun durum kaydı
   if (r.status === 401 || r.status === 413 || branchId === null) {
     if (r.status === 401 || r.status === 413) await noteUnverified(db, r.status, now, opts.unverifiedWindowMs);
     return r;

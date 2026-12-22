@@ -118,3 +118,19 @@ export function metin(html: string): string {
   }
   return out;
 }
+
+/** Sunucu ağacının tamamı metin olarak: istemci bileşenlerine giden prop'lar da (sayfa verisi) */
+export function agacMetni(node: unknown): string {
+  const gorulen = new WeakSet<object>();
+  return (
+    JSON.stringify(node, (k, v: unknown) => {
+      // Öğenin türü (modül nesnesi) ve React'in iç alanları veri değil; aynı nesne ikinci kez yazılmaz (döngü)
+      if (k === "type" && typeof v === "object") return undefined;
+      if (k.startsWith("_")) return undefined;
+      if (typeof v !== "object" || v === null) return v;
+      if (gorulen.has(v)) return undefined;
+      gorulen.add(v);
+      return v instanceof Map || v instanceof Set ? [...v] : v;
+    }) ?? ""
+  );
+}
