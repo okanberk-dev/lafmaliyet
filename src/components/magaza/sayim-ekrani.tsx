@@ -246,7 +246,8 @@ export function SayimEkrani({
   const sozlukEskidi = useCallback(() => sozlukSirasi.iste(() => void sozlukDogrula()), [sozlukSirasi, sozlukDogrula]);
   useEffect(() => sozlukSirasi.birak, [sozlukSirasi]);
 
-  const yenile = useCallback(async () => {
+  /** `donus`: ekrana dönüldü; bağlanan ürünün adı sözlüğün 30 saniyelik aralığını beklemez (art arda eklenen ürünler) */
+  const yenile = useCallback(async (donus = false) => {
     sonYenile.current = Date.now();
     try {
       const q = new URLSearchParams({ sube, belge: String(ilkBelge.id), cihaz: cihaz.current });
@@ -262,7 +263,10 @@ export function SayimEkrani({
         toplamlarRef.current = t;
         setToplamlar(t);
         // Ürün sonradan tanıtıldı, bekleyen okutma ona bağlandı: satır ürünün adını göstersin
-        if (sozlukToplamlaraGoreEskiMi(sozlukRef.current, d.urunler, d.bilinmeyenler)) sozlukEskidi();
+        if (sozlukToplamlaraGoreEskiMi(sozlukRef.current, d.urunler, d.bilinmeyenler)) {
+          if (donus) void sozlukDogrula();
+          else sozlukEskidi();
+        }
         setOzet(d.ozet);
         setSon((eski) => {
           const sunucu = d.son
@@ -277,7 +281,7 @@ export function SayimEkrani({
     } catch {
       // çevrimdışı: ekran telefondakiyle sürer
     }
-  }, [sube, ilkBelge.id, sozlukEskidi]);
+  }, [sube, ilkBelge.id, sozlukDogrula, sozlukEskidi]);
 
   // ---------------------------------------------------------------- Kuyruk
 
@@ -469,8 +473,8 @@ export function SayimEkrani({
       // Ekrandan ayrılıp ürünü ekleyen kişi dönünce bilinmeyen satır ürünün adıyla görünür: ürününü bekleyen okutma varken
       // hemen, yoksa aralık dolunca okunur (hızlı dönüş okumayı düşürmez, erteler)
       const kalan = donusYenilemesi(Date.now() - sonYenile.current, [...toplamlarRef.current].some(([k, n]) => k.startsWith("b") && n > 0));
-      if (kalan === 0) void yenile();
-      else bekle = setTimeout(() => void yenile(), kalan);
+      if (kalan === 0) void yenile(true);
+      else bekle = setTimeout(() => void yenile(true), kalan);
     };
     window.addEventListener("online", ac);
     window.addEventListener("offline", kapa);

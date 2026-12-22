@@ -462,7 +462,8 @@ test("sayım ekranına dönünce: ürününü bekleyen okutma varken hemen okunu
   assert.equal(donusYenilemesi(12_000, false), 18_000, "aralık dolunca okunur");
   assert.equal(donusYenilemesi(-5_000, false), 30_000, "cihazın saati geri alındı");
   const ekran = read("src/components/magaza/sayim-ekrani.tsx");
-  assert.match(ekran, /bekle = setTimeout\(\(\) => void yenile\(\), kalan\)/);
+  assert.match(ekran, /bekle = setTimeout\(\(\) => void yenile\(true\), kalan\)/);
+  assert.match(ekran, /if \(donus\) void sozlukDogrula\(\);\s+else sozlukEskidi\(\);/, "art arda eklenen ikinci ürünün adı sözlük aralığını beklemez");
   assert.match(ekran, /return \(\) => \{\s+clearTimeout\(bekle\);/, "ekran kapanınca zamanlayıcı kalmaz");
 });
 
