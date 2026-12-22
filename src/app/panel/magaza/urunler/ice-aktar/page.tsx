@@ -8,10 +8,11 @@ import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { iceAktarmaMetinleri } from "@/lib/perakende/ice-aktarma-metin";
 import { MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { iceAktarmaGecmisi, iceAktarmaGetir } from "@/server/perakende/ice-aktarma";
 import { maliyetGorur } from "@/server/perakende/katalog";
+import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../ortak";
 
@@ -20,7 +21,7 @@ export const maxDuration = 60;
 
 /** Sekme başlığı şubenin dilinde ("Import products" / "Ürünleri içe aktar") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: urunSayfaBasligi(await selectedBranchRow().catch(() => null), "ice_aktar") };
+  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "ice_aktar") };
 }
 
 /**

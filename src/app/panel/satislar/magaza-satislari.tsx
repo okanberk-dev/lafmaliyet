@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import type { SalesLine } from "@/lib/calc/types";
+import { magazaYereli } from "@/lib/dil";
 import { magazaSatisDurumu, magazaSatisGruplari } from "@/lib/perakende/satis-gruplari";
 import { elleSatirNotu, magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
 import { ALT_BIRIM } from "@/lib/perakende/katalog";
@@ -15,6 +16,7 @@ import { miktarMetni } from "@/lib/perakende/urun-ekrani";
 import { fiyatMetni } from "@/lib/perakende/urun-metin";
 import { ulkeOf } from "@/lib/sube-tipi";
 import type { YabanciKartKomisyonu } from "@/lib/yabanci-rapor";
+import { magazaDili } from "@/server/dil";
 import { satisUrunleri } from "@/server/perakende/satis-urunleri";
 
 import { MagazaSatisTablosu } from "./magaza-satis-tablosu";
@@ -52,9 +54,9 @@ export async function MagazaSatislari({
   /** Ayın elle ya da kasa raporlarından gelen bir değeri var */
   ayBilgisiVar: boolean;
 }) {
-  const dil = sube.locale === "en" ? "en" : "tr";
+  const dil = await magazaDili(sube);
   const m = magazaSatisMetinleri(dil);
-  const { yerel } = ulkeOf(sube.country);
+  const yerel = magazaYereli(dil, sube);
   const currency = sube.currency ?? ulkeOf(sube.country).paraBirimi;
   const tutar = (n: number) => fiyatMetni(n * ALT_BIRIM, currency, yerel);
   const tarih = (gun: string, bicim: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dil === "tr" ? "tr-TR" : yerel, { ...bicim, timeZone: "UTC" }).format(new Date(`${gun}T00:00:00Z`));

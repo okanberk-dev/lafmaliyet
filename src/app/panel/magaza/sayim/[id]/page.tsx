@@ -15,7 +15,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { can } from "@/lib/roles";
@@ -24,13 +24,14 @@ import { acilisUyarisi, beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, 
 import { sayimYeri } from "@/server/perakende/ic-depo";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
 
 /** Sekme başlığı şubenin dilinde ("Count #7" / "Sayım #7") */
 export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayim/[id]">): Promise<Metadata> {
   const [{ id }, sube] = await Promise.all([params, selectedBranchRow().catch(() => null)]);
-  return { title: sayimSayfaBasligi(sube, id) };
+  return { title: await sayimSayfaBasligi(sube, id) };
 }
 
 /**

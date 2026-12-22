@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security";
 import type { Role } from "@/lib/constants";
 import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "@/lib/asil-yonetici";
-import { evDiliCoz, type Dil, type EvKaynagi } from "@/lib/dil";
+import { evDiliCoz, type Dil, type EvKaynagi, type KisiDiliGirdisi } from "@/lib/dil";
 import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
@@ -203,6 +203,12 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
  */
 export async function awaitingTwoFactorSetup(): Promise<boolean> {
   return (await readSessionUser())?.needsTwoFactor === true;
+}
+
+/** Oturumdaki kişinin dili için gerekenler (src/server/dil.ts); iki adımlıyı kurmamış kişi de. Oturum yoksa null */
+export async function oturumDilKisisi(): Promise<KisiDiliGirdisi | null> {
+  const u = await readSessionUser();
+  return u && { locale: u.locale, evDili: u.evDili, evKaynagi: u.evKaynagi };
 }
 
 /** Oturum yoksa ya da geçersizse giriş sayfası (requireUser ve requireSignedIn ortak) */

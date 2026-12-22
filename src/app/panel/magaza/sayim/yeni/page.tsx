@@ -6,17 +6,18 @@ import { SayimAcFormu } from "@/components/magaza/sayim-ac-formu";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { acikSayim, acilisBekleniyor, acilisSecilebilir, sayimKategorileri } from "@/server/perakende/stok-belgesi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
 
 /** Sekme başlığı şubenin dilinde (İngilizce mağazada "Start a count") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
+  return { title: await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
 }
 
 /**

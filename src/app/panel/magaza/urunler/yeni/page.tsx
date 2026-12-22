@@ -9,15 +9,16 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { barkodYaz } from "@/lib/perakende/katalog";
 import { MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { agacDuzlestir } from "@/lib/perakende/urun-ekrani";
-import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { katalogAgaci, maliyetGorur } from "@/server/perakende/katalog";
+import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../ortak";
 
 /** Sekme başlığı şubenin dilinde ("New product" / "Yeni ürün") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: urunSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
+  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "yeni") };
 }
 
 /**

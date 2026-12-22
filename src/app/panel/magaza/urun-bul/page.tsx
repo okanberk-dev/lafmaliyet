@@ -5,15 +5,16 @@ import { UrunBulEkrani } from "@/components/magaza/urun-bul-ekrani";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_URUN_BUL_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { can } from "@/lib/roles";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../urunler/ortak";
 
 /** Sekme başlığı şubenin dilinde ("Find product" / "Ürün bul") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: urunSayfaBasligi(await selectedBranchRow().catch(() => null), "bul") };
+  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "bul") };
 }
 
 /**

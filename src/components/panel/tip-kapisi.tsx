@@ -5,11 +5,18 @@ import { kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik, PARA_KAPALI_BASLIK, paraKapaliNedeni } from "@/lib/ekran-para";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran, type SubeDili } from "@/lib/sube-tipi";
 import { requireUser } from "@/server/auth/dal";
-import { branchScope, gorunurKutuk } from "@/server/branch-scope";
+import { branchScope, gorunurKutuk, type BranchScopeState } from "@/server/branch-scope";
+import { magazaDili } from "@/server/dil";
 import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import { FeatureOff } from "./feature-off";
+
+/** Seçili şubenin kendi dili; kişi dil seçmemişse kartın dili */
+function seciliSubeninDili(view: BranchScopeState): SubeDili {
+  const dil: SubeDili = view.branches.find((b) => b.id === view.scope)?.locale === "en" ? "en" : "tr";
+  return dil;
+}
 
 /**
  * Şube tipine bağlı ekranın kapısı (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde ekran kapalıysa
@@ -28,9 +35,9 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
   // Şubelerle sınırlı yönetici: "Tümü"sünde ve online kanalında koşul kendi şubelerinden (kafesi yoksa kafe ekranı kapalı)
   const sinirli = kapsamliKisiOf() !== null;
   if (e && !ekranTipteAcik(path, kapsamSubeTipi(view.scope, view.branches, sinirli))) {
-    // Kart şubenin dilinde (KP-49 artığı; mağaza ekranlarının kapısı gibi, src/app/panel/magaza/sayim/kapi.tsx). Tipte kapalı
+    // Kart kişinin seçtiği dilde, seçmemişse şubenin dilinde (KP-49 artığı; mağaza ekranlarının kapısı gibi, src/app/panel/magaza/sayim/kapi.tsx). Tipte kapalı
     // yalnız tek şube seçiliyken olur; Türkçe şubede metin bugünkü gibi
-    const dil: SubeDili = view.branches.find((b) => b.id === view.scope)?.locale === "en" ? "en" : "tr";
+    const dil = await magazaDili({ locale: seciliSubeninDili(view) });
     const m = tipKapaliMetni(e, dil);
     return (
       <Card>

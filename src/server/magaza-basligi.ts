@@ -1,0 +1,22 @@
+import "server-only";
+
+import { sayimDosyaSayfaBasligi as dosya } from "@/lib/perakende/sayim-dosya-metin";
+import { fisSayfaBasligi as fis } from "@/lib/perakende/mal-kabul-metin";
+import { sayimSayfaBasligi as sayim } from "@/lib/perakende/sayim-metin";
+import { stokOzetiSayfaBasligi as stok } from "@/lib/perakende/stok-ozeti-metin";
+import { urunSayfaBasligi as urun } from "@/lib/perakende/urun-metin";
+import { magazaDili } from "@/server/dil";
+
+/**
+ * Mağaza sayfalarının sekme başlığı: metin kataloglarının başlık yardımcıları (src/lib/perakende), ekranla aynı dilde
+ * (kişinin seçimi, yoksa seçili şubenin dili; src/server/dil.ts › magazaDili)
+ */
+type Sube = { locale?: string | null } | null | undefined;
+
+const dilde = async (sube: Sube) => ({ locale: await magazaDili(sube) });
+
+export const urunSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof urun>[1]) => urun(await dilde(sube), sayfa);
+export const sayimSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof sayim>[1]) => sayim(await dilde(sube), sayfa);
+export const fisSayfaBasligi = async (sube: Sube, tur: Parameters<typeof fis>[1], sayfa: Parameters<typeof fis>[2]) => fis(await dilde(sube), tur, sayfa);
+export const stokOzetiSayfaBasligi = async (sube: Sube) => stok(await dilde(sube));
+export const sayimDosyaSayfaBasligi = async (sube: Sube) => dosya(await dilde(sube));

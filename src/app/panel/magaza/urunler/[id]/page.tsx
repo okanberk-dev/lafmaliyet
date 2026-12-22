@@ -13,16 +13,17 @@ import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { agacDuzlestir, anMetni, maliyetsiz } from "@/lib/perakende/urun-ekrani";
-import { fiyatMetni, urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
+import { fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { grupCesitleri, katalogAgaci, maliyetGorur, urunGecmisi, urunGetir, type UrunGecmisSatiri } from "@/server/perakende/katalog";
+import { urunSayfaBasligi } from "@/server/magaza-basligi";
 import { stokGorunumleri } from "@/server/perakende/urun-bul";
 
 import { UrunKapali, urunKapisi } from "../ortak";
 
 /** Sekme başlığı şubenin dilinde ("Product" / "Ürün") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: urunSayfaBasligi(await selectedBranchRow().catch(() => null), "urun") };
+  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "urun") };
 }
 
 /**

@@ -4,6 +4,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 
 import { branchFeatures } from "@/lib/branch-features";
 import { type BranchRow, kapsamIcerir } from "@/lib/branches";
+import { magazaDiliCoz, type KisiDiliGirdisi } from "@/lib/dil";
 import { magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { magazaZilSatirlari, type MagazaBekleyenleri } from "@/lib/perakende/magaza-bildirim";
 import { can, isAdmin } from "@/lib/roles";
@@ -29,7 +30,7 @@ import { okutmasiVar } from "@/server/perakende/stok-belgesi";
  * fark ve adet okunmaz.
  */
 export async function magazaBell(
-  user: Pick<CurrentUser, "role" | "branchId">,
+  user: Pick<CurrentUser, "role" | "branchId" | "locale">,
   db: DB = getDb(),
   kutukOku: () => Promise<BranchRow[]> = currentBranches,
 ): Promise<PanelNotification[]> {
@@ -54,11 +55,11 @@ export async function magazaBell(
   const scope = admin ? await currentBranchScope() : user.branchId;
   const gorunen = scope ? magazalar.filter((b) => kapsamIcerir(scope, b.id)) : [];
   if (!gorunen.length) return [];
-  return magazaZilSatirlari(await bekleyenler(db, gorunen));
+  return magazaZilSatirlari(await bekleyenler(db, gorunen, user));
 }
 
-/** Mağazaların bekleyen belgeleri (kütüğün sırasıyla) */
-async function bekleyenler(db: DB, magazalar: readonly BranchRow[]): Promise<MagazaBekleyenleri[]> {
+/** Mağazaların bekleyen belgeleri (kütüğün sırasıyla); satırın dili bakan kişinin, seçmemişse mağazanın */
+async function bekleyenler(db: DB, magazalar: readonly BranchRow[], kisi: KisiDiliGirdisi): Promise<MagazaBekleyenleri[]> {
   const t = s.magazaStokBelgeleri;
   const rows = await db
     .select({ subeId: t.branchId, tur: t.tur, n: sql<number>`count(*)::int`, son: sql<number>`max(${t.id})::int`, surum: sql<number>`max(${t.surum})::int` })
@@ -75,5 +76,5 @@ async function bekleyenler(db: DB, magazalar: readonly BranchRow[]): Promise<Mag
     const sayi = Number(r?.n ?? 0);
     return { sayi, id: sayi === 1 ? Number(r!.son) : null, surum: Number(r?.surum ?? 0) };
   };
-  return magazalar.map((b) => ({ subeId: b.id, subeAdi: b.name, dil: b.locale === "en" ? "en" : "tr", sayim: bul(b.id, "sayim"), cikis: bul(b.id, "cikis") }));
+  return magazalar.map((b) => ({ subeId: b.id, subeAdi: b.name, dil: magazaDiliCoz(kisi, b.locale), sayim: bul(b.id, "sayim"), cikis: bul(b.id, "cikis") }));
 }

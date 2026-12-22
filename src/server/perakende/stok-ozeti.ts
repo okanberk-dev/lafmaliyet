@@ -22,6 +22,7 @@ import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { can } from "@/lib/roles";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { magazaDili } from "@/server/dil";
 import { UserError } from "@/server/user-error";
 
 import { ozetYeri } from "./ic-depo";
@@ -115,7 +116,7 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
   const yer = await ozetYeri(db, f, gosterilen ? bakiyeleriOku(gosterilen.bakiyeler) : [], gosterilen ? gosterilen.depoBakiyeleri : undefined, secenek.yer);
   const hesap = stokOzetiHesapla(yer.bakiyeler, katalog, { deger, yerel: ulkeOf(sube.country).yerel });
   const suzulmus = stokOzetiSuz(hesap.satirlar, { suzgec: secenek.suzgec, arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK) });
-  return { sube, dil: f.locale === "en" ? ("en" as const) : ("tr" as const), deger, ozetler, gosterilen, katalog, yer, hesap, suzulmus, son, acilis };
+  return { sube, dil: await magazaDili(f), deger, ozetler, gosterilen, katalog, yer, hesap, suzulmus, son, acilis };
 }
 
 export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secenek: StokOzetiSecenekleri = {}, db: DB = getDb()): Promise<StokOzetiEkranVerisi> {

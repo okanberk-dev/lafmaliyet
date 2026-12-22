@@ -29,5 +29,17 @@ export function hataKaydet(m: DilliMetin): string {
 
 export const zMetin = <T>(k: Katalog<T>, f: (m: T) => string): string => hataKaydet(dilli(k, f));
 
+/** Kataloğun bütün düz metinlerini kaydeder (hata metinleri sabit olarak dolaşan eski kataloglar) */
+export function hatalariKaydet(k: Katalog<object>): void {
+  const gez = (tr: object, en: object) => {
+    for (const [a, v] of Object.entries(tr)) {
+      const e = (en as Record<string, unknown>)[a];
+      if (typeof v === "string" && typeof e === "string") hataKaydet({ tr: v, en: e });
+      else if (v && e && typeof v === "object" && typeof e === "object") gez(v, e);
+    }
+  };
+  gez(k.tr, k.en);
+}
+
 /** İletiyi dilde yazar; kayıt defterinde yoksa olduğu gibi */
 export const cozHata = (metin: string, dil: Dil): string => (dil === "en" ? (KAYIT.get(metin) ?? metin) : metin);

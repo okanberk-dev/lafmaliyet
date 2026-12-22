@@ -12,11 +12,12 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { agacDuzlestir, LISTE_DURUMLARI, maliyetsiz, listeAdresi, listeDurumuOf, sayfaOf, yolZinciri, type KategoriDugumu, type ListeDurumu } from "@/lib/perakende/urun-ekrani";
-import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
+import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { katalogAgaci, katalogListele, SAYFA_BOYU } from "@/server/perakende/katalog";
+import { urunSayfaBasligi } from "@/server/magaza-basligi";
 import { stokGorunumleri } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
 
@@ -24,7 +25,7 @@ import { UrunKapali, urunKapisi } from "./ortak";
 
 /** Sekme başlığı şubenin dilinde ("Products" / "Ürünler") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: urunSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
+  return { title: await urunSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
 }
 
 /**

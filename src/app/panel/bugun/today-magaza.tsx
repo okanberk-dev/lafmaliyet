@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { PastelTone } from "@/components/ui/icon-tile";
 import { branchFeatures } from "@/lib/branch-features";
+import { magazaDiliCoz } from "@/lib/dil";
 import { MAGAZA_SAYIM_YOLU, magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { magazaGunuMetinleri, magazaGunuSatirlari, type MagazaGunu, type MagazaGunuSatiri } from "@/lib/perakende/magaza-gunu";
 import { magazadaSubesiz } from "@/lib/perakende/magaza-yetkileri";
@@ -18,7 +19,7 @@ import { selectedBranchRow } from "@/server/branch-scope";
 import { safe } from "@/server/data/today-safe";
 import { magazaGunu } from "@/server/perakende/stok-belgesi";
 
-/** Bugün'ün mağaza kartının verisi ve dili (şubenin dili; mağaza ekranlarının kuralı) */
+/** Bugün'ün mağaza kartının verisi ve dili (kişinin seçimi, yoksa şubenin dili; mağaza ekranlarının kuralı) */
 export interface MagazaKarti {
   gun: MagazaGunu;
   dil: SubeDili;
@@ -35,7 +36,7 @@ export async function loadMagazaKarti(user: CurrentUser): Promise<MagazaKarti | 
   const sube = await selectedBranchRow();
   if (!sube || !magazaEkraniAcik(branchFeatures(sube), sube)) return null;
   const gun = await safe(magazaGunu({ id: user.id, name: user.name, role: user.role, branchId: user.branchId ?? null }, sube.id));
-  return gun ? { gun, dil: sube.locale === "en" ? "en" : "tr" } : null;
+  return gun ? { gun, dil: magazaDiliCoz(user, sube.locale) } : null;
 }
 
 /** Satırın ikonu ve karo rengi (ActivityItem: 0 yeşil, 1 turuncu, 2 mavi, 3 kırmızı, 4 mor) */

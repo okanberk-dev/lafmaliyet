@@ -1,0 +1,31 @@
+/**
+ * Dil çerezleri (docs/DIL.md › Ortak cihaz). Kişinin dili hiçbir zaman çerezden okunmaz, hesabından okunur:
+ *
+ * - `ladmin-dil`: bu cihazın GİRİŞ SAYFASININ dili; yalnız TR | EN düğmesi yazar, yalnız girişten önceki sayfalarda okunur.
+ * - `ladmin-oturum-dil`: oturumdaki kişinin dilinin aynası (yalnız İngilizceyken durur); yalnız sayfa boyanmadan
+ *   `<html lang>`'ı düzelten betik okur. Çıkışta ve oturum bitince silinir.
+ * - `ladmin-dil-oner`: "Hesabınızda da bu dil kullanılsın mı?" sorusu, düğmeyi bu girişte kullanan kişiye bir kez.
+ */
+
+import { DILLER } from "./index";
+
+export const DIL_CEREZI = "ladmin-dil";
+export const OTURUM_DILI_CEREZI = "ladmin-oturum-dil";
+export const DIL_ONERI_CEREZI = "ladmin-dil-oner";
+
+export const DIL_CEREZI_SANIYE = 365 * 24 * 60 * 60;
+export const DIL_ONERI_SANIYE = 10 * 60;
+
+/** Girişten önceki sayfalar: dilleri cihazın çerezinden */
+const GIRIS_YOLLARI = ["/giris", "/davet", "/yonetim/giris", "/yonetim/parola", "/asilpos/indir", "/lafpos/indir"] as const;
+export const girisOncesiYol = (pathname: string): boolean => GIRIS_YOLLARI.some((y) => pathname === y || pathname.startsWith(`${y}/`));
+
+/** Düğmenin tarayıcıda yazdığı çerez (betik okuyabilsin diye HttpOnly değil) */
+export const dilCereziMetni = (dil: string, https: boolean): string => `${DIL_CEREZI}=${dil}; Path=/; Max-Age=${DIL_CEREZI_SANIYE}; SameSite=Lax${https ? "; Secure" : ""}`;
+
+/**
+ * İlk boyamadan önce `<html lang>`'ı düzelten betik (kök düzen `<head>`; tema betiğinin yanında): kabuk Türkçe
+ * önceden çizilidir, `lang` CSS'in büyük harfini ve ekran okuyucuyu belirler. İki adımlı kod adımı girişin parçasıdır,
+ * kurulum adımı oturumludur; ikisinde de sayfanın kendisi doğrusunu yazar. QR menüsü (/menu) müşterinindir, dokunulmaz
+ */
+export const DIL_SCRIPT = `(function(){var p=location.pathname;if(/^\\/menu(\\/|$)/.test(p))return;var c=${JSON.stringify(GIRIS_YOLLARI)}.some(function(y){return p===y||p.indexOf(y+"/")===0})?${JSON.stringify(DIL_CEREZI)}:${JSON.stringify(OTURUM_DILI_CEREZI)};var m=document.cookie.match(new RegExp("(?:^|; )"+c+"=(${DILLER.join("|")})(?:;|$)"));if(m)document.documentElement.lang=m[1]})()`;

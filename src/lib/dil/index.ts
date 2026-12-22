@@ -7,7 +7,7 @@
  * Saf: veritabanına ve Next'e bağlı değil, istemci de içe aktarır (`tests/dil-cozum.test.ts`).
  */
 
-import { SUBE_DILLERI, type SubeDili } from "@/lib/sube-tipi";
+import { SUBE_DILLERI, ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 
 export type Dil = SubeDili;
 export const DILLER = SUBE_DILLERI;
@@ -60,6 +60,14 @@ export const subeDili = (locale: string | null | undefined): Dil => (locale === 
 /** Mağaza ekranları, Bugün'ün mağaza bölümü, mağaza bildirimleri: kişinin seçimi, yoksa SEÇİLİ şubenin dili */
 export const magazaDiliCoz = (k: KisiDiliGirdisi, seciliSubeDili: string | null | undefined): Dil => k.locale ?? subeDili(seciliSubeDili);
 
+/**
+ * Mağaza ekranının sayı ve tarih biçimi: ekran şubenin dilindeyse ülkenin biçimi (en-KE), kişi başka dil seçmişse o dilin
+ * biçimi (docs/DIL.md)
+ */
+export function magazaYereli(dil: Dil, sube: { country?: string | null; locale?: string | null }): string {
+  return dil === subeDili(sube.locale) ? ulkeOf(sube.country).yerel : dilYereli(dil);
+}
+
 /** Ev dilini kuran hesap: rolü şubeye kilitliyse şubesinin dili, sınırlı yöneticiyse şubelerinin dilleri */
 export interface EvDiliHesabi {
   /** Şubeye kilitli rolün (müdür, personel) şubesi; yoksa null */
@@ -76,6 +84,7 @@ export interface EvDiliHesabi {
  */
 export function evDiliCoz(h: EvDiliHesabi): { evDili: Dil; evKaynagi: EvKaynagi } | null {
   if (h.kapsamDilleri) return h.kapsamDilleri.length > 0 && h.kapsamDilleri.every((l) => l === "en") ? { evDili: "en", evKaynagi: "kapsam" } : null;
+  // yönetici-kapsamı: muaf yalnız ekran dili; sınırlı yönetici yukarıda
   if (h.branchId === null || subeDili(h.branchLocale) === VARSAYILAN_DIL) return null;
   return { evDili: subeDili(h.branchLocale), evKaynagi: "sube" };
 }

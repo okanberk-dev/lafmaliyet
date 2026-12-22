@@ -12,19 +12,20 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayimEylemleriOf } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { ACIK_SAYIM_DURUMLARI, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "./kapi";
 
 /** Sekme başlığı şubenin dilinde (İngilizce mağazada "Stock count") */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
+  return { title: await sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
 }
 
 const DURUM_TONU: Record<BelgeDurumu, Tone> = {

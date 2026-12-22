@@ -34,6 +34,7 @@ import {
   type BranchScope,
 } from "./branches";
 import type { Role } from "./constants";
+import { hatalariKaydet } from "./dil/hata";
 import { katalog } from "./dil/katalog";
 import { canOpen } from "./roles";
 import type { SubeDili } from "./sube-tipi";
@@ -1074,6 +1075,8 @@ export const KAPSAM_METINLERI = katalog<KapsamMetinleri>("yönetici kapsamı", {
     GENEL: "This record applies to every branch; only an administrator who sees every branch can change it. Ask the main administrator if you need it.",
   },
 });
+// Ret metinleri `UserError`a düz metin olarak geçer: İngilizce gören kişiye karşılığı kayıttan yazılır
+hatalariKaydet(KAPSAM_METINLERI);
 
 /** Şubelerle sınırlı yöneticinin "bütün şubeler" yerine gördüğü seçenek (dosyalar, bildirim adresi) */
 export const SUBELERIMIN_HEPSI = "Şubelerimin hepsi";
