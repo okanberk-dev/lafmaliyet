@@ -345,7 +345,7 @@ test("kamera: katalogda olmayan uyarı ve ret hata sesiyle; kabul adıyla; eylem
   const titresim = titresimDinle(t);
   const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
   const oku = (z: number) => isleyici.isle(`]E0${EAN13}`, "kamera", z);
-  const metin = `${EAN13} isn't in the catalogue. It was counted anyway; undo it if it was scanned by mistake`;
+  const metin = `${EAN13} isn't in the catalogue. It was counted anyway and is matched automatically once the product is added; undo it if it was scanned by mistake`;
   assert.deepEqual(kameraSonucunuBildir(oku(0), { onOkut: () => ({ tur: "uyari", metin }), ses: false }), { tur: "uyari", kod: EAN13, metin });
   assert.deepEqual(titresim, [TITRESIM.hata], "yazıldı ama başarı sesi değil");
   assert.deepEqual(kameraSonucunuBildir(oku(5), { onOkut: () => ({ tur: "uyari", metin: "Towel is archived", ad: "Towel" }), ses: false }), {
@@ -568,8 +568,8 @@ test("telefonla okutmanın metinleri iki dilde; sayılar şubenin biçiminde, İ
   assert.equal(en.kameraSonuc("Bath towel Grey", 1_200), "Bath towel Grey, quantity 1,200");
   assert.equal(tr.kameraYakinlik(2), "Yakınlaştırma: 2×");
   assert.equal(en.kameraAdetCok(100_000), "The most you can enter is 100,000");
-  assert.equal(tr.kameraBilinmeyenSayim(EAN13), `${EAN13} katalogda yok. Yine de sayıldı; yanlış okutulduysa geri alın`);
-  assert.equal(tr.kameraBilinmeyenFis(EAN13), `${EAN13} katalogda yok. Bu satır dururken belge tamamlanamaz: ürünü ekleyin ya da okutmayı geri alın`);
+  assert.equal(tr.kameraBilinmeyenSayim(EAN13), `${EAN13} katalogda yok. Yine de sayıldı: ürün eklenince kendiliğinden eşleşir; yanlış okutulduysa geri alın`);
+  assert.equal(tr.kameraBilinmeyenFis(EAN13), `${EAN13} katalogda yok. Bu satır dururken belge tamamlanamaz: ürün eklenince kendiliğinden eşleşir; yanlış okutulduysa geri alın`);
   assert.equal(en.kameraArsivFis("Towel"), "Towel is archived. The document can't be completed while this line is on it");
   assert.equal(en.kameraAramaHatasi, "Couldn't look the product up. Check the connection and scan again");
   assert.equal(tr.kameraTercih, "Bu cihazda kamerayla okut");
@@ -837,7 +837,7 @@ test("tek seferlik ekranlar: Ürün bul, Ürünler araması ve ürün formu kame
   // Kameranın okuyamadığı kod (sağlaması tutmayan EAN) stok kodu diye aranmaz
   assert.match(bul, /onHata=\{\(h\) => \(h\.kaynak !== "kamera" && h\.kod\.trim\(\) \? void okut\(h\.kod\) : undefined\)\}/);
   assert.match(bul, /return \{ tur: "kabul", ad: r\.kart\.urun\.ad \};/);
-  assert.match(bul, /const urunEkle = \{ ad: m\.urunEkle, onSec: \(\) => router\.push\(yeniUrunAdresi\(kod\)\) \};/);
+  assert.match(bul, /const urunEkle = \{ ad: m\.urunEkle, onSec: \(\) => router\.push\(yeniUrunYolu\(kod\)\) \};/);
   assert.match(bul, /\.\.\.\(katalogYonet \? \{ eylemler: \[urunEkle\] \} : \{\}\)/, "Ürün ekle yalnız kataloğu yönetene");
   assert.match(bul, /return \{ tur: "ret", metin: m\.bulHatasi \};/, "bağlantı hatası");
   assert.match(bul, /scrollIntoView\(\{ block: "nearest" \}\)/, "kameranın bulduğu kart görünür alanda");

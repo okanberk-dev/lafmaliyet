@@ -103,6 +103,32 @@ export function kategoriAgaci(yollar: readonly { yol: string; urun: number }[]):
 }
 
 /**
+ * Verilen işi en sık `araMs` arayla çalıştırır: arada gelen istek düşmez, sürenin sonunda bir kez çalışır (ikinci ürün ilk yenilemeden
+ * hemen sonra tanıtıldıysa adı yine de gelir). `birak` bekleyen çalışmayı iptal eder
+ */
+export function seyreltici(araMs: number): { iste: (is: () => void) => void; birak: () => void } {
+  let son = Number.NEGATIVE_INFINITY;
+  let bekleyen: ReturnType<typeof setTimeout> | null = null;
+  const calistir = (is: () => void) => {
+    bekleyen = null;
+    son = Date.now();
+    is();
+  };
+  return {
+    iste: (is) => {
+      if (bekleyen) return;
+      const kalan = son + araMs - Date.now();
+      if (kalan <= 0) calistir(is);
+      else bekleyen = setTimeout(() => calistir(is), kalan);
+    },
+    birak: () => {
+      if (bekleyen) clearTimeout(bekleyen);
+      bekleyen = null;
+    },
+  };
+}
+
+/**
  * Sözlük eskidi mi (KP-48a): sunucu bir olayı telefonun sözlüğünde olmayan bir ürünle eşledi (sayım sürerken bilinmeyen barkod
  * bir ürüne bağlandı ya da yeni ürün eklendi), telefonun "bilinmeyen" diye çizdiği kod ürünle yazıldı ya da telefonun tanıdığı
  * kod sunucuda bilinmeyen kaldı (barkod üründen alındı). Öyleyse telefon sözlüğü koşullu (ETag) yeniden ister: değişmediyse 304.
@@ -125,4 +151,13 @@ export function sozlukEskidiMi(
     if (x.durum === "bilinmeyen" && yerel) return true;
   }
   return false;
+}
+
+/**
+ * Sunucunun sayılanlar özetine göre sözlük eskidi mi: özette sözlüğün bilmediği bir ürün var ya da özetin bilinmeyen dediği kodu
+ * sözlük tanıyor (ürün sonradan tanıtıldı ve bekleyen okutma ona bağlandı ya da barkod üründen alındı)
+ */
+export function sozlukToplamlaraGoreEskiMi(sozluk: SayimSozlugu | null, urunler: readonly { urunId: number }[], bilinmeyenler: readonly { barkod: string }[]): boolean {
+  if (!sozluk) return false;
+  return urunler.some((x) => !sozluk.urun(x.urunId)) || bilinmeyenler.some((x) => sozluk.bul(x.barkod) !== null);
 }

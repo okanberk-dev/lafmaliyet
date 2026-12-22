@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { UrunArsivDugmesi } from "@/components/magaza/urun-arsiv";
+import { UrunEslesmesi } from "@/components/magaza/urun-eslesmesi";
 import { UrunFormu } from "@/components/magaza/urun-formu";
 import { DurumRozeti, Fiyat, StokBilgisi, type Bicim } from "@/components/magaza/urun-parcalari";
 import { Uyari } from "@/components/magaza/sayim-bitir";
@@ -89,6 +90,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
       />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
+          <UrunEslesmesi id={urun.id} dil={b.dil} />
           {urun.arsivlendi ? <Uyari ton="warn">{m.arsivdeAciklama}</Uyari> : null}
           <section className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-card bg-surface p-4 ring-1 ring-line" data-urun-ozeti="">
             <div className="flex flex-col gap-1">

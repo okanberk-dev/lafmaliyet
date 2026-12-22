@@ -515,11 +515,12 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     // Müdür bilinmeyen barkodu yeni ürüne bağlar (KP-20 kataloğu)
     const k = await import("../src/server/perakende/katalog");
     const yeniUrun = (await k.urunOlustur(kisi.ana, "mombasa", { ad: "New Arrival Throw", barkod: kod, fiyat: 500_00 })).urun.id;
+    // Ürün tanıtılmadan okutulan olay da ona bağlandı (Bekleyen barkod): toplam üç
     const iki = [olay(kod), olay(kod)];
     const r2 = await gonder({ ...zarf(kisi.mombasaMuduru, ac.id, iki), sube: "mombasa" });
     const y2 = r2.govde as unknown as SayimOlayYaniti;
     assert.deepEqual(y2.sonuclar.map((x) => [x.durum, x.urunId]), [["yazildi", yeniUrun], ["yazildi", yeniUrun]], "telefon sözlüğünde olmayan ürünü yanıttan görür");
-    assert.deepEqual(y2.urunler, [{ urunId: yeniUrun, sayilan: 2 }]);
+    assert.deepEqual(y2.urunler, [{ urunId: yeniUrun, sayilan: 3 }]);
     const sonra = await sozlukAl("mombasa", { "if-none-match": once! });
     assert.equal(sonra.durum, 200, "sözlük değişti: telefonun koşullu isteği yeni sözlüğü alır");
     assert.ok((sonra.govde as { urunler: unknown[][] }).urunler.some((x) => x[0] === yeniUrun && x[2] === "New Arrival Throw"));

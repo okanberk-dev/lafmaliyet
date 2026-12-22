@@ -79,13 +79,15 @@ bugünkü gibi kalır.
 
 ### Bilinmeyen barkod
 
-Katalogda olmayan barkod bugünkü gibi **yazılır** (sayımda sonradan ürüne bağlanabilir; fişte Tamamla'yı durdurur). Kamera
+Katalogda olmayan barkod bugünkü gibi **yazılır** (ürün sonradan tanıtılınca okutma kendiliğinden ona bağlanır:
+[MAGAZA-STOK.md](MAGAZA-STOK.md) › Bekleyen barkod; o zamana kadar fişte Tamamla'yı durdurur). Kamera
 bunu başarı gibi göstermez: hata sesi ve uzun titreşim, satır "Bilinmeyen barkod" işaretli, sonuç satırında ne yapılacağı
 yazar:
 
-- Sayımda: "{barkod} katalogda yok. Yine de sayıldı; yanlış okutulduysa geri alın".
-- Mal kabul, stok çıkışı ve depo transferinde: "{barkod} katalogda yok. Bu satır dururken belge tamamlanamaz: ürünü ekleyin ya da
-  okutmayı geri alın".
+- Sayımda: "{barkod} katalogda yok. Yine de sayıldı: ürün eklenince kendiliğinden eşleşir; yanlış okutulduysa
+  geri alın".
+- Mal kabul, stok çıkışı ve depo transferinde: "{barkod} katalogda yok. Bu satır dururken belge tamamlanamaz: ürün
+  eklenince kendiliğinden eşleşir; yanlış okutulduysa geri alın".
 - Fişte arşivdeki ürün: "{ürün} arşivde. Bu satır dururken belge tamamlanamaz", satır "Arşivde" işaretli.
 
 Ekranın yazmadığı okutma (sayımda metreyle ya da kiloyla satılan ürün, okutmaya kapanmış belge) pencerede bugünkü

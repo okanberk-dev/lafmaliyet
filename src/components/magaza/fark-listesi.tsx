@@ -10,6 +10,8 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import type { FarkListesi as FarkListesiVerisi, FarkSatiri } from "@/server/perakende/stok-belgesi";
 
+import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
+
 /*
  * Fark listesi (KP-48b; yalnız `stok.onay`, incelemeden sonra): ürün (ad, nitelik, barkod), sayılan, beklenen, fark. Süzgeçler,
  * arama ve sayfalar sunucuda (adres: ?suzgec=&ara=&sayfa=): 12.000 satırlık sayımda da sayfaya en çok 50 satır gelir, telefon
@@ -20,7 +22,7 @@ import type { FarkListesi as FarkListesiVerisi, FarkSatiri } from "@/server/pera
  * personelin ekranı değersiz haliyle aynı
  */
 
-export function FarkListesi({ liste, dil, yol, para }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi }) {
+export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean }) {
   const om = onayMetinleri(dil);
   const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para } : null;
   const s = (n: number) => sayiYaz(n, dil);
@@ -105,7 +107,7 @@ export function FarkListesi({ liste, dil, yol, para }: { liste: FarkListesiVeris
       </form>
 
       {liste.suzgec === "bilinmeyen" ? (
-        <Bilinmeyenler liste={liste} om={om} s={s} />
+        <Bilinmeyenler liste={liste} om={om} s={s} ekleDili={urunEkle ? dil : null} />
       ) : liste.satirlar.length === 0 ? (
         <p className="rounded-card bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{liste.ara ? om.bosArama : om.bos}</p>
       ) : (
@@ -268,16 +270,18 @@ function Kutu({ deger, ad, veri, ton }: { deger: string; ad: string; veri: strin
   );
 }
 
-function Bilinmeyenler({ liste, om, s }: { liste: FarkListesiVerisi; om: OnayMetinleri; s: (n: number) => string }) {
+/** `ekleDili`: katalog.yonet sahibinde "Ürün ekle" bağlantısının dili, yoksa null */
+function Bilinmeyenler({ liste, om, s, ekleDili }: { liste: FarkListesiVerisi; om: OnayMetinleri; s: (n: number) => string; ekleDili: SubeDili | null }) {
   if (!liste.bilinmeyenler.length) return <p className="rounded-card bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{liste.ara ? om.bosArama : om.bos}</p>;
   return (
     <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-bilinmeyenler="">
       {liste.bilinmeyenler.map((x) => (
-        <li key={x.barkod} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+        <li key={x.barkod} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
           <span className="min-w-0 flex-1 font-medium break-all text-ink">{x.barkod}</span>
           <span className="shrink-0 text-ink-mute tabular-nums">
             {om.sayilan}: {s(x.sayilan)} · {om.okutma}: {s(x.okutma)}
           </span>
+          {ekleDili ? <UrunEkleBaglantisi barkod={x.barkod} dil={ekleDili} /> : null}
         </li>
       ))}
     </ul>

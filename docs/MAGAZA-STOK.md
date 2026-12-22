@@ -29,7 +29,8 @@ bırakır.
 **`magaza_stok_okutmalari`** (okutma olayı): kimlik istemcinin ürettiği uuid ve birincil anahtar (iki kez gelen olay bir kez
 yazılır), belge, ürün (perakende ürününe `restrict` bağ; bilinmeyen barkodda boş), ham ve normalleştirilmiş barkod, adet (sıfır
 olamaz, eksi yalnız geri almada), geri alınan olay, bölüm, not, kişi ve adı, cihaz ve adı, olayın anı (cihazın saat farkı
-düzeltilmiş), cihazın gönderdiği an, varış anı, geç gelen işareti. Olay silinmez: elle düzeltme ve geri alma, geri alınan olayın
+düzeltilmiş), cihazın gönderdiği an, varış anı, geç gelen işareti, ürüne sonradan bağlandığı an (`baglandi_at`, göç 0151,
+yalnız ekleme; §4 › Bekleyen barkod). Olay silinmez: elle düzeltme ve geri alma, geri alınan olayın
 eksi eşini yazar.
 
 **`magaza_stok_belge_satirlari`** (belgenin satırı, belge ve ürün başına): sayılan (olayların toplamı), ilk okutma (t*: geri
@@ -109,8 +110,8 @@ yeteneklerin özeti:
   barkodlu ürünü eşlenmez): önce tam eşitlik, yoksa aynı barkodun başka yazımı (12 haneli UPC-A ↔ 13 hane, 14 haneli koli
   kodu, UPC-E ↔ UPC-A; [BARKOD.md](BARKOD.md) › Aynı barkodun başka yazımı) yalnız tek ürün çıkarsa. İki ürün çıkarsa ya da
   hiçbiri bulunmazsa olay ürünsüz yazılır (bilinmeyen barkod); okunan ham kod olduğu gibi saklanır; sayımda bitişi durdurmaz (belgede listelenir),
-  mal kabulde ve çıkışta tamamlamayı durdurur (o adet stoğa giremezdi): ürün kataloğa eklenip yeniden okutulur ya da okutma geri
-  alınır.
+  mal kabulde ve çıkışta tamamlamayı durdurur (o adet stoğa giremezdi). Ürün kataloğa eklenince ya da barkodu tanıtılınca okutma
+  kendiliğinden eşleşir, yeniden okutulmaz (aşağıda, Bekleyen barkod); yanlış okutulduysa geri alınır.
 - **Arşivdeki ürün** (kasada satılmayan) sayımda eşlenir ve sayılır (rafta durduğu bilgidir; kasa karşılığı yoksa satırı "kasada
   yok" işaretler, yetkili geri çeker ya da onaylar); mal kabulde ve çıkışta tamamlamayı durdurur.
 - Metre ve kilo gibi kesirli birimli ürün belgeye girmez: olay başına "Bu ürün adetle sayılmıyor…" ile reddedilir, gönderimin
@@ -132,6 +133,42 @@ yeteneklerin özeti:
 yetkili geri çeker, sayım şubeyi bırakır ve yeni sayım açılır (test: "kasada karşılığı olmayan ürünlü belge şubeyi
 kilitlemez").
 
+### Bekleyen barkod
+
+Katalogda olmayan barkodla yazılmış okutma ürününü bekler. Ürün sonradan tanıtılınca (yeni ürün, ürünün Barkod alanı ya da satış
+birimi, içe aktarma) okutma **aynı işlemde** ona bağlanır; yeniden okutmak gerekmez. Eşleme okutmanınkidir (`barkodlariEsle`: tam
+eşitlik, yoksa tek ürüne çıkan başka yazım), yalnız aynı şubede.
+
+| Belgenin durumu | Ürün tanıtılınca |
+| --- | --- |
+| sayılıyor, taslak | okutma ürüne bağlanır; mal kabulde ve çıkışta Tamamla'nın engeli kalkar |
+| kasada, incelemede | bağlanır; geç okutmanın yolu işler (`bitmisSayimiYenile`): satırlar yeniden kurulur, belge yeni sürümle kasaya döner, kasanın farkı silinir; sınır ya da birim engeli varsa sayım yeniden okutmaya açılır |
+| onaylandı, uygulandı | dokunulmaz; ürünü tanıtan kişiye kodun hangi belgede kaldığı ve stoğa girmediği yazılır |
+| iptal, geri çekildi | dokunulmaz, söylenmez |
+
+- Okutmanın yalnız ürünü ve `baglandi_at`'i değişir: adet, an, barkod, kişi, cihaz ve "geç gelen" işareti aynı kalır. Okutma ile
+  geri alması birlikte bağlanır; okutmalarının hepsi geri alınmış kod bitmiş sayımı kasaya geri göndermez.
+- **Bekler:** metre ve kilo gibi adetle satılmayan ürünün okutması (birim adede çevrilince bağlanır) ve ürünün belgedeki toplamını
+  1.000.000'un üstüne çıkaracak kod. Birim yüzünden bekleyen kod, ürünü kaydedene ve içe aktarana nedeniyle söylenir: okutma geri
+  alınır ya da yanlışsa birim düzeltilir.
+- **Elle adet düzeltmesi** okutmanın bugünkü ürününde kalır: barkodu bu arada üründen alınmış ya da başka ürüne geçmiş olsa da
+  (bitmiş sayımda okutmalar barkodla taşınmaz). Yalnız ürününü bekleyen okutma barkoduyla yeniden eşlenir.
+- **Yanlış tanıtma:** barkod üründen alınır ya da başka ürüne geçerse, okutmaya açık belgede sonradan bağlanmış okutmalar yeni
+  sahibine geçer ya da yeniden bekler. Okutulurken eşleşmiş okutmaya dokunulmaz. İçe aktarma geri alınınca eklediği ürünün stok
+  kullanımı yalnız böyle okutmalarsa ve belgeleri hâlâ okutmaya açıksa okutmalar yeniden bekler, ürün arşivlenir (önizleme aynı
+  kararı verir); başka kullanımı olan ürün bugünkü gibi atlanır.
+- **Son eşleme:** Bitir ve Tamamla kendi belgesinin bekleyenlerini denetimlerinden önce bir kez daha eşler (Tamamla'nın önizlemesi
+  de aynı sonucu gösterir); arşivdeki ürüne burada bağlanmaz, geri alınan içe aktarmanın ürünü stoğa girmez.
+- **Sonuç:** ürünün sayfasında ve içe aktarmanın sonucunda "Bekleyen 12 okutma 2 belgede bu ürüne eşleşti" (şubenin dilinde).
+  İşlem geçmişine belge başına bir satır: "Bekleyen okutmalar ürüne eşleşti" ya da "Eşleşen okutmalar yeniden bekliyor". Hiçbir
+  cümlede beklenen, stok ve maliyet yoktur. Bekleyen yoksa yanıt ve ekran aynıdır.
+- **Ürün ekle:** belgenin bilinmeyen barkod satırında kataloğu yönetebilen kişiye barkodu dolu yeni ürün formu.
+- **Kilit sırası** her yolda: şube (paylaşımlı) → açık belgeler (kimlik sırasıyla) → ürünler → sürümün danışma kilidi. Tanıtma,
+  bekleyen olmasa da açık belgeleri ürün satırından önce kilitler: o anda yazılan okutma kaçmaz. Barkodu ve birimi değiştirmeyen
+  kayıt (ör. fiyat) belge kilitlemez. Yazılacak ürün satırı `for no key update` ile kilitlenir (`URUN_KILIDI`): `for update`
+  olsaydı kasadaki sayımın satırlarını yeniden kuran tanıtma ile başka ürünün fiyatını yazan işlem birbirini kilitlerdi. İçe
+  aktarmayı geri alma şubeyi `for no key update` ile kilitler: o sırada belge açılmaz ve okutma yazılmaz, stok kullanımı kesindir.
+
 ## 5. Veri katmanı ve eylemler
 
 `src/server/perakende/stok-belgesi.ts` (yalnız sunucu): `belgeAc`, `okutmalariYaz`, `adetDuzelt`, `sayimiBitir`,
@@ -147,7 +184,7 @@ ikincisi birincinin sonucunu görür), sürüm en son alınır, işlem geçmişi
 açıldı", "Mal kabul açıldı", "Stok çıkışı açıldı", "Stok sayımı bitirildi", "Mal kabul tamamlandı", "Stok çıkışı tamamlandı",
 "Stok sayımına devam edildi", "Stok sayımı açılış sayımına çevrildi", "Stok sayımı onaylandı", "Stok belgesi iptal edildi", "Stok belgesi geri çekildi", "Stok
 sayımına geç okutma geldi", "Stok sayımı yeniden okutmaya açıldı", "Kapalı stok belgesine okutma geldi", "Okutmanın anı
-belgeden önceydi"; kasanınkiler "AsilPOS" adıyla.
+belgeden önceydi", "Bekleyen okutmalar ürüne eşleşti", "Eşleşen okutmalar yeniden bekliyor"; kasanınkiler "AsilPOS" adıyla.
 
 Sunucu eylemleri `src/server/actions/stok-belgesi.ts`: ince sarmalayıcı, kapı `requireCan("stok.say")` ya da
 `requireCan("stok.onay")`, `attempt` ile doğal hata. Telefonun sabit sözleşmeli okutma ucu KP-48a'da.
@@ -405,7 +442,9 @@ Sözlük sayım açılınca bir kez iner ve telefonda saklanır (ETag ile; deği
 eşleşmeyen barkod "bilinmeyen" görünür ve yine olay olarak gönderilir. Sözlükte arşivdeki ürün de var (rafta kalmış olabilir).
 Sayım sürerken sözlük eskiyebilir (müdür bilinmeyen barkodu yeni ürüne bağlar): yanıt telefonun sözlüğünde olmayan bir `urunId`
 söylerse, "bilinmeyen" diye çizilen kod ürünle yazılırsa ya da tanınan kod sunucuda bilinmeyen kalırsa (`sozlukEskidiMi`) sözlük
-ETag ile yeniden istenir (en sık 30 sn'de bir); satır ve sayılanlar ürünün adıyla görünür.
+ETag ile yeniden istenir (en sık 30 sn'de bir); satır ve sayılanlar ürünün adıyla görünür. Belgenin okunan özeti sözlüğün
+bilmediği bir ürün söylerse de (`sozlukToplamlaraGoreEskiMi`: bekleyen okutma ürüne bağlandı) aynısı olur; ekrana geri dönünce
+özet yeniden okunur.
 Sözlük sunucunun kuralıyla eşler (`okutmaBarkodu`, sonra `denkBul`): önce tam eşitlik, yoksa aynı barkodun başka yazımı
 (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E ↔ UPC-A) yalnız tek ürün çıkarsa; iki ürün çıkarsa "bilinmeyen".
 Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
@@ -621,7 +660,7 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
   engellemez ("Yine de aç"; `ayniBelgeNoluMalKabuller`; numara yalnız harf ve rakamlarıyla karşılaştırılır, büyük küçük harf
   duyarsız).
 - **Tamamla:** mal kabulde `stok.say` (sayan tamamlar), stok çıkışında `stok.onay` (personel açar ve okutur, yetkili tamamlar).
-  Bilinmeyen barkodlu okutma ya da arşivdeki ürün varsa Tamamla durur ve nedeni yazılır (`tamamlamaEngelleri`; ekran da aynı
+  Bilinmeyen barkodlu okutma (ürün tanıtılınca kendiliğinden eşleşir, §4 › Bekleyen barkod) ya da arşivdeki ürün varsa Tamamla durur ve nedeni yazılır (`tamamlamaEngelleri`; ekran da aynı
   kuralla gösterir); hiç ürün yoksa, satır sınırı aşılırsa ya da adetle sayılmayan ürün varsa da tamamlanmaz. Pencere özeti (ürün, adet) ve "Tamamlanan mal kabul kasaya gider; kasa
   uygulamadan önce yetkili geri çekebilir" der; kasanın stok desteği yoksa uyarısı da orada.
 - **Geç gelen okutma:** Tamamla belgeyi kapatır; sonradan gelen okutma `belge_kapali` ile reddedilir, belgeye yazılmaz (sayımdan
@@ -754,7 +793,8 @@ sorunlu; nedeni kodla, metni şubenin dilinde, satır başına en çok 5 neden.
 
 - Barkod sayım ekranıyla aynı normalleştirmeyle ve aynı kuralla eşlenir (arşivdeki ürün de; tam tutmazsa aynı barkodun başka
   yazımı yalnız tek ürün çıkarsa). Katalogda yoksa sorun: "Unknown barcode: not in
-  this shop's catalogue" (stok kodunda "Unknown SKU…"). Tablo programının sayıya çevirdiği kod (bilimsel gösterim) ve 80
+  this shop's catalogue" (stok kodunda "Unknown SKU…"); satır yazılmaz ve beklemez. Ürün eklendikten sonra aynı dosya yeniden
+  yüklenince yalnız eksik kalan satırlar yazılır. Tablo programının sayıya çevirdiği kod (bilimsel gösterim) ve 80
   karakterden uzun barkod sorun.
 - Adetle sayılmayan ürün (metre, kilo) sorun.
 - Adet tam sayı: kesirli ("2.5", "2,5"), eksi, binlik ayırıcılı ("1,200": belirsiz) ve metin sorun; `0` uyarı ve yazılmaz
