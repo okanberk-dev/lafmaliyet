@@ -16,6 +16,7 @@
 // Kullanım:
 //   TEST_DATABASE_URL=postgres://localhost/laffogato_test npm run test:db
 //   TEST_DATABASE_URL=… npm run test:db -- tests/asilpos-db.test.ts tests/asilpos-kasa-db.test.ts
+//   TEST_DATABASE_URL=… npm run test:db -- --parca=2/4   # dosyaların dörtte biri; CI'da her parça kendi Postgres'inde
 // Yalnız bu bilgisayardaki sunucu (localhost) kabul edilir: testler tablo boşaltır, geçici veritabanı açıp siler.
 
 import { spawn } from "node:child_process";
@@ -38,6 +39,17 @@ export function dbTestFiles(dir = "tests"): { file: string; env: string[] }[] {
     .sort()
     .map((f) => ({ file: join(dir, f), env: dbEnvNames(readFileSync(join(dir, f), "utf8")) }))
     .filter((x) => x.env.length > 0);
+}
+
+/**
+ * `--parca=k/n`: listenin k. parçası (sırayla dağıtılır; parçalar birlikte bütün dosyalar, ortak dosyaları yok). Biçim bozuksa
+ * null: yanlış yazılan parça sessizce az test koşmasın
+ */
+export function parcaSec<T>(liste: readonly T[], parca: string): T[] | null {
+  const m = /^(\d+)\/(\d+)$/.exec(parca);
+  const [k, n] = m ? [Number(m[1]), Number(m[2])] : [0, 0];
+  if (n < 1 || k < 1 || k > n) return null;
+  return liste.filter((_, i) => i % n === k - 1);
 }
 
 /** Adres bu bilgisayardaki bir sunucu mu (testler tablo boşaltır, tarayıcı denemeleri ve ölçüm betikleri deneme verisi yazıp
@@ -113,8 +125,14 @@ async function main(): Promise<number> {
     return 1;
   }
   const all = dbTestFiles();
-  const asked = process.argv.slice(2);
-  const files = asked.length ? all.filter((x) => asked.some((a) => x.file === a || x.file.endsWith(`/${a}`) || x.file === join("tests", a))) : all;
+  const parca = process.argv.slice(2).find((a) => a.startsWith("--parca"));
+  const asked = process.argv.slice(2).filter((a) => a !== parca);
+  const secilen = asked.length ? all.filter((x) => asked.some((a) => x.file === a || x.file.endsWith(`/${a}`) || x.file === join("tests", a))) : all;
+  const files = parca ? parcaSec(secilen, parca.replace(/^--parca=?/, "")) : secilen;
+  if (!files) {
+    console.error(`Parça anlaşılamadı: ${parca} (örnek: --parca=2/4)`);
+    return 1;
+  }
   if (!files.length) {
     console.error("Koşacak veritabanı testi bulunamadı.");
     return 1;
