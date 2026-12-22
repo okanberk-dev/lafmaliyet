@@ -23,6 +23,9 @@ export const TOPLU_EN_COK = 5000;
 export const ONIZLEME_SATIRI = 50;
 /** Ürün bul ekranında oturumda tutulan son okutulanlar */
 export const SON_OKUTULANLAR_EN_COK = 10;
+/** Ürün bul'un ad aramasında gösterilen ürün ve aramanın en az harfi */
+export const ADLA_EN_COK = 20;
+export const ADLA_EN_AZ = 2;
 /** Ürün sayfasında gösterilen işlem geçmişi satırı ve aynı grubun çeşidi */
 export const GECMIS_SATIRI = 50;
 export const CESIT_EN_COK = 60;
@@ -239,7 +242,7 @@ export interface KategoriAgaci {
 
 /**
  * Kategori yollarından ağaç: her düğümün sayısı kendisinin ve altının toplamı. Girdi yol başına ürün sayısı (veri katmanının
- * `group by kategori_yolu`'su); seviyeler " > " ile. Düğümler ada göre (büyük küçük harf duyarsız) sıralı
+ * `group by kategori_yolu`'su); seviyeler " > " ile. Düğümler ada göre (Türkçe harmanlama, büyük küçük harf duyarsız) sıralı
  */
 export function kategoriAgaciKur(satirlar: readonly { yol: string | null; n: number }[]): KategoriAgaci {
   const kokler: KategoriDugumu[] = [];
@@ -265,7 +268,7 @@ export function kategoriAgaciKur(satirlar: readonly { yol: string | null; n: num
     }
   }
   const sirala = (l: KategoriDugumu[]) => {
-    l.sort((a, b) => a.ad.localeCompare(b.ad, "en", { sensitivity: "base" }) || (a.ad < b.ad ? -1 : a.ad > b.ad ? 1 : 0));
+    l.sort((a, b) => a.ad.localeCompare(b.ad, "tr", { sensitivity: "base" }) || (a.ad < b.ad ? -1 : a.ad > b.ad ? 1 : 0));
     for (const d of l) sirala(d.cocuklar);
   };
   sirala(kokler);

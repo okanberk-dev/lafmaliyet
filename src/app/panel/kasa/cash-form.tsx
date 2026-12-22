@@ -36,6 +36,7 @@ import {
   revenueWord,
 } from "@/lib/cash-report";
 import type { ParaBicimi } from "@/lib/format";
+import { GIZLENEN_ODEMELER, gizliOdemeler, onlineEtiketi, TUM_ODEME_ALANLARI, tutarliOdemeler, zKatiOzeti, type GizlenenOdeme, type OdemeAlanlari } from "@/lib/kasa-alanlari";
 import { asilposDiffs } from "@/lib/asilpos/diffs";
 import { staffAutoNote, staffPhotoDiffs } from "@/lib/asilpos/foto";
 import { BLIND_COUNT_TEXT, countNeedsReason, countReasonError, type BlindCountLock } from "@/lib/kor-sayim";
@@ -498,6 +499,7 @@ export function CashForm({
   asilposAuto = false,
   asilposPhotoLabel,
   dayPhotoCard = false,
+  odemeler = TUM_ODEME_ALANLARI,
   branchId = null,
   blindCount = null,
   handoverAdmins = [],
@@ -584,6 +586,11 @@ export function CashForm({
    */
   dayPhotoCard?: boolean;
   /**
+   * Şubenin ülkesine bağlı ödeme alanları (src/lib/kasa-alanlari.ts): yurt dışı şubesinde "Yemek kartı" ve "Online"
+   * çizilmez. Gizli alanda tutar varsa (kayıtlı rapor, AsilPOS'un gün sonu, taslak) alan yine çizilir. Yoksa Türkiye'ninki
+   */
+  odemeler?: OdemeAlanlari;
+  /**
    * Kör sayım (Tuzla; src/lib/kor-sayim.ts, docs/KASA-RAPORU.md › Kör sayım): personelde ve bu günde geçerliyse verilir;
    * `lock` geçerli sayım (yoksa null). Sayım kilitlenmeden olması gereken ve kasa farkı çizilmez, rapor gönderilmez;
    * kilitli sayım salt okunur, "Sayımı değiştir" nedeniyle yeni sayım yazar (yöneticiye görünür). Yöneticide verilmez
@@ -644,6 +651,8 @@ export function CashForm({
   const [asilposCompared, setAsilposCompared] = useState(asilpos !== null && report === null && initial !== null);
   // "Gün içinde kasaya giren" çoğu gün yok: alan tutarı varken, AsilPOS'tan dolunca ya da "Kasaya giren ekle"yle görünür
   const [cashInOpen, setCashInOpen] = useState(false);
+  // Ülkenin formunda olmayan ama tutarı olduğu için çizilen ödeme alanları (src/lib/kasa-alanlari.ts)
+  const [acilanOdemeler, setAcilanOdemeler] = useState<GizlenenOdeme[]>([]);
   // "Kasayı sayan" tek satır ("… (siz) · Değiştir"); Değiştir'e basınca seçici
   const [counterOpen, setCounterOpen] = useState(false);
   // Fark varken not boşsa ilk gönderim nota götürür (bir kez); ikinci basış notsuz gönderir (not zorunlu değil)
@@ -1715,6 +1724,10 @@ export function CashForm({
       return [`${LABELS[k]} ${n === null ? raw : money(n)}`];
     })
     .join(" · ");
+  // Ülkenin sormadığı ödeme alanı yalnız tutarı ya da işareti varken çizilir; bir kez çizilen alan silinirken kaybolmaz
+  const tutarli = [...new Set([...tutarliOdemeler(report, initial, values), ...GIZLENEN_ODEMELER.filter((k) => okcMarked(k))])];
+  if (tutarli.some((k) => !acilanOdemeler.includes(k))) setAcilanOdemeler([...new Set([...acilanOdemeler, ...tutarli])]);
+  const gizli = gizliOdemeler(odemeler, [...acilanOdemeler, ...tutarli]);
   const zNoField = (
     <Field key="zNo" label={labelOf("zNo", "Z no")} htmlFor={fid("zNo")} hint={hintOf("zNo", isLate ? "zorunlu" : undefined)} error={errors.zNo}>
       <Input
@@ -1835,10 +1848,10 @@ export function CashForm({
             {isLate ? zNoField : null}
             {field("cash", "Nakit")}
             {field("card", "Kredi / banka kartı")}
-            <Fold label="Diğer ödemeler ve Z ayrıntısı" summary={zSummary || (mobilPara ? "yemek kartı, online, mobil para, indirim, fiş sayısı" : "yemek kartı, online, indirim, fiş sayısı")} attention={zAttention}>
+            <Fold label="Diğer ödemeler ve Z ayrıntısı" summary={zSummary || zKatiOzeti(gizli, mobilPara)} attention={zAttention}>
               {isLate ? null : zNoField}
-              {field("mealCard", "Yemek kartı")}
-              {field("online", "Online (Yemeksepeti, Getir…)")}
+              {gizli.includes("mealCard") ? null : field("mealCard", "Yemek kartı")}
+              {gizli.includes("online") ? null : field("online", onlineEtiketi(odemeler))}
               {field("other", "Diğer (havale, cari…)")}
               {/* Mobil para (Kenya): Diğer'in içindeki M-Pesa payı; raporda ve e-postada Diğer'den ayrı satır. İpucu yer
                   tutucuda (katın alanlarında ayrı ipucu satırı yok) */}
@@ -2018,6 +2031,7 @@ export function CashForm({
           values={values}
           field={field}
           textField={textField}
+          yemekKarti={!gizli.includes("okcMealCard")}
           marked={(k) => okcMarked(k)}
           failed={(k) => Boolean(errors[k])}
           posPrompt={

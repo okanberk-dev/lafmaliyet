@@ -1,6 +1,6 @@
 import { BriefcaseBusiness, CalendarCheck, Info } from "lucide-react";
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { cloneElement, isValidElement, type ReactNode, Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import type { BranchRow } from "@/lib/branches";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { hasModpos, modposNames } from "@/lib/modpos/kapsam";
-import { ekranTipteAcik, type SubeTipi, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
+import { ekranTipteAcik, isYeriMetni, type SubeTipi, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { type CurrentUser, requireUser } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -132,6 +132,15 @@ async function StaffHelpContent() {
   );
 }
 
+/** Kafe için yazılmış cevap, mağazanın sözcüğüyle (Kasa raporu ekranının düğmeleri gibi: "Mağaza kapalıydı"; isYeriMetni) */
+function isYeriyle(n: ReactNode, isTuru: string | null | undefined): ReactNode {
+  if (typeof n === "string") return isYeriMetni(n, isTuru);
+  if (Array.isArray(n)) return n.map((x) => isYeriyle(x, isTuru));
+  if (!isValidElement<{ children?: ReactNode }>(n) || n.props.children === undefined) return n;
+  const ic = n.props.children;
+  return cloneElement(n, undefined, ...(Array.isArray(ic) ? ic : [ic]).map((x) => isYeriyle(x, isTuru)));
+}
+
 /**
  * Mağazada: mağazanın Yardım'ı. Türkiye mağazasında kasa raporunun soruları (yazarkasa, geç rapor, istekler) mağazanın
  * kendi metninde yok; onlar altına eklenir, müdürün ek kartı da. Bütün şubeleri gören yönetici personelin gördüğünü okur
@@ -143,7 +152,7 @@ async function StaffShopHelp({ me, sube, sinirli }: { me: CurrentUser; sube: Bra
   const kasaAcik = ekranAcik(sube, sube.currency);
   const kasa = kasaOf([sube], sube);
   const kasaSorulari = staffHelpFor((href) => href.startsWith("/panel/kasa") && kasaAcik(href)).groups
-    .map((g) => ({ ...g, items: g.items.filter((f) => STAFF_FAQ_EKRANI[f.id]).map((f) => ({ ...f, a: forKasa(f.a, kasa) })) }))
+    .map((g) => ({ ...g, items: g.items.filter((f) => STAFF_FAQ_EKRANI[f.id]).map((f) => ({ ...f, q: isYeriMetni(f.q, sube.businessType), a: isYeriyle(forKasa(f.a, kasa), sube.businessType) })) }))
     .filter((g) => g.items.length > 0);
   const mudurKarti = rol !== "staff" && kasaAcik("/panel/kasa");
   const acik = magazadaAcik(rol, sube, kisi);

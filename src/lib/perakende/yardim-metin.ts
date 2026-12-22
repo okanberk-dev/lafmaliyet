@@ -373,7 +373,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "urun-bul": {
         s: "Raftaki ürünün fiyatı ve stoğu",
-        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun ya da barkodunu ya da stok kodunu yazıp **Bul**'a basın: fiyatı, öbür renk ve ebatları ve kasanın son bildirdiği stok çıkar. Stok o andan sonraki satışları saymaz. Sayım sürerken sayılan ürünün stoğu gizlidir. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
+        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun, barkodunu ya da stok kodunu yazıp **Bul**'a basın ya da **Adıyla ara** kutusuna adını ya da rengini yazın (en az 2 harf). Fiyatı, öbür renk ve ebatları ve kasanın son bildirdiği stok çıkar. Stok o andan sonraki satışları saymaz. Sayım sürerken sayılan ürünün stoğu gizlidir. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
       },
       sayim: {
         s: "Sayım yapmak",
@@ -622,7 +622,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "urun-bul": {
         s: "Checking the price and stock of an item",
-        c: `Open **Find product** and scan the item, or type its barcode or SKU and press **Find**. You see its price, its other colours and sizes, and the stock the till last reported; sales made since then aren't in it. While a count is running, the stock of the products being counted is hidden. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
+        c: `Open **Find product** and scan the item, type its barcode or SKU and press **Find**, or type its name or colour in **Search by name** (at least 2 letters; English words work too). You see its price, its other colours and sizes, and the stock the till last reported; sales made since then aren't in it. While a count is running, the stock of the products being counted is hidden. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
       },
       sayim: {
         s: "Doing a stock count",
@@ -678,7 +678,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       urunler: {
         s: "Adding and editing products",
-        c: "Open **Products** and press **New product**: the name and price are required; add the barcode too, so the till can scan it. **List price** is the price before a discount; leave it empty for no discount. When **On sale** is off the till doesn't sell the item. **Archive** what you no longer sell: it isn't deleted, and **Unarchive** brings it back. Only administrators see and enter the purchase cost.",
+        c: "Open **Products** and press **New product**: the name and price are required; add the barcode too, so the till can scan it. **List price** is the price before a discount; leave it empty for no discount. When **Active** is off the till doesn't sell the item. **Archive** what you no longer sell: it isn't deleted, and **Unarchive** brings it back. Only administrators see and enter the purchase cost.",
       },
       cesitler: {
         s: "Colours and sizes",

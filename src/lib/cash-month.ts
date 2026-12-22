@@ -243,6 +243,10 @@ export function tillOpenedOn(branch: { id: string; openedOn: string | null } | n
  * sayıldığı ilk gün (`froms`, Dataset.asilposSales.froms; yoksa null). `froms` verilirse ayın `asilposDiscounts`'u her
  * kasanın kendi ilk gününden itibarenki satırlarının indirimidir: AsilPOS'un satırları indirimden sonradır, bu indirim satış
  * listesinden bir daha düşülmez (listDiscountOf; hesap sözleşmesi §11).
+ *
+ * `baslangic`: raporun beklendiği ilk gün (src/lib/kasa-gunden-gune.ts raporBaslangici; tek şubenin satırları verilince).
+ * Ondan önceki gün yalnız yedek satırı ya da onay bekleyen geç raporu varsa eksiktir (Kasa raporu'nun listesiyle aynı kural),
+ * kapalı diye de sayılmaz. Rakamlara dokunmaz. Verilmezse ya da null ise sınır yok
  */
 export function tillMonths(
   rows: TillRow[],
@@ -254,6 +258,7 @@ export function tillMonths(
   modposFrom?: string | null,
   openedOn?: TillOpening,
   pos?: { froms: PosFroms | null; tills: readonly string[] },
+  baslangic?: string | null,
 ): TillMonth[] {
   const froms = pos?.froms && Object.keys(pos.froms).length ? pos.froms : null;
   const tillSet = new Set(pos?.tills ?? []);
@@ -315,7 +320,9 @@ export function tillMonths(
     const missing: string[] = [];
     const closed: string[] = [];
     const missFrom = searchFrom === null ? null : searchFrom > from ? searchFrom : from;
-    if (missFrom !== null) for (let d = missFrom; d <= to; d = addDays(d, 1)) if (!have.has(d)) (shut?.has(d) && !sold.has(d) ? closed : missing).push(d);
+    const kayitli = new Set([...fromAsilpos, ...fromModpos]);
+    const beklenir = (d: string) => baslangic == null || d >= baslangic || kayitli.has(d) || waiting?.has(d) === true;
+    if (missFrom !== null) for (let d = missFrom; d <= to; d = addDays(d, 1)) if (!have.has(d) && beklenir(d)) (shut?.has(d) && !sold.has(d) ? closed : missing).push(d);
     const sum = (xs: TillRow[], f: (r: TillRow) => number) => kurus(xs.reduce((a, r) => a + f(r), 0));
     // Ciro = Z toplamı − Z toplamının içindeki ödenmez / ikram (src/lib/cash-revenue.ts; ödenmez ciroya girmez:
     // docs/KASA-RAPORU.md › Ciro ve ödenmez). Ödeme dökümü kanıtlamayan günde Z toplamı olduğu gibi kalır

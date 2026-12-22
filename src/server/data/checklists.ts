@@ -2,7 +2,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, pickFormBranch } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, pickFormBranch, tumuMu } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { adminActor, adminLevel, can } from "@/lib/roles";
 import { groupKontrolDigestBox, kontrolDigestBox, kontrolFactsWithout, ortakListeSubeleri, photoAccess, rangeText, valueText, whoText } from "@/lib/checklists";
@@ -14,6 +14,7 @@ import { logActivity } from "@/server/actions/log";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, gorunmeyenSubeRet, gorunurSubeler, type GorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import * as store from "@/server/checklists/store";
+import { ilkBeklenenGun } from "@/server/cash/rapor-baslangici";
 import { closedMarksOn } from "@/server/closed-days";
 import { cashReportsBetween, firstCashReportDate } from "@/server/data/cash-reports";
 import { getDb, schema as s } from "@/server/db";
@@ -197,7 +198,9 @@ export async function loadKontrolDigest(now: Date = new Date(), scope: BranchSco
   const [lists, reports, first, marks] = await withBranchScope(scope, () =>
     Promise.all([loadChecklistDay(day, "admin", now), cashReportsBetween(day, day), firstCashReportDate(), closedMarksOn(day)]),
   );
-  const cashMissing = !reports.length && first !== null && first <= day;
+  // Tek şubenin e-postasında Bugün'ün kuralı: şubede raporun beklendiği ilk günden önceki gün eksik değil. "Tümü"de ilk rapor
+  const ilk = tumuMu(scope) ? first : await ilkBeklenenGun(scope, first);
+  const cashMissing = !reports.length && ilk !== null && ilk <= day;
   // Onaylı kapalı gün (dalga 10 §2.9), şube şube: kapalı işaretli şubenin hiç açılmamış listeleri, şubede günün izi
   // (kasa raporu, başlamış liste) yoksa eksik sayılmaz; hepsi düşünce kutu yok. Öteki şubenin kapalı günü bu şubenin
   // listelerini düşürmez, öteki şubenin raporu bu şubenin kapalı gününü "açık" yapmaz

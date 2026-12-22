@@ -369,8 +369,8 @@ UPC-A olarak). Ürün kataloğa başka uzunlukta yazılmışsa (ör. 13 hane) pa
   sayım ve mal kabul okutması ürünsüz ("bilinmeyen barkod") yazılır, yanlış ürüne sayım yazılmaz. Ürünler listesinin ve
   Stok özeti'nin araması ikisini birden listeler; kişi seçer.
 - Bu kural sayımda, mal kabul, stok çıkışı ve depo transferi fişinde (telefonun sözlüğü ve sunucu aynı kuralla eşler), dosyadan açılış
-  sayımında, Ürün bul'da, Ürünler'in arama kutusunda ve listesinde, Stok özeti'nin aramasında geçerlidir. Stok kodu araması
-  değişmez: stok kodu yalnız kendisiyle aranır.
+  sayımında, Ürün bul'da, Ürünler'in arama kutusunda ve listesinde, Stok özeti'nin aramasında geçerlidir. Stok kodunun
+  denk biçimi yoktur; Ürün bul'da ve dosyadan açılış sayımında yalnız sondaki noktası sayılmaz (PERAKENDE-KATALOG.md §9.2).
 - Ürün formunda aynı barkodun başka yazımı da çakışmadır (kasanın kuralı: aynı barkod iki ürüne yazılamaz): "Bu barkod bu
   şubede başka bir üründe: Imported UPC Item (0036000291452)". Ürün kendi barkodunu başka yazımına çevirebilir. Okunan kod
   olduğu gibi saklanır (okutma satırında 12 hane 12 hane kalır); katalogdaki barkod değişmez.
