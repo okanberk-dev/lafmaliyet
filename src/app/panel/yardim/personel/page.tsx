@@ -1,6 +1,6 @@
 import { BriefcaseBusiness, CalendarCheck, Info } from "lucide-react";
 import type { Metadata } from "next";
-import { cloneElement, isValidElement, type ReactNode, Suspense } from "react";
+import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import type { BranchRow } from "@/lib/branches";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { hasModpos, modposNames } from "@/lib/modpos/kapsam";
-import { ekranTipteAcik, isYeriMetni, type SubeTipi, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
+import { ekranTipteAcik, type SubeTipi, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { type CurrentUser, requireUser } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -21,7 +21,8 @@ import { HelpFaq, HelpFaqFallback } from "../faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, type KasaHelp } from "../kasa-metni";
 import { MagazaYardim, magazadaAcik, yardimMagazasi } from "../magaza-yardim";
 import { RoutineSteps } from "../routine-steps";
-import { STAFF_FAQ_EKRANI, staffHelpFor, staffPathText } from "./content";
+import { staffHelpFor, staffPathText } from "./content";
+import { magazaKasaSorulari, magazaMudurIsleri } from "./magaza-kasa";
 import { ManagerHelpList } from "./mudur";
 
 export const metadata: Metadata = { title: "Yardım" };
@@ -132,28 +133,17 @@ async function StaffHelpContent() {
   );
 }
 
-/** Kafe için yazılmış cevap, mağazanın sözcüğüyle (Kasa raporu ekranının düğmeleri gibi: "Mağaza kapalıydı"; isYeriMetni) */
-function isYeriyle(n: ReactNode, isTuru: string | null | undefined): ReactNode {
-  if (typeof n === "string") return isYeriMetni(n, isTuru);
-  if (Array.isArray(n)) return n.map((x) => isYeriyle(x, isTuru));
-  if (!isValidElement<{ children?: ReactNode }>(n) || n.props.children === undefined) return n;
-  const ic = n.props.children;
-  return cloneElement(n, undefined, ...(Array.isArray(ic) ? ic : [ic]).map((x) => isYeriyle(x, isTuru)));
-}
-
 /**
  * Mağazada: mağazanın Yardım'ı. Türkiye mağazasında kasa raporunun soruları (yazarkasa, geç rapor, istekler) mağazanın
- * kendi metninde yok; onlar altına eklenir, müdürün ek kartı da. Bütün şubeleri gören yönetici personelin gördüğünü okur
+ * kendi metninde yok; onlar mağazanın sözcüğüyle (magaza-kasa.tsx) altına eklenir, müdürün ek kartı da. Bütün
+ * şubeleri gören yönetici personelin gördüğünü okur
  */
 async function StaffShopHelp({ me, sube, sinirli }: { me: CurrentUser; sube: BranchRow; sinirli: boolean }) {
   // yönetici-kapsamı: muaf sınırlı yönetici ayrı (sinirli); bütün şubeleri gören personelin sorularını okur
   const rol = me.role === "admin" && !sinirli ? "staff" : me.role;
   const kisi = sinirli ? me : null;
   const kasaAcik = ekranAcik(sube, sube.currency);
-  const kasa = kasaOf([sube], sube);
-  const kasaSorulari = staffHelpFor((href) => href.startsWith("/panel/kasa") && kasaAcik(href)).groups
-    .map((g) => ({ ...g, items: g.items.filter((f) => STAFF_FAQ_EKRANI[f.id]).map((f) => ({ ...f, q: isYeriMetni(f.q, sube.businessType), a: isYeriyle(forKasa(f.a, kasa), sube.businessType) })) }))
-    .filter((g) => g.items.length > 0);
+  const kasaSorulari = magazaKasaSorulari(sube, kasaAcik);
   const mudurKarti = rol !== "staff" && kasaAcik("/panel/kasa");
   const acik = magazadaAcik(rol, sube, kisi);
   return (
@@ -161,7 +151,7 @@ async function StaffShopHelp({ me, sube, sinirli }: { me: CurrentUser; sube: Bra
       {mudurKarti ? (
         <Card>
           <CardHeader icon={<BriefcaseBusiness />} title={sinirli ? "Müdür ne yapar?" : "Müdür olarak"} description="Personelin ekranlarına ek olarak şubede yapılanlar." />
-          <ManagerHelpList acik={acik} />
+          <ManagerHelpList acik={acik} isler={magazaMudurIsleri(sube)} />
         </Card>
       ) : null}
     </MagazaYardim>

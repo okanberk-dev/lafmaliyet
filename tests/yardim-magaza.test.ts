@@ -11,8 +11,15 @@ import { test } from "node:test";
 import { magazadaAcik, magazaMenusu, magazaYardimi, menuAdlari, metniCiz, yardimMagazasi } from "../src/app/panel/yardim/magaza-yardim";
 import { textOf } from "../src/app/panel/yardim/faq-build";
 import type { BranchRow } from "../src/lib/branches";
+import { homeFor } from "../src/lib/roles";
 import type { Role } from "../src/lib/constants";
 import { MAGAZA_YARDIM_METINLERI, magazaYardimMetinleri, YARDIM_ADIMLARI, YARDIM_EKRANLARI, YARDIM_GRUPLARI } from "../src/lib/perakende/yardim-metin";
+import { barkodMetinleri } from "../src/lib/barkod/metin";
+import { magazaKasaSorulari, magazaMudurIsleri } from "../src/app/panel/yardim/personel/magaza-kasa";
+import { MANAGER_HELP } from "../src/app/panel/yardim/personel/mudur";
+import { STAFF_FAQ_GROUPS, staffPathText } from "../src/app/panel/yardim/personel/content";
+import { ICE_GERI_ALMA_GUN } from "../src/lib/perakende/ice-aktarma-dosya";
+import { urunMetinleri } from "../src/lib/perakende/urun-metin";
 import type { SubeDili } from "../src/lib/sube-tipi";
 
 const KOK = join(process.cwd(), "src");
@@ -70,8 +77,8 @@ test("iki dil aynı içerik: boş metin yok, işaretler aynı sayıda, yollar ay
 
 /** Kasanın (AsilPOS) ekranındaki adlar; kasanın dil sözlüğünden (shared/dil), oradaki ad değişince elle güncellenir */
 const KASA_ADLARI: Readonly<Record<SubeDili, readonly string[]>> = {
-  tr: ["Kasa", "Açılış nakdi", "Günü aç", "Farkın nedeni", "Gün sonu (Z)", "Günü kapat", "Kasayı say", "Devredecek nakit", "Günü yeniden aç", "Harcama ekle", "Teslim ekle", "Kasaya giriş", "Kasayı devret", "Ödeme al", "Öbür renk ve ebatlar", "M-Pesa kodu", "İşlemler", "Beklet", "Bekleyen satışlar", "Satışa devam et", "İade"],
-  en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Add expense", "Add cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Resume sale", "Return"],
+  tr: ["Kasa", "Açılış nakdi", "Günü aç", "Farkın nedeni", "Gün sonu (Z)", "Günü kapat", "Kasayı say", "Devredecek nakit", "Günü yeniden aç", "Harcama", "Teslim", "Kasaya giriş", "Kasayı devret", "Ödeme al", "Öbür renk ve ebatlar", "M-Pesa kodu", "İşlemler", "Beklet", "Bekleyen satışlar", "Geri çağır", "İade"],
+  en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
 };
 /** Panelin mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
 const TURKCE_EKRANLAR = ["app/panel/kontrol/tabs.tsx", "app/panel/kontrol/duzenle/templates-client.tsx", "app/panel/kullanicilar/users-client.tsx", "app/panel/vardiya/page.tsx", "app/panel/vardiya/shift-grid.tsx"];
@@ -93,6 +100,8 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
         if (typeof m === "function" && /Metinleri$/.test(k) && k !== "eslesmeMetinleri") gez((m as (dil: string) => unknown)(dil), dil);
         else if (m && typeof m === "object" && "tr" in m && "en" in m) gez((m as Record<SubeDili, unknown>)[dil], dil);
       }
+  // Düğme olmayan metinler: arama sürerken görünen yazı düğme adı diye yazılmaz
+  for (const dil of DILLER) adlar[dil].delete(urunMetinleri(dil).bul);
   const turkce = TURKCE_EKRANLAR.map((d) => readFileSync(join(KOK, d), "utf8")).join("\n");
   const eksik: string[] = [];
   for (const dil of DILLER) {
@@ -101,6 +110,66 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
       for (const [, ad] of s.matchAll(/\*\*([^*]+)\*\*/g)) if (!adlar[dil].has(ad) && !turkce.includes(ad)) eksik.push(`${dil} ${id}: ${ad}`);
   }
   assert.deepEqual(eksik, []);
+});
+
+/** Ekranda yazısı görünmeyen (yalnız simge, en azından telefonda) düğmeler: metin simgeyi de söyler */
+test("yalnız simge olan düğme simgesiyle anlatılır: klavye, kamera, fener, bekleyen satışlar", () => {
+  for (const dil of DILLER) {
+    const b = barkodMetinleri(dil);
+    const cevaplar = Object.entries(MAGAZA_YARDIM_METINLERI[dil].soru).map(([id, v]) => [id, v.c] as const);
+    for (const ad of [b.klavyeAc, b.kameraAc, b.kameraFenerAc, dil === "tr" ? "Bekleyen satışlar" : "Held sales"]) {
+      const gecen = cevaplar.filter(([, c]) => c.includes(`**${ad}**`));
+      assert.ok(gecen.length > 0, `${dil}: ${ad} anlatılmıyor`);
+      for (const [id, c] of gecen)
+        for (const cumle of c.split(/(?<=[.:;]) /).filter((x) => x.includes(`**${ad}**`))) assert.match(cumle, dil === "tr" ? /simge/ : /icon/, `${dil} ${id}: ${ad}`);
+    }
+  }
+});
+
+test("cevaplar ekranın ve kuralın dediğini söyler: elle kod, geri çağırma, giriş ekranı, profil, vergi alanı, geri alma, geç okutma", () => {
+  const { tr, en } = MAGAZA_YARDIM_METINLERI;
+  const urun = { tr: urunMetinleri("tr"), en: urunMetinleri("en") };
+  // Ürün bul: elle yazılan kod Enter ile gider, düğme yalnız ad aramasında
+  for (const [t, m] of [[tr, urun.tr], [en, urun.en]] as const) {
+    assert.match(t.soru["urun-bul"].c, /Enter/);
+    assert.ok(t.soru["urun-bul"].c.includes(`**${m.ara}**`));
+    // Vergi kodu alanı kapalı bölümün içinde: bölümün adı önce geçer
+    const kdv = t.soru["kdv-kenya"].c;
+    assert.ok(kdv.indexOf(`**${m.kra}**`) > 0 && kdv.indexOf(`**${m.kra}**`) < kdv.indexOf(`**${m.vergiKodu}**`));
+    assert.ok(t.soru["ice-aktar"].c.includes(String(ICE_GERI_ALMA_GUN)));
+  }
+  assert.match(en.soru["ice-aktar"].c, /only the latest import/);
+  assert.match(tr.soru["ice-aktar"].c, /yalnız son yükle/);
+  // Yöneticinin giriş ekranı Genel bakış (src/lib/roles.ts homeFor), profil menüsü bilgisayarda sağ üstte (top-actions.tsx)
+  assert.equal(homeFor("admin"), "/panel");
+  for (const rol of ["staff", "manager"] as const) assert.equal(homeFor(rol), "/panel/bugun");
+  assert.match(en.soru.bugun.c, /for staff and managers it opens when you sign in/);
+  assert.match(tr.soru.bugun.c, /personelde ve müdürde girişte/);
+  assert.match(en.soru.hesabim.c, /administrators.*top right/);
+  assert.match(tr.soru.hesabim.c, /yöneticide.*sağ üst/);
+  // Geç gelen okutma sayım onaylanana dek yazılır
+  assert.match(en.soru["sayim-bitir"].c, /until the count is approved/);
+  assert.match(tr.soru["sayim-bitir"].c, /onaylanana dek/);
+});
+
+test("Türkiye mağazası: kasa raporunun soruları ve müdürün kartı mağazanın sözcüğüyle, kafenin işi yok; kafede aynı", () => {
+  const kafeSozu = /(?<!\p{L})kafe|zayi|ikram|karaoke|reçete|Bar ekranı|masa çağrı|siteden/iu;
+  const gruplar = magazaKasaSorulari(TR, () => true);
+  const ids = gruplar.flatMap((g) => g.items.map((f) => f.id));
+  for (const id of ["kasa-aksam", "kasa-gec", "kasa-kapali", "isteklerim"]) assert.ok(ids.includes(id), id);
+  assert.ok(!ids.includes("kasa-fiyatlar"), "mağazanın fiyatı kasaya kendiliğinden gider");
+  for (const g of gruplar) for (const f of g.items) assert.doesNotMatch(`${g.title} ${f.q} ${textOf(f.a, staffPathText)}`, kafeSozu, f.id);
+  const kapali = gruplar.flatMap((g) => g.items).find((f) => f.id === "kasa-kapali")!;
+  assert.match(textOf(kapali.a, staffPathText), /Mağaza kapalıydı/);
+  const isler = magazaMudurIsleri(TR);
+  assert.deepEqual(isler.map((m) => m.href), MANAGER_HELP.map((m) => m.href));
+  for (const m of isler) assert.doesNotMatch(`${m.title} ${textOf(m.body, () => undefined)}`, kafeSozu, m.href);
+  assert.match(textOf(isler[0].body, () => undefined), /mağaza kapalıydı/);
+  // Kafenin metni yerinde
+  assert.match(textOf(STAFF_FAQ_GROUPS[0].items.find((f) => f.id === "kasa-kapali")!.a, staffPathText), /zayi, açılan liste, karaoke/);
+  assert.match(textOf(MANAGER_HELP[1].body, () => undefined), /zayi \/ ikram[\s\S]*reçete önerileri ve karaoke/);
+  // Sayfa ekranı kapalı olanı sormaz
+  assert.deepEqual(magazaKasaSorulari(TR, () => false), []);
 });
 
 test("Kenya mağazası: İngilizce; sayım, mal kabul, stok çıkışı, Ürün bul, içe aktarma, stok özeti ve KDV; personelde mağazanın günü", () => {

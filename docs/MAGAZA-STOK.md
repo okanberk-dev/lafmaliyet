@@ -1264,9 +1264,12 @@ yerine mağazanınkini çizer. Kafede, "Tümü"de ve online kanalında iki sayfa
   `ekranAdi` satırı buraya eklenir (İngilizce adı olmayan menü ekranı testi düşürür).
 - **Yazım:** `**ad**` ekrandaki düğme ya da alan, `{yol:/panel/…}` okuyanın kendi menüsündeki yol. Koyu her ad mağaza
   ekranlarının metninde, kasanın sözlüğünde ya da panelin Türkçe ekranında aynen geçmelidir: ekranın adı değişip Yardım'daki
-  kalırsa `tests/yardim-magaza.test.ts` düşer. Kasanın adları başka depodadır, testteki liste elle güncellenir.
+  kalırsa `tests/yardim-magaza.test.ts` düşer. Kasanın adları başka depodadır, testteki liste elle güncellenir. Yazısı
+  görünmeyen düğme simgesiyle söylenir ("klavye simgesine (**Klavyeyle yaz**) dokunun"); aynı test bunu da arar.
 - **Kapalı olan anlatılmaz:** soru ve bağlantı menünün süzgecinden geçer (`magazadaAcik`: rol, özellik, iş türü, para birimi,
   yöneticinin kapsamı). İç depolar kapalıysa depo ve transfer, stok kapalıysa bütün stok soruları çıkmaz.
 - **Personele** alış maliyeti, stoğun değeri, beklenen miktar ve sayım farkı anlatılmaz.
-- Türkiye mağazasında kasa raporunun soruları (yazarkasa, geç rapor, istekler) ve müdürün kartı mağazanın metninin altında durur.
+- Türkiye mağazasında kasa raporunun soruları (yazarkasa, geç rapor, istekler) ve müdürün kartı mağazanın metninin altında durur,
+  mağazanın sözcüğüyle: "kafe" yerine "mağaza", zayi, reçete ve karaoke isteği yok (`personel/magaza-kasa.tsx`). Kafenin
+  metnine yeni bir kafe işi yazılırsa test mağazanın karşılığını ister.
 - Sayılar koddan gelir (dosya sınırları, az kalan eşiği, günün döndüğü saat). Çizim `src/app/panel/yardim/magaza-yardim.tsx`.

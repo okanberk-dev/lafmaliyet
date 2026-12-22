@@ -7,14 +7,15 @@
  * (`YARDIM_GRUPLARI`, `YARDIM_ADIMLARI`), metin iki dilde aynı anahtarlarla: dilin biri eksik kalırsa tip denetimi durur.
  *
  * Metin yazımı: `**Düğme**` ekrandaki ad (tests/yardim-magaza.test.ts adın ekranın kendi metninde ya da kasada geçtiğini
- * denetler: ekranın adı değişince buradaki de değişir). `{yol:/panel/...}` okuyanın kendi menüsündeki yol. Personelin
+ * denetler: ekranın adı değişince buradaki de değişir). Yazısı görünmeyen düğme simgesiyle söylenir: "klavye simgesine
+ * (**Klavyeyle yaz**) dokunun". `{yol:/panel/...}` okuyanın kendi menüsündeki yol. Personelin
  * gördüğü cevapta maliyet, beklenen miktar ve sayım farkı anlatılmaz.
  */
 
 import { DAY_TURN_HOUR } from "../cash-report";
 import { ANSWER_GRACE_MIN, STAFF_HISTORY_DAYS } from "../checklists";
 import type { SubeDili, Ulke } from "../sube-tipi";
-import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK } from "./ice-aktarma-dosya";
+import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK, ICE_GERI_ALMA_GUN } from "./ice-aktarma-dosya";
 import { NITELIK_EN_COK } from "./katalog";
 import {
   MAGAZA_DEPO_TRANSFERI_YOLU,
@@ -337,7 +338,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "satis-beklet": {
         s: "Müşteri bir şey unuttu: satışı bekletmek",
-        c: "Satış ekranında **İşlemler** › **Beklet**: satış bekler, sıradaki müşteriye yeni satış açılır. Geri almak için **Bekleyen satışlar**'dan seçin, sonra **Satışa devam et**. Ödemesi alınmaya başlanmış satış bekletilmez.",
+        c: "Satış ekranında **İşlemler** › **Beklet**: satış bekler, sıradaki müşteriye yeni satış açılır. Geri almak için üstteki **Bekleyen satışlar**'ı (duraklatma simgesi) açıp satışın yanındaki **Geri çağır**'a basın; ekrandaki satışta ürün varsa o beklemeye geçer. Ödemesi alınmaya başlanmış satış bekletilmez: ekranda öyle bir satış varsa önce onu bitirin.",
       },
       iade: {
         s: "İade almak",
@@ -345,7 +346,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "kasa-hareketi": {
         s: "Kasadan para çıkınca ya da girince",
-        c: "Kasa programında **Kasa** ekranında yazın: kasadan ödenen gider **Harcama ekle**, müdüre, patrona ya da bankaya verilen para **Teslim ekle**, sonradan eklenen bozuk para **Kasaya giriş**. O an yazılmayan para gün sonunda fark olarak çıkar. Panele ayrıca yazmayın.",
+        c: "Kasa programında **Kasa** ekranında yazın: kasadan ödenen gider **Harcama**, müdüre, patrona ya da bankaya verilen para **Teslim**, sonradan eklenen bozuk para **Kasaya giriş**. O an yazılmayan para gün sonunda fark olarak çıkar. Panele ayrıca yazmayın.",
       },
       "kasa-devri": {
         s: "Kasiyer değişince",
@@ -357,11 +358,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       okutma: {
         s: "Telefonla ya da el terminaliyle okutmak",
-        c: "Sayım, mal kabul ve stok çıkışında her okutma bir adettir. El terminalinde ekranı açıp doğrudan okutun. Telefonda **Kamerayla okut**'a basın. Barkod okunmuyorsa **Klavyeyle yaz** ile rakamları yazıp Enter'a basın. Yanlış okuttuğunuzu **Son okutmayı geri al** ile silin; adet çoksa **Adedi düzelt** ile sayıyı yazın.",
+        c: "Sayım, mal kabul ve stok çıkışında her okutma bir adettir. El terminalinde ekranı açıp doğrudan okutun. Telefonda kamera simgesine (**Kamerayla okut**) dokunun. Barkod okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunup rakamları yazın, Enter'a basın. Yanlış okuttuğunuzu **Son okutmayı geri al** ile silin; adet çoksa **Adedi düzelt** ile sayıyı yazın.",
       },
       kamera: {
         s: "Kamera açılmıyor ya da yanlış barkodu okuyor",
-        c: "Yalnız çerçevenin içindeki barkod okunur: telefonu yaklaştırın, küçük etikette yakınlaştırın, karanlıkta **Feneri aç**. Rafta dolaşırken **Duraklat**'a basın. Kameraya izin verilmediyse tarayıcının site ayarlarından açın. **Bu cihazda kamerayla okut** seçiliyken okutma ekranlarında kamera kendiliğinden açılır.",
+        c: "Yalnız çerçevenin içindeki barkod okunur: telefonu yaklaştırın, küçük etikette yakınlaştırın, karanlıkta fener simgesine (**Feneri aç**) dokunun. Rafta dolaşırken **Duraklat**'a basın. Kameraya izin verilmediyse tarayıcının site ayarlarından açın. **Bu cihazda kamerayla okut** seçiliyken okutma ekranlarında kamera kendiliğinden açılır.",
       },
       "bilinmeyen-barkod": {
         s: "“Bilinmeyen barkod” çıktı",
@@ -369,11 +370,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       internet: {
         s: "Okuturken internet kesildi",
-        c: "Okutmaya devam edin: okutmalar telefonda bekler, bağlantı gelince gönderilir. Tarayıcının verisini silmeyin, başka hesapla girmeyin. Bitirmeden önce ekranda **Bütün okutmalar gönderildi** yazdığını görün ya da **Şimdi gönder**'e basın.",
+        c: "Okutmaya devam edin: okutmalar telefonda bekler, bağlantı gelince gönderilir. Tarayıcının verisini silmeyin, başka hesapla girmeyin. Bitirmeden önce ekranda **Bütün okutmalar gönderildi** yazdığını görün ya da **Şimdi gönder**'e basın: sayım onaylandıktan, mal kabul, stok çıkışı ya da transfer tamamlandıktan sonra gelen okutma yazılmaz.",
       },
       "urun-bul": {
         s: "Raftaki ürünün fiyatı ve stoğu",
-        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun, barkodunu ya da stok kodunu yazıp **Bul**'a basın ya da **Adıyla ara** kutusuna adını ya da rengini yazın (en az 2 harf). Fiyatı, öbür renk ve ebatları ve kasanın son bildirdiği stok çıkar. Stok o andan sonraki satışları saymaz. Sayım sürerken sayılan ürünün stoğu gizlidir. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
+        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun. Okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunun, barkodunu ya da stok kodunu yazıp Enter'a basın; ya da **Adıyla ara** kutusuna adını ya da rengini yazıp (en az 2 harf) **Ara**'ya basın. Fiyatı, öbür renk ve ebatları ve kasanın son bildirdiği stok çıkar. Stok o andan sonraki satışları saymaz. Sayım sürerken sayılan ürünün stoğu gizlidir. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
       },
       sayim: {
         s: "Sayım yapmak",
@@ -381,7 +382,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "sayim-bitir": {
         s: "Sayımı bitirmek",
-        c: "Herkes okutmasını bitirince **Bitir**, sonra **Sayımı bitir**. Pencere hangi cihazın okuttuğunu ve bekleyen okutması olup olmadığını gösterir. Sonra sayım kasaya gider, yönetici ya da müdür onaylar; stok ancak onaydan sonra değişir. Bitirdikten sonra gelen okutma da yazılır.",
+        c: "Herkes okutmasını bitirince **Bitir**, sonra **Sayımı bitir**. Pencere hangi cihazın okuttuğunu ve bekleyen okutması olup olmadığını gösterir. Sonra sayım kasaya gider, yönetici ya da müdür onaylar; stok ancak onaydan sonra değişir. Geç gelen okutma sayım onaylanana dek yazılır, onaydan sonra yazılmaz: önce her telefonda **Bütün okutmalar gönderildi** yazdığını görün.",
       },
       "mal-kabul": {
         s: "Gelen malı stoğa almak",
@@ -441,7 +442,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "kdv-kenya": {
         s: "Mağazanın KDV'si",
-        c: "{yol:/panel/magaza/urunler} ekranının üstünde **Mağazanın KDV'si** kutusunda **Varsayılan KDV oranı**'nı seçin; seçince kaydedilir. Seçilmezse kasanın varsayılanı geçer (B, %16). Oranı farklı ürünün formunda **Vergi kodu** seçin: B genel oran, C sıfır oranlı, A muaf. Hangi ürünün hangi oranda olduğunu mali müşavirinize sorun.",
+        c: "{yol:/panel/magaza/urunler} ekranının üstünde **Mağazanın KDV'si** kutusunda **Varsayılan KDV oranı**'nı seçin; seçince kaydedilir. Seçilmezse kasanın varsayılanı geçer (B, %16). Oranı farklı ürünün formunda **Vergi dairesi (KRA) alanları**'nı açıp **Vergi kodu** seçin: B genel oran, C sıfır oranlı, A muaf. Hangi ürünün hangi oranda olduğunu mali müşavirinize sorun.",
       },
       "kdv-turkiye": {
         s: "Mağazanın KDV'si",
@@ -449,11 +450,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "ice-aktar": {
         s: "Ürünleri dosyadan yüklemek",
-        c: `Ürünler ekranında **İçe aktar**. En kolayı **Kataloğu indir (.xlsx)**, dosyada düzeltmek ve geri yüklemektir. Her satırda stok kodu ya da barkod olmalı, yeni ürün ad ve fiyat ister. Boş hücre değeri değiştirmez, silmek için - yazın. Önce ne değişeceği gösterilir; **Uygula** demeden yazılmaz. Dosyada olmayan ürün olduğu gibi kalır. En çok ${DOSYA_MB} MB ve ${tr(ICE_AKTARMA_EN_COK)} satır. Yanlış yüklemeyi **Bu içe aktarmayı geri al** geri alır.`,
+        c: `Ürünler ekranında **İçe aktar**. En kolayı **Kataloğu indir (.xlsx)**, dosyada düzeltmek ve geri yüklemektir. Her satırda stok kodu ya da barkod olmalı, yeni ürün ad ve fiyat ister. Boş hücre değeri değiştirmez, silmek için - yazın. Önce ne değişeceği gösterilir; **Uygula** demeden yazılmaz. Dosyada olmayan ürün olduğu gibi kalır. En çok ${DOSYA_MB} MB ve ${tr(ICE_AKTARMA_EN_COK)} satır. **Bu içe aktarmayı geri al** yalnız son yüklemeyi, ${tr(ICE_GERI_ALMA_GUN)} gün içinde geri alır; sonradan değişen ürün ve stok belgesine girmiş yeni ürün olduğu gibi kalır. Alış maliyeti yazan yüklemeyi yalnız yönetici geri alır.`,
       },
       bugun: {
         s: "Bugün ekranında ne var?",
-        c: "{yol:/panel/bugun} girişte açılır: günün listeleri, hatırlatıcılarınız ve **Bugün mağazada** kartı. Kart süren sayımı ve taslak mal kabulleri gösterir; yönetici ve müdürde onay bekleyen sayım ve stok çıkışı da vardır. Satıra dokununca belge açılır.",
+        c: "{yol:/panel/bugun} ekranı menüden açılır, personelde ve müdürde girişte kendiliğinden gelir: günün listeleri, hatırlatıcılarınız ve **Bugün mağazada** kartı. Kart süren sayımı ve taslak mal kabulleri gösterir; yönetici ve müdürde onay bekleyen sayım ve stok çıkışı da vardır. Satıra dokununca belge açılır.",
       },
       "liste-doldur": {
         s: "Açılış ve kapanış listesi",
@@ -485,7 +486,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       hesabim: {
         s: "Parolamı değiştirmek",
-        c: "Menünün altında adınıza dokunup {yol:/panel/hesap} ekranını açın: parolanızı değiştirir, isterseniz iki adımlı doğrulamayı açarsınız.",
+        c: "Adınıza dokunup {yol:/panel/hesap} ekranını açın. Adınız menünün altındadır; yöneticide bilgisayarda sayfanın sağ üstünde. Orada parolanızı değiştirir, isterseniz iki adımlı doğrulamayı açarsınız.",
       },
       "menu-adlari": { s: "Menüdeki adlar", c: "" },
     },
@@ -586,7 +587,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "satis-beklet": {
         s: "The customer forgot something: holding a sale",
-        c: "On the sale screen choose **Actions** › **Hold sale**: the sale waits and a new one opens for the next customer. To bring it back, pick it from **Held sales** and press **Resume sale**. A sale with a payment on it can't be held.",
+        c: "On the sale screen choose **Actions** › **Hold sale**: the sale waits and a new one opens for the next customer. To bring it back, open **Held sales** at the top (the pause icon) and press **Recall** next to it; if the sale on screen has items in it, that one goes on hold. A sale with a payment on it can't be held: if one is on screen, finish it first.",
       },
       iade: {
         s: "Taking a return",
@@ -594,7 +595,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "kasa-hareketi": {
         s: "Money taken out of or put into the drawer",
-        c: "Record it on the **Till** screen of the till program: **Add expense** for something paid from the drawer, **Add cash drop** for money given to a manager, the owner or the bank, **Cash in** for change added later. Anything you don't record shows up as a difference at end of day. Don't enter it in the panel as well.",
+        c: "Record it on the **Till** screen of the till program: **Expense** for something paid from the drawer, **Cash drop** for money given to a manager, the owner or the bank, **Cash in** for change added later. Anything you don't record shows up as a difference at end of day. Don't enter it in the panel as well.",
       },
       "kasa-devri": {
         s: "When the cashier changes",
@@ -606,11 +607,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       okutma: {
         s: "Scanning with a phone or a handheld scanner",
-        c: "In a count, a goods receipt or a stock removal each scan is one unit. On a handheld scanner open the screen and just scan. On a phone press **Scan with camera**. If a barcode won't scan, choose **Type with keyboard**, type the digits and press Enter. Remove a wrong scan with **Undo last scan**; for many units use **Change quantity** and type the number.",
+        c: "In a count, a goods receipt or a stock removal each scan is one unit. On a handheld scanner open the screen and just scan. On a phone tap the camera icon (**Scan with camera**). If a barcode won't scan, tap the keyboard icon (**Type with keyboard**), type the digits and press Enter. Remove a wrong scan with **Undo last scan**; for many units use **Change quantity** and type the number.",
       },
       kamera: {
         s: "The camera doesn't open or reads the wrong barcode",
-        c: "Only the barcode inside the frame is read: move closer, zoom in on small labels and use **Turn on the torch** in the dark. Press **Pause** while you walk along the shelf. If the camera isn't allowed, allow it in the browser's site settings. With **Scan with the camera on this device** ticked, the camera opens by itself on scanning screens.",
+        c: "Only the barcode inside the frame is read: move closer, zoom in on small labels and tap the torch icon (**Turn on the torch**) in the dark. Press **Pause** while you walk along the shelf. If the camera isn't allowed, allow it in the browser's site settings. With **Scan with the camera on this device** ticked, the camera opens by itself on scanning screens.",
       },
       "bilinmeyen-barkod": {
         s: "It says “Unknown barcode”",
@@ -618,11 +619,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       internet: {
         s: "The internet dropped while I was scanning",
-        c: "Keep scanning: scans wait on the phone and are sent when the connection is back. Don't clear the browser's data and don't sign in with another account. Before you finish, make sure the screen says **All scans sent**, or press **Send now**.",
+        c: "Keep scanning: scans wait on the phone and are sent when the connection is back. Don't clear the browser's data and don't sign in with another account. Before you finish, make sure the screen says **All scans sent**, or press **Send now**: scans that arrive after a count is approved, or after a goods receipt, stock removal or transfer is completed, are refused.",
       },
       "urun-bul": {
         s: "Checking the price and stock of an item",
-        c: `Open **Find product** and scan the item, type its barcode or SKU and press **Find**, or type its name or colour in **Search by name** (at least 2 letters; English words work too). You see its price, its other colours and sizes, and the stock the till last reported; sales made since then aren't in it. While a count is running, the stock of the products being counted is hidden. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
+        c: `Open **Find product** and scan the item. If it won't scan, tap the keyboard icon (**Type with keyboard**), type its barcode or SKU and press Enter; or type its name or colour in **Search by name** (at least 2 letters; English words work too) and press **Search**. You see its price, its other colours and sizes, and the stock the till last reported; sales made since then aren't in it. While a count is running, the stock of the products being counted is hidden. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
       },
       sayim: {
         s: "Doing a stock count",
@@ -630,7 +631,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "sayim-bitir": {
         s: "Finishing a count",
-        c: "When everyone has stopped scanning press **Finish**, then **Finish count**. The window shows which devices scanned and whether any scans are still waiting. The count then goes to the till and an admin or manager approves it; stock changes only after that. Scans that arrive late are still recorded.",
+        c: "When everyone has stopped scanning press **Finish**, then **Finish count**. The window shows which devices scanned and whether any scans are still waiting. The count then goes to the till and an admin or manager approves it; stock changes only after that. Scans that arrive late are recorded until the count is approved; after that they are refused, so first check that every phone says **All scans sent**.",
       },
       "mal-kabul": {
         s: "Receiving a delivery into stock",
@@ -690,7 +691,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "kdv-kenya": {
         s: "Choosing the store's VAT",
-        c: "At the top of **Products**, in the **Store VAT** box, choose the **Default VAT rate**; it is saved as soon as you choose. If you don't choose, the till default applies (B, 16%). For a product with a different rate pick its **Tax code** on the product form: B standard rate, C zero-rated, A exempt. Ask your accountant which rate each product needs.",
+        c: "At the top of **Products**, in the **Store VAT** box, choose the **Default VAT rate**; it is saved as soon as you choose. If you don't choose, the till default applies (B, 16%). For a product with a different rate open **Tax authority (KRA) fields** on the product form and pick its **Tax code**: B standard rate, C zero-rated, A exempt. Ask your accountant which rate each product needs.",
       },
       "kdv-turkiye": {
         s: "Choosing the store's VAT",
@@ -698,11 +699,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "ice-aktar": {
         s: "Loading products from a file",
-        c: `In **Products** press **Import**. The easiest way is to use **Download catalogue (.xlsx)**, edit the file and upload it again. Each row needs a SKU or a barcode, and a new product needs a name and a price. An empty cell keeps the value; type - to remove it. You see what will change first, and nothing is written until you apply it. Products not in the file stay as they are. At most ${DOSYA_MB} MB and ${en(ICE_AKTARMA_EN_COK)} rows. **Undo this import** takes a wrong file back.`,
+        c: `In **Products** press **Import**. The easiest way is to use **Download catalogue (.xlsx)**, edit the file and upload it again. Each row needs a SKU or a barcode, and a new product needs a name and a price. An empty cell keeps the value; type - to remove it. You see what will change first, and nothing is written until you apply it. Products not in the file stay as they are. At most ${DOSYA_MB} MB and ${en(ICE_AKTARMA_EN_COK)} rows. **Undo this import** takes back only the latest import, within ${en(ICE_GERI_ALMA_GUN)} days; products changed since then, and new products already in a stock document, stay as they are. If the file set purchase costs, only an administrator can undo it.`,
       },
       bugun: {
         s: "What is on the Today screen?",
-        c: "It opens when you sign in ({yol:/panel/bugun} in the menu): the day's checklists, your reminders and the **Today in the store** card. The card shows a count in progress and goods receipts in draft; admins and managers also see counts and stock removals waiting for them. Tap a line to open the document.",
+        c: "Open {yol:/panel/bugun} in the menu; for staff and managers it opens when you sign in. It shows the day's checklists, your reminders and the **Today in the store** card. The card shows a count in progress and goods receipts in draft; admins and managers also see counts and stock removals waiting for them. Tap a line to open the document.",
       },
       "liste-doldur": {
         s: "Opening and closing checklists",
@@ -734,7 +735,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       hesabim: {
         s: "Changing my password",
-        c: "Tap your name at the bottom of the menu and open {yol:/panel/hesap}: change your password there and, if you like, turn on two-step verification.",
+        c: "Tap your name and open {yol:/panel/hesap}. Your name is at the bottom of the menu; for administrators on a computer it is at the top right of the page. Change your password there and, if you like, turn on two-step verification.",
       },
       "menu-adlari": { s: "What do the menu names mean?", c: "The store screens are in English, but the menu and some shared screens are still in Turkish:" },
     },
