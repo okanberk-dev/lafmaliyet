@@ -14,6 +14,9 @@ köprü [ASILPOS.md](ASILPOS.md) › Kişi dilleri.
 | Girişten önceki sayfalar (giriş, davet, konsol girişi, parola, indirme) | bağlantının taşıdığı dil (`?dil=`, davet) › bu cihazda düğmeyle seçilen › Türkçe |
 | Kişiye giden e-posta, bildirim, zil | kişinin seçimi › şubesinden gelen dil (kapısı açıksa) › Türkçe (şablonlar henüz Türkçe) |
 
+**Davet ve parola bağlantısı** kişinin ileti dilini taşır (`accessLink`, `iletiDiliOf`): İngilizceyse adresin sonunda `&dil=en`
+vardır, kişi kendi cihazında parola sayfasını İngilizce açar; Türkçede adres değişmez.
+
 **Şubesinden gelen dil** (`evDili`): şubesine kilitli müdür ve personelde şubesinin dili; şubelerle sınırlı yöneticide bütün
 şubeleri İngilizceyse İngilizce, karışıksa yok. Kapıları (`EV_DILI_KAPILARI`, `src/lib/dil/index.ts`) bugün **kapalı**: dil
 seçmemiş kimse yarı çevrilmiş panel görmez.

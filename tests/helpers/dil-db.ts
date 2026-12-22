@@ -27,6 +27,8 @@ export interface DilOrtami {
   yeniTarayici(): void;
   /** Aynı tarayıcının sonraki isteği: çerezler aynı, istek kabı yeni (oturum belleği kaba bağlıdır) */
   yeniIstek(): void;
+  /** Yanıttan sonraya bırakılan işleri (`after`) çalıştırır */
+  yanittanSonra(): Promise<void>;
   kapat(): Promise<void>;
 }
 
@@ -40,6 +42,7 @@ export async function dilOrtami(sunucu: string, ad: string, asil: string): Promi
   Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: "kisi-dili-testi-icin-en-az-otuz-iki-karakter", ADMIN_2FA_OPTIONAL: "1", LADMIN_ANA_ADMIN: asil });
   delete process.env.RESEND_API_KEY;
   let kutu = new Jar();
+  const sonraki: (() => unknown)[] = [];
   const require = createRequire(import.meta.url);
   const stub = (id: string, exports: unknown) => {
     const p = require.resolve(id);
@@ -60,7 +63,7 @@ export async function dilOrtami(sunucu: string, ad: string, asil: string): Promi
   });
   stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, updateTag: () => {} });
   const nextServer = require("next/server") as typeof import("next/server");
-  stub("next/server", { ...nextServer, connection: async () => {}, after: () => {} });
+  stub("next/server", { ...nextServer, connection: async () => {}, after: (is: () => unknown) => void sonraki.push(is) });
   const db = (await import("../../src/server/db")).getDb();
   await migrate(db, { migrationsFolder: "drizzle" });
   for (const b of DEFAULT_BRANCHES) await db.insert(s.branches).values({ ...b, active: true }).onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
@@ -75,6 +78,9 @@ export async function dilOrtami(sunucu: string, ad: string, asil: string): Promi
       const eski = kutu.values;
       kutu = new Jar();
       kutu.values = eski;
+    },
+    yanittanSonra: async () => {
+      for (const is of sonraki.splice(0)) await is();
     },
     kapat: async () => {
       await db.$client.end();

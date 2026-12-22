@@ -45,9 +45,12 @@ export interface AccessInfo {
   marka?: EpostaMarkasi;
 }
 
-/** Tek kullanımlık bağlantının adresi: https://ladmin.laffogato.net/davet?t=… */
-export function accessLink(baseUrl: string, raw: string): string {
-  return `${baseUrl.replace(/\/+$/, "")}/davet?t=${encodeURIComponent(raw)}`;
+/**
+ * Tek kullanımlık bağlantının adresi: https://ladmin.laffogato.net/davet?t=… `dil`: kişinin dili (`iletiDiliOf`); İngilizceyse
+ * sonuna `&dil=en` gelir, kişi kendi cihazında sayfayı İngilizce açar (docs/DIL.md). Türkçede adres aynı
+ */
+export function accessLink(baseUrl: string, raw: string, dil: Dil = "tr"): string {
+  return `${baseUrl.replace(/\/+$/, "")}/davet?t=${encodeURIComponent(raw)}${dil === "en" ? "&dil=en" : ""}`;
 }
 
 /** Bağlantı için "Giriş bilgileri" verisi (ham anahtar yalnızca oluşturulduğu yanıtta bir kez döner) */
@@ -58,9 +61,10 @@ export function linkAccessInfo(
   raw: string,
   expiresAt: Date,
   marka: EpostaMarkasi = "laffogato",
+  dil: Dil = "tr",
 ): AccessInfo {
   const base = baseUrl.replace(/\/+$/, "");
-  return { kind, userId: user.id, name: user.name, email: user.email, loginUrl: `${base}/giris`, link: accessLink(base, raw), token: raw, expiresAt: expiresAt.toISOString(), ...markaAlani(marka) };
+  return { kind, userId: user.id, name: user.name, email: user.email, loginUrl: `${base}/giris`, link: accessLink(base, raw, dil), token: raw, expiresAt: expiresAt.toISOString(), ...markaAlani(marka) };
 }
 
 /** `AccessInfo.marka`: yalnız varsayılandan farklıysa (kafe hesabının verisi bugünkü gibi) */

@@ -28,6 +28,7 @@ import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 import { listBranches, listBranchesTam } from "@/server/branches";
 import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
+import { iletiDiliOf } from "@/server/dil";
 import { hesapKapisi, kapsamKaydiKapisi, kapsamliKisiOf, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { kapsamDisiListeler, listsWithEmail, sinirliAdresiKapat } from "@/server/notify/recipients";
 import { applySettingChange, removeSettingVersion, restoreSettingVersions, type VersionSnapshot } from "@/server/setting-versions";
@@ -647,7 +648,7 @@ export async function createUser(input: z.input<typeof createSchema>, confirm?: 
     const marka = await hesapMarkasi(u.id);
     if (data.mode === "password") return { kind: "password", userId: u.id, name: u.name, email: u.email, loginUrl: `${appUrl()}/giris`, handle: accessMailHandle(u.id, data.password), notice, ...markaAlani(marka) };
     const { raw, expiresAt } = await issueUserToken(u.id, "invite", TOKEN_HOURS.invite);
-    return { ...linkAccessInfo(appUrl(), u, "invite", raw, expiresAt, marka), notice };
+    return { ...linkAccessInfo(appUrl(), u, "invite", raw, expiresAt, marka, await iletiDiliOf(u.id)), notice };
   });
 }
 

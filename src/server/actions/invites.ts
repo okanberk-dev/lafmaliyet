@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { ACCESS_REASONS, accessEmail, linkAccessInfo, markaAlani, type AccessInfo, type AccessKind } from "@/app/panel/kullanicilar/access";
 import { asilHesapRet, yoneticiHesabi } from "@/lib/asil-yonetici";
+import type { Dil } from "@/lib/dil";
 import { markaliGonderen, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { needsStepUp, stepUpWhat, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import { openAccessMailHandle } from "@/server/auth/access-handle";
@@ -18,7 +19,7 @@ import { requireStepUp } from "@/server/auth/step-up";
 import { appUrl, isPendingInvite, TOKEN_HOURS, tokenStatus, type TokenKind, type TokenStatus } from "@/server/auth/tokens";
 import { consumeTokenAndSetPassword, countTokenAttempt, issueUserToken, loadToken, recentResetCount } from "@/server/auth/user-tokens";
 import { getDb, schema as s } from "@/server/db";
-import { formIletisi } from "@/server/dil";
+import { formIletisi, iletiDiliOf } from "@/server/dil";
 import { hesapKapisi } from "@/server/kapsam-kosulu";
 import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
@@ -35,8 +36,8 @@ import { attempt, UserError } from "./util";
 
 const zId = z.number().int().positive();
 
-const linkInfo = (user: { id: number; name: string; email: string }, kind: TokenKind, raw: string, expiresAt: Date, marka: EpostaMarkasi) =>
-  linkAccessInfo(appUrl(), user, kind, raw, expiresAt, marka);
+const linkInfo = (user: { id: number; name: string; email: string }, kind: TokenKind, raw: string, expiresAt: Date, marka: EpostaMarkasi, dil: Dil) =>
+  linkAccessInfo(appUrl(), user, kind, raw, expiresAt, marka, dil);
 
 /**
  * Yönetici: davet bekleyen kişiye yeni davet bağlantısı (72 saat), parolası olan kişiye parola sıfırlama
@@ -71,7 +72,7 @@ export async function createAccessLink(id: number, confirm?: StepUpConfirm) {
     const { raw, expiresAt } = await issueUserToken(u.id, kind, kind === "invite" ? TOKEN_HOURS.invite : TOKEN_HOURS.reset);
     await logActivity(me, kind === "invite" ? "Davet bağlantısı yenilendi" : "Parola sıfırlama bağlantısı oluşturuldu", `${u.name} (${u.email})`);
     refresh();
-    return linkInfo(u, kind, raw, expiresAt, marka);
+    return linkInfo(u, kind, raw, expiresAt, marka, await iletiDiliOf(u.id));
   });
 }
 
@@ -113,7 +114,7 @@ export async function emailAccess(input: z.input<typeof emailSchema>) {
       if (!found || found.token.userId !== u.id || found.token.kind !== data.kind || tokenStatus(found.token, found.user) !== "ok") {
         throw new UserError("Bu bağlantı artık geçerli değil; yeni bağlantı oluşturun");
       }
-      info = { ...linkInfo(u, data.kind, data.secret, found.token.expiresAt, marka), reason: data.reason };
+      info = { ...linkInfo(u, data.kind, data.secret, found.token.expiresAt, marka, await iletiDiliOf(u.id)), reason: data.reason };
     }
     const mail = accessEmail(info);
     const notify = await loadNotifySettings();
@@ -219,7 +220,7 @@ export async function requestPasswordReset(_prev: ForgotState, formData: FormDat
       if (!u?.active || (await recentResetCount(u.id, 60)) >= RESETS_PER_HOUR) return;
       const { raw, expiresAt } = await issueUserToken(u.id, "reset", TOKEN_HOURS.forgot);
       const marka = await hesapMarkasi(u.id);
-      const mail = accessEmail(linkInfo(u, "reset", raw, expiresAt, marka));
+      const mail = accessEmail(linkInfo(u, "reset", raw, expiresAt, marka, await iletiDiliOf(u.id)));
       const notify = await loadNotifySettings();
       const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: [u.email], subject: mail.subject, html: mail.html, text: mail.text });
       if (res.ok) await logActivity({ id: u.id, name: u.name }, "Parola sıfırlama istendi", u.email);

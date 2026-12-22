@@ -105,6 +105,9 @@ export async function iletiDilleriOf(userIds: readonly number[], db: Pick<Return
   );
 }
 
+/** Bir kişiye giden iletinin ve davet, parola bağlantısının dili */
+export const iletiDiliOf = async (userId: number): Promise<Dil> => (await iletiDilleriOf([userId])).get(userId) ?? VARSAYILAN_DIL;
+
 /** Sekme başlığının sonundaki ad; Türkçesi düzenlerin kalıbı (src/app/panel/layout.tsx, konsolun layout.tsx'i) */
 const BASLIK_EKI = { panel: "Asil admin panel", konsol: "Management console" } as const;
 

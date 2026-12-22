@@ -1,6 +1,8 @@
 // Kişinin dilini seçmesi (docs/DIL.md), gerçek Postgres'te: Hesabım, Kullanıcılar ve girişteki soru.
 // - Kendi dili: parola istemez, oturumları kapatmaz, işlem geçmişine yazılmaz; ayna çerezi yalnız İngilizcede durur.
 // - Kullanıcılar: dil gönderilmediyse satır aynı kalır; yönetici başkasının dilini verir ve geri alır.
+// - Davet ve parola bağlantısı: kişinin dili İngilizceyse adreste `dil=en`, değilse bugünkü adres; pencerede, e-postada ve
+//   kurulum e-postasında aynı.
 // - Giriş: soru yalnız dil düğmesini bu girişte kullanan, dil seçmemiş kişiye bir kez sorulur; iletiler formun dilinde.
 //
 // DIL_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar).
@@ -113,6 +115,58 @@ describe("Kişinin dilini seçmesi", { skip: !SERVER_URL && "DIL_TEST_DATABASE_U
     await o.db.update(s.users).set({ locale: "en" }).where(eq(s.users.id, ids.genel));
     const bos = await kayit({ name: "" });
     assert.deepEqual(bos, { ok: false, error: "Name is required" });
+  });
+
+  test("davet ve parola bağlantısı: dili İngilizce olan kişide dil=en taşır, Türkçede ve seçimsizde bugünkü adres", async () => {
+    const { iletiDiliOf } = await import("../src/server/dil");
+    const invites = await import("../src/server/actions/invites");
+    const { sendInstallMail } = await import("../src/server/asilpos/kurulum");
+    const onay = { password: PAROLA };
+    const EN = /\/davet\?t=[\w-]+&dil=en$/;
+    const BUGUNKU = /\/davet\?t=[\w-]+$/;
+    const gercek = globalThis.fetch;
+    const giden: { text: string; html: string }[] = [];
+    process.env.RESEND_API_KEY = "re_deneme";
+    globalThis.fetch = (async (_: unknown, init?: RequestInit) => {
+      giden.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ id: "mail" }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    /** Giden son e-postadaki bağlantı: düz metinde ve düğmenin adresinde aynı */
+    const postadaki = () => {
+      const m = giden.at(-1)!;
+      const link = /https?:\/\/\S+\/davet\?t=\S+/.exec(m.text)?.[0] ?? "";
+      assert.ok(m.html.includes(`href="${link.replaceAll("&", "&amp;")}"`), `düğmenin adresi: ${link}`);
+      return link;
+    };
+    try {
+      await gir("asil");
+      for (const [i, [locale, beklenen]] of ([["en", EN], ["tr", BUGUNKU], [null, BUGUNKU]] as const).entries()) {
+        const ad = `${locale ?? "seçimsiz"}`;
+        const yeni = await istek(() => settings.createUser({ mode: "invite", name: "Davetli", email: `davetli${i}@ornek.com`, role: "staff", active: true, branchId: "tuzla", ...(locale ? { locale } : {}) }, onay));
+        assert.ok(yeni.ok, JSON.stringify(yeni));
+        assert.match(yeni.data.link ?? "", beklenen, `${ad}: yeni kullanıcı`);
+        const { userId } = yeni.data;
+        assert.ok((await istek(() => invites.emailAccess({ userId, kind: "invite", secret: yeni.data.token!, reason: "new" }))).ok, `${ad}: e-posta`);
+        assert.match(postadaki(), beklenen, `${ad}: davet e-postası`);
+        const yenilenen = await istek(() => invites.createAccessLink(userId, onay));
+        assert.ok(yenilenen.ok, JSON.stringify(yenilenen));
+        assert.match(yenilenen.data.link ?? "", beklenen, `${ad}: yenilenen bağlantı`);
+        const kur = { to: "sube@ornek.com", branchName: "Deneme", sube: { id: "tuzla", country: "TR", businessType: "kafe" as const }, link: "https://ornek.com/k", expiresAt: new Date() };
+        assert.ok((await sendInstallMail({ ...kur, davet: { raw: yenilenen.data.token!, dil: await iletiDiliOf(userId) } })).ok, `${ad}: kurulum`);
+        assert.match(postadaki(), beklenen, `${ad}: kurulum e-postası`);
+
+        await o.db.update(s.users).set({ locale }).where(eq(s.users.id, ids.mudur));
+        const sifirlama = await istek(() => invites.requestPasswordReset({}, form({ email: KISILER.mudur.email })));
+        assert.equal(sifirlama.tone, "ok");
+        const once = giden.length;
+        await o.yanittanSonra();
+        assert.equal(giden.length, once + 1, `${ad}: sıfırlama e-postası gitti`);
+        assert.match(postadaki(), beklenen, `${ad}: "Parolamı unuttum"`);
+      }
+    } finally {
+      globalThis.fetch = gercek;
+      delete process.env.RESEND_API_KEY;
+    }
   });
 
   test("girişteki soru: yalnız düğmeyi bu girişte kullanan ve dil seçmemiş kişiye; sonraki giriş siler", async () => {
