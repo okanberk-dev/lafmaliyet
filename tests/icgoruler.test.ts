@@ -573,6 +573,27 @@ test("kart: ilk beşi gösterir, kalanını 'Tümü' ile açar; her satırda ba�
   assert.doesNotMatch(az, /Tümü/);
 });
 
+test("kart: kişiye kapalı ekranın notu kalır, bağlantısı ve 'Nereye bak'ı çizilmez; bütün işletmeyi gören yöneticide aynı kart", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { createElement } = await import("react");
+  const { IcgoruKarti } = await import("../src/app/panel/icgoruler-card");
+  const { kapaliAdresler } = await import("../src/lib/yonetici-kapsami");
+  const items = ornek(2);
+  items[0] = { ...items[0], href: "/panel/urunler#zamlar", bak: "Ürünler › zamlar" };
+  const ciz = (kapali?: string[]) => renderToStaticMarkup(createElement(IcgoruKarti, { birim: "TRY", veri: true, items, kapaliAdresler: kapali }));
+  const sinirli = kapaliAdresler({ role: "admin", subeKapsami: ["tuzla"], anaIsletme: false }, items);
+  assert.deepEqual(sinirli, ["/panel/urunler#zamlar"]);
+  const html = ciz(sinirli);
+  assert.ok(html.includes("Şube 0: zayi maliyeti") && html.includes('href="/panel/zayi"'), "not ve açık ekranın bağlantısı durur");
+  assert.doesNotMatch(html, /\/panel\/urunler|Ürünler › zamlar/);
+  for (const k of [{ subeKapsami: null, anaIsletme: true }, { subeKapsami: ["tuzla", "marina", "online"], anaIsletme: true }]) {
+    const liste = kapaliAdresler({ role: "admin", ...k }, items);
+    assert.deepEqual(liste, []);
+    assert.equal(ciz(liste), ciz());
+  }
+  assert.match(ciz(), /href="\/panel\/urunler#zamlar"/);
+});
+
 test("kart: Bugün'ün kısa hâli en önemli üçü gösterir, neden ve bağlantı satırı yok, Genel bakış'a bağlanır", async () => {
   const txt = await render({ items: ornek(5), veri: true, kisa: true });
   assert.match(txt, /Şube 2:/);

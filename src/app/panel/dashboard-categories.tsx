@@ -62,6 +62,7 @@ export function CategoriesPanel({
   description,
   salesMonth,
   menu,
+  urunlerAcik = true,
 }: {
   cats: CategoryStat[];
   target: number;
@@ -69,6 +70,8 @@ export function CategoriesPanel({
   salesMonth?: string | null;
   /** "Bütün menü" ortalamaları (reçeteli ürünlerin basit ortalaması, her ürün bir oy) */
   menu?: { count: number; margin: number | null; costRatio: number | null; unitProfit: number | null };
+  /** Ürünler ekranı kişiye açık mı (şubelerle sınırlı yöneticide kapalı olabilir): değilse kategori adı bağlantısız */
+  urunlerAcik?: boolean;
 }) {
   const [sort, setSort] = useState<Sort>(null);
   const [view, setView] = useState<"tablo" | "grafik">("tablo");
@@ -166,7 +169,7 @@ export function CategoriesPanel({
               {rows.map((c) => (
                 <li key={c.categoryId}>
                   <CategoryCard
-                    href={`/panel/urunler?kategori=${c.categoryId}`}
+                    href={urunlerAcik ? `/panel/urunler?kategori=${c.categoryId}` : undefined}
                     name={c.name}
                     count={c.count}
                     margin={pct(c.avgMargin)}
@@ -225,13 +228,20 @@ export function CategoriesPanel({
                   return (
                     <TR key={c.categoryId}>
                       <TD sticky className="py-1">
-                        <Link
-                          href={`/panel/urunler?kategori=${c.categoryId}`}
-                          className="inline-flex min-h-10 items-center gap-2.5 font-medium whitespace-nowrap text-ink hover:underline pointer-coarse:min-h-11"
-                        >
-                          <Avatar name={c.name} size="sm" />
-                          {c.name}
-                        </Link>
+                        {urunlerAcik ? (
+                          <Link
+                            href={`/panel/urunler?kategori=${c.categoryId}`}
+                            className="inline-flex min-h-10 items-center gap-2.5 font-medium whitespace-nowrap text-ink hover:underline pointer-coarse:min-h-11"
+                          >
+                            <Avatar name={c.name} size="sm" />
+                            {c.name}
+                          </Link>
+                        ) : (
+                          <span className="inline-flex min-h-10 items-center gap-2.5 font-medium whitespace-nowrap text-ink pointer-coarse:min-h-11">
+                            <Avatar name={c.name} size="sm" />
+                            {c.name}
+                          </span>
+                        )}
                       </TD>
                       <TD numeric>{c.count}</TD>
                       <TD numeric>{pct(c.avgMargin)}</TD>
@@ -273,8 +283,8 @@ export function CategoriesPanel({
           <p className="mt-2 px-5 text-xs text-ink-mute max-lg:mt-3 max-sm:px-4">
             Maliyet oranı hedefin ({pct(target, 0)}) üstündeyse <span className="font-medium text-warn">turuncu</span>, 10 puandan fazla
             üstündeyse <span className="font-medium text-bad">kırmızı</span>.{" "}
-            <span className="max-lg:hidden">Başlığa tıklayınca sıralanır; kategori adı ürün listesini açar.</span>
-            <span className="lg:hidden">Kategoriye dokununca ürün listesi açılır.</span>
+            <span className="max-lg:hidden">Başlığa tıklayınca sıralanır{urunlerAcik ? "; kategori adı ürün listesini açar" : ""}.</span>
+            {urunlerAcik ? <span className="lg:hidden">Kategoriye dokununca ürün listesi açılır.</span> : null}
           </p>
         </div>
       )}

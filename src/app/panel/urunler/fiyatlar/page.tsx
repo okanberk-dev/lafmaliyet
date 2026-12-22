@@ -142,7 +142,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
         <div className="space-y-4 lg:space-y-6">
           {tills.length ? null : <EmptyState title={CHANNEL_NO_TILL} description="Kasaya işle şubelerin kasasınındır; soldan bir şube ya da Tümü'nü seçin." />}
           {tills.map((t, i) => (
-            <PosChecklist key={t.branchId} items={lists[i]} kasa={t.kasa} branchId={t.branchId} branchName={t.name} />
+            <PosChecklist key={t.branchId} siteAcik={acikAdres(me, "/panel/urunler/site") !== null} items={lists[i]} kasa={t.kasa} branchId={t.branchId} branchName={t.name} />
           ))}
           <RecentPosMarks marks={marks} now={now.toISOString()} />
         </div>

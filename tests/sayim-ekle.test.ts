@@ -736,7 +736,7 @@ test("personel kalem ekler (bu ay ve geçen ay); paket fiyatını yalnız yazar,
   assert.match(form, /const money = isAdmin \? \(/);
   assert.match(form, /const moneyMobile = isAdmin \? \(/);
   // Personelin bildirimi: "Fiyatını gir" yalnız yönetici
-  assert.match(form, /action: isAdmin \? \{ label: "Fiyatını gir"/);
+  assert.match(form, /action: isAdmin && hammaddelerAcik \? \{ label: "Fiyatını gir"/);
 });
 
 test("zil: fiyatı girilmemiş hammaddeler yalnız yöneticide, hata zili düşürmez", () => {

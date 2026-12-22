@@ -29,8 +29,8 @@ const TONE: Record<LineConfidence, "green" | "amber" | "gray"> = { yuksek: "gree
  */
 const STOP_CODES = new Set(["cap", "off", "nokey", "auth", "billing", "overloaded", "rate"]);
 
-/** Kalemin öneri yeri: saklı öneri varsa kart, yoksa (yapay zekâ açıkken) "Öner" düğmesi; yok sayılmışsa hiçbiri */
-export function LineAiSlot({ productKey, initial, state, dismissed = false }: { productKey: string; initial: LineSuggestionView | null; state: ReadingState; dismissed?: boolean }) {
+/** Kalemin öneri yeri: saklı öneri varsa kart, yoksa (yapay zekâ açıkken) "Öner" düğmesi; yok sayılmışsa hiçbiri. `hammaddelerAcik` false: Hammaddeler kişiye kapalı, bağlantısı yok */
+export function LineAiSlot({ productKey, initial, state, dismissed = false, hammaddelerAcik = true }: { productKey: string; initial: LineSuggestionView | null; state: ReadingState; dismissed?: boolean; hammaddelerAcik?: boolean }) {
   const router = useRouter();
   const [view, setView] = useState<LineSuggestionView | null>(initial);
   const [hidden, setHidden] = useState(false);
@@ -97,7 +97,7 @@ export function LineAiSlot({ productKey, initial, state, dismissed = false }: { 
           <Button size="xs" disabled={pending} onClick={() => setConfirming(true)}>
             <Check size={13} /> Uygula
           </Button>
-        ) : view.newIngredient ? (
+        ) : view.newIngredient && hammaddelerAcik ? (
           <Link href="/panel/hammaddeler" className="font-medium text-ink underline underline-offset-2">
             Hammaddeler › yeni hammadde ekle
           </Link>

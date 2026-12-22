@@ -691,6 +691,12 @@ export function acikAdres(user: KapsamKisisi, href: string): string | null {
   return href;
 }
 
+/** Satırların götürdüğü ekranlardan kişiye kapalı olanların adresleri: istemci o satırı bağlantısız çizer. Kapsamsız hesapta boş */
+export function kapaliAdresler(user: KapsamKisisi, satirlar: readonly { href: string }[]): string[] {
+  if (!kapsamliMi(user)) return [];
+  return [...new Set(satirlar.map((x) => x.href))].filter((href) => acikAdres(user, href) === null);
+}
+
 // ---------------------------------------------------------------- Küme belirteci
 
 // Belirtecin kendisi (kume:…) şube kurallarının dosyasında: seçim ve metin kuralları da onu tanır (src/lib/branches.ts)

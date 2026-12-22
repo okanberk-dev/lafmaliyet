@@ -32,7 +32,7 @@ const ONEM_ETIKET = { yuksek: "Önemli", orta: "Dikkat", dusuk: "Bilgi" } as con
  */
 const keepUnit = (text: string, simge: string) => (simge ? text.replaceAll(` ${simge}`, `\u00a0${simge}`) : text);
 
-function Satir({ x, kisa, simge, eylemler }: { x: Icgoru; kisa: boolean; simge: string; eylemler?: OneriEylemleri }) {
+function Satir({ x, kisa, simge, kapali, eylemler }: { x: Icgoru; kisa: boolean; simge: string; kapali: boolean; eylemler?: OneriEylemleri }) {
   const { tone, icon } = look(x);
   return (
     <ActivityItem
@@ -49,12 +49,12 @@ function Satir({ x, kisa, simge, eylemler }: { x: Icgoru; kisa: boolean; simge: 
         <>
           <span className="block font-medium text-ink-soft tabular">{keepUnit(x.rakam, simge)}</span>
           {kisa ? null : <span className="mt-0.5 block">{keepUnit(x.neden, simge)}</span>}
-          {kisa ? null : <span className="mt-0.5 block text-ink-quiet">Nereye bak: {x.bak}</span>}
+          {kisa || kapali ? null : <span className="mt-0.5 block text-ink-quiet">Nereye bak: {x.bak}</span>}
         </>
       }
-      href={x.href}
+      href={kapali ? undefined : x.href}
       dot={x.onem === "yuksek" ? "danger" : undefined}
-      aside={<ChevronRight size={16} className="text-ink-quiet" aria-hidden="true" />}
+      aside={kapali ? undefined : <ChevronRight size={16} className="text-ink-quiet" aria-hidden="true" />}
       // Asistanın önerisi (AS1-7): yalnız kartın tam hâlinde, sunucunun bu kişiye seçtiği öneride (günde en çok 3) ve
       // sayfa düğmelerin eylemlerini verdiyse
       footer={!kisa && x.oneri && eylemler ? <OneriSeridi oneri={x.oneri} eylemler={eylemler} /> : undefined}
@@ -70,6 +70,7 @@ function Satir({ x, kisa, simge, eylemler }: { x: Icgoru; kisa: boolean; simge: 
  * (sunucudan metin olarak; biçimleyici işlevi sunucudan istemciye geçmez). Önerisi olan içgörünün altında "Asistanın
  * önerisi" (AS1-7, oneri-seridi.tsx): yalnız tam hâlde ve `oneriEylemleri` verilmişse (sayfa sunucu eylemlerini prop olarak
  * verir; kart sunucu modülü içe aktarmaz); hangi önerinin görüneceğini sunucu seçer (src/server/asistan-onerisi.ts).
+ * `kapaliAdresler`: kişiye kapalı ekranların adresleri (şubelerle sınırlı yönetici); o not bağlantısız çizilir.
  */
 export function IcgoruKarti({
   items,
@@ -79,6 +80,7 @@ export function IcgoruKarti({
   ozet = null,
   className,
   oneriEylemleri,
+  kapaliAdresler = [],
 }: {
   items: Icgoru[];
   veri: boolean;
@@ -87,6 +89,7 @@ export function IcgoruKarti({
   ozet?: string | null;
   className?: string;
   oneriEylemleri?: OneriEylemleri;
+  kapaliAdresler?: readonly string[];
 }) {
   const [open, setOpen] = useState(false);
   const { simge } = paraBicimi(birim);
@@ -126,7 +129,7 @@ export function IcgoruKarti({
         {visible.length ? (
           <ActivityList>
             {visible.map((x) => (
-              <Satir key={x.id} x={x} kisa={kisa} simge={simge} eylemler={oneriEylemleri} />
+              <Satir key={x.id} x={x} kisa={kisa} simge={simge} kapali={kapaliAdresler.includes(x.href)} eylemler={oneriEylemleri} />
             ))}
           </ActivityList>
         ) : (

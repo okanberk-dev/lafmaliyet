@@ -113,7 +113,8 @@ yeteneklerin özeti:
   mal kabulde ve çıkışta tamamlamayı durdurur (o adet stoğa giremezdi). Ürün kataloğa eklenince ya da barkodu tanıtılınca okutma
   kendiliğinden eşleşir, yeniden okutulmaz (aşağıda, Bekleyen barkod); yanlış okutulduysa geri alınır.
 - **Arşivdeki ürün** (kasada satılmayan) sayımda eşlenir ve sayılır (rafta durduğu bilgidir; kasa karşılığı yoksa satırı "kasada
-  yok" işaretler, yetkili geri çeker ya da onaylar); mal kabulde ve çıkışta tamamlamayı durdurur.
+  yok" işaretler, yetkili geri çeker ya da onaylar); mal kabulde ve çıkışta tamamlamayı durdurur. İçe aktarmanın geri alınmasıyla
+  arşivlenen ürün bunun dışında: tanınmaz, okutması ürününü bekler (aşağıda, Bekleyen barkod).
 - Metre ve kilo gibi kesirli birimli ürün belgeye girmez: olay başına "Bu ürün adetle sayılmıyor…" ile reddedilir, gönderimin
   kalanı yazılır. Birim okutmadan sonra katalogda değişirse Bitir, Tamamla ve onay ürünün adıyla durur ("…adetle sayılmayan ürün
   var (ad): okutmasını geri alın"); birim güncel katalogdan okunur.
@@ -136,8 +137,8 @@ kilitlemez").
 ### Bekleyen barkod
 
 Katalogda olmayan barkodla yazılmış okutma ürününü bekler. Ürün sonradan tanıtılınca (yeni ürün, ürünün Barkod alanı ya da satış
-birimi, içe aktarma) okutma **aynı işlemde** ona bağlanır; yeniden okutmak gerekmez. Eşleme okutmanınkidir (`barkodlariEsle`: tam
-eşitlik, yoksa tek ürüne çıkan başka yazım), yalnız aynı şubede.
+birimi, arşivden alma, içe aktarma) okutma **aynı işlemde** ona bağlanır; yeniden okutmak gerekmez. Eşleme okutmanınkidir
+(`barkodlariEsle`: tam eşitlik, yoksa tek ürüne çıkan başka yazım), yalnız aynı şubede.
 
 | Belgenin durumu | Ürün tanıtılınca |
 | --- | --- |
@@ -154,12 +155,18 @@ eşitlik, yoksa tek ürüne çıkan başka yazım), yalnız aynı şubede.
 - **Elle adet düzeltmesi** okutmanın bugünkü ürününde kalır: barkodu bu arada üründen alınmış ya da başka ürüne geçmiş olsa da
   (bitmiş sayımda okutmalar barkodla taşınmaz). Yalnız ürününü bekleyen okutma barkoduyla yeniden eşlenir.
 - **Yanlış tanıtma:** barkod üründen alınır ya da başka ürüne geçerse, okutmaya açık belgede sonradan bağlanmış okutmalar yeni
-  sahibine geçer ya da yeniden bekler. Okutulurken eşleşmiş okutmaya dokunulmaz. İçe aktarma geri alınınca eklediği ürünün stok
-  kullanımı yalnız böyle okutmalarsa ve belgeleri hâlâ okutmaya açıksa okutmalar yeniden bekler, ürün arşivlenir (önizleme aynı
+  sahibine geçer ya da yeniden bekler. Okutulurken eşleşmiş okutmaya dokunulmaz. İçe aktarma geri alınınca eklediği ya da
+  arşivden aldığı ürünün stok kullanımı yalnız böyle okutmalarsa ve belgeleri hâlâ okutmaya açıksa okutmalar yeniden bekler, ürün arşivlenir (önizleme aynı
   kararı verir); başka kullanımı olan ürün bugünkü gibi atlanır.
-- **Son eşleme:** Bitir ve Tamamla kendi belgesinin bekleyenlerini denetimlerinden önce bir kez daha eşler (Tamamla'nın önizlemesi
-  de aynı sonucu gösterir); arşivdeki ürüne burada bağlanmaz, geri alınan içe aktarmanın ürünü stoğa girmez.
-- **Sonuç:** ürünün sayfasında ve içe aktarmanın sonucunda "Bekleyen 12 okutma 2 belgede bu ürüne eşleşti" (şubenin dilinde).
+- **Geri alınan içe aktarmanın ürünü tanınmaz** (`geriArsivlenenOku`: geri almayla arşivlenmiş ve o günden beri dokunulmamış):
+  her belgede, içe aktarma hiç yapılmamış gibi. Aynı kodun eski okutması da yenisi de, adet düzeltmesi de bekler; bir kod aynı
+  belgede arşivdeki ürünle bekleyen okutma arasında bölünmez ve ürün stoğa sessizce girmez. Telefonun sözlüğünde yoktur, dosyadan
+  açılış sayımında satırı bilinmeyen sayılır. Ürün yeniden içe aktarılınca ya da elle arşivden alınınca bekleyenlerin hepsi
+  birlikte bağlanır. Elle arşivlenen ürünün okutması ürüne yazılır (§4 › Arşivdeki ürün).
+- **Son eşleme:** Bitir ve Tamamla kendi belgesinin bekleyenlerini denetimlerinden önce aynı kuralla bir kez daha eşler
+  (Tamamla'nın önizlemesi de aynı sonucu gösterir).
+- **Sonuç:** ürünün sayfasında (kayıttan ve arşivden almadan sonra) ve içe aktarmanın sonucunda "Bekleyen 12 okutma 2 belgede bu
+  ürüne eşleşti" (şubenin dilinde).
   İşlem geçmişine belge başına bir satır: "Bekleyen okutmalar ürüne eşleşti" ya da "Eşleşen okutmalar yeniden bekliyor". Hiçbir
   cümlede beklenen, stok ve maliyet yoktur. Bekleyen yoksa yanıt ve ekran aynıdır.
 - **Ürün ekle:** belgenin bilinmeyen barkod satırında kataloğu yönetebilen kişiye barkodu dolu yeni ürün formu.
