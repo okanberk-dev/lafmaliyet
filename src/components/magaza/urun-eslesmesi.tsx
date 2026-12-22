@@ -7,7 +7,7 @@ import type { EslesmeSonucu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 
 /*
- * Ürün kaydının bekleyen okutma sonucu (docs/MAGAZA-STOK.md › Bekleyen barkod). Kayıttan sonra form yeniden kurulur (yeni
+ * Ürün kaydının ve arşivden almanın bekleyen okutma sonucu (docs/MAGAZA-STOK.md › Bekleyen barkod). Kayıttan sonra form yeniden kurulur (yeni
  * ürün kendi sayfasına geçer, düzenleme ürünün yeni sürümüyle çizilir): sonuç sekmenin oturum deposuna bırakılır, ürünün
  * sayfası onu bir kez okur. Söylenecek yoksa hiçbir şey çizilmez
  */

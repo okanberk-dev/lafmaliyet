@@ -76,7 +76,7 @@ export async function magazaUrunuKaydet(subeId: string, girdi: { id?: number | n
   });
 }
 
-export type ArsivSonucu = { ok: true; rev: number; arsivde: boolean } | EylemHatasi;
+export type ArsivSonucu = { ok: true; rev: number; arsivde: boolean; eslesme?: EslesmeSonucu } | EylemHatasi;
 
 /** Arşivle ya da arşivden al (onay penceresinden; ürünün açıldığı `rev` ile) */
 export async function magazaUrunuArsivle(subeId: string, id: number, arsiv: boolean, rev: number | null): Promise<ArsivSonucu> {
@@ -86,7 +86,7 @@ export async function magazaUrunuArsivle(subeId: string, id: number, arsiv: bool
     const r = await sarmala(() => urunArsivle(kisiOf(me), subeId, Number(id), arsiv, getDb(), { beklenenRev: typeof rev === "number" ? rev : null }));
     if (!r.ok) return r;
     yenile(r.deger.id);
-    return { ok: true, rev: r.deger.rev, arsivde: !!r.deger.arsivlendi };
+    return { ok: true, rev: r.deger.rev, arsivde: !!r.deger.arsivlendi, ...(r.deger.eslesme ? { eslesme: r.deger.eslesme } : {}) };
   });
 }
 

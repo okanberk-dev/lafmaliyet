@@ -65,6 +65,7 @@ import { touchBranchMenu } from "@/server/menu/sale-items";
 import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
 
+import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { acikBelgeleriKilitle, baglananOkutmalariBeklet, stoktaKullanilanUrunler, tanitilanBarkodlariBagla } from "./stok-belgesi";
 import { alanAdiMetni, kapi, kdvVarsayilaniOku, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, tekilIhlali, tutarMetni, URUN_KILIDI, urunEtiketi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
 
@@ -187,19 +188,6 @@ function alanlariOf(u: KatalogSatiri): UrunAlanlari {
 async function katalogOku(db: Exec, subeId: string): Promise<KatalogSatiri[]> {
   const rows = await db.select().from(U).where(eq(U.branchId, subeId)).orderBy(asc(U.id));
   return rows.map(katalogSatiri);
-}
-
-/**
- * Geri almayla arşivlenmiş ve o günden beri dokunulmamış ürünler (günlükteki `geri_rev` ürünün rev'ine eşit): dosyada geçerse
- * arşivden alınır. Sonradan elle değişen ya da elle arşivlenen ürünün rev'i farklıdır, küme dışında kalır
- */
-async function geriArsivlenenOku(db: Exec, subeId: string): Promise<Set<number>> {
-  const rows = await db
-    .selectDistinct({ id: U.id })
-    .from(U)
-    .innerJoin(K, and(eq(K.urunId, U.id), eq(K.geriAlma, "arsivlendi"), eq(K.geriRev, U.rev)))
-    .where(and(eq(U.branchId, subeId), isNotNull(U.arsivlendiAt)));
-  return new Set(rows.map((r) => r.id));
 }
 
 /** Kimlikleri artan sırayla, partiler halinde satır kilidiyle okur (kilit sırası sabit: döngü yok) */
@@ -742,7 +730,7 @@ async function geriPlanHesapla(db: Exec, sube: { id: string; country: string | n
   const katalog = await katalogOku(db, subeId);
   const stok = await stoktaKullanilanUrunler(
     db,
-    kayitlar.filter((k) => k.islem === "eklendi").map((k) => k.urunId),
+    kayitlar.filter((k) => k.islem !== "guncellendi").map((k) => k.urunId),
   );
   const plan = geriAlmaPlani(kayitlar, katalog, katalog, stok, kraAlanlariVar(sube.country));
   return { plan, katalog, ozet: sha256(geriAlmaOzu(plan)) };
@@ -770,8 +758,8 @@ export async function iceAktarmaGeriAlOnizle(kisi: KatalogKisisi, subeId: string
  * Geri alma (tek işlem): uygunluk kilit altında yeniden denetlenir, günlükteki ürünler kilitlenir, plan güncel katalogla
  * yeniden kurulur ve karması önizlenenle aynı değilse hiçbir şey yazılmaz. Güncellenen ürünün yalnız aktarımın değiştirdiği
  * alanları eski değerine döner; eklenen ürün arşivlenir; arşivden alınan ürün eski alanlarıyla yeniden arşivlenir. Sonradan
- * değişen, eski anahtarı başkasına geçen ve stoğa girmiş eklenen ürün atlanır (yalnız sonradan bağlanmış okutması olan ve
- * belgesi hâlâ okutulan ürün atlanmaz: okutmaları yeniden bekler). Geri almanın geri alınması yoktur
+ * değişen, eski anahtarı başkasına geçen ve stoğa girmiş eklenen ya da arşivden alınan ürün atlanır (yalnız sonradan
+ * bağlanmış okutması olan ve belgesi hâlâ okutulan ürün atlanmaz: okutmaları yeniden bekler). Geri almanın geri alınması yoktur
  */
 export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, aktarmaId: number, planOzeti: string, db: DB = getDb()): Promise<GeriAlmaSonucu> {
   const sube = await kapi(db, kisi, subeId, true);
@@ -803,17 +791,25 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
       );
       // Ürün yazıldıysa (hepsi atlanmadıysa) şubenin menü işareti aynı işlemde (KP-22)
       if (yazilan.length) await touchBranchMenu(tx, [guncel.id], at);
-      // Eklenip arşivlenen ürüne sonradan bağlanmış okutma yeniden bekler (ürün barkodunu tutar: aynı anda ona bağlanmaz);
-      // barkodu ya da birimi eski haline dönen ürünün kodları güncel kataloğa göre eşlenir
-      const eklenenler = yazilan.filter((a) => a.arsivle && !a.once).map((a) => a.urunId);
-      await baglananOkutmalariBeklet(tx, kisi, belgeler, eklenenler);
+      // Günlüğün geri alma kararı ve geri almadan sonraki rev (geri almayla arşivlenen ürünün sonraki aktarımda geri
+      // gelmesi); aşağıdaki eşleme de geri alınan ürünü bundan tanır
+      await partiliEkle(plan.adimlar, (parti) =>
+        tx.execute(sql`
+          update perakende_ice_aktarma_urunleri k
+             set geri_alma = v.karar, geri_rev = v.rev
+            from jsonb_to_recordset(${JSON.stringify(parti.map((a) => ({ urun_id: a.urunId, karar: a.karar, rev: yeniRev.get(a.urunId) ?? null })))}::jsonb)
+                 as v(urun_id int, karar text, rev int)
+           where k.aktarma_id = ${t.id} and k.urun_id = v.urun_id`),
+      );
+      // Arşivlenen ürüne (eklenmiş ya da arşivden dönmüş) sonradan bağlanmış okutma yeniden bekler: ürün barkodunu tutar ama
+      // artık tanınmaz (`geriArsivlenenOku`); barkodu ya da birimi eski haline dönen ürünün kodları güncel kataloğa göre eşlenir
+      await baglananOkutmalariBeklet(tx, kisi, belgeler, yazilan.filter((a) => a.arsivle).map((a) => a.urunId));
       await tanitilanBarkodlariBagla(
         tx,
         kisi,
         guncel.id,
         belgeler,
         yazilan.filter((a) => barkodDoner(a.once)).flatMap((a) => [byId.get(a.urunId)!.barkod, a.once?.barkod ?? null]),
-        new Set(eklenenler),
       );
 
       const gunluk: GunlukSatiri[] = [];
@@ -854,15 +850,6 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
       });
       await gunlugeYaz(tx, kisi, guncel.id, at, gunluk);
       await partiliEkle(gecmis, (parti) => tx.insert(s.perakendeUrunGecmisi).values(parti));
-      // Günlüğün geri alma kararı ve geri almadan sonraki rev (geri almayla arşivlenen ürünün sonraki aktarımda geri gelmesi)
-      await partiliEkle(plan.adimlar, (parti) =>
-        tx.execute(sql`
-          update perakende_ice_aktarma_urunleri k
-             set geri_alma = v.karar, geri_rev = v.rev
-            from jsonb_to_recordset(${JSON.stringify(parti.map((a) => ({ urun_id: a.urunId, karar: a.karar, rev: yeniRev.get(a.urunId) ?? null })))}::jsonb)
-                 as v(urun_id int, karar text, rev int)
-           where k.aktarma_id = ${t.id} and k.urun_id = v.urun_id`),
-      );
       const sayilar: IceSayilar = { ...t.sayilar, geri: { geriDonen: plan.geriDonen, arsivlenen: plan.arsivlenen, atlanan } };
       const [r] = await tx
         .update(A)

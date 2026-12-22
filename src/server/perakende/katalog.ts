@@ -670,20 +670,23 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
 
 /**
  * Arşivle (`arsiv: true`) ya da arşivden geri al (`false`). Silme yok: stok belgesi satırı ürüne bağlanacak (KP-46a).
- * Arşivdeki ürün barkodunu ve stok kodunu tutar (tekillik arşivi de kapsar), geri alınınca çakışma çıkmaz
+ * Arşivdeki ürün barkodunu ve stok kodunu tutar (tekillik arşivi de kapsar), geri alınınca çakışma çıkmaz. Arşivden alınan
+ * ürüne bekleyen okutmaları düzenlemedeki gibi aynı işlemde bağlanır (`eslesme`; yoksa anahtar yok)
  */
-export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: number, arsiv: boolean, db: DB = getDb(), secenek: RevSecenegi = {}): Promise<PerakendeUrunu> {
+export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: number, arsiv: boolean, db: DB = getDb(), secenek: RevSecenegi = {}): Promise<PerakendeUrunu & { eslesme?: EslesmeSonucu }> {
   const sube = await kapi(db, kisi, subeId, true);
   if (!kimlikGecerli(id)) throw new UserError(URUN_YOK);
-  const satir = await db.transaction(async (tx) => {
+  const { satir, eslesme } = await db.transaction(async (tx) => {
     await subeKilitle(tx, sube.id);
+    // Bekleyen barkod: açık stok belgeleri üründen önce kilitlenir (kilit sırası acikBelgeleriKilitle'de)
+    const belgeler = arsiv ? [] : await acikBelgeleriKilitle(tx, sube.id);
     const [eski] = await tx
       .select()
       .from(s.perakendeUrunler)
       .where(and(eq(s.perakendeUrunler.branchId, sube.id), eq(s.perakendeUrunler.id, id)))
       .for(URUN_KILIDI);
     if (!eski) throw new UserError(URUN_YOK);
-    if (!!eski.arsivlendiAt === arsiv) return eski;
+    if (!!eski.arsivlendiAt === arsiv) return { satir: eski, eslesme: null };
     if (revDegisti(eski.rev, secenek.beklenenRev)) throw new UserError(URUN_DEGISTI);
     const [r] = await tx
       .update(s.perakendeUrunler)
@@ -693,9 +696,9 @@ export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: numbe
     await gecmiseYaz(tx, kisi, sube.id, arsiv ? "Perakende ürünü arşivlendi" : "Perakende ürünü arşivden alındı", urunEtiketi(r));
     await urunGecmisineYaz(tx, kisi, sube.id, r.id, arsiv ? "arsivlendi" : "arsivden_alindi");
     await touchBranchMenu(tx, [sube.id]);
-    return r;
+    return { satir: r, eslesme: arsiv ? null : await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler, [r.barkod]) };
   });
-  return yanit(satir, maliyetGorur(kisi.role));
+  return { ...yanit(satir, maliyetGorur(kisi.role)), ...(eslesme ? { eslesme } : {}) };
 }
 
 /**

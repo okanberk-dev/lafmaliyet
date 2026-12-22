@@ -1634,6 +1634,8 @@ test("geriAlmaPlani: dokunulmamış güncelleme geri döner; değişmiş, çakı
   const degisik = geriAlmaPlani(kayitlar, guncel.map((u) => (u.id === 1 ? { ...u, rev: 3 } : u)), sahipler, new Set([5]));
   assert.notEqual(geriAlmaOzu(degisik), geriAlmaOzu(p), "rev değişince öz değişir");
   // Kendi eski barkodu kendisinde ise çakışma değil
+  // Arşivden alınmış ürün de stokta kullanıldıysa eklenen gibi yerinde kalır
+  assert.deepEqual(geriAlmaPlani([{ ...kayitlar[0], islem: "arsivden_alindi" }], guncel, sahipler, new Set([kayitlar[0].urunId])).adimlar.map((x) => [x.karar, x.arsivle]), [["atlandi_stok", false]]);
   const kendi = geriAlmaPlani([kayitlar[3]], guncel, [{ id: 3, barkod: "OLD-3", sku: null }], new Set());
   assert.equal(kendi.adimlar[0].karar, "geri_alindi");
 });

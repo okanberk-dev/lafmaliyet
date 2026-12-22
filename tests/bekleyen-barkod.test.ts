@@ -67,3 +67,9 @@ test("art arda iki Ürün ekle: her barkodun kendi formu var, kaydedilen form sa
 test("bilinmeyen barkodun yeni ürün adresi barkodu kaçışlar", () => {
   assert.equal(yeniUrunYolu("AB 1/2"), "/panel/magaza/urunler/yeni?barkod=AB%201%2F2");
 });
+
+test("arşivden almanın eşleşme sonucu ürünün sayfasına bırakılır", () => {
+  const oku = (p: string) => readFileSync(p, "utf8");
+  assert.match(oku("src/server/actions/magaza-urun.ts"), /arsivde: !!r\.deger\.arsivlendi, \.\.\.\(r\.deger\.eslesme \? \{ eslesme: r\.deger\.eslesme \}/);
+  assert.match(oku("src/components/magaza/urun-arsiv.tsx"), /eslesmeyiBirak\(id, r\.eslesme\);\s+setAcik\(false\);\s+router\.refresh\(\)/);
+});
