@@ -34,6 +34,7 @@ import type { ReactElement } from "react";
 import { GUN_KABUL_PARA_BIRIMLERI } from "../src/lib/asilpos/day";
 import { GAP_TEXT, MISSING_LABEL } from "../src/lib/asilpos/gun-sonu";
 import { ALL_BRANCHES } from "../src/lib/branches";
+import { magazaSatisMetinleri } from "../src/lib/perakende/satislar-metin";
 import { ANA_PARA_BIRIMI, ULKELER, type ParaBirimi, type Ulke } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 
@@ -328,8 +329,11 @@ kenyaDenetle(
           assert.equal(m, null, `${ad}: …${m ? yazi.slice(Math.max(0, m.index - 80), m.index + 30) : ""}…`);
         }
         const satis = html.get("Satışlar")!;
-        assert.match(metin(satis), /AsilPOS · 1 gün/, "AsilPOS'un ay satırı rozetle");
-        assert.doesNotMatch(satis, /aria-label="(Düzenle|Sil)"/, "AsilPOS satırında Düzenle ve Sil yok");
+        // Mağazanın Satışlar'ı şubenin dilinde (magaza-satislari.tsx): AsilPOS'un ay toplamı tabloda, satırda düğme yok
+        const satisYazi = metin(satis).replace(/[\u00a0\u202f]/g, " ");
+        assert.ok(satisYazi.includes(magazaSatisMetinleri("en").tabloAciklama), "AsilPOS'un ay satırları mağazanın tablosunda");
+        assert.match(satisYazi, /Month total\s+8\s+777,777 KES/, "ay toplamı şilinle");
+        assert.doesNotMatch(satis, /aria-label="(Düzenle|Sil|Edit|Delete)\b/, "AsilPOS satırında Düzenle ve Sil yok");
         const kasa = metin(html.get("Kasa raporu")!).replace(/[\u00a0\u202f]/g, " ");
         assert.doesNotMatch(kasa, /Hangi şubenin kasası\?/, "Nairobi seçiliyken şube sorulmaz: sayfa Nairobi'nin kasasıyla açılır");
         assert.match(kasa, /Toplam satış\s+777\.777 KES/, "Kasa raporu şilinle");

@@ -3,7 +3,7 @@
 // perakende; ay bilgisinin cirosu elle 777.777, kasa raporlarında kart 0):
 // - kurulumda ciro elle yazılı: kart tutarı kasa raporlarından alınmaz, "Kart komisyonu" "–" ve nedeni yazılır;
 // - ay bilgisinin cirosu boşaltılıp d1'in kasa raporuna 70.000 KES kart, şubeye %1,5 POS oranı yazılınca komisyon
-//   70.000 × %1,5 = 1.050 KES (Ayarlar'ın Türk komisyon oranı değil);
+//   70.000 × %1,5 = 1.050 KES (mağazanın yazımıyla "1,050 KES"; Ayarlar'ın Türk komisyon oranı değil);
 // - not "POS komisyonu bu şubede gösterilmez" demez; ₺ ya da TL yok;
 // - Tuzla ve "Tümü"nün Satışlar çizimi Nairobi'nin verisi değişmeden önceki ve sonraki hâliyle bayt bayt aynı.
 //
@@ -26,8 +26,8 @@ import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 const SERVER_URL = process.env.YABANCI_KOMISYON_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_yabanci_komisyon_${process.pid}`;
 
-/** Kartın değeri: "Kart komisyonu" etiketinin hemen ardından şilin tutarı ya da "–" (notta aynı sözcükler kuralı anlatır) */
-const komisyonu = (yazi: string): string | null => /Kart komisyonu\s*(–|-?[\d.]+\s+KES)/.exec(yazi)?.[1]?.replace(/\s+/g, " ") ?? null;
+/** Kartın değeri: "Card commission" etiketinin (Nairobi'nin dili) hemen ardından şilin tutarı ya da "–" (notta aynı sözcükler kuralı anlatır) */
+const komisyonu = (yazi: string): string | null => /Card commission\s*(–|-?[\d,]+\s+KES)/.exec(yazi)?.[1]?.replace(/\s+/g, " ") ?? null;
 
 describe("yabancı şubede Satışlar'ın kart komisyonu (PN06), veritabanında", { skip: !SERVER_URL && "YABANCI_KOMISYON_TEST_DATABASE_URL yok" }, () => {
   let o: Ortam;
@@ -69,10 +69,9 @@ describe("yabancı şubede Satışlar'ın kart komisyonu (PN06), veritabanında"
     for (const [k, v] of await turkiye()) once.set(k, v);
     const yazi = await nairobi();
     assert.equal(komisyonu(yazi), "–");
-    assert.match(yazi, /Kart tutarı kasa raporlarından alınmadı \(ciro ya da kartlı oran elle yazıldı ya da rapor yok\)/);
-    assert.match(yazi, /Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı \(Şubeler\)/, "not komisyonun kuralını söyler");
-    assert.match(yazi, /ciro ya da kartlı oran elle yazıldıysa/, "not elle yazılan kartlı oranı da söyler");
-    assert.match(yazi, /Kâr \/ zarara girmez\./, "not komisyonun kâra girmediğini söyler");
+    assert.match(yazi, /No card total from the cash reports \(revenue or card share typed in, or no report yet\)/);
+    assert.match(yazi, /Card commission is the card total in the cash reports × the store's POS rate \(Branches\)/, "not komisyonun kuralını söyler");
+    assert.match(yazi, /It is not part of profit\./, "not komisyonun kâra girmediğini söyler");
   });
 
   test("ciro kasadan: komisyon = kasa raporlarındaki kart × şubenin POS oranı, şilinle; M-Pesa kart sayılmaz", async () => {
@@ -86,8 +85,19 @@ describe("yabancı şubede Satışlar'ın kart komisyonu (PN06), veritabanında"
     await o.db.update(s.branches).set({ posRate: 0.015 }).where(eq(s.branches.id, b));
 
     const yazi = await nairobi();
-    assert.equal(komisyonu(yazi), "1.050 KES");
-    assert.match(yazi, /Kart 70\.000\s+KES × POS oranı %1,5 \(Şubeler\)/);
+    assert.equal(komisyonu(yazi), "1,050 KES");
+    assert.match(yazi, /Card 70,000\s+KES × POS rate 1\.5% \(Branches\)/);
+  });
+
+  test("geçiş günü ve satış satırı yokken de komisyon ve ay bilgisi çizilir: ikisi kasa raporlarından", async () => {
+    const satirlar = await o.db.delete(s.salesLines).where(eq(s.salesLines.branchId, KENYA.id)).returning();
+    assert.ok(satirlar.length > 0);
+    const yazi = await nairobi();
+    assert.match(yazi, /Fills in once the till is set up and the switch-over day is entered/, "boş durum yerinde");
+    assert.equal(komisyonu(yazi), "1,050 KES");
+    assert.doesNotMatch(yazi, /Revenue \(incl\. VAT\)|Items sold/, "satır yokken sıfır ciro ve adet sayacı yok");
+    assert.match(yazi, /\d{4} bilgileri/, "ay bilgisi formu kasa raporlarının değerleriyle");
+    await o.db.insert(s.salesLines).values(satirlar);
   });
 
   test("Tuzla ve Tümü: Nairobi'nin komisyonu yazılınca Satışlar bayt bayt aynı", async () => {

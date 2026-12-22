@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Mağazanın Stok özeti ekranı (KP-24a; docs/MAGAZA-STOK.md › Stok özeti ekranı): kasanın son stok özetinden kalan, tükenen ve
- * eksiye düşen ürünler; kasanın özeti en son ne zaman gönderdiği, son sayım ve açılış sayımı. Süzgeç (tümü, tükenen, eksi),
+ * eksiye düşen ürünler; kasanın özeti en son ne zaman gönderdiği, son sayım ve açılış sayımı. Süzgeç (tümü, az kalan, tükenen, eksi),
  * arama ve 50'lik sayfa sunucuda. Kapı `stok.onay` (yönetici, müdür; personel kendi ana ekranına döner: kör sayım). Stoğun
  * para değeri yalnız yöneticide (veri katmanı müdüre hiç döndürmez). Deneme kipinin özeti ayrı sekmede (`?ozet=deneme`).
  * Kafede, "Tümü"de, stoğu kapalı mağazada ve şubesiz kişide veri katmanına inmeden tek cümlelik boş durum. Başlıkta "Listeyi

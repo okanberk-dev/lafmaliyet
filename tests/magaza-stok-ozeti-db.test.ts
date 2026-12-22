@@ -212,7 +212,7 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     );
     const r = await so.stokOzetiEkrani(kisi.mudur, "nairobi", {}, db);
     assert.deepEqual(r.ozet, { deneme: false, an: an.toISOString(), neden: "gun_sonu", gun: "2026-12-13", disarida: 2 });
-    assert.deepEqual(r.sayaclar, { urun: 4, kalan: 2, tukenen: 1, eksi: 1, bilinmeyen: 0, arsiv: 1 });
+    assert.deepEqual(r.sayaclar, { urun: 4, kalan: 2, az: 0, tukenen: 1, eksi: 1, bilinmeyen: 0, arsiv: 1 });
     assert.deepEqual(
       r.satirlar.map((x) => [x.ad, x.miktar, x.durum, x.arsiv]),
       [

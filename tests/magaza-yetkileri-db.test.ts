@@ -324,6 +324,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
         },
         ret: { personel: b.ACILIS_YETKI_YOK, subesiz: b.STOK_SUBESIZ, baska: b.STOK_BASKA_SUBE },
       },
+      { ad: "acilisaCevir", yap: async (x) => b.acilisaCevir(x, await tazeSayim({ okut: true })), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK } },
     ],
     beklenen: [{ ad: "farkListesi", yap: async (x) => b.farkListesi(x, await tazeSayim({ bitir: true }), "nairobi"), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK } }],
     onay: [
@@ -554,9 +555,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     assert.ok(satir, "bugun satırı tabloda");
     assert.deepEqual(MAGAZA_KISILERI.map((tk) => izinli(satir, tk)), [true, true, true, false], "yalnız şubesiz kişide kart yok");
     const t = s.magazaStokBelgeleri;
-    /** Şubenin taslak fişleri: sayı ve tekse kimliği (beklenen değer veritabanından; önceki testlerin taslakları da sayılır) */
+    const o = s.magazaStokOkutmalari;
+    /** Şubenin taslak fişleri: sayı ve tekse kimliği (beklenen değer veritabanından; önceki testlerin taslakları da sayılır). Çıkışta yalnız geri alınmamış okutması olan */
     const taslak = async (sube: string, tur: "mal_kabul" | "cikis") => {
-      const ids = (await db.select({ id: t.id }).from(t).where(and(eq(t.branchId, sube), eq(t.tur, tur), eq(t.durum, "taslak")))).map((x) => x.id);
+      const hepsi = (await db.select({ id: t.id }).from(t).where(and(eq(t.branchId, sube), eq(t.tur, tur), eq(t.durum, "taslak")))).map((x) => x.id);
+      const ids: number[] = [];
+      for (const id of hepsi) if (tur === "mal_kabul" || (await db.select({ adet: o.adet }).from(o).where(eq(o.belgeId, id))).reduce((n, x) => n + x.adet, 0) > 0) ids.push(id);
       return { sayi: ids.length, id: ids.length === 1 ? ids[0] : null };
     };
     await kapat();
@@ -565,6 +569,13 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       assert.deepEqual(await b.magazaGunu(kisi.mombasaMuduru, "mombasa"), { sayim: null, malKabul: { sayi: 0, id: null }, onay: null, cikis: { sayi: 0, id: null } });
       const mk = (await b.belgeAc(kisi.mombasaMuduru, "mombasa", MAL_KABUL)).id;
       const ck = (await b.belgeAc(kisi.mombasaMuduru, "mombasa", CIKIS)).id;
+      // Boş çıkış taslağı bekleyen değil; mal kabul taslağı kişinin kendi işi, boşken de görünür
+      assert.deepEqual(await b.magazaGunu(kisi.mombasaMuduru, "mombasa"), { sayim: null, malKabul: { sayi: 1, id: mk }, onay: null, cikis: { sayi: 0, id: null } }, "boş çıkış taslağı sayılmaz");
+      const [ilk, ikinci] = [olay(), olay()];
+      await b.okutmalariYaz(kisi.mombasaMuduru, ck, gonderim([ilk]));
+      await b.okutmalariYaz(kisi.mombasaMuduru, ck, gonderim([{ ...ilk, id: randomUUID(), adet: -1, geriAlinan: ilk.id } as ReturnType<typeof olay>]));
+      assert.deepEqual((await b.magazaGunu(kisi.mombasaMuduru, "mombasa")).cikis, { sayi: 0, id: null }, "bütün okutmaları geri alınmış taslak sayılmaz");
+      await b.okutmalariYaz(kisi.mombasaMuduru, ck, gonderim([ikinci]));
       assert.deepEqual(await b.magazaGunu(kisi.mombasaMuduru, "mombasa"), { sayim: null, malKabul: { sayi: 1, id: mk }, onay: null, cikis: { sayi: 1, id: ck } });
       assert.deepEqual(await b.magazaGunu(kisi.ana, "mombasa"), { sayim: null, malKabul: { sayi: 1, id: mk }, onay: null, cikis: { sayi: 1, id: ck } }, "yönetici her mağazada");
       await b.belgeyiIptalEt(kisi.mombasaMuduru, mk, IPTAL);
@@ -573,7 +584,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       // Nairobi: süren sayım, taslak mal kabul ve çıkış
       const sayim = (await b.belgeAc(kisi.nairobiPersoneli, "nairobi", { tur: "sayim", kapsam: "tam" })).id;
       await tazeFis(MAL_KABUL);
-      await tazeFis(CIKIS);
+      await tazeFis(CIKIS, { okut: true });
       const malKabul = await taslak("nairobi", "mal_kabul");
       const cikis = await taslak("nairobi", "cikis");
       assert.ok(malKabul.sayi >= 1 && cikis.sayi >= 1, `taslaklar: ${malKabul.sayi} mal kabul, ${cikis.sayi} çıkış`);
@@ -925,7 +936,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       sayim: ["belgeleriListele", "belgeGetir", "sayimCihazlari"],
       "urun-bul": ["urunBul", "urunKarti"],
       "sayim-say": ["belgeAc (sayım)", "okutmalariYaz (sayım)", "adetDuzelt", "sayimiBitir"],
-      acilis: ["belgeAc (açılış sayımı)"],
+      acilis: ["belgeAc (açılış sayımı)", "acilisaCevir"],
       beklenen: ["farkListesi"],
       onay: ["sayimiOnayla", "saymayaDevam", "belgeyiIptalEt", "belgeyiGeriCek"],
       "dosyadan-acilis": ["sayimDosyalari", "sayimDosyasiOnizle"],

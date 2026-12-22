@@ -243,9 +243,9 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   "Mağaza ürünü" satırı olur. Böylece Satışlar'ın eşleşmeyen sayacı Ayarlar › AsilPOS kartının eşleşmeyen adlarıyla
   aynı ayrımı yapar. Yalnız sınıflandırmadır: mağaza ürününün maliyeti eşleşmeyen satır gibi net ciro × ortalama maliyet
   oranıyla kalır, ay toplamı, maliyet ve kâr değişmez; alış fiyatıyla brüt marj yabancı mağazada PN12'nin kartındadır
-  (döküm kataloğa bağlı ve bağsız adedi PN12'nin ayrımıyla söyler). Yabancı para birimli şubenin satır tablosunda AsilPOS
-  rozeti "Mağaza ürünü · AsilPOS · N gün" olur. Testler `tests/satislar-magaza-urunu.test.ts`,
-  `tests/satislar-magaza-urunu-db.test.ts`.
+  (döküm kataloğa bağlı ve bağsız adedi PN12'nin ayrımıyla söyler). Yurt dışı mağazasının Satışlar'ı ayı
+  perakende ürün kimliğine göre toplar ([PARA-BICIMI.md › Mağazanın Satışlar'ı](PARA-BICIMI.md#dönüşen-ekranlar)). Testler
+  `tests/satislar-magaza-urunu.test.ts`, `tests/satislar-magaza-urunu-db.test.ts`.
 - **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
   işareti, hizmet, KP-20b'den mağaza satırının perakende kimliği ve perakende ürünü; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten

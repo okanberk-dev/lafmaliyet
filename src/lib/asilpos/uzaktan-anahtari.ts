@@ -6,6 +6,9 @@
 import { kimlikZorunlu } from "../sube-tipi";
 import { posEnv } from "./env";
 import { TEL_UZAK_ADRES_ENV, TEL_UZAK_ANAHTAR_ENV, UZAK_ONCEKI_ENV } from "./eski-adlar";
+import { subeEtiketi } from "./sube-etiketi";
+
+export { subeEtiketi };
 
 type Env = Record<string, string | undefined>;
 
@@ -33,21 +36,6 @@ const ONCEKI_EKI = "_ONCEKI";
 const SUBE_ANAHTARI_RE = /^ASILPOS_CLOUD_SECRET_(?!ONCEKI$)[A-Z0-9]{1,32}(?:_ONCEKI)?$/;
 /** Kasa ve Uzaktan bundan kısasını reddeder */
 const EN_KISA = 32;
-
-const TR_ASCII: Record<string, string> = { ç: "c", Ç: "C", ğ: "g", Ğ: "G", ı: "i", İ: "I", ö: "o", Ö: "O", ş: "s", Ş: "S", ü: "u", Ü: "U" };
-
-/**
- * Şubenin ortam değişkenindeki adı: büyük harf, yalnız harf ve rakam ("mağaza-2" → "MAGAZA2"). Uzaktan ve kasayla aynı
- * kural (kasa deposu shared/baglanti.ts subeEtiketi). "ONCEKI" şube adı olamaz (ortak anahtarın önceki değeri)
- */
-export function subeEtiketi(branchId: string): string | null {
-  const s = branchId
-    .trim()
-    .replace(/[çÇğĞıİöÖşŞüÜ]/g, (c) => TR_ASCII[c] ?? c)
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-  return /^[A-Z0-9]{1,32}$/.test(s) && s !== "ONCEKI" ? s : null;
-}
 
 /** Şubenin kendi anahtarının panelin ve Uzaktan'ın ortamındaki adı: `ASILPOS_CLOUD_SECRET_<ŞUBE>`; adı kurulamayan kimlikte null */
 export function subeAnahtarAdi(branchId: string): string | null {

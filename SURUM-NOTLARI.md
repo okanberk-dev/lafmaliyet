@@ -4,6 +4,18 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.129.0 (22 Aralık 2026)
+
+- Mağazada Stok özeti'ne "Az kalan" süzgeci geldi: stokta 3 ya da daha az kalan ürünler tek listede. Yer seçiliyken o yerin miktarına bakıyor, Listeyi indir de aynı listeyi veriyor.
+- Mağazanın ilk sayımı açılış sayımı olarak açılmadıysa artık uyarılıyorsunuz: onaylanınca açılış sayımı ve dosyadan yükleme kapanır. Uyarı sayım açarken, yönetici ve müdürde sayım sürerken ve onaylarken de çıkıyor; onaylanmamış tam sayım tek düğmeyle açılış sayımına çevrilebiliyor, okutulanlar kalıyor.
+- Kasa deneme kipindeyken yapılan sayım artık açılış sayımının yerine geçmiyor: deneme bitince açılış sayımını açabiliyor, dosyadan yükleyebiliyorsunuz. Mağazada başka bir sayım uygulandıysa ikinci açılış sayımı onaylanmıyor, düz sayıma dönüyor ve yeniden onayınızı istiyor.
+- Boş açılıp bırakılan ya da bütün okutmaları geri alınan stok çıkışı zilde ve Bugün'de "tamamlanmayı bekliyor" diye sayılmıyor.
+- Yönetim konsolunda adı uzun olan şubenin kasası artık kendi şubesiyle eşleşiyor: sürümü, son görülmesi ve lisansı görünüyor, güncelleme konsoldan gönderilebiliyor. Önceden "Eşleşmemiş kasa" diye ayrı duruyordu.
+
+## 0.128.0 (22 Aralık 2026)
+
+- Yurt dışı mağazasının Satışlar sayfası artık satırların AsilPOS'tan geldiğini söylüyor ve ayı ürüne göre topluyor: rengi ya da bedeni farklı ürünler ayrı satırda, özellikleri ve stok koduyla görünüyor. Hangi ürün olduğu bilinmeyen eski birleşik satırlar "Bağsız satırlar" bölümünde duruyor, ay toplamı değişmiyor. Sayfa mağazanın dilinde. Geçiş günü girilmemişse elle satır yazmak yerine sayfanın ne zaman dolacağı ve nereye bakılacağı yazıyor; mağazaya yeni elle satır eklenemiyor, önceden yazılmış satır sayılmaya devam ediyor ve silinebiliyor. Geçiş günü ay ortasında girilirse o ayda elle yazılmış satırlarla kasanın geçişten sonraki günleri birlikte sayılıyor. Kasa raporlarından gelen kart komisyonu ve ay bilgisi geçiş günü girilmeden de görünüyor. Kafelerde ve Türkiye'deki mağazalarda hiçbir şey değişmedi.
+
 ## 0.127.0 (22 Aralık 2026)
 
 - Mağazada telefon artık el terminali gibi kullanılıyor. Kamera açıkken okuttuğunuz ürünler adı ve adediyle hemen altında listeleniyor; adedi artı, eksi ya da sayı yazarak kamerayı kapatmadan değiştiriyor, yanlış okutmayı geri alıyorsunuz. Yalnız çerçevenin içindeki barkod okunuyor, yandaki raf etiketi sayılmıyor; okutmayı duraklatabilir, küçük etikette yakınlaştırabilirsiniz. Katalogda olmayan barkod başarı sesi yerine uyarı sesi veriyor ve ne yapacağınızı yazıyor. Ürün bul, bulduğu ürünün kartını kendiliğinden açıyor; Ürünler aramasında ve ürün formunda da kamerayla okutabiliyorsunuz (barkodu telefonla tanımlamak için). "Bu cihazda kamerayla okut" seçeneğiyle okutma ekranlarında kamera kendiliğinden açılıyor; kamera açıkken ekran kararmıyor. El terminali ve okuyucu eskisi gibi çalışıyor.

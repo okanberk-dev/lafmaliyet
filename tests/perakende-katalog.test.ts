@@ -442,6 +442,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağazanın Bugün kartı (KP-56): stok belgesinin veri katmanından yalnız süren sayım ve taslak belge sayıları (magazaGunu;
     // ürün, fiyat ve katalog okunmaz); kafede, "Tümü"de ve şubesiz kişide veri katmanına inmez (tests/magaza-yetkileri-db.test.ts)
     "src/app/panel/bugun/today-magaza.tsx",
+    // Zilin mağaza satırları: yalnız "belgede geri alınmamış okutma var" koşulu (okutmasiVar; Bugün'ün kartıyla aynı); ürün
+    // okumaz, kapsamda mağaza yoksa mağaza tablosuna sorgu gitmez (tests/magaza-bildirim-db.test.ts)
+    "src/server/bell/magaza.ts",
     // Mağaza yetkilerinin tarayıcı denemesi (KP-56; npm test'te değil): deneme belgelerini stok belgesinin veri katmanıyla açar
     // (ürün yazmaz; yalnız localhost)
     "scripts/magaza-yetkileri-e2e.ts",
@@ -493,6 +496,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // çağırır; araç yönetime açık, tutarlar yalnız yöneticiye okunur (müdüre miktar). Kafede, "Tümü"de ve online kanalda kafenin
     // kaçak yolu bugünkü gibi, katalog okunmaz (tests/kacak-magaza-db.test.ts, tests/asistan-yabanci-para.test.ts)
     "src/server/asistan-ses/ek-okuyucular.ts",
+    // Yurt dışı mağazasının Satışlar'ı: ay satırlarının bağlı olduğu ürünün adı, stok kodu ve nitelikleri (yalnız perakende
+    // şubede çizilen görünüm; Satışlar'ın sayfası kataloğa dokunmaz)
+    "src/server/perakende/satis-urunleri.ts",
+    "src/app/panel/satislar/magaza-satislari.tsx",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

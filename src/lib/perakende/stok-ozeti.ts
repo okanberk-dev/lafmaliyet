@@ -10,7 +10,7 @@
  *   maliyeti girilmiş ürünlerde `miktar × alış maliyeti` (alt birimde, yuvarlanmış; kural src/lib/perakende/maliyet-tutari.ts,
  *   sayım onayının farkın değeriyle ortak). Maliyeti boş üründe değer yok ve toplamda
  *   "maliyeti girilmemiş N ürün" notu. Eksiye düşen ürün değere katılmaz (stoğun değeri eksi olamaz; ayrı sayılır).
- * - Süzgeç (tümü, tükenen, eksi), arama ve 50'lik sayfa sunucuda; istemciye yalnız sayfanın satırları gider.
+ * - Süzgeç (tümü, az kalan, tükenen, eksi), arama ve 50'lik sayfa sunucuda; istemciye yalnız sayfanın satırları gider.
  * - İndirilen liste aynı süzgeç ve aramayla, sayfasız (en çok `STOK_DOSYA_EN_COK` satır; dosya
  *   src/lib/perakende/stok-ozeti-kitap.ts).
  *
@@ -22,12 +22,23 @@ import { yerSorgusu, type YerSecimi } from "./ic-depo";
 import { aramaMetni, barkodYaz, urunKoduYaz, type UrunNiteligi } from "./katalog";
 import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
 
-/** Ekranın süzgeçleri: tümü, tükenen (miktar sıfır), eksiye düşen */
-export const STOK_SUZGECLERI = ["tumu", "tukenen", "eksi"] as const;
+/** Ekranın süzgeçleri: tümü, az kalan (`azKalan`), tükenen (miktar sıfır), eksiye düşen */
+export const STOK_SUZGECLERI = ["tumu", "az", "tukenen", "eksi"] as const;
 export type StokSuzgeci = (typeof STOK_SUZGECLERI)[number];
 
 /** Ürünün stok durumu: kalan (sıfırdan büyük), tükenen (sıfır), eksi (sıfırdan küçük) */
 export type StokDurumu = "kalan" | "tukenen" | "eksi";
+
+/**
+ * Az kalanın sabit eşiği: kasanın Yönetim › Stok ekranının varsayılanı (kasa deposu, shared/stok-listesi.ts
+ * STOK_ESIK_VARSAYILAN) ile aynı sayı. Ürüne ya da şubeye özel eşik yok
+ */
+export const STOK_AZ_ESIGI = 3;
+
+/** Az kalan (kasanın kuralı): sıfırdan büyük, eşikten küçük ya da eşit; tükenen ve eksiye düşen girmez. Durumu yine "kalan" */
+export function azKalan(miktar: number): boolean {
+  return miktar > 0 && miktar <= STOK_AZ_ESIGI;
+}
 
 /** Sayfanın satır sayısı (Ürünler listesiyle aynı) */
 export const STOK_SAYFA_BOYU = 50;
@@ -99,6 +110,8 @@ export interface StokSayaclari {
   /** Özetteki ürün sayısı */
   urun: number;
   kalan: number;
+  /** Kalanların içinde az kalan (`azKalan`) */
+  az: number;
   tukenen: number;
   eksi: number;
   /** Katalogda olmayan kimlik */
@@ -164,7 +177,7 @@ function katla(s: string): string {
  */
 export function stokOzetiHesapla(bakiyeler: readonly (readonly [number, number])[], katalog: readonly StokKatalogSatiri[], secenek: { deger?: boolean; yerel?: string } = {}): StokOzetiHesabi {
   const urunler = new Map(katalog.map((u) => [u.id, u] as const));
-  const sayaclar: StokSayaclari = { urun: 0, kalan: 0, tukenen: 0, eksi: 0, bilinmeyen: 0, arsiv: 0 };
+  const sayaclar: StokSayaclari = { urun: 0, kalan: 0, az: 0, tukenen: 0, eksi: 0, bilinmeyen: 0, arsiv: 0 };
   const deger: StokDegeri = { toplam: 0, maliyetsiz: 0, eksi: 0 };
   const ozette = new Set<number>();
   const satirlar: StokOzetiSatiri[] = [];
@@ -175,6 +188,7 @@ export function stokOzetiHesapla(bakiyeler: readonly (readonly [number, number])
     const durum = stokDurumu(miktar);
     sayaclar.urun += 1;
     sayaclar[durum] += 1;
+    if (azKalan(miktar)) sayaclar.az += 1;
     if (!u) sayaclar.bilinmeyen += 1;
     else if (u.arsiv) sayaclar.arsiv += 1;
     const satir: StokOzetiSatiri = {
@@ -212,14 +226,14 @@ export function stokOzetiHesapla(bakiyeler: readonly (readonly [number, number])
 }
 
 /**
- * Süzgeç ve arama: süzgeç durumla (tükenen, eksi); arama Ürünler listesinin kuralıyla: ad içinde (büyük küçük harf
+ * Süzgeç ve arama: süzgeç durumla (tükenen, eksi) ya da miktarla (az kalan); arama Ürünler listesinin kuralıyla: ad içinde (büyük küçük harf
  * duyarsız), barkod tam ya da denk biçimi (`barkodDenkleri`: 12 haneli UPC-A 13 haneli kaydı da bulur), stok kodu başı.
  * Bilinmeyen ürün yalnız kimliğiyle ("#123" ya da "123") bulunur
  */
 export function stokOzetiSuz(satirlar: readonly StokOzetiSatiri[], p: { suzgec?: StokSuzgeci; arama?: string | null }): StokOzetiSatiri[] {
   const suzgec = p.suzgec ?? "tumu";
   const q = aramaMetni((p.arama ?? "").slice(0, STOK_ARAMA_EN_COK));
-  const durumda = suzgec === "tumu" ? satirlar : satirlar.filter((x) => x.durum === (suzgec === "tukenen" ? "tukenen" : "eksi"));
+  const durumda = suzgec === "tumu" ? satirlar : satirlar.filter((x) => (suzgec === "az" ? azKalan(x.miktar) : x.durum === suzgec));
   if (!q) return [...durumda];
   const ad = katla(q);
   const barkod = barkodYaz(q);

@@ -18,6 +18,8 @@ import { gecis, type BelgeDurumu, type SayilmayanlarKarari } from "./stok-belges
  * tıklama ve iki yetkilinin aynı anda onayı tek sonuç verir (ikincisi bunu alır)
  */
 export const BELGE_DEGISTI = "Belge değişti, yeniden yükleyin";
+/** Açılış sayımının onayında mağazada uygulanmış sayım bulundu: belge düz sayıma döndü, onaylanmadı (sayimiOnayla) */
+export const ACILIS_DUZE_DONDU = "Mağazada uygulanmış bir sayım var: bu sayım düz sayıma döndü, sayfayı yeniden yükleyip yeniden onaylayın";
 
 /** Eylemin taşıdığı sürüm belgeninkiyle aynı mı (sürüm verilmediyse denetlenmez: eski çağıranlar) */
 export function surumTutar(beklenen: number | null | undefined, gercek: number): boolean {
@@ -393,11 +395,16 @@ export type SayimEylemHatasi =
   | { kod: "yetki_yok" }
   | { kod: "belge_yok" }
   | { kod: "sube_kapali" }
+  | { kod: "acilis_olmaz" }
+  | { kod: "acilis_duze_dondu" }
   | { kod: "genel"; metin: string };
 
 export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   const m = metin ?? "";
   if (m === BELGE_DEGISTI) return { kod: "belge_degisti" };
+  if (m === ACILIS_DUZE_DONDU) return { kod: "acilis_duze_dondu" };
+  // Açılış sayımına çevirmenin retleri (acilisaCevirmeHatasi, ACILIS_UYGULANMIS)
+  if (/açılış sayımı|^Açılış sayımı (yalnız Mağaza|tam)/.test(m)) return { kod: "acilis_olmaz" };
   if (/okutulmuş ürün yok/.test(m)) return { kod: "okutma_yok" };
   const kesirli = /adetle sayılmayan ürün var \((.*)\)/.exec(m);
   if (kesirli) return { kod: "kesirli", ad: kesirli[1] };

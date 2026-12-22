@@ -104,7 +104,7 @@ Mağaza (perakende) şubesi seçiliyken (KP-56, 14 Aralık 2026; [MAGAZA-STOK.md
 - **Bugün mağazada** kartı sağ sütunun başında, şubenin dilinde (Nairobi'de İngilizce "Today in the store"); başlıkta
   **Sayım** düğmesi Sayımlar'a götürür. Satırlar: süren sayım ("Sayım sürüyor", bölüm ya da açılış sayımıysa adıyla);
   taslak mal kabul ("2 mal kabul taslakta"); yalnız yönetici ve müdürde onay bekleyen sayım ("Sayım onayınızı bekliyor") ve
-  tamamlanmayı bekleyen stok çıkışı ("1 stok çıkışı tamamlanmayı bekliyor"). Tek belge varsa satır o belgeyi, birden çoksa
+  tamamlanmayı bekleyen stok çıkışı ("1 stok çıkışı tamamlanmayı bekliyor"; okutması olmayan taslak sayılmaz). Tek belge varsa satır o belgeyi, birden çoksa
   listeyi açar; iş yoksa "Süren sayım ya da taslak belge yok". Sonda bugünün vardiyası (kafedeki "Vardiyada" satırının
   aynısı, şubenin dilinde). Para, beklenen miktar ve fark yazmaz; personel yalnız kendi işini (sayım ve mal kabul) görür.
 - Kart yalnız mağazanın stoğu açıkken ve kişi sayabiliyorken çizilir; hesabında şube olmayan personelde, "Tümü"de ve kafede
