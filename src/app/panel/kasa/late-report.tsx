@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
-import { diffKind, diffText, stampTR } from "@/lib/cash-report";
+import { diffKind, diffText, MOBILE_MONEY_LABEL, stampTR } from "@/lib/cash-report";
 import type { AsilposDay } from "@/lib/asilpos/prefill";
 import type { ReadingState } from "@/lib/photo-rules";
 import { shortDayTR } from "@/lib/cash-requests";
@@ -48,6 +48,7 @@ export function LateReport({
   asilposMode = false,
   branchId = null,
   elleTeslim = false,
+  mobilPara = false,
 }: {
   date: string;
   /** Formun kasası: geç rapor bu şubenin gününe gider, gönderim anındaki seçime değil (docs/SUBE.md) */
@@ -60,6 +61,8 @@ export function LateReport({
   counters: { id: number; name: string }[];
   /** "Teslim alan"da "Başka biri" var mı (mağazanın ve yurt dışı şubesinin kasası; CashForm) */
   elleTeslim?: boolean;
+  /** Şubede mobil para (M-Pesa) açık: formda alanı var (CashForm) */
+  mobilPara?: boolean;
   photoUi: { storage: boolean; reading: ReadingState; admin: boolean; me: string };
   /** Şubenin ülkesine bağlı ödeme alanları (src/lib/kasa-alanlari.ts); verilmezse Türkiye'ninki */
   odemeler?: OdemeAlanlari;
@@ -133,6 +136,7 @@ export function LateReport({
               {[
                 ["Toplam satış (Z)", `${money(f.zTotal)}${f.zNo ? ` · Z no ${f.zNo}` : ""}`],
                 ["Nakit · kart", `${money(f.cash)} · ${money(f.card)}`],
+                ...(f.mobileMoney ? [[MOBILE_MONEY_LABEL, money(f.mobileMoney)]] : []),
                 ["Açılış", money(f.openingCash)],
                 ...(f.cashIn ? [["Gün içinde giren", money(f.cashIn)]] : []),
                 ["Gün içinde çıkan", money(f.cashOut)],
@@ -199,6 +203,7 @@ export function LateReport({
         cashOuts={[]}
         counters={counters}
         elleTeslim={elleTeslim}
+        mobilPara={mobilPara}
         mode="late"
         initial={own?.fields ?? null}
         late={late}

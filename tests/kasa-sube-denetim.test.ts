@@ -130,15 +130,15 @@ test("#12 yazımlar formun kasasının kapsamında: rapor, istekler, geç rapor 
   assert.match(report, /const till = await formTillBranch\(branchId\);/);
   assert.match(report, /withBranchScope\(till, \(\) => saveCashReport\(getDb\(\), asActor\(me, opsLevel\(me\.role\)\), data/);
   const requests = read("src/server/actions/cash-requests.ts");
-  // İstek Onaylar'a gider (P8a): Onaylar'ın para birimi kapısı kasanın şubesine bakar, sonra yazım o şubenin kapsamında
-  assert.match(requests, /const till = await formTillBranch\(raw\);\n\s*await paraAcikOlmali\("\/panel\/onaylar", till, CASH_REQUEST_TEXT\.foreignCurrency\);\n\s*return withBranchScope\(till, \(\) => fn\(till\)\);/);
+  // İstek Onaylar'a gider: her para biriminde açık, yazım kasanın şubesinin kapsamında
+  assert.match(requests, /const till = await formTillBranch\(raw\);\n\s*return withBranchScope\(till, \(\) => fn\(till\)\);/);
   assert.match(requests, /inFormTill\(parsed\.branchId, \(\) => proposeCashCorrection\(/);
   assert.match(requests, /inFormTill\(data\.branchId, \(\) => proposeCashDelete\(/);
   assert.match(requests, /inFormTill\(branchId, async \(till\) => \(\{\s*out: await proposeLateReport\(/);
   const outs = read("src/server/actions/cash-outs.ts");
-  // Kasa raporu hazır (P8a): kasadan çıkanın yazımında para birimi kapısı yok; isteği Onaylar'ın kapısından geçer
+  // Kasa raporu hazır (P8a): kasadan çıkanın yazımında ve isteğinde para birimi kapısı yok
   assert.match(outs, /const till = await formTillBranch\(branchId\);\n\s*return withBranchScope\(till, \(\) => persist\(asActor\(me, opsLevel\(me\.role\)\), d\)\);/);
-  assert.match(read("src/server/actions/cash-out-requests.ts"), /const till = await formTillBranch\(data\.branchId\);\n(?:\s*\/\/[^\n]*\n)*\s*await paraAcikOlmali\("\/panel\/onaylar", till, CASH_REQUEST_TEXT\.foreignCurrency\);\n\s*const out = await withBranchScope\(till, \(\) => proposeCashOutChange\(/);
+  assert.match(read("src/server/actions/cash-out-requests.ts"), /const till = await formTillBranch\(data\.branchId\);\n\s*const out = await withBranchScope\(till, \(\) => proposeCashOutChange\(/);
 });
 
 test("#12 sayfa formlara kasayı koyar, formlar gönderir; form anahtarı kasayı da taşır", () => {

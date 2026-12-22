@@ -2,7 +2,8 @@ import "server-only";
 
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, tillBranches } from "@/lib/branches";
+import { mobilParaAcik } from "@/lib/branch-features";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
 import { businessDate, carryCheck, CHANGE_LABELS, computeCash, diffText, revisionChanges, type CashRevisionData, type FieldChange } from "@/lib/cash-report";
 import {
   cashDaySubject,
@@ -20,6 +21,7 @@ import {
   type ProposedFields,
 } from "@/lib/cash-requests";
 import { type ParaBicimi } from "@/lib/format";
+import { odemeAlanlari, TUM_ODEME_ALANLARI } from "@/lib/kasa-alanlari";
 import { unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { dayMonthTR, monthTitleTR } from "@/lib/reminders";
 import { waitedText, type StaffRequestKind, type StaffRequestStatus } from "@/lib/staff-requests";
@@ -135,7 +137,7 @@ const MERGE_COLUMNS = {
   mealCard: s.cashReports.mealCard,
   online: s.cashReports.online,
   other: s.cashReports.other,
-  // Mobil para (Kenya; Diğer'in içindeki pay): öneri bu alanı taşımaz, yazımda raporun kayıtlı değeri kalır (withMobileOf)
+  // Mobil para (Kenya; Diğer'in içindeki pay): önerilmediyse raporun şimdiki değeri
   mobileMoney: s.cashReports.mobileMoney,
   openingCash: s.cashReports.openingCash,
   cashIn: s.cashReports.cashIn,
@@ -246,6 +248,8 @@ interface CardBase {
    * yöneticinin seçimine değil buna (isteğin raporuna) yazar
    */
   branch?: { id: string; name: string } | null;
+  /** İsteğin şubesinin para birimi (loadCashRequestQueue doldurur); kütükte olmayan şubede null: sayfanınki */
+  birim?: string | null;
   requestedByName: string;
   createdAt: string;
   /** "2 gündür" */
@@ -292,12 +296,22 @@ export interface DeleteCard extends CardBase {
 export type CashRequestCard = CorrectionCard | DeleteCard | LateCard | CashOutCard | PhotoRemovalCard | ClosedDayCard;
 
 /**
+ * "Düzeltip onayla" formunun şubeye bağlı alanları (Kasa sayfasınınkiyle aynı kural): mobil para ve ülkenin ödeme alanları.
+ * Türkiye'nin formunda anahtar yok
+ */
+export function formAlanlari(b: BranchRow | undefined): Pick<LateCard, "mobilPara" | "odemeler"> {
+  if (!b) return {};
+  const odemeler = odemeAlanlari(b);
+  return { ...(mobilParaAcik(b) ? { mobilPara: true } : {}), ...(odemeler === TUM_ODEME_ALANLARI ? {} : { odemeler }) };
+}
+
+/**
  * Bekleyen kasa isteklerinin kartları (düzeltme, silme, geç rapor, kasadan çıkan, fotoğraf kaldırma), en eski gün önce
  * (yönetici ve müdür). `allCategories` false (müdür; docs/ROLLER.md): kasadan çıkan kartı yöneticinin kategorisinin adını
  * ve öteki şubenin, yöneticinin kategorisinin kayıtlarını taşımaz (`cashOutCards`)
  */
 export async function loadCashRequestQueue(now = new Date(), scope: BranchScope = ALL_BRANCHES, strict = false, allCategories = true): Promise<CashRequestCard[]> {
-  const [day, late, outs, closed, branches, gizli] = await Promise.all([dayRequestCards(now), lateCards(now), cashOutCards(now, allCategories), closedDayCards(), listBranches(), silinenSubeIstekleri(getDb())]);
+  const [day, gec, outs, closed, branches, gizli] = await Promise.all([dayRequestCards(now), lateCards(now), cashOutCards(now, allCategories), closedDayCards(), listBranches(), silinenSubeIstekleri(getDb())]);
   // Birden çok kasa açıkken kasa günü kartları şubesini adıyla söyler; kasadan çıkan ve fotoğraf kaldırma kartları da
   // (önceden şubesizdi, "Günü aç" yöneticinin seçili kasasını açıyordu; denetim 21 Kasım #29)
   const many = tillBranches(branches).length > 1;
@@ -306,6 +320,8 @@ export async function loadCashRequestQueue(now = new Date(), scope: BranchScope 
     const b = branches.find((x) => x.id === c.branchId);
     return { ...c, branch: many && b ? { id: b.id, name: b.name } : null, birim: b ? subeParaBirimi(b) : null };
   };
+  // Geç raporun "Düzeltip onayla" formu şubesinin alanlarıyla
+  const late = gec.map((c) => ({ ...c, ...formAlanlari(branches.find((b) => b.id === c.branchId)) }));
   // Tek şube seçiliyken yalnız o şubenin kartları (şube kapsamı C P1-1); "Tümü"de hepsi, şube adıyla. Silinenler'deki
   // şubenin istekleri hiçbir kapsamda yok (silinenSubeIstekleri; geri alınınca döner)
   return [...day.map(named), ...late.map(named), ...outs.map(named), ...closed.map(named)]

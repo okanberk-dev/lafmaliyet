@@ -308,7 +308,7 @@ kenyaDenetle(
         assert.deepEqual(IZINLI.filter((_, i) => !kullanilan.has(i)).map((i) => i.gerekce), [], "bayat izin (artık bulunmuyor: listeden çıkarın)");
       });
 
-      test("Nairobi seçiliyken ekranlar (Kasa raporu d1, Satışlar, Genel bakış, Gelir-gider) ₺ ve TL yazmaz; Satışlar'ın AsilPOS satırı salt okunur", async () => {
+      test("Nairobi seçiliyken ekranlar (Kasa raporu d1, Satışlar, Genel bakış, Gelir-gider, Onaylar, Teslim defteri) ₺ ve TL yazmaz; Satışlar'ın AsilPOS satırı salt okunur", async () => {
         const o = ortam();
         istemciKancalari("/panel");
         type Sayfa = (p: { searchParams: Promise<Record<string, string>> }) => unknown;
@@ -319,6 +319,8 @@ kenyaDenetle(
           ["Satışlar", await yukle("satislar/page"), { ay: o.ay }],
           ["Genel bakış", await yukle("page"), {}],
           ["Gelir-gider", await yukle("gelir-gider/page"), { yil: o.ay.slice(0, 4) }],
+          ["Onaylar", await yukle("onaylar/page"), {}],
+          ["Teslim defteri", await yukle("kasa/teslim/page"), { ay: o.seed.d1.slice(0, 7) }],
         ];
         const html = new Map<string, string>();
         for (const [ad, sayfa, sp] of ekranlar) {

@@ -14,12 +14,11 @@ import { Checkbox, Field, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { carryDiffText, changeLine, computeCash, diffText, stampTR, zNoOrder, type CashReportFields } from "@/lib/cash-report";
 import { olderFirstText } from "@/lib/cash-requests";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import type { AsilposDay } from "@/lib/asilpos/prefill";
 import { genitive } from "@/lib/recipe-change";
 import { dayMonthTR, longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { reviewCashRequest } from "@/server/actions/cash-requests";
 import type { LateCard } from "@/server/data/cash-late";
 import type { CashRequestCard, CorrectionCard, DeleteCard } from "@/server/data/cash-requests";
@@ -27,6 +26,7 @@ import type { CashRequestCard, CorrectionCard, DeleteCard } from "@/server/data/
 import { CashForm } from "../kasa/cash-form";
 import { SavedPhotos } from "../kasa/cash-photos";
 import { CashBreakdown, AsilposDiffList } from "../kasa/cash-summary";
+import { useKasaParasi } from "../kasa/kasa-parasi";
 // İsteğin kasası (birden çok şube açıkken): kartta adı, günün bağlantısında `?sube=`; kasadan çıkan kartları da kullanır
 import { BranchBadge, kasaDayHref } from "./branch-badge";
 import { ClosedDayItem } from "./kasa-closed-cards";
@@ -125,6 +125,8 @@ function useDecision(card: CorrectionCard | DeleteCard | LateCard) {
 }
 
 function CorrectionItem({ card }: { card: CorrectionCard }) {
+  // Tutarlar isteğin şubesinin para biriminde
+  const { money } = useKasaParasi(card.birim);
   const { pending, decide, noteField } = useDecision(card);
   const [confirm, setConfirm] = useState(false);
   const sensitive = card.changes.filter((c) => c.sensitive);
@@ -292,7 +294,7 @@ function DeleteItem({ card }: { card: DeleteCard }) {
 }
 
 /** "AsilPOS gün sonu · Z 14 · 63 fiş · 12.400 ₺ · nakit 3.100 ₺ · sayılan 3.050 ₺" (yönetici kartı) */
-function asilposZLine(day: AsilposDay): string {
+function asilposZLine(day: AsilposDay, { money }: ParaBicimi): string {
   const v = day.prefill.values;
   const n = (k: keyof typeof v) => (v[k] ? Number(v[k]!.value) : null);
   const parts = [
@@ -315,6 +317,8 @@ const linkName = (l: { date: string; kind: "rapor" | "bekleyen" }) => `${dayMont
  * raporlu gün varken onay kapalı.
  */
 function LateItem({ card, counters }: { card: LateCard; counters: { id: number; name: string }[] }) {
+  const para = useKasaParasi(card.birim);
+  const { money } = para;
   const { pending, decide, noteField } = useDecision(card);
   const [seen, setSeen] = useState(false);
   const [correcting, setCorrecting] = useState(false);
@@ -355,7 +359,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
       {card.photos.length ? <SavedPhotos photos={card.photos} diffs={card.diffs} canDelete={false} birim={card.birim} /> : null}
       {/* AsilPOS gününde kanıt AsilPOS'un gün sonu (G8); personelin ondan farklı yazdıkları (E-09) */}
       {card.asilpos.day ? (
-        <Notice tone="neutral" size="sm" className="tabular" title={asilposZLine(card.asilpos.day)} />
+        <Notice tone="neutral" size="sm" className="tabular" title={asilposZLine(card.asilpos.day, para)} />
       ) : card.asilpos.asilpos ? (
         <Notice tone="warn" size="sm" title="AsilPOS'un bu gün sonu gelmedi: Z fotoğrafından kontrol edin" />
       ) : null}
@@ -381,10 +385,10 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
       ) : null}
       <ul className="space-y-1 text-sm">
         <li className={prevCheck ? "text-warn" : "text-ink-soft"}>
-          {prev ? `Açılış ${money(f.openingCash)} · ${linkName(prev)} devri ${money(prev.carry)}: ${prevCheck ? carryDiffText(prevCheck, ANA_PARA_BICIMI) : "tutuyor"}` : "Önceki rapor yok; açılış denetlenemedi"}
+          {prev ? `Açılış ${money(f.openingCash)} · ${linkName(prev)} devri ${money(prev.carry)}: ${prevCheck ? carryDiffText(prevCheck, para) : "tutuyor"}` : "Önceki rapor yok; açılış denetlenemedi"}
         </li>
         <li className={nextCheck ? "text-warn" : "text-ink-soft"}>
-          {next ? `${linkName(next)} açılışı ${money(next.openingCash)} · bu raporun devri ${money(carry)}: ${nextCheck ? carryDiffText(nextCheck, ANA_PARA_BICIMI) : "tutuyor"}` : "Sonraki rapor yok"}
+          {next ? `${linkName(next)} açılışı ${money(next.openingCash)} · bu raporun devri ${money(carry)}: ${nextCheck ? carryDiffText(nextCheck, para) : "tutuyor"}` : "Sonraki rapor yok"}
         </li>
         <li className="text-ink-soft">{card.monthLine}</li>
         {card.outs.warning ? <li className={card.outs.asilposHanded !== null && card.outs.unreceipted < 1 ? "text-ink-soft" : "font-medium text-bad"}>{card.outs.warning}</li> : null}
@@ -393,7 +397,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
         </li>
       </ul>
       <p className="text-sm text-ink">
-        Kasa farkı: <span className="font-semibold">{diffText(card.cashDiff, ANA_PARA_BICIMI)}</span>
+        Kasa farkı: <span className="font-semibold">{diffText(card.cashDiff, para)}</span>
       </p>
       {blocked ? <Notice tone="bad" size="sm" title={blocked} /> : null}
       {needsNote ? (
@@ -418,6 +422,8 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
           asilpos={card.asilpos.day}
           asilposMode={card.asilpos.asilpos}
           birim={card.birim}
+          odemeler={card.odemeler}
+          mobilPara={card.mobilPara}
           reviewPending={pending}
           onCancel={() => {
             setCorrecting(false);

@@ -93,6 +93,7 @@ const SORU_IKONU: Readonly<Record<SoruKimligi, LucideIcon>> = {
   "acilis-sayimi": DoorOpen,
   "sayim-dosya": FileUp,
   "sayim-onay": ClipboardCheck,
+  "istek-onay": ClipboardCheck,
   "belge-durumu": Hourglass,
   "cikis-tamamla": PackageMinus,
   "stok-ozeti": PackageSearch,

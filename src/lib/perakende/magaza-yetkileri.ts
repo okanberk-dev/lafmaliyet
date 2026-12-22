@@ -293,7 +293,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
 /**
  * Telefon alt menüsü mağaza şubesinde (src/components/panel/nav.ts › bottomNavFor; testle aynı): Türk lirası mağaza ve
  * yabancı para birimli (KES) mağaza. Sayım ilk hücrede; personelde ve müdürde Ürün bul ve Mal kabul; Bugün mağazada parasız
- * olduğu için KES'te de açık (Karar 5), Kasa raporu (P8a) ve Genel bakış (P10a) şubenin para biriminde hazır olduğu için
+ * olduğu için KES'te de açık (Karar 5), Kasa raporu (P8a), Genel bakış (P10a) ve Onaylar (0.136.0) şubenin para biriminde olduğu için
  * KES'te de. Hücre sayısı rolün hücre sayısı: boş hücre yok (kapalı ekranın yerine çekmecedeki günlük ekran: Vardiya).
  * Yöneticide asistan açıkken Genel bakış çıkar, Asistan girer.
  * Şubesiz personel mağaza şubesini seçemez (kural b); seçmiş olsa da menüsünde mağaza öğesi yok (menuOzellikleri)
@@ -303,7 +303,7 @@ export const MAGAZA_ALT_MENUSU: Readonly<Record<MagazaKisisi, { try: string; kes
     try: "Sayım, Genel bakış, Bugün, Kasa, Tümü (asistanla: Sayım, Bugün, Asistan, Kasa, Tümü)",
     kes: "Sayım, Genel bakış, Bugün, Kasa, Tümü (asistanla: Sayım, Bugün, Asistan, Kasa, Tümü)",
   },
-  mudur: { try: "Sayım, Ürün bul, Mal kabul, Bugün, Onaylar", kes: "Sayım, Ürün bul, Mal kabul, Bugün, Kasa" },
+  mudur: { try: "Sayım, Ürün bul, Mal kabul, Bugün, Onaylar", kes: "Sayım, Ürün bul, Mal kabul, Bugün, Onaylar" },
   personel: { try: "Sayım, Ürün bul, Mal kabul, Bugün, Kasa", kes: "Sayım, Ürün bul, Mal kabul, Bugün, Kasa" },
   subesiz: { try: "mağaza hücresi yok (mağazayı seçemez)", kes: "mağaza hücresi yok (mağazayı seçemez)" },
 };

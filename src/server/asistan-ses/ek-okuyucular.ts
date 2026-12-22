@@ -28,7 +28,7 @@ import { loadPanelBranchProductPrices } from "@/server/data/branch-prices";
 import { cashReportsBetween } from "@/server/data/cash-reports";
 import { loadModel } from "@/server/data/dataset";
 import { leakReportOf } from "@/server/data/kacak";
-import { countPendingRequests } from "@/server/data/recipe-requests";
+import { countPendingRequests, oneriYokSubesi } from "@/server/data/recipe-requests";
 import { loadLedgerView } from "@/server/data/stok-defteri";
 import { wasteEntriesBetween } from "@/server/data/waste";
 import { getDb, schema as s } from "@/server/db";
@@ -227,7 +227,7 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
     bekleyenOnaylar: async (now) => {
       const scope = await currentBranchScope();
       const yonetici = k.role === "admin";
-      const [personel, recete, fiyat] = await Promise.all([pendingByKindInScope(getDb(), scope, now), yonetici ? countPendingRequests(scope) : 0, yonetici ? bekleyenFiyatOnerisiSayisi(getDb(), scope) : 0]);
+      const [personel, recete, fiyat] = await Promise.all([pendingByKindInScope(getDb(), scope, now), yonetici ? countPendingRequests(scope) : 0, yonetici && !(await oneriYokSubesi(scope)) ? bekleyenFiyatOnerisiSayisi(getDb(), scope) : 0]);
       return { personel: personel.map((x) => ({ kind: x.kind, count: x.count, oldestAt: x.oldestAt.toISOString() })), recete, fiyat };
     },
 

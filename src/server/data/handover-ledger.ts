@@ -3,9 +3,21 @@ import "server-only";
 import { and, eq, gt, gte, isNotNull, lte } from "drizzle-orm";
 
 import { isAsilposCashOutBy } from "@/lib/asilpos/cash-moves";
+import { type BranchRow, type BranchScope, silinmis } from "@/lib/branches";
 import { sortLedger, type HandoverRow } from "@/lib/teslim";
-import { currentParaBranchWhere } from "@/server/branch-scope";
+import { currentBranchScope, paraBranchWhere, paraKutugu } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
+
+/**
+ * Defterin şubeleri: tek şube seçiliyken o şube, "Tümü"de kişinin gördüğü bütün şubeler (Silinenler'dekiler hariç).
+ * Öbür para okumalarından farkı yabancı para birimli şubenin de girmesi: defter toplamı para birimine göre ayrı yazar
+ * (src/lib/teslim.ts ledgerByCurrency), lira ile şilin hiçbir yerde toplanmaz. `paraBranchWhere`'e kütük yerine yalnız
+ * silinen şubeler verilir: "Tümü"den yalnız onlar düşer
+ */
+async function defterKapsami(): Promise<{ scope: BranchScope; silinenler: BranchRow[] }> {
+  const scope = await currentBranchScope();
+  return { scope, silinenler: (await paraKutugu(scope)).filter(silinmis) };
+}
 
 /**
  * Teslim defterinin satırları (docs/KASA-RAPORU.md › Teslim defteri; kurallar src/lib/teslim.ts): ayın kasa raporlarının
@@ -16,6 +28,7 @@ export async function handoverLedger(month: string): Promise<HandoverRow[]> {
   const from = `${month}-01`;
   const to = `${month}-31`;
   const db = getDb();
+  const { scope, silinenler } = await defterKapsami();
   const [reports, outs] = await Promise.all([
     db
       .select({
@@ -27,7 +40,7 @@ export async function handoverLedger(month: string): Promise<HandoverRow[]> {
         by: s.cashReports.submittedByName,
       })
       .from(s.cashReports)
-      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), gt(s.cashReports.handedOver, 0), await currentParaBranchWhere(s.cashReports.branchId))),
+      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), gt(s.cashReports.handedOver, 0), paraBranchWhere(s.cashReports.branchId, scope, silinenler))),
     db
       .select({
         id: s.cashOuts.id,
@@ -39,7 +52,7 @@ export async function handoverLedger(month: string): Promise<HandoverRow[]> {
         asilposId: s.cashOuts.asilposId,
       })
       .from(s.cashOuts)
-      .where(and(gte(s.cashOuts.date, from), lte(s.cashOuts.date, to), eq(s.cashOuts.kind, "teslim"), await currentParaBranchWhere(s.cashOuts.branchId))),
+      .where(and(gte(s.cashOuts.date, from), lte(s.cashOuts.date, to), eq(s.cashOuts.kind, "teslim"), paraBranchWhere(s.cashOuts.branchId, scope, silinenler))),
   ]);
   const clean = (v: string | null) => v?.replace(/\s+/g, " ").trim() || null;
   return sortLedger([
@@ -66,17 +79,18 @@ export async function handoverLedger(month: string): Promise<HandoverRow[]> {
  */
 export async function handoverFirstDate(): Promise<string | null> {
   const db = getDb();
+  const { scope, silinenler } = await defterKapsami();
   const [[r], [o]] = await Promise.all([
     db
       .select({ date: s.cashReports.date })
       .from(s.cashReports)
-      .where(and(gt(s.cashReports.handedOver, 0), await currentParaBranchWhere(s.cashReports.branchId)))
+      .where(and(gt(s.cashReports.handedOver, 0), paraBranchWhere(s.cashReports.branchId, scope, silinenler)))
       .orderBy(s.cashReports.date)
       .limit(1),
     db
       .select({ date: s.cashOuts.date })
       .from(s.cashOuts)
-      .where(and(eq(s.cashOuts.kind, "teslim"), isNotNull(s.cashOuts.date), await currentParaBranchWhere(s.cashOuts.branchId)))
+      .where(and(eq(s.cashOuts.kind, "teslim"), isNotNull(s.cashOuts.date), paraBranchWhere(s.cashOuts.branchId, scope, silinenler)))
       .orderBy(s.cashOuts.date)
       .limit(1),
   ]);

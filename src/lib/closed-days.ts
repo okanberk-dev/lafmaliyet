@@ -378,7 +378,6 @@ export const CLOSED_TEXT = {
   reportExists: "Bu günün kasa raporu var; kafe açık",
   refusal: "Bu gün kafe kapalı işaretli; kayıt girilemez. Kapalı değilse yöneticiye söyleyin",
   future: "Bugün ya da ileri bir gün kapalı işaretlenemez",
-  foreignCurrency: "Bu şubenin para biriminde kapalı gün bildirimi henüz gönderilemiyor; yöneticiniz Kasa raporundan işaretler.",
 } as const;
 
 /**

@@ -13,7 +13,6 @@ import { asActor, opsLevel } from "@/lib/roles";
 import { emailErrorFor } from "@/lib/staff-errors";
 import { HANDED_TO_MAX } from "@/lib/teslim";
 import { requireCan } from "@/server/auth/dal";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formTillBranch, withBranchScope } from "@/server/branch-scope";
 import { proposeLateReport } from "@/server/cash/late";
@@ -48,12 +47,11 @@ const clientKey = z
 const tillId = z.string().max(BRANCH_ID_MAX).nullish();
 
 /**
- * İsteğin çekirdeği formun kasasının kapsamında: kilit, kapı ve okumalar o şubenin. İstek Onaylar'a gider: Onaylar şubenin
- * para biriminde açık değilse (yabancı para birimli şube; src/lib/ekran-para.ts) istek açılmaz, bekleyip kalırdı
+ * İsteğin çekirdeği formun kasasının kapsamında: kilit, kapı ve okumalar o şubenin. Tutarlar o şubenin para biriminde
+ * (küsuratsız para biriminde küsurat çekirdekte reddedilir); istek Onaylar'da aynı para biriminde karara bağlanır
  */
 const inFormTill = async <T>(raw: string | null | undefined, fn: (till: string) => Promise<T>): Promise<T> => {
   const till = await formTillBranch(raw);
-  await paraAcikOlmali("/panel/onaylar", till, CASH_REQUEST_TEXT.foreignCurrency);
   return withBranchScope(till, () => fn(till));
 };
 

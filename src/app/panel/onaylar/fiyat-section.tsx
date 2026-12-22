@@ -13,6 +13,7 @@ import { FiyatOnerisiCards, type FiyatOnerisiKarti } from "./fiyat-cards";
  * Kart fiyatı DEĞİŞTİRMEZ: "Ürünü aç" ürünün sayfasındaki mevcut fiyat akışına gider, "Okundu" yalnız öneriyi kapatır.
  * Bekleyen öneri yoksa bölüm çizilmez.
  */
+// para-ağacı: menü fiyatı önerisi Türk lirasıyla; bölüm yabancı para birimli şubede çizilmez (page.tsx ApprovalSections)
 export async function FiyatOnerileri() {
   await requireAdmin("isletme");
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
