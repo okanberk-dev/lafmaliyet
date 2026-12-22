@@ -11,6 +11,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - İngilizce mağazada menü hâlâ Türkçe olduğu için Yardım menüdeki her adın İngilizce karşılığını da listeliyor.
 - Şube özellikleri listesinde "Renk ve ebat" artık "sırada" değil, çalışan özellik olarak görünüyor.
 - Kafelerin Yardım'ı değişmedi.
+- Müdür hesabında Hatırlatıcılarım ve Siparişler ekranı açılırken görülen hata giderildi.
 
 ## 0.134.0 (22 Aralık 2026)
 
