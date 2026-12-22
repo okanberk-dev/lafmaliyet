@@ -18,10 +18,11 @@ import { UserError } from "@/server/user-error";
 export const GET = kapsamliRota(async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   const me = await getCurrentUser();
-  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
-  const kapsamKapali = kapsamKapisi(me);
+  // yönetici-kapsamı: sube kişinin şubesi belge okunurken denetlenir (readStaffDocFile); başka şubeninki bulunamadı
+  const kapsamKapali = kapsamKapisi(me, "sube");
   if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
+  // yönetici-kapsamı: sube müdür ve personele kapalı uç
   if (me.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return Response.json({ error: DOC_NOT_FOUND_TEXT }, { status: 404 });

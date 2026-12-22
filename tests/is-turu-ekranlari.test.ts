@@ -356,13 +356,13 @@ test("ayarlar: Şube ayarları kartları kafe TR'de PR öncesiyle aynı, yabanc�
   const page = read("src/app/panel/subeler/[id]/page.tsx");
   for (const k of kartlar) assert.ok(page.includes(`kartAcik("${k}")`), `kart: ${k}`);
   // Paraşüt kartının yuvası: ülkesi TR olmayan şubede aynı yuvada bilgi kartı (KP-51 b, PN04)
-  assert.ok(page.includes(`{kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : <MuhasebeBaglantisiCard branch={branch} />}`));
+  assert.ok(page.includes(`{kartAcik("parasut") ? isletmeGeneli ? <ParasutLinkCard data={parasut} /> : null : <MuhasebeBaglantisiCard branch={branch} />}`));
   // Banka POS kartı her şubede (yabancı şube de banka POS'unu girer); Türkiye'nin yazarkasa seçenekleri yalnız Türkiye'de
   assert.ok(page.includes(`<TillDeviceCard view={device} asilpos={tillHere} yazarkasa={kartAcik("kasaCihazi")} />`));
   assert.ok(page.includes(`const paketServisHere = tillHere && branch.posSource === "asilpos" && kartAcik("paketServis");`));
   assert.ok(page.includes(`{invoiceSource.linked && kartAcik("faturaStok") ? <StockInvoiceCard`));
   assert.ok(page.includes(`{kartAcik("stokKipi") ? <StockKipCard branchId={branch.id}`));
-  assert.ok(page.includes(`{kartAcik("komisyon") && (hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length) ? (`));
+  assert.ok(page.includes(`{isletmeGeneli && kartAcik("komisyon") && (hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length) ? (`));
   // Öbür kartlar koşulsuz kaldı (Özellikler, kasa raporu alıcıları, kimlik, kör sayım, takvim, vardiya saatleri)
   for (const card of ["<BranchFeaturesCard ", "<CashSettingsCard ", "<BranchIdentityCard ", "<BlindCountCard", "<CalendarCard view={calendar} />", "<ShiftPresetsCard"]) {
     const line = page.split("\n").find((l) => l.includes(card));

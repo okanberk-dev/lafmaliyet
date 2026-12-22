@@ -5,6 +5,7 @@ import { settingDependents, settingLinkTargets, type SettingMode } from "@/lib/b
 import { tillBranches } from "@/lib/branches";
 import { resolveBranchSetting, settingLinks, type SecretState } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
+import { ayarBagi, gorunenSubeAdi } from "@/server/kapsam-kosulu";
 
 /**
  * Şube ayarları ekranındaki bir grubun kartının verisi (docs/SUBE.md › Şube başına ayarlar): değer, "Diğer şubeyle aynı"
@@ -16,6 +17,8 @@ export interface SettingLinkView {
   mode: SettingMode;
   /** Bağlıysa bağlandığı şubenin adı */
   toName: string | null;
+  /** Bağlandığı şube şubelerle sınırlı yöneticinin değil: adı ve kimliği yok, "orada düzenle" bağlantısı çizilmez */
+  gizli?: true;
   /** "Aynı" seçilebilecek şubeler (kendi ayarı olan açık şubeler) */
   targets: { id: string; name: string }[];
   /** Bu şubenin ayarını kullanan şubelerin adları */
@@ -37,7 +40,7 @@ export interface BranchSettingView<T> {
 export async function branchSettingView<T extends Record<string, unknown>>(group: BranchSettingGroup<T>, branchId: string): Promise<BranchSettingView<T>> {
   const [resolved, branches, links] = await Promise.all([resolveBranchSetting(group, branchId), listBranches(), settingLinks(group.id)]);
   const many = tillBranches(branches).length > 1;
-  const name = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+  const name = (id: string) => gorunenSubeAdi(id, branches);
   const value = Object.fromEntries(Object.entries(resolved.value).filter(([k]) => !group.secretFields.includes(k))) as T;
   return {
     branchId,
@@ -48,8 +51,7 @@ export async function branchSettingView<T extends Record<string, unknown>>(group
     link:
       group.linkable && (many || resolved.mode.kind === "linked")
         ? {
-            mode: resolved.mode,
-            toName: resolved.mode.kind === "linked" ? name(resolved.mode.to) : null,
+            ...ayarBagi(resolved.mode, branches),
             targets: settingLinkTargets(group, branchId, links, branches).map((b) => ({ id: b.id, name: b.name })),
             sharedWith: settingDependents(group, branchId, links, branches).map((b) => b.name),
           }

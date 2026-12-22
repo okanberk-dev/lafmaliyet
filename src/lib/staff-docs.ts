@@ -318,6 +318,7 @@ export function docKindCountryProblem(kind: string, country?: string | null, cur
  * birimli kasanın kendi personel belgesi Türk lirası haberi sayılmaz. Şubesiz kişinin uyarısı kalır
  */
 export function docAlertsWithout(alerts: readonly DocAlert[], branchIds: ReadonlySet<string>): DocAlert[] {
+  // yönetici-kapsamı: sube verilen uyarılardan şube çıkarma; uyarılar kapsamla okunur
   return alerts.filter((a) => !a.branchId || !branchIds.has(a.branchId));
 }
 

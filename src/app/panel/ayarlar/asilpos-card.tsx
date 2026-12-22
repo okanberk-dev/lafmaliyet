@@ -17,6 +17,7 @@ import { longDateTR } from "@/lib/reminders";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { loadAnahtarUyumuKarti, type AnahtarUyumuKarti } from "@/server/asilpos/anahtar-uyumu";
 import { loadAsilposCard, type AsilposCardData } from "@/server/asilpos/status";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import type { ProductOption } from "../satislar/product-picker";
 import { AsilposDayDelete, AsilposKeyTest, AsilposUnmatchedList } from "./asilpos-client";
@@ -73,11 +74,14 @@ export async function AsilposCard({
         }),
       ),
     ),
-    // Uzaktan ve site anahtarının uyumu: okunamazsa bölüm görünmez, kartın geri kalanı bozulmaz
-    loadAnahtarUyumuKarti(undefined, now).catch((e) => {
-      console.error("AsilPOS anahtar uyumu okunamadı", e);
-      return null;
-    }),
+    // Uzaktan ve site anahtarının uyumu: okunamazsa bölüm görünmez, kartın geri kalanı bozulmaz. Bütün kasaların durumudur:
+    // şubelerle sınırlı yöneticide bölüm yok (öbür kasaların adı da yazılırdı)
+    kapsamliKisiOf()
+      ? null
+      : loadAnahtarUyumuKarti(undefined, now).catch((e) => {
+          console.error("AsilPOS anahtar uyumu okunamadı", e);
+          return null;
+        }),
   ]);
   const datas = all.filter((d): d is AsilposCardData => d !== null);
   if (datas.length !== all.length || !datas.length) {

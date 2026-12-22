@@ -98,10 +98,10 @@ function chips(rows: BranchRow[]) {
 const rowOf = (markup: string, name: string) => markup.split("<li ").find((li) => li.includes(`>${name}</span>`)) ?? "";
 
 test("D1: Şubeler listesinde Paraşüt çipi yalnız Türkiye şubesinde; Tuzla ve Marina'nın satırı aynen", () => {
-  const page = read("src/app/panel/subeler/page.tsx");
-  assert.ok(page.includes('tillBranches(rows).filter((b) => ayarKartiTipteAcik("parasut", b)).map((b) => [b.id, settingModeText(settingMode(PARASUT_GROUP, b, parasutLinks), rows)])'));
+  const page = read("src/app/panel/subeler/veri.ts");
+  assert.ok(page.includes('tillBranches(rows).filter((b) => ayarKartiTipteAcik("parasut", b)).map((b) => [b.id, ayarBagiMetni(settingMode(PARASUT_GROUP, b, parasutLinks), rows)])'));
   // Kasa raporu alıcıları ülkeye bağlı değil: her kasada
-  assert.ok(page.includes("Object.fromEntries(tillBranches(rows).map((b) => [b.id, settingModeText(settingMode(CASH_REPORT_GROUP, b, links), rows)]))"));
+  assert.ok(page.includes("Object.fromEntries(tillBranches(rows).map((b) => [b.id, ayarBagiMetni(settingMode(CASH_REPORT_GROUP, b, links), rows)]))"));
 
   const { settingsText, parasutText } = chips(ALL);
   assert.deepEqual(Object.keys(parasutText), ["tuzla", "marina", "izmir"]);

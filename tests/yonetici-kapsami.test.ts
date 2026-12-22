@@ -436,12 +436,12 @@ test("U9 canOpenFor: kayıtlı yollar sınıfına göre, kayıtsız yol kapsaml�
     assert.equal(canOpenFor(L, yol), yuzeyAcik(L, sinif), yol);
   }
   assert.equal(yuzeySinifiOf("/panel/hesaplar"), undefined, "yol parçası sınırında eşleşir");
-  for (const yol of ["/panel", "/panel/magaza", "/panel/yedek", "/panel/kullanicilar", "/baglan"]) {
+  for (const yol of ["/panel", "/panel/magaza", "/panel/yedek", "/panel/ayarlar", "/baglan"]) {
     assert.equal(canOpenFor(N, yol), false, `N ${yol}`);
     assert.equal(canOpenFor(L, yol), false, `L ${yol}`);
   }
-  // Kasa, günlük işletme ve mağaza ekranları kişinin şubeleriyle açık
-  for (const yol of ["/panel/kasa", "/panel/bugun", "/panel/onaylar", "/panel/kontrol/7", "/panel/kontrol/duzenle/7", "/panel/vardiya", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/sayim/12", "/panel/magaza/stok", "/panel/magaza/urun-bul"]) {
+  // Kasa, günlük işletme, mağaza, hesap, personel ve şube ekranları kişinin şubeleriyle açık
+  for (const yol of ["/panel/kasa", "/panel/bugun", "/panel/onaylar", "/panel/kontrol/7", "/panel/kontrol/duzenle/7", "/panel/vardiya", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/sayim/12", "/panel/magaza/stok", "/panel/magaza/urun-bul", "/panel/kullanicilar", "/panel/personel", "/panel/personel/belgeler", "/panel/subeler", "/panel/subeler/tuzla", "/panel/hatirlaticilarim"]) {
     assert.equal(canOpenFor(N, yol), true, `N ${yol}`);
     assert.equal(canOpenFor(L, yol), true, `L ${yol}`);
   }

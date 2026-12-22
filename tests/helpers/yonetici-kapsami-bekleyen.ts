@@ -12,10 +12,7 @@ export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
   "src/server/actions/mcp.ts": 1,
   "src/server/actions/notifications.ts": 5,
   "src/server/actions/reminders.ts": 1,
-  "src/server/actions/settings.ts": 8,
-  "src/server/actions/user-reminders.ts": 1,
   "src/server/asilpos/acilis-route.ts": 1,
-  "src/server/asilpos/admin.ts": 2,
   "src/server/asilpos/categories.ts": 1,
   "src/server/asilpos/devir.ts": 1,
   "src/server/asilpos/gun-fotografi.ts": 2,
@@ -52,9 +49,7 @@ export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
   "src/lib/perakende/magaza-bildirim.ts": 1,
   "src/lib/roles.ts": 12,
   "src/lib/sales-coverage.ts": 1,
-  "src/lib/staff-docs.ts": 1,
   "src/lib/staff-errors.ts": 2,
-  "src/lib/step-up.ts": 4,
   "src/lib/yabanci-rapor.ts": 1,
   "src/lib/yonetici-kapsami.ts": 3,
   "src/components/panel/live/alert-center.tsx": 3,
@@ -70,7 +65,6 @@ export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
   "src/app/api/fiyat-onerileri/[id]/oku/route.ts": 1,
   "src/app/api/hammaddeler/[id]/fiyatlar/route.ts": 1,
   "src/app/api/panel/pos/baglanti/route.ts": 1,
-  "src/app/api/personel/belge/[id]/route.ts": 1,
   "src/app/api/yedek/kayitli/route.ts": 1,
   "src/app/api/yedek/route.ts": 1,
   "src/app/menu/page.tsx": 1,
@@ -78,14 +72,10 @@ export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
   "src/app/panel/gelir-gider/page.tsx": 2,
   "src/app/panel/gelir-gider/pnl-grid.tsx": 1,
   "src/app/panel/harcamalar/monthly-expenses.tsx": 1,
-  "src/app/panel/hatirlaticilarim/page.tsx": 2,
   "src/app/panel/hesap/page.tsx": 3,
-  "src/app/panel/kullanicilar/page.tsx": 1,
-  "src/app/panel/kullanicilar/users-client.tsx": 4,
   "src/app/panel/layout.tsx": 2,
   "src/app/panel/parasut/baglan/geri/route.ts": 1,
   "src/app/panel/parasut/baglan/route.ts": 1,
-  "src/app/panel/personel/staff-editor.tsx": 1,
   "src/app/panel/receteler/page.tsx": 2
 };
 
@@ -93,9 +83,6 @@ export const BEKLEYEN_ISARETLER: Readonly<Record<string, number>> = {
 export const BEKLEYEN_KISKAC: Readonly<Record<string, number>> = {
   "src/server/actions/ay-sonu.ts": 2,
   "src/server/data/recipe-requests.ts": 2,
-  "src/server/data/staff-links.ts": 1,
-  "src/server/data/user-reminders.ts": 1,
-  "src/server/data/users.ts": 2
 };
 
 /** T4: DEFAULT_BRANCH_ID geçen dosyalar (kapsamlı yöneticide yazımın varsayılanı kapsamVarsayilani olmalı) */

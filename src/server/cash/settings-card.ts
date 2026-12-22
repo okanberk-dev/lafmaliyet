@@ -10,7 +10,7 @@ import { settingLinks } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { loadCashSettingsView, type CashSettings } from "@/server/data/cash-reports";
 import { getDb } from "@/server/db";
-import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { ayarBagi } from "@/server/kapsam-kosulu";
 import { sendableRecipients } from "@/server/notify/recipients";
 
 /** Kasa raporu ayarları kartının "diğer şubeyle aynı" bölümü (birden çok kasa açıkken) */
@@ -18,6 +18,8 @@ export interface CashSettingsLink {
   mode: SettingMode;
   /** Bağlıysa bağlandığı şubenin adı */
   toName: string | null;
+  /** Bağlandığı şube şubelerle sınırlı yöneticinin değil: adı ve kimliği yok, "orada düzenle" bağlantısı çizilmez */
+  gizli?: true;
   /** "Aynı" seçilebilecek şubeler (kendi ayarı olan açık şubeler) */
   targets: { id: string; name: string }[];
   /** Bu şubenin alıcılarını kullanan şubelerin adları ("Marina da bu alıcıları kullanıyor") */
@@ -58,8 +60,6 @@ export async function cashSettingsCardData(branchId: string): Promise<CashSettin
   const tills = tillBranches(branches);
   const branch = branches.find((b) => b.id === branchId);
   const many = tills.length > 1;
-  // Şubelerle sınırlı yöneticinin kütüğünde öbür şube yok: bağlandığı şubenin adı da kimliği de yazılmaz
-  const name = (id: string) => branches.find((b) => b.id === id)?.name ?? (kapsamliKisiOf() ? "başka bir şube" : id);
   return {
     settings: view.settings,
     blocked: dropped,
@@ -67,8 +67,7 @@ export async function cashSettingsCardData(branchId: string): Promise<CashSettin
     branchName: many ? (branch?.name ?? branchId) : null,
     link: many
       ? {
-          mode: view.mode,
-          toName: view.mode.kind === "linked" ? name(view.mode.to) : null,
+          ...ayarBagi(view.mode, branches),
           targets: settingLinkTargets(CASH_REPORT_GROUP, branchId, links, branches).map((b) => ({ id: b.id, name: b.name })),
           sharedWith: settingDependents(CASH_REPORT_GROUP, branchId, links, branches).map((b) => b.name),
         }

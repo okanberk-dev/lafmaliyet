@@ -164,3 +164,19 @@ test("konsol: şubenin sayfasında yöneticileri; yeni yönetici yalnız davetle
   for (const f of ["src/app/yonetim/(konsol)/sube/[id]/sube-islemleri.tsx", "src/components/konsol-sihirbaz/sube-kapat.tsx"]) assert.match(oku(f), /kapananSubeUyarisi\(/, f);
   for (const f of ["src/app/yonetim/(konsol)/sube/[id]/sube-yoneticileri.tsx", "src/components/yonetici-kapsami/kapsam-alani.tsx", "src/components/yonetici-kapsami/rozetler.tsx"]) assert.doesNotMatch(oku(f), /[–—]/, f);
 });
+
+// ---------------------------------------------------------------- Hesaplar, personel, şubeler (S8)
+
+test("hesap ekranı ve ayarlar: şubesiz personel, SGK oranları, Paraşüt ve anahtar sınaması yalnız işletme geneliyle; öbür şubeye bağlantı çizilmez", () => {
+  assert.match(oku("src/app/panel/kullanicilar/page.tsx"), /subeZorunlu=\{kapsamli && !me\.anaIsletme\}/);
+  assert.match(oku("src/app/panel/personel/page.tsx"), /oranlarKilitli=\{isletmeDuzeyi\(me\) !== "admin"\}/);
+  assert.match(oku("src/app/panel/personel/staff-editor.tsx"), /const ratesOpen = ratesAcik && !oranlarKilitli;/);
+  assert.match(oku("src/app/panel/subeler/[id]/page.tsx"), /const isletmeGeneli = isletmeDuzeyi\(me\) === "admin";/);
+  assert.match(oku("src/app/panel/ayarlar/asilpos-card.tsx"), /kapsamliKisiOf\(\)\s*\? null\s*: loadAnahtarUyumuKarti\(/);
+  for (const f of ["src/components/panel/same-as-toggle.tsx", "src/app/panel/kasa/cash-settings.tsx"]) assert.match(oku(f), /mode\.kind === "linked" && !link\.gizli \? \(\s*<ButtonLink/, f);
+  // Hesap eylemlerinin hepsi hedefi okur okumaz kişinin şubeleriyle denetler (parola sorusundan ve asıl yönetici metninden önce)
+  const ayar = oku("src/server/actions/settings.ts");
+  assert.equal((ayar.match(/hesapKapisi\(me, /g) ?? []).length, 6);
+  assert.equal((ayar.match(/hesapKapisi\(me, \w+\);\s*(?:const touches|const guarded = asilHesapRet)/g) ?? []).length, 6);
+  assert.equal((oku("src/server/actions/invites.ts").match(/hesapKapisi\(me, u\);/g) ?? []).length, 2);
+});

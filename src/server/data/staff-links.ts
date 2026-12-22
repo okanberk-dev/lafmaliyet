@@ -1,11 +1,12 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, like, sql } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import type { BranchScope } from "@/lib/branches";
 import type { StaffLinkOptions } from "@/lib/staff-link";
 import { branchWhere, currentBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { hesapSeciciKosulu } from "@/server/yonetici-kapsami";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -17,7 +18,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
  * Tek şube seçiliyken (şube ayrımı doğrulaması, 27 Kasım 2026) o şubenin ve şubesiz hesaplar (yönetici, muhasebeci,
  * şubesi seçilmemiş personel: her şubede çalışabilir) ve yalnız o şubenin vardiyasındaki adlar; Maaşlar'ın listesi de
  * o şubenin. Önceden Marina seçiliyken seçici Tuzla'nın hesaplarını ve Tuzla'nın vardiyasındaki adları da listeliyordu.
- * `scope` verilmezse isteğin seçimi
+ * `scope` verilmezse isteğin seçimi. Şubelerle sınırlı yöneticide yalnız kendi şubelerinin hesapları (seciciHesapKosulu)
  */
 export async function loadStaffLinkOptions(scope?: BranchScope): Promise<StaffLinkOptions> {
   const db = getDb();
@@ -26,7 +27,7 @@ export async function loadStaffLinkOptions(scope?: BranchScope): Promise<StaffLi
     db
       .select({ id: s.users.id, name: s.users.name, email: s.users.email, branchId: s.users.branchId, active: s.users.active })
       .from(s.users)
-      .where(sc === ALL_BRANCHES ? undefined : or(isNull(s.users.branchId), eq(s.users.branchId, sc)))
+      .where(hesapSeciciKosulu(sc))
       .orderBy(asc(s.users.name)),
     db
       .selectDistinctOn([s.shifts.branchId, s.shifts.personRef], { ref: s.shifts.personRef, name: s.shifts.personName, branchId: s.shifts.branchId })

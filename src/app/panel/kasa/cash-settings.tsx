@@ -144,10 +144,10 @@ export function CashSettingsCard({
         ) : null}
         {link && (linked || link.targets.length) ? (
           <ToggleRow
-            title={linked ? `${link.toName ?? targetName} ile aynı` : link.targets.length === 1 ? `${targetName} ile aynı` : "Diğer şubeyle aynı"}
+            title={linked ? `${link.gizli ? "Başka bir şube" : (link.toName ?? targetName)} ile aynı` : link.targets.length === 1 ? `${targetName} ile aynı` : "Diğer şubeyle aynı"}
             description={
               linked
-                ? `${here}, ${link.toName} şubesinin alıcılarını${whatsappHere ? " ve WhatsApp numarasını" : ""} kullanır`
+                ? `${here}, ${link.gizli ? "başka bir şubenin" : `${link.toName} şubesinin`} alıcılarını${whatsappHere ? " ve WhatsApp numarasını" : ""} kullanır`
                 : "Açarsanız bu şubenin alıcıları silinir, seçtiğiniz şubeninki kullanılır"
             }
             label="Diğer şubeyle aynı alıcılar"
@@ -174,7 +174,7 @@ export function CashSettingsCard({
                 <span className="text-ink-mute">WhatsApp:</span> {settings.whatsapp}
               </p>
             ) : null}
-            {link?.mode.kind === "linked" ? (
+            {link?.mode.kind === "linked" && !link.gizli ? (
               <ButtonLink href={`/panel/subeler/${encodeURIComponent(link.mode.to)}#rapor-alicilari`} variant="secondary" size="sm" className="max-sm:w-full">
                 {link.toName} şubesinde düzenle
               </ButtonLink>
@@ -222,7 +222,7 @@ export function CashSettingsCard({
         tone="primary"
         confirmLabel="Ayır"
         title={`${here} kendi alıcılarını kullansın mı?`}
-        description={`Bugünkü değerler (${link?.toName ?? "bağlı"} şubesinin alıcıları${whatsappHere ? " ve WhatsApp numarası" : ""}) bu şubeye kopyalanır; sonra ayrı düzenlenir.`}
+        description={`Bugünkü değerler (${link?.gizli ? "başka bir şubenin" : `${link?.toName ?? "bağlı"} şubesinin`} alıcıları${whatsappHere ? " ve WhatsApp numarası" : ""}) bu şubeye kopyalanır; sonra ayrı düzenlenir.`}
       />
       <ConfirmDialog
         open={confirm === "link"}

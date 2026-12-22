@@ -457,7 +457,9 @@ test("yetki tablosu (Kullanıcılar & roller) ekran ve yetenek kuralıyla aynı;
   assert.match(users, /\{ value: "manager", label: ROLES\.manager, hint: MANAGER_ROLE_HINT \}/);
   assert.doesNotMatch(users, /value: "accountant"/, "muhasebeci seçeneği yok");
   // Müdürde şube zorunlu: form ve sunucu
-  assert.match(users, /required=\{branchRequired\(role\)\}/);
+  // Zorunluluk alanın içinde: müdürde hep (şubelerle sınırlı yöneticinin personelinde de)
+  assert.match(users, /<UserBranchField id="u-branch" value=\{branchId\} onChange=\{setBranchId\} role=\{role\} \/>/);
+  assert.match(users, /return \(role\) => branchRequired\(role\) \|\| \(zorunlu && hasBranch\(role\)\);/);
   assert.match(read("src/server/actions/settings.ts"), /if \(required\) throw new UserError\(MANAGER_BRANCH_REQUIRED\);/);
 });
 
@@ -671,9 +673,9 @@ describe("sunucu eylemleri: her biri bir yetki kapısından geçer; muhasebeciye
     }
     // Kullanıcı eylemleri: yönetici kapısı, yönetici hesabına dokunan işte ayrıca asıl yönetici kapısı (requireAnaAdmin
     // yönetici sayılır; docs/ROLLER.md › Yönetici hesapları)
-    assert.equal(gate("saveUser"), "requireAdmin() requireAdmin(is)");
-    assert.equal(gate("createUser"), "requireAdmin() requireAdmin(yoneticiAcma)");
-    assert.equal(gate("createAccessLink"), "requireAdmin() requireAdmin(yoneticiBaglantisi)");
+    assert.equal(gate("saveUser"), "requireAdmin(sube) requireAdmin(is)");
+    assert.equal(gate("createUser"), "requireAdmin(sube) requireAdmin(yoneticiAcma)");
+    assert.equal(gate("createAccessLink"), "requireAdmin(sube) requireAdmin(yoneticiBaglantisi)");
   });
 });
 

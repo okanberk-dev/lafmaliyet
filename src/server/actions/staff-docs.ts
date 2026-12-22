@@ -11,6 +11,7 @@ import { todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { addAdvance, deleteAdvance } from "@/server/staff-advances";
 import { addStaffDoc, deleteStaffDoc, updateStaffDoc } from "@/server/staff-docs";
 
@@ -20,7 +21,8 @@ import { attempt, UserError, zDate, zOptText } from "./util";
 /*
  * Personel belgeleri ve avansları (yalnız yönetici; docs/PERSONEL-BELGE.md). Kurallar çekirdeklerde
  * (src/server/staff-docs.ts, src/server/staff-advances.ts) ve saf modüllerde; burada yetki, girdi şeması, işlem geçmişi
- * ve ekranın yenilenmesi. Dosya FormData ile gelir (next.config serverActions.bodySizeLimit 4,5 MB; belge en çok 4 MB).
+ * ve ekranın yenilenmesi. Kişinin şubesi çekirdekte denetlenir: şubelerle sınırlı yönetici yalnız kendi şubelerinin
+ * kişisine yazar (kapsamKaydiKapisi). Dosya FormData ile gelir (next.config serverActions.bodySizeLimit 4,5 MB; belge en çok 4 MB).
  */
 
 const zOptDate = z
@@ -46,7 +48,7 @@ const formText = (form: FormData, key: string) => {
 /** Belge ekler (form: kisi, tur, ad, duzenlenme, bitis, not, isteğe bağlı dosya) */
 export async function addStaffDocument(form: FormData) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const staffId = z.coerce.number({ message: "Kişi seçin" }).int().positive("Kişi seçin").parse(formText(form, "kisi"));
     const data = docSchema.parse({
       kind: formText(form, "tur"),
@@ -71,7 +73,7 @@ export async function addStaffDocument(form: FormData) {
 /** Belgenin türünü, adını, tarihlerini ve notunu düzeltir */
 export async function updateStaffDocument(id: number, input: z.input<typeof docSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const docId = z.number().int().positive().parse(id);
     const data = docSchema.parse(input);
     const saved = await updateStaffDoc(getDb(), docId, data);
@@ -84,7 +86,7 @@ export async function updateStaffDocument(id: number, input: z.input<typeof docS
 /** Belgeyi ve dosyasını siler (geri alınmaz; ekran onay sorar) */
 export async function deleteStaffDocument(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const gone = await deleteStaffDoc(getDb(), z.number().int().positive().parse(id));
     await logActivity(me, "Personel belgesi silindi", `${gone.staffName} · ${docTitle(gone)}`);
     refresh();
@@ -103,10 +105,11 @@ const advanceSchema = z.object({
 /** Avans ya da maaştan kesinti yazar; kalan bakiye döner */
 export async function addStaffAdvance(input: z.input<typeof advanceSchema>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const data = advanceSchema.parse(input);
     // Avansın tutarı kişinin şubesinin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
     const [kisi] = await getDb().select({ branchId: s.staff.branchId }).from(s.staff).where(eq(s.staff.id, data.staffId)).limit(1);
+    if (kisi) kapsamKaydiKapisi(kisi.branchId, me);
     if (kisi?.branchId) await paraAcikOlmali("/panel/personel/avans", kisi.branchId);
     const saved = await addAdvance(getDb(), me, data, todayTR());
     await logActivity(me, data.kind === "avans" ? "Personel avansı verildi" : "Avans maaştan düşüldü", `${saved.staffName} · ${dateTR(data.date)} · ${tl(data.amount, 2)} · kalan ${tl(saved.balance, 2)}`);
@@ -118,7 +121,7 @@ export async function addStaffAdvance(input: z.input<typeof advanceSchema>) {
 /** Avans hareketini siler (kesintisi yazılmış avans silinmez) */
 export async function deleteStaffAdvance(id: number) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const gone = await deleteAdvance(getDb(), z.number().int().positive().parse(id));
     await logActivity(me, "Avans hareketi silindi", `${gone.staffName} · ${ADVANCE_KIND_LABEL[gone.kind]} · ${dateTR(gone.date)} · ${tl(gone.amount, 2)}`);
     refresh();

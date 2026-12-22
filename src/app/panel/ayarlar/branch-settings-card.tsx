@@ -3,12 +3,13 @@ import { Building2, ChevronRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { hasFeature, offFeatureLabels } from "@/lib/branch-features";
 import { CALENDAR_GROUP, CASH_REPORT_GROUP, COMMISSION_GROUP, PARASUT_GROUP } from "@/lib/branch-settings/groups";
-import { settingMode, settingModeText, type SettingMode } from "@/lib/branch-settings/rules";
+import { settingMode, type SettingMode } from "@/lib/branch-settings/rules";
 import { tillBranches } from "@/lib/branches";
 import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { currentBranchScope } from "@/server/branch-scope";
 import { settingLinks } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
+import { ayarBagiMetni } from "@/server/kapsam-kosulu";
 
 import { SectionCard } from "./section-card";
 
@@ -36,7 +37,7 @@ export async function BranchSettingsLinkCard() {
     return [hasFeature(b, "karaoke") ? "karaoke" : null, off.length ? `kullanılmıyor: ${off.join(", ").toLocaleLowerCase("tr-TR")}` : null].filter(Boolean).join(", ");
   };
   // Bağlar şube adıyla, adın büyük harfi korunur: "rapor alıcıları Tuzla ile aynı, Paraşüt Tuzla ile aynı"
-  const linkText = (what: string, own: string, mode: SettingMode) => (mode.kind === "own" ? `${what} ${own}` : `${what} ${settingModeText(mode, branches)}`);
+  const linkText = (what: string, own: string, mode: SettingMode) => (mode.kind === "own" ? `${what} ${own}` : `${what} ${ayarBagiMetni(mode, branches)}`);
   const line = (b: (typeof tills)[number]) =>
     [
       linkText("rapor alıcıları", "kendi", settingMode(CASH_REPORT_GROUP, b, links)),

@@ -17,6 +17,7 @@ import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { loadStaffLinkOptions } from "@/server/data/staff-links";
 import { loadEffectiveMonths } from "@/server/month-settings-view";
+import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
 import type { StaffLinkOptions } from "@/lib/staff-link";
 import type { SubeTipi } from "@/lib/sube-tipi";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
@@ -60,7 +61,7 @@ export default function StaffPage() {
 }
 
 async function StaffContent() {
-  await requireAdmin();
+  const me = await requireAdmin("sube");
   const tip = await seciliSubeTipi();
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/personel", { admin: true });
@@ -155,6 +156,8 @@ async function StaffContent() {
         payrollNotices={pendingRulesNotices([cur, shiftMonth(cur, 2)])}
         legalMonths={legalMonths}
         legalRates={{ isciSgk: legalRates.isciSgk, isciIssizlik: legalRates.isciIssizlik, isverenSgk: legalRates.isverenSgk, isverenIssizlik: legalRates.isverenIssizlik }}
+        // SGK oranları bütün Türk lirası şubelerinin: hepsini görmeyen yöneticide salt okunur
+        oranlarKilitli={isletmeDuzeyi(me) !== "admin"}
         legalNew={model.yasalBordroAt(cur) ? { month: cur, cumPrev: 0, overrides: payrollOverrides } : null}
       />
     </>

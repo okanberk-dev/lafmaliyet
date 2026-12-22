@@ -45,13 +45,15 @@ import { setBranchFeatureTx } from "@/server/branch-features";
 import { linkBranchSetting, lockGroup, logSetting, putBranchSetting, resolveBranchSetting, unlinkBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamKaydiKapisi, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { forgetPosKeys, posKeyTaken } from "@/server/asilpos/branch";
 import { loadPosTillIds } from "@/server/pos/tills";
 import { beforeParasutLink, invoiceSourceOf } from "@/server/parasut/accounts";
 
 import { attempt, UserError, zDate } from "./util";
 
-// Şube başına ayarların "Diğer şubeyle aynı" seçimi (docs/SUBE.md › Şube başına ayarlar). Yalnız yönetici. Değerlerin
+// Şube başına ayarların "Diğer şubeyle aynı" seçimi (docs/SUBE.md › Şube başına ayarlar). Yalnız yönetici; şubelerle sınırlı
+// yönetici yalnız kendi şubelerinin ayarını yazar (kapsamKaydiKapisi; docs/ROLLER.md). Değerlerin
 // kendisi grubun kendi ucundan yazılır (kasa raporu alıcıları: cash-report.ts updateCashSettings).
 
 const linkInput = z.object({
@@ -73,10 +75,14 @@ const linkInput = z.object({
  */
 export async function setBranchSettingLink(input: z.input<typeof linkInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = linkInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const group = branchSettingGroup(d.group);
     if (!group) throw new UserError("Ayar grubu bulunamadı");
+    // Bağ yalnız kişinin kendi şubeleri arasında; Paraşüt hesabı işletme genelinin (bütün Türk lirası şubeleri onunsa)
+    if (d.sameAs) kapsamYazimKapisi(d.sameAs, me);
+    if (group.id === PARASUT_GROUP.id) kapsamKaydiKapisi(null, me);
     const branches = await listBranches();
     const name = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
     const out = await getDb().transaction(async (tx) => {
@@ -109,8 +115,9 @@ const featureInput = z.object({
  */
 export async function setBranchFeature(input: z.input<typeof featureInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = featureInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const out = await getDb().transaction((tx) => setBranchFeatureTx(tx, d, me));
     refresh();
     return out;
@@ -136,8 +143,9 @@ const calendarInput = z.object({
  */
 export async function saveBranchCalendar(input: z.input<typeof calendarInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = calendarInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
     const changed = await getDb().transaction(async (tx) => {
       await lockGroup(tx, CALENDAR_GROUP.id);
@@ -171,8 +179,9 @@ const deviceInput = z.object({
  */
 export async function saveTillDevice(input: z.input<typeof deviceInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = deviceInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
     const name = branch?.name ?? d.branchId;
     const value = await getDb().transaction(async (tx) => {
@@ -215,8 +224,9 @@ const IDENTITY_LABEL: Record<keyof BranchIdentitySetting, string> = { isletme: "
  */
 export async function saveBranchIdentity(input: z.input<typeof identityInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = identityInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
     const res = await getDb().transaction(async (tx) => {
       await lockGroup(tx, BRANCH_IDENTITY_GROUP.id);
@@ -242,8 +252,9 @@ const blindInput = z.object({ branchId: zBranch, enabled: z.boolean() });
  */
 export async function saveBlindCount(input: z.input<typeof blindInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = blindInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
     const value = await getDb().transaction(async (tx) => {
       const v = await putBranchSetting(tx, BLIND_COUNT_GROUP, d.branchId, { enabled: d.enabled }, me.name);
@@ -278,8 +289,9 @@ const ozetTabaniInput = z.object({
  */
 export async function saveOzetTabani(input: z.input<typeof ozetTabaniInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = ozetTabaniInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
     if (!branch) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
     if (!ozetTabaniKartiAcik(branch)) throw new UserError(`${branch.name} Türk lirasıyla çalışıyor: haftalık özeti işletme geneli özettir, tabanı şubeye göre değişmez`);
@@ -317,8 +329,9 @@ const invoiceToStockInput = z.object({
  */
 export async function saveInvoiceToStock(input: z.input<typeof invoiceToStockInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = invoiceToStockInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const source = await invoiceSourceOf(d.branchId);
     if (!source.linked) throw new UserError("Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir.");
     const today = businessDate(new Date());
@@ -348,8 +361,9 @@ const kipInput = z.object({ branchId: zBranch, kip: z.enum(STOCK_LEDGER_KIPS).nu
  */
 export async function saveStockLedgerKip(input: z.input<typeof kipInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = kipInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
     if (!branch) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
     const source = await invoiceSourceOf(d.branchId);
@@ -379,8 +393,9 @@ const presetsLogText = (list: readonly SavedShiftPreset[]) => (list.length ? lis
  */
 export async function saveShiftPresets(input: z.input<typeof presetInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = presetInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const list: SavedShiftPreset[] = [];
     for (const key of PRESET_KEYS) {
       const v = d[key];

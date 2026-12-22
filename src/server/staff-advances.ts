@@ -7,6 +7,7 @@ import { advanceProblem, advanceTotals, deleteProblem, type AdvanceKind, type Ad
 import { paraBranchWhere, paraKutugu } from "@/server/branch-scope";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { UserError } from "@/server/user-error";
 
 /*
@@ -54,8 +55,10 @@ export async function listAdvances(db: DB, scope: BranchScope = ALL_BRANCHES, kn
 
 /** Kişinin satırını kilitler (yoksa UserError) ve hareketlerini okur */
 async function lockedRows(tx: Tx, staffId: number): Promise<{ name: string; rows: AdvanceRow[] }> {
-  const [person] = await tx.select({ id: s.staff.id, name: s.staff.name }).from(s.staff).where(eq(s.staff.id, staffId)).for("update").limit(1);
+  const [person] = await tx.select({ id: s.staff.id, name: s.staff.name, branchId: s.staff.branchId }).from(s.staff).where(eq(s.staff.id, staffId)).for("update").limit(1);
   if (!person) throw new UserError("Kişi bulunamadı; sayfayı yenileyin.");
+  // Şubelerle sınırlı yönetici yalnız kendi şubelerinin kişisine (docs/ROLLER.md); öbür hesaplarda hiçbir şey yapmaz
+  kapsamKaydiKapisi(person.branchId);
   const rows = await tx
     .select({ id: s.staffAdvances.id, staffId: s.staffAdvances.staffId, date: s.staffAdvances.date, kind: s.staffAdvances.kind, amount: s.staffAdvances.amount, note: s.staffAdvances.note })
     .from(s.staffAdvances)

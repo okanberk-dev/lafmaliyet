@@ -26,6 +26,7 @@ import { kdvGorunumu } from "@/lib/perakende/vergi";
 import { ayarKartiTipteAcik, isTuruOf, type TipliAyarKarti } from "@/lib/sube-tipi";
 import { shiftPresetsOf } from "@/lib/vardiya";
 import { VARSAYILAN_OZET_TABANI } from "@/lib/weekly/core";
+import { isletmeDuzeyi } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { branchSettingView } from "@/server/branch-settings-view";
@@ -82,7 +83,8 @@ export default function BranchSettingsPage({ params }: PageProps<"/panel/subeler
 }
 
 async function BranchSettingsContent({ params }: { params: PageProps<"/panel/subeler/[id]">["params"] }) {
-  const me = await requireAdmin();
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): kütük yalnız onun şubeleri, başka şubenin sayfası bulunamadı
+  const me = await requireAdmin("sube");
   const { id } = await params;
   if (!BRANCH_ID_PATTERN.test(id)) notFound();
   const branches = await listBranches();
@@ -125,6 +127,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   // ve komisyon yok, banka POS kartında Türkiye'nin yazarkasaları yok; perakende şubede paket servis, komisyon ve hammadde
   // stoğunun iki kartı yok. Kafe Türkiye şubesinde (Tuzla, Marina) hepsi açık: sayfa bugünkü gibi
   const kartAcik = (kart: TipliAyarKarti) => ayarKartiTipteAcik(kart, branch);
+  // Paraşüt hesabı ve komisyon bütün Türk lirası şubelerinin: şubelerle sınırlı yönetici hepsini görmüyorsa kart yok
+  const isletmeGeneli = isletmeDuzeyi(me) === "admin";
   const asilposHere = tillHere || Boolean(installed);
   // Paket servis bağlantıları (Trendyol, Yemeksepeti, Getir) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
   // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
@@ -184,7 +188,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         <CashSettingsCard {...cash} emailConfigured={isEmailConfigured()} />
         {/* Paraşüt kartının açılmadığı şubede (ülkesi TR olmayan) aynı yuvada "bağlı değil, isteğe bağlı" bilgi kartı (KP-51 b).
             Aynı yuva: Türkiye şubesinin çizimi (React'in kimlikleri dahil) bayt bayt değişmez */}
-        {kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : <MuhasebeBaglantisiCard branch={branch} />}
+        {kartAcik("parasut") ? isletmeGeneli ? <ParasutLinkCard data={parasut} /> : null : <MuhasebeBaglantisiCard branch={branch} />}
         {asilposHere && secret ? (
           <AsilposBranchCard
             data={{
@@ -227,7 +231,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         {storeVat ? <MagazaKdvCard branchId={branch.id} branchName={branch.name} vergi={kdvGorunumu(branch.country, "tr", storeVat.value.varsayilan)} /> : null}
         {/* Yemek kartı ve platformlar bu şubede kullanılıyorsa (şube özelliği yemek_karti) ya da başka şube bu şubenin
             sürelerini kullanıyorsa (oradaki "X şubesinde düzenle" buraya gelir) */}
-        {kartAcik("komisyon") && (hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length) ? (
+        {isletmeGeneli && kartAcik("komisyon") && (hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length) ? (
           <ChannelSettingsCard settings={effectiveSettings(commission.value.channels)} branchId={branch.id} link={commission.link} anchor="komisyon" />
         ) : null}
         <CalendarCard view={calendar} />

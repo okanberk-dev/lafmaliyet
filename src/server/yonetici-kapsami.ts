@@ -3,9 +3,11 @@ import "server-only";
 import { and, eq, gt, inArray, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
+import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
 import { kapsamSecimiDogrula, KONSOL_METINLERI, type KapsamKisisi, type KapsamSecimi, type KutukSatiri } from "@/lib/yonetici-kapsami";
 import { MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
 import { schema as s, type DB } from "@/server/db";
+import { kapsamliKisiOf, kiskac } from "@/server/kapsam-kosulu";
 import { UserError } from "@/server/user-error";
 
 /*
@@ -57,6 +59,25 @@ export function seciciHesapKosulu(branchId: string | undefined, goren: KapsamKis
   const kendi = subeler.length ? inArray(s.users.branchId, [...subeler]) : sql`false`;
   const subesiz = goren.anaIsletme ? sql`(${s.users.role} = 'staff' and ${s.users.branchId} is null)` : sql`false`;
   return sql`(${kendi} or ${subesiz} or (${sinirli} and ${kapsar}))`;
+}
+
+/**
+ * Seçime göre kişi listesi (hatırlatıcının "Kime"si, Maaşlar'ın hesap bağlantısı): "Tümü"de herkes, tek şube seçiliyken o
+ * şubenin ve şubesiz hesaplar. İsteğin kişisi şubelerle sınırlı yöneticiyse `seciciHesapKosulu` (kıskaçtan geçmiş seçimle)
+ */
+export function hesapSeciciKosulu(scope: BranchScope): SQL | undefined {
+  const goren = kapsamliKisiOf();
+  if (goren) {
+    const k = kiskac(scope);
+    return seciciHesapKosulu(tumuMu(k) ? undefined : k, goren);
+  }
+  // yönetici-kapsamı: sube şubelerle sınırlı yönetici yukarıda
+  return scope === ALL_BRANCHES ? undefined : or(isNull(s.users.branchId), eq(s.users.branchId, scope));
+}
+
+/** `hesapSeciciKosulu`'nun sütun hâli: hesap kişinin listesinde mi (şubelerle sınırlı yönetici değilse hep true) */
+export function secilebilirHesap(): SQL<boolean> {
+  return sql<boolean>`coalesce(${hesapSeciciKosulu(ALL_BRANCHES) ?? sql`true`}, false)`;
 }
 
 /** Hesabın kapsam satırlarını seçime eşitler (önce hepsi silinir). Bayrağı aynı işlemde çağıran yazar */

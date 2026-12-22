@@ -8,6 +8,7 @@ import { BRANCH_ID_MAX } from "@/lib/branches";
 import { requireAdmin } from "@/server/auth/dal";
 import { deletePaketServis, savePaketServis, setPaketServisOtomatik, uretYemeksepetiKimligi } from "@/server/asilpos/paket-servis";
 import { getDb } from "@/server/db";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 
 import { attempt } from "./util";
 
@@ -26,8 +27,9 @@ const saveInput = z.object({
 /** Platformun yazılan alanlarını kaydeder; boş bırakılan alan değişmez. Kasa en geç 10 dakikada alır */
 export async function savePaketServisBaglantisi(input: z.input<typeof saveInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = saveInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const out = await getDb().transaction((tx) => savePaketServis(tx, d, me));
     if (out.saved.length) refresh();
     return out;
@@ -42,8 +44,9 @@ const deleteInput = z.object({
 /** Platformun bütün kayıtlarını siler (ekranda onaylı) */
 export async function deletePaketServisBaglantisi(input: z.input<typeof deleteInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = deleteInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const out = await getDb().transaction((tx) => deletePaketServis(tx, d, me));
     if (out.removed.length) refresh();
     return out;
@@ -58,8 +61,9 @@ const otomatikInput = z.object({ branchId: zBranch, otomatik: z.boolean() });
  */
 export async function savePaketServisOtomatik(input: z.input<typeof otomatikInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = otomatikInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const out = await getDb().transaction((tx) => setPaketServisOtomatik(tx, d, me));
     if (out.changed) refresh();
     return out;
@@ -74,8 +78,9 @@ const kimlikInput = z.object({ branchId: zBranch, kod: z.string().trim().max(32)
  */
 export async function uretYemeksepetiKimligiAction(input: z.input<typeof kimlikInput>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = kimlikInput.parse(input);
+    kapsamKaydiKapisi(d.branchId, me);
     const out = await getDb().transaction((tx) => uretYemeksepetiKimligi(tx, d, me));
     refresh();
     return out;

@@ -16,6 +16,7 @@ import { readGecisRaporu } from "@/server/asilpos/menu-rapor";
 import { logSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
+import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { lockMenu } from "@/server/site-menu/sync";
 
 import { attempt, UserError } from "./util";
@@ -35,8 +36,9 @@ const input = z.object({ branchId: z.string().trim().min(1).max(BRANCH_ID_MAX), 
  */
 export async function setMenuKaynagi(raw: z.input<typeof input>) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("sube");
     const d = input.parse(raw);
+    kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
     if (!branch || branch.kind !== "fiziksel") throw new UserError("Şube bulunamadı; sayfayı yenileyin");
     const site = hasFeature(branch, "site");

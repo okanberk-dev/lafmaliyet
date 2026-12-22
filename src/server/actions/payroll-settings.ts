@@ -25,7 +25,7 @@ import { attempt, UserError } from "./util";
  * Ayarlar › Personel bordrosu: bordronun üç saklı ayarı (hesap döneminin başı, asgari ücret desteği, SGK işveren payının
  * elle değeri; src/lib/bordro/settings.ts). Ayarlar'ın öbür kayıtları gibi yalnız yönetici (`requireAdmin`) ve işlem
  * geçmişine "Ayarlar" olarak "eski → yeni" düşer. Ayar işletme genelidir (iki şube de kullanır): işlem geçmişi kaydı
- * şubesiz.
+ * şubesiz. Şubelerle sınırlı yönetici yalnız bütün Türk lirası şubeleri onunsa yazar ("isletme").
  *
  * İşlem anahtar başına danışma kilidiyle sıraya girer (satır henüz yokken `for update` kilit tutmaz; aynı anda iki ilk
  * kayıt da öncekini görsün), kayıt satır kilidiyle okunur, eski kayıttaki bordroya ait olmayan alanlar korunarak yazılır
@@ -36,7 +36,7 @@ import { attempt, UserError } from "./util";
  */
 export async function savePayrollSettings(input: PayrollSettingsInput) {
   return attempt(async () => {
-    const me = await requireAdmin();
+    const me = await requireAdmin("isletme");
     const changes = await getDb().transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${PAYROLL_SETTINGS_KEY}))`);
       const [row] = await tx.select().from(s.integrationState).where(eq(s.integrationState.key, PAYROLL_SETTINGS_KEY)).for("update");

@@ -43,8 +43,10 @@ const normEmail = (email: string) => email.trim().toLowerCase();
  */
 export function stepUpChanges(c: Extract<StepUpCase, { kind: "save" }>): StepUpChange[] {
   const { before, after } = c;
+  // yönetici-kapsamı: muaf parola sorusu hedefin rolüne bakar
   if (before.role !== "admin" && after.role !== "admin") return [];
   const out: StepUpChange[] = [];
+  // yönetici-kapsamı: muaf parola sorusu hedefin rolüne bakar
   if (before.role !== after.role) out.push(after.role === "admin" ? "promote" : "demote");
   // İki yönde de: pasif bir yöneticiyi yeniden aktif yapmak yönetici girişini geri verir
   if (before.active !== after.active) out.push(after.active ? "activate" : "deactivate");
@@ -57,6 +59,7 @@ export function stepUpChanges(c: Extract<StepUpCase, { kind: "save" }>): StepUpC
 export function needsStepUp(c: StepUpCase): boolean {
   switch (c.kind) {
     case "create":
+      // yönetici-kapsamı: muaf parola sorusu hedefin rolüne bakar
       return c.role === "admin";
     case "save":
       return stepUpChanges(c).length > 0;

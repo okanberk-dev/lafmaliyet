@@ -1,11 +1,12 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gt, isNull, lte, max, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, lte, max, ne } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { addDays, todayTR } from "@/lib/reminders";
 import type { UserRepeat, UserSound } from "@/lib/user-reminders";
 import { getDb, schema as s } from "@/server/db";
+import { hesapSeciciKosulu } from "@/server/yonetici-kapsami";
 
 export interface UserReminderDTO {
   id: number;
@@ -83,13 +84,14 @@ export async function remindersMarker(userId: number): Promise<string> {
  * Yöneticinin hatırlatıcı kurabileceği kişiler: etkin kullanıcılar, kendisi hariç, ada göre. Yalnız kimlik ve ad
  * döner (e-posta ve rol bu ekrana girmez). Tek şube seçiliyken (şube ayrımı, 27 Kasım 2026) yalnız o şubenin ve şubesi
  * olmayan hesaplar (yöneticiler, şubesiz personel; kasa formunun "Kasayı sayan"ı gibi): önceden Marina seçiliyken
- * Tuzla'nın personeli de listedeydi. "Tümü"de herkes
+ * Tuzla'nın personeli de listedeydi. "Tümü"de herkes. Şubelerle sınırlı yöneticide yalnız kendi şubelerinin hesapları ve o
+ * şubelerle sınırlı yöneticiler (seciciHesapKosulu); başka işletmenin adı ona gitmez
  */
 export async function assignablePeople(meId: number, scope: BranchScope = ALL_BRANCHES): Promise<{ id: number; name: string }[]> {
   const u = s.users;
   return getDb()
     .select({ id: u.id, name: u.name })
     .from(u)
-    .where(and(eq(u.active, true), ne(u.id, meId), scope === ALL_BRANCHES ? undefined : or(isNull(u.branchId), eq(u.branchId, scope))))
+    .where(and(eq(u.active, true), ne(u.id, meId), hesapSeciciKosulu(scope)))
     .orderBy(asc(u.name));
 }

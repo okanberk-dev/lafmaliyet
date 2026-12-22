@@ -17,6 +17,7 @@ import { requireStepUp } from "@/server/auth/step-up";
 import { appUrl, isPendingInvite, TOKEN_HOURS, tokenStatus, type TokenKind, type TokenStatus } from "@/server/auth/tokens";
 import { consumeTokenAndSetPassword, countTokenAttempt, issueUserToken, loadToken, recentResetCount } from "@/server/auth/user-tokens";
 import { getDb, schema as s } from "@/server/db";
+import { hesapKapisi } from "@/server/kapsam-kosulu";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 
@@ -42,16 +43,18 @@ const linkInfo = (user: { id: number; name: string; email: string }, kind: Token
  */
 export async function createAccessLink(id: number, confirm?: StepUpConfirm) {
   return attempt(async () => {
-    const me = (await getYonetimUser()) ?? (await requireAdmin());
+    const me = (await getYonetimUser()) ?? (await requireAdmin("sube"));
     const userId = zId.parse(id);
     // Kendi parolanız Hesabım'da (mevcut parolayla) değişir: kendine alınan bağlantı o parola onayını atlatmasın
     if (userId === me.id) throw new UserError("Kendi parolanızı Hesabım'dan değiştirin");
     const [u] = await getDb()
-      .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, passwordHash: s.users.passwordHash })
+      .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, branchId: s.users.branchId, passwordHash: s.users.passwordHash })
       .from(s.users)
       .where(eq(s.users.id, userId))
       .limit(1);
     if (!u) throw new UserError("Kullanıcı bulunamadı");
+    // Şubelerle sınırlı yönetici yalnız kendi şubelerinin müdür ve personeline bağlantı oluşturur
+    hesapKapisi(me, u);
     // Asıl yöneticiye bağlantıyı yalnız kendisi (docs/ROLLER.md › Asıl yönetici): bağlantıyı alan hesabına parola belirler
     const guarded = asilHesapRet(me, u, "hesapBaglantisi");
     if (guarded) throw new UserError(guarded);
@@ -83,15 +86,16 @@ const emailSchema = z.object({
  */
 export async function emailAccess(input: z.input<typeof emailSchema>) {
   return attempt(async () => {
-    const me = (await getYonetimUser()) ?? (await requireAdmin());
+    const me = (await getYonetimUser()) ?? (await requireAdmin("sube"));
     const data = emailSchema.parse(input);
     if (!isEmailConfigured()) throw new UserError("E-posta gönderimi kapalı (RESEND_API_KEY tanımlı değil); bilgileri kopyalayıp iletin");
     const [u] = await getDb()
-      .select({ id: s.users.id, name: s.users.name, email: s.users.email, active: s.users.active, passwordHash: s.users.passwordHash })
+      .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, branchId: s.users.branchId, passwordHash: s.users.passwordHash })
       .from(s.users)
       .where(eq(s.users.id, data.userId))
       .limit(1);
     if (!u) throw new UserError("Kullanıcı bulunamadı");
+    hesapKapisi(me, u);
     let info: AccessInfo;
     if (data.kind === "password") {
       const password = openAccessMailHandle(data.secret, u.id);
@@ -196,6 +200,7 @@ export async function requestPasswordReset(_prev: ForgotState, formData: FormDat
     return { error: "Çok fazla istek yapıldı. Biraz sonra yeniden deneyin." };
   }
   // Arama ve gönderim yanıttan sonra çalışır: yanıt süresi hesabın var olup olmadığını ele vermez
+  // yönetici-kapsamı: kapali fırsatçı değil, oturumsuz: giriş sayfasından gelir, kişi kendi hesabına bağlantı ister
   after(async () => {
     try {
       const [u] = await getDb()

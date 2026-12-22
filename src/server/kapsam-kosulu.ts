@@ -1,8 +1,9 @@
 import { eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
+import { settingModeText, type SettingMode } from "@/lib/branch-settings/rules";
 import { ALL_BRANCHES, type BranchScope, isKume, kumeIdleri, kumeOrtak, requestInScope } from "@/lib/branches";
-import { genelYazimRet, KAPSAM_METINLERI, kapsamKiskaci, kapsamliMi, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
+import { genelYazimRet, hesapKapsamRet, KAPSAM_METINLERI, kapsamKiskaci, kapsamliMi, OBUR_SUBE, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
 import { istekTutucusu } from "./auth/istek-tutucusu";
 import { UserError } from "./user-error";
@@ -41,6 +42,53 @@ export function kapsamliKisiOf(me?: { role: string; realRole?: string; subeKapsa
 export function kapsamKaydiKapisi(branchId: string | null | undefined, me?: Parameters<typeof kapsamliKisiOf>[0]): void {
   const kisi = kapsamliKisiOf(me);
   if (kisi && !yoneticiSubeyiGorur(kisi, branchId)) throw new UserError(KAPSAM_METINLERI.tr.KAYIT);
+}
+
+/**
+ * Kaydın yazılacağı (gövdede verilen) şubenin kapısı, yalnız şubelerle sınırlı yöneticide: şube onun şubelerinden değilse
+ * UserError. Verilmemiş şube (undefined, değişmez) geçer; şubesiz (null) yalnız işletme geneli onunsa. Metin şube adı taşımaz
+ */
+export function kapsamYazimKapisi(branchId: string | null | undefined, me?: Parameters<typeof kapsamliKisiOf>[0]): void {
+  if (branchId === undefined) return;
+  const kisi = kapsamliKisiOf(me);
+  if (kisi && !yoneticiSubeyiGorur(kisi, branchId)) throw new UserError(KAPSAM_METINLERI.tr.YAZIM);
+}
+
+/**
+ * Hesap işinin kapısı (K14; src/lib/yonetici-kapsami.ts › hesapKapsamRet), yalnız şubelerle sınırlı yöneticide: hedef yönetici
+ * ya da onun şubeleri dışındaki hesapsa (şubesiz personel yalnız işletme geneliyle) UserError. Hedefin kendisi okunduktan hemen
+ * sonra, başka hiçbir denetimden önce çağrılır: metin hedefin kim olduğunu söylemez
+ */
+export function hesapKapisi(me: Parameters<typeof kapsamliKisiOf>[0], hedef: { role: string; branchId: string | null }): void {
+  const kisi = kapsamliKisiOf(me);
+  const ret = kisi && hesapKapsamRet(kisi, hedef);
+  if (ret) throw new UserError(ret);
+}
+
+/** "Kendi ayarı" ya da "Tuzla ile aynı" (settingModeText), görünmeyen şubenin adı ve kimliği yazılmadan */
+export function ayarBagiMetni(mode: SettingMode, branches: readonly { id: string; name: string }[]): string {
+  return settingModeText(mode, mode.kind === "linked" ? [{ id: mode.to, name: gorunenSubeAdi(mode.to, branches) }] : branches);
+}
+
+/**
+ * "Diğer şubeyle aynı" bağının ekrana giden hâli: bağlandığı şubenin adı. Şube şubelerle sınırlı yöneticinin değilse `gizli`:
+ * ad "başka bir şube", kimlik boş; ekran o şubenin sayfasına bağlantı çizmez
+ */
+export function ayarBagi(mode: SettingMode, branches: readonly { id: string; name: string }[]): { mode: SettingMode; toName: string | null; gizli?: true } {
+  if (mode.kind !== "linked") return { mode, toName: null };
+  const kisi = kapsamliKisiOf();
+  if (kisi && !yoneticiSubeyiGorur(kisi, mode.to)) return { mode: { ...mode, to: "" }, toName: OBUR_SUBE, gizli: true };
+  return { mode, toName: gorunenSubeAdi(mode.to, branches) };
+}
+
+/**
+ * Ekrandaki ve metindeki şube adı: kütükteki adı; kütükte yoksa kimliği. Şubelerle sınırlı yöneticide kütük yalnız onun
+ * şubeleri: başka şubeye bağlı ayarın hedefi "başka bir şube" olur, adı da kimliği de yazılmaz
+ */
+export function gorunenSubeAdi(id: string, branches: readonly { id: string; name: string }[]): string {
+  const kisi = kapsamliKisiOf();
+  if (kisi && !yoneticiSubeyiGorur(kisi, id)) return OBUR_SUBE;
+  return branches.find((b) => b.id === id)?.name ?? id;
 }
 
 /** Bütün şubelere uygulanan kaydın (şubesiz kapalı gün, ortak kontrol listesi) yazım kapısı: şubelerle sınırlı yöneticiye kapalı */

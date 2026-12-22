@@ -20,6 +20,7 @@ function MyRemindersHeader({ role }: { role: "admin" | "staff" }) {
       path="/panel/hatirlaticilarim"
       role={role}
       description={
+        // yönetici-kapsamı: muaf başlığın metni
         role === "admin"
           ? "Kendinize ya da ekibinize kurun; saatinde o kişinin ekranında açılır, yalnız o görür."
           : "Kendinize notlar: sipariş, temizlik, aranacaklar. Yalnız siz görürsünüz."
@@ -44,11 +45,12 @@ export default function MyRemindersPage() {
 }
 
 async function MyRemindersContent() {
-  const user = adminActor(await requireCan("kayit.yaz"));
+  const user = adminActor(await requireCan("kayit.yaz", "kendi"));
   const [{ open, done }, people] = await Promise.all([
     loadMyReminders(user.id),
     // Yalnız yönetici başkasına hatırlatıcı kurabilir (src/server/actions/user-reminders.ts assignTarget). Kişiler seçili
     // şubenin ve şubesi olmayanlar (şube ayrımı; "Tümü"de herkes)
+    // yönetici-kapsamı: sube kişiler onun listesinden (hesapSeciciKosulu)
     user.role === "admin" ? currentBranchScope().then((scope) => assignablePeople(user.id, scope)) : Promise.resolve([]),
   ]);
   return (

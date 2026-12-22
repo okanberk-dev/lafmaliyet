@@ -455,8 +455,8 @@ test("kural a: mağaza ya da yurt dışı şubesinin hesabı şubesiz kalamaz; k
   // Eylemde: userBranch kuralı çağırır (yeni hesapta önceki yok, düzenlemede kişinin şimdiki şubesi)
   const ayar = read("src/server/actions/settings.ts");
   assert.match(ayar, /const ret = subesizHesapRet\(\{ role, branchId: null, onceki, subeler: branches \}\);\n\s+if \(ret\) throw new UserError\(ret\);/);
-  assert.match(ayar, /const branch = await userBranch\(data\.role, data\.branchId, before\.branchId\);/);
-  assert.match(ayar, /const branch = await userBranch\(data\.role, data\.branchId \?\? null\);/);
+  assert.match(ayar, /const branch = await userBranch\(me, data\.role, data\.branchId, before\.branchId\);/);
+  assert.match(ayar, /const branch = await userBranch\(me, data\.role, data\.branchId \?\? null\);/);
   // Ekranda ipucu yalnız mağaza ya da yurt dışı şubesi varken (kafede alan aynı)
   const ekran = read("src/app/panel/kullanicilar/users-client.tsx");
   assert.match(ekran, /magaza \? " Mağaza ve yurt dışı şubeleri Bütün şubeler'e girmez/);

@@ -55,7 +55,7 @@ export default function StaffAdvancePage() {
 }
 
 async function AdvanceContent() {
-  await requireAdmin();
+  await requireAdmin("sube");
   const tip = await seciliSubeTipi();
   const scope = await currentBranchScope();
   // Maaşlar'la aynı model: kişiler seçili şubenin, net maaş bu ayın (maaş değişikliği aydan itibaren)

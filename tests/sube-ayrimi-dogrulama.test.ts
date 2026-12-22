@@ -113,12 +113,14 @@ test("kaynak: Faturalar'ın cari bağları, Maaşlar'ın seçicisi ve Kullanıc�
   assert.equal(links.match(/\.innerJoin\(s\.invoices, /g)?.length, 2, "iki okuma da faturanın şubesiyle");
 
   const staff = read("src/server/data/staff-links.ts");
-  assert.match(staff, /\.where\(sc === ALL_BRANCHES \? undefined : or\(isNull\(s\.users\.branchId\), eq\(s\.users\.branchId, sc\)\)\)/);
+  // Hesap koşulu ortak yardımcıda (şubelerle sınırlı yöneticide kendi listesi; öbür hesaplarda bugünkü koşul)
+  assert.match(staff, /\.where\(hesapSeciciKosulu\(sc\)\)/);
+  assert.match(read("src/server/yonetici-kapsami.ts"), /return scope === ALL_BRANCHES \? undefined : or\(isNull\(s\.users\.branchId\), eq\(s\.users\.branchId, scope\)\);/);
   assert.match(staff, /\.where\(and\(like\(s\.shifts\.personRef, "n:%"\), branchWhere\(s\.shifts\.branchId, sc\)\)\)/);
 
   const users = read("src/app/panel/kullanicilar/page.tsx");
   assert.match(users, /loadUserRows\(scope\),/);
   assert.doesNotMatch(users, /\.from\(s\.users\)/, "hesap listesi sayfada değil, yükleyicide (doğrulama okuyabilsin)");
-  assert.match(read("src/server/data/users.ts"), /\.where\(scope === ALL_BRANCHES \? undefined : or\(isNull\(u\.branchId\), eq\(u\.branchId, scope\)\)\)/);
+  assert.match(read("src/server/data/users.ts"), /\.where\(kapsamli \? [^\n]*? : scope === ALL_BRANCHES \? undefined : or\(isNull\(u\.branchId\), eq\(u\.branchId, scope\)\)\)/);
 
 });

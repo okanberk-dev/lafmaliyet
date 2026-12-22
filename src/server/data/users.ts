@@ -2,8 +2,10 @@ import "server-only";
 
 import { and, asc, count, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
+import { branchWhere, branchWhereWithShared } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 
 /** Kullanıcılar & roller'in satırı (parola özeti yalnız davetin durumunu okumak için; istemciye gitmez) */
@@ -28,11 +30,15 @@ export interface UserListRow {
  * bütün hesaplar; tek şube seçiliyken o şubenin hesapları ve şubesiz hesaplar (yönetici, muhasebeci, şubesi seçilmemiş
  * personel: her şubede görünür, `assignablePeople` gibi). Öbür şubelerin hesapları listede yok, sayısı `elsewhere`'de
  * ("Öbür şubelerin N hesabı Tümü'de"). Önceden Marina seçiliyken Tuzla'nın müdürü ve personeli de listeleniyordu.
- * Hesabın yazımı (saveUser, rol, şube) seçimden bağımsız: eylemler hesabın kimliğiyle çalışır
+ * Hesabın yazımı (saveUser, rol, şube) seçimden bağımsız: eylemler hesabın kimliğiyle çalışır.
+ *
+ * Şubelerle sınırlı yönetici (K14; docs/ROLLER.md): yalnız kendi şubelerinin müdür ve personeli, şubesiz personel yalnız bütün
+ * Türk lirası şubeleri onunsa. Yönetici hesabı hiç dönmez (kendisi Hesabım'da); `elsewhere` yalnız kendi öbür şubeleri
  */
 export async function loadUserRows(scope: BranchScope): Promise<{ rows: UserListRow[]; elsewhere: number }> {
   const u = s.users;
   const db = getDb();
+  const kapsamli = kapsamliKisiOf() !== null;
   const [rows, [other]] = await Promise.all([
     db
       .select({
@@ -50,14 +56,16 @@ export async function loadUserRows(scope: BranchScope): Promise<{ rows: UserList
         subeKimlikleri: kapsamKimlikleri(),
       })
       .from(u)
-      .where(scope === ALL_BRANCHES ? undefined : or(isNull(u.branchId), eq(u.branchId, scope)))
+      // yönetici-kapsamı: sube şubelerle sınırlı yönetici ayrı koşulla (kıskaçlı kapsam, yönetici satırı yok)
+      .where(kapsamli ? and(ne(u.role, "admin"), branchWhereWithShared(u.branchId, scope)) : scope === ALL_BRANCHES ? undefined : or(isNull(u.branchId), eq(u.branchId, scope)))
       .orderBy(asc(u.id)),
-    scope === ALL_BRANCHES
+    // "Tümü"de öbür şube yok (kapsamlı yöneticinin "Tümü"sü kümesidir)
+    tumuMu(scope)
       ? Promise.resolve([{ n: 0 }])
       : db
           .select({ n: count() })
           .from(u)
-          .where(and(isNotNull(u.branchId), ne(u.branchId, scope))),
+          .where(kapsamli ? and(ne(u.role, "admin"), branchWhere(u.branchId, ALL_BRANCHES), ne(u.branchId, scope)) : and(isNotNull(u.branchId), ne(u.branchId, scope))),
   ]);
   return { rows, elsewhere: other?.n ?? 0 };
 }

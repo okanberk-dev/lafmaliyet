@@ -10,7 +10,7 @@ import { isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { silinenAdi, silinmis, tillBranches, tumuMu } from "@/lib/branches";
 import { dateTimeTR, num } from "@/lib/format";
 import { subesizKalamaz } from "@/lib/perakende/magaza-yetkileri";
-import { hesapKapsami } from "@/lib/yonetici-kapsami";
+import { hesapKapsami, KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { KONSOL_YONETICILER_YOLU, panelden } from "@/lib/yonetim-host";
 import { requireAdmin } from "@/server/auth/dal";
 import { appUrl, isPendingInvite, MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
@@ -48,7 +48,9 @@ export default function UsersPage() {
 }
 
 async function UsersContent() {
-  const me = await requireAdmin();
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md): yalnız kendi şubelerinin müdür ve personeli (loadUserRows)
+  const me = await requireAdmin("sube");
+  const kapsamli = kapsamliMi(me);
   const db = getDb();
   const now = new Date();
   // Şube seçiliyken o şubenin ve şubesiz hesaplar (şube ayrımı doğrulaması); öbür şubelerinki sayı olarak
@@ -84,11 +86,20 @@ async function UsersContent() {
   const twoFactor = adminTwoFactorRequired();
   // Birden çok kasa açıkken şubesi seçilmemiş etkin personel (şube kapsamı C P2-10): bütün şubeleri görür, kasa ve sayım
   // formu "Tümü"de şubeyi sorar, akşam zili her kasa için ayrı satır verir
+  // yönetici-kapsamı: sube satırlar kişinin listesinden (loadUserRows)
   const unbound = tillBranches(all).length > 1 ? rows.filter((u) => u.role === "staff" && u.active && !u.branchId) : [];
   const scopeName = tumuMu(scope) ? null : (all.find((b) => b.id === scope)?.name ?? null);
   return (
     <div className="space-y-4 lg:space-y-6">
-      {scopeName ? (
+      {kapsamli ? (
+        <Notice
+          tone="neutral"
+          size="sm"
+          title={KAPSAM_METINLERI.tr.KULLANICILAR_NOTU}
+          text={elsewhere ? `${scopeName} seçili: öbür şubelerinizin ${num(elsewhere)} hesabı burada yok; Tümü'de hepsi.` : undefined}
+          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">Bütün hesaplar</NoticeLink> : undefined}
+        />
+      ) : scopeName ? (
         <Notice
           tone="neutral"
           size="sm"
@@ -117,6 +128,8 @@ async function UsersContent() {
         emailConfigured={isEmailConfigured()}
         loginUrl={`${appUrl()}/giris`}
         branches={branches}
+        // Şubesiz personel bütün kafe şubelerinde çalışır: hepsini görmeyen yönetici kişinin şubesini seçer (sunucu da reddeder)
+        subeZorunlu={kapsamli && !me.anaIsletme}
         twoFactorRequired={twoFactor}
         // Yönetici satırları herkese salt okunur (docs/ROLLER.md › Yönetici hesapları); asıl yöneticiye konsolun
         // Yöneticiler sekmesine bağlantı (YONETIM_URL tanımlıysa konsolun adresi; src/lib/yonetim-host.ts › panelden)

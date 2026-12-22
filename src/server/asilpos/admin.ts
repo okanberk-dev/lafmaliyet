@@ -37,6 +37,7 @@ const switchText = (v: string | null) => (v ? dayMonthYearTR(v) : "yok (eski kas
  * varsa işlem geçmişinin metni ("Marina: AsilPOS'a geçiş günü: yok → 10 Kasım 2026").
  */
 export async function writeAsilposSwitchDay(db: DB, me: Actor, branchId: string, day: string | null, today: string): Promise<string | null> {
+  // yönetici-kapsamı: sube şube eylemde denetlenir (kapsamKaydiKapisi); geçiş günü yalnız asıl yöneticinin
   if (me.role !== "admin") throw new UserError(ADMIN_ONLY);
   if (day !== null) {
     const problem = switchDayProblem(day, today);
@@ -80,6 +81,7 @@ export async function writeAsilposSwitchDay(db: DB, me: Actor, branchId: string,
  * kalır; sayılan günde (409'un çözümü) satırların hepsi kalır, yeni Z gelince yeniden sahiplenilir.
  */
 export async function removeAsilposDay(db: DB, me: Actor, branchId: string, date: string, zNo: number, now: Date = new Date()): Promise<{ zNo: number; lines: number }> {
+  // yönetici-kapsamı: sube şube eylemde denetlenir (kapsamKaydiKapisi); geçiş günü yalnız asıl yöneticinin
   if (me.role !== "admin") throw new UserError(ADMIN_ONLY);
   // Kasanın şubesi (bölümün şubesi): gün sonunu yazanla aynı kilit ve aynı şube
   return db.transaction(async (tx) => {

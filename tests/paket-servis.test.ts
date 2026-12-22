@@ -102,9 +102,9 @@ test("eylemler önce yönetici oturumunu ister; ekran yalnız kasası AsilPOS ol
   const bodies = actions.split("export async function ").slice(1);
   // Kaydet, sil ve "kendiliğinden aç" işareti
   assert.deepEqual(bodies.map((b) => b.slice(0, b.indexOf("("))), ["savePaketServisBaglantisi", "deletePaketServisBaglantisi", "savePaketServisOtomatik", "uretYemeksepetiKimligiAction"]);
-  for (const b of bodies) assert.match(b, /^\w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireAdmin\(\);/, b.slice(0, 40));
+  for (const b of bodies) assert.match(b, /^\w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireAdmin\((?:"sube")?\);/, b.slice(0, 40));
   const page = read("src/app/panel/subeler/[id]/page.tsx");
-  assert.ok(page.indexOf("await requireAdmin();") > 0);
+  assert.ok(page.search(/await requireAdmin\((?:"sube")?\);/) > 0);
   // Yabancı ve perakende şubede kart yok (KP-10, kartAcik); kafe Türkiye şubesinde koşul bugünkü gibi
   assert.match(page, /const paketServisHere = tillHere && branch\.posSource === "asilpos" && kartAcik\("paketServis"\);/);
   assert.match(page, /\{paketServis \? <PaketServisCard view=\{paketServis\} \/> : null\}/);

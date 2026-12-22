@@ -1097,7 +1097,7 @@ test("kaynak: ekran ve eylemler yalnız yönetici; zil yalnız yöneticide, hafi
     const body = actions.slice(actions.indexOf(`export async function ${name}`));
     const next = body.indexOf("\nexport async function", 10);
     const fn = next < 0 ? body : body.slice(0, next);
-    assert.match(fn, /const me = await requireAdmin\(\);/, `${name} requireAdmin çağırmıyor`);
+    assert.match(fn, /const me = await requireAdmin\((?:"isletme")?\);/, `${name} requireAdmin çağırmıyor`);
     assert.match(fn, /refresh\(\);/, `${name} refresh çağırmıyor`);
     assert.match(fn, /await ensureCommissionSince\(\);/, `${name} yazma yolu: takibin başlangıcı`);
   }

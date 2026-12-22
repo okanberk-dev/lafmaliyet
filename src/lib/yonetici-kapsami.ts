@@ -179,6 +179,14 @@ export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/siparisler": "sube",
   "/panel/vardiya": "sube",
   "/panel/zayi": "sube",
+  // Hesaplar, personel, şubeler: liste kişinin şubeleriyle, kimlikle açılan kayıt şubesiyle
+  "/panel/hatirlaticilarim": "kendi",
+  "/panel/kullanicilar": "sube",
+  "/panel/personel": "sube",
+  "/panel/personel/avans": "sube",
+  "/panel/personel/belgeler": "sube",
+  "/panel/subeler": "sube",
+  "/panel/subeler/[id]": "sube",
   // Mağaza: ortak kapı (magazaKapisi, urunKapisi) seçili mağazayla; seçim zaten yalnız kişinin şubeleri
   "/panel/magaza/mal-kabul/[id]": "sube",
   "/panel/magaza/mal-kabul": "sube",
@@ -326,6 +334,57 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/waste-requests.ts#reviewWasteRequest": "sube",
   "src/server/actions/waste.ts#addWasteEntry": "sube",
   "src/server/actions/waste.ts#deleteWasteEntry": "sube",
+  // Hesaplar: hedef kişinin şubelerinin müdürü ya da personeli olmalı (src/server/kapsam-kosulu.ts › hesapKapisi)
+  "src/server/actions/settings.ts#saveUser": "sube",
+  "src/server/actions/settings.ts#setUserActive": "sube",
+  "src/server/actions/settings.ts#createUser": "sube",
+  "src/server/actions/settings.ts#deleteUser": "sube",
+  "src/server/actions/settings.ts#resetUserTwoFactor": "sube",
+  "src/server/actions/settings.ts#unlockUser": "sube",
+  "src/server/actions/settings.ts#signOutUserEverywhere": "sube",
+  "src/server/actions/invites.ts#createAccessLink": "sube",
+  "src/server/actions/invites.ts#emailAccess": "sube",
+  // Kişisel hatırlatıcı kişinin kendisinin; başkasına yalnız kişi listesindekilere kurar (hesapSeciciKosulu)
+  "src/server/actions/user-reminders.ts#saveUserReminder": "kendi",
+  "src/server/actions/user-reminders.ts#deleteUserReminder": "kendi",
+  "src/server/actions/user-reminders.ts#completeUserReminder": "kendi",
+  "src/server/actions/user-reminders.ts#restoreUserReminder": "kendi",
+  "src/server/actions/user-reminders.ts#postponeUserReminder": "kendi",
+  // Personel: kişinin şubesiyle; oranlar ve bordro ayarı bütün Türk lirası şubelerinin
+  "src/server/actions/costs.ts#saveStaff": "sube",
+  "src/server/actions/costs.ts#staffDeleteBlockers": "sube",
+  "src/server/actions/costs.ts#endStaff": "sube",
+  "src/server/actions/costs.ts#hireStaff": "sube",
+  "src/server/actions/costs.ts#setStaffPay": "sube",
+  "src/server/actions/costs.ts#restoreStaffPay": "sube",
+  "src/server/actions/costs.ts#deleteStaffVersion": "sube",
+  "src/server/actions/costs.ts#saveStaffRates": "isletme",
+  "src/server/actions/payroll-settings.ts#savePayrollSettings": "isletme",
+  "src/server/actions/staff-docs.ts#addStaffDocument": "sube",
+  "src/server/actions/staff-docs.ts#updateStaffDocument": "sube",
+  "src/server/actions/staff-docs.ts#deleteStaffDocument": "sube",
+  "src/server/actions/staff-docs.ts#addStaffAdvance": "sube",
+  "src/server/actions/staff-docs.ts#deleteStaffAdvance": "sube",
+  // Şubeler ve Şube ayarları: ayarın şubesi kişinin şubelerinden; "Diğer şubeyle aynı" yalnız kendi şubeleri arasında
+  "src/server/actions/branches.ts#updateBranch": "sube",
+  "src/server/actions/branch-settings.ts#setBranchSettingLink": "sube",
+  "src/server/actions/branch-settings.ts#setBranchFeature": "sube",
+  "src/server/actions/branch-settings.ts#saveBranchCalendar": "sube",
+  "src/server/actions/branch-settings.ts#saveTillDevice": "sube",
+  "src/server/actions/branch-settings.ts#saveBranchIdentity": "sube",
+  "src/server/actions/branch-settings.ts#saveBlindCount": "sube",
+  "src/server/actions/branch-settings.ts#saveOzetTabani": "sube",
+  "src/server/actions/branch-settings.ts#saveInvoiceToStock": "sube",
+  "src/server/actions/branch-settings.ts#saveStockLedgerKip": "sube",
+  "src/server/actions/branch-settings.ts#saveShiftPresets": "sube",
+  "src/server/actions/branch-hours.ts#saveBranchHours": "sube",
+  "src/server/actions/menu-kaynagi.ts#setMenuKaynagi": "sube",
+  "src/server/actions/paket-servis.ts#savePaketServisBaglantisi": "sube",
+  "src/server/actions/paket-servis.ts#deletePaketServisBaglantisi": "sube",
+  "src/server/actions/paket-servis.ts#savePaketServisOtomatik": "sube",
+  "src/server/actions/paket-servis.ts#uretYemeksepetiKimligiAction": "sube",
+  "src/server/actions/commission.ts#saveCommissionSettings": "isletme",
+  "src/server/actions/asilpos.ts#deleteAsilposDay": "sube",
 };
 
 /** Yolun kayıttaki sınıfı (yolun kendisi ya da üst yolu; en uzun eşleşme), kayıtsızsa undefined */
@@ -714,6 +773,9 @@ export const KAPSAM_METINLERI: Readonly<Record<SubeDili, KapsamMetinleri>> = {
     GENEL: "This record applies to every branch; only an administrator who sees every branch can change it. Ask the main administrator if you need it.",
   },
 };
+
+/** Şubelerle sınırlı yöneticinin görmediği şubenin adı yerine ("başka bir şube ile aynı") */
+export const OBUR_SUBE = "başka bir şube";
 
 /** Adlar dilin bağlacıyla: "Tuzla, Marina ve laffogato.net" / "Tuzla, Marina and laffogato.net" */
 export function adListesi(adlar: readonly string[], dil: SubeDili): string {

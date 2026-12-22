@@ -42,6 +42,8 @@ export function SameAsToggle({
   if (!link || (link.mode.kind !== "linked" && !link.targets.length && !link.sharedWith.length)) return null;
   const linked = link.mode.kind === "linked";
   const here = branchName ?? "Bu şube";
+  /** Bağlandığı şubenin iyeliği: "Tuzla şubesinin"; adı söylenmeyen şubede "başka bir şubenin" */
+  const kimin = link.gizli ? "başka bir şubenin" : `${link.toName} şubesinin`;
   const targetName = link.targets.find((t) => t.id === target)?.name ?? link.targets[0]?.name ?? "";
 
   function change(to: "link" | "own") {
@@ -59,8 +61,8 @@ export function SameAsToggle({
     <>
       {linked || link.targets.length ? (
         <ToggleRow
-          title={linked ? `${link.toName} ile aynı` : link.targets.length === 1 ? `${targetName} ile aynı` : "Diğer şubeyle aynı"}
-          description={linked ? `${here}, ${link.toName} şubesinin ${what} ayarını kullanır` : `Açarsanız bu şubenin ${what} ayarı silinir, seçtiğiniz şubeninki kullanılır`}
+          title={linked ? `${link.gizli ? "Başka bir şube" : link.toName} ile aynı` : link.targets.length === 1 ? `${targetName} ile aynı` : "Diğer şubeyle aynı"}
+          description={linked ? `${here}, ${kimin} ${what} ayarını kullanır` : `Açarsanız bu şubenin ${what} ayarı silinir, seçtiğiniz şubeninki kullanılır`}
           label={`Diğer şubeyle aynı ${what}`}
           checked={linked}
           disabled={pending}
@@ -75,7 +77,7 @@ export function SameAsToggle({
           </span>
         </p>
       ) : null}
-      {link.mode.kind === "linked" ? (
+      {link.mode.kind === "linked" && !link.gizli ? (
         <ButtonLink href={`/panel/subeler/${encodeURIComponent(link.mode.to)}#${anchor}`} variant="secondary" size="sm" className="max-sm:w-full">
           {link.toName} şubesinde düzenle
         </ButtonLink>
@@ -88,7 +90,7 @@ export function SameAsToggle({
         tone="primary"
         confirmLabel="Ayır"
         title={`${here} kendi ${what} ayarını kullansın mı?`}
-        description={`Bugünkü değerler (${link.toName ?? "bağlı"} şubesininki) bu şubeye kopyalanır; sonra ayrı düzenlenir.`}
+        description={`Bugünkü değerler (${link.gizli ? "başka bir şubeninki" : `${link.toName ?? "bağlı"} şubesininki`}) bu şubeye kopyalanır; sonra ayrı düzenlenir.`}
       />
       <ConfirmDialog
         open={confirm === "link"}

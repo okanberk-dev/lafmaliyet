@@ -188,7 +188,7 @@ test("kaynak: ızgara, PDF, yazarak doldurma ve asistan şubenin ayarından okur
   assert.match(settings, /<ShiftPresetsCard/);
   const action = read("src/server/actions/branch-settings.ts");
   const save = action.slice(action.indexOf("export async function saveShiftPresets"), action.indexOf("const secretInput"));
-  assert.match(save, /const me = await requireAdmin\(\);/);
+  assert.match(save, /const me = await requireAdmin\((?:"sube")?\);/);
   assert.match(save, /await lockGroup\(tx, SHIFT_PRESET_GROUP\.id\);/);
   assert.match(save, /putBranchSetting\(tx, SHIFT_PRESET_GROUP, d\.branchId, \{ presets: list \}, me\.name\)/);
   assert.match(save, /logSetting\(tx, me, "Şube ayarı"/);

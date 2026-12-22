@@ -5,10 +5,12 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { sortBranches, type BranchRow } from "@/lib/branches";
 import { branchSettingGroup, groupReadIds, legacyOwnerId, plainFields, type BranchSettingGroup } from "@/lib/branch-settings/groups";
 import { settingCloseError, settingLinkError, settingMode, settingSource, type SettingLink, type SettingMode } from "@/lib/branch-settings/rules";
+import { OBUR_SUBE } from "@/lib/yonetici-kapsami";
 import { UserError } from "@/server/actions/util";
 import { currentVia } from "@/server/activity-via";
 import { kutukPaylasiliyor, listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { gorunenSubeAdi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { open, seal } from "@/server/secret-box";
 
 /*
@@ -44,7 +46,8 @@ export interface ResolvedSetting<T> {
 
 async function branchesOf(db: Reader): Promise<BranchRow[]> {
   // Zil gibi kütüğü tek okumayla paylaşan iş (tekKutukle; PN16): ayrı sorgu yok, aynı satırlar (sıralı)
-  if (db === getDb() && kutukPaylasiliyor()) return listBranches();
+  // Şubelerle sınırlı yöneticide paylaşılan kütük yalnız onun şubeleri: bağın hedefi başka şubeyse değer yanlış şubeden okunurdu
+  if (db === getDb() && kutukPaylasiliyor() && !kapsamliKisiOf()) return listBranches();
   const rows = await db
     .select({
       id: s.branches.id,
@@ -238,7 +241,8 @@ export async function putBranchSetting<T extends Record<string, unknown>>(
   const rows = await rowsOf(tx, group.id);
   const mode = settingMode(group, branch, rows);
   if (mode.kind === "linked") {
-    const to = branches.find((b) => b.id === mode.to)?.name ?? mode.to;
+    const to = gorunenSubeAdi(mode.to, branches);
+    if (to === OBUR_SUBE) throw new UserError(`Bu şube ${group.label.toLocaleLowerCase("tr-TR")} için başka bir şubenin ayarını kullanıyor; ayrı ayar için önce “Diğer şubeyle aynı”yı kapatın`);
     throw new UserError(`Bu şube ${group.label.toLocaleLowerCase("tr-TR")} için ${to} şubesinin ayarını kullanıyor; ayrı ayar için önce “${to} ile aynı”yı kapatın`);
   }
   const current = await resolveWith(tx, group, branchId, rows, branches);
@@ -266,7 +270,9 @@ function isUnsafeKey(k: string): boolean {
 /** "Diğer şubeyle aynı": şubenin kendi değeri silinir, değer bundan sonra hedeften okunur */
 export async function linkBranchSetting(tx: Tx, group: BranchSettingGroup, branchId: string, target: string, by: string) {
   await lockGroup(tx, group.id);
-  const { branches } = await settingBranch(tx, branchId);
+  const { branches: kutuk } = await settingBranch(tx, branchId);
+  // Ret metninde adı geçen şube şubelerle sınırlı yöneticinin değilse "başka bir şube"
+  const branches = kutuk.map((b) => ({ ...b, name: gorunenSubeAdi(b.id, kutuk) }));
   const rows = await rowsOf(tx, group.id);
   const err = settingLinkError(group, branchId, target, rows, branches);
   if (err) throw new UserError(err);

@@ -5,6 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
 import { type BranchFeature, branchFeatures, featureBranches, featureChangeError, featureLabel, featureOffText, staffFeatureError, withFeature } from "@/lib/branch-features";
 import { sortBranches } from "@/lib/branches";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { staffBranchLock } from "@/server/branch-scope";
 import { logSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -49,7 +50,14 @@ export async function setBranchFeatureTx(
   const branch = rows.find((b) => b.id === d.branchId);
   if (!branch) throw new UserError("Şube bulunamadı");
   const error = featureChangeError(branch, d.feature, d.on, rows);
-  if (error) throw new UserError(error);
+  if (error) {
+    // Tek şubelik özelliği (karaoke) tutan şube şubelerle sınırlı yöneticinin değilse adı söylenmez
+    const kisi = kapsamliKisiOf();
+    if (kisi && !featureChangeError(branch, d.feature, d.on, rows.filter((b) => yoneticiSubeyiGorur(kisi, b.id)))) {
+      throw new UserError(`${featureLabel(d.feature)} başka bir şubede açık (yalnız bir şubede olabilir)`);
+    }
+    throw new UserError(error);
+  }
   const current = branchFeatures(branch);
   const next = withFeature(current, d.feature, d.on);
   if (next.length === current.length && next.every((f, i) => f === current[i])) return { features: next, changed: false };

@@ -388,6 +388,7 @@ const BRANCH_WITH_SHARED_IZIN: Record<string, string> = {
   "src/server/data/dataset.ts": "harcamalar modele bütün işletme geneliyle okunur; createModel kipe göre süzer (sharedCostsHidden; tests/sube-ayrimi-ortak-db.test.ts kâr eşitliği)",
   "src/server/data/count-alerts.ts": "personelin sayım kaydı: şubesiz eski kaydın şubesi ayrıntıdan okunur, aşağıda süzülür",
   "src/app/panel/ayarlar/page.tsx": "işlem geçmişindeki 'N şubesiz kayıt · Tümü'de' notunun sayısı",
+  "src/server/data/users.ts": "hesap listesi, maliyet kaydı değil: şubelerle sınırlı yöneticide şubesiz personel yalnız işletme geneliyle (kıskaç)",
   "src/server/special-days.ts": "özel günler ortak takvimdir, işletme geneli maliyet kaydı değil",
 };
 
