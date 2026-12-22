@@ -328,7 +328,7 @@ export const OZELLIK_KATALOGU: readonly OzellikBilgisi[] = [
   { id: "site", ad: { tr: "Site ve uygulama", en: "Website and app" }, aciklama: "laffogato.net ve mobil uygulama bağlantısı; yalnız göçle açılır.", tipler: K("secimli"), durum: "var", kilitli: true },
 
   { id: "barkod", ad: { tr: "Barkodla satış", en: "Barcode sales" }, aciklama: "Ürün barkod okutularak satılır.", tipler: EV("acik"), durum: "var", gorev: "KP-15" },
-  { id: "varyant", ad: { tr: "Renk ve ebat", en: "Variants" }, aciklama: "Aynı ürünün renk, ebat gibi seçenekleri ayrı stokla izlenir.", tipler: EV("acik"), durum: "sirada", gorev: "KP-13" },
+  { id: "varyant", ad: { tr: "Renk ve ebat", en: "Variants" }, aciklama: "Aynı ürünün renk, ebat gibi seçenekleri ayrı stokla izlenir.", tipler: EV("acik"), durum: "var", gorev: "KP-13" },
   { id: "stok", ad: { tr: "Stok", en: "Stock" }, aciklama: "Satış ve iadeyle düşen, artan ürün stoğu.", tipler: EV("acik"), durum: "var", gorev: "KP-16" },
   { id: "malkabul", ad: { tr: "Mal kabul", en: "Goods receipt" }, aciklama: "Gelen ürün telefonla ya da okuyucuyla okutularak stoğa girer.", tipler: EV("acik"), durum: "var", gorev: "KP-49" },
   { id: "sayim", ad: { tr: "Sayım", en: "Stock count" }, aciklama: "Raftaki ürün sayılır, fark stoğa düzeltme olarak yazılır.", tipler: EV("acik"), durum: "var", gorev: "KP-16" },

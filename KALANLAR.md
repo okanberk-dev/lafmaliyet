@@ -9,6 +9,13 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 
 ### Güncel durum (22 Aralık 2026)
 
+**Dalda, birleşmeyi bekliyor: `magaza-yardim` (0.137.0, göç yok).** Mağazanın kendi Yardım'ı: yönetici mağaza seçiliyken,
+müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §17). Özellik kataloğunda
+`varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı bayt bayt
+aynı. Kalanlar: menü, Bugün, Kontrol listeleri ve Vardiya İngilizce olunca `yardim-metin.ts`'teki Türkçe düğme adları
+İngilizcesiyle değişir ve "menü adları" sorusu kalkar; Yardım'ın sayfa başlığı o işle birlikte çevrilir; kasada bir düğmenin
+adı değişince Yardım'daki adı ve testteki liste (`KASA_ADLARI`) elle güncellenir.
+
 **Ana dal 0.129.0'da** (22 Aralık 12:18; göç 0148'e kadar). 22 Aralık'ta dört giriş oldu: #586–#595 zinciri (0.124.0, tablosu
 aşağıda) ve şu üçü:
 
@@ -729,7 +736,7 @@ arayüz dilinden değil; tek kural `src/lib/perakende/vergi.ts` `kraAlanlariVar`
 | Şubeler, Ayarlar özeti, Şube ayarları | Paraşüt çipi ve özeti var | Paraşüt çipi, özeti ve "aynı" bağı yok (iki uçta da sunucu reddeder; kayıtlı bağ okunur, ayrılabilir) |
 | Zil | aynı | kasa raporu satırları 0.85.0'dan beri şilinle (P8; önce yoktu); Paraşüt eşitleme ve eşleştirme satırları yok |
 | Personel belgeleri, POS kartı | aynı | SGK işe giriş beklenmez; Türk bankası örneği ve yemek kartlı POS ipucu yok |
-| Personelin Yardım'ı | kafeye özgü ekranların anlatımı yok | kasa raporu, yazarkasa, bar ekranı, zayi, sayım anlatımı yok |
+| Yardım | mağazanın kendi Yardım'ı (0.137.0), Türkçe; kasa raporunun soruları altında | mağazanın kendi Yardım'ı (0.137.0), İngilizce; yazarkasa ve kafe anlatımı yok |
 
 Denemenin bulduğu eski bir düzen hatası da giderildi: Şubeler listesinde çok özelliği kapalı mağazanın "Kullanılmıyor"
 etiketi tek satırda kalıp 1280 px'te ekranı 2004 px'e taşırıyordu, artık alt satıra geçiyor. Tuzla ve Marina'da hiçbir şey
@@ -739,7 +746,7 @@ raporu e-postasında görünür" cümlesi (0.85.0'dan beri doğru); zildeki "Par
 beri P8'in zil süzgeciyle Kenya'da düşer: Faturalar orada kapalı); sunucu Kenya kişisine eski SGK türünde belgeyi yine kabul eder (yalnız ekranda gizli);
 içe aktarmanın geri alması eski KRA değerini geri yazar; Türkiye'de tekil düzenlemeyle KRA alanını boşa çekmek serbest
 (toplu sınıflandırma reddedilir; sertleştirme sahibin kararıyla); "Vergi kodu" ve "KDV oranı" sütunu birlikte olan dosya
-çift sütun diye reddedilir; Kenya personelinin Yardım'ında genel sorular (onaya gidenler, Bugün) kafenin işlerini de sayar.
+çift sütun diye reddedilir. (Kenya personelinin Yardım'ındaki kafe işleri 0.137.0'da kalktı: mağazanın kendi Yardım'ı.)
 Bu makinedeki Postgres 14'te `tests/iade-kafe-sabit-db.test.ts` veritabanı açarken `locale_provider` seçeneği yüzünden
 düşer (bu işle ilgisiz; CI'ın Postgres 16'sında geçer).
 

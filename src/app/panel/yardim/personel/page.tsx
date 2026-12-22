@@ -11,7 +11,7 @@ import { ekranParadaAcik } from "@/lib/ekran-para";
 import { hasModpos, modposNames } from "@/lib/modpos/kapsam";
 import { ekranTipteAcik, type SubeTipi, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
-import { requireUser } from "@/server/auth/dal";
+import { type CurrentUser, requireUser } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
@@ -19,8 +19,9 @@ import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 import { buildFaq } from "../faq-build";
 import { HelpFaq, HelpFaqFallback } from "../faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, type KasaHelp } from "../kasa-metni";
+import { MagazaYardim, magazadaAcik, yardimMagazasi } from "../magaza-yardim";
 import { RoutineSteps } from "../routine-steps";
-import { staffHelpFor, staffPathText } from "./content";
+import { STAFF_FAQ_EKRANI, staffHelpFor, staffPathText } from "./content";
 import { ManagerHelpList } from "./mudur";
 
 export const metadata: Metadata = { title: "Yardım" };
@@ -74,6 +75,11 @@ async function StaffHelpContent() {
   const sinirli = kapsamliMi(me);
   const secili = me.branchId ?? (sinirli ? await currentBranchScope() : null);
   const own = secili ? branches?.find((b) => b.id === secili) : undefined;
+  // Mağazanın Yardım'ı (şubenin dilinde): okuyanın şubesi mağazaysa; bütün şubeleri gören yöneticide seçili şube mağazaysa personelinki
+  // yönetici-kapsamı: muaf kapsamı currentBranchScope verir; yalnız mağazanın Yardım'ı mı seçilir, veri okunmaz
+  const kapsam = secili ?? (me.role === "admin" ? await currentBranchScope() : null);
+  const magaza = yardimMagazasi(kapsam, kapsam && branches ? kisininKapsamTipi(kapsam, branches) : null, branches);
+  if (magaza) return <StaffShopHelp me={me} sube={magaza} sinirli={sinirli} />;
   const kasa = kasaOf(branches, own);
   const acik = sinirli && secili && branches ? ekranAcik(kisininKapsamTipi(secili, branches), kisininKapsamParasi(secili, branches)) : ekranAcik(own, own?.currency);
   const { routine, groups } = staffHelpFor(acik);
@@ -123,5 +129,32 @@ async function StaffHelpContent() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/**
+ * Mağazada: mağazanın Yardım'ı. Türkiye mağazasında kasa raporunun soruları (yazarkasa, geç rapor, istekler) mağazanın
+ * kendi metninde yok; onlar altına eklenir, müdürün ek kartı da. Bütün şubeleri gören yönetici personelin gördüğünü okur
+ */
+async function StaffShopHelp({ me, sube, sinirli }: { me: CurrentUser; sube: BranchRow; sinirli: boolean }) {
+  // yönetici-kapsamı: muaf sınırlı yönetici ayrı (sinirli); bütün şubeleri gören personelin sorularını okur
+  const rol = me.role === "admin" && !sinirli ? "staff" : me.role;
+  const kisi = sinirli ? me : null;
+  const kasaAcik = ekranAcik(sube, sube.currency);
+  const kasa = kasaOf([sube], sube);
+  const kasaSorulari = staffHelpFor((href) => href.startsWith("/panel/kasa") && kasaAcik(href)).groups
+    .map((g) => ({ ...g, items: g.items.filter((f) => STAFF_FAQ_EKRANI[f.id]).map((f) => ({ ...f, a: forKasa(f.a, kasa) })) }))
+    .filter((g) => g.items.length > 0);
+  const mudurKarti = rol !== "staff" && kasaAcik("/panel/kasa");
+  const acik = magazadaAcik(rol, sube, kisi);
+  return (
+    <MagazaYardim rol={rol} sube={sube} kisi={kisi} ekGruplar={buildFaq(kasaSorulari, staffPathText)}>
+      {mudurKarti ? (
+        <Card>
+          <CardHeader icon={<BriefcaseBusiness />} title={sinirli ? "Müdür ne yapar?" : "Müdür olarak"} description="Personelin ekranlarına ek olarak şubede yapılanlar." />
+          <ManagerHelpList acik={acik} />
+        </Card>
+      ) : null}
+    </MagazaYardim>
   );
 }

@@ -83,7 +83,7 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     assert.deepEqual(sorunlar, []);
   });
 
-  test("Personelin Yardım'ı: mağazayla sınırlı yöneticide kafe adımları yok, müdürün kartı var; kafeyle sınırlı yöneticide ve genel yöneticide kafe adımları", async () => {
+  test("Personelin Yardım'ı: mağazayla sınırlı yöneticide kafe adımları yok, mağazanın Yardım'ı var; kafeyle sınırlı yöneticide ve genel yöneticide kafe adımları", async () => {
     const yardim = async (k: Kisi, cerez: string | null = null) => {
       const r = await ciz(k, "/panel/yardim/personel", { cerez });
       assert.ok("agac" in r, k);
@@ -92,7 +92,10 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     for (const k of ["l", "ikiMagaza"] as const) {
       const agac = await yardim(k);
       assert.doesNotMatch(agac, /Bar ekranı açık kalsın|Akşam kasa raporu|Zayi ve ikram/, k);
-      assert.match(agac, /Müdür ne yapar\?/, k);
+      // Mağazanın kendi Yardım'ı, şubenin dilinde (İngilizce); yönetici olarak onay soruları da var
+      assert.match(agac, /Store help/, k);
+      assert.match(agac, /Approving a count/, k);
+      assert.doesNotMatch(agac, /Müdür ne yapar\?/, k);
     }
     const t = await yardim("t");
     assert.match(t, /Bar ekranı açık kalsın/);

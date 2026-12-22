@@ -1,0 +1,774 @@
+/**
+ * Mağazanın Yardım'ı (docs/MAGAZA-STOK.md › Mağazanın Yardım'ı): `/panel/yardim` ve `/panel/yardim/personel` seçili ya da
+ * okuyanın şubesi mağaza (perakende) iken kafenin soruları yerine bunları gösterir, şubenin dilinde (Türkçe, İngilizce).
+ * Kafe şubesinde ve "Tümü"de bu dosya hiç kullanılmaz.
+ *
+ * Saf: veritabanına, Next'e ve React'e bağlı değil. Hangi sorunun kime, hangi ekran ve özellik açıkken çıktığı tek yerde
+ * (`YARDIM_GRUPLARI`, `YARDIM_ADIMLARI`), metin iki dilde aynı anahtarlarla: dilin biri eksik kalırsa tip denetimi durur.
+ *
+ * Metin yazımı: `**Düğme**` ekrandaki ad (tests/yardim-magaza.test.ts adın ekranın kendi metninde ya da kasada geçtiğini
+ * denetler: ekranın adı değişince buradaki de değişir). `{yol:/panel/...}` okuyanın kendi menüsündeki yol. Personelin
+ * gördüğü cevapta maliyet, beklenen miktar ve sayım farkı anlatılmaz.
+ */
+
+import { DAY_TURN_HOUR } from "../cash-report";
+import { ANSWER_GRACE_MIN, STAFF_HISTORY_DAYS } from "../checklists";
+import type { SubeDili, Ulke } from "../sube-tipi";
+import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK } from "./ice-aktarma-dosya";
+import { NITELIK_EN_COK } from "./katalog";
+import {
+  MAGAZA_DEPO_TRANSFERI_YOLU,
+  MAGAZA_DEPOLAR_YOLU,
+  MAGAZA_ICE_AKTAR_YOLU,
+  MAGAZA_MAL_KABUL_YOLU,
+  MAGAZA_SAYIM_YOLU,
+  MAGAZA_STOK_CIKISI_YOLU,
+  MAGAZA_STOK_YOLU,
+  MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_URUNLER_YOLU,
+} from "./magaza-ekranlari";
+import { SAYIM_DOSYA_SATIR_EN_COK } from "./sayim-dosya";
+import { STOK_AZ_ESIGI } from "./stok-ozeti";
+import { SON_OKUTULANLAR_EN_COK } from "./urun-ekrani";
+
+// ---------------------------------------------------------------- Kime, ne zaman
+
+/** Kime: herkes (personel, müdür, yönetici); yetkili (müdür, yönetici); yonetici */
+export type YardimKitlesi = "herkes" | "yetkili" | "yonetici";
+
+interface Kosul {
+  /** Bu ekran okuyana kapalıysa çıkmaz (menüyle aynı kural); yoksa her mağazada */
+  ekran?: string;
+  /** Bu şube özelliği kapalıysa çıkmaz */
+  ozellik?: "iade" | "mobilpara";
+  /** Yalnız bu ülkenin mağazasında */
+  ulke?: Ulke;
+  /** Yalnız menüsü ekranın dilinden başka dilde olan mağazada (bugün İngilizce mağaza: menü Türkçe) */
+  dil?: SubeDili;
+}
+
+export interface YardimSorusu extends Kosul {
+  id: SoruKimligi;
+  kime: YardimKitlesi;
+  /** Cevabın altındaki bağlantılar; adları `ekranAdi`ndan. Okuyana kapalı olan çizilmez */
+  bag?: readonly EkranYolu[];
+}
+
+export const YARDIM_EKRANLARI = [
+  "/panel/bugun",
+  "/panel/kasa",
+  "/panel/vardiya",
+  "/panel/kontrol",
+  "/panel/kontrol/gecmis",
+  "/panel/kontrol/duzenle",
+  "/panel/hatirlaticilarim",
+  "/panel/hesap",
+  "/panel/kullanicilar",
+  "/panel/subeler",
+  "/panel/raporlar/kacak",
+  "/panel/raporlar/kayip",
+  "/panel",
+  "/panel/satislar",
+  "/panel/giderler",
+  "/panel/gelir-gider",
+  MAGAZA_SAYIM_YOLU,
+  MAGAZA_MAL_KABUL_YOLU,
+  MAGAZA_STOK_CIKISI_YOLU,
+  MAGAZA_DEPO_TRANSFERI_YOLU,
+  MAGAZA_DEPOLAR_YOLU,
+  MAGAZA_URUNLER_YOLU,
+  MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_ICE_AKTAR_YOLU,
+  MAGAZA_STOK_YOLU,
+] as const;
+export type EkranYolu = (typeof YARDIM_EKRANLARI)[number];
+
+export type GrupKimligi = "kasada" | "okutma" | "stok" | "yonetim" | "urunler" | "gunluk";
+export type SoruKimligi =
+  | "gun-ac"
+  | "satis"
+  | "mpesa"
+  | "satis-beklet"
+  | "iade"
+  | "kasa-hareketi"
+  | "kasa-devri"
+  | "gun-sonu"
+  | "okutma"
+  | "kamera"
+  | "bilinmeyen-barkod"
+  | "internet"
+  | "urun-bul"
+  | "sayim"
+  | "sayim-bitir"
+  | "mal-kabul"
+  | "stok-cikisi"
+  | "depo-transferi"
+  | "acilis-sayimi"
+  | "sayim-dosya"
+  | "sayim-onay"
+  | "belge-durumu"
+  | "cikis-tamamla"
+  | "stok-ozeti"
+  | "depolar"
+  | "kacak"
+  | "urunler"
+  | "cesitler"
+  | "toplu-fiyat"
+  | "kdv-kenya"
+  | "kdv-turkiye"
+  | "ice-aktar"
+  | "bugun"
+  | "liste-doldur"
+  | "liste-gecmis"
+  | "liste-duzenle"
+  | "vardiya"
+  | "vardiya-yaz"
+  | "hatirlaticilarim"
+  | "hesap-ac"
+  | "hesabim"
+  | "menu-adlari";
+
+export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly YardimSorusu[] }[] = [
+  {
+    id: "kasada",
+    sorular: [
+      { id: "gun-ac", kime: "herkes" },
+      { id: "satis", kime: "herkes" },
+      { id: "mpesa", kime: "herkes", ozellik: "mobilpara", ulke: "KE" },
+      { id: "satis-beklet", kime: "herkes" },
+      { id: "iade", kime: "herkes", ozellik: "iade" },
+      { id: "kasa-hareketi", kime: "herkes" },
+      { id: "kasa-devri", kime: "herkes" },
+      { id: "gun-sonu", kime: "herkes", ekran: "/panel/kasa", bag: ["/panel/kasa"] },
+    ],
+  },
+  {
+    id: "okutma",
+    sorular: [
+      { id: "okutma", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "kamera", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "bilinmeyen-barkod", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "internet", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "urun-bul", kime: "herkes", ekran: MAGAZA_URUN_BUL_YOLU, bag: [MAGAZA_URUN_BUL_YOLU] },
+    ],
+  },
+  {
+    id: "stok",
+    sorular: [
+      { id: "sayim", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
+      { id: "sayim-bitir", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "mal-kabul", kime: "herkes", ekran: MAGAZA_MAL_KABUL_YOLU, bag: [MAGAZA_MAL_KABUL_YOLU] },
+      { id: "stok-cikisi", kime: "herkes", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
+      { id: "depo-transferi", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU, bag: [MAGAZA_DEPO_TRANSFERI_YOLU] },
+    ],
+  },
+  {
+    id: "yonetim",
+    sorular: [
+      { id: "acilis-sayimi", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
+      { id: "sayim-dosya", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "sayim-onay", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
+      { id: "cikis-tamamla", kime: "yetkili", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
+      { id: "belge-durumu", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "stok-ozeti", kime: "yetkili", ekran: MAGAZA_STOK_YOLU, bag: [MAGAZA_STOK_YOLU] },
+      { id: "depolar", kime: "yetkili", ekran: MAGAZA_DEPOLAR_YOLU, bag: [MAGAZA_DEPOLAR_YOLU] },
+      { id: "kacak", kime: "yonetici", ekran: "/panel/raporlar/kacak", bag: ["/panel/raporlar/kacak"] },
+    ],
+  },
+  {
+    id: "urunler",
+    sorular: [
+      { id: "urunler", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, bag: [MAGAZA_URUNLER_YOLU] },
+      { id: "cesitler", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU },
+      { id: "toplu-fiyat", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, bag: [MAGAZA_URUNLER_YOLU] },
+      { id: "kdv-kenya", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ulke: "KE", bag: [MAGAZA_URUNLER_YOLU] },
+      { id: "kdv-turkiye", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ulke: "TR", bag: [MAGAZA_URUNLER_YOLU] },
+      { id: "ice-aktar", kime: "yetkili", ekran: MAGAZA_ICE_AKTAR_YOLU, bag: [MAGAZA_ICE_AKTAR_YOLU] },
+    ],
+  },
+  {
+    id: "gunluk",
+    sorular: [
+      { id: "bugun", kime: "herkes", ekran: "/panel/bugun", bag: ["/panel/bugun"] },
+      { id: "liste-doldur", kime: "herkes", ekran: "/panel/kontrol", bag: ["/panel/kontrol"] },
+      { id: "liste-gecmis", kime: "herkes", ekran: "/panel/kontrol/gecmis", bag: ["/panel/kontrol/gecmis"] },
+      { id: "liste-duzenle", kime: "yonetici", ekran: "/panel/kontrol/duzenle", bag: ["/panel/kontrol/duzenle"] },
+      { id: "vardiya", kime: "herkes", ekran: "/panel/vardiya", bag: ["/panel/vardiya"] },
+      { id: "vardiya-yaz", kime: "yetkili", ekran: "/panel/vardiya" },
+      { id: "hatirlaticilarim", kime: "herkes", ekran: "/panel/hatirlaticilarim", bag: ["/panel/hatirlaticilarim"] },
+      { id: "hesap-ac", kime: "yonetici", ekran: "/panel/kullanicilar", bag: ["/panel/kullanicilar"] },
+      { id: "hesabim", kime: "herkes", ekran: "/panel/hesap", bag: ["/panel/hesap"] },
+      { id: "menu-adlari", kime: "herkes", dil: "en" },
+    ],
+  },
+];
+
+export type AdimKimligi = "acilis" | "gun-ici" | "gelen" | "cikan" | "gun-sonu" | "kapanis";
+/** Mağazanın günü: her adım bir ekranı açar; ekranı kapalı adım çıkmaz */
+export const YARDIM_ADIMLARI: readonly { id: AdimKimligi; yol: EkranYolu }[] = [
+  { id: "acilis", yol: "/panel/kontrol" },
+  { id: "gun-ici", yol: MAGAZA_URUN_BUL_YOLU },
+  { id: "gelen", yol: MAGAZA_MAL_KABUL_YOLU },
+  { id: "cikan", yol: MAGAZA_STOK_CIKISI_YOLU },
+  { id: "gun-sonu", yol: "/panel/kasa" },
+  { id: "kapanis", yol: "/panel/bugun" },
+];
+
+/** Okuyan: mağazası, rolü ve ona açık ekranlar */
+export interface YardimOkuyani {
+  dil: SubeDili;
+  ulke: Ulke;
+  kime: YardimKitlesi;
+  ozellikler: readonly string[];
+  acik: (href: string) => boolean;
+}
+
+const SIRA: readonly YardimKitlesi[] = ["herkes", "yetkili", "yonetici"];
+
+/** Okuyana çıkan adımlar ve gruplar; sorusu kalmayan grup düşer, kapalı ekranın bağlantısı çizilmez */
+export function yardimSuz(o: YardimOkuyani): { adimlar: AdimKimligi[]; gruplar: { id: GrupKimligi; sorular: YardimSorusu[] }[] } {
+  const cikar = (s: YardimSorusu) =>
+    SIRA.indexOf(s.kime) <= SIRA.indexOf(o.kime) &&
+    (!s.ekran || o.acik(s.ekran)) &&
+    (!s.ozellik || o.ozellikler.includes(s.ozellik)) &&
+    (!s.ulke || s.ulke === o.ulke) &&
+    (!s.dil || s.dil === o.dil);
+  return {
+    adimlar: YARDIM_ADIMLARI.filter((a) => o.acik(a.yol)).map((a) => a.id),
+    gruplar: YARDIM_GRUPLARI.map((g) => ({ id: g.id, sorular: g.sorular.filter(cikar).map((s) => ({ ...s, bag: s.bag?.filter(o.acik) })) })).filter((g) => g.sorular.length > 0),
+  };
+}
+
+// ---------------------------------------------------------------- Metin
+
+export interface MagazaYardimMetinleri {
+  baslik: string;
+  aciklama: string;
+  gunBaslik: string;
+  gunAciklama: string;
+  soruBaslik: string;
+  soruAciklama: string;
+  /** Yöneticinin genel sorularından mağazada da geçerli olanların başlığı (cevapları Türkçe) */
+  isletmeGeneli: string;
+  /** Kafelerin yardımının nerede olduğu (yönetici) */
+  kafeNotu: string;
+  arama: { yerTutucu: string; ad: string; birim: string; bosBaslik: string; bosAciklama: string; temizle: string; aramayiTemizle: string; suzgeciTemizle: string };
+  adimDugmesi: { goster: string; gizle: string };
+  grup: Readonly<Record<GrupKimligi, string>>;
+  adim: Readonly<Record<AdimKimligi, { baslik: string; metin: string }>>;
+  soru: Readonly<Record<SoruKimligi, { s: string; c: string }>>;
+  ekranAdi: Readonly<Record<EkranYolu, string>>;
+}
+
+const saat = (h: number, dk = 0) => `${String(h).padStart(2, "0")}:${String(dk).padStart(2, "0")}`;
+const GUN_DONER = saat(DAY_TURN_HOUR);
+const LISTE_BITER = saat(DAY_TURN_HOUR, ANSWER_GRACE_MIN);
+const DOSYA_MB = ICE_DOSYA_EN_COK / (1024 * 1024);
+const tr = (n: number) => n.toLocaleString("tr-TR");
+const en = (n: number) => n.toLocaleString("en-GB");
+
+export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMetinleri>> = {
+  tr: {
+    baslik: "Mağazanın yardımı",
+    aciklama: "Mağazanın günü, sayım, mal kabul, ürünler ve kasa, adım adım.",
+    gunBaslik: "Mağazanın günü",
+    gunAciklama: "Açılıştan gün sonuna; her adım ilgili ekranı açar.",
+    soruBaslik: "Nasıl yapılır?",
+    soruAciklama: "Kasada ve panelde mağazanın işleri",
+    isletmeGeneli: "İşletme geneli",
+    kafeNotu: "Kafelerin yardımı, şube seçicide bir kafe ya da Tümü seçiliyken açılır.",
+    arama: {
+      yerTutucu: "Soru ya da konu ara",
+      ad: "Yardımda ara",
+      birim: "soru",
+      bosBaslik: "Bu konuda soru bulunamadı",
+      bosAciklama: "Başka bir sözcük deneyin.",
+      temizle: "Temizle",
+      aramayiTemizle: "Aramayı temizle",
+      suzgeciTemizle: "Süzgeci temizle",
+    },
+    adimDugmesi: { goster: "Adımların açıklamasını göster", gizle: "Açıklamaları gizle" },
+    grup: {
+      kasada: "Kasada",
+      okutma: "Barkod okutmak",
+      stok: "Sayım, mal kabul ve stok çıkışı",
+      yonetim: "Onay ve stok (yetkili)",
+      urunler: "Ürünler, fiyat ve KDV",
+      gunluk: "Günlük işler ve hesap",
+    },
+    adim: {
+      acilis: {
+        baslik: "Açılış",
+        metin: "Kasada **Kasa** ekranında çekmeceyi sayın, **Açılış nakdi**'ni yazıp **Günü aç**'a basın. Sonra açılış listesini doldurun: {yol:/panel/kontrol}.",
+      },
+      "gun-ici": {
+        baslik: "Gün içinde okutun",
+        metin: "Kasada ürünü okutarak satın. Raftaki ürünün fiyatı, öbür renkleri ya da stoğu sorulursa telefonda {yol:/panel/magaza/urun-bul} ekranını açıp okutun.",
+      },
+      gelen: {
+        baslik: "Mal gelince",
+        metin: "Rafa koymadan önce {yol:/panel/magaza/mal-kabul} ekranında okutun ve **Tamamla**'ya basın. Okutulmayan ürün stokta görünmez.",
+      },
+      cikan: {
+        baslik: "Kırılan, kaybolan ürün",
+        metin: "Satış dışında çıkan ürünü aynı gün {yol:/panel/magaza/stok-cikisi} ekranında nedeniyle okutun; yönetici ya da müdür tamamlar.",
+      },
+      "gun-sonu": {
+        baslik: "Gün sonu, kasada",
+        metin: "**Kasa** ekranında **Gün sonu (Z)**: kasayı sayın, yarına kalan nakdi seçin, **Günü kapat**'a basın. Rapor panele kendiliğinden gelir: {yol:/panel/kasa}.",
+      },
+      kapanis: {
+        baslik: "Çıkmadan önce",
+        metin: `{yol:/panel/bugun} ekranında açık iş kalmasın: kapanış listesi, yarım sayım, taslak mal kabul. Gün gece ${GUN_DONER}'te döner.`,
+      },
+    },
+    soru: {
+      "gun-ac": {
+        s: "Kasada gün nasıl açılır?",
+        c: "Kasa programında **Kasa** ekranını açın, çekmecedeki parayı sayıp **Açılış nakdi**'ne yazın ve **Günü aç**'a basın. Tutar dün akşam bırakılandan farklıysa **Farkın nedeni** istenir. Dünkü gün hâlâ açıksa önce onun gün sonu yapılır. Günü kasiyer, müdür ya da patron açar.",
+      },
+      satis: {
+        s: "Kasada satış",
+        c: "Ürünü okutun; aynı ürünü yeniden okutmak adedi artırır. Bitince **Ödeme al**'a basıp ödeme türünü seçin. Okutulan ürünün başka rengi ya da ebadı istenirse satıra dokunup **Öbür renk ve ebatlar**'ı açın. Barkod bulunamıyorsa ürünü adıyla arayın ve müdüre söyleyin.",
+      },
+      mpesa: {
+        s: "M-Pesa ile ödeme",
+        c: "Kasa **M-Pesa kodu** isterse müşterinin mesajındaki 10 harf ve rakamı yazın (ör. SLK4H7Q2XY). Kod elle yazılır: paranın geldiğini telefondan ya da işletme hesabından siz denetlersiniz. Aynı kod ikinci kez yalnız müdür onayıyla yazılır.",
+      },
+      "satis-beklet": {
+        s: "Müşteri bir şey unuttu: satışı bekletmek",
+        c: "Satış ekranında **İşlemler** › **Beklet**: satış bekler, sıradaki müşteriye yeni satış açılır. Geri almak için **Bekleyen satışlar**'dan seçin, sonra **Satışa devam et**. Ödemesi alınmaya başlanmış satış bekletilmez.",
+      },
+      iade: {
+        s: "İade almak",
+        c: "Önceki günlerin fişi için satış ekranında **İşlemler** › **İade**: fişteki kodu okutun ya da fiş numarasını yazın, dönen ürünleri ve nedeni seçin, paranın nasıl iade edileceğini belirtin. Bugünün satışı Siparişler ekranındaki kapanan satışlardan iade alınır. Yetkiniz yoksa kasa müdürün onayını ister.",
+      },
+      "kasa-hareketi": {
+        s: "Kasadan para çıkınca ya da girince",
+        c: "Kasa programında **Kasa** ekranında yazın: kasadan ödenen gider **Harcama ekle**, müdüre, patrona ya da bankaya verilen para **Teslim ekle**, sonradan eklenen bozuk para **Kasaya giriş**. O an yazılmayan para gün sonunda fark olarak çıkar. Panele ayrıca yazmayın.",
+      },
+      "kasa-devri": {
+        s: "Kasiyer değişince",
+        c: "Kasa programında **Kasa** ekranında **Kasayı devret**: çekmeceyi sayıp yazın, devralanı seçin, o da PIN'ini girer. Bu gün sonu değildir, satış sürer.",
+      },
+      "gun-sonu": {
+        s: "Gün sonu nasıl yapılır?",
+        c: "Açık satışları kapatın, kasa programında **Kasa** ekranında **Gün sonu (Z)**'ye basın. Üç adım var: **Kasayı say** (çekmecedeki bütün nakit), **Devredecek nakit** (yarına kalan; gerisi teslim edilir), **Günü kapat**. Kapattıktan sonra satış gerekirse **Günü yeniden aç** müdürün onayını ister. Günün raporu panele kendiliğinden gelir: {yol:/panel/kasa}. Ertesi sabah orada yoksa yöneticiye haber verin.",
+      },
+      okutma: {
+        s: "Telefonla ya da el terminaliyle okutmak",
+        c: "Sayım, mal kabul ve stok çıkışında her okutma bir adettir. El terminalinde ekranı açıp doğrudan okutun. Telefonda **Kamerayla okut**'a basın. Barkod okunmuyorsa **Klavyeyle yaz** ile rakamları yazıp Enter'a basın. Yanlış okuttuğunuzu **Son okutmayı geri al** ile silin; adet çoksa **Adedi düzelt** ile sayıyı yazın.",
+      },
+      kamera: {
+        s: "Kamera açılmıyor ya da yanlış barkodu okuyor",
+        c: "Yalnız çerçevenin içindeki barkod okunur: telefonu yaklaştırın, küçük etikette yakınlaştırın, karanlıkta **Feneri aç**. Rafta dolaşırken **Duraklat**'a basın. Kameraya izin verilmediyse tarayıcının site ayarlarından açın. **Bu cihazda kamerayla okut** seçiliyken okutma ekranlarında kamera kendiliğinden açılır.",
+      },
+      "bilinmeyen-barkod": {
+        s: "“Bilinmeyen barkod” çıktı",
+        c: "Barkod mağazanın ürünlerinde yok. Ürünü bir kenara ayırıp yöneticiye ya da müdüre gösterin; yeniden okutmanız gerekmez. Ürün eklenince ya da barkodu ürüne yazılınca okutma kendiliğinden eşleşir. Sayımda okutma yine sayılır; mal kabulde, stok çıkışında ve transferde bilinmeyen barkod **Tamamla**'yı durdurur.",
+      },
+      internet: {
+        s: "Okuturken internet kesildi",
+        c: "Okutmaya devam edin: okutmalar telefonda bekler, bağlantı gelince gönderilir. Tarayıcının verisini silmeyin, başka hesapla girmeyin. Bitirmeden önce ekranda **Bütün okutmalar gönderildi** yazdığını görün ya da **Şimdi gönder**'e basın.",
+      },
+      "urun-bul": {
+        s: "Raftaki ürünün fiyatı ve stoğu",
+        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun ya da barkodunu ya da stok kodunu yazıp **Bul**'a basın: fiyatı, öbür renk ve ebatları ve kasanın son bildirdiği stok çıkar. Stok o andan sonraki satışları saymaz. Sayım sürerken sayılan ürünün stoğu gizlidir. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
+      },
+      sayim: {
+        s: "Sayım yapmak",
+        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Bölüm sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Bölüm (raf, reyon)** kutusuna rafın adını yazın: aynı rafı iki kişi sayarsa belli olur. Rafta duran her parçayı bir kez okutun.",
+      },
+      "sayim-bitir": {
+        s: "Sayımı bitirmek",
+        c: "Herkes okutmasını bitirince **Bitir**, sonra **Sayımı bitir**. Pencere hangi cihazın okuttuğunu ve bekleyen okutması olup olmadığını gösterir. Sonra sayım kasaya gider, yönetici ya da müdür onaylar; stok ancak onaydan sonra değişir. Bitirdikten sonra gelen okutma da yazılır.",
+      },
+      "mal-kabul": {
+        s: "Gelen malı stoğa almak",
+        c: "{yol:/panel/magaza/mal-kabul} ekranında **Mal kabul aç**. Nereden geldiğini seçin: **İthalat** beyan numarasını, **Tedarikçi** fatura numarasını ve adı, **Düzeltme** nedenini ister. **Mal kabulü aç**'a basıp her parçayı okutun, bitince **Tamamla**. Kasa uygulayınca durum **Uygulandı** olur ve stok artar. Aynı numara daha önce girildiyse uyarı çıkar; kolileri ayrı gelen faturada **Yine de aç**.",
+      },
+      "stok-cikisi": {
+        s: "Kırılan, kaybolan ya da geri giden ürün",
+        c: "{yol:/panel/magaza/stok-cikisi} ekranında **Stok çıkışı aç**, nedeni seçin: **Hasar**, **Kayıp**, **Tedarikçiye iade**, **Mağaza kullanımı**, **Numune** ya da **Diğer**. Kayıpta ve Diğer'de not zorunludur. Ürünleri okutun ve yöneticiye ya da müdüre haber verin: çıkışı onlar tamamlar. Satılan ürün için çıkış açmayın, kasa stoğu kendisi düşer.",
+      },
+      "depo-transferi": {
+        s: "Depodan mağazaya ürün taşımak",
+        c: "{yol:/panel/magaza/depo-transferi} ekranında **Transfer aç**, **Nereden** ve **Nereye**'yi seçip taşıdığınız ürünü okutun, sonra **Tamamla**. Toplam stok değişmez, yalnız yeri değişir. Satış her zaman Mağaza'dan düşer: depodan rafa çıkan ürünü transferle yazın.",
+      },
+      "acilis-sayimi": {
+        s: "Mağazanın ilk sayımı (açılış sayımı)",
+        c: "İlk sayımda **Tam sayım**'ı seçip **Açılış sayımı**'nı işaretleyin; bunu yönetici ya da müdür yapar. Kasanın stoğu bu sayımla kurulur, farkı kayıp sayılmaz. Bir kez yapılır ve yalnız Mağaza'da. Yanlışlıkla düz sayım açtıysanız onaylamadan **Açılış sayımına çevir**. İlk onaylanan sayım açılış sayımı değilse bu seçenek ve dosyadan yükleme kapanır.",
+      },
+      "sayim-dosya": {
+        s: "Açılış sayımını dosyadan yüklemek",
+        c: `Açılış sayımı sürerken **Dosyadan sayım yükle**: **Şablonu indir**, doldurun, **Dosya seç**. Her satırda barkod ya da stok kodu, adet ve sayım zamanı bulunur. Önce önizleme çıkar, sorunlu satır nedeniyle listelenir. En çok ${DOSYA_MB} MB ve ${tr(SAYIM_DOSYA_SATIR_EN_COK)} satır. Yanlış dosya, sayım sürerken **Bu dosyayı geri al** ile geri alınır.`,
+      },
+      "sayim-onay": {
+        s: "Sayımı onaylamak",
+        c: "Fark hazır olunca {yol:/panel/magaza/sayim} ekranında **İncele ve onayla**. Önce **Fark olan** ve **İki kez sayılmış olabilir** süzgeçlerine bakın, gerekirse **Saymaya devam** ile yeniden okutturun. Sayılmayan ürünler için seçim zorunludur: **Değiştirme** stoklarını korur, **Sıfırla** sıfıra indirir. **Onayla** stoğu kasada değiştirir; kasa uygulayana dek **Geri çek** açıktır. Farkın para değerini yalnız yönetici görür.",
+      },
+      "belge-durumu": {
+        s: "Belge kasada bekliyor",
+        c: "Tamamlanan belge **Kasaya gidiyor** durumundadır, kasa uygulayınca **Uygulandı** olur. Uzun sürerse kasa bilgisayarının açık ve internete bağlı olduğuna bakın; satırda bekleme nedeni yazar (ör. ürünün kasada karşılığı yok). Kasa uygulamadan önce **Geri çek** ile vazgeçilir, uygulandıktan sonra düzeltme yeni belgeyle yapılır. Kasa deneme kipindeyken uygulanan belge gerçek stoğu değiştirmez.",
+      },
+      "cikis-tamamla": {
+        s: "Stok çıkışını tamamlamak",
+        c: "Personelin hazırladığı çıkış {yol:/panel/magaza/stok-cikisi} ekranında **Onay bekliyor** diye durur. Açıp ürünleri, adetleri ve nedeni denetleyin, **Tamamla**. Yanlış açıldıysa **Çıkışı iptal et**; iptal stoğu değiştirmez.",
+      },
+      "stok-ozeti": {
+        s: "Ne kaldı, ne tükendi?",
+        c: `{yol:/panel/magaza/stok} kasanın son bildirdiği stoktur: kasa gün sonunda ve bir belge uyguladığında gönderir, bugünün satışları henüz içinde olmayabilir. **Az kalan** ${tr(STOK_AZ_ESIGI)} ya da daha az kalanı, **Tükenen** biteni, **Eksiye düşen** stoğu sıfırın altına ineni gösterir (çoğu kez okutulmamış mal kabul). **Listeyi indir** aynı listeyi dosyaya verir. **Deneme kipi** sekmesi gerçek stok değildir. Stoğun değerini yalnız yönetici görür.`,
+      },
+      depolar: {
+        s: "Arka depoyu ayrı izlemek",
+        c: "{yol:/panel/magaza/depolar} ekranında **Yeni depo** ile yeri ekleyin. Bundan sonra mal kabulde **Giriş yeri**, stok çıkışında **Çıkış yeri**, sayımda **Sayılan yer** sorulur. Satış her zaman Mağaza'dan düşer; depodan rafa çıkan ürünü transferle taşıyın. Stoğu ya da açık belgesi olan depo arşivlenmez. Ekran, şube ayarlarında İç depolar özelliği açıkken görünür.",
+      },
+      kacak: {
+        s: "Kaybolan ürünün raporu",
+        c: "{yol:/panel/raporlar/kacak} onaylanmış sayımlarda kasanın beklediği stokla sayılan arasındaki farkı ürünün alış maliyetiyle gösterir. Eksik çıkan kayıptır, fazla çıkan çoğu kez okutulmamış mal kabuldür. Açılış sayımı ve deneme kipindeki sayım girmez. Alış maliyeti yazılmamış ürünün farkı değere çevrilmez.",
+      },
+      urunler: {
+        s: "Ürün eklemek ve düzeltmek",
+        c: "{yol:/panel/magaza/urunler} ekranında **Yeni ürün**: ad ve fiyat zorunludur; barkodu da yazın, kasada okutulsun. **Liste fiyatı** indirimden önceki fiyattır, boşsa indirim yoktur. **Satışta** kapalıyken kasa ürünü satmaz. Artık satılmayan ürünü **Arşivle**: kaydı silinmez, **Arşivden al** geri getirir. Alış maliyetini yalnız yönetici görür ve yazar.",
+      },
+      cesitler: {
+        s: "Renk ve ebat",
+        c: `Her renk ve ebat ayrı bir üründür: kendi barkodu, fiyatı ve stoğu olur. Onları birbirine bağlayan **Grup kodu**'dur; aynı modelin bütün çeşitlerine aynı kodu yazın. Rengi ve ebadı **Nitelikler**'e yazın (en çok ${tr(NITELIK_EN_COK)}). Ürünün sayfasındaki **Aynı gruptaki çeşitler**, Ürün bul ve kasadaki **Öbür renk ve ebatlar** bu koda bakar.`,
+      },
+      "toplu-fiyat": {
+        s: "Birçok ürünün fiyatını değiştirmek",
+        c: "{yol:/panel/magaza/urunler} ekranında ürünleri süzüp seçin, **Toplu işlem**: **Fiyat ata**, **Yüzdeyle artır ya da azalt**, **İndirim yap** ya da **İndirimi kaldır**. İndirimde liste fiyatı korunur, satış fiyatı düşer. **Önizle** eski ve yeni fiyatı gösterir; onaylamadan hiçbir şey değişmez. Yeni fiyat kasaya kendiliğinden gider.",
+      },
+      "kdv-kenya": {
+        s: "Mağazanın KDV'si",
+        c: "{yol:/panel/magaza/urunler} ekranının üstünde **Mağazanın KDV'si** kutusunda **Varsayılan KDV oranı**'nı seçin; seçince kaydedilir. Seçilmezse kasanın varsayılanı geçer (B, %16). Oranı farklı ürünün formunda **Vergi kodu** seçin: B genel oran, C sıfır oranlı, A muaf. Hangi ürünün hangi oranda olduğunu mali müşavirinize sorun.",
+      },
+      "kdv-turkiye": {
+        s: "Mağazanın KDV'si",
+        c: "{yol:/panel/magaza/urunler} ekranının üstünde **Mağazanın KDV'si** kutusunda **Varsayılan KDV oranı**'nı seçin; seçince kaydedilir. Seçilene dek kendi oranı olmayan ürün kasaya gitmez. Oranı farklı ürünün formunda **KDV oranı** seçin. Hangi ürünün hangi oranda olduğunu mali müşavirinize sorun.",
+      },
+      "ice-aktar": {
+        s: "Ürünleri Excel'den yüklemek",
+        c: `Ürünler ekranında **İçe aktar**. En kolayı **Kataloğu indir (.xlsx)**, dosyada düzeltmek ve geri yüklemektir. Her satırda stok kodu ya da barkod olmalı, yeni ürün ad ve fiyat ister. Boş hücre değeri değiştirmez, silmek için - yazın. Önce ne değişeceği gösterilir; **Uygula** demeden yazılmaz. Dosyada olmayan ürün olduğu gibi kalır. En çok ${DOSYA_MB} MB ve ${tr(ICE_AKTARMA_EN_COK)} satır. Yanlış yüklemeyi **Bu içe aktarmayı geri al** geri alır.`,
+      },
+      bugun: {
+        s: "Bugün ekranında ne var?",
+        c: "{yol:/panel/bugun} girişte açılır: günün listeleri, hatırlatıcılarınız ve **Bugün mağazada** kartı. Kart süren sayımı ve taslak mal kabulleri gösterir; yönetici ve müdürde onay bekleyen sayım ve stok çıkışı da vardır. Satıra dokununca belge açılır.",
+      },
+      "liste-doldur": {
+        s: "Açılış ve kapanış listesi",
+        c: `{yol:/panel/kontrol} ekranında maddeyi işaretleyin, istenen yerde fotoğraf çekin; her dokunuş hemen kaydedilir. Sorun varsa notunu yazın, yönetici görür. Fotoğrafta müşteri ya da ekipten kimse görünmesin. Gün ${GUN_DONER}'te döner; başlamış liste ${LISTE_BITER}'a kadar bitirilir, geçmiş gün sonradan doldurulmaz.`,
+      },
+      "liste-gecmis": {
+        s: "Dünkü listede ne eksikti?",
+        c: `{yol:/panel/kontrol} ekranının **Geçmiş** sekmesi personele son ${tr(STAFF_HISTORY_DAYS)} günü gösterir: listeyi kim, ne zaman doldurdu, hangi madde eksik. Salt okunurdur.`,
+      },
+      "liste-duzenle": {
+        s: "Mağazanın kendi listesini yazmak",
+        c: "{yol:/panel/kontrol} › **Listeler** › **Yeni liste**: şube olarak mağazayı seçin, maddeleri, saatleri ve günleri yazın. Mağaza kafelerin ortak listesini almaz: kendi listesi yazılana dek ekranı boştur.",
+      },
+      vardiya: {
+        s: "Bu hafta hangi gün, kaçta vardiyam var?",
+        c: "{yol:/panel/vardiya} ekranında üstte **Benim haftam**, altında bütün ekip. **Önceki** ve **Sonraki** ile hafta değişir, **PDF** planı telefona indirir. Değişmesi gereken günü yöneticiye ya da müdüre söyleyin.",
+      },
+      "vardiya-yaz": {
+        s: "Vardiya planını yazmak",
+        c: "{yol:/panel/vardiya} ekranında kişinin gününe saatleri yazın (“10-18”), izin için “izin”. **Geçen haftayı kopyala** boş kutuları doldurur, **Kişi ekle** hesabı olmayan çalışanı ekler. **Kaydet** bütün haftayı yazar; personel ancak o zaman görür.",
+      },
+      hatirlaticilarim: {
+        s: "Kendime hatırlatıcı kurmak",
+        c: "{yol:/panel/hatirlaticilarim} ekranına notunuzu yazın; yalnız siz görürsünüz. Saat verirseniz panel açıkken saatinde sesli uyarır.",
+      },
+      "hesap-ac": {
+        s: "Mağazaya müdür ya da personel eklemek",
+        c: "{yol:/panel/kullanicilar} ekranında **Kullanıcı ekle**, rolü seçin ve şube olarak mağazayı işaretleyin: şubesiz hesap mağaza ekranlarını açamaz. Personel sayar, mal kabul eder, stok çıkışı hazırlar ve ürün bulur. Müdür ayrıca sayımı onaylar, ürün ve fiyat yönetir. Alış maliyetini ve stoğun değerini ikisi de görmez. Kasadaki PIN ayrıdır, kasa programında verilir.",
+      },
+      hesabim: {
+        s: "Parolamı değiştirmek",
+        c: "Menünün altında adınıza dokunup {yol:/panel/hesap} ekranını açın: parolanızı değiştirir, isterseniz iki adımlı doğrulamayı açarsınız.",
+      },
+      "menu-adlari": { s: "Menüdeki adlar", c: "" },
+    },
+    ekranAdi: {
+      "/panel/bugun": "Bugün",
+      "/panel/kasa": "Kasa raporu",
+      "/panel/vardiya": "Vardiya",
+      "/panel/kontrol": "Kontrol listeleri",
+      "/panel/kontrol/gecmis": "Kontrol listeleri › Geçmiş",
+      "/panel/kontrol/duzenle": "Kontrol listeleri › Listeler",
+      "/panel/hatirlaticilarim": "Hatırlatıcılarım",
+      "/panel/hesap": "Hesabım",
+      "/panel/kullanicilar": "Kullanıcılar & roller",
+      "/panel/subeler": "Şubeler",
+      "/panel/raporlar/kacak": "Kaçak raporu",
+      "/panel/raporlar/kayip": "Kayıp önleme",
+      "/panel": "Genel bakış",
+      "/panel/satislar": "Satışlar",
+      "/panel/giderler": "Giderler",
+      "/panel/gelir-gider": "Gelir-gider",
+      [MAGAZA_SAYIM_YOLU]: "Sayım",
+      [MAGAZA_MAL_KABUL_YOLU]: "Mal kabul",
+      [MAGAZA_STOK_CIKISI_YOLU]: "Stok çıkışı",
+      [MAGAZA_DEPO_TRANSFERI_YOLU]: "Depo transferi",
+      [MAGAZA_DEPOLAR_YOLU]: "Depolar",
+      [MAGAZA_URUNLER_YOLU]: "Ürünler",
+      [MAGAZA_URUN_BUL_YOLU]: "Ürün bul",
+      [MAGAZA_ICE_AKTAR_YOLU]: "Ürünleri içe aktar",
+      [MAGAZA_STOK_YOLU]: "Stok özeti",
+    },
+  },
+  en: {
+    baslik: "Store help",
+    aciklama: "The store's day, counting, deliveries, products and the till, step by step.",
+    gunBaslik: "The store's day",
+    gunAciklama: "From opening to end of day; each step opens its screen.",
+    soruBaslik: "How do I…?",
+    soruAciklama: "Everyday jobs at the till and in the panel",
+    isletmeGeneli: "Whole business (in Turkish)",
+    kafeNotu: "To read the cafés' help, choose a café or Tümü (all) in the branch menu.",
+    arama: {
+      yerTutucu: "Search questions",
+      ad: "Search help",
+      birim: "questions",
+      bosBaslik: "No questions found",
+      bosAciklama: "Try another word.",
+      temizle: "Clear",
+      aramayiTemizle: "Clear search",
+      suzgeciTemizle: "Clear search",
+    },
+    adimDugmesi: { goster: "Show what to do in each step", gizle: "Hide the details" },
+    grup: {
+      kasada: "At the till",
+      okutma: "Scanning barcodes",
+      stok: "Counts, deliveries and removals",
+      yonetim: "Approvals and stock (managers)",
+      urunler: "Products, prices and VAT",
+      gunluk: "Daily tasks and your account",
+    },
+    adim: {
+      acilis: {
+        baslik: "Opening",
+        metin: "On the till, open the **Till** screen, count the drawer, type the **Opening cash** and press **Open the day**. Then fill in the opening checklist: {yol:/panel/kontrol} in the menu.",
+      },
+      "gun-ici": {
+        baslik: "Scan during the day",
+        metin: "Sell by scanning at the till. If a customer asks for a price, another colour or stock, open **Find product** on your phone and scan the item.",
+      },
+      gelen: {
+        baslik: "When a delivery arrives",
+        metin: "Scan it in **Goods receipt** before it goes on the shelf, then press **Complete**. Stock that isn't scanned in doesn't show.",
+      },
+      cikan: {
+        baslik: "Damaged or missing items",
+        metin: "Scan anything that leaves other than through a sale in **Stock removal** the same day, with the reason. An admin or manager completes it.",
+      },
+      "gun-sonu": {
+        baslik: "End of day at the till",
+        metin: "On the **Till** screen press **End of day (Z)**: count the till, choose the cash that stays for tomorrow, press **Close day**. The report reaches the panel by itself.",
+      },
+      kapanis: {
+        baslik: "Before you leave",
+        metin: `Check the Today screen ({yol:/panel/bugun}) for anything still open: the closing checklist, an unfinished count, a goods receipt in draft. The day changes at ${GUN_DONER} at night.`,
+      },
+    },
+    soru: {
+      "gun-ac": {
+        s: "How do I open the day at the till?",
+        c: "In the till program open the **Till** screen, count the cash in the drawer, type it in **Opening cash** and press **Open the day**. If it differs from what was left last night, the till asks for the **Reason for the difference**. If yesterday is still open, run its end of day first. A cashier, manager or the owner opens the day.",
+      },
+      satis: {
+        s: "Making a sale",
+        c: "Scan the item; scanning the same item again adds one more. When everything is in, press **Take payment** and choose how the customer pays. If they want another colour or size, tap the line and open **Other colours and sizes**. If the barcode isn't found, search for the product by name and tell your manager.",
+      },
+      mpesa: {
+        s: "Taking an M-Pesa payment",
+        c: "When the till asks for the **M-Pesa code**, type the 10 letters and digits from the payment message (e.g. SLK4H7Q2XY). The code is typed by hand: check yourself that the money has arrived, on the business phone or account. The same code can be used again only with a manager's approval.",
+      },
+      "satis-beklet": {
+        s: "The customer forgot something: holding a sale",
+        c: "On the sale screen choose **Actions** › **Hold sale**: the sale waits and a new one opens for the next customer. To bring it back, pick it from **Held sales** and press **Resume sale**. A sale with a payment on it can't be held.",
+      },
+      iade: {
+        s: "Taking a return",
+        c: "For a receipt from an earlier day choose **Actions** › **Return** on the sale screen: scan the code on the receipt or type its number, pick the items and the reason, and choose how the money goes back. Today's sales are returned from the closed sales on the Orders screen. If you don't have permission, the till asks for a manager's approval.",
+      },
+      "kasa-hareketi": {
+        s: "Money taken out of or put into the drawer",
+        c: "Record it on the **Till** screen of the till program: **Add expense** for something paid from the drawer, **Add cash drop** for money given to a manager, the owner or the bank, **Cash in** for change added later. Anything you don't record shows up as a difference at end of day. Don't enter it in the panel as well.",
+      },
+      "kasa-devri": {
+        s: "When the cashier changes",
+        c: "On the **Till** screen of the till program choose **Hand over till**: count the drawer, type the amount and choose who is taking over; they enter their PIN. This is not end of day, sales continue.",
+      },
+      "gun-sonu": {
+        s: "How do I run end of day?",
+        c: "Close any open sales, then press **End of day (Z)** on the **Till** screen of the till program. There are three steps: **Count the till** (all the cash in the drawer), **Carry-over cash** (what stays for tomorrow; the rest is handed over) and **Close the day**. If you must sell after closing, **Reopen the day** needs a manager's approval. The day's report reaches the panel by itself: {yol:/panel/kasa} in the menu. If it isn't there the next morning, tell an administrator.",
+      },
+      okutma: {
+        s: "Scanning with a phone or a handheld scanner",
+        c: "In a count, a goods receipt or a stock removal each scan is one unit. On a handheld scanner open the screen and just scan. On a phone press **Scan with camera**. If a barcode won't scan, choose **Type with keyboard**, type the digits and press Enter. Remove a wrong scan with **Undo last scan**; for many units use **Change quantity** and type the number.",
+      },
+      kamera: {
+        s: "The camera doesn't open or reads the wrong barcode",
+        c: "Only the barcode inside the frame is read: move closer, zoom in on small labels and use **Turn on the torch** in the dark. Press **Pause** while you walk along the shelf. If the camera isn't allowed, allow it in the browser's site settings. With **Scan with the camera on this device** ticked, the camera opens by itself on scanning screens.",
+      },
+      "bilinmeyen-barkod": {
+        s: "It says “Unknown barcode”",
+        c: "The barcode isn't in the store's products. Put the item aside and show it to an admin or manager; you don't need to scan it again. Once the product is added, or the barcode is written on its product, the scan is matched by itself. In a count the scan still counts; in a goods receipt, stock removal or stock transfer an unknown barcode blocks **Complete**.",
+      },
+      internet: {
+        s: "The internet dropped while I was scanning",
+        c: "Keep scanning: scans wait on the phone and are sent when the connection is back. Don't clear the browser's data and don't sign in with another account. Before you finish, make sure the screen says **All scans sent**, or press **Send now**.",
+      },
+      "urun-bul": {
+        s: "Checking the price and stock of an item",
+        c: `Open **Find product** and scan the item, or type its barcode or SKU and press **Find**. You see its price, its other colours and sizes, and the stock the till last reported; sales made since then aren't in it. While a count is running, the stock of the products being counted is hidden. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
+      },
+      sayim: {
+        s: "Doing a stock count",
+        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Section count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Section (shelf, aisle)**: if two people count the same shelf, it shows. Scan every item on the shelf once.",
+      },
+      "sayim-bitir": {
+        s: "Finishing a count",
+        c: "When everyone has stopped scanning press **Finish**, then **Finish count**. The window shows which devices scanned and whether any scans are still waiting. The count then goes to the till and an admin or manager approves it; stock changes only after that. Scans that arrive late are still recorded.",
+      },
+      "mal-kabul": {
+        s: "Receiving a delivery into stock",
+        c: "Open **Goods receipt** and press **New goods receipt**. Choose where the stock came from: **Import** asks for the declaration number, **Supplier** for the invoice number and the supplier's name, **Correction** for the reason. Press **Start receipt**, scan every item, then **Complete**. When the till has taken it in, the status says **Applied** and stock goes up. If the number was used before you get a warning; for one invoice arriving in several deliveries choose **Start anyway**.",
+      },
+      "stok-cikisi": {
+        s: "Items that are damaged, lost or sent back",
+        c: "Open **Stock removal**, press **New stock removal** and choose the reason: **Damaged**, **Lost**, **Returned to supplier**, **Store use**, **Sample** or **Other**. Lost and Other need a note. Scan the items and tell an admin or manager: they complete the removal. Don't open one for items you sold; the till takes those off stock by itself.",
+      },
+      "depo-transferi": {
+        s: "Moving stock from the stockroom to the shop floor",
+        c: "Open **Stock transfer**, press **Start transfer**, choose **From** and **To**, scan what you move, then press **Complete**. Total stock stays the same, only the place changes. Sales always come off the shop floor, so record what you bring out to the shelves as a transfer.",
+      },
+      "acilis-sayimi": {
+        s: "The store's first count (opening count)",
+        c: "For the first count choose **Full count** and tick **Opening count**; an admin or manager does this. The till's stock is set from it and its difference isn't treated as a loss. It is done once, on the shop floor only. If you started a normal count by mistake, press **Make it the opening count** before approving. If the first approved count isn't the opening count, this option and loading from a file are closed.",
+      },
+      "sayim-dosya": {
+        s: "Loading the opening count from a file",
+        c: `While the opening count is running choose **Load counts from a file**: **Download template**, fill it in, **Choose file**. Each row has a barcode or SKU, a quantity and the time it was counted. You see a preview first, and rows with problems are listed with the reason. At most ${DOSYA_MB} MB and ${en(SAYIM_DOSYA_SATIR_EN_COK)} rows. While the count is still running, **Undo this file** takes a wrong file back out.`,
+      },
+      "sayim-onay": {
+        s: "Approving a count",
+        c: "When the difference is ready open **Stock count** and press **Review and approve**. Look at **With a difference** and **May be counted twice** first; if something looks wrong, **Reopen count** and have it scanned again. You must choose what happens to products that weren't counted: **Keep** leaves their stock, **Set to zero** clears it. **Approve** changes stock at the till; **Withdraw** works until the till applies it. Only administrators see the value of the difference.",
+      },
+      "belge-durumu": {
+        s: "A document is waiting for the till",
+        c: "A completed document says **Going to the till** and changes to **Applied** when the till has taken it in. If it takes long, check that the till computer is on and online; the line says why it is waiting (e.g. a product has no match at the till). Until it is applied you can **Withdraw** it; after that, correct it with a new document. Documents applied while the till is in training mode don't change real stock.",
+      },
+      "cikis-tamamla": {
+        s: "Completing a stock removal",
+        c: "A removal prepared by staff shows as **Awaiting approval** in **Stock removal**. Open it, check the items, quantities and reason, and press **Complete**. If it was opened by mistake press **Cancel removal**; cancelling doesn't change stock.",
+      },
+      "stok-ozeti": {
+        s: "What is left and what has sold out?",
+        c: `**Stock summary** is the stock the till last reported: it sends it at end of day and when it applies a document, so today's sales may not be in it yet. **Low stock** lists products with ${en(STOK_AZ_ESIGI)} or fewer left, **Sold out** those with none, **Below zero** those that went under zero (often a delivery nobody scanned). **Download list** gives you the same list as a file. The **Training mode** tab isn't real stock. Only administrators see the value of the stock.`,
+      },
+      depolar: {
+        s: "Tracking the stockroom separately",
+        c: "Open **Stockrooms** and add the place with **New stockroom**. From then on a goods receipt asks **Receive into**, a stock removal **Take from** and a count **Location to count**. Sales always come off the shop floor; move stock out to the shelves with a stock transfer. A stockroom with stock or an open document can't be archived. The screen shows only while Stockrooms is turned on in the branch settings.",
+      },
+      kacak: {
+        s: "The report on missing stock",
+        c: "The shrinkage report ({yol:/panel/raporlar/kacak} in the menu) compares approved counts with the stock the till expected, at purchase cost. Short means missing stock; over is often a delivery nobody scanned. The opening count and counts made in training mode aren't in it. Products without a purchase cost are listed but not valued.",
+      },
+      urunler: {
+        s: "Adding and editing products",
+        c: "Open **Products** and press **New product**: the name and price are required; add the barcode too, so the till can scan it. **List price** is the price before a discount; leave it empty for no discount. When **On sale** is off the till doesn't sell the item. **Archive** what you no longer sell: it isn't deleted, and **Unarchive** brings it back. Only administrators see and enter the purchase cost.",
+      },
+      cesitler: {
+        s: "Colours and sizes",
+        c: `Each colour and size is its own product with its own barcode, price and stock. The **Group code** ties them together: give every colour and size of one item the same code. Enter the colour and size under **Attributes** (at most ${en(NITELIK_EN_COK)}). **Variants in the same group** on the product page, Find product and **Other colours and sizes** at the till all use this code.`,
+      },
+      "toplu-fiyat": {
+        s: "Changing many prices at once",
+        c: "In **Products** filter and select the items, then **Bulk change**: **Set the price**, **Raise or lower by a percentage**, **Discount** or **Remove the discount**. A discount keeps the list price and lowers the sale price. **Preview** shows the old and new prices; nothing changes until you apply it. New prices reach the till by themselves.",
+      },
+      "kdv-kenya": {
+        s: "Choosing the store's VAT",
+        c: "At the top of **Products**, in the **Store VAT** box, choose the **Default VAT rate**; it is saved as soon as you choose. If you don't choose, the till default applies (B, 16%). For a product with a different rate pick its **Tax code** on the product form: B standard rate, C zero-rated, A exempt. Ask your accountant which rate each product needs.",
+      },
+      "kdv-turkiye": {
+        s: "Choosing the store's VAT",
+        c: "At the top of **Products**, in the **Store VAT** box, choose the **Default VAT rate**; it is saved as soon as you choose. Until you choose, products without their own rate aren't sent to the till. For a product with a different rate pick its **VAT rate** on the product form. Ask your accountant which rate each product needs.",
+      },
+      "ice-aktar": {
+        s: "Loading products from Excel",
+        c: `In **Products** press **Import**. The easiest way is to use **Download catalogue (.xlsx)**, edit the file and upload it again. Each row needs a SKU or a barcode, and a new product needs a name and a price. An empty cell keeps the value; type - to remove it. You see what will change first, and nothing is written until you apply it. Products not in the file stay as they are. At most ${DOSYA_MB} MB and ${en(ICE_AKTARMA_EN_COK)} rows. **Undo this import** takes a wrong file back.`,
+      },
+      bugun: {
+        s: "What is on the Today screen?",
+        c: "It opens when you sign in ({yol:/panel/bugun} in the menu): the day's checklists, your reminders and the **Today in the store** card. The card shows a count in progress and goods receipts in draft; admins and managers also see counts and stock removals waiting for them. Tap a line to open the document.",
+      },
+      "liste-doldur": {
+        s: "Opening and closing checklists",
+        c: `Open {yol:/panel/kontrol} in the menu, tick each item and take a photo where it asks for one; every tap is saved at once. If something is wrong write a note, an administrator sees it. Keep customers and colleagues out of the photos. The day changes at ${GUN_DONER}; a list you have started can be finished until ${LISTE_BITER}, and a past day can't be filled in later.`,
+      },
+      "liste-gecmis": {
+        s: "What was missing on yesterday's checklist?",
+        c: `The **Geçmiş** (history) tab of {yol:/panel/kontrol} shows staff the last ${en(STAFF_HISTORY_DAYS)} days: who filled in the list, when, and which items are missing. It is read-only.`,
+      },
+      "liste-duzenle": {
+        s: "Writing the store's own checklist",
+        c: "Open {yol:/panel/kontrol} › **Listeler** (lists) › **Yeni liste** (new list): choose the store as the branch and add the items, times and days. The store doesn't get the cafés' shared lists, so its screen stays empty until it has its own list.",
+      },
+      vardiya: {
+        s: "When am I working this week?",
+        c: "Open {yol:/panel/vardiya} in the menu: **Benim haftam** (my week) is at the top and the whole team is below. **Önceki** and **Sonraki** go to the previous and next week, and **PDF** saves the rota to your phone. If a day needs to change, tell an administrator or your manager.",
+      },
+      "vardiya-yaz": {
+        s: "Writing the rota",
+        c: "In {yol:/panel/vardiya} type the hours in the person's day (“10-18”), or “izin” for a day off. **Geçen haftayı kopyala** (copy last week) fills the empty boxes and **Kişi ekle** (add person) adds someone without an account. **Kaydet** (save) writes the whole week; staff see it only then.",
+      },
+      hatirlaticilarim: {
+        s: "Setting a reminder for myself",
+        c: "Write your note in {yol:/panel/hatirlaticilarim}; only you see it. If you give it a time, the panel makes a sound at that time while it is open.",
+      },
+      "hesap-ac": {
+        s: "Adding a manager or staff member to the store",
+        c: "Open {yol:/panel/kullanicilar}, press **Kullanıcı ekle** (add user), choose the role and choose the store as the branch: an account without a branch can't open the store screens. Staff count, receive deliveries, prepare stock removals and look up products. A manager also approves counts and manages products and prices. Neither sees purchase costs or the value of the stock. The PIN for the till is separate and is set in the till program.",
+      },
+      hesabim: {
+        s: "Changing my password",
+        c: "Tap your name at the bottom of the menu and open {yol:/panel/hesap}: change your password there and, if you like, turn on two-step verification.",
+      },
+      "menu-adlari": { s: "What do the menu names mean?", c: "The store screens are in English, but the menu and some shared screens are still in Turkish:" },
+    },
+    ekranAdi: {
+      "/panel/bugun": "Today",
+      "/panel/kasa": "Cash report",
+      "/panel/vardiya": "Rota",
+      "/panel/kontrol": "Checklists",
+      "/panel/kontrol/gecmis": "Checklist history",
+      "/panel/kontrol/duzenle": "Edit checklists",
+      "/panel/hatirlaticilarim": "My reminders",
+      "/panel/hesap": "My account",
+      "/panel/kullanicilar": "Users and roles",
+      "/panel/subeler": "Branches",
+      "/panel/raporlar/kacak": "Shrinkage report",
+      "/panel/raporlar/kayip": "Loss prevention",
+      "/panel": "Overview",
+      "/panel/satislar": "Sales",
+      "/panel/giderler": "Expenses",
+      "/panel/gelir-gider": "Income and expenses",
+      [MAGAZA_SAYIM_YOLU]: "Stock count",
+      [MAGAZA_MAL_KABUL_YOLU]: "Goods receipt",
+      [MAGAZA_STOK_CIKISI_YOLU]: "Stock removal",
+      [MAGAZA_DEPO_TRANSFERI_YOLU]: "Stock transfer",
+      [MAGAZA_DEPOLAR_YOLU]: "Stockrooms",
+      [MAGAZA_URUNLER_YOLU]: "Products",
+      [MAGAZA_URUN_BUL_YOLU]: "Find product",
+      [MAGAZA_ICE_AKTAR_YOLU]: "Import products",
+      [MAGAZA_STOK_YOLU]: "Stock summary",
+    },
+  },
+};
+
+/** Şubenin dilindeki metin (tanınmayan dil Türkçe) */
+export function magazaYardimMetinleri(dil: string | null | undefined): MagazaYardimMetinleri {
+  return MAGAZA_YARDIM_METINLERI[dil === "en" ? "en" : "tr"];
+}
