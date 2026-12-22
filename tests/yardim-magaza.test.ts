@@ -242,8 +242,10 @@ test("her bağlantı ve metindeki her yol okuyana açık ve menüsünde; persone
 
 test("sayfalar: mağazada mağazanın Yardım'ı, kafede bugünkü içerik; mağaza dalı oturum denetiminden sonra", () => {
   const oku = (p: string) => readFileSync(join(KOK, "app/panel/yardim", p), "utf8");
-  assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,300}if \(magaza\) return <ShopHelpContent sube=\{magaza\} \/>;/);
+  assert.match(oku("page.tsx"), /await requireAdmin\("isletme"\);[\s\S]{0,600}if \(magaza\) return <ShopHelpContent sube=\{magaza\} \/>;/);
   assert.match(oku("personel/page.tsx"), /await requireUser\("sube"\);[\s\S]{0,1200}if \(magaza\) return <StaffShopHelp/);
+  // Şube kütüğü okunamazsa yöneticinin Yardım'ı bugünkü içerikle açılır; ön getirme çiziminin bitişi yutulmaz
+  assert.match(oku("page.tsx"), /selectedBranchRow\(\)\.catch\([\s\S]{0,120}onGetirmeBitti\(e\)\) throw e;\s*return null;/);
   // Mağaza dalı yalnız mağazada: kafe metni, yöneticinin sayfası personelinkine girmez
   assert.doesNotMatch(oku("magaza-yardim.tsx"), /from "(@\/server\/|\.\/personel|\.\/page)/);
 });

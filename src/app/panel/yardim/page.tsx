@@ -65,6 +65,7 @@ import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin } from "@/server/auth/dal";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { onGetirmeBitti } from "@/server/istek-ani";
 
 import { buildFaq, type FaqItem, type PathText } from "./faq-build";
 import { HelpFaq, HelpFaqFallback, type FaqGroup } from "./faq-search";
@@ -1154,7 +1155,11 @@ export default function HelpPage() {
 async function HelpContent() {
   await requireAdmin("isletme");
   // Seçili şube mağazaysa mağazanın Yardım'ı (şubenin dilinde); "Tümü"de ve kafede aşağıdaki içerik
-  const secili = await selectedBranchRow();
+  // Şube kütüğü okunamazsa da aşağıdaki içerik (companyKasa gibi); ön getirme çiziminin bitişi hata değildir, yutulmaz
+  const secili = await selectedBranchRow().catch((e: unknown) => {
+    if (onGetirmeBitti(e)) throw e;
+    return null;
+  });
   const magaza = yardimMagazasi(secili?.id ?? null, secili, secili ? [secili] : null);
   if (magaza) return <ShopHelpContent sube={magaza} />;
   // ModPOS'a ait adımlar ve cevaplar yalnız ModPOS'lu şube varken, adlarıyla (docs/arsiv/MODPOS-API.md › Hangi şubede görünür)

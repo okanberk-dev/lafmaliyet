@@ -16,7 +16,7 @@ import { businessDate } from "../../src/lib/cash-report";
 import { kasaStokKey } from "../../src/lib/perakende/stok-kasa";
 import { addDays } from "../../src/lib/reminders";
 import * as s from "../../src/server/db/schema";
-import { agacMetni, coz, istemciKancalari } from "./sunucu-cizimi";
+import { agacMetni, ciz as htmlCiz, coz, istemciKancalari } from "./sunucu-cizimi";
 
 const ASIL = "asil@ornek.com";
 const SECRET = randomBytes(32).toString("hex");
@@ -254,6 +254,13 @@ export async function supurmeKur(sunucu: string, ad: string) {
       }
     });
   };
+  /** Sayfanın sunucu ağacı ve tarayıcıya çizilen hâli (istemci bileşenlerinin kendi yazıları yalnız ikincisinde) */
+  const cizHtml = (k: Kisi, yol: string, o: { cerez?: string | null } = {}): Promise<{ agac: string; html: string }> =>
+    kisiyle(k, o, async () => {
+      const Sayfa = ((await import(`../../src/app${yol}/page`)) as { default: (p: unknown) => unknown }).default;
+      const cozulen = await coz(Sayfa({}));
+      return { agac: agacMetni(cozulen), html: await htmlCiz(cozulen) };
+    });
   /** Kimlikle açılan sayfada verilecek kayıt: şubenin kaydı; ürün sayfası kafenin ortak kataloğu */
   const kayitOf = (yol: string, b: Sube): string | undefined => (yol === "/panel/urunler/[id]" ? kafeUrunu : kimlik[yol]?.[b]);
   const kapat = async () => {
@@ -261,5 +268,5 @@ export async function supurmeKur(sunucu: string, ad: string) {
     await admin.unsafe(`DROP DATABASE IF EXISTS ${ad} WITH (FORCE)`);
     await admin.end();
   };
-  return { db, ids, bugun, dun, ay, gecenAy, kimlik, kafeUrunu, dal, tutucu, kisiyle, ciz, kayitOf, kapat };
+  return { db, ids, bugun, dun, ay, gecenAy, kimlik, kafeUrunu, dal, tutucu, kisiyle, ciz, cizHtml, kayitOf, kapat };
 }

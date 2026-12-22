@@ -11,9 +11,10 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 
 **Dalda, birleşmeyi bekliyor: `magaza-yardim` (0.137.0, göç yok).** Mağazanın kendi Yardım'ı: yönetici mağaza seçiliyken,
 müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §17). Özellik kataloğunda
-`varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı bayt bayt
-aynı. Kalanlar: menü, Bugün, Kontrol listeleri ve Vardiya İngilizce olunca `yardim-metin.ts`'teki Türkçe düğme adları
-İngilizcesiyle değişir ve "menü adları" sorusu kalkar; Yardım'ın sayfa başlığı o işle birlikte çevrilir; kasada bir düğmenin
+`varyant` artık "var"; öbür "sırada" satırlar koda bakılarak denetlendi, karşılıkları henüz yok. Kafelerin Yardım'ı aynı
+(`tests/fixtures/yardim-kafe.golden.json`; menü ya da kafenin Yardım'ı bilerek değişince `tests/helpers/yardim-sabit.ts`'teki
+komutla yenilenir). Kalanlar: menü, Bugün, Kontrol listeleri ve Vardiya İngilizce olunca `yardim-metin.ts`'teki Türkçe düğme
+adları İngilizcesiyle değişir ve "menü adları" sorusu kalkar; Yardım'ın sayfa başlığı o işle birlikte çevrilir; kasada bir düğmenin
 adı değişince Yardım'daki adı ve testteki liste (`KASA_ADLARI`) elle güncellenir.
 
 **Ana dal 0.129.0'da** (22 Aralık 12:18; göç 0148'e kadar). 22 Aralık'ta dört giriş oldu: #586–#595 zinciri (0.124.0, tablosu
