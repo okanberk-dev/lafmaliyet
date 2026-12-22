@@ -483,7 +483,8 @@ Sayfanın altında son 10 içe aktarma (dosya, kişi, an, sayılar, durum) liste
 
 ### 10.2 Sütunlar
 
-Başlık 1. satırdadır. Şablonun başlıkları şubenin dilindedir (Madame Coco'da İngilizce); okurken Türkçe ve İngilizce adların
+Başlık 1. satırdadır. Şablonun başlıkları indiren kişinin seçtiği dilde, seçmediyse şubenin dilindedir (Madame Coco'da
+İngilizce); boş katalogda önerilen nitelik adları hep şubenin dilindedir, çünkü kataloğa yazılır; okurken Türkçe ve İngilizce adların
 ve yaygın eş adların (Shopify ve WooCommerce'in "Variant SKU", "EAN", "GTIN, UPC, EAN, or ISBN", "Compare-at price" gibi)
 hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark etmez.
 

@@ -327,7 +327,13 @@ export function aktarmaDosyaAdi(subeAdi: string, dil: SubeDili | string, aktarma
 // ---------------------------------------------------------------- Katalog (şablon)
 
 export interface KatalogKitabiSecenekleri {
+  /** Dosyanın yazıları (başlıklar, açıklama, birim, evet / hayır) */
   dil: SubeDili | string;
+  /**
+   * Şubenin dili: boş katalogda önerilen nitelik adları. Dosyayı indiren kişinin dili başka olabilir, ama ad yüklenince
+   * kataloğa yazılır ve herkes onu görür. Verilmezse `dil`
+   */
+  subeDili?: SubeDili | string;
   currency: string;
   /** Şubenin ülkesi (branches.country): KRA sütunları yalnız Kenya'da, Türkiye'de vergi sütunu "KDV oranı" */
   country: string | null | undefined;
@@ -341,7 +347,7 @@ export interface KatalogKitabiSecenekleri {
 
 /**
  * Nitelik sütunları: katalogdaki adlardan (büyük/küçük harf duyarsız tek sütun; en sık yazılış), sıklığa sonra ada göre, en
- * çok 30. Katalogda nitelik yoksa varsayılan iki sütun
+ * çok 30. Katalogda nitelik yoksa varsayılan iki sütun (`dil`: şubenin dili)
  */
 export function nitelikSutunlari(urunler: readonly Pick<KatalogSatiri, "nitelikler">[], dil: SubeDili | string): string[] {
   const sayac = new Map<string, { sayi: number; yazilis: Map<string, number> }>();
@@ -374,7 +380,7 @@ export function katalogKitabi(urunler: readonly KatalogSatiri[], o: KatalogKitab
   const m = kitapMetinleri(o.dil);
   const dil = o.dil === "en" ? "en" : "tr";
   const acik = urunler.filter((u) => !u.arsivlendiAt).sort((a, b) => a.ad.localeCompare(b.ad, dil === "en" ? "en" : "tr") || a.id - b.id);
-  const nitelikler = nitelikSutunlari(acik, o.dil);
+  const nitelikler = nitelikSutunlari(acik, o.subeDili ?? o.dil);
   const sutunlar: KatalogSutunu[] = [
     ...(["panelNo", "sku", "barkod", "ad", "fiyat", "listeFiyati", "vergiKodu", "satisBirimi", "kategoriYolu", "grupKodu"] as const).map((alan) => ({ tur: "alan" as const, alan })),
     ...nitelikler.map((ad) => ({ tur: "nitelik" as const, ad })),

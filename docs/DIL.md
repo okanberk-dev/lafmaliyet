@@ -27,6 +27,11 @@ seçmemiş kimse yarı çevrilmiş panel görmez.
 Şubenin dilinde kalanlar: fişler, müşterinin gördüğü ekranlar, QR menü. Hep Türkçe: muhasebeciye ve devlete giden dosyalar,
 Paraşüt'e yazılan metin, uygulamanın telefondaki adı. Ürün, kişi, tedarikçi adı ve notlar girildiği gibi kalır, çevrilmez.
 
+**Kaydedilen metin kişinin dilinde yazılmaz.** İşlemi yapanın dili yalnız kendi ekranını ve indirdiği dosyanın yazılarını
+belirler. Panelin kendisinin ürettiği ve herkesin göreceği adlar (tedarikçi dökümünden gelen nitelik ve kategori adları, boş
+şablonun nitelik sütunları) `subeDili(branches.locale)` ile, şubenin dilinde yazılır: aynı dosyayı kim yüklerse yüklesin
+plan aynıdır.
+
 ## Nereden seçilir
 
 - **Hesabım › Dil:** Türkçe, English, Varsayılan. Hemen kaydedilir, sayfa yenilenmez. Parola istemez, öteki oturumları

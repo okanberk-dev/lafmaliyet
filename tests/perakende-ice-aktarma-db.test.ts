@@ -23,6 +23,8 @@
 // 16. şube silme: yalnız taslağı olan şube sayaçta
 // 17. indirme: bugünkü katalog yüklenince 0 işlem (yönetici ve müdür; müdürün dosyasında Cost yok); hatalı satırlar dosyası
 //     yalnız hatalı satırları taşır; başkasının taslağı, saklanmayan rapor, başka şube; eylem base64 döner, kapısı aynı
+// 22. kataloğa yazılan adlar (nitelik, kategori) şubenin dilinde, aktaran kişinin dilinde değil; indirilen dosyanın yazıları
+//     kişinin dilinde
 // 18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile Tuzla'nın kasaya giden menüsü aynı kalır
 //
 // PERAKENDE_ICE_AKTARMA_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -135,6 +137,8 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
   let menu: typeof import("../src/server/asilpos/menu");
   let subeler: typeof import("../src/server/branches");
   const jar = new Jar();
+  /** İsteğin çerez kabı: kişi kap başına bir kez okunur; aynı çerezlerle yeni kap, yeni istek */
+  let kap = jar;
   const kisi = {} as Record<"ana" | "mudur" | "personel" | "mombasaMuduru" | "tuzlaMuduru", Kisi>;
   /** Nairobi'nin tohum ürünleri: SKU → kimlik */
   const pId = new Map<string, number>();
@@ -154,7 +158,7 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
       require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
     };
     stub("server-only", {});
-    stub("next/headers", { cookies: async () => jar, headers: async () => new Headers({ "next-action": "test", host: HOST, origin: BASE }) });
+    stub("next/headers", { cookies: async () => kap, headers: async () => new Headers({ "next-action": "test", host: HOST, origin: BASE }) });
     stub("next/navigation", {
       redirect: (to: string) => {
         throw Object.assign(new Error("NEXT_REDIRECT"), { to });
@@ -1041,6 +1045,48 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
       { name: "Beden", value: "40" },
     ]);
     assert.deepEqual([t.fiyat, t.listeFiyati, t.kategoriYolu], [449_95, 899_90, "Giyim ve seyahat > Terlik"]);
+  });
+
+  test("22. İngilizce mağazada Türkçe seçmiş kişi: dökümün planı dil seçmemiş kişininkiyle aynı; boş şablonun nitelikleri şubenin dilinde", async () => {
+    await db.insert(s.branches).values({ id: "machakos", name: "Machakos", sortOrder: 12, ...MAGAZA });
+    const dil = async (locale: "tr" | null) => {
+      await db.update(s.users).set({ locale }).where(eq(s.users.id, kisi.ana.id));
+      kap = Object.assign(new Jar(), { values: jar.values });
+    };
+    const dokumOnizle = (bayt: Uint8Array) => onizle(kisi.ana, "machakos", bayt, "dokum.xlsx");
+    const satir1 = [g1, "1KTERL0003", "Deneme Terlik", "001", "Lacivert", "40", dBarkod(21), 900, 450] as [Date, string, string, string, string, string, string, number, number];
+    const satir2 = [g2, "1KHVLU0003", "Deneme Havlu", "015", "Krem", "50", dBarkod(22), 600, 300] as typeof satir1;
+    try {
+      await oturum(kisi.ana);
+      // Boş şablon: başlıkların sözü kişinin, nitelik adı şubenin (doldurulup yüklenince ad kataloğa yazılır)
+      await dil("tr");
+      const sablon = await ice.iceAktarmaDosyasi(kisi.ana, "machakos", "katalog", null, db);
+      assert.match(sablon.ad, /-urunler-/, "dosyanın yazıları kişinin dilinde");
+      const sw = new ExcelJS.Workbook();
+      await sw.xlsx.load(Buffer.from(sablon.bayt) as unknown as ArrayBuffer);
+      const basliklar = (sw.getWorksheet("Ürünler")!.getRow(1).values as unknown[]).map(String);
+      assert.deepEqual(basliklar.filter((x) => /^(Nitelik|Attribute)/.test(x)), ["Nitelik: Colour", "Nitelik: Size"]);
+
+      await dil(null);
+      await uygula(kisi.ana, "machakos", await dokumOnizle(await dokum([satir1])));
+      const ikisi = await dokum([satir1, satir2]);
+      const secimsiz = await dokumOnizle(ikisi);
+      await dil("tr");
+      const turkce = await dokumOnizle(ikisi);
+      assert.deepEqual([turkce.sayilar.yeni, turkce.sayilar.guncel, turkce.sayilar.degismeyen], [1, 0, 1], "katalogdaki ürün değişmez");
+      assert.equal(turkce.planOzeti, secimsiz.planOzeti);
+      await uygula(kisi.ana, "machakos", turkce);
+      const havlu = await skuIle("machakos", "1KHVLU000301550");
+      assert.deepEqual(havlu.nitelikler, [
+        { name: "Colour", value: "Krem" },
+        { name: "Size", value: "50" },
+      ]);
+      assert.ok(havlu.kategoriYolu && !/[çğıöşüÇĞİÖŞÜ]|Banyo|Havlu/.test(havlu.kategoriYolu), `kategori İngilizce: ${havlu.kategoriYolu}`);
+    } finally {
+      await dil(null);
+      kap = jar;
+      jar.values.clear();
+    }
   });
 
   test("18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile kasaya giden menüleri aynı", async () => {

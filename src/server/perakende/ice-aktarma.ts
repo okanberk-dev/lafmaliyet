@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { and, asc, desc, eq, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 
-import type { Dil } from "@/lib/dil";
+import { subeDili, type Dil } from "@/lib/dil";
 import {
   basliklariTani,
   baslikPuani,
@@ -414,7 +414,7 @@ export async function iceAktarmaOnizle(kisi: KatalogKisisi, subeId: string, dosy
     tablo = { ...c, notlar: [...m.notlar, ...c.notlar] };
   }
   // Tedarikçi dökümü (KP-21b; §10.14): imzası tutan dosya kanonik sütunlara çevrilir; tutmayan bugünkü yoldan okunur
-  const dokum = tedarikciBicimiBul(tablo.basliklar) ? dokumGirdisi(tablo, { dil: await dosyaDili(db, sube.id), currency: sube.currency }) : null;
+  const dokum = tedarikciBicimiBul(tablo.basliklar) ? dokumGirdisi(tablo, { dil: (await diller(db, sube.id)).subeninDili, currency: sube.currency }) : null;
   let girdi: IceGirdi;
   if (dokum) {
     if ("hata" in dokum) return dosyaHatasi(dokum.hata);
@@ -465,10 +465,13 @@ export async function iceAktarmaOnizle(kisi: KatalogKisisi, subeId: string, dosy
   return onizlemeYaniti({ id, planOzeti: p.ozet, dosyaAdi, bicim: tur.tur, sayilar: p.plan.sayilar }, rapor, onceki, maliyet);
 }
 
-/** Dosyaların ve dökümün dili (nitelik ve kategori adları): kişinin seçimi, yoksa şubenin dili */
-async function dosyaDili(db: Exec, subeId: string): Promise<Dil> {
+/**
+ * `subeninDili`: kataloğa yazılan adlar (dökümün nitelik ve kategori adları, boş şablonun nitelikleri): veri herkesindir,
+ * aktaran kişinin dili onu değiştirmez (docs/DIL.md). `dosyaDili`: indirilen dosyanın yazıları; kişinin seçimi, yoksa şubenin dili
+ */
+async function diller(db: Exec, subeId: string): Promise<{ subeninDili: Dil; dosyaDili: Dil }> {
   const [b] = await db.select({ locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, subeId));
-  return magazaDili(b);
+  return { subeninDili: subeDili(b?.locale), dosyaDili: await magazaDili(b) };
 }
 
 /** Taslağın satırı ve süre bayrakları (`kilit`: satır kilidiyle, yazım işleminin içinde) */
@@ -993,8 +996,8 @@ export async function iceAktarmaGetir(kisi: KatalogKisisi, subeId: string, aktar
 export type IceDosyaTuru = "katalog" | "hatalar" | "rapor";
 
 /**
- * İndirilen dosya (okuma kapısı): bugünkü katalog (şablon), bir aktarmanın hatalı satırları ya da tam raporu, şubenin
- * dilinde. Taslağın dosyasını yalnız açan kişi indirir; raporu 30 günden eski (silinmiş) aktarmada `ICE_RAPOR_YOK`. Maliyet
+ * İndirilen dosya (okuma kapısı): bugünkü katalog (şablon), bir aktarmanın hatalı satırları ya da tam raporu, kişinin
+ * dilinde (seçmediyse şubenin). Taslağın dosyasını yalnız açan kişi indirir; raporu 30 günden eski (silinmiş) aktarmada `ICE_RAPOR_YOK`. Maliyet
  * görmeyen kişinin dosyasında alış maliyeti yoktur (sütunu, değeri, sorunu)
  */
 export async function iceAktarmaDosyasi(
@@ -1006,11 +1009,12 @@ export async function iceAktarmaDosyasi(
 ): Promise<{ ad: string; bayt: Uint8Array }> {
   const sube = await kapi(db, kisi, subeId, false);
   const maliyet = maliyetGorur(kisi.role);
-  const dil = await dosyaDili(db, sube.id);
+  const { subeninDili, dosyaDili: dil } = await diller(db, sube.id);
   if (tur === "katalog") {
     const [katalog, vergiVarsayilani] = await Promise.all([katalogOku(db, sube.id), kdvVarsayilaniOku(db, sube.id)]);
     const wb = katalogKitabi(katalog, {
       dil,
+      subeDili: subeninDili,
       currency: sube.currency,
       country: sube.country,
       kesir: ulkeOf(sube.country).kesir,
