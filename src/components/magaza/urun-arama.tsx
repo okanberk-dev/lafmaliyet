@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { magazaUrununuAc } from "@/server/actions/magaza-urun";
 
 /*
- * Ürünler'in arama kutusu (KP-23): ad (içinde), barkod (tam), stok kodu (başı) ya da grup kodu (tam). Okutulan ya da yazılıp
+ * Ürünler'in arama kutusu (KP-23): ad ve renk (içinde; harf katlanmış, eşanlamlılarıyla), barkod (tam), stok kodu (başı) ya da grup kodu (tam). Okutulan ya da yazılıp
  * Enter'a basılan kod bir ürünün barkoduyla TAM tutarsa ürün doğrudan açılır; tutmazsa liste aranır (stok kodu da listede:
  * "MC-01" MC-010'u da getirir).
  * Klavye gibi okuyucunun (Zebra DataWedge, KP-47a) tuş patlaması sayfa kancasıyla yakalanır (kutu odakta olmasa da); dize

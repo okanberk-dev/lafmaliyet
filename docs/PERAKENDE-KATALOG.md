@@ -125,9 +125,11 @@ Kişi oturumdan gelir; şube kimliği istemciden gelse de kişinin şubesiyle de
 
 ## 5. Veri katmanı
 
-`src/server/perakende/katalog.ts` (yalnız sunucu): `katalogListele` (ad içinde, barkod tam ya da başka yazımı, stok kodu başı,
-grup kodu tam arama; kategori öneki: "Bedroom" kendisini ve "Bedroom > …"yı bulur, "Bedrooms"u bulmaz; durum: açık, satışta,
-satış dışı, arşiv, hepsi; sayfa 50, en çok 200; ada göre sıralı), `barkodlaBul` (okutulan metin kasanın kuralıyla çevrilir;
+`src/server/perakende/katalog.ts` (yalnız sunucu): `katalogListele` (arama: ad ve nitelik değerleri içinde, harf
+katlanmış ve eşanlamlılarıyla (§9.2), barkod tam ya da başka yazımı, stok kodu başı, grup kodu tam; kategori öneki: "Bedroom" kendisini ve "Bedroom > …"yı bulur, "Bedrooms"u bulmaz; durum: açık, satışta,
+satış dışı, arşiv, hepsi; sayfa 50, en çok 200; ada göre Türkçe
+harmanlamayla sıralı), `katalogAgaclari` (kategori ağacı: aramasız ve aramaya uyan sayılar), `adlaBul` (Ürün bul'un ad
+araması), `barkodlaBul` (okutulan metin kasanın kuralıyla çevrilir;
 önce tam eşitlik, yoksa başka yazımdan yalnız tek ürün: `denkBul`, `src/lib/gs1.ts`), `urunGetir`,
 `urunOlustur`, `urunGuncelle` (yama: gönderilmeyen alan değişmez, birleşmiş hâlin kuralı denetlenir), `urunArsivle` (arşiv ve
 geri alma). Girdi `src/lib/perakende/katalog.ts`'teki Zod şemasıyla doğrulanır (tanınmayan alan reddedilir; düzenleme şeması
@@ -273,7 +275,7 @@ okuyucu, KP-47a) ya da telefonun kamerasıyla (Ürün bul'un okutma kutusunun ya
 | Ekran | Yol | Kim | Ne yapar |
 | --- | --- | --- | --- |
 | Ürünler | `/panel/magaza/urunler` (`/yeni`, `/[id]`) | `katalog.yonet`: yönetici, müdür | Liste, arama, kategori ağacı, yeni ürün, düzenleme, arşiv, toplu işlem, çeşitler, ürün geçmişi |
-| Ürün bul | `/panel/magaza/urun-bul` | `katalog.yonet` ya da `stok.say`: yönetici, müdür, personel | Okut, fiyat, çeşitler, son bilinen stok, son okutulanlar; düzenleme yok |
+| Ürün bul | `/panel/magaza/urun-bul` | `katalog.yonet` ya da `stok.say`: yönetici, müdür, personel | Okut ya da adıyla ara, fiyat, çeşitler, son bilinen stok, son okutulanlar; düzenleme yok |
 
 İkisi de mağaza ekranlarının kapısının arkasında (tek perakende şubesi, stok özelliği açık; `magazaKapisi`): kafede ve
 "Tümü"de tek cümlelik boş durum, katalog tablosuna gidilmez. Personel Ürünler'e giremez (`canOpen`: `MAGAZA_YONETIM_PATHS`;
@@ -287,16 +289,39 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
 
 ### 9.2 Liste, arama ve ağaç
 
-- **Arama** tek kutu: ad (içinde, büyük küçük harf duyarsız), barkod (tam ya da aynı barkodun başka yazımı: 12 haneli UPC-A
+- **Arama** tek kutu: ad ve nitelik değerleri (renk, ebat; sözcüklerin her biri içinde geçmeli), barkod (tam ya da aynı barkodun başka yazımı: 12 haneli UPC-A
   13 haneli kaydı da bulur), stok kodu (başı) ya da grup kodu (tam). Okutulan ya da yazılıp Enter'a basılan kod bir ürünün
   barkoduyla tam tutarsa, tutmazsa başka yazımıyla yalnız tek ürün tutarsa ürün doğrudan açılır; yoksa liste aranır. Stok kodu
   burada doğrudan açmaz, listede başıyla aranır: "MC-01" MC-010 ve MC-011'i de getirir (Ürün bul'da stok kodunun tam eşleşmesi
   de açar). Okuyucunun tuş patlaması kutu odakta değilken de yakalanır (`useBarkodOkuyucu`).
-- **Durum süzgeci:** açık (arşiv dışı), satışta, satış dışı, arşiv, hepsi.
-- **Kategori ağacı** `kategori_yolu`'ndan: her düğümde kendisinin ve altının ürün sayısı; düğüme tıklamak önek süzgecidir
+- **Harf katlaması:** arama Türkçe harf, büyük küçük harf ve aksan farkına bakmaz: "cift kisilik" "Çift Kişilik"i bulur.
+  Ürünün adı ve rengi hiçbir yerde değişmez, tedarikçi dosyasındaki gibi yazılır.
+- **Eşanlamlılar:** dili Türkçe olmayan mağazada İngilizce sözcük Türkçe adı ve rengi bulur ("duvet cover" → Nevresim,
+  "blue mug" → rengi Mavi olan Kupa). Tablo (ev tekstili, sofra, renk) ve kural AsilPOS kasasınınkinin kopyasıdır:
+  `src/lib/perakende/magaza-arama.ts`; `tests/magaza-arama.test.ts` özetini sabitler, elle değişen ya da kasadakinden ayrılan
+  tablo testi düşürür. Kasadaki değişince yeniden kopyalanır. Arama veritabanında yapılır
+  (`src/server/perakende/urun-arama.ts`); saf kuralla aynı sonucu verdiğini `tests/magaza-urun-db.test.ts` sınar. Bütün
+  sözcükler tablodaysa yalnız sözcüğün ortasında kalan yazılışlar listenin sonuna gelir ("bag" önce çantayı, sonra
+  "Tabağı"yı getirir). Toplu işlemin "süzgecin tamamı" aynı koşulu kullanır.
+- **Sıra** ada göre, iki dilde de Türkçe harmanlamayla (veritabanında `tr-x-icu`, ekranda `localeCompare(…, "tr")`): "Alıcı"
+  "Alvin"den önce, "Çınar" "Cam"dan sonra. Çeşitler ve kategori ağacı da öyle.
+- **Durum süzgeci:** açık (arşiv dışı), satışta, satış dışı, arşiv, hepsi. İngilizcesi "Active / Inactive" ("On sale"
+  indirimli diye okunuyordu); içe aktarma dosyasının sütun adı "On sale" kalır (§10: elde dolaşan dosyalar okunur; "Active" de
+  tanınır).
+- **Kategori ağacı** `kategori_yolu`'ndan: her düğümde kendisinin ve altının ürün sayısı; arama varken aramaya uyanların
+  sayısı (eşleşmesi olmayan kategori çizilmez, seçili kategori 0 ile kalır), başlıktaki ürün sayısı ve kategorinin toplu işlemi
+  aramadan bağımsızdır; düğüme tıklamak önek süzgecidir
   (seviyeyle: "Bedroom > Bed" "Bedroom > Bed Linen"i kapsamaz). Telefonda ağacın yerine açılır liste.
+- **Stok kodunun** sonunda kalan nokta (tedarikçi dosyasından) ekranda yazılmaz (`skuGosterimi`); saklanan kod, form, dosya
+  ve kasaya giden değer aynıdır.
 - **Sayfa** sunucuda, 50'lik. Satırda ad, nitelikler, stok kodu, barkod, fiyat (liste fiyatı üstü çizili), vergi kodu
   (Türkiye'de "KDV %20"), satış dışı ve arşiv rozeti, son bilinen stok. Listenin üstünde mağazanın KDV'si (§7.1).
+
+**Ürün bul'da adıyla arama** (`urunAdlaBul`, `magazaUrunAdlaBul`): okutma kutusunun altında ayrı bir kutu, "Ara"ya basınca
+(en az 2 harf). Aynı arama kuralı, arşivdeki ürünler olmadan; en çok 20 ürün, fazlası varsa söylenir. Sıra: adı böyle
+başlayan, adında ya da niteliğinde geçen, eşanlamlısı tutan. Satırda ad, nitelikler, barkod, fiyat ve son bilinen stok; alış
+maliyeti hiçbir rolde yok, kör sayımda stok kartla aynı kuralla gizli (§9.4). Dokununca ürünün kartı açılır, "Sonuçlara dön"
+listeyi geri getirir. Barkod okutmanın yolu ayrıdır ve değişmez: okutulan kod ad aramasına düşmez.
 
 ### 9.3 Form ve sürüm
 
@@ -399,6 +424,9 @@ kodu"). Denetim kaydı (`activity_log`) aynı yazımda ayrıca yazılır.
 
 Hedefler bugünkü dizinlerle (barkod ve stok kodu tekil dizinleri, grup ve kategori dizinleri) rahatça tutuyor: yeni dizin
 göçü gerekmedi.
+
+Harf katlaması ve eşanlamlılarla (22 Aralık 2026, geliştirme makinesi, 3.500 ürün, ortanca): ad araması 30 ms, eşanlamlı
+arama ("blue mug") 50 ms, aramalı kategori ağacı 26 ms, Ürün bul'un ad araması 30 ms.
 
 ### 9.8 Menü
 

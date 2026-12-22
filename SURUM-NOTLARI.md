@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.134.0 (22 Aralık 2026)
+
+- Mağazada Ürün bul'da ürünü artık adıyla ya da rengiyle de arayabiliyorsunuz: ilk 20 ürün fiyatı ve son bilinen stoğuyla geliyor, dokununca ürünün kartı açılıyor. Barkod okutma aynı; sayım sürerken stok yine gizli, alış maliyeti hiçbir rolde görünmüyor.
+- Mağazanın ürün aramasında Türkçe harf yazmanız gerekmiyor: "cift kisilik" yazınca "Çift Kişilik" geliyor.
+- İngilizce kullanan mağazada İngilizce sözcükle de aranıyor: "duvet cover" nevresimleri, "blue mug" mavi kupaları buluyor. Ürün adları ve renkleri değişmedi.
+- Ürünler'de kategorilerin yanındaki sayılar aramanıza uyuyor; ürünler ve kategoriler Türkçe alfabeye göre sıralanıyor.
+- İngilizce ekranda "On sale / Not on sale" yerine "Active / Inactive" yazıyor (indirimli sanılıyordu). Stok kodunun sonundaki nokta ekranda görünmüyor.
+- Tuzla ve Marina'da değişiklik yok.
+
 ## 0.131.0 (22 Aralık 2026)
 
 - Mağazada katalogda olmayan bir barkodu okuttuğunuzda okutma artık ürününü bekliyor. Ürünü sonradan eklediğinizde, barkodunu ürüne yazdığınızda ya da Excel ile yüklediğinizde okutma kendiliğinden o ürüne eşleşiyor; yeniden okutmanız gerekmiyor. Kaç okutmanın eşleştiği ürünün sayfasında ve yükleme sonucunda yazıyor.

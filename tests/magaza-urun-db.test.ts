@@ -10,6 +10,8 @@
 // - toplu işlem: önizleme = uygulama; değişen üründe rev + 1, değişmeyende aynı; ürün başına geçmiş ve bir özet satırı;
 // - yarış: aynı önizlemeyle iki uygulama (art arda ve aynı anda) tek kez yazar; önizlemeden sonra formla değişen ürün
 //   atlanır ve bildirilir; toplu işlemden sonra eski rev'le form kaydı "Ürün siz düzenlerken değişti";
+// - arama: harf katlaması, eşanlamlılar (saf kuralla aynı sonuç), Türkçe sıra, aramaya uyan kategori sayaçları ve Ürün bul'un
+//   ad araması (maliyet yok, kör sayımda adet yok, ilk 20);
 // - ürün geçmişi: eklendi, fiyat eski → yeni, güncellendi, arşiv ve geri alma.
 // Kafenin çıktısının aynı kaldığı tests/perakende-katalog-sabit-db.test.ts'te (değişmedi).
 //
@@ -494,5 +496,123 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
     const raf = await eylem.magazaUrunBul("nairobi", "TW-70");
     assert.ok(raf.ok && raf.kart, "Ürün bul stok koduyla bulur");
     assert.equal(raf.kart.urun.id, urun.havlu);
+  });
+
+  test("arama: harf katlaması, eşanlamlılar, Türkçe sıra ve kategori sayaçları; Ürün bul'un ad araması", async () => {
+    await db.insert(s.branches).values([
+      { id: "nakuru", name: "Nakuru", sortOrder: 8, ...MAGAZA },
+      { id: "deneme-tr", name: "Deneme TR", sortOrder: 9, ...MAGAZA, country: "TR", currency: "TRY", locale: "tr" },
+    ]);
+    const personel: Kisi = { id: (await db.insert(s.users).values({ name: "Barasa", email: "barasa@ornek.com", role: "staff", branchId: "nakuru", passwordHash: "x" }).returning({ id: s.users.id }))[0].id, name: "Barasa", role: "staff", branchId: "nakuru" };
+    const URUNLER: [string, string, string | null][] = [
+      ["Alvin Nevresim Takımı Çift Kişilik", "Mavi", "Bedroom > Bed Linen"],
+      ["Alıcıa Nevresim Takımı Tek Kişilik", "Krem", "Bedroom > Bed Linen"],
+      ["Çınar Yemek Tabağı", "Yeşil", "Tableware > Plates"],
+      ["Cam Kase", "Şeffaf", "Tableware > Plates"],
+      ["Deneme Kupa", "Mavi", "Tableware > Mugs"],
+      ["Deneme Kupa", "Turuncu", "Tableware > Mugs"],
+      ["Deneme Yüz Havlusu 50x90", "Açık Mavi", "Bath > Towels"],
+      ["Plaj Çantası", "Kahverengi", null],
+      ["Towel Ring", "Gümüş", "Bath > Towels"],
+      ["Işık Abajur", "Gri", null],
+    ];
+    const kimlik = new Map<number, string>();
+    for (const sube of ["nakuru", "deneme-tr"]) {
+      for (const [i, [ad, renk, kategoriYolu]] of URUNLER.entries()) {
+        const id = (await k.urunOlustur(kisi.ana, sube, { ad, kategoriYolu, sku: `AR-${i}${i === 0 ? "." : ""}`, nitelikler: [{ name: "Colour", value: renk }], fiyat: 1_000_00, alisMaliyeti: 333_00 }, db)).urun.id;
+        kimlik.set(id, `${ad} / ${renk}`);
+      }
+    }
+    const liste = async (arama: string, sube = "nakuru") => (await k.katalogListele(kisi.ana, sube, { arama }, db)).urunler.map((u) => kimlik.get(u.id)!);
+
+    // Sıra Türkçe harmanlamayla: "Alıcıa" "Alvin"den önce, "Çınar" "Cam"dan sonra (bayt sırası ikisini de tersine çevirirdi)
+    const sirali = await liste("");
+    assert.deepEqual(sirali.slice(0, 4).map((x) => x.split(" ")[0]), ["Alıcıa", "Alvin", "Cam", "Çınar"]);
+    const harman = new Intl.Collator("tr");
+    assert.deepEqual(sirali.map((x) => x.split(" / ")[0]), URUNLER.map(([ad]) => ad).sort(harman.compare));
+
+    // Harf katlaması iki dilde de; renk de aranır; adın yazımı değişmez
+    for (const sube of ["nakuru", "deneme-tr"]) {
+      assert.deepEqual(await liste("cift kisilik", sube), ["Alvin Nevresim Takımı Çift Kişilik / Mavi"], sube);
+      assert.deepEqual(await liste("KISILIK takimi", sube), ["Alıcıa Nevresim Takımı Tek Kişilik / Krem", "Alvin Nevresim Takımı Çift Kişilik / Mavi"], sube);
+      assert.deepEqual(await liste("yesil", sube), ["Çınar Yemek Tabağı / Yeşil"], sube);
+      assert.deepEqual(await liste("isik", sube), ["Işık Abajur / Gri"], sube);
+      assert.deepEqual(await liste("50X90", sube), ["Deneme Yüz Havlusu 50x90 / Açık Mavi"], sube);
+      assert.deepEqual(await liste("ar-0", sube), ["Alvin Nevresim Takımı Çift Kişilik / Mavi"], "noktasız stok kodu başıyla bulunur");
+      assert.deepEqual(await liste("%", sube), []);
+      assert.deepEqual(await liste("[", sube), []);
+    }
+    // Eşanlamlılar yalnız dili Türkçe olmayan mağazada
+    assert.deepEqual(await liste("blue mug"), ["Deneme Kupa / Mavi"]);
+    assert.deepEqual(await liste("orange"), ["Deneme Kupa / Turuncu"]);
+    assert.deepEqual(await liste("duvet covers"), ["Alıcıa Nevresim Takımı Tek Kişilik / Krem", "Alvin Nevresim Takımı Çift Kişilik / Mavi"]);
+    assert.deepEqual(await liste("blue mug", "deneme-tr"), []);
+    assert.deepEqual(await liste("towel", "deneme-tr"), ["Towel Ring / Gümüş"]);
+    // Sözcüğün ortası sona kalır, listeden düşmez
+    assert.deepEqual(await liste("bag"), ["Plaj Çantası / Kahverengi", "Çınar Yemek Tabağı / Yeşil"]);
+    assert.deepEqual(await liste("bag", "deneme-tr"), ["Çınar Yemek Tabağı / Yeşil"]);
+
+    // Veritabanı yolu saf kuralla aynı: içerir ya da eşanlamlısı tutar (src/lib/perakende/magaza-arama.ts)
+    const { aramaParcalari, fold, magazaEslesir, similarTokens } = await import("../src/lib/perakende/magaza-arama");
+    for (const q of ["towel", "face towel", "blue", "light blue", "blue duvet cover", "cream", "plates", "dish", "bowl", "glass", "bag", "coffee", "brown", "grey", "silver", "lamp", "double", "single", "tek", "set", "x90 towel", "mug, blue", "cup", "of the", "green plate", "clear bowl", "50", "el", "kase cam"]) {
+      const beklenen = URUNLER.filter(([ad, renk]) => {
+        const icerik = fold(`${ad} ${renk}`);
+        return fold(q).split(" ").every((w) => icerik.includes(w)) || magazaEslesir(aramaParcalari(q), { icerik, sozcukler: similarTokens(fold(ad)), nitelikler: similarTokens(fold(renk)) });
+      }).map(([ad, renk]) => `${ad} / ${renk}`);
+      assert.deepEqual((await liste(q)).sort(), beklenen.sort(), q);
+    }
+
+    // Kategori sayaçları aramaya uyar; seçili kategori sıfırla da kalır; olmayan kategori eklenmez; aramasız ağaç bütünü
+    const say = (a: import("../src/lib/perakende/urun-ekrani").KategoriAgaci) => [a.toplam, a.kategorisiz, a.kokler.map((d) => [d.ad, d.sayi])];
+    const { tam, agac } = await k.katalogAgaclari(kisi.ana, "nakuru", { arama: "blue", kategori: "Tableware > Plates" }, db);
+    assert.deepEqual(say(tam), [10, 2, [["Bath", 2], ["Bedroom", 2], ["Tableware", 4]]]);
+    assert.deepEqual(say(agac), [3, 0, [["Bath", 1], ["Bedroom", 1], ["Tableware", 1]]]);
+    assert.deepEqual(agac.kokler[2].cocuklar.map((d) => [d.ad, d.sayi]), [["Mugs", 1], ["Plates", 0]]);
+    assert.deepEqual(say((await k.katalogAgaclari(kisi.ana, "nakuru", { arama: "blue mug", kategori: "Yok" }, db)).agac), [1, 0, [["Tableware", 1]]]);
+    const aramasiz = await k.katalogAgaclari(kisi.ana, "nakuru", { arama: "  " }, db);
+    assert.equal(aramasiz.agac, aramasiz.tam);
+    // Toplu işlem ekrandaki aramayla aynı ürünleri alır
+    assert.equal((await k.topluOnizle(kisi.ana, "nakuru", { suzgec: { arama: "blue" } }, { tur: "yuzde", yuzde: 10 }, db)).toplam, 3);
+
+    // Ürün bul'un ad araması: personel, maliyetsiz, önce adı böyle başlayan; arşivdeki yok
+    await oturum(personel);
+    const adla = async (q: string) => {
+      const r = await eylem.magazaUrunAdlaBul("nakuru", q);
+      assert.ok(r.ok, q);
+      assert.equal(/alisMaliyeti|33300/.test(JSON.stringify(r)), false, "maliyet yok");
+      return r.sonuc;
+    };
+    const towel = await adla("towel");
+    assert.deepEqual(towel.urunler.map((x) => x.urun.ad), ["Towel Ring", "Deneme Yüz Havlusu 50x90"]);
+    assert.equal(towel.fazla, false);
+    assert.deepEqual(towel.urunler[0].stok, { durum: "bildirilmedi" });
+    assert.deepEqual((await adla("t")).urunler, [], "en az iki harf");
+    const [halka, havlu] = towel.urunler.map((x) => x.urun.id);
+    await k.urunArsivle(kisi.ana, "nakuru", halka, true, db);
+    assert.deepEqual((await adla("towel")).urunler.map((x) => x.urun.id), [havlu]);
+    // Kör sayım: personelin yanıtında adet yok, yönetici görür
+    await ozetGonder([[havlu, 12]], { sube: "nakuru" });
+    assert.equal((await adla("towel")).urunler[0].stok.durum, "adet");
+    const sayim = await b.belgeAc(personel, "nakuru", { tur: "sayim", kapsam: "tam" }, db);
+    try {
+      const gizli = await adla("towel");
+      assert.deepEqual(gizli.urunler.map((x) => x.stok), [{ durum: "gizli" }]);
+      assert.equal(/"miktar"/.test(JSON.stringify(gizli)), false, "yanıtta adet yok");
+      assert.equal((await bul.urunAdlaBul(kisi.ana, "nakuru", "towel", db)).urunler[0].stok.durum, "adet");
+    } finally {
+      await b.belgeyiIptalEt(kisi.ana, sayim.id, "Deneme sayımı", db);
+    }
+    // En çok 20 ürün; gerisi olduğu söylenir
+    for (let i = 0; i < 21; i++) await k.urunOlustur(kisi.ana, "nakuru", { ad: `Ada Mum ${i}`, fiyat: 100_00 }, db);
+    const mum = await adla("candle");
+    assert.deepEqual([mum.urunler.length, mum.fazla], [20, true]);
+    // Kapı kartınkiyle aynı: başka şube, kafe ve "Tümü" reddedilir
+    const baska = await eylem.magazaUrunAdlaBul("nairobi", "duvet");
+    assert.equal(baska.ok, false);
+    await red(bul.urunAdlaBul(kisi.ana, "tuzla", "duvet", db), k.KATALOG_PERAKENDE_DEGIL);
+    await red(bul.urunAdlaBul(kisi.ana, ALL_BRANCHES, "duvet", db), k.KATALOG_TUMU);
+    // Barkod okutma ad aramasına düşmez
+    const okutma = await eylem.magazaUrunBul("nakuru", "towel");
+    assert.deepEqual(okutma, { ok: true, kart: null });
   });
 });
