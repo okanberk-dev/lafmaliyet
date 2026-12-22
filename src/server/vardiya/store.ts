@@ -106,12 +106,13 @@ function subeninPersoneli(u: { branchId: string | null }, sube: VardiyaSubesi, g
  * şubeye kilitli personel o şubenin ekranını göremez; "Kişi ekle" ve Claude'un taslağı onu önermez (elle yazılan ad yine
  * hesapsız satır olabilir). Şubelerle sınırlı yönetici (`subeKapsami`) yalnız kendi şubelerinin planına önerilir. Mağazada ve
  * yurt dışı şubesinde (`kendiEkibi`) yalnız o şubeye kilitli hesaplar ve şubelerinde o şube olan sınırlı yöneticiler
- * önerilir: kafelerin şubesiz personeli ve bütün şubeleri gören yöneticiler o şubenin ekibi değildir.
+ * önerilir: kafelerin şubesiz personeli ve bütün şubeleri gören yöneticiler o şubenin ekibi değildir. `subeKapsami` zorunlu
+ * (`kapsamKimlikleri`): okunmazsa sınırlı yönetici bütün şubeleri gören yönetici sanılır.
  *
  * `goren`: planı açan şubelerle sınırlı yönetici (docs/ROLLER.md); ona bütün şubeleri gören yöneticiler ve (işletme geneli onun
  * değilse) şubesiz personel önerilmez: başka işletmenin kişisi olabilirler
  */
-export function shiftCandidate(u: { role: string; branchId: string | null; subeKapsami?: readonly string[] | null }, sube: VardiyaSubesi, goren?: KapsamKisisi | null): boolean {
+export function shiftCandidate(u: { role: string; branchId: string | null; subeKapsami: readonly string[] | null }, sube: VardiyaSubesi, goren?: KapsamKisisi | null): boolean {
   // Kaldırılan rolün (muhasebeci) eski hesabı vardiyaya önerilmez (satırlar silinmedi; savunma)
   if (u.role === "accountant") return false;
   // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi şubelerinin planında
