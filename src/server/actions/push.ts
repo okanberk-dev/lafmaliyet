@@ -3,20 +3,22 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { dilli, zMetin } from "@/lib/dil/hata";
 import { requireUser } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { sendPush } from "@/server/push/send";
 import { isPushEndpoint } from "@/server/push/webpush";
 
+import { canliEylemMetin } from "./canli-hata-metin";
 import { attempt, UserError } from "./util";
 
 // Bu cihazın bildirim aboneliği. Abonelik tarayıcı profiline bağlıdır: aynı tarayıcıda başka biri giriş yaparsa
 // abonelik ona geçer; çıkışta silinir. Oturum sürümüyle saklanır (src/server/push/send.ts).
 
-const zKey = z.string().trim().min(16).max(200).regex(/^[A-Za-z0-9_-]+=*$/, "Geçersiz anahtar");
+const zKey = z.string().trim().min(16).max(200).regex(/^[A-Za-z0-9_-]+=*$/, zMetin(canliEylemMetin, (m) => m.bildirim.anahtar));
 
 const subscriptionSchema = z.object({
-  endpoint: z.string().trim().max(1024).refine(isPushEndpoint, "Bu tarayıcının bildirim servisi tanınmadı"),
+  endpoint: z.string().trim().max(1024).refine(isPushEndpoint, zMetin(canliEylemMetin, (m) => m.bildirim.servisTaninmadi)),
   keys: z.object({ p256dh: zKey, auth: zKey }),
   label: z.string().trim().max(80).nullish(),
 });
@@ -28,7 +30,7 @@ export async function savePushSubscription(input: z.input<typeof subscriptionSch
     const data = subscriptionSchema.parse(input);
     const db = getDb();
     const [u] = await db.select({ sessionVersion: s.users.sessionVersion }).from(s.users).where(eq(s.users.id, me.id)).limit(1);
-    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (!u) throw new UserError(dilli(canliEylemMetin, (m) => m.bildirim.kullaniciYok));
     const values = {
       userId: me.id,
       endpoint: data.endpoint,
@@ -72,7 +74,7 @@ export async function setPushTopics(endpoint: string, topics: { karaoke: boolean
       .set({ ...t, updatedAt: new Date() })
       .where(and(eq(s.pushSubscriptions.endpoint, e), eq(s.pushSubscriptions.userId, me.id)))
       .returning({ id: s.pushSubscriptions.id });
-    if (!row) throw new UserError("Bu cihaz bildirimlere kayıtlı değil; önce bildirimleri açın");
+    if (!row) throw new UserError(dilli(canliEylemMetin, (m) => m.bildirim.cihazKayitliDegil));
     return null;
   });
 }
@@ -83,10 +85,11 @@ export async function sendTestPush() {
     const me = await requireUser("kendi");
     const r = await sendPush(
       "test",
+      // dil-sabit: bildirimlerin metni henüz Türkçe (docs/DIL.md › Hangi ekran İngilizce)
       { kind: "test", title: "Deneme bildirimi", body: "Bildirimler bu cihazda çalışıyor.", url: "/panel/karaoke", tag: "laf-test", ring: true },
       { userIds: [me.id], ttl: 300 },
     );
-    if (!r.sent) throw new UserError(r.failed ? "Bildirim gönderilemedi; birazdan yeniden deneyin" : "Kayıtlı cihaz yok; önce bu cihazda bildirimleri açın");
+    if (!r.sent) throw new UserError(dilli(canliEylemMetin, (m) => (r.failed ? m.bildirim.gonderilemedi : m.bildirim.cihazYok)));
     return r;
   });
 }

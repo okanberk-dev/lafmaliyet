@@ -85,6 +85,7 @@ import { canliTaslakKosulu } from "@/server/perakende/ice-aktarma";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
 import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
 
+import "./canli-hata-metin";
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
 

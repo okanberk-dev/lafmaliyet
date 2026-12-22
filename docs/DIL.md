@@ -86,6 +86,9 @@ Eylemin sonucunun biçimi değişmez (`{ ok: false, error }`); ileti sunucuda is
 - Sabit olarak dolaşan eski metin yerinde durur; kataloğu `hatalariKaydet(katalog)` ile kaydedilir, `cozHata(metin, dil)`
   İngilizcesini bulur. `attempt` bunu kendisi yapar; `attempt` dışında ileti döndüren eylem `iletiCevir`, girişten önceki
   form `formIletisi` kullanır. Kayıtlı olmayan ileti Türkçe görünür.
+- Çevrilmiş ekranın çağırdığı eylemin iletileri ekranla birlikte çevrilir: tamamı çevrilen eylem dosyası da
+  `tests/helpers/dil-cevrilen.mjs` listesine girer (`push.ts`, `branch-view.ts`), bir bölümü çevrilenin iletileri kaydedilir
+  (`canliHata`, `src/server/actions/canli-hata-metin.ts`).
 - Bir Türkçe metnin iki ayrı İngilizcesi olamaz (geliştirmede hata verir).
 
 ## Sayılar

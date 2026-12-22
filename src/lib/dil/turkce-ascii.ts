@@ -16,36 +16,36 @@ barkodunda barkodunu barkodunun bas basan basar basmada basmaz bayram beden bede
 beklemek beklemiyor beklenecek beklenen beklenenden beklenene bekleniyor beklenmeyen bekler beklerken beklet
 bekletildi bekletilecek bekletilir bekletilmez bekletiyor bekletme bekletmek bekletmez bekleyen bekleyenler
 bekleyin bekleyip bekliyor belge belgede belgedeki belgeler belgeleri belgelerin belgenin belgesi belgesidir
-belgesinde belgesine belgesini belgesiz belgeye belgeyi belgeyle belirle belirleme belirler belirleyin belirsiz
-belli ben benzemiyor benzer beri beyan beyanname beyannamesi bicim bildirdi bildirgesi bildirilecek
-bildirilemeyen bildirilir bildirim bildirimi bildiriminde bildirimine bildirimler bildirimleri bildirin
-bildirir bildirmedi bilgi bilgiler bilgileri bilgileriniz bilgilerle bilgisayar bilgisayara bilgisayarda
-bilgisayardaki bilgisayardan bilgisi bilgisinde bilinen biliniyor bilinmeyen bilinmez bilinmiyor bilinmiyorsa
-biliyor biliyorum bilmiyor binlik bir biraz birazdan birbirinin birden birebir biri birikimli birim birimi
-biriminde birini biriyle birlikte biten bitenler biter bitime bitince bitir bitirdikten bitirebilirsiniz
-bitirildi bitiriliyor bitirin bitirince bitirmeden bitirmesini bitiyor bitki bitsin bitti bittikten bittiyse
-borca borcu bordro boy boylar boyluda boyu boyunca bozuk bozulan bozulsa bu bul bulgu bulgular bulmak bulun
-bulunamayan bulunan bulundu bulunmayan bulunur bulut buluta bulutta buluttan buna bundan bunu bunun bununla
-burada buradan buraya cadde cift cihaz cihaza cihazda cihazdaki cihazdan cihazlar cihazlara cihazlardaki cins
-ciro ciroda cirodan cirosu cirosuna cirosunun ciroya ciroyu cmt cum cuma cumartesi da daha dahil dahildir daire
-dairesi dakika dakikada damga dan davet de defter defterdekinden defteri deger dek deki demeniz demoda
-demosunun demoyu den dene deneme denemeniz denemesi denemeydi denemeyi denendi denene denenecek denenir
-deneniyor denenmeyecek denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir
-denetleniyor denetlenmedi denetler denetleyin denetleyip deneyecek deneyin denince departman depo depoda
-depolar deposu depoya depoyu der derece derleme derlenemedi destek destekle desteklemiyor desteklenmiyor devam
-devir devirle devirleri devirlerin devirlerinde devralan devralma devredecek devreden devrederken devredildiyse
-devredilmez devret devri devrindeki devrinden devriyle deyin deyince dikkat dil dilde dili dilimi dilimleri
-dilinde dilini dinliyor diske diye diyene dk dokunarak dokundu dokunmatik dokunmaz dokunulan dokunulmaz dokunun
-dokununca dokunup dokunur dolan dolar dolarsa doldu dolu doluluk dolunca dosya dosyada dosyadaki dosyadan
-dosyalar dosyaya dosyayla duraklat duran durdu durdurana durduruldu durdurun durdurur durum duruma durumdaysa
-durumu durumuyla durur dururken duvar duyurular ebat ebatlar edebilir edelim eden eder edersiniz edildi
-edilebilecek edilecek edilemez edilen edilip edilir edilmedi edilmeli edilmez edilsin edin edip ek eki
-ekibinize ekin ekip ekle ekleme eklemek eklemesini eklendi eklenecek eklenemez eklenen eklenene eklenenler
-eklenince eklenir eklenmedi eklenmez ekler ekleyin ekran ekrana ekranda ekrandaki ekrandan ekranlar eksi eksik
-eksikle eksikleri eksiye ekstra ekstre el eldeki elektrik eline elle emin eminim engel engeli engelleri
-entegrasyonu envanter erdi erer erken ertele erteleme ertelendi ertelenemez ertesi eski eskileri eskisi
-eskisinden et etiketiyle etiketle etkilenmez etkiliyor etkiliyorsa etkin etkinlik etkisi etkisizdir etme etmek
-etmez etti ev evdeki evet eyl eylemler eylemleri ezmez fark farkta fatura faturada faturadan faturalar
+belgesinde belgesine belgesini belgesiz belgeye belgeyi belgeyle belirle belirleme belirlendi belirler
+belirleyin belirsiz belli ben benzemiyor benzer beri beyan beyanname beyannamesi bicim bildirdi bildirgesi
+bildirilecek bildirilemeyen bildirilir bildirim bildirimi bildiriminde bildirimine bildirimler bildirimlere
+bildirimleri bildirin bildirir bildirmedi bilgi bilgiler bilgileri bilgileriniz bilgilerle bilgisayar
+bilgisayara bilgisayarda bilgisayardaki bilgisayardan bilgisi bilgisinde bilinen biliniyor bilinmeyen bilinmez
+bilinmiyor bilinmiyorsa biliyor biliyorum bilmiyor binlik bir biraz birazdan birbirinin birden birebir biri
+birikimli birim birimi biriminde birini biriyle birlikte biten bitenler biter bitime bitince bitir bitirdikten
+bitirebilirsiniz bitirildi bitiriliyor bitirin bitirince bitirmeden bitirmesini bitiyor bitki bitsin bitti
+bittikten bittiyse borca borcu bordro boy boylar boyluda boyu boyunca bozuk bozulan bozulsa bu bul bulgu
+bulgular bulmak bulun bulunamayan bulunan bulundu bulunmayan bulunur bulut buluta bulutta buluttan buna bundan
+bunu bunun bununla burada buradan buraya cadde cift cihaz cihaza cihazda cihazdaki cihazdan cihazlar cihazlara
+cihazlardaki cins ciro ciroda cirodan cirosu cirosuna cirosunun ciroya ciroyu cmt cum cuma cumartesi da daha
+dahil dahildir daire dairesi dakika dakikada damga dan davet de defter defterdekinden defteri deger dek deki
+demeniz demoda demosunun demoyu den dene deneme denemeniz denemesi denemeydi denemeyi denendi denene denenecek
+denenir deneniyor denenmeyecek denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor
+denetlenir denetleniyor denetlenmedi denetler denetleyin denetleyip deneyecek deneyin denince departman depo
+depoda depolar deposu depoya depoyu der derece derleme derlenemedi destek destekle desteklemiyor desteklenmiyor
+devam devir devirle devirleri devirlerin devirlerinde devralan devralma devredecek devreden devrederken
+devredildiyse devredilmez devret devri devrindeki devrinden devriyle deyin deyince dikkat dil dilde dili dilimi
+dilimleri dilinde dilini dinliyor diske diye diyene dk dokunarak dokundu dokunmatik dokunmaz dokunulan
+dokunulmaz dokunun dokununca dokunup dokunur dolan dolar dolarsa doldu dolu doluluk dolunca dosya dosyada
+dosyadaki dosyadan dosyalar dosyaya dosyayla duraklat duran durdu durdurana durduruldu durdurun durdurur durum
+duruma durumdaysa durumu durumuyla durur dururken duvar duyurular ebat ebatlar edebilir edelim eden eder
+edersiniz edildi edilebilecek edilecek edilemez edilen edilip edilir edilmedi edilmeli edilmez edilsin edin
+edip ek eki ekibinize ekin ekip ekle ekleme eklemek eklemesini eklendi eklenecek eklenemez eklenen eklenene
+eklenenler eklenince eklenir eklenmedi eklenmez ekler ekleyin ekran ekrana ekranda ekrandaki ekrandan ekranlar
+eksi eksik eksikle eksikleri eksiye ekstra ekstre el eldeki elektrik eline elle emin eminim engel engeli
+engelleri entegrasyonu envanter erdi erer erken ertele erteleme ertelendi ertelenemez ertesi eski eskileri
+eskisi eskisinden et etiketiyle etiketle etkilenmez etkiliyor etkiliyorsa etkin etkinlik etkisi etkisizdir etme
+etmek etmez etti ev evdeki evet eyl eylemler eylemleri ezmez fark farkta fatura faturada faturadan faturalar
 faturalardaki faturalardan faturaya fazla feneri fi firma firmaya fiyat fiyata fiyatla fiyatlar fiziksel forma
 formunda formuyla galeriden garson garsona gece geceler gecenin gecikenler gecikti gel geldi geldiniz gelebilir
 gelecek gelecekte gelen gelene gelince gelir geliyor gelmedi gelmesi gelmez gelmiyor gelsin genel genelde

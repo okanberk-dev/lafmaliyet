@@ -47,4 +47,6 @@ export const CEVRILEN = [
   "src/components/panel/sidebar.tsx",
   "src/components/panel/theme-choice.tsx",
   "src/components/panel/top-actions.tsx",
+  "src/server/actions/branch-view.ts",
+  "src/server/actions/push.ts",
 ];

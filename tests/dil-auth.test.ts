@@ -7,6 +7,7 @@ import { authMetin, kilitIletisi } from "../src/lib/auth-metin";
 import { cozHata } from "../src/lib/dil/hata";
 import { onayHata } from "../src/lib/mcp/onay-metin";
 import { hatirlaticiHata, hatirlaticiSiniri } from "../src/lib/hatirlatici-ortak-metin";
+import { canliHata } from "../src/server/actions/canli-hata-metin";
 
 /**
  * Eylem ve giriş iletilerinin Türkçesi kendi yerinde sabit durur, İngilizcesi katalogdan okunur (docs/DIL.md › Hata
@@ -36,7 +37,7 @@ const ALAN = /^Başlık (?:gerekli|çok uzun)$/;
 test("her iletinin Türkçesi kaynaktakiyle aynı ve İngilizcesi okunuyor", () => {
   const yok: string[] = [];
   let n = 0;
-  for (const [ad, k] of Object.entries({ authMetin, onayHata, hatirlaticiHata })) {
+  for (const [ad, k] of Object.entries({ authMetin, onayHata, hatirlaticiHata, canliHata })) {
     for (const [yol, tr, en] of yapraklar(k.tr, k.en, ad)) {
       n++;
       if (!KAYNAK.includes(tr) && !kalip(tr).test(KAYNAK) && !ALAN.test(tr)) yok.push(`${yol}: ${tr}`);
@@ -47,6 +48,11 @@ test("her iletinin Türkçesi kaynaktakiyle aynı ve İngilizcesi okunuyor", () 
   }
   assert.ok(n > 60, String(n));
   assert.deepEqual(yok, []);
+});
+
+test("kataloğu ayrı duran iletiyi atan eylem kaydı yükler", () => {
+  // Türkçesi kendi yerinde sabit; kaydı yüklemeyen süreçte ileti İngilizcesiz kalırdı
+  for (const f of ["karaoke", "branches"]) assert.match(readFileSync(join(KOK, `server/actions/${f}.ts`), "utf8"), /^import "\.\/canli-hata-metin";$/m, f);
 });
 
 test("sayı taşıyan iletiler de çevrilir", () => {
