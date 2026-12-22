@@ -46,7 +46,7 @@ export function reachableUser(): SQL {
 }
 
 /** Hesap şubelerle sınırlı yönetici mi (SQL; `kapsamliHesapMi`): rol yönetici, bayrak açık, asıl yönetici değil */
-function kapsamliYonetici(): SQL {
+export function kapsamliYonetici(): SQL {
   return sql`(${s.users.role} = 'admin' and ${s.users.branchScoped} and lower(trim(${s.users.email})) <> ${anaAdminEmail()})`;
 }
 

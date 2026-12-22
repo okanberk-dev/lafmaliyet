@@ -203,6 +203,12 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
       (await ks.kaliciSilmeEngelleri(db, "marina", [])).filter((e) => e.metin.includes("yönetici")).map((e) => e.sayi),
       [1],
     );
+    // Asıl yöneticide kalmış kapsam engel değil: o her zaman bütün şubeleri görür
+    await sql.unsafe(`UPDATE users SET branch_scoped = true WHERE id = $1`, [asil]);
+    await kapsamYaz(sql, asil, ["bodrum"]);
+    assert.deepEqual((await engel()).map((e) => e.sayi), [2], "asıl yönetici sayılmaz");
+    await sql.unsafe(`DELETE FROM user_branch_scopes WHERE user_id = $1`, [asil]);
+    await sql.unsafe(`UPDATE users SET branch_scoped = false WHERE id = $1`, [asil]);
     // Önizleme: dört satır silinecek
     const on = await ks.kaliciSilmeOnizleme(db, "bodrum", []);
     assert.deepEqual(on.silinecek.find((x) => x.tablo === "user_branch_scopes"), { tablo: "user_branch_scopes", sayi: 4 });

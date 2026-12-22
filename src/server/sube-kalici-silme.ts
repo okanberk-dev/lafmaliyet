@@ -6,6 +6,7 @@ import { accountNs } from "@/lib/parasut/accounts";
 import { RELEASED_DAYS } from "@/lib/photo-rules";
 import { FATURA_ENGELI, KAPALI_AY_ENGELI } from "@/lib/sube-silme";
 import { schema as s, type DB } from "@/server/db";
+import { kapsamliYonetici } from "@/server/notify/reachable";
 import { staffDocKeys } from "@/server/staff-docs";
 import { releasePhoto } from "@/server/storage/photos";
 import { subeninIstekleri } from "@/server/staff-requests/branch";
@@ -302,10 +303,11 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     uygula: (id) =>
       sql`with d as (delete from user_branch_scopes where branch_id = ${id} returning user_id) update users set session_version = session_version + 1 where id in (select user_id from d)`,
     engel: {
-      say: (id) => sql`select count(*)::int as n from users u where u.active and u.branch_scoped
-        and exists (select 1 from user_branch_scopes s where s.user_id = u.id and s.branch_id = ${id})
+      // Asıl yöneticide kalmış kapsam satırı sayılmaz: o her zaman bütün şubeleri görür (kapsamliYonetici)
+      say: (id) => sql`select count(*)::int as n from users where users.active and ${kapsamliYonetici()}
+        and exists (select 1 from user_branch_scopes s where s.user_id = users.id and s.branch_id = ${id})
         and not exists (select 1 from user_branch_scopes s join branches b on b.id = s.branch_id
-                        where s.user_id = u.id and s.branch_id <> ${id} and b.deleted_at is null)`,
+                        where s.user_id = users.id and s.branch_id <> ${id} and b.deleted_at is null)`,
       metin: (n) => `${n} etkin yönetici yalnız bu şubeyle sınırlı: Şubenin yöneticileri bölümünden başka şube ekleyin ya da erişimini kapatın`,
     },
   },
