@@ -47,6 +47,8 @@ export interface YoneticiAdayi {
   role: "manager" | "staff";
   active: boolean;
   branchId: string | null;
+  /** Kendi dil seçimi; seçmediyse null */
+  locale: Dil | null;
 }
 
 const ADIMLAR: readonly WizardStep[] = [
@@ -85,7 +87,7 @@ export function YoneticiEkleSihirbazi({
   const [t, setT] = useState<YoneticiTaslagi>(() => ({ kaynak: "yeni", ad: "", eposta: "", giris: "parola", parola: generatePassword() }));
   const [kapsamT, setKapsamT] = useState<KapsamTaslagi>(BOS_KAPSAM_TASLAGI);
   const { secim: kapsam } = taslakSecimi(kapsamT, kapsamSubeleri);
-  const [dil, setDil] = useState<Dil | null>(null);
+  const [dilSecimi, setDilSecimi] = useState<{ aday: number | null; dil: Dil | null } | null>(null);
   const [soru, setSoru] = useState(false);
   const [giris, setGiris] = useState<AccessInfo | null>(null);
   const [bitti, setBitti] = useState<string | null>(null);
@@ -93,6 +95,9 @@ export function YoneticiEkleSihirbazi({
 
   const eposta = t.eposta.trim().toLowerCase();
   const aday = t.kaynak === "var" ? (adaylar.find((a) => a.email.toLowerCase() === eposta) ?? null) : null;
+  /** Dil alanı var olan hesabın kendi diliyle başlar; seçim yalnız yapıldığı kişinindir (aday değişince geçmez) */
+  const kayitliDil = aday?.locale ?? null;
+  const dil = dilSecimi && dilSecimi.aday === (aday?.id ?? null) ? dilSecimi.dil : kayitliDil;
   const hatalar = (adim: "kisi" | "giris") => yoneticiTaslakHatalari(adim, t, { adayVar: aday !== null, adayPasif: aday?.active === false });
   const kisiH = hatalar("kisi");
   const girisH = hatalar("giris");
@@ -115,7 +120,7 @@ export function YoneticiEkleSihirbazi({
     let r: { ok: true } | { ok: false; error: string };
     if (t.kaynak === "var" && aday) {
       const seen = { name: aday.name, email: aday.email, role: aday.role, active: aday.active, branchId: aday.branchId };
-      const girdi = { id: aday.id, name: aday.name, email: aday.email, role: "admin" as const, active: aday.active, branchId: null, kapsam, seen, ...(dil ? { locale: dil } : {}) };
+      const girdi = { id: aday.id, name: aday.name, email: aday.email, role: "admin" as const, active: aday.active, branchId: null, kapsam, seen, ...(dil === kayitliDil ? {} : { locale: dil }) };
       r = await saveAction(girdi, { password });
     } else {
       const payload =
@@ -263,7 +268,7 @@ export function YoneticiEkleSihirbazi({
             ]}
           />
           <KapsamAlani deger={kapsamT} subeler={kapsamSubeleri} onDegis={setKapsamT} />
-          <DilAlani deger={dil} onDegis={setDil} not={`${dilMetin.tr.konsolNot}${ingilizceKapsam ? ` ${dilMetin.tr.konsolIngilizce}` : ""}`} />
+          <DilAlani deger={dil} onDegis={(v) => setDilSecimi({ aday: aday?.id ?? null, dil: v })} not={`${dilMetin.tr.konsolNot}${ingilizceKapsam ? ` ${dilMetin.tr.konsolIngilizce}` : ""}`} />
           <p className="text-[13px] text-ink-mute">
             Tek şubeye bağlı müdür ya da personel mi açacaksınız?{" "}
             <a href={kullanicilarAdresi} className="font-medium text-ink underline underline-offset-2">

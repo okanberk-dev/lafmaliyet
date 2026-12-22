@@ -70,6 +70,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
         recoveryCodes: u.recoveryCodes,
         passwordRecoveryCodes: u.passwordRecoveryCodes,
         branchScoped: u.branchScoped,
+        locale: u.locale,
         subeKimlikleri: kapsamKimlikleri(),
       })
       .from(u)
@@ -108,7 +109,7 @@ export async function yoneticiHesaplariVerisi(meId: number): Promise<YoneticiVer
   yoneticiler.sort((a, b) => Number(Boolean(b.anaAdmin)) - Number(Boolean(a.anaAdmin)));
   const adaylar: AdayHesap[] = rows.flatMap((r) =>
     // yönetici-kapsamı: muaf konsol (asıl yönetici)
-    r.role === "admin" ? [] : [{ id: r.id, name: r.name, email: r.email, role: r.role, active: r.active, branchId: r.branchId ?? null }],
+    r.role === "admin" ? [] : [{ id: r.id, name: r.name, email: r.email, role: r.role, active: r.active, branchId: r.branchId ?? null, locale: r.locale }],
   );
   const self = rows.find((r) => r.id === meId);
   const bekleyenBaglantilar: Record<string, number> = {};

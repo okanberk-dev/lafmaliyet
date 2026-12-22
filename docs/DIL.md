@@ -41,8 +41,8 @@ plan aynıdır.
   kapatmaz, işlem geçmişine yazılmaz (`kisiDiliniKaydet`, `src/server/actions/dil.ts`).
 - **Kullanıcılar:** yönetici başkasının dilini yeni kullanıcıda ve düzenlemede seçer. Alan yalnız değiştirildiyse gider
   (`saveUser`, `createUser` › `locale`); pencerenin "bu arada değişti" denetimine girmez.
-- **Yönetim konsolu:** kişi menüsünde TR | EN; yeni yönetici eklenirken dil alanı. Var olan yöneticinin dilini kendisi
-  Hesabım'dan seçer.
+- **Yönetim konsolu:** kişi menüsünde TR | EN; yönetici eklenirken dil alanı. Var olan müdür ya da personel yönetici
+  yapılırken alan hesabın kendi diliyle başlar, yalnız değiştirilirse gider. Var olan yöneticinin dilini kendisi Hesabım'dan seçer.
 - **İlk personel:** şube kurulurken kasanın ilk personeline dil seçilebilir ([ASILPOS.md](ASILPOS.md) › İlk personel).
 
 ## Ortak cihaz
