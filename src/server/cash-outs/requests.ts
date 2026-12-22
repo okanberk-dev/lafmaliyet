@@ -26,6 +26,7 @@ import { staffCategory, staffToExpenses, type CashOutSnapshot } from "@/lib/cash
 import { ASILPOS_CASH_OUT_TEXT, asilposCashOutChange } from "@/lib/asilpos/cash-moves";
 import { photoDiffs, photoDiffText, savedFields, suspiciousDiffs } from "@/lib/photo-read/kasa";
 import { DELETED_REPORT_DAYS } from "@/lib/photo-rules";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
 import { cashOutPayment } from "@/server/cari/kasa";
 import { okcServerColumns } from "@/server/cash/report-store";
@@ -33,7 +34,7 @@ import { photoReadingOf } from "@/server/data/cash-photos";
 import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { currentTillBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
-import { kayitParasi } from "@/server/para";
+import { kayitParasi, paraKaydiKilidi } from "@/server/para";
 import { silinenSubeKarari } from "@/server/staff-requests/branch";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { getPhoto, holdPhoto, linkable, releasePhoto } from "@/server/storage/photos";
@@ -92,6 +93,11 @@ async function beforeOf(tx: CashOutTx, row: CashOutRow): Promise<CashOutBeforeT>
   };
 }
 
+/** Kesirsiz para biriminde (KES) küsuratlı tutar istenmez (doğrudan kayıtla aynı kural); Türk lirası değişmez */
+async function tamTutar(line: CashOutLineT, branchId: string): Promise<void> {
+  if (kesirAsar(line.amount, await kayitParasi(branchId))) throw new UserError(KESIRSIZ_TUTAR);
+}
+
 /** Satırın biçimi: teslimde belge, fiş alanları ve fotoğraf yok */
 function cleanLine(l: CashOutLineT): CashOutLineT {
   if (l.kind === "harcama") return l;
@@ -111,6 +117,12 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
   const message = input.message?.trim() || null;
   if (message && message.length > 200) throw new UserError("Not en çok 200 karakter");
   return db.transaction(async (tx) => {
+    // Eklemenin tutarı şubenin para birimindedir: şube satırı kilitli, para birimi bu arada değişemez (K-05; ilk sorgu).
+    // Düzeltme ve silmede satırın kendisi zaten şubenin para kaydıdır
+    if (input.op === "ekle") {
+      const kasa = await currentTillBranch();
+      await paraKaydiKilidi(tx, (await kayitParasi(kasa)).birim, kasa);
+    }
     let payload: CashOutRequestPayloadT;
     let subject: string;
     let photoIds: number[] = [];
@@ -119,6 +131,8 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
       if (!input.clientKey) throw new UserError("Sayfayı yenileyip yeniden deneyin");
       if ((await staffCashOutGate(tx, me, { op: "ekle", date: input.date }, now)) === "direct") throw new UserError(CASH_OUT_REQUEST_TEXT.direct);
       const line = cleanLine(input.line);
+      const branchId = await currentTillBranch();
+      await tamTutar(line, branchId);
       if (line.categoryId) {
         const [cat] = await tx.select().from(s.expenseCategories).where(eq(s.expenseCategories.id, line.categoryId)).limit(1);
         if (!cat || !staffCategory(cat)) throw new UserError(CASH_OUT_REQUEST_TEXT.category);
@@ -132,7 +146,7 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
       subject = `cikan-yeni:${input.clientKey}`;
       // Şube isteği AÇAN personelin formunun kasası (eylem formTillBranch ile kapsamı ona çevirir): onay anında yönetici
       // başka şubeye bakıyor olabilir (docs/SUBE.md)
-      payload = CashOutRequestPayload.parse({ op: "ekle", day: input.date, cashOutId: null, line, before: null, branchId: await currentTillBranch() });
+      payload = CashOutRequestPayload.parse({ op: "ekle", day: input.date, cashOutId: null, line, before: null, branchId });
     } else {
       if (!input.cashOutId) throw new UserError(CASH_OUT_REQUEST_TEXT.rowGone);
       const row = await lockCashOut(tx, input.cashOutId);
@@ -150,6 +164,7 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
         if (input.line.categoryId !== null && input.line.categoryId !== before.categoryId) throw new UserError(CASH_OUT_REQUEST_TEXT.categoryChange);
         line = cleanLine({ ...input.line, categoryId: before.categoryId, photoId: row.photoId });
         if (line.kind === "teslim" && row.photoId) line = { ...line, kind: "harcama" };
+        await tamTutar(line, row.branchId);
         if (!lineChanges(before, line, await kayitParasi(row.branchId)).length) throw new UserError(CASH_OUT_REQUEST_TEXT.noChange);
       }
       subject = `cikan:${row.id}`;
@@ -297,10 +312,11 @@ export interface CashOutReviewInput {
   force?: boolean;
 }
 
+/** `branchId`: satırın şubesi; işlem geçmişinin tutarı onun para biriminde */
 export type CashOutReviewOutcome =
   | { status: "rejected"; request: StaffRequestRow; payload: CashOutRequestPayloadT }
-  | { status: "approved"; op: "ekle" | "duzelt"; request: StaffRequestRow; payload: CashOutRequestPayloadT; cashOutId: number; expenseId: number | null; line: CashOutLineT; date: string }
-  | { status: "approved"; op: "sil"; request: StaffRequestRow; payload: CashOutRequestPayloadT; snapshot: CashOutSnapshot };
+  | { status: "approved"; op: "ekle" | "duzelt"; request: StaffRequestRow; payload: CashOutRequestPayloadT; cashOutId: number; expenseId: number | null; line: CashOutLineT; date: string; branchId: string }
+  | { status: "approved"; op: "sil"; request: StaffRequestRow; payload: CashOutRequestPayloadT; snapshot: CashOutSnapshot; branchId: string };
 
 /**
  * Yöneticinin kararı (tek işlemde): istek kilitlenir ve denetlenir (bekliyor, başkasının, süresi dolmamış, ekranda
@@ -331,15 +347,19 @@ export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: 
       const line = payload.line!;
       if (line.docType === "fis" && !line.photoId) throw new UserError(CASH_OUT_REQUEST_TEXT.receiptMissing);
       const toExpenses = line.kind === "harcama" && (input.toExpenses ?? staffToExpenses(line.kind, line.docType));
+      // Eski isteklerde şube yok: seçili kasa (writeCashOut'un varsayılanı)
+      const branchId = payload.branchId ?? (await currentTillBranch());
+      // İstekteki kural onayda yeniden: tutar şubenin bugünkü para biriminde yazılabilir olmalı
+      await tamTutar(line, branchId);
       const out = await writeCashOut(
         tx,
         me,
         { id: null, date: payload.day, ...line, categoryId: toExpenses ? (input.categoryId ?? line.categoryId) : null, toExpenses },
         // Satır isteği açan personelin şubesine iner, yöneticinin o anki seçimine değil
-        { author, heldBy: row.id, prev: null, branchId: payload.branchId ?? undefined },
+        { author, heldBy: row.id, prev: null, branchId },
       );
       const request = await decide(tx, row, me, "approved", { note: input.note, resultId: out.id }, now);
-      return { status: "approved" as const, op: "ekle" as const, request, payload, cashOutId: out.id, expenseId: out.expenseId, line, date: payload.day };
+      return { status: "approved" as const, op: "ekle" as const, request, payload, cashOutId: out.id, expenseId: out.expenseId, line, date: payload.day, branchId };
     }
     const cur = await lockCashOut(tx, payload.cashOutId!);
     if (!cur) throw new UserError("Satır silinmiş; isteği reddedin");
@@ -352,10 +372,11 @@ export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: 
     if (payload.op === "sil") {
       const snapshot = await removeCashOut(tx, cur, { exceptRequestId: row.id });
       const request = await decide(tx, row, me, "approved", { note: input.note, resultId: cur.id }, now);
-      return { status: "approved" as const, op: "sil" as const, request, payload, snapshot };
+      return { status: "approved" as const, op: "sil" as const, request, payload, snapshot, branchId: cur.branchId };
     }
     const line = payload.line!;
     if (line.docType === "fis" && !cur.photoId) throw new UserError(CASH_OUT_REQUEST_TEXT.receiptMissing);
+    await tamTutar(line, cur.branchId);
     const [expense] = await tx.select({ categoryId: s.expenseEntries.categoryId }).from(s.expenseEntries).where(eq(s.expenseEntries.cashOutId, cur.id)).limit(1);
     const toExpenses = line.kind === "harcama" && (input.toExpenses ?? Boolean(expense));
     const out = await writeCashOut(
@@ -366,7 +387,7 @@ export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: 
     );
     await supersede(tx, { kinds: ["kasa-cikan"], subject: row.subject, exceptId: row.id }, "Satır başka bir istekle düzeltildi", now);
     const request = await decide(tx, row, me, "approved", { note: input.note, resultId: cur.id }, now);
-    return { status: "approved" as const, op: "duzelt" as const, request, payload, cashOutId: out.id, expenseId: out.expenseId, line: { ...line, photoId: cur.photoId }, date: cur.date };
+    return { status: "approved" as const, op: "duzelt" as const, request, payload, cashOutId: out.id, expenseId: out.expenseId, line: { ...line, photoId: cur.photoId }, date: cur.date, branchId: cur.branchId };
   });
 }
 

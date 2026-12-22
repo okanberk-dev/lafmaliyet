@@ -74,11 +74,16 @@ export function parsePrefs(raw: unknown, role: Role): DevicePrefs {
   };
 }
 
-let cache: { role: Role; prefs: DevicePrefs } | null = null;
+/**
+ * Okunan tercihler rol başına: müdürün sayfasında kabuk "manager", personel düzeyindeki kart "staff" sorar. Tek yuva
+ * olsaydı iki okuma birbirini siler, her okumada yeni nesne dönerdi (React "değişti" sayıp durmadan yeniden çizer)
+ */
+const cache = new Map<Role, DevicePrefs>();
 const listeners = new Set<() => void>();
 
 function read(role: Role): DevicePrefs {
-  if (cache?.role === role) return cache.prefs;
+  const okunan = cache.get(role);
+  if (okunan) return okunan;
   let prefs = defaultPrefs(role);
   try {
     const raw = window.localStorage.getItem(`${KEY}:${role}`);
@@ -86,7 +91,7 @@ function read(role: Role): DevicePrefs {
   } catch {
     // Gizli pencere ya da kapalı depolama: varsayılanlar
   }
-  cache = { role, prefs };
+  cache.set(role, prefs);
   return prefs;
 }
 
@@ -95,7 +100,7 @@ export const currentPrefs = (role: Role): DevicePrefs => read(role);
 
 export function updatePrefs(role: Role, patch: Partial<DevicePrefs>) {
   const next = { ...read(role), ...patch };
-  cache = { role, prefs: next };
+  cache.set(role, next);
   try {
     window.localStorage.setItem(`${KEY}:${role}`, JSON.stringify({ ...next, v: PREFS_VERSION }));
   } catch {
@@ -110,7 +115,7 @@ let branchScope: string | null = null;
 export function setBranchScope(scope: string | null) {
   if (scope === branchScope) return;
   branchScope = scope;
-  cache = null;
+  cache.clear();
   for (const fn of listeners) fn();
 }
 
@@ -124,7 +129,7 @@ function subscribe(fn: () => void) {
   // Başka sekmede değişirse burada da
   const onStorage = (e: StorageEvent) => {
     if (e.key?.startsWith(KEY)) {
-      cache = null;
+      cache.clear();
       fn();
     }
   };

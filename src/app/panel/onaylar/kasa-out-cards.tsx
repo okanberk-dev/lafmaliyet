@@ -16,15 +16,15 @@ import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { diffText, stampTR } from "@/lib/cash-report";
 import { CASH_OUT_REQUEST_TEXT, cashOutCardTitle, lineText, photoCardTitle, type CashOutLineT } from "@/lib/cash-out-requests";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { photoCaption } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
 import { dayMonthTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { reviewCashOutRequest, reviewPhotoRemoval } from "@/server/actions/cash-out-requests";
 import type { CashOutCard, PhotoRemovalCard } from "@/server/data/cash-out-requests";
 
+import { useKasaParasi } from "../kasa/kasa-parasi";
 import { BranchBadge, kasaDayHref } from "./branch-badge";
 
 /*
@@ -39,12 +39,12 @@ const OP_BADGE = { ekle: { tone: "blue", text: "Ekleme" }, duzelt: { tone: "ambe
 const DOC: Record<CashOutLineT["docType"], string> = { fis: "fiş", e_arsiv: "e-Arşiv", fatura: "fatura", yok: "belgesiz" };
 
 /** Satırın ayrıntısı: "Migros · süt · 412,50 ₺ · fiş · fiş tarihi 21 Eki · KDV 30,50 ₺" */
-function lineDetail(l: CashOutLineT): string {
-  const parts = [lineText(l, ANA_PARA_BICIMI)];
+function lineDetail(l: CashOutLineT, para: ParaBicimi): string {
+  const parts = [lineText(l, para)];
   if (l.kind === "harcama") {
     parts.push(DOC[l.docType]);
     if (l.receiptDate) parts.push(`fiş tarihi ${dayMonthTR(l.receiptDate)}`);
-    if (l.vat !== null) parts.push(`KDV ${money(l.vat)}`);
+    if (l.vat !== null) parts.push(`KDV ${para.money(l.vat)}`);
   }
   if (l.kind === "harcama" && l.description && l.store) parts.splice(1, 0, l.description);
   return parts.join(" · ");
@@ -80,6 +80,9 @@ function NoteField({ id, note, setNote }: { id: number; note: string; setNote: (
  * satırın isteğinde müdürün kartı karar çizmez, "isteğe yönetici karar verir" der (`ownerDecides`).
  */
 export function CashOutItem({ card, categories }: { card: CashOutCard; categories: { id: number; name: string }[] }) {
+  // Tutarlar isteğin şubesinin para biriminde
+  const para = useKasaParasi(card.birim);
+  const { money } = para;
   const [note, setNote] = useState("");
   const [toExpenses, setToExpenses] = useState(card.defaults.toExpenses);
   const [categoryId, setCategoryId] = useState(card.defaults.categoryId ? String(card.defaults.categoryId) : "");
@@ -132,11 +135,11 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
       {card.photoId ? (
         <PhotoThumb id={card.photoId} caption={photoCaption("fis", card.createdAt, card.requestedByName)} onOpen={() => setViewer({ id: card.photoId!, caption: "Fiş" })} />
       ) : null}
-      {card.op === "ekle" && l ? <p className="text-sm break-words text-ink tabular">{lineDetail(l)}</p> : null}
+      {card.op === "ekle" && l ? <p className="text-sm break-words text-ink tabular">{lineDetail(l, para)}</p> : null}
       {card.op !== "ekle" && card.before ? (
         <p className="text-sm break-words text-ink-soft tabular">
           {card.op === "sil" ? "Silinecek: " : "Şimdiki: "}
-          {lineDetail(card.before)} · {card.before.createdByName} ekledi
+          {lineDetail(card.before, para)} · {card.before.createdByName} ekledi
         </p>
       ) : null}
       {card.changes.length ? (
@@ -182,7 +185,7 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
         <p className="text-ink">
           {c.report ? (
             <>
-              Kasa farkı: <span className="font-semibold">{diffText(c.report.cashDiff, ANA_PARA_BICIMI)}</span> · Rapor: gün içinde kasadan çıkan {money(c.report.cashOut)} · satırlar onaydan sonra{" "}
+              Kasa farkı: <span className="font-semibold">{diffText(c.report.cashDiff, para)}</span> · Rapor: gün içinde kasadan çıkan {money(c.report.cashOut)} · satırlar onaydan sonra{" "}
               {money(c.totals.after)}
             </>
           ) : (
@@ -270,7 +273,7 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
         pending={pending}
         confirmLabel="Sil"
         title="Satır silinsin mi?"
-        description={card.before ? `${lineText(card.before, ANA_PARA_BICIMI)} silinir; bağlı gider kaydı da gider. Kasa raporu değişmez.` : undefined}
+        description={card.before ? `${lineText(card.before, para)} silinir; bağlı gider kaydı da gider. Kasa raporu değişmez.` : undefined}
       />
       <PhotoViewer photo={viewer} onClose={() => setViewer(null)} />
     </article>

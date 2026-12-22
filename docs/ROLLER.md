@@ -365,7 +365,7 @@ kanal dahil, onun şubeleri arasında).
 | Bildirimler, e-postalar, zil | Kendi şubelerinin olayları; işletme geneli olan yalnız işletme geneli onunsa ([BILDIRIMLER.md](BILDIRIMLER.md#şubelerle-sınırlı-yöneticinin-adresi)) |
 | İşlem geçmişi | Kendi şubelerinin kayıtları ve kendi yaptığı şubesiz kayıtlar |
 | Hesabım | Kendi hesabı; "Gördüğünüz şubeler" satırı. Şubelerini kendisi değiştiremez |
-| Personelin Yardım'ı | Seçili şubesinin (yoksa şubelerinin ortak) iş türüne ve para birimine göre: kafesi olmayan yöneticide kafenin adımları çıkmaz. Üstünde müdürün işlerini anlatan "Müdür ne yapar?" kartı |
+| Personelin Yardım'ı | Seçili şubesinin (yoksa şubelerinin ortak) iş türüne ve para birimine göre: kafesi olmayan yöneticide kafenin adımları çıkmaz. Üstünde müdürün işlerini anlatan "Müdür ne yapar?" kartı. Mağazasında mağazanın Yardım'ı: müdürün ve yöneticinin işleri aynı listede ([MAGAZA-STOK.md §17](MAGAZA-STOK.md#17-mağazanın-yardımı-22-aralık-2026)) |
 
 **Kafesi olmayan sınırlı yönetici** (yalnız mağaza ya da yalnız online kanal): "Tümü"de ve online kanalında da kafe ekranları
 (mal girişi, zayi, tahmini stok, tutarlılık) kapalıdır ve menüde yoktur; seçim hiçbir zaman varsayılan şubeye (Tuzla) düşmez.

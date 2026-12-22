@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { closedEvidenceText } from "@/lib/closed-days";
 import { can } from "@/lib/roles";
+import { siteBranchOf } from "@/lib/site-sales/calc";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { cashOutCategories } from "@/server/data/cash-outs";
@@ -36,7 +37,8 @@ export async function KasaRequests() {
   const counters = Object.fromEntries(await Promise.all(lateBranches.map(async (b) => [b, await cashCounters(b || undefined)] as const)));
   const siteSlots = Object.fromEntries(
     cards.flatMap((c) =>
-      c.kind === "kapali-gun"
+      // Sitede karşılığı olmayan şubede (mağaza, yurt dışı) sorulacak sipariş yok
+      c.kind === "kapali-gun" && siteBranchOf(c.branchId)
         ? [
             [
               c.id,
