@@ -7,6 +7,7 @@ import { branchFeatures } from "@/lib/branch-features";
 import { magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { magazaPushMetni } from "@/lib/perakende/magaza-bildirim";
 import { can, isAdmin } from "@/lib/roles";
+import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import type { Role } from "@/lib/constants";
 import { getBranch } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -64,8 +65,8 @@ export function okutmaSonrasiBildir(kisi: { role: Role }, belgeId: number, sonuc
 
 /**
  * Bildirimi gönderir. Belge yeniden okunur: gönderim anında hâlâ bekliyorsa (sayım `incelemede`, çıkış taslak) ve mağaza açık,
- * perakende ve stoğu açıksa gider. Alıcılar bildirim alabilen (`reachableUsers`) yöneticiler ve o mağazanın müdürü
- * (`stok.onay`); personel, başka mağazanın müdürü ve kafe şubelerinin hesapları alıcı değil. Gönderilecek yoksa null
+ * perakende ve stoğu açıksa gider. Alıcılar bildirim alabilen (`reachableUsers`) yöneticiler (şubelerle sınırlıysa mağaza onun şubesi) ve o
+ * mağazanın müdürü (`stok.onay`); personel, başka mağazanın müdürü ve kafe şubelerinin hesapları alıcı değil. Gönderilecek yoksa null
  */
 export async function magazaBelgePush(
   db: DB,
@@ -89,7 +90,10 @@ export async function magazaBelgePush(
   }
   const sube = await getBranch(db, belge.subeId);
   if (!sube || !sube.active || !magazaEkraniAcik(branchFeatures(sube), sube)) return null;
-  const alicilar = (await reachableUsers(db)).filter((u) => can(u.role, "stok.onay") && (isAdmin(u.role) || u.branchId === belge.subeId)).map((u) => u.id);
+  const alicilar = (await reachableUsers(db))
+    // yönetici-kapsamı: sube sınırlı yönetici yalnız kendi mağazasının belgesinde
+    .filter((u) => can(u.role, "stok.onay") && (isAdmin(u.role) ? yoneticiSubeyiGorur(u, belge.subeId) : u.branchId === belge.subeId))
+    .map((u) => u.id);
   if (!alicilar.length) return null;
   const metin = magazaPushMetni({ tur: o.tur, belgeId: belge.id, subeId: belge.subeId, subeAdi: sube.name, dil: sube.locale });
   return gonder("approvals", { kind: "approvals", ...metin }, { userIds: alicilar, ttl: 24 * 3600, urgency: "normal" });

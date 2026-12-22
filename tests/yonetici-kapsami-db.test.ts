@@ -85,7 +85,7 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
     for (const d of [eskiGoc, dir]) if (d) rmSync(d, { recursive: true, force: true });
   });
 
-  /** Kütük: Tuzla, Marina, Bodrum (silinecek), Silinenler'de Eski, Kenya'da Links Road */
+  /** Kütük: Tuzla, Marina, Bodrum (silinecek), Silinenler'de Eski, Kenya'da Nairobi */
   const kutukYaz = (sql: postgres.Sql) =>
     sql.unsafe(`
       INSERT INTO branches (id, name, sort_order, kind, pos_source, active) VALUES
@@ -94,7 +94,7 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
       ON CONFLICT (id) DO NOTHING;
       UPDATE branches SET deleted_at = now() WHERE id IN ('bodrum', 'eski');
       INSERT INTO branches (id, name, sort_order, kind, pos_source, active, country, currency, locale)
-        VALUES ('links-road', 'Links Road', 5, 'fiziksel', 'asilpos', true, 'KE', 'KES', 'en') ON CONFLICT (id) DO NOTHING;
+        VALUES ('nairobi', 'Nairobi', 5, 'fiziksel', 'asilpos', true, 'KE', 'KES', 'en') ON CONFLICT (id) DO NOTHING;
     `);
   const kisiEkle = async (sql: postgres.Sql, ad: string, role: string, o: { branchId?: string | null; active?: boolean; scoped?: boolean } = {}) => {
     const kolon = o.scoped === undefined ? "" : ", branch_scoped";
@@ -166,18 +166,18 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
 
     // Ekleyen silinince "ekleyen" boşalır, satır kalır
     const veli = await kisiEkle(sql, "Veli", "admin", { scoped: true });
-    await kapsamYaz(sql, ali, ["links-road"], veli);
+    await kapsamYaz(sql, ali, ["nairobi"], veli);
     await sql.unsafe(`DELETE FROM users WHERE id = $1`, [veli]);
-    const [r] = await sql.unsafe<{ created_by: number | null }[]>(`SELECT created_by FROM user_branch_scopes WHERE user_id = $1 AND branch_id = 'links-road'`, [ali]);
+    const [r] = await sql.unsafe<{ created_by: number | null }[]>(`SELECT created_by FROM user_branch_scopes WHERE user_id = $1 AND branch_id = 'nairobi'`, [ali]);
     assert.equal(r.created_by, null);
 
     // Şube satırı silinince kapsam satırı gider (kalıcı silme bunu kendisi yapar: D10)
-    await sql.unsafe(`DELETE FROM branches WHERE id = 'links-road'`);
+    await sql.unsafe(`DELETE FROM branches WHERE id = 'nairobi'`);
     assert.deepEqual(await kapsamOku(sql, ali), ["marina", "tuzla"]);
     // Kişi silinince kapsam satırları gider
     await sql.unsafe(`DELETE FROM users WHERE id = $1`, [ali]);
     assert.equal((await sql.unsafe(`SELECT 1 FROM user_branch_scopes WHERE user_id = $1`, [ali])).length, 0);
-    // Yeniden kur (sonraki testler için Links Road)
+    // Yeniden kur (sonraki testler için Nairobi)
     await kutukYaz(sql);
   });
 
@@ -256,7 +256,7 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
     const hDeniz = await kisiEkle(h, "Deniz", "admin", { scoped: true });
     await kisiEkle(h, "Veli", "admin");
     await kapsamYaz(h, hAsil, ["tuzla"]);
-    await kapsamYaz(h, hAli, ["marina", "tuzla", "links-road"]);
+    await kapsamYaz(h, hAli, ["marina", "tuzla", "nairobi"]);
     await h.unsafe(`UPDATE users SET email = 'ALI@ornek.com' WHERE id = $1`, [hAli]); // büyük/küçük harf fark etmez
     await kapsamYaz(h, hMehmet, ["marina"]);
     await kapsamYaz(h, hDeniz, ["tuzla"]);
@@ -269,7 +269,7 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
       (await h.unsafe<{ id: number; branch_scoped: boolean; role: string }[]>(`SELECT id, branch_scoped, role FROM users WHERE lower(email) = $1`, [email]))[0];
     const ali = await yeni("ali@ornek.com");
     assert.equal(ali.branch_scoped, true, "Ali yine sınırlı");
-    assert.deepEqual(await kapsamOku(h, ali.id), ["links-road", "marina", "tuzla"], "şubelerinden yedekte de olanlar");
+    assert.deepEqual(await kapsamOku(h, ali.id), ["marina", "nairobi", "tuzla"], "şubelerinden yedekte de olanlar");
     assert.equal((await yeni("asil@ornek.com")).branch_scoped, false, "asıl yönetici sınırlanmaz");
     assert.deepEqual([(await yeni("mehmet@ornek.com")).role, (await yeni("mehmet@ornek.com")).branch_scoped], ["manager", false], "yedekte müdür: bayrak yazılmaz");
     assert.equal(await yeni("deniz@ornek.com"), undefined, "yedekte yok");
@@ -291,7 +291,7 @@ describe("Yöneticinin şube kapsamı: veritabanında", { skip: !SERVER_URL && "
     assert.deepEqual(await dokum(bos.$client), await dokum(h));
 
     // Bugünkü yedek dolu hedefe (--sil): hedefteki farklı kapsam değil, yedekteki geçer (yedek kapsamı taşıyor)
-    await h.unsafe(`DELETE FROM user_branch_scopes WHERE branch_id = 'links-road'`);
+    await h.unsafe(`DELETE FROM user_branch_scopes WHERE branch_id = 'nairobi'`);
     await h.unsafe(`UPDATE users SET branch_scoped = true WHERE lower(email) = 'veli@ornek.com'`);
     await kapsamYaz(h, (await yeni("veli@ornek.com")).id, ["tuzla"]);
     const r3 = await restoreBackup(h, yb, { wipe: true, safetyCopyPath: join(dir, "hedef-once-2.json.gz"), env: ENV });

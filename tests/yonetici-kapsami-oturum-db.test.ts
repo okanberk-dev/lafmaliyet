@@ -102,7 +102,7 @@ describe("Yöneticinin şube kapsamı: oturum ve kapalı varsayılan", { skip: !
     db = dbModule.getDb();
     await migrate(db, { migrationsFolder: "drizzle" });
     for (const b of DEFAULT_BRANCHES) await db.insert(s.branches).values({ ...b, active: true }).onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
-    await db.insert(s.branches).values({ id: "links-road", name: "Links Road", kind: "fiziksel", posSource: "asilpos", sortOrder: 4, currency: "KES", country: "KE", businessType: "perakende", active: true });
+    await db.insert(s.branches).values({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", sortOrder: 4, currency: "KES", country: "KE", businessType: "perakende", active: true });
     // Kapalı şube Kenya'da: Türk lirası şubesi olsaydı açık olmasa da işletme genelini (anaIsletme) bozardı
     await db.insert(s.branches).values({ id: "eski", name: "Eski", kind: "fiziksel", posSource: "asilpos", sortOrder: 5, currency: "KES", country: "KE", businessType: "perakende", active: false });
     const { hashPassword } = await import("../src/server/auth/password");
@@ -113,7 +113,7 @@ describe("Yöneticinin şube kapsamı: oturum ve kapalı varsayılan", { skip: !
     }
     const kapsam = (k: Key, subeler: string[]) => db.insert(s.userBranchScopes).values(subeler.map((branchId) => ({ userId: ids[k], branchId })));
     await kapsam("n", ["online", "tuzla", "marina"]);
-    await kapsam("l", ["links-road"]);
+    await kapsam("l", ["nairobi"]);
     await kapsam("kapali", ["eski"]);
     dal = await import("../src/server/auth/dal");
     tutucu = await import("../src/server/auth/istek-tutucusu");
@@ -147,7 +147,7 @@ describe("Yöneticinin şube kapsamı: oturum ve kapalı varsayılan", { skip: !
     assert.deepEqual([n?.subeKapsami, n?.anaIsletme], [["tuzla", "marina", "online"], true], "şube sırasıyla, bütün TL şubeleri");
     await signIn("l");
     const l = await istekte(() => dal.getCurrentUser());
-    assert.deepEqual([l?.subeKapsami, l?.anaIsletme], [["links-road"], false]);
+    assert.deepEqual([l?.subeKapsami, l?.anaIsletme], [["nairobi"], false]);
     for (const k of ["bos", "kapali"] as const) {
       await signIn(k);
       assert.equal(await istekte(() => dal.getCurrentUser()), null, `${k}: kapsamsız oturum (boş küme bütün şubeler değil)`);
@@ -235,7 +235,7 @@ describe("Yöneticinin şube kapsamı: oturum ve kapalı varsayılan", { skip: !
     assert.equal(of("bos"), undefined);
     assert.equal(of("kapali"), undefined);
     assert.deepEqual([of("n")?.subeKapsami, of("n")?.anaIsletme], [["tuzla", "marina", "online"], true]);
-    assert.deepEqual([of("l")?.subeKapsami, of("l")?.anaIsletme], [["links-road"], false]);
+    assert.deepEqual([of("l")?.subeKapsami, of("l")?.anaIsletme], [["nairobi"], false]);
     assert.deepEqual([of("genel")?.subeKapsami, of("genel")?.anaIsletme], [null, false]);
     assert.deepEqual([of("mudur")?.subeKapsami, of("mudur")?.anaIsletme], [null, false]);
     await db.update(s.users).set({ branchScoped: true }).where(eq(s.users.id, ids.ana));

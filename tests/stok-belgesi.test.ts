@@ -262,7 +262,7 @@ test("yetki: stok.say yönetici, müdür, personel; stok.onay yönetici ve müd�
   assert.match(roller, /\| `stok\.onay` \|/);
   // Sunucu eylemleri yalnız bu iki yetenekle kapılanır; şubesiz personel ve kör sayım veri katmanında
   const eylem = read("src/server/actions/stok-belgesi.ts");
-  const kapilar = [...eylem.matchAll(/requireCan\("([\w.]+)"\)/g)].map((m) => m[1]);
+  const kapilar = [...eylem.matchAll(/requireCan\("([\w.]+)", "sube"\)/g)].map((m) => m[1]);
   assert.ok(kapilar.length >= 11);
   assert.deepEqual([...new Set(kapilar)].sort(), ["stok.onay", "stok.say"]);
   assert.doesNotMatch(eylem, /\.partial\(/);

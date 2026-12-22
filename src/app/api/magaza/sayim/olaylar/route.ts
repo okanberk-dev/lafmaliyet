@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { olaylariAl } from "@/server/perakende/sayim-telefon";
 
 /**
@@ -7,7 +8,7 @@ import { olaylariAl } from "@/server/perakende/sayim-telefon";
  * ya da tek elle düzeltme. Oturumla açılır, `stok.say` ister, önbelleğe alınmaz; aynı olay kimliği bir kez yazılır. Kapı ve
  * yanıt src/server/perakende/sayim-telefon.ts
  */
-export async function POST(request: Request) {
+export const POST = kapsamliRota(async (request: Request) => {
   await connection();
   return olaylariAl(request);
-}
+});

@@ -100,7 +100,7 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
     db = dbModule.getDb();
     await migrate(db, { migrationsFolder: "drizzle" });
     for (const b of DEFAULT_BRANCHES) await db.insert(s.branches).values({ ...b, active: true }).onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
-    await db.insert(s.branches).values({ id: "links-road", name: "Links Road", kind: "fiziksel", posSource: "asilpos", sortOrder: 4, currency: "KES", country: "KE", businessType: "perakende", active: true });
+    await db.insert(s.branches).values({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", sortOrder: 4, currency: "KES", country: "KE", businessType: "perakende", active: true });
     const { hashPassword } = await import("../src/server/auth/password");
     const hash = await hashPassword(PAROLA);
     for (const k of Object.keys(BASE) as Key[]) {
@@ -110,17 +110,17 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
     const kapsam = (k: Key, subeler: string[]) => db.insert(s.userBranchScopes).values(subeler.map((branchId) => ({ userId: ids[k], branchId })));
     await kapsam("n", ["online", "tuzla", "marina"]);
     await kapsam("iki", ["marina", "tuzla"]);
-    await kapsam("l", ["links-road"]);
+    await kapsam("l", ["nairobi"]);
     const [tur] = await db.insert(s.expenseCategories).values({ name: "Deneme gideri" }).returning({ id: s.expenseCategories.id });
-    await db.insert(s.expenseEntries).values(([["tuzla", 1], ["marina", 2], ["online", 4], ["links-road", 8], [null, 16]] as const).map(([branchId, amount]) => ({ branchId, amount, date: "2026-12-01", categoryId: tur.id })));
+    await db.insert(s.expenseEntries).values(([["tuzla", 1], ["marina", 2], ["online", 4], ["nairobi", 8], [null, 16]] as const).map(([branchId, amount]) => ({ branchId, amount, date: "2026-12-01", categoryId: tur.id })));
     await db.insert(s.invoices).values(
-      ([["tuzla", false, 1], ["marina", false, 2], ["links-road", false, 8], [null, true, 16], [null, false, 32]] as const).map(([branchId, companyWide, amount]) => ({ branchId, companyWide, amount, date: "2026-12-01", supplier: "Deneme", category: "gida" })),
+      ([["tuzla", false, 1], ["marina", false, 2], ["nairobi", false, 8], [null, true, 16], [null, false, 32]] as const).map(([branchId, companyWide, amount]) => ({ branchId, companyWide, amount, date: "2026-12-01", supplier: "Deneme", category: "gida" })),
     );
     await db.insert(s.notificationRecipients).values([
       { email: "firma@ornek.com", branchIds: [] },
       { email: "tuzla@ornek.com", branchIds: ["tuzla"] },
-      { email: "kenya@ornek.com", branchIds: ["links-road"] },
-      { email: "karisik@ornek.com", branchIds: ["tuzla", "links-road"] },
+      { email: "kenya@ornek.com", branchIds: ["nairobi"] },
+      { email: "karisik@ornek.com", branchIds: ["tuzla", "nairobi"] },
     ]);
     dal = await import("../src/server/auth/dal");
     tutucu = await import("../src/server/auth/istek-tutucusu");
@@ -156,14 +156,14 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
   const tutarlar = async (kosul: import("drizzle-orm").SQL | undefined) => (await db.select({ n: sql<number>`coalesce(sum(${s.expenseEntries.amount}), 0)`.mapWith(Number) }).from(s.expenseEntries).where(kosul))[0].n;
   const metin = (beklenen: string) => (e: Error) => {
     assert.equal(e.message, beklenen);
-    assert.doesNotMatch(e.message, /links|Links/, "başka şubenin adı ya da kimliği yazılmaz");
+    assert.doesNotMatch(e.message, /nairobi/i, "başka şubenin adı ya da kimliği yazılmaz");
     return true;
   };
 
   test("şube kütüğü: kapsamlı yöneticinin isteğinde yalnız onun şubeleri; kapıdan önce okunsa da; öbür hesaplarda ve istek dışında tamamı", async () => {
     const hepsi = (await kutuk.listBranches()).map((b) => b.id);
-    assert.ok(hepsi.includes("links-road") && hepsi.length === 4, "istek dışında süzülmez");
-    for (const [k, bekle] of [["n", ["tuzla", "marina", "online"]], ["iki", ["tuzla", "marina"]], ["l", ["links-road"]], ["genel", hepsi], ["ana", hepsi], ["mudur", hepsi]] as const) {
+    assert.ok(hepsi.includes("nairobi") && hepsi.length === 4, "istek dışında süzülmez");
+    for (const [k, bekle] of [["n", ["tuzla", "marina", "online"]], ["iki", ["tuzla", "marina"]], ["l", ["nairobi"]], ["genel", hepsi], ["ana", hepsi], ["mudur", hepsi]] as const) {
       assert.deepEqual(await olarak(k, null, async () => (await kutuk.listBranches()).map((b) => b.id)), bekle, k);
       // Sayfa kütüğü kapıdan önce okuyabilir: süzgeç oturumu kendisi sorar
       await signIn(k);
@@ -177,12 +177,12 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
     const N = kumeKapsami(["tuzla", "marina", "online"], true);
     const IKI = kumeKapsami(["tuzla", "marina"], false);
     const oku = (k: Key, cerez: string | null, adres?: string) => olarak(k, cerez, async () => [(await secim.branchScope(adres)).scope, await secim.currentBranchScope()]);
-    for (const c of [null, ALL_BRANCHES, "links-road", "yok", IKI]) assert.deepEqual(await oku("n", c), [N, N], `n · ${c}`);
+    for (const c of [null, ALL_BRANCHES, "nairobi", "yok", IKI]) assert.deepEqual(await oku("n", c), [N, N], `n · ${c}`);
     assert.deepEqual(await oku("n", "marina"), ["marina", "marina"]);
-    assert.equal((await oku("n", "marina", "links-road"))[0], N, "?sube= kümenin dışında: küme");
+    assert.equal((await oku("n", "marina", "nairobi"))[0], N, "?sube= kümenin dışında: küme");
     assert.deepEqual(await oku("iki", null), [IKI, IKI]);
-    for (const c of [null, ALL_BRANCHES, "tuzla", "links-road"]) assert.deepEqual(await oku("l", c), ["links-road", "links-road"], `l · ${c}`);
-    assert.deepEqual(await oku("genel", "links-road"), ["links-road", "links-road"]);
+    for (const c of [null, ALL_BRANCHES, "tuzla", "nairobi"]) assert.deepEqual(await oku("l", c), ["nairobi", "nairobi"], `l · ${c}`);
+    assert.deepEqual(await oku("genel", "nairobi"), ["nairobi", "nairobi"]);
     assert.deepEqual(await oku("genel", IKI), [ALL_BRANCHES, ALL_BRANCHES], "belirteç istemciden kabul edilmez");
     assert.deepEqual(await oku("mudur", "marina"), ["tuzla", "tuzla"]);
     // Durum: etiket, kilit, yazım şubesi
@@ -191,7 +191,7 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
       return [d.label, d.locked, d.writeId, await secim.currentWriteBranch(), (await secim.currentPhysicalBranch()).id];
     });
     assert.deepEqual(await durum("n"), ["Tümü", false, "tuzla", "tuzla", "tuzla"]);
-    assert.deepEqual(await durum("l"), ["Links Road", true, "links-road", "links-road", "links-road"]);
+    assert.deepEqual(await durum("l"), ["Nairobi", true, "nairobi", "nairobi", "nairobi"]);
     assert.deepEqual(await durum("genel"), ["Tümü", false, "tuzla", "tuzla", "tuzla"]);
   });
 
@@ -201,7 +201,7 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
       return subeEylemi.chooseBranchScope({ scope }).then((r) => ({ r, once, sonra: jar.get(BRANCH_COOKIE)?.value, k }));
     };
     await signIn("n");
-    for (const s_ of ["links-road", "yok", "kume:links-road"]) {
+    for (const s_ of ["nairobi", "yok", "kume:nairobi"]) {
       const { r, once, sonra } = await sec("n", s_);
       assert.deepEqual(r, { ok: false, error: KAPSAM_METINLERI.tr.SECIM }, s_);
       assert.equal(sonra, once);
@@ -210,9 +210,9 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
     assert.equal((await sec("n", ALL_BRANCHES)).sonra, ALL_BRANCHES);
     await signIn("l");
     assert.deepEqual((await sec("l", "tuzla")).r.ok, false);
-    assert.equal((await sec("l", "links-road")).sonra, "links-road");
+    assert.equal((await sec("l", "nairobi")).sonra, "nairobi");
     await signIn("genel");
-    assert.equal((await sec("genel", "links-road")).sonra, "links-road");
+    assert.equal((await sec("genel", "nairobi")).sonra, "nairobi");
   });
 
   test("kıskaç: argümanla \"hepsi\" ya da kümenin dışındaki şube gelse de koşul kümeyle kesişir; şubesiz satır yalnız işletme geneli onunsa", async () => {
@@ -223,7 +223,7 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
     });
     assert.deepEqual(await oku("n", ALL_BRANCHES), [7, 23, 23, 23]);
     assert.deepEqual(await oku("n", "tuzla"), [1, 17, 1, 17]);
-    assert.deepEqual(await oku("n", "links-road"), [0, 0, 0, 0]);
+    assert.deepEqual(await oku("n", "nairobi"), [0, 0, 0, 0]);
     assert.deepEqual(await oku("iki", ALL_BRANCHES), [3, 3, 3, 3]);
     assert.deepEqual(await oku("iki", "tuzla"), [1, 1, 1, 1], "işletme geneli onun değil: tek şubede de görünmez");
     assert.deepEqual(await oku("l", ALL_BRANCHES), [8, 8, 8, 8]);
@@ -231,7 +231,7 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
     // Kapsamsız: bugünkü değerler
     assert.deepEqual(await oku("genel", ALL_BRANCHES), [31, 31, 23, 23]);
     assert.deepEqual(await oku("genel", "tuzla"), [1, 17, 1, 17]);
-    assert.deepEqual(await oku("genel", "links-road"), [8, 24, 8, 8]);
+    assert.deepEqual(await oku("genel", "nairobi"), [8, 24, 8, 8]);
   });
 
   test("kıskaç: fatura ve bildirim adresi koşulları", async () => {
@@ -254,27 +254,27 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
   test("withBranchScope ve alan kipi: \"hepsi\" kümeye, kümenin dışındaki şube boş kümeye iner; firma kipi kümedir", async () => {
     const ver = (k: Key, scope: string) => olarak(k, null, () => secim.withBranchScope(scope, () => secim.currentBranchScope()));
     assert.deepEqual(kumeIdleri(await ver("n", ALL_BRANCHES)), ["tuzla", "marina", "online"]);
-    assert.deepEqual(kumeIdleri(await ver("n", "links-road")), []);
-    assert.equal(await ver("l", ALL_BRANCHES), "links-road");
+    assert.deepEqual(kumeIdleri(await ver("n", "nairobi")), []);
+    assert.equal(await ver("l", ALL_BRANCHES), "nairobi");
     assert.equal(await ver("genel", ALL_BRANCHES), ALL_BRANCHES);
     assert.equal(await ver("mudur", ALL_BRANCHES), "tuzla");
     const alan = (k: Key, cerez: string | null) => olarak(k, cerez, () => secim.withBranchView({ odemeler: "firma" }, () => secim.areaScope("odemeler")));
     assert.deepEqual(kumeIdleri(await alan("iki", "tuzla")), ["tuzla", "marina"]);
-    assert.equal(await alan("l", null), "links-road");
+    assert.equal(await alan("l", null), "nairobi");
     assert.equal(await alan("genel", "tuzla"), ALL_BRANCHES);
     const ortak = (k: Key, scope: string) => olarak(k, null, () => secim.sharedShownFor(scope));
-    assert.deepEqual([await ortak("n", ALL_BRANCHES), await ortak("iki", ALL_BRANCHES), await ortak("l", "links-road"), await ortak("genel", ALL_BRANCHES)], [true, false, false, true]);
+    assert.deepEqual([await ortak("n", ALL_BRANCHES), await ortak("iki", ALL_BRANCHES), await ortak("l", "nairobi"), await ortak("genel", ALL_BRANCHES)], [true, false, false, true]);
   });
 
   test("kimlikle açılan kayıt ve formun şubesi: kümenin dışında ret, metin şube adı taşımaz", async () => {
     const { YAZIM, KAYIT } = KAPSAM_METINLERI.tr;
     await olarak("n", null, async () => {
       const g = await secim.gorunurSubeler();
-      assert.deepEqual([g.subeler.map((b) => b.id), g.gizli, g.kilit], [["tuzla", "marina", "online"], ["links-road"], null], "gizli: izin listesinin tümleyeni");
-      assert.equal(await secim.staffBranchRefusal({ role: "admin" }, "links-road"), KAYIT);
+      assert.deepEqual([g.subeler.map((b) => b.id), g.gizli, g.kilit], [["tuzla", "marina", "online"], ["nairobi"], null], "gizli: izin listesinin tümleyeni");
+      assert.equal(await secim.staffBranchRefusal({ role: "admin" }, "nairobi"), KAYIT);
       assert.equal(await secim.staffBranchRefusal({ role: "admin" }, "yok"), KAYIT);
       for (const id of ["tuzla", null]) assert.equal(await secim.staffBranchRefusal({ role: "admin" }, id), null);
-      for (const raw of ["links-road", "yok"]) await assert.rejects(secim.formBranch(raw, "expense"), metin(YAZIM));
+      for (const raw of ["nairobi", "yok"]) await assert.rejects(secim.formBranch(raw, "expense"), metin(YAZIM));
       assert.equal(await secim.formBranch("isletme", "expense"), null);
       assert.equal(await secim.formBranch("marina", "till"), "marina");
       return null;
@@ -285,11 +285,11 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
       return null;
     });
     const en = await olarak("l", null, async () => [await secim.staffBranchRefusal({ role: "admin" }, "tuzla"), await secim.formBranch(null, "count"), await secim.currentExpenseBranch()]);
-    assert.deepEqual(en, [KAYIT, "links-road", "links-road"]);
+    assert.deepEqual(en, [KAYIT, "nairobi", "nairobi"]);
     await olarak("genel", null, async () => {
-      assert.equal(await secim.staffBranchRefusal({ role: "admin" }, "links-road"), null);
+      assert.equal(await secim.staffBranchRefusal({ role: "admin" }, "nairobi"), null);
       assert.deepEqual((await secim.gorunurSubeler()).gizli, []);
-      assert.equal(await secim.formBranch("links-road", "till"), "links-road");
+      assert.equal(await secim.formBranch("nairobi", "till"), "nairobi");
       return null;
     });
   });
@@ -312,7 +312,7 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
     await olarak("n", null, () =>
       bozuk("users", async () => {
         assert.deepEqual((await kutuk.listBranches()).map((b) => b.id), ["tuzla", "marina", "online"]);
-        await assert.rejects(secim.staffBranchRefusal({ role: "admin" }, "links-road"));
+        await assert.rejects(secim.staffBranchRefusal({ role: "admin" }, "nairobi"));
         await assert.rejects(secim.withBranchScope(ALL_BRANCHES, () => secim.currentBranchScope()));
         assert.equal(await tutarlar(secim.branchWhere(s.expenseEntries.branchId, ALL_BRANCHES)), 7);
       }),
@@ -325,8 +325,8 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
   test("dosya uçlarının kapsamı (adresKapsami): şube verilmediyse kümenin toplamı", async () => {
     const oku = (k: Key, raw: string | null) => olarak(k, null, async () => secim.adresKapsami(raw, raw ? await kutuk.listBranches() : []));
     const IKI = kumeKapsami(["tuzla", "marina"], false);
-    assert.deepEqual([await oku("iki", null), await oku("iki", "links-road"), await oku("iki", "marina")], [IKI, IKI, "marina"]);
-    assert.deepEqual([await oku("l", null), await oku("l", "tuzla")], ["links-road", "links-road"]);
-    assert.deepEqual([await oku("genel", null), await oku("genel", "links-road")], [ALL_BRANCHES, "links-road"]);
+    assert.deepEqual([await oku("iki", null), await oku("iki", "nairobi"), await oku("iki", "marina")], [IKI, IKI, "marina"]);
+    assert.deepEqual([await oku("l", null), await oku("l", "tuzla")], ["nairobi", "nairobi"]);
+    assert.deepEqual([await oku("genel", null), await oku("genel", "nairobi")], [ALL_BRANCHES, "nairobi"]);
   });
 });

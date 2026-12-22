@@ -10,8 +10,10 @@ import {
   type SayimDosyaSonucu,
   type SayimDosyasi,
 } from "@/lib/perakende/sayim-dosya";
-import { requireCan, type CurrentUser } from "@/server/auth/dal";
+import { requireCan } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
+import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
 import {
   SAYIM_DOSYA_ACILIS_DEGIL,
   SAYIM_DOSYA_ATLA,
@@ -25,7 +27,7 @@ import {
   sayimDosyasiOnizle,
   sayimDosyasiUygula,
 } from "@/server/perakende/sayim-dosya";
-import { BELGE_YOK, STOK_BASKA_SUBE, STOK_ONAY_YOK, STOK_SUBESIZ, STOK_TUMU, STOK_YETKI_YOK, type StokKisisi } from "@/server/perakende/stok-belgesi";
+import { BELGE_YOK, STOK_BASKA_SUBE, STOK_ONAY_YOK, STOK_SUBESIZ, STOK_TUMU, STOK_YETKI_YOK } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 
 /**
@@ -59,10 +61,6 @@ const KODLAR: ReadonlyMap<string, SayimDosyaHataKodu> = new Map([
   [STOK_TUMU, "belge_yok"],
 ]);
 
-function kisiOf(me: CurrentUser): StokKisisi {
-  return { id: me.id, name: me.name, role: me.role, branchId: me.branchId ?? null };
-}
-
 async function sarmala<T>(f: () => Promise<T>): Promise<Sonuc<T>> {
   try {
     return { ok: true, deger: await f() };
@@ -89,13 +87,15 @@ function dosyaOf(form: unknown): File | null {
  * döner; öbür dosya hataları da yanıtın içinde (`tur: "dosya_hatasi"`)
  */
 export async function magazaSayimDosyasiOnizle(subeId: string, belgeId: number, form: FormData): Promise<Sonuc<SayimDosyaOnizlemeSonucu>> {
-  const me = await requireCan("stok.onay");
-  if (typeof subeId !== "string" || !kimlikMi(belgeId)) return hata("belge_yok", BELGE_YOK);
-  const f = dosyaOf(form);
-  if (!f) return hata("dosya_secin", SAYIM_DOSYA_SECIN);
-  if (f.size > ICE_DOSYA_EN_COK) return { ok: true, deger: { tur: "dosya_hatasi", dosyaAdi: sayimDosyaAdi(f.name), hatalar: [sayimSorunu("dosya_cok_buyuk")] } };
-  const bayt = new Uint8Array(await f.arrayBuffer());
-  return sarmala(() => sayimDosyasiOnizle(kisiOf(me), subeId, belgeId, { ad: f.name, bayt }, getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    if (typeof subeId !== "string" || !kimlikMi(belgeId)) return hata("belge_yok", BELGE_YOK);
+    const f = dosyaOf(form);
+    if (!f) return hata("dosya_secin", SAYIM_DOSYA_SECIN);
+    if (f.size > ICE_DOSYA_EN_COK) return { ok: true, deger: { tur: "dosya_hatasi", dosyaAdi: sayimDosyaAdi(f.name), hatalar: [sayimSorunu("dosya_cok_buyuk")] } };
+    const bayt = new Uint8Array(await f.arrayBuffer());
+    return sarmala(() => sayimDosyasiOnizle(kisiOf(me), subeId, belgeId, { ad: f.name, bayt }, getDb()));
+  });
 }
 
 /**
@@ -103,28 +103,34 @@ export async function magazaSayimDosyasiOnizle(subeId: string, belgeId: number, 
  * hatalı satır varken verilmezse yazılmaz). Sayım ya da dosya arada değiştiyse hiçbir şey yazılmaz ("degisti")
  */
 export async function magazaSayimDosyasiYukle(subeId: string, belgeId: number, form: FormData): Promise<Sonuc<SayimDosyaSonucu>> {
-  const me = await requireCan("stok.onay");
-  if (typeof subeId !== "string" || !kimlikMi(belgeId)) return hata("belge_yok", BELGE_YOK);
-  const f = dosyaOf(form);
-  if (!f) return hata("dosya_secin", SAYIM_DOSYA_SECIN);
-  if (f.size > ICE_DOSYA_EN_COK) return hata("degisti", SAYIM_DOSYA_DEGISTI);
-  const ozet = form.get("ozet");
-  const atla = form.get("atla") === "1";
-  const bayt = new Uint8Array(await f.arrayBuffer());
-  return sarmala(() => sayimDosyasiUygula(kisiOf(me), subeId, belgeId, { ad: f.name, bayt }, { ozet: typeof ozet === "string" ? ozet : null, atla }, getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    if (typeof subeId !== "string" || !kimlikMi(belgeId)) return hata("belge_yok", BELGE_YOK);
+    const f = dosyaOf(form);
+    if (!f) return hata("dosya_secin", SAYIM_DOSYA_SECIN);
+    if (f.size > ICE_DOSYA_EN_COK) return hata("degisti", SAYIM_DOSYA_DEGISTI);
+    const ozet = form.get("ozet");
+    const atla = form.get("atla") === "1";
+    const bayt = new Uint8Array(await f.arrayBuffer());
+    return sarmala(() => sayimDosyasiUygula(kisiOf(me), subeId, belgeId, { ad: f.name, bayt }, { ozet: typeof ozet === "string" ? ozet : null, atla }, getDb()));
+  });
 }
 
 /** Bu sayıma yüklenmiş dosyalar (yazım yok) */
 export async function magazaSayimDosyalari(subeId: string, belgeId: number): Promise<Sonuc<SayimDosyasi[]>> {
-  const me = await requireCan("stok.onay");
-  if (typeof subeId !== "string" || !kimlikMi(belgeId)) return hata("belge_yok", BELGE_YOK);
-  return sarmala(() => sayimDosyalari(kisiOf(me), subeId, belgeId, getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    if (typeof subeId !== "string" || !kimlikMi(belgeId)) return hata("belge_yok", BELGE_YOK);
+    return sarmala(() => sayimDosyalari(kisiOf(me), subeId, belgeId, getDb()));
+  });
 }
 
 /** Dosyayı geri alır ("Undo this file"): `cihaz` listedeki dosyanın anahtarı; ikinci geri alma etkisiz */
 export async function magazaSayimDosyasiniGeriAl(subeId: string, belgeId: number, cihaz: string): Promise<Sonuc<SayimDosyaGeriAlma>> {
-  const me = await requireCan("stok.onay");
-  if (typeof subeId !== "string" || !kimlikMi(belgeId)) return hata("belge_yok", BELGE_YOK);
-  if (typeof cihaz !== "string") return hata("dosya_yok", SAYIM_DOSYA_YOK);
-  return sarmala(() => sayimDosyasiniGeriAl(kisiOf(me), subeId, belgeId, cihaz, getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    if (typeof subeId !== "string" || !kimlikMi(belgeId)) return hata("belge_yok", BELGE_YOK);
+    if (typeof cihaz !== "string") return hata("dosya_yok", SAYIM_DOSYA_YOK);
+    return sarmala(() => sayimDosyasiniGeriAl(kisiOf(me), subeId, belgeId, cihaz, getDb()));
+  });
 }

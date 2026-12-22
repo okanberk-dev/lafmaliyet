@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { BELGE_TURLERI } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import {
@@ -39,8 +40,10 @@ const zSubeId = z.string({ message: "Şube seçin" }).min(1, { message: "Şube s
 
 /** Yeni sayım, mal kabul ya da stok çıkışı (şube istemciden; kişinin şubesiyle denetlenir) */
 export async function stokBelgesiAc(subeId: string, girdi: unknown) {
-  const me = await requireCan("stok.say");
-  return attempt(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb()));
+  });
 }
 
 /**
@@ -48,12 +51,14 @@ export async function stokBelgesiAc(subeId: string, girdi: unknown) {
  * okutması yetkiliye telefon bildirimi olur (KP-53; işlemden sonra, src/server/notify/magaza-belge-push.ts)
  */
 export async function stokOkutmalariGonder(belgeId: number, gonderim: unknown) {
-  const me = await requireCan("stok.say");
-  return attempt(async () => {
-    const id = zBelgeId.parse(belgeId);
-    const r = await okutmalariYaz(me, id, gonderim as Parameters<typeof okutmalariYaz>[2], getDb());
-    okutmaSonrasiBildir(me, id, r);
-    return r;
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(async () => {
+      const id = zBelgeId.parse(belgeId);
+      const r = await okutmalariYaz(me, id, gonderim as Parameters<typeof okutmalariYaz>[2], getDb());
+      okutmaSonrasiBildir(me, id, r);
+      return r;
+    });
   });
 }
 
@@ -72,14 +77,18 @@ const zDuzeltme = z
 
 /** Elle adet düzeltmesi: eski okutma geri alınır, yeni adet yeni okutma olarak yazılır */
 export async function stokAdetDuzelt(belgeId: number, girdi: unknown) {
-  const me = await requireCan("stok.say");
-  return attempt(() => adetDuzelt(me, zBelgeId.parse(belgeId), zDuzeltme.parse(girdi), getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => adetDuzelt(me, zBelgeId.parse(belgeId), zDuzeltme.parse(girdi), getDb()));
+  });
 }
 
 /** Sayımı bitir: kasaya gider, fark kasada hesaplanır */
 export async function stokSayiminiBitir(belgeId: number, surum?: number | null) {
-  const me = await requireCan("stok.say");
-  return attempt(() => sayimiBitir(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => sayimiBitir(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  });
 }
 
 /**
@@ -87,32 +96,42 @@ export async function stokSayiminiBitir(belgeId: number, surum?: number | null) 
  * (KP-49): belge o arada değiştiyse "Belge değişti, yeniden yükleyin"
  */
 export async function stokBelgesiniTamamla(belgeId: number, surum?: number | null) {
-  const me = await requireCan("stok.say");
-  return attempt(() => belgeyiTamamla(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => belgeyiTamamla(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  });
 }
 
 /** Bitirilmiş sayımı yeniden okutmaya aç */
 export async function stokSaymayaDevam(belgeId: number, surum?: number | null) {
-  const me = await requireCan("stok.onay");
-  return attempt(() => saymayaDevam(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => saymayaDevam(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  });
 }
 
 /** Sayımı onayla: sayılmayanlar kararı zorunlu ("degistirme" ya da "sifirla") */
 export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null }) {
-  const me = await requireCan("stok.onay");
-  return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum) }, getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum) }, getDb()));
+  });
 }
 
 /** Onaydan önce iptal (nedeni zorunlu) */
 export async function stokBelgesiniIptalEt(belgeId: number, neden: string, surum?: number | null) {
-  const me = await requireCan("stok.onay");
-  return attempt(() => belgeyiIptalEt(me, zBelgeId.parse(belgeId), neden, getDb(), zSurum.parse(surum)));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => belgeyiIptalEt(me, zBelgeId.parse(belgeId), neden, getDb(), zSurum.parse(surum)));
+  });
 }
 
 /** Onaylı ama kasada uygulanmamış belgeyi geri çek (nedeni zorunlu) */
 export async function stokBelgesiniGeriCek(belgeId: number, neden: string, surum?: number | null) {
-  const me = await requireCan("stok.onay");
-  return attempt(() => belgeyiGeriCek(me, zBelgeId.parse(belgeId), neden, getDb(), zSurum.parse(surum)));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => belgeyiGeriCek(me, zBelgeId.parse(belgeId), neden, getDb(), zSurum.parse(surum)));
+  });
 }
 
 const zListe = z
@@ -126,14 +145,18 @@ const zListe = z
 
 /** Şubenin belgeleri (yeniden eskiye) */
 export async function stokBelgeleriniListele(subeId: string, secenek: unknown = {}) {
-  const me = await requireCan("stok.say");
-  return attempt(() => belgeleriListele(me, zSubeId.parse(subeId), zListe.parse(secenek ?? {}), getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => belgeleriListele(me, zSubeId.parse(subeId), zListe.parse(secenek ?? {}), getDb()));
+  });
 }
 
 /** Tek belge (kör sayım: beklenen ve fark yalnız yetkilinin yanıtında) */
 export async function stokBelgesiniGetir(belgeId: number) {
-  const me = await requireCan("stok.say");
-  return attempt(() => belgeGetir(me, zBelgeId.parse(belgeId), getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => belgeGetir(me, zBelgeId.parse(belgeId), getDb()));
+  });
 }
 
 /**
@@ -141,8 +164,10 @@ export async function stokBelgesiniGetir(belgeId: number) {
  * bekleyen. Sayan da görür: beklenen ve fark yok (kör sayım)
  */
 export async function stokSayimCihazlari(belgeId: number, subeId: string) {
-  const me = await requireCan("stok.say");
-  return attempt(() => sayimCihazlari(me, zBelgeId.parse(belgeId), zSubeId.parse(subeId), getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => sayimCihazlari(me, zBelgeId.parse(belgeId), zSubeId.parse(subeId), getDb()));
+  });
 }
 
 /**
@@ -150,12 +175,16 @@ export async function stokSayimCihazlari(belgeId: number, subeId: string) {
  * ürün ve adet, Tamamla'yı durduranlar. Stok ve kasa bakiyesi yok
  */
 export async function stokTamamlamaOnizlemesi(belgeId: number, subeId: string) {
-  const me = await requireCan("stok.say");
-  return attempt(() => tamamlamaOnizlemesi(me, zBelgeId.parse(belgeId), zSubeId.parse(subeId), getDb()));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => tamamlamaOnizlemesi(me, zBelgeId.parse(belgeId), zSubeId.parse(subeId), getDb()));
+  });
 }
 
 /** Aynı belge numarasıyla açılmış öbür mal kabuller (uyarı; engellemez). `haric`: açık belgenin kendisi */
 export async function stokAyniBelgeNo(subeId: string, no: string, haric?: number | null) {
-  const me = await requireCan("stok.say");
-  return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string().max(200).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string().max(200).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
+  });
 }

@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { UrunDuzenlemeGirdisi, UrunOlusturmaGirdisi } from "@/lib/perakende/katalog";
-import { requireCan, type CurrentUser } from "@/server/auth/dal";
+import { requireCan } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
 import {
   koduylaBul,
@@ -16,11 +17,11 @@ import {
   urunGuncelle,
   urunOlustur,
   type KatalogDurumu,
-  type KatalogKisisi,
   type TopluOnizleme,
   type TopluSecim,
   type TopluUygulama,
 } from "@/server/perakende/katalog";
+import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
 import { urunBul, urunKarti, type UrunKarti } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
 
@@ -35,10 +36,6 @@ import { UserError } from "@/server/user-error";
  */
 
 export type EylemHatasi = { ok: false; kod: "genel" | "degisti"; metin: string };
-
-function kisiOf(me: CurrentUser): KatalogKisisi {
-  return { id: me.id, name: me.name, role: me.role, branchId: me.branchId ?? null };
-}
 
 async function sarmala<T>(f: () => Promise<T>): Promise<{ ok: true; deger: T } | EylemHatasi> {
   try {
@@ -61,30 +58,34 @@ export type UrunKayitSonucu = { ok: true; id: number; rev: number; uyarilar: str
  * Alış maliyeti yalnız yöneticinin formunda; başka rol gönderirse veri katmanı reddeder
  */
 export async function magazaUrunuKaydet(subeId: string, girdi: { id?: number | null; rev?: number | null; alanlar: unknown }): Promise<UrunKayitSonucu> {
-  const me = await requireCan("katalog.yonet");
-  if (typeof subeId !== "string" || !girdi || typeof girdi !== "object" || !girdi.alanlar || typeof girdi.alanlar !== "object") return { ok: false, kod: "genel", metin: "Ürün bilgisi geçersiz" };
-  const kisi = kisiOf(me);
-  const db = getDb();
-  const r = await sarmala(() =>
-    girdi.id != null
-      ? urunGuncelle(kisi, subeId, Number(girdi.id), girdi.alanlar as UrunDuzenlemeGirdisi, db, { beklenenRev: typeof girdi.rev === "number" ? girdi.rev : null })
-      : urunOlustur(kisi, subeId, girdi.alanlar as UrunOlusturmaGirdisi, db),
-  );
-  if (!r.ok) return r;
-  yenile(r.deger.urun.id);
-  return { ok: true, id: r.deger.urun.id, rev: r.deger.urun.rev, uyarilar: r.deger.uyarilar };
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    if (typeof subeId !== "string" || !girdi || typeof girdi !== "object" || !girdi.alanlar || typeof girdi.alanlar !== "object") return { ok: false, kod: "genel", metin: "Ürün bilgisi geçersiz" };
+    const kisi = kisiOf(me);
+    const db = getDb();
+    const r = await sarmala(() =>
+      girdi.id != null
+        ? urunGuncelle(kisi, subeId, Number(girdi.id), girdi.alanlar as UrunDuzenlemeGirdisi, db, { beklenenRev: typeof girdi.rev === "number" ? girdi.rev : null })
+        : urunOlustur(kisi, subeId, girdi.alanlar as UrunOlusturmaGirdisi, db),
+    );
+    if (!r.ok) return r;
+    yenile(r.deger.urun.id);
+    return { ok: true, id: r.deger.urun.id, rev: r.deger.urun.rev, uyarilar: r.deger.uyarilar };
+  });
 }
 
 export type ArsivSonucu = { ok: true; rev: number; arsivde: boolean } | EylemHatasi;
 
 /** Arşivle ya da arşivden al (onay penceresinden; ürünün açıldığı `rev` ile) */
 export async function magazaUrunuArsivle(subeId: string, id: number, arsiv: boolean, rev: number | null): Promise<ArsivSonucu> {
-  const me = await requireCan("katalog.yonet");
-  if (typeof subeId !== "string" || typeof arsiv !== "boolean") return { ok: false, kod: "genel", metin: "Ürün bilgisi geçersiz" };
-  const r = await sarmala(() => urunArsivle(kisiOf(me), subeId, Number(id), arsiv, getDb(), { beklenenRev: typeof rev === "number" ? rev : null }));
-  if (!r.ok) return r;
-  yenile(r.deger.id);
-  return { ok: true, rev: r.deger.rev, arsivde: !!r.deger.arsivlendi };
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    if (typeof subeId !== "string" || typeof arsiv !== "boolean") return { ok: false, kod: "genel", metin: "Ürün bilgisi geçersiz" };
+    const r = await sarmala(() => urunArsivle(kisiOf(me), subeId, Number(id), arsiv, getDb(), { beklenenRev: typeof rev === "number" ? rev : null }));
+    if (!r.ok) return r;
+    yenile(r.deger.id);
+    return { ok: true, rev: r.deger.rev, arsivde: !!r.deger.arsivlendi };
+  });
 }
 
 /**
@@ -92,9 +93,11 @@ export async function magazaUrunuArsivle(subeId: string, id: number, arsiv: bool
  * burada doğrudan açmaz: listede başıyla aranır ("MC-01" MC-010 ve MC-011'i de getirir). Ürün bul'da stok kodu da açar
  */
 export async function magazaUrununuAc(subeId: string, kod: string): Promise<{ ok: true; id: number | null } | EylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  const r = await sarmala(() => koduylaBul(kisiOf(me), String(subeId), String(kod ?? ""), getDb(), ["katalog.yonet"], { yalnizBarkod: true }));
-  return r.ok ? { ok: true, id: r.deger?.id ?? null } : r;
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    const r = await sarmala(() => koduylaBul(kisiOf(me), String(subeId), String(kod ?? ""), getDb(), ["katalog.yonet"], { yalnizBarkod: true }));
+    return r.ok ? { ok: true, id: r.deger?.id ?? null } : r;
+  });
 }
 
 /** Toplu işlemin seçimi (istemciden): seçilen kimlikler ya da süzgecin tamamı; şekil veri katmanında yeniden denetlenir */
@@ -117,20 +120,24 @@ function secimOku(secim: unknown): TopluSecim | null {
 
 /** Toplu işlemin önizlemesi (yazım yok) */
 export async function magazaTopluOnizle(subeId: string, secim: unknown, islem: unknown): Promise<{ ok: true; onizleme: TopluOnizleme } | EylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  const s = secimOku(secim);
-  if (!s) return { ok: false, kod: "genel", metin: "Toplu işlem için ürün seçin" };
-  const r = await sarmala(() => topluOnizle(kisiOf(me), String(subeId), s, islem, getDb()));
-  return r.ok ? { ok: true, onizleme: r.deger } : r;
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    const s = secimOku(secim);
+    if (!s) return { ok: false, kod: "genel", metin: "Toplu işlem için ürün seçin" };
+    const r = await sarmala(() => topluOnizle(kisiOf(me), String(subeId), s, islem, getDb()));
+    return r.ok ? { ok: true, onizleme: r.deger } : r;
+  });
 }
 
 /** Toplu işlemi uygular: önizlemenin hedefi ([kimlik, rev]); arada değişen ürün atlanır ve bildirilir */
 export async function magazaTopluUygula(subeId: string, islem: unknown, hedef: unknown): Promise<{ ok: true; sonuc: TopluUygulama } | EylemHatasi> {
-  const me = await requireCan("katalog.yonet");
-  const r = await sarmala(() => topluUygula(kisiOf(me), String(subeId), islem, hedef, getDb()));
-  if (!r.ok) return r;
-  if (r.deger.uygulanan > 0) yenile();
-  return { ok: true, sonuc: r.deger };
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    const r = await sarmala(() => topluUygula(kisiOf(me), String(subeId), islem, hedef, getDb()));
+    if (!r.ok) return r;
+    if (r.deger.uygulanan > 0) yenile();
+    return { ok: true, sonuc: r.deger };
+  });
 }
 
 export type KdvKayitSonucu = { ok: true; degisti: boolean; varsayilan: string | null } | EylemHatasi;
@@ -141,14 +148,16 @@ export type KdvKayitSonucu = { ok: true; degisti: boolean; varsayilan: string | 
  * katmanında tek işlemde (magazaKdvYaz)
  */
 export async function magazaKdvKaydet(subeId: string, kod: string | null): Promise<KdvKayitSonucu> {
-  const me = await requireCan("katalog.yonet");
-  const r = await sarmala(() => magazaKdvYaz(kisiOf(me), String(subeId), kod, getDb()));
-  if (!r.ok) return r;
-  if (r.deger.degisti) {
-    yenile();
-    revalidatePath(`/panel/subeler/${encodeURIComponent(String(subeId))}`);
-  }
-  return { ok: true, degisti: r.deger.degisti, varsayilan: r.deger.varsayilan };
+  return tutucuyla(async () => {
+    const me = await requireCan("katalog.yonet", "sube");
+    const r = await sarmala(() => magazaKdvYaz(kisiOf(me), String(subeId), kod, getDb()));
+    if (!r.ok) return r;
+    if (r.deger.degisti) {
+      yenile();
+      revalidatePath(`/panel/subeler/${encodeURIComponent(String(subeId))}`);
+    }
+    return { ok: true, degisti: r.deger.degisti, varsayilan: r.deger.varsayilan };
+  });
 }
 
 export type UrunBulSonucu = { ok: true; kart: UrunKarti | null } | EylemHatasi;
@@ -158,14 +167,18 @@ export type UrunBulSonucu = { ok: true; kart: UrunKarti | null } | EylemHatasi;
  * sayımda yetkisiz kişinin yanıtında adet yok). Kapı `stok.say` (personel, müdür, yönetici: katalog.yonet'in rollerini de kapsar)
  */
 export async function magazaUrunBul(subeId: string, kod: string): Promise<UrunBulSonucu> {
-  const me = await requireCan("stok.say");
-  const r = await sarmala(() => urunBul(kisiOf(me), String(subeId), String(kod ?? ""), getDb()));
-  return r.ok ? { ok: true, kart: r.deger } : r;
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    const r = await sarmala(() => urunBul(kisiOf(me), String(subeId), String(kod ?? ""), getDb()));
+    return r.ok ? { ok: true, kart: r.deger } : r;
+  });
 }
 
 /** Ürün bul'da çeşide ya da son okutulana dokunmak: kimlikle kart */
 export async function magazaUrunKarti(subeId: string, id: number): Promise<UrunBulSonucu> {
-  const me = await requireCan("stok.say");
-  const r = await sarmala(() => urunKarti(kisiOf(me), String(subeId), Number(id), getDb()));
-  return r.ok ? { ok: true, kart: r.deger } : r;
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    const r = await sarmala(() => urunKarti(kisiOf(me), String(subeId), Number(id), getDb()));
+    return r.ok ? { ok: true, kart: r.deger } : r;
+  });
 }

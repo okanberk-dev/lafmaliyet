@@ -238,7 +238,7 @@ function eylemKapilari(): Map<string, Capability> {
   for (const f of EYLEM_DOSYALARI) {
     const kaynak = read(f);
     assert.match(kaynak, /^"use server";/m, `${f}: sunucu eylemi dosyası`);
-    for (const m of kaynak.matchAll(/export async function (\w+)\([^]*?\{\n\s+const me = await requireCan\("([\w.]+)"\);/g)) out.set(m[1], m[2] as Capability);
+    for (const m of kaynak.matchAll(/export async function (\w+)\([^]*?\{\n\s+return tutucuyla\(async \(\) => \{\n\s+const me = await requireCan\("([\w.]+)", "sube"\);/g)) out.set(m[1], m[2] as Capability);
     const ihrac = [...kaynak.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]);
     for (const ad of ihrac) assert.ok(out.has(ad), `${f} › ${ad}: ilk satırı requireCan değil`);
   }
@@ -274,7 +274,7 @@ test("kaynak: her mağaza sunucu eylemi tabloda; requireCan satırın yeteneğin
   assert.equal(satirOf("beklenen").yetenek?.[0], "stok.onay");
   assert.match(veri, /if \(d\.tur === "sayim" && d\.acilis && !beklenenGorur\(kisi\.role\)\) throw new UserError\(ACILIS_YETKI_YOK\);/, "açılış sayımı stok.onay");
   assert.equal(satirOf("acilis").yetenek?.[0], "stok.onay");
-  assert.match(read("src/server/perakende/katalog.ts"), /export function maliyetGorur\(role: Role \| null \| undefined\): boolean \{\n\s+return isAdmin\(role\);/, "alış maliyeti yalnız yönetici");
+  assert.match(read("src/server/perakende/katalog.ts"), /export function maliyetGorur\(role: Role \| null \| undefined\): boolean \{\n\s+(?:\/\/[^\n]*\n\s+)?return isAdmin\(role\);/, "alış maliyeti yalnız yönetici");
   assert.equal(satirOf("maliyet").yalnizYonetici, true);
 });
 

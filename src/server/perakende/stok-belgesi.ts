@@ -77,6 +77,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { maliyetGorur } from "./katalog";
+import { magazayiGorur, type MagazaKisisi } from "./kisi";
 import { kasayaSigmaz } from "./stok-kasa-cikti";
 
 /**
@@ -106,14 +107,8 @@ export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export type Exec = DB | Tx;
 export type Belge = typeof s.magazaStokBelgeleri.$inferSelect;
 
-/** Belgeye erişen kişi: oturumun kullanıcısı (src/server/auth/dal.ts CurrentUser) */
-export interface StokKisisi {
-  id: number;
-  name: string;
-  role: Role;
-  /** Müdürün ve personelin şubesi; yöneticide boş */
-  branchId?: string | null;
-}
+/** Belgeye erişen kişi: oturumun kullanıcısı (src/server/perakende/kisi.ts) */
+export type StokKisisi = MagazaKisisi;
 
 // ---------------------------------------------------------------- Metinler (kullanıcıya gider)
 
@@ -161,6 +156,7 @@ function kimlikGecerli(id: unknown): id is number {
 export function kisiKapisi(kisi: StokKisisi, cap: Capability): void {
   if (!can(kisi.role, "stok.say")) throw new UserError(STOK_YETKI_YOK);
   if (!can(kisi.role, cap)) throw new UserError(STOK_ONAY_YOK);
+  // yönetici-kapsamı: muaf şubesiz personelin kuralı; sınırlı yöneticinin hep açık şubesi var (oturum)
   if (!isAdmin(kisi.role) && !kisi.branchId) throw new UserError(STOK_SUBESIZ);
 }
 
@@ -176,11 +172,11 @@ async function subeOku(db: Exec, id: string): Promise<StokSubesi | null> {
   return b ?? null;
 }
 
-/** Şube kapısı (açma ve liste): "Tümü" ve geçersiz kimlik red, müdür ve personel yalnız kendi şubesi */
+/** Şube kapısı (açma ve liste): "Tümü" ve geçersiz kimlik red, müdür ve personel yalnız kendi şubesi, sınırlı yönetici şubeleri */
 export async function subeKapisi(db: Exec, kisi: StokKisisi, subeId: unknown, yazim: boolean): Promise<StokSubesi> {
   if (!subeId || (typeof subeId === "string" && tumuMu(subeId))) throw new UserError(STOK_TUMU);
   if (typeof subeId !== "string" || denetimKarakteriVar(subeId) || subeId.length > 64) throw new UserError(SUBE_YOK);
-  if (!isAdmin(kisi.role) && kisi.branchId !== subeId) throw new UserError(STOK_BASKA_SUBE);
+  if (!magazayiGorur(kisi, subeId)) throw new UserError(STOK_BASKA_SUBE);
   const sube = await subeOku(db, subeId);
   if (!sube) throw new UserError(SUBE_YOK);
   subeKurali(sube, yazim);
@@ -188,14 +184,14 @@ export async function subeKapisi(db: Exec, kisi: StokKisisi, subeId: unknown, ya
 }
 
 /**
- * Belge kapısı: belgeyi okur, şubeyi BELGEDEN alır. Müdür ve personel başka şubenin belgesini kimliğiyle de alamaz: yanıt
- * belgesi hiç olmayanla aynı ("Belge bulunamadı")
+ * Belge kapısı: belgeyi okur, şubeyi BELGEDEN alır. Müdür, personel ve şubelerle sınırlı yönetici başka şubenin belgesini
+ * kimliğiyle de alamaz: yanıt belgesi hiç olmayanla aynı ("Belge bulunamadı")
  */
 export async function belgeKapisi(db: Exec, kisi: StokKisisi, belgeId: unknown, yazim: boolean): Promise<{ belge: Belge; sube: StokSubesi }> {
   if (!kimlikGecerli(belgeId)) throw new UserError(BELGE_YOK);
   const [belge] = await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, belgeId));
   if (!belge) throw new UserError(BELGE_YOK);
-  if (!isAdmin(kisi.role) && kisi.branchId !== belge.branchId) throw new UserError(BELGE_YOK);
+  if (!magazayiGorur(kisi, belge.branchId)) throw new UserError(BELGE_YOK);
   const sube = await subeOku(db, belge.branchId);
   if (!sube) throw new UserError(BELGE_YOK);
   subeKurali(sube, yazim);

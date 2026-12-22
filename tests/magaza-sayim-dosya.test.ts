@@ -826,7 +826,7 @@ test("saf katman: sunucuya, veritabanına ve Next'e bağlı değil; eylemler req
   for (const ad of eylemler) {
     const govde = eylem.slice(eylem.indexOf(`export async function ${ad}`));
     const ilk = govde.slice(0, govde.indexOf("\n}\n"));
-    assert.match(ilk, /await requireCan\("stok\.onay"\)/, `${ad}: requireCan("stok.onay")`);
+    assert.match(ilk, /await requireCan\("stok\.onay", "sube"\)/, `${ad}: requireCan("stok.onay")`);
   }
   assert.match(eylem, /ICE_DOSYA_EN_COK/, "4 MB sınırı eylemde");
   assert.match(eylem, /form\.get\("dosya"\)/, 'FormData "dosya" alanı');
@@ -901,7 +901,7 @@ test("yol: sayımın altında; menüye, alt menüye, palete ve Yardım'a girmez;
   assert.equal(canOpen("staff", sayimDosyaYolu(7)), true, "proxy personeli sokar");
   const sayfa = read("src/app/panel/magaza/sayim/[id]/dosya/page.tsx");
   assert.match(sayfa, /magazaKapisi\("stok\.onay"\)/, "sayfanın kapısı stok.onay");
-  assert.match(read("src/app/panel/magaza/sayim/kapi.tsx"), /requireCan\(yetenek\)/, "kapı requireCan ile");
+  assert.match(read("src/app/panel/magaza/sayim/kapi.tsx"), /requireCan\(yetenek, "sube"\)/, "kapı requireCan ile");
 });
 
 test("sayfa: yalnız açılış sayımı, yükleme yalnız sayım sürerken; sekme başlığı şubenin dilinde; ekrana kör sayım verisi gitmez", () => {

@@ -51,31 +51,51 @@ export function sayfaYolu(file: string): string {
     .join("/");
 }
 
-/** Sınıflı kapısı olan panel sayfaları: yol → sınıf (sayfa dosyasında sınıflı requireUser/requireAdmin/requireCan) */
+/**
+ * Mağaza sayfalarının ortak kapısı: `magazaKapisi` (ve onu çağıran `urunKapisi`) yeteneği değişkenle, sınıfı burada yazılı
+ * verir (src/app/panel/magaza/sayim/kapi.tsx). Sınıf kapının kaynağından okunur
+ */
+function magazaKapisininSinifi(root: string): string | undefined {
+  return /export async function magazaKapisi\([^]*?\brequireCan\(yetenek, "(\w+)"\)/.exec(readFileSync(join(root, "src/app/panel/magaza/sayim/kapi.tsx"), "utf8"))?.[1];
+}
+
+/** Sayfa mağaza kapısından mı geçiyor: kendisi ya da çizdiği ortak fiş ekranı (src/app/panel/magaza/_fis) */
+function magazaKapisindan(root: string, metin: string): boolean {
+  const fis = /from "(?:\.\.\/)+_fis\/(\w+)"/.exec(metin);
+  return /\b(?:magazaKapisi|urunKapisi)\(/.test(fis ? readFileSync(join(root, `src/app/panel/magaza/_fis/${fis[1]}.tsx`), "utf8") : metin);
+}
+
+/** Sınıflı kapısı olan panel sayfaları: yol → sınıf (sayfa dosyasında sınıflı requireUser/requireAdmin/requireCan ya da mağaza kapısı) */
 export function sinifliSayfalar(root: string): Record<string, string> {
   const out: Record<string, string> = {};
+  const magaza = magazaKapisininSinifi(root);
   for (const f of dosyalar(root, "src/app/panel").filter((x) => x.endsWith("/page.tsx"))) {
-    const m = /\brequire(?:User|Admin)\("(\w+)"\)|\brequireCan\("[\w.]+",\s*"(\w+)"\)|\brequireRoleSinif\("(\w+)"/.exec(readFileSync(join(root, f), "utf8"));
+    const metin = readFileSync(join(root, f), "utf8");
+    const m = /\brequire(?:User|Admin)\("(\w+)"\)|\brequireCan\("[\w.]+",\s*"(\w+)"\)|\brequireRoleSinif\("(\w+)"/.exec(metin);
     if (m) out[sayfaYolu(f)] = m[1] ?? m[2] ?? m[3]!;
+    else if (magaza && magazaKapisindan(root, metin)) out[sayfaYolu(f)] = magaza;
   }
   return out;
 }
 
 const METODLAR = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 /**
- * Oturumu doğrudan okuyan rota modülleri. Yardımcıdan okuyanlar (asistan, sesli asistan, telefonla sayım) oturumu kendi
- * tutucusuyla okur ve kapsamlı yöneticiyi orada durdurur; ona açılan dilim ucu sarar
+ * Oturumu doğrudan okuyan rota modülleri ve oturumu yardımcısında okuyan telefonla sayım uçları. Öbür yardımcıdan okuyanlar
+ * (asistan, sesli asistan) oturumu kendi tutucusuyla okur ve kapsamlı yöneticiyi orada durdurur
  */
 const OTURUM_OKUYAN = /from "@\/server\/auth\/dal"/;
+const YARDIMCIDAN_OKUYAN = /from "@\/server\/perakende\/sayim-telefon"/;
 
 /** T11: oturum okuyan rotalarda sarılmamış işleyiciler ("dosya#METOD") */
 export function sarilmamisRotalar(root: string): string[] {
   const out: string[] = [];
   for (const f of dosyalar(root, "src/app").filter((x) => x.endsWith("/route.ts"))) {
     const metin = readFileSync(join(root, f), "utf8");
-    if (!OTURUM_OKUYAN.test(metin)) continue;
-    // Yönetim konsolu yalnız konsol oturumunu okur (getYonetimUser): panel oturumu yok
-    if (!/getCurrentUser|require(User|Admin|Can|Role|SignedIn)\(/.test(metin)) continue;
+    if (!YARDIMCIDAN_OKUYAN.test(metin)) {
+      if (!OTURUM_OKUYAN.test(metin)) continue;
+      // Yönetim konsolu yalnız konsol oturumunu okur (getYonetimUser): panel oturumu yok
+      if (!/getCurrentUser|require(User|Admin|Can|Role|SignedIn)\(/.test(metin)) continue;
+    }
     for (const m of METODLAR) {
       if (new RegExp(`export (async )?function ${m}\\b`).test(metin)) out.push(`${f}#${m}`);
       else if (new RegExp(`export const ${m} = `).test(metin) && !new RegExp(`export const ${m} = kapsamliRota\\(`).test(metin)) out.push(`${f}#${m}`);

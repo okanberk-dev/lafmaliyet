@@ -608,7 +608,7 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
 
 /** Zilin satırları, kapalı ekran süzgecinden önce (loadPanelNotifications) */
 async function bellRows(): Promise<PanelNotification[]> {
-  // yönetici-kapsamı: kendi kapsamlı yöneticide zil yalnız kişinin kendi satırları (aşağıda)
+  // yönetici-kapsamı: kendi kapsamlı yöneticide zil kişinin kendi satırları ve mağazaları (aşağıda)
   const user = await getCurrentUser();
   if (!user) return [];
   // Bir bölüm okunamazsa (Neon uyanırken zaman aşımı) sessizce boş görünmez: günlüğe yazılır ve kendi grubunda
@@ -619,11 +619,11 @@ async function bellRows(): Promise<PanelNotification[]> {
     failed.push(part);
   };
   const safe = (part: BellPart, p: Promise<PanelNotification[]>) => p.catch((e: unknown) => (onFailed(part, e), [] as PanelNotification[]));
-  // Şubelerle sınırlı yönetici (docs/ROLLER.md › Şubelerle sınırlı yönetici): zil yalnız kişinin kendi satırları (yeni cihaz);
-  // bölümler kümenin şubelerine göre ayrıca açılır. Başka şubenin kasası, onayı ya da sistem satırı gelmez
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md › Şubelerle sınırlı yönetici): kişinin kendi satırları (yeni cihaz) ve kendi
+  // mağazalarının onay bekleyen belgeleri; öbür bölümler ayrıca açılır. Başka şubenin kasası, onayı ya da sistem satırı gelmez
   if (kapsamliMi(user)) {
-    const devices = await safe("guvenlik", newDeviceBellRows(user));
-    return [...failedBellRows(failed, user.role, todayTR()), ...devices];
+    const [devices, magaza] = await Promise.all([safe("guvenlik", newDeviceBellRows(user)), safe("magaza", magazaBell(user))]);
+    return [...failedBellRows(failed, user.role, todayTR()), ...devices, ...magaza];
   }
   // Kişinin kendi hesabına yeni cihazdan giriş (son 7 gün; docs/DEPLOY.md › 6a): yönetici ve müdürde (personele
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında

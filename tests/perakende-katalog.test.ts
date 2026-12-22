@@ -281,7 +281,7 @@ test("yetki: katalog.yonet yönetici ve müdür; personel yok; alış maliyeti y
   assert.equal(can("staff", "katalog.yonet"), false);
   assert.equal(can("accountant", "katalog.yonet"), false);
   const src = read("src/server/perakende/katalog.ts");
-  assert.match(src, /export function maliyetGorur\(role: Role \| null \| undefined\): boolean \{\n {2}return isAdmin\(role\);\n\}/);
+  assert.match(src, /export function maliyetGorur\(role: Role \| null \| undefined\): boolean \{\n {2}(?:\/\/[^\n]*\n {2})?return isAdmin\(role\);\n\}/);
   assert.match(src, /if \(maliyet\) out\.alisMaliyeti = r\.alisMaliyeti;/);
   assert.match(read("docs/ROLLER.md"), /\| `katalog\.yonet` \|/);
   // Müdür mağazanın satış ve liste fiyatını yazar (kafede fiyat yöneticinin): fark belgede ve KP-56'nın sorusunda yazılı
@@ -384,6 +384,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/api/magaza/sayim/belge/route.ts",
     "src/app/api/magaza/sayim/sozluk/route.ts",
     "src/app/panel/magaza/sayim/page.tsx",
+    // Sayfa kapısı: veri katmanının kişisi (yalnız src/server/perakende/kisi.ts; tablo okumaz)
+    "src/app/panel/magaza/sayim/kapi.tsx",
     "src/app/panel/magaza/sayim/yeni/page.tsx",
     "src/app/panel/magaza/sayim/[id]/page.tsx",
     // Mağaza sayımının tarayıcı denemesi (npm test'te değil; elle koşulur): kendi şubesinin deneme ürünlerini, belgelerini ve

@@ -365,11 +365,15 @@ test("kapı: Ürünler eylemleri katalog.yonet, Ürün bul eylemleri stok.say il
   const src = read("src/server/actions/magaza-urun.ts");
   const govde = (ad: string) => src.slice(src.indexOf(`export async function ${ad}(`), src.indexOf("\n}\n", src.indexOf(`export async function ${ad}(`)));
   for (const ad of ["magazaUrunuKaydet", "magazaUrunuArsivle", "magazaUrununuAc", "magazaTopluOnizle", "magazaTopluUygula"]) {
-    assert.match(govde(ad), /const me = await requireCan\("katalog\.yonet"\);/, ad);
+    assert.match(govde(ad), /const me = await requireCan\("katalog\.yonet", "sube"\);/, ad);
   }
-  for (const ad of ["magazaUrunBul", "magazaUrunKarti"]) assert.match(govde(ad), /const me = await requireCan\("stok\.say"\);/, ad);
+  for (const ad of ["magazaUrunBul", "magazaUrunKarti"]) assert.match(govde(ad), /const me = await requireCan\("stok\.say", "sube"\);/, ad);
   assert.doesNotMatch(src, /requireUser\(/);
-  assert.match(src, /function kisiOf\(me: CurrentUser\): KatalogKisisi \{\n\s+return \{ id: me\.id, name: me\.name, role: me\.role, branchId: me\.branchId \?\? null \};/);
+  assert.match(src, /import \{ magazaKisisiOf as kisiOf \} from "@\/server\/perakende\/kisi";/);
+  assert.match(
+    read("src/server/perakende/kisi.ts"),
+    /export function magazaKisisiOf\(me: CurrentUser\): MagazaKisisi \{\n\s+return \{ id: me\.id, name: me\.name, role: me\.role, branchId: me\.branchId \?\? null, subeKapsami: me\.subeKapsami, anaIsletme: me\.anaIsletme \};/,
+  );
   // Sayfalar: Ürünler katalog.yonet, Ürün bul stok.say ile kapılanır
   for (const f of ["src/app/panel/magaza/urunler/page.tsx", "src/app/panel/magaza/urunler/yeni/page.tsx", "src/app/panel/magaza/urunler/[id]/page.tsx", "src/app/panel/magaza/urunler/ice-aktar/page.tsx"]) {
     assert.match(read(f), /urunKapisi\("katalog\.yonet"\)/, f);
@@ -380,7 +384,7 @@ test("kapı: Ürünler eylemleri katalog.yonet, Ürün bul eylemleri stok.say il
   const iceGovde = (ad: string) => ice.slice(ice.indexOf(`export async function ${ad}(`), ice.indexOf("\n}\n", ice.indexOf(`export async function ${ad}(`)));
   for (const ad of ["magazaIceAktarmaOnizle", "magazaIceAktarmaYenidenOnizle", "magazaIceAktarmaUygula", "magazaIceAktarmaGeriAlOnizle", "magazaIceAktarmaGeriAl", "magazaIceAktarmaDosyasi"]) {
     assert.ok(ice.includes(`export async function ${ad}(`), `${ad} var`);
-    assert.match(iceGovde(ad), /^export async function \w+\([^\n]*\n  const me = await requireCan\("katalog\.yonet"\);/, ad);
+    assert.match(iceGovde(ad), /^export async function \w+\([^\n]*\n  return tutucuyla\(async \(\) => \{\n    const me = await requireCan\("katalog\.yonet", "sube"\);/, ad);
   }
   assert.doesNotMatch(ice, /requireUser\(/);
   // İndirme yazmaz (sayfayı yenilemez) ve dosyayı base64 döndürür; içe aktarma sayfası eylemlere 60 saniye verir
@@ -393,5 +397,5 @@ test("kapı: Ürünler eylemleri katalog.yonet, Ürün bul eylemleri stok.say il
   assert.match(sayfa, /\/\^\\d\{1,10\}\$\/\.test\(ham\)/, "?aktarma= yalnız rakam");
   // Ürünler başlığında "İçe aktar" düğmesi
   assert.match(read("src/app/panel/magaza/urunler/page.tsx"), /href=\{MAGAZA_ICE_AKTAR_YOLU\}[^>]*data-ice-aktar=""/, "Ürünler başlığında İçe aktar");
-  assert.match(ice, /function kisiOf\(me: CurrentUser\): KatalogKisisi \{\n\s+return \{ id: me\.id, name: me\.name, role: me\.role, branchId: me\.branchId \?\? null \};/);
+  assert.match(ice, /import \{ magazaKisisiOf as kisiOf \} from "@\/server\/perakende\/kisi";/);
 });

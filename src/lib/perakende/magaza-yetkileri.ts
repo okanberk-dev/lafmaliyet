@@ -54,6 +54,7 @@ export const MAGAZA_KISI_ORNEGI: Readonly<Record<MagazaKisisi, { role: Role; bra
  * menü ona mağaza öğesi göstermez. Müdür hep şubelidir (şubesiz müdürün oturumu yok: src/lib/roles.ts › managerWithoutBranch)
  */
 export function magazadaSubesiz(k: { role: Role; branchId?: string | null }): boolean {
+  // yönetici-kapsamı: muaf şubelerle sınırlı yönetici de şubesiz sayılmaz: şubeleri oturumunda
   return !isAdmin(k.role) && !k.branchId;
 }
 
@@ -296,6 +297,7 @@ export function izinli(satir: YetkiSatiri, kisi: MagazaKisisi): boolean {
   if (satir.tur === "kasa" || satir.kimse) return false;
   const k = MAGAZA_KISI_ORNEGI[kisi];
   if (magazadaSubesiz(k)) return false;
+  // yönetici-kapsamı: muaf tablonun örnek kişisi (sınırlı yönetici kendi mağazasında yönetici sütunuyla aynı)
   if (satir.yalnizYonetici && !isAdmin(k.role)) return false;
   if (satir.yol && !canOpen(k.role, satir.yol)) return false;
   return (satir.yetenek ?? []).some((y) => can(k.role, y));
@@ -353,6 +355,7 @@ export function subesizHesapRet(o: {
   onceki?: (SubeTipi & { name: string }) | null;
   subeler: readonly (SubeTipi & { kind: string; active: boolean })[];
 }): string | null {
+  // yönetici-kapsamı: muaf kaydedilen hesabın rolü, isteği yapanın değil
   if (o.branchId || isAdmin(o.role)) return null;
   if (o.onceki !== undefined) return o.onceki && subesizKalamaz(o.onceki) ? subesizKalamazMetni(o.onceki.name) : null;
   const acik = o.subeler.filter((b) => b.kind === "fiziksel" && b.active);
@@ -401,6 +404,7 @@ export function gorunmeyenSubeninKaydiMetni(ad: string): string {
  * kafenin verisini görürdü. Kafe şubesinin personeli bugünkü gibi: şubesi pasife alınınca kilidi kalkar, hesabı kullanılır
  */
 export function personelSubesiKapali(u: { role: string; branchId: string | null; branchActive: boolean | null; branchCountry?: string | null; branchBusinessType?: string | null }): boolean {
+  // yönetici-kapsamı: muaf personelin kendi hesabı
   return u.role === "staff" && !!u.branchId && u.branchActive === false && subesizKalamaz({ country: u.branchCountry, businessType: u.branchBusinessType });
 }
 
@@ -413,5 +417,6 @@ export const PERSONEL_SUBESI_KAPALI = "Hesabınızın şubesi kapalı: mağaza v
  * kafeyi görürdü)
  */
 export function kurulumHesabiBaglanir(hesap: { role: string; branchId: string | null } | null | undefined, sube: SubeTipi): boolean {
+  // yönetici-kapsamı: muaf kurulumdaki personel hesabı (şubeyi yalnız asıl yönetici kurar)
   return !!hesap && hesap.role === "staff" && !hesap.branchId && subesizKalamaz(sube);
 }
