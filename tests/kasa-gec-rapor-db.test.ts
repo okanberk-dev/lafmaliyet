@@ -54,6 +54,10 @@ describe("Geç kasa raporu: veritabanında istek, zincir ve karar", { skip: !URL
   const mudur = { id: 0, name: "Müdür", role: "admin" as const, realRole: "manager" as const };
   const dates: string[] = [];
   const photoIds: number[] = [];
+  /** Türk lirası mağazası (yalnız kendi testi açar): şubesi, hesapları ve rapor günleri */
+  const MAGAZA = `gec-${tag}`.slice(0, 24);
+  const magazaHesaplari: number[] = [];
+  const magazaGunleri: string[] = [];
   // Taban rapor 1 Mart; "bugün" 15 Mart (pencere 1–13 Mart); D−5 = 10 Mart, D−4 = 11 Mart
   const D0 = "2030-03-01";
   const D5 = "2030-03-10";
@@ -110,7 +114,7 @@ describe("Geç kasa raporu: veritabanında istek, zincir ve karar", { skip: !URL
   function propose(
     who: Who,
     date: string,
-    o: { fields?: Partial<CashReportFields>; photoIds: number[]; version?: number; handedTo?: { kind: "user"; id: number } | { kind: "banka" } | null; now?: Date; clientKey?: string },
+    o: { fields?: Partial<CashReportFields>; photoIds: number[]; version?: number; handedTo?: { kind: "user"; id: number } | { kind: "banka" } | { kind: "ad"; name: string } | null; now?: Date; clientKey?: string },
   ) {
     if (!dates.includes(date)) dates.push(date);
     const f = fields(date, o.fields);
@@ -160,11 +164,13 @@ describe("Geç kasa raporu: veritabanında istek, zincir ve karar", { skip: !URL
 
   after(async () => {
     if (!db) return;
-    const ids = [...Object.values(users).map((u) => u.id), mudur.id];
+    const ids = [...Object.values(users).map((u) => u.id), mudur.id, ...magazaHesaplari];
     await db.delete(s.staffRequests).where(inArray(s.staffRequests.requestedBy, ids));
     if (dates.length) await db.delete(s.cashReports).where(inArray(s.cashReports.date, dates));
     if (photoIds.length) await db.delete(s.photos).where(inArray(s.photos.id, photoIds));
+    if (magazaGunleri.length) await db.delete(s.cashReports).where(eq(s.cashReports.branchId, MAGAZA));
     await db.delete(s.users).where(inArray(s.users.id, ids));
+    await db.delete(s.branches).where(eq(s.branches.id, MAGAZA));
     await db.$client.end();
     const { getDb } = await import("../src/server/db");
     await getDb().$client.end();
@@ -422,5 +428,35 @@ describe("Geç kasa raporu: veritabanında istek, zincir ve karar", { skip: !URL
     const saved = await store.saveCashReport(db, mudur, { ...fields(OWN, { note: "deneme" }), countedBy: null, revision: 0, photos: [own] }, AT);
     assert.equal(saved.kind, "saved");
     assert.notEqual((await photoOf(own)).linkedAt, null);
+  });
+
+  test("mağazanın geç raporu: teslim alan listede yoksa adı yazılır, onayda Kime olur; kafenin geç raporunda ad yazılmaz", async () => {
+    const { withBranchScope } = await import("../src/server/branch-scope");
+    await db.insert(s.branches).values({ id: MAGAZA, name: "Deneme mağaza", kind: "fiziksel", posSource: "modpos", sortOrder: 90, currency: "TRY", country: "TR", businessType: "perakende", sector: "ev_yasam", locale: "tr", features: [], active: true });
+    const [p] = await db.insert(s.users).values({ email: `kasa-gec-magaza-${tag}@ornek.com`, name: "Derya", passwordHash: "x", role: "staff", branchId: MAGAZA }).returning({ id: s.users.id });
+    magazaHesaplari.push(p.id);
+    const derya: Who = { id: p.id, name: "Derya", role: "staff" };
+    const BASE = "2030-10-01";
+    const DAY = "2030-10-10";
+    const AT = tr("2030-10-15T10:00");
+    magazaGunleri.push(BASE, DAY);
+    const magazada = <T,>(fn: () => Promise<T>) => withBranchScope(MAGAZA, fn);
+    const ilk = await magazada(() => store.saveCashReport(db, users.ali, { ...fields(BASE, { note: "deneme" }), countedBy: null, revision: 0, photos: [] }, tr(`${BASE}T22:00`)));
+    assert.equal(ilk.kind, "saved");
+    const z = await photo(derya);
+    // Bütün şubeleri gören yönetici ve kafelerin şubesiz personeli listede yok, kimlikle de yazılmaz; boş ad seçilmemiş sayılır
+    for (const id of [users.veli.id, users.ayse.id]) await refused(magazada(() => propose(derya, DAY, { photoIds: [z], handedTo: { kind: "user", id }, now: AT })), /Teslim alan kişi bulunamadı/);
+    await refused(magazada(() => propose(derya, DAY, { photoIds: [z], handedTo: { kind: "ad", name: "   " }, now: AT })), CASH_REQUEST_TEXT.lateHandedTo);
+    const out = await magazada(() => propose(derya, DAY, { photoIds: [z], handedTo: { kind: "ad", name: "  Veli   Bey " }, now: AT }));
+    assert.deepEqual((out.row.payload as { handedTo: unknown }).handedTo, { kind: "ad", name: "Veli Bey" });
+    const [kart] = (await cards.lateCards(AT)).filter((c) => c.id === out.row.id);
+    assert.equal(kart?.handedTo, "Veli Bey");
+    const onay = await magazada(() => review(users.ali, out.row.id, out.row.version, "approve", { now: AT }));
+    assert.equal(onay.status, "approved");
+    const [rapor] = await db.select().from(s.cashReports).where(and(eq(s.cashReports.date, DAY), eq(s.cashReports.branchId, MAGAZA)));
+    assert.deepEqual([rapor.handedTo, rapor.handedToUserId, rapor.countedByName], ["Veli Bey", null, "Derya"]);
+    // Kafe bugünkü gibi: listedeki etkin kullanıcı ya da banka
+    const kz = await photo(users.ayse);
+    await refused(propose(users.ayse, "2030-09-12", { photoIds: [kz], handedTo: { kind: "ad", name: "Veli Bey" }, now: tr("2030-09-15T10:00") }), /Teslim alan kişi bulunamadı/);
   });
 });

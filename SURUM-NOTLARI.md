@@ -11,6 +11,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağazanın Kasa raporu'nda kapalı gün metinleri artık "mağaza" diyor: "Mağaza kapalıydı", "Mağazanın kapalı olacağı günler".
 - Kafelerin kasa raporu aynı.
 
+## 0.132.0 (22 Aralık 2026)
+
+- Mağazanın hesapları (müdür, personel, şubenin kendi hesabı) artık yalnız mağazayı görüyor: kafelerin adı, kayıtları, ürünleri ve tedarikçileri hiçbir ekranda, dosyada ya da bildirimde çıkmıyor. Kafelerin şubesi seçilmemiş personeli de mağazayı hiçbir yerde görmüyor.
+- Kontrol listelerinde "Bütün şubeler" kafeler demek: mağaza ve yurt dışı şubesi kafelerin listesini devralmıyor, sabah e-postasında o listeler yüzünden eksik görünmüyor. Mağazanın listesini yazmak için Listeler'de şube olarak mağazayı seçin; hatırlatma e-postası yalnız mağazanın ekibine gidiyor.
+- Mağazanın vardiya planında yalnız mağazanın hesapları öneriliyor ve yazılabiliyor. Planda zaten olan kişiler kalıyor, hesabı olmayan çalışan adıyla yazılıyor. Kafelerin planı değişmedi.
+- Mağazanın kasa raporunda "Kasayı sayan" ve "Kime" listeleri yalnız mağazanın kişilerini gösteriyor. Mağazanın personeli bütün şubelerin yöneticisine verdiği parayı "Başka biri" ile adını yazarak girer; geç raporun "Teslim alan" listesine de "Başka biri" geldi. Kafelerin listesi değişmedi.
+
 ## 0.131.0 (22 Aralık 2026)
 
 - Mağazada katalogda olmayan bir barkodu okuttuğunuzda okutma artık ürününü bekliyor. Ürünü sonradan eklediğinizde, barkodunu ürüne yazdığınızda ya da Excel ile yüklediğinizde okutma kendiliğinden o ürüne eşleşiyor; yeniden okutmanız gerekmiyor. Kaç okutmanın eşleştiği ürünün sayfasında ve yükleme sonucunda yazıyor.

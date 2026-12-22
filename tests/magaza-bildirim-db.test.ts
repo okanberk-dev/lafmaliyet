@@ -1,4 +1,4 @@
-// Mağaza belgelerinin "onay bekliyor" bildirimi (KP-53) gerçek Postgres'te: zilin mağaza satırları (src/server/bell/magaza.ts,
+// Mağaza belgelerinin "onay bekliyor" bildirimi gerçek Postgres'te: zilin mağaza satırları (src/server/bell/magaza.ts,
 // loadPanelNotifications oturumla) ve telefon bildirimi (src/server/notify/magaza-belge-push.ts; sendPush sahtesiyle).
 // Kişiler: yönetici, Nairobi müdürü, Nairobi personeli, şubesiz personel, Mombasa müdürü, Tuzla (kafe) müdürü ve personeli.
 // - Zil: yönetici seçili kapsamın mağazalarını görür ("Tümü"de hepsi, tek mağazada o, kafede hiçbiri); müdür yalnız kendi

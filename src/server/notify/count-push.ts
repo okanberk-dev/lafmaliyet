@@ -3,7 +3,9 @@ import "server-only";
 import { countPushReaches, monthEndCountPushes } from "@/app/panel/sayim/logic";
 import { businessDate } from "@/lib/cash-report";
 import { isLastDayOfMonth } from "@/lib/reminders";
+import { ekipSubeleri } from "@/lib/sube-tipi";
 import { yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
+import { listBranches } from "@/server/branches";
 import { countProgressByBranch } from "@/server/data/count-progress";
 import { sendPush } from "@/server/push/send";
 
@@ -17,7 +19,7 @@ import { reachableUsers } from "./reachable";
  *
  * Sayım şube başınadır (docs/SUBE.md): her açık şubenin sayımına ayrı bakılır. Birden çok şube açıkken sayımı bitmeyen
  * şubenin bildirimi başlığında şubenin adıyla o şubenin personeline, yöneticilere ve şubesiz personele gider
- * (`countPushReaches`); tek şubede herkese tek bildirim, bugünkü gibi. Önceden günlük işte şube seçimi olmadığı için
+ * (`countPushReaches`; mağaza ve yurt dışı şubesinde şubesiz personele değil); tek şubede herkese tek bildirim, bugünkü gibi. Önceden günlük işte şube seçimi olmadığı için
  * yalnız Tuzla'nın sayımına bakılıyor, Marina'nın personeline Tuzla'nın sayısı gidiyordu (denetim 21 Kasım #16).
  */
 export async function pushMonthEndCount(now = new Date()): Promise<{ status: "sent" | "skip"; sent: number; failed: number }> {
@@ -29,11 +31,11 @@ export async function pushMonthEndCount(now = new Date()): Promise<{ status: "se
   if (!pushes.length) return { status: "skip", sent: 0, failed: 0 };
   // Şubesi kapalı müdür alıcı değil (reachableUsers); `countPushReaches` şubesi kapalı personeli şubesiz sayar. Şubelerle
   // sınırlı yönetici yalnız kendi şubesinin sayımında
-  const users = named ? await reachableUsers() : [];
+  const [users, ekip] = named ? await Promise.all([reachableUsers(), listBranches().then(ekipSubeleri)]) : [[], new Set<string>()];
   let sent = 0;
   let failed = 0;
   for (const { branchId, push } of pushes) {
-    const userIds = branchId ? users.filter((u) => yoneticiSubeyiGorur(u, branchId) && countPushReaches(u.branchId, branchId, open)).map((u) => u.id) : undefined;
+    const userIds = branchId ? users.filter((u) => yoneticiSubeyiGorur(u, branchId) && countPushReaches(u, branchId, open, ekip)).map((u) => u.id) : undefined;
     const r = await sendPush("reminders", { kind: "reminders", ...push }, { ttl: 16 * 3600, urgency: "normal", userIds });
     sent += r.sent;
     failed += r.failed;

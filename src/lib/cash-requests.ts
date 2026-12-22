@@ -20,6 +20,7 @@ import { OKC_KNOWN_RATES, sameVat, type OkcVatLine } from "./okc-z";
 import { MAX_REPORT_PHOTOS } from "./photo-rules";
 import { dayLocativeTR, dayMonthTR, daysBetween, longDateTR, monthShortTR, todayTR } from "./reminders";
 import { kurus } from "./money";
+import { HANDED_TO_MAX } from "./teslim";
 
 /**
  * Personelin kasa raporu istekleri (saf; docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; plan
@@ -138,14 +139,14 @@ export type DeletePayloadT = z.output<typeof DeletePayload>;
 
 /**
  * `kasa-gec` isteğinin yükü (geç kasa raporu; src/lib/cash-report.ts LateCashPayload): raporun alanları (Z no zorunlu),
- * teslim alan (etkin bir kullanıcı ya da banka), istekte tutulan fotoğraflar (en az bir Z) ve isteyenin gördüğü kasa
+ * teslim alan (etkin bir kullanıcı, banka ya da mağazanın kasasında elle yazılan ad), istekte tutulan fotoğraflar (en az bir Z) ve isteyenin gördüğü kasa
  * farkı. Kasayı sayan isteyendir.
  */
 export const LatePayload = CashFieldsSchema.extend({
   date: day,
   zNo: z.string().trim().min(1).max(30),
   handedTo: z
-    .discriminatedUnion("kind", [z.object({ kind: z.literal("user"), id: z.number().int().positive(), name: z.string().min(1).max(200) }), z.object({ kind: z.literal("banka") })])
+    .discriminatedUnion("kind", [z.object({ kind: z.literal("user"), id: z.number().int().positive(), name: z.string().min(1).max(200) }), z.object({ kind: z.literal("banka") }), z.object({ kind: z.literal("ad"), name: z.string().min(1).max(HANDED_TO_MAX) })])
     .nullable(),
   // Kanıt günün kasasına göre yazımda denetlenir (src/server/cash/late.ts, kasaEvidence): ModPOS gününde Z fotoğrafı,
   // AsilPOS gününde AsilPOS'un gün sonu (fotoğrafsız) ya da yazarkasa Z fotoğrafı

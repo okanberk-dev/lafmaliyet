@@ -697,7 +697,8 @@ görür ve değiştirir (yönetici de başkasınınkini görmez); ödemeler ve s
   sayımı" gönderir (o ayın Stok sayımı'nı açar; `src/server/notify/count-push.ts`, Günlük işler'de adımı "Sayım
   bildirimi"). Sayım şube başınadır: her açık şubenin sayımına ayrı bakılır. Birden çok şube açıkken sayımı bitmeyen
   her şubeye ayrı bildirim ("Bugün ay sonu stok sayımı · Marina", adres `&sube=`); o şubenin personeline, yöneticilere
-  ve şubesiz personele gider, başka şubenin personeline gitmez (`monthEndCountPushes`, `countPushReaches`). Önceden
+  ve şubesiz personele gider, başka şubenin personeline gitmez (`monthEndCountPushes`, `countPushReaches`); yurt dışı
+  şubesininki yalnız o şubenin hesaplarına ve yöneticilere. Önceden
   yalnız Tuzla'nın sayımına bakılıyor, Marina'nın personeline Tuzla'nın sayısı gidiyordu (denetim 21 Kasım #16).
   Haftalık "Bugün hızlı sayım günü" bildirimi 26 Ekim 2026'da hızlı sayımla birlikte kalktı.
 
@@ -716,7 +717,7 @@ yalnız yöneticide bakılır, onlarda konu hep açık (cihaz önceden bir yöne
 (bildirim açık cihazı yoksa e-posta), gelecek haftanın planı yazılmadıysa Cuma–Pazar sabahı yöneticilere
 ([VARDIYA.md](VARDIYA.md) › Bildirimler).
 
-## Mağaza belgeleri: "onay bekliyor" (KP-53, 14 Aralık 2026)
+## Mağaza belgeleri: "onay bekliyor" (14 Aralık 2026)
 
 Mağazada (perakende şube, stok açık) yetkilinin işi olan iki belge zilde ve telefonda söylenir. Bugüne kadar yalnız Bugün'ün
 mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).

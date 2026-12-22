@@ -494,11 +494,11 @@ async function main() {
         denetle(!/Hangi şube/.test(m) || /Tuzla/.test(m), `${ad}: ${yol} soru varsa kafe şubeleriyle ("${m.slice(0, 120)}")`);
       }
     }
-    // Karşılaştırma: KES personeli kendi listesini ve bütün şubelerin listesinin kendi satırını görür
+    // Karşılaştırma: KES personeli kendi listesini görür; bütün şubelerin listesi kafelerindir, mağazada satırı yok
     const kpk = await oturumlu(k.kesPersonel, TELEFON(320, 640));
     await kpk.goto(`${BASE}/panel/kontrol`, { waitUntil: "networkidle" });
     const kpkMetin = await metinOf(kpk, "main");
-    denetle(/E2E Kilimani listesi/.test(kpkMetin) && /E2E ortak liste/.test(kpkMetin), `KES personeli kendi listelerini görür ("${kpkMetin.slice(0, 120)}")`);
+    denetle(/E2E Kilimani listesi/.test(kpkMetin) && !/E2E ortak liste/.test(kpkMetin), `KES personeli yalnız mağazanın listesini görür ("${kpkMetin.slice(0, 120)}")`);
 
     // ── 4. Kafe (Tuzla) bugünkü gibi ────────────────────────────────────────────────────────────────────────────────
     console.log("4. Tuzla (kafe) · personel 320 ve 1280 px · yönetici 1280 px");

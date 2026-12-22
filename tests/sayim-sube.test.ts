@@ -90,10 +90,11 @@ test("#19/#24 okuma şubeye göre: veri kümesi, Bugün'ün geçen ay satırı, 
   const item = read("src/server/data/count-item.ts");
   assert.match(item, /const sube = \(await currentPhysicalBranch\(\)\)\.id;/);
   assert.match(item, /\.where\(and\(eq\(s\.stockExtras\.month, m\), eq\(s\.stockExtras\.branchId, sube\)\)\);/);
-  // Ek kalem okuyan her sorgu şubeye bakar; işletme geneli kalanlar bilinçli: fiyat geçmişi ve fiyatsız kalem uyarısı
+  // Ek kalem okuyan her sorgu şubeye bakar; işletme geneli kalan bilinçli: fiyatsız kalem uyarısı (fiyat geçmişi kafelerin bütün şubelerinden)
   const unscoped = (src: string) => [...src.matchAll(/\.from\(s\.stockExtras\)[^;]*;/g)].map((m) => m[0]).filter((q) => !/stockExtras\.branchId|buSube/.test(q));
-  assert.deepEqual(unscoped(read("src/app/panel/sayim/actions.ts")), [".from(s.stockExtras).where(lt(s.stockExtras.month, m));"], "yalnız fiyat geçmişi");
-  for (const f of ["src/server/actions/stock.ts", "src/server/data/stock-extras.ts", "src/server/data/today.ts", "src/server/data/count-item.ts"]) {
+  const personel = read("src/app/panel/sayim/actions.ts");
+  assert.match(personel, /\.from\(s\.stockExtras\)\s+\.where\(and\(lt\(s\.stockExtras\.month, m\), notInArray\(s\.stockExtras\.branchId, baskaIsletmeninSubeleri\(tx, sube\)\)\)\);/, "fiyat geçmişi: başka işletmenin şubeleri dışında hepsi");
+  for (const f of ["src/app/panel/sayim/actions.ts", "src/server/actions/stock.ts", "src/server/data/stock-extras.ts", "src/server/data/today.ts", "src/server/data/count-item.ts"]) {
     assert.deepEqual(unscoped(read(f)), [], f);
   }
 });

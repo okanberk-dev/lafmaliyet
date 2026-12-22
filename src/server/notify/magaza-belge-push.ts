@@ -16,7 +16,7 @@ import { sendPush, type PushResult } from "@/server/push/send";
 import { reachableUsers } from "./reachable";
 
 /*
- * Mağaza belgelerinin telefon bildirimi (KP-53; docs/BILDIRIMLER.md › Mağaza belgeleri): belge yetkilinin işine düşünce,
+ * Mağaza belgelerinin telefon bildirimi (docs/BILDIRIMLER.md › Mağaza belgeleri): belge yetkilinin işine düşünce,
  * yöneticilere ve o mağazanın müdürüne "Onay bildirimleri" konusunda kısa bildirim (metin şubenin dilinde, tutar ve adet yok;
  * src/lib/perakende/magaza-bildirim.ts). İki an:
  * - sayım: kasa farkı yazıp sayım `incelemede`ye geçince (kasanın `sonuc` bildirimi; src/server/asilpos/stok-belgesi.ts). Aynı

@@ -406,21 +406,25 @@ describe("Yöneticinin şube kapsamı: kasa, günlük işletme, kontrol listeler
     await db.delete(s.specialDays).where(eq(s.specialDays.dateFrom, addDays(bugun, -9)));
   });
 
-  test("kontrol listesi: öbür şubenin listesi ve ortak listenin oradaki kaydı doldurulmaz, sayfası yok; kendi şubesinde dolar", async () => {
+  test("kontrol listesi: öbür şubenin listesi ve ortak listenin oradaki kaydı doldurulmaz, sayfası yok; kendi kafesinde dolar, mağazada yok", async () => {
     const { answerChecklistItem } = await import("../src/server/actions/checklists");
     const veri = await import("../src/server/data/checklists");
+    const { OTHER_BRANCH_TEXT } = await import("../src/lib/checklists");
     for (const [k, dis] of [["n", "nairobi"], ["t", "marina"], ["l", "tuzla"]] as const) {
       await signIn(k, GORUR[k][0]);
       await ret(answerChecklistItem({ templateId: kayit[dis].liste, date: bugun, itemId: kayit[dis].madde, op: "clear" }), KAYIT, `${k} şubeli liste`);
       await ret(answerChecklistItem({ templateId: ortak.liste, date: bugun, itemId: ortak.madde, op: "issue", note: "x", branch: dis }), YAZIM, `${k} ortak listenin öbür kaydı`);
       await olarak(k, GORUR[k][0], async (me) => {
         await assert.rejects(veri.checkPhotoTarget(me, { templateId: kayit[dis].liste, date: bugun, itemId: kayit[dis].madde }, new Date()), (e: Error) => e.message === KAYIT);
-        assert.equal(await veri.checklistRunBranch(dis), GORUR[k][0], "?sube= yok sayılır");
+        assert.equal(await veri.checklistRunBranch(dis), k === "l" ? null : GORUR[k][0], "?sube= yok sayılır; mağazada ortak liste yok");
       });
-      await gecer(answerChecklistItem({ templateId: ortak.liste, date: bugun, itemId: ortak.madde, op: "ok", branch: GORUR[k][0] }), `${k} ortak liste kendi şubesinde`);
+      const kendi = answerChecklistItem({ templateId: ortak.liste, date: bugun, itemId: ortak.madde, op: "ok", branch: GORUR[k][0] });
+      // Bütün şubelerin listesi kafelerindir: mağazanın yöneticisi de doldurmaz (docs/KONTROL-LISTELERI.md › Şubeler)
+      if (k === "l") await ret(kendi, OTHER_BRANCH_TEXT, "ortak liste mağazada");
+      else await gecer(kendi, `${k} ortak liste kendi şubesinde`);
     }
     const [a] = await db.select().from(s.checklistAnswers).where(eq(s.checklistAnswers.runId, kayit.nairobi.ortakRun));
-    assert.equal(a.answeredByName, "Lale Kişi", "Kenya'nın kaydını yalnız kendi yöneticisi değiştirdi");
+    assert.equal(a.answeredByName, "IZ-nairobi", "mağazanın eski ortak kaydı değişmedi");
   });
 
   test("fotoğraf: kasa, fiş ve kontrol fotoğrafı yalnız kaydın şubesi onunsa görünür ve silinir; uç 403 verir", async () => {
@@ -463,7 +467,8 @@ describe("Yöneticinin şube kapsamı: kasa, günlük işletme, kontrol listeler
     assert.deepEqual(ad(await olarak("genel", null, () => cashCounters("nairobi"))), ["Asıl", "Genel", "Kamau", "Lale"]);
     const hafta = (k: Key, b: string) => olarak(k, b, () => v.loadShiftWeek(db, { id: b, name: b }, "2026-12-21", { roster: true }));
     assert.deepEqual(ad((await hafta("l", "nairobi")).others), ["Lale"]);
-    assert.deepEqual(ad((await hafta("genel", "nairobi")).others), ["Asıl", "Genel", "Lale"]);
+    assert.deepEqual(ad((await hafta("genel", "nairobi")).others), ["Lale"], "mağazanın ekibi: yalnız kendi hesapları (docs/VARDIYA.md)");
+    assert.deepEqual(ad((await hafta("genel", "tuzla")).others), ["Asıl", "Genel", "Nehir", "Tek"]);
     assert.deepEqual([...(await olarak("l", null, () => v.shiftAccounts(db, "nairobi", [`u:${ids.genel}`, `u:${ids.kenya}`, `u:${ids.mudur}`]))).allowed], [ids.kenya]);
     const { saveShiftWeekAction } = await import("../src/server/actions/vardiya");
     const pdf = await import("../src/app/api/vardiya/pdf/route");

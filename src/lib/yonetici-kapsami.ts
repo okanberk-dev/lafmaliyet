@@ -1106,7 +1106,7 @@ export type SubesizSinif = { sinif: "T"; kanit: string } | { sinif: "G"; okuma: 
 export const SUBESIZ_SINIF: Readonly<Record<string, SubesizSinif>> = {
   // --- G: bütün şubelere uygulanır
   "special_days.branch_id": { sinif: "G", okuma: "acik", neden: "Şubesiz kapalı gün ve özel gün yurt dışı dahil bütün şubelere uygulanır (src/lib/closed-days.ts)" },
-  "checklist_templates.branch_id": { sinif: "G", okuma: "acik", neden: "Şubesiz kontrol listesi bütün şubelerindir; yurt dışı şubenin personeli de doldurur" },
+  "checklist_templates.branch_id": { sinif: "G", okuma: "acik", neden: "Şubesiz kontrol listesi bütün kafe şubelerinindir: hepsinin personeli doldurur (mağaza ve yurt dışı şubesi devralmaz)" },
   expense_categories: { sinif: "G", okuma: "acik", neden: "Gider kategorileri her kasaya verilir (src/server/asilpos/categories.ts)" },
   "notification_recipients.branch_ids": {
     sinif: "G",

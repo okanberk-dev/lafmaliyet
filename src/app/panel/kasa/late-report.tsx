@@ -47,6 +47,7 @@ export function LateReport({
   asilpos = null,
   asilposMode = false,
   branchId = null,
+  elleTeslim = false,
 }: {
   date: string;
   /** Formun kasası: geç rapor bu şubenin gününe gider, gönderim anındaki seçime değil (docs/SUBE.md) */
@@ -57,6 +58,8 @@ export function LateReport({
   /** Zincirin önceki halkasının devri (açılış önerisi) */
   carry: { date: string; amount: number } | null;
   counters: { id: number; name: string }[];
+  /** "Teslim alan"da "Başka biri" var mı (mağazanın ve yurt dışı şubesinin kasası; CashForm) */
+  elleTeslim?: boolean;
   photoUi: { storage: boolean; reading: ReadingState; admin: boolean; me: string };
   /** Şubenin ülkesine bağlı ödeme alanları (src/lib/kasa-alanlari.ts); verilmezse Türkiye'ninki */
   odemeler?: OdemeAlanlari;
@@ -167,7 +170,7 @@ export function LateReport({
   const late: LateFormState = {
     version: pendingOwn?.version ?? 0,
     reason: own?.message ?? "",
-    handedTo: own?.handedTo ? (own.handedTo.kind === "banka" ? { kind: "banka" } : { kind: "user", id: own.handedTo.id }) : null,
+    handedTo: own?.handedTo ? (own.handedTo.kind === "user" ? { kind: "user", id: own.handedTo.id } : own.handedTo) : null,
     kept: keptPhotos(own, photoUi.me),
     updating: Boolean(pendingOwn),
   };
@@ -195,6 +198,7 @@ export function LateReport({
         saved={null}
         cashOuts={[]}
         counters={counters}
+        elleTeslim={elleTeslim}
         mode="late"
         initial={own?.fields ?? null}
         late={late}

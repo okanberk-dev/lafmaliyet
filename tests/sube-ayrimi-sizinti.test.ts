@@ -112,3 +112,12 @@ test("kaynak: onaylar, kişi seçicileri, Paraşüt, asistan ve raporlar seçiml
   assert.match(read("src/app/panel/gelir-gider/page.tsx"), /const expected = model\.ds\.branchView \|\| !ortak\s*\? \{\}/);
   assert.match(read("src/app/panel/giderler/page.tsx"), /loadInvestments\(scope\)/);
 });
+
+test("kaynak: vardiya planının PDF'i ve Bugün'ün vardiya satırı kişinin görebildiği şubelerle (gorunurSubeler)", () => {
+  const pdf = read("src/app/api/vardiya/pdf/route.ts");
+  assert.match(pdf, /const \{ subeler, kilit: lock \} = await gorunurSubeler\(\);/);
+  assert.match(pdf, /shiftBranches\(subeler\)\.find\(\(b\) => b\.id === id\)/);
+  assert.doesNotMatch(pdf, /listBranches/);
+  const store = read("src/server/vardiya/store.ts");
+  assert.match(store, /return shiftsOn\(getDb\(\), scope === ALL_BRANCHES \? null : scope, businessDate\(now\), g\.gizli\);/);
+});

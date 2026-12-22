@@ -29,6 +29,7 @@ import {
 import { resolveNewProductBranches } from "@/lib/menu/branches";
 import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
+import { kafeIsiKapisi } from "@/server/branch-features";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { CountItemExists, countItemSchema, createCountItem } from "@/server/data/count-item";
@@ -79,6 +80,7 @@ const productLabel = (p: { name: string; size: string }) => `${p.name} · ${p.si
 export async function proposeRecipeChanges(input: z.input<typeof proposalSchema>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "isletme"));
+    await kafeIsiKapisi();
     await ekranAcikOlmali("/panel/receteler");
     const data = proposalSchema.parse(input);
     const ids = [...new Set(data.changes.map((c) => c.productId))];
@@ -312,6 +314,7 @@ const newProductSchema = z.object({
 export async function proposeNewProduct(input: z.input<typeof newProductSchema>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "isletme"));
+    await kafeIsiKapisi();
     await ekranAcikOlmali("/panel/receteler");
     const data = newProductSchema.parse(input);
     if (new Set(data.sizes.map((x) => x.size)).size !== data.sizes.length) throw new UserError("Aynı boy iki kez gönderildi");
@@ -392,6 +395,7 @@ export async function proposeNewProduct(input: z.input<typeof newProductSchema>)
 export async function addProposalIngredient(input: z.input<typeof countItemSchema>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "isletme"));
+    await kafeIsiKapisi();
     await ekranAcikOlmali("/panel/receteler");
     const data = countItemSchema.parse(input);
     // Pencereye kategorinin ekrandaki adı gider (malzeme listesi o adla gruplanır)

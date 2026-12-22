@@ -467,7 +467,8 @@ export function staffLateDay(date: string, now: Date = new Date()): boolean {
  */
 export type LateCashPayload = CashReportFields & {
   zNo: string;
-  handedTo: { kind: "user"; id: number; name: string } | { kind: "banka" } | null;
+  /** `ad`: elle yazılan ad (yalnız mağazanın ve yurt dışı şubesinin kasasında) */
+  handedTo: { kind: "user"; id: number; name: string } | { kind: "banka" } | { kind: "ad"; name: string } | null;
   photos: { id: number; kind: "kasa-z" | "kasa-pos" | "kasa-okc" }[];
   cashDiff: number;
 };

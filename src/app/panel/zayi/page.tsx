@@ -24,7 +24,7 @@ import type { Role } from "@/lib/constants";
 import { openableHref, opsLevel } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { anaParaSubesi, DEFAULT_BRANCH_ID, tillBranches } from "@/lib/branches";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, gorunurSubeler } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
@@ -109,8 +109,10 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   const today = businessDate(now);
   // Formun şubesi bir kez çözülür; kilit ve form aynı değeri kullanır (docs/SUBE.md › Yazarken hangi şube). Seçili fiziksel
   // şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa form şubeyi sorar (varsayılan yok), tek kasada o kasa
-  const [scope, branchRows] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = tillBranches(branchRows);
+  // Seçenekler kişinin görebildiği şubeler (KP-56 kural b, `gorunurSubeler`): kafelerin şubesiz personeline mağaza sorulmaz
+  const [scope, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
+  const branchRows = g.kutuk;
+  const tills = tillBranches(g.subeler);
   const chosen = tills.find((b) => b.id === scope) ?? (tills.length === 1 ? tills[0] : null);
   const formBranches = (chosen ? [chosen] : tills).map((b) => ({ id: b.id, name: b.name }));
   // Seçili şubenin para birimi (P10b): yabancı para birimli kafede kayıtlar adetle aynen girilir; AsilPOS satırının menü

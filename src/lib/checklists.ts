@@ -8,11 +8,12 @@
 
 import type { DigestBox } from "@/server/notify/digest-template";
 
-import { type BranchScope, kapsamIcerir } from "./branches";
+import { type BranchRow, type BranchScope, kapsamIcerir, tillBranches } from "./branches";
 import { businessDate, DAY_TURN_HOUR } from "./cash-report";
 import { num } from "./format";
 import { KEEP_DAYS } from "./photo-rules";
 import { addDays, isCalendarDate, longDateTR } from "./reminders";
+import { kimlikZorunlu, type SubeTipi } from "./sube-tipi";
 import { kapsamliMi, kontrolKaydiAcik, type KapsamKisisi } from "./yonetici-kapsami";
 
 // ---------------------------------------------------------------- Türler
@@ -139,8 +140,25 @@ export interface ChecklistLite {
 // ---------------------------------------------------------------- Şube başına kayıt (şube ayrımı, 27 Kasım 2026)
 
 /**
+ * Bütün şubelerin listesi bu şubenin mi: ortak listeler kafelerindir (Türkiye'deki kafe şubeleri). Mağaza ve yurt dışı şubesi
+ * (`kimlikZorunlu`) onları devralmaz, görmez ve dolduramaz; yalnız kendi şubesine yazılmış listeleri vardır
+ */
+export const ortakListeSubesi = (sube: SubeTipi): boolean => !kimlikZorunlu(sube);
+
+/** Bütün şubelerin listesinin satırı olan şubeler: etkin fiziksel kafe şubeleri, ekrandaki sırayla */
+export function ortakListeSubeleri<T extends Pick<BranchRow, "kind" | "active" | "sortOrder" | "name"> & SubeTipi>(rows: readonly T[]): T[] {
+  return tillBranches(rows).filter(ortakListeSubesi);
+}
+
+/** Kapsamda (tek şube, "Tümü" ya da yöneticinin kümesi) ortak listelerin geçtiği bir şube var mı; kütükte olmayan şubede var sayılır */
+export function ortakListeKapsamda(scope: BranchScope, rows: readonly (SubeTipi & { id: string })[]): boolean {
+  const icindeki = rows.filter((b) => kapsamIcerir(scope, b.id));
+  return !icindeki.length || icindeki.some(ortakListeSubesi);
+}
+
+/**
  * Bütün şubelerin listesi (şablonun şubesi boş) hangi şubelerin satırı olarak görünür (docs/KONTROL-LISTELERI.md ›
- * Şubeler): her fiziksel şube listeyi kendi kaydına doldurur. "Tümü"de her açık fiziksel şube (`physical`), tek fiziksel
+ * Şubeler): her kafe şubesi listeyi kendi kaydına doldurur. "Tümü"de her açık kafe şubesi (`physical`), tek fiziksel
  * şube seçiliyken yalnız o şube, online kanal seçiliyken hiçbiri (kanalın kasası ve dükkânı yok). Şubeli liste bu
  * kurala girmez: kaydı hep listenin şubesindedir.
  */

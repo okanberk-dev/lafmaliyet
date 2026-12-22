@@ -1,5 +1,5 @@
 /**
- * Mağaza belgelerinin "onay bekliyor" bildirimi (KP-53; docs/BILDIRIMLER.md › Mağaza belgeleri, docs/MAGAZA-STOK.md §8): zilin
+ * Mağaza belgelerinin "onay bekliyor" bildirimi (docs/BILDIRIMLER.md › Mağaza belgeleri, docs/MAGAZA-STOK.md §8): zilin
  * satırları ve telefon bildiriminin metni. Onay bekleyen sayım (kasa farkı hesapladı, durum `incelemede`) ve tamamlanmayı
  * bekleyen stok çıkışı (taslak) yalnız yetkilinin (`stok.onay`: yönetici ve mağazanın kendi müdürü) işidir; personel
  * çıkışı tamamlayamaz, sayımı onaylayamaz. Yalnız sayı, şubenin adı ve bağlantı: para, beklenen, fark ve adet yok (kör sayım).

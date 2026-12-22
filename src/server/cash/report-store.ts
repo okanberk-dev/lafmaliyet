@@ -41,8 +41,7 @@ import { okcReadOfReport } from "@/server/data/cash-photos";
 import { previousOkc } from "@/server/data/cash-reports";
 import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
-import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
-import { seciciHesapKosulu } from "@/server/yonetici-kapsami";
+import { genelYoneticiMi, kasaKisisiYazilir } from "@/server/yonetici-kapsami";
 import type { WriteHooks } from "@/server/closed-period";
 import { switchDayOf } from "@/server/pos/tills";
 import { assertNotHeld, supersede } from "@/server/staff-requests/core";
@@ -303,17 +302,13 @@ export async function hasLaterReport(tx: CashTx, date: string, branchId: string)
 
 /**
  * Kasayı sayan: etkin bir kullanıcı ya da raporda zaten kayıtlı olan (sonradan pasif olsa da). `kept`: kayıtlı raporun
- * sayanı (yeni raporda null)
+ * sayanı (yeni raporda null). Yeni sayan formun listesinden (cashCounters): raporun kasasına yazılamayan hesap bulunamamış
+ * sayılır, adı okunmaz (`kasaKisisiYazilir`)
  */
-export async function resolveCounter(tx: CashTx, counterId: number, kept: number | null): Promise<{ id: number; name: string }> {
+export async function resolveCounter(tx: CashTx, me: CashActor, branchId: string, counterId: number, kept: number | null): Promise<{ id: number; name: string }> {
   const [counter] = await tx.select({ id: s.users.id, name: s.users.name, active: s.users.active }).from(s.users).where(eq(s.users.id, counterId)).limit(1);
   if (!counter || (!counter.active && counter.id !== kept)) throw new UserError("Sayan kişi bulunamadı; listeden seçin");
-  // Şubelerle sınırlı yönetici yalnız listesinde çıkan kişiyi yazar (cashCounters)
-  const goren = kapsamliKisiOf();
-  if (goren && counter.id !== kept) {
-    const [izinli] = await tx.select({ id: s.users.id }).from(s.users).where(and(eq(s.users.id, counterId), seciciHesapKosulu(undefined, goren))).limit(1);
-    if (!izinli) throw new UserError("Sayan kişi bulunamadı; listeden seçin");
-  }
+  if (counter.id !== kept && !(await kasaKisisiYazilir(tx, counterId, { branchId, genelYonetici: genelYoneticiMi(me) }))) throw new UserError("Sayan kişi bulunamadı; listeden seçin");
   return { id: counter.id, name: counter.name };
 }
 
@@ -391,6 +386,8 @@ export interface WriteOptions {
  */
 export async function resolveHandedTo(
   tx: CashTx,
+  me: CashActor,
+  branchId: string,
   handedOver: number,
   input: HandedToInput | null | undefined,
   prev: Pick<CashReportRow, "handedOver" | "handedTo" | "handedToUserId"> | null,
@@ -405,12 +402,8 @@ export async function resolveHandedTo(
     const kept = prev?.handedToUserId === input.id;
     // yönetici-kapsamı: muaf teslimi alan hesabın rolü, isteği yapanın değil
     if (!u || (!kept && (!u.active || u.role !== "admin"))) throw new UserError(HANDOVER_TEXT.userMissing);
-    // Şubelerle sınırlı yönetici yalnız listesinde çıkan yöneticiyi yazar (kimlikle öbür hesabın adı okunmaz)
-    const goren = kapsamliKisiOf();
-    if (goren && !kept) {
-      const [izinli] = await tx.select({ id: s.users.id }).from(s.users).where(and(eq(s.users.id, input.id), seciciHesapKosulu(undefined, goren))).limit(1);
-      if (!izinli) throw new UserError(HANDOVER_TEXT.userMissing);
-    }
+    // Yalnız listede çıkan yönetici (handoverAdmins; kimlikle öbür hesabın adı okunmaz)
+    if (!kept && !(await kasaKisisiYazilir(tx, input.id, { branchId, genelYonetici: genelYoneticiMi(me) }))) throw new UserError(HANDOVER_TEXT.userMissing);
     out = { name: kept && prev?.handedTo ? prev.handedTo : u.name, userId: u.id };
   }
   if (handedToMissing({ handedOver, to: out.name, prev })) throw new UserError(HANDOVER_TEXT.required);
@@ -446,11 +439,11 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   const okcError = okcFormError(okc);
   if (okcError) throw new UserError(okcError);
   const okcVat = normalizeVat(okc.okcVat);
-  const handed = await resolveHandedTo(tx, data.handedOver, o.handedTo, prev);
+  const handed = await resolveHandedTo(tx, actor, o.branchId, data.handedOver, o.handedTo, prev);
   const submitter = o.submittedBy ?? { id: actor.id, name: actor.name };
   // Kasayı sayan: etkin bir kullanıcı ya da raporda zaten kayıtlı olan (sonradan pasif olsa da)
   const counterId = o.countedBy ?? submitter.id ?? actor.id;
-  const counter = await resolveCounter(tx, counterId, prev ? (prev.countedBy ?? prev.submittedBy) : o.keepCounter ? counterId : null);
+  const counter = await resolveCounter(tx, actor, o.branchId, counterId, prev ? (prev.countedBy ?? prev.submittedBy) : o.keepCounter ? counterId : null);
   // Açılış önceki raporun devriyle tutmuyorsa nedeni nota yazılır (yeni raporda ya da açılış değiştiyse)
   const check = o.skipOpeningNote ? null : carryCheck(data.date, data.openingCash, await carryBefore(tx, data.date, o.branchId));
   if (check && openingNeedsNote({ check, openingCash: data.openingCash, prevOpening: prev?.openingCash ?? null, note: data.note })) {
@@ -696,7 +689,7 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
       // Ertesi günün raporu girildiyse (ertesi günün açılışı bu raporun devrine dayanır) ya da iş günü kapandıktan sonra
       // kasa alanı ya da sayan değiştiyse personel doğrudan kaydetmez: yöneticinin onayına gider
       const laterReport = await hasLaterReport(tx, data.date, branchId);
-      const counter = await resolveCounter(tx, countedBy ?? me.id, prev.countedBy ?? prev.submittedBy);
+      const counter = await resolveCounter(tx, me, branchId, countedBy ?? me.id, prev.countedBy ?? prev.submittedBy);
       // Gönderilmeyen yazarkasa alanı (eski sayfa) ve mobil para kayıtlı değerdir, değişiklik sayılmaz
       const sent = withMobileOf(withOkcOf(data, prev), prev, await mobilParaSubede(branchId));
       const changes = revisionChanges(revisionDataOf(prev), { ...sent, discounts: sent.discounts ?? null, cashDiff: computeCash(sent).cashDiff, countedByName: counter.name }, para);

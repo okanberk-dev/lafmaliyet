@@ -176,7 +176,7 @@ test("ay sonu sayımı hatırlatması: ayın son günü, liste doluysa ve tamaml
   // Şube şube (denetim 21 Kasım #16): her açık şubenin sayımı, bildirim şubenin alıcılarına
   // Şube başına teslim: bütün kasalar (yabancı para birimli şube de, P4 `yabanci`); "Tümü"nün listesi ana para biriminin
   assert.match(push, /if \(!isLastDayOfMonth\(day\)\) return \{ status: "skip", sent: 0, failed: 0 \};[\s\S]*?const \{ named, open, counts \} = await countProgressByBranch\(day\.slice\(0, 7\), \{ yabanci: true \}\);\s+const pushes = monthEndCountPushes\(day, counts, named\);/);
-  assert.match(push, /const userIds = branchId \? users\.filter\(\(u\) => yoneticiSubeyiGorur\(u, branchId\) && countPushReaches\(u\.branchId, branchId, open\)\)\.map\(\(u\) => u\.id\) : undefined;/);
+  assert.match(push, /const userIds = branchId \? users\.filter\(\(u\) => yoneticiSubeyiGorur\(u, branchId\) && countPushReaches\(u, branchId, open, ekip\)\)\.map\(\(u\) => u\.id\) : undefined;/);
   assert.doesNotMatch(push, /countProgress\(/, "seçimin şubesiyle (günlük işte Tuzla) okunmaz");
 });
 
@@ -213,10 +213,21 @@ test("ay sonu bildirimi şube şube: yarım şubeye adıyla, adresinde şubesi; 
   // Alıcılar: şubesiz (yönetici, bütün şubeler) herkes; şubeli personel yalnız kendi şubesininkini; şubesi kapanmış
   // personelin kilidi kalkmıştır, her şubeninkini alır
   const open = ["tuzla", "marina"];
-  assert.equal(countPushReaches(null, "marina", open), true);
-  assert.equal(countPushReaches("marina", "marina", open), true);
-  assert.equal(countPushReaches("tuzla", "marina", open), false);
-  assert.equal(countPushReaches("kapali-sube", "marina", open), true);
+  const kisi = (branchId: string | null, role: "admin" | "staff" = "staff") => ({ role, branchId });
+  const subesiz = kisi(null);
+  assert.equal(countPushReaches(subesiz, "marina", open), true);
+  assert.equal(countPushReaches(kisi("marina"), "marina", open), true);
+  assert.equal(countPushReaches(kisi("tuzla"), "marina", open), false);
+  assert.equal(countPushReaches(kisi("kapali-sube"), "marina", open), true);
+  // Yurt dışı şubesinin sayımı yalnız kendi ekibine ve yöneticiye: kafelerin şubesiz personeline gitmez
+  const ekip = new Set(["yurtdisi"]);
+  const hepsi = [...open, "yurtdisi"];
+  assert.equal(countPushReaches(subesiz, "yurtdisi", hepsi, ekip), false);
+  assert.equal(countPushReaches(kisi("kapali-sube"), "yurtdisi", hepsi, ekip), false);
+  assert.equal(countPushReaches(kisi("yurtdisi"), "yurtdisi", hepsi, ekip), true);
+  assert.equal(countPushReaches(kisi(null, "admin"), "yurtdisi", hepsi, ekip), true);
+  assert.equal(countPushReaches(subesiz, "marina", hepsi, ekip), true, "kafeler değişmedi");
+  assert.equal(countPushReaches(kisi("yurtdisi"), "marina", hepsi, ekip), false);
 });
 
 test("geçen ayın sayımı sabah e-postasında şube şube: yarım her şubenin satırı adıyla", () => {
