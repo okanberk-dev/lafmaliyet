@@ -26,7 +26,7 @@ aşağıda) ve şunlar:
 | #606 | 0.136.0 | Onaylar ve Teslim defteri mağazada ve yurt dışı şubesinde, şubenin parasıyla |
 | #605 | 0.137.0 | Mağazanın kendi Yardım'ı, şubenin dilinde |
 | #607 | 0.138.0 | Mal kabule çeki listesini dosyadan ekleme (göç 0152, yalnız dizin) |
-| sonra | 0.138.1 | Müdürün uyarı kartında kapattığı ses ve seçtiği hoparlör uyarıya işler |
+| #608 | 0.138.1 | Müdürün uyarı kartında kapattığı ses ve seçtiği hoparlör uyarıya işler |
 
 **Mağazanın Yardım'ı (#605, 0.137.0).** Mağazanın kendi Yardım'ı: yönetici mağaza seçiliyken,
 müdür ve personel kendi mağazasında, şubenin dilinde ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §17). Özellik kataloğunda
