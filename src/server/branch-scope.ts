@@ -65,6 +65,7 @@ export interface BranchScopeState {
 
 /** Oturumun okunması; her hata (eşzamanlı olanlar dahil: test dublörü) reddedilen söz olur, çağıran null'a çevirir */
 async function oturumOku(): Promise<CurrentUser | null> {
+  // yönetici-kapsamı: muaf seçimin okuması: kapı her yüzeyde ayrıca çalışır; kapsamlı yöneticinin okuması tutucusuz bağlamda hata verir
   return getCurrentUser();
 }
 
@@ -84,14 +85,23 @@ const requestUser = cache(async (): Promise<CurrentUser | null> => {
   if (!kap) return oturumOku().catch(() => null);
   const anahtar = readCookie(kap as { get(name: string): { value: string } | undefined }, SESSION_COOKIE, LEGACY_COOKIES.session.name) ?? "";
   const bellek = oturumBellegi.get(kap);
-  if (bellek && bellek.anahtar === anahtar) return bellek.okuma.catch(() => null);
+  if (bellek && bellek.anahtar === anahtar) return kapaliDus(bellek.okuma, anahtar);
   const kayit = { anahtar, okuma: oturumOku() };
   oturumBellegi.set(kap, kayit);
   kayit.okuma.catch(() => {
     if (oturumBellegi.get(kap) === kayit) oturumBellegi.delete(kap);
   });
-  return kayit.okuma.catch(() => null);
+  return kapaliDus(kayit.okuma, anahtar);
 });
+
+/**
+ * Kapalı düşüş (K20; docs/ROLLER.md › Şubelerle sınırlı yönetici): istekte oturum çerezi doluyken okuma hatası yeniden
+ * fırlatılır, "oturum yok"a (seçimde "Tümü"ye) çevrilmez. Kapı aynı oturumu okuyup geçtiyse buradaki hata da isteği bitirir;
+ * şubelerle sınırlı yöneticinin kapsamı okunamadan bütün şubelere açılmaz. Çerezsiz istekte bugünkü gibi null
+ */
+function kapaliDus(okuma: Promise<CurrentUser | null>, cerez: string): Promise<CurrentUser | null> {
+  return cerez ? okuma : okuma.catch(() => null);
+}
 
 /**
  * Personel hesabının şubesi (docs/SUBE.md › Personel hesabının şubesi): şubesi seçilmiş personelin bütün okuma ve

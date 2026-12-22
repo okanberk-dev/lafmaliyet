@@ -3,16 +3,20 @@ import { connection } from "next/server";
 
 import type { InvoiceLinesResponse } from "@/lib/invoice-lines";
 import { can } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { getDb, schema as s } from "@/server/db";
 
 /**
  * Faturanın kalemleri (yalnız yönetici): e-fatura belgesinden (UBL) ya da Paraşüt gider faturasından okunanlar,
  * hammaddeye bağlıysa hangi hammadde ve çarpan. Fatura penceresi açılınca istenir.
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = kapsamliRota(async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   const me = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(me);
+  if (kapsamKapali) return kapsamKapali;
   // Yalnız yönetici (`muhasebe.oku`)
   if (!me || !can(me.role, "muhasebe.oku")) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const id = Number((await params).id);
@@ -55,4 +59,4 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     pending: Boolean(inv.eInvoiceId && !inv.externalId && !inv.ublReadAt),
   };
   return Response.json(body, { headers: { "Cache-Control": "private, no-store" } });
-}
+});

@@ -23,6 +23,8 @@ import { BELGE_KAPALI, BELGE_TURLERI, OKUTMA_RED_NEDENLERI, okutmaBarkodu, type 
 import { can, isAdmin } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { getCurrentUser } from "@/server/auth/dal";
+import { KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb, schema as s } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import { sameOrigin } from "@/server/same-origin";
@@ -109,8 +111,11 @@ interface Kapi {
  * şube. Şubenin satırı yalnız şubeler tablosundan okunur: kafe şubesi burada durur
  */
 async function kapi(sube: unknown, yazim: boolean): Promise<Kapi> {
-  const me = await getCurrentUser();
+  // yönetici-kapsamı: kapali şubelerle sınırlı yöneticiye telefonla sayım ayrıca açılır (mağaza dilimi); o zamana kadar oturum
+  // kendi tutucusuyla okunur ve kapsamlı yönetici burada durur
+  const me = await tutucuyla(getCurrentUser);
   if (!me) throw new KapiHatasi("oturum_yok");
+  if (kapsamliMi(me)) throw new KapiHatasi("yetki_yok", KAPSAM_METINLERI.tr.API);
   if (!can(me.role, "stok.say")) throw new KapiHatasi("yetki_yok");
   if (!isAdmin(me.role) && !me.branchId) throw new KapiHatasi("yetki_yok", STOK_SUBESIZ);
   if (typeof sube !== "string" || !sube || sube === ALL_BRANCHES || sube.length > 64) throw new KapiHatasi("sube_yok");

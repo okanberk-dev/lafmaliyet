@@ -10,7 +10,8 @@ import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { subeParasi } from "@/lib/para";
 import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { areaScope, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadCariExport } from "@/server/data/cari";
@@ -35,8 +36,11 @@ import { buildYabanciWorkbook } from "./yabanci-kitap";
  * geneli giderlerin tutarı (İşletme geneli giderler). Bulgular ve Alım Miktarları firma geneli (şube sütunu yok). Verilmezse bütün şubeler. Dosyanın ilk sayfası
  * kapsamı yazar.
  */
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(user);
+  if (kapsamKapali) return kapsamKapali;
   if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
 
   const raw = request.nextUrl.searchParams.get(BRANCH_PARAM);
@@ -53,7 +57,7 @@ export async function GET(request: NextRequest) {
   const sube = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === scope);
   if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches));
   return withBranchScope(scope, () => exportWorkbook(request, scope));
-}
+});
 
 const PERIOD_LABEL = new Map(FIXED_PERIODS.map((p) => [p.key, p.label]));
 const SECTION_LABEL = new Map(FIXED_SECTIONS.map((s) => [s.key, s.label]));

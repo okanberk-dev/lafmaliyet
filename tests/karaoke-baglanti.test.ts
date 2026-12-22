@@ -130,7 +130,7 @@ test("personel bar ekranında kurulum ayrıntısı görmez: yöneticiye haber ve
 
 test("canlı uç: bayat kopyayı yanıttan sonra tazeler (304'ten önce kurulur), hata ve son başarıyı ekrana verir", () => {
   const live = read("src/app/api/canli/route.ts");
-  const after = live.indexOf("if (linked && needsCatchUp(karaoke.sync, Date.now()))");
+  const after = live.indexOf("linked && needsCatchUp(karaoke.sync, Date.now()))");
   assert.ok(after > 0 && after < live.indexOf("status: 304"), "tazeleme 304'ten önce kurulur");
   assert.match(live, /after\(async \(\) => \{\s*try \{\s*const r = await ensureKaraokeFresh\(\{ state: karaoke\.sync \}\);/);
   assert.match(live, /okAt: linked \? karaoke\.sync\.lastOkAt : null,/);

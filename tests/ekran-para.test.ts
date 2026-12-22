@@ -221,6 +221,8 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
   assert.deepEqual(sinif("parasiz"), [
     "/panel/hatirlaticilarim",
     "/panel/hesap",
+    // Şubelerle sınırlı yöneticinin kapalı ekran yerine gördüğü sayfa (docs/ROLLER.md › Şubelerle sınırlı yönetici)
+    "/panel/kapsam-disi",
     "/panel/kontrol",
     "/panel/kontrol/[id]",
     "/panel/kontrol/duzenle",

@@ -6,7 +6,8 @@ import { buildMonthReport, monthPdfName } from "@/lib/checklist-month";
 import { checklistDay } from "@/lib/checklists";
 import { isMonthKey, monthLastDay } from "@/lib/closed-period";
 import { closedDaysIn, closedRowApplies } from "@/lib/closed-days";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { currentBranchScope, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { renderChecklistMonthPdf } from "@/server/checklists/month-pdf";
@@ -19,8 +20,11 @@ import { getDb, schema as s } from "@/server/db";
  * beklenen listeler (o şubenin ve bütün şubelerin listeleri): madde madde yanıt, işaretleyen, saat, fotoğraf; eksik
  * günler. Dosya saklanmaz: her istekte kayıtlardan yeniden çizilir.
  */
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(user);
+  if (kapsamKapali) return kapsamKapali;
   if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const params = request.nextUrl.searchParams;
   const now = new Date();
@@ -61,4 +65,4 @@ export async function GET(request: NextRequest) {
     console.error("[kontrol] aylık PDF", e);
     return Response.json({ error: "PDF hazırlanamadı; biraz sonra yeniden deneyin" }, { status: 500 });
   }
-}
+});

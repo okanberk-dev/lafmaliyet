@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { eq, lt, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { redirect } from "next/navigation";
@@ -13,9 +13,12 @@ import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi 
 import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
+import { KAPSAM_METINLERI, kapsamliHesapMi, kapsamliYoneticiSubesiz, oturumKapsami, yuzeyAcik, type OturumKapsamSatiri, type YuzeySinifi } from "@/lib/yonetici-kapsami";
 import { getDb, schema as s } from "@/server/db";
 import { istekAni } from "@/server/istek-ani";
 import { UserError } from "@/server/user-error";
+
+import { istekTutucusu, KapsamTutucusuYok } from "./istek-tutucusu";
 
 import {
   addDeviceUser,
@@ -63,6 +66,14 @@ export interface CurrentUser {
    * etkin (değilse oturum açılmaz), yöneticide hep boş
    */
   branchId?: string | null;
+  /**
+   * Şubelerle sınırlı yöneticinin şubeleri (`S`: şubesi silinmemiş kapsam satırları, şube sırasıyla; docs/ROLLER.md ›
+   * Şubelerle sınırlı yönetici). Kapsamsız hesapta (müdür, personel, bütün şubeleri gören ve asıl yönetici) null. Kurallar
+   * önce `kapsamliMi`'ye bakar (src/lib/yonetici-kapsami.ts)
+   */
+  subeKapsami: readonly string[] | null;
+  /** Kapsamlı yöneticinin şubeleri silinmemiş bütün Türk lirası şubelerini kapsıyor mu (işletme geneli); kapsamsızda false */
+  anaIsletme: boolean;
 }
 
 /** Oturumun kullanıcısı ve iki adımlıyı kurmadan panele giremeyen kişi mi (zorunluluk açıkken yönetici, müdür; src/lib/admin-security.ts) */
@@ -91,6 +102,7 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
       sessionVersion: s.users.sessionVersion,
       totpEnabled: s.users.totpEnabled,
       revoked: s.revokedSessions.id,
+      branchScoped: s.users.branchScoped,
       branchActive: s.branches.active,
       branchCountry: s.branches.country,
       branchBusinessType: s.branches.businessType,
@@ -110,13 +122,44 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   // Kaldırılan rol (muhasebeci; src/lib/roles.ts › RETIRED_ROLES): çerezi zaten tanınmaz, veritabanındaki satır da geçmez
   if (isRetiredRole(u.role)) return null;
   const branchId = (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null;
-  return { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled };
+  const temel = { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled };
+  // Şubelerle sınırlı yönetici (bayrak açık, asıl değil): ikinci sorgu yalnız bu hesapta çalışır, öbür hesaplarda maliyet
+  // yok ve davranış bugünküyle aynı (K2). Açık şubesi yoksa oturum yok (I4). Kişi isteğin tutucusuna yazılır; tutucusu
+  // kurulmamış bağlamda (sarılmamış eylem ya da rota) oturum verilmez, kapsam okunamadan "Tümü"ye düşülmez (K20)
+  const hesap = { role: u.role, branchScoped: u.branchScoped, asil: isAnaAdmin(u) };
+  if (!kapsamliHesapMi(hesap)) return { ...temel, subeKapsami: null, anaIsletme: false };
+  const tutucu = istekTutucusu();
+  if (!tutucu) throw new KapsamTutucusuYok();
+  const satirlar = await kapsamSatirlari(u.id);
+  if (kapsamliYoneticiSubesiz(hesap, satirlar)) return null;
+  const kapsam = oturumKapsami(hesap, satirlar)!;
+  tutucu.kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme };
+  return { ...temel, ...kapsam };
 });
+
+/**
+ * Kapsamlı yöneticinin oturum ve giriş sorgusu: kütüğün her şubesi ve bu hesabın kapsamında mı (src/lib/yonetici-kapsami.ts ›
+ * oturumKapsami, kapsamliYoneticiSubesiz)
+ */
+export async function kapsamSatirlari(userId: number, db = getDb()): Promise<OturumKapsamSatiri[]> {
+  return db
+    .select({
+      id: s.branches.id,
+      name: s.branches.name,
+      active: s.branches.active,
+      sortOrder: s.branches.sortOrder,
+      currency: s.branches.currency,
+      deletedAt: s.branches.deletedAt,
+      kapsamda: sql<boolean>`(${s.userBranchScopes.userId} is not null)`,
+    })
+    .from(s.branches)
+    .leftJoin(s.userBranchScopes, and(eq(s.userBranchScopes.branchId, s.branches.id), eq(s.userBranchScopes.userId, userId)));
+}
 
 // Şubesi kapalı müdürün kuralı saf dosyada (src/lib/roles.ts): oturum, giriş ve bildirim aynı kuralı okur
 export { managerWithoutBranch };
 
-const toCurrent = ({ id, name, email, role, branchId }: SessionUser): CurrentUser => ({ id, name, email, role, branchId });
+const toCurrent = ({ id, name, email, role, branchId, subeKapsami, anaIsletme }: SessionUser): CurrentUser => ({ id, name, email, role, branchId, subeKapsami, anaIsletme });
 
 /**
  * Oturumdaki kullanıcı. İki adımlıyı kurmamış yönetici ya da müdür (zorunluluk açıkken; docs/DEPLOY.md › 6a) burada oturumsuz
@@ -149,11 +192,38 @@ async function toLogin(): Promise<never> {
  * /giris ↔ /panel arasında döngü olurdu; özetsiz `?oturum=bitti` geçerli oturumu silemez). İki adımlıyı kurmamış
  * yönetici ya da müdür (zorunluluk açıkken) panel yerine kurulum ekranına gider: kurmadan hiçbir ekranı ve eylemi kullanamaz.
  */
-export async function requireUser(): Promise<CurrentUser> {
+export async function requireUser(sinif?: YuzeySinifi): Promise<CurrentUser> {
   const user = await readSessionUser();
   if (!user) return toLogin();
   if (user.needsTwoFactor) redirect(TWO_FACTOR_SETUP_PATH);
-  return toCurrent(user);
+  return kapsamaUy(toCurrent(user), sinif);
+}
+
+/**
+ * Kapalı varsayılan (K5): şubelerle sınırlı yönetici sayfaya, eyleme ya da uca ancak kapı bir yüzey sınıfı veriyorsa ve sınıf
+ * ona açıksa girer; değilse kapsam dışı sayfasına. Müdür, personel, bütün şubeleri gören ve asıl yönetici için hiçbir şey
+ * değişmez (`yuzeyAcik` onlarda hep true)
+ */
+async function kapsamaUy(user: CurrentUser, sinif: YuzeySinifi | undefined): Promise<CurrentUser> {
+  if (!yuzeyAcik(user, sinif)) return kapsamDisi();
+  return user;
+}
+
+/** Kapsamlı yöneticinin kapalı yüzeyi: sayfada ve sunucu eyleminde kapsam dışı sayfasına yönlendirir */
+export async function kapsamDisi(): Promise<never> {
+  redirect(KAPSAM_DISI_YOLU);
+}
+
+/** Kapsam dışı sayfası (src/app/panel/kapsam-disi/page.tsx) */
+export const KAPSAM_DISI_YOLU = "/panel/kapsam-disi";
+
+/**
+ * Rota işleyicilerinin kapısı (getCurrentUser ile okuyan uçlar): kişi kapsamlı yöneticiyse ve uç sınıfı ona kapalıysa 403
+ * JSON (`{ hata }`), değilse null (uç bugünkü gibi sürer)
+ */
+export function kapsamKapisi(me: CurrentUser | null, sinif?: YuzeySinifi): Response | null {
+  if (!me || yuzeyAcik(me, sinif)) return null;
+  return Response.json({ hata: KAPSAM_METINLERI.tr.API }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
 }
 
 /**
@@ -172,8 +242,8 @@ async function refuse(user: CurrentUser): Promise<never> {
 }
 
 /** Yalnızca yönetici. Başka rol kendi ana ekranına yönlendirilir (homeFor). */
-export async function requireAdmin(): Promise<CurrentUser> {
-  const user = await requireUser();
+export async function requireAdmin(sinif?: YuzeySinifi): Promise<CurrentUser> {
+  const user = await requireUser(sinif);
   if (!isAdmin(user.role)) return refuse(user);
   return user;
 }
@@ -188,12 +258,19 @@ export async function requireRole(...roles: readonly Role[]): Promise<CurrentUse
   return user;
 }
 
+/** requireRole, yüzey sınıfıyla: kapsamlı yönetici rolü tutuyorsa yalnız sınıf ona açıksa geçer */
+export async function requireRoleSinif(sinif: YuzeySinifi, ...roles: readonly Role[]): Promise<CurrentUser> {
+  const user = await requireUser(sinif);
+  if (!roles.includes(user.role)) return refuse(user);
+  return user;
+}
+
 /**
  * Yetenek kapısı (src/lib/roles.ts › CAPABILITIES): rol bu yeteneğe sahip değilse kendi ana ekranına yönlendirilir.
  * Her yazan sunucu eylemi en az `requireCan("kayit.yaz")` (ya da requireAdmin) ister (tests/roller.test.ts eylemleri tarar).
  */
-export async function requireCan(cap: Capability): Promise<CurrentUser> {
-  const user = await requireUser();
+export async function requireCan(cap: Capability, sinif?: YuzeySinifi): Promise<CurrentUser> {
+  const user = await requireUser(sinif);
   if (!can(user.role, cap)) return refuse(user);
   return user;
 }
@@ -243,7 +320,7 @@ export async function getYonetimUser(): Promise<CurrentUser | null> {
     .limit(1);
   if (!u || !u.active || session.sv !== u.sessionVersion || u.revoked) return null;
   if (u.role !== "admin" || !isAnaAdmin(u) || needsTwoFactorSetup(u)) return null;
-  return { id: u.id, name: u.name, email: u.email, role: u.role, branchId: null };
+  return { id: u.id, name: u.name, email: u.email, role: u.role, branchId: null, subeKapsami: null, anaIsletme: false };
 }
 
 /**

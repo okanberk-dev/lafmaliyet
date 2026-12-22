@@ -25,8 +25,8 @@
 //   DATABASE_URL=postgres://… npx tsx scripts/asil-yonetici-kurtar.ts --sifirlama-baglantisi [--uygula]
 //   DATABASE_URL=postgres://… npx tsx scripts/asil-yonetici-kurtar.ts --eposta yeni@ornek.com [--uygula]
 // --uygula her kipte LADMIN_ANA_ADMIN ister: canlıdaki değeri komut satırında da verin (LADMIN_ANA_ADMIN=… DATABASE_URL=… …).
-// Asıl yönetici başka hesaba devredildiyse kodun varsayılanı (info@nextgenlab.com.tr) artık asıl yönetici değildir; değişkensiz
-// --uygula yanlış hesaba yazardı (docs/DEPLOY.md › Asıl yöneticiyi başka hesaba devretmek). Kuru çalışma değişkensiz de olur.
+// Canlıdaki değer kodun varsayılanından farklıysa değişkensiz --uygula yanlış hesaba yazardı (docs/DEPLOY.md). Kuru çalışma
+// değişkensiz de olur.
 // Bağlantıdaki adres APP_URL'den (yoksa https://ladmin.laffogato.net).
 
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
@@ -148,8 +148,8 @@ export async function asilYoneticiyiKurtar(
 
 /**
  * --uygula ile yazarken (hesap kurtarma, --sifirlama-baglantisi, --eposta) hedef adres kabukta açıkça verilmeli:
- * LADMIN_ANA_ADMIN yoksa varsayılan adrese (info@nextgenlab.com.tr) yazılabilirdi; asıl yönetici başka hesaba
- * devredildiyse o hesap artık asıl yönetici değildir. Kuru çalışma serbest
+ * LADMIN_ANA_ADMIN yoksa varsayılan adrese (info@nextgenlab.com.tr) yazılabilirdi; canlıdaki değer farklıysa o hesap asıl
+ * yönetici değildir. Kuru çalışma serbest
  */
 function ladminSart(o: { uygula: boolean; env: Record<string, string | undefined> }, is: string) {
   if (o.uygula && !o.env.LADMIN_ANA_ADMIN?.trim()) {

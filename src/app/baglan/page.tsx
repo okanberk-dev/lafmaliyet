@@ -12,6 +12,7 @@ import { consentLines, MAX_ACTIVE_GRANTS, mcpEnabled } from "@/lib/mcp/oauth";
 import { STAFF_HOME } from "@/lib/roles";
 import { twoFactorSetupHref } from "@/lib/admin-security";
 import { awaitingTwoFactorSetup, getCurrentUser } from "@/server/auth/dal";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { expiredLoginQuery, LEGACY_COOKIES, readCookie, SESSION_COOKIE } from "@/server/auth/session";
 import { getDb, schema as s } from "@/server/db";
 import { openRequest } from "@/server/mcp/base";
@@ -79,7 +80,8 @@ async function ConnectContent({ searchParams }: { searchParams: PageProps<"/bagl
     redirect(`/giris?${stale ? `${await expiredLoginQuery(stale)}&` : ""}next=${next}`);
   }
 
-  if (me.role !== "admin") {
+  // yönetici-kapsamı: kapali Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12): "yalnız yönetici" kartıyla aynı yol
+  if (me.role !== "admin" || kapsamliMi(me)) {
     return (
       <Card title="Bu bağlantıyı yalnız yönetici kurabilir" subtitle="Claude'dan panele soru sormak için yönetici hesabıyla giriş yapın.">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

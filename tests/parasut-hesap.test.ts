@@ -158,12 +158,12 @@ test("kaynak: bağlanma isteği hesabı mühürlü taşır, dönüşte belirteç
   assert.match(finish, /await isAccount\(account\)/, "hesap bu arada geçersizleştiyse reddedilir");
   // Başlatma yalnız aynı kökenden POST; hesap formdan, sunucuda doğrulanır; GET hiçbir şey başlatmaz
   const start = read("src/app/panel/parasut/baglan/route.ts");
-  assert.match(start, /export async function POST\(request: NextRequest\) \{\s*await connection\(\);\s*\/\/[^\n]*\n\s*if \(!sameOrigin\(request\)\) return/);
+  assert.match(start, /export const POST = kapsamliRota\(async function POST\(request: NextRequest\) \{\s*await connection\(\);\s*\/\/[^\n]*\n\s*if \(!sameOrigin\(request\)\) return/);
   assert.match(start, /formData\(\)\)\.get\("hesap"\)/);
   assert.doesNotMatch(start, /searchParams/, "hesap adresten okunmaz");
   assert.match(start, /isParasutAccount\(account\)/, "formdaki hesap sunucuda doğrulanır");
   assert.match(start, /startParasutConnect\(account, user\.name, user\.id\)/);
-  const get = start.slice(start.indexOf("export async function GET"), start.indexOf("export async function POST"));
+  const get = start.slice(start.indexOf("export const GET = kapsamliRota("), start.indexOf("export const POST = kapsamliRota("));
   assert.doesNotMatch(get, /startParasutConnect/, "GET bağlanmayı başlatmaz");
   assert.match(read("src/app/panel/parasut/baglan/geri/route.ts"), /finishParasutConnect\([\s\S]{0,120}isParasutAccount\(a\), \{ userId: user\.id \}/);
   // Kart bağlantı değil form: adres çubuğuna düşecek bir adres yok

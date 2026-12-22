@@ -18,6 +18,7 @@
 
 import { ALL_BRANCHES, anaParaSubesi, DEFAULT_BRANCH_ID, parseBranchScope, silinmis, sortBranches, type BranchRow, type BranchScope } from "./branches";
 import type { Role } from "./constants";
+import { canOpen } from "./roles";
 import type { SubeDili } from "./sube-tipi";
 
 // ---------------------------------------------------------------- Türler
@@ -40,9 +41,12 @@ type KutukSatiri = Pick<BranchRow, "id" | "name" | "active" | "sortOrder" | "cur
 
 // ---------------------------------------------------------------- Kişi ve yüzey
 
-/** Şubelerle sınırlı yönetici mi */
+/**
+ * Şubelerle sınırlı yönetici mi: oturum kümeyi taşıyorsa (`subeKapsami` dizi). Oturum okuması (src/server/auth/dal.ts) her
+ * hesapta alanı yazar; kapsamsızda null. Alanı hiç taşımayan kişi nesnesi (eski bir kişi kurgusu) kapsamsızdır
+ */
 export function kapsamliMi(k: KapsamKisisi): boolean {
-  return k.role === "admin" && k.subeKapsami !== null;
+  return k.role === "admin" && Array.isArray(k.subeKapsami);
 }
 
 /** Yüzey bu kişiye açık mı: kapsamsız herkese açık; kapsamlıda sınıfına göre, sınıfsız yüzey kapalı */
@@ -82,6 +86,90 @@ export function eksikAnaIsletmeSubeleri<T extends Pick<BranchRow, "id" | "curren
 /** `S⁺`: kümenin etkin, silinmemiş şubeleri, ekrandaki sırayla */
 export function acikKapsamSubeleri<T extends KutukSatiri>(S: readonly string[], kutuk: readonly T[]): T[] {
   return sortBranches(kutuk.filter((b) => S.includes(b.id) && b.active && !silinmis(b)));
+}
+
+// ---------------------------------------------------------------- Oturum (I4)
+
+/** Oturumun ikinci sorgusunun satırı: kütüğün her şubesi ve bu yöneticinin kapsamında mı */
+export type OturumKapsamSatiri = KutukSatiri & { kapsamda: boolean };
+
+/** Hesabın oturumda okunan bayrakları: yönetici mi, bayrak açık mı, asıl yönetici mi */
+export interface KapsamHesabi {
+  role: string;
+  branchScoped: boolean;
+  /** `isAnaAdmin(hesap)`: asıl yönetici bayraktan bağımsız olarak kapsamsızdır (K3) */
+  asil: boolean;
+}
+
+/** Hesap kapsamlı yönetici mi (bayrak açık, rol yönetici, asıl değil): oturum ikinci sorguyu yalnız bunda çalıştırır */
+export function kapsamliHesapMi(u: KapsamHesabi): boolean {
+  return u.role === "admin" && u.branchScoped && !u.asil;
+}
+
+/**
+ * Kapsamlı yöneticinin oturumdaki kapsamı: `S` (şubesi silinmemiş kapsam satırları, şube sırasıyla) ve `anaIsletme`.
+ * Kapsamsız hesapta null (`subeKapsami: null`, `anaIsletme: false` olarak kurulur)
+ */
+export function oturumKapsami(u: KapsamHesabi, satirlar: readonly OturumKapsamSatiri[]): { subeKapsami: string[]; anaIsletme: boolean } | null {
+  if (!kapsamliHesapMi(u)) return null;
+  const S = sortBranches(satirlar.filter((b) => b.kapsamda && !silinmis(b))).map((b) => b.id);
+  return { subeKapsami: S, anaIsletme: anaIsletmeyiKapsar(S, satirlar) };
+}
+
+/**
+ * Kapsamsız oturum (I4; `managerWithoutBranch`'in emsali): bayrağı açık yöneticinin (asıl değil) açık şubesi (`S⁺`) yoksa
+ * oturum yok, giriş reddedilir, bildirim almaz. Boş küme hiçbir zaman "bütün şubeler" değildir
+ */
+export function kapsamliYoneticiSubesiz(u: KapsamHesabi, satirlar: readonly OturumKapsamSatiri[]): boolean {
+  if (!kapsamliHesapMi(u)) return false;
+  return !satirlar.some((b) => b.kapsamda && b.active && !silinmis(b));
+}
+
+// ---------------------------------------------------------------- Kayıtlı yüzeyler (K5)
+
+/**
+ * Kapsamlı yöneticiye açık panel yolları ve sınıfları (yolun kendisi ve alt sayfaları; en uzun eşleşme geçer). Kayıtsız yol
+ * kapalıdır. Sayfa kapısının sınıfıyla aynı olmalıdır (tests/yonetici-kapsami-kaynak.test.ts, T1)
+ */
+export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
+  "/panel/hesap": "kendi",
+  "/panel/kapsam-disi": "kendi",
+};
+
+/**
+ * Kapsamlı yöneticiye açık sunucu eylemleri ("dosya#eylem") ve sınıfları. Eylemin kapısının sınıfıyla aynı olmalıdır
+ * (tests/yonetici-kapsami-kaynak.test.ts, T1); kayıtsız eylem kapalıdır
+ */
+export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
+  "src/server/actions/auth.ts#changePasswordAction": "kendi",
+  "src/server/actions/auth.ts#updateProfile": "kendi",
+  "src/server/actions/auth.ts#signOutOtherSessions": "kendi",
+  "src/server/actions/auth.ts#disableTotp": "kendi",
+  "src/server/actions/auth.ts#regenerateRecoveryCodes": "kendi",
+  // Bildirim aboneliği kişinin kendi cihazıdır (kabuk her sayfada eşitler); hangi bildirimin gittiğini kitle kuralları belirler
+  "src/server/actions/push.ts#savePushSubscription": "kendi",
+  "src/server/actions/push.ts#deletePushSubscription": "kendi",
+  "src/server/actions/push.ts#setPushTopics": "kendi",
+  "src/server/actions/push.ts#sendTestPush": "kendi",
+};
+
+/** Yolun kayıttaki sınıfı (yolun kendisi ya da üst yolu; en uzun eşleşme), kayıtsızsa undefined */
+export function yuzeySinifiOf(pathname: string): YuzeySinifi | undefined {
+  let bulunan: string | undefined;
+  for (const yol of Object.keys(KAPSAMLI_YUZEYLER)) {
+    if ((pathname === yol || pathname.startsWith(`${yol}/`)) && (!bulunan || yol.length > bulunan.length)) bulunan = yol;
+  }
+  return bulunan ? KAPSAMLI_YUZEYLER[bulunan] : undefined;
+}
+
+/**
+ * Menü, giriş sonrası adres ve canlı uç: rol açabiliyorsa (`canOpen`) ve kapsamlı yöneticide yol kayıtlı ve sınıfı açıksa.
+ * Kapsamsız hesapta `canOpen`'ın kendisi. Kapsamlı yöneticide panel dışı yollar da (Claude bağlantısının onayı) kayıtsızsa kapalı
+ */
+export function canOpenFor(user: KapsamKisisi, pathname: string): boolean {
+  if (!canOpen(user.role, pathname)) return false;
+  if (!kapsamliMi(user)) return true;
+  return yuzeyAcik(user, yuzeySinifiOf(pathname));
 }
 
 // ---------------------------------------------------------------- Küme belirteci

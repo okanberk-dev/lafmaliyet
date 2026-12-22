@@ -424,7 +424,7 @@ describe("Yazarkasa Z'si: veritabanında sunucu sütunları, kümülatif, geç r
     try {
       const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
       const p = await photo(users.ayse, "kasa-okc");
-      const asAdmin = await read.readPhotoFor("kasa-okc", { photoId: p, bytes, contentType: "image/jpeg", day: "2025-12-03", me: { ...users.ali, email: "ali@ornek.com" } });
+      const asAdmin = await read.readPhotoFor("kasa-okc", { photoId: p, bytes, contentType: "image/jpeg", day: "2025-12-03", me: { ...users.ali, email: "ali@ornek.com", subeKapsami: null, anaIsletme: false } });
       assert.equal(asAdmin.readError, null);
       const reading = asAdmin.reading as import("../src/lib/photo-read/kasa").CashReading;
       assert.equal(reading.values.okcZNo?.status, "confirmed", "Z no önceki + 1");
@@ -436,7 +436,7 @@ describe("Yazarkasa Z'si: veritabanında sunucu sütunları, kümülatif, geç r
       assert.equal(call.status, "ok");
       // Personel: aynı alan durumları, yöneticinin satırları ve kümülatif yok
       const p2 = await photo(users.ayse, "kasa-okc");
-      const asStaff = await read.readPhotoFor("kasa-okc", { photoId: p2, bytes, contentType: "image/jpeg", day: "2025-12-03", me: { ...users.ayse, email: "ayse@ornek.com" } });
+      const asStaff = await read.readPhotoFor("kasa-okc", { photoId: p2, bytes, contentType: "image/jpeg", day: "2025-12-03", me: { ...users.ayse, email: "ayse@ornek.com", subeKapsami: null, anaIsletme: false } });
       const staffReading = asStaff.reading as import("../src/lib/photo-read/kasa").CashReading;
       assert.equal(staffReading.values.okcZNo?.status, "confirmed");
       assert.equal(staffReading.okcAdmin, undefined);

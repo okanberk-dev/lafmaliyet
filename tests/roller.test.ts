@@ -568,7 +568,7 @@ test("proxy, giriş ve requireAdmin aynı kaynağa bakar", () => {
   assert.match(read("src/server/actions/auth.ts"), /canOpen\(role, next\.split/);
   const dal = read("src/server/auth/dal.ts");
   assert.match(dal, /redirect\(homeFor\(user\.role\)\)/);
-  assert.match(dal, /export async function requireCan\(cap: Capability\)/);
+  assert.match(dal, /export async function requireCan\(cap: Capability(?:, sinif\?: YuzeySinifi)?\)/);
   assert.match(dal, /export async function requireRole\(\.\.\.roles: readonly Role\[\]\)/);
 });
 

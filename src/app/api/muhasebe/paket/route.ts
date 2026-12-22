@@ -5,7 +5,8 @@ import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { isMonthKey, prevMonth } from "@/lib/closed-period";
 import { can } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { PaketKapali, packageFile } from "@/server/muhasebe/paket";
@@ -16,8 +17,11 @@ import { PaketKapali, packageFile } from "@/server/muhasebe/paket";
  * geçen ay (iş gününe göre). `?sube=` verilirse (şube seçiliyken ekranın indirme bağlantısı) o şubenin paketi (şube
  * ayrımı parça 6), verilmezse bütün şubeler.
  */
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(user);
+  if (kapsamKapali) return kapsamKapali;
   // Yalnız yönetici (docs/ROLLER.md › "muhasebe.oku")
   if (!user || !can(user.role, "muhasebe.oku")) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const raw = request.nextUrl.searchParams.get("ay");
@@ -46,7 +50,7 @@ export async function GET(request: NextRequest) {
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
-}
+});
 
 /**
  * Kapalı dosyanın yanıtı: 409 ve düz metin, dosya yok (açıklamalı bir .xlsx başarılı indirme sanılırdı; uçların öteki

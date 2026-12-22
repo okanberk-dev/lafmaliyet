@@ -3,7 +3,8 @@ import type { NextRequest } from "next/server";
 import { todayTR } from "@/lib/reminders";
 import { pdfFileName, weekParam } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { currentPhysicalBranch, staffBranchLock } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
@@ -17,8 +18,11 @@ import { loadShiftWeek, shiftBranches } from "@/server/vardiya/store";
  * şubenin, şubesine kilitli personel yalnız kendi şubesinin planını. Dosya saklanmaz: her istekte kaydedilen plandan
  * yeniden çizilir, plan değişince PDF de değişir. Tutar ya da maliyet taşımaz.
  */
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(user);
+  if (kapsamKapali) return kapsamKapali;
   if (!user) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
   // Vardiya planı sahadakilerin (yönetici, müdür, personel; docs/ROLLER.md)
   if (!can(user.role, "kayit.yaz")) return Response.json({ error: "Bu planı göremezsiniz" }, { status: 403 });
@@ -46,4 +50,4 @@ export async function GET(request: NextRequest) {
     console.error("[vardiya] PDF", e);
     return Response.json({ error: "PDF hazırlanamadı; biraz sonra yeniden deneyin" }, { status: 500 });
   }
-}
+});

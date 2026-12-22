@@ -420,7 +420,7 @@ test("alt menü (Karar 7): tablonun hücreleri bottomNavFor'la aynı; mağazada 
 test("menü: layout şubesizliği ve seçicinin şubelerini kenar çubuğuna verir", () => {
   const layout = read("src/app/panel/layout.tsx");
   assert.match(layout, /const subesiz = magazadaSubesiz\(user\);/);
-  assert.match(layout, /const branches = seciciSubeleri\(branch\.branches, user, branch\.locked \? branch\.scope : null\);/);
+  assert.match(layout, /const branches = seciciSubeleri\(branch\.branches, user, branch\.locked \? branch\.scope : null\)(\.filter\(\(b\) => yoneticiSubeyiGorur\(user, b\.id\)\))?;/);
   assert.match(layout, /branch=\{\{ scope: branch\.scope, branches, locked: branch\.locked, companyWide, subesiz \}\}/);
   const sidebar = read("src/components/panel/sidebar.tsx");
   assert.match(sidebar, /const features = branch \? menuOzellikleri\(BRANCH_FEATURE_IDS\.filter\(\(f\) => featureInScope\(f, branch\.scope, branch\.branches\)\), branch\.subesiz \?\? false\) : undefined;/);

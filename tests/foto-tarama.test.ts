@@ -256,7 +256,7 @@ test("yollar ve ekran: asıl fotoğraf aynı denetimden geçer, aynı erişim ku
   assert.match(post, /savePhoto\(\{ kind: stored, bytes, contentType: mime, userId: me\.id, original, scan \}\)/);
   const get = read("src/app/api/foto/[id]/route.ts");
   assert.ok(get.indexOf("canViewPhoto(me, photo)") < get.indexOf('searchParams.get("v") === "asil"'), "asıl hâl de görme kuralından sonra");
-  assert.match(get, /export async function HEAD\(/);
+  assert.match(get, /export const HEAD = kapsamliRota\(async function HEAD\(/);
   const store = read("src/server/storage/photos.ts");
   assert.match(store, /await driver\.del\(keysOf\(row\)\);/);
   assert.match(store, /await driver\.del\(rows\.flatMap\(keysOf\)\);/);

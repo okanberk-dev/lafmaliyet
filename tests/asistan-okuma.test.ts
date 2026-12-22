@@ -735,6 +735,8 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/kisisel-ucret": ["sesGunOlgulari", "sesOdemeSatiri"],
     "@/lib/user-reminders": ["dueGroup"],
     "@/lib/waste": ["productLabel"],
+    // Şubelerle sınırlı yöneticiye okuyucular kapalı (docs/ROLLER.md › Şubelerle sınırlı yönetici)
+    "@/lib/yonetici-kapsami": ["kapsamliMi"],
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],
     "@/server/ai/assistant/stok-tools": ["StockToolDeps"],
     "@/lib/stok-defteri/gorunum": ["stockLedgerAudience"],
@@ -885,12 +887,12 @@ test("arayüz (telefon 390 / 360 px): yüzen düğme yok, alt menünün üstünd
 test("alt menü: Asistan sekmesi yöneticide ve müdürde, asistan açıkken; açıp kapatır, açıkken etkin, başka öğe kapatır", () => {
   const nav = code("src/components/panel/bottom-nav.tsx");
   // Seçili şubenin tipi de verilir (KP-10: perakende ya da yabancı şubede kapalı ekranın öğesi yedeğiyle değişir)
-  assert.match(nav, /const items = bottomNavFor\(role, \{ assistant, features(, tip(, para)?)? \}\);/);
+  assert.match(nav, /const items = bottomNavFor\(role, \{ assistant, features(, tip(, para)?)? \}\)(\.filter\(\(i\) => !kapsam \|\| !i\.href \|\| canOpenFor\(kapsam, i\.href\)\))?;/);
   assert.match(nav, /onClick=\{toggleAssistant\}/);
   assert.match(nav, /aria-expanded=\{assistantOpen\}/);
   assert.match(nav, /onClick=\{\(e\) => \{\s*setAssistantOpen\(false\);/);
   assert.match(nav, /bottomNavActive\(items, pathname, menuOpen, assistant && assistantOpen\)/);
   // Kenar çubuğu yöneticide ve müdürde (AS1-6) geçirir; düzen sunucuda asistanın kapısıyla aynı koşulu verir
   assert.match(code("src/components/panel/sidebar.tsx"), /assistant=\{\(isAdmin \|\| user\.role === "manager"\) && assistant\}/);
-  assert.match(code("src/app/panel/layout.tsx"), /assistant=\{\(user\.role === "admin" \|\| user\.role === "manager"\) && assistantEnabled\(\)\}/);
+  assert.match(code("src/app/panel/layout.tsx"), /assistant=\{\(user\.role === "admin" \|\| user\.role === "manager"\) && (?:!kapsamli && )?assistantEnabled\(\)\}/);
 });

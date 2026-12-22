@@ -29,7 +29,9 @@ import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { dueGroup, whenLabel } from "@/lib/user-reminders";
 import { adminLevel } from "@/lib/roles";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/dal";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { kasaBell } from "@/server/bell/kasa";
 import { magazaBell } from "@/server/bell/magaza";
 import { kasaSurumBell } from "@/server/asilpos/kasa-surum";
@@ -595,16 +597,18 @@ async function staffDocNotifications(): Promise<PanelNotification[]> {
  * acikIsler).
  */
 export async function loadPanelNotifications(): Promise<PanelNotification[]> {
-  // Zil yalnız okur: bütün bölümler şube kütüğünü tek okumadan alır (tekKutukle; PN16)
-  return tekKutukle(async () => {
+  // Zil yalnız okur: bütün bölümler şube kütüğünü tek okumadan alır (tekKutukle; PN16). İsteğin tutucusu kurulur
+  // (src/server/auth/istek-tutucusu.ts): şubelerle sınırlı yöneticinin oturumu yalnız onunla açılır
+  return tutucuyla(() => tekKutukle(async () => {
     // Seçili şubenin tipi ve para birimi; "Tümü", online kanal ve Türkiye şubelerinde null ya da TRY: süzgeç bir şey düşürmez
     const [rows, scope, kutuk] = await Promise.all([bellRows(), currentBranchScope(), currentBranches()]);
     return acikIsler(rows, kapsamSubeTipi(scope, kutuk), kapsamParaBirimi(scope, kutuk));
-  });
+  }));
 }
 
 /** Zilin satırları, kapalı ekran süzgecinden önce (loadPanelNotifications) */
 async function bellRows(): Promise<PanelNotification[]> {
+  // yönetici-kapsamı: kendi kapsamlı yöneticide zil yalnız kişinin kendi satırları (aşağıda)
   const user = await getCurrentUser();
   if (!user) return [];
   // Bir bölüm okunamazsa (Neon uyanırken zaman aşımı) sessizce boş görünmez: günlüğe yazılır ve kendi grubunda
@@ -615,6 +619,12 @@ async function bellRows(): Promise<PanelNotification[]> {
     failed.push(part);
   };
   const safe = (part: BellPart, p: Promise<PanelNotification[]>) => p.catch((e: unknown) => (onFailed(part, e), [] as PanelNotification[]));
+  // Şubelerle sınırlı yönetici (docs/ROLLER.md › Şubelerle sınırlı yönetici): zil yalnız kişinin kendi satırları (yeni cihaz);
+  // bölümler kümenin şubelerine göre ayrıca açılır. Başka şubenin kasası, onayı ya da sistem satırı gelmez
+  if (kapsamliMi(user)) {
+    const devices = await safe("guvenlik", newDeviceBellRows(user));
+    return [...failedBellRows(failed, user.role, todayTR()), ...devices];
+  }
   // Kişinin kendi hesabına yeni cihazdan giriş (son 7 gün; docs/DEPLOY.md › 6a): yönetici ve müdürde (personele
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında
   // Mağaza belgelerinin onayı (KP-53; src/server/bell/magaza.ts): yönetici ve mağazanın müdürü; personelde ve kapsamda mağaza

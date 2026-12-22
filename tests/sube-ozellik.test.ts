@@ -177,8 +177,8 @@ function sources(dir = join(root, "src")): string[] {
 test("kaynak: KARAOKE_BRANCH_ID sabiti kalktı; canlı uç, push, Bugün ve sayfalar özelliğe göre", () => {
   for (const f of sources()) assert.doesNotMatch(readFileSync(f, "utf8"), /KARAOKE_BRANCH_ID/, f);
   const live = read("src/app/api/canli/route.ts");
-  assert.match(live, /const ordersHere = canOpen\(me\.role, "\/panel\/siparisler"\) && featureInScope\("siparis", scope, branchRows\);/);
-  assert.match(live, /const callsHere = canOpen\(me\.role, "\/panel\/siparisler"\) && featureInScope\("garson", scope, branchRows\);/);
+  assert.match(live, /const ordersHere = canOpenFor\(me, "\/panel\/siparisler"\) && featureInScope\("siparis", scope, branchRows\);/);
+  assert.match(live, /const callsHere = canOpenFor\(me, "\/panel\/siparisler"\) && featureInScope\("garson", scope, branchRows\);/);
   assert.match(live, /list: linked && ordersHere \? snapshot\.orders : \[\],/);
   assert.match(live, /calls: linked && callsHere \? snapshot\.calls : \[\],/);
   const orders = read("src/server/site-orders/sync.ts");
@@ -194,7 +194,7 @@ test("kaynak: KARAOKE_BRANCH_ID sabiti kalktı; canlı uç, push, Bugün ve sayf
   assert.match(read("src/app/panel/komisyonlar/page.tsx"), /if \(!featureInScope\("yemek_karti", view\.scope, view\.branches\)\) \{/);
   // Kenar çubuğu ve alt menü seçili kapsamın özellikleriyle
   const sidebar = read("src/components/panel/sidebar.tsx");
-  assert.match(sidebar, /const tree = navTreeFor\(user\.role, features(, anaAdmin)?(, tip)?\);/);
+  assert.match(sidebar, /const tree = (?:kapsamAgaci\()?navTreeFor\(user\.role, features(, anaAdmin)?(, tip)?\)(?:, kisi\))?;/);
   assert.match(sidebar, /features=\{features\}/);
   // Şube seçimi değişince canlı veri yeniden istenir
   assert.match(read("src/components/panel/live/alert-center.tsx"), /shownScope\.current = branchScope;\n\s+void refreshLive\(\);/);

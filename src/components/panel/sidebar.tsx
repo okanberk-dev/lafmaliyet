@@ -14,6 +14,7 @@ import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
 import { menuOzellikleri } from "@/lib/perakende/magaza-yetkileri";
 import { homeFor } from "@/lib/roles";
+import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { cn } from "@/lib/utils";
 import { loadPanelNotifications, type PanelNotification } from "@/server/actions/notifications";
 import { BRANCH_VIEW_HREF } from "@/lib/branch-view";
@@ -24,7 +25,7 @@ import { BottomNav, BottomNavSkeleton } from "./bottom-nav";
 import { BranchPicker } from "./branch-picker";
 import { AlertCenter } from "./live/alert-center";
 import { PanelSearch, SearchTrigger } from "./command-palette";
-import { isSamePage, mobileTitleFor, navTreeFor, overdueCount, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
+import { isSamePage, kapsamAgaci, mobileTitleFor, navTreeFor, overdueCount, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
 import { NotificationMenu } from "./notifications";
 import { PanelProfileMenu, type PanelUser } from "./profile-menu";
 import { SidebarNav } from "./sidebar-nav";
@@ -66,11 +67,14 @@ interface BranchPick {
  */
 export function Sidebar({
   user,
+  kapsam = null,
   index = [],
   branch,
   assistant = false,
 }: {
   user: User;
+  /** Şubelerle sınırlı yöneticinin şubeleri: menü, palet ve alt menü yalnız ona açık ekranlar (`canOpenFor`); kapsamsızda null */
+  kapsam?: { subeKapsami: readonly string[] | null; anaIsletme: boolean } | null;
   index?: SearchEntry[];
   branch?: BranchPick;
   assistant?: boolean;
@@ -174,12 +178,15 @@ export function Sidebar({
   // geçmemiş para ekranları yok; tip de verilir: mağazada Bugün parasız, açık (KP-56). "Tümü"de ve Tuzla, Marina'da null ya
   // da TRY: ağaç, palet ve alt menü bugünkü gibi
   const para = branch ? kapsamParaBirimi(branch.scope, branch.branches) : null;
-  const tree = navTreeFor(user.role, features, tip);
+  // Şubelerle sınırlı yönetici: ağaç, palet ve alt menü yalnız ona açık ekranlar (canOpenFor); kapsamsızda ağaç bugünkü gibi
+  const kisi: KapsamKisisi | null = kapsam ? { role: user.role, ...kapsam } : null;
+  const tree = kapsamAgaci(navTreeFor(user.role, features, tip), kisi);
   const agac = paraAgaci(tree, para, tip);
   const title = mobileTitleFor(pathname);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
-  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para, tip);
+  const allowed = (i: NavItem) =>
+    i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para, tip) && (!kisi || canOpenFor(kisi, i.href));
   // Mağaza ekranları (KP-49) ayrı listeden aynı kapıyla: kafede ve "Tümü"de palet bugünkü gibi
   const pages = paletSayfalari(allowed);
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
@@ -410,6 +417,7 @@ export function Sidebar({
 
       <BottomNav
         role={user.role}
+        kapsam={kisi}
         pathname={pathname}
         overdue={overdue}
         menuOpen={mobileOpen}

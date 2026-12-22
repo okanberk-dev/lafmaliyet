@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { siteErrorFor } from "@/lib/staff-errors";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { ensureOrdersFresh } from "@/server/site-orders/sync";
 
 export const maxDuration = 30;
@@ -23,10 +24,13 @@ const MANUAL_MIN_MS = 10_000;
  * öteki eylemler (sayaç, uzatma) sıraya girmez. Oturum gerekir (personel ve yönetici); hatanın ayrıntısı yalnız
  * yöneticiye döner.
  */
-export async function POST(request: NextRequest) {
+export const POST = kapsamliRota(async function POST(request: NextRequest) {
   await connection();
   const headers = { "Cache-Control": "no-store" };
   const me = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(me);
+  if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Giriş gerekli" }, { status: 401, headers });
   // Siteyle eşitleme yazar: yazamayan rol (`kayit.yaz` yok) reddedilir
   if (!can(me.role, "kayit.yaz")) return Response.json({ error: READ_ONLY_TEXT }, { status: 403, headers });
@@ -39,4 +43,4 @@ export async function POST(request: NextRequest) {
   const r = await ensureOrdersFresh(Math.max(maxAgeMs, MANUAL_MIN_MS), { manual: maxAgeMs === 0 });
   // Hatanın ayrıntısı (anahtar adı, imza, sitenin sürümü) yalnız yöneticiye; personele sabit metin (E-64)
   return Response.json(r.status === "error" ? { status: "error", error: siteErrorFor(me.role, r.error) } : { status: r.status }, { headers });
-}
+});

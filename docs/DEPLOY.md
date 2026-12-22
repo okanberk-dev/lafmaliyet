@@ -601,9 +601,8 @@ sıfırlayamaz, iki adımlısını kapatamaz. Sırayla:
    ```
 
    - Adres `LADMIN_ANA_ADMIN`'dir (yoksa `info@nextgenlab.com.tr`). `--uygula` her kipte değişkeni komut satırında ister
-     (canlıdaki değer; `LADMIN_ANA_ADMIN=… DATABASE_URL=… npx tsx …`): asıl yönetici başka hesaba devredildiyse kodun
-     varsayılan adresi artık asıl yönetici değildir, değişkensiz `--uygula` yanlış hesaba yazardı. Değişken yoksa betik
-     hiçbir şey yazmadan durur; kuru çalışma değişkensiz de olur. Betik `.env.local`'ı okumaz; hedef yalnız komut satırından.
+     (canlıdaki değer; `LADMIN_ANA_ADMIN=… DATABASE_URL=… npx tsx …`): canlıdaki değer kodun varsayılanından farklıysa
+     değişkensiz `--uygula` yanlış hesaba yazardı. Değişken yoksa betik hiçbir şey yazmadan durur; kuru çalışma değişkensiz de olur. Betik `.env.local`'ı okumaz; hedef yalnız komut satırından.
    - Ekrana yalnız hedefin sunucu ve veritabanı adı, hesabın adı ve adresi yazılır; parola, anahtar ve kod yazılmaz.
    - `--sifirlama-baglantisi`: kuru çalışmada bağlantı üretilmez. `--uygula` ile panelin "Parolamı unuttum"
      bağlantısıyla aynı türde 2 saatlik, tek kullanımlık bağlantı üretir (önceki bağlantıların süresi biter), bağlantıyı

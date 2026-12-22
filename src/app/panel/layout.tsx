@@ -13,6 +13,7 @@ import { kapsamParaBirimi } from "@/lib/branch-features";
 import { yabanciParaKapsami } from "@/lib/branches";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import { magazadaSubesiz, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
+import { kapsamliMi, yoneticiSubeyiGorur, yuzeyAcik } from "@/lib/yonetici-kapsami";
 import { requireUser } from "@/server/auth/dal";
 import { companyWideMarkText, companyWideScreens } from "@/lib/branch-view";
 import { branchScope, userBranchView } from "@/server/branch-scope";
@@ -27,9 +28,12 @@ export const metadata: Metadata = {
 };
 
 async function SidebarWithUser() {
-  const user = await requireUser();
+  // Kabuk her sayfanın parçası (kapsam dışı sayfası dahil): şubelerle sınırlı yönetici için "kendi" sınıfında
+  const user = await requireUser("kendi");
+  const kapsamli = kapsamliMi(user);
   const [records, branch, prefs] = await Promise.all([
-    user.role === "admin" ? loadSearchIndex() : Promise.resolve([]),
+    // Komut paletinin kayıt dizini işletme genelidir (ürünler, tedarikçiler): kapsamlı yöneticide yalnız `anaIsletme` ile
+    user.role === "admin" && yuzeyAcik(user, "isletme") ? loadSearchIndex() : Promise.resolve([]),
     branchScope(),
     userBranchView(),
   ]);
@@ -57,21 +61,24 @@ async function SidebarWithUser() {
   // şubesini göstermez (seçim de onları kabul etmez: src/server/branch-scope.ts). Yöneticide, müdürde ve kafe şubesine
   // kilitli personelde liste aynı
   const subesiz = magazadaSubesiz(user);
-  const branches = seciciSubeleri(branch.branches, user, branch.locked ? branch.scope : null);
+  // Şubelerle sınırlı yöneticinin seçicisi yalnız kendi şubeleri (seçimin kendisi docs/SUBE.md › Kapsamlı yönetici)
+  const branches = seciciSubeleri(branch.branches, user, branch.locked ? branch.scope : null).filter((b) => yoneticiSubeyiGorur(user, b.id));
   return (
     <Sidebar
       user={{ id: user.id, name: user.name, email: user.email, role: user.role }}
+      kapsam={kapsamli ? { subeKapsami: user.subeKapsami, anaIsletme: user.anaIsletme } : null}
       index={index}
       branch={{ scope: branch.scope, branches, locked: branch.locked, companyWide, subesiz }}
       // Telefonda alt menünün "Asistan" sekmesi: asistanın kapısıyla aynı koşul (yönetici ya da müdür, ASISTAN_KAPALI değil)
-      assistant={(user.role === "admin" || user.role === "manager") && assistantEnabled()}
+      // Şubelerle sınırlı yöneticiye asistan kapalı (K12)
+      assistant={(user.role === "admin" || user.role === "manager") && !kapsamli && assistantEnabled()}
     />
   );
 }
 
 /** Yöneticinin masaüstündeki sağ üst köşesi (arama ve profil; top-actions.tsx). Personelde boş */
 async function TopActionsWithUser() {
-  const user = await requireUser();
+  const user = await requireUser("kendi");
   return <TopActions user={{ id: user.id, name: user.name, email: user.email, role: user.role }} />;
 }
 

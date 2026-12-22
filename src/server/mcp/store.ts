@@ -12,6 +12,7 @@ import {
   refreshDecision,
   refreshExpiry,
 } from "@/lib/mcp/oauth";
+import { anaAdminEmail } from "@/lib/asilpos/kurulum";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 
@@ -130,6 +131,9 @@ const liveGrant = (now: Date) =>
     eq(s.users.active, true),
     eq(s.users.role, "admin"),
     eq(s.users.sessionVersion, s.mcpGrants.sessionVersion),
+    // Şubelerle sınırlı yöneticinin (asıl değil) izni ölüdür (K12; docs/CLAUDE-BAGLANTISI.md): bayrak açılınca var olan
+    // bağlantılar her çağrıda yeniden okunurken hemen düşer
+    or(eq(s.users.branchScoped, false), sql`lower(trim(${s.users.email})) = ${anaAdminEmail()}`),
   );
 
 export async function activeGrantCount(db: Db, userId: number, now: Date): Promise<number> {

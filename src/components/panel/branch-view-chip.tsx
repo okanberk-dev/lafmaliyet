@@ -1,6 +1,7 @@
 import { yabanciParaKapsami } from "@/lib/branches";
 import { showViewChip, type ViewArea, viewChipText } from "@/lib/branch-view";
 import { getCurrentUser } from "@/server/auth/dal";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { currentBranchScope, currentBranchView, staffBranchLock } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 
@@ -17,7 +18,8 @@ import { BranchViewChipClient } from "./branch-view-chip-client";
  */
 export async function BranchViewChip({ area, className }: { area: ViewArea; className?: string }) {
   const [user, scope, branches, lock] = await Promise.all([getCurrentUser(), currentBranchScope(), listBranches(), staffBranchLock()]);
-  if (!user) return null;
+  // yönetici-kapsamı: kapali şube görünümü çipi kapsamlı yöneticide yok (seçimi kümedir; docs/SUBE.md)
+  if (!user || kapsamliMi(user)) return null;
   const activeBranches = branches.filter((b) => b.active).length;
   if (!showViewChip({ scope, activeBranches, role: user.role, locked: lock !== null || user.role === "manager", yabanci: yabanciParaKapsami(scope, branches) })) return null;
   const branch = branches.find((b) => b.id === scope);

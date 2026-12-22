@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { validDay } from "@/lib/photo-read/common";
 import { photoUrl, type PhotoKind, type PhotoMime } from "@/lib/photo-rules";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { readPhotoFor } from "@/server/photo-read/read";
 import { canUploadPhoto } from "@/server/photo-read/rules";
 import { sameOrigin } from "@/server/same-origin";
@@ -22,10 +23,13 @@ export const maxDuration = 60;
 
 const body = z.object({ tur: z.enum(["kasa-z", "kasa-okc", "kasa-pos", "fis"]), gun: z.string() });
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const POST = kapsamliRota(async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(me);
+  if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
   const id = Number((await params).id);
   const parsed = body.safeParse(await request.json().catch(() => null));
@@ -50,4 +54,4 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     console.error("[foto] yeniden okuma", id, e instanceof Error ? e.message : e);
     return Response.json({ error: "Fotoğraf okunamadı; rakamları elle yazın." }, { status: 500 });
   }
-}
+});

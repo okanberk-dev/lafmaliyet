@@ -232,7 +232,7 @@ describe("Kapalı gün şube şube (KP-05)", { skip: !SERVER_URL && "SUBE_TEST_D
     const Y = addDays(T, -1);
     await report(addDays(Y, -1), "tuzla", new Date());
     await report(addDays(Y, -1), "marina", new Date());
-    const missing = async () => (await withBranchScope("hepsi", () => bell.kasaBell(users.ali))).filter((n) => n.id.startsWith("kasa-yok")).map((n) => n.id);
+    const missing = async () => (await withBranchScope("hepsi", () => bell.kasaBell({ ...users.ali, subeKapsami: null, anaIsletme: false }))).filter((n) => n.id.startsWith("kasa-yok")).map((n) => n.id);
     assert.deepEqual((await missing()).sort(), [`kasa-yok-${Y}`, `kasa-yok-${Y}-marina`]);
     await db.transaction((tx) => closed.writeClosedDay(tx, users.ali, Y, "Tadilat", "tuzla"));
     assert.deepEqual(await missing(), [`kasa-yok-${Y}-marina`]);

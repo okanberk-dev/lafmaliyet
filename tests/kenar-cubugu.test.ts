@@ -313,7 +313,9 @@ test("src/app/panel altındaki her ekran menüden ya da bir menü öğesinin alt
   // taşındı; asıl yönetici oraya yönlenir, öteki yönetici tek cümle görür). Özel günler 4 Ara 2026'da kaldırıldı (L5):
   // sayfa Kasa raporu'nun kapalı günlerine yönlendirir
   const ESKI_ADRESLER = new Set(["/panel/sube-ekleme", "/panel/ozel-gunler"]);
-  for (const route of routes.filter((r) => !ESKI_ADRESLER.has(r))) {
+  // Kapsam dışı sayfası menüde yok: şubelerle sınırlı yönetici kapalı bir ekrana gidince oraya yönlenir (src/server/auth/dal.ts)
+  const MENUSUZ = new Set(["/panel/kapsam-disi"]);
+  for (const route of routes.filter((r) => !ESKI_ADRESLER.has(r) && !MENUSUZ.has(r))) {
     // Dört rolün ağacı (docs/ROLLER.md): muhasebecinin ana ekranı (/panel/muhasebe) yalnız onun ağacında
     // Mağaza ekranları (KP-48a) yalnız perakende şubesinin ağacında (stok açık)
     const magaza = magazaEkraniMi(route) && ROLE_ORDER.some((r) => reaches(navTreeFor(r, ["stok"], { businessType: "perakende" }), route));

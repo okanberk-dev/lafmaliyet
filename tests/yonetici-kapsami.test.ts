@@ -69,7 +69,7 @@ const KUTUK: BranchRow[] = [
 ];
 
 const G: KapsamKisisi = { role: "admin", subeKapsami: null, anaIsletme: false };
-/** nextgenlab benzeri: bütün Türk lirası şubeleri (kapalı olan dahil) */
+/** Bütün Türk lirası şubelerini (kapalı olan dahil) gören sınırlı yönetici */
 const N: KapsamKisisi = { role: "admin", subeKapsami: ["tuzla", "marina", "online", "eski"], anaIsletme: true };
 /** İki kafe, işletme geneli yok */
 const IKI: KapsamKisisi = { role: "admin", subeKapsami: ["tuzla", "marina"], anaIsletme: false };
@@ -375,4 +375,79 @@ test("asıl yöneticinin yeni işi ve şube dışa aktarması", () => {
   assert.equal(yalnizAsilYonetici("yoneticiKapsami"), "Bu işlemi yalnız asıl yönetici yapar: bir yöneticinin şubelerini değiştirmek");
   const t = DISA_AKTARMA_TABLOLARI.find((x) => x.tablo === "user_branch_scopes");
   assert.deepEqual(t?.kosul, { tur: "sutun", sutunlar: ["branch_id"] });
+});
+
+// ---------------------------------------------------------------- S2: oturum, kapalı varsayılan, menü
+
+import { canOpen } from "../src/lib/roles";
+import {
+  canOpenFor,
+  KAPSAMLI_EYLEMLER,
+  KAPSAMLI_YUZEYLER,
+  kapsamliHesapMi,
+  kapsamliYoneticiSubesiz,
+  oturumKapsami,
+  yuzeySinifiOf,
+  type OturumKapsamSatiri,
+} from "../src/lib/yonetici-kapsami";
+
+const satir = (id: string, o: Partial<OturumKapsamSatiri> = {}): OturumKapsamSatiri => ({
+  id,
+  name: id,
+  active: true,
+  sortOrder: { tuzla: 1, marina: 2, online: 3, "links-road": 4 }[id] ?? 9,
+  currency: id === "links-road" ? "KES" : "TRY",
+  deletedAt: null,
+  kapsamda: false,
+  ...o,
+});
+
+test("oturum (I4): kapsamlı hesap yalnız bayraklı, asıl olmayan yönetici; S sıralı, silinen düşer, anaIsletme doğru", () => {
+  const kapsamli = { role: "admin", branchScoped: true, asil: false };
+  assert.equal(kapsamliHesapMi(kapsamli), true);
+  assert.equal(kapsamliHesapMi({ ...kapsamli, asil: true }), false, "asıl yönetici bayrak açık olsa da kapsamsız");
+  assert.equal(kapsamliHesapMi({ ...kapsamli, branchScoped: false }), false);
+  assert.equal(kapsamliHesapMi({ ...kapsamli, role: "manager" }), false);
+  const kutuk = [satir("online", { kapsamda: true }), satir("tuzla", { kapsamda: true }), satir("marina", { kapsamda: true }), satir("links-road")];
+  assert.deepEqual(oturumKapsami(kapsamli, kutuk), { subeKapsami: ["tuzla", "marina", "online"], anaIsletme: true });
+  assert.equal(oturumKapsami({ ...kapsamli, asil: true }, kutuk), null);
+  // Marina silinmiş: S'den düşer, ama silinen şube anaIsletme'yi de bozmaz
+  const silinen = kutuk.map((b) => (b.id === "marina" ? { ...b, deletedAt: new Date() } : b));
+  assert.deepEqual(oturumKapsami(kapsamli, silinen), { subeKapsami: ["tuzla", "online"], anaIsletme: true });
+  // Links Road yöneticisi: tek şube, işletme geneli kapalı
+  const lr = kutuk.map((b) => ({ ...b, kapsamda: b.id === "links-road" }));
+  assert.deepEqual(oturumKapsami(kapsamli, lr), { subeKapsami: ["links-road"], anaIsletme: false });
+  // Kapsamsız oturum: satır yok, ya da hepsi pasif ya da silinmiş
+  assert.equal(kapsamliYoneticiSubesiz(kapsamli, kutuk.map((b) => ({ ...b, kapsamda: false }))), true, "satır yok: hiçbir şube (bütün şubeler değil)");
+  assert.equal(kapsamliYoneticiSubesiz(kapsamli, lr.map((b) => ({ ...b, active: b.id !== "links-road" }))), true, "tek şubesi kapalı");
+  assert.equal(kapsamliYoneticiSubesiz(kapsamli, lr.map((b) => (b.id === "links-road" ? { ...b, deletedAt: new Date() } : b))), true, "tek şubesi silinmiş");
+  assert.equal(kapsamliYoneticiSubesiz(kapsamli, lr), false);
+  assert.equal(kapsamliYoneticiSubesiz({ ...kapsamli, branchScoped: false }, []), false, "bayraksız yönetici hep oturumlu");
+  assert.equal(kapsamliYoneticiSubesiz({ ...kapsamli, asil: true }, []), false, "asıl yönetici hep oturumlu");
+});
+
+test("U9 canOpenFor: kayıtlı yollar sınıfına göre, kayıtsız yol kapsamlıya kapalı; öbür herkes canOpen ile aynı", () => {
+  const N = { role: "admin" as const, subeKapsami: ["tuzla", "marina", "online"], anaIsletme: true };
+  const L = { role: "admin" as const, subeKapsami: ["links-road"], anaIsletme: false };
+  for (const [yol, sinif] of Object.entries(KAPSAMLI_YUZEYLER)) {
+    assert.equal(yuzeySinifiOf(yol), sinif);
+    assert.equal(yuzeySinifiOf(`${yol}/alt`), sinif, "alt sayfa üst yolun sınıfını alır");
+    assert.equal(canOpenFor(N, yol), yuzeyAcik(N, sinif), yol);
+    assert.equal(canOpenFor(L, yol), yuzeyAcik(L, sinif), yol);
+  }
+  assert.equal(yuzeySinifiOf("/panel/hesaplar"), undefined, "yol parçası sınırında eşleşir");
+  for (const yol of ["/panel", "/panel/kasa", "/panel/magaza/urunler/ice-aktar", "/panel/yedek", "/panel/kullanicilar", "/baglan"]) {
+    assert.equal(canOpenFor(N, yol), false, `N ${yol}`);
+    assert.equal(canOpenFor(L, yol), false, `L ${yol}`);
+  }
+  const roller = ["admin", "manager", "staff"] as const;
+  for (const role of roller)
+    for (const yol of ["/panel", "/panel/kasa", "/panel/hesap", "/panel/yedek", "/panel/bugun", "/panel/magaza", "/baglan"]) {
+      assert.equal(canOpenFor({ role, subeKapsami: null, anaIsletme: false }, yol), canOpen(role, yol), `${role} ${yol}`);
+    }
+  // Kayıttaki eylemler dosya#eylem biçiminde ve sınıflı
+  for (const [anahtar, sinif] of Object.entries(KAPSAMLI_EYLEMLER)) {
+    assert.match(anahtar, /^src\/.+\.ts#\w+$/);
+    assert.ok(["sube", "isletme", "kendi", "genel"].includes(sinif));
+  }
 });

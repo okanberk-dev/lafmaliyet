@@ -7,6 +7,8 @@ import { ToolInputError } from "@/lib/mcp/answers/common";
 import { planOp } from "@/server/assistant-ops/plan";
 import { chatReceipt } from "@/server/assistant-ops/receipt";
 import { getCurrentUser } from "@/server/auth/dal";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { branchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -31,8 +33,9 @@ export const belgeDeps: BelgeDeps = {
   ayar: loadAsistanSesAyari,
   sameOrigin,
   oturum: async () => {
-    const u = await getCurrentUser();
-    return u ? { id: u.id } : null;
+    // yönetici-kapsamı: kapali sesli asistan şubelerle sınırlı yöneticiye kapalı (K12); oturum kendi tutucusuyla okunur
+    const u = await tutucuyla(getCurrentUser);
+    return u && !kapsamliMi(u) ? { id: u.id } : null;
   },
   kullanici,
   subeler: () => listBranches(),

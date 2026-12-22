@@ -4,6 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 
 import { isCalendarDate } from "@/lib/reminders";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { reportActionError } from "@/server/errors/action";
 import { UserError } from "@/server/user-error";
 
@@ -16,7 +17,8 @@ export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error:
  */
 export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
-    return { ok: true, data: await fn() };
+    // İsteğin tutucusu (src/server/auth/istek-tutucusu.ts): şubelerle sınırlı yöneticinin oturumu yalnız kurulmuş tutucuyla açılır
+    return { ok: true, data: await tutucuyla(fn) };
   } catch (e) {
     unstable_rethrow(e);
     if (e instanceof z.ZodError) {

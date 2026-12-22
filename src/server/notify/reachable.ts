@@ -2,8 +2,10 @@ import "server-only";
 
 import { and, eq, notInArray, sql, type SQL } from "drizzle-orm";
 
+import { anaAdminEmail } from "@/lib/asilpos/kurulum";
 import type { Role } from "@/lib/constants";
 import { RETIRED_ROLES } from "@/lib/roles";
+import { anaIsletmeyiKapsar } from "@/lib/yonetici-kapsami";
 import { VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
 
@@ -37,7 +39,15 @@ export function reachableUser(): SQL {
     sql`not (${s.users.role} = 'manager' and not exists (select 1 from ${s.branches} where ${s.branches.id} = ${s.users.branchId} and ${s.branches.active} = true))`,
     // `personelSubesiKapali` ile aynı kural (kimlikZorunlu: ülkesi TR değil ya da iş türü kafe değil)
     sql`not (${s.users.role} = 'staff' and exists (select 1 from ${s.branches} where ${s.branches.id} = ${s.users.branchId} and ${s.branches.active} = false and (${s.branches.country} <> ${VARSAYILAN_ULKE} or ${s.branches.businessType} <> 'kafe')))`,
+    // Kapsamsız oturum (I4; src/lib/yonetici-kapsami.ts › kapsamliYoneticiSubesiz): şubelerle sınırlı yöneticinin (asıl değil)
+    // açık şubesi yoksa oturumu ve girişi yok, bildirim de almaz
+    sql`not (${kapsamliYonetici()} and not exists (select 1 from ${s.userBranchScopes} sc join ${s.branches} b on b.id = sc.branch_id where sc.user_id = ${s.users}.id and b.active and b.deleted_at is null))`,
   )!;
+}
+
+/** Hesap şubelerle sınırlı yönetici mi (SQL; `kapsamliHesapMi`): rol yönetici, bayrak açık, asıl yönetici değil */
+function kapsamliYonetici(): SQL {
+  return sql`(${s.users.role} = 'admin' and ${s.users.branchScoped} and lower(trim(${s.users.email})) <> ${anaAdminEmail()})`;
 }
 
 export interface ReachableUser {
@@ -46,9 +56,27 @@ export interface ReachableUser {
   email: string;
   role: Role;
   branchId: string | null;
+  /** Şubelerle sınırlı yöneticinin şubeleri (`S`, şube sırasıyla); kapsamsız hesapta null (src/lib/yonetici-kapsami.ts) */
+  subeKapsami: string[] | null;
+  /** Kapsamlı yöneticinin şubeleri bütün Türk lirası şubelerini kapsıyor mu; kapsamsızda false */
+  anaIsletme: boolean;
 }
 
 /** Bildirim alabilen bütün hesaplar (kitle kuralları bu listeden seçer) */
 export async function reachableUsers(db: Reader = getDb()): Promise<ReachableUser[]> {
-  return db.select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(reachableUser());
+  const rows = await db
+    .select({
+      id: s.users.id,
+      name: s.users.name,
+      email: s.users.email,
+      role: s.users.role,
+      branchId: s.users.branchId,
+      // Kapsamlı yöneticide `S`: şubesi silinmemiş kapsam satırları, şube sırasıyla; öbür hesaplarda null
+      subeKapsami: sql<string[] | null>`case when ${kapsamliYonetici()} then coalesce((select array_agg(sc.branch_id order by b.sort_order, b.name) from ${s.userBranchScopes} sc join ${s.branches} b on b.id = sc.branch_id where sc.user_id = ${s.users}.id and b.deleted_at is null), '{}'::text[]) end`,
+    })
+    .from(s.users)
+    .where(reachableUser());
+  if (!rows.some((r) => r.subeKapsami !== null)) return rows.map((r) => ({ ...r, anaIsletme: false }));
+  const kutuk = await db.select({ id: s.branches.id, name: s.branches.name, sortOrder: s.branches.sortOrder, currency: s.branches.currency, deletedAt: s.branches.deletedAt }).from(s.branches);
+  return rows.map((r) => ({ ...r, anaIsletme: r.subeKapsami !== null && anaIsletmeyiKapsar(r.subeKapsami, kutuk) }));
 }

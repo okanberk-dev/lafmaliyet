@@ -5,7 +5,8 @@ import { businessDate } from "@/lib/cash-report";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { isMonthKey, prevMonth } from "@/lib/closed-period";
 import { can } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { YabanciAylikRet, yabanciAylikDosya } from "@/server/muhasebe/yabanci-aylik";
 
@@ -17,8 +18,11 @@ import { YabanciAylikRet, yabanciAylikDosya } from "@/server/muhasebe/yabanci-ay
  * dosyası muhasebe paketidir (değişmez). `?ay=YYYY-MM`; verilmezse geçen ay (iş gününe göre), bozuksa 400. Hatalar düz
  * metin (muhasebe paketinin ucu gibi)
  */
-export async function GET(request: NextRequest) {
+export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(user);
+  if (kapsamKapali) return kapsamKapali;
   if (!user || !can(user.role, "muhasebe.oku")) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const params = request.nextUrl.searchParams;
   const subeler = params.getAll(BRANCH_PARAM);
@@ -49,7 +53,7 @@ export async function GET(request: NextRequest) {
     console.error("[muhasebe] yabancı şubenin aylık dosyası hazırlanamadı", e);
     return metin("Aylık muhasebe dosyası (.xlsx) hazırlanamadı. Sayfayı yenileyip tekrar deneyin; sorun sürerse hata kaydına bakın.", 500);
   }
-}
+});
 
 /** Düz metin yanıt (dosya yok) */
 function metin(text: string, status: number): Response {

@@ -2,7 +2,8 @@ import { connection, type NextRequest } from "next/server";
 
 import { HINT_MAX_BYTES } from "@/lib/photo-scan";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { scanHintFor } from "@/server/photo-read/scan-hint";
 import { sameOrigin } from "@/server/same-origin";
 
@@ -15,10 +16,13 @@ import { sameOrigin } from "@/server/same-origin";
  */
 export const maxDuration = 30;
 
-export async function POST(request: NextRequest) {
+export const POST = kapsamliRota(async function POST(request: NextRequest) {
   await connection();
   if (!sameOrigin(request)) return Response.json({ ok: false, error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(me);
+  if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ ok: false, error: "Oturum kapanmış" }, { status: 401 });
   // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemediği gibi köşe ipucu da soramaz
   if (!can(me.role, "kayit.yaz")) return Response.json({ ok: false, error: READ_ONLY_TEXT }, { status: 403 });
@@ -38,4 +42,4 @@ export async function POST(request: NextRequest) {
     console.error("[tarama] köşe ipucu", e instanceof Error ? e.message : e);
     return Response.json({ ok: false, error: "Köşe ipucu alınamadı" }, { status: 500 });
   }
-}
+});

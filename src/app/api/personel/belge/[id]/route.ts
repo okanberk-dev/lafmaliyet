@@ -1,7 +1,8 @@
 import { connection, type NextRequest } from "next/server";
 
 import { contentDisposition } from "@/lib/documents";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
 import { DOC_NOT_FOUND_TEXT, readStaffDocFile } from "@/server/staff-docs";
 import { UserError } from "@/server/user-error";
@@ -14,9 +15,12 @@ import { UserError } from "@/server/user-error";
  * personel geçmişten sağlık raporunu açamasın. Fotoğraf belge olarak açılırsa hiçbir şey çalıştırmaz (CSP sandbox); PDF
  * tarayıcının kendi görüntüleyicisinde açılır (sandbox onu da kapatırdı).
  */
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const GET = kapsamliRota(async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   const me = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(me);
+  if (kapsamKapali) return kapsamKapali;
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
   if (me.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const id = Number((await params).id);
@@ -40,4 +44,4 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     console.error("[personel-belge] okunamadı", id, e instanceof Error ? e.message : e);
     return Response.json({ error: "Belge açılamadı; biraz sonra yeniden deneyin." }, { status: 500 });
   }
-}
+});

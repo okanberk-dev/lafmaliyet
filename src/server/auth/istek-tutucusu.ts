@@ -1,0 +1,55 @@
+import "server-only";
+
+import { AsyncLocalStorage } from "node:async_hooks";
+import { cache } from "react";
+
+import type { KapsamKisisi } from "@/lib/yonetici-kapsami";
+
+/**
+ * İsteğin tutucusu (docs/ROLLER.md › Şubelerle sınırlı yönetici; K20): oturum kapsamlı yöneticiyi bulunca kişiyi buraya
+ * yazar, kapsamı süzen eşzamanlı yardımcılar (kıskaç) buradan okur. Kapsamsız hesapta yazılmaz ve aranmaz: bugünkü
+ * davranış aynen.
+ *
+ * Tutucu önceden kurulur, oturum okuması kurmaz:
+ * - sunucu eyleminde ve rota işleyicisinde `kisiDeposu` (`attempt` ve öbür eylem sarmalayıcıları `tutucuyla`, rotalar
+ *   `kapsamliRota` ile sarılır);
+ * - sayfa çiziminde React `cache` (çizimin bütün bileşenleri aynı nesneyi görür).
+ *
+ * İkisi de yoksa (sarılmamış eylem ya da rota) tutucu null'dur: kapsamlı yöneticinin oturumu açılmaz (`KapsamTutucusuYok`),
+ * kapsam okunamadan "Tümü"ye düşülmez (kapalı kalır)
+ */
+export interface IstekTutucusu {
+  kisi?: KapsamKisisi;
+}
+
+/** Eylemin ve rota işleyicisinin tutucusu */
+export const kisiDeposu = new AsyncLocalStorage<IstekTutucusu>();
+
+/** Sayfa çiziminin tutucusu: `cache` yalnız çizimde aynı nesneyi verir; eylemde ve rota işleyicisinde her çağrıda yenisini */
+const cizimTutucusu = cache((): IstekTutucusu => ({}));
+
+/** İsteğin tutucusu; kurulmamışsa null (eşzamanlı) */
+export function istekTutucusu(): IstekTutucusu | null {
+  const depo = kisiDeposu.getStore();
+  if (depo) return depo;
+  const cizim = cizimTutucusu();
+  return cizim === cizimTutucusu() ? cizim : null;
+}
+
+/** `fn`'i tutucusu kurulmuş olarak çalıştırır; zaten kurulmuşsa (iç içe eylem) aynısını kullanır */
+export function tutucuyla<T>(fn: () => T): T {
+  return kisiDeposu.getStore() ? fn() : kisiDeposu.run({}, fn);
+}
+
+/** Oturum okuyan rota işleyicisinin sarmalayıcısı: gövde tutucusu kurulmuş olarak çalışır (imza aynen) */
+export function kapsamliRota<A extends unknown[], R>(handler: (...args: A) => R): (...args: A) => R {
+  return (...args: A) => tutucuyla(() => handler(...args));
+}
+
+/** Kapsamlı yöneticinin oturumu tutucusu kurulmamış bir bağlamda okundu: oturum verilmez, istek hata ile biter */
+export class KapsamTutucusuYok extends Error {
+  constructor() {
+    super("Şubelerle sınırlı yöneticinin oturumu tutucusu kurulmamış bir bağlamda okundu (eylem ya da rota sarılmamış)");
+    this.name = "KapsamTutucusuYok";
+  }
+}

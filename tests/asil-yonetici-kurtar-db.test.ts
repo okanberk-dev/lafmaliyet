@@ -34,6 +34,7 @@ import {
   parseKurtarArgs,
   sifirlamaBaglantisiUret,
 } from "../scripts/asil-yonetici-kurtar";
+import { ANA_ADMIN_EMAIL } from "../src/lib/asilpos/kurulum";
 import { hashToken } from "../src/server/auth/tokens";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -222,8 +223,8 @@ describe("Asıl yönetici kurtarma betiği: veritabanında", { skip: !SERVER_URL
   });
 
   test("değişkensiz --uygula hiçbir şey yazmaz: kodun varsayılan adresindeki yönetici de kurtarılmaz", async () => {
-    // Asıl yönetici başka hesaba devredildikten sonra kodun varsayılanı (info@nextgenlab.com.tr) sıradan bir yöneticidir
-    await db.insert(s.users).values({ name: "Eski asıl", email: "info@nextgenlab.com.tr", role: "admin", passwordHash: HASH, totpEnabled: true, totpSecret: TOTP, failedLogins: 5, sessionVersion: 4 });
+    // LADMIN_ANA_ADMIN başka bir adresse kodun varsayılan adresi sıradan bir yöneticidir
+    await db.insert(s.users).values({ name: "Varsayılan adres", email: ANA_ADMIN_EMAIL, role: "admin", passwordHash: HASH, totpEnabled: true, totpSecret: TOTP, failedLogins: 5, sessionVersion: 4 });
     const once = await fingerprint();
     for (const env of [{}, { LADMIN_ANA_ADMIN: "  " }]) {
       await assert.rejects(asilYoneticiyiKurtar(db, { uygula: true, env }), (e: Error) => e instanceof KurtarmaHatasi && /Hesap kurtarma --uygula ile LADMIN_ANA_ADMIN ister.*Hiçbir şey yazılmadı/.test(e.message));
@@ -232,9 +233,9 @@ describe("Asıl yönetici kurtarma betiği: veritabanında", { skip: !SERVER_URL
     // Kuru çalışma değişkensiz de olur: varsayılan adrese bakar, yazmaz
     const r = await asilYoneticiyiKurtar(db, { uygula: false, env: {} });
     assert.equal(r.yazildi, false);
-    assert.equal(r.email, "info@nextgenlab.com.tr");
+    assert.equal(r.email, ANA_ADMIN_EMAIL);
     assert.equal(await fingerprint(), once);
-    await db.delete(s.users).where(eq(s.users.email, "info@nextgenlab.com.tr"));
+    await db.delete(s.users).where(eq(s.users.email, ANA_ADMIN_EMAIL));
   });
 
   test("--uygula ile --sifirlama-baglantisi ve --eposta LADMIN_ANA_ADMIN ister; kuru çalışma istemez", async () => {

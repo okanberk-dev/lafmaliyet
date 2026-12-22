@@ -50,6 +50,7 @@ import {
 } from "lucide-react";
 
 import type { BranchFeature } from "@/lib/branch-features";
+import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import type { Role } from "@/lib/constants";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import {
@@ -625,6 +626,17 @@ export function paraAgaci(tree: NavNode[], para: string | null | undefined, tip?
     .map((n) => (n.children ? { ...n, children: n.children.filter((c) => ekranParadaAcik(c.href, para, tip)) } : n))
     .map((n) => (n.children && n.children.length === 1 ? { ...n, label: n.children[0].label, href: n.children[0].href, children: undefined } : n))
     .filter((n) => (n.children ? n.children.length > 0 : !!n.href && ekranParadaAcik(n.href, para, tip)));
+}
+
+/**
+ * Şubelerle sınırlı yöneticinin ağacı (docs/ROLLER.md › Şubelerle sınırlı yönetici): yalnız ona açık sınıflı ekranlar
+ * (`canOpenFor`); kişi null ise (kapsamsız hesap) ağaç olduğu gibi
+ */
+export function kapsamAgaci(tree: NavNode[], kisi: KapsamKisisi | null): NavNode[] {
+  if (!kisi) return tree;
+  return tree
+    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => canOpenFor(kisi, c.href)) } : n))
+    .filter((n) => (n.children ? n.children.length > 0 : !!n.href && canOpenFor(kisi, n.href)));
 }
 
 export function pathMatches(pathname: string, href: string, match: string[] = []) {

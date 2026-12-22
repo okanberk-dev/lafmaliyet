@@ -73,7 +73,7 @@ test("sunucu: iki eylem hâlâ requireAdmin ister ve requireAdmin aynı kurala (
   assert.equal(gate("clearOkcCumulative"), "requireAdmin()");
   assert.equal(gate("setAsilposBankPos"), "requireAdmin()");
   const dal = read("src/server/auth/dal.ts");
-  assert.match(dal, /export async function requireAdmin\(\): Promise<CurrentUser> \{\n {2}const user = await requireUser\(\);\n {2}if \(!isAdmin\(user\.role\)\) return refuse\(user\);/);
+  assert.match(dal, /export async function requireAdmin\((?:sinif\?: YuzeySinifi)?\): Promise<CurrentUser> \{\n {2}const user = await requireUser\((?:sinif)?\);\n {2}if \(!isAdmin\(user\.role\)\) return refuse\(user\);/);
 });
 
 test("ekran: kasa sayfası iki düğmenin iznini aynı kuraldan (isAdmin(user.role)) verir", () => {

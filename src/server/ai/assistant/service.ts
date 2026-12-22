@@ -6,6 +6,8 @@ import { businessDate } from "@/lib/cash-report";
 import { todayTR } from "@/lib/reminders";
 import { adminLevel } from "@/lib/roles";
 import { getCurrentUser } from "@/server/auth/dal";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
+import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { chatReceiptBlock } from "@/server/assistant-ops/receipt";
 import { withBranchScope } from "@/server/branch-scope";
 import { ekranKapsami } from "@/server/ekran-kapsami";
@@ -31,8 +33,10 @@ export const liveAssistantDeps: AssistantDeps = {
   enabled: () => assistantEnabled(),
   sameOrigin,
   user: async () => {
-    const u = await getCurrentUser();
-    if (!u) return null;
+    // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12); oturum kendi tutucusuyla okunur (uç
+    // kapsamlı yöneticiye kapalı, kıskaç okuması yok)
+    const u = await tutucuyla(getCurrentUser);
+    if (!u || kapsamliMi(u)) return null;
     // Müdür kendi şubesiyle (AS1-6; handler şubesiz müdürü reddeder); öteki roller "staff" düzeyinde reddedilir
     if (u.role === "manager") return { id: u.id, role: "manager", branchId: u.branchId ?? null };
     return { id: u.id, role: adminLevel(u.role) };

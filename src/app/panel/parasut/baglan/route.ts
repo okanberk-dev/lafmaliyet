@@ -2,7 +2,8 @@ import { connection, type NextRequest } from "next/server";
 
 import { DEFAULT_PARASUT_ACCOUNT } from "@/lib/parasut/accounts";
 import { logActivity } from "@/server/actions/log";
-import { getCurrentUser } from "@/server/auth/dal";
+import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
+import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { isParasutAccount } from "@/server/parasut/accounts";
 import { startParasutConnect } from "@/server/parasut/connect";
 import { sameOrigin } from "@/server/same-origin";
@@ -25,15 +26,18 @@ const redirect = (to: string) => new Response(null, { status: 303, headers: { Lo
 const back = (params: Record<string, string>) => redirect(`/panel/parasut?${new URLSearchParams(params)}`);
 
 /** Eski bağlantı ya da adres çubuğu: hiçbir şey başlatmadan Paraşüt ekranına */
-export async function GET() {
+export const GET = kapsamliRota(async function GET() {
   return redirect("/panel/parasut");
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = kapsamliRota(async function POST(request: NextRequest) {
   await connection();
   // Başka bir siteden (alt alan adları dahil) gönderilen form bağlanmayı başlatamaz
   if (!sameOrigin(request)) return new Response("Forbidden", { status: 403, headers: NO_STORE });
   const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
+  const kapsamKapali = kapsamKapisi(user);
+  if (kapsamKapali) return kapsamKapali;
   // Yalnız yönetici; personel ya da oturumsuz istek panele/girişe döner (bu adreste bilgi verilmez)
   if (!user) return redirect("/giris?next=%2Fpanel%2Fparasut");
   if (user.role !== "admin") return redirect("/");
@@ -52,4 +56,4 @@ export async function POST(request: NextRequest) {
     await logActivity(user, "Paraşüt hesabı bağlanmadı", String((e as Error)?.message ?? e).slice(0, 300));
     return back({ baglanti: "hata", neden: "hata" });
   }
-}
+});
