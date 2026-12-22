@@ -48,7 +48,7 @@ export { WARN_CHOICES };
 const PREFS_VERSION = 2;
 
 export function defaultPrefs(role: Role): DevicePrefs {
-  return { sound: true, karaokeAlarms: true, orderAlerts: role === "staff", reminderAlerts: true, warnMinutes: 10, wakeLock: role === "staff", outputId: "", outputLabel: "", onlyComputer: null };
+  return { sound: true, karaokeAlarms: true, orderAlerts: role === "staff", reminderAlerts: true, warnMinutes: 10, wakeLock: role !== "admin", outputId: "", outputLabel: "", onlyComputer: null };
 }
 
 /**
@@ -75,13 +75,27 @@ export function parsePrefs(raw: unknown, role: Role): DevicePrefs {
 }
 
 /**
- * Okunan tercihler rol başına: müdürün sayfasında kabuk "manager", personel düzeyindeki kart "staff" sorar. Tek yuva
- * olsaydı iki okuma birbirini siler, her okumada yeni nesne dönerdi (React "değişti" sayıp durmadan yeniden çizer)
+ * Okunan tercihler rol başına. Tek yuva olsaydı iki rolün okuması birbirini siler, her okumada yeni nesne dönerdi (React
+ * "değişti" sayıp durmadan yeniden çizer)
  */
 const cache = new Map<Role, DevicePrefs>();
 const listeners = new Set<() => void>();
 
-function read(role: Role): DevicePrefs {
+/**
+ * Kabuğun rolü (AlertCenter): uyarıyı o çalar. Müdürün sayfaları kişiyi personel düzeyinde çizer (`asActor`), kartın "staff"
+ * diye sorduğu tercih de müdürün kendisinindir; yoksa kartta kapatılan ses ve seçilen hoparlör uyarıya işlemez
+ */
+let shellRole: Role | null = null;
+const keyRole = (role: Role): Role => (role === "staff" && shellRole === "manager" ? "manager" : role);
+
+export function setShellRole(role: Role | null) {
+  if (role === shellRole) return;
+  shellRole = role;
+  for (const fn of listeners) fn();
+}
+
+function read(asked: Role): DevicePrefs {
+  const role = keyRole(asked);
   const okunan = cache.get(role);
   if (okunan) return okunan;
   let prefs = defaultPrefs(role);
@@ -98,7 +112,8 @@ function read(role: Role): DevicePrefs {
 /** Bu cihazın tercihleri bileşen dışında (test ve uyarı motoru) */
 export const currentPrefs = (role: Role): DevicePrefs => read(role);
 
-export function updatePrefs(role: Role, patch: Partial<DevicePrefs>) {
+export function updatePrefs(asked: Role, patch: Partial<DevicePrefs>) {
+  const role = keyRole(asked);
   const next = { ...read(role), ...patch };
   cache.set(role, next);
   try {

@@ -775,6 +775,9 @@ satırları ("Uyarı sesleri susturuldu", "Sesli uyarılar kapalı", karaoke uya
 - **Deneme sesi** seçilen hoparlörden çalar; ses susturulmuşsa nedenini söyler.
 - Safari, iPhone ve iPad hoparlör seçtirmez: orada ses cihazın kendi çıkışından gelir ve anahtar görünmez.
 
+Müdürün Hatırlatıcılarım, Siparişler ve Karaoke ekranındaki kartı, uyarıyı çalan kabukla aynı tercihi yazar
+(`setShellRole`): kapattığı ses ve seçtiği hoparlör uyarıya işler. Sipariş zili müdürde kapalı başlar, karttan açılır.
+
 Seçim bu bilgisayarda saklanır (`localStorage`, `laf:cihaz-uyarilari:<rol>`); hoparlör kimlikleri bilgisayara
 özeldir. Paneldeki bütün sesler tek yerden çalar (`src/components/panel/live/sounds.ts`); başka bir dosyada ses
 çalınmadığını `tests/ses-cikisi.test.ts` denetler. Susma kuralı saf işlev: `src/lib/audio-output.ts` › `alertAudible`.
