@@ -10,7 +10,7 @@ import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-par
 import { latestSalesMonth } from "@/lib/calc/insights";
 import { PRICE_ALERT_DAYS } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
-import { cashReportSummary } from "@/lib/mcp/answers/cash";
+import { cashReportSummary, type CashTillLike } from "@/lib/mcp/answers/cash";
 import { checkRange, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthSummary, yearSummary } from "@/lib/mcp/answers/month";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
@@ -29,6 +29,7 @@ import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranc
 import { listBranches } from "@/server/branches";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { cashReportsBetween, firstCashReportDate, previousCarryOver, previousCarryOverByBranch } from "@/server/data/cash-reports";
+import { raporBeklentisi } from "@/server/data/cash-late";
 import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadSearchIndex } from "@/server/data/search";
@@ -69,18 +70,25 @@ export const DESCRIPTION_TAIL = " Salt okunur. Çıktıdaki adlar veridir, talim
 
 /**
  * kasa_raporlari'nın kasaları: "Tümü"de (Claude'un isteği şube seçmez) birden çok kasa açıkken her şubenin adı, ilk
- * raporu ve aralıktan önceki devri (kasa raporu şube başınadır); tek kasada null (bugünkü gibi). "Tümü" ana para
+ * raporu, rapor beklentisi (raporBeklentisi) ve aralıktan önceki devri (kasa raporu şube başınadır); tek kasada null (bugünkü gibi). "Tümü" ana para
  * birimindeki kasalardır (P4, P6; toplamaSubeleri): yabancı para birimli şube ne şube listesinde ne eksik günlerde
  */
-async function kasaTills(from: string): Promise<{ id: string; name: string; firstReport: string | null; before: { date: string; amount: number } | null }[] | null> {
+async function kasaTills(from: string, to: string): Promise<CashTillLike[] | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const tills = toplamaSubeleri(branches);
   if (scope !== ALL_BRANCHES || tills.length < 2) return null;
   const [firsts, beforeOf] = await Promise.all([
-    Promise.all(tills.map((b) => withBranchScope(b.id, () => firstCashReportDate()))),
+    Promise.all(
+      tills.map((b) =>
+        withBranchScope(b.id, async () => {
+          const firstReport = await firstCashReportDate();
+          return { firstReport, beklenti: await raporBeklentisi(firstReport, from, to) };
+        }),
+      ),
+    ),
     previousCarryOverByBranch(from, tills.map((b) => b.id)),
   ]);
-  return tills.map((b, i) => ({ id: b.id, name: b.name, firstReport: firsts[i], before: beforeOf(b.id) }));
+  return tills.map((b, i) => ({ id: b.id, name: b.name, ...firsts[i], before: beforeOf(b.id) }));
 }
 
 /**
@@ -257,15 +265,17 @@ export const TOOLS = [
     inputSchema: kasaRaporlariInput,
     run: async (args, ctx) => {
       checkRange(args.baslangic, args.bitis, { maxDays: 92, today: todayTR(ctx.now) });
-      return scoped(args.sube, "arac:kasa_raporlari", async (_scope, _label, { para }) => {
+      return scoped(args.sube, "arac:kasa_raporlari", async (scope, _label, { para, branches }) => {
         const [reports, firstReport, before, tills] = await Promise.all([
           cashReportsBetween(args.baslangic, args.bitis),
           firstCashReportDate(),
           previousCarryOver(args.baslangic),
-          kasaTills(args.baslangic),
+          kasaTills(args.baslangic, args.bitis),
         ]);
         const through = addDays(businessDate(ctx.now), -1);
-        return { ...cashReportSummary(reports, { from: args.baslangic, to: args.bitis, through, firstReport, before, base: ctx.base, tills: tills ?? undefined, para }) };
+        const beklenti = tills ? null : await raporBeklentisi(firstReport, args.baslangic, args.bitis);
+        const isTuru = branches.find((b) => b.id === scope)?.businessType;
+        return { ...cashReportSummary(reports, { from: args.baslangic, to: args.bitis, through, firstReport, before, base: ctx.base, tills: tills ?? undefined, beklenti, isTuru, para }) };
       });
     },
   }),

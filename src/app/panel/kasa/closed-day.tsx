@@ -11,6 +11,7 @@ import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { CLOSED_REASON_MAX, closedDialogText, closedEndedTitle } from "@/lib/closed-days";
 import { longDateTR } from "@/lib/reminders";
+import { isYeriMetni } from "@/lib/sube-tipi";
 import { markClosedDay, requestClosedDay } from "@/server/actions/closed-days";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 
@@ -25,11 +26,14 @@ import { newClientKey } from "./cash-requests";
 /** Çubuğun kasası: bildirim ve işaret bu şubeye yazılır; birden çok şube açıkken adı metne girer (tek şubede null) */
 type Till = { id: string; name: string | null };
 
-export type ClosedDayBarProps =
+/** `isTuru`: şubenin iş türü; metinler kafede "kafe", mağazada "mağaza" der (src/lib/sube-tipi.ts isYeriMetni) */
+export type ClosedDayBarProps = { isTuru?: string | null } & (
   | { role: "staff"; date: string; till: Till; marked: boolean; pending: { id: number; by: string; mine: boolean } | null; rejected: { note: string | null } | null; ended: { status: string; note: string | null } | null; canAsk: boolean }
-  | { role: "admin"; date: string; till: Till; marked: boolean; warnings: string[] };
+  | { role: "admin"; date: string; till: Till; marked: boolean; warnings: string[] }
+);
 
 export function ClosedDayBar(p: ClosedDayBarProps) {
+  const soz = (metin: string) => isYeriMetni(metin, p.isTuru);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [key, setKey] = useState(newClientKey);
@@ -37,14 +41,14 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
 
   if (p.marked) {
     return (
-      <Notice tone="neutral" title={`${longDateTR(p.date)} ${p.till.name ? `${p.till.name} kapalı` : "kafe kapalı"} işaretli`} text="Kafe açıktıysa raporu girin; işaret kendiliğinden kalkar." />
+      <Notice tone="neutral" title={`${longDateTR(p.date)} ${p.till.name ? `${p.till.name} kapalı` : soz("kafe kapalı")} işaretli`} text={soz("Kafe açıktıysa raporu girin; işaret kendiliğinden kalkar.")} />
     );
   }
 
   function send() {
     start(async () => {
       const res = p.role === "staff" ? await requestClosedDay({ date: p.date, reason: reason.trim() || null, clientKey: key, branchId: p.till.id }) : await markClosedDay({ date: p.date, note: reason.trim() || null, branchId: p.till.id });
-      if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
+      if (!res.ok) return void toast.error(soz(res.error), { duration: 10_000 });
       setOpen(false);
       setReason("");
       setKey(newClientKey());
@@ -83,11 +87,11 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
     return null;
   } else {
     // Birden çok şube açıkken hangi şubenin kapalı olduğu sorulur (işaret yalnız o şubeye yazılır)
-    const place = p.till.name ?? "kafe";
+    const place = p.till.name ?? soz("kafe");
     title = p.role === "staff" ? `Dün ${place} kapalı mıydı?` : `Bu gün ${place} kapalı mıydı?`;
     action = (
       <Button size="xs" variant="ghost" onClick={() => setOpen(true)} disabled={pending}>
-        <DoorClosed size={14} aria-hidden="true" /> Kafe kapalıydı
+        <DoorClosed size={14} aria-hidden="true" /> {soz("Kafe kapalıydı")}
       </Button>
     );
   }
@@ -98,7 +102,7 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
       <Dialog
         open={open}
         onClose={() => !pending && setOpen(false)}
-        title={p.till.name ? `${p.till.name} kapalıydı` : "Kafe kapalıydı"}
+        title={p.till.name ? `${p.till.name} kapalıydı` : soz("Kafe kapalıydı")}
         size="sm"
         footer={
           <>
@@ -113,7 +117,7 @@ export function ClosedDayBar(p: ClosedDayBarProps) {
       >
         <div className="space-y-3">
           <p className="text-sm text-ink-mute">
-            {p.role === "staff" ? closedDialogText(p.date) : `${longDateTR(p.date)} için eksik kasa raporu ve kontrol listesi uyarıları kalkar; tahmin o günü kapalı sayar.`}
+            {p.role === "staff" ? soz(closedDialogText(p.date)) : `${longDateTR(p.date)} için eksik kasa raporu ve kontrol listesi uyarıları kalkar; tahmin o günü kapalı sayar.`}
           </p>
           {/* // yönetici-kapsamı: sube görünüm düzeyi */}
           {p.role === "admin" && p.warnings.length ? (

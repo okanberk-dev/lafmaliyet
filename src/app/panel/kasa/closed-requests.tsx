@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { stampTR } from "@/lib/cash-report";
 import { STATUS_LABEL, type StaffRequestStatus } from "@/lib/staff-requests";
+import { isYeriMetni } from "@/lib/sube-tipi";
 import { shortDateTR } from "@/lib/takvim";
 
 /*
@@ -14,10 +15,10 @@ import { shortDateTR } from "@/lib/takvim";
 
 const TONE: Partial<Record<StaffRequestStatus, "amber" | "green" | "red" | "gray">> = { pending: "amber", approved: "green", rejected: "red", revoked: "gray", superseded: "gray", withdrawn: "gray" };
 
-export function ClosedRequestsCard({ closed }: { closed: { id: number; day: string; status: StaffRequestStatus; reviewNote: string | null; createdAt: string }[] }) {
+export function ClosedRequestsCard({ closed, isTuru }: { closed: { id: number; day: string; status: StaffRequestStatus; reviewNote: string | null; createdAt: string }[]; isTuru?: string | null }) {
   return (
     <Card id="kapali-gunler" className="scroll-mt-24">
-      <CardHeader icon={<DoorClosed />} title="Kapalı gün bildirimlerim" description="Son 30 gün. Dün kafe kapalıysa yukarıdan Dün'ü açıp Kafe kapalıydı'ya basın." />
+      <CardHeader icon={<DoorClosed />} title="Kapalı gün bildirimlerim" description={isYeriMetni("Son 30 gün. Dün kafe kapalıysa yukarıdan Dün'ü açıp Kafe kapalıydı'ya basın.", isTuru)} />
       {closed.length ? (
         <ul className="divide-y divide-line border-t border-line">
           {closed.map((c) => (

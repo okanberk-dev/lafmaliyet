@@ -11,6 +11,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağaza seçiliyken Onaylar'da kafelerin reçete, fiyat ve karaoke bölümleri çizilmiyor; bekleyen istek yoksa sayfa bunu mağazanın dilinde söylüyor.
 - Telefonda mağaza müdürünün alt menüsüne Kasa'nın yerine Onaylar geldi (Kasa menüde duruyor). Mağazanın sabah e-postası bekleyen kendi isteklerini de sayıyor.
 
+## 0.134.0 (22 Aralık 2026)
+
+- Kasa raporu'nda şubenin açılışından önceki günler artık "Rapor girilmedi" diye görünmüyor ve "Rapor girilen gün" sayısına katılmıyor. Kasası AsilPOS'a sonradan geçen mağazada günler geçiş gününden başlıyor. Personelin "Girilmemiş günler"i, Bugün, zil, sabah e-postası, ay bilgisi ve asistan da aynı güne bakıyor. Daha önce girilmiş raporlar ve gün sonu gelmiş günler listede kalıyor.
+- Yurt dışındaki şubenin kasa raporunda "Yemek kartı" alanı yok; "Online" yalnız şubede online satış açıksa ve platform adı yazılmadan soruluyor. Kayıtlı raporda bu alanlarda tutar varsa alan görünmeye devam ediyor, düzeltirken tutar kaybolmuyor.
+- Mağazanın Kasa raporu'nda kapalı gün metinleri artık "mağaza" diyor: "Mağaza kapalıydı", "Mağazanın kapalı olacağı günler".
+- Kafelerin kasa raporu aynı.
+
 ## 0.133.0 (22 Aralık 2026)
 
 - Mağazada Ürün bul'da ürünü artık adıyla ya da rengiyle de arayabiliyorsunuz: ilk 20 ürün fiyatı ve son bilinen stoğuyla geliyor, dokununca ürünün kartı açılıyor. Barkod okutma aynı; sayım sürerken stok yine gizli, alış maliyeti hiçbir rolde görünmüyor.

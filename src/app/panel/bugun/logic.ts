@@ -7,7 +7,7 @@ import { ALL_BRANCHES, BRANCH_PARAM, CHANNEL_NO_TILL } from "@/lib/branches";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
 import { anaParaBiriminde, EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaSinifi } from "@/lib/ekran-para";
-import { ekranTipteAcik, isTuruOf, type SubeTipi } from "@/lib/sube-tipi";
+import { ekranTipteAcik, isTuruOf, isYeriMetni, type SubeTipi } from "@/lib/sube-tipi";
 import {
   branchDayKey,
   businessDate,
@@ -135,6 +135,8 @@ export interface CashTill {
   noCount?: string[];
   /** Şubenin yazarkasası Tuzla'nın Beko'su (AsilPOS'un son gönderdiği okc tokenkablo): gün sonundan önceki metin Beko'yu söyler */
   beko?: boolean;
+  /** Şubenin iş türü, yalnız mağazada: kapalı gün metni "kafe" yerine "mağaza" der (src/lib/sube-tipi.ts isYeriMetni) */
+  isTuru?: string;
   /** Şubenin AsilPOS'a geçiş günü (yalnız metinler); verilmezse DayFacts.asilposSwitch */
   asilposSwitch?: string | null;
   /**
@@ -169,7 +171,7 @@ export interface DayFacts {
    * şube). `tills`: yalnız yönetici, "Tümü"de birden çok kasa açıkken her şubenin kasası; verilince kasa satırları şube
    * başına çıkar (tek şubede yok, satırlar bugünkü gibi)
    */
-  cash: { today: CashLite | null; yesterday: CashLite | null; firstDate: string | null; tills?: CashTill[]; noCount?: string[]; beko?: boolean } | null;
+  cash: { today: CashLite | null; yesterday: CashLite | null; firstDate: string | null; tills?: CashTill[]; noCount?: string[]; beko?: boolean; isTuru?: string } | null;
   /**
    * Yalnız personel: iş gününün zayi / ikram kayıtları (src/lib/waste.ts summarize özeti); `asilpos`: iş günü AsilPOS
    * günü (ürün ikramı AsilPOS'ta işaretlenir; yoksa ya da false bugünkü gibi)
@@ -381,7 +383,7 @@ function cashDetail(r: CashLite, full: boolean, para: ParaBicimi): string {
 }
 
 /** Bir kasanın günleri (DayFacts.cash ya da "Tümü"de şubenin kasası CashTill) */
-type TillDays = Pick<CashTill, "today" | "yesterday" | "firstDate" | "closed" | "noCount" | "asilposSwitch" | "beko">;
+type TillDays = Pick<CashTill, "today" | "yesterday" | "firstDate" | "closed" | "noCount" | "asilposSwitch" | "beko" | "isTuru">;
 
 /** Kasanın günü AsilPOS günü mü (şubenin geçiş günü; verilmezse işletmenin olgusu) */
 const tillKasa = (f: DayFacts, till: TillDays | null, day: string) => kasaName(day, till?.asilposSwitch !== undefined ? till.asilposSwitch : (f.asilposSwitch ?? null));
@@ -433,6 +435,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null, para
   const href = `/panel/kasa?gun=${c.yesterday}`;
   if (!till) return admin ? { key: "kasa-dun", title, status: "later", badge: "Okunamadı", detail: "Kasa raporları şu an okunamadı.", href: "/panel/kasa", action: "Kasa raporu" } : null;
   const r = till.yesterday;
+  const soz = (metin: string) => isYeriMetni(metin, till.isTuru);
   // AsilPOS gününün otomatik raporu: personele yalnız gün sonu fotoğrafı (sayılar AsilPOS'tan)
   if (r && !admin && r.asilposPhoto === "pending") return { key: "kasa-dun", title: "Dünkü gün sonu fotoğrafı", status: "todo", detail: r.asilposPhotoText ?? ASILPOS_PHOTO_TEXT.slip, href, action: "Fotoğraf ekle" };
   if (r) return admin ? { key: "kasa-dun", title, status: cashStatus(r), badge: cashBadge(r, para), detail: dated(c, r.date, cashDetail(r, true, para)), href, action: "Rapora bak" } : null;
@@ -455,7 +458,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null, para
           title,
           status: "todo",
           badge: "Onay bekliyor",
-          detail: `${closed.by} ${longDateTR(c.yesterday)} için kafe kapalıydı dedi. Onaylamadan önce o günün ${kasaIc(kasaName(c.yesterday, f.asilposSwitch ?? null))} / banka POS'una bakın.`,
+          detail: `${closed.by} ${longDateTR(c.yesterday)} için ${soz("kafe kapalıydı")} dedi. Onaylamadan önce o günün ${kasaIc(kasaName(c.yesterday, f.asilposSwitch ?? null))} / banka POS'una bakın.`,
           href: closed.requestId ? `/panel/onaylar#istek-${closed.requestId}` : "/panel/onaylar",
           action: "Onaya bak",
         }
@@ -464,7 +467,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null, para
           title,
           status: "todo",
           badge: "Onayda",
-          detail: `${closed.by} kapalıydı dedi (onay bekliyor). Kafe açıktıysa raporu bugün girin; yarından itibaren yöneticinin onayıyla girilir.`,
+          detail: `${closed.by} kapalıydı dedi (onay bekliyor). ${soz("Kafe açıktıysa")} raporu bugün girin; yarından itibaren yöneticinin onayıyla girilir.`,
           href,
           action: "Dünü gir",
         };
@@ -486,7 +489,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null, para
         title,
         status: "todo",
         badge: "Girilmedi",
-        detail: `${longDateTR(c.yesterday)} raporu girilmedi. Kafe açıktıysa personel bugün de girebilir; daha sonra yalnız sizin onayınızla girilir.`,
+        detail: `${longDateTR(c.yesterday)} raporu girilmedi. ${soz("Kafe açıktıysa")} personel bugün de girebilir; daha sonra yalnız sizin onayınızla girilir.`,
         href,
         action: "Raporu gir",
       }
@@ -496,7 +499,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null, para
         status: "todo",
         badge: "Girilmedi",
         // Yarından itibaren geç rapor (Z fotoğrafıyla, yöneticinin onayıyla; docs/KASA-RAPORU.md › Geç rapor)
-        detail: `${longDateTR(c.yesterday)} raporu girilmedi. Kafe açıktıysa bugün girin; kapalıysa raporun sayfasında “Kafe kapalıydı” deyin. Yarından itibaren yöneticinin onayıyla girilir.`,
+        detail: `${longDateTR(c.yesterday)} raporu girilmedi. ${soz("Kafe açıktıysa")} bugün girin; kapalıysa raporun sayfasında “${soz("Kafe kapalıydı")}” deyin. Yarından itibaren yöneticinin onayıyla girilir.`,
         href,
         action: "Dünü gir",
       };
