@@ -108,6 +108,8 @@ export interface FisMetinleri {
   ozet: (urun: number, adet: number) => string;
   engelBaslik: string;
   engel: (e: TamamlamaEngeli) => string;
+  /** Okutma ekranı kaç okutma olduğunu bilmez, katalogda olmayan kaç farklı barkod kaldığını söyler */
+  engelBarkod: (barkod: number) => string;
   arsivde: string;
   yetkiliTamamlar: string;
   onayBekliyorNotu: string;
@@ -357,6 +359,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     ozet: (u, a) => `${tr(u)} ürün, toplam ${tr(a)} adet`,
     engelBaslik: "Tamamlanamaz",
     arsivde: "Arşivde: Tamamla'yı durdurur",
+    engelBarkod: (n) => `${tr(n)} barkod katalogda yok: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutması kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`,
     engel: (e) => {
       switch (e.kod) {
         case "bilinmeyen":
@@ -646,6 +649,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     ozet: (u, a) => `${cogul(u, "product", "products")}, ${cogul(a, "unit", "units")} in total`,
     engelBaslik: "Can't be completed",
     arsivde: "Archived: blocks Complete",
+    engelBarkod: (n) => `${cogul(n, "barcode isn't", "barcodes aren't")} in the catalogue: add the product or give it the barcode and its scans are matched automatically; undo them if scanned by mistake or the product isn't sold by the piece (metre, kilo)`,
     engel: (e) => {
       switch (e.kod) {
         case "bilinmeyen":

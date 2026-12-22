@@ -27,9 +27,11 @@ import {
   geriCekilme,
   hataKarari,
   kuyrugaEkle,
+  donusYenilemesi,
   kuyrukAnahtari,
   kuyrukEtiketle,
   kuyrukOku,
+  LISTE_YENILEME_MS,
   partiKimlikleri,
   partidenSonraKalan,
   partiyiReddet,
@@ -121,8 +123,6 @@ const SON_EN_COK = 40;
 const LISTE_ILK = 50;
 /** Sözlüğün eskidiği için yeniden doğrulanması (sunucu sözlükte olmayan bir ürün söyleyince) en sık bu arayla */
 const SOZLUK_DOGRULAMA_MS = 30_000;
-/** Başka cihazın saydığı ürün sayılanlar listesine gelsin diye ekranın yeniden okunması en sık bu arayla (ilerleme her yanıtta sunucunun özetinden) */
-const LISTE_YENILEME_MS = 30_000;
 const sozlukAnahtari = (sube: string) => `asilpos.sayim.sozluk:${sube}`;
 const bolumAnahtari = (belge: number) => `asilpos.sayim.bolum:${belge}`;
 
@@ -461,16 +461,22 @@ export function SayimEkrani({
       void bosalt(true);
     };
     const kapa = () => setCevrimici(false);
+    let bekle: ReturnType<typeof setTimeout> | undefined;
     const gorunur = () => {
+      clearTimeout(bekle);
       if (document.visibilityState !== "visible") return;
       void bosalt(true);
-      // Ekrandan ayrılıp ürünü ekleyen kişi dönünce bilinmeyen satır ürünün adıyla görünür
-      if (Date.now() - sonYenile.current > LISTE_YENILEME_MS) void yenile();
+      // Ekrandan ayrılıp ürünü ekleyen kişi dönünce bilinmeyen satır ürünün adıyla görünür: ürününü bekleyen okutma varken
+      // hemen, yoksa aralık dolunca okunur (hızlı dönüş okumayı düşürmez, erteler)
+      const kalan = donusYenilemesi(Date.now() - sonYenile.current, [...toplamlarRef.current].some(([k, n]) => k.startsWith("b") && n > 0));
+      if (kalan === 0) void yenile();
+      else bekle = setTimeout(() => void yenile(), kalan);
     };
     window.addEventListener("online", ac);
     window.addEventListener("offline", kapa);
     document.addEventListener("visibilitychange", gorunur);
     return () => {
+      clearTimeout(bekle);
       window.removeEventListener("online", ac);
       window.removeEventListener("offline", kapa);
       document.removeEventListener("visibilitychange", gorunur);
@@ -743,7 +749,7 @@ export function SayimEkrani({
         <section className="flex flex-col gap-1" data-fis-engelleri="">
           <Uyari ton="warn">
             <span className="font-medium">{fm.engelBaslik}: </span>
-            {[engel.bilinmeyen ? fm.engel({ kod: "bilinmeyen", sayi: engel.bilinmeyen }) : null, engel.arsiv.length ? fm.engel({ kod: "arsiv", ad: engel.arsiv.join(", "), sayi: engel.arsiv.length }) : null].filter(Boolean).join(". ")}
+            {[engel.bilinmeyen ? fm.engelBarkod(engel.bilinmeyen) : null, engel.arsiv.length ? fm.engel({ kod: "arsiv", ad: engel.arsiv.join(", "), sayi: engel.arsiv.length }) : null].filter(Boolean).join(". ")}
           </Uyari>
         </section>
       ) : null}
@@ -867,7 +873,7 @@ export function SayimEkrani({
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       <p className={cn("truncate font-medium text-ink", x.geriAlindi && "line-through")}>{u?.ad ?? (bilinmeyen ? m.bilinmeyen : x.barkod)}</p>
-                      <p className="truncate text-xs text-ink-mute">
+                      <p className={cn("text-xs text-ink-mute", bilinmeyen ? "break-words" : "truncate")}>
                         {[u?.nitelik, bilinmeyen ? `${x.barkod} · ${m.bilinmeyenAciklama}` : null, x.bolum].filter(Boolean).join(" · ")}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -999,7 +1005,7 @@ const SayilanlarListesi = memo(function SayilanlarListesi({
           <li key={x.k} className="flex items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm text-ink">{x.bilinmeyen ? `${m.bilinmeyen} · ${x.ad}` : x.ad}</span>
-              {arsivde && (x.bilinmeyen || x.arsiv) ? <span className="block truncate text-xs text-warn" data-tamamla-engeli="">{x.bilinmeyen ? m.bilinmeyenAciklama : arsivde}</span> : null}
+              {arsivde && (x.bilinmeyen || x.arsiv) ? <span className="block text-xs text-warn" data-tamamla-engeli="">{x.bilinmeyen ? m.bilinmeyenAciklama : arsivde}</span> : null}
               {x.nitelik ? <span className="block truncate text-xs text-ink-mute">{x.nitelik}</span> : null}
             </span>
             {urunEkle && x.bilinmeyen ? <UrunEkleBaglantisi barkod={x.ad} dil={dil} /> : null}
