@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { hatirlaticiMetin } from "@/app/panel/hatirlaticilarim/hatirlatici-metin";
 import { DilKoku } from "@/components/dil/dil-koku";
@@ -39,14 +39,16 @@ export default function MyRemindersPage() {
   return (
     <Suspense fallback={<PageSkeleton rows={6} />}>
       <DilKoku>
-        <DilliSayfa />
+        <DilliSayfa>
+          <MyRemindersContent />
+        </DilliSayfa>
       </DilKoku>
     </Suspense>
   );
 }
 
 /** Başlık kişinin dilinde: liste okunurken de görünür */
-async function DilliSayfa() {
+async function DilliSayfa({ children }: { children: ReactNode }) {
   const dil = await istekDili();
   return (
     <Suspense
@@ -57,12 +59,13 @@ async function DilliSayfa() {
         </>
       }
     >
-      <MyRemindersContent dil={dil} />
+      {children}
     </Suspense>
   );
 }
 
-async function MyRemindersContent({ dil }: { dil: Dil }) {
+async function MyRemindersContent() {
+  const dil = await istekDili();
   const user = adminActor(await requireCan("kayit.yaz", "kendi"));
   const [{ open, done }, people] = await Promise.all([
     loadMyReminders(user.id),
