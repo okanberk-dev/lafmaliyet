@@ -189,7 +189,7 @@ export function ReminderAlerts({ userId, enabled, now, onChanged }: { userId: nu
 
   const popupAt = popup ? (dueInstant(popup) ?? 0) : 0;
   const popupNow = Math.max(at, popupAt);
-  const repeat = popup ? userRepeatLabel(popup) : null;
+  const repeat = popup ? userRepeatLabel(popup, dil) : null;
 
   return (
     <>

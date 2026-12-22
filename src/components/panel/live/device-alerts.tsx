@@ -117,7 +117,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
   const note = karaoke ? hiddenTabNote(prefs) : null;
   const status =
     support === "unsupported"
-      ? { tone: "gray" as const, text: "Desteklenmiyor" }
+      ? { tone: "gray" as const, text: metin.bildirim.desteklenmiyor }
       : support === "denied"
         ? { tone: "red" as const, text: metin.bildirim.izinKapali }
         : subscribed

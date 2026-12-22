@@ -10,13 +10,14 @@
  *      kimlikler ("adet", "kasa") takılmaz;
  *   3. kullanıcının gördüğü yerdeki harfli her metin, dili ne olursa olsun: JSX metni, görünür özellikler, `label`, `title`
  *      gibi alanlar, bildirim ve onay işlevlerinin ilk değeri, `UserError`, zod iletisi.
- * Ayrıca sayfanın Türkçe biçimleyicileri doğrudan içe aktarması (`useBicim` / `bicim(dil)` kullanılmalı).
+ * Ayrıca sayfanın Türkçe biçimleyicileri doğrudan içe aktarması (`useBicim` / `bicim(dil)` kullanılmalı) ve dili verilmezse
+ * Türkçe dönen işlevin ya da bileşenin dilsiz kullanılması (`dilsizTara`).
  *
  * İstisna: satırda ya da bir üst satırda `dil-sabit: <neden>` yorumu; katalog dosyaları (`*metin.ts`).
  */
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import ts from "typescript";
 
@@ -28,7 +29,7 @@ import { KOK, tsDosyalari } from "./dil-katalog";
 export interface Bulgu {
   dosya: string;
   satir: number;
-  kural: "harf" | "sozcuk" | "gorunur" | "bicimleyici";
+  kural: "harf" | "sozcuk" | "gorunur" | "bicimleyici" | "dilsiz";
   metin: string;
 }
 
@@ -36,7 +37,7 @@ const TURKCE_HARF = /[çğıöşüÇĞİÖŞÜ]/;
 const MARKA = new Set(MARKALAR.map((m) => m.toLowerCase()));
 
 const GORUNUR_OZELLIK = new Set(["title", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "label", "description", "baslik", "aciklama", "hint", "emptyText"]);
-const GORUNUR_ALAN = new Set(["label", "title", "description", "baslik", "aciklama", "placeholder"]);
+const GORUNUR_ALAN = new Set(["label", "title", "description", "baslik", "aciklama", "placeholder", "text"]);
 /** Değeri hiç görünmeyen özellikler */
 const ATLANAN_OZELLIK = /^(className|href|id|key|lang|role|type|name|value|src|rel|target|method|action|autoComplete|inputMode|htmlFor|style|d|viewBox|fill|stroke|data-.*|.*ClassName)$/;
 const ILK_DEGER = /^(toast(\.\w+)?|notify\w*|confirm\w*|bildir\w*)$/;
@@ -139,6 +140,65 @@ export const dosyalari = (onekler: readonly string[], hepsi = tsDosyalari("src")
   hepsi.filter((f) => !/metin\.ts$/.test(f) && onekler.some((o) => f === o || f.startsWith(o.endsWith("/") ? o : `${o}/`)));
 
 export const tara = (onekler: readonly string[]): Bulgu[] => dosyalari(onekler).flatMap((f) => kaynakTara(f, readFileSync(join(KOK, f), "utf8")));
+
+/** Dili verilmezse Türkçe dönen dışa açık işlev (`dil` kaçıncı değeri) ya da bileşen (`dil` özelliği): "yol#ad" → sıra, bileşende -1 */
+export function dilVarsayilanlilar(dosyalar: readonly { dosya: string; kaynak: string }[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const { dosya, kaynak } of dosyalar) {
+    if (!/\bdil\b[^,)=\n]*= /.test(kaynak)) continue;
+    const sf = ts.createSourceFile(dosya, kaynak, ts.ScriptTarget.Latest, true, /x$/.test(dosya) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const bak = (ad: string, p: ts.NodeArray<ts.ParameterDeclaration>) => {
+      const i = p.findIndex((x) => ts.isIdentifier(x.name) && x.name.text === "dil" && x.initializer);
+      const ozellik = p[0] && ts.isObjectBindingPattern(p[0].name) && p[0].name.elements.some((e) => e.name.getText(sf) === "dil" && e.initializer);
+      if (i >= 0) out.set(`${dosya}#${ad}`, i);
+      else if (ozellik) out.set(`${dosya}#${ad}`, -1);
+    };
+    for (const n of sf.statements) {
+      if (ts.isFunctionDeclaration(n) && n.name) bak(n.name.text, n.parameters);
+      if (ts.isVariableStatement(n)) for (const d of n.declarationList.declarations) if (ts.isIdentifier(d.name) && d.initializer && ts.isArrowFunction(d.initializer)) bak(d.name.text, d.initializer.parameters);
+    }
+  }
+  return out;
+}
+
+/** Çevrilmiş dosyada bu işlevlerin dil verilmeden çağrılması: yazı İngilizce ekranda Türkçe kalırdı */
+export function dilsizKaynakTara(dosya: string, kaynak: string, varsayilanlilar: ReadonlyMap<string, number>): Bulgu[] {
+  const sf = ts.createSourceFile(dosya, kaynak, ts.ScriptTarget.Latest, true, /x$/.test(dosya) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const yerel = new Map<string, number>();
+  for (const [k, i] of varsayilanlilar) if (k.startsWith(`${dosya}#`)) yerel.set(k.slice(dosya.length + 1), i);
+  for (const n of sf.statements) {
+    if (!ts.isImportDeclaration(n) || !n.importClause?.namedBindings || !ts.isNamedImports(n.importClause.namedBindings)) continue;
+    const yol = (n.moduleSpecifier as ts.StringLiteral).text;
+    const taban = yol.startsWith("@/") ? join("src", yol.slice(2)) : yol.startsWith(".") ? join(dirname(dosya), yol) : null;
+    if (!taban) continue;
+    for (const e of n.importClause.namedBindings.elements)
+      for (const uzanti of [".ts", ".tsx", "/index.ts"]) {
+        const i = varsayilanlilar.get(`${taban}${uzanti}#${(e.propertyName ?? e.name).text}`);
+        if (i !== undefined) yerel.set(e.name.text, i);
+      }
+  }
+  const out: Bulgu[] = [];
+  const ekle = (n: ts.Node, ad: string) => out.push({ dosya, satir: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, kural: "dilsiz", metin: ad });
+  const gez = (n: ts.Node): void => {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
+      const i = yerel.get(n.expression.text);
+      if (i !== undefined && i >= 0 && n.arguments.length <= i) ekle(n, n.expression.text);
+    }
+    if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && ts.isIdentifier(n.tagName) && yerel.get(n.tagName.text) === -1) {
+      if (!n.attributes.properties.some((p) => ts.isJsxSpreadAttribute(p) || p.name.getText(sf) === "dil")) ekle(n, n.tagName.text);
+    }
+    ts.forEachChild(n, gez);
+  };
+  gez(sf);
+  return out;
+}
+
+const oku = (f: string) => readFileSync(join(KOK, f), "utf8");
+export function dilsizTara(onekler: readonly string[]): Bulgu[] {
+  const hepsi = tsDosyalari("src");
+  const v = dilVarsayilanlilar(hepsi.map((f) => ({ dosya: f, kaynak: oku(f) })));
+  return dosyalari(onekler, hepsi).flatMap((f) => dilsizKaynakTara(f, oku(f), v));
+}
 
 if (process.argv[1] && /dil-tarama\.ts$/.test(process.argv[1])) {
   const b = tara(process.argv.slice(2));

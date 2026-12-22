@@ -32,51 +32,51 @@ dairesi dakika dakikada damga dan davet de defter defterdekinden defteri deger d
 demosunun demoyu den dene deneme denemeniz denemesi denemeydi denemeyi denendi denene denenecek denenir
 deneniyor denenmeyecek denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir
 denetleniyor denetlenmedi denetler denetleyin denetleyip deneyecek deneyin denince departman depo depoda
-depolar deposu depoya depoyu der derece derleme derlenemedi destek destekle desteklemiyor devam devir devirle
-devirleri devirlerin devirlerinde devralan devralma devredecek devreden devrederken devredildiyse devredilmez
-devret devri devrindeki devrinden devriyle deyin deyince dikkat dil dilde dili dilimi dilimleri dilinde dilini
-dinliyor diske diye diyene dk dokunarak dokundu dokunmatik dokunmaz dokunulan dokunulmaz dokunun dokununca
-dokunup dokunur dolan dolar dolarsa doldu dolu doluluk dolunca dosya dosyada dosyadaki dosyadan dosyalar
-dosyaya dosyayla duraklat duran durdu durdurana durduruldu durdurun durdurur durum duruma durumdaysa durumu
-durumuyla durur dururken duvar duyurular ebat ebatlar edebilir edelim eden eder edersiniz edildi edilebilecek
-edilecek edilemez edilen edilip edilir edilmedi edilmeli edilmez edilsin edin edip ek eki ekibinize ekin ekip
-ekle ekleme eklemek eklemesini eklendi eklenecek eklenemez eklenen eklenene eklenenler eklenince eklenir
-eklenmedi eklenmez ekler ekleyin ekran ekrana ekranda ekrandaki ekrandan ekranlar eksi eksik eksikle eksikleri
-eksiye ekstra ekstre el eldeki elektrik eline elle emin eminim engel engeli engelleri entegrasyonu envanter
-erdi erer erken ertele erteleme ertelendi ertelenemez ertesi eski eskileri eskisi eskisinden et etiketiyle
-etiketle etkilenmez etkiliyor etkiliyorsa etkin etkinlik etkisi etkisizdir etme etmek etmez etti ev evdeki evet
-eyl eylemler eylemleri ezmez fark farkta fatura faturada faturadan faturalar faturalardaki faturalardan
-faturaya fazla feneri fi firma firmaya fiyat fiyata fiyatla fiyatlar fiziksel forma formunda formuyla galeriden
-garson garsona gece geceler gecenin gecikenler gecikti gel geldi geldiniz gelebilir gelecek gelecekte gelen
-gelene gelince gelir geliyor gelmedi gelmesi gelmez gelmiyor gelsin genel genelde geneli genellikle gereken
-gerekir gerekirse gerekiyorsa gerekli gerekmez gerektirir gerektirmeyen geri getirilecek getirir gezin gibi
-gidecek gidemedi gidemez giden gider giderler giderleri giderlerle gidiyor gir girdikten girecek giremez giren
-girenler girer girerse girersiniz girildi girilecek girilecekler girilen girilene girilince girilir giriliyor
-girilmeden girilmedi girin girintili girip girmedi girmesi girmez girsin git gitmeden gitmedi gitmesin
-gitmeyecek gitmez gitmezse gitmiyor gitti giyim gizle gizlemeyi gizlendi gizlenecek gizlenir gizli gri gruba
-grubu grubuna grup grupta gruptaki haber hafta haftada hammadde hammaddeler hammaddeye hane haneli hanesi hangi
-hangilerinin hangisi harcama harcamada harcamalar harcamaya hareket hareketi hareketler hareketleri
-hareketlerini harf harfiyle harfle harfleri hasar hata havale haz hediye hediyesi hemen hep hepsi hepsini
-herkes herkese herkesin hesaba hesap hesapla hesaplanmaz hesaplar hesaplarda hesapta hesaptan hf hijyen hizmet
-hizmetler iade iadede iadeleri iadesi iadesinde iadesini iadesinin iki ikinci ikisi ikisini ikiz ikram ile
-ileri ilerledi iletin iletir ilk ilkesiyle imi imza inceleyip inde indir indirildi indirilecek indirilemedi
-indiriliyor indirilmesi indirim indirime indirimi indirimini indirimleri indirimli indirimsiz indirin indirip
-indirmek indirmesi inen iner ini iniz inizi inizle inmeyen internete internetine internetinizi internetteki
-iptal iptalde iptali iptaline iptaller iptalleri isim istasyon istasyonlar istedi istek isteklerinizin istemez
-istemezseniz istemine istendi istenir istenirse istenmeyen istensin ister isterse isteyen isteyenler isteyin
-istiyor ithalat itibaren itmedi iyle iz izi izin izlemek izlenen izni kablolu kabloluda kablosunu kabul kabule
-kadar kadarki kafe kafede kafedeki kafeden kafenin kafeniz kafeye kahve kal kala kalabilir kalacak kalacaklar
-kalamaz kalan kalandan kalem kalemde kalemden kaleme kalemi kalemin kalemine kalemini kalemler kalemlerde
-kalemleri kalemlerin kalkar kamera kameraya kamerayla kanal kanalda kapak kapanacak kapanan kapananlar
-kapananlardan kapanmaz kapat kapatana kapatma kapatmak kapatmaya kapsamda kar karakter karakterden karamel
-karaokede karaokesi karar kararmaz karekod karekodda karekodu kart kartla kartta karttan kas kasa kasada
-kasadaki kasadan kasalar kasaya kasiyer kat katalog katalogda kategori kategoride kategoriden kategoriler
-kategorilerde kategorileri kategorinin kategorisi kategorisini kategorisiz kategoriye kategoriyi kayar
-kaybederseniz kaybolan kayboldu kaybolmaz kaybolur kayboluyor kayda kaydederseniz kaydedildi kaydedilemedi
-kaydedilir kaydediliyor kaydedilmedi kaydedilmez kaydedin kaydedince kaydet kaydetme kaydetmeden kaydetmek
-kaydetti kaydettim kaynak kaynaklar kaynakta kelime kenara kenardan kendi kendime kendini kendinize kendisi
-kesemiyorsa keser kesilen kesilir kesiliyorsa kesilmez kesilse kesimindedir kesinti kesintisi kesirli kez
-kilidi kilit kilitle kilitlenmez kilitli kim kime kimin kimle kimlik kimse kimsenin kipi kipinde kipindeki
+depolar deposu depoya depoyu der derece derleme derlenemedi destek destekle desteklemiyor desteklenmiyor devam
+devir devirle devirleri devirlerin devirlerinde devralan devralma devredecek devreden devrederken devredildiyse
+devredilmez devret devri devrindeki devrinden devriyle deyin deyince dikkat dil dilde dili dilimi dilimleri
+dilinde dilini dinliyor diske diye diyene dk dokunarak dokundu dokunmatik dokunmaz dokunulan dokunulmaz dokunun
+dokununca dokunup dokunur dolan dolar dolarsa doldu dolu doluluk dolunca dosya dosyada dosyadaki dosyadan
+dosyalar dosyaya dosyayla duraklat duran durdu durdurana durduruldu durdurun durdurur durum duruma durumdaysa
+durumu durumuyla durur dururken duvar duyurular ebat ebatlar edebilir edelim eden eder edersiniz edildi
+edilebilecek edilecek edilemez edilen edilip edilir edilmedi edilmeli edilmez edilsin edin edip ek eki
+ekibinize ekin ekip ekle ekleme eklemek eklemesini eklendi eklenecek eklenemez eklenen eklenene eklenenler
+eklenince eklenir eklenmedi eklenmez ekler ekleyin ekran ekrana ekranda ekrandaki ekrandan ekranlar eksi eksik
+eksikle eksikleri eksiye ekstra ekstre el eldeki elektrik eline elle emin eminim engel engeli engelleri
+entegrasyonu envanter erdi erer erken ertele erteleme ertelendi ertelenemez ertesi eski eskileri eskisi
+eskisinden et etiketiyle etiketle etkilenmez etkiliyor etkiliyorsa etkin etkinlik etkisi etkisizdir etme etmek
+etmez etti ev evdeki evet eyl eylemler eylemleri ezmez fark farkta fatura faturada faturadan faturalar
+faturalardaki faturalardan faturaya fazla feneri fi firma firmaya fiyat fiyata fiyatla fiyatlar fiziksel forma
+formunda formuyla galeriden garson garsona gece geceler gecenin gecikenler gecikti gel geldi geldiniz gelebilir
+gelecek gelecekte gelen gelene gelince gelir geliyor gelmedi gelmesi gelmez gelmiyor gelsin genel genelde
+geneli genellikle gereken gerekir gerekirse gerekiyorsa gerekli gerekmez gerektirir gerektirmeyen geri
+getirilecek getirir gezin gibi gidecek gidemedi gidemez giden gider giderler giderleri giderlerle gidiyor gir
+girdikten girecek giremez giren girenler girer girerse girersiniz girildi girilecek girilecekler girilen
+girilene girilince girilir giriliyor girilmeden girilmedi girin girintili girip girmedi girmesi girmez girsin
+git gitmeden gitmedi gitmesin gitmeyecek gitmez gitmezse gitmiyor gitti giyim gizle gizlemeyi gizlendi
+gizlenecek gizlenir gizli gri gruba grubu grubuna grup grupta gruptaki haber hafta haftada hammadde hammaddeler
+hammaddeye hane haneli hanesi hangi hangilerinin hangisi harcama harcamada harcamalar harcamaya hareket
+hareketi hareketler hareketleri hareketlerini harf harfiyle harfle harfleri hasar hata havale haz hediye
+hediyesi hemen hep hepsi hepsini herkes herkese herkesin hesaba hesap hesapla hesaplanmaz hesaplar hesaplarda
+hesapta hesaptan hf hijyen hizmet hizmetler iade iadede iadeleri iadesi iadesinde iadesini iadesinin iki ikinci
+ikisi ikisini ikiz ikram ile ileri ilerledi iletin iletir ilk ilkesiyle imi imza inceleyip inde indir indirildi
+indirilecek indirilemedi indiriliyor indirilmesi indirim indirime indirimi indirimini indirimleri indirimli
+indirimsiz indirin indirip indirmek indirmesi inen iner ini iniz inizi inizle inmeyen internete internetine
+internetinizi internetteki iptal iptalde iptali iptaline iptaller iptalleri isim istasyon istasyonlar istedi
+istek isteklerinizin istemez istemezseniz istemine istendi istenir istenirse istenmeyen istensin ister isterse
+isteyen isteyenler isteyin istiyor ithalat itibaren itmedi iyle iz izi izin izlemek izlenen izni kablolu
+kabloluda kablosunu kabul kabule kadar kadarki kafe kafede kafedeki kafeden kafenin kafeniz kafeye kahve kal
+kala kalabilir kalacak kalacaklar kalamaz kalan kalandan kalem kalemde kalemden kaleme kalemi kalemin kalemine
+kalemini kalemler kalemlerde kalemleri kalemlerin kalkar kamera kameraya kamerayla kanal kanalda kapak
+kapanacak kapanan kapananlar kapananlardan kapanmaz kapat kapatana kapatma kapatmak kapatmaya kapsamda kar
+karakter karakterden karamel karaokede karaokesi karar kararmaz karekod karekodda karekodu kart kartla kartta
+karttan kas kasa kasada kasadaki kasadan kasalar kasaya kasiyer kat katalog katalogda kategori kategoride
+kategoriden kategoriler kategorilerde kategorileri kategorinin kategorisi kategorisini kategorisiz kategoriye
+kategoriyi kayar kaybederseniz kaybolan kayboldu kaybolmaz kaybolur kayboluyor kayda kaydederseniz kaydedildi
+kaydedilemedi kaydedilir kaydediliyor kaydedilmedi kaydedilmez kaydedin kaydedince kaydet kaydetme kaydetmeden
+kaydetmek kaydetti kaydettim kaynak kaynaklar kaynakta kelime kenara kenardan kendi kendime kendini kendinize
+kendisi kesemiyorsa keser kesilen kesilir kesiliyorsa kesilmez kesilse kesimindedir kesinti kesintisi kesirli
+kez kilidi kilit kilitle kilitlenmez kilitli kim kime kimin kimle kimlik kimse kimsenin kipi kipinde kipindeki
 kipindeydi kipinin kipte kira klasik klavye klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlu kodsuz
 kodu kodum kodunda kodundaki kodunu kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli kolileri komisyon
 komisyonlar komisyonu komut komutla kondu konsol konsolu konsolun konsoluna konsolunda konsolundaki konsolundan
