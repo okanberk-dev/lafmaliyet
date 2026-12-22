@@ -7,7 +7,7 @@
  */
 
 import type { BelgeDurumu } from "./stok-belgesi";
-import type { SubeDili } from "../sube-tipi";
+import { katalog } from "../dil/katalog";
 
 export interface SayimMetinleri {
   baslik: string;
@@ -112,7 +112,7 @@ export interface SayimMetinleri {
   cikisUyarisi: (n: number) => string;
 }
 
-export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
+export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
   tr: {
     baslik: "Sayım",
     listeAciklama: "Barkod okutarak sayın; internet kesilse de okutmalar telefonda bekler, bağlantı gelince gönderilir.",
@@ -389,7 +389,7 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
     cikisUyarisi: (n) =>
       `${n.toLocaleString("en-GB")} of your count ${n === 1 ? "scan is" : "scans are"} still waiting on this phone. If you sign out they stay here and are sent when you sign in again with this account and open the count. Sign out anyway?`,
   },
-};
+});
 
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function sayimMetinleri(dil: string | null | undefined): SayimMetinleri {

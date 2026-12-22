@@ -7,7 +7,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
-import type { SubeDili } from "../sube-tipi";
+import { katalog } from "../dil/katalog";
 
 import { STOK_AZ_ESIGI, STOK_DOSYA_EN_COK, type StokDurumu, type StokSuzgeci } from "./stok-ozeti";
 
@@ -259,11 +259,11 @@ const EN: StokOzetiMetinleri = {
   },
 };
 
-const METINLER: Readonly<Record<SubeDili, StokOzetiMetinleri>> = { tr: TR, en: EN };
+export const stokOzetiMetin = katalog<StokOzetiMetinleri>("stok özeti", { tr: TR, en: EN });
 
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function stokOzetiMetinleri(dil: string | null | undefined): StokOzetiMetinleri {
-  return dil === "en" ? METINLER.en : METINLER.tr;
+  return stokOzetiMetin(dil);
 }
 
 /** Sekme başlığı (seçili şubenin dilinde) */

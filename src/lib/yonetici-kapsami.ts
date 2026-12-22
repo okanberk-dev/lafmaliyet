@@ -34,6 +34,7 @@ import {
   type BranchScope,
 } from "./branches";
 import type { Role } from "./constants";
+import { katalog } from "./dil/katalog";
 import { canOpen } from "./roles";
 import type { SubeDili } from "./sube-tipi";
 
@@ -1039,7 +1040,7 @@ export interface KapsamMetinleri {
 }
 
 /** Kapsamlı yöneticinin panelde gördüğü metinler; dil seçili şubenin dili ("Tümü"de Türkçe) */
-export const KAPSAM_METINLERI: Readonly<Record<SubeDili, KapsamMetinleri>> = {
+export const KAPSAM_METINLERI = katalog<KapsamMetinleri>("yönetici kapsamı", {
   tr: {
     EKRAN_BASLIK: "Bu ekran hesabınıza kapalı",
     EKRAN_GOVDE:
@@ -1072,7 +1073,7 @@ export const KAPSAM_METINLERI: Readonly<Record<SubeDili, KapsamMetinleri>> = {
     TUMU_IPUCU: "All your branches",
     GENEL: "This record applies to every branch; only an administrator who sees every branch can change it. Ask the main administrator if you need it.",
   },
-};
+});
 
 /** Şubelerle sınırlı yöneticinin "bütün şubeler" yerine gördüğü seçenek (dosyalar, bildirim adresi) */
 export const SUBELERIMIN_HEPSI = "Şubelerimin hepsi";

@@ -30,7 +30,7 @@ import {
   TRANSFER_AYNI_YER,
 } from "./ic-depo";
 import { DEPO_KASA_ESKI } from "./stok-kasa";
-import type { SubeDili } from "../sube-tipi";
+import { katalog } from "../dil/katalog";
 
 /** Veri katmanının depo cümlelerinin kodu (Türkçe cümle → kod; ekran metni şubenin dilinde) */
 export const DEPO_HATA_KODLARI = [
@@ -122,7 +122,7 @@ export interface IcDepoMetinleri {
   };
 }
 
-export const IC_DEPO_METINLERI: Readonly<Record<SubeDili, IcDepoMetinleri>> = {
+export const IC_DEPO_METINLERI = katalog<IcDepoMetinleri>("iç depo", {
   tr: {
     hata: {
       kapali: DEPO_KAPALI,
@@ -229,7 +229,7 @@ export const IC_DEPO_METINLERI: Readonly<Record<SubeDili, IcDepoMetinleri>> = {
       dagilim: "Stock by location",
     },
   },
-};
+});
 
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function icDepoMetinleri(dil: string | null | undefined): IcDepoMetinleri {

@@ -8,6 +8,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 
 import { SAYIM_SUTUN_ADLARI, type SatirDurumu, type SayimDosyaHataKodu, type SayimDosyaSorunKodu, type SayimDosyaSorunu, type SayimSutunu } from "./sayim-dosya";
@@ -348,9 +349,11 @@ const EN: SayimDosyaMetinleri = {
   },
 };
 
+export const sayimDosyaMetin = katalog<SayimDosyaMetinleri>("sayım dosyası", { tr: TR, en: EN });
+
 /** Şubenin dilindeki metinler; tanınmayan dil Türkçe */
 export function sayimDosyaMetinleri(dil: SubeDili | string | null | undefined): SayimDosyaMetinleri {
-  return dil === "en" ? EN : TR;
+  return sayimDosyaMetin(dil);
 }
 
 /** Dilin sayı biçimi ("en-GB" / "tr-TR") */

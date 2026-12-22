@@ -10,6 +10,7 @@
  */
 
 import { BRANCH_PARAM } from "../branches";
+import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 import { magazaGunuMetinleri } from "./magaza-gunu";
 import { MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU } from "./magaza-ekranlari";
@@ -44,7 +45,7 @@ export interface MagazaBildirimMetinleri {
   cikisBaslik: string;
 }
 
-export const MAGAZA_BILDIRIM_METINLERI: Readonly<Record<SubeDili, MagazaBildirimMetinleri>> = {
+export const MAGAZA_BILDIRIM_METINLERI = katalog<MagazaBildirimMetinleri>("mağaza bildirimi", {
   tr: {
     sayimGovde: "Kasa farkı hesapladı; farkı inceleyip onaylayın.",
     cikisGovde: () => "Okutulan ürünleri denetleyip tamamlayın.",
@@ -55,7 +56,7 @@ export const MAGAZA_BILDIRIM_METINLERI: Readonly<Record<SubeDili, MagazaBildirim
     cikisGovde: (n) => (n === 1 ? "Check the scanned items and complete it." : "Check the scanned items and complete them."),
     cikisBaslik: "A stock removal is waiting for you to complete it",
   },
-};
+});
 
 export function magazaBildirimMetinleri(dil: string | null | undefined): MagazaBildirimMetinleri {
   return MAGAZA_BILDIRIM_METINLERI[dil === "en" ? "en" : "tr"];

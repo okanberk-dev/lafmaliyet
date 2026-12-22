@@ -11,6 +11,7 @@
  */
 
 import { paraBicimi } from "../format";
+import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 import { KAPSAM_METINLERI } from "../yonetici-kapsami";
 
@@ -644,11 +645,11 @@ const EN: UrunMetinleri = {
   degisti: "The product changed while you were editing: reload",
 };
 
-const METINLER: Readonly<Record<SubeDili, UrunMetinleri>> = { tr: TR, en: EN };
+export const urunMetin = katalog<UrunMetinleri>("mağaza ürünleri", { tr: TR, en: EN });
 
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function urunMetinleri(dil: string | null | undefined): UrunMetinleri {
-  return dil === "en" ? METINLER.en : METINLER.tr;
+  return urunMetin(dil);
 }
 
 /**
