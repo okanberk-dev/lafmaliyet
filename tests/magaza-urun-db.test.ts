@@ -541,6 +541,11 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
       assert.deepEqual(await liste("ar-0", sube), ["Alvin Nevresim Takımı Çift Kişilik / Mavi"], "noktasız stok kodu başıyla bulunur");
       assert.deepEqual(await liste("%", sube), []);
       assert.deepEqual(await liste("[", sube), []);
+      // Yalnız birleştirici işaret: katlanınca harf kalmaz, hata değil boş sonuç
+      for (const isaret of ["\u0301\u0301", "\u0301 \u0302"]) {
+        assert.deepEqual(await liste(isaret, sube), [], sube);
+        assert.deepEqual(await k.adlaBul(kisi.ana, sube, isaret, db), { urunler: [], fazla: false }, sube);
+      }
       // Stok kodu olamayacak kadar uzun metin yalnız adda aranır; hata vermez
       assert.deepEqual(await liste("deneme ".repeat(40), sube).then((x) => x.length), 3, sube);
     }
@@ -550,6 +555,8 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
     assert.deepEqual(await liste("duvet covers"), ["Alıcıa Nevresim Takımı Tek Kişilik / Krem", "Alvin Nevresim Takımı Çift Kişilik / Mavi"]);
     assert.deepEqual(await liste("blue mug", "deneme-tr"), []);
     assert.deepEqual(await liste("towel", "deneme-tr"), ["Towel Ring / Gümüş"]);
+    // Yazılan sözcük adında geçen önce, eşanlamlısı tutan sonra (Ürün bul ve kasadaki sıra); ada göre sıra her öbeğin içinde
+    assert.deepEqual(await liste("towel"), ["Towel Ring / Gümüş", "Deneme Yüz Havlusu 50x90 / Açık Mavi"]);
     // Sözcüğün ortası sona kalır, listeden düşmez
     assert.deepEqual(await liste("bag"), ["Plaj Çantası / Kahverengi", "Çınar Yemek Tabağı / Yeşil"]);
     assert.deepEqual(await liste("bag", "deneme-tr"), ["Çınar Yemek Tabağı / Yeşil"]);
@@ -574,7 +581,13 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
     const aramasiz = await k.katalogAgaclari(kisi.ana, "nakuru", { arama: "  " }, db);
     assert.equal(aramasiz.agac, aramasiz.tam);
     // Toplu işlem ekrandaki aramayla aynı ürünleri alır
-    assert.equal((await k.topluOnizle(kisi.ana, "nakuru", { suzgec: { arama: "blue" } }, { tur: "yuzde", yuzde: 10 }, db)).toplam, 3);
+    const mavi = await k.topluOnizle(kisi.ana, "nakuru", { suzgec: { arama: "blue" } }, { tur: "yuzde", yuzde: 10 }, db);
+    assert.deepEqual([mavi.toplam, mavi.sozcukIci], [3, 0]);
+    // Yalnız bir sözcüğün içinde geçenler önizlemede başta ve sayılı: 50 satırın ardında kalmaz
+    const canta = await k.topluOnizle(kisi.ana, "nakuru", { suzgec: { arama: "bag" } }, { tur: "yuzde", yuzde: 10 }, db);
+    assert.deepEqual([canta.toplam, canta.sozcukIci, canta.satirlar.map((x) => x.ad)], [2, 1, ["Çınar Yemek Tabağı", "Plaj Çantası"]]);
+    const secilen = await k.topluOnizle(kisi.ana, "nakuru", { ids: canta.satirlar.map((x) => x.id) }, { tur: "yuzde", yuzde: 10 }, db);
+    assert.deepEqual([secilen.sozcukIci, secilen.satirlar[0].ad], [0, "Çınar Yemek Tabağı"], "elle seçilende ayrım yok");
 
     // Ürün bul'un ad araması: personel, maliyetsiz, önce adı böyle başlayan; arşivdeki yok
     await oturum(personel);
@@ -616,5 +629,19 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
     // Barkod okutma ad aramasına düşmez
     const okutma = await eylem.magazaUrunBul("nakuru", "towel");
     assert.deepEqual(okutma, { ok: true, kart: null });
+
+    // Stok kodu ekrandaki yazımıyla (sondaki nokta gösterilmez) okutma kutusunda da bulunur; tam eşitlik önce
+    const kodla = async (kod: string) => (await k.koduylaBul(personel, "nakuru", kod, db))?.ad ?? null;
+    assert.equal(await kodla("ar-0"), "Alvin Nevresim Takımı Çift Kişilik");
+    assert.equal(await kodla("AR-0."), "Alvin Nevresim Takımı Çift Kişilik");
+    assert.equal(await kodla("AR-1."), "Alıcıa Nevresim Takımı Tek Kişilik", "fazladan nokta da");
+    assert.equal(await kodla("AR-"), null, "başı yetmez");
+    assert.equal(await kodla("..."), null);
+    assert.equal(await k.koduylaBul(kisi.ana, "nakuru", "AR-0", db, ["katalog.yonet"], { yalnizBarkod: true }), null, "Ürünler'in kutusu stok kodunu listede arar");
+    await k.urunOlustur(kisi.ana, "nakuru", { ad: "İkinci Noktalı", sku: "AR-0..", fiyat: 100_00 }, db);
+    assert.equal(await kodla("AR-0"), null, "iki ürün tutarsa hiçbiri");
+    assert.equal(await kodla("AR-0.."), "İkinci Noktalı");
+    await k.urunOlustur(kisi.ana, "nakuru", { ad: "Noktasız", sku: "AR-0", fiyat: 100_00 }, db);
+    assert.equal(await kodla("AR-0"), "Noktasız");
   });
 });

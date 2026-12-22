@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { locativeTR, monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
 import type { MagazaKacakRaporu, MagazaKacakSatiri } from "@/lib/perakende/kacak";
-import { ALT_BIRIM } from "@/lib/perakende/katalog";
+import { ALT_BIRIM, skuGosterimi } from "@/lib/perakende/katalog";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import type { SubeTipi } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -151,7 +151,7 @@ function MagazaSatirlari({ satirlar, para }: { satirlar: MagazaKacakSatiri[]; pa
               <TD sticky className="whitespace-nowrap">
                 {l.ad}
                 <span className="block text-xs text-ink-mute">
-                  {l.sku ? `${l.sku} · ` : ""}
+                  {l.sku ? `${skuGosterimi(l.sku)} · ` : ""}
                   {l.sayim > 1 ? `${num(l.sayim)} sayımda · ` : ""}
                   {l.sifirlandi ? "sayılmadı, onayda sıfırlandı · " : ""}ay içinde mal kabul {num(l.hareket.malKabul)} · satış {num(l.hareket.satis)} · stok çıkışı {num(l.hareket.cikis)}
                 </span>

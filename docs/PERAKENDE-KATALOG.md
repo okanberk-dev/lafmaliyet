@@ -128,7 +128,7 @@ Kişi oturumdan gelir; şube kimliği istemciden gelse de kişinin şubesiyle de
 `src/server/perakende/katalog.ts` (yalnız sunucu): `katalogListele` (arama: ad ve nitelik değerleri içinde, harf
 katlanmış ve eşanlamlılarıyla (§9.2), barkod tam ya da başka yazımı, stok kodu başı, grup kodu tam; kategori öneki: "Bedroom" kendisini ve "Bedroom > …"yı bulur, "Bedrooms"u bulmaz; durum: açık, satışta,
 satış dışı, arşiv, hepsi; sayfa 50, en çok 200; ada göre Türkçe
-harmanlamayla sıralı), `katalogAgaclari` (kategori ağacı: aramasız ve aramaya uyan sayılar), `adlaBul` (Ürün bul'un ad
+harmanlamayla sıralı, aramada önce yakın eşleşme), `katalogAgaclari` (kategori ağacı: aramasız ve aramaya uyan sayılar), `adlaBul` (Ürün bul'un ad
 araması), `barkodlaBul` (okutulan metin kasanın kuralıyla çevrilir;
 önce tam eşitlik, yoksa başka yazımdan yalnız tek ürün: `denkBul`, `src/lib/gs1.ts`), `urunGetir`,
 `urunOlustur`, `urunGuncelle` (yama: gönderilmeyen alan değişmez, birleşmiş hâlin kuralı denetlenir), `urunArsivle` (arşiv ve
@@ -293,16 +293,19 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
   13 haneli kaydı da bulur), stok kodu (başı) ya da grup kodu (tam). Okutulan ya da yazılıp Enter'a basılan kod bir ürünün
   barkoduyla tam tutarsa, tutmazsa başka yazımıyla yalnız tek ürün tutarsa ürün doğrudan açılır; yoksa liste aranır. Stok kodu
   burada doğrudan açmaz, listede başıyla aranır: "MC-01" MC-010 ve MC-011'i de getirir (Ürün bul'da stok kodunun tam eşleşmesi
-  de açar). Okuyucunun tuş patlaması kutu odakta değilken de yakalanır (`useBarkodOkuyucu`).
+  de açar; hiçbir şey tam tutmazsa stok kodunun ekrandaki yazımı, yani sondaki noktası olmadan, yalnız tek ürün tutuyorsa).
+  Okuyucunun tuş patlaması kutu odakta değilken de yakalanır (`useBarkodOkuyucu`).
 - **Harf katlaması:** arama Türkçe harf, büyük küçük harf ve aksan farkına bakmaz: "cift kisilik" "Çift Kişilik"i bulur.
   Ürünün adı ve rengi hiçbir yerde değişmez, tedarikçi dosyasındaki gibi yazılır.
 - **Eşanlamlılar:** dili Türkçe olmayan mağazada İngilizce sözcük Türkçe adı ve rengi bulur ("duvet cover" → Nevresim,
   "blue mug" → rengi Mavi olan Kupa). Tablo (ev tekstili, sofra, renk) ve kural AsilPOS kasasınınkinin kopyasıdır:
   `src/lib/perakende/magaza-arama.ts`; `tests/magaza-arama.test.ts` özetini sabitler, elle değişen ya da kasadakinden ayrılan
   tablo testi düşürür. Kasadaki değişince yeniden kopyalanır. Arama veritabanında yapılır
-  (`src/server/perakende/urun-arama.ts`); saf kuralla aynı sonucu verdiğini `tests/magaza-urun-db.test.ts` sınar. Bütün
-  sözcükler tablodaysa yalnız sözcüğün ortasında kalan yazılışlar listenin sonuna gelir ("bag" önce çantayı, sonra
-  "Tabağı"yı getirir). Toplu işlemin "süzgecin tamamı" aynı koşulu kullanır.
+  (`src/server/perakende/urun-arama.ts`); saf kuralla aynı sonucu verdiğini `tests/magaza-urun-db.test.ts` sınar. Toplu
+  işlemin "süzgecin tamamı" aynı koşulu kullanır. Stok özeti'nin ve sayım farkları listesinin araması da ada bu kuralla bakar.
+- **Aramada sıra** Ürün bul'unkiyle aynı: kodu tutan ya da adı böyle başlayan, adında ya da niteliğinde geçen, eşanlamlısı
+  tutan ("towel" önce "Towel Ring"i, sonra havluları getirir). Bütün sözcükler tablodaysa yalnız sözcüğün ortasında kalan
+  yazılışlar en sonda ("bag" önce çantayı, sonra "Tabağı"yı getirir). Her öbeğin içinde ada göre.
 - **Sıra** ada göre, iki dilde de Türkçe harmanlamayla (veritabanında `tr-x-icu`, ekranda `localeCompare(…, "tr")`): "Alıcı"
   "Alvin"den önce, "Çınar" "Cam"dan sonra. Çeşitler ve kategori ağacı da öyle.
 - **Durum süzgeci:** açık (arşiv dışı), satışta, satış dışı, arşiv, hepsi. İngilizcesi "Active / Inactive" ("On sale"
@@ -383,7 +386,9 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 yuvarlanır (1.234,50 → 1.235; 1.234,49 → 1.234). Hesap tam sayıyla yapılır (yüzde baz puanla), kayan nokta yarıyı kaçırmaz.
 
 Önce **önizleme**: kaç ürün, değişecek ilk 50 ürünün eski → yeni hali, atlananlar nedeniyle (arşivde, liste fiyatı satış
-fiyatından küçük kalırdı, değişmeyen, indirim yuvarlamada kayboluyor, başka kural). Ürün başına sonuç önizleme ve uygulamada aynı saf işlevle
+fiyatından küçük kalırdı, değişmeyen, indirim yuvarlamada kayboluyor, başka kural). Aramayla süzülen "süzgecin tamamı"nda
+yalnız bir sözcüğün içinde geçen eşleşmeler ("bag" → "Tabağı") aranan ürün olmayabilir: önizlemede başta durur, sayıları
+sarı notta yazar (`sozcukIci`). Ürün başına sonuç önizleme ve uygulamada aynı saf işlevle
 (`topluSonucu`): önizleme = uygulama. **Uygulama** tek veritabanı işlemi: önizlemenin hedefi (`[kimlik, rev]`) satır
 kilidiyle okunur; önizlemeden sonra sürümü değişen ürün atlanır ve adıyla bildirilir; değişen üründe rev + 1, değişmeyende
 aynı. İşlem geçmişine ürün başına satır ("Perakende fiyatı değişti" eski → yeni, ya da "Perakende ürünü güncellendi") ve bir

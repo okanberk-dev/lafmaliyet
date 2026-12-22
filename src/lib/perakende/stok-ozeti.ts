@@ -10,16 +10,15 @@
  *   maliyeti girilmiş ürünlerde `miktar × alış maliyeti` (alt birimde, yuvarlanmış; kural src/lib/perakende/maliyet-tutari.ts,
  *   sayım onayının farkın değeriyle ortak). Maliyeti boş üründe değer yok ve toplamda
  *   "maliyeti girilmemiş N ürün" notu. Eksiye düşen ürün değere katılmaz (stoğun değeri eksi olamaz; ayrı sayılır).
- * - Süzgeç (tümü, az kalan, tükenen, eksi), arama ve 50'lik sayfa sunucuda; istemciye yalnız sayfanın satırları gider.
+ * - Süzgeç (tümü, az kalan, tükenen, eksi) ve arama (./stok-ozeti-suz.ts), 50'lik sayfa sunucuda; istemciye yalnız sayfanın satırları gider.
  * - İndirilen liste aynı süzgeç ve aramayla, sayfasız (en çok `STOK_DOSYA_EN_COK` satır; dosya
  *   src/lib/perakende/stok-ozeti-kitap.ts).
  *
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
-import { barkodDenkleri } from "../gs1";
 import { yerSorgusu, type YerSecimi } from "./ic-depo";
-import { aramaMetni, barkodYaz, urunKoduYaz, type UrunNiteligi } from "./katalog";
+import type { UrunNiteligi } from "./katalog";
 import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
 
 /** Ekranın süzgeçleri: tümü, az kalan (`azKalan`), tükenen (miktar sıfır), eksiye düşen */
@@ -166,11 +165,6 @@ export interface StokOzetiEkranVerisi {
   yerler: { id: number | null; ad: string; arsiv: boolean }[];
 }
 
-/** Arama ve sıralama için adın küçük harfli, Türkçe "ı/İ" farkı silinmiş hali */
-function katla(s: string): string {
-  return s.toLowerCase().replace(/i\u0307/g, "i").replace(/\u0131/g, "i");
-}
-
 /**
  * Hesap: özetin her bakiyesi bir satır; satırlar ada göre (yerel sıralama; bilinmeyen ürünler sonda), aynı adda kimliğe göre.
  * `deger` verilmezse hiçbir satırda ve sonuçta değer anahtarı yoktur (müdürün yanıtı)
@@ -223,26 +217,6 @@ export function stokOzetiHesapla(bakiyeler: readonly (readonly [number, number])
   satirlar.sort((a, b) => (a.ad === null) !== (b.ad === null) ? (a.ad === null ? 1 : -1) : sirala.compare(a.ad ?? "", b.ad ?? "") || a.id - b.id);
   const ozetteOlmayan = katalog.filter((u) => !u.arsiv && !ozette.has(u.id)).length;
   return secenek.deger ? { satirlar, sayaclar, ozetteOlmayan, deger } : { satirlar, sayaclar, ozetteOlmayan };
-}
-
-/**
- * Süzgeç ve arama: süzgeç durumla (tükenen, eksi) ya da miktarla (az kalan); arama Ürünler listesinin kuralıyla: ad içinde (büyük küçük harf
- * duyarsız), barkod tam ya da denk biçimi (`barkodDenkleri`: 12 haneli UPC-A 13 haneli kaydı da bulur), stok kodu başı.
- * Bilinmeyen ürün yalnız kimliğiyle ("#123" ya da "123") bulunur
- */
-export function stokOzetiSuz(satirlar: readonly StokOzetiSatiri[], p: { suzgec?: StokSuzgeci; arama?: string | null }): StokOzetiSatiri[] {
-  const suzgec = p.suzgec ?? "tumu";
-  const q = aramaMetni((p.arama ?? "").slice(0, STOK_ARAMA_EN_COK));
-  const durumda = suzgec === "tumu" ? satirlar : satirlar.filter((x) => (suzgec === "az" ? azKalan(x.miktar) : x.durum === suzgec));
-  if (!q) return [...durumda];
-  const ad = katla(q);
-  const barkod = barkodYaz(q);
-  const barkodlar = new Set(barkod === null ? [] : barkodDenkleri(barkod));
-  const kod = urunKoduYaz(q);
-  const kimlik = /^#?\d+$/.test(q) ? Number(q.replace("#", "")) : null;
-  return durumda.filter(
-    (x) => (x.ad !== null && katla(x.ad).includes(ad)) || (x.barkod !== null && barkodlar.has(x.barkod)) || (kod !== null && x.sku !== null && x.sku.startsWith(kod)) || (x.ad === null && kimlik === x.id),
-  );
 }
 
 /** Sayfa: 1'den sayfa sayısına sıkıştırılır (boş listede 1) */

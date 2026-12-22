@@ -55,7 +55,7 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
       const [x] = await o.db.insert(s.perakendeUrunler).values({ branchId: KENYA.id, ad, sku, fiyat: 500_000, alisMaliyeti }).returning({ id: s.perakendeUrunler.id });
       return x.id;
     };
-    u.towel = await urun("Towel", "TW-1", 120_000);
+    u.towel = await urun("Towel", "TW-1.", 120_000);
     u.bedsheet = await urun("Bedsheet", "BS-2", 250_000);
     u.pillow = await urun("Pillow", "PL-3", null);
     u.mug = await urun("Mug", "MG-4", 50_000);
@@ -155,6 +155,7 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     assert.match(yazi, /4\.800\sKES/);
     assert.match(yazi, /1\.200\sKES/, "alış maliyeti şilinle");
     assert.match(yazi, /ay içinde mal kabul 20 · satış 14 · stok çıkışı 1/, "satış perakende kimliğinin bağından; deneme mal kabulü girmez");
+    assert.match(yazi, /TW-1 · /, "stok kodunun sonundaki nokta ekranda yazılmaz");
     assert.match(yazi, /maliyet yok/, "Pillow: alış maliyeti girilmemiş");
     assert.match(yazi, /Alış maliyeti girilmemiş 1 ürünün farkı değere çevrilmedi: Pillow/);
     assert.match(yazi, /sayılmayan 1 ürün rapora girmedi/);

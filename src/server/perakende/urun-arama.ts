@@ -21,6 +21,11 @@ export function turkceSira(sutun: SQLWrapper): SQL {
   return sql`${sutun} collate "tr-x-icu"`;
 }
 
+/** Stok kodunun ekrandaki yazımının (`skuGosterimi`) SQL'i: sondaki nokta ve boşluk sayılmaz */
+export function noktasizSku(sutun: SQLWrapper): SQL {
+  return sql`rtrim(${sutun}, ' .')`;
+}
+
 /** `fold`'un SQL'i: aksan atılır, küçülür, ı → i (İ ayrışınca I + nokta olur) */
 function katla(metin: SQLWrapper): SQL {
   return sql`replace(lower(regexp_replace(normalize(${metin}, NFD), '[\\u0300-\\u036f]', '', 'g')), 'ı', 'i')`;
@@ -42,15 +47,16 @@ function kokte(kok: string, metin: SQL): SQL {
 
 const YANLIS = sql`false`;
 
+/**
+ * `yakinlik`'ın son basamağı: aranan yalnız bir sözcüğün ortasında geçiyor ("bag" → "Tabağı"; sorgunun bütün sözcükleri
+ * tablodaysa)
+ */
+export const SOZCUK_ICI = 3;
+
 export interface AdAramasi {
   /** Satır aramaya uyuyor mu: sorgunun her sözcüğü adda ya da nitelik değerlerinde geçiyor ya da eşanlamlısı tutuyor */
   kosul: SQL;
-  /**
-   * Yalnız sözcüğün ortasında kalan yazılış mı ("bag" → "Tabağı"; sorgunun bütün sözcükleri tablodaysa): listenin sonuna.
-   * Böyle bir ayrım yoksa null
-   */
-  ortasinda: SQL | null;
-  /** Sonucun sırası (küçük önce): adın başı, içinde, eşanlamlı, sözcüğün ortası */
+  /** Sonucun sırası (küçük önce): adın başı, içinde, eşanlamlı, sözcüğün ortası (`SOZCUK_ICI`) */
   yakinlik: SQL;
 }
 
@@ -77,11 +83,9 @@ export function adAramasi(sutun: { ad: SQLWrapper; nitelikler: SQLWrapper }, ara
         ),
       )!
     : YANLIS;
-  const ortasiSonra = hepsiTabloda(parcalar);
-  const kesin = ortasiSonra ? and(icinde, eslesir)! : icinde;
+  const kesin = hepsiTabloda(parcalar) ? and(icinde, eslesir)! : icinde;
   return {
     kosul: satirda(or(icinde, eslesir)!),
-    ortasinda: ortasiSonra ? satirda(sql`not (${eslesir})`) : null,
-    yakinlik: satirda(sql`case when ${and(sql`strpos(${AD}, ${q}) = 1`, kesin)} then 0 when ${kesin} then 1 when ${eslesir} then 2 else 3 end`),
+    yakinlik: satirda(sql`case when ${and(sql`strpos(${AD}, ${q}) = 1`, kesin)} then 0 when ${kesin} then 1 when ${eslesir} then 2 else ${sql.raw(String(SOZCUK_ICI))} end`),
   };
 }

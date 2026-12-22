@@ -22,6 +22,7 @@ import {
   kraAlanHatasi,
   likeKacis,
   semaHatasi,
+  skuGosterimi,
   urunDuzenlemeSemasi,
   urunKoduYaz,
   urunKuraliHatasi,
@@ -68,7 +69,7 @@ import { UserError } from "@/server/user-error";
 
 import { magazayiGorur, type MagazaKisisi } from "./kisi";
 import { acikBelgeleriKilitle, tanitilanBarkodlariBagla } from "./stok-belgesi";
-import { adAramasi, ARAMA_EN_COK, turkceSira } from "./urun-arama";
+import { adAramasi, ARAMA_EN_COK, noktasizSku, SOZCUK_ICI, turkceSira } from "./urun-arama";
 
 /**
  * Perakende kataloğunun veri katmanı (KP-20; docs/PERAKENDE-KATALOG.md): listeleme, barkodla bulma, tek ürün, oluşturma,
@@ -311,7 +312,7 @@ type AramaSubesi = Pick<KatalogSubesi, "id" | "locale">;
  * Aramanın koşulu (ad ve nitelik, barkod, stok kodu, grup kodu) ve sırası; boş aramada null. Listenin, toplu işlemin, kategori
  * sayaçlarının ve Ürün bul'un ad aramasının tek kuralı
  */
-function aramaKosulu(sube: AramaSubesi, arama: string | undefined): { kosul: SQL; ortasinda: SQL | null; yakinlik: SQL } | null {
+function aramaKosulu(sube: AramaSubesi, arama: string | undefined): { kosul: SQL; yakinlik: SQL } | null {
   const t = s.perakendeUrunler;
   const q = aramaMetni(arama).slice(0, ARAMA_EN_COK);
   if (!q) return null;
@@ -324,16 +325,16 @@ function aramaKosulu(sube: AramaSubesi, arama: string | undefined): { kosul: SQL
   // Boş sütunda koşul null olur: sıralamada "tutmadı" sayılsın
   const kodla = kodlar.length ? sql`coalesce(${or(...kodlar)}, false)` : sql`false`;
   const ad = adAramasi({ ad: t.ad, nitelikler: t.nitelikler }, q, magazaEsanlamlari(sube));
-  if (!ad) return { kosul: kodla, ortasinda: null, yakinlik: sql`0` };
+  // Çıplak `0` olmaz: `order by 0` Postgres'te sütun sırası sayılır
+  if (!ad) return { kosul: kodla, yakinlik: sql`0::int` };
   return {
     kosul: or(kodla, ad.kosul)!,
-    ortasinda: ad.ortasinda ? sql`(not ${kodla} and ${ad.ortasinda})` : null,
     yakinlik: sql`case when ${kodla} then 0 else ${ad.yakinlik} end`,
   };
 }
 
-/** Listenin ve toplu işlemin süzgecinin koşulu (arama, kategori öneki, durum) ve sırası: ada göre, Türkçe harmanlamayla */
-function listeSorgusu(sube: AramaSubesi, secenek: ListeSuzgeci): { where: SQL | undefined; sira: SQL[] } {
+/** Listenin ve toplu işlemin süzgecinin koşulu (arama, kategori öneki, durum) ve aramanın yakınlığı (aramasız null) */
+function listeSorgusu(sube: AramaSubesi, secenek: ListeSuzgeci): { where: SQL | undefined; yakinlik: SQL | null } {
   const t = s.perakendeUrunler;
   const durum = secenek.durum ?? "acik";
   if (!Object.hasOwn(DURUM_KOSULU, durum)) throw new UserError("Bilinmeyen durum süzgeci");
@@ -347,7 +348,7 @@ function listeSorgusu(sube: AramaSubesi, secenek: ListeSuzgeci): { where: SQL | 
     const onek = kategoriYoluYaz(seviyeler)!;
     kosullar.push(or(eq(t.kategoriYolu, onek), sql`${t.kategoriYolu} like ${`${likeKacis(onek)}${KATEGORI_AYRACI}%`} escape '\\'`));
   }
-  return { where: and(...kosullar), sira: [...(arama?.ortasinda ? [arama.ortasinda] : []), ...adSirasi()] };
+  return { where: and(...kosullar), yakinlik: arama?.yakinlik ?? null };
 }
 
 /** Ürünlerin sırası: ad (Türkçe harmanlama), aynı adda kimlik */
@@ -356,11 +357,11 @@ function adSirasi(): SQL[] {
   return [turkceSira(t.ad), asc(t.ad), asc(t.id)];
 }
 
-/** Şubenin kataloğu: süzgeç, arama ve sayfa; ada göre sıralı (aynı adda kimliğe göre) */
+/** Şubenin kataloğu: süzgeç, arama ve sayfa; ada göre sıralı (aynı adda kimliğe göre), aramada önce yakın eşleşme (Ürün bul gibi) */
 export async function katalogListele(kisi: KatalogKisisi, subeId: string, secenek: ListeSecenekleri = {}, db: DB = getDb()): Promise<KatalogListesi> {
   const sube = await kapi(db, kisi, subeId, false);
   const t = s.perakendeUrunler;
-  const { where, sira } = listeSorgusu(sube, secenek);
+  const { where, yakinlik } = listeSorgusu(sube, secenek);
   const sayfaBoyu = sayfaSayisi(secenek.sayfaBoyu, SAYFA_BOYU, 1, SAYFA_BOYU_EN_COK);
   const sayfa = sayfaSayisi(secenek.sayfa, 1, 1, SAYFA_EN_COK);
   const [rows, [{ n }]] = await Promise.all([
@@ -368,7 +369,7 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
       .select()
       .from(t)
       .where(where)
-      .orderBy(...sira)
+      .orderBy(...(yakinlik ? [yakinlik] : []), ...adSirasi())
       .limit(sayfaBoyu)
       .offset((sayfa - 1) * sayfaBoyu),
     db.select({ n: count() }).from(t).where(where),
@@ -882,8 +883,9 @@ export async function bulmaKapisi(kisi: KatalogKisisi, subeId: string, db: DB = 
 /**
  * Okutulan ya da yazılan kodla ürün (ürün bulma ve Ürünler'in okutması): önce barkod tam (kasanın kuralıyla çevrilir), yoksa
  * stok kodu tam, yoksa barkodun denk biçimi (12 haneli UPC-A ↔ 13 hane, 14 haneli koli kodu, UPC-E; `denkBul`: yalnız tek ürün
- * çıkarsa, birden çoğunda bulunamadı). Tam eşitlik (barkod ya da stok kodu) bugünkü gibi önce gelir: denk biçim yalnız hiçbir
- * şeyin tam tutmadığı kodda bakılır. Arşivdeki dahil; yoksa null. Alış maliyeti hiçbir rolün yanıtında yok (ürün bulmada
+ * çıkarsa, birden çoğunda bulunamadı), o da yoksa stok kodunun ekrandaki yazımı (sondaki nokta sayılmaz, `skuGosterimi`; yine
+ * yalnız tek ürün çıkarsa). Tam eşitlik (barkod ya da stok kodu) önce gelir: öbürlerine yalnız hiçbir şeyin tam tutmadığı kodda
+ * bakılır. Arşivdeki dahil; yoksa null. Alış maliyeti hiçbir rolün yanıtında yok (ürün bulmada
  * maliyet gösterilmez). `yalnizBarkod`: stok koduna bakılmaz (Ürünler'in arama kutusu: stok kodu orada başıyla aranır, "MC-01"
  * MC-010'u da listeler; yalnız barkodun tam ya da denk eşleşmesi ürünü doğrudan açar)
  */
@@ -908,8 +910,13 @@ export async function koduylaBul(
     const [r] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.sku, sku)));
     if (r) return yanit(r, false);
   }
-  const denk = barkodlu ? denkBul(barkod!, (x) => barkodlu.get(x)) : null;
-  return denk ? yanit(denk, false) : null;
+  if (barkodlu?.size) {
+    const r = denkBul(barkod!, (x) => barkodlu.get(x));
+    return r ? yanit(r, false) : null;
+  }
+  if (!sku || sku.length > 80 || secenek.yalnizBarkod) return null;
+  const noktasiz = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(noktasizSku(t.sku), skuGosterimi(sku)))).limit(2);
+  return noktasiz.length === 1 ? yanit(noktasiz[0], false) : null;
 }
 
 /** Kimlikle ürün, ürün bulmanın kapısıyla (personel de; çeşide dokunmak): alış maliyeti hiçbir rolün yanıtında yok */
@@ -1024,6 +1031,8 @@ export interface TopluOnizleme {
   toplam: number;
   /** Değişecek ürün sayısı */
   degisecek: number;
+  /** Değişeceklerden aranan sözcük adında yalnız başka bir sözcüğün içinde geçenler ("bag" → "Tabağı"): `satirlar`da başta */
+  sozcukIci: number;
   /** Değişecek ilk 50 ürün, eski → yeni */
   satirlar: OnizlemeSatiri[];
   /** Atlanacaklar, nedenine göre sayı */
@@ -1051,18 +1060,28 @@ async function topluIslemOku(db: Exec, islem: unknown, sube: KatalogSubesi): Pro
   return p.data;
 }
 
-/** Seçimin satırları (şubenin; en çok 5.000) */
-async function secimSatirlari(db: Exec, sube: AramaSubesi, secim: TopluSecim): Promise<Satir[]> {
+/**
+ * Seçimin satırları (şubenin; en çok 5.000). Süzgecin tamamında yalnız bir sözcüğün içinde geçen eşleşmeler (`sozcukIci`)
+ * başta: aranan ürün olmayabilirler, önizlemenin ilk satırlarında görünsünler
+ */
+async function secimSatirlari(db: Exec, sube: AramaSubesi, secim: TopluSecim): Promise<{ satir: Satir; sozcukIci: boolean }[]> {
   const t = s.perakendeUrunler;
   if (secim && typeof secim === "object" && "ids" in secim) {
     const ids = Array.isArray(secim.ids) ? [...new Set(secim.ids.filter(kimlikGecerli))] : [];
     if (!ids.length) throw new UserError("Toplu işlem için ürün seçin");
     if (ids.length > TOPLU_EN_COK) throw new UserError(TOPLU_COK);
-    return db.select().from(t).where(and(eq(t.branchId, sube.id), inArray(t.id, ids))).orderBy(...adSirasi());
+    const rows = await db.select().from(t).where(and(eq(t.branchId, sube.id), inArray(t.id, ids))).orderBy(...adSirasi());
+    return rows.map((satir) => ({ satir, sozcukIci: false }));
   }
   if (!secim || typeof secim !== "object" || !("suzgec" in secim) || !secim.suzgec || typeof secim.suzgec !== "object") throw new UserError("Toplu işlem için ürün seçin");
-  const { where, sira } = listeSorgusu(sube, { arama: typeof secim.suzgec.arama === "string" ? secim.suzgec.arama : undefined, kategori: secim.suzgec.kategori, durum: secim.suzgec.durum });
-  const rows = await db.select().from(t).where(where).orderBy(...sira).limit(TOPLU_EN_COK + 1);
+  const { where, yakinlik } = listeSorgusu(sube, { arama: typeof secim.suzgec.arama === "string" ? secim.suzgec.arama : undefined, kategori: secim.suzgec.kategori, durum: secim.suzgec.durum });
+  const sozcukIci = yakinlik ? sql<boolean>`(${yakinlik} = ${SOZCUK_ICI})` : sql<boolean>`false`;
+  const rows = await db
+    .select({ satir: t, sozcukIci })
+    .from(t)
+    .where(where)
+    .orderBy(...(yakinlik ? [desc(sozcukIci)] : []), ...adSirasi())
+    .limit(TOPLU_EN_COK + 1);
   if (rows.length > TOPLU_EN_COK) throw new UserError(TOPLU_COK);
   return rows;
 }
@@ -1082,7 +1101,8 @@ export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: To
   const satirlar: OnizlemeSatiri[] = [];
   const hedef: [number, number][] = [];
   let kuralHatasi: string | null = null;
-  for (const r of rows) {
+  let sozcukIci = 0;
+  for (const { satir: r, sozcukIci: icinde } of rows) {
     const x = topluSonucu(topluGirdisi(r), d, sube);
     if (!x.degisir) {
       atlanan[x.neden]++;
@@ -1090,11 +1110,12 @@ export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: To
       continue;
     }
     hedef.push([r.id, r.rev]);
+    if (icinde) sozcukIci++;
     if (satirlar.length < ONIZLEME_SATIRI) {
       satirlar.push({ id: r.id, ad: r.ad, nitelikler: Array.isArray(r.nitelikler) ? r.nitelikler : [], eski: { fiyat: r.fiyat, listeFiyati: r.listeFiyati, vergiKodu: r.vergiKodu, siniflandirmaKodu: r.siniflandirmaKodu }, yeni: x.yeni });
     }
   }
-  return { toplam: rows.length, degisecek: hedef.length, satirlar, atlanan, kuralHatasi, hedef };
+  return { toplam: rows.length, degisecek: hedef.length, sozcukIci, satirlar, atlanan, kuralHatasi, hedef };
 }
 
 /** Toplu yazımda bir parti (Postgres'in parametre sınırının altında kalsın) */

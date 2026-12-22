@@ -73,8 +73,17 @@ test("eşanlamlılar yalnız dili Türkçe olmayan mağazada; tekil; sözlüktek
 });
 
 test("tablo yalnız aramada: ekran ve metin dosyaları onu okumaz", () => {
-  const kullanan = (readdirSync("src", { recursive: true, encoding: "utf8" }) as string[]).filter((f) => /\.tsx?$/.test(f) && readFileSync(join("src", f), "utf8").includes("perakende/magaza-arama\"")).sort();
-  assert.deepEqual(kullanan, ["server/perakende/katalog.ts", "server/perakende/urun-arama.ts"]);
+  const kullanan = (readdirSync("src", { recursive: true, encoding: "utf8" }) as string[]).filter((f) => /\.tsx?$/.test(f) && readFileSync(join("src", f), "utf8").match(/from "(@\/lib\/perakende|\.)\/magaza-arama"/)).sort();
+  assert.deepEqual(kullanan, [
+    "lib/perakende/stok-ozeti-suz.ts",
+    "server/perakende/katalog.ts",
+    "server/perakende/stok-belgesi.ts",
+    "server/perakende/stok-ozeti.ts",
+    "server/perakende/urun-arama.ts",
+  ]);
+  // Tablo istemciye inmesin: süzgeci yalnız sunucu okur
+  const suzen = (readdirSync("src", { recursive: true, encoding: "utf8" }) as string[]).filter((f) => /\.tsx?$/.test(f) && /stok-ozeti-suz"/.test(readFileSync(join("src", f), "utf8")));
+  assert.deepEqual(suzen, ["server/perakende/stok-ozeti.ts"]);
 });
 
 test("stok kodu: ekranda sondaki nokta yok, içteki kalır", () => {

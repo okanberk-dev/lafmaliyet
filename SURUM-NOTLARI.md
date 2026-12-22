@@ -7,10 +7,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.134.0 (22 Aralık 2026)
 
 - Mağazada Ürün bul'da ürünü artık adıyla ya da rengiyle de arayabiliyorsunuz: ilk 20 ürün fiyatı ve son bilinen stoğuyla geliyor, dokununca ürünün kartı açılıyor. Barkod okutma aynı; sayım sürerken stok yine gizli, alış maliyeti hiçbir rolde görünmüyor.
-- Mağazanın ürün aramasında Türkçe harf yazmanız gerekmiyor: "cift kisilik" yazınca "Çift Kişilik" geliyor.
+- Mağazanın ürün aramasında Türkçe harf yazmanız gerekmiyor: "cift kisilik" yazınca "Çift Kişilik" geliyor. Stok özeti ve sayım farkları listesinde de öyle.
 - İngilizce kullanan mağazada İngilizce sözcükle de aranıyor: "duvet cover" nevresimleri, "blue mug" mavi kupaları buluyor. Ürün adları ve renkleri değişmedi.
-- Ürünler'de kategorilerin yanındaki sayılar aramanıza uyuyor; ürünler ve kategoriler Türkçe alfabeye göre sıralanıyor.
-- İngilizce ekranda "On sale / Not on sale" yerine "Active / Inactive" yazıyor (indirimli sanılıyordu). Stok kodunun sonundaki nokta ekranda görünmüyor.
+- Ürünler'de kategorilerin yanındaki sayılar aramanıza uyuyor; ürünler ve kategoriler Türkçe alfabeye göre sıralanıyor. Aramada yazdığınız sözcük adında geçen ürün önce geliyor.
+- Aramaya uyan bütün ürünlere toplu işlem yaparken, aradığınız sözcük yalnız başka bir sözcüğün içinde geçen ürünler önizlemede başta ve sayısıyla gösteriliyor.
+- İngilizce ekranda "On sale / Not on sale" yerine "Active / Inactive" yazıyor (indirimli sanılıyordu). Stok kodunun sonundaki nokta ekranda görünmüyor; kodu noktasız yazınca da ürün bulunuyor.
 - Tuzla ve Marina'da değişiklik yok.
 
 ## 0.131.0 (22 Aralık 2026)

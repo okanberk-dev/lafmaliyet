@@ -84,6 +84,8 @@ export interface UrunMetinleri {
   vazgec: string;
   kapat: string;
   onizlemeOzeti: (degisecek: number, toplam: number) => string;
+  /** Aranan sözcük adında yalnız başka bir sözcüğün içinde geçen ürünler (önizlemede başta) */
+  sozcukIci: (n: number) => string;
   ilkSatirlar: (n: number) => string;
   eskiYeni: string;
   atlanan: string;
@@ -304,6 +306,7 @@ const TR: UrunMetinleri = {
   vazgec: "Vazgeç",
   kapat: "Kapat",
   onizlemeOzeti: (d, t) => `${t.toLocaleString("tr-TR")} üründen ${d.toLocaleString("tr-TR")} ürün değişecek`,
+  sozcukIci: (n) => `${n.toLocaleString("tr-TR")} üründe aradığınız yalnız başka bir sözcüğün içinde geçiyor. Listenin başındalar: uygulamadan önce bakın`,
   ilkSatirlar: (n) => `İlk ${n.toLocaleString("tr-TR")} ürün`,
   eskiYeni: "Eski → yeni",
   atlanan: "Atlanacaklar",
@@ -520,6 +523,7 @@ const EN: UrunMetinleri = {
   vazgec: "Cancel",
   kapat: "Close",
   onizlemeOzeti: (d, t) => `${d.toLocaleString("en-GB")} of ${t.toLocaleString("en-GB")} ${t === 1 ? "product" : "products"} will change`,
+  sozcukIci: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product matches" : "products match"} only inside a longer word. They are listed first: check them before you apply`,
   ilkSatirlar: (n) => `First ${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"}`,
   eskiYeni: "Old → new",
   atlanan: "Skipped",
